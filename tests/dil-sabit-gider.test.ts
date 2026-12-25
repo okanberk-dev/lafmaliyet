@@ -340,9 +340,9 @@ test("yabancı şubenin notu ve yatırımın şube etiketi: ekran kişinin dilin
   temiz(`${en.title} ${en.text}`, "not");
   assert.equal(investmentBranchLabel(null, "a", new Map(), true), "İşletme geneli");
   assert.equal(investmentBranchLabel(null, "a", new Map(), true, "Whole business"), "Whole business");
-  // Dışa aktarılan dosyaların dili ayrı iştir: dil vermez
+  // Dışa aktarılan dosya: Türkiye'nin kitabı hep Türkçe, yabancı şubeninki indirenin dilinde (tests/dil-magaza-kalan.test.ts)
   const dosya = yalinKaynak("src/app/api/export/route.ts");
-  for (const s of dosya.match(/(?:investmentBranchLabel|yabanciKayitNotu)\([^;\n]*/g) ?? []) assert.doesNotMatch(s, /dil|"en"|metin/i);
+  for (const s of dosya.match(/investmentBranchLabel\([^;\n]*/g) ?? []) assert.doesNotMatch(s, /dil|"en"|metin/i);
 });
 
 test("sayfa dili istekten okur ve sonucu saklamaz; kayda kişinin dili karışmaz", () => {

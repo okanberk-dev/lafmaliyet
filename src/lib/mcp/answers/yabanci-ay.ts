@@ -12,11 +12,15 @@
 import { daysInMonth, yearMonths, type Model } from "../../calc/engine";
 import { dashboard } from "../../calc/insights";
 import { kasaMonthLine, missingSentence } from "../../cash-month";
+import type { Dil } from "../../dil";
+import { ortakBicim, paraDilde } from "../../dil/ortak-bicim";
 import type { ParaBicimi } from "../../format";
+import { genelBakisHesapMetin } from "../../genel-bakis-hesap-metin";
 import { kurus, sumKurus } from "../../money";
-import { kdvHaricNotu, oranYazisi, YABANCI_KAR_ETIKETI, YABANCI_KAR_NOTU, yabanciKar, type YabanciKar } from "../../yabanci-rapor";
+import { kdvHaricNotu, oranYazisi, yabanciKar, type YabanciKar } from "../../yabanci-rapor";
 import { dataMonths } from "./month";
-import { monthLabel, num, panelUrl, pctNum } from "./common";
+import { panelUrl, pctNum } from "./common";
+import { yabanciAyMetin } from "./yabanci-ay-metin";
 
 /** Yabancı şubenin ay özeti (Genel bakış ve Gelir-gider'in rakamları) */
 export interface YabanciAyOzeti {
@@ -69,7 +73,7 @@ const duz = (s: string) => s.replace(/[  ]/g, " ");
  * Ülkenin KDV böleni, oranın ondalığıyla: en az iki, en çok dört ondalık ("1,16"; %16,5'te "1,165"). Motor tam böleni
  * kullanır (engine.ts yabanciPosNet: ÷ (1 + oran)); yazı onu yuvarlamaz
  */
-const bolen = (oran: number) => num(1 + oran, 4, 2);
+const bolenYazisi = (oran: number, dil: Dil) => ortakBicim(dil).num(1 + oran, 4, 2);
 
 /**
  * Kayıtlı giderlerle kâr (`yabanciKar`) bu cevapta: ülkenin oranı bilinmiyorsa null. Genel bakış kâr kartını, Gelir-gider kâr
@@ -79,11 +83,17 @@ const karOf = (k: YabanciKar, oran: number | null) => (oran === null ? null : k.
 
 /**
  * Ayın özeti. `yer` notun yeri ("Kenya şubesinde"; src/lib/yabanci-rapor.ts › subeYeri), `para` şubenin para birimi.
- * `brutEkranda`: şubenin ekranı brüt marjı çizer (PN12, mağaza; brutMarjEkranda): cevap onu vermez, not nerede olduğunu söyler
+ * `brutEkranda`: şubenin ekranı brüt marjı çizer (PN12, mağaza; brutMarjEkranda): cevap onu vermez, not nerede olduğunu söyler.
+ * `dil`: metinlerin dili; `yer` de o dilde verilir. Asistan ve Claude bağlantısı vermez (Türkçe), indirilen dosya kişininkini verir
  */
-export function yabanciAySummary(model: Model, month: string, ctx: { base: string }, para: ParaBicimi, yer: string, brutEkranda = false): YabanciAyOzeti {
-  const t = (v: number | null | undefined) => duz(para.tl(v));
-  const d = dashboard(model, month);
+export function yabanciAySummary(model: Model, month: string, ctx: { base: string }, para: ParaBicimi, yer: string, brutEkranda = false, dil: Dil = "tr"): YabanciAyOzeti {
+  const m = yabanciAyMetin(dil);
+  const ekranSozu = genelBakisHesapMetin(dil);
+  const { num, monthLabel } = ortakBicim(dil);
+  const bolen = (o: number) => bolenYazisi(o, dil);
+  const paraYazisi = paraDilde(para, dil);
+  const t = (v: number | null | undefined) => duz(paraYazisi.tl(v));
+  const d = dashboard(model, month, undefined, dil);
   const pm = model.pnlMonth(month);
   const pos = model.posNet(month);
   const k = yabanciKar(pm);
@@ -110,31 +120,31 @@ export function yabanciAySummary(model: Model, month: string, ctx: { base: strin
       kar,
       karMarjiYuzde: kar !== null && k.ciro ? pctNum(kar / k.ciro) : null,
     };
-    if (kar !== null && k.ciro !== null) hesap.push(`${YABANCI_KAR_ETIKETI} = KDV hariç ciro − kayıtlı giderler = ${t(k.ciro)} − ${t(k.gider)} = ${t(kar)}`);
+    if (kar !== null && k.ciro !== null) hesap.push(m.karHesabi(ekranSozu.karZararKayitliGiderlerle, t(k.ciro), t(k.gider), t(kar)));
     if (pm.revenue !== null && iade) {
-      hesap.push(`Net ciro (KDV dahil) = POS cirosu ${t(pm.revenue)} − önceki gün iadeleri ${t(iade.total)} (${num(iade.count)} belge) = ${t(sumKurus([pm.revenue, -iade.total]))}`);
+      hesap.push(m.netCiro(t(pm.revenue), t(iade.total), num(iade.count), t(sumKurus([pm.revenue, -iade.total]))));
     }
     if (pm.revenue !== null && pos && oran !== null) {
       const u = pos.ulke;
       // Ne dökümlü ne oranla gün varsa (günü olmayan kasa dökümü) parça cümlesi boş kalırdı: ayın toplamı cümlesi
       const nasil =
         !u || u.ayToplami || (!u.dokum.gun && !u.oranla.gun)
-          ? `${t(pm.revenue)} ÷ ${bolen(oran)} (ayın cirosu tek seferde, ülkenin standart oranı ${oranYazisi(oran)})`
+          ? m.tekSeferde(t(pm.revenue), bolen(oran), oranYazisi(oran, dil))
           : [
-              u.dokum.gun ? `${num(u.dokum.gun)} gün kasanın KDV dökümünden (ciro ${t(u.dokum.ciro)}, matrah ${t(u.dokum.matrah)})` : null,
-              u.oranla.gun ? `${num(u.oranla.gun)} gün ülkenin standart oranıyla (${t(u.oranla.ciro)} ÷ ${bolen(oran)} = ${t(u.oranla.matrah)})` : null,
+              u.dokum.gun ? m.dokumden(num(u.dokum.gun), t(u.dokum.ciro), t(u.dokum.matrah)) : null,
+              u.oranla.gun ? m.oranla(num(u.oranla.gun), t(u.oranla.ciro), bolen(oran), t(u.oranla.matrah)) : null,
             ]
               .filter((x): x is string => x !== null)
               .join(" + ");
-      const iadeMatrahi = iade && iade.base !== null ? ` − önceki gün iadelerinin matrahı ${t(iade.base)}` : "";
-      hesap.push(`KDV hariç ciro = ${nasil}${iadeMatrahi} = ${t(pos.net)}; KDV ${t(pos.vat)}`);
+      const iadeMatrahi = iade && iade.base !== null ? m.iadeMatrahi(t(iade.base)) : "";
+      hesap.push(m.kdvHaric(nasil, iadeMatrahi, t(pos.net), t(pos.vat)));
     }
-    hesap.push(`Kayıtlı giderler = şubenin sabit giderleri ${t(k.sabit)} + aylık harcamaları ${t(k.harcama)} = ${t(k.gider)}. ${YABANCI_KAR_NOTU}`);
+    hesap.push(m.giderler(t(k.sabit), t(k.harcama), t(k.gider), ekranSozu.malStogununDegisimiVe));
     if (pm.prorationDays > 0 && pm.prorationDays < dim) {
       hesap.push(
         pm.prorationDays === pm.openDays
-          ? `Sabit giderler açık güne göre: ${num(pm.openDays)} / ${num(dim)} gün`
-          : `Sabit giderler ayın geçen gününe göre (açık gün kasa raporlarından): ${num(pm.prorationDays)} / ${num(dim)} gün`,
+          ? m.acikGuneGore(num(pm.openDays), num(dim))
+          : m.gecenGuneGore(num(pm.prorationDays), num(dim)),
       );
     }
   }
@@ -142,15 +152,15 @@ export function yabanciAySummary(model: Model, month: string, ctx: { base: strin
   // aynı sayıyı gösterir), yoksa kâr yok. Ülkenin oranı bilinmiyorsa kâr hiç verilmez (ekranlar kâr kartını çizmez)
   if (pm.revenue === null) {
     const yalnizGider = gerceklesen?.kar !== null && gerceklesen?.kar !== undefined;
-    uyarilar.push(`${label} için POS cirosu girilmedi (Satışlar'daki ay bilgisi ya da kasa raporu): ${yalnizGider ? "kâr yalnız kayıtlı giderlerle bulundu, ciro sıfır sayıldı" : "kâr hesaplanmadı"}.`);
+    uyarilar.push(m.ciroYok(label, yalnizGider));
   }
-  if (oran === null && gerceklesen) uyarilar.push("Şubenin ülkesinin KDV oranı bilinmiyor: KDV hariç ciro ve kâr hesaplanmadı.");
+  if (oran === null && gerceklesen) uyarilar.push(m.oranYok);
 
-  const ekran = kdvHaricNotu("genel-bakis", yer, para.birim, oran, Boolean(pm.iade), brutEkranda && "ekranda");
-  kaynak.push(duz(kasaMonthLine(info, para) ?? "Ciro ve açık gün: Satışlar'a girilen ay bilgisi"));
-  if (info?.kasa?.till.missing.length || info?.kasa?.till.closed?.length) kaynak.push(missingSentence(info.kasa.till));
-  kaynak.push("Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)");
-  kaynak.push(`Tutarlar ${para.kod || para.birim}; para dönüşümü yok`);
+  const ekran = kdvHaricNotu("genel-bakis", yer, para.birim, oran, Boolean(pm.iade), brutEkranda && "ekranda", dil);
+  kaynak.push(duz(kasaMonthLine(info, paraYazisi, dil) ?? m.ayBilgisi));
+  if (info?.kasa?.till.missing.length || info?.kasa?.till.closed?.length) kaynak.push(missingSentence(info.kasa.till, dil));
+  kaynak.push(m.giderKaynagi);
+  kaynak.push(m.paraBirimi(para.kod || para.birim));
 
   return {
     ay: month,
@@ -187,17 +197,20 @@ export interface YabanciYilOzeti {
   panelAdresi: string;
 }
 
-export function yabanciYilSummary(model: Model, year: number, ctx: { base: string }, para: ParaBicimi, yer: string, brutEkranda = false): YabanciYilOzeti {
-  const t = (v: number | null | undefined) => duz(para.tl(v));
+export function yabanciYilSummary(model: Model, year: number, ctx: { base: string }, para: ParaBicimi, yer: string, brutEkranda = false, dil: Dil = "tr"): YabanciYilOzeti {
+  const m = yabanciAyMetin(dil);
+  const { num, monthLabel } = ortakBicim(dil);
+  const paraYazisi = paraDilde(para, dil);
+  const t = (v: number | null | undefined) => duz(paraYazisi.tl(v));
   const current = model.currentMonth;
   const oran = model.ds.yabanciKdv?.oran ?? null;
   // Gelir-gider'in yabancı tablosuyla aynı sütunlar (src/app/panel/gelir-gider/page.tsx › YabanciGelirGider)
   const aktif = yearMonths(year)
-    .map((m) => ({ m, c: model.pnlMonth(m) }))
-    .filter(({ m, c }) => m <= current && (c.revenue !== null || c.expenses !== 0 || (c.info?.openDays ?? null) !== null));
-  const aylar = aktif.map(({ m, c }) => {
+    .map((ay) => ({ ay, c: model.pnlMonth(ay) }))
+    .filter(({ ay, c }) => ay <= current && (c.revenue !== null || c.expenses !== 0 || (c.info?.openDays ?? null) !== null));
+  const aylar = aktif.map(({ ay, c }) => {
     const k = yabanciKar(c);
-    return { ay: m, ayAdi: monthLabel(m), ciroKdvDahil: c.revenue === null ? null : kurus(c.revenue), ciroKdvHaric: k.ciro === null ? null : kurus(k.ciro), gider: k.gider, kar: karOf(k, oran) };
+    return { ay, ayAdi: monthLabel(ay), ciroKdvDahil: c.revenue === null ? null : kurus(c.revenue), ciroKdvHaric: k.ciro === null ? null : kurus(k.ciro), gider: k.gider, kar: karOf(k, oran) };
   });
   const topla = (xs: (number | null)[]) => {
     const dolu = xs.filter((v): v is number => v !== null);
@@ -210,16 +223,19 @@ export function yabanciYilSummary(model: Model, year: number, ctx: { base: strin
     kar: topla(aylar.map((a) => a.kar)),
   };
   const iadeli = aktif.some(({ c }) => c.iade);
-  const ekran = kdvHaricNotu("gelir-gider", yer, para.birim, oran, iadeli, brutEkranda && "ekranda");
+  const ekran = kdvHaricNotu("gelir-gider", yer, para.birim, oran, iadeli, brutEkranda && "ekranda", dil);
   const hesap = [
     oran !== null
-      ? `Her ayın ${YABANCI_KAR_ETIKETI} = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, ${oranYazisi(oran)}) − şubenin sabit giderleri ve aylık harcamaları`
-      : "Ülkenin KDV oranı bilinmediği için KDV hariç ciro ve kâr hesaplanmadı; ciro KDV dahil",
+      ? m.yilKari(genelBakisHesapMetin(dil).karZararKayitliGiderlerle, oranYazisi(oran, dil))
+      : m.yilOranYok,
     aylar.length
-      ? `${year}: ${num(aylar.length)} ay (${aylar.map((a) => a.ayAdi).join(", ")})${
-          toplam.kar !== null && toplam.ciroKdvHaric !== null ? ` → KDV hariç ciro ${t(toplam.ciroKdvHaric)} − gider ${t(toplam.gider)} = ${t(toplam.kar)}` : ""
-        }`
-      : `${year} yılında cirosu ya da gideri olan ay yok`,
+      ? m.yilAylari(
+          String(year),
+          num(aylar.length),
+          aylar.map((a) => a.ayAdi).join(", "),
+          toplam.kar !== null && toplam.ciroKdvHaric !== null ? m.yilSonucu(t(toplam.ciroKdvHaric), t(toplam.gider), t(toplam.kar)) : "",
+        )
+      : m.yilBos(String(year)),
   ];
   return {
     yil: year,
@@ -230,8 +246,8 @@ export function yabanciYilSummary(model: Model, year: number, ctx: { base: strin
     not: { baslik: ekran.title, metin: ekran.text },
     hesap,
     kaynak: [
-      "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
-      `Tutarlar ${para.kod || para.birim}; para dönüşümü yok`,
+      m.yilKaynagi,
+      m.paraBirimi(para.kod || para.birim),
     ],
     panelAdresi: panelUrl(ctx.base, `/panel/gelir-gider?yil=${year}`),
   };

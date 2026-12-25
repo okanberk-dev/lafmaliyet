@@ -13,15 +13,24 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { buildYabanciWorkbook, type YabanciKitapGirdisi } from "../src/app/api/export/yabanci-kitap";
+import { yabanciKitapMetin } from "../src/app/api/export/yabanci-kitap-metin";
+import { giderMetin } from "../src/app/panel/giderler/gider-metin";
 import { Yukleniyor } from "../src/components/dil/yukleniyor";
+import { ASILPOS_CARD_NOTE } from "../src/lib/asilpos/card-expenses";
 import { staffAutoNote } from "../src/lib/asilpos/foto";
 import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
 import { asilposOpeningNote, autoNote } from "../src/lib/asilpos/gun-sonu";
 import { otomatikNotDilinde } from "../src/lib/asilpos/otomatik-not";
+import { pnlSabitMetin } from "../src/lib/calc/engine/pnl-motor-metin";
 import { cashEmailSections, whatsappText, type CashReportFields } from "../src/lib/cash-report";
 import { CIKTI_PARA_SINIFI, paraKapaliMetni, type CiktiAdi } from "../src/lib/cikti-para";
 import type { Dil } from "../src/lib/dil";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
+import { turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { kayitliNot, saklananNot } from "../src/lib/harcama-kayit-metin";
+import { longDateTR } from "../src/lib/reminders";
+import { FIXED_PERIODS, FIXED_SECTIONS } from "../src/lib/constants";
 import { yabanciAySummary, yabanciYilSummary } from "../src/lib/mcp/answers/yabanci-ay";
 import { kdvHaricNotu, yabanciKayitNotu } from "../src/lib/yabanci-rapor";
 
@@ -46,36 +55,40 @@ const DURUMLAR: Record<string, { secenek: KenyaSecenek; ay: string; brut?: boole
 };
 
 /** Kitabın girdisi (src/app/api/export/route.ts'in kurduğu gibi) */
-function girdi(ad: string, ek: Partial<YabanciKitapGirdisi> = {}): YabanciKitapGirdisi {
+function girdi(ad: string, ek: Partial<YabanciKitapGirdisi> = {}, dil: Dil = "tr"): YabanciKitapGirdisi {
   const { secenek, ay, brut = false } = DURUMLAR[ad];
   const model = kenyaModeli(secenek);
+  const yer = dil === "en" ? "In the Kenya branch" : YER;
+  const bolum = pnlSabitMetin(dil).bolum;
+  const donem = giderMetin(dil).donem;
   return {
     sube: "Nairobi",
     para: KES,
     ay,
-    ozet: yabanciAySummary(model, ay, { base: "" }, KES, YER, brut),
-    yil: yabanciYilSummary(model, 2026, { base: "" }, KES, YER, brut),
+    ozet: yabanciAySummary(model, ay, { base: "" }, KES, yer, brut, dil),
+    yil: yabanciYilSummary(model, 2026, { base: "" }, KES, yer, brut, dil),
     satis: {
       satirlar: SATIRLAR.satirlar,
       komisyon: ad === "dokumlu" ? { tutar: 35.5, kart: 1_750, oran: 0.0225 } : ad === "iadeli" ? { tutar: 35, kart: 1_750, oran: null } : null,
-      not: kdvHaricNotu("satislar", YER, "KES", secenek.oran === undefined ? 0.16 : secenek.oran, false, brut && "ekranda"),
+      not: kdvHaricNotu("satislar", yer, "KES", secenek.oran === undefined ? 0.16 : secenek.oran, false, brut && "ekranda", dil),
     },
     sabit: {
       kalemler: [
-        { ad: "Shop rent", bolum: "Kira", donem: "Aylık", tutar: 30_000, aylik: 30_000, baslangic: "2026-01", bitis: null, not: null },
-        { ad: "Güvenlik", bolum: "İşletme genel giderleri", donem: "Haftalık", tutar: 1_000, aylik: 4_333.333, baslangic: null, bitis: "2026-12", not: "sözleşmeli" },
+        { ad: "Shop rent", bolum: bolum.kira, donem: donem.aylik, tutar: 30_000, aylik: 30_000, baslangic: "2026-01", bitis: null, not: null },
+        { ad: "Güvenlik", bolum: bolum.genel, donem: donem.haftalik, tutar: 1_000, aylik: 4_333.333, baslangic: null, bitis: "2026-12", not: "sözleşmeli" },
       ],
       yatirimlar: SATIRLAR.yatirimlar,
-      not: yabanciKayitNotu("giderler", YER, "KES"),
+      not: yabanciKayitNotu("giderler", yer, "KES", dil),
     },
     harcamalar: {
       satirlar: [
-        { tarih: `${ay}-03`, kategori: "Cleaning", aciklama: "bleach", odeme: "Nakit", tutar: 1_200, not: null },
+        { tarih: `${ay}-03`, kategori: "Cleaning", aciklama: "bleach", odeme: yabanciKitapMetin(dil).odeme.nakit, tutar: 1_200, not: null },
         { tarih: `${ay}-04`, kategori: "Kırtasiye", aciklama: null, odeme: null, tutar: 800.5, not: "fiş" },
       ],
-      not: yabanciKayitNotu("harcamalar", YER, "KES"),
+      not: yabanciKayitNotu("harcamalar", yer, "KES", dil),
     },
     now: new Date("2026-12-16T09:00:00.000Z"),
+    ...(dil === "en" ? { dil } : {}),
     ...ek,
   };
 }
@@ -219,4 +232,84 @@ test("yükleme iskeletinin adı kaynakta gömülü değil; Türkçe iskelet bug�
     "önceden çizilen kopya",
   );
   assert.match(readFileSync("src/components/dil/yukleniyor.tsx", "utf8"), /useSayfaDili\(\)/, "sayfa içi geçişte sayfanın dili");
+});
+
+// ---------------------------------------------------------------- P1-05: indirilen kitap ve özetleri
+
+const TURKCE = new Set<string>(TURKCE_ASCII);
+type Dokum = { ozellikler: { creator: string; title: string | null }; sekmeler: { ad: string; satir: number; genislikler: number[]; hucreler: [string, unknown, unknown, unknown, unknown][] }[] };
+
+/** Kişinin ve kasanın yazdığı metinler: kitapta olduğu gibi durur */
+function yazilanlar(g: YabanciKitapGirdisi): Set<string> {
+  return new Set(
+    [
+      ...g.satis.satirlar.flatMap((x) => [x.ad, x.not]),
+      ...g.sabit.kalemler.flatMap((x) => [x.ad, x.not]),
+      ...g.sabit.yatirimlar.flatMap((x) => [x.ad, x.not]),
+      ...g.harcamalar.satirlar.flatMap((x) => [x.kategori, x.aciklama, x.not]),
+    ].filter((x): x is string => !!x),
+  );
+}
+
+test("İngilizce kitapta Türkçe söz kalmaz; sayılar, sıra ve biçimler Türkçe kitabınkiyle aynı", () => {
+  for (const ad of Object.keys(DURUMLAR))
+    for (const ek of [{}, { marka: "asil" as const }]) {
+      const g = girdi(ad, ek, "en");
+      const tr = tamDokum(buildYabanciWorkbook(girdi(ad, ek))) as Dokum;
+      const en = tamDokum(buildYabanciWorkbook(g)) as Dokum;
+      const yazilan = yazilanlar(g);
+      assert.deepEqual(en.sekmeler.map((x) => x.ad), ["How to read", "Summary", "Income & expenses 2026", "Sales", "Fixed expenses", "Monthly spending"]);
+      assert.equal(en.ozellikler.creator, ek.marka ? "Asil admin panel" : "L'Affogato");
+      for (const [i, sekme] of en.sekmeler.entries()) {
+        const asil = tr.sekmeler[i];
+        assert.deepEqual([sekme.satir, sekme.genislikler, sekme.hucreler.length], [asil.satir, asil.genislikler, asil.hucreler.length], `${ad} ${sekme.ad}`);
+        for (const [k, [yer, deger, ...bicim]] of sekme.hucreler.entries()) {
+          const [asilYer, asilDeger, ...asilBicim] = asil.hucreler[k];
+          const nerede = `${ad} ${sekme.ad} ${yer}`;
+          assert.deepEqual([yer, bicim], [asilYer, asilBicim], nerede);
+          if (typeof deger !== "string") assert.deepEqual(deger, asilDeger, nerede);
+          else if (yazilan.has(deger)) assert.equal(deger, asilDeger, nerede);
+          else {
+            assert.deepEqual(turkceKalanlar(deger, TURKCE), [], `${nerede}: ${deger}`);
+            assert.doesNotMatch(deger, /%\d|\d₺|₺/, nerede);
+            // Metindeki rakamlar da aynı: ayraçları dışında tek hane değişmez
+            if (typeof asilDeger === "string") assert.deepEqual(rakamlar(deger), rakamlar(asilDeger), `${nerede}: ${deger}`);
+          }
+        }
+      }
+    }
+});
+
+/** Metindeki sayılar, ayraçsız ve sırasız (cümle kurulurken sayının yeri değişebilir) */
+const rakamlar = (s: string) => (s.match(/\d[\d.,]*/g) ?? []).map((n) => n.replace(/[.,]/g, "")).sort();
+
+test("panelin harcamaya yazdığı kaynak notu okuyanın dilinde, kayda yine Türkçe döner; kişinin yazdığı olduğu gibi", () => {
+  // Notu yazan yerler (src/server/cash-outs/write.ts, asilpos/card-expenses.ts, cari/entries.ts) ile aynı söz
+  for (const gun of ["2026-10-21", "2024-02-29", "2026-12-06"]) {
+    for (const [tr, en] of [
+      [`Kasadan · ${longDateTR(gun)}`, `From the till · ${longDateTR(gun, "en")}`],
+      [`${ASILPOS_CARD_NOTE} · ${longDateTR(gun)}`, `Company card · AsilPOS · ${longDateTR(gun, "en")}`],
+      ["Cari · faturasız", "Supplier account · without invoice"],
+    ]) {
+      assert.equal(kayitliNot(tr, "en"), en);
+      assert.equal(saklananNot(en, "en"), tr);
+      assert.deepEqual([kayitliNot(tr), saklananNot(tr)], [tr, tr]);
+    }
+  }
+  for (const x of ["", "fiş", "Kasadan · dün", "Kasadan · 21 Ekim Salısı", "Kasadan · 21 Ekim Çarşamba, ikinci fiş", "From the till · yesterday"]) assert.deepEqual([kayitliNot(x, "en"), saklananNot(x, "en")], [x, x]);
+  for (const [dosya, soz] of [["src/server/cash-outs/write.ts", "`Kasadan · ${longDateTR("], ["src/server/asilpos/card-expenses.ts", "`${ASILPOS_CARD_NOTE} · ${longDateTR("], ["src/server/cari/entries.ts", '"Cari · faturasız"']] as const)
+    assert.ok(readFileSync(dosya, "utf8").includes(soz), dosya);
+});
+
+test("dosyanın bölüm ve dönem adları ekranın kataloğundan; Türkçesi bugünkü adlar", () => {
+  assert.deepEqual(pnlSabitMetin.tr.bolum, Object.fromEntries(FIXED_SECTIONS.map((x) => [x.key, x.label])));
+  assert.deepEqual(giderMetin.tr.donem, Object.fromEntries(FIXED_PERIODS.map((x) => [x.key, x.label])));
+});
+
+test("kitabın dili dosyayı indirenin; özetin öbür okurları (asistan, Claude bağlantısı) dil vermez", () => {
+  const uc = readFileSync("src/app/api/export/route.ts", "utf8");
+  assert.match(uc, /async function yabanciExport\([^)]*\)[^{]*\{\n {2}const dil = await istekDili\(\);/);
+  for (const m of uc.matchAll(/\b(subeYeri|kdvHaricNotu|yabanciKayitNotu|yabanciAySummary|yabanciYilSummary)\(.*/g)) assert.match(m[0], /, dil\)[,;]$/, m[1]);
+  for (const f of ["src/server/mcp/tools.ts", "src/server/asistan-ses/ek-okuyucular.ts"])
+    for (const cagri of readFileSync(f, "utf8").match(/yabanci(?:Ay|Yil)Summary\([^;\n]*/g) ?? []) assert.doesNotMatch(cagri, /\bdil\b|"en"/, f);
 });

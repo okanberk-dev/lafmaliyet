@@ -3,6 +3,7 @@
  * eslint.config.mjs). Bir alanı çeviren PR kendi yollarını ekler; liste kısalmaz.
  */
 export const CEVRILEN = [
+  "src/app/api/export/yabanci-kitap.ts",
   "src/app/api/foto/[id]",
   "src/app/api/foto/route.ts",
   "src/app/api/magaza",
@@ -166,6 +167,8 @@ export const CEVRILEN = [
   "src/server/vardiya/pdf.ts",
   "src/server/checklists/month-pdf.ts",
   "src/lib/checklist-month.ts",
+  "src/lib/asilpos/acilis-duzeltmesi.ts",
+  "src/lib/mcp/answers/yabanci-ay.ts",
   "src/server/staff-docs.ts",
   "src/server/staff-advances.ts",
   "src/lib/staff-advances.ts",

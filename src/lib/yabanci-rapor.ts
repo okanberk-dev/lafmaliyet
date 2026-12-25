@@ -102,11 +102,9 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
         };
       case "satislar":
         return {
-          title: `${yer} satırlar KDV dahil`,
-          text: `Satırlar ${ad} ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro ${
-            // Mağazada (PN12) mal maliyeti ve brüt marj başka ekranda var: "bu şubede" değil, "satırlarda"
-            brut === "ekranda" ? `satırlarda gösterilmez. ${YABANCI_BRUT_EKRANDA}` : "bu şubede gösterilmez."
-          } ${KART_KOMISYONU_NOTU}`,
+          title: m.satirlarKdvDahil(yer),
+          // Mağazada (PN12) mal maliyeti ve brüt marj başka ekranda var: "bu şubede" değil, "satırlarda"
+          text: m.satislarKdvBilinen(ad, brut === "ekranda" ? `${m.satirlardaGosterilmez} ${m.brutMarjBuradaVerilmez}` : m.subedeGosterilmez, m.kartKomisyonuNotu),
         };
       case "gelir-gider":
         return {
@@ -125,7 +123,7 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
     case "satislar":
       return {
         title,
-        text: `Satırlar ${ad} ile, KDV dahil. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. ${KART_KOMISYONU_NOTU}`,
+        text: m.satislarKdvBilinmeyen(ad, m.kartKomisyonuNotu),
       };
     case "gelir-gider":
       return {
@@ -169,8 +167,7 @@ export const IADE_NET_ALT = gelirGiderKural.tr.iadeNetAlt;
  * Satışlar'ın kart komisyonu notu (PN06): kartın komisyonu KDV'ye ve ürün kataloğuna bağlı değildir, ülkenin oranı bilinsin
  * bilinmesin yazılır. Kâra girmez (kayıtlı giderlerle kârın tanımı P11'deki gibi; Gelir-gider'in notu değişmedi)
  */
-export const KART_KOMISYONU_NOTU =
-  "Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez.";
+export const KART_KOMISYONU_NOTU = genelBakisHesapMetin.tr.kartKomisyonuNotu;
 
 /** Yabancı şubenin ayının kart komisyonu (PN06; yabanciKartKomisyonu) */
 export interface YabanciKartKomisyonu {

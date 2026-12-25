@@ -34,7 +34,7 @@ import { belirsizMi, ortakBicim } from "@/lib/dil/ortak-bicim";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { giderGrubuMetin } from "@/lib/gider-grubu-metin";
-import { kayitliAciklama, saklananAciklama } from "@/lib/harcama-kayit-metin";
+import { kayitliAciklama, kayitliNot, saklananAciklama, saklananNot } from "@/lib/harcama-kayit-metin";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { genitive } from "@/lib/recipe-change";
 import { yabanciParada } from "@/lib/yabanci-rapor";
@@ -605,7 +605,7 @@ export function MonthlyExpenses({
                                   {tarih(e.date)}
                                   {branches.ask ? ` · ${branchName(e.branchId ?? EXPENSE_SHARED)}` : ""}
                                   {e.paymentMethod ? ` · ${METHOD_LABEL(soz)[e.paymentMethod]}` : ""}
-                                  {e.note ? ` · ${e.note}` : ""}
+                                  {e.note ? ` · ${kayitliNot(e.note, dil)}` : ""}
                                 </span>
                               </span>
                               <span className="shrink-0 text-sm text-ink tabular">{tl(e.amount, 2)}</span>
@@ -916,7 +916,7 @@ function EntryDialog({
             />
           ) : null}
           <Field label={soz.not} htmlFor="e-note" className="sm:col-span-2">
-            <Textarea id="e-note" rows={2} value={draft.note} onChange={(e) => set({ note: e.target.value })} />
+            <Textarea id="e-note" rows={2} value={kayitliNot(draft.note, dil)} onChange={(e) => set({ note: saklananNot(e.target.value, dil) })} />
           </Field>
         </fieldset>
       </div>

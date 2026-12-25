@@ -6,17 +6,28 @@
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/dil-magaza-kalan-db.test.ts
 
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
 
 import { eq } from "drizzle-orm";
 import ExcelJS from "exceljs";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
+import { turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import * as s from "../src/server/db/schema";
 
 import { tamDokum } from "./helpers/kenya-kitap";
 import { altin } from "./helpers/para-altin";
 import { girisYap, kur, type Ortam } from "./helpers/para-altin-db";
+
+const TURKCE = new Set<string>(TURKCE_ASCII);
+interface Cikti {
+  durum: number;
+  ad?: string;
+  metin?: string;
+  kitap?: { sekmeler: { ad: string; hucreler: [string, unknown][] }[] };
+}
 
 const URL_ = process.env.DIL_MAGAZA_TEST_DATABASE_URL;
 
@@ -76,5 +87,27 @@ describe("indirilen dosyalar ve uçların iletileri", { skip: !URL_ && "DIL_MAGA
 
   test("altın: Türkçe kullanan yöneticinin dosyaları ve uçların metinleri değişmedi", async () => {
     altin("dil-magaza/uclar", await hepsi());
+  });
+
+  test("dili İngilizce yöneticinin kitabı İngilizce, rakamları aynı; muhasebenin dosyası değişmez", async () => {
+    const tr = (await hepsi()) as Record<string, Cikti>;
+    await o.db.update(s.users).set({ locale: "en" }).where(eq(s.users.id, o.users.admin));
+    try {
+      const en = (await hepsi()) as Record<string, Cikti>;
+      if (process.env.DIL_MAGAZA_YAZ) writeFileSync(process.env.DIL_MAGAZA_YAZ, JSON.stringify(en, null, 1));
+      assert.deepEqual(en["aylik dosya"], tr["aylik dosya"]);
+      assert.equal(en.kitap.ad, tr.kitap.ad, "dosyanın adı");
+      assert.deepEqual(en.kitap.kitap!.sekmeler.map((x) => x.ad), ["How to read", "Summary", `Income & expenses ${o.ay.slice(0, 4)}`, "Sales", "Fixed expenses", "Monthly spending"]);
+      for (const [i, sekme] of en.kitap.kitap!.sekmeler.entries())
+        for (const [k, [yer, deger]] of sekme.hucreler.entries()) {
+          const [asilYer, asil] = tr.kitap.kitap!.sekmeler[i].hucreler[k];
+          assert.equal(yer, asilYer);
+          if (typeof deger !== "string") assert.deepEqual(deger, asil, `${sekme.ad} ${yer}`);
+          // Kayıtta yazan ad ve not olduğu gibi; dosyanın kendi sözünde Türkçe kalmaz
+          else if (deger !== asil) assert.deepEqual(turkceKalanlar(deger, TURKCE), [], `${sekme.ad} ${yer}: ${deger}`);
+        }
+    } finally {
+      await o.db.update(s.users).set({ locale: null }).where(eq(s.users.id, o.users.admin));
+    }
   });
 });

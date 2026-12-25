@@ -14,7 +14,7 @@ import { otomatikNotMetin } from "./otomatik-not-metin";
 export type MetinYeri = "ekran" | "gonderi";
 
 /** Kasanın yazdığı tutar: lira "₺1.500,00", öbür birimler kodla "KES 1,500" (araları bölünmez boşluk) */
-const TUTAR = "(?:₺|[A-Z]{3}[\u00a0 ])\\d[\\d.,]*";
+const TUTAR = "(?:₺|[A-Z]{3}[\u00a0 ])\\d[\\d.,]*"; // para-ağacı: okunan kalıp, tutar yazmaz
 /** Notun içinde cümlenin kendisi (tutarları olabildiğince uzun okunur: sondaki nokta cümleden sonra gelir) */
 export const DUZELTME_KALIBI = otomatikNotMetin.tr.acilisDuzeltildi("\u0001", "\u0001").replaceAll("\u0001", TUTAR);
 

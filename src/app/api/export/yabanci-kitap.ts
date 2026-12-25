@@ -10,13 +10,16 @@
 
 import ExcelJS from "exceljs";
 
-import { MARKA_ADI, type EpostaMarkasi } from "../../../lib/eposta-marka";
-import { dateTimeTR, monthLabel, num, type ParaBicimi } from "../../../lib/format";
+import type { Dil } from "../../../lib/dil";
+import { ortakBicim, paraDilde } from "../../../lib/dil/ortak-bicim";
+import { markaAdi, type EpostaMarkasi } from "../../../lib/eposta-marka";
+import type { ParaBicimi } from "../../../lib/format";
+import { genelBakisHesapMetin } from "../../../lib/genel-bakis-hesap-metin";
 import type { YabanciAyOzeti, YabanciYilOzeti } from "../../../lib/mcp/answers/yabanci-ay";
 import { kurus, sumKurus } from "../../../lib/money";
-import { YABANCI_KAR_ETIKETI } from "../../../lib/yabanci-rapor";
 
 import { excelDate, HEADER_ARGB, TOTAL_ARGB } from "./workbook";
+import { yabanciKitapMetin } from "./yabanci-kitap-metin";
 
 /** Ekran notu (başlık ve metin): ekranın kendi notunun aynısı */
 export interface YabanciNot {
@@ -50,11 +53,14 @@ export interface YabanciKitapGirdisi {
   now: Date;
   /** Dosyanın anlattığı şubenin markası (src/lib/eposta-marka.ts › epostaMarkasi); verilmezse kafelerin adı */
   marka?: EpostaMarkasi;
+  /** Dosyayı indirenin dili; notlar ve özetler de o dilde verilir. Verilmezse Türkçe */
+  dil?: Dil;
 }
 
 /** Sekmelerin adları (sırasıyla) */
-export function yabanciSekmeler(ay: string): string[] {
-  return ["Nasıl Okunur", "Özet", `Gelir-Gider ${ay.slice(0, 4)}`, "Satış", "Sabit Giderler", "Aylık Harcamalar"];
+export function yabanciSekmeler(ay: string, dil: Dil = "tr"): string[] {
+  const s = yabanciKitapMetin(dil).sekme;
+  return [s.kapak, s.ozet, s.yil(ay.slice(0, 4)), s.satis, s.sabit, s.harcama];
 }
 
 /** Para hücresinin biçimi: şubenin kesri ve kodu ("#,##0 "KES""); eksi kırmızı */
@@ -75,13 +81,19 @@ const MUTED_FONT: Partial<ExcelJS.Font> = { color: { argb: "FF71717A" } };
 /** Yabancı şubenin dosyası */
 export function buildYabanciWorkbook(g: YabanciKitapGirdisi): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
-  const isletme = MARKA_ADI[g.marka ?? "laffogato"];
+  const dil = g.dil ?? "tr";
+  const m = yabanciKitapMetin(dil);
+  const { num, monthLabel, tarihSaat } = ortakBicim(dil);
+  const karAdi = genelBakisHesapMetin(dil).karZararKayitliGiderlerle;
+  const isletme = markaAdi(g.marka ?? "laffogato", dil);
   wb.creator = isletme;
   if (g.marka === "asil") wb.title = `${isletme} – ${g.sube}`;
   wb.created = g.now;
   const money = yabanciParaBicimi(g.para);
   const kod = g.para.kod;
-  const [kapakAdi, ozetAdi, yilAdi, satisAdi, sabitAdi, harcamaAdi] = yabanciSekmeler(g.ay);
+  /** Yüzde, en çok `hane` ondalıkla: "%1,5" ya da "1.5%" */
+  const yuzde = (v: number, hane: number) => (dil === "en" ? `${num(v, hane)}%` : `%${num(v, hane)}`);
+  const [kapakAdi, ozetAdi, yilAdi, satisAdi, sabitAdi, harcamaAdi] = yabanciSekmeler(g.ay, dil);
   const ayAdi = monthLabel(g.ay);
 
   const sayfa = (ad: string, genislik: number[]) => {
@@ -127,34 +139,34 @@ export function buildYabanciWorkbook(g: YabanciKitapGirdisi): ExcelJS.Workbook {
 
   // ---------------------------------------------------------------- Nasıl Okunur
   const kapak = sayfa(kapakAdi, [22, 100]);
-  baslik(kapak, `${isletme} – ${g.sube} şubesi raporu`);
+  baslik(kapak, m.kapakBasligi(isletme, g.sube));
   for (const [k, v] of [
-    ["Dönem", ayAdi],
-    ["Kapsam", `${g.sube} şubesi: yalnız bu şubenin satışı, kasası ve giderleri. Öbür şubeler ve işletme geneli kayıtlar bu dosyada yok.`],
-    ["Para birimi", `Tutarlar ${kod}; para dönüşümü yok.`],
-    ["Hazırlandı", dateTimeTR(g.now)],
+    [m.donem, ayAdi],
+    [m.kapsam, m.kapsamAciklama(g.sube)],
+    [m.paraBirimi, m.paraAciklama(kod)],
+    [m.hazirlandi, tarihSaat(g.now)],
   ] as const) {
     const r = kapak.addRow([k, v]);
     r.getCell(1).font = { bold: true };
   }
   kapak.addRow([]);
-  kapak.addRow(["Sayfalar"]).font = SECTION_FONT;
+  kapak.addRow([m.sayfalar]).font = SECTION_FONT;
   for (const [ad, ne] of [
-    [ozetAdi, "Genel bakış'ın rakamları: ciro, KDV hariç ciro, şubenin giderleri ve kayıtlı giderlerle kâr"],
-    [yilAdi, "Gelir-gider'in yıl tablosu: ay ay ciro, gider ve kâr"],
-    [satisAdi, "Satışlar: ayın satış satırları ve kart komisyonu"],
-    [sabitAdi, "Sabit giderler: şubenin kendi kalemleri ve tek seferlik yatırımları"],
-    [harcamaAdi, "Aylık harcamalar: ayın harcama kayıtları"],
+    [ozetAdi, m.ne.ozet],
+    [yilAdi, m.ne.yil],
+    [satisAdi, m.ne.satis],
+    [sabitAdi, m.ne.sabit],
+    [harcamaAdi, m.ne.harcama],
   ] as const) {
     kapak.addRow([ad, ne]);
   }
   kapak.addRow([]);
-  kapak.addRow(["Bu şubede olmayanlar: mal maliyeti, reçete ve ürün kârlılığı, sayım, faturalar ve tedarikçiler, personel ve bordro (ekranlarda da yok)."]).font = MUTED_FONT;
+  kapak.addRow([m.olmayanlar]).font = MUTED_FONT;
 
   // ---------------------------------------------------------------- Özet
   const ozet = sayfa(ozetAdi, [46, 20, 60]);
-  baslik(ozet, `Özet · ${ayAdi} · ${g.sube}`);
-  tabloBasi(ozet, ["Kalem", "Tutar", "Açıklama"]);
+  baslik(ozet, m.sekmeBasligi(ozetAdi, ayAdi, g.sube));
+  tabloBasi(ozet, [m.kalem, m.tutar, m.aciklama]);
   const o = g.ozet.gerceklesen;
   if (o) {
     const satir = (ad: string, v: number | null, aciklama: string | null = null) => {
@@ -162,85 +174,85 @@ export function buildYabanciWorkbook(g: YabanciKitapGirdisi): ExcelJS.Workbook {
       bicim(r, { 2: money });
       return r;
     };
-    satir("POS cirosu (KDV dahil)", o.ciroKdvDahil);
+    satir(m.posCirosu, o.ciroKdvDahil);
     if (o.iade) {
-      satir(`Önceki gün iadeleri (${num(o.iade.belge)} belge)`, -o.iade.tutarKdvDahil);
-      satir("Net ciro (KDV dahil)", o.netCiroKdvDahil ?? null);
+      satir(m.iade(num(o.iade.belge)), -o.iade.tutarKdvDahil);
+      satir(m.netCiro, o.netCiroKdvDahil ?? null);
     }
-    satir("KDV hariç ciro", o.ciroKdvHaric);
-    satir("KDV", o.kdv);
-    satir("Sabit giderler (şubenin)", o.sabitGiderler, "Açık güne göre");
-    satir("Aylık harcamalar", o.aylikHarcamalar);
-    toplam(satir("Toplam gider", o.toplamGider));
-    toplam(satir(YABANCI_KAR_ETIKETI, o.kar, o.karMarjiYuzde !== null ? `Marj %${num(o.karMarjiYuzde, 1)}` : null));
+    satir(m.kdvHaricCiro, o.ciroKdvHaric);
+    satir(m.kdv, o.kdv);
+    satir(m.sabitGiderler, o.sabitGiderler, m.acikGuneGore);
+    satir(m.aylikHarcamalar, o.aylikHarcamalar);
+    toplam(satir(m.toplamGider, o.toplamGider));
+    toplam(satir(karAdi, o.kar, o.karMarjiYuzde !== null ? m.marj(yuzde(o.karMarjiYuzde, 1)) : null));
   } else {
-    ozet.addRow([`${ayAdi} için ciro ya da gider yok.`]);
+    ozet.addRow([m.ayBos(ayAdi)]);
   }
-  if (g.ozet.acikGun !== null) ozet.addRow(["Açık gün", `${num(g.ozet.acikGun)} / ${num(g.ozet.ayinGunSayisi)}`]);
+  if (g.ozet.acikGun !== null) ozet.addRow([m.acikGun, `${num(g.ozet.acikGun)} / ${num(g.ozet.ayinGunSayisi)}`]);
   notlar(ozet, { title: g.ozet.not.baslik, text: g.ozet.not.metin }, [
-    { baslik: "Hesap", satirlar: g.ozet.hesap },
-    { baslik: "Uyarılar", satirlar: g.ozet.uyarilar },
-    { baslik: "Kaynak", satirlar: g.ozet.kaynak },
+    { baslik: m.hesap, satirlar: g.ozet.hesap },
+    { baslik: m.uyarilar, satirlar: g.ozet.uyarilar },
+    { baslik: m.kaynak, satirlar: g.ozet.kaynak },
   ]);
 
   // ---------------------------------------------------------------- Gelir-Gider YYYY
   const yil = sayfa(yilAdi, [18, 20, 20, 20, 30]);
-  baslik(yil, `Gelir-Gider ${g.yil.yil} · ${g.sube}`);
-  tabloBasi(yil, ["Ay", "Ciro (KDV dahil)", "KDV hariç ciro", "Gider", YABANCI_KAR_ETIKETI]);
+  baslik(yil, m.yilBasligi(m.sekme.yil(String(g.yil.yil)), g.sube));
+  tabloBasi(yil, [m.ay, m.ciro, m.kdvHaricCiro, m.gider, karAdi]);
   const yilBicimi = { 2: money, 3: money, 4: money, 5: money };
   for (const a of g.yil.aylar) bicim(yil.addRow([a.ayAdi, a.ciroKdvDahil, a.ciroKdvHaric, a.gider, a.kar]), yilBicimi);
   const yt = g.yil.toplam;
-  const ytSatir = yil.addRow(["TOPLAM", yt.ciroKdvDahil, yt.ciroKdvHaric, yt.gider, yt.kar]);
+  const ytSatir = yil.addRow([m.toplam, yt.ciroKdvDahil, yt.ciroKdvHaric, yt.gider, yt.kar]);
   bicim(ytSatir, yilBicimi);
   toplam(ytSatir);
   notlar(yil, { title: g.yil.not.baslik, text: g.yil.not.metin }, [
-    { baslik: "Hesap", satirlar: g.yil.hesap },
-    { baslik: "Kaynak", satirlar: g.yil.kaynak },
+    { baslik: m.hesap, satirlar: g.yil.hesap },
+    { baslik: m.kaynak, satirlar: g.yil.kaynak },
   ]);
 
   // ---------------------------------------------------------------- Satış
   const satis = sayfa(satisAdi, [40, 12, 20, 18, 40]);
-  baslik(satis, `Satış · ${ayAdi} · ${g.sube}`);
-  tabloBasi(satis, ["POS adı", "Adet", "Ciro (KDV dahil)", "Kaynak", "Not"]);
+  baslik(satis, m.sekmeBasligi(satisAdi, ayAdi, g.sube));
+  tabloBasi(satis, [m.posAdi, m.adet, m.ciro, m.kaynak, m.not]);
   for (const l of g.satis.satirlar) {
-    bicim(satis.addRow([l.ad, l.adet, kurus(l.ciro), l.asilposGun !== null ? `AsilPOS · ${num(l.asilposGun)} gün` : "Elle", l.not]), { 2: QTY, 3: money });
+    bicim(satis.addRow([l.ad, l.adet, kurus(l.ciro), l.asilposGun !== null ? m.asilposGun(num(l.asilposGun)) : m.elle, l.not]), { 2: QTY, 3: money });
   }
-  const stSatir = satis.addRow(["TOPLAM", g.satis.satirlar.reduce((n, l) => n + l.adet, 0), sumKurus(g.satis.satirlar.map((l) => l.ciro))]);
+  const stSatir = satis.addRow([m.toplam, g.satis.satirlar.reduce((n, l) => n + l.adet, 0), sumKurus(g.satis.satirlar.map((l) => l.ciro))]);
   bicim(stSatir, { 2: QTY, 3: money });
   toplam(stSatir);
   satis.addRow([]);
   const k = g.satis.komisyon;
   if (k) {
-    const r = satis.addRow(["Kart komisyonu", null, k.tutar, null, `Kart ${g.para.tl(k.kart)}${k.oran !== null ? ` × POS oranı %${num(k.oran * 100, 2)}` : " × şubenin POS oranı"} (Şubeler)`]);
+    const r = satis.addRow([m.kartKomisyonu, null, k.tutar, null, m.komisyonHesabi(paraDilde(g.para, dil).tl(k.kart), k.oran !== null ? yuzde(k.oran * 100, 2) : null)]);
     bicim(r, { 3: money });
   } else {
-    satis.addRow(["Kart komisyonu", null, null, null, "Kart tutarı kasa raporlarından alınmadı (ciro ya da kartlı oran elle yazıldı ya da rapor yok)"]);
+    satis.addRow([m.kartKomisyonu, null, null, null, m.komisyonYok]);
   }
   notlar(satis, g.satis.not);
 
   // ---------------------------------------------------------------- Sabit Giderler
   const sabit = sayfa(sabitAdi, [34, 24, 12, 18, 18, 12, 12, 40]);
-  baslik(sabit, `Sabit Giderler · ${ayAdi} · ${g.sube}`);
-  tabloBasi(sabit, ["Kalem", "Bölüm", "Dönem", "Girilen tutar", "Aylık karşılığı", "Başlangıç", "Bitiş", "Not"]);
+  baslik(sabit, m.sekmeBasligi(sabitAdi, ayAdi, g.sube));
+  tabloBasi(sabit, [m.kalem, m.bolum, m.donemi, m.girilenTutar, m.aylikKarsiligi, m.baslangic, m.bitis, m.not]);
   for (const f of g.sabit.kalemler) bicim(sabit.addRow([f.ad, f.bolum, f.donem, f.tutar, kurus(f.aylik), f.baslangic, f.bitis, f.not]), { 4: money, 5: money });
-  const sbSatir = sabit.addRow(["TOPLAM", null, null, null, sumKurus(g.sabit.kalemler.map((f) => f.aylik))]);
+  const sbSatir = sabit.addRow([m.toplam, null, null, null, sumKurus(g.sabit.kalemler.map((f) => f.aylik))]);
   bicim(sbSatir, { 5: money });
   toplam(sbSatir);
   sabit.addRow([]);
-  sabit.addRow(["Tek seferlik yatırımlar (aylık gidere dahil değil)"]).font = SECTION_FONT;
-  tabloBasi(sabit, ["Yatırım", "Tutar", "Tarih", "Not"]);
+  sabit.addRow([m.yatirimlar]).font = SECTION_FONT;
+  tabloBasi(sabit, [m.yatirim, m.tutar, m.tarih, m.not]);
   for (const y of g.sabit.yatirimlar) bicim(sabit.addRow([y.ad, y.tutar, y.tarih ? excelDate(y.tarih) : null, y.not]), { 2: money, 3: DATE });
-  const yySatir = sabit.addRow(["TOPLAM", sumKurus(g.sabit.yatirimlar.map((y) => y.tutar))]);
+  const yySatir = sabit.addRow([m.toplam, sumKurus(g.sabit.yatirimlar.map((y) => y.tutar))]);
   bicim(yySatir, { 2: money });
   toplam(yySatir);
   notlar(sabit, g.sabit.not);
 
   // ---------------------------------------------------------------- Aylık Harcamalar
   const harcama = sayfa(harcamaAdi, [12, 28, 40, 16, 18, 40]);
-  baslik(harcama, `Aylık Harcamalar · ${ayAdi} · ${g.sube}`);
-  tabloBasi(harcama, ["Tarih", "Kategori", "Açıklama", "Ödeme şekli", "Tutar", "Not"]);
+  baslik(harcama, m.sekmeBasligi(harcamaAdi, ayAdi, g.sube));
+  tabloBasi(harcama, [m.tarih, m.kategori, m.aciklama, m.odemeSekli, m.tutar, m.not]);
   for (const e of g.harcamalar.satirlar) bicim(harcama.addRow([excelDate(e.tarih), e.kategori, e.aciklama, e.odeme, e.tutar, e.not]), { 1: DATE, 5: money });
-  const hSatir = harcama.addRow(["TOPLAM", null, null, null, sumKurus(g.harcamalar.satirlar.map((e) => e.tutar))]);
+  const hSatir = harcama.addRow([m.toplam, null, null, null, sumKurus(g.harcamalar.satirlar.map((e) => e.tutar))]);
   bicim(hSatir, { 5: money });
   toplam(hSatir);
   notlar(harcama, g.harcamalar.not);
