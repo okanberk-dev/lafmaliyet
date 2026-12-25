@@ -575,7 +575,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           return { text, link: whatsappLink(text, settings.whatsapp) };
         }
         const extras = extrasFrom(photoInfo, shownOuts, report, asilposState, metinDili);
-        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report, metinDili) } : report;
+        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report, metinDili, "gonderi") } : report;
         const text = whatsappText(shown, {
           by: report.submittedByName,
           revision: report.revision,

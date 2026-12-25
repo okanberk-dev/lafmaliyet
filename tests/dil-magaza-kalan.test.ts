@@ -14,8 +14,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { buildYabanciWorkbook, type YabanciKitapGirdisi } from "../src/app/api/export/yabanci-kitap";
 import { Yukleniyor } from "../src/components/dil/yukleniyor";
+import { staffAutoNote } from "../src/lib/asilpos/foto";
 import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
 import { asilposOpeningNote, autoNote } from "../src/lib/asilpos/gun-sonu";
+import { otomatikNotDilinde } from "../src/lib/asilpos/otomatik-not";
 import { cashEmailSections, whatsappText, type CashReportFields } from "../src/lib/cash-report";
 import { CIKTI_PARA_SINIFI, paraKapaliMetni, type CiktiAdi } from "../src/lib/cikti-para";
 import type { Dil } from "../src/lib/dil";
@@ -181,6 +183,25 @@ test("kasanın açılış düzeltmesi gün ayrıntısında okuyanın dilinde, tu
     for (const metin of [...Object.values(DUZELTME), ...TANINMAYAN]) assert.equal(duzeltmeSatiri(metin, "tr", beklenen), metin);
     for (const metin of TANINMAYAN) assert.equal(duzeltmeSatiri(metin, "en", beklenen), metin);
   }
+});
+
+test("aynı cümle otomatik raporun notunda da çevrilir; neden, kapanış notu ve tanınmayan söz yazıldığı gibi", () => {
+  for (const [birim, cumle] of [["TRY", "The opening was entered as 1,500 ₺ and corrected to 150.50 ₺"], ["KES", "The opening was entered as 1,500 KES and corrected to 150 KES"]] as const) {
+    const not = notu(birim)!;
+    assert.equal(otomatikNotDilinde(not, "tr"), not);
+    const en = otomatikNotDilinde(not, "en");
+    assert.ok(en.includes(`; reason: loose change. Correction (AsilPOS): ${nbsp(cumle)}. Closing note (AsilPOS): sakin geçti.`), en);
+    assert.equal(staffAutoNote(not, { bankPos: null }, "en"), en);
+    // Gönderilen metin (WhatsApp, e-posta) kasanın yazdığını taşır
+    assert.ok(otomatikNotDilinde(not, "en", "gonderi").includes(`Correction (AsilPOS): ${DUZELTME[birim]}.`));
+    assert.equal(staffAutoNote(not, { bankPos: null }, "en", "gonderi"), otomatikNotDilinde(not, "en", "gonderi"));
+  }
+  const BAS = "AsilPOS gün sonundan otomatik yazıldı.";
+  for (const metin of TANINMAYAN) assert.equal(otomatikNotDilinde(`${BAS} Düzeltme (AsilPOS): ${metin}.`, "en"), `Written automatically from the AsilPOS end of day. Correction (AsilPOS): ${metin}.`);
+  // Kapanış notunda geçen aynı söz kişinindir; elle yazılmış not değişmez
+  const kisi = `${BAS} Kapanış notu (AsilPOS): ${DUZELTME.KES}.`;
+  assert.ok(otomatikNotDilinde(kisi, "en").endsWith(`Closing note (AsilPOS): ${DUZELTME.KES}.`));
+  assert.equal(otomatikNotDilinde(`Düzeltme (AsilPOS): ${DUZELTME.KES}.`, "en"), `Düzeltme (AsilPOS): ${DUZELTME.KES}.`);
 });
 
 // ---------------------------------------------------------------- P1-01: yükleme iskeletinin adı
