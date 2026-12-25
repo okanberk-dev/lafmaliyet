@@ -527,18 +527,18 @@ async function main() {
       return b.okutmalariYaz(personelKisi, belge, { cihaz: "e2e-bolum-tel-gec", cihazAdi: null, gonderim: zaman, olaylar: [{ id: randomUUID(), zaman, adet, urunId: v.urun[0], bolumId }] });
     };
     await yolla(cikis, 3, null).catch(() => null);
-    await m.s.setViewportSize({ width: 320, height: 700 });
-    await m.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
-    const yazilmayan = await metinOf(m.s, "[data-yazilmayan-okutmalar]");
-    denetle(yazilmayan.includes(URUNLER[0]) && yazilmayan.includes(kodOf(0)) && /\b3\b/.test(yazilmayan), `yetkili yazılmayan okutmaları görür ("${yazilmayan.slice(0, 160)}")`);
-    await duzen(m.s, "Yazılmayan okutmalar 320 px", "[data-yazilmayan-okutmalar]");
-    await ekran(m.s, "yazilmayan-320");
+    const mt = await oturumlu(v.mudur, TELEFON);
+    await mt.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
+    const yazilmayan = await metinOf(mt.s, "[data-yazilmayan-okutmalar]");
+    denetle(yazilmayan.includes(URUNLER[0]) && yazilmayan.includes(kodOf(0)) && /3$/.test(yazilmayan), `yetkili yazılmayan okutmaları görür ("${yazilmayan.slice(0, 160)}")`);
+    await duzen(mt.s, "Yazılmayan okutmalar 320 px", "[data-yazilmayan-okutmalar]");
+    await ekran(mt.s, "yazilmayan-320");
     await p.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
     denetle(!(await varMi(p.s, "[data-yazilmayan-okutmalar]")), "personelin sayfasında yazılmayan okutmalar yok");
     // Kaynakta bilinenden fazlası: personele yalnız "kaynağı kontrol edin", yetkiliye ürün ve adet. Bilmiyorum 320 px'te sığar
     const fazla = (await b.belgeAc(personelKisi, SUBE, { tur: "transfer", depo: v.depo })).id;
     await yolla(fazla, 9, null);
-    for (const [kim, s] of [["personel", p.s], ["yetkili", m.s]] as const) {
+    for (const [kim, s] of [["personel", p.s], ["yetkili", mt.s]] as const) {
       await s.goto(`${BASE}${TRANSFER}/${fazla}`, { waitUntil: "networkidle" });
       await hazir(s);
       await s.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]");
@@ -551,7 +551,7 @@ async function main() {
       await ekran(s, `transfer-tamamla-${kim}-320`);
     }
     await b.belgeyiIptalEt(mudurKisi, fazla, "Wrong document");
-    await m.s.setViewportSize({ width: 1280, height: 900 });
+    await mt.baglam.close();
 
     console.log("7. Depo sayımı");
     const say = (await b.belgeAc({ id: v.mudur.id, name: v.mudur.name, role: v.mudur.role, branchId: SUBE }, SUBE, { tur: "sayim", kapsam: "tam", depo: v.depo })).id;
