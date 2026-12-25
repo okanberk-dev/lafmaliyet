@@ -156,7 +156,7 @@ okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Katalo
 değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`, `adetOku`)
 geçer; para tutarı hep `tutarOku` ile okunur: Zayi'nin miktarı, Onaylar'da yeni ürünün satış fiyatı, Satışlar'daki ay bilgisi formu, Kasa raporu'nun tutarları, sayım,
 mal girişi, kritik eşik, harcama, avans, maaş, ödeme, nakit planı, Gelir-gider'in hücreleri, senaryonun
-tutarları, Tutarlılık'ın Alınan miktarı ve kontrol listesinin sayı maddesi geçti; mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet). Çevrilmemiş ekranın
+tutarları, Tutarlılık'ın Alınan miktarı, sabit giderin ve yatırımın tutarı, resmi kira ve kontrol listesinin sayı maddesi geçti; mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet). Çevrilmemiş ekranın
 kutusu Türkçe yazımı okur. `sayiOku` iki türlü okunan yazıda sayı değil `{ hata: "belirsiz" }` döndürür: hesaba girecek yerde
 `sayiYa(…)` ile sarılır. Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse `<DilSaglayici dil="tr" istek={istek}>`
 ile sarılır, tutarları da Türkçe yazılır. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
@@ -298,6 +298,16 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   değişince kayıtlı miktarı yeni dilde yazar.
 - Kasanın adı cümlede `kasaCumlede(kasa, dil)` ile geçer ("eski kasa", "the old till").
 
+## Sabit giderler ve yatırımlar
+
+- Bölüm, dönem, KDV oranı, ev sahibi türü ve stopaj profili kayıtta anahtarıyla durur; ekran adını anahtardan yazar (`giderMetin`,
+  bölüm için `pnlSabitMetin`, grup için `giderGrubuMetin`). `src/lib/constants.ts` ve `src/lib/bordro/stopaj.ts`'teki Türkçe adlar
+  Excel'in, muhasebe paketinin, işlem geçmişinin ve Claude bağlantısının sözüdür: iki yerin Türkçesi testle eş tutulur.
+- Kalemin ve yatırımın adı, notu ve elle yazılmış dönemi ("yaz 2025") yazıldığı gibi. Arama, dönemi ve personel satırını okuyanın
+  dilindeki adıyla bulur.
+- Kaydın içeriği dile bakmaz: aynı tutar "1.250,50" ya da "1,250.50" yazılınca eyleme giden kayıt aynıdır.
+- `investmentBranchLabel` ve `yabanciKayitNotu` dil verilmeyince Türkçedir (indirilen dosyalar vermez).
+
 ## Testler
 
 - `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok, sözlükteki
@@ -337,6 +347,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   `eksikDegerler` (`tests/helpers/dil-deger.ts`) katalog cümlesinin bir dilde düşürdüğü değeri bulur.
 - `tests/dil-analiz.test.ts`, `tests/dil-tutarlilik.test.ts`: menü mühendisliği, senaryo, Tutarlılık'ın tablosu, bulguları ve dökümleri iki
   dilde aynı tutar, sıra, renk ve bağlantıyla; tutar ve miktar kutuları; Claude'a ve indirilen dosyaya giden söz Türkçe.
+- `tests/dil-sabit-gider.test.ts`: Sabit giderler'in özeti, listesi, geçmişi, pencereleri ve yatırımlar iki dilde aynı tutar, sıra,
+  seçenek ve renkle; tutar kutularının eyleme gönderdiği kayıt aynı, iki türlü okunan yazım gönderilmez.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
   aynı sayı okunur (ikisi de iki dilde); geç raporun kartında teslim alan ve Z no sırası kartın dilinde.
 - `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
@@ -345,8 +357,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `tests/dil-gunluk-parcalar.test.ts`: çevrilmiş ekrana başka bölümden gelen parça (geçmiş ay onayı, kopyalama bildirimi)
   o ekranın dilinde; formun alanı sunucunun reddinden iki dilde bulunur (metin, sunucunun kataloğuyla karşılaştırılır).
 - `tests/helpers/yardim-sabit.ts`: kafenin Yardım'ının sabit kaydı, sayfayı saran Türkçe dil kökünü saymaz.
-- `scripts/dil-gunluk-e2e.ts`: İngilizce personel kontrol listesini doldurur ve istek gönderir, yönetici sayaç, harcama, avans
-  ve ödeme girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır.
+- `scripts/dil-gunluk-e2e.ts`: İngilizce personel kontrol listesini doldurur ve istek gönderir, yönetici sayaç, harcama, avans,
+  ödeme, sabit gider ve yatırım girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır.
 - `scripts/dil-raporlar-e2e.ts`: İngilizce yönetici Gelir-gider'in hücresine, senaryoya ve Alınan kutusuna yazar; Gelir-gider, raporlar, Analiz ve
   Tutarlılık'ta (iki kafe, Tümü, Kenya mağazası) Türkçe sözcük ve yatay taşma aranır, tutarlar iki dilde aynıdır. Dolu Kaçak raporunda
   (kafe, mağaza; iki dilde) telefonda sabit ilk sütunun yanında her rakam görünür.
@@ -383,6 +395,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Maaşlar, Personel belgeleri, Personel avansları, İşçilik / ciro | İki dilde; işe giriş belgeleri ve devlete verilen kâğıtlar Türkçe |
 | Ödemeler, Nakit planı | İki dilde; hazır ödeme şablonunun adı ve notu ile paylaşılan ödeme listesi Türkçe, e-posta önizlemesi bakanın alacağı e-postanın dilinde |
 | Aylık harcamalar | İki dilde; kategori adları yazıldığı gibi |
+| Sabit giderler ve yatırımlar | İki dilde: özet, liste, geçmiş, gider ve yatırım pencereleri; kalem adı ve not yazıldığı gibi. İndirilen dosya Türkçe |
 | Özel günler | Kendi ekranı yok: adres Kasa raporu'nun kapalı günlerine gider |
 | Personelin Yardım'ı | İki dilde (kafede ve mağazada) |
 | Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafenin yöneticisininki ve mağazada yöneticinin işletme geneli cevapları Türkçe |

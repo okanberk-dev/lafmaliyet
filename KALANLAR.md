@@ -46,7 +46,7 @@ deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kateg
 **Sıradaki işler, sırasıyla (24 Aralık):**
 
 1. **`dil-ev-dili` (P7):** yapıldı, birleştirilmeyi bekliyor (0.150.0, aşağıda).
-2. **Dilin kalan dalgaları:** sabit giderler ve yatırımlar (W8'in kalanı); indirilen dosyalar (W15); ürünler, satışlar, giderler, faturalar, ayarlar; konsolun
+2. **Dilin kalan dalgaları:** indirilen dosyalar (W15); satışlar ve fiyatlar (W3); ürünler ve reçete, faturalar, ayarlar; konsolun
    sayfaları; dışarıdan Claude bağlantısının talimat ve araç metinleri (W13b); yöneticinin Yardım'ı.
 3. **Küçükler:** aşağıda `magaza-prova-panel`, `magaza-acilis-panel` ve `yonetici-sube-kapsami` başlıklarının altında numaralı.
 4. **Mağaza açılışı:** sıra yerelde uydurma verilerle baştan sona denendi (24 Aralık); Uzaktan'ın bu sıradaki ekranları ve
@@ -99,14 +99,14 @@ gelinse de cihazın dilindedir. Kalanlar:
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
-**Birleştirilmeyi bekliyor (25 Aralık): ay sonu tahmini, İçgörüler ve Kıyas kartı iki dilde (W11a; `dil-ay-sonu-icgoruler`, #629, 0.159.0,
+**Birleşti (25 Aralık): ay sonu tahmini, İçgörüler ve Kıyas kartı iki dilde (W11a; `dil-ay-sonu-icgoruler`, #629, 0.159.0,
 göç yok).** Hesap ve seçim dile bakmaz; Türkçe görende sayfalar, Excel, asistanın ve Claude bağlantısının yanıtları aynı. Günlük özet her
 dilde ayrı yazılır ve saklanır ([docs/DIL.md](docs/DIL.md) › Ay sonu tahmini, İçgörüler ve Kıyas). Kalanlar:
 
 1. ~~**W11b:** Raporlar ve Gelir-gider'in kalanı~~ ve ~~**W11c:** Analiz ve Tutarlılık~~ yapıldı (aşağıda): W11 satırı bitti.
-2. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, giderler, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
+2. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-**Birleştirilmeyi bekliyor (25 Aralık): panelin küçük görünür kusurları (`panel-kucukler`, #630, 0.159.1, göç yok).** Tahmin
+**Birleşti (25 Aralık): panelin küçük görünür kusurları (`panel-kucukler`, #630, 0.159.1, göç yok).** Tahmin
 ayrıntısında "Döküm" yazısı okunur; otomatik raporun "Eksik: …" bölümü okuyanın dilinde; Hatırlatıcılarım mağazada "Mağaza"
 der; kafenin geçiş günü metinleri, Ayarlar › AsilPOS kartı, eski kasaya dönüş onayı ve "Kasa kaynağı hâlâ eski kasa" notu yazılmış
 Kasa raporunun sayıldığını söyler; sayım listesi ve sayımın kendi sayfası "Eğitimde uygulandı" der (yalnız onay yetkilisine);
@@ -114,28 +114,35 @@ Kasa raporunun sayıldığını söyler; sayım listesi ve sayımın kendi sayfa
 
 1. Telefonda geçmiş günün başlığına binen "WhatsApp için kopyala" panelde değil: düğme kasanın Geçmiş günler ekranında, kasa deposunun işi.
 
-**Birleştirilmeyi bekliyor (25 Aralık): Raporlar ve Gelir-gider iki dilde (W11b; `dil-raporlar`, #631, 0.160.0, göç yok).** Şube
+**Birleşti (25 Aralık): Raporlar ve Gelir-gider iki dilde (W11b; `dil-raporlar`, #631, 0.160.0, göç yok).** Şube
 karşılaştırma, Kayıp önleme, kafenin Kaçak raporu ve Gelir-gider'in tablosu, telefon görünümü, dökümleri, hücre ve not formları, online
 satış kartı kişinin dilinde. Hesap motoru dile bakmaz; Türkçe görende sayfalar, Excel, asistanın ve Claude bağlantısının yanıtları
 aynı ([docs/DIL.md](docs/DIL.md) › Gelir-gider ve Raporlar). Kalanlar:
 
 1. ~~**W11c:** Analiz & senaryo ve Tutarlılık~~ yapıldı (aşağıda).
-2. **W8'in kalanı:** Sabit giderler ve yatırımların sayfaları.
+2. ~~**W8'in kalanı:** Sabit giderler ve yatırımların sayfaları~~ yapıldı (aşağıda).
 3. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe.
 4. ~~**Kaçak raporu Türkçede, telefonda:** uzun döküm satırı kırılmaz, sabit sütun rakamları örter~~ yapıldı (W11c ile): 640 px altında iki dilde de kırılır.
 5. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-**Birleştirilmeyi bekliyor (25 Aralık): Analiz & senaryo ve Tutarlılık iki dilde (W11c, W11 satırı bitti; `dil-analiz`, #632, 0.161.0, göç
+**Birleşti (25 Aralık): Analiz & senaryo ve Tutarlılık iki dilde (W11c, W11 satırı bitti; `dil-analiz`, #632, 0.161.0, göç
 yok).** Menü mühendisliği, senaryo simülatörü, Tutarlılık'ın kartları, tablosu, alım pencereleri ve bulguları kişinin dilinde; senaryonun
 tutarları ve Alınan miktarı kişinin yazımıyla okunur. Hesap, eşik, sıra ve renk dile bakmaz; Türkçe görende sayfalar, Excel ve Claude
 bağlantısının yanıtları aynı ([docs/DIL.md](docs/DIL.md) › Analiz & senaryo ve Tutarlılık). Kaçak raporunun uzun döküm satırı telefonda
 Türkçede de kırılır. Kalanlar:
 
-1. **W8'in kalanı:** Sabit giderler ve yatırımların sayfaları.
+1. ~~**W8'in kalanı:** Sabit giderler ve yatırımların sayfaları~~ yapıldı (aşağıda).
 2. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe; Tutarlılık'ın Excel'deki şube notu da.
-3. Öteki dalgalar: ürünler ve reçete, satışlar, giderler, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
+3. Öteki dalgalar: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-**Yapılıyor: sabit giderler ve yatırımlar kişinin dilinde (W8'in kalanı; `dil-sabit-gider`).**
+**Birleştirilmeyi bekliyor (25 Aralık): sabit giderler ve yatırımlar iki dilde (W8 satırı bitti; `dil-sabit-gider`, #633, 0.162.0, göç
+yok).** Özet, liste, geçmiş, gider ve yatırım pencereleri, onaylar ve bildirimler kişinin dilinde; tutar ve resmi kira kişinin yazımıyla
+okunur. Hesap, sıra, süzgeç ve kayda yazılan dile bakmaz; Türkçe görende sayfa, Excel, asistanın ve Claude bağlantısının yanıtları
+aynı ([docs/DIL.md](docs/DIL.md) › Sabit giderler ve yatırımlar). Kalanlar, sırasıyla:
+
+1. **W15:** indirilen dosyalar (Excel, CSV, PDF, muhasebe paketi) Türkçe.
+2. **W3:** satışlar ve fiyatlar.
+3. Öteki dalgalar: ürünler ve reçete, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
