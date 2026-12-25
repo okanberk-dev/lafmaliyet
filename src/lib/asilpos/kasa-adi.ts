@@ -21,6 +21,9 @@ export function kasaIc(kasa: string, dil: Dil = "tr"): string {
   return kasa === ESKI_KASA ? asilposKasaMetin(dil).kasaAdi.eskiKasa : kasa;
 }
 
+/** Ayın kasası (`monthKasa().short`) cümle ortasında: geçiş ayının "Kasa"sı İngilizcede "the till"; Türkçesi `kasaIc` */
+export const kasaCumlede = (kasa: string, dil: Dil): string => (dil === "en" && kasa === "Kasa" ? `the ${asilposKasaMetin(dil).kasaAdi.kasa.toLowerCase()}` : kasaIc(kasa, dil));
+
 /** Kasanın adı etiket olarak: "Eski kasa" İngilizcede "Old till", geçiş ayının "Kasa"sı "Till"; AsilPOS aynen */
 export function kasaAdi(kasa: string, dil: Dil = "tr"): string {
   const m = asilposKasaMetin(dil).kasaAdi;

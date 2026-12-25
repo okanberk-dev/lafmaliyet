@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 
 import { cn } from "@/lib/utils";
 
-import { Figure } from "./misc";
+import { Figure } from "./figure";
 
 /**
  * AkmanOS "Gauge" (src/components/akmanos/gauge): yarım dairede yuvarlak uçlu çubuklar, marka turuncusundan yumuşak

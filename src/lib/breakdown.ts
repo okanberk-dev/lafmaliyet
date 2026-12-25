@@ -9,6 +9,8 @@ import { pct } from "./format";
 export interface BreakdownRow {
   key: string;
   label: string;
+  /** Çevrilmiş adın Türkçesi: eşit tutarlı kalemler iki dilde aynı sırada kalır. Ad çevrilmediyse yok */
+  sortLabel?: string;
   /** Alt satır: tarih, açıklama, kayıt sayısı */
   sub?: string;
   amount: number;
@@ -65,6 +67,9 @@ export function shareLabel(share: number, yazi: { pct: (v: number, digits?: numb
   return yazi.pct(share, Math.abs(share) < 0.1 ? 1 : 0);
 }
 
+/** Tutarı eşit kalemlerin sırası: ada göre, dile bakmadan */
+export const byName = (a: BreakdownRow, b: BreakdownRow) => (a.sortLabel ?? a.label).localeCompare(b.sortLabel ?? b.label, "tr");
+
 /** Kuruştan küçük tutarlar (0, kayan nokta artığı) dökümde satır olmaz */
 const isZero = (v: number) => Math.abs(v) < 0.005;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -87,7 +92,7 @@ export function prepareBreakdown(groups: BreakdownGroup[], opts: { total?: numbe
   return {
     groups: sorted.map((g) => {
       const sign = g.subtotal < 0 ? -1 : 1;
-      const rows = byAmount ? [...g.rows].sort((a, b) => sign * (b.amount - a.amount) || a.label.localeCompare(b.label, "tr")) : g.rows;
+      const rows = byAmount ? [...g.rows].sort((a, b) => sign * (b.amount - a.amount) || byName(a, b)) : g.rows;
       return { ...g, rows: rows.map((r) => ({ ...r, share: shareOf(r.amount, g.apart) })), share: shareOf(g.subtotal, g.apart) };
     }),
     total: opts.total ?? base,

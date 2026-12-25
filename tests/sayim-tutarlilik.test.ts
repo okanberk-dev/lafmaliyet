@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { counterLine, countComplete, countStatus, defaultCountMonth, extraKey, linePrice, liveTotals, planStaffExtras, todayTR, type CountLineValue, type SavedExtra } from "../src/app/panel/sayim/logic";
-import { RATIO_GUIDE, scopeTotals, severityOf, tableScope } from "../src/app/panel/tutarlilik/severity";
+import { ratioGuide, scopeTotals, severityOf, tableScope } from "../src/app/panel/tutarlilik/severity";
 import { countFactor, createModel, type Model } from "../src/lib/calc/engine";
 import { consistency } from "../src/lib/calc/insights";
 import type { Dataset } from "../src/lib/calc/types";
@@ -404,6 +404,6 @@ test("Tutarlılık (denetim B03): fiyatı reddedilen fatura onaya götürmez, al
 });
 
 test("Tutarlılık rehberi: iki cümle", () => {
-  assert.match(RATIO_GUIDE.below1, /1×'in altı/);
-  assert.match(RATIO_GUIDE.fastMovers, /espresso, süt, dondurma, tatlılar, şişe su/);
+  assert.match(ratioGuide("tr").below1, /1×'in altı/);
+  assert.match(ratioGuide("tr").fastMovers, /espresso, süt, dondurma, tatlılar, şişe su/);
 });

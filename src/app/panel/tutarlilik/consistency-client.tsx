@@ -23,9 +23,12 @@ import { Notice } from "@/components/ui/notice";
 import { Pagination, usePaged } from "@/components/ui/pagination";
 import { Segmented } from "@/components/ui/segmented";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
-import { kasaIc } from "@/lib/asilpos/kasa-adi";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { dateTR, dayTR, monthLabel as monthLabelOf, num, tl } from "@/lib/format";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
+import { ESKI_KASA, kasaAdi, kasaCumlede } from "@/lib/asilpos/kasa-adi";
+import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
+import { okunanMiktar } from "@/lib/dil/okunan-miktar";
+import { dayTR } from "@/lib/format";
 import type { MonthKasa } from "@/lib/asilpos/kasa";
 import type { SalesSource } from "@/lib/sales-source";
 import { cn } from "@/lib/utils";
@@ -33,8 +36,10 @@ import { HOLDS_HREF } from "@/lib/price-hold";
 import { deleteFinding, saveFinding, setFindingResolved, setNoPurchase, setPurchaseQty } from "@/server/actions/consistency";
 import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
 
-
-import { RATIO_BAD, RATIO_GUIDE, RATIO_WARN, scopeTotals, SEVERITY, severityOf, tableScope, type StockCheck } from "./severity";
+import { alinanCevir, alinanHatasi, alinanOku, alinanYazisi } from "./alinan-kutusu";
+import { bolumKaydi, bolumYazisi, yeniBulguBolumu } from "./bulgu-bolumu";
+import { RATIO_BAD, RATIO_WARN, ratioGuide, scopeTotals, severityInfo, severityOf, tableScope, type StockCheck } from "./severity";
+import { tutarlilikMetin } from "./tutarlilik-metin";
 
 interface Row {
   ingredientId: number;
@@ -80,10 +85,13 @@ interface Row {
  * geçiş gününden itibaren "AsilPOS", geçiş ayında "Kasa"; denetim E-39)
  */
 function UsageSplit({ row, kasa }: { row: Pick<Row, "usage" | "onlineUsage">; kasa: MonthKasa["short"] }) {
+  const dil = useDil();
+  const soz = useMetin(tutarlilikMetin);
+  const { num } = useBicim();
   if (!row.onlineUsage) return null;
   return (
-    <span className="block text-xs font-normal text-ink-mute" title={`${kasa} satışları ve laffogato.net online kafe siparişleri, reçeteye göre`}>
-      {kasa} {num(row.usage - row.onlineUsage)} · online {num(row.onlineUsage)}
+    <span className="block text-xs font-normal text-ink-mute" title={soz.kaynakIpucu(kasaAdi(kasa, dil))}>
+      {soz.kaynakBolumu(kasaAdi(kasa, dil), num(row.usage - row.onlineUsage), num(row.onlineUsage))}
     </span>
   );
 }
@@ -101,6 +109,7 @@ type SevFilter = "all" | "fark" | "buyuk";
  * Ekran okuyucu yalnızca son değeri duyar; hareket azaltıldığında sayaç doğrudan son değeri yazar.
  */
 export function CountUp({ value, kind = "num" }: { value: number; kind?: "num" | "tl" }) {
+  const { num, tl } = useBicim();
   const format = kind === "tl" ? (v: number) => tl(v) : (v: number) => num(v);
   return (
     <>
@@ -118,6 +127,8 @@ export function CountUp({ value, kind = "num" }: { value: number; kind?: "num" |
  */
 export function SeverityBar({ big, diff, ok }: { big: number; diff: number; ok: number }) {
   const reduce = useCalmMotion();
+  const derece = severityInfo(useDil());
+  const { num } = useBicim();
   const total = big + diff + ok;
   if (!total) return null;
   const parts = [
@@ -125,14 +136,14 @@ export function SeverityBar({ big, diff, ok }: { big: number; diff: number; ok: 
     { key: "diff" as const, n: diff },
     { key: "ok" as const, n: ok },
   ].filter((p) => p.n > 0);
-  const summary = parts.map((p) => `${SEVERITY[p.key].label} ${num(p.n)}`).join(", ");
+  const summary = parts.map((p) => `${derece[p.key].label} ${num(p.n)}`).join(", ");
   return (
     <div className="flex flex-col gap-2">
       <div role="img" aria-label={summary} className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-surface">
         {parts.map((p, i) => (
           <motion.div
             key={p.key}
-            className={cn("h-full min-w-0 rounded-full", SEVERITY[p.key].bar)}
+            className={cn("h-full min-w-0 rounded-full", derece[p.key].bar)}
             initial={reduce ? false : { width: 0, opacity: 0.6 }}
             animate={{ width: `${(p.n / total) * 100}%`, opacity: 1 }}
             transition={reduce ? { duration: 0 } : { ...SPRING_SWAP, delay: 0.12 + i * 0.05 }}
@@ -142,8 +153,8 @@ export function SeverityBar({ big, diff, ok }: { big: number; diff: number; ok: 
       <ul className="flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] leading-4 text-ink-mute" aria-hidden="true">
         {parts.map((p) => (
           <li key={p.key} className="inline-flex items-center gap-1">
-            <span className={cn("size-1.5 rounded-full", SEVERITY[p.key].bar)} />
-            {SEVERITY[p.key].label} <span className="font-medium text-ink tabular">{num(p.n)}</span>
+            <span className={cn("size-1.5 rounded-full", derece[p.key].bar)} />
+            {derece[p.key].label} <span className="font-medium text-ink tabular">{num(p.n)}</span>
           </li>
         ))}
       </ul>
@@ -154,6 +165,7 @@ export function SeverityBar({ big, diff, ok }: { big: number; diff: number; ok: 
 /** AkmanOS todo-list sayacı: rakam değişince eskisi yukarı, yenisi aşağıdan kayar */
 function CountRoll({ value }: { value: number }) {
   const reduce = useCalmMotion() ?? false;
+  const { num } = useBicim();
   const text = num(value);
   return (
     <span className="relative inline-flex h-[1.15em] overflow-hidden align-bottom">
@@ -176,14 +188,18 @@ function CountRoll({ value }: { value: number }) {
 // ---------------------------------------------------------------- Reçete ↔ fatura tablosu
 
 function RatioBadge({ row }: { row: Row }) {
+  const dil = useDil();
+  const soz = useMetin(tutarlilikMetin);
+  const { num } = useBicim();
+  const derece = severityInfo(dil);
   if (row.held || row.rejected) {
     return (
       <span
         className="text-ink-mute"
         title={
           row.held
-            ? "Bu ayın bir faturasının çarpanı onay bekliyor: alınan eksik, oran onaydan sonra"
-            : "Bu ayın fiyatı reddedilen faturası alınana girmedi: alınan eksik, oran ayın alımı elle yazılınca"
+            ? soz.buAyinBirFaturasininCarpani
+            : soz.buAyinFiyatiReddedilenFaturasi
         }
       >
         –
@@ -193,16 +209,16 @@ function RatioBadge({ row }: { row: Row }) {
   if (row.ratio === null) {
     // Ay içinde hiç kullanılmadığı hâlde alım varsa oran hesaplanamaz ama fark büyüktür
     return severityOf(row) === "big" ? (
-      <Badge tone={SEVERITY.big.tone} dot title={SEVERITY.big.label}>
-        Kullanım yok
+      <Badge tone={derece.big.tone} dot title={derece.big.label}>
+        {soz.kullanimYok}
       </Badge>
     ) : (
       <span className="text-ink-mute">–</span>
     );
   }
-  const s = SEVERITY[row.ratio > RATIO_BAD ? "big" : row.ratio >= RATIO_WARN ? "diff" : "ok"];
+  const s = derece[row.ratio > RATIO_BAD ? "big" : row.ratio >= RATIO_WARN ? "diff" : "ok"];
   // 1×'in altı da tutarlıdır: alınandan fazlası önceki ayın stoğundan harcandı
-  const title = row.ratio < 1 ? `${s.label} · ${RATIO_GUIDE.below1}` : s.label;
+  const title = row.ratio < 1 ? `${s.label} · ${ratioGuide(dil).below1}` : s.label;
   return (
     <Badge tone={s.tone} dot className="tabular" title={title}>
       {num(row.ratio, 2)}×<span className="sr-only">, {title}</span>
@@ -216,18 +232,19 @@ const OnayAcik = createContext(true);
 /** Çarpanı onay bekleyen faturası olan malzemenin işareti: alınan eksik, Hammaddeler'deki fiyat onayına götürür */
 function HeldNote({ row, compact }: { row: Row; compact?: boolean }) {
   const onayAcik = useContext(OnayAcik);
+  const soz = useMetin(tutarlilikMetin);
   if (!row.held) return null;
   return (
     <span className={cn("inline-flex flex-col gap-0.5", compact ? "items-start" : "items-end")}>
-      <Badge tone="amber" dot title="Bu ayın faturasının çarpanı onay bekliyor: o fatura alınan miktara girmedi, sapma onaydan sonra hesaplanır">
-        Fiyat onayı bekliyor
+      <Badge tone="amber" dot title={soz.buAyinFaturasininCarpani}>
+        {soz.fiyatOnayiBekliyor}
       </Badge>
       {onayAcik ? (
         <Link href={HOLDS_HREF} className="-my-2 py-2 text-xs font-medium text-ink-soft underline underline-offset-2 hover:text-ink pointer-coarse:-my-3 pointer-coarse:py-3">
-          {row.held.invoices} fatura alınana girmedi · onaya git
+          {soz.faturaAlinanaGirmediOnaya(row.held.invoices)}
         </Link>
       ) : (
-        <span className="text-xs font-medium text-ink-soft">{row.held.invoices} fatura alınana girmedi</span>
+        <span className="text-xs font-medium text-ink-soft">{soz.faturaAlinanaGirmedi(row.held.invoices)}</span>
       )}
     </span>
   );
@@ -238,14 +255,15 @@ function HeldNote({ row, compact }: { row: Row; compact?: boolean }) {
  * çarpanı şüpheli kaldı; sahip ayın alımını faturaya bakıp Alınan'a yazar, sapma o zaman hesaplanır
  */
 function RejectedNote({ row, compact }: { row: Row; compact?: boolean }) {
+  const soz = useMetin(tutarlilikMetin);
   if (!row.rejected) return null;
   return (
     <span className={cn("inline-flex flex-col gap-0.5", compact ? "items-start" : "items-end")}>
-      <Badge tone="amber" dot title="Bu ayın fiyatı reddedilen faturası alınan miktara ve stok değerine girmedi; ayın alımını elle yazınca sapma hesaplanır">
-        Reddedilen fatura alınana girmedi
+      <Badge tone="amber" dot title={soz.buAyinFiyatiReddedilenFaturasiAlinan}>
+        {soz.reddedilenGirmedi}
       </Badge>
       <span className="text-xs text-ink-soft">
-        {row.rejected.invoices} fatura · miktarı Alınan&apos;a yazın
+        {soz.faturaMiktariAlinanA(row.rejected.invoices)}
       </span>
     </span>
   );
@@ -257,18 +275,21 @@ function RejectedNote({ row, compact }: { row: Row; compact?: boolean }) {
  * işareti
  */
 function ActualUsage({ row, month, compact }: { row: Row; month: string; compact?: boolean }) {
+  const dil = useDil();
+  const soz = useMetin(tutarlilikMetin);
+  const { num } = useBicim();
   if (row.stock === "held") return <HeldNote row={row} compact={compact} />;
   if (row.stock === "rejected") return <RejectedNote row={row} compact={compact} />;
   if (row.stock === "needsPurchase")
     return (
       <span className={cn("inline-flex flex-col gap-1", compact ? "items-start" : "items-end")}>
-        <Badge tone="amber" dot title="İki ayın sayımı var; gerçek tüketim için bu ayın alım miktarı gerekli">
-          Alım girilmeli
+        <Badge tone="amber" dot title={soz.ikiAyinSayimiVarGercek}>
+          {soz.alimGirilmeli}
         </Badge>
         <NoPurchaseButton month={month} rows={[row]} />
       </span>
     );
-  return <>{row.actualUsage === null ? "–" : `${num(row.actualUsage)} ${row.unit}`}</>;
+  return <>{row.actualUsage === null ? "–" : miktarBirimi(num(row.actualUsage), row.unit, dil)}</>;
 }
 
 /**
@@ -287,6 +308,8 @@ function NoPurchaseButton({ month, rows, bulk }: { month: string; rows: Row[]; b
   const readOnly = useContext(PurchasesReadOnly);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const soz = useMetin(tutarlilikMetin);
+  const { num } = useBicim();
   const ids = rows.map((r) => r.ingredientId);
   async function write() {
     setBusy(true);
@@ -297,13 +320,13 @@ function NoPurchaseButton({ month, rows, bulk }: { month: string; rows: Row[]; b
     setConfirm(false);
     if (!res.ok) return void toast.error(res.error);
     const done = res.data.changed;
-    if (!done.length) return void toast.message("Alım zaten girilmiş; değişiklik yok.");
-    const label = done.length === 1 ? (rows.find((r) => r.ingredientId === done[0])?.name ?? "Malzeme") : `${num(done.length)} malzeme`;
-    toast.success(`${label}: bu ay alım yok (0)`, {
-      description: "Sayım sapması hesaplandı.",
+    if (!done.length) return void toast.message(soz.alimZatenGirilmisDegisiklik);
+    const label = done.length === 1 ? (rows.find((r) => r.ingredientId === done[0])?.name ?? soz.malzeme) : soz.malzemeSayisi(num(done.length));
+    toast.success(soz.alimYokYazildi(label), {
+      description: soz.sayimSapmasiHesaplandi,
       action: {
-        label: "Geri al",
-        onClick: () => void tryAction(() => setNoPurchase(month, done, true)).then((r) => r && (r.ok ? toast.success(`${label}: alım yok geri alındı`) : toast.error(r.error))),
+        label: soz.geriAl,
+        onClick: () => void tryAction(() => setNoPurchase(month, done, true)).then((r) => r && (r.ok ? toast.success(soz.alimYokGeriAlindi(label)) : toast.error(r.error))),
       },
     });
   }
@@ -315,11 +338,11 @@ function NoPurchaseButton({ month, rows, bulk }: { month: string; rows: Row[]; b
         variant="secondary"
         disabled={busy}
         onClick={() => (bulk ? setConfirm(true) : void write())}
-        title="Bu ay hiç alınmadıysa: alınan 0 yazılır, sayım sapması hesaplanır"
-        aria-label={bulk ? undefined : `${rows[0]?.name}: bu ay alım yok, 0 yaz`}
+        title={soz.buAyHicAlinmadiysa}
+        aria-label={bulk ? undefined : soz.alimYokYaz(rows[0]?.name ?? "")}
         className={cn(bulk ? "max-sm:w-full" : "pointer-coarse:min-h-11")}
       >
-        {busy ? "Yazılıyor…" : bulk ? `${num(rows.length)} malzemeye alım yok (0) yaz` : "Alım yok (0)"}
+        {busy ? soz.yaziliyor : bulk ? soz.topluAlimYok(num(rows.length)) : soz.alimYok0}
       </Button>
       {confirm
         ? createPortal(
@@ -327,9 +350,9 @@ function NoPurchaseButton({ month, rows, bulk }: { month: string; rows: Row[]; b
               open
               onClose={() => setConfirm(false)}
               onConfirm={() => void write()}
-              title={`${num(rows.length)} malzemeye bu ay alım yok yazılsın mı?`}
-              description={`Bu malzemeler Paraşüt'teki ürünlere bağlı ve bu ay faturaları yok: alınan miktarları 0 yazılır, sayım sapmaları hesaplanır. Nakit ya da elle girilen faturayla alınan varsa önce onun miktarını yazın. Fatura sonradan gelirse 0'ın yerine faturadaki miktar yazılır.`}
-              confirmLabel="Alım yok yaz"
+              title={soz.alimYokSorusu(num(rows.length))}
+              description={soz.buMalzemelerParasutTeki}
+              confirmLabel={soz.alimYokOnay}
             />,
             document.body,
           )
@@ -339,10 +362,11 @@ function NoPurchaseButton({ month, rows, bulk }: { month: string; rows: Row[]; b
 }
 
 function UnrecipedBadge({ row }: { row: Row }) {
+  const soz = useMetin(tutarlilikMetin);
   if (!isUnreciped(row)) return null;
   return (
-    <Badge tone="violet" title="Hiçbir reçetede yok ama stoktan düştü: satışa yansımayan tüketim (ikram, personel, fire ya da eksik reçete)">
-      Reçetesiz tüketim
+    <Badge tone="violet" title={soz.hicbirRecetedeYokAma}>
+      {soz.recetesizTuketim}
     </Badge>
   );
 }
@@ -350,12 +374,15 @@ function UnrecipedBadge({ row }: { row: Row }) {
 /** Satır içi alınan miktar: Enter ya da odaktan çıkınca kaydeder, Esc geri alır; silmeden önce sorar */
 function PurchaseCell({ month, row, className, id }: { month: string; row: Row; className?: string; id?: string }) {
   const readOnly = useContext(PurchasesReadOnly);
-  // 3 ondalık: Paraşüt miktarı 1/1000'e yuvarlı saklanır, kutuda olduğu gibi görünür (2'ye yuvarlanınca odaktan çıkmak yazardı)
-  const saved = row.purchased === null ? "" : num(row.purchased, 3);
+  const dil = useDil();
+  const soz = useMetin(tutarlilikMetin);
+  const { num } = useBicim();
+  const saved = alinanYazisi(row.purchased, row.unit, dil);
   const [value, setValue] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const invalid = value.trim() !== "" && (parseNumberTR(value) === null || (parseNumberTR(value) ?? 0) < 0);
+  useYazimDili(dil, (yazildigi) => setValue(alinanCevir(value, row.purchased, row.unit, yazildigi, dil)));
+  const invalid = alinanHatasi(value, row.unit, dil, soz.yalnizcaSayi) !== null;
 
   async function write(v: number | null) {
     setBusy(true);
@@ -369,24 +396,24 @@ function PurchaseCell({ month, row, className, id }: { month: string; row: Row; 
     }
     if (v === null) {
       const prev = { qty: row.purchased, note: row.note };
-      toast.success(`${row.name}: alım silindi`, {
+      toast.success(soz.alimSilindi(row.name), {
         action:
           prev.qty === null
             ? undefined
             : {
-                label: "Geri al",
+                label: soz.geriAl,
                 onClick: () => {
                   const qty = prev.qty!;
                   void tryAction(() => setPurchaseQty(month, row.ingredientId, qty, prev.note)).then((r) => {
                     if (!r) return;
                     if (!r.ok) return void toast.error(r.error);
-                    setValue(num(qty, 3));
-                    toast.success(`${row.name}: alım geri alındı`);
+                    setValue(alinanYazisi(qty, row.unit, dil));
+                    toast.success(soz.alimGeriAlindi(row.name));
                   });
                 },
               },
       });
-    } else toast.success(`${row.name}: ${num(v, 2)} ${row.unit} kaydedildi`);
+    } else toast.success(soz.miktarKaydedildi(row.name, num(v, 2), birimAdi(row.unit, dil, num(v, 2))));
   }
 
   if (readOnly)
@@ -408,9 +435,10 @@ function PurchaseCell({ month, row, className, id }: { month: string; row: Row; 
           const t = value.trim();
           // Değiştirilmediyse yazılmaz: yuvarlanmış değer kaydedilip satır Paraşüt eşitlemesinden kopmasın (Esc de buraya düşer)
           if (t === saved) return;
-          const v = t === "" ? null : parseNumberTR(t);
-          if (t !== "" && (v === null || v < 0)) {
-            toast.error(`${row.name}: geçerli bir miktar girin`, { description: "Yalnızca sayı; ondalık için virgül (ör. 2,5)." });
+          const v = alinanOku(t, row.unit, dil);
+          const hata = alinanHatasi(t, row.unit, dil, soz.yalnizcaSayi);
+          if (hata) {
+            toast.error(soz.gecerliMiktarGirin(row.name), { description: hata });
             return setValue(saved);
           }
           if (v === row.purchased) return;
@@ -430,7 +458,7 @@ function PurchaseCell({ month, row, className, id }: { month: string; row: Row; 
           }
         }}
         placeholder="—"
-        aria-label={`${row.name} alınan miktar (${row.unit})`}
+        aria-label={soz.alinanMiktarKutusu(row.name, birimAdi(row.unit, dil))}
         aria-invalid={invalid || undefined}
         className={cn("cell-input w-24", className)}
       />
@@ -447,9 +475,9 @@ function PurchaseCell({ month, row, className, id }: { month: string; row: Row; 
                 setConfirmClear(false);
                 void write(null);
               }}
-              title={`${row.name}: alım silinsin mi?`}
-              description={`Bu ay girilen ${saved} ${row.unit}${row.note ? " ve yorumu" : ""} silinir; malzeme "alımı girilmemiş" sayılır.`}
-              confirmLabel="Alımı sil"
+              title={soz.alimSilinsinMi(row.name)}
+              description={soz.alimSilAciklama(num(row.purchased, 3), birimAdi(row.unit, dil, num(row.purchased, 3)), row.note ? soz.veYorumu : "")}
+              confirmLabel={soz.alimiSil}
             />,
             document.body,
           )
@@ -467,7 +495,7 @@ const SORT_VALUE: Record<Exclude<SortKey, "ad">, (r: Row) => number | null> = {
   fark: (r) => r.diffAmount,
   sapma: (r) => r.varianceAmount,
 };
-const SORT_LABEL: Record<SortKey, string> = { ad: "Ada göre", oran: "Orana göre", fark: "Fark tutarına göre", sapma: "Sapmaya göre" };
+const SORT_LABEL = { ad: "adaGore", oran: "oranaGore", fark: "farkTutarinaGore", sapma: "sapmayaGore" } as const satisfies Record<SortKey, keyof ReturnType<typeof tutarlilikMetin>>;
 /** Adresteki süzgeç anahtarları; "Temizle" bunları sıfırlar (sıralama kalır) */
 const TABLE_KEYS = ["ara", "fark", "tum", "eksik"];
 
@@ -511,7 +539,7 @@ function ConsistencyTableBody({
   hasComparison,
   ingredients,
   fire,
-  kasa = "Eski kasa",
+  kasa = ESKI_KASA,
   salesSource,
   readOnly = null,
 }: {
@@ -533,6 +561,11 @@ function ConsistencyTableBody({
   ingredients: IngredientOption[];
   fire: number;
 }) {
+  const dil = useDil();
+  const soz = useMetin(tutarlilikMetin);
+  const { num, tl } = useBicim();
+  const derece = severityInfo(dil);
+  const rehber = ratioGuide(dil);
   /** null = kapalı, "new" = yeni alım, Row = satırdaki alımı düzenle */
   const [dialog, setDialog] = useState<Row | "new" | null>(null);
   const [allParam, setAllParam] = useQueryState<string>("tum", "0");
@@ -585,23 +618,23 @@ function ConsistencyTableBody({
     <Card id="malzeme-tablosu" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
       <CardHeader
         icon={<Scale />}
-        title={`Reçete ↔ fatura: ${monthLabel}`}
+        title={soz.receteFatura(monthLabel)}
         description={
           readOnly
-            ? `Satılanlara göre harcanması gereken malzeme (fire hariç) ile ay içinde şubeye seçilmiş faturalarla alınan. ${readOnly}`
-            : "Satılanlara göre harcanması gereken malzeme (fire hariç) ile ay içinde faturayla alınan. Alınan miktarı tıklayıp yazabilirsiniz."
+            ? soz.satilanlaraGoreHarcanmasiGereken(readOnly)
+            : soz.satilanlaraGoreHarcanmasiGerekenMalzeme
         }
         meta={
           <>
-            <span>Malzeme · {num(rows.length)}</span>
+            <span>{soz.malzemeAdedi(num(rows.length))}</span>
             <span aria-hidden="true">·</span>
-            <span>Alım girilen · {num(withPurchase.length)}</span>
+            <span>{soz.alimGirilen(num(withPurchase.length))}</span>
           </>
         }
         actions={
           readOnly ? null : (
             <Button onClick={() => setDialog("new")}>
-              <Plus size={16} /> Alım ekle
+              <Plus size={16} />{soz.alimEkle}
             </Button>
           )
         }
@@ -609,53 +642,53 @@ function ConsistencyTableBody({
 
       {rows.length ? (
         <>
-          <FilterBar active={filtered} onClear={clear} shown={visible.length} total={rows.length} unit="malzeme" className="px-5 pb-3">
-            <SearchField className="max-sm:basis-full sm:flex-1 sm:basis-56" value={q} onChange={setQ} placeholder="Malzeme ara" label="Malzeme ara" />
+          <FilterBar active={filtered} onClear={clear} shown={visible.length} total={rows.length} unit={soz.malzemeBirimi(rows.length)} className="px-5 pb-3">
+            <SearchField className="max-sm:basis-full sm:flex-1 sm:basis-56" value={q} onChange={setQ} placeholder={soz.malzemeAra} label={soz.malzemeAra} />
             <Segmented<SevFilter>
-              label="Fark süzgeci"
+              label={soz.farkSuzgeci}
               value={sev}
               onChange={setSev}
               options={[
-                { value: "all", label: "Tümü", count: base.length },
-                { value: "fark", label: SEVERITY.diff.label, count: base.filter(isDiff).length },
-                { value: "buyuk", label: SEVERITY.big.label, count: base.filter(isBig).length },
+                { value: "all", label: soz.tumu, count: base.length },
+                { value: "fark", label: derece.diff.label, count: base.filter(isDiff).length },
+                { value: "buyuk", label: derece.big.label, count: base.filter(isBig).length },
               ]}
             />
             {needsPurchase.length ? (
               <FilterChip active={onlyNeeds} onToggle={() => setNeedParam(onlyNeeds ? "0" : "1")} count={needsPurchase.length}>
-                Alım girilmeli
+                {soz.alimGirilmeli}
               </FilterChip>
             ) : null}
             {missing && missing < rows.length && !onlyNeeds ? (
               <FilterChip active={showAll} onToggle={() => setAllParam(showAll ? "0" : "1")} count={missing}>
-                Alımı girilmeyenler
+                {soz.alimiGirilmeyenler}
               </FilterChip>
             ) : null}
             {/* Kart görünümünde tablo başlığı yok: sıralama seçimle */}
             <Select
               value={sort ? `${sort.key}-${sort.dir}` : ""}
               onChange={(e) => setSortParam(e.target.value)}
-              aria-label="Sırala"
+              aria-label={soz.sirala}
               className={cn("w-auto", cardsOnly)}
             >
-              <option value="">Önem sırası</option>
+              <option value="">{soz.onemSirasi}</option>
               {sortOptions.map((k) => (
                 <option key={k} value={`${k}-${k === "ad" ? "asc" : "desc"}`}>
-                  {SORT_LABEL[k]}
+                  {soz[SORT_LABEL[k]]}
                 </option>
               ))}
             </Select>
           </FilterBar>
-          <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 pb-3 text-xs text-ink-mute" aria-label="Oran renkleri">
+          <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 pb-3 text-xs text-ink-mute" aria-label={soz.oranRenkleri}>
             {(["ok", "diff", "big"] as const).map((k) => (
               <li key={k} className="inline-flex items-center gap-1.5">
-                <Badge tone={SEVERITY[k].tone} dot>
-                  {SEVERITY[k].range}
+                <Badge tone={derece[k].tone} dot>
+                  {derece[k].range}
                 </Badge>
                 <span>
-                  {SEVERITY[k].hint}
-                  {k === "ok" ? " (1×'in altı: önceki ay stoğundan kullanıldı)" : ""}
-                  {k === "diff" ? ` (genel fire payı %${num(fire * 100, 0)})` : ""}
+                  {derece[k].hint}
+                  {k === "ok" ? soz.birAltiEki : ""}
+                  {k === "diff" ? soz.genelFireEki(num(fire * 100, 0)) : ""}
                 </span>
               </li>
             ))}
@@ -663,8 +696,8 @@ function ConsistencyTableBody({
               <InfoTip
                 text={
                   <>
-                    {RATIO_GUIDE.below1} {RATIO_GUIDE.bottles}
-                    <span className="mt-1.5 block font-medium">{RATIO_GUIDE.fastMovers}</span>
+                    {rehber.below1} {rehber.bottles}
+                    <span className="mt-1.5 block font-medium">{rehber.fastMovers}</span>
                   </>
                 }
               />
@@ -676,8 +709,8 @@ function ConsistencyTableBody({
               tone="warn"
               live="polite"
               className="mx-5 mb-3"
-              title={`${num(needsPurchase.length)} malzemede alım girilmeli`}
-              text={`${noInvoice.length === needsPurchase.length ? "Hepsi" : `${num(noInvoice.length)} tanesi`} Paraşüt'teki ürünlere bağlı ve bu ay faturası yok. Bu ay alınmadıysa tek dokunuşla 0 yazın.`}
+              title={soz.malzemedeAlimGirilmeli(num(needsPurchase.length))}
+              text={soz.parasuteBagli(noInvoice.length === needsPurchase.length ? soz.hepsi : soz.tanesi(num(noInvoice.length)))}
               action={<NoPurchaseButton month={month} rows={noInvoice} bulk />}
             />
           ) : null}
@@ -711,14 +744,14 @@ function ConsistencyTableBody({
                   {/* Etiket ve değer aynı satırda: kart kısa kalır, sayfada daha çok malzeme görünür */}
                   <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[13px] leading-5">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-                      <dt className="text-xs text-ink-mute">Reçeteye göre</dt>
+                      <dt className="text-xs text-ink-mute">{soz.receteyeGore}</dt>
                       <dd className="text-ink tabular">
-                        {num(r.usage)} {r.unit}
+                        {num(r.usage)} {birimAdi(r.unit, dil, num(r.usage))}
                         <UsageSplit row={r} kasa={kasa} />
                       </dd>
                     </div>
                     <div className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 text-right">
-                      <dt className="text-xs text-ink-mute">Fark</dt>
+                      <dt className="text-xs text-ink-mute">{soz.fark}</dt>
                       <dd className={cn("tabular", r.diffAmount !== null && r.diffAmount < 0 && "text-info", r.diffAmount !== null && r.diffAmount > 2000 && "font-semibold text-bad")}>
                         {r.diffAmount === null ? "–" : tl(r.diffAmount)}
                       </dd>
@@ -726,22 +759,22 @@ function ConsistencyTableBody({
                     {hasStock ? (
                       <>
                         <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-                          <dt className="text-xs text-ink-mute">Gerçek tüketim</dt>
+                          <dt className="text-xs text-ink-mute">{soz.gercekTuketim}</dt>
                           <dd className="text-ink tabular">
                             <ActualUsage row={r} month={month} compact />
                           </dd>
                         </div>
                         <div className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 text-right">
-                          <dt className="text-xs text-ink-mute">Sapma</dt>
+                          <dt className="text-xs text-ink-mute">{soz.sapma}</dt>
                           <dd className={cn("tabular", r.varianceAmount !== null && r.varianceAmount > 0 && "font-semibold text-bad")}>
                             {r.varianceAmount === null ? "–" : tl(r.varianceAmount)}
                           </dd>
                         </div>
                         {r.opening !== null && r.closing !== null ? (
                           <div className="col-span-2">
-                            <dt className="sr-only">Sayım</dt>
+                            <dt className="sr-only">{soz.sayim}</dt>
                             <dd className="text-xs text-ink-mute tabular">
-                              Sayım {num(r.opening)} → {num(r.closing)} {r.unit}
+                              {soz.sayimDegerleri(num(r.opening), num(r.closing), birimAdi(r.unit, dil, num(r.closing)))}
                             </dd>
                           </div>
                         ) : null}
@@ -750,7 +783,7 @@ function ConsistencyTableBody({
                   </dl>
                   <div className="mt-2 flex items-center gap-2">
                     <label htmlFor={`purchase-${r.ingredientId}`} className="shrink-0 text-xs text-ink-mute">
-                      Alınan
+                      {soz.alinan}
                     </label>
                     <PurchaseCell
                       key={`${r.ingredientId}:${r.purchased ?? ""}`}
@@ -759,9 +792,9 @@ function ConsistencyTableBody({
                       row={r}
                       className="h-11 w-auto min-w-0 flex-1"
                     />
-                    <span className="w-9 shrink-0 text-xs text-ink-mute">{r.unit}</span>
+                    <span className="w-9 shrink-0 text-xs text-ink-mute">{birimAdi(r.unit, dil)}</span>
                     {readOnly ? null : (
-                      <IconButton label={`${r.name}: alımı ve yorumu düzenle`} onClick={() => setDialog(r)} className="size-11">
+                      <IconButton label={soz.duzenleAlim(r.name)} onClick={() => setDialog(r)} className="size-11">
                         <Pencil size={16} />
                       </IconButton>
                     )}
@@ -775,7 +808,7 @@ function ConsistencyTableBody({
                       <RejectedNote row={r} compact />
                     </div>
                   ) : null}
-                  {r.note ? <p className="mt-1.5 line-clamp-2 text-xs leading-5 break-words text-ink-mute">{r.note}</p> : null}
+                  {r.note ? <p className="mt-1.5 line-clamp-2 text-xs leading-5 break-words text-ink-mute">{notYazisi(r.note, soz)}</p> : null}
                 </li>
               ))}
             </ul>
@@ -786,55 +819,55 @@ function ConsistencyTableBody({
                   <tr>
                     <TH sticky>
                       <SortButton dir={dirOf("ad")} onClick={() => toggleSort("ad")}>
-                        Malzeme
+                        {soz.malzeme}
                       </SortButton>
                     </TH>
                     <TH numeric>
-                      Reçeteye göre
+                      {soz.receteyeGore}
                       <InfoTip
-                        text={`Reçeteye göre kullanım: her ürünün bu ayki satış adedi × reçetedeki miktar; ${kasaIc(kasa)} satışları ve laffogato.net'in online kafe siparişleri (ayrı gösterilir). Fire payı ve ödenmez siparişler hariç.`}
+                        text={soz.receteyeGoreKullanimHer(kasaCumlede(kasa, dil))}
                         className="ml-1"
                       />
                     </TH>
                     <TH numeric>
-                      Faturayla alınan
-                      <InfoTip text="Bu ayki faturalardaki miktar (malzemenin kendi biriminde: gr, ml, adet). Tıklayıp yazın; Enter kaydeder, Esc geri alır." className="ml-1" />
+                      {soz.faturaylaAlinan}
+                      <InfoTip text={soz.buAykiFaturalardakiMiktar} className="ml-1" />
                     </TH>
                     <TH numeric>
                       <SortButton numeric dir={dirOf("oran")} onClick={() => toggleSort("oran")}>
-                        Oran
+                        {soz.oran}
                       </SortButton>
-                      <InfoTip text={`Alınan ÷ reçeteye göre kullanılan. 1× = alınan kadar harcandı; büyüdükçe reçeteye göre fazla alım var. ${RATIO_GUIDE.below1}`} className="ml-1" />
+                      <InfoTip text={soz.alinanReceteyeGoreKullanilanAlinan(rehber.below1)} className="ml-1" />
                     </TH>
                     <TH numeric>
                       <SortButton numeric dir={dirOf("fark")} onClick={() => toggleSort("fark")}>
-                        Fark tutarı
+                        {soz.farkTutari}
                       </SortButton>
                       <InfoTip
-                        text="(Alınan − kullanılan) × birim maliyet. Pozitif = reçeteye göre fazla alınan malın parası (stokta duruyor ya da fire/ikram oldu)."
+                        text={soz.alinanKullanilanBirimMaliyet}
                         className="ml-1"
                       />
                     </TH>
                     {hasStock ? (
                       <>
                         <TH numeric>
-                          Gerçek tüketim
-                          <InfoTip text="Geçen ay sayımı + alınan − bu ay sayımı. İki ayın sayımı ve bu ayın alım miktarı girildiyse hesaplanır; hiç alınmadıysa alıma 0 yazın." className="ml-1" />
+                          {soz.gercekTuketim}
+                          <InfoTip text={soz.gecenAySayimiAlinan} className="ml-1" />
                         </TH>
                         <TH numeric>
                           <SortButton numeric dir={dirOf("sapma")} onClick={() => toggleSort("sapma")}>
-                            Sapma (₺)
+                            {soz.sapmaTl}
                           </SortButton>
                           <InfoTip
-                            text="(Gerçek tüketim − reçeteye göre kullanım) × birim maliyet. Pozitif = fire, ikram, porsiyon kaçağı; reçetede olmayan malzemede tüketimin tamamı."
+                            text={soz.gercekTuketimReceteyeGoreKullanim}
                             className="ml-1"
                           />
                         </TH>
                       </>
                     ) : null}
-                    <TH>Yorum / kaynak faturalar</TH>
+                    <TH>{soz.yorumKaynakFaturalar}</TH>
                     <TH>
-                      <span className="sr-only">Eylemler</span>
+                      <span className="sr-only">{soz.eylemler}</span>
                     </TH>
                   </tr>
                 </THead>
@@ -850,14 +883,14 @@ function ConsistencyTableBody({
                         ) : null}
                       </TD>
                       <TD numeric>
-                        {num(r.usage)} {r.unit}
+                        {num(r.usage)} {birimAdi(r.unit, dil, num(r.usage))}
                         <UsageSplit row={r} kasa={kasa} />
                       </TD>
                       <TD numeric>
                         <div className="flex items-center justify-end gap-1.5">
                           {/* Kayıttan sonra (ya da pencereden eklenince) yeni değerle yeniden kurulur */}
                           <PurchaseCell key={`${r.ingredientId}:${r.purchased ?? ""}`} month={month} row={r} />
-                          <span className="w-8 text-left text-xs text-ink-mute">{r.unit}</span>
+                          <span className="w-8 text-left text-xs text-ink-mute">{birimAdi(r.unit, dil)}</span>
                         </div>
                         {r.held && (r.stock !== "held" || !hasStock) ? (
                           <div className="mt-1 flex justify-end">
@@ -884,7 +917,7 @@ function ConsistencyTableBody({
                             <ActualUsage row={r} month={month} />
                             {r.opening !== null && r.closing !== null ? (
                               <span className="block text-xs text-ink-mute">
-                                sayım {num(r.opening)} → {num(r.closing)}
+                                {soz.sayimDegerleriKucuk(num(r.opening), num(r.closing))}
                               </span>
                             ) : null}
                           </TD>
@@ -892,12 +925,12 @@ function ConsistencyTableBody({
                             {r.varianceAmount === null ? "–" : tl(r.varianceAmount)}
                             {r.variance !== null ? (
                               <span className="block text-xs font-normal text-ink-mute">
-                                {num(r.variance)} {r.unit}
+                                {num(r.variance)} {birimAdi(r.unit, dil, num(r.variance))}
                               </span>
                             ) : null}
                             {r.recorded && r.unexplainedAmount !== null ? (
-                              <span className="block text-xs font-normal text-ink-mute" title="Personelin kaydettiği zayi ve ikram düşülünce kalan sapma">
-                                zayi + ikram {num(r.recorded)} {r.unit} · kalan {tl(r.unexplainedAmount)}
+                              <span className="block text-xs font-normal text-ink-mute" title={soz.personelinKaydettigiZayiVe}>
+                                {soz.kayitliZayi(num(r.recorded), birimAdi(r.unit, dil, num(r.recorded)), tl(r.unexplainedAmount))}
                               </span>
                             ) : null}
                           </TD>
@@ -906,15 +939,15 @@ function ConsistencyTableBody({
                       <TD className="max-w-72 min-w-44 text-xs text-ink-mute">
                         {/* Uzun yorum satırı uzatmasın: üç satır, tamamı ipucunda ve düzenleme penceresinde */}
                         {r.note ? (
-                          <span className="line-clamp-3 break-words" title={r.note}>
-                            {r.note}
+                          <span className="line-clamp-3 break-words" title={notYazisi(r.note, soz)}>
+                            {notYazisi(r.note, soz)}
                           </span>
                         ) : null}
                       </TD>
                       <TD>
                         <div className="flex justify-end">
                           {readOnly ? null : (
-                            <IconButton label={`${r.name}: alımı ve yorumu düzenle`} onClick={() => setDialog(r)}>
+                            <IconButton label={soz.duzenleAlim(r.name)} onClick={() => setDialog(r)}>
                               <Pencil size={15} />
                             </IconButton>
                           )}
@@ -928,11 +961,11 @@ function ConsistencyTableBody({
                     <TD colSpan={4}>
                       {filtered ? (
                         <>
-                          Gösterilen {num(visible.length)} malzemenin farkı
-                          <span className="ml-2 font-normal text-ink-mute">(tümü {tl(totalDiff)})</span>
+                          {soz.gosterilenFarki(num(visible.length))}
+                          <span className="ml-2 font-normal text-ink-mute">{soz.tumuTutar(tl(totalDiff))}</span>
                         </>
                       ) : (
-                        "Toplam fark (alınan − reçeteye göre kullanılan)"
+                        soz.toplamFarkAlinanReceteye
                       )}
                     </TD>
                     <TD numeric>{tl(filtered ? visibleDiff : totalDiff)}</TD>
@@ -950,12 +983,12 @@ function ConsistencyTableBody({
             {/* Kart görünümünde toplam (tablonun alt satırının karşılığı) */}
             <div className={cn("mx-3 mb-3 space-y-1.5 rounded-card bg-panel-deep/40 px-3.5 py-3 text-sm font-semibold", cardsOnly)}>
               <p className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0">{filtered ? `Gösterilen ${num(visible.length)} malzemenin farkı` : "Toplam fark"}</span>
+                <span className="min-w-0">{filtered ? soz.gosterilenFarki(num(visible.length)) : soz.toplamFark}</span>
                 <span className="tabular">{tl(filtered ? visibleDiff : totalDiff)}</span>
               </p>
               {hasComparison ? (
                 <p className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0">{filtered ? "Gösterilenlerin sapması" : "Toplam sapma"}</span>
+                  <span className="min-w-0">{filtered ? soz.gosterilenlerinSapmasi : soz.toplamSapma}</span>
                   <span className="tabular">{tl(filtered ? visibleTotals.variance : totalVariance)}</span>
                 </p>
               ) : null}
@@ -964,27 +997,27 @@ function ConsistencyTableBody({
         ) : rows.length ? (
           <EmptyState
             icon={<SearchX />}
-            title="Bu süzgece uyan malzeme yok"
-            description={q.trim() ? `"${q.trim()}" adında malzeme bulunamadı ya da fark süzgecine uymuyor.` : "Seçili fark derecesinde malzeme yok; bu iyi haber olabilir."}
+            title={soz.buSuzgeceUyanMalzeme}
+            description={q.trim() ? soz.aramaBos(q.trim()) : soz.seciliFarkDerecesindeMalzeme}
             action={
               <Button variant="secondary" onClick={clear}>
-                Süzgeci temizle
+                {soz.suzgeciTemizle}
               </Button>
             }
           />
         ) : (
           <EmptyState
             icon={<Scale />}
-            title="Bu ay karşılaştırılacak malzeme yok"
-            description={`${salesSource.kind === "modpos-rapor" ? "Alım girildiğinde malzemeler burada listelenir." : "Satış verisi geldiğinde ya da alım girildiğinde malzemeler burada listelenir."} ${salesSource.missing}.`}
+            title={soz.buAyKarsilastirilacakMalzeme}
+            description={`${salesSource.kind === "modpos-rapor" ? soz.alimGirildigindeMalzemelerBurada : soz.satisVerisiGeldigindeYa} ${salesSource.missing}.`}
             action={
               <>
                 <ButtonLink href={`/panel/satislar?ay=${month}`} variant="secondary">
-                  Satışlar&apos;a git
+                  {soz.satislaraGit}
                 </ButtonLink>
                 {readOnly ? null : (
                   <Button onClick={() => setDialog("new")}>
-                    <Plus size={16} /> Alım ekle
+                    <Plus size={16} />{soz.alimEkle}
                   </Button>
                 )}
               </>
@@ -992,22 +1025,21 @@ function ConsistencyTableBody({
           />
         )}
 
-        {visible.length ? <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} total={paged.total} unit="malzeme" className="border-t border-line" /> : null}
+        {visible.length ? <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} total={paged.total} unit={soz.malzemeBirimi(paged.total)} className="border-t border-line" /> : null}
       </div>
 
       {hasStock && !hasComparison ? (
         <CardFooter className="justify-start gap-2 text-xs">
           <Info size={14} className="shrink-0 text-ink-quiet" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            İki ayın sayımı var ama alım miktarı girilmemiş: sapma, &quot;Faturayla alınan&quot; girilen satırlarda hesaplanır. Bu ay hiç alınmayan malzemede
-            &quot;Alım yok (0)&quot;a dokunun.
+            {soz.ikiSayimVar}
             {needsPurchase.length && !onlyNeeds ? (
               <button
                 type="button"
                 onClick={() => setNeedParam("1")}
                 className="-my-3.5 ml-1 inline-block cursor-pointer py-3.5 font-medium text-ink-soft underline underline-offset-2 hover:text-ink"
               >
-                Alımı eksik {num(needsPurchase.length)} malzemeyi göster
+                {soz.alimiEksikMalzemeyiGoster(num(needsPurchase.length))}
               </button>
             ) : null}
           </span>
@@ -1018,10 +1050,9 @@ function ConsistencyTableBody({
         <CardFooter className="justify-start gap-2 text-xs">
           <Info size={14} className="shrink-0 text-ink-quiet" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            İpucu: Bu ayın ve geçen ayın stok sayımını girerseniz &quot;gerçek tüketim&quot; ve &quot;sapma&quot; sütunları çıkar. Sapma, reçeteye göre olması gerekenden
-            fazla harcanan malın parasıdır (fire, ikram, porsiyon kaçağı).{" "}
+            {soz.ipucuSayim}
             <Link href={`/panel/sayim?ay=${month}`} className="-my-3.5 inline-block py-3.5 font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-              Sayıma git
+              {soz.sayimaGit}
             </Link>
           </span>
         </CardFooter>
@@ -1031,6 +1062,9 @@ function ConsistencyTableBody({
     </Card>
   );
 }
+
+/** Eşitlemenin ve "Alım yok (0)"ın işaret notu kişinin dilinde okunur; kişinin yazdığı not olduğu gibi. Kayıt değişmez */
+const notYazisi = (n: string, soz: ReturnType<typeof tutarlilikMetin>) => (n === MANAGED_QTY_NOTE ? soz.parasutNotu : n === NO_PURCHASE_NOTE ? soz.alimYokNotu : n);
 
 /**
  * Paraşüt eşitlemesinin işaret notu kutuya gelmez: dialogdan kaydedilen satır elle düzeltilmiş sayılır, eşitleme üzerine
@@ -1051,6 +1085,9 @@ function PurchaseDialog({
   row: Row | null;
   onClose: () => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(tutarlilikMetin);
+  const { monthLabel, num } = useBicim();
   // Satırdan açılan malzeme elle fiyatlı listede yoksa da seçilebilsin
   const options =
     row && !ingredients.some((i) => i.id === row.ingredientId) ? [{ id: row.ingredientId, name: row.name, unit: row.unit }, ...ingredients] : ingredients;
@@ -1058,15 +1095,18 @@ function PurchaseDialog({
   const initialId = row?.ingredientId ?? options[0]?.id ?? 0;
   const [id, setId] = useState<number>(initialId);
   const existing = byId.get(id) ?? null;
-  const [qty, setQty] = useState(row && row.purchased !== null ? num(row.purchased, 3) : "");
+  const [qty, setQty] = useState(row ? alinanYazisi(row.purchased, row.unit, dil) : "");
   const [note, setNote] = useState(editableNote(row ? row.note : existing?.purchased != null ? existing.note : null));
   /** Yeni alımda, bu ay zaten girilmiş miktarın üstüne eklensin mi (faturalar parça parça gelir) */
   const [addToExisting, setAddToExisting] = useState(true);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const unit = options.find((i) => i.id === id)?.unit ?? "";
-  const parsed = parseNumberTR(qty);
-  const qtyInvalid = qty.trim() !== "" && (parsed === null || parsed < 0);
+  useYazimDili(dil, (yazildigi) => setQty(alinanCevir(qty, row?.purchased ?? null, unit, yazildigi, dil)));
+  const parsed = alinanOku(qty, unit, dil);
+  const qtyError = alinanHatasi(qty, unit, dil, soz.gecerliBirMiktarGirin);
+  const qtyInvalid = qtyError !== null;
+  const okunan = okunanMiktar(qty, unit, dil);
   const already = !row && existing?.purchased != null ? existing.purchased : null;
   const finalQty = parsed === null ? null : already !== null && addToExisting ? already + parsed : parsed;
   const usage = existing?.usage ?? null;
@@ -1086,21 +1126,21 @@ function PurchaseDialog({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (finalQty === null || qtyInvalid) return toast.error("Miktar girin", { description: "Yalnızca sayı; ondalık için virgül (ör. 2,5)." });
+    if (finalQty === null || qtyInvalid) return toast.error(soz.miktarGirin, { description: soz.yalnizcaSayi });
     setBusy(true);
     const res = await tryAction(() => setPurchaseQty(month, id, finalQty, note));
     setBusy(false);
     if (!res) return;
     if (!res.ok) return toast.error(res.error);
     const name = options.find((i) => i.id === id)?.name ?? "";
-    toast.success(`${name}: ${num(finalQty, 2)} ${unit} ${row || already !== null ? "kaydedildi" : "eklendi"}`);
+    toast.success(`${name}: ${miktarBirimi(num(finalQty, 2), unit, dil)} ${row || already !== null ? soz.kaydedildiEki : soz.eklendiEki}`);
     onClose();
   }
 
   const removeButton =
     row && row.purchased !== null ? (
       <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad" disabled={busy} onClick={() => setConfirmDelete(true)}>
-        <Trash2 size={16} /> Alımı sil
+        <Trash2 size={16} />{soz.alimiSilDugmesi}
       </Button>
     ) : null;
 
@@ -1113,15 +1153,15 @@ function PurchaseDialog({
     setConfirmDelete(false);
     if (!res.ok) return toast.error(res.error);
     const prev = { qty: row.purchased, note: row.note };
-    toast.success(`${row.name}: alım silindi`, {
+    toast.success(soz.alimSilindi(row.name), {
       action:
         prev.qty === null
           ? undefined
           : {
-              label: "Geri al",
+              label: soz.geriAl,
               onClick: () =>
                 void tryAction(() => setPurchaseQty(month, row.ingredientId, prev.qty, prev.note)).then((r) =>
-                  r && (r.ok ? toast.success(`${row.name}: alım geri alındı`) : toast.error(r.error)),
+                  r && (r.ok ? toast.success(soz.alimGeriAlindi(row.name)) : toast.error(r.error)),
                 ),
             },
     });
@@ -1132,37 +1172,37 @@ function PurchaseDialog({
     <Dialog
       open
       onClose={onClose}
-      title={row ? `${row.name}: alınan miktar` : "Alınan miktar ekle"}
-      description="Faturalardaki toplam miktarı malzemenin kendi biriminde girin (1 kg = 1.000 gr, 1 L = 1.000 ml)."
+      title={row ? soz.alinanMiktar(row.name) : soz.alinanMiktarEkle}
+      description={soz.faturalardakiToplamMiktariMalzemenin}
       footerStart={removeButton}
       footerStartOnPhone="body"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form="purchase-form" disabled={busy || !options.length || finalQty === null || qtyInvalid}>
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
     >
       <form id="purchase-form" onSubmit={submit} className="space-y-3 pb-2">
-        <Field label="Malzeme" htmlFor="ap-i" hint={!row && !options.length ? "Elle fiyatlı aktif malzeme yok." : undefined}>
+        <Field label={soz.malzeme} htmlFor="ap-i" hint={!row && !options.length ? soz.elleFiyatliAktifMalzeme : undefined}>
           <Select id="ap-i" value={id} disabled={!!row} onChange={(e) => pick(Number(e.target.value))} data-autofocus={!row ? true : undefined}>
             {options.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
-                {byId.get(i.id)?.purchased != null ? " · girildi" : ""}
+                {byId.get(i.id)?.purchased != null ? soz.girildiEki : ""}
               </option>
             ))}
           </Select>
         </Field>
         {already !== null ? (
           <div className="rounded-xl bg-ink/[0.04] px-3 py-2.5 text-[13px] text-ink-soft">
-            Bu ay zaten <span className="font-semibold text-ink tabular">{num(already, 2)} {unit}</span> girilmiş.
+            {soz.buAyZaten}<span className="font-semibold text-ink tabular">{num(already, 2)} {birimAdi(unit, dil, num(already, 2))}</span>{soz.girilmis}
             <Checkbox
-              label="Yeni miktarı bunun üstüne ekle"
+              label={soz.yeniMiktariBununUstune}
               className="mt-1.5 flex min-h-9"
               checked={addToExisting}
               onChange={(e) => setAddToExisting(e.target.checked)}
@@ -1170,19 +1210,21 @@ function PurchaseDialog({
           </div>
         ) : null}
         <Field
-          label={`Miktar (${unit})`}
+          label={soz.miktarBirimli(birimAdi(unit, dil))}
           htmlFor="ap-q"
-          error={qtyInvalid ? "Geçerli bir miktar girin (ör. 2.000 ya da 2,5)" : undefined}
+          error={qtyError ?? undefined}
           hint={
             finalQty !== null ? (
               <span className="tabular">
-                {already !== null && addToExisting ? `Kaydedilecek: ${num(finalQty, 2)} ${unit}` : null}
+                {okunan}
+                {okunan && ((already !== null && addToExisting) || usage) ? " · " : null}
+                {already !== null && addToExisting ? soz.kaydedilecek(num(finalQty, 2), birimAdi(unit, dil, num(finalQty, 2))) : null}
                 {already !== null && addToExisting && usage ? " · " : null}
-                {usage ? `Reçeteye göre kullanım ${num(usage)} ${unit}${ratio !== null ? ` → oran ${num(ratio, 2)}×` : ""}` : null}
+                {usage ? soz.receteyeGoreKullanimOran(num(usage), birimAdi(unit, dil, num(usage)), ratio !== null ? soz.oranEki(num(ratio, 2)) : "") : null}
               </span>
             ) : usage ? (
               <span className="tabular">
-                Reçeteye göre kullanım: {num(usage)} {unit}
+                {soz.receteyeGoreKullanim(num(usage), birimAdi(unit, dil, num(usage)))}
               </span>
             ) : undefined
           }
@@ -1199,14 +1241,14 @@ function PurchaseDialog({
           />
         </Field>
         <Field
-          label="Kaynak faturalar / yorum"
+          label={soz.kaynakFaturalarYorum}
           htmlFor="ap-n"
           hint={
             managed
-              ? "Bu ayki miktar Paraşüt faturalarından geliyor; burada kaydederseniz elle girilmiş sayılır ve sonraki faturalar üzerine yazmaz."
+              ? soz.buAykiMiktarParasut
               : noPurchase
-                ? "Bu ay “Alım yok (0)” denmişti; burada kaydederseniz elle girilmiş sayılır ve sonradan gelen fatura üzerine yazmaz."
-                : "İsteğe bağlı: hangi faturalardan geldiği, kontrol notu."
+                ? soz.buAyAlimYok
+                : soz.istegeBagliHangiFaturalardan
           }
         >
           {/* Uzun fatura notu tek satırda kesiliyordu: çok satırlı kutu, yazdıkça uzar. Not tek satırlık metin: Enter kaydeder */}
@@ -1223,7 +1265,7 @@ function PurchaseDialog({
             enterKeyHint="done"
             rows={2}
             maxLength={300}
-            placeholder="ör. Kaldi 01.09 + 15.09: 2 × 12 kg"
+            placeholder={soz.notOrnegi}
             className="min-h-9 field-sizing-content pointer-coarse:min-h-11"
           />
         </Field>
@@ -1234,9 +1276,9 @@ function PurchaseDialog({
           onClose={() => setConfirmDelete(false)}
           onConfirm={remove}
           pending={busy}
-          title={`${row.name}: alım silinsin mi?`}
-          description={`${monthLabelOf(month)} için girilen miktar${row.note ? " ve yorumu" : ""} silinir. Bildirimdeki "Geri al" ile hemen geri getirebilirsiniz.`}
-          confirmLabel="Alımı sil"
+          title={soz.alimSilinsinMi(row.name)}
+          description={soz.aySilAciklama(monthLabel(month), row.note ? soz.veYorumu : "")}
+          confirmLabel={soz.alimiSil}
         />
       ) : null}
     </Dialog>
@@ -1288,6 +1330,8 @@ function FindingStatusIcon({ done }: { done: boolean }) {
 
 export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /** Şube seçiliyken "Firma geneli" (bulgunun şubesi yok) */ scopeBadge?: string | null }) {
   const reduce = useCalmMotion() ?? false;
+  const soz = useMetin(tutarlilikMetin);
+  const { num, tarih } = useBicim();
   const [viewParam, setView] = useQueryState<FindingView>("durum", "acik");
   const [sectionParam, setSection] = useQueryState<string>("bolum", "");
   const [q, setQ] = useQueryText("bulgu");
@@ -1302,7 +1346,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
   const allSections = [...new Set(list.map((i) => i.section))];
   const section = allSections.includes(sectionParam) ? sectionParam : "";
   const inView = (i: FindingItem) => view === "tumu" || (view === "cozulen" ? i.resolved : !i.resolved);
-  const searched = list.filter((i) => matches(`${i.title} ${i.detail ?? ""} ${i.section}`, q));
+  const searched = list.filter((i) => matches(`${i.title} ${i.detail ?? ""} ${bolumYazisi(i.section, soz)}`, q));
   const visible = searched.filter((i) => inView(i) && (!section || i.section === section));
   const sections = [...new Set(visible.map((i) => i.section))];
   const resolvedCount = list.filter((i) => i.resolved).length;
@@ -1325,8 +1369,8 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
       }
       // Madde bu görünümden kaybolacaksa geri alma imkânı
       const leaves = (resolved && view === "acik") || (!resolved && view === "cozulen");
-      const text = resolved ? `"${item.title}" çözüldü` : `"${item.title}" yeniden açıldı`;
-      if (leaves) toast.success(text, { action: { label: "Geri al", onClick: () => toggle(item, !resolved) } });
+      const text = resolved ? soz.bulguCozuldu(item.title) : soz.bulguAcildi(item.title);
+      if (leaves) toast.success(text, { action: { label: soz.geriAl, onClick: () => toggle(item, !resolved) } });
     });
 
   return (
@@ -1336,19 +1380,19 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
         title={
           scopeBadge ? (
             <span className="inline-flex flex-wrap items-center gap-2">
-              Bulgular ve yapılacaklar <Badge tone="gray">{scopeBadge}</Badge>
+              {soz.bulgularBosluklu}<Badge tone="gray">{scopeBadge}</Badge>
             </span>
           ) : (
-            "Bulgular ve yapılacaklar"
+            soz.bulgular
           )
         }
-        description="Reçetede olmayan alımlar, fiyat ve fatura kontrolleri. Çözülen maddeyi soldaki halkayla işaretleyin; düzenlemek için maddeye dokunun."
+        description={soz.recetedeOlmayanAlimlarFiyat}
         meta={
           <>
-            <span>Açık · {num(openCount)}</span>
+            <span>{soz.acikSayisi(num(openCount))}</span>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-baseline gap-1">
-              Çözülen ·{" "}
+              {soz.cozulenBosluklu}
               <span className={cn("inline-flex items-baseline font-medium", list.length && resolvedCount === list.length ? "text-good" : "text-ink")}>
                 <CountRoll value={resolvedCount} />
                 <span className="text-ink-mute">&nbsp;/ {num(list.length)}</span>
@@ -1358,7 +1402,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
         }
         actions={
           <Button onClick={() => setEditing("new")}>
-            <Plus size={16} /> Bulgu ekle
+            <Plus size={16} />{soz.bulguEkleDugmesi}
           </Button>
         }
       />
@@ -1367,7 +1411,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
           <div
             className="h-1.5 overflow-hidden rounded-full bg-panel-deep"
             role="progressbar"
-            aria-label="Çözülen bulgular"
+            aria-label={soz.cozulenBulgular}
             aria-valuemin={0}
             aria-valuemax={list.length}
             aria-valuenow={resolvedCount}
@@ -1382,20 +1426,20 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
         </div>
       ) : null}
       {list.length ? (
-        <FilterBar active={filtered} onClear={clear} shown={visible.length} total={list.length} unit="bulgu" className="px-5 pb-4">
-          <SearchField className="max-sm:basis-full sm:flex-1 sm:basis-56" value={q} onChange={setQ} placeholder="Bulgularda ara" label="Bulgularda ara" shortcut={false} />
+        <FilterBar active={filtered} onClear={clear} shown={visible.length} total={list.length} unit={soz.bulguBirimi(list.length)} className="px-5 pb-4">
+          <SearchField className="max-sm:basis-full sm:flex-1 sm:basis-56" value={q} onChange={setQ} placeholder={soz.bulgulardaAra} label={soz.bulgulardaAra} shortcut={false} />
           <Segmented<FindingView>
-            label="Bulgu durumu"
+            label={soz.bulguDurumu}
             value={view}
             onChange={setView}
             options={[
-              { value: "acik", label: "Açık", count: searched.filter((i) => !i.resolved).length },
-              { value: "cozulen", label: "Çözülen", count: searched.filter((i) => i.resolved).length },
-              { value: "tumu", label: "Tümü", count: searched.length },
+              { value: "acik", label: soz.acik, count: searched.filter((i) => !i.resolved).length },
+              { value: "cozulen", label: soz.cozulen, count: searched.filter((i) => i.resolved).length },
+              { value: "tumu", label: soz.tumu, count: searched.length },
             ]}
           />
           {allSections.length > 1 ? (
-            <div role="group" aria-label="Bölüm" className="-mx-5 flex min-w-0 gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] max-sm:basis-[calc(100%+2.5rem)] sm:contents">
+            <div role="group" aria-label={soz.bolum} className="-mx-5 flex min-w-0 gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] max-sm:basis-[calc(100%+2.5rem)] sm:contents">
               {allSections.map((s) => (
                 <FilterChip
                   key={s}
@@ -1403,7 +1447,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
                   onToggle={() => setSection(section === s ? "" : s)}
                   count={searched.filter((i) => i.section === s && inView(i)).length}
                 >
-                  {s}
+                  {bolumYazisi(s, soz)}
                 </FilterChip>
               ))}
             </div>
@@ -1417,7 +1461,7 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
           return (
             <div key={sec}>
               <p className="mb-2 text-[13px] font-semibold text-ink-soft">
-                {sec} <span className="font-normal text-ink-mute tabular">· {num(secList.length)}</span>
+                {bolumYazisi(sec, soz)} <span className="font-normal text-ink-mute tabular">· {num(secList.length)}</span>
               </p>
               {/* Telefonda çerçevesiz (kartın içinde ikinci kutu metni ~185 px'e daraltırdı); satırların üzerine gelme boşluğu kalır */}
               <ul className="flex flex-col rounded-card bg-surface p-1.5 ring-1 ring-line max-sm:-mx-1.5 max-sm:bg-transparent max-sm:ring-0">
@@ -1436,8 +1480,8 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
                         type="button"
                         onClick={() => toggle(i, !i.resolved)}
                         className="group/toggle flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full pointer-coarse:size-11"
-                        aria-label={`${i.title}: ${i.resolved ? "yeniden aç" : "çözüldü olarak işaretle"}`}
-                        title={i.resolved ? "Yeniden aç" : "Çözüldü olarak işaretle"}
+                        aria-label={`${i.title}: ${i.resolved ? soz.yenidenAcKucuk : soz.cozulduIsaretleKucuk}`}
+                        title={i.resolved ? soz.yenidenAc : soz.cozulduIsaretle}
                       >
                         <FindingStatusIcon done={i.resolved} />
                       </button>
@@ -1453,11 +1497,11 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
                           </span>
                         ) : null}
                         <span className="mt-1 block text-xs text-ink-mute tabular">
-                          {dateTR(dayTR(i.createdAt))}
-                          {i.resolved ? " · çözüldü" : ""}
+                          {tarih(dayTR(i.createdAt))}
+                          {i.resolved ? soz.cozulduEki : ""}
                         </span>
                       </button>
-                      <IconButton label={`${i.title}: düzenle`} className="mt-1" onClick={() => setEditing(i)}>
+                      <IconButton label={soz.duzenle(i.title)} className="mt-1" onClick={() => setEditing(i)}>
                         <Pencil size={15} />
                       </IconButton>
                     </motion.li>
@@ -1471,36 +1515,36 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
           filtered && list.length ? (
             <EmptyState
               icon={<SearchX />}
-              title={view === "acik" && !q.trim() && !section ? "Açık bulgu yok" : "Bu süzgece uyan bulgu yok"}
+              title={view === "acik" && !q.trim() && !section ? soz.acikBulguYok : soz.buSuzgeceUyanBulgu}
               description={
                 view === "acik" && !q.trim() && !section
-                  ? `${num(resolvedCount)} çözülmüş bulgu gizli.`
-                  : "Aramayı, bölümü ya da durumu değiştirin veya süzgeci temizleyin."
+                  ? soz.cozulmusGizli(num(resolvedCount))
+                  : soz.aramayiBolumuYaDa
               }
               action={
                 <Button variant="secondary" onClick={clear}>
-                  Süzgeci temizle
+                  {soz.suzgeciTemizle}
                 </Button>
               }
             />
           ) : (
             <EmptyState
               icon={<ListChecks />}
-              title={list.length ? "Açık bulgu yok" : "Henüz bulgu yok"}
+              title={list.length ? soz.acikBulguYok : soz.henuzBulguYok}
               description={
                 list.length
-                  ? `${num(resolvedCount)} çözülmüş bulgu gizli. Yeni bir kontrol notu eklemek için "Bulgu ekle".`
-                  : "Faturada, fiyatta ya da reçetede dikkatinizi çeken bir şeyi not edin; çözünce işaretlersiniz."
+                  ? soz.cozulmusGizliEkle(num(resolvedCount))
+                  : soz.faturadaFiyattaYaDa
               }
               action={
                 <>
                   {resolvedCount ? (
                     <Button variant="secondary" onClick={() => setView("cozulen")}>
-                      Çözülenleri göster
+                      {soz.cozulenleriGoster}
                     </Button>
                   ) : null}
                   <Button onClick={() => setEditing("new")}>
-                    <Plus size={16} /> Bulgu ekle
+                    <Plus size={16} />{soz.bulguEkleDugmesi}
                   </Button>
                 </>
               }
@@ -1535,7 +1579,12 @@ function FindingDialog({
   defaultSection?: string;
   onClose: () => void;
 }) {
-  const [section, setSection] = useState(item?.section ?? defaultSection ?? sections[0] ?? "Genel");
+  const soz = useMetin(tutarlilikMetin);
+  const { tarih } = useBicim();
+  const [kayitliBolum, setKayitliBolum] = useState(item?.section ?? yeniBulguBolumu(defaultSection, sections));
+  /** Kutuya elle yazılan ad; dokunulmadıysa null (kutu kayıttaki bölümü okuyanın dilinde gösterir) */
+  const [yazilanBolum, setYazilanBolum] = useState<string | null>(null);
+  const section = yazilanBolum === null ? kayitliBolum : bolumKaydi(yazilanBolum, soz);
   const [title, setTitle] = useState(item?.title ?? "");
   const [detail, setDetail] = useState(item?.detail ?? "");
   const [busy, setBusy] = useState(false);
@@ -1549,7 +1598,7 @@ function FindingDialog({
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (saving.current) return;
-    if (!canSave) return toast.error(title.trim() ? "Bölüm adını yazın" : "Başlık yazın");
+    if (!canSave) return toast.error(title.trim() ? soz.bolumAdiniYazin : soz.baslikYazin);
     saving.current = true;
     setBusy(true);
     const res = await tryAction(() => saveFinding({ id: item?.id ?? null, section, title, detail, clientKey: item ? null : clientKey }), { maybeSaved: !item });
@@ -1557,13 +1606,13 @@ function FindingDialog({
     setBusy(false);
     if (!res) return;
     if (!res.ok) return toast.error(res.error);
-    toast.success(item ? "Bulgu kaydedildi" : `"${title.trim()}" eklendi`);
+    toast.success(item ? soz.bulguKaydedildi : soz.bulguEklendi(title.trim()));
     onClose();
   }
 
   const deleteButton = item ? (
     <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad" disabled={busy} onClick={() => setConfirmDelete(true)}>
-      <Trash2 size={16} /> Sil
+      <Trash2 size={16} />{soz.silDugmesi}
     </Button>
   ) : null;
 
@@ -1575,7 +1624,7 @@ function FindingDialog({
     if (!res) return;
     setConfirmDelete(false);
     if (!res.ok) return toast.error(res.error);
-    toast.success(`"${item.title}" silindi`);
+    toast.success(soz.bulguSilindi(item.title));
     onClose();
   }
 
@@ -1583,56 +1632,64 @@ function FindingDialog({
     <Dialog
       open
       onClose={onClose}
-      title={item ? "Bulguyu düzenle" : "Bulgu ekle"}
-      description={item ? `${dateTR(dayTR(item.createdAt))} tarihinde eklendi${item.resolved ? " · çözüldü" : ""}` : "Kontrol edilecek ya da düzeltilecek bir şeyi not edin."}
+      title={item ? soz.bulguyuDuzenle : soz.bulguEkle}
+      description={item ? soz.eklendigiTarih(tarih(dayTR(item.createdAt)), item.resolved ? soz.cozulduEki : "") : soz.kontrolEdilecekYaDa}
       footerStart={deleteButton}
       footerStartOnPhone="body"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form="finding-form" disabled={busy || !canSave}>
-            {busy ? "Kaydediliyor…" : item ? "Kaydet" : "Ekle"}
+            {busy ? soz.kaydediliyor : item ? soz.kaydet : soz.ekle}
           </Button>
         </>
       }
     >
       <form id="finding-form" onSubmit={submit} className="space-y-3 pb-2">
-        <Field label="Bölüm" htmlFor="fd-s" hint="Benzer bulgular aynı bölümde toplanır. Listeden seçin ya da yeni bir ad yazın.">
-          <Input id="fd-s" list="finding-sections" value={section} onChange={(e) => setSection(e.target.value)} maxLength={80} />
+        <Field label={soz.bolum} htmlFor="fd-s" hint={soz.benzerBulgularAyniBolumde}>
+          <Input id="fd-s" list="finding-sections" value={yazilanBolum ?? bolumYazisi(kayitliBolum, soz)} onChange={(e) => setYazilanBolum(e.target.value)} maxLength={80} />
           <datalist id="finding-sections">
             {sections.map((s) => (
-              <option key={s} value={s} />
+              <option key={s} value={bolumYazisi(s, soz)} />
             ))}
           </datalist>
           {sections.length > 1 ? (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               {sections.map((s) => (
-                <FilterChip key={s} active={section === s} onToggle={() => setSection(s)} className="h-8 text-xs">
-                  {s}
+                <FilterChip
+                  key={s}
+                  active={section === s}
+                  onToggle={() => {
+                    setKayitliBolum(s);
+                    setYazilanBolum(null);
+                  }}
+                  className="h-8 text-xs"
+                >
+                  {bolumYazisi(s, soz)}
                 </FilterChip>
               ))}
             </div>
           ) : null}
         </Field>
-        <Field label="Başlık" htmlFor="fd-t">
+        <Field label={soz.bulguBasligi} htmlFor="fd-t">
           <Input
             id="fd-t"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={200}
-            placeholder="ör. Liçi şurubu reçetede yok"
+            placeholder={soz.orLiciSurubuRecetede}
             // Dokunmatik ekranda düzenlerken klavye kendiliğinden açılmasın; yeni bulguda ve masaüstünde başlığa odaklanılır
             data-autofocus={!item || !coarsePointer() ? true : undefined}
           />
         </Field>
         <Field
-          label="Ayrıntı"
+          label={soz.ayrinti}
           htmlFor="fd-d"
           hint={
             <>
-              İsteğe bağlı.<span className="max-sm:hidden"> ⌘ Enter / Ctrl Enter ile kaydedin.</span>
+              {soz.istegeBagli}<span className="max-sm:hidden">{soz.klavyeyleKaydet}</span>
             </>
           }
         >
@@ -1657,9 +1714,9 @@ function FindingDialog({
           onClose={() => setConfirmDelete(false)}
           onConfirm={remove}
           pending={busy}
-          title="Bulgu silinsin mi?"
-          description={`"${item.title}" kalıcı olarak silinir; geri alınamaz. Yalnızca kapatmak istiyorsanız silmek yerine çözüldü olarak işaretleyin.`}
-          confirmLabel="Bulguyu sil"
+          title={soz.bulguSilinsinMi}
+          description={soz.bulguSilAciklama(item.title)}
+          confirmLabel={soz.bulguyuSil}
         />
       ) : null}
     </Dialog>

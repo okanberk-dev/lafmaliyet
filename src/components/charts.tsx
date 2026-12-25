@@ -19,7 +19,10 @@ import {
   ZAxis,
 } from "recharts";
 
-import { num, pct, tl, tlUnit } from "@/lib/format";
+import { useBicim, useMetin } from "@/components/dil/dil-saglayici";
+import { menuSinifiMetin } from "@/lib/menu-sinifi-metin";
+
+import { grafikMetin } from "./charts-metin";
 
 // AsilPOS'un grafik sırası: 1 marka turuncusu #ff5a1f (ciro) · 2 mürekkep #0d1012 (gider) · 3 yeşil #0f7a45 (kâr).
 // Seriler ayrıca işaret türüyle (sütun / çizgi), lejant ve ipucuyla ayrılır; yalnız renge yaslanılmaz.
@@ -73,13 +76,15 @@ export function HBarChart({
   data,
   format = "money",
   height,
-  valueLabel = "Değer",
+  valueLabel,
 }: {
   data: { label: string; value: number; sub?: string }[];
   format?: "money" | "percent";
   height?: number;
   valueLabel?: string;
 }) {
+  const soz = useMetin(grafikMetin);
+  const { pct, tl } = useBicim();
   const fmt = (v: number) => (format === "percent" ? pct(v) : tl(v));
   const h = height ?? Math.max(160, data.length * 34 + 30);
   const fill = `hbar${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -101,7 +106,7 @@ export function HBarChart({
               active && payload?.length ? (
                 <TipBox
                   title={(payload[0].payload as { label: string }).label}
-                  rows={[{ color: SERIES[0], label: valueLabel, value: fmt(payload[0].value as number) }]}
+                  rows={[{ color: SERIES[0], label: valueLabel ?? soz.deger, value: fmt(payload[0].value as number) }]}
                 />
               ) : null
             }
@@ -125,6 +130,9 @@ export function MenuMatrix({
   popThreshold: number;
   avgCm: number;
 }) {
+  const soz = useMetin(grafikMetin);
+  const sinif = useMetin(menuSinifiMetin);
+  const { num, pct, tl } = useBicim();
   const maxMix = Math.max(popThreshold * 2, ...points.map((p) => p.mix)) * 1.08;
   const cms = points.map((p) => p.cm);
   const minCm = Math.min(0, ...cms);
@@ -134,10 +142,10 @@ export function MenuMatrix({
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={{ top: 16, right: 20, bottom: 28, left: 8 }}>
           <CartesianGrid {...DOTTED_GRID} />
-          <ReferenceArea x1={popThreshold} x2={maxMix} y1={avgCm} y2={maxCm} fill={SERIES[0]} fillOpacity={0.06} label={{ value: "Yıldız", position: "insideTopRight", fill: MUTED, fontSize: 12 }} />
-          <ReferenceArea x1={popThreshold} x2={maxMix} y1={minCm} y2={avgCm} fill={SERIES[1]} fillOpacity={0.06} label={{ value: "Beygir", position: "insideBottomRight", fill: MUTED, fontSize: 12 }} />
-          <ReferenceArea x1={0} x2={popThreshold} y1={avgCm} y2={maxCm} fill={SERIES[2]} fillOpacity={0.05} label={{ value: "Bilmece", position: "insideTopLeft", fill: MUTED, fontSize: 12 }} />
-          <ReferenceArea x1={0} x2={popThreshold} y1={minCm} y2={avgCm} fill="var(--viz-4)" fillOpacity={0.06} label={{ value: "Zayıf", position: "insideBottomLeft", fill: MUTED, fontSize: 12 }} />
+          <ReferenceArea x1={popThreshold} x2={maxMix} y1={avgCm} y2={maxCm} fill={SERIES[0]} fillOpacity={0.06} label={{ value: sinif.star.label, position: "insideTopRight", fill: MUTED, fontSize: 12 }} />
+          <ReferenceArea x1={popThreshold} x2={maxMix} y1={minCm} y2={avgCm} fill={SERIES[1]} fillOpacity={0.06} label={{ value: sinif.plowhorse.label, position: "insideBottomRight", fill: MUTED, fontSize: 12 }} />
+          <ReferenceArea x1={0} x2={popThreshold} y1={avgCm} y2={maxCm} fill={SERIES[2]} fillOpacity={0.05} label={{ value: sinif.puzzle.label, position: "insideTopLeft", fill: MUTED, fontSize: 12 }} />
+          <ReferenceArea x1={0} x2={popThreshold} y1={minCm} y2={avgCm} fill="var(--viz-4)" fillOpacity={0.06} label={{ value: sinif.dog.label, position: "insideBottomLeft", fill: MUTED, fontSize: 12 }} />
           <XAxis
             type="number"
             dataKey="mix"
@@ -146,7 +154,7 @@ export function MenuMatrix({
             tick={{ fill: MUTED, ...FONT }}
             tickLine={false}
             axisLine={{ stroke: AXIS }}
-            label={{ value: "Satış payı (adet)", position: "insideBottom", offset: -16, fill: MUTED, fontSize: 12 }}
+            label={{ value: soz.satisPayiAdet, position: "insideBottom", offset: -16, fill: MUTED, fontSize: 12 }}
           />
           <YAxis
             type="number"
@@ -170,9 +178,9 @@ export function MenuMatrix({
                 <TipBox
                   title={p.name}
                   rows={[
-                    { label: "Birim kâr", value: tl(p.cm, 1) },
-                    { label: "Satış", value: `${num(p.qty)} adet (${pct(p.mix)})` },
-                    { label: "Sınıf", value: p.cls },
+                    { label: soz.birimKar, value: tl(p.cm, 1) },
+                    { label: soz.satis, value: soz.adetPay(num(p.qty), pct(p.mix)) },
+                    { label: soz.sinif, value: p.cls },
                   ]}
                 />
               );
@@ -186,7 +194,9 @@ export function MenuMatrix({
 }
 
 /** Tek serili basamaklı çizgi (fiyat geçmişi), altında turuncudan saydama inen alan */
-export function PriceLine({ data, valueLabel = "Birim maliyet" }: { data: { label: string; value: number }[]; valueLabel?: string }) {
+export function PriceLine({ data, valueLabel }: { data: { label: string; value: number }[]; valueLabel?: string }) {
+  const soz = useMetin(grafikMetin);
+  const { num, tlUnit } = useBicim();
   const digits = tickDigits(data.map((d) => d.value));
   const fill = `price${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
@@ -206,7 +216,7 @@ export function PriceLine({ data, valueLabel = "Birim maliyet" }: { data: { labe
             cursor={{ stroke: AXIS }}
             content={({ active, payload, label }) =>
               active && payload?.length ? (
-                <TipBox title={label} rows={[{ color: SERIES[0], label: valueLabel, value: tlUnit(payload[0].value as number) }]} />
+                <TipBox title={label} rows={[{ color: SERIES[0], label: valueLabel ?? soz.birimMaliyet, value: tlUnit(payload[0].value as number) }]} />
               ) : null
             }
           />

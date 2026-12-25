@@ -9,7 +9,6 @@ import { isUnpriced } from "../count-item";
 import { panelGroupOf } from "../fixed-expense-choices";
 import { duplicateAlertDetail } from "./duplicate-expense";
 import { currentMonthTR, fixedMonthly, ratioOrZero, MEAL_CARD_KEY, PART_TIME_KEY, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
-import { monthLabel, num } from "../format";
 import { OPTION_PRODUCTS } from "../site-sales/calc";
 import { isSummaryRow } from "./pos-paste";
 import { staffWarnings } from "./personnel";
@@ -20,8 +19,10 @@ import type { FixedSection, Ingredient, Settings } from "./types";
 import type { Dil } from "../dil";
 import { bicim } from "../dil/bicim";
 import { ortakBicim } from "../dil/ortak-bicim";
+import { genelBakisDokumMetin } from "../genel-bakis-dokum-metin";
 import { genelBakisHesapMetin } from "../genel-bakis-hesap-metin";
 import { giderGrubuMetin } from "../gider-grubu-metin";
+import { menuSinifiMetin } from "../menu-sinifi-metin";
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 /** Kuruş altı kayan nokta gürültüsü sıfır sayılır */
@@ -330,7 +331,8 @@ export function fixedCostsForMonth(model: Model, month: string, dil: Dil = "tr")
   // Elle hücreler işletme genelidir: şube seçiliyken yok (Faz 5)
   const known = MANUAL_PNL_ROWS.filter((r) => r.section !== "mal" && own(r.key)).map((r) => ({
     key: r.key,
-    label: r.label,
+    // Motorun satır adı Türkçedir; İngilizcesi katalogdan
+    label: genelBakisDokumMetin(dil).satirAdi(r.key) ?? r.label,
     section: r.section as FixedSection,
     amount: (pm.cells.get(r.key)?.value as number | null) ?? 0,
   }));
@@ -1414,12 +1416,17 @@ export function stockVatSummary(sheet: StockSheet, settings: Pick<Settings, "ali
 
 export type MenuClass = "star" | "plowhorse" | "puzzle" | "dog";
 
-export const MENU_CLASS_INFO: Record<MenuClass, { label: string; advice: string; tone: string }> = {
-  star: { label: "Yıldız", advice: "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.", tone: "green" },
-  plowhorse: { label: "Beygir", advice: "Çok satıyor ama az kazandırıyor. Küçük zam ya da maliyet düşürme deneyin.", tone: "amber" },
-  puzzle: { label: "Bilmece", advice: "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.", tone: "blue" },
-  dog: { label: "Zayıf", advice: "Az satıyor, az kazandırıyor. Menüden çıkarmayı ya da yenilemeyi düşünün.", tone: "red" },
-};
+const MENU_CLASS_TONE: Record<MenuClass, string> = { star: "green", plowhorse: "amber", puzzle: "blue", dog: "red" };
+
+/** Sınıfların adı, önerisi ve rozet rengi okuyanın dilinde (Analiz & senaryo) */
+export function menuClassInfo(dil: Dil = "tr"): Record<MenuClass, { label: string; advice: string; tone: string }> {
+  const metin = menuSinifiMetin(dil);
+  const sinif = (k: MenuClass) => ({ ...metin[k], tone: MENU_CLASS_TONE[k] });
+  return { star: sinif("star"), plowhorse: sinif("plowhorse"), puzzle: sinif("puzzle"), dog: sinif("dog") };
+}
+
+/** Claude'un yanıtları Türkçedir */
+export const MENU_CLASS_INFO = menuClassInfo();
 
 export interface MenuEngItem {
   p: ProductCalc;
@@ -1504,7 +1511,8 @@ export interface ScenarioBase {
  * karşılaştırılmaz (liste döneminin payı), indirim listenin döneminden, online brüt kâr ayrı satır. Başabaş
  * Genel bakış'takiyle aynı kuraldan (breakEvenOf).
  */
-export function scenarioBase(model: Model, month: string): ScenarioBase {
+export function scenarioBase(model: Model, month: string, dil: Dil = "tr"): ScenarioBase {
+  const { monthLabel, num } = ortakBicim(dil);
   const d = dashboard(model, month);
   const t = d.theoretical;
   const sales = model.monthSales(month);
@@ -1513,7 +1521,7 @@ export function scenarioBase(model: Model, month: string): ScenarioBase {
   const f = t?.fixedBreakdown ?? d.fixedMonth;
   const pm = model.pnlMonth(month);
   const fixedShare = f.basis === "month" ? Math.min(1, pm.ratio * listShareFactor(f)) : 1;
-  const listPeriod = t?.listPeriod ? listDaysText(t.listPeriod) : null;
+  const listPeriod = t?.listPeriod ? listDaysText(t.listPeriod, dil) : null;
   return {
     revenue: sales.revenue,
     net: sales.net,
@@ -1526,7 +1534,7 @@ export function scenarioBase(model: Model, month: string): ScenarioBase {
     onlineCover: d.breakEven.onlineCover?.grossProfit ?? 0,
     listPeriod,
     fixedShare,
-    period: listPeriod ?? (fixedShare < 0.995 ? `${monthLabel(month)}, ${num(pm.prorationDays)} gün` : null),
+    period: listPeriod ?? (fixedShare < 0.995 ? genelBakisHesapMetin(dil).ayGun(monthLabel(month), num(pm.prorationDays)) : null),
   };
 }
 

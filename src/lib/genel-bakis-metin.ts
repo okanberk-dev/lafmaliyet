@@ -241,7 +241,7 @@ export const genelBakisMetin = katalog("genel bakış", {
     cokSatan: "Best sellers",
     satisAdedineGore: "By units sold",
     marj: "Margin",
-    adet: (qty) => `${qty} pcs`,
+    adet: (qty) => `${qty} ${String(qty) === "1" ? "pc" : "pcs"}`,
     enAzKarli: "Least profitable",
     azKarli: "Least profitable",
     satilanlarIcindeEnDusuk: "Lowest margins among products sold",

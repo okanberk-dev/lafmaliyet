@@ -4,6 +4,7 @@ import { AsilDots } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
 import { EmptyIllustration } from "./empty-illustration";
+import { Figure } from "./figure";
 import { InfoTip } from "./info-tip";
 
 export function Skeleton({ className }: { className?: string }) {
@@ -91,28 +92,6 @@ const STAT_TONE = {
   bad: "text-bad",
   warn: "text-warn",
 } as const;
-
-/**
- * Büyük rakam: koyu temada kuruş / ondalık kısmı küçük ve soluk ("11.516" büyük, ",77" küçük gri; docs/KOYU-TEMA.md).
- * Yalnız düz metin bölünür ("11.516,77 ₺", "%26,7"); ondalıksız rakam ve React öğesi olduğu gibi döner. Açık temada
- * metin tek parça çizilir: parçalara bölmek virgülün harf aralığını (kerning) değiştirip açık temayı kaydırıyordu. Bu
- * yüzden iki kopya var, her temada biri `display: none` (ekran okuyucu ve kopyalama yalnız görüneni alır).
- */
-export function Figure({ children }: { children: ReactNode }) {
-  if (typeof children !== "string") return children;
-  const m = /^(.*\d)(,\d+)(\D*)$/.exec(children);
-  if (!m) return children;
-  return (
-    <>
-      <span className="dark:hidden">{children}</span>
-      <span className="hidden dark:inline">
-        {m[1]}
-        <span className="text-[0.62em] font-normal tracking-normal text-ink-faint">{m[2]}</span>
-        {m[3]}
-      </span>
-    </>
-  );
-}
 
 /**
  * Kitin delta rozeti (↑ 4,2% yeşil / ↓ 19% kırmızı): açık zemin, koyu ton yazı, nötr gri. Koyu temada tam yuvarlak koyu hap (#2B2928), beyaz

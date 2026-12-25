@@ -434,10 +434,11 @@ test("Stok: yükleme başlığı yüklenen başlıkla aynı boyda (açıklama, a
   // Tutarlılık: yükleme başlığı aynı açıklama ve ay seçicinin yeriyle
   const tut = page("tutarlilik");
   const fallback = /fallback=\{\s*<>([\s\S]*?)<\/>\s*\}/.exec(tut)?.[1] ?? "";
-  assert.match(fallback, /description=\{DESCRIPTION\}/);
+  const aciklama = 'description="Satış, alış ve reçete tutuyor mu: hangi malzeme fazla gidiyor."';
+  assert.ok(fallback.includes(aciklama));
   assert.match(fallback, /actions=\{<MonthPickerSkeleton \/>\}/);
   // Üçüncüsü şube tipinin kapısında (KP-10: perakende şubede "Tutarlılık bu şubede kullanılmıyor" kartının başlığı)
-  assert.equal(tut.match(/description=\{DESCRIPTION\}/g)?.length, 3, "üç başlıkta aynı açıklama");
+  assert.equal(tut.split(aciklama).length - 1, 3, "üç başlıkta aynı açıklama");
 });
 
 // ---------------------------------------------------------------- Anlaşılır menü (29 Eki 2026, docs/planlar/ux-sade.md §3)

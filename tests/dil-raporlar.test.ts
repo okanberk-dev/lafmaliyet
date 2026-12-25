@@ -65,11 +65,11 @@ test("sayfalar dili istekten okur: başlık, sayı, tutar ve ay aynı dilde; son
   }
 });
 
-test("İngilizce Kaçak raporu telefonda: sabit ilk sütunun döküm satırı kırılır; Türkçe sayfanın hücresi eskisi gibi", () => {
+test("Kaçak raporu telefonda: sabit ilk sütunun döküm satırı iki dilde de kırılır; 640 px'ten geniş ekranda tek satır", () => {
   // Kaydırınca yerinde kalan hücrede döküm satırı kırılmazsa hücre ekrandan geniş olur ve rakamları örter; genişliği
   // tarayıcıda scripts/dil-raporlar-e2e.ts ölçer
   for (const f of ["page.tsx", "magaza.tsx"]) {
     const hucreler = yalinKaynak(`src/app/panel/raporlar/kacak/${f}`).match(/<TD sticky[^\n]*/g);
-    assert.deepEqual(hucreler, ['<TD sticky className={dil === "en" ? "max-sm:min-w-36 sm:whitespace-nowrap" : "whitespace-nowrap"}>'], f);
+    assert.deepEqual(hucreler, ['<TD sticky className="max-sm:min-w-36 sm:whitespace-nowrap">'], f);
   }
 });

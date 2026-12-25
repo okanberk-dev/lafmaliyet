@@ -6,35 +6,35 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseNumberTR } from "../src/lib/calc/expr";
-import { CARD_SORTS, DEFAULT_SORT, flipSign, normalizeSign, parseSort, selectionAfterSign, SORT_SLUG, sortSlug, type SortDir, type SortKey } from "../src/app/panel/analiz/logic";
+import { cardSorts, DEFAULT_SORT, flipSign, normalizeSign, parseSort, selectionAfterSign, SORT_SLUG, sortSlug, type SortDir, type SortKey } from "../src/app/panel/analiz/logic";
 
 test("kart sıralaması: tablo başlıklarının her anahtarı iki yönde de seçilebilir", () => {
-  const values = CARD_SORTS.map((o) => o.value);
+  const values = cardSorts("tr").map((o) => o.value);
   assert.equal(new Set(values).size, values.length, "aynı sıralama iki kez yok");
   for (const key of Object.keys(SORT_SLUG) as SortKey[]) {
     for (const dir of ["asc", "desc"] as SortDir[]) {
       assert.ok(values.includes(sortSlug(key, dir)), `${key} ${dir} seçenekte yok`);
     }
   }
-  assert.equal(CARD_SORTS.length, Object.keys(SORT_SLUG).length * 2);
+  assert.equal(cardSorts("tr").length, Object.keys(SORT_SLUG).length * 2);
   // QA'nın eksik bulduğu sıralamalar
   for (const label of ["Birim kâr (düşükten)", "Fiyat (düşükten)", "Satış payı (yüksekten)", "Satış payı (düşükten)", "Gruba göre (Zayıf → Yıldız)"]) {
     assert.ok(
-      CARD_SORTS.some((o) => o.label === label),
+      cardSorts("tr").some((o) => o.label === label),
       label,
     );
   }
 });
 
 test("kart sıralaması: her seçenek adresten aynı anahtar ve yönle okunur", () => {
-  for (const o of CARD_SORTS) {
+  for (const o of cardSorts("tr")) {
     const { key, dir } = parseSort(o.value);
     assert.equal(sortSlug(key, dir), o.value);
   }
   assert.deepEqual(parseSort(DEFAULT_SORT), { key: "totalCm", dir: "desc" });
   assert.deepEqual(parseSort("bilinmeyen"), { key: "totalCm", dir: "desc" });
   assert.deepEqual(parseSort("birim-kar-artan"), { key: "cm", dir: "asc" });
-  assert.equal(CARD_SORTS[0].value, DEFAULT_SORT, "varsayılan sıralama listenin başında");
+  assert.equal(cardSorts("tr")[0].value, DEFAULT_SORT, "varsayılan sıralama listenin başında");
 });
 
 test("± düğmesi: işaret çevrilir, Türkçe yazım korunur", () => {

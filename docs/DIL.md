@@ -155,8 +155,8 @@ okunabilen yazım ("1,5") tahmin edilmez, kişiye sorulur (`belirsizMi`). Katalo
 (`num(n)`) giderse İngilizcenin tekili `String(n) === "1"` ile seçilir. Tarih iki dilde gün.ay.yıl; para biriminin işareti
 değişmez. Sayı yazılan ekran çevrilirken kutusu gösterimle **aynı anda** okuma kuralına (`sayiOku`, `yuzdeOku`, `adetOku`)
 geçer; para tutarı hep `tutarOku` ile okunur: Zayi'nin miktarı, Onaylar'da yeni ürünün satış fiyatı, Satışlar'daki ay bilgisi formu, Kasa raporu'nun tutarları, sayım,
-mal girişi, kritik eşik, harcama, avans, maaş, ödeme, nakit planı, Gelir-gider'in hücreleri ve kontrol
-listesinin sayı maddesi geçti; mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet). Çevrilmemiş ekranın
+mal girişi, kritik eşik, harcama, avans, maaş, ödeme, nakit planı, Gelir-gider'in hücreleri, senaryonun
+tutarları, Tutarlılık'ın Alınan miktarı ve kontrol listesinin sayı maddesi geçti; mağaza ekranlarının kutuları kendi kuralını okur (`fiyatOku`, adet). Çevrilmemiş ekranın
 kutusu Türkçe yazımı okur. `sayiOku` iki türlü okunan yazıda sayı değil `{ hata: "belirsiz" }` döndürür: hesaba girecek yerde
 `sayiYa(…)` ile sarılır. Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse `<DilSaglayici dil="tr" istek={istek}>`
 ile sarılır, tutarları da Türkçe yazılır. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
@@ -286,6 +286,18 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - Kişinin yazdığı ad (sabit gider, harcama kategorisi, tedarikçi, ay notu) iki dilde yazıldığı gibi.
 - Mağazanın Kaçak raporu mağaza ekranlarının dilindedir (`magazaDili`); kafeninki ve öteki raporlar kişinin dilinde.
 
+## Analiz & senaryo ve Tutarlılık
+
+- Sınıf, eşik, önem ve hesap (`src/lib/calc/insights.ts`, `severity.ts`) dile bakmaz; dil son parametredir ve vermeyen çağıran Türkçe alır.
+  Claude bağlantısına giden sınıf adları `MENU_CLASS_INFO` ile Türkçe, ekrana gidenler `menuClassInfo(dil)` ile okuyanın dilinde.
+- Tutarlılık'ın şube notunu (`branchPurchaseNote`) indirilen dosya da yazar: orada dil verilmez, Türkçedir. Alımın kayıttaki hazır notu
+  (`src/lib/purchase-notes.ts`) Türkçe saklanır, ekranda okuyanın dilinde gösterilir; elle yazılan not yazıldığı gibi.
+- Yeni bulgunun hazır bölümü de böyledir (`bulgu-bolumu.ts`): kimin eklediğine bakmadan "Genel" saklanır, ekranda "General" görünür.
+- Eşit tutarlı sabit gider kalemleri iki dilde aynı sıradadır: çevrilen ad, dökümde Türkçesinin sırasını taşır (`sortLabel`, `src/lib/breakdown.ts`).
+- "Alınan" kutusu (`alinan-kutusu.ts`) üç ondalık taşır; iki türlü okunan miktar kaydedilmez, nedeni söylenir. Dokunulmamış kutu dil
+  değişince kayıtlı miktarı yeni dilde yazar.
+- Kasanın adı cümlede `kasaCumlede(kasa, dil)` ile geçer ("eski kasa", "the old till").
+
 ## Testler
 
 - `tests/dil-katalog.test.ts`: iki dilin anahtarları, işlevleri, yerleri aynı; İngilizcede Türkçe sözcük yok, sözlükteki
@@ -323,6 +335,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `tests/dil-raporlar.test.ts`, `tests/dil-gelir-gider.test.ts`, `tests/dil-gelir-gider-motor.test.ts`: raporlar, Gelir-gider'in tablosu, telefon
   görünümü, dökümleri ve hücre formu iki dilde aynı tutar, sıra, bağlantı ve kararla; İngilizcesinde Türkçe sözcük yok.
   `eksikDegerler` (`tests/helpers/dil-deger.ts`) katalog cümlesinin bir dilde düşürdüğü değeri bulur.
+- `tests/dil-analiz.test.ts`, `tests/dil-tutarlilik.test.ts`: menü mühendisliği, senaryo, Tutarlılık'ın tablosu, bulguları ve dökümleri iki
+  dilde aynı tutar, sıra, renk ve bağlantıyla; tutar ve miktar kutuları; Claude'a ve indirilen dosyaya giden söz Türkçe.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
   aynı sayı okunur (ikisi de iki dilde); geç raporun kartında teslim alan ve Z no sırası kartın dilinde.
 - `scripts/dil-onay-e2e.ts`: İngilizce müdür onaylar ve reddeder, beş ekranda Türkçe sözcük ve yatay taşma aranır.
@@ -333,9 +347,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `tests/helpers/yardim-sabit.ts`: kafenin Yardım'ının sabit kaydı, sayfayı saran Türkçe dil kökünü saymaz.
 - `scripts/dil-gunluk-e2e.ts`: İngilizce personel kontrol listesini doldurur ve istek gönderir, yönetici sayaç, harcama, avans
   ve ödeme girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır.
-- `scripts/dil-raporlar-e2e.ts`: İngilizce yönetici Gelir-gider'in hücresine tutar yazar; Gelir-gider ve raporlarda (iki kafe, Tümü, Kenya
-  mağazası) Türkçe sözcük ve yatay taşma aranır, tutarlar iki dilde aynıdır. Dolu İngilizce Kaçak raporunda (kafe, mağaza)
-  telefonda sabit ilk sütunun yanında her rakam görünür.
+- `scripts/dil-raporlar-e2e.ts`: İngilizce yönetici Gelir-gider'in hücresine, senaryoya ve Alınan kutusuna yazar; Gelir-gider, raporlar, Analiz ve
+  Tutarlılık'ta (iki kafe, Tümü, Kenya mağazası) Türkçe sözcük ve yatay taşma aranır, tutarlar iki dilde aynıdır. Dolu Kaçak raporunda
+  (kafe, mağaza; iki dilde) telefonda sabit ilk sütunun yanında her rakam görünür.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı; kafenin yanında Türkiye mağazasının müdürü ve personeli de.
   `scripts/dil-magaza-e2e.ts`: Kenya mağazasının dil seçmemiş müdürü ve personeli telefonda mağazanın her yolunu, her
@@ -356,7 +370,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Genel bakış | İki dilde: ay sonu rakamı, tahmini kartı ve hedef kârı, İçgörüler ve günlük özeti (hiçbir sayfada çizilmeyen Kıyas kartı da) |
 | Gelir-gider | İki dilde: tablo, telefon görünümü, dökümler, hücre ve not formları, online satış kartı; kişinin yazdığı adlar ve notlar yazıldığı gibi. İndirilen dosya Türkçe |
 | Raporlar: Şube karşılaştırma, Kayıp önleme, kafenin Kaçak raporu | İki dilde |
-| Analiz & senaryo, Tutarlılık | Türkçe |
+| Analiz & senaryo | İki dilde: menü mühendisliği ve matrisi, senaryo simülatörü, dökümler |
+| Tutarlılık | İki dilde: kartlar ve dökümleri, malzeme tablosu, alım pencereleri, bulgular (yazıldığı gibi), online siparişler. İndirilen dosya Türkçe |
 | Onaylar, Zayi & ikram, Siparişler | İki dilde; isteğin kayıttaki başlığı, not ve adlar yazıldığı gibi. Geç raporun dökümü, fotoğrafları ve "Düzeltip onayla" formu da iki dilde |
 | Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
 | Mağaza ekranları: ürünler, stok özeti, sayım, mal kabul, stok çıkışı, depolar ve transfer, Ürün bul, barkod ve telefonla okutma, etiket penceresi, dosyadan aktarma, baskılar, indirilen dosyaların başlıkları | İki dilde (kişinin, seçmemişse şubenin dilinde); retler de |

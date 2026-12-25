@@ -1,6 +1,10 @@
 // Analiz sayfasının saf parçaları (testleri tests/mobil-gider-stok-analiz.test.ts): ürün tablosunun sıralama
 // anahtarları ve senaryodaki tutar alanının işaret düğmesi.
 
+import type { Dil } from "@/lib/dil";
+
+import { analizMetin } from "./analiz-metin";
+
 export type SortKey = "name" | "cls" | "qty" | "mix" | "cm" | "totalCm" | "margin" | "price";
 export type SortDir = "asc" | "desc";
 
@@ -29,24 +33,27 @@ export const sortSlug = (key: SortKey, dir: SortDir) => `${SORT_SLUG[key]}-${dir
  * Kart görünümündeki sıralama seçimi: tablo başlıklarının her iki yönü (başlığa iki kez tıklamanın karşılığı).
  * Adresteki her geçerli sıralama burada bir seçenektir; seçim kutusu hiçbir sıralamada boş kalmaz.
  */
-export const CARD_SORTS: { value: string; label: string }[] = [
-  { value: sortSlug("totalCm", "desc"), label: "Toplam brüt kâr (yüksekten)" },
-  { value: sortSlug("totalCm", "asc"), label: "Toplam brüt kâr (düşükten)" },
-  { value: sortSlug("qty", "desc"), label: "Satış adedi (çoktan)" },
-  { value: sortSlug("qty", "asc"), label: "Satış adedi (azdan)" },
-  { value: sortSlug("mix", "desc"), label: "Satış payı (yüksekten)" },
-  { value: sortSlug("mix", "asc"), label: "Satış payı (düşükten)" },
-  { value: sortSlug("cm", "desc"), label: "Birim kâr (yüksekten)" },
-  { value: sortSlug("cm", "asc"), label: "Birim kâr (düşükten)" },
-  { value: sortSlug("margin", "desc"), label: "Marj (yüksekten)" },
-  { value: sortSlug("margin", "asc"), label: "Marj (düşükten)" },
-  { value: sortSlug("price", "desc"), label: "Fiyat (yüksekten)" },
-  { value: sortSlug("price", "asc"), label: "Fiyat (düşükten)" },
-  { value: sortSlug("cls", "asc"), label: "Gruba göre (Yıldız → Zayıf)" },
-  { value: sortSlug("cls", "desc"), label: "Gruba göre (Zayıf → Yıldız)" },
-  { value: sortSlug("name", "asc"), label: "Ada göre (A→Z)" },
-  { value: sortSlug("name", "desc"), label: "Ada göre (Z→A)" },
-];
+export function cardSorts(dil: Dil): { value: string; label: string }[] {
+  const soz = analizMetin(dil);
+  return [
+    { value: sortSlug("totalCm", "desc"), label: soz.toplamBrutKarYuksekten },
+    { value: sortSlug("totalCm", "asc"), label: soz.toplamBrutKarDusukten },
+    { value: sortSlug("qty", "desc"), label: soz.satisAdediCoktan },
+    { value: sortSlug("qty", "asc"), label: soz.satisAdediAzdan },
+    { value: sortSlug("mix", "desc"), label: soz.satisPayiYuksekten },
+    { value: sortSlug("mix", "asc"), label: soz.satisPayiDusukten },
+    { value: sortSlug("cm", "desc"), label: soz.birimKarYuksekten },
+    { value: sortSlug("cm", "asc"), label: soz.birimKarDusukten },
+    { value: sortSlug("margin", "desc"), label: soz.marjYuksekten },
+    { value: sortSlug("margin", "asc"), label: soz.marjDusukten },
+    { value: sortSlug("price", "desc"), label: soz.fiyatYuksekten },
+    { value: sortSlug("price", "asc"), label: soz.fiyatDusukten },
+    { value: sortSlug("cls", "asc"), label: soz.grubaGoreYildizZayif },
+    { value: sortSlug("cls", "desc"), label: soz.grubaGoreZayifYildiz },
+    { value: sortSlug("name", "asc"), label: soz.adaGoreAZ },
+    { value: sortSlug("name", "desc"), label: soz.adaGoreZA },
+  ];
+}
 
 /**
  * Tutar alanının işaretini çevirir (iPhone'un sayı klavyesinde eksi tuşu yok): "30.000" → "-30.000", "-30.000" →

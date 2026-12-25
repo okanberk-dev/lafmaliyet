@@ -1,4 +1,7 @@
 import type { Tone } from "@/components/ui/badge";
+import type { Dil } from "@/lib/dil";
+
+import { tutarlilikMetin } from "./tutarlilik-metin";
 
 /**
  * Reçete ↔ fatura oranının önem derecesi. Sunucu sayfası (metrik satırı) ile istemci tablosu (rozet, filtre)
@@ -23,20 +26,22 @@ export function severityOf(r: { usage: number; purchased: number | null; ratio: 
 
 /**
  * Her derecenin rozet tonu, şerit rengi (anlamsal belirteç) ve metni. Renk tek başına anlam taşımaz:
- * rozet ve lejant her zaman `range` ya da `label` metniyle birlikte çizilir.
+ * rozet ve lejant her zaman `range` ya da `label` metniyle birlikte çizilir. Eşikler ve renkler dile bakmaz (docs/DIL.md)
  */
-export const SEVERITY: Record<Exclude<Severity, "none">, { label: string; range: string; hint: string; tone: Tone; bar: string }> = {
-  ok: { label: "Tutarlı", range: "< 1,15×", hint: "tutarlı", tone: "green", bar: "bg-good" },
-  diff: { label: "Fark var", range: "1,15–1,5×", hint: "stok veya fire olabilir", tone: "amber", bar: "bg-warn" },
-  big: { label: "Büyük fark", range: "> 1,5×", hint: "reçete, fire ya da ikram kontrol edilmeli", tone: "red", bar: "bg-bad" },
-};
+export function severityInfo(dil: Dil): Record<Exclude<Severity, "none">, { label: string; range: string; hint: string; tone: Tone; bar: string }> {
+  const soz = tutarlilikMetin(dil);
+  return {
+    ok: { label: soz.tutarli, range: soz.aralikTutarli, hint: soz.tutarliIpucu, tone: "green", bar: "bg-good" },
+    diff: { label: soz.farkVar, range: soz.aralikFark, hint: soz.farkVarIpucu, tone: "amber", bar: "bg-warn" },
+    big: { label: soz.buyukFark, range: soz.aralikBuyuk, hint: soz.buyukFarkIpucu, tone: "red", bar: "bg-bad" },
+  };
+}
 
 /** Oranı okuma rehberi (lejant ve ipuçlarında aynı cümleler) */
-export const RATIO_GUIDE = {
-  below1: "1×'in altı = alınandan fazla kullanıldı; önceki ayın stoğundan harcanmış.",
-  bottles: "Büyük şişeli sos, püre ve şuruplar birkaç ay yettiği için tek aylık oranları yüksek çıkabilir.",
-  fastMovers: "Asıl bakılacaklar hızlı tükenenler: espresso, süt, dondurma, tatlılar, şişe su.",
-};
+export function ratioGuide(dil: Dil): { below1: string; bottles: string; fastMovers: string } {
+  const soz = tutarlilikMetin(dil);
+  return { below1: soz.oranBirAlti, bottles: soz.oranSiseler, fastMovers: soz.oranHizliTukenen };
+}
 
 /** Tablo satırının stok karşılaştırması (insights.consistency ile aynı adlar) */
 export type StockCheck = "complete" | "needsPurchase" | "held" | "rejected" | "noCount";

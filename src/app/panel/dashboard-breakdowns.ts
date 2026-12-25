@@ -330,7 +330,7 @@ function fixedGroups(f: FixedMonthBreakdown, dil: Dil = "tr"): BreakdownGroup[] 
   return f.flow.map((fl) => {
     const rows: BreakdownRow[] =
       fl.key === "extras"
-        ? f.manualRows.map((r) => ({ key: r.key, label: sentenceCase(r.label), sub: note, amount: -r.amount * k, href: pnlHref(f.month) }))
+        ? f.manualRows.map((r) => ({ key: r.key, label: dil === "tr" ? sentenceCase(r.label) : r.label, sub: note, amount: -r.amount * k, href: pnlHref(f.month) }))
         : f.lines.filter((l) => l.group === fl.key).map((l) => ({ key: l.key, label: l.label, sub: note ?? lineSub(l, f, dil), amount: -l.value * k, href: lineHref(l.key, f.month) }));
     return { key: `sabit:${fl.key}`, label: fl.label, rows: withRemainder(costFirst(rows), -fl.amount, m.diger, `sabit:${fl.key}:diger`) };
   });
