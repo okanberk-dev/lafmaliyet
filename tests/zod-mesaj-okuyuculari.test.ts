@@ -24,7 +24,6 @@ const MUAF: Record<string, readonly [number, string]> = {
   "lib/site-sales/schema.ts": [1, "site satışları ekranı henüz çevrilmedi"],
   "server/site-menu/push.ts": [1, "yalnız açıklama satırı: siteye giden istek"],
   "server/auth/step-up.ts": [1, "kişi görmez: iki sabit ayırt edilir, ileti UserError'dan gider"],
-  "server/ai/assistant/handler.ts": [1, "asistan ucu: asistanın dili ayrı dilimde"],
   "server/ai/run.ts": [1, "yapay zekâya geri verilen düzeltme isteği"],
   "server/assistant-ops/plan.ts": [3, "asistanın aracına dönen ileti, kişi görmez"],
 };

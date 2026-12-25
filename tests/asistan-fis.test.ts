@@ -3,8 +3,6 @@
 // blok sınırını taklit edemez), model kartı fisFotografi ile hazırlar, kart tutar farkını ve tarihi söyler. Fotoğraf
 // eklenemiyorsa soru sayılmaz (400). Kayıt yalnız kartın Onayla'sında; fotoğraf o anda bağlanır.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { OP_INPUTS } from "../src/lib/assistant/op-specs";
@@ -18,8 +16,9 @@ import { handleAssistantPost, type AssistantDeps } from "../src/server/ai/assist
 import type { AssistantClient, AssistantParams } from "../src/server/ai/assistant/loop";
 import { SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+const read = turkceKaynak;
 /** Tutarla ₺ arasında bölünmez boşluk (src/lib/format.ts tl) */
 const nb = (v: string) => v.replace(/ ₺/g, "\u00a0₺");
 

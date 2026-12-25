@@ -3,6 +3,7 @@
 import { CONFIRM_AMOUNTS_MAX, type OpOutcome } from "@/lib/assistant/ops";
 import { requireRole, type CurrentUser } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
+import { istekDili } from "@/server/dil";
 import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assistant-ops/confirm";
 
 /*
@@ -31,7 +32,7 @@ function opUser(me: CurrentUser): OpUser {
 export async function confirmAssistantOp(opId: string, typed: readonly string[] = []): Promise<OpOutcome> {
   return tutucuyla(async () => {
     const me = opUser(await requireRole("admin", "manager"));
-    return confirmOp(me, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : []);
+    return confirmOp(me, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : [], await istekDili());
   });
 }
 
@@ -39,7 +40,7 @@ export async function confirmAssistantOp(opId: string, typed: readonly string[] 
 export async function cancelAssistantOp(opId: string): Promise<OpOutcome> {
   return tutucuyla(async () => {
     const me = opUser(await requireRole("admin", "manager"));
-    return cancelOp(me, opId);
+    return cancelOp(me, opId, new Date(), await istekDili());
   });
 }
 
@@ -47,7 +48,7 @@ export async function cancelAssistantOp(opId: string): Promise<OpOutcome> {
 export async function readAssistantOp(opId: string): Promise<OpOutcome> {
   return tutucuyla(async () => {
     const me = opUser(await requireRole("admin", "manager"));
-    return readOp(me, opId);
+    return readOp(me, opId, new Date(), await istekDili());
   });
 }
 
@@ -58,6 +59,6 @@ export async function readAssistantOp(opId: string): Promise<OpOutcome> {
 export async function undoAssistantOp(opId: string, diffSeen: boolean): Promise<OpOutcome> {
   return tutucuyla(async () => {
     const me = opUser(await requireRole("admin", "manager"));
-    return undoOp(me, opId, new Date(), diffSeen === true);
+    return undoOp(me, opId, new Date(), diffSeen === true, await istekDili());
   });
 }

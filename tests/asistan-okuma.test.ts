@@ -42,12 +42,13 @@ import { runToolUse, TOOL_STRICT_LIMITS, toolParams, type AssistantTool } from "
 import { allAssistantTools } from "../src/server/ai/assistant/tool-defs";
 import { replayAssistantMessage } from "../src/server/ai/replay";
 import { assistantParams } from "../src/server/ai/assistant/loop";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 /** Aracın JSON çıktısı: alanlarına testte doğrudan bakılır (JSON.parse'ın türü) */
 type Json = ReturnType<typeof JSON.parse>;
 
 const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 /** Yorum satırları atılmış kaynak */
 const code = (p: string) =>
   read(p)
@@ -864,7 +865,7 @@ test("arayüz (telefon 390 / 360 px): yüzen düğme yok, alt menünün üstünd
   assert.match(w, /if \(sheet\) setAssistantOpen\(false\);/);
   assert.match(w, /document\.addEventListener\("keydown", onKey\)/);
   // Günün son sorusu: kapı sınır metnini gösterir; kapalı ya da sınırdaysa her açılışta yeniden sorulur
-  assert.match(w, /state: "cap", message: capText\(g\.cap\)/);
+  assert.match(w, /state: "cap", message: `Bugünkü soru sınırı doldu \(\$\{g\.cap \|\| ASSISTANT_DAILY_CAP\}\); yarın yeniden açılır\.`/);
   assert.match(w, /if \(!gateRef\.current \|\| gateRef\.current\.state !== "on"\) void loadGate\(\);/);
   // Klavye açılınca son mesaj görünür kalsın
   assert.match(w, /vv\.addEventListener\("resize", onResize\)/);

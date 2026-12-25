@@ -19,7 +19,11 @@
  *     adını çeviren işlevle çıkar (`birimAdi`, `qtyText`, `wasteReasonText`; `ham`).
  * Resmî ad da (KDV) katalogdan gelir: İngilizcesi "VAT".
  *
- * İstisna: satırda ya da bir üst satırda `dil-sabit: <neden>` yorumu; katalog dosyaları (`*metin.ts`).
+ * Asistanın önizlemesinde aracın modele dönen metni Türkçedir ve atlanır (MODEL_METNI). Kişiye giden neden `KartReddi` ve
+ * sorunun kendisidir, onlara bakılır; kapısı src/lib/assistant/ask.ts › kisiyeRet.
+ *
+ * İstisna: satırda ya da bir üst satırda `dil-sabit: <neden>` yorumu; bütünüyle modelin okuduğu bir tanımın başındaki yorumda
+ * `dil-sabit-blok: <neden>` (tanımın tamamı); katalog dosyaları (`*metin.ts`).
  */
 
 import { readFileSync } from "node:fs";
@@ -60,6 +64,15 @@ const BICIMLEYICI: Record<string, ReadonlySet<string>> = {
   "@/lib/format": new Set(["tl", "money", "num", "pct", "monthLabel", "monthShort", "dateTR", "dateTimeTR", "tl2", "tlUnit"]),
   "@/lib/calc/expr": new Set(["parseNumberTR", "parsePercentInput", "formatPercentInput"]),
   "@/lib/calc/adet": new Set(["parseCount", "countText"]),
+};
+
+/** Asistanın önizlemesinde modele dönen metni alan işlevler ve o metnin sırası (0'dan) */
+const MODEL_METNI: Record<string, readonly number[]> = { ToolInputError: [0], QuestionError: [0], NO_CHANGE: [0], pickByName: [3, 4], pickProduct: [3], pickStaff: [4], batchPlan: [3, 5] };
+/** Çağrının modele dönen metni dışında kalan değerleri; böyle bir çağrı değilse null */
+const modelMetni = (n: ts.Node, sf: ts.SourceFile): ts.Expression[] | null => {
+  if (!ts.isNewExpression(n) && !ts.isCallExpression(n)) return null;
+  const ad = n.expression.getText(sf);
+  return Object.hasOwn(MODEL_METNI, ad) ? [...(n.arguments ?? [])].filter((_, i) => !MODEL_METNI[ad].includes(i)) : null;
 };
 
 const harfli = (s: string) => /\p{L}/u.test(s.replace(/&\w+;/g, ""));
@@ -160,6 +173,9 @@ export function kaynakTara(dosya: string, kaynak: string): Bulgu[] {
     if (ts.isExportDeclaration(n) || ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return;
     // Atlanan özelliğin kendi değeri görünmez; içindeki JSX görünür (`action={<Button>…</Button>}`)
     if (ts.isJsxAttribute(n) && atlananMi(n, sf)) return void ts.forEachChild(n, icindekiJsx);
+    if (n.parent === sf && ts.getLeadingCommentRanges(kaynak, n.getFullStart())?.some((c) => /dil-sabit-blok:/.test(kaynak.slice(c.pos, c.end)))) return;
+    const model = modelMetni(n, sf);
+    if (model) return void model.forEach(gez);
     if (ts.isCallExpression(n)) {
       const ad = n.expression.getText(sf);
       if (/^console\.|\.localeCompare$/.test(ad)) return;
@@ -239,6 +255,8 @@ export function dilsizKaynakTara(dosya: string, kaynak: string, varsayilanlilar:
       const i = yerel.get(n.expression.text);
       if (i !== undefined && i >= 0 && n.arguments.length <= i) ekle(n, n.expression.text);
     }
+    const model = modelMetni(n, sf);
+    if (model) return void model.forEach(gez);
     if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && ts.isIdentifier(n.tagName) && yerel.get(n.tagName.text) === -1) {
       if (!n.attributes.properties.some((p) => ts.isJsxSpreadAttribute(p) || p.name.getText(sf) === "dil")) ekle(n, n.tagName.text);
     }

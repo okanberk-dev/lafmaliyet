@@ -2,16 +2,19 @@ import "server-only";
 
 import { and, eq, inArray, or } from "drizzle-orm";
 
+import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import type { OpMoney } from "@/lib/assistant/op-contract";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import type { BranchRow } from "@/lib/branches";
 import { inRange, isPartTime, staffCost, staffShiftRef } from "@/lib/calc/engine";
-import { monthLabel } from "@/lib/format";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { cozHata } from "@/lib/dil/hata";
+import type { Dil } from "@/lib/dil";
 import { subeParasi } from "@/lib/para";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { todayTR } from "@/lib/reminders";
-import { DAY_SHORT, formatShiftCell, hoursLabel, refUserId, rowMinutes, type ShiftCell, weekDays } from "@/lib/vardiya";
+import { formatShiftCell, gunKisaltmalari, hoursLabel, refUserId, rowMinutes, type ShiftCell, weekDays } from "@/lib/vardiya";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { loadModel } from "@/server/data/dataset";
@@ -36,7 +39,7 @@ export interface ShiftTarget {
 const empty7 = (): (ShiftCell | null)[] => Array<ShiftCell | null>(7).fill(null);
 
 /** Hücre değişti mi (metin ve tür; ekranın ve tek kişi kartının kuralı) */
-export const cellChanged = (a: ShiftCell | null, b: ShiftCell | null) => formatShiftCell(a) !== formatShiftCell(b) || (a?.kind ?? null) !== (b?.kind ?? null);
+export const cellChanged = (a: ShiftCell | null, b: ShiftCell | null) => formatShiftCell(a, "tr") !== formatShiftCell(b, "tr") || (a?.kind ?? null) !== (b?.kind ?? null);
 
 /** Şubenin haftası kişi kişi, kayıttan (taze): anahtar → kayıttaki ad ve yedi hücre */
 export async function weekCellsByRef(branchId: string, monday: string): Promise<Map<string, { name: string; cells: (ShiftCell | null)[] }>> {
@@ -56,17 +59,17 @@ export async function weekCellsByRef(branchId: string, monday: string): Promise<
 /** Kişinin taze hücreleri metin olarak (kayıtta yoksa yedi boş) */
 export async function weekTexts(branchId: string, monday: string): Promise<(ref: string) => string[]> {
   const fresh = await weekCellsByRef(branchId, monday);
-  return (ref) => (fresh.get(ref)?.cells ?? empty7()).map((c) => formatShiftCell(c));
+  return (ref) => (fresh.get(ref)?.cells ?? empty7()).map((c) => formatShiftCell(c, "tr"));
 }
 
-/** Kapalı aya düşen gün varsa reddin metni (docs/DONEM-KAPANISI.md › Kapalı aya yazım); yoksa null */
-export async function closedMonthRefusal(dates: readonly string[]): Promise<string | null> {
+/** Kapalı aya düşen gün varsa reddin metni (`dil`: kartın ya da onaylayanın dili) (docs/DONEM-KAPANISI.md › Kapalı aya yazım); yoksa null */
+export async function closedMonthRefusal(dates: readonly string[], dil: Dil = "tr"): Promise<string | null> {
   if (!dates.length) return null;
   try {
     await assertPeriodOpen(getDb(), null, dates);
     return null;
   } catch (e) {
-    if (e instanceof UserError) return e.message;
+    if (e instanceof UserError) return cozHata(e.message, dil);
     throw e;
   }
 }
@@ -93,7 +96,9 @@ export interface BatchDiff {
  * Kartın tam farkı: değişen her hücre bir satır ("Ayşe · Cum 5": eski → yeni; boşalan kırmızı), saati değişen kişinin
  * haftalık toplamı ayrı satır. Değişmeyen hücre ve kişi kartta yok
  */
-export function batchDiff(monday: string, targets: readonly ShiftTarget[]): BatchDiff {
+export function batchDiff(monday: string, targets: readonly ShiftTarget[], dil: Dil = "tr"): BatchDiff {
+  const m = onizlemeMetin(dil);
+  const gunler = gunKisaltmalari(dil);
   const days = weekDays(monday);
   const changed: ShiftTarget[] = [];
   const dates = new Set<string>();
@@ -109,11 +114,11 @@ export function batchDiff(monday: string, targets: readonly ShiftTarget[]): Batc
     for (const i of idx) {
       dates.add(days[i]);
       if (t.next[i] === null) clears = true;
-      lines.push({ label: `${who} · ${DAY_SHORT[i]} ${Number(days[i].slice(8, 10))}`, from: formatShiftCell(t.old[i]) || "Planlanmadı", to: t.next[i] ? formatShiftCell(t.next[i]) : "Boşaltılacak", danger: t.next[i] === null });
+      lines.push({ label: `${who} · ${gunler[i]} ${Number(days[i].slice(8, 10))}`, from: formatShiftCell(t.old[i], dil) || m.vardiya.planlanmadi, to: t.next[i] ? formatShiftCell(t.next[i], dil) : m.vardiya.bosaltilacak, danger: t.next[i] === null });
     }
     const before = rowMinutes({ cells: t.old });
     const after = rowMinutes({ cells: t.next });
-    if (before !== after) lines.push({ label: `${who} · haftalık`, from: hoursLabel(before), to: hoursLabel(after) });
+    if (before !== after) lines.push({ label: m.etiket.haftalik(who), from: hoursLabel(before, dil), to: hoursLabel(after, dil) });
   }
   return { changed, cells, dates: [...dates].sort(), lines, clears };
 }
@@ -123,7 +128,7 @@ export function batchDiff(monday: string, targets: readonly ShiftTarget[]): Batc
  * ayarlarıyla (günlük ücret, yemek kartı) hesaplanır, ülkeye göre bordro yok; o rakam şubenin para birimiyle de Türk
  * lirasıyla da yazılmaz (docs/PARA-BICIMI.md › PN10)
  */
-export const YABANCI_PART_TIME_NOTU = "Bu şubede part-time ücreti hesaplanmaz (ülkeye göre bordro yok); maaşlar gider olarak girilir.";
+export const YABANCI_PART_TIME_NOTU: string = onizlemeMetin.tr.vardiya.yabanciPartTime;
 
 /**
  * Part-time ücretinin farkı (Para etkisi; docs/VARDIYA.md › Maaş satırının bağlantısı ve part-time): Vardiya'ya bağlı part-time
@@ -132,8 +137,9 @@ export const YABANCI_PART_TIME_NOTU = "Bu şubede part-time ücreti hesaplanmaz 
  * Yabancı para birimli şubede (şubenin profilinden, `yabanciParada`) satır çizilmez, yalnız not: hesap Türkiye bordrosu.
  * `note`: kartın uyarısı (etki yoksa neden)
  */
-export async function partTimeMoney(branch: Pick<BranchRow, "id" | "currency">, monday: string, changed: readonly ShiftTarget[]): Promise<{ money: OpMoney[]; note: string | null }> {
-  if (yabanciParada(subeParasi(branch).birim)) return { money: [], note: YABANCI_PART_TIME_NOTU };
+export async function partTimeMoney(branch: Pick<BranchRow, "id" | "currency">, monday: string, changed: readonly ShiftTarget[], dil: Dil = "tr"): Promise<{ money: OpMoney[]; note: string | null }> {
+  const m = onizlemeMetin(dil).vardiya;
+  if (yabanciParada(subeParasi(branch).birim)) return { money: [], note: m.yabanciPartTime };
   const branchId = branch.id;
   const refs = changed.map((t) => t.ref);
   const uids = refs.flatMap((r) => refUserId(r) ?? []);
@@ -148,7 +154,7 @@ export async function partTimeMoney(branch: Pick<BranchRow, "id" | "currency">, 
         or(uids.length ? inArray(s.staff.userId, uids) : undefined, named.length ? inArray(s.staff.personRef, named) : undefined),
       ),
     );
-  if (!linked.length) return { money: [], note: "Değişen kişilerin hiçbiri Vardiya'ya bağlı part-time değil: maaşlar ve Gelir-gider değişmez." };
+  if (!linked.length) return { money: [], note: m.partTimeYok };
   const ids = new Set(linked.map((r) => r.id));
   const model = await loadModel({ scope: branchId });
   const days = weekDays(monday);
@@ -168,9 +174,9 @@ export async function partTimeMoney(branch: Pick<BranchRow, "id" | "currency">, 
       const after = Math.max(0, before - work(t.old, month) + work(t.next, month));
       delta += staffCost(at, st, { calledDays: after }).total - staffCost(at, st, { calledDays: before }).total;
     }
-    if (Math.abs(delta) >= 0.005) money.push({ label: `${monthLabel(month)} part-time ücreti (ayın bütün planı)`, delta, month });
+    if (Math.abs(delta) >= 0.005) money.push({ label: m.partTimeUcreti(ortakBicim(dil).monthLabel(month)), delta, month });
   }
-  return { money, note: money.length ? null : "Part-time kişilerin çalışma günü sayısı aynı kalıyor: ücret değişmez." };
+  return { money, note: money.length ? null : m.partTimeAyni };
 }
 
 /** Kartın planı: sunucunun çözdüğü satırlar ve kartın gördüğü hafta (onayda kendi şemalarıyla yeniden ayrıştırılır) */
@@ -199,26 +205,29 @@ export async function batchPlan(
   targets: readonly ShiftTarget[],
   noChange: string,
   now: Date,
+  // dil-sabit: model okur
   limitHint = "İsteği bölün (ör. kişi kişi ya da gün gün).",
   wages = true,
+  dil: Dil = "tr",
 ): Promise<BatchPlan> {
-  const diff = batchDiff(monday, targets);
+  const m = onizlemeMetin(dil).vardiya;
+  const diff = batchDiff(monday, targets, dil);
   if (!diff.cells) throw new ToolInputError(`${noChange}; değişiklik yok, kart açılmadı.`);
   if (diff.cells > SHIFT_BATCH_MAX) throw new ToolInputError(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. ${limitHint}`);
-  const closed = await closedMonthRefusal(diff.dates);
+  const closed = await closedMonthRefusal(diff.dates, "tr");
   if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
-  const { money, note } = wages ? await partTimeMoney(branch, monday, diff.changed) : NO_WAGES;
-  const warnings = ["Tek Onayla bütün hücreleri birlikte yazar (biri yazılamazsa hiçbiri yazılmaz); tek Geri al hepsini geri alır.", "Personel planı Vardiya ekranında görür; vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider."];
+  const { money, note } = wages ? await partTimeMoney(branch, monday, diff.changed, dil) : NO_WAGES;
+  const warnings: string[] = [m.tekOnay, m.personel];
   if (note) warnings.push(note);
   // Yabancı para birimli şubede part-time ücreti, yemek kartı ve bordro yok (YABANCI_PART_TIME_NOTU): uyarı onları anmaz
-  const gecmis = !wages || yabanciParada(subeParasi(branch).birim) ? "Geçmiş günler değişiyor." : "Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.";
+  const gecmis = !wages || yabanciParada(subeParasi(branch).birim) ? m.gecmis : m.gecmisUcret;
   if (diff.dates.some((d) => d < todayTR(now))) warnings.unshift(gecmis);
-  if (diff.clears) warnings.unshift("Kırmızı hücreler plandan çıkar (boşaltılır); Geri al geri yazar.");
+  if (diff.clears) warnings.unshift(m.kirmiziHucre);
   return {
     diff,
     money,
     warnings,
-    args: { branchId: branch.id, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map((c) => formatShiftCell(c)) })) },
-    before: { rows: diff.changed.map((t) => ({ ref: t.ref, cells: t.old.map((c) => formatShiftCell(c)) })) },
+    args: { branchId: branch.id, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map((c) => formatShiftCell(c, "tr")) })) },
+    before: { rows: diff.changed.map((t) => ({ ref: t.ref, cells: t.old.map((c) => formatShiftCell(c, "tr")) })) },
   };
 }

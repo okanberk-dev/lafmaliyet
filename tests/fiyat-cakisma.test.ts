@@ -62,7 +62,7 @@ test("eylemler: saveRecipe görüleni kullanır, dokunulmayan satış alanını 
   const price = products.slice(products.indexOf("export async function updateProductPrice"), products.indexOf("async function updatePriceAck"));
   assert.match(price, /seenPrice\?: number \| null\) \{/);
   assert.match(price, /expectFrom: seen \}/);
-  assert.match(price, /if \(e instanceof PriceChangedError\) \{\s+refresh\(\);\s+throw new UserError\(priceRefusedText\(e\.current\)\);/);
+  assert.match(price, /if \(e instanceof PriceChangedError\) \{\s+refresh\(\);\s+throw new UserError\(ikiDilde\(\(dil\) => priceRefusedText\(e\.current, dil\)\)\);/);
   assert.match(price, /if \(isStaleFailure\(e\)\) refresh\(\);/);
 });
 

@@ -4,16 +4,17 @@
 // Çalıştırma: npx tsx --test tests/asistan-sozlesme.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { moneyLines, OP_META, signedTL } from "../src/lib/assistant/op-contract";
 import { OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
 import { checkPlan, PLAN_MAX_RECORDS, PLAN_MAX_STEPS, runPlan, undoPlan, type StepRunner } from "../src/lib/assistant/plan-steps";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 const DOC = read("docs/ASISTAN-ISLEMLER.md");
 
 /** § 2'deki "var" satırları: araç → Eylem sütunu */

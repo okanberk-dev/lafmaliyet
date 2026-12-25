@@ -5,8 +5,6 @@
 // Çalıştırma: npx tsx --test tests/asistan-personel.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { monthAmbiguity, PAY_CHANGE, PAY_WORDS } from "../src/lib/assistant/ambiguity";
@@ -18,9 +16,9 @@ import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import { changedPayMonths, payAt, payTimelineChange, sameTimeline, timelineOf, type PayChange, type PayTimeline } from "../src/lib/staff-pay";
 import { cardResult } from "../src/server/ai/assistant/op-tools";
 import { ASLA_VERILMEYEN, SES_ARAC_ADLARI } from "../src/server/asistan-ses/matris";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
-const ROOT = join(__dirname, "..");
-const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const read = turkceKaynak;
 const code = (p: string) =>
   read(p)
     .split("\n")

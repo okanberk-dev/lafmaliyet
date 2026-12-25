@@ -6,6 +6,8 @@ import type { OpCard } from "@/lib/assistant/ops";
 import { BELGE_GOVDE_EN_UZUN, BELGE_METINLERI, belgeDenemeFarkli, belgeDenemeNotu, belgeOnizlemesi, belgeTaslakGirdisi, type BelgeOkumasi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
 import { ALL_BRANCHES, anaParaSubesi, costBranchDefault, toplamaSubeleri, type BranchRow, type BranchScope } from "@/lib/branches";
 import { paraKapaliMetni, yabanciKapsamKapali } from "@/lib/cikti-para";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import type { createLimiter } from "@/server/auth/rate-limit";
 
 import { asistanSesAyariOku, type AsistanSesAyari } from "./bayrak";
@@ -52,11 +54,13 @@ export interface BelgeDeps {
   /** Ekranın şubesi: tarayıcının gönderdiği (tanınırsa) ya da çerezdeki seçim */
   ekranSubesi: (raw: string | null) => Promise<BranchScope>;
   /** Fotoğraf bu kişinin mi, bağlanmamış mı, süresi işliyor mu; son okuması (yöneticinin kurallarıyla) */
-  fis: (userId: number, fotoId: number) => Promise<BelgeFisi>;
+  fis: (userId: number, fotoId: number, dil: Dil) => Promise<BelgeFisi>;
   /** Etkin gider kategorilerinin adları */
   kategoriler: () => Promise<string[]>;
   /** Onay kartı (planOp); kart açılamıyorsa `hata` (Türkçe) */
-  planla: (userId: number, islem: "kasadan_cikan_ekle" | "harcama_ekle", girdi: Record<string, unknown>, scope: BranchScope) => Promise<{ ok: true; kart: OpCard } | { ok: false; hata: string }>;
+  planla: (userId: number, islem: "kasadan_cikan_ekle" | "harcama_ekle", girdi: Record<string, unknown>, scope: BranchScope, dil: Dil) => Promise<{ ok: true; kart: OpCard } | { ok: false; hata: string }>;
+  /** İsteyenin dili: önizleme, ret ve kart. Verilmezse Türkçe */
+  dil?: () => Promise<Dil>;
   sinir: Limiter;
   now: () => number;
 }
@@ -77,7 +81,8 @@ const GOVDE = z.discriminatedUnion("islem", [
 ]);
 
 const BASLIK = { "Cache-Control": "no-store" } as const;
-const hata = (status: number, metin: string) => Response.json({ hata: metin }, { status, headers: BASLIK });
+/** Ret yanıtı kişinin dilinde (metinler Türkçesiyle dolaşır) */
+const retci = (dil: Dil) => (status: number, metin: string) => Response.json({ hata: cozHata(metin, dil) }, { status, headers: BASLIK });
 
 async function govdeOku(req: Request): Promise<z.infer<typeof GOVDE> | null> {
   const len = Number(req.headers.get("content-length") ?? "0");
@@ -126,6 +131,8 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
   // Bayrak: sekme yoksa uç da yok (404, hiçbir iş yapılmaz)
   const ayar = deps.env.ELEVENLABS_PANEL_AGENT_ID?.trim() ? await asistanSesAyariOku(deps.env, deps.ayar) : null;
   if (!ayar) return Response.json({ error: "not_found" }, { status: 404, headers: BASLIK });
+  const dil: Dil = deps.dil ? await deps.dil().catch(() => "tr" as const) : "tr";
+  const hata = retci(dil);
   if (!deps.sameOrigin(req)) return hata(403, BELGE_METINLERI.koken);
   const ben = await deps.oturum();
   if (!ben) return hata(401, BELGE_METINLERI.oturumYok);
@@ -141,7 +148,7 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
   if (!govde) return hata(400, BELGE_METINLERI.govde);
 
   try {
-    const fis = await deps.fis(ben.id, govde.fotoId);
+    const fis = await deps.fis(ben.id, govde.fotoId, dil);
     if (!fis.ok) return hata(409, fis.hata);
     const karar = belgeSubesi(izin.kapsam, await deps.ekranSubesi(govde.sube ?? null), subeler);
     // Kaydın şubesi para birimi Türk lirası olmayan şubeyse (P6; src/lib/cikti-para.ts) önizleme de kart da yok: önizleme
@@ -160,8 +167,9 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
         itemCount: fis.itemCount,
         cashDay: fis.cashDay,
         sube: karar.sube?.name ?? null,
-        subeNotu: karar.not,
+        subeNotu: karar.not && cozHata(karar.not, dil),
         kategoriler: await deps.kategoriler(),
+        dil,
       });
       return Response.json({ tamam: true, onizleme }, { headers: BASLIK });
     }
@@ -176,7 +184,7 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
       varsayilanKategori: fis.categoryName,
     });
     if (!t.ok) return hata(409, t.metin);
-    const kart = await deps.planla(ben.id, t.islem, t.girdi, karar.sube.id);
+    const kart = await deps.planla(ben.id, t.islem, t.girdi, karar.sube.id, dil);
     if (!kart.ok) return hata(409, kart.hata);
     return Response.json({ tamam: true, kart: kart.kart }, { headers: BASLIK });
   } catch (e) {

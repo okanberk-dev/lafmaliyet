@@ -77,17 +77,17 @@ export async function ensureCard(tx: Tx, target: CardTarget): Promise<{ card: ty
   );
   // Sayfa açıldıktan sonra bu adla bir kart açılmış olabilir: o kart kullanılır
   const g = groups.find((x) => !x.card && x.keys.includes(target.key)) ?? groups.find((x) => x.card && x.keys.includes(target.key));
-  if (!g) throw new UserError("Tedarikçi bulunamadı; başka bir oturumda değişmiş olabilir. Sayfayı yenileyin.");
+  if (!g) throw new UserError(dilli(kararHata, (m) => m.tedarikciDegismis));
   if (g.card) return { card: await lockCard(tx, g.card.id), created: false };
   if (g.key === supplierMatchKey(PLACEHOLDER_SUPPLIER_NAME)) {
-    throw new UserError("Bunlar Paraşüt'te adı okunamayan faturalar; sonraki eşitlemede gerçek tedarikçilerine geçer.");
+    throw new UserError(dilli(kararHata, (m) => m.adiOkunamayanFaturalar));
   }
   const moves = nameMoves(taxNameIndex(groups), g.names, null);
-  if (moves.count) throw new UserError(nameMoveBlock(g.name, moves, g.invoices.length, "bu tedarikçiye borç ya da ödeme girilse"));
+  if (moves.count) throw new UserError(ikiDilde((dil) => nameMoveBlock(g.name, moves, g.invoices.length, "cari", dil)));
   const key = supplierMatchKey(g.name);
   const [made] = await tx.insert(s.suppliers).values({ name: g.name, key, aliases: [] }).onConflictDoNothing({ target: s.suppliers.key }).returning({ id: s.suppliers.id });
   const [card] = await tx.select().from(s.suppliers).where(eq(s.suppliers.key, key)).for("update").limit(1);
-  if (!card) throw new UserError("Tedarikçi bulunamadı; başka bir oturumda değişmiş olabilir. Sayfayı yenileyin.");
+  if (!card) throw new UserError(dilli(kararHata, (m) => m.tedarikciDegismis));
   return { card, created: Boolean(made) };
 }
 

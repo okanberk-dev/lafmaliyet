@@ -35,6 +35,7 @@ import { ASSISTANT_TOOLS, MANAGER_TOOLS } from "./tools";
 export const liveAssistantDeps: AssistantDeps = {
   enabled: () => assistantEnabled(),
   sameOrigin,
+  dil: istekDili,
   user: async () => {
     // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12); oturum kendi tutucusuyla okunur (uç
     // kapsamlı yöneticiye kapalı, kıskaç okuması yok)
@@ -49,7 +50,7 @@ export const liveAssistantDeps: AssistantDeps = {
   finish: (callId, outcome, ms) => finishAssistantCall(callId, outcome, ms),
   receipt: async (userId, photoId, page) => {
     const { scope, branches } = await ekranKapsami(page?.branch);
-    return chatReceiptBlock(userId, photoId, scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null));
+    return chatReceiptBlock(userId, photoId, scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null), await istekDili());
   },
   setup: async (page, me) => {
     // Müdürün kapsamı kilitli şubesi (branchScope ve withBranchScope müdürün kilidini uygular); araçları ve istemi kendi (AS1-6)
