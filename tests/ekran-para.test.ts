@@ -409,6 +409,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/app/panel/gelir-gider/page.tsx",
       "src/app/panel/gelir-gider/page.tsx",
       "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
       "src/app/panel/giderler/expenses-client.tsx",
       "src/app/panel/giderler/expenses-client.tsx",
       "src/app/panel/giderler/page.tsx",

@@ -181,6 +181,13 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "ayBilgisiMetin.baslik()",
   // Ayın gün sayısı (28 ile 31 arası)
   "ayBilgisiMetin.enFazla()",
+  // Yılın giderleri, ayın gün sayısı ve notun sınırı
+  "gelirGiderMetin.yilGiderleri()",
+  "gelirGiderMetin.yilGiderler()",
+  "gelirGiderTablo.enFazlaGun()",
+  "gelirGiderTablo.ayGunCeker()",
+  "gelirGiderKural.notUzun()",
+  "gelirGiderKural.enFazlaGun()",
   "ayBilgisiMetin.devamEden()",
   "ayBilgisiMetin.ceker()",
   // En az iki günde çizilir

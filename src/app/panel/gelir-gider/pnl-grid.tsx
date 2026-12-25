@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { actionErrorText, toastUnreachable, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { AnimatedNumber } from "@/components/akmanos/charts/animated-number";
@@ -23,10 +25,10 @@ import { Segmented } from "@/components/ui/segmented";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { TableWrap, TD, TH } from "@/components/ui/table";
 import type { PnlCell, PnlRowDef } from "@/lib/calc/engine";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { MONTH_NAMES, type Role } from "@/lib/constants";
-import { FIXED_LOCKED_CELL_TEXT } from "@/lib/fixed-expense-rules";
-import { monthLabel, num, paraBicimi, pct, tl } from "@/lib/format";
+import type { Role } from "@/lib/constants";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { taslakSayisi } from "@/lib/dil/taslak-sayi";
+import { gelirGiderKural } from "@/lib/gelir-gider-kural-metin";
 import { cn } from "@/lib/utils";
 import { setMonthField, setMonthNote, setPnlCell } from "@/server/actions/pnl";
 
@@ -35,6 +37,7 @@ import {
   cleanNote,
   defaultMonth,
   enterProblem,
+  hucreSayisi,
   MONTH_NOTE_MAX,
   noteSaveEffect,
   noteSaveMessage,
@@ -44,6 +47,7 @@ import {
 } from "./cell-rules";
 import { MonthView } from "./month-view";
 import { rowLink, rowLinkFor, type RowLink } from "./row-links";
+import { gelirGiderTablo } from "./tablo-metin";
 
 export interface GridSection {
   key: string;
@@ -66,13 +70,14 @@ export interface StripMonth {
  * `seciliPara()`'dan; P10a)
  */
 export function CountUp({ value, birim, format = "tl" }: { value: number | null; birim: string; format?: "tl" | "pct" }) {
+  const { paraBicimi, pct } = ortakBicim(useDil());
   const para = paraBicimi(birim);
   if (value === null) return <>{format === "pct" ? pct(null) : para.tl(null)}</>;
   return <AnimatedNumber value={value} format={format === "pct" ? (v) => pct(v) : (v) => para.tl(v)} className="tabular" />;
 }
 
 /** Çok yıl olduğunda sekmeler yerine açılır liste */
-export function YearPicker({ year, years }: { year: number; years: number[] }) {
+export function YearPicker({ year, years, ad }: { year: number; years: number[]; ad: string }) {
   const router = useRouter();
   const [pending, start] = useActionTransition();
   return (
@@ -80,7 +85,7 @@ export function YearPicker({ year, years }: { year: number; years: number[] }) {
       value={year}
       onChange={(e) => start(() => router.push(`/panel/gelir-gider?yil=${e.target.value}`))}
       className={cn("w-32", pending && "opacity-60")}
-      aria-label="Yıl"
+      aria-label={ad}
     >
       {years.map((y) => (
         <option key={y} value={y}>
@@ -91,11 +96,21 @@ export function YearPicker({ year, years }: { year: number; years: number[] }) {
   );
 }
 
-function fmt(v: number | null, format?: string) {
-  if (v === null || v === undefined) return "–";
-  if (format === "percent") return pct(v);
-  if (format === "days") return num(v);
-  return tl(v);
+/** Hücre değerinin yazımı, kişinin dilinde */
+function useFmt() {
+  const { pct, num, tl } = useBicim();
+  return (v: number | null, format?: string) => {
+    if (v === null || v === undefined) return "–";
+    if (format === "percent") return pct(v);
+    if (format === "days") return num(v);
+    return tl(v);
+  };
+}
+
+/** Ayın adı, yılsız: "Eylül" / "September" */
+export function useAyAdi() {
+  const { monthLabel } = useBicim();
+  return (month: string) => monthLabel(month).replace(/ \d{4}$/, "");
 }
 
 /**
@@ -152,7 +167,7 @@ function EditableCell({
   validate,
   onSave,
   onNote,
-  computedLabel = "Hesaplanan",
+  computedLabel,
   info,
   warn,
   tag,
@@ -192,24 +207,32 @@ function EditableCell({
    */
   source?: ReactNode;
 }) {
+  const dil = useDil();
+  const soz = useMetin(gelirGiderTablo);
+  const { num } = useBicim();
+  const fmt = useFmt();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   /** Düzenlemeye başlarken gösterilen metin: değişmeden çıkılırsa kaydedilmez (2 ondalığa yuvarlanmış değer üzerine yazılmasın) */
-  const startText = useRef("");
+  const [startText, setStartText] = useState("");
+  useYazimDili(dil, (yazildigi) => {
+    setText((t) => taslakSayisi(t, yazildigi, dil));
+    setStartText((t) => taslakSayisi(t, yazildigi, dil));
+  });
   /** Esc ile vazgeçildi ya da not penceresi açıldı: ardından gelen blur kaydetmesin */
   const cancelled = useRef(false);
   /** Klavyeyle bitince odak nereye: Esc hücrenin kendisine, Enter alttaki hücreye (tablo düzeni) */
   const refocus = useRef<"self" | "next" | null>(null);
   const negative = value !== null && value < 0;
-  const invalid = text.trim() !== "" && parseNumberTR(text.trim()) === null;
+  const invalid = hucreSayisi(text, dil).hata !== null;
   const valueText = () => (value === null ? "" : format === "days" ? String(value) : num(value, 2));
   const muted = outOfRange && !overridden;
 
   /** Düzenlemeyi başlatır; `typed` verilirse (hücre seçiliyken rakama basıldı) kutu o karakterle açılır */
   function begin(typed?: string) {
     const initial = valueText();
-    startText.current = initial;
+    setStartText(initial);
     cancelled.current = false;
     refocus.current = null;
     setText(typed ?? initial);
@@ -244,8 +267,8 @@ function EditableCell({
             // Odak kutuda kalsın: tıklama blur ile kaydetmeyi tetiklemesin
             onPointerDown={(e) => e.preventDefault()}
             onClick={() => openNote(text)}
-            aria-label={note ? "Notu düzenle (Shift+F2)" : "Not ekle (Shift+F2)"}
-            title={note ? `Not: ${note}` : "Not ekle (Shift+F2)"}
+            aria-label={note ? soz.notuDuzenle : soz.notEkle}
+            title={note ? soz.notMetni(note) : soz.notEkle}
             className={cn(
               "absolute top-1/2 left-1 z-10 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md hover:bg-panel pointer-coarse:size-8",
               note ? "text-warn" : "text-ink-quiet hover:text-ink",
@@ -266,19 +289,19 @@ function EditableCell({
           onBlur={async () => {
             if (cancelled.current) return;
             const t = text.trim();
-            const v = t === "" ? null : parseNumberTR(t);
-            if (t !== "" && v === null) {
-              toast.error("Geçerli bir sayı girin; değişiklik kaydedilmedi");
+            const { deger: v, hata, belirsiz } = hucreSayisi(t, dil);
+            if (hata) {
+              toast.error(belirsiz ? soz.kaydedilmedi(hata) : soz.gecersizKaydedilmedi);
               setEditing(false);
               return;
             }
-            if (t === startText.current.trim() || v === value || (v === null && !overridden && kind !== "manual")) {
+            if (t === startText.trim() || v === value || (v === null && !overridden && kind !== "manual")) {
               setEditing(false);
               return;
             }
             const problem = validate?.(v) ?? null;
             if (problem) {
-              toast.error(`${problem}; değişiklik kaydedilmedi`);
+              toast.error(soz.kaydedilmedi(problem));
               setEditing(false);
               return;
             }
@@ -296,7 +319,7 @@ function EditableCell({
           onFocus={(e) => {
             // Değerle açıldıysa tümü seçili (yazınca yerine geçer); rakamla açıldıysa imleç sona
             const el = e.currentTarget;
-            if (text === startText.current) el.select();
+            if (text === startText) el.select();
             else el.setSelectionRange(el.value.length, el.value.length);
           }}
           onKeyDown={(e) => {
@@ -305,7 +328,7 @@ function EditableCell({
               e.preventDefault();
               const input = e.target as HTMLInputElement;
               // Kabul edilmeyen değerde hücrede kalınır, yazılan kaybolmaz (düzeltin ya da Esc)
-              const problem = text.trim() === startText.current.trim() ? null : enterProblem(text, validate);
+              const problem = text.trim() === startText.trim() ? null : enterProblem(text, validate, dil);
               if (problem) {
                 toast.error(problem, { id: "pnl-cell-error" });
                 input.select();
@@ -336,15 +359,15 @@ function EditableCell({
     );
   }
   const help = muted
-    ? "Bu kalem bu ay hesaba girmiyor (başlamadı ya da bitti). Tutar yazarsanız yine de sayılır."
+    ? soz.aralikDisi
     : overridden && computed !== null
-      ? `Elle girildi. ${computedLabel}: ${fmt(computed, format)}`
-      : computed !== null && kind === "auto" && computedLabel !== "Hesaplanan"
-        ? `${computedLabel}. Değer girmek için tıklayın ya da rakam yazın`
-        : "Değer girmek için tıklayın ya da rakam yazın";
+      ? soz.elleGirildi(computedLabel ?? soz.hesaplanan, fmt(computed, format))
+      : computed !== null && kind === "auto" && computedLabel !== undefined
+        ? soz.degerIcinAd(computedLabel)
+        : soz.degerIcin;
   // Uyarı ve bu ayın açıklaması dokunmatikte de okunur: hücrenin solunda dokununca açılan ipucu (title yalnız farede).
   // Düğmenin içinde değil (düğmede düğme olmaz), üstüne konumlu; düğmeye dokunmak yine düzenlemeyi açar
-  const tip = [warn ? `Dikkat: ${warn}` : null, info ?? null].filter(Boolean).join(" ");
+  const tip = [warn ? soz.dikkat(warn) : null, info ?? null].filter(Boolean).join(" ");
   const boxClass = cn(
     "relative flex h-8 w-full cursor-text items-center justify-end rounded-lg bg-surface/80 px-2 tabular ring-1 ring-line ring-inset transition-[background-color,box-shadow] pointer-coarse:h-11",
     CELL_MIN,
@@ -370,7 +393,7 @@ function EditableCell({
       {overridden && kind === "auto" ? <span className="absolute top-1 right-1 size-1.5 rounded-full bg-info" aria-hidden="true" /> : null}
     </>
   );
-  const said = `${label}: ${fmt(value, format)}${suffix ?? ""}${note ? `. Not: ${note}` : ""}${warn ? `. Dikkat: ${warn}` : ""}`;
+  const said = `${label}: ${fmt(value, format)}${suffix ?? ""}${note ? `. ${soz.notMetni(note)}` : ""}${warn ? `. ${soz.dikkat(warn)}` : ""}`;
   return (
     <div className="flex items-center gap-0.5">
       {source}
@@ -400,10 +423,10 @@ function EditableCell({
               begin(e.key);
             }
           }}
-          title={[warn ? `Dikkat: ${warn}` : null, note ? `Not: ${note}` : null, info ?? null, note ? help : `${help}${onNote ? " · Not için Shift+F2" : ""}`]
+          title={[warn ? soz.dikkat(warn) : null, note ? soz.notMetni(note) : null, info ?? null, note ? help : `${help}${onNote ? soz.notIcin : ""}`]
             .filter(Boolean)
             .join("\n\n")}
-          aria-label={`${said}. Değiştirmek için tıklayın`}
+          aria-label={soz.degistirmekIcin(said)}
           className={boxClass}
         >
           {shown}
@@ -426,12 +449,20 @@ function CellTag({ tag }: { tag: string }) {
  */
 function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () => void }) {
   const formId = useId();
+  const dil = useDil();
+  const soz = useMetin(gelirGiderTablo);
+  const { tl } = useBicim();
   const [amountText, setAmountText] = useState(target.amountText);
+  /** Pencere açılırkenki yazım: notu silince tutar bununla kalır */
+  const [acilis, setAcilis] = useState(target.amountText);
   const [note, setNote] = useState(target.note ?? "");
   const [busy, setBusy] = useState(false);
-  const t = amountText.trim();
-  const amount = t === "" ? null : parseNumberTR(t);
-  const amountError = t !== "" && amount === null ? "Geçerli bir sayı yazın, ör. 1.250,50" : null;
+  useYazimDili(dil, (yazildigi) => {
+    setAmountText((x) => taslakSayisi(x, yazildigi, dil));
+    setAcilis((x) => taslakSayisi(x, yazildigi, dil));
+  });
+  const { deger: amount, hata, belirsiz } = hucreSayisi(amountText, dil);
+  const amountError = belirsiz ? hata : hata ? soz.gecerliYazin : null;
   const effect = noteSaveEffect({ kind: target.kind, overridden: target.overridden, amount, computed: target.computed });
 
   async function run(nextAmount: number | null, nextNote: string | null | undefined, done: string) {
@@ -456,9 +487,9 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
     if (amount === null) {
       // Kayıt silinir: not tutarsız saklanamaz
       if (!target.overridden && target.kind === "auto") return onClose();
-      return void run(null, undefined, target.kind === "auto" ? "Hücre hesaplanan değere döndü; not silindi" : "Hücre boşaltıldı; not silindi");
+      return void run(null, undefined, target.kind === "auto" ? soz.hesaplananaNotsuz : soz.bosNotsuz);
     }
-    void run(amount, n, noteSaveMessage({ prevValue: target.value, amount, prevNote: target.note, note: n, freeze: effect === "freeze" }));
+    void run(amount, n, noteSaveMessage({ prevValue: target.value, amount, prevNote: target.note, note: n, freeze: effect === "freeze" }, dil));
   }
 
   return (
@@ -467,7 +498,7 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
       onClose={onClose}
       size="sm"
       title={target.title}
-      description="Elle girilen tutarın açıklaması: ör. makine servisi, kırılan ekipman, bordro farkı."
+      description={soz.notAciklama}
       footerStart={
         target.note ? (
           <Button
@@ -475,22 +506,23 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
             className="text-bad hover:bg-bad-soft hover:text-bad pointer-coarse:h-11"
             disabled={busy}
             onClick={() => {
-              const keep = parseNumberTR(target.amountText.trim());
-              if (keep === null) return void run(null, undefined, "Not silindi");
-              void run(keep, null, "Not silindi");
+              const { deger: keep, hata: okunmadi, belirsiz: ikiTurlu } = hucreSayisi(acilis, dil);
+              if (ikiTurlu) return void toast.error(okunmadi);
+              if (keep === null) return void run(null, undefined, soz.notSilindiBuyuk);
+              void run(keep, null, soz.notSilindiBuyuk);
             }}
           >
-            Notu sil
+            {soz.notuSil}
           </Button>
         ) : null
       }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy} className="pointer-coarse:h-11">
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={busy || !!amountError} className="pointer-coarse:h-11">
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
@@ -505,13 +537,13 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
         }}
       >
         <Field
-          label="Tutar (₺, KDV hariç)"
+          label={soz.tutarHaric}
           htmlFor={`${formId}-a`}
           error={amountError}
           hint={
             target.kind === "auto" && target.computed !== null
-              ? `Hesaplanan: ${tl(target.computed, 2)}. Boş bırakırsanız hesaplanan değere döner.`
-              : "Boş bırakırsanız hücre boşalır."
+              ? soz.hesaplananBos(tl(target.computed, 2))
+              : soz.bosBirak
           }
         >
           <NumberInput
@@ -522,7 +554,7 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
             className="cell-input"
           />
         </Field>
-        <Field label="Not" htmlFor={`${formId}-n`} hint={`${note.trim().length} / ${CELL_NOTE_MAX}`}>
+        <Field label={soz.not} htmlFor={`${formId}-n`} hint={`${note.trim().length} / ${CELL_NOTE_MAX}`}>
           <Textarea
             id={`${formId}-n`}
             data-autofocus="always"
@@ -530,15 +562,15 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
             onChange={(e) => setNote(e.target.value)}
             rows={3}
             maxLength={CELL_NOTE_MAX}
-            placeholder="Ör. Ekim kombi servisi 4.500 ₺"
+            placeholder={soz.notOrnekTutar}
           />
         </Field>
         {effect === "clear" && (target.overridden || target.kind === "manual") ? (
-          <Notice tone="warn" size="line" live="polite" title={`Tutar boş: kayıt silinir${target.note || note.trim() ? ", not da gider" : ""}.`} />
+          <Notice tone="warn" size="line" live="polite" title={soz.kayitSilinir(target.note || note.trim() ? soz.notDaGider : "")} />
         ) : effect === "clear" && cleanNote(note) ? (
-          <Notice tone="warn" size="line" live="polite" title="Not, bir tutarla birlikte saklanır. Tutar yazın." />
+          <Notice tone="warn" size="line" live="polite" title={soz.notTutarsiz} />
         ) : effect === "freeze" && cleanNote(note) ? (
-          <Notice tone="warn" size="line" live="polite" title={`Not kaydedilince bu tutar elle girilmiş sayılır: hesaplanan değer sonradan değişse de ${tl(amount, 2)} kalır.`} />
+          <Notice tone="warn" size="line" live="polite" title={soz.dondurma(tl(amount, 2))} />
         ) : null}
       </form>
     </Dialog>
@@ -560,6 +592,8 @@ function MonthNoteDialog({
   locked: string | null;
   onClose: () => void;
 }) {
+  const soz = useMetin(gelirGiderTablo);
+  const { monthLabel } = useBicim();
   // yönetici-kapsamı: muaf notun yazılacağı şube yok, yetki kararı değil
   const readOnly = branchId === null;
   const formId = useId();
@@ -577,7 +611,7 @@ function MonthNoteDialog({
       setBusy(false);
     }
     if (!res.ok) return toast.error(res.error);
-    toast.success(next ? "Ay notu kaydedildi" : "Ay notu silindi");
+    toast.success(next ? soz.ayNotuKaydedildi : soz.ayNotuSilindi);
     onClose();
   }
 
@@ -586,27 +620,27 @@ function MonthNoteDialog({
       open
       onClose={onClose}
       size="sm"
-      title={`${monthLabel(month)} notu`}
-      description="Ayın durumu, ör. “1-16 Ekim, ay bitince güncelleyin”. Satışlar sayfasında da görünür."
+      title={soz.ayNotu(monthLabel(month))}
+      description={soz.ayNotuAciklama}
       footerStart={
         note && !readOnly ? (
           <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad pointer-coarse:h-11" disabled={busy} onClick={() => void run(null)}>
-            Notu sil
+            {soz.notuSil}
           </Button>
         ) : null
       }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy} className="pointer-coarse:h-11">
-            Vazgeç
+            {soz.vazgec}
           </Button>
           <Button type="submit" form={formId} disabled={busy || readOnly} className="pointer-coarse:h-11">
-            {busy ? "Kaydediliyor…" : "Kaydet"}
+            {busy ? soz.kaydediliyor : soz.kaydet}
           </Button>
         </>
       }
     >
-      {readOnly ? <Notice tone="neutral" size="sm" className="mb-3" title="Ay notu şube başına yazılır" text={locked ?? "Yazmak için şube seçiciden şubeyi seçin."} /> : null}
+      {readOnly ? <Notice tone="neutral" size="sm" className="mb-3" title={soz.ayNotuSube} text={locked ?? soz.subeyiSecin} /> : null}
       <form
         id={formId}
         noValidate
@@ -616,7 +650,7 @@ function MonthNoteDialog({
           void run(cleanNote(text));
         }}
       >
-        <Field label="Not" htmlFor={`${formId}-n`} hint={`${text.trim().length} / ${MONTH_NOTE_MAX}`}>
+        <Field label={soz.not} htmlFor={`${formId}-n`} hint={`${text.trim().length} / ${MONTH_NOTE_MAX}`}>
           <Textarea
             id={`${formId}-n`}
             data-autofocus="always"
@@ -638,10 +672,6 @@ type Flag = "" | "1";
 type GridRow = GridSection["rows"][number];
 
 const FILTER_KEYS = ["ara", "bolum", "girilebilir", "yazilan", "dolu"];
-const OPEN_DAYS_LABEL = "Açık gün sayısı";
-
-/** Ciro ve açık gün kasa raporlarından geliyorsa hücrenin hesaplanan değerinin adı */
-const KASA_LABEL = "Kasa raporlarından";
 
 /** Ay → faturası beklenen cari alımlar (Tedarikçiler'de "Faturası gelecek" denen, faturası henüz bağlanmamış alımlar) */
 export type ExpectedDebts = Readonly<Record<string, { total: number; href: string | null; name: string }>>;
@@ -653,11 +683,13 @@ const NO_EXPECTED: ExpectedDebts = {};
  * büyür (denetim E-63). Yoksa çizilmez.
  */
 function ExpectedDebtsNote({ months, expected, className }: { months: readonly string[]; expected: ExpectedDebts; className?: string }) {
+  const soz = useMetin(gelirGiderTablo);
+  const { monthLabel, tl } = useBicim();
   const shown = months.filter((m) => expected[m]?.total);
   if (!shown.length) return null;
   return (
     <p className={cn("px-5 pt-1 pb-3 text-xs leading-5 text-ink-mute", className)}>
-      Faturası beklenen alımlar (KDV dahil; bu ayların giderinde yok):{" "}
+      {soz.beklenenler}
       {shown.map((m, i) => {
         const e = expected[m];
         return (
@@ -737,6 +769,11 @@ export function PnlGrid({
    */
   writeBranch?: string | null;
 }) {
+  const dil = useDil();
+  const soz = useMetin(gelirGiderTablo);
+  const { monthLabel, num } = useBicim();
+  const fmt = useFmt();
+  const ayAdi = useAyAdi();
   const reduce = useCalmMotion();
   const [noteTarget, setNoteTarget] = useState<NoteTarget | null>(null);
   const [monthNoteFor, setMonthNoteFor] = useState<number | null>(null);
@@ -778,7 +815,7 @@ export function PnlGrid({
     // Açık gün satırı bölümsüz, her zaman girilebilir; "üzerine yazılan" süzgecinde yer almaz
     const showOpenDays =
       bolum === "tumu" &&
-      matches(OPEN_DAYS_LABEL, q) &&
+      matches(soz.acikGunSayisi, q) &&
       !onlyOverridden &&
       (!hideEmpty || idx.some(({ i }) => openDays[i] !== null && openDays[i] !== 0));
     const shownRows = shownSections.reduce((a, s) => a + s.rows.length, 0) + (showOpenDays ? 1 : 0);
@@ -798,9 +835,9 @@ export function PnlGrid({
   };
   const chips: ActiveFilter[] = [];
   if (bolum !== "tumu") chips.push({ key: "bolum", label: sections.find((s) => s.key === bolum)?.label ?? bolum, onRemove: () => setBolum("tumu") });
-  if (onlyEditable) chips.push({ key: "girilebilir", label: "Girilebilir", onRemove: () => setOnlyEditable("") });
-  if (onlyOverridden) chips.push({ key: "yazilan", label: "Üzerine yazılan", onRemove: () => setOnlyOverridden("") });
-  if (hideEmpty) chips.push({ key: "dolu", label: "Boşlar gizli", onRemove: () => setHideEmpty("") });
+  if (onlyEditable) chips.push({ key: "girilebilir", label: soz.girilebilir, onRemove: () => setOnlyEditable("") });
+  if (onlyOverridden) chips.push({ key: "yazilan", label: soz.uzerineYazilan, onRemove: () => setOnlyOverridden("") });
+  if (hideEmpty) chips.push({ key: "dolu", label: soz.boslarGizli, onRemove: () => setHideEmpty("") });
 
   /** Telefondaki hücre sayfasının kaydı; hata metni döner (eylem atarsa da: ağ kesildi, panel güncellendi; E-51) */
   async function savePlan(month: string, field: CellField, rowKey: string, plan: Extract<CellEditPlan, { action: "save" | "clear" }>): Promise<string | null> {
@@ -836,9 +873,9 @@ export function PnlGrid({
       return;
     }
     // Elle yazılan ciro / açık gün boşaltılınca kasa raporlarının değeri geri gelir
-    if (v === null && kasa) toast.success(key === "revenue" ? "Aylık ciro kasa raporlarına döndü" : "Açık gün kasa raporlarına döndü");
+    if (v === null && kasa) toast.success(key === "revenue" ? soz.ciroKasaya : soz.gunKasaya);
     // Boşaltılan hücrenin notu da silinir: sessizce kaybolmasın
-    else if (v === null && hadNote) toast("Hücre boşaltıldı; notu da silindi");
+    else if (v === null && hadNote) toast(soz.bosNotuDa);
   }
 
   /** Not penceresi: satır ve ay bilgisiyle */
@@ -846,7 +883,7 @@ export function PnlGrid({
     setNoteTarget({
       month,
       rowKey: def.key,
-      title: `${def.label} · ${MONTH_NAMES[i]} ${year}`,
+      title: `${def.label} · ${monthLabel(month)}`,
       kind: def.kind === "manual" ? "manual" : "auto",
       amountText,
       value: c.value,
@@ -861,24 +898,24 @@ export function PnlGrid({
     <Card>
       <CardHeader
         icon={<CalendarRange />}
-        title={`${year} gelir-gider tablosu`}
+        title={soz.tabloBaslik(year)}
         description={
           <>
-            <span className="md:hidden">KDV hariç. Ayı seçin; tutar girmek için kaleme dokunun.</span>
-            <span className="max-md:hidden">KDV hariç. Hücreye tıklayın ya da seçip rakam yazın; Enter kaydedip alttaki hücreye geçer, Esc vazgeçer.</span>
+            <span className="md:hidden">{soz.telefonAciklama}</span>
+            <span className="max-md:hidden">{soz.masaAciklama}</span>
           </>
         }
         // Telefonda tek ay görünümü var; ay seçimi aşağıda
         actionsClassName="max-md:hidden"
         actions={
           <Segmented<MonthView>
-            label="Gösterilen aylar"
+            label={soz.gosterilenAylar}
             value={view === "aktif" && !activeMonths.length ? "12" : view}
             onChange={setView}
             options={[
-              ...(activeMonths.length ? [{ value: "aktif" as const, label: "Aktif aylar", count: activeMonths.length }] : []),
-              { value: "12", label: "12 ay" },
-              ...(latestIdx >= 0 ? [{ value: "son" as const, label: `Son ay · ${MONTH_NAMES[latestIdx]}` }] : []),
+              ...(activeMonths.length ? [{ value: "aktif" as const, label: soz.aktifAylar, count: activeMonths.length }] : []),
+              { value: "12", label: soz.onIkiAy },
+              ...(latestIdx >= 0 ? [{ value: "son" as const, label: soz.sonAyAdi(ayAdi(months[latestIdx])) }] : []),
             ]}
           />
         }
@@ -888,16 +925,16 @@ export function PnlGrid({
         <Well className="p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
             <p className="text-[13px] font-medium text-ink">
-              Aylara göre kâr / zarar
+              {soz.aylaraGore}
               <span className="ml-2 font-normal text-ink-mute tabular">
-                <AnimatedNumber value={profitable} format={(v) => num(v)} /> kârlı · <AnimatedNumber value={losing} format={(v) => num(v)} /> zararlı ay
+                <AnimatedNumber value={profitable} format={(v) => num(v)} />{soz.karliAy}<AnimatedNumber value={losing} format={(v) => num(v)} />{soz.zararliAy}
               </span>
             </p>
             <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-mute">
-              <LegendItem tone="good">Kâr</LegendItem>
-              <LegendItem tone="bad">Zarar</LegendItem>
-              <LegendItem tone="warn">Ciro girilmedi</LegendItem>
-              <LegendItem tone="empty">Veri yok</LegendItem>
+              <LegendItem tone="good">{soz.kar}</LegendItem>
+              <LegendItem tone="bad">{soz.zarar}</LegendItem>
+              <LegendItem tone="warn">{soz.ciroGirilmedi}</LegendItem>
+              <LegendItem tone="empty">{soz.veriYok}</LegendItem>
             </ul>
           </div>
           <motion.div
@@ -915,14 +952,14 @@ export function PnlGrid({
               <div aria-hidden="true">
                 <SegmentStrip segments={strip} activeKey={phoneMonth} showLabels className="[&_li]:ring-offset-surface" />
               </div>
-              <div role="group" aria-label="Ay seçin" className="absolute inset-0 flex">
+              <div role="group" aria-label={soz.aySecin} className="absolute inset-0 flex">
                 {strip.map((s) => (
                   <button
                     key={s.key}
                     type="button"
                     onClick={() => setPhoneMonth(s.key)}
                     aria-pressed={s.key === phoneMonth}
-                    aria-label={`${s.label}. Bu ayı göster`}
+                    aria-label={soz.buAyiGoster(s.label)}
                     className="min-w-0 flex-1 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
                   />
                 ))}
@@ -935,36 +972,36 @@ export function PnlGrid({
       {/* Telefon: arama + "Süzgeç" düğmesi; seçimler alt sayfada */}
       <div role="search" className="space-y-2.5 px-4 pb-3 md:hidden">
         <div className="flex items-center gap-2">
-          <SearchField value={q} onChange={setQ} placeholder="Kalem ara" label="Kalem ara (tedarikçi, gider adı)" shortcut={false} className="flex-1 [&_input]:h-11" />
+          <SearchField value={q} onChange={setQ} placeholder={soz.kalemAra} label={soz.kalemAraUzun} shortcut={false} className="flex-1 [&_input]:h-11" />
           <FilterButton count={chips.length} onClick={() => setSheetOpen(true)} />
         </div>
         <ActiveFilters items={chips} />
         {filtered ? (
           <p className="text-[13px] text-ink-mute tabular" aria-live="polite">
-            <span className="font-semibold text-ink">{phone.shownRows}</span> / {totalRows} kalem
+            <span className="font-semibold text-ink">{phone.shownRows}</span>{soz.kalemSayisi(totalRows)}
           </p>
         ) : null}
       </div>
       <Dialog
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title="Süzgeç"
-        description={`${monthLabel(phoneMonth)}: ${phone.shownRows} / ${totalRows} kalem`}
+        title={soz.suzgec}
+        description={soz.suzgecOzeti(monthLabel(phoneMonth), phone.shownRows, totalRows)}
         footer={
           <>
             <Button variant="ghost" className={SHEET_BTN} disabled={!filtered} onClick={clearFilters}>
-              Temizle
+              {soz.temizle}
             </Button>
             <Button className={SHEET_BTN} onClick={() => setSheetOpen(false)}>
-              {phone.shownRows ? `${phone.shownRows} kalemi göster` : "Kapat"}
+              {phone.shownRows ? soz.kalemiGoster(phone.shownRows) : soz.kapat}
             </Button>
           </>
         }
       >
         <div className="space-y-3 pb-2 max-sm:[&_select]:h-12">
-          <Field label="Bölüm" htmlFor="pnl-m-bolum">
+          <Field label={soz.bolum} htmlFor="pnl-m-bolum">
             <Select id="pnl-m-bolum" value={bolum} onChange={(e) => setBolum(e.target.value)}>
-              <option value="tumu">Tüm bölümler</option>
+              <option value="tumu">{soz.tumBolumler}</option>
               {sections.map((s) => (
                 <option key={s.key} value={s.key}>
                   {s.label} ({s.rows.length})
@@ -973,40 +1010,40 @@ export function PnlGrid({
             </Select>
           </Field>
           <ToggleRow
-            title="Yalnız girilebilenler"
-            description={`${editableCount} kalem elle girilebilir ya da üzerine yazılabilir`}
+            title={soz.yalnizGirilebilir}
+            description={soz.girilebilirSayisi(editableCount)}
             checked={onlyEditable === "1"}
             onChange={(on) => setOnlyEditable(on ? "1" : "")}
-            label="Yalnız girilebilen kalemler"
-            onText="Açık"
-            offText="Kapalı"
+            label={soz.yalnizGirilebilirKalem}
+            onText={soz.acik}
+            offText={soz.kapali}
           />
           <ToggleRow
-            title="Yalnız üzerine yazılanlar"
-            description="Hesaplanan değerin yerine elle tutar girilmiş kalemler"
+            title={soz.yalnizYazilan}
+            description={soz.yazilanAciklama}
             checked={onlyOverridden === "1"}
             onChange={(on) => setOnlyOverridden(on ? "1" : "")}
-            label="Yalnız üzerine yazılan kalemler"
-            onText="Açık"
-            offText="Kapalı"
+            label={soz.yalnizYazilanKalem}
+            onText={soz.acik}
+            offText={soz.kapali}
           />
           <ToggleRow
-            title="Boşları gizle"
-            description="Bu ayda değeri olmayan kalemler görünmez"
+            title={soz.boslariGizle}
+            description={soz.bosAciklama}
             checked={hideEmpty === "1"}
             onChange={(on) => setHideEmpty(on ? "1" : "")}
-            label="Boş kalemleri gizle"
-            onText="Açık"
-            offText="Kapalı"
+            label={soz.bosKalemGizle}
+            onText={soz.acik}
+            offText={soz.kapali}
           />
         </div>
       </Dialog>
 
       <div className="space-y-3 px-5 pb-3 max-md:hidden">
-        <FilterBar active={filtered} onClear={clearFilters} shown={shownRows} total={totalRows} unit="kalem">
-          <SearchField value={q} onChange={setQ} placeholder="Kalem ara" label="Kalem ara (tedarikçi, gider adı)" className="w-full sm:w-64" />
-          <Select value={bolum} onChange={(e) => setBolum(e.target.value)} aria-label="Bölüm" className="w-auto max-sm:flex-1 pointer-coarse:h-11">
-            <option value="tumu">Tüm bölümler</option>
+        <FilterBar active={filtered} onClear={clearFilters} shown={shownRows} total={totalRows} unit={soz.kalem}>
+          <SearchField value={q} onChange={setQ} placeholder={soz.kalemAra} label={soz.kalemAraUzun} className="w-full sm:w-64" />
+          <Select value={bolum} onChange={(e) => setBolum(e.target.value)} aria-label={soz.bolum} className="w-auto max-sm:flex-1 pointer-coarse:h-11">
+            <option value="tumu">{soz.tumBolumler}</option>
             {sections.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.label} ({s.rows.length})
@@ -1014,34 +1051,34 @@ export function PnlGrid({
             ))}
           </Select>
           <FilterChip active={onlyEditable === "1"} onToggle={() => setOnlyEditable(onlyEditable ? "" : "1")} count={editableCount}>
-            Girilebilir
+            {soz.girilebilir}
           </FilterChip>
           <FilterChip active={onlyOverridden === "1"} onToggle={() => setOnlyOverridden(onlyOverridden ? "" : "1")} count={overriddenCount}>
-            Üzerine yazılan
+            {soz.uzerineYazilan}
           </FilterChip>
           <FilterChip active={hideEmpty === "1"} onToggle={() => setHideEmpty(hideEmpty ? "" : "1")}>
-            Boşları gizle
+            {soz.boslariGizle}
           </FilterChip>
         </FilterBar>
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-ink-mute">
           <span className="flex items-center gap-1.5">
             <span className="cell-input inline-flex h-6 items-center rounded-md bg-surface px-1.5 font-semibold tabular ring-1 ring-line ring-inset">123</span>
-            elle girilen / girilebilen
+            {soz.elleGirilen}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="relative inline-flex h-6 w-9 items-center rounded-md bg-info-soft ring-1 ring-line ring-inset">
               <span className="absolute top-1 right-1 size-1.5 rounded-full bg-info" />
             </span>
-            hesaplananın üzerine yazılmış
-            <InfoTip text="İçini silip Enter'a basınca hücre hesaplanan değere döner." />
+            {soz.uzerineYazilmis}
+            <InfoTip text={soz.siliniceDoner} />
           </span>
           <span className="flex items-center gap-1.5">
             <span className="relative inline-flex h-6 w-9 items-center rounded-md bg-surface ring-1 ring-line ring-inset">
               <span className="absolute top-0 left-0 size-0 rounded-tl-md border-t-[7px] border-r-[7px] border-t-warn border-r-transparent" />
             </span>
-            notlu hücre{notedCount ? ` (${notedCount})` : ""}
-            <InfoTip text="Hücreyi düzenlerken soldaki not simgesine basın (klavyede Shift+F2). Ay notu için ay adına tıklayın." />
+            {soz.notluHucre(notedCount ? ` (${notedCount})` : "")}
+            <InfoTip text={soz.notluBilgi} />
           </span>
         </div>
       </div>
@@ -1073,11 +1110,11 @@ export function PnlGrid({
       {shownRows === 0 ? (
         <div className="max-md:hidden">
           <EmptyState
-            title="Bu süzgece uyan kalem yok"
-            description="Aramayı kısaltın ya da seçili bölümü ve süzgeçleri kaldırın."
+            title={soz.suzgecBos}
+            description={soz.suzgecBosAlt}
             action={
               <Button size="sm" variant="secondary" onClick={clearFilters}>
-                Süzgeci temizle
+                {soz.suzgeciTemizle}
               </Button>
             }
           />
@@ -1090,7 +1127,7 @@ export function PnlGrid({
             <thead>
               <tr>
                 <TH sticky className={cn(STICKY, "top-0 z-30")}>
-                  Kalem
+                  {soz.kalemBaslik}
                 </TH>
                 {visibleIdx.map(({ m, i }) => (
                   <TH key={m} numeric className={cn(HEAD, "min-w-24 px-1.5 sm:min-w-28")}>
@@ -1100,18 +1137,18 @@ export function PnlGrid({
                       <button
                         type="button"
                         onClick={() => setMonthNoteFor(i)}
-                        title={monthNotes[i] ? `${MONTH_NAMES[i]} notunu düzenle` : `${MONTH_NAMES[i]} için not ekle`}
-                        aria-label={`${MONTH_NAMES[i]} ${year} ay notu${monthNotes[i] ? `: ${monthNotes[i]}` : " ekle"}`}
+                        title={monthNotes[i] ? soz.ayNotunuDuzenle(ayAdi(m)) : soz.ayIcinNot(ayAdi(m))}
+                        aria-label={soz.ayNotuEtiket(ayAdi(m), year, monthNotes[i] ? `: ${monthNotes[i]}` : soz.ekleEk)}
                         className="cursor-pointer rounded-md px-1 underline decoration-transparent decoration-dotted underline-offset-4 hover:decoration-ink-quiet focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
                       >
-                        {MONTH_NAMES[i]}
+                        {ayAdi(m)}
                       </button>
                     </span>
-                    {m === currentMonth ? <span className="block px-2 text-[11px] font-normal text-ink-mute">bu ay</span> : null}
+                    {m === currentMonth ? <span className="block px-2 text-[11px] font-normal text-ink-mute">{soz.buAyBaslik}</span> : null}
                   </TH>
                 ))}
                 <TH numeric className={cn(YEAR_COL, HEAD_YEAR, "min-w-28 text-ink sm:min-w-32")}>
-                  {year} yılı
+                  {soz.yilSutunu(year)}
                   {yearNote ? (
                     <span className="flex items-center justify-end gap-1 text-[11px] font-normal text-ink-mute">
                       {yearNote.short}
@@ -1126,9 +1163,9 @@ export function PnlGrid({
                 <tr className={cn(ROW, "[&>td]:border-t-0")}>
                   <TD sticky className={cn(STICKY, "py-1.5 font-medium")}>
                     <span className="flex items-center gap-1.5">
-                      {OPEN_DAYS_LABEL}
+                      {soz.acikGunSayisi}
                       <InfoTip
-                        text={`O ay açık olunan gün (en çok ayın gün sayısı); süren ayda bugüne kadarki. Boşsa kasa raporu olan gün sayılır. Aylık giderler gün ÷ ayın gün sayısıyla bölünür (kasa raporlarından gelen ayda kapalı bir gün kirayı ve maaşı düşürmez); günlük giderler açık günle çarpılır.${openDaysLocked ? ` ${openDaysLocked}` : ""}`}
+                        text={soz.acikGunBilgi(openDaysLocked ? ` ${openDaysLocked}` : "")}
                       />
                     </span>
                   </TD>
@@ -1141,7 +1178,7 @@ export function PnlGrid({
                         <td key={m} className={cn(CELL, "text-right")}>
                           <span
                             className={cn("block px-2 py-1 whitespace-nowrap tabular text-ink-mute", openDays[i] === null && "text-ink-quiet")}
-                            title={openDaysLocked ?? (kasa !== null && !(openDaysManual ? openDaysManual[i] !== null : false) ? KASA_LABEL : undefined)}
+                            title={openDaysLocked ?? (kasa !== null && !(openDaysManual ? openDaysManual[i] !== null : false) ? soz.kasadan : undefined)}
                           >
                             {fmt(openDays[i], "days")}
                             {openDays[i] !== null ? <span className="text-ink-quiet">/{dims[i]}</span> : null}
@@ -1156,18 +1193,18 @@ export function PnlGrid({
                           computed={kasa}
                           overridden={openDaysManual ? openDaysManual[i] !== null : openDays[i] !== null}
                           kind={kasa !== null ? "auto" : "manual"}
-                          computedLabel={KASA_LABEL}
+                          computedLabel={soz.kasadan}
                           format="days"
-                          label={`${OPEN_DAYS_LABEL} · ${MONTH_NAMES[i]} (en fazla ${dims[i]})`}
+                          label={soz.enFazla(soz.acikGunSayisi, ayAdi(m), dims[i])}
                           col={m}
                           suffix={`/${dims[i]}`}
-                          validate={(v) => openDaysError(m, v)}
+                          validate={(v) => openDaysError(m, v, dil)}
                           onSave={(v) => save(m, "openDays", v, false, kasa !== null)}
                         />
                       </td>
                     );
                   })}
-                  <td className={cn(YEAR_COL, "font-semibold text-ink")}>{num(openDays.reduce<number>((a, v) => a + (v ?? 0), 0))} gün</td>
+                  <td className={cn(YEAR_COL, "font-semibold text-ink")}>{soz.gunToplami(num(openDays.reduce<number>((a, v) => a + (v ?? 0), 0)))}</td>
                 </tr>
               ) : null}
               {shownSections.map((sec) => (
@@ -1184,13 +1221,11 @@ export function PnlGrid({
       <CardFooter className="justify-start gap-2 max-md:hidden">
         <RotateCcw size={14} className="shrink-0 text-ink-quiet" aria-hidden="true" />
         <span>
-          Hücreyi hesaplanan değere döndürmek için içini silip Enter&apos;a basın. Noktalı çizgili tutar ve ok simgesi (
-          <ArrowUpRight size={13} className="inline align-[-2px]" aria-hidden="true" />) tutarın geldiği sayfayı açar: o ayın faturaları,
-          harcamaları, stok sayımı, satışları (ciro, kartlı satış oranı); personel, sabit giderler. Soldaki simge o ayın hesabını açıklar. Faturadan gelen mal alışlarını değiştirmek için{" "}
+          {soz.altBilgi1}
+          <ArrowUpRight size={13} className="inline align-[-2px]" aria-hidden="true" />{soz.altBilgi2}
           <Link href="/panel/faturalar" className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">
-            Faturalar
-          </Link>{" "}
-          sayfasını kullanın.
+            {soz.faturalar}
+          </Link>{soz.altBilgi3}
         </span>
       </CardFooter>
     </Card>
@@ -1217,10 +1252,11 @@ function LegendItem({ tone, children }: { tone: StripMonth["tone"]; children: st
  * hücrenin solunda (stok sayımı, satışlar: o ayın sayfası). Girilemeyen hücrede tutarın kendisi bağlantıdır
  */
 function SourceLink({ link, label, className }: { link: RowLink; label: string; className?: string }) {
+  const soz = useMetin(gelirGiderTablo);
   return (
     <Link
       href={link.href}
-      aria-label={`${label}: ${link.label} sayfasını aç`}
+      aria-label={soz.kaynakAc(label, link.label)}
       title={`${link.label} ›`}
       className={cn(
         "flex size-6 shrink-0 items-center justify-center rounded-md text-ink-quiet transition-colors hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none pointer-coarse:size-9",
@@ -1249,6 +1285,10 @@ function SectionRows({
   onSave: (month: string, key: string, v: number | null, hadNote?: boolean, kasa?: boolean) => Promise<unknown>;
   onNote: (month: string, i: number, def: PnlRowDef, c: PnlCell, amountText: string) => void;
 }) {
+  const dil = useDil();
+  const soz = useMetin(gelirGiderTablo);
+  const fmt = useFmt();
+  const ayAdi = useAyAdi();
   return (
     <>
       <tr>
@@ -1263,7 +1303,7 @@ function SectionRows({
         const isProfit = def.key === "profit" || def.key === "ratio:profit";
         const tone = (v: number | null) => (v !== null && v < 0 ? "text-bad" : isProfit && v !== null && v > 0 ? "text-good" : null);
         // Her ay aynı kaynak (personel, sabit giderler): satırın adında tek bağlantı
-        const rowSource = rowLinkFor(role, rowLink(def.key, current));
+        const rowSource = rowLinkFor(role, rowLink(def.key, current, {}, dil));
         return (
           <tr key={`${sec.key}-${def.key}`} className={cn(ROW, def.strong && "font-semibold [&>td]:border-line-strong")}>
             <TD sticky className={cn(STICKY, "py-1.5", def.strong ? "text-ink" : "text-ink-soft")}>
@@ -1281,7 +1321,7 @@ function SectionRows({
               // Aylık ciro kasa raporlarından geliyorsa hesaplanan hücre gibi (elle yazılan mavi, boşaltınca kasaya döner)
               const kasa = def.key === "revenue" && c.computed !== null;
               // Bu ayın kaynağı (faturalar, harcamalar, stok sayımı, komisyon, satışlar); faturasız ayda yok
-              const link = rowLinkFor(role, rowLink(def.key, m, { value: c.value, current }));
+              const link = rowLinkFor(role, rowLink(def.key, m, { value: c.value, current }, dil));
               const monthLink = link?.scope === "month" ? link : null;
               // Geçerlilik aralığının dışındaki sabit gider kalemi (bitmiş ya da başlamamış): boş hücreye yeni tutar yazılmaz
               // (sunucu da reddeder: setPnlCell, fixed-expense-rules.ts); önceden yazılmış tutar düzenlenir ve silinir
@@ -1294,16 +1334,16 @@ function SectionRows({
                       computed={c.computed}
                       overridden={c.overridden}
                       kind={kasa ? "auto" : def.kind}
-                      computedLabel={kasa ? KASA_LABEL : undefined}
+                      computedLabel={kasa ? soz.kasadan : undefined}
                       format={def.format}
-                      label={`${def.label} · ${MONTH_NAMES[i]}`}
+                      label={`${def.label} · ${ayAdi(m)}`}
                       col={m}
                       note={c.note}
                       outOfRange={c.outOfRange}
                       info={c.info}
                       warn={c.warn}
                       tag={c.tag}
-                      source={monthLink ? <SourceLink link={monthLink} label={`${def.label} · ${MONTH_NAMES[i]}`} /> : null}
+                      source={monthLink ? <SourceLink link={monthLink} label={`${def.label} · ${ayAdi(m)}`} /> : null}
                       onSave={async (v) => {
                         await onSave(m, def.key, v, !!c.note, kasa);
                       }}
@@ -1315,7 +1355,7 @@ function SectionRows({
                     <Link
                       href={monthLink.href}
                       title={`${monthLink.label} ›`}
-                      aria-label={`${def.label} · ${MONTH_NAMES[i]}: ${fmt(c.value, def.format)}. ${monthLink.label} sayfasını aç`}
+                      aria-label={soz.hucreAc(def.label, ayAdi(m), fmt(c.value, def.format), monthLink.label)}
                       className={cn(
                         "block rounded-md px-2 py-1 whitespace-nowrap tabular underline decoration-line-strong decoration-dotted underline-offset-4 transition-colors hover:bg-surface hover:text-ink hover:decoration-ink-quiet focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
                         def.strong ? "text-ink" : "text-ink-mute",
@@ -1333,7 +1373,7 @@ function SectionRows({
                         tone(c.value),
                         c.value === null && "text-ink-quiet",
                       )}
-                      title={locked ? FIXED_LOCKED_CELL_TEXT : c.info}
+                      title={locked ? gelirGiderKural(dil).kilitliHucre : c.info}
                     >
                       {fmt(c.value, def.format)}
                       {c.tag ? <CellTag tag={c.tag} /> : null}

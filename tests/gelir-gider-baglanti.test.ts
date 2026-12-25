@@ -14,6 +14,7 @@ import { countOpening, countOpeningNote } from "../src/app/panel/sayim/logic";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -72,8 +73,8 @@ test("rowLink: stok sayımı bağlantısı bu aydan sonraki aya gitmez; toplamla
 });
 
 test("rowLink tek kaynak: tablo, telefon görünümü ve Genel bakış aynı yardımcıyı kullanır", () => {
-  const grid = read("src/app/panel/gelir-gider/pnl-grid.tsx");
-  const phone = read("src/app/panel/gelir-gider/month-view.tsx");
+  const grid = turkceKaynak("src/app/panel/gelir-gider/pnl-grid.tsx");
+  const phone = turkceKaynak("src/app/panel/gelir-gider/month-view.tsx");
   const dash = read("src/app/panel/dashboard-breakdowns.ts");
   for (const [name, src] of [
     ["pnl-grid", grid],
@@ -176,6 +177,6 @@ test("E-61: Faturalar'ın 'Ödenmemiş' ipucu Ödemeler'le aynı rakam demez; av
 });
 
 test("E-63: 'Faturası beklenen alımlar' notu KDV dahil olduğunu söyler (tablo KDV hariç)", () => {
-  assert.match(read("src/app/panel/gelir-gider/pnl-grid.tsx"), /Faturası beklenen alımlar \(KDV dahil; bu ayların giderinde yok\)/);
-  assert.match(read("src/app/panel/gelir-gider/month-view.tsx"), /Faturası beklenen alımlar \(KDV dahil\): /);
+  assert.match(turkceKaynak("src/app/panel/gelir-gider/pnl-grid.tsx"), /Faturası beklenen alımlar \(KDV dahil; bu ayların giderinde yok\)/);
+  assert.match(turkceKaynak("src/app/panel/gelir-gider/month-view.tsx"), /Faturası beklenen alımlar \(KDV dahil\): /);
 });

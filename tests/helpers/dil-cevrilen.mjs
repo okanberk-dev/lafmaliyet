@@ -30,6 +30,7 @@ export const CEVRILEN = [
   "src/app/panel/layout.tsx",
   "src/app/panel/personel",
   "src/app/panel/raporlar",
+  "src/app/panel/gelir-gider",
   "src/app/panel/parasut/ingredient-combobox.tsx",
   "src/app/panel/sayim",
   "src/app/panel/onaylar",

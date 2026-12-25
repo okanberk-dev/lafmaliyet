@@ -164,7 +164,7 @@ export function yabanciKarDokumu(model: Pick<Model, "pnlMonth" | "pnlRowDefs" | 
   const satirlar = model
     .pnlRowDefs([month])
     .filter((def) => yabanciGiderSatiriMi(def.key))
-    .map((def) => ({ key: def.key, label: dokumSatirAdi(def, fixedNames, dil), amount: -((pm.cells.get(def.key)?.value as number | null | undefined) ?? 0), href: rowLink(def.key, month)?.href ?? gelirGiderHref(month) }))
+    .map((def) => ({ key: def.key, label: dokumSatirAdi(def, fixedNames, dil), amount: -((pm.cells.get(def.key)?.value as number | null | undefined) ?? 0), href: rowLink(def.key, month, {}, dil)?.href ?? gelirGiderHref(month) }))
     .filter((r) => r.amount !== 0)
     // Önce en büyük gider
     .sort((a, b) => a.amount - b.amount);

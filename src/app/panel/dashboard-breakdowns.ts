@@ -89,13 +89,13 @@ const biggestFirst = (rows: BreakdownRow[]) => [...rows].sort((a, b) => b.amount
 
 /** Gelir-gider satırının adı dökümde: Türkçede tablonun adı; İngilizcede kalıp satırlar katalogdan, yazılan adlar olduğu gibi */
 export function dokumSatirAdi(def: Parameters<typeof pnlRowLabel>[0], fixedNames: ReadonlyMap<string, string>, dil: Dil = "tr"): string {
-  if (dil === "tr") return pnlRowLabel(def, fixedNames);
+  if (dil === "tr") return pnlRowLabel(def, fixedNames, dil);
   const m = genelBakisDokumMetin(dil);
   const ad = m.satirAdi(def.key);
   if (ad) return ad;
   if (def.key.startsWith("stopaj:")) return m.stopajSatiri;
   if (def.key.startsWith("commission:")) return m.komisyonSatiri(def.key.slice("commission:".length));
-  return pnlRowLabel(def, fixedNames);
+  return pnlRowLabel(def, fixedNames, dil);
 }
 
 /** "Kart / POS komisyonu" satırının balonu (kasa kartı olan ay): Türkçesi motorun notu */
@@ -126,7 +126,7 @@ const pnlHref = (month: string) => `/panel/gelir-gider?yil=${month.slice(0, 4)}&
  * komisyon. POS komisyonu ve kaynağı olmayan satırlar Gelir-gider tablosunda (POS komisyonu orada düzeltilir)
  */
 function lineHref(key: string, month: string): string {
-  return (key === "commission:pos" ? null : rowLink(key, month)?.href) ?? pnlHref(month);
+  return (key === "commission:pos" ? null : rowLink(key, month, {}, "tr")?.href) ?? pnlHref(month);
 }
 
 // ---------------------------------------------------------------- Ürün satışları
