@@ -266,6 +266,11 @@ async function ekran(sayfa: Sayfa, ad: string): Promise<void> {
   await sayfa.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true });
 }
 
+/** "Onaylamadan önce bakın" bölümünün işaretsiz kutularını işaretler (docs/MAGAZA-STOK.md) */
+async function bakildi(sayfa: Sayfa): Promise<void> {
+  await sayfa.evaluate(() => document.querySelectorAll<HTMLInputElement>("[data-onay-isareti]:not(:checked)").forEach((x) => x.click()));
+}
+
 /** Bölüm kutusundan çık: okuyucunun tuşları sayım ekranına gitsin */
 async function birak(sayfa: Sayfa): Promise<void> {
   await sayfa.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -531,6 +536,7 @@ async function main() {
     // Onay penceresi: Değiştirme'de sıfırlanacak değeri yok, maliyetsiz 1; Sıfırla'da sıfırlanacakların değeri, maliyetsiz 2
     const pencereDegeri = async (karar: "degistirme" | "sifirla") => {
       await y.sayfa.click(`[data-karar='${karar}']`);
+      await bakildi(y.sayfa);
       await y.sayfa.click("[data-onayla]");
       await y.sayfa.waitForSelector("[data-onay-degeri]");
       const r = await y.sayfa.evaluate(() => ({
@@ -594,8 +600,11 @@ async function main() {
     const kapali = await m.sayfa.evaluate(() => (document.querySelector("[data-onayla]") as HTMLButtonElement | null)?.disabled ?? null);
     denetle(kapali === true, "seçim yapılmadan Onayla kapalı");
     await m.sayfa.click("[data-karar='sifirla']");
+    const noktalar = await m.sayfa.evaluate(() => [...document.querySelectorAll("[data-onay-isareti]")].map((x) => x.getAttribute("data-onay-isareti")));
+    denetle(noktalar.includes("bilinmeyen") && noktalar.includes("sifirla") && (await m.sayfa.evaluate(() => (document.querySelector("[data-onayla]") as HTMLButtonElement).disabled)), `bakılacaklar işaretlenmeden Onayla kapalı (${noktalar.join(", ")})`);
+    await bakildi(m.sayfa);
     const acik = await m.sayfa.evaluate(() => (document.querySelector("[data-onayla]") as HTMLButtonElement | null)?.disabled ?? null);
-    denetle(acik === false, "Sıfırla seçilince Onayla açık");
+    denetle(acik === false, "Sıfırla seçilip bakılacaklar işaretlenince Onayla açık");
     await m.sayfa.click("[data-onayla]");
     await m.sayfa.waitForSelector("[data-onay-penceresi]");
     const pencere = await metinOf(m.sayfa, "dialog[open]");

@@ -24,8 +24,9 @@ import { cihazKimligi, depoAc } from "./sayim-depo";
  * Bitir (KP-48b; docs/MAGAZA-STOK.md › Bitiş ve onay ekranı): sayım ekranında ve Sayımlar listesinde. Pencere okutan cihazları
  * kişi ve cihaz adıyla, son gönderimi ve telefonun bildirdiği bekleyeni gösterir; başka telefonda bekleyen ya da son birkaç
  * dakikada okutma varsa "<kişi> (<cihaz>) hâlâ okutuyor olabilir" der. Uyarır, engellemez. Kasanın stok desteği eksikse onu da
- * söyler. Eylem belgenin sürümüyle gider: belge değiştiyse "Belge değişti, yeniden yükleyin". Beklenen ve fark yok (kör sayım). Bölümlü depo
- * sayımında hiç okutulmayan bölümler yalnız adıyla
+ * söyler. Eylem belgenin sürümüyle gider: belge değiştiyse "Belge değişti, yeniden yükleyin". Sayanda beklenen ve fark yok (kör sayım);
+ * yalnız onaylayana, onayda stoğu azalacak ürünler ve yoldaki belgeler (`onayda`). Bölümlü depo sayımında hiç okutulmayan bölümler
+ * yalnız adıyla
  */
 
 /** Pencerenin cihaz verisi (Bitir ve Tamamla) */

@@ -194,7 +194,7 @@ export async function stokBelgesiniGetir(belgeId: number) {
 
 /**
  * Bitir'in onay penceresi (KP-48b): sayıma okutma gönderen cihazlar, kişi ve cihaz adı, son gönderim, telefonun bildirdiği
- * bekleyen. Sayan da görür: beklenen ve fark yok (kör sayım)
+ * bekleyen. Sayan da görür: beklenen ve fark yok (kör sayım). `onayda` (stoğu azalacak ürünler, yoldaki belgeler) yalnız onaylayana
  */
 export async function stokSayimCihazlari(belgeId: number, subeId: string) {
   return tutucuyla(async () => {

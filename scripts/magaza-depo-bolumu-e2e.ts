@@ -696,6 +696,8 @@ async function main() {
     denetle(await kapali(), "kutu işaretlenmeden Onayla kapalı");
     await ekran(m.s, "onay-1280");
     await m.s.click("[data-bolumler-bos]");
+    // Bölümler dışındaki uyarılar ("Onaylamadan önce bakın") da işaretlenir
+    await m.s.evaluate(() => document.querySelectorAll<HTMLInputElement>("[data-onay-isareti]:not(:checked)").forEach((x) => x.click()));
     denetle(!(await kapali()), "işaretlenince açılır");
     await m.s.click("[data-onayla]");
     await m.s.click("[data-onay-onay]");

@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/form";
-import { bekleyenOkutma, gorunenNoktalar, noktaIsareti, type BitirNoktalari, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
+import { bekleyenOkutma, gerekenIsaretler, gorunenNoktalar, noktaIsareti, type BitirNoktalari, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
 import { cihazEtiketi, type NoktaSuzgeci } from "@/lib/perakende/sayim-onay";
@@ -43,14 +43,16 @@ export function OnayNoktalariBlogu({
   const om = onayMetinleri(dil);
   const n = gorunenNoktalar(noktalar, karar);
   if (!n) return null;
+  /** İşaret isteyen nokta yoksa kart bilgidir: uyarı rengi de simgesi de yok */
+  const uyari = gerekenIsaretler(noktalar, karar).length > 0;
   const kutu = (ad: OnayIsareti, etiket: string) => {
     const isaret = noktaIsareti(n, ad);
     return isaret ? <Checkbox label={etiket} checked={isaretli.includes(isaret)} onChange={(e) => isaretle(isaret, e.target.checked)} className="min-h-11 py-1 font-medium" data-onay-isareti={ad} /> : null;
   };
   return (
-    <section className="flex flex-col gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" aria-labelledby="onay-noktalari-baslik" data-onay-noktalari="">
+    <section className={cn("flex flex-col gap-2 rounded-card px-4 py-3 text-sm text-ink", uyari ? "bg-warn-soft" : "bg-sunken")} aria-labelledby="onay-noktalari-baslik" data-onay-noktalari="">
       <h3 id="onay-noktalari-baslik" className="flex items-start gap-2 text-base font-semibold">
-        <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+        {uyari ? <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" /> : null}
         {m.baslik}
       </h3>
       <ul className="flex flex-col divide-y divide-line-strong">

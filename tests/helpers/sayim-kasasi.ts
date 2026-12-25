@@ -1,5 +1,5 @@
 // Kasanın stok defterinin benzetimi: sayımın sonucunu hesaplar, belgeyi panelin kasaya verdiği biçimden (belgeCikti) uygular.
-// Kullanan: tests/sayim-onay-uyarilari-db.test.ts, scripts/magaza-sayim-uyarilari-e2e.ts. Satışın ve belgenin geçerli olduğu an
+// Kullanan: tests/sayim-onay-uyarilari-db.test.ts. Satışın ve belgenin geçerli olduğu an
 // tutulmaz: beklenen, sonucun hesaplandığı andaki defterdir.
 
 import { eq } from "drizzle-orm";
