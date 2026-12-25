@@ -1,0 +1,4094 @@
+{
+ "kitap": {
+  "durum": 200,
+  "tur": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "ad": "attachment; filename=\"asil-panel-2026-11-nairobi.xlsx\"",
+  "kitap": {
+   "ozellikler": {
+    "creator": "Asil yönetim paneli",
+    "title": "Asil yönetim paneli – Nairobi",
+    "created": "2026-11-25T06:30:00.000Z",
+    "views": [
+     {
+      "x": 0,
+      "y": 0,
+      "width": 20000,
+      "height": 12000,
+      "visibility": "visible",
+      "activeTab": 1,
+      "firstSheet": 0
+     }
+    ]
+   },
+   "sekmeler": [
+    {
+     "ad": "Nasıl Okunur",
+     "satir": 15,
+     "genislikler": [
+      22,
+      100
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Asil yönetim paneli – Nairobi şubesi raporu",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 14
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Dönem",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:2",
+       "Kasım 2026",
+       null,
+       null,
+       null
+      ],
+      [
+       "4:1",
+       "Kapsam",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "4:2",
+       "Nairobi şubesi: yalnız bu şubenin satışı, kasası ve giderleri. Öbür şubeler ve işletme geneli kayıtlar bu dosyada yok.",
+       null,
+       null,
+       null
+      ],
+      [
+       "5:1",
+       "Para birimi",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "5:2",
+       "Tutarlar KES; para dönüşümü yok.",
+       null,
+       null,
+       null
+      ],
+      [
+       "6:1",
+       "Hazırlandı",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "6:2",
+       "25.11.2026 09:30",
+       null,
+       null,
+       null
+      ],
+      [
+       "8:1",
+       "Sayfalar",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "9:1",
+       "Özet",
+       null,
+       null,
+       null
+      ],
+      [
+       "9:2",
+       "Genel bakış'ın rakamları: ciro, KDV hariç ciro, şubenin giderleri ve kayıtlı giderlerle kâr",
+       null,
+       null,
+       null
+      ],
+      [
+       "10:1",
+       "Gelir-Gider 2026",
+       null,
+       null,
+       null
+      ],
+      [
+       "10:2",
+       "Gelir-gider'in yıl tablosu: ay ay ciro, gider ve kâr",
+       null,
+       null,
+       null
+      ],
+      [
+       "11:1",
+       "Satış",
+       null,
+       null,
+       null
+      ],
+      [
+       "11:2",
+       "Satışlar: ayın satış satırları ve kart komisyonu",
+       null,
+       null,
+       null
+      ],
+      [
+       "12:1",
+       "Sabit Giderler",
+       null,
+       null,
+       null
+      ],
+      [
+       "12:2",
+       "Sabit giderler: şubenin kendi kalemleri ve tek seferlik yatırımları",
+       null,
+       null,
+       null
+      ],
+      [
+       "13:1",
+       "Aylık Harcamalar",
+       null,
+       null,
+       null
+      ],
+      [
+       "13:2",
+       "Aylık harcamalar: ayın harcama kayıtları",
+       null,
+       null,
+       null
+      ],
+      [
+       "15:1",
+       "Bu şubede olmayanlar: mal maliyeti, reçete ve ürün kârlılığı, sayım, faturalar ve tedarikçiler, personel ve bordro (ekranlarda da yok).",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    },
+    {
+     "ad": "Özet",
+     "satir": 25,
+     "genislikler": [
+      46,
+      20,
+      60
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Özet · Kasım 2026 · Nairobi",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 14
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Kalem",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:2",
+       "Tutar",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:3",
+       "Açıklama",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "4:1",
+       "POS cirosu (KDV dahil)",
+       null,
+       null,
+       null
+      ],
+      [
+       "4:2",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "5:1",
+       "KDV hariç ciro",
+       null,
+       null,
+       null
+      ],
+      [
+       "5:2",
+       670497.41,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "6:1",
+       "KDV",
+       null,
+       null,
+       null
+      ],
+      [
+       "6:2",
+       107279.59,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "7:1",
+       "Sabit giderler (şubenin)",
+       null,
+       null,
+       null
+      ],
+      [
+       "7:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "7:3",
+       "Açık güne göre",
+       null,
+       null,
+       null
+      ],
+      [
+       "8:1",
+       "Aylık harcamalar",
+       null,
+       null,
+       null
+      ],
+      [
+       "8:2",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "9:1",
+       "Toplam gider",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "9:2",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "10:1",
+       "Kâr / zarar (kayıtlı giderlerle)",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "10:2",
+       -107279.59,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "10:3",
+       "Marj %-16",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "11:1",
+       "Açık gün",
+       null,
+       null,
+       null
+      ],
+      [
+       "11:2",
+       "7 / 30",
+       null,
+       null,
+       null
+      ],
+      [
+       "13:1",
+       "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "14:1",
+       "Tutarlar Kenya şilini ile. Net satış KDV hariçtir: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "16:1",
+       "Hesap",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "17:1",
+       "Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro − kayıtlı giderler = 670.497 KES − 777.777 KES = -107.280 KES",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "18:1",
+       "KDV hariç ciro = 777.777 KES ÷ 1,16 (ayın cirosu tek seferde, ülkenin standart oranı %16) = 670.497 KES; KDV 107.280 KES",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "19:1",
+       "Kayıtlı giderler = şubenin sabit giderleri 0 KES + aylık harcamaları 777.777 KES = 777.777 KES. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer.",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "20:1",
+       "Sabit giderler açık güne göre: 7 / 30 gün",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "22:1",
+       "Kaynak",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "23:1",
+       "Bu ayın açık gün ve cirosu elle girildi (kasa raporlarında 2 gün, 1.555.554 KES)",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "24:1",
+       "Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "25:1",
+       "Tutarlar KES; para dönüşümü yok",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    },
+    {
+     "ad": "Gelir-Gider 2026",
+     "satir": 16,
+     "genislikler": [
+      18,
+      20,
+      20,
+      20,
+      30
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Gelir-Gider 2026 · Nairobi",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 14
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Ay",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:2",
+       "Ciro (KDV dahil)",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:3",
+       "KDV hariç ciro",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:4",
+       "Gider",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:5",
+       "Kâr / zarar (kayıtlı giderlerle)",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "4:1",
+       "Kasım 2026",
+       null,
+       null,
+       null
+      ],
+      [
+       "4:2",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "4:3",
+       670497.41,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "4:4",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "4:5",
+       -107279.59,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "5:1",
+       "TOPLAM",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "5:2",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "5:3",
+       670497.41,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "5:4",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "5:5",
+       -107279.59,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "7:1",
+       "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "8:1",
+       "Tutarlar Kenya şilini ile. KDV hariç ciroda günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. Kart komisyonu Satışlar'da; kâra girmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "10:1",
+       "Hesap",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "11:1",
+       "Her ayın Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, %16) − şubenin sabit giderleri ve aylık harcamaları",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "12:1",
+       "2026: 1 ay (Kasım 2026) → KDV hariç ciro 670.497 KES − gider 777.777 KES = -107.280 KES",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "14:1",
+       "Kaynak",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "15:1",
+       "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "16:1",
+       "Tutarlar KES; para dönüşümü yok",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    },
+    {
+     "ad": "Satış",
+     "satir": 10,
+     "genislikler": [
+      40,
+      12,
+      20,
+      18,
+      40
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Satış · Kasım 2026 · Nairobi",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 14
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "POS adı",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:2",
+       "Adet",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:3",
+       "Ciro (KDV dahil)",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:4",
+       "Kaynak",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:5",
+       "Not",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "4:1",
+       "Nairobi Espresso",
+       null,
+       null,
+       null
+      ],
+      [
+       "4:2",
+       777,
+       "#,##0.###",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "4:3",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "4:4",
+       "Elle",
+       null,
+       null,
+       null
+      ],
+      [
+       "5:1",
+       "TOPLAM",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "5:2",
+       777,
+       "#,##0.###",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "5:3",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "7:1",
+       "Kart komisyonu",
+       null,
+       null,
+       null
+      ],
+      [
+       "7:5",
+       "Kart tutarı kasa raporlarından alınmadı (ciro ya da kartlı oran elle yazıldı ya da rapor yok)",
+       null,
+       null,
+       null
+      ],
+      [
+       "9:1",
+       "Kenya şubesinde satırlar KDV dahil",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "10:1",
+       "Satırlar Kenya şilini ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro satırlarda gösterilmez. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez.",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    },
+    {
+     "ad": "Sabit Giderler",
+     "satir": 12,
+     "genislikler": [
+      34,
+      24,
+      12,
+      18,
+      18,
+      12,
+      12,
+      40
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Sabit Giderler · Kasım 2026 · Nairobi",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 14
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Kalem",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:2",
+       "Bölüm",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:3",
+       "Dönem",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:4",
+       "Girilen tutar",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:5",
+       "Aylık karşılığı",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:6",
+       "Başlangıç",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:7",
+       "Bitiş",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:8",
+       "Not",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "4:1",
+       "TOPLAM",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "4:5",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "6:1",
+       "Tek seferlik yatırımlar (aylık gidere dahil değil)",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "7:1",
+       "Yatırım",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "7:2",
+       "Tutar",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "7:3",
+       "Tarih",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "7:4",
+       "Not",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "8:1",
+       "Nairobi yatırımı",
+       null,
+       null,
+       null
+      ],
+      [
+       "8:2",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "8:3",
+       "2026-11-24T00:00:00.000Z",
+       "dd.mm.yyyy",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "9:1",
+       "TOPLAM",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "9:2",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "11:1",
+       "Kenya şubesinde yalnız şubenin kendi sabit giderleri",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "12:1",
+       "Tutarlar Kenya şilini ile, girildiği gibi. Maaşlar (Türkiye bordrosu), kira stopajı, başabaş ve işletme geneli giderler Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirasıyla tutulduğu için bu şubede gösterilmez. Kirada ev sahibi türü, faturadaki KDV ve ödemeden kesilen stopaj sorulmaz.",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    },
+    {
+     "ad": "Aylık Harcamalar",
+     "satir": 8,
+     "genislikler": [
+      12,
+      28,
+      40,
+      16,
+      18,
+      40
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Aylık Harcamalar · Kasım 2026 · Nairobi",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 14
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Tarih",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:2",
+       "Kategori",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:3",
+       "Açıklama",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:4",
+       "Ödeme şekli",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:5",
+       "Tutar",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:6",
+       "Not",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "4:1",
+       "2026-11-24T00:00:00.000Z",
+       "dd.mm.yyyy",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "4:2",
+       "Nakit malzeme alımı",
+       null,
+       null,
+       null
+      ],
+      [
+       "4:3",
+       "Nairobi gideri",
+       null,
+       null,
+       null
+      ],
+      [
+       "4:5",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "5:1",
+       "TOPLAM",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "5:5",
+       777777,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "7:1",
+       "Kenya şubesinde yalnız şubenin kendi harcamaları",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF64412A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "8:1",
+       "Tutarlar Kenya şilini ile, ödendiği gibi. Faturalar, tedarikçi borçları ve işletme geneli harcamalar Türk lirasıyla tutulduğu için bu şubede gösterilmez.",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "aylik dosya": {
+  "durum": 200,
+  "tur": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "ad": "attachment; filename=\"accounts-2026-11-nairobi.xlsx\"",
+  "kitap": {
+   "ozellikler": {
+    "creator": "Asil yönetim paneli",
+    "title": "",
+    "created": "2026-11-25T06:30:00.000Z"
+   },
+   "sekmeler": [
+    {
+     "ad": "Summary",
+     "satir": 30,
+     "genislikler": [
+      34,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Nairobi · Monthly accounts file · November 2026 · Month not finished",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 16
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "2:1",
+       "Created: 25/11/2026, 09:30 · Currency: KES · Country: Kenya",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Amounts are from the till's end-of-day Z reports, in the branch's currency. These are the panel's records; the official books and tax returns are the accountant's.",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "6:1",
+       "Sales",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 12
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "7:1",
+       "Days with a Z report",
+       null,
+       null,
+       null
+      ],
+      [
+       "7:2",
+       0,
+       null,
+       null,
+       null
+      ],
+      [
+       "7:3",
+       "",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "8:1",
+       "Receipts",
+       null,
+       null,
+       null
+      ],
+      [
+       "8:2",
+       0,
+       null,
+       null,
+       null
+      ],
+      [
+       "8:3",
+       "",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "9:1",
+       "Gross sales (VAT incl.)",
+       null,
+       null,
+       null
+      ],
+      [
+       "9:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "9:3",
+       "Z total: discounts deducted",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "10:1",
+       "Discounts",
+       null,
+       null,
+       null
+      ],
+      [
+       "10:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "10:3",
+       "",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "11:1",
+       "Refunds of earlier sales (VAT incl.)",
+       null,
+       null,
+       null
+      ],
+      [
+       "11:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "11:3",
+       "",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "12:1",
+       "Net sales (VAT incl.)",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "12:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "12:3",
+       "Gross sales − refunds",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "13:1",
+       "1 training day(s) are not in this file: the branch's switch-over day has not been entered.",
+       null,
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "15:1",
+       "Taxable amount and VAT by tax code",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 12
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "16:1",
+       "Tax",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "16:2",
+       "Taxable",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "16:3",
+       "VAT",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "16:4",
+       "Refund taxable",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "16:5",
+       "Refund VAT",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "16:6",
+       "Net taxable",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "16:7",
+       "Net VAT",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "17:1",
+       "VAT B 16%",
+       null,
+       null,
+       null
+      ],
+      [
+       "17:2",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "17:3",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "17:4",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "17:5",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "17:6",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "17:7",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "18:1",
+       "VAT C 0%",
+       null,
+       null,
+       null
+      ],
+      [
+       "18:2",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "18:3",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "18:4",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "18:5",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "18:6",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "18:7",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "19:1",
+       "VAT A exempt",
+       null,
+       null,
+       null
+      ],
+      [
+       "19:2",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "19:3",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "19:4",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "19:5",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "19:6",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "19:7",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "20:1",
+       "TOTAL",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "20:2",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "20:3",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "20:4",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "20:5",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "20:6",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "20:7",
+       0,
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "22:1",
+       "Payment types",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 12
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "23:1",
+       "Payment type",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "23:2",
+       "Sales",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "23:3",
+       "Refunds",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "23:4",
+       "Net",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "24:1",
+       "Cash",
+       null,
+       null,
+       null
+      ],
+      [
+       "24:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "24:3",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "24:4",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "25:1",
+       "Card",
+       null,
+       null,
+       null
+      ],
+      [
+       "25:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "25:3",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "25:4",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "26:1",
+       "Other",
+       null,
+       null,
+       null
+      ],
+      [
+       "26:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "26:3",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "26:4",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "color": {
+         "theme": 1
+        },
+        "family": 2,
+        "scheme": "minor",
+        "size": 11,
+        "name": "Calibri"
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "27:1",
+       "TOTAL",
+       null,
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "27:2",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "27:3",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "27:4",
+       0,
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FFF3ECE6"
+        }
+       }
+      ],
+      [
+       "29:1",
+       "Stock exits",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 12
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "30:1",
+       "Stock tracking is off in this branch: no stock exits.",
+       null,
+       null,
+       null
+      ]
+     ]
+    },
+    {
+     "ad": "Daily sales",
+     "satir": 4,
+     "genislikler": [
+      12,
+      8,
+      10,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      36
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Nairobi · Daily sales · November 2026",
+       "dd/mm/yyyy",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 13
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Date",
+       "dd/mm/yyyy",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:2",
+       "Z no",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:3",
+       "Receipts",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:4",
+       "Gross sales (VAT incl.)",
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:5",
+       "VAT B 16% taxable",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:6",
+       "VAT B 16% VAT",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:7",
+       "VAT C 0% taxable",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:8",
+       "VAT C 0% VAT",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:9",
+       "VAT A exempt taxable",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:10",
+       "VAT A exempt VAT",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:11",
+       "Taxable total",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:12",
+       "VAT total",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:13",
+       "Cash",
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:14",
+       "Card",
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:15",
+       "Other",
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:16",
+       "Note",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "4:1",
+       "1 training day(s) are not in this file: the branch's switch-over day has not been entered.",
+       "dd/mm/yyyy",
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    },
+    {
+     "ad": "Refunds",
+     "satir": 6,
+     "genislikler": [
+      12,
+      11,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14,
+      14
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Nairobi · Refunds · November 2026",
+       "dd/mm/yyyy",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 13
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Refund date",
+       "dd/mm/yyyy",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:2",
+       "Refund documents",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:3",
+       "Refund total (VAT incl.)",
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:4",
+       "Cash",
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:5",
+       "Card",
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:6",
+       "Other",
+       "#,##0 \"KES\";[Red]-#,##0 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:7",
+       "VAT B 16% taxable",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:8",
+       "VAT B 16% VAT",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:9",
+       "VAT C 0% taxable",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:10",
+       "VAT C 0% VAT",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:11",
+       "VAT A exempt taxable",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:12",
+       "VAT A exempt VAT",
+       "#,##0.00 \"KES\";[Red]-#,##0.00 \"KES\"",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "4:1",
+       "No refunds of earlier sales this month.",
+       "dd/mm/yyyy",
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "6:1",
+       "Refunds are on the day and month they were made (the sale's day does not change). They are not in gross sales; net sales = gross sales − refunds, net taxable = taxable − refund taxable.",
+       "dd/mm/yyyy",
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    },
+    {
+     "ad": "Stock exits",
+     "satir": 6,
+     "genislikler": [
+      12,
+      10,
+      22,
+      36,
+      14,
+      16,
+      10,
+      24
+     ],
+     "hucreler": [
+      [
+       "1:1",
+       "Nairobi · Stock exits · November 2026",
+       "dd/mm/yyyy",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FF33211A"
+        },
+        "size": 13
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "3:1",
+       "Date",
+       "dd/mm/yyyy",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:2",
+       "Document no",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:3",
+       "Reason",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:4",
+       "Product",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:5",
+       "SKU",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:6",
+       "Barcode",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:7",
+       "Quantity",
+       "#,##0",
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "3:8",
+       "Status",
+       null,
+       {
+        "bold": true,
+        "color": {
+         "argb": "FFFFFFFF"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+         "argb": "FF33211A"
+        }
+       }
+      ],
+      [
+       "4:1",
+       "Stock tracking is off in this branch: no stock exits.",
+       "dd/mm/yyyy",
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ],
+      [
+       "6:1",
+       "Completed stock exit documents, on the day they were completed; quantities (values are in the till's stock ledger). Training-mode, cancelled and withdrawn documents are not included.",
+       "dd/mm/yyyy",
+       {
+        "color": {
+         "argb": "FF71717A"
+        }
+       },
+       {
+        "type": "pattern",
+        "pattern": "none"
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "aylik dosya, şubesiz": {
+  "durum": 400,
+  "tur": "text/plain; charset=utf-8",
+  "metin": "Aylık muhasebe dosyası tek şube içindir: şubeyi seçin. Birden çok şube ya da Tümü tek dosyada birleşmez (her şubenin para birimi ayrı)."
+ },
+ "aylik dosya, bozuk ay": {
+  "durum": 400,
+  "tur": "text/plain; charset=utf-8",
+  "metin": "Ay YYYY-AA biçiminde olmalı (ör. 2026-11)."
+ },
+ "aylik dosya, tanınmayan şube": {
+  "durum": 404,
+  "tur": "text/plain; charset=utf-8",
+  "metin": "Şube bulunamadı."
+ },
+ "aylik dosya, Türk lirası şubesi": {
+  "durum": 409,
+  "tur": "text/plain; charset=utf-8",
+  "metin": "Tuzla Türk lirasıyla çalışıyor: aylık muhasebe dosyası para birimi Türk lirası olmayan şube içindir. Bu şubenin dosyası Ayarlar › Muhasebe paketi'nde."
+ },
+ "paket": {
+  "durum": 409,
+  "tur": "text/plain; charset=utf-8",
+  "metin": "Nairobi başka para birimiyle (KES) çalışıyor; muhasebe paketi henüz bu para biriminde verilmiyor."
+ },
+ "kitap, tanınmayan para birimi": {
+  "durum": 409,
+  "tur": "text/plain; charset=utf-8",
+  "metin": "Nairobi şubesinin para birimi (XYZ) tanınmıyor; dışa aktarım dosyası hazırlanamadı."
+ },
+ "aylik dosya, tanınmayan para birimi": {
+  "durum": 409,
+  "tur": "text/plain; charset=utf-8",
+  "metin": "Nairobi şubesinin para birimi (XYZ) panelde tanınmıyor: dosya verilemez."
+ }
+}

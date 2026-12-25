@@ -1,0 +1,149 @@
+// Mağaza ekranlarında ve indirilen kitapta kalan Türkçe sözler kişinin dilinde (docs/DIL.md). Altınlar
+// (tests/fixtures/para-altin/dil-magaza/) değişiklikten ÖNCEKİ kodla yazıldı ve yeniden üretilmez: Türkçe kitap, asistanın ve
+// MCP'nin özetleri, WhatsApp ve e-posta metinleri bayt bayt aynı kalır.
+//
+// Çalıştırma: npx tsx --test tests/dil-magaza-kalan.test.ts
+
+import { test } from "node:test";
+
+import { buildYabanciWorkbook, type YabanciKitapGirdisi } from "../src/app/api/export/yabanci-kitap";
+import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
+import { asilposOpeningNote, autoNote } from "../src/lib/asilpos/gun-sonu";
+import { cashEmailSections, whatsappText, type CashReportFields } from "../src/lib/cash-report";
+import { CIKTI_PARA_SINIFI, paraKapaliMetni, type CiktiAdi } from "../src/lib/cikti-para";
+import type { Dil } from "../src/lib/dil";
+import { ortakBicim } from "../src/lib/dil/ortak-bicim";
+import { yabanciAySummary, yabanciYilSummary } from "../src/lib/mcp/answers/yabanci-ay";
+import { kdvHaricNotu, yabanciKayitNotu } from "../src/lib/yabanci-rapor";
+
+import { AY, BOS_AY, EKIM, kenyaModeli, SATIRLAR, tamDokum, type KenyaSecenek } from "./helpers/kenya-kitap";
+import { altin } from "./helpers/para-altin";
+
+const KES = ortakBicim("tr").paraBicimi("KES");
+const CTX = { base: "https://panel.test" };
+const YER = "Kenya şubesinde";
+
+// ---------------------------------------------------------------- Türkçesi değişmez (altınlar)
+
+/** Özetlerin sınandığı durumlar: iadeli, oransız, cirosuz giderli, elle yazılmış, boş ay */
+const DURUMLAR: Record<string, { secenek: KenyaSecenek; ay: string; brut?: boolean }> = {
+  dokumlu: { secenek: {}, ay: AY },
+  iadeli: { secenek: { iadeli: true }, ay: AY, brut: true },
+  oransiz: { secenek: { oran: null }, ay: AY },
+  cirosuz: { secenek: { ekimHarcamasi: true }, ay: EKIM, brut: true },
+  gunsuz: { secenek: { gunsuz: true }, ay: AY },
+  elle: { secenek: { elle: true }, ay: AY },
+  bos: { secenek: { bos: true }, ay: BOS_AY },
+};
+
+/** Kitabın girdisi (src/app/api/export/route.ts'in kurduğu gibi) */
+function girdi(ad: string, ek: Partial<YabanciKitapGirdisi> = {}): YabanciKitapGirdisi {
+  const { secenek, ay, brut = false } = DURUMLAR[ad];
+  const model = kenyaModeli(secenek);
+  return {
+    sube: "Nairobi",
+    para: KES,
+    ay,
+    ozet: yabanciAySummary(model, ay, { base: "" }, KES, YER, brut),
+    yil: yabanciYilSummary(model, 2026, { base: "" }, KES, YER, brut),
+    satis: {
+      satirlar: SATIRLAR.satirlar,
+      komisyon: ad === "dokumlu" ? { tutar: 35.5, kart: 1_750, oran: 0.0225 } : ad === "iadeli" ? { tutar: 35, kart: 1_750, oran: null } : null,
+      not: kdvHaricNotu("satislar", YER, "KES", secenek.oran === undefined ? 0.16 : secenek.oran, false, brut && "ekranda"),
+    },
+    sabit: {
+      kalemler: [
+        { ad: "Shop rent", bolum: "Kira", donem: "Aylık", tutar: 30_000, aylik: 30_000, baslangic: "2026-01", bitis: null, not: null },
+        { ad: "Güvenlik", bolum: "İşletme genel giderleri", donem: "Haftalık", tutar: 1_000, aylik: 4_333.333, baslangic: null, bitis: "2026-12", not: "sözleşmeli" },
+      ],
+      yatirimlar: SATIRLAR.yatirimlar,
+      not: yabanciKayitNotu("giderler", YER, "KES"),
+    },
+    harcamalar: {
+      satirlar: [
+        { tarih: `${ay}-03`, kategori: "Cleaning", aciklama: "bleach", odeme: "Nakit", tutar: 1_200, not: null },
+        { tarih: `${ay}-04`, kategori: "Kırtasiye", aciklama: null, odeme: null, tutar: 800.5, not: "fiş" },
+      ],
+      not: yabanciKayitNotu("harcamalar", YER, "KES"),
+    },
+    now: new Date("2026-12-16T09:00:00.000Z"),
+    ...ek,
+  };
+}
+
+test("altın: asistanın ve MCP'nin ay ve yıl özetleri değişmedi", () => {
+  const dokum = Object.fromEntries(
+    Object.entries(DURUMLAR).map(([ad, { secenek, ay, brut }]) => {
+      const model = kenyaModeli(secenek);
+      return [ad, { ay: yabanciAySummary(model, ay, CTX, KES, YER, brut), yil: yabanciYilSummary(model, 2026, CTX, KES, YER, brut) }];
+    }),
+  );
+  altin("dil-magaza/ozetler", dokum);
+});
+
+test("altın: yabancı şubenin Türkçe kitabı hücre hücre, biçimleri ve genişlikleriyle değişmedi", () => {
+  const dokum: Record<string, unknown> = Object.fromEntries(Object.keys(DURUMLAR).map((ad) => [ad, tamDokum(buildYabanciWorkbook(girdi(ad)))]));
+  dokum.asil = tamDokum(buildYabanciWorkbook(girdi("iadeli", { marka: "asil" })));
+  altin("dil-magaza/kitap", dokum);
+});
+
+test("altın: Satışlar'ın yabancı notu ve kapalı çıktı metinleri değişmedi", () => {
+  const notlar = [0.16, 0.165, null].flatMap((oran) => ([false, true, "ekranda"] as const).map((brut) => [String(oran), String(brut), kdvHaricNotu("satislar", YER, "KES", oran, false, brut)]));
+  const kapali = Object.fromEntries((Object.keys(CIKTI_PARA_SINIFI) as CiktiAdi[]).map((k) => [k, paraKapaliMetni(k, { name: "Nairobi", currency: "KES" })]));
+  altin("dil-magaza/notlar", { notlar, kapali, bilinmeyen: paraKapaliMetni("dosya:/api/export", { name: "Nairobi", currency: undefined }) });
+});
+
+/** Kasanın açılış düzeltmesi cümlesi: liranın yazımı ("₺1.500,00"), başka para biriminin yazımı ("KES 1,500") */
+const DUZELTME = { TRY: "Açılış ₺1.500,00 yazılmıştı, ₺150,50 olarak düzeltildi", KES: "Açılış KES\u00a01,500 yazılmıştı, KES\u00a0150 olarak düzeltildi" } as const;
+type Birim = keyof typeof DUZELTME;
+
+const notu = (birim: Birim) =>
+  autoNote({
+    gaps: [],
+    carry: null,
+    opening: asilposOpeningNote({ expectedOpening: 1_199, openingDiff: 35, openingReason: "loose change", openingCorrection: DUZELTME[birim] }, false, ortakBicim("tr").paraBicimi(birim)),
+    closeNote: "sakin geçti",
+  });
+
+const rapor = (birim: Birim): CashReportFields & { cashDiff: number; handedToName: string | null } => ({
+  date: "2026-11-27",
+  zNo: "42",
+  receipts: 57,
+  zTotal: 9_870,
+  cash: 6_010,
+  card: 3_860,
+  mealCard: 0,
+  online: 0,
+  other: 0,
+  openingCash: 1_234,
+  cashIn: 55,
+  cashOut: 0,
+  cashOutNote: null,
+  countedCash: 5_678,
+  handedOver: 4_321,
+  handedToName: "Ali",
+  bankPos: null,
+  offRevenue: null,
+  discounts: null,
+  note: notu(birim),
+  cashDiff: 0,
+});
+
+const gunu = (birim: Birim) => ({
+  z: { zTotal: 9_870, expectedOpening: 1_199, openingDiff: 35, openingReason: "loose change", openingCorrection: DUZELTME[birim] },
+});
+
+test("altın: açılışı düzeltilmiş günün WhatsApp, e-posta ve Türkçe ekran metinleri değişmedi", () => {
+  const dokum: Record<string, unknown> = {};
+  for (const birim of ["TRY", "KES"] as const) {
+    const para = ortakBicim("tr").paraBicimi(birim);
+    const meta = { by: "Ali", para };
+    for (const dil of ["tr", "en"] as const satisfies readonly Dil[]) {
+      dokum[`${birim} ${dil} whatsapp`] = whatsappText(rapor(birim), meta, { dil });
+      dokum[`${birim} ${dil} kör whatsapp`] = whatsappText(rapor(birim), meta, { blind: true, dil });
+      dokum[`${birim} ${dil} e-posta`] = cashEmailSections(rapor(birim), meta, dil);
+      dokum[`${birim} ${dil} gün ayrıntısı`] = asilposDayDetail(gunu(birim) as never, ortakBicim(dil).paraBicimi(birim), dil);
+    }
+  }
+  altin("dil-magaza/acilis-duzeltmesi", dokum);
+});
