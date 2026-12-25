@@ -33,34 +33,42 @@ export function satirdakiFark(belge: SatirBelgesi, x: Satir): number | null {
 
 /**
  * Beklenen miktarı sıfırın altındaki sayılmayan satırın notu:
- * - `simdi`: sayılmadan satılmış, stok hâlâ eksi görünüyor (ya da bugünkü stok bilinmiyor);
+ * - `simdi`: sayılmadan satılmış, stok eksi görünüyor: belge incelemede ya da kapanmış ve bugünkü stok hâlâ eksi;
  * - `deneme`: belge denemede girilmiş, deneme bitmiş; eksi deneme döneminden. `stok` panelin sakladığı bugünkü stok, bilinmiyorsa null;
- * - `duzeldi`: belge kapanmış, bugünkü stok artık eksi değil
+ * - `duzeldi`: belge kapanmış, bugünkü stok artık eksi değil ya da bilinmiyor (null): cümle geçmiş zamanla
  */
-export type EksiNotu = { tur: "simdi" } | { tur: "deneme"; stok: number | null } | { tur: "duzeldi"; stok: number };
+export type EksiNotu = { tur: "simdi" } | { tur: "deneme" | "duzeldi"; stok: number | null };
 
 /** `stok`: ürünün bu yerdeki bugünkü stoğu; panelde saklı değilse null. Not gerekmiyorsa null */
 export function eksiNotu(belge: SatirBelgesi & { gercekOldu: boolean }, x: Satir, stok: number | null): EksiNotu | null {
   if (!x.sayilmadi || (x.beklenen ?? 0) >= 0 || sifirlandi(belge, x)) return null;
   if (belge.gercekOldu) return { tur: "deneme", stok };
-  return belge.durum !== "incelemede" && stok !== null && stok >= 0 ? { tur: "duzeldi", stok } : { tur: "simdi" };
+  return belge.durum === "incelemede" || (stok !== null && stok < 0) ? { tur: "simdi" } : { tur: "duzeldi", stok };
 }
 
 // ---------------------------------------------------------------- Başka sayımda okutulmuş
 
 /** Satırda en çok bu kadar başka sayım yazılır (yenisi önce) */
 export const BASKA_SAYIM_EN_COK = 2;
-/** Yerin başka sayımlarından yalnız son bu kadarına bakılır: sorgu mağazanın geçmişiyle büyümez */
+/** Yerin (ve satırın notunda öbür yerlerin toplamının) yalnız son bu kadar sayımına bakılır: sorgu mağazanın geçmişiyle büyümez */
 export const SAYIM_PENCERESI = 20;
 
 /** Okutmaları stoğa girmeden kapanan sayım */
 export const stogaGirmedi = (durum: string): boolean => durum === "iptal" || durum === "geri_cekildi";
+
+/**
+ * Tanınmadan okutulmuş kod bugünkü ürününden sayılır mı. Onaylanan sayımda kalan kod ürüne bağlanmaz, adedi stoğa girmez: o sayım
+ * ürünü saymış olmaz. Açık sayımın kodu bağlanabilir; iptal edilenin ve geri çekilenin okutması zaten stoğa girmemiştir
+ */
+export const kodSonradanTaninir = (durum: BelgeDurumu): boolean => durum !== "onaylandi" && durum !== "uygulandi";
 
 /** Ürünün okutulduğu başka sayım: iptal edilmiş, geri çekilmiş, süren ya da sayılmış (bitmiş, onaylı, uygulanmış) */
 export interface BaskaSayim {
   id: number;
   tur: "iptal" | "geri_cekildi" | "suruyor" | "sayildi";
   adet: number;
+  /** Yalnız sayım bu belgeninkinden başka bir yerdeyse: deponun adı, Mağaza'da null */
+  yer?: string | null;
 }
 
 export function baskaSayimTuru(durum: BelgeDurumu): BaskaSayim["tur"] {
@@ -68,12 +76,12 @@ export function baskaSayimTuru(durum: BelgeDurumu): BaskaSayim["tur"] {
 }
 
 /** Ürün başına net okutmadan satıra yazılacaklar: adedi artı olan sayımlar, yenisi önce, en çok `BASKA_SAYIM_EN_COK` */
-export function baskaSayimlar(okutmalar: readonly { belgeId: number; durum: BelgeDurumu; urunId: number; adet: number }[]): Map<number, BaskaSayim[]> {
+export function baskaSayimlar(okutmalar: readonly { belgeId: number; durum: BelgeDurumu; urunId: number; adet: number; yer?: string | null }[]): Map<number, BaskaSayim[]> {
   const net = new Map<number, Map<number, BaskaSayim>>();
   for (const o of okutmalar) {
     const m = net.get(o.urunId) ?? new Map<number, BaskaSayim>();
     net.set(o.urunId, m);
-    m.set(o.belgeId, { id: o.belgeId, tur: baskaSayimTuru(o.durum), adet: (m.get(o.belgeId)?.adet ?? 0) + o.adet });
+    m.set(o.belgeId, { id: o.belgeId, tur: baskaSayimTuru(o.durum), adet: (m.get(o.belgeId)?.adet ?? 0) + o.adet, ...(o.yer === undefined ? {} : { yer: o.yer }) });
   }
   const out = new Map<number, BaskaSayim[]>();
   for (const [urunId, m] of net) {
@@ -101,7 +109,7 @@ export interface OkutmaOzeti {
 
 // ---------------------------------------------------------------- Unutulan okutma
 
-/** Yalnız iptal edilen (ya da geri çekilen) sayımda okutulup sonra hiç sayılmayan ürünler */
+/** İptal edilen (ya da geri çekilen) sayımda okutulup sonra hiç sayılmayan ürünler */
 export interface UnutulanOkutma {
   urun: number;
   adet: number;
@@ -113,14 +121,14 @@ export interface UnutulanOkutma {
   kaynaklar: { id: number; geriCekildi: boolean }[];
 }
 
-/** Listede en çok bu kadar ürün yazılır; kalanı sayısıyla */
-export const UNUTULAN_SATIR_EN_COK = 200;
+/** Listede en çok bu kadar ürün yazılır (sayfanın boyu için); kalanı sayısıyla */
+export const UNUTULAN_SATIR_EN_COK = 2000;
 
 /**
- * Unutulan okutma aranırken bakılacak sayımlar (`sayimlar`: yerin son sayımları, yenisi önce). `kaynak`: okutmaları stoğa girmeyen
+ * Unutulan okutma aranırken bakılacak sayımlar (`sayimlar`: yerin sayımları, yenisi önce). `kaynak`: okutmaları stoğa girmeyen
  * sayımlar; iptal edilen ya da geri çekilen sayımın kendi sayfasında yalnız o, incelemedeki tam sayımda ondan önce kapananların
  * hepsi. `sayan`: kaynaklardan sonra açılıp kapanmamış ya da uygulanmış sayımlar; ürün bunlardan birinde okutulduysa unutulmamıştır.
- * Öbür belgelerde ve pencerenin dışında kalan sayımda null
+ * Öbür belgelerde ve kaynak yokken null
  */
 export function unutulanAramasi(belge: { id: number; durum: BelgeDurumu; tam: boolean }, sayimlar: readonly { id: number; durum: BelgeDurumu }[]): { kaynak: number[]; sayan: number[] } | null {
   const kendi = stogaGirmedi(belge.durum);

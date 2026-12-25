@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ChevronDown } from "lucide-react";
 import Link from "next/link";
 
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
@@ -9,13 +9,14 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import type { UnutulanOkutma } from "@/lib/perakende/sayilmayan-satir";
 
 /**
- * Yalnız iptal edilen ya da geri çekilen sayımda okutulmuş ürünler (docs/MAGAZA-STOK.md › Unutulan okutma): o sayımın sayfasında
+ * İptal edilen ya da geri çekilen sayımda okutulup sonra sayılmayan ürünler (docs/MAGAZA-STOK.md › Unutulan okutma): o sayımın sayfasında
  * (`burada`) ve sonraki tam sayımın onay kartında. Yalnız bilgi: onayı durdurmaz, karar önermez
  */
 export function UnutulanOkutmalar({ veri, dil, burada = false }: { veri: UnutulanOkutma; dil: SubeDili; burada?: boolean }) {
   const m = sayilmayanSatirMetni(dil).unutulan;
   const geriCekilen = veri.kaynaklar.some((x) => x.geriCekildi);
   const urun = burada ? m.burada.urun(veri.urun, veri.adet) : m.onayda.urun(veri.urun, veri.adet, geriCekilen);
+  const barkod = burada ? m.burada.barkod(veri.bilinmeyen) : m.onayda.barkod(veri.bilinmeyen, geriCekilen);
   const yalnizBarkod = burada ? m.burada.yalnizBarkod(veri.bilinmeyen) : m.onayda.yalnizBarkod(veri.bilinmeyen, geriCekilen);
   const fazla = veri.urun - veri.satirlar.length;
   return (
@@ -24,21 +25,28 @@ export function UnutulanOkutmalar({ veri, dil, burada = false }: { veri: Unutula
         <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
         {m.baslik}
       </h3>
-      <p>{veri.urun ? [urun, veri.bilinmeyen ? m.barkod(veri.bilinmeyen) : null].filter(Boolean).join(" ") : yalnizBarkod}</p>
+      <p>{veri.urun ? [urun, veri.bilinmeyen ? barkod : null].filter(Boolean).join(" ") : yalnizBarkod}</p>
       {veri.urun ? (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-2">{m.goster}</summary>
-          <ul className="divide-y divide-line">
-            {veri.satirlar.map((x) => (
-              <li key={x.urunId} className="flex items-start gap-3 py-2" data-unutulan-urun={x.urunId}>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <span className="block font-medium">{x.ad}</span>
-                  <span className="block text-xs text-ink-soft">{[x.nitelik, x.barkod].filter(Boolean).join(" · ")}</span>
-                </span>
-                <span className="shrink-0 font-semibold tabular-nums">{sayiYaz(x.adet, dil)}</span>
-              </li>
-            ))}
-          </ul>
+        <details className="group/unutulan">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium underline underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50">
+            <span className="group-open/unutulan:hidden">{m.goster}</span>
+            <span className="hidden group-open/unutulan:inline">{m.gizle}</span>
+            <ChevronDown size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform group-open/unutulan:rotate-180" />
+          </summary>
+          {/* Uzun liste kendi içinde kayar: karar ve Onayla aşağı itilmez */}
+          <div className="max-h-[50vh] overflow-y-auto overscroll-contain rounded-card bg-surface px-3 outline-none focus-visible:ring-2 focus-visible:ring-accent/50" tabIndex={0} role="region" aria-label={m.baslik}>
+            <ul className="divide-y divide-line">
+              {veri.satirlar.map((x) => (
+                <li key={x.urunId} className="flex items-start gap-3 py-2" data-unutulan-urun={x.urunId}>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span className="block font-medium">{x.ad}</span>
+                    <span className="block text-xs text-ink-soft">{[x.nitelik, x.barkod].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{sayiYaz(x.adet, dil)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
           {fazla > 0 ? <p className="py-2">{m.fazla(fazla)}</p> : null}
         </details>
       ) : null}

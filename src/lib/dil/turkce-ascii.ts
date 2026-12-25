@@ -242,8 +242,9 @@ yerin yerinde yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki 
 yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden yetkisiz yetkiye yetkiyi
 yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa yoktu yoktur yol yola
 yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman
-zamana zamdan zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi zayisine zayiyi
-zayiyse zeminli zeynep zil zilde zili zinciri zincirinin ziyaret ziyarette zorunlu zorunludur zorunluyken
+zamana zamandan zamdan zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi zayisine
+zayiyi zayiyse zeminli zeynep zil zilde zili zinciri zincirinin ziyaret ziyarette zorunlu zorunludur
+zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),

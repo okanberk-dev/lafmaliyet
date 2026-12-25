@@ -14,6 +14,7 @@ const stokYaz = (n: number, dil: "tr" | "en") => (n < 0 ? `−${sayiYaz(-n, dil)
 const parca = (n: number) => `${sayiYaz(n, "en")} ${n === 1 ? "pc" : "pcs"}`;
 const urunler = (n: number) => `${sayiYaz(n, "en")} ${n === 1 ? "product" : "products"}`;
 const barkodlar = (n: number) => `${sayiYaz(n, "en")} unknown ${n === 1 ? "barcode" : "barcodes"}`;
+const sayilmadi = (n: number) => `${n === 1 ? "has" : "have"} not been counted since`;
 
 export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
   tr: {
@@ -23,7 +24,7 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
       duzeldi: "Bu sayımda stok sıfırın altındaydı.",
       stok: (n: number) => `Şu anki stok: ${stokYaz(n, "tr")}`,
     },
-    /** `sayim`: "Sayım #2" */
+    /** `sayim`: "Sayım #2", başka yerdeyse "Sayım #2 (Arka depo)" */
     baska: {
       iptal: (sayim: string, n: number) => `${sayim}: ${sayiYaz(n, "tr")} adet okutuldu. O sayım iptal edildi, stoğa girmedi.`,
       geri_cekildi: (sayim: string, n: number) => `${sayim}: ${sayiYaz(n, "tr")} adet okutuldu. O sayım geri çekildi, stoğa girmedi.`,
@@ -40,15 +41,17 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
     unutulan: {
       baslik: "Okutuldu ama stoğa girmedi",
       burada: {
-        urun: (n: number, adet: number) => `${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) yalnız bu sayımda okutuldu, stoğa girmedi. Yeni bir sayımda okutulması gerekir.`,
-        yalnizBarkod: (n: number) => `${sayiYaz(n, "tr")} bilinmeyen barkod yalnız bu sayımda okutuldu.`,
+        urun: (n: number, adet: number) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) stoğa girmedi ve o zamandan beri sayılmadı. Yeni bir sayımda okutulması gerekir.`,
+        barkod: (n: number) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod da o zamandan beri sayılmadı.`,
+        yalnizBarkod: (n: number) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod o zamandan beri sayılmadı.`,
       },
       onayda: {
-        urun: (n: number, adet: number, geriCekilen: boolean) => `${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) yalnız ${geriCekilen ? "iptal edilen ya da geri çekilen" : "iptal edilen"} bir sayımda okutuldu, stoğa girmedi. Bu sayımda da okutulmadı.`,
-        yalnizBarkod: (n: number, geriCekilen: boolean) => `${sayiYaz(n, "tr")} bilinmeyen barkod yalnız ${geriCekilen ? "iptal edilen ya da geri çekilen" : "iptal edilen"} bir sayımda okutuldu.`,
+        urun: (n: number, adet: number, geriCekilen: boolean) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) stoğa girmedi ve o zamandan beri sayılmadı. Bu sayımda da okutulmadı. Eklemek için saymaya devam edin ya da yeni bir sayımda okutun.`,
+        barkod: (n: number, geriCekilen: boolean) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod da o zamandan beri sayılmadı.`,
+        yalnizBarkod: (n: number, geriCekilen: boolean) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod o zamandan beri sayılmadı.`,
       },
-      barkod: (n: number) => `${sayiYaz(n, "tr")} bilinmeyen barkod da yalnız orada okutuldu.`,
       goster: "Ürünleri göster",
+      gizle: "Ürünleri gizle",
       fazla: (n: number) => `ve ${sayiYaz(n, "tr")} ürün daha`,
     },
   },
@@ -73,15 +76,17 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
     unutulan: {
       baslik: "Scanned but not in the stock",
       burada: {
-        urun: (n, adet) => `${urunler(n)} (${parca(adet)}) ${n === 1 ? "was" : "were"} scanned only in this count and did not go into the stock. Scan ${n === 1 ? "it" : "them"} in a new count.`,
-        yalnizBarkod: (n) => `${barkodlar(n)} ${n === 1 ? "was" : "were"} scanned only in this count.`,
+        urun: (n, adet) => `${urunler(n)} (${parca(adet)}) scanned in this count did not go into the stock and ${sayilmadi(n)}. Scan ${n === 1 ? "it" : "them"} in a new count.`,
+        barkod: (n) => `${barkodlar(n)} scanned in this count ${sayilmadi(n)} either.`,
+        yalnizBarkod: (n) => `${barkodlar(n)} scanned in this count ${sayilmadi(n)}.`,
       },
       onayda: {
-        urun: (n, adet, geriCekilen) => `${urunler(n)} (${parca(adet)}) ${n === 1 ? "was" : "were"} scanned only in a cancelled ${geriCekilen ? "or withdrawn " : ""}count and did not go into the stock. ${n === 1 ? "It was" : "They were"} not scanned in this count either.`,
-        yalnizBarkod: (n, geriCekilen) => `${barkodlar(n)} ${n === 1 ? "was" : "were"} scanned only in a cancelled ${geriCekilen ? "or withdrawn " : ""}count.`,
+        urun: (n, adet, geriCekilen) => `${urunler(n)} (${parca(adet)}) scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count did not go into the stock and ${sayilmadi(n)}. ${n === 1 ? "It was" : "They were"} not scanned in this count either. To add ${n === 1 ? "it" : "them"}, reopen this count or scan ${n === 1 ? "it" : "them"} in a new one.`,
+        barkod: (n, geriCekilen) => `${barkodlar(n)} scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count ${sayilmadi(n)} either.`,
+        yalnizBarkod: (n, geriCekilen) => `${barkodlar(n)} scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count ${sayilmadi(n)}.`,
       },
-      barkod: (n) => `${barkodlar(n)} ${n === 1 ? "was" : "were"} scanned only there too.`,
       goster: "Show the products",
+      gizle: "Hide the products",
       fazla: (n) => `and ${sayiYaz(n, "en")} more ${n === 1 ? "product" : "products"}`,
     },
   },

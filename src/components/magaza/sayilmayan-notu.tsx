@@ -11,6 +11,7 @@ import type { SatirNotu } from "@/lib/perakende/sayilmayan-satir";
 export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: SubeDili }) {
   if (!not) return null;
   const m = sayilmayanSatirMetni(dil).baska;
+  const sm = sayimMetinleri(dil);
   return (
     <>
       {not.eksi ? <Eksi not={not.eksi} dil={dil} /> : null}
@@ -21,7 +22,7 @@ export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: 
           className="flex min-h-11 items-center self-start text-xs text-accent-ink underline underline-offset-2 [overflow-wrap:anywhere]"
           data-baska-sayim={x.id}
         >
-          {m[x.tur](sayimMetinleri(dil).belgeAdi(x.id), x.adet)}
+          {m[x.tur](x.yer === undefined ? sm.belgeAdi(x.id) : `${sm.belgeAdi(x.id)} (${x.yer ?? sm.magaza})`, x.adet)}
         </Link>
       ))}
     </>

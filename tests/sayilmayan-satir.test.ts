@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { baskaSayimlar, eksiNotu, satirdakiFark, unutulanAramasi } from "../src/lib/perakende/sayilmayan-satir";
+import { baskaSayimlar, eksiNotu, kodSonradanTaninir, satirdakiFark, unutulanAramasi } from "../src/lib/perakende/sayilmayan-satir";
 import { sayilmayanSatirMetni } from "../src/lib/perakende/sayilmayan-satir-metin";
 import type { FarkListesi as Liste, FarkSatiri } from "../src/server/perakende/stok-belgesi";
 
@@ -65,7 +65,7 @@ test("çizim: karar beklerken ve Değiştirme'de fark '—'; Sıfırla ile onayl
 test("sıfırın altı: denemesi biten belgede deneme dönemi ve bugünkü stok, incelemede sayılması söylenir; stok bilinmiyorsa uydurulmaz", () => {
   const n = (durum: string, sayilmayanlar: string | null, gercekOldu: boolean, stok: number | null, ek: Partial<FarkSatiri> = {}) => eksiNotu({ durum, sayilmayanlar, gercekOldu }, satir(ek), stok);
   assert.deepEqual(n("incelemede", null, false, 4), { tur: "simdi" });
-  assert.deepEqual(n("uygulandi", "degistirme", false, null), { tur: "simdi" });
+  for (const d of ["onaylandi", "uygulandi", "geri_cekildi", "iptal"]) assert.deepEqual(n(d, "degistirme", false, null), { tur: "duzeldi", stok: null }, `kapanmış belgede bilinmeyen stok şimdiki zamanla yazılmaz, ${d}`);
   assert.deepEqual(n("uygulandi", "degistirme", false, -1), { tur: "simdi" });
   assert.deepEqual(n("uygulandi", "degistirme", false, 3), { tur: "duzeldi", stok: 3 });
   assert.deepEqual(n("uygulandi", "degistirme", true, 0), { tur: "deneme", stok: 0 });
@@ -84,6 +84,8 @@ test("sıfırın altı, çizim: cümle ürünün altında, kartta ve tabloda; st
   assert.deepEqual(eksi("en", { tur: "deneme", stok: null }), iki("The minus is from the trial period."));
   assert.deepEqual(eksi("tr", { tur: "deneme", stok: -2 }), iki("Eksi, deneme döneminden kaldı. Şu anki stok: −2"));
   assert.deepEqual(eksi("tr", { tur: "duzeldi", stok: 1200 }), iki("Bu sayımda stok sıfırın altındaydı. Şu anki stok: 1.200"));
+  assert.deepEqual(eksi("tr", { tur: "duzeldi", stok: null }), iki("Bu sayımda stok sıfırın altındaydı."));
+  assert.deepEqual(eksi("en", { tur: "duzeldi", stok: null }), iki("Stock was below zero at this count."));
   assert.deepEqual(eksi("en", null), []);
   for (const dil of ["tr", "en"] as const) assert.doesNotMatch(JSON.stringify(Object.values(sayilmayanSatirMetni(dil).eksi)), /Sıfırla|Set to zero/);
 });
@@ -110,6 +112,19 @@ test("başka sayımda okutulmuş, çizim: cümle o sayıma bağlantı, dokunma a
   assert.deepEqual(oku("en", [{ id: 4, tur: "sayildi", adet: 1 }, { id: 3, tur: "geri_cekildi", adet: 30 }]).slice(0, 2).map((x) => x[1]), ["Counted in Count #4: 1 pc.", "Scanned in Count #3: 30 pcs. That count was withdrawn, so it is not in the stock."]);
 });
 
+test("başka sayımda okutulmuş, çizim: sayım başka yerdeyse yerin adı da yazılır", () => {
+  const oku = (dil: "tr" | "en", yer: string | null) => /data-baska-sayim="11"[^>]*>([^<]*)</.exec(ciz(liste({}, [satir()]), dil, { notlar: new Map([[1, { eksi: null, baska: [{ id: 11, tur: "sayildi" as const, adet: 30, yer }] }]]) }))![1];
+  assert.equal(oku("en", "Back room"), "Counted in Count #11 (Back room): 30 pcs.");
+  assert.equal(oku("tr", "Arka depo"), "Sayım #11 (Arka depo): 30 adet sayıldı.");
+  assert.equal(oku("en", null), "Counted in Count #11 (Shop floor): 30 pcs.");
+  assert.equal(oku("tr", null), "Sayım #11 (Mağaza): 30 adet sayıldı.");
+});
+
+test("tanınmadan okutulan kod: onaylanmış ya da uygulanmış sayımda bugünkü ürüne sayılmaz", () => {
+  for (const d of ["sayiliyor", "kasada", "incelemede", "iptal", "geri_cekildi"] as const) assert.equal(kodSonradanTaninir(d), true, d);
+  for (const d of ["onaylandi", "uygulandi"] as const) assert.equal(kodSonradanTaninir(d), false, d);
+});
+
 test("okutması olan sayımın iptali: kaç ürün ve adet okutulduğu, stoğa girmeyeceği ve yeniden okutulacağı; okutma yoksa ek cümle yok", () => {
   const yaz = (dil: "tr" | "en", ozet: { urun: number; adet: number; bilinmeyen: number } | null) => renderToStaticMarkup(createElement(IptalOkutmaUyarisi, { ozet, dil })).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   assert.equal(yaz("en", { urun: 33, adet: 66, bilinmeyen: 0 }), "33 products (66 pcs) were scanned in this count. If you cancel it, they will not go into the stock and must be scanned again.");
@@ -134,15 +149,30 @@ test("unutulan okutma: hangi sayımlara bakılır", () => {
   assert.equal(bak(3, "iptal"), null, "pencerenin dışındaki sayım");
 });
 
-test("unutulan okutma, çizim: liste kapalı gelir, açma satırı ve bağlantı en az 44 piksel; 200'den fazlası sayısıyla", () => {
-  const veri = { urun: 230, adet: 1500, bilinmeyen: 0, satirlar: [{ urunId: 4, ad: "Plate", nitelik: "Blue", barkod: "8680000000020", adet: 4 }], kaynaklar: [{ id: 2, geriCekildi: false }] };
+test("unutulan okutma, çizim: liste kapalı gelir, kendi içinde kayar, açma satırının oku ve iki yazısı var; dokunma alanı en az 44 piksel", () => {
+  const veri = { urun: 2300, adet: 15000, bilinmeyen: 0, satirlar: [{ urunId: 4, ad: "Plate", nitelik: "Blue", barkod: "8680000000020", adet: 4 }], kaynaklar: [{ id: 2, geriCekildi: false }] };
   const html = renderToStaticMarkup(createElement(UnutulanOkutmalar, { veri, dil: "en" }));
-  assert.match(html, /<details><summary class="[^"]*min-h-11/);
+  const ozet = /<details class="group\/unutulan"><summary class="[^"]*min-h-11[^"]*">([\s\S]*?)<\/summary>/.exec(html);
+  assert.ok(ozet, html);
+  assert.match(ozet[1], /group-open\/unutulan:hidden">Show the products<[\s\S]*hidden group-open\/unutulan:inline">Hide the products<[\s\S]*<svg[^>]*group-open\/unutulan:rotate-180/);
+  assert.match(html, /<div class="[^"]*max-h-[^"]*overflow-y-auto[^"]*" tabindex="0" role="region" aria-label="Scanned but not in the stock"[^>]*><ul/, "klavyeyle de kayar");
   assert.match(html, /<a class="[^"]*min-h-11[^"]*"[^>]*>Count #2</);
   assert.match(html, /Plate<\/span><span[^>]*>Blue · 8680000000020</);
-  assert.match(html, /230 products \(1,500 pcs\)/);
-  assert.match(html, /and 229 more products/);
+  assert.match(html, /and 2,299 more products/);
   for (const dil of ["tr", "en"] as const) assert.doesNotMatch(renderToStaticMarkup(createElement(UnutulanOkutmalar, { veri, dil })), /Sıfırla|Set to zero|Değiştirme|Keep/);
+});
+
+test("unutulan okutma, metin: yalnız bilineni söyler; onay kartında ne yapılacağı da yazar", () => {
+  const yaz = (dil: "tr" | "en", burada: boolean, urun: number, adet: number, bilinmeyen: number, geriCekildi = false) =>
+    /<p>([^<]*)<\/p>/.exec(renderToStaticMarkup(createElement(UnutulanOkutmalar, { veri: { urun, adet, bilinmeyen, satirlar: [], kaynaklar: [{ id: 2, geriCekildi }] }, dil, burada })))![1];
+  assert.equal(yaz("en", true, 3, 17, 2), "3 products (17 pcs) scanned in this count did not go into the stock and have not been counted since. Scan them in a new count. 2 unknown barcodes scanned in this count have not been counted since either.");
+  assert.equal(yaz("tr", true, 3, 17, 2), "Bu sayımda okutulan 3 ürün (17 adet) stoğa girmedi ve o zamandan beri sayılmadı. Yeni bir sayımda okutulması gerekir. Bu sayımda okutulan 2 bilinmeyen barkod da o zamandan beri sayılmadı.");
+  assert.equal(yaz("en", true, 0, 0, 1), "1 unknown barcode scanned in this count has not been counted since.");
+  assert.equal(yaz("tr", true, 0, 0, 1), "Bu sayımda okutulan 1 bilinmeyen barkod o zamandan beri sayılmadı.");
+  assert.equal(yaz("en", false, 1, 10, 1), "1 product (10 pcs) scanned in a cancelled count did not go into the stock and has not been counted since. It was not scanned in this count either. To add it, reopen this count or scan it in a new one. 1 unknown barcode scanned in a cancelled count has not been counted since either.");
+  assert.equal(yaz("tr", false, 2, 11, 1), "İptal edilen bir sayımda okutulan 2 ürün (11 adet) stoğa girmedi ve o zamandan beri sayılmadı. Bu sayımda da okutulmadı. Eklemek için saymaya devam edin ya da yeni bir sayımda okutun. İptal edilen bir sayımda okutulan 1 bilinmeyen barkod da o zamandan beri sayılmadı.");
+  assert.equal(yaz("en", false, 0, 0, 2, true), "2 unknown barcodes scanned in a cancelled or withdrawn count have not been counted since.");
+  for (const dil of ["tr", "en"] as const) assert.doesNotMatch(yaz(dil, true, 2, 3, 4) + yaz(dil, false, 2, 3, 4, true), /yalnız|only/i);
 });
 
 test("asistan mağaza sayımının onayını önizlemez ve satırını yazmaz: farkı yazan tek yer fark listesidir", () => {

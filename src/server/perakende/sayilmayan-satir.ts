@@ -1,10 +1,10 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { depoBakiyeleriOku, yerBakiyeleri } from "@/lib/perakende/ic-depo";
-import { baskaSayimlar, eksiNotu, SAYIM_PENCERESI, UNUTULAN_SATIR_EN_COK, unutulanAramasi, type BaskaSayim, type OkutmaOzeti, type SatirNotu, type UnutulanOkutma } from "@/lib/perakende/sayilmayan-satir";
+import { baskaSayimlar, eksiNotu, kodSonradanTaninir, SAYIM_PENCERESI, stogaGirmedi, UNUTULAN_SATIR_EN_COK, unutulanAramasi, type BaskaSayim, type OkutmaOzeti, type SatirNotu, type UnutulanOkutma } from "@/lib/perakende/sayilmayan-satir";
 import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -28,57 +28,85 @@ async function sayimOku(db: DB, kisi: StokKisisi, belgeId: unknown, subeId?: str
 
 type Belge = typeof s.magazaStokBelgeleri.$inferSelect;
 
-/** Belgenin yerindeki (aynı şube, aynı depo ya da Mağaza) son sayımlar, belge dahil; yenisi önce */
-async function yerinSayimlari(db: DB, b: Belge): Promise<{ id: number; durum: BelgeDurumu }[]> {
-  const t = s.magazaStokBelgeleri;
-  const rows = await db
-    .select({ id: t.id, durum: t.durum })
-    .from(t)
-    .where(and(eq(t.branchId, b.branchId), eq(t.tur, "sayim"), b.depoId === null ? isNull(t.depoId) : eq(t.depoId, b.depoId)))
-    .orderBy(desc(t.id))
-    .limit(SAYIM_PENCERESI + 1);
-  return rows.map((r) => ({ id: r.id, durum: r.durum as BelgeDurumu }));
+interface Sayim {
+  id: number;
+  durum: BelgeDurumu;
+  /** Sayılan deponun adı; Mağaza'da null */
+  yer: string | null;
 }
+
+/** Şubenin koşula uyan sayımları, yenisi önce */
+async function sayimlariOku(db: DB, subeId: string, kosul: SQL | undefined, enCok?: number): Promise<Sayim[]> {
+  const t = s.magazaStokBelgeleri;
+  const d = s.magazaDepolari;
+  const sorgu = db
+    .select({ id: t.id, durum: t.durum, yer: d.ad })
+    .from(t)
+    .leftJoin(d, eq(d.id, t.depoId))
+    .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), kosul))
+    .orderBy(desc(t.id));
+  return (await (enCok === undefined ? sorgu : sorgu.limit(enCok))).map((r) => ({ ...r, durum: r.durum as BelgeDurumu }));
+}
+
+/** Belgenin yeri: aynı depo ya da Mağaza */
+const ayniYer = (b: Belge) => (b.depoId === null ? isNull(s.magazaStokBelgeleri.depoId) : eq(s.magazaStokBelgeleri.depoId, b.depoId));
+const baskaYer = (b: Belge) => (b.depoId === null ? isNotNull(s.magazaStokBelgeleri.depoId) : or(isNull(s.magazaStokBelgeleri.depoId), ne(s.magazaStokBelgeleri.depoId, b.depoId)));
+
+/** Belgenin yerindeki son sayımlar, belge dahil */
+const yerinSayimlari = (db: DB, b: Belge) => sayimlariOku(db, b.branchId, ayniYer(b), SAYIM_PENCERESI + 1);
+
+/** Stoğa girmeyen sayım ile ondan sonra aynı yerde açılıp kapanmamış ya da uygulanmış sayımlar: kaç sayım geçtiğine bakılmaz */
+const sonrakiSayimlar = (db: DB, b: Belge) =>
+  sayimlariOku(db, b.branchId, and(ayniYer(b), gte(s.magazaStokBelgeleri.id, b.id), or(eq(s.magazaStokBelgeleri.id, b.id), notInArray(s.magazaStokBelgeleri.durum, ["iptal", "geri_cekildi"]))));
 
 const okutmaKodu = sql<string>`coalesce(${s.magazaStokOkutmalari.barkodNorm}, ${s.magazaStokOkutmalari.barkod})`;
 
 /**
- * Bu sayımlarda tanınmadan okutulmuş kodlardan bugün ürünü olanlar. Kapanmış sayımın okutması ürüne sonradan bağlanmaz: ürün
- * kataloğa sayımın ortasında eklendiyse adedinin bir kısmı üründe, bir kısmı kodda durur
+ * Bu sayımlarda tanınmadan okutulmuş kodlardan bugün ürünü olanlar (hangi sayımlarda bakılacağı `kodSonradanTaninir`'da).
+ * Kapanmış sayımın okutması ürüne sonradan bağlanmaz: ürün kataloğa sayımın ortasında eklendiyse adedinin bir kısmı üründe, bir
+ * kısmı kodda durur
  */
 async function sonradanTaninan(db: DB, subeId: string, belgeler: readonly number[]): Promise<Map<string, number>> {
+  if (!belgeler.length) return new Map();
   const o = s.magazaStokOkutmalari;
   const kodlar = await db.selectDistinct({ kod: okutmaKodu }).from(o).where(and(inArray(o.belgeId, [...belgeler]), isNull(o.urunId)));
   if (!kodlar.length) return new Map();
   return new Map([...(await barkodlariEsle(db, subeId, kodlar.map((x) => x.kod)))].map(([kod, u]) => [kod, u.id]));
 }
 
-/** Ürünlerin aynı yerin başka sayımlarındaki okutmaları; sorgu sayısı satırla artmaz */
+/** Ürünlerin şubenin başka sayımlarındaki okutmaları: belgenin yerinin ve öbür yerlerin son sayımları; sorgu sayısı satırla artmaz */
 async function baskaSayimlardaki(db: DB, b: Belge, urunler: readonly number[]): Promise<Map<number, BaskaSayim[]>> {
-  const durum = new Map((await yerinSayimlari(db, b)).filter((x) => x.id !== b.id).map((x) => [x.id, x.durum]));
-  if (!durum.size) return new Map();
-  const belgeler = [...durum.keys()];
+  const [yerinde, baskaYerde] = await Promise.all([yerinSayimlari(db, b), sayimlariOku(db, b.branchId, baskaYer(b), SAYIM_PENCERESI)]);
+  const sayimlar = new Map<number, Pick<Sayim, "durum"> & { yer?: string | null }>([...yerinde.filter((x) => x.id !== b.id).map((x) => [x.id, { durum: x.durum }] as const), ...baskaYerde.map((x) => [x.id, x] as const)]);
+  if (!sayimlar.size) return new Map();
+  const belgeler = [...sayimlar.keys()];
+  const taninir = belgeler.filter((id) => kodSonradanTaninir(sayimlar.get(id)!.durum));
   const istenen = new Set(urunler);
-  const kodlar = new Map([...(await sonradanTaninan(db, b.branchId, belgeler))].filter(([, u]) => istenen.has(u)));
+  const kodlar = new Map([...(await sonradanTaninan(db, b.branchId, taninir))].filter(([, u]) => istenen.has(u)));
   const o = s.magazaStokOkutmalari;
   const kod = sql<string | null>`case when ${o.urunId} is null then ${okutmaKodu} end`;
   const rows = await db
     .select({ belgeId: o.belgeId, urunId: o.urunId, kod, adet: sql<number>`sum(${o.adet})`.mapWith(Number) })
     .from(o)
-    .where(and(inArray(o.belgeId, belgeler), or(inArray(o.urunId, [...urunler]), kodlar.size ? and(isNull(o.urunId), inArray(okutmaKodu, [...kodlar.keys()])) : undefined)))
+    .where(and(inArray(o.belgeId, belgeler), or(inArray(o.urunId, [...urunler]), kodlar.size ? and(isNull(o.urunId), inArray(o.belgeId, taninir), inArray(okutmaKodu, [...kodlar.keys()])) : undefined)))
     .groupBy(o.belgeId, o.urunId, kod);
-  return baskaSayimlar(rows.map((r) => ({ belgeId: r.belgeId, durum: durum.get(r.belgeId)!, urunId: r.urunId ?? kodlar.get(r.kod!)!, adet: r.adet })));
+  return baskaSayimlar(rows.map((r) => {
+    const { durum, yer } = sayimlar.get(r.belgeId)!;
+    return { belgeId: r.belgeId, durum, urunId: r.urunId ?? kodlar.get(r.kod!)!, adet: r.adet, yer };
+  }));
 }
 
 /**
- * Belgenin yerindeki bugünkü stok: kasanın son gerçek özetinden (denemeninki değil). Özette olmayan ürün, dağılımı bilinmeyen
- * depo ve özeti hiç gelmemiş mağaza bilinmez (null)
+ * Belgenin yerindeki bugünkü stok: kasanın son gerçek özetinden; belge denemede girilmiş ve gerçek olmamışsa denemenin özetinden.
+ * Özette olmayan ürün, dağılımı bilinmeyen depo ve özeti olmayan mağaza bilinmez (null)
  */
-async function bugunkuStok(db: DB, subeId: string, depoId: number | null): Promise<(urunId: number) => number | null> {
-  const { gercek } = await stokOzeti(subeId, db);
-  const toplam = gercek?.bakiyeler;
+async function bugunkuStok(db: DB, b: Belge): Promise<(urunId: number) => number | null> {
+  const { depoId } = b;
+  const { gercek, deneme } = await stokOzeti(b.branchId, db);
+  const ozet = b.egitim === true && b.gercekOlduAt === null ? deneme : gercek;
+  const toplam = ozet?.bakiyeler;
   if (!toplam) return () => null;
-  const dagilim = depoBakiyeleriOku(gercek.depoBakiyeleri);
+  const dagilim = depoBakiyeleriOku(ozet.depoBakiyeleri);
   const yerde = new Map(yerBakiyeleri(toplam, dagilim, depoId));
   const bilinen = new Set(depoId === null || dagilim ? toplam.map(([id]) => id) : []);
   // Depo dağılımı yalnız sıfırdan farklı miktarları taşır
@@ -91,7 +119,7 @@ export async function sayilmayanNotlari(kisi: StokKisisi, belgeId: unknown, sube
   const sayilmayan = satirlar.filter((x) => x.sayilmadi);
   if (!sayilmayan.length) return new Map();
   const eksiVar = sayilmayan.some((x) => (x.beklenen ?? 0) < 0);
-  const [stok, baska] = await Promise.all([eksiVar ? bugunkuStok(db, b.branchId, b.depoId) : () => null, baskaSayimlardaki(db, b, sayilmayan.map((x) => x.urunId))]);
+  const [stok, baska] = await Promise.all([eksiVar ? bugunkuStok(db, b) : () => null, baskaSayimlardaki(db, b, sayilmayan.map((x) => x.urunId))]);
   const belge = { durum: b.durum, sayilmayanlar: b.sayilmayanlar, gercekOldu: b.gercekOlduAt !== null };
   return new Map(sayilmayan.map((x) => [x.urunId, { eksi: eksiNotu(belge, x, stok(x.urunId)), baska: baska.get(x.urunId) ?? [] }]));
 }
@@ -123,11 +151,13 @@ const pgSayilar = (l: readonly number[]) => `{${l.join(",")}}`;
  */
 export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<UnutulanOkutma | null> {
   const b = await sayimOku(db, kisi, belgeId, subeId);
-  const sayimlar = await yerinSayimlari(db, b);
+  // Stoğa girmeyen sayımın kendi sayfasında pencere yok: notu, ürünler sayılana dek kalır
+  const sayimlar = await (stogaGirmedi(b.durum) ? sonrakiSayimlar(db, b) : yerinSayimlari(db, b));
   const arama = unutulanAramasi({ id: b.id, durum: b.durum as BelgeDurumu, tam: b.kapsam === "tam" }, sayimlar);
   if (!arama) return null;
-  const belgeler = [...arama.kaynak, ...arama.sayan];
-  const taninan = [...(await sonradanTaninan(db, b.branchId, belgeler))].map(([kod, urun_id]) => ({ kod, urun_id }));
+  const durum = new Map(sayimlar.map((x) => [x.id, x.durum]));
+  const taninir = arama.sayan.filter((id) => kodSonradanTaninir(durum.get(id)!));
+  const taninan = [...(await sonradanTaninan(db, b.branchId, [...arama.kaynak, ...taninir]))].map(([kod, urun_id]) => ({ kod, urun_id }));
   const o = s.magazaStokOkutmalari;
   const u = s.perakendeUrunler;
   const rows = (await db.execute(sql`
@@ -136,13 +166,22 @@ export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, sube
       select ${o.belgeId} as belge_id, coalesce(${o.urunId}, t.urun_id) as urun_id,
              coalesce(coalesce(${o.urunId}, t.urun_id)::text, 'kod:' || ${okutmaKodu}) as anahtar, sum(${o.adet})::int as adet
       from ${o} left join taninan t on ${o.urunId} is null and t.kod = ${okutmaKodu}
-      where ${o.belgeId} = any(${pgSayilar(belgeler)}::int[])
+      where ${o.belgeId} = any(${pgSayilar(arama.kaynak)}::int[])
       group by 1, 2, 3 having sum(${o.adet}) > 0
+    ),
+    sayilan as materialized (
+      select x.belge_id, x.anahtar from (
+        select ${o.belgeId} as belge_id, ${o.urunId}::text as anahtar, ${o.adet} as adet
+        from ${o} where ${o.belgeId} = any(${pgSayilar(arama.sayan)}::int[]) and ${o.urunId} in (select n.urun_id from net n)
+        union all
+        select ${o.belgeId}, coalesce(t.urun_id::text, 'kod:' || ${okutmaKodu}), ${o.adet}
+        from ${o} left join taninan t on t.kod = ${okutmaKodu} and ${o.belgeId} = any(${pgSayilar(taninir)}::int[])
+        where ${o.belgeId} = any(${pgSayilar(arama.sayan)}::int[]) and ${o.urunId} is null
+      ) x group by 1, 2 having sum(x.adet) > 0
     ),
     unutulan as (
       select distinct on (n.anahtar) n.belge_id, n.urun_id, n.adet from net n
-      where n.belge_id = any(${pgSayilar(arama.kaynak)}::int[])
-        and not exists (select 1 from net y where y.anahtar = n.anahtar and y.belge_id > n.belge_id and y.belge_id = any(${pgSayilar(arama.sayan)}::int[]))
+      where not exists (select 1 from sayilan y where y.anahtar = n.anahtar and y.belge_id > n.belge_id)
       order by n.anahtar, n.belge_id desc
     )
     select x.belge_id as "belgeId", x.urun_id as "urunId", x.adet as "adet", ${u.ad} as "ad", ${u.barkod} as "barkod", ${u.nitelikler} as "nitelikler"
