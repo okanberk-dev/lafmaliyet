@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { ALL_BRANCHES, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { stockLedgerAudience } from "../src/lib/stok-defteri/gorunum";
+import { MANAGER_PROMPT, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { STOCK_ADMIN_ONLY, stockBranch, stockTools, type StockAccess, type StockToolDeps } from "../src/server/ai/assistant/stok-tools";
 import { runToolUse, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 import type { LedgerView } from "../src/server/data/stok-defteri";
@@ -421,6 +422,18 @@ test("para birimi (P6): başka para birimli şubede yöneticinin görünümü (d
   } finally {
     delete LEDGER.nairobi;
   }
+});
+
+test("mağaza: aracın tarifi ve iki istem stok_durumu'nun mağazada kasanın son özetinden yanıtladığını ve özetin saatini söyletir", () => {
+  const tarif = stockTools(deps(accessOf("admin", "tuzla"))).find((x) => x.name === "stok_durumu")!.description;
+  for (const [ad, metin] of [["araç", tarif], ["yönetici", SYSTEM_PROMPT], ["müdür", MANAGER_PROMPT]] as const) {
+    const cumle = metin.split(/(?<=\.) |\n/).filter((x) => /mağaza/i.test(x) && /özet/.test(x)).join(" ");
+    assert.match(cumle, /kasanın son özeti/, ad);
+    assert.match(cumle, /miktar/, ad);
+    assert.match(cumle, /`ozetAni`/, ad);
+  }
+  // Miktarın olmadığı yalnız kafenin yanıtıdır
+  assert.match(MANAGER_PROMPT, /Kafede stok_durumu'nda miktar, asgari seviye ve değer yok/);
 });
 
 test("mağaza: yönetici ve müdür az kalan ürünleri özetin anıyla alır, tutarsız; personel yalnız not, özete okuma yok; stoğu kapalı mağaza bugünkü gibi", async () => {

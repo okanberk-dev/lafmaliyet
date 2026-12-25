@@ -195,7 +195,7 @@ export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumu
     title: "Eldeki stok",
     label: "Eldeki stok",
     description:
-      "Bir şubenin sürekli stoğu (Stok sayımı › Eldeki stok ekranıyla aynı hesap): biten ve azalan malzemeler (asgari seviyeye göre), tek malzemenin eldeki miktarı (`malzeme`), toplam değer (KDV hariç, FIFO), bekleyen girişlerin ve satışların sayısı, dönemin başlangıcı. Tek şube okunur (`sube`, verilmezse seçili şube; Tümü'de şubeyi sor), şubeler birleştirilmez. Yönetici miktarı ve değeri görür; müdür ve personel yalnız biten ve azalan malzemenin adını ve durumunu görür (ekrandaki gibi). Tahmini stok (stok_tahmini) ayrı ve yaklaşıktır; bu defterin kendisidir. Örnek: 'Stok ne durumda?', 'Sütten ne kadar kaldı?', 'Ne bitti?'" +
+      "Bir şubenin sürekli stoğu (Stok sayımı › Eldeki stok ekranıyla aynı hesap): biten ve azalan malzemeler (asgari seviyeye göre), tek malzemenin eldeki miktarı (`malzeme`), toplam değer (KDV hariç, FIFO), bekleyen girişlerin ve satışların sayısı, dönemin başlangıcı. Tek şube okunur (`sube`, verilmezse seçili şube; Tümü'de şubeyi sor), şubeler birleştirilmez. Yönetici miktarı ve değeri görür; müdür ve personel yalnız biten ve azalan malzemenin adını ve durumunu görür (ekrandaki gibi). Mağazada (perakende) defter yoktur: kasanın son özetinde az kalan ürünler, yöneticiye ve müdüre miktarı ve eşiğiyle; yanıtta özetin anını (`ozetAni`) söyle. Tahmini stok (stok_tahmini) ayrı ve yaklaşıktır; bu defterin kendisidir. Örnek: 'Stok ne durumda?', 'Sütten ne kadar kaldı?', 'Ne bitti?'" +
       TAIL,
     inputSchema: stokDurumuInput,
     run: async (args) => {
