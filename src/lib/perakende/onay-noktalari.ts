@@ -6,10 +6,11 @@
  * metinler ./onay-noktalari-metin.ts.
  */
 
-import { onayaGirer, type OnaySatiri } from "./sayim-onay";
+import { onayaGirer, sifirlamayaGirer, type OnaySatiri } from "./sayim-onay";
+import type { SayilmayanlarKarari } from "./stok-belgesi";
 
 /** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
-export const ONAY_ISARETLERI = ["azalan", "bilinmeyen", "kasada_yok"] as const;
+export const ONAY_ISARETLERI = ["azalan", "bilinmeyen", "kasada_yok", "sifirla"] as const;
 export type OnayIsareti = (typeof ONAY_ISARETLERI)[number];
 
 /** Ürünün stoğa daha önce girdiği uygulanmış belge: sayıldığı sayım ya da geldiği mal kabul, transfer */
@@ -32,7 +33,14 @@ export interface OnayNoktalari {
   bilinmeyen?: { kod: number; adet: number };
   /** Sayılan ama kasanın henüz tanımadığı ürün: adedi yazılmaz. Hiçbiri kasada yoksa onay zaten kapalı (`hicbiriKasadaYok`) */
   kasadaYok?: { urun: number };
+  /**
+   * "Sıfırla" seçilirse: stoğu silinecek sayılmayan ürün ve adet, daha önce sayıldıkları sayımlarla (her ürün son sayımında; en
+   * çok `SIFIRLA_SAYIM_EN_COK`, çok ürünlüden aza). Bu nokta ve işareti yalnız Sıfırla'da
+   */
+  sifirla?: { urun: number; adet: number; sayimlar: { id: number; urun: number; yer?: string | null }[] };
 }
+
+export const SIFIRLA_SAYIM_EN_COK = 5;
 
 export interface OnayBulgulari {
   /** Söylenecek nokta yoksa null */
@@ -52,9 +60,27 @@ export function stokAzalir(x: OnaySatiri): boolean {
   return onayaGirer(x) && (x.fark ?? 0) < 0;
 }
 
-/** Önceki kaydına bakılacak ürünler: onayla stoğu değişenler */
+/** Sıfırla'nın stoğunu sileceği ürün: sayılmamış, stoğu sıfırın üstünde */
+function sifirlaSiler(x: OnaySatiri): boolean {
+  return sifirlamayaGirer(x) && (x.beklenen ?? 0) > 0;
+}
+
+/** Önceki kaydına bakılacak ürünler: onayla stoğu değişenler, Sıfırla'nın sileceği dahil */
 export function oncekiKaydiGereken(satirlar: readonly Satir[]): number[] {
-  return satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) !== 0).map((x) => x.urunId);
+  return satirlar.filter((x) => (onayaGirer(x) && (x.fark ?? 0) !== 0) || sifirlaSiler(x)).map((x) => x.urunId);
+}
+
+/** Silinecek ürünlerin sayıldığı sayımlar, ürün sayısıyla */
+function sayildiklariSayimlar(urunler: readonly number[], onceki: ReadonlyMap<number, OncekiKayit>) {
+  const sayimlar = new Map<number, { id: number; urun: number; yer?: string | null }>();
+  for (const u of urunler) {
+    const k = onceki.get(u);
+    if (k?.tur !== "sayim") continue;
+    const x = sayimlar.get(k.id) ?? { id: k.id, urun: 0, ...(k.yer === undefined ? {} : { yer: k.yer }) };
+    x.urun++;
+    sayimlar.set(k.id, x);
+  }
+  return [...sayimlar.values()].sort((a, b) => b.urun - a.urun || b.id - a.id).slice(0, SIFIRLA_SAYIM_EN_COK);
 }
 
 export interface OnayVerisi {
@@ -73,13 +99,31 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler }: OnayVerisi): 
   // Artı adedi olmayan barkodun (yalnız geri alma) stoğa girmeyen malı yok
   const girmeyen = bilinmeyenler.reduce((n, x) => n + Math.max(0, x.sayilan), 0);
   const kasadaYok = satirlar.filter((x) => x.kasadaYok).length;
+  const silinecek = satirlar.filter(sifirlaSiler);
   const noktalar: OnayNoktalari = {
     ...(azalan.length ? { azalan: { urun: azalan.length, adet: azalan.reduce((n, x) => n - (x.fark ?? 0), 0) } } : {}),
     ...(artan.length ? { artan: { urun: artan.length } } : {}),
     ...(girmeyen > 0 ? { bilinmeyen: { kod: bilinmeyenler.length, adet: girmeyen } } : {}),
     ...(kasadaYok ? { kasadaYok: { urun: kasadaYok } } : {}),
+    // Ürün sayısı süzgecin ve onay penceresininkiyle aynı: stoğu sıfırın altındaki de sıfırlanır
+    ...(silinecek.length
+      ? {
+          sifirla: {
+            urun: satirlar.filter(sifirlamayaGirer).length,
+            adet: silinecek.reduce((n, x) => n + (x.beklenen ?? 0), 0),
+            sayimlar: sayildiklariSayimlar(silinecek.map((x) => x.urunId), onceki),
+          },
+        }
+      : {}),
   };
   return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId), artanlar: artan.map((x) => x.urunId) };
+}
+
+/** Ekranda gösterilen noktalar; gösterilecek nokta yoksa null */
+export function gorunenNoktalar(n: OnayNoktalari, karar: SayilmayanlarKarari | null): OnayNoktalari | null {
+  const { sifirla, ...hep } = n;
+  const gorunen = sifirla && karar === "sifirla" ? n : hep;
+  return Object.keys(gorunen).length ? gorunen : null;
 }
 
 /**
@@ -91,13 +135,16 @@ export function noktaIsareti(n: OnayNoktalari | null | undefined, ad: OnayIsaret
     azalan: n?.azalan && [n.azalan.urun, n.azalan.adet],
     bilinmeyen: n?.bilinmeyen && [n.bilinmeyen.kod, n.bilinmeyen.adet],
     kasada_yok: n?.kasadaYok && [n.kasadaYok.urun],
+    sifirla: n?.sifirla && [n.sifirla.urun, n.sifirla.adet],
   }[ad];
   return sayilar ? [ad, ...sayilar].join(":") : null;
 }
 
-/** Onay için işaretlenmesi gereken noktalar, ekrandaki sırayla; boşsa onay bugünkü gibi */
-export function gerekenIsaretler(n: OnayNoktalari | null | undefined): string[] {
-  return ONAY_ISARETLERI.map((ad) => noktaIsareti(n, ad)).filter((x) => x !== null);
+/** Onay için işaretlenmesi gereken noktalar, ekrandaki sırayla; boşsa onay bugünkü gibi. "sifirla" yalnız o karar seçiliyken */
+export function gerekenIsaretler(n: OnayNoktalari | null | undefined, karar: SayilmayanlarKarari | null): string[] {
+  return ONAY_ISARETLERI.filter((ad) => ad !== "sifirla" || karar === "sifirla")
+    .map((ad) => noktaIsareti(n, ad))
+    .filter((x) => x !== null);
 }
 
 /** Gereken her nokta işaretli mi. `isaretli` istemciden gelir: liste değilse hiçbiri */
@@ -106,11 +153,12 @@ export function isaretlerTamam(gereken: readonly string[], isaretli: unknown): b
 }
 
 /** İşlem geçmişinde onayın ayrıntısına eklenen parça: işaretlenen noktalar. Nokta yoksa boş (kayıt eskisi gibi) */
-export function isaretKaydi(n: OnayNoktalari | null | undefined): string {
+export function isaretKaydi(n: OnayNoktalari | null | undefined, karar: SayilmayanlarKarari): string {
   const parcalar = [
     n?.azalan ? `stoğu azalan ${n.azalan.urun} ürün (${n.azalan.adet} adet)` : null,
     n?.bilinmeyen ? `${n.bilinmeyen.kod} bilinmeyen barkod (${n.bilinmeyen.adet} adet)` : null,
     n?.kasadaYok ? `kasada olmayan ${n.kasadaYok.urun} ürün` : null,
+    n?.sifirla && karar === "sifirla" ? `sıfırlanacak ${n.sifirla.urun} ürün (${n.sifirla.adet} adet)` : null,
   ].filter(Boolean);
   return parcalar.length ? `; bakıldı: ${parcalar.join(", ")}` : "";
 }

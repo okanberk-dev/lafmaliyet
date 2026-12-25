@@ -16,7 +16,6 @@ import { Zaman } from "./zaman";
 export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: SubeDili }) {
   if (!not) return null;
   const m = sayilmayanSatirMetni(dil).baska;
-  const sm = sayimMetinleri(dil);
   return (
     <>
       {not.eksi ? <Eksi not={not.eksi} dil={dil} burada={not.burada} /> : null}
@@ -27,7 +26,7 @@ export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: 
           className="flex min-h-11 items-center self-start text-xs text-accent-ink underline underline-offset-2 [overflow-wrap:anywhere]"
           data-baska-sayim={x.id}
         >
-          {m[x.tur](x.yer === undefined ? sm.belgeAdi(x.id) : `${sm.belgeAdi(x.id)} (${x.yer ?? sm.magaza})`, x.adet)}
+          {m[x.tur](belgeAdiYeriyle({ id: x.id, yer: x.yer }, dil), x.adet)}
         </Link>
       ))}
     </>
@@ -51,10 +50,15 @@ export function stokBelgesiAdi(tur: string, id: number, dil: SubeDili): string {
   return fisTuruMu(tur) ? fisMetinleri(dil).tur[tur].belgeAdi(id) : sayimMetinleri(dil).belgeAdi(id);
 }
 
+/** Belgenin adı, bu sayımınkinden başka yerdeyse yeriyle: "Sayım #5 (Arka Depo)" */
+export function belgeAdiYeriyle(x: { id: number; tur?: string; yer?: string | null }, dil: SubeDili): string {
+  const ad = stokBelgesiAdi(x.tur ?? "sayim", x.id, dil);
+  return x.yer === undefined ? ad : `${ad} (${x.yer ?? sayimMetinleri(dil).magaza})`;
+}
+
 /** Ürünün stoğa daha önce girdiği belge: ne kadar, nerede ve ne zaman (docs/MAGAZA-STOK.md › Onaylamadan önce bakın) */
 export function OncekiKayitNotu({ x, dil, yerel }: { x: OncekiKayit; dil: SubeDili; yerel: string }) {
-  const ad = stokBelgesiAdi(x.tur, x.id, dil);
-  const belge = x.yer === undefined ? ad : `${ad} (${x.yer ?? sayimMetinleri(dil).magaza})`;
+  const belge = belgeAdiYeriyle(x, dil);
   return (
     <span className="text-xs text-ink-soft [overflow-wrap:anywhere]" data-onceki-kayit={x.id}>
       <Link href={belgeYolu(x.tur, x.id)} className="inline-flex min-h-11 items-center text-accent-ink underline underline-offset-2">

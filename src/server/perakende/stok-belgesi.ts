@@ -1594,7 +1594,7 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
       throw new UserError(magazaHata.tr.belge.onay.sifirlaCok(BELGE_SATIR_EN_COK));
     }
     const { noktalar } = await onayNoktalariOku(tx, b, satirlar, await bilinmeyenBarkodlar(tx, b.id));
-    if (!isaretlerTamam(gerekenIsaretler(noktalar), typeof girdi.surum === "number" ? girdi.bakilan : null)) throw new UserError(magazaHata.tr.belge.onay.bakilmadi);
+    if (!isaretlerTamam(gerekenIsaretler(noktalar, karar as SayilmayanlarKarari), typeof girdi.surum === "number" ? girdi.bakilan : null)) throw new UserError(magazaHata.tr.belge.onay.bakilmadi);
     const ys = await yeniSurumle(tx, b.branchId);
     const surum = ys.surum;
     const an = new Date();
@@ -1613,7 +1613,7 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
       kisi,
       b.branchId,
       "Stok sayımı onaylandı",
-      `${belgeEtiketi(b)}: ${oz.farkOlan} satırda fark (net +${oz.fazla}, ${eksi}); sayılmayanlar ${karar === "sifirla" ? `sıfırlanacak (${oz.sifirlanacak} ürün)` : "değişmeyecek"}${b.egitim ? "; kasa deneme kipinde" : ""}${isaretKaydi(noktalar)}`,
+      `${belgeEtiketi(b)}: ${oz.farkOlan} satırda fark (net +${oz.fazla}, ${eksi}); sayılmayanlar ${karar === "sifirla" ? `sıfırlanacak (${oz.sifirlanacak} ürün)` : "değişmeyecek"}${b.egitim ? "; kasa deneme kipinde" : ""}${isaretKaydi(noktalar, karar as SayilmayanlarKarari)}`,
     );
     return { id: b.id, durum: g.hedef, surum };
   });

@@ -3,18 +3,40 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/form";
-import { noktaIsareti, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
+import { gorunenNoktalar, noktaIsareti, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
+import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { NoktaSuzgeci } from "@/lib/perakende/sayim-onay";
+import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
+
+import { belgeAdiYeriyle } from "./sayilmayan-notu";
 
 /*
  * "Onaylamadan önce bakın" (docs/MAGAZA-STOK.md; yalnız `stok.onay`, incelemede): onay kartında kararın altında, Onayla'nın
  * üstünde. Yalnız belgede olan noktalar; her biri ne olduğunu, ne yapılacağını, satırlarını ve (gerekiyorsa) işaretini taşır.
  * Hiçbir kutu işaretli gelmez. Neyin işaret istediğini sunucu bilir (src/lib/perakende/onay-noktalari.ts); burası yalnız gösterir
  */
-export function OnayNoktalariBlogu({ noktalar: n, isaretli, isaretle, dil, yol }: { noktalar: OnayNoktalari; isaretli: readonly string[]; isaretle: (isaret: string, secili: boolean) => void; dil: SubeDili; /** Sayımın sayfası: satırlar fark listesinin süzgecinde */ yol: string }) {
+export function OnayNoktalariBlogu({
+  noktalar,
+  karar,
+  isaretli,
+  isaretle,
+  dil,
+  yol,
+}: {
+  noktalar: OnayNoktalari;
+  /** Sayılmayanlar için seçim; Sıfırla'nın noktası yalnız o seçiliyken */
+  karar: SayilmayanlarKarari | null;
+  isaretli: readonly string[];
+  isaretle: (isaret: string, secili: boolean) => void;
+  dil: SubeDili;
+  /** Sayımın sayfası: satırlar fark listesinin süzgecinde */
+  yol: string;
+}) {
   const m = onayNoktalariMetni[dil];
+  const n = gorunenNoktalar(noktalar, karar);
+  if (!n) return null;
   const kutu = (ad: OnayIsareti, etiket: string) => {
     const isaret = noktaIsareti(n, ad);
     return isaret ? <Checkbox label={etiket} checked={isaretli.includes(isaret)} onChange={(e) => isaretle(isaret, e.target.checked)} className="min-h-11 py-1 font-medium" data-onay-isareti={ad} /> : null;
@@ -57,10 +79,30 @@ export function OnayNoktalariBlogu({ noktalar: n, isaretli, isaretle, dil, yol }
             {kutu("kasada_yok", m.kasadaYok.isaret(n.kasadaYok.urun))}
           </Nokta>
         ) : null}
+        {n.sifirla ? (
+          <Nokta ad="sifirla" cumle={m.sifirla.cumle(n.sifirla.urun, n.sifirla.adet)} oneri={m.sifirla.oneri}>
+            {n.sifirla.sayimlar.length ? (
+              <div className="flex flex-wrap items-center gap-x-4">
+                <span>{m.sifirla.sayimlar}</span>
+                {n.sifirla.sayimlar.map((x) => (
+                  <Link key={x.id} href={belgeYolu("sayim", x.id)} className={BAGLANTI} data-nokta-belgesi={x.id}>
+                    {m.sifirla.sayim(belgeAdiYeriyle(x, dil), x.urun)}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+            <Satirlar yol={yol} suzgec="sayilmayan">
+              {m.sifirla.gor}
+            </Satirlar>
+            {kutu("sifirla", m.sifirla.isaret(n.sifirla.urun))}
+          </Nokta>
+        ) : null}
       </ul>
     </section>
   );
 }
+
+const BAGLANTI = "inline-flex min-h-11 items-center font-medium text-accent-ink underline underline-offset-2";
 
 function Nokta({ ad, cumle, oneri, children }: { ad: string; cumle: string; oneri?: string; children?: ReactNode }) {
   return (
@@ -74,7 +116,7 @@ function Nokta({ ad, cumle, oneri, children }: { ad: string; cumle: string; oner
 
 function Satirlar({ yol, suzgec, children }: { yol: string; suzgec: NoktaSuzgeci | "bilinmeyen" | "kasada_yok" | "sayilmayan"; children: ReactNode }) {
   return (
-    <Link href={`${yol}?suzgec=${suzgec}#fark`} className="inline-flex min-h-11 items-center font-medium text-accent-ink underline underline-offset-2" data-nokta-satirlari={suzgec}>
+    <Link href={`${yol}?suzgec=${suzgec}#fark`} className={BAGLANTI} data-nokta-satirlari={suzgec}>
       {children}
     </Link>
   );

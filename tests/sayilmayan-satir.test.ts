@@ -151,8 +151,8 @@ test("Sayılmayan süzgecinin ve Değiştirme'nin açıklaması yalnız bu sayı
   const aciklama = (dil: "tr" | "en") => /<p[^>]*>((?:Kapsamda|Products in scope)[^<]*)</.exec(ciz({ ...liste({}, [satir()]), suzgec: "sayilmayan" }, dil))?.[1];
   assert.equal(aciklama("en"), "Products in scope that were not scanned in this count: choose Keep or Set to zero when approving.");
   assert.equal(aciklama("tr"), "Kapsamda olup bu sayımda okutulmayan ürünler: onayda Değiştirme ya da Sıfırla seçilir.");
-  assert.equal(onayMetinleri("en").degistirmeAciklama, "Products not scanned in this count keep their stock");
-  assert.equal(onayMetinleri("tr").degistirmeAciklama, "Bu sayımda okutulmayan ürünlerin stoğu olduğu gibi kalır");
+  assert.equal(onayMetinleri("en").degistirmeAciklama, "Products not scanned in this count keep their stock. The safe choice when you count the store in several counts.");
+  assert.equal(onayMetinleri("tr").degistirmeAciklama, "Bu sayımda okutulmayan ürünlerin stoğu olduğu gibi kalır. Mağazayı birkaç sayımda sayıyorsanız güvenli seçim budur.");
   assert.equal(depoBolumuMetinleri("en").sayim.okutulmayan("A1"), "Sections not scanned in this count: A1");
   assert.equal(depoBolumuMetinleri("tr").sayim.okutulmayan("A1"), "Bu sayımda okutulmayan bölümler: A1");
 });

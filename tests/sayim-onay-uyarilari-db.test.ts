@@ -101,7 +101,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     const id = await ac(ek);
     await okut(id, liste);
     await bitir(id);
-    await onayla(id, karar, gerekenIsaretler(await noktalar(id)));
+    await onayla(id, karar, gerekenIsaretler(await noktalar(id), karar));
     await kasa.uygula(id);
     return id;
   };
@@ -164,7 +164,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     for (const x of ["4 ürünün stoğu azalacak (18 adet).", `Sayım #${S1}: 18 adet sayıldı.`, `Mal kabul #${M1}: 10 adet geldi.`]) assert.ok(tr.includes(x), `${x} yok: ${tr}`);
 
     const once = await fotograf();
-    const [isaret] = gerekenIsaretler(await noktalar(id));
+    const [isaret] = gerekenIsaretler(await noktalar(id), "degistirme");
     // İşaretsiz, sürümsüz, başka sayıyla ya da listesiz işaretle onaylanmaz
     for (const bakilan of [undefined, [], ["azalan"], ["azalan:3:9"], ["bilinmeyen"]]) await assert.rejects(onayla(id, "degistirme", bakilan), { message: BAKILMADI }, String(bakilan));
     await assert.rejects(b.sayimiOnayla(kim.mudur, id, { sayilmayanlar: "degistirme", surum: (await belge(id)).surum, bakilan: isaret }, o.db), { message: BAKILMADI }, "liste değil");
@@ -250,7 +250,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     kasa.bilinen.add(urun.id);
     await kasa.sonuc(id);
     assert.deepEqual(await noktalar(id), { bilinmeyen: { kod: 1, adet: 5 } });
-    await onayla(id, "degistirme", gerekenIsaretler(await noktalar(id)));
+    await onayla(id, "degistirme", gerekenIsaretler(await noktalar(id), "degistirme"));
     assert.match((await sonIslem()).detail!, /; bakıldı: 1 bilinmeyen barkod \(5 adet\)$/);
     await kasa.uygula(id);
     assert.deepEqual([kasa.stok(kupa.id), kasa.stok(urun.id)], [2, 4]);
@@ -276,7 +276,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.ok(yazi.includes("Approve without these 2 products"), yazi);
     assert.match(html, /suzgec=kasada_yok#fark/);
     await assert.rejects(onayla(A, "degistirme"), { message: BAKILMADI });
-    await onayla(A, "degistirme", gerekenIsaretler(await noktalar(A)));
+    await onayla(A, "degistirme", gerekenIsaretler(await noktalar(A), "degistirme"));
     assert.match((await sonIslem()).detail!, /; bakıldı: kasada olmayan 2 ürün$/);
     await kasa.uygula(A);
     assert.deepEqual([kasa.stok(kupa.id), kasa.stok(yok[0].id)], [2, 0]);
@@ -302,6 +302,50 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.deepEqual(noktaAdlari(html), []);
     assert.match(html, /data-hicbiri-kasada-yok/);
     await assert.rejects(onayla(id, "degistirme", ["kasada_yok:1", "bilinmeyen:1:1"]), /kasada henüz yok/);
+  });
+
+  // ---------------------------------------------------------------- 5. Sıfırla
+
+  test("Sıfırla: yalnız seçilince işaret ister; silinecek ürün, adet ve daha önce sayıldıkları sayımlar; Değiştirme istemez", async () => {
+    const raf1 = await urunler("Cup", 3);
+    const raf2 = await urunler("Towel", 2);
+    const [yeni, eksi, belgesiz] = await urunler("Lamp", 3);
+    const depo = await depoAc("Back Room");
+    const S1 = await sayimUygula(raf1.map((x) => [x.barkod, 4] as const));
+    const S2 = await sayimUygula(raf2.map((x) => [x.barkod, 5] as const), { depo });
+    for (const x of raf2) kasa.oyna(x.id, 1); // depoda sayılmış, Mağaza'da belgesiz birer adet
+    kasa.oyna(eksi.id, -2);
+    kasa.oyna(belgesiz.id, 7);
+    const ac2 = async () => {
+      const id = await ac();
+      await okut(id, [[yeni.barkod, 2]]);
+      await bitir(id);
+      return id;
+    };
+    const id = await ac2();
+    const n = await noktalar(id);
+    assert.deepEqual(n, { sifirla: { urun: 7, adet: 12 + 2 + 7, sayimlar: [{ id: S1, urun: 3 }, { id: S2, urun: 2, yer: "Back Room" }] } });
+    const l = await b.farkListesi(kim.mudur, id, N, {}, o.db);
+    assert.deepEqual([l.sayilar.sayilmayan, l.ozet.sayilmayanBeklenen], [7, 21], "ekrandaki öbür sayılarla aynı");
+    assert.deepEqual([gerekenIsaretler(n, "degistirme"), gerekenIsaretler(n, null), gerekenIsaretler(n, "sifirla")], [[], [], ["sifirla:7:21"]]);
+    const { html, yazi } = await ekran(id, "en");
+    assert.deepEqual(noktaAdlari(html), [], "seçilmeden nokta yok");
+    assert.doesNotMatch(html, /<input[^>]*type="radio"[^>]*checked/, "karar seçili gelmez");
+    assert.ok(yazi.includes("Products not scanned in this count keep their stock. The safe choice when you count the store in several counts."), yazi);
+
+    await assert.rejects(onayla(id, "sifirla"), { message: BAKILMADI });
+    await assert.rejects(onayla(id, "sifirla", ["sifirla:7:20"]), { message: BAKILMADI });
+    await onayla(id, "sifirla", ["sifirla:7:21"]);
+    assert.match((await sonIslem()).detail!, /; bakıldı: sıfırlanacak 7 ürün \(21 adet\)$/);
+    await kasa.uygula(id);
+    assert.deepEqual([kasa.stok(raf1[0].id), kasa.stok(raf2[0].id), kasa.stok(raf2[0].id, depo), kasa.stok(eksi.id), kasa.stok(yeni.id)], [0, 0, 5, 0, 2]);
+
+    // Değiştirme: aynı durumda işaretsiz, kaydı bugünkü gibi
+    kasa.oyna(raf1[0].id, 4);
+    const B = await ac2();
+    assert.equal((await noktalar(B))?.sifirla?.urun, 1);
+    await onayla(B, "degistirme");
+    assert.doesNotMatch((await sonIslem()).detail!, /bakıldı/);
   });
 
   // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona
@@ -358,11 +402,12 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
 
     // İşaretsiz ya da bir işareti eksik onay: hiçbir şey yazılmaz
     const once = await fotograf();
-    const gereken = gerekenIsaretler(l.noktalar);
+    const gereken = gerekenIsaretler(l.noktalar, "degistirme");
     assert.deepEqual(gereken.map((x) => x.split(":")[0]), ["azalan", "bilinmeyen", "kasada_yok", "telefon"]);
     await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
     for (const eksik of gereken) await assert.rejects(onayla(id, "degistirme", gereken.filter((x) => x !== eksik)), { message: BAKILMADI }, eksik);
     await assert.rejects(onayla(id, "sifirla", gereken), { message: BAKILMADI }, "Sıfırla kendi işaretini ister");
+    assert.equal(gerekenIsaretler(l.noktalar, "sifirla").length, 5);
     assert.equal(await fotograf(), once);
 
     // Telefon internete çıktı: üç okutma başka raftan; belge yeni sürüm aldı, eski işaret geçmez
@@ -387,7 +432,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
 
     // Kalan iki barkod için işaret; onay kaydı neyin işaretlendiğini söyler
     await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
-    await onayla(id, "degistirme", gerekenIsaretler(await noktalar(id)));
+    await onayla(id, "degistirme", gerekenIsaretler(await noktalar(id), "degistirme"));
     assert.match((await sonIslem()).detail!, /; bakıldı: 2 bilinmeyen barkod \(2 adet\)$/);
     await kasa.uygula(id);
     const satirlar = await o.db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id));

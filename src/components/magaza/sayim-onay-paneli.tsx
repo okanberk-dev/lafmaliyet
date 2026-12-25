@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Checkbox } from "@/components/ui/form";
 import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uyarisi";
-import { gerekenIsaretler, isaretlerTamam, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
+import { gerekenIsaretler, isaretlerTamam, noktaIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
@@ -98,7 +98,12 @@ export function SayimOnayPaneli({
   const [isaretler, setIsaretler] = useState<{ surum: number; liste: string[] }>({ surum, liste: [] });
   const isaretli = isaretler.surum === surum ? isaretler.liste : [];
   const isaretle = (isaret: string, secili: boolean) => setIsaretler({ surum, liste: [...isaretli.filter((x) => x !== isaret), ...(secili ? [isaret] : [])] });
-  const bakildi = isaretlerTamam(gerekenIsaretler(noktalar), isaretli);
+  // Karar değişince Sıfırla'nın işareti kalmaz: her seçimde yeniden sorulur
+  const kararVer = (k: SayilmayanlarKarari) => {
+    setKarar(k);
+    setIsaretler({ surum, liste: isaretli.filter((x) => x !== noktaIsareti(noktalar, "sifirla")) });
+  };
+  const bakildi = isaretlerTamam(gerekenIsaretler(noktalar, karar), isaretli);
   const etkin = bolumOnayi && bakildi && onayDugmesiEtkin({ durum: "incelemede", sayilmayan: ozet.sayilmayan, karar, bekliyor, hicbiriKasadaYok: ozet.hicbiriKasadaYok });
   const gidecek = gonderilecekKarar(ozet.sayilmayan, karar);
   const { degisecek, sifirlanacak } = kararlaDegisen(ozet, gidecek);
@@ -128,7 +133,7 @@ export function SayimOnayPaneli({
 
   const secenek = (deger: SayilmayanlarKarari, ad: string, aciklama: string) => (
     <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
-      <input type="radio" name={`sayilmayanlar-${belgeId}`} value={deger} checked={karar === deger} onChange={() => setKarar(deger)} className="mt-1 size-5 accent-[var(--color-accent)]" data-karar={deger} />
+      <input type="radio" name={`sayilmayanlar-${belgeId}`} value={deger} checked={karar === deger} onChange={() => kararVer(deger)} className="mt-1 size-5 accent-[var(--color-accent)]" data-karar={deger} />
       <span className="min-w-0">
         <span className="block font-medium text-ink">{ad}</span>
         <span className="block text-sm text-ink-mute">{aciklama}</span>
@@ -171,7 +176,7 @@ export function SayimOnayPaneli({
           <Checkbox label={bm.sayim.onayKutusu} checked={bolumlerBos} onChange={(e) => setBolumlerBos(e.target.checked)} className="min-h-11" data-bolumler-bos="" />
         </div>
       ) : null}
-      {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} isaretli={isaretli} isaretle={isaretle} dil={dil} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} /> : null}
+      {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} /> : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <Button variant="primary" size="lg" disabled={!etkin} onClick={() => setAcik(true)} data-onayla="">
           <CheckCircle2 size={18} aria-hidden="true" />

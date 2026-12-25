@@ -39,6 +39,15 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       gor: "Bu ürünleri gör",
       isaret: (n: number) => `${n === 1 ? "Bu ürün" : `Bu ${tr(n)} ürün`} olmadan onayla`,
     },
+    sifirla: {
+      cumle: (n: number, silinen: number) => `“Sıfırla” ${tr(n)} ürünün stoğunu siler (${tr(silinen)} adet).`,
+      /** Ardından sayımların bağlantıları */
+      sayimlar: "Daha önce sayılanlar:",
+      sayim: (ad: string, n: number) => `${ad}, ${tr(n)} ürün`,
+      oneri: "Bu mallar hâlâ mağazadaysa ya da depodaysa Değiştirme'yi seçin.",
+      gor: "Bu ürünleri gör",
+      isaret: (n: number) => `${n === 1 ? "Bu ürünün" : `Bu ${tr(n)} ürünün`} stoğunu sıfırla`,
+    },
     /** Fark listesinde ürünün geldiği belge (`belge`: "Mal kabul #7, 3 Ara 2026") */
     geldi: (belge: string, n: number) => `${belge}: ${tr(n)} adet geldi.`,
   },
@@ -66,6 +75,14 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       oneri: "Open the day on the till and wait a few minutes until it has them. Then tap Reopen count and finish the count again.",
       gor: "See these products",
       isaret: (n) => `Approve without ${n === 1 ? "this product" : `these ${urun(n)}`}`,
+    },
+    sifirla: {
+      cumle: (n, silinen) => `“Set to zero” wipes the stock of ${urun(n)} (${adet(silinen)}).`,
+      sayimlar: "Counted before:",
+      sayim: (ad, n) => `${ad}, ${urun(n)}`,
+      oneri: "If these goods are still in the store or in a stockroom, choose Keep.",
+      gor: "See these products",
+      isaret: (n) => `Set ${n === 1 ? "this product" : `these ${urun(n)}`} to zero`,
     },
     geldi: (belge, n) => `Came in with ${belge}: ${adet(n)}.`,
   },
