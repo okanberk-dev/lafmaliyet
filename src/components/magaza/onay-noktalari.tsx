@@ -1,0 +1,58 @@
+import { AlertTriangle } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { Checkbox } from "@/components/ui/form";
+import { noktaIsareti, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
+import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
+import type { NoktaSuzgeci } from "@/lib/perakende/sayim-onay";
+import type { SubeDili } from "@/lib/sube-tipi";
+
+/*
+ * "Onaylamadan önce bakın" (docs/MAGAZA-STOK.md; yalnız `stok.onay`, incelemede): onay kartında kararın altında, Onayla'nın
+ * üstünde. Yalnız belgede olan noktalar; her biri ne olduğunu, ne yapılacağını, satırlarını ve (gerekiyorsa) işaretini taşır.
+ * Hiçbir kutu işaretli gelmez. Neyin işaret istediğini sunucu bilir (src/lib/perakende/onay-noktalari.ts); burası yalnız gösterir
+ */
+export function OnayNoktalariBlogu({ noktalar: n, isaretli, isaretle, dil, yol }: { noktalar: OnayNoktalari; isaretli: readonly string[]; isaretle: (isaret: string, secili: boolean) => void; dil: SubeDili; /** Sayımın sayfası: satırlar fark listesinin süzgecinde */ yol: string }) {
+  const m = onayNoktalariMetni[dil];
+  const kutu = (ad: OnayIsareti, etiket: string) => {
+    const isaret = noktaIsareti(n, ad);
+    return isaret ? <Checkbox label={etiket} checked={isaretli.includes(isaret)} onChange={(e) => isaretle(isaret, e.target.checked)} className="min-h-11 py-1 font-medium" data-onay-isareti={ad} /> : null;
+  };
+  return (
+    <section className="flex flex-col gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" aria-labelledby="onay-noktalari-baslik" data-onay-noktalari="">
+      <h3 id="onay-noktalari-baslik" className="flex items-start gap-2 text-base font-semibold">
+        <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+        {m.baslik}
+      </h3>
+      <ul className="flex flex-col divide-y divide-line-strong">
+        {n.azalan ? (
+          <Nokta ad="azalan" cumle={m.azalan.cumle(n.azalan.urun, n.azalan.adet)} oneri={m.azalan.oneri}>
+            <Satirlar yol={yol} suzgec="azalan">
+              {m.azalan.gor}
+            </Satirlar>
+            {kutu("azalan", m.azalan.isaret(n.azalan.urun))}
+          </Nokta>
+        ) : null}
+      </ul>
+    </section>
+  );
+}
+
+function Nokta({ ad, cumle, oneri, children }: { ad: string; cumle: string; oneri?: string; children?: ReactNode }) {
+  return (
+    <li className="flex flex-col items-start gap-1 py-3 [overflow-wrap:anywhere] first:pt-1 last:pb-0" data-onay-noktasi={ad}>
+      <p className="font-medium">{cumle}</p>
+      {oneri ? <p>{oneri}</p> : null}
+      {children}
+    </li>
+  );
+}
+
+function Satirlar({ yol, suzgec, children }: { yol: string; suzgec: NoktaSuzgeci | "bilinmeyen" | "kasada_yok" | "sayilmayan"; children: ReactNode }) {
+  return (
+    <Link href={`${yol}?suzgec=${suzgec}#fark`} className="inline-flex min-h-11 items-center font-medium text-accent-ink underline underline-offset-2" data-nokta-satirlari={suzgec}>
+      {children}
+    </Link>
+  );
+}

@@ -1,0 +1,40 @@
+/**
+ * "Onaylamadan önce bakın" bloğunun metinleri, kişinin dilinde (docs/DIL.md). Hangi noktanın yazılacağı ./onay-noktalari.ts.
+ * Her nokta: olan (`cumle`), yapılacak (`oneri`), satırların bağlantısı (`gor`) ve işaretlenince ne olacağı (`isaret`).
+ *
+ * Saf: DOM'a ve Next'e bağlı değil.
+ */
+
+import { katalog } from "../dil/katalog";
+import { sayiYaz } from "./sayim-onay-metin";
+
+const tr = (n: number) => sayiYaz(n, "tr");
+const adet = (n: number) => `${sayiYaz(n, "en")} ${n === 1 ? "pc" : "pcs"}`;
+const urun = (n: number) => `${sayiYaz(n, "en")} ${n === 1 ? "product" : "products"}`;
+
+export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
+  tr: {
+    baslik: "Onaylamadan önce bakın",
+    /** Onayla kapalıyken yanında */
+    isaretleyin: "Onaylamak için yukarıdaki kutuları işaretleyin",
+    azalan: {
+      cumle: (n: number, dusen: number) => `${tr(n)} ürünün stoğu azalacak (${tr(dusen)} adet). ${n === 1 ? "Daha önce sayılmış ya da belgeyle gelmişti." : "Bu ürünler daha önce sayılmış ya da belgeyle gelmişti."}`,
+      oneri: "Malın bir kısmı başka raftaysa Saymaya devam'a dokunup onu da okutun. Gerçekten satıldıysa ya da kaybolduysa onaylayın.",
+      gor: "Bu ürünleri gör",
+      isaret: (n: number) => `Baktım: ${n === 1 ? "bu ürünün" : `bu ${tr(n)} ürünün`} stoğu azalsın`,
+    },
+    /** Fark listesinde ürünün geldiği belge (`belge`: "Mal kabul #7, 3 Ara 2026") */
+    geldi: (belge: string, n: number) => `${belge}: ${tr(n)} adet geldi.`,
+  },
+  en: {
+    baslik: "Check before you approve",
+    isaretleyin: "Tick the boxes above to approve",
+    azalan: {
+      cumle: (n, dusen) => `Stock goes down for ${urun(n)} (${adet(dusen)}). ${n === 1 ? "It was" : "They were"} counted before or came in with a document.`,
+      oneri: "If more of the goods lie on another shelf, tap Reopen count and scan them too. If they were really sold or lost, approve.",
+      gor: "See these products",
+      isaret: (n) => `I checked: lower the stock of ${n === 1 ? "this product" : `these ${sayiYaz(n, "en")} products`}`,
+    },
+    geldi: (belge, n) => `Came in with ${belge}: ${adet(n)}.`,
+  },
+});

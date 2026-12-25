@@ -204,9 +204,17 @@ export function bilinmeyenKodOzeti(kodlar: readonly string[]): BilinmeyenKodlar 
 
 // ---------------------------------------------------------------- Fark listesi
 
-/** Fark listesinin süzgeçleri: hepsi, fark olan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
-export const FARK_SUZGECLERI = ["hepsi", "fark", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
+/** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
+export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
 export type FarkSuzgeci = (typeof FARK_SUZGECLERI)[number];
+/** Yalnız onay bekleyen sayımda, satırı varken gösterilen süzgeçler (./onay-noktalari.ts); yoksa sayıda anahtarları da yok */
+export const NOKTA_SUZGECLERI = ["azalan"] as const satisfies readonly FarkSuzgeci[];
+export type NoktaSuzgeci = (typeof NOKTA_SUZGECLERI)[number];
+export type SuzgecSayilari = Record<Exclude<FarkSuzgeci, NoktaSuzgeci>, number> & Partial<Record<NoktaSuzgeci, number>>;
+
+export function noktaSuzgeciMi(x: FarkSuzgeci): x is NoktaSuzgeci {
+  return (NOKTA_SUZGECLERI as readonly FarkSuzgeci[]).includes(x);
+}
 
 export function farkSuzgeciOku(v: unknown): FarkSuzgeci {
   return typeof v === "string" && (FARK_SUZGECLERI as readonly string[]).includes(v) ? (v as FarkSuzgeci) : "hepsi";
@@ -439,6 +447,7 @@ export type SayimEylemHatasi =
   | { kod: "kasaya_sigmaz" }
   | { kod: "karar_yok" }
   | { kod: "sifirla_olmaz" }
+  | { kod: "bakilmadi" }
   | { kod: "zaten_bitti" }
   | { kod: "zaten_onaylandi" }
   | { kod: "kasada_hesaplaniyor" }
@@ -458,6 +467,7 @@ export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   const m = turkceHata(metin);
   if (m === BELGE_DEGISTI) return { kod: "belge_degisti" };
   if (m === ACILIS_DUZE_DONDU) return { kod: "acilis_duze_dondu" };
+  if (m === magazaHata.tr.belge.onay.bakilmadi) return { kod: "bakilmadi" };
   // Açılış sayımına çevirmenin retleri (acilisaCevirmeHatasi, ACILIS_UYGULANMIS)
   if (/açılış sayımı|^Açılış sayımı (yalnız Mağaza|tam)/.test(m)) return { kod: "acilis_olmaz" };
   if (/okutulmuş ürün yok/.test(m)) return { kod: "okutma_yok" };

@@ -11,7 +11,7 @@ import type { BelgeTuru } from "./stok-belgesi";
 import type { KasaStokDurumu } from "./stok-kasa";
 import type { YazilmayanYolMetni } from "./yazilmayan-okutma";
 import { fiyatMetni } from "./urun-metin";
-import { magazaIngilizcesi } from "./hata-metin";
+import { magazaHata, magazaIngilizcesi } from "./hata-metin";
 import { katalog } from "../dil/katalog";
 
 type Sayi = (n: number) => string;
@@ -279,7 +279,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     sayimBitti: "Sayım bitti: okutma kapandı",
     farkBaslik: "Fark listesi",
     farkHazirDegil: "Fark kasada hesaplanınca burada görünür.",
-    suzgec: { hepsi: "Hepsi", fark: "Fark olan", sayilmayan: "Sayılmayan", iki_kez: "İki kez sayılmış olabilir", bilinmeyen: "Bilinmeyen barkod", kasada_yok: "Kasada yok", uygulanmadi: "Uygulanmayan" },
+    suzgec: { hepsi: "Hepsi", fark: "Fark olan", azalan: "Stok azalıyor", sayilmayan: "Sayılmayan", iki_kez: "İki kez sayılmış olabilir", bilinmeyen: "Bilinmeyen barkod", kasada_yok: "Kasada yok", uygulanmadi: "Uygulanmayan" },
     suzgecAciklama: {
       sayilmayan: "Kapsamda olup bu sayımda okutulmayan ürünler: onayda Değiştirme ya da Sıfırla seçilir.",
       iki_kez: "Aynı bölümde aynı ürün iki ayrı cihazdan okutulmuş: iki kişi aynı rafı saymış olabilir.",
@@ -360,6 +360,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return "Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla";
         case "sifirla_olmaz":
           return "Sıfırla seçilemez: belge çok büyük; bölüm bölüm sayın ya da Değiştirme'yi seçin";
+        case "bakilmadi":
+          return magazaHata.tr.belge.onay.bakilmadi;
         case "zaten_bitti":
           return "Sayım zaten bitirildi ya da sürüyor: sayfayı yeniden yükleyin";
         case "zaten_onaylandi":
@@ -504,7 +506,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     sayimBitti: "The count is finished: scanning is closed",
     farkBaslik: "Differences",
     farkHazirDegil: "The difference appears here once the till has worked it out.",
-    suzgec: { hepsi: "All", fark: "With a difference", sayilmayan: "Not counted", iki_kez: "May be counted twice", bilinmeyen: "Unknown barcodes", kasada_yok: "Not at the till", uygulanmadi: "Not applied" },
+    suzgec: { hepsi: "All", fark: "With a difference", azalan: "Stock goes down", sayilmayan: "Not counted", iki_kez: "May be counted twice", bilinmeyen: "Unknown barcodes", kasada_yok: "Not at the till", uygulanmadi: "Not applied" },
     suzgecAciklama: {
       sayilmayan: "Products in scope that were not scanned in this count: choose Keep or Set to zero when approving.",
       iki_kez: "The same product was scanned in the same section from two devices: two people may have counted the same shelf.",
@@ -585,6 +587,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return "Choose what happens to the products that weren't counted: Keep or Set to zero";
         case "sifirla_olmaz":
           return "Set to zero isn't possible: the count is too large. Count section by section or choose Keep";
+        case "bakilmadi":
+          return magazaHata.en.belge.onay.bakilmadi;
         case "zaten_bitti":
           return "The count was already finished or reopened: reload the page";
         case "zaten_onaylandi":

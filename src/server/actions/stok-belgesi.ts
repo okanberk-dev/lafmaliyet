@@ -119,11 +119,11 @@ export async function stokSaymayaDevam(belgeId: number, surum?: number | null) {
   });
 }
 
-/** Sayımı onayla: sayılmayanlar kararı zorunlu ("degistirme" ya da "sifirla") */
-export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null }) {
+/** Sayımı onayla: sayılmayanlar kararı zorunlu ("degistirme" ya da "sifirla"); `bakilan`: onaylamadan önce işaretlenen noktalar */
+export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null; bakilan?: unknown }) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
-    return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum) }, getDb()));
+    return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum), bakilan: girdi?.bakilan }, getDb()));
   });
 }
 

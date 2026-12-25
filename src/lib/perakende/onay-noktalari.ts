@@ -1,0 +1,85 @@
+/**
+ * Sayım onaylanmadan önce bakılacaklar (docs/MAGAZA-STOK.md › Onaylamadan önce bakın): hangi nokta belgede var, hangisi
+ * onaylayanın işaretini ister. Onay ekranı da sunucunun onayı da bu kurallardan okur.
+ *
+ * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır. Okuyan src/server/perakende/onay-noktalari.ts;
+ * metinler ./onay-noktalari-metin.ts.
+ */
+
+import { onayaGirer, type OnaySatiri } from "./sayim-onay";
+
+/** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
+export const ONAY_ISARETLERI = ["azalan"] as const;
+export type OnayIsareti = (typeof ONAY_ISARETLERI)[number];
+
+/** Ürünün stoğa daha önce girdiği uygulanmış belge: sayıldığı sayım ya da geldiği mal kabul, transfer */
+export interface OncekiKayit {
+  id: number;
+  tur: "sayim" | "mal_kabul" | "transfer";
+  adet: number;
+  /** Sayımın bittiği, belgenin tamamlandığı an */
+  an: string;
+  /** Yalnız belge bu sayımınkinden başka bir yerdeyse: deponun adı, Mağaza'da null */
+  yer?: string | null;
+}
+
+export interface OnayNoktalari {
+  /** Stoğu onayla azalacak, daha önce sayılmış ya da belgeyle gelmiş ürün; `adet`: düşecek adet */
+  azalan?: { urun: number; adet: number };
+}
+
+export interface OnayBulgulari {
+  /** Söylenecek nokta yoksa null */
+  noktalar: OnayNoktalari | null;
+  /** Fark listesinin "Stok azalıyor" süzgecinin ürünleri */
+  azalanlar: number[];
+}
+
+type Satir = OnaySatiri & { urunId: number };
+
+/**
+ * Onayla stoğu azalır mı: kasanın bulduğu fark eksi. Sıfırın altındaki stoğu düzelten sayım azaltmaz; kasada olmayan ve
+ * reddedilen satır stoğa yazılmaz
+ */
+export function stokAzalir(x: OnaySatiri): boolean {
+  return onayaGirer(x) && (x.fark ?? 0) < 0;
+}
+
+/** Önceki kaydına bakılacak ürünler */
+export function oncekiKaydiGereken(satirlar: readonly Satir[]): number[] {
+  return satirlar.filter(stokAzalir).map((x) => x.urunId);
+}
+
+/** Belgenin satırlarından ve okunan kayıtlardan noktalar. `onceki`: ürün → önceki kaydı (`oncekiKaydiGereken` ürünleri için) */
+export function onayBulgulari({ satirlar, onceki }: { satirlar: readonly Satir[]; onceki: ReadonlyMap<number, OncekiKayit> }): OnayBulgulari {
+  const azalan = satirlar.filter((x) => stokAzalir(x) && onceki.has(x.urunId));
+  const noktalar: OnayNoktalari = {
+    ...(azalan.length ? { azalan: { urun: azalan.length, adet: azalan.reduce((n, x) => n - (x.fark ?? 0), 0) } } : {}),
+  };
+  return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId) };
+}
+
+/**
+ * Noktanın işareti: adı ve onaylayanın gördüğü sayılar ("azalan:2:15"). Sayı arada değiştiyse (başka bir sayım uygulandı) işaret
+ * geçmez, yeni sayıyla yeniden istenir. Nokta yoksa null
+ */
+export function noktaIsareti(n: OnayNoktalari | null | undefined, ad: OnayIsareti): string | null {
+  const sayilar = { azalan: n?.azalan && [n.azalan.urun, n.azalan.adet] }[ad];
+  return sayilar ? [ad, ...sayilar].join(":") : null;
+}
+
+/** Onay için işaretlenmesi gereken noktalar, ekrandaki sırayla; boşsa onay bugünkü gibi */
+export function gerekenIsaretler(n: OnayNoktalari | null | undefined): string[] {
+  return ONAY_ISARETLERI.map((ad) => noktaIsareti(n, ad)).filter((x) => x !== null);
+}
+
+/** Gereken her nokta işaretli mi. `isaretli` istemciden gelir: liste değilse hiçbiri */
+export function isaretlerTamam(gereken: readonly string[], isaretli: unknown): boolean {
+  return gereken.every((x) => Array.isArray(isaretli) && isaretli.includes(x));
+}
+
+/** İşlem geçmişinde onayın ayrıntısına eklenen parça: işaretlenen noktalar. Nokta yoksa boş (kayıt eskisi gibi) */
+export function isaretKaydi(n: OnayNoktalari | null | undefined): string {
+  const parcalar = [n?.azalan ? `stoğu azalan ${n.azalan.urun} ürün (${n.azalan.adet} adet)` : null].filter(Boolean);
+  return parcalar.length ? `; bakıldı: ${parcalar.join(", ")}` : "";
+}
