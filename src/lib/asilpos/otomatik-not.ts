@@ -3,6 +3,7 @@ import type { Dil } from "@/lib/dil";
 import { ESKI_URUN_ADI, OTOMATIK_YAZAR } from "./eski-adlar";
 import { gunSonuMetin } from "./gun-sonu-metin";
 import { asilposKasaMetin } from "./kasa-metin";
+import { KASA_BANKA_GUN_SONU } from "./kasa-yollari";
 import { otomatikNotMetin } from "./otomatik-not-metin";
 
 /*
@@ -13,8 +14,10 @@ import { otomatikNotMetin } from "./otomatik-not-metin";
  */
 
 const kacir = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Kasa yolunun son adımı (" › Gün sonu (banka)"): 2 Aralık 2026'dan önce yazılmış notlarda yok */
+const BANKA_ADIMI = kacir(KASA_BANKA_GUN_SONU.slice(KASA_BANKA_GUN_SONU.lastIndexOf(" › ")));
 /** Ürünün eski adıyla yazılmış notlar da tanınır (src/lib/asilpos/kor-kasa.ts ile aynı kural) */
-const kalip = (s: string) => kacir(s).replaceAll("AsilPOS", `(?:AsilPOS|${kacir(ESKI_URUN_ADI)})`);
+const kalip = (s: string) => kacir(s).replaceAll("AsilPOS", `(?:AsilPOS|${kacir(ESKI_URUN_ADI)})`).replaceAll(BANKA_ADIMI, `(?:${BANKA_ADIMI})?`);
 
 /** Saklanan metinde Türkçe yazılmış tutar İngilizce ayraçlarla: "1.250,50 ₺" → "1,250.50 ₺" */
 export const tutarEN = (s: string) => s.replace(/\d[\d.,]*/g, (n) => n.replace(/[.,]/g, (c) => (c === "." ? "," : ".")));

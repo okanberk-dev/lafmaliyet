@@ -167,7 +167,12 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
   const nitelikEkleDugmesi = useRef<HTMLButtonElement>(null);
   const sonNitelikAdi = useRef<HTMLInputElement>(null);
   // Kaldırılan satırda ya da son satırla kalkan "Ekle"de kalan odak: "Ekle"ye, o yoksa yeni satırın adına
-  useEffect(() => dusenOdagiKoy(nitelikDegisti.current ? (nitelikEkleDugmesi.current ?? sonNitelikAdi.current) : null), [nitelikler.length]);
+  // (bir basış bir kez: sayfaya geri dönülünce etki yeniden çalışır, odak oynamaz)
+  useEffect(() => {
+    if (!nitelikDegisti.current) return;
+    nitelikDegisti.current = false;
+    dusenOdagiKoy(nitelikEkleDugmesi.current ?? sonNitelikAdi.current);
+  }, [nitelikler.length]);
   const kaydetDugmesi = useRef<HTMLButtonElement>(null);
   /** Kayıt sürüyordu; kayıttan sonra baştan kurulan formda (DuzenlenenUrunFormu) da öyle başlar */
   const kayitSurdu = useRef(kaydedildi);

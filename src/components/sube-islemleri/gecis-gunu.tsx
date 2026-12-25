@@ -10,7 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { monthLabel } from "@/lib/format";
-import { dayMonthYearTR, SWITCH_REMOVE_TEXT, switchAffectedMonths, switchDayProblem } from "@/lib/asilpos/switch";
+import { dayMonthYearTR, SWITCH_REMOVE_TEXT, switchAffectedMonths, switchDayProblem, YAZILMIS_RAPOR_KALIR } from "@/lib/asilpos/switch";
 import { saveAsilposSwitchDay } from "@/server/actions/asilpos";
 
 /*
@@ -75,7 +75,7 @@ export function AsilposSwitchDayForm({
         label="AsilPOS'a geçiş günü"
         htmlFor={`asilpos-gecis-${branchId}`}
         error={problem}
-        hint="Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS'tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz."
+        hint={`Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS'tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. ${YAZILMIS_RAPOR_KALIR}`}
       >
         <Input
           id={`asilpos-gecis-${branchId}`}

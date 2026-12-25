@@ -467,7 +467,7 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     // Alanın ipucu onay penceresiyle aynı şeyi söyler: yazılmış rapor sayılır, "hiçbir hesaba girmez" denmez (kafede de)
     const { AsilposSwitchDayForm } = await import("../src/components/sube-islemleri/gecis-gunu");
     const ipucu = async (id: string) => metin(await ciz(createElement(AsilposSwitchDayForm, { branchId: id, ...(await subeIslemVerisi(id, o.db, SIMDI))!.gecis! })));
-    for (const id of [N, "marina"]) assert.match(await ipucu(id), /Boş kalırsa AsilPOS'tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz\./, id);
+    for (const id of [N, "marina"]) assert.match(await ipucu(id), /Boş kalırsa AsilPOS'tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz\. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin\./, id);
   });
 
   test("taslakken iptal edilen mal kabul ve stok çıkışı: okutmalar salt okunur görünür", async () => {

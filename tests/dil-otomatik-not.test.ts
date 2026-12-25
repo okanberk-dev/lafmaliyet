@@ -83,6 +83,24 @@ test("tam metindeki Eksik bölümü okuyanın dilinde: bilinen her boşluk; ciha
   assert.equal(otomatikNotDilinde(`${autoNote({ gaps: [GAP_TEXT.okcZNo], carry: null }).replaceAll("AsilPOS", ESKI_URUN_ADI)} Z sonra yazıldı`, "en"), `${bas} Missing: ${en.bosluk.okcZNo}. Z sonra yazıldı`);
 });
 
+test("2 Aralık 2026'dan önce yazılmış notların kısa kasa yolu da tanınır; ürünün eski adıyla da", () => {
+  const en = gunSonuMetin.en;
+  const eski = (t: string) => t.replace(" › Gün sonu (banka) ›", " ›");
+  const gun = (gaps: string[]) => eski(autoNote({ gaps, carry: null }));
+  const beklenen = (...eksik: string[]) => `Written automatically from the AsilPOS end of day. Missing: ${eksik.join(" · ")}.`;
+  const alinamadi = bankFailedText({ errorCode: "5085", message: "Günsonu alınamadı" });
+  for (const [bosluk, cevirisi] of [
+    [GAP_TEXT.bankUnknown, en.bosluk.bankUnknown],
+    [GAP_TEXT.bankNotClosed, en.bosluk.bankNotClosed],
+    [alinamadi, en.bankaAlinamadi("5085", "Günsonu alınamadı")],
+  ]) {
+    assert.notEqual(eski(bosluk), bosluk, "kısa yol bugünkünden farklı");
+    const not = gun([bosluk, GAP_TEXT.okcMissing]);
+    for (const n of [not, not.replaceAll("AsilPOS", ESKI_URUN_ADI)]) assert.equal(otomatikNotDilinde(n, "en"), beklenen(cevirisi, en.bosluk.okcMissing));
+    assert.equal(otomatikNotDilinde(not, "tr"), not);
+  }
+});
+
 test("notun ekran çağrıları okuyanın dilini, WhatsApp metni şubenin dilini verir", () => {
   const sayfa = kaynak("src/app/panel/kasa/page.tsx");
   assert.match(sayfa, /<CashBreakdown report=\{\{ \.\.\.report, note: staffAutoNote\(report\.note, report, dil\)/);

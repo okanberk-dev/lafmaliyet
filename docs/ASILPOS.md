@@ -1568,7 +1568,8 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
 22 Kasım 2026; Tuzla eski kasada (aşağıda "Şubeler").
 
 - **Boş (varsayılan):** eski kasa geçerli. Her şey bugünkü gibi çalışır; AsilPOS'un gönderdiği günler deneme sayılır.
-  Yazılmış Kasa raporu kayıttır: günü denemeye dönse de silinene kadar sayılır (alan, onay penceresi ve Ayarlar kartı söyler).
+  Yazılmış Kasa raporu kayıttır: günü denemeye dönse de silinene kadar sayılır (alan, onay penceresi, Ayarlar
+  kartı ve kasası eski kasa olan şubenin AsilPOS kartı söyler).
 - **Dolu:** o günden itibaren kaynak AsilPOS. Bugün değişen: 200 yanıtı `counted: true` der (B07); Kasa raporu o günden
   itibaren AsilPOS'un gün sonuyla açılır, kayıtlı rapor, e-posta ve WhatsApp AsilPOS'tan farklı yazılanı söyler, geç rapor
   AsilPOS'un gün sonuyla (gelmediyse yazarkasa Z fotoğrafıyla) girilir, satışlı AsilPOS günü kapalı gün kanıtıdır,
@@ -1644,7 +1645,8 @@ günü, anahtarı, gün sonu otomasyonu, kasa e-postası, komisyonu ve durumu va
 
 **Sayma kuralı tek:** bir şubenin günü yalnız şubenin kasası AsilPOS ise ve gün o şubenin geçiş gününden önce değilse
 sayılır (`isCountedPosDay`). Kasası eski kasa olan şubenin AsilPOS'tan gelen günü (anahtarı olan ama geçişi yapılmamış
-kasa) saklanır, Ayarlar'da deneme görünür, **hiçbir hesaba girmez**. "Tümü"de satışlar, yedek ay satırları, komisyon,
+kasa) saklanır, Ayarlar'da deneme görünür, **hiçbir hesaba girmez** (yazılmış Kasa raporu silinene
+kadar sayılır). "Tümü"de satışlar, yedek ay satırları, komisyon,
 ikram, personel günleri ve Bugün'ün şube kartı her kasayı kendi geçiş gününden okur; günle anahtarlanan haritalar
 (şube, gün) anahtarlıdır (satır ↔ Z denetimi, komisyonun gün sonu ve rapor haritaları, ikram günleri): iki kasanın aynı
 günü çift sayılmaz (`tests/asilpos-sube-db.test.ts`). Liste indirimi kasa başına sayılma gününden düşülür
@@ -1777,7 +1779,7 @@ okunamayan 400) son başarılı gönderimden yeniyse kırmızı, değilse gri "�
 **Ayarlar › AsilPOS (kasa)** kartı (yalnız yönetici; saf özet `asilposCardSummary`, `src/lib/asilpos/status.ts`):
 
 - Durum, sakin dille: "Henüz kurulmadı · eski kasa kullanılıyor." (gri, hata değil) · "Bağlı · geçiş günü
-  seçilmedi: AsilPOS günleri saklanıyor, deneme sayılıyor." · "Geçiş günü 10 Kasım 2026 (4 gün sonra). O güne kadar
+  seçilmedi: AsilPOS günleri saklanıyor (deneme)." · "Geçiş günü 10 Kasım 2026 (4 gün sonra). O güne kadar
   kasa eski kasa." · "Kasa AsilPOS (10 Kasım'dan beri)." ve son gün sonu. Kırmızı yalnız geçiş günü seçili ama anahtar
   yokken ("AsilPOS günleri gelemez"). Anahtar 32 karakterden kısa ya da sitenin anahtarıyla aynıysa nedeni yazılır.
 - Güne göre açık retler (kırmızı, her biri kendi kutusunda, en yeni gün önce) ve metni; 409'da, gün hâlâ reddeden Z ile
@@ -2198,7 +2200,8 @@ imza ve uçların yanıt gövdesi hiçbir yere yazılmaz (açık durum ucundan y
 **Şube başına kurulum (çok şube, 27 Kasım 2026):** her şubenin kasası kendi kurulum koduyla kurulur ve kendi anahtarını
 alır. Sıra: Şubeler'de şubenin kasa kaynağını AsilPOS yapın (ya da eski kasada bırakıp önce deneyin), kurulum bağlantısı
 gönderin, kasa kurulunca günleri Ayarlar › AsilPOS'ta o şubenin bölümünde "Deneme" olarak görünür, geçiş gününü o
-bölümden seçin. Kasası eski kasa olan şubenin anahtarlı kasasının günleri saklanır, hiçbir hesaba girmez. Tuzla eski kasada
+bölümden seçin. Kasası eski kasa olan şubenin anahtarlı kasasının günleri saklanır, hiçbir hesaba girmez (yazılmış
+Kasa raporu silinene kadar sayılır). Tuzla eski kasada
 kalır. Kasa tarafında şubeyi değiştirmek (başka şubeye taşımak) yeni bir kurulum kodu ister: anahtar şubeyi tanıtır.
 
 ### Şubenin Uzaktan anahtarı: mağaza ve yurt dışı (21 Aralık 2026)

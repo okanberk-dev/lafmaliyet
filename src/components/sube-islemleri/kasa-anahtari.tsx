@@ -13,7 +13,7 @@ import { Field } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { PasswordInput } from "@/components/ui/password-input";
 import { ASILPOS_SECRET_MIN } from "@/lib/asilpos/secret-rules";
-import { dayMonthYearTR } from "@/lib/asilpos/switch";
+import { dayMonthYearTR, YAZILMIS_RAPOR_KALIR } from "@/lib/asilpos/switch";
 import { isStepUpError } from "@/lib/step-up";
 import { saveAsilposSecret } from "@/server/actions/branch-settings";
 import type { SecretState } from "@/server/branch-settings";
@@ -71,15 +71,17 @@ const PROBLEM_TEXT = {
   same_as_other_branch: "Anahtar başka bir şubenin AsilPOS anahtarıyla aynı: bağlantı kapalı, yeni anahtar kaydedin",
 } as const;
 
+const DENEME_KURALI = `AsilPOS'un gün sonları saklanır, deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. ${YAZILMIS_RAPOR_KALIR}`;
+
 /** Kasa kaynağı hâlâ ModPOS notu: ladmin'de Şubeler'in alanını, konsolda aynı sayfadaki kasa programını anar */
 const MODPOS_NOTU = {
   ladmin: {
     title: "Kasa kaynağı Şubeler'de hâlâ eski kasa",
-    deneme: "AsilPOS'un gün sonları saklanır ama hiçbir hesaba girmez (deneme). Şubeler'de kasa kaynağı AsilPOS olunca geçiş gününden itibaren sayılır.",
+    deneme: `${DENEME_KURALI} Şubeler'de kasa kaynağı AsilPOS olunca geçiş gününden itibaren sayılır.`,
   },
   konsol: {
     title: "Kasa programı hâlâ eski kasa",
-    deneme: "AsilPOS'un gün sonları saklanır ama hiçbir hesaba girmez (deneme). Kasa programı AsilPOS olunca geçiş gününden itibaren sayılır.",
+    deneme: `${DENEME_KURALI} Kasa programı AsilPOS olunca geçiş gününden itibaren sayılır.`,
   },
 } as const;
 

@@ -5,7 +5,7 @@ import { ALL_BRANCHES, DEFAULT_BRANCH_ID, isKume, kapsamIcerir, tumuMu, type Bra
  * AsilPOS kasası olabilir. Kasanın şubesi kütükten (branches.pos_source = AsilPOS), geçiş günü şubenin kendi ayarından
  * (branch_settings, AsilPOS grubu), imza anahtarı da şubenin kendisinin. Sayma kuralı tek: bir şubenin günü yalnız şube
  * AsilPOS kasasıysa ve gün o şubenin geçiş gününden önce değilse sayılır. ModPOS'taki şubenin AsilPOS'tan gelen günü
- * (deneme) hiçbir hesaba girmez.
+ * (deneme) hiçbir hesaba girmez; yazılmış Kasa raporu ayrı kayıttır, silinene kadar sayılır.
  *
  * Saf: veritabanına bağlı değil (sunucu okuyucusu src/server/pos/tills.ts loadPosTills). Testleri tests/pos-cok-sube.test.ts.
  */
@@ -122,6 +122,9 @@ export function tillDayKey(branchId: string | null | undefined, date: string): s
   return `${branchId ?? DEFAULT_BRANCH_ID}|${date}`;
 }
 
+/** Yazılmış Kasa raporu kayıttır: günü denemeye dönse de silinene kadar sayılır (kafede ve mağazada aynı) */
+export const YAZILMIS_RAPOR_KALIR = "Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin.";
+
 /** Kasası AsilPOS olan şube AsilPOS'tan çıkarken istenen onayın metninin başı (eylem bununla reddeder, ekran onay sorar) */
 export const POS_OFF_CONFIRM_PREFIX = "AsilPOS'tan çıkış:";
 
@@ -130,5 +133,5 @@ export const POS_OFF_CONFIRM_PREFIX = "AsilPOS'tan çıkış:";
  * (AsilPOS günleri saklanır, deneme sayılır), föyü yeniden çekilir
  */
 export function posOffConfirmText(branchName: string): string {
-  return `${POS_OFF_CONFIRM_PREFIX} ${branchName} şubesinin AsilPOS günleri ya da geçiş günü var. Kaydedince şubenin geçiş günü silinir, AsilPOS'tan gelen günleri saklanır ama hiçbir hesaba girmez (deneme). Kapanmış ayların rakamı değişebilir.`;
+  return `${POS_OFF_CONFIRM_PREFIX} ${branchName} şubesinin AsilPOS günleri ya da geçiş günü var. Kaydedince şubenin geçiş günü silinir, AsilPOS'tan gelen günleri deneme olur: ürün satışları sayılmaz. ${YAZILMIS_RAPOR_KALIR} Kapanmış ayların rakamı değişebilir.`;
 }

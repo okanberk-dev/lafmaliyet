@@ -228,6 +228,7 @@ function TillSection({
               {l}
             </p>
           ))}
+          {sum.raporNotu ? <p className="text-[13px] leading-5 text-pretty text-ink-mute">{sum.raporNotu}</p> : null}
           {/* Anahtarın nereden okunduğu; kartı şubenin sayfasında (Şube ayarları › AsilPOS bağlantısı), değiştirmek Yönetim konsolunda */}
           <p className="text-[13px] leading-5 text-pretty text-ink-mute">
             {SECRET_SOURCE_TEXT[data.secretSource ?? "yok"]}{" "}

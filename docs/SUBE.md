@@ -40,7 +40,8 @@ Hepsi `src/lib/branches.ts`'te ve hem ekran hem eylem aynı işlevi çağırır;
 - **Son açık şube** kapatılamaz (online kanal "açık şube" sayılmaz).
 - **Her şubenin kendi AsilPOS kasası olabilir** (sahibin kararı, 27 Kasım 2026; tek şube engeli kalktı). Kasası AsilPOS
   olan şube eski kasaya dönerken şube AsilPOS'u kullanıyorsa (geçiş günü ya da kayıtlı AsilPOS günü) onay istenir;
-  onaylanınca şubenin geçiş günü silinir, AsilPOS günleri saklanır ama hiçbir hesaba girmez (`posOffConfirmText`,
+  onaylanınca şubenin geçiş günü silinir, AsilPOS günleri deneme olur: ürün satışları sayılmaz, yazılmış Kasa raporu
+  silinene kadar sayılır (`posOffConfirmText`,
   `src/lib/pos/tills.ts`; `updateBranch`).
 - Verisi olan şube **hemen silinmez**: önce kapatılır, sonra adı yazılarak **Silinenler**'e taşınır (aşağıda
   [Silme ve Silinenler](#silme-ve-silinenler)). Hiç kaydı olmayan şube (yanlış açılan kayıt) hemen silinir.

@@ -349,7 +349,7 @@ export interface AsilposCardInput {
   lastDay: { date: string; zNo: number; receivedAt: string } | null;
   /** Saklanan AsilPOS günleri */
   totalDays: number;
-  /** Geçiş gününden önceki (ya da geçiş günü yokken bütün) günler: hesaplara girmez */
+  /** Geçiş gününden önceki (ya da geçiş günü yokken bütün) günler: ürün satışları hesaplara girmez */
   trialDays: number;
   /** Geçiş gününden düne AsilPOS günü gelmeyen günler (onaylı kapalı günler hariç) */
   missing: string[];
@@ -375,6 +375,11 @@ export interface AsilposCardSummary {
   headline: string;
   /** Ek satırlar */
   lines: string[];
+  /**
+   * Kasa AsilPOS'tayken deneme günü varsa kartın son satırı: yazılmış Kasa raporu sayılır. `lines`'ta değil: asistanın
+   * okuduğu satırlar sabittir (tests/asistan-asilpos-tumu.test.ts), kuralı asistana sistem istemi söyler
+   */
+  raporNotu: string | null;
   /** Günlü açık ve elle gönderim bekleyen retler, en yeni gün önce (çözülenler yok) */
   dayRejections: CardDayRejection[];
   /** Güne bağlanamayan son ret (500, gövdesi okunamayan 400); `fresh`: son başarılı gönderimden sonra */
@@ -401,6 +406,9 @@ const capital = (s: string) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
 
 /** Marina dışındaki kasada anahtarın yolu: ortamdaki değişken değil, şubenin kendi anahtarı */
 const BRANCH_KEY_HINT = "Şube ayarları'ndan anahtar kaydedin ya da kurulum kodu gönderin.";
+
+/** Geçiş gününden önceki günlerin satırı: yazılmış Kasa raporu kayıttır, silinene kadar sayılır */
+const denemeSatiri = (n: number) => `${n} deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır.`;
 
 /** Geçiş gününden bu yana: "10 Kasım'dan beri" */
 const sinceText = (d: string) => `${dayLocativeTR(d)}n beri`;
@@ -457,30 +465,32 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
         badge: "Bağlantı kapalı",
         headline: `Geçiş günü seçili (${dayMonthYearTR(c.switchDay)}) ama ${problem}: AsilPOS günleri gelemez.`,
         lines: [last, legacy ? null : BRANCH_KEY_HINT].filter((x): x is string => x !== null),
+        raporNotu: null,
       };
     }
     if (c.secretProblem !== "missing") lines.push(`${capital(problem)}: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin.`);
     if (c.totalDays) lines.push(`Daha önce gelen ${c.totalDays} gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır.`);
-    return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: "Kurulmadı", headline: "Henüz kurulmadı · eski kasa kullanılıyor.", lines };
+    return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: "Kurulmadı", headline: "Henüz kurulmadı · eski kasa kullanılıyor.", lines, raporNotu: null };
   }
 
   let tone: CardTone;
   let badge: string;
   let headline: string;
+  let raporNotu: string | null = null;
   if (!c.switchDay) {
     tone = "green";
     badge = "Bağlı";
     headline = c.totalDays
-      ? "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor, deneme sayılıyor."
+      ? "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme)."
       : "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.";
     if (last) lines.push(last);
-    if (c.totalDays) lines.push(`${c.totalDays} deneme günü (sayılmıyor).`);
+    if (c.totalDays) lines.push(denemeSatiri(c.totalDays));
   } else if (c.switchDay > c.today) {
     tone = "blue";
     badge = "Geçiş bekliyor";
     headline = `Geçiş günü ${dayMonthYearTR(c.switchDay)} (${daysUntilText(c.switchDay, c.today)}). O güne kadar eski kasa geçerli.`;
     if (last) lines.push(last);
-    if (c.trialDays) lines.push(`${c.trialDays} deneme günü (sayılmıyor).`);
+    if (c.trialDays) lines.push(denemeSatiri(c.trialDays));
   } else {
     tone = "green";
     badge = "AsilPOS";
@@ -490,7 +500,10 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
       tone = "amber";
       lines.push("Geçiş gününden beri henüz gün sonu gelmedi.");
     }
-    if (c.trialDays) lines.push(`Geçiş gününden önceki ${c.trialDays} gün deneme (sayılmıyor).`);
+    if (c.trialDays) {
+      lines.push(`Geçiş gününden önceki ${c.trialDays} gün deneme (sayılmıyor).`);
+      raporNotu = "Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır.";
+    }
   }
   if (c.missing.length) {
     if (tone === "green") tone = "amber";
@@ -500,7 +513,7 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
       `Gün sonu gelmeyen ${c.missing.length} gün: ${shown.join(", ")}${more > 0 ? ` ve ${more} gün daha` : ""}. AsilPOS'ta ${KASA_GIDEN_KUTUSU}na bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider.`,
     );
   }
-  return { tone, badge, headline, lines };
+  return { tone, badge, headline, lines, raporNotu };
 }
 
 /**

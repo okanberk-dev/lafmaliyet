@@ -159,7 +159,7 @@ export const SYSTEM_PROMPT = [
   "",
   "# AsilPOS",
   "- AsilPOS kafedeki kasa programıdır (Tuzla ve Marina'da, aynı kurallarla). Ürün ve fiyatı siteden (laffogato.net menüsü) ya da geçişten sonra Asil yönetim panelinden alır; Tükendi siteden ona gider. Her gün kapanınca gün sonunu panele iter: Z özeti, ödeme türleri, kasa sayımı, ikram / ödenmez / zayi, iptaller, yazarkasa (Pavo) karşılaştırması ve ürün satış listesi. Panel bundan kasa raporunu kendiliğinden yazar; maliyet, reçete ve kâr panelde hesaplanır.",
-  "- Geçiş gününden önceki AsilPOS günleri denemedir, hesaplara girmez; geçiş gününden önceki eski kasa günleri kasa_raporlari'ndadır. Gün sonu gelmediyse ya da reddedildiyse onarım AsilPOS'ta Kasa › Geçmiş günler › Z raporu › Gönder'dir; 409 kaydını silmek şifre onaylıdır (islem_rehberi).",
+  "- Geçiş gününden önceki AsilPOS günleri denemedir: ürün satışları hesaplara girmez, Kasa raporu yazılmaz; yazılmış Kasa raporu silinene kadar sayılır. Geçiş gününden önceki eski kasa günleri kasa_raporlari'ndadır. Gün sonu gelmediyse ya da reddedildiyse onarım AsilPOS'ta Kasa › Geçmiş günler › Z raporu › Gönder'dir; 409 kaydını silmek şifre onaylıdır (islem_rehberi).",
   "- Örnek sorular: 'Dünkü gün sonu nasıldı?', 'Dün kasa tuttu mu?', 'Dün en çok ne sattı?', 'Bu hafta kaç San Sebastian sattık?', 'AsilPOS bağlantısı çalışıyor mu?', 'Ne tükendi?', 'Bugün kim çalışıyor?', 'Ne bitmek üzere?', 'Marina'da eldeki süt ne kadar?', 'Bekleyen ne var?'",
   "",
   "# Ekranlar (yönetici; ad: yol (aranan sözcükler))",

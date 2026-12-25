@@ -108,11 +108,11 @@ dilde ayrı yazılır ve saklanır ([docs/DIL.md](docs/DIL.md) › Ay sonu tahmi
 
 **Birleştirilmeyi bekliyor (25 Aralık): panelin küçük görünür kusurları (`panel-kucukler`, #630, 0.159.1, göç yok).** Tahmin
 ayrıntısında "Döküm" yazısı okunur; otomatik raporun "Eksik: …" bölümü okuyanın dilinde; Hatırlatıcılarım mağazada "Mağaza"
-der; kafenin geçiş günü metinleri yazılmış Kasa raporunun sayıldığını söyler; sayım listesi "Eğitimde uygulandı" der (yalnız onay
-yetkilisine); ürün formunda ve etiket penceresinde klavyenin odağı kaybolmaz. Hesap, yetki ve kayıt aynı. Kalanlar:
+der; kafenin geçiş günü metinleri, Ayarlar › AsilPOS kartı, eski kasaya dönüş onayı ve "Kasa kaynağı hâlâ eski kasa" notu yazılmış
+Kasa raporunun sayıldığını söyler; sayım listesi ve sayımın kendi sayfası "Eğitimde uygulandı" der (yalnız onay yetkilisine);
+ürün formunda ve etiket penceresinde klavyenin odağı kaybolmaz. Hesap, yetki ve kayıt aynı. Kalan:
 
 1. Telefonda geçmiş günün başlığına binen "WhatsApp için kopyala" panelde değil: düğme kasanın Geçmiş günler ekranında, kasa deposunun işi.
-2. Şubenin kasası eski kasaya döndürülürken çıkan onay (`posOffConfirmText`, `kasa-anahtari.tsx`) hâlâ "hiçbir hesaba girmez" der.
 
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe

@@ -238,7 +238,15 @@ test("düşen odak: nitelik satırı kalkınca Ekle'ye, Ekle kalkınca yeni sat�
     bas("data-nitelik-kaldir", 0);
     assert.equal(o.odak(), "ad kutusu", "kişi başka yere geçtiyse dokunulmaz");
 
+    // Sayfadan çıkıp geri dönmek (etkiler yeniden çalışır) yeni bir basış değildir
+    o.dusur();
+    form.geriDon();
+    assert.equal(o.odak(), null, "geri dönüşte odak oynamaz");
+    bas("data-nitelik-kaldir", 0);
+    assert.equal(o.odak(), "ekle", "sonraki basışta yine çalışır");
+
     // Kaydet sürerken kapanır, bitince odağı geri alır
+    o.kutu("ad kutusu").focus();
     ref("data-urun-kaydet").current = o.kutu("kaydet");
     const kaydet = async () => {
       (form.tek((e) => e.type === "form").props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
@@ -250,6 +258,9 @@ test("düşen odak: nitelik satırı kalkınca Ekle'ye, Ekle kalkınca yeni sat�
     o.dusur();
     await kaydet();
     assert.equal(o.odak(), "kaydet");
+    o.dusur();
+    form.geriDon();
+    assert.equal(o.odak(), null, "kayıttan sonraki geri dönüşte de");
   } finally {
     ortam.kaldir();
   }

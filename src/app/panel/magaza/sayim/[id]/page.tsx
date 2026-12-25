@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import type { DenemeNotu } from "@/lib/perakende/deneme-uyarisi";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -95,7 +96,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
     <AcilisUyarisi belgeId={belge.id} surum={belge.surum} dil={k.dil} cevrilebilir isaret />
   ) : acilisUyar ? <AcilisUyarisi belgeId={belge.id} surum={belge.surum} dil={k.dil} cevrilebilir={acilisUyar.cevrilebilir} /> : null;
   const alt = [belge.kapsam === "bolum" ? `${m.bolum}: ${belge.kategoriler.join(", ")}` : m.tam, belge.acilis ? m.acilis : null, belge.acan ? m.acan(belge.acan) : null].filter(Boolean).join(" · ");
-  const baslik = (
+  const baslikOf = (egitim: boolean | null | undefined) => (
     <>
       <Geri href={MAGAZA_SAYIM_YOLU} metin={m.sayimlar} />
       <PageHeader
@@ -106,7 +107,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         description={alt}
         meta={
           <>
-            {m.durum[belge.durum]} · {m.acildi} <Zaman iso={belge.acildi} yerel={k.yerel} />
+            {sayimDurumSozu(k.dil, belge.durum, { yetkili: beklenenGorur(k.me.role), egitim }).metin} · {m.acildi} <Zaman iso={belge.acildi} yerel={k.yerel} />
             {yer ? (
               <>
                 {" "}
@@ -126,7 +127,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
     return (
       <DilKoku dil={k.dil}>
         <div lang={k.dil}>
-          {baslik}
+          {baslikOf(null)}
           {uyari ? <div className="mb-4">{uyari}</div> : null}
           <SayimEkrani
             sube={k.sube.id}
@@ -159,7 +160,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil} className="flex flex-col gap-4" data-sayim-durumu={sonra.durum}>
-        <div>{baslik}</div>
+        <div>{baslikOf(y?.egitim)}</div>
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
         <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} denemeNotu={denemeNotu === "bekle" ? null : denemeNotu} />
         {uyari}

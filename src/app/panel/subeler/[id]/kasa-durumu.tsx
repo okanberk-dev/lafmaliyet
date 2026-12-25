@@ -31,6 +31,7 @@ export async function SubeKasaDurumu({ branchId, now = new Date() }: { branchId:
             {l}
           </p>
         ))}
+        {sum.raporNotu ? <p className="text-[13px] leading-5 text-pretty text-ink-mute">{sum.raporNotu}</p> : null}
       </div>
       <KasaRetleri data={data} now={now} />
       <GelenGunler data={data} />
