@@ -1,6 +1,6 @@
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakMiktari } from "@/lib/dil/taslak-sayi";
 
 /**
@@ -20,7 +20,7 @@ export function alinanOku(raw: string, unit: string, dil: Dil): number | null {
 export function alinanHatasi(raw: string, unit: string, dil: Dil, gecersiz: string): string | null {
   if (!raw.trim() || alinanOku(raw, unit, dil) !== null) return null;
   if (!belirsizMi(ortakBicim(dil).miktarOku(raw, unit))) return gecersiz;
-  return raw.includes(",") ? sayiMetin(dil).belirsiz : sayiMetin(dil).binlik;
+  return belirsizSozu(raw, dil);
 }
 
 /** Dil değişince kutu: dokunulmamış kutu kayıtlı miktarı yeni dilde yazar, dokunulmuşun yazımı çevrilir */

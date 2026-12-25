@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, NumberInput } from "@/components/ui/form";
 import { belirsizMi, sayiYa } from "@/lib/dil/bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { dayMonthTR } from "@/lib/reminders";
 import { saveCashBalance } from "@/server/actions/cash-plan";
@@ -32,7 +32,7 @@ export function BalanceDialog({ balance, carry, onClose }: { balance: number | n
   const [tried, setTried] = useState(false);
   const okunan = text.trim() ? tutarOku(text) : null;
   const value = sayiYa(okunan);
-  const error = belirsizMi(okunan) ? sayiMetin(dil).belirsiz : tried && !text.trim() ? m.tutarGirin : text.trim() && value === null ? m.tutariSayiOlarakYazin : null;
+  const error = belirsizMi(okunan) ? belirsizSozu(text, dil) : tried && !text.trim() ? m.tutarGirin : text.trim() && value === null ? m.tutariSayiOlarakYazin : null;
 
   async function save(amount: number | null) {
     setBusy(true);

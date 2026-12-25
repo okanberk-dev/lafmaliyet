@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
@@ -11,7 +12,7 @@ import { Notice } from "@/components/ui/notice";
 import { costBranchFormDefault } from "@/lib/branches";
 import { rentStopajOf, shiftMonth } from "@/lib/calc/engine";
 import { breakEvenOf } from "@/lib/calc/insights";
-import { monthLabel } from "@/lib/format";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { investmentBranchLabel, investmentTotals } from "@/lib/investments";
 import { subeParaBirimi } from "@/lib/para";
 import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
@@ -21,40 +22,51 @@ import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { loadModel } from "@/server/data/dataset";
 import { loadInvestments } from "@/server/data/investments";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import type { SubeTipi } from "@/lib/sube-tipi";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 
 import { FixedExpensesClient, FixedSummary, InvestmentsClient, type FixedBranches, type FixedRow } from "./expenses-client";
+import { giderMetin } from "./gider-metin";
 import { fixedSectionTotals } from "./section-totals";
 import { choiceMonths, closedDataMonths } from "./history-text";
 
-export const metadata: Metadata = { title: "Sabit giderler" };
-
-const DESCRIPTION = "Her ay aynı olan giderler: kira, aidat, internet (KDV hariç).";
-// Yabancı para birimli şubede (P10b): tutarlar şubenin para biriminde, girildiği gibi (Türk KDV'si yok)
-const DESCRIPTION_YABANCI = "Her ay aynı olan giderler: kira, aidat, internet; bu şubenin para biriminde.";
-// Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE =
-  "Günlük, haftalık ve yıllık tutarlar aylığa çevrilir; açık gün kasa raporlarından geliyorsa kapalı gün kirayı ve maaşı düşürmez. Tutar değişince hangi aydan itibaren geçerli olduğu sorulur, önceki aylar eski tutarla kalır.";
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => giderMetin(dil).sabitGiderler);
 
 /**
  * Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), `para` seçili şubenin para birimi (P10b:
  * para biriminde kapalı sekme düşer; Türkiye'de ve "Tümü"de null), içerik yüklenince
  */
-function Header({ tip, para }: { tip?: SubeTipi | null; para?: string | null } = {}) {
+async function Header({ tip, para }: { tip?: SubeTipi | null; para?: string | null } = {}) {
+  const dil = await istekDili();
+  const m = giderMetin(dil);
   return (
     <PageHeader
       path="/panel/giderler"
-      title="Sabit giderler"
-      description={para && yabanciParada(para) ? DESCRIPTION_YABANCI : DESCRIPTION}
-      more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/giderler" role="admin" tip={tip} para={para} />}
+      title={m.sabitGiderler}
+      description={para && yabanciParada(para) ? m.aciklamaYabanci : m.aciklama}
+      more={m.dahaFazla}
+      tabs={<SectionTabs section="giderler" current="/panel/giderler" role="admin" tip={tip} para={para} dil={dil} />}
+      dil={dil}
     />
   );
 }
 
 export default function ExpensesPage() {
+  return (
+    <Suspense fallback={<PageSkeleton rows={10} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const m = giderMetin(dil);
   return (
     <Suspense
       fallback={
@@ -64,7 +76,7 @@ export default function ExpensesPage() {
         </>
       }
     >
-      <EkranKapisi path="/panel/giderler" baslik={<PageHeader path="/panel/giderler" title="Sabit giderler" description={DESCRIPTION} />}>
+      <EkranKapisi path="/panel/giderler" baslik={<PageHeader path="/panel/giderler" title={m.sabitGiderler} description={m.aciklama} dil={dil} />}>
         {/* İstemci bileşenleri (özet, liste, pencereler) tutarı sayfanın para birimiyle yazar (P10b) */}
         <SayfaParasi>
           <ExpensesContent />
@@ -75,6 +87,9 @@ export default function ExpensesPage() {
 }
 
 async function ExpensesContent() {
+  const dil = await istekDili();
+  const m = giderMetin(dil);
+  const { monthLabel } = ortakBicim(dil);
   const me = await requireAdmin("sube");
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): işletme geneli kalem yalnız bütün Türk lirası şubeleri onunsa yazılır
   const ortak = yoneticiSubeyiGorur(me, null);
@@ -129,7 +144,7 @@ async function ExpensesContent() {
   const total = yabanci ? sectionSum(bySection) : model.fixedStandardTotal;
   const nextMonth = shiftMonth(cur, 1);
   const nextTotal = yabanci ? sectionSum(fixedSectionTotals(model.fixedOwnInMonth(nextMonth), st, nextMonth, 0, false)) : model.fixedStandardTotalFor(nextMonth);
-  const note = yabanci ? yabanciKayitNotu("giderler", subeYeri(scope, all), para.birim) : null;
+  const note = yabanci ? yabanciKayitNotu("giderler", subeYeri(scope, all, dil), para.birim, dil) : null;
 
   // Silinemeyecek kalemler ve nedeni (sunucudaki kural): pencere açılmadan "Sil" yerine "Durdur" önerilir
   const blockersRes = await fixedExpenseDeleteBlockers(model.fixedList.map((f) => f.id));
@@ -160,9 +175,9 @@ async function ExpensesContent() {
     inRangeNow: f.inRangeNow,
     valueMonth: f.valueMonth,
     history: f.history,
-    deleteBlocker: blockers[f.id] ?? (blockersRes.ok ? null : "Silme kontrolü yapılamadı; sayfayı yenileyin"),
+    deleteBlocker: blockers[f.id] ?? (blockersRes.ok ? null : m.silmeKontroluYapilamadi),
     branchId: f.branchId ?? null,
-    branchName: open.length > 1 ? (f.branchId ? (nameOf.get(f.branchId) ?? f.branchId) : "İşletme geneli") : null,
+    branchName: open.length > 1 ? (f.branchId ? (nameOf.get(f.branchId) ?? f.branchId) : m.isletmeGeneli) : null,
   }));
 
   return (
@@ -175,7 +190,7 @@ async function ExpensesContent() {
           <Notice tone="neutral" size="sm" title={note.title} text={note.text} />
         </div>
       ) : (
-        <BranchViewChip area="ortak_gider" className="mb-4" />
+        <BranchViewChip area="ortak_gider" className="mb-4" dil={dil} />
       )}
 
       <FixedSummary
@@ -215,7 +230,7 @@ async function ExpensesContent() {
             date: i.date,
             note: i.note,
             branchId: i.branchId,
-            branchName: investmentBranchLabel(i.branchId, scope, nameOf, open.length > 1),
+            branchName: investmentBranchLabel(i.branchId, scope, nameOf, open.length > 1, m.isletmeGeneli),
           }))}
           total={investTotals.total}
           // Şube seçiliyken işletme geneli yatırımlar listede, toplamda değil (bilgi; şube ayrımı)

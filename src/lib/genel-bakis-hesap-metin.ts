@@ -116,6 +116,9 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     subeninParaBirimi: "şubenin para birimi",
     subesinde: (tr: string | number) => `${tr} şubesinde`,
     buSubede: "Bu şubede",
+    yalnizSubeninSabitGiderleri: (yer: string) => `${yer} yalnız şubenin kendi sabit giderleri`,
+    sabitGiderlerGirildigiGibi: (para: string) =>
+      `Tutarlar ${para} ile, girildiği gibi. Maaşlar (Türkiye bordrosu), kira stopajı, başabaş ve işletme geneli giderler Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirasıyla tutulduğu için bu şubede gösterilmez. Kirada ev sahibi türü, faturadaki KDV ve ödemeden kesilen stopaj sorulmaz.`,
     yalnizSubeninHarcamalari: (yer: string) => `${yer} yalnız şubenin kendi harcamaları`,
     harcamalarOdendigiGibi: (para: string) => `Tutarlar ${para} ile, ödendiği gibi. Faturalar, tedarikçi borçları ve işletme geneli harcamalar Türk lirasıyla tutulduğu için bu şubede gösterilmez.`,
     gununKdvSiKasanin: (oran: string | number) => `günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (${oran})`,
@@ -274,6 +277,9 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     subeninParaBirimi: "the branch’s currency",
     subesinde: (tr) => `In the ${tr} branch`,
     buSubede: "In this branch",
+    yalnizSubeninSabitGiderleri: (yer) => `${yer}, only the branch’s own fixed expenses`,
+    sabitGiderlerGirildigiGibi: (para) =>
+      `Amounts are in ${para}, as they were entered. Payroll (Turkish payroll), rent withholding tax, break-even and business-wide expenses follow Turkey’s tax and payroll rules or are kept in Turkish lira, so they aren’t shown in this branch. For rent, the landlord type, VAT on the invoice and withholding tax taken off the payment aren’t asked.`,
     yalnizSubeninHarcamalari: (yer) => `${yer}, only the branch’s own spending`,
     harcamalarOdendigiGibi: (para) => `Amounts are in ${para}, as they were paid. Invoices, supplier debts and business-wide spending are kept in Turkish lira, so they aren’t shown in this branch.`,
     gununKdvSiKasanin: (oran) => `each day’s VAT comes from the till’s VAT breakdown, or the country’s standard rate (${oran}) on days without one`,

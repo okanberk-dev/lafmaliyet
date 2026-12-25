@@ -44,7 +44,7 @@ import { useYazimDili } from "@/components/dil/yazim-dili";
 import { birimAdi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { okunanMiktar } from "@/lib/dil/okunan-miktar";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakMiktari, taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { malGirisiMetin } from "./metin";
 
@@ -233,12 +233,12 @@ export function StockEntryForm({
       const okunan = miktarOku(l.qty, lineUnitOf(l));
       const qty = sayiYa(okunan);
       if (!ing) return setError(m.form.herSatirdaMalzemeSecin);
-      if (belirsizMi(okunan)) return setError(m.form.satirda(ing.name, sayiMetin(dil).belirsiz));
+      if (belirsizMi(okunan)) return setError(m.form.satirda(ing.name, belirsizSozu(l.qty, dil)));
       if (qty === null || !(qty > 0)) return setError(m.form.miktariSifirdanBuyukYazin(ing.name));
       const u = ing.units.find((x) => x.unit === (l.unit || ing.units[0].unit)) ?? ing.units[0];
       const tutar = admin && kind === "giris" && l.amount.trim() ? tutarOku(l.amount) : null;
       const amount = sayiYa(tutar);
-      if (belirsizMi(tutar)) return setError(m.form.satirda(ing.name, sayiMetin(dil).belirsiz));
+      if (belirsizMi(tutar)) return setError(m.form.satirda(ing.name, belirsizSozu(l.amount, dil)));
       // Transferde tutar yok: mal çıkan şubenin maliyetiyle geçer
       if (admin && kind === "giris" && l.amount.trim() && (amount === null || amount < 0)) return setError(m.form.tutarGecersiz(ing.name));
       parsed.push({ ingredientId: ing.id, qty: kind === "duzeltme" && dir === "dus" ? -qty : qty, unit: u.unit, factor: u.factor, amount });

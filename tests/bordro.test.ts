@@ -27,6 +27,7 @@ import { createModel, rentWithholdingRate, staffCost } from "../src/lib/calc/eng
 import type { Dataset } from "../src/lib/calc/types";
 import * as schema from "../src/server/db/schema";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
@@ -170,7 +171,7 @@ test("stopaj profili Giderler'de seçilir: sütunun bütün değerleri, pencered
   const costs = read("src/server/actions/costs.ts");
   assert.match(costs, /taxWithholding: z\.enum\(WITHHOLDINGS\)\.nullable\(\)\.optional\(\)/);
   assert.match(costs, /data\.taxWithholding !== undefined \? \{ taxWithholding: data\.taxWithholding \}/);
-  const dialog = read("src/app/panel/giderler/expenses-client.tsx");
+  const dialog = turkceKaynak("src/app/panel/giderler/expenses-client.tsx");
   assert.match(dialog, /label="Ödemeden kesilen stopaj"/);
 });
 

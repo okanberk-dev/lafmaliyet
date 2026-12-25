@@ -111,7 +111,7 @@ import type { Dil } from "@/lib/dil";
 import { birimAdi, birimKaydi, miktarBirimi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { okunanMiktar } from "@/lib/dil/okunan-miktar";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { sayimFormMetin } from "./form-metin";
 
 export interface FormLine extends CountLineValue {
@@ -802,7 +802,7 @@ const CountRow = memo(function CountRow({
               : soz.form.buAyIleSayildi(birimAdi(l.countUnit, dil), nowUnit, nowUnit)}
           </p>
         ) : null}
-        {invalid ? <p className="mt-0.5 text-xs font-medium text-bad">{belirsizMi(ortakBicim(dil).adetOku(raw, l.unitNow ?? l.countUnit)) ? sayiMetin(dil).belirsiz : soz.form.gecersizMiktarYalnizcaSayi}</p> : null}
+        {invalid ? <p className="mt-0.5 text-xs font-medium text-bad">{belirsizMi(ortakBicim(dil).adetOku(raw, l.unitNow ?? l.countUnit)) ? belirsizSozu(raw, dil) : soz.form.gecersizMiktarYalnizcaSayi}</p> : null}
         {echo ? <p className="mt-0.5 text-xs font-medium text-ink-soft tabular">{echo}</p> : null}
         {unusual && prev !== null ? (
           <p className="mt-0.5 text-xs font-medium text-warn">

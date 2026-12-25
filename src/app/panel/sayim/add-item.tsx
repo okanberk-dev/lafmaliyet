@@ -29,7 +29,7 @@ import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
 import { birimAdi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
-import { sayiMetin } from "@/lib/dil/sayi-metin";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakMiktari, taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { sayimMetin } from "./metin";
 
@@ -171,7 +171,7 @@ export function useCountItemForm({
       const okunan = miktarOku(size, BASE_UNIT[unit]);
       const packageSize = sayiYa(okunan);
       if (packageSize === null || !(packageSize > 0)) {
-        setSizeError(belirsizMi(okunan) ? sayiMetin(dil).belirsiz : m.ekle.paketIcerigini0Buyuk);
+        setSizeError(belirsizMi(okunan) ? belirsizSozu(size, dil) : m.ekle.paketIcerigini0Buyuk);
         focus(ids.size);
         return null;
       }

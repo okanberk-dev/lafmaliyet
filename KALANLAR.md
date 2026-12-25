@@ -7,9 +7,10 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 
 ## 0. Nasıl devam edilir
 
-### Güncel durum (24 Aralık 2026)
+### Güncel durum (25 Aralık 2026)
 
-**Ana dal 0.148.0'da** (24 Aralık; göç 0155'e kadar), açık PR yok. 22, 23 ve 24 Aralık'ta girenler: #586–#595 zinciri
+**Ana dal 0.161.0'da** (25 Aralık; göç 0157'ye kadar); açık tek PR #633 (aşağıda). 0.149.0'dan sonra girenler tablonun altındaki
+başlıklarda. 22, 23 ve 24 Aralık'ta girenler: #586–#595 zinciri
 (0.124.0, tablosu aşağıda) ve şunlar:
 
 | PR | Sürüm | Ne |
@@ -45,8 +46,8 @@ deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kateg
 
 **Sıradaki işler, sırasıyla (24 Aralık):**
 
-1. **`dil-ev-dili` (P7):** yapıldı, birleştirilmeyi bekliyor (0.150.0, aşağıda).
-2. **Dilin kalan dalgaları:** sabit giderler ve yatırımlar (W8'in kalanı); indirilen dosyalar (W15); ürünler, satışlar, giderler, faturalar, ayarlar; konsolun
+1. ~~**`dil-ev-dili` (P7)**~~ birleşti (0.150.0, aşağıda).
+2. **Dilin kalan dalgaları:** indirilen dosyalar (W15); satışlar ve fiyatlar (W3); ürünler ve reçete, faturalar, ayarlar; konsolun
    sayfaları; dışarıdan Claude bağlantısının talimat ve araç metinleri (W13b); yöneticinin Yardım'ı.
 3. **Küçükler:** aşağıda `magaza-prova-panel`, `magaza-acilis-panel` ve `yonetici-sube-kapsami` başlıklarının altında numaralı.
 4. **Mağaza açılışı:** sıra yerelde uydurma verilerle baştan sona denendi (24 Aralık); Uzaktan'ın bu sıradaki ekranları ve
@@ -89,7 +90,7 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Birleştirilmeyi bekliyor (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
+**Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
 mağazada ve dil seçmemiş yöneticide değişiklik yok. Dilini seçmiş kişi seçtiği dilde kalır; İngilizce mağazanın ekibindeyse Hesabım'daki varsayılan
 dil ve Reçete defteri'nin başlığı onda da değişir, English seçmiş herkeste bulunamayan adresin sekme adı ve bilgisayarda asistan düğmesinin adı İngilizce olur. Giriş sayfası davetten
@@ -99,14 +100,14 @@ gelinse de cihazın dilindedir. Kalanlar:
 2. Reçete defteri çevrilmedi: dili İngilizce seçilen Türk lirası kafesinde ekran kapısı kapalı (`src/lib/dil/ev-ekranlari.ts`). Çevrilince
    liste boşaltılır; testi arar.
 
-**Birleştirilmeyi bekliyor (25 Aralık): ay sonu tahmini, İçgörüler ve Kıyas kartı iki dilde (W11a; `dil-ay-sonu-icgoruler`, #629, 0.159.0,
+**Birleşti (25 Aralık): ay sonu tahmini, İçgörüler ve Kıyas kartı iki dilde (W11a; `dil-ay-sonu-icgoruler`, #629, 0.159.0,
 göç yok).** Hesap ve seçim dile bakmaz; Türkçe görende sayfalar, Excel, asistanın ve Claude bağlantısının yanıtları aynı. Günlük özet her
 dilde ayrı yazılır ve saklanır ([docs/DIL.md](docs/DIL.md) › Ay sonu tahmini, İçgörüler ve Kıyas). Kalanlar:
 
 1. ~~**W11b:** Raporlar ve Gelir-gider'in kalanı~~ ve ~~**W11c:** Analiz ve Tutarlılık~~ yapıldı (aşağıda): W11 satırı bitti.
-2. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, giderler, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
+2. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-**Birleştirilmeyi bekliyor (25 Aralık): panelin küçük görünür kusurları (`panel-kucukler`, #630, 0.159.1, göç yok).** Tahmin
+**Birleşti (25 Aralık): panelin küçük görünür kusurları (`panel-kucukler`, #630, 0.159.1, göç yok).** Tahmin
 ayrıntısında "Döküm" yazısı okunur; otomatik raporun "Eksik: …" bölümü okuyanın dilinde; Hatırlatıcılarım mağazada "Mağaza"
 der; kafenin geçiş günü metinleri, Ayarlar › AsilPOS kartı, eski kasaya dönüş onayı ve "Kasa kaynağı hâlâ eski kasa" notu yazılmış
 Kasa raporunun sayıldığını söyler; sayım listesi ve sayımın kendi sayfası "Eğitimde uygulandı" der (yalnız onay yetkilisine);
@@ -114,26 +115,37 @@ Kasa raporunun sayıldığını söyler; sayım listesi ve sayımın kendi sayfa
 
 1. Telefonda geçmiş günün başlığına binen "WhatsApp için kopyala" panelde değil: düğme kasanın Geçmiş günler ekranında, kasa deposunun işi.
 
-**Birleştirilmeyi bekliyor (25 Aralık): Raporlar ve Gelir-gider iki dilde (W11b; `dil-raporlar`, #631, 0.160.0, göç yok).** Şube
+**Birleşti (25 Aralık): Raporlar ve Gelir-gider iki dilde (W11b; `dil-raporlar`, #631, 0.160.0, göç yok).** Şube
 karşılaştırma, Kayıp önleme, kafenin Kaçak raporu ve Gelir-gider'in tablosu, telefon görünümü, dökümleri, hücre ve not formları, online
 satış kartı kişinin dilinde. Hesap motoru dile bakmaz; Türkçe görende sayfalar, Excel, asistanın ve Claude bağlantısının yanıtları
 aynı ([docs/DIL.md](docs/DIL.md) › Gelir-gider ve Raporlar). Kalanlar:
 
 1. ~~**W11c:** Analiz & senaryo ve Tutarlılık~~ yapıldı (aşağıda).
-2. **W8'in kalanı:** Sabit giderler ve yatırımların sayfaları.
+2. ~~**W8'in kalanı:** Sabit giderler ve yatırımların sayfaları~~ yapıldı (aşağıda).
 3. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe.
 4. ~~**Kaçak raporu Türkçede, telefonda:** uzun döküm satırı kırılmaz, sabit sütun rakamları örter~~ yapıldı (W11c ile): 640 px altında iki dilde de kırılır.
 5. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-**Birleştirilmeyi bekliyor (25 Aralık): Analiz & senaryo ve Tutarlılık iki dilde (W11c, W11 satırı bitti; `dil-analiz`, #632, 0.161.0, göç
+**Birleşti (25 Aralık): Analiz & senaryo ve Tutarlılık iki dilde (W11c, W11 satırı bitti; `dil-analiz`, #632, 0.161.0, göç
 yok).** Menü mühendisliği, senaryo simülatörü, Tutarlılık'ın kartları, tablosu, alım pencereleri ve bulguları kişinin dilinde; senaryonun
 tutarları ve Alınan miktarı kişinin yazımıyla okunur. Hesap, eşik, sıra ve renk dile bakmaz; Türkçe görende sayfalar, Excel ve Claude
 bağlantısının yanıtları aynı ([docs/DIL.md](docs/DIL.md) › Analiz & senaryo ve Tutarlılık). Kaçak raporunun uzun döküm satırı telefonda
 Türkçede de kırılır. Kalanlar:
 
-1. **W8'in kalanı:** Sabit giderler ve yatırımların sayfaları.
+1. ~~**W8'in kalanı:** Sabit giderler ve yatırımların sayfaları~~ yapıldı (aşağıda).
 2. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe; Tutarlılık'ın Excel'deki şube notu da.
-3. Öteki dalgalar: ürünler ve reçete, satışlar, giderler, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
+3. Öteki dalgalar: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
+
+**Birleştirilmeyi bekliyor (25 Aralık): sabit giderler ve yatırımlar iki dilde (W8 satırı bitti; `dil-sabit-gider`, #633, 0.162.0, göç
+yok).** Özet, liste, geçmiş, gider ve yatırım pencereleri, onaylar ve bildirimler kişinin dilinde; tutar ve resmi kira kişinin yazımıyla
+okunur. Hesap, sıra, süzgeç ve kayda yazılan dile bakmaz; Türkçe görende sayfa, Excel, asistanın ve Claude bağlantısının yanıtları
+aynı ([docs/DIL.md](docs/DIL.md) › Sabit giderler ve yatırımlar). Kalanlar, sırasıyla:
+
+1. **W15:** indirilen dosyalar (Excel, CSV, PDF, muhasebe paketi) Türkçe.
+2. **W3:** satışlar ve fiyatlar.
+3. Öteki dalgalar: ürünler ve reçete, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
+4. Resmî terimin aslı ("VAT (KDV)", "withholding tax (stopaj)") daha önce çevrilen ekranların çoğunda ilk geçişte yazılmıyor (Gelir-gider,
+   Genel bakış, Nakit planı, Ödemeler, Harcamalar, Analiz): ekran ekran eklenir; örnek `tests/dil-sabit-gider.test.ts`.
 
 **Yapıldı, birleşmeyi bekliyor: sayım onayında sayılmayan ürünün satırı ne olduğunu söyler (dal `sayilmayan-satir-anlami`, #635, 0.164.0, göç yok).**
 Uygulanmayacak fark yazılmaz; ürün başka sayımda okutulduysa hangisinde olduğu, iptal edilen sayımda kalan okutmalar ve iptal
@@ -158,17 +170,16 @@ metinleri ve seviyenin duyurulması #628'de; kasa tarafı kasa deposunda.
 Gerçek olan depo belgeleri `gecis` işleminde, canlı girilmişler gibi uygulama sırasıyla bölümlerine ayrılır; mesaj parça parça gelse
 de sonuç aynıdır. Araya başka gerçek belge girmiş depo ayrılmaz, işlem geçmişi söyler (`docs/MAGAZA-STOK.md` › Depo bölümleri, "Deneme bitince").
 
-**İncelemede (25 Aralık): denemenin devri duyurulur, metinler ve açılış işareti (`devir-metinleri-seviye-dort`, #628, 0.158.0, göç yok; #625 ve #626
-canlıya çıktıktan sonra birleşir).** Bağlantı yanıtı seviye 4 der: kasanın devri bilen sürümü denemedeki belgeleri gerçek stok yapar, eskisi önceki gibi
+**Birleşti (25 Aralık): denemenin devri duyurulur, metinler ve açılış işareti (`devir-metinleri-seviye-dort`, #628, 0.158.0, göç yok).** Bağlantı yanıtı seviye 4 der: kasanın devri bilen sürümü denemedeki belgeleri gerçek stok yapar, eskisi önceki gibi
 çalışır. Seviye 4'te onay ve belge notu "deneme bitince kalır" der, denemede uygulanan sayım açılışı kapatır; yönetici ilk gerçek tam sayımı açılış
-sayımı olarak işaretler. Duyuruyu geri almak tek satır, önceki dağıtıma Instant Rollback ile değil (`docs/MAGAZA-STOK.md` › Kasa uçları). Sırada kasa deposunda: kasanın seviye 4'ü konuşması ve
-sözleşme metninin orada eşitlenmesi.
+sayımı olarak işaretler. Duyuruyu geri almak tek satır, önceki dağıtıma Instant Rollback ile değil (`docs/MAGAZA-STOK.md` › Kasa uçları). Kasanın ana dalı da
+seviye 4'ü konuşur, sözleşme metni iki depoda aynı. Sırada kasa deposunda: panelde olup kasada eksik belgeyi geri getirme (okanberk-dev/lafpos#456, taslak).
 
-**İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
+**Birleşti (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
 stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
 yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Seviye 4'ün cümlesi #628'de.
 
-**İncelemede (25 Aralık): depodaki malı bölümler arasında taşıma (`bolumler-arasi-tasima`, #627, 0.157.0, göç yok).** Sayım ya da
+**Birleşti (25 Aralık): depodaki malı bölümler arasında taşıma (`bolumler-arasi-tasima`, #627, 0.157.0, göç yok).** Sayım ya da
 belge açmadan, ürün okutarak ya da listeden seçerek bir bölümden ötekine; deponun toplamı ve kasa değişmez. Bölümsüz'ü eksiye düşen
 ürün aynı ekranda doğru bölümden düzeltilir. Kural `docs/MAGAZA-STOK.md` › Bölümler arası taşıma. Bıraktığı: taşımaların kendi
 listesi yok (işlem geçmişinde tek satır); ekrandaki arama ürünün kendi adında arar, eşanlamlı bilmez.
