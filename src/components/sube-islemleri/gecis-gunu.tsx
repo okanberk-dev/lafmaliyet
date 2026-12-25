@@ -10,7 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { monthLabel } from "@/lib/format";
-import { dayMonthYearTR, switchAffectedMonths, switchDayProblem } from "@/lib/asilpos/switch";
+import { dayMonthYearTR, SWITCH_REMOVE_TEXT, switchAffectedMonths, switchDayProblem } from "@/lib/asilpos/switch";
 import { saveAsilposSwitchDay } from "@/server/actions/asilpos";
 
 /*
@@ -27,7 +27,6 @@ import { saveAsilposSwitchDay } from "@/server/actions/asilpos";
 export function AsilposSwitchDayForm({
   branchId,
   effects,
-  kaldirma = null,
   value,
   today,
   min,
@@ -37,8 +36,6 @@ export function AsilposSwitchDayForm({
 }: {
   branchId: string;
   effects: readonly string[];
-  /** Gün kaldırılırken onay cümlesi (mağazada; switchRemoveText); yoksa kafenin cümlesi. Alanın ipucu da ona göre */
-  kaldirma?: string | null;
   value: string | null;
   today: string;
   min: string;
@@ -78,7 +75,7 @@ export function AsilposSwitchDayForm({
         label="AsilPOS'a geçiş günü"
         htmlFor={`asilpos-gecis-${branchId}`}
         error={problem}
-        hint={`Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS'tan gelen günler deneme sayılır${kaldirma ? ": ürün satışları sayılmaz, Kasa raporu yazılmaz." : ", hiçbir hesaba girmez."}`}
+        hint="Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS'tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz."
       >
         <Input
           id={`asilpos-gecis-${branchId}`}
@@ -135,7 +132,7 @@ export function AsilposSwitchDayForm({
               {!linked ? <Notice tone="warn" size="sm" title="Bağlantı kurulmadı: anahtar girilene kadar AsilPOS günleri gelmez" /> : null}
             </>
           ) : (
-            <p>{kaldirma ?? "AsilPOS'tan gelen bütün günler deneme olur ve hiçbir hesaba girmez."}</p>
+            <p>{SWITCH_REMOVE_TEXT}</p>
           )}
           <p className="text-[13px] text-ink-mute">
             {months.length

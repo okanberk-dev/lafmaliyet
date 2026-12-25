@@ -8,7 +8,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import type { Dil } from "@/lib/dil";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
 import { loadMyReminders, assignablePeople } from "@/server/data/user-reminders";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 
@@ -16,8 +16,8 @@ import { MyReminders } from "./my-reminders";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => hatirlaticiMetin(dil).baslik);
 
-/** Başlık iki rolde: bağlam satırı rolün ağacından (yöneticide "Kafe"; personelde üst düzey ekran, satır yok) */
-function MyRemindersHeader({ role, dil }: { role: "admin" | "staff"; dil: Dil }) {
+/** Başlık iki rolde: bağlam satırı rolün ağacından (yöneticide "Kafe", mağazada "Mağaza"; personelde üst düzey ekran, satır yok) */
+function MyRemindersHeader({ role, dil, isTuru }: { role: "admin" | "staff"; dil: Dil; isTuru?: string | null }) {
   const m = hatirlaticiMetin(dil);
   return (
     <PageHeader
@@ -25,6 +25,7 @@ function MyRemindersHeader({ role, dil }: { role: "admin" | "staff"; dil: Dil })
       path="/panel/hatirlaticilarim"
       role={role}
       dil={dil}
+      isTuru={isTuru}
       description={
         // yönetici-kapsamı: muaf başlığın metni
         role === "admin"
@@ -67,8 +68,9 @@ async function DilliSayfa({ children }: { children: ReactNode }) {
 async function MyRemindersContent() {
   const dil = await istekDili();
   const user = adminActor(await requireCan("kayit.yaz", "kendi"));
-  const [{ open, done }, people] = await Promise.all([
+  const [{ open, done }, sube, people] = await Promise.all([
     loadMyReminders(user.id),
+    selectedBranchRow(),
     // Yalnız yönetici başkasına hatırlatıcı kurabilir (src/server/actions/user-reminders.ts assignTarget). Kişiler seçili
     // şubenin ve şubesi olmayanlar (şube ayrımı; "Tümü"de herkes)
     // yönetici-kapsamı: sube kişiler onun listesinden (hesapSeciciKosulu)
@@ -76,7 +78,7 @@ async function MyRemindersContent() {
   ]);
   return (
     <>
-      <MyRemindersHeader role={user.role} dil={dil} />
+      <MyRemindersHeader role={user.role} dil={dil} isTuru={sube?.businessType} />
       <MyReminders role={user.role} open={open} done={done} people={people} />
     </>
   );

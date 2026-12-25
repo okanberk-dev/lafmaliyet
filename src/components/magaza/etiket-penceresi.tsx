@@ -2,7 +2,7 @@
 
 import { Loader2, Printer } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -15,6 +15,7 @@ import { magazaEtiketOzeti, magazaIciKodlariVer } from "@/server/actions/magaza-
 import type { EtiketOzeti, EtiketSorunu, KodSonucu } from "@/server/perakende/etiket";
 
 import { useHataMetni } from "./hata-metni";
+import { dusenOdagiKoy } from "./odak";
 import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
@@ -67,6 +68,18 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
   const [bekliyor, setBekliyor] = useState<"pdf" | "kod" | null>(null);
   const [indi, setIndi] = useState(false);
   const [kod, setKod] = useState<{ yapilan: number; toplam: number; sonuc: KodSonucu | null } | null>(null);
+  const indirDugmesi = useRef<HTMLButtonElement>(null);
+  const kodDugmesi = useRef<HTMLButtonElement>(null);
+  const kodDurumu = useRef<HTMLDivElement>(null);
+  const oncekiIs = useRef<"pdf" | "kod" | null>(null);
+  // Basılan düğme iş sürerken kapanır ya da kalkar: düşen odak kod işinde ilerlemeye ve sonucuna (hiç kod verilmediyse geri
+  // gelen düğmeye), PDF'ten sonra yine "PDF indir"e döner
+  useEffect(() => {
+    if (bekliyor === "kod") dusenOdagiKoy(kodDurumu.current);
+    else if (oncekiIs.current === "pdf" && !bekliyor) dusenOdagiKoy(indirDugmesi.current);
+    else if (oncekiIs.current === "kod" && !kodDurumu.current?.textContent && document.activeElement === kodDurumu.current) kodDugmesi.current?.focus({ preventScroll: true });
+    oncekiIs.current = bekliyor;
+  }, [bekliyor]);
 
   useEffect(() => {
     let birakildi = false;
@@ -176,7 +189,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
           <Button variant="ghost" size="lg" onClick={onClose} disabled={!!bekliyor}>
             {m.kapat}
           </Button>
-          <Button variant="primary" size="lg" onClick={indir} disabled={!hazir || !!bekliyor} aria-busy={bekliyor === "pdf" || undefined} data-etiket-indir="">
+          <Button ref={indirDugmesi} variant="primary" size="lg" onClick={indir} disabled={!hazir || !!bekliyor} aria-busy={bekliyor === "pdf" || undefined} data-etiket-indir="">
             {bekliyor === "pdf" ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Printer size={18} aria-hidden="true" />}
             {bekliyor === "pdf" ? m.hazirlaniyor : m.indir}
           </Button>
@@ -264,19 +277,22 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
         ) : null}
         {cok ? <Uyari ton="warn">{m.cokEtiket(sayi(ETIKET_EN_COK))}</Uyari> : null}
 
-        {kod && !kod.sonuc ? (
-          <p className="flex items-center gap-2 text-sm text-ink-soft" role="status">
-            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-            {m.kodVeriliyor(sayi(kod.yapilan), sayi(kod.toplam))}
-          </p>
-        ) : null}
-        {kod?.sonuc ? (
-          <div className="flex flex-col gap-1 text-sm text-ink" role="status" data-kod-verilen={kod.sonuc.verilen}>
-            {kod.sonuc.verilen ? <p className="font-medium">{m.kodVerildi(sayi(kod.sonuc.verilen))}</p> : null}
-            {kod.sonuc.zatenVar ? <p>{m.kodZatenVar(sayi(kod.sonuc.zatenVar))}</p> : null}
-            {kod.sonuc.olmayan.length ? (
-              <Liste baslik={m.kodOlmayan(sayi(kod.sonuc.olmayan.length))} satirlar={kod.sonuc.olmayan.map((x) => ({ id: x.id, ad: x.ad, ek: hataMetni(x.metin, dil) }))} dahaVar={(n) => m.dahaVar(sayi(n))} />
-            ) : null}
+        {kod ? (
+          <div ref={kodDurumu} tabIndex={-1} className="outline-none" data-kod-durumu="">
+            {kod.sonuc ? (
+              <div className="flex flex-col gap-1 text-sm text-ink" role="status" data-kod-verilen={kod.sonuc.verilen}>
+                {kod.sonuc.verilen ? <p className="font-medium">{m.kodVerildi(sayi(kod.sonuc.verilen))}</p> : null}
+                {kod.sonuc.zatenVar ? <p>{m.kodZatenVar(sayi(kod.sonuc.zatenVar))}</p> : null}
+                {kod.sonuc.olmayan.length ? (
+                  <Liste baslik={m.kodOlmayan(sayi(kod.sonuc.olmayan.length))} satirlar={kod.sonuc.olmayan.map((x) => ({ id: x.id, ad: x.ad, ek: hataMetni(x.metin, dil) }))} dahaVar={(n) => m.dahaVar(sayi(n))} />
+                ) : null}
+              </div>
+            ) : (
+              <p className="flex items-center gap-2 text-sm text-ink-soft" role="status">
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                {m.kodVeriliyor(sayi(kod.yapilan), sayi(kod.toplam))}
+              </p>
+            )}
           </div>
         ) : null}
 
@@ -285,7 +301,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
             <Liste baslik={m.barkodsuz(sayi(barkodsuz.length))} satirlar={barkodsuz.map(satir)} dahaVar={(n) => m.dahaVar(sayi(n))} />
             <p className="text-xs text-ink-mute">{m.kodIpucu}</p>
             <div>
-              <Button variant="secondary" size="lg" className="h-auto min-h-11 max-w-full py-2 text-left whitespace-normal" onClick={kodVer} disabled={!!bekliyor} data-kod-ver="">
+              <Button ref={kodDugmesi} variant="secondary" size="lg" className="h-auto min-h-11 max-w-full py-2 text-left whitespace-normal" onClick={kodVer} disabled={!!bekliyor} data-kod-ver="">
                 {m.kodVer(sayi(barkodsuz.length))}
               </Button>
             </div>

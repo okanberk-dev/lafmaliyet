@@ -14,6 +14,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayimEylemleriOf } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -69,6 +70,10 @@ async function Icerik() {
   const acik = belgeler.find((b) => (ACIK_SAYIM_DURUMLARI as readonly string[]).includes(b.durum));
   const om = onayMetinleri(k.dil);
   const yetkili = beklenenGorur(k.me.role);
+  // Denemede uygulanan sayım öbür belgelerin sözüyle, yalnız yetkiliye (eğitim kör sayımda sayana söylenmez); deneme bitip
+  // gerçek olunca `egitim` kalkar, "Uygulandı" ve gerçek stok notu yazar
+  const egitimdeUygulandi = fisMetinleri(k.dil).durum.uygulandi_egitim;
+  const egitimde = (b: BelgeOzeti) => yetkili && b.durum === "uygulandi" && b.egitim === true;
   const eylem = acik ? (
     <ButtonLink href={`${MAGAZA_SAYIM_YOLU}/${acik.id}`} variant="primary" size="lg">
       <ScanBarcode size={18} aria-hidden="true" />
@@ -98,7 +103,7 @@ async function Icerik() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-medium text-ink">{m.belgeAdi(b.id)}</span>
-                      <Badge tone={DURUM_TONU[b.durum]}>{m.durum[b.durum]}</Badge>
+                      {egitimde(b) ? <Badge tone="amber">{egitimdeUygulandi}</Badge> : <Badge tone={DURUM_TONU[b.durum]}>{m.durum[b.durum]}</Badge>}
                       {b.depo ? (
                         <span data-belge-yeri={b.depo.id}>
                           <Badge tone="gray">{b.depo.ad}</Badge>

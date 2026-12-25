@@ -158,9 +158,10 @@ const MAGAZA_SWITCH_EFFECTS: readonly string[] = [
   "Gün sonra ileri alınırsa aradaki günlerin ürün satışları sayılmaz; o günlere yazılmış Kasa raporları kalır ve sayılır. O günler denemeyse raporlarını silin.",
 ];
 
-/** Geçiş günü kaldırılırken mağazanın onay cümlesi; kafede null (formun kendi cümlesi) */
-export const switchRemoveText = (isTuru: string | null | undefined): string | null =>
-  isTuruOf(isTuru) === "perakende" ? "AsilPOS'tan gelen bütün günler deneme olur: ürün satışları sayılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin." : null;
+/** Yazılmış Kasa raporu kayıttır: günü denemeye dönse de silinene kadar sayılır (kafede ve mağazada aynı) */
+export const YAZILMIS_RAPOR_KALIR = "Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin.";
+/** Geçiş günü kaldırılırken onay cümlesi */
+export const SWITCH_REMOVE_TEXT = `AsilPOS'tan gelen bütün günler deneme olur: ürün satışları sayılmaz. ${YAZILMIS_RAPOR_KALIR}`;
 
 /** Her kasada aynı olan etkiler */
 const ASILPOS_SWITCH_COMMON: readonly string[] = [
@@ -170,7 +171,7 @@ const ASILPOS_SWITCH_COMMON: readonly string[] = [
   "Ürün satışları bu günden itibaren AsilPOS'un gün sonlarından gelir: Satışlar, Tutarlılık, Ürünler, Analiz ve Genel bakış onları ay toplamı olarak sayar. Bu günden sonraki aylara yüklenen eski kasa ürün listesi sayılmaz (silinmez); geçiş ayında eski kasa ürün listesi geçiş gününden önceki günler içindir.",
   "Komisyon & hakediş bu günden itibaren her yemek kartının ve platformun satışını AsilPOS'un ödeme türlerinden kart kart alır (ödeme türünün kanalı AsilPOS'ta seçili olmalı); yazdığınız ekstre yine önce gelir.",
   "Ürün ikramı bu günden itibaren AsilPOS'ta işaretlenir: AsilPOS'un ikramları Tutarlılık'ın kayıtlı tüketimine, Zayi & ikram'a ve kasa e-postasına girer; gün sonu gelen günde panele girilmiş ürün ikramı sayılmaz, yenisi girilmez. Hammadde ikramı ve zayi panelde kalır.",
-  "AsilPOS'tan gelen bu günden önceki günler deneme sayılır: Ayarlar'da görünür, hiçbir hesaba girmez.",
+  `AsilPOS'tan gelen bu günden önceki günler deneme sayılır: Ayarlar'da görünür, ürün satışları sayılmaz, Kasa raporu yazılmaz. ${YAZILMIS_RAPOR_KALIR}`,
   "Kasadaki fiyatlar bu günden itibaren yalnız siteye bağlı olmayan ve fiyatı bu günden sonra panelde değişen ürünler içindir ve yalnız yöneticinin işidir (AsilPOS'ta ürün fiyatını kasiyer değiştiremez; personele görev düşmez): siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır, Kasaya işle'de, zilde ve Bugün'de görünmez. Eski kasada değişecek fiyatlar kaydedilmeye devam eder, yalnız gizlenir: geçiş günü kaldırılır ya da ileri alınırsa eksiksiz geri gelir.",
   "Metinler bu günden itibaren eski kasa yerine AsilPOS der: Bugün'ün ve zilin akşam kasa satırı (AsilPOS'ta Günü kapat), Kasa raporu, e-posta ve WhatsApp karşılaştırmaları, kapalı gün kartı; aylık rapor etiketleri (Genel bakış, Gelir-gider, Tutarlılık, Ürünler, Analiz, dışa aktarım, Claude) ayın kasasıyla, geçiş ayında \"Kasa (eski kasa 1–9 · AsilPOS 10–30)\".",
 ];

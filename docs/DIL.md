@@ -190,7 +190,9 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
   kayda yine Türkçe döner (`saklananAciklama`). Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
 - laffogato.net'in Türkçe reddi (Karaoke › Elle ekle): İngilizce okuyana ret kodundan ve alanından panelin sözüyle söylenir
   (`deskMessageFor`, `src/lib/karaoke/desk.ts`).
-- AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)` (`src/lib/asilpos/otomatik-not.ts`).
+- AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)`; yöneticinin gördüğü tam metin `otomatikNotDilinde(not, dil)`
+  (`src/lib/asilpos/otomatik-not.ts`). Sondaki "Eksik: …" bölümünde yalnız sistemin bildiği boşluklar çevrilir
+  (`gunSonuMetin.bosluk`); cihazın iletisi, kapanış notu ve tanınmayan söz yazıldığı gibi kalır.
 - Kapalı ve özel günün işlem geçmişindeki ayrıntısı: `kapaliOlayAyrintisi` (`src/lib/kapali-olay.ts`); tanınmayan ayrıntı İngilizcede
   işlem geçmişine yönlendirir, Türkçesi gösterilmez. Günlük işin ve Paraşüt eşitlemesinin iletisi de öyle: `calismaIletisi`
   (`src/lib/calisma-iletisi.ts`).

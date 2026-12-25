@@ -111,6 +111,13 @@ describe("seviye 4'ün ekranları, veritabanında", { skip: !SERVER_URL && "DEVI
           var_(y.stok, [m.uyari.bekle], [m.uyari.kalir], `${dil} stok ${seviye}`);
         }
       }
+      // Listede de "Eğitimde uygulandı": sayım mal kabulle aynı sözle; sayan yalnız "Uygulandı" görür
+      const egitimde = fisMetinleri(dil).durum.uygulandi_egitim;
+      const uygulanan = await belge();
+      const satir = async (kim: number) => metin(new RegExp(`data-sayim-satiri="${uygulanan}"[\\s\\S]*?</li>`).exec((await ekran("sayimlar", dil, kim)).html)?.[0] ?? "");
+      assert.ok((await satir(kisi.mudur)).includes(egitimde), `${dil} sayım listesi`);
+      assert.ok((await ekran("malKabuller", dil, kisi.mudur)).yazi.includes(egitimde), `${dil} mal kabul listesi`);
+      var_(await satir(kisi.personel), [sayimMetinleri(dil).durum.uygulandi], [egitimde], `${dil} sayanın listesi`);
       for (const seviye of [3, 4]) {
         await kasa.noteKasaStok(o.db, N, seviye);
         const sayan = await ekran("sayim", dil, kisi.personel, sayim);

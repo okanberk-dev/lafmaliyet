@@ -18,7 +18,8 @@ gövde alanından geldiği iki depoda bayt bayt aynı olan [hesap sözleşmesind
 indirim, ciro dışı, KDV, banka POS komisyonu, tutarlılık; `tests/hesap-sozlesmesi.test.ts` belgenin özetini sabitler).
 
 **Varsayılan kapalı (sahibin 26 Ekim kararı).** Kafede bugün eski kasa var. "AsilPOS'a geçiş günü" boşken AsilPOS'un
-gönderdiği günler saklanır ama hiçbir hesaba, ekrana, göreve, hatırlatmaya, e-postaya ya da ön doldurmaya girmez;
+gönderdiği günler saklanır ama hiçbir hesaba, ekrana, göreve, hatırlatmaya, e-postaya ya da ön doldurmaya girmez
+(yazılmış Kasa raporu ayrı kayıttır, silinene kadar sayılır);
 yalnız Ayarlar'daki AsilPOS kartında "deneme" olarak görünür. Anahtar (`ASILPOS_SYNC_SECRET`) yokken altı uç da 503 döner
 ve hiçbir şey yazılmaz. Açma sırası aşağıda, "Açılış sırası".
 
@@ -1567,6 +1568,7 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
 22 Kasım 2026; Tuzla eski kasada (aşağıda "Şubeler").
 
 - **Boş (varsayılan):** eski kasa geçerli. Her şey bugünkü gibi çalışır; AsilPOS'un gönderdiği günler deneme sayılır.
+  Yazılmış Kasa raporu kayıttır: günü denemeye dönse de silinene kadar sayılır (alan, onay penceresi ve Ayarlar kartı söyler).
 - **Dolu:** o günden itibaren kaynak AsilPOS. Bugün değişen: 200 yanıtı `counted: true` der (B07); Kasa raporu o günden
   itibaren AsilPOS'un gün sonuyla açılır, kayıtlı rapor, e-posta ve WhatsApp AsilPOS'tan farklı yazılanı söyler, geç rapor
   AsilPOS'un gün sonuyla (gelmediyse yazarkasa Z fotoğrafıyla) girilir, satışlı AsilPOS günü kapalı gün kanıtıdır,
@@ -1580,7 +1582,7 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   söylemez. Mağazada (iş türü perakende) pencere beş maddedir (`MAGAZA_SWITCH_EFFECTS`; konsol gibi Türkçe): Satışlar ve
   Kasa raporu o günden başlar, önceki günler denemedir, fiyat katalogdan gelir, gün geriye ya da ileri alınırsa ne olur. Gün
   ileri alınınca aradaki günlerin ürün satışları sayılmaz; yazılmış Kasa raporu kayıttır, silinene kadar ciroya ve gelir
-  gidere girer. Gün kaldırılırken de aynısı (`switchRemoveText`). Günü olmayan mağazanın iletisi yalnız "yok" der (24 Aralık
+  gidere girer. Gün kaldırılırken de aynısı (`SWITCH_REMOVE_TEXT`); kafenin penceresi de böyle der (25 Aralık 2026). Günü olmayan mağazanın iletisi yalnız "yok" der (24 Aralık
   2026).
 - **Kural tek yerde:** `src/lib/asilpos/switch.ts` (`isAsilposDay`, `kasaName`, `monthSource`, `switchAffectedMonths`,
   `modposListCounts`, `asilposSalesFrom`, `asilposCountFrom`);
@@ -1775,7 +1777,7 @@ okunamayan 400) son başarılı gönderimden yeniyse kırmızı, değilse gri "�
 **Ayarlar › AsilPOS (kasa)** kartı (yalnız yönetici; saf özet `asilposCardSummary`, `src/lib/asilpos/status.ts`):
 
 - Durum, sakin dille: "Henüz kurulmadı · eski kasa kullanılıyor." (gri, hata değil) · "Bağlı · geçiş günü
-  seçilmedi: AsilPOS günleri saklanıyor, hesaplara girmiyor." · "Geçiş günü 10 Kasım 2026 (4 gün sonra). O güne kadar
+  seçilmedi: AsilPOS günleri saklanıyor, deneme sayılıyor." · "Geçiş günü 10 Kasım 2026 (4 gün sonra). O güne kadar
   kasa eski kasa." · "Kasa AsilPOS (10 Kasım'dan beri)." ve son gün sonu. Kırmızı yalnız geçiş günü seçili ama anahtar
   yokken ("AsilPOS günleri gelemez"). Anahtar 32 karakterden kısa ya da sitenin anahtarıyla aynıysa nedeni yazılır.
 - Güne göre açık retler (kırmızı, her biri kendi kutusunda, en yeni gün önce) ve metni; 409'da, gün hâlâ reddeden Z ile

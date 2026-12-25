@@ -106,7 +106,13 @@ dilde ayrı yazılır ve saklanır ([docs/DIL.md](docs/DIL.md) › Ay sonu tahmi
 1. **W11b:** Raporlar, Analiz, Tutarlılık ve Gelir-gider'in kalanı (tablo, notlar, elle yazılan satırlar) Türkçe.
 2. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, giderler, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-- **Yapılıyor (`panel-kucukler`): yedi küçük görünür kusur** (tahmin ayrıntısının soluk bağlantısı, telefonda binen gün başlığı, eğitimde uygulanan sayımın adı, geçiş gününün kafe metni, üç küçük).
+**Birleştirilmeyi bekliyor (25 Aralık): panelin küçük görünür kusurları (`panel-kucukler`, #630, 0.159.1, göç yok).** Tahmin
+ayrıntısında "Döküm" yazısı okunur; otomatik raporun "Eksik: …" bölümü okuyanın dilinde; Hatırlatıcılarım mağazada "Mağaza"
+der; kafenin geçiş günü metinleri yazılmış Kasa raporunun sayıldığını söyler; sayım listesi "Eğitimde uygulandı" der (yalnız onay
+yetkilisine); ürün formunda ve etiket penceresinde klavyenin odağı kaybolmaz. Hesap, yetki ve kayıt aynı. Kalanlar:
+
+1. Telefonda geçmiş günün başlığına binen "WhatsApp için kopyala" panelde değil: düğme kasanın Geçmiş günler ekranında, kasa deposunun işi.
+2. Şubenin kasası eski kasaya döndürülürken çıkan onay (`posOffConfirmText`, `kasa-anahtari.tsx`) hâlâ "hiçbir hesaba girmez" der.
 
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
@@ -160,10 +166,10 @@ Satışlar'ın ay kutusu AsilPOS'un indirimini bir kez sayar, deneme e-postası 
 aynısı (gidenin rapor cümlesi günün kaydında durur), Kasa raporu'nda sistemin kendi sözleri okuyanın dilinde, mağazada kafe sözleri yok (geçiş günü onayı, Kontrol listeleri,
 Kasa raporu yardımı), taslakken iptal edilen fiş okutmalarını gösterir. Sıradakiler:
 
-1. Otomatik raporun notundaki "Eksik: …" sözü İngilizce okuyana da Türkçe.
-2. Hatırlatıcılarım'ın üst satırı mağazada da "Kafe" der.
-3. Kafenin geçiş günü alanı, penceresi ve Ayarlar › AsilPOS kartı "hiçbir hesaba girmez" der; yazılmış
-   Kasa raporu ise silinene kadar sayılır (mağazanınki bunu söyler). Kafenin metni ayrı bir işte düzeltilir.
+1. ~~Otomatik raporun notundaki "Eksik: …" sözü İngilizce okuyana da Türkçe.~~ (0.159.1)
+2. ~~Hatırlatıcılarım'ın üst satırı mağazada da "Kafe" der.~~ (0.159.1)
+3. ~~Kafenin geçiş günü alanı, penceresi ve Ayarlar › AsilPOS kartı "hiçbir hesaba girmez" der; yazılmış
+   Kasa raporu ise silinene kadar sayılır.~~ (0.159.1)
 
 **Birleşti (24 Aralık): `dil-gunluk` (#615, 0.146.0, göç yok).** Kontrol listeleri, Vardiya, Maaşlar, Personel belgeleri
 ve avansları, Karaoke ve doluluğu, Ödemeler, Nakit planı, Aylık harcamalar, İşçilik / ciro ve personelin Yardım'ı kişinin

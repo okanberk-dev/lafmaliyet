@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/notice";
 import { dateTimeTR, money, num } from "@/lib/format";
 import { durumMetni, hedefUyumlu, KASA_RAPORU_GUN } from "@/lib/asilpos/anahtar-uyumu";
 import { asilposCardSummary } from "@/lib/asilpos/status";
-import { dayMonthYearTR } from "@/lib/asilpos/switch";
+import { dayMonthYearTR, YAZILMIS_RAPOR_KALIR } from "@/lib/asilpos/switch";
 import { anaParaSubesi, type BranchRow } from "@/lib/branches";
 import { asilposCardView } from "@/lib/pos-cards";
 import { ulkeOf } from "@/lib/sube-tipi";
@@ -111,7 +111,7 @@ export async function AsilposCard({
       description={
         anySwitch
           ? "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir."
-          : "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır, hiçbir hesaba girmez."
+          : `Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. ${YAZILMIS_RAPOR_KALIR}`
       }
     >
       <CardContent className="space-y-6">

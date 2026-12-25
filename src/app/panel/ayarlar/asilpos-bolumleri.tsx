@@ -78,7 +78,7 @@ export function GelenGunler({ data, tutar }: { data: AsilposCardData; tutar?: (z
                 {d.counted ? (
                   <Badge tone="green">Sayılıyor</Badge>
                 ) : (
-                  <Badge tone="gray" title="Geçiş gününden önce: hiçbir hesaba girmez">
+                  <Badge tone="gray" title="Geçiş gününden önce: ürün satışları sayılmaz, yazılmış Kasa raporu sayılır">
                     Deneme
                   </Badge>
                 )}

@@ -446,13 +446,15 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     }
   });
 
-  test("Kontrol listeleri'nin bağlam satırı ve konsolun geçiş günü onayı mağazada mağazanın sözleriyle", async () => {
+  test("Kontrol listeleri'nin ve Hatırlatıcılarım'ın bağlam satırı ve konsolun geçiş günü onayı mağazada mağazanın sözleriyle", async () => {
     await dil("tr");
     await girisYap(o, o.users.admin, N);
-    const magaza = await cizSayfa("kontrol/page");
-    assert.match(magaza, /max-sm:hidden[^>]*>Mağaza<\/p>/);
-    await girisYap(o, o.users.admin, "marina");
-    assert.match(await cizSayfa("kontrol/page"), /max-sm:hidden[^>]*>Kafe<\/p>/);
+    for (const s of ["kontrol/page", "hatirlaticilarim/page"]) {
+      await girisYap(o, o.users.admin, N);
+      assert.match(await cizSayfa(s), /max-sm:hidden[^>]*>Mağaza<\/p>/, s);
+      await girisYap(o, o.users.admin, "marina");
+      assert.match(await cizSayfa(s), /max-sm:hidden[^>]*>Kafe<\/p>/, s);
+    }
     const { subeIslemVerisi } = await import("../src/server/sube-islemleri");
     const { switchEffects } = await import("../src/lib/asilpos/switch");
     const etkiler = async (id: string) => (await subeIslemVerisi(id, o.db, SIMDI))?.gecis?.effects;
@@ -462,11 +464,10 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     assert.deepEqual(await etkiler(N), switchEffects({ branchName: "Nairobi", modposNames: [], stockEstimate: true, isTuru: "perakende" }));
     await dil("tr");
     assert.deepEqual(await etkiler("marina"), switchEffects({ branchName: "Marina", modposNames: ["Tuzla"], stockEstimate: true }));
-    // Alanın ipucu onay penceresiyle aynı şeyi söyler: mağazada yazılmış rapor sayılır, "hiçbir hesaba girmez" denmez
+    // Alanın ipucu onay penceresiyle aynı şeyi söyler: yazılmış rapor sayılır, "hiçbir hesaba girmez" denmez (kafede de)
     const { AsilposSwitchDayForm } = await import("../src/components/sube-islemleri/gecis-gunu");
     const ipucu = async (id: string) => metin(await ciz(createElement(AsilposSwitchDayForm, { branchId: id, ...(await subeIslemVerisi(id, o.db, SIMDI))!.gecis! })));
-    assert.match(await ipucu(N), /Boş kalırsa AsilPOS'tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz\./);
-    assert.match(await ipucu("marina"), /Boş kalırsa AsilPOS'tan gelen günler deneme sayılır, hiçbir hesaba girmez\./);
+    for (const id of [N, "marina"]) assert.match(await ipucu(id), /Boş kalırsa AsilPOS'tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz\./, id);
   });
 
   test("taslakken iptal edilen mal kabul ve stok çıkışı: okutmalar salt okunur görünür", async () => {

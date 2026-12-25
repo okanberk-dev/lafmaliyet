@@ -460,7 +460,7 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
       };
     }
     if (c.secretProblem !== "missing") lines.push(`${capital(problem)}: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin.`);
-    if (c.totalDays) lines.push(`Daha önce gelen ${c.totalDays} gün saklanıyor, hiçbir hesaba girmiyor.`);
+    if (c.totalDays) lines.push(`Daha önce gelen ${c.totalDays} gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır.`);
     return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: "Kurulmadı", headline: "Henüz kurulmadı · eski kasa kullanılıyor.", lines };
   }
 
@@ -471,7 +471,7 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
     tone = "green";
     badge = "Bağlı";
     headline = c.totalDays
-      ? "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor, hesaplara girmiyor."
+      ? "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor, deneme sayılıyor."
       : "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.";
     if (last) lines.push(last);
     if (c.totalDays) lines.push(`${c.totalDays} deneme günü (sayılmıyor).`);

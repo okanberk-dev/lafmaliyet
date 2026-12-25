@@ -1,5 +1,6 @@
 // Etiket penceresinin indirim seçeneği (docs/PERAKENDE-KATALOG.md §9.10): yalnız indirimde ürün varsa ve sayısıyla çıkar,
 // kapalı başlar, kapalıyken istek önceki gibi gider; kasanın yeni fiyatı ne zaman aldığı her zaman yazar.
+// Basılan düğme kapanınca ya da kalkınca klavyenin odağı sayfanın gövdesinde kalmaz.
 // Çalıştırma: npx tsx --test tests/magaza-etiket-penceresi.test.ts
 
 import assert from "node:assert/strict";
@@ -17,9 +18,10 @@ const stub = (id: string, exports: unknown) => {
   require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
 };
 let ozet: EtiketOzeti;
+let kodYaniti: unknown = { ok: false, kod: "genel", metin: "" };
 stub("server-only", {});
 stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/panel/magaza/urunler" });
-stub("../src/server/actions/magaza-urun", { magazaEtiketOzeti: async () => ({ ok: true, ozet }), magazaIciKodlariVer: async () => ({ ok: false, kod: "genel", metin: "" }) });
+stub("../src/server/actions/magaza-urun", { magazaEtiketOzeti: async () => ({ ok: true, ozet }), magazaIciKodlariVer: async () => kodYaniti });
 
 test("eski fiyat seçeneği yalnız indirimde ürün varsa, sayısıyla ve kapalı gelir; istek yalnız seçilince taşır; kasa uyarısı hep yazar", async () => {
   const { EtiketDugmesi } = await import("../src/components/magaza/etiket-penceresi");
@@ -66,6 +68,61 @@ test("eski fiyat seçeneği yalnız indirimde ürün varsa, sayısıyla ve kapal
       await indir();
       assert.equal(govdeler[once + 1].indirim, true);
     }
+  } finally {
+    globalThis.fetch = eskiFetch;
+    ortam.kaldir();
+  }
+});
+
+test("düşen odak: kod verilirken ilerlemeye ve sonucuna, hiç kod verilmediyse düğmeye; PDF'ten sonra indirme düğmesine", async () => {
+  const { EtiketDugmesi } = await import("../src/components/magaza/etiket-penceresi");
+  const body = {};
+  const ortam = sahteOrtam();
+  const document: Record<string, unknown> = Object.assign(ortam.document, { body, activeElement: body });
+  const kutu = (textContent = "") => {
+    const el = { textContent, focus: () => void (document.activeElement = el) };
+    return el;
+  };
+  const eskiFetch = globalThis.fetch;
+  globalThis.fetch = (async () => Response.json({ metin: "x" }, { status: 400 })) as unknown as typeof fetch;
+  try {
+    ozet = { urun: 1, arsiv: 0, fiyatsiz: [], satisDisi: 0, indirimli: 0, adet: null, sorunlar: [{ id: 1, ad: "Sample shirt", nitelik: null, barkod: null, karakter: false, kisalan: [] }] } as unknown as EtiketOzeti;
+    const dugme = sahne(EtiketDugmesi, { subeId: "ornek", dil: "tr", yerel: "tr-TR", hedef: { ids: [1] } });
+    (dugme.tek((e) => e.props["data-etiket-ac"] !== undefined).props.onClick as () => void)();
+    const p = dugme.tek((e) => turAdi(e) === "EtiketPenceresi", "pencere");
+    const pencere = sahne(p.type as (x: object) => ReactNode, p.props);
+    await pencere.bekle();
+    const kodDugmesi = () => pencere.tek((e) => e.props["data-kod-ver"] !== undefined, "kod düğmesi");
+    const kodVer = kodDugmesi();
+    const verKutusu = kutu();
+    (kodVer.props.ref as { current: unknown }).current = verKutusu;
+    // Kod verilemedi: ilerleme boşalır, geri gelen düğme odağı alır
+    (kodVer.props.onClick as () => void)();
+    const durum = pencere.tek((e) => e.props["data-kod-durumu"] !== undefined, "kod durumu");
+    assert.equal(durum.props.tabIndex, -1);
+    const durumKutusu = kutu();
+    (durum.props.ref as { current: unknown }).current = durumKutusu;
+    durumKutusu.focus();
+    await pencere.bekle();
+    assert.equal(document.activeElement, verKutusu);
+
+    // Kod verildi: odak ilerlemeye geçer, sonuç aynı kutuda yazar ve odak orada kalır
+    kodYaniti = { ok: true, sonuc: { verilen: 1, zatenVar: 0, olmayan: [] } };
+    document.activeElement = body;
+    durumKutusu.textContent = "1 ürüne kod verildi";
+    (kodDugmesi().props.onClick as () => void)();
+    assert.equal(document.activeElement, durumKutusu);
+    await pencere.bekle();
+    assert.equal(document.activeElement, durumKutusu);
+
+    // PDF hazırlanırken düğme kapanır, bitince odağı geri alır
+    const indir = (pencere.tek((e) => turAdi(e) === "Dialog").props.footer as { props: { children: { props: { onClick: () => void; ref: { current: unknown } } }[] } }).props.children[1];
+    const indirKutusu = kutu();
+    indir.props.ref.current = indirKutusu;
+    document.activeElement = body;
+    indir.props.onClick();
+    await pencere.bekle();
+    assert.equal(document.activeElement, indirKutusu);
   } finally {
     globalThis.fetch = eskiFetch;
     ortam.kaldir();

@@ -1,6 +1,7 @@
 // Mağazanın ürün sayfası: kaydettikten sonra sayfa yenilenir ve form yeni değerlerle baştan kurulur; "Kaydedildi" notu buna
 // rağmen durur (src/components/magaza/urun-formu.tsx › DuzenlenenUrunFormu). Bir alan değişince ya da sayfadan ayrılınca kalkar.
 // Fiyat düşürülünce eski fiyatı liste fiyatına yazma önerisi: yalnız alanı doldurur, Kaydet'e dek hiçbir şey gitmez.
+// Basılan düğme kalkınca ya da kapanınca klavyenin odağı sayfanın gövdesinde kalmaz.
 // Çalıştırma: npx tsx --test tests/magaza-urun-formu.test.ts
 
 import assert from "node:assert/strict";
@@ -10,6 +11,7 @@ import { test } from "node:test";
 import type { ReactNode } from "react";
 
 import type { UrunFormuProps } from "../src/components/magaza/urun-formu";
+import { NITELIK_EN_COK } from "../src/lib/perakende/katalog";
 import { kdvGorunumu } from "../src/lib/perakende/vergi";
 import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
 
@@ -188,6 +190,66 @@ test("fiyat düşürülünce eski fiyatı üstü çizili gösterme önerisi: lis
       birimli.yaz("satisBirimi", "metre");
       assert.equal(birimli.alan("listeFiyati").props.value, "2000");
     }
+  } finally {
+    ortam.kaldir();
+  }
+});
+
+/** Sahte belge: odaktaki öğe düşünce gövdede; `kutu` odaklanınca adını yazan öğe */
+const odakSahnesi = (document: Record<string, unknown>) => {
+  const body = {};
+  Object.assign(document, { body, activeElement: body });
+  const kutu = (ad: string) => {
+    const el = { ad, focus: () => void (document.activeElement = el) };
+    return el;
+  };
+  return { kutu, odak: () => (document.activeElement as { ad?: string }).ad ?? null, dusur: () => void (document.activeElement = body) };
+};
+
+test("düşen odak: nitelik satırı kalkınca Ekle'ye, Ekle kalkınca yeni satırın adına, kayıttan sonra Kaydet'e; kişi başka yerdeyse oynamaz", async () => {
+  const { DuzenlenenUrunFormu } = await import("../src/components/magaza/urun-formu");
+  const ortam = sahteOrtam();
+  const o = odakSahnesi(ortam.document);
+  try {
+    const sabit = { subeId: "ornek", dil: "tr" as const, currency: "TRY", yerel: "tr-TR", kesir: 2, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("TR", "tr", null), azVarsayilan: 5, okuyucu: false };
+    const nitelikler = Array.from({ length: NITELIK_EN_COK - 1 }, (_, i) => ({ name: `N${i}`, value: "x" }));
+    const sayfa = sahne(DuzenlenenUrunFormu, { ...sabit, urun: { ...urun({ fiyat: 100_00 }), nitelikler } });
+    const p = sayfa.tek((e) => turAdi(e) === "UrunFormu", "form");
+    const form = sahne(p.type as (x: object) => ReactNode, p.props);
+    const tek = (ad: string, deger?: unknown) => form.tek((e) => (deger === undefined ? e.props[ad] !== undefined : e.props[ad] === deger), ad);
+    const ref = (ad: string, deger?: unknown) => tek(ad, deger).props.ref as { current: unknown };
+    const bas = (ad: string, deger?: unknown) => (tek(ad, deger).props.onClick as () => void)();
+    assert.equal(o.odak(), null, "açılışta odak oynamaz");
+
+    // Son satır eklenince "Ekle" kalkar (React ref'ini boşaltır)
+    const ekle = ref("data-nitelik-ekle");
+    ref("data-nitelik-adi", NITELIK_EN_COK - 2).current = o.kutu("son ad");
+    bas("data-nitelik-ekle");
+    assert.deepEqual(form.bul((e) => e.props["data-nitelik-ekle"] !== undefined), []);
+    assert.equal(o.odak(), "son ad");
+    assert.equal(form.bul((e) => e.props["data-nitelik-adi"] !== undefined && e.props.ref !== undefined).length, 1, "yalnız son satırın adı");
+
+    // Satır kaldırılınca "Ekle" geri gelir ve odağı alır
+    o.dusur();
+    ekle.current = o.kutu("ekle");
+    bas("data-nitelik-kaldir", 2);
+    assert.equal(o.odak(), "ekle");
+    o.kutu("ad kutusu").focus();
+    bas("data-nitelik-kaldir", 0);
+    assert.equal(o.odak(), "ad kutusu", "kişi başka yere geçtiyse dokunulmaz");
+
+    // Kaydet sürerken kapanır, bitince odağı geri alır
+    ref("data-urun-kaydet").current = o.kutu("kaydet");
+    const kaydet = async () => {
+      (form.tek((e) => e.type === "form").props.onSubmit as (e: unknown) => void)({ preventDefault() {} });
+      await form.bekle();
+      form.ciz(p.props);
+    };
+    await kaydet();
+    assert.equal(o.odak(), "ad kutusu", "Enter ile kaydeden alanında kalır");
+    o.dusur();
+    await kaydet();
+    assert.equal(o.odak(), "kaydet");
   } finally {
     ortam.kaldir();
   }
