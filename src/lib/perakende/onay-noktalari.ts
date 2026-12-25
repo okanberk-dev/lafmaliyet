@@ -50,6 +50,27 @@ export interface YoldakiBelgeler {
 }
 export const YOLDA_BELGE_EN_COK = 5;
 
+/**
+ * Bitir penceresinin noktaları: sayım sürerken, yalnız onaylayana. Kasa farkı henüz hesaplamadı: stok kasanın son bildirdiği
+ * (`an`), sayılan o ana dek okutulan. Bilinmeyen barkod ve telefonda bekleyen okutma pencerede zaten yazar; "kasada yok" ve
+ * "Sıfırla" kasanın sonucu gelmeden bilinmez
+ */
+export interface BitirNoktalari {
+  azalan?: { urun: number; adet: number; ornekler: AzalanOrnegi[] };
+  artan?: { urun: number };
+  yolda?: YoldakiBelgeler;
+  /** Kasanın stok bildiriminin anı; bildirim yoksa null (azalan ve artan söylenmez) */
+  an: string | null;
+}
+/** En çok azalandan aza, en çok `BITIR_ORNEK_EN_COK` */
+export interface AzalanOrnegi {
+  ad: string;
+  stok: number;
+  sayilan: number;
+  onceki: OncekiKayit;
+}
+export const BITIR_ORNEK_EN_COK = 5;
+
 export type BekleyenTelefon = Pick<SayimCihazi, "cihaz" | "cihazAdi" | "kisi"> & { kuyrukta: number; sonTemas: string };
 
 export const SIFIRLA_SAYIM_EN_COK = 5;
@@ -70,6 +91,11 @@ type Satir = OnaySatiri & { urunId: number };
  */
 export function stokAzalir(x: OnaySatiri): boolean {
   return onayaGirer(x) && (x.fark ?? 0) < 0;
+}
+
+/** Yeni sayının yerine geçeceği eski sayı: yalnız aynı yerdeki sayımınki, başka yerin stoğu bu onayla değişmez */
+export function yerineGecer(k: OncekiKayit | undefined): boolean {
+  return k?.tur === "sayim" && k.yer === undefined;
 }
 
 /** Sıfırla'nın stoğunu sileceği ürün: sayılmamış, stoğu sıfırın üstünde */
@@ -109,8 +135,7 @@ export interface OnayVerisi {
 /** Belgenin satırlarından ve okunan kayıtlardan noktalar */
 export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda }: OnayVerisi): OnayBulgulari {
   const azalan = satirlar.filter((x) => stokAzalir(x) && onceki.has(x.urunId));
-  // Yeni sayı yalnız aynı yerdeki sayımın yerine geçer: başka yerin stoğu bu onayla değişmez
-  const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && onceki.get(x.urunId)?.tur === "sayim" && onceki.get(x.urunId)?.yer === undefined);
+  const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && yerineGecer(onceki.get(x.urunId)));
   // Artı adedi olmayan barkodun (yalnız geri alma) stoğa girmeyen malı yok
   const girmeyen = bilinmeyenler.reduce((n, x) => n + Math.max(0, x.sayilan), 0);
   const kasadaYok = satirlar.filter((x) => x.kasadaYok).length;

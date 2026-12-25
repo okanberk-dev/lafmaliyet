@@ -423,6 +423,52 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.equal((await noktalar(D))?.yolda?.sayi, 3);
   });
 
+  // ---------------------------------------------------------------- Bitir penceresi
+
+  test("Bitir penceresi: onaylayan stoğu azalacak ürünü saymaya devam edebilecekken görür; sayan yalnız bugünkü yanıtı alır", async () => {
+    const mallar = await urunler("Cup", 7);
+    const [kupa] = mallar;
+    const [hali, saat] = await urunler("Rug", 2);
+    const S1 = await sayimUygula([...mallar.map((x) => [x.barkod, 18] as const), [hali.barkod, 4]]);
+    const T = await fis({ tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "IMP-1", depo: null }, [[saat.barkod, 1]], false);
+    await kasa.ozet();
+    const id = await ac();
+    await okut(id, [...mallar.slice(0, 6).map((x, i) => [x.barkod, 11 + i] as const), [hali.barkod, 9], [saat.barkod, 2]]);
+    const c = await b.sayimCihazlari(kim.mudur, id, N, o.db);
+    assert.deepEqual(c.onayda?.azalan, {
+      urun: 6,
+      adet: 7 + 6 + 5 + 4 + 3 + 2,
+      ornekler: [0, 1, 2, 3, 4].map((i) => ({ ad: `Cup 0${i + 1}`, stok: 18, sayilan: 11 + i, onceki: { id: S1, tur: "sayim", adet: 18, an: c.onayda!.azalan!.ornekler[0].onceki.an } })),
+    });
+    assert.deepEqual([c.onayda?.artan, c.onayda?.yolda], [{ urun: 1 }, { sayi: 1, belgeler: [{ id: T, tur: "mal_kabul" }] }]);
+    assert.equal(typeof c.onayda?.an, "string");
+    // Sayan: anahtar hiç yok, öbürleri aynı
+    const { onayda, simdi, ...hepsi } = c;
+    const { simdi: _, ...sayan } = await b.sayimCihazlari(kim.personel, id, N, o.db);
+    assert.deepEqual([sayan, !!onayda, !!simdi], [hepsi, true, true]);
+
+    // Gösterilen tahmin kasanın sonucuyla aynı (arada satış yoksa); bitince pencere değil onay kartı söyler
+    await bitir(id);
+    const n = await noktalar(id);
+    assert.deepEqual([n?.azalan, n?.artan], [{ urun: 6, adet: 27 }, { urun: 1 }]);
+    assert.equal("onayda" in (await b.sayimCihazlari(kim.mudur, id, N, o.db)), false);
+    assert.equal(kasa.stok(kupa.id), 18);
+  });
+
+  test("Bitir penceresi: söylenecek nokta yoksa ve kasa stok bildirmediyse yanıt bugünkü gibi", async () => {
+    const [kupa, saat] = await urunler("Cup", 2);
+    await sayimUygula([[kupa.barkod, 18]]);
+    await o.db.delete(s.magazaStokOzetleri);
+    const id = await ac();
+    await okut(id, [[kupa.barkod, 5]]);
+    assert.equal("onayda" in (await b.sayimCihazlari(kim.mudur, id, N, o.db)), false, "kasanın stoğu bilinmiyor");
+    kasa.oyna(saat.id, 9);
+    kasa.oyna(kupa.id, -13);
+    await kasa.ozet();
+    await okut(id, [[saat.barkod, 1]]);
+    assert.equal("onayda" in (await b.sayimCihazlari(kim.yonetici, id, N, o.db)), false, "sayılan stokla aynı; öbürü önceden sayılmamış");
+  });
+
   // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona
 
   test("prova: iki sayım, depoya taşıma, süren sayım; her uyarı görünür, işaretsiz onaylanmaz, her biri çözülür ve onaydan sonra stok belgenin dediğidir", async () => {

@@ -83,7 +83,7 @@ import {
   type SayimCihazi,
   type SuzgecSayilari,
 } from "@/lib/perakende/sayim-onay";
-import { gerekenIsaretler, isaretKaydi, isaretlerTamam, type OnayNoktalari, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
+import { gerekenIsaretler, isaretKaydi, isaretlerTamam, type BitirNoktalari, type OnayNoktalari, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
 import { gorunenStokKodu, stokKoduAnahtari, StokKoduEslemesi, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_DURUMLARI, stokGizli, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
 import { BOLUM_YOK, bolumdenAliyorMu, bolumKimligiMi, bosalacakBolumler, okutmaBolumuSemasi, okutmaDeposu, type OkutmaBolumuSecimi } from "@/lib/perakende/depo-bolumu";
@@ -104,7 +104,7 @@ import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
 import { maliyetGorur } from "./katalog";
 import { magazayiGorur, type MagazaKisisi } from "./kisi";
-import { onayNoktalariOku } from "./onay-noktalari";
+import { bitirNoktalari, onayNoktalariOku } from "./onay-noktalari";
 import { kasayaSigmaz } from "./stok-kasa-cikti";
 import { adAramasi } from "./urun-arama";
 
@@ -2358,6 +2358,11 @@ export interface SayimCihazlari {
   bilinmeyen?: BilinmeyenKodlar;
   /** Depo sayımında hiç okutulmayan etkin bölümlerin adları (stok söylenmez: kör sayım); yoksa anahtar yok */
   okutulmayanBolumler?: string[];
+  /**
+   * Yalnız `stok.onay` sahibinin yanıtında, sayım sürerken: onaylanınca stoğu değişecekler (kör sayım: sayanın yanıtında bu
+   * anahtar hiç yok); söylenecek nokta yoksa da yok
+   */
+  onayda?: BitirNoktalari;
 }
 
 /** Belgenin ürününü bekleyen kodları; okutmaya açık belgede kapanışın yapacağı son eşleme sayılır (`eslemePlani`) */
@@ -2378,7 +2383,8 @@ async function bekleyenKodlar(db: Exec, b: Belge): Promise<string[]> {
 
 /**
  * Bitir'in onay penceresinin verisi (`stok.say`): sayıma okutma gönderen cihazlar kişi ve cihaz adıyla, okutma sayısı, son
- * gönderim anı ve telefonun son gönderimde bildirdiği kuyruk. Beklenen, fark ve stok YOK (sayan da görür). Cihaz satırı olmayan
+ * gönderim anı ve telefonun son gönderimde bildirdiği kuyruk. Beklenen, fark ve stok YOK (sayan da görür); `onayda` yalnız
+ * onaylayanın yanıtında. Cihaz satırı olmayan
  * eski okutmalar (bu sürümden önce) olaylardan gelir: son temas son okutmanın varışı, kuyruk bilinmiyor
  */
 export async function sayimCihazlari(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb(), turler: readonly BelgeTuru[] = ["sayim"]): Promise<SayimCihazlari> {
@@ -2386,7 +2392,7 @@ export async function sayimCihazlari(kisi: StokKisisi, belgeId: unknown, subeId:
   const b = await sayimKapisi(db, kisi, belgeId, subeId, turler);
   const o = s.magazaStokOkutmalari;
   const c = s.magazaStokCihazlari;
-  const [olaylar, temaslar, kasa, bekleyenler, bolumler] = await Promise.all([
+  const [olaylar, temaslar, kasa, bekleyenler, bolumler, onayda] = await Promise.all([
     db
       .select({
         cihaz: o.cihaz,
@@ -2404,6 +2410,7 @@ export async function sayimCihazlari(kisi: StokKisisi, belgeId: unknown, subeId:
     kasaStokDestegi(b.branchId, db),
     bekleyenKodlar(db, b),
     b.tur === "sayim" ? belgeBolumOzeti(db, b) : Promise.resolve(null),
+    b.tur === "sayim" && b.durum === "sayiliyor" && beklenenGorur(kisi.role) ? bitirNoktalari(db, b) : null,
   ]);
   const okutulmayanBolumler = (bolumler?.bolumler ?? []).filter((x) => !x.arsiv && x.adet === 0).map((x) => x.ad);
   const bilinmeyen = bilinmeyenKodOzeti(bekleyenler);
@@ -2440,6 +2447,7 @@ export async function sayimCihazlari(kisi: StokKisisi, belgeId: unknown, subeId:
     simdi: new Date().toISOString(),
     ...(bilinmeyen ? { bilinmeyen } : {}),
     ...(okutulmayanBolumler.length ? { okutulmayanBolumler } : {}),
+    ...(onayda ? { onayda } : {}),
   };
 }
 

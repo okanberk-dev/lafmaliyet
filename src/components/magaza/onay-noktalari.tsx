@@ -3,15 +3,16 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/form";
-import { bekleyenOkutma, gorunenNoktalar, noktaIsareti, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
+import { bekleyenOkutma, gorunenNoktalar, noktaIsareti, type BitirNoktalari, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
 import { cihazEtiketi, type NoktaSuzgeci } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { cn } from "@/lib/utils";
 
-import { belgeAdiYeriyle, stokBelgesiAdi } from "./sayilmayan-notu";
+import { belgeAdiYeriyle, OncekiKayitNotu, stokBelgesiAdi } from "./sayilmayan-notu";
 import { Zaman } from "./zaman";
 
 /*
@@ -126,6 +127,47 @@ export function OnayNoktalariBlogu({
           </Nokta>
         ) : null}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * Bitir penceresinin kısa hâli (yalnız onaylayana; sayanın yanıtında veri yok): stoğu azalacak ürünler, önceki sayının yerine
+ * geçenler ve yoldaki belgeler. Uyarır, engellemez: saymaya devam etmenin en kolay anı bitirmeden öncedir
+ */
+export function BitirNoktalariKarti({ n, dil, yerel }: { n: BitirNoktalari; dil: SubeDili; yerel: string }) {
+  const m = onayNoktalariMetni[dil];
+  const fazla = n.azalan ? n.azalan.urun - n.azalan.ornekler.length : 0;
+  return (
+    <section className={cn("flex flex-col gap-2 rounded-card px-4 py-3 text-sm text-ink [overflow-wrap:anywhere]", n.azalan ? "bg-warn-soft" : "bg-sunken")} aria-labelledby="bitir-noktalari-baslik" data-bitir-noktalari="">
+      <h3 id="bitir-noktalari-baslik" className="font-semibold">
+        {m.bitir.baslik}
+      </h3>
+      {n.azalan ? (
+        <div className="flex flex-col gap-1" data-bitir-noktasi="azalan">
+          <p>{m.bitir.azalan(n.azalan.urun, n.azalan.adet)}</p>
+          <ul className="flex flex-col gap-1">
+            {n.azalan.ornekler.map((x, i) => (
+              <li key={i}>
+                <span className="block font-medium">{m.bitir.satir(x.ad, x.stok, x.sayilan)}</span>
+                <OncekiKayitNotu x={x.onceki} dil={dil} yerel={yerel} baglantisiz />
+              </li>
+            ))}
+            {fazla > 0 ? <li>{m.bitir.fazla(fazla)}</li> : null}
+          </ul>
+        </div>
+      ) : null}
+      {n.artan ? <p data-bitir-noktasi="artan">{m.artan.cumle(n.artan.urun)}</p> : null}
+      {(n.azalan || n.artan) && n.an ? (
+        <p className="text-ink-soft">
+          {m.bitir.bildirim} <Zaman iso={n.an} yerel={yerel} />
+        </p>
+      ) : null}
+      {n.yolda ? (
+        <p data-bitir-noktasi="yolda">
+          {m.yolda.cumle(n.yolda.sayi)} {n.yolda.belgeler.map((x) => stokBelgesiAdi(x.tur, x.id, dil)).join(", ")}
+        </p>
+      ) : null}
     </section>
   );
 }

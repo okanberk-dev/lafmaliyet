@@ -57,13 +57,18 @@ export function belgeAdiYeriyle(x: { id: number; tur?: string; yer?: string | nu
 }
 
 /** Ürünün stoğa daha önce girdiği belge: ne kadar, nerede ve ne zaman (docs/MAGAZA-STOK.md › Onaylamadan önce bakın) */
-export function OncekiKayitNotu({ x, dil, yerel }: { x: OncekiKayit; dil: SubeDili; yerel: string }) {
+export function OncekiKayitNotu({ x, dil, yerel, baglantisiz = false }: { x: OncekiKayit; dil: SubeDili; yerel: string; /** Pencerede: bağlantı sayımı yarıda bırakırdı */ baglantisiz?: boolean }) {
   const belge = belgeAdiYeriyle(x, dil);
+  const cumle = x.tur === "sayim" ? sayilmayanSatirMetni(dil).baska.sayildi(belge, x.adet) : onayNoktalariMetni[dil].geldi(belge, x.adet);
   return (
     <span className="text-xs text-ink-soft [overflow-wrap:anywhere]" data-onceki-kayit={x.id}>
-      <Link href={belgeYolu(x.tur, x.id)} className="inline-flex min-h-11 items-center text-accent-ink underline underline-offset-2">
-        {x.tur === "sayim" ? sayilmayanSatirMetni(dil).baska.sayildi(belge, x.adet) : onayNoktalariMetni[dil].geldi(belge, x.adet)}
-      </Link>{" "}
+      {baglantisiz ? (
+        cumle
+      ) : (
+        <Link href={belgeYolu(x.tur, x.id)} className="inline-flex min-h-11 items-center text-accent-ink underline underline-offset-2">
+          {cumle}
+        </Link>
+      )}{" "}
       <Zaman iso={x.an} yerel={yerel} saatli={false} />
     </span>
   );

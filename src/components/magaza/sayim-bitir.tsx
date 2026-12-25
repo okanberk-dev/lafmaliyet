@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import type { BitirNoktalari } from "@/lib/perakende/onay-noktalari";
 import { kuyrukAnahtari, kuyrukOku } from "@/lib/perakende/sayim-kuyruk";
 import { cihazEtiketi, geridekiCihazlar, sayimEylemHatasi, type BilinmeyenKodlar, type SayimCihazi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { kuyrukMetni, onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -16,6 +17,7 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { stokSayimCihazlari, stokSayiminiBitir } from "@/server/actions/stok-belgesi";
 
+import { BitirNoktalariKarti } from "./onay-noktalari";
 import { cihazKimligi, depoAc } from "./sayim-depo";
 
 /*
@@ -61,7 +63,7 @@ export function SayimBitir({
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [acik, setAcik] = useState(false);
-  const [veri, setVeri] = useState<(CihazVerisi & { okutulmayanBolumler?: string[] }) | null>(null);
+  const [veri, setVeri] = useState<(CihazVerisi & { okutulmayanBolumler?: string[]; onayda?: BitirNoktalari }) | null>(null);
   const [yukHatasi, setYukHatasi] = useState<SayimEylemHatasi | null>(null);
   const [hata, setHata] = useState<SayimEylemHatasi | null>(null);
   const [bekliyor, basla] = useActionTransition();
@@ -84,7 +86,7 @@ export function SayimBitir({
         return;
       }
       const d = r.data;
-      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}), ...(d.okutulmayanBolumler ? { okutulmayanBolumler: d.okutulmayanBolumler } : {}) });
+      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}), ...(d.okutulmayanBolumler ? { okutulmayanBolumler: d.okutulmayanBolumler } : {}), ...(d.onayda ? { onayda: d.onayda } : {}) });
       if (d.belge.surum !== surum || d.belge.durum !== "sayiliyor") setHata({ kod: "belge_degisti" });
     } catch {
       setYukHatasi({ kod: "genel", metin: "" });
@@ -154,6 +156,7 @@ export function SayimBitir({
               <span data-okutulmayan-bolumler={veri.okutulmayanBolumler.length}>{depoBolumuMetinleri(dil).sayim.okutulmayan(veri.okutulmayanBolumler.join(", "))}</span>
             </Uyari>
           ) : null}
+          {veri?.onayda ? <BitirNoktalariKarti n={veri.onayda} dil={dil} yerel={dil === "en" ? "en-GB" : "tr-TR"} /> : null}
           {veri ? <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} /> : null}
           {hata ? (
             <Uyari ton="bad" alert>

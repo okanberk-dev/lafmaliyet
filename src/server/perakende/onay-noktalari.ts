@@ -2,13 +2,15 @@ import "server-only";
 
 import { and, desc, eq, gt, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
-import { onayBulgulari, oncekiKaydiGereken, YOLDA_BELGE_EN_COK, type BekleyenTelefon, type OnayBulgulari, type OncekiKayit, type YoldakiBelgeler } from "@/lib/perakende/onay-noktalari";
+import { BITIR_ORNEK_EN_COK, onayBulgulari, oncekiKaydiGereken, yerineGecer, YOLDA_BELGE_EN_COK, type BekleyenTelefon, type BitirNoktalari, type OnayBulgulari, type OncekiKayit, type YoldakiBelgeler } from "@/lib/perakende/onay-noktalari";
 import type { OnaySatiri } from "@/lib/perakende/sayim-onay";
 import type { BelgeTuru } from "@/lib/perakende/stok-belgesi";
-import { schema as s } from "@/server/db";
+import { schema as s, type DB } from "@/server/db";
 
 import { denemedeKalanlar } from "./deneme-uyarisi";
+import { yerdekiStok } from "./sayilmayan-satir";
 import type { Belge, Exec } from "./stok-belgesi";
+import { stokOzeti } from "./stok-kasa";
 
 /*
  * Sayım onaylanmadan önce bakılacakların okuması (docs/MAGAZA-STOK.md › Onaylamadan önce bakın; kurallar
@@ -93,4 +95,41 @@ export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (O
   const telefonlar = await bekleyenTelefonlar(db, b.id);
   const yolda = await yoldakiBelgeler(db, b);
   return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda }), onceki };
+}
+
+/** Süren sayımın Bitir penceresinde onaylayana gösterilenler (yalnız `beklenenGorur`); söylenecek nokta yoksa null */
+export async function bitirNoktalari(db: DB, b: Belge): Promise<BitirNoktalari | null> {
+  const o = s.magazaStokOkutmalari;
+  const u = s.perakendeUrunler;
+  const [{ gercek, deneme }, yolda] = await Promise.all([stokOzeti(b.branchId, db), yoldakiBelgeler(db, b)]);
+  // Kasa denemedeyken denemenin stoğunu bildirir: sonucu da onunla hesaplar
+  const ozet = [gercek, deneme].filter((x) => x?.bakiyeler).sort((x, y) => y!.an.getTime() - x!.an.getTime())[0] ?? null;
+  const okutulan = ozet
+    ? await db
+        .select({ urunId: u.id, ad: u.ad, sayilan: sql<number>`sum(${o.adet})`.mapWith(Number) })
+        .from(o)
+        .innerJoin(u, eq(u.id, o.urunId))
+        .where(eq(o.belgeId, b.id))
+        .groupBy(u.id, u.ad)
+    : [];
+  const stokOf = ozet ? yerdekiStok(ozet, b.depoId) : () => null;
+  const degisen = okutulan.map((x) => ({ ...x, stok: stokOf(x.urunId) })).filter((x): x is typeof x & { stok: number } => x.stok !== null && x.stok !== x.sayilan);
+  const onceki = await oncekiKayitlar(db, b, degisen.map((x) => x.urunId));
+  const azalan = degisen.filter((x) => x.sayilan < x.stok && onceki.has(x.urunId)).sort((x, y) => y.stok - y.sayilan - (x.stok - x.sayilan) || x.urunId - y.urunId);
+  const artan = degisen.filter((x) => x.sayilan > x.stok && yerineGecer(onceki.get(x.urunId))).length;
+  if (!azalan.length && !artan && !yolda.sayi) return null;
+  return {
+    ...(azalan.length
+      ? {
+          azalan: {
+            urun: azalan.length,
+            adet: azalan.reduce((n, x) => n + x.stok - x.sayilan, 0),
+            ornekler: azalan.slice(0, BITIR_ORNEK_EN_COK).map((x) => ({ ad: x.ad, stok: x.stok, sayilan: x.sayilan, onceki: onceki.get(x.urunId)! })),
+          },
+        }
+      : {}),
+    ...(artan ? { artan: { urun: artan } } : {}),
+    ...(yolda.sayi ? { yolda } : {}),
+    an: ozet?.an.toISOString() ?? null,
+  };
 }

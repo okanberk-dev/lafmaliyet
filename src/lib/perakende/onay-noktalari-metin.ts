@@ -58,6 +58,15 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       /** Ardından belgelerin bağlantıları */
       cumle: (n: number) => `Bu yerin ${tr(n)} belgesi hâlâ kasayı bekliyor. Kasa uygulayınca beklenen sayılar değişebilir.`,
     },
+    /** Bitir penceresi (sayım sürerken, yalnız onaylayana) */
+    bitir: {
+      baslik: "Onaylanınca",
+      azalan: (n: number, dusen: number) => `Daha önce sayılmış ya da belgeyle gelmiş ${tr(n)} ürünün stoğu azalacak (${tr(dusen)} adet). Malın bir kısmı başka raftaysa bitirmeden okutun.`,
+      satir: (ad: string, stok: number, sayilan: number) => `${ad}: stok ${tr(stok)}, okutulan ${tr(sayilan)}`,
+      fazla: (n: number) => `ve ${tr(n)} ürün daha`,
+      /** Ardından kasanın bildirim anı */
+      bildirim: "Kasanın son bildirdiği stokla; sonraki satışlar yok:",
+    },
     /** Fark listesinde ürünün geldiği belge (`belge`: "Mal kabul #7, 3 Ara 2026") */
     geldi: (belge: string, n: number) => `${belge}: ${tr(n)} adet geldi.`,
   },
@@ -101,6 +110,13 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     },
     yolda: {
       cumle: (n) => `${n === 1 ? "1 document for this place is" : `${sayiYaz(n, "en")} documents for this place are`} still waiting for the till. The expected figures can change when the till applies ${n === 1 ? "it" : "them"}.`,
+    },
+    bitir: {
+      baslik: "Once approved",
+      azalan: (n, dusen) => `Stock goes down for ${urun(n)} (${adet(dusen)}) counted before or received with a document. If more of the goods lie on another shelf, scan them before you finish.`,
+      satir: (ad, stok, sayilan) => `${ad}: stock ${sayiYaz(stok, "en")}, scanned ${sayiYaz(sayilan, "en")}`,
+      fazla: (n) => `and ${sayiYaz(n, "en")} more ${n === 1 ? "product" : "products"}`,
+      bildirim: "Based on the till's last stock report, without later sales:",
     },
     geldi: (belge, n) => `Came in with ${belge}: ${adet(n)}.`,
   },
