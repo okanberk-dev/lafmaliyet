@@ -11,8 +11,8 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
   tr: {
     // Kayıttaki anahtarların adları
     kisaBolum: { personel: "Personel", faturalar: "Faturalar", kira: "Kira", genel: "Genel" } as Record<FixedSection, string>,
-    /** Telefondaki bölüm süzgeci: dar kutuya sığan ad */
-    suzgecBolumu: { personel: "Personel giderleri", faturalar: "Faturalar", kira: "Kira", genel: "İşletme genel giderleri" } as Record<FixedSection, string>,
+    /** Telefondaki bölüm süzgeci ve liste başlığı: dar ekrana sığan ad */
+    telefonBolumu: { personel: "Personel giderleri", faturalar: "Faturalar", kira: "Kira", genel: "İşletme genel giderleri" } as Record<FixedSection, string>,
     donem: { aylik: "Aylık", gunluk: "Günlük", haftalik: "Haftalık", yillik: "Yıllık" } as Record<FixedPeriod, string>,
     donemIpucu: { aylik: "Her ay aynı tutar", gunluk: "Açık gün sayısıyla çarpılır", haftalik: "× 52 ÷ 12", yillik: "÷ 12" } as Record<FixedPeriod, string>,
     kdvOrani: (yuzde: number) => (yuzde ? `%${yuzde}` : "KDV yok"),
@@ -252,7 +252,7 @@ export const giderMetin = katalog("sabit giderler ve yatırımlar", {
   },
   en: {
     kisaBolum: { personel: "Staff", faturalar: "Invoices", kira: "Rent", genel: "General" },
-    suzgecBolumu: { personel: "Staff", faturalar: "Invoices", kira: "Rent", genel: "General" },
+    telefonBolumu: { personel: "Staff", faturalar: "Invoices", kira: "Rent", genel: "General" },
     donem: { aylik: "Monthly", gunluk: "Daily", haftalik: "Weekly", yillik: "Yearly" },
     donemIpucu: { aylik: "The same amount every month", gunluk: "Multiplied by the number of open days", haftalik: "× 52 ÷ 12", yillik: "÷ 12" },
     kdvOrani: (yuzde) => (yuzde ? `${yuzde}%` : "No VAT"),

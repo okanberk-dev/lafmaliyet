@@ -308,8 +308,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   dilindeki adıyla bulur.
 - Resmî adlar ilk geçişte aslıyla: açıklamada "VAT (KDV)", özette "social security (SGK)", pencerede "withholding tax (stopaj)" ve
   "withholding return (Muhtasar)". Hangi alanın ilk olduğu ev sahibine göre değişir (katalogda `ilk`).
-- İngilizce sözler tablonun ve kartın enine sığar: durum hapında kısa ay ("Until Dec 2026"), stopaj satırı iki satır (`whitespace-pre`). Hap ile
-  düğmeler dar telefonda yan yana sığmazsa düğmeler alt satıra iner (Maaşlar'ın kartında da).
+- İngilizce sözler tablonun ve kartın enine sığar: telefondaki süzgeç ve bölüm başlığı kısa adı yazar ("General"; tabloda ve ekran
+  okuyucuda tam ad), durum hapında kısa ay ("Until Dec 2026"), stopaj satırı iki satır (`whitespace-pre`). Hap ile düğmeler dar
+  telefonda yan yana sığmazsa düğmeler alt satıra iner (Maaşlar'ın kartında da).
 - Kaydın içeriği dile bakmaz: aynı tutar "1.250,50" ya da "1,250.50" yazılınca eyleme giden kayıt aynıdır.
 - `investmentBranchLabel` ve `yabanciKayitNotu` dil verilmeyince Türkçedir (indirilen dosyalar vermez).
 
@@ -364,7 +365,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `tests/helpers/yardim-sabit.ts`: kafenin Yardım'ının sabit kaydı, sayfayı saran Türkçe dil kökünü saymaz.
 - `scripts/dil-gunluk-e2e.ts`: İngilizce personel kontrol listesini doldurur ve istek gönderir, yönetici sayaç, harcama, avans,
   ödeme, sabit gider ve yatırım girer; günlük ekranlarda Türkçe sözcük ve yatay taşma aranır, Sabit giderler'in düğmeleri dokunmatik
-  telefonda kartın, bilgisayarda tablonun içinde kalır.
+  telefonda kartın, bilgisayarda tablonun içinde kalır; telefonda bölüm başlıkları kesilmez.
 - `scripts/dil-raporlar-e2e.ts`: İngilizce yönetici Gelir-gider'in hücresine, senaryoya ve Alınan kutusuna yazar; Gelir-gider, raporlar, Analiz ve
   Tutarlılık'ta (iki kafe, Tümü, Kenya mağazası) Türkçe sözcük ve yatay taşma aranır, tutarlar iki dilde aynıdır. Dolu Kaçak raporunda
   (kafe, mağaza; iki dilde) telefonda sabit ilk sütunun yanında her rakam görünür.

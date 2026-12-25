@@ -112,9 +112,9 @@ test("anahtarların Türkçe adları sabitlerle aynı, İngilizcesi eksiksiz", (
   assert.deepEqual(WITHHOLDING_OPTIONS.map((o) => tr.stopajTuru[o.value]), WITHHOLDING_OPTIONS.map((o) => o.label));
   assert.deepEqual(FIXED_VAT_RATES.map((r) => tr.kdvOrani(Math.round(r.value * 100))), FIXED_VAT_RATES.map((r) => r.label));
   assert.deepEqual(FIXED_SECTIONS.map((s) => pnlSabitMetin("tr").bolum[s.key]), FIXED_SECTIONS.map((s) => s.label));
-  assert.deepEqual(FIXED_SECTIONS.map((s) => tr.suzgecBolumu[s.key]), FIXED_SECTIONS.map((s) => s.label));
-  // Telefondaki süzgeç geniş ekrandakiyle aynı kısa adı yazar: uzun ad 320 px'te karttan taşar
-  assert.deepEqual(en.suzgecBolumu, en.kisaBolum);
+  assert.deepEqual(FIXED_SECTIONS.map((s) => tr.telefonBolumu[s.key]), FIXED_SECTIONS.map((s) => s.label));
+  // Telefondaki süzgeç ve liste başlığı geniş ekrandaki süzgecin kısa adını yazar: uzun ad dar ekrana sığmaz
+  assert.deepEqual(en.telefonBolumu, en.kisaBolum);
   assert.deepEqual(FIXED_VAT_RATES.map((r) => en.kdvOrani(Math.round(r.value * 100))), ["No VAT", "1%", "10%", "20%"]);
 });
 
@@ -292,6 +292,16 @@ test("stopaj satırı geniş tabloyu, durum hapı telefonda düğmeleri taşırm
   assert.equal(en.match(/whitespace-pre /g)?.length, 2);
   // Hap ile üç düğme yan yana sığmazsa düğmeler alt satıra iner
   assert.match(en, /<div class="[^"]*flex-wrap[^"]*"><span class="[^"]*">(?:<span[^>]*><\/span>)?Active/);
+});
+
+test("telefon listesinde bölüm başlığı İngilizcede kısa adıyla, kesilmez; tabloda ve ekran okuyucuda tam ad", () => {
+  for (const d of DILLER) {
+    const [tablo, telefon] = ciz(d, c.FixedExpensesClient, liste()).split('<div class="xl:hidden">');
+    const basliklar = (html: string) => [...html.matchAll(/<span class="truncate [^"]*">([^<]*)<\/span>/g)].map((m) => m[1]);
+    const [tam, kisa] = [pnlSabitMetin(d).bolum, giderMetin(d).telefonBolumu].map((ad) => FIXED_SECTIONS.map((s) => ad[s.key]));
+    assert.deepEqual([basliklar(tablo), basliklar(telefon)], [tam, kisa], d);
+    assert.deepEqual([...telefon.matchAll(/<section aria-label="([^"]*)"/g)].map((m) => m[1]), tam, d);
+  }
 });
 
 test("gizlenen resmi kira kutusundaki okunamayan yazım kaydı sessizce engellemez, kayıtlı resmi kirayı da silmez", async () => {

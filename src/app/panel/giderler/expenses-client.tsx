@@ -760,7 +760,7 @@ export function FixedExpensesClient({
             <option value="tumu">{soz.tumBolumler}</option>
             {FIXED_SECTIONS.map((s) => (
               <option key={s.key} value={s.key}>
-                {soz.suzgecBolumu[s.key]} ({sectionCount(s.key)})
+                {soz.telefonBolumu[s.key]} ({sectionCount(s.key)})
               </option>
             ))}
           </Select>
@@ -912,7 +912,7 @@ export function FixedExpensesClient({
             {groups.map((g) => (
               <section key={g.key} aria-label={g.label} className="border-t border-line first:border-t-0">
                 <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-1.5">
-                  <SectionLabel section={g.key} label={g.label} count={g.rows.length + (g.withPersonnel ? 1 : 0)} />
+                  <SectionLabel section={g.key} label={soz.telefonBolumu[g.key]} count={g.rows.length + (g.withPersonnel ? 1 : 0)} />
                   <span className="shrink-0 text-[13px] font-semibold text-ink tabular">
                     <span className="sr-only">{soz.bolumToplami} </span>
                     {tl(g.subtotal)}
@@ -1133,7 +1133,7 @@ export function FixedExpensesClient({
   );
 }
 
-/** Bölüm başlığı: renkli ikon karosu + ad + kalem sayısı (tabloda ve telefon listesinde aynı) */
+/** Bölüm başlığı: renkli ikon karosu + ad + kalem sayısı (tabloda tam ad, telefon listesinde dar ekrana sığan ad) */
 function SectionLabel({ section, label, count }: { section: FixedSection; label: string; count: number }) {
   const soz = useMetin(giderMetin);
   return (

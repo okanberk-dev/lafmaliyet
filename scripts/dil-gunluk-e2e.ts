@@ -9,7 +9,7 @@
  *    ("1,250.50") ve yatırım ("12,500") da öyle. Müdür vardiya yazar.
  * 3. Yönetici, müdür ve personel: ekranlarda, kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe yazılmış sayı yok; 1280,
  *    768 ve 320 px'te yatay taşma yok. Sabit giderler'de resmi kiralı kira ve bu ay başlayıp biten kalemle: düğmeler dokunmatik
- *    telefonda (320, 360 px) kartın, 1280 ve 1366 px'te tablonun içinde.
+ *    telefonda (320, 360, 390 px) kartın, 1280 ve 1366 px'te tablonun içinde; telefonda bölüm başlıkları kesilmez.
  * 4. Dil seçmemiş yönetici: aynı ekranlar Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts, bu veritabanıyla da koşar).
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
@@ -325,13 +325,18 @@ async function main() {
     /** Düğmelerin kabının sağ kenarını en çok aştığı yer (px); görünen düğme yoksa null */
     const tasan = (x: Sayfa, kap: string, pay: number) =>
       x.evaluate<number | null>(`(() => { const o = [...document.querySelectorAll("main ${kap} button[aria-label]")].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().right - (b.closest("${kap}").getBoundingClientRect().right - ${pay})); return o.length ? Math.round(Math.max(...o)) : null; })()`);
+    /** Telefon listesinin görünen bölüm başlıkları: kaç tane, hangilerinin adı yerine sığmıyor */
+    const kesilen = (x: Sayfa) =>
+      x.evaluate<[number, string[]]>(`(() => { const o = [...document.querySelectorAll("main section[aria-label] > div:first-child .truncate")].filter((b) => b.offsetParent); return [o.length, o.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent)]; })()`);
     for (const sube of ["tuzla", MAGAZA]) {
       await tsec(sube);
-      for (const w of [320, 360]) {
+      for (const w of [320, 360, 390]) {
         await t.setViewportSize({ width: w, height: 800 });
         await ac(t, "/panel/giderler");
         const [sw, fark] = [await t.evaluate<number>("document.documentElement.scrollWidth"), await tasan(t, "li.px-5", 20)];
         denetle(sw <= w && fark !== null && fark <= 0, `Sabit giderler (${sube}) ${w} px, dokunmatik: düğmeler kartın içinde (sayfa ${sw}, fark ${fark})`);
+        const [baslik, kesik] = await kesilen(t);
+        denetle(baslik > 0 && !kesik.length, `Sabit giderler (${sube}) ${w} px: bölüm başlıkları kesilmez (${baslik} başlık${kesik.length ? `, kesilen: ${kesik.join(", ")}` : ""})`);
         await cek(t, `giderler-dokunmatik-${sube}-${w}`);
       }
       await sec(sube);
