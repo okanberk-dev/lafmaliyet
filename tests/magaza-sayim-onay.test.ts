@@ -545,6 +545,7 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; baş
     { kod: "kasaya_sigmaz" },
     { kod: "karar_yok" },
     { kod: "sifirla_olmaz" },
+    { kod: "bakilmadi" },
     { kod: "zaten_bitti" },
     { kod: "zaten_onaylandi" },
     { kod: "kasada_hesaplaniyor" },

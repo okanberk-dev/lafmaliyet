@@ -21,6 +21,7 @@ import postgres from "postgres";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { barkodDenkleri, gs1Tutar, upcEKarsiligi } from "../src/lib/gs1";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.BEKLEYEN_BARKOD_TEST_DATABASE_URL;
 const DB_NAME = `lm_bekleyen_${process.pid}`;
@@ -223,7 +224,7 @@ describe("bekleyen barkod, veritabanında", { skip: !SERVER_URL && "BEKLEYEN_BAR
     await okut(sy, olay("8680000000013"), olay("8680000000020", 3));
     const bit = await b.sayimiBitir(ana, sy, db);
     await kasaSonucu(sube, sy, bit.surum, [[p.urun.id, 1, 0, 0]]);
-    await b.sayimiOnayla(ana, sy, { sayilmayanlar: "degistirme" }, db);
+    await b.sayimiOnayla(ana, sy, await bakilmisOnay(b, ana, sy, "degistirme", db), db);
     const once = await belgeOku(sy);
     const u = await urunEkle(sube, "8680000000020");
     assert.deepEqual(u.eslesme, { okutma: 0, belge: 0, urun: 0, kapali: [{ barkod: "8680000000020", belgeId: sy, tur: "sayim" }], kapaliFazla: 0 });
@@ -375,7 +376,7 @@ describe("bekleyen barkod, veritabanında", { skip: !SERVER_URL && "BEKLEYEN_BAR
     await geriAl(sube2, (await iceri(sube2, PERDE)).aktarmaId);
     const bit2 = await b.sayimiBitir(ana, kapali, db);
     await kasaSonucu(sube2, kapali, bit2.surum, [[p.urun.id, 1, 0, 0]]);
-    await b.sayimiOnayla(ana, kapali, { sayilmayanlar: "degistirme" }, db);
+    await b.sayimiOnayla(ana, kapali, await bakilmisOnay(b, ana, kapali, "degistirme", db), db);
     const once = await belgeOku(kapali);
     const perde = await urunOku(sube2, "8680000000013");
     const r2 = await k.urunArsivle(ana, sube2, perde.id, false, db);

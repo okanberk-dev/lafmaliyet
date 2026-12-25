@@ -20,6 +20,7 @@ import postgres from "postgres";
 
 import type { GecisGovdesi } from "../src/lib/perakende/stok-kasa";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.DEVIR_BOLUMLERI_TEST_DATABASE_URL;
 const DB_NAME = `lm_devir_bolumleri_${process.pid}`;
@@ -159,7 +160,7 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
     const sayilmayan = URUNLER.filter((u) => !sayilan.has(u) && (!a.kategori || u !== "havlu") && miktar(sube, a.yer, u) !== 0).map((u) => [u, miktar(sube, a.yer, u)] as const);
     await b.kasaSonucuYaz(sube, { belge: id, surum, kasa: KASA, egitim, satirlar: [...sayilan].map(([u, n]) => [urun[sube][u], beklenen.get(u)!, n - beklenen.get(u)!, 0]), sayilmayanlar: sayilmayan.map(([u, n]) => [urun[sube][u], n]), kasadaYok: [], disarida: 0 }, db);
     for (const u of a.ret ?? []) await db.update(s.magazaStokBelgeSatirlari).set({ karar: "ret" }).where(and(eq(s.magazaStokBelgeSatirlari.belgeId, id), eq(s.magazaStokBelgeSatirlari.urunId, urun[sube][u])));
-    await b.sayimiOnayla(ana, id, { sayilmayanlar: a.karar ?? "degistirme" }, db);
+    await b.sayimiOnayla(ana, id, await bakilmisOnay(b, ana, id, a.karar ?? "degistirme", db), db);
     const farklar: [Urun, number][] = [...sayilan].filter(([u]) => !a.ret?.includes(u)).map(([u, n]) => [u, n - beklenen.get(u)!]);
     if (a.karar === "sifirla") farklar.push(...sayilmayan.map(([u, n]) => [u, -n] as [Urun, number]));
     for (const [u, n] of farklar) ekle(sube, a.yer, u, n);

@@ -640,7 +640,7 @@ değişmedi"), "İptal edildi", "Geri çekildi" (nedeniyle). Kasanın bekleme ne
 satır sayısı yalnız yetkiliye. Uygulanmış sayımda "Kasa uyguladı: geri çekilemez".
 
 **Fark listesi** (`stok.onay`; `farkListesi`, `src/components/magaza/fark-listesi.tsx`). Süzgeçler: hepsi, fark olan, sayılmayan,
-stoğu azalacak ve stoğu artacak (yalnız incelemede ve satırı varsa; aşağıda Onaylamadan önce bakın), iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
+stok azalıyor ve önce sayılmış, artıyor (yalnız incelemede; aşağıda Onaylamadan önce bakın), iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"; deponun bölümünü kimliği ayırır, adı arada değişse de), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama adda ve nitelikte Ürünler'in kuralıyla (harf
 katlanmış, eşanlamlılarıyla), barkod ve SKU'nun içinde (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
@@ -752,7 +752,7 @@ süzgeçteki satır sayısıdır.
   ve tarihiyle ("Sayım #5: 18 adet"). Sayım belgeden, aynı yer başka yerden önce gelir; aralarında en son uygulanan. Denemede kalan
   belge, kasanın yazmadığı satır, iptal ve geri çekilen belge kayıt sayılmaz. Stoğu eksi olan satırı sayımın düzeltmesi uyarı değildir.
   Önceki kaydı olmayan ürünün eksiği bugünkü gibi yalnız listededir.
-- **Süzgeçler** "Stoğu azalacak" ve "Stoğu artacak" yalnız satırı olan belgede görünür. Belge onaylanınca noktalar kalkar; o
+- **Süzgeçler** "Stok azalıyor" ve "Önce sayılmış, artıyor" yalnız satırı olan belgede görünür. Belge onaylanınca noktalar kalkar; o
   süzgeçle açılmış eski adres "Hepsi"ni gösterir.
 - **İşaret sunucuda denetlenir** (`sayimiOnayla`, kilitli satırda): onay isteği işaretleri taşır (`bakilan`), sunucu noktaları yeniden
   hesaplar, biri eksikse onaylamaz ve neye bakılacağını yazar (`bakilmadi`; "Yeniden yükle" düğmesi). İşaret gördüğü sayıyı taşır

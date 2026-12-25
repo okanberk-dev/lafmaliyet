@@ -446,6 +446,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
           return "Kapalı şubede belge değişmez";
         case "karar_yok":
         case "sifirla_olmaz":
+        case "bakilmadi":
         case "acilis_olmaz":
         case "acilis_duze_dondu":
         case "genel":
@@ -743,6 +744,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
           return "Documents can't be changed in a closed branch";
         case "karar_yok":
         case "sifirla_olmaz":
+        case "bakilmadi":
         case "acilis_olmaz":
         case "acilis_duze_dondu":
           return "Couldn't complete this. Reload and try again.";
