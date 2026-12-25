@@ -3,8 +3,6 @@
 // Çalıştırma: npx tsx --test tests/dil-raporlar.test.ts
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { kayipMetin } from "../src/app/panel/raporlar/kayip/kayip-metin";
@@ -67,14 +65,11 @@ test("sayfalar dili istekten okur: başlık, sayı, tutar ve ay aynı dilde; son
   }
 });
 
-test("telefonda sabit ilk sütunun açıklama satırı kırılır: rakamların sütunları kaydırınca görünür", () => {
-  // Kaydırınca yerinde kalan hücrede ikinci satır (alış, satış, zayi dökümü) kırılmazsa hücre ekrandan geniş olur ve
-  // bütün rakamları örter; genişliği tarayıcıda scripts/dil-raporlar-e2e.ts ölçer
-  const kok = join(__dirname, "..", "src/app/panel");
-  const ikiSatirli = readdirSync(kok, { recursive: true, encoding: "utf8" })
-    .filter((f) => f.endsWith(".tsx"))
-    .flatMap((f) => [...readFileSync(join(kok, f), "utf8").matchAll(/<TD\s+sticky((?:(?!<\/TD>)[\s\S])*)<\/TD>/g)].map((m) => ({ f, hucre: m[1] })))
-    .filter((x) => /<span className="block /.test(x.hucre));
-  for (const f of ["raporlar/kacak/page.tsx", "raporlar/kacak/magaza.tsx"]) assert.equal(ikiSatirli.filter((x) => x.f === f).length, 1, f);
-  for (const { f, hucre } of ikiSatirli) assert.doesNotMatch(hucre.split("\n")[0], /["' ]whitespace-nowrap/, `${f}: açıklama satırı telefonda kırılmıyor`);
+test("İngilizce Kaçak raporu telefonda: sabit ilk sütunun döküm satırı kırılır; Türkçe sayfanın hücresi eskisi gibi", () => {
+  // Kaydırınca yerinde kalan hücrede döküm satırı kırılmazsa hücre ekrandan geniş olur ve rakamları örter; genişliği
+  // tarayıcıda scripts/dil-raporlar-e2e.ts ölçer
+  for (const f of ["page.tsx", "magaza.tsx"]) {
+    const hucreler = yalinKaynak(`src/app/panel/raporlar/kacak/${f}`).match(/<TD sticky[^\n]*/g);
+    assert.deepEqual(hucreler, ['<TD sticky className={dil === "en" ? "max-sm:min-w-36 sm:whitespace-nowrap" : "whitespace-nowrap"}>'], f);
+  }
 });

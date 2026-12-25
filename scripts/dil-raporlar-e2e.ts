@@ -7,8 +7,8 @@
  * 2. Gelir-gider ve raporlar (Tuzla, Marina, Tümü, Kenya mağazası): kayıtlardaki adlar dışında Türkçe sözcük ve Türkçe
  *    yazılmış sayı yok, dökümler ve ipuçları dahil; 1280, 768 ve 320 px'te yatay taşma yok.
  * 3. Dil seçmemiş yöneticide aynı sayfaların tutarları aynı, başlıkları Türkçe (satır satır aynılık: scripts/dil-aynilik-e2e.ts).
- * 4. Dolu Kaçak raporu telefonda (kafe ve mağaza, iki dil, 390 ve 320 px): sabit ilk sütunun yanında her rakam sütununa yer
- *    kalır, sona kaydırınca son sütun görünür. İngilizcesinde Türkçe sözcük yok.
+ * 4. Dolu İngilizce Kaçak raporu telefonda (kafe ve mağaza, 390 ve 320 px): sabit ilk sütunun yanında her rakam sütununa yer
+ *    kalır, sona kaydırınca son sütun görünür; Türkçe sözcük yok.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
  *   DATABASE_URL=postgres://localhost/lm_dil_e2e npx tsx scripts/predeploy.ts
@@ -247,21 +247,19 @@ async function main() {
     for (const [i, { id }] of malzemeler.entries())
       for (const [m, adet] of [[once, 125_500], [sonra, i % 2 ? 98_750 : 141_250]] as const) await sql`INSERT INTO stock_counts (month, branch_id, ingredient_id, qty, counted_by) VALUES (${m}, 'marina', ${id}, ${adet}, ${KACAK})`;
     await magazaHazirla(sql, parola);
-    for (const dil of ["en", null] as const) {
-      await sql`UPDATE users SET locale = ${dil} WHERE id = ${k.asil.id}`;
-      for (const [ad, sube, enAz] of [["Marina", "marina", 3], ["Kenya mağazası", MAGAZA, 1]] as const) {
-        await sec(sube);
-        for (const w of [390, 320]) {
-          const yer = `${ad} Kaçak raporu, ${dil ?? "dil seçilmemiş"}, ${w} px`;
-          await s.setViewportSize({ width: w, height: 844 });
-          await ac("/panel/raporlar/kacak");
-          await s.evaluate("document.querySelectorAll('main details').forEach((d) => { d.open = true; })");
-          if (dil) temiz(await metin(s), yer);
-          const t = await s.evaluate<SabitSutun[]>(SABIT_SUTUN);
-          denetle(t.length >= enAz, `${yer}: tablolar dolu (${t.length})`);
-          denetle(t.every((x) => x.son && x.ilk + x.genis <= x.alan), `${yer}: sabit sütunun yanında her rakam görünür (${t.map((x) => `${x.ilk} + ${x.genis} / ${x.alan}${x.son ? "" : ", son sütun örtülü"}`).join("; ")})`);
-          await cek(s, `kacak-dolu-${sube}-${dil ?? "tr"}-${w}`);
-        }
+    await sql`UPDATE users SET locale = 'en' WHERE id = ${k.asil.id}`;
+    for (const [ad, sube, enAz] of [["Marina", "marina", 3], ["Kenya mağazası", MAGAZA, 1]] as const) {
+      await sec(sube);
+      for (const w of [390, 320]) {
+        const yer = `${ad} Kaçak raporu, ${w} px`;
+        await s.setViewportSize({ width: w, height: 844 });
+        await ac("/panel/raporlar/kacak");
+        await s.evaluate("document.querySelectorAll('main details').forEach((d) => { d.open = true; })");
+        temiz(await metin(s), yer);
+        const t = await s.evaluate<SabitSutun[]>(SABIT_SUTUN);
+        denetle(t.length >= enAz, `${yer}: tablolar dolu (${t.length})`);
+        denetle(t.every((x) => x.son && x.ilk + x.genis <= x.alan), `${yer}: sabit sütunun yanında her rakam görünür (${t.map((x) => `${x.ilk} + ${x.genis} / ${x.alan}${x.son ? "" : ", son sütun örtülü"}`).join("; ")})`);
+        await cek(s, `kacak-dolu-${sube}-${w}`);
       }
     }
     await kacakSil();

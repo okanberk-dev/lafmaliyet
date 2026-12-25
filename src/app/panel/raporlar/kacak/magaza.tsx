@@ -7,6 +7,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
+import type { Dil } from "@/lib/dil";
 import { ortakBicim, type OrtakBicim } from "@/lib/dil/ortak-bicim";
 import type { ParaBicimi } from "@/lib/format";
 import type { MagazaKacakRaporu, MagazaKacakSatiri } from "@/lib/perakende/kacak";
@@ -37,6 +38,7 @@ type Metin = typeof kacakMetin.tr;
 
 /** Raporun yazımı: metinler, sayılar ve tutarlar mağaza ekranlarının dilinde, para birimi şubenin */
 interface Yazim {
+  dil: Dil;
   m: Metin;
   b: OrtakBicim;
   para: ParaBicimi;
@@ -48,7 +50,7 @@ export async function MagazaKacak({ ay, tip }: { ay: string | string[] | undefin
   const m = kacakMetin(dil);
   const b = ortakBicim(dil);
   const para = dil === "en" ? b.paraBicimi(secili.birim) : secili;
-  const y: Yazim = { m, b, para };
+  const y: Yazim = { dil, m, b, para };
   const r = veri.durum === "ok" ? veri.rapor : null;
   const picker = veri.aylar.length ? <MonthPicker months={veri.aylar} value={veri.ay} /> : null;
   return (
@@ -141,7 +143,7 @@ function MagazaTablo({ metin, satirlar, y }: { metin: Metin["enCok"]; satirlar: 
   );
 }
 
-function MagazaSatirlari({ satirlar, y: { m, b, para } }: { satirlar: MagazaKacakSatiri[]; y: Yazim }) {
+function MagazaSatirlari({ satirlar, y: { dil, m, b, para } }: { satirlar: MagazaKacakSatiri[]; y: Yazim }) {
   return (
     <TableWrap>
       <Table>
@@ -159,7 +161,7 @@ function MagazaSatirlari({ satirlar, y: { m, b, para } }: { satirlar: MagazaKaca
         <tbody>
           {satirlar.map((l) => (
             <TR key={l.urunId}>
-              <TD sticky className="max-sm:min-w-36 sm:whitespace-nowrap">
+              <TD sticky className={dil === "en" ? "max-sm:min-w-36 sm:whitespace-nowrap" : "whitespace-nowrap"}>
                 {l.ad}
                 <span className="block text-xs text-ink-mute">
                   {l.sku ? `${skuGosterimi(l.sku)} · ` : ""}
