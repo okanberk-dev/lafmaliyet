@@ -302,7 +302,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 
 - Bölüm, dönem, KDV oranı, ev sahibi türü ve stopaj profili kayıtta anahtarıyla durur; ekran adını anahtardan yazar (`giderMetin`,
   bölüm için `pnlSabitMetin`, grup için `giderGrubuMetin`). `src/lib/constants.ts` ve `src/lib/bordro/stopaj.ts`'teki Türkçe adlar
-  Excel'in, muhasebe paketinin, işlem geçmişinin ve Claude bağlantısının sözüdür: iki yerin Türkçesi testle eş tutulur.
+  indirilen dosyaların, muhasebe paketinin, işlem geçmişinin ve Claude bağlantısının sözüdür: iki yerin Türkçesi testle eş tutulur.
 - Kalemin ve yatırımın adı, notu ve elle yazılmış dönemi ("yaz 2025") yazıldığı gibi. Arama, dönemi ve personel satırını okuyanın
   dilindeki adıyla bulur.
 - Kaydın içeriği dile bakmaz: aynı tutar "1.250,50" ya da "1,250.50" yazılınca eyleme giden kayıt aynıdır.
