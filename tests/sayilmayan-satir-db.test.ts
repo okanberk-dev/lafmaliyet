@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, beforeEach, describe, mock, test } from "node:test";
 
 import { asc, eq, sql } from "drizzle-orm";
 import type { ReactElement } from "react";
@@ -58,7 +58,7 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
   });
   // Yalnız bu testin geçici veritabanında
   beforeEach(async () => {
-    await o.db.execute(sql`truncate magaza_stok_belgeleri cascade`);
+    await o.db.execute(sql`truncate magaza_stok_belgeleri, magaza_depolari cascade`);
     await o.db.delete(s.magazaStokOzetleri);
     await kasa.noteKasaStok(o.db, N, 4);
   });
@@ -70,17 +70,30 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
   const okut = (belge: number, ...liste: [Ad, number][]) => okutKod(belge, ...liste.map(([ad, adet]): [string, number] => [URUNLER[ad][1], adet]));
   const ac = async (ek: Record<string, unknown> = {}) => (await b.belgeAc(kim.mudur, N, { tur: "sayim", kapsam: "tam", ...ek } as Parameters<typeof b.belgeAc>[2], o.db)).id;
   let anahtar = 0;
+  /** Kasanın bildirimleri arasında saat ilerler (`kur` saati dondurur): hangisinin yeni olduğu kurala girer */
+  const kasaAni = () => {
+    mock.timers.tick(1000);
+    return new Date();
+  };
   /** Bitir, kasanın sonucu: satırlar okutulanlar (beklenen 0), sayılmayanlar verilen beklenenle */
   const incelemeye = async (id: number, sayilan: [Ad, number][], sayilmayan: [Ad, number][], egitim = true) => {
     const { surum } = await b.sayimiBitir(kim.personel, id, o.db);
+    kasaAni();
     await b.kasaSonucuYaz(N, { belge: id, surum, kasa: KASA, anahtar: `sonuc-${++anahtar}`, egitim, satirlar: sayilan.map(([ad, n]) => [urun[ad], 0, n, 0]), sayilmayanlar: sayilmayan.map(([ad, n]) => [urun[ad], n]), kasadaYok: [], disarida: 0 }, o.db);
   };
-  const uygula = async (id: number, karar: "degistirme" | "sifirla", egitim = true) => {
+  const uygula = async (id: number, karar: "degistirme" | "sifirla", egitim = true, bakiyeler: [Ad, number][] = []) => {
     const { surum } = await b.sayimiOnayla(kim.mudur, id, { sayilmayanlar: karar }, o.db);
-    await b.kasaUygulandiYaz(N, { belge: id, surum, kasa: KASA, egitim, an: new Date(), uygulanan: [], uygulanmayan: [], anahtar: `uyg-${++anahtar}` }, o.db);
+    await b.kasaUygulandiYaz(N, { belge: id, surum, kasa: KASA, egitim, an: kasaAni(), uygulanan: [], uygulanmayan: [], bakiyeler: bakiyeler.map(([ad, n]) => [urun[ad], n]), anahtar: `uyg-${++anahtar}` }, o.db);
+  };
+  /** Tamamlanan ve kasanın uyguladığı mal kabul: kasa yalnız etkilenen ürünün yeni bakiyesini bildirir */
+  const malKabul = async (ad: Ad, adet: number, bakiye: number) => {
+    const { id } = await b.belgeAc(kim.mudur, N, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Raf düzeni" } as Parameters<typeof b.belgeAc>[2], o.db);
+    await okut(id, [ad, adet]);
+    const { surum } = await b.belgeyiTamamla(kim.mudur, id, o.db);
+    await b.kasaUygulandiYaz(N, { belge: id, surum, kasa: KASA, egitim: false, an: kasaAni(), uygulanan: [[urun[ad], adet]], uygulanmayan: [], bakiyeler: [[urun[ad], bakiye]], anahtar: `uyg-${++anahtar}` }, o.db);
   };
   const ozetYaz = (egitim: boolean, bakiyeler: [Ad, number][]) =>
-    kasa.kasaOzetiYaz(N, { kasa: KASA, anahtar: `ozet-${++anahtar}`, egitim, an: new Date(Date.now() - 60_000 + anahtar), neden: "gun_sonu", gun: null, bakiyeler: bakiyeler.map(([ad, n]) => [urun[ad], n]), depoBakiyeleri: undefined, disarida: 0 } as unknown as Parameters<typeof kasa.kasaOzetiYaz>[1], o.db);
+    kasa.kasaOzetiYaz(N, { kasa: KASA, anahtar: `ozet-${++anahtar}`, egitim, an: kasaAni(), neden: "gun_sonu", gun: null, bakiyeler: bakiyeler.map(([ad, n]) => [urun[ad], n]), depoBakiyeleri: undefined, disarida: 0 } as unknown as Parameters<typeof kasa.kasaOzetiYaz>[1], o.db);
   const EKSILER: [Ad, number][] = [["havlu", -1], ["tabak", -1], ["bardak", -1]];
   /** Baştan sona: A iptal, satışla −1, B (açılış) ve C "Değiştirme" ile onaylı, deneme bitti, stok 0 */
   const senaryo = async () => {
@@ -150,7 +163,7 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     for (const dil of DILLER) {
       const { html, yazi } = await ekran(A, dil);
       assert.ok(yazi.includes(dil === "tr" ? "Bu sayımda okutulan 3 ürün (17 adet) stoğa girmedi ve o zamandan beri sayılmadı." : "3 products (17 pcs) scanned in this count did not go into the stock and have not been counted since."), yazi);
-      for (const [ad, n] of [["havlu", 12], ["tabak", 4], ["bardak", 1]] as const) assert.match(html, new RegExp(`data-unutulan-urun="${urun[ad]}"[^]*?${URUNLER[ad][1]}[^]*?>${n}<`), ad);
+      for (const [ad, n] of [["havlu", 12], ["tabak", 4], ["bardak", 1]] as const) assert.match(html, new RegExp(`data-unutulan-urun="${urun[ad]}"[^]*?${URUNLER[ad][1]}[^]*?>${n} ${dil === "tr" ? "adet" : n === 1 ? "pc" : "pcs"}<`), ad);
       assert.doesNotMatch(html, /data-unutulan-sayim/, "kendi sayfasında kendine bağlantı yok");
     }
     assert.equal(await fotograf(), once, "ekranlar hiçbir şey yazmaz");
@@ -210,6 +223,79 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     await o.db.delete(s.magazaStokOzetleri);
     await ozetYaz(false, [["tabak", -3]]);
     assert.deepEqual(await notu(), { tur: "duzeldi", stok: null });
+  });
+
+  test("sıfırın altı, onay beklerken: kasanın sonucundan sonra stok düzeldiyse şimdiki zamanla yazılmaz; sonuçtan eski stok hiçbir şey kanıtlamaz", async () => {
+    const { sayilmayanNotlari } = await import("../src/server/perakende/sayilmayan-satir");
+    const notu = async (id: number, ad: Ad = "havlu") => (await sayilmayanNotlari(kim.mudur, id, N, (await b.farkListesi(kim.mudur, id, N, {}, o.db)).satirlar, o.db)).get(urun[ad])?.eksi;
+    await ozetYaz(false, [["havlu", 7], ["tabak", 7], ["tava", 0]]);
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["havlu", -1], ["tabak", -1]], false);
+    assert.deepEqual(await notu(C), { tur: "simdi" }, "özet sonuçtan eski");
+    await malKabul("tava", 3, 3);
+    assert.deepEqual(await notu(C), { tur: "simdi" }, "başka ürünün belgesi bu ürünün stoğunu yenilemez");
+    await malKabul("havlu", 10, 9);
+    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: 9 });
+    assert.match(satirOku((await ekran(C)).html, "havlu").hucre, /Stock was below zero at this count\. Stock now: 9/);
+    assert.deepEqual(await notu(C, "tabak"), { tur: "simdi" });
+    await uygula(C, "degistirme", false);
+    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: 9 }, "onaydan sonra aynı cümle");
+    assert.deepEqual(await notu(C, "tabak"), { tur: "duzeldi", stok: null }, "kapanınca da eski özet bugünkü stok diye yazılmaz");
+    await ozetYaz(false, [["havlu", 9], ["tabak", 2], ["tava", 3]]);
+    assert.deepEqual(await notu(C, "tabak"), { tur: "duzeldi", stok: 2 });
+  });
+
+  test("sıfırın altı: ürün sonraki sayımda sayılıp yeniden eksiye düştüyse 'sayılmadan satıldı' yazmaz; başka yerin sayımı bunu değiştirmez", async () => {
+    const { sayilmayanNotlari } = await import("../src/server/perakende/sayilmayan-satir");
+    const notu = async (id: number) => (await sayilmayanNotlari(kim.mudur, id, N, (await b.farkListesi(kim.mudur, id, N, {}, o.db)).satirlar, o.db)).get(urun.havlu)?.eksi;
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["havlu", -1]], false);
+    await uygula(C, "degistirme", false);
+    const [depo] = await o.db.insert(s.magazaDepolari).values({ branchId: N, ad: "Loft" }).returning({ id: s.magazaDepolari.id });
+    const L = await ac({ depo: depo.id });
+    await okut(L, ["havlu", 30]);
+    await incelemeye(L, [["havlu", 30]], [], false);
+    await uygula(L, "degistirme", false);
+    await ozetYaz(false, [["havlu", -1]]);
+    assert.deepEqual(await notu(C), { tur: "simdi" }, "başka yerde sayıldı");
+    assert.match(satirOku((await ekran(C)).html, "havlu").hucre, /Sold before it was counted here, so the stock here shows below zero\. Count it here to put it right\. Counted in Count #\d+ \(Loft\): 30 pcs\./);
+    const D = await ac();
+    await okut(D, ["havlu", 4]);
+    await incelemeye(D, [["havlu", 4]], [], false);
+    assert.deepEqual(await notu(C), { tur: "simdi" }, "uygulanmamış sayım stoğu değiştirmez");
+    await uygula(D, "degistirme", false);
+    await ozetYaz(false, [["havlu", -2]]);
+    assert.deepEqual(await notu(C), { tur: "duzeldi", stok: -2 });
+  });
+
+  test("unutulan okutma: ürün sonra başka yerde sayıldıysa not durur ama hangi yerde sayılmadığını yazar", async () => {
+    const [depo] = await o.db.insert(s.magazaDepolari).values({ branchId: N, ad: "Back room" }).returning({ id: s.magazaDepolari.id });
+    const A = await ac();
+    await okut(A, ["havlu", 12]);
+    await b.belgeyiIptalEt(kim.mudur, A, "Yeniden sayılacak", o.db);
+    const D = await ac({ depo: depo.id });
+    await okut(D, ["havlu", 30]);
+    await incelemeye(D, [["havlu", 30]], [], false);
+    await uygula(D, "degistirme", false);
+    const C = await ac();
+    await okut(C, ["kase", 5]);
+    await incelemeye(C, [["kase", 5]], [["havlu", 3]], false);
+    for (const dil of DILLER) {
+      const onay = await ekran(C, dil);
+      assert.ok(satirOku(onay.html, "havlu").hucre.includes(dil === "tr" ? `Sayım #${D} (Back room): 30 adet sayıldı.` : `Counted in Count #${D} (Back room): 30 pcs.`));
+      for (const yazi of [onay.yazi, (await ekran(A, dil)).yazi]) {
+        assert.ok(yazi.includes(dil === "tr" ? "stoğa girmedi ve o zamandan beri burada (Mağaza) sayılmadı." : "did not go into the stock and has not been counted here (Shop floor) since."), yazi);
+        assert.doesNotMatch(yazi, /o zamandan beri sayılmadı|counted since/);
+      }
+    }
+    // Deponun iptal edilen sayımında deponun adı (mağazada aynı anda tek açık sayım olur)
+    await b.belgeyiIptalEt(kim.mudur, C, "Yeniden sayılacak", o.db);
+    const E = await ac({ depo: depo.id });
+    await okut(E, ["tabak", 2]);
+    await b.belgeyiIptalEt(kim.mudur, E, "Yeniden sayılacak", o.db);
+    assert.match((await ekran(E)).yazi, /1 product \(2 pcs\) scanned in this count did not go into the stock and has not been counted here \(Back room\) since\./);
   });
 
   test("uygulanmış sayımda tanınmadan kalan kod: ürünü sonradan eklenince sayılmış görünmez, unutulan okutmayı gizlemez", async () => {
@@ -347,8 +433,8 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     const once = await fotograf();
     for (const dil of DILLER) {
       const { html, yazi } = await ekran(C, dil);
-      assert.ok(yazi.includes(dil === "tr" ? "İptal edilen bir sayımda okutulan 2 ürün (11 adet) stoğa girmedi ve o zamandan beri sayılmadı. Bu sayımda da okutulmadı. Eklemek için saymaya devam edin ya da yeni bir sayımda okutun." : "2 products (11 pcs) scanned in a cancelled count did not go into the stock and have not been counted since. They were not scanned in this count either. To add them, reopen this count or scan them in a new one."), yazi);
-      assert.ok(yazi.includes(dil === "tr" ? "İptal edilen bir sayımda okutulan 1 bilinmeyen barkod da o zamandan beri sayılmadı." : "1 unknown barcode scanned in a cancelled count has not been counted since either."), yazi);
+      assert.ok(yazi.includes(dil === "tr" ? "İptal edilen bir sayımda okutulan 2 ürün (11 adet) stoğa girmedi ve o zamandan beri burada (Mağaza) sayılmadı. Bu sayımda da okutulmadı. Eklemek için saymaya devam edin ya da yeni bir sayımda okutun." : "2 products (11 pcs) scanned in a cancelled count did not go into the stock and have not been counted here (Shop floor) since. They were not scanned in this count either. To add them, reopen this count or scan them in a new one."), yazi);
+      assert.ok(yazi.includes(dil === "tr" ? "İptal edilen bir sayımda okutulan 1 bilinmeyen barkod da o zamandan beri burada (Mağaza) sayılmadı." : "1 unknown barcode scanned in a cancelled count has not been counted here (Shop floor) since either."), yazi);
       assert.match(html, /data-onay-paneli=""[^]*data-unutulan=""[^]*data-onayla=""/, "onay kartının içinde");
       for (const id of [A, A2]) assert.match(html, new RegExp(`data-unutulan-sayim="${id}"[^>]*href="/panel/magaza/sayim/${id}"`));
       assert.doesNotMatch(html, /<input[^>]*type="radio"[^>]*checked/, "karar seçili gelmez");

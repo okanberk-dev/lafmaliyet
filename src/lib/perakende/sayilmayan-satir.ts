@@ -33,17 +33,27 @@ export function satirdakiFark(belge: SatirBelgesi, x: Satir): number | null {
 
 /**
  * Beklenen miktarı sıfırın altındaki sayılmayan satırın notu:
- * - `simdi`: sayılmadan satılmış, stok eksi görünüyor: belge incelemede ya da kapanmış ve bugünkü stok hâlâ eksi;
+ * - `simdi`: sayılmadan satılmış, stok eksi görünüyor: bugünkü stok eksi, ya da belge incelemede ve sonuçtan yeni stok yok;
  * - `deneme`: belge denemede girilmiş, deneme bitmiş; eksi deneme döneminden. `stok` panelin sakladığı bugünkü stok, bilinmiyorsa null;
- * - `duzeldi`: belge kapanmış, bugünkü stok artık eksi değil ya da bilinmiyor (null): cümle geçmiş zamanla
+ * - `duzeldi`: bugünkü stok artık eksi değil, kapanmış belgede bilinmiyor (null) ya da ürün sonra sayıldı (bugünkü eksi o sayımdan
+ *   sonraki satıştandır): cümle geçmiş zamanla
  */
 export type EksiNotu = { tur: "simdi" } | { tur: "deneme" | "duzeldi"; stok: number | null };
 
-/** `stok`: ürünün bu yerdeki bugünkü stoğu; panelde saklı değilse null. Not gerekmiyorsa null */
-export function eksiNotu(belge: SatirBelgesi & { gercekOldu: boolean }, x: Satir, stok: number | null): EksiNotu | null {
+/** Kasanın sonucundan sonra bilinenler */
+export interface SonrakiStok {
+  /** Ürünün bu yerdeki bugünkü stoğu; panelde saklı değilse ya da saklanan, sonuçtan eskiyse null */
+  stok: number | null;
+  /** Ürün aynı yerde, sonuçtan sonra uygulanan bir sayımda sayıldı */
+  sonraSayildi: boolean;
+}
+
+/** Not gerekmiyorsa null */
+export function eksiNotu(belge: SatirBelgesi & { gercekOldu: boolean }, x: Satir, { stok, sonraSayildi }: SonrakiStok): EksiNotu | null {
   if (!x.sayilmadi || (x.beklenen ?? 0) >= 0 || sifirlandi(belge, x)) return null;
   if (belge.gercekOldu) return { tur: "deneme", stok };
-  return belge.durum === "incelemede" || (stok !== null && stok < 0) ? { tur: "simdi" } : { tur: "duzeldi", stok };
+  const eksi = stok === null ? belge.durum === "incelemede" : stok < 0;
+  return eksi && !sonraSayildi ? { tur: "simdi" } : { tur: "duzeldi", stok };
 }
 
 // ---------------------------------------------------------------- Başka sayımda okutulmuş
@@ -109,7 +119,7 @@ export interface OkutmaOzeti {
 
 // ---------------------------------------------------------------- Unutulan okutma
 
-/** İptal edilen (ya da geri çekilen) sayımda okutulup sonra hiç sayılmayan ürünler */
+/** İptal edilen (ya da geri çekilen) sayımda okutulup sonra aynı yerde hiç sayılmayan ürünler */
 export interface UnutulanOkutma {
   urun: number;
   adet: number;
@@ -119,6 +129,8 @@ export interface UnutulanOkutma {
   satirlar: { urunId: number; ad: string; nitelik: string; barkod: string | null; adet: number }[];
   /** Okutuldukları sayımlar, yenisi önce */
   kaynaklar: { id: number; geriCekildi: boolean }[];
+  /** Yalnız mağazanın deposu varsa, sayımın yeri: deponun adı, Mağaza'da null. Ürün öbür yerde sayılmış olabilir */
+  yer?: string | null;
 }
 
 /** Listede en çok bu kadar ürün yazılır (sayfanın boyu için); kalanı sayısıyla */

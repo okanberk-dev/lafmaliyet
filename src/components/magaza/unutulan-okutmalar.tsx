@@ -4,20 +4,20 @@ import Link from "next/link";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayilmayanSatirMetni } from "@/lib/perakende/sayilmayan-satir-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
-import { sayiYaz } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import type { UnutulanOkutma } from "@/lib/perakende/sayilmayan-satir";
 
 /**
- * İptal edilen ya da geri çekilen sayımda okutulup sonra sayılmayan ürünler (docs/MAGAZA-STOK.md › Unutulan okutma): o sayımın sayfasında
- * (`burada`) ve sonraki tam sayımın onay kartında. Yalnız bilgi: onayı durdurmaz, karar önermez
+ * İptal edilen ya da geri çekilen sayımda okutulup sonra aynı yerde sayılmayan ürünler (docs/MAGAZA-STOK.md › Unutulan okutma):
+ * o sayımın sayfasında (`burada`) ve sonraki tam sayımın onay kartında. Yalnız bilgi: onayı durdurmaz, karar önermez
  */
 export function UnutulanOkutmalar({ veri, dil, burada = false }: { veri: UnutulanOkutma; dil: SubeDili; burada?: boolean }) {
   const m = sayilmayanSatirMetni(dil).unutulan;
   const geriCekilen = veri.kaynaklar.some((x) => x.geriCekildi);
-  const urun = burada ? m.burada.urun(veri.urun, veri.adet) : m.onayda.urun(veri.urun, veri.adet, geriCekilen);
-  const barkod = burada ? m.burada.barkod(veri.bilinmeyen) : m.onayda.barkod(veri.bilinmeyen, geriCekilen);
-  const yalnizBarkod = burada ? m.burada.yalnizBarkod(veri.bilinmeyen) : m.onayda.yalnizBarkod(veri.bilinmeyen, geriCekilen);
+  const yer = veri.yer === undefined ? undefined : (veri.yer ?? sayimMetinleri(dil).magaza);
+  const urun = burada ? m.burada.urun(veri.urun, veri.adet, yer) : m.onayda.urun(veri.urun, veri.adet, geriCekilen, yer);
+  const barkod = burada ? m.burada.barkod(veri.bilinmeyen, yer) : m.onayda.barkod(veri.bilinmeyen, geriCekilen, yer);
+  const yalnizBarkod = burada ? m.burada.yalnizBarkod(veri.bilinmeyen, yer) : m.onayda.yalnizBarkod(veri.bilinmeyen, geriCekilen, yer);
   const fazla = veri.urun - veri.satirlar.length;
   return (
     <section className="flex flex-col gap-1.5 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" data-unutulan="">
@@ -42,7 +42,7 @@ export function UnutulanOkutmalar({ veri, dil, burada = false }: { veri: Unutula
                     <span className="block font-medium">{x.ad}</span>
                     <span className="block text-xs text-ink-soft">{[x.nitelik, x.barkod].filter(Boolean).join(" · ")}</span>
                   </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{sayiYaz(x.adet, dil)}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{m.adet(x.adet)}</span>
                 </li>
               ))}
             </ul>

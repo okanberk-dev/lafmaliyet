@@ -10,7 +10,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Sayılmayan ürün başka bir sayımda okutulduysa satırında yazar ve o sayımı açar: "Sayım #2: 12 adet okutuldu. O sayım iptal edildi, stoğa girmedi." Sayım başka bir depodaysa adı da yazar.
 - Stoğu sıfırın altında görünen ürünün nedeni tek cümleyle yazılır; deneme döneminden kaldıysa bu ve şu anki stok da yazılır.
 - Okutması olan bir sayımı iptal ederken kaç ürün ve adet okutulduğu ve bunların stoğa girmeyeceği yazılır.
-- İptal edilen sayımda okutulup sonra sayılmayan ürünler unutulmaz: o sayımın sayfasında ve sonraki tam sayımın onayında listesiyle çıkar, ürün sayılınca kendiliğinden kalkar. Onayı durdurmaz.
+- İptal edilen sayımda okutulup sonra sayılmayan ürünler unutulmaz: o sayımın sayfasında ve sonraki tam sayımın onayında listesiyle çıkar, ürün aynı yerde sayılınca kendiliğinden kalkar. Onayı durdurmaz.
 - Fark listesinde "Hepsi" seçiliyken sayılan ürünler önce gelir. Stok, onayın sonucu ve kasaya giden bilgi aynıdır; sayan kişi bunları görmez.
 
 ## 0.161.0 (25 Aralık 2026)

@@ -599,10 +599,14 @@ ada göre); öbür süzgeçlerin sırası değişmedi. Telefonda (sm altı) kart
 
 - **Fark.** Karar verilmemişken ve Değiştirme'de "—" (stok değişmeyecektir), Sıfırla'da kasanın sıfırladığı satırda uygulanan fark.
 - **Beklenen eksiyse** tek cümle: kasaya göre stok sıfırın altında; genelde satış, stok girilmeden önce yapılmıştır. Belge
-  denemede hesaplanıp deneme bittiyse eksinin deneme döneminden kaldığı ve şu anki stok yazılır. Kapanmış belgede şimdiki zaman
-  ("sıfırın altında görünüyor") yalnız saklanan stok hâlâ eksiyken kullanılır; değilse ya da bilinmiyorsa "Bu sayımda stok sıfırın
-  altındaydı". Stok kasanın son özetinden okunur (sayımın yerinde; deneme sürerken denemenin belgesinde denemenin özetinden); özet
-  yoksa ya da ürün özette yoksa sayı yazılmaz.
+  denemede hesaplanıp deneme bittiyse eksinin deneme döneminden kaldığı ve şu anki stok yazılır. Şimdiki zaman ("sıfırın altında
+  görünüyor") yalnız saklanan stok hâlâ eksiyken, onay beklerken bir de sonuçtan yeni stok yokken kullanılır; öbür durumda "Bu
+  sayımda stok sıfırın altındaydı". Ürün aynı yerde sonradan uygulanan bir sayımda sayıldıysa stok yeniden eksi olsa da böyle yazar:
+  bugünkü eksi o sayımdan sonraki satıştandır. Saklanan stok ancak kasanın sonucundan yeniyse kullanılır: özet sonuçtan sonra
+  alınmıştır ya da ürünün stoğunu sonra uygulanan bir belge (mal kabul, sayım) yenilemiştir. Stok
+  kasanın son özetinden okunur (sayımın yerinde; deneme sürerken denemenin belgesinde denemenin özetinden); özet yoksa ya da ürün
+  özette yoksa sayı yazılmaz. Ürün başka bir yerin sayımında da okutulduysa cümle bu yerin stoğunu anlattığını söyler ("buradaki
+  stok").
 - **Başka sayımda okutulduysa** hangisinde, kaç adet ve bağlantısı: iptal edilen ("stoğa girmedi"), geri çekilen, süren ya da
   sayılmış sayım; yenisi önce, en çok iki. Şubenin bütün yerlerine bakılır: belgenin yerindeki (aynı depo ya da Mağaza) son 20 ve öbür
   yerlerdeki son 20 sayım; yer başkaysa adı yazılır ("Sayım #11 (Arka depo): 30 adet sayıldı"). Geri alınan okutma düşülür.
@@ -616,7 +620,9 @@ Okutma yoksa ya da sayılar okunamadıysa pencere eskisi gibidir.
 **Unutulan okutma** (`unutulanOkutmalar`, kural `unutulanAramasi`; `stok.onay`). İptal edilen sayımda okutulup ondan sonra
 hiç sayılmayan ürünler, adetleri ve açılır listesiyle (ad, nitelik, barkod, adet; kendi içinde kayar, en çok 2.000 ürün, kalanı
 sayıyla) iki yerde yazılır: o sayımın kendi sayfasında ve sonraki tam sayımın onay kartında (incelemedeyken). Ürün daha eski bir
-sayımda ya da iptal edilen başka bir sayımda da okutulmuş olabilir; cümle bu yüzden "yalnız" demez. Onay kartında ne yapılacağı da
+sayımda ya da iptal edilen başka bir sayımda da okutulmuş olabilir; cümle bu yüzden "yalnız" demez. Yalnız aynı yerin sayımlarına
+bakılır: ürün başka yerde sayıldıysa buradaki adedi yine sayılmamıştır. Mağazanın deposu varsa cümle bu yüzden yeri de yazar
+("o zamandan beri burada (Mağaza) sayılmadı"); deposu yoksa yazmaz. Onay kartında ne yapılacağı da
 yazar: saymaya devam etmek ya da yeni sayımda okutmak. Bilgidir: onayı durdurmaz, stoğa yazmaz.
 
 - Onay kartında katılan sayımlar: aynı şubenin aynı yerindeki son 20 sayımdan, o sayımdan önce açılıp iptal edilenler ve geri

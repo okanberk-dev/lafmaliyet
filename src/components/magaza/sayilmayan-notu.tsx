@@ -14,7 +14,7 @@ export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: 
   const sm = sayimMetinleri(dil);
   return (
     <>
-      {not.eksi ? <Eksi not={not.eksi} dil={dil} /> : null}
+      {not.eksi ? <Eksi not={not.eksi} dil={dil} burada={not.baska.some((x) => x.yer !== undefined)} /> : null}
       {not.baska.map((x) => (
         <Link
           key={x.id}
@@ -29,13 +29,13 @@ export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: 
   );
 }
 
-function Eksi({ not, dil }: { not: EksiNotu; dil: SubeDili }) {
+function Eksi({ not, dil, burada }: { not: EksiNotu; dil: SubeDili; burada: boolean }) {
   const m = sayilmayanSatirMetni(dil).eksi;
   const stok = not.tur === "simdi" ? null : not.stok;
   return (
     <p className="text-xs text-ink-soft" data-eksi-notu={not.tur}>
-      {m[not.tur]}
-      {stok === null ? null : ` ${m.stok(stok)}`}
+      {not.tur === "simdi" ? m.simdi(burada) : m[not.tur]}
+      {stok === null ? null : ` ${m.stok(stok, burada)}`}
     </p>
   );
 }

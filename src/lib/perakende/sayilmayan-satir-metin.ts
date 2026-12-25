@@ -14,15 +14,17 @@ const stokYaz = (n: number, dil: "tr" | "en") => (n < 0 ? `−${sayiYaz(-n, dil)
 const parca = (n: number) => `${sayiYaz(n, "en")} ${n === 1 ? "pc" : "pcs"}`;
 const urunler = (n: number) => `${sayiYaz(n, "en")} ${n === 1 ? "product" : "products"}`;
 const barkodlar = (n: number) => `${sayiYaz(n, "en")} unknown ${n === 1 ? "barcode" : "barcodes"}`;
-const sayilmadi = (n: number) => `${n === 1 ? "has" : "have"} not been counted since`;
+const sayilmadi = (n: number, yer?: string) => `${n === 1 ? "has" : "have"} not been counted ${yer ? `here (${yer}) ` : ""}since`;
+const sayilmadiTr = (yer?: string) => `o zamandan beri ${yer ? `burada (${yer}) ` : ""}sayılmadı`;
 
 export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
   tr: {
+    /** `burada`: ürün başka yerin sayımında da okutulmuş; stok bu yerin stoğudur */
     eksi: {
-      simdi: "Sayılmadan satıldığı için stok sıfırın altında görünüyor. Sayınca düzelir.",
+      simdi: (burada: boolean) => (burada ? "Burada sayılmadan satıldığı için buradaki stok sıfırın altında görünüyor. Burada sayınca düzelir." : "Sayılmadan satıldığı için stok sıfırın altında görünüyor. Sayınca düzelir."),
       deneme: "Eksi, deneme döneminden kaldı.",
       duzeldi: "Bu sayımda stok sıfırın altındaydı.",
-      stok: (n: number) => `Şu anki stok: ${stokYaz(n, "tr")}`,
+      stok: (n: number, burada: boolean) => `${burada ? "Buradaki stok şu an" : "Şu anki stok"}: ${stokYaz(n, "tr")}`,
     },
     /** `sayim`: "Sayım #2", başka yerdeyse "Sayım #2 (Arka depo)" */
     baska: {
@@ -37,19 +39,21 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
       barkod: (n: number) => `${sayiYaz(n, "tr")} bilinmeyen barkod da okutuldu.`,
       yalnizBarkod: (n: number) => `Bu sayımda ${sayiYaz(n, "tr")} bilinmeyen barkod okutuldu.`,
     },
-    /** Okutmaları stoğa girmeyen sayımda kalan ürünler: o sayımın sayfasında (`burada`) ve sonraki sayımın onayında (`onayda`) */
+    /** Okutmaları stoğa girmeyen sayımda kalan ürünler: o sayımın sayfasında (`burada`) ve sonraki sayımın onayında (`onayda`). `yer`: sayımın yeri, yalnız mağazanın deposu varsa */
     unutulan: {
       baslik: "Okutuldu ama stoğa girmedi",
       burada: {
-        urun: (n: number, adet: number) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) stoğa girmedi ve o zamandan beri sayılmadı. Yeni bir sayımda okutulması gerekir.`,
-        barkod: (n: number) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod da o zamandan beri sayılmadı.`,
-        yalnizBarkod: (n: number) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod o zamandan beri sayılmadı.`,
+        urun: (n: number, adet: number, yer?: string) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) stoğa girmedi ve ${sayilmadiTr(yer)}. Yeni bir sayımda okutulması gerekir.`,
+        barkod: (n: number, yer?: string) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod da ${sayilmadiTr(yer)}.`,
+        yalnizBarkod: (n: number, yer?: string) => `Bu sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod ${sayilmadiTr(yer)}.`,
       },
       onayda: {
-        urun: (n: number, adet: number, geriCekilen: boolean) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) stoğa girmedi ve o zamandan beri sayılmadı. Bu sayımda da okutulmadı. Eklemek için saymaya devam edin ya da yeni bir sayımda okutun.`,
-        barkod: (n: number, geriCekilen: boolean) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod da o zamandan beri sayılmadı.`,
-        yalnizBarkod: (n: number, geriCekilen: boolean) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod o zamandan beri sayılmadı.`,
+        urun: (n: number, adet: number, geriCekilen: boolean, yer?: string) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) stoğa girmedi ve ${sayilmadiTr(yer)}. Bu sayımda da okutulmadı. Eklemek için saymaya devam edin ya da yeni bir sayımda okutun.`,
+        barkod: (n: number, geriCekilen: boolean, yer?: string) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod da ${sayilmadiTr(yer)}.`,
+        yalnizBarkod: (n: number, geriCekilen: boolean, yer?: string) => `${geriCekilen ? "İptal edilen ya da geri çekilen" : "İptal edilen"} bir sayımda okutulan ${sayiYaz(n, "tr")} bilinmeyen barkod ${sayilmadiTr(yer)}.`,
       },
+      /** Listedeki ürünün okutulan adedi */
+      adet: (n: number) => `${sayiYaz(n, "tr")} adet`,
       goster: "Ürünleri göster",
       gizle: "Ürünleri gizle",
       fazla: (n: number) => `ve ${sayiYaz(n, "tr")} ürün daha`,
@@ -57,10 +61,10 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
   },
   en: {
     eksi: {
-      simdi: "Sold before it was counted, so the stock shows below zero. Count it to put it right.",
+      simdi: (burada) => (burada ? "Sold before it was counted here, so the stock here shows below zero. Count it here to put it right." : "Sold before it was counted, so the stock shows below zero. Count it to put it right."),
       deneme: "The minus is from the trial period.",
       duzeldi: "Stock was below zero at this count.",
-      stok: (n) => `Stock now: ${stokYaz(n, "en")}`,
+      stok: (n, burada) => `Stock ${burada ? "here " : ""}now: ${stokYaz(n, "en")}`,
     },
     baska: {
       iptal: (sayim, n) => `Scanned in ${sayim}: ${parca(n)}. That count was cancelled, so it is not in the stock.`,
@@ -76,15 +80,16 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
     unutulan: {
       baslik: "Scanned but not in the stock",
       burada: {
-        urun: (n, adet) => `${urunler(n)} (${parca(adet)}) scanned in this count did not go into the stock and ${sayilmadi(n)}. Scan ${n === 1 ? "it" : "them"} in a new count.`,
-        barkod: (n) => `${barkodlar(n)} scanned in this count ${sayilmadi(n)} either.`,
-        yalnizBarkod: (n) => `${barkodlar(n)} scanned in this count ${sayilmadi(n)}.`,
+        urun: (n, adet, yer) => `${urunler(n)} (${parca(adet)}) scanned in this count did not go into the stock and ${sayilmadi(n, yer)}. Scan ${n === 1 ? "it" : "them"} in a new count.`,
+        barkod: (n, yer) => `${barkodlar(n)} scanned in this count ${sayilmadi(n, yer)} either.`,
+        yalnizBarkod: (n, yer) => `${barkodlar(n)} scanned in this count ${sayilmadi(n, yer)}.`,
       },
       onayda: {
-        urun: (n, adet, geriCekilen) => `${urunler(n)} (${parca(adet)}) scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count did not go into the stock and ${sayilmadi(n)}. ${n === 1 ? "It was" : "They were"} not scanned in this count either. To add ${n === 1 ? "it" : "them"}, reopen this count or scan ${n === 1 ? "it" : "them"} in a new one.`,
-        barkod: (n, geriCekilen) => `${barkodlar(n)} scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count ${sayilmadi(n)} either.`,
-        yalnizBarkod: (n, geriCekilen) => `${barkodlar(n)} scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count ${sayilmadi(n)}.`,
+        urun: (n, adet, geriCekilen, yer) => `${urunler(n)} (${parca(adet)}) scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count did not go into the stock and ${sayilmadi(n, yer)}. ${n === 1 ? "It was" : "They were"} not scanned in this count either. To add ${n === 1 ? "it" : "them"}, reopen this count or scan ${n === 1 ? "it" : "them"} in a new one.`,
+        barkod: (n, geriCekilen, yer) => `${barkodlar(n)} scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count ${sayilmadi(n, yer)} either.`,
+        yalnizBarkod: (n, geriCekilen, yer) => `${barkodlar(n)} scanned in a cancelled ${geriCekilen ? "or withdrawn " : ""}count ${sayilmadi(n, yer)}.`,
       },
+      adet: parca,
       goster: "Show the products",
       gizle: "Hide the products",
       fazla: (n) => `and ${sayiYaz(n, "en")} more ${n === 1 ? "product" : "products"}`,
