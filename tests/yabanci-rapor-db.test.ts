@@ -136,7 +136,9 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
         assert.match(s1.ic, satis, ad);
         assert.match(y1.ic, yardimi, ad);
         const ingilizce = sube === KENYA.id && dil !== "tr";
-        assert.deepEqual([s1.lang, y1.lang], ingilizce ? ["en", "en"] : [sube === KENYA.id ? "tr" : null, null], ad);
+        const ekranin = sube === KENYA.id && dil !== "tr" ? "en" : "tr";
+        // Yardım'ın dil kökü `lang`'ı yalnız sayfanınkinden (<html lang>) farklıysa yazar
+        assert.deepEqual([s1.lang, y1.lang], [sube === KENYA.id ? ekranin : null, ekranin === (dil ?? "tr") ? null : ekranin], ad);
         if (ingilizce) assert.doesNotMatch(`${s1.ic} ${y1.ic}`, /[çğıöşüÇĞİÖŞÜ]/, ad);
       }
     } finally {

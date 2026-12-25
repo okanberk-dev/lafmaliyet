@@ -48,6 +48,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { NAV_FOOTER, navAdi, type NavNode, navTreeFor } from "@/components/panel/nav";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, Well } from "@/components/ui/card";
@@ -69,7 +70,7 @@ import { onGetirmeBitti } from "@/server/istek-ani";
 import { buildFaq, type FaqItem, type PathText } from "./faq-build";
 import { HelpFaq, HelpFaqFallback, type FaqGroup } from "./faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, ModposNames, ModposOnly, type KasaHelp } from "./kasa-metni";
-import { yardimSekmeBasligi, YoneticiYardimBasligi } from "./baslik";
+import { yardimDili, yardimSekmeBasligi, YoneticiYardimBasligi } from "./baslik";
 import { MagazaYardim, magazadaAcik, magazaMenusu, yardimMagazasi } from "./magaza-yardim";
 import { pathOf, tabsOf } from "./nav-paths";
 import { RoutineSteps } from "./routine-steps";
@@ -1148,12 +1149,13 @@ async function BaslikliYardim() {
     return null;
   });
   const magaza = yardimMagazasi(secili?.id ?? null, secili, secili ? [secili] : null);
-  return (
+  const sayfa = (
     <>
       <YoneticiYardimBasligi magaza={magaza} />
       <Suspense fallback={<PageSkeleton rows={6} />}>{magaza ? <ShopHelpContent sube={magaza} /> : <HelpContent />}</Suspense>
     </>
   );
+  return <DilKoku dil={await yardimDili(magaza)}>{sayfa}</DilKoku>;
 }
 
 // Bütün işletmenin yardımı (KDV, Paraşüt, tedarikçiler, şube örnekleri): şubelerle sınırlı yöneticide yalnız bütün Türk lirası
