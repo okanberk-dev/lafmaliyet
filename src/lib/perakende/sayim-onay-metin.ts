@@ -71,6 +71,8 @@ export interface OnayMetinleri {
   geriCekilemez: string;
   uygulanmayan: Sayi;
   uygulanmayaniGor: string;
+  /** Belge kapandıktan sonra gelen, belgeye yazılmayan okutmalar (yalnız yetkili; docs/MAGAZA-STOK.md › Yazılmayan okutmalar) */
+  yazilmayan: { baslik: string; aciklama: string; taninmayan: string; barkodsuz: string; geriAlma: string; kalem: Sayi };
   acikSayimaGit: string;
   egitimUyarisi: string;
   nedenSatiri: (neden: string) => string;
@@ -222,6 +224,14 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     geriCekilemez: "Kasa uyguladı: geri çekilemez",
     uygulanmayan: (n) => `Kasa ${tr(n)} satırı uygulamadı`,
     uygulanmayaniGor: "Uygulanmayanları gör",
+    yazilmayan: {
+      baslik: "Belgeye yazılmayan okutmalar",
+      aciklama: "Bu okutmalar belge kapandıktan sonra geldi, adetleri belgeye ve stoğa girmedi. Mal gerçekten oradaysa yeni belgeyle girin.",
+      taninmayan: "Bilinmeyen barkod",
+      barkodsuz: "Barkodu yok",
+      geriAlma: "Geri alma yazılmadı",
+      kalem: (n) => `${n.toLocaleString("tr-TR")} barkod`,
+    },
     acikSayimaGit: "Açık sayıma git",
     egitimUyarisi: "Kasa eğitim kipinde: bu sayım gerçek stoğa uygulanmaz",
     nedenSatiri: (n) => `Neden: ${n}`,
@@ -415,6 +425,14 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     geriCekilemez: "Applied at the till: it can't be withdrawn",
     uygulanmayan: (n) => `The till didn't apply ${cogul(n, "line", "lines")}`,
     uygulanmayaniGor: "See lines not applied",
+    yazilmayan: {
+      baslik: "Scans not added to this document",
+      aciklama: "These scans arrived after the document was closed. Their quantities are not in the document or in the stock. If the goods are really there, enter them with a new document.",
+      taninmayan: "Unknown barcode",
+      barkodsuz: "No barcode",
+      geriAlma: "Undo not added",
+      kalem: (n) => (n === 1 ? "1 barcode" : `${n.toLocaleString("en-GB")} barcodes`),
+    },
     acikSayimaGit: "Go to open count",
     egitimUyarisi: "The till is in training mode: this count won't be applied to real stock",
     nedenSatiri: (n) => `Reason: ${n}`,
