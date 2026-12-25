@@ -22,6 +22,7 @@ import { magazaUrunuKaydet } from "@/server/actions/magaza-urun";
 import type { PerakendeUrunu } from "@/server/perakende/katalog";
 
 import { useHataMetni } from "./hata-metni";
+import { dusenOdagiKoy } from "./odak";
 import { Uyari } from "./sayim-bitir";
 import { eklendiyiBirak, eslesmeyiBirak } from "./urun-eslesmesi";
 
@@ -161,6 +162,25 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
   const listeKutusu = useRef<HTMLInputElement>(null);
   /** Liste fiyatını eski fiyat önerisi mi yazdı (elle değiştirilince değil) */
   const oneriYazdi = useRef(false);
+  /** Kişi nitelik satırı ekledi ya da kaldırdı (açılışta ve geri gelen kamera taslağında odak oynamaz) */
+  const nitelikDegisti = useRef(false);
+  const nitelikEkleDugmesi = useRef<HTMLButtonElement>(null);
+  const sonNitelikAdi = useRef<HTMLInputElement>(null);
+  // Kaldırılan satırda ya da son satırla kalkan "Ekle"de kalan odak: "Ekle"ye, o yoksa yeni satırın adına
+  // (bir basış bir kez: sayfaya geri dönülünce etki yeniden çalışır, odak oynamaz)
+  useEffect(() => {
+    if (!nitelikDegisti.current) return;
+    nitelikDegisti.current = false;
+    dusenOdagiKoy(nitelikEkleDugmesi.current ?? sonNitelikAdi.current);
+  }, [nitelikler.length]);
+  const kaydetDugmesi = useRef<HTMLButtonElement>(null);
+  /** Kayıt sürüyordu; kayıttan sonra baştan kurulan formda (DuzenlenenUrunFormu) da öyle başlar */
+  const kayitSurdu = useRef(kaydedildi);
+  // Kaydederken Kaydet kapanır, sonra form yenilenir ya da yerine "Yeniden yükle" gelir: düşen odak o düğmeye döner
+  useEffect(() => {
+    if (!bekliyor && kayitSurdu.current) dusenOdagiKoy(kaydetDugmesi.current);
+    kayitSurdu.current = bekliyor;
+  }, [bekliyor]);
   const bm = barkodMetinleri(dil);
 
   /** Okutulan kod (okuyucu ya da kamera) Barkod alanına yazılır ve söylenir; kayıt yapılmaz */
@@ -433,6 +453,7 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
             <label className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="text-xs text-ink-mute">{m.nitelikAdi}</span>
               <Input
+                ref={i === nitelikler.length - 1 ? sonNitelikAdi : undefined}
                 value={n.name}
                 maxLength={30}
                 autoComplete="off"
@@ -458,6 +479,7 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
               className="shrink-0"
               aria-label={m.nitelikKaldir(i + 1)}
               onClick={() => {
+                nitelikDegisti.current = true;
                 setNitelikler((l) => l.filter((x) => x.k !== n.k));
                 degisti();
               }}
@@ -470,10 +492,12 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
         {nitelikler.length < NITELIK_EN_COK ? (
           <div>
             <Button
+              ref={nitelikEkleDugmesi}
               type="button"
               variant="secondary"
               size="lg"
               onClick={() => {
+                nitelikDegisti.current = true;
                 setNitelikler((l) => [...l, yeniSatir()]);
                 degisti();
               }}
@@ -620,12 +644,12 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         {hata?.degisti ? (
-          <Button type="button" variant="primary" size="lg" onClick={() => window.location.reload()} data-yeniden-yukle="">
+          <Button ref={kaydetDugmesi} type="button" variant="primary" size="lg" onClick={() => window.location.reload()} data-yeniden-yukle="">
             <RotateCw size={16} aria-hidden="true" />
             {m.yenidenYukle}
           </Button>
         ) : (
-          <Button type="submit" variant="primary" size="lg" disabled={bekliyor} data-urun-kaydet="">
+          <Button ref={kaydetDugmesi} type="submit" variant="primary" size="lg" disabled={bekliyor} data-urun-kaydet="">
             {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
             {bekliyor ? m.kaydediliyor : m.kaydet}
           </Button>

@@ -40,7 +40,8 @@ Hepsi `src/lib/branches.ts`'te ve hem ekran hem eylem aynı işlevi çağırır;
 - **Son açık şube** kapatılamaz (online kanal "açık şube" sayılmaz).
 - **Her şubenin kendi AsilPOS kasası olabilir** (sahibin kararı, 27 Kasım 2026; tek şube engeli kalktı). Kasası AsilPOS
   olan şube eski kasaya dönerken şube AsilPOS'u kullanıyorsa (geçiş günü ya da kayıtlı AsilPOS günü) onay istenir;
-  onaylanınca şubenin geçiş günü silinir, AsilPOS günleri saklanır ama hiçbir hesaba girmez (`posOffConfirmText`,
+  onaylanınca şubenin geçiş günü silinir, AsilPOS günleri deneme olur: ürün satışları sayılmaz, yazılmış Kasa raporu
+  silinene kadar sayılır (`posOffConfirmText`,
   `src/lib/pos/tills.ts`; `updateBranch`).
 - Verisi olan şube **hemen silinmez**: önce kapatılır, sonra adı yazılarak **Silinenler**'e taşınır (aşağıda
   [Silme ve Silinenler](#silme-ve-silinenler)). Hiç kaydı olmayan şube (yanlış açılan kayıt) hemen silinir.
@@ -1411,8 +1412,8 @@ kurulumda kart bugünkü gibi.
 
 Her AsilPOS kasasının kendi geçiş günü vardır (`switchDayFor`, `src/lib/pos/tills.ts`): bir şubenin günü yalnız şubenin
 kasası AsilPOS ise ve gün o şubenin geçiş gününden önce değilse sayılır; eski kasa kullanan şubenin AsilPOS'tan gelen
-günü (deneme) hiçbir hesaba girmez. Marina 22 Kasım 2026'dan beri AsilPOS'ta (göç 0099 kasa kaynağını AsilPOS yaptı;
-Marina'nın eski kasa dönemi 13–21 Kasım 2026, saklı föyü o günler için sayılmaya devam eder, föyü artık çekilmez). Tuzla'nın
+günü (deneme) hiçbir hesaba girmez (yazılmış Kasa raporu silinene kadar sayılır). Marina 22 Kasım 2026'dan beri
+AsilPOS'ta (göç 0099 kasa kaynağını AsilPOS yaptı; Marina'nın eski kasa dönemi 13–21 Kasım 2026, saklı föyü o günler için sayılmaya devam eder, föyü artık çekilmez). Tuzla'nın
 eski kasa kullananda kalır: Kasa raporu, ürün listesi, ürün ikramı ve kasadaki fiyatlar Tuzla'da bugünkü gibidir; föyü
 29 Kasım 2026'dan beri çekilmez (canlı bağlantı kaldırıldı), saklanan eski föyler okunur ve o günün raporuyla
 karşılaştırılır. Ay ekranları eski kasa kullanan şube seçiliyken AsilPOS'u okumaz, "Tümü"de her kasayı kendi

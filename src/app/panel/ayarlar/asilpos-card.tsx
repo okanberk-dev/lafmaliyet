@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/notice";
 import { dateTimeTR, money, num } from "@/lib/format";
 import { durumMetni, hedefUyumlu, KASA_RAPORU_GUN } from "@/lib/asilpos/anahtar-uyumu";
 import { asilposCardSummary } from "@/lib/asilpos/status";
-import { dayMonthYearTR } from "@/lib/asilpos/switch";
+import { dayMonthYearTR, YAZILMIS_RAPOR_KALIR } from "@/lib/asilpos/switch";
 import { anaParaSubesi, type BranchRow } from "@/lib/branches";
 import { asilposCardView } from "@/lib/pos-cards";
 import { ulkeOf } from "@/lib/sube-tipi";
@@ -111,7 +111,7 @@ export async function AsilposCard({
       description={
         anySwitch
           ? "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir."
-          : "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır, hiçbir hesaba girmez."
+          : `Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. ${YAZILMIS_RAPOR_KALIR}`
       }
     >
       <CardContent className="space-y-6">
@@ -228,6 +228,7 @@ function TillSection({
               {l}
             </p>
           ))}
+          {sum.raporNotu ? <p className="text-[13px] leading-5 text-pretty text-ink-mute">{sum.raporNotu}</p> : null}
           {/* Anahtarın nereden okunduğu; kartı şubenin sayfasında (Şube ayarları › AsilPOS bağlantısı), değiştirmek Yönetim konsolunda */}
           <p className="text-[13px] leading-5 text-pretty text-ink-mute">
             {SECRET_SOURCE_TEXT[data.secretSource ?? "yok"]}{" "}

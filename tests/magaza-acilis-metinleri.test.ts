@@ -16,7 +16,7 @@ import { ASILPOS_AUTO_BY, dayEndSubject, dayEndSubjectMarks } from "../src/lib/a
 import { OTOMATIK_YAZAR } from "../src/lib/asilpos/eski-adlar";
 import { yazarDilinde } from "../src/lib/asilpos/otomatik-not";
 import { ASILPOS_STAFF_BEFORE_DAY_END_TEXT, ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO, staffBeforeDayEndTextOf } from "../src/lib/asilpos/foto";
-import { ASILPOS_SWITCH_EFFECTS, switchEffects, switchRemoveText } from "../src/lib/asilpos/switch";
+import { ASILPOS_SWITCH_EFFECTS, SWITCH_REMOVE_TEXT, switchEffects } from "../src/lib/asilpos/switch";
 import { asilposStaffEntryLine } from "../src/lib/asilpos/cash-moves";
 import { asilposListPart } from "../src/lib/cash-month";
 import { lineChanges, lineText } from "../src/lib/cash-out-requests";
@@ -102,17 +102,19 @@ test("geçiş günü onayı: mağazada kısa liste, kafenin sözleri yok, yazıl
   const o = { branchName: "Nairobi", modposNames: ["Tuzla"], stockEstimate: true };
   const tr = switchEffects({ ...o, isTuru: "perakende" });
   assert.equal(tr.length, 5);
-  for (const e of [...tr, switchRemoveText("perakende")!]) assert.doesNotMatch(e, /kafe|yemek kart|hammadde|eski kasa|tahmini|Komisyon|site|Tuzla|hiçbir (?:toplama|hesaba)/i);
+  for (const e of [...tr, SWITCH_REMOVE_TEXT]) assert.doesNotMatch(e, /kafe|yemek kart|hammadde|eski kasa|tahmini|Komisyon|site|Tuzla|hiçbir (?:toplama|hesaba)/i);
   assert.match(tr[0], /Satışlar ve Kasa raporu bu günden itibaren/);
   assert.match(tr[1], /deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz/);
   assert.match(tr[2], /mağazanın kataloğundan/);
   assert.match(tr[3], /geriye alınırsa aradaki günler toplamlara girer/);
-  for (const e of [tr[4], switchRemoveText("perakende")!]) assert.match(e, /Kasa raporları kalır ve sayılır/);
+  for (const e of [tr[4], SWITCH_REMOVE_TEXT]) assert.match(e, /Kasa raporları kalır ve sayılır/);
   const marina = { branchName: "Marina", modposNames: ["Tuzla"], stockEstimate: true };
-  for (const isTuru of [undefined, null, "kafe"]) {
-    assert.deepEqual(switchEffects({ ...marina, isTuru }), ASILPOS_SWITCH_EFFECTS);
-    assert.equal(switchRemoveText(isTuru), null);
-  }
+  for (const isTuru of [undefined, null, "kafe"]) assert.deepEqual(switchEffects({ ...marina, isTuru }), ASILPOS_SWITCH_EFFECTS);
+  // Kafede de yazılmış rapor kayıttır, silinene kadar sayılır
+  assert.equal(
+    ASILPOS_SWITCH_EFFECTS[6],
+    "AsilPOS'tan gelen bu günden önceki günler deneme sayılır: Ayarlar'da görünür, ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin.",
+  );
 });
 
 test("gün sonundan önce personel: Türkiye'nin cihazı olmayan şubede fotoğraf istenmez; kafelerin metni aynı", () => {

@@ -1064,7 +1064,7 @@ test("Ayarlar kartı: sakin durumlar (kurulmadı / bağlı, deneme / geçiş bek
   const same = asilposCardSummary({ ...base, secretProblem: "same_as_site", totalDays: 2 });
   assert.equal(same.tone, "amber");
   assert.match(same.lines.join(" "), /sitenin anahtarıyla \(KARAOKE_SYNC_SECRET\) aynı: bağlantı kapalı/);
-  assert.match(same.lines.join(" "), /Daha önce gelen 2 gün saklanıyor, hiçbir hesaba girmiyor/);
+  assert.match(same.lines.join(" "), /Daha önce gelen 2 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır\./);
   // Geçiş günü seçili ama anahtar yok: kırmızı
   const broken = asilposCardSummary({ ...base, secretProblem: "missing", switchDay: "2026-11-10" });
   assert.deepEqual([broken.tone, broken.badge], ["red", "Bağlantı kapalı"]);
@@ -1084,20 +1084,27 @@ test("Ayarlar kartı: sakin durumlar (kurulmadı / bağlı, deneme / geçiş bek
   assert.deepEqual([fresh.tone, fresh.badge], ["green", "Bağlı"]);
   assert.match(fresh.headline, /henüz gün sonu gelmedi\. Eski kasa geçerli/);
   const trial = asilposCardSummary({ ...base, lastDay, totalDays: 3, trialDays: 3 });
-  assert.match(trial.headline, /AsilPOS günleri saklanıyor, hesaplara girmiyor/);
+  assert.equal(trial.headline, "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme).");
   assert.match(trial.lines[0], /^Son gün sonu 11 Kasım \(Z 22\), alındı 12\.11\.2026 01:40\.$/);
-  assert.equal(trial.lines[1], "3 deneme günü (sayılmıyor).");
+  // Yazılmış Kasa raporu üç durumda da söylenir: gün denemeye dönse de silinene kadar sayılır
+  const DENEME = "3 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır.";
+  assert.deepEqual([trial.lines[1], trial.raporNotu], [DENEME, null]);
 
   // Geçiş günü ileride
   const soon = asilposCardSummary({ ...base, switchDay: "2026-11-16", lastDay, totalDays: 3, trialDays: 3 });
   assert.deepEqual([soon.tone, soon.badge], ["blue", "Geçiş bekliyor"]);
   assert.equal(soon.headline, "Geçiş günü 16 Kasım 2026 (4 gün sonra). O güne kadar eski kasa geçerli.");
 
+  assert.deepEqual([soon.lines[1], soon.raporNotu], [DENEME, null]);
+
   // Kasa AsilPOS
   const live = asilposCardSummary({ ...base, switchDay: "2026-11-10", lastDay, totalDays: 4, trialDays: 2 });
   assert.deepEqual([live.tone, live.badge, live.headline], ["green", "AsilPOS", "Kasa AsilPOS (10 Kasım'dan beri)."]);
   assert.match(live.lines.join(" "), /Son gün sonu 11 Kasım \(Z 22\)/);
   assert.match(live.lines.join(" "), /Geçiş gününden önceki 2 gün deneme/);
+  assert.equal(live.raporNotu, "Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır.");
+  assert.equal(asilposCardSummary({ ...base, switchDay: "2026-11-10", lastDay, totalDays: 2 }).raporNotu, null, "deneme günü yoksa not da yok");
+  for (const f of ["src/app/panel/ayarlar/asilpos-card.tsx", "src/app/panel/subeler/[id]/kasa-durumu.tsx"]) assert.match(read(f), /sum\.raporNotu/, f);
   // Geçişten beri hiç gün gelmedi (son gün denemeydi): turuncu
   const silent = asilposCardSummary({ ...base, switchDay: "2026-11-10", lastDay: { ...lastDay, date: "2026-11-05" }, totalDays: 1, trialDays: 1 });
   assert.equal(silent.tone, "amber");

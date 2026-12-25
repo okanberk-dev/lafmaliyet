@@ -837,7 +837,7 @@ burada yalnız ayrılanlar yazılıdır. Binlerce satırlık belge için göç 0
 | onaylandı | Kasaya gidiyor (kasa uygulayana dek yetkili geri çekebilir) |
 | uygulandı | Uygulandı (belgede "Kasa uyguladı: stok güncellendi"; uygulanmayan satırlar belgede) |
 | uygulandı, denemede girildi ve gerçek stok oldu (`gercek_oldu_at`) | Uygulandı ve "Deneme sırasında girildi, {an} tarihinden beri gerçek stok" (listede de; sayımda yalnız `stok.onay` sahibine) |
-| uygulandı, kasa deneme kipinde (`egitim`) | Eğitimde uygulandı (belgede "Kasa eğitimde uyguladı: gerçek stok değişmedi" ve deneme notu, §15 › Deneme sürerken uyarı; sözleşme › Eğitim) |
+| uygulandı, kasa deneme kipinde (`egitim`) | Eğitimde uygulandı (Sayımlar listesinde, sayımın ve dosya sayfasının başlığında da, yalnız `stok.onay` sahibine: sayan "Uygulandı" görür; belgede "Kasa eğitimde uyguladı: gerçek stok değişmedi" ve deneme notu, §15 › Deneme sürerken uyarı; sözleşme › Eğitim) |
 | iptal, geri çekildi | nedeniyle |
 
 İptal düğmesi belgenin türüyle: "Mal kabulü iptal et" / "Cancel receipt", "Çıkışı iptal et" / "Cancel removal". Uzun belge

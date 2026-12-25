@@ -786,6 +786,15 @@ test("düğmeler: Şube ayarları'nın AsilPOS kartı para birimi başka şubede
   assert.doesNotMatch(oteki, /href=/);
 });
 
+test("AsilPOS kartı, kasası hâlâ eski kasa olan şube: denemede yazılmış Kasa raporunun sayıldığını iki yerde de söyler", () => {
+  const data = { branchId: "tuzla", switchDay: null, stored: "saved", source: "panel", problem: null, envName: "X", sourceModpos: true, till: false, legacy: false } as const;
+  for (const yer of ["ladmin", "konsol"]) {
+    const t = html(AsilposBranchCard as FunctionComponent<never>, { data, yer, konsolUrl: null } as never);
+    assert.match(t, /deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz\. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin\./, yer);
+    assert.doesNotMatch(t, /hiçbir hesaba girmez/, yer);
+  }
+});
+
 // ---------------------------------------------------------------- Şube ayarları
 
 test("ayarlar: Şube ayarları'nda para kartı yok; deneme e-postası Kasa raporunun açık olduğu şubede (P8a: Kenya'da da)", () => {

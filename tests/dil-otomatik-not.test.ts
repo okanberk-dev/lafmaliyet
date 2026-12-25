@@ -6,9 +6,12 @@ import { test } from "node:test";
 
 import { kasaGunMetin } from "../src/app/panel/kasa/gun-metin";
 import { eldekiMetin } from "../src/app/panel/sayim/eldeki/metin";
+import { ESKI_URUN_ADI } from "../src/lib/asilpos/eski-adlar";
 import { staffAutoNote } from "../src/lib/asilpos/foto";
-import { asilposOpeningNote, autoNote, GAP_TEXT } from "../src/lib/asilpos/gun-sonu";
+import { asilposOpeningNote, autoNote, bankFailedText, GAP_TEXT } from "../src/lib/asilpos/gun-sonu";
+import { gunSonuMetin } from "../src/lib/asilpos/gun-sonu-metin";
 import { IADELER_OKUNAMADI_TEXT, iadelerOkunamadiText } from "../src/lib/asilpos/iadeler";
+import { otomatikNotDilinde } from "../src/lib/asilpos/otomatik-not";
 import { autoMobileOf } from "../src/lib/asilpos/prefill";
 import { carryDiffText } from "../src/lib/cash-report";
 import { cozHata } from "../src/lib/dil/hata";
@@ -57,6 +60,45 @@ test("otomatik not: beklenen açılış, eksiksiz not ve elle yazılmış not", 
   assert.equal(staffAutoNote("AsilPOS gün sonundan otomatik yazıldı.", dolu, "en"), "Written automatically from the AsilPOS end of day.");
   assert.equal(staffAutoNote("Kapanış notu (AsilPOS): elle", dolu, "en"), "Kapanış notu (AsilPOS): elle", "elle yazılmış not çevrilmez");
   assert.equal(staffAutoNote(null, dolu, "en"), null);
+});
+
+test("tam metindeki Eksik bölümü okuyanın dilinde: bilinen her boşluk; cihazın iletisi, kapanış notu ve bilinmeyen söz olduğu gibi", () => {
+  const bas = "Written automatically from the AsilPOS end of day.";
+  const en = gunSonuMetin.en;
+  for (const [k, tr] of Object.entries(GAP_TEXT)) {
+    const not = autoNote({ gaps: [tr], carry: null });
+    assert.equal(otomatikNotDilinde(not, "en"), `${bas} Missing: ${en.bosluk[k as keyof typeof en.bosluk]}.`, k);
+    assert.equal(otomatikNotDilinde(not, "tr"), not, "Türkçesi birebir");
+  }
+  const banka = bankFailedText({ errorCode: "5085", message: "Günsonu alınamadı (kod 5085)" });
+  const not = autoNote({ gaps: [banka, GAP_TEXT.okcMissing], carry: null, closeNote: "Eksik: 2 bardak · tepsi" });
+  assert.equal(
+    otomatikNotDilinde(not, "en"),
+    `${bas} Closing note (AsilPOS): Eksik: 2 bardak · tepsi. Missing: ${en.bankaAlinamadi("5085", "Günsonu alınamadı (kod 5085)")} · ${en.bosluk.okcMissing}.`,
+  );
+  for (const [ileti, beklenen] of [[null, en.bankaAlinamadi(null, null)], ["zaman aşımı", en.bankaAlinamadi(null, "zaman aşımı")]] as const)
+    assert.equal(otomatikNotDilinde(autoNote({ gaps: [bankFailedText({ errorCode: null, message: ileti })], carry: null }), "en"), `${bas} Missing: ${beklenen}.`);
+  assert.equal(otomatikNotDilinde(autoNote({ gaps: ["başka bir söz"], carry: null }), "en"), `${bas} Eksik: başka bir söz.`, "tanınmayan söz çevrilmez");
+  // Ürünün eski adıyla yazılmış not ve sonuna elle eklenen söz
+  assert.equal(otomatikNotDilinde(`${autoNote({ gaps: [GAP_TEXT.okcZNo], carry: null }).replaceAll("AsilPOS", ESKI_URUN_ADI)} Z sonra yazıldı`, "en"), `${bas} Missing: ${en.bosluk.okcZNo}. Z sonra yazıldı`);
+});
+
+test("2 Aralık 2026'dan önce yazılmış notların kısa kasa yolu da tanınır; ürünün eski adıyla da", () => {
+  const en = gunSonuMetin.en;
+  const eski = (t: string) => t.replace(" › Gün sonu (banka) ›", " ›");
+  const gun = (gaps: string[]) => eski(autoNote({ gaps, carry: null }));
+  const beklenen = (...eksik: string[]) => `Written automatically from the AsilPOS end of day. Missing: ${eksik.join(" · ")}.`;
+  const alinamadi = bankFailedText({ errorCode: "5085", message: "Günsonu alınamadı" });
+  for (const [bosluk, cevirisi] of [
+    [GAP_TEXT.bankUnknown, en.bosluk.bankUnknown],
+    [GAP_TEXT.bankNotClosed, en.bosluk.bankNotClosed],
+    [alinamadi, en.bankaAlinamadi("5085", "Günsonu alınamadı")],
+  ]) {
+    assert.notEqual(eski(bosluk), bosluk, "kısa yol bugünkünden farklı");
+    const not = gun([bosluk, GAP_TEXT.okcMissing]);
+    for (const n of [not, not.replaceAll("AsilPOS", ESKI_URUN_ADI)]) assert.equal(otomatikNotDilinde(n, "en"), beklenen(cevirisi, en.bosluk.okcMissing));
+    assert.equal(otomatikNotDilinde(not, "tr"), not);
+  }
 });
 
 test("notun ekran çağrıları okuyanın dilini, WhatsApp metni şubenin dilini verir", () => {

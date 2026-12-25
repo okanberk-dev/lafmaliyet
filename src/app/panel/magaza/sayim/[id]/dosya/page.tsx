@@ -9,6 +9,7 @@ import { SayimDosyaEkrani } from "@/components/magaza/sayim-dosyasi";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
 import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
@@ -16,7 +17,7 @@ import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { sayimDosyaSayfaBasligi } from "@/server/magaza-basligi";
 import { sayimDosyalari } from "@/server/perakende/sayim-dosya";
-import { sayimBasligi, type SayimBasligi } from "@/server/perakende/stok-belgesi";
+import { sayimBasligi, sayimSonrasi, type SayimBasligi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../../kapi";
@@ -72,10 +73,12 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
     );
   }
   const sayimYolu = `${MAGAZA_SAYIM_YOLU}/${belge.id}`;
+  // Sayfa yalnız yetkilide açılır (magazaKapisi "stok.onay"): denemede uygulanan sayım listedeki sözle
+  const egitim = belge.durum === "uygulandi" ? (await sayimSonrasi(kisi, belge.id, k.sube.id)).yetkili?.egitim : null;
   const baslik = (
     <>
       <Geri href={sayimYolu} metin={m.sayimaDon} />
-      <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={[sm.belgeAdi(belge.id), belge.acilis ? sm.acilis : null, sm.durum[belge.durum]].filter(Boolean).join(" · ")} />
+      <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={[sm.belgeAdi(belge.id), belge.acilis ? sm.acilis : null, sayimDurumSozu(k.dil, belge.durum, { yetkili: true, egitim }).metin].filter(Boolean).join(" · ")} />
     </>
   );
   if (!belge.acilis)

@@ -370,6 +370,11 @@ dek hiçbir şey kaydedilmez; istemeyen düğmeye basmaz ya da alanı boşaltır
 değiştiyse öneri çıkmaz, öneriden sonra değişirse önerinin yazdığı fiyat kalkar, elle yazılan kalır
 (`tests/magaza-urun-formu.test.ts`).
 
+**Klavyenin odağı.** Basılan düğme kapanınca ya da kalkınca odak sayfanın gövdesine düşmez: nitelik satırı kalkınca "Nitelik ekle"ye,
+o düğme son satırla kalkınca yeni satırın adına, kayıttan sonra (form baştan kurulsa da) Kaydet'e ya da yerine gelen "Yeniden yükle"ye
+geçer. Etiket penceresinde kod verilirken ilerleme ve sonucu, PDF'ten sonra indirme düğmesi odağı alır. Kişi başka yere geçtiyse odak
+oynamaz (`dusenOdagiKoy`, `src/components/magaza/odak.ts`).
+
 **Alış maliyeti** yalnız yöneticinin formunda çizilir ve gönderilir. Müdürün sayfasına, yanıtına ve HTML'ine girmez (anahtar
 hiç yok: `maliyetsiz`); listede kimseye gösterilmez, Ürün bul'da hiçbir rolde yok.
 

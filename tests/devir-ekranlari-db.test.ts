@@ -69,7 +69,7 @@ describe("seviye 4'ün ekranları, veritabanında", { skip: !SERVER_URL && "DEVI
   };
   const INCELEMEDE = { durum: "incelemede", onaylandiAt: null, onaylayanAdi: null, uygulandiAt: null, sayilmayanlar: null };
   /** Sayfanın sunucu çizimi: kişinin dilinde, ekran okuyucunun okuduğu metinle */
-  const ekran = async (hangi: "sayim" | "sayimlar" | "malKabul" | "malKabuller" | "stok", dil: (typeof DILLER)[number], kim: number, id = 0) => {
+  const ekran = async (hangi: "sayim" | "sayimlar" | "sayimDosya" | "malKabul" | "malKabuller" | "stok", dil: (typeof DILLER)[number], kim: number, id = 0) => {
     await o.db.update(s.users).set({ locale: dil }).where(eq(s.users.id, kim));
     await girisYap(o, kim, N);
     const params = Promise.resolve({ id: String(id) });
@@ -77,13 +77,15 @@ describe("seviye 4'ün ekranları, veritabanında", { skip: !SERVER_URL && "DEVI
     const agac =
       hangi === "sayim"
         ? (await import("../src/app/panel/magaza/sayim/[id]/page")).default({ params, searchParams })
-        : hangi === "sayimlar"
-          ? (await import("../src/app/panel/magaza/sayim/page")).default()
-          : hangi === "malKabul"
-            ? (await import("../src/app/panel/magaza/_fis/belge")).FisBelgeSayfasi({ tur: "mal_kabul", params })
-            : hangi === "malKabuller"
-              ? (await import("../src/app/panel/magaza/_fis/liste")).FisListesiSayfasi({ tur: "mal_kabul" })
-              : (await import("../src/app/panel/magaza/stok/page")).default({ params, searchParams } as never);
+        : hangi === "sayimDosya"
+          ? (await import("../src/app/panel/magaza/sayim/[id]/dosya/page")).default({ params, searchParams })
+          : hangi === "sayimlar"
+            ? (await import("../src/app/panel/magaza/sayim/page")).default()
+            : hangi === "malKabul"
+              ? (await import("../src/app/panel/magaza/_fis/belge")).FisBelgeSayfasi({ tur: "mal_kabul", params })
+              : hangi === "malKabuller"
+                ? (await import("../src/app/panel/magaza/_fis/liste")).FisListesiSayfasi({ tur: "mal_kabul" })
+                : (await import("../src/app/panel/magaza/stok/page")).default({ params, searchParams } as never);
     const html = await ciz(agac as ReactElement);
     return { html, yazi: metin(html).replace(/\s+/g, " ") };
   };
@@ -111,6 +113,18 @@ describe("seviye 4'ün ekranları, veritabanında", { skip: !SERVER_URL && "DEVI
           var_(y.stok, [m.uyari.bekle], [m.uyari.kalir], `${dil} stok ${seviye}`);
         }
       }
+      // Listede de "Eğitimde uygulandı": sayım mal kabulle aynı sözle; sayan yalnız "Uygulandı" görür
+      const egitimde = fisMetinleri(dil).durum.uygulandi_egitim;
+      const uygulanan = await belge();
+      const satir = async (kim: number) => metin(new RegExp(`data-sayim-satiri="${uygulanan}"[\\s\\S]*?</li>`).exec((await ekran("sayimlar", dil, kim)).html)?.[0] ?? "");
+      assert.ok((await satir(kisi.mudur)).includes(egitimde), `${dil} sayım listesi`);
+      assert.ok((await ekran("malKabuller", dil, kisi.mudur)).yazi.includes(egitimde), `${dil} mal kabul listesi`);
+      var_(await satir(kisi.personel), [sayimMetinleri(dil).durum.uygulandi], [egitimde], `${dil} sayanın listesi`);
+      // Sayımın kendi sayfasının ve dosya sayfasının başlığı da listeyle aynı söz
+      const sm = sayimMetinleri(dil);
+      var_((await ekran("sayim", dil, kisi.mudur, uygulanan)).yazi, [`${egitimde} · ${sm.acildi}`], [], `${dil} sayımın başlığı`);
+      var_((await ekran("sayim", dil, kisi.personel, uygulanan)).yazi, [`${sm.durum.uygulandi} · ${sm.acildi}`], [egitimde], `${dil} sayanın başlığı`);
+      var_((await ekran("sayimDosya", dil, kisi.mudur, uygulanan)).yazi, [`${sm.belgeAdi(uygulanan)} · ${egitimde}`], [], `${dil} dosya sayfası`);
       for (const seviye of [3, 4]) {
         await kasa.noteKasaStok(o.db, N, seviye);
         const sayan = await ekran("sayim", dil, kisi.personel, sayim);

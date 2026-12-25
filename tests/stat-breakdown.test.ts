@@ -245,3 +245,9 @@ test("prepareBreakdown: yazılı değeri olan bilgi satırı tutarı 0 olsa da k
   );
   assert.equal(p.groups[0].noSubtotal, true);
 });
+
+test("Döküm yazısı yalnız önündeki kart vurguluysa beyaz: sayfanın başka yerindeki vurgulu kart açık zemindeki yazıyı soldurmaz", () => {
+  const kaynak = readFileSync(join(__dirname, "..", "src/components/ui/stat-breakdown.tsx"), "utf8");
+  assert.match(kaynak, /\{children\}[\s\S]{0,400}<span\s+aria-hidden="true"[\s\S]{0,200}text-ink-mute[^"]*\[\[data-accent\]_\+_&\]:text-white\/85/);
+  assert.doesNotMatch(kaynak, /in-has-\[\[data-accent\]\]/);
+});

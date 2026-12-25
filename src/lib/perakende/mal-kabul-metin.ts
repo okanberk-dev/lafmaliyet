@@ -9,8 +9,8 @@
 
 import { magazaIngilizcesi } from "./hata-metin";
 import { fisTuruMu, type FisAcmaHatasi, type FisDurumu, type FisEylemHatasi, type FisTuru, type TamamlamaEngeli } from "./mal-kabul";
-import { redMetni, type SayimMetinleri } from "./sayim-metin";
-import type { CikisNedeni, KaynakTuru } from "./stok-belgesi";
+import { redMetni, sayimMetinleri, type SayimMetinleri } from "./sayim-metin";
+import type { BelgeDurumu, CikisNedeni, KaynakTuru } from "./stok-belgesi";
 import { katalog, type Katalog } from "../dil/katalog";
 import type { SubeDili, Ulke } from "../sube-tipi";
 
@@ -736,6 +736,15 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function fisMetinleri(dil: string | null | undefined): FisMetinleri {
   return dil === "en" ? FIS_METINLERI.en : FIS_METINLERI.tr;
+}
+
+/**
+ * Sayımın durum sözü (liste, sayımın sayfası, dosya sayfası): denemede uygulanan sayım öbür belgelerin sözüyle, yalnız
+ * yetkiliye (eğitim kör sayımda sayana söylenmez). Deneme bitip gerçek olunca `egitim` kalkar, "Uygulandı" yazar
+ */
+export function sayimDurumSozu(dil: string | null | undefined, durum: BelgeDurumu, o: { yetkili: boolean; egitim: boolean | null | undefined }): { metin: string; egitimde: boolean } {
+  const egitimde = o.yetkili && durum === "uygulandi" && o.egitim === true;
+  return { metin: egitimde ? fisMetinleri(dil).durum.uygulandi_egitim : sayimMetinleri(dil).durum[durum], egitimde };
 }
 
 /**

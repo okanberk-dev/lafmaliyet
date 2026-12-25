@@ -35,6 +35,24 @@ test("SITE-SATIS.md: sözleşmeyi okuyan yerler (Gelir-gider'in online geliri ve
   assert.match(read("src/lib/calc/engine/model.ts"), /siteRevenue\(r, sm\.kdv, sm\.kdvHizmet\)/);
 });
 
+test("AsilPOS'un deneme günü: \"hiçbir hesaba girmez\" diyen belge, yazılmış Kasa raporunun sayıldığını da söyler", () => {
+  // docs/*.md panel asistanının bilgi tabanıdır (planlar ve arşiv değil): ekranla aynı kuralı anlatır
+  const docs = ["README.md", ...readdirSync(join(root, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)];
+  let bulunan = 0;
+  for (const f of docs) {
+    const text = read(f).replace(/\*\*/g, "").replace(/\s+/g, " ");
+    for (const m of text.matchAll(/hiçbir hesaba[^.;:()]{0,90}girmez/g)) {
+      // Cümle AsilPOS'un gününü anlatmıyorsa söz başka kaydındır (dönem kapanışı, yazarkasa, geç rapor)
+      const cumle = text.slice(0, m.index).split(/[.!?] /).at(-1) ?? "";
+      if (!/AsilPOS|eski kasa olan şube/.test(cumle)) continue;
+      bulunan++;
+      const devam = text.slice(m.index + m[0].length, m.index + m[0].length + 90);
+      assert.match(devam, /^(?: \(|, )yazılmış Kasa raporu [^)]*silinene kadar sayılır\)/, `${f}: …${cumle.slice(-120)}${m[0]}${devam}`);
+    }
+  }
+  assert.ok(bulunan >= 5, String(bulunan));
+});
+
 // ── docs/planlar: KALAN-ISLER (yeni oturumun başladığı yer) ve 26 Ekim denetimi ─────────────────────────────────────
 // 26 Ekim denetimi E-54: KALAN-ISLER birleşmiş 10b'yi ve 13 PR-b'yi "PR bekliyor" sayıyor, AsilPOS'u, FIFO'yu ve
 // Dalga 15'i anmıyordu. Bu testler belgeyi git geçmişine ve denetim raporuna bağlar.

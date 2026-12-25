@@ -1,6 +1,6 @@
 # Kişisel hatırlatıcılar
 
-**Kafe → Hatırlatıcılarım** (`/panel/hatirlaticilarim`), iki role de açık. İşletmenin ödeme hatırlatıcılarından
+**Kafe → Hatırlatıcılarım** (`/panel/hatirlaticilarim`; mağazada üst satır "Mağaza" der), iki role de açık. İşletmenin ödeme hatırlatıcılarından
 (`reminders`, Ödemeler ekranı) ayrıdır: sabah e-postasına ve Ödemeler'e girmez.
 
 Her hatırlatıcıyı **yalnız sahibi** görür, erteler, tamamlar ve siler.

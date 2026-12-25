@@ -14,6 +14,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayimEylemleriOf } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -69,6 +70,10 @@ async function Icerik() {
   const acik = belgeler.find((b) => (ACIK_SAYIM_DURUMLARI as readonly string[]).includes(b.durum));
   const om = onayMetinleri(k.dil);
   const yetkili = beklenenGorur(k.me.role);
+  const durumRozeti = (b: BelgeOzeti) => {
+    const d = sayimDurumSozu(k.dil, b.durum, { yetkili, egitim: b.egitim });
+    return <Badge tone={d.egitimde ? "amber" : DURUM_TONU[b.durum]}>{d.metin}</Badge>;
+  };
   const eylem = acik ? (
     <ButtonLink href={`${MAGAZA_SAYIM_YOLU}/${acik.id}`} variant="primary" size="lg">
       <ScanBarcode size={18} aria-hidden="true" />
@@ -98,7 +103,7 @@ async function Icerik() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-medium text-ink">{m.belgeAdi(b.id)}</span>
-                      <Badge tone={DURUM_TONU[b.durum]}>{m.durum[b.durum]}</Badge>
+                      {durumRozeti(b)}
                       {b.depo ? (
                         <span data-belge-yeri={b.depo.id}>
                           <Badge tone="gray">{b.depo.ad}</Badge>

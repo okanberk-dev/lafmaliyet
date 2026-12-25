@@ -800,6 +800,7 @@ test("sistem istemi: riskli iş kuralı, AsilPOS'un ne olduğu, araç seçimi ve
     "Ürün ve fiyatı siteden",
     "gün sonunu panele iter",
     "maliyet, reçete ve kâr panelde hesaplanır",
+    "yazılmış Kasa raporu silinene kadar sayılır",
     "Dünkü gün sonu nasıldı?",
     "Bugün kim çalışıyor?",
   ]) {

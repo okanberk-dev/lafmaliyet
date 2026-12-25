@@ -101,6 +101,9 @@ test("kaynak: tek AsilPOS şubesi engeli yok; şube eylemleri önbelleği düş�
   assert.match(actions, /if \(posOff && !d\.confirmPosOff\) throw new UserError\(posOffConfirmText\(mevcut\.name\)\);/);
   assert.match(actions, /if \(posOff\) await putBranchSetting\(tx, ASILPOS_GROUP, d\.id, \{ switchDay: null \}, me\.name\);/);
   assert.ok(posOffConfirmText("Marina").startsWith(POS_OFF_CONFIRM_PREFIX));
+  // Yazılmış Kasa raporu şube eski kasaya dönünce de sayılır: onay bunu söyler
+  assert.match(posOffConfirmText("Marina"), /ürün satışları sayılmaz\. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin\. Kapanmış ayların rakamı değişebilir\.$/);
+  assert.doesNotMatch(posOffConfirmText("Marina"), /hiçbir hesaba girmez/);
   // Kasa programı yalnız Yönetim konsolunda değişir (K-C): onayı konsolun Şube işlemleri sayfası sorar
   assert.match(read("src/app/yonetim/(konsol)/sube/[id]/sube-islemleri.tsx"), /r\.error\.startsWith\(POS_OFF_CONFIRM_PREFIX\)/);
   // Eski tek kasa yardımcıları kalktı

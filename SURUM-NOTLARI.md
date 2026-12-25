@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.159.1 (25 Aralık 2026)
+
+- Ay sonu tahmininin ayrıntısında, açık renkli kartların köşesindeki "Döküm" yazısı artık okunuyor (açık ve koyu görünümde).
+- Paneli İngilizce gören kişi, kasanın kendi yazdığı raporun notunda neyin eksik olduğunu da İngilizce okur.
+- Mağazada Hatırlatıcılarım'ın üst satırı "Mağaza" der.
+- AsilPOS'a geçiş gününün açıklamaları kafede de doğrusunu söyler: denemede ürün satışları sayılmaz, ama yazılmış Kasa raporu silinene kadar sayılır. Denemeyse raporu silin. Ayarlar'daki AsilPOS kartı ve şubeyi eski kasaya döndürürken çıkan onay da böyle der.
+- Kasa denemedeyken uygulanan sayım, sayım listesinde ve kendi sayfasında mal kabul gibi "Eğitimde uygulandı" yazar; deneme bitip gerçek stok olunca "Uygulandı" ve tarihi görünür.
+- Ürün formunda ve etiket penceresinde klavyeyle çalışırken bir düğme kapanınca ya da kalkınca yeriniz kaybolmaz.
+
 ## 0.159.0 (25 Aralık 2026)
 
 - Paneli İngilizce gören kişide Genel bakış ve Bugün artık baştan sona İngilizce: ay sonu tahmini, dökümü ve hedef kâr penceresi, içgörüler ve günün özeti. Gelir-gider'deki ay sonu tahmini kartı da İngilizce.
