@@ -20,6 +20,7 @@ import { kafesizBaslik, PageHeader } from "../src/components/panel/page-header";
 import { kitMetin } from "../src/components/ui/kit-metin";
 import { authMetin } from "../src/lib/auth-metin";
 import { buildMonthReport } from "../src/lib/checklist-month";
+import { OTURUM_DILI_CEREZI } from "../src/lib/dil/cerez";
 import { hesapMarkasiOf } from "../src/lib/eposta-marka";
 import { markaMetin } from "../src/lib/marka-metin";
 import { TOTP_ISSUER_ASIL, otpauthUri } from "../src/server/auth/totp";
@@ -124,11 +125,16 @@ test("hesap bilinmeden çizilen yerler: sayfanın ve uygulamanın açıklaması,
   assert.doesNotMatch(JSON.stringify((await import("../src/app/manifest")).default()), /affogato/i);
   // Bildirim işçisi: içerik okunamayınca gösterilen başlık
   const dinleyici: Record<string, (e: unknown) => void> = {};
-  const gosterilen: [string, { body: string }][] = [];
+  const gosterilen: [string, { body: string; lang: string }][] = [];
+  // Oturum dilinin aynası (src/lib/dil/cerez.ts): işçi kişiyi bilmez, cihazdaki çerezi okur
+  let cerez: { get: (ad: string) => Promise<{ value: string } | null> } | undefined;
   const self = {
+    get cookieStore() {
+      return cerez;
+    },
     addEventListener: (ad: string, f: (e: unknown) => void) => (dinleyici[ad] = f),
     clients: { matchAll: async () => [] },
-    registration: { showNotification: async (baslik: string, o: { body: string }) => void gosterilen.push([baslik, o]) },
+    registration: { showNotification: async (baslik: string, o: { body: string; lang: string }) => void gosterilen.push([baslik, o]) },
   };
   new Function("self", "caches", kok("public/sw.js"))(self, { open: async () => ({ match: async () => undefined }) });
   const gonder = async (data: unknown) => {
@@ -136,10 +142,32 @@ test("hesap bilinmeden çizilen yerler: sayfanın ve uygulamanın açıklaması,
     dinleyici.push({ data, waitUntil: (p: Promise<unknown>) => (is = p) });
     await is;
   };
+  cerez = { get: async () => null };
   await gonder(null);
   await gonder({ json: () => JSON.parse("{") });
   await gonder({ json: () => ({ title: "Yeni sipariş", body: "Masa 4" }) });
   assert.deepEqual(gosterilen.map(([b, o]) => [b, o.body]), [["Asil yönetim paneli", "Panelde yeni bir şey var."], ["Asil yönetim paneli", "Panelde yeni bir şey var."], ["Yeni sipariş", "Masa 4"]]);
+  assert.ok(gosterilen.every(([, o]) => o.lang === "tr"));
+  // Dili İngilizce olan oturumda aynı söz İngilizce; okunan bildirim kendi sözleri ve diliyle gider
+  gosterilen.length = 0;
+  cerez = { get: async (ad) => (ad === OTURUM_DILI_CEREZI ? { value: "en" } : null) };
+  await gonder(null);
+  await gonder({ json: () => JSON.parse("{") });
+  await gonder({ json: () => ({ title: "New order", body: "Table 4", dil: "en" }) });
+  await gonder({ json: () => ({ title: "Yeni sipariş", body: "Masa 4" }) });
+  assert.deepEqual(gosterilen.map(([b, o]) => [b, o.body, o.lang]), [
+    [markaMetin.en.panelAdi, "There’s something new in the panel.", "en"],
+    [markaMetin.en.panelAdi, "There’s something new in the panel.", "en"],
+    ["New order", "Table 4", "en"],
+    ["Yeni sipariş", "Masa 4", "tr"],
+  ]);
+  // Çerezi okuyamayan tarayıcı: kişinin dili bilinmez, iki dilde de aynı olan ad
+  for (const c of [undefined, { get: async () => Promise.reject(new Error("okunamadı")) }]) {
+    gosterilen.length = 0;
+    cerez = c;
+    await gonder(null);
+    assert.deepEqual(gosterilen.map(([b, o]) => [b, o.body]), [["AsilPOS", ""]]);
+  }
   // Parola kuralının İngilizcesi işletmenin türünü söylemez; Türkçesi bugünkü
   assert.match(hesapMetin.en.parola.aciklama(""), /the business’s name/);
   for (const m of [hesapMetin.en.parola.aciklama(""), authMetin.en.parola.kafeAdi]) assert.doesNotMatch(m, /caf[eé]/i);
