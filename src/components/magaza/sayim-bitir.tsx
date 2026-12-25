@@ -241,7 +241,7 @@ export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: Cih
   );
 }
 
-/** Katalogda karşılığı olmayan kodlar: Bitir, Tamamla ve Onayla pencerelerinde aynı satır */
+/** Katalogda karşılığı olmayan kodlar: Bitir ve Tamamla pencerelerinde aynı satır */
 export function BilinmeyenKodUyarisi({ bilinmeyen, dil }: { bilinmeyen?: BilinmeyenKodlar | null; dil: SubeDili }) {
   if (!bilinmeyen?.sayi) return null;
   return (

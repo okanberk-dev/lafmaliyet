@@ -12,7 +12,7 @@ import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uy
 import { gerekenIsaretler, isaretlerTamam, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
-import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type BilinmeyenKodlar, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
@@ -25,7 +25,7 @@ import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 import { DenemeUyarisi } from "./deneme-uyarisi";
 import { OnayNoktalariBlogu } from "./onay-noktalari";
 import { SayimEylemleri } from "./sayim-eylemleri";
-import { BilinmeyenKodUyarisi, genelMetin, Uyari } from "./sayim-bitir";
+import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * Onay (KP-48b; yalnız `stok.onay`, incelemede): kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçimi zorunlu
@@ -64,7 +64,6 @@ export function SayimOnayPaneli({
   kasa,
   para,
   acilisDegil = false,
-  bilinmeyen,
   bosalacakBolumler = [],
   denemeUyari,
   bilgi,
@@ -78,8 +77,6 @@ export function SayimOnayPaneli({
   kasa: KasaStokDurumu;
   para?: DegerParasi;
   acilisDegil?: boolean;
-  /** Katalogda karşılığı olmayan kodlar (pencerede ilk beşi) */
-  bilinmeyen?: BilinmeyenKodlar;
   /** Onayla sıfırlanacak depo bölümleri */
   bosalacakBolumler?: readonly { ad: string; urun: number; adet: number }[];
   /** Kasa denemedeyken kartta ve pencerede yazılan uyarı */
@@ -238,7 +235,6 @@ export function SayimOnayPaneli({
               ) : null}
             </ul>
           ) : null}
-          <BilinmeyenKodUyarisi bilinmeyen={bilinmeyen} dil={dil} />
           {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
           {denemeUyari ? <DenemeUyarisi tur={denemeUyari} dil={dil} /> : null}
           {hata ? (

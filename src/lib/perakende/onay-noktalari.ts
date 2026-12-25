@@ -9,7 +9,7 @@
 import { onayaGirer, type OnaySatiri } from "./sayim-onay";
 
 /** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
-export const ONAY_ISARETLERI = ["azalan"] as const;
+export const ONAY_ISARETLERI = ["azalan", "bilinmeyen"] as const;
 export type OnayIsareti = (typeof ONAY_ISARETLERI)[number];
 
 /** Ürünün stoğa daha önce girdiği uygulanmış belge: sayıldığı sayım ya da geldiği mal kabul, transfer */
@@ -28,6 +28,8 @@ export interface OnayNoktalari {
   azalan?: { urun: number; adet: number };
   /** Bu yerde daha önce sayılmış, stoğu onayla artacak ürün (bilgi) */
   artan?: { urun: number };
+  /** Katalogda olmayan barkodlar: adetleri stoğa girmez */
+  bilinmeyen?: { kod: number; adet: number };
 }
 
 export interface OnayBulgulari {
@@ -53,14 +55,25 @@ export function oncekiKaydiGereken(satirlar: readonly Satir[]): number[] {
   return satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) !== 0).map((x) => x.urunId);
 }
 
-/** Belgenin satırlarından ve okunan kayıtlardan noktalar. `onceki`: ürün → önceki kaydı (`oncekiKaydiGereken` ürünleri için) */
-export function onayBulgulari({ satirlar, onceki }: { satirlar: readonly Satir[]; onceki: ReadonlyMap<number, OncekiKayit> }): OnayBulgulari {
+export interface OnayVerisi {
+  satirlar: readonly Satir[];
+  /** Ürün → önceki kaydı (`oncekiKaydiGereken` ürünleri için) */
+  onceki: ReadonlyMap<number, OncekiKayit>;
+  /** Belgenin ürüne bağlanmamış barkodları (fark listesinin süzgeciyle aynı satırlar) */
+  bilinmeyenler: readonly { sayilan: number }[];
+}
+
+/** Belgenin satırlarından ve okunan kayıtlardan noktalar */
+export function onayBulgulari({ satirlar, onceki, bilinmeyenler }: OnayVerisi): OnayBulgulari {
   const azalan = satirlar.filter((x) => stokAzalir(x) && onceki.has(x.urunId));
   // Yeni sayı yalnız aynı yerdeki sayımın yerine geçer: başka yerin stoğu bu onayla değişmez
   const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && onceki.get(x.urunId)?.tur === "sayim" && onceki.get(x.urunId)?.yer === undefined);
+  // Artı adedi olmayan barkodun (yalnız geri alma) stoğa girmeyen malı yok
+  const girmeyen = bilinmeyenler.reduce((n, x) => n + Math.max(0, x.sayilan), 0);
   const noktalar: OnayNoktalari = {
     ...(azalan.length ? { azalan: { urun: azalan.length, adet: azalan.reduce((n, x) => n - (x.fark ?? 0), 0) } } : {}),
     ...(artan.length ? { artan: { urun: artan.length } } : {}),
+    ...(girmeyen > 0 ? { bilinmeyen: { kod: bilinmeyenler.length, adet: girmeyen } } : {}),
   };
   return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId), artanlar: artan.map((x) => x.urunId) };
 }
@@ -70,7 +83,10 @@ export function onayBulgulari({ satirlar, onceki }: { satirlar: readonly Satir[]
  * geçmez, yeni sayıyla yeniden istenir. Nokta yoksa null
  */
 export function noktaIsareti(n: OnayNoktalari | null | undefined, ad: OnayIsareti): string | null {
-  const sayilar = { azalan: n?.azalan && [n.azalan.urun, n.azalan.adet] }[ad];
+  const sayilar = {
+    azalan: n?.azalan && [n.azalan.urun, n.azalan.adet],
+    bilinmeyen: n?.bilinmeyen && [n.bilinmeyen.kod, n.bilinmeyen.adet],
+  }[ad];
   return sayilar ? [ad, ...sayilar].join(":") : null;
 }
 
@@ -86,6 +102,9 @@ export function isaretlerTamam(gereken: readonly string[], isaretli: unknown): b
 
 /** İşlem geçmişinde onayın ayrıntısına eklenen parça: işaretlenen noktalar. Nokta yoksa boş (kayıt eskisi gibi) */
 export function isaretKaydi(n: OnayNoktalari | null | undefined): string {
-  const parcalar = [n?.azalan ? `stoğu azalan ${n.azalan.urun} ürün (${n.azalan.adet} adet)` : null].filter(Boolean);
+  const parcalar = [
+    n?.azalan ? `stoğu azalan ${n.azalan.urun} ürün (${n.azalan.adet} adet)` : null,
+    n?.bilinmeyen ? `${n.bilinmeyen.kod} bilinmeyen barkod (${n.bilinmeyen.adet} adet)` : null,
+  ].filter(Boolean);
   return parcalar.length ? `; bakıldı: ${parcalar.join(", ")}` : "";
 }

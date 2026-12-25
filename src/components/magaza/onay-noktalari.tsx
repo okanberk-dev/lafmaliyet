@@ -41,6 +41,14 @@ export function OnayNoktalariBlogu({ noktalar: n, isaretli, isaretle, dil, yol }
             </Satirlar>
           </Nokta>
         ) : null}
+        {n.bilinmeyen ? (
+          <Nokta ad="bilinmeyen" cumle={m.bilinmeyen.cumle(n.bilinmeyen.kod, n.bilinmeyen.adet)} oneri={m.bilinmeyen.oneri}>
+            <Satirlar yol={yol} suzgec="bilinmeyen">
+              {m.bilinmeyen.gor}
+            </Satirlar>
+            {kutu("bilinmeyen", m.bilinmeyen.isaret(n.bilinmeyen.adet))}
+          </Nokta>
+        ) : null}
       </ul>
     </section>
   );

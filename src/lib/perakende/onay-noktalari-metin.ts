@@ -27,6 +27,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       cumle: (n: number) => `${tr(n)} ürün burada daha önce sayılmıştı, stoğu artacak. Yeni sayı eskisinin yerine geçer, üstüne eklenmez.`,
       gor: "Bu ürünleri gör",
     },
+    bilinmeyen: {
+      cumle: (n: number, girmeyen: number) => `${tr(n)} bilinmeyen barkod (${tr(girmeyen)} adet) stoğa girmeyecek.`,
+      oneri: "Önce bunları ürün olarak ekleyin: okutmalar kendiliğinden eşleşir. Onaydan sonra barkodlar burada okunur ama stoğa hiç girmez.",
+      gor: "Barkodları gör",
+      isaret: (girmeyen: number) => `Bu ${tr(girmeyen)} adet olmadan onayla`,
+    },
     /** Fark listesinde ürünün geldiği belge (`belge`: "Mal kabul #7, 3 Ara 2026") */
     geldi: (belge: string, n: number) => `${belge}: ${tr(n)} adet geldi.`,
   },
@@ -42,6 +48,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     artan: {
       cumle: (n) => `${n === 1 ? "1 product was counted here before and its" : `${urun(n)} were counted here before and their`} stock goes up. The new figure replaces the old one, it isn't added to it.`,
       gor: "See these products",
+    },
+    bilinmeyen: {
+      cumle: (n, girmeyen) => `${sayiYaz(n, "en")} unknown ${n === 1 ? "barcode" : "barcodes"} (${adet(girmeyen)}) will not go into stock.`,
+      oneri: "Add them as products first: the scans are matched by themselves. After approval you can still read the barcodes here, but they never reach the stock.",
+      gor: "See the barcodes",
+      isaret: (girmeyen) => `Approve without ${girmeyen === 1 ? "this 1 pc" : `these ${adet(girmeyen)}`}`,
     },
     geldi: (belge, n) => `Came in with ${belge}: ${adet(n)}.`,
   },

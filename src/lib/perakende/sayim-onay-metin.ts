@@ -44,7 +44,7 @@ export interface OnayMetinleri {
   halaNeden: Record<GeridekiNeden, string>;
   geriKalanNotu: string;
   yerelBekleyen: Sayi;
-  /** Bitir, Tamamla ve Onayla pencerelerinde katalogda olmayan kodlar: ilk birkaçı ve kalanın sayısı */
+  /** Bitir ve Tamamla pencerelerinde katalogda olmayan kodlar: ilk birkaçı ve kalanın sayısı */
   bilinmeyenKodlar: (kodlar: string, kalan: number) => string;
   yukleniyor: string;
   vazgec: string;

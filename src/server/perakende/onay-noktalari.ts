@@ -66,8 +66,8 @@ export interface OkunanNoktalar extends OnayBulgulari {
   onceki: ReadonlyMap<number, OncekiKayit>;
 }
 
-/** Onay bekleyen sayımın noktaları; `satirlar` belgenin bütün satırları */
-export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[]): Promise<OkunanNoktalar> {
+/** Onay bekleyen sayımın noktaları; `satirlar` belgenin bütün satırları, `bilinmeyenler` ürüne bağlanmamış bütün barkodları */
+export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[], bilinmeyenler: readonly { sayilan: number }[]): Promise<OkunanNoktalar> {
   const onceki = await oncekiKayitlar(db, b, oncekiKaydiGereken(satirlar));
-  return { ...onayBulgulari({ satirlar, onceki }), onceki };
+  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler }), onceki };
 }

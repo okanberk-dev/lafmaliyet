@@ -224,6 +224,38 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.equal(kasa.stok(kupa.id), 25, "eklenmedi, yerine geçti");
   });
 
+  // ---------------------------------------------------------------- 3. Bilinmeyen barkod
+
+  test("bilinmeyen barkod: kod ve adet süzgeçle aynı, işaret ister; geri alınan ve ürün yapılan kod çıkar", async () => {
+    const [kupa] = await urunler("Item", 1);
+    const id = await ac();
+    await okut(id, [[kupa.barkod, 2], ["XX-1", 3], ["XX-1", 1], ["XX-2", 5], ["XX-3", 2]]);
+    // XX-3 geri alındı
+    const [son] = await o.db.select().from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.barkod, "XX-3"));
+    const an = ilerle().toISOString();
+    await b.okutmalariYaz(kim.personel, id, { cihaz: "telefon-test-01", cihazAdi: "TC21", gonderim: an, olaylar: [{ id: randomUUID(), barkod: "XX-3", urunId: null, adet: -2, zaman: an, geriAlinan: son.id } as never] }, o.db, { kuyrukta: 0 });
+    await bitir(id);
+    assert.deepEqual(await noktalar(id), { bilinmeyen: { kod: 2, adet: 9 } });
+    const l = await b.farkListesi(kim.mudur, id, N, { suzgec: "bilinmeyen" }, o.db);
+    assert.deepEqual([l.sayilar.bilinmeyen, l.bilinmeyenler.reduce((n, x) => n + x.sayilan, 0)], [2, 9]);
+    const { html, yazi } = await ekran(id, "en");
+    assert.ok(yazi.includes("2 unknown barcodes (9 pcs) will not go into stock."), yazi);
+    assert.ok(yazi.includes("Approve without these 9 pcs"), yazi);
+    assert.equal(yazi.match(/unknown barcodes/g)?.length, 1, "aynı şey iki kez söylenmez");
+    assert.match(html, /suzgec=bilinmeyen#fark/);
+    await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
+
+    // Birini ürün yapmak okutmasını bağlar; sayım yeniden kasaya gider, işaret yeniden istenir
+    const { urun } = await katalog.urunOlustur(kim.yonetici, N, { ad: "Vase", barkod: "XX-1", fiyat: 900_00 }, o.db);
+    kasa.bilinen.add(urun.id);
+    await kasa.sonuc(id);
+    assert.deepEqual(await noktalar(id), { bilinmeyen: { kod: 1, adet: 5 } });
+    await onayla(id, "degistirme", gerekenIsaretler(await noktalar(id)));
+    assert.match((await sonIslem()).detail!, /; bakıldı: 1 bilinmeyen barkod \(5 adet\)$/);
+    await kasa.uygula(id);
+    assert.deepEqual([kasa.stok(kupa.id), kasa.stok(urun.id)], [2, 4]);
+  });
+
   // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona
 
   test("prova: iki sayım, depoya taşıma, süren sayım; her uyarı görünür, işaretsiz onaylanmaz, her biri çözülür ve onaydan sonra stok belgenin dediğidir", async () => {
