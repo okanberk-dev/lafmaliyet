@@ -391,7 +391,7 @@ export async function pendingRequests(db: Tx, o: { kinds?: readonly StaffRequest
 }
 
 /**
- * İstekler, başlığı okuyanın dilinde (sabah e-postası). Türkçede saklanan başlık, ek sorgu yok; İngilizcede tür ve gün, zayi
+ * İstekler, başlığı okuyanın dilinde (sabah e-postası; Onaylar › Son kararlar). Türkçede saklanan başlık, ek sorgu yok; İngilizcede tür ve gün, zayi
  * ve karaoke isteğinde kalem ve saat (src/lib/istek-yuk-basligi.ts). Yük burada kalır, dönen satırda yoktur
  */
 export async function istekBasliklari<T extends { id: number; kind: StaffRequestKind; title: string; day: string | null }>(db: Tx, rows: readonly T[], dil: Dil): Promise<T[]> {
@@ -410,6 +410,7 @@ export async function recentDecisions(db: Tx, daysBack = 30, now = new Date(), l
     .select({
       id: s.staffRequests.id,
       kind: s.staffRequests.kind,
+      day: s.staffRequests.day,
       title: s.staffRequests.title,
       status: s.staffRequests.status,
       requestedByName: s.staffRequests.requestedByName,

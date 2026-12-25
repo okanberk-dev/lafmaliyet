@@ -266,7 +266,7 @@ dosyalar, zil satırları. Saklanan sistem notları ekranda okuyanın dilinde (d
 **Birleşti (23 Aralık): `dil-bugun` (#612, 0.142.0, göç yok).** Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler
 kişinin dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Ayrı işleme: bekleyen kasa isteğinin
 zil satırı şubenin müdüründe de görünür (`docs/BILDIRIMLER.md`). Bilerek Türkçe kalan: ay sonu tahmini ve İçgörüler kartı,
-isteğin kayıttaki başlığı (Onaylar › son kararlar), zil satırları. Kalan: sayısı 1 olan İngilizce metnin tekil denetimi
+zil satırları. Son kararların başlığı da Türkçe bırakılmıştı; sahibin 25 Aralık isteğiyle (İngilizce seçilince eksiksiz) #636'da çevrildi. Kalan: sayısı 1 olan İngilizce metnin tekil denetimi
 (`tests/dil-katalog.test.ts`) mağazanın eski kataloglarına (`src/lib/perakende`) henüz bakmıyor.
 
 Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı `turkceKaynak` ile okuyor (savları aynı); bağlantı

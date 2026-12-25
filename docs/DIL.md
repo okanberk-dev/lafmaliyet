@@ -185,7 +185,8 @@ da kayda hep Türkçesiyle yazılır: sonraki gönderim "sayıldı", "düzeltild
 okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada yazılan neden) çevrilmez.
 
 - Personelin isteği (İsteklerim, Kapalı gün bildirimlerim): başlık tür ve günden kurulur, kapatan notun karşılığı katalogdadır
-  (`src/lib/istek-gorunumu.ts`, `src/lib/istek-notu-metin.ts`). Yeni kapanma nedeni katalogla birlikte yazılır; testi arar.
+  (`src/lib/istek-gorunumu.ts`, `src/lib/istek-notu-metin.ts`). Yeni kapanma nedeni katalogla birlikte yazılır; testi arar. Onaylar › Son
+  kararlar da öyle: başlık `istekBasliklari` (zayi ve karaokede kalemi yükten), not `istekNotuMetni`; yöneticinin yazdığı not olduğu gibi.
 - Değişkenli cümle (Z boşluğu, e-postanın neden gitmediği) kataloğun Türkçe işleviyle yazılır, değişkenleri aynı işlevin kalıbından geri
   okunur (`geriOku`, `src/lib/dil/geri-oku.ts`); kalıp elle yazılmaz.
 - E-postanın neden gitmediği: `epostaNedeni` (`src/lib/staff-errors.ts`), metinleri `src/lib/eposta-gonderim-metin.ts`.
@@ -420,7 +421,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Raporlar: Şube karşılaştırma, Kayıp önleme, kafenin Kaçak raporu | İki dilde |
 | Analiz & senaryo | İki dilde: menü mühendisliği ve matrisi, senaryo simülatörü, dökümler |
 | Tutarlılık | İki dilde: kartlar ve dökümleri, malzeme tablosu, alım pencereleri, bulgular (yazıldığı gibi), online siparişler. İndirilen dosya Türkçe |
-| Onaylar, Zayi & ikram, Siparişler | İki dilde; isteğin kayıttaki başlığı, not ve adlar yazıldığı gibi. Geç raporun dökümü, fotoğrafları ve "Düzeltip onayla" formu da iki dilde |
+| Onaylar, Zayi & ikram, Siparişler | İki dilde; Son kararlar'ın başlığı ve sistemin notu da (Saklanan metin), kişinin yazdığı not ve adlar yazıldığı gibi. Geç raporun dökümü, fotoğrafları ve "Düzeltip onayla" formu da iki dilde |
 | Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe |
 | Mağaza ekranları: ürünler, stok özeti, sayım, mal kabul, stok çıkışı, depolar ve transfer, Ürün bul, barkod ve telefonla okutma, etiket penceresi, dosyadan aktarma, baskılar, indirilen dosyaların başlıkları | İki dilde (kişinin, seçmemişse şubenin dilinde); retler de |
 | Mağazanın Kaçak raporu | İki dilde |

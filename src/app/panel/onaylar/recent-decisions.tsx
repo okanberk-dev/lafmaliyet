@@ -5,6 +5,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import type { StaffRequestStatus } from "@/lib/staff-requests";
 import { isKume, tumuMu } from "@/lib/branches";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { istekNotuMetni } from "@/lib/istek-gorunumu";
 import { onayMetin } from "@/lib/onaylar-metin";
 import { istekTuruMetin, istekDurumuMetin } from "@/lib/personel-istek-metin";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
@@ -13,7 +14,7 @@ import { currentBranches, currentBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
 import { istekDili } from "@/server/dil";
 import { isteklerinSubeleri, requestsInScope } from "@/server/staff-requests/branch";
-import { recentDecisions } from "@/server/staff-requests/core";
+import { istekBasliklari, recentDecisions } from "@/server/staff-requests/core";
 
 const TONE: Record<StaffRequestStatus, Tone> = {
   pending: "amber",
@@ -29,8 +30,9 @@ const TONE: Record<StaffRequestStatus, Tone> = {
 
 /**
  * Onaylar › Son kararlar (docs/ONAYLAR.md): personel isteklerinin son 30 günü (kasa, zayi ve ikram, karaoke): tür, başlık,
- * isteyen, karar veren, not ve durum. Satırlar sabit sütunlardan (recentDecisions; ham yük yok; kaldırılan mal siparişi
- * taslakları gelmez). Liste boşsa bölüm çizilmez; reçete önerilerinin kararları reçete bölümünde. Tek şube seçiliyken
+ * isteyen, karar veren, not ve durum. Başlık ve sistemin notu okuyanın dilinde, yöneticinin notu yazıldığı gibi
+ * (docs/DIL.md › Saklanan metin); İngilizce başlık türü zaten söyler. Satırlar sabit sütunlardan (recentDecisions; ham yük yok;
+ * kaldırılan mal siparişi taslakları gelmez). Liste boşsa bölüm çizilmez; reçete önerilerinin kararları reçete bölümünde. Tek şube seçiliyken
  * yalnız o şubenin ve şubesi bilinmeyen istekler (şube ayrımı, 27 Kasım 2026; bekleyen kartlar gibi `requestsInScope`):
  * önceden Marina seçiliyken Tuzla'nın kararları da listedeydi. Mağaza ya da yurt dışı şubesi seçiliyken şubesi bilinmeyen
  * istek de yok (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı; sabah e-postasıyla aynı kural): kaydı silinmiş bir kararın
@@ -46,7 +48,8 @@ export async function RecentDecisions() {
   const read = await recentDecisions(db, 30, new Date(), tumuMu(scope) && !isKume(scope) ? 40 : 200);
   const sube = tumuMu(scope) ? undefined : (await currentBranches()).find((b) => b.id === scope);
   const branchOf = sube && kimlikZorunlu(sube) ? await isteklerinSubeleri(db, read) : null;
-  const rows = (branchOf ? read.filter((r) => branchOf.get(r.id) === scope) : await requestsInScope(db, read, scope)).slice(0, 40);
+  const kapsamda = branchOf ? read.filter((r) => branchOf.get(r.id) === scope) : await requestsInScope(db, read, scope);
+  const rows = await istekBasliklari(db, kapsamda.slice(0, 40), dil);
   if (!rows.length) return null;
   return (
     <Card>
@@ -55,7 +58,7 @@ export async function RecentDecisions() {
         {rows.map((r) => (
           <li key={r.id} className="px-5 py-3">
             <p className="font-medium break-words text-ink">
-              <span className="font-normal text-ink-mute">{istekTuruMetin(dil)[r.kind]}: </span>
+              {dil === "tr" ? <span className="font-normal text-ink-mute">{istekTuruMetin(dil)[r.kind]}: </span> : null}
               {r.title}
             </p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-mute">
@@ -66,7 +69,7 @@ export async function RecentDecisions() {
               {r.reviewedByName ? <span>· {r.reviewedByName}</span> : null}
               <span className="tabular">· {dateTimeTR(r.reviewedAt ?? r.updatedAt)}</span>
             </p>
-            {r.reviewNote ? <p className="mt-1 text-[13px] break-words text-ink-soft">{m.not(r.reviewNote)}</p> : null}
+            {r.reviewNote ? <p className="mt-1 text-[13px] break-words text-ink-soft">{m.not(istekNotuMetni({ status: r.status, reviewNote: r.reviewNote }, dil))}</p> : null}
           </li>
         ))}
       </ul>
