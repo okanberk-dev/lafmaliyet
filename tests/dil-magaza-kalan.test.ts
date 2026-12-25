@@ -23,13 +23,14 @@ import { asilposOpeningNote, autoNote } from "../src/lib/asilpos/gun-sonu";
 import { otomatikNotDilinde } from "../src/lib/asilpos/otomatik-not";
 import { pnlSabitMetin } from "../src/lib/calc/engine/pnl-motor-metin";
 import { cashEmailSections, whatsappText, type CashReportFields } from "../src/lib/cash-report";
+import { maddeIpucu, PHOTO_PRIVACY_HINT } from "../src/lib/checklists";
 import { CIKTI_ADI_EN } from "../src/lib/cikti-hata-metin";
 import { CIKTI_PARA_SINIFI, paraKapaliMetni, yabanciKapsamKapali, type CiktiAdi } from "../src/lib/cikti-para";
 import type { Dil } from "../src/lib/dil";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
-import { kayitliNot, saklananNot } from "../src/lib/harcama-kayit-metin";
+import { harcamaKayitMetin, kayitliAciklama, kayitliNot, saklananAciklama, saklananNot } from "../src/lib/harcama-kayit-metin";
 import { longDateTR } from "../src/lib/reminders";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "../src/lib/constants";
 import { yabanciAySummary, yabanciYilSummary } from "../src/lib/mcp/answers/yabanci-ay";
@@ -297,9 +298,39 @@ test("panelin harcamaya yazdığı kaynak notu okuyanın dilinde, kayda yine Tü
       assert.deepEqual([kayitliNot(tr), saklananNot(tr)], [tr, tr]);
     }
   }
-  for (const x of ["", "fiş", "Kasadan · dün", "Kasadan · 21 Ekim Salısı", "Kasadan · 21 Ekim Çarşamba, ikinci fiş", "From the till · yesterday"]) assert.deepEqual([kayitliNot(x, "en"), saklananNot(x, "en")], [x, x]);
+  for (const x of ["", "fiş", "Kasadan · dün", "Kasadan · 32 Ekim Salı", "Şirket kartı · 21 Ekim Çarşamba", "From the till · yesterday"]) assert.deepEqual([kayitliNot(x, "en"), saklananNot(x, "en")], [x, x]);
   for (const [dosya, soz] of [["src/server/cash-outs/write.ts", "`Kasadan · ${longDateTR("], ["src/server/asilpos/card-expenses.ts", "`${ASILPOS_CARD_NOTE} · ${longDateTR("], ["src/server/cari/entries.ts", '"Cari · faturasız"']] as const)
     assert.ok(readFileSync(dosya, "utf8").includes(soz), dosya);
+});
+
+test("panelin sözüne eklenen: söz okuyanın dilinde, ekleme olduğu gibi; kutudan kayda yine Türkçe döner", () => {
+  const notlar = [...["2026-10-21", "2026-10-23", "2026-10-24", "2026-10-25", "2026-10-26"].flatMap((g) => [`Kasadan · ${longDateTR(g)}`, `${ASILPOS_CARD_NOTE} · ${longDateTR(g)}`]), "Cari · faturasız"];
+  const aciklamalar = [harcamaKayitMetin.tr.tahmini, harcamaKayitMetin.tr.tablodan, harcamaKayitMetin.tr.tablodanNotlu("Kasım kampanyası")];
+  for (const [kayitlar, goster, sakla] of [[notlar, kayitliNot, saklananNot], [aciklamalar, kayitliAciklama, saklananAciklama]] as const)
+    for (const kayit of kayitlar) {
+      const en = goster(kayit, "en");
+      assert.notEqual(en, kayit);
+      for (const [once, sonra] of [["", ", taxi"], ["", " taxi"], ["", "taxi"], ["", "\ntaksi, $& 2. fiş"], ["", " "], ["taxi, ", ""], ["Taksi: ", " (iki kez)"]]) {
+        assert.equal(goster(once + kayit + sonra, "en"), once + en + sonra);
+        assert.equal(sakla(once + en + sonra, "en"), once + kayit + sonra);
+        // Türkçe okuyanda ne gösterim ne kayıt değişir
+        assert.deepEqual([goster(once + kayit + sonra), sakla(once + kayit + sonra)], [once + kayit + sonra, once + kayit + sonra]);
+      }
+      // Kutuya harf harf yazılırken gösterim yazılandan ayrılmaz
+      let kutu: string = kayit;
+      for (const harf of ", taxi 25") {
+        const yazilan = goster(kutu, "en") + harf;
+        kutu = sakla(yazilan, "en");
+        assert.equal(goster(kutu, "en"), yazilan);
+      }
+      assert.equal(kutu, `${kayit}, taxi 25`);
+    }
+  // Aynı kural kontrol listesinin fotoğraf cümlesinde (src/lib/checklists.ts)
+  for (const [once, sonra] of [["", " Use the flash."], ["Tezgâhın tamamı görünsün. ", " Use the flash."]]) {
+    const kayit = once + PHOTO_PRIVACY_HINT + sonra;
+    assert.ok(maddeIpucu(kayit, "en").startsWith(`${once}No customers`));
+    assert.equal(maddeIpucu(maddeIpucu(kayit, "en"), "tr"), kayit);
+  }
 });
 
 test("kapalı çıktının nedeni okuyanın dilinde; asistanın cevabı Türkçe kalır", () => {

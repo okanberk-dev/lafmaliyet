@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { kasaMetin } from "../src/app/panel/kasa/metin";
+import { magazaYardimMetinleri } from "../src/lib/perakende/yardim-metin";
 import { mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor } from "../src/components/panel/nav";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -234,7 +235,12 @@ function descriptionStrings(src: string): string[] {
 test("§8: yeni açıklamalar tek cümle, en çok 100 harf; eski uzun metin ⓘ'de", () => {
   const long: string[] = [];
   for (const f of NEW_DESCRIPTIONS) {
-    const strings = f === "src/app/panel/kasa/page.tsx" ? [kasaMetin.tr.sayfa.kapanistaZRaporunuAlin, kasaMetin.tr.sayfa.personelinAksamRaporlariEksik] : descriptionStrings(read(f));
+    const strings =
+      f === "src/app/panel/kasa/page.tsx"
+        ? [kasaMetin.tr.sayfa.kapanistaZRaporunuAlin, kasaMetin.tr.sayfa.personelinAksamRaporlariEksik]
+        : f === "src/app/panel/yardim/page.tsx"
+          ? [magazaYardimMetinleri("tr").sayfa.yoneticiAciklama]
+          : descriptionStrings(read(f));
     assert.ok(strings.length > 0, `${f}: açıklama bulunamadı`);
     for (const s of strings) if ([...s].length > 100) long.push(`${f}: ${[...s].length} · ${s.slice(0, 60)}`);
   }

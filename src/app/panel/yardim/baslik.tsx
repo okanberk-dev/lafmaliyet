@@ -21,27 +21,22 @@ export async function yardimSekmeBasligi(kime: "personel" | "yonetici" = "yoneti
   return magaza || kime === "personel" ? hazirBaslik(baslik) : { title: baslik };
 }
 
-/** Sayfanın önceden çizilen Türkçe başlığı: okuyanı bilmez; ardından `IngilizceBaslik` gelirse yerini ona bırakır */
-export const ORTAK_BASLIK = "[&:has(~[data-yardim-basligi])]:hidden";
-
-/** Mağazanın yönetici Yardım'ı İngilizceyken başlığı; Türkçede çizilmez (ortak başlık durur). Personelinki başlığını kendi dilinde çizer */
-export async function IngilizceBaslik({ magaza }: { magaza: BranchRow }) {
+/** Yöneticinin Yardım'ının başlığı, içeriğin dilinde: mağazanınki ekranın, kafeninki Türkçe */
+export async function YoneticiYardimBasligi({ magaza }: { magaza: BranchRow | null }) {
   const dil = await yardimDili(magaza);
-  if (dil === "tr") return null;
   const m = magazaYardimMetinleri(dil).sayfa;
-  return (
-    <div data-yardim-basligi="" lang={dil}>
-      <PageHeader
-        title={m.baslik}
-        path="/panel/yardim"
-        description={m.yoneticiAciklama}
-        dil={dil}
-        actions={
-          <ButtonLink href="/panel/yardim/personel" variant="secondary">
-            <UsersRound size={16} aria-hidden="true" /> {m.personelinki}
-          </ButtonLink>
-        }
-      />
-    </div>
+  const baslik = (
+    <PageHeader
+      title={m.baslik}
+      path="/panel/yardim"
+      description={m.yoneticiAciklama}
+      dil={dil}
+      actions={
+        <ButtonLink href="/panel/yardim/personel" variant="secondary">
+          <UsersRound size={16} aria-hidden="true" /> {m.personelinki}
+        </ButtonLink>
+      }
+    />
   );
+  return dil === "tr" ? baslik : <div lang={dil}>{baslik}</div>;
 }

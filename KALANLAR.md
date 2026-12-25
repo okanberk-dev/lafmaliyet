@@ -98,6 +98,7 @@ dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe gören
 2. Fatura kalemleri, tedarikçi fiyatları ve fatura belgesi uçlarının iletileri kendi ekranlarıyla (faturalar, ürünler ve reçete dalgası).
 3. Kasa raporunun İngilizce e-postasında ve WhatsApp metninde kasanın yazdığı açılış düzeltmesi Türkçe kalır (karar ister).
 4. Telefona kurulan uygulamanın kısayol adları Türkçe.
+5. Kullanıcılar ve Şubeler sayfalarının yüklenirken görünen başlığı kendi ekranlarıyla çevrilir (`tests/dil-iskelet.test.ts` › `SONRAKI`).
 
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe

@@ -10,6 +10,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Paneli İngilizce gören kişide kasanın açılış düzeltmesi cümlesi ve harcamanın nereden geldiğini söyleyen not ("Kasadan", "Şirket kartı") da İngilizce görünür; kayıt değişmez.
 - Sayfa yüklenirken ekran okuyucunun söylediği söz ve içeriği okunamayan telefon bildirimi kişinin dilinde.
 - Dosya indirilemediğinde çıkan açıklama kişinin dilinde.
+- Yurt dışı mağazasında Satışlar ve Yardım açılırken başlık baştan okuyanın dilinde; önce Türkçe başlık görünmez.
+- Paneli İngilizce gören kişi panelin yazdığı harcama açıklamasına, notuna ya da kontrol listesinin fotoğraf cümlesine bir şey eklerse kayıttaki cümle Türkçe kalır, eklediği yazdığı gibi durur.
 - Paneli Türkçe kullananlarda sözler ve dosyalar aynı kalır. Muhasebeciye giden dosyalar, e-postalar ve WhatsApp metni değişmez.
 
 ## 0.162.0 (25 Aralık 2026)

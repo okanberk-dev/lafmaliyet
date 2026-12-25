@@ -1,9 +1,9 @@
 import { FIXED_ESTIMATE_DESCRIPTION } from "./constants";
 import type { Dil } from "./dil";
-import { geriOku, kalipCevir } from "./dil/geri-oku";
+import { gomuluCevir } from "./dil/geri-oku";
 import { katalog } from "./dil/katalog";
 import { longDateTR } from "./reminders";
-import { uzunGunOku } from "./uzun-gun";
+import { uzunGunKalibi, uzunGunOku } from "./uzun-gun";
 
 /**
  * Panelin harcamaya kendi yazdığı sözler. Açıklama: sabit gider aylık girişe çevrilince (src/server/actions/expenses.ts ›
@@ -29,28 +29,32 @@ export const harcamaKayitMetin = katalog("harcama kaydı", {
   },
 });
 
-type Metin = typeof harcamaKayitMetin.tr;
+// Panelin sözü metnin neresindeyse çevrilir, kişinin önüne ve ardına yazdığı olduğu gibi kalır: kutuda gösterilen İngilizce söze
+// ekleme yapılınca da kayda söz Türkçesiyle, ekleme yazıldığı gibi döner
 
-function cevir(metin: string, kaynak: Metin, hedef: Metin): string {
-  if (metin === kaynak.tahmini) return hedef.tahmini;
-  if (metin === kaynak.tablodan) return hedef.tablodan;
-  return kalipCevir(kaynak.tablodanNotlu, hedef.tablodanNotlu, metin) ?? metin;
+function aciklamaCevir(metin: string, kaynak: Dil, hedef: Dil): string {
+  const [k, h] = [harcamaKayitMetin(kaynak), harcamaKayitMetin(hedef)];
+  const ciftler = [
+    [k.tahmini, h.tahmini],
+    [k.tablodan, h.tablodan],
+    [k.tablodanNotlu(""), h.tablodanNotlu("")],
+  ];
+  return ciftler.reduce((x, [a, b]) => x.replaceAll(a, () => b), metin);
 }
 
 /** Kayıttaki açıklama okuyanın dilinde (docs/DIL.md › Saklanan metin); kişinin yazdığı olduğu gibi */
-export const kayitliAciklama = (metin: string, dil: Dil = "tr"): string => (dil === "en" ? cevir(metin, harcamaKayitMetin.tr, harcamaKayitMetin.en) : metin);
+export const kayitliAciklama = (metin: string, dil: Dil = "tr"): string => (dil === "en" ? aciklamaCevir(metin, "tr", "en") : metin);
 
 /** Kutudaki yazım kayda dönerken: panelin cümlesi yeniden Türkçe (nakit planı tahmini kaydı bu metinden tanır) */
-export const saklananAciklama = (metin: string, dil: Dil = "tr"): string => (dil === "en" ? cevir(metin, harcamaKayitMetin.en, harcamaKayitMetin.tr) : metin);
+export const saklananAciklama = (metin: string, dil: Dil = "tr"): string => (dil === "en" ? aciklamaCevir(metin, "en", "tr") : metin);
 
 function notCevir(metin: string, kaynak: Dil, hedef: Dil): string {
   const [k, h] = [harcamaKayitMetin(kaynak), harcamaKayitMetin(hedef)];
-  if (metin === k.faturasizAlim) return h.faturasizAlim;
-  for (const ad of ["kasadan", "sirketKarti"] as const) {
-    const gun = uzunGunOku(geriOku(k[ad], metin)?.[0] ?? "", kaynak);
-    if (gun) return h[ad](longDateTR(gun, hedef));
-  }
-  return metin;
+  const gunCevir = (yazim: string) => {
+    const gun = uzunGunOku(yazim, kaynak);
+    return gun && longDateTR(gun, hedef);
+  };
+  return (["kasadan", "sirketKarti"] as const).reduce((x, ad) => gomuluCevir(k[ad], h[ad], uzunGunKalibi(kaynak), gunCevir, x), metin.replaceAll(k.faturasizAlim, () => h.faturasizAlim));
 }
 
 /** Harcamanın notu okuyanın dilinde: yalnız panelin yazdığı kaynak ("Kasadan · 21 Ekim Çarşamba"); kişinin yazdığı ve eklediği olduğu gibi */

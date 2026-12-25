@@ -87,7 +87,9 @@ oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), ayn�
 `useKitBicimi()` kullanırlar; Türkçe bir sayfada duran "Kapat" düğmesi kabukla aynı dildedir.
 
 **Çizim kuralları.** Sayfalar önceden çizilir ve kişiyi bilmez: dile bağlı metin yalnız istek anında çizilen bölümde
-(Suspense'in içinde) durur, iskelette durmaz. İskeletin tek sözü ekran okuyucuya söylenen adıdır:
+(Suspense'in içinde) durur, iskelette durmaz. Başlığı içerikten önce gösterecek sayfada dış iskelet yalnız `<PageSkeleton>`'dır;
+içindeki async parça şubeyi ve dili okuyup başlığı çizer (Satışlar, Yardım). `tests/dil-iskelet.test.ts` mağazada açılan bütün
+ekranların dış iskeletinde yazı arar. İskeletin tek sözü ekran okuyucuya söylenen adıdır:
 `<Yukleniyor>` (`src/components/dil/yukleniyor.tsx`) sarar, elle "Yükleniyor" yazılmaz. `<html lang>` kökte `tr`'dir; betik ve `DilSaglayici` düzeltir. İstemci
 geçişinde de değişir: büyük harf kuralı (`text-transform: uppercase`) `lang`'a bakar.
 
@@ -190,7 +192,9 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
 - Notsuz kapalı günün hazır adı: `kapaliGunAdi` (`src/lib/closed-days.ts`).
 - Panelin harcamaya yazdığı açıklama: `kayitliAciklama` (`src/lib/harcama-kayit-metin.ts`); düzeltme penceresinde de kişinin dilinde,
   kayda yine Türkçe döner (`saklananAciklama`). Harcamanın nereden geldiğini söyleyen not da öyle ("Kasadan · 21 Ekim Çarşamba", şirket
-  kartı, faturasız alım): `kayitliNot`, `saklananNot`; günü `uzunGunOku` (`src/lib/uzun-gun.ts`) okur. Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
+  kartı, faturasız alım): `kayitliNot`, `saklananNot`; günü `uzunGunOku` (`src/lib/uzun-gun.ts`) okur. Panelin sözü metnin neresindeyse
+  çevrilir (`gomuluCevir`), kişinin önüne ve ardına yazdığı olduğu gibi kalır: İngilizce gören "…, taxi" eklese de kayıtta söz Türkçedir.
+  Düzeltme kutusunda çevrilen her saklanan söz bu kurala uyar. Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
 - laffogato.net'in Türkçe reddi (Karaoke › Elle ekle): İngilizce okuyana ret kodundan ve alanından panelin sözüyle söylenir
   (`deskMessageFor`, `src/lib/karaoke/desk.ts`).
 - AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)`; yöneticinin gördüğü tam metin `otomatikNotDilinde(not, dil)`
