@@ -25,6 +25,7 @@ import { join } from "node:path";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
+import { SUBE_AYAR_GRUBU } from "../src/lib/asilpos/eski-adlar";
 import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
 import { sozcukler, turkceKalanlar } from "../src/lib/dil/terimler";
@@ -241,12 +242,11 @@ async function main() {
     console.log("4. Dolu Kaçak raporu telefonda");
     // Kafe: art arda iki ay sonu sayımı, eksik ve fazla çıkan kalemler. Mağaza: stok kodlu ürünlerin uygulanmış sayımı
     const [once, sonra] = [shiftMonth(ay, -2), shiftMonth(ay, -1)];
-    await sql`INSERT INTO branch_settings (branch_id, grp, value, updated_by) VALUES ('marina', 'pos.lafpos', ${sql.json({ switchDay: `${once}-01` })}, ${KACAK})`;
+    await sql`INSERT INTO branch_settings (branch_id, grp, value, updated_by) VALUES ('marina', ${SUBE_AYAR_GRUBU}, ${sql.json({ switchDay: `${once}-01` })}, ${KACAK})`;
     const malzemeler = await sql<{ id: number }[]>`SELECT id FROM ingredients WHERE active AND id NOT IN (SELECT ingredient_id FROM stock_counts WHERE branch_id = 'marina') ORDER BY id LIMIT 6`;
     for (const [i, { id }] of malzemeler.entries())
       for (const [m, adet] of [[once, 125_500], [sonra, i % 2 ? 98_750 : 141_250]] as const) await sql`INSERT INTO stock_counts (month, branch_id, ingredient_id, qty, counted_by) VALUES (${m}, 'marina', ${id}, ${adet}, ${KACAK})`;
     await magazaHazirla(sql, parola);
-    await sql`UPDATE perakende_urunler SET sku = 'DVT-WHITE-200X220-' || id WHERE branch_id = ${MAGAZA}`;
     for (const dil of ["en", null] as const) {
       await sql`UPDATE users SET locale = ${dil} WHERE id = ${k.asil.id}`;
       for (const [ad, sube, enAz] of [["Marina", "marina", 3], ["Kenya mağazası", MAGAZA, 1]] as const) {
