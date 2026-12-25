@@ -8,6 +8,7 @@ import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
+import { iptalOzeti } from "@/server/perakende/sayilmayan-satir";
 import {
   acilisaCevir,
   acilisOlarakIsaretle,
@@ -136,6 +137,14 @@ export async function stokSayiminiAcilisIsaretle(belgeId: number, surum?: number
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
     return attempt(() => acilisOlarakIsaretle(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  });
+}
+
+/** Sayımın iptal penceresi: okutulan ürün, adet ve bilinmeyen barkod sayısı */
+export async function stokIptalOzeti(belgeId: number) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => iptalOzeti(me, zBelgeId.parse(belgeId), getDb()));
   });
 }
 

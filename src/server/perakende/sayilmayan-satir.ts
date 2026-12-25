@@ -17,11 +17,11 @@ import { stokOzeti } from "./stok-kasa";
  * sayım). Hiçbiri yazmaz; onayı, belgeyi ve kasaya gideni değiştirmez
  */
 
-/** Yetkilinin bu şubedeki sayımı; değilse "Belge bulunamadı" */
-async function sayimOku(db: DB, kisi: StokKisisi, belgeId: unknown, subeId: string) {
+/** Yetkilinin sayımı (`subeId` verilirse o şubenin); değilse "Belge bulunamadı" */
+async function sayimOku(db: DB, kisi: StokKisisi, belgeId: unknown, subeId?: string) {
   kisiKapisi(kisi, "stok.onay");
   const { belge } = await belgeKapisi(db, kisi, belgeId, false);
-  if (belge.tur !== "sayim" || belge.branchId !== subeId) throw new UserError(BELGE_YOK);
+  if (belge.tur !== "sayim" || (subeId !== undefined && belge.branchId !== subeId)) throw new UserError(BELGE_YOK);
   return belge;
 }
 
@@ -100,4 +100,28 @@ export async function sayilmayanNotlari(kisi: StokKisisi, belgeId: unknown, sube
   const [stok, baska] = await Promise.all([eksiVar ? bugunkuStok(db, b.branchId, b.depoId) : () => null, baskaSayimlardaki(db, b, sayilmayan.map((x) => x.urunId))]);
   const belge = { durum: b.durum, sayilmayanlar: b.sayilmayanlar, gercekOldu: b.gercekOlduAt !== null };
   return new Map(sayilmayan.map((x) => [x.urunId, { eksi: eksiNotu(belge, x, stok(x.urunId)), baska: baska.get(x.urunId) ?? [] }]));
+}
+
+// ---------------------------------------------------------------- İptal penceresi
+
+/** Sayımda okutulanlar: ürün, adet (yalnız ürünlerin) ve ürünü olmayan kod sayısı; geri alınanlar girmez */
+export interface OkutmaOzeti {
+  urun: number;
+  adet: number;
+  bilinmeyen: number;
+}
+
+export async function iptalOzeti(kisi: StokKisisi, belgeId: unknown, db: DB = getDb()): Promise<OkutmaOzeti> {
+  const b = await sayimOku(db, kisi, belgeId);
+  const o = s.magazaStokOkutmalari;
+  const kod = sql`case when ${o.urunId} is null then ${okutmaKodu} end`;
+  const net = db.select({ urunId: o.urunId, adet: sql<number>`sum(${o.adet})`.as("adet") }).from(o).where(eq(o.belgeId, b.id)).groupBy(o.urunId, kod).having(sql`sum(${o.adet}) > 0`).as("net");
+  const [r] = await db
+    .select({
+      urun: sql<number>`count(${net.urunId})`.mapWith(Number),
+      adet: sql<number>`coalesce(sum(${net.adet}) filter (where ${net.urunId} is not null), 0)`.mapWith(Number),
+      bilinmeyen: sql<number>`count(*) filter (where ${net.urunId} is null)`.mapWith(Number),
+    })
+    .from(net);
+  return r;
 }

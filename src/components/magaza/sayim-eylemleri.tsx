@@ -13,14 +13,17 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
-import { stokBelgesiniGeriCek, stokBelgesiniIptalEt, stokSaymayaDevam } from "@/server/actions/stok-belgesi";
+import { stokBelgesiniGeriCek, stokBelgesiniIptalEt, stokIptalOzeti, stokSaymayaDevam } from "@/server/actions/stok-belgesi";
+import type { OkutmaOzeti } from "@/server/perakende/sayilmayan-satir";
 
+import { IptalOkutmaUyarisi } from "./iptal-okutma-uyarisi";
 import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * Yetkilinin sayım eylemleri (KP-48b; yalnız `stok.onay`, sunucu da denetler): Saymaya devam (kasada, incelemede), İptal
  * (sayılıyor, kasada, incelemede) ve Geri çek (onaylandı, kasa uygulamadan önce). Her biri onay penceresiyle ve belgenin
- * sürümüyle; iptalin ve geri çekmenin nedeni zorunlu (sözleşme: ikisi de nedenlidir), hazır nedenler tek dokunuş
+ * sürümüyle; iptalin ve geri çekmenin nedeni zorunlu (sözleşme: ikisi de nedenlidir), hazır nedenler tek dokunuş. İptal penceresi açılınca
+ * sayımda okutulan ürün ve adet okunur ve stoğa girmeyecekleri yazılır; okunamazsa pencere onsuz çalışır
  */
 
 export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yalniz }: { belgeId: number; surum: number; durum: BelgeDurumu; dil: SubeDili; yer?: "ekran" | "liste"; /** Yalnız bu eylem (uyarının içinde) */ yalniz?: Eylem }) {
@@ -29,6 +32,8 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
   const [acik, setAcik] = useState<Eylem | null>(null);
   const [neden, setNeden] = useState("");
   const [hata, setHata] = useState<SayimEylemHatasi | null>(null);
+  /** İptal penceresinin sayıları; undefined: okunuyor */
+  const [okutulan, setOkutulan] = useState<OkutmaOzeti | null | undefined>(null);
   const [bekliyor, basla] = useActionTransition();
   const eylemler = sayimEylemleriOf(durum).filter((e) => !yalniz || e === yalniz);
   if (!eylemler.length) return null;
@@ -37,6 +42,12 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
     setAcik(e);
     setNeden("");
     setHata(null);
+    if (e !== "iptal") return;
+    setOkutulan(undefined);
+    stokIptalOzeti(belgeId).then(
+      (r) => setOkutulan(r.ok ? r.data : null),
+      () => setOkutulan(null),
+    );
   };
   const yap = () => {
     if (!acik) return;
@@ -106,7 +117,7 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
                 {om.yenidenYukle}
               </Button>
             ) : (
-              <Button variant={acik === "devam" ? "primary" : "danger"} size="lg" onClick={yap} disabled={bekliyor} data-eylem-onay={acik ?? ""}>
+              <Button variant={acik === "devam" ? "primary" : "danger"} size="lg" onClick={yap} disabled={bekliyor || (acik === "iptal" && okutulan === undefined)} data-eylem-onay={acik ?? ""}>
                 {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
                 {dugme}
               </Button>
@@ -115,6 +126,7 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
         }
       >
         <div className="flex flex-col gap-3" lang={dil}>
+          {acik === "iptal" ? <IptalOkutmaUyarisi ozet={okutulan ?? null} dil={dil} /> : null}
           {acik && acik !== "devam" ? (
             <>
               <label className="flex flex-col gap-1">

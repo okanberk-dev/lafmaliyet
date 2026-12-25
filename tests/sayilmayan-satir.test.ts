@@ -2,15 +2,26 @@
 // Uçtan uca, veritabanında: tests/sayilmayan-satir-db.test.ts. Çalıştırma: npx tsx --test tests/sayilmayan-satir.test.ts
 
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { test } from "node:test";
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { FarkListesi } from "../src/components/magaza/fark-listesi";
 import { baskaSayimlar, eksiNotu, satirdakiFark } from "../src/lib/perakende/sayilmayan-satir";
 import { sayilmayanSatirMetni } from "../src/lib/perakende/sayilmayan-satir-metin";
 import type { FarkListesi as Liste, FarkSatiri } from "../src/server/perakende/stok-belgesi";
+
+// İstemci bileşenleri sunucu eylemlerini içe aktarır; burada yalnız çizim denenir
+const require = createRequire(import.meta.url);
+const stub = (id: string, exports: unknown) => {
+  const p = require.resolve(id);
+  require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+};
+stub("server-only", {});
+stub("../src/server/actions/stok-belgesi", {});
+const { FarkListesi } = require("../src/components/magaza/fark-listesi") as typeof import("../src/components/magaza/fark-listesi");
+const { IptalOkutmaUyarisi } = require("../src/components/magaza/iptal-okutma-uyarisi") as typeof import("../src/components/magaza/iptal-okutma-uyarisi");
 
 const YOL = "/panel/magaza/sayim/7";
 const satir = (ek: Partial<FarkSatiri> = {}): FarkSatiri => ({
@@ -95,4 +106,14 @@ test("başka sayımda okutulmuş, çizim: cümle o sayıma bağlantı, dokunma a
   assert.deepEqual(oku("en"), [...en, ...en], "kart ve tablo");
   assert.deepEqual(oku("tr").slice(0, 2).map((x) => x[1]), ["Sayım #6: şu an sayılıyor, 5 adet okutuldu.", "Sayım #2: 12 adet okutuldu. O sayım iptal edildi, stoğa girmedi."]);
   assert.deepEqual(oku("en", [{ id: 4, tur: "sayildi", adet: 1 }, { id: 3, tur: "geri_cekildi", adet: 30 }]).slice(0, 2).map((x) => x[1]), ["Counted in Count #4: 1 pc.", "Scanned in Count #3: 30 pcs. That count was withdrawn, so it is not in the stock."]);
+});
+
+test("okutması olan sayımın iptali: kaç ürün ve adet okutulduğu, stoğa girmeyeceği ve yeniden okutulacağı; okutma yoksa ek cümle yok", () => {
+  const yaz = (dil: "tr" | "en", ozet: { urun: number; adet: number; bilinmeyen: number } | null) => renderToStaticMarkup(createElement(IptalOkutmaUyarisi, { ozet, dil })).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  assert.equal(yaz("en", { urun: 33, adet: 66, bilinmeyen: 0 }), "33 products (66 pcs) were scanned in this count. If you cancel it, they will not go into the stock and must be scanned again.");
+  assert.equal(yaz("tr", { urun: 33, adet: 1066, bilinmeyen: 0 }), "Bu sayımda 33 ürün (1.066 adet) okutuldu. İptal ederseniz stoğa girmez, yeniden okutulması gerekir.");
+  assert.equal(yaz("en", { urun: 1, adet: 1, bilinmeyen: 2 }), "1 product (1 pc) was scanned in this count. If you cancel it, it will not go into the stock and must be scanned again. 2 unknown barcodes were scanned too.");
+  assert.equal(yaz("tr", { urun: 0, adet: 0, bilinmeyen: 1 }), "Bu sayımda 1 bilinmeyen barkod okutuldu.");
+  assert.equal(yaz("en", { urun: 0, adet: 0, bilinmeyen: 1 }), "1 unknown barcode was scanned in this count.");
+  for (const o of [null, { urun: 0, adet: 0, bilinmeyen: 0 }]) for (const dil of ["tr", "en"] as const) assert.equal(yaz(dil, o), "");
 });

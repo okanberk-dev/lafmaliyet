@@ -196,7 +196,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     tur: "eylem",
     ad: "Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek",
     yetenek: ["stok.onay"],
-    eylemler: ["stokSayiminiOnayla", "stokSaymayaDevam", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
+    eylemler: ["stokSayiminiOnayla", "stokSaymayaDevam", "stokIptalOzeti", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
   },
   {
     id: "dosyadan-acilis",

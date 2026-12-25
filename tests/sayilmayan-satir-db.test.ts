@@ -239,4 +239,21 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     await o.db.update(s.magazaStokBelgeSatirlari).set({ uygulanmadi: "urun_yok" }).where(eq(s.magazaStokBelgeSatirlari.belgeId, id));
     assert.deepEqual(await adlar(id, { suzgec: "uygulanmadi" }), ["Cup", "Pan", "Plate", "Tea Towel", "Zebra Bowl"]);
   });
+
+  test("iptal penceresi: okutulan ürün, adet ve bilinmeyen barkod; geri alınan girmez; yalnız yetkili; sayım değişmez", async () => {
+    const { stokIptalOzeti } = await import("../src/server/actions/stok-belgesi");
+    const id = await ac();
+    await girisYap(o, kim.mudur.id, N);
+    assert.deepEqual(await stokIptalOzeti(id), { ok: true, data: { urun: 0, adet: 0, bilinmeyen: 0 } }, "okutma yok");
+    await okut(id, ["havlu", 12], ["havlu", 2], ["tabak", 4], ["bardak", 1]);
+    await okutKod(id, ["8680000000990", 3], ["8680000000990", 1], ["8680000000983", 1]);
+    const an = new Date().toISOString();
+    const [x] = (await o.db.select().from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.belgeId, id))).filter((r) => r.urunId === urun.bardak);
+    await b.okutmalariYaz(kim.personel, id, { cihaz: "telefon-test-01", cihazAdi: "Zebra", gonderim: an, olaylar: [{ id: randomUUID(), barkod: x.barkod, urunId: null, adet: -1, zaman: an, geriAlinan: x.id }] }, o.db);
+    const once = await fotograf();
+    assert.deepEqual(await stokIptalOzeti(id), { ok: true, data: { urun: 2, adet: 18, bilinmeyen: 2 } });
+    assert.equal(await fotograf(), once);
+    await girisYap(o, kim.personel.id, N);
+    await assert.rejects(stokIptalOzeti(id), "sayan alamaz");
+  });
 });

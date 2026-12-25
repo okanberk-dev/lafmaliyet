@@ -12,6 +12,8 @@ import { sayiYaz } from "./sayim-onay-metin";
 const stokYaz = (n: number, dil: "tr" | "en") => (n < 0 ? `−${sayiYaz(-n, dil)}` : sayiYaz(n, dil));
 
 const parca = (n: number) => `${sayiYaz(n, "en")} ${n === 1 ? "pc" : "pcs"}`;
+const urunler = (n: number) => `${sayiYaz(n, "en")} ${n === 1 ? "product" : "products"}`;
+const barkodlar = (n: number) => `${sayiYaz(n, "en")} unknown ${n === 1 ? "barcode" : "barcodes"}`;
 
 export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
   tr: {
@@ -28,6 +30,12 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
       suruyor: (sayim: string, n: number) => `${sayim}: şu an sayılıyor, ${sayiYaz(n, "tr")} adet okutuldu.`,
       sayildi: (sayim: string, n: number) => `${sayim}: ${sayiYaz(n, "tr")} adet sayıldı.`,
     },
+    /** İptal penceresi: okutulan ürün ve adet; `barkod` ürünü olmayan kodlar, `yalnizBarkod` başka okutma yokken */
+    iptal: {
+      urun: (n: number, adet: number) => `Bu sayımda ${sayiYaz(n, "tr")} ürün (${sayiYaz(adet, "tr")} adet) okutuldu. İptal ederseniz stoğa girmez, yeniden okutulması gerekir.`,
+      barkod: (n: number) => `${sayiYaz(n, "tr")} bilinmeyen barkod da okutuldu.`,
+      yalnizBarkod: (n: number) => `Bu sayımda ${sayiYaz(n, "tr")} bilinmeyen barkod okutuldu.`,
+    },
   },
   en: {
     eksi: {
@@ -41,6 +49,11 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
       geri_cekildi: (sayim, n) => `Scanned in ${sayim}: ${parca(n)}. That count was withdrawn, so it is not in the stock.`,
       suruyor: (sayim, n) => `Being counted in ${sayim}: ${parca(n)}.`,
       sayildi: (sayim, n) => `Counted in ${sayim}: ${parca(n)}.`,
+    },
+    iptal: {
+      urun: (n, adet) => `${urunler(n)} (${parca(adet)}) ${n === 1 ? "was" : "were"} scanned in this count. If you cancel it, ${n === 1 ? "it" : "they"} will not go into the stock and must be scanned again.`,
+      barkod: (n) => `${barkodlar(n)} ${n === 1 ? "was" : "were"} scanned too.`,
+      yalnizBarkod: (n) => `${barkodlar(n)} ${n === 1 ? "was" : "were"} scanned in this count.`,
     },
   },
 });
