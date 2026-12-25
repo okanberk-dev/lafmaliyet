@@ -1097,9 +1097,9 @@ Yöneticide asistan açıkken Asistan sekmesi eklenir, hücre sayısı aynı kal
 Perakende şubede Bugün'de "Bugün kafede" kartı ve Bar ekranı düğmesi yok; sağ sütunun başında **Bugün mağazada** kartı
 (şubenin dilinde) ve Sayım düğmesi: süren sayım (personelin işi), taslak mal kabul sayısı; yalnız `stok.onay` sahibine onay
 bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı sayısı (yalnız geri alınmamış en az bir okutması olan taslak; boş açılıp
-bırakılan çıkış sayılmaz: `okutmasiVar`, zille aynı koşul). Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
+bırakılan çıkış sayılmaz: `okutmasiVar`, zille aynı koşul) ve az kalan ürün sayısı, kasanın son özetinin anıyla (§15 › Az kalan haberi). Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
 götürür; iş yoksa "Süren sayım ya da taslak belge yok". Sonda bugünün vardiyası. Para, beklenen ve fark yok. Veri katmanının
-`magazaGunu`'su yalnız sayı ve kimlik okur (okutmanın yalnız varlığına bakar; satır, ürün, fiyat yok); sayanın yanıtında yetkilinin alanları ve sorgusu
+`magazaGunu`'su yalnız sayı ve kimlik döner (okutmanın yalnız varlığına bakar; fiyat yok); sayanın yanıtında yetkilinin alanları ve sorgusu
 yok. Şubesiz kişide, "Tümü"de, kafede ve stoğu kapalı mağazada kart yok ve mağaza tablosuna sorgu gitmez. Yabancı para birimli
 mağazada Bugün açılır ama para biçimleyen kart çizilmez (şubelerin günü, içgörüler, kritik stok, ödemeler; kayıt
 `src/lib/ekran-para.ts` › Bugün `perakende: "parasiz"`) ve iş listesinde yalnız parasız ekrana götüren satırlar kalır.
@@ -1269,9 +1269,8 @@ sayılmaz, 1 … 9999 ise miktarı sıfırdan büyük ve eşikten küçük ya da
 eşiğini kullanır; arşivdeki ürün bugünkü gibi listede kalır.
 
 - **Tek kural:** `src/lib/perakende/az-kalan.ts` (`gecerliAzEsigi`, `azKalan`; saf). Az kalanı sayan ya da adlandıran yerler
-  Stok özetinin sayacı, süzgeci ve indirilen listesidir; hepsi bunu çağırır. Bugün ekranı, zil, mağazanın sabah e-postası ve
-  asistan mağazanın az kalan ürününü bugün ne sayar ne adlandırır (asistanın stok yanıtı kafenin stok defterinden); eklenirse
-  aynı kuralı çağırır, ikinci kural yazılmaz (`tests/az-kalan.test.ts` kaynak taraması).
+  Stok özetinin sayacı, süzgeci ve indirilen listesi ile az kalan haberidir (Bugün, zil, sabah e-postası, asistan; aşağıda):
+  haber Stok özetinin hesabını ve az kalan süzgecini çağırır, ikinci kural yazılmaz (`tests/az-kalan.test.ts` kaynak taraması).
 - **Ürünün eşiği** ürünleri yazanın (`katalog.yonet`) üç yolundan yazılır: ürün formunda **Az kalan eşiği** (Low-stock
   threshold; boşken örneği mağazanın eşiği), Ürünler'de **Toplu işlem** › **Az kalan eşiği ver** (Bulk change › Set the low-stock
   threshold) ve içe aktarma dosyasının sütunu ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §9.3, §9.5, §10.2). Ürünün geçmişine
@@ -1292,6 +1291,28 @@ eşiğini kullanır; arşivdeki ürün bugünkü gibi listede kalır.
 - **Testler:** `tests/az-kalan.test.ts` (kural, sınırlar, sayaç ve süzgeç, toplu işlem, dosya sütunu, metinler),
   `tests/az-kalan-db.test.ts` (`AZ_KALAN_TEST_DATABASE_URL`: karışık eşiklerle ekran ve dosya, üç yazım yolu ve geri alma, kasanın
   yanıtında yalnız `azEsigi` değişir, şube sınırı ve kapılar, kafe).
+
+### Az kalan haberi
+
+Az kalan ürün Stok özeti açılmadan da söylenir (0.163.0): yönetici ve müdürde Bugün'ün mağaza kartında ve zilin **Uyarılar**
+başlığında, firmaya ya da mağazaya bağlı adreste sabah e-postasının **Azalan ürünler** kutusunda, asistanın stok yanıtında.
+Mağaza başına **bir** satır ("3 ürün az kaldı · Nairobi"), ürün başına satır yok; bağlantı Stok özetinin az kalan süzgecidir.
+
+- **Sayı ekranınkidir:** kasanın son **gerçek** özetinden, aynı hesap ve aynı süzgeçle (`stokOzetiHesapla`, `stokOzetiSuz`;
+  `src/server/perakende/az-kalan-haberi.ts`). Eşiği 0 olan, tükenen (miktarı 0) ve eksiye düşen ürün sayılmaz; deneme özeti haber olmaz.
+- **Rakamın yaşı** her yerde yazılır: "Kasanın 14 Ara 21:05 özetine göre" (mağazanın saatiyle). Zilde ve e-postada en çok üç ürün
+  adı vardır, miktar ve para yoktur; miktarı yalnız asistan söyler (yönetici ve müdüre, özetin anıyla).
+- **Aynı haber yinelenmez.** Haberin anahtarı yalnız az kalanlara yeni bir ürün katılınca değişir (`src/lib/az-kalan-haberi.ts`):
+  hiçbir şey değişmeyince ya da biri düzelince okunan satır okunmuş kalır, e-posta ertesi sabah yinelenmez; düzelen ürün yeniden
+  azalınca yeniden haberdir. Bilinen az kalanlar mağaza başına `integration_state`'te durur (`az_kalan:<şube>`: yalnız ürün
+  kimlikleri ve sayaç; göç yok) ve kasanın özeti yazılırken aynı işlemde ilerler; giden e-posta `notification_log`'dadır
+  (`azkalan:<şube>:<haber>`). Şube kalıcı silinince kayıt da silinir.
+- **Kör sayım:** personel ne sayıyı ne satırı görür, onun için özete sorgu gitmez. Stoğu kapalı mağazada, kafede ve kapsamda
+  mağaza yokken de sorgu yok. Şubelerle sınırlı yönetici yalnız kendi şubelerininkini duyar.
+- **Kafe:** aynı satır ve aynı yinelenmeme kuralı sürekli stok defterinin uyarılarıyla çalışır
+  ([STOK-DEFTERI.md](STOK-DEFTERI.md) › Azalan stok).
+- **Testler:** `tests/az-kalan-haberi.test.ts` (anahtar, sözler, kutu), `tests/az-kalan-haberi-db.test.ts`
+  (`AZ_KALAN_TEST_DATABASE_URL`: kasanın özeti gerçek yolundan; Bugün, zil, e-posta, asistan, kafe, sorgu günlüğü).
 
 ### Listeyi indir
 

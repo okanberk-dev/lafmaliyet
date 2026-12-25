@@ -90,7 +90,10 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: azalan ürün haberi (dal `az-kalan-haberleri`).** Azalan ürünler Bugün'de, bildirimlerde, sabah e-postasında ve asistanın stok yanıtında; şube başına tek satır, aynı haber her gün yinelenmez.
+**PR'da (25 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.163.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
+mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube
+başına tek satır, aynı haber yinelenmez. Tamamlanmayı bekleyen depo transferi zilde. Eldeki stok'ta "Kaç gün yeter" sütunu. Açık kalan:
+tükenen ürün "az kalan" sayılmaz (tek kural sıfırı dışarıda bırakır), haberi de yok; istenirse ayrı iş.
 
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
@@ -272,8 +275,7 @@ eşiği. Kafeler ve kasanın aldığı ürün listesi aynı. Sırada:
 
 1. **Eşiğin kasada okunması bitti** (kasa 0.103.0): panel eşiği 0.145.0'dan beri menü kaleminde gönderir (`azEsigi`), yalnız eşik
    değişince de menü işareti oynar. Kasanın Yönetim › Stok ekranı eşiği gelen ürünü onunla süzer; daha eski kasa kendi sınırıyla.
-2. Bugün ekranı, zil, mağazanın sabah e-postası ve asistan mağazanın az kalan ürününü henüz saymıyor; eklenince
-   `src/lib/perakende/az-kalan.ts` çağrılır.
+2. Bugün ekranı, zil, sabah e-postası ve asistan mağazanın az kalan ürününü söyler: yukarıda, azalan ürün haberi (0.163.0).
 3. "Tümü" görünümü mağazanın az kalanını göstermez (bugünkü gibi).
 
 **Sahibin 21 Aralık öğle sözleri (bağlayıcı):**

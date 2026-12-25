@@ -350,7 +350,18 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   personelin yanıtına hiç gitmez (sunucuda süzülür). Sürekli stok açık değilse "Ay sonu sayımını Stok sayımı'ndan girin".
 - **Kritik stok kartı (Genel bakış, Bugün):** sürekli stoğu açık şubenin satırları defterden ("Azaldı · 1,5 KG · asgari 2 KG";
   personelde yalnız "Azaldı" / "Bitti"), kart Eldeki stok'a bağlanır; öbür şubeler eskisi gibi Tahmini stok'tan.
-- Zil ve sabah e-postasına satır ile "kaç gün yeter" sütunu sonraki adımdır.
+- **Zil ve sabah e-postası (0.163.0):** sürekli stoğu açık şubenin biten ve azalan malzemeleri zilin **Uyarılar** başlığında ve
+  sabah e-postasının **Azalan ürünler** kutusunda şube başına **bir** satırdır ("2 malzeme azaldı ya da bitti · Tuzla"): en çok üç
+  ad, son gün sonunun günü, Eldeki stok'a bağlantı. Liste Eldeki stok'unkinin aynısıdır (`loadLedgerView().alerts`), miktar ve
+  tutar yazılmaz. Zil yalnız yöneticide ve seçili kapsamında; e-posta adresin şubesine göre. Açık defteri olmayan şubede defter okunmaz.
+- **Aynı haber yinelenmez:** okunan satır okunmuş, giden e-posta gitmiş sayılır; yalnız listeye yeni bir malzeme girince ya da
+  düzelen malzeme yeniden azalınca haber yenilenir. Bilinen azalanlar şube başına `integration_state`'te durur
+  (`az_kalan:<şube>`, yalnız kimlik; yeni tablo yok) ve sabah işinde günde bir ilerler (`src/server/data/defter-az-kalan.ts`).
+  Aynı gün içinde birkaç kez değişen liste satırı yeniden okunmamış yapabilir. Kural
+  [MAGAZA-STOK.md › Az kalan haberi](MAGAZA-STOK.md#az-kalan-haberi) ile ortaktır.
+- **Kaç gün yeter (0.163.0):** Eldeki stok'un yönetici tablosunda sütun, telefonda kartın satırı: eldeki miktar ÷ Tahmini stok'un
+  ortalama günlük kullanımı (`yeterGun`; son 14 gün, en az 3 gün satış). Kullanım bilinmiyorsa, kalem yeniden sayılmalıysa ya da
+  defter durdurulduysa "–". Personele gitmez.
 
 ## 10d. Dönem mührü (5 Aralık 2026)
 

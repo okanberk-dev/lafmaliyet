@@ -22,6 +22,7 @@ import { loadLedgerView } from "./stok-defteri";
 async function acikDefterler<T extends Pick<BranchRow, "id">>(db: DB, subeler: readonly T[]): Promise<T[]> {
   if (!subeler.length) return [];
   const p = s.stockLedgerPeriods;
+  // para-kapsamı: kimlikler Eldeki stok ekranı açık şubelerden (yalnız ana para birimindeki kasalar); para okunmaz
   const rows = await db.select({ branchId: p.branchId }).from(p).where(and(eq(p.status, "acik"), inArray(p.branchId, subeler.map((b) => b.id))));
   const acik = new Set(rows.map((r) => r.branchId));
   return subeler.filter((b) => acik.has(b.id));

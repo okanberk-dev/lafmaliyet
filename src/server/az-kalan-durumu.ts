@@ -33,3 +33,9 @@ export async function azHaberiIsle(tx: Tx | DB, subeId: string, listeler: readon
   const updatedAt = new Date();
   await tx.insert(t).values({ key, value, updatedAt }).onConflictDoUpdate({ target: t.key, set: { value, updatedAt } });
 }
+
+/** Sabah e-postasıyla gitmiş haberlerin anahtarları (notification_log); anahtar şubeyi taşır, başka şubenin satırı okunmaz */
+export async function gonderilmisHaberler(db: DB, anahtarlar: readonly string[]): Promise<Set<string>> {
+  const t = s.notificationLog;
+  return new Set((await db.select({ key: t.key }).from(t).where(inArray(t.key, [...anahtarlar]))).map((r) => r.key));
+}
