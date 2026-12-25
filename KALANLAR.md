@@ -135,6 +135,8 @@ Türkçede de kırılır. Kalanlar:
 2. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe; Tutarlılık'ın Excel'deki şube notu da.
 3. Öteki dalgalar: ürünler ve reçete, satışlar, giderler, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
+**Yapılıyor: sabit giderler ve yatırımlar kişinin dilinde (W8'in kalanı; `dil-sabit-gider`).**
+
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
 görende metinler, kartlar ve ses aynı. Kalanlar:
