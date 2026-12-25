@@ -387,6 +387,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // bölüm adları; eylemi açık belgede okutmanın bölümünü değiştirir
     "src/server/perakende/depo-bolumu.ts",
     "src/server/actions/magaza-depo-bolumu.ts",
+    // Azalan ürün haberi: yalnız kasanın gerçek özeti (stoğu açık mağaza, stok.onay; personelde ve kafede sorgu yok:
+    // tests/az-kalan-haberi-db.test.ts); belgeye bakmaz
+    "src/server/perakende/az-kalan-haberi.ts",
     // Silinen şubenin durum kayıtları: tabloyu okumaz; `kapsam` sütununun şube kimliği olmadığını adıyla yazar (kapsam kilidi)
     "src/server/sube-durumu.ts",
     // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç

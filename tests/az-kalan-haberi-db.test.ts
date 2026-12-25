@@ -12,12 +12,13 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { azKalanKey } from "../src/lib/az-kalan-haberi";
+import { STOCK_LEDGER_GROUP } from "../src/lib/branch-settings/groups";
 import { BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
 
@@ -58,7 +59,7 @@ interface Kisi {
   role: Rol;
   branchId: string | null;
 }
-type KisiAdi = "ana" | "mudur" | "personel" | "kafeMuduru";
+type KisiAdi = "ana" | "mudur" | "personel" | "kafeMuduru" | "sinirli";
 
 describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALAN_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
@@ -68,6 +69,7 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
   let reqHeaders = new Headers({ "next-action": "test", host: HOST });
   const kisi = {} as Record<KisiAdi, Kisi>;
   const urun: Record<"havlu" | "perde" | "tabak" | "kase", number> = { havlu: 0, perde: 0, tabak: 0, kase: 0 };
+  const malzeme = { cekirdek: 0, sut: 0 };
   const gunluk: string[] = [];
   let gunlukluDb: DB;
   let gunlukluIstemci: postgres.Sql;
@@ -106,6 +108,25 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     await u("mudur", "Wanjiru", "manager", "nairobi");
     await u("personel", "Otieno", "staff", "nairobi");
     await u("kafeMuduru", "Mehmet", "manager", "tuzla");
+    // Yalnız Tuzla'yı gören yönetici
+    await u("sinirli", "Sınırlı", "admin", null);
+    await db.update(s.users).set({ branchScoped: true }).where(eq(s.users.id, kisi.sinirli.id));
+    await db.insert(s.userBranchScopes).values({ userId: kisi.sinirli.id, branchId: "tuzla" });
+    // Kafeler: Kasım sayımından açılmış iki defter; birinci malzemenin eşiği Tuzla'da eldekinin üstünde, Marina'da yok
+    await db.execute(sql`DELETE FROM recipe_items`);
+    await db.execute(sql`DELETE FROM products`);
+    await db.execute(sql`DELETE FROM ingredients`);
+    const malzemeler = await db
+      .insert(s.ingredients)
+      .values(["Örnek çekirdek", "Örnek süt"].map((name, i) => ({ name, category: "Örnek", unit: "gr", packagePrice: 100, packageSize: 1000, priceSource: "manual" as const, countUnit: "KG", countGroup: "ÖRNEK", sortOrder: i + 1 })))
+      .returning({ id: s.ingredients.id });
+    [malzeme.cekirdek, malzeme.sut] = malzemeler.map((m) => m.id);
+    for (const branchId of ["tuzla", "marina"]) {
+      await db.insert(s.months).values({ month: "2026-11", branchId });
+      await db.insert(s.stockCounts).values(malzemeler.map((m) => ({ month: "2026-11", branchId, ingredientId: m.id, qty: 5, factor: 1000, countedBy: "Örnek" })));
+      await db.insert(s.stockLedgerPeriods).values({ branchId, openingCountMonth: "2026-11", startsOn: "2026-12-01", status: "acik", createdBy: "test" });
+      await db.insert(s.branchSettings).values({ branchId, grp: STOCK_LEDGER_GROUP.id, value: { invoiceToStock: [], kip: "faturali" }, updatedBy: "test" });
+    }
     session = await import("../src/server/auth/session");
     const k = await import("../src/server/perakende/katalog");
     const ekle = async (ad: string, azEsigi: number | null) => (await k.urunOlustur(kisi.ana, "nairobi", { ad, sku: `ORN-${ad.slice(7).toUpperCase()}`, fiyat: 1_000_00, kategoriYolu: "Home", ...(azEsigi === null ? {} : { azEsigi }) }, db)).urun.id;
@@ -135,6 +156,21 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     await kasaOzetiYaz("nairobi", { kasa: "KASA-ornek-0001", anahtar: `ozet-anahtari-${dakika}`, egitim, an, neden: "gun_sonu", gun: "2026-12-14", bakiyeler, disarida: 0 } as Parameters<typeof kasaOzetiYaz>[1], db);
     return an;
   };
+  /** Kişinin panel oturumu yeni çerez kabında; `sube` verilirse şube çerezi de (yöneticinin seçimi) */
+  const oturum = async (k0: Kisi, sube?: string) => {
+    jar = new Jar();
+    reqHeaders = new Headers({ "next-action": "test", host: HOST });
+    const sv = (await db.select().from(s.users).where(eq(s.users.id, k0.id)))[0].sessionVersion;
+    jar.set(session.SESSION_COOKIE, await session.signSession({ sub: String(k0.id), name: k0.name, role: k0.role, sv }));
+    if (sube) jar.set(BRANCH_COOKIE, sube);
+  };
+  /** Kişinin zilindeki azalan ürün satırları */
+  const zilSatirlari = async (k0: Kisi, sube?: string) => {
+    await oturum(k0, sube);
+    const { loadPanelNotifications } = await import("../src/server/actions/notifications");
+    return (await loadPanelNotifications()).filter((r) => r.id.startsWith("az-kalan-"));
+  };
+  const esikYaz = (branchId: string, ingredientId: number, qty: number) => db.insert(s.stockThresholds).values({ branchId, ingredientId, qty, updatedByName: "test" }).onConflictDoUpdate({ target: [s.stockThresholds.branchId, s.stockThresholds.ingredientId], set: { qty } });
   const ozetSorgusu = () => gunluk.filter((q) => /magaza_stok_ozetleri|perakende_urunler/.test(q));
 
   // ---------------------------------------------------------------- Testler
@@ -161,5 +197,74 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     assert.deepEqual(ozetSorgusu(), []);
     await assert.rejects(magazaGunu(kisi.kafeMuduru, "nairobi"));
   });
-//EKLE
+
+  test("zil, mağaza: şube başına tek satır; aynı durumda aynı kimlik, yeni ürün azalınca ve düzelen yeniden azalınca yeni kimlik", async () => {
+    const [r, ...baska] = await zilSatirlari(kisi.mudur);
+    assert.equal(baska.length, 0);
+    assert.deepEqual([r.title, r.body, r.href, r.group], ["2 items are running low · Nairobi", "Sample Towel, Sample Curtain. As of the till’s summary of 14 Dec, 21:07.", "/panel/magaza/stok?durum=az&sube=nairobi", "uyari"]);
+    assert.deepEqual((await zilSatirlari(kisi.ana)).map((x) => x.id), [r.id], "yönetici, Tümü: aynı kimlik");
+    assert.deepEqual((await zilSatirlari(kisi.ana, "nairobi")).map((x) => x.id), [r.id]);
+    assert.deepEqual(await zilSatirlari(kisi.ana, "tuzla"), [], "kafe seçili");
+    const kimlik = async () => (await zilSatirlari(kisi.mudur)).map((x) => x.id);
+    await ozet({ havlu: 2, perde: 8, tabak: 1, kase: 0 });
+    assert.deepEqual(await kimlik(), [r.id], "ertesi gün aynı ürünler: yeni haber değil");
+    await ozet({ havlu: 40, perde: 8, tabak: 0, kase: 0 });
+    assert.deepEqual(await kimlik(), [r.id], "biri düzeldi: yeni haber değil");
+    await ozet({ havlu: 40, perde: 50 });
+    assert.deepEqual(await kimlik(), [], "az kalan yok: satır kalkar");
+    await ozet({ havlu: 40, perde: 8 });
+    const [yeniden] = await kimlik();
+    assert.ok(yeniden && yeniden !== r.id, "düzelen ürün yeniden azaldı: yeni haber");
+    await ozet({ havlu: 40, perde: 8, kase: 2 });
+    const [katilan] = await kimlik();
+    assert.ok(katilan && katilan !== yeniden, "yeni ürün azaldı: yeni haber");
+    // Deneme özeti ne satırı ne kaydı değiştirir
+    await ozet({ havlu: 1, perde: 1, tabak: 1, kase: 1 }, true);
+    assert.deepEqual(await kimlik(), [katilan]);
+  });
+
+  test("zil: personelde, kafe müdüründe, kafe seçili yöneticide ve stoğu kapalı mağazada özete sorgu gitmez", async () => {
+    const { magazaAzKalanBell } = await import("../src/server/bell/az-kalan");
+    for (const [x, sube] of [
+      [kisi.personel, undefined],
+      [kisi.kafeMuduru, undefined],
+      [kisi.ana, "tuzla"],
+      [kisi.ana, "stoksuz"],
+    ] as const) {
+      await oturum(x, sube);
+      gunluk.length = 0;
+      assert.deepEqual(await magazaAzKalanBell(x, gunlukluDb), [], x.name);
+      assert.deepEqual(ozetSorgusu(), [], `${x.name}: sorgu yok`);
+    }
+    for (const x of [kisi.personel, kisi.sinirli]) assert.deepEqual(await zilSatirlari(x), [], x.name);
+  });
+
+  test("zil, kafe: defterin uyarısı şube başına tek satır, yalnız yöneticide ve kapsamında; eşik yokken ve 0 iken satır yok", async () => {
+    const kafe = async (k: Kisi, sube?: string) => (await zilSatirlari(k, sube)).filter((r) => !r.id.startsWith("az-kalan-nairobi-"));
+    assert.deepEqual(await kafe(kisi.ana), [], "eşik yok");
+    await esikYaz("tuzla", malzeme.cekirdek, 0);
+    assert.deepEqual(await kafe(kisi.ana), [], "eşik 0");
+    await esikYaz("tuzla", malzeme.cekirdek, 6000);
+    const [r, ...baska] = await kafe(kisi.ana);
+    assert.equal(baska.length, 0, "Marina'nın eşiği yok");
+    assert.deepEqual([r.title, r.body, r.href, r.group], ["1 malzeme azaldı ya da bitti · Tuzla", "Örnek çekirdek. Dönemde henüz gün sonu yok.", "/panel/sayim/eldeki?sube=tuzla", "uyari"]);
+    assert.deepEqual((await kafe(kisi.sinirli)).map((x) => x.id), [r.id], "sınırlı yönetici kendi şubesininki");
+    assert.deepEqual(await kafe(kisi.ana, "marina"), []);
+    assert.deepEqual(await kafe(kisi.kafeMuduru), [], "müdüre gitmez");
+    // Sabah işi kaydı ilerletir; kimlik aynı kalır, yeni malzeme azalınca değişir
+    const { defterAzHaberiIsle } = await import("../src/server/data/defter-az-kalan");
+    await defterAzHaberiIsle(db);
+    assert.deepEqual((await kafe(kisi.ana)).map((x) => x.id), [r.id]);
+    const [kayit] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, azKalanKey("tuzla")));
+    assert.deepEqual((kayit.value as { azlar: number[] }).azlar, [malzeme.cekirdek]);
+    await esikYaz("tuzla", malzeme.sut, 6000);
+    const [iki] = await kafe(kisi.ana);
+    assert.notEqual(iki.id, r.id);
+    assert.match(iki.title, /^2 malzeme/);
+    await db.delete(s.stockThresholds);
+    await defterAzHaberiIsle(db);
+    assert.deepEqual(await kafe(kisi.ana), [], "eşikler kalktı");
+    await esikYaz("tuzla", malzeme.cekirdek, 6000);
+    assert.notEqual((await kafe(kisi.ana))[0].id, r.id, "düzelip yeniden azaldı: yeni haber");
+  });
 });

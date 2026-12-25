@@ -12,9 +12,10 @@
 import { BRANCH_PARAM } from "../branches";
 import type { Dil } from "../dil";
 import { katalog } from "../dil/katalog";
+import { ortakBicim } from "../dil/ortak-bicim";
 import type { SubeDili } from "../sube-tipi";
 import { magazaGunuMetinleri } from "./magaza-gunu";
-import { MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU } from "./magaza-ekranlari";
+import { MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU } from "./magaza-ekranlari";
 
 /** Bir mağazanın bekleyen belgeleri: sayısı, tekse kimliği ve en yeni belgenin sürümü (satırın kimliğine girer) */
 export interface MagazaBekleyenleri {
@@ -23,6 +24,8 @@ export interface MagazaBekleyenleri {
   dil: SubeDili;
   sayim: { sayi: number; id: number | null; surum: number };
   cikis: { sayi: number; id: number | null; surum: number };
+  /** Tamamlanmayı bekleyen depo transferi; yalnız İç depolar'ı açık mağazada */
+  transfer?: { sayi: number; id: number | null; surum: number };
 }
 
 /** Zilin satırı (src/server/actions/notifications.ts PanelNotification ile aynı şekil) */
@@ -42,6 +45,8 @@ export interface MagazaBildirimMetinleri {
   sayimGovde: string;
   /** Zilin çıkış satırının gövdesi (sayıya göre) */
   cikisGovde: (n: number) => string;
+  /** Zilin depo transferi satırının başlığı (gövdesi çıkışınki) */
+  transfer: (n: string, tek: boolean) => string;
   /** Telefon bildiriminin çıkış başlığı (tek belge) */
   cikisBaslik: string;
   /** Reddedilen gün sonunun müdüre satırı (gunSonuRetSatirlari) */
@@ -56,6 +61,7 @@ export const MAGAZA_BILDIRIM_METINLERI = katalog<MagazaBildirimMetinleri>("mağa
   tr: {
     sayimGovde: "Kasa farkı hesapladı; farkı inceleyip onaylayın.",
     cikisGovde: () => "Okutulan ürünleri denetleyip tamamlayın.",
+    transfer: (n) => `${n} depo transferi tamamlanmayı bekliyor`,
     cikisBaslik: "Stok çıkışı tamamlanmanızı bekliyor",
     gunSonuYazilamadi: "Kasanın gün sonu panele yazılamadı",
     gunSonuYazilamadiGovde: "Yöneticiye haber verin; satış sürer",
@@ -65,6 +71,7 @@ export const MAGAZA_BILDIRIM_METINLERI = katalog<MagazaBildirimMetinleri>("mağa
   en: {
     sayimGovde: "The till has worked out the differences; review and approve them.",
     cikisGovde: (n) => (n === 1 ? "Check the scanned items and complete it." : "Check the scanned items and complete them."),
+    transfer: (n, tek) => `${n} stock ${tek ? "transfer" : "transfers"} waiting to be completed`,
     cikisBaslik: "A stock removal is waiting for you to complete it",
     gunSonuYazilamadi: "The till’s end of day was not accepted by the panel",
     gunSonuYazilamadiGovde: "Tell the administrator; you can go on selling",
@@ -101,7 +108,8 @@ export function subeliYol(yol: string, subeId: string): string {
 }
 
 /**
- * Zilin satırları, mağazaların sırasıyla: her mağazada önce onay bekleyen sayım, sonra tamamlanmayı bekleyen stok çıkışı.
+ * Zilin satırları, mağazaların sırasıyla: her mağazada önce onay bekleyen sayım, sonra tamamlanmayı bekleyen stok çıkışı ve
+ * depo transferi.
  * Bekleyeni olmayan mağaza satır vermez. Başlıkta mağazanın adı (yönetici birden çok mağazayı görür). Tek belge varsa
  * satır doğrudan belgeye, birden çoksa listeye götürür. Kimlik mağazadan, sayıdan ve en yeni belgenin sürümünden: yeni belge
  * gelince (ya da sayım yeniden onaya düşünce) satır yeniden okunmamış olur, aynı durumda okunmuş kalır
@@ -131,6 +139,18 @@ export function magazaZilSatirlari(magazalar: readonly MagazaBekleyenleri[]): Ma
         timeLabel: "",
         unread: true,
         href: subeliYol(m.cikis.id ? `${MAGAZA_STOK_CIKISI_YOLU}/${m.cikis.id}` : MAGAZA_STOK_CIKISI_YOLU, m.subeId),
+        group: "onay",
+      });
+    const t = m.transfer;
+    if (t && t.sayi > 0)
+      out.push({
+        id: `${MAGAZA_ZIL_ONEKI}transfer-${m.subeId}-${t.sayi}-${t.surum}`,
+        kind: "warning",
+        title: `${b.transfer(ortakBicim(m.dil).num(t.sayi), t.sayi === 1)} · ${m.subeAdi}`,
+        body: b.cikisGovde(t.sayi),
+        timeLabel: "",
+        unread: true,
+        href: subeliYol(t.id ? `${MAGAZA_DEPO_TRANSFERI_YOLU}/${t.id}` : MAGAZA_DEPO_TRANSFERI_YOLU, m.subeId),
         group: "onay",
       });
   }
