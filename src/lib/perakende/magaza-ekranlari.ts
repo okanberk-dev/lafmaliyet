@@ -26,6 +26,8 @@ export const MAGAZA_URUN_BUL_YOLU = "/panel/magaza/urun-bul";
 export const MAGAZA_ICE_AKTAR_YOLU = "/panel/magaza/urunler/ice-aktar";
 /** Stok özeti (KP-24a; stok.onay): kasanın son bildirdiği kalan, tükenen ve eksiye düşen; para değeri yalnız yöneticide */
 export const MAGAZA_STOK_YOLU = "/panel/magaza/stok";
+/** Stok özeti'nin az kalan süzgeci (stokOzetiAdresi'nin adresi): Bugün'ün, zilin ve sabah e-postasının bağlantısı */
+export const MAGAZA_AZ_KALAN_YOLU = `${MAGAZA_STOK_YOLU}?durum=az`;
 /** İç depolar (stok.onay) ve depo transferi (stok.say): yalnız İç depolar özelliği açıkken (docs/MAGAZA-STOK.md › İç depolar) */
 export const MAGAZA_DEPOLAR_YOLU = "/panel/magaza/depolar";
 export const MAGAZA_DEPO_TRANSFERI_YOLU = "/panel/magaza/depo-transferi";

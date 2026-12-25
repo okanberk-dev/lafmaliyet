@@ -7,6 +7,7 @@ import { ANAHTAR_UYUMU_KEY } from "@/lib/asilpos/anahtar-uyumu";
 import { modposKasaKey } from "@/lib/asilpos/modpos-isaret";
 import { stateKeysOf } from "@/lib/asilpos/status";
 import { posYerelUrunlerKey } from "@/lib/asilpos/yerel-urunler";
+import { azKalanKey } from "@/lib/az-kalan-haberi";
 import { durumYedegeGirer } from "@/lib/backup/format";
 import { posMenuRaporKey } from "@/lib/menu/gecis-raporu";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
@@ -57,6 +58,8 @@ export function subeDurumAnahtarlari(id: string): string[] {
     posYerelUrunlerKey(id),
     kasaStokKey(id),
     kasaStokKimlikKey(id),
+    // Azalan ürün haberinin söylenmiş kimlikleri
+    azKalanKey(id),
     // Şube eklenirken sabitlenen fiyatların kaydı
     pinRecordKey(id),
     // Yabancı para birimli şubenin haftalık özetinin geçmişi
