@@ -7,9 +7,10 @@ Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse
 
 ## 0. Nasıl devam edilir
 
-### Güncel durum (24 Aralık 2026)
+### Güncel durum (25 Aralık 2026)
 
-**Ana dal 0.148.0'da** (24 Aralık; göç 0155'e kadar), açık PR yok. 22, 23 ve 24 Aralık'ta girenler: #586–#595 zinciri
+**Ana dal 0.161.0'da** (25 Aralık; göç 0157'ye kadar); açık tek PR #633 (aşağıda). 0.149.0'dan sonra girenler tablonun altındaki
+başlıklarda. 22, 23 ve 24 Aralık'ta girenler: #586–#595 zinciri
 (0.124.0, tablosu aşağıda) ve şunlar:
 
 | PR | Sürüm | Ne |
@@ -45,7 +46,7 @@ deneme kipinde bölümler boş kalır. Kasada "Bölüm sayımı" adının "Kateg
 
 **Sıradaki işler, sırasıyla (24 Aralık):**
 
-1. **`dil-ev-dili` (P7):** yapıldı, birleştirilmeyi bekliyor (0.150.0, aşağıda).
+1. ~~**`dil-ev-dili` (P7)**~~ birleşti (0.150.0, aşağıda).
 2. **Dilin kalan dalgaları:** indirilen dosyalar (W15); satışlar ve fiyatlar (W3); ürünler ve reçete, faturalar, ayarlar; konsolun
    sayfaları; dışarıdan Claude bağlantısının talimat ve araç metinleri (W13b); yöneticinin Yardım'ı.
 3. **Küçükler:** aşağıda `magaza-prova-panel`, `magaza-acilis-panel` ve `yonetici-sube-kapsami` başlıklarının altında numaralı.
@@ -89,7 +90,7 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Birleştirilmeyi bekliyor (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
+**Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
 mağazada ve dil seçmemiş yöneticide değişiklik yok. Dilini seçmiş kişi seçtiği dilde kalır; İngilizce mağazanın ekibindeyse Hesabım'daki varsayılan
 dil ve Reçete defteri'nin başlığı onda da değişir, English seçmiş herkeste bulunamayan adresin sekme adı ve bilgisayarda asistan düğmesinin adı İngilizce olur. Giriş sayfası davetten
@@ -163,17 +164,16 @@ metinleri ve seviyenin duyurulması #628'de; kasa tarafı kasa deposunda.
 Gerçek olan depo belgeleri `gecis` işleminde, canlı girilmişler gibi uygulama sırasıyla bölümlerine ayrılır; mesaj parça parça gelse
 de sonuç aynıdır. Araya başka gerçek belge girmiş depo ayrılmaz, işlem geçmişi söyler (`docs/MAGAZA-STOK.md` › Depo bölümleri, "Deneme bitince").
 
-**İncelemede (25 Aralık): denemenin devri duyurulur, metinler ve açılış işareti (`devir-metinleri-seviye-dort`, #628, 0.158.0, göç yok; #625 ve #626
-canlıya çıktıktan sonra birleşir).** Bağlantı yanıtı seviye 4 der: kasanın devri bilen sürümü denemedeki belgeleri gerçek stok yapar, eskisi önceki gibi
+**Birleşti (25 Aralık): denemenin devri duyurulur, metinler ve açılış işareti (`devir-metinleri-seviye-dort`, #628, 0.158.0, göç yok).** Bağlantı yanıtı seviye 4 der: kasanın devri bilen sürümü denemedeki belgeleri gerçek stok yapar, eskisi önceki gibi
 çalışır. Seviye 4'te onay ve belge notu "deneme bitince kalır" der, denemede uygulanan sayım açılışı kapatır; yönetici ilk gerçek tam sayımı açılış
-sayımı olarak işaretler. Duyuruyu geri almak tek satır, önceki dağıtıma Instant Rollback ile değil (`docs/MAGAZA-STOK.md` › Kasa uçları). Sırada kasa deposunda: kasanın seviye 4'ü konuşması ve
-sözleşme metninin orada eşitlenmesi.
+sayımı olarak işaretler. Duyuruyu geri almak tek satır, önceki dağıtıma Instant Rollback ile değil (`docs/MAGAZA-STOK.md` › Kasa uçları). Kasanın ana dalı da
+seviye 4'ü konuşur, sözleşme metni iki depoda aynı. Sırada kasa deposunda: panelde olup kasada eksik belgeyi geri getirme (okanberk-dev/lafpos#456, taslak).
 
-**İncelemede (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
+**Birleşti (24 Aralık): deneme sürerken stok ekranında uyarı (`deneme-bitirme-uyarisi`, #624, 0.152.1, göç yok).** Kasası denemede olan ve
 stoğu koruyan bitişi henüz bilmeyen mağazada Stok özeti ve sayım onayı denemeyi bitirmeden beklemeyi, denemede uygulanmış belge
 yeniden girilmemesini söyler. Onay değişmez. Kural `docs/MAGAZA-STOK.md` › Deneme sürerken uyarı. Seviye 4'ün cümlesi #628'de.
 
-**İncelemede (25 Aralık): depodaki malı bölümler arasında taşıma (`bolumler-arasi-tasima`, #627, 0.157.0, göç yok).** Sayım ya da
+**Birleşti (25 Aralık): depodaki malı bölümler arasında taşıma (`bolumler-arasi-tasima`, #627, 0.157.0, göç yok).** Sayım ya da
 belge açmadan, ürün okutarak ya da listeden seçerek bir bölümden ötekine; deponun toplamı ve kasa değişmez. Bölümsüz'ü eksiye düşen
 ürün aynı ekranda doğru bölümden düzeltilir. Kural `docs/MAGAZA-STOK.md` › Bölümler arası taşıma. Bıraktığı: taşımaların kendi
 listesi yok (işlem geçmişinde tek satır); ekrandaki arama ürünün kendi adında arar, eşanlamlı bilmez.
