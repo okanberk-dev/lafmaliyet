@@ -1084,7 +1084,6 @@ export function PnlGrid({
       </div>
 
       <MonthView
-        year={year}
         months={months}
         month={phoneMonth}
         onMonth={setPhoneMonth}

@@ -69,7 +69,6 @@ const ROW = "flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left";
 let carryScroll: { month: string; y: number } | null = null;
 
 export function MonthView({
-  year,
   months,
   month,
   onMonth,
@@ -92,7 +91,6 @@ export function MonthView({
 }: {
   /** Bakanın rolü: kaynak bağlantıları rolün açabildiği ekranlara (rowLink) */
   role?: Role;
-  year: number;
   months: string[];
   /** Seçili ay (bu yılın aylarından biri) */
   month: string;

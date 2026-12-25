@@ -50,7 +50,7 @@ before(async () => {
 
 const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as unknown as NonNullable<ComponentProps<typeof AppRouterContext.Provider>["value"]>;
 function ciz<P extends object>(dil: Dil, bilesen: FunctionComponent<P>, props: P): string {
-  const sayfa = createElement(DilSaglayici, { dil, children: createElement(bilesen, props) });
+  const sayfa = createElement(DilSaglayici, { dil } as ComponentProps<typeof DilSaglayici>, createElement(bilesen, props));
   const adres = createElement(PathnameContext.Provider, { value: "/panel/gelir-gider" }, createElement(SearchParamsContext.Provider, { value: new URLSearchParams() }, sayfa));
   return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, adres));
 }

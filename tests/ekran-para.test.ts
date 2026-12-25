@@ -397,6 +397,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
     // Asistanın önerisi (AS1-7): İçgörüler'deki öneri ve kartı yalnız ana para birimli görünümde; kart sözleşmenin Türk
     // lirası önizlemesiyle açılır (yabancı şube önerisiz döner)
     // Genel bakış'ın katalogları: Türkiye görünümünün uyarı ve fiyat kontrolü cümleleri (iki dilde birer satır)
+    // Gelir-gider: motorun satır ve hücre metinlerinin çevirisi Türkiye görünümünün tablosunda
     // Onaylar: reçete ve menü fiyatı bölümleri Türk lirası; Reçete defteri'nin kapalı olduğu şubede çizilmez
     [
       "src/app/panel/bugun/page.tsx",
