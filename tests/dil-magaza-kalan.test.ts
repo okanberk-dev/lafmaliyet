@@ -149,10 +149,38 @@ test("altın: açılışı düzeltilmiş günün WhatsApp, e-posta ve Türkçe e
       dokum[`${birim} ${dil} whatsapp`] = whatsappText(rapor(birim), meta, { dil });
       dokum[`${birim} ${dil} kör whatsapp`] = whatsappText(rapor(birim), meta, { blind: true, dil });
       dokum[`${birim} ${dil} e-posta`] = cashEmailSections(rapor(birim), meta, dil);
-      dokum[`${birim} ${dil} gün ayrıntısı`] = asilposDayDetail(gunu(birim) as never, ortakBicim(dil).paraBicimi(birim), dil);
+      dokum[`${birim} ${dil} gün ayrıntısı`] = asilposDayDetail(gunu(birim) as never, ortakBicim(dil).paraBicimi(birim), dil, "gonderi");
     }
   }
   altin("dil-magaza/acilis-duzeltmesi", dokum);
+});
+
+const nbsp = (s: string) => s.replaceAll(" ₺", "\u00a0₺").replaceAll(" KES", "\u00a0KES");
+const duzeltmeSatiri = (metin: string, dil: Dil, beklenen?: number) =>
+  asilposDayDetail({ z: { zTotal: 1, ...(beklenen === undefined ? {} : { expectedOpening: beklenen }), openingCorrection: metin } } as never, ortakBicim(dil).paraBicimi("KES"), dil)
+    .sections.flatMap((b) => b.rows)
+    .find(([ad]) => ad === (dil === "en" ? "Opening correction" : "Açılış düzeltmesi"))?.[1];
+
+/** Kasanın yazmadığı ya da çözülemeyen cümleler: kayıttaki gibi, yarım çevrilmez */
+const TANINMAYAN = [
+  "Açılış sonradan değişti",
+  "Açılış KES\u00a01,500 yazılmıştı",
+  "Açılış ₺1.500,00 yazılmıştı, KES\u00a0150 olarak düzeltildi",
+  "Açılış ₺1,500.00 yazılmıştı, ₺150,00 olarak düzeltildi",
+  "Açılış ₺1500 yazılmıştı, ₺150,00 olarak düzeltildi",
+  "Açılış KES\u00a01.500 yazılmıştı, KES\u00a0150 olarak düzeltildi",
+  "Açılış KES\u00a01,500.50 yazılmıştı, KES\u00a0150 olarak düzeltildi",
+  "Açılış KES\u00a01,500 yazılmıştı, KES\u00a0150 olarak düzeltildi (vardiya)",
+  "Açılış XYZ\u00a01,500 yazılmıştı, XYZ\u00a0150 olarak düzeltildi",
+];
+
+test("kasanın açılış düzeltmesi gün ayrıntısında okuyanın dilinde, tutarlar şubenin biçiminde; tanınmayan söz kayıttaki gibi", () => {
+  for (const beklenen of [undefined, 1_199]) {
+    assert.equal(duzeltmeSatiri(DUZELTME.TRY, "en", beklenen), nbsp("The opening was entered as 1,500 ₺ and corrected to 150.50 ₺"));
+    assert.equal(duzeltmeSatiri(DUZELTME.KES, "en", beklenen), nbsp("The opening was entered as 1,500 KES and corrected to 150 KES"));
+    for (const metin of [...Object.values(DUZELTME), ...TANINMAYAN]) assert.equal(duzeltmeSatiri(metin, "tr", beklenen), metin);
+    for (const metin of TANINMAYAN) assert.equal(duzeltmeSatiri(metin, "en", beklenen), metin);
+  }
 });
 
 // ---------------------------------------------------------------- P1-01: yükleme iskeletinin adı
