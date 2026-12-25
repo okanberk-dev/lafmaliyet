@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.163.0 (25 Aralık 2026)
+## 0.163.0 (26 Aralık 2026)
 
 - Mağazada kapanmış bir belgeye telefondan sonradan gelen okutmalar ve adet düzeltmeleri artık kaybolmaz: yetkili belgenin sayfasında cihazı, ürünü, barkodu ve adedi görür, belge listesinde "Yazılmayan okutma var" yazar, ne yapılacağı da orada yazar. Belgenin kendisi değişmez. Kasadan bir seferde 100'den çok okutma geldiyse kart kasanın Denetim kaydına bakılmasını söyler.
 - Kasadan geç gelen eski bir stok bilgisi, daha yeni stok rakamının üstüne yazılmaz.
