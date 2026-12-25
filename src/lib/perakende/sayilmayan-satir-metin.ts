@@ -21,7 +21,7 @@ export const sayilmayanSatirMetni = katalog("sayılmayan ürünün satırı", {
   tr: {
     /** `burada`: ürün başka yerin sayımında da okutulmuş; stok bu yerin stoğudur */
     eksi: {
-      simdi: (burada: boolean) => (burada ? "Burada sayılmadan satıldığı için buradaki stok sıfırın altında görünüyor. Burada sayınca düzelir." : "Sayılmadan satıldığı için stok sıfırın altında görünüyor. Sayınca düzelir."),
+      simdi: (burada: boolean): string => (burada ? "Burada sayılmadan satıldığı için buradaki stok sıfırın altında görünüyor. Burada sayınca düzelir." : "Sayılmadan satıldığı için stok sıfırın altında görünüyor. Sayınca düzelir."),
       deneme: "Eksi, deneme döneminden kaldı.",
       duzeldi: "Bu sayımda stok sıfırın altındaydı.",
       stok: (n: number, burada: boolean) => `${burada ? "Buradaki stok şu an" : "Şu anki stok"}: ${stokYaz(n, "tr")}`,
