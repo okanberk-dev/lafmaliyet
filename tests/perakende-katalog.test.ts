@@ -365,6 +365,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağaza stok belgesi (KP-46a): okutmayı ürünle eşleyen veri katmanı ve onun sunucu eylemleri
     // (tests/stok-belgesi.test.ts kendi sızıntı kapısıyla denetler)
     "src/server/perakende/stok-belgesi.ts",
+    // Sayılmayan ürünün satırı ve unutulan okutma: ürünün adını, niteliğini ve barkodunu okur (docs/MAGAZA-STOK.md § 11)
+    "src/server/perakende/sayilmayan-satir.ts",
     "src/server/actions/stok-belgesi.ts",
     // Mağazanın iç depoları: stok belgesinin kapısını ve işlem geçmişini kullanır; ürün ve katalog okumaz (yalnız depo adı,
     // kodu ve özetin depo dağılımının sayısı); Depolar sayfası ve eylemleri yalnız bu veri katmanını çağırır

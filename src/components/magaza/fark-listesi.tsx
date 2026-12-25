@@ -5,13 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { skuGosterimi } from "@/lib/perakende/katalog";
-import { satirdakiFark } from "@/lib/perakende/sayilmayan-satir";
+import { satirdakiFark, type SatirNotu } from "@/lib/perakende/sayilmayan-satir";
 import { FARK_SUZGECLERI, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
 import { degerYaz, onayMetinleri, sayiYaz, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import type { FarkListesi as FarkListesiVerisi, FarkSatiri } from "@/server/perakende/stok-belgesi";
-import type { SatirNotu } from "@/server/perakende/sayilmayan-satir";
 
 import { SayilmayanNotu } from "./sayilmayan-notu";
 import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";

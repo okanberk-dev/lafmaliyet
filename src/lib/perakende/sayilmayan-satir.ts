@@ -82,3 +82,51 @@ export function baskaSayimlar(okutmalar: readonly { belgeId: number; durum: Belg
   }
   return out;
 }
+
+/** Sayılmayan satırın açıklaması */
+export interface SatirNotu {
+  eksi: EksiNotu | null;
+  /** Ürünün okutulduğu başka sayımlar */
+  baska: BaskaSayim[];
+}
+
+// ---------------------------------------------------------------- İptal penceresi
+
+/** Sayımda okutulanlar: ürün, adet (yalnız ürünlerin) ve ürünü olmayan kod sayısı; geri alınanlar girmez */
+export interface OkutmaOzeti {
+  urun: number;
+  adet: number;
+  bilinmeyen: number;
+}
+
+// ---------------------------------------------------------------- Unutulan okutma
+
+/** Yalnız iptal edilen (ya da geri çekilen) sayımda okutulup sonra hiç sayılmayan ürünler */
+export interface UnutulanOkutma {
+  urun: number;
+  adet: number;
+  /** Aynı durumdaki, ürünü olmayan kod sayısı */
+  bilinmeyen: number;
+  /** Ada göre, en çok `UNUTULAN_SATIR_EN_COK` ürün */
+  satirlar: { urunId: number; ad: string; nitelik: string; barkod: string | null; adet: number }[];
+  /** Okutuldukları sayımlar, yenisi önce */
+  kaynaklar: { id: number; geriCekildi: boolean }[];
+}
+
+/** Listede en çok bu kadar ürün yazılır; kalanı sayısıyla */
+export const UNUTULAN_SATIR_EN_COK = 200;
+
+/**
+ * Unutulan okutma aranırken bakılacak sayımlar (`sayimlar`: yerin son sayımları, yenisi önce). `kaynak`: okutmaları stoğa girmeyen
+ * sayımlar; iptal edilen ya da geri çekilen sayımın kendi sayfasında yalnız o, incelemedeki tam sayımda ondan önce kapananların
+ * hepsi. `sayan`: kaynaklardan sonra açılıp kapanmamış ya da uygulanmış sayımlar; ürün bunlardan birinde okutulduysa unutulmamıştır.
+ * Öbür belgelerde ve pencerenin dışında kalan sayımda null
+ */
+export function unutulanAramasi(belge: { id: number; durum: BelgeDurumu; tam: boolean }, sayimlar: readonly { id: number; durum: BelgeDurumu }[]): { kaynak: number[]; sayan: number[] } | null {
+  const kendi = stogaGirmedi(belge.durum);
+  if (!kendi && !(belge.durum === "incelemede" && belge.tam)) return null;
+  const kaynak = sayimlar.filter((x) => stogaGirmedi(x.durum) && (kendi ? x.id === belge.id : x.id < belge.id)).map((x) => x.id);
+  if (!kaynak.length) return null;
+  const ilk = Math.min(...kaynak);
+  return { kaynak, sayan: sayimlar.filter((x) => !stogaGirmedi(x.durum) && x.id > ilk).map((x) => x.id) };
+}

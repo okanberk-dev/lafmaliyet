@@ -14,7 +14,7 @@ import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { stokBelgesiniGeriCek, stokBelgesiniIptalEt, stokIptalOzeti, stokSaymayaDevam } from "@/server/actions/stok-belgesi";
-import type { OkutmaOzeti } from "@/server/perakende/sayilmayan-satir";
+import type { OkutmaOzeti } from "@/lib/perakende/sayilmayan-satir";
 
 import { IptalOkutmaUyarisi } from "./iptal-okutma-uyarisi";
 import { genelMetin, Uyari } from "./sayim-bitir";

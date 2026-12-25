@@ -1,6 +1,6 @@
 import { sayilmayanSatirMetni } from "@/lib/perakende/sayilmayan-satir-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
-import type { OkutmaOzeti } from "@/server/perakende/sayilmayan-satir";
+import type { OkutmaOzeti } from "@/lib/perakende/sayilmayan-satir";
 
 import { Uyari } from "./sayim-bitir";
 

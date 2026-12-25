@@ -2,8 +2,9 @@ import "server-only";
 
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
+import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { depoBakiyeleriOku, yerBakiyeleri } from "@/lib/perakende/ic-depo";
-import { baskaSayimlar, eksiNotu, SAYIM_PENCERESI, type BaskaSayim, type EksiNotu } from "@/lib/perakende/sayilmayan-satir";
+import { baskaSayimlar, eksiNotu, SAYIM_PENCERESI, UNUTULAN_SATIR_EN_COK, unutulanAramasi, type BaskaSayim, type OkutmaOzeti, type SatirNotu, type UnutulanOkutma } from "@/lib/perakende/sayilmayan-satir";
 import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -23,13 +24,6 @@ async function sayimOku(db: DB, kisi: StokKisisi, belgeId: unknown, subeId?: str
   const { belge } = await belgeKapisi(db, kisi, belgeId, false);
   if (belge.tur !== "sayim" || (subeId !== undefined && belge.branchId !== subeId)) throw new UserError(BELGE_YOK);
   return belge;
-}
-
-/** Sayılmayan satırın açıklaması */
-export interface SatirNotu {
-  eksi: EksiNotu | null;
-  /** Ürünün okutulduğu başka sayımlar */
-  baska: BaskaSayim[];
 }
 
 type Belge = typeof s.magazaStokBelgeleri.$inferSelect;
@@ -104,13 +98,6 @@ export async function sayilmayanNotlari(kisi: StokKisisi, belgeId: unknown, sube
 
 // ---------------------------------------------------------------- İptal penceresi
 
-/** Sayımda okutulanlar: ürün, adet (yalnız ürünlerin) ve ürünü olmayan kod sayısı; geri alınanlar girmez */
-export interface OkutmaOzeti {
-  urun: number;
-  adet: number;
-  bilinmeyen: number;
-}
-
 export async function iptalOzeti(kisi: StokKisisi, belgeId: unknown, db: DB = getDb()): Promise<OkutmaOzeti> {
   const b = await sayimOku(db, kisi, belgeId);
   const o = s.magazaStokOkutmalari;
@@ -124,4 +111,52 @@ export async function iptalOzeti(kisi: StokKisisi, belgeId: unknown, db: DB = ge
     })
     .from(net);
   return r;
+}
+
+// ---------------------------------------------------------------- Unutulan okutma
+
+const pgSayilar = (l: readonly number[]) => `{${l.join(",")}}`;
+
+/**
+ * Belgenin sayfasında yazılacak unutulan okutmalar (hangi sayımlara bakılacağı `unutulanAramasi`'nda); yoksa null. Ürün birkaç
+ * iptal edilen sayımda okutulduysa bir kez, son okutulduğu sayımdaki adediyle. Yalnız bilgi: onayı durdurmaz, hiçbir şey yazmaz
+ */
+export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<UnutulanOkutma | null> {
+  const b = await sayimOku(db, kisi, belgeId, subeId);
+  const sayimlar = await yerinSayimlari(db, b);
+  const arama = unutulanAramasi({ id: b.id, durum: b.durum as BelgeDurumu, tam: b.kapsam === "tam" }, sayimlar);
+  if (!arama) return null;
+  const belgeler = [...arama.kaynak, ...arama.sayan];
+  const taninan = [...(await sonradanTaninan(db, b.branchId, belgeler))].map(([kod, urun_id]) => ({ kod, urun_id }));
+  const o = s.magazaStokOkutmalari;
+  const u = s.perakendeUrunler;
+  const rows = (await db.execute(sql`
+    with taninan as (select kod, urun_id from jsonb_to_recordset(${JSON.stringify(taninan)}::text::jsonb) as t(kod text, urun_id int)),
+    net as materialized (
+      select ${o.belgeId} as belge_id, coalesce(${o.urunId}, t.urun_id) as urun_id,
+             coalesce(coalesce(${o.urunId}, t.urun_id)::text, 'kod:' || ${okutmaKodu}) as anahtar, sum(${o.adet})::int as adet
+      from ${o} left join taninan t on ${o.urunId} is null and t.kod = ${okutmaKodu}
+      where ${o.belgeId} = any(${pgSayilar(belgeler)}::int[])
+      group by 1, 2, 3 having sum(${o.adet}) > 0
+    ),
+    unutulan as (
+      select distinct on (n.anahtar) n.belge_id, n.urun_id, n.adet from net n
+      where n.belge_id = any(${pgSayilar(arama.kaynak)}::int[])
+        and not exists (select 1 from net y where y.anahtar = n.anahtar and y.belge_id > n.belge_id and y.belge_id = any(${pgSayilar(arama.sayan)}::int[]))
+      order by n.anahtar, n.belge_id desc
+    )
+    select x.belge_id as "belgeId", x.urun_id as "urunId", x.adet as "adet", ${u.ad} as "ad", ${u.barkod} as "barkod", ${u.nitelikler} as "nitelikler"
+    from unutulan x left join ${u} on ${u.id} = x.urun_id
+    order by ${u.ad}, x.urun_id
+  `)) as unknown as { belgeId: number; urunId: number | null; adet: number; ad: string; barkod: string | null; nitelikler: UrunNiteligi[] }[];
+  if (!rows.length) return null;
+  const urunler = rows.filter((r) => r.urunId !== null);
+  const kaynaklar = new Set(rows.map((r) => r.belgeId));
+  return {
+    urun: urunler.length,
+    adet: urunler.reduce((n, r) => n + r.adet, 0),
+    bilinmeyen: rows.length - urunler.length,
+    satirlar: urunler.slice(0, UNUTULAN_SATIR_EN_COK).map((r) => ({ urunId: r.urunId!, ad: r.ad, nitelik: niteliklerOzeti(r.nitelikler), barkod: r.barkod, adet: r.adet })),
+    kaynaklar: sayimlar.filter((x) => kaynaklar.has(x.id)).map((x) => ({ id: x.id, geriCekildi: x.durum === "geri_cekildi" })),
+  };
 }

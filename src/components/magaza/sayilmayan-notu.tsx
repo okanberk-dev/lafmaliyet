@@ -5,7 +5,7 @@ import type { EksiNotu } from "@/lib/perakende/sayilmayan-satir";
 import { sayilmayanSatirMetni } from "@/lib/perakende/sayilmayan-satir-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
-import type { SatirNotu } from "@/server/perakende/sayilmayan-satir";
+import type { SatirNotu } from "@/lib/perakende/sayilmayan-satir";
 
 /** Fark listesinde sayılmayan ürünün açıklaması (docs/MAGAZA-STOK.md › Sayılmayan ürünün satırı); söylenecek bir şey yoksa çizilmez */
 export function SayilmayanNotu({ not, dil }: { not: SatirNotu | undefined; dil: SubeDili }) {

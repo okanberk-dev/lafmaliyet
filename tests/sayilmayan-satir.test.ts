@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { baskaSayimlar, eksiNotu, satirdakiFark } from "../src/lib/perakende/sayilmayan-satir";
+import { baskaSayimlar, eksiNotu, satirdakiFark, unutulanAramasi } from "../src/lib/perakende/sayilmayan-satir";
 import { sayilmayanSatirMetni } from "../src/lib/perakende/sayilmayan-satir-metin";
 import type { FarkListesi as Liste, FarkSatiri } from "../src/server/perakende/stok-belgesi";
 
@@ -22,6 +22,7 @@ stub("server-only", {});
 stub("../src/server/actions/stok-belgesi", {});
 const { FarkListesi } = require("../src/components/magaza/fark-listesi") as typeof import("../src/components/magaza/fark-listesi");
 const { IptalOkutmaUyarisi } = require("../src/components/magaza/iptal-okutma-uyarisi") as typeof import("../src/components/magaza/iptal-okutma-uyarisi");
+const { UnutulanOkutmalar } = require("../src/components/magaza/unutulan-okutmalar") as typeof import("../src/components/magaza/unutulan-okutmalar");
 
 const YOL = "/panel/magaza/sayim/7";
 const satir = (ek: Partial<FarkSatiri> = {}): FarkSatiri => ({
@@ -116,4 +117,29 @@ test("okutması olan sayımın iptali: kaç ürün ve adet okutulduğu, stoğa g
   assert.equal(yaz("tr", { urun: 0, adet: 0, bilinmeyen: 1 }), "Bu sayımda 1 bilinmeyen barkod okutuldu.");
   assert.equal(yaz("en", { urun: 0, adet: 0, bilinmeyen: 1 }), "1 unknown barcode was scanned in this count.");
   for (const o of [null, { urun: 0, adet: 0, bilinmeyen: 0 }]) for (const dil of ["tr", "en"] as const) assert.equal(yaz(dil, o), "");
+});
+
+test("unutulan okutma: hangi sayımlara bakılır", () => {
+  const sayimlar = [
+    { id: 9, durum: "incelemede" as const }, { id: 8, durum: "iptal" as const }, { id: 7, durum: "uygulandi" as const },
+    { id: 6, durum: "geri_cekildi" as const }, { id: 5, durum: "uygulandi" as const },
+  ];
+  const bak = (id: number, durum: Parameters<typeof unutulanAramasi>[0]["durum"], tam = true) => unutulanAramasi({ id, durum, tam }, sayimlar);
+  assert.deepEqual(bak(9, "incelemede"), { kaynak: [8, 6], sayan: [9, 7] }, "kaynaktan eski sayım ürünü saymış olmaz");
+  assert.deepEqual(bak(8, "iptal"), { kaynak: [8], sayan: [9] });
+  assert.deepEqual(bak(6, "geri_cekildi", false), { kaynak: [6], sayan: [9, 7] }, "kapanan kategori sayımının da kendi sayfası");
+  assert.equal(bak(9, "incelemede", false), null, "kategori sayımının onayı");
+  for (const d of ["sayiliyor", "kasada", "onaylandi", "uygulandi"] as const) assert.equal(bak(9, d), null, d);
+  assert.equal(bak(3, "iptal"), null, "pencerenin dışındaki sayım");
+});
+
+test("unutulan okutma, çizim: liste kapalı gelir, açma satırı ve bağlantı en az 44 piksel; 200'den fazlası sayısıyla", () => {
+  const veri = { urun: 230, adet: 1500, bilinmeyen: 0, satirlar: [{ urunId: 4, ad: "Plate", nitelik: "Blue", barkod: "8680000000020", adet: 4 }], kaynaklar: [{ id: 2, geriCekildi: false }] };
+  const html = renderToStaticMarkup(createElement(UnutulanOkutmalar, { veri, dil: "en" }));
+  assert.match(html, /<details><summary class="[^"]*min-h-11/);
+  assert.match(html, /<a class="[^"]*min-h-11[^"]*"[^>]*>Count #2</);
+  assert.match(html, /Plate<\/span><span[^>]*>Blue · 8680000000020</);
+  assert.match(html, /230 products \(1,500 pcs\)/);
+  assert.match(html, /and 229 more products/);
+  for (const dil of ["tr", "en"] as const) assert.doesNotMatch(renderToStaticMarkup(createElement(UnutulanOkutmalar, { veri, dil })), /Sıfırla|Set to zero|Değiştirme|Keep/);
 });

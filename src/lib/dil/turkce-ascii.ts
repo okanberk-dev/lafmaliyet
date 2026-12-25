@@ -59,9 +59,9 @@ doldurma doldurulacak doldurulamaz doldurulan dolduruldu doldurulmaya doldurulur
 doluluktan dolunca dondu dondurma dosya dosyada dosyadaki dosyadan dosyalar dosyaya dosyayla duraklat duran
 durdu durdur durdurana durdurmak durduruldu durdurulsun durdurulup durdurun durdurup durdurur durum duruma
 durumda durumdaysa durumu durumuna durumunda durumunu durumuyla durur dururken duruyor duruyorsa duvar
-duyurular duyurur ebat ebatlar edebilir edecek edelim eden edenler eder edersiniz edildi edildiniz edilebilecek
-edilebilir edilecek edilemedi edilemez edilen edileni edilenleri edilince edilip edilir ediliyor edilmedi
-edilmeli edilmesi edilmez edilsin edin edip ediyor ek eki ekibinize ekim ekin ekip ekipman ekle ekledi
+duyurular duyurur ebat ebatlar edebilir edecek edelim eden edenler eder ederseniz edersiniz edildi edildiniz
+edilebilecek edilebilir edilecek edilemedi edilemez edilen edileni edilenleri edilince edilip edilir ediliyor
+edilmedi edilmeli edilmesi edilmez edilsin edin edip ediyor ek eki ekibinize ekim ekin ekip ekipman ekle ekledi
 eklediyseniz ekleme eklemediniz eklemek eklemeler eklemesini eklemeyin eklemezseniz eklendi eklenebilir
 eklenecek eklenemedi eklenemez eklenemiyor eklenen eklenene eklenenler eklenince eklenir ekleniyor eklenmeden
 eklenmedi eklenmez eklensin ekler ekleri eklerseniz eklersiniz ekleyebilirsiniz ekleyemezsiniz ekleyen ekleyin
@@ -162,37 +162,37 @@ nitelik nitelikler nitelikte nokta normalde nosuyla nota notlar notlardan notlu 
 numune numuneyi nun oca oda odadaki odaya okan oku okuma okumayla okunamayan okunamazsa okunan okundu
 okunmuyorsa okununca okunur okunurdur okunurken okunuyor okur okut okutabilir okutan okutanlara okutarak okutma
 okutmada okutmadaki okutmak okutmalar okutmaya okuttu okutulacak okutulamayan okutulan okutulanlar
-okutulanlarla okutulduysa okutulmayan okutulmaz okutulunca okutuluyor okutun okuturken okutuyor okuyabilir
-okuyabiliyor okuyamaz okuyan okuyor okuyucu okuyucusu okuyucusuyla okuyucuyla okuyun okuyup olabilecek olabilir
-olabilirsiniz olacak olamaz olan olanlar olanlara olarak olay olaylar oldu olduysa olmadan olmayabilir olmayan
-olmayanlar olmaz olsa olsun olun olunan olunca olup olur olursa ona onay onaya onayda onaydan onayla onaylama
-onaylamadan onaylamak onaylanamaz onaylanan onaylanana onaylanmaz onaylar onaylarken onaylarsa onaylayabilir
-onaylayacak onaylayamaz onaylayan oncesi ondan onlar onlara onlarda onu onun onunkinin onunla operasyon orada
-oradaki oradan oralarda oran orana oranda orandaki orandan oranla oranlanmaz oranlar oranlara oranlarla oraya
-orijinal ort orta ortada ortak ortalama ortalamalar ortalamaya ortalamayla ortam ortamda ortanca otomatik
-oturum oturuma oturumda oturumlar oturumlardan oturumluk oturumu oturumun oturumunuz ozeti paket paketin
-paketinin pakette paleti panelde paneldeki panelden panele paneli panelin panelinde panelindeki panelinden
-paneline panelini panelinin panelinize panelinizi panelinki paneliyle panelle panellerde panoya para parametre
-parasut paraya parayla parlama parola parolada parolalar parolayla parti partiden partiler partilerle
-partisinden pasif pasife pasta patron patrona patronun paya payla paz pazar pazara pazartesi pazartesiden
-pencere pencerede penceredeki penceresi penceresinde penceresinden penceresine penceresinin pencereyi
-pencereyle perakende personel personelden personele personeli personelin pik pingi plana planda plandaki
-plandakiyle plandan planla planlanan platformda platformdaki platformlara platformlardan platformu platformun
-pompa porsiyon posta postada postadaki postalar postaya postayla pozitif prim prime primi primleri prizdeyken
-profil profilde profili profilinde profilini programdan programlara projede projedeki projenin projesi
-projesinde projeye puan puandan pzt raf rafa rafta raftaki rakam rakama rakamdan rakamla rakamlar rakamlardan
-rakamlarla rapor rapora raporda rapordaki rapordan raporla raporlar raporlarda raporlu raporsuz raporu
-raporudur raporun raporuna raporunda raporundaki raporundakinden raporundan raporunkinden raporunu raporunun
-raporuyla reddeder reddedildi reddedilen reddedilsin reddedin reddedip reddediyor reddet reddetti reddi rehberi
-reklam rengi renginizi renk renkler renkleri renkli resmi restoran ret retleri reyon rezerv rezervasyon
-rezervasyona rezervasyonda rezervasyondan rezervasyonlar rezervasyonlu rezervasyonsuz rezervasyonu
-rezervasyonun rezervasyonunu rezervasyonunun rezerve riskli rol rolde roldeki rolden rolle roller rollere rozet
-rozetiyle rulo sa saat saate saati saatin saatinde saatinden saatine saatini saatiyle saatler saatlere saatleri
-saatlerin saatlerindeki saatlerine saatli saatlik saatsiz saatte saattekidir saatten saattir sabah sabahki
-sabit sabitken sabitle sabitleme sabitlemesi sabitlemeyi sabitlendi sabitlenir sabitlensin sabitler sahibe
-sahibi sahibin sahibine sahibiyle sahip sahipken sahiplenir sahiplikten sahipsiz sahiptir sakin saklama
-saklamaz saklanan saklanandan saklanmadan saklanmaz saklar sal saniye saniyede sapma sapmada sapmaya satan
-satanlar satir satirlar satmak satmaz sayabilirsiniz sayan sayana sayanlar sayar sayfa sayfada sayfadaki
+okutulanlarla okutuldu okutulduysa okutulmayan okutulmaz okutulunca okutuluyor okutun okuturken okutuyor
+okuyabilir okuyabiliyor okuyamaz okuyan okuyor okuyucu okuyucusu okuyucusuyla okuyucuyla okuyun okuyup
+olabilecek olabilir olabilirsiniz olacak olamaz olan olanlar olanlara olarak olay olaylar oldu olduysa olmadan
+olmayabilir olmayan olmayanlar olmaz olsa olsun olun olunan olunca olup olur olursa ona onay onaya onayda
+onaydan onayla onaylama onaylamadan onaylamak onaylanamaz onaylanan onaylanana onaylanmaz onaylar onaylarken
+onaylarsa onaylayabilir onaylayacak onaylayamaz onaylayan oncesi ondan onlar onlara onlarda onu onun onunkinin
+onunla operasyon orada oradaki oradan oralarda oran orana oranda orandaki orandan oranla oranlanmaz oranlar
+oranlara oranlarla oraya orijinal ort orta ortada ortak ortalama ortalamalar ortalamaya ortalamayla ortam
+ortamda ortanca otomatik oturum oturuma oturumda oturumlar oturumlardan oturumluk oturumu oturumun oturumunuz
+ozeti paket paketin paketinin pakette paleti panelde paneldeki panelden panele paneli panelin panelinde
+panelindeki panelinden paneline panelini panelinin panelinize panelinizi panelinki paneliyle panelle panellerde
+panoya para parametre parasut paraya parayla parlama parola parolada parolalar parolayla parti partiden
+partiler partilerle partisinden pasif pasife pasta patron patrona patronun paya payla paz pazar pazara
+pazartesi pazartesiden pencere pencerede penceredeki penceresi penceresinde penceresinden penceresine
+penceresinin pencereyi pencereyle perakende personel personelden personele personeli personelin pik pingi plana
+planda plandaki plandakiyle plandan planla planlanan platformda platformdaki platformlara platformlardan
+platformu platformun pompa porsiyon posta postada postadaki postalar postaya postayla pozitif prim prime primi
+primleri prizdeyken profil profilde profili profilinde profilini programdan programlara projede projedeki
+projenin projesi projesinde projeye puan puandan pzt raf rafa rafta raftaki rakam rakama rakamdan rakamla
+rakamlar rakamlardan rakamlarla rapor rapora raporda rapordaki rapordan raporla raporlar raporlarda raporlu
+raporsuz raporu raporudur raporun raporuna raporunda raporundaki raporundakinden raporundan raporunkinden
+raporunu raporunun raporuyla reddeder reddedildi reddedilen reddedilsin reddedin reddedip reddediyor reddet
+reddetti reddi rehberi reklam rengi renginizi renk renkler renkleri renkli resmi restoran ret retleri reyon
+rezerv rezervasyon rezervasyona rezervasyonda rezervasyondan rezervasyonlar rezervasyonlu rezervasyonsuz
+rezervasyonu rezervasyonun rezervasyonunu rezervasyonunun rezerve riskli rol rolde roldeki rolden rolle roller
+rollere rozet rozetiyle rulo sa saat saate saati saatin saatinde saatinden saatine saatini saatiyle saatler
+saatlere saatleri saatlerin saatlerindeki saatlerine saatli saatlik saatsiz saatte saattekidir saatten saattir
+sabah sabahki sabit sabitken sabitle sabitleme sabitlemesi sabitlemeyi sabitlendi sabitlenir sabitlensin
+sabitler sahibe sahibi sahibin sahibine sahibiyle sahip sahipken sahiplenir sahiplikten sahipsiz sahiptir sakin
+saklama saklamaz saklanan saklanandan saklanmadan saklanmaz saklar sal saniye saniyede sapma sapmada sapmaya
+satan satanlar satir satirlar satmak satmaz sayabilirsiniz sayan sayana sayanlar sayar sayfa sayfada sayfadaki
 sayfadakileri sayfadan sayfalama sayfalar sayfaya sayi sayilan sayma saymak saymamak saymaya saymaz sefer
 seferde seferlik seferlikti sekme sekmede sekmeleri sekmesinde sekmesiyle sekmeyi senaryo senaryoda senaryodaki
 senet senkron sepet sepeti sepetler serbest seri seriden serileri servis servise servisi servisin servisine
