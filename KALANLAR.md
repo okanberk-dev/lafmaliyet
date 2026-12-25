@@ -106,6 +106,8 @@ dilde ayrı yazılır ve saklanır ([docs/DIL.md](docs/DIL.md) › Ay sonu tahmi
 1. **W11b:** Raporlar, Analiz, Tutarlılık ve Gelir-gider'in kalanı (tablo, notlar, elle yazılan satırlar) Türkçe.
 2. Öteki dalgalar yukarıdaki sırada: ürünler ve reçete, satışlar, giderler, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
+- **Yapılıyor (`panel-kucukler`): yedi küçük görünür kusur** (tahmin ayrıntısının soluk bağlantısı, telefonda binen gün başlığı, eğitimde uygulanan sayımın adı, geçiş gününün kafe metni, üç küçük).
+
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
 görende metinler, kartlar ve ses aynı. Kalanlar:
