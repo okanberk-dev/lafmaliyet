@@ -12,6 +12,7 @@
  * 6. Müdür stok çıkışında bölüm seçmeden okutur: Tamamla penceresi "Which section did you take it from?" sorar, yanıtlanmadan
  *    tamamlanmaz ("I don't know" da yanıttır), seçilen bölüm yazılır. Kapanan belgeye gelen okutmayı yetkili belgede görür; kaynakta
  *    bilinenden fazlası aktarılırken personelin uyarısında sayı yoktur (ikisi de 320 px).
+ *    Bölüm yanıtının yanıtı zayıf ağda kaybolursa soru yeniden okunur, yanıtlanmış ürün Tamamla'yı kapalı tutmaz (320 px).
  * 7. Depo sayımı: personel tek bölümde sayar; ekranda uyarı, bitişte okutulmayan bölümün yalnız adı. Kasanın farkından sonra müdür
  *    sıfırlanacak bölümü adediyle görür, kutuyu işaretlemeden onaylayamaz; uygulanınca dağılım sayılandır.
  * 8. Türkçe mağazada (320 px) aynı ekranlar Türkçe; bölümü olmayan depoda okutma ekranında ve kamerada bölüm düğmesi yok.
@@ -88,7 +89,7 @@ interface Sayfa {
   screenshot(o: Record<string, unknown>): Promise<unknown>;
   addInitScript(betik: string): Promise<void>;
   on(olay: "pageerror", f: (e: Error) => void): void;
-  route(url: string, f: (r: { request(): { method(): string }; continue(): Promise<void> }) => Promise<void>): Promise<void>;
+  route(url: string, f: (r: { request(): { method(): string; postData(): string | null }; continue(): Promise<void>; fetch(): Promise<unknown>; abort(): Promise<void> }) => Promise<void>): Promise<void>;
   unroute(url: string): Promise<void>;
   setViewportSize(v: { width: number; height: number }): Promise<void>;
   isVisible(s: string): Promise<boolean>;
@@ -261,6 +262,20 @@ const yavaslat = (s: Sayfa, ms: number) =>
     if (r.request().method() === "POST") await new Promise((c) => setTimeout(c, ms));
     await r.continue();
   });
+
+/**
+ * Zayıf ağ: gövdesi uyan ilk sunucu eyleminin yanıtı kaybolur. `yazildi`: istek sunucuda işlenir, yalnız yanıtı gelmez; değilse
+ * istek hiç ulaşmaz. `sonrakiler`: ardından gelen eylemler de ulaşmaz (`unroute` ile biter). Kaç eylem düştü, onu döndürür
+ */
+const yanitiKaybet = async (s: Sayfa, uyan: RegExp, yazildi: boolean, sonrakiler = false) => {
+  let dusen = 0;
+  await s.route("**/panel/magaza/**", async (r) => {
+    if (r.request().method() !== "POST" || (dusen ? !sonrakiler : !uyan.test(r.request().postData() ?? ""))) return r.continue();
+    if (!dusen++ && yazildi) await r.fetch();
+    await r.abort();
+  });
+  return () => dusen;
+};
 
 function sunucuyuAc(env: Record<string, string>): ChildProcess {
   const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT)], { cwd: root, env: { ...process.env, ...env, NODE_ENV: "production", PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
@@ -582,6 +597,50 @@ async function main() {
       denetle(!(await kapaliMi()) && !(await varMi(s, "[data-gec-kalan-bekleyen]")), `${kim}: işaretlenince düğme açılır`);
     }
     await b.belgeyiIptalEt(mudurKisi, fazla, "Wrong document");
+    // Zayıf ağ: bölüm yanıtı yazıldı ama yanıtı gelmedi. Soru sunucudan yeniden okunur, yanıtlanmış ürün Tamamla'yı kapalı tutmaz
+    const zayif = (await b.belgeAc(personelKisi, SUBE, { tur: "transfer", depo: v.depo })).id;
+    await yolla(zayif, 1, null);
+    const bolumu = async () => (await sql<{ bolum: string | null }[]>`SELECT bolum FROM magaza_stok_okutmalari WHERE belge_id = ${zayif}`)[0].bolum;
+    const zayifAc = async () => {
+      await b.okutmaBolumuDegistir(mudurKisi, zayif, { kaynakBolumId: a2 }, null);
+      await b.okutmaBolumuDegistir(mudurKisi, zayif, { kaynakBolumId: a10 }, null);
+      await mt.s.goto(`${BASE}${TRANSFER}/${zayif}`, { waitUntil: "networkidle" });
+      await hazir(mt.s);
+      await mt.s.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]");
+      await mt.s.waitForSelector("[data-bolum-sorulari]", { timeout: 15_000 });
+    };
+    const oturdu = (kosul: () => Promise<boolean>) => bekle(kosul, 8_000, "yanıt").then(() => true, () => false);
+    const cevapli = () => oturdu(async () => !(await varMi(mt.s, "[data-bolum-sorusu]")) && !(await varMi(mt.s, "[data-bolum-yanit-bekleyen]")));
+    const secenek = (id: number) => `[data-bolum-yanit-secenegi='${id}']`;
+    const hataYazar = () => oturdu(async () => /Try again/.test(await metinOf(mt.s, "[data-bolum-sorusu]")));
+    await zayifAc();
+    let dusen = await yanitiKaybet(mt.s, /kaynakBolumId/, true);
+    await mt.s.click(secenek(a2));
+    denetle((await cevapli()) && dusen() === 1 && (await bolumu()) === "Shelf A2", "yanıtı kaybolan bölüm yanıtı: soru kalkar, Tamamla'yı kapatmaz");
+    denetle(/scanning screen/.test(await metinOf(mt.s, "[data-tamamla-penceresi]")), "sorulmayan ürün adıyla ve düzeltme yeriyle yazar");
+    await duzen(mt.s, "Yanıtı kaybolan bölüm yanıtı 320 px", "dialog[open]");
+    await ekran(mt.s, "tamamla-yanit-kayboldu-320");
+    await mt.s.unroute("**/panel/magaza/**");
+    // Sorular da okunamadı: yeniden dokununca çözülür
+    await zayifAc();
+    dusen = await yanitiKaybet(mt.s, /kaynakBolumId/, true, true);
+    await mt.s.click(secenek(a2));
+    denetle((await hataYazar()) && (await varMi(mt.s, "[data-bolum-yanit-bekleyen]")), "sorular da okunamayınca soru ve hata kalır");
+    await ekran(mt.s, "tamamla-yanit-belirsiz-320");
+    await mt.s.unroute("**/panel/magaza/**");
+    await mt.s.click(secenek(a2)).catch(() => {});
+    denetle(await cevapli(), "bağlantı gelince yeniden dokunmak yeter");
+    // Düzeltmenin yanıtı kayboldu: hangi bölümde kaldığı bilinmez, seçim gösterilmez
+    await zayifAc();
+    await mt.s.click(secenek(a2));
+    await mt.s.waitForSelector(`[data-bolum-yaniti='${a2}']`, { timeout: 15_000 });
+    await yanitiKaybet(mt.s, /okutmaIds/, true);
+    await mt.s.click(secenek(a10));
+    denetle((await hataYazar()) && !(await varMi(mt.s, "[data-bolum-yaniti]")) && (await varMi(mt.s, "[data-bolum-yanit-bekleyen]")), "yanıtı kaybolan düzeltme yanıtlanmış görünmez");
+    await mt.s.unroute("**/panel/magaza/**");
+    await mt.s.click(secenek(a2)).catch(() => {});
+    denetle((await oturdu(async () => varMi(mt.s, `[data-bolum-yaniti='${a2}']`))) && (await bolumu()) === "Shelf A2", "yeniden seçilen bölüm yazılır");
+    await b.belgeyiIptalEt(mudurKisi, zayif, "Wrong document");
     // Onaylanınca gelen okutma yazılmadı, sonra sayım yeniden açıldı: yetkili okutma ekranında da görür, personel görmez
     const yeniden = (await b.belgeAc(mudurKisi, SUBE, { tur: "sayim", kapsam: "tam", depo: v.depo })).id;
     await yolla(yeniden, 1, null);

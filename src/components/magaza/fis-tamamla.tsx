@@ -36,7 +36,8 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * personel yalnız "kaynağı kontrol edin" uyarısını (ürün ve sayı yok). İkisi de uyarı, engel değil.
  * Bölümü olan depodan alınan belgede, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden
  * aldınız?" (yalnız bölüm adları, stok yok): yanıt okutmaların bölümünü değiştirir, pencere açıkken düzeltilebilir. Her soru yanıtlanır:
- * bilmeyen "Bilmiyorum"a dokunur, yanıtsız soru varken düğme kapalıdır ve sunucu da reddeder (pencere soruları yeniden okur)
+ * bilmeyen "Bilmiyorum"a dokunur, yanıtsız soru varken düğme kapalıdır ve sunucu da reddeder (pencere soruları yeniden okur).
+ * Yanıtın yazıldığı bilinmiyorsa (bağlantı koptu, başka telefon değiştirdi) sorular sunucudan yeniden okunur
  */
 
 interface Veri extends CihazVerisi {
@@ -48,8 +49,21 @@ interface Veri extends CihazVerisi {
   bolumSorulari: { urunId: number; ad: string; adet: number; bolumler: { id: number; ad: string }[] }[];
 }
 
-/** Bölüm sorusunun yanıtı: seçilen bölüm ve yanıtın değiştirdiği okutmalar; "Bilmiyorum"da bölüm boş */
-type BolumYaniti = { bolumId: number | null; okutmaIds: string[] };
+/**
+ * Bölüm sorusunun yanıtı: seçilen bölüm ve yanıtın değiştirdiği okutmalar; "Bilmiyorum"da bölüm boş. `belirsiz`: son isteğin yanıtı
+ * gelmedi, yazıldığı bilinmiyor; soru yanıtsız sayılır
+ */
+type BolumYaniti = { bolumId: number | null; okutmaIds: string[]; belirsiz?: true };
+type BolumYanitlari = ReadonlyMap<number, BolumYaniti>;
+
+const yanitliMi = (yanitlar: BolumYanitlari, urunId: number) => !!yanitlar.get(urunId) && !yanitlar.get(urunId)!.belirsiz;
+
+/**
+ * Sorular yeniden okununca kalan yanıtlar. Bölümü seçilen ürün yeniden soruluyorsa ona yeni okutma geldi: yanıtı düşer, "Bilmiyorum"
+ * geçerli kalır. Belirsiz yanıt okumayla çözülür; düzeltmeninki çözülmez (okutmalar iki bölümden birinde), yeniden seçilir
+ */
+const kalanYanitlar = (yanitlar: BolumYanitlari, sorulur: (urunId: number) => boolean): BolumYanitlari =>
+  new Map([...yanitlar].filter(([urunId, y]) => (y.belirsiz ? y.okutmaIds.length > 0 : y.bolumId === null || !sorulur(urunId))));
 
 /** Kasanın bildiriminin anı (pencerede kısa biçim; şubenin dilinde) */
 function anMetni(iso: string, dil: SubeDili): string {
@@ -92,9 +106,28 @@ export function FisTamamla({
   const [hata, setHata] = useState<FisEylemHatasi | null>(null);
   const [kasaUyarisi, setKasaUyarisi] = useState<string | null>(null);
   const [gecKalanBiliniyor, setGecKalanBiliniyor] = useState(false);
-  const [bolumYanitlari, setBolumYanitlari] = useState<ReadonlyMap<number, BolumYaniti>>(() => new Map());
+  const [bolumYanitlari, setBolumYanitlari] = useState<BolumYanitlari>(() => new Map());
+  /** Yeniden okununca artık sorulmayan ürünler */
+  const [cevaplanan, setCevaplanan] = useState<{ urunId: number; ad: string }[]>([]);
   const [bekliyor, basla] = useActionTransition();
   const onayKutusu = useRef<HTMLInputElement>(null);
+  const acilis = useRef(0);
+
+  const oku = async () => {
+    const [r, yerel] = await Promise.all([
+      stokTamamlamaOnizlemesi(belgeId, sube),
+      depoAc()
+        .then(async (d) => kuyrukOku(await d.oku(kuyrukAnahtari(kisiId, belgeId)), kisiId, belgeId).bekleyen.length)
+        .catch(() => 0),
+    ]);
+    if (!r.ok) return r;
+    const d = r.data;
+    const veri: Veri = { surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, kaynagaBak: d.kaynagaBak === true, bolumSorulari: d.bolumSorulari ?? [], ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) };
+    return { ok: true as const, veri };
+  };
+  const belgeyeBak = (v: Veri) => {
+    if (v.surum !== surum || v.durum !== "taslak") setHata({ kod: "belge_degisti" });
+  };
 
   const yukle = async () => {
     setVeri(null);
@@ -103,29 +136,46 @@ export function FisTamamla({
     setGecKalanBiliniyor(false);
     try {
       await onAcilis?.().catch(() => undefined);
-      const [r, yerelBekleyen] = await Promise.all([
-        stokTamamlamaOnizlemesi(belgeId, sube),
-        depoAc()
-          .then(async (d) => kuyrukOku(await d.oku(kuyrukAnahtari(kisiId, belgeId)), kisiId, belgeId).bekleyen.length)
-          .catch(() => 0),
-      ]);
+      const r = await oku();
       if (!r.ok) {
         setYukHatasi(fisEylemHatasi(r.error));
         return;
       }
-      const d = r.data;
-      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, kaynagaBak: d.kaynagaBak === true, bolumSorulari: d.bolumSorulari ?? [], ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) });
-      // Bölümü seçilen ürün yeniden soruluyorsa ona yeni okutma geldi: yanıtı düşer, "Bilmiyorum" geçerli kalır
-      setBolumYanitlari((y) => new Map([...y].filter(([urunId, v]) => v.bolumId === null || !d.bolumSorulari?.some((x) => x.urunId === urunId))));
-      if (d.belge.surum !== surum || d.belge.durum !== "taslak") setHata({ kod: "belge_degisti" });
+      setVeri(r.veri);
+      setBolumYanitlari((y) => kalanYanitlar(y, (id) => r.veri.bolumSorulari.some((x) => x.urunId === id)));
+      belgeyeBak(r.veri);
     } catch {
       setYukHatasi({ kod: "genel", metin: "" });
     }
   };
 
+  /**
+   * Bölüm yanıtının yazıldığı bilinmiyorsa: pencere yerinde dururken sorular yeniden okunur. Yanıtlanmış ürünler düzeltilebilsin diye
+   * listede kalır. Ürün hâlâ soruluyor mu; okunamadıysa null ve hiçbir şey değişmez
+   */
+  const sorulariYenile = async (urunId: number): Promise<boolean | null> => {
+    const benim = acilis.current;
+    const r = await oku().catch(() => null);
+    if (!r?.ok || acilis.current !== benim) return null;
+    const yeni = r.veri.bolumSorulari;
+    const sorulur = (id: number) => yeni.some((x) => x.urunId === id);
+    const eski = veri?.bolumSorulari ?? [];
+    const kalan = kalanYanitlar(bolumYanitlari, sorulur);
+    const duran = eski.flatMap((x) => yeni.find((y) => y.urunId === x.urunId) ?? (x.urunId !== urunId && kalan.has(x.urunId) ? x : []));
+    setVeri({ ...r.veri, bolumSorulari: [...duran, ...yeni.filter((y) => !eski.some((x) => x.urunId === y.urunId))] });
+    setBolumYanitlari((y) => kalanYanitlar(y, sorulur));
+    belgeyeBak(r.veri);
+    if (sorulur(urunId)) return true;
+    const urun = eski.find((x) => x.urunId === urunId);
+    if (urun) setCevaplanan((o) => [...o.filter((x) => x.urunId !== urunId), { urunId, ad: urun.ad }]);
+    return false;
+  };
+
   const ac = async () => {
+    acilis.current++;
     setAcik(true);
     setHata(null);
+    setCevaplanan([]);
     setBolumYanitlari(new Map());
     await yukle();
   };
@@ -134,7 +184,7 @@ export function FisTamamla({
     setHata(null);
     basla(async () => {
       try {
-        const bilinmeyen = [...bolumYanitlari].filter(([, y]) => y.bolumId === null).map(([urunId]) => urunId);
+        const bilinmeyen = [...bolumYanitlari].filter(([, y]) => y.bolumId === null && !y.belirsiz).map(([urunId]) => urunId);
         const r = await stokBelgesiniTamamla(belgeId, surum, veri?.dosyaOlayi, ...(bilinmeyen.length ? [bilinmeyen] : []));
         if (!r.ok) {
           const h = fisEylemHatasi(r.error);
@@ -162,7 +212,8 @@ export function FisTamamla({
 
   const hataMetni = (h: FisEylemHatasi) => (h.kod === "genel" && !h.metin ? genelMetin(dil) : fm.hata(h, tur));
   const engelli = !!veri?.engeller.length;
-  const yanitsiz = veri?.bolumSorulari.filter((x) => !bolumYanitlari.has(x.urunId)).length ?? 0;
+  const yanitsiz = veri?.bolumSorulari.filter((x) => !yanitliMi(bolumYanitlari, x.urunId)).length ?? 0;
+  const sorulmayan = cevaplanan.filter((x) => !veri?.bolumSorulari.some((y) => y.urunId === x.urunId));
   const gecKalan = !!veri && gecKalanOnayiGerekir({ geride: geridekiCihazlar(veri.cihazlar, { cihaz: veri.buCihaz, kisiId, simdi: veri.simdi }).length, yerel: veri.yerel });
 
   const onayBekliyor = gecKalan && !engelli && !gecKalanBiliniyor;
@@ -272,7 +323,12 @@ export function FisTamamla({
                   <span data-kaynaga-bak="">{fm.kaynagaBak}</span>
                 </Uyari>
               ) : null}
-              {veri.bolumSorulari.length ? <BolumSorulari belgeId={belgeId} dil={dil} sorular={veri.bolumSorulari} yanitlar={bolumYanitlari} onYanit={setBolumYanitlari} disabled={bekliyor} onBolum={onBolum} /> : null}
+              {veri.bolumSorulari.length ? <BolumSorulari belgeId={belgeId} dil={dil} sorular={veri.bolumSorulari} yanitlar={bolumYanitlari} onYanit={setBolumYanitlari} onYenile={sorulariYenile} disabled={bekliyor} onBolum={onBolum} /> : null}
+              {sorulmayan.length ? (
+                <p role="status" className="px-4 text-sm text-ink-mute [overflow-wrap:anywhere]" data-bolum-sorulmuyor="">
+                  {depoBolumuMetinleri(dil).belge.sorulmuyor(sorulmayan.map((x) => x.ad).join(", "))}
+                </p>
+              ) : null}
               <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} geriKalanNotu={null} />
               {gecKalan && !engelli ? (
                 <div className="flex flex-col gap-1 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="alert" data-gec-kalan="">
@@ -302,7 +358,8 @@ export function FisTamamla({
 
 /**
  * "Hangi bölümden aldınız?": her üründe bölümler ve "Bilmiyorum" düğme. Bölüm yanıtı o ürünün bölümsüz okutmalarını seçilen
- * bölüme alır; başka düğme yanıtı düzeltir: yalnız yanıtın değiştirdiği okutmalar taşınır ("Bilmiyorum"da yeniden bölümsüz)
+ * bölüme alır; başka düğme yanıtı düzeltir: yalnız yanıtın değiştirdiği okutmalar taşınır ("Bilmiyorum"da yeniden bölümsüz).
+ * Yanıtı gelmeyen istek yazılmış olabilir: seçim gösterilmez, ilk yanıtta sorular yeniden okunur (`onYenile`)
  */
 function BolumSorulari({
   belgeId,
@@ -310,47 +367,61 @@ function BolumSorulari({
   sorular,
   yanitlar,
   onYanit,
+  onYenile,
   disabled,
   onBolum,
 }: {
   belgeId: number;
   dil: SubeDili;
   sorular: Veri["bolumSorulari"];
-  yanitlar: ReadonlyMap<number, BolumYaniti>;
-  onYanit: (degistir: (y: ReadonlyMap<number, BolumYaniti>) => ReadonlyMap<number, BolumYaniti>) => void;
+  yanitlar: BolumYanitlari;
+  onYanit: (degistir: (y: BolumYanitlari) => BolumYanitlari) => void;
+  onYenile: (urunId: number) => Promise<boolean | null>;
   disabled: boolean;
   onBolum?: () => void;
 }) {
   const m = depoBolumuMetinleri(dil);
   const [hata, setHata] = useState<{ urunId: number; metin: string } | null>(null);
   const [bekliyor, basla] = useActionTransition();
+  // Yanıtı belirsiz ürün toplu "Bilmiyorum"a girmez: okutmaları bir bölüme yazılmış olabilir, kendi düğmesi önce sunucuya bakar
   const yanitsiz = sorular.filter((x) => !yanitlar.has(x.urunId));
   const yaz = (urunId: number, y: BolumYaniti) => onYanit((o) => new Map(o).set(urunId, y));
   const sec = (urunId: number, bolumId: number | null) => {
     const onceki = yanitlar.get(urunId);
-    if (onceki?.bolumId === bolumId) return;
+    if (onceki && !onceki.belirsiz && onceki.bolumId === bolumId) return;
     setHata(null);
     // Hiç bölüm seçilmediyse okutmalar zaten bölümsüz: "Bilmiyorum" yalnız yanıttır
-    if (bolumId === null && !onceki?.okutmaIds.length) {
+    if (bolumId === null && !onceki) {
       yaz(urunId, { bolumId: null, okutmaIds: [] });
       return;
     }
+    const ilkYanit = !onceki?.okutmaIds.length;
     basla(async () => {
-      const r = await magazaOkutmaBolumuDegistir(belgeId, onceki?.okutmaIds.length ? { okutmaIds: onceki.okutmaIds } : { kaynakBolumId: null, urunId }, bolumId).catch(() => null);
-      if (!r?.ok) {
-        setHata({ urunId, metin: r?.error ? depoBolumuHatasi(dil, r.error) : m.belge.genelHata });
+      if (bolumId === null && ilkYanit) {
+        const soruluyor = await onYenile(urunId);
+        if (soruluyor) yaz(urunId, { bolumId: null, okutmaIds: [] });
+        else if (soruluyor === null) setHata({ urunId, metin: m.belge.genelHata });
         return;
       }
-      // Bölümsüz okutma kalmamışsa (başka telefon değiştirdi) yanıt yazılmadı; düzeltmede ilk yanıtın okutmaları tutulur
-      const okutmaIds = onceki?.okutmaIds.length ? onceki.okutmaIds : r.data.okutmaIds;
-      if (okutmaIds.length) yaz(urunId, { bolumId, okutmaIds });
-      else setHata({ urunId, metin: m.belge.genelHata });
+      const r = await magazaOkutmaBolumuDegistir(belgeId, onceki?.okutmaIds.length ? { okutmaIds: onceki.okutmaIds } : { kaynakBolumId: null, urunId }, bolumId).catch(() => null);
+      if (r && !r.ok) {
+        setHata({ urunId, metin: r.error ? depoBolumuHatasi(dil, r.error) : m.belge.genelHata });
+        return;
+      }
+      // Düzeltmede ilk yanıtın okutmaları tutulur
+      const okutmaIds = ilkYanit ? (r?.data.okutmaIds ?? []) : onceki!.okutmaIds;
+      if (r && okutmaIds.length) yaz(urunId, { bolumId, okutmaIds });
+      else {
+        // Yanıt gelmedi ya da bölümsüz okutma kalmamış (önceki istek yazılmış, başka telefon değiştirmiş)
+        yaz(urunId, { bolumId: null, okutmaIds, belirsiz: true });
+        if (!ilkYanit || (await onYenile(urunId)) !== false) setHata({ urunId, metin: m.belge.genelHata });
+      }
       onBolum?.();
     });
   };
   const dugme = (urunId: number, bolumId: number | null, ad: string) => {
     const y = yanitlar.get(urunId);
-    const secili = !!y && y.bolumId === bolumId;
+    const secili = !!y && !y.belirsiz && y.bolumId === bolumId;
     return (
       <Button
         key={bolumId ?? "bilmiyorum"}
@@ -392,7 +463,7 @@ function BolumSorulari({
               <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{x.ad}</span>
               <span className="shrink-0 text-ink-mute tabular-nums">{m.belge.soruAdet(x.adet)}</span>
             </span>
-            <span className="flex flex-wrap gap-2" {...(yanitlar.has(x.urunId) ? { "data-bolum-yaniti": yanitlar.get(x.urunId)!.bolumId ?? "bilmiyorum" } : {})}>
+            <span className="flex flex-wrap gap-2" {...(yanitliMi(yanitlar, x.urunId) ? { "data-bolum-yaniti": yanitlar.get(x.urunId)!.bolumId ?? "bilmiyorum" } : {})}>
               {x.bolumler.map((b) => dugme(x.urunId, b.id, b.ad))}
               {dugme(x.urunId, null, m.belge.bilmiyorum)}
             </span>

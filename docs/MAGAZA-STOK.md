@@ -1590,6 +1590,9 @@ bölüm adları). Her ürün yanıt ister: bölümlerden biri ya da "Bilmiyorum"
 denenin çıkışı Bölümsüz'den düşer, sayısı işlem geçmişine yazılır. Yanıtsız soru varken Tamamla kapalıdır, sunucu da reddeder
 (`belgeyiTamamla`, `bolumuBilinmeyen`); güncellemeden önce açılmış sekme nedenini okur, sayfa yenilenince soru gelir. Sayımı
 süren ürün personele sorulmaz, onu durdurmaz da. Pencere açıkken başka düğme yanıtı düzeltir ve yalnız o yanıtın değiştirdiği okutmaları taşır.
+Bağlantı koptuğu için yanıtın yazıldığı bilinmiyorsa ya da ürünü bu arada başka telefon yanıtladıysa sorular yeniden okunur: hâlâ
+sorulan ürün yeniden yanıt ister, yanıtlanmış ürün listeden çıkar ve adı "artık yanıt gerekmiyor" diye yazar. Düzeltmenin yanıtı
+gelmediyse seçim gösterilmez, yeniden seçilene dek Tamamla kapalıdır (`tests/fis-tamamla-ekran.test.ts`).
 
 **Kim ne görür:** bölümleri yönetici ve müdür düzenler (`stok.onay`), okuturken herkes seçer (`stok.say`). Okutma ekranında bölümün
 yanındaki sayı yalnız **o belgede** okutulandır. Kör sayımda personele hiçbir yanıt bölümde kaç adet olduğunu söylemez.

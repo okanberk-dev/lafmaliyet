@@ -1,0 +1,207 @@
+// Tamamla penceresindeki "Hangi bölümden aldınız?" yanıtının ağ kopmalarındaki davranışı (src/components/magaza/fis-tamamla.tsx;
+// docs/MAGAZA-STOK.md › Depo bölümleri), kanca sahnesinde (tests/helpers/kanca-sahnesi.ts): sunucu eylemleri bir belge benzetimi.
+// - yazılıp yanıtı gelmeyen bölüm yanıtı: sorular yeniden okunur, yanıtlanmış ürün artık sorulmaz, Tamamla açılır;
+// - yazılmadan düşen istek: soru kalır, yeniden denenir ya da "Bilmiyorum" denir;
+// - sorular da okunamazsa "Bilmiyorum" önce sunucuya bakar; başka telefonun yanıtladığı soru da böyle kalkar;
+// - düzeltmenin yanıtı gelmezse seçim gösterilmez, yeniden yanıtlanana dek Tamamla kapalıdır.
+// Sunucunun kuralları: tests/depo-bolumu-db.test.ts. Çalıştırma: npx tsx --test tests/fis-tamamla-ekran.test.ts
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { before, beforeEach, test } from "node:test";
+
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import type { ComponentProps, Context, ReactElement, ReactNode } from "react";
+
+import type { OkutmaBolumuSecimi } from "../src/lib/perakende/depo-bolumu";
+
+import { sahne, yazi, type Sahne } from "./helpers/kanca-sahnesi";
+
+const require = createRequire(import.meta.url);
+type Ekran = typeof import("../src/components/magaza/fis-tamamla").FisTamamla;
+type Props = ComponentProps<Ekran>;
+type Oge = ReactElement<Record<string, unknown>>;
+let FisTamamla: Ekran;
+
+// ---- Sunucunun benzetimi: okutma → ürün ve bölüm (null: bölümsüz); her ürün iki bölümde duruyor
+const [A, B] = [1, 2];
+let okutmalar: Record<string, { urunId: number; bolum: number | null }> = {};
+let tamamlanan: unknown[][] = [];
+let istekler: OkutmaBolumuSecimi[] = [];
+/** Sıradaki bölüm değişikliğinin yanıtı: yazılıp gelmez, yazılmadan gelmez */
+let ag: "yazildi" | "yazilmadi" | null = null;
+/** Pencerenin verisi okunamıyor */
+let onizlemeYok = false;
+
+const kopuk = () => Promise.reject(new TypeError("Failed to fetch"));
+const sorulanlar = () => [...new Set(Object.values(okutmalar).filter((o) => o.bolum === null).map((o) => o.urunId))].sort();
+const bolumOf = (id: string) => okutmalar[id].bolum;
+
+before(async () => {
+  const src = (p: string) => join(__dirname, "..", "src", p);
+  const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
+  sahte(require.resolve("server-only"), {});
+  sahte(src("server/actions/stok-belgesi.ts"), {
+    stokTamamlamaOnizlemesi: async () =>
+      onizlemeYok
+        ? kopuk()
+        : {
+            ok: true,
+            data: {
+              belge: { surum: 1, durum: "taslak" },
+              cihazlar: [],
+              kasa: { durum: "destekliyor" },
+              simdi: new Date().toISOString(),
+              ozet: { urun: 1, adet: 1 },
+              engeller: [],
+              bolumSorulari: sorulanlar().map((urunId) => ({ urunId, ad: `Product ${urunId}`, adet: 1, bolumler: [{ id: A, ad: "Shelf A" }, { id: B, ad: "Shelf B" }] })),
+            },
+          },
+    stokBelgesiniTamamla: async (...a: unknown[]) => {
+      tamamlanan.push(a);
+      return { ok: true, data: { kasaUyarisi: null } };
+    },
+  });
+  sahte(src("server/actions/magaza-depo-bolumu.ts"), {
+    magazaOkutmaBolumuDegistir: async (_belge: number, secim: OkutmaBolumuSecimi, hedef: number | null) => {
+      const durum = ag;
+      ag = null;
+      istekler.push(secim);
+      const degisen = Object.entries(okutmalar)
+        .filter(([id, o]) => ("okutmaIds" in secim ? secim.okutmaIds.includes(id) : "urunId" in secim && o.urunId === secim.urunId && o.bolum === secim.kaynakBolumId) && o.bolum !== hedef)
+        .map(([id]) => id);
+      if (durum !== "yazilmadi") for (const id of degisen) okutmalar[id].bolum = hedef;
+      return durum ? kopuk() : { ok: true, data: { okutma: degisen.length, okutmaIds: degisen } };
+    },
+  });
+  sahte(src("components/magaza/sayim-depo.ts"), { cihazKimligi: () => "tel", depoAc: () => Promise.reject(new Error("yok")) });
+  sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null, OkutanCihazlar: () => null, genelMetin: () => "Something went wrong" });
+  ({ FisTamamla } = await import("../src/components/magaza/fis-tamamla"));
+});
+beforeEach(() => {
+  okutmalar = { o1: { urunId: 7, bolum: null } };
+  [tamamlanan, istekler, ag, onizlemeYok] = [[], [], null, false];
+});
+
+const otur = async () => {
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 1));
+};
+
+/** Pencere ve içindeki soru bileşeni: soru bileşeni pencerenin verdiği prop'larla kendi sahnesinde çizilir */
+async function pencere() {
+  const baglam = new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { refresh() {} }]]);
+  const s = sahne<Props>(FisTamamla, { tur: "cikis", belgeId: 5, surum: 1, sube: "nairobi", kisiId: 1, dil: "en" }, { baglam });
+  let soru: Sahne<Record<string, unknown>> | null = null;
+  const esle = () => {
+    const el = s.bul((e) => "sorular" in e.props)[0];
+    if (!el) soru = null;
+    else if (soru) soru.ciz(el.props);
+    else soru = sahne(el.type as (p: Record<string, unknown>) => ReactNode, el.props);
+  };
+  const ogeler = (ad: string): Oge[] => [...s.bul((e) => ad in e.props), ...(soru?.bul((e) => ad in e.props) ?? [])];
+  /** `sira`: aynı değeri taşıyan düğmelerin kaçıncısı (bölüm düğmeleri her üründe yinelenir) */
+  const bas = async (ad: string, deger?: unknown, sira = 0) => {
+    const e = ogeler(ad).filter((x) => deger === undefined || x.props[ad] === deger)[sira];
+    assert.ok(e, `${ad} ekranda yok`);
+    assert.ok(!e.props.disabled, `${ad} kapalı`);
+    (e.props.onClick as () => void)();
+    // Pencerenin durumu soru bileşenine prop olarak geçer: ikisi de oturana dek
+    for (let i = 0; i < 3; i++) {
+      await otur();
+      esle();
+    }
+  };
+  await bas("data-fis-tamamla");
+  return {
+    bas,
+    sorulan: () => ogeler("data-bolum-sorusu").map((e) => e.props["data-bolum-sorusu"]),
+    yanit: () => ogeler("data-bolum-yaniti").map((e) => e.props["data-bolum-yaniti"]),
+    hata: () => (soru?.bul((e) => e.props.role === "alert") ?? []).map((e) => yazi(e)).join("|"),
+    not: () => ogeler("data-bolum-sorulmuyor").map((e) => yazi(e)).join("|"),
+    acikMi: () => !ogeler("data-tamamla-onay")[0].props.disabled,
+  };
+}
+
+test("yazılıp yanıtı gelmeyen bölüm yanıtı: soru kalkar, Tamamla açılır, ürün adıyla yazar", async () => {
+  const p = await pencere();
+  assert.deepEqual([p.sorulan(), p.acikMi()], [[7], false]);
+  ag = "yazildi";
+  await p.bas("data-bolum-yanit-secenegi", A);
+  assert.deepEqual([p.sorulan(), p.acikMi(), bolumOf("o1")], [[], true, A]);
+  assert.match(p.not(), /^Product 7: .*scanning screen$/);
+  await p.bas("data-tamamla-onay");
+  assert.equal(tamamlanan.length, 1);
+  assert.equal(tamamlanan[0].length, 3, "yanıtı bilinen ürün Bilmiyorum diye gitmez");
+});
+
+test("yazılmadan düşen istek: soru ve hata kalır, yeniden denenince yazılır", async () => {
+  const p = await pencere();
+  ag = "yazilmadi";
+  await p.bas("data-bolum-yanit-secenegi", A);
+  assert.deepEqual([p.sorulan(), p.yanit(), p.acikMi()], [[7], [], false]);
+  assert.match(p.hata(), /Try again/);
+  await p.bas("data-bolum-yanit-secenegi", A);
+  assert.deepEqual([p.yanit(), p.acikMi(), p.hata(), bolumOf("o1")], [[A], true, "", A]);
+});
+
+test("sorular da okunamazsa: yeniden dokununca ya da Bilmiyorum denince önce sunucuya bakılır", async () => {
+  for (const son of [A, B, null]) {
+    okutmalar = { o1: { urunId: 7, bolum: null } };
+    const p = await pencere();
+    [ag, onizlemeYok] = ["yazildi", true];
+    await p.bas("data-bolum-yanit-secenegi", A);
+    assert.deepEqual([p.sorulan(), p.yanit(), p.acikMi()], [[7], [], false]);
+    assert.match(p.hata(), /Try again/);
+    if (son === null) {
+      await p.bas("data-bolum-bilmiyorum");
+      assert.deepEqual([p.yanit(), p.acikMi()], [[], false], "bağlantı yokken Bilmiyorum yanıt sayılmaz");
+    }
+    onizlemeYok = false;
+    await (son === null ? p.bas("data-bolum-bilmiyorum") : p.bas("data-bolum-yanit-secenegi", son));
+    assert.deepEqual([p.sorulan(), p.acikMi(), bolumOf("o1")], [[], true, A]);
+    assert.match(p.not(), /Product 7/);
+  }
+});
+
+test("istek yazılmadan düştüyse Bilmiyorum yanıttır, belgeyle gider", async () => {
+  const p = await pencere();
+  [ag, onizlemeYok] = ["yazilmadi", true];
+  await p.bas("data-bolum-yanit-secenegi", A);
+  onizlemeYok = false;
+  await p.bas("data-bolum-bilmiyorum");
+  assert.deepEqual([p.yanit(), p.acikMi(), p.not()], [["bilmiyorum"], true, ""]);
+  await p.bas("data-tamamla-onay");
+  assert.deepEqual(tamamlanan[0][3], [7]);
+});
+
+test("pencere açıkken başka telefon yanıtladı: dokununca soru kalkar, öteki ürünün yanıtı durur ve düzeltilebilir", async () => {
+  okutmalar = { o1: { urunId: 7, bolum: null }, o2: { urunId: 8, bolum: null }, o3: { urunId: 9, bolum: null } };
+  const q = await pencere();
+  await q.bas("data-bolum-yanit-secenegi", B);
+  await q.bas("data-bolum-bilmiyorum", 8);
+  okutmalar.o3.bolum = A;
+  // Üçüncü ürünün (9) düğmesi: ürünlerin A düğmeleri sırayla
+  await q.bas("data-bolum-yanit-secenegi", A, 2);
+  assert.deepEqual([q.sorulan(), q.yanit(), q.acikMi(), q.hata()], [[7, 8], [B, "bilmiyorum"], true, ""]);
+  assert.match(q.not(), /Product 9/);
+  await q.bas("data-bolum-yanit-secenegi", A);
+  assert.deepEqual([bolumOf("o1"), bolumOf("o3")], [A, A]);
+});
+
+for (const durum of ["yazildi", "yazilmadi"] as const)
+  test(`düzeltmenin yanıtı gelmezse (${durum}) seçim gösterilmez, Tamamla yeniden yanıtlanınca açılır`, async () => {
+    for (const son of [A, B, null]) {
+      okutmalar = { o1: { urunId: 7, bolum: null } };
+      const p = await pencere();
+      await p.bas("data-bolum-yanit-secenegi", A);
+      assert.equal(p.acikMi(), true);
+      ag = durum;
+      await p.bas("data-bolum-yanit-secenegi", B);
+      assert.deepEqual([p.sorulan(), p.yanit(), p.acikMi()], [[7], [], false]);
+      assert.match(p.hata(), /Try again/);
+      await (son === null ? p.bas("data-bolum-bilmiyorum") : p.bas("data-bolum-yanit-secenegi", son));
+      assert.deepEqual([p.yanit(), p.acikMi(), p.hata(), bolumOf("o1")], [[son ?? "bilmiyorum"], true, "", son]);
+      assert.deepEqual(istekler.at(-1), { okutmaIds: ["o1"] });
+    }
+  });

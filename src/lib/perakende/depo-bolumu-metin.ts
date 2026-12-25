@@ -162,6 +162,8 @@ export interface DepoBolumuMetinleri {
     /** Yanıtlanmamış ürünlerin hepsine birden Bilmiyorum */
     kalanlariBilmiyorum: (n: number) => string;
     yanitBekleyen: (n: number) => string;
+    /** Pencere açıkken yanıtlanmış ya da sorusu kalmamış ürün: bölümü okutma ekranında düzeltilir */
+    sorulmuyor: (urunler: string) => string;
     kapat: string;
     genelHata: string;
   };
@@ -308,6 +310,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       bilmiyorum: "Bilmiyorum",
       kalanlariBilmiyorum: (n) => `Kalan ${tr(n)} ürün için Bilmiyorum`,
       yanitBekleyen: (n) => `${tr(n)} ürünün bölümü yanıt bekliyor`,
+      sorulmuyor: (urunler) => `${urunler}: artık yanıt gerekmiyor. Yazılı bölümü okutma ekranında görebilir, oradan değiştirebilirsiniz`,
       kapat: "Kapat",
       genelHata: "Bölüm değiştirilemedi. Yeniden deneyin",
     },
@@ -445,6 +448,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       bilmiyorum: "I don't know",
       kalanlariBilmiyorum: (n) => `I don't know for the remaining ${urunler(n)}`,
       yanitBekleyen: (n) => `${urunler(n)} still ${n === 1 ? "needs" : "need"} an answer`,
+      sorulmuyor: (urunler) => `${urunler}: no answer needed any more. You can see and change the section on the scanning screen`,
       kapat: "Close",
       genelHata: "Couldn't change the section. Try again",
     },
