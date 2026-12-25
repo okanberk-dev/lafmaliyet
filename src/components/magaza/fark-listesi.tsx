@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { skuGosterimi } from "@/lib/perakende/katalog";
+import { satirdakiFark } from "@/lib/perakende/sayilmayan-satir";
 import { FARK_SUZGECLERI, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
 import { degerYaz, onayMetinleri, sayiYaz, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -120,7 +121,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste
                 <div className="grid grid-cols-3 gap-2 text-sm">
                   <Sayi ad={om.sayilan} deger={x.sayilmadi ? "—" : s(x.sayilan)} />
                   <Sayi ad={om.beklenen} deger={x.beklenen == null ? "—" : s(x.beklenen)} />
-                  <Sayi ad={om.fark} deger={farkYaz(x, s)} ton={farkTonu(x)} />
+                  <Sayi ad={om.fark} deger={farkYaz(satirdakiFark(liste.belge, x), s)} ton={farkTonu(x)} />
                 </div>
                 {deger ? (
                   <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm" data-satir-degeri="">
@@ -162,7 +163,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste
                     </td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.sayilmadi ? "—" : s(x.sayilan)}</td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.beklenen == null ? "—" : s(x.beklenen)}</td>
-                    <td className={cn("px-4 py-2.5 text-right align-top font-semibold tabular-nums", tonSinifi(farkTonu(x)))}>{farkYaz(x, s)}</td>
+                    <td className={cn("px-4 py-2.5 text-right align-top font-semibold tabular-nums", tonSinifi(farkTonu(x)))}>{farkYaz(satirdakiFark(liste.belge, x), s)}</td>
                     {deger ? (
                       <td className={cn("px-4 py-2.5 text-right align-top font-semibold whitespace-nowrap tabular-nums", tonSinifi(degerTonu(x)))} data-satir-degeri="">
                         {satirDegeriYaz(x, deger.para, om)}
@@ -210,10 +211,10 @@ function tonSinifi(t: Ton): string {
   return t === "eksik" ? "text-bad" : t === "fazla" ? "text-good" : "text-ink-mute";
 }
 
-function farkYaz(x: FarkSatiri, s: (n: number) => string): string {
-  if (x.fark == null) return "—";
-  if (x.fark > 0) return `+${s(x.fark)}`;
-  if (x.fark < 0) return `−${s(-x.fark)}`;
+function farkYaz(fark: number | null, s: (n: number) => string): string {
+  if (fark == null) return "—";
+  if (fark > 0) return `+${s(fark)}`;
+  if (fark < 0) return `−${s(-fark)}`;
   return "0";
 }
 

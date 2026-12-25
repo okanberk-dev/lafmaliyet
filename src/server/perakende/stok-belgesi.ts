@@ -2567,6 +2567,7 @@ export interface FarkSatiri {
   kapsamDisi: boolean;
   ikiKez: boolean;
   uygulanmadi: string | null;
+  karar: string | null;
   /** Farkın para değeri (KP-24b): yalnız yöneticinin yanıtında anahtar var */
   deger?: FarkSatirDegeri;
 }
@@ -2718,6 +2719,7 @@ export async function farkListesi(
         hareketGordu: sr.hareketGordu,
         kapsamDisi: sr.kapsamDisi,
         uygulanmadi: sr.uygulanmadi,
+        karar: sr.karar,
       })
       .from(sr)
       .innerJoin(u, eq(u.id, sr.urunId))
