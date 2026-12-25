@@ -175,7 +175,8 @@ export type FisEylemHatasi =
   | { kod: "arsiv"; ad: string }
   | { kod: "zaten_tamamlandi" }
   | { kod: "tamamlanmadi" }
-  | { kod: "bos" };
+  | { kod: "bos" }
+  | { kod: "bolum_yanitsiz" };
 
 /**
  * Veri katmanının doğal cümlesi → ekranın kodu (metni şubenin dilinde: mal-kabul-metin.ts). Tamamla'nın engelleri önce, kalan
@@ -187,6 +188,7 @@ export function fisEylemHatasi(metin: string): FisEylemHatasi {
   if (b) return { kod: "bilinmeyen", sayi: Number(b[1]) };
   const a = /arşivdeki ürün var \((.*)\)/.exec(m);
   if (a) return { kod: "arsiv", ad: a[1] };
+  if (m === magazaHata.tr.belge.tamamla.bolumYanitsiz) return { kod: "bolum_yanitsiz" };
   if (/Belgede okutulmuş ürün yok/.test(m)) return { kod: "bos" };
   if (/zaten tamamlandı/.test(m)) return { kod: "zaten_tamamlandi" };
   if (/henüz onaylanmadı: geri çekmek yerine iptal edin/.test(m)) return { kod: "tamamlanmadi" };

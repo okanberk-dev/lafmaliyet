@@ -311,7 +311,7 @@ describe("mağaza stok belgesi, incelemenin bulguları, veritabanında", { skip:
     for (let i = 0; i < 5; i++) await red(gonder("nairobi", a.id, takili), BELGE_KAPALI);
     const satirlar = await gecmis("Kapalı stok belgesine okutma geldi", "nairobi");
     assert.equal(satirlar.length - once, 1);
-    assert.equal(satirlar[0].detail, `Stok çıkışı #${a.id} (onaylandı), cihaz telefon-otieno-1: 2 okutma yazılmadı`);
+    assert.equal(satirlar[0].detail, `Stok çıkışı #${a.id} (onaylandı), cihaz telefon-otieno-1: okutma yazılmadı, barkodları ve adetleri belgenin sayfasında`);
     await red(gonder("nairobi", a.id, [olay({ barkod: "8680000000020" })], "telefon-baska-2"), BELGE_KAPALI);
     assert.equal((await gecmis("Kapalı stok belgesine okutma geldi", "nairobi")).length - once, 2);
     await b.belgeyiGeriCek(ana, a.id, "Test bitti", db);

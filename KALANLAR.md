@@ -151,6 +151,19 @@ aynı ([docs/DIL.md](docs/DIL.md) › Sabit giderler ve yatırımlar). Kalanlar,
 Uygulanmayacak fark yazılmaz; ürün başka sayımda okutulduysa hangisinde olduğu, iptal edilen sayımda kalan okutmalar ve iptal
 penceresinde okutulan adet görünür ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) › 11. Bitiş ve onay ekranı). Saklanan fark, onay ve kasaya giden aynı.
 
+**Birleştirilmeyi bekliyor (25 Aralık): mağazanın stok belgelerinde hiçbir okutma sessizce kaybolmaz (`stok-belgesi-korumalari`, #634,
+0.163.0, göç yok).** Kapanmış belgeye gelen okutma barkodu, adedi ve cihazıyla saklanır, yetkili belgede görür; geç gelen eski bakiye
+yenisinin üstüne yazılmaz; kaynakta bilinenden fazlası aktarılırken personel "Kaynağı kontrol edin" uyarısını, yetkili bütün listeyi
+görür; bölümü sorulan ürün yanıtlanmadan ("Bilmiyorum" da yanıttır) belge tamamlanmaz; geri çekilen transferin düzeltmesi ters yönde
+transferdir. Kasaya giden satırlar, eski belgelerin toplamları ve kafeler aynı ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §2, §9, §12, §16).
+Kalanlar:
+
+1. Yazılmayan okutmalar yalnız gösterilir; yeni belgeye aktaran bir düğme yok, yetkili elle girer.
+2. Bu sürümden önce reddedilmiş okutmaların yalnız sayısı işlem geçmişindedir, barkodu bilinmez.
+3. **Kasa işi:** kasa kapanmış belgeye okutmanın yalnız ilk 100'ünü yollar, kalanının sayısını kendi Denetim kaydına yazar. Kasa
+   `belge_kapali` yanıtından sonra kalan parçaları da yollarsa hepsi karta düşer; panelde değişiklik gerekmez. O zamana kadar kart
+   tam parça gelince kasanın Denetim kaydına bakılmasını söyler.
+
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
 görende metinler, kartlar ve ses aynı. Kalanlar:
