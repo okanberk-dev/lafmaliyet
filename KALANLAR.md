@@ -119,7 +119,7 @@ karşılaştırma, Kayıp önleme, kafenin Kaçak raporu ve Gelir-gider'in tablo
 satış kartı kişinin dilinde. Hesap motoru dile bakmaz; Türkçe görende sayfalar, Excel, asistanın ve Claude bağlantısının yanıtları
 aynı ([docs/DIL.md](docs/DIL.md) › Gelir-gider ve Raporlar). Kalanlar:
 
-1. **W11c:** Analiz & senaryo (`src/app/panel/analiz`) ve Tutarlılık (`src/app/panel/tutarlilik`, `src/server/actions/consistency.ts`) Türkçe. Tutarlılığın şube
+1. **W11c** (W11 satırı bununla biter; Raporlar ve Gelir-gider tek incelemeye sığdı, bu ikisi ayrı PR): Analiz & senaryo (`src/app/panel/analiz`) ve Tutarlılık (`src/app/panel/tutarlilik`, `src/server/actions/consistency.ts`) Türkçe. Tutarlılığın şube
    notunu (`branch-note.ts`) Excel de kullanır: orada Türkçe kalır.
 2. **W8'in kalanı:** Sabit giderler ve yatırımların sayfaları.
 3. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe.

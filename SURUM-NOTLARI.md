@@ -8,6 +8,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Paneli İngilizce gören kişide Gelir-gider artık baştan sona İngilizce: tablo, telefondaki ay görünümü, satırların ve hücrelerin açıklamaları, uyarılar, dökümler, tutar ve not pencereleri, online satış kartı.
 - Raporlar da İngilizce: Şube karşılaştırma, Kayıp önleme ve kafenin Kaçak raporu. Analiz ve Tutarlılık henüz Türkçe.
+- Gelir-gider'de aylık ciroya eksi tutar yazılınca neden kaydedilmediği artık anlaşılır yazılır: "Tutar eksi olamaz".
 - İngilizce yazan kişi Gelir-gider'de tutarı "1,250.50" diye yazar; "1.250" gibi iki türlü okunabilen yazım kaydedilmez, sorulur.
 - Yazdığınız adlar ve notlar olduğu gibi kalır, rakamlar iki dilde aynıdır. Paneli Türkçe kullananlarda hiçbir şey değişmez; indirilen dosyalar Türkçe.
 

@@ -249,6 +249,7 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Onaylar | Approvals | Onayla / Reddet | Approve / Reject |
 | Zayi & ikram | Waste & comps | Siparişler | Orders |
 | Genel bakış | Overview | Bugün | Today |
+| Tümü (şube seçicide) | All branches | | |
 | Kasadan çıkan (tutar) | Cash out | Kasadan çıkanlar (kayıtlar) | Cash-outs |
 | Gün sonu | End of day | Aylık harcamalar | Monthly spending |
 | Ödenmez / ikram | No charge / comp | | |
@@ -256,6 +257,7 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 
 Bir ekranın tek adı vardır: menüde, sayfanın başlığında, sekmede ve Yardım'da aynı yazılır (`tests/dil-kabuk.test.ts`).
 Sayılan ad sayıya uyar ("1 row", "2 rows"); biçimli sayı alan katalogda `cogul`, yer tutuculu metinde `{sayi|tekil|çoğul}`.
+Şube seçicinin "Tümü"sü cümlede de seçicideki adıyla "All branches" yazılır; tek başına "All" yalnız süzgeç ve sütun başlığıdır.
 "unpaid" yalnız borçtur; ödenmez ve ikram için kullanılmaz.
 
 ## Ay sonu tahmini, İçgörüler ve Kıyas
@@ -280,7 +282,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   Tanınmayan ipucu İngilizce okuyana yazılmaz, tanınmayan uyarının yerine "Check this amount." çıkar. Motora yeni cümle eklenince
   kalıbı `pnl-motor-metin.ts`'e, çevirisi bu dosyaya girer; `tests/dil-gelir-gider-motor.test.ts` tanınmayanı yakalar.
 - Kuralların retleri (`gelirGiderKural`) iki dilde kaydedilir. Online satışın saklanan hatası Türkçedir, okurken çevrilir
-  (`siteSatisHatasi`). İşlem geçmişi Türkçe.
+  (`siteSatisHatasi`): kayıt 300 karakterdir, sınırda yarım kalan son cümle de çevrilir ya da "…" olur. İşlem geçmişi Türkçe.
 - Kişinin yazdığı ad (sabit gider, harcama kategorisi, tedarikçi, ay notu) iki dilde yazıldığı gibi.
 - Mağazanın Kaçak raporu mağaza ekranlarının dilindedir (`magazaDili`); kafeninki ve öteki raporlar kişinin dilinde.
 
