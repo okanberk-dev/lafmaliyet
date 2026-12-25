@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bakiyeEski, kiyasAni, ozetAnlariOku } from "../src/lib/perakende/stok-ani";
+import { bakiyeEski, kiyasAni, ozetAnlariOku, ozetinAni, ozettenYeniler } from "../src/lib/perakende/stok-ani";
 import { AN_ILERI_PAYI_MS } from "../src/lib/perakende/stok-kasa";
 
 const SIMDI = Date.parse("2026-12-20T09:00:00Z");
@@ -38,4 +38,16 @@ test("saklanan anlar: başka özetinki, bozuk kayıt ve bozuk değer boş sayıl
   assert.deepEqual(ozetAnlariOku({ ozet: "ozet-2", urun: { 7: 5 }, depo: { "3:7": 6 } }, "ozet-2"), { ozet: "ozet-2", urun: { 7: 5 }, depo: { "3:7": 6 } });
   assert.deepEqual(ozetAnlariOku({ ozet: "ozet-1", urun: { 7: 5 }, depo: {} }, "ozet-2"), bos);
   for (const v of [null, undefined, "x", 4, [], { ozet: "ozet-2" }, { ozet: "ozet-2", urun: [1], depo: "x" }, { ozet: "ozet-2", urun: { 7: "5", 8: null } }]) assert.deepEqual(ozetAnlariOku(v, "ozet-2"), bos);
+});
+
+test("özetin anı: panelin saatinden ileri geldiyse geldiği an; bozuk varış anı yok sayılır", () => {
+  const ozet = new Date(SIMDI + 5000);
+  assert.equal(ozetinAni(ozet, ozetAnlariOku({ ozet: "ozet-1", varis: SIMDI }, "ozet-1")), SIMDI);
+  assert.equal(ozetinAni(ozet, ozetAnlariOku({ ozet: "ozet-1", varis: "x" }, "ozet-1")), SIMDI + 5000);
+  assert.equal(ozetinAni(new Date(SIMDI - 5000), { varis: SIMDI }), SIMDI - 5000);
+});
+
+test("geç gelen özet: yalnız ondan yeni ve panelin saatinden ileri olmayan anlar korunur", () => {
+  const an = new Date(SIMDI - 1000);
+  assert.deepEqual(ozettenYeniler({ 1: SIMDI - 2000, 2: SIMDI - 1000, 3: SIMDI - 500, 4: SIMDI + 1 }, an, SIMDI), { 3: SIMDI - 500 });
 });

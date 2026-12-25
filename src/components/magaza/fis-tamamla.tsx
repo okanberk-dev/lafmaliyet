@@ -182,6 +182,11 @@ export function FisTamamla({
             </Button>
           ) : (
             <>
+              {yanitsiz > 0 ? (
+                <p role="status" className="basis-full text-sm font-medium text-ink" data-bolum-yanit-bekleyen={yanitsiz}>
+                  {depoBolumuMetinleri(dil).belge.yanitBekleyen(yanitsiz)}
+                </p>
+              ) : null}
               <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor}>
                 {om.vazgec}
               </Button>
@@ -229,19 +234,6 @@ export function FisTamamla({
                   </ul>
                 </div>
               ) : null}
-              {veri.kaynakUyarisi ? (
-                <div className="flex flex-col gap-1.5 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="status" data-kaynak-uyarisi="">
-                  <p className="font-medium">{fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil))}</p>
-                  <ul className="flex flex-col gap-1">
-                    {veri.kaynakUyarisi.satirlar.map((x, i) => (
-                      <li key={i} className="flex flex-wrap justify-between gap-x-3">
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{x.ad}</span>
-                        <span className="shrink-0 text-ink-mute tabular-nums">{fm.kaynakUyarisiSatiri(x.aktarilan, x.bilinen)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
               {veri.kaynagaBak ? (
                 <Uyari ton="warn">
                   <span data-kaynaga-bak="">{fm.kaynagaBak}</span>
@@ -267,6 +259,20 @@ export function FisTamamla({
             <Uyari ton="bad" alert>
               {hataMetni(hata)}
             </Uyari>
+          ) : null}
+          {/* Uzun olabilen liste en sonda: yanıt, onay ve hata onun altında kalmaz */}
+          {veri && !kasaUyarisi && veri.kaynakUyarisi ? (
+            <div className="flex flex-col gap-1.5 rounded-card bg-warn-soft px-4 py-3 text-sm text-ink" role="status" data-kaynak-uyarisi="">
+              <p className="font-medium">{fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil))}</p>
+              <ul className="flex flex-col gap-1">
+                {veri.kaynakUyarisi.satirlar.map((x, i) => (
+                  <li key={i} className="flex flex-wrap justify-between gap-x-3">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{x.ad}</span>
+                    <span className="shrink-0 text-ink-mute tabular-nums">{fm.kaynakUyarisiSatiri(x.aktarilan, x.bilinen)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
         </div>
       </Dialog>
@@ -296,7 +302,7 @@ function BolumSorulari({
   onBolum?: () => void;
 }) {
   const m = depoBolumuMetinleri(dil);
-  const [hata, setHata] = useState<string | null>(null);
+  const [hata, setHata] = useState<{ urunId: number; metin: string } | null>(null);
   const [bekliyor, basla] = useActionTransition();
   const yanitsiz = sorular.filter((x) => !yanitlar.has(x.urunId));
   const yaz = (urunId: number, y: BolumYaniti) => onYanit((o) => new Map(o).set(urunId, y));
@@ -312,13 +318,13 @@ function BolumSorulari({
     basla(async () => {
       const r = await magazaOkutmaBolumuDegistir(belgeId, onceki?.okutmaIds.length ? { okutmaIds: onceki.okutmaIds } : { kaynakBolumId: null, urunId }, bolumId).catch(() => null);
       if (!r?.ok) {
-        setHata(r?.error ? depoBolumuHatasi(dil, r.error) : m.belge.genelHata);
+        setHata({ urunId, metin: r?.error ? depoBolumuHatasi(dil, r.error) : m.belge.genelHata });
         return;
       }
       // Bölümsüz okutma kalmamışsa (başka telefon değiştirdi) yanıt yazılmadı; düzeltmede ilk yanıtın okutmaları tutulur
       const okutmaIds = onceki?.okutmaIds.length ? onceki.okutmaIds : r.data.okutmaIds;
       if (okutmaIds.length) yaz(urunId, { bolumId, okutmaIds });
-      else setHata(m.belge.genelHata);
+      else setHata({ urunId, metin: m.belge.genelHata });
       onBolum?.();
     });
   };
@@ -346,20 +352,6 @@ function BolumSorulari({
     <section className="flex flex-col gap-2 rounded-card bg-sunken px-4 py-3 text-sm" data-bolum-sorulari={sorular.length}>
       <h3 className="font-semibold text-ink">{m.belge.soru}</h3>
       <p className="text-ink-mute">{m.belge.soruAciklama}</p>
-      <ul className="flex flex-col gap-3">
-        {sorular.map((x) => (
-          <li key={x.urunId} className="flex flex-col gap-1.5" data-bolum-sorusu={x.urunId}>
-            <span className="flex flex-wrap justify-between gap-x-3 text-ink">
-              <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{x.ad}</span>
-              <span className="shrink-0 text-ink-mute tabular-nums">{m.belge.soruAdet(x.adet)}</span>
-            </span>
-            <span className="flex flex-wrap gap-2" {...(yanitlar.has(x.urunId) ? { "data-bolum-yaniti": yanitlar.get(x.urunId)!.bolumId ?? "bilmiyorum" } : {})}>
-              {x.bolumler.map((b) => dugme(x.urunId, b.id, b.ad))}
-              {dugme(x.urunId, null, m.belge.bilmiyorum)}
-            </span>
-          </li>
-        ))}
-      </ul>
       {yanitsiz.length > 1 ? (
         <Button
           type="button"
@@ -373,16 +365,25 @@ function BolumSorulari({
           {m.belge.kalanlariBilmiyorum(yanitsiz.length)}
         </Button>
       ) : null}
-      {yanitsiz.length ? (
-        <p role="status" className="font-medium text-ink" data-bolum-yanit-bekleyen={yanitsiz.length}>
-          {m.belge.yanitBekleyen(yanitsiz.length)}
-        </p>
-      ) : null}
-      {hata ? (
-        <p role="alert" className="text-bad">
-          {hata}
-        </p>
-      ) : null}
+      <ul className="flex flex-col gap-3">
+        {sorular.map((x) => (
+          <li key={x.urunId} className="flex flex-col gap-1.5" data-bolum-sorusu={x.urunId}>
+            <span className="flex flex-wrap justify-between gap-x-3 text-ink">
+              <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{x.ad}</span>
+              <span className="shrink-0 text-ink-mute tabular-nums">{m.belge.soruAdet(x.adet)}</span>
+            </span>
+            <span className="flex flex-wrap gap-2" {...(yanitlar.has(x.urunId) ? { "data-bolum-yaniti": yanitlar.get(x.urunId)!.bolumId ?? "bilmiyorum" } : {})}>
+              {x.bolumler.map((b) => dugme(x.urunId, b.id, b.ad))}
+              {dugme(x.urunId, null, m.belge.bilmiyorum)}
+            </span>
+            {hata?.urunId === x.urunId ? (
+              <span role="alert" className="text-bad">
+                {hata.metin}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
