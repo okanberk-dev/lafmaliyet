@@ -56,6 +56,7 @@ import {
   type SayilmayanlarKarari,
 } from "@/lib/perakende/stok-belgesi";
 import { ayniBelgeNolar, FIS_TURLERI, tamamlamaEngelleri, tamamlamaEngeliMetni, tamamlamaOzeti, type FisTuru, type TamamlamaEngeli, type TamamlamaSatiri } from "@/lib/perakende/mal-kabul";
+import { bakiyeEski, kiyasAni, ozetAnlariOku, type OzetAnlari } from "@/lib/perakende/stok-ani";
 import { yazilmayanEkle } from "@/lib/perakende/yazilmayan-okutma";
 import type { YabanciStokCikisi } from "@/lib/muhasebe/yabanci-aylik";
 import type { MagazaGunu } from "@/lib/perakende/magaza-gunu";
@@ -85,7 +86,7 @@ import { KOR_SAYIM_DURUMLARI, stokGizli, type AcikSayimKapsami } from "@/lib/per
 import { BOLUM_YOK, bolumdenAliyorMu, bolumKimligiMi, bosalacakBolumler, okutmaBolumuSemasi, okutmaDeposu, type OkutmaBolumuSecimi } from "@/lib/perakende/depo-bolumu";
 import { DEPO_KAPALI, depoBakiyeleriOku, kaynakFazlalari, yerBakiyeleri } from "@/lib/perakende/ic-depo";
 import { bakiyeleriOku } from "@/lib/perakende/stok-ozeti";
-import { DEPO_KASA_ESKI, depoSeviyede, bugunkuKasalar, gunlukHatasi, KASA_KISI_ADI, kasaDevirli, kasaStokDurumu, kasaStokKey, kasaStokKimlikKey, kasaStokUyarisi, NUMUNE_KASA_ESKI, numuneSeviyede, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
+import { DEPO_KASA_ESKI, depoSeviyede, bugunkuKasalar, gunlukHatasi, KASA_KISI_ADI, kasaDevirli, kasaStokAnlarKey, kasaStokDurumu, kasaStokKey, kasaStokKimlikKey, kasaStokUyarisi, NUMUNE_KASA_ESKI, numuneSeviyede, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import { todayTR } from "@/lib/reminders";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
@@ -3202,8 +3203,8 @@ export async function kasaUygulandiYaz(
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     // Deneme stoğu bölümlere ayrılmaz. Bölümlerin yazımındaki hata belgeyi ve toplamı durdurmaz (kendi kayıt noktasında)
     if (!g.egitim) await bolumlereAyir(tx, KASA, b, g);
-    if (g.bakiyeler?.length) await ozeteBakiyeIsle(tx, subeId, g.egitim, g.bakiyeler);
-    if (g.depoBakiyeleri?.length) await ozeteDepoBakiyeIsle(tx, subeId, g.egitim, g.depoBakiyeleri);
+    if (g.bakiyeler?.length) await ozeteBakiyeIsle(tx, subeId, g.egitim, g.bakiyeler, g.an);
+    if (g.depoBakiyeleri?.length) await ozeteDepoBakiyeIsle(tx, subeId, g.egitim, g.depoBakiyeleri, g.an);
     await gecmiseYaz(tx, KASA, subeId, g.egitim ? "Kasa stok belgesini eğitimde uyguladı" : "Kasa stok belgesini uyguladı", `${belgeEtiketi(b)}, sürüm ${g.surum}: ${g.uygulanan.length} satır uygulandı, ${g.uygulanmayan.length} uygulanmadı`);
     if (b.durum === "geri_cekildi") await gecmiseYaz(tx, KASA, subeId, "Geri çekme geç kaldı", `${belgeEtiketi(b)}: kasa geri çekmeden önce uygulamıştı; düzeltme yeni sayımla ya da stok çıkışıyla yapılır`);
     return { tekrar: false };
@@ -3227,20 +3228,62 @@ export async function subeninUrunleri(tx: Exec, subeId: string, ids: readonly nu
 }
 
 /**
- * Kasanın "uygulandı" bildirimindeki bakiyeler aynı kipin stok özetine işlenir (sözleşme › `uygulandi` `bakiyeler`): özet yoksa
- * ya da deneme özeti silinmişse dokunulmaz (bir sonraki özet getirir); özetin anı değişmez. Kilit sırası şube → belge → özet
+ * Özetteki bakiyelerin anları (src/lib/perakende/stok-ani.ts). Okuması ve yazımı kendi kayıt noktasında: burada çıkan hata
+ * bildirimi durdurmaz, bakiye anına bakılmadan eskisi gibi yazılır. Özet satırı kilitli olmalı
  */
-async function ozeteBakiyeIsle(tx: Tx, subeId: string, egitim: boolean, bakiyeler: [number, number][]): Promise<void> {
+async function ozetAnlariniOku(tx: Tx, subeId: string, egitim: boolean, ozet: string): Promise<OzetAnlari> {
+  try {
+    return await tx.transaction(async (sp) => {
+      const [r] = await sp.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, kasaStokAnlarKey(subeId)));
+      return ozetAnlariOku((r?.value as Record<string, unknown> | null | undefined)?.[egitim ? "deneme" : "gercek"], ozet);
+    });
+  } catch (e) {
+    console.error("[stok belgesi] bakiyelerin anları okunamadı:", gunlukHatasi(e));
+    return ozetAnlariOku(null, ozet);
+  }
+}
+
+async function ozetAnlariniYaz(tx: Tx, subeId: string, egitim: boolean, anlar: OzetAnlari): Promise<void> {
+  try {
+    await tx.transaction(async (sp) => {
+      await sp.execute(sql`
+        insert into integration_state (key, value) values (${kasaStokAnlarKey(subeId)}, ${JSON.stringify({ [egitim ? "deneme" : "gercek"]: anlar })}::jsonb)
+        on conflict (key) do update set updated_at = now(),
+          value = (case when jsonb_typeof(integration_state.value) = 'object' then integration_state.value else '{}'::jsonb end) || excluded.value`);
+    });
+  } catch (e) {
+    console.error("[stok belgesi] bakiyelerin anları yazılamadı:", gunlukHatasi(e));
+  }
+}
+
+/**
+ * Kasanın "uygulandı" bildirimindeki bakiyeler aynı kipin stok özetine işlenir (sözleşme › `uygulandi` `bakiyeler`): özet yoksa
+ * ya da deneme özeti silinmişse dokunulmaz (bir sonraki özet getirir); özetin anı değişmez. Ürünün saklanan bakiyesinden eski
+ * andaki bakiye yok sayılır (geç gelen bildirim). Kilit sırası şube → belge → özet
+ */
+async function ozeteBakiyeIsle(tx: Tx, subeId: string, egitim: boolean, bakiyeler: [number, number][], bildirimAni: Date): Promise<void> {
   const o = s.magazaStokOzetleri;
-  const [oz] = await tx.select({ bakiyeler: o.bakiyeler }).from(o).where(and(eq(o.branchId, subeId), eq(o.egitim, egitim))).for("update");
+  const [oz] = await tx.select({ bakiyeler: o.bakiyeler, an: o.an, anahtar: o.anahtar }).from(o).where(and(eq(o.branchId, subeId), eq(o.egitim, egitim))).for("update");
   if (!oz?.bakiyeler) return;
   const subeninki = await subeninUrunleri(tx, subeId, bakiyeler.map(([id]) => id));
+  const simdi = Date.now();
+  const an = kiyasAni(bildirimAni, simdi);
+  const anlar = await ozetAnlariniOku(tx, subeId, egitim, oz.anahtar);
   const m = new Map(oz.bakiyeler.map(([id, q]) => [id, q] as const));
-  for (const [id, q] of bakiyeler) if (tamSayi(id) && Number.isFinite(q) && subeninki.has(id)) m.set(id, q);
+  const yazilan = new Set<number>();
+  for (const [id, q] of bakiyeler) {
+    if (!tamSayi(id) || !Number.isFinite(q) || !subeninki.has(id) || bakiyeEski(an, anlar.urun[id] ?? oz.an.getTime(), simdi)) continue;
+    m.set(id, q);
+    yazilan.add(id);
+  }
+  if (!yazilan.size) return;
   await tx
     .update(o)
     .set({ bakiyeler: [...m].sort((a, b) => a[0] - b[0]), updatedAt: new Date() })
     .where(and(eq(o.branchId, subeId), eq(o.egitim, egitim)));
+  if (an === null) return;
+  for (const id of yazilan) anlar.urun[id] = Math.min(an, simdi);
+  await ozetAnlariniYaz(tx, subeId, egitim, anlar);
 }
 
 /** Verilen depo kimliklerinden şubenin olanlar (arşivdekiler dahil): kasanın depo bakiyelerine yalnız şubenin depoları girer */
@@ -3273,22 +3316,34 @@ export async function subeninDepoBakiyeleri(tx: Exec, subeId: string, liste: rea
 /**
  * Kasanın "uygulandı" bildirimindeki depo bakiyeleri aynı kipin özetinin depo dağılımına işlenir (sözleşme › `uygulandi`
  * `depoBakiyeleri`): dağılım bilinmiyorsa (NULL; özet yok, seviye 2 özeti ya da deneme özeti silinmiş) dokunulmaz, bir sonraki
- * özet getirir; değilse çift miktarı 0 ise silinir, değilse yazılır. Özetin anı değişmez. Kilit sırası şube → belge → özet
+ * özet getirir; değilse çift miktarı 0 ise silinir, değilse yazılır. Çiftin saklanan bakiyesinden eski andaki bakiye yok sayılır;
+ * silinen çiftin de anı durur (eski bildirim onu geri getirmez). Özetin anı değişmez. Kilit sırası şube → belge → özet
  */
-async function ozeteDepoBakiyeIsle(tx: Tx, subeId: string, egitim: boolean, depoBakiyeleri: [number, number, number][]): Promise<void> {
+async function ozeteDepoBakiyeIsle(tx: Tx, subeId: string, egitim: boolean, depoBakiyeleri: [number, number, number][], bildirimAni: Date): Promise<void> {
   const o = s.magazaStokOzetleri;
-  const [oz] = await tx.select({ depoBakiyeleri: o.depoBakiyeleri }).from(o).where(and(eq(o.branchId, subeId), eq(o.egitim, egitim))).for("update");
+  const [oz] = await tx.select({ depoBakiyeleri: o.depoBakiyeleri, an: o.an, anahtar: o.anahtar }).from(o).where(and(eq(o.branchId, subeId), eq(o.egitim, egitim))).for("update");
   const eski = depoBakiyeleriOku(oz?.depoBakiyeleri);
-  if (!eski) return;
+  if (!oz || !eski) return;
+  const simdi = Date.now();
+  const an = kiyasAni(bildirimAni, simdi);
+  const anlar = await ozetAnlariniOku(tx, subeId, egitim, oz.anahtar);
   const m = new Map(eski.map((x) => [`${x[0]}:${x[1]}`, x] as const));
+  const yazilan: string[] = [];
   for (const [d, u, q] of await subeninDepoBakiyeleri(tx, subeId, depoBakiyeleri)) {
-    if (q === 0) m.delete(`${d}:${u}`);
-    else m.set(`${d}:${u}`, [d, u, q]);
+    const k = `${d}:${u}`;
+    if (bakiyeEski(an, anlar.depo[k] ?? oz.an.getTime(), simdi)) continue;
+    if (q === 0) m.delete(k);
+    else m.set(k, [d, u, q]);
+    yazilan.push(k);
   }
+  if (!yazilan.length) return;
   await tx
     .update(o)
     .set({ depoBakiyeleri: [...m.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]), updatedAt: new Date() })
     .where(and(eq(o.branchId, subeId), eq(o.egitim, egitim)));
+  if (an === null) return;
+  for (const k of yazilan) anlar.depo[k] = Math.min(an, simdi);
+  await ozetAnlariniYaz(tx, subeId, egitim, anlar);
 }
 
 export interface KasaOkutmaSonucu {

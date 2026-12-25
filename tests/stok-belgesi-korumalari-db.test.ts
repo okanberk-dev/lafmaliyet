@@ -1,7 +1,11 @@
 // Mağaza stok belgesinin korumaları, gerçek Postgres'te (docs/MAGAZA-STOK.md):
 // - yazılmayan okutmalar: belge kapandıktan sonra gelen okutma belgeye girmez, ama barkodu, ürünü, adedi ve cihazıyla kayda
 //   geçer; yetkili belgede görür, personelin yanıtında yok; yinelenen gönderim artırmaz; belgenin satırları, toplamı ve
-//   sürümü değişmez; kayıt kasaya gitmez; kişi adı tutmaz.
+//   sürümü değişmez; kayıt kasaya gitmez; kişi adı tutmaz;
+// - eski bakiye yenisini ezmez: kasanın "uygulandı" bildirimleri ters sırayla gelirse ürünün ve (depo, ürün) çiftinin yeni
+//   bakiyesi kalır. Kıyaslanan an bakiyenin kasada okunduğu andır: ikisini de kasa yazar ve panelin saatine kendisi çevirir
+//   (ürünü son yazan bildirimin anı, yoksa özetin anı). Eşit an, bozuk ya da çok ileri an ve anı bilinmeyen kayıt eskisi gibi
+//   yazılır; yinelenen bildirim (aynı anahtar) hiçbir şey yazmaz; bildirim bu yüzden hiçbir durumda reddedilmez.
 //
 // STOK_KORUMA_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
 // geçici veritabanını açar, sonunda siler.
@@ -161,5 +165,95 @@ describe("mağaza stok belgesinin korumaları, veritabanında", { skip: !SERVER_
     await red(gonder(c.id, [olay({ barkod: "8680000000013", adet: 2 })]), BELGE_KAPALI);
     assert.deepEqual((await b.yazilmayanOkutmalar(kisi.mudur, c.id, "nairobi", db)).map((x) => x.satirlar), [[{ barkod: "8680000000013", ad: "Duvet Cover Beige", adet: 3 }]]);
     assert.equal((await belgeOku(c.id)).kasaBildirimleri.uygulandi.anahtar, "koruma-uygulandi-1");
+  });
+
+  // ---------------------------------------------------------------- Eski bakiye yenisini ezmez
+
+  const DAKIKA = 60_000;
+  let depo = 0;
+  const depoAc = async () => (depo ||= (await db.insert(s.magazaDepolari).values({ branchId: "nairobi", ad: "Arka depo" }).returning({ id: s.magazaDepolari.id }))[0].id);
+  const ozetYaz = async (an: Date, bakiyeler: [number, number][], depoBakiyeleri: [number, number, number][] | undefined, egitim = false) =>
+    kasa.kasaOzetiYaz("nairobi", { kasa: KASA, anahtar: `ozet-${randomUUID()}`, egitim, an, neden: "belge", bakiyeler, depoBakiyeleri, disarida: 0 }, db);
+  const ozetOku = async () => {
+    const o = await kasa.stokOzeti("nairobi", db);
+    return { bakiyeler: o.gercek?.bakiyeler, depoBakiyeleri: o.gercek?.depoBakiyeleri };
+  };
+  /** Tamamlanmış yeni bir mal kabulün "uygulandı" bildirimi */
+  const uygulandi = async (an: Date, bakiyeler: [number, number][], depoBakiyeleri?: [number, number, number][], egitim = false, anahtar = `uygulandi-${randomUUID()}`) => {
+    const mk = await b.belgeAc(kisi.personel, "nairobi", { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Raf" }, db);
+    await gonder(mk.id, [olay({ urunId: urun.bej })]);
+    const t = await b.belgeyiTamamla(kisi.mudur, mk.id, db);
+    const g = { belge: mk.id, surum: t.surum, kasa: KASA, egitim, an, uygulanan: [[urun.bej, 1]] as [number, number][], uygulanmayan: [], bakiyeler, depoBakiyeleri, anahtar };
+    const r = await b.kasaUygulandiYaz("nairobi", g, db);
+    assert.equal((await belgeOku(mk.id)).durum, "uygulandi", "bildirim her durumda yazılır");
+    return { g, r };
+  };
+
+  test("iki bakiye ters sırayla gelir: ürün ve depo başına yenisi kalır; eşit an bugünkü gibi yazılır; yinelenen bildirim yazmaz", async () => {
+    const d = await depoAc();
+    const t0 = Date.now() - 60 * DAKIKA;
+    const t = (dk: number) => new Date(t0 + dk * DAKIKA);
+    await ozetYaz(t(0), [[urun.bej, 5], [urun.gri, 2]], [[d, urun.bej, 1]]);
+    const yeni = await uygulandi(t(20), [[urun.bej, 9]], [[d, urun.bej, 4]]);
+    // Daha önce uygulanmış belgenin bildirimi sonra gelir: bej'i eskiye döndürmez, yalnız kendi ürünü yazılır
+    const gec = await uygulandi(t(10), [[urun.bej, 7], [urun.gri, 3]], [[d, urun.bej, 2], [d, urun.gri, 1]]);
+    assert.deepEqual(gec.r, { tekrar: false });
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 9], [urun.gri, 3]], depoBakiyeleri: [[d, urun.bej, 4], [d, urun.gri, 1]] });
+    // Özetten de eski bildirim: özet onu zaten içeriyor
+    await uygulandi(t(-5), [[urun.bej, 1], [urun.gri, 1]], [[d, urun.gri, 8]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 9], [urun.gri, 3]], depoBakiyeleri: [[d, urun.bej, 4], [d, urun.gri, 1]] });
+    // Eşit an: son gelen yazılır
+    await uygulandi(t(20), [[urun.bej, 11]], [[d, urun.bej, 6]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 11], [urun.gri, 3]], depoBakiyeleri: [[d, urun.bej, 6], [d, urun.gri, 1]] });
+    // Yinelenen bildirim: aynı anahtarla yeniden gelen eski gönderim
+    assert.deepEqual(await b.kasaUygulandiYaz("nairobi", yeni.g, db), { tekrar: true });
+    assert.deepEqual((await ozetOku()).bakiyeler, [[urun.bej, 11], [urun.gri, 3]]);
+  });
+
+  test("depoda sıfıra inen ürünü eski bildirim geri getirmez; yeni özet anları sıfırlar ve kendi anıyla kıyaslanır", async () => {
+    const d = await depoAc();
+    const t0 = Date.now() - 50 * DAKIKA;
+    const t = (dk: number) => new Date(t0 + dk * DAKIKA);
+    await ozetYaz(t(0), [[urun.bej, 5]], [[d, urun.bej, 3]]);
+    await uygulandi(t(10), [[urun.bej, 5]], [[d, urun.bej, 0]]);
+    await uygulandi(t(5), [[urun.bej, 6]], [[d, urun.bej, 4]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 5]], depoBakiyeleri: [] });
+    // Özette olmayan depo çifti özetin anında sıfırdır: özetten eski bildirim onu da geri getirmez
+    await uygulandi(t(-1), [], [[d, urun.gri, 4]]);
+    assert.deepEqual((await ozetOku()).depoBakiyeleri, []);
+    await ozetYaz(t(20), [[urun.bej, 8]], [[d, urun.bej, 2]]);
+    await uygulandi(t(15), [[urun.bej, 1]], [[d, urun.bej, 1]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 8]], depoBakiyeleri: [[d, urun.bej, 2]] });
+    await uygulandi(t(21), [[urun.bej, 10]], [[d, urun.bej, 3]]);
+    assert.deepEqual(await ozetOku(), { bakiyeler: [[urun.bej, 10]], depoBakiyeleri: [[d, urun.bej, 3]] });
+  });
+
+  test("saat: çok ileri an yazılır ama sonrakini durdurmaz; deneme ayrı; saklanan anlar bozuksa bildirim yine işlenir", async () => {
+    const t0 = Date.now() - 20 * DAKIKA;
+    const t = (dk: number) => new Date(t0 + dk * DAKIKA);
+    await ozetYaz(t(0), [[urun.bej, 5]], undefined);
+    // Panelin saatinden günlerce ileri an: bugünkü gibi yazılır, anı saklanmaz; ardından gelen doğru saatli bakiye de yazılır
+    await uygulandi(new Date(Date.now() + 3 * 86_400_000), [[urun.bej, 6]]);
+    assert.deepEqual((await ozetOku()).bakiyeler, [[urun.bej, 6]]);
+    await uygulandi(t(2), [[urun.bej, 7]]);
+    assert.deepEqual((await ozetOku()).bakiyeler, [[urun.bej, 7]]);
+    // Kasanın saati birkaç dakika ileride: anı panelin saatini aşmadan saklanır, düzelen saatle gelen bakiye durmaz
+    await uygulandi(new Date(Date.now() + 4 * DAKIKA), [[urun.bej, 8]]);
+    await uygulandi(new Date(), [[urun.bej, 9]]);
+    assert.deepEqual((await ozetOku()).bakiyeler, [[urun.bej, 9]]);
+    // Deneme kendi özetiyle kıyaslanır; gerçek özete dokunmaz
+    await ozetYaz(t(0), [[urun.bej, 100]], undefined, true);
+    await uygulandi(t(3), [[urun.bej, 101]], undefined, true);
+    await uygulandi(t(1), [[urun.bej, 99]], undefined, true);
+    const o = await kasa.stokOzeti("nairobi", db);
+    assert.deepEqual([o.gercek?.bakiyeler, o.deneme?.bakiyeler], [[[urun.bej, 9]], [[urun.bej, 101]]]);
+    // Bozuk kayıt: bildirim reddedilmez, bakiye özetin anıyla kıyaslanıp yazılır ve kayıt yeniden kurulur
+    for (const bozuk of ['"x"', "[1]", '{"gercek": 4}', '{"gercek": {"ozet": 1, "urun": []}}']) {
+      await db.execute(sql`update integration_state set value = ${bozuk}::jsonb where key = 'pos_kasa_stok_anlar:nairobi'`);
+      await uygulandi(t(4), [[urun.bej, 12]]);
+      assert.deepEqual((await ozetOku()).bakiyeler, [[urun.bej, 12]], bozuk);
+      await uygulandi(t(3), [[urun.bej, 1]]);
+      assert.deepEqual((await ozetOku()).bakiyeler, [[urun.bej, 12]], bozuk);
+    }
   });
 });
