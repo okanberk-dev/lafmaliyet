@@ -33,6 +33,7 @@ import { paraMetin } from "./para-metin";
 import type { PosCommission } from "./calc/engine";
 import { kararHata } from "./karar-hata-metin";
 import { ortakBicim } from "./dil/ortak-bicim";
+import { gelirGiderKural } from "./gelir-gider-kural-metin";
 import { genelBakisHesapMetin } from "./genel-bakis-hesap-metin";
 import { giderHata } from "./giderler-hata-metin";
 import { sumKurus } from "./money";
@@ -162,7 +163,7 @@ export const IADE_CIRO_NOTU =
 
 /** Gelir-gider'in yabancı tablosunda net ciro satırının adı ve alt yazısı (Türkiye tablosunun IADE_NET_KEY satırı) */
 export const IADE_NET_ETIKETI = genelBakisHesapMetin.tr.netCiroKdvDahil;
-export const IADE_NET_ALT = "Aylık ciro − önceki günlerin fişinden yapılan iadeler (iadenin yapıldığı ayda)";
+export const IADE_NET_ALT = gelirGiderKural.tr.iadeNetAlt;
 
 /**
  * Satışlar'ın kart komisyonu notu (PN06): kartın komisyonu KDV'ye ve ürün kataloğuna bağlı değildir, ülkenin oranı bilinsin
@@ -289,8 +290,7 @@ export const YABANCI_BRUT_EKRANDA =
  * lirasıdır, yabancı şubenin Gelir-gider'i salt okunurdur (P10a). Ekran "hazir" olduğu için para kapısı reddetmez; eylem
  * bu metinle reddeder
  */
-export const YABANCI_PNL_HUCRESI =
-  "Gelir-gider bu şubede salt okunur: elle yazılan tutarlar Türk lirasıyla, işletme geneli tutulur. Yazmak için şube seçiciden Türkiye şubesini ya da Tümü'yü seçin.";
+export const YABANCI_PNL_HUCRESI = zMetin(gelirGiderKural, (m) => m.yabanciHucre);
 
 /**
  * Kâr hedefi (saveProfitTarget) yabancı para birimli şubeye: hedef ay sonu tahminiyle karşılaştırılır, tahmin Türkiye'nin
@@ -363,5 +363,4 @@ export const YABANCI_GIDER_ALANI = zMetin(giderHata, (m) => m.turkiyeVergiAlanla
  * hücreler şubesiz ve Türk lirasıdır (pnl_entries), yabancı şubenin sabit gideri şilinle. Tuzla ya da "Tümü" seçiliyken
  * de yazılmaz (yazılan lira, o şube seçiliyken şilin diye sayılırdı); yabancı şube seçiliyken Gelir-gider zaten salt okunur
  */
-export const YABANCI_SABIT_HUCRESI =
-  "Bu sabit gider Türk lirası dışında bir para biriminde tutuluyor; Gelir-gider'de elle tutar yazılmaz. Tutarı Sabit giderler'de, şube seçiciden giderin şubesini seçerek düzeltin.";
+export const YABANCI_SABIT_HUCRESI = zMetin(gelirGiderKural, (m) => m.yabanciSabitHucre);

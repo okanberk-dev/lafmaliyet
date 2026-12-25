@@ -4,6 +4,8 @@
 // giderlerin tamamıdır. Saf; testi tests/isletme-geneli.test.ts.
 
 import type { PnlMonthCalc } from "./calc/engine";
+import type { Dil } from "./dil";
+import { gelirGiderKural } from "./gelir-gider-kural-metin";
 
 /** Kırılımın ay hesabından kullandıkları */
 export type BreakdownMonth = Pick<PnlMonthCalc, "revenueTotalNet" | "expenses" | "profit" | "shared"> & Partial<Pick<PnlMonthCalc, "site" | "byBranch">>;
@@ -45,7 +47,9 @@ export function branchBreakdown(
   branches: readonly { id: string; name: string; months: readonly BreakdownMonth[] }[],
   all: readonly BreakdownMonth[],
   names: Readonly<Record<string, string>> = {},
+  dil: Dil = "tr",
 ): BranchBreakdown {
+  const soz = gelirGiderKural(dil);
   const columns: BreakdownColumn[] = branches.map((b) => ({
     key: b.id,
     label: b.name,
@@ -61,14 +65,14 @@ export function branchBreakdown(
   const channelCost = sum([...channels.values()]);
   if (Math.abs(channelCost) >= 0.005) {
     const ids = [...channels.keys()];
-    columns.push({ key: "kanallar", label: ids.length === 1 && names[ids[0]] ? names[ids[0]] : "Diğer kanallar", revenue: 0, expenses: channelCost, profit: -channelCost });
+    columns.push({ key: "kanallar", label: ids.length === 1 && names[ids[0]] ? names[ids[0]] : soz.digerKanallar, revenue: 0, expenses: channelCost, profit: -channelCost });
   }
   const online = sum(all.map((m) => m.site?.total ?? 0));
   const shared = sum(all.map((m) => m.shared.total));
-  columns.push({ key: "isletme", label: "İşletme geneli", revenue: online, expenses: shared, profit: online - shared });
+  columns.push({ key: "isletme", label: soz.isletmeGeneli, revenue: online, expenses: shared, profit: online - shared });
   const total: BreakdownColumn = {
     key: "tumu",
-    label: "Tümü",
+    label: soz.tumu,
     revenue: sum(all.map((m) => m.revenueTotalNet ?? 0)),
     expenses: sum(all.map((m) => m.expenses)),
     profit: sum(all.map((m) => m.profit)),

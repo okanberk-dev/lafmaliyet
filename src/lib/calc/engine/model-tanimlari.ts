@@ -1,8 +1,10 @@
-import { money, monthLabel, num, pct, tl } from "../../format";
+import { money, num, pct, tl } from "../../format";
 import { dayRangeTR } from "../../asilpos/sales";
 import type { Dil } from "../../dil";
+import { ortakBicim } from "../../dil/ortak-bicim";
 import { genelBakisHesapMetin } from "../../genel-bakis-hesap-metin";
 import { malMaliyetiMetin } from "./mal-maliyeti-metin";
+import { pnlMotorMetin } from "./pnl-motor-metin";
 import type { OptionKind, SiteRevenue } from "../../site-sales/calc";
 import type { SiteSalesLine } from "../../site-sales/schema";
 import type { StockLayer } from "../fifo";
@@ -25,6 +27,8 @@ import { sum } from "./yardimcilar";
 import type { ProductEconomics } from "./urun-ekonomisi";
 import type { FixedHistoryEntry, RangeStatus, StaffHistoryEntry } from "./surumler";
 import type { PersonnelSummary, StaffCost } from "./personel";
+
+const soz = pnlMotorMetin.tr;
 
 // ============================================================================
 // Model
@@ -145,31 +149,28 @@ export interface PnlCell {
  * çalışanların kendi SGK + işsizlik kesintisi ve yemek / yol / prim ekleri de içindedir (denetim E-44): bordrodaki
  * işveren payı yazılırsa ödenen kesintiler ve ekler giderden düşerdi. Genel bakış da aynı adı kullanır (insights.ts)
  */
-export const PERSONNEL_EXTRA_LABEL = "PERSONEL SGK, KESİNTİLER + EK ÖDEMELER (maliyet − net)";
-export const PERSONNEL_EXTRA_HINT =
-  "Personel sayfasındaki maliyet − net maaş: çalışanların SGK + işsizlik kesintisi, işveren SGK + işsizlik payı ve yemek / yol / prim ekleri; × (açık gün ÷ ayın gün sayısı), maaş satırı gibi. Yemek kartı kendi satırındadır (PERSONEL YEMEK KARTI). Elle yazacaksanız bordrodaki toplam işveren maliyeti − net maaşlar − yemek kartı (yemek / yol / prim dahil); yalnız işveren payını yazmayın.";
+export const PERSONNEL_EXTRA_LABEL = soz.personelEk;
+export const PERSONNEL_EXTRA_HINT = soz.personelEkIpucu;
 
 /** Gelir-gider'in işletme geneli payı satırı (Faz 5, sahibin kararı 4; yalnız şube seçiliyken, bilgi) */
 export const SHARED_KEY = "shared:total";
-export const SHARED_ROW_LABEL = "İŞLETME GENELİ PAYI (bilgi)";
-export const SHARED_ROW_HINT =
-  "Şubenin kârına girmez; Tümü'de bir kez sayılır. İşletme geneli giderlerin dönemdeki tamamı (bölüştürme değil): şubesi seçilmemiş sabit giderler ve stopajı, şubesi boş harcamalar ve harcamaya bağlı faturalar, Gelir-gider'e elle yazılan tutarlar (su, doğalgaz, harici…), komisyon faturaları. Tümü'nün günüyle oranlanır. Yazmak ya da düzeltmek için soldan Tümü'nü seçin.";
+export const SHARED_ROW_LABEL = soz.genelPay;
+export const SHARED_ROW_HINT = soz.genelPayIpucu;
 
 /** İşletme geneli payının bileşimi: en büyük kalemler ("Instagram reklamı 30.000 ₺, SU GİDERİ 2.000 ₺ …") */
 export function sharedInfoText(parts: readonly { label: string; amount: number }[]): string {
-  if (!parts.length) return "Bu ay işletme geneli gider yok.";
+  if (!parts.length) return soz.genelGiderYok;
   const top = [...parts].sort((a, b) => b.amount - a.amount);
   const head = top.slice(0, 5).map((x) => `${x.label} ${tl(x.amount)}`);
-  return `İşletme geneli: ${head.join(", ")}${top.length > 5 ? ` ve ${top.length - 5} kalem daha` : ""}. Şubenin kârına girmez; Tümü'de bir kez sayılır.`;
+  return soz.genelPayDokumu(head.join(", "), top.length > 5 ? soz.veKalemDaha(top.length - 5) : "");
 }
 
 /** Gelir-gider'in personel yemek kartı satırı (Faz 5; işaretli kişilerin günlük tutar × günü) */
 export const MEAL_CARD_KEY = "personnel:meal";
 /** Gelir-gider'in part-time satırı (Faz 5; günlük ücret × çağrıldığı gün + ek ödeme) */
 export const PART_TIME_KEY = "personnel:parttime";
-export const PART_TIME_ROW_LABEL = "PART-TIME (GÜNLÜK ÜCRET)";
-export const PART_TIME_HINT =
-  "Maaşlar'da part-time kişiler: günlük ücret × Vardiya'da o şubede çağrıldığı gün + ek ödeme (yemek kartı kendi satırında). Günlük ücret işletmenin gün başına maliyetidir, SGK brütleştirmesi yok. Gün oranı uygulanmaz; süren ayda bugüne kadarki vardiyalar (kasa raporlarının son günü, rapor yoksa elle girilen açık gün; ay bilgisi yoksa 0, maaş satırı gibi). Vardiya kişisi bağlı değilse tutar tahmin edilmez, hücre uyarır.";
+export const PART_TIME_ROW_LABEL = soz.partTimeSatiri;
+export const PART_TIME_HINT = soz.partTimeIpucu;
 /** Net maaş dışındaki personel hücreleri (vergi köprüsü bunları maliyet − net ile birlikte sayar) */
 export const PERSONNEL_SUB_KEYS: readonly string[] = ["personnel:employer", MEAL_CARD_KEY, PART_TIME_KEY];
 
@@ -177,8 +178,8 @@ export const PERSONNEL_SUB_KEYS: readonly string[] = ["personnel:employer", MEAL
 export function partTimeText(rows: readonly Pick<StaffCost, "staff" | "calledDays" | "dailyWages">[]): string {
   const parts = rows
     .filter((r) => r.calledDays !== null)
-    .map((r) => `${r.staff.name}: ${r.calledDays} gün × ${tl(r.staff.dailyWage ?? 0)}${r.staff.extras ? ` + ek ${tl(r.staff.extras)}` : ""}`);
-  return parts.length ? `${parts.join(" · ")}. Vardiya'daki çalışma günleri; brütleştirilmez.` : "Vardiya'ya bağlı part-time kişi yok.";
+    .map((r) => soz.partTimeKisi(r.staff.name, r.calledDays, tl(r.staff.dailyWage ?? 0), r.staff.extras ? soz.partTimeEk(tl(r.staff.extras)) : ""));
+  return parts.length ? soz.partTimeDokumu(parts.join(" · ")) : soz.partTimeYok;
 }
 
 /**
@@ -188,8 +189,8 @@ export function partTimeText(rows: readonly Pick<StaffCost, "staff" | "calledDay
 export function partTimeCountText(rows: readonly Pick<StaffCost, "calledDays">[]): string {
   const linked = rows.filter((r) => r.calledDays !== null).length;
   return linked
-    ? `${linked} part-time kişi: günlük ücret × Vardiya'daki çalışma günü + ek ödeme; brütleştirilmez. Kişi kişi döküm yöneticide.`
-    : "Vardiya'ya bağlı part-time kişi yok.";
+    ? soz.partTimeSayisi(linked)
+    : soz.partTimeYok;
 }
 
 /** Bağlantısız part-time uyarısı (hücre ve Maaşlar) */
@@ -199,11 +200,10 @@ export function partTimeUnlinkedText(people: readonly Pick<Staff, "name">[], dil
 
 /** Bağlantısız part-time uyarısının kişisiz hâli (maaşı görmeyen rol): kişi sayısı, ad yok; Maaşlar yöneticinin */
 export function partTimeUnlinkedCountText(count: number): string {
-  return `${count} part-time kişinin Vardiya kişisi bağlı değil, çağrıldığı gün bilinmiyor; günlük ücreti sayılmadı (tahmin yok). Bağlantıyı yönetici Maaşlar'da seçer.`;
+  return soz.partTimeBagsizSayi(count);
 }
-export const MEAL_CARD_ROW_LABEL = "PERSONEL YEMEK KARTI";
-export const MEAL_CARD_HINT =
-  "Maaşlar'da yemek kartı işaretli kişiler: günlük tutar × ayda gün (Ayarlar › Personel yemek kartı, 330 ₺ × 26); brütleştirilmez, SGK'ya girmez. × (açık gün ÷ ayın gün sayısı), maaş satırı gibi; biten ayın her AsilPOS günü çalışanlarıyla geldiyse gün AsilPOS'ta çalıştığı gündür, oranlanmaz. İşletme geneli \"Personel yemeği\" sabit gideri de varsa aynı yemek iki kez sayılabilir (Genel bakış uyarır).";
+export const MEAL_CARD_ROW_LABEL = soz.yemekKartiSatiri;
+export const MEAL_CARD_HINT = soz.yemekKartiIpucu("330 ₺");
 
 /**
  * Yemek kartı hücresinin bu ayki bileşimi: "2 kişi × 330 ₺ × 26 gün = 17.160 ₺" (gün oranıyla). AsilPOS'ta çalıştığı
@@ -229,15 +229,15 @@ export function mealCardText(
     const dayCounts = [...new Set(rest.map((r) => r.mealDays))];
     const head =
       dayCounts.length === 1
-        ? `${rest.length} kişi × ${tl(st.mealCardDaily)} × ${dayCounts[0]} gün = ${tl(total)}`
-        : `${rest.length} kişi, günlük ${tl(st.mealCardDaily)}: ${tl(total)}`;
-    parts.push(`${head}${Math.abs(ratio - 1) > 1e-9 ? ` × ${days} / ${dim} gün` : ""}`);
+        ? soz.yemekKartiAyniGun(rest.length, tl(st.mealCardDaily), dayCounts[0], tl(total))
+        : soz.yemekKartiKarisikGun(rest.length, tl(st.mealCardDaily), tl(total));
+    parts.push(`${head}${Math.abs(ratio - 1) > 1e-9 ? soz.yemekKartiOran(days, dim) : ""}`);
   }
   if (fromAsilpos.length) {
-    const who = opts.names === false ? `${fromAsilpos.length} kişi` : fromAsilpos.map((r) => `${r.staff?.name ?? "kişi"} ${r.asilposDays} gün`).join(", ");
-    parts.push(`AsilPOS'ta çalıştığı günle (oranlanmaz): ${who} = ${tl(sum(fromAsilpos.map((r) => r.mealCard)))}`);
+    const who = opts.names === false ? soz.kisiSayisi(fromAsilpos.length) : fromAsilpos.map((r) => soz.kisiGun(r.staff?.name ?? "kişi", r.asilposDays)).join(", ");
+    parts.push(soz.yemekKartiAsilpos(who, tl(sum(fromAsilpos.map((r) => r.mealCard)))));
   }
-  return `Yemek kartı ${parts.join("; ")}; brütleştirilmez.`;
+  return soz.yemekKartiDokumu(parts.join("; "));
 }
 
 /** `personnel:employer` hücresinin bu ayki bileşimi (gün oranıyla; parçaların toplamı hücrenin hesaplanan değeri) */
@@ -249,16 +249,15 @@ export function personnelExtraText(
   legal = false,
 ): string {
   const parts = [
-    `${legal ? "çalışanların SGK, işsizlik, gelir ve damga vergisi kesintisi" : "çalışanların SGK + işsizlik kesintisi"} ${tl(p.deductions * ratio)}`,
-    `işveren SGK + işsizlik ${tl((p.employerSgk + p.employerUnemployment) * ratio)}`,
-    `yemek / yol / prim ${tl(p.extras * ratio)}`,
+    `${legal ? soz.kesintilerYasal : soz.kesintiler} ${tl(p.deductions * ratio)}`,
+    soz.isverenPayi(tl((p.employerSgk + p.employerUnemployment) * ratio)),
+    soz.yemekYolPrim(tl(p.extras * ratio)),
   ];
-  return `Bu ay${Math.abs(ratio - 1) > 1e-9 ? ` (${days} / ${dim} gün)` : ""}: ${parts.join(", ")}.${legal ? ` ${PERSONNEL_LEGAL_NOTE}` : ""}`;
+  return soz.personelEkDokumu(Math.abs(ratio - 1) > 1e-9 ? soz.gunOrani(days, dim) : "", parts.join(", "), legal ? ` ${PERSONNEL_LEGAL_NOTE}` : "");
 }
 
 /** Hesap kuralı sürümü 3 ayında personel hücresinin notu (EX1 PR 10) */
-export const PERSONNEL_LEGAL_NOTE =
-  "Hesap kuralı sürümü 3: tam zamanlı kişilerin brütü ve işveren payı yasal bordrodan (gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası, damga vergisi, yılın SGK oranları); Maaşlar'daki SGK oranları bu ayda kullanılmaz.";
+export const PERSONNEL_LEGAL_NOTE = soz.yasalBordroNotu;
 
 /**
  * Sürüm 3 ayında işe başlama ayı boş kişilerin uyarısı: yıl içi matrah varsayımla (şubesinin ilk satış ayından). Yalnız
@@ -267,13 +266,13 @@ export const PERSONNEL_LEGAL_NOTE =
  * önce dönemin açılmasını söyler
  */
 export function legalStartAssumedText(people: readonly Pick<Staff, "name">[], names = true): string {
-  const who = names ? `${people.map((p) => p.name).join(", ")}: işe başlama ayı boş` : `${people.length} kişinin işe başlama ayı boş`;
-  return `${who}; yasal bordronun yıl içi matrahı şubesinin ilk satış ayından sayıldı (varsayım). Maaşlar'da işe başlama ayını girin; aynı yılın kapanmış bir hesap kuralı sürümü 3 ayının personel rakamını değiştirecekse önce dönemi açın (Ayarlar › Dönem kapanışı).`;
+  const who = names ? soz.iseBaslamaAdlar(people.map((p) => p.name).join(", ")) : soz.iseBaslamaSayi(people.length);
+  return soz.iseBaslamaVarsayim(who);
 }
 
 /** Sürüm 3 ayında yılın bordro değerleri tabloda yok ya da açıklanmamış: son bilinen yılın değerleriyle (tahmin) */
 export function legalEstimatedText(month: string): string {
-  return `${month.slice(0, 4)} bordro değerleri henüz açıklanmadı: yasal bordro son bilinen yılın değerleriyle hesaplandı (tahmin).`;
+  return soz.bordroTahmini(month.slice(0, 4));
 }
 
 /**
@@ -330,19 +329,19 @@ export function posCommissionText(pc: PosCommission, nameOf: (id: string | null)
     const name = nameOf(p.branchId);
     const who = name ? `${name} ` : "";
     return p.card !== null
-      ? `${who}kart ${money(p.card)} × ${ratePct(p.rate)} = ${money(p.amount)}`
-      : `${who}ciro × ${ratePct(p.rate)} × banka kartı payı = ${money(p.amount)} (kasa kartı yok)`;
+      ? soz.posKart(who, money(p.card), ratePct(p.rate), money(p.amount))
+      : soz.posCiroPayi(who, ratePct(p.rate), money(p.amount));
   });
-  return `Banka POS komisyonu, yemek kartı hariç: ${parts.join("; ")}.`;
+  return soz.posDokumu(parts.join("; "));
 }
 
 /** POS komisyonu hücresinin bu ayki kart payı: nereden ve yemek kartı hariç mi (bankShareOf) */
 export function bankShareText(b: { rate: number; source: "manual" | "kasa" | "ayar"; split: boolean; meal: number | null }): string {
   const p = (r: number) => pct(r);
-  if (b.split && b.source === "kasa") return `Kart payı ${p(b.rate)}: kasa raporlarından kart ÷ Z toplamı${b.meal ? ` (yemek kartı ${p(b.meal)} hariç)` : ""}.`;
-  if (b.split) return `Kart payı ${p(b.rate)}: elle yazılan kartlı orandan kasa raporlarındaki yemek kartı payı (${p(b.meal ?? 0)}) düşüldü.`;
-  if (b.source === "manual") return `Kartlı satış oranı ${p(b.rate)} (elle yazılan; kasa raporu yok, yemek kartı payı ayrılamadı).`;
-  return `Kartlı satış oranı ${p(b.rate)} (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı).`;
+  if (b.split && b.source === "kasa") return soz.kartPayiKasa(p(b.rate), b.meal ? soz.yemekKartiHaric(p(b.meal)) : "");
+  if (b.split) return soz.kartPayiElle(p(b.rate), p(b.meal ?? 0));
+  if (b.source === "manual") return soz.kartliOranElle(p(b.rate));
+  return soz.kartliOranAyar(p(b.rate));
 }
 
 export interface PnlRowDef {
@@ -509,13 +508,13 @@ export function uncountedCogsText(method: CogsMethod | null, dil: Dil = "tr"): s
 }
 
 /** Sayımı olmayan aylar yöntemlerine göre: "Temmuz 2026, Ağustos 2026: mal maliyeti … ; Kasım 2026: mal maliyeti …" */
-export function uncountedCogsSummary(methodOf: (month: string) => CogsMethod | null, months: readonly string[]): string {
+export function uncountedCogsSummary(methodOf: (month: string) => CogsMethod | null, months: readonly string[], dil: Dil = "tr"): string {
   const groups = new Map<CogsMethod | null, string[]>();
   for (const m of months) {
     const k = methodOf(m) === "sayim" ? null : methodOf(m);
     groups.set(k, [...(groups.get(k) ?? []), m]);
   }
-  return [...groups].map(([k, ms]) => `${ms.map(monthLabel).join(", ")}: ${uncountedCogsText(k)}`).join("; ");
+  return [...groups].map(([k, ms]) => `${ms.map(ortakBicim(dil).monthLabel).join(", ")}: ${uncountedCogsText(k, dil)}`).join("; ");
 }
 
 /** Ayın reçeteye göre mal tüketimi (KDV hariç; engine.ts cogsConsumption) */

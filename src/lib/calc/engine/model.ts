@@ -62,6 +62,7 @@ import {
   withVersion,
 } from "./surumler";
 import { malMaliyetiMetin } from "./mal-maliyeti-metin";
+import { pnlMotorMetin } from "./pnl-motor-metin";
 import { isPartTime, type PersonnelSummary, personnelSummary, staffCost, staffShiftRef } from "./personel";
 import {
   fixedForMonth,
@@ -159,6 +160,8 @@ export function pnlYearValue(model: Pick<Model, "pnlValue" | "tekKurusAt">, calc
   if (vals.every((v) => v === null)) return null;
   return aylarToplami(model.tekKurusAt, calcs.map((c, i) => ({ month: c.month, v: vals[i] ?? 0 })));
 }
+
+const soz = pnlMotorMetin.tr;
 
 export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   const personal = opts.personal === true;
@@ -2054,12 +2057,12 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     let cogs: number;
     if (ds.branchView) {
       // Şube görünümü: devir işletmenindir, şubenin maliyeti reçeteden (stockFlow); alınan mal bilgi olarak kalır
-      const shared = `${ds.branchView.name} seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre.`;
+      const shared = soz.subeSeciliDevir(ds.branchView.name);
       cells.set("stock:opening", { value: null, computed: null, overridden: false, info: shared });
       cells.set("stock:closing", { value: null, computed: null, overridden: false, info: shared });
       const purchasedInfo = ds.sharedCostsHidden
-        ? "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden)."
-        : "Bilgi: şubenin ve İşletme geneli seçilmiş mal faturaları; mal maliyetine girmez (şubenin mal maliyeti reçeteden).";
+        ? soz.bilgiSubeFaturalari
+        : soz.bilgiSubeVeGenelFaturalar;
       cells.set("stock:purchased", { value: purchases, computed: purchases, overridden: false, info: purchasedInfo });
       opening = 0;
       closing = 0;
@@ -2070,7 +2073,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       // Devreden mal: elle yazılan olduğu gibi, hesaplanan sürüm 2'de kuruşa (stok akışının kendisi ham: flow)
       const closingValue = cl.overridden ? flow.closing : out(flow.closing);
       const closingCell: PnlCell = { value: closingValue, computed: cl.overridden ? out(cl.computed) : closingValue, overridden: cl.overridden, note: cl.overridden ? noteOf("stock:closing") : null };
-      if (flow.estimatedClosing) closingCell.info = "Ay sonu sayımı yok: tahmini devir (açılış + alınan − tahmini mal maliyeti). Sayım girilince ya da buraya yazılınca o tutar geçer.";
+      if (flow.estimatedClosing) closingCell.info = soz.tahminiDevir;
       if (flow.method) closingCell.tag = flow.estimatedClosing ? "tahmini" : "sayım";
       cells.set("stock:closing", closingCell);
       closing = closingValue;
@@ -2113,7 +2116,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     addSection("personel", auto("personnel:employer", scaled ? scaled.total - scaled.net - scaled.mealCard : (fullTotal - pers.net - pers.mealCard) * ratio));
     const legalMonth = fullRows.some((r) => r.legal);
     cells.get("personnel:employer")!.info = scaled
-      ? `${personnelExtraText(scaled, 1, dim, dim, legalMonth)} Her kişi kendi şubesinin günüyle oranlandı.`
+      ? soz.herKisiKendiSubesinin(personnelExtraText(scaled, 1, dim, dim, legalMonth))
       : personnelExtraText(pers, ratio, days, dim, legalMonth);
     // Sürüm 3: işe başlama ayı boş kişinin yıl içi matrahı varsayımla; yılın bordro değerleri açıklanmadıysa son bilinen
     // yılın değerleriyle (tutar hesaplandı, uyarı yalnız söyler)
@@ -2135,7 +2138,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       addSection("personel", auto(MEAL_CARD_KEY, fullMeal + pers.partTime.mealCard));
       cells.get(MEAL_CARD_KEY)!.info =
         mealCardText(pers.rows, stOf(month), scaled || pers.mealCard === pers.mealCardAsilpos ? 1 : ratio, days, dim, { names: personal }) +
-        (scaled ? " Tam zamanlılar kendi şubesinin günüyle oranlandı." : "");
+        (scaled ? soz.tamZamanlilarKendiSubesinin : "");
     }
     // Part-time (Faz 5): günlük ücret × çağrıldığı gün + ek ödeme; gün oranı yok. Bağlantısız kişi uyarılır (tahmin yok).
     // Kişi kişi döküm yalnız maaşı görene (ModelOptions.personal); öteki rolde kişi sayısı
@@ -2187,13 +2190,13 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         const own = sharedItem ? companyDays() : branchDays(fe.branchId);
         const d = fe.prorate === false ? (sharedItem ? sharedFullDays : fullDays) : own.days;
         book(fe.section, key, fe.name, auto(key, fixedForMonth(fixedAtMonth(fe, month), st, own.open, dim, d)), sharedItem, fe.branchId);
-        if (fe.prorate === false && d !== own.days) cells.get(key)!.info = "Tam ay: açık güne göre oranlanmıyor (Sabit giderler › Açık güne göre oranla).";
+        if (fe.prorate === false && d !== own.days) cells.get(key)!.info = soz.tamAy;
         const gross = officialRentGross(fe, rentRate);
         if (gross !== null) {
           const share = dim ? d / dim : 0;
           const stopaj = auto(sKey, gross * rentRate * share);
-          book(fe.section, sKey, `${fe.name} stopajı`, stopaj, sharedItem, fe.branchId);
-          cells.get(sKey)!.info = `Resmi brüt kira ${tl(gross)}${fe.officialBasis === "net" ? ` (net ${tl(fe.officialAmount ?? 0)} ÷ ${num(1 - rentRate, 2)})` : ""} × %${num(rentRate * 100)} stopaj${share < 1 ? ` × ${d}/${dim} gün` : ""}. Muhtasarla izleyen ayın 26'sında ödenir.`;
+          book(fe.section, sKey, soz.giderStopaji(fe.name), stopaj, sharedItem, fe.branchId);
+          cells.get(sKey)!.info = soz.stopajHesabi(tl(gross), fe.officialBasis === "net" ? ` (net ${tl(fe.officialAmount ?? 0)} ÷ ${num(1 - rentRate, 2)})` : "", num(rentRate * 100), share < 1 ? soz.gunPayi(d, dim) : "");
           // Tek kaynak (Faz 5): stopaj resmi kiradan bu satırda; ayrıca girilmiş bir kira stopajı kalemi de sayılıyorsa
           // aynı stopaj iki kez girer. Tutar değişmez, hücre uyarır (Genel bakış da). Kalem kartta "Kira stopajı kalemi"
           // seçilir, seçilmemişse adından ("Kira stopajı"; DP7, src/lib/fixed-expense-choices.ts)
@@ -2208,7 +2211,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         const sov = overrides.get(sKey);
         if (sov !== undefined) {
           cells.set(sKey, { value: sov, computed: null, overridden: true, note: noteOf(sKey), outOfRange: true });
-          book(fe.section, sKey, `${fe.name} stopajı`, sov, sharedItem, fe.branchId);
+          book(fe.section, sKey, soz.giderStopaji(fe.name), sov, sharedItem, fe.branchId);
         }
       }
     }
@@ -2217,13 +2220,13 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       // (işletme geneli: kalemi yok, şubesi bilinmez)
       if (key.startsWith("stopaj:") && !cells.has(key)) {
         cells.set(key, { value: ov, computed: null, overridden: true, note: noteOf(key), outOfRange: true });
-        book("kira", key, "Kira stopajı (silinmiş kalem)", ov, true);
+        book("kira", key, soz.stopajSilinmisKalem, ov, true);
         continue;
       }
       if (!key.startsWith("fixed:") || cells.has(key)) continue;
       // Kalemi silinmiş eski bir elle giriş: İşletme genel giderlerinde sayılır (işletme geneli)
       cells.set(key, { value: ov, computed: null, overridden: true, note: noteOf(key), outOfRange: true });
-      book("genel", key, `Silinmiş gider (#${key.slice(6)})`, ov, true);
+      book("genel", key, soz.silinmisGiderNo(key.slice(6)), ov, true);
     }
     // Elle yazılan hücreler (su, doğalgaz, harici…): pnl_entries şubesizdir, işletme geneli
     for (const row of MANUAL_PNL_ROWS) {
@@ -2290,7 +2293,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       const v = out(raw);
       cells.set(`commission:${s}`, { value: v, computed: v, overridden: false });
       // Komisyon faturaları şubeye bölünmez (işletme geneli)
-      book("komisyon", `commission:${s}`, `${s} komisyonu`, v, true);
+      book("komisyon", `commission:${s}`, soz.komisyonu(s), v, true);
     }
     const posCell = cells.get("commission:pos")!;
     posCell.info = pos ? posCommissionText(pos, branchNameOf) : bankShareText(bank);
@@ -2299,7 +2302,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Kanal Komisyon & hakediş'teki gibi tedarikçi kartının adları ve diğer adlarıyla da aranır (channelNames)
     const unknown = [...new Set(commInvs.filter((i) => !channelOf(i.channelNames ?? [i.supplier])).map((i) => normalizeSupplier(i.supplier)))];
     if (unknown.length && !posCell.overridden && posCell.value) {
-      posCell.warn = `Bu ay kanalı bulunamayan komisyon faturası var (${unknown.join(", ")}). Bankanın POS komisyonu faturasıysa bu tahmin onu ikinci kez sayar: hücreye 0 yazın (fatura gerçek tutardır).`;
+      posCell.warn = soz.kanalsizKomisyonFaturasi(unknown.join(", "));
     }
 
     // Sürüm 2: bölüm toplamı = hücrelerin toplamı, gider toplamı = devir maliyeti + bölümler; hepsi tamsayı kuruşta
@@ -2420,7 +2423,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
           label: c.name.toLocaleUpperCase("tr-TR"),
           kind: "auto" as const,
           editable: false,
-          hint: `Giderler › Aylık harcamalar'dan${invoiceCategoryMappable(c.invoiceCategory) ? ` + Faturalar'daki "${categoryName(invoiceCats, c.invoiceCategory)}" faturaları (KDV hariç)` : ""}. Tutarı orada girin.`,
+          hint: soz.harcamaIpucu(invoiceCategoryMappable(c.invoiceCategory) ? soz.harcamaIpucuFatura(categoryName(invoiceCats, c.invoiceCategory)) : ""),
         }));
     const rows: PnlRowDef[] = [];
     const sec = (section: string) => (r: Omit<PnlRowDef, "section">) => rows.push({ ...r, section });
@@ -2432,40 +2435,40 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const mal = sec("mal");
     for (const k of [...suppliers].sort((a, b) => a.localeCompare(b, "tr-TR"))) {
       const name = k.slice("purchase:".length);
-      mal({ key: k, label: name.toLocaleUpperCase("tr-TR"), sub: supplierProducts(name), kind: "auto", editable: false, hint: "Faturalar sayfasından otomatik (KDV hariç, iskonto düşülmüş)." });
+      mal({ key: k, label: name.toLocaleUpperCase("tr-TR"), sub: supplierProducts(name), kind: "auto", editable: false, hint: soz.faturalardanOtomatik });
     }
     for (const r of expenseRows("mal")) mal(r);
     for (const r of MANUAL_PNL_ROWS.filter((r) => r.section === "mal")) mal({ key: r.key, label: r.label, kind: "manual", editable: true, hint: r.hint });
-    mal({ key: "total:mal", label: "AYLIK MAL ALIMI TOPLAMI", kind: "total", editable: false, strong: true });
+    mal({ key: "total:mal", label: soz.malAlimiToplami, kind: "total", editable: false, strong: true });
 
     const devir = sec("devir");
-    devir({ key: "stock:opening", label: "ÖNCEKİ AYDAN DEVİR", kind: "auto", editable: companyCell, hint: "Bir önceki ayın sayım değeri (sonraki aya devreden mal). Elle yazılırsa Stok sayımı kartındaki açılış da bu tutarı gösterir." });
-    devir({ key: "stock:purchased", label: "AY İÇİNDE ALINAN", kind: "auto", editable: false });
-    devir({ key: "stock:closing", label: "SONRAKİ AYA DEVREDEN MAL (ay sonu stok)", kind: "auto", editable: companyCell, hint: "Stok sayımı sayfasındaki o ayın toplamı (KDV hariç). Ayarlar'daki başlangıç ayından itibaren ilk giren ilk çıkar (FIFO): sayılan miktar en son faturalardan geriye doğru, her parça kendi faturasının fiyatıyla; faturası bulunamayan kısım ay sonu fiyatıyla. Sayım girilmeyen ayda tahmini devir: iki sayım arasındaki aylarda aralığın mal maliyeti reçeteye göre tüketim oranında dağıtılır, son sayımdan sonraki ayda reçeteye göre tahmin düşülür (açılış + alınan − tahmini maliyet); sayım girilince gerçek hesaba döner. Hiç sayım yokken 0." });
+    devir({ key: "stock:opening", label: soz.oncekiAydanDevir, kind: "auto", editable: companyCell, hint: soz.oncekiAydanDevirIpucu });
+    devir({ key: "stock:purchased", label: soz.ayIcindeAlinan, kind: "auto", editable: false });
+    devir({ key: "stock:closing", label: soz.sonrakiAyaDevreden, kind: "auto", editable: companyCell, hint: soz.sonrakiAyaDevredenIpucu });
     devir({
       key: "total:cogs",
-      label: "CİRO İÇİN KULLANILAN MALIN MALİYETİ",
+      label: soz.cirodaKullanilanMal,
       kind: "total",
       editable: false,
       strong: true,
-      hint: "Devir + Alınan − Devreden. Altındaki küçük yazı yöntemi söyler: sayım (açılış ve kapanış sayımla), sayım aralığına dağıtıldı (iki sayım arasındaki toplam maliyet ayların reçeteye göre tüketimi oranında; tahmini) ya da reçeteye göre tahmini (son sayımdan sonra: fire hariç tüketim × (1 + genel fire) + ödenmezlerin tahmini malzeme maliyeti).",
+      hint: soz.cirodaKullanilanMalIpucu,
     });
 
     const sectionLabels: Record<FixedSection, string> = {
-      personel: "PERSONEL GİDERLERİ TOPLAMI",
-      faturalar: "FATURA GİDERLERİ TOPLAMI",
-      kira: "KİRA GİDERLERİ TOPLAMI",
-      genel: "İŞLETME GENEL GİDERLERİ TOPLAMI",
+      personel: soz.personelToplami,
+      faturalar: soz.faturaToplami,
+      kira: soz.kiraToplami,
+      genel: soz.genelToplami,
     };
     for (const { key } of FIXED_SECTIONS) {
       const add = sec(key);
       if (key === "personel") {
         add({
           key: "personnel:net",
-          label: "PERSONEL MAAŞ (net)",
+          label: soz.personelMaas,
           kind: "auto",
           editable: companyCell,
-          hint: "Personel sayfasındaki net maaşlar × (açık gün ÷ ayın gün sayısı). Açık günü kasa raporlarından gelen ayda raporların kapsadığı takvim günüyle: kapalı gün maaşı düşürmez.",
+          hint: soz.personelMaasIpucu,
         });
         add({ key: "personnel:employer", label: PERSONNEL_EXTRA_LABEL, kind: "auto", editable: companyCell, hint: PERSONNEL_EXTRA_HINT });
         // Yemek kartı ve part-time (Faz 5): yalnız bu aylardan birinde işaretli / part-time kişi ya da elle tutar varsa
@@ -2489,16 +2492,16 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
             key: stopajKey(fe.id),
             fixedId: fe.id,
             // Şirkete kirada saklı resmi kira stopaja girmez (officialRentGross): ad yalnız stopajlı kalemler sayılarak
-            label: allFixed.filter((f) => officialRentGross(f, 0.2) !== null).length > 1 ? `${fe.name.toLocaleUpperCase("tr-TR")} STOPAJI` : "KİRA STOPAJI",
+            label: allFixed.filter((f) => officialRentGross(f, 0.2) !== null).length > 1 ? soz.giderStopajiBaslik(fe.name.toLocaleUpperCase("tr-TR")) : soz.kiraStopaji,
             kind: "auto",
             editable: true,
-            hint: "Resmi (sözleşmedeki) brüt kira × kira stopajı oranı (%20); net girildiyse brüt = net ÷ 0,8. Sabit giderler'de kira kaleminin resmi kirasından. Muhasebeci muhtasarla izleyen ayın 26'sında öder; Ödemeler'e tutarıyla yazarsanız nakit planına girer.",
+            hint: soz.kiraStopajiIpucu,
           });
         }
       }
       if (key === "genel" && !ds.branchView) {
         for (const k of [...fixedKeysWithValue].filter((k) => !fixedById.has(Number(k.slice(6)))).sort()) {
-          add({ key: k, fixedId: Number(k.slice(6)), label: `SİLİNMİŞ GİDER (#${k.slice(6)})`, kind: "auto", editable: true, hint: "Bu sabit gider silinmiş; elle girilen tutarı korunuyor. Boşaltırsanız satır kaybolur." });
+          add({ key: k, fixedId: Number(k.slice(6)), label: soz.silinmisGider(k.slice(6)), kind: "auto", editable: true, hint: soz.silinmisGiderIpucu });
         }
       }
       for (const r of expenseRows(key)) add(r);
@@ -2512,16 +2515,16 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const posRates = new Set(months.flatMap((m) => posCommission(m)?.parts.map((p) => p.rate) ?? [stOf(m).komisyon]));
     kom({
       key: "commission:pos",
-      label: posRates.size === 1 ? `BANKA POS KOMİSYONU (%${([...posRates][0] * 100).toLocaleString("tr-TR")})` : "BANKA POS KOMİSYONU",
+      label: posRates.size === 1 ? soz.bankaPosKomisyonuOran(([...posRates][0] * 100).toLocaleString("tr-TR")) : soz.bankaPosKomisyonu,
       kind: "auto",
       editable: companyCell,
-      hint: "Tahmin: şube şube kasa raporlarındaki banka kartı (KDV dahil, yemek kartı hariç) × şubenin POS oranı (Şubeler); Satışlar'daki komisyon aynı tutardır, satırlara ciro payıyla dağılır (süren ayda satış listesi kasa raporlarından kısaysa Satışlar listenin günleriyle sayar). Yemek kartlarının komisyonu kendi faturalarıyla aşağıda sayılır. Kasa raporu olmayan ayda aylık ciro × komisyon (Ayarlar) × kartlı satış oranı. Banka dekontundaki gerçek tutarı yazabilirsiniz; banka POS komisyonunu Komisyon faturası olarak kesiyorsa 0 yazın.",
+      hint: soz.bankaPosKomisyonuIpucu,
     });
     // Komisyon faturaları işletme genelidir: şube seçiliyken satır yok (Faz 5)
     for (const k of ds.branchView ? [] : [...commSuppliers].sort()) {
-      kom({ key: k, label: `${k.slice("commission:".length).toLocaleUpperCase("tr-TR")} KOMİSYONU`, kind: "auto", editable: false, hint: "Faturalar sayfasından otomatik (Komisyon kategorisi)." });
+      kom({ key: k, label: soz.komisyonuBaslik(k.slice("commission:".length).toLocaleUpperCase("tr-TR")), kind: "auto", editable: false, hint: soz.komisyonFaturalarindan });
     }
-    kom({ key: "total:komisyon", label: "KOMİSYON GİDERLERİ TOPLAMI", kind: "total", editable: false, strong: true });
+    kom({ key: "total:komisyon", label: soz.komisyonToplami, kind: "total", editable: false, strong: true });
     // İşletme geneli payı (Faz 5, sahibin kararı 4): yalnız şube seçiliyken, bilgi satırı (kâra girmez). İşletme geneli
     // giderler alanı "Yalnız not" kipindeyse (şube ayrımı parça 6) satır yok: ekranın notu söyler
     if (ds.branchView && !sharedHidden) {
@@ -2529,64 +2532,64 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     }
 
     const top = sec("toplam");
-    top({ key: "total:cogs", label: "AY İÇERİSİNDE SATILAN MAL MALİYETİ", kind: "total", editable: false });
+    top({ key: "total:cogs", label: soz.satilanMalMaliyeti, kind: "total", editable: false });
     for (const { key, label } of FIXED_SECTIONS) top({ key: `total:${key}`, label: label.toLocaleUpperCase("tr-TR"), kind: "total", editable: false });
-    top({ key: "total:komisyon", label: "KOMİSYON GİDERLERİ", kind: "total", editable: false });
-    top({ key: "total:expenses", label: "GİDERLER GENEL TOPLAMI", kind: "total", editable: false, strong: true });
+    top({ key: "total:komisyon", label: soz.komisyonGiderleri, kind: "total", editable: false });
+    top({ key: "total:expenses", label: soz.giderlerGenelToplami, kind: "total", editable: false, strong: true });
 
     const sonuc = sec("sonuc");
     const pctOf = (r: number) => `%${(r * 100).toLocaleString("tr-TR")}`;
     // Gösterilen ayların oranı (docs/AYARLAR.md): hepsinde aynıysa tek oran, değilse ay ay (ilk ay → son ay)
     const ratesOf = (key: "kdv" | "kdvHizmet") => {
       const vals = [...new Set(months.map((m) => stOf(m)[key]))];
-      return vals.length <= 1 ? pctOf(vals[0] ?? st[key]) : `ay ay ${vals.map(pctOf).join(" / ")}`;
+      return vals.length <= 1 ? pctOf(vals[0] ?? st[key]) : soz.ayAyOran(vals.map(pctOf).join(" / "));
     };
     sonuc({
       key: "revenue",
-      label: "AYLIK CİRO (KDV dahil – POS)",
+      label: soz.aylikCiroDahil,
       kind: "manual",
       // "Tümü" birden çok kasanın toplamıyken yazılmaz: yazılan tek şubenin ay satırına inerdi (monthTotalsLocked)
       editable: !ds.monthTotalsLocked,
-      hint: `Patron > Raporlar > Ciro (indirimler düşülmüş, ödenmezler hariç). Satışlar sayfasındaki ay bilgisiyle aynıdır. Boşsa kasa raporlarının Z toplamı kullanılır.${ds.monthTotalsLocked ? ` ${ds.monthLockText ?? MONTH_TOTALS_LOCKED_TEXT}` : ""}`,
+      hint: soz.aylikCiroIpucu(ds.monthTotalsLocked ? ` ${ds.monthLockText ?? MONTH_TOTALS_LOCKED_TEXT}` : ""),
     });
     // Önceki gün iadeleri (PN05): yalnız gösterilen aylardan biri iadeliyse satır ve cümle; iadesiz yılın tablosu bugünkü gibi
     const iadeli = monthsCalc.some((pm) => pm.iade);
     if (iadeli) {
       sonuc({
         key: IADE_NET_KEY,
-        label: "NET CİRO (KDV dahil – önceki gün iadeleri düşülmüş)",
+        label: soz.netCiroDahil,
         kind: "total",
         editable: false,
-        hint: "AYLIK CİRO − mağaza kasasının önceki günlerin fişinden yaptığı iadeler (KDV dahil). İade yapıldığı günün ayında düşülür; satışın günü ve Z'si değişmez. AYLIK CİRO satışların cirosudur (Satışlar'ın ay bilgisi). Ciro elle yazıldıysa iade düşülmez.",
+        hint: soz.netCiroIpucu,
       });
     }
     sonuc({
       key: "revenueNet",
-      label: "AYLIK CİRO (KDV hariç)",
+      label: soz.aylikCiroHaric,
       kind: "total",
       editable: false,
-      hint: `AYLIK CİRO'dan ${ratesOf("kdv")} KDV düşülür; Satışlar'da HİZMET işaretli satırların (karaoke odası) cirosu ${ratesOf("kdvHizmet")} ile ayrılır (Ayarlar › Oranlar). Ciro kasa raporlarından geliyorsa AsilPOS'un şubesinin günleri gün gün: AsilPOS gününün KDV'si kendi dökümünden, öteki günler günün oranıyla; ay günlerin toplamı.${iadeli ? " Önceki gün iadelerinin matrahı düşülmüştür (iadenin KDV dökümünden; dökümü olmayan gün günün oranıyla)." : ""}`,
+      hint: soz.aylikCiroHaricIpucu(ratesOf("kdv"), ratesOf("kdvHizmet"), iadeli ? soz.iadeMatrahiDusuldu : ""),
     });
     // laffogato.net online satışları: yalnız bu aylardan en az biri siteden çekildiyse (çekilmemiş ay boş kalır, 0 değil)
     if (months.some((m) => siteByMonth.has(m))) {
       // Yılın kasası (metinler; geçiş günü boşken "ModPOS", sonra "AsilPOS", iki kasalı yılda ikisi; denetim E-39)
       const yk = periodKasa(months, st.asilposGecisGunu);
-      const from = "laffogato.net'ten çekilir (Gelir-gider › laffogato.net online satışları, her sabah ve Siteden yenile).";
-      const vat = (what: string, r: string) => `KDV hariç: net − KDV − oranı bilinmeyen ${what} ${r} KDV'si. Kasadan (${yk.both}) geçmez; AYLIK CİRO'ya eklenmez.`;
-      sonuc({ key: "site:cafe", label: "KAFE ONLİNE (SİTE + UYGULAMA)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Uygulama ve web kafe siparişleri (masa, gel-al, kurye), iadeler düşülmüş. Panelden elle girilen siparişler ${yk.short === "Kasa" ? "kasada" : kasaHal(yk.short, "ta")} olduğu için girmez. ${vat("siparişlerin", ratesOf("kdv"))} ${from}` });
-      sonuc({ key: "site:shop", label: "MAĞAZA (ONLİNE)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Sitenin mağaza kolileri (kargo ücreti dahil), iadeler düşülmüş. ${vat("siparişlerin", ratesOf("kdv"))} ${from}` });
-      sonuc({ key: "site:karaoke", label: "KARAOKE (ÖN ÖDEMELİ)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Sitede ödenen karaoke rezervasyonlarının köşkte kalan tutarı, parasının alındığı ayda. ${vat("rezervasyonların", ratesOf("kdvHizmet"))} ${from}` });
-      sonuc({ key: "revenue:total", label: "TOPLAM CİRO (KDV hariç)", kind: "total", editable: false, hint: `${yk.short} cirosu + online satışlar (KDV hariç). Kâr / zarar ve oranlar bununla hesaplanır.` });
+      const from = soz.siteKaynagi;
+      const vat = (what: string, r: string) => soz.siteKdv(what, r, yk.both);
+      sonuc({ key: "site:cafe", label: soz.kafeOnline, sub: soz.siteKdvHaric, kind: "auto", editable: false, hint: soz.kafeOnlineIpucu(yk.short === "Kasa" ? "kasada" : kasaHal(yk.short, "ta"), vat(soz.siparislerin, ratesOf("kdv")), from) });
+      sonuc({ key: "site:shop", label: soz.magazaOnline, sub: soz.siteKdvHaric, kind: "auto", editable: false, hint: soz.magazaOnlineIpucu(vat(soz.siparislerin, ratesOf("kdv")), from) });
+      sonuc({ key: "site:karaoke", label: soz.karaokeOnOdemeli, sub: soz.siteKdvHaric, kind: "auto", editable: false, hint: soz.karaokeIpucu(vat(soz.rezervasyonlarin, ratesOf("kdvHizmet")), from) });
+      sonuc({ key: "revenue:total", label: soz.toplamCiro, kind: "total", editable: false, hint: soz.toplamCiroIpucu(yk.short) });
     }
-    sonuc({ key: "total:expenses", label: "MAL MALİYETİ VE GİDER TOPLAMLARI", kind: "total", editable: false });
-    sonuc({ key: "profit", label: "KÂR / ZARAR", kind: "total", editable: false, strong: true });
-    sonuc({ key: "ratio:expenses", label: "MALİYET ORANI (tüm giderler ÷ ciro)", kind: "ratio", editable: false, format: "percent" });
+    sonuc({ key: "total:expenses", label: soz.malVeGiderToplamlari, kind: "total", editable: false });
+    sonuc({ key: "profit", label: soz.karZarar, kind: "total", editable: false, strong: true });
+    sonuc({ key: "ratio:expenses", label: soz.maliyetOrani, kind: "ratio", editable: false, format: "percent" });
 
     const oran = sec("oran");
-    oran({ key: "ratio:cogs", label: "MAL MALİYETİ", kind: "ratio", editable: false, format: "percent" });
+    oran({ key: "ratio:cogs", label: soz.malMaliyeti, kind: "ratio", editable: false, format: "percent" });
     for (const { key, label } of FIXED_SECTIONS) oran({ key: `ratio:${key}`, label: label.toLocaleUpperCase("tr-TR"), kind: "ratio", editable: false, format: "percent" });
-    oran({ key: "ratio:komisyon", label: "KOMİSYON GİDERLERİ", kind: "ratio", editable: false, format: "percent" });
-    oran({ key: "ratio:profit", label: "KÂR", kind: "ratio", editable: false, format: "percent", strong: true });
+    oran({ key: "ratio:komisyon", label: soz.komisyonGiderleri, kind: "ratio", editable: false, format: "percent" });
+    oran({ key: "ratio:profit", label: soz.kar, kind: "ratio", editable: false, format: "percent", strong: true });
     return rows;
   }
 
@@ -2630,7 +2633,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         // Motor şubenin para birimini bilmez: yabancı şubede (ds.yabanciKdv) tutar para işaretsiz yazılır (lira işareti
         // şilinin yanında yanlış olurdu; bu hücreyi yabancı tablonun kendisi değil, ham çıktı okur)
         const yaz = (x: number) => (ds.yabanciKdv ? num(x, Number.isInteger(x) ? 0 : 2) : money(x));
-        return { ...v(net), info: `AYLIK CİRO ${yaz(pm.revenue)} − önceki gün iadeleri ${yaz(pm.iade.total)} (${pm.iade.count} iade belgesi) = ${yaz(net)}` };
+        return { ...v(net), info: soz.iadeHesabi(yaz(pm.revenue), yaz(pm.iade.total), pm.iade.count, yaz(net)) };
       }
       case "revenue:total":
         return v(pm.revenueTotalNet);
