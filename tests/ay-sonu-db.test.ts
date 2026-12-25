@@ -238,7 +238,7 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
       assert.equal(typeof profitCell, "number", "Kasım'ın KÂR / ZARAR hücresi");
       assert.equal(card.data.todate.profit, profitCell, "Bugüne kadar net = Gelir-gider hücresi");
       // Kartın yazdığı tutar hücrenin tam lirası
-      const html = renderToStaticMarkup(createElement(AySonuCard, { data: card.data, role: "admin", place: "gelir-gider" })).replace(/ /g, " ");
+      const html = renderToStaticMarkup(createElement(AySonuCard, { data: card.data, role: "admin", place: "gelir-gider", dil: "tr" })).replace(/ /g, " ");
       const shown = profitCell! < 0 ? `−${tl(-profitCell!)}` : tl(profitCell!);
       assert.ok(html.includes(shown.replace(/ /g, " ")), `kartta ${shown}`);
       // Aynı kapsamın modeliyle aySonuOf: aynı tahmin
@@ -307,9 +307,9 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
       assert.ok(!(r && typeof r === "object" && "ok" in r && r.ok === true), `reddedilmeli: ${JSON.stringify(input)}`);
     };
     await signIn("ali");
-    // Genel bakış'ta yöneticiye düğme var, hedef yokken satır yok; dil seçmeyende kutu Türkçe yazımı okur
-    const before = findProps<{ data: AySonu; actions?: { props: { id: string; name: string; amount: number | null; dil?: string } } }>(await genelBakis("tuzla"), isCard)!;
-    assert.deepEqual(before.actions?.props, { id: "tuzla", name: "Tuzla", amount: null, dil: "tr" });
+    // Genel bakış'ta yöneticiye düğme var, hedef yokken satır yok
+    const before = findProps<{ data: AySonu; actions?: { props: { id: string; name: string; amount: number | null } } }>(await genelBakis("tuzla"), isCard)!;
+    assert.deepEqual(before.actions?.props, { id: "tuzla", name: "Tuzla", amount: null });
     assert.equal(before.data.target, null);
 
     assert.deepEqual(await saveProfitTarget({ scope: "tuzla", amount: 40_000 }), { ok: true, data: null });
@@ -320,7 +320,7 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
     assert.equal(tuzla.actions?.props.amount, 40_000);
     assert.equal(findProps<{ data: AySonu }>(await gelirGider(ALL_BRANCHES), isCard)!.data.target?.amount, 60_000, "Tümü'nün hedefi şubelerin toplamı değil");
     assert.equal(findProps<{ data: AySonu }>(await gelirGider("marina"), isCard)!.data.target, null, "Marina'nın hedefi yok");
-    const html = renderToStaticMarkup(createElement(AySonuCard, { data: tuzla.data, role: "admin", place: "gelir-gider" })).replace(/ /g, " ");
+    const html = renderToStaticMarkup(createElement(AySonuCard, { data: tuzla.data, role: "admin", place: "gelir-gider", dil: "tr" })).replace(/ /g, " ");
     assert.ok(html.includes(`Hedef kâr ${tl(40_000).replace(/ /g, " ")} için günde en az`), "kartın hedef satırı");
     const log = await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Hedef kâr"));
     assert.deepEqual(log.map((l) => l.detail?.replace(/ /g, " ")).sort(), [`Tuzla: yok → ${tl(40_000)}`, `Tümü: yok → ${tl(60_000)}`].map((x) => x.replace(/ /g, " ")).sort());

@@ -37,7 +37,7 @@ async function render(s: KiyasSummary, branchNames = ["Tuzla"]): Promise<string>
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { createElement } = await import("react");
   const { KiyasCard } = await import("../src/app/panel/kiyas-card");
-  return renderToStaticMarkup(createElement(KiyasCard, { data: s, branchNames }));
+  return renderToStaticMarkup(createElement(KiyasCard, { data: s, branchNames, dil: "tr" }));
 }
 const plain = (html: string) =>
   html

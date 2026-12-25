@@ -18,6 +18,10 @@
  * **Asistanın önerisi** (Asistan 2, AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20): ürün maliyeti içgörüleri, ürünün fiyatı verilmişse,
  * `oneri` alanında ürün fiyatı kartının taslağını taşır (`fiyatOnerisi`; fiyat motorun önerdiği). Fiyat verilmeyen okumada
  * (yabancı para birimli şube, testler) alan yoktur, öteki alanlar aynıdır.
+ *
+ * **Dil** (docs/DIL.md): `dil` yalnız metin alanlarını (başlık, konu, rakam, neden, bak) ve sayıların yazılışını seçer; hangi
+ * içgörünün çıkacağı, sırası, önemi, şiddeti, bağlantısı ve şubeler arası birleşmesi (`anahtar`) iki dilde aynıdır. Asistanın
+ * önerisi hep Türkçe kurulur, gösterilirken çevrilir (`oneriMetni`).
  */
 
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
@@ -25,7 +29,11 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import type { TillRow } from "@/lib/cash-month";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { dayRevenue } from "@/lib/cash-revenue";
-import { monthLabel, num, paraEki, pct, type ParaBicimi } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { boyluUrunAdi } from "@/lib/dil/birim";
+import { ortakBicim, paraDilde } from "@/lib/dil/ortak-bicim";
+import { paraEki, type ParaBicimi } from "@/lib/format";
+import { icgoruMetin } from "@/lib/icgoru-metin";
 import { kurus } from "@/lib/money";
 import { cellReader, comparePairs, diffText, mondayOf, pickKiyasDay, type KiyasBranch, type KiyasInput } from "@/lib/kiyas";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
@@ -151,15 +159,14 @@ export interface Pencere {
  * salı) son 7 gün. Gösterilen gün Kıyas'ın günüdür (bugün kapandıysa bugün, değilse dün); pazartesi sabahı gösterilen pazar
  * geçen haftanındır ("Geçen hafta").
  */
-export function pencereOf(date: string, today: string): Pencere {
+export function pencereOf(date: string, today: string, dil: Dil = "tr"): Pencere {
+  const m = icgoruMetin(dil).pencere;
   const week = range(mondayOf(date), date);
   if (week.length >= ICGORU_ESIK.ciroHafta.enAzGun) {
     const thisWeek = mondayOf(date) === mondayOf(today);
-    return thisWeek
-      ? { gunler: week, mod: "hafta", ad: "bu haftanın", adi: "Bu hafta", oncekine: "geçen haftaya", onceki: "geçen hafta" }
-      : { gunler: week, mod: "hafta", ad: "geçen haftanın", adi: "Geçen hafta", oncekine: "önceki haftaya", onceki: "önceki hafta" };
+    return { gunler: week, mod: "hafta", ...(thisWeek ? m.buHafta : m.gecenHafta) };
   }
-  return { gunler: range(addDays(date, -6), date), mod: "son-7", ad: "son 7 günün", adi: "Son 7 gün", oncekine: "önceki 7 güne", onceki: "önceki 7 gün" };
+  return { gunler: range(addDays(date, -6), date), mod: "son-7", ...m.son7 };
 }
 
 /** Önem ve ton: yön kötüyse (düşüş) eşiklere göre, iyiyse (artış) yalnız en düşük önemde */
@@ -172,8 +179,10 @@ function onemOf(buyukluk: number, kotu: boolean, orta: number, yuksek: number, i
   return buyukluk >= iyi ? { onem: "dusuk", ton: "iyi" } : null;
 }
 
-const prefix = (sube: IcgoruSube, onek: boolean, konu: string) => (onek ? `${sube.name}: ${konu}` : konu);
-const pctText = (v: number) => pct(Math.abs(v), Math.abs(v) < 0.1 ? 1 : 0);
+/** Başlık: şube önekiyle; öneksiz İngilizce başlık büyük harfle başlar (Türkçesi bugünkü gibi) */
+const prefix = (sube: IcgoruSube, onek: boolean, konu: string, dil: Dil) => (onek ? `${sube.name}: ${konu}` : dil === "en" ? konu.charAt(0).toUpperCase() + konu.slice(1) : konu);
+const pctText = (v: number, dil: Dil) => ortakBicim(dil).pct(Math.abs(v), Math.abs(v) < 0.1 ? 1 : 0);
+const aralik = (from: string, to: string, dil: Dil) => `${dayMonthTR(from, dil)} – ${dayMonthTR(to, dil)}`;
 
 // ============================================================================
 // Ciro, fiş, ödenmez / ikram (kasa satırlarından)
@@ -206,7 +215,7 @@ const kiyasInput = (g: CiroGirdisi): KiyasInput => ({
 type DonemKiyasi = ReturnType<typeof comparePairs>;
 
 /** İki dönemin ciro içgörüsü (hafta ya da yıl); kıyas yapılamıyorsa, tarafların açık günü azsa ya da değişim eşik altındaysa null */
-export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere, onceki: { from: string; to: string }, para: ParaBicimi): Icgoru | null {
+export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere, onceki: { from: string; to: string }, para: ParaBicimi, dil: Dil = "tr"): Icgoru | null {
   const e = tur === "ciro-hafta" ? ICGORU_ESIK.ciroHafta : ICGORU_ESIK.ciroYil;
   if (k.state !== "ok" || k.change === null || k.diff === null || !k.cur || !k.prev) return null;
   if (k.cur.openDays < e.enAzGun || k.prev.openDays < e.enAzGun) return null;
@@ -217,17 +226,19 @@ export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi
   const from = p.gunler[0];
   const to = p.gunler[p.gunler.length - 1];
   const hepsi = k.cur.days < p.gunler.length || k.prev.days < p.gunler.length;
-  const konu = `${p.ad} cirosu ${yil ? "geçen yılın aynı günlerine" : p.oncekine} göre ${pctText(k.change)} ${kotu ? "düştü" : "arttı"}`;
+  const m = icgoruMetin(dil);
+  const { tl } = paraDilde(para, dil);
+  const konu = m.ciro.konu(p.ad, yil ? m.ciro.gecenYil : p.oncekine, pctText(k.change, dil), kotu);
   return {
     id: `${tur}:${g.sube.id}`,
     tur,
     sube: { id: g.sube.id, name: g.sube.name },
     konu,
-    baslik: prefix(g.sube, g.onek, konu),
-    rakam: `${para.tl(k.cur.revenue)} (öncesi ${para.tl(k.prev.revenue)}, ${diffText(k.diff, para)})`,
-    neden: `${dayMonthTR(from)} – ${dayMonthTR(to)} günlerinin ciro toplamı, ${dayMonthTR(onceki.from)} – ${dayMonthTR(onceki.to)}${yil ? ` ${onceki.to.slice(0, 4)}` : ""} ile kıyaslandı${hepsi ? " (yalnız iki tarafı da bilinen günler)" : ""}; ciro KDV dahil, ödenmez ve ikram hariç.`,
+    baslik: prefix(g.sube, g.onek, konu, dil),
+    rakam: m.ciro.rakam(tl(k.cur.revenue), tl(k.prev.revenue), diffText(k.diff, para, dil)),
+    neden: m.ciro.neden(aralik(from, to, dil), `${aralik(onceki.from, onceki.to, dil)}${yil ? ` ${onceki.to.slice(0, 4)}` : ""}`, hepsi),
     href: "/panel/kasa",
-    bak: "Kasa raporları",
+    bak: m.bak.kasa,
     onem: o.onem,
     ton: o.ton,
     siddet: Math.abs(k.change) / e.orta,
@@ -235,7 +246,8 @@ export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi
 }
 
 /** Fiş sayısı ve ortalama fiş içgörüsü (haftalık kıyastan); ikisinden biri bilinmiyorsa ya da değişim eşik altındaysa null */
-export function fisIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere, para: ParaBicimi): Icgoru | null {
+export function fisIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere, para: ParaBicimi, dil: Dil = "tr"): Icgoru | null {
+  const m = icgoruMetin(dil);
   const e = ICGORU_ESIK.fis;
   if (k.state !== "ok" || !k.cur || !k.prev) return null;
   if (k.cur.openDays < ICGORU_ESIK.ciroHafta.enAzGun || k.prev.openDays < ICGORU_ESIK.ciroHafta.enAzGun) return null;
@@ -252,31 +264,33 @@ export function fisIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyas
   let siddet = 0;
   if (sayiDus >= 1 || (ortDus >= 1 && sayi < e.iyi)) {
     const sayiBaskin = sayiDus >= ortDus;
-    baslik = sayiBaskin ? `fiş sayısı ${pctText(sayi)} azaldı` : `ortalama fiş ${pctText(ort)} düştü`;
+    baslik = sayiBaskin ? m.fis.azaldi(pctText(sayi, dil)) : m.fis.ortalamaDustu(pctText(ort, dil));
     onem = sayi <= -e.yuksek || ort <= -e.ortalamaYuksek ? "yuksek" : "orta";
     siddet = Math.max(sayiDus, ortDus);
   } else if (sayi >= e.iyi) {
     onem = "dusuk";
     siddet = sayi / e.orta;
     if (ortDus >= 1) {
-      baslik = `fiş sayısı ${pctText(sayi)} arttı, ortalama fiş ${pctText(ort)} düştü`;
+      baslik = m.fis.arttiOrtalamaDustu(pctText(sayi, dil), pctText(ort, dil));
       ton = "bilgi";
     } else {
-      baslik = `fiş sayısı ${pctText(sayi)} arttı`;
+      baslik = m.fis.artti(pctText(sayi, dil));
       ton = "iyi";
     }
   }
   if (!baslik) return null;
+  const { num } = ortakBicim(dil);
+  const { tl } = paraDilde(para, dil);
   return {
     id: `fis:${g.sube.id}`,
     tur: "fis",
     sube: { id: g.sube.id, name: g.sube.name },
     konu: baslik,
-    baslik: prefix(g.sube, g.onek, baslik),
-    rakam: `Fiş ${num(k.prev.receipts)} → ${num(k.cur.receipts)} · ortalama fiş ${para.tl(k.prev.avgReceipt)} → ${para.tl(k.cur.avgReceipt)}`,
-    neden: `${p.adi} fiş sayısı ve ortalama fiş (ciro ÷ fiş), ${p.onceki} ile aynı günlerde kıyaslandı.`,
+    baslik: prefix(g.sube, g.onek, baslik, dil),
+    rakam: m.fis.rakam(num(k.prev.receipts), num(k.cur.receipts), tl(k.prev.avgReceipt), tl(k.cur.avgReceipt)),
+    neden: m.fis.neden(p.adi, p.onceki),
     href: "/panel/kasa",
-    bak: "Kasa raporları",
+    bak: m.bak.kasa,
     onem,
     ton,
     siddet,
@@ -328,20 +342,22 @@ export function ikramOzeti(rows: readonly TillRow[], sube: KiyasBranch, switchDa
 }
 
 /** Ödenmez / ikram oranı içgörüsü */
-export function ikramIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, o: IkramOzeti | null, para: ParaBicimi): Icgoru | null {
+export function ikramIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, o: IkramOzeti | null, para: ParaBicimi, dil: Dil = "tr"): Icgoru | null {
   const e = ICGORU_ESIK.ikram;
   if (!o || o.oran < e.orta) return null;
-  const konu = `ödenmez ve ikram oranı ${pct(o.oran, 1)}`;
+  const m = icgoruMetin(dil);
+  const { pct } = ortakBicim(dil);
+  const konu = m.ikram.konu(pct(o.oran, 1));
   return {
     id: `ikram:${g.sube.id}`,
     tur: "ikram",
     sube: { id: g.sube.id, name: g.sube.name },
     konu,
-    baslik: prefix(g.sube, g.onek, konu),
-    rakam: `${para.tl(o.tutar)} (son ${o.gun} gün)`,
-    neden: `${dayMonthTR(o.from)} – ${dayMonthTR(o.to)} kasa raporlarındaki ödenmez ve ikram tutarı ÷ (ciro + ödenmez ve ikram); eşikler ${pct(e.orta, 0)} dikkat, ${pct(e.yuksek, 0)} önemli.`,
+    baslik: prefix(g.sube, g.onek, konu, dil),
+    rakam: m.ikram.rakam(paraDilde(para, dil).tl(o.tutar), o.gun),
+    neden: m.ikram.neden(aralik(o.from, o.to, dil), pct(e.orta, 0), pct(e.yuksek, 0)),
     href: "/panel/zayi",
-    bak: "Zayi ve ikram",
+    bak: m.bak.zayi,
     onem: o.oran >= e.yuksek ? "yuksek" : "orta",
     ton: "kotu",
     siddet: o.oran / e.orta,
@@ -349,24 +365,24 @@ export function ikramIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, o: IkramOze
 }
 
 /** Bir şubenin ciro, fiş ve ödenmez / ikram içgörüleri (kasa satırlarından) */
-export function kasaIcgoruleri(g: CiroGirdisi, para: ParaBicimi): Icgoru[] {
+export function kasaIcgoruleri(g: CiroGirdisi, para: ParaBicimi, dil: Dil = "tr"): Icgoru[] {
   const input = kiyasInput(g);
   const read = cellReader(input);
   const date = pickKiyasDay(input, read);
-  const p = pencereOf(date, g.today);
+  const p = pencereOf(date, g.today, dil);
   const ilk = p.gunler[0];
   const son = p.gunler[p.gunler.length - 1];
   const out: (Icgoru | null)[] = [];
 
   const hafta = comparePairs(read, [g.sube], p.gunler.map((d) => [d, addDays(d, -7)] as const));
-  out.push(ciroIcgorusu("ciro-hafta", g, hafta, p, { from: addDays(ilk, -7), to: addDays(son, -7) }, para));
-  out.push(fisIcgorusu(g, hafta, p, para));
+  out.push(ciroIcgorusu("ciro-hafta", g, hafta, p, { from: addDays(ilk, -7), to: addDays(son, -7) }, para, dil));
+  out.push(fisIcgorusu(g, hafta, p, para, dil));
 
   const fark = ICGORU_ESIK.ciroYil.gunFarki;
   const yil = comparePairs(read, [g.sube], p.gunler.map((d) => [d, addDays(d, -fark)] as const));
-  out.push(ciroIcgorusu("ciro-yil", g, yil, p, { from: addDays(ilk, -fark), to: addDays(son, -fark) }, para));
+  out.push(ciroIcgorusu("ciro-yil", g, yil, p, { from: addDays(ilk, -fark), to: addDays(son, -fark) }, para, dil));
 
-  out.push(ikramIcgorusu(g, ikramOzeti(g.rows, g.sube, g.switchDays, date), para));
+  out.push(ikramIcgorusu(g, ikramOzeti(g.rows, g.sube, g.switchDays, date), para, dil));
   return out.filter((x): x is Icgoru => x !== null);
 }
 
@@ -405,20 +421,22 @@ export function kasaFarkiSerisi(gunler: readonly KasaFarkiGunu[], today: string)
   return n ? { gun: n, toplam: kurus(toplam), son: last.date } : null;
 }
 
-export function kasaFarkiIcgorusu(g: { sube: IcgoruSube; onek: boolean }, s: KasaFarkiSerisi | null, para: ParaBicimi): Icgoru | null {
+export function kasaFarkiIcgorusu(g: { sube: IcgoruSube; onek: boolean }, s: KasaFarkiSerisi | null, para: ParaBicimi, dil: Dil = "tr"): Icgoru | null {
   const e = ICGORU_ESIK.kasaFarki;
   if (!s || s.gun < e.orta) return null;
-  const konu = `kasa ${s.gun} gün üst üste eksik çıktı`;
+  const m = icgoruMetin(dil);
+  const konu = m.kasaFarki.konu(s.gun);
+  const esik = dil === "tr" ? `${ortakBicim(dil).num(CASH_TOLERANCE)} ${paraEki(para, "den")}` : paraDilde(para, dil).tl(CASH_TOLERANCE);
   return {
     id: `kasa-farki:${g.sube.id}`,
     tur: "kasa-farki",
     sube: g.sube,
     konu,
-    baslik: prefix(g.sube, g.onek, konu),
-    rakam: `Toplam ${diffText(s.toplam, para)} · son rapor ${dayMonthTR(s.son)}`,
-    neden: `Son ${s.gun} kasa raporunda sayılan nakit olması gerekenden ${num(CASH_TOLERANCE)} ${paraEki(para, "den")} fazla eksikti; art arda ${e.orta} günden dikkat, ${e.yuksek} günden önemli sayılır.`,
+    baslik: prefix(g.sube, g.onek, konu, dil),
+    rakam: m.kasaFarki.rakam(diffText(s.toplam, para, dil), dayMonthTR(s.son, dil)),
+    neden: m.kasaFarki.neden(s.gun, esik, e.orta, e.yuksek),
     href: "/panel/raporlar/kayip",
-    bak: "Kayıp önleme",
+    bak: m.bak.kayip,
     onem: s.gun >= e.yuksek ? "yuksek" : "orta",
     ton: "kotu",
     siddet: s.gun / e.orta,
@@ -572,22 +590,24 @@ export function modelOlgulari(model: Model, today: string, urunler: readonly Uru
 }
 
 /** Zayi (fire) maliyetinin ciroya oranı */
-export function fireIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: Pick<ModelOlgulari, "ay" | "netCiro" | "zayiMaliyeti">, para: ParaBicimi): Icgoru | null {
+export function fireIcgorusu(g: { sube: IcgoruSube; onek: boolean }, o: Pick<ModelOlgulari, "ay" | "netCiro" | "zayiMaliyeti">, para: ParaBicimi, dil: Dil = "tr"): Icgoru | null {
   const e = ICGORU_ESIK.fire;
-  if (m.netCiro === null || !(m.zayiMaliyeti > 0)) return null;
-  const oran = m.zayiMaliyeti / m.netCiro;
+  if (o.netCiro === null || !(o.zayiMaliyeti > 0)) return null;
+  const oran = o.zayiMaliyeti / o.netCiro;
   if (oran < e.orta) return null;
-  const konu = `zayi maliyeti ciroya oranla ${pct(oran, 1)}`;
+  const m = icgoruMetin(dil);
+  const { monthLabel, pct } = ortakBicim(dil);
+  const konu = m.fire.konu(pct(oran, 1));
   return {
     id: `fire:${g.sube.id}`,
     tur: "fire",
     sube: g.sube,
     konu,
-    baslik: prefix(g.sube, g.onek, konu),
-    rakam: `${para.tl(m.zayiMaliyeti)} · ${monthLabel(m.ay)}`,
-    neden: `${monthLabel(m.ay)} ayında kayıtlı zayi (atılan, dökülen, bozulan) malzemenin maliyeti ÷ KDV hariç ciro; eşikler ${pct(e.orta, 1)} dikkat, ${pct(e.yuksek, 0)} önemli.`,
+    baslik: prefix(g.sube, g.onek, konu, dil),
+    rakam: `${paraDilde(para, dil).tl(o.zayiMaliyeti)} · ${monthLabel(o.ay)}`,
+    neden: m.fire.neden(monthLabel(o.ay), pct(e.orta, 1), pct(e.yuksek, 0)),
     href: "/panel/zayi",
-    bak: "Zayi ve ikram",
+    bak: m.bak.zayi,
     onem: oran >= e.yuksek ? "yuksek" : "orta",
     ton: "kotu",
     siddet: oran / e.orta,
@@ -595,56 +615,65 @@ export function fireIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: Pick<Mod
 }
 
 /** Personel giderinin ciroya oranı hedefin üstündeyse (yalnız oran; kişi adı ve maaş metne girmez) */
-export function personelCiroIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: Pick<ModelOlgulari, "ay" | "personelOrani">): Icgoru | null {
+export function personelCiroIcgorusu(g: { sube: IcgoruSube; onek: boolean }, o: Pick<ModelOlgulari, "ay" | "personelOrani">, dil: Dil = "tr"): Icgoru | null {
   const e = ICGORU_ESIK.personelCiro;
-  if (m.personelOrani === null || m.personelOrani <= e.hedef) return null;
-  const konu = `personel gideri ciroya oranla ${pct(m.personelOrani, 1)}`;
+  if (o.personelOrani === null || o.personelOrani <= e.hedef) return null;
+  const m = icgoruMetin(dil);
+  const { monthLabel, pct } = ortakBicim(dil);
+  const konu = m.personel.konu(pct(o.personelOrani, 1));
   return {
     id: `personel-ciro:${g.sube.id}`,
     tur: "personel-ciro",
     sube: g.sube,
     konu,
-    baslik: prefix(g.sube, g.onek, konu),
-    rakam: `Hedef ${pct(e.hedef, 0)} · ${monthLabel(m.ay)}`,
-    neden: `${monthLabel(m.ay)} ayında Gelir-gider'deki personel gideri ÷ KDV hariç ciro (İşçilik / ciro raporuyla aynı oran); ${pct(e.yuksek, 0)} ve üstü önemli sayılır.`,
+    baslik: prefix(g.sube, g.onek, konu, dil),
+    rakam: m.personel.rakam(pct(e.hedef, 0), monthLabel(o.ay)),
+    neden: m.personel.neden(monthLabel(o.ay), pct(e.yuksek, 0)),
     href: "/panel/raporlar/iscilik",
-    bak: "İşçilik / ciro",
-    onem: m.personelOrani >= e.yuksek ? "yuksek" : "orta",
+    bak: m.bak.iscilik,
+    onem: o.personelOrani >= e.yuksek ? "yuksek" : "orta",
     ton: "kotu",
-    siddet: m.personelOrani / e.hedef,
+    siddet: o.personelOrani / e.hedef,
   };
 }
 
-const ratioText = (v: number) => pct(v, 0);
+/** Ürün içgörüsünün konusu ve rakamı; imzası (`anahtar`) hep Türkçesinden, birleşme iki dilde aynı olsun */
+const urunMetni = (tur: "maliyet" | "marj", n: number, ad: string, once: number, sonra: number, dil: Dil) => {
+  const { num, pct } = ortakBicim(dil);
+  const m = icgoruMetin(dil)[tur];
+  return { konu: m.konu(num(n)), rakam: m.rakam(boyluUrunAdi(ad, dil), pct(once, 0), pct(sonra, 0)) };
+};
 
 /**
  * Maliyet oranı artan ürünler (zam penceresinde; "böyle kalsın" denenler hariç). `para` verilirse ve ürünlerden birinin
  * fiyatı motorun önerdiğinin altındaysa asistanın önerisi de (AS1-7; öteki alanlar aynı)
  */
-export function maliyetOraniIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[], para?: ParaBicimi): Icgoru | null {
+export function maliyetOraniIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[], para?: ParaBicimi, dil: Dil = "tr"): Icgoru | null {
   const e = ICGORU_ESIK.maliyetOrani;
   const artan = urunler.filter((u) => !u.kapali && u.sonrakiOran - u.oncekiOran >= e.enAzPuan).sort((a, b) => b.sonrakiOran - b.oncekiOran - (a.sonrakiOran - a.oncekiOran));
   if (!artan.length) return null;
   const top = artan[0];
   const puan = top.sonrakiOran - top.oncekiOran;
-  const konu = `${num(artan.length)} ürünün maliyet oranı arttı`;
+  const m = icgoruMetin(dil);
+  const metni = (d: Dil) => urunMetni("maliyet", artan.length, top.ad, top.oncekiOran, top.sonrakiOran, d);
+  const { konu, rakam } = metni(dil);
+  const imza = metni("tr");
   const yuksek = puan >= e.yuksekPuan || artan.length >= e.yuksekSayi;
   const orta = puan >= e.ortaPuan || artan.length >= e.ortaSayi;
-  const rakam = `En çok: ${top.ad} ${ratioText(top.oncekiOran)} → ${ratioText(top.sonrakiOran)}`;
   return {
     id: `maliyet-orani:${g.sube.id}`,
     tur: "maliyet-orani",
     sube: g.sube,
     konu,
-    baslik: prefix(g.sube, g.onek, konu),
+    baslik: prefix(g.sube, g.onek, konu, dil),
     rakam,
-    neden: `Fiyatı son 30 günde artan hammaddelerin girdiği ürünlerin maliyet oranı, artıştan önceki hesapla kıyaslandı; ${num(e.enAzPuan * 100)} puandan fazla artanlar sayılır.`,
+    neden: m.maliyet.neden(ortakBicim(dil).num(e.enAzPuan * 100)),
     href: "/panel/urunler#zamlar",
-    bak: "Ürünler › zamlar",
+    bak: m.bak.zamlar,
     onem: yuksek ? "yuksek" : orta ? "orta" : "dusuk",
     ton: "kotu",
     siddet: puan / e.ortaPuan,
-    anahtar: `maliyet-orani|${konu}|${rakam}`,
+    anahtar: `maliyet-orani|${imza.konu}|${imza.rakam}`,
     ...ilkOneri(artan, para),
   };
 }
@@ -653,30 +682,32 @@ export function maliyetOraniIcgorusu(g: { sube: IcgoruSube; onek: boolean }, uru
  * Marjı hedefin altına inen ürünler: zamdan önce "İyi" olup şimdi "Dikkat" ya da "Düşük kâr" olanlar. `para` verilirse
  * asistanın önerisi de (maliyetOraniIcgorusu gibi)
  */
-export function marjDusenIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[], para?: ParaBicimi): Icgoru | null {
+export function marjDusenIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[], para?: ParaBicimi, dil: Dil = "tr"): Icgoru | null {
   const dusen = urunler
     .filter((u) => !u.kapali && u.oncekiDurum === "İyi" && (u.sonrakiDurum === "Dikkat" || u.sonrakiDurum === "Düşük kâr"))
     .sort((a, b) => b.oncekiMarj - b.sonrakiMarj - (a.oncekiMarj - a.sonrakiMarj));
   if (!dusen.length) return null;
   const top = dusen[0];
-  const konu = `${num(dusen.length)} ürünün kâr marjı hedefin altına indi`;
-  const rakam = `En çok: ${top.ad} marj ${ratioText(top.oncekiMarj)} → ${ratioText(top.sonrakiMarj)}`;
+  const m = icgoruMetin(dil);
+  const metni = (d: Dil) => urunMetni("marj", dusen.length, top.ad, top.oncekiMarj, top.sonrakiMarj, d);
+  const { konu, rakam } = metni(dil);
+  const imza = metni("tr");
   return {
     id: `marj-dusen:${g.sube.id}`,
     tur: "marj-dusen",
     sube: g.sube,
     konu,
-    baslik: prefix(g.sube, g.onek, konu),
+    baslik: prefix(g.sube, g.onek, konu, dil),
     rakam,
-    neden: "Maliyeti artan ürünlerden, artıştan önce hedefteyken şimdi “Dikkat” ya da “Düşük kâr” durumuna geçenler (hedef maliyet oranı Ayarlar'da).",
+    neden: m.marj.neden,
     href: "/panel/urunler#zamlar",
-    bak: "Ürünler › zamlar",
+    bak: m.bak.zamlar,
     onem: dusen.some((u) => u.sonrakiDurum === "Düşük kâr") ? "yuksek" : "orta",
     ton: "kotu",
     // Öbür içgörüler gibi eşiğe oranla (ürün sayısı değil): en çok düşen marj puanı ÷ maliyet oranının "orta" puanı (marjın
     // düşüşü maliyet oranının artışıdır). Sayı şiddet olsaydı 12 ürünlük küçük bir düşüş aynı önemdeki kasa farkının önüne geçerdi
     siddet: (top.oncekiMarj - top.sonrakiMarj) / ICGORU_ESIK.maliyetOrani.ortaPuan,
-    anahtar: `marj-dusen|${konu}|${rakam}`,
+    anahtar: `marj-dusen|${imza.konu}|${imza.rakam}`,
     ...ilkOneri(dusen, para),
   };
 }
@@ -693,15 +724,15 @@ export interface SubeGirdisi extends Omit<CiroGirdisi, "onek"> {
 }
 
 /** Bir şubenin bütün içgörüleri (sıralanmamış); tutarlar şubenin para biriminde (`para`: subeParasi(şube)) */
-export function subeIcgoruleri(g: SubeGirdisi, onek: boolean, para: ParaBicimi): Icgoru[] {
+export function subeIcgoruleri(g: SubeGirdisi, onek: boolean, para: ParaBicimi, dil: Dil = "tr"): Icgoru[] {
   const sube: IcgoruSube = { id: g.sube.id, name: g.sube.name };
-  const out: (Icgoru | null)[] = [...kasaIcgoruleri({ ...g, onek }, para)];
-  if (g.kasaFarklari) out.push(kasaFarkiIcgorusu({ sube, onek }, kasaFarkiSerisi(g.kasaFarklari, g.today), para));
+  const out: (Icgoru | null)[] = [...kasaIcgoruleri({ ...g, onek }, para, dil)];
+  if (g.kasaFarklari) out.push(kasaFarkiIcgorusu({ sube, onek }, kasaFarkiSerisi(g.kasaFarklari, g.today), para, dil));
   if (g.model) {
-    out.push(fireIcgorusu({ sube, onek }, g.model, para));
-    out.push(personelCiroIcgorusu({ sube, onek }, g.model));
-    out.push(maliyetOraniIcgorusu({ sube, onek }, g.model.urunler, para));
-    out.push(marjDusenIcgorusu({ sube, onek }, g.model.urunler, para));
+    out.push(fireIcgorusu({ sube, onek }, g.model, para, dil));
+    out.push(personelCiroIcgorusu({ sube, onek }, g.model, dil));
+    out.push(maliyetOraniIcgorusu({ sube, onek }, g.model.urunler, para, dil));
+    out.push(marjDusenIcgorusu({ sube, onek }, g.model.urunler, para, dil));
   }
   return out.filter((x): x is Icgoru => x !== null);
 }
@@ -726,7 +757,7 @@ export function icgoruSirala(list: readonly Icgoru[]): Icgoru[] {
  * şubelerde aynı çıkıyorsa (aynı içerik imzası) tek içgörü olur ("Tüm şubeler: …"); şubenin kendi fiyatıyla farklı çıkıyorsa
  * her şubenin kendisi kalır. Öteki içgörüler şube şube ayrıdır.
  */
-export function icgoruBirlestir(perSube: readonly (readonly Icgoru[])[]): Icgoru[] {
+export function icgoruBirlestir(perSube: readonly (readonly Icgoru[])[], dil: Dil = "tr"): Icgoru[] {
   const hepsi = perSube.flat();
   const subeSayisi = perSube.length;
   if (subeSayisi < 2) return icgoruSirala(hepsi);
@@ -740,7 +771,7 @@ export function icgoruBirlestir(perSube: readonly (readonly Icgoru[])[]): Icgoru
     if (grup.length !== subeSayisi) continue;
     for (const x of grup) birlesen.add(x);
     const ilk = grup[0];
-    ortak.push({ ...ilk, id: `${ilk.tur}:hepsi`, sube: null, baslik: `Tüm şubeler: ${ilk.konu}` });
+    ortak.push({ ...ilk, id: `${ilk.tur}:hepsi`, sube: null, baslik: icgoruMetin(dil).tumSubeler(ilk.konu) });
   }
   return icgoruSirala([...hepsi.filter((x) => !birlesen.has(x)), ...ortak]);
 }

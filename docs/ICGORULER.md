@@ -91,6 +91,8 @@ personel / ciro Genel bakış'ta.
   payını yemez. Başka sekmenin çağrısı sürerken gelen istek "meşgul" sayılır, denemesi geri verilir, günlüğe hata yazılmaz.
   600 karakterden uzun yanıt reddedilmez, son tam cümlede kesilir. Yanıt sınırı 3.000 token (düşünme ve yanıt birlikte). Her çağrı
   `ai_calls`'a `ozet` türüyle maliyet satırı olarak düşer (istem ve yanıt yazılmaz).
+- **Dil:** notlar okuyanın dilindedir; özet her dilde ayrı yazılır ve saklanır (İngilizcesi `kapsam@en`), öbür dildeki kişiye
+  gösterilmez. Deneme sayısı dil başına, günlük çağrı ve aylık tutar sınırı ortaktır ([DIL.md](DIL.md)).
 - **Giden veri:** yalnız içgörülerin başlığı, rakamı, nedeni ve önemi (en çok 8 not) ve kapsamın adı; bağlantı, kimlik, kişi adı,
   maaş ya da ham kasa satırı gitmez. İstem modeli yalnız verilen rakamları kullanmaya bağlar. ElevenLabs kullanılmaz.
 - **Kapatmak:** Ayarlar › Fotoğraftan okuma › **İçgörü özeti** (varsayılan açık; okuma kapalıyken de yazılmaz). Anahtar

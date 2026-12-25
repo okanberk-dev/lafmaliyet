@@ -2,6 +2,7 @@ import { money, monthLabel, num, pct, tl } from "../../format";
 import { dayRangeTR } from "../../asilpos/sales";
 import type { Dil } from "../../dil";
 import { genelBakisHesapMetin } from "../../genel-bakis-hesap-metin";
+import { malMaliyetiMetin } from "./mal-maliyeti-metin";
 import type { OptionKind, SiteRevenue } from "../../site-sales/calc";
 import type { SiteSalesLine } from "../../site-sales/schema";
 import type { StockLayer } from "../fifo";
@@ -496,12 +497,7 @@ export interface MonthEndDays {
  */
 export type CogsMethod = "sayim" | "dagitim" | "tahmin" | "sube";
 
-export const COGS_METHOD_LABELS: Record<CogsMethod, string> = {
-  sayim: "sayım",
-  dagitim: "sayım aralığına dağıtıldı (tahmini)",
-  tahmin: "reçeteye göre tahmini",
-  sube: "şubenin satışından reçeteye göre",
-};
+export const COGS_METHOD_LABELS: Record<CogsMethod, string> = malMaliyetiMetin.tr.yontem;
 
 /**
  * Sayımı olmayan ayın mal maliyeti nasıl hesaplandı (uyarı metinleri; küçük harfle başlar, sonda nokta yok). Yöntem yoksa

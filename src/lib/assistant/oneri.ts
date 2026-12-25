@@ -15,7 +15,8 @@
 
 import type { Icgoru, IcgoruOnerisi } from "@/lib/calc/icgoruler";
 import type { Dil } from "@/lib/dil";
-import { geriOku } from "@/lib/dil/geri-oku";
+import { boyluUrunAdi } from "@/lib/dil/birim";
+import { ayracEN, geriOku } from "@/lib/dil/geri-oku";
 
 import { oneriMetin } from "./oneri-metin";
 import type { OpName } from "./op-specs";
@@ -211,9 +212,6 @@ export function oneriAcilisi(kayitlar: readonly OneriKaydi[], k: OneriKimligi, g
   return null;
 }
 
-/** Türkçe yazılmış tutar İngilizce ayraçlarla: "1.250,50 ₺" → "1,250.50 ₺" */
-const ayracEN = (tutar: string) => tutar.replace(/[.,]/g, (c) => (c === "." ? "," : "."));
-
 /**
  * Önerinin gösterilen iki cümlesi okuyanın dilinde. Motorun metni Türkçedir (içgörünün geri kalanı gibi); İngilizcesi aynı
  * ürün adı ve tutarlarla yeniden kurulur. Tanınmayan cümle olduğu gibi kalır. Karta giden girdi bu metinlerden gelmez
@@ -223,7 +221,7 @@ export function oneriMetni(o: Pick<IcgoruOnerisi, "metin" | "neden">, dil: Dil):
   const { tr, en } = oneriMetin;
   const f = geriOku(tr.fiyat, o.metin);
   return {
-    metin: f ? en.fiyat(f[0], ayracEN(f[1]), ayracEN(f[2])) : o.metin,
+    metin: f ? en.fiyat(boyluUrunAdi(f[0], dil), ayracEN(f[1]), ayracEN(f[2])) : o.metin,
     neden: o.neden === tr.neden.zam ? en.neden.zam : o.neden === tr.neden.hedef ? en.neden.hedef : o.neden,
   };
 }

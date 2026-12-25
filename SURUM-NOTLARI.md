@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.159.0 (25 Aralık 2026)
+
+- Paneli İngilizce gören kişide Genel bakış ve Bugün artık baştan sona İngilizce: ay sonu tahmini, dökümü ve hedef kâr penceresi, içgörüler ve günün özeti. Gelir-gider'deki ay sonu tahmini kartı da İngilizce.
+- Rakamlar, notların seçimi ve sırası iki dilde aynıdır. Paneli Türkçe kullananlarda hiçbir şey değişmez.
+
 ## 0.158.0 (25 Aralık 2026)
 
 - Mağazada deneme sırasında yapılan sayım, mal kabul, stok çıkışı ve depo transferi artık deneme bitince gerçek stok olarak kalıyor; yalnız deneme satışları silinir. Bunun için kasanın yeni sürümü gerekir. Kasa eski sürümdeyken panel önceki gibi denemeyi henüz bitirmemenizi söyler.

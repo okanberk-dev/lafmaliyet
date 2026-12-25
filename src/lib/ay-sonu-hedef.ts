@@ -1,9 +1,8 @@
 import { z } from "zod";
 
 import { tumuMu } from "@/lib/branches";
-import { parseNumberTR } from "@/lib/calc/expr";
 import type { Dil } from "@/lib/dil";
-import { belirsizMi, ortakBicim, type OkunanSayi } from "@/lib/dil/ortak-bicim";
+import { ortakBicim, type OkunanSayi } from "@/lib/dil/ortak-bicim";
 import { tl } from "@/lib/format";
 import { kararHata } from "@/lib/karar-hata-metin";
 
@@ -20,16 +19,8 @@ export const PROFIT_TARGET_MAX = 100_000_000;
 
 export const PROFIT_TARGET_ERROR = kararHata.tr.hedefSifirdanBuyuk;
 
-/**
- * Kutuya yazılan hedef. Kart Türkçe rakamla ("50.000 ₺"), İngilizce Genel bakış'ın geri kalanı "50,000" yazar: İngilizce
- * gören kişinin iki yazımda ayrı çıkan sayısı tahmin edilmez, sorulur. Türkçede her zamanki okuma
- */
-export function hedefOku(raw: string, dil: Dil = "tr"): OkunanSayi {
-  const tr = parseNumberTR(raw);
-  if (dil === "tr") return tr;
-  const en = ortakBicim(dil).sayiOku(raw);
-  return en === null || belirsizMi(en) || en === tr ? en : { hata: "belirsiz" };
-}
+/** Kutuya yazılan hedef, para tutarı kuralıyla (docs/DIL.md › Sayılar): İngilizcede "50,000" elli bindir, "50.000" sorulur */
+export const hedefOku = (raw: string, dil: Dil = "tr"): OkunanSayi => ortakBicim(dil).tutarOku(raw);
 
 const amountSchema = z.number().finite().gt(0).max(PROFIT_TARGET_MAX);
 

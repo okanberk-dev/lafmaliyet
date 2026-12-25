@@ -6,6 +6,7 @@
  * 2. Personelin gördüğü sonuç dil seçmediyse Türkçe; isteğin kayıttaki başlığı dile göre değişmez.
  * 3. İngilizce seçmiş yönetici, müdür ve personel: ekranlarında, kayıtlardaki adlar dışında Türkçe sözcük ve sayı yok;
  *    1280, 768 ve 320 px'te yatay taşma yok.
+ *    Ay sonu tahmini kartı (iki ekranda), hedef kâr penceresi ve İçgörüler dolu; İngilizce yazılan hedef aynı sayı kaydedilir.
  * 4. Dil seçmemiş yönetici: aynı ekranlar Türkçe.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
@@ -22,6 +23,7 @@ import { join } from "node:path";
 
 import postgres from "postgres";
 
+import { PROFIT_TARGET_KEY } from "../src/lib/ay-sonu-hedef";
 import { cashOutRequestTitle } from "../src/lib/cash-out-requests";
 import { businessDate } from "../src/lib/cash-report";
 import { addDays } from "../src/lib/reminders";
@@ -97,6 +99,12 @@ async function main() {
   for (const [once, z, acilis, devir, fark] of [[2, 12500, 1000, 1500, 0], [1, 14250.5, 1200, 1500, -25.5]] as const)
     await sql`INSERT INTO cash_reports (date, branch_id, z_no, receipts, z_total, cash, card, opening_cash, counted_cash, handed_over, bank_pos, cash_diff, submitted_by, submitted_by_name)
       VALUES (${addDays(gun, -once)}, 'tuzla', ${`E2E-${once}`}, 120, ${z}, 4000, ${z - 4000}, ${acilis}, ${devir + 3000 + fark}, 3000, ${z - 4000}, ${fark}, ${k.personel.id}, ${k.personel.ad}) ON CONFLICT DO NOTHING`;
+  // Ay sonu tahmini ve İçgörüler dolsun: iki aylık kasa raporu, son haftası düşük
+  for (let once = 3; once <= 62; once++) {
+    const z = (once <= 8 ? 9000 : 18000) + (once % 7) * 350.5;
+    await sql`INSERT INTO cash_reports (date, branch_id, z_no, receipts, z_total, cash, card, opening_cash, counted_cash, handed_over, bank_pos, cash_diff, submitted_by, submitted_by_name)
+      VALUES (${addDays(gun, -once)}, 'tuzla', ${`E2E-${once}`}, ${once <= 8 ? 70 : 130}, ${z}, 4000, ${z - 4000}, 1500, 5500, 4000, ${z - 4000}, 0, ${k.personel.id}, ${k.personel.ad}) ON CONFLICT DO NOTHING`;
+  }
   const durum = async (id: number) => (await sql<{ status: string; review_note: string | null; title: string }[]>`SELECT status, review_note, title FROM staff_requests WHERE id = ${id}`)[0];
 
   const sunucu = await sunucuAc(process.cwd(), PORT, DB_URL, randomBytes(32).toString("hex"));
@@ -165,11 +173,33 @@ async function main() {
           denetle(sw <= cw, `${ad} ${yol} ${w} px: yatay taşma yok (${sw} / ${cw})`);
           if (EKRAN) await x.screenshot({ path: join(EKRAN, `${ad === "yönetici" ? "admin" : ad === "müdür" ? "manager" : "staff"}${yol.replace(/\W+/g, "-")}-${w}.png`), fullPage: true });
           if (w !== 1280) continue;
-          // Ay sonu tahmini ve İçgörüler sonraki dilimin (docs/DIL.md): `lang="tr"` taşıyan kart sayılmaz
-          const m = await x.evaluate<string>("(() => { const k = document.querySelector('main').cloneNode(true); document.body.append(k); k.querySelectorAll('[lang=tr]').forEach((e) => e.remove()); const t = k.innerText; k.remove(); return t; })()");
+          const m = await metin(x, "main");
           const kalan = kalanlar(m);
           denetle(m.length > 20 && !kalan.length, `${ad} ${yol}: Türkçe sözcük ve sayı yok${kalan.length ? ` (${kalan.slice(0, 20).join(", ")})` : ""}`);
         }
+
+    console.log("3b. Ay sonu tahmini, hedef kâr ve İçgörüler (İngilizce)");
+    await y.setViewportSize({ width: 1280, height: 900 });
+    for (const yol of ["/panel", "/panel/gelir-gider"]) {
+      await ac(y, yol);
+      const kart = await metin(y, "#ay-sonu-tahmini");
+      denetle(/month-end estimate/.test(kart) && /≈/.test(kart), `${yol}: ay sonu tahmini kartı dolu`);
+      denetle(!kalanlar(kart).length, `${yol}: kartta Türkçe sözcük ve sayı yok${kalanlar(kart).length ? ` (${kalanlar(kart).slice(0, 12).join(", ")})` : ""}`);
+      if (EKRAN) await y.screenshot({ path: join(EKRAN, `ay-sonu${yol.replace(/\W+/g, "-")}.png`), fullPage: true });
+    }
+    await y.click("#ay-sonu-tahmini button:has-text('Profit target')");
+    await y.waitForSelector("dialog[open] input");
+    await y.fill("dialog[open] input", "abc");
+    await y.click("dialog[open] button:has-text('Save')");
+    const pencere = await metin(y, "dialog[open]");
+    denetle(!kalanlar(pencere).length, `hedef kâr penceresi İngilizce${kalanlar(pencere).length ? ` (${kalanlar(pencere).slice(0, 12).join(", ")})` : ""}`);
+    if (EKRAN) await y.screenshot({ path: join(EKRAN, "hedef-kar.png") });
+    await y.fill("dialog[open] input", "1,250,000");
+    await y.click("dialog[open] button:has-text('Save')");
+    denetle(await bekle(y, /1,250,000/), "hedef İngilizce yazımla kaydedildi ve kartta");
+    denetle(JSON.stringify(await sql`SELECT value FROM settings WHERE key = ${PROFIT_TARGET_KEY}`).includes("1250000"), "kayıttaki tutar aynı sayı");
+    await ac(y, "/panel");
+    denetle(/Insights/.test(await metin(y)) && /revenue (fell|rose)/.test(await metin(y)), "İçgörüler dolu ve İngilizce");
 
     console.log("4. Yönetici (seçimsiz)");
     await sql`UPDATE users SET locale = NULL WHERE id = ${k.asil.id}`;

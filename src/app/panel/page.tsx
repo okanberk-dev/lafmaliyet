@@ -782,7 +782,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
         {aySonu ? (
           // para-ağacı: ay sonu tahmini Türkiye bordrosu ve mal maliyetiyle kurulur (ülkeye göre bordro yok); kart ve kâr hedefi yabancı şubede çizilmez
-          <AySonuCard data={aySonu} role="admin" acik={(href) => acikAdres(me, href)} place="genel-bakis" actions={ortak || model.ds.branchView ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} dil={dil} /> : undefined} />
+          <AySonuCard data={aySonu} role="admin" acik={(href) => acikAdres(me, href)} place="genel-bakis" actions={ortak || model.ds.branchView ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : undefined} dil={dil} />
         ) : null}
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px
@@ -803,7 +803,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             ) : null}
             {/* İçgörüler kendi Suspense'inde: "Tümü"de şube modelleri kurulurken sayfanın geri kalanı beklemez */}
             <Suspense fallback={null}>
-              <IcgoruBolumu model={model} till={till} priceAlerts={priceAlertsP} birim={para.birim} ozetli />
+              <IcgoruBolumu model={model} till={till} priceAlerts={priceAlertsP} birim={para.birim} ozetli dil={dil} />
             </Suspense>
             {
               // para-ağacı: uyarılar Türkiye'nin ürün, reçete, fatura ve bordro kayıtlarından; kart yabancı şubede çizilmez
@@ -1144,7 +1144,7 @@ async function YabanciGenelBakis({ searchParams, para, role }: { searchParams: P
         {/* Kasa içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) şubenin para biriminde; modele bağlı olanlar (zayi,
             personel / ciro, ürün maliyeti) Türkiye'nin bordrosu ve reçeteleriyle kurulduğu için verilmez */}
         <Suspense fallback={null}>
-          <IcgoruBolumu till={till} birim={para.birim} ozetli={false} />
+          <IcgoruBolumu till={till} birim={para.birim} ozetli={false} dil={dil} />
         </Suspense>
 
         {days.length > 1 ? <DailyRevenueCard month={month} days={days} birim={para.birim} dil={dil} /> : null}
@@ -1762,9 +1762,10 @@ function YearTotals({ totals, para, dil = "tr" }: { totals: YearTotalsData; para
  * İçgörüler (AI1-a, docs/ICGORULER.md): kurallarla, yapay zekâsız; seçili şubeye uyar, "Tümü"de şube şube ayrı. Kendi
  * Suspense sınırında yüklenir: "Tümü"de her şubenin modeli ve zam okuması ayrıca kurulduğu için Genel bakış'ın geri kalanını
  * bekletmez. Okunamazsa kart çizilmez. `birim` seçili kapsamın para birimi (tutarlar şubenin para biriminde, P8/P10a).
- * `ozetli`: günlük yapay zekâ özeti okunur ve yazılır (Türkiye görünümü); yabancı şubede özet yok
+ * `ozetli`: günlük yapay zekâ özeti okunur ve yazılır (Türkiye görünümü); yabancı şubede özet yok.
+ * Notlar ve özet okuyanın dilinde; özet her dilde ayrı yazılır ve saklanır
  */
-async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<typeof loadIcgoruler>[0]> & { birim: string; ozetli: boolean }) {
+async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<typeof loadIcgoruler>[0]> & { birim: string; ozetli: boolean; dil: Dil }) {
   const icgoruler = await loadIcgoruler(yukle).catch((e: unknown) => {
     console.error("[icgoruler]", e);
     return null;
@@ -1788,13 +1789,13 @@ async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<
   const gosterilen = await onerileriSec(me, icgoruler.items);
   const day = businessDate();
   // Ayar kapatılınca bugünkü kayıtlı özet de gizlenir (yalnız kurallı içgörüler)
-  const ozet = on ? await loadInsightSummary(scope, day).catch(() => null) : null;
+  const ozet = on ? await loadInsightSummary(scope, day, yukle.dil).catch(() => null) : null;
   if (on && !ozet && icgoruler.items.length) {
-    const scopeName = icgoruler.branchNames.length === 1 ? icgoruler.branchNames[0] : genelBakisMetin.tr.tumu;
+    const scopeName = icgoruler.branchNames.length === 1 ? icgoruler.branchNames[0] : genelBakisMetin(yukle.dil).tumu;
     const items = icgoruler.items;
     // yönetici-kapsamı: kapali günlük özet sınırlı yöneticinin isteğinde yazılmaz (yukarıda `on`)
     after(() =>
-      ensureInsightSummary({ scope, scopeName, day, items, userId: me.id ?? null })
+      ensureInsightSummary({ scope, scopeName, day, items, userId: me.id ?? null, dil: yukle.dil })
         .then((r) => {
           if (r === "hata") console.error("[icgoru-ozeti] yazılamadı");
         })

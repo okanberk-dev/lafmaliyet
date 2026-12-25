@@ -21,6 +21,7 @@ import { DEFAULT_SETTINGS, settingsFromRows } from "../src/lib/constants";
 import { tl } from "../src/lib/format";
 import { selectItems, VALUED_ORDER, type WeeklyItem, type WeeklySource } from "../src/lib/weekly/core";
 import { SOURCE_LABELS } from "../src/lib/weekly/text";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const plain = (s: string) => s.replace(/[  ]/g, " ");
@@ -45,16 +46,17 @@ test("hedef: yazma ve kaldırma yalnız o kapsamı değiştirir", () => {
   assert.deepEqual(w, { tuzla: 40_000, [ALL_BRANCHES]: 60_000 }, "girdi değişmez");
 });
 
-test("hedef kutusu: Türkçede her zamanki okuma; İngilizce Genel bakış'ta iki türlü okunan sayı sorulur, kaydedilmez", () => {
+test("hedef kutusu: Türkçede her zamanki okuma; İngilizcede tutar kuralı, noktadan sonra üç hane sorulur, kaydedilmez", () => {
   for (const [yazi, sayi] of [["50.000", 50_000], ["50000", 50_000], ["1.250,5", 1250.5], ["50,000", 50], ["çok", null]] as const) {
     assert.equal(hedefOku(yazi), sayi, yazi);
     assert.equal(hedefOku(yazi, "tr"), sayi, yazi);
   }
-  for (const [yazi, sayi] of [["50000", 50_000], ["1250.5", 1250.5], ["1,250.50", 1250.5], ["1,250,000", 1_250_000], ["many", null]] as const) assert.equal(hedefOku(yazi, "en"), sayi, yazi);
-  for (const yazi of ["50,000", "50.000", "1.250,50", "1,5"]) assert.deepEqual(hedefOku(yazi, "en"), { hata: "belirsiz" }, yazi);
-  // Dili yalnız çevrilmiş sayfa verir; Gelir-gider'de sayılar Türkçe
-  assert.match(read("src/app/panel/page.tsx"), /<ProfitTargetButton [^\n]*dil=\{dil\}/);
-  assert.doesNotMatch(read("src/app/panel/gelir-gider/page.tsx"), /<ProfitTargetButton [^\n]*dil=/);
+  for (const [yazi, sayi] of [["50000", 50_000], ["1250.5", 1250.5], ["50,000", 50_000], ["1,250.50", 1250.5], ["1,250,000", 1_250_000], ["many", null]] as const) assert.equal(hedefOku(yazi, "en"), sayi, yazi);
+  for (const yazi of ["50.000", "1.250,50", "1,5"]) assert.deepEqual(hedefOku(yazi, "en"), { hata: "belirsiz" }, yazi);
+  // Düğme dili bağlamdan okur; Gelir-gider'de yalnız ay sonu kartı kişinin dilinde, kendi kökünde
+  assert.match(read("src/app/panel/ay-sonu-hedef.tsx"), /const dil = useDil\(\);/);
+  for (const p of ["src/app/panel/page.tsx", "src/app/panel/gelir-gider/page.tsx"]) assert.match(read(p), /<AySonuCard [^\n]* dil=\{dil\} \/>/, p);
+  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /<DilKoku dil=\{dil\}>\s*\{\s*[^\n]*\n\s*<AySonuCard/);
 });
 
 test("hedef: kapsamın adı ve işlem geçmişinin metni", () => {
@@ -87,7 +89,7 @@ test("hedef eylemi: yalnız yönetici, kapsam şube kütüğüyle doğrulanır, 
   assert.match(read("src/app/panel/gelir-gider/page.tsx"), /hedefYazar = viewer\.role === "admin" && [^\n]*\n[^]*?actions=\{hedefYazar \? <ProfitTargetButton/);
   assert.match(read("src/app/panel/page.tsx"), /actions=\{ortak \|\| model\.ds\.branchView \? <ProfitTargetButton \{\.\.\.aySonuScopeOf\(model\)\}/);
   // Pencerenin metinleri (§9)
-  const dialog = read("src/app/panel/ay-sonu-hedef.tsx");
+  const dialog = turkceKaynak("src/app/panel/ay-sonu-hedef.tsx");
   for (const t of ["Aylık hedef kâr", "Hedef kâr (KDV hariç)", "Ör. 50.000", "Hedefi kaldır", "Vazgeç", "Kaydet", "Hedef kâr kaydedildi", "Hedef kaldırıldı"]) assert.ok(dialog.includes(t), t);
 });
 

@@ -61,6 +61,7 @@ import {
   versionAt,
   withVersion,
 } from "./surumler";
+import { malMaliyetiMetin } from "./mal-maliyeti-metin";
 import { isPartTime, type PersonnelSummary, personnelSummary, staffCost, staffShiftRef } from "./personel";
 import {
   fixedForMonth,
@@ -1725,17 +1726,18 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   function stockFlow(month: string): StockFlow {
     const hit = flowCache.get(month);
     if (hit) return hit;
+    const M = malMaliyetiMetin.tr;
     // Tek şube seçili: faturalar (alınan mal) ve stok devri işletme genelidir, şubeye bölünmez. Şubenin mal maliyeti
     // kendi satışından reçeteye göre (sahibin kararı, 4 Kasım 2026; docs/SUBE.md › Şube görünümünde maliyet)
     if (ds.branchView) {
       const c = cogsConsumption(month);
       const basis =
         c.basis === "revenue"
-          ? `satış listesi yok: KDV hariç ciro × son satış ayının maliyet oranı ${tl(c.material)}`
+          ? M.dayanakOran(tl(c.material))
           : c.basis === "none"
-            ? "satış listesi ve ciro yok: 0"
-            : `reçeteye göre tüketim (fire hariç) ${tl(c.fireFree)}`;
-      const info = `${ds.branchView.name}: şubenin satışından reçeteye göre: ${basis} × (1 + %${Math.round(c.fireRate * 100)} fire)${c.offCost ? ` + ödenmezlerin tahmini malzeme maliyeti ${tl(c.offCost)}` : ""}. Faturalar ve stok devri işletme genelinde, şubeye bölünmez; sayımlı mal maliyeti için Tümü'ne geçin.`;
+            ? M.dayanakYok
+            : M.dayanakRecete(tl(c.fireFree));
+      const info = M.sube(ds.branchView.name, basis, Math.round(c.fireRate * 100), c.offCost ? M.odenmezMaliyeti(tl(c.offCost)) : "");
       const out: StockFlow = { opening: 0, closing: 0, cogs: c.total, method: "sube", estimatedClosing: false, info };
       flowCache.set(month, out);
       return out;
@@ -1782,8 +1784,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         const cogs = last ? opening + purchases[i] - closingEnd : (total * weights[i]) / wsum;
         const closing = last ? closingEnd : opening + purchases[i] - cogs;
         const info = single
-          ? `Sayım: açılış ${tl(opening)} + alınan ${tl(purchases[i])} − ay sonu sayımı ${tl(closingEnd)}.`
-          : `Sayım aralığına dağıtıldı (tahmini): ${span} toplam mal maliyeti ${tl(total)} (açılış ${tl(startOpening)} + alınan ${tl(sum(purchases))} − ${monthLabel(end)} sayımı ${tl(closingEnd)}), ayların reçeteye göre tüketimi oranında; bu ayın payı ${pct(weights[i] / wsum)}.${last ? "" : " Devreden mal tahminidir: açılış + alınan − dağıtılan maliyet."}`;
+          ? M.sayim(tl(opening), tl(purchases[i]), tl(closingEnd))
+          : M.dagitim(span, tl(total), tl(startOpening), tl(sum(purchases)), monthLabel(end), tl(closingEnd), pct(weights[i] / wsum), last ? "" : M.devir);
         flowCache.set(m, { opening, closing, cogs, method: single ? "sayim" : "dagitim", estimatedClosing: !last, info });
         opening = closing;
       });
@@ -1796,11 +1798,11 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         const closing = opening + purchases - cogs;
         const basis =
           c.basis === "revenue"
-            ? `satış listesi yok: KDV hariç ciro × son satış ayının maliyet oranı ${tl(c.material)}`
+            ? M.dayanakOran(tl(c.material))
             : c.basis === "none"
-              ? "satış listesi ve ciro yok: 0"
-              : `reçeteye göre tüketim (fire hariç) ${tl(c.fireFree)}`;
-        const info = `Reçeteye göre tahmini: ${basis} × (1 + %${Math.round(c.fireRate * 100)} fire)${c.offCost ? ` + ödenmezlerin tahmini malzeme maliyeti ${tl(c.offCost)}` : ""}. Tahmini devreden mal: açılış + alınan − tahmini maliyet. Ay sonu sayımı girilince gerçek hesaba döner.`;
+              ? M.dayanakYok
+              : M.dayanakRecete(tl(c.fireFree));
+        const info = M.tahmin(basis, Math.round(c.fireRate * 100), c.offCost ? M.odenmezMaliyeti(tl(c.offCost)) : "");
         flowCache.set(m, { opening, closing, cogs, method: "tahmin", estimatedClosing: true, info });
         opening = closing;
       }

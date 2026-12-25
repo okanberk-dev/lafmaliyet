@@ -207,6 +207,10 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "giderHata.sonundaBittiVeSonrasinda()",
   "giderHata.degisikligiGeriAlindiOAydan()",
   "ayDegeriMetin.geriyeDonmezAyindaSurum()",
+  // Ayın adı ya da günlerin aralığı
+  "aySonuKartMetin.zararBaslik()",
+  "icgoruMetin.ikram.neden()",
+  "icgoruMetin.fire.neden()",
 ]);
 
 test("sayısı 1 olan İngilizce metin tekil", async () => {

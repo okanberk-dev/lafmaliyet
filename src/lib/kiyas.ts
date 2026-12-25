@@ -27,7 +27,11 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import type { TillRow } from "@/lib/cash-month";
 import { dayRevenue } from "@/lib/cash-revenue";
+import { MONTH_NAMES } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim, paraDilde } from "@/lib/dil/ortak-bicim";
 import type { ParaBicimi } from "@/lib/format";
+import { kiyasMetin } from "@/lib/kiyas-metin";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, monthTitleTR, shiftMonth } from "@/lib/reminders";
@@ -423,9 +427,9 @@ export function kiyasSummary(input: KiyasInput): KiyasSummary {
 
   // Gösterilen gün bugünse "Dün", "Geçen hafta bugün"; dünse "Önceki gün", "Geçen hafta aynı gün"
   const days = [
-    single("dun", isToday ? "Dün" : "Önceki gün", addDays(date, -1)),
-    single("gecen-hafta", isToday ? "Geçen hafta bugün" : "Geçen hafta aynı gün", addDays(date, -7)),
-    single("gecen-ay", isToday ? "Geçen ay bugün" : "Geçen ay aynı gün", sameDayLastMonth(date)),
+    single("dun", isToday ? E.dun : E.oncekiGun, addDays(date, -1)),
+    single("gecen-hafta", isToday ? E.gecenHaftaBugun : E.gecenHaftaAyniGun, addDays(date, -7)),
+    single("gecen-ay", isToday ? E.gecenAyBugun : E.gecenAyAyniGun, sameDayLastMonth(date)),
   ];
 
   // Hafta başından (pazartesi) ↔ geçen haftanın aynı günleri. Pazartesi gece gösterilen pazar geçen haftanındır
@@ -443,8 +447,8 @@ export function kiyasSummary(input: KiyasInput): KiyasSummary {
   const periods: KiyasRow[] = [
     {
       key: "bu-hafta",
-      label: thisWeek ? "Bu hafta" : "Geçen hafta",
-      prevLabel: thisWeek ? "Geçen hafta" : "Önceki hafta",
+      label: thisWeek ? E.buHafta : E.gecenHafta,
+      prevLabel: thisWeek ? E.gecenHafta : E.oncekiHafta,
       curFrom: week[0],
       curTo: date,
       prevFrom: addDays(week[0], -7),
@@ -454,8 +458,8 @@ export function kiyasSummary(input: KiyasInput): KiyasSummary {
     },
     {
       key: "bu-ay",
-      label: thisMonth ? "Bu ay" : monthName(date),
-      prevLabel: thisMonth ? "Geçen ay" : monthName(`${shiftMonth(date.slice(0, 7), -1)}-01`),
+      label: thisMonth ? E.buAy : monthName(date),
+      prevLabel: thisMonth ? E.gecenAy : monthName(`${shiftMonth(date.slice(0, 7), -1)}-01`),
       curFrom: month[0],
       curTo: date,
       prevFrom: paired[0] ?? null,
@@ -465,8 +469,8 @@ export function kiyasSummary(input: KiyasInput): KiyasSummary {
     },
     {
       key: "son-7",
-      label: "Son 7 gün",
-      prevLabel: "Önceki 7 gün",
+      label: E.son7,
+      prevLabel: E.onceki7,
       curFrom: last7[0],
       curTo: date,
       prevFrom: addDays(last7[0], -7),
@@ -481,23 +485,50 @@ export function kiyasSummary(input: KiyasInput): KiyasSummary {
 /** Hapın "değişim yok" eşiği (GrowthPill'in nötr rengiyle aynı): %0,05'ten küçük değişim "→ %0,0" */
 const FLAT = 0.0005;
 
-const pctText = (g: number) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(g) * 100);
+/** Satırların Türkçe adları; kart okuyanın dilinde `kiyasEtiketi` ile yazar */
+const E = kiyasMetin.tr.etiket;
+
+const ayNo = (label: string) => (MONTH_NAMES as readonly string[]).indexOf(label);
+/** Satırın adı bir ay mı ("Kasım"; ayın 1'inde "Bu ay" yerine) */
+export const kiyasAyAdi = (label: string): boolean => ayNo(label) >= 0;
+
+/** Satır adı okuyanın dilinde: sabit adlar katalogdan, ay adı ayın İngilizcesi */
+export function kiyasEtiketi(label: string, dil: Dil): string {
+  if (dil === "tr") return label;
+  for (const [ad, tr] of Object.entries(E)) if (tr === label) return kiyasMetin(dil).etiket[ad as keyof typeof E];
+  return kiyasAyAdi(label) ? ortakBicim(dil).monthLabel(`2026-${String(ayNo(label) + 1).padStart(2, "0")}`).split(" ")[0] : label;
+}
+
+/** Satır adı cümle içinde: "Geçen hafta" → "geçen hafta" / "last week" (ay adları büyük harfle kalır) */
+export function kiyasEtiketiCumlede(label: string, dil: Dil): string {
+  const s = kiyasEtiketi(label, dil);
+  return kiyasAyAdi(label) ? s : s.charAt(0).toLocaleLowerCase(dil === "tr" ? "tr-TR" : "en") + s.slice(1);
+}
+
+/** "%83,1" / "83.1%" */
+function pctText(g: number, dil: Dil): string {
+  const s = new Intl.NumberFormat(dil === "en" ? "en-US" : "tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(g) * 100);
+  return dil === "en" ? `${s}%` : `%${s}`;
+}
 
 /** "↑ +%83,1" / "↓ %63,4" / "→ %0,0" (sahibin AsilPOS Uzaktan'da beğendiği biçim; ok ve işaret, yalnız renge dayanmaz) */
-export function changeText(g: number): string {
-  const s = pctText(g);
-  if (Math.abs(g) < FLAT) return `→ %${s}`;
-  return g > 0 ? `↑ +%${s}` : `↓ %${s}`;
+export function changeText(g: number, dil: Dil = "tr"): string {
+  const s = pctText(g, dil);
+  if (Math.abs(g) < FLAT) return `→ ${s}`;
+  return g > 0 ? `↑ +${s}` : `↓ ${s}`;
 }
 
 /** Hapın ekran okuyucu metni, changeText'le aynı eşikte: "artış %12,4", "düşüş %8,1", "değişim yok" */
-export function changeSpeech(g: number): string {
-  if (Math.abs(g) < FLAT) return "değişim yok";
-  return `${g > 0 ? "artış" : "düşüş"} %${pctText(g)}`;
+export function changeSpeech(g: number, dil: Dil = "tr"): string {
+  const m = kiyasMetin(dil).degisim;
+  if (Math.abs(g) < FLAT) return m.yok;
+  return g > 0 ? m.artis(pctText(g, dil)) : m.dusus(pctText(g, dil));
 }
 
-/** "+1.234 ₺" / "−1.234 ₺" */
-export function diffText(v: number, para: ParaBicimi): string {
-  const s = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(v)));
-  return `${Math.round(v) > 0 ? "+" : Math.round(v) < 0 ? "−" : "±"}${s} ${para.simge}`;
+/** "+1.234 ₺" / "−1.234 ₺"; İngilizcede paranın İngilizce yazılışı ("+1,234 ₺", "−1,234 KES") */
+export function diffText(v: number, para: ParaBicimi, dil: Dil = "tr"): string {
+  const n = Math.round(v);
+  const isaret = n > 0 ? "+" : n < 0 ? "−" : "±";
+  if (dil !== "tr") return `${isaret}${paraDilde(para, dil).tl(Math.abs(n))}`;
+  return `${isaret}${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(Math.abs(n))} ${para.simge}`;
 }

@@ -9,14 +9,15 @@ import { Card, CardContent, CardHeader, Well } from "@/components/ui/card";
 import { ACCENT_CARD, InfoTip, KeyValue, Progress, progressTone, Signed } from "@/components/ui/misc";
 import { Notice, NoticeGroup, NoticeLink, type NoticeItem, type NoticeProps } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
+import { aySonuKartMetin } from "@/lib/ay-sonu-kart-metin";
 import type { AySonu } from "@/lib/calc/ay-sonu";
 import {
   approx,
   AY_SONU_ANCHOR,
-  AY_SONU_INFO,
   aySonuBlocks,
   aySonuBreakdown,
   aySonuDayList,
+  aySonuEstimates,
   aySonuHeader,
   aySonuNotes,
   pnlHref,
@@ -27,7 +28,8 @@ import {
   type AySonuRow,
 } from "@/lib/calc/ay-sonu-text";
 import type { Role } from "@/lib/constants";
-import { tl } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
 import { openableHref } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +45,7 @@ import { AySonuDetay } from "./ay-sonu-detay";
  * bağlantı görmez; src/lib/roles.ts › openableHref). `place`: Gelir-gider'de "Gelir-gider'de aç" bağlantısı yok (zaten
  * oradayız). Çapa `#ay-sonu-tahmini` (zil ve haftalık özet buraya bağlanır). `actions`: başlığın sağındaki düğme;
  * sayfa yalnız yöneticiye "Hedef kâr" düğmesini (§9, ./ay-sonu-hedef.tsx) verir. Hedef satırı düğme olmadan
- * da görünür
+ * da görünür. `dil` okuyan kişinin (docs/DIL.md): yalnız yazıyı ve sayının yazılışını seçer
  */
 export function AySonuCard({
   data: a,
@@ -52,6 +54,7 @@ export function AySonuCard({
   actions,
   className,
   acik,
+  dil,
 }: {
   data: AySonu;
   role: Role;
@@ -60,13 +63,15 @@ export function AySonuCard({
   place: "genel-bakis" | "gelir-gider";
   actions?: ReactNode;
   className?: string;
+  dil: Dil;
 }) {
+  const m = aySonuKartMetin(dil);
   const openable = acik ?? ((href: string) => openableHref(role, href));
-  const header = aySonuHeader(a);
-  const blocks = aySonuBlocks(a);
-  const notes = aySonuNotes(a, { openable });
-  const days = a.state === "tahmin" && blocks.outlook ? aySonuDayList(a) : [];
-  const breakdown = aySonuBreakdown(a);
+  const header = aySonuHeader(a, dil);
+  const blocks = aySonuBlocks(a, dil);
+  const notes = aySonuNotes(a, { openable }, dil);
+  const days = a.state === "tahmin" && blocks.outlook ? aySonuDayList(a, dil) : [];
+  const breakdown = aySonuBreakdown(a, dil);
 
   // Yerleşim (§12.3, §12.7): zarar uyarısı başlığın hemen altında (telefonda da ilk ekranda); "henüz erken" blok 2'nin,
   // katkı payı sıfır ya da eksiyken bad uyarı blok 3'ün yerinde; ötekiler blokların altında (en çok 2 açık)
@@ -75,10 +80,7 @@ export function AySonuCard({
   const outlookNotes = pick(["erken", "oran-yok"]);
   const breakEvenNotes = pick(["katki-negatif"]);
   const rest = notes.filter((n) => !["zarar", "erken", "oran-yok", "katki-negatif"].includes(n.code));
-  const estimates = [
-    ...a.fixedEnd.estimates.map((e) => ({ key: e.key, label: e.label, sub: e.source, amount: e.amount })),
-    ...(a.fixedEnd.commissionLag > 0.005 ? [{ key: "komisyon-gecikme", label: "Gelmemiş komisyon faturaları", sub: "geçen ayın oranıyla", amount: a.fixedEnd.commissionLag }] : []),
-  ];
+  const estimates = aySonuEstimates(a, dil);
 
   const blockGrid = (inDialog: boolean) => (
     <div className={cn("grid grid-cols-1 gap-3", inDialog ? "lg:grid-cols-3" : "xl:grid-cols-3")}>
@@ -110,20 +112,20 @@ export function AySonuCard({
     estimates.length || days.length ? (
       <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
         {estimates.length ? (
-          <Fold title={`Tahmin edilen kalemler (${estimates.length})`}>
+          <Fold title={m.tahminEdilenler(estimates.length)}>
             {estimates.map((e) => (
               <li key={e.key} className="flex items-baseline justify-between gap-3 py-2">
                 <span className="min-w-0">
                   <span className="block text-sm text-ink">{e.label}</span>
                   <span className="block text-xs text-ink-mute">{e.sub}</span>
                 </span>
-                <span className="shrink-0 text-sm whitespace-nowrap text-ink tabular">{approx(e.amount)}</span>
+                <span className="shrink-0 text-sm whitespace-nowrap text-ink tabular">{approx(e.amount, dil)}</span>
               </li>
             ))}
           </Fold>
         ) : null}
         {days.length ? (
-          <Fold title="Gün gün tahmin">
+          <Fold title={m.gunGun}>
             {days.map((d) => (
               <li key={d.date} className="flex items-baseline justify-between gap-3 py-2">
                 <span className="min-w-0">
@@ -139,14 +141,13 @@ export function AySonuCard({
     ) : null;
 
   return (
-    // Metni henüz yalnız Türkçe (docs/DIL.md): İngilizce sayfada da ekran okuyucu Türkçe okur
-    <Card lang="tr" id={AY_SONU_ANCHOR} className={cn("scroll-mt-20", className)}>
+    <Card lang={dil} id={AY_SONU_ANCHOR} className={cn("scroll-mt-20", className)}>
       <CardHeader
         icon={<CalendarDotsIcon weight="duotone" />}
         title={
           <span className="inline-flex items-center gap-1.5">
             {header.title}
-            <InfoTip text={AY_SONU_INFO} />
+            <InfoTip text={m.bilgi} />
           </span>
         }
         description={header.description}
@@ -160,11 +161,12 @@ export function AySonuCard({
           <>
             {blockGrid(false)}
             {folds}
-            {rest.length ? <NoticeGroup label="Ay sonu tahmininin notları" items={rest.map(noticeItem)} /> : null}
+            {rest.length ? <NoticeGroup label={m.notlar} items={rest.map(noticeItem)} /> : null}
           </>
         ) : (
           <AySonuSummary
             a={a}
+            dil={dil}
             netHref={openable(pnlHref(a.month))}
             outlookNotes={outlookNotes}
             breakEvenNotes={breakEvenNotes}
@@ -172,12 +174,12 @@ export function AySonuCard({
               <AySonuDetay
                 title={header.title}
                 description={header.description}
-                panel={<ProfitPanel a={a} notes={rest.length} />}
+                panel={<ProfitPanel a={a} notes={rest.length} dil={dil} />}
               >
                 <div className="space-y-3 pb-2">
                   {blockGrid(true)}
                   {folds}
-                  {rest.length ? <NoticeGroup label="Ay sonu tahmininin notları" items={rest.map(noticeItem)} /> : null}
+                  {rest.length ? <NoticeGroup label={m.notlar} items={rest.map(noticeItem)} /> : null}
                 </div>
               </AySonuDetay>
             }
@@ -196,17 +198,22 @@ export function AySonuCard({
  */
 function AySonuSummary({
   a,
+  dil,
   netHref,
   outlookNotes,
   breakEvenNotes,
   detail,
 }: {
   a: AySonu;
+  dil: Dil;
   netHref: string | null;
   outlookNotes: AySonuNotice[];
   breakEvenNotes: AySonuNotice[];
   detail: ReactNode;
 }) {
+  const m = aySonuKartMetin(dil);
+  const { tl } = bicim(dil);
+  const yaklasik = (v: number) => approx(v, dil);
   const be = a.breakEven;
   const recent = a.remaining.perDay;
   const doneShare = be && be.kasaMonth > 0 ? be.done / be.kasaMonth : 1;
@@ -224,30 +231,30 @@ function AySonuSummary({
           </div>
         )}
       </div>
-      <SummaryTile icon={<WalletIcon weight="duotone" />} label="Bugüne kadar net" sub={`KDV hariç · ${a.todate.openDays} gün`}>
+      <SummaryTile icon={<WalletIcon weight="duotone" />} label={m.buguneKadarNet} sub={m.kdvHaricGun(a.todate.openDays)}>
         <Signed value={a.todate.profit} className="text-xl font-semibold tracking-tight">
-          {signedTl(a.todate.profit)}
+          {signedTl(a.todate.profit, dil)}
         </Signed>
         {netHref ? (
           <Link
             href={netHref}
             className="relative mt-1 block w-fit text-xs text-ink-soft underline decoration-current/40 underline-offset-2 hover:text-ink pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3.5 pointer-coarse:after:content-['']"
           >
-            Gelir-gider&apos;de aç
+            {m.gelirGiderAc}
           </Link>
         ) : null}
       </SummaryTile>
       {be ? (
-        <SummaryTile icon={<ScalesIcon weight="duotone" />} label="Başabaşa kalan" sub={`Başabaş ${approx(be.kasaMonth)} · KDV dahil`}>
+        <SummaryTile icon={<ScalesIcon weight="duotone" />} label={m.basabasaKalan} sub={m.basabasKdvDahil(yaklasik(be.kasaMonth))}>
           {be.covered ? (
-            <span className="text-xl font-semibold tracking-tight text-good-ink">Aşıldı</span>
+            <span className="text-xl font-semibold tracking-tight text-good-ink">{m.basabasAsildi}</span>
           ) : (
-            <span className="text-xl font-semibold tracking-tight text-ink tabular">{approx(be.remaining)}</span>
+            <span className="text-xl font-semibold tracking-tight text-ink tabular">{yaklasik(be.remaining)}</span>
           )}
           <span className="mt-2 block">
             <Progress value={doneShare} tone={progressTone(doneShare)} />
           </span>
-          <span className="mt-1 block text-xs text-ink-mute tabular">%{Math.round(Math.min(1, doneShare) * 100)} yapıldı</span>
+          <span className="mt-1 block text-xs text-ink-mute tabular">{m.yapildi(Math.round(Math.min(1, doneShare) * 100))}</span>
         </SummaryTile>
       ) : (
         <div className="space-y-2 md:col-span-2">
@@ -259,27 +266,27 @@ function AySonuSummary({
       {be ? (
         <SummaryTile
           icon={<TargetIcon weight="duotone" />}
-          label={be.covered ? "Kalan günler" : a.remaining.days > 0 ? `Kalan ${a.remaining.days} günde günde en az` : "Günde en az"}
+          label={be.covered ? m.kalanGunler : a.remaining.days > 0 ? m.gundeEnAz(a.remaining.days) : m.gundeEnAzKisa}
           sub={[
-            be.covered ? "Sabit giderler karşılandı" : recent ? `Son 4 haftada ${approx(recent.mid)} / gün` : null,
+            be.covered ? m.sabitKarsilandi : recent ? m.sonHaftalarGun(yaklasik(recent.mid)) : null,
             !a.target
               ? null
               : a.target.reached && a.profit
-                ? `Hedef kâr ${tl(a.target.amount)}: bu tempoyla ulaşılıyor`
+                ? m.hedefUlasiliyor(tl(a.target.amount))
                 : a.target.perDay !== null
-                  ? `Hedef kâr ${tl(a.target.amount)} için günde en az ${approx(a.target.perDay)}`
+                  ? m.hedefGunde(tl(a.target.amount), yaklasik(a.target.perDay))
                   : null,
           ]
             .filter(Boolean)
             .join(" · ") || undefined}
         >
           {be.covered ? (
-            <span className="text-base font-semibold text-good-ink">Kalan her satış kâra yazar</span>
+            <span className="text-base font-semibold text-good-ink">{m.kalanKaraYazar}</span>
           ) : be.perDay === null ? (
-            <span className="text-sm text-ink-soft">Ayın günleri bitti</span>
+            <span className="text-sm text-ink-soft">{m.gunlerBitti}</span>
           ) : (
             <span className={cn("text-xl font-semibold tracking-tight tabular", recent && recent.mid < be.perDay ? "text-warn-ink" : "text-ink")}>
-              {approx(be.perDay)}
+              {yaklasik(be.perDay)}
             </span>
           )}
         </SummaryTile>
@@ -308,12 +315,13 @@ function SummaryTile({ icon, label, sub, children }: { icon: ReactNode; label: s
  * Büyük kâr / zarar paneli (gece kartı, AsilPOS noktaları): tahmini ay sonu, kâr mı zarar mı, temkinli – iyimser aralığı
  * bir şeritte (sıfır çizgisi ve ortadaki tahmin noktasıyla). Tahmin yoksa "Ayrıntılar" düğmesi olarak kalır
  */
-function ProfitPanel({ a, notes }: { a: AySonu; notes: number }) {
+function ProfitPanel({ a, notes, dil }: { a: AySonu; notes: number; dil: Dil }) {
+  const m = aySonuKartMetin(dil);
   const p = a.state === "tahmin" ? a.profit : null;
   if (!p) {
     return (
       <span className="flex min-h-11 items-center justify-center rounded-full px-3 text-[13px] font-medium text-ink-soft ring-1 ring-line ring-inset group-hover/ays:bg-sunken">
-        Ayrıntılar{notes ? ` · ${notes} not` : ""}
+        {m.ayrintilar(notes)}
       </span>
     );
   }
@@ -327,13 +335,13 @@ function ProfitPanel({ a, notes }: { a: AySonu; notes: number }) {
     <span className={cn(ACCENT_CARD, "relative isolate flex h-full min-h-44 flex-col overflow-hidden rounded-card p-5")}>
       <AsilDots tone="paper" />
       <span className="flex items-start justify-between gap-3">
-        <span className="text-[13px] font-medium text-ink-soft">Böyle giderse ay sonu</span>
-        <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-white/15 ring-inset transition-colors group-hover/ays:bg-white/20">
-          Ayrıntılar{notes ? ` · ${notes} not` : ""} ›
+        <span className="text-[13px] font-medium text-ink-soft">{m.boyleGiderse}</span>
+        <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink ring-1 ring-white/15 ring-inset transition-colors group-hover/ays:bg-white/20">
+          {m.ayrintilar(notes)} ›
         </span>
       </span>
       <span className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-[2rem] leading-10 font-semibold tracking-tight text-ink tabular">{approx(p.mid)}</span>
+        <span className="text-[2rem] leading-10 font-semibold tracking-tight text-ink tabular">{approx(p.mid, dil)}</span>
         <span
           className={cn(
             "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold [&>svg]:size-3.5",
@@ -341,7 +349,7 @@ function ProfitPanel({ a, notes }: { a: AySonu; notes: number }) {
           )}
         >
           <Trend weight="bold" aria-hidden="true" />
-          {loss ? "Zarar" : "Kâr"}
+          {loss ? m.zarar : m.kar}
         </span>
       </span>
       <span className="mt-auto block pt-5" aria-hidden="true">
@@ -355,8 +363,8 @@ function ProfitPanel({ a, notes }: { a: AySonu; notes: number }) {
         </span>
       </span>
       <span className="mt-2 flex justify-between gap-3 text-xs text-ink-mute tabular">
-        <span>Temkinli {approx(p.low)}</span>
-        <span>İyimser {approx(p.high)}</span>
+        <span>{m.temkinli(approx(p.low, dil))}</span>
+        <span>{m.iyimser(approx(p.high, dil))}</span>
       </span>
     </span>
   );
@@ -426,8 +434,8 @@ function BlockWell({ block, hideLinks, openable }: { block: AySonuBlock; hideLin
   );
 }
 
-/** Rozetin tonu: "aşıldı" olumlu, öteki rozetler (mal maliyetinin yöntemi, "az veri") nötr */
-const badgeTone = (badge: string) => (badge === "aşıldı" ? "green" : "gray");
+/** Rozetin tonu: başabaşın aşıldığı olumlu, öteki rozetler (mal maliyetinin yöntemi, az veri) nötr */
+const badgeTone = (row: AySonuRow["key"]) => (row === "basabas" ? "green" : "gray");
 
 function BlockRow({ row: r, href }: { row: AySonuRow; href: string | null }) {
   const big = r.key === "kar" || r.key === "gunde";
@@ -460,7 +468,7 @@ function BlockRow({ row: r, href }: { row: AySonuRow; href: string | null }) {
           {r.sub ? <span className="block text-xs font-normal text-ink-mute">{r.sub}</span> : null}
           {r.badge ? (
             <span className="mt-1 block">
-              <Badge tone={badgeTone(r.badge)}>{r.badge}</Badge>
+              <Badge tone={badgeTone(r.key)}>{r.badge}</Badge>
             </span>
           ) : null}
           {href && r.hrefLabel ? (

@@ -25,6 +25,9 @@ export const miktarBirimi = (miktar: string, unit: string, dil: Dil): string => 
 /** Ürünün boy kodu ("M", "L") iki dilde aynı; tek boylu ürünün kodu ("Tek") İngilizcede yazıyla */
 export const boyKodu = (size: string, dil: Dil = "tr"): string => (dil === "en" && size === "Tek" ? "One size" : size);
 
+/** Boyuyla yazılmış ürün adı ("Kek Tek"): ad menüdeki gibi, boyun kodu dilde */
+export const boyluUrunAdi = (ad: string, dil: Dil): string => (dil === "en" ? ad.replace(/ Tek$/, ` · ${boyKodu("Tek", dil)}`) : ad);
+
 const TR: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(EN).flatMap(([tr, en]) => en.map((ad) => [ad, tr])));
 
 /** Kutuya yazılan birimin kayıttaki adı: İngilizce karşılığı yazılan bilinen birim Türkçe adıyla saklanır ("PCS" → "ADET") */

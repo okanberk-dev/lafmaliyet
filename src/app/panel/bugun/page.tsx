@@ -109,7 +109,7 @@ async function TodayContent() {
     safe(loadStockAlert({ amounts: user.role === "admin", dil })),
     safe(todayShifts()),
     // yönetici-kapsamı: sube içgörüler isteğin kapsamıyla
-    user.role === "admin" ? safe(loadIcgoruler()) : Promise.resolve(null),
+    user.role === "admin" ? safe(loadIcgoruler({ dil })) : Promise.resolve(null),
     // Seçili şubenin tipi (KP-10): perakende ya da yabancı şubede kapalı ekrana giden satır (sayım, Paraşüt, hammadde) yok
     seciliSubeTipi(),
     // Para birimi (P3, KP-56): Bugün Türk lirası olmayan şubede yalnız mağazada açık ve orada parasız
