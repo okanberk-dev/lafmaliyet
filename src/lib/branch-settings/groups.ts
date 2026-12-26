@@ -18,6 +18,7 @@ import { CASH_EVENING_HOUR, defaultCashRecipients } from "@/lib/cash-report";
 import type { ChannelKey } from "@/lib/commission/channels";
 import { effectiveSettings, parseCommissionSettings, type ChannelSettings } from "@/lib/commission/report";
 import { DEFAULT_SETTINGS, readAsilposSwitchDay } from "@/lib/constants";
+import type { Dil } from "@/lib/dil";
 import { menuKaynagiOku, type MenuKaynagi } from "@/lib/menu/pos-menu";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU } from "@/lib/asilpos/eski-adlar";
@@ -27,6 +28,8 @@ import { ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { invoiceToStockOn, readInvoiceToStock, type InvoiceToStockChange } from "@/lib/stok-defteri/kabul";
 import { STOCK_LEDGER_KIP_LABEL, STOCK_LEDGER_KIPS, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
 import { PRESET_KEYS, PRESET_LABELS, presetText, shiftPresetsError, validPresetMinutes, type SavedShiftPreset } from "@/lib/vardiya";
+
+import { CIHAZ_EN, subeAyariMetin } from "./metin";
 
 type Env = Record<string, string | undefined>;
 
@@ -329,13 +332,14 @@ export function tillDevicesFor(country: string | null | undefined): readonly (ty
  * Cihazın şubede kaydedilip kaydedilemeyeceği; olursa null. Ülkesi TR olmayan şubede Türkiye'nin yazarkasası yeni
  * seçilemez; kayıtlı değer (`current`) aynen yeniden kaydedilebilir (sicil ya da banka değişirken kayıt düşmesin)
  */
-export function tillDeviceError(device: TillDevice | null, country: string | null | undefined, current: TillDevice | null): string | null {
+export function tillDeviceError(device: TillDevice | null, country: string | null | undefined, current: TillDevice | null, dil: Dil = "tr"): string | null {
   if (!device || device === current || tillDevicesFor(country).some((d) => d.id === device)) return null;
-  return `${tillDeviceLabel(device)} Türkiye'deki şubelerin yazarkasası; bu şubede "Başka bir cihaz" seçin`;
+  return subeAyariMetin(dil).cihazTurkiye(tillDeviceLabel(device, dil));
 }
 
-/** Cihazın adı ("Pavo") */
-export function tillDeviceLabel(device: TillDevice): string {
+/** Cihazın adı ("Pavo"); çevrilen ad yalnız gösterilir */
+export function tillDeviceLabel(device: TillDevice, dil: Dil = "tr"): string {
+  if (dil === "en" && CIHAZ_EN[device]) return CIHAZ_EN[device];
   return TILL_DEVICES.find((d) => d.id === device)?.label ?? device;
 }
 
@@ -614,16 +618,18 @@ function readOzetTabani(v: unknown): number | null {
 /**
  * Kartta yazılan taban: boş → null (bugünkü sayı), değilse sınırlar içinde tam sayı ("1.000" ve "1000" aynı). Yalnız rakam
  * ve binlik nokta okunur: genel okuyucu (parseNumberTR) "1,000"ı 1, "500%"ü 5 okurdu; yanlış yazım sessizce başka tabana
- * dönmez, hata verir. Sunucu aynı sınırı ayrıca denetler (saveOzetTabani)
+ * dönmez, hata verir. Binlik işareti yazanın dilininkidir (İngilizcede virgül), değer aynı. Sunucu aynı sınırı ayrıca denetler
+ * (saveOzetTabani)
  */
-export function ozetTabaniGirdisi(text: string): { value: number | null } | { error: string } {
+export function ozetTabaniGirdisi(text: string, dil: Dil = "tr"): { value: number | null } | { error: string } {
+  const soz = subeAyariMetin(dil).taban;
   const t = text.replace(/[\s\u00a0\u202f]/g, "");
   if (!t) return { value: null };
-  const m = /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)$/.exec(t);
-  if (!m) return { error: "Tam sayı yazın" };
-  const v = Number(m[2].replaceAll(".", "")) * (m[1] ? -1 : 1);
-  if (v < OZET_TABANI_MIN) return { error: `En az ${OZET_TABANI_MIN}` };
-  if (v > OZET_TABANI_MAX) return { error: "Çok büyük" };
+  const m = (dil === "en" ? /^(-?)(\d{1,3}(?:,\d{3})+|\d+)$/ : /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)$/).exec(t);
+  if (!m) return { error: soz.tamSayi };
+  const v = Number(m[2].replace(/[.,]/g, "")) * (m[1] ? -1 : 1);
+  if (v < OZET_TABANI_MIN) return { error: soz.enAz(OZET_TABANI_MIN) };
+  if (v > OZET_TABANI_MAX) return { error: soz.cokBuyuk };
   return { value: v };
 }
 
