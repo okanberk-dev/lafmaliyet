@@ -1187,7 +1187,7 @@ export function cashReportSections(
   const cikisNotu = f.cashOutNote ? cashOutNoteText(f.cashOutNote, dil, { otomatik: f.cashOutNoteAuto, lines: (meta.cashOuts ?? []).filter((l) => l.description !== asilposKasaMetin("tr").prefill.oncekiGunNakitIadesi) }) : null;
   if (blind) {
     // Kör kasa: sayımın rakamları ve onlardan çıkanlar hiçbir satıra girmesin (çağıran sıfırlamamış olsa da)
-    f = { ...f, openingCash: 0, countedCash: 0, handedOver: 0, handedToName: null, note: staffAutoNote(blindNote(f.note), f, dil) };
+    f = { ...f, openingCash: 0, countedCash: 0, handedOver: 0, handedToName: null, note: staffAutoNote(blindNote(f.note), f, dil, "gonderi") };
     meta = { ...meta, carry: null, next: null, changes: null, unreceipted: null, asilposDiffs: (meta.asilposDiffs ?? []).filter((d) => !BLIND_DIFF_FIELDS.includes(d.field)) };
   }
   // AsilPOS gününde kart karşılaştırması kartla bahşiş ve cari tahsilatını (G11) ve yazarkasadan geçmeyen ödemeyi (Faz 2) düşer
@@ -1244,7 +1244,7 @@ export function cashReportSections(
     { key: "kasa", lines: kasa },
     { key: "kart", lines: kart },
     { key: "waste", lines: waste },
-    { key: "note", lines: f.note ? [soz.not(otomatikNotDilinde(f.note, dil))] : [] },
+    { key: "note", lines: f.note ? [soz.not(otomatikNotDilinde(f.note, dil, "gonderi"))] : [] },
   ];
   return blocks.filter((b) => b.lines.length);
 }

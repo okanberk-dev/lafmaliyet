@@ -227,7 +227,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     ikram: row.ikram ?? [],
     bankPos: bankPos?.success ? bankPos.data : null,
     detail,
-    detailIn: (dil) => (dil === "tr" ? detail : asilposDayDetail(girdi, paraDilde(para, dil), dil)),
+    detailIn: (dil) => (dil === "tr" ? detail : asilposDayDetail(girdi, paraDilde(para, dil), dil, "gonderi")),
     okc,
     offDevice,
     iadeler,

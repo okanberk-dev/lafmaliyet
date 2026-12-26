@@ -15,6 +15,7 @@ import type { ReactElement } from "react";
 
 import * as s from "../src/server/db/schema";
 import { bakilmisOnay } from "./helpers/bakilmis-onay";
+import { magazaKusurlari } from "./helpers/kafe-sozu";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
 import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
@@ -24,6 +25,8 @@ const N = KENYA.id;
 const KASA = "KASA-nairobi-A1";
 const DILLER = ["tr", "en"] as const;
 type Dil = (typeof DILLER)[number];
+/** Testin kişi adları ve yazdığı nedenler: veri */
+const ADLAR = ["Yönetici", "mudur", "personel", "Yeniden sayılacak", "Fark hatalı"];
 type Kisi = import("../src/server/perakende/stok-belgesi").StokKisisi;
 
 /** Ürünler ada göre: sayılanın adı listenin sonunda kalsın ki sıra kuralı görünsün */
@@ -119,6 +122,8 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     await girisYap(o, kisi.id, N);
     const { default: Sayfa } = await import("../src/app/panel/magaza/sayim/[id]/page");
     const html = await ciz(Sayfa({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve(sorgu) }) as ReactElement);
+    // Mağazanın sayfası: İngilizcesinde Türkçe söz, iki dilde kafe sözü yok (docs/DIL.md › Mağazanın sözü)
+    assert.deepEqual(magazaKusurlari(html, dil, ADLAR), []);
     return { html, yazi: metin(html).replace(/\s+/g, " ") };
   };
   /** Tablonun ürün satırı: [sayılan, beklenen, fark] ve ürün hücresinin yazısı */

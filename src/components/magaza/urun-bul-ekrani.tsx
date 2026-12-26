@@ -20,11 +20,11 @@ import type { AdlaBulunanlar, UrunKarti } from "@/server/perakende/urun-bul";
 
 import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
-import { DurumRozeti, Fiyat, Nitelikler, StokBilgisi, type Bicim } from "./urun-parcalari";
+import { DurumRozeti, Fiyat, Nitelikler, SonYer, StokBilgisi, type Bicim } from "./urun-parcalari";
 
 /*
  * Ürün bul (KP-23; docs/PERAKENDE-KATALOG.md §9): rafta okutulan ürünün fiyatı (liste fiyatı üstü çizili), vergi kodu, satışta
- * olup olmadığı, aynı gruptaki öbür renk ve ebatlar (fiyat ve stokla) ve son bilinen stok. Okutma kutusu açılışta odakta (Zebra
+ * olup olmadığı, aynı gruptaki öbür renk ve ebatlar (fiyat, stok ve yerle), son bilinen stok ve son bilinen yer. Okutma kutusu açılışta odakta (Zebra
  * DataWedge dize biçimi; klavye gibi okuyucunun tuş patlaması sayfa kancasıyla); kod elle yazılıp Enter'la da aranır. Arşivdeki
  * ürün "Arşivde" uyarısıyla; bilinmeyen kod "Bu barkod kataloğda yok" (katalog.yonet'i olana "Ürün ekle", barkod dolu).
  * Personel düzenleyemez; alış maliyeti hiç kimseye gösterilmez (yanıtta yok). Kör sayımda adet sunucudan hiç gelmez. Son
@@ -276,7 +276,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
 }
 
 /** Ad aramasının sonucu: ürün başına satır (ad, renk ve ebat, kod, fiyat, son bilinen stok); dokununca kart açılır */
-function SonucListesi({ s, b, onAc }: { s: Sonuclar; b: Bicim; onAc: (id: number) => void }) {
+export function SonucListesi({ s, b, onAc }: { s: Sonuclar; b: Bicim; onAc: (id: number) => void }) {
   const m = urunMetinleri(b.dil);
   if (s.urunler.length === 0)
     return (
@@ -315,7 +315,8 @@ function SonucListesi({ s, b, onAc }: { s: Sonuclar; b: Bicim; onAc: (id: number
   );
 }
 
-function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b: Bicim; katalogYonet: boolean; kdvKodlu: boolean; onCesit: (id: number) => void }) {
+/** Okutulan ya da listeden seçilen ürünün kartı */
+export function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b: Bicim; katalogYonet: boolean; kdvKodlu: boolean; onCesit: (id: number) => void }) {
   const m = urunMetinleri(b.dil);
   const u = kart.urun;
   return (
@@ -343,6 +344,7 @@ function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b
           <StokBilgisi stok={kart.stok} birim={u.satisBirimi} b={b} tasi={u.id} />
         </div>
       </div>
+      <SonYer yerler={kart.raflar} b={b} />
       {katalogYonet ? (
         <div>
           <ButtonLink href={urunYolu(u.id)} variant="secondary" size="lg" data-duzenle="">
@@ -369,6 +371,7 @@ function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b
                     <span className="flex min-w-0 flex-col">
                       <span className="text-sm break-words text-ink">{niteliklerOzeti(c.urun.nitelikler) || c.urun.ad}</span>
                       <StokBilgisi stok={c.stok} birim={c.urun.satisBirimi} b={b} kisa />
+                      <SonYer yerler={c.raflar} b={b} kisa />
                     </span>
                     <span className="text-right">
                       <Fiyat fiyat={c.urun.fiyat} liste={c.urun.listeFiyati} b={b} className="flex-col items-end gap-0" />

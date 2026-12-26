@@ -131,5 +131,5 @@ export function buildMonthReport(input: { month: string; branch: string; days: {
   return { month: input.month, title: monthTitle(input.month, dil), branch: input.branch, days, totals, gaps };
 }
 
-/** PDF'in dosya adı: kontrol-listeleri-2026-10-marina.pdf */
-export const monthPdfName = (month: string, branchId: string | null) => `kontrol-listeleri-${month}${branchId ? `-${branchId}` : ""}.pdf`;
+/** PDF'in dosya adı, belgenin (şubenin) dilinde: kontrol-listeleri-2026-10-marina.pdf */
+export const monthPdfName = (month: string, branchId: string | null, dil: Dil = "tr") => `${dil === "en" ? "checklists" : "kontrol-listeleri"}-${month}${branchId ? `-${branchId}` : ""}.pdf`;

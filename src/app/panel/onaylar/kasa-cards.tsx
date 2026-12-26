@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { IsYeriSaglayici } from "@/components/panel/is-yeri";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Checkbox, Field, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
+import type { IsYeri } from "@/lib/branch-features";
 import { carryDiffText, changeLine, computeCash, diffText, stampTR, zNoOrder, type CashReportFields } from "@/lib/cash-report";
 import { olderFirstText } from "@/lib/cash-requests";
 import type { ParaBicimi } from "@/lib/format";
@@ -47,6 +49,7 @@ export function KasaRequestCards({
   counters,
   categories,
   siteSlots = {},
+  isYerleri = {},
 }: {
   cards: CashRequestCard[];
   /** "Kasayı sayan" seçenekleri kartın kasasına göre (şube kimliği; kasası bilinmeyen kart "") */
@@ -54,6 +57,8 @@ export function KasaRequestCards({
   categories: { id: number; name: string }[];
   /** Kapalı gün kartlarının site sayıları (sunucuda, kart başına ayrı Suspense) */
   siteSlots?: Record<number, ReactNode>;
+  /** Kartın iş yeri, kimliğiyle: sözü kendi şubesininki (docs/DIL.md › Mağazanın sözü) */
+  isYerleri?: Readonly<Record<number, IsYeri>>;
 }) {
   const m = useMetin(onayKasaMetin);
   return (
@@ -64,21 +69,23 @@ export function KasaRequestCards({
         description={m.personelinKasaIstekleriEn}
       />
       <div className="divide-y divide-line border-t border-line">
-        {cards.map((c) =>
-          c.kind === "kasa-duzeltme" ? (
-            <CorrectionItem key={c.id} card={c} />
-          ) : c.kind === "kasa-silme" ? (
-            <DeleteItem key={c.id} card={c} />
-          ) : c.kind === "kasa-gec" ? (
-            <LateItem key={c.id} card={c} counters={counters[c.branch?.id ?? ""] ?? []} />
-          ) : c.kind === "kasa-cikan" ? (
-            <CashOutItem key={c.id} card={c} categories={categories} />
-          ) : c.kind === "kapali-gun" ? (
-            <ClosedDayItem key={c.id} card={c} site={siteSlots[c.id]} />
-          ) : (
-            <PhotoRemovalItem key={c.id} card={c} />
-          ),
-        )}
+        {cards.map((c) => (
+          <IsYeriSaglayici key={c.id} deger={isYerleri[c.id] ?? "kafe"}>
+            {c.kind === "kasa-duzeltme" ? (
+              <CorrectionItem card={c} />
+            ) : c.kind === "kasa-silme" ? (
+              <DeleteItem card={c} />
+            ) : c.kind === "kasa-gec" ? (
+              <LateItem card={c} counters={counters[c.branch?.id ?? ""] ?? []} />
+            ) : c.kind === "kasa-cikan" ? (
+              <CashOutItem card={c} categories={categories} />
+            ) : c.kind === "kapali-gun" ? (
+              <ClosedDayItem card={c} site={siteSlots[c.id]} />
+            ) : (
+              <PhotoRemovalItem card={c} />
+            )}
+          </IsYeriSaglayici>
+        ))}
       </div>
     </Card>
   );

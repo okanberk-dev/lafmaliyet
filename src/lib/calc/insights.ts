@@ -22,6 +22,7 @@ import { ortakBicim } from "../dil/ortak-bicim";
 import { genelBakisDokumMetin } from "../genel-bakis-dokum-metin";
 import { genelBakisHesapMetin } from "../genel-bakis-hesap-metin";
 import { giderGrubuMetin } from "../gider-grubu-metin";
+import { kayitliKategori } from "../harcama-kayit-metin";
 import { menuSinifiMetin } from "../menu-sinifi-metin";
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -300,7 +301,7 @@ export function fixedCostsForMonth(model: Model, month: string, dil: Dil = "tr")
       // Şube seçiliyken şubenin kendi kayıtları (hücrenin değeri); işletme geneli kısmı bilgi satırında
       .map((x) => ({
         key: `expense:${x.cat.id}`,
-        label: x.cat.name,
+        label: kayitliKategori(x.cat.name, dil),
         section: x.cat.section as FixedSection,
         group: x.cat.panelGroup,
         standard: branchView ? ((pm.cells.get(`expense:${x.cat.id}`)?.value as number | null) ?? 0) : x.total,
@@ -771,7 +772,7 @@ export function dashboard(model: Model, month: string, opts?: DashboardOptions, 
       { name: f.name, amount: fixedMonthly(f, st) },
       ...(model.rentStopajMonthly(f, month) > 0 ? [{ name: m.stopaji(f.name), amount: model.rentStopajMonthly(f, month) }] : []),
     ]),
-    ...breakEven.expenses.map((x) => ({ name: m.aylikHarcamalar(x.cat.name), amount: x.amount })),
+    ...breakEven.expenses.map((x) => ({ name: m.aylikHarcamalar(kayitliKategori(x.cat.name, dil)), amount: x.amount })),
   ]
     .filter((e) => e.amount > 0)
     .sort((a, b) => b.amount - a.amount);

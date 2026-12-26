@@ -1,5 +1,6 @@
 /** Onaylar: kartlar, reçete önerileri ve kararların hataları */
 
+import type { IsYeri } from "@/lib/branch-features";
 import { katalog } from "@/lib/dil/katalog";
 
 export const onayMetin = katalog("onay kartları", {
@@ -9,6 +10,8 @@ export const onayMetin = katalog("onay kartları", {
     dk: (dk: number) => `${dk} dk `,
     onaylar: "Onaylar",
     personelinOnerileriVeIstekleri: "Personelin önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete. Ret notunuz personele görünür; tutar yazmayın.",
+    personelinIstekleriKarma: "Personelin önerileri ve istekleri. Ret notunuz personele görünür; tutar yazmayın.",
+    personelinIstekleriMagaza: "Personelin istekleri: kasa raporu düzeltmesi, geç rapor, kasadan çıkan ve kapalı gün. Ret notunuz personele görünür; tutar yazmayın.",
     receteDefteri: "Reçete defteri",
     subenizinKasaVeZayi: "Şubenizin kasa ve zayi / ikram istekleri",
     receteOnerileriVeKaraoke: "Reçete önerileri ve karaoke istekleri yöneticinin Onaylar'ında.",
@@ -78,6 +81,8 @@ export const onayMetin = katalog("onay kartları", {
     kayitSilinirStokTutarliligindan: "Kayıt silinir, stok tutarlılığından da çıkar.",
     sonKararlar: "Son kararlar",
     son30GundePersonel: "Son 30 günde personel isteklerinin sonucu: kasa, zayi ve ikram, karaoke.",
+    son30GundeKarma: "Son 30 günde personel isteklerinin sonucu.",
+    son30GundeMagaza: "Son 30 günde personel isteklerinin sonucu: kasa ve kapalı gün.",
     istedi: (requestedByName: string | number) => `${requestedByName} istedi`,
     recetesiGuncellendi: (productName: string | number, x: string | number) => `${productName} · ${x} reçetesi güncellendi`,
     onerisiOnaylandi: (requestedByName: string | number) => `${requestedByName} önerisi onaylandı.`,
@@ -231,6 +236,8 @@ export const onayMetin = katalog("onay kartları", {
     dk: (dk) => `${dk} min `,
     onaylar: "Approvals",
     personelinOnerileriVeIstekleri: "Staff proposals and requests: cash, waste and comps, karaoke, recipes. Staff can see your rejection note; don’t write amounts in it.",
+    personelinIstekleriKarma: "Staff proposals and requests. Staff can see your rejection note; don’t write amounts in it.",
+    personelinIstekleriMagaza: "Staff requests: cash report corrections, late reports, cash taken out and closed days. Staff can see your rejection note; don’t write amounts in it.",
     receteDefteri: "Recipe book",
     subenizinKasaVeZayi: "Cash and waste / comp requests of your branch",
     receteOnerileriVeKaraoke: "Recipe proposals and karaoke requests are in the admin’s Approvals.",
@@ -300,6 +307,8 @@ export const onayMetin = katalog("onay kartları", {
     kayitSilinirStokTutarliligindan: "The entry is deleted and leaves the stock consistency check.",
     sonKararlar: "Recent decisions",
     son30GundePersonel: "Results of staff requests in the last 30 days: cash, waste and comps, karaoke.",
+    son30GundeKarma: "Results of staff requests in the last 30 days.",
+    son30GundeMagaza: "Results of staff requests in the last 30 days: cash and closed days.",
     istedi: (requestedByName) => `requested by ${requestedByName}`,
     recetesiGuncellendi: (productName, x) => `${productName} · ${x} recipe updated`,
     onerisiOnaylandi: (requestedByName) => `The proposal from ${requestedByName} was approved.`,
@@ -448,3 +457,11 @@ export const onayMetin = katalog("onay kartları", {
     paneldenAcildi: "Started from the panel",
   },
 });
+
+type OnayMetni = typeof onayMetin.tr;
+
+/** Mağazanın sözü (docs/DIL.md): mağazada yalnız onun istekleri sayılır; mağazayı da içeren "Tümü"de tür sayılmaz */
+export const onaylarAciklamasi = (m: OnayMetni, yer: IsYeri): string =>
+  yer === "kafe" ? m.personelinOnerileriVeIstekleri : yer === "magaza" ? m.personelinIstekleriMagaza : m.personelinIstekleriKarma;
+export const sonKararlarAciklamasi = (m: OnayMetni, yer: IsYeri): string =>
+  yer === "kafe" ? m.son30GundePersonel : yer === "magaza" ? m.son30GundeMagaza : m.son30GundeKarma;

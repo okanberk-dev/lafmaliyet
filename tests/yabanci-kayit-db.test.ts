@@ -121,8 +121,8 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     for (const href of PARA_EKRANLARI.filter((h) => !haric.includes(h))) for (const son of ['"', "?", "#"]) assert.ok(!html.includes(`href="${href}${son}`), `${ne}: ${href} bağlantısı yok`);
   };
   /** Notun dışındaki metin (not, düşenleri adıyla sayar: "Maaşlar", "kira stopajı", "başabaş") */
-  const notDisi = (yazi: string, ekran: YabanciKayitEkrani) => {
-    const n = yabanciKayitNotu(ekran, "Kenya şubesinde", "KES");
+  const notDisi = (yazi: string, ekran: YabanciKayitEkrani, magaza = false) => {
+    const n = yabanciKayitNotu(ekran, "Kenya şubesinde", "KES", "tr", magaza);
     assert.ok(yazi.includes(n.title) && yazi.includes(n.text), `${ekran}: not çizilir`);
     return yazi.replace(n.title, "").replace(n.text, "");
   };
@@ -202,8 +202,10 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     await girisYap(o, o.users.admin, KENYA.id);
     const html = await sayfa("kayip", { ay: o.ay });
     const yazi = metin(html);
-    const govde = notDisi(yazi, "kayip");
-    assert.match(govde, /Zayi & ikram · kaydı girene göre/);
+    // Nairobi mağazadır: not ve kart mağazanın sözüyle (docs/DIL.md › Mağazanın sözü)
+    const govde = notDisi(yazi, "kayip", true);
+    assert.match(govde, /İkram ve hasarlı ürün · kaydı girene göre/);
+    assert.doesNotMatch(govde, /zayi/i);
     assert.doesNotMatch(yazi, TL_IZI);
     assert.ok(!govde.includes("Şubedeki payı"), "pay sütunu yok");
     assert.ok(!govde.includes("KDV hariç"), "KDV hariç maliyet yok");

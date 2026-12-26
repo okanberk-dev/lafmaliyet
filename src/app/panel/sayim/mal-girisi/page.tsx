@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -77,12 +77,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi("/panel/sayim/mal-girisi", { admin: user.role === "admin" });
   if (kapali) {
-    return (
-      <>
-        <PageHeader dil={dil} path={STOCK_ENTRY_PATH} role={user.role} title={m.sayfa.malGirisi} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/sayim/mal-girisi" baslik={<PageHeader dil={dil} path={STOCK_ENTRY_PATH} role={user.role} title={m.sayfa.malGirisi} />} kart={kapali} />;
   }
   // Tutar yalnız yöneticiye (src/lib/stok-defteri/gorunum.ts; asistanın stok_hareketleri aracıyla aynı kural)
   const admin = stockLedgerAudience(user.realRole) === "admin";

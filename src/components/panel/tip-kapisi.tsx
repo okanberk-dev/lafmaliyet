@@ -5,15 +5,15 @@ import { kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik, paraKapaliNedeni } from "@/lib/ekran-para";
 import { ekranParaMetin } from "@/lib/ekran-para-metin";
 import { hesapMarkasiOf } from "@/lib/eposta-marka";
-import { ekranTipteAcik, tipKapaliMetni, tipliEkran, type SubeDili } from "@/lib/sube-tipi";
+import { ekranTipteAcik, isTuruOf, tipKapaliMetni, tipliEkran, type SubeDili } from "@/lib/sube-tipi";
 import { requireUser } from "@/server/auth/dal";
 import { branchScope, gorunurKutuk, type BranchScopeState } from "@/server/branch-scope";
 import { istekDili, magazaDili } from "@/server/dil";
-import { ekranAcikSubeler } from "@/server/ekran-tipi";
+import { ekranAcikSubeler, ekranAdi } from "@/server/ekran-tipi";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import { FeatureOff } from "./feature-off";
-import { kafesizBaslik } from "./page-header";
+import { kafesizBaslik, PageHeader } from "./page-header";
 
 /** Seçili şubenin kendi dili; kişi dil seçmemişse kartın dili */
 function seciliSubeninDili(view: BranchScopeState): SubeDili {
@@ -60,23 +60,58 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
 }
 
 /**
+ * Perakende şubede kapalı ekranın başlığı: kartla aynı dilde ve adda ("Reçete defteri" / "Reçete defteri bu şubede
+ * kullanılmıyor"). Sayfanın kendi başlığı kafenin ekranını anlatır ve panelin dilindedir: açıklaması, düğmeleri ve menü
+ * satırı mağazada çizilmez. Ekran açıksa ya da şube kafeyse null (docs/DIL.md › Mağazanın sözü)
+ */
+async function magazaKapaliBasligi(path: string): Promise<ReactNode | null> {
+  const view = await branchScope();
+  const sinirli = kapsamliKisiOf() !== null;
+  const tip = kapsamSubeTipi(view.scope, view.branches, sinirli);
+  if (!tip || isTuruOf(tip.businessType) === "kafe") return null;
+  const tipte = !ekranTipteAcik(path, tip);
+  if (!tipte && ekranParadaAcik(path, kapsamParaBirimi(view.scope, view.branches, sinirli), tip)) return null;
+  // Dil kartınki (tipKapisi): tipte kapalıda şubenin, para biriminde kapalıda kişinin
+  const dil = tipte ? await magazaDili({ locale: seciliSubeninDili(view) }) : await istekDili();
+  return <PageHeader title={ekranAdi(path, dil)} dil={dil} />;
+}
+
+/** Kapalı ekranın sayfası: `baslik` (mağazada yerine kartla aynı ad ve dil) ve altında `kart` (tipKapisi) */
+export async function KapaliEkran({ path, baslik, kart }: { path: string; baslik: ReactNode; kart: ReactNode }) {
+  return (
+    <>
+      {(await magazaKapaliBasligi(path)) ?? baslik}
+      {kart}
+    </>
+  );
+}
+
+/** Kapının üstünde çizilen başlık (kapı yalnız içeriği sarıyorsa): mağazada kapalı ekranda KapaliEkran'ınkiyle aynı */
+export async function EkranBasligi({ path, children }: { path: string; children: ReactNode }) {
+  return (await magazaKapaliBasligi(path)) ?? children;
+}
+
+/**
  * Sayfanın kapısı, sarmalayıcı biçimi (P3): tipKapisi kapalı derse `baslik` (sayfa başlığı; zaten sayfanın üstünde
  * çiziliyorsa verilmez) ve kart, açık derse `children`. Kapalıyken `children` hiç çizilmez (sunucu bileşenleri ve veri
  * okumaları çalışmaz). Birden çok Suspense bölümü olan sayfada bölümlerin hepsini sarar. Sayfanın Suspense'i içinde
  * durur (seçili şubeyi çerezden okur). Tuzla, Marina ve "Tümü"de `children`ı olduğu gibi verir. Mağazaya ya da
- * yurt dışı şubesine bağlı hesapta başlığın kafeyi anan açıklaması çizilmez (docs/DIL.md › Panelin adı)
+ * yurt dışı şubesine bağlı hesapta başlığın kafeyi anan açıklaması çizilmez (docs/DIL.md › Panelin adı). `ek`: başlık ile
+ * kart arasında kalan not (başlığı sayfanın üstünde çizilen ekranda yalnız not)
  */
-export async function EkranKapisi({ path, baslik, children }: { path: string; baslik?: ReactNode; children: ReactNode }) {
+export async function EkranKapisi({ path, baslik, ek, children }: { path: string; baslik?: ReactNode; ek?: ReactNode; children: ReactNode }) {
   // Ekranın kendi kapısı sayfadadır (sınıfıyla); burada yalnız şubenin tipi ve para birimi sorulur
   const user = await requireUser("sube");
   // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi(path, { admin: user.role === "admin" });
   if (!kapali) return children;
-  const asil = hesapMarkasiOf((await branchScope()).branches, user) === "asil";
-  return (
+  const kart = (
     <>
-      {asil ? kafesizBaslik(baslik) : baslik}
+      {ek}
       {kapali}
     </>
   );
+  if (!baslik) return kart;
+  const asil = hesapMarkasiOf((await branchScope()).branches, user) === "asil";
+  return <KapaliEkran path={path} baslik={asil ? kafesizBaslik(baslik) : baslik} kart={kart} />;
 }

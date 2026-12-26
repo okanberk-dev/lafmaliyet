@@ -41,6 +41,46 @@ test("çerez yoksa ya da bozuksa sayfa Türkçe kalır; QR menüsü hiç değiş
   assert.equal(lang("/panel", `a=1; ${OTURUM_EN}; b=2`), "en");
 });
 
+test("önceden çizilen iskeletin adı İngilizce sayfada HTML geldikçe düzelir; Türkçe sayfada gözlemci hiç kurulmaz", () => {
+  /** Sayfayı parça parça getirir; iskeletlerin son adı ve gözlemcinin durumu */
+  function yukle(cookie: string) {
+    const iskelet = (ad: string | null, mesgul = true) => ({ ad, mesgul, setAttribute(_: string, v: string) { this.ad = v; } });
+    const dugumler: ReturnType<typeof iskelet>[] = [];
+    let bildir: (() => void) | null = null;
+    let bitince: (() => void) | null = null;
+    let kurulan = 0;
+    class MutationObserver {
+      constructor(f: () => void) { kurulan++; bildir = f; }
+      observe() {}
+      disconnect() { bildir = null; }
+    }
+    const document = {
+      cookie,
+      documentElement: { lang: "tr" },
+      addEventListener: (ad: string, f: () => void) => { assert.equal(ad, "DOMContentLoaded"); bitince = f; },
+      querySelectorAll: (secici: string) => {
+        assert.equal(secici, '[aria-busy][aria-label="Yükleniyor"]');
+        return dugumler.filter((d) => d.mesgul && d.ad === "Yükleniyor");
+      },
+    };
+    vm.runInNewContext(DIL_SCRIPT, { location: { pathname: "/panel" }, document, RegExp, MutationObserver });
+    const gelir = (...d: ReturnType<typeof iskelet>[]) => { dugumler.push(...d); bildir?.(); };
+    return { iskelet, gelir, bitir: () => bitince?.(), dugumler, kurulan: () => kurulan, acik: () => bildir !== null };
+  }
+  const en = yukle(OTURUM_EN);
+  en.gelir(en.iskelet("Yükleniyor"), en.iskelet("Yükleniyor", false), en.iskelet("Kişinin yazdığı"));
+  assert.deepEqual(en.dugumler.map((d) => d.ad), ["Loading", "Yükleniyor", "Kişinin yazdığı"], "yalnız iskeletin adı");
+  en.gelir(en.iskelet("Yükleniyor"));
+  assert.equal(en.dugumler.at(-1)!.ad, "Loading");
+  en.bitir();
+  assert.equal(en.acik(), false, "belge bitince durur");
+  for (const c of ["", `${OTURUM_DILI_CEREZI}=tr`]) {
+    const tr = yukle(c);
+    tr.gelir(tr.iskelet("Yükleniyor"));
+    assert.deepEqual([tr.kurulan(), tr.dugumler[0].ad], [0, "Yükleniyor"], c);
+  }
+});
+
 test("oturum dilinin aynası yalnız gerektiğinde yazılır: Türkçe gören kişide çerez oluşmaz", () => {
   assert.equal(oturumDiliCereziMetni("", "tr", true), null);
   assert.equal(oturumDiliCereziMetni(OTURUM_EN, "en", true), null);

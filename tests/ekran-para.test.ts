@@ -399,6 +399,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
     // Asistanın "bugünün içgörüleri" okuması: kartın kendisi gibi model yalnız ana para birimli kapsamda yüklenir
     // Genel bakış'ın katalogları: Türkiye görünümünün uyarı ve fiyat kontrolü cümleleri (iki dilde birer satır)
     // Gelir-gider: motorun satır ve hücre metinlerinin çevirisi Türkiye görünümünün tablosunda
+    // Açılış düzeltmesi: AsilPOS'un saklanan cümlesini tanıyan kalıp (okur, tutar yazmaz)
     // Onaylar: reçete ve menü fiyatı bölümleri Türk lirası; Reçete defteri'nin kapalı olduğu şubede çizilmez
     [
       "src/app/panel/bugun/page.tsx",
@@ -456,6 +457,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/app/panel/satislar/page.tsx",
       "src/app/panel/yardim/page.tsx",
       "src/app/panel/zayi/page.tsx",
+      "src/lib/asilpos/acilis-duzeltmesi.ts",
       "src/lib/genel-bakis-hesap-metin.ts",
       "src/lib/genel-bakis-hesap-metin.ts",
       "src/lib/genel-bakis-hesap-metin.ts",

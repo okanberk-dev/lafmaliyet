@@ -18,6 +18,7 @@ import { bicim } from "../dil/bicim";
 import { cozHata } from "../dil/hata";
 import { ortakBicim } from "../dil/ortak-bicim";
 import { genelBakisDokumMetin } from "../genel-bakis-dokum-metin";
+import { kayitliKategori } from "../harcama-kayit-metin";
 import { haftalikEpostaMetin } from "../weekly/haftalik-eposta-metin";
 import { numPossessive } from "../format";
 import { addDays, dayMonthTR, longDateTR } from "../reminders";
@@ -288,8 +289,8 @@ export function aySonuDayList(a: AySonu, dil: Dil = "tr"): AySonuDayRow[] {
 
 // ---------------------------------------------------------------- Tahmin edilen kalemler
 
-/** Tahmin edilen giderin adı: kalıp satırın İngilizcesi katalogda, kullanıcının kategorisi yazıldığı gibi */
-const estimateLabel = (e: { key: string; label: string }, dil: Dil): string => genelBakisDokumMetin(dil).satirAdi(e.key) ?? e.label;
+/** Tahmin edilen giderin adı: kalıp satırın ve panelin açtığı kategorinin İngilizcesi katalogda, kullanıcının kategorisi yazıldığı gibi */
+const estimateLabel = (e: { key: string; label: string }, dil: Dil): string => genelBakisDokumMetin(dil).satirAdi(e.key) ?? kayitliKategori(e.label, dil);
 
 /** Kartın "Tahmin edilen kalemler" listesi (dökümün aynı grubuyla aynı satırlar): gelmemiş komisyon faturaları sonda */
 export function aySonuEstimates(a: AySonu, dil: Dil = "tr"): { key: string; label: string; sub: string; amount: number }[] {

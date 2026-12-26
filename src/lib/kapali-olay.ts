@@ -6,6 +6,7 @@ import { kapaliOlayMetin, ozelGunMetin } from "./istek-notu-metin";
 import { kasaRaporuMetin } from "./kasa-raporu-metin";
 import { longDateTR } from "./reminders";
 import { MONTH_NAMES, rangeTR } from "./takvim";
+import { uzunGunOku } from "./uzun-gun";
 
 /*
  * Kapalı gün olaylarının ve personelin özel günlerinin işlem geçmişindeki ayrıntısı okuyanın dilinde (zil;
@@ -16,18 +17,6 @@ import { MONTH_NAMES, rangeTR } from "./takvim";
 const TR = kapaliOlayMetin.tr;
 const duz = (s: string) => s.replaceAll("\u00a0", " ");
 const iki = (n: number) => String(n).padStart(2, "0");
-
-/** "24 Kasım Salı" → o gün ve haftanın gününü taşıyan bir tarih (yılı metinde yok: takvim 28 yılda bir yinelenir) */
-function uzunGunOku(metin: string): string | null {
-  const [g, ayAdi] = duz(metin).split(" ");
-  const ay = MONTH_NAMES.indexOf(ayAdi ?? "") + 1;
-  if (!ay || !/^\d{1,2}$/.test(g)) return null;
-  for (let yil = 2000; yil < 2028; yil++) {
-    const d = `${yil}-${iki(ay)}-${iki(Number(g))}`;
-    if (duz(longDateTR(d)) === duz(metin)) return d;
-  }
-  return null;
-}
 
 /** "16–20 Kasım", "27 Haziran – 13 Eylül", "28 Ekim Çarşamba" (rangeTR) */
 function aralik(metin: string, dil: Dil): string | null {

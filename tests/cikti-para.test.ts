@@ -123,8 +123,8 @@ test("(b) kapı bağlı: tutar taşıyan her araç ve kart kendi kaydının adı
   assert.ok(cagrilar.length >= 6, `${cagrilar.length} scoped çağrısı`);
   for (const m of cagrilar) assert.match(m[2], /^"arac:[a-z_]+"$/, `${m[0]}: kayıt yok`);
   // Dosya uçları
-  assert.match(read("src/app/api/export/route.ts"), /yabanciKapsamKapali\("dosya:\/api\/export", scope, branches\)/);
-  assert.match(read("src/app/api/muhasebe/paket/route.ts"), /yabanciKapsamKapali\("dosya:\/api\/muhasebe\/paket", scope, branches\)/);
+  assert.match(read("src/app/api/export/route.ts"), /yabanciKapsamKapali\("dosya:\/api\/export", scope, branches, dil\)/);
+  assert.match(read("src/app/api/muhasebe/paket/route.ts"), /yabanciKapsamKapali\("dosya:\/api\/muhasebe\/paket", scope, branches, dil\)/);
   assert.match(read("src/server/muhasebe/paket.ts"), /yabanciKapsamKapali\("dosya:\/api\/muhasebe\/paket", scope, branches\)/);
   // Sesli asistanın kendi araçları: aracın çözdüğü şube ikinci kez sorulur (kapının adayları çözücüden ayrışsa da)
   assert.match(read("src/server/asistan-ses/ek-okuyucular.ts"), /yabanciKapsamKapali\(sesCiktisi\(arac\), picked\.scope, branches\)/);

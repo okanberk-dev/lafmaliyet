@@ -11,6 +11,7 @@ import type { Dil } from "../../dil";
 import { ayracEN, geriOku, kalipCevir, yuzdeEN } from "../../dil/geri-oku";
 import { gelirGiderKural } from "../../gelir-gider-kural-metin";
 import { genelBakisDokumMetin } from "../../genel-bakis-dokum-metin";
+import { kategoriSatiriEN, kayitliKategori } from "../../harcama-kayit-metin";
 import { personelUyariMetin } from "../personel-uyari-metin";
 import { malMaliyetiAciklamasi, malMaliyetiMetin } from "./mal-maliyeti-metin";
 import type { PnlCell, PnlRowDef } from "./model-tanimlari";
@@ -115,7 +116,9 @@ const bolumAdi: Cevir = (s) => {
  * girildiği gibi yazar. `giderAdi`: stopaj satırının sabit gideri, girildiği gibi
  */
 export function pnlSatirAdiEN(def: Pick<PnlRowDef, "key" | "label">, giderAdi?: string): string | null {
-  if (def.key.startsWith("purchase:") || def.key.startsWith("expense:")) return null;
+  if (def.key.startsWith("purchase:")) return null;
+  // Panelin açtığı kategori sözlükten, kişinin yazdığı ad olduğu gibi
+  if (def.key.startsWith("expense:")) return kategoriSatiriEN(def.label);
   if (def.key.startsWith("fixed:")) return kalip("silinmisGider", oldugu)(def.label);
   if (def.key.startsWith("commission:") && def.key !== "commission:pos") return en.komisyonu(def.key.slice("commission:".length));
   if (def.key.startsWith("stopaj:") && def.label !== tr.kiraStopaji) return giderAdi ? en.giderStopajiBaslik(giderAdi) : kalip("giderStopajiBaslik", oldugu)(def.label);
@@ -200,10 +203,10 @@ const adTutar =
   };
 /** Elle satırın motordaki adı → İngilizcesi */
 const ELLE_SATIRLAR: ReadonlyMap<string, string> = new Map(MANUAL_PNL_ROWS.map((r) => [r.label, genelBakisDokumMetin("en").satirAdi(r.key) ?? r.label]));
-/** İşletme geneli payının kalemi: kalıp satır İngilizce, kullanıcının yazdığı ad olduğu gibi */
+/** İşletme geneli payının kalemi: kalıp satır ve panelin açtığı kategori İngilizce, kullanıcının yazdığı ad olduğu gibi */
 const paylasilanAd: Cevir = (s) => {
   const elle = ELLE_SATIRLAR.get(s);
-  return elle ?? ilki(duz("stopajSilinmisKalem"), kalip("silinmisGiderNo", oldugu), kalip("giderStopaji", oldugu), kalip("komisyonu", oldugu))(s) ?? s;
+  return elle ?? ilki(duz("stopajSilinmisKalem"), kalip("silinmisGiderNo", oldugu), kalip("giderStopaji", oldugu), kalip("komisyonu", oldugu))(s) ?? kayitliKategori(s, "en");
 };
 const kisiGun: Cevir = (s) => {
   const m = /^([\s\S]*) (\S+)$/.exec(s.endsWith(" gün") ? s.slice(0, -4) : "");

@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { PhotoStatus, PhotoThumb, ReadError, type PhotoPhase } from "@/components/panel/photo-picker";
 import { PhotoViewer } from "@/components/panel/photo-viewer";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
@@ -36,6 +37,7 @@ import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { useYazimDili } from "@/components/dil/yazim-dili";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { kasaCikanMetin } from "./cikan-metin";
 
 /** Pencerenin taslağı (metin alanları formdaki gibi) */
@@ -155,6 +157,8 @@ export function CashOutDialog({
 }) {
   const dil = useDil();
   const m = useMetin(kasaCikanMetin);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const { tutarOku } = ortakBicim(dil);
   const para = useKasaParasi();
   const { money } = para;
@@ -401,7 +405,7 @@ export function CashOutDialog({
             <NumberInput id="co-amount" value={draft.amount} onChange={set("amount")} placeholder="0" enterKeyHint="next" data-warn={warn("amount")} readOnly={fromAsilpos} disabled={fromAsilpos} />
           </Field>
           <Field label={chip("store", harcama ? m.cashOutDialog.yer : m.cashOutDialog.kime)} htmlFor="co-store">
-            <Input id="co-store" value={draft.store} onChange={set("store")} maxLength={60} placeholder={harcama ? m.cashOutDialog.orMigros : m.cashOutDialog.orPatronaBankayaTedarikciye} autoComplete="off" data-warn={warn("store")} />
+            <Input id="co-store" value={draft.store} onChange={set("store")} maxLength={60} placeholder={harcama ? (kafe ? m.cashOutDialog.orMigros : m.cashOutDialog.orYerMagaza) : kafe ? m.cashOutDialog.orPatronaBankayaTedarikciye : m.cashOutDialog.orKimeMagaza} autoComplete="off" data-warn={warn("store")} />
           </Field>
           {supplierHint ? (
             <Notice
@@ -418,7 +422,7 @@ export function CashOutDialog({
             />
           ) : null}
           <Field label={chip("description", harcama ? m.cashOutDialog.neAlindi : m.cashOutDialog.aciklama)} htmlFor="co-desc" className="sm:col-span-2">
-            <Input id="co-desc" value={draft.description} onChange={set("description")} maxLength={200} placeholder={harcama ? m.cashOutDialog.orSutBuz : m.cashOutDialog.istegeBagli} autoComplete="off" data-warn={warn("summary")} />
+            <Input id="co-desc" value={draft.description} onChange={set("description")} maxLength={200} placeholder={harcama ? (kafe ? m.cashOutDialog.orSutBuz : m.cashOutDialog.orAciklamaMagaza) : m.cashOutDialog.istegeBagli} autoComplete="off" data-warn={warn("summary")} />
           </Field>
           {withPhoto && harcama ? (
             <>
@@ -436,12 +440,12 @@ export function CashOutDialog({
             </div>
           ) : null}
           {writes ? (
-            <Field label={chip("categoryId", m.cashOutDialog.kategori)} htmlFor="co-cat" hint={suggested ? m.cashOutDialog.onerilen(suggested.name) : undefined} className="sm:col-span-2">
+            <Field label={chip("categoryId", m.cashOutDialog.kategori)} htmlFor="co-cat" hint={suggested ? m.cashOutDialog.onerilen(kayitliKategori(suggested.name, dil)) : undefined} className="sm:col-span-2">
               <Select id="co-cat" value={draft.categoryId} onChange={set("categoryId")} disabled={categoryFixed} data-warn={warn("categoryId")}>
                 <option value="">{m.cashOutDialog.kategoriSecin}</option>
                 {options.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {kayitliKategori(c.name, dil)}
                   </option>
                 ))}
               </Select>

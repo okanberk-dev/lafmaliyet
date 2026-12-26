@@ -16,12 +16,13 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
-      let msg = { kind: "test", title: "Asil yönetim paneli", body: "Panelde yeni bir şey var.", url: "/panel", tag: "laf", requireInteraction: false, ring: false };
+      let icerik = null;
       try {
-        if (event.data) msg = { ...msg, ...event.data.json() };
+        if (event.data) icerik = event.data.json();
       } catch {
         // Okunamayan içerik: genel bildirim
       }
+      const msg = { kind: "test", ...(await genelBildirim()), url: "/panel", tag: "laf", requireInteraction: false, ring: false, ...(icerik ? { dil: "tr", ...icerik } : {}) };
       const url = typeof msg.url === "string" && msg.url.startsWith("/panel") ? msg.url : "/panel";
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const panels = windows.filter((c) => new URL(c.url).pathname.startsWith("/panel"));
@@ -39,12 +40,26 @@ self.addEventListener("push", (event) => {
         requireInteraction: Boolean(msg.requireInteraction),
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
-        lang: "tr",
+        lang: msg.dil === "en" ? "en" : "tr",
         data: { url },
       });
     })(),
   );
 });
+
+/**
+ * İçeriği okunamayan bildirimin sözleri, oturumdaki kişinin dilinde: işçi kişiyi bilmez, panelin bu cihaza yazdığı çerezi
+ * okur (src/lib/dil/cerez.ts › OTURUM_DILI_CEREZI; yalnız İngilizcede durur). Çerezi okuyamayan tarayıcıda dil bilinmez:
+ * iki dilde de aynı olan ad, metin yok
+ */
+async function genelBildirim() {
+  try {
+    const cerez = await self.cookieStore.get("ladmin-oturum-dil");
+    return cerez && cerez.value === "en" ? { title: "Asil admin panel", body: "There’s something new in the panel.", dil: "en" } : { title: "Asil yönetim paneli", body: "Panelde yeni bir şey var.", dil: "tr" };
+  } catch {
+    return { title: "AsilPOS", body: "", dil: "tr" };
+  }
+}
 
 /** Uyarı sesi saatleri: 09:00–01:00 (İstanbul, UTC+3; en erken açılan şube 09:00); dışında sistem bildirimi sessiz gelir */
 function soundHours(atMs) {

@@ -3,7 +3,7 @@ import { Package, TriangleAlert, Unlink } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { AnchorNote } from "@/components/panel/anchor-note";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -76,12 +76,7 @@ async function IngredientsContent() {
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/hammaddeler", { admin: true });
   if (kapali) {
-    return (
-      <>
-        <PageHeader title="Hammaddeler" path="/panel/hammaddeler" description={DESCRIPTION} more={MORE} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/hammaddeler" baslik={<PageHeader title="Hammaddeler" path="/panel/hammaddeler" description={DESCRIPTION} more={MORE} />} kart={kapali} />;
   }
   const db = getDb();
   const scope = await currentBranchScope();

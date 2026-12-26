@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { useMetin } from "@/components/dil/dil-saglayici";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { canliMetin } from "@/components/panel/live/canli-metin";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form";
@@ -36,6 +37,8 @@ export const outputTips = (m: typeof canliMetin.tr) => ({ bluetooth: m.cikis.muz
 
 export function OutputPicker({ role }: { role: Role }) {
   const m = useMetin(canliMetin);
+  // Hoparlörün sözü: mağazada "kafenin hoparlörü" yok (docs/DIL.md › Mağazanın sözü)
+  const soz = useIsYeri() === "kafe" ? m.cikis : m.magaza;
   const prefs = usePrefs(role);
   const selectable = useSyncExternalStore(noopSubscribe, outputSelectable, () => false);
   const computer = useSyncExternalStore(noopSubscribe, computerOutputs, () => false);
@@ -95,14 +98,14 @@ export function OutputPicker({ role }: { role: Role }) {
   const list = Array.isArray(devices) ? devices : [];
   const suggested = suggestedOutput(list);
   const savedMissing = Boolean(prefs.outputId) && Array.isArray(devices) && list.length > 0 && !list.some((d) => d.id === prefs.outputId);
-  const lost = strict ? m.cikis.sustu : m.cikis.varsayilandan;
+  const lost = strict ? soz.sustu : m.cikis.varsayilandan;
   const warning =
     status === "permission"
       ? m.cikis.yenileIzin(lost)
       : status === "missing" || savedMissing
         ? m.cikis.bagliDegil(prefs.outputLabel, lost, suggested && suggested.id !== prefs.outputId ? m.cikis.oneri(suggested.label) : "")
         : strict && !prefs.outputId
-          ? m.cikis.secilmedi
+          ? soz.secilmedi
           : null;
   // Varsayılan çıkış bilgisayarın kendi hoparlörü değilse (genel hoparlör, müzik sistemi olabilir) uyar
   const defaultRisk = systemDefault && !looksBuiltIn(systemDefault) && (!prefs.outputId || !audible) ? systemDefault : null;
@@ -123,7 +126,7 @@ export function OutputPicker({ role }: { role: Role }) {
         <ToggleRow
           className="min-h-0 rounded-none border-t border-line bg-transparent px-0 pt-3 pb-0 ring-0"
           title={m.cikis.yalniz}
-          description={m.cikis.yalnizNot}
+          description={soz.yalnizNot}
           label={m.cikis.yalnizAd}
           checked={strict}
           onChange={(v) => updatePrefs(role, { onlyComputer: v })}
@@ -158,7 +161,7 @@ export function OutputPicker({ role }: { role: Role }) {
       {warning ? <Notice tone="warn" size="sm" title={warning} /> : null}
       {defaultRisk ? (
         <p className="text-[13px] leading-5 text-ink-mute">
-          {m.cikis.varsayilan} {defaultRisk}{m.cikis.varsayilanNot}
+          {m.cikis.varsayilan} {defaultRisk}{soz.varsayilanNot}
         </p>
       ) : null}
     </div>

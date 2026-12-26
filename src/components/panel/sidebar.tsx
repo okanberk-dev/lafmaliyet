@@ -11,7 +11,7 @@ import { AsilPosTile } from "@/components/brand";
 import { useDil } from "@/components/dil/dil-saglayici";
 import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { actionFailure } from "@/components/ui/action-error";
-import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
+import { BRANCH_FEATURE_IDS, featureInScope, kapsaminIsYeri, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
 import { markaMetin } from "@/lib/marka-metin";
@@ -26,6 +26,7 @@ import type { SearchEntry } from "@/server/data/search";
 
 import { BottomNav, BottomNavSkeleton } from "./bottom-nav";
 import { BranchPicker } from "./branch-picker";
+import { IsYeriSaglayici } from "./is-yeri";
 import { AlertCenter } from "./live/alert-center";
 import { PanelSearch, SearchTrigger } from "./command-palette";
 import { isSamePage, kapsamAgaci, mobileTitleFor, navAdi, navTreeFor, overdueCount, paletDilde, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
@@ -202,6 +203,8 @@ export function Sidebar({
   // şubede Türkiye'ye özel ekranlar yok. "Tümü"de ve kafe Türkiye şubesinde null ya da süzmeyen tip: ağaç bugünkü gibi. Şubelerle sınırlı
   // yöneticinin "Tümü"sünde ve online kanalında kendi şubelerinin tipi: kafesi yoksa kafe ekranları yok (sayfanın kapısıyla aynı)
   const tip = branch ? kapsamSubeTipi(branch.scope, branch.branches, !!kapsam) : null;
+  // Aramanın ve uyarıların sözü (docs/DIL.md › Mağazanın sözü): mağazada kafeye özgü söz yok
+  const isYeri = branch ? kapsaminIsYeri(branch.scope, branch.branches, !!kapsam) : "kafe";
   // Tek şube seçiliyken o şubenin para birimi (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede biçimleyiciye
   // geçmemiş para ekranları yok; tip de verilir: mağazada Bugün parasız, açık (KP-56). "Tümü"de ve Tuzla, Marina'da null ya
   // da TRY: ağaç, palet ve alt menü bugünkü gibi
@@ -277,7 +280,7 @@ export function Sidebar({
       {/* Yöneticide masaüstünde arama sağ üstte (top-actions.tsx) */}
       {isAdmin && drawer ? (
         <div className="relative z-20 w-full shrink-0">
-          <SearchTrigger onClick={openSearch} />
+          <SearchTrigger onClick={openSearch} magaza={isYeri === "magaza"} />
         </div>
       ) : null}
 
@@ -460,9 +463,11 @@ export function Sidebar({
         para={para}
       />
 
-      <AlertCenter role={user.role} userId={user.id} branchScope={branch?.scope ?? null} />
+      <IsYeriSaglayici deger={isYeri}>
+        <AlertCenter role={user.role} userId={user.id} branchScope={branch?.scope ?? null} />
+      </IsYeriSaglayici>
 
-      {isAdmin ? <PanelSearch pages={pages} index={records} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger /> : null}
+      {isAdmin ? <PanelSearch pages={pages} index={records} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger magaza={isYeri === "magaza"} /> : null}
     </>
   );
 }

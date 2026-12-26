@@ -24,6 +24,8 @@ export interface PushMessage {
   requireInteraction?: boolean;
   /** Açık sekme için: zil sesi çalınsın mı */
   ring?: boolean;
+  /** Metnin dili (telefonun sesli okuması); yoksa Türkçe. İşlevle verilen metinde gönderici yazar */
+  dil?: Dil;
 }
 
 const KEY = "webpush_vapid";
@@ -129,7 +131,7 @@ export async function sendPush(
   const payloadOf = (dil: Dil): string => {
     const hazir = payloads.get(dil);
     if (hazir !== undefined) return hazir;
-    const p = JSON.stringify({ ...(typeof message === "function" ? message(dil) : message), at });
+    const p = JSON.stringify({ ...(typeof message === "function" ? { ...message(dil), ...(dil === "en" ? { dil } : {}) } : message), at });
     payloads.set(dil, p);
     return p;
   };

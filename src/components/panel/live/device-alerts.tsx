@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { canliMetin } from "@/components/panel/live/canli-metin";
 import { SEND_OFFLINE_TEXT, tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,9 @@ const noopSubscribe = () => () => {};
 export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: boolean }) {
   const metin = useMetin(canliMetin);
   const dil = useDil();
+  // Mağazada karaoke, rezervasyon ve sipariş anılmaz (docs/DIL.md › Mağazanın sözü)
+  const isYeri = useIsYeri();
+  const soz = isYeri === "magaza" ? metin.magaza : metin.bildirim;
   const prefs = usePrefs(role);
   const live = useLive();
   const publicKey = live.data?.push.publicKey ?? null;
@@ -67,7 +71,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
     if (!res.ok) return void toast.error(res.error);
     setTopics({ karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, approvals: res.approvals });
     setEndpoint(await currentEndpoint());
-    toast.success(metin.bildirim.acildi, { description: metin.bildirim.acildiNot });
+    toast.success(metin.bildirim.acildi, { description: soz.acildiNot });
   }
 
   async function disable() {
@@ -153,7 +157,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
             <div className="flex flex-wrap items-center gap-3">
               <BellRing size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />
               <p className="min-w-0 flex-1 basis-40 text-[13px] leading-5 text-ink-soft">
-                {metin.bildirim.neden}
+                {soz.neden}
               </p>
               <Button onClick={() => void enable()} disabled={busy || !publicKey}>
                 {busy ? metin.bildirim.aciliyor : metin.bildirim.ac}
@@ -164,7 +168,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
         ) : (
           <>
             {/* // yönetici-kapsamı: kendi cihazın bildirim tercihi */}
-            {karaoke || role === "admin" ? (
+            {karaoke || (role === "admin" && isYeri !== "magaza") ? (
               <ToggleRow
                 title={metin.bildirim.karaoke}
                 description={metin.bildirim.karaokeNot}

@@ -89,6 +89,7 @@ export const hesapMetin = katalog("hesap", {
     parola: {
       baslik: "Parola değiştir",
       aciklama: (ince: string | number) => `En az 8 karakter; kolay tahmin edilen parolalar (12345678, kafenin adı, e-postanız) kabul edilmez. ${ince}`,
+      aciklamaMagaza: (ince: string | number) => `En az 8 karakter; kolay tahmin edilen parolalar (12345678, işletmenin adı, e-postanız) kabul edilmez. ${ince}`,
       degisti: "Parolanız değiştirildi",
       mevcut: "Mevcut parola",
       yeni: "Yeni parola",
@@ -253,6 +254,7 @@ ${n}
     parola: {
       baslik: "Change password",
       aciklama: (ince) => `At least 8 characters; passwords that are easy to guess (12345678, the business’s name, your email) aren’t accepted. ${ince}`,
+      aciklamaMagaza: (ince) => `At least 8 characters; passwords that are easy to guess (12345678, the business’s name, your email) aren’t accepted. ${ince}`,
       degisti: "Your password has been changed",
       mevcut: "Current password",
       yeni: "New password",

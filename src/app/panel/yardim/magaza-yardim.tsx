@@ -264,7 +264,7 @@ export function magazaYardimi({ rol, sube, kisi, dil = subeDili(sube.locale), me
  * olanlar (Türkçe). `kisi` yalnız şubelerle sınırlı yöneticide dolu. Async: sızıntı süpürmesi (tests/helpers/sunucu-cizimi.ts)
  * yalnız async bileşenin içini tarar
  */
-export async function MagazaYardim({ ekGruplar = [], kafeNotu = false, children, ...okuyan }: Okuyan & { ekGruplar?: FaqGroup[]; kafeNotu?: boolean; children?: ReactNode }) {
+export async function MagazaYardim({ ekGruplar = [], oburSubeNotu = false, children, ...okuyan }: Okuyan & { ekGruplar?: FaqGroup[]; oburSubeNotu?: boolean; children?: ReactNode }) {
   const { dil, t, adimlar, gruplar } = magazaYardimi(okuyan);
   const faq = [...buildFaq(gruplar, () => undefined), ...ekGruplar];
   return (
@@ -272,7 +272,7 @@ export async function MagazaYardim({ ekGruplar = [], kafeNotu = false, children,
       <div className="px-1">
         <h2 className="text-lg font-semibold text-ink">{t.baslik}</h2>
         <p className="text-sm text-pretty text-ink-mute">{t.aciklama}</p>
-        {kafeNotu ? <p className="mt-1 text-[13px] text-pretty text-ink-mute">{t.kafeNotu}</p> : null}
+        {oburSubeNotu ? <p className="mt-1 text-[13px] text-pretty text-ink-mute">{t.oburSubeNotu}</p> : null}
       </div>
       <Card>
         <CardHeader icon={<ClipboardCheck />} title={t.gunBaslik} description={t.gunAciklama} />

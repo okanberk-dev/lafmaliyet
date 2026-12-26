@@ -39,7 +39,7 @@ import { cashOutsOn } from "@/server/data/cash-outs";
 import { nextReportAfter, otomatikCikisNotu, otomatikRaporu } from "@/server/data/cash-reports";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
-import { istekKapsamda } from "@/server/kapsam-kosulu";
+import { istekKapsamda, satirGorunur } from "@/server/kapsam-kosulu";
 import { kayitParasi } from "@/server/para";
 import { silinenSubeIstekleri } from "@/server/staff-requests/branch";
 import { ownRequests } from "@/server/staff-requests/core";
@@ -373,7 +373,8 @@ async function dayRequestCards(now: Date, dil: Dil): Promise<((CorrectionCard | 
   for (const r of rows) {
     const id = reportIdOf(r.payload);
     const report = id !== null ? byId.get(id) : undefined;
-    if (!report || !r.day || report.date !== r.day) continue;
+    // Şubelerle sınırlı yöneticide öbür şubenin raporunun kartı kurulmaz (docs/ROLLER.md)
+    if (!report || !r.day || report.date !== r.day || !satirGorunur(report.branchId)) continue;
     const para = ortakBicim(dil).paraBicimi(kutukParasi(branches, report.branchId).birim);
     const base: CardBase & { branchId: string } = {
       branchId: report.branchId,

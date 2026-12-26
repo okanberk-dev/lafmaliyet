@@ -1,0 +1,171 @@
+{
+ "notlar": [
+  [
+   "0.16",
+   "false",
+   {
+    "title": "Kenya şubesinde satırlar KDV dahil",
+    "text": "Satırlar Kenya şilini ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ],
+  [
+   "0.16",
+   "true",
+   {
+    "title": "Kenya şubesinde satırlar KDV dahil",
+    "text": "Satırlar Kenya şilini ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ],
+  [
+   "0.16",
+   "ekranda",
+   {
+    "title": "Kenya şubesinde satırlar KDV dahil",
+    "text": "Satırlar Kenya şilini ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro satırlarda gösterilmez. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ],
+  [
+   "0.165",
+   "false",
+   {
+    "title": "Kenya şubesinde satırlar KDV dahil",
+    "text": "Satırlar Kenya şilini ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ],
+  [
+   "0.165",
+   "true",
+   {
+    "title": "Kenya şubesinde satırlar KDV dahil",
+    "text": "Satırlar Kenya şilini ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ],
+  [
+   "0.165",
+   "ekranda",
+   {
+    "title": "Kenya şubesinde satırlar KDV dahil",
+    "text": "Satırlar Kenya şilini ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro satırlarda gösterilmez. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ],
+  [
+   "null",
+   "false",
+   {
+    "title": "Kenya şubesinde KDV hariç rakamlar henüz hesaplanmıyor",
+    "text": "Satırlar Kenya şilini ile, KDV dahil. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ],
+  [
+   "null",
+   "true",
+   {
+    "title": "Kenya şubesinde KDV hariç rakamlar henüz hesaplanmıyor",
+    "text": "Satırlar Kenya şilini ile, KDV dahil. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ],
+  [
+   "null",
+   "ekranda",
+   {
+    "title": "Kenya şubesinde KDV hariç rakamlar henüz hesaplanmıyor",
+    "text": "Satırlar Kenya şilini ile, KDV dahil. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez."
+   }
+  ]
+ ],
+ "kapali": {
+  "eposta:sabah-ozeti": "Nairobi başka para birimiyle (KES) çalışıyor; sabah özeti henüz bu para biriminde verilmiyor.",
+  "eposta:haftalik-ozet": "Nairobi başka para birimiyle (KES) çalışıyor; haftalık özet henüz bu para biriminde verilmiyor.",
+  "eposta:kasa-raporu": "Nairobi başka para birimiyle (KES) çalışıyor; kasa raporu e-postası henüz bu para biriminde verilmiyor.",
+  "eposta:gun-sonu": "Nairobi başka para birimiyle (KES) çalışıyor; gün sonu e-postası henüz bu para biriminde verilmiyor.",
+  "eposta:deneme": "Nairobi başka para birimiyle (KES) çalışıyor; deneme e-postası henüz bu para biriminde verilmiyor.",
+  "arac:ay_ozeti": "Nairobi başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde verilmiyor.",
+  "arac:urun_karliligi": "Nairobi başka para birimiyle (KES) çalışıyor; ürün kârlılığı henüz bu para biriminde verilmiyor.",
+  "arac:zam_etkisi": "Nairobi başka para birimiyle (KES) çalışıyor; zam etkisi henüz bu para biriminde verilmiyor.",
+  "arac:tedarikci_ozeti": "Nairobi başka para birimiyle (KES) çalışıyor; tedarikçi özeti henüz bu para biriminde verilmiyor.",
+  "arac:odemeler": "Nairobi başka para birimiyle (KES) çalışıyor; ödemeler listesi henüz bu para biriminde verilmiyor.",
+  "arac:kasa_raporlari": "Nairobi başka para birimiyle (KES) çalışıyor; kasa raporları henüz bu para biriminde verilmiyor.",
+  "arac:ara": "Nairobi başka para birimiyle (KES) çalışıyor; arama henüz bu para biriminde verilmiyor.",
+  "arac:panel_rehberi": "Nairobi başka para birimiyle (KES) çalışıyor; panel rehberi henüz bu para biriminde verilmiyor.",
+  "arac:parasut_bekleyenler": "Nairobi başka para birimiyle (KES) çalışıyor; Paraşüt'te bekleyen ürünler henüz bu para biriminde verilmiyor.",
+  "arac:gun_sonu": "Nairobi başka para birimiyle (KES) çalışıyor; gün sonu özeti henüz bu para biriminde verilmiyor.",
+  "arac:gunluk_satislar": "Nairobi başka para birimiyle (KES) çalışıyor; günlük satışlar henüz bu para biriminde verilmiyor.",
+  "arac:asilpos_durumu": "Nairobi başka para birimiyle (KES) çalışıyor; AsilPOS durumu henüz bu para biriminde verilmiyor.",
+  "arac:menu_durumu": "Nairobi başka para birimiyle (KES) çalışıyor; menü durumu henüz bu para biriminde verilmiyor.",
+  "arac:vardiya": "Nairobi başka para birimiyle (KES) çalışıyor; vardiya henüz bu para biriminde verilmiyor.",
+  "arac:bugun_ozeti": "Nairobi başka para birimiyle (KES) çalışıyor; Bugün özeti henüz bu para biriminde verilmiyor.",
+  "arac:bekleyen_isler": "Nairobi başka para birimiyle (KES) çalışıyor; bekleyen işler henüz bu para biriminde verilmiyor.",
+  "arac:stok_tahmini": "Nairobi başka para birimiyle (KES) çalışıyor; tahmini stok henüz bu para biriminde verilmiyor.",
+  "arac:stok_durumu": "Nairobi başka para birimiyle (KES) çalışıyor; stok durumu henüz bu para biriminde verilmiyor.",
+  "arac:stok_donemi": "Nairobi başka para birimiyle (KES) çalışıyor; stok dönemi henüz bu para biriminde verilmiyor.",
+  "arac:stok_hareketleri": "Nairobi başka para birimiyle (KES) çalışıyor; stok hareketleri henüz bu para biriminde verilmiyor.",
+  "arac:islem_rehberi": "Nairobi başka para birimiyle (KES) çalışıyor; işlem rehberi henüz bu para biriminde verilmiyor.",
+  "arac:gelir_gider": "Nairobi başka para birimiyle (KES) çalışıyor; gelir-gider özeti henüz bu para biriminde verilmiyor.",
+  "arac:faturalar": "Nairobi başka para birimiyle (KES) çalışıyor; faturalar henüz bu para biriminde verilmiyor.",
+  "arac:receteler": "Nairobi başka para birimiyle (KES) çalışıyor; reçeteler henüz bu para biriminde verilmiyor.",
+  "arac:kacak_kayip": "Nairobi başka para birimiyle (KES) çalışıyor; kaçak ve kayıp raporu henüz bu para biriminde verilmiyor.",
+  "arac:hammadde_stok": "Nairobi başka para birimiyle (KES) çalışıyor; hammadde stoğu henüz bu para biriminde verilmiyor.",
+  "arac:zayi": "Nairobi başka para birimiyle (KES) çalışıyor; zayi ve ikram henüz bu para biriminde verilmiyor.",
+  "arac:onaylar_bekleyen": "Nairobi başka para birimiyle (KES) çalışıyor; bekleyen onaylar henüz bu para biriminde verilmiyor.",
+  "arac:hatirlaticilar": "Nairobi başka para birimiyle (KES) çalışıyor; ödeme hatırlatıcıları henüz bu para biriminde verilmiyor.",
+  "arac:ozel_gunler": "Nairobi başka para birimiyle (KES) çalışıyor; özel günler henüz bu para biriminde verilmiyor.",
+  "arac:neden_dustu": "Nairobi başka para birimiyle (KES) çalışıyor; ciro düşüşü açıklaması henüz bu para biriminde verilmiyor.",
+  "arac:fiyat_onerisi": "Nairobi başka para birimiyle (KES) çalışıyor; fiyat önerisi henüz bu para biriminde verilmiyor.",
+  "islem:urun_tukendi_yap": "Nairobi başka para birimiyle (KES) çalışıyor; Tükendi kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:urun_satisa_ac": "Nairobi başka para birimiyle (KES) çalışıyor; satışa açma kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:parasut_urun_bagla": "Nairobi başka para birimiyle (KES) çalışıyor; Paraşüt ürünü bağlama kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:hatirlatici_ekle": "Nairobi başka para birimiyle (KES) çalışıyor; hatırlatıcı kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:hatirlatici_odendi": "Nairobi başka para birimiyle (KES) çalışıyor; ödendi kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:fatura_odendi": "Nairobi başka para birimiyle (KES) çalışıyor; fatura ödendi kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:tedarikci_odemesi_ekle": "Nairobi başka para birimiyle (KES) çalışıyor; tedarikçi ödemesi kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:hammadde_fiyati_degistir": "Nairobi başka para birimiyle (KES) çalışıyor; hammadde fiyatı kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:urun_fiyati_degistir": "Nairobi başka para birimiyle (KES) çalışıyor; ürün fiyatı kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:kasadan_cikan_ekle": "Nairobi başka para birimiyle (KES) çalışıyor; kasadan çıkan kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:harcama_ekle": "Nairobi başka para birimiyle (KES) çalışıyor; harcama kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:zayi_ikram_ekle": "Nairobi başka para birimiyle (KES) çalışıyor; zayi ve ikram kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:mal_girisi_ekle": "Nairobi başka para birimiyle (KES) çalışıyor; mal girişi kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:vardiya_hucre_yaz": "Nairobi başka para birimiyle (KES) çalışıyor; vardiya kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:vardiya_hafta_yaz": "Nairobi başka para birimiyle (KES) çalışıyor; haftalık vardiya kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:vardiya_hafta_kopyala": "Nairobi başka para birimiyle (KES) çalışıyor; vardiya kopyalama kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:vardiya_gun_bosalt": "Nairobi başka para birimiyle (KES) çalışıyor; vardiya boşaltma kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:personel_ise_giris": "Nairobi başka para birimiyle (KES) çalışıyor; işe giriş kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:personel_bitis_ayi": "Nairobi başka para birimiyle (KES) çalışıyor; işten çıkış kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:personel_ucret_degistir": "Nairobi başka para birimiyle (KES) çalışıyor; ücret kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:recete_degisikligi_oner": "Nairobi başka para birimiyle (KES) çalışıyor; reçete önerisi kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:sayim_miktari": "Nairobi başka para birimiyle (KES) çalışıyor; sayım kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:aylik_ayar_degistir": "Nairobi başka para birimiyle (KES) çalışıyor; ay bazlı ayar kartı henüz bu para biriminde hazırlanamıyor.",
+  "dosya:/api/export": "Nairobi başka para birimiyle (KES) çalışıyor; dışa aktarım dosyası henüz bu para biriminde verilmiyor.",
+  "dosya:/api/muhasebe/paket": "Nairobi başka para birimiyle (KES) çalışıyor; muhasebe paketi henüz bu para biriminde verilmiyor.",
+  "dosya:/api/muhasebe/yabanci-aylik": "Nairobi başka para birimiyle (KES) çalışıyor; aylık muhasebe dosyası henüz bu para biriminde verilmiyor.",
+  "dosya:/api/magaza/etiket": "Nairobi başka para birimiyle (KES) çalışıyor; raf ve ürün etiketi henüz bu para biriminde verilmiyor.",
+  "dosya:/api/faturalar/[id]/belge": "Nairobi başka para birimiyle (KES) çalışıyor; faturanın belgesi henüz bu para biriminde verilmiyor.",
+  "dosya:/api/foto/[id]": "Nairobi başka para birimiyle (KES) çalışıyor; fotoğraf henüz bu para biriminde verilmiyor.",
+  "dosya:/api/kontrol/pdf": "Nairobi başka para birimiyle (KES) çalışıyor; kontrol listesi PDF'i henüz bu para biriminde verilmiyor.",
+  "dosya:/api/personel/belge/[id]": "Nairobi başka para birimiyle (KES) çalışıyor; personel belgesi henüz bu para biriminde verilmiyor.",
+  "dosya:/api/vardiya/pdf": "Nairobi başka para birimiyle (KES) çalışıyor; vardiya PDF'i henüz bu para biriminde verilmiyor.",
+  "dosya:/api/yedek": "Nairobi başka para birimiyle (KES) çalışıyor; yedek henüz bu para biriminde verilmiyor.",
+  "dosya:/api/yedek/kayitli": "Nairobi başka para birimiyle (KES) çalışıyor; kayıtlı yedek henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/actions/cash-report.ts": "Nairobi başka para birimiyle (KES) çalışıyor; kasa raporu deneme e-postası henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/actions/invites.ts": "Nairobi başka para birimiyle (KES) çalışıyor; davet e-postası henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/actions/push.ts": "Nairobi başka para birimiyle (KES) çalışıyor; deneme bildirimi henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/asilpos/acilis.ts": "Nairobi başka para birimiyle (KES) çalışıyor; AsilPOS açılış e-postası henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/asilpos/kurulum.ts": "Nairobi başka para birimiyle (KES) çalışıyor; AsilPOS kurulum e-postası henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/auth/kilit-uyarisi.ts": "Nairobi başka para birimiyle (KES) çalışıyor; hesap kilidi e-postası henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/auth/new-device.ts": "Nairobi başka para birimiyle (KES) çalışıyor; yeni cihaz e-postası henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/auth/parola-kurtarma.ts": "Nairobi başka para birimiyle (KES) çalışıyor; parola kurtarma kodu kullanıldı e-postası henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/jobs/alerts.ts": "Nairobi başka para birimiyle (KES) çalışıyor; günlük işlerin uyarısı henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/karaoke/reminders.ts": "Nairobi başka para birimiyle (KES) çalışıyor; karaoke hatırlatması henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/karaoke/staff-mail.ts": "Nairobi başka para birimiyle (KES) çalışıyor; karaoke personel e-postası henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/karaoke/sync.ts": "Nairobi başka para birimiyle (KES) çalışıyor; karaoke bildirimi henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/mcp/notify.ts": "Nairobi başka para birimiyle (KES) çalışıyor; Claude bağlantısı bildirimi henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/notify/checklist-alerts.ts": "Nairobi başka para birimiyle (KES) çalışıyor; kontrol listesi uyarısı henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/notify/count-push.ts": "Nairobi başka para birimiyle (KES) çalışıyor; sayım hatırlatması henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/notify/magaza-belge-push.ts": "Nairobi başka para birimiyle (KES) çalışıyor; mağaza belgesi onay bildirimi henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/notify/reminder-push.ts": "Nairobi başka para birimiyle (KES) çalışıyor; kişisel hatırlatıcı özeti henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/site-orders/sync.ts": "Nairobi başka para birimiyle (KES) çalışıyor; sipariş bildirimi henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/staff-requests/push.ts": "Nairobi başka para birimiyle (KES) çalışıyor; onay isteği bildirimi henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/stok-defteri-gunluk.ts": "Nairobi başka para birimiyle (KES) çalışıyor; stok defteri bildirimi henüz bu para biriminde verilmiyor.",
+  "bildirim:src/server/vardiya/notify.ts": "Nairobi başka para birimiyle (KES) çalışıyor; vardiya bildirimi henüz bu para biriminde verilmiyor."
+ },
+ "bilinmeyen": "Nairobi başka para birimiyle (bilinmeyen) çalışıyor; dışa aktarım dosyası henüz bu para biriminde verilmiyor."
+}

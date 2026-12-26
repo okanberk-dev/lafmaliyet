@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AuthShell } from "@/app/giris/auth-shell";
 import { girisMetin } from "@/app/giris/giris-metin";
 import { GirisKoku } from "@/components/dil/giris-koku";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { panelBaglantilari, YONETIM_GIRIS } from "@/lib/yonetim-host";
 import { girisDili } from "@/server/dil";
 import { isEmailConfigured } from "@/server/notify/resend";
@@ -24,8 +25,7 @@ export default function YonetimParolaPage() {
   const p = panelBaglantilari();
   return (
     <AuthShell ad="konsolAdi" dilDugmesi>
-      {/* dil-sabit: iskelet önceden çizilir, kişiyi bilmez */}
-      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[560px] w-full animate-pulse rounded-3xl bg-white/15" />}>
+      <Suspense fallback={<Yukleniyor className="h-[560px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         <GirisKoku>
           <ParolaKurtarmaFormu epostaAcik={isEmailConfigured()} panelSifirlama={p.parolaUnuttum} giris={YONETIM_GIRIS} />
         </GirisKoku>

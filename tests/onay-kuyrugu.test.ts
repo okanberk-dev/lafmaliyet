@@ -10,6 +10,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { onayMetin, onaylarAciklamasi, sonKararlarAciklamasi } from "../src/lib/onaylar-metin";
 import { onaylarBosMetni } from "../src/lib/perakende/onaylar-metin";
 import { staffRequests } from "../src/server/db/schema";
 import {
@@ -241,10 +242,10 @@ test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, 
   const page = turkceKaynak("src/app/panel/onaylar/page.tsx");
   assert.match(page, /sayfaBasligi\(\(dil\) => "Onaylar"\)/);
   assert.match(page, /title="Onaylar"/);
-  assert.match(
-    page,
-    /Personelin önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete\. Ret notunuz personele görünür; tutar yazmayın\./,
-  );
+  // Açıklama seçili şubenin iş türüne göre (docs/DIL.md › Mağazanın sözü): kafede bugünkü metin
+  assert.match(page, /description=\{onaylarAciklamasi\(m, await sayfaIsYeri\(\)\)\}/);
+  assert.equal(onaylarAciklamasi(onayMetin("tr"), "kafe"), "Personelin önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete. Ret notunuz personele görünür; tutar yazmayın.");
+  assert.equal(sonKararlarAciklamasi(onayMetin("tr"), "kafe"), "Son 30 günde personel isteklerinin sonucu: kasa, zayi ve ikram, karaoke.");
   const order = ["<KasaRequests />", "<OpsRequests />", "<KaraokeRequests />", "<FiyatOnerileri />", "<ApprovalsContent />", "<RecentDecisions />"].map((tag) => page.indexOf(tag));
   for (const [i, at] of order.entries()) assert.ok(at > 0, `bölüm ${i + 1} yok`);
   assert.deepEqual([...order].sort((a, b) => a - b), order, "bölüm sırası");

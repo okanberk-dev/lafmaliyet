@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LockKeyhole } from "lucide-react";
 import { Suspense } from "react";
 
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { Card } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/misc";
@@ -23,10 +24,9 @@ export default function KapsamDisiPage() {
   return (
     <Suspense
       fallback={
-        // dil-sabit: iskelet önceden çizilir, kişiyi bilmez
-        <div aria-busy="true" aria-label="Yükleniyor">
+        <Yukleniyor>
           <Skeleton className="h-72 rounded-card" />
-        </div>
+        </Yukleniyor>
       }
     >
       <KapsamDisi />

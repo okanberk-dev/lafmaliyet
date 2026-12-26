@@ -4,8 +4,8 @@
 //   müdürün yanıtında alış maliyeti anahtarı hiç yok, yöneticininkinde var;
 // - kapı: personel Ürünler'in eylemlerine giremez (yönlendirilir) ama Ürün bul'u açar; Ürün bul'un yanıtında maliyet yok;
 //   başka şube, kafe, "Tümü" ve kapalı şube (yazım) reddedilir;
-// - son bilinen stok kasanın gerçek özetinden (deneme özeti değil), anıyla; özet yoksa "bildirilmedi"; stok kapalı şubede
-//   "kapali"; kör sayım: açık tam sayımda personelin yanıtında adet yok, müdür görür; kategori sayımı kapsadığını ve kendisine
+// - son bilinen stok kasanın gerçek özetinden, anıyla; gerçek özet hiç yoksa deneme özetinden, `deneme` işaretiyle; ikisi de
+//   yoksa "bildirilmedi"; stok kapalı şubede "kapali"; kör sayım: açık tam sayımda personelin yanıtında adet yok, müdür görür; kategori sayımı kapsadığını ve kendisine
 //   okutulan kapsam dışı ürünü gizler; Ürünler'in kutusunda stok kodu doğrudan açmaz, Ürün bul'da açar;
 // - toplu işlem: önizleme = uygulama; değişen üründe rev + 1, değişmeyende aynı; ürün başına geçmiş ve bir özet satırı;
 // - yarış: aynı önizlemeyle iki uygulama (art arda ve aynı anda) tek kez yazar; önizlemeden sonra formla değişen ürün
@@ -284,6 +284,15 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
     // Stok kapalı şube: "kapali" (stok tablosuna gidilmez)
     const kis = await bul.urunBul(kisi.ana, "kisumu", "8680000000068", db);
     assert.deepEqual(kis?.stok, { durum: "kapali" });
+    // Yalnız deneme özeti: sayı deneme işaretiyle, listede ve ad aramasında da; adet gibi "özette yok" da işaretli
+    const denemeAni = new Date(Date.now() - 120_000);
+    await ozetGonder([[urun.bej, 999]], { egitim: true, an: denemeAni });
+    kart = await bul.urunBul(kisi.personel, "nairobi", "8680000000013", db);
+    const deneme = { durum: "adet", miktar: 999, an: denemeAni.toISOString(), deneme: true };
+    const denemeYok = { durum: "ozette_yok", an: denemeAni.toISOString(), deneme: true };
+    assert.deepEqual([kart?.stok, kart?.cesitler.find((c) => c.urun.id === urun.gri)?.stok], [deneme, denemeYok]);
+    assert.deepEqual((await bul.stokGorunumleri(kisi.mudur, "nairobi", [{ id: urun.bej, kategoriYolu: null }], db)).get(urun.bej), deneme);
+    assert.deepEqual((await bul.urunAdlaBul(kisi.personel, "nairobi", "duvet", db)).urunler.find((x) => x.urun.id === urun.bej)?.stok, deneme);
     // Gerçek özet ve sonradan gelen deneme özeti: deneme hiç okunmaz
     const an = new Date(Date.now() - 60_000);
     await ozetGonder([

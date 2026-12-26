@@ -148,7 +148,7 @@ export function openPanelSearch() {
 }
 
 /** Kenar çubuğundaki geniş arama düğmesi ya da (compact) mobil üst çubuktaki ikon düğmesi */
-export function SearchTrigger({ onClick, compact, className }: { onClick: () => void; compact?: boolean; className?: string }) {
+export function SearchTrigger({ onClick, compact, magaza = false, className }: { onClick: () => void; compact?: boolean; /** Mağaza seçili: yalnız ekranlar aranır */ magaza?: boolean; className?: string }) {
   const m = useMetin(kabukMetin);
   const kbd = useShortcutLabel();
   if (compact) {
@@ -179,13 +179,14 @@ export function SearchTrigger({ onClick, compact, className }: { onClick: () => 
       )}
     >
       <Search className="size-4 shrink-0 text-ink-mute" strokeWidth={1.75} aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-left text-ink-mute">{m.arama.kisaIpucu}</span>
+      <span className="min-w-0 flex-1 truncate text-left text-ink-mute">{magaza ? m.arama.magazaIpucu : m.arama.kisaIpucu}</span>
       <CommandPaletteKbd className="shrink-0 normal-case pointer-coarse:hidden">{kbd}</CommandPaletteKbd>
     </button>
   );
 }
 
-function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => void }) {
+/** `magaza`: perakende şubede kaydı olmayan kategori (ürün, hammadde, tedarikçi) ve onları anan ipuçları yok */
+function PaletteDialog({ entries, magaza, onClose }: { entries: Entry[]; magaza: boolean; onClose: () => void }) {
   const m = useMetin(kabukMetin);
   const router = useRouter();
   const reduce = useReducedMotion();
@@ -299,6 +300,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
 
   const transition = reduce ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT };
   const hasQuery = query.trim().length > 0;
+  const kategoriler = magaza ? GROUPS.filter((g) => g.id === "ekran" || entries.some((e) => e.group === g.id)) : GROUPS;
 
   return (
     <>
@@ -337,7 +339,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
               aria-autocomplete="list"
               aria-controls={`${uid}-list`}
               aria-activedescendant={sel >= 0 ? `${uid}-o${sel}` : undefined}
-              aria-label={m.arama.ipucu}
+              aria-label={magaza ? m.arama.magazaIpucu : m.arama.ipucu}
               autoFocus
               autoComplete="off"
               spellCheck={false}
@@ -347,7 +349,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                 setQuery(e.target.value);
                 setActive(0);
               }}
-              placeholder={m.arama.uzunIpucu}
+              placeholder={magaza ? m.arama.magazaIpucu : m.arama.uzunIpucu}
               className="h-14 min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-chart-muted focus:outline-none sm:h-12 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
@@ -373,28 +375,31 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
             </button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] max-sm:px-2 [&::-webkit-scrollbar]:hidden" role="group" aria-label={m.arama.kategori}>
-            {[{ id: null, icon: Search }, ...GROUPS].map((g) => {
-              const on = category === g.id;
-              const count = g.id ? counts[g.id] : undefined;
-              return (
-                <button
-                  key={g.id ?? "tumu"}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => pickCategory(g.id)}
-                  className={cn(
-                    "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors max-sm:px-2 pointer-coarse:h-11",
-                    on ? "bg-chart-metric-bg text-foreground ring-1 ring-border" : "text-chart-muted hover:bg-chart-metric-bg hover:text-foreground",
-                  )}
-                >
-                  {g.id ? <g.icon className="size-3.5 shrink-0 max-sm:hidden" strokeWidth={1.75} aria-hidden /> : null}
-                  {g.id ? m.arama[GRUP_ADI[g.id]] : m.arama.tumu}
-                  {hasQuery && count !== undefined ? <span className="tabular text-chart-muted">{count}</span> : null}
-                </button>
-              );
-            })}
-          </div>
+          {/* Tek kategori kalınca (mağaza: yalnız ekranlar) süzgeç satırı yok */}
+          {kategoriler.length > 1 ? (
+            <div className="flex shrink-0 items-center gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] max-sm:px-2 [&::-webkit-scrollbar]:hidden" role="group" aria-label={m.arama.kategori}>
+              {[{ id: null, icon: Search }, ...kategoriler].map((g) => {
+                const on = category === g.id;
+                const count = g.id ? counts[g.id] : undefined;
+                return (
+                  <button
+                    key={g.id ?? "tumu"}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => pickCategory(g.id)}
+                    className={cn(
+                      "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors max-sm:px-2 pointer-coarse:h-11",
+                      on ? "bg-chart-metric-bg text-foreground ring-1 ring-border" : "text-chart-muted hover:bg-chart-metric-bg hover:text-foreground",
+                    )}
+                  >
+                    {g.id ? <g.icon className="size-3.5 shrink-0 max-sm:hidden" strokeWidth={1.75} aria-hidden /> : null}
+                    {g.id ? m.arama[GRUP_ADI[g.id]] : m.arama.tumu}
+                    {hasQuery && count !== undefined ? <span className="tabular text-chart-muted">{count}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
 
           <div ref={listRef} id={`${uid}-list`} role="listbox" aria-label={m.arama.sonuclar} className="command-palette-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
             {sections.map((s) => (
@@ -462,7 +467,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                   </button>
                 ) : null}
               </div>
-            ) : !hasQuery && !category ? (
+            ) : !hasQuery && !category && !magaza ? (
               <p className="px-2 pt-3 pb-1 text-xs text-chart-muted">{m.arama.yazin}</p>
             ) : null}
           </div>
@@ -500,6 +505,7 @@ export function PanelSearch({
   open: openProp,
   onOpenChange,
   hideTrigger,
+  magaza = false,
 }: {
   pages: NavItem[];
   index: SearchEntry[];
@@ -507,6 +513,8 @@ export function PanelSearch({
   onOpenChange?: (open: boolean) => void;
   /** Düğmeyi gizle (palet başka bir düğmeyle açılıyorsa) */
   hideTrigger?: boolean;
+  /** Mağaza (perakende şube) seçili (docs/DIL.md › Mağazanın sözü) */
+  magaza?: boolean;
 }) {
   const m = useMetin(kabukMetin);
   const [own, setOwn] = useState(false);
@@ -548,8 +556,8 @@ export function PanelSearch({
 
   return (
     <>
-      {hideTrigger ? null : <SearchTrigger onClick={() => setOpen(true)} />}
-      <AnimatePresence>{open ? <PaletteDialog key={session} entries={entries} onClose={close} /> : null}</AnimatePresence>
+      {hideTrigger ? null : <SearchTrigger onClick={() => setOpen(true)} magaza={magaza} />}
+      <AnimatePresence>{open ? <PaletteDialog key={session} entries={entries} magaza={magaza} onClose={close} /> : null}</AnimatePresence>
     </>
   );
 }

@@ -3,6 +3,7 @@ import { cashOutNoteText } from "./cash-outs";
 import { handedToText } from "./teslim";
 import { yazarDilinde } from "./asilpos/otomatik-not";
 import { anaParaBicimi } from "@/lib/para";
+import { kayitliKategori } from "./harcama-kayit-metin";
 import { kurus } from "./money";
 import { dilYereli, type Dil } from "./dil";
 import { bicim } from "@/lib/dil/bicim";
@@ -213,10 +214,11 @@ export function ladminOuts(outs: readonly LadminCashOut[], dil: Dil = "tr"): Day
   if (!outs.length) return [];
   // Teslimin "Banka"sı okuyanın dilinde; harcamanın yeri yazıldığı gibi
   const yer = (o: LadminCashOut) => (o.kind === "teslim" && o.store ? handedToText(o.store, dil) : o.store);
+  const kategori = (o: LadminCashOut) => o.categoryName && kayitliKategori(o.categoryName, dil);
   const lines: DayLine[] = outs.map((o) => ({
-    label: o.description || yer(o) || o.categoryName || (o.kind === "teslim" ? soz.cashLadmin.teslim2 : soz.cashLadmin.harcama),
+    label: o.description || yer(o) || kategori(o) || (o.kind === "teslim" ? soz.cashLadmin.teslim2 : soz.cashLadmin.harcama),
     value: money(o.amount),
-    sub: [o.kind === "teslim" ? soz.cashLadmin.teslim3 : (o.categoryName ?? soz.cashLadmin.kategorisiz), o.description && o.store ? yer(o) : null, o.createdByName].filter(Boolean).join(" · ") || null,
+    sub: [o.kind === "teslim" ? soz.cashLadmin.teslim3 : (kategori(o) ?? soz.cashLadmin.kategorisiz), o.description && o.store ? yer(o) : null, o.createdByName].filter(Boolean).join(" · ") || null,
   }));
   lines.push({ label: soz.cashLadmin.toplamSatir(outs.length), value: money(kurus(outs.reduce((a, o) => a + o.amount, 0))), strong: true });
   return lines;

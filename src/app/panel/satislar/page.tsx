@@ -9,12 +9,13 @@ import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
-import { DEFAULT_BRANCH_ID, toplamaSubeleri, tumuMu } from "@/lib/branches";
+import { type BranchRow, DEFAULT_BRANCH_ID, toplamaSubeleri, tumuMu } from "@/lib/branches";
 import { IADE_NET_KEY } from "@/lib/calc/engine";
 import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
 import { asilposListPart, manualOf } from "@/lib/cash-month";
@@ -39,22 +40,25 @@ import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset"
 import { loadProductAliases } from "@/server/data/product-aliases";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
-import { hazirBaslik } from "@/server/dil";
+import { hazirBaslik, magazaDili } from "@/server/dil";
 import { satislarSayfaBasligi } from "@/server/magaza-basligi";
 import { seciliPara } from "@/server/para";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { karisikMagazaAdedi, salesBreakdowns } from "./breakdowns";
-import { MagazaSatislari } from "./magaza-satislari";
+import { MagazaSatisBasligi, MagazaSatislari } from "./magaza-satislari";
 import { salesSiteBound } from "./match-info";
 import { MatchInfoBody } from "./match-info-tip";
 import { CountUp, LegacyListNote, MatchCoverage, MonthInfoForm, SalesTable, type ProductOption, type SalesRow } from "./sales-client";
 import { YabanciSatisTablosu, type YabanciSatisSatiri } from "./yabanci-satislar";
 
-/** Sekme başlığı yurt dışı mağazasında mağaza ekranlarının dilinde (MagazaSatislari); öbür şubelerde ve "Tümü"de Türkçe */
+/** Şube yurt dışı mağazasıysa o: Satışlar'ı MagazaSatislari çizer, başlığı mağaza ekranlarının dilinde. Öbür şubelerde ve "Tümü"de null, başlık Türkçe */
+const magazaOlan = (sube: BranchRow | null): BranchRow | null =>
+  sube?.kind === "fiziksel" && yabanciParada(sube.currency) && isTuruOf(sube.businessType) === "perakende" ? sube : null;
+
 export async function generateMetadata(): Promise<Metadata> {
-  const sube = await selectedBranchRow().catch(() => null);
-  return sube && yabanciParada(sube.currency) && isTuruOf(sube.businessType) === "perakende" ? hazirBaslik(await satislarSayfaBasligi(sube)) : { title: "Satışlar" };
+  const magaza = magazaOlan(await selectedBranchRow().catch(() => null));
+  return magaza ? hazirBaslik(await satislarSayfaBasligi(magaza)) : { title: "Satışlar" };
 }
 
 /**
@@ -78,18 +82,38 @@ const MORE: Record<SalesSourceKind, string> = {
 
 export default function SalesPage({ searchParams }: PageProps<"/panel/satislar">) {
   return (
+    <Suspense fallback={<PageSkeleton rows={10} />}>
+      <BaslikliSayfa searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+/** Ayın satırları okunurken görünen başlık seçili şubeninki: dış iskelet şubeyi ve dili bilmez, yazısızdır (docs/DIL.md › Çizim kuralları) */
+async function BaslikliSayfa({ searchParams }: { searchParams: PageProps<"/panel/satislar">["searchParams"] }) {
+  const magaza = magazaOlan(await selectedBranchRow());
+  const dil = magaza && (await magazaDili(magaza));
+  const baslik = dil ? (
+    <div lang={dil}>
+      <MagazaSatisBasligi dil={dil} />
+    </div>
+  ) : (
+    <PageHeader title="Satışlar" path="/panel/satislar" description={DESCRIPTION["modpos-rapor"]} more={MORE["modpos-rapor"]} />
+  );
+  return (
     <Suspense
       fallback={
         <>
-          <PageHeader title="Satışlar" path="/panel/satislar" description={DESCRIPTION["modpos-rapor"]} more={MORE["modpos-rapor"]} />
+          {baslik}
           <PageSkeleton rows={10} />
         </>
       }
     >
-      <EkranKapisi path="/panel/satislar" baslik={<PageHeader title="Satışlar" path="/panel/satislar" description={DESCRIPTION["modpos-rapor"]} more={MORE["modpos-rapor"]} />}>
+      <EkranKapisi path="/panel/satislar" baslik={baslik}>
         {/* İstemci bileşenleri (sayaç, ay bilgisi, satır penceresi) tutarı sayfanın para birimiyle yazar (P10a) */}
         <SayfaParasi>
-          <SalesContent searchParams={searchParams} />
+          <SayfaIsYeri>
+            <SalesContent searchParams={searchParams} />
+          </SayfaIsYeri>
         </SayfaParasi>
       </EkranKapisi>
     </Suspense>
@@ -567,10 +591,11 @@ async function YabanciSatislar({ searchParams, para, anaAdmin }: { searchParams:
   );
 
   // Mağaza (iş türü perakende): satırlar AsilPOS'tan, ürün kimliğine göre; metinler şubenin dilinde
-  if (sube && kasali && isTuruOf(sube.businessType) === "perakende") {
+  const magaza = magazaOlan(sube);
+  if (magaza) {
     return (
       <MagazaSatislari
-        sube={sube}
+        sube={magaza}
         aylar={availableMonths(model)}
         month={month}
         gecisGunu={gecisGunu}
@@ -580,7 +605,7 @@ async function YabanciSatislar({ searchParams, para, anaAdmin }: { searchParams:
         oranBiliniyor={oran !== null}
         ayBilgisi={ayBilgisi}
         ayBilgisiVar={[...Object.values(infoValues), ...Object.values(formInfo?.kasa?.values ?? {})].some((v) => v !== null)}
-        gecisUrl={anaAdmin ? panelden(konsolSubeYolu(sube.id)) : null}
+        gecisUrl={anaAdmin ? panelden(konsolSubeYolu(magaza.id)) : null}
       />
     );
   }

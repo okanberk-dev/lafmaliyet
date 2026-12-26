@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AuthShell } from "@/app/giris/auth-shell";
 import { girisMetin } from "@/app/giris/giris-metin";
 import { GirisKoku } from "@/components/dil/giris-koku";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { panelBaglantilari, YONETIM_PAROLA, YONETIM_YOLU } from "@/lib/yonetim-host";
 import { getYonetimUser } from "@/server/auth/dal";
 import { girisDili } from "@/server/dil";
@@ -23,8 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function YonetimGirisPage() {
   return (
     <AuthShell ad="konsolAdi" dilDugmesi>
-      {/* dil-sabit: iskelet önceden çizilir, kişiyi bilmez */}
-      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[420px] w-full animate-pulse rounded-3xl bg-white/15" />}>
+      <Suspense fallback={<Yukleniyor className="h-[420px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         <GirisIcerik />
       </Suspense>
     </AuthShell>

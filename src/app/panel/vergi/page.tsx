@@ -4,7 +4,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { HashScroll } from "@/components/panel/hash-scroll";
 import { PageHeader } from "@/components/panel/page-header";
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -54,12 +54,7 @@ async function VergiContent() {
   await requireAdmin("isletme");
   const kapali = await tipKapisi("/panel/vergi", { admin: true });
   if (kapali) {
-    return (
-      <>
-        <PageHeader path={PATH} title={TITLE} description={DESCRIPTION} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/vergi" baslik={<PageHeader path={PATH} title={TITLE} description={DESCRIPTION} />} kart={kapali} />;
   }
   const e = await loadVergiEkrani();
   return (

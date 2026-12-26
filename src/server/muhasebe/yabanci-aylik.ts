@@ -7,7 +7,9 @@ import { hasFeature, mobilParaAcik } from "@/lib/branch-features";
 import { anaParaSubesi, type BranchRow } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import { ciktiHata } from "@/lib/cikti-hata-metin";
 import { monthLastDay } from "@/lib/closed-period";
+import { type DilliMetin, dilli } from "@/lib/dil/hata";
 import { paraBicimi } from "@/lib/format";
 import { sumKurus } from "@/lib/money";
 import {
@@ -38,19 +40,15 @@ import { ayinStokCikislari } from "@/server/perakende/stok-belgesi";
  * şubede (src/server/perakende/stok-belgesi.ts ayinStokCikislari): bu dosya stok ve katalog tablolarını kendisi okumaz.
  */
 
-/** Dosya verilemez: metin kullanıcıya dönüktür, uç `status` ile düz metin döner */
+/** Dosya verilemez: metin kullanıcıya dönüktür, uç `status` ile isteğin dilindekini düz metin döner */
 export class YabanciAylikRet extends Error {
   constructor(
-    message: string,
+    readonly metin: DilliMetin,
     readonly status: 400 | 404 | 409,
   ) {
-    super(message);
+    super(metin.tr);
   }
 }
-
-/** Türk lirası şubesinin metni (uç 409 ile verir) */
-export const turkLirasiSubesiMetni = (ad: string) =>
-  `${ad} Türk lirasıyla çalışıyor: aylık muhasebe dosyası para birimi Türk lirası olmayan şube içindir. Bu şubenin dosyası Ayarlar › Muhasebe paketi'nde.`;
 
 const BOS: YabanciOdemeler = { cash: 0, card: 0, mobile: 0, other: 0, mealCard: 0, online: 0 };
 
@@ -75,8 +73,8 @@ const ayGunleri = (month: string) => ({ from: `${month}-01`, to: monthLastDay(mo
  * biriminde reddeder (dosya hiç kurulmaz)
  */
 export async function loadYabanciAylik(branch: BranchRow, month: string, now = new Date()): Promise<YabanciAylikVeri> {
-  if (anaParaSubesi(branch)) throw new YabanciAylikRet(turkLirasiSubesiMetni(branch.name), 409);
-  if (!paraBicimi(branch.currency).bilinen) throw new YabanciAylikRet(`${branch.name} şubesinin para birimi (${branch.currency}) panelde tanınmıyor: dosya verilemez.`, 409);
+  if (anaParaSubesi(branch)) throw new YabanciAylikRet(dilli(ciktiHata, (m) => m.aylikTurkLirasi(branch.name)), 409);
+  if (!paraBicimi(branch.currency).bilinen) throw new YabanciAylikRet(dilli(ciktiHata, (m) => m.aylikParaTaninmiyor(branch.name, branch.currency ?? null)), 409);
   const db = getDb();
   const { from, to } = ayGunleri(month);
   const perakende = isTuruOf(branch.businessType) === "perakende";

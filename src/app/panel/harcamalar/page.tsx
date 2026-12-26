@@ -7,6 +7,7 @@ import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
@@ -87,7 +88,9 @@ async function DilliSayfa({ searchParams }: PageProps<"/panel/harcamalar">) {
       <EkranKapisi path="/panel/harcamalar" baslik={<PageHeader path="/panel/harcamalar" title={m.aylikHarcamalar} description={m.herAyDegisenVe} dil={dil} />}>
         {/* İstemci bileşenleri (kartlar, liste, pencereler) tutarı sayfanın para birimiyle yazar (P10b) */}
         <SayfaParasi>
-          <Content searchParams={searchParams} />
+          <SayfaIsYeri>
+            <Content searchParams={searchParams} />
+          </SayfaIsYeri>
         </SayfaParasi>
       </EkranKapisi>
     </Suspense>

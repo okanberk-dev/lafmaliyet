@@ -19,6 +19,7 @@ import { diffText, stampTR } from "@/lib/cash-report";
 import { cashOutRequestText, cashOutCardTitle, lineText, photoCardTitle, type CashOutLineT } from "@/lib/cash-out-requests";
 import type { Dil } from "@/lib/dil";
 import type { ParaBicimi } from "@/lib/format";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { onayKasaMetin } from "@/lib/onaylar-kasa-metin";
 import { photoCaption } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
@@ -166,7 +167,7 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
       {card.expense ? (
         <p className="text-[13px] text-ink-mute">
           {/* Müdüre yöneticinin kategorisinin adı gelmez (categoryName null): yalnız "yöneticinin kategorisi" */}
-          {m.bagliGider} {card.expense.categoryName ?? (card.expense.admin ? m.yoneticininKategorisi : m.kategoriYok)}
+          {m.bagliGider} {card.expense.categoryName ? kayitliKategori(card.expense.categoryName, dil) : card.expense.admin ? m.yoneticininKategorisi : m.kategoriYok}
           {card.expense.admin && card.expense.categoryName ? m.yoneticininKategorisi2 : ""}
         </p>
       ) : null}
@@ -242,10 +243,10 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
               <Select id={`kat-${card.id}`} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                 <option value="">{m.kategoriSecin}</option>
                 {/* Satırın şimdiki kategorisi listede yoksa (kapatılmış kategori): kalabilir. Müdürde böyle satırın kararı yöneticinin (ownerDecides) */}
-                {currentHidden ? <option value={card.defaults.categoryId!}>{card.expense?.categoryName ?? m.yoneticininKategorisi3} {m.simdiki2}</option> : null}
+                {currentHidden ? <option value={card.defaults.categoryId!}>{card.expense?.categoryName ? kayitliKategori(card.expense.categoryName, dil) : m.yoneticininKategorisi3} {m.simdiki2}</option> : null}
                 {categories.map((k) => (
                   <option key={k.id} value={k.id}>
-                    {k.name}
+                    {kayitliKategori(k.name, dil)}
                   </option>
                 ))}
               </Select>

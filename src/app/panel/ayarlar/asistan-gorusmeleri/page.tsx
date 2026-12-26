@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
-import { EkranKapisi } from "@/components/panel/tip-kapisi";
+import { EkranBasligi, EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -39,14 +39,19 @@ function Durum({ durum, hata }: { durum: string | null; hata: string | null }) {
  * dökümü (yalnız rol, metin ve araç adı). Saklama 90 gün (günlük iş siler); ses saklanmaz.
  */
 export default function AsistanGorusmeleriPage({ searchParams }: PageProps<"/panel/ayarlar/asistan-gorusmeleri">) {
+  const baslik = (
+    <PageHeader
+      title="Asistan görüşmeleri"
+      path={YOL}
+      description={`Sesli ve yazılı asistanla yapılan görüşmeler; ${SAKLAMA_GUN} gün saklanır.`}
+      more="Kişi, kanal, süre, çağrılan araçlar ve ses hizmetinin kredisi. Dökümde yalnız yazılan ya da söylenen metin ve araçlar durur; ses kaydı saklanmaz."
+    />
+  );
   return (
     <>
-      <PageHeader
-        title="Asistan görüşmeleri"
-        path={YOL}
-        description={`Sesli ve yazılı asistanla yapılan görüşmeler; ${SAKLAMA_GUN} gün saklanır.`}
-        more="Kişi, kanal, süre, çağrılan araçlar ve ses hizmetinin kredisi. Dökümde yalnız yazılan ya da söylenen metin ve araçlar durur; ses kaydı saklanmaz."
-      />
+      <Suspense fallback={baslik}>
+        <EkranBasligi path="/panel/ayarlar/asistan-gorusmeleri">{baslik}</EkranBasligi>
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-[420px] rounded-card" />}>
         <EkranKapisi path="/panel/ayarlar/asistan-gorusmeleri">
           <Icerik searchParams={searchParams} />

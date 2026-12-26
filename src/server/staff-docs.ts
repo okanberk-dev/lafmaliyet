@@ -282,7 +282,7 @@ export async function deleteStaffDoc(db: DB, id: number): Promise<{ staffName: s
 }
 
 /** Belgenin dosyası: satır ya da dosya yoksa (şubelerle sınırlı yöneticide kişi başka şubedeyse de) null; depo yoksa UserError */
-export async function readStaffDocFile(db: DB, id: number): Promise<{ bytes: Uint8Array; contentType: string; fileName: string } | null> {
+export async function readStaffDocFile(db: DB, id: number, dil: Dil = "tr"): Promise<{ bytes: Uint8Array; contentType: string; fileName: string } | null> {
   const [row] = await db
     .select({
       key: s.staffDocuments.storageKey,
@@ -301,7 +301,7 @@ export async function readStaffDocFile(db: DB, id: number): Promise<{ bytes: Uin
   if (!driver) throw new UserError(NO_DOC_STORAGE_TEXT);
   const bytes = await driver.get(row.key);
   if (!bytes) return null;
-  return { bytes, contentType: row.contentType, fileName: staffDocFileName(row, row.contentType as DocumentMime) };
+  return { bytes, contentType: row.contentType, fileName: staffDocFileName(row, row.contentType as DocumentMime, dil) };
 }
 
 /** Silinecek kişilerin belge dosyalarının anahtarları (kişi silme işleminin içinde okunur, işlemden sonra silinir) */

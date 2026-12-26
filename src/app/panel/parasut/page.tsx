@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, isNotNull, isNull, lt, max, sql } from "driz
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { HashScroll } from "@/components/panel/hash-scroll";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -121,12 +121,7 @@ async function ParasutContent() {
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/parasut", { admin: true });
   if (kapali) {
-    return (
-      <>
-        <PageHeader path="/panel/parasut" title="Paraşüt entegrasyonu" description="Paraşüt'teki faturalar her sabah gelir; fatura kalemlerini hammaddeye bağlayın." />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/parasut" baslik={<PageHeader path="/panel/parasut" title="Paraşüt entegrasyonu" description="Paraşüt'teki faturalar her sabah gelir; fatura kalemlerini hammaddeye bağlayın." />} kart={kapali} />;
   }
   const db = getDb();
   // Şube başına Paraşüt hesabı: seçili şubenin hesabı ("Tümü": varsayılan şubeninki); bağlantı, eşitleme geçmişi,

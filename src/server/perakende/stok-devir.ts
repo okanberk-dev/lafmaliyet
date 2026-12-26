@@ -9,6 +9,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import type { DevirOncesi } from "@/server/db/schema/perakende";
 
 import { devriBolumlereAyir, type DevirBelgesi } from "./depo-bolumu";
+import { rafIsaretiniOynat } from "./raf-yeri";
 import { belgeEtiketi, gecmiseYaz, ilkGercekTamSayim, KASA, KasaBelgeHatasi, sayimiKasayaDondur, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 import { arsivCikti, ciktiSatirlari } from "./stok-kasa-cikti";
@@ -107,7 +108,9 @@ const GECIS_ADI = { deneme_bitti: "Deneme bitti: stok belgeleri gerçek stok old
  * onayıyla geri alınır
  */
 export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb()): Promise<GecisSonucu> {
-  return db.transaction(async (tx) => {
+  // Bu mesajla uygulanan sayımların raf notları ürünün son bilinen yeridir: menü işareti işlemden sonra bir kez oynar
+  const uygulananSayimlar: number[] = [];
+  const devir = await db.transaction(async (tx) => {
     // `no key update`: şubenin stok yazanları (şubeyi `share` ile okur) bekler, şubeye bağlı satır ekleyen satış aktarımı beklemez
     const [sube] = await tx.select(SUBE).from(s.branches).where(eq(s.branches.id, subeId)).for("no key update");
     if (!sube || isTuruOf(sube.businessType) !== "perakende") throw new KasaBelgeHatasi("perakende_degil");
@@ -166,6 +169,7 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
       for (const u of d.yazilacak) yazilacak.push([b.id, u, ...duzelt!.get(u)!]);
       const yeni = l !== undefined && (b.durum !== "uygulandi" || b.egitim === true);
       if (yeni && b.durum !== "uygulandi") for (const [u, neden] of l.uygulanmayan) uygulanmayanlar.push([b.id, u, neden]);
+      if (yeni && b.durum !== "uygulandi" && b.tur === "sayim") uygulananSayimlar.push(b.id);
       if (yeni) sonuc.gercek++;
       if (yeni || (b.durum === "uygulandi" && b.gercekOlduAt?.getTime() === g.an.getTime())) devrin.push({ id: b.id, depoId: b.depoId, hedefDepoId: b.hedefDepoId, yeni });
       const eskiAn = kayit?.an ? Date.parse(kayit.an) : -Infinity;
@@ -223,6 +227,8 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     await devriBolumlereAyir(tx, KASA, subeId, { kasa: g.kasa, an: g.an }, devrin.filter((b) => b.yeni || farkiDegisen.has(b.id)));
     return sonuc;
   });
+  rafIsaretiniOynat(db, subeId, uygulananSayimlar);
+  return devir;
 }
 
 /**

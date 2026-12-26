@@ -1,0 +1,518 @@
+{
+ "dokumlu": {
+  "ay": {
+   "ay": "2026-11",
+   "ayAdi": "Kasım 2026",
+   "durum": "bitti",
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "acikGun": 3,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": 23600,
+    "ciroKdvHaric": 20565.51,
+    "kdv": 3034.49,
+    "sabitGiderler": 30000,
+    "aylikHarcamalar": 12500,
+    "toplamGider": 42500,
+    "kar": -21934.49,
+    "karMarjiYuzde": -106.7
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. Net satış KDV hariçtir: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok."
+   },
+   "uyarilar": [],
+   "hesap": [
+    "Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro − kayıtlı giderler = 20.566 KES − 42.500 KES = -21.934 KES",
+    "KDV hariç ciro = 1 gün kasanın KDV dökümünden (ciro 11.600 KES, matrah 10.221 KES) + 2 gün ülkenin standart oranıyla (12.000 KES ÷ 1,16 = 10.345 KES) = 20.566 KES; KDV 3.034 KES",
+    "Kayıtlı giderler = şubenin sabit giderleri 30.000 KES + aylık harcamaları 12.500 KES = 42.500 KES. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer."
+   ],
+   "kaynak": [
+    "Bu ayın açık gün ve cirosu kasa raporlarından",
+    "Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "veriOlanAylar": [
+    "2026-11"
+   ],
+   "panelAdresi": "https://panel.test/panel?ay=2026-11",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  },
+  "yil": {
+   "yil": 2026,
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "aylar": [
+    {
+     "ay": "2026-11",
+     "ayAdi": "Kasım 2026",
+     "ciroKdvDahil": 23600,
+     "ciroKdvHaric": 20565.51,
+     "gider": 42500,
+     "kar": -21934.49
+    }
+   ],
+   "toplam": {
+    "ciroKdvDahil": 23600,
+    "ciroKdvHaric": 20565.51,
+    "gider": 42500,
+    "kar": -21934.49
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. KDV hariç ciroda günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. Kart komisyonu Satışlar'da; kâra girmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok."
+   },
+   "hesap": [
+    "Her ayın Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, %16) − şubenin sabit giderleri ve aylık harcamaları",
+    "2026: 1 ay (Kasım 2026) → KDV hariç ciro 20.566 KES − gider 42.500 KES = -21.934 KES"
+   ],
+   "kaynak": [
+    "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "panelAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  }
+ },
+ "iadeli": {
+  "ay": {
+   "ay": "2026-11",
+   "ayAdi": "Kasım 2026",
+   "durum": "bitti",
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "acikGun": 3,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": 23600,
+    "iade": {
+     "belge": 2,
+     "tutarKdvDahil": 1160
+    },
+    "netCiroKdvDahil": 22440,
+    "ciroKdvHaric": 19565.51,
+    "kdv": 2874.49,
+    "sabitGiderler": 30000,
+    "aylikHarcamalar": 12500,
+    "toplamGider": 42500,
+    "kar": -22934.49,
+    "karMarjiYuzde": -117.2
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. Net satış KDV hariçtir: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Önceki günlerin fişinden yapılan iadeler iadenin yapıldığı ayda cirodan KDV'siyle düşülür (POS cirosu satışların cirosudur, değişmez); KDV hariç ciro ve kâr iade düşülmüştür. Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok."
+   },
+   "uyarilar": [],
+   "hesap": [
+    "Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro − kayıtlı giderler = 19.566 KES − 42.500 KES = -22.934 KES",
+    "Net ciro (KDV dahil) = POS cirosu 23.600 KES − önceki gün iadeleri 1.160 KES (2 belge) = 22.440 KES",
+    "KDV hariç ciro = 1 gün kasanın KDV dökümünden (ciro 11.600 KES, matrah 10.221 KES) + 2 gün ülkenin standart oranıyla (12.000 KES ÷ 1,16 = 10.345 KES) − önceki gün iadelerinin matrahı 1.000 KES = 19.566 KES; KDV 2.874 KES",
+    "Kayıtlı giderler = şubenin sabit giderleri 30.000 KES + aylık harcamaları 12.500 KES = 42.500 KES. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer."
+   ],
+   "kaynak": [
+    "Bu ayın açık gün ve cirosu kasa raporlarından",
+    "Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "veriOlanAylar": [
+    "2026-11"
+   ],
+   "panelAdresi": "https://panel.test/panel?ay=2026-11",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  },
+  "yil": {
+   "yil": 2026,
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "aylar": [
+    {
+     "ay": "2026-11",
+     "ayAdi": "Kasım 2026",
+     "ciroKdvDahil": 23600,
+     "ciroKdvHaric": 19565.51,
+     "gider": 42500,
+     "kar": -22934.49
+    }
+   ],
+   "toplam": {
+    "ciroKdvDahil": 23600,
+    "ciroKdvHaric": 19565.51,
+    "gider": 42500,
+    "kar": -22934.49
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. KDV hariç ciroda günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Önceki günlerin fişinden yapılan iadeler iadenin yapıldığı ayda cirodan KDV'siyle düşülür (POS cirosu satışların cirosudur, değişmez); KDV hariç ciro ve kâr iade düşülmüştür. Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. Kart komisyonu Satışlar'da; kâra girmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok."
+   },
+   "hesap": [
+    "Her ayın Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, %16) − şubenin sabit giderleri ve aylık harcamaları",
+    "2026: 1 ay (Kasım 2026) → KDV hariç ciro 19.566 KES − gider 42.500 KES = -22.934 KES"
+   ],
+   "kaynak": [
+    "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "panelAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  }
+ },
+ "oransiz": {
+  "ay": {
+   "ay": "2026-11",
+   "ayAdi": "Kasım 2026",
+   "durum": "bitti",
+   "paraBirimi": "KES",
+   "kdvOrani": null,
+   "acikGun": 3,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": 23600,
+    "ciroKdvHaric": null,
+    "kdv": null,
+    "sabitGiderler": 30000,
+    "aylikHarcamalar": 12500,
+    "toplamGider": 42500,
+    "kar": null,
+    "karMarjiYuzde": null
+   },
+   "not": {
+    "baslik": "Kenya şubesinde KDV hariç rakamlar henüz hesaplanmıyor",
+    "metin": "Tutarlar Kenya şilini ile, kasa raporlarından (KDV dahil). Net satış, kâr, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin KDV oranlarıyla, bordrosuyla ve ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok."
+   },
+   "uyarilar": [
+    "Şubenin ülkesinin KDV oranı bilinmiyor: KDV hariç ciro ve kâr hesaplanmadı."
+   ],
+   "hesap": [
+    "Kayıtlı giderler = şubenin sabit giderleri 30.000 KES + aylık harcamaları 12.500 KES = 42.500 KES. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer."
+   ],
+   "kaynak": [
+    "Bu ayın açık gün ve cirosu kasa raporlarından",
+    "Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "veriOlanAylar": [
+    "2026-11"
+   ],
+   "panelAdresi": "https://panel.test/panel?ay=2026-11",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  },
+  "yil": {
+   "yil": 2026,
+   "paraBirimi": "KES",
+   "kdvOrani": null,
+   "aylar": [
+    {
+     "ay": "2026-11",
+     "ayAdi": "Kasım 2026",
+     "ciroKdvDahil": 23600,
+     "ciroKdvHaric": null,
+     "gider": 42500,
+     "kar": null
+    }
+   ],
+   "toplam": {
+    "ciroKdvDahil": 23600,
+    "ciroKdvHaric": null,
+    "gider": 42500,
+    "kar": null
+   },
+   "not": {
+    "baslik": "Kenya şubesinde KDV hariç rakamlar henüz hesaplanmıyor",
+    "metin": "Tutarlar Kenya şilini ile. Ciro KDV dahildir; KDV hariç ciro, mal maliyeti, personel (bordro), kira stopajı ve kâr / zarar Türkiye'nin vergi ve bordro kuralıyla hesaplandığı için bu şubede gösterilmez. Kart komisyonu Satışlar'da; kâra girmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok."
+   },
+   "hesap": [
+    "Ülkenin KDV oranı bilinmediği için KDV hariç ciro ve kâr hesaplanmadı; ciro KDV dahil",
+    "2026: 1 ay (Kasım 2026)"
+   ],
+   "kaynak": [
+    "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "panelAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  }
+ },
+ "cirosuz": {
+  "ay": {
+   "ay": "2026-10",
+   "ayAdi": "Ekim 2026",
+   "durum": "bitti",
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "acikGun": null,
+   "ayinGunSayisi": 31,
+   "gerceklesen": {
+    "ciroKdvDahil": null,
+    "ciroKdvHaric": null,
+    "kdv": null,
+    "sabitGiderler": 0,
+    "aylikHarcamalar": 8000,
+    "toplamGider": 8000,
+    "kar": -8000,
+    "karMarjiYuzde": null
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. Net satış KDV hariçtir: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok."
+   },
+   "uyarilar": [
+    "Ekim 2026 için POS cirosu girilmedi (Satışlar'daki ay bilgisi ya da kasa raporu): kâr yalnız kayıtlı giderlerle bulundu, ciro sıfır sayıldı."
+   ],
+   "hesap": [
+    "Kayıtlı giderler = şubenin sabit giderleri 0 KES + aylık harcamaları 8.000 KES = 8.000 KES. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer."
+   ],
+   "kaynak": [
+    "Ciro ve açık gün: Satışlar'a girilen ay bilgisi",
+    "Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "veriOlanAylar": [
+    "2026-11"
+   ],
+   "panelAdresi": "https://panel.test/panel?ay=2026-10",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  },
+  "yil": {
+   "yil": 2026,
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "aylar": [
+    {
+     "ay": "2026-10",
+     "ayAdi": "Ekim 2026",
+     "ciroKdvDahil": null,
+     "ciroKdvHaric": null,
+     "gider": 8000,
+     "kar": -8000
+    },
+    {
+     "ay": "2026-11",
+     "ayAdi": "Kasım 2026",
+     "ciroKdvDahil": 23600,
+     "ciroKdvHaric": 20565.51,
+     "gider": 42500,
+     "kar": -21934.49
+    }
+   ],
+   "toplam": {
+    "ciroKdvDahil": 23600,
+    "ciroKdvHaric": 20565.51,
+    "gider": 50500,
+    "kar": -29934.49
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. KDV hariç ciroda günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj burada verilmez: mağazanın kataloğundaki alış fiyatlarıyla panelde Genel bakış'ta ve Gelir-gider'de, alış fiyatını gören rolde. Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. Kart komisyonu Satışlar'da; kâra girmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok."
+   },
+   "hesap": [
+    "Her ayın Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, %16) − şubenin sabit giderleri ve aylık harcamaları",
+    "2026: 2 ay (Ekim 2026, Kasım 2026) → KDV hariç ciro 20.566 KES − gider 50.500 KES = -29.934 KES"
+   ],
+   "kaynak": [
+    "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "panelAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  }
+ },
+ "gunsuz": {
+  "ay": {
+   "ay": "2026-11",
+   "ayAdi": "Kasım 2026",
+   "durum": "bitti",
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "acikGun": null,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": null,
+    "ciroKdvHaric": null,
+    "kdv": null,
+    "sabitGiderler": 0,
+    "aylikHarcamalar": 12500,
+    "toplamGider": 12500,
+    "kar": -12500,
+    "karMarjiYuzde": null
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. Net satış KDV hariçtir: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok."
+   },
+   "uyarilar": [
+    "Kasım 2026 için POS cirosu girilmedi (Satışlar'daki ay bilgisi ya da kasa raporu): kâr yalnız kayıtlı giderlerle bulundu, ciro sıfır sayıldı."
+   ],
+   "hesap": [
+    "Kayıtlı giderler = şubenin sabit giderleri 0 KES + aylık harcamaları 12.500 KES = 12.500 KES. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer."
+   ],
+   "kaynak": [
+    "Ciro ve açık gün: Satışlar'a girilen ay bilgisi",
+    "Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "veriOlanAylar": [],
+   "panelAdresi": "https://panel.test/panel?ay=2026-11",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  },
+  "yil": {
+   "yil": 2026,
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "aylar": [
+    {
+     "ay": "2026-11",
+     "ayAdi": "Kasım 2026",
+     "ciroKdvDahil": null,
+     "ciroKdvHaric": null,
+     "gider": 12500,
+     "kar": -12500
+    }
+   ],
+   "toplam": {
+    "ciroKdvDahil": null,
+    "ciroKdvHaric": null,
+    "gider": 12500,
+    "kar": -12500
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. KDV hariç ciroda günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. Kart komisyonu Satışlar'da; kâra girmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok."
+   },
+   "hesap": [
+    "Her ayın Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, %16) − şubenin sabit giderleri ve aylık harcamaları",
+    "2026: 1 ay (Kasım 2026)"
+   ],
+   "kaynak": [
+    "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "panelAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  }
+ },
+ "elle": {
+  "ay": {
+   "ay": "2026-11",
+   "ayAdi": "Kasım 2026",
+   "durum": "bitti",
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "acikGun": 20,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": 23200,
+    "ciroKdvHaric": 20000,
+    "kdv": 3200,
+    "sabitGiderler": 20000,
+    "aylikHarcamalar": 12500,
+    "toplamGider": 32500,
+    "kar": -12500,
+    "karMarjiYuzde": -62.5
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. Net satış KDV hariçtir: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok."
+   },
+   "uyarilar": [],
+   "hesap": [
+    "Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro − kayıtlı giderler = 20.000 KES − 32.500 KES = -12.500 KES",
+    "KDV hariç ciro = 23.200 KES ÷ 1,16 (ayın cirosu tek seferde, ülkenin standart oranı %16) = 20.000 KES; KDV 3.200 KES",
+    "Kayıtlı giderler = şubenin sabit giderleri 20.000 KES + aylık harcamaları 12.500 KES = 32.500 KES. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer.",
+    "Sabit giderler açık güne göre: 20 / 30 gün"
+   ],
+   "kaynak": [
+    "Bu ayın açık gün ve cirosu elle girildi (kasa raporlarında 3 gün, 23.600 KES)",
+    "Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "veriOlanAylar": [
+    "2026-11"
+   ],
+   "panelAdresi": "https://panel.test/panel?ay=2026-11",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  },
+  "yil": {
+   "yil": 2026,
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "aylar": [
+    {
+     "ay": "2026-11",
+     "ayAdi": "Kasım 2026",
+     "ciroKdvDahil": 23200,
+     "ciroKdvHaric": 20000,
+     "gider": 32500,
+     "kar": -12500
+    }
+   ],
+   "toplam": {
+    "ciroKdvDahil": 23200,
+    "ciroKdvHaric": 20000,
+    "gider": 32500,
+    "kar": -12500
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. KDV hariç ciroda günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. Kart komisyonu Satışlar'da; kâra girmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok."
+   },
+   "hesap": [
+    "Her ayın Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, %16) − şubenin sabit giderleri ve aylık harcamaları",
+    "2026: 1 ay (Kasım 2026) → KDV hariç ciro 20.000 KES − gider 32.500 KES = -12.500 KES"
+   ],
+   "kaynak": [
+    "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "panelAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  }
+ },
+ "bos": {
+  "ay": {
+   "ay": "2026-08",
+   "ayAdi": "Ağustos 2026",
+   "durum": "bitti",
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "acikGun": null,
+   "ayinGunSayisi": 31,
+   "gerceklesen": null,
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. Net satış KDV hariçtir: günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar, KDV hariç cirodan şubenin sabit giderleri ve aylık harcamaları düşülerek bulunur. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Brüt marj, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası ürün reçeteleriyle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok."
+   },
+   "uyarilar": [
+    "Ağustos 2026 için POS cirosu girilmedi (Satışlar'daki ay bilgisi ya da kasa raporu): kâr hesaplanmadı."
+   ],
+   "hesap": [],
+   "kaynak": [
+    "Ciro ve açık gün: Satışlar'a girilen ay bilgisi",
+    "Giderler: şubenin kendi sabit giderleri (açık güne göre) ve aylık harcamaları (Gelir-gider)",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "veriOlanAylar": [],
+   "panelAdresi": "https://panel.test/panel?ay=2026-08",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  },
+  "yil": {
+   "yil": 2026,
+   "paraBirimi": "KES",
+   "kdvOrani": 0.16,
+   "aylar": [],
+   "toplam": {
+    "ciroKdvDahil": null,
+    "ciroKdvHaric": null,
+    "gider": 0,
+    "kar": null
+   },
+   "not": {
+    "baslik": "Kenya şubesinde kâr kayıtlı giderlerle hesaplanır",
+    "metin": "Tutarlar Kenya şilini ile. KDV hariç ciroda günün KDV'si kasanın KDV dökümünden, dökümü olmayan günde ülkenin standart oranıyla (%16). Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer. Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. Kart komisyonu Satışlar'da; kâra girmez. İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok."
+   },
+   "hesap": [
+    "Her ayın Kâr / zarar (kayıtlı giderlerle) = KDV hariç ciro (günün kasa KDV dökümünden; dökümü olmayan gün ülkenin oranıyla, %16) − şubenin sabit giderleri ve aylık harcamaları",
+    "2026 yılında cirosu ya da gideri olan ay yok"
+   ],
+   "kaynak": [
+    "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler şubenin sabit giderlerinden ve aylık harcamalarından",
+    "Tutarlar KES; para dönüşümü yok"
+   ],
+   "panelAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  }
+ }
+}

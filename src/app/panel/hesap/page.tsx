@@ -8,6 +8,7 @@ import { AsilDots, AsilPosMatrix } from "@/components/brand";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { DIL_ADI, dilMetin } from "@/components/dil/dil-metin";
 import { HesapDili } from "@/components/dil/dil-secimi";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -37,6 +38,7 @@ import { staffBranchLock, userBranchView } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili, sayfaBasligi } from "@/server/dil";
+import { sayfaIsYeri } from "@/server/ekran-tipi";
 import { loadMyConnections } from "@/server/mcp/connections";
 
 import { BranchViewCard, type BranchViewRow } from "./branch-view-card";
@@ -70,12 +72,11 @@ async function Baslik() {
 
 function AccountSkeleton() {
   return (
-    // dil-sabit: iskelet önceden çizilir, kişiyi bilmez
-    <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4 lg:space-y-6">
+    <Yukleniyor className="space-y-4 lg:space-y-6">
       <Skeleton className="h-[72px] rounded-card" />
       <Skeleton className="h-[320px] rounded-card" />
       <Skeleton className="h-[280px] rounded-card" />
-    </div>
+    </Yukleniyor>
   );
 }
 
@@ -237,7 +238,7 @@ async function Account() {
           icon={<KeyRound />}
           title={m.parola.baslik}
           // dil-sabit: cümlenin adı (session-note.ts)
-          description={m.parola.aciklama(sessionsNote(claude, "Değişince"))}
+          description={((await sayfaIsYeri()) === "kafe" ? m.parola.aciklama : m.parola.aciklamaMagaza)(sessionsNote(claude, "Değişince"))}
         />
         <CardContent>
           <PasswordForm email={user.email} />

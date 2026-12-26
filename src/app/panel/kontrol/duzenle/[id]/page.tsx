@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
+import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -100,7 +101,10 @@ async function EditorContent({ params }: { params: PageProps<"/panel/kontrol/duz
       {salt ? (
         <OrtakListe template={t} />
       ) : (
-        <TemplateEditor key={t.id} template={t} branches={branches} ortakYok={kapsamliMi(me)} magazaVar={all.some((b) => b.active && !ortakListeSubesi(b))} />
+        // Örnekler listenin kendi şubesinin sözüyle, ortak listede seçili kapsamınkiyle (docs/DIL.md › Mağazanın sözü)
+        <SayfaIsYeri kapsam={t.branchId ?? undefined}>
+          <TemplateEditor key={t.id} template={t} branches={branches} ortakYok={kapsamliMi(me)} magazaVar={all.some((b) => b.active && !ortakListeSubesi(b))} />
+        </SayfaIsYeri>
       )}
     </>
   );

@@ -243,12 +243,13 @@ describe("iç depolar, Stok özeti ve Ürün bul, veritabanında", { skip: !SERV
         ],
       },
     });
-    // Çeşit de dağılımıyla; depo kaydı olmayan ürün yalnız adet
+    // Çeşit de dağılımıyla
     assert.deepEqual(kart?.cesitler.find((c) => c.urun.id === urun.gri)?.stok, { durum: "adet", miktar: 2, an, dagilim: { magaza: -1, depolar: [{ id: depo.ust, ad: "Upstairs", miktar: 3 }] } });
     // Arşivdeki depoda kalan stok da adıyla
     assert.deepEqual((await bul.urunBul(kisi.mudur, "nairobi", "CU-140", db))?.stok, { durum: "adet", miktar: 0, an, dagilim: { magaza: -2, depolar: [{ id: depo.stoklu, ad: "Annex", miktar: 2 }] } });
+    // Hiçbir depoda olmayan ürünün hepsi Mağaza'dadır
     await ozet(TOPLAM, DAGILIM.filter(([, u]) => u !== urun.havlu));
-    assert.deepEqual((await bul.urunBul(kisi.personel, "nairobi", "8680000000044", db))?.stok, { durum: "adet", miktar: 5, an });
+    assert.deepEqual((await bul.urunBul(kisi.personel, "nairobi", "8680000000044", db))?.stok, { durum: "adet", miktar: 5, an, dagilim: { magaza: 5, depolar: [] } });
     // Ürünler listesinin görünümü (stokGorunumleri) dağılım taşımaz
     const liste = await bul.stokGorunumleri(kisi.ana, "nairobi", [{ id: urun.bej, kategoriYolu: "Bedroom > Bed Linen" }], db);
     assert.deepEqual(liste.get(urun.bej), { durum: "adet", miktar: 10, an });
@@ -274,5 +275,31 @@ describe("iç depolar, Stok özeti ve Ürün bul, veritabanında", { skip: !SERV
     }
     await ozet(TOPLAM, null);
     assert.deepEqual((await bul.urunBul(kisi.personel, "nairobi", "8680000000013", db))?.stok, { durum: "adet", miktar: 10, an });
+  });
+
+  test("Ürün bul, deneme stoğu: gerçek özet yokken yerlere dağılımı, bölümsüz; gerçek özet gelince deneme okunmaz", async () => {
+    const an = AN.toISOString();
+    const y = await import("../src/server/perakende/depo-bolumu");
+    const raf = (await y.bolumKaydet(kisi.ana, "nairobi", depo.arka, { ad: "Shelf A" }, db)).id;
+    // Bölüm defterinde gerçek stok kaydı: deneme sayısının yanında okunmaz
+    await db.insert(s.magazaStokBolumHareketleri).values({ branchId: "nairobi", bolumId: raf, urunId: urun.bej, miktar: 4, islemId: randomUUID(), an: AN });
+    const kart = async (k: Kisi, kod: string) => (await bul.urunBul(k, "nairobi", kod, db))?.stok;
+    const gercek = await kart(kisi.ana, "8680000000013");
+    await db.delete(s.magazaStokOzetleri);
+    assert.deepEqual(await kart(kisi.ana, "8680000000013"), { durum: "bildirilmedi" });
+    await ozet([[urun.bej, 30], [urun.havlu, 8]], [[depo.arka, urun.bej, 12]], true);
+    assert.deepEqual(await kart(kisi.personel, "8680000000013"), { durum: "adet", miktar: 30, an, dagilim: { magaza: 18, depolar: [{ id: depo.arka, ad: "Back room", miktar: 12 }] }, deneme: true });
+    assert.deepEqual(await kart(kisi.personel, "8680000000044"), { durum: "adet", miktar: 8, an, dagilim: { magaza: 8, depolar: [] }, deneme: true });
+    // Bölümde görünen stok denemede toplam yerine geçmez
+    await ozet([[urun.havlu, 8]], [], true);
+    assert.deepEqual(await kart(kisi.personel, "8680000000013"), { durum: "ozette_yok", an, deneme: true });
+    await ozellik(STOKLU.filter((x) => x !== "icdepo"));
+    try {
+      assert.deepEqual(await kart(kisi.personel, "8680000000044"), { durum: "adet", miktar: 8, an, deneme: true });
+    } finally {
+      await ozellik(STOKLU);
+    }
+    await ozet(TOPLAM, null);
+    assert.deepEqual(await kart(kisi.ana, "8680000000013"), gercek);
   });
 });

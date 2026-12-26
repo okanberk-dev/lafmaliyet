@@ -2,7 +2,7 @@ import { Boxes, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs, SectionTabsSkeleton } from "@/components/panel/section-tabs";
@@ -126,12 +126,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
   // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi("/panel/sayim/tahmini", { admin: user.role === "admin" });
   if (kapali) {
-    return (
-      <>
-        <PageHeader dil={dil} path="/panel/sayim/tahmini" role={user.role} title={m.sayfa.tahminiStok} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/sayim/tahmini" baslik={<PageHeader dil={dil} path="/panel/sayim/tahmini" role={user.role} title={m.sayfa.tahminiStok} />} kart={kapali} />;
   }
   const [tip, para] = await Promise.all([seciliSubeTipi(), seciliParaBirimi()]);
   const leadDays = parseLeadDays((await searchParams).tedarik);

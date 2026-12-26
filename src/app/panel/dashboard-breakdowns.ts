@@ -10,6 +10,7 @@ import { bicim } from "@/lib/dil/bicim";
 import { boyKodu } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { genelBakisDokumMetin } from "@/lib/genel-bakis-dokum-metin";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { kurus } from "@/lib/money";
 import { siteGross } from "@/lib/site-sales/calc";
 
@@ -374,7 +375,7 @@ function expensePlanGroup(d: DashboardData, sign: 1 | -1, dil: Dil = "tr"): Brea
   if (!xs.length) return [];
   const rows: BreakdownRow[] = xs.map((x) => ({
     key: `harcama:${x.cat.id}`,
-    label: x.cat.name,
+    label: kayitliKategori(x.cat.name, dil),
     sub: expensePlanSub(x, dil),
     amount: sign * x.amount,
     href: `/panel/harcamalar?ay=${x.from}`,

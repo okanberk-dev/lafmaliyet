@@ -50,6 +50,8 @@ export const kabukMetin = katalog("kabuk", {
       paneldeAra: "Panelde ara",
       ipucu: "Ekran, ürün ya da hammadde arayın",
       uzunIpucu: "Ekran, ürün, hammadde, tedarikçi ara",
+      /** Mağazada yalnız ekranlar aranır (docs/DIL.md › Mağazanın sözü) */
+      magazaIpucu: "Ekran ara",
       temizle: "Aramayı temizle",
       kategori: "Kategori",
       sonuclar: "Sonuçlar",
@@ -111,6 +113,7 @@ export const kabukMetin = katalog("kabuk", {
       paneldeAra: "Search the panel",
       ipucu: "Search screens, products or ingredients",
       uzunIpucu: "Search screens, products, ingredients, suppliers",
+      magazaIpucu: "Search screens",
       temizle: "Clear search",
       kategori: "Category",
       sonuclar: "Results",

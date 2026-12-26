@@ -105,7 +105,7 @@ test("notun ekran çağrıları okuyanın dilini, WhatsApp metni şubenin dilini
   const sayfa = kaynak("src/app/panel/kasa/page.tsx");
   assert.match(sayfa, /<CashBreakdown report=\{\{ \.\.\.report, note: staffAutoNote\(report\.note, report, dil\)/);
   assert.match(kaynak("src/app/panel/kasa/cash-form.tsx"), /staffAutoNote\(report\.note, report, dil\)/);
-  assert.match(kaynak("src/server/cash/whatsapp.ts"), /dil = subeDili\([\s\S]*staffAutoNote\(r\.note, r, dil\)/);
+  assert.match(kaynak("src/server/cash/whatsapp.ts"), /dil = subeDili\([\s\S]*staffAutoNote\(r\.note, r, dil, "gonderi"\)/);
   assert.match(sayfa, /loadAsilposDayDetail\(date, undefined, view\.till, dil\)/);
   assert.match(sayfa, /lateRequestsByReport\(monthReports\.map\(\(r\) => r\.id\), dil\)/);
   assert.equal(sayfa.match(/loadKasaAsilpos\(date, undefined, undefined, dil\)/g)?.length, 2, "formun bilgi satırları");

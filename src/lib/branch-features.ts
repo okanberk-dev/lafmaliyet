@@ -243,6 +243,21 @@ export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBra
 }
 
 /**
+ * Ekrandaki açıklama ve örneklerin sözü (docs/DIL.md › Mağazanın sözü): seçili şube kafeyse "kafe" (bugünkü metin, bayt
+ * bayt), perakendeyse "magaza" (kafeye özgü söz yok), "Tümü"de kişinin gördüğü açık şubeler arasında perakende de varsa
+ * "karma": örnekler ikisine de uyan sözle yazılır, sayfadaki kafe kayıtlarını adıyla anan açıklama olduğu gibi kalır.
+ * Dile değil şubenin iş türüne bakar; `branches` kişinin gördüğü kütük
+ */
+export type IsYeri = "kafe" | "magaza" | "karma";
+
+export function kapsaminIsYeri(scope: BranchScope, branches: readonly FeatureBranch[], sinirli = isKume(scope)): IsYeri {
+  const tip = kapsamSubeTipi(scope, branches, sinirli);
+  if (tip) return isTuruOf(tip.businessType) === "kafe" ? "kafe" : "magaza";
+  const magazaVar = tumuMu(scope) && branches.some((b) => b.active && b.kind === "fiziksel" && isTuruOf(b.businessType) !== "kafe" && (!isKume(scope) || kapsamIcerir(scope, b.id)));
+  return magazaVar ? "karma" : "kafe";
+}
+
+/**
  * Seçili kapsamın para birimi (P3; ekranların para birimi boyutu, src/lib/ekran-para.ts): yalnız TEK fiziksel şube
  * seçiliyken o şubenin para birimi. "Tümü"de, online kanalda ve kütükte olmayan kapsamda null: ekranlar para birimine göre
  * süzülmez. Tipten (kapsamSubeTipi) ayrı tutulur: tip ekranın iş türüne ve ülkeye uyup uymadığını, para birimi tutarının

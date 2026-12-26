@@ -83,6 +83,7 @@ import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
 import { kaliciSilmeEngelleri, kaliciSilmeOnizleme, kaliciSilmeUygula, type KaliciSilmeOnizleme } from "@/server/sube-kalici-silme";
 import { canliTaslakKosulu } from "@/server/perakende/ice-aktarma";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
+import { rafOzelligiIsareti } from "@/server/perakende/raf-yeri";
 import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
 import { bekleyenTutarliIstek } from "@/server/staff-requests/branch";
 
@@ -877,6 +878,8 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
         updatedAt: new Date(),
       })
       .where(eq(s.branches.id, d.id));
+      // Mağazada stok ya da iç depolar değişiyorsa kasaya giden son bilinen yerler de değişir (kafede ek yazım yok)
+      await rafOzelligiIsareti(tx, mevcut, { ...mevcut, kind: yeni.kind, ...(profilYeni?.sutunlar ?? {}), ...(sonOzellikler ? { features: sonOzellikler } : {}) });
       // Kapanan şubenin bekleyen kurulum kodları iptal (kurulu kasanın anahtarı değişmez)
       return { iptal: closing ? await revokePendingInstalls(tx, d.id) : 0, posChange: rate };
     });

@@ -40,7 +40,7 @@ import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
-import { istekKapsamda, kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { istekKapsamda, kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 import { switchDayOf } from "@/server/pos/tills";
 import { staffDayOpen } from "@/server/photo-read/rules";
 import { kurus } from "@/lib/money";
@@ -275,7 +275,8 @@ export async function cashOutCards(now = new Date(), allCategories = true, dil: 
     if (x.kind === "foto-kaldir") {
       const p = PhotoRemovalPayload.safeParse(x.payload);
       if (!p.success) continue;
-      out.push(await photoCard(base, p.data, dil));
+      const kart = await photoCard(base, p.data, dil);
+      if (kart) out.push(kart);
       continue;
     }
     const p = CashOutRequestPayload.safeParse(x.payload);
@@ -285,7 +286,7 @@ export async function cashOutCards(now = new Date(), allCategories = true, dil: 
   return out;
 }
 
-async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number; photoKind: RemovablePhotoKind; reportId: number; day: string }, dil: Dil): Promise<PhotoRemovalCard> {
+async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number; photoKind: RemovablePhotoKind; reportId: number; day: string }, dil: Dil): Promise<PhotoRemovalCard | null> {
   const m = onayKasaEkMetin(dil);
   const db = getDb();
   const [[photo], [report], [{ n: sameKind }]] = await Promise.all([
@@ -301,6 +302,8 @@ async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number;
       .from(s.cashReportPhotos)
       .where(and(eq(s.cashReportPhotos.reportId, p.reportId), eq(s.cashReportPhotos.kind, p.photoKind))),
   ]);
+  // Şubelerle sınırlı yöneticide öbür şubenin raporunun kartı kurulmaz (docs/ROLLER.md)
+  if (report && !satirGorunur(report.branchId)) return null;
   const para = report ? ortakBicim(dil).paraBicimi((await kayitParasi(report.branchId)).birim) : null;
   const reading = report && para ? await photoReadingOf(db, p.photoId, p.photoKind, report.date, para) : null;
   const saved = report ? savedFields(report) : null;

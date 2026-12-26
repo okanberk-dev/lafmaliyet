@@ -30,6 +30,8 @@
  */
 
 import { type BranchRow, type BranchScope, anaParaSubesi, tumuMu } from "./branches";
+import { CIKTI_ADI_EN, ciktiHata } from "./cikti-hata-metin";
+import type { Dil } from "./dil";
 
 export type CiktiParaSinifi = "parasiz" | "para" | "hazir";
 
@@ -200,11 +202,13 @@ const FIIL: Record<CiktiTuru, string> = { eposta: "verilmiyor", arac: "verilmiyo
 
 /**
  * Kapalı çıktının tek metni: "Nairobi başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde verilmiyor."
- * Tutar, "₺" ve "TL" yazmaz (tests/cikti-para.test.ts)
+ * Tutar, "₺" ve "TL" yazmaz (tests/cikti-para.test.ts). `dil`: metni ekranda ya da indirme ucunda okuyanın dili; asistan ve
+ * Claude bağlantısı vermez (Türkçe)
  */
-export function paraKapaliMetni(cikti: CiktiAdi, sube: Pick<BranchRow, "name" | "currency">): string {
+export function paraKapaliMetni(cikti: CiktiAdi, sube: Pick<BranchRow, "name" | "currency">, dil: Dil = "tr"): string {
   const k: CiktiParaKaydi = CIKTI_PARA_SINIFI[cikti];
-  return `${sube.name} başka para birimiyle (${sube.currency ?? "bilinmeyen"}) çalışıyor; ${k.ad} henüz bu para biriminde ${FIIL[k.tur]}.`;
+  const [ad, fiil] = dil === "en" ? [CIKTI_ADI_EN[cikti] ?? "this output", "isn’t available"] : [k.ad, FIIL[k.tur]];
+  return ciktiHata(dil).kapali(sube.name, sube.currency ?? null, ad, fiil);
 }
 
 /**
@@ -213,12 +217,12 @@ export function paraKapaliMetni(cikti: CiktiAdi, sube: Pick<BranchRow, "name" | 
  * şube (Tuzla, Marina) ve kütükte olmayan kimlik null verir (asıl doğrulamayı çıktının kendisi yapar); yabancı para
  * birimli şubede yalnız "parasiz" ve "hazir" çıktı açık. P8 ve P10 bir çıktıyı açarken yalnız kaydını "hazir" yapar
  */
-export function yabanciKapsamKapali(cikti: CiktiAdi, kapsam: BranchScope | null | undefined, branches: readonly Pick<BranchRow, "id" | "name" | "currency">[]): string | null {
+export function yabanciKapsamKapali(cikti: CiktiAdi, kapsam: BranchScope | null | undefined, branches: readonly Pick<BranchRow, "id" | "name" | "currency">[], dil: Dil = "tr"): string | null {
   if (!kapsam || tumuMu(kapsam)) return null;
   const sube = branches.find((b) => b.id === kapsam);
   if (!sube || anaParaSubesi(sube)) return null;
   const k: CiktiParaKaydi = CIKTI_PARA_SINIFI[cikti];
-  return k.sinif === "para" ? paraKapaliMetni(cikti, sube) : null;
+  return k.sinif === "para" ? paraKapaliMetni(cikti, sube, dil) : null;
 }
 
 /** Kapalı çıktının MCP ve asistan yanıtı: kapsam ve metin, hiçbir tutar yok (model `kapali`yı kullanıcıya aktarır) */

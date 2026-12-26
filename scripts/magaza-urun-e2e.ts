@@ -18,6 +18,9 @@
  *    okutulanlar; adıyla arama (ad ve renk, stoklu liste, karttan geri dönüş); bilinmeyen barkod "kataloğda yok" (personelde Ürün ekle yok, müdürde barkodla); arşivdeki ürün "Arşivde".
  * 7. Açık tam sayım: personel "stok gizli" görür, müdür adedi görür. Kategori sayımında kategorilerin dışındaki ürün görünür; o
  *    ürün sayıma okutulunca personele o da gizlenir.
+ * 7b. Son bilinen yer ve deneme stoğu: uygulanan sayımların raf notu kartta ve çeşitte (mağaza ve uzun adlı depo), yalnız deneme özeti
+ *    varken "Deneme stoğu" ve yerlere dağılım; 320 ve 360 px, iki dil, açık ve koyu; açık sayımda personelde adet yok, yer var;
+ *    sayım ekranında Raf notu'nun ipucu.
  * 8. Personel Ürünler'i açamaz; menüsünde Ürün bul var, Ürünler yok.
  * 9. Tuzla (kafe): mağaza yolları tek cümle, menüde mağaza ekranı yok.
  * 10. Toplu içe aktarma (KP-21; §10): Ürünler başlığında "Import" yönetici ve müdürde; personel içe aktarma sayfasından
@@ -39,7 +42,7 @@
  *                         # biçimsiz çizer ve 44 px denetimi anlamsız olur
  *   E2E_DATABASE_URL=postgres://localhost/lm_urun_e2e npx tsx scripts/magaza-urun-e2e.ts
  *
- * Seçenekler (ortam): E2E_PORT (3921), E2E_EKRAN (ekran görüntülerinin klasörü; verilmezse alınmaz). Playwright panelin
+ * Seçenekler (ortam): E2E_PORT (3921), E2E_KANAL (chrome: kurulu Chrome), E2E_EKRAN (ekran görüntülerinin klasörü; verilmezse alınmaz). Playwright panelin
  * bağımlılığı değil: projede yoksa NODE_PATH'teki kurulum kullanılır. Saf kurallar tests/magaza-urun.test.ts, veri katmanı
  * ve eylemler tests/magaza-urun-db.test.ts.
  */
@@ -157,10 +160,12 @@ interface Kisi {
 
 async function hazirla(sql: postgres.Sql): Promise<{ yonetici: Kisi; mudur: Kisi; personel: Kisi; tuzla: Kisi; urun: Map<string, number> }> {
   const belgeler = sql`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM magaza_stok_bolum_hareketleri WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM magaza_depolari WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM perakende_ice_aktarma_urunleri WHERE aktarma_id IN (SELECT id FROM perakende_ice_aktarmalar WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM perakende_ice_aktarmalar WHERE branch_id = ${SUBE}`;
@@ -362,6 +367,7 @@ async function dosyaYukle(sayfa: Sayfa, ad: string, mimeType: string, buffer: Bu
 const sayacOf = (sayfa: Sayfa, ad: string) => sayfa.evaluate((x) => Number(document.querySelector(`[data-ice-sayac='${x}']`)?.getAttribute("data-n") ?? -1), ad);
 
 const metinOf = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => document.querySelector(x)?.textContent ?? "", s);
+const metinlerOf = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => [...document.querySelectorAll(x)].map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()), s);
 const varMi = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => !!document.querySelector(x), s);
 const ozellik = (sayfa: Sayfa, s: string, a: string) => sayfa.evaluate(([x, y]) => document.querySelector(x)?.getAttribute(y) ?? null, [s, a] as [string, string]);
 
@@ -374,7 +380,7 @@ async function main() {
     console.error("E2E_DATABASE_URL bu bilgisayardaki bir Postgres olmalı: deneme şube, kişi ve ürün yazar.");
     process.exit(2);
   }
-  let pw: { chromium: { launch(): Promise<Tarayici> } };
+  let pw: { chromium: { launch(o?: { channel?: string }): Promise<Tarayici> } };
   try {
     pw = yukle("playwright");
   } catch {
@@ -416,7 +422,7 @@ async function main() {
   const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
   const env = { DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" };
   let sunucu: ChildProcess | null = null;
-  const tarayici = await pw.chromium.launch();
+  const tarayici = await pw.chromium.launch({ channel: process.env.E2E_KANAL?.trim() || undefined });
 
   /** Kasanın imzalı isteği (KP-46b): testlerin imza yardımcısıyla */
   const kasa = async (yol: string, govde: unknown) => {
@@ -775,6 +781,107 @@ async function main() {
       denetle(await varMi(p.sayfa, `[data-cesit="${bej}"] [data-miktar='7']`), "okutulmayan çeşidin adedi görünür kalır");
     } finally {
       await sb.belgeyiIptalEt({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, bolum.id, "E2E deneme sayımı", db);
+    }
+
+    // 7b. Son bilinen yer (uygulanan sayımın raf notu) ve deneme stoğu: uzun adlar, iki dil, açık ve koyu, kör sayım
+    console.log("7b. Son bilinen yer ve deneme stoğu");
+    const RAF = `SHELF${"7".repeat(35)}`;
+    const DEPO = `Back stockroom ${"W".repeat(45)}`;
+    const mKisi = { id: mudur.id, name: mudur.name, role: "manager" as const, branchId: SUBE };
+    const { bakilmisOnay } = await import("../tests/helpers/bakilmis-onay");
+    const depoKatmani = await import("../src/server/perakende/ic-depo");
+    await sql`UPDATE branches SET features = array_append(features, 'icdepo') WHERE id = ${SUBE}`;
+    await sql`INSERT INTO integration_state (key, value) VALUES (${`pos_kasa_stok:${SUBE}`}, ${sql.json({ seviye: 3, at: new Date().toISOString() })}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+    const depo = (await depoKatmani.depoKaydet(mKisi, SUBE, { ad: DEPO }, db)).id;
+    /** Sayımı açar, raf notlarıyla okutur, onaylar ve kasada uygulanmış yapar */
+    const sayVeUygula = async (yer: number | null, l: [number, string][]) => {
+      const { id } = await sb.belgeAc(mKisi, SUBE, { tur: "sayim", kapsam: "tam", depo: yer }, db);
+      for (const [urunId, bolum] of l) {
+        const zaman = new Date().toISOString();
+        await sb.okutmalariYaz(mKisi, id, { cihaz: "telefon-e2e-wanjiru", cihazAdi: "Zebra", gonderim: zaman, olaylar: [{ id: randomUUID(), urunId, adet: 1, zaman, bolum }] }, db);
+      }
+      const urunler = [...new Set(l.map(([u]) => u))];
+      const { surum } = await sb.sayimiBitir(mKisi, id, db);
+      await sb.kasaSonucuYaz(SUBE, { belge: id, surum, kasa: KASA, egitim: true, satirlar: urunler.map((u) => [u, 0, l.filter(([x]) => x === u).length, 0]), sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
+      await sb.sayimiOnayla(mKisi, id, await bakilmisOnay(sb, mKisi, id, "degistirme", db), db);
+      const [son] = await sql<{ surum: number }[]>`SELECT surum FROM magaza_stok_belgeleri WHERE id = ${id}`;
+      const uygulanan = urunler.map((u): [number, number] => [u, l.filter(([x]) => x === u).length]);
+      await sb.kasaUygulandiYaz(SUBE, { belge: id, surum: son.surum, kasa: KASA, egitim: true, an: new Date(), uygulanan, uygulanmayan: [], bakiyeler: [], depoBakiyeleri: yer === null ? [] : uygulanan.map(([u, n]): [number, number, number] => [yer, u, n]), anahtar: randomUUID() }, db);
+    };
+    await sayVeUygula(null, [[gri, RAF], [gri, "R2"], [gri, "R10"], [gri, "R3"], [bej, "Shelf 3"]]);
+    await sayVeUygula(depo, [[gri, "R4"], [gri, "R1"], [bej, "R4"]]);
+    // Mağaza denemede: gerçek özet yok, kasanın deneme özeti depo dağılımıyla
+    await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
+    const deneme = await kasa("/api/panel/pos/stok/ozet", { v: 3, sube: SUBE, kasa: KASA, anahtar: `e2e-ozet-${randomUUID().slice(0, 8)}`, egitim: true, an: new Date(Date.now() - 60_000).toISOString(), neden: "gun_sonu", gun: "2026-12-11", bakiyeler: [[bej, 7], [gri, 30]], depoBakiyeleri: [[depo, gri, 12]] });
+    denetle(deneme.durum === 200, `kasanın deneme özeti imzalı uçla (${deneme.durum})`);
+    const karti = async (s: Sayfa) => {
+      await s.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
+      await s.waitForSelector("#urun-bul-kutu");
+      await s.click("#urun-bul-kutu");
+      await okuyucu(s, barkodOf(2));
+      await s.waitForSelector(`[data-urun-karti="${gri}"]`, { timeout: 15_000 });
+    };
+    const kartta = (x: string) => `[data-urun-karti="${gri}"] ${x}`;
+    const yerSatirlari = (s: Sayfa) => metinlerOf(s, kartta("[data-son-yer] [data-yer]"));
+    const GORUNUMLER = [
+      { ad: "320", dil: "en", o: TELEFON(320, 640) },
+      { ad: "360", dil: "en", o: TELEFON(360, 640) },
+      { ad: "360 koyu", dil: "en", o: { ...TELEFON(360, 640), colorScheme: "dark" } },
+      { ad: "360 Türkçe", dil: "tr", o: TELEFON(360, 640) },
+      { ad: "360 Türkçe koyu", dil: "tr", o: { ...TELEFON(360, 640), colorScheme: "dark" } },
+      { ad: "1280", dil: "en", o: BILGISAYAR },
+    ] as const;
+    for (const g of GORUNUMLER) {
+      await sql`UPDATE branches SET locale = ${g.dil} WHERE id = ${SUBE}`;
+      const x = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, personel, g.o);
+      await karti(x.sayfa);
+      const tr = g.dil === "tr";
+      denetle((await ozellik(x.sayfa, kartta("[data-stok]"), "data-miktar")) === "30" && (await metinlerOf(x.sayfa, kartta("[data-deneme]")))[0] === (tr ? "Deneme stoğu" : "Training stock"), `${g.ad}: deneme stoğu etiketiyle`);
+      const stok = (await metinlerOf(x.sayfa, kartta("[data-stok]")))[0] ?? "";
+      denetle(stok.includes(`${tr ? "Mağaza" : "Shop floor"} 18`) && stok.includes(`${DEPO} 12`), `${g.ad}: mağazada ve depoda kaç adet ("${stok.slice(0, 160)}")`);
+      const yer = await yerSatirlari(x.sayfa);
+      denetle(yer.length === 2 && yer[0].startsWith("R2, R3, R10 +1") && yer[1].startsWith(`${DEPO}: R1, R4`), `${g.ad}: son bilinen yer (${JSON.stringify(yer)})`);
+      const cesit = (await metinlerOf(x.sayfa, `[data-cesit="${bej}"] [data-son-yer]`))[0] ?? "";
+      denetle(cesit.includes("Shelf 3") && cesit.includes(`${DEPO}: R4`), `${g.ad}: çeşidin yeri tek satırda`);
+      denetle((await metinlerOf(x.sayfa, `[data-cesit="${bej}"] [data-deneme]`)).length === 1, `${g.ad}: çeşidin adedi de deneme etiketiyle`);
+      await duzen(x.sayfa, `Ürün bul yeri ${g.ad}`, g.o !== BILGISAYAR);
+      if (g.ad === "320") await ingilizce(x.sayfa, "Ürün bul yeri");
+      await ekran(x.sayfa, `urun-bul-yeri-${g.ad.replace("ü", "u").replace("ç", "c").replaceAll(" ", "-").toLowerCase()}`);
+      await x.baglam.close();
+    }
+    // 40 harflik raf tek başına: satır kırılır, ekran taşmaz
+    await sql`UPDATE branches SET locale = 'en' WHERE id = ${SUBE}`;
+    await sayVeUygula(null, [[gri, RAF]]);
+    const uzun = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, personel, TELEFON(320, 640));
+    await karti(uzun.sayfa);
+    denetle((await yerSatirlari(uzun.sayfa))[0]?.startsWith(RAF), "yeni sayım o yerin rafını değiştirir, 40 harflik ad tam yazar");
+    await duzen(uzun.sayfa, "Ürün bul uzun raf 320");
+    await ekran(uzun.sayfa, "urun-bul-uzun-raf-320");
+    // Açık tam sayım: personelde adet yok, yer var; müdür ikisini de görür. Sayım ekranında Raf notu'nun ipucu
+    const acik = await sb.belgeAc(mKisi, SUBE, { tur: "sayim", kapsam: "tam" }, db);
+    try {
+      await karti(uzun.sayfa);
+      denetle((await varMi(uzun.sayfa, kartta("[data-stok='gizli']"))) && !(await varMi(uzun.sayfa, "[data-miktar]")) && !(await varMi(uzun.sayfa, "[data-deneme]")), "sayım sürerken personel: stok gizli, hiçbir adet yok");
+      denetle((await yerSatirlari(uzun.sayfa)).length === 2, "sayım sürerken personel: son bilinen yer görünür");
+      await ekran(uzun.sayfa, "urun-bul-kor-sayim-personel-320");
+      const mu = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, mudur, TELEFON(360, 640));
+      await karti(mu.sayfa);
+      denetle((await ozellik(mu.sayfa, kartta("[data-stok]"), "data-miktar")) === "30" && (await yerSatirlari(mu.sayfa)).length === 2, "sayım sürerken müdür: adet ve yer");
+      await ekran(mu.sayfa, "urun-bul-kor-sayim-mudur-360");
+      await mu.baglam.close();
+      await uzun.sayfa.goto(`${BASE}/panel/magaza/sayim/${acik.id}`, { waitUntil: "networkidle" });
+      await uzun.sayfa.waitForSelector("[data-bolum-ipucu]", { timeout: 30_000 });
+      denetle((await ozellik(uzun.sayfa, "[data-bolum]", "aria-describedby")) === (await ozellik(uzun.sayfa, "[data-bolum-ipucu]", "id")), `Raf notu'nun ipucu kutuya bağlı ("${await metinOf(uzun.sayfa, "[data-bolum-ipucu]")}")`);
+      await duzen(uzun.sayfa, "Sayım ekranı ipucuyla 320");
+      const [kutu, ipucu, geri] = await uzun.sayfa.evaluate(() => {
+        const p = document.querySelector("[data-bolum-ipucu]");
+        return [document.querySelector("[data-bolum]"), p, p?.parentElement?.querySelector("button")].map((x) => x?.getBoundingClientRect().top ?? -1);
+      });
+      denetle(kutu < ipucu && ipucu < geri, "ipucu kutunun hemen altında, geri alma düğmesinden önce");
+      await ekran(uzun.sayfa, "sayim-raf-ipucu-320");
+    } finally {
+      await sb.belgeyiIptalEt(mKisi, acik.id, "E2E deneme sayımı", db);
+      await uzun.baglam.close();
     }
 
     // 8. Personel Ürünler'i açamaz; menü

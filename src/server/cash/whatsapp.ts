@@ -51,7 +51,7 @@ export async function cashWhatsapp(r: CashReportDTO, viewer: { role: Role }, opt
     return { text, link: whatsappLink(text, settings.whatsapp) };
   }
   const [extras, integrity] = await Promise.all([cashReportExtras(r, viewer.role, false, dil), cashReportIntegrity(r, dil)]);
-  const shown = asilposAuto ? { ...r, note: staffAutoNote(r.note, r, dil) } : r;
+  const shown = asilposAuto ? { ...r, note: staffAutoNote(r.note, r, dil, "gonderi") } : r;
   const photoDiffs = staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto });
   const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, ...integrity, para }, { dil });
   return { text, link: whatsappLink(text, settings.whatsapp) };

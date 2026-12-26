@@ -8,6 +8,7 @@ import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
+import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -353,7 +354,9 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
         </nav>
         {parts.map((part, i) => (
           <section key={tills[i].id} id={`kasa-${tills[i].id}`} aria-label={soz.sayfa.kasasi(tills[i].name)} className="scroll-mt-20">
-            <SayfaParasi kapsam={tills[i].id}>{part}</SayfaParasi>
+            <SayfaParasi kapsam={tills[i].id}>
+              <SayfaIsYeri kapsam={tills[i].id}>{part}</SayfaIsYeri>
+            </SayfaParasi>
           </section>
         ))}
       </div>
@@ -392,7 +395,11 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
     settings: "rapor-alicilari",
   };
   // Para birimi kasanın şubesinin (docs/PARA-BICIMI.md): sayfa verisiyle aynı kapsam
-  return <SayfaParasi kapsam={till}>{await withBranchScope(till, () => cashContentFor(user, sp, view, dil))}</SayfaParasi>;
+  return (
+    <SayfaParasi kapsam={till}>
+      <SayfaIsYeri kapsam={till}>{await withBranchScope(till, () => cashContentFor(user, sp, view, dil))}</SayfaIsYeri>
+    </SayfaParasi>
+  );
 }
 
 /** Tek kasanın sayfası; çağıran `withBranchScope` içinde çağırır (bütün okumalar o şubenin) */
@@ -575,7 +582,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           return { text, link: whatsappLink(text, settings.whatsapp) };
         }
         const extras = extrasFrom(photoInfo, shownOuts, report, asilposState, metinDili);
-        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report, metinDili) } : report;
+        const shown = staffAsilposAuto ? { ...report, note: staffAutoNote(report.note, report, metinDili, "gonderi") } : report;
         const text = whatsappText(shown, {
           by: report.submittedByName,
           revision: report.revision,

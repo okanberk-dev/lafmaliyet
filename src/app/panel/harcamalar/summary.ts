@@ -1,7 +1,7 @@
 import type { BreakdownGroup, BreakdownRow } from "@/lib/breakdown";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
-import { kayitliAciklama } from "@/lib/harcama-kayit-metin";
+import { kayitliAciklama, kayitliKategori, kayitliNot } from "@/lib/harcama-kayit-metin";
 
 import { harcamaMetin } from "./harcama-metin";
 import type { CategoryRow, EntryRow, InvoiceItem } from "./monthly-expenses";
@@ -57,7 +57,7 @@ export function expenseBreakdowns(month: string, categories: CategoryRow[], entr
   const entryRow = (e: EntryRow): BreakdownRow => ({
     key: `e${e.id}`,
     label: e.description ? kayitliAciklama(e.description, dil) : m.harcama,
-    sub: `${tarih(e.date)}${e.note ? ` · ${e.note}` : ""}${e.photoId ? m.fisli : ""}`,
+    sub: `${tarih(e.date)}${e.note ? ` · ${kayitliNot(e.note, dil)}` : ""}${e.photoId ? m.fisli : ""}`,
     amount: e.amount,
   });
   // Fatura Faturalar'da düzeltilir: dokununca o ayın o tedarikçi faturaları listede açılır
@@ -73,13 +73,13 @@ export function expenseBreakdowns(month: string, categories: CategoryRow[], entr
     return parts.filter(Boolean).join(" · ") || undefined;
   };
   return {
-    total: [{ key: "all", rows: categories.map((c) => ({ key: `c${c.id}`, label: c.name, sub: counts(c), amount: c.monthTotal })) }],
+    total: [{ key: "all", rows: categories.map((c) => ({ key: `c${c.id}`, label: kayitliKategori(c.name, dil), sub: counts(c), amount: c.monthTotal })) }],
     ads: categories
       .filter((c) => c.panelGroup === "reklam")
-      .map((c) => ({ key: `c${c.id}`, label: c.name, rows: [...entriesOf(c).map(entryRow), ...countedInvoicesOf(c).map(invoiceRow)] })),
-    offInvoice: categories.map((c) => ({ key: `c${c.id}`, label: c.name, rows: entriesOf(c).map(entryRow) })),
+      .map((c) => ({ key: `c${c.id}`, label: kayitliKategori(c.name, dil), rows: [...entriesOf(c).map(entryRow), ...countedInvoicesOf(c).map(invoiceRow)] })),
+    offInvoice: categories.map((c) => ({ key: `c${c.id}`, label: kayitliKategori(c.name, dil), rows: entriesOf(c).map(entryRow) })),
     fromInvoices: categories
       .filter((c) => c.invoiceCategory)
-      .map((c) => ({ key: `c${c.id}`, label: c.name, note: m.faturalari(c.invoiceCategoryName ?? c.invoiceCategory ?? ""), rows: invoicesOf(c).map(invoiceRow) })),
+      .map((c) => ({ key: `c${c.id}`, label: kayitliKategori(c.name, dil), note: m.faturalari(c.invoiceCategoryName ?? c.invoiceCategory ?? ""), rows: invoicesOf(c).map(invoiceRow) })),
   };
 }

@@ -40,7 +40,6 @@ import {
   UserPlus,
   Undo2,
   UserRound,
-  UsersRound,
   Wallet,
   Wifi,
   type LucideIcon,
@@ -49,10 +48,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { NAV_FOOTER, navAdi, type NavNode, navTreeFor } from "@/components/panel/nav";
-import { PageHeader } from "@/components/panel/page-header";
 import { Badge, StatusBadge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, Well } from "@/components/ui/card";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -72,7 +70,7 @@ import { onGetirmeBitti } from "@/server/istek-ani";
 import { buildFaq, type FaqItem, type PathText } from "./faq-build";
 import { HelpFaq, HelpFaqFallback, type FaqGroup } from "./faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, ModposNames, ModposOnly, type KasaHelp } from "./kasa-metni";
-import { IngilizceBaslik, ORTAK_BASLIK, yardimSekmeBasligi } from "./baslik";
+import { yardimDili, yardimSekmeBasligi, YoneticiYardimBasligi } from "./baslik";
 import { MagazaYardim, magazadaAcik, magazaMenusu, yardimMagazasi } from "./magaza-yardim";
 import { pathOf, tabsOf } from "./nav-paths";
 import { RoutineSteps } from "./routine-steps";
@@ -1129,49 +1127,41 @@ async function companyKasa(): Promise<KasaHelp> {
 }
 
 /**
- * Yöneticinin Yardım'ı. Başlık hemen çizilir; içerik (FAQ_GROUPS, ROUTINE, FORMULAS, MENU_LAYOUT) yalnız iç
- * bileşende, yönetici denetiminden sonra: personel bu adrese gelse de (proxy zaten Bugün'e döndürür) yöneticinin
- * bölümleri sayfa verisine hiç girmez. Personelin kendi Yardım'ı /panel/yardim/personel (plan personel-yetki.md §2.10).
+ * Yöneticinin Yardım'ı. Dış iskelet yazısızdır; başlık seçili şube ve dil okununca, içerikten önce çizilir. İçerik (FAQ_GROUPS,
+ * ROUTINE, FORMULAS, MENU_LAYOUT) yalnız iç bileşende, yönetici denetiminden sonra: personel bu adrese gelse de (proxy zaten
+ * Bugün'e döndürür) yöneticinin bölümleri sayfa verisine hiç girmez. Personelin kendi Yardım'ı /panel/yardim/personel (plan
+ * personel-yetki.md §2.10).
  */
 export default function HelpPage() {
   return (
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <BaslikliYardim />
+    </Suspense>
+  );
+}
+
+async function BaslikliYardim() {
+  await requireAdmin("isletme");
+  // Seçili şube mağazaysa mağazanın Yardım'ı (şubenin dilinde); "Tümü"de ve kafede HelpContent
+  // Şube kütüğü okunamazsa da HelpContent (companyKasa gibi); ön getirme çiziminin bitişi hata değildir, yutulmaz
+  const secili = await selectedBranchRow().catch((e: unknown) => {
+    if (onGetirmeBitti(e)) throw e;
+    return null;
+  });
+  const magaza = yardimMagazasi(secili?.id ?? null, secili, secili ? [secili] : null);
+  const sayfa = (
     <>
-      <PageHeader
-        className={ORTAK_BASLIK}
-        title="Yardım"
-        path="/panel/yardim"
-        description="Ne zaman ne yapılır, sık sorular, formüller ve menüdeki ekranlar."
-        actions={
-          <ButtonLink href="/panel/yardim/personel" variant="secondary">
-            <UsersRound size={16} aria-hidden="true" /> Personelin Yardım&apos;ı
-          </ButtonLink>
-        }
-      />
-      <Suspense fallback={<PageSkeleton rows={6} />}>
-        <HelpContent />
-      </Suspense>
+      <YoneticiYardimBasligi magaza={magaza} />
+      <Suspense fallback={<PageSkeleton rows={6} />}>{magaza ? <ShopHelpContent sube={magaza} /> : <HelpContent />}</Suspense>
     </>
   );
+  return <DilKoku dil={await yardimDili(magaza)}>{sayfa}</DilKoku>;
 }
 
 // Bütün işletmenin yardımı (KDV, Paraşüt, tedarikçiler, şube örnekleri): şubelerle sınırlı yöneticide yalnız bütün Türk lirası
 // şubeleri onunsa; değilse personelin Yardım'ı açık
 async function HelpContent() {
   await requireAdmin("isletme");
-  // Seçili şube mağazaysa mağazanın Yardım'ı (şubenin dilinde); "Tümü"de ve kafede aşağıdaki içerik
-  // Şube kütüğü okunamazsa da aşağıdaki içerik (companyKasa gibi); ön getirme çiziminin bitişi hata değildir, yutulmaz
-  const secili = await selectedBranchRow().catch((e: unknown) => {
-    if (onGetirmeBitti(e)) throw e;
-    return null;
-  });
-  const magaza = yardimMagazasi(secili?.id ?? null, secili, secili ? [secili] : null);
-  if (magaza)
-    return (
-      <>
-        <IngilizceBaslik magaza={magaza} />
-        <ShopHelpContent sube={magaza} />
-      </>
-    );
   // ModPOS'a ait adımlar ve cevaplar yalnız ModPOS'lu şube varken, adlarıyla (docs/arsiv/MODPOS-API.md › Hangi şubede görünür)
   const kasa = await companyKasa();
   const faq = faqFor(kasa);
@@ -1377,7 +1367,7 @@ async function ShopHelpContent({ sube }: { sube: BranchRow }) {
       kisi={kisi}
       dil={dil}
       menuDili={menuDili}
-      kafeNotu
+      oburSubeNotu
       ekGruplar={genel.length ? buildFaq([{ title: magazaYardimMetinleri(dil).isletmeGeneli, items: genel }], adminPathText) : []}
     >
       <div lang={menuDili}>

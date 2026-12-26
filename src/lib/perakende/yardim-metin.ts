@@ -270,8 +270,8 @@ export interface MagazaYardimMetinleri {
   soruAciklama: string;
   /** Yöneticinin genel sorularından mağazada da geçerli olanların başlığı (cevapları Türkçe) */
   isletmeGeneli: string;
-  /** Kafelerin yardımının nerede olduğu (yönetici) */
-  kafeNotu: string;
+  /** Öbür şubelerin yardımının nerede olduğu (yönetici) */
+  oburSubeNotu: string;
   arama: { yerTutucu: string; ad: string; birim: string; bosBaslik: string; bosAciklama: string; temizle: string; aramayiTemizle: string; suzgeciTemizle: string };
   adimDugmesi: { goster: string; gizle: string };
   grup: Readonly<Record<GrupKimligi, string>>;
@@ -309,7 +309,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     soruBaslik: "Nasıl yapılır?",
     soruAciklama: "Kasada ve panelde mağazanın işleri",
     isletmeGeneli: "İşletme geneli",
-    kafeNotu: "Kafelerin yardımı, şube seçicide bir kafe ya da Tümü seçiliyken açılır.",
+    oburSubeNotu: "Öbür şubelerin yardımı, şube seçicide o şube ya da Tümü seçiliyken açılır.",
     arama: {
       yerTutucu: "Soru ya da konu ara",
       ad: "Yardımda ara",
@@ -406,11 +406,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "urun-bul": {
         s: "Raftaki ürünün fiyatı ve stoğu",
-        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun. Okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunun, barkodunu ya da stok kodunu yazıp Enter'a basın; ya da **Adıyla ara** kutusuna adını ya da rengini yazıp (en az 2 harf) **Ara**'ya basın. Fiyatı, öbür renk ve ebatları ve kasanın son bildirdiği stok çıkar. Stok o andan sonraki satışları saymaz. Sayım sürerken sayılan ürünün stoğu personele gösterilmez. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
+        c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun. Okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunun, barkodunu ya da stok kodunu yazıp Enter'a basın; ya da **Adıyla ara** kutusuna adını ya da rengini yazıp (en az 2 harf) **Ara**'ya basın. Fiyatı, öbür renk ve ebatları, kasanın son bildirdiği stok (o andan sonraki satışları saymaz; denemede **Deneme stoğu** yazar) ve **Son bilinen yeri** çıkar: kasada uygulanan son sayımdaki raf notu ya da bölüm, günüyle. İç depolar açıksa mağazanın ve depoların adedi ayrı yazar; mağazanınki satış alanı sayılınca doğrudur, o güne dek 0 ya da eksi olabilir. Sayım sürerken sayılan ürünün stoğu personele gösterilmez, yeri gösterilir. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
       },
       sayim: {
         s: "Sayım yapmak",
-        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Kategori sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Raf notu** kutusuna rafın adını yazın: aynı rafı iki kişi sayarsa belli olur. Rafta duran her parçayı bir kez okutun.",
+        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Kategori sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Raf notu** kutusuna rafın adını yazın, başka rafa geçince değiştirin: aynı rafı iki kişi sayarsa belli olur, sayım onaylanıp kasada uygulanınca da ürünün yeri olarak Ürün bul'da görünür. Kasadan okutulan ürüne raf yazılmaz. Rafta duran her parçayı bir kez okutun.",
       },
       "sayim-bitir": {
         s: "Sayımı bitirmek",
@@ -596,7 +596,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     soruBaslik: "How do I…?",
     soruAciklama: "Everyday jobs at the till and in the panel",
     isletmeGeneli: "Whole business (in Turkish)",
-    kafeNotu: "To read the cafés' help, choose a café or Tümü (all) in the branch menu.",
+    oburSubeNotu: "To read the help for another branch, choose that branch or Tümü (all) in the branch menu.",
     arama: {
       yerTutucu: "Search questions",
       ad: "Search help",
@@ -693,11 +693,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "urun-bul": {
         s: "Checking the price and stock of an item",
-        c: `Open **Find product** and scan the item. If it won't scan, tap the keyboard icon (**Type with keyboard**), type its barcode or SKU and press Enter; or type its name or colour in **Search by name** (at least 2 letters; English words work too) and press **Search**. You see its price, its other colours and sizes, and the stock the till last reported; sales made since then aren't in it. While a count is running, staff don't see the stock of the products being counted. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
+        c: `Open **Find product** and scan the item. If it won't scan, tap the keyboard icon (**Type with keyboard**), type its barcode or SKU and press Enter; or type its name or colour in **Search by name** (at least 2 letters; English words work too) and press **Search**. You see its price, its other colours and sizes, the stock the till last reported (later sales aren't in it; **Training stock** during the trial) and its **Last known location**: the shelf note or section from the last count applied at the till, with its date. With stockrooms on, each place has its own number; the shop floor's is right once it is counted, until then it can be 0 or negative. While a count is running, staff don't see the stock of the products being counted, only their location. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
       },
       sayim: {
         s: "Doing a stock count",
-        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Category count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Shelf note**: if two people count the same shelf, it shows. Scan every item on the shelf once.",
+        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Category count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Shelf note** and change it when you move to another shelf: if two people count the same shelf, it shows, and once the count is approved and applied at the till, Find product shows it as the product's location. Items scanned at the till get no shelf. Scan every item on the shelf once.",
       },
       "sayim-bitir": {
         s: "Finishing a count",
@@ -892,7 +892,12 @@ const EKRANI_INGILIZCE: Pick<MagazaYardimMetinleri["soru"], "istek-onay" | "list
     c: "Open {yol:/panel/vardiya}. If someone isn't in the table, tap their name under **Not planned this week** (on a phone, under “Not planned on” that day). If the boxes show M, E and O buttons, pick one (morning, evening, off) or choose **Type it**. By hand, type the hours in the person's day (“10-18”), or “off” for a day off. **Copy last week** fills the empty boxes and **Add person** adds someone without an account. **Save** writes the whole week; staff see it only then.",
   },
 };
-const EN_EKRANI_INGILIZCE: MagazaYardimMetinleri = { ...MAGAZA_YARDIM_METINLERI.en, soru: { ...MAGAZA_YARDIM_METINLERI.en.soru, ...EKRANI_INGILIZCE } };
+const EN_EKRANI_INGILIZCE: MagazaYardimMetinleri = {
+  ...MAGAZA_YARDIM_METINLERI.en,
+  // Şube menüsünün İngilizcesi (kabuk-metin.ts)
+  oburSubeNotu: "To read the help for another branch, choose that branch or All branches in the branch menu.",
+  soru: { ...MAGAZA_YARDIM_METINLERI.en.soru, ...EKRANI_INGILIZCE },
+};
 
 /** Yardım'ın dilindeki metin (tanınmayan dil Türkçe); `ekranDili`: panelin ortak ekranlarının dili (`istekDili`: kişinin seçimi, yoksa kilitli olduğu şubenin dili, yoksa Türkçe) */
 export function magazaYardimMetinleri(dil: string | null | undefined, ekranDili: SubeDili = "tr"): MagazaYardimMetinleri {
