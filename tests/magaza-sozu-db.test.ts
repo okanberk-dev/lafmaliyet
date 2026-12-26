@@ -28,7 +28,7 @@ import * as s from "../src/server/db/schema";
 import { kafeSozleri, magazaKusurlari } from "./helpers/kafe-sozu";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
 import { SayimKasasi } from "./helpers/sayim-kasasi";
-import { balonlariAc, ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
+import { agacMetni, balonlariAc, ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
 const URL_ = process.env.MAGAZA_SOZU_TEST_DATABASE_URL;
 const MAGAZA_TIPI: SubeTipi = { businessType: "perakende", sector: null, country: KENYA.country };
@@ -283,6 +283,22 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
     await yonetici("tr", ALL_BRANCHES);
     const karma = duz(await sayfa("/panel/onaylar"));
     assert.match(karma, /Personelin önerileri ve istekleri\. Ret notunuz/);
+  });
+
+  test("Onaylar, Tümü'de: her kasa kartı kendi şubesinin sözüyle; görünmeyen şubenin kimliği karta gitmez", async () => {
+    await o.db.delete(s.staffRequests);
+    const gun = o.seed.d1;
+    for (const branchId of [KENYA.id, "marina"])
+      await o.db.insert(s.staffRequests).values({ kind: "kapali-gun", title: closedTitle(gun), status: "pending", payload: { branchId }, subject: `gun:${gun}:${branchId}`, day: gun, requestedBy: o.users.tuzlaStaff, requestedByName: "Uydurma Personel", message: "" } as never);
+    await yonetici("tr", ALL_BRANCHES);
+    const { KasaRequests } = await import("../src/app/panel/onaylar/kasa-section");
+    const agac = (await (KasaRequests as () => Promise<unknown>)()) as { props: { cards: { id: number; branchId: string }[]; isYerleri: Record<number, string> } };
+    const { cards, isYerleri } = agac.props;
+    assert.deepEqual(Object.fromEntries(cards.map((c) => [c.branchId, isYerleri[c.id]])), { [KENYA.id]: "magaza", marina: "kafe" });
+    // Marina seçiliyken mağazanın izi istemciye gitmez
+    await yonetici("tr", "marina");
+    assert.ok(!agacMetni(await (KasaRequests as () => Promise<unknown>)()).includes(KENYA.id));
+    await o.db.delete(s.staffRequests);
   });
 
   /** Mağazada kapalı her ekran (tip ya da para birimi); `[id]` ve `[cari]` uydurma */

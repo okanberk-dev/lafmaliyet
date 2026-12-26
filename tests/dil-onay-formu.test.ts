@@ -135,12 +135,13 @@ test("geç raporun Z no sırası kartın dilinde", () => {
   assert.match(gecKart("en", null), /Z no\. 12 · previous 11 \(19 December\)/);
 });
 
-test("kartın sözü kendi şubesinin iş türüyle: Tümü'de mağazanın kapalı günü kafeyi anmaz, kafeninki bugünkü gibi", () => {
+test("kartın sözü kendi iş yerininki: mağazanın kapalı günü kafeyi anmaz, kafeninki bugünkü gibi", () => {
   const bos = { report: false, cashOuts: 0, waste: 0, checklists: 0, karaoke: 0, staffWrites: 0, zGap: null, opening: null, site: null };
-  const kart = (branchId: string) => ({ kind: "kapali-gun", id: 1, version: 1, date: "2026-12-20", requestedByName: "Ayşe", createdAt: "2026-12-21T09:00:00.000Z", message: null, reason: null, evidence: bos, run: null, kasa: "ModPOS", branchId, branch: null });
-  const cizim = (dil: Dil, branchId: string) =>
-    metin(renderToStaticMarkup(createElement(Saglayici, { dil }, createElement(Kartlar, { cards: [kart(branchId)], counters: {}, categories: [], isYeri: "karma", magazalar: ["uydurma-magaza"] })))).replace(/\s+/g, " ");
-  assert.match(cizim("en", "uydurma-magaza"), /No cash report, cash out, checklist or staff activity\./);
-  assert.match(cizim("tr", "uydurma-magaza"), /Kasa raporu, kasadan çıkan, kontrol listesi ve personel kaydı yok\./);
-  assert.match(cizim("tr", "tuzla"), /Kasa raporu, kasadan çıkan, zayi, kontrol listesi, karaoke ve personel kaydı yok\./);
+  const kart = { kind: "kapali-gun", id: 1, version: 1, date: "2026-12-20", requestedByName: "Ayşe", createdAt: "2026-12-21T09:00:00.000Z", message: null, reason: null, evidence: bos, run: null, kasa: "ModPOS", branchId: "uydurma", branch: null };
+  // Kartın iş yerini sunucu verir (kasa-section.tsx; tests/magaza-sozu-db.test.ts)
+  const cizim = (dil: Dil, isYerleri: Record<number, string>) =>
+    metin(renderToStaticMarkup(createElement(Saglayici, { dil }, createElement(Kartlar, { cards: [kart], counters: {}, categories: [], isYerleri })))).replace(/\s+/g, " ");
+  assert.match(cizim("en", { 1: "magaza" }), /No cash report, cash out, checklist or staff activity\./);
+  assert.match(cizim("tr", { 1: "magaza" }), /Kasa raporu, kasadan çıkan, kontrol listesi ve personel kaydı yok\./);
+  for (const isYerleri of [{ 1: "kafe" }, {}]) assert.match(cizim("tr", isYerleri), /Kasa raporu, kasadan çıkan, zayi, kontrol listesi, karaoke ve personel kaydı yok\./);
 });

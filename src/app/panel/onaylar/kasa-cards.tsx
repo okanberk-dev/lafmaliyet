@@ -49,8 +49,7 @@ export function KasaRequestCards({
   counters,
   categories,
   siteSlots = {},
-  isYeri = "kafe",
-  magazalar = [],
+  isYerleri = {},
 }: {
   cards: CashRequestCard[];
   /** "Kasayı sayan" seçenekleri kartın kasasına göre (şube kimliği; kasası bilinmeyen kart "") */
@@ -58,16 +57,10 @@ export function KasaRequestCards({
   categories: { id: number; name: string }[];
   /** Kapalı gün kartlarının site sayıları (sunucuda, kart başına ayrı Suspense) */
   siteSlots?: Record<number, ReactNode>;
-  /** Sayfanın iş yeri: şubesi yazılmayan kartta (tek şube) geçerli (docs/DIL.md › Mağazanın sözü) */
-  isYeri?: IsYeri;
-  /** Perakende şubelerin kimlikleri: kartın sözü kendi şubesininki */
-  magazalar?: readonly string[];
+  /** Kartın iş yeri, kimliğiyle: sözü kendi şubesininki (docs/DIL.md › Mağazanın sözü) */
+  isYerleri?: Readonly<Record<number, IsYeri>>;
 }) {
   const m = useMetin(onayKasaMetin);
-  const isYeriOf = (c: CashRequestCard): IsYeri => {
-    const sube = c.kind === "kapali-gun" ? c.branchId : c.branch?.id;
-    return sube ? (magazalar.includes(sube) ? "magaza" : "kafe") : isYeri;
-  };
   return (
     <Card>
       <CardHeader
@@ -77,7 +70,7 @@ export function KasaRequestCards({
       />
       <div className="divide-y divide-line border-t border-line">
         {cards.map((c) => (
-          <IsYeriSaglayici key={c.id} deger={isYeriOf(c)}>
+          <IsYeriSaglayici key={c.id} deger={isYerleri[c.id] ?? "kafe"}>
             {c.kind === "kasa-duzeltme" ? (
               <CorrectionItem card={c} />
             ) : c.kind === "kasa-silme" ? (
