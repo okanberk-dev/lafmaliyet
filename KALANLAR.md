@@ -17,9 +17,9 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.176.0 (karaokede "gelmedi" işareti; göç 0159'a kadar) |
-| Yayındaki kasa | 0.129.0 (#470, raftaki adet kadar ve belgeden etiket; göç 0045'e kadar) |
-| Açık PR, yarım iş | Kasa #470 (T14) ve panel #652 (T19) 26 Aralık gecesi incelendi, düzeltildi, denetimdeydi. T29 `rapor-karsilastir` (kasa) ve T21 `raporlar-disa-aktar` (panel) aynı gece başladı. `gh pr list` ile bakın: açık kalan varsa **önce o** bitirilir (bağımsız inceleme, yeşil denetim, `scripts/pr-birlestir.sh`); PR'ı olmayanın dalı yoksa iş yeniden yapılır. Hepsi birleştiyse bu satır eskidir. Yarım dal: T26'da yazılı |
+| Yayındaki panel | 0.177.0 (raporlar dosya olarak iner, #653; karaokede "gelmedi" işareti, #652; göç 0159'a kadar) |
+| Yayındaki kasa | 0.129.0 (#470, raftaki adet kadar ve belgeden etiket; göç 0045'e kadar) ya da 0.130.0 (#471, raporlarda karşılaştırma) |
+| Açık PR, yarım iş | Kasa #471 (T29 `rapor-karsilastir`) 26 Aralık gecesi incelemede ve denetimdeydi. Hâlâ açıksa **önce o** bitirilir: inceleme bulguları PR'ın yorumunda ya da son commit'lerinde, sonra yeşil denetim ve `scripts/pr-birlestir.sh`. Birleştiyse bu satır eskidir. Yarım dal: T26'da yazılı |
 | Sıradaki iş | aşağıdaki tablonun 1. satırı (T09) |
 <!-- /durum -->
 
@@ -76,17 +76,16 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 | 6 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
 | 7 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
 | 8 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 9 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
-| 10 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
-| 11 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
-| 12 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 13 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 14 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 15 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 16 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 17 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 9 | T22 | panel | Dört yeni içgörü | KALAN |
+| 10 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
+| 11 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 12 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 13 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 14 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 15 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 16 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04–T08, T11, T12, T13 (#469), T14 (#470), T15, T19 (#652), T23, T27 ve İngilizcenin P1–P3 dilimleri.
+Bitenler: T01, T02, T04–T08, T11, T12, T13 (#469), T14 (#470), T15, T19 (#652), T21 (#653), T23, T27, T29 (#471) ve İngilizcenin P1–P3 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası

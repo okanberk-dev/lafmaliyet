@@ -91,13 +91,6 @@ Brief: [etiket.md](etiket.md), K5. Additive migration `label_prints`. Includes o
 **Tests first.** Plan added, changed, cancelled, reached; restart in between; 422 answer.
 **Byte-identical.** Menu bytes when there is no plan. No migration.
 
-### T21 `raporlar-disa-aktar` (PANEL, medium, risk medium)
-**Goal.** Reports can be handed to the accountant.
-**Files.** `src/app/panel/raporlar/**`, `src/app/api/export/` (route, `workbook.ts:1440` has the withholding column), `src/lib/muhasebe/paket.ts` ~318-338, `src/app/panel/raporlar/kacak`.
-**Behaviour.** Download button (Excel) on each report with exactly the figures on screen, same filter and rights. Withholding column in the accounting pack's invoice sheet, from the same source as the workbook. Kaçak shows a "Toplamda yok" row for what the total leaves out.
-**Tests first.** File totals equal screen totals; branch-limited user gets only their branches; formula-like text is escaped; pack without withholding has an empty column and the same sums.
-**Docs.** MUHASEBE-PAKETI.md:128. **Risk.** Shows an existing figure only; changes no tax rule. No migration.
-
 ### T22 `icgoru-yeni-turler` (PANEL, medium, risk low; after T21)
 **Files.** `src/lib/calc/icgoruler.ts:78` (nine kinds today), its data loader and texts.
 **Behaviour.** Four kinds: expense jump by category, cash-flow warning, products sold out often, busy or quiet hours. Each has a minimum amount of data below which it says nothing, and the figures it was built from.
@@ -128,12 +121,6 @@ Brief: [etiket.md](etiket.md), K5. Additive migration `label_prints`. Includes o
 **Behaviour.** The panel answers which ingredient already has an invoice that day, and the till warns before saving. The till accepts cost rows keyed by its own product id. **Order: the till's release first; the panel sends the new rows only to a till that announced the new contract version**, because installed tills reject the whole list when a row is unknown.
 **Tests first.** Old till + new panel and the reverse; one unknown row does not lose the others; no supplier or amount in the answer.
 **Byte-identical.** The cost list for old tills. No migration.
-
-### T29 `rapor-karsilastir` (KASA, medium, risk low)
-**Files.** `src/pages/reports/ReportsPage.tsx:563-590`, `server/services/reports.ts:305,705,730`; docs/08-*.md 506-514 and 711-720.
-**Behaviour.** "Karşılaştır" with the same day last week, the previous period or last year; tables then show period, comparison and percentage. The off-turnover report shows who approved complimentary and unpaid rows as well (today only voids). Where the approver was never stored the cell says so; nothing is guessed.
-**Tests first.** Partial day against the same hour; no data; division by zero; approver for each kind.
-**Byte-identical.** Report figures without comparison, CSV without comparison. **Carries the stale notes of docs/08.** No migration ([verify] `approver_id` in schema.ts:908, 1246, 1363 covers the kinds).
 
 ### T30 `paket-asama-yeniden-dene` (KASA, small, risk medium)
 **Files.** `server/delivery/live.ts` ~579 (`notifyParkedAt`), the package order screen, docs/PAKET-PLATFORMLARI.md:288.
@@ -191,7 +178,6 @@ Found by reading on 25 December; read the line and the code before changing it, 
 
 **KASA** (with the task in brackets, never alone)
 - [T17] docs/06-TEK-SISTEM.md: 25, 29-34, 45-46; docs/07-UZAKTAN-ERISIM.md: 50-55, 498, 512-520, 539-544, 565, 656-658, 660-661; docs/UZAKTAN-YONETIM.md: 46-47, 96-97, 356-357, 519; docs/DEMO.md: 28; docs/SKILLS.md: 9; README.md: 16, 19, 73, 164; PRODUCT.md: 8, 21, 39
-- [T29] docs/08: 260-261, 387-396, 506-508, 589, 623-626
 - [T30] docs/PAKET-PLATFORMLARI.md: 109-111, 318-319
 - [T18] docs/04-YAZARKASA.md: 885-886; docs/ASISTAN-SES.md: 144
 
