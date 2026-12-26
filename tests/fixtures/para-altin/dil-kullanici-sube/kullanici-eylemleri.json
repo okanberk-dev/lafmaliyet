@@ -1,0 +1,1881 @@
+{
+ "tam": {
+  "yanitlar": [
+   [
+    "ekle, parolayla",
+    {
+     "ok": true,
+     "data": {
+      "kind": "password",
+      "name": "Nora New",
+      "email": "nora@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "handle": true,
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "ekle, İngilizce gören kişi, pasif",
+    {
+     "ok": true,
+     "data": {
+      "kind": "password",
+      "name": "Paul Passive",
+      "email": "paul@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "handle": true,
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "davet et, müdür",
+    {
+     "ok": true,
+     "data": {
+      "kind": "invite",
+      "name": "Ivy Invited",
+      "email": "ivy@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "link": "https://ladmin.laffogato.net/davet?t=ANAHTAR&dil=en",
+      "expiresAt": "2026-11-28T06:30:00.000Z",
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "davet e-postası",
+    {
+     "ok": true,
+     "data": {
+      "to": "ivy@ornek.com"
+     }
+    }
+   ],
+   [
+    "değişmeden kaydet",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "adını değiştir",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "müdür yap",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "personel yap",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "dilini seç",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "parolasını değiştir",
+    {
+     "ok": true,
+     "data": {
+      "handle": true,
+      "notice": null,
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "giriş bilgileri e-postası",
+    {
+     "ok": true,
+     "data": {
+      "to": "nora@ornek.com"
+     }
+    }
+   ],
+   [
+    "e-postasını değiştir",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "pasif yap",
+    {
+     "ok": true,
+     "data": {
+      "notice": null
+     }
+    }
+   ],
+   [
+    "yeniden pasif",
+    {
+     "ok": true,
+     "data": {
+      "notice": null
+     }
+    }
+   ],
+   [
+    "pasife bağlantı",
+    {
+     "ok": false,
+     "error": "Pasif kullanıcıya bağlantı oluşturulamaz; önce aktif yapın"
+    }
+   ],
+   [
+    "yeniden aktif",
+    {
+     "ok": true,
+     "data": {
+      "notice": null
+     }
+    }
+   ],
+   [
+    "sıfırlama bağlantısı",
+    {
+     "ok": true,
+     "data": {
+      "kind": "reset",
+      "name": "Nora Newer",
+      "email": "nora.new@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "link": "https://ladmin.laffogato.net/davet?t=ANAHTAR&dil=en",
+      "expiresAt": "2026-11-26T06:30:00.000Z",
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "kilidi aç",
+    {
+     "ok": true,
+     "data": null
+    }
+   ],
+   [
+    "iki adımlıyı sıfırla",
+    {
+     "ok": true,
+     "data": null
+    }
+   ],
+   [
+    "oturumlarını kapat",
+    {
+     "ok": true,
+     "data": null
+    }
+   ],
+   [
+    "sil",
+    {
+     "ok": true,
+     "data": {
+      "notice": null
+     }
+    }
+   ],
+   [
+    "şubesini değiştir",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "bütün şubeler",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "alıcı listesindeki adresle davet et",
+    {
+     "ok": true,
+     "data": {
+      "kind": "invite",
+      "name": "Kemal Kasa",
+      "email": "kasa@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "link": "https://ladmin.laffogato.net/davet?t=ANAHTAR",
+      "expiresAt": "2026-11-28T06:30:00.000Z",
+      "notice": "Kemal Kasa (kasa@ornek.com) kasa raporu alıcıları arasında; personel hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın."
+     }
+    }
+   ],
+   [
+    "davet e-postası, Türkçe",
+    {
+     "ok": true,
+     "data": {
+      "to": "kasa@ornek.com"
+     }
+    }
+   ],
+   [
+    "alıcı listesindeki hesabı pasif yap",
+    {
+     "ok": true,
+     "data": {
+      "notice": "Kemal Kasa (kasa@ornek.com) kasa raporu alıcıları arasında; personel hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın."
+     }
+    }
+   ],
+   [
+    "alıcı listesindeki adresi değiştir",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": "Kemal Kasa hesabının eski adresi kasa@ornek.com kasa raporu alıcıları arasında; adres artık hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın."
+     }
+    }
+   ],
+   [
+    "ret: maaş satırına bağlı hesabı sil",
+    {
+     "ok": false,
+     "error": "Bu hesap Maaşlar'da “Kemal Kasa” satırına bağlı; silinirse Vardiya günleri o satıra sayılmaz, part-time ücreti geçmiş aylarda da 0'a düşer. Silmek yerine hesabı pasif yapın."
+    }
+   ],
+   [
+    "ret: e-posta kayıtlı",
+    {
+     "ok": false,
+     "error": "Bu e-posta başka bir kullanıcıda kayıtlı"
+    }
+   ],
+   [
+    "ret: e-posta geçersiz",
+    {
+     "ok": false,
+     "error": "Geçerli bir e-posta girin"
+    }
+   ],
+   [
+    "ret: ad boş",
+    {
+     "ok": false,
+     "error": "Ad gerekli"
+    }
+   ],
+   [
+    "ret: parola kısa",
+    {
+     "ok": false,
+     "error": "Parola en az 8 karakter olmalı"
+    }
+   ],
+   [
+    "ret: davetli pasif",
+    {
+     "ok": false,
+     "error": "Davet edilen kullanıcı aktif olmalı"
+    }
+   ],
+   [
+    "ret: müdüre şube",
+    {
+     "ok": false,
+     "error": "Müdürün şubesini seçin: müdür yalnız kendi şubesini yönetir"
+    }
+   ],
+   [
+    "ret: olmayan şube",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı ya da pasif (sayfayı yenileyin)"
+    }
+   ],
+   [
+    "ret: şubesiz personel",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı ya da pasif (sayfayı yenileyin)"
+    }
+   ],
+   [
+    "ret: muhasebeci",
+    {
+     "ok": false,
+     "error": "Muhasebeci rolü kaldırıldı: yönetici, müdür ya da personel seçin"
+    }
+   ],
+   [
+    "ret: yönetici",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: yönetici hesabı açmak"
+    }
+   ],
+   [
+    "ret: asıl yöneticinin adresi",
+    {
+     "ok": false,
+     "error": "Bu adres asıl yöneticinin; başka bir hesaba verilemez"
+    }
+   ],
+   [
+    "ret: bu arada değişti",
+    {
+     "ok": false,
+     "error": "Bu kullanıcı bu arada değişti; liste yenilendi, pencereyi kapatıp yeniden açın"
+    }
+   ],
+   [
+    "ret: müdürün şubesi yok",
+    {
+     "ok": false,
+     "error": "Müdürün şubesini seçin: müdür yalnız kendi şubesini yönetir"
+    }
+   ],
+   [
+    "ret: yönetici yap",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: bir hesaba yöneticilik vermek"
+    }
+   ],
+   [
+    "ret: asıl yönetici",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: asıl yöneticinin e-postasını, parolasını, rolünü ya da erişimini değiştirmek"
+    }
+   ],
+   [
+    "ret: kendisi, pasif",
+    {
+     "ok": false,
+     "error": "Kendi hesabınızı pasif yapamazsınız"
+    }
+   ],
+   [
+    "ret: kendisi, bağlantı",
+    {
+     "ok": false,
+     "error": "Kendi parolanızı Hesabım'dan değiştirin"
+    }
+   ],
+   [
+    "ret: kendisi, iki adımlı",
+    {
+     "ok": false,
+     "error": "Kendi iki adımlı doğrulamanızı Hesabım'dan (parolanızla) kapatın"
+    }
+   ],
+   [
+    "ret: kendisi, oturumlar",
+    {
+     "ok": false,
+     "error": "Kendi oturumlarınız için Hesabım'daki parola değişikliğini kullanın"
+    }
+   ],
+   [
+    "ret: kendisi, sil",
+    {
+     "ok": false,
+     "error": "Kendi hesabınızı silemezsiniz"
+    }
+   ],
+   [
+    "ret: kendisi, geçersiz bağlantı",
+    {
+     "ok": false,
+     "error": "Bu bağlantı artık geçerli değil; yeni bağlantı oluşturun"
+    }
+   ],
+   [
+    "ret: kendisi, süresi geçen parola",
+    {
+     "ok": false,
+     "error": "Parolanın e-postayla gönderilme süresi (15 dakika) doldu; kopyalayıp iletin ya da yeniden belirleyin"
+    }
+   ],
+   [
+    "ret: asıl yönetici, pasif",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: asıl yöneticinin hesabını açıp kapatmak"
+    }
+   ],
+   [
+    "ret: asıl yönetici, bağlantı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: asıl yöneticiye giriş ya da parola sıfırlama bağlantısı oluşturmak"
+    }
+   ],
+   [
+    "ret: asıl yönetici, iki adımlı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: asıl yöneticinin iki adımlı doğrulamasını sıfırlamak"
+    }
+   ],
+   [
+    "ret: asıl yönetici, oturumlar",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: asıl yöneticinin oturumlarını kapatmak"
+    }
+   ],
+   [
+    "ret: asıl yönetici, sil",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: asıl yöneticinin hesabını silmek"
+    }
+   ],
+   [
+    "ret: asıl yönetici, kilit",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: asıl yöneticinin hesap kilidini açmak"
+    }
+   ],
+   [
+    "ret: asıl yönetici, geçersiz bağlantı",
+    {
+     "ok": false,
+     "error": "Bu bağlantı artık geçerli değil; yeni bağlantı oluşturun"
+    }
+   ],
+   [
+    "ret: asıl yönetici, süresi geçen parola",
+    {
+     "ok": false,
+     "error": "Parolanın e-postayla gönderilme süresi (15 dakika) doldu; kopyalayıp iletin ya da yeniden belirleyin"
+    }
+   ],
+   [
+    "ret: olmayan, pasif",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, bağlantı",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, iki adımlı",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, oturumlar",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, sil",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, kilit",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, geçersiz bağlantı",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, süresi geçen parola",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ]
+  ],
+  "yazilan": {
+   "satirlar": [
+    {
+     "email": "alex-full@ornek.com",
+     "name": "Alex Full",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x"
+    },
+    {
+     "email": "ali@ornek.com",
+     "name": "Ali Yönetici",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "asil@ornek.com",
+     "name": "Asil",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "ayse@ornek.com",
+     "name": "Ayşe Marina",
+     "role": "staff",
+     "active": true,
+     "branchId": "marina",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "ian-invited@ornek.com",
+     "name": "Ian Invited",
+     "role": "staff",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "davet",
+     "locale": null
+    },
+    {
+     "email": "ivy@ornek.com",
+     "name": "Ivy Invited",
+     "role": "manager",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "davet",
+     "locale": null,
+     "oturum": 1
+    },
+    {
+     "email": "kemal@ornek.com",
+     "name": "Kemal Kasa",
+     "role": "staff",
+     "active": false,
+     "branchId": "tuzla",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "davet",
+     "locale": null,
+     "oturum": 2
+    },
+    {
+     "email": "lee-locked@ornek.com",
+     "name": "Lee Locked",
+     "role": "staff",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": "2026-11-25T08:00:00.000Z",
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "mary-manager@ornek.com",
+     "name": "Mary Manager",
+     "role": "manager",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": true,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "mert@ornek.com",
+     "name": "Mert Marina",
+     "role": "manager",
+     "active": true,
+     "branchId": "marina",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "mine@ornek.com",
+     "name": "Mine Muhasebe",
+     "role": "accountant",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "nora.new@ornek.com",
+     "name": "Nora Newer",
+     "role": "staff",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "scrypt$",
+     "locale": "en",
+     "oturum": 8
+    },
+    {
+     "email": "sam-limited@ornek.com",
+     "name": "Sam Limited",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": true,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "subesiz@ornek.com",
+     "name": "Şubesiz Personel",
+     "role": "staff",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "toni-limited@ornek.com",
+     "name": "Toni Limited",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": true,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "tzcan@ornek.com",
+     "name": "TZMARK Can",
+     "role": "staff",
+     "active": true,
+     "branchId": "tuzla",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "tzmudur@ornek.com",
+     "name": "TZMARK Müdür",
+     "role": "manager",
+     "active": true,
+     "branchId": "tuzla",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    }
+   ],
+   "baglantilar": [
+    {
+     "kim": "ivy@ornek.com",
+     "kind": "invite",
+     "bitti": false
+    },
+    {
+     "kim": "nora.new@ornek.com",
+     "kind": "reset",
+     "bitti": false
+    },
+    {
+     "kim": "kemal@ornek.com",
+     "kind": "invite",
+     "bitti": true
+    }
+   ],
+   "gecmis": [
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı eklendi",
+     "detail": "Nora New (personel) · Nairobi",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı eklendi",
+     "detail": "Paul Passive (personel) · Nairobi",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı davet edildi",
+     "detail": "Ivy Invited (müdür) · Nairobi",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Davet e-postayla gönderildi",
+     "detail": "ivy@ornek.com",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora New (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (müdür)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Giriş bilgileri e-postayla gönderildi",
+     "detail": "nora@ornek.com",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı pasif yapıldı",
+     "detail": "Nora Newer (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı yeniden aktif yapıldı",
+     "detail": "Nora Newer (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Parola sıfırlama bağlantısı oluşturuldu",
+     "detail": "Nora Newer (nora.new@ornek.com)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Hesap kilidi açıldı",
+     "detail": "nora.new@ornek.com",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "İki adımlı doğrulama sıfırlandı",
+     "detail": "nora.new@ornek.com",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Oturumlar kapatıldı",
+     "detail": "nora.new@ornek.com",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı silindi",
+     "detail": "Paul Passive (paul@ornek.com)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel) · şube Tuzla",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel) · şube bütün şubeler",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı davet edildi",
+     "detail": "Kemal Kasa (personel) · Tuzla",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Davet e-postayla gönderildi",
+     "detail": "kasa@ornek.com",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı pasif yapıldı",
+     "detail": "Kemal Kasa (personel)",
+     "branchId": null
+    },
+    {
+     "kim": "Alex Full",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Kemal Kasa (personel)",
+     "branchId": null
+    }
+   ],
+   "epostalar": [
+    {
+     "to": [
+      "ivy@ornek.com"
+     ],
+     "from": "Asil Panel <bildirim@laffogato.net>",
+     "subject": "You’re invited to the Asil admin panel",
+     "text": "Hello Ivy, you’ve been invited to the Asil admin panel.\n\nOpen this link to set your password:\nhttps://ladmin.laffogato.net/davet?t=ANAHTAR&dil=en\n(Works once. Valid until: Saturday 28 November 2026 09:30)\n\nThen sign in to the panel with these details:\nPanel: https://ladmin.laffogato.net/giris\nEmail: ivy@ornek.com"
+    },
+    {
+     "to": [
+      "nora@ornek.com"
+     ],
+     "from": "Asil Panel <bildirim@laffogato.net>",
+     "subject": "Asil admin panel: your new password",
+     "text": "Hello Nora, your Asil admin panel password has been changed. Your new sign-in details:\n\nPanel: https://ladmin.laffogato.net/giris\nEmail: nora@ornek.com\nPassword: Uydurma-Parola-4821-2\n\nAfter signing in, you can change your password and turn on 2-step verification in My account."
+    },
+    {
+     "to": [
+      "kasa@ornek.com"
+     ],
+     "from": "L'Affogato Panel <bildirim@laffogato.net>",
+     "subject": "L'Affogato paneline davetlisiniz",
+     "text": "Merhaba Kemal, L'Affogato yönetim paneline davet edildiniz.\n\nParolanızı belirlemek için bu bağlantıyı açın:\nhttps://ladmin.laffogato.net/davet?t=ANAHTAR\n(Tek kullanımlık. Son geçerlilik: 28 Kasım 2026 Cumartesi 09:30)\n\nSonra panele bu bilgilerle girersiniz:\nPanel: https://ladmin.laffogato.net/giris\nE-posta: kasa@ornek.com"
+    }
+   ]
+  }
+ },
+ "sinirli": {
+  "yanitlar": [
+   [
+    "ekle, parolayla",
+    {
+     "ok": true,
+     "data": {
+      "kind": "password",
+      "name": "Nora New",
+      "email": "nora@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "handle": true,
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "ekle, İngilizce gören kişi, pasif",
+    {
+     "ok": true,
+     "data": {
+      "kind": "password",
+      "name": "Paul Passive",
+      "email": "paul@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "handle": true,
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "davet et, müdür",
+    {
+     "ok": true,
+     "data": {
+      "kind": "invite",
+      "name": "Ivy Invited",
+      "email": "ivy@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "link": "https://ladmin.laffogato.net/davet?t=ANAHTAR&dil=en",
+      "expiresAt": "2026-11-28T06:30:00.000Z",
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "davet e-postası",
+    {
+     "ok": true,
+     "data": {
+      "to": "ivy@ornek.com"
+     }
+    }
+   ],
+   [
+    "değişmeden kaydet",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "adını değiştir",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "müdür yap",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "personel yap",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "dilini seç",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "parolasını değiştir",
+    {
+     "ok": true,
+     "data": {
+      "handle": true,
+      "notice": null,
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "giriş bilgileri e-postası",
+    {
+     "ok": true,
+     "data": {
+      "to": "nora@ornek.com"
+     }
+    }
+   ],
+   [
+    "e-postasını değiştir",
+    {
+     "ok": true,
+     "data": {
+      "handle": false,
+      "notice": null
+     }
+    }
+   ],
+   [
+    "pasif yap",
+    {
+     "ok": true,
+     "data": {
+      "notice": null
+     }
+    }
+   ],
+   [
+    "yeniden pasif",
+    {
+     "ok": true,
+     "data": {
+      "notice": null
+     }
+    }
+   ],
+   [
+    "pasife bağlantı",
+    {
+     "ok": false,
+     "error": "Pasif kullanıcıya bağlantı oluşturulamaz; önce aktif yapın"
+    }
+   ],
+   [
+    "yeniden aktif",
+    {
+     "ok": true,
+     "data": {
+      "notice": null
+     }
+    }
+   ],
+   [
+    "sıfırlama bağlantısı",
+    {
+     "ok": true,
+     "data": {
+      "kind": "reset",
+      "name": "Nora Newer",
+      "email": "nora.new@ornek.com",
+      "loginUrl": "https://ladmin.laffogato.net/giris",
+      "link": "https://ladmin.laffogato.net/davet?t=ANAHTAR&dil=en",
+      "expiresAt": "2026-11-26T06:30:00.000Z",
+      "marka": "asil",
+      "dil": "en"
+     }
+    }
+   ],
+   [
+    "kilidi aç",
+    {
+     "ok": true,
+     "data": null
+    }
+   ],
+   [
+    "iki adımlıyı sıfırla",
+    {
+     "ok": true,
+     "data": null
+    }
+   ],
+   [
+    "oturumlarını kapat",
+    {
+     "ok": true,
+     "data": null
+    }
+   ],
+   [
+    "sil",
+    {
+     "ok": true,
+     "data": {
+      "notice": null
+     }
+    }
+   ],
+   [
+    "ret: e-posta kayıtlı",
+    {
+     "ok": false,
+     "error": "Bu e-posta başka bir kullanıcıda kayıtlı"
+    }
+   ],
+   [
+    "ret: e-posta geçersiz",
+    {
+     "ok": false,
+     "error": "Geçerli bir e-posta girin"
+    }
+   ],
+   [
+    "ret: ad boş",
+    {
+     "ok": false,
+     "error": "Ad gerekli"
+    }
+   ],
+   [
+    "ret: parola kısa",
+    {
+     "ok": false,
+     "error": "Parola en az 8 karakter olmalı"
+    }
+   ],
+   [
+    "ret: davetli pasif",
+    {
+     "ok": false,
+     "error": "Davet edilen kullanıcı aktif olmalı"
+    }
+   ],
+   [
+    "ret: müdüre şube",
+    {
+     "ok": false,
+     "error": "Müdürün şubesini seçin: müdür yalnız kendi şubesini yönetir"
+    }
+   ],
+   [
+    "ret: olmayan şube",
+    {
+     "ok": false,
+     "error": "Hesabınızın şubeleri dışındaki bir şubeye kayıt yazılamaz."
+    }
+   ],
+   [
+    "ret: şubesiz personel",
+    {
+     "ok": false,
+     "error": "Personelin şubesini seçin: hesabınız yalnız kendi şubelerinizin personelini yönetir"
+    }
+   ],
+   [
+    "ret: muhasebeci",
+    {
+     "ok": false,
+     "error": "Muhasebeci rolü kaldırıldı: yönetici, müdür ya da personel seçin"
+    }
+   ],
+   [
+    "ret: yönetici",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: asıl yöneticinin adresi",
+    {
+     "ok": false,
+     "error": "Bu adres asıl yöneticinin; başka bir hesaba verilemez"
+    }
+   ],
+   [
+    "ret: bu arada değişti",
+    {
+     "ok": false,
+     "error": "Bu kullanıcı bu arada değişti; liste yenilendi, pencereyi kapatıp yeniden açın"
+    }
+   ],
+   [
+    "ret: müdürün şubesi yok",
+    {
+     "ok": false,
+     "error": "Müdürün şubesini seçin: müdür yalnız kendi şubesini yönetir"
+    }
+   ],
+   [
+    "ret: yönetici yap",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: asıl yönetici",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: kendisi, pasif",
+    {
+     "ok": false,
+     "error": "Kendi hesabınızı pasif yapamazsınız"
+    }
+   ],
+   [
+    "ret: kendisi, bağlantı",
+    {
+     "ok": false,
+     "error": "Kendi parolanızı Hesabım'dan değiştirin"
+    }
+   ],
+   [
+    "ret: kendisi, iki adımlı",
+    {
+     "ok": false,
+     "error": "Kendi iki adımlı doğrulamanızı Hesabım'dan (parolanızla) kapatın"
+    }
+   ],
+   [
+    "ret: kendisi, oturumlar",
+    {
+     "ok": false,
+     "error": "Kendi oturumlarınız için Hesabım'daki parola değişikliğini kullanın"
+    }
+   ],
+   [
+    "ret: kendisi, sil",
+    {
+     "ok": false,
+     "error": "Kendi hesabınızı silemezsiniz"
+    }
+   ],
+   [
+    "ret: kendisi, geçersiz bağlantı",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: kendisi, süresi geçen parola",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: asıl yönetici, pasif",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: asıl yönetici, bağlantı",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: asıl yönetici, iki adımlı",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: asıl yönetici, oturumlar",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: asıl yönetici, sil",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: asıl yönetici, kilit",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: asıl yönetici, geçersiz bağlantı",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: asıl yönetici, süresi geçen parola",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: olmayan, pasif",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, bağlantı",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, iki adımlı",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, oturumlar",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, sil",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, kilit",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, geçersiz bağlantı",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: olmayan, süresi geçen parola",
+    {
+     "ok": false,
+     "error": "Kullanıcı bulunamadı"
+    }
+   ],
+   [
+    "ret: Tuzla personeli, pasif",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: Tuzla personeli, bağlantı",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: Tuzla personeli, iki adımlı",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: Tuzla personeli, oturumlar",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: Tuzla personeli, sil",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: Tuzla personeli, kilit",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: Tuzla personeli, geçersiz bağlantı",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: Tuzla personeli, süresi geçen parola",
+    {
+     "ok": false,
+     "error": "Bu hesap hesabınızın şubelerinde değil."
+    }
+   ]
+  ],
+  "yazilan": {
+   "satirlar": [
+    {
+     "email": "alex-full@ornek.com",
+     "name": "Alex Full",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "ali@ornek.com",
+     "name": "Ali Yönetici",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "asil@ornek.com",
+     "name": "Asil",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "ayse@ornek.com",
+     "name": "Ayşe Marina",
+     "role": "staff",
+     "active": true,
+     "branchId": "marina",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "ian-invited@ornek.com",
+     "name": "Ian Invited",
+     "role": "staff",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "davet",
+     "locale": null
+    },
+    {
+     "email": "ivy@ornek.com",
+     "name": "Ivy Invited",
+     "role": "manager",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "davet",
+     "locale": null,
+     "oturum": 1
+    },
+    {
+     "email": "lee-locked@ornek.com",
+     "name": "Lee Locked",
+     "role": "staff",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": "2026-11-25T08:00:00.000Z",
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "mary-manager@ornek.com",
+     "name": "Mary Manager",
+     "role": "manager",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": true,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "mert@ornek.com",
+     "name": "Mert Marina",
+     "role": "manager",
+     "active": true,
+     "branchId": "marina",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "mine@ornek.com",
+     "name": "Mine Muhasebe",
+     "role": "accountant",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "nora.new@ornek.com",
+     "name": "Nora Newer",
+     "role": "staff",
+     "active": true,
+     "branchId": "nairobi",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "scrypt$",
+     "locale": "en",
+     "oturum": 8
+    },
+    {
+     "email": "sam-limited@ornek.com",
+     "name": "Sam Limited",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": true,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x"
+    },
+    {
+     "email": "subesiz@ornek.com",
+     "name": "Şubesiz Personel",
+     "role": "staff",
+     "active": true,
+     "branchId": null,
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "toni-limited@ornek.com",
+     "name": "Toni Limited",
+     "role": "admin",
+     "active": true,
+     "branchId": null,
+     "branchScoped": true,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "tzcan@ornek.com",
+     "name": "TZMARK Can",
+     "role": "staff",
+     "active": true,
+     "branchId": "tuzla",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    },
+    {
+     "email": "tzmudur@ornek.com",
+     "name": "TZMARK Müdür",
+     "role": "manager",
+     "active": true,
+     "branchId": "tuzla",
+     "branchScoped": false,
+     "totp": false,
+     "failed": 0,
+     "locked": null,
+     "parola": "x",
+     "locale": null
+    }
+   ],
+   "baglantilar": [
+    {
+     "kim": "ivy@ornek.com",
+     "kind": "invite",
+     "bitti": false
+    },
+    {
+     "kim": "nora.new@ornek.com",
+     "kind": "reset",
+     "bitti": false
+    }
+   ],
+   "gecmis": [
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı eklendi",
+     "detail": "Nora New (personel) · Nairobi",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı eklendi",
+     "detail": "Paul Passive (personel) · Nairobi",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı davet edildi",
+     "detail": "Ivy Invited (müdür) · Nairobi",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Davet e-postayla gönderildi",
+     "detail": "ivy@ornek.com",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora New (personel)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (müdür)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Giriş bilgileri e-postayla gönderildi",
+     "detail": "nora@ornek.com",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı güncellendi",
+     "detail": "Nora Newer (personel)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı pasif yapıldı",
+     "detail": "Nora Newer (personel)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı yeniden aktif yapıldı",
+     "detail": "Nora Newer (personel)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Parola sıfırlama bağlantısı oluşturuldu",
+     "detail": "Nora Newer (nora.new@ornek.com)",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Hesap kilidi açıldı",
+     "detail": "nora.new@ornek.com",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "İki adımlı doğrulama sıfırlandı",
+     "detail": "nora.new@ornek.com",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Oturumlar kapatıldı",
+     "detail": "nora.new@ornek.com",
+     "branchId": "nairobi"
+    },
+    {
+     "kim": "Sam Limited",
+     "action": "Kullanıcı silindi",
+     "detail": "Paul Passive (paul@ornek.com)",
+     "branchId": "nairobi"
+    }
+   ],
+   "epostalar": [
+    {
+     "to": [
+      "ivy@ornek.com"
+     ],
+     "from": "Asil Panel <bildirim@laffogato.net>",
+     "subject": "You’re invited to the Asil admin panel",
+     "text": "Hello Ivy, you’ve been invited to the Asil admin panel.\n\nOpen this link to set your password:\nhttps://ladmin.laffogato.net/davet?t=ANAHTAR&dil=en\n(Works once. Valid until: Saturday 28 November 2026 09:30)\n\nThen sign in to the panel with these details:\nPanel: https://ladmin.laffogato.net/giris\nEmail: ivy@ornek.com"
+    },
+    {
+     "to": [
+      "nora@ornek.com"
+     ],
+     "from": "Asil Panel <bildirim@laffogato.net>",
+     "subject": "Asil admin panel: your new password",
+     "text": "Hello Nora, your Asil admin panel password has been changed. Your new sign-in details:\n\nPanel: https://ladmin.laffogato.net/giris\nEmail: nora@ornek.com\nPassword: Uydurma-Parola-4821-2\n\nAfter signing in, you can change your password and turn on 2-step verification in My account."
+    }
+   ]
+  }
+ }
+}
