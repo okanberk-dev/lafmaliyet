@@ -8,10 +8,11 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import ExcelJS from "exceljs";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
+import type { Dil } from "../src/lib/dil";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import * as s from "../src/server/db/schema";
@@ -94,6 +95,82 @@ describe("indirilen dosyalar ve uçların iletileri", { skip: !URL_ && "DIL_MAGA
     assert.equal(ozellikler.creator, "Asil admin panel");
     ozellikler.creator = "Asil yönetim paneli";
     altin("dil-magaza/uclar", cikti);
+  });
+
+  test("harcama kategorisi: ekranda okunan adla ikinci kez açılmaz; ret kategoriyi okuyanın dilindeki adıyla anar", async () => {
+    const { convertFixedToMonthly, saveExpenseCategory, saveExpenseEntry } = await import("../src/server/actions/expenses");
+    const yonetici = async (dil: Dil) => {
+      await o.db.update(s.users).set({ locale: dil === "en" ? "en" : null }).where(eq(s.users.id, o.users.admin));
+      await girisYap(o, o.users.admin, ALL_BRANCHES);
+    };
+    const kategoriler = () => o.db.select().from(s.expenseCategories).orderBy(s.expenseCategories.id);
+    const ilk = await kategoriler();
+    const bakim = ilk.find((k) => k.name === "Bakım & onarım")!;
+    const girdi = (name: string, uste: object = {}) => ({ id: null, name, section: "genel" as const, panelGroup: "diger" as const, invoiceCategory: null, monthly: false, active: true, ...uste });
+    const kaydi = (k: typeof bakim, uste: object = {}) => girdi(k.name, { id: k.id, section: k.section, panelGroup: k.panelGroup, invoiceCategory: k.invoiceCategory, monthly: k.monthly, active: k.active, ...uste });
+    const ret = async (g: ReturnType<typeof girdi>) => {
+      const r = await saveExpenseCategory(g as never);
+      assert.ok(!r.ok, `${g.name}: kaydedildi`);
+      return r.error;
+    };
+    const ekle = async (g: ReturnType<typeof girdi>) => {
+      const r = await saveExpenseCategory(g as never);
+      assert.ok(r.ok, `${g.name}: ${r.ok ? "" : r.error}`);
+      return r.data.id;
+    };
+    const idler: number[] = [];
+    try {
+      await yonetici("en");
+      const VAR = "There’s already a category named “Maintenance & repairs”";
+      for (const ad of ["Maintenance & repairs", " maintenance  &  REPAIRS ", "Bakım & onarım"]) assert.equal(await ret(girdi(ad)), VAR, ad);
+      // Adı böyle değiştirilen kategori de
+      const kendi = await ekle(girdi("Raf boyası"));
+      idler.push(kendi);
+      assert.equal(await ret(girdi("Maintenance & repairs", { id: kendi })), VAR);
+      assert.equal((await kategoriler()).find((k) => k.id === kendi)!.name, "Raf boyası");
+      // Panelin açtığı kategorinin kendisi kaydedilir, ad kayıttaki gibi kalır
+      await ekle(kaydi(bakim));
+      // Önceden açılmış aynı adlı kategori: adı değişmeyen kayıt (pasif yapma) kapanmaz
+      const [eski] = await o.db.insert(s.expenseCategories).values({ name: "Maintenance & repairs", section: "genel", sortOrder: 90 }).returning();
+      idler.push(eski.id);
+      await ekle(kaydi(eski, { active: false }));
+      await o.db.delete(s.expenseCategories).where(eq(s.expenseCategories.id, eski.id));
+
+      // Fatura kategorisi panelin açtığı kategoriye bağlıysa ret onu okunan adıyla anar
+      await o.db.update(s.expenseCategories).set({ invoiceCategory: "Diğer" }).where(eq(s.expenseCategories.id, bakim.id));
+      assert.match(await ret(girdi("Kargo", { invoiceCategory: "Diğer" })), /invoices are already counted in the category “Maintenance & repairs”; don’t count them twice$/);
+      // Pasif kategoriye yeni harcama
+      await o.db.update(s.expenseCategories).set({ active: false }).where(eq(s.expenseCategories.id, bakim.id));
+      const harcama = { id: null, date: `${o.ay}-05`, categoryId: bakim.id, description: "", amount: 10, paymentMethod: null, note: "" };
+      const pasif = async () => {
+        const r = await saveExpenseEntry(harcama as never);
+        assert.ok(!r.ok);
+        return r.error;
+      };
+      assert.match(await pasif(), /^Maintenance & repairs is inactive;/);
+
+      // Türkçesi bugünkü gibi
+      await yonetici("tr");
+      assert.equal(await ret(girdi("bakım & onarım")), '"Bakım & onarım" adında bir kategori zaten var');
+      assert.equal(await ret(girdi("Kargo", { invoiceCategory: "Diğer" })), '"Diğer" faturaları zaten "Bakım & onarım" kategorisinde sayılıyor; iki kez sayılmasın');
+      assert.equal(await pasif(), "Bakım & onarım pasif; yeni harcama yazılmaz. Başka kategori seçin ya da kategoriyi etkinleştirin");
+
+      // Aylık girişe çevrilen sabit gider de okunan adla aynı adlı kategoriye yazılır, ikincisi açılmaz
+      await yonetici("en");
+      const [sabit] = await o.db.insert(s.fixedExpenses).values({ name: "Maintenance & repairs", section: "genel", amount: 40, branchId: "tuzla", startMonth: o.ay, sortOrder: 90 }).returning();
+      const cevrildi = await convertFixedToMonthly(sabit.id, o.ay);
+      assert.ok(cevrildi.ok, cevrildi.ok ? "" : cevrildi.error);
+      const yazilan = await o.db.select().from(s.expenseEntries).where(eq(s.expenseEntries.categoryId, bakim.id));
+      assert.equal(yazilan.filter((e) => e.amount === 40).length, 1);
+      await o.db.delete(s.expenseEntries).where(and(eq(s.expenseEntries.categoryId, bakim.id), eq(s.expenseEntries.amount, 40)));
+      await o.db.delete(s.fixedExpenses).where(eq(s.fixedExpenses.id, sabit.id));
+      assert.deepEqual((await kategoriler()).map((k) => k.name), [...ilk.map((k) => k.name), "Raf boyası"], "yeni kategori yalnız kişinin açtığı");
+    } finally {
+      for (const id of idler) await o.db.delete(s.expenseCategories).where(eq(s.expenseCategories.id, id));
+      await o.db.update(s.expenseCategories).set(bakim).where(eq(s.expenseCategories.id, bakim.id));
+      await yonetici("tr");
+    }
+    assert.deepEqual(await kategoriler(), ilk);
   });
 
   test("dosya uçları yönetici olmayana isteğin dilinde 403 döner", async () => {

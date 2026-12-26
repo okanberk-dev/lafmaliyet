@@ -200,7 +200,8 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
   `kayitliKategori`, Gelir-gider'in satırında `kategoriSatiriEN` (`src/lib/harcama-kayit-metin.ts`); Aylık harcamalar, kasadan çıkan, Onaylar,
   Genel bakış, Analiz ve yabancı şubenin dosyası. Kayıttaki ad, ada bakan karşılaştırmalar ve kasaya giden liste Türkçe kalır; adı harfi
   harfine aynı olmayan kategori kişinindir, yazıldığı gibi görünür. Kategori penceresinde adı değiştirilmeden kaydedilen kategori kayıttaki
-  adını korur (`saklananKategori`). Göçle yeni kategori açılırsa adı buraya girer; `tests/dil-kayitli-kategori.test.ts` göç dosyalarını okur.
+  adını korur (`saklananKategori`). Yeni açılan ya da adı değiştirilen kategori, var olanın ekranda okunan adını da alamaz; sabit gideri
+  aylık girişe çevirmek de aynı adla ikincisini açmaz. Ret, kategoriyi okuyanın dilindeki adıyla anar. Göçle yeni kategori açılırsa adı buraya girer; `tests/dil-kayitli-kategori.test.ts` göç dosyalarını okur.
 - laffogato.net'in Türkçe reddi (Karaoke › Elle ekle): İngilizce okuyana ret kodundan ve alanından panelin sözüyle söylenir
   (`deskMessageFor`, `src/lib/karaoke/desk.ts`).
 - AsilPOS'un otomatik raporunun notu: `staffAutoNote(not, rapor, dil)`; yöneticinin gördüğü tam metin `otomatikNotDilinde(not, dil)`
