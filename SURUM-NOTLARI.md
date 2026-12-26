@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.164.0 (26 Aralık 2026)
+
+- Mağazada sayım onaylarken, sayılmayan ürünün satırında artık uygulanmayacak bir fark yazmaz: çizgi görürsünüz. "Sıfırla" ile onaylandıysa uygulanan fark ve stoğun sıfırlandığı yazılır.
+- Sayılmayan ürün başka bir sayımda okutulduysa satırında yazar ve o sayımı açar: "Sayım #2: 12 adet okutuldu. O sayım iptal edildi, stoğa girmedi." Sayım başka bir depodaysa adı, denemede kalıp gerçek stoğa girmediyse bu da yazar.
+- Stoğu sıfırın altında görünen ürünün satırında bu ve sayınca düzeleceği yazar; biliniyorsa nedeni de. Deneme döneminden kaldıysa bu ve şu anki stok yazılır.
+- Okutması olan bir sayımı iptal ederken kaç ürün ve adet okutulduğu ve bunların stoğa girmeyeceği yazılır.
+- İptal edilen sayımda okutulup sonra sayılmayan ürünler unutulmaz: o sayımın sayfasında ve sonraki tam sayımın onayında listesiyle çıkar, ürün aynı yerde sayılınca kendiliğinden kalkar. Onayı durdurmaz.
+- Fark listesinde "Hepsi" seçiliyken sayılan ürünler önce gelir. Stok, onayın sonucu ve kasaya giden bilgi aynıdır; sayan kişi bunları görmez.
+
 ## 0.163.0 (26 Aralık 2026)
 
 - Mağazada kapanmış bir belgeye telefondan sonradan gelen okutmalar ve adet düzeltmeleri artık kaybolmaz: yetkili belgenin sayfasında cihazı, ürünü, barkodu ve adedi görür, belge listesinde "Yazılmayan okutma var" yazar, ne yapılacağı da orada yazar. Belgenin kendisi değişmez. Kasadan bir seferde 100'den çok okutma geldiyse kart kasanın Denetim kaydına bakılmasını söyler.

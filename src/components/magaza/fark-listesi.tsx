@@ -5,12 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { skuGosterimi } from "@/lib/perakende/katalog";
+import { satirdakiFark, type SatirNotu } from "@/lib/perakende/sayilmayan-satir";
 import { FARK_SUZGECLERI, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
 import { degerYaz, onayMetinleri, sayiYaz, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import type { FarkListesi as FarkListesiVerisi, FarkSatiri } from "@/server/perakende/stok-belgesi";
 
+import { SayilmayanNotu } from "./sayilmayan-notu";
 import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
 
 /*
@@ -23,7 +25,7 @@ import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
  * personelin ekranı değersiz haliyle aynı
  */
 
-export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean }) {
+export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean; /** Sayılmayan satırların açıklamaları */ notlar?: ReadonlyMap<number, SatirNotu> }) {
   const om = onayMetinleri(dil);
   const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para } : null;
   const s = (n: number) => sayiYaz(n, dil);
@@ -116,11 +118,11 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line sm:hidden" data-fark-kartlari="">
             {liste.satirlar.map((x) => (
               <li key={x.urunId} className="flex flex-col gap-1.5 px-4 py-3" data-fark-satiri={x.urunId}>
-                <UrunHucresi x={x} om={om} />
+                <UrunHucresi x={x} om={om} dil={dil} not={notlar?.get(x.urunId)} />
                 <div className="grid grid-cols-3 gap-2 text-sm">
                   <Sayi ad={om.sayilan} deger={x.sayilmadi ? "—" : s(x.sayilan)} />
                   <Sayi ad={om.beklenen} deger={x.beklenen == null ? "—" : s(x.beklenen)} />
-                  <Sayi ad={om.fark} deger={farkYaz(x, s)} ton={farkTonu(x)} />
+                  <Sayi ad={om.fark} deger={farkYaz(satirdakiFark(liste.belge, x), s)} ton={farkTonu(x)} />
                 </div>
                 {deger ? (
                   <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm" data-satir-degeri="">
@@ -158,11 +160,11 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false }: { liste
                 {liste.satirlar.map((x) => (
                   <tr key={x.urunId} data-fark-satiri={x.urunId}>
                     <td className="px-4 py-2.5 align-top">
-                      <UrunHucresi x={x} om={om} />
+                      <UrunHucresi x={x} om={om} dil={dil} not={notlar?.get(x.urunId)} />
                     </td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.sayilmadi ? "—" : s(x.sayilan)}</td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.beklenen == null ? "—" : s(x.beklenen)}</td>
-                    <td className={cn("px-4 py-2.5 text-right align-top font-semibold tabular-nums", tonSinifi(farkTonu(x)))}>{farkYaz(x, s)}</td>
+                    <td className={cn("px-4 py-2.5 text-right align-top font-semibold tabular-nums", tonSinifi(farkTonu(x)))}>{farkYaz(satirdakiFark(liste.belge, x), s)}</td>
                     {deger ? (
                       <td className={cn("px-4 py-2.5 text-right align-top font-semibold whitespace-nowrap tabular-nums", tonSinifi(degerTonu(x)))} data-satir-degeri="">
                         {satirDegeriYaz(x, deger.para, om)}
@@ -210,10 +212,10 @@ function tonSinifi(t: Ton): string {
   return t === "eksik" ? "text-bad" : t === "fazla" ? "text-good" : "text-ink-mute";
 }
 
-function farkYaz(x: FarkSatiri, s: (n: number) => string): string {
-  if (x.fark == null) return "—";
-  if (x.fark > 0) return `+${s(x.fark)}`;
-  if (x.fark < 0) return `−${s(-x.fark)}`;
+function farkYaz(fark: number | null, s: (n: number) => string): string {
+  if (fark == null) return "—";
+  if (fark > 0) return `+${s(fark)}`;
+  if (fark < 0) return `−${s(-fark)}`;
   return "0";
 }
 
@@ -232,7 +234,7 @@ function satirDegeriYaz(x: FarkSatiri, para: DegerParasi, om: OnayMetinleri): st
   return degerYaz(d.tutar, para, true);
 }
 
-function UrunHucresi({ x, om }: { x: FarkSatiri; om: OnayMetinleri }) {
+function UrunHucresi({ x, om, dil, not }: { x: FarkSatiri; om: OnayMetinleri; dil: SubeDili; not?: SatirNotu }) {
   const alt = [x.nitelik, x.barkod ?? (x.sku ? skuGosterimi(x.sku) : null)].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -248,6 +250,7 @@ function UrunHucresi({ x, om }: { x: FarkSatiri; om: OnayMetinleri }) {
           {x.uygulanmadi ? <Badge tone="red">{om.isaret.uygulanmadi[x.uygulanmadi] ?? om.suzgec.uygulanmadi}</Badge> : null}
         </span>
       ) : null}
+      <SayilmayanNotu not={not} dil={dil} />
     </div>
   );
 }

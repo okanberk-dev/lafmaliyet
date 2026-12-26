@@ -292,7 +292,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     },
     sayim: {
       uyari: "Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfır sayılır",
-      okutulmayan: (adlar) => `Hiç okutulmayan bölümler: ${adlar}`,
+      okutulmayan: (adlar) => `Bu sayımda okutulmayan bölümler: ${adlar}`,
       bosalacak: (ad, u, n) => `${ad}: ${tr(u)} ürün, ${tr(n)} adet sıfırlanacak`,
       onayKutusu: "Bu bölümler gerçekten boş",
     },
@@ -430,7 +430,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     },
     sayim: {
       uyari: "A product counted in one section is set to zero in the sections where you didn't scan it",
-      okutulmayan: (adlar) => `Sections nobody scanned: ${adlar}`,
+      okutulmayan: (adlar) => `Sections not scanned in this count: ${adlar}`,
       bosalacak: (ad, u, n) => `${ad}: ${urunler(u)}, ${adetler(n)} will be set to zero`,
       onayKutusu: "These sections really are empty",
     },

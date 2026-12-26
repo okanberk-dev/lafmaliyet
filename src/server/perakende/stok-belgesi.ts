@@ -458,7 +458,7 @@ const ESLESEN_ALANLAR = { id: s.perakendeUrunler.id, barkod: s.perakendeUrunler.
  * En sonda barkodu olmayan, arşivde olmayan ürünün stok kodu, yalnız şubenin bütün ürünleri arasında tek ürün çıkarsa
  * (`StokKoduEslemesi`); barkodu olan ürün stok koduyla bulunmaz, kodu başka ürüne de gitmez
  */
-async function barkodlariEsle(db: Exec, subeId: string, kodlar: readonly string[]): Promise<Map<string, EslesenUrun>> {
+export async function barkodlariEsle(db: Exec, subeId: string, kodlar: readonly string[]): Promise<Map<string, EslesenUrun>> {
   const u = s.perakendeUrunler;
   const out = new Map<string, EslesenUrun>();
   const oku = async (degerler: string[]) => {
@@ -1933,19 +1933,18 @@ async function devirliKasa(tx: Exec, subeId: string): Promise<boolean> {
 }
 
 /**
- * Denemede uygulanmış belgelerden (`kosul`) bugünkü kasanın stoğunda duran var mı, kasanın seviyesinden bağımsız. Durmaz: belgeyi
+ * Denemede uygulanmış belgelerden (`kosul`) bugünkü kasanın stoğunda duranlar, kasanın seviyesinden bağımsız. Durmaz: belgeyi
  * uygulayan kasanın yerine başkası geçtiyse (`bugunkuKasalar`) ya da kasa sonradan stoğu sıfırlayarak başladıysa (`deneme_bitti`).
  * Kimliği olmayan belgeyi bugünkü kasa devralır; onu herhangi bir kasanın temiz başlangıcı siler
  */
-export async function denemeBelgesiKasada(tx: Exec, subeId: string, kosul: SQL | undefined): Promise<boolean> {
+export async function denemeBelgeleriKasada(tx: Exec, subeId: string, kosul: SQL | undefined): Promise<Set<number>> {
   const t = s.magazaStokBelgeleri;
   const o = s.magazaStokOzetleri;
   const adaylar = await tx
-    .select({ kasa: t.kasaKimligi, an: sql<Date | null>`max(${t.uygulandiAt})`.mapWith(t.uygulandiAt) })
+    .select({ id: t.id, kasa: t.kasaKimligi, an: t.uygulandiAt })
     .from(t)
-    .where(and(eq(t.branchId, subeId), eq(t.durum, "uygulandi"), eq(t.egitim, true), kosul))
-    .groupBy(t.kasaKimligi);
-  if (!adaylar.length) return false;
+    .where(and(eq(t.branchId, subeId), eq(t.durum, "uygulandi"), eq(t.egitim, true), kosul));
+  if (!adaylar.length) return new Set();
   const kayit = await readKasaKaydi(subeId, tx);
   const kimlikler = (await tx.execute(sql`
     select k.key as kasa, k.value ->> 'cekim' as cekim, k.value ->> 'bitti' as bitti
@@ -1963,10 +1962,15 @@ export async function denemeBelgesiKasada(tx: Exec, subeId: string, kosul: SQL |
     // Kimlik başına kayıttan önce gelmiş bitiş yalnız özet satırındadır
     ...ozetler.filter((z) => z.egitim && z.neden === "deneme_bitti"),
   ];
-  return adaylar.some(
-    (b) => b.an !== null && (b.kasa === null || !kasalar || kasalar.has(b.kasa)) && !bitisler.some((x) => (b.kasa === null || x.kasa === b.kasa) && x.an >= b.an!),
+  return new Set(
+    adaylar
+      .filter((b) => b.an !== null && (b.kasa === null || !kasalar || kasalar.has(b.kasa)) && !bitisler.some((x) => (b.kasa === null || x.kasa === b.kasa) && x.an >= b.an!))
+      .map((b) => b.id),
   );
 }
+
+/** Denemede uygulanmış belgelerden (`kosul`) bugünkü kasanın stoğunda duran var mı (`denemeBelgeleriKasada`) */
+export const denemeBelgesiKasada = async (tx: Exec, subeId: string, kosul: SQL | undefined): Promise<boolean> => (await denemeBelgeleriKasada(tx, subeId, kosul)).size > 0;
 
 /**
  * Şubede, denemede uygulanmış ve deneme bitince kalacak (ya da devri yolda) belge var mı (`kosul`: hangi belgeler): belge bugünkü
@@ -2726,6 +2730,7 @@ export interface FarkSatiri {
   kapsamDisi: boolean;
   ikiKez: boolean;
   uygulanmadi: string | null;
+  karar: string | null;
   /** Farkın para değeri (KP-24b): yalnız yöneticinin yanıtında anahtar var */
   deger?: FarkSatirDegeri;
 }
@@ -2860,7 +2865,7 @@ export async function farkListesi(
   }
   const where = and(...kosul);
   const sira =
-    suzgec === "fark" ? [sql`abs(coalesce(${sr.fark}, 0)) desc`, asc(u.ad), asc(sr.urunId)] : suzgec === "sayilmayan" ? [sql`coalesce(${sr.beklenen}, 0) desc`, asc(u.ad), asc(sr.urunId)] : [asc(u.ad), asc(sr.urunId)];
+    suzgec === "fark" ? [sql`abs(coalesce(${sr.fark}, 0)) desc`, asc(u.ad), asc(sr.urunId)] : suzgec === "sayilmayan" ? [sql`coalesce(${sr.beklenen}, 0) desc`, asc(u.ad), asc(sr.urunId)] : [...(suzgec === "hepsi" ? [asc(sr.sayilmadi)] : []), asc(u.ad), asc(sr.urunId)];
   const [rows, [{ n }]] = await Promise.all([
     db
       .select({
@@ -2877,6 +2882,7 @@ export async function farkListesi(
         hareketGordu: sr.hareketGordu,
         kapsamDisi: sr.kapsamDisi,
         uygulanmadi: sr.uygulanmadi,
+        karar: sr.karar,
       })
       .from(sr)
       .innerJoin(u, eq(u.id, sr.urunId))

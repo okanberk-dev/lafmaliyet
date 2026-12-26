@@ -426,6 +426,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/components/magaza/acilis-uyarisi.tsx",
     "src/components/magaza/sayim-eylemleri.tsx",
     "src/components/magaza/sayim-onay-paneli.tsx",
+    // Sayılmayan ürünün satırı ve unutulan okutma: yetkiliye başka sayımlardaki okutmaları ve kasanın son özetindeki stoğu okur
+    // (yalnız okur; kapı stok.onay ve belgenin kendisi: tests/sayilmayan-satir-db.test.ts)
+    "src/server/perakende/sayilmayan-satir.ts",
     // Dosyadan açılış sayımı (KP-48c): olayları mevcut çekirdekle yazar ve dosyanın olaylarını geri alır (yalnız stok.onay,
     // yalnız sayım sürerken; kafe şubesinde kapı belgeye inmez: tests/magaza-sayim-dosya-db.test.ts) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",

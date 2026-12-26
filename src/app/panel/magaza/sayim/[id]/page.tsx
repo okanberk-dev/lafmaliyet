@@ -13,6 +13,7 @@ import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
 import { SayimOnayPaneli } from "@/components/magaza/sayim-onay-paneli";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
+import { UnutulanOkutmalar } from "@/components/magaza/unutulan-okutmalar";
 import { YazilmayanOkutmalar } from "@/components/magaza/yazilmayan-okutmalar";
 import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
@@ -29,6 +30,7 @@ import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { acilisIsaretlenebilir, acilisUyarisi, beklenenGorur, belgeninBolumleri, farkListesi, sayimBasligi, sayimSonrasi, yazilmayanOkutmalar, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
 import { denemeNotuOku, denemeUyarisiOku } from "@/server/perakende/deneme-uyarisi";
 import { sayimYeri } from "@/server/perakende/ic-depo";
+import { sayilmayanNotlari, unutulanOkutmalar } from "@/server/perakende/sayilmayan-satir";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
@@ -166,6 +168,8 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   // Onay adımında: kasa denemedeyse uyarı (onayı durdurmaz). Denemede hesaplanmış ya da uygulanmış sayımın durumunda da
   const denemeUyari = y && sonra.durum === "incelemede" ? await denemeUyarisiOku(k.sube) : null;
   const denemeNotu = !y?.egitim ? null : sonra.durum === "incelemede" ? denemeUyari : await denemeNotuOku(k.sube, belge.id);
+  const notlar = liste ? await sayilmayanNotlari(kisi, belge.id, k.sube.id, liste.satirlar) : undefined;
+  const unutulan = y ? await unutulanOkutmalar(kisi, belge.id, k.sube.id) : null;
   // Şubenin para birimi (yalnız yöneticinin değeri için; Stok özeti'nin kuralı: paraBicimi)
   const para = liste?.ozet.deger ? { currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, yerel: k.yerel } : undefined;
   return (
@@ -176,12 +180,13 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} denemeNotu={denemeNotu === "bekle" ? null : denemeNotu} />
         {uyari}
         {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
+        {unutulan && sonra.durum !== "incelemede" ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} burada /> : null}
         {y && liste && sonra.durum === "incelemede" ? (
-          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true && denemeUyari !== "kalir"} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} />
+          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true && denemeUyari !== "kalir"} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} bilgi={unutulan ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} /> : null} />
         ) : null}
         <YazilmayanOkutmalar cihazlar={yazilmayan} tur="sayim" durum={sonra.durum} dil={k.dil} yerel={k.yerel} />
         {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
-        {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} /> : null}
+        {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} notlar={notlar} /> : null}
       </div>
     </DilKoku>
   );

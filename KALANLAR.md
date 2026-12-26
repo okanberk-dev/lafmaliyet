@@ -147,6 +147,10 @@ aynı ([docs/DIL.md](docs/DIL.md) › Sabit giderler ve yatırımlar). Kalanlar,
 4. Resmî terimin aslı ("VAT (KDV)", "withholding tax (stopaj)") daha önce çevrilen ekranların çoğunda ilk geçişte yazılmıyor (Gelir-gider,
    Genel bakış, Nakit planı, Ödemeler, Harcamalar, Analiz): ekran ekran eklenir; örnek `tests/dil-sabit-gider.test.ts`.
 
+**Yapıldı, birleşmeyi bekliyor: sayım onayında sayılmayan ürünün satırı ne olduğunu söyler (dal `sayilmayan-satir-anlami`, #635, 0.164.0, göç yok).**
+Uygulanmayacak fark yazılmaz; ürün başka sayımda okutulduysa hangisinde olduğu, iptal edilen sayımda kalan okutmalar ve iptal
+penceresinde okutulan adet görünür ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) › 11. Bitiş ve onay ekranı). Saklanan fark, onay ve kasaya giden aynı.
+
 **Birleştirilmeyi bekliyor (25 Aralık): mağazanın stok belgelerinde hiçbir okutma sessizce kaybolmaz (`stok-belgesi-korumalari`, #634,
 0.163.0, göç yok).** Kapanmış belgeye gelen okutma barkodu, adedi ve cihazıyla saklanır, yetkili belgede görür; geç gelen eski bakiye
 yenisinin üstüne yazılmaz; kaynakta bilinenden fazlası aktarılırken personel "Kaynağı kontrol edin" uyarısını, yetkili bütün listeyi

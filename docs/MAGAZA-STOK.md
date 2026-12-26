@@ -291,7 +291,10 @@ ve çevrilmesi, uyarının çizimi `tests/magaza-acilis-uyarisi.test.ts`'te) ve 
 `tests/magaza-sayim-dosya.test.ts` (veritabanısız: başlık eşleme, zaman, adet, plan, kimlik, özet, metinler, yol, sayfanın
 kapısı, sayım ekranındaki bağlantı, ekranın düzeni, kör sayım taraması), `tests/magaza-sayim-dosya-db.test.ts`
 (`MAGAZA_SAYIM_DOSYA_TEST_DATABASE_URL`: yetki ve kafe, yazma, özet, geri alma, Bitir'in cihaz listesi, ölçüm) ve tarayıcı
-denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler).
+denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler). Sayılmayan ürünün satırı ve unutulan okutma:
+`tests/sayilmayan-satir.test.ts` (veritabanısız: kural, iki dilde çizim, dokunma alanı) ve `tests/sayilmayan-satir-db.test.ts`
+(`SAYILMAYAN_SATIR_TEST_DATABASE_URL`: iptal, deneme, Değiştirme ve Sıfırla baştan sona gerçek işlevlerle, özet ve kayıtlar öncesiyle
+aynı, başka yer ve şube, sorgu sayısı, sıra ve sayfalar, iptal penceresi, sayanın ekranı).
 
 ## 8. Sıradakiler
 
@@ -623,7 +626,7 @@ bitirmeden önce okutanlara sorun." O okutmalar bağlantı gelince geç okutma o
 `cihaz_adi`, `son_temas`, `kuyrukta`); birincil anahtar (belge, cihaz, kişi): aynı telefonu iki hesap kullanırsa iki satır.
 Her gönderim satırı günceller (aynı işlemde); okutma sayısı okutmalardan sayılır.
 
-**Depo bölümleri** (§16). Bitir penceresi hiç okutulmayan bölümlerin yalnız adını yazar (stok yok, sayım kör kalır). Onay kartı
+**Depo bölümleri** (§16). Bitir penceresi bu sayımda okutulmayan bölümlerin yalnız adını yazar (stok yok, sayım kör kalır). Onay kartı
 sıfırlanacak bölümleri ürün ve adediyle sayar ("Raf A2: 14 ürün, 31 adet sıfırlanacak"); "Bu bölümler gerçekten boş"
 işaretlenmeden **Onayla** kapalıdır.
 
@@ -637,8 +640,67 @@ iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; b
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"; deponun bölümünü kimliği ayırır, adı arada değişse de), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama adda ve nitelikte Ürünler'in kuralıyla (harf
 katlanmış, eşanlamlılarıyla), barkod ve SKU'nun içinde (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
-(`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
+(`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Hepsi'nde sayılan ürünler önce, sayılmayanlar sonra gelir (ikisi de
+ada göre); öbür süzgeçlerin sırası değişmedi. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
 ürün, eksik adet, fazla adet.
+
+**Sayılmayan ürünün satırı** (`stok.onay`; saf kural `src/lib/perakende/sayilmayan-satir.ts`, metinler
+`sayilmayan-satir-metin.ts`, okumalar `src/server/perakende/sayilmayan-satir.ts`). Yalnız gösterim ve bilgi: saklanan `beklenen` ve
+`fark`, özetler, süzgeçlerin sayıları, onayın sonucu, kasaya giden belge ve işlem geçmişi değişmez; hiçbiri karar önermez.
+
+- **Fark.** Karar verilmemişken ve Değiştirme'de "—" (stok değişmeyecektir), Sıfırla'da kasanın sıfırladığı satırda uygulanan fark.
+- **Beklenen eksiyse** kısa not: kasaya göre stok sıfırın altında. Neden olarak sayılmadan satıldığı ancak bilinince yazılır:
+  Mağaza'nın sayımında, ürün daha önce uygulanan hiçbir Mağaza sayımında sayılmadıysa ve kasanın sonucundan önce onaylanan bir stok
+  çıkışı ya da transferle Mağaza'dan çıkmadıysa. Öbür durumda not yalnız durumu ve sayınca düzeleceğini söyler; deponun sayımında hep
+  böyledir (satış yalnız Mağaza'dan düşer, deponun eksisi belgedendir). **Sıfırla** ile onaylandıysa uygulanan farkın yanında stoğun sıfırın
+  altında olduğu ve sıfırlandığı (kasa henüz uygulamadıysa sıfırlanacağı) yazar, "sayınca düzelir" yazmaz; deneme bittiyse aşağıdaki
+  deneme cümlesine eklenir. Belge
+  denemede hesaplanıp deneme bittiyse eksinin deneme döneminden kaldığı ve şu anki stok yazılır. Şu anki stok da eksiyse o eksi gerçek
+  satıştandır (denemenin satışı silinmiştir): not "bu sayımdaki eksi deneme dönemindendi" der, stoğu yazar ve ürün aynı yerde sonra
+  sayılmadıysa sayınca düzeleceğini ekler. Şimdiki zaman ("sıfırın altında
+  görünüyor") yalnız saklanan stok hâlâ eksiyken, onay beklerken bir de sonuçtan yeni stok yokken kullanılır; öbür durumda "Bu
+  sayımda stok sıfırın altındaydı". Ürün aynı yerde sonradan uygulanan bir sayımda sayıldıysa stok yeniden eksi olsa da böyle yazar:
+  bugünkü eksi o sayımdan sonraki satıştandır. Değiştirme stoğu düzeltmez: belge kapanıp yeni stok bilinmiyorken geçmiş zamana
+  "sayınca düzelir" eklenir; stok sıfır ya da üstündeyse, ürün sonra sayıldıysa ya da belge gerçek olmadan denemesi geride kaldıysa
+  eklenmez. Saklanan stok ancak kasanın sonucundan yeniyse kullanılır: özet sonuçtan sonra
+  alınmıştır ya da ürünün stoğunu sonra uygulanan bir belge (mal kabul, sayım) yenilemiştir. Stok
+  kasanın son özetinden okunur (sayımın yerinde; deneme sürerken denemenin belgesinde denemenin özetinden); özet yoksa ya da ürün
+  özette yoksa sayı yazılmaz. Mağazanın deposu varsa cümle, unutulan okutmanınki gibi, bu yerin stoğunu anlattığını söyler ("buradaki
+  stok"); başka yerde sayım yapılmış olması gerekmez.
+- **Başka sayımda okutulduysa** hangisinde, kaç adet ve bağlantısı: iptal edilen ("stoğa girmedi"), geri çekilen, süren ya da
+  sayılmış sayım; yenisi önce, en çok iki. Şubenin bütün yerlerine bakılır: belgenin yerindeki (aynı depo ya da Mağaza) son 20 ve öbür
+  yerlerdeki son 20 sayım; yer başkaysa adı yazılır ("Sayım #11 (Arka depo): 30 adet sayıldı"). Geri alınan okutma düşülür.
+  Okutulduğunda tanınmayan kod bugün bir ürünün barkoduysa o üründen sayılır; onaylanan ve uygulanan sayımda sayılmaz, çünkü orada
+  kalan kod ürüne bağlanmaz ve adedi stoğa girmez. Sorgu sayısı satırla artmaz.
+- **Denemede kalan sayım.** Denemede uygulanıp gerçek stok olmayan sayım (kasa stoğu sıfırdan başlattı, stoğu korumayan sürümdeydi ya da
+  değişti) stoğa girmemiştir: satırda "O sayım denemedeydi, gerçek stoğa girmedi" yazar ve aşağıdaki unutulan okutmada ürünü sayılmış
+  yapmaz. Kural belgenin deneme notununkidir (`denemedeKalanlar`, `src/server/perakende/deneme-uyarisi.ts`): deneme sürerken ve devir
+  bildirimi yoldayken sayım, sayılmış sayılır.
+
+**Okutması olan sayımın iptali.** Sayım ekranındaki ve Sayımlar satırındaki iptal penceresi açılınca `stokIptalOzeti` okunur: "Bu
+sayımda 33 ürün (66 adet) okutuldu. İptal ederseniz stoğa girmez, yeniden okutulması gerekir." Bilinmeyen barkodlar ayrı sayıdır; yalnız onlar okutulduysa da aynı cümle yazılır.
+Okutma yoksa ya da sayılar okunamadıysa pencere eskisi gibidir.
+
+**Unutulan okutma** (`unutulanOkutmalar`, kural `unutulanAramasi`; `stok.onay`). İptal edilen sayımda okutulup ondan sonra
+hiç sayılmayan ürünler, adetleri ve açılır listesiyle (ad, nitelik, barkod, adet; kendi içinde kayar, en çok 2.000 ürün, kalanı
+sayıyla) iki yerde yazılır: o sayımın kendi sayfasında ve sonraki tam sayımın onay kartında (incelemedeyken). Ürün daha eski bir
+sayımda ya da iptal edilen başka bir sayımda da okutulmuş olabilir; cümle bu yüzden "yalnız" demez. Yalnız aynı yerin sayımlarına
+bakılır: ürün başka yerde sayıldıysa buradaki adedi yine sayılmamıştır. Mağazanın deposu varsa cümle bu yüzden yeri de yazar
+("o zamandan beri burada (Mağaza) sayılmadı"); deposu yoksa yazmaz. Onay kartında ne yapılacağı da
+yazar: saymaya devam etmek ya da yeni sayımda okutmak. Bilinmeyen barkodda iki yerde de önce ürünün kataloğa eklenmesi, sonra yeni
+sayımda okutulması yazar. Bilgidir: onayı durdurmaz, stoğa yazmaz.
+
+- Onay kartında katılan sayımlar: aynı şubenin aynı yerindeki son 20 sayımdan, o sayımdan önce açılıp iptal edilenler ve geri
+  çekilenler (onun okutması da stoğa girmez). Sayımın kendi sayfasında yalnız o sayım; ardından kaç sayım açıldığına bakılmaz, not
+  ürünler sayılana dek kalır (sorgu o sayımın ürünleriyle sınırlı).
+- Ürün, o sayımdan **sonra** açılmış ve iptal edilmemiş, geri çekilmemiş bir sayımda (sürende de) okutulduysa çıkar; daha eski
+  sayımda sayılmış olması çıkarmaz. Denemede kalan sayım da çıkarmaz; ürün onda okutulduysa cümle "deneme dışında sayılmadı" der. Sıfırla okutma sayılmaz. Bildirim ürün okutulunca kendiliğinden kalkar.
+- Ürün birkaç iptal edilen sayımda okutulduysa bir kez, son okutulduğu sayımdaki adediyle yazılır.
+- Ürünü olmayan barkodlar ayrı bir sayıdır; kod sonradan bir ürüne verildiyse ürün sayılır. Onaylanan ya da
+  uygulanan sayımda tanınmadan kalan kod o ürünü sayılmış yapmaz.
+
+Kategori sayımının onayında yazılmaz (sayılmayanlar kategorinin dışında olabilir). Asistanın mağaza sayımı önizlemesi yoktur
+(`onizleme-metin.ts`'teki sayım kafenin hammadde sayımıdır), bu yüzden orada değişen bir şey yok; eklenirse aynı kural kullanılır.
 
 **Farkın değeri** (KP-24b; yalnız yönetici, §14). Özette eksiğin değeri Σ (−fark) × alış maliyeti, fazlanın değeri
 Σ fark × alış maliyeti ve net değer (fazla − eksik); satırlar `farkOzeti`'ninkiler (onaya giren, farkı sıfır olmayan:
