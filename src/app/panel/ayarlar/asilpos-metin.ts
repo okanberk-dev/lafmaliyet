@@ -79,6 +79,7 @@ export const asilposKartMetin = katalog("AsilPOS kartı", {
       ikramIpucu:
         "İkram, zayi ya da hazırlandıktan sonra iptal edilen ama ürüne bağlanamayan kalem Tutarlılık'a girmez. Adı buradan bir ürüne bağlayın ya da ürünü Ürünler › Site menüsü'nde sitenin kalemine bağlayın; geçmiş günlerin ikramı da o ürünle sayılır.",
       miktar: (adet: string, gun: string) => `${adet} adet · ${gun} gün`,
+      ikramMiktar: (adet: string, gun: string) => `${adet} adet · ${gun} gün`,
       bagla: "Bağla",
       dahasi: (n: string, ikram: boolean) => `ve ${n} ad daha (en çok ${ikram ? "ikram edilen" : "satılan"} 10 ad gösteriliyor)`,
       pencere: (ad: string, adet: string) => `${ad} (${adet} adet, AsilPOS)`,
@@ -157,6 +158,7 @@ export const asilposKartMetin = katalog("AsilPOS kartı", {
       ikramIpucu:
         "An item given at no charge, wasted, or cancelled after it was made isn’t in Consistency until it is linked to a product. Link the name to a product here, or link the product to the website’s item under Products › Website menu; no-charge items on past days are counted with that product too.",
       miktar: (adet, gun) => `${adet} sold · ${cogul(gun, "day", "days")}`,
+      ikramMiktar: (adet, gun) => `${adet} no-charge · ${cogul(gun, "day", "days")}`,
       bagla: "Link",
       dahasi: (n, ikram) => `and ${cogul(n, "more name", "more names")} (showing up to 10 ${ikram ? "no-charge" : "sold"} names)`,
       pencere: (ad, adet) => `${ad} (${adet}, AsilPOS)`,

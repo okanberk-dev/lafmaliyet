@@ -85,6 +85,11 @@ Ara sıra takılan test (T36): `tests/yedek-geri-yukleme.test.ts` › "belgesiz 
 aşımına düştü (komşu adımlar 2 saniye; PR yalnız belgeydi). Nedeni bulunmadı: yavaşlık değil, bekleme. Yine düşerse önce geri
 yüklemenin veritabanı kilidi beklemediği kanıtlanır, çünkü aynı kod gerçek geri yüklemede de çalışır.
 
+Kasada ara sıra düşen test: `tests/etiket-bekleme.test.ts` › "kâğıt yokken başka USB kapısına takılan yazıcı" › "iş iki soru
+arasındaki taşınmayı görmediyse kâğıt takılınca sürer". 26 Aralık'ta ana dalda (0.126.0) düştü, aynı kod ikinci koşuda geçti; daha
+önce bir PR'da da düşmüştü. İş 30 etiketin 10'unda "yarıda" kalıyor. Nedeni bulunmadı: gerçek bir yarış olabilir, yalnız süresi
+uzatılmaz. Etiket işlerinden (T12) önce bakılır.
+
 ### Mağazada denenecekler (sahip)
 
 - Etiket: bütün satırlar açıkken küçük yazılar okunuyor mu, barkod ilk okutmada geçiyor mu.

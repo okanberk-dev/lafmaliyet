@@ -5,6 +5,8 @@
 // Çalıştırma: npx tsx --test tests/dil-asilpos-ayar.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { before, describe, mock, test } from "node:test";
 
 import type { Dil } from "../src/lib/dil";
@@ -63,6 +65,16 @@ describe("AsilPOS bağlantısı, anahtarı ve geçiş günü: Türkçesi aynı, 
     for (const [ad, html] of Object.entries(cizimler.en)) kalan.push(...kalanlar(okunanSozler(html)).map((k) => `${ad}: ${k}`));
     for (const [ad, r] of Object.entries(olaylar.en)) for (const soz of [okunanSozler(r.html), okunanSozler(r.pencere ?? ""), bildirim(r)]) kalan.push(...kalanlar(soz).map((k) => `dokunuş, ${ad}: ${k}`));
     assert.deepEqual([...new Set(kalan)], []);
+  });
+
+  test("İngilizcesinde ikram edilen kalem satıldı diye yazılmaz, sayfa menüdeki adıyla anılır", () => {
+    const soz = (ad: string) => okunanSozler(cizimler.en[ad]);
+    assert.match(soz("bağlanmayan adlar"), /\d sold · \d+ days?/);
+    assert.doesNotMatch(soz("bağlanmayan ikram"), /\bsold\b/);
+    assert.match(soz("bağlanmayan ikram"), /\d no-charge · \d+ days?/);
+    for (const f of ["src/lib/asilpos/ayar-hata-metin.ts", "src/lib/site-menu/site-hata-metin.ts", "src/app/panel/ayarlar/asilpos-metin.ts"]) {
+      assert.doesNotMatch(readFileSync(join(__dirname, "..", f), "utf8"), /\bSite menu\b/, f);
+    }
   });
 
   test("işlem geçmişinin başlığı ve sonucun rengi, sayısı, iletisi dile bağlı değil", () => {

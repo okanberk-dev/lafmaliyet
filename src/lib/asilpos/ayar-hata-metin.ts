@@ -108,7 +108,7 @@ export const asilposAyarHata = katalog("AsilPOS bağlantısı retleri", {
       hizmet: (ad) => `“${ad}” comes from AsilPOS as a service (karaoke); ends of day always record it as a service, so it can’t be linked to a product here. To change that, remove the item’s service mark in AsilPOS.`,
       satisKalemi: (ad, urun) =>
         `“${ad}” comes from the till with the panel’s own item and is linked to ${urun}; ends of day always record it under that product. To change it for good, correct the item’s line (its size or item) in Products.`,
-      siteKalemi: (ad, urun) => `“${ad}” comes from AsilPOS with the site’s item and is linked to ${urun}; ends of day always record it under that product. To change it for good, correct the item’s link in Products › Site menu.`,
+      siteKalemi: (ad, urun) => `“${ad}” comes from AsilPOS with the site’s item and is linked to ${urun}; ends of day always record it under that product. To change it for good, correct the item’s link in Products › Website menu.`,
       yabanciSube: (sube, para) => `${sube}’s currency is different (${para ?? "unknown"}); its sales aren’t linked to the panel’s products but to the branch’s own catalogue, by the ID the till sends.`,
     },
     uc: {

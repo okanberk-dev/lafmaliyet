@@ -107,7 +107,7 @@ export function AsilposUnmatchedList({
           <li key={u.posName} className="flex items-center gap-3 px-4 py-2 text-sm">
             <p className="min-w-0 flex-1">
               <span className="font-medium break-words text-ink">{u.posName}</span>
-              <span className="block text-[13px] text-ink-mute tabular">{m.miktar(num(u.qty), num(u.days))}</span>
+              <span className="block text-[13px] text-ink-mute tabular">{(ikram ? m.ikramMiktar : m.miktar)(num(u.qty), num(u.days))}</span>
             </p>
             <Button size="sm" variant="secondary" onClick={() => setPicking(u)} disabled={pending} className="shrink-0 pointer-coarse:h-11">
               <Link2 size={14} aria-hidden="true" /> {m.bagla}
