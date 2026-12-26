@@ -7,17 +7,20 @@ oradan başla. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZL
 
 ## BURADAN DEVAM (26 Aralık 2026)
 
-**Yeni oturum: yalnız bu bölümü okuyup başla.** Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır.
+**Yeni oturum (kullanıcı "kalanlardan devam et" dediğinde): yalnız bu bölümü okuyup sıradaki işten başla.** Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır.
 İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
-yazılımcı değildir: kısa ve sade Türkçe yazılır.
+yazılımcı değildir: kısa ve sade Türkçe yazılır. Bu Mac'te panel `~/Downloads/lafmaliyet`, kasa `~/Downloads/lafpos`; eski
+kalmış olabilir, önce `git pull --ff-only`.
 
 ### Son durum
 
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.174.0 (göç 0158'e kadar) |
-| Yayındaki kasa | 0.126.0 (göç 0044'e kadar) |
+| Yayındaki panel | 0.174.0 (#647, göç 0158'e kadar) |
+| Yayındaki kasa | 0.126.0 (#467, göç 0044'e kadar) |
+| Açık PR, yarım iş | yok; 26 Aralık akşamı iki depoda ve bu Mac'teki bütün çalışma klasörlerinde denetlendi |
+| Sıradaki iş | aşağıdaki tablonun 1. satırı (T09) |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: `gh pr list` (iki depoda), `SURUM-NOTLARI.md` ve kasanın `CHANGELOG.md`'si. Açık PR varsa
@@ -30,6 +33,8 @@ yeni iş açmadan önce onu bitir.
 - Zorla gönderim ve dal silme yok. Commit'te ve PR metninde yapay zekâ izi olmaz; commit kimliği RiosenBeq'tir.
 - **Mağazanın sayım verisi asla silinmez.** Açık sayımı (6 numara) ajan sürdürmez, bitirmez, onaylamaz; canlı stok yalnız okunur.
 - Mağaza ekranında yeni her yazı iki dilde (Türkçe ve İngilizce) yazılır.
+- Kullanım sınırı: beş saatlik %95'te durulur, yenilenince sürülür. Haftalık %97'de her şey durur, bitenler ana dala gider, bu bölüm
+  güncellenir.
 - Gerçek yazıcı, barkod okuyucu, el terminali ya da Windows kasası isteyen şey denenmiş sayılmaz, "mağazada denenecek" yazılır.
 
 ### Bir iş nasıl yapılır
@@ -59,27 +64,28 @@ Tarif sütunundaki kısaltmalar `plan/` klasöründeki dosyalardır: KALAN = `KA
 | 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5 |
 | 5 | T13 | kasa | Fiyatı değişen ürünlerin etiket listesi | ETİKET K5. Göçlü (yalnız yeni tablo). T12'den sonra |
 | 6 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
-| 8 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
-| 9 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
-| 10 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
-| 11 | T17 | kasa | Uzaktan erişim değişiklikleri kayda geçer | KALAN |
-| 12 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 13 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
-| 14 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
-| 15 | T27 | panel | Müdür kendi ekibine hatırlatıcı kurar | KALAN |
-| 16 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
-| 17 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Yalnız hafıza yarısı, "sormadan yapma" yarısı sahipte |
-| 18 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 19 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 20 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 21 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 22 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 23 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 7 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
+| 8 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
+| 9 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
+| 10 | T17 | kasa | Uzaktan erişim değişiklikleri kayda geçer | KALAN |
+| 11 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
+| 12 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
+| 13 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
+| 14 | T27 | panel | Müdür kendi ekibine hatırlatıcı kurar | KALAN |
+| 15 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
+| 16 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: uzaktaki `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
+| 17 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 18 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 19 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 20 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 21 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 22 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04–T08, T11, T15, T23.
+Bitenler: T01, T02, T04–T08, T11, T15, T23 ve İngilizcenin P1–P3 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
-adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski.
+adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası
+yok); AsilPOS Uzaktan'ın İngilizcesi ekranlarda üç ayrı ad ("remote console", "remote management", "AsilPOS Uzaktan"), P4'te teke iner.
 
 Ara sıra takılan test (T36): `tests/yedek-geri-yukleme.test.ts` › "belgesiz yedek" 26 Aralık'ta #646'nın CI'ında 90 saniyede süre
 aşımına düştü (komşu adımlar 2 saniye; PR yalnız belgeydi). Nedeni bulunmadı: yavaşlık değil, bekleme. Yine düşerse önce geri
