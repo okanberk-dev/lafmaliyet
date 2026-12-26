@@ -74,7 +74,8 @@ async function notluSayimVar(db: Pick<DB, "execute">, sayimlar: readonly number[
 /**
  * Yer değişmiş olabilir: şubenin menü işaretini bir kez oynatır ki kasa menüyü yeniden sorsun. `sayimlar` verilirse yalnız
  * birinde raf notu ya da bölüm varken. Çağıranın işlemi bittikten sonra çağrılır ve yanıttan sonra çalışır (`after`): kasanın
- * bildirimi bunu beklemez, buradaki hata bildirime ve belgeye ulaşmaz. İşaret kaçarsa metin bir sonraki menü değişikliğiyle iner.
+ * bildirimi bunu beklemez, buradaki hata bildirime ve belgeye ulaşmaz. İşaret kaçarsa metin bir sonraki menü değişikliğiyle iner. Kasa
+ * tam bu arada sorarsa yeni metni alır; menü bir kez daha iner ve günlükteki "touchBranchMenu çağırmıyor" uyarısı boşunadır.
  * İstek dışında (betik, test) bir şey yapmaz
  */
 export function rafIsaretiniOynat(db: DB, subeId: string, sayimlar?: readonly number[]): void {
