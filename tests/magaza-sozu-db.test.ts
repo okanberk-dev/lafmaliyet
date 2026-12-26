@@ -5,7 +5,8 @@
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/magaza-sozu-db.test.ts
 
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { randomUUID } from "node:crypto";
+import { after, before, describe, mock, test } from "node:test";
 
 import { eq } from "drizzle-orm";
 import { createElement } from "react";
@@ -24,13 +25,16 @@ import { istekTuruMetin } from "../src/lib/personel-istek-metin";
 import { ekranTipteAcik, type SubeTipi, tipKapaliMetni, tipliEkran } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 
-import { kafeSozleri } from "./helpers/kafe-sozu";
+import { kafeSozleri, magazaKusurlari } from "./helpers/kafe-sozu";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
+import { SayimKasasi } from "./helpers/sayim-kasasi";
 import { balonlariAc, ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
 const URL_ = process.env.MAGAZA_SOZU_TEST_DATABASE_URL;
 const MAGAZA_TIPI: SubeTipi = { businessType: "perakende", sector: null, country: KENYA.country };
 const TURKCE = new Set<string>(TURKCE_ASCII);
+/** Tohumun kişi, ürün ve not adları (tests/helpers/para-altin-db.ts): veri, çevrilmez */
+const TOHUM_ADLARI = ["Nairobi Ürünü", "Nairobi Kasa", "Nairobi kasa notu"];
 const duz = (html: string) => metin(html).replace(/\s+/g, " ").trim();
 
 describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { skip: !URL_ && "MAGAZA_SOZU_TEST_DATABASE_URL yok" }, () => {
@@ -144,6 +148,121 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
       }
     }
     assert.deepEqual(bulunan, []);
+  });
+
+  test("stoğu açık mağaza: sayım onayının uyarıları, azalan ürün haberi ve belge ekranları iki dilde eksiksiz; Bugün, zil, sabah e-postası", async () => {
+    const n = KENYA.id;
+    await o.db.update(s.branches).set({ features: ["stok", "sayim", "malkabul", "icdepo", "barkod", "varyant"] }).where(eq(s.branches.id, n));
+    const b = await import("../src/server/perakende/stok-belgesi");
+    const kasaModulu = await import("../src/server/perakende/stok-kasa");
+    const kasa = new SayimKasasi(o.db, n, "KASA-ornek-0001", { belge: b, kasa: kasaModulu, cikti: await import("../src/server/perakende/stok-kasa-cikti") }, () => (mock.timers.tick(1000), new Date()));
+    await kasaModulu.noteKasaStok(o.db, n, 4);
+    const [{ id: mudurId }] = await o.db.insert(s.users).values({ name: "Wanjiru", email: "magaza-sozu-mudur@ornek.com", role: "manager", branchId: n, passwordHash: "x" }).returning({ id: s.users.id });
+    const mudur = { id: mudurId, name: "Wanjiru", role: "manager" as const, branchId: n };
+    const urunler = await o.db
+      .insert(s.perakendeUrunler)
+      .values(["Towel", "Curtain", "Plate", "Lamp", "Rug"].map((ad, i) => ({ branchId: n, ad: `Sample ${ad}`, barkod: `ORN-${i}`, fiyat: 500_00 })))
+      .returning({ id: s.perakendeUrunler.id, barkod: s.perakendeUrunler.barkod });
+    // Son ürünü kasa henüz çekmedi
+    for (const u of urunler.slice(0, 4)) kasa.bilinen.add(u.id);
+    const [{ id: depo }] = await o.db.insert(s.magazaDepolari).values({ branchId: n, ad: "Back room" }).returning({ id: s.magazaDepolari.id });
+    const ac = async (ek: Record<string, unknown>) => (await b.belgeAc(mudur, n, ek as unknown as Parameters<typeof b.belgeAc>[2], o.db)).id;
+    const okut = async (id: number, kodlar: readonly (readonly [string, number])[], kuyrukta = 0) => {
+      const zaman = new Date().toISOString();
+      await b.okutmalariYaz(mudur, id, { cihaz: "telefon-ornek-01", cihazAdi: "TC21", gonderim: zaman, olaylar: kodlar.map(([barkod, adet]) => ({ id: randomUUID(), barkod, urunId: null, adet, zaman })) }, o.db, { kuyrukta });
+    };
+    // İlk sayım uygulandı, ikincisi iptal edildi; mal kabul geldi, stok çıkışı ve transfer tamamlanmayı bekliyor
+    const ilk = await ac({ tur: "sayim", kapsam: "tam" });
+    await okut(ilk, [["ORN-0", 12], ["ORN-1", 2], ["ORN-2", 2], ["ORN-3", 4]]);
+    const { surum } = await b.sayimiBitir(mudur, ilk, o.db);
+    await kasa.sonuc(ilk);
+    await b.sayimiOnayla(mudur, ilk, { sayilmayanlar: "degistirme", surum, bakilan: [] }, o.db);
+    await kasa.uygula(ilk);
+    const iptal = await ac({ tur: "sayim", kapsam: "tam" });
+    await okut(iptal, [["ORN-3", 4], ["XX-1", 1]]);
+    await b.belgeyiIptalEt(mudur, iptal, "Counted again", o.db);
+    const malKabul = await ac({ tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "IMP-1", depo: null });
+    await okut(malKabul, [["ORN-2", 1]]);
+    const cikis = await ac({ tur: "cikis", neden: "hasar", depo: null });
+    await okut(cikis, [["ORN-0", 1]]);
+    const transfer = await ac({ tur: "transfer", depo: null, hedefDepo: depo });
+    await okut(transfer, [["ORN-0", 1]]);
+    await kasa.ozet();
+    const kusur: string[] = [];
+    const bak = (yer: string, dil: Dil, html: string) => kusur.push(...magazaKusurlari(html.replaceAll("Nairobi Espresso", "Nairobi Ürünü"), dil, TOHUM_ADLARI).map((x) => `${yer} ${dil}: ${x}`));
+    // Süren ya da onay bekleyen sayım varken yeni sayım ekranı ona götürür
+    for (const dil of ["en", "tr"] as const) {
+      await yonetici(dil, n);
+      bak("/panel/magaza/sayim/yeni", dil, await sayfa("/panel/magaza/sayim/yeni"));
+    }
+    const sayim = await ac({ tur: "sayim", kapsam: "tam" });
+    await okut(sayim, [["ORN-0", 3], ["ORN-1", 9], ["ORN-4", 2], ["XX-2", 1]], 3);
+    await b.sayimiBitir(mudur, sayim, o.db);
+    await kasa.sonuc(sayim);
+
+    const cizimler = [
+      ["/panel", 0],
+      ["/panel/bugun", 0],
+      ["/panel/kasa", 0],
+      ["/panel/yardim", 0],
+      ["/panel/yardim/personel", 0],
+      ["/panel/magaza/stok", 0],
+      ["/panel/magaza/urunler", 0],
+      ["/panel/magaza/urunler/[id]", urunler[0].id],
+      ["/panel/magaza/urunler/yeni", 0],
+      ["/panel/magaza/urunler/ice-aktar", 0],
+      ["/panel/magaza/urun-bul", 0],
+      ["/panel/magaza/sayim", 0],
+      ["/panel/magaza/sayim/[id]", sayim],
+      ["/panel/magaza/sayim/[id]", iptal],
+      ["/panel/magaza/sayim/[id]", ilk],
+      ["/panel/magaza/mal-kabul", 0],
+      ["/panel/magaza/mal-kabul/yeni", 0],
+      ["/panel/magaza/mal-kabul/[id]", malKabul],
+      ["/panel/magaza/stok-cikisi", 0],
+      ["/panel/magaza/stok-cikisi/yeni", 0],
+      ["/panel/magaza/stok-cikisi/[id]", cikis],
+      ["/panel/magaza/depo-transferi", 0],
+      ["/panel/magaza/depo-transferi/yeni", 0],
+      ["/panel/magaza/depo-transferi/[id]", transfer],
+      ["/panel/magaza/depolar", 0],
+      ["/panel/magaza/depolar/[id]", depo],
+      ["/panel/magaza/bolumler-arasi", 0],
+    ] as const;
+    const { loadPanelNotifications } = await import("../src/server/actions/notifications");
+    const { loadDigestExtras } = await import("../src/server/notify/digest-extras");
+    const { renderDigest } = await import("../src/server/notify/digest-template");
+    for (const dil of ["en", "tr"] as const) {
+      for (const kisi of [o.users.admin, mudurId]) {
+        await o.db.update(s.users).set({ locale: dil }).where(eq(s.users.id, kisi));
+        await girisYap(o, kisi, n);
+        for (const [yol, id] of cizimler) {
+          // Genel bakış ve yönetici yardımı müdüre kapalıdır
+          if ((yol === "/panel/yardim" || yol === "/panel") && kisi === mudurId) continue;
+          liste = id;
+          const html = await sayfa(yol);
+          assert.match(html, /<h1/, `${yol} ${dil}: sayfa çizilmedi`);
+          // Yönetici yardımının iki Türkçe kılavuzu Türkçe olduğunu söyler: orada yalnız kafe sözü aranır (gerisi tests/yardim-magaza.test.ts)
+          bak(yol, yol === "/panel/yardim" ? "tr" : dil, html);
+          const yazi = duz(html);
+          // Kontrol boşa düşmesin: yeni bölümler gerçekten çizildi
+          if (yol === "/panel/bugun") assert.match(yazi, dil === "en" ? /\d items are running low \(as of the till’s summary of/ : /\d ürün az kaldı \(kasanın .* özetine göre\)/);
+          if (id === sayim && yol.endsWith("sayim/[id]")) {
+            assert.match(yazi, dil === "en" ? /Check before you approve/ : /Onaylamadan önce bakın/);
+            assert.deepEqual([...html.matchAll(/data-onay-noktasi="([a-z_]+)"/g)].map((m) => m[1]), ["azalan", "artan", "bilinmeyen", "kasada_yok", "telefon"]);
+          }
+        }
+        const zil = await loadPanelNotifications();
+        assert.ok(zil.some((r) => r.id.startsWith("az-kalan-")) && zil.some((r) => r.id.startsWith("magaza-transfer-")), JSON.stringify(zil.map((r) => r.id)));
+        for (const r of zil) bak(`zil ${r.id}`, dil, `${r.title} · ${r.body} · ${r.timeLabel}`);
+      }
+      const { extras } = await loadDigestExtras("2026-11-25", { preview: true, scope: n, dil });
+      assert.ok(extras.azKalan, "az kalan kutusu var");
+      const eposta = renderDigest([], "2026-11-25", null, null, null, { azKalan: extras.azKalan }, undefined, undefined, undefined, dil);
+      assert.match(eposta.subject, dil === "en" ? /Nairobi: \d items are running low/ : /Nairobi: \d ürün az kaldı/);
+      bak("sabah e-postası", dil, `${eposta.subject} · ${eposta.html} · ${eposta.text}`);
+    }
+    assert.deepEqual([...new Set(kusur)], []);
   });
 
   test("Hesabım: mağazada parola açıklaması kafeyi anmaz, kafede bugünkü gibi", async () => {

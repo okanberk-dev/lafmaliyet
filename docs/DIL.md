@@ -411,7 +411,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   açılış düzeltmesi, harcama notu, uçların açıklamaları; Türkçesi `tests/fixtures/para-altin/dil-magaza` ile bayt bayt aynı. İki dilde aynı
   yazan hücre yalnız kişinin yazdığı ad ya da not olabilir.
 - `tests/is-yeri.test.ts`, `tests/magaza-sozu-db.test.ts`: mağaza seçiliyken açık sayfalarda iki dilde kafe sözü yok, kapalı sayfanın başlığı
-  kartıyla aynı; kafede metin bugünkü. `tests/dil-kayitli-kategori.test.ts`: panelin açtığı kategorilerin adı göçlerdekiyle aynı.
+  kartıyla aynı; kafede metin bugünkü. Stoğu açık mağazada belge ekranları, "Onaylamadan önce bakın", Bugün, zil ve sabah e-postası iki
+  dilde taranır; sayım onayının bütün durumları `tests/sayim-onay-uyarilari-db.test.ts` ile `tests/sayilmayan-satir-db.test.ts`'in
+  her çiziminde. `tests/dil-kayitli-kategori.test.ts`: panelin açtığı kategorilerin adı göçlerdekiyle aynı.
 - `tests/dil-sabit-gider.test.ts`: Sabit giderler'in özeti, listesi, geçmişi, pencereleri ve yatırımlar iki dilde aynı tutar, sıra,
   seçenek ve renkle; tutar kutularının eyleme gönderdiği kayıt aynı, iki türlü okunan yazım gönderilmez.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca

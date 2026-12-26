@@ -14,6 +14,7 @@ import type { ReactElement } from "react";
 import { belgeYolu } from "../src/lib/perakende/magaza-ekranlari";
 import { gerekenIsaretler, type OnayNoktalari } from "../src/lib/perakende/onay-noktalari";
 import * as s from "../src/server/db/schema";
+import { magazaKusurlari } from "./helpers/kafe-sozu";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
 import { SayimKasasi } from "./helpers/sayim-kasasi";
 import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
@@ -24,6 +25,8 @@ const N = KENYA.id;
 const KASA = "KASA-nairobi-A1";
 const DILLER = ["tr", "en"] as const;
 type Dil = (typeof DILLER)[number];
+/** Testin kişi adları ve yazdığı not: veri */
+const ADLAR = ["Yönetici", "mudur", "personel", "Yeniden sayılacak"];
 type Kisi = import("../src/server/perakende/stok-belgesi").StokKisisi;
 type Karar = "degistirme" | "sifirla";
 
@@ -119,6 +122,8 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     await girisYap(o, kisi.id, N);
     const { default: Sayfa } = await import("../src/app/panel/magaza/sayim/[id]/page");
     const html = await ciz(Sayfa({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve(sorgu) }) as ReactElement);
+    // Mağazanın sayfası: İngilizcesinde Türkçe söz, iki dilde kafe sözü yok (docs/DIL.md › Mağazanın sözü)
+    assert.deepEqual(magazaKusurlari(html, dil, ADLAR), []);
     return { html, yazi: metin(html).replace(/\s+/g, " ") };
   };
   const noktaAdlari = (html: string) => [...html.matchAll(/data-onay-noktasi="([a-z_]+)"/g)].map((m) => m[1]);
