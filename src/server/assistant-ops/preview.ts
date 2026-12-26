@@ -32,6 +32,7 @@ import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { isCountable } from "@/lib/ingredient-usage";
 import {
   affectedText,
@@ -1004,7 +1005,7 @@ async function activeCategories() {
 }
 
 const pickCategory = (rows: Awaited<ReturnType<typeof activeCategories>>, name: string, dil: Dil = "tr") =>
-  pickByName(rows, name, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.", { field: "kategori", text: onizlemeMetin(dil).soru.kategori }, dil);
+  pickByName(rows, name, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.", { field: "kategori", text: onizlemeMetin(dil).soru.kategori, gosterilen: (c, d) => kayitliKategori(c.name, d) }, dil);
 
 const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, z.output<typeof emptyBefore>> = {
   args: cashOutArgs,
@@ -1031,7 +1032,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     const docType = receipt ? (input.belge === "yok" ? (receipt.docType ?? "fis") : input.belge) : input.belge;
     if (input.harcamalaraYaz && !input.kategori) {
       const names = (await activeCategories()).map((c) => c.name).sort((x, y) => x.localeCompare(y, "tr"));
-      throw new QuestionError("Aylık harcamalar'a yazılacaksa gider kategorisi gerekli; kullanıcıya sor.", question("kategori", m.soru.kategori, names.map((n) => option(n))));
+      throw new QuestionError("Aylık harcamalar'a yazılacaksa gider kategorisi gerekli; kullanıcıya sor.", question("kategori", m.soru.kategori, names.map((n) => option(kayitliKategori(n, dil)))));
     }
     const cat = !teslim && input.kategori ? pickCategory(await activeCategories(), input.kategori, dil) : null;
     // Şubenin bu günü AsilPOS'taysa kasadan çıkan AsilPOS'ta girilir (docs/ASILPOS.md, KASA-RAPORU.md): panelden eklenen
@@ -1052,7 +1053,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     if (description) lines.push({ label: e.neAlindi, to: description });
     lines.push({ label: e.belge, to: m.kasa.belge[docType] });
     if (receipt) lines.push(receipt.line);
-    if (cat) lines.push({ label: e.kategori, to: cleanName(cat.name) });
+    if (cat) lines.push({ label: e.kategori, to: cleanName(kayitliKategori(cat.name, dil)) });
     lines.push({ label: e.harcamalara, to: yesNo(input.harcamalaraYaz) });
     if (input.harcamalaraYaz && expenseDay !== date) lines.push({ label: e.giderinGunu, to: m.kasa.fisinGunu(dayText(expenseDay)) });
     return {
@@ -1120,8 +1121,9 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
     const para = paraDilde(eb.branchId ? subeninParasi(ctx.branches, eb.branchId) : ANA_PARA_BICIMI, dil);
     kartParasi(para, input.tutar, dil);
     const cat = pickCategory(await activeCategories(), input.kategori, dil);
+    const kategoriAdi = cleanName(kayitliKategori(cat.name, dil));
     const lines: OpCardLine[] = [
-      { label: e.kategori, to: cleanName(cat.name) },
+      { label: e.kategori, to: kategoriAdi },
       { label: e.tutar, to: para.tl(input.tutar, 2) },
       { label: e.gun, to: dayText(input.tarih) },
       { label: e.odemeSekli, to: input.odemeSekli ? m.harcama.sekil[input.odemeSekli] : m.belirtilmedi },
@@ -1140,8 +1142,8 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
     const invoice = receipt?.parasut && (receipt.docType === "fatura" || receipt.docType === "e_arsiv") ? [m.harcama.fatura] : [];
     return {
       card: {
-        title: m.harcama.baslik(cleanName(cat.name), para.tl(input.tutar, 2)),
-        subject: cleanName(cat.name),
+        title: m.harcama.baslik(kategoriAdi, para.tl(input.tutar, 2)),
+        subject: kategoriAdi,
         branch: eb.label,
         day: dayText(input.tarih),
         lines,

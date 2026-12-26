@@ -198,7 +198,9 @@ okuyanın dilinde gösterilir, kişinin yazdığı (yöneticinin notu, kasada ya
   Düzeltme kutusunda çevrilen her saklanan söz bu kurala uyar. Kontrol listesinin fotoğraf cümlesi de öyle: `maddeIpucu` (`src/lib/checklists.ts`).
 - Panelin kendi açtığı dört harcama kategorisinin adı (göç 0011 ve 0090; "Nakit malzeme alımı", "Temizlik & sarf malzemesi" gibi):
   `kayitliKategori`, Gelir-gider'in satırında `kategoriSatiriEN` (`src/lib/harcama-kayit-metin.ts`); Aylık harcamalar, kasadan çıkan, Onaylar,
-  Genel bakış, Analiz ve yabancı şubenin dosyası. Kayıttaki ad, ada bakan karşılaştırmalar ve kasaya giden liste Türkçe kalır; adı harfi
+  Genel bakış, Analiz, Kasa'nın gün kartı, AsilPOS gününün şirket kartı, nakit planı, asistanın onay kartı ve fiş önizlemesi, yabancı
+  şubenin dosyası. Asistanın sorusunda seçenek okuyanın dilindedir, yanıt iki adıyla da aynı kategoriyi bulur (`gosterilen`,
+  `src/server/assistant-ops/resolve.ts`). Kayıttaki ad, ada bakan karşılaştırmalar ve kasaya giden liste Türkçe kalır; adı harfi
   harfine aynı olmayan kategori kişinindir, yazıldığı gibi görünür. Kategori penceresinde adı değiştirilmeden kaydedilen kategori kayıttaki
   adını korur (`saklananKategori`). Yeni açılan ya da adı değiştirilen kategori, var olanın ekranda okunan adını da alamaz; sabit gideri
   aylık girişe çevirmek de aynı adla ikincisini açmaz. Ret, kategoriyi okuyanın dilindeki adıyla anar. Göçle yeni kategori açılırsa adı buraya girer; `tests/dil-kayitli-kategori.test.ts` göç dosyalarını okur.

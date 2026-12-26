@@ -5,6 +5,7 @@ import { cardLineStateText, type CardExpenseLine } from "./card-expenses";
 import { asilposRecipient } from "./cash-moves";
 import type { PosDayPush, PosIadeler, PosRefund } from "./day";
 import { iadeSections } from "./iadeler";
+import { kayitliKategori } from "../harcama-kayit-metin";
 import { kurus } from "../money";
 import { handedToText } from "../teslim";
 import { dilYereli, type Dil } from "@/lib/dil";
@@ -116,7 +117,7 @@ export function companyCardSection(lines: readonly CardExpenseLine[], para: Para
   const notWritten = lines.filter((l) => l.state !== "yazildi");
   const rows: [string, string][] = [[soz.gunAyrinti.sirketKartiylaOdenen, soz.gunAyrinti.kasadanNakitDusmez(lines.length, para.money(sum(lines.map((l) => l.amount))))]];
   if (notWritten.length) rows.push([soz.gunAyrinti.aylikHarcamalarYazilamayan, `${notWritten.length} · ${para.money(sum(notWritten.map((l) => l.amount)))}`]);
-  for (const l of lines.slice(0, CARD_LINES_MAX)) rows.push([`${l.description || soz.gunAyrinti.harcama} · ${l.category ?? soz.gunAyrinti.kategorisiz}`, `${para.money(l.amount)} · ${cardLineStateText(l, dil)}`]);
+  for (const l of lines.slice(0, CARD_LINES_MAX)) rows.push([`${l.description || soz.gunAyrinti.harcama} · ${l.category !== null ? kayitliKategori(l.category, dil) : soz.gunAyrinti.kategorisiz}`, `${para.money(l.amount)} · ${cardLineStateText(l, dil)}`]);
   if (lines.length > CARD_LINES_MAX) rows.push(["…", soz.gunAyrinti.harcamaDahaAylikHarcamalar(lines.length - CARD_LINES_MAX)]);
   return { title: soz.gunAyrinti.sirketKartiAsilpos, rows };
 }

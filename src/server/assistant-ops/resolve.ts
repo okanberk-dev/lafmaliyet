@@ -24,6 +24,8 @@ export interface NameQuestion<T> {
    * olabilir). Ücret, e-posta, vergi numarası yazılmaz: metin asistana da gider
    */
   detail?: (r: T, dil: Dil) => string | null;
+  /** Kişiye gösterilen ad, kayıttakinden başkaysa (panelin açtığı gider kategorisi): seçenek bu adla yazılır, yanıt iki adıyla da okunur */
+  gosterilen?: (r: T, dil: Dil) => string;
 }
 
 /** Ayırt edici metnin karşılaştırması: yalnız harf ve rakam (asistan noktayı ya da tireyi değiştirse de eşleşir) */
@@ -88,15 +90,22 @@ export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) 
   if (!exact.length && !cut) {
     const chosen = optionHits(rows, nameOf, ask.detail, raw, dil);
     if (chosen.length === 1) return chosen[0];
+    const { gosterilen } = ask;
+    for (const d of gosterilen ? DILLER : []) {
+      const okunan = optionHits(rows, (r) => gosterilen!(r, d), ask.detail, raw, d);
+      if (okunan.length === 1) return okunan[0];
+    }
   }
   const pool = exact.length ? exact : rows.filter((r) => foldName(nameOf(r)).includes(cut ?? q));
   if (pool.length === 1) return pool[0];
   if (!pool.length) throw new ToolInputError(`${what} bulunamadı: “${cleanName(raw, 60)}”.${hint ? ` ${hint}` : ""}`);
   const texts = optionTexts(rows, nameOf, ask.detail, dil);
   const names = pool.map((r) => texts.get(r)!);
+  const { gosterilen } = ask;
+  const secenekler = gosterilen ? optionTexts(rows, (r) => gosterilen(r, dil), ask.detail, dil) : texts;
   throw new QuestionError(
     `Birden çok ${what.toLocaleLowerCase("tr-TR")} eşleşti: ${names.slice(0, 8).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,
-    question(ask.field, ask.text, names.map((n) => option(n))),
+    question(ask.field, ask.text, pool.map((r) => option(secenekler.get(r)!))),
   );
 }
 

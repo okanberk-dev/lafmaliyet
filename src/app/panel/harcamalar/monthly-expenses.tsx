@@ -1066,7 +1066,7 @@ function CategoryDialog({
               const { id, name, section, panelGroup, invoiceCategory, monthly } = category;
               const p = await saveExpenseCategory({ id, name, section, panelGroup, invoiceCategory, monthly, active: false });
               if (!p.ok) return void toast.error(p.error);
-              toast.success(soz.pasifYapildi(name));
+              toast.success(soz.pasifYapildi(ad));
               setConfirmDelete(false);
               return void onSaved(null);
             }

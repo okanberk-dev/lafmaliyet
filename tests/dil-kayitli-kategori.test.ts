@@ -13,6 +13,9 @@ import { createElement, type ComponentProps, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { expenseBreakdowns } from "../src/app/panel/harcamalar/summary";
+import { companyCardSection } from "../src/lib/asilpos/gun-ayrinti";
+import { ladminOuts } from "../src/lib/cash-ladmin";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { pnlRowLabel } from "../src/app/panel/gelir-gider/breakdowns";
 import type { CategoryRow } from "../src/app/panel/harcamalar/monthly-expenses";
 import type { Dil } from "../src/lib/dil";
@@ -83,6 +86,28 @@ test("Aylık harcamalar'ın dökümü: adlar okuyanın dilinde", () => {
   assert.deepEqual(adlar("tr"), [[...YAZILAN, "Raf boyası"], [...YAZILAN, "Raf boyası"]]);
 });
 
+test("Kasa'nın gün kartı ve AsilPOS gününün şirket kartı satırları", () => {
+  const satir = (categoryName: string | null, o: object = {}) => ({ kind: "harcama" as const, amount: 10, store: null, description: null, categoryName, createdByName: null, ...o });
+  const kart = (category: string | null) => ({ id: "K1", amount: 10, description: "Uydurma alım", category, state: "yazildi" as const, passive: false, twin: false });
+  const ad = (kategori: string, dil: Dil) => [
+    ...ladminOuts([satir(kategori), satir(kategori, { description: "Uydurma alım" })], dil).slice(0, 2).map((l) => `${l.label} · ${l.sub}`),
+    companyCardSection([kart(kategori)], ANA_PARA_BICIMI, dil)!.rows[1][0],
+  ];
+  const beklenen = (x: string) => [`${x} · ${x}`, `Uydurma alım · ${x}`, `Uydurma alım · ${x}`];
+  for (const [i, yazilan] of YAZILAN.entries()) {
+    assert.deepEqual(ad(yazilan, "en"), beklenen(INGILIZCE[i]));
+    assert.deepEqual(ad(yazilan, "tr"), beklenen(yazilan));
+  }
+  for (const dil of DILLER) assert.deepEqual(ad("Raf boyası", dil), beklenen("Raf boyası"));
+});
+
+test("kategori penceresinin bildirimleri gösterilen adla", () => {
+  // Pencere sunucu çiziminde açılmaz: bildirimin sözü kaynakta denetlenir
+  const kaynak = oku("src/app/panel/harcamalar/monthly-expenses.tsx");
+  assert.match(kaynak, /toast\.success\(soz\.pasifYapildi\(ad\)\)/);
+  assert.match(kaynak, /toast\.success\(soz\.silindi2\(ad\)\)/);
+});
+
 // ---------------------------------------------------------------- Çizilen ekranlar
 
 let ciz: (dil: Dil, oge: ReactElement, birim?: string) => string;
@@ -141,4 +166,17 @@ test("Kasa'nın satırı ve onay kartının kategori seçicisi", async () => {
     context: { report: null, lines: [], totals: { now: 0, after: 0 }, duplicates: [], flags: [], monthWarning: null, dayClosed: false },
   };
   adlarDilinde(Object.fromEntries(DILLER.map((dil) => [dil, ciz(dil, createElement(CashOutItem, { card: kart, categories: kategoriler } as never))])) as Record<Dil, string>);
+});
+
+test("sesli asistanın fiş önizlemesi: önerilen ve seçilebilen kategoriler okuyanın dilinde, sunucuya kayıttaki ad gider", async () => {
+  const { BelgeOnizlemeKarti } = await import("../src/components/panel/assistant/belge-onizleme");
+  const onizleme = {
+    fotoId: 1, okundu: true, hata: null, belgeAdi: "Fiş", belge: "fis", tutar: 10, tarih: "2026-10-05", yer: "Uydurma dükkân", neAlindi: null, kdv: null, fisNo: null, odeme: "kart",
+    kategori: YAZILAN[1], kalem: 0, uyarilar: [], kasaGunu: "2026-10-05", sube: "Tuzla", subeNotu: null, kategoriler: [...YAZILAN, "Raf boyası"], oneri: "harcama",
+  };
+  const html = Object.fromEntries(DILLER.map((dil) => [dil, ciz(dil, createElement(BelgeOnizlemeKarti, { onizleme, mesgul: null, hazir: false, onKart: () => {}, onKaldir: () => {} } as never))])) as Record<Dil, string>;
+  const secenekler = (dil: Dil) => new Map([...html[dil].matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((x) => [x[1], x[2]] as const));
+  for (const dil of DILLER) for (const [i, ad] of YAZILAN.entries()) assert.equal(secenekler(dil).get(ad), dil === "en" ? INGILIZCE[i] : ad, dil);
+  assert.equal(secenekler("en").get("Raf boyası"), "Raf boyası", "kişinin adı yazıldığı gibi");
+  assert.ok(html.en.includes(`>${INGILIZCE[1]}</dd>`) && html.tr.includes(`>${YAZILAN[1]}</dd>`), "önerilen kategori");
 });

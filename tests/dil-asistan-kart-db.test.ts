@@ -225,6 +225,40 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     }
   });
 
+  test("panelin açtığı gider kategorisi kartta ve soruda okuyanın diliyle; iki adıyla da aynı kategori seçilir", async () => {
+    const [kategori] = await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.name, "Bakım & onarım"));
+    const gider = (ad: string) => ({ kategori: ad, tutar: 10, tarih: todayTR(), sube: "Tuzla" });
+    const kasadan = (ad?: string) => ({ sube: "Tuzla", tur: "harcama", tutar: 10, belge: "yok", harcamalaraYaz: true, ...(ad ? { kategori: ad } : {}) });
+    for (const [dil, ad] of [["tr", "Bakım & onarım"], ["en", "Maintenance & repairs"]] as const)
+      for (const yazilan of ["Bakım & onarım", "Maintenance & repairs"])
+        for (const [is, girdi] of [["harcama_ekle", gider(yazilan)], ["kasadan_cikan_ekle", kasadan(yazilan)]] as const) {
+          const kart = await open(is, girdi, dil);
+          assert.equal(((await satir(kart.id)).preview as { args: { categoryId: number } }).args.categoryId, kategori.id, `${dil} ${is}: ${yazilan}`);
+          assert.ok(kart.lines.some((l) => lineText(l) === ad), `${dil} ${is}: ${JSON.stringify(kart.lines)}`);
+          if (is === "harcama_ekle") assert.ok(kart.title.includes(ad) && kart.subject === ad, kart.title);
+          if (dil === "en") for (const x of sozler(kart)) assert.doesNotMatch(x.replace(/Tuzla/g, ""), TURKCE);
+          await confirm.cancelOp(me, kart.id);
+        }
+    // Kategorisiz kart ve iki kategoride geçen söz: seçenekler okuyanın dilinde, seçilen yanıt kategoriyi bulur
+    for (const girdi of [kasadan(), kasadan("malzeme")]) {
+      const [tr, en] = [await hata(open("kasadan_cikan_ekle", girdi)), await hata(open("kasadan_cikan_ekle", girdi, "en"))];
+      assert.ok(tr instanceof QuestionError && en instanceof QuestionError);
+      assert.equal(en.message, tr.message, "modelin okuduğu metin aynı");
+      assert.equal(en.question.options.length, tr.question.options.length);
+      for (const [i, e] of en.question.options.entries()) {
+        assert.doesNotMatch(e.label, TURKCE);
+        const secilen: unknown[] = [];
+        for (const yanit of [e.value, tr.question.options[i].value])
+          for (const dil of ["tr", "en"] as const) {
+            const kart = await open("kasadan_cikan_ekle", kasadan(yanit), dil);
+            secilen.push(((await satir(kart.id)).preview as { args: { categoryId: number } }).args.categoryId);
+            await confirm.cancelOp(me, kart.id);
+          }
+        assert.equal(new Set(secilen).size, 1, e.label);
+      }
+    }
+  });
+
   test("seçenek bir dilde sorulur, panelin dili değişince de aynı kaydı bulur", async () => {
     await db.insert(s.staff).values([
       { branchId: "tuzla", name: "Kim Fox", netSalary: 28_000, startMonth: "2026-01", sortOrder: 11 },

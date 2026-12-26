@@ -1165,5 +1165,14 @@ test("dil: satırlar, tahminler ve notlar kişinin dilinde; dil verilmezse Türk
   assert.deepEqual(yazilar.filter((x) => turkceKalanlar(x, TURKCE_ASCII).length), []);
   assert.ok(yazilar.some((x) => /^Salaries \(\w+, estimated\)$/.test(x)), yazilar.join("\n"));
   assert.ok(yazilar.some((x) => /^Rent 100,000\s₺ gross · 20% withholding tax taken off the payment · paid 80,000\s₺/.test(x.replace(/^.*?; /, ""))), yazilar.join("\n"));
+  // Panelin açtığı harcama kategorisi okuyanın dilinde; hatırlatıcı kategoriyle yine kayıttaki adıyla eşlenir
+  const harcama = { months: Object.fromEntries(Object.entries(monthsWith([])).map(([ay, m]) => [ay, { ...m, expenses: [{ id: 7, name: "Bakım & onarım", amount: 30_000, paid: 0, from: "2026-09" }] }])) };
+  const plan = (dil: "tr" | "en", ek: Partial<CashPlanInput> = {}) => buildCashPlan(input({ ...harcama, ...ek, dil }));
+  for (const [dil, ad] of [["tr", "Bakım & onarım"], ["en", "Maintenance & repairs"]] as const) {
+    const p = plan(dil);
+    assert.equal(p.estimates.find((e) => e.key === "expense:7")!.title, ad);
+    assert.ok(lines(p).filter((l) => l.kind === "expense").every((l) => l.detail!.includes(`${ad} `)) && lines(p).some((l) => l.kind === "expense"), dil);
+    assert.equal(plan(dil, { reminders: [rem({ title: "Bakım & onarım", amount: 500 })] }).estimates.find((e) => e.key === "expense:7")!.status, "covered", dil);
+  }
   assert.equal(rangeText("2026-10-29", "2026-11-04", "en").replaceAll("\u00a0", " "), "29 Oct – 4 Nov");
 });
