@@ -9,7 +9,6 @@ import { DilAlani } from "@/components/dil/dil-alani";
 import { dilMetin } from "@/components/dil/dil-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
-import { useIsYeri } from "@/components/panel/is-yeri";
 import { toastUnreachable, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, IconButton } from "@/components/ui/button";
@@ -40,6 +39,7 @@ import { rolMetin } from "@/lib/rol-metin";
 import { rolIpucu, yetkiSatirlari } from "@/lib/rol-yetki-metin";
 import { BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, type AssignableRole } from "@/lib/roles";
 import { isStepUpError, isStepUpRequired, needsStepUp, stepUpChanges, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
+import type { SubeTipi } from "@/lib/sube-tipi";
 import type { Dil } from "@/lib/dil";
 import { cn } from "@/lib/utils";
 import type { HesapKapsami } from "@/lib/yonetici-kapsami";
@@ -67,6 +67,8 @@ export interface UserBranchOption {
    * şubesiz kalamaz, "Bütün şubeler"e girmez. Yalnız öyleyse gelir; kafede alan bugünkü gibi
    */
   subesizKalamaz?: true;
+  /** Mağazanın tipi ve ülkesi (rol açıklaması onun sözüyle yazılır; src/lib/rol-yetki-metin.ts). Kafede gelmez */
+  magaza?: SubeTipi;
   /** Silinenler'deki şube (docs/SUBE.md › Silme ve Silinenler): yalnız ona bağlı kalmış hesabın bugünkü değeri olarak görünür */
   silinen?: true;
 }
@@ -765,14 +767,15 @@ function RowActions({
 // ---------------------------------------------------------------- Ortak form parçaları
 
 /**
- * Verilebilen roller (src/lib/roles.ts › ASSIGNABLE_ROLES), okuyanın dilinde ve seçili şubenin sözüyle; muhasebeci 4 Aralık
- * 2026'da kaldırıldı, seçenek değil. Formun gönderdiği `value` rolün anahtarıdır
+ * Verilebilen roller (src/lib/roles.ts › ASSIGNABLE_ROLES), okuyanın dilinde; muhasebeci 4 Aralık 2026'da kaldırıldı,
+ * seçenek değil. Formun gönderdiği `value` rolün anahtarıdır. Açıklama kişinin formda seçilen şubesini (`branchId`) izler,
+ * seçicideki şubeyi değil: mağazada mağazanın işini, kafede ve şube seçilmemişken kafelerinkini anlatır
  */
-function useRolSecenekleri(): { value: AssignableRole; label: string; hint: string }[] {
+function useRolSecenekleri(branchId: string | null): { value: AssignableRole; label: string; hint: string }[] {
   const roller = useMetin(rolMetin);
   const dil = useDil();
-  const isYeri = useIsYeri();
-  return (["staff", "manager", "admin"] as const).map((rol) => ({ value: rol, label: roller[rol], hint: rolIpucu(rol, dil, isYeri) }));
+  const magaza = useContext(BranchesContext).find((b) => b.id === branchId)?.magaza;
+  return (["staff", "manager", "admin"] as const).map((rol) => ({ value: rol, label: roller[rol], hint: rolIpucu(rol, dil, magaza) }));
 }
 
 /** Büyük, dokunması kolay seçenek kartları (radyo grubu) */
@@ -938,13 +941,13 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
   const m = useMetin(kullanicilarMetin);
   const roller = useMetin(rolMetin);
   const okuyanin = useDil();
-  const rolSecenekleri = useRolSecenekleri();
   const adimlar = useMemo(() => yeniAdimlar(m), [m]);
   const kit = useKitMetni();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AssignableRole>("staff");
   const [branchId, setBranchId] = useState("");
+  const rolSecenekleri = useRolSecenekleri(hasBranch(role) ? branchId : null);
   const [mode, setMode] = useState<Mode>("password");
   // Pencere açılınca hazır, okunur güçlü parola: yönetici olduğu gibi kullanabilir ya da değiştirebilir
   const [password, setPassword] = useState(() => generatePassword());
@@ -1219,15 +1222,15 @@ export function UserDialog({
   const m = useMetin(kullanicilarMetin);
   const onay = useMetin(erisimMetin).onay;
   const hata = useMetin(kullaniciHata);
-  const ASIL_EPOSTA_SABIT = useMetin(authMetin).hesap.asilEpostaSabit;
+  const giris = useMetin(authMetin);
   const dilNotu = useMetin(dilMetin);
   const kit = useKitMetni();
   const okuyanin = useDil();
-  const rolSecenekleri = useRolSecenekleri();
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [role, setRole] = useState<Role>(user.role);
   const [branchId, setBranchId] = useState(user.branchId ?? "");
+  const rolSecenekleri = useRolSecenekleri(hasBranch(role) ? branchId : null);
   const [active, setActive] = useState(user.active);
   const [dil, setDil] = useState<Dil | null>(user.dil ?? null);
   const [password, setPassword] = useState("");
@@ -1430,7 +1433,7 @@ export function UserDialog({
               setEmail(v);
               setErrors((x) => ({ ...x, email: undefined }));
             }}
-            emailLocked={self && user.anaAdmin ? ASIL_EPOSTA_SABIT : self}
+            emailLocked={self && user.anaAdmin ? giris.hesap.asilEpostaSabit : self}
           />
           <fieldset>
             <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{m.liste.rol}</legend>
@@ -1555,11 +1558,14 @@ function Mark({ on, label }: { on: boolean; label: string }) {
   );
 }
 
-/** `twoFactorRequired`: zorunluluk açık (yalnız ADMIN_2FA_REQUIRED=1 iken; yönetici ve müdürde; src/lib/admin-security.ts) */
-export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: boolean }) {
+/**
+ * `twoFactorRequired`: zorunluluk açık (yalnız ADMIN_2FA_REQUIRED=1 iken; yönetici ve müdürde; src/lib/admin-security.ts).
+ * `sube`: seçili şubenin tipi; mağazada tablo onun açık ekranlarını anlatır, "Tümü"de null
+ */
+export function RolesCard({ twoFactorRequired = false, sube }: { twoFactorRequired?: boolean; sube?: SubeTipi | null }) {
   const m = useMetin(kullanicilarMetin);
   const roller = useMetin(rolMetin);
-  const satirlar = yetkiSatirlari(useDil(), useIsYeri());
+  const satirlar = yetkiSatirlari(useDil(), sube);
   return (
     <Card>
       <CardHeader

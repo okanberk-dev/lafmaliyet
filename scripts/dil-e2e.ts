@@ -279,7 +279,12 @@ async function main() {
       await l.waitForSelector("#nu-branch", { timeout: 10_000 });
       await bak(l, dil, `${dil} ekle rol`, "dialog[open]");
       // Mağazası olan sınırlı yöneticide şube zorunlu: seçilmeden sonraki adım açılmaz
+      // Rol açıklaması seçilen şubeyi izler: seçilmeden kafelerin, mağaza seçilince mağazanın işi
+      const personelAciklamasi = () => l.evaluate<string>("document.querySelector(\"input[name='nu-role'][value='staff']\").closest('label').innerText");
+      const subesiz = await personelAciklamasi();
       await l.selectOption("#nu-branch", MAGAZA);
+      const magazada = await personelAciklamasi();
+      denetle((dil === "en" ? /waste and comps/ : /zayi ve ikram/).test(subesiz) && (dil === "en" ? /goods receipts/ : /mal kabul/).test(magazada), `${dil}: rol açıklaması seçilen şubeyle değişti`);
       await l.click("dialog[open] button[value='next']");
       await l.waitForSelector("input[name='nu-mode']", { timeout: 10_000, state: "attached" });
       await l.click(`dialog[open] label:has-text('${dil === "en" ? "Send an invitation link" : "Davet bağlantısı gönder"}')`);

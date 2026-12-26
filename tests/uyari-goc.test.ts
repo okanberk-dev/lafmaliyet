@@ -10,6 +10,8 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+
+import { ASIL_EPOSTA_SABIT } from "../src/lib/asil-yonetici";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = process.cwd();
@@ -264,6 +266,18 @@ const DEV_WORD = /\bVercel\b|\bopenssl\b|\bdocs\/[A-Z]|(?<!process\.env\.)\b[A-Z
 /** Kurulumun evi olan yönetici ekranları: tam talimat orada durur */
 const SETUP_HOMES = [/^src\/app\/panel\/ayarlar\//, /^src\/app\/panel\/parasut\//, /^src\/app\/panel\/yardim\/page\.tsx$/];
 
+/**
+ * Geliştirici sözcüğü bilerek ekranda duran cümle, dosyaları ve nedeni. Tarama yalnız bu cümleyi atlar; cümle dosyada artık
+ * yazmıyorsa istisna da kalkar
+ */
+const BILEREK_EKRANDA = [
+  {
+    cumle: ASIL_EPOSTA_SABIT,
+    dosyalar: ["src/app/panel/hesap/page.tsx", "src/app/panel/kullanicilar/users-client.tsx"],
+    neden: "asıl yönetici kendi adresini yalnız bu yolla değiştirebilir; cümleyi ondan başkası görmez",
+  },
+];
+
 /** Konumdaki sözcük bir `tech={…}` ifadesinin içinde mi: son `tech={`'ten konuma kadar açık süslü parantez sayısı > 0 */
 function insideTech(src: string, index: number): boolean {
   const start = src.lastIndexOf("tech={", index);
@@ -291,7 +305,11 @@ test("ekran gövdesinde geliştirici sözcüğü yok: anahtar adı, Vercel, open
     const raw = read(f);
     // İçe aktarma satırları ve "// tech-metni" işaretli satırlar (değişkene alınıp yalnız tech'te kullanılan metin) atlanır
     const lines = raw.split("\n").map((l) => (/^\s*import\b/.test(l) || /\/\/ tech-metni\s*$/.test(l) ? " ".repeat(l.length) : l));
-    const src = stripComments(lines.join("\n"));
+    let src = stripComments(lines.join("\n"));
+    for (const { cumle } of BILEREK_EKRANDA.filter((x) => x.dosyalar.includes(f))) {
+      if (!src.includes(cumle)) bad.push(`${f}: bilerek ekranda duran cümle burada yok, istisnayı kaldırın`);
+      src = src.replaceAll(cumle, " ".repeat(cumle.length));
+    }
     for (const m of src.matchAll(DEV_WORD)) {
       if (insideTech(src, m.index) || insideTechString(src, m.index)) continue;
       bad.push(`${f}:${lineOf(src, m.index)}: ${m[0]}`);

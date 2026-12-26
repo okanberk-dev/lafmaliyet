@@ -456,7 +456,7 @@ test("yetki tablosu (Kullanıcılar & roller) ekran ve yetenek kuralıyla aynı;
   assert.deepEqual([...ROLE_ORDER], ["admin", "manager", "staff"]);
   assert.deepEqual(Object.keys(ROLES).sort(), [...ROLE_ORDER, "accountant"].sort());
   const users = read("src/app/panel/kullanicilar/users-client.tsx");
-  assert.match(users, /\(\["staff", "manager", "admin"\] as const\)\.map\(\(rol\) => \(\{ value: rol, label: roller\[rol\], hint: rolIpucu\(rol, dil, isYeri\) \}\)\)/);
+  assert.match(users, /\(\["staff", "manager", "admin"\] as const\)\.map\(\(rol\) => \(\{ value: rol, label: roller\[rol\], hint: rolIpucu\(rol, dil, magaza\) \}\)\)/);
   assert.equal(rolIpucu("manager"), ROLE_HINTS.manager);
   assert.doesNotMatch(users, /value: "accountant"/, "muhasebeci seçeneği yok");
   // Müdürde şube zorunlu: form ve sunucu

@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { PageHeader } from "@/components/panel/page-header";
-import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { PageSkeleton, Skeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { adminTwoFactorRequired } from "@/lib/admin-security";
@@ -13,6 +12,7 @@ import { isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { silinenAdi, silinmis, tillBranches, tumuMu } from "@/lib/branches";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { subesizKalamaz } from "@/lib/perakende/magaza-yetkileri";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { hesapKapsami, KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { yoneticiMetin } from "@/lib/yonetici-metin";
 import { KONSOL_YONETICILER_YOLU, panelden } from "@/lib/yonetim-host";
@@ -24,6 +24,7 @@ import { listBranches } from "@/server/branches";
 import { loadUserRows } from "@/server/data/users";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili, sayfaBasligi } from "@/server/dil";
+import { kisininKapsamTipi } from "@/server/ekran-tipi";
 import { isEmailConfigured } from "@/server/notify/resend";
 
 import { kullanicilarMetin } from "./kullanicilar-metin";
@@ -56,9 +57,7 @@ async function DilliSayfa() {
           </Yukleniyor>
         }
       >
-        <SayfaIsYeri>
-          <UsersContent />
-        </SayfaIsYeri>
+        <UsersContent />
       </Suspense>
     </>
   );
@@ -99,7 +98,14 @@ async function UsersContent() {
     .filter((b) => b.kind === "fiziksel" && (b.active || branchIds.has(b.id)))
     // Silinenler'deki şube yalnız ona bağlı kalmış hesabın seçili değeri olarak, adıyla belli (`silinen`: öbür hesapların
     // seçicisinde yok; yeni bağlama için seçenek değildir)
-    .map((b) => ({ id: b.id, name: silinenAdi(b, dil), ...(silinmis(b) ? { silinen: true as const } : {}), ...(subesizKalamaz(b) ? { subesizKalamaz: true as const } : {}) }));
+    // Mağazanın tipi rol açıklaması için gider (kişinin şubesi formda değişince açıklama da değişir)
+    .map((b) => ({
+      id: b.id,
+      name: silinenAdi(b, dil),
+      ...(silinmis(b) ? { silinen: true as const } : {}),
+      ...(subesizKalamaz(b) ? { subesizKalamaz: true as const } : {}),
+      ...(isTuruOf(b.businessType) === "kafe" ? {} : { magaza: { businessType: b.businessType, sector: b.sector, country: b.country } }),
+    }));
   // Kasası hesabın dilini henüz uygulamayan personel: dil alanının altına yazılır (okunamazsa yazılmaz)
   const eskiKasa = await eskiKasaliHesaplar(rows.map((u) => u.id)).catch(() => new Set<number>());
   const live = new Map(links.map((l) => [l.userId, { kind: l.kind, until: tarihSaat(l.until) }]));
@@ -174,7 +180,7 @@ async function UsersContent() {
           kapsam: hesapKapsami({ role: u.role, branchScoped: u.branchScoped, asil: isAnaAdminEmail(u.email) }, u.subeKimlikleri, all),
         }))}
       />
-      <RolesCard twoFactorRequired={twoFactor} />
+      <RolesCard twoFactorRequired={twoFactor} sube={kisininKapsamTipi(scope, all)} />
     </div>
   );
 }

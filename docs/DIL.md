@@ -260,10 +260,14 @@ sayfada `sayfaIsYeri` (`src/server/ekran-tipi.ts`).
   Türkçe kitap, asistanın ve Claude bağlantısının cevapları eski metniyle kalır.
 - Mağazada kapalı ekranın başlığı kartındaki addır, kartın dilinde; sayfanın kendi açıklaması ve düğmeleri çizilmez (`KapaliEkran`,
   `EkranBasligi`; `src/components/panel/tip-kapisi.tsx`). Ekranın adı `ekranAdi`'nden gelir.
-- Kullanıcılar'ın Roller kartı ve rol açıklamaları mağaza seçiliyken mağazanın işini anlatır (`src/lib/rol-yetki-metin.ts`): kafenin
-  ekranlarının satırları düşer, sayım ve mal kabul, stok onayı, ürünler satırları gelir. Kafede ve "Tümü"de (`karma` da) tablo
+- Kullanıcılar'ın Roller kartı mağaza seçiliyken o mağazanın açabildiği ekranları anlatır (`src/lib/rol-yetki-metin.ts`). Hangi ekranın
+  açık olduğu menünün kuralından okunur (`screenFeatureOn`: şubenin tipi, ülkesi ve para birimi), ayrı bir liste yoktur: hiçbir ekranı
+  açık olmayan satır düşer, birkaç ekranı anlatan satır (`parca`) yalnız açık olanları anar. Yurt dışındaki mağazanın tablosunda bu yüzden
+  Ödemeler, Vergi, Paraşüt ve İşçilik / ciro yoktur. Sayım ve mal kabul, stok onayı, ürünler satırları mağazanındır. Kafede ve "Tümü"de tablo
   `ROLE_PERMISSIONS`'ın kendisidir, harfi harfine; "Tümü" bütün şubelerin işini anlatır. Tablo yetki vermez: mağaza satırının hücresi
   `can`'dan, ortak satırınki `ROLE_PERMISSIONS`'tan gelir (`tests/dil-kullanici-sube.test.ts`).
+- Kullanıcı ekle ve düzenle pencerelerindeki rol açıklaması seçili şubeyi değil, kişinin formda seçilen şubesini izler ve seçim değişince
+  değişir: mağazada mağazanın işini, kafede ve şube seçilmemişken kafelerinkini anlatır.
 - Yeni sayfa `tests/magaza-sozu-db.test.ts`'in listesine eklenir: mağaza seçiliyken iki dilde çizilir, yer tutucu ve açıklama balonları dahil
   kafe sözü aranır.
 

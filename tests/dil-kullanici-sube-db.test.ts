@@ -12,12 +12,11 @@ import { eq, inArray, notInArray } from "drizzle-orm";
 import { createElement } from "react";
 
 import { adminTwoFactorRequired } from "../src/lib/admin-security";
-import { IsYeriSaglayici } from "../src/components/panel/is-yeri";
-import type { IsYeri } from "../src/lib/branch-features";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import type { SubeTipi } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 
 import { magazaKusurlari, okunanSozler } from "./helpers/kafe-sozu";
@@ -80,14 +79,14 @@ describe("Kullanıcılar okuyanın dilinde", { skip: !URL_ && "DIL_KULLANICI_TES
     const izler: Record<string, unknown> = {};
     // Mağaza seçiliyken yalnız Roller kartı mağazanın sözüyle (docs/DIL.md › Mağazanın sözü): kart kafeninkiyle
     // değiştirilince sayfanın kalanı bayt bayt aynı
-    const kart = async (isYeri: IsYeri) => {
+    const kart = async (tip: SubeTipi | null) => {
       const { RolesCard } = await import("../src/app/panel/kullanicilar/users-client");
-      return sade(await ciz(createElement(IsYeriSaglayici, { deger: isYeri }, createElement(RolesCard, { twoFactorRequired: adminTwoFactorRequired() }))));
+      return sade(await ciz(createElement(RolesCard, { twoFactorRequired: adminTwoFactorRequired(), sube: tip })));
     };
     for (const [ad, kim, sube] of DURUMLAR) {
       let html = sade(await sayfa(kisi[kim], "tr", sube));
       if (sube === KENYA.id) {
-        const [magaza, kafe] = [await kart("magaza"), await kart("kafe")];
+        const [magaza, kafe] = [await kart({ businessType: KENYA.businessType, country: KENYA.country }), await kart(null)];
         assert.equal(html.split(magaza).length, 2, `${ad}: mağazanın Roller kartı`);
         html = html.replace(magaza, () => kafe);
       }

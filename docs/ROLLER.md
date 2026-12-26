@@ -444,7 +444,7 @@ yanındaki eylem dosyaları dahil) kendiliğinden süpürür; genel girdisi şem
 **Kullanıcılar & roller**'de rol seçicisi dört rol (açıklamaları `ROLE_HINTS`; "Yönetici" seçeneği kapalı, yönetici
 hesapları Yönetim konsolunda: [Yönetici hesapları](#yönetici-hesapları)); yetki tablosu dört sütun
 (`ROLE_PERMISSIONS`, testle ekran ve yetenek kuralıyla aynı; İngilizcesi ve mağaza seçiliykenki satırları
-`src/lib/rol-yetki-metin.ts`, [DIL.md](DIL.md) › Mağazanın sözü). Müdür seçilince **Şube** zorunlu ("Müdürün şubesini
+`src/lib/rol-yetki-metin.ts`, [DIL.md](DIL.md) › Mağazanın sözü). Rol açıklaması formda seçilen şubeye göre yazılır. Müdür seçilince **Şube** zorunlu ("Müdürün şubesini
 seçin: müdür yalnız kendi şubesini yönetir"); yönetici şubeye bağlanmaz. Davet (Kullanıcı ekle › davet
 bağlantısı) aynı formdan, aynı kurallarla (`src/server/actions/settings.ts` › `createUser`). Rol değişince kişinin açık
 oturumları kapanır (oturum sürümü).

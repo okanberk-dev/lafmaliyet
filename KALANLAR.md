@@ -92,8 +92,8 @@ Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yal
 
 **PR'da: Kullanıcılar okuyanın dilinde (dal `dil-kullanici-sube`, #641, 0.170.0, göç yok).** Liste, ekleme ve düzenleme pencereleri, "Giriş
 bilgileri", parola onayı, Roller kartı ve kullanıcı eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır, işlem geçmişi ve kişiye giden
-e-posta aynı. Karar: mağaza seçiliyken Roller kartı mağazanın işini anlatır, kafede ve "Tümü"de tablo eskisi
-([docs/DIL.md](docs/DIL.md) › Mağazanın sözü). Kalanlar:
+e-posta aynı. Karar: mağaza seçiliyken Roller kartı o mağazanın açık ekranlarını anlatır, kafede ve "Tümü"de tablo eskisi; ekleme
+ve düzenlemede rol açıklaması kişinin formda seçilen şubesini izler ([docs/DIL.md](docs/DIL.md) › Mağazanın sözü). Kalanlar:
 
 1. Sonraki PR: Şubeler, bir şubenin ayarları, özellik ve ayar adları (`src/lib/branch-features.ts`, `src/lib/branch-settings/`) ve şube
    eylemlerinin iletileri (`branches.ts`, `branch-settings.ts`). Yüklenirken görünen başlıkları da o PR'da

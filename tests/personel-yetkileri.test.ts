@@ -55,9 +55,9 @@ test("yetki tablosu: personelin her ekranı personele açık bir satırda; satı
 test("rol seçicinin açıklaması ve tablo tek kaynaktan; eski 'yalnız sayım ve reçete' metni kalmadı", () => {
   const users = read("src/app/panel/kullanicilar/users-client.tsx");
   // Seçici ve tablo src/lib/rol-yetki-metin.ts'ten; onun Türkçesi roles.ts'in sabitleridir
-  assert.match(users, /\(\["staff", "manager", "admin"\] as const\)\.map\(\(rol\) => \(\{ value: rol, label: roller\[rol\], hint: rolIpucu\(rol, dil, isYeri\) \}\)\)/);
+  assert.match(users, /\(\["staff", "manager", "admin"\] as const\)\.map\(\(rol\) => \(\{ value: rol, label: roller\[rol\], hint: rolIpucu\(rol, dil, magaza\) \}\)\)/);
   assert.equal(rolIpucu("staff"), STAFF_ROLE_HINT);
-  assert.match(users, /const satirlar = yetkiSatirlari\(useDil\(\), useIsYeri\(\)\);/);
+  assert.match(users, /const satirlar = yetkiSatirlari\(useDil\(\), sube\);/);
   assert.match(users, /\{satirlar\.map\(\(p\) => \(/);
   assert.deepEqual(yetkiSatirlari().map((p) => p.label), ROLE_PERMISSIONS.map((p) => p.label));
   assert.doesNotMatch(users, /const PERMISSIONS:/);

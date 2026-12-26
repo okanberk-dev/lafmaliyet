@@ -1,25 +1,42 @@
 /**
  * Kullanıcılar ekranının rol açıklamaları ve yetki tablosu, okuyanın dilinde. Türkçesi src/lib/roles.ts'in sabitleridir
- * (`ROLE_HINTS`, `ROLE_PERMISSIONS`). Mağaza seçiliyken satırlar mağazanın işini anlatır, kafenin sözü geçmez (docs/DIL.md ›
- * Mağazanın sözü); kafede ve iki işin birlikte göründüğü Tümü'nde tablo kafenin tablosudur. Yetkinin kendisi burada
- * yazılmaz: mağaza satırının hücreleri `can`'dan türer
+ * (`ROLE_HINTS`, `ROLE_PERMISSIONS`). Mağazada (`sube`) tablo o şubenin açabildiği ekranları anlatır, kafenin sözü geçmez
+ * (docs/DIL.md › Mağazanın sözü); kafede ve şube seçili değilken tablo kafenin tablosudur. Hangi ekranın açık olduğu burada
+ * yazılmaz, menünün kuralından okunur. Yetkinin kendisi de burada yazılmaz: mağaza satırının hücreleri `can`'dan türer
  */
 
-import type { IsYeri } from "./branch-features";
+import { screenFeatureOn } from "@/components/panel/nav";
+
+import { turkiyeCihaziOf } from "./branch-settings/groups";
 import type { Dil } from "./dil";
 import { katalog } from "./dil/katalog";
 import { ASSIGNABLE_ROLES, can, ROLE_HINTS, ROLE_PERMISSIONS, type AssignableRole, type Capability, type YetkiId } from "./roles";
+import { isTuruOf, paraBirimiOf, type SubeTipi } from "./sube-tipi";
 
-/** Mağazanın kendi satırları: kafede karşılığı olmayan işler ve yetenekleri */
-const MAGAZA_YETENEGI = { stok: "stok.say", stokOnayi: "stok.onay", urunler: "katalog.yonet" } as const satisfies Record<string, Capability>;
-type MagazaYetkiId = keyof typeof MAGAZA_YETENEGI;
+/** Mağazanın kendi satırları: kafede karşılığı olmayan işler, yetenekleri ve tabloda hangi satırdan sonra geldikleri */
+const MAGAZA_SATIRI = {
+  stok: { yetenek: "stok.say", sonra: "vardiya" },
+  stokOnayi: { yetenek: "stok.onay", sonra: "onaylar" },
+  urunler: { yetenek: "katalog.yonet", sonra: "onaylar" },
+} as const satisfies Record<string, { yetenek: Capability; sonra: YetkiId }>;
+type MagazaYetkiId = keyof typeof MAGAZA_SATIRI;
 
-/** Mağazanın tablosu, sırasıyla. Kafenin ekranları (Siparişler, Karaoke, Zayi, Reçete defteri, Stok sayımı, hammaddeler) yok */
-export const MAGAZA_SATIRLARI: readonly (YetkiId | MagazaYetkiId)[] = [
-  "bugun", "kasa", "kontrol", "vardiya", "stok", "hatirlaticilarim", "hesap", "yardim",
-  "kasaRakamlari", "kasaDuzeltme", "onaylar", "stokOnayi", "urunler", "vardiyaYazma", "teslimDefteri", "subeninGunu",
-  "giderler", "butunSubeler", "raporlar", "urunMaliyeti", "satislar", "maaslar", "odemeler", "vergi", "listeDuzenleme", "sistem",
-];
+/** Tek ekranı anlatan satırların ekranı. Personel satırlarınınki `ROLE_PERMISSIONS` › `paths`, parçalı satırlarınki `parca`nın anahtarları */
+const SATIR_EKRANI: Partial<Record<YetkiId | MagazaYetkiId, string>> = {
+  stok: "/panel/magaza/sayim",
+  kasaRakamlari: "/panel/kasa",
+  kasaDuzeltme: "/panel/kasa",
+  onaylar: "/panel/onaylar",
+  stokOnayi: "/panel/magaza/stok",
+  urunler: "/panel/magaza/urunler",
+  vardiyaYazma: "/panel/vardiya",
+  teslimDefteri: "/panel/kasa/teslim",
+  receteOnayi: "/panel/receteler",
+  hammaddeFiyatlari: "/panel/hammaddeler",
+  odemeler: "/panel/hatirlaticilar",
+  vergi: "/panel/vergi",
+  listeDuzenleme: "/panel/kontrol/duzenle",
+};
 
 export const rolYetkiMetin = katalog("rol yetkileri", {
   tr: {
@@ -30,6 +47,9 @@ export const rolYetkiMetin = katalog("rol yetkileri", {
       staff:
         "Bugün, kasa raporu, açılış / kapanış listeleri ve son 7 günü, sayım, mal kabul, stok çıkışı ve depo transferi, ürün bulma, vardiya planı, yardım; önemli düzeltmeler ve sayımlar yöneticinin ya da müdürün onayıyla; maliyet, maaş ve kâr görmez",
     },
+    /** İşçilik / ciro'su ve Paraşüt'ü olmayan (yurt dışındaki) mağazanın müdürü */
+    ipucuMudurYurtDisi:
+      "Şubesinin günlük işletmesi: personelin her ekranı, kasa raporlarının rakamları ve onaysız düzeltme, personelin isteklerini onaylama, vardiya yazma, teslim defteri ve şubesinin günü; şubesine kilitli (şube zorunlu); maaş, ayarlar ve kullanıcılar yok",
     satir: Object.fromEntries(ROLE_PERMISSIONS.map((p) => [p.id, p.label])) as Record<YetkiId, string>,
     satirMagaza: {
       bugun: "Bugün: günün işleri (kasa raporu, açılış ve kapanış listeleri, süren sayım ve mal kabul)",
@@ -39,9 +59,53 @@ export const rolYetkiMetin = katalog("rol yetkileri", {
       kasaDuzeltme: "Kasa raporunu onaysız düzeltme ve silme, kilitli ya da eski güne yazma, mağazanın kapalı olduğu günü işaretleme ve ileri tarihli kapalı günler (müdür şubesinin)",
       stokOnayi: "Sayımı ve stok çıkışını onaylama, stok özeti ve depolar (müdür şubesinin)",
       urunler: "Ürünler, satış fiyatları, etiketler ve ürünleri içe aktarma (müdür şubesinin; alış maliyetini görmez)",
-      urunMaliyeti: "Ürünün alış maliyeti, stoğun para değeri ve kârlılık",
       listeDuzenleme: "Kontrol listelerini düzenleme, 7 günden eski geçmiş",
     },
+    /** Yazarkasası ve fiş fotoğrafı beklenmeyen (yurt dışındaki) mağazanın kasa satırları */
+    satirCihazsiz: {
+      kasa:
+        "Gün sonu kasa raporu; kasadan çıkanlar; ertesi gün kasa düzeltmesi, kilitli ve eski güne ekleme, 14 güne kadar geç rapor, silme isteği, dünü “mağaza kapalıydı” diye bildirme (yönetici onaylar)",
+      kasaRakamlari: "Kasa raporlarının rakamları ve geçmişi: fark, devir, beklenen nakit (müdür şubesinin)",
+    },
+    /** Birkaç ekranı anlatan satırlar, ekran ekran: mağazada yalnız açık ekranların sözü yan yana yazılır */
+    parca: {
+      subeninGunu: {
+        "/panel/kasa": "şubenin günü (ciro, kasa farkı, geçen hafta; müdür yalnız şubesinin; bugün Kasa raporu'nda)",
+        "/panel/raporlar/iscilik": "İşçilik / ciro (müdür yalnız şubesinin; kişi başı ücret yok)",
+      },
+      giderler: {
+        "/panel/faturalar": "faturalar",
+        "/panel/gelir-gider": "gelir-gider",
+        "/panel/harcamalar": "aylık harcamalar",
+        "/panel/ayarlar": "muhasebe paketinin indirmesi",
+      },
+      raporlar: {
+        "/panel": "genel bakış",
+        "/panel/raporlar": "şube karşılaştırma",
+        "/panel/raporlar/kacak": "kaçak raporu",
+        "/panel/raporlar/kayip": "kayıp önleme raporu",
+      },
+      urunMaliyeti: {
+        "/panel/magaza/urunler": "ürünün alış maliyeti",
+        "/panel/magaza/stok": "stoğun para değeri",
+        "/panel/urunler": "kârlılık",
+      },
+      satislar: { "/panel/satislar": "satışlar", "/panel/komisyonlar": "komisyon", "/panel/analiz": "analiz" },
+      maaslar: {
+        "/panel/personel": "maaşlar, kişisel ücretler",
+        "/panel/personel/avans": "avanslar",
+        "/panel/personel/belgeler": "personel belgeleri",
+        "/panel/giderler": "sabit giderleri düzenleme",
+      },
+      sistem: {
+        "/panel/parasut": "Paraşüt",
+        "/panel/ayarlar": "ayarlar, yedek, tam dışa aktarım",
+        "/panel/subeler": "şube ayarları",
+        "/panel/kullanicilar": "kullanıcı yönetimi",
+        "/panel/hesap": "Claude bağlantısı",
+      },
+    },
+    ve: " ve ",
   },
   en: {
     ipucu: {
@@ -58,6 +122,8 @@ export const rolYetkiMetin = katalog("rol yetkileri", {
       staff:
         "Today, the cash report, opening / closing checklists and their last 7 days, stock counts, goods receipts, stock removals and stock transfers, finding a product, the shift plan, help; important corrections and stock counts need an admin’s or manager’s approval; doesn’t see costs, pay or profit",
     },
+    ipucuMudurYurtDisi:
+      "The day-to-day running of their branch: every staff screen, the figures in cash reports and corrections without approval, approving staff requests, writing the shift plan, the handover log and their branch’s day; locked to their branch (a branch is required); doesn’t see pay, settings or users",
     satir: {
       bugun: "Today: the day’s jobs (cash report, opening and closing checklists, waste, month-end stock count)",
       siparisler: "Orders: the stage of app orders (Preparing, Ready, Delivered), marking a table call as Seen, marking a product as sold out; refunds and cancellations are in the website’s panel",
@@ -102,26 +168,116 @@ export const rolYetkiMetin = katalog("rol yetkileri", {
         "Correcting and deleting a cash report without approval, writing to a locked or old day, marking a day the store was closed and closed days ahead (a manager: their own branch)",
       stokOnayi: "Approving stock counts and removals, stock summary and warehouses (a manager: their own branch)",
       urunler: "Products, sale prices, labels and importing products (a manager: their own branch; doesn’t see the purchase cost)",
-      urunMaliyeti: "Purchase cost of a product, the money value of stock and profitability",
       listeDuzenleme: "Editing checklists, history older than 7 days",
     },
+    satirCihazsiz: {
+      kasa:
+        "End-of-day cash report; cash-outs; correcting the till the next day, adding to a locked or old day, a late report up to 14 days back, asking to delete a report, reporting that “the store was closed” yesterday (an admin approves)",
+      kasaRakamlari: "The figures and history of cash reports: difference, carry-over, expected cash (a manager: their own branch)",
+    },
+    parca: {
+      subeninGunu: {
+        "/panel/kasa": "the branch’s day (revenue, till difference, last week; a manager: only their own branch; today is in the Cash report)",
+        "/panel/raporlar/iscilik": "Labour / revenue (a manager: only their own branch; no pay per person)",
+      },
+      giderler: {
+        "/panel/faturalar": "invoices",
+        "/panel/gelir-gider": "income & expenses",
+        "/panel/harcamalar": "monthly spending",
+        "/panel/ayarlar": "downloading the accounting package",
+      },
+      raporlar: {
+        "/panel": "overview",
+        "/panel/raporlar": "branch comparison",
+        "/panel/raporlar/kacak": "leakage report",
+        "/panel/raporlar/kayip": "loss prevention report",
+      },
+      urunMaliyeti: {
+        "/panel/magaza/urunler": "purchase cost of a product",
+        "/panel/magaza/stok": "the money value of stock",
+        "/panel/urunler": "profitability",
+      },
+      satislar: { "/panel/satislar": "sales", "/panel/komisyonlar": "commission", "/panel/analiz": "analysis" },
+      maaslar: {
+        "/panel/personel": "payroll, individual pay",
+        "/panel/personel/avans": "advances",
+        "/panel/personel/belgeler": "staff documents",
+        "/panel/giderler": "editing fixed expenses",
+      },
+      sistem: {
+        "/panel/parasut": "Paraşüt",
+        "/panel/ayarlar": "settings, backup, full export",
+        "/panel/subeler": "branch settings",
+        "/panel/kullanicilar": "user management",
+        "/panel/hesap": "Claude connection",
+      },
+    },
+    ve: " and ",
   },
 });
 
-/** Rol seçicinin ve rol kartlarının açıklaması */
-export const rolIpucu = (rol: AssignableRole, dil: Dil = "tr", isYeri: IsYeri = "kafe"): string => rolYetkiMetin(dil)[isYeri === "magaza" ? "ipucuMagaza" : "ipucu"][rol];
+const PARCA: Readonly<Record<string, Readonly<Record<string, string>>>> = rolYetkiMetin.tr.parca;
+
+/** Satırın anlattığı ekranlar; "Bütün şubeler" ekran değil kapsamdır, listesi boş */
+export function satirinEkranlari(id: string): readonly string[] {
+  if (PARCA[id]) return Object.keys(PARCA[id]);
+  const tek = SATIR_EKRANI[id as YetkiId];
+  return tek ? [tek] : (ROLE_PERMISSIONS.find((p) => p.id === id)?.paths ?? []);
+}
+
+/**
+ * Ekran mağazada açık mı: menünün kuralı (`screenFeatureOn`: şubenin tipi, ülkesi ve ülkesinin para birimi). Mağazanın
+ * özellikleri açık sayılır: tablo rolü anlatır, şubenin özellik ayarını değil
+ */
+const magazadaAcik = (yol: string, sube: SubeTipi) => screenFeatureOn(yol, ["stok", "icdepo"], sube, paraBirimiOf(sube.country));
+
+/** Mağazanın tipi; kafede ve şube seçili değilken null: metin kafenin metnidir */
+const magazaTipi = (sube: SubeTipi | null | undefined): SubeTipi | null => (sube && isTuruOf(sube.businessType) !== "kafe" ? sube : null);
+
+/** Rol seçicinin açıklaması: `sube` kişinin şubesi (formda seçilen), seçici çubuğunun şubesi değil */
+export function rolIpucu(rol: AssignableRole, dil: Dil = "tr", sube?: SubeTipi | null): string {
+  const m = rolYetkiMetin(dil);
+  const magaza = magazaTipi(sube);
+  if (!magaza) return m.ipucu[rol];
+  if (rol === "manager" && !["/panel/raporlar/iscilik", "/panel/parasut"].every((yol) => magazadaAcik(yol, magaza))) return m.ipucuMudurYurtDisi;
+  return m.ipucuMagaza[rol];
+}
 
 export type YetkiSatiriMetni = { id: string; label: string } & Record<AssignableRole, boolean>;
 
-/** Yetki tablosunun satırları: kafede ve Tümü'nde `ROLE_PERMISSIONS`, mağazada `MAGAZA_SATIRLARI` */
-export function yetkiSatirlari(dil: Dil = "tr", isYeri: IsYeri = "kafe"): YetkiSatiriMetni[] {
+/**
+ * Yetki tablosunun satırları: kafede ve şube seçili değilken `ROLE_PERMISSIONS`. Mağazada (`sube` seçili şubenin tipi)
+ * satırlar aynı sırayla, kendi satırları araya girerek; hiçbir ekranı açık olmayan satır yok, birkaç ekranı anlatan satır
+ * yalnız açık olanları anar
+ */
+export function yetkiSatirlari(dil: Dil = "tr", sube?: SubeTipi | null): YetkiSatiriMetni[] {
   const m = rolYetkiMetin(dil);
-  const kafe = ROLE_PERMISSIONS.map(({ id, admin, manager, staff }) => ({ id: id as string, label: m.satir[id], admin, manager, staff }));
-  if (isYeri !== "magaza") return kafe;
-  const magaza: Partial<Record<string, string>> = m.satirMagaza;
-  return MAGAZA_SATIRLARI.map((id) => {
-    const yetenek = (MAGAZA_YETENEGI as Partial<Record<string, Capability>>)[id];
-    const hucre = yetenek ? (Object.fromEntries(ASSIGNABLE_ROLES.map((r) => [r, can(r, yetenek)])) as Record<AssignableRole, boolean>) : kafe.find((k) => k.id === id)!;
-    return { ...hucre, id, label: magaza[id] ?? m.satir[id as YetkiId] };
-  });
+  const kafe = ROLE_PERMISSIONS.map(({ id, admin, manager, staff }) => ({ id, label: m.satir[id], admin, manager, staff }));
+  const magaza = magazaTipi(sube);
+  if (!magaza) return kafe;
+
+  const kendi = Object.entries(MAGAZA_SATIRI).map(([id, { yetenek, sonra }]) => ({
+    id,
+    sonra,
+    label: m.satirMagaza[id as MagazaYetkiId],
+    ...(Object.fromEntries(ASSIGNABLE_ROLES.map((r) => [r, can(r, yetenek)])) as Record<AssignableRole, boolean>),
+  }));
+  const parcalar: Readonly<Record<string, Readonly<Record<string, string>>>> = m.parca;
+  const sozler: Readonly<Record<string, string>> = { ...m.satirMagaza, ...(turkiyeCihaziOf(magaza.country) ? {} : m.satirCihazsiz) };
+  return kafe
+    .flatMap((k): YetkiSatiriMetni[] => [k, ...kendi.filter((x) => x.sonra === k.id).map(({ id, label, admin, manager, staff }) => ({ id, label, admin, manager, staff }))])
+    .flatMap((satir) => {
+      const ekranlar = satirinEkranlari(satir.id);
+      const acik = ekranlar.filter((yol) => magazadaAcik(yol, magaza));
+      if (ekranlar.length && !acik.length) return [];
+      const parca = parcalar[satir.id];
+      return [{ ...satir, label: parca ? yanYana(acik.map((yol) => parca[yol]), m.ve, dil) : (sozler[satir.id] ?? satir.label) }];
+    });
+}
+
+/** "a, b ve c", cümle başı büyük */
+function yanYana(sozler: readonly string[], ve: string, dil: Dil): string {
+  const son = sozler.length - 1;
+  const cumle = son > 0 ? sozler.slice(0, son).join(", ") + ve + sozler[son] : sozler[0];
+  return cumle.charAt(0).toLocaleUpperCase(dil === "tr" ? "tr-TR" : "en-GB") + cumle.slice(1);
 }

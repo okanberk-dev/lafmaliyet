@@ -319,7 +319,7 @@ test("ekranlar (K-C): ladmin'de asıl yönetici işleri salt okunur, yerinde tek
   const usersPage = read("src/app/panel/kullanicilar/page.tsx");
   assert.match(usersPage, /anaAdmin: isAnaAdminEmail\(u\.email\)/);
   assert.match(usersPage, /konsolUrl=\{isAnaAdmin\(me\) \? panelden\(KONSOL_YONETICILER_YOLU\) : null\}/, "konsol bağlantısı yalnız asıl yöneticiye");
-  assert.match(read("src/app/panel/hesap/page.tsx"), /emailLocked=\{isAnaAdminEmail\(user\.email\) \? ASIL_EPOSTA_SABIT : null\}/);
+  assert.match(read("src/app/panel/hesap/page.tsx"), /emailLocked=\{isAnaAdminEmail\(user\.email\) \? authMetin\(dil\)\.hesap\.asilEpostaSabit : null\}/);
 });
 
 test("yeni metinde uzun tire yok; Şube ekleme sayfa, uç değil; kasa açılışının üç ucu (P-B2)", () => {

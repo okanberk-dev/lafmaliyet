@@ -8,7 +8,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Paneli İngilizce gören yönetici Kullanıcılar & roller'i baştan sona İngilizce görür: liste, rozetler, ekleme ve düzenleme pencereleri, "Giriş bilgileri" ve davet bağlantısı, parola onayı, Roller kartı. Kaydederken çıkan uyarılar ve hatalar da onun dilinde.
 - Eklediğiniz ya da davet ettiğiniz kişiye giden mesaj ve e-posta eskisi gibi o kişinin dilinde yazılır; sizin dilinize bakmaz.
-- Mağaza seçiliyken Roller kartı ve rol açıklamaları mağazanın işini anlatır, Türkçede de İngilizcede de: sayım, mal kabul, stok onayı ve ürünler yazar, kafenin ekranları anılmaz. "Tümü"nde ve kafede tablo aynı.
+- Mağaza seçiliyken Roller kartı o mağazada açık olan ekranları anlatır, Türkçede de İngilizcede de: sayım, mal kabul, stok onayı ve ürünler yazar; kafenin ekranları ve o ülkede kullanılmayanlar (yurt dışındaki mağazada Paraşüt, Maaşlar, Vergi) anılmaz. "Tümü"nde ve kafede tablo aynı.
+- Kullanıcı eklerken ve düzenlerken rolün açıklaması kişi için seçtiğiniz şubeye göre yazılır: mağaza seçince mağazanın işini, kafe seçince ya da şube seçmeyince eskisi gibi kafelerinkini anlatır.
 - Kimin neyi görebildiği ve yapabildiği değişmez. Paneli Türkçe kullanan kafelerde ekran aynı kalır, işlem geçmişi Türkçe yazılmaya devam eder.
 - Şubeler ve şube ayarları bir sonraki güncellemede.
 

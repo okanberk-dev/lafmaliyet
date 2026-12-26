@@ -111,7 +111,6 @@ async function Account() {
   const dil = await istekDili();
   const m = hesapMetin(dil);
   const a = authMetin(dil).hesap;
-  const ASIL_EPOSTA_SABIT = a.asilEpostaSabit;
   const ALWAYS_COMPANY_WIDE = gorunumMetin(dil).herZaman;
   const g = gorunumMetin(dil);
   const sessionsNote = oturumNotuOf(dil);
@@ -183,7 +182,7 @@ async function Account() {
         </div>
         <CardHeader icon={<UserRound />} title={m.bilgi.baslik} description={m.bilgi.aciklama} />
         <CardContent>
-          <ProfileForm name={user.name} email={user.email} emailLocked={isAnaAdminEmail(user.email) ? ASIL_EPOSTA_SABIT : null} />
+          <ProfileForm name={user.name} email={user.email} emailLocked={isAnaAdminEmail(user.email) ? authMetin(dil).hesap.asilEpostaSabit : null} />
         </CardContent>
       </Card>
       {install ? (
