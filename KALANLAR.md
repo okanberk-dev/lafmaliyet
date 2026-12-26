@@ -1,13 +1,107 @@
-# Kalanlar (24 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (26 Aralık 2026; §1 10 Aralık sabahı)
 
-Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §0'ın başındaki "Güncel durum
-(24 Aralık 2026)"dan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
+Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse hemen aşağıdaki **"BURADAN DEVAM"** bölümünü oku ve
+oradan başla. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
 (§2). Tarihçe burada tutulmaz: git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir
 (çelişkide günlüğün en yeni satırı geçerli).
 
+## BURADAN DEVAM (26 Aralık 2026)
+
+**Yeni oturum: yalnız bu bölümü okuyup başla.** Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır.
+İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
+yazılımcı değildir: kısa ve sade Türkçe yazılır.
+
+### Son durum
+
+<!-- durum -->
+| Ne | Nerede |
+| --- | --- |
+| Yayındaki panel | 0.171.1 (göç 0158'e kadar) |
+| Yayındaki kasa | 0.125.0 |
+| Şubeler ve şube ayarlarının İngilizcesi | panel #643, dal `dil-sube-ayar`, 0.172.0 olacak; yazıldı, bağımsız inceleme bekliyor |
+| Satış aramasında ürünün son bilinen yeri | kasa #467, dal `kasa-raf-yeri`, 0.126.0 olacak; yazıldı, bağımsız inceleme bekliyor |
+| Depodaki ürünleri bölümlere hızlı ayırma | panel #645, dal `bolumlere-ayirma`, 0.173.0 olacak; yazılıyor |
+<!-- /durum -->
+
+Önce bu tabloyu gerçekle karşılaştır: `gh pr list` (iki depoda), `SURUM-NOTLARI.md` ve kasanın `CHANGELOG.md`'si. Açık PR varsa
+yeni iş açmadan önce onu bitir.
+
+### Sahibin geçerli sözleri
+
+- Biten ve bütün denetimleri yeşil olan iş tek tek ana dala gönderilir, her biri için ayrıca sorulmaz. Yarım iş ana dala gitmez.
+- Kararı ajan verir, önerilen yoldan gider. Yalnız canlı veri, ortam değişkeni, yayın ayarı, parola, silme ve güvenlik sahibindir.
+- Zorla gönderim ve dal silme yok. Commit'te ve PR metninde yapay zekâ izi olmaz; commit kimliği RiosenBeq'tir.
+- **Mağazanın sayım verisi asla silinmez.** Açık sayımı (6 numara) ajan sürdürmez, bitirmez, onaylamaz; canlı stok yalnız okunur.
+- Mağaza ekranında yeni her yazı iki dilde (Türkçe ve İngilizce) yazılır.
+- Gerçek yazıcı, barkod okuyucu, el terminali ya da Windows kasası isteyen şey denenmiş sayılmaz, "mağazada denenecek" yazılır.
+
+### Bir iş nasıl yapılır
+
+1. Tarifi oku: bu Mac'te `~/Downloads/asilpos-worktrees/plan/` (aşağıdaki tabloda dosyası yazar). Klasör yoksa tablodaki amaç
+   cümlesi ve koddan yola çık.
+2. `plan/kosu/notlar.json`'a kayıt ekle (son kayıtlar örnek), `bash plan/dilim-ac.sh <ad> ...` çalışma ağacını, dalı ve taslak
+   PR'ı açar; `node plan/is-kagidi.mjs <ad>` iş kâğıdını yazar. Ayrı bir çalışma ağacı ve ayrı bir yerel deneme veritabanı kullan.
+3. Önce düşen test, sonra kod. Bitince yazanı görmemiş ayrı bir inceleyici okur; bulgular düzeltilir.
+4. Sürüm, sürüm notu (sade Türkçe), bu dosya, gereken belgeler; panelde ayrıca `npx tsx scripts/asistan-bilgi.ts` ve
+   `npx tsx scripts/turkce-ascii.ts`.
+5. Birleştirme: panelde `bash plan/panel-birlestir.sh <PR> <SHA> <sürüm> "<başlık>"` (22:00–03:00 arası birleştirmez), kasada
+   `bash plan/kasa-birlestir.sh` (aynı sıra). İkisi de denetimleri ve yayını kendisi bekler. Kasanın ana dalına giren her commit
+   canlı kasalara güncelleme olarak gider.
+6. Mac küçük (8 GB): ağır komutlar `plan/agir.sh` ile sıraya girer, aynı anda en çok üç ajan. Çalışma günlüğü `plan/DEVIR.md`.
+
+### Kalan işler, sırasıyla
+
+Tarif sütunundaki kısaltmalar `plan/` klasöründeki dosyalardır: KALAN = `KALAN-ISLER-SPEC.md` (numarası aynı), BÖLÜM =
+`BOLUM-DUZENI-SPEC.md`, ETİKET = `ETIKET-GELISMIS-DILIMLER.md`, DİL = `MC-INGILIZCE-SPEC.md`.
+
+| Sıra | No | Depo | İş | Tarif, dikkat |
+| --- | --- | --- | --- | --- |
+| 1 | T09 | panel | Depoyu bölüm bölüm sayma: bir bölümün sayımı ürünün öbür bölümlerini boşaltmaz | BÖLÜM §4 ve dilim 2. #645'ten sonra. Çok büyük, göçlü; önce kural gerçek kodla kanıtlanır |
+| 2 | T10 | panel | Bölüm sayımı açıkken yerleştirme; tam depo sayımında ürün başına tek an düzeltmesi | BÖLÜM dilim 3 ve ayrı düzeltme (örnek 16). T09'dan sonra |
+| 3 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
+| 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5 |
+| 5 | T13 | kasa | Fiyatı değişen ürünlerin etiket listesi | ETİKET K5. Göçlü (yalnız yeni tablo). T12'den sonra |
+| 6 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
+| 7 | P3 | panel | Kasa bağlantısı, geçiş günü ve anahtar ekranlarının İngilizcesi | DİL P3. #643'ten sonra |
+| 8 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4 |
+| 9 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
+| 10 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
+| 11 | T17 | kasa | Uzaktan erişim değişiklikleri kayda geçer | KALAN |
+| 12 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
+| 13 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
+| 14 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
+| 15 | T27 | panel | Müdür kendi ekibine hatırlatıcı kurar | KALAN |
+| 16 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
+| 17 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Yalnız hafıza yarısı, "sormadan yapma" yarısı sahipte |
+| 18 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 19 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 20 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 21 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 22 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 23 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+
+Bitenler: T01, T02, T04, T05, T07, T11, T15, T23. T06 (kasa #467) ve T08 (panel #645) yukarıdaki tabloda.
+
+Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
+adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski.
+
+### Mağazada denenecekler (sahip)
+
+- Etiket: bütün satırlar açıkken küçük yazılar okunuyor mu, barkod ilk okutmada geçiyor mu.
+- İngilizce Windows kasası: Başlat menüsündeki adlar, "Setup notes", bilgisayar açılınca başlangıç penceresi ve müşteri ekranı,
+  "Till preparation"ın dört sorusu.
+- Raf: Ürün bul'da "Düzelt"; uygulanmış sayımda toptan raf düzeltme; transfer sayfasında "Raf notlarını da taşı"; el
+  terminalinde raf düğmesine dokunup hemen okutma.
+- Fiyatsız ürünü gerçek okuyucuyla okutup fiyatını yazarak satma ve fişi; telefona gelen bildirimin İngilizcesi.
+
+### Sahibin vereceği kararlar
+
+Tam liste KALAN §4'te (45 madde); küçük kümelerle, önerisiyle birlikte sorulur. İşleri durduranlar: `vercel.json`'daki saat (T16),
+asistanın sormadan iş yapması (T26'nın öbür yarısı), iki deponun `AGENTS.md`'sine eklenecek cümleler.
+
 ## 0. Nasıl devam edilir
 
-### Güncel durum (25 Aralık 2026)
+### Önceki durum (25 Aralık 2026; güncel olan yukarıdaki "BURADAN DEVAM")
 
 **Ana dal 0.161.0'da** (25 Aralık; göç 0157'ye kadar); açık tek PR #633 (aşağıda). 0.149.0'dan sonra girenler tablonun altındaki
 başlıklarda. 22, 23 ve 24 Aralık'ta girenler: #586–#595 zinciri
