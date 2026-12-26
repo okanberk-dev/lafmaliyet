@@ -90,6 +90,8 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**PR'da: Kullanıcılar, Şubeler ve şube ayarları okuyanın dilinde (dal `dil-kullanici-sube`, göç yok).**
+
 **Birleşti (26 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.168.0,
 göç yok).** Yükleme iskeleti, içeriği okunamayan bildirim, açılış düzeltmesi cümlesi, harcamanın kaynak notu, yabancı şubenin dışa aktarım
 dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe görende her şey aynı ([docs/DIL.md](docs/DIL.md) › İndirilen dosyalar).
