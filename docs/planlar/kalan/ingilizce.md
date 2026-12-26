@@ -13,7 +13,7 @@ Rules for every slice:
 Pattern: `katalog("ad", { tr, en })` in a `*metin.ts`, `useMetin` / `istekDili()`, page name by `sayfaBasligi`, `<DilKoku>`, add the files to
 `tests/helpers/dil-cevrilen.mjs`, move the row in `docs/DIL.md`.
 
-## P4. W12 `dil-konsol`
+## P4. `dil-konsol`
 
 Shell, menu, sign-in and password pages are bilingual; the pages are Turkish. The primary admin sees them, not the shop.
 | # | Files (Turkish lines) | English samples |
@@ -29,7 +29,7 @@ Shell, menu, sign-in and password pages are bilingual; the pages are Turkish. Th
 records, permanent-deletion confirmation word (if the person must type a Turkish word, English shows and accepts its own, Turkish unchanged).
 **Docs:** DIL.md row "Yönetim konsolu", KALANLAR.
 
-## P5. W5 `dil-ayarlar`, and the store Help's business-wide answers
+## P5. `dil-ayarlar`, and the store Help's business-wide answers
 
 Order inside the slice: what an owner of the store meets first.
 | # | Files (Turkish lines) | Notes |
@@ -37,7 +37,7 @@ Order inside the slice: what an owner of the store meets first.
 | P5-01 | `src/app/panel/ayarlar/page.tsx` (113), `section-card`, `section-nav`, `settings-client.tsx` (151) | "Settings", "Rates, units and connections; the effect shows right below when you change something." |
 | P5-02 | `period-card`, `period-client` (36), `month-history` | "Close month", "{ay} closed", "{n} invoices, {m} expenses recorded at closing" |
 | P5-03 | `jobs-card` (36), `errors-card`, `errors-client`, `backup-client`, `database-card` | "Ran", "Skipped", "Running", "Didn’t run", "Stopped halfway"; dates use `toLocaleDateString("tr-TR")` today: `bicim(dil)` |
-| P5-04 | `activity-days`, `older-activity` (27; also `aria-label` :202) | frame only; stored activity rows stay Turkish (D13): one line on the English page, "Activity entries are kept in Turkish" |
+| P5-04 | `activity-days`, `older-activity` (27; also `aria-label` :202) | frame only; stored activity rows stay Turkish: one line on the English page, "Activity entries are kept in Turkish" |
 | P5-05 | `asistan-*`, `photo-*`, `package-*`, `appearance-card`, `branch-settings-card`, `effective-picker`, `list-editor`, `invoice-categories-*`, `ingredient-lists-*`, `calc-version-card`, `stock-valuation`, `backfill-*`, `site-links-test`, `pos-elsewhere` | the settings actions' messages as well |
 | P5-06 | `src/app/panel/yardim/page.tsx:1361-1388`: `magazadaGenel` answers (ids in `MAGAZADA_GENEL`), wrapped `lang="tr"` | the store admin's Help is English except these business-wide answers: translate just them, remove the `lang="tr"` wrapper in English |
 
@@ -47,6 +47,6 @@ Order inside the slice: what an owner of the store meets first.
 **Docs:** DIL.md rows "Ayarlar", "Yardım", KALANLAR. If too big, cut after P5-03.
 
 ## Later waves (not for the store; the store never opens these)
-W2 catalogue, W3 cafe sales forms, W4 recipes and ingredients, W9 invoices and suppliers, W10 Paraşüt, tax and commissions, W13b MCP texts,
-the cafe admin's own Help (rest of W14), the Turkish workbook (`buildWorkbook`, rest of W15). Gate `ekran.kapsam` opens only after all of
+catalogue, cafe sales forms, recipes and ingredients, invoices and suppliers, Paraşüt, tax and commissions, MCP texts,
+the cafe admin's own Help, the Turkish workbook (`buildWorkbook`). Gate `ekran.kapsam` opens only after all of
 them; until then an owner limited to the store chooses English in My account.

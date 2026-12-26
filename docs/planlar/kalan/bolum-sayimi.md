@@ -134,7 +134,7 @@ Checks at approval, under the branch, document and stockroom locks:
 
 **Scan** (`sayim-ekrani.tsx`).
 - One count is open per store, as today. Several phones join it, each in its own section. So one count with many sections is the normal case.
-- With several sections nothing is preselected. Scan box and camera stay closed behind large buttons "Hangi bölümü sayıyorsunuz?". A handheld read before that gets the error tone and is not recorded. The list holds only the counted sections and "Bölüm ekle", never "Bölümsüz". Asked again when this phone's last scan in the count is more than 30 minutes old (same time key as RAF-YERI D8).
+- With several sections nothing is preselected. Scan box and camera stay closed behind large buttons "Hangi bölümü sayıyorsunuz?". A handheld read before that gets the error tone and is not recorded. The list holds only the counted sections and "Bölüm ekle", never "Bölümsüz". Asked again when this phone's last scan in the count is more than 30 minutes old (same time as `RAF_NOTU_ARASI_MS`, `src/lib/perakende/raf-notu.ts`).
 - A section can be marked "Bitti". Everybody sees bitti / sayılıyor / başlanmadı, no quantities.
 - Scans without a section (till, older page) are listed and given one with today's `okutmaBolumuDegistir`.
 - The warning `sayim.uyari` ("okutmadığınız bölümlerde sıfır sayılır") is false here and is not shown.
@@ -162,7 +162,7 @@ Checks at approval, under the branch, document and stockroom locks:
 - `belgeGetir` reads whole rows today, also for staff: select columns by name, without `bolum_hesabi`.
 - `bolumStoklari` (one moment per product) gives `L` at `T`. New reader for `moved`: (section, product, t) triples in one `unnest` query over the scans of applied documents and the section moves, used by Finish, approval and application.
 - `bolumArsivle` refuses (`BOLUM_ACIK_BELGE`) while an open count holds the section; opening a count and adding a section check each one with `secilenBolum` under the stockroom lock.
-- **Location:** when a section count is applied, `raflariYaz` writes one row per product whose sections changed, with the named sections that hold it then (source `bolum`, RAF-YERI 1b), and the menu marker moves once. RAF-YERI's scan query leaves section counts out. So after counting A and later B the till shows both.
+- **Location:** when a section count is applied, `raflariYaz` writes one row per product whose sections changed, with the named sections that hold it then (source `bolum`; `raflariYaz` is in `src/server/perakende/raf-kaydi.ts`), and the menu marker moves once. The shelf-note scan query (`raf-yeri.ts`) leaves section counts out. So after counting A and later B the till shows both.
 
 ### 4.10 Blind counting
 - While a section count is open, staff see no quantity of **any** product (`korSayimKapsamlari` returns the full scope). Hiding only products on record would reveal what belongs there.
@@ -181,7 +181,7 @@ Checks at approval, under the branch, document and stockroom locks:
 
 ### 4.12 Mixed versions
 - Tills from level 3 work as they are; stockrooms need that level already. Full count, category count and cafe output stay byte-identical.
-- **Do not roll the panel back while a section count is open or approved but not applied.** Old code would treat the counted number as the quantity of the whole stockroom. Finish or cancel it first. Put this in the release checklist.
+- **Do not roll the panel back while a section count is open or approved but not applied.** Old code would treat the counted number as the quantity of the whole stockroom. Finish or cancel it first. Write this into docs/MAGAZA-STOK.md and KALANLAR.md › "Son durum" with the release.
 
 ## 8. Build slices
 ### Slice 2. Section count (PANEL; one test only in KASA)

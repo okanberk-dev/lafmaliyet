@@ -16,8 +16,6 @@ of this file. Real printers are only tried in the shop: never write "tested" for
 - An unreadable or out-of-range stored value falls back to 50 x 30.
 - G5 texts of section 9; docs and FAQ.
 
-If the shop's roll is not one of the four sizes, build this right after G2.
-
 **Lens 1, layout.** Check the corners of the range (30 x 25, 30 x 100, 104 x 25, 104 x 100) and odd widths, both labels, 203 and 300. No overlap, no cut price. Barcodes read back, or the preview says they left. Bands join without a missing or doubled row. The four fixed sizes keep their hashes.
 
 **Lens 2, input and rollback.** Empty, decimal, negative and out-of-range input gives a clear text and stores nothing. The server checks again. An old preview is refused after a change. An older version falls back to 50 x 30. The inputs work at 320 px with the phone keyboard open.
@@ -32,7 +30,14 @@ If the shop's roll is not one of the four sizes, build this right after G2.
 - A row is written when its labels were sent.
 - Lists: "Fiyatı değişenler / Prices changed", "İndirim etiketi rafta / Discount labels out", "İndirimi bitenler / Sale ended".
 - Sale ended has two buttons: "Ürün etiketi bas" (same number of copies) and "Alttaki etiket duruyor" (only if the `urun` price is the till's; closes the row).
-- Old price from the last label (`son`): rule 1 of the K4 spec reads the `urun` row, rule 2 the `indirim` row.
+- Old price from the last label (`son`), used when the panel sends no list price: (1) if the `urun` row's `price` is above `products.price`, use
+  that `price`; (2) if the `indirim` row's `price` equals `products.price` and its `old_price` is above it, use that `old_price`, so a second
+  print of the same discount label stays possible; (3) otherwise there is none. `old_source` is `'panel'` or `'son'`: where the struck price
+  came from.
+- Baseline: the first time the gate is open, one transaction writes an `urun` row with `copies = 0` and today's price for every on-sale product
+  with a price above 0, and sets `sync_state` `etiket.temel`. It runs once; products that arrive later get no row ("never printed").
+- "Prices changed" compares prices, not dates: the row's price differs from `products.price`, or its struck price came from the panel and the
+  panel's list price is now different or gone. Hidden and removed products and price 0 are left out.
 - Rolling back to the previous version must keep working with the table present.
 
 **Lens 1, correct lists.** Walk through: sale starts, sale price changes, sale ends, price returns to the old value, product deleted, label stopped halfway. A discounted product with a correct discount label is not in Prices changed. The old price shown is one the till really charged. No row is lost when both labels were printed.
@@ -69,7 +74,7 @@ drawer (`MenuAdmin.tsx`).
 
 ### P2 (PANEL, part of T31)
 
-**P2. Pointing to the label printer** (after K4 is on the till). After a bulk price operation in `toplu-islem.tsx`, below `kasayaSuresi`: "Etiket yazıcısı için: kasada Yönetim › Etiket › İndirimdekiler / For the label printer: on the till, Admin › Labels › Discounted" (K5 changes the last word to "Fiyatı değişenler / Prices changed"). Beside it a button named for what it is: "A4 etiket PDF'i / A4 label PDF". The same line in the label dialog, whose button stays "PDF'i indir".
+**P2. Pointing to the label printer**. After a bulk price operation in `toplu-islem.tsx`, below `kasayaSuresi`: "Etiket yazıcısı için: kasada Yönetim › Etiket › İndirimdekiler / For the label printer: on the till, Admin › Labels › Discounted" (K5 changes the last word to "Fiyatı değişenler / Prices changed"). Beside it a button named for what it is: "A4 etiket PDF'i / A4 label PDF". The same line in the label dialog, whose button stays "PDF'i indir".
 
 # Background
 
@@ -85,7 +90,7 @@ Every length is `round(mm x d)` dots, d = 8 or 11.8. "At least" lengths round up
 | Strike line: old price under 3.5 mm; from 3.5 mm, also the test label frame | 0.25; 0.375 | 2; 3 | 3; 4 |
 | Bar module: largest that fits with both quiet zones, **0.25 to 0.375 mm** | | 3, 2 | 4, 3 |
 
-Picture in dots; the width rounds down to a multiple of 8. A print head narrower than the roll sets the width (5.1).
+Picture in dots; the width rounds down to a multiple of 8. A print head narrower than the roll sets the width.
 
 | Roll | 203 | 300 |
 |---|---|---|
@@ -96,7 +101,7 @@ EAN-13 module: 3 dots at 203 (2 on 40 mm), 4 at 300.
 
 | Row | Size, both labels |
 |---|---|
-| Name (semibold) | Starts at 3.3 mm (2.8 up to 40 mm wide), shrinks to 2.3, then a second line (E11), then shortened in the middle |
+| Name (semibold) | Starts at 3.3 mm (2.8 up to 40 mm wide), shrinks to 2.3, then a second line, then shortened in the middle |
 | Attributes | 2.3 mm on rolls up to 30 mm high, else 2.8 |
 | Old price, badge (discount label) | 3 mm, else 3.6; badge text 85 % of it |
 | Price | Em up to 14 mm; digits are 0.73 em; keep 0.21 em below for the comma |
@@ -109,16 +114,16 @@ EAN-13 module: 3 dots at 203 (2 on 40 mm), 4 at 300.
 
 ## 8. Data model
 
-Only K5 needs a migration. `label_prints` of the K4 spec is now keyed by product **and label type**, because the product label stays underneath. Columns: `product_id` (cascades) and `tur` (`'urun'`, `'indirim'`) as primary key; `price`, `old_price`, `old_source`, `copies`, `user_id`, `at` as in the K4 spec. The baseline writes `urun` rows only.
+Only K5 needs a migration. `label_prints` is keyed by product **and label type**, because the product label stays underneath. Columns: `product_id` (cascades) and `tur` (`'urun'`, `'indirim'`) as primary key; `price`, `old_price`, `old_source`, `copies`, `user_id`, `at`, with the usual types of the till's tables (amounts in minor units). The baseline writes `urun` rows only.
 
 - **Fiyatı değişenler / Prices changed:** the `urun` price differs from the till's, unless an `indirim` row shows exactly the current price and old price. An `indirim` row is listed too if its price or old price changed while the product is still discounted.
 - **İndirim etiketi rafta / Discount labels out:** `indirim` rows with copies.
 - **İndirimi bitenler / Sale ended:** `indirim` rows of products no longer discounted. Two buttons: "Ürün etiketi bas / Print product labels" (same number of copies) and "Alttaki etiket duruyor / The old label is still underneath" (only if the `urun` price is the till's; closes the row).
-- Old price from the last label (`son`): rule 1 of the K4 spec reads the `urun` row, rule 2 the `indirim` row.
+- Old price from the last label (`son`): the three rules in K5 above.
 
 ## 9. Texts
 
-Keys under `etiket.*` in `shared/dil/tr.ts` and `en.ts`. Texts given in both languages in 2, 5, 6, 7 and 8 are not repeated.
+Keys under `etiket.*` in `shared/dil/tr.ts` and `en.ts`. Texts of finished parts are already in the code.
 
 | Slice | Turkish | English |
 |---|---|---|

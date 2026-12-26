@@ -12,7 +12,8 @@ them before writing, and drop the point if it is already done.
 - One branch and one PR per task. Branch name = the task name; it never starts with `claude/`. The merge title is one Turkish sentence a
   user understands.
 - A user-facing PR raises the version in `package.json` and `package-lock.json` (feature: second digit; fix: third) and adds one plain
-  Turkish line to `SURUM-NOTLARI.md` (panel) or `CHANGELOG.md` (kasa).
+  Turkish line to `SURUM-NOTLARI.md` (panel) or `CHANGELOG.md` (kasa). In KASA every version bump also raises `DEMO_SURUM` in
+  `api/_kontrol.ts` to the same value (`tests/kontrol-bulut.test.ts` requires it).
 - "iz denetimi" must pass: no co-author line, no "generated with" line, no session link, no tool or model name in commits and PR text.
   `AGENTS.md` is not edited. Both repositories are public: no real names, addresses, prices or security details.
 - Tests first, red before the fix. A reviewer who did not write the code reads the diff before the merge. Panel is not merged between 22:00
@@ -50,14 +51,14 @@ T21 → T22. Only one task at a time takes the next migration number in a reposi
 **Docs.** docs/SUBE.md, docs/ASISTAN-ISLEMLER.md section 6.
 **Risk and migration.** Point 2 can refuse a write that passes today: refuse with a sentence that says what to do. No migration.
 
-### T09 `bolum-sayimi` (PANEL, very large, risk high; after T07 and T08)
-Brief: [bolum-sayimi.md](bolum-sayimi.md) section 4 and slice 2. First prove the rule with the real code and database (the 1,000 random sequences against known stock), then write the screens. Additive migration on two tables. **Do not roll the panel back while a section count is open or approved but not applied.** Byte-identical: full count, category count, wire format, cafes. One test in KASA only; it needs no till release.
+### T09 `bolum-sayimi` (PANEL, very large, risk high)
+Brief: [bolum-sayimi.md](bolum-sayimi.md) section 4 and slice 2. First prove the rule with the real code and database (the 1,000 random sequences against known stock), then write the screens. Additive migration on two tables. **Do not roll the panel back while a section count is open or approved but not applied.** Byte-identical: full count, category count, wire format, cafes. One test in KASA only: it travels with the next till job (T12), because every commit on the till's main reaches the live tills.
 
 ### T10 `bolum-sayimi-son` (PANEL, medium, risk high; after T09)
 Brief: same file, slice 3 and "Found on the way, separate fix": a full stockroom count uses one moment per product and can end wrong (example 16: 17 instead of 12). The fix changes an existing count, so it gets its own commit and its own review. No migration.
 
-### T12 `etiket-kendi-boyu` (KASA, medium, risk medium; after T11)
-Brief: [etiket.md](etiket.md), G5. `RULO_HAZIR` is in `shared/etiket.ts:28`. The four fixed sizes keep their picture hashes. No migration.
+### T12 `etiket-kendi-boyu` (KASA, medium, risk medium)
+Brief: [etiket.md](etiket.md), G5. **First** look at the test that fails now and then, `tests/etiket-bekleme.test.ts` (KALANLAR.md › "Kasada ara sıra düşen test"): it may be a real race. The size lives in `shared/etiket.ts:28` (`RULO_HAZIR`), `server/routes/etiket.ts:100` (`z.enum(RULOLAR)`), `server/lib/etiket-ayar.ts:64-104`, `server/services/etiket-yazici.ts`, `shared/etiket-dil.ts:75-81` (single `^GFA`), `shared/etiket-cizim.ts:209`, `shared/etiket-ekrani.ts`, `src/components/etiket/{YaziciKarti,IcerikKarti,EtiketResmi}.tsx`, `e2e/perakende.mjs`. The four fixed sizes keep their picture hashes. No migration.
 
 ### T13 `fiyati-degisen-etiketler` (KASA, large, risk medium; after T12)
 Brief: same file, K5. Additive migration `label_prints`. Includes one line for the PANEL hint text of T31 (the list's final name).
@@ -74,15 +75,15 @@ Brief: same file, G6 and K6: one label per product on the shop floor, and "Etike
 **Migration.** Only if a new topic column is needed on the subscription table (additive).
 
 ### T17 `uzaktan-kucukler` (KASA cloud, small, risk medium)
-**Goal.** Changes to people's remote access leave a trace, and the key script cannot cut a working shop off by accident.
+**Goal.** Uzaktan › Geçmiş is complete, and the set-up script asks before it renews something.
 **Files.** `api/_kontrol.ts` (`ikiAdimSifirla` 541, `uyeSubeleri` 596, `uyeIslemi` 620, `gecmiseYaz` 320); `scripts/vercel/baglanti-kur.sh`.
-**Behaviour.** Two-step reset, branch access and member changes are written to Geçmiş with who and when, without the person's secret or link. `--yenile` stops with an explanation unless the operator types a confirmation, because it cuts working tills off.
+**Behaviour.** The member actions of the listed functions are written to Geçmiş with who and when, without the person's secret or link. `--yenile` stops with an explanation unless the operator types a confirmation.
 **Tests first.** Each member action writes one row; the script refuses without confirmation (dry run).
-**Byte-identical.** Existing history rows and command contract. `DEMO_SURUM` raised if the demo data changes.
+**Byte-identical.** Existing history rows and command contract.
 **Carries the stale notes of docs/06, docs/07, docs/UZAKTAN-YONETIM, DEMO, SKILLS, README, PRODUCT.** No migration.
 
 ### T18 `isletme-logosu` (KASA, medium, risk low)
-**Goal.** A business uploads its own logo. Requested on 29 Nov 2026 (docs/KALANLAR.md ~610).
+**Goal.** A business uploads its own logo. Requested on 29 Nov 2026 (docs/KALANLAR.md, search "logo").
 **Files.** `src/components/IsletmeLogosu.tsx`, `shared/urun-karti.ts:18`, `CustomerDisplayView`, `ProductPanel`, `src/pages/admin/DisplayAdmin.tsx`, `server/lib/settings.ts:74,310`; pattern to copy: `server/lib/musteri-gorselleri.ts`, `server/routes/admin.ts:1712`, `server/routes/display.ts:98`.
 **Behaviour.** Upload, preview and remove under Yönetim › Müşteri ekranı. The logo replaces the centre mark of the welcome screen, the corner signature stays. Type and size checked on the server; SVG refused or cleaned. **Not included:** the wallpaper (its draft waits for the owner).
 **Tests first.** No logo = today's picture; bad file refused; removal returns to the default; demo works.
@@ -150,7 +151,7 @@ Brief: same file, G6 and K6: one label per product on the shop floor, and "Etike
 **Files.** `src/pages/reports/ReportsPage.tsx:563-590`, `server/services/reports.ts:305,705,730`; docs/08-*.md 506-514 and 711-720.
 **Behaviour.** "Karşılaştır" with the same day last week, the previous period or last year; tables then show period, comparison and percentage. The off-turnover report shows who approved complimentary and unpaid rows as well (today only voids). Where the approver was never stored the cell says so; nothing is guessed.
 **Tests first.** Partial day against the same hour; no data; division by zero; approver for each kind.
-**Byte-identical.** Report figures without comparison, CSV without comparison. **Carries the stale notes of docs/08.** No migration ([verify] `approver_id` in schema.ts:903, 1241, 1358 covers the kinds).
+**Byte-identical.** Report figures without comparison, CSV without comparison. **Carries the stale notes of docs/08.** No migration ([verify] `approver_id` in schema.ts:908, 1246, 1363 covers the kinds).
 
 ### T30 `paket-asama-yeniden-dene` (KASA, small, risk medium)
 **Files.** `server/delivery/live.ts` ~579 (`notifyParkedAt`), the package order screen, docs/PAKET-PLATFORMLARI.md:288.
@@ -166,7 +167,7 @@ Small independent corrections in one PR:
 5. Month-end card says for how many days a report is missing [verify].
 6. The weekly mail result shows a foreign branch's error (`src/server/weekly/send.ts:239-313`) [verify].
 7. `LARGE_RECEIPT` in `src/lib/photo-read/receipt.ts:64,177` is a lira figure: use a limit by currency.
-8. The scanner gives the low tone for an unknown barcode (`src/components/barkod/geri-bildirim.ts:64`): ask the screen before the tone. Re-run the 200-check handheld script.
+8. The scanner gives the low tone for an unknown barcode (`src/components/barkod/geri-bildirim.ts:64`): ask the screen before the tone. Try the scan screens with a simulated handheld (fast key presses ending in Enter) before and after.
 **Tests first.** One per point. No migration.
 
 ### T32 `cevrimdisi-okutma-kabugu` (PANEL, large, risk medium)
@@ -178,7 +179,7 @@ Small independent corrections in one PR:
 Correct every line of "Stale notes" below, print the day-close guide again with `scripts/gun-sonu-rehberi.ts` (step 7 changed with kasa PR 347), then `npm run asistan:bilgi`. No version, no code. Correct from the code, not from another document.
 
 ### T34 `asistan-degerlendirme-seti` (PANEL, medium, risk low)
-AS1-9 in docs/planlar/asistan-2.md section 5. A fixed set of questions with the expected tool, branch and refusal. The deterministic part runs in every CI; the part that calls the model runs by hand or on a schedule with a cost limit, and never blocks a merge. No personal or live data in the set. No migration.
+AS1-9 in docs/planlar/asistan-2.md section 6 (wave list: section 9). A fixed set of questions with the expected tool, branch and refusal. The deterministic part runs in every CI; the part that calls the model runs by hand or on a schedule with a cost limit, and never blocks a merge. No personal or live data in the set. No migration.
 
 ### T35 `panel-ic-temizlik` (PANEL, medium, risk medium)
 1. Time limit per step of the morning mail (`src/server/notify/digest.ts:659-683`), so one slow part does not lose the mail.
@@ -192,7 +193,7 @@ AS1-9 in docs/planlar/asistan-2.md section 5. A fixed set of questions with the 
 **Tests first.** One per point. No migration.
 
 ### T36 `kirilgan-testler` (PANEL, large, risk medium; last, with no PR open)
-Remove time and order dependence from the tests that fail now and then, and split `createModel` in `src/lib/calc/engine.ts` (DP14). Pure move: the calculation goldens stay byte-identical, no version.
+Remove time and order dependence from the tests that fail now and then, and split `createModel` in `src/lib/calc/engine/model.ts:166` (`engine.ts` itself is already only a re-export). Pure move: the calculation goldens stay byte-identical, no version.
 
 ### T37 `asistan-sube-kapsami` (PANEL, large, risk high; late)
 **Goal.** Administrators limited to branches can use the assistant, voice and MCP for their own branches.
@@ -213,7 +214,7 @@ Found by reading on 25 December; read the line and the code before changing it, 
 - [T18] docs/04-YAZARKASA.md: 885-886; docs/ASISTAN-SES.md: 144
 
 **PANEL** (T33)
-- KALANLAR.md: 45, 116, 170, 285, 310, 366, 397, 444, 449, 454, 456, 464, 499, 532, 640, 734, 748, 751, 760, 762, 783, 811, 933, 978, 1121, 1123, 1175, 1176, 1178, 1182, 1308, 1374, 1426, 1908, 2115, 2122, 2123, 2132, 2162, 2265; README.md: 80
+- README.md: 80; KALANLAR.md: every line below "BURADAN DEVAM" that says a finished job is open (read it once from top to bottom)
 - docs: STOK-DEFTERI 13, 38, 142, 641-642; SITE-MENU 138-141; ASILPOS 1328 (first half), 2119-2121, 2772, 3495, 3518; FIYATLAR 325-326 (only the 422 sentence); PARA-BICIMI 431; PERAKENDE-KATALOG 89-91, 268-273; MAGAZA-STOK 265-271; PROMPT-VE-PLAN 300-305; STOK-TAHMINI 171
 - docs/planlar: KALAN-ISLER 22-24, 62-81, 226, 622-656, 697; HIZ-OLCUMU 11-12; k5-p7-tasarim 71; L12-DARALTMA 11, 13; SADELESTIRME 46-47; DEVAM 54-56; surekli-stok 3-5, 780, 812, 911-915; kasa-acilis-ve-asil-yonetici 11-14; ks1-sube-sihirbazi 3-4; sube-urunleri 86, 89, 95, 96; disariya-satis 12, 120; kasa-menu-panelden 9; yonetim-konsolu 155, 226-234; denetim-listesi 48, 65, 77, 102; okc-z 4; personel-yetki 3, 1658; modpos-api 12; modpos-veri-aktarimi 289-323; senkron 213; tut-1-tutarlilik 121, 123, 124; DENETIM-21-KASIM 939-941
 
@@ -239,7 +240,7 @@ Security questions are not listed here (public repository); the owner is asked i
 - Yemek platformlarının gerçek komisyon oranları ve kapıda ödenen platform siparişinin komisyona girip girmeyeceği.
 - Patronun yediği ödenmez mi sayılsın, açık hesaba mı yazılsın; personel yemeğine sınır konsun mu.
 - Toplu ikram ve toplu iptal, sadakat ve kampanya, personelin kasada mesai açıp kapatması istenip istenmediği.
-- Kasa hareketleri panele anında mı gitsin; kasa devrinde PIN istensin mi; gün sonu hangi saatte hatırlatılsın.
+- Kasa hareketleri panele anında mı gitsin; gün sonu hangi saatte hatırlatılsın.
 - Gün sonunda yazarkasaya Z komutu kasadan mı gönderilsin.
 - Panele gitmiş deneme gününün silinmesi.
 - Girilmiş zayi kaydı sonradan düzeltilebilsin mi.
@@ -255,7 +256,6 @@ Security questions are not listed here (public repository); the owner is asked i
 - Kasa farkında kaç liraya kadar uyarı verilmesin; sayımda ürün grupları hangi sırayla gelsin.
 - Satışlar'daki "Satır ekle" ve şube kıyas kartı kalsın mı, kalkacak mı.
 - Yeni şube açma sihirbazındaki sorular ve programın başka işletmelere satış modeli.
-- Windows kurulum dosyası için kod imzası sertifikası alınması.
 - Ürün resimlerinin nerede saklanacağı, sistemin dışarıdan izlenmesi ve barındırma harcamasına sınır konması.
 - Fotoğraf okumayı denemek için gerçek Z raporu ve fiş fotoğrafları.
 - Uygulamanın telefondaki simgesi ve bekleyen tasarım kusurlarına birlikte bakılması.
