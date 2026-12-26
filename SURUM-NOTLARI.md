@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.177.1 (27 Aralık 2026)
 
-- Kenya mağazasının rapor dosyalarında 100.000 KES ve üstü tutarlar artık "###" değil, rakam olarak görünür; bütün rapor dosyaları yazdırılınca kâğıdın enine sığar.
+- Kenya mağazasının rapor dosyalarında 100.000 KES ve üstü tutarlar artık "###" değil, rakam olarak görünür; Raporlar'dan inen dosyalar yazdırılınca kâğıdın enine sığar.
 - Karaoke listesindeki uzun rozet küçük telefonda ekrandan taşmaz, alt satıra inen yazı noktayla başlamaz; İngilizce doluluk tablosunda rezervasyon sayısı da İngilizce yazar.
 
 ## 0.177.0 (26 Aralık 2026)

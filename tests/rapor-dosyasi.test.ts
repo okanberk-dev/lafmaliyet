@@ -123,6 +123,21 @@ test("yazdırma: sayfanın eninden uzun açıklama ve not alta iner, sayfa onun 
   assert.equal(birlesik.length, 2, "üst satır ve not");
 });
 
+test("yazdırma: adı uzun olan ürünün satırı birleşmez, tutarı yerinde kalır", async () => {
+  const uzunAd = "Çift kişilik nevresim takımı ".repeat(6).trim();
+  assert.ok(uzunAd.length > 120);
+  const tablo = { sutunlar: [{ ad: "Ürün", tur: "metin" as const }, { ad: "Tutar", tur: "para" as const }], satirlar: [{ hucreler: [uzunAd, 1_250] }] };
+  const [ws] = (await kur({ baslik: "Deneme", ustSatirlar: [], sayfalar: [{ ad: "Bir", tablolar: [tablo] }] })).worksheets;
+  let bulundu = 0;
+  ws.eachRow((r) => {
+    if (r.getCell(1).value !== uzunAd) return;
+    bulundu++;
+    assert.ok(!r.getCell(1).isMerged);
+    assert.equal(r.getCell(2).value, 1_250);
+  });
+  assert.equal(bulundu, 1);
+});
+
 test("satırı olmayan tablo cümlesini yazar, başlık satırı çizmez; sayfa adı biçimin sınırında", async () => {
   const wb = await kur({ baslik: "Deneme", ustSatirlar: [], sayfalar: [{ ad: "İşçilik / ciro: çok uzun bir sayfa adı [deneme]", tablolar: [{ baslik: "Boş", sutunlar: [{ ad: "Kişi", tur: "metin" }], satirlar: [], bos: "Kayıt yok." }] }] });
   assert.equal(dosyaTablolari(wb).length, 0);
