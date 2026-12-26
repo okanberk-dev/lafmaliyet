@@ -26,7 +26,7 @@ export function karaokeAyi(
     ay: ay.ay,
     ayAdi: monthLabel(ay.ay),
     paraBirimi: "TRY",
-    rezervasyon: { sayi: stats.reservations, saat: r2(stats.hours), tutar: r2(stats.revenueMinor / 100), iptal: stats.cancelled, ...(stats.noShows ? { gelmeyen: stats.noShows } : {}) },
+    rezervasyon: { sayi: stats.reservations, saat: r2(stats.hours), tutar: r2(stats.revenueMinor / 100), iptal: stats.cancelled, gelmeyen: stats.noShows },
     rezervasyonsuzSayac: { sayi: stats.walkIns, saat: r2(stats.walkInHours) },
     doluluk: {
       gun: doluluk.period.days,
@@ -39,7 +39,7 @@ export function karaokeAyi(
       oneCikanlar: lines.length ? lines.map(duz) : reason ? [duz(reason)] : [],
     },
     kaynak:
-      "Rezervasyon sayısı, saati ve tutarı Karaoke ekranının ay kartından (ödenmiş ya da kasada ödenecek; iptaller ve kapatılan saatler hariç; KDV dahil), doluluk Karaoke › Doluluk'tan. Rezervasyonsuz sayacın tutarı burada yok: kasada satılır, cironun içindedir. Misafir adı ve notu verilmez.",
+      "Rezervasyon sayısı, saati ve tutarı Karaoke ekranının ay kartından (ödenmiş ya da kasada ödenecek; iptaller ve kapatılan saatler hariç; KDV dahil), doluluk Karaoke › Doluluk'tan. Gelmeyen (misafiri gelmedi diye işaretlenen) rezervasyon ayrı sayılır: sayıya, saate ve doluluğa girmez; sitede ödediği ücret tutarda kalır, kasada ödeyecek olanınki çıkar. Rezervasyonsuz sayacın tutarı burada yok: kasada satılır, cironun içindedir. Misafir adı ve notu verilmez.",
     panelAdresi: panelUrl(ctx.base, `/panel/karaoke/doluluk?donem=ay&ay=${ay.ay}`),
     ...(uyarilar.length ? { uyarilar } : {}),
   };

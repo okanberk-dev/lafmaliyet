@@ -356,7 +356,7 @@ export const TOOLS = [
     name: "karaoke_ozeti",
     title: "Karaoke ay özeti",
     description:
-      "Karaoke ekranının ay kartı ve Doluluk: ayın rezervasyon sayısı, saati, tutarı ve iptalleri, rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali ve kaç gün önceden ayrıldığı. Yalnız ayın toplamları: misafir adı ve tek tek rezervasyon yok. Örnek: 'Bu ay karaoke nasıl gidiyor?'." +
+      "Karaoke ekranının ay kartı ve Doluluk: ayın rezervasyon sayısı, saati, tutarı, iptalleri ve gelmeyenleri (misafiri gelmeyen rezervasyon sayıya ve saate girmez, sitede ödediği ücret tutarda kalır), rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali ve kaç gün önceden ayrıldığı. Yalnız ayın toplamları: misafir adı ve tek tek rezervasyon yok. Örnek: 'Bu ay karaoke nasıl gidiyor?'." +
       DESCRIPTION_TAIL,
     inputSchema: karaokeOzetiInput,
     run: async (args, ctx) => {

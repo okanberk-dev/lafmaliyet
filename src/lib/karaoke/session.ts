@@ -151,6 +151,12 @@ export const isHold = (r: { status: KaraokeStatus; paymentStatus: PaymentStatus 
 /** Misafiri gelmeyen rezervasyon (panelin işareti; docs/KARAOKE.md › Gelmedi) */
 export const isNoShow = (r: { noShowAt?: string | null }) => Boolean(r.noShowAt);
 
+/**
+ * İşareti "gelmeyen" sayılan rezervasyon: iptal, iade (sürerken de), süresi dolan ödeme ve ödenmemiş tutma değil. Ay kartı
+ * (month.ts) ve doluluk (occupancy.ts) aynı kurala bakar, iki ekranın sayısı ayrışmaz
+ */
+export const countsAsNoShow = (r: { status: KaraokeStatus; paymentStatus: PaymentStatus }) => r.status !== "cancelled" && r.paymentStatus !== "expired" && !isCancelledBooking(r) && !isHold(r);
+
 /** Gerçek rezervasyon: iptal değil, ödemesi beklenen tutma değil, kapatılan saat değil, "Gelmedi" işaretli değil */
 export const isLive = (r: { status: KaraokeStatus; paymentStatus: PaymentStatus; desk?: DeskKind | null; noShowAt?: string | null }) =>
   r.status !== "cancelled" && !isHold(r) && !isBlock(r) && !isNoShow(r);

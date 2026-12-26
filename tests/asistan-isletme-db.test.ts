@@ -398,7 +398,7 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
       for (const ay of ["2026-10", "2026-11", "2026-08"]) {
         const { json } = await sor("karaoke_ozeti", { ay }, kapsam);
         const st = monthStats(hepsi.filter((r) => r.date.startsWith(ay)));
-        assert.deepEqual(json.rezervasyon, { sayi: st.reservations, saat: st.hours, tutar: st.revenueMinor / 100, iptal: st.cancelled }, `${kapsam} ${ay}`);
+        assert.deepEqual(json.rezervasyon, { sayi: st.reservations, saat: st.hours, tutar: st.revenueMinor / 100, iptal: st.cancelled, gelmeyen: st.noShows }, `${kapsam} ${ay}`);
         assert.deepEqual(json.rezervasyonsuzSayac, { sayi: st.walkIns, saat: st.walkInHours });
         const donem = resolvePeriod("ay", ay, SIMDI.getTime());
         const { summary } = computeOccupancy(await loadOccupancySessions(new Date(dayStart(donem.from)), new Date(dayStart(donem.to))), donem, { hours: (await readKaraokeHours()).hours });

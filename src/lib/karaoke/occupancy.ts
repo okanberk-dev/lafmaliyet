@@ -1,7 +1,7 @@
 import { addDays, daysBetween, shiftMonth } from "@/lib/reminders";
 
 import { noShowAtOf } from "./no-show";
-import { DESK_BLOCK_CHANNEL, isCancelledBooking, isHold, type KaraokeStatus, type PaymentStatus } from "./session";
+import { countsAsNoShow, DESK_BLOCK_CHANNEL, isCancelledBooking, isHold, type KaraokeStatus, type PaymentStatus } from "./session";
 
 /**
  * Karaoke odasının doluluğu (saf; tests/karaoke-doluluk.test.ts): hangi gün ve saatte oda dolu, hangisinde boş; saat
@@ -517,7 +517,7 @@ export function computeOccupancy(sessions: readonly OccSession[], period: Period
         unknownTime: cancelled.filter((s) => s.cancelledAt === null).length,
         lateRate: bookings.length ? late.length / bookings.length : null,
       },
-      noShows: bookings.filter((s) => s.noShow && !isCancelledBooking(s)).length,
+      noShows: bookings.filter((s) => s.noShow && countsAsNoShow(s)).length,
       lead: {
         n: leads.length,
         missing: occupiedSite.length - leads.length,

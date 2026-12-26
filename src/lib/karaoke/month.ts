@@ -1,4 +1,4 @@
-import { isBlock, isHold, isLive, isNoShow, sessionEnd, sessionStart, type KaraokeSessionDTO } from "./session";
+import { countsAsNoShow, isBlock, isLive, isNoShow, sessionEnd, sessionStart, type KaraokeSessionDTO } from "./session";
 
 /** Karaoke ekranındaki "Bu ay" kartının rakamları (yalnız yönetici; src/app/panel/karaoke/karaoke-admin.tsx) */
 export interface MonthStats {
@@ -21,7 +21,7 @@ export interface MonthStats {
 export function monthStats(rows: KaraokeSessionDTO[]): MonthStats {
   const site = rows.filter((r) => r.source === "site" && !isBlock(r));
   const live = site.filter(isLive);
-  const noShows = site.filter((r) => isNoShow(r) && r.status !== "cancelled" && !isHold(r));
+  const noShows = site.filter((r) => isNoShow(r) && countsAsNoShow(r));
   const hours = (r: KaraokeSessionDTO) => (sessionEnd(r) - sessionStart(r)) / 3_600_000;
   const timers = rows.filter((r) => r.source === "panel");
   return {
