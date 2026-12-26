@@ -2,8 +2,10 @@ import "server-only";
 
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
 
+import { monthStats, type MonthStats } from "@/lib/karaoke/month";
 import { sessionReminder } from "@/lib/karaoke/reminder";
 import { deskKindOfChannel, refundKindOf, type KaraokeEvent, type KaraokeSessionDTO, type KaraokeStatus, type PaymentStatus } from "@/lib/karaoke/session";
+import { shiftMonth } from "@/lib/reminders";
 import { getDb, schema as s } from "@/server/db";
 
 type Db = ReturnType<typeof getDb>;
@@ -83,6 +85,18 @@ export async function loadSessions(from: Date, to: Date, opts: { admin: boolean 
     ...toSessionDTO(k, opts),
     reminder: sessionReminder(reminderStatus, reminderDoneAt, k.startsAt.getTime(), k.status as KaraokeStatus),
   }));
+}
+
+/**
+ * Ayın karaoke rakamları (yalnız yönetici): Karaoke ekranının "Bu ay" kartı ve Claude ile asistanın karaoke_ozeti aracı.
+ * Ay Türkiye gününe göre; gece yarısını aşan oturum başladığı günün ayında
+ */
+export async function loadMonthStats(month: string): Promise<MonthStats> {
+  const from = `${month}-01`;
+  const to = `${shiftMonth(month, 1)}-01`;
+  const trMidnight = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 3 * 3_600_000);
+  const rows = await loadSessions(trMidnight(from), trMidnight(to), { admin: true });
+  return monthStats(rows.filter((r) => r.date >= from && r.date < to));
 }
 
 /**

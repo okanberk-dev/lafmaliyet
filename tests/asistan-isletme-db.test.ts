@@ -118,6 +118,21 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
         }
       }
     }
+    // Karaoke: ay ve gün sınırında başlayan, iptal, süresi dolan ödeme, kapatılan saat ve rezervasyonsuz sayaç
+    const an = (gun: string, saat: string) => new Date(`${gun}T${saat}:00+03:00`);
+    for (const [i, [gun, saat, sure, ek]] of (
+      [
+        ["2026-10-31", "23:30", 120, { totalMinor: 111_100, paymentStatus: "paid" }],
+        ["2026-11-01", "00:30", 60, { totalMinor: 60_000, paymentStatus: "paid" }],
+        ["2026-11-07", "20:00", 120, { totalMinor: 123_450, paymentStatus: "none", channel: "kosk" }],
+        ["2026-11-08", "20:00", 60, { totalMinor: 70_000, paymentStatus: "refunded", status: "cancelled" }],
+        ["2026-11-09", "18:00", 60, { totalMinor: 70_000, paymentStatus: "expired", status: "cancelled" }],
+        ["2026-11-14", "21:00", 90, { source: "panel", extraMinutes: 30 }],
+        ["2026-11-28", "19:00", 180, { totalMinor: 180_000, paymentStatus: "paid" }],
+        ["2026-12-01", "00:00", 60, { totalMinor: 99_900, paymentStatus: "paid" }],
+      ] as [string, string, number, object][]
+    ).entries())
+      await o.db.insert(s.karaokeSessions).values({ externalId: `gizli-karaoke-${i}`, source: "site", date: gun, startsAt: an(gun, saat), endsAt: new Date(an(gun, saat).getTime() + sure * 60_000), guests: 5, status: "confirmed", customerName: KISI, note: GIZLI, createdBy: KISI, endedBy: KISI, bookedAt: an("2026-10-20", "10:00"), ...ek } as never);
     await o.db
       .update(s.posDayReports)
       .set({
@@ -336,6 +351,33 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     assert.doesNotMatch(raw, /₺/);
   });
 
+  // ---------------------------------------------------------------- karaoke_ozeti
+
+  test("karaoke_ozeti: Karaoke'nin ay kartı ve Doluluk'un göstergeleri; karaokesi olmayan şubede ve yabancı para biriminde kapalı", async () => {
+    const { loadSessions } = await import("../src/server/karaoke/board");
+    const { loadOccupancySessions, readKaraokeHours } = await import("../src/server/karaoke/occupancy");
+    const { monthStats } = await import("../src/lib/karaoke/month");
+    const { computeOccupancy, dayStart, resolvePeriod } = await import("../src/lib/karaoke/occupancy");
+    const { kpiTexts } = await import("../src/lib/karaoke/occupancy-text");
+    // Ekranın iki yanından geniş okuma: ayın oturumları başladıkları güne göre
+    const hepsi = await loadSessions(new Date("2026-09-01T00:00:00Z"), new Date("2027-01-01T00:00:00Z"), { admin: true });
+    for (const kapsam of ["tuzla", ALL_BRANCHES])
+      for (const ay of ["2026-10", "2026-11", "2026-08"]) {
+        const { json } = await sor("karaoke_ozeti", { ay }, kapsam);
+        const st = monthStats(hepsi.filter((r) => r.date.startsWith(ay)));
+        assert.deepEqual(json.rezervasyon, { sayi: st.reservations, saat: st.hours, tutar: st.revenueMinor / 100, iptal: st.cancelled }, `${kapsam} ${ay}`);
+        assert.deepEqual(json.rezervasyonsuzSayac, { sayi: st.walkIns, saat: st.walkInHours });
+        const donem = resolvePeriod("ay", ay, SIMDI.getTime());
+        const { summary } = computeOccupancy(await loadOccupancySessions(new Date(dayStart(donem.from)), new Date(dayStart(donem.to))), donem, { hours: (await readKaraokeHours()).hours });
+        assert.equal(json.doluluk.oran.deger, kpiTexts(summary).occupancy.value.replace(/\u00a0/g, " "));
+        assert.equal(json.doluluk.saatBasinaGelir.deger, kpiTexts(summary).revenue.value.replace(/\u00a0/g, " "));
+      }
+    const kasim = await sor("karaoke_ozeti", {}, "tuzla");
+    assert.deepEqual([kasim.json.ay, kasim.json.rezervasyon.sayi, kasim.json.rezervasyon.iptal, kasim.json.rezervasyonsuzSayac.sayi], ["2026-11", 3, 1, 1]);
+    for (const kapali of ["marina", "nairobi", "mombasa"]) assert.deepEqual(Object.keys((await sor("karaoke_ozeti", {}, kapali)).json).sort(), ["kapali", "kapsam"], kapali);
+    assert.equal((await sor("karaoke_ozeti", { ay: "2026-12" }, "tuzla")).hata, true);
+  });
+
   // ---------------------------------------------------------------- Hepsi
 
   const SORULAR: [string, unknown][] = [
@@ -345,6 +387,7 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     ["bugunun_icgoruleri", {}],
     ["zayi_ikram", { ay: "2026-11" }],
     ["zayi_ikram", { gun: "2026-11-24" }],
+    ["karaoke_ozeti", { ay: "2026-11" }],
   ];
 
   test("tek şubenin yanıtında öbür şube yok; personel ve şubelerle sınırlı yönetici okuyamaz", async () => {

@@ -5,7 +5,7 @@ import "server-only";
 import type { z } from "zod";
 
 import { asilposIkramCheck } from "@/lib/asilpos/ikram";
-import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, KARAOKE_ELSEWHERE, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { latestSalesMonth } from "@/lib/calc/insights";
@@ -13,6 +13,7 @@ import { PRICE_ALERT_DAYS } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
 import { cashReportSummary, type CashTillLike } from "@/lib/mcp/answers/cash";
 import { checkRange, ToolInputError } from "@/lib/mcp/answers/common";
+import { karaokeAyi } from "@/lib/mcp/answers/karaoke";
 import { monthSummary, yearSummary } from "@/lib/mcp/answers/month";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { sharedPaymentsAnswer, upcomingPayments } from "@/lib/mcp/answers/payments";
@@ -21,11 +22,12 @@ import { productProfitability } from "@/lib/mcp/answers/products";
 import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
 import { zayiAyi, zayiGunu, type ZayiKasasi } from "@/lib/mcp/answers/zayi";
-import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "@/lib/mcp/schemas";
+import { araInput, ayOzetiInput, karaokeOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "@/lib/mcp/schemas";
 import type { ParaBicimi } from "@/lib/format";
 import { sesAyOzeti, sesYabanciAyOzeti, sesYabanciYilOzeti, sesYilOzeti } from "@/lib/kisisel-ucret";
 import { kapsamParasi } from "@/lib/para";
-import { kapsamSubeTipi } from "@/lib/branch-features";
+import { featureInScope, kapsamSubeTipi } from "@/lib/branch-features";
+import { businessDay, computeOccupancy, dayStart, monthPeriod } from "@/lib/karaoke/occupancy";
 import { addDays, daysBetween, shiftMonth, todayTR } from "@/lib/reminders";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 import { brutMarjEkranda, subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
@@ -40,13 +42,15 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadSearchIndex } from "@/server/data/search";
 import { loadSupplierLedger } from "@/server/data/suppliers";
 import { dayWaste, wasteEntriesBetween } from "@/server/data/waste";
+import { loadMonthStats } from "@/server/karaoke/board";
+import { loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { loadUpcoming } from "@/server/notify/digest";
 
 /*
  * Claude bağlantısının araçları (docs/CLAUDE-BAGLANTISI.md): her biri panelin okuyucusundan veriyi alır, saf yanıt
  * kurucusuna (src/lib/mcp/answers/*) verir. Yalnız okur: buradaki her @/server içe aktarımı
  * tests/claude-guvenlik.test.ts'teki izin listesinde; yazan (ensure*, eşitleme, hava durumu, kayıt) hiçbir şey
- * çağrılmaz. Ertelenenler (CRITIQUE2 §6): karaoke_ozeti, hammadde_fiyat_gecmisi.
+ * çağrılmaz. Ertelenen (CRITIQUE2 §6): hammadde_fiyat_gecmisi.
  */
 
 export interface ToolContext {
@@ -340,6 +344,29 @@ export const TOOLS = [
         }
         const [model, entries] = await Promise.all([loadModel(), wasteEntriesBetween(`${ay}-01`, addDays(`${shiftMonth(ay, 1)}-01`, -1))]);
         return { ...zayiAyi(model, entries, { ay, limit: args.limit }, { base: ctx.base, para }) };
+      });
+    },
+  }),
+  tool({
+    name: "karaoke_ozeti",
+    title: "Karaoke ay özeti",
+    description:
+      "Karaoke ekranının ay kartı ve Karaoke › Doluluk: ayın rezervasyon sayısı, saati, tutarı ve iptalleri, rezervasyonsuz oturumlar; odanın doluluk oranı, saat başına gelir, uzatma, son dakika iptali ve kaç gün önceden ayrıldığı. Yalnız ayın toplamları: misafir adı ve tek tek rezervasyon verilmez. Örnek: 'Bu ay karaoke nasıl gidiyor?', 'Ekimde karaoke doluluğu yüzde kaçtı?'." +
+      DESCRIPTION_TAIL,
+    inputSchema: karaokeOzetiInput,
+    run: async (args, ctx) => {
+      const bugun = businessDay(ctx.now.getTime());
+      const buAy = todayTR(ctx.now).slice(0, 7);
+      const ay = args.ay ?? buAy;
+      if (ay > buAy) throw new ToolInputError("Ay bu aydan sonra olamaz");
+      return scoped(args.sube, "arac:karaoke_ozeti", async (scope, _label, { branches }) => {
+        const kapali = tipKapisi("/panel/karaoke", scope, branches);
+        if (kapali) return kapali;
+        // Karaoke yalnız karaokesi açık şubede (ekranın kendi kapısı)
+        if (!featureInScope("karaoke", scope, branches)) return { kapali: KARAOKE_ELSEWHERE };
+        const period = monthPeriod(ay, bugun);
+        const [stats, sessions, { hours }] = await Promise.all([loadMonthStats(ay), loadOccupancySessions(new Date(dayStart(period.from)), new Date(dayStart(period.to))), readKaraokeHours()]);
+        return { ...karaokeAyi({ ay, stats }, { ...computeOccupancy(sessions, period, { hours }), period, hours }, ctx) };
       });
     },
   }),

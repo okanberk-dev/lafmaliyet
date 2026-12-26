@@ -16,7 +16,7 @@ export const onayMetin = katalog("bağlantı onayı", {
     kendiniTanitiyor: (ad: string) => `Uygulama kendini “${ad}” olarak tanıtıyor.`,
     neYapabilir: "Claude neler yapabilir?",
     yapabilir: [
-      "Maliyet, kâr, satış, zayi ve ikram, fatura, tedarikçi, ödeme ve kasa verilerinizi okuyabilir.",
+      "Maliyet, kâr, satış, zayi ve ikram, karaoke, fatura, tedarikçi, ödeme ve kasa verilerinizi okuyabilir.",
       "Panelde hiçbir şeyi değiştiremez, silemez, ödendi işaretleyemez.",
       "Parolalar, e-posta adresleri, IBAN ve telefon gibi bilgiler gönderilmez.",
     ] as Uclu,
@@ -33,7 +33,7 @@ export const onayMetin = katalog("bağlantı onayı", {
     kendiniTanitiyor: (ad) => `The app calls itself “${ad}”.`,
     neYapabilir: "What can Claude do?",
     yapabilir: [
-      "It can read your cost, profit, sales, waste and comp, invoice, supplier, payment and till data.",
+      "It can read your cost, profit, sales, waste and comp, karaoke, invoice, supplier, payment and till data.",
       "It can’t change, delete or mark anything as paid in the panel.",
       "Passwords, email addresses, IBANs, phone numbers and the like are not sent.",
     ],

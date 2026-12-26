@@ -130,6 +130,13 @@ export const zayiIkramInput = z
   })
   .strict();
 
+export const karaokeOzetiInput = z
+  .object({
+    ay: zAy.optional().describe("Ay, YYYY-MM; verilmezse bu ay"),
+    sube: zSube,
+  })
+  .strict();
+
 export type AyOzetiInput = z.output<typeof ayOzetiInput>;
 export type UrunKarliligiInput = z.output<typeof urunKarliligiInput>;
 export type ZamEtkisiInput = z.output<typeof zamEtkisiInput>;
@@ -138,3 +145,4 @@ export type OdemelerInput = z.output<typeof odemelerInput>;
 export type KasaRaporlariInput = z.output<typeof kasaRaporlariInput>;
 export type AraInput = z.output<typeof araInput>;
 export type ZayiIkramInput = z.output<typeof zayiIkramInput>;
+export type KaraokeOzetiInput = z.output<typeof karaokeOzetiInput>;

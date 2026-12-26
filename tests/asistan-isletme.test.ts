@@ -505,6 +505,7 @@ test("kayıtlı yanıt (AI_REPLAY): yeni sorular kendi araçlarına gider", () =
     komisyon_kanallari: ["Hakedişlerde geciken var mı?", "Yemek kartı komisyon oranım kaç?", "Which commission payouts are late?"],
     bugunun_icgoruleri: ["Bugünün içgörüleri", "Bugün öne çıkan ne var?", "Today's insights"],
     gunluk_ciro_kiyas: ["Gün gün ciromu göster", "Dün geçen haftaya göre nasıldı?", "Show my daily revenue compared to last week"],
+    karaoke_ozeti: ["Bu ay karaoke nasıl gidiyor?", "Karaoke occupancy this month"],
     zayi_ikram: ["Bu ay ne kadar zayi verdik?", "Bugün ne ikram edildi?", "How much waste this month?"],
   })) for (const q of sorular) assert.equal(route(q), ad, q);
   // Eski sorular yerinde

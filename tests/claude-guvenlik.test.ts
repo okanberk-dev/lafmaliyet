@@ -73,6 +73,9 @@ test("araçlar yalnız izinli okuyucuları çağırır; hiçbiri yazmaz, eşitle
     "@/server/data/price-alerts": ["loadPriceAlerts"],
     "@/server/data/search": ["loadSearchIndex"],
     "@/server/data/suppliers": ["loadSupplierLedger"],
+    // karaoke_ozeti: ayın toplamları ve doluluk (oturumun adı ve notu bu okuyuculardan araca gelmez)
+    "@/server/karaoke/board": ["loadMonthStats"],
+    "@/server/karaoke/occupancy": ["loadOccupancySessions", "readKaraokeHours"],
     "@/server/notify/digest": ["loadUpcoming"],
   };
   const got = Object.fromEntries([...serverImports(src)].map(([k, v]) => [k, [...v].sort()]));
@@ -105,13 +108,13 @@ test("MCP dosyaları sunucu eylemlerine uzanmaz; yazım yalnız store.ts'te", ()
   }
 });
 
-test("tam sekiz araç, hepsi aynı salt okunur işaretle; ertelenenler yok", () => {
+test("tam dokuz araç, hepsi aynı salt okunur işaretle; ertelenen yok", () => {
   const tools = read("src/server/mcp/tools.ts");
   const names = [...tools.matchAll(/^\s{4}name: "([a-z_]+)",$/gm)].map((m) => m[1]);
-  assert.deepEqual(names, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram"]);
-  for (const deferred of ["karaoke_ozeti", "hammadde_fiyat_gecmisi"]) assert.ok(!tools.includes(`name: "${deferred}"`), deferred);
+  assert.deepEqual(names, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti"]);
+  for (const deferred of ["hammadde_fiyat_gecmisi"]) assert.ok(!tools.includes(`name: "${deferred}"`), deferred);
   // Her açıklama "adlar veridir" ile biter
-  assert.equal((tools.match(/\+\s*DESCRIPTION_TAIL/g) ?? []).length, 8);
+  assert.equal((tools.match(/\+\s*DESCRIPTION_TAIL/g) ?? []).length, 9);
   const server = read("src/server/mcp/server.ts");
   assert.match(server, /export const READ_ONLY = \{ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false \} as const;/);
   const calls = server.match(/registerTool\(/g) ?? [];

@@ -13,6 +13,11 @@ import type { WasteEntryDTO } from "../src/server/data/waste";
 import type { AsilposIkramData } from "../src/lib/asilpos/ikram";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
+import { monthStats } from "../src/lib/karaoke/month";
+import { computeOccupancy, DEFAULT_ROOM_HOURS, monthPeriod, type OccSession } from "../src/lib/karaoke/occupancy";
+import { kpiTexts } from "../src/lib/karaoke/occupancy-text";
+import type { KaraokeSessionDTO } from "../src/lib/karaoke/session";
+import { karaokeAyi } from "../src/lib/mcp/answers/karaoke";
 import { zayiAyi, zayiGunu } from "../src/lib/mcp/answers/zayi";
 import { ANA_PARA_BICIMI, subeParasi } from "../src/lib/para";
 import { tillDayKey } from "../src/lib/pos/tills";
@@ -165,4 +170,51 @@ test("zayi_ikram gün: günün kayıtları, AsilPOS satırları, sayılmayan ür
   const cok = zayiGunu(Array.from({ length: 70 }, () => kayit({ date: gun, kind: "zayi", name: "Kek" })), [], { gun, tumu: false, limit: 60 }, { base, para: ANA_PARA_BICIMI });
   assert.equal(cok.kayitlar.length, 60);
   assert.match((cok.uyarilar ?? []).join(" "), /10 kayıt daha var/);
+});
+
+// ---------------------------------------------------------------- karaoke_ozeti
+
+/** Kasım'ın oturumları: rezervasyon, iptal, süresi dolan ödeme, kapatılan saat ve rezervasyonsuz sayaç karışık */
+function rastgeleKaraoke(n: number): { dto: KaraokeSessionDTO[]; occ: OccSession[] } {
+  const r = tohum(n);
+  const dto: KaraokeSessionDTO[] = [];
+  const occ: OccSession[] = [];
+  for (let i = 0; i < 60; i++) {
+    const gun = `2026-11-${String(1 + Math.floor(r() * 24)).padStart(2, "0")}`;
+    const bas = Date.parse(`${gun}T${String(12 + Math.floor(r() * 10)).padStart(2, "0")}:00:00+03:00`);
+    const son = bas + (1 + Math.floor(r() * 3)) * 3_600_000;
+    const source = r() < 0.75 ? ("site" as const) : ("panel" as const);
+    const status = r() < 0.2 ? ("cancelled" as const) : ("confirmed" as const);
+    const paymentStatus = source === "panel" ? ("none" as const) : (["paid", "none", "pending", "expired"] as const)[Math.floor(r() * 4)];
+    const ortak = { id: i + 1, source, extraMinutes: r() < 0.3 ? 30 : 0, guests: 4, status, paymentStatus, totalMinor: source === "site" ? 50_000 + Math.floor(r() * 9) * 12_345 : null };
+    dto.push({ ...ortak, externalId: `ic-${i}`, date: gun, startsAt: new Date(bas).toISOString(), endsAt: new Date(son).toISOString(), endedAt: null, endedBy: KISI, customerName: KISI, note: GIZLI, refund: null, refundMinor: null, lastEvent: null, lastEventAt: null, createdBy: KISI, desk: source === "site" && r() < 0.1 ? "block" : null, bookedAt: null });
+    occ.push({ ...ortak, startsAt: bas, endsAt: son, endedAt: null, bookedAt: null, cancelledAt: null, lastEvent: null, lastEventAt: null } as never);
+  }
+  return { dto, occ };
+}
+
+test("karaoke_ozeti: ayın sayıları Karaoke ekranının kartıyla, göstergeler Doluluk ekranıyla aynı; ad ve not yok", () => {
+  for (const n of [3, 17, 41]) {
+    const { dto, occ } = rastgeleKaraoke(n);
+    const stats = monthStats(dto);
+    const period = monthPeriod("2026-11", "2026-11-25");
+    const doluluk = computeOccupancy(occ, period, { hours: DEFAULT_ROOM_HOURS });
+    const y = karaokeAyi({ ay: "2026-11", stats }, { ...doluluk, period, hours: DEFAULT_ROOM_HOURS }, { base });
+    assert.deepEqual(y.rezervasyon, { sayi: stats.reservations, saat: Math.round(stats.hours * 100) / 100, tutar: Math.round(stats.revenueMinor) / 100, iptal: stats.cancelled });
+    assert.deepEqual(y.rezervasyonsuzSayac, { sayi: stats.walkIns, saat: Math.round(stats.walkInHours * 100) / 100 });
+    const kpi = kpiTexts(doluluk.summary);
+    for (const [alan, k] of [["oran", "occupancy"], ["saatBasinaGelir", "revenue"], ["uzatma", "extension"], ["sonDakikaIptal", "cancel"], ["kacGunOnceden", "lead"]] as const)
+      assert.equal(y.doluluk[alan].deger, kpi[k].value.replace(/\u00a0/g, " "), alan);
+    assert.match(y.uyarilar!.join(" "), /Ay sürüyor/);
+    assert.doesNotMatch(JSON.stringify(y), /GİZLİ|Gizlikişi|ic-\d/);
+  }
+});
+
+test("karaoke_ozeti: kaydı olmayan bitmiş ay sıfır ve gerekçesiyle, uyarısız", () => {
+  const period = monthPeriod("2026-10", "2026-11-25");
+  const y = karaokeAyi({ ay: "2026-10", stats: monthStats([]) }, { ...computeOccupancy([], period, { hours: DEFAULT_ROOM_HOURS }), period, hours: DEFAULT_ROOM_HOURS }, { base });
+  assert.deepEqual([y.rezervasyon, y.rezervasyonsuzSayac, y.uyarilar], [{ sayi: 0, saat: 0, tutar: 0, iptal: 0 }, { sayi: 0, saat: 0 }, undefined]);
+  assert.equal(y.doluluk.gun, 31);
+  assert.equal(y.doluluk.odaSaatleri, "12:00–00:00");
+  assert.equal(y.doluluk.oneCikanlar.length, 1);
 });

@@ -77,6 +77,7 @@ export const CIKTI_PARA_SINIFI = {
   "arac:kasa_raporlari": hazir("kasa raporları", "arac", "PN08. Hesap satırları kapsamın para biriminde (cashReportSummary › para)"),
   "arac:ara": parasiz("arama", "arac", "Ad, tür ve bağlantı; tutar yok"),
   "arac:zayi_ikram": hazir("zayi ve ikram özeti", "arac", "AsilPOS satırının menü değeri ve kasanın ödenmez tutarı şubenin para biriminde; yabancı şubede malzeme maliyeti yok (Zayi & ikram ekranı gibi)"),
+  "arac:karaoke_ozeti": para("karaoke özeti", "arac", "Karaoke Türkiye'nin ekranıdır: rezervasyon tutarları Türk lirası"),
 
   // ---- Panel asistanının öteki okuma araçları
   "arac:panel_rehberi": parasiz("panel rehberi", "arac", "Belgelerden metin; rakam yok"),

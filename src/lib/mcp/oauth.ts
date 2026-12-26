@@ -649,6 +649,9 @@ export function callSummary(tool: string, args: Record<string, unknown> | null |
     case "zayi_ikram":
       parts.push(dayOr(a.gun) ?? monthOr(a.ay) ?? m.buAy);
       break;
+    case "karaoke_ozeti":
+      parts.push(monthOr(a.ay) ?? m.buAy);
+      break;
   }
   const rest = parts.filter((p): p is string => Boolean(p));
   if (!rest.length) return label;
