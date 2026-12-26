@@ -6,7 +6,8 @@ import { dayLabel, isBlock, isCancelledBooking, isHold, timeRange, trClock, type
 
 /**
  * "Gelmedi" işaretinin saf kuralları (sunucu, ekran ve testler paylaşır; docs/KARAOKE.md › Gelmedi). Misafiri gelmeyen
- * rezervasyon başlangıcından sonraki 30 dakikada onaysız işaretlenir ve aynı sürede geri alınır. Sayacı kullanılmış
+ * rezervasyon başlangıcından sonraki 30 dakikada onaysız işaretlenir; aynı sürede herkes, rezervasyonun bitişine kadar
+ * yönetici geri alır. Sayacı kullanılmış
  * (uzatılmış ya da bitirilmiş) rezervasyon, rezervasyonsuz sayaç, kapatılan saat ve iptal işaretlenmez. İşaret ödemeye,
  * iadeye ve siteye dokunmaz. Testler: tests/karaoke-gelmedi.test.ts, tests/karaoke-gelmedi-db.test.ts.
  */
@@ -23,9 +24,9 @@ export function inNoShowWindow(startsAt: Date | string, atMs: number): boolean {
 }
 
 /**
- * Satırın geçerli işareti, yoksa null. İşaret konduğu saatin rezervasyonuna aittir: site rezervasyonu başka saate
- * taşırsa eşitleme sütunları silmez, ama işaret yeni saatin süresinde değildir ve sayılmaz (yeni saatte sayaç yine
- * başlar, yeniden işaretlenebilir). SQL'deki eşi: src/server/karaoke/extend.ts › notNoShow
+ * Satırın geçerli işareti, yoksa null. İşaret konduğu saatin rezervasyonuna aittir: site başlangıcı değiştirince
+ * eşitleme iki sütunu boşaltır; burada da yeni saatin süresinde olmayan işaret sayılmaz.
+ * SQL'deki eşi: src/server/karaoke/extend.ts › notNoShow
  */
 export function noShowAtOf(r: { startsAt: Date; noShowAt?: Date | null }): Date | null {
   return r.noShowAt && inNoShowWindow(r.startsAt, r.noShowAt.getTime()) ? r.noShowAt : null;
@@ -37,8 +38,9 @@ export const NO_SHOW_TEXT = {
   extended: zMetin(karaokeOrtakMetin, (m) => m.gelmediUzatilmis),
   ended: zMetin(karaokeOrtakMetin, (m) => m.gelmediBitirilmis),
   window: zMetin(karaokeOrtakMetin, (m) => m.gelmediSuresi(NO_SHOW_MINUTES)),
-  undoWindow: zMetin(karaokeOrtakMetin, (m) => m.gelmediGeriAlmaSuresi(NO_SHOW_MINUTES)),
-  undoFirst: zMetin(karaokeOrtakMetin, (m) => m.gelmediOnceGeriAlin),
+  undoStaff: zMetin(karaokeOrtakMetin, (m) => m.gelmediGeriAlmaSuresi(NO_SHOW_MINUTES)),
+  undoEnded: zMetin(karaokeOrtakMetin, (m) => m.gelmediRezervasyonBitti),
+  undoFirst: zMetin(karaokeOrtakMetin, (m) => m.gelmediOnceGeriAlin(NO_SHOW_MINUTES)),
 } as const;
 
 /** İşaretlenebilir mi (null: evet). Zaten işaretli satırı çağıran ayırır (ikinci basış bir şey yapmaz) */
@@ -55,9 +57,14 @@ export function noShowRefusal(
   return inNoShowWindow(s.startsAt, nowMs) ? null : NO_SHOW_TEXT.window;
 }
 
-/** İşaret geri alınabilir mi (null: evet): işaretlemeyle aynı süre */
-export function noShowUndoRefusal(s: { startsAt: Date | string }, nowMs: number): string | null {
-  return inNoShowWindow(s.startsAt, nowMs) ? null : NO_SHOW_TEXT.undoWindow;
+/**
+ * İşaret geri alınabilir mi (null: evet): personel işaretlemeyle aynı sürede, yönetici (`adminLevel`) rezervasyonun
+ * bitişine kadar. Bitince kimse: geri alınan işaret süre doldu alarmını çaldırırdı
+ */
+export function noShowUndoRefusal(s: { startsAt: Date | string; endsAt: Date | string }, role: "admin" | "staff", nowMs: number): string | null {
+  if (nowMs >= ms(s.endsAt)) return NO_SHOW_TEXT.undoEnded;
+  // yönetici-kapsamı: sube düzey; karaokenin şubesi eylemde
+  return role === "admin" || inNoShowWindow(s.startsAt, nowMs) ? null : NO_SHOW_TEXT.undoStaff;
 }
 
 /** Yöneticinin bildirimi: gün, saat, kişi sayısı ve kimin işaretlediği; misafirin adı ve tutar yok (kilit ekranı) */

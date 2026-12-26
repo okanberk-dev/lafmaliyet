@@ -13,7 +13,7 @@ import { monthStats } from "../src/lib/karaoke/month";
 import { inNoShowWindow, NO_SHOW_TEXT, noShowAtOf, noShowMessage, noShowRefusal, noShowUndoRefusal } from "../src/lib/karaoke/no-show";
 import { computeOccupancy, DEFAULT_ROOM_HOURS, occSessionsOf, resolvePeriod, type OccRow } from "../src/lib/karaoke/occupancy";
 import { kpiTexts } from "../src/lib/karaoke/occupancy-text";
-import { holdsRoom, siteOverlaps } from "../src/lib/karaoke/overlap";
+import { holdsRoom, noShowUndoConflict, runningOthers, siteOverlaps } from "../src/lib/karaoke/overlap";
 import { alarmPlan, isLive, isPlayable, phase, type KaraokeSessionDTO } from "../src/lib/karaoke/session";
 
 const MIN = 60_000;
@@ -52,13 +52,43 @@ const marked = (over: Partial<KaraokeSessionDTO> = {}) => booking({ noShowAt: is
 test("süre: 0. ve 30. dakika işaretlenir ve geri alınır, 31. dakika ve başlangıçtan öncesi olmaz", () => {
   for (const t of [at(0), at(30), at(30, 59)]) {
     assert.equal(noShowRefusal(booking(), t), null, iso(t));
-    assert.equal(noShowUndoRefusal(booking(), t), null, iso(t));
+    assert.equal(noShowUndoRefusal(booking(), "staff", t), null, iso(t));
   }
   for (const t of [at(31), at(0) - 1, at(-5), at(90)]) {
     assert.equal(noShowRefusal(booking(), t), NO_SHOW_TEXT.window, iso(t));
-    assert.equal(noShowUndoRefusal(booking(), t), NO_SHOW_TEXT.undoWindow, iso(t));
+    assert.equal(noShowUndoRefusal(booking(), "staff", t), NO_SHOW_TEXT.undoStaff, iso(t));
   }
   assert.equal(inNoShowWindow(new Date(START), at(30)), true);
+});
+
+test("geri alma: yönetici rezervasyonun bitişine kadar, personel 30 dakika; bitince kimse; ret ne yapılacağını söyler", () => {
+  for (const t of [at(0), at(31), at(119, 59)]) assert.equal(noShowUndoRefusal(booking(), "admin", t), null, iso(t));
+  for (const role of ["admin", "staff"] as const) assert.equal(noShowUndoRefusal(booking(), role, at(120)), NO_SHOW_TEXT.undoEnded, role);
+  for (const text of [NO_SHOW_TEXT.undoStaff, NO_SHOW_TEXT.undoFirst]) {
+    assert.match(text, /yönetici/i);
+    assert.match(text, /hızlı sayac/i);
+  }
+});
+
+test("geri alırken odada süren başka oturum: adı ve bitişiyle sorulur; bitmiş, başlamamış, işaretli ya da kapatılan sayılmaz", () => {
+  const timer = (over: Partial<KaraokeSessionDTO> = {}) =>
+    booking({ id: 20, source: "panel", externalId: null, customerName: null, startsAt: iso(at(15)), endsAt: iso(at(75)), ...over });
+  const busy = (list: KaraokeSessionDTO[], t = at(20)) => runningOthers(list, 7, t).map((s) => s.id);
+  assert.deepEqual(busy([marked(), timer()]), [20], "işaretlinin kendisi sayılmaz");
+  assert.deepEqual(busy([timer({ endedAt: iso(at(18)) })]), []);
+  assert.deepEqual(busy([timer()], at(75)), [], "süresi doldu");
+  assert.deepEqual(busy([timer({ extraMinutes: 15 })], at(75)), [20], "uzatma dahil");
+  assert.deepEqual(busy([timer()], at(14)), [], "başlamadı");
+  // Uzamış önceki rezervasyon da odadadır; işaretli, iptal ya da kapatılan saat değildir
+  const other = (over: Partial<KaraokeSessionDTO>) => booking({ id: 30, startsAt: iso(at(-60)), endsAt: iso(at(0)), extraMinutes: 30, ...over });
+  assert.deepEqual(busy([other({})]), [30]);
+  for (const over of [{ status: "cancelled" }, { desk: "block" }, { noShowAt: iso(at(-50)) }] as Partial<KaraokeSessionDTO>[]) assert.deepEqual(busy([other(over)]), []);
+
+  assert.equal(noShowUndoConflict([]), null);
+  const c = noShowUndoConflict([timer(), other({})])!;
+  assert.match(c.message, /Rezervasyonsuz oturum \(bitişi 21:15\); Deniz \(bitişi 20:30\)/);
+  assert.match(c.message, /Yine de geri alınsın mı\?$/);
+  assert.match(noShowUndoConflict([timer()], "en")!.message, /Walk-in session \(until 21:15\).*Undo anyway\?$/);
 });
 
 test("işaretlenmeyenler: sayaç, kapatılan saat, tutma, iptal ve iade, uzatılmış ya da bitirilmiş oturum", () => {
@@ -144,6 +174,29 @@ test("doluluk: gelmeyen dolu süreye, oturum sayısına ve saat başına gelire 
   assert.deepEqual([moved.noShows, moved.occupiedMin], [0, 120]);
   assert.match(kpiTexts(both).cancel.sub, /^2 rezervasyon · iptal yok · 1 gelmedi$/);
   assert.equal(kpiTexts(one).cancel.sub, "1 rezervasyon · iptal yok", "gelmeyen yokken metin aynı");
+});
+
+test("ay kartı ve doluluk aynı gelmeyen sayısını verir: iade edilen, iadesi süren, süresi dolan ve iptal sayılmaz", () => {
+  const states = [
+    ["confirmed", "paid", 1],
+    ["confirmed", "none", 1],
+    ["requested", "none", 1],
+    ["confirmed", "refunded", 0],
+    ["confirmed", "refunding", 0],
+    ["confirmed", "expired", 0],
+    ["requested", "expired", 0],
+    ["requested", "pending", 0],
+    ["cancelled", "refunded", 0],
+    ["cancelled", "expired", 0],
+    ["cancelled", "none", 0],
+  ] as const;
+  const period = resolvePeriod("4h", undefined, START + 3 * 24 * 60 * MIN);
+  for (const [status, paymentStatus, n] of states) {
+    const s = marked({ status, paymentStatus });
+    const occ = occSessionsOf([{ ...s, startsAt: new Date(s.startsAt), endsAt: new Date(s.endsAt), endedAt: null, bookedAt: null, cancelledAt: null, lastEventAt: null, channel: "web", noShowAt: new Date(at(12)) } as OccRow]);
+    const doluluk = computeOccupancy(occ, period, { hours: DEFAULT_ROOM_HOURS }).summary.noShows;
+    assert.deepEqual([monthStats([s]).noShows, doluluk], [n, n], `${status} ${paymentStatus}`);
+  }
 });
 
 test("bildirim: gün, saat, kişi ve işaretleyen; misafirin adı ve tutar yok", () => {

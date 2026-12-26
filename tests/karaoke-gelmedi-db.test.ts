@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { desc, eq, like } from "drizzle-orm";
+import { desc, eq, like, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -29,7 +29,7 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
   let db: import("../src/server/db").DB;
   let actions: typeof import("../src/server/actions/karaoke");
   let core: typeof import("../src/server/karaoke/timer");
-  type Who = { id: number; name: string; email: string; role: "admin" | "staff" | "accountant"; branchId: string | null };
+  type Who = { id: number; name: string; email: string; role: "admin" | "staff" | "accountant"; branchId: string | null; subeKapsami?: string[]; anaIsletme?: boolean };
   const users: Record<"ali" | "veli" | "tuzla" | "marina" | "muhasebe", Who> = {
     ali: { id: 0, name: "Ali", email: "ali@ornek.com", role: "admin", branchId: null },
     veli: { id: 0, name: "Veli", email: "veli@ornek.com", role: "admin", branchId: null },
@@ -46,6 +46,7 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
   };
   const realFetch = globalThis.fetch;
   let siteRows: SiteReservation[] = [];
+  let siteComplete = false;
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -62,7 +63,7 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const to = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
       if (to.origin !== "http://site.test") return realFetch(input, init);
-      const body = { now: new Date().toISOString(), from: to.searchParams.get("from"), to: to.searchParams.get("to"), complete: false, reservations: siteRows };
+      const body = { now: new Date().toISOString(), from: to.searchParams.get("from"), to: to.searchParams.get("to"), complete: siteComplete, reservations: siteRows };
       return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
     }) as typeof fetch;
     const require = createRequire(import.meta.url);
@@ -182,7 +183,32 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
     const id = await booking(3);
     const before = (await logs()).length;
     me = users.ali;
-    const both = await Promise.all([actions.markKaraokeNoShow(id), actions.markKaraokeNoShow(id), actions.markKaraokeNoShow(id)]);
+    // Havuzun bağlantıları önceden açılır (yoksa basışlar tek bağlantıda sıraya girer), satır dışarıdan kilitlenir: üç basış
+    // da satırda beklerken bırakılır. Kilitsiz okuma (lockSession'ın FOR UPDATE'i) üçünü de "işaretsiz" okur ve yazardı
+    await Promise.all([1, 2, 3, 4].map(() => db.execute(sql`select pg_sleep(0.05)`)));
+    const holder = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    let release = () => {};
+    const released = new Promise<void>((r) => (release = r));
+    let held: Promise<unknown> = Promise.resolve();
+    await new Promise<void>((locked, fail) => {
+      held = holder.begin(async (tx) => {
+        await tx`select id from karaoke_sessions where id = ${id} for update`;
+        locked();
+        await released;
+      });
+      held.catch(fail);
+    });
+    const presses = Promise.all([actions.markKaraokeNoShow(id), actions.markKaraokeNoShow(id), actions.markKaraokeNoShow(id)]);
+    let waiting = 0;
+    for (let i = 0; i < 200 && waiting < 3; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      [{ waiting }] = await admin<{ waiting: number }[]>`select count(*)::int as waiting from pg_stat_activity where datname = ${DB_NAME} and wait_event_type = 'Lock'`;
+    }
+    release();
+    await held;
+    await holder.end();
+    assert.equal(waiting, 3, "üç basış da aynı anda satırda bekledi");
+    const both = await presses;
     await settled();
     assert.deepEqual(both.map(error), [null, null, null]);
     assert.equal((await logs()).length, before + 1);
@@ -198,8 +224,8 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
     await refused(core.markNoShowCore(db, actor, id, when(-1)), NO_SHOW_TEXT.window);
     await refused(core.markNoShowCore(db, actor, id, when(31)), NO_SHOW_TEXT.window);
     assert.ok(await core.markNoShowCore(db, actor, id, when(0)), "0. dakika");
-    await refused(core.undoNoShowCore(db, actor, id, when(31)), NO_SHOW_TEXT.undoWindow);
-    assert.ok(await core.undoNoShowCore(db, actor, id, when(30)), "30. dakikada geri alınır");
+    await refused(core.undoNoShowCore(db, actor, id, when(31)), NO_SHOW_TEXT.undoStaff);
+    assert.equal((await core.undoNoShowCore(db, actor, id, when(30))).status, "undone", "30. dakikada geri alınır");
     assert.ok(await core.markNoShowCore(db, actor, id, when(30)), "30. dakika");
     // Eylem de aynı saate bakar
     assert.equal(error(await actions.markKaraokeNoShow(await booking(32))), NO_SHOW_TEXT.window);
@@ -223,6 +249,47 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
     assert.match(all[0].detail ?? "", /Tuna işaretlemişti \(\d\d:\d\d\)$/);
   });
 
+  test("30. dakikadan sonra: personel geri alamaz, yönetici rezervasyonun bitişine kadar alır; başka şubenin yöneticisi alamaz", async () => {
+    const mark = (minutesAgo: number) => booking(minutesAgo, { noShowAt: new Date(Date.now() - (minutesAgo - 10) * MIN), noShowBy: "Tuna" });
+    const id = await mark(31);
+    assert.equal(error(await actions.undoKaraokeNoShow(id)), NO_SHOW_TEXT.undoStaff);
+    me = { ...users.ali, subeKapsami: ["marina"], anaIsletme: false };
+    assert.equal(error(await actions.undoKaraokeNoShow(id)), KARAOKE_ELSEWHERE);
+    assert.ok((await rowOf(id)).noShowAt, "işaret durur");
+    me = { ...users.ali, subeKapsami: ["tuzla"], anaIsletme: false };
+    assert.equal(error(await actions.undoKaraokeNoShow(id)), null);
+    assert.equal((await rowOf(id)).noShowAt, null);
+    const late = await mark(119);
+    me = users.ali;
+    assert.equal(error(await actions.undoKaraokeNoShow(late)), null, "bitişe kadar");
+    const over = await mark(121);
+    assert.equal(error(await actions.undoKaraokeNoShow(over)), NO_SHOW_TEXT.undoEnded);
+    assert.ok((await rowOf(over)).noShowAt, "bitmiş rezervasyonun işareti durur");
+  });
+
+  test("odada başka oturum sürerken geri alma: sunucu sorar ve yazmaz, onaylanınca alır; oturum bitince sormaz", async () => {
+    const id = await booking(10);
+    await actions.markKaraokeNoShow(id);
+    const [timer] = await db
+      .insert(s.karaokeSessions)
+      .values({ source: "panel", date: "2026-10-24", startsAt: new Date(Date.now() - 2 * MIN), endsAt: new Date(Date.now() + 58 * MIN), createdBy: "Tuna" })
+      .returning();
+    const before = (await logs()).length;
+    const asked = await actions.undoKaraokeNoShow(id);
+    assert.ok(asked.ok && asked.data.conflict, "soru döner");
+    assert.match(asked.data.conflict.message, /Rezervasyonsuz oturum \(bitişi \d\d:\d\d\)/);
+    assert.ok((await rowOf(id)).noShowAt, "onaysız geri alınmaz");
+    assert.equal((await logs()).length, before);
+    const forced = await actions.undoKaraokeNoShow(id, { force: true });
+    assert.ok(forced.ok && !forced.data.conflict, "onaylandı");
+    assert.equal((await rowOf(id)).noShowAt, null);
+    await actions.markKaraokeNoShow(id);
+    await actions.endKaraokeSession(timer.id);
+    const free = await actions.undoKaraokeNoShow(id);
+    assert.ok(free.ok && !free.data.conflict, "oda boşaldı, sorulmaz");
+    assert.equal((await rowOf(id)).noShowAt, null);
+  });
+
   test("bildirim gitmeden geri alındıysa gönderilmez", async () => {
     const id = await booking(5);
     const { sendNoShowPush } = await import("../src/server/karaoke/no-show-push");
@@ -244,6 +311,8 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
     }
     await settled();
     assert.equal(pushes.length, 0);
+    // Yukarıdaki oturumlar odada sürüyor sayılmasın (geri alma sorardı)
+    await db.delete(s.karaokeSessions);
 
     const id = await booking(10);
     await actions.markKaraokeNoShow(id);
@@ -276,7 +345,7 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
     assert.ok((await rowOf(id)).noShowAt, "işaret durur");
   });
 
-  test("site eşitlemesi işareti silmez; saati taşınan rezervasyonda işaret yeni saate geçmez", async () => {
+  test("site eşitlemesi işareti silmez; başlangıcı değişince siler ve eski saate dönse de geri gelmez", async () => {
     const id = await booking(10);
     await actions.markKaraokeNoShow(id);
     const row = await rowOf(id);
@@ -309,9 +378,46 @@ describe("Karaoke: Gelmedi işareti (veritabanında)", { skip: !SERVER_URL && "S
     siteRows = [site({ startsAt: new Date(row.startsAt.getTime() + 120 * MIN).toISOString(), endsAt: new Date(row.endsAt.getTime() + 120 * MIN).toISOString() })];
     assert.equal((await syncKaraoke("manual")).status, "ok");
     const moved = await rowOf(id);
-    assert.ok(moved.noShowAt, "sütun silinmez");
-    const dto = toSessionDTO(moved, { admin: false });
-    assert.deepEqual([dto.noShowAt, dto.noShowBy], [null, null], "yeni saatte işaretli değil");
+    assert.deepEqual([moved.noShowAt, moved.noShowBy], [null, null], "iki sütun da boşalır");
+    // Eski saatine döndü: eski işaret geri gelmez
+    siteRows = [site()];
+    assert.equal((await syncKaraoke("manual")).status, "ok");
+    const back = await rowOf(id);
+    assert.deepEqual([back.startsAt.getTime(), back.noShowAt, back.noShowBy], [row.startsAt.getTime(), null, null]);
+  });
+
+  test("geçmişi siteden almak da işareti korur, başlangıç değişince siler", async () => {
+    const day = 24 * 60;
+    const id = await booking(20 * day, { noShowAt: new Date(Date.now() - (20 * day - 10) * MIN), noShowBy: "Tuna" });
+    const row = await rowOf(id);
+    const { importKaraokeHistory } = await import("../src/server/karaoke/history");
+    const site = (shiftMin: number) => ({
+      id: row.externalId!,
+      date: row.date,
+      startHour: 20,
+      hours: 2,
+      startsAt: new Date(row.startsAt.getTime() + shiftMin * MIN).toISOString(),
+      endsAt: new Date(row.endsAt.getTime() + shiftMin * MIN).toISOString(),
+      guests: 6,
+      status: "confirmed" as const,
+      paymentStatus: "paid" as const,
+      firstName: "Deniz",
+      note: null,
+      totalMinor: 120_000,
+      channel: "web",
+      createdAt: row.startsAt.toISOString(),
+      updatedAt: row.startsAt.toISOString(),
+    });
+    const read = async (shiftMin: number) => {
+      siteRows = [site(shiftMin) as unknown as SiteReservation];
+      siteComplete = true;
+      assert.equal((await importKaraokeHistory({ deadline: Date.now() + 60_000 })).status, "ok");
+      siteComplete = false;
+      const r = await rowOf(id);
+      return [r.guests, r.startsAt.getTime() - row.startsAt.getTime(), r.noShowBy, r.noShowAt === null];
+    };
+    assert.deepEqual(await read(0), [6, 0, "Tuna", false]);
+    assert.deepEqual(await read(60), [6, 60 * MIN, null, true]);
   });
 
   test("doluluğun okuması işareti getirir: dolu süreye girmez, ayrı sayılır", async () => {

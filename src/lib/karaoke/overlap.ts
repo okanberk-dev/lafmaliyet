@@ -2,6 +2,7 @@ import type { Dil } from "@/lib/dil";
 import { blockReason } from "./desk";
 import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
 import { dayLabel, isBlock, isHold, isNoShow, timeRange, trClock, type KaraokeSessionDTO } from "./session";
+import { sessionName } from "./timer-requests";
 
 /**
  * Rezervasyonsuz oturumun (hızlı sayaç) ya da bir oturumun uzatmasının sitedeki bir rezervasyonla çakışması (saf;
@@ -143,4 +144,21 @@ export function roomBusyUntil(booking: OverlapSession, sessions: readonly Overla
     until = Math.max(until ?? endOf(s), endOf(s));
   }
   return until;
+}
+
+/**
+ * "Gelmedi" geri alınırken odada süren başka oturumlar (`exceptId`: işaretli rezervasyonun kendisi): süren sayaç ve o an
+ * odayı tutan öteki rezervasyon (uzaması bitmemiş önceki grup). Kapatılan saat oturum değildir
+ */
+export function runningOthers<T extends OverlapSession>(sessions: readonly T[], exceptId: number, nowMs: number): T[] {
+  return sessions
+    .filter((s) => s.id !== exceptId && (runningPanelSession(s, nowMs) || (holdsRoom(s) && !isBlock(s) && startOf(s) <= nowMs && endOf(s) > nowMs)))
+    .sort((a, b) => endOf(b) - endOf(a) || a.id - b.id);
+}
+
+/** Geri almanın sorusu (sunucu yazmadan döner, ekran onay alıp `force` ile yeniden gönderir): hangi oturum, ne zamana kadar */
+export function noShowUndoConflict(running: readonly OverlapSession[], dil: Dil = "tr"): { title: string; message: string } | null {
+  if (!running.length) return null;
+  const m = karaokeOrtakMetin(dil);
+  return { title: m.gelmediOdaDolu, message: m.gelmediGeriAlinsinMi(running.map((s) => m.gelmediSurenOturum(sessionName(s, dil), trClock(endOf(s)).time)).join("; ")) };
 }

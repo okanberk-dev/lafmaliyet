@@ -1,11 +1,12 @@
 import "server-only";
 
-import { eq, isNull, and, sql } from "drizzle-orm";
+import { eq, gt, isNull, lte, ne, and, sql } from "drizzle-orm";
 
 import { dilli } from "@/lib/dil/hata";
 import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
 import { noShowAtOf, noShowRefusal, noShowUndoRefusal } from "@/lib/karaoke/no-show";
-import { DESK_BLOCK_CHANNEL, deskKindOfChannel } from "@/lib/karaoke/session";
+import { runningOthers } from "@/lib/karaoke/overlap";
+import { DESK_BLOCK_CHANNEL, deskKindOfChannel, type KaraokeSessionDTO } from "@/lib/karaoke/session";
 
 import {
   deletedLogDetail,
@@ -26,7 +27,7 @@ import { schema as s, type DB } from "@/server/db";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, withdrawOwn, type StaffRequestRow } from "@/server/staff-requests/core";
 import { UserError } from "@/server/user-error";
 
-import { bumpKaraokeVersion } from "./board";
+import { bumpKaraokeVersion, toSessionDTO } from "./board";
 import { notNoShow } from "./extend";
 import { currentVia } from "@/server/activity-via";
 import { karaokeBranchId } from "@/server/branches";
@@ -120,18 +121,38 @@ export async function markNoShowCore(db: DB, me: KaraokeActor, id: number, now =
   });
 }
 
-/** "Gelmedi"yi geri al: işaretlemeyle aynı sürede. Kimin işaretlediği ize yazılır; işaretli değilse bir şey yapmaz (null) */
-export async function undoNoShowCore(db: DB, me: KaraokeActor, id: number, now = new Date()): Promise<KaraokeSessionRow | null> {
+/** Odada o an süren öteki oturumlar (kural src/lib/karaoke/overlap.ts › runningOthers) */
+async function runningInRoom(tx: Tx, exceptId: number, now: Date): Promise<KaraokeSessionDTO[]> {
+  const k = s.karaokeSessions;
+  const rows = await tx
+    .select()
+    .from(k)
+    // Bitişte sol taraf sütun değil, ifade: sürücü Date'i kendisi çevirmez, ISO metni verilir (board.ts loadSessions gibi)
+    .where(and(ne(k.id, exceptId), isNull(k.endedAt), lte(k.startsAt, now), gt(sql`${k.endsAt} + make_interval(mins => ${k.extraMinutes})`, now.toISOString())))
+    .limit(20);
+  return runningOthers(rows.map((r) => toSessionDTO(r, { admin: false })), exceptId, now.getTime());
+}
+
+export type UndoNoShowResult = { status: "undone" } | { status: "none" } | { status: "ask"; running: KaraokeSessionDTO[] };
+
+/**
+ * "Gelmedi"yi geri al: personel işaretlemeyle aynı sürede, yönetici rezervasyonun bitişine kadar (noShowUndoRefusal).
+ * Kimin işaretlediği ize yazılır; işaretli değilse bir şey yapmaz ("none"). Odada başka oturum sürüyorsa ve onaylanmadıysa
+ * (`force`) yazmaz, süren oturumlarla döner ("ask"): eski ekran soruyu atlayamaz.
+ */
+export async function undoNoShowCore(db: DB, me: KaraokeActor, id: number, now = new Date(), force = false): Promise<UndoNoShowResult> {
   return db.transaction(async (tx) => {
     const row = await lockSession(tx, id);
     if (!row) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.oturumBulunamadi));
-    if (!noShowAtOf(row)) return null;
-    const refusal = noShowUndoRefusal(row, now.getTime());
+    if (!noShowAtOf(row)) return { status: "none" as const };
+    const refusal = noShowUndoRefusal(row, me.role, now.getTime());
     if (refusal) throw new UserError(refusal);
+    const running = force ? [] : await runningInRoom(tx, row.id, now);
+    if (running.length) return { status: "ask" as const, running };
     await tx.update(s.karaokeSessions).set({ noShowAt: null, noShowBy: null, updatedAt: now }).where(eq(s.karaokeSessions.id, row.id));
     await logIn(tx, me, "Karaoke gelmedi işareti geri alındı", noShowUndoLogDetail(row));
     await bumpKaraokeVersion(tx);
-    return row;
+    return { status: "undone" as const };
   });
 }
 

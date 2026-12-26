@@ -135,7 +135,8 @@ async function applyWindow(tx: Tx, w: HistoryWindow, snapshot: SiteSnapshot, now
     if (!historyChanged(prev, values)) continue;
     await tx
       .update(k)
-      .set({ ...values, updatedAt: now })
+      // Başlangıç değiştiyse "Gelmedi" silinir (düzenli eşitleme gibi: sync.ts)
+      .set({ ...values, ...(prev.startsAt.getTime() !== values.startsAt.getTime() ? { noShowAt: null, noShowBy: null } : {}), updatedAt: now })
       .where(eq(k.id, prev.id));
     updated++;
   }

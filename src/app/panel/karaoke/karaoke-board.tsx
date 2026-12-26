@@ -476,6 +476,8 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** Elle satırı kaldırma onayı (saatler sitede yeniden açılır) */
   const [confirmRemove, setConfirmRemove] = useState(false);
+  /** "Gelmedi" geri alınırken odada başka oturum sürüyor (sunucu sorar, onaylanınca yine de geri alınır) */
+  const [undoClash, setUndoClash] = useState<{ title: string; message: string } | null>(null);
   /** Silme isteğinin penceresi: açılınca istemci anahtarı üretilir (çift dokunuş ikinci istek açmaz) */
   const [askKey, setAskKey] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -528,6 +530,15 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
       await refreshLive();
     });
   }
+  function undoNoShow(force = false) {
+    startAction(async () => {
+      const res = await undoKaraokeNoShow(s.id, { force });
+      if (!res.ok) return void toast.error(res.error);
+      if (res.data.conflict) return setUndoClash(res.data.conflict);
+      toast.success(soz.gelmediGeriAlindi);
+      await refreshLive();
+    });
+  }
   function withdraw(requestId: number) {
     startAction(async () => {
       const res = await withdrawStaffRequest(requestId);
@@ -546,6 +557,9 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   // Elle satır: kaldırma düğmesi kuralın izin verdiği kişiye (personelde ilk 10 dakika; sonrası yönetici)
   // yönetici-kapsamı: sube görünüm düzeyi
   const canRemove = Boolean(s.desk) && s.status !== "cancelled" && deskRemoveRefusal(s, adminLevel(env.role), now) === null;
+  // "Gelmedi"yi geri almak: personel ilk 30 dakikada, yönetici rezervasyonun bitişine kadar (kural sunucuyla aynı)
+  // yönetici-kapsamı: sube görünüm düzeyi
+  const canUndoNoShow = p === "noshow" && noShowUndoRefusal(s, adminLevel(env.role), now) === null;
   // Ters çakışma: sitedeki rezervasyon şu an süren rezervasyonsuz sayaçla kesişiyor (oda o saate kadar dolu; ad yok)
   const busyUntil = roomBusyUntil(s, env.running, now);
   return (
@@ -618,8 +632,8 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
             <RotateCcw size={14} /> {soz.geriAc}
           </Button>
         ) : null}
-        {p === "noshow" && !noShowUndoRefusal(s, now) ? (
-          <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => undoKaraokeNoShow(s.id), soz.gelmediGeriAlindi)} className="min-h-11 sm:min-h-8" aria-label={soz.gelmediyiGeriAl(nameOf(s))}>
+        {canUndoNoShow ? (
+          <Button variant="ghost" size="sm" disabled={pending} onClick={() => undoNoShow()} className="min-h-11 sm:min-h-8" aria-label={soz.gelmediyiGeriAl(nameOf(s))}>
             <Undo2 size={14} aria-hidden="true" /> {soz.geriAl}
           </Button>
         ) : null}
@@ -649,6 +663,18 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           </Button>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={undoClash !== null}
+        onClose={() => setUndoClash(null)}
+        onConfirm={() => {
+          setUndoClash(null);
+          undoNoShow(true);
+        }}
+        title={undoClash?.title ?? soz.gelmedi}
+        description={undoClash?.message}
+        confirmLabel={soz.yineDeGeriAl}
+        tone="primary"
+      />
       <ConfirmDialog
         open={confirmRemove}
         onClose={() => setConfirmRemove(false)}

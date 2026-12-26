@@ -20,7 +20,7 @@ import {
   type DeskInput,
   type DeskKind,
 } from "@/lib/karaoke/desk";
-import { extensionWindow, overlapConflict, siteOverlaps, type OverlapAction, type OverlapConflict } from "@/lib/karaoke/overlap";
+import { extensionWindow, noShowUndoConflict, overlapConflict, siteOverlaps, type OverlapAction, type OverlapConflict } from "@/lib/karaoke/overlap";
 import { NO_SHOW_TEXT, noShowAtOf } from "@/lib/karaoke/no-show";
 import { reminderPlanned } from "@/lib/karaoke/reminder";
 import { DESK_BLOCK_CHANNEL, durationLabel, trClock } from "@/lib/karaoke/session";
@@ -265,15 +265,20 @@ export async function markKaraokeNoShow(id: number) {
   });
 }
 
-/** "Gelmedi"yi geri al: işaretlemeyle aynı sürede; kimin işaretlediği işlem geçmişinde kalır */
-export async function undoKaraokeNoShow(id: number) {
+/**
+ * "Gelmedi"yi geri al: personel ilk 30 dakikada, yönetici rezervasyonun bitişine kadar; kimin işaretlediği işlem geçmişinde
+ * kalır. Odada başka oturum sürüyorsa (ve `force` yoksa) geri alınmaz, `{ conflict }` döner.
+ */
+export async function undoKaraokeNoShow(id: number, opts: { force?: boolean } = {}): Promise<ActionResult<{ conflict: { title: string; message: string } | null }>> {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
-    await undoNoShowCore(getDb(), me, sid);
+    const force = z.boolean().optional().parse(opts?.force);
+    const out = await undoNoShowCore(getDb(), me, sid, new Date(), force);
+    if (out.status === "ask") return { conflict: noShowUndoConflict(out.running, await istekDili()) };
     refresh();
-    return null;
+    return { conflict: null };
   });
 }
 
