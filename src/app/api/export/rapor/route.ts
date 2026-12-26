@@ -79,7 +79,9 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
       if (!icerik) return metin(m.raporBos, 404);
       const marka = sube ? epostaMarkasi(sube) : hesapMarkasiOf(kutuk, user);
       const kitap = raporKitabi(icerik.dosya, { para, marka, dil: dosyaDili, now: new Date() });
-      const ad = [DOSYA_ONEKI[marka], raporDosyaMetin(dosyaDili).dosya[rapor], ...icerik.ek, ...(sube ? [sube.id] : [])].join("-");
+      // "Yan yana" kipinde şube seçiliyken de bütün şubeler yazılır: ad yalnız tek şubenin dosyasında şubeyi söyler
+      const tekSube = sube && icerik.subeler.every((id) => id === sube.id) ? [sube.id] : [];
+      const ad = [DOSYA_ONEKI[marka], raporDosyaMetin(dosyaDili).dosya[rapor], ...icerik.ek, ...tekSube].join("-");
       return new Response(await kitap.xlsx.writeBuffer(), {
         headers: {
           "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -94,8 +96,8 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   }
 });
 
-/** Raporun tabloları ve dosya adının dönemi; bu seçimde rapor yoksa null (ekranda "şube seçin", "sayım yok") */
-type Icerik = { dosya: RaporDosyasi; ek: string[] } | null;
+/** Raporun tabloları, içindeki şubeler ve dosya adının dönemi; bu seçimde rapor yoksa null (ekranda "şube seçin", "sayım yok") */
+type Icerik = { dosya: RaporDosyasi; subeler: string[]; ek: string[] } | null;
 
 const donemEki = (aylar: readonly string[]) => (aylar.length > 1 ? [aylar[0], aylar[aylar.length - 1]] : [...aylar]);
 
@@ -106,16 +108,16 @@ async function raporIcerigi(rapor: RaporAdi, user: CurrentUser, q: { ay: string 
   switch (rapor) {
     case "karsilastirma": {
       const data = await loadBranchCompare(ay, spanParam(q.sure));
-      return data && { dosya: karsilastirmaDosyasi(data, disarida, dil), ek: donemEki(data.months) };
+      return data && { dosya: karsilastirmaDosyasi(data, disarida, dil), subeler: data.branches.map((b) => b.id), ek: donemEki(data.months) };
     }
     case "iscilik": {
       const gorunum = iscilikGorunumu(q.gorunum, can(user.role, "maas"));
       const data = await loadLaborReport(ay);
-      return data && { dosya: iscilikDosyasi(data, gorunum, ay === current, disarida, dil), ek: [data.month, ...(gorunum === "gun" ? [raporDosyaMetin(dil).gunluk] : [])] };
+      return data && { dosya: iscilikDosyasi(data, gorunum, ay === current, disarida, dil), subeler: data.branches.map((b) => b.id), ek: [data.month, ...(gorunum === "gun" ? [raporDosyaMetin(dil).gunluk] : [])] };
     }
     case "kacak": {
       const data = await loadLeakReport(q.ay);
-      return data.state === "ok" && data.report ? { dosya: kacakDosyasi(data.report, data.branchName, disarida, dil), ek: [data.report.month] } : null;
+      return data.state === "ok" && data.report ? { dosya: kacakDosyasi(data.report, data.branchName, disarida, dil), subeler: [], ek: [data.report.month] } : null;
     }
     case "kayip": {
       const data = await loadLossSummary(ay, spanParam(q.sure));
@@ -125,14 +127,14 @@ async function raporIcerigi(rapor: RaporAdi, user: CurrentUser, q: { ay: string 
       const yabanci = yabanciParada(para.birim);
       const { kutuk } = await gorunurSubeler();
       const yabanciNot = yabanci ? yabanciKayitNotu("kayip", subeYeri(await currentBranchScope(), kutuk, dil), para.birim, dil, magaza) : null;
-      return { dosya: kayipDosyasi(data, { para, yabanci, magaza, yabanciNot }, disarida, dil), ek: donemEki(data.months) };
+      return { dosya: kayipDosyasi(data, { para, yabanci, magaza, yabanciNot }, disarida, dil), subeler: data.branches.map((b) => b.id), ek: donemEki(data.months) };
     }
   }
 }
 
 async function magazaKacagi(sube: BranchRow, ay: string | null, dil: Dil): Promise<Icerik> {
   const veri = await magazaKacakOku(sube.id, ay);
-  return veri.durum === "ok" && veri.rapor ? { dosya: magazaKacakDosyasi(veri.rapor, veri.subeAdi, dil), ek: [veri.ay] } : null;
+  return veri.durum === "ok" && veri.rapor ? { dosya: magazaKacakDosyasi(veri.rapor, veri.subeAdi, dil), subeler: [sube.id], ek: [veri.ay] } : null;
 }
 
 /** "Tümü"nün başlığının altındaki satır (ToplamdaYok bileşeni gibi): toplamın dışında kalan şubeler, yalnız yöneticide */
