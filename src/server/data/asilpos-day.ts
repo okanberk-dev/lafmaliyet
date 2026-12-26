@@ -20,6 +20,7 @@ import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadCardExpenseLines } from "@/server/asilpos/card-expenses";
 import { earliestSwitchDay, switchDayFor } from "@/lib/pos/tills";
 import type { ParaBicimi } from "@/lib/format";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 import { kayitParasi } from "@/server/para";
 import { loadSwitchDays } from "@/server/pos/tills";
 
@@ -125,10 +126,12 @@ export async function loadKasaAsilposDays(
   const switchDay = earliestSwitchDay(switchDays);
   if (switchDay === null || to < switchDay) return of;
   const start = from > switchDay ? from : switchDay;
-  const rows = await db
+  const gelen = await db
     .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, z: s.posDayReports.z, offDevice: s.posDayReports.offDevice, okc: s.posDayReports.okc, iadeler: s.posDayReports.iadeler, receivedAt: s.posDayReports.receivedAt })
     .from(s.posDayReports)
     .where(and(gte(s.posDayReports.date, start), lte(s.posDayReports.date, to)));
+  // Şubelerle sınırlı yöneticide öbür şubenin gün sonu düşer (docs/ROLLER.md): para birimi onun kütüğünde yok
+  const rows = gelen.filter((r) => satirGorunur(r.branchId));
   // Özetin metinleri günün şubesinin para biriminde
   const paraOf = new Map<string, ParaBicimi>();
   for (const b of new Set(rows.map((r) => r.branchId))) paraOf.set(b, await kayitParasi(b));

@@ -17,6 +17,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - İngilizce hazırlanan vardiya planının, aylık kontrol listesi belgesinin ve personel belgesinin dosya adı da İngilizce.
 - Mağaza seçiliyken panelde kafeye özgü söz yok, Türkçede de İngilizcede de: arama ekranları arar, örnekler ve açıklamalar mağazanın işine göre yazılır, karaoke, reçete ve zayi anılmaz. Mağazanın İngilizce dosyası da mağazada doğru olanı söyler.
 - Mağazada kullanılmayan bir ekran adresle açılırsa başlığı ve açıklaması aynı dilde; kafeyi anlatan açıklama ve düğmeler görünmez.
+- Yalnız seçili şubeleri gören yöneticide Onaylar'ın kasa bölümü ve Kasa'nın ay listesi, öbür şubelerde bekleyen istek ya da gün sonu olsa da eksiksiz açılır; yalnız kendi şubelerinin kayıtları görünür.
 - Paneli Türkçe kullanan kafelerde sözler ve dosyalar aynı kalır. Muhasebeciye giden dosyaların içeriği, e-postalar ve WhatsApp metni değişmez.
 
 ## 0.166.0 (26 Aralık 2026)

@@ -406,6 +406,8 @@ sorusundan önce uygulanır.
   okunamazsa kapsam "Tümü"ye düşmez, istek hata verir.
 - Merkezi şube koşulları verilen kapsamı kişinin şubeleriyle kesiştirir. "Tümü" bir **küme belirteci**dir, `hepsi` değil:
   karşılaştırma `tumuMu`, `kapsamIcerir` ve `kumeIdleri` ile yapılır, `=== ALL_BRANCHES` ile değil.
+- Sorguda şubesiyle süzülmeyen satır (Onaylar'ın bekleyen kasa istekleri, AsilPOS'un gün sonları) okunur okunmaz `satirGorunur` ile
+  süzülür; kartı ve özeti ondan sonra kurulur.
 - Kimlikle açılan kayıt kendi şubesiyle denetlenir; ret metni şubenin adını ve kaydın var olduğunu söylemez.
 - Yöneticiyi serbest okuyan satır (`isAdmin`, `role === "admin"`, şubesiz okuma) işaret ister:
   `// yönetici-kapsamı: <sınıf> <neden>`. Kaynak taraması işaretsiz yeni satırda düşer; bekleyen listesi boştur ve boş kalır.
