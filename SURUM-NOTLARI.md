@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.169.0 (26 Aralık 2026)
 
 - Asistan artık şu soruları da yanıtlar, rakamlar ilgili ekrandakiyle aynıdır: gün içinde kasadan ne çıktı, bu ay ne kadar zayi ve ikram verdik, yemek kartları ve platformlar ne kesti, hangi hakediş gecikti, ciro gün gün nasıl gitti.
-- "Dün geçen haftaya göre nasıldı?" diye sorabilirsiniz: son kapanan günü, haftayı ve ayı öncekiyle karşılaştırır. Raporu girilmemiş günün cirosu AsilPOS'tan geliyorsa bunu söyler.
+- "Dün geçen haftaya göre nasıldı?" diye sorabilirsiniz: son kapanan günü, haftayı ve ayı öncekiyle karşılaştırır. Raporu girilmemiş günün cirosu AsilPOS'tan geliyorsa bunu söyler. Ayın cirosunu elle girdiyseniz onu da söyler ve ekrandaki ay cirosunu verir.
 - "Bugünün içgörüleri" sorusuna Genel bakış'taki İçgörüler kartının notlarıyla yanıt verir.
 - Ayın karaoke özetini (rezervasyon, tutar, iptal, doluluk) ve bir hammaddenin fiyatının ne zaman, ne kadar değiştiğini de söyler.
 - Zayi ve ikram, karaoke ve fiyat geçmişi soruları panele bağladığınız Claude'da da çalışır; bağlantıyı yenilemeniz gerekmez.

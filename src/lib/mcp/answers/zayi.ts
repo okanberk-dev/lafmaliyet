@@ -79,7 +79,8 @@ export interface ZayiKasasi {
 }
 
 /** Bir günün zayi ve ikramı: panelin kayıtları ve şube şube AsilPOS'un satırları */
-export function zayiGunu(entries: readonly ZayiKaydi[], kasalar: readonly ZayiKasasi[], args: { gun: string; tumu: boolean; limit: number; subeAdi?: (id: string) => string }, ctx: ZayiContext) {
+export function zayiGunu(entries: readonly ZayiKaydi[], butunKasalar: readonly ZayiKasasi[], args: { gun: string; tumu: boolean; limit: number; subeAdi?: (id: string) => string }, ctx: ZayiContext) {
+  const kasalar = butunKasalar.map((k) => ({ ...k, ad: cleanName(k.ad, 60) }));
   const adOf = (id: string) => kasalar.find((k) => k.id === id)?.ad ?? args.subeAdi?.(id) ?? "kapalı şube";
   const sube = (ad: string) => (args.tumu ? { sube: ad } : {});
   const gelen = new Set(kasalar.filter((k) => k.asilpos?.received).map((k) => tillDayKey(k.id, args.gun)));
@@ -87,6 +88,8 @@ export function zayiGunu(entries: readonly ZayiKaydi[], kasalar: readonly ZayiKa
   const uyarilar: string[] = [];
   if (entries.length > gosterilen.length) uyarilar.push(`${num(entries.length - gosterilen.length)} kayıt daha var; Zayi & ikram ekranında hepsi görünür.`);
   if (entries.some((e) => !panelWasteCounts(e, gelen))) uyarilar.push("`sayilmaz` işaretli ürün ikramı sayılmaz: o gün AsilPOS'un ikramı sayılır.");
+  // Ekranın gün görünümü "Tümü"de AsilPOS günü olan ilk kasanın satırlarını gösterir (KALANLAR.md): fark söylenir
+  if (args.tumu && kasalar.filter((k) => k.asilpos).length > 1) uyarilar.push("Burada bütün şubelerin AsilPOS satırları var; Zayi & ikram ekranı Tümü seçiliyken yalnız bir kasanınkini gösterir, ötekiler için ekranda şube seçilir.");
   const asilpos = kasalar.flatMap((k) => {
     if (!k.asilpos) return [];
     const { received, offRevenue, lines, unprepared } = k.asilpos;

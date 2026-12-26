@@ -175,6 +175,30 @@ test("zayi_ikram gün: günün kayıtları, AsilPOS satırları, sayılmayan ür
   assert.match((cok.uyarilar ?? []).join(" "), /10 kayıt daha var/);
 });
 
+test("zayi_ikram gün: Tümü'de iki kasanın AsilPOS satırı varsa yanıt bütün şubelerin olduğunu, ekranın tek kasayı gösterdiğini söyler", () => {
+  const gun = "2026-10-10";
+  const laf: DayAsilposIkram = { switchDay: "2026-10-01", received: true, offRevenue: null, zByKind: null, lines: [], unprepared: null };
+  const kasa = (id: string, ad: string, asilpos: DayAsilposIkram | null) => ({ id, ad, asilpos, denetim: null });
+  const sor = (kasalar: Parameters<typeof zayiGunu>[1], tumu: boolean) => (zayiGunu([], kasalar, { gun, tumu, limit: 60 }, { base, para: ANA_PARA_BICIMI }).uyarilar ?? []).join(" ");
+  const iki = [kasa("tuzla", "Tuzla", laf), kasa("marina", "Marina", laf)];
+  assert.match(sor(iki, true), /bütün şubelerin AsilPOS satırları.*ekranı Tümü seçiliyken yalnız bir kasanınkini gösterir/);
+  assert.equal(zayiGunu([], iki, { gun, tumu: true, limit: 60 }, { base, para: ANA_PARA_BICIMI }).asilpos.length, 2);
+  // Ekranla yanıt aynıysa cümle yok: AsilPOS günü olan tek kasa ya da tek şube
+  assert.doesNotMatch(sor([kasa("tuzla", "Tuzla", null), kasa("marina", "Marina", laf)], true), /bir kasanınkini/);
+  assert.doesNotMatch(sor([kasa("marina", "Marina", laf)], false), /bir kasanınkini/);
+});
+
+test("zayi_ikram gün: şube adında satır sonu, yön ve görünmez karakter yanıta ve uyarıya girmez", () => {
+  const gun = "2026-10-10";
+  const ad = "Marina\n\u2028\u202e\u200b yeni satır";
+  const satir = { date: gun, kind: "ikram" as const, posName: "X", productId: 1, qty: 1, menuValue: 10, reason: null, name: ad };
+  const laf = { switchDay: "2026-10-01", received: false, offRevenue: null, zByKind: null, lines: [satir, satir], unprepared: null } as never;
+  const cevap = zayiGunu([kayit({ date: gun, kind: "zayi", name: ad, branchId: "marina" })], [{ id: "marina", ad, asilpos: laf, denetim: null }], { gun, tumu: true, limit: 1 }, { base, para: ANA_PARA_BICIMI });
+  const metinler = [cevap.kayitlar[0].ad, (cevap.kayitlar[0] as { sube?: string }).sube, (cevap.asilpos[0] as { sube?: string }).sube, cevap.asilpos[0].satirlar[0].ad, ...(cevap.uyarilar ?? [])];
+  assert.equal(metinler.length, 6);
+  for (const m of metinler) assert.doesNotMatch(m ?? "", /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u);
+});
+
 // ---------------------------------------------------------------- karaoke_ozeti
 
 /** Kasım'ın oturumları: rezervasyon, iptal, süresi dolan ödeme, kapatılan saat ve rezervasyonsuz sayaç karışık */

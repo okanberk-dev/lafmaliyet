@@ -475,6 +475,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/server/actions/notifications.ts",
       "src/server/ai/assistant/read-tools.ts",
       "src/server/assistant-reads/index.ts",
+      "src/server/assistant-reads/index.ts",
       "src/server/cari/kasa.ts",
       "src/server/data/kayip-onleme.ts",
       "src/server/data/model-once.ts",

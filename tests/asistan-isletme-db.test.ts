@@ -171,6 +171,10 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     }
     const tumu = await sor("kasadan_cikanlar", AY, ALL_BRANCHES);
     assert.ok(tumu.json.satirlar.some((r: Json) => r.sube === "kapalı şube"), "kapalı şubenin satırı toplamda ve listede");
+    // Şubelerin parçaları genel toplamı verir: kapanmış şubenin satırları da bir parça
+    const { kurus } = await import("../src/lib/money");
+    const topla = (alan: string) => kurus(tumu.json.subeler.reduce((a: number, x: Json) => a + x[alan], 0));
+    assert.deepEqual([topla("adet"), topla("tutar"), topla("teslim")], [tumu.json.toplam.adet, tumu.json.toplam.tutar, tumu.json.teslim.tutar]);
     assert.doesNotMatch(tumu.raw, KENYA_IZ);
     assert.doesNotMatch(tumu.raw, /Nairobi|KES/);
   });
@@ -322,6 +326,34 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     assert.doesNotMatch(tumu.raw, /Nairobi|Mombasa|KES/);
   });
 
+  test("gunluk_ciro_kiyas: ayın cirosu ve kaynağı Genel bakış'ınki; elle girilen ayda kasa satırları ayın cirosu diye sunulmaz", async () => {
+    const { loadModel } = await import("../src/server/data/dataset");
+    const gorulen = new Set<string>();
+    // Tohumda bütün aylar elle girilmiş: Marina'nın Kasım'ı kasa satırlarından gelsin (sonunda geri konur)
+    const marinaKasim = and(eq(s.months.branchId, "marina"), eq(s.months.month, "2026-11"))!;
+    const [elle] = await o.db.select({ posRevenue: s.months.posRevenue }).from(s.months).where(marinaKasim);
+    await o.db.update(s.months).set({ posRevenue: null }).where(marinaKasim);
+    for (const kapsam of ["tuzla", "marina", "nairobi", ALL_BRANCHES]) {
+      await girisYap(o, o.users.admin, kapsam);
+      const { monthInfo } = await kapsamda(kapsam, () => loadModel());
+      for (const [baslangic, bitis] of [["2026-10-01", "2026-10-31"], ["2026-10-26", BUGUN], ["2026-11-01", BUGUN]]) {
+        const { json } = await sor("gunluk_ciro_kiyas", { baslangic, bitis }, kapsam);
+        const ne = `${kapsam} ${baslangic}`;
+        const aylar = [...new Set([baslangic.slice(0, 7), bitis.slice(0, 7)])];
+        const kaynak = (ay: string) => monthInfo.get(ay)?.sources?.posRevenue ?? "none";
+        assert.deepEqual(json.ayCirosu, aylar.map((ay) => ({ ay, ciro: monthInfo.get(ay)?.posRevenue ?? null, kaynak: { manual: "elle girildi", kasa: "kasa satırları", none: "yok" }[kaynak(ay)] })), ne);
+        assert.equal(/Ayın cirosunu kuran/.test(json.kaynak), aylar.every((ay) => kaynak(ay) === "kasa"), ne);
+        assert.equal(/cirosu elle girilmiş/.test((json.uyarilar ?? []).join(" ")), aylar.some((ay) => kaynak(ay) === "manual"), ne);
+        for (const ay of aylar) gorulen.add(kaynak(ay));
+      }
+    }
+    assert.deepEqual([...gorulen].sort(), ["kasa", "manual", "none"]);
+    // "Tümü"de elle giren şube adıyla: Kasım'da yalnız Tuzla
+    const tumu = await sor("gunluk_ciro_kiyas", { baslangic: "2026-11-01", bitis: BUGUN }, ALL_BRANCHES);
+    assert.match(tumu.json.uyarilar.join(" "), /Kasım 2026 cirosu elle girilmiş \(Tuzla\)/);
+    await o.db.update(s.months).set({ posRevenue: elle.posRevenue }).where(marinaKasim);
+  });
+
   // ---------------------------------------------------------------- bugunun_icgoruleri
 
   test("bugunun_icgoruleri: Genel bakış'ın İçgörüler kartının notları (motorun olgularıyla); şube, Tümü ve yabancı şube", async () => {
@@ -334,7 +366,8 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
       await girisYap(o, o.users.admin, kapsam);
       const kart = (await kapsamda(kapsam, async () => loadIcgoruler({ model: await loadModel(), now: SIMDI, dil: "tr" })))!;
       const { json } = await sor("bugunun_icgoruleri", {}, kapsam);
-      assert.deepEqual(json.icgoruler.map((x: Json) => [x.baslik, x.rakam, x.neden]), kart.items.slice(0, 15).map((x) => [x.baslik, x.rakam, x.neden]), kapsam);
+      // Tutardaki bölünmez boşluk düz boşluk olarak gider (öteki araçlardaki gibi); sözler aynı
+      assert.deepEqual(json.icgoruler.map((x: Json) => [x.baslik, x.rakam, x.neden]), kart.items.slice(0, 15).map((x) => [x.baslik, x.rakam, x.neden].map((m) => m.replace(/\u00a0/g, " "))), kapsam);
       assert.equal(json.toplamNot, kart.items.length);
       toplam += kart.items.length;
     }
@@ -347,7 +380,7 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     const kenya = (await kapsamda("nairobi", () => loadIcgoruler({ now: SIMDI, dil: "tr" })))!;
     const { json, raw } = await sor("bugunun_icgoruleri", {}, "nairobi");
     assert.ok(json.icgoruler.length <= kenya.items.length);
-    assert.deepEqual(json.icgoruler.map((x: Json) => x.baslik), kenya.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, "KES", tip)).map((x) => x.baslik));
+    assert.deepEqual(json.icgoruler.map((x: Json) => x.baslik), kenya.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, "KES", tip)).map((x) => x.baslik.replace(/\u00a0/g, " ")));
     assert.doesNotMatch(raw, /₺/);
   });
 
@@ -450,5 +483,37 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     const once = await sayimlar();
     for (const [ad, girdi] of SORULAR) for (const kapsam of ["tuzla", "marina", "nairobi", ALL_BRANCHES]) await sor(ad, girdi, kapsam);
     assert.deepEqual(await sayimlar(), once);
+  });
+
+  // Son test: adları değiştirir
+  test("adlar: ürün, malzeme, kategori ve şube adındaki satır sonu, yön ve görünmez karakter hiçbir yanıta girmez; İçgörüler kartı adı olduğu gibi yazar", async () => {
+    const { loadIcgoruler } = await import("../src/server/data/icgoruler");
+    const { loadModel } = await import("../src/server/data/dataset");
+    const { cleanName } = await import("../src/lib/mcp/oauth");
+    const KOTU = "\n\u2028\u202e\u200b yeni satır";
+    const KOTU_KARAKTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+    const temiz = (v: unknown, ne: string) => {
+      if (typeof v === "string") assert.doesNotMatch(v, KOTU_KARAKTER, ne);
+      else if (v && typeof v === "object") for (const x of Object.values(v)) temiz(x, ne);
+    };
+    // Bütün malzemeler zamlı: kartta ürün adı taşıyan maliyet notu çıksın
+    const fiyatli = (await o.db.select().from(s.ingredients)).filter((i) => i.packagePrice > 0);
+    const gunOnce = (n: number) => new Date(SIMDI.getTime() - n * 86_400_000);
+    await o.db.insert(s.ingredientPrices).values(
+      fiyatli.flatMap((i) => [[9, i.packagePrice / 3], [2, i.packagePrice]].map(([n, packagePrice]) => ({ ingredientId: i.id, packagePrice, packageSize: i.packageSize, changedAt: gunOnce(n) }))),
+    );
+    await o.db.update(s.products).set({ name: sql`${s.products.name} || ${KOTU}` });
+    await o.db.update(s.ingredients).set({ name: sql`${s.ingredients.name} || ${KOTU}` });
+    await o.db.update(s.expenseCategories).set({ name: sql`${s.expenseCategories.name} || ${KOTU}` });
+    await o.db.update(s.wasteEntries).set({ name: sql`${s.wasteEntries.name} || ${KOTU}` });
+    await o.db.update(s.branches).set({ name: sql`${s.branches.name} || ${KOTU}` });
+    for (const kapsam of ["tuzla", "marina", ALL_BRANCHES]) {
+      await girisYap(o, o.users.admin, kapsam);
+      const kart = (await kapsamda(kapsam, async () => loadIcgoruler({ model: await loadModel(), now: SIMDI, dil: "tr" })))!;
+      assert.ok(kart.items.some((x) => x.tur === "maliyet-orani" && x.rakam.includes(KOTU)), `${kapsam}: kart adı olduğu gibi yazar`);
+      const { json } = await sor("bugunun_icgoruleri", {}, kapsam);
+      assert.deepEqual(json.icgoruler.map((x: Json) => [x.baslik, x.rakam, x.neden]), kart.items.slice(0, 15).map((x) => [x.baslik, x.rakam, x.neden].map((m) => cleanName(m, 300))), kapsam);
+    }
+    for (const [ad, girdi] of SORULAR) for (const kapsam of ["tuzla", "marina", "nairobi", ALL_BRANCHES]) temiz((await sor(ad, girdi, kapsam)).json, `${ad} ${kapsam}`);
   });
 });

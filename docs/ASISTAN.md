@@ -277,7 +277,7 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
 | Mal girişleri | Mal girişi ekranının Son kayıtlar listesi (mal girişi, düzeltme, transfer); tutar yalnız yöneticiye |
 | Kasadan çıkanlar | Bir gün ya da en çok 31 gün: harcama ve kasadan alınan tutarlar, kategorisi, belgesi, faturası gelmeyen alımlar (Kasa ekranı) |
 | Komisyon ve hakediş | Bir ayın kanal kanal satışı, kesileni, oranı, hakedişi ve vadesi; geciken hakediş (Komisyon & hakediş ekranı) |
-| Günlük ciro ve kıyas | Gün gün ciro ve hangi kayıttan geldiği, şubeler yan yana (en çok 31 gün; Genel bakış'ın günlük cirosu); son kapanmış günün, haftanın ve ayın öncekiyle kıyası |
+| Günlük ciro ve kıyas | Gün gün ciro ve hangi kayıttan geldiği, şubeler yan yana (en çok 31 gün; Genel bakış'ın günlük cirosu); son kapanmış günün, haftanın ve ayın öncekiyle kıyası. Ayın cirosu elle girildiyse bunu söyler ve ekrandaki ay cirosunu verir |
 | Bugünün içgörüleri | Genel bakış'ın İçgörüler kartındaki notlar, aynı sözler ve rakamlarla |
 | İşlem rehberi | Asistanın yapmadığı işlerde (silme, toplu, şifreli, riskli, ayar, güvenlik) ekran ve adımlar |
 
@@ -326,10 +326,12 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   yanıtlar kısa tutulur). Fiyat: milyon token başına girdi 2 $, çıktı 10 $, önbellekten okuma 0,10 $.
 - Sabit kısım (yönergeler, ekran listesi, kavramlar, araç tanımları) her istekte aynıdır ve önbellekten okunur; bir
   sorunun araç turları da önceki turu önbellekten okur.
-- Sabit önek (51 araç tanımı ve sistem istemi) yaklaşık 27–32 bin tokendir (tahmin: ~90 bin karakter Türkçe ve JSON;
-  sistem istemi ~25 bin karakter; anahtarsız ortamda `count_tokens` çağrılamadı). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre geçince
+- Sabit önek (52 araç tanımı ve sistem istemi) yaklaşık 83 bin karakterdir (Türkçe ve JSON; sistem istemi ~25 bini).
+  Token ve tutarlar bu karakter sayısından **tahmindir, ölçülmedi** (anahtarsız ortamda `count_tokens` çağrılamadı):
+  yaklaşık 25–30 bin token. 0.169.0'ın yedi okuma aracı öneki ~77 bin karakterden %9 büyüttü; ilk soruya tahminen
+  ≈ 0,007 $ ekler (öncesi ≈ 0,07–0,09 $). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre geçince
   sıradaki soru öneki yeniden önbelleğe yazar (1,25×). Bu yüzden iki rakam: **ilk soru ≈ 0,08–0,10 $** (önbellek soğuk;
-  önekin yazımı tek başına ≈ 0,07–0,08 $), **5 dakika içindeki sonraki sorular ≈ 0,01–0,03 $** (bir iki araç turu,
+  önekin yazımı tek başına ≈ 0,06–0,08 $), **5 dakika içindeki sonraki sorular ≈ 0,01–0,03 $** (bir iki araç turu,
   önek önbellekten okunur). Ayın toplamı Ayarlar › Fotoğraftan okuma kartındaki "Bu ay" tutarına girer (okumalar ve
   vardiya taslaklarıyla birlikte).
 - Efor neden **medium**: Sonnet 5.5'te `medium` çok adımlı araç kullanımı için, `low` sohbet için başlangıç noktasıdır.
@@ -402,8 +404,9 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   geçen ayla kalem kalem karşılaştır", "Kasa farklarında bir örüntü var mı?".
 - **Maliyet:** high eforda model daha uzun düşünür ve daha çok araç çağırır; çıktı tokeni (milyonu 10 $) birkaç
   katına çıkabilir. Üst düzey efor değişimi önbelleğin mesaj kısmını (bu modelde araç + sistem önekini de) geçersiz
-  kılar: derin soru öneki bir kez yeniden yazar (≈0,035–0,04 $); ardından gelen olağan soru, 5 dakika içinde yazılmış
-  medium önbelleğini okur. Tahmin: **derin soru ≈ 0,06–0,15 $** (olağan ≈ 0,01–0,05 $).
+  kılar: derin soru öneki bir kez yeniden yazar (≈0,06–0,08 $); ardından gelen olağan soru, 5 dakika içinde yazılmış
+  medium önbelleğini okur. Karakter sayısından tahmin, ölçüm değil: **derin soru ≈ 0,09–0,19 $** (olağan ≈ 0,01–0,03 $,
+  önbellek soğukken ≈ 0,08–0,10 $).
 - **Günlük sınır:** derin analiz **2 soru sayılır** (satır `ai_calls`'a eforu `high` ile yazılır; sayım satırın
   eforundan ağırlıklı yapılır, sayım ve ekleme yine tek işlemde). Bugün 2'den az hak kaldıysa anahtar kapalıdır;
   sunucu da "Derin analiz 2 soru sayılır; bugün 1 soru hakkı kaldı" der (429, `deep_cap`), olağan soru sorulabilir.

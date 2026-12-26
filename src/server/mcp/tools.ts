@@ -12,7 +12,7 @@ import { latestSalesMonth } from "@/lib/calc/insights";
 import { PRICE_ALERT_DAYS } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
 import { cashReportSummary, type CashTillLike } from "@/lib/mcp/answers/cash";
-import { checkRange, ToolInputError } from "@/lib/mcp/answers/common";
+import { checkRange, temizSubeler, ToolInputError } from "@/lib/mcp/answers/common";
 import { degisenHammaddeler, eslesenHammaddeler, hammaddeBul, hammaddeGecmisi } from "@/lib/mcp/answers/fiyat-gecmisi";
 import { karaokeAyi } from "@/lib/mcp/answers/karaoke";
 import { monthSummary, yearSummary } from "@/lib/mcp/answers/month";
@@ -118,7 +118,8 @@ async function scoped(
   cikti: CiktiAdi,
   fn: (scope: BranchScope, label: string, ek: { para: ParaBicimi; branches: readonly BranchRow[] }) => Promise<Record<string, unknown>>,
 ): Promise<Record<string, unknown>> {
-  const [branches, lock, current] = await Promise.all([listBranches(), staffBranchLock(), currentBranchScope()]);
+  const [kutuk, lock, current] = await Promise.all([listBranches(), staffBranchLock(), currentBranchScope()]);
+  const branches = temizSubeler(kutuk);
   const picked = raw === undefined ? { scope: current } : mcpBranchScope(raw, branches);
   if ("error" in picked) throw new ToolInputError(picked.error);
   const scope: BranchScope = picked.scope;
@@ -328,7 +329,7 @@ export const TOOLS = [
     name: "zayi_ikram",
     title: "Zayi ve ikram",
     description:
-      "Zayi & ikram ekranı. `ay`: ayın zayi ve ikram özeti (kayıt sayısı, malzeme maliyeti, ikramın menü değeri, kasanın ödenmez tutarı) ve en çok giden kalemler. `gun`: o günün kayıtları, AsilPOS'un ikram, ödenmez ve zayi satırları ve Z'deki ödenmez tutarıyla karşılaştırma. Örnek: 'Bu ay ne kadar zayi verdik?', 'Dün ne ikram edildi?'." +
+      "Zayi & ikram ekranı. `ay`: ayın kayıt sayısı, malzeme maliyeti, ikramın menü değeri, kasanın ödenmez tutarı ve en çok giden kalemler. `gun`: o günün kayıtları, AsilPOS'un ikram, ödenmez ve zayi satırları ve Z'deki ödenmez tutarıyla karşılaştırma. Örnek: 'Bu ay ne kadar zayi verdik?'." +
       DESCRIPTION_TAIL,
     inputSchema: zayiIkramInput,
     run: async (args, ctx) => {
@@ -355,7 +356,7 @@ export const TOOLS = [
     name: "karaoke_ozeti",
     title: "Karaoke ay özeti",
     description:
-      "Karaoke ekranının ay kartı ve Karaoke › Doluluk: ayın rezervasyon sayısı, saati, tutarı ve iptalleri, rezervasyonsuz oturumlar; odanın doluluk oranı, saat başına gelir, uzatma, son dakika iptali ve kaç gün önceden ayrıldığı. Yalnız ayın toplamları: misafir adı ve tek tek rezervasyon verilmez. Örnek: 'Bu ay karaoke nasıl gidiyor?', 'Ekimde karaoke doluluğu yüzde kaçtı?'." +
+      "Karaoke ekranının ay kartı ve Doluluk: ayın rezervasyon sayısı, saati, tutarı ve iptalleri, rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali ve kaç gün önceden ayrıldığı. Yalnız ayın toplamları: misafir adı ve tek tek rezervasyon yok. Örnek: 'Bu ay karaoke nasıl gidiyor?'." +
       DESCRIPTION_TAIL,
     inputSchema: karaokeOzetiInput,
     run: async (args, ctx) => {
@@ -378,7 +379,7 @@ export const TOOLS = [
     name: "hammadde_fiyat_gecmisi",
     title: "Hammadde fiyat geçmişi",
     description:
-      "Hammaddeler ekranının fiyat geçmişi. `hammadde` verilirse o hammaddenin en çok 31 günlük fiyat kayıtları (birim ve paket fiyatı, önceki kayda göre değişim), bugünkü fiyatı, aralıktan önceki son fiyatı ve ilk kaydı; verilmezse son 30 günde fiyatı en az %5 artan ve düşen hammaddeler. Daha eski kayıtlar için aralığı geriye alarak yeniden sor. Örnek: 'Süt en son ne zaman zamlandı?', 'Bu ay hangi hammaddelerin fiyatı değişti?'. Zamların kâra etkisi için zam_etkisi." +
+      "Hammaddeler ekranının fiyat geçmişi. `hammadde` verilirse o hammaddenin en çok 31 günlük fiyat kayıtları (birim ve paket fiyatı, önceki kayda göre değişim), bugünkü fiyatı, aralıktan önceki son fiyatı ve ilk kaydı (daha eskisi için aralığı geriye al); verilmezse son 30 günde fiyatı en az %5 artan ve düşen hammaddeler. Örnek: 'Süt en son ne zaman zamlandı?'. Zamların kâra etkisi için zam_etkisi." +
       DESCRIPTION_TAIL,
     inputSchema: hammaddeFiyatGecmisiInput,
     run: async (args, ctx) => {

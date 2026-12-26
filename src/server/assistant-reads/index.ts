@@ -11,6 +11,7 @@ import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { sesGunOlgulari, sesOdemeSatiri } from "@/lib/kisisel-ucret";
 import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
+import { cleanName } from "@/lib/mcp/oauth";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
@@ -263,22 +264,35 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
     await tamYonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, () => tillRows());
   },
+  // Genel bakış'ın ay cirosu ve kaynağı (page.tsx › d.info): elle yazılan, yoksa kasa satırlarından; "Tümü" şubelerin toplamı
+  monthRevenue: async (branchId, aylar) => {
+    await tamYonetici();
+    return withBranchScope(branchId ?? ALL_BRANCHES, async () => {
+      // para-ağacı: modelden yalnız ay bilgisinin cirosu ve kaynağı okunur; tutar kapsamın para biriminde yazılır
+      const { monthInfo } = await loadModel();
+      return aylar.map((ay) => {
+        const m = monthInfo.get(ay);
+        const elle = Object.entries(m?.byBranch ?? {}).filter(([, x]) => x.sources?.posRevenue === "manual").map(([id]) => id);
+        return { ay, ciro: m?.posRevenue ?? null, kaynak: m?.sources?.posRevenue ?? "none", elle };
+      });
+    });
+  },
   comparison: async (branchId, now) => {
     await tamYonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, async () => (await loadKiyas(undefined, now))?.data ?? null);
   },
   // Genel bakış'ın İçgörüler kartı (page.tsx › IcgoruBolumu): ana para biriminde hesap motorunun olgularıyla; yabancı para
-  // birimli şubede kasa satırlarından ve götürdüğü ekran o şubede açık olan notlar
+  // birimli şubede kasa satırlarından ve götürdüğü ekran o şubede açık olan notlar. Cümledeki adlar temizlenir (kart değişmez)
   insights: async (branchId, now) => {
     await tamYonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, async () => {
       const [dil, { birim }, tip] = await Promise.all([istekDili(), seciliPara(), seciliSubeTipi()]);
       if (!yabanciParada(birim)) {
         // para-ağacı: ana para birimli kapsamın modeli; notların tutarları şubenin para biriminde yazılır
-        const r = await loadIcgoruler({ model: await loadModel(), now, dil });
+        const r = await loadIcgoruler({ model: await loadModel(), now, dil, ad: cleanName });
         return r && { items: r.items, veri: r.veri, dil };
       }
-      const r = await loadIcgoruler({ now, dil });
+      const r = await loadIcgoruler({ now, dil, ad: cleanName });
       return r && { items: r.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, birim, tip)), veri: r.veri, dil };
     });
   },

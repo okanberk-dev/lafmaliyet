@@ -59,8 +59,9 @@ export const ASSISTANT_MAX_TOKENS = 8000;
  *
  * Maliyet notu: high eforda model daha uzun düşünür ve daha çok araç turu açar; çıktı tokeni (10 $ / M) birkaç katına
  * çıkabilir. Üst düzey `effort` değişimi mesajların önbelleğini (bu modelde araç + sistem önekini de) geçersiz kılar:
- * derin soru öneki bir kez yeniden önbelleğe yazar (≈0,035–0,04 $), sonraki olağan soru medium önbelleğini (5 dk içinde
- * yazılmışsa) okur. Tahmini derin soru ≈ 0,06–0,15 $ (olağan ≈ 0,01–0,05 $). Bu yüzden günlük sınıra 2 soru sayılır
+ * derin soru öneki bir kez yeniden önbelleğe yazar (≈0,06–0,08 $), sonraki olağan soru medium önbelleğini (5 dk içinde
+ * yazılmışsa) okur. Derin soru ≈ 0,09–0,19 $ (olağan ≈ 0,01–0,03 $, önbellek soğukken ≈ 0,08–0,10 $); tutarlar araç ve
+ * istem metninin karakter sayısından tahmindir, ölçülmedi (docs/ASISTAN.md › Model ve maliyet). Bu yüzden günlük sınıra 2 soru sayılır
  * (`weight`; src/server/ai/claude.ts satırın eforundan sayar). Mesaj içi efor (beta mid-conversation-output-config)
  * önbelleği korurdu; anahtarsız ortamda denenemediği için kullanılmadı (docs/ASISTAN.md › Açık kalanlar).
  */

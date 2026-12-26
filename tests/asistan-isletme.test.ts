@@ -109,6 +109,10 @@ function sahte(durum: Durum = { scope: "marina", calls: [] }, over: Partial<Isle
       durum.calls.push(`comparison:${branchId}`);
       return kiyasOf(branchId);
     },
+    monthRevenue: async (branchId, aylar) => {
+      durum.calls.push(`monthRevenue:${branchId}`);
+      return aylar.map((ay) => ({ ay, ciro: monthDays(ciroOf(branchId), ay).reduce((a, d) => a + d.revenue, 0), kaynak: "kasa" as const, elle: [] }));
+    },
     insights: async (branchId) => {
       durum.calls.push(`insights:${branchId}`);
       return { items: ICGORULER, veri: true, dil: "tr" };
@@ -132,6 +136,15 @@ const CIRO: Record<string, TillRow[]> = { tuzla: rastgeleCiro(5, "tuzla"), marin
 const ciroOf = (branchId: string | null) => (branchId === null ? [...CIRO.tuzla, ...CIRO.marina] : (CIRO[branchId] ?? []));
 const kiyasOf = (branchId: string | null): KiyasSummary =>
   kiyasSummary({ rows: ciroOf(branchId), branches: BRANCHES.filter((b) => (branchId === null ? ["tuzla", "marina"].includes(b.id) : b.id === branchId)).map((b) => ({ id: b.id, name: b.name, openedOn: null })), today: BUGUN, switchDays: { tuzla: "2026-09-01", marina: "2026-09-01", nairobi: "2026-09-01" } as never });
+
+// Dışarıdan gelen adda satır sonu, yön ve görünmez karakterler (cleanName'in boşluğa çevirdikleri)
+const KOTU = "\n\u2028\u202e\u200b\u2066 yeni satır";
+const KOTU_KARAKTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+/** Yanıtın hiçbir metninde o karakterler yok */
+function temiz(v: unknown, ne = "") {
+  if (typeof v === "string") assert.doesNotMatch(v, KOTU_KARAKTER, ne);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) temiz(x, ne);
+}
 
 // İçgörüler: kartın sırasıyla; işlem önerisi ve iç anahtarlar yanıta girmez
 const ICGORULER: Icgoru[] = Array.from({ length: 17 }, (_, i) => ({
@@ -263,6 +276,20 @@ test("kasadan_cikanlar: kapanmış şubenin satırı Tümü'nün toplamında kal
   const { json } = await call(tools, "kasadan_cikanlar");
   assert.deepEqual(json!.toplam, { adet: 1, tutar: 70 });
   assert.equal(json!.satirlar[0].sube, "kapalı şube");
+});
+
+test("kasadan_cikanlar: Tümü'de şubelerin toplamı genel toplamı verir (kapanmış şubenin satırları ayrı parça)", async () => {
+  const kapanmis = [cikan(99_001, { date: BUGUN, amount: 70.79 }), cikan(99_002, { date: BUGUN, amount: 720, kind: "teslim", category: null })];
+  const { tools } = kur(ALL_BRANCHES, {
+    cashOuts: async (from, to, branchId) => (branchId === null ? [...CIKANLAR.tuzla, ...CIKANLAR.marina, ...kapanmis] : (CIKANLAR[branchId] ?? [])).filter((r) => r.date >= from && r.date <= to),
+  });
+  const { json } = await call(tools, "kasadan_cikanlar", AY);
+  assert.deepEqual(json!.subeler.map((x: Json) => x.sube), ["Tuzla", "Marina", "kapalı şube"]);
+  assert.deepEqual(json!.subeler[2], { sube: "kapalı şube", adet: 2, tutar: 790.79, teslim: 720 });
+  const topla = (alan: string) => Math.round(json!.subeler.reduce((a: number, x: Json) => a + x[alan], 0) * 100) / 100;
+  assert.deepEqual([topla("adet"), topla("tutar"), topla("teslim")], [json!.toplam.adet, json!.toplam.tutar, json!.teslim.tutar]);
+  // Kapanmış şubenin satırı yoksa parçası da yok
+  assert.deepEqual((await call(kur(ALL_BRANCHES).tools, "kasadan_cikanlar", AY)).json!.subeler.length, 2);
 });
 
 test("kasadan_cikanlar: faturası gelmeyenler aralığın ve şubenin; sayfanın bağlantısıyla", async () => {
@@ -443,7 +470,58 @@ test("gunluk_ciro_kiyas: verilmezse son 7 kapanmış gün; en çok 31 gün, gele
   assert.match(bugun.json!.uyarilar.join(" "), /bugün.*kapanmadı/i);
 });
 
+test("gunluk_ciro_kiyas: cirosu elle girilmiş ayda kasa satırları ayın cirosu diye sunulmaz; ay cirosu sayfanınki", async () => {
+  const aralik = { baslangic: "2026-10-20", bitis: "2026-11-15" };
+  const elle = [{ ay: "2026-10", ciro: 293_909, kaynak: "manual" as const, elle: ["tuzla"] }, { ay: "2026-11", ciro: 81_000.5, kaynak: "kasa" as const, elle: [] }];
+  const { json } = await call(kur("tuzla", { monthRevenue: async () => elle }).tools, "gunluk_ciro_kiyas", aralik);
+  assert.deepEqual(json!.ayCirosu, [
+    { ay: "2026-10", ciro: 293_909, kaynak: "elle girildi" },
+    { ay: "2026-11", ciro: 81_000.5, kaynak: "kasa satırları" },
+  ]);
+  assert.doesNotMatch(json!.kaynak, /Ayın cirosunu kuran/);
+  assert.match(json!.uyarilar.join(" "), /Ekim 2026 cirosu elle girilmiş.*ayın cirosu değildir/);
+  assert.doesNotMatch(json!.uyarilar.join(" "), /Kasım 2026 cirosu/);
+  // "Tümü"de hangi şubenin elle girdiği adıyla
+  const tumu = await call(kur(ALL_BRANCHES, { monthRevenue: async () => elle }).tools, "gunluk_ciro_kiyas", aralik);
+  assert.match(tumu.json!.uyarilar.join(" "), /Ekim 2026 cirosu elle girilmiş \(Tuzla\)/);
+  // Kasa satırları ayı baştan kapsamıyorsa sayfada ay cirosu yok: günler onun yerine geçmez
+  const yok = await call(kur("tuzla", { monthRevenue: async () => [{ ay: "2026-10", ciro: null, kaynak: "none", elle: [] }, elle[1]] }).tools, "gunluk_ciro_kiyas", aralik);
+  assert.deepEqual(yok.json!.ayCirosu[0], { ay: "2026-10", ciro: null, kaynak: "yok" });
+  assert.match(yok.json!.uyarilar.join(" "), /Ekim 2026 için Genel bakış'ta ay cirosu yok/);
+  assert.doesNotMatch(yok.json!.kaynak, /Ayın cirosunu kuran/);
+  // Ayın cirosu kasa satırlarından geliyorsa uyarı yok, kaynak bunu söyler
+  const { tools, durum } = kur("tuzla");
+  const kasa = await call(tools, "gunluk_ciro_kiyas", { baslangic: "2026-11-01", bitis: "2026-11-20" });
+  assert.match(kasa.json!.kaynak, /^Ayın cirosunu kuran kasa satırları/);
+  assert.doesNotMatch(JSON.stringify(kasa.json!.uyarilar ?? []), /elle/);
+  assert.ok(durum.calls.includes("monthRevenue:tuzla"));
+});
+
 // ---------------------------------------------------------------- bugunun_icgoruleri
+
+test("bugunun_icgoruleri: notun cümlelerinde satır sonu, yön ve görünmez karakter modele gitmez", async () => {
+  const not = { ...ICGORULER[0], baslik: `Marina${KOTU}: maliyet arttı`, rakam: `En çok Latte${KOTU} M: %30 → %41`, neden: `Neden${KOTU}.` } as Icgoru;
+  const { json } = await call(kur("marina", { insights: async () => ({ items: [not], veri: true, dil: "tr" }) }).tools, "bugunun_icgoruleri");
+  temiz(json);
+  assert.match(json!.icgoruler[0].rakam, /^En çok Latte .* M: %30 → %41$/);
+});
+
+test("şube adı da veridir: dört okumanın hiçbirinde satır sonu, yön ve görünmez karakter yok", async () => {
+  const rows = BRANCHES.map((b) => ({ ...b, name: `${b.name}${KOTU}` }));
+  for (const scope of ["marina", "nairobi", ALL_BRANCHES]) {
+    const { tools } = kur(scope, {
+      branches: async () => ({ scope, rows }),
+      comparison: async (branchId) => {
+        const k = kiyasOf(branchId);
+        return { ...k, day: { ...k.day, missing: [{ ...rows[0] }] } } as never;
+      },
+    });
+    for (const t of tools) temiz((await call(tools, t.name)).json, `${scope} ${t.name}`);
+    const hatali = await call(tools, "kasadan_cikanlar", { sube: "Olmayan" });
+    assert.equal(hatali.isError, true);
+    assert.doesNotMatch(hatali.raw, KOTU_KARAKTER);
+  }
+});
 
 test("bugunun_icgoruleri: kartın notları, aynı sıra ve aynı sözler; en çok 15 not, kalanı söylenir; öneri ve iç kimlik gitmez", async () => {
   const { tools, durum } = kur("marina");
