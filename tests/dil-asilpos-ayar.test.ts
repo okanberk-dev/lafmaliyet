@@ -49,10 +49,6 @@ describe("AsilPOS bağlantısı, anahtarı ve geçiş günü: Türkçesi aynı, 
   test("dokununca Türkçe bildirim, pencere, hata ve gönderilen değer çevrilmeden önceki gibi", () =>
     altin("dil-asilpos-ayar/dokunuslar", Object.fromEntries(Object.entries(olaylar.tr).map(([ad, r]) => [ad, { ...r, html: turkceIz(r.html), pencere: r.pencere && turkceIz(r.pencere) }]))));
 
-  /** Çevirisi sonraki işte olan parçalar */
-  const BEKLEYEN = /^geçiş günü/;
-  const BEKLEYEN_METIN = ["geçiş günü", "geçişin etkileri"];
-  const hazir = <T,>(o: Record<string, T>) => Object.entries(o).filter(([ad]) => !BEKLEYEN.test(ad));
   const kalanlar = (soz: string) => turkceKalanlar(soz, TURKCE_ASCII).map((t) => `"${t}" … ${soz.slice(Math.max(0, soz.indexOf(t) - 50), soz.indexOf(t) + 50)}`);
   const duz = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(duz) : []);
   const bildirim = (r: OlaySonucu) => r.bildirimler.map((b) => `${b.metin} ${b.aciklama ?? ""}`).join(" ");
@@ -60,13 +56,12 @@ describe("AsilPOS bağlantısı, anahtarı ve geçiş günü: Türkçesi aynı, 
   test("İngilizcesinde Türkçe söz kalmaz: her durum, ret, pencere ve bildirim", () => {
     const kalan: string[] = [];
     for (const [ad, v] of Object.entries(metinler.en)) {
-      if (BEKLEYEN_METIN.includes(ad)) continue;
       // İşlem geçmişinin başlığı her dilde Türkçe
       const okunan = ad === "şimdi güncelle" ? (v as { metin: string }[]).map((x) => x.metin) : ad === "özet" ? Object.values(v as Record<string, { renk: string }>).map((x) => ({ ...x, renk: "" })) : v;
       kalan.push(...duz(okunan).flatMap((t) => kalanlar(t).map((k) => `${ad}: ${k}`)));
     }
-    for (const [ad, html] of hazir(cizimler.en)) kalan.push(...kalanlar(okunanSozler(html)).map((k) => `${ad}: ${k}`));
-    for (const [ad, r] of hazir(olaylar.en)) for (const soz of [okunanSozler(r.html), okunanSozler(r.pencere ?? ""), bildirim(r)]) kalan.push(...kalanlar(soz).map((k) => `dokunuş, ${ad}: ${k}`));
+    for (const [ad, html] of Object.entries(cizimler.en)) kalan.push(...kalanlar(okunanSozler(html)).map((k) => `${ad}: ${k}`));
+    for (const [ad, r] of Object.entries(olaylar.en)) for (const soz of [okunanSozler(r.html), okunanSozler(r.pencere ?? ""), bildirim(r)]) kalan.push(...kalanlar(soz).map((k) => `dokunuş, ${ad}: ${k}`));
     assert.deepEqual([...new Set(kalan)], []);
   });
 

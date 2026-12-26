@@ -106,6 +106,7 @@ export const CEVRILEN = [
   "src/app/yonetim/giris",
   "src/app/yonetim/oturum-bitti",
   "src/app/yonetim/parola",
+  "src/components/sube-islemleri/gecis-gunu.tsx",
   "src/components/sube-islemleri/kasa-anahtari.tsx",
   "src/components/sube-islemleri/silinenler.tsx",
   "src/components/sube-islemleri/uzaktan-anahtari.tsx",

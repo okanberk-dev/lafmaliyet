@@ -9,6 +9,7 @@ import { ASILPOS_SWITCH_MAX_AHEAD, ASILPOS_SWITCH_MIN, switchEffects } from "@/l
 import type { KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { uzaktanDurumu, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import { businessDate } from "@/lib/cash-report";
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { addDays } from "@/lib/reminders";
 import { posKeyState } from "@/server/asilpos/branch";
@@ -67,9 +68,9 @@ export interface SubeIslemVerisi {
  * anahtarının durumu. Anahtarın kendisi dönmez (yalnız kaynağı ve sorunu). Yalnız okur: anahtar üretmez, kasanın
  * çağırdığı uçlara dokunmaz. Ölçütler ladmin'in Şube ayarları sayfasıyla ve sunucu eylemleriyle aynı (kasası AsilPOS ya
  * da kurulumu yapılmış şubede kasa anahtarı kartı; geçiş günü yalnız kasası AsilPOS olanda). Yetki denetimi burada değil:
- * çağıran sayfa requireYonetim ister. Şube yoksa null
+ * çağıran sayfa requireYonetim ister. `dil`: geçiş günü penceresinin maddeleri. Şube yoksa null
  */
-export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = new Date()): Promise<SubeIslemVerisi | null> {
+export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = new Date(), dil: Dil = VARSAYILAN_DIL): Promise<SubeIslemVerisi | null> {
   const rows = await listBranches(db);
   const branch = rows.find((b) => b.id === id);
   if (!branch) return null;
@@ -116,6 +117,7 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
             modposNames: rows.filter((b) => b.active && b.kind === "fiziksel" && b.posSource === "modpos").map((b) => b.name),
             stockEstimate: true,
             isTuru: branch.businessType,
+            dil,
           }),
           value: setting.value.switchDay,
           today,

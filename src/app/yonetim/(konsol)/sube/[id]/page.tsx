@@ -12,6 +12,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
+import { gecisGunuMetin } from "@/lib/asilpos/gecis-metin";
 import { canliBaslik } from "@/lib/asilpos/kasa-acilis";
 import { kasaDurumMetni, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { BRANCH_ID_PATTERN, BRANCH_KIND_LABEL, BRANCH_POS_SOURCE_LABEL, type BranchRow } from "@/lib/branches";
@@ -57,10 +58,11 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
   const me = await requireYonetim();
   const { id } = await params;
   if (!BRANCH_ID_PATTERN.test(id)) notFound();
-  const v = await subeIslemVerisi(id);
+  const dil = await istekDili();
+  const v = await subeIslemVerisi(id, undefined, undefined, dil);
   if (!v) notFound();
   const { branch } = v;
-  const dil = await istekDili();
+  const gecisMetni = gecisGunuMetin(dil).kart;
   // Silinenler'deki şube: yalnız Silinenler durumu (geri al, kayıtları indir); kasa, ayar ve kapatma yok
   if (branch.deletedAt) {
     return (
@@ -107,18 +109,18 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <KasaProgramiKarti key={`${branch.kind}:${branch.posSource}`} branch={branch} rows={v.rows} canli={canli} />
-          {v.gecis ? (
-            <Card id="gecis-gunu">
-              <CardHeader icon={<CalendarClock />} title="AsilPOS'a geçiş günü" description="Bu günden itibaren şubenin gün sonu AsilPOS'tan sayılır. Kapalı dönemi etkileyen değişiklik yazılmaz." />
-              <div className="px-5 pb-5">
-                <AsilposSwitchDayForm branchId={branch.id} {...v.gecis} />
-              </div>
-            </Card>
-          ) : branch.kind === "fiziksel" ? (
-            <Notice tone="neutral" size="sm" title="Geçiş günü yalnız kasa programı AsilPOS olan şubede seçilir." />
-          ) : null}
-          {/* Kasa anahtarı kartları okuyanın dilinde; sayfanın gerisi henüz Türkçe (docs/DIL.md) */}
+          {/* Geçiş günü ve kasa anahtarı kartları okuyanın dilinde; sayfanın gerisi henüz Türkçe (docs/DIL.md) */}
           <DilKoku dil={dil}>
+            {v.gecis ? (
+              <Card id="gecis-gunu">
+                <CardHeader icon={<CalendarClock />} title={gecisMetni.baslik} description={gecisMetni.aciklama} />
+                <div className="px-5 pb-5">
+                  <AsilposSwitchDayForm branchId={branch.id} {...v.gecis} />
+                </div>
+              </Card>
+            ) : branch.kind === "fiziksel" ? (
+              <Notice tone="neutral" size="sm" title={gecisMetni.asilposDegil} />
+            ) : null}
             {v.asilpos ? (
               <AsilposBranchCard data={v.asilpos} yer="konsol" canli={v.canli ? canliBaslik(branch.name, dil) : null} />
             ) : v.eskiAnahtar ? (

@@ -306,8 +306,8 @@ describe("AsilPOS bağlantısı okuyanın dilinde", { skip: !URL_ && "DIL_ASILPO
     }
     return html.slice(m.index);
   }
-  /** Kartlar: kasanın bağlantısı ve anahtarı, Silinenler. Konsolun gerisi Türkçedir (P4) */
-  const KARTLAR = ["asilpos", "silinenler"];
+  /** Kartlar: kasanın bağlantısı ve anahtarı, geçiş günü, Silinenler. Konsolun gerisi Türkçedir (P4) */
+  const KARTLAR = ["asilpos", "gecis-gunu", "silinenler"];
 
   test("İngilizce gören kişide kasa kartları İngilizce", async () => {
     await retleriYaz();
@@ -322,6 +322,6 @@ describe("AsilPOS bağlantısı okuyanın dilinde", { skip: !URL_ && "DIL_ASILPO
       }
     }
     assert.deepEqual(kalan, []);
-    assert.deepEqual([...cizilen].sort(), ["konsol-liste: silinenler", "konsol: asilpos", "panel: asilpos"]);
+    assert.deepEqual([...cizilen].sort(), ["konsol-liste: silinenler", "konsol: asilpos", "konsol: gecis-gunu", "panel: asilpos"]);
   });
 });
