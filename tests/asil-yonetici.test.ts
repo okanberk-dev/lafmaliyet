@@ -302,13 +302,13 @@ test("ekranlar (K-C): ladmin'de asıl yönetici işleri salt okunur, yerinde tek
   // Kasa anahtarı: alan ve düğmeler yalnız konsolda; ladmin'de cümle (eski anahtar da)
   const anahtar = read("src/components/sube-islemleri/kasa-anahtari.tsx");
   assert.doesNotMatch(anahtar, /anaAdmin/);
-  assert.match(anahtar, /\) : \(\s*<KonsolNotu href=\{konsolUrl\} konu="Anahtarı değiştirmek ya da silmek" \/>\s*\)\}/);
-  assert.match(anahtar, /\) : \(\s*<KonsolNotu href=\{konsolUrl\} konu="Eski anahtarı silmek" \/>\s*\)\}/);
+  assert.match(anahtar, /\) : \(\s*<KonsolNotu href=\{konsolUrl\} konu=\{m\.konsolda\} \/>\s*\)\}/);
+  assert.match(anahtar, /\) : \(\s*<KonsolNotu href=\{konsolUrl\} konu=\{m\.eski\.konsolda\} \/>\s*\)\}/);
   assert.match(read("src/app/panel/subeler/[id]/page.tsx"), /const konsolUrl = isAnaAdmin\(me\) \? panelden\(`\$\{konsolSubeYolu\(branch\.id\)\}#asilpos`\) : null;/);
   // Geçiş günü: ladmin'de salt okunur; form yalnız konsolda (kilit seçeneği kalktı)
   const kart = read("src/app/panel/ayarlar/asilpos-card.tsx");
   assert.doesNotMatch(kart, /AsilposSwitchDayForm/);
-  assert.match(kart, /<KonsolNotu href=\{anaAdmin \? panelden\(`\$\{konsolSubeYolu\(data\.branchId\)\}#gecis-gunu`\) : null\} konu="Geçiş gününü değiştirmek" \/>/);
+  assert.match(kart, /<KonsolNotu href=\{anaAdmin \? panelden\(`\$\{konsolSubeYolu\(data\.branchId\)\}#gecis-gunu`\) : null\} konu=\{m\.gecis\.degistirmek\} \/>/);
   assert.doesNotMatch(read("src/components/sube-islemleri/gecis-gunu.tsx"), /locked/);
   // Kullanıcılar & roller: etiket ve satır anahtarı; yönetici satırları herkese salt okunur, satırda ve pencerede tek
   // cümle; Yönetici rolü eklemede ve düzenlemede kapalı. Hesabım: asıl yöneticinin e-postası sabit

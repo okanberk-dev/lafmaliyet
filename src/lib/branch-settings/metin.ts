@@ -56,7 +56,7 @@ const GRUP_EN: Readonly<Record<string, string>> = {
   komisyon: "Commission and meal card channels",
   "isletme.takvim": "Working calendar",
   modpos: "Monthly backup of the old till",
-  "pos.asilpos": "AsilPOS connection and switch day",
+  "pos.asilpos": "AsilPOS connection and switch-over day",
   "kasa.cihaz": "Card terminal and cash register",
   "kasa.kor": "Blind count",
   "vardiya.hazir": "Shift presets",

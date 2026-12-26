@@ -237,30 +237,26 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
           <MuhasebeBaglantisiCard branch={branch} dil={dil} />
         )}
         {asilposHere && secret ? (
-          <TurkceKart dil={dil}>
-            <AsilposBranchCard
-              data={{
-                branchId: branch.id,
-                switchDay: asilpos.value.switchDay,
-                stored: asilpos.secrets.secret ?? "none",
-                source: secret.source,
-                problem: secret.problem,
-                envName: secret.envName,
-                sourceModpos: branch.posSource !== "asilpos",
-                till: tillHere,
-                legacy: branch.id === LEGACY_POS_BRANCH_ID,
-                ...(anaParaSubesi(branch) ? {} : { yabanci: { gecisUrl: isAnaAdmin(me) ? panelden(konsolSubeYolu(branch.id)) : null } }),
-              }}
-              // Burada salt okunur: döndürmek ve silmek Yönetim konsolunda (saveAsilposSecret yalnız konsol oturumunu kabul eder)
-              konsolUrl={konsolUrl}
-              // Ayarlar yalnız Türk lirası şubesinde açık: öbür şubenin kasa durumu, retleri ve günleri bu kartta
-              durum={anaParaSubesi(branch) ? null : <SubeKasaDurumu branchId={branch.id} />}
-            />
-          </TurkceKart>
+          <AsilposBranchCard
+            data={{
+              branchId: branch.id,
+              switchDay: asilpos.value.switchDay,
+              stored: asilpos.secrets.secret ?? "none",
+              source: secret.source,
+              problem: secret.problem,
+              envName: secret.envName,
+              sourceModpos: branch.posSource !== "asilpos",
+              till: tillHere,
+              legacy: branch.id === LEGACY_POS_BRANCH_ID,
+              ...(anaParaSubesi(branch) ? {} : { yabanci: { gecisUrl: isAnaAdmin(me) ? panelden(konsolSubeYolu(branch.id)) : null } }),
+            }}
+            // Burada salt okunur: döndürmek ve silmek Yönetim konsolunda (saveAsilposSecret yalnız konsol oturumunu kabul eder)
+            konsolUrl={konsolUrl}
+            // Ayarlar yalnız Türk lirası şubesinde açık: öbür şubenin kasa durumu, retleri ve günleri bu kartta
+            durum={anaParaSubesi(branch) ? null : <SubeKasaDurumu branchId={branch.id} />}
+          />
         ) : (asilpos.secrets.secret ?? "none") !== "none" ? (
-          <TurkceKart dil={dil}>
-            <AsilposOldSecretCard branchId={branch.id} konsolUrl={konsolUrl} />
-          </TurkceKart>
+          <AsilposOldSecretCard branchId={branch.id} konsolUrl={konsolUrl} />
         ) : null}
         {menuGecis ? <MenuKaynagiCard view={menuGecis} branchName={branch.name} site={hasFeature(branch, "site")} /> : null}
         {paketServis ? (

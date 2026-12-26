@@ -1,0 +1,1850 @@
+{
+ "asil": {
+  "yanitlar": [
+   [
+    "geçiş günü",
+    {
+     "ok": true,
+     "data": {
+      "change": "Nairobi: AsilPOS'a geçiş günü: yok → 20 Kasım 2026"
+     }
+    }
+   ],
+   [
+    "geçiş günü, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "change": null
+     }
+    }
+   ],
+   [
+    "geçiş günü, ileride",
+    {
+     "ok": true,
+     "data": {
+      "change": "Nairobi: AsilPOS'a geçiş günü: 20 Kasım 2026 → 5 Aralık 2026"
+     }
+    }
+   ],
+   [
+    "geçiş günü kaldır",
+    {
+     "ok": true,
+     "data": {
+      "change": "Nairobi: AsilPOS'a geçiş günü: 5 Aralık 2026 → yok"
+     }
+    }
+   ],
+   [
+    "kafenin geçiş günü",
+    {
+     "ok": true,
+     "data": {
+      "change": "Marina: AsilPOS'a geçiş günü: 1 Kasım 2026 → 2 Kasım 2026"
+     }
+    }
+   ],
+   [
+    "ret: gün erken",
+    {
+     "ok": false,
+     "error": "Geçiş günü en erken 1 Ekim 2026 olabilir"
+    }
+   ],
+   [
+    "ret: gün geç",
+    {
+     "ok": false,
+     "error": "Geçiş günü en çok 90 gün ileride olabilir"
+    }
+   ],
+   [
+    "ret: gün yok",
+    {
+     "ok": false,
+     "error": "Geçersiz tarih"
+    }
+   ],
+   [
+    "ret: olmayan şube",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı; sayfayı yenileyin"
+    }
+   ],
+   [
+    "ret: kasası AsilPOS değil",
+    {
+     "ok": false,
+     "error": "laffogato.net şubesinin kasası AsilPOS değil; geçiş günü yalnız kasası AsilPOS olan şubeye yazılır (Ayarlar › Şubeler › kasa kaynağı)"
+    }
+   ],
+   [
+    "ret: kapalı ay",
+    {
+     "ok": false,
+     "error": "Ekim 2026 dönemi kapalı; bu ayın kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı'ndan dönemi açın."
+    }
+   ],
+   [
+    "ret: parolasız",
+    {
+     "ok": false,
+     "error": "Bu işlem için kendi parolanızı girin"
+    }
+   ],
+   [
+    "ret: yanlış parola",
+    {
+     "ok": false,
+     "error": "Parola hatalı"
+    }
+   ],
+   [
+    "ret: Z değişti",
+    {
+     "ok": false,
+     "error": "Bu gün bu arada Z 777 ile yeniden gönderildi; sayfayı yenileyip yeniden bakın"
+    }
+   ],
+   [
+    "gün sil",
+    {
+     "ok": true,
+     "data": {
+      "zNo": 777,
+      "lines": 1
+     }
+    }
+   ],
+   [
+    "ret: gün yok, silme",
+    {
+     "ok": false,
+     "error": "Bu günün AsilPOS kaydı yok (silinmiş olabilir); sayfayı yenileyin"
+    }
+   ],
+   [
+    "anahtarları sına",
+    {
+     "ok": true,
+     "data": {
+      "ok": false,
+      "panelEski": false,
+      "ozet": "AsilPOS Uzaktan: anahtarı kabul ediyor · laffogato.net: anahtarı reddediyor"
+     }
+    }
+   ],
+   [
+    "anahtarları sına, hemen yeniden",
+    {
+     "ok": true,
+     "data": {
+      "ok": false,
+      "panelEski": false,
+      "ozet": "AsilPOS Uzaktan: anahtarı kabul ediyor · laffogato.net: anahtarı reddediyor"
+     }
+    }
+   ],
+   [
+    "anahtarları sına, panelinki eski",
+    {
+     "ok": true,
+     "data": {
+      "ok": false,
+      "panelEski": true,
+      "ozet": "AsilPOS Uzaktan: panelin anahtarını yalnız önceki değer olarak kabul ediyor · laffogato.net: sınanamadı (HTTP 502)"
+     }
+    }
+   ],
+   [
+    "ret: dağıtılan anahtar yok",
+    {
+     "ok": false,
+     "error": "Panel kasalara Uzaktan ve site anahtarı dağıtmıyor (ASILPOS_CLOUD_* ve ASILPOS_SITE_* tanımlı değil)"
+    }
+   ],
+   [
+    "ret: anahtar kısa",
+    {
+     "ok": false,
+     "error": "Anahtar en az 32 karakter olmalı"
+    }
+   ],
+   [
+    "ret: anahtar uzun",
+    {
+     "ok": false,
+     "error": "Anahtar çok uzun"
+    }
+   ],
+   [
+    "ret: sitenin anahtarı",
+    {
+     "ok": false,
+     "error": "Bu, sitenin anahtarı (KARAOKE_SYNC_SECRET); AsilPOS için ayrı bir anahtar üretin"
+    }
+   ],
+   [
+    "ret: silinecek anahtar yok",
+    {
+     "ok": false,
+     "error": "Bu şubede panelde saklanan AsilPOS anahtarı yok"
+    }
+   ],
+   [
+    "ret: anahtar, parolasız",
+    {
+     "ok": false,
+     "error": "Bu işlem için kendi parolanızı girin"
+    }
+   ],
+   [
+    "ret: kasası AsilPOS olmayan şubenin anahtarı",
+    {
+     "ok": false,
+     "error": "AsilPOS anahtarı yalnız kasası AsilPOS olan (ya da AsilPOS kurulumu yapılmış) şubede saklanır (Ayarlar › Şubeler › kasa kaynağı)"
+    }
+   ],
+   [
+    "anahtar kaydet",
+    {
+     "ok": true,
+     "data": {
+      "saved": true
+     }
+    }
+   ],
+   [
+    "ret: başka şubenin anahtarı",
+    {
+     "ok": false,
+     "error": "Bu anahtar Nairobi şubesinin AsilPOS anahtarı; her şubenin kasası kendi anahtarını kullanır, yeni bir anahtar üretin"
+    }
+   ],
+   [
+    "anahtar sil",
+    {
+     "ok": true,
+     "data": {
+      "saved": false
+     }
+    }
+   ],
+   [
+    "şimdi güncelle, istendi",
+    {
+     "ok": true,
+     "data": {
+      "metin": "Güncelleme istendi (0.125.0): kasa gün kapalıyken kurar, gün açıksa gün kapanınca."
+     }
+    }
+   ],
+   [
+    "şimdi güncelle, istendi, notlu",
+    {
+     "ok": true,
+     "data": {
+      "metin": "Güncelleme istendi: kasa gün kapalıyken kurar, gün açıksa gün kapanınca. Kasanın notu."
+     }
+    }
+   ],
+   [
+    "şimdi güncelle, güncel",
+    {
+     "ok": true,
+     "data": {
+      "metin": "Kasa zaten en güncel sürümde."
+     }
+    }
+   ],
+   [
+    "şimdi güncelle, ret: kip",
+    {
+     "ok": false,
+     "error": "Kanalın son sürümü bu kasanın menü kipini bilmiyor; gönderilmedi."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: sabit",
+    {
+     "ok": false,
+     "error": "Kasanın sürümü sabit; güncellemek için önce sabitlemeyi kaldırın."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: gönderilmedi",
+    {
+     "ok": false,
+     "error": "Kasa ucu güncellemeyi göndermedi."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: uç yok",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan bu ucu tanımıyor (güncel değil); kasa güncellemesi Uzaktan güncellenince buradan yapılır."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: yanıt yok",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan yanıt vermedi (500)."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: ucun kendi iletisi",
+    {
+     "ok": false,
+     "error": "Refused"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_configured",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan'da panelin anahtarı tanımlı değil; kasa güncellemesi buradan yapılamıyor."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: panel_key_invalid",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan'daki panel anahtarı geçersiz (bir kasa anahtarıyla aynı)."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: unauthorized",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan panelin imzasını kabul etmedi (anahtarlar iki projede aynı mı?)."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: forbidden",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan isteği reddetti."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: replay",
+    {
+     "ok": false,
+     "error": "Bu istek zaten işlendi; liste yenilendi, denetleyip gerekirse yeniden deneyin."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_found",
+    {
+     "ok": false,
+     "error": "Kasa ya da sürüm bulunamadı; liste yenilendi."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: license_inactive",
+    {
+     "ok": false,
+     "error": "Bu kasanın lisansı aktif değil; işlem yapılmaz (AsilPOS Merkez'de lisans)."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: pin_changed",
+    {
+     "ok": false,
+     "error": "Sabitleme bu arada değişti; liste yenilendi, yeniden bakıp deneyin."
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_pinned",
+    {
+     "ok": false,
+     "error": "Bu kasanın sürümü zaten sabit değil."
+    }
+   ],
+   [
+    "sabitle",
+    {
+     "ok": true,
+     "data": {
+      "metin": "Sabitleme gönderildi (0.124.0), kasa bekleniyor: kasa bir sonraki bağlantısında uygular; o sürümde değilse gün kapalıyken o sürümü kurar."
+     }
+    }
+   ],
+   [
+    "sabitle, listede olmayan derleme",
+    {
+     "ok": true,
+     "data": {
+      "metin": "Sabitleme gönderildi, kasa bekleniyor: kasa bir sonraki bağlantısında uygular; o sürümde değilse gün kapalıyken o sürümü kurar."
+     }
+    }
+   ],
+   [
+    "sabitlemeyi kaldır",
+    {
+     "ok": true,
+     "data": {
+      "metin": "Sabitleme kaldırıldı: kasa olağan güncellemeye döner."
+     }
+    }
+   ],
+   [
+    "ret: eski kurulum",
+    {
+     "ok": false,
+     "error": "Bu, şubenin eski kurulumu (aynı şubede daha yakın zamanda görülen kasa var); işlem yapılmaz."
+    }
+   ],
+   [
+    "ret: eşleşmeyen kasa",
+    {
+     "ok": false,
+     "error": "Bu kasa panelde bir şubeyle eşleşmiyor; işlem AsilPOS Merkez'den."
+    }
+   ],
+   [
+    "ret: listede olmayan kasa",
+    {
+     "ok": false,
+     "error": "Bu kasa AsilPOS Merkez'in listesinde yok; listeyi yenileyin."
+    }
+   ],
+   [
+    "ret: kasa anlaşılamadı",
+    {
+     "ok": false,
+     "error": "Kasa anlaşılamadı"
+    }
+   ],
+   [
+    "ret: liste okunamadı",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan'ın yanıtı okunamadı."
+    }
+   ],
+   [
+    "ret: bağlanılamadı",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan'a bağlanılamadı."
+    }
+   ],
+   [
+    "ret: zaman aşımı",
+    {
+     "ok": false,
+     "error": "AsilPOS Uzaktan zamanında yanıt vermedi; işlem yapılmış olabilir: liste yenilendi, denetleyip gerekirse yeniden deneyin."
+    }
+   ],
+   [
+    "ret: panelde tanımlı değil",
+    {
+     "ok": false,
+     "error": "Panelde ASILPOS_UZAKTAN_PANEL_SECRET tanımlı değil; kasa güncellemesi buradan yapılamıyor."
+    }
+   ],
+   [
+    "geri al",
+    {
+     "ok": true,
+     "data": {
+      "id": "gone"
+     }
+    }
+   ],
+   [
+    "ret: Silinenler'de değil",
+    {
+     "ok": false,
+     "error": "Gone Silinenler'de değil"
+    }
+   ],
+   [
+    "ret: aynı adda şube",
+    {
+     "ok": false,
+     "error": "“Nairobi” adında başka bir şube var: önce onu yeniden adlandırın"
+    }
+   ],
+   [
+    "ret: geri al, olmayan şube",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı"
+    }
+   ],
+   [
+    "ret: açık şubenin önizlemesi",
+    {
+     "ok": false,
+     "error": "Marina Silinenler'de değil: kalıcı silmeden önce Silinenler'e taşıyın"
+    }
+   ],
+   [
+    "ret: Silinenler'de olmayanın önizlemesi",
+    {
+     "ok": false,
+     "error": "Nairobi Silinenler'de değil: kalıcı silmeden önce Silinenler'e taşıyın"
+    }
+   ],
+   [
+    "önizleme, engelli",
+    {
+     "ok": true,
+     "data": {
+      "id": "blocked",
+      "name": "Blocked",
+      "engeller": [
+       {
+        "metin": "1 ayar başka şubede bu şubenin ayarına bağlı (\"… ile aynı\"): o şubede ayrı ayara geçin",
+        "sayi": 1
+       },
+       {
+        "metin": "1 etkin yönetici yalnız bu şubeyle sınırlı: Şubenin yöneticileri bölümünden başka şube ekleyin ya da erişimini kapatın",
+        "sayi": 1
+       },
+       {
+        "metin": "1 müdür hesabı bu şubeye bağlı: Kullanıcılar'da başka şubeye bağlayın ya da rolünü değiştirin",
+        "sayi": 1
+       }
+      ],
+      "silinecek": [
+       {
+        "tablo": "user_branch_scopes",
+        "sayi": 1
+       }
+      ],
+      "bosaltilacak": [],
+      "birakilacakFoto": 0
+     }
+    }
+   ],
+   [
+    "ret: engelli şube",
+    {
+     "ok": false,
+     "error": "Blocked kalıcı silinemez: 1 ayar başka şubede bu şubenin ayarına bağlı (\"… ile aynı\"): o şubede ayrı ayara geçin; 1 etkin yönetici yalnız bu şubeyle sınırlı: Şubenin yöneticileri bölümünden başka şube ekleyin ya da erişimini kapatın; 1 müdür hesabı bu şubeye bağlı: Kullanıcılar'da başka şubeye bağlayın ya da rolünü değiştirin"
+    }
+   ],
+   [
+    "önizleme",
+    {
+     "ok": true,
+     "data": {
+      "id": "gone",
+      "name": "Gone",
+      "engeller": [],
+      "silinecek": [],
+      "bosaltilacak": [],
+      "birakilacakFoto": 0
+     }
+    }
+   ],
+   [
+    "ret: ad tutmuyor",
+    {
+     "ok": false,
+     "error": "Yazdığınız ad şubenin adıyla aynı değil"
+    }
+   ],
+   [
+    "kalıcı sil",
+    {
+     "ok": true,
+     "data": {
+      "id": "gone",
+      "silinen": [],
+      "bosaltilan": []
+     }
+    }
+   ]
+  ],
+  "yazilan": {
+   "subeler": [
+    "blocked",
+    "kapali",
+    "marina",
+    "nairobi",
+    "online",
+    "tuzla",
+    "twin"
+   ],
+   "ayarlar": [
+    {
+     "branchId": "tuzla",
+     "grp": "kasa.rapor",
+     "value": {
+      "whatsapp": null,
+      "recipients": [
+       "kasa@ornek.com"
+      ],
+      "emailEnabled": true
+     },
+     "sameAs": null,
+     "updatedBy": "Sistem"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "isletme.takvim",
+     "value": {},
+     "sameAs": "blocked",
+     "updatedBy": null
+    },
+    {
+     "branchId": "marina",
+     "grp": "pos.lafpos",
+     "value": {
+      "switchDay": "2026-11-02"
+     },
+     "sameAs": null,
+     "updatedBy": "Asil"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "pos.lafpos",
+     "value": {
+      "switchDay": null
+     },
+     "sameAs": null,
+     "updatedBy": "Asil"
+    }
+   ],
+   "gunler": [
+    "marina 2026-11-24",
+    "tuzla 2026-11-24"
+   ],
+   "gecmis": [
+    {
+     "action": "Ayarlar",
+     "detail": "Nairobi: AsilPOS'a geçiş günü: yok → 20 Kasım 2026",
+     "branchId": null
+    },
+    {
+     "action": "Ayarlar",
+     "detail": "Nairobi: AsilPOS'a geçiş günü: 20 Kasım 2026 → 5 Aralık 2026",
+     "branchId": null
+    },
+    {
+     "action": "Ayarlar",
+     "detail": "Nairobi: AsilPOS'a geçiş günü: 5 Aralık 2026 → yok",
+     "branchId": null
+    },
+    {
+     "action": "Ayarlar",
+     "detail": "Marina: AsilPOS'a geçiş günü: 1 Kasım 2026 → 2 Kasım 2026",
+     "branchId": null
+    },
+    {
+     "action": "Hatalı parola onayı (AsilPOS)",
+     "detail": "asil@ornek.com · AsilPOS günü silme: 2026-11-24",
+     "branchId": null
+    },
+    {
+     "action": "AsilPOS günü silindi",
+     "detail": "24 Kasım 2026 · Z 777 · 1 satır",
+     "branchId": null
+    },
+    {
+     "action": "AsilPOS anahtarları sınandı",
+     "detail": "AsilPOS Uzaktan: anahtarı kabul ediyor · laffogato.net: anahtarı reddediyor",
+     "branchId": null
+    },
+    {
+     "action": "AsilPOS anahtarları sınandı",
+     "detail": "AsilPOS Uzaktan: panelin anahtarını yalnız önceki değer olarak kabul ediyor · laffogato.net: sınanamadı (HTTP 502)",
+     "branchId": null
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · AsilPOS anahtarı değiştirildi (panelde, şifreli)",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · AsilPOS anahtarı silindi (şubenin kasası bağlantısız kalır)",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Kasaya güncelleme istendi (konsol)",
+     "detail": "Nairobi · Till 1 · Güncelleme istendi (0.125.0): kasa gün kapalıyken kurar, gün açıksa gün kapanınca.",
+     "branchId": null
+    },
+    {
+     "action": "Kasaya güncelleme istendi (konsol)",
+     "detail": "Nairobi · Till 1 · Güncelleme istendi: kasa gün kapalıyken kurar, gün açıksa gün kapanınca. Kasanın notu.",
+     "branchId": null
+    },
+    {
+     "action": "Kasa zaten güncel (konsol)",
+     "detail": "Nairobi · Till 1 · Kasa zaten en güncel sürümde.",
+     "branchId": null
+    },
+    {
+     "action": "Kasaya güncelleme gönderilmedi (konsol)",
+     "detail": "Nairobi · Till 1 · Kanalın son sürümü bu kasanın menü kipini bilmiyor; gönderilmedi.",
+     "branchId": null
+    },
+    {
+     "action": "Kasaya güncelleme gönderilmedi (konsol)",
+     "detail": "Nairobi · Till 1 · Kasanın sürümü sabit; güncellemek için önce sabitlemeyi kaldırın.",
+     "branchId": null
+    },
+    {
+     "action": "Kasaya güncelleme gönderilmedi (konsol)",
+     "detail": "Nairobi · Till 1 · Kasa ucu güncellemeyi göndermedi.",
+     "branchId": null
+    },
+    {
+     "action": "Kasanın sürümü sabitlendi (konsol)",
+     "detail": "Nairobi · Till 1 · 0.124.0",
+     "branchId": null
+    },
+    {
+     "action": "Kasanın sürümü sabitlendi (konsol)",
+     "detail": "Nairobi · Till 1 · derleme 9",
+     "branchId": null
+    },
+    {
+     "action": "Kasanın sürüm sabitlemesi kaldırıldı (konsol)",
+     "detail": "Nairobi · Till 1",
+     "branchId": null
+    },
+    {
+     "action": "Şube Silinenler'den geri alındı",
+     "detail": "Gone (gone) · kapalı",
+     "branchId": null
+    },
+    {
+     "action": "Şube kalıcı silindi",
+     "detail": "Gone (gone) · 0 satır silindi",
+     "branchId": null
+    }
+   ]
+  }
+ },
+ "tam": {
+  "yanitlar": [
+   [
+    "geçiş günü",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "geçiş günü, değişmeden",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "geçiş günü, ileride",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "geçiş günü kaldır",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "kafenin geçiş günü",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "ret: gün erken",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "ret: gün geç",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "ret: gün yok",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "ret: olmayan şube",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "ret: kasası AsilPOS değil",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "ret: kapalı ay",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: AsilPOS'a geçiş gününü değiştirmek"
+    }
+   ],
+   [
+    "ret: parolasız",
+    {
+     "ok": false,
+     "error": "Bu işlem için kendi parolanızı girin"
+    }
+   ],
+   [
+    "ret: yanlış parola",
+    {
+     "ok": false,
+     "error": "Parola hatalı"
+    }
+   ],
+   [
+    "ret: Z değişti",
+    {
+     "ok": false,
+     "error": "Bu gün bu arada Z 777 ile yeniden gönderildi; sayfayı yenileyip yeniden bakın"
+    }
+   ],
+   [
+    "gün sil",
+    {
+     "ok": true,
+     "data": {
+      "zNo": 777,
+      "lines": 1
+     }
+    }
+   ],
+   [
+    "ret: gün yok, silme",
+    {
+     "ok": false,
+     "error": "Bu günün AsilPOS kaydı yok (silinmiş olabilir); sayfayı yenileyin"
+    }
+   ],
+   [
+    "anahtarları sına",
+    {
+     "ok": true,
+     "data": {
+      "ok": false,
+      "panelEski": false,
+      "ozet": "AsilPOS Uzaktan: anahtarı kabul ediyor · laffogato.net: anahtarı reddediyor"
+     }
+    }
+   ],
+   [
+    "anahtarları sına, hemen yeniden",
+    {
+     "ok": true,
+     "data": {
+      "ok": false,
+      "panelEski": false,
+      "ozet": "AsilPOS Uzaktan: anahtarı kabul ediyor · laffogato.net: anahtarı reddediyor"
+     }
+    }
+   ],
+   [
+    "anahtarları sına, panelinki eski",
+    {
+     "ok": true,
+     "data": {
+      "ok": false,
+      "panelEski": true,
+      "ozet": "AsilPOS Uzaktan: panelin anahtarını yalnız önceki değer olarak kabul ediyor · laffogato.net: sınanamadı (HTTP 502)"
+     }
+    }
+   ],
+   [
+    "ret: dağıtılan anahtar yok",
+    {
+     "ok": false,
+     "error": "Panel kasalara Uzaktan ve site anahtarı dağıtmıyor (ASILPOS_CLOUD_* ve ASILPOS_SITE_* tanımlı değil)"
+    }
+   ],
+   [
+    "ret: anahtar kısa",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "ret: anahtar uzun",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "ret: sitenin anahtarı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "ret: silinecek anahtar yok",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "ret: anahtar, parolasız",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "ret: kasası AsilPOS olmayan şubenin anahtarı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "anahtar kaydet",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "ret: başka şubenin anahtarı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "anahtar sil",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "şimdi güncelle, istendi",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, istendi, notlu",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, güncel",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: kip",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: sabit",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: gönderilmedi",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: uç yok",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: yanıt yok",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: ucun kendi iletisi",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_configured",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: panel_key_invalid",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: unauthorized",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: forbidden",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: replay",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_found",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: license_inactive",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: pin_changed",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_pinned",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "sabitle",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "sabitle, listede olmayan derleme",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "sabitlemeyi kaldır",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "ret: eski kurulum",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "ret: eşleşmeyen kasa",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "ret: listede olmayan kasa",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "ret: kasa anlaşılamadı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "ret: liste okunamadı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "ret: bağlanılamadı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "ret: zaman aşımı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "ret: panelde tanımlı değil",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek"
+    }
+   ],
+   [
+    "geri al",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "ret: Silinenler'de değil",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "ret: aynı adda şube",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "ret: geri al, olmayan şube",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "ret: açık şubenin önizlemesi",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "ret: Silinenler'de olmayanın önizlemesi",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "önizleme, engelli",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "ret: engelli şube",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "önizleme",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "ret: ad tutmuyor",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ],
+   [
+    "kalıcı sil",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şube silmek"
+    }
+   ]
+  ],
+  "yazilan": {
+   "subeler": [
+    "blocked",
+    "gone",
+    "kapali",
+    "marina",
+    "nairobi",
+    "online",
+    "tuzla",
+    "twin"
+   ],
+   "ayarlar": [
+    {
+     "branchId": "tuzla",
+     "grp": "kasa.rapor",
+     "value": {
+      "whatsapp": null,
+      "recipients": [
+       "kasa@ornek.com"
+      ],
+      "emailEnabled": true
+     },
+     "sameAs": null,
+     "updatedBy": "Sistem"
+    },
+    {
+     "branchId": "marina",
+     "grp": "pos.lafpos",
+     "value": {
+      "switchDay": "2026-11-01"
+     },
+     "sameAs": null,
+     "updatedBy": "Para altın testi"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "isletme.takvim",
+     "value": {},
+     "sameAs": "blocked",
+     "updatedBy": null
+    }
+   ],
+   "gunler": [
+    "marina 2026-11-24",
+    "tuzla 2026-11-24"
+   ],
+   "gecmis": [
+    {
+     "action": "Hatalı parola onayı (AsilPOS)",
+     "detail": "alex-full@ornek.com · AsilPOS günü silme: 2026-11-24",
+     "branchId": null
+    },
+    {
+     "action": "AsilPOS günü silindi",
+     "detail": "24 Kasım 2026 · Z 777 · 1 satır",
+     "branchId": null
+    },
+    {
+     "action": "AsilPOS anahtarları sınandı",
+     "detail": "AsilPOS Uzaktan: anahtarı kabul ediyor · laffogato.net: anahtarı reddediyor",
+     "branchId": null
+    },
+    {
+     "action": "AsilPOS anahtarları sınandı",
+     "detail": "AsilPOS Uzaktan: panelin anahtarını yalnız önceki değer olarak kabul ediyor · laffogato.net: sınanamadı (HTTP 502)",
+     "branchId": null
+    }
+   ]
+  }
+ },
+ "sinirli": {
+  "yanitlar": [
+   [
+    "geçiş günü",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "geçiş günü, değişmeden",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "geçiş günü, ileride",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "geçiş günü kaldır",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "kafenin geçiş günü",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: gün erken",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: gün geç",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: gün yok",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: olmayan şube",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: kasası AsilPOS değil",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: kapalı ay",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: parolasız",
+    {
+     "ok": false,
+     "error": "Bu işlem için kendi parolanızı girin"
+    }
+   ],
+   [
+    "ret: yanlış parola",
+    {
+     "ok": false,
+     "error": "Parola hatalı"
+    }
+   ],
+   [
+    "ret: Z değişti",
+    {
+     "ok": false,
+     "error": "Bu gün bu arada Z 777 ile yeniden gönderildi; sayfayı yenileyip yeniden bakın"
+    }
+   ],
+   [
+    "gün sil",
+    {
+     "ok": true,
+     "data": {
+      "zNo": 777,
+      "lines": 1
+     }
+    }
+   ],
+   [
+    "ret: gün yok, silme",
+    {
+     "ok": false,
+     "error": "Bu günün AsilPOS kaydı yok (silinmiş olabilir); sayfayı yenileyin"
+    }
+   ],
+   [
+    "anahtarları sına",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "anahtarları sına, hemen yeniden",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "anahtarları sına, panelinki eski",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: dağıtılan anahtar yok",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: anahtar kısa",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: anahtar uzun",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: sitenin anahtarı",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: silinecek anahtar yok",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: anahtar, parolasız",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: kasası AsilPOS olmayan şubenin anahtarı",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "anahtar kaydet",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: başka şubenin anahtarı",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "anahtar sil",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, istendi",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, istendi, notlu",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, güncel",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: kip",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: sabit",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: gönderilmedi",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: uç yok",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: yanıt yok",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: ucun kendi iletisi",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_configured",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: panel_key_invalid",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: unauthorized",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: forbidden",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: replay",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_found",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: license_inactive",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: pin_changed",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "şimdi güncelle, ret: not_pinned",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "sabitle",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "sabitle, listede olmayan derleme",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "sabitlemeyi kaldır",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: eski kurulum",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: eşleşmeyen kasa",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: listede olmayan kasa",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: kasa anlaşılamadı",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: liste okunamadı",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: bağlanılamadı",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: zaman aşımı",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: panelde tanımlı değil",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "geri al",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: Silinenler'de değil",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: aynı adda şube",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: geri al, olmayan şube",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: açık şubenin önizlemesi",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: Silinenler'de olmayanın önizlemesi",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "önizleme, engelli",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: engelli şube",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "önizleme",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: ad tutmuyor",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "kalıcı sil",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ]
+  ],
+  "yazilan": {
+   "subeler": [
+    "blocked",
+    "gone",
+    "kapali",
+    "marina",
+    "nairobi",
+    "online",
+    "tuzla",
+    "twin"
+   ],
+   "ayarlar": [
+    {
+     "branchId": "tuzla",
+     "grp": "kasa.rapor",
+     "value": {
+      "whatsapp": null,
+      "recipients": [
+       "kasa@ornek.com"
+      ],
+      "emailEnabled": true
+     },
+     "sameAs": null,
+     "updatedBy": "Sistem"
+    },
+    {
+     "branchId": "marina",
+     "grp": "pos.lafpos",
+     "value": {
+      "switchDay": "2026-11-01"
+     },
+     "sameAs": null,
+     "updatedBy": "Para altın testi"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "isletme.takvim",
+     "value": {},
+     "sameAs": "blocked",
+     "updatedBy": null
+    }
+   ],
+   "gunler": [
+    "marina 2026-11-24",
+    "tuzla 2026-11-24"
+   ],
+   "gecmis": [
+    {
+     "action": "Hatalı parola onayı (AsilPOS)",
+     "detail": "sam-limited@ornek.com · AsilPOS günü silme: 2026-11-24",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "AsilPOS günü silindi",
+     "detail": "24 Kasım 2026 · Z 777 · 1 satır",
+     "branchId": "nairobi"
+    }
+   ]
+  }
+ }
+}

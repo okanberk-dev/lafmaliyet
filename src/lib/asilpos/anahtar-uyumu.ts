@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { doldur, VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 
+import { asilposDurumMetin } from "./durum-metin";
 import { posEnv, posEnvName, type PosEnvKey } from "./env";
 import { SITE_KASA_ANAHTAR_ENV, SITE_KASA_ONCEKI_ENV, TEL_UZAK_ANAHTAR_ENV, UZAK_ONCEKI_ENV, UZAKTAN_PROJESI } from "./eski-adlar";
 import { asilposZilMetin } from "./zil-metin";
@@ -40,7 +41,9 @@ export const ANAHTAR_UYUMU_KEY = "asilpos-anahtar-uyumu";
 
 export type Hedef = "uzaktan" | "site";
 export const HEDEFLER: readonly Hedef[] = ["uzaktan", "site"];
-export const HEDEF_ADI: Record<Hedef, string> = { uzaktan: "AsilPOS Uzaktan", site: "laffogato.net" };
+export const HEDEF_ADI: Record<Hedef, string> = { uzaktan: asilposDurumMetin.tr.uc.uzaktan, site: "laffogato.net" };
+/** Ucun kartta okunan adı, okuyanın dilinde */
+export const hedefAdi = (hedef: Hedef, dil: Dil = VARSAYILAN_DIL): string => (hedef === "uzaktan" ? asilposDurumMetin(dil).uc.uzaktan : HEDEF_ADI[hedef]);
 
 /**
  * Sınanan uç: kasanın da aynı anahtarla çağırdığı, imzalı ve ucuz. Uzaktan'ınki platform anahtarları (şubesiz sorguda
@@ -269,17 +272,18 @@ export function sonucBirlestir(onceki: Sinama | null, yeni: Sinama): Sinama {
 }
 
 /** Durumun kısa metni (kart) */
-export function durumMetni(r: HedefSonucu | null | undefined): string {
-  if (!r) return "henüz sınanmadı";
+export function durumMetni(r: HedefSonucu | null | undefined, dil: Dil = VARSAYILAN_DIL): string {
+  const m = asilposDurumMetin(dil).uc;
+  if (!r) return m.sinanmadi;
   switch (r.durum) {
     case "ok":
-      return r.anahtar === "onceki" ? "panelin anahtarını yalnız önceki değer olarak kabul ediyor" : "anahtarı kabul ediyor";
+      return r.anahtar === "onceki" ? m.oncekiOlarak : m.kabul;
     case "red":
-      return "anahtarı reddediyor";
+      return m.red;
     case "kapali":
-      return "kasa anahtarı tanımlı değil";
+      return m.tanimsiz;
     case "hata":
-      return r.http ? `sınanamadı (HTTP ${r.http})` : "sınanamadı (ulaşılamadı)";
+      return r.http ? m.yanit(r.http) : m.ulasilamadi;
   }
 }
 
@@ -287,11 +291,12 @@ export function durumMetni(r: HedefSonucu | null | undefined): string {
 export const DESTEK_METNI = asilposZilMetin.tr.anahtar.destek;
 
 /** Kartta ucun durumunun yanındaki notlar: önceki anahtar desteği (`destek`) ve uçta tanımlı önceki anahtar */
-export function hedefNotlari(r: HedefSonucu | null | undefined, destek: boolean | undefined): string[] {
+export function hedefNotlari(r: HedefSonucu | null | undefined, destek: boolean | undefined, dil: Dil = VARSAYILAN_DIL): string[] {
+  const m = asilposDurumMetin(dil).uc;
   const out: string[] = [];
-  if (destek === true) out.push(DESTEK_METNI);
-  else if (destek === false) out.push("önceki anahtarı tanımıyor (eski sürüm)");
-  if (r?.oncekiTanimli === true) out.push("önceki anahtar tanımlı");
+  if (destek === true) out.push(asilposZilMetin(dil).anahtar.destek);
+  else if (destek === false) out.push(m.oncekiniTanimiyor);
+  if (r?.oncekiTanimli === true) out.push(m.oncekiTanimli);
   return out;
 }
 

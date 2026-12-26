@@ -5,7 +5,10 @@ import { eq, inArray, sql, type SQL } from "drizzle-orm";
 import { haberGunlukOneki } from "@/lib/az-kalan-haberi";
 import { accountNs } from "@/lib/parasut/accounts";
 import { RELEASED_DAYS } from "@/lib/photo-rules";
-import { FATURA_ENGELI, KAPALI_AY_ENGELI } from "@/lib/sube-silme";
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
+import { dilli, ikiDilde, type DilliMetin } from "@/lib/dil/hata";
+import { KAPALI_AY_ENGELI } from "@/lib/sube-silme";
+import { kaliciSilmeEngelMetin } from "@/lib/sube-silme-metin";
 import { schema as s, type DB } from "@/server/db";
 import { KALEM_ONEKI } from "@/server/notify/dile-gore";
 import { kapsamliYonetici } from "@/server/notify/reachable";
@@ -36,10 +39,13 @@ import { subeninElleHucreleri, subeninKapaliAylari } from "@/server/sube-kapali-
 
 export type KaliciSilmeIslemi = "sil" | "bosalt" | "engel";
 
-/** Engel: sayısı sıfırdan büyükse kalıcı silme durur; metin ne yapılacağını söyler */
+/** Engelin cümlesi: kaliciSilmeEngelMetin'deki adı (iki dilde; ne yapılacağını söyler) */
+type EngelMetni = keyof (typeof kaliciSilmeEngelMetin)["tr"];
+
+/** Engel: sayısı sıfırdan büyükse kalıcı silme durur */
 interface Engel {
   say: (id: string) => SQL;
-  metin: (n: number) => string;
+  metin: EngelMetni;
 }
 
 export interface KaliciSilmeKurali {
@@ -97,7 +103,7 @@ function ebeveynSil(tablo: string, sutun: string, hedef: string, neden: string, 
  * Kendi şube sütunu olan çocuğun ebeveyn bağı: aynı şubenin satırını tablonun kendi kuralı siler; başka şubenin satırı bu
  * şubenin kaydına bağlıysa engel
  */
-function caprazEngel(tablo: string, sutun: string, hedef: string, metin: (n: number) => string, cocukSube: SQL = sql`c.branch_id`): KaliciSilmeKurali {
+function caprazEngel(tablo: string, sutun: string, hedef: string, metin: EngelMetni, cocukSube: SQL = sql`c.branch_id`): KaliciSilmeKurali {
   return {
     tablo,
     sutun,
@@ -113,7 +119,7 @@ function caprazEngel(tablo: string, sutun: string, hedef: string, metin: (n: num
 }
 
 /** Şubenin kendi satırı olduğu hâlde silinemeyen tablo (veritabanı silmeyi reddeder): satırı varsa engel */
-function defterEngeli(tablo: string, metin: (n: number) => string): KaliciSilmeKurali {
+function defterEngeli(tablo: string, metin: EngelMetni): KaliciSilmeKurali {
   return {
     tablo,
     sutun: "branch_id",
@@ -149,7 +155,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     neden: "fatura tedarikçinin carisine ve işletmenin vergi kayıtlarına bağlı: şubesi değiştirilir, silinmez",
     engel: {
       say: (id) => sql`select count(*)::int as n from invoices where branch_id = ${id}`,
-      metin: FATURA_ENGELI.sube,
+      metin: "fatura",
     },
   },
   {
@@ -160,7 +166,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     neden: "Paraşüt hesabının şubesi: faturanın kaynağı, silinmez",
     engel: {
       say: (id) => sql`select count(*)::int as n from invoices where parasut_account = ${id} and branch_id is distinct from ${id}`,
-      metin: FATURA_ENGELI.parasut,
+      metin: "parasut",
     },
   },
   {
@@ -171,7 +177,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     neden: "kasadan ödenen cari kaydı tedarikçinin bakiyesini değiştirir (işletme geneli)",
     engel: {
       say: (id) => sql`select count(*)::int as n from supplier_entries where cash_out_id in (select id from cash_outs where branch_id = ${id})`,
-      metin: (n) => `Bu şubenin kasasından ödenmiş ${n} tedarikçi kaydı var (Cari): ödemeyi kasadan çıkandan ayırın ya da silin`,
+      metin: "kasadanCari",
     },
   },
   {
@@ -182,59 +188,59 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     neden: "başka şube bu şubenin ayarını kullanıyor",
     engel: {
       say: (id) => sql`select count(*)::int as n from branch_settings where same_as = ${id} and branch_id <> ${id}`,
-      metin: (n) => `${n} ayar başka şubede bu şubenin ayarına bağlı ("… ile aynı"): o şubede ayrı ayara geçin`,
+      metin: "ayar",
     },
   },
   // Sürekli stok defteri değişmez ve silinmez (docs/STOK-DEFTERI.md; veritabanı tetikleyicileri dönemi, hareketi, açılış ekini
   // ve yeniden mührü silmeyi reddeder): defteri olan şube kalıcı silinmez. Tetikleyiciyi aşmak sahibin kararı ister
   // (MANTIKSIZLAR.md)
-  defterEngeli("stock_ledger_periods", (n) => `Bu şubenin stok defterinde ${n} dönem var: stok defteri değişmez ve silinmez, şube Silinenler'de kalır`),
-  defterEngeli("stock_ledger_moves", (n) => `Bu şubenin stok defterinde ${n} hareket var: stok defteri değişmez ve silinmez`),
-  defterEngeli("stock_ledger_opening_additions", (n) => `Bu şubenin stok defterinde ${n} açılış eki var: stok defteri değişmez ve silinmez`),
-  defterEngeli("stock_ledger_reseals", (n) => `Bu şubenin stok defterinde ${n} yeniden mühür kaydı var: stok defteri değişmez ve silinmez`),
-  caprazEngel("checklist_runs", "template_id", "checklist_templates", (n) => `Başka şube bu şubenin kontrol listesi şablonuyla ${n} liste açmış: o listeler önce silinmeli`),
-  caprazEngel("perakende_urun_gecmisi", "urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} ürün geçmişi satırı bu şubenin kataloğuna bağlı`),
+  defterEngeli("stock_ledger_periods", "defterDonem"),
+  defterEngeli("stock_ledger_moves", "defterHareket"),
+  defterEngeli("stock_ledger_opening_additions", "defterAcilis"),
+  defterEngeli("stock_ledger_reseals", "defterMuhur"),
+  caprazEngel("checklist_runs", "template_id", "checklist_templates", "kontrolListesi"),
+  caprazEngel("perakende_urun_gecmisi", "urun_id", "perakende_urunler", "urunGecmisi"),
   // Satırın katalog bağı kendi şubesinin ürününedir (src/server/perakende/gun-satiri.ts): başka şubenin satırı beklenmez
-  caprazEngel("pos_daily_sales", "perakende_urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} satış satırı bu şubenin kataloğuna bağlı`),
+  caprazEngel("pos_daily_sales", "perakende_urun_id", "perakende_urunler", "satis"),
   caprazEngel(
     "magaza_stok_belge_satirlari",
     "urun_id",
     "perakende_urunler",
-    (n) => `Başka şubenin stok belgesinde bu şubenin kataloğundan ${n} satır var`,
+    "belgeSatiri",
     sql`(select b.branch_id from magaza_stok_belgeleri b where b.id = c.belge_id)`,
   ),
   caprazEngel(
     "magaza_stok_okutmalari",
     "urun_id",
     "perakende_urunler",
-    (n) => `Başka şubenin stok belgesinde bu şubenin kataloğundan ${n} okutma var`,
+    "belgeOkutma",
     sql`(select b.branch_id from magaza_stok_belgeleri b where b.id = c.belge_id)`,
   ),
   // Belgenin yeri ve transferin hedefi kendi şubesinin deposudur (veri katmanı denetler): başka şubenin belgesi beklenmez
-  caprazEngel("magaza_stok_belgeleri", "depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} stok belgesi bu şubenin deposuna bağlı`),
-  caprazEngel("magaza_stok_belgeleri", "hedef_depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} stok belgesi bu şubenin deposuna bağlı`),
+  caprazEngel("magaza_stok_belgeleri", "depo_id", "magaza_depolari", "belgeDepo"),
+  caprazEngel("magaza_stok_belgeleri", "hedef_depo_id", "magaza_depolari", "belgeDepo"),
   // Bölüm, onu kullanan belge, okutma ve bölüm hareketi aynı şubenindir (veri katmanı denetler)
-  caprazEngel("magaza_depo_bolumleri", "depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} bölümü bu şubenin deposuna bağlı`),
-  caprazEngel("magaza_stok_belgeleri", "bolum_id", "magaza_depo_bolumleri", (n) => `Başka şubenin ${n} stok belgesi bu şubenin bölümüne bağlı`),
+  caprazEngel("magaza_depo_bolumleri", "depo_id", "magaza_depolari", "bolumDepo"),
+  caprazEngel("magaza_stok_belgeleri", "bolum_id", "magaza_depo_bolumleri", "belgeBolum"),
   caprazEngel(
     "magaza_stok_okutmalari",
     "bolum_id",
     "magaza_depo_bolumleri",
-    (n) => `Başka şubenin stok belgesinde bu şubenin bölümünden ${n} okutma var`,
+    "bolumOkutma",
     sql`(select b.branch_id from magaza_stok_belgeleri b where b.id = c.belge_id)`,
   ),
-  caprazEngel("magaza_stok_bolum_hareketleri", "bolum_id", "magaza_depo_bolumleri", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin bölümüne bağlı`),
-  caprazEngel("magaza_stok_bolum_hareketleri", "urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin kataloğuna bağlı`),
-  caprazEngel("magaza_stok_bolum_hareketleri", "belge_id", "magaza_stok_belgeleri", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin stok belgesine bağlı`),
+  caprazEngel("magaza_stok_bolum_hareketleri", "bolum_id", "magaza_depo_bolumleri", "bolumHareketi"),
+  caprazEngel("magaza_stok_bolum_hareketleri", "urun_id", "perakende_urunler", "bolumHareketiUrun"),
+  caprazEngel("magaza_stok_bolum_hareketleri", "belge_id", "magaza_stok_belgeleri", "bolumHareketiBelge"),
   // Ürünün yazılan yeri: ürün, depo ve belge aynı şubenindir (veri katmanı denetler)
-  caprazEngel("magaza_stok_raf_kayitlari", "urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} yer kaydı bu şubenin kataloğuna bağlı`),
-  caprazEngel("magaza_stok_raf_kayitlari", "depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} yer kaydı bu şubenin deposuna bağlı`),
-  caprazEngel("magaza_stok_raf_kayitlari", "belge_id", "magaza_stok_belgeleri", (n) => `Başka şubenin ${n} yer kaydı bu şubenin stok belgesine bağlı`),
+  caprazEngel("magaza_stok_raf_kayitlari", "urun_id", "perakende_urunler", "yerUrun"),
+  caprazEngel("magaza_stok_raf_kayitlari", "depo_id", "magaza_depolari", "yerDepo"),
+  caprazEngel("magaza_stok_raf_kayitlari", "belge_id", "magaza_stok_belgeleri", "yerBelge"),
   caprazEngel(
     "perakende_ice_aktarma_urunleri",
     "urun_id",
     "perakende_urunler",
-    (n) => `Başka şubenin ürün içe aktarmasında bu şubenin kataloğundan ${n} satır var`,
+    "iceAktarma",
     sql`(select a.branch_id from perakende_ice_aktarmalar a where a.id = c.aktarma_id)`,
   ),
 
@@ -272,7 +278,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
   subeSil("expense_entries", "şubenin harcamaları (kasadan çıkandan önce)", "branch_id", {
     // Borç tedarikçinin carisinde (işletme geneli) kalır: gideri silinirse borç hiçbir ayın giderinde görünmezdi
     say: (id) => sql`select count(*)::int as n from expense_entries where branch_id = ${id} and supplier_entry_id is not null`,
-    metin: (n) => `Bu şubenin ${n} harcaması Tedarikçiler'deki borca bağlı: borcun gider şubesini değiştirin ya da borcu silin`,
+    metin: "borcluHarcama",
   }),
   subeSil("cash_outs", "kasadan çıkanlar"),
   subeSil("cash_counts", "kasa sayımları"),
@@ -304,7 +310,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
   subeSil("stock_entries", "stok girişleri", "branch_id", {
     // İptal edilmiş transferin iki ucu da stoğa sayılmaz (iptal geri alınmaz): engel değil, satırı şubeyle silinir
     say: (id) => sql`select count(*)::int as n from stock_entries where branch_id = ${id} and kind = 'transfer' and voided_at is null`,
-    metin: (n) => `Bu şubenin ${n} şubeler arası transfer satırı var: transferin öbür ucu başka şubede, önce transferi geri alın`,
+    metin: "transfer",
   }),
   subeSil("stock_extras", "sayımın ek kalemleri"),
   subeSil("stock_invoice_accepts", "faturanın stoğa kabulü (şubenin)"),
@@ -336,7 +342,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
         and exists (select 1 from user_branch_scopes s where s.user_id = users.id and s.branch_id = ${id})
         and not exists (select 1 from user_branch_scopes s join branches b on b.id = s.branch_id
                         where s.user_id = users.id and s.branch_id <> ${id} and b.deleted_at is null)`,
-      metin: (n) => `${n} etkin yönetici yalnız bu şubeyle sınırlı: Şubenin yöneticileri bölümünden başka şube ekleyin ya da erişimini kapatın`,
+      metin: "sinirliYonetici",
     },
   },
   // Yabancı anahtarsız: şube kimliği "account" ve "kapsam" sütununda
@@ -370,7 +376,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
       sql`update users set branch_id = null, active = case when role = 'staff' then false else active end, session_version = case when role = 'staff' then session_version + 1 else session_version end where branch_id = ${id} and role <> 'manager'`,
     engel: {
       say: (id) => sql`select count(*)::int as n from users where branch_id = ${id} and role = 'manager'`,
-      metin: (n) => `${n} müdür hesabı bu şubeye bağlı: Kullanıcılar'da başka şubeye bağlayın ya da rolünü değiştirin`,
+      metin: "mudur",
     },
   },
   {
@@ -414,8 +420,8 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     say: (id) => sql`select count(*)::int as n from parasut_product_links where starts_with(product_key, ${`p:${accountNs(id)}`})`,
     uygula: (id) => sql`delete from parasut_product_links where starts_with(product_key, ${`p:${accountNs(id)}`})`,
   },
-  caprazEngel("expense_entries", "cash_out_id", "cash_outs", (n) => `Başka şubenin ya da işletme genelinin ${n} harcaması bu şubenin kasadan çıkanına bağlı: harcamayı kasadan çıkandan ayırın`),
-  caprazEngel("asilpos_day_ends", "report_id", "cash_reports", (n) => `Başka şubenin ${n} AsilPOS gün sonu bu şubenin kasa raporuna bağlı`),
+  caprazEngel("expense_entries", "cash_out_id", "cash_outs", "kasadanHarcama"),
+  caprazEngel("asilpos_day_ends", "report_id", "cash_reports", "gunSonu"),
 ];
 
 /**
@@ -516,16 +522,22 @@ const sayi = async (db: Okuyucu, q: SQL) => Number(((await db.execute(q)) as unk
 
 /**
  * Engeller: şubenin kaydı olan kapanmış aylar (Silinenler'deyken kapanan ay da: ay açılmadan kaydı silinmez) ve sıfırdan
- * büyük sayılı her engelin metni. Kapalı aylar çağırandan, silmede dönem kilidi altında (closedMonthsLocked)
+ * büyük sayılı her engelin metni, okuyanın dilinde. Kapalı aylar çağırandan, silmede dönem kilidi altında (closedMonthsLocked)
  */
-export async function kaliciSilmeEngelleri(db: Okuyucu, id: string, kapaliAylar: readonly string[]): Promise<{ metin: string; sayi: number }[]> {
-  const out: { metin: string; sayi: number }[] = [];
+export async function kaliciSilmeEngelleri(db: Okuyucu, id: string, kapaliAylar: readonly string[], dil: Dil = VARSAYILAN_DIL): Promise<{ metin: string; sayi: number }[]> {
+  return (await ikiDilliEngeller(db, id, kapaliAylar)).map((e) => ({ metin: e.metin[dil], sayi: e.sayi }));
+}
+
+/** Engeller iki dilde (silmenin reddi: ileti isteğin dilinde, hatanın kendisi Türkçe) */
+export async function ikiDilliEngeller(db: Okuyucu, id: string, kapaliAylar: readonly string[]): Promise<{ metin: DilliMetin; sayi: number }[]> {
+  const out: { metin: DilliMetin; sayi: number }[] = [];
   const aylar = await subeninKapaliAylari(db, id, kapaliAylar);
-  if (aylar.length) out.push({ metin: KAPALI_AY_ENGELI(aylar, "kalici-silme"), sayi: aylar.length });
+  if (aylar.length) out.push({ metin: ikiDilde((dil) => KAPALI_AY_ENGELI(aylar, "kalici-silme", dil)), sayi: aylar.length });
   for (const k of KALICI_SILME_KURALLARI) {
     if (!k.engel) continue;
     const n = await sayi(db, k.engel.say(id));
-    if (n > 0) out.push({ metin: k.engel.metin(n), sayi: n });
+    const { metin } = k.engel;
+    if (n > 0) out.push({ metin: dilli(kaliciSilmeEngelMetin, (m) => m[metin](n)), sayi: n });
   }
   return out;
 }
@@ -540,7 +552,7 @@ function topla(rows: { tablo: string; sayi: number }[]) {
 /** Şubesi sütunda değil konuda ve yükte duran istekler (src/server/staff-requests/branch.ts): kural dizisinde değil, burada */
 const ISTEK_TABLOSU = "staff_requests";
 
-export async function kaliciSilmeOnizleme(db: DB | Tx, id: string, kapaliAylar: readonly string[]): Promise<KaliciSilmeOnizleme> {
+export async function kaliciSilmeOnizleme(db: DB | Tx, id: string, kapaliAylar: readonly string[], dil: Dil = VARSAYILAN_DIL): Promise<KaliciSilmeOnizleme> {
   const sil: { tablo: string; sayi: number }[] = [];
   const bos: { tablo: string; sayi: number }[] = [];
   for (const k of KALICI_SILME_KURALLARI) {
@@ -551,7 +563,7 @@ export async function kaliciSilmeOnizleme(db: DB | Tx, id: string, kapaliAylar: 
   sil.push({ tablo: DURUM_TABLOSU, sayi: await subeDurumuSayisi(db, id) });
   sil.push({ tablo: ISTEK_TABLOSU, sayi: (await subeninIstekleri(db, id)).length });
   const birakilacakFoto = (await birakilacakFotograflar(db, id, await subeninFotograflari(db, id), false)).length;
-  return { engeller: await kaliciSilmeEngelleri(db, id, kapaliAylar), silinecek: topla(sil), bosaltilacak: topla(bos), birakilacakFoto };
+  return { engeller: await kaliciSilmeEngelleri(db, id, kapaliAylar, dil), silinecek: topla(sil), bosaltilacak: topla(bos), birakilacakFoto };
 }
 
 /**

@@ -4,24 +4,26 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
-import { monthLabel } from "@/lib/format";
-import { dayMonthYearTR, SWITCH_REMOVE_TEXT, switchAffectedMonths, switchDayProblem, YAZILMIS_RAPOR_KALIR } from "@/lib/asilpos/switch";
+import { gecisGunuMetin } from "@/lib/asilpos/gecis-metin";
+import { dayMonthYearTR, switchAffectedMonths, switchDayProblem } from "@/lib/asilpos/switch";
 import { saveAsilposSwitchDay } from "@/server/actions/asilpos";
 
 /*
  * AsilPOS'a geçiş günü (docs/ASILPOS.md › Geçiş günü): Yönetim konsolunda Şubeler ve kasalar › şube (/yonetim/sube/[id]),
  * sunucu eylemi saveAsilposSwitchDay (kapalı dönem kuralı sunucuda; yalnız konsol oturumuyla geçer). ladmin'in Ayarlar ›
  * AsilPOS (kasa) kartı günü yalnız gösterir, yerinde "Bu iş Yönetim konsolunda yapılır" (docs/planlar/yonetim-konsolu.md › K-C).
+ * Metin okuyanın dilinde (gecis-metin.ts); konsolun sihirbazı dil sağlamaz, orada Türkçedir.
  */
 
 /**
  * Bir kasanın AsilPOS'a geçiş günü (çok şube: `branchId` bölümün şubesi). Kaydetmeden önce
- * onay penceresi: bu günden itibaren ne değişir (`effects`: switchEffects, kodun bugün yaptığı) ve hangi ayların günleri
+ * onay penceresi: bu günden itibaren ne değişir (`effects`: switchEffects, okuyanın dilinde, kodun bugün yaptığı) ve hangi ayların günleri
  * kaynak değiştirir (switchAffectedMonths). Boşaltmak da aynı pencereden: AsilPOS günleri deneme olur. Hiçbir kayıt silinmez.
  */
 export function AsilposSwitchDayForm({
@@ -45,6 +47,9 @@ export function AsilposSwitchDayForm({
   onDirty?: (dirty: boolean) => void;
 }) {
   const router = useRouter();
+  const dil = useDil();
+  const m = useMetin(gecisGunuMetin);
+  const { monthLabel } = useBicim();
   const [draft, setDraft] = useState(value ?? "");
   // Kayıttan ya da başka bir sekmedeki değişiklikten sonra sunucudan yeni değer gelir: el değmemiş alan yenisini alır
   const [synced, setSynced] = useState(value);
@@ -56,7 +61,7 @@ export function AsilposSwitchDayForm({
   const [pending, start] = useActionTransition();
   const next = draft || null;
   const dirty = next !== value;
-  const problem = next ? switchDayProblem(next, today) : null;
+  const problem = next ? switchDayProblem(next, today, dil) : null;
   useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
   const save = (day: string | null) =>
@@ -64,7 +69,7 @@ export function AsilposSwitchDayForm({
       const res = await saveAsilposSwitchDay({ branchId, day });
       if (!res.ok) return void toast.error(res.error);
       setConfirm(undefined);
-      toast.success(res.data.change ?? "Değişiklik yok");
+      toast.success(res.data.change ?? m.form.degisiklikYok);
       router.refresh();
     });
 
@@ -72,10 +77,10 @@ export function AsilposSwitchDayForm({
   return (
     <div className="space-y-3">
       <Field
-        label="AsilPOS'a geçiş günü"
+        label={m.form.etiket}
         htmlFor={`asilpos-gecis-${branchId}`}
         error={problem}
-        hint={`Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS'tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. ${YAZILMIS_RAPOR_KALIR}`}
+        hint={m.form.ipucu}
       >
         <Input
           id={`asilpos-gecis-${branchId}`}
@@ -92,15 +97,15 @@ export function AsilposSwitchDayForm({
         {dirty ? (
           <>
             <Button onClick={() => setConfirm(next)} disabled={pending || problem !== null} className="max-sm:h-11 max-sm:w-full">
-              {next ? "Geçiş gününü kaydet" : "Geçiş gününü kaldır"}
+              {next ? m.form.kaydet : m.form.kaldir}
             </Button>
             <Button variant="ghost" onClick={() => setDraft(value ?? "")} disabled={pending} className="max-sm:h-11 max-sm:w-full">
-              Vazgeç
+              {m.form.vazgec}
             </Button>
           </>
         ) : value ? (
           <Button variant="secondary" onClick={() => setConfirm(null)} disabled={pending} className="max-sm:h-11 max-sm:w-full">
-            Geçiş gününü kaldır
+            {m.form.kaldir}
           </Button>
         ) : null}
       </div>
@@ -108,14 +113,14 @@ export function AsilposSwitchDayForm({
         open={confirm !== undefined}
         onClose={() => setConfirm(undefined)}
         size="sm"
-        title={confirm ? `Geçiş günü ${dayMonthYearTR(confirm)}` : "Geçiş gününü kaldır"}
+        title={confirm ? m.pencere.baslik(dayMonthYearTR(confirm, dil)) : m.form.kaldir}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirm(undefined)} disabled={pending} data-autofocus className="max-sm:h-11 max-sm:bg-panel">
-              Vazgeç
+              {m.form.vazgec}
             </Button>
             <Button onClick={() => save(confirm ?? null)} disabled={pending} className="max-sm:h-11">
-              {pending ? "Kaydediliyor…" : confirm ? "Kaydet" : "Kaldır"}
+              {pending ? m.pencere.kaydediliyor : confirm ? m.pencere.kaydet : m.pencere.kaldir}
             </Button>
           </>
         }
@@ -123,22 +128,19 @@ export function AsilposSwitchDayForm({
         <div className="space-y-3 pb-2 text-sm text-ink-soft">
           {confirm ? (
             <>
-              <p>Bu günden itibaren kasanın kaynağı AsilPOS olur:</p>
+              <p>{m.pencere.buGunden}</p>
               <ul className="list-disc space-y-1 pl-5">
                 {effects.map((e) => (
                   <li key={e}>{e}</li>
                 ))}
               </ul>
-              {!linked ? <Notice tone="warn" size="sm" title="Bağlantı kurulmadı: anahtar girilene kadar AsilPOS günleri gelmez" /> : null}
+              {!linked ? <Notice tone="warn" size="sm" title={m.pencere.baglantiYok} /> : null}
             </>
           ) : (
-            <p>{SWITCH_REMOVE_TEXT}</p>
+            <p>{m.pencere.kaldirinca}</p>
           )}
           <p className="text-[13px] text-ink-mute">
-            {months.length
-              ? `Kaynağı değişen günlerin ayları: ${months.map(monthLabel).join(", ")}.`
-              : "Geçmiş hiçbir gün değişmiyor (gün ileride)."}{" "}
-            Hiçbir kayıt silinmez; tarihi sonra değiştirebilir ya da boşaltabilirsiniz.
+            {months.length ? m.pencere.aylar(months.map((x) => monthLabel(x)).join(", ")) : m.pencere.ayYok} {m.pencere.silinmez}
           </p>
         </div>
       </Dialog>

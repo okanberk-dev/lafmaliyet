@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { asilposKartMetin } from "../src/app/panel/ayarlar/asilpos-metin";
 import { ALL_BRANCHES, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset, ExpenseCategory, ExpenseEntry, FixedExpense } from "../src/lib/calc/types";
@@ -636,8 +637,8 @@ test("gunluk_satislar ve asilpos_durumu, yabancı para birimli kasa: satırlar t
     assert.doesNotMatch(JSON.stringify(r), /bağlı değil|bağlanamayan|bağlayın|Bağla\b/);
     izsiz(r, String(r.sube));
   }
-  // Kartın kendi metniyle aynı kalıp (src/app/panel/ayarlar/asilpos-card.tsx)
-  assert.ok(readFileSync(join(__dirname, "../src/app/panel/ayarlar/asilpos-card.tsx"), "utf8").includes("Bu şubenin satırları ürüne bağlanmaz ({yabanci.ulke} kataloğu ayrı)."));
+  // Kartın kendi metniyle aynı (src/app/panel/ayarlar/asilpos-card.tsx)
+  assert.equal(asilposKartMetin.tr.adlar.yabanci(ulkeOf(NAIROBI.country).ad.tr), KART_SATIRI);
   // Türkiye kasası (Marina): eşleşmeyen adlar ve satırın işareti bugünkü gibi
   const marina = await panelAraci("marina", "gunluk_satislar");
   assert.deepEqual(marina.eslesmeyenAdlar, { sayi: 2, ilkler: ["MAZIWA 500ML", "MKATE"] });

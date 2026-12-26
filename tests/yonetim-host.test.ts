@@ -11,6 +11,7 @@ import { test } from "node:test";
 
 import { NextRequest } from "next/server";
 
+import { kasaAnahtariMetin } from "../src/components/sube-islemleri/metin";
 import { ESKI_ENV_ONEKI, ESKI_INDIR_YOLU, ESKI_KURULUM_YOLU, KANAL_ALANI } from "../src/lib/asilpos/eski-adlar";
 import { config, proxy } from "../src/proxy";
 import {
@@ -293,7 +294,7 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
   assert.match(islem, /await deleteBranch\(\{ id: branch\.id \}\)/);
   assert.match(islem, /branchChangeError\(/, "kapatma ve tür kuralları sunucuyla aynı işlevden");
   assert.match(sayfa, /<AsilposSwitchDayForm branchId=\{branch\.id\} \{\.\.\.v\.gecis\} \/>/);
-  assert.match(sayfa, /<AsilposBranchCard data=\{v\.asilpos\} yer="konsol" canli=\{canli\} \/>/);
+  assert.match(sayfa, /<AsilposBranchCard data=\{v\.asilpos\} yer="konsol" canli=\{v\.canli \? canliBaslik\(branch\.name\) : null\} \/>/);
   assert.match(sayfa, /<AsilposOldSecretCard branchId=\{branch\.id\} yer="konsol" \/>/);
   // ladmin'in Şube ayarları aynı kartı salt okunur çizer (yer varsayılanı ladmin); geçiş günü formu yalnız konsolda
   for (const [f, ad] of [["src/app/panel/subeler/[id]/page.tsx", "AsilposBranchCard"]] as const) {
@@ -312,11 +313,11 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
     islem,
     ana,
     ekleme.slice(ekleme.indexOf("const YON_METNI = {"), ekleme.indexOf("} as const;", ekleme.indexOf("const YON_METNI = {"))),
-    anahtar.slice(anahtar.indexOf("  konsol: {"), anahtar.indexOf("} as const;", anahtar.indexOf("  konsol: {"))),
+    ...Object.values(kasaAnahtariMetin.tr.eskiKasa.konsol),
   ];
   for (const t of konsolMetni) assert.doesNotMatch(t, /(?:ladmin|Asil yönetim paneli) ›|Şubeler'de|Ayarlar ›/, t.slice(0, 80));
   assert.ok(ekleme.includes("AsilPOS'a geçiş sonra şubenin Şube işlemleri sayfasında."), "konsolun metni");
-  assert.ok(anahtar.includes(`title: "Kasa kaynağı Şubeler'de hâlâ eski kasa"`), "ladmin'in metni değişmedi");
+  assert.equal(kasaAnahtariMetin.tr.eskiKasa.ladmin.baslik, "Kasa kaynağı Şubeler'de hâlâ eski kasa", "ladmin'in metni değişmedi");
   assert.match(anahtar, /\{yer === "ladmin" \? \(\s*<div[^>]*>\s*<span[^>]*>\s*<span className="text-ink-mute">Geçiş günü:<\/span>/, "Ayarlar › AsilPOS bağlantısı yalnız ladmin'de");
 });
 

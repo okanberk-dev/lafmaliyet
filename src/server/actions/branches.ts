@@ -26,11 +26,12 @@ import {
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
 import type { Dil } from "@/lib/dil";
-import { dilli } from "@/lib/dil/hata";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { kasaHata } from "@/lib/kasa-hata-metin";
 import { subeAyarHata } from "@/lib/sube-ayar-hata-metin";
 import { subeKuralHata } from "@/lib/sube-liste-metin";
 import { AD_TUTMUYOR, adOnayiTutar, FATURA_ENGELI, geriAlmaHatasi, KAPALI_AY_ENGELI, kaliciSilmeHatasi, SILINENLERDE_CAKISMA, silmeYolu, tasimaHatasi } from "@/lib/sube-silme";
+import { subeSilmeMetin } from "@/lib/sube-silme-metin";
 import { kurulumHesabiBaglanir, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { KAPSAM_METINLERI, kapsamliMi, OBUR_SUBE } from "@/lib/yonetici-kapsami";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
@@ -79,12 +80,12 @@ import { branchUsageCount, getBranch, listBranches, listBranchesTam } from "@/se
 import { gorunenSubeAdi, kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { closedMonthsLocked } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
-import { iletiDiliOf } from "@/server/dil";
+import { iletiDiliOf, istekDili } from "@/server/dil";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { dropStaffDocFiles } from "@/server/staff-docs";
 import { subeninKapaliAylari } from "@/server/sube-kapali-ay";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
-import { kaliciSilmeEngelleri, kaliciSilmeOnizleme, kaliciSilmeUygula, type KaliciSilmeOnizleme } from "@/server/sube-kalici-silme";
+import { ikiDilliEngeller, kaliciSilmeEngelleri, kaliciSilmeOnizleme, kaliciSilmeUygula, type KaliciSilmeOnizleme } from "@/server/sube-kalici-silme";
 import { canliTaslakKosulu } from "@/server/perakende/ice-aktarma";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
 import { rafOzelligiIsareti } from "@/server/perakende/raf-yeri";
@@ -1055,8 +1056,8 @@ export async function restoreBranch(input: z.input<typeof deleteInput>) {
       const digerleri = await tx.select({ id: s.branches.id, name: s.branches.name, deletedAt: s.branches.deletedAt }).from(s.branches);
       // Şube Silinenler'deyken kapanan ay onsuz mühürlendi: geri gelince o ayın "Tümü"sü değişirdi
       const aylar = await subeninKapaliAylari(tx, id, await closedMonthsLocked(tx));
-      const hata = geriAlmaHatasi(row, digerleri) ?? (aylar.length ? KAPALI_AY_ENGELI(aylar, "geri-alma") : null);
-      if (hata) throw new UserError(hata);
+      const hata = (dil: Dil) => geriAlmaHatasi(row, digerleri, dil) ?? (aylar.length ? KAPALI_AY_ENGELI(aylar, "geri-alma", dil) : null);
+      if (hata("tr")) throw new UserError(ikiDilde((dil) => hata(dil)!));
       await tx.update(s.branches).set({ deletedAt: null, deletedBy: null, updatedAt: new Date() }).where(eq(s.branches.id, id));
       return row.name;
     });
@@ -1079,9 +1080,8 @@ export async function purgePreview(input: z.input<typeof deleteInput>) {
     const db = getDb();
     const b = await getBranch(db, id);
     if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    const hata = kaliciSilmeHatasi(b);
-    if (hata) throw new UserError(hata);
-    return { id, name: b.name, ...(await kaliciSilmeOnizleme(db, id, await closedMonthsLocked(db))) };
+    if (kaliciSilmeHatasi(b)) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(b, dil)!));
+    return { id, name: b.name, ...(await kaliciSilmeOnizleme(db, id, await closedMonthsLocked(db), await istekDili())) };
   });
 }
 
@@ -1103,9 +1103,8 @@ export async function purgeBranch(input: z.input<typeof purgeInput>) {
     const db = getDb();
     const once = await getBranch(db, d.id);
     if (!once) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    const hata = kaliciSilmeHatasi(once);
-    if (hata) throw new UserError(hata);
-    if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(AD_TUTMUYOR);
+    if (kaliciSilmeHatasi(once)) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(once, dil)!));
+    if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(dilli(subeSilmeMetin, (m) => m.adTutmuyor));
     const { ad, sonuc } = await db.transaction(async (tx) => {
       // Kilit sırası taşımadaki gibi: önce şube satırı, sonra dönem (ay arada kapanamaz). O anda yazılan para kaydı ya
       // önce biter ve burada görülür ya da şube gidince yabancı anahtarda reddedilir (paraKaydiKilidi)
@@ -1115,12 +1114,11 @@ export async function purgeBranch(input: z.input<typeof purgeInput>) {
         .where(eq(s.branches.id, d.id))
         .for("update");
       if (!row) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-      const yeniden = kaliciSilmeHatasi(row);
-      if (yeniden) throw new UserError(yeniden);
-      if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(AD_TUTMUYOR);
+      if (kaliciSilmeHatasi(row)) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(row, dil)!));
+      if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(dilli(subeSilmeMetin, (m) => m.adTutmuyor));
       // Engeller kilidin altında: önizlemeden sonra yazılmış fatura ya da bağ silmeyi durdurur
-      const engeller = await kaliciSilmeEngelleri(tx, d.id, await closedMonthsLocked(tx));
-      if (engeller.length) throw new UserError(`${row.name} kalıcı silinemez: ${engeller.map((e) => e.metin).join("; ")}`);
+      const engeller = await ikiDilliEngeller(tx, d.id, await closedMonthsLocked(tx));
+      if (engeller.length) throw new UserError(ikiDilde((dil) => subeSilmeMetin(dil).kaliciSilinemez(row.name, engeller.map((e) => e.metin[dil]).join("; "))));
       return { ad: row.name, sonuc: await kaliciSilmeUygula(tx, d.id) };
     });
     // Silinen personelin belge dosyaları (sağlık raporu, kimlik …): satırları cascade ile gitti

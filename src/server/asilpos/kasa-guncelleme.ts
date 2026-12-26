@@ -1,5 +1,6 @@
 import "server-only";
 
+import { asilposAyarHata } from "@/lib/asilpos/ayar-hata-metin";
 import { kasaListesiOku, kasaUcuHatasi, PANEL_KASA_YOLU, PANEL_KASA_ZAMAN_ASIMI_MS, yenilemeli, type KasaIslemi, type KasaListesi } from "@/lib/asilpos/kasa-guncelleme";
 import { signedRequest } from "@/lib/karaoke/signature";
 import { uzaktanPanelAnahtari, UZAKTAN_PANEL_ANAHTARI_ENV } from "@/lib/menu/isaret-tasiyici";
@@ -15,6 +16,9 @@ import { uzaktanKoku } from "@/lib/yonetim-host";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+/** İletilerin Türkçesi; İngilizcesi kayıt defterinde */
+const RET = asilposAyarHata.tr.kasa;
+
 /** `yenile`: kasanın durumu ekrandakinden farklı olabilir, eylem listeyi yeniletir (lib `yenilemeli`) */
 export type KasaUcuYaniti = { ok: true; status: number; body: Record<string, unknown> } | { ok: false; status: number; error: string; yenile: boolean };
 
@@ -28,7 +32,7 @@ export interface KasaUcuDeps {
 export async function kasaUcunaGonder(islem: KasaIslemi, alanlar: { kurulum?: string; build?: number; at?: number } = {}, deps: KasaUcuDeps = {}): Promise<KasaUcuYaniti> {
   const env = deps.env ?? process.env;
   const anahtar = uzaktanPanelAnahtari(env);
-  if (!anahtar) return { ok: false, status: 0, error: `Panelde ${UZAKTAN_PANEL_ANAHTARI_ENV} tanımlı değil; kasa güncellemesi buradan yapılamıyor.`, yenile: false };
+  if (!anahtar) return { ok: false, status: 0, error: RET.panelAnahtariYok(UZAKTAN_PANEL_ANAHTARI_ENV), yenile: false };
   const url = new URL(`${uzaktanKoku(env)}${PANEL_KASA_YOLU}`);
   const body = JSON.stringify({ islem, ...alanlar });
   const req = signedRequest(anahtar, "POST", url, body, (deps.now ?? Date.now)());
@@ -39,7 +43,7 @@ export async function kasaUcunaGonder(islem: KasaIslemi, alanlar: { kurulum?: st
   } catch (e) {
     const zaman = (e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError";
     console.warn(`[kasa-guncelleme] ${islem} ${zaman ? "zaman_asimi" : "ag_hatasi"} ${Date.now() - started}ms`);
-    return { ok: false, status: 0, error: zaman ? "AsilPOS Uzaktan zamanında yanıt vermedi; işlem yapılmış olabilir: liste yenilendi, denetleyip gerekirse yeniden deneyin." : "AsilPOS Uzaktan'a bağlanılamadı.", yenile: yenilemeli(0, zaman) };
+    return { ok: false, status: 0, error: zaman ? RET.zamanAsimi : RET.baglanilamadi, yenile: yenilemeli(0, zaman) };
   }
   let json: unknown = null;
   try {
@@ -57,5 +61,5 @@ export async function kasaListesi(deps: KasaUcuDeps = {}): Promise<{ ok: true; l
   const r = await kasaUcunaGonder("liste", {}, deps);
   if (!r.ok) return r;
   const liste = kasaListesiOku(r.body);
-  return liste ? { ok: true, liste } : { ok: false, error: "AsilPOS Uzaktan'ın yanıtı okunamadı." };
+  return liste ? { ok: true, liste } : { ok: false, error: RET.okunamadi };
 }

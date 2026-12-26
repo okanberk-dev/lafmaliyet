@@ -7,6 +7,7 @@ import { yabanciSatirMetni } from "@/lib/ad-esleme";
 import { posDaySchema } from "@/lib/asilpos/day";
 import { anaParaSubesi, sortBranches } from "@/lib/branches";
 import { posMatchKey } from "@/lib/calc/pos-paste";
+import { ikiDilde } from "@/lib/dil/hata";
 import { KAPSAM_METINLERI } from "@/lib/yonetici-kapsami";
 import { schema as s, type DB } from "@/server/db";
 import { satirGorunur } from "@/server/kapsam-kosulu";
@@ -68,7 +69,9 @@ export function yabanciOlan(yabanci: readonly YabanciSube[], branchIds: Iterable
 /** Yabancı şubenin satırını elle bağlayan eylemin kapısı: şubelerden biri yabancıysa UserError (yabanciSatirMetni) */
 export function yabanciSatirReddi(yabanci: readonly YabanciSube[], branchIds: Iterable<string | null | undefined>): void {
   const b = yabanciOlan(yabanci, branchIds);
-  if (b) throw new UserError(satirGorunur(b.id) ? yabanciSatirMetni(b) : KAPSAM_METINLERI.tr.KAYIT);
+  if (!b) return;
+  const gorunur = satirGorunur(b.id);
+  throw new UserError(ikiDilde((dil) => (gorunur ? yabanciSatirMetni(b, dil) : KAPSAM_METINLERI[dil].KAYIT)));
 }
 
 const ikramSemasi = posDaySchema.shape.ikram;

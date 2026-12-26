@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { silinenlerMetin } from "@/components/sube-islemleri/metin";
 import { GeriAlDugmesi, KaliciSilDugmesi } from "@/components/sube-islemleri/silinenler";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
@@ -23,6 +25,7 @@ import {
   type BranchPosSource,
   type BranchRow,
 } from "@/lib/branches";
+import { dilYereli, type Dil } from "@/lib/dil";
 import { POS_OFF_CONFIRM_PREFIX } from "@/lib/pos/tills";
 import { AD_TUTMUYOR, adOnayiTutar, ONCE_KAPATIN, SILINENLER_GUN, silinenSureMetni, silmeYolu } from "@/lib/sube-silme";
 import { kapananSubeUyarisi } from "@/lib/yonetici-kapsami";
@@ -220,7 +223,7 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
 }
 
 /** Silme penceresinin ve kartının ortak metni: Silinenler'e taşınan şubeye ne olur */
-export const SILINENLER_ETKISI = `Şube hiçbir listede, seçicide ve kasada görünmez; para tutarları “Tümü”den düşer. Kayıtları ${SILINENLER_GUN} gün kesin durur ve bu sürede geri alınır. Kalıcı silme Silinenler'den yapılır.`;
+export const SILINENLER_ETKISI = silinenlerMetin.tr.kart.etkisi(SILINENLER_GUN);
 
 /**
  * Silme (docs/SUBE.md › Şube işlemleri › Silme; kural src/lib/sube-silme.ts silmeYolu). Hiç kaydı olmayan şube bugünkü
@@ -336,23 +339,25 @@ export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRo
 
 /**
  * Silinenler'deki şubenin sayfası (yalnız bu kart): ne zaman silindiği, kalan gün, geri al (şube kapalı döner), kayıtları
- * yeniden indir, kalıcı sil (önizleme ve engellerle; docs/SUBE.md › Kalıcı silme)
+ * yeniden indir, kalıcı sil (önizleme ve engellerle; docs/SUBE.md › Kalıcı silme). Okuyanın dilinde (docs/DIL.md)
  */
 export function SilinenKarti({ branch, deletedBy }: { branch: BranchRow & { deletedAt: Date }; deletedBy?: string | null }) {
+  const m = useMetin(silinenlerMetin).kart;
+  const dil = useDil();
   return (
     <Card>
       <CardHeader
         icon={<ArchiveRestore />}
-        title="Silinenler'de"
-        description={`${tarihSaat(branch.deletedAt)} tarihinde${deletedBy ? ` ${deletedBy} tarafından` : ""} taşındı · ${silinenSureMetni(branch.deletedAt)}`}
+        title={m.baslik}
+        description={m.tasindi(tarihSaat(branch.deletedAt, dil), deletedBy ?? null, silinenSureMetni(branch.deletedAt, undefined, dil))}
       />
       <div className="space-y-3 px-5 pb-5">
-        <p className="text-[13px] leading-5 text-ink-mute">{SILINENLER_ETKISI}</p>
+        <p className="text-[13px] leading-5 text-ink-mute">{m.etkisi(SILINENLER_GUN)}</p>
         <div className="flex flex-wrap gap-2">
           <GeriAlDugmesi id={branch.id} name={branch.name} />
           <KaliciSilDugmesi id={branch.id} name={branch.name} sonra={`${KONSOL_SUBELER_YOLU}#silinenler`} />
           <a href={konsolSubeKayitlariYolu(branch.id)} download className={buttonClass("secondary", "sm", "max-sm:w-full")}>
-            <Download className="size-4" aria-hidden="true" /> Kayıtları indir
+            <Download className="size-4" aria-hidden="true" /> {m.indir}
           </a>
         </div>
       </div>
@@ -360,7 +365,10 @@ export function SilinenKarti({ branch, deletedBy }: { branch: BranchRow & { dele
   );
 }
 
-/** "17 Aralık 2026 14:05" (İstanbul saati) */
-function tarihSaat(d: Date): string {
-  return new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
+/** "17 Aralık 2026 14:05" (İstanbul saati); İngilizcede "17 December 2026, 14:05" */
+function tarihSaat(d: Date, dil: Dil): string {
+  const yaz = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dilYereli(dil), { timeZone: "Europe/Istanbul", ...o }).format(d);
+  const gun = { day: "numeric", month: "long", year: "numeric" } as const;
+  const saat = { hour: "2-digit", minute: "2-digit" } as const;
+  return dil === "en" ? `${yaz(gun)}, ${yaz(saat)}` : yaz({ ...gun, ...saat });
 }

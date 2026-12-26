@@ -145,7 +145,7 @@ test("kaynak: Ayarlar kasa kartlarına seçimi ve kütüğü verir; kullanılmay
   const asilpos = read("src/app/panel/ayarlar/asilpos-card.tsx");
   assert.ok(asilpos.indexOf('if (view.kind === "elsewhere") return <PosElsewhereCard id="asilpos"') < asilpos.indexOf("loadAsilposCard("), "satıra inen kart AsilPOS'u okumaz");
   const card = read("src/app/panel/ayarlar/pos-elsewhere.tsx");
-  assert.match(card, /summary=\{POS_ELSEWHERE\}/);
+  assert.match(card, /summary=\{m\.ozet\}/);
   // O şubeyi seçtiren bağlantı (seçici ?sube='yi çereze benimsetir) ve bölümü açar; 44 px
   assert.match(card, /href=\{`\/panel\/ayarlar\?\$\{BRANCH_PARAM\}=\$\{encodeURIComponent\(b\.id\)\}#\$\{id\}`\} variant="secondary" className="min-h-11"/);
 });

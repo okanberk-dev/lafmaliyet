@@ -6,8 +6,9 @@
 // (docs/planlar/yonetim-konsolu.md). Kurallar ve metinler burada; bu dosya saf (tests/kasa-acilis.test.ts). Sunucu
 // tarafı src/server/asilpos/acilis.ts.
 
-import type { Dil } from "../dil";
+import { VARSAYILAN_DIL, type Dil } from "../dil";
 import { kasaAcilisEpostaMetin } from "../hesap-eposta-metin";
+import { asilposDurumMetin } from "./durum-metin";
 import type { KasaDurumu } from "./kasa-durumu";
 
 /** Belirtecin amacı (imzalı kısa ömürlü belirteç; src/server/auth/session.ts) ve ömrü */
@@ -35,8 +36,8 @@ export const SERBEST_ONAY = "Bu şubenin kasası Asil yönetim paneli bağlantı
  * (kapatma, silme, kasa programı, kasa anahtarı) uyarıyı belirgin gösterir
  */
 export const CANLI_GUN = 7;
-/** Canlı şubenin uyarı başlığı ("Marina canlı: son 7 günde kasadan gün sonu geldi") */
-export const canliBaslik = (ad: string) => `${ad} canlı: son ${CANLI_GUN} günde kasadan gün sonu geldi`;
+/** Canlı şubenin uyarı başlığı ("Marina canlı: son 7 günde kasadan gün sonu geldi"), okuyanın dilinde */
+export const canliBaslik = (ad: string, dil: Dil = VARSAYILAN_DIL) => asilposDurumMetin(dil).kasa.canli(ad, CANLI_GUN);
 
 /** Kasanın kendini tanıttığı alan: kasa kimliği (Merkez kurulum kimliği ya da kasanın ürettiği), sürüm, açık anahtar */
 export interface KasaBilgisi {

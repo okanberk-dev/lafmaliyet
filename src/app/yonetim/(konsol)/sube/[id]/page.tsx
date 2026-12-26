@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { AsilposSwitchDayForm } from "@/components/sube-islemleri/gecis-gunu";
 import { AsilposBranchCard, AsilposOldSecretCard } from "@/components/sube-islemleri/kasa-anahtari";
 import { UzaktanAnahtariNotu } from "@/components/sube-islemleri/uzaktan-anahtari";
@@ -11,6 +12,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
+import { gecisGunuMetin } from "@/lib/asilpos/gecis-metin";
 import { canliBaslik } from "@/lib/asilpos/kasa-acilis";
 import { kasaDurumMetni, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { BRANCH_ID_PATTERN, BRANCH_KIND_LABEL, BRANCH_POS_SOURCE_LABEL, type BranchRow } from "@/lib/branches";
@@ -19,6 +21,7 @@ import { IS_TURU_BILGISI, isSektor, isTuruOf, SAHIPLIK_ADI, SEKTOR_BILGISI, SUBE
 import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
 import { tekAcikSubesiOlanlar } from "@/lib/yonetici-kapsami";
 import { requireYonetim } from "@/server/auth/dal";
+import { istekDili } from "@/server/dil";
 import { subeIslemVerisi, type SubeIslemVerisi } from "@/server/sube-islemleri";
 import { subeYoneticileriVerisi } from "@/server/yonetici-hesaplari";
 
@@ -55,9 +58,11 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
   const me = await requireYonetim();
   const { id } = await params;
   if (!BRANCH_ID_PATTERN.test(id)) notFound();
-  const v = await subeIslemVerisi(id);
+  const dil = await istekDili();
+  const v = await subeIslemVerisi(id, undefined, undefined, dil);
   if (!v) notFound();
   const { branch } = v;
+  const gecisMetni = gecisGunuMetin(dil).kart;
   // Silinenler'deki şube: yalnız Silinenler durumu (geri al, kayıtları indir); kasa, ayar ve kapatma yok
   if (branch.deletedAt) {
     return (
@@ -67,7 +72,9 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
           <Badge tone="red">{"Silinenler'de"}</Badge>
         </h1>
         <div className="max-w-2xl">
-          <SilinenKarti branch={{ ...branch, deletedAt: branch.deletedAt }} deletedBy={v.silen} />
+          <DilKoku dil={dil}>
+            <SilinenKarti branch={{ ...branch, deletedAt: branch.deletedAt }} deletedBy={v.silen} />
+          </DilKoku>
         </div>
       </div>
     );
@@ -102,23 +109,26 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <KasaProgramiKarti key={`${branch.kind}:${branch.posSource}`} branch={branch} rows={v.rows} canli={canli} />
-          {v.gecis ? (
-            <Card id="gecis-gunu">
-              <CardHeader icon={<CalendarClock />} title="AsilPOS'a geçiş günü" description="Bu günden itibaren şubenin gün sonu AsilPOS'tan sayılır. Kapalı dönemi etkileyen değişiklik yazılmaz." />
-              <div className="px-5 pb-5">
-                <AsilposSwitchDayForm branchId={branch.id} {...v.gecis} />
-              </div>
-            </Card>
-          ) : branch.kind === "fiziksel" ? (
-            <Notice tone="neutral" size="sm" title="Geçiş günü yalnız kasa programı AsilPOS olan şubede seçilir." />
-          ) : null}
-          {v.asilpos ? (
-            <AsilposBranchCard data={v.asilpos} yer="konsol" canli={canli} />
-          ) : v.eskiAnahtar ? (
-            <AsilposOldSecretCard branchId={branch.id} yer="konsol" />
-          ) : null}
-          {/* Mağaza ve yurt dışı şubesi: şubenin kendi Uzaktan anahtarı bekleniyor ya da gidiyor */}
-          <UzaktanAnahtariNotu uzaktan={v.uzaktan} ekran="sube" />
+          {/* Geçiş günü ve kasa anahtarı kartları okuyanın dilinde; sayfanın gerisi henüz Türkçe (docs/DIL.md) */}
+          <DilKoku dil={dil}>
+            {v.gecis ? (
+              <Card id="gecis-gunu">
+                <CardHeader icon={<CalendarClock />} title={gecisMetni.baslik} description={gecisMetni.aciklama} />
+                <div className="px-5 pb-5">
+                  <AsilposSwitchDayForm branchId={branch.id} {...v.gecis} />
+                </div>
+              </Card>
+            ) : branch.kind === "fiziksel" ? (
+              <Notice tone="neutral" size="sm" title={gecisMetni.asilposDegil} />
+            ) : null}
+            {v.asilpos ? (
+              <AsilposBranchCard data={v.asilpos} yer="konsol" canli={v.canli ? canliBaslik(branch.name, dil) : null} />
+            ) : v.eskiAnahtar ? (
+              <AsilposOldSecretCard branchId={branch.id} yer="konsol" />
+            ) : null}
+            {/* Mağaza ve yurt dışı şubesi: şubenin kendi Uzaktan anahtarı bekleniyor ya da gidiyor */}
+            <UzaktanAnahtariNotu uzaktan={v.uzaktan} ekran="sube" />
+          </DilKoku>
         </div>
       </div>
       {/* Şubenin yöneticileri (docs/ROLLER.md › Şubelerle sınırlı yönetici): buradan eklenen yönetici yalnız bu şubeyi görür */}

@@ -3,10 +3,15 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 
 import { ASILPOS_GROUP } from "@/lib/branch-settings/groups";
+import { asilposAyarHata } from "@/lib/asilpos/ayar-hata-metin";
 import { GUN_KILIDI_ONEKI } from "@/lib/asilpos/eski-adlar";
+import { gecisGunuMetin } from "@/lib/asilpos/gecis-metin";
 import { stateKeysOf } from "@/lib/asilpos/status";
 import { dayMonthYearTR, isAsilposDay, switchAffectedMonths, switchDayProblem } from "@/lib/asilpos/switch";
 import { lockRefusal } from "@/lib/closed-period";
+import type { Dil } from "@/lib/dil";
+import { dilli, ikiDilde, type DilliMetin } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { lockGroup, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { loadClosedPeriods } from "@/server/closed-period";
@@ -26,44 +31,43 @@ import { detachAsilposCashOuts } from "./cash-moves";
 
 type Actor = { id: number; name: string; role: "admin" | "staff" };
 
-export const ADMIN_ONLY = "Bu işlemi yalnız yönetici yapabilir";
+export const ADMIN_ONLY = asilposAyarHata.tr.yalnizYonetici;
 
 /** Günün iletideki yazılışı; günü olmayan mağazada eski kasadan söz edilmez (mağazanın eski kasası olmadı) */
-const switchText = (v: string | null, isTuru: string) => (v ? dayMonthYearTR(v) : isTuruOf(isTuru) === "perakende" ? "yok" : "yok (eski kasa geçerli)");
+const switchText = (v: string | null, isTuru: string, dil: Dil) => (v ? dayMonthYearTR(v, dil) : isTuruOf(isTuru) === "perakende" ? gecisGunuMetin(dil).yok : gecisGunuMetin(dil).yokEskiKasa);
 
 /**
  * Bir kasanın geçiş gününü yazar (null: siler, kasa yeniden ModPOS gibi sayılır). Çok şube (27 Kasım 2026): her AsilPOS
  * kasasının kendi günü, yalnız kasası AsilPOS olan şubeye yazılır (şubenin ayarı, grup SUBE_AYAR_GRUBU). Eski genel kayda
  * (settings) artık yazılmaz. Değişikliğin etkilediği aylardan biri kapalı dönemdeyse (docs/DONEM-KAPANISI.md) yazılmaz:
  * kapanmış ayların rakamı değişirdi. Hiçbir veri yazılmaz ya da silinmez, yalnız okuyanlar değişir. Değişiklik yoksa null;
- * varsa işlem geçmişinin metni ("Marina: AsilPOS'a geçiş günü: yok → 10 Kasım 2026").
+ * varsa değişikliğin cümlesi ("Marina: AsilPOS'a geçiş günü: yok → 10 Kasım 2026"): Türkçesi işlem geçmişine yazılır,
+ * ekrana okuyanın dilindeki gider.
  */
-export async function writeAsilposSwitchDay(db: DB, me: Actor, branchId: string, day: string | null, today: string): Promise<string | null> {
+export async function writeAsilposSwitchDay(db: DB, me: Actor, branchId: string, day: string | null, today: string): Promise<DilliMetin | null> {
   // yönetici-kapsamı: sube şube eylemde denetlenir (kapsamKaydiKapisi); geçiş günü yalnız asıl yöneticinin
   if (me.role !== "admin") throw new UserError(ADMIN_ONLY);
   if (day !== null) {
-    const problem = switchDayProblem(day, today);
-    if (problem) throw new UserError(problem);
+    if (switchDayProblem(day, today, "tr")) throw new UserError(ikiDilde((dil) => switchDayProblem(day, today, dil)!));
   }
   const [branch] = await db.select({ id: s.branches.id, name: s.branches.name, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-  if (!branch) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
+  if (!branch) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadiSayfayiYenileyin));
   const { ids: tillIds } = await loadPosTillIds(db, Date.now(), true);
   if (!tillIds.includes(branchId)) {
-    throw new UserError(`${branch.name} şubesinin kasası AsilPOS değil; geçiş günü yalnız kasası AsilPOS olan şubeye yazılır (Ayarlar › Şubeler › kasa kaynağı)`);
+    throw new UserError(dilli(asilposAyarHata, (m) => m.gecis.kasasiDegil(branch.name)));
   }
   const result = await db.transaction(async (tx) => {
     await lockGroup(tx, ASILPOS_GROUP.id);
     const prev = (await resolveBranchSetting(ASILPOS_GROUP, branchId, tx)).value.switchDay;
     if (prev === day) return null;
     // Kapalı dönem (R7): kaynağı değişen günlerin ayları (switchAffectedMonths) kapalı olmamalı
-    const refusal = lockRefusal(
-      switchAffectedMonths(prev, day, today).map((m) => `${m}-01`),
-      await loadClosedPeriods(tx),
-    );
-    if (refusal) throw new UserError(refusal);
+    const gunler = switchAffectedMonths(prev, day, today).map((m) => `${m}-01`);
+    const kapali = await loadClosedPeriods(tx);
+    const refusal = lockRefusal(gunler, kapali, "tr");
+    if (refusal) throw new UserError(ikiDilde((dil) => lockRefusal(gunler, kapali, dil) ?? refusal));
     await putBranchSetting(tx, ASILPOS_GROUP, branchId, { switchDay: day }, me.name);
     // Birden çok kasada işlem geçmişi şubenin adıyla
-    return `${tillIds.length > 1 ? `${branch.name}: ` : ""}AsilPOS'a geçiş günü: ${switchText(prev, branch.businessType)} → ${switchText(day, branch.businessType)}`;
+    return ikiDilde((dil) => gecisGunuMetin(dil).degisti(tillIds.length > 1 ? branch.name : null, switchText(prev, branch.businessType, dil), switchText(day, branch.businessType, dil)));
   });
   if (result) forgetPosBranches();
   return result;
@@ -90,8 +94,8 @@ export async function removeAsilposDay(db: DB, me: Actor, branchId: string, date
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${GUN_KILIDI_ONEKI}${branchId}:${date}`}))`);
     // Yalnız bu şubenin günü (başka şubenin aynı günkü kaydına dokunulmaz)
     const [rep] = await tx.select({ z: s.posDayReports.z }).from(s.posDayReports).where(and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, branchId))).limit(1);
-    if (!rep) throw new UserError("Bu günün AsilPOS kaydı yok (silinmiş olabilir); sayfayı yenileyin");
-    if (rep.z.zNo !== zNo) throw new UserError(`Bu gün bu arada Z ${rep.z.zNo} ile yeniden gönderildi; sayfayı yenileyip yeniden bakın`);
+    if (!rep) throw new UserError(dilli(asilposAyarHata, (m) => m.gun.kaydiYok));
+    if (rep.z.zNo !== zNo) throw new UserError(dilli(asilposAyarHata, (m) => m.gun.yenidenGonderildi(rep.z.zNo)));
     const lines = await tx.delete(s.posDailySales).where(and(eq(s.posDailySales.date, date), eq(s.posDailySales.branchId, branchId))).returning({ id: s.posDailySales.id });
     await tx.delete(s.posDayReports).where(and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, branchId)));
     // Şubenin kendi kasasının geçiş günü (kasası AsilPOS değilse gün deneme)

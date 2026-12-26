@@ -1,5 +1,7 @@
+import { asilposAyarHata } from "./asilpos/ayar-hata-metin";
 import type { BranchRow } from "./branches";
 import { anaParaSubesi } from "./branches";
+import { VARSAYILAN_DIL, type Dil } from "./dil";
 
 /**
  * Ad eşlemesinin şube ayrımı (P7; AsilPOS deposunun docs/09-KENYA-PERAKENDE.md §5.1; docs/SUBE.md › Ad eşlemesi ve
@@ -26,6 +28,6 @@ export function urunBaglanir(sube: { currency?: string | null } | null | undefin
  * bağlanır (KP-20b), panelin Türkiye ürününe elle bağlanmaz:
  * "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır."
  */
-export function yabanciSatirMetni(sube: Pick<BranchRow, "name"> & { currency?: string | null }): string {
-  return `${sube.name} başka para birimiyle (${sube.currency ?? "bilinmeyen"}) çalışıyor; satışları paneldeki ürünlere bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır.`;
+export function yabanciSatirMetni(sube: Pick<BranchRow, "name"> & { currency?: string | null }, dil: Dil = VARSAYILAN_DIL): string {
+  return asilposAyarHata(dil).esleme.yabanciSube(sube.name, sube.currency ?? null);
 }

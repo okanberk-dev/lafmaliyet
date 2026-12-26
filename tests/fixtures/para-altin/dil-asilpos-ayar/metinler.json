@@ -1,0 +1,612 @@
+{
+ "ret": {
+  "Z çakıştı": "24 Kasım için panelde Z 41 kayıtlı; AsilPOS Z 42 gönderdi, hiçbir şey yazılmadı. AsilPOS'taki doğruysa bu günün kaydını silin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS'taki fazlaysa orada düzeltin.",
+  "Z çakıştı, no yok": "30 Aralık 2025 için panelde Z ? kayıtlı; AsilPOS başka bir Z gönderdi, hiçbir şey yazılmadı. AsilPOS'taki doğruysa bu günün kaydını silin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS'taki fazlaysa orada düzeltin.",
+  "Z çakıştı, gün yok": "O gün için panelde Z 41 kayıtlı; AsilPOS Z 42 gönderdi, hiçbir şey yazılmadı. AsilPOS'taki doğruysa bu günün kaydını silin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS'taki fazlaysa orada düzeltin.",
+  "küsurat": "Gün sonunda küsuratlı tutar var (24 Kasım): ilk alan z.total. Şubenin para birimi (Kenya şilini) kesirsiz, tutarlar tam sayı olmalı; hiçbir şey yazılmadı. AsilPOS'ta o günün tutarlarını düzeltin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "küsurat, alan ve gün yok": "Gün sonunda küsuratlı tutar var: ilk alan bilinmiyor. Şubenin para birimi (Kenya şilini) kesirsiz, tutarlar tam sayı olmalı; hiçbir şey yazılmadı. AsilPOS'ta o günün tutarlarını düzeltin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "sözleşme": "Gün sonu sözleşmeye uymadı (24 Kasım): ilk sorunlu alan z.total. Hiçbir şey yazılmadı; AsilPOS'un sürümü panelle uyumlu mu? Düzeltilince AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "sözleşme, gövde okunamadı": "Gün sonu sözleşmeye uymadı: ilk sorunlu alan bilinmiyor. Hiçbir şey yazılmadı; AsilPOS'un sürümü panelle uyumlu mu? Düzeltilince AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "başka şube": "AsilPOS'un kasası \"east\" şubeye ayarlı (24 Kasım); panel AsilPOS'un gün sonunu \"marina\" şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS'ta Yönetim › Ayarlar ve yedek › Şube kimliğini düzeltin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "başka şube, eski kayıt": "AsilPOS'un kasası başka bir şubeye ayarlı; panel AsilPOS'un gün sonunu AsilPOS'un şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS'ta Yönetim › Ayarlar ve yedek › Şube kimliğini düzeltin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "para birimi": "AsilPOS'un kasası gün sonunu TRY para birimiyle gönderdi (24 Kasım), ama şubenin para birimi KES; hiçbir şey yazılmadı. Kasanın şubesini ve ülkesini denetleyin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "para birimi, beklenen yok": "AsilPOS'un kasası gün sonunu TRY para birimiyle gönderdi, ama şubenin para birimi bu değil; hiçbir şey yazılmadı. Kasanın şubesini ve ülkesini denetleyin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "para birimi, gönderilen yok": "AsilPOS'un kasası gün sonunu şubenin para biriminden (KES) farklı bir para birimiyle gönderdi (24 Kasım); hiçbir şey yazılmadı. Kasanın şubesini ve ülkesini denetleyin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "para birimi, ikisi de yok": "AsilPOS'un kasası gün sonunu şubenin para biriminden farklı bir para birimiyle gönderdi; hiçbir şey yazılmadı. Kasanın şubesini ve ülkesini denetleyin, sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın (AsilPOS kendisi yeniden denemez).",
+  "panel yazamadı": "Panel gün sonunu yazamadı: veritabanı hatası. AsilPOS kendisi yeniden dener; sürerse Vercel günlüğünde [asilpos].",
+  "panel yazamadı, günlü": "Panel gün sonunu yazamadı (24 Kasım): veritabanı hatası. AsilPOS kendisi yeniden dener; sürerse Vercel günlüğünde [asilpos].",
+  "bilinmeyen": "418 other",
+  "bilinmeyen, günlü": "418 other (24 Kasım)"
+ },
+ "silinen": {
+  "Z çakıştı": "24 Kasım kaydı panelde yok. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.",
+  "Z çakıştı, no yok": "30 Aralık 2025 kaydı panelde yok. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.",
+  "Z çakıştı, gün yok": "O gün kaydı panelde yok. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.",
+  "küsurat": null,
+  "küsurat, alan ve gün yok": null,
+  "sözleşme": null,
+  "sözleşme, gövde okunamadı": null,
+  "başka şube": null,
+  "başka şube, eski kayıt": null,
+  "para birimi": null,
+  "para birimi, beklenen yok": null,
+  "para birimi, gönderilen yok": null,
+  "para birimi, ikisi de yok": null,
+  "panel yazamadı": null,
+  "panel yazamadı, günlü": null,
+  "bilinmeyen": null,
+  "bilinmeyen, günlü": null,
+  "Z çakıştı, silindi": "24 Kasım kaydı 24.11.2026 23:30 silindi. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın."
+ },
+ "imzasız": [
+  "İmzası doğrulanamayan istek geldi; AsilPOS'tansa anahtarı ve kafedeki saati (±5 dk) denetleyin. Son 24.11.2026 23:30, şimdiye dek en az 1.234 kez.",
+  "Gövdesi 256 KB'ı aşan istek geldi; AsilPOS'tansa gönderdiğine bakın. Son 24.11.2026 23:30, şimdiye dek en az 1.234 kez."
+ ],
+ "özet": {
+  "hiç kurulmadı": {
+   "renk": "gray",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "anahtar yok, eski günler var": {
+   "renk": "gray",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [
+    "Daha önce gelen 4 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır."
+   ],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "anahtar yok, bir eski gün": {
+   "renk": "gray",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [
+    "Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır."
+   ],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "anahtar kısa": {
+   "renk": "amber",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [
+    "Şube anahtarı 32 karakterden kısa: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin."
+   ],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "anahtar kısa, eski kurulum": {
+   "renk": "amber",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [
+    "ASILPOS_SYNC_SECRET 32 karakterden kısa: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin."
+   ],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "anahtar sitenin": {
+   "renk": "amber",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [
+    "Şube anahtarı sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin."
+   ],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "anahtar sitenin, eski kurulum": {
+   "renk": "amber",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [
+    "ASILPOS_SYNC_SECRET sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin."
+   ],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "anahtar başka şubenin": {
+   "renk": "amber",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [
+    "Anahtar başka bir şubenin AsilPOS anahtarıyla aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin."
+   ],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "geçiş seçili, anahtar yok": {
+   "renk": "red",
+   "rozet": "Bağlantı kapalı",
+   "başlık": "Geçiş günü seçili (10 Kasım 2026) ama şube anahtarı yok: AsilPOS günleri gelemez.",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30.",
+    "Şube ayarları'ndan anahtar kaydedin ya da kurulum kodu gönderin."
+   ],
+   "not": null,
+   "kısa": "Geçiş günü seçili (10 Kasım 2026) ama şube anahtarı yok: AsilPOS günleri gelemez.",
+   "uyarı": 0
+  },
+  "geçiş seçili, anahtar yok, eski kurulum": {
+   "renk": "red",
+   "rozet": "Bağlantı kapalı",
+   "başlık": "Geçiş günü seçili (10 Kasım 2026) ama ASILPOS_SYNC_SECRET yok: AsilPOS günleri gelemez.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Geçiş günü seçili (10 Kasım 2026) ama ASILPOS_SYNC_SECRET yok: AsilPOS günleri gelemez.",
+   "uyarı": 0
+  },
+  "geçiş seçili, anahtar başka şubenin": {
+   "renk": "red",
+   "rozet": "Bağlantı kapalı",
+   "başlık": "Geçiş günü seçili (10 Kasım 2026) ama anahtar başka bir şubenin AsilPOS anahtarıyla aynı: AsilPOS günleri gelemez.",
+   "satırlar": [
+    "Şube ayarları'ndan anahtar kaydedin ya da kurulum kodu gönderin."
+   ],
+   "not": null,
+   "kısa": "Geçiş günü seçili (10 Kasım 2026) ama anahtar başka bir şubenin AsilPOS anahtarıyla aynı: AsilPOS günleri gelemez.",
+   "uyarı": 0
+  },
+  "bağlı, gün gelmedi": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "uyarı": 0
+  },
+  "bağlı, deneme": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme).",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30.",
+    "6 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır."
+   ],
+   "not": null,
+   "kısa": "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme).",
+   "uyarı": 0
+  },
+  "bağlı, bir deneme günü": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme).",
+   "satırlar": [
+    "Son gün sonu 30 Aralık 2025 (Z 42), alındı 24.11.2026 23:30.",
+    "1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır."
+   ],
+   "not": null,
+   "kısa": "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme).",
+   "uyarı": 0
+  },
+  "geçiş yarın": {
+   "renk": "blue",
+   "rozet": "Geçiş bekliyor",
+   "başlık": "Geçiş günü 26 Kasım 2026 (yarın). O güne kadar eski kasa geçerli.",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30.",
+    "3 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır."
+   ],
+   "not": null,
+   "kısa": "Geçiş günü 26 Kasım 2026 (yarın). O güne kadar eski kasa geçerli.",
+   "uyarı": 0
+  },
+  "geçiş ileride": {
+   "renk": "blue",
+   "rozet": "Geçiş bekliyor",
+   "başlık": "Geçiş günü 5 Aralık 2026 (10 gün sonra). O güne kadar eski kasa geçerli.",
+   "satırlar": [
+    "1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır."
+   ],
+   "not": null,
+   "kısa": "Geçiş günü 5 Aralık 2026 (10 gün sonra). O güne kadar eski kasa geçerli.",
+   "uyarı": 0
+  },
+  "geçiş gelecek yıl": {
+   "renk": "blue",
+   "rozet": "Geçiş bekliyor",
+   "başlık": "Geçiş günü 5 Ocak 2027 (41 gün sonra). O güne kadar eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Geçiş günü 5 Ocak 2027 (41 gün sonra). O güne kadar eski kasa geçerli.",
+   "uyarı": 0
+  },
+  "geçiş bugün": {
+   "renk": "green",
+   "rozet": "AsilPOS",
+   "başlık": "Kasa AsilPOS (25 Kasım'dan beri).",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Kasa AsilPOS (25 Kasım'dan beri).",
+   "uyarı": 0
+  },
+  "kasa AsilPOS": {
+   "renk": "green",
+   "rozet": "AsilPOS",
+   "başlık": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30."
+   ],
+   "not": null,
+   "kısa": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "uyarı": 0
+  },
+  "kasa AsilPOS, deneme günleri": {
+   "renk": "green",
+   "rozet": "AsilPOS",
+   "başlık": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30.",
+    "Geçiş gününden önceki 5 gün deneme (sayılmıyor)."
+   ],
+   "not": "Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır.",
+   "kısa": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "uyarı": 0
+  },
+  "kasa AsilPOS, bir deneme günü": {
+   "renk": "green",
+   "rozet": "AsilPOS",
+   "başlık": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30.",
+    "Geçiş gününden önceki 1 gün deneme (sayılmıyor)."
+   ],
+   "not": "Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır.",
+   "kısa": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "uyarı": 0
+  },
+  "geçişten beri gelmedi": {
+   "renk": "amber",
+   "rozet": "AsilPOS",
+   "başlık": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "satırlar": [
+    "Geçiş gününden beri henüz gün sonu gelmedi."
+   ],
+   "not": null,
+   "kısa": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "uyarı": 0
+  },
+  "bir gün eksik": {
+   "renk": "amber",
+   "rozet": "AsilPOS",
+   "başlık": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30.",
+    "Gün sonu gelmeyen 1 gün: 20 Kasım. AsilPOS'ta Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider."
+   ],
+   "not": null,
+   "kısa": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "uyarı": 0
+  },
+  "çok gün eksik": {
+   "renk": "amber",
+   "rozet": "AsilPOS",
+   "başlık": "Kasa AsilPOS (1 Kasım'dan beri).",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30.",
+    "Gün sonu gelmeyen 8 gün: 13 Kasım, 14 Kasım, 15 Kasım, 16 Kasım, 17 Kasım, 18 Kasım ve 2 gün daha. AsilPOS'ta Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider."
+   ],
+   "not": null,
+   "kısa": "Kasa AsilPOS (1 Kasım'dan beri).",
+   "uyarı": 0
+  },
+  "açık ret": {
+   "renk": "green",
+   "rozet": "AsilPOS",
+   "başlık": "Kasa AsilPOS (10 Kasım'dan beri).",
+   "satırlar": [
+    "Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30."
+   ],
+   "not": null,
+   "kısa": "24 Kasım gönderimi reddedildi · Kasa AsilPOS (10 Kasım'dan beri).",
+   "uyarı": 1
+  },
+  "iki açık ret": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "2 gönderim reddedildi · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "uyarı": 2
+  },
+  "ret, bağlantı kapalı": {
+   "renk": "gray",
+   "rozet": "Kurulmadı",
+   "başlık": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Henüz kurulmadı · eski kasa kullanılıyor.",
+   "uyarı": 0
+  },
+  "gönderim bekliyor": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "24 Kasım için AsilPOS'tan Gönder bekleniyor · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "uyarı": 0
+  },
+  "iki gönderim bekliyor": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "2 gün için AsilPOS'tan Gönder bekleniyor · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "uyarı": 0
+  },
+  "güne bağlanamayan taze ret": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Son gönderim reddedildi · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "uyarı": 1
+  },
+  "güne bağlanamayan eski ret": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "uyarı": 0
+  },
+  "imzasız istek": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "uyarı": 0
+  },
+  "imzasız istek, sonra gün geldi": {
+   "renk": "green",
+   "rozet": "Bağlı",
+   "başlık": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "satırlar": [],
+   "not": null,
+   "kısa": "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.",
+   "uyarı": 0
+  }
+ },
+ "kasa durumu": [
+  [
+   "Kasa kurulu değil",
+   null
+  ],
+  [
+   "Kurulum bekliyor · son geçerlilik 12 Aralık 2026",
+   null
+  ],
+  [
+   "Kasa kurulu · son gün 24 Kasım 2026",
+   "Bu şubede kurulu bir kasa var (son gün 24 Kasım 2026). Yeni kurulum eski kasanın yerine geçer."
+  ],
+  [
+   "Kasa kurulu · henüz gün sonu gelmedi",
+   "Bu şubede kurulu bir kasa var (henüz gün sonu gelmedi). Yeni kurulum eski kasanın yerine geçer."
+  ]
+ ],
+ "uç": {
+  "sınanmadı": [
+   "henüz sınanmadı",
+   [
+    "önceki anahtarı da tanır"
+   ],
+   [
+    "önceki anahtarı tanımıyor (eski sürüm)"
+   ],
+   []
+  ],
+  "kabul": [
+   "anahtarı kabul ediyor",
+   [
+    "önceki anahtarı da tanır"
+   ],
+   [
+    "önceki anahtarı tanımıyor (eski sürüm)"
+   ],
+   []
+  ],
+  "önceki değer": [
+   "panelin anahtarını yalnız önceki değer olarak kabul ediyor",
+   [
+    "önceki anahtarı da tanır"
+   ],
+   [
+    "önceki anahtarı tanımıyor (eski sürüm)"
+   ],
+   []
+  ],
+  "kabul, önceki tanımlı": [
+   "anahtarı kabul ediyor",
+   [
+    "önceki anahtarı da tanır",
+    "önceki anahtar tanımlı"
+   ],
+   [
+    "önceki anahtarı tanımıyor (eski sürüm)",
+    "önceki anahtar tanımlı"
+   ],
+   [
+    "önceki anahtar tanımlı"
+   ]
+  ],
+  "red": [
+   "anahtarı reddediyor",
+   [
+    "önceki anahtarı da tanır"
+   ],
+   [
+    "önceki anahtarı tanımıyor (eski sürüm)"
+   ],
+   []
+  ],
+  "kapalı": [
+   "kasa anahtarı tanımlı değil",
+   [
+    "önceki anahtarı da tanır"
+   ],
+   [
+    "önceki anahtarı tanımıyor (eski sürüm)"
+   ],
+   []
+  ],
+  "sınanamadı, yanıt": [
+   "sınanamadı (HTTP 502)",
+   [
+    "önceki anahtarı da tanır"
+   ],
+   [
+    "önceki anahtarı tanımıyor (eski sürüm)"
+   ],
+   []
+  ],
+  "sınanamadı, ağ": [
+   "sınanamadı (ulaşılamadı)",
+   [
+    "önceki anahtarı da tanır"
+   ],
+   [
+    "önceki anahtarı tanımıyor (eski sürüm)"
+   ],
+   []
+  ]
+ },
+ "şimdi güncelle": [
+  {
+   "ok": true,
+   "baslik": "Kasaya güncelleme istendi (konsol)",
+   "metin": "Güncelleme istendi: kasa gün kapalıyken kurar, gün açıksa gün kapanınca."
+  },
+  {
+   "ok": true,
+   "baslik": "Kasaya güncelleme istendi (konsol)",
+   "metin": "Güncelleme istendi (0.125.0): kasa gün kapalıyken kurar, gün açıksa gün kapanınca."
+  },
+  {
+   "ok": true,
+   "baslik": "Kasa zaten güncel (konsol)",
+   "metin": "Kasa zaten en güncel sürümde."
+  },
+  {
+   "ok": true,
+   "baslik": "Kasa zaten güncel (konsol)",
+   "metin": "Kasa zaten en güncel sürümde."
+  },
+  {
+   "ok": false,
+   "baslik": "Kasaya güncelleme gönderilmedi (konsol)",
+   "metin": "Kanalın son sürümü bu kasanın menü kipini bilmiyor; gönderilmedi."
+  },
+  {
+   "ok": false,
+   "baslik": "Kasaya güncelleme gönderilmedi (konsol)",
+   "metin": "Kanalın son sürümü bu kasanın menü kipini bilmiyor; gönderilmedi."
+  },
+  {
+   "ok": false,
+   "baslik": "Kasaya güncelleme gönderilmedi (konsol)",
+   "metin": "Kasanın sürümü sabit; güncellemek için önce sabitlemeyi kaldırın."
+  },
+  {
+   "ok": false,
+   "baslik": "Kasaya güncelleme gönderilmedi (konsol)",
+   "metin": "Kasanın sürümü sabit; güncellemek için önce sabitlemeyi kaldırın."
+  },
+  {
+   "ok": false,
+   "baslik": "Kasaya güncelleme gönderilmedi (konsol)",
+   "metin": "Kasa ucu güncellemeyi göndermedi."
+  },
+  {
+   "ok": false,
+   "baslik": "Kasaya güncelleme gönderilmedi (konsol)",
+   "metin": "Kasa ucu güncellemeyi göndermedi."
+  }
+ ],
+ "geçiş günü": [
+  "Geçerli bir gün seçin",
+  "Geçiş günü en erken 1 Ekim 2026 olabilir",
+  "Geçiş günü en çok 90 gün ileride olabilir",
+  null
+ ],
+ "geçişe kalan": [
+  null,
+  "yarın",
+  "10 gün sonra"
+ ],
+ "geçişin etkileri": {
+  "kafe": [
+   "Kasa raporu bu günden itibaren AsilPOS'un gün sonuyla açılır: o günün gönderimi geldiyse form kendiliğinden dolar (kaydetmez), Z bölümü \"AsilPOS gün sonu (Z)\" olur ve eski kasa Z fotoğrafı istenmez; kayıtlı rapor, günden güne görünüm, e-posta ve WhatsApp AsilPOS'tan farklı yazılanları gösterir.",
+   "Geç kasa raporu bu günden itibaren AsilPOS'un gün sonuyla girilir (gelmediyse yazarkasa Z fotoğrafıyla); kasa raporu girilmemiş günün ciro ve açık günü AsilPOS'un Z'sinden sayılır, gün yine \"rapor yok\" görünür.",
+   "\"Kafe kapalıydı\" için bu günden itibaren AsilPOS'un satışlı gün sonu kanıttır: o gün kapalı onaylanamaz, işaretliyse kalkar.",
+   "Ürün satışları bu günden itibaren AsilPOS'un gün sonlarından gelir: Satışlar, Tutarlılık, Ürünler, Analiz ve Genel bakış onları ay toplamı olarak sayar. Bu günden sonraki aylara yüklenen eski kasa ürün listesi sayılmaz (silinmez); geçiş ayında eski kasa ürün listesi geçiş gününden önceki günler içindir.",
+   "Komisyon & hakediş bu günden itibaren her yemek kartının ve platformun satışını AsilPOS'un ödeme türlerinden kart kart alır (ödeme türünün kanalı AsilPOS'ta seçili olmalı); yazdığınız ekstre yine önce gelir.",
+   "Ürün ikramı bu günden itibaren AsilPOS'ta işaretlenir: AsilPOS'un ikramları Tutarlılık'ın kayıtlı tüketimine, Zayi & ikram'a ve kasa e-postasına girer; gün sonu gelen günde panele girilmiş ürün ikramı sayılmaz, yenisi girilmez. Hammadde ikramı ve zayi panelde kalır.",
+   "AsilPOS'tan gelen bu günden önceki günler deneme sayılır: Ayarlar'da görünür, ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin.",
+   "Kasadaki fiyatlar bu günden itibaren yalnız siteye bağlı olmayan ve fiyatı bu günden sonra panelde değişen ürünler içindir ve yalnız yöneticinin işidir (AsilPOS'ta ürün fiyatını kasiyer değiştiremez; personele görev düşmez): siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır, Kasaya işle'de, zilde ve Bugün'de görünmez. Eski kasada değişecek fiyatlar kaydedilmeye devam eder, yalnız gizlenir: geçiş günü kaldırılır ya da ileri alınırsa eksiksiz geri gelir.",
+   "Metinler bu günden itibaren eski kasa yerine AsilPOS der: Bugün'ün ve zilin akşam kasa satırı (AsilPOS'ta Günü kapat), Kasa raporu, e-posta ve WhatsApp karşılaştırmaları, kapalı gün kartı; aylık rapor etiketleri (Genel bakış, Gelir-gider, Tutarlılık, Ürünler, Analiz, dışa aktarım, Claude) ayın kasasıyla, geçiş ayında \"Kasa (eski kasa 1–9 · AsilPOS 10–30)\".",
+   "South'un tahmini stoğu (Stok sayımı › Tahmini stok) bu günden itibaren AsilPOS'un satışlarını, ikram ve zayisini son ay sonu sayımından düşer; kritik eşiğe inen malzeme Genel bakış ve Bugün'de söylenir.",
+   "Bunların hepsi yalnız South'un kasası içindir (her AsilPOS kasasının kendi geçiş günü vardır): North'un kasası eski kasa olarak kalır; eski kasa kaydı artık çekilmez (canlı bağlantı kaldırıldı), saklanan eski kayıtlar Kasa'da okunur; Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon & hakediş o kasaların raporlarını kasa raporu kuralıyla ekler."
+  ],
+  "eski kasa yok": [
+   "Kasa raporu bu günden itibaren AsilPOS'un gün sonuyla açılır: o günün gönderimi geldiyse form kendiliğinden dolar (kaydetmez), Z bölümü \"AsilPOS gün sonu (Z)\" olur ve eski kasa Z fotoğrafı istenmez; kayıtlı rapor, günden güne görünüm, e-posta ve WhatsApp AsilPOS'tan farklı yazılanları gösterir.",
+   "Geç kasa raporu bu günden itibaren AsilPOS'un gün sonuyla girilir (gelmediyse yazarkasa Z fotoğrafıyla); kasa raporu girilmemiş günün ciro ve açık günü AsilPOS'un Z'sinden sayılır, gün yine \"rapor yok\" görünür.",
+   "\"Kafe kapalıydı\" için bu günden itibaren AsilPOS'un satışlı gün sonu kanıttır: o gün kapalı onaylanamaz, işaretliyse kalkar.",
+   "Ürün satışları bu günden itibaren AsilPOS'un gün sonlarından gelir: Satışlar, Tutarlılık, Ürünler, Analiz ve Genel bakış onları ay toplamı olarak sayar. Bu günden sonraki aylara yüklenen eski kasa ürün listesi sayılmaz (silinmez); geçiş ayında eski kasa ürün listesi geçiş gününden önceki günler içindir.",
+   "Komisyon & hakediş bu günden itibaren her yemek kartının ve platformun satışını AsilPOS'un ödeme türlerinden kart kart alır (ödeme türünün kanalı AsilPOS'ta seçili olmalı); yazdığınız ekstre yine önce gelir.",
+   "Ürün ikramı bu günden itibaren AsilPOS'ta işaretlenir: AsilPOS'un ikramları Tutarlılık'ın kayıtlı tüketimine, Zayi & ikram'a ve kasa e-postasına girer; gün sonu gelen günde panele girilmiş ürün ikramı sayılmaz, yenisi girilmez. Hammadde ikramı ve zayi panelde kalır.",
+   "AsilPOS'tan gelen bu günden önceki günler deneme sayılır: Ayarlar'da görünür, ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin.",
+   "Kasadaki fiyatlar bu günden itibaren yalnız siteye bağlı olmayan ve fiyatı bu günden sonra panelde değişen ürünler içindir ve yalnız yöneticinin işidir (AsilPOS'ta ürün fiyatını kasiyer değiştiremez; personele görev düşmez): siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır, Kasaya işle'de, zilde ve Bugün'de görünmez. Eski kasada değişecek fiyatlar kaydedilmeye devam eder, yalnız gizlenir: geçiş günü kaldırılır ya da ileri alınırsa eksiksiz geri gelir.",
+   "Metinler bu günden itibaren eski kasa yerine AsilPOS der: Bugün'ün ve zilin akşam kasa satırı (AsilPOS'ta Günü kapat), Kasa raporu, e-posta ve WhatsApp karşılaştırmaları, kapalı gün kartı; aylık rapor etiketleri (Genel bakış, Gelir-gider, Tutarlılık, Ürünler, Analiz, dışa aktarım, Claude) ayın kasasıyla, geçiş ayında \"Kasa (eski kasa 1–9 · AsilPOS 10–30)\".",
+   "Bunların hepsi yalnız South'un kasası içindir (her AsilPOS kasasının kendi geçiş günü vardır): Başka şubenin kasası bundan etkilenmez: her AsilPOS kasasının kendi geçiş günü vardır."
+  ],
+  "iki eski kasa": [
+   "Kasa raporu bu günden itibaren AsilPOS'un gün sonuyla açılır: o günün gönderimi geldiyse form kendiliğinden dolar (kaydetmez), Z bölümü \"AsilPOS gün sonu (Z)\" olur ve eski kasa Z fotoğrafı istenmez; kayıtlı rapor, günden güne görünüm, e-posta ve WhatsApp AsilPOS'tan farklı yazılanları gösterir.",
+   "Geç kasa raporu bu günden itibaren AsilPOS'un gün sonuyla girilir (gelmediyse yazarkasa Z fotoğrafıyla); kasa raporu girilmemiş günün ciro ve açık günü AsilPOS'un Z'sinden sayılır, gün yine \"rapor yok\" görünür.",
+   "\"Kafe kapalıydı\" için bu günden itibaren AsilPOS'un satışlı gün sonu kanıttır: o gün kapalı onaylanamaz, işaretliyse kalkar.",
+   "Ürün satışları bu günden itibaren AsilPOS'un gün sonlarından gelir: Satışlar, Tutarlılık, Ürünler, Analiz ve Genel bakış onları ay toplamı olarak sayar. Bu günden sonraki aylara yüklenen eski kasa ürün listesi sayılmaz (silinmez); geçiş ayında eski kasa ürün listesi geçiş gününden önceki günler içindir.",
+   "Komisyon & hakediş bu günden itibaren her yemek kartının ve platformun satışını AsilPOS'un ödeme türlerinden kart kart alır (ödeme türünün kanalı AsilPOS'ta seçili olmalı); yazdığınız ekstre yine önce gelir.",
+   "Ürün ikramı bu günden itibaren AsilPOS'ta işaretlenir: AsilPOS'un ikramları Tutarlılık'ın kayıtlı tüketimine, Zayi & ikram'a ve kasa e-postasına girer; gün sonu gelen günde panele girilmiş ürün ikramı sayılmaz, yenisi girilmez. Hammadde ikramı ve zayi panelde kalır.",
+   "AsilPOS'tan gelen bu günden önceki günler deneme sayılır: Ayarlar'da görünür, ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin.",
+   "Kasadaki fiyatlar bu günden itibaren yalnız siteye bağlı olmayan ve fiyatı bu günden sonra panelde değişen ürünler içindir ve yalnız yöneticinin işidir (AsilPOS'ta ürün fiyatını kasiyer değiştiremez; personele görev düşmez): siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır, Kasaya işle'de, zilde ve Bugün'de görünmez. Eski kasada değişecek fiyatlar kaydedilmeye devam eder, yalnız gizlenir: geçiş günü kaldırılır ya da ileri alınırsa eksiksiz geri gelir.",
+   "Metinler bu günden itibaren eski kasa yerine AsilPOS der: Bugün'ün ve zilin akşam kasa satırı (AsilPOS'ta Günü kapat), Kasa raporu, e-posta ve WhatsApp karşılaştırmaları, kapalı gün kartı; aylık rapor etiketleri (Genel bakış, Gelir-gider, Tutarlılık, Ürünler, Analiz, dışa aktarım, Claude) ayın kasasıyla, geçiş ayında \"Kasa (eski kasa 1–9 · AsilPOS 10–30)\".",
+   "South'un tahmini stoğu (Stok sayımı › Tahmini stok) bu günden itibaren AsilPOS'un satışlarını, ikram ve zayisini son ay sonu sayımından düşer; kritik eşiğe inen malzeme Genel bakış ve Bugün'de söylenir.",
+   "Bunların hepsi yalnız South'un kasası içindir (her AsilPOS kasasının kendi geçiş günü vardır): North'un ve West'in kasası eski kasa olarak kalır; eski kasa kaydı artık çekilmez (canlı bağlantı kaldırıldı), saklanan eski kayıtlar Kasa'da okunur; Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon & hakediş o kasaların raporlarını kasa raporu kuralıyla ekler."
+  ],
+  "mağaza": [
+   "Satışlar ve Kasa raporu bu günden itibaren AsilPOS'un gün sonlarından gelir.",
+   "AsilPOS'tan gelen bu günden önceki günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz.",
+   "Kasadaki fiyatlar mağazanın kataloğundan gelir: fiyat panelde değişince kasa yenisini kendisi alır.",
+   "Gün sonra geriye alınırsa aradaki günler toplamlara girer. Kapanmış bir ayın günlerini değiştiren gün kaydedilmez.",
+   "Gün sonra ileri alınırsa aradaki günlerin ürün satışları sayılmaz; o günlere yazılmış Kasa raporları kalır ve sayılır. O günler denemeyse raporlarını silin."
+  ]
+ },
+ "canlı": "South canlı: son 7 günde kasadan gün sonu geldi",
+ "silinen süre": [
+  "30 gün kaldı",
+  "1 gün kaldı",
+  "Kalıcı silinebilir"
+ ]
+}

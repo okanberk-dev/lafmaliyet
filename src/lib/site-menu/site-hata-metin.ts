@@ -119,7 +119,7 @@ export const siteHataMetin = katalog("site hatası", {
     kapaliYazim: (sonuc) =>
       `The site connection isn’t set up (KARAOKE_SYNC_SECRET); the price and menu status of a product linked to the site can’t be changed, ${sonuc}. Remove the link or add the key.`,
     agYazim: (sonuc) => `Couldn’t reach the site; ${sonuc}. Try again.`,
-    gecYazim: (sonuc) => `Couldn’t reach the site; the change may have been made on the site, in the panel ${sonuc}. Check on the Site menu page; the panel is reading the site again now.`,
+    gecYazim: (sonuc) => `Couldn’t reach the site; the change may have been made on the site, in the panel ${sonuc}. Check on the Website menu page; the panel is reading the site again now.`,
     kalemYok: "The item this product is linked to isn’t on the site; remove the link or link it again.",
     tekBoy: (sonuc) => `This product’s site link is broken: the item has no L price on the site; ${sonuc}. Remove the link, or link the product to the item’s M (single) price.`,
     kabulEtmedi: (alan, sonuc) => `The site didn’t accept the value (${alan}); ${sonuc}.`,

@@ -1,5 +1,6 @@
-import { FEATURE_ELSEWHERE } from "./branch-features";
+import { asilposDurumMetin } from "./asilpos/durum-metin";
 import { type BranchRow, type BranchScope, tillBranches, tumuMu } from "./branches";
+import { VARSAYILAN_DIL, type Dil } from "./dil";
 import { activePosTillIds } from "./pos/tills";
 
 /**
@@ -23,7 +24,7 @@ export type PosCardView =
   | { kind: "none" };
 
 /** Özet satırının metni (kart kapalıyken ve telefonda) */
-export const POS_ELSEWHERE = FEATURE_ELSEWHERE;
+export const POS_ELSEWHERE = asilposDurumMetin.tr.baskaSubede.ozet;
 
 /** Birden çok kasa açıkken "Tümü"de bölümler şube adıyla */
 function namedAll(scope: BranchScope, branches: readonly CardBranch[]): boolean {
@@ -57,10 +58,8 @@ export function asilposCardView(scope: BranchScope, branches: readonly CardBranc
 }
 
 /** "Kullanılmıyor" kartının açıklaması: "AsilPOS Marina şubesinin kasası; ayarları Marina seçiliyken ya da Tümü'nde görünür." */
-export function posElsewhereText(system: string, users: readonly { name: string }[]): string {
+export function posElsewhereText(system: string, users: readonly { name: string }[], dil: Dil = VARSAYILAN_DIL): string {
+  const m = asilposDurumMetin(dil).baskaSubede;
   const names = users.map((u) => u.name);
-  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} ve ${names.at(-1)}` : (names[0] ?? "");
-  const whose = names.length > 1 ? `${list} şubelerinin kasası` : `${list} şubesinin kasası`;
-  const when = names.length > 1 ? "o şubelerden biri seçiliyken" : `${list} seçiliyken`;
-  return `${system} ${whose}; ayarları ${when} ya da Tümü'nde görünür.`;
+  return names.length > 1 ? m.kasalari(system, `${names.slice(0, -1).join(", ")} ${m.ve} ${names.at(-1)}`) : m.kasasi(system, names[0] ?? "");
 }

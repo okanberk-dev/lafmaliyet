@@ -6,6 +6,9 @@
 // 2026): kurulu = kullanılabilen anahtar VE (kullanılmış kurulum kodu ya da son 45 günde kabul edilmiş gün). Kayıtsız
 // Marina (ortamdaki anahtar, yakın tarihli gün) kurulu çıkar. Bu dosya saf (tests/asil-yonetici.test.ts).
 
+import { dilYereli, VARSAYILAN_DIL, type Dil } from "@/lib/dil";
+
+import { asilposDurumMetin } from "./durum-metin";
 import { dayMonthYearTR } from "./switch";
 
 /** Kabul edilmiş gün sonu bu kadar gün içinde geldiyse kasa kullanılıyor sayılır */
@@ -50,24 +53,24 @@ export function kasaDurumu(k: KasaKaniti, now: Date = new Date()): KasaDurumu {
   return { durum: "yok" };
 }
 
-/** "12 Aralık 2026" (İstanbul saatiyle) */
-export function gunMetni(iso: string): string {
-  return new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" });
+/** "12 Aralık 2026" (İstanbul saatiyle), okuyanın dilinde */
+export function gunMetni(iso: string, dil: Dil = VARSAYILAN_DIL): string {
+  return new Date(iso).toLocaleDateString(dilYereli(dil), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" });
 }
 
 /** Listede durum: "Kasa kurulu değil", "Kurulum bekliyor · son geçerlilik 12 Aralık 2026", "Kasa kurulu · son gün 27 Kasım 2026" */
-export function kasaDurumMetni(d: KasaDurumu): string {
-  if (d.durum === "yok") return "Kasa kurulu değil";
-  if (d.durum === "bekliyor") return `Kurulum bekliyor · son geçerlilik ${gunMetni(d.sonGecerlilik)}`;
-  return d.sonGun ? `Kasa kurulu · son gün ${dayMonthYearTR(d.sonGun)}` : "Kasa kurulu · henüz gün sonu gelmedi";
+export function kasaDurumMetni(d: KasaDurumu, dil: Dil = VARSAYILAN_DIL): string {
+  const m = asilposDurumMetin(dil).kasa;
+  if (d.durum === "yok") return m.yok;
+  if (d.durum === "bekliyor") return m.bekliyor(gunMetni(d.sonGecerlilik, dil));
+  return d.sonGun ? m.kurulu(dayMonthYearTR(d.sonGun, dil)) : m.kuruluGelmedi;
 }
 
 /** "Bilgisayara kur" önce bunu sorar (kurulu kasa varken); kasa kurulu değilse null */
-export function yeniKurulumOnayi(d: KasaDurumu): string | null {
-  if (d.durum !== "kurulu") return null;
-  const gun = d.sonGun ? `son gün ${dayMonthYearTR(d.sonGun)}` : "henüz gün sonu gelmedi";
-  return `Bu şubede kurulu bir kasa var (${gun}). Yeni kurulum eski kasanın yerine geçer.`;
+export function yeniKurulumOnayi(d: KasaDurumu, dil: Dil = VARSAYILAN_DIL): string | null {
+  return d.durum === "kurulu" ? asilposDurumMetin(dil).kasa.yeniKurulum(d.sonGun ? dayMonthYearTR(d.sonGun, dil) : null) : null;
 }
 
 /** Sunucunun onay istediğini söyleyen önek (sendBranchInstall; ekran bunu görünce onay penceresini açar) */
+// dil-sabit: önek, ekranda gösterilmez
 export const YENI_KURULUM_ONEKI = "Kurulu kasa:";

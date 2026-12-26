@@ -97,14 +97,5 @@ export function uzaktanDurumu(sube: UzaktanSubesi, env: Env = process.env): Uzak
   return a.anahtar === null ? { durum: "bekliyor", ad: a.ad, eksik: a.eksik } : { durum: "sube", ad: a.ad };
 }
 
-// ---------------------------------------------------------------- Ekran metinleri (konsol, kurulum pencereleri, Hesabım)
-
+/** Ekranların ortak adı (konsol, kurulum pencereleri, Hesabım); İngilizcesi src/components/sube-islemleri/metin.ts */
 export const UZAKTAN_BEKLENIYOR = "Uzaktan için şube anahtarı bekleniyor";
-
-/** Tanımlı ama kullanılmayan değerin nedeni; hiç tanımlı değilse null */
-export const ANAHTAR_EKSIGI_METNI: Record<AnahtarEksigi, string | null> = {
-  yok: null,
-  kisa: "Tanımlı değer 32 karakterden kısa, kullanılmıyor.",
-  "ortakla-ayni": "Tanımlı değer kafelerin ortak anahtarıyla aynı, kullanılmıyor: şubeye ayrı bir anahtar üretin.",
-  "baska-subeyle-ayni": "Tanımlı değer başka bir şubenin anahtarıyla aynı, kullanılmıyor: şubeye ayrı bir anahtar üretin.",
-};

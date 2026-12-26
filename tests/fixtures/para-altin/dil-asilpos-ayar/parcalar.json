@@ -1,0 +1,482 @@
+{
+ "anahtar, konsol, canlı": {
+  "ozet": "9d430286929211a021a9223dded7b0aa03d9c3ebcb4545ecce88726cdbbb8c5a",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Önemli: East canlı: son 7 günde kasadan gün sonu geldi Anahtar değişince kasanın bugünkü bağlantısı kopar; kasadaki anahtar da aynı anda değişmeli. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil"
+ },
+ "anahtar, konsol, yok": {
+  "ozet": "6e559f3759b480c1b188f8a9ce9c11659cc485bd97355a8c3786eb505919749c",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Anahtar yok Anahtar yok: AsilPOS&#x27;un gönderdiği gün sonları reddedilir Anahtarı panelde sakla En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet"
+ },
+ "anahtar, konsol, eski kurulum": {
+  "ozet": "5037cf7dc6fc593ae4f49c8d22b1b2753ced23035cf8ffdae9490e1b14c72a2e",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Ayrıntı Gizle Panelde saklanan anahtar sunucudakinin önüne geçer; silinirse sunucudaki kullanılır. Teknik ayrıntı (geliştirici için) Panelde saklanan anahtar sunucudaki ASILPOS_SYNC_SECRET&#x27;ın önüne geçer; AsilPOS&#x27;ta LAFMALIYET_SYNC_SECRET aynı olmalı. Kaydet Paneldeki anahtarı sil"
+ },
+ "anahtar, konsol, eski kasa, deneme": {
+  "ozet": "cff990a5757b1e1d482e1b75c0a9ec1a32592937f6e99ce810cdd3062baae44c",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Bilgi: Kasa programı hâlâ eski kasa AsilPOS&#x27;un gün sonları saklanır, deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kasa programı AsilPOS olunca geçiş gününden itibaren sayılır. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil"
+ },
+ "anahtar, panel, asıl yönetici": {
+  "ozet": "80fdbac47b59b3e2cf33afaf40fd6ff1f20b15fef2e92c094d8b78f563dd3197",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: 10 Kasım 2026 Yönetim konsolu Panelde kayıtlı Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç"
+ },
+ "anahtar, panel, geçiş günü yok": {
+  "ozet": "4a4b4b225c4d20f359e84488119e05433bf3451aef3afec8e19e5ddf0e6ddb0e",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: yok (gelen günler deneme) Geçiş gününü gir Panelde kayıtlı Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç"
+ },
+ "anahtar, panel, öbür yönetici": {
+  "ozet": "757b8e4070ced2420217021d9af109b73e87a33cbe7e090b6ff4c0b12bc0f39a",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: yok (gelen günler deneme) Panelde kayıtlı Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtar, panel, kafe": {
+  "ozet": "b420b685db4a2f581d2d7f57da71c5cbd26a1cb79077a5abc78d9b099fbd04de",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: 10 Kasım 2026 Ayarlar › AsilPOS Menünün kaynağı: Menu Sunucuda kayıtlı Bilgi: Anahtar nereden okunur Ayrıntı Gizle Panelde saklanan anahtar sunucudakinin önüne geçer; silinirse sunucudaki kullanılır. Teknik ayrıntı (geliştirici için) Panelde saklanan anahtar sunucudaki ASILPOS_SYNC_SECRET&#x27;ın önüne geçer; AsilPOS&#x27;ta LAFMALIYET_SYNC_SECRET aynı olmalı. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtar, panel, eski kasa, sayılıyor": {
+  "ozet": "da19fffc80031d5f6a1a3be8a067cfbd7c1569f61a2e63897464375c71dc70bd",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: yok (gelen günler deneme) Ayarlar › AsilPOS Bilgi: Kasa kaynağı Şubeler&#x27;de hâlâ eski kasa AsilPOS&#x27;un gün sonları yine bu şubeye yazılır; eski kasa kaydı yalnız yedektir, geçiş gününden sonra hesaba girmez. Panelde kayıtlı Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtar, panel, eski kasa, deneme": {
+  "ozet": "87256f4901f7d8d74cefd443fcfe2c91eeab2440968996db1d4c43f2ec9f54b7",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: yok (gelen günler deneme) Ayarlar › AsilPOS Bilgi: Kasa kaynağı Şubeler&#x27;de hâlâ eski kasa AsilPOS&#x27;un gün sonları saklanır, deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Şubeler&#x27;de kasa kaynağı AsilPOS olunca geçiş gününden itibaren sayılır. Panelde kayıtlı Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "eski anahtar, konsol": {
+  "ozet": "f79ffe9c42cd630388f143ebb1eab5e5e83dcd22884698adebddc0d0f4d1797f",
+  "metin": "Eski AsilPOS anahtarı Bu şubenin kasası artık AsilPOS değil, ama panelde saklanan AsilPOS anahtarı duruyor. Kullanılmıyor; silebilirsiniz. Paneldeki eski AsilPOS anahtarını sil"
+ },
+ "eski anahtar, panel": {
+  "ozet": "aa2d35157f9563629a2a449c497730c468396db46e34c5cfca23bae95e1b9776",
+  "metin": "Eski AsilPOS anahtarı Bu şubenin kasası artık AsilPOS değil, ama panelde saklanan AsilPOS anahtarı duruyor. Kullanılmıyor; silebilirsiniz. Eski anahtarı silmek: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç"
+ },
+ "eski anahtar, öbür yönetici": {
+  "ozet": "73e4210d1beb526b260be1b79b373652fc2645fed475c99329448b38b77731f5",
+  "metin": "Eski AsilPOS anahtarı Bu şubenin kasası artık AsilPOS değil, ama panelde saklanan AsilPOS anahtarı duruyor. Kullanılmıyor; silebilirsiniz. Eski anahtarı silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "Uzaktan, şubenin anahtarı": {
+  "ozet": "16e2f5cf247e48fc96ba724d225c71af93077783b014acdedd0d7ece137fe392",
+  "metin": "Bilgi: Kasaya şubenin kendi Uzaktan anahtarı gidiyor Ayrıntı Gizle Kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan “Şube anahtarı kullanılıyor” demeli. Kasa anahtarı en geç 10 dakikada alır, gün kapanınca yazar; kasa programı güncel değilse güncellemeden sonra. Kasa daha önce kafelerin ortak anahtarını aldıysa o kopya, ortak anahtar değiştirilince geçersiz olur: önce kasada yukarıdaki yazıyı görün, sonra değiştirin."
+ },
+ "Uzaktan, adı yok": {
+  "ozet": "4be94be14b5ef75eaf4704c14eafc1df9b54a80e46be5c23a97425accf48f67a",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kurulu kasa ortak anahtar değişene dek sürer. Değiştirmeden önce şube anahtarını tanımlayın, yoksa bulut yedeği ve uzaktan yönetim durur. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Ortak anahtar değiştirildiyse ve önceki değeri silindiyse bu kasa Uzaktan&#x27;a bağlanamıyordur: şube anahtarını şimdi verin. Satış ve gün sonu sürer."
+ },
+ "geri al": {
+  "ozet": "1fff9fbdc1e11fdb18d585dcf02902d09fcf83082e4518e0e90b31079a7a4e4d",
+  "metin": "Geri al"
+ },
+ "kalıcı sil": {
+  "ozet": "fa756ca44ec6cf9f476cb913b869c86dfff7d81082286e32e73e6c991f0287b5",
+  "metin": "Kalıcı sil"
+ },
+ "geçiş günü, boş": {
+  "ozet": "c202061020e5f66402af6bc0e2bd9ee3b2c8bbef47a53133a83dd91ee4f76aa7",
+  "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin."
+ },
+ "geçiş günü, dolu": {
+  "ozet": "51577725d16d3e2b068938207dc2947703c32ff1a979e1aba3136a112d356183",
+  "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaldır"
+ },
+ "geçiş günü, dolu, bağlantı yok": {
+  "ozet": "51577725d16d3e2b068938207dc2947703c32ff1a979e1aba3136a112d356183",
+  "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaldır"
+ },
+ "geçiş günü, mağaza": {
+  "ozet": "c202061020e5f66402af6bc0e2bd9ee3b2c8bbef47a53133a83dd91ee4f76aa7",
+  "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin."
+ },
+ "gün sil, metinli": {
+  "ozet": "9fd3feaddc7ff96899c723df4ace48bbd0d5376bc3b08ba6ac16a8a0a92ac08c",
+  "metin": "X"
+ },
+ "gün sil": {
+  "ozet": "c4029a83595eb5656265f33659c4c99fbd6a587333d6178e72e71571430c4500",
+  "metin": ""
+ },
+ "anahtarları sına": {
+  "ozet": "0cf7fe651cac3efb7c41fe38033d6b0b3cb4b61864b4f5e3ed5bb179468fc7a3",
+  "metin": "Anahtarları sına"
+ },
+ "bağlanmayan adlar": {
+  "ozet": "342beb18bf4b8166e6dc6f10c30f52f0269de864624e367ebbf499d857ddf190",
+  "metin": "Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 4 ad daha (en çok satılan 10 ad gösteriliyor)"
+ },
+ "bağlanmayan ikram": {
+  "ozet": "11bcca6dd65deafded069d6e28ef68ae00fe094f919e037fb30a6152fe23e77f",
+  "metin": "Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 1 ad daha (en çok ikram edilen 10 ad gösteriliyor)"
+ },
+ "anahtar, panel, missing": {
+  "ozet": "e8a09276e8a65e51458488b380568602db81772af4c95f078a795fca38bd527c",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: yok (gelen günler deneme) Ayarlar › AsilPOS Anahtar yok Anahtar yok: AsilPOS&#x27;un gönderdiği gün sonları reddedilir Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtar, okunamıyor, missing": {
+  "ozet": "80c041d6d1f2190379dc5597f9c02a3b2da6bc12fe56ba90826d49c987adeda8",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Anahtar yok Anahtar yok: AsilPOS&#x27;un gönderdiği gün sonları reddedilir Dikkat: Paneldeki anahtar açılamıyor Ayrıntı Gizle Sunucunun şifreleme anahtarı değişmiş olabilir; anahtarı yeniden girin. O zamana dek sunucudaki anahtar kullanılır. Teknik ayrıntı (geliştirici için) AUTH_SECRET değişti Anahtarı panelde sakla En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Ayrıntı Gizle Panelde saklanan anahtar sunucudakinin önüne geçer; silinirse sunucudaki kullanılır. Teknik ayrıntı (geliştirici için) Panelde saklanan anahtar sunucudaki ASILPOS_SYNC_SECRET&#x27;ın önüne geçer; AsilPOS&#x27;ta LAFMALIYET_SYNC_SECRET aynı olmalı. Kaydet Paneldeki anahtarı sil"
+ },
+ "anahtar, panel, short": {
+  "ozet": "dac60180a810efa47d4fd6e6a5dcadf741cfaae22d55a2a17f53bdb81fcc6117",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: yok (gelen günler deneme) Ayarlar › AsilPOS Anahtar kullanılmıyor Sunucudaki anahtar 32 karakterden kısa: bağlantı kapalı Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtar, okunamıyor, short": {
+  "ozet": "d52c6d7f2601c35999a89d2992264e121c7b96ae735bf7f36e94d57bdda630db",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Anahtar kullanılmıyor Sunucudaki anahtar 32 karakterden kısa: bağlantı kapalı Dikkat: Paneldeki anahtar açılamıyor Ayrıntı Gizle Sunucunun şifreleme anahtarı değişmiş olabilir; anahtarı yeniden girin. O zamana dek bu şubenin kasasının istekleri reddedilir. Teknik ayrıntı (geliştirici için) AUTH_SECRET değişti Anahtarı panelde sakla En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil"
+ },
+ "anahtar, panel, same_as_site": {
+  "ozet": "54c2fda6fa9e016d64110fda7efef9bc947ea656e507ec86b3fd41d5e2fe30b0",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: yok (gelen günler deneme) Ayarlar › AsilPOS Anahtar kullanılmıyor Sunucudaki anahtar sitenin anahtarıyla aynı: bağlantı kapalı Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtar, okunamıyor, same_as_site": {
+  "ozet": "714bf25c625768c7e7269cff500dec4eb189a3c6433f889cc0dfe71c2eeec183",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Anahtar kullanılmıyor Sunucudaki anahtar sitenin anahtarıyla aynı: bağlantı kapalı Dikkat: Paneldeki anahtar açılamıyor Ayrıntı Gizle Sunucunun şifreleme anahtarı değişmiş olabilir; anahtarı yeniden girin. O zamana dek bu şubenin kasasının istekleri reddedilir. Teknik ayrıntı (geliştirici için) AUTH_SECRET değişti Anahtarı panelde sakla En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil"
+ },
+ "anahtar, panel, same_as_other_branch": {
+  "ozet": "bd046eb8c28dad4f5e63a64e1114600f2d595f696697b57fa330201936a55e54",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Geçiş günü: yok (gelen günler deneme) Ayarlar › AsilPOS Anahtar kullanılmıyor Anahtar başka bir şubenin AsilPOS anahtarıyla aynı: bağlantı kapalı, yeni anahtar kaydedin Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Anahtarı değiştirmek ya da silmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtar, okunamıyor, same_as_other_branch": {
+  "ozet": "88fcaaf811d5d68bbec893df8c49dcf8515f1d817c5acb6c53a0cf2d292b75a3",
+  "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Anahtar kullanılmıyor Anahtar başka bir şubenin AsilPOS anahtarıyla aynı: bağlantı kapalı, yeni anahtar kaydedin Dikkat: Paneldeki anahtar açılamıyor Ayrıntı Gizle Sunucunun şifreleme anahtarı değişmiş olabilir; anahtarı yeniden girin. O zamana dek bu şubenin kasasının istekleri reddedilir. Teknik ayrıntı (geliştirici için) AUTH_SECRET değişti Anahtarı panelde sakla En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil"
+ },
+ "Uzaktan, yok, kurulum": {
+  "ozet": "8ea073c95167b93c59b59c3ccb2085ee0bfbc64f4312b22636229ad2b1fd5cc1",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kasa yine kurulur, satış ve gün sonu çalışır; uzaktan yönetim ve bulut yedeği anahtar olmadan açılmaz. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Teknik ayrıntı (geliştirici için) ASILPOS_CLOUD_SECRET_EAST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle."
+ },
+ "Uzaktan, yok, sube": {
+  "ozet": "2f23505075783edb8c7fcbdcab401522d4e5fab3c0012c24a1dbec69353eeb92",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kurulu kasa ortak anahtar değişene dek sürer. Değiştirmeden önce şube anahtarını tanımlayın, yoksa bulut yedeği ve uzaktan yönetim durur. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Ortak anahtar değiştirildiyse ve önceki değeri silindiyse bu kasa Uzaktan&#x27;a bağlanamıyordur: şube anahtarını şimdi verin. Satış ve gün sonu sürer. Teknik ayrıntı (geliştirici için) ASILPOS_CLOUD_SECRET_EAST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle."
+ },
+ "Uzaktan, kisa, kurulum": {
+  "ozet": "432cbb015e59ce740de1cdb51092cc58e45944cb346698ffccedb67169d08540",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kasa yine kurulur, satış ve gün sonu çalışır; uzaktan yönetim ve bulut yedeği anahtar olmadan açılmaz. Tanımlı değer 32 karakterden kısa, kullanılmıyor. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Teknik ayrıntı (geliştirici için) ASILPOS_CLOUD_SECRET_EAST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle."
+ },
+ "Uzaktan, kisa, sube": {
+  "ozet": "340af0bbe54abd0401d3850681848842029b048a51800a90f869c28d3ece8dd5",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kurulu kasa ortak anahtar değişene dek sürer. Değiştirmeden önce şube anahtarını tanımlayın, yoksa bulut yedeği ve uzaktan yönetim durur. Tanımlı değer 32 karakterden kısa, kullanılmıyor. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Ortak anahtar değiştirildiyse ve önceki değeri silindiyse bu kasa Uzaktan&#x27;a bağlanamıyordur: şube anahtarını şimdi verin. Satış ve gün sonu sürer. Teknik ayrıntı (geliştirici için) ASILPOS_CLOUD_SECRET_EAST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle."
+ },
+ "Uzaktan, ortakla-ayni, kurulum": {
+  "ozet": "832e0f523f31cc1e1bd702217c6b5738c46443ab7fb3d55e630f920356971a19",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kasa yine kurulur, satış ve gün sonu çalışır; uzaktan yönetim ve bulut yedeği anahtar olmadan açılmaz. Tanımlı değer kafelerin ortak anahtarıyla aynı, kullanılmıyor: şubeye ayrı bir anahtar üretin. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Teknik ayrıntı (geliştirici için) ASILPOS_CLOUD_SECRET_EAST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle."
+ },
+ "Uzaktan, ortakla-ayni, sube": {
+  "ozet": "f4a68787fba34178fa542b15681f6497539c815659b5c3310ad7ecbe06f3bebe",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kurulu kasa ortak anahtar değişene dek sürer. Değiştirmeden önce şube anahtarını tanımlayın, yoksa bulut yedeği ve uzaktan yönetim durur. Tanımlı değer kafelerin ortak anahtarıyla aynı, kullanılmıyor: şubeye ayrı bir anahtar üretin. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Ortak anahtar değiştirildiyse ve önceki değeri silindiyse bu kasa Uzaktan&#x27;a bağlanamıyordur: şube anahtarını şimdi verin. Satış ve gün sonu sürer. Teknik ayrıntı (geliştirici için) ASILPOS_CLOUD_SECRET_EAST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle."
+ },
+ "Uzaktan, baska-subeyle-ayni, kurulum": {
+  "ozet": "2f66d3e7b21d22bf96043453ba0cbe30f1491b5776f07669b8f708f7200444e6",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kasa yine kurulur, satış ve gün sonu çalışır; uzaktan yönetim ve bulut yedeği anahtar olmadan açılmaz. Tanımlı değer başka bir şubenin anahtarıyla aynı, kullanılmıyor: şubeye ayrı bir anahtar üretin. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Teknik ayrıntı (geliştirici için) ASILPOS_CLOUD_SECRET_EAST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle."
+ },
+ "Uzaktan, baska-subeyle-ayni, sube": {
+  "ozet": "a22c255ade4dd031404bcd9b27f17fca8163036b18a1a012904deddc9b1550d3",
+  "metin": "Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kurulu kasa ortak anahtar değişene dek sürer. Değiştirmeden önce şube anahtarını tanımlayın, yoksa bulut yedeği ve uzaktan yönetim durur. Tanımlı değer başka bir şubenin anahtarıyla aynı, kullanılmıyor: şubeye ayrı bir anahtar üretin. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Ortak anahtar değiştirildiyse ve önceki değeri silindiyse bu kasa Uzaktan&#x27;a bağlanamıyordur: şube anahtarını şimdi verin. Satış ve gün sonu sürer. Teknik ayrıntı (geliştirici için) ASILPOS_CLOUD_SECRET_EAST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle."
+ },
+ "kasa durumu, hiç kurulmadı": {
+  "ozet": "35e758359d1fcb05141f8fa736f9ec1862f932cff3930d8b6d1c15b4be5860eb",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, hiç kurulmadı": {
+  "ozet": "0937864c6d8b6823196a8c5c1db04b32c132d7f9f66fa68a2b329c8a70ff9f4d",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Anahtar yok. Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, anahtar yok, eski günler var": {
+  "ozet": "8d2cc23cb3e21331bf41089b3f33af1bf172947c5a93f792839e7311ae60a5a2",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Daha önce gelen 4 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler (son 1; toplam 4) 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, anahtar yok, eski günler var": {
+  "ozet": "7a1673bf71cc943f9cb0c15da1137ccabb7b74a48602380bb3627efd78430402",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Daha önce gelen 4 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, anahtar yok, bir eski gün": {
+  "ozet": "35e758359d1fcb05141f8fa736f9ec1862f932cff3930d8b6d1c15b4be5860eb",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, anahtar yok, bir eski gün": {
+  "ozet": "2fdb80056a60ced165d1e64997f9e49d9e2cde40d2f5f137fda961d42c10e21e",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, anahtar kısa": {
+  "ozet": "ce7e680ce5cbfee24c56258216ddec21244c4f4cc73e632762f4f2cc81d42c82",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Şube anahtarı 32 karakterden kısa: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, anahtar kısa": {
+  "ozet": "9edb37c4d5a3b93be78237c6488eb4877169f8917f73421d2a9a25e2423feda4",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Şube anahtarı 32 karakterden kısa: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, anahtar kısa, eski kurulum": {
+  "ozet": "9c6ae9313e8b9be6b80a2c4d2bf3eccb3732e0847054532f500b3fec3081f497",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. ASILPOS_SYNC_SECRET 32 karakterden kısa: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, anahtar kısa, eski kurulum": {
+  "ozet": "a15521674c13894565d8ed09f1c85c362b26ecbf2208f154f3e6ab331c973641",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. ASILPOS_SYNC_SECRET 32 karakterden kısa: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Anahtar sunucunun ayarında. Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, anahtar sitenin": {
+  "ozet": "a9ec26f4bfc4de4f2f03eb55a5d64ca765b7cff7330de6c218ccf528b31d3c17",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Şube anahtarı sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, anahtar sitenin": {
+  "ozet": "dc248de3ca139d92056a4e9fb24943e1a8c835883db180a362c4c0db5623254f",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Şube anahtarı sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, anahtar sitenin, eski kurulum": {
+  "ozet": "61a170ee498944bd309cdb9e3e6cd9a628f745634095003eb61e682d057cf280",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. ASILPOS_SYNC_SECRET sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, anahtar sitenin, eski kurulum": {
+  "ozet": "809fdaaa0e6109f621e83dc6478d5607ead6b65074150d138abe6bfc9d31de36",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. ASILPOS_SYNC_SECRET sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, anahtar başka şubenin": {
+  "ozet": "99789eade87a41ad7cce741a5f436e219831e38536711099d26c9dfdd9f1f0ec",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Anahtar başka bir şubenin AsilPOS anahtarıyla aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, anahtar başka şubenin": {
+  "ozet": "a450744fb0d398f99fc66914e5f4627d2ac891adab7df583a39870c26dd41eef",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Anahtar başka bir şubenin AsilPOS anahtarıyla aynı: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, geçiş seçili, anahtar yok": {
+  "ozet": "d3c1a12dd9db03ba1ff036b8d29d1712f584caf8e105cc1423deb64dc7db3a78",
+  "metin": "Bağlantı kapalı Geçiş günü seçili (10 Kasım 2026) ama şube anahtarı yok: AsilPOS günleri gelemez. Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Şube ayarları&#x27;ndan anahtar kaydedin ya da kurulum kodu gönderin. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, geçiş seçili, anahtar yok": {
+  "ozet": "001ae7dfc5f3e5d7f8e90fc3d8346473337467acf25f2a8479da7f2b02edc39f",
+  "metin": "AsilPOS (kasa) Geçiş günü seçili (10 Kasım 2026) ama şube anahtarı yok: AsilPOS günleri gelemez. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Bağlantı kapalı Geçiş günü seçili (10 Kasım 2026) ama şube anahtarı yok: AsilPOS günleri gelemez. Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Şube ayarları&#x27;ndan anahtar kaydedin ya da kurulum kodu gönderin. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, geçiş seçili, anahtar yok, eski kurulum": {
+  "ozet": "98dfd655f6093c87cfa552dc68897394fdc5208d61c62b0cfb1ac89651ba5293",
+  "metin": "Bağlantı kapalı Geçiş günü seçili (10 Kasım 2026) ama ASILPOS_SYNC_SECRET yok: AsilPOS günleri gelemez. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, geçiş seçili, anahtar yok, eski kurulum": {
+  "ozet": "6938bab87817656f5d6c1e08ed10c004b5a848005d7504f9afc7ca92a19606dd",
+  "metin": "AsilPOS (kasa) Geçiş günü seçili (10 Kasım 2026) ama ASILPOS_SYNC_SECRET yok: AsilPOS günleri gelemez. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Bağlantı kapalı Geçiş günü seçili (10 Kasım 2026) ama ASILPOS_SYNC_SECRET yok: AsilPOS günleri gelemez. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, geçiş seçili, anahtar başka şubenin": {
+  "ozet": "9b69adb01642347c781bd1c53000e17a800464a9c9638f859fde686947d904fa",
+  "metin": "Bağlantı kapalı Geçiş günü seçili (10 Kasım 2026) ama anahtar başka bir şubenin AsilPOS anahtarıyla aynı: AsilPOS günleri gelemez. Şube ayarları&#x27;ndan anahtar kaydedin ya da kurulum kodu gönderin. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, geçiş seçili, anahtar başka şubenin": {
+  "ozet": "fb97739e8db4a057508dcf7499044a7e725c931e706590583ac7fc6f5657e227",
+  "metin": "AsilPOS (kasa) Geçiş günü seçili (10 Kasım 2026) ama anahtar başka bir şubenin AsilPOS anahtarıyla aynı: AsilPOS günleri gelemez. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Bağlantı kapalı Geçiş günü seçili (10 Kasım 2026) ama anahtar başka bir şubenin AsilPOS anahtarıyla aynı: AsilPOS günleri gelemez. Şube ayarları&#x27;ndan anahtar kaydedin ya da kurulum kodu gönderin. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, bağlı, gün gelmedi": {
+  "ozet": "aa8aa01def35bd85b626bb4cc0ba3371e62b83df580cf4cebc1bd43c23b3be0e",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, bağlı, gün gelmedi": {
+  "ozet": "a4d0514d701a8ed4f5bf80b98f1c6d5ac989764383309f2d871940a34c5c41fc",
+  "metin": "AsilPOS (kasa) Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, bağlı, deneme": {
+  "ozet": "55740ac00bf28b7b915a02e7f18b17023873418f144374bd40e00ebe710582bf",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. 6 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler (son 1; toplam 6) 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, bağlı, deneme": {
+  "ozet": "6fef1b0a6258df803fcabb585f926af945958c22a664cc80e94634fdbbf97400",
+  "metin": "AsilPOS (kasa) Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. 6 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, bağlı, bir deneme günü": {
+  "ozet": "2289cfe82a9ee75ef3b5e3ecb70ec47c5113e69c59372fccf92851c2ea2d3a01",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). Son gün sonu 30 Aralık 2025 (Z 42), alındı 24.11.2026 23:30. 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, bağlı, bir deneme günü": {
+  "ozet": "a2cf27479afaf3095002cf45462be55800cba3f4d14f5ae89cc4ca139233e6c1",
+  "metin": "AsilPOS (kasa) Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). Son gün sonu 30 Aralık 2025 (Z 42), alındı 24.11.2026 23:30. 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, geçiş yarın": {
+  "ozet": "b7841514898238b45391c41ac75d8d7e8f77482946bc22e0122d365f68149c07",
+  "metin": "Geçiş bekliyor Geçiş günü 26 Kasım 2026 (yarın). O güne kadar eski kasa geçerli. Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. 3 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, geçiş yarın": {
+  "ozet": "0e9d4aaa467cfaa455107cdfaa831d84e6b76ed62acaa26f59b83d5b724504be",
+  "metin": "AsilPOS (kasa) Geçiş günü 26 Kasım 2026 (yarın). O güne kadar eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş bekliyor Geçiş günü 26 Kasım 2026 (yarın). O güne kadar eski kasa geçerli. Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. 3 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 26 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, geçiş ileride": {
+  "ozet": "343ce4e0f2f32acfd1ec93be0c8c58abeba909e4463406d364b983650427aa40",
+  "metin": "Geçiş bekliyor Geçiş günü 5 Aralık 2026 (10 gün sonra). O güne kadar eski kasa geçerli. 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, geçiş ileride": {
+  "ozet": "e9ce6760fbda1fb691d94050fe5ad43fe8dc1fca32385964ef054ddb951ac905",
+  "metin": "AsilPOS (kasa) Geçiş günü 5 Aralık 2026 (10 gün sonra). O güne kadar eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş bekliyor Geçiş günü 5 Aralık 2026 (10 gün sonra). O güne kadar eski kasa geçerli. 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 5 Aralık 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, geçiş gelecek yıl": {
+  "ozet": "417a9cc911d8d06a082e8038b4c222732c1b1cd3fd5c38a769c95522d3ac7ca1",
+  "metin": "Geçiş bekliyor Geçiş günü 5 Ocak 2027 (41 gün sonra). O güne kadar eski kasa geçerli. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, geçiş gelecek yıl": {
+  "ozet": "00e08403f72e45865f687c22f8cc05b5cd99379b021edbfccb1b7fcb25f80767",
+  "metin": "AsilPOS (kasa) Geçiş günü 5 Ocak 2027 (41 gün sonra). O güne kadar eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş bekliyor Geçiş günü 5 Ocak 2027 (41 gün sonra). O güne kadar eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 5 Ocak 2027 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, geçiş bugün": {
+  "ozet": "f47ae3ade807fea1add312ec1cf45a86a4cd0e1cb51322847989f7ee699dc30f",
+  "metin": "AsilPOS Kasa AsilPOS (25 Kasım&#x27;dan beri). Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, geçiş bugün": {
+  "ozet": "6805db473db0d06078729f7f196011830ab3635ba7d03cb47f50f3024654ea11",
+  "metin": "AsilPOS (kasa) Kasa AsilPOS (25 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (25 Kasım&#x27;dan beri). Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 25 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, kasa AsilPOS": {
+  "ozet": "b83e5529c024752463eff65b75d81c1e62590a9ec9bd3600f6e234892247d297",
+  "metin": "AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Gelen günler (son 1; toplam 15) 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, kasa AsilPOS": {
+  "ozet": "43198316e35cfda2b4fb7517b8f61ff1aa02a9a6e5aaefc6d006ae04f99313db",
+  "metin": "AsilPOS (kasa) Kasa AsilPOS (10 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, kasa AsilPOS, deneme günleri": {
+  "ozet": "bb6f2e5f495637c72dd420b89b2d89a2aad12b79c101625afc2b9d3b5ecfac8f",
+  "metin": "AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Geçiş gününden önceki 5 gün deneme (sayılmıyor). Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, kasa AsilPOS, deneme günleri": {
+  "ozet": "adcb35ce8442b0464a71ccfeeb1e0ffa4bb3ad302113849693b5730bc50f76ae",
+  "metin": "AsilPOS (kasa) Kasa AsilPOS (10 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Geçiş gününden önceki 5 gün deneme (sayılmıyor). Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, kasa AsilPOS, bir deneme günü": {
+  "ozet": "853c8e5146448bb260c0b8d0974540a2c1917a8a6970d1bfa9008de4bc68bd4b",
+  "metin": "AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Geçiş gününden önceki 1 gün deneme (sayılmıyor). Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, kasa AsilPOS, bir deneme günü": {
+  "ozet": "e8bb2af527adc549f583aa32315860ed5a1fd5a7665e296a6899cac357be87d7",
+  "metin": "AsilPOS (kasa) Kasa AsilPOS (10 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Geçiş gününden önceki 1 gün deneme (sayılmıyor). Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, geçişten beri gelmedi": {
+  "ozet": "b8cf6694f3b2c92737da163b888d08ce78be6b73a3b6f592174fb9c08a733ebf",
+  "metin": "AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Geçiş gününden beri henüz gün sonu gelmedi. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, geçişten beri gelmedi": {
+  "ozet": "6c4fc27467e7f07a6c0c0158a9ce535d03b82a376c1f027d338f7b3b70a927ca",
+  "metin": "AsilPOS (kasa) Kasa AsilPOS (10 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Geçiş gününden beri henüz gün sonu gelmedi. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, bir gün eksik": {
+  "ozet": "96642108b320d2cd82f238d54c617066ff288f34bce0fb7c180aea62a6c7138a",
+  "metin": "AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Gün sonu gelmeyen 1 gün: 20 Kasım. AsilPOS&#x27;ta Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, bir gün eksik": {
+  "ozet": "74cb47d8a3073060a2bdbb28502637d958b8261f6ffe1e1b3921403e98b7dd62",
+  "metin": "AsilPOS (kasa) Kasa AsilPOS (10 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Gün sonu gelmeyen 1 gün: 20 Kasım. AsilPOS&#x27;ta Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, çok gün eksik": {
+  "ozet": "bbc33ee0ca82382963973c7b7accd42ac1d14e1e35d4d5405819a8d15458ac9f",
+  "metin": "AsilPOS Kasa AsilPOS (1 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Gün sonu gelmeyen 8 gün: 13 Kasım, 14 Kasım, 15 Kasım, 16 Kasım, 17 Kasım, 18 Kasım ve 2 gün daha. AsilPOS&#x27;ta Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, çok gün eksik": {
+  "ozet": "3aabefc7c98764da6c586c0dd7ce91ae4497cf6cb8870b8b0ce4e5bfdad6fa8c",
+  "metin": "AsilPOS (kasa) Kasa AsilPOS (1 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (1 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Gün sonu gelmeyen 8 gün: 13 Kasım, 14 Kasım, 15 Kasım, 16 Kasım, 17 Kasım, 18 Kasım ve 2 gün daha. AsilPOS&#x27;ta Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 1 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, açık ret": {
+  "ozet": "28cf28f94378c2a4a44680de85696080e5aa2f5cab75ceaa6bbe92e0842e529a",
+  "metin": "AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Önemli: 24 Kasım Salı reddedildi · 24.11.2026 23:30 · 409 Bu günün AsilPOS kaydını sil Ayrıntı Gizle 24 Kasım için panelde Z 41 kayıtlı; AsilPOS Z 42 gönderdi, hiçbir şey yazılmadı. AsilPOS&#x27;taki doğruysa bu günün kaydını silin, sonra AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS&#x27;taki fazlaysa orada düzeltin. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, açık ret": {
+  "ozet": "ef95b30b98e12ec4dd6f42e2bc13a87428aac59c071239bf96ac2b8ee9bc4626",
+  "metin": "AsilPOS (kasa) 24 Kasım gönderimi reddedildi · Kasa AsilPOS (10 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Önemli: 24 Kasım Salı reddedildi · 24.11.2026 23:30 · 409 Bu günün AsilPOS kaydını sil Ayrıntı Gizle 24 Kasım için panelde Z 41 kayıtlı; AsilPOS Z 42 gönderdi, hiçbir şey yazılmadı. AsilPOS&#x27;taki doğruysa bu günün kaydını silin, sonra AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS&#x27;taki fazlaysa orada düzeltin. AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, iki açık ret": {
+  "ozet": "aeec7fdefa13cbea2fc5b40a4fc16937db44350129ea55647c6d907aafa502ff",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Önemli: 24 Kasım Salı reddedildi · 24.11.2026 23:30 · 400 Ayrıntı Gizle Gün sonu sözleşmeye uymadı (24 Kasım): ilk sorunlu alan z.total. Hiçbir şey yazılmadı; AsilPOS&#x27;un sürümü panelle uyumlu mu? Düzeltilince AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS kendisi yeniden denemez). Önemli: 23 Kasım Pazartesi reddedildi · 24.11.2026 23:30 · 409 Ayrıntı Gizle AsilPOS&#x27;un kasası &quot;east&quot; şubeye ayarlı (23 Kasım); panel AsilPOS&#x27;un gün sonunu &quot;marina&quot; şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS&#x27;ta Yönetim › Ayarlar ve yedek › Şube kimliğini düzeltin, sonra AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS kendisi yeniden denemez). Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, iki açık ret": {
+  "ozet": "e158de44c0d5e87f2cd2cb8326c36f59957e9ebeac3c711e55cba25149dc73f5",
+  "metin": "AsilPOS (kasa) 2 gönderim reddedildi · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Önemli: 24 Kasım Salı reddedildi · 24.11.2026 23:30 · 400 Ayrıntı Gizle Gün sonu sözleşmeye uymadı (24 Kasım): ilk sorunlu alan z.total. Hiçbir şey yazılmadı; AsilPOS&#x27;un sürümü panelle uyumlu mu? Düzeltilince AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS kendisi yeniden denemez). Önemli: 23 Kasım Pazartesi reddedildi · 24.11.2026 23:30 · 409 Ayrıntı Gizle AsilPOS&#x27;un kasası &quot;east&quot; şubeye ayarlı (23 Kasım); panel AsilPOS&#x27;un gün sonunu &quot;marina&quot; şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS&#x27;ta Yönetim › Ayarlar ve yedek › Şube kimliğini düzeltin, sonra AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS kendisi yeniden denemez). AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, ret, bağlantı kapalı": {
+  "ozet": "7c3bf1670ee58336d55f50bedc1464c55794396a3c13195486f9e8901e116cfb",
+  "metin": "Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Daha önce gelen 1 gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Bilgi: 24 Kasım Salı reddedildi · 24.11.2026 23:30 · 400 Ayrıntı Gizle Gün sonu sözleşmeye uymadı (24 Kasım): ilk sorunlu alan z.total. Hiçbir şey yazılmadı; AsilPOS&#x27;un sürümü panelle uyumlu mu? Düzeltilince AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS kendisi yeniden denemez). Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, ret, bağlantı kapalı": {
+  "ozet": "0070556e2c8880f4188346c44287fe4f0c34da3f6867576cde970ce9780eb455",
+  "metin": "AsilPOS (kasa) Henüz kurulmadı · eski kasa kullanılıyor. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kurulmadı Henüz kurulmadı · eski kasa kullanılıyor. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Bilgi: 24 Kasım Salı reddedildi · 24.11.2026 23:30 · 400 Ayrıntı Gizle Gün sonu sözleşmeye uymadı (24 Kasım): ilk sorunlu alan z.total. Hiçbir şey yazılmadı; AsilPOS&#x27;un sürümü panelle uyumlu mu? Düzeltilince AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS kendisi yeniden denemez). AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, gönderim bekliyor": {
+  "ozet": "638a3e8ae4d490ea54287f764f130101cb2efae606ebe1e8dd36b00b799ffbfb",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Dikkat: AsilPOS&#x27;tan Gönder bekleniyor · 24 Kasım Salı 24 Kasım kaydı 25.11.2026 08:00 silindi. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, gönderim bekliyor": {
+  "ozet": "188594410d330dbb9d2b073b84022bf4c2adc78aa43b5fce75d1ffce7aa05db7",
+  "metin": "AsilPOS (kasa) 24 Kasım için AsilPOS&#x27;tan Gönder bekleniyor · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Dikkat: AsilPOS&#x27;tan Gönder bekleniyor · 24 Kasım Salı 24 Kasım kaydı 25.11.2026 08:00 silindi. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, iki gönderim bekliyor": {
+  "ozet": "d7d4f243ae1f746e4081cf43157a260e7214b5e43f752c9a41a82d403541d624",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Dikkat: AsilPOS&#x27;tan Gönder bekleniyor · 24 Kasım Salı 24 Kasım kaydı panelde yok. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. Dikkat: AsilPOS&#x27;tan Gönder bekleniyor · 30 Aralık Salı 30 Aralık 2025 kaydı panelde yok. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, iki gönderim bekliyor": {
+  "ozet": "d6c781cfe83c6f0b9fe1196edeef5555cb013211236c9a29e332d663c584c5bb",
+  "metin": "AsilPOS (kasa) 2 gün için AsilPOS&#x27;tan Gönder bekleniyor · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Dikkat: AsilPOS&#x27;tan Gönder bekleniyor · 24 Kasım Salı 24 Kasım kaydı panelde yok. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. Dikkat: AsilPOS&#x27;tan Gönder bekleniyor · 30 Aralık Salı 30 Aralık 2025 kaydı panelde yok. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, güne bağlanamayan taze ret": {
+  "ozet": "9d7656da3d2f4394007c0d72899210f2b8b582a4bf0490d24a7628b43ca26b7e",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Önemli: Son gönderim reddedildi · 24.11.2026 23:30 · 500 Ayrıntı Gizle Panel gün sonunu yazamadı: veritabanı hatası. AsilPOS kendisi yeniden dener; sürerse Vercel günlüğünde [asilpos]. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, güne bağlanamayan taze ret": {
+  "ozet": "bf016525ee8f6d294543b016982c13a5f27780cced670aaf330134f92bd678e1",
+  "metin": "AsilPOS (kasa) Son gönderim reddedildi · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Önemli: Son gönderim reddedildi · 24.11.2026 23:30 · 500 Ayrıntı Gizle Panel gün sonunu yazamadı: veritabanı hatası. AsilPOS kendisi yeniden dener; sürerse Vercel günlüğünde [asilpos]. AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, güne bağlanamayan eski ret": {
+  "ozet": "2f607443b1e676ae6268f6ba6035b3ad4f498207821abcf0f15e7e035051d5e0",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Bilgi: Önceki ret · 24.11.2026 23:30 · 400 Ayrıntı Gizle Gün sonu sözleşmeye uymadı: ilk sorunlu alan bilinmiyor. Hiçbir şey yazılmadı; AsilPOS&#x27;un sürümü panelle uyumlu mu? Düzeltilince AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS kendisi yeniden denemez). Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, güne bağlanamayan eski ret": {
+  "ozet": "d111721a18f82443c4f30718924d1bb59b4bb0459924337693687c5caa23c7f5",
+  "metin": "AsilPOS (kasa) Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Bilgi: Önceki ret · 24.11.2026 23:30 · 400 Ayrıntı Gizle Gün sonu sözleşmeye uymadı: ilk sorunlu alan bilinmiyor. Hiçbir şey yazılmadı; AsilPOS&#x27;un sürümü panelle uyumlu mu? Düzeltilince AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın (AsilPOS kendisi yeniden denemez). AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, imzasız istek": {
+  "ozet": "05a19421ad904af822a54d36ba0760a480eeb7426d5fb4171bca1b3a04393e6c",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Dikkat: İmzası doğrulanamayan istek geldi; AsilPOS&#x27;tansa anahtarı ve kafedeki saati (±5 dk) denetleyin. Son 24.11.2026 23:30, şimdiye dek en az 1.234 kez. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, imzasız istek": {
+  "ozet": "3a787c42179b61c817487be96a2927c4593d2ff95d6aae322866866daea6d9fb",
+  "metin": "AsilPOS (kasa) Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Dikkat: İmzası doğrulanamayan istek geldi; AsilPOS&#x27;tansa anahtarı ve kafedeki saati (±5 dk) denetleyin. Son 24.11.2026 23:30, şimdiye dek en az 1.234 kez. AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu, imzasız istek, sonra gün geldi": {
+  "ozet": "94012857efe4cd7823e977dbb0e03be98defb2331ffb3abd2f47bb686246cd0a",
+  "metin": "Bağlı Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme). 1 deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır. Bilgi: Gövdesi 256 KB&#x27;ı aşan istek geldi; AsilPOS&#x27;tansa gönderdiğine bakın. Son 24.11.2026 23:30, şimdiye dek en az 1 kez. O günden beri gün sonları geliyor. Gelen günler 24 Kasım Salı Deneme Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30"
+ },
+ "Ayarlar, imzasız istek, sonra gün geldi": {
+  "ozet": "b33520b8e01b063cf290d0d7884265988fa84550b337e71f64fea521885947b5",
+  "metin": "AsilPOS (kasa) Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı Bilgi: Gövdesi 256 KB&#x27;ı aşan istek geldi; AsilPOS&#x27;tansa gönderdiğine bakın. Son 24.11.2026 23:30, şimdiye dek en az 1 kez. O günden beri gün sonları geliyor. AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "kasa durumu okunamadı": {
+  "ozet": "baeeb7a4bd01b46ddcabff65e8b6ab06e69bbf3d294158461475bbc163ec77ca",
+  "metin": "Önemli: Kasanın durumu okunamadı; sayfayı yenileyin"
+ },
+ "Ayarlar okunamadı": {
+  "ozet": "46d285a7b3625503bc9107802c00a385cc7ca2a473e2999eb5d3df5a99e8e57c",
+  "metin": "AsilPOS (kasa) Durum okunamadı AsilPOS (kasa) Önemli: AsilPOS bağlantısının durumu okunamadı; sayfayı yenileyin"
+ },
+ "Ayarlar, başka şube seçili": {
+  "ozet": "4ab2e0992fc28364f7f2c8d0a53af2fc26964f30ea6d2a3324acb0a85c7b471d",
+  "metin": "AsilPOS (kasa) Bu şubede kullanılmıyor AsilPOS (kasa) Bu şubede kullanılmıyor. AsilPOS Abroad, East ve South şubelerinin kasası; ayarları o şubelerden biri seçiliyken ya da Tümü&#x27;nde görünür. Abroad ayarlarına geç East ayarlarına geç South ayarlarına geç Bu şubede kullanılmıyor. AsilPOS Abroad, East ve South şubelerinin kasası; ayarları o şubelerden biri seçiliyken ya da Tümü&#x27;nde görünür. Abroad ayarlarına geç East ayarlarına geç South ayarlarına geç"
+ },
+ "Ayarlar, başka şube seçili, iki kasa": {
+  "ozet": "49541c2d38a48753668d735b4b4a53b2af8091c8d796993fc25866cc3e531436",
+  "metin": "AsilPOS (kasa) Bu şubede kullanılmıyor AsilPOS (kasa) Bu şubede kullanılmıyor. AsilPOS South ve South Two şubelerinin kasası; ayarları o şubelerden biri seçiliyken ya da Tümü&#x27;nde görünür. South ayarlarına geç South Two ayarlarına geç Bu şubede kullanılmıyor. AsilPOS South ve South Two şubelerinin kasası; ayarları o şubelerden biri seçiliyken ya da Tümü&#x27;nde görünür. South ayarlarına geç South Two ayarlarına geç"
+ },
+ "Ayarlar, günler ve bağlanmayan adlar": {
+  "ozet": "d0672a9aa4f96c04ee38764cd238a564029c7c4b684126690eff76b370b861bf",
+  "metin": "AsilPOS (kasa) Kasa AsilPOS (10 Kasım&#x27;dan beri). AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. AsilPOS Kasa AsilPOS (10 Kasım&#x27;dan beri). Son gün sonu 24 Kasım (Z 42), alındı 24.11.2026 23:30. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: 10 Kasım 2026 Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç Gelen günler (son 2; toplam 40) 24 Kasım Salı Sayılıyor Z 42 · 1.200 fiş · 12.345,50 ₺ · 34 satır · alındı 24.11.2026 23:30 9 Kasım Pazartesi Deneme Z 42 · 1.200 fiş · 12.345,50 ₺ · 34 satır · alındı 24.11.2026 23:30 Ürüne bağlanamayan POS adları: 14 Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 12 ad daha (en çok satılan 10 ad gösteriliyor) İkramda ürüne bağlanamayan POS adları: 2 Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla"
+ },
+ "Ayarlar, bağlanmayan adlar, geçiş yok": {
+  "ozet": "d72feca8fa3cb6b7fddad123bd2a6a8715eab94e9b7e9e6f7fcbf72f24109677",
+  "metin": "AsilPOS (kasa) Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır Ürüne bağlanamayan POS adları: 2 Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla İkramda ürüne bağlanamayan POS adları: 1.200 Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 1.198 ad daha (en çok ikram edilen 10 ad gösteriliyor)"
+ },
+ "Ayarlar, sınırlı yönetici, bağlanmayan adlar": {
+  "ozet": "66762f33f75d292ff534dd2a966f6a9b4af625e47e2cb4838a2d3c7d415ce14e",
+  "metin": "AsilPOS (kasa) Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır Ürüne bağlanamayan POS adları: 14. Bağlamak bütün Türk lirası şubelerini etkiler; o şubelerin hepsini gören yönetici yapar."
+ },
+ "Ayarlar, Tümü, yabancı kasa da var": {
+  "ozet": "d4e2ea7cbd663094f6ae642e390854277d8bc43e502351752ff45153bf06c4ba",
+  "metin": "AsilPOS (kasa) South: Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. · Abroad: Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. · East: Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Uzaktan ve site anahtarı Anahtarları sına AsilPOS Uzaktan henüz sınanmadı laffogato.net henüz sınanmadı Henüz sınanmadı. Son 3 günde bağlantıyı soran kasa yok. South Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır Gelen günler 24 Kasım Salı Sayılıyor Z 42 · 1.200 fiş · 12.345,50 ₺ · 34 satır · alındı 24.11.2026 23:30 Ürüne bağlanamayan POS adları: 3 Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 1 ad daha (en çok satılan 10 ad gösteriliyor) Abroad Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır Gelen günler 24 Kasım Salı Sayılıyor Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30 Bu şubenin satırları ürüne bağlanmaz (Kenya kataloğu ayrı). East Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır Gelen günler 24 Kasım Salı Sayılıyor Z 42 · 1.200 fiş · 34 satır · alındı 24.11.2026 23:30 Bu şubenin satırları ürüne bağlanmaz (Kenya kataloğu ayrı)."
+ },
+ "anahtarlar uyumlu": {
+  "ozet": "3dfec722980fde11f6a700af8add714b799813b3ac6a18d049f573760fce7661",
+  "metin": "AsilPOS (kasa) Sitede önceki anahtar hâlâ tanımlı · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Uzaktan ve site anahtarı Anahtarları sına AsilPOS Uzaktan anahtarı kabul ediyor · önceki anahtarı da tanır laffogato.net anahtarı kabul ediyor · önceki anahtarı tanımıyor (eski sürüm) · önceki anahtar tanımlı Son sınama 24.11.2026 23:30. Kasalar: South güncel değerleri uyguladı. Bilgi: Sitede önceki anahtar hâlâ tanımlı Ne yapılmalı Gizle Bütün kasalar güncel değerleri uyguladı; eski anahtar LAFPOS_SYNC_SECRET_ONCEKI ile hâlâ geçerli. Silin: eski anahtarı bilen biri siteye kasa gibi bağlanabilir. Vercel › laffogato projesi › Settings › Environment Variables&#x27;ta LAFPOS_SYNC_SECRET_ONCEKI&#x27;yi silin. Aynı projede Deployments › son yayın › Redeploy ile yeniden yayınlayın. Sonra burada Ayarlar › AsilPOS › Anahtarları sına&#x27;ya basın; uyarı kalkar. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtarlar, uçlar reddediyor": {
+  "ozet": "e97193f607435db4929c7a9d1892312c84c8a9a338ebd8e10b729308c023ca47",
+  "metin": "AsilPOS (kasa) Uzaktan&#x27;daki anahtar eski · Sitede kasa anahtarı tanımlı değil · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Uzaktan ve site anahtarı Anahtarları sına AsilPOS Uzaktan anahtarı reddediyor · önceki anahtarı da tanır laffogato.net kasa anahtarı tanımlı değil Son sınama 24.11.2026 23:30. Kasalar: South ve North güncel değerleri uyguladı. Önemli: Uzaktan&#x27;daki anahtar eski Ne yapılmalı Gizle Kasa panelin anahtarını kullanıyor, Uzaktan onu reddediyor: kasanın özeti, platform siparişleri ve uzaktan yönetim durur. Panelin değeri: Vercel › Asil yönetim panelinin projesi › Settings › Environment Variables › ASILPOS_CLOUD_SECRET (Sensitive ise Vercel göstermez: anahtarı üretirken sakladığınız değer). Vercel › lafpos projesi › Settings › Environment Variables&#x27;ta LAFPOS_CLOUD_SECRET (ASILPOS_CLOUD_SECRET eklediyseniz onu) değişkeninin bugünkü değerini LAFPOS_CLOUD_SECRET_ONCEKI adıyla yeni bir değişkene yazın (önceki bir değişimden kalan ASILPOS_CLOUD_SECRET_ONCEKI varsa silin: iki ad birden olmasın); henüz yeni değere geçmemiş kasa çalışmaya devam eder. LAFPOS_CLOUD_SECRET (ASILPOS_CLOUD_SECRET eklediyseniz onu) değişkenine panelin değerini yazın. Aynı projede Deployments › son yayın › Redeploy ile yeniden yayınlayın. Sonra burada Ayarlar › AsilPOS › Anahtarları sına&#x27;ya basın; uyarı kalkar. Bütün kasalar güncel değerleri uygulayınca (bu kartta) LAFPOS_CLOUD_SECRET_ONCEKI&#x27;yi silin ve yeniden yayınlayın. Önemli: Sitede kasa anahtarı tanımlı değil Ne yapılmalı Gizle Kasa panelin anahtarını kullanıyor, site onu tanımıyor: online siparişler, masa çağrıları ve menü kasaya gelmez. Panelin değeri: Vercel › Asil yönetim panelinin projesi › Settings › Environment Variables › ASILPOS_SITE_SECRET (Sensitive ise Vercel göstermez: anahtarı üretirken sakladığınız değer). Vercel › laffogato projesi › Settings › Environment Variables&#x27;ta LAFPOS_SYNC_SECRET&#x27;ı bu değerle ekleyin (Production; en az 32 karakter, sitenin KARAOKE_SYNC_SECRET&#x27;ından farklı). Aynı projede Deployments › son yayın › Redeploy ile yeniden yayınlayın. Sonra burada Ayarlar › AsilPOS › Anahtarları sına&#x27;ya basın; uyarı kalkar. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtarlar, kasa bekliyor": {
+  "ozet": "7190158fc72aa4d0feb2536e3cd4e9362c56e9d2af228f4f9b59d2274dfb7a69",
+  "metin": "AsilPOS (kasa) Uzaktan yeni anahtarı kabul etmiyor · Site yeni anahtarı kabul etmiyor · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Uzaktan ve site anahtarı Anahtarları sına AsilPOS Uzaktan anahtarı reddediyor laffogato.net anahtarı reddediyor · önceki anahtarı da tanır Son sınama 24.11.2026 23:30. Kasalar: East, South ve North gün kapanınca uygulayacak. Dikkat: Uzaktan yeni anahtarı kabul etmiyor Ne yapılmalı Gizle Kasa yeni anahtara gün kapanınca geçecek; Uzaktan onu henüz kabul etmiyor. Gün kapanmadan düzeltin, yoksa kasanın özeti, platform siparişleri ve uzaktan yönetim durur. Uzaktan&#x27;daki değeri şimdi değiştirmeyin: Uzaktan&#x27;ın önceki anahtarı (LAFPOS_CLOUD_SECRET_ONCEKI) tanıdığı görülmedi; değiştirmek gün kapanmasını bekleyen kasayı hemen keser. Paneldeki değeri eskisine (Uzaktan&#x27;daki bugünkü değer; anahtarı üretirken sakladığınız) döndürün: Vercel › Asil yönetim panelinin projesi › Settings › Environment Variables › ASILPOS_CLOUD_SECRET. Panelin projesinde Deployments › son yayın › Redeploy ile yeniden yayınlayın, gün kapanmadan: kasa bekleyen yeni değeri 10 dakika içinde bırakır. Sonra burada Ayarlar › AsilPOS › Anahtarları sına&#x27;ya basın; uyarı kalkar. Yeni anahtara sonra Anahtar değişimi sırasıyla geçin (önce Uzaktan, sonra panel); bunun için bu kartta AsilPOS Uzaktan &quot;önceki anahtarı da tanır&quot; demeli. Dikkat: Site yeni anahtarı kabul etmiyor Ne yapılmalı Gizle Kasa yeni anahtara gün kapanınca geçecek; site onu henüz kabul etmiyor. Gün kapanmadan düzeltin, yoksa online siparişler, masa çağrıları ve menü kasaya gelmez. Panelin değeri: Vercel › Asil yönetim panelinin projesi › Settings › Environment Variables › ASILPOS_SITE_SECRET (Sensitive ise Vercel göstermez: anahtarı üretirken sakladığınız değer). Vercel › laffogato projesi › Settings › Environment Variables&#x27;ta LAFPOS_SYNC_SECRET değişkeninin bugünkü değerini LAFPOS_SYNC_SECRET_ONCEKI adıyla yeni bir değişkene yazın; henüz yeni değere geçmemiş kasa çalışmaya devam eder. LAFPOS_SYNC_SECRET değişkenine panelin değerini yazın. Aynı projede Deployments › son yayın › Redeploy ile yeniden yayınlayın. Sonra burada Ayarlar › AsilPOS › Anahtarları sına&#x27;ya basın; uyarı kalkar. Bütün kasalar güncel değerleri uygulayınca (bu kartta) LAFPOS_SYNC_SECRET_ONCEKI&#x27;yi silin ve yeniden yayınlayın. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ },
+ "anahtarlar, panelinki eski": {
+  "ozet": "f3c7956c1e2696908a4ae42008315dd99dfadc4c3acf82d6e946b803472ed9de",
+  "metin": "AsilPOS (kasa) Panelin Uzaktan anahtarı eski · Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. AsilPOS (kasa) Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Uzaktan ve site anahtarı Anahtarları sına AsilPOS Uzaktan panelin anahtarını yalnız önceki değer olarak kabul ediyor laffogato.net sınanamadı (ulaşılamadı) Son sınama 24.11.2026 23:30. Kasalar: South güncel değerleri uyguladı; North gün kapanınca uygulayacak. Dikkat: Panelin Uzaktan anahtarı eski Ne yapılmalı Gizle Uzaktan yeni anahtara geçmiş, panel kasalara hâlâ eskisini dağıtıyor: Uzaktan onu yalnız önceki değer (LAFPOS_CLOUD_SECRET_ONCEKI) olarak kabul ediyor. Önce paneli güncelleyin; LAFPOS_CLOUD_SECRET_ONCEKI silinirse kasanın özeti, platform siparişleri ve uzaktan yönetim durur. Uzaktan&#x27;daki yeni değeri (LAFPOS_CLOUD_SECRET ya da ASILPOS_CLOUD_SECRET; anahtarı üretirken sakladığınız) panele yazın: Vercel › Asil yönetim panelinin projesi › Settings › Environment Variables › ASILPOS_CLOUD_SECRET. Aynı projede Deployments › son yayın › Redeploy ile yeniden yayınlayın. Kasalar yeni değeri 10 dakika içinde alır, gün kapanınca uygular. O zamana dek Uzaktan&#x27;daki LAFPOS_CLOUD_SECRET_ONCEKI&#x27;yi silmeyin: kasa bugün onunla bağlanıyor. Sonra burada Ayarlar › AsilPOS › Anahtarları sına&#x27;ya basın; uyarı kalkar. Bağlı Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli. Anahtar panelde saklı (şifreli). Şube ayarları › AsilPOS bağlantısı AsilPOS&#x27;a geçiş günü: yok (gelen günler deneme) Geçiş gününü değiştirmek: Bu iş Yönetim konsolunda yapılır"
+ }
+}
