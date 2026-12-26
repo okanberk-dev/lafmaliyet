@@ -5,9 +5,9 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { bildirimKaniti, denemeUyarisiOf, kasaDenemede, type DenemeNotu, type DenemeUyarisi } from "@/lib/perakende/deneme-uyarisi";
 import { kasaDevirli } from "@/lib/perakende/stok-kasa";
 import { readKasaKaydi } from "@/server/asilpos/kasa-durumu";
-import { getDb, schema as s, type DB } from "@/server/db";
+import { getDb, schema as s } from "@/server/db";
 
-import { denemeBelgeleriKasada, denemeBelgesiKasada, kasaStokDestegi } from "./stok-belgesi";
+import { denemeBelgeleriKasada, denemeBelgesiKasada, kasaStokDestegi, type Exec } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 
 /**
@@ -20,7 +20,7 @@ import { stokSubesi } from "./stok-kasa";
  * Aynı şubede iki kasa sunucusu olabilir ve stok kimliği kasa kaydındakinden farklı olabilir: hangi bildirimin sayılacağı
  * `bildirimKaniti`'nde. Özetin kip başına tek satırını öteki kasa da yazar; belgeler bu yüzden ayrıca kanıttır. Seviye yalnız kasa denemedeyken okunur
  */
-export async function denemeUyarisiOku(sube: Parameters<typeof stokSubesi>[0] & { id: string }, db: DB = getDb()): Promise<DenemeUyarisi | null> {
+export async function denemeUyarisiOku(sube: Parameters<typeof stokSubesi>[0] & { id: string }, db: Exec = getDb()): Promise<DenemeUyarisi | null> {
   if (!stokSubesi(sube)) return null;
   const o = s.magazaStokOzetleri;
   const b = s.magazaStokBelgeleri;
@@ -43,20 +43,20 @@ export async function denemeUyarisiOku(sube: Parameters<typeof stokSubesi>[0] & 
  * denmez. Kasa denemedeyse uyarının kendisi. Gerçek kullanımdaysa kasanın kendi seviyesi belirler, panelin duyurusu değil: devri
  * bilen kasada `yolda` (bildirimi gelince belge gerçek stok olur), eskisinde null
  */
-export async function denemeNotuOku(sube: Parameters<typeof denemeUyarisiOku>[0], belgeId: number, db: DB = getDb()): Promise<DenemeNotu | null> {
+export async function denemeNotuOku(sube: Parameters<typeof denemeUyarisiOku>[0], belgeId: number, db: Exec = getDb()): Promise<DenemeNotu | null> {
   if (!stokSubesi(sube) || !(await denemeBelgesiKasada(db, sube.id, eq(s.magazaStokBelgeleri.id, belgeId)))) return null;
   return kasadakininNotu(sube, db);
 }
 
 /** Malı bugünkü kasada duran deneme belgesinin notu */
-const kasadakininNotu = async (sube: Parameters<typeof denemeUyarisiOku>[0], db: DB): Promise<DenemeNotu | null> =>
+const kasadakininNotu = async (sube: Parameters<typeof denemeUyarisiOku>[0], db: Exec): Promise<DenemeNotu | null> =>
   (await denemeUyarisiOku(sube, db)) ?? (kasaDevirli((await kasaStokDestegi(sube.id, db)).seviye) ? "yolda" : null);
 
 /**
  * Denemede uygulanmış belgelerden (`belgeler`) gerçek stoğa girmeyenler: `denemeNotuOku`'nun null dedikleri. Deneme sürerken ve devir
  * bildirimi yoldayken belge bunlardan değildir. Aday yoksa sorgu yok; sorgu sayısı belge sayısıyla artmaz
  */
-export async function denemedeKalanlar(subeId: string, belgeler: readonly number[], db: DB = getDb()): Promise<Set<number>> {
+export async function denemedeKalanlar(subeId: string, belgeler: readonly number[], db: Exec = getDb()): Promise<Set<number>> {
   if (!belgeler.length) return new Set();
   const b = s.branches;
   const [sube] = await db.select({ id: b.id, kind: b.kind, active: b.active, businessType: b.businessType, features: b.features }).from(b).where(eq(b.id, subeId));

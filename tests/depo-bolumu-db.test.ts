@@ -38,6 +38,7 @@ import {
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK } from "../src/lib/perakende/ic-depo";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.DEPO_BOLUMU_TEST_DATABASE_URL;
 const DB_NAME = `lm_depo_bolumu_${process.pid}`;
@@ -249,7 +250,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     );
   };
   const onaylaUygula = async (id: number, sayilmayanlar: "degistirme" | "sifirla" = "degistirme", ek?: Parameters<typeof uygula>[1]) => {
-    await b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar }, db);
+    await b.sayimiOnayla(kisi.mudur, id, await bakilmisOnay(b, kisi.mudur, id, sayilmayanlar, db), db);
     return uygula(id, ek);
   };
 
@@ -481,7 +482,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     await okut(kisi.personel, mk, urun.bej, 2);
     await tamamlaUygula(mk);
     await sayimiGonder(kategori);
-    await b.sayimiOnayla(kisi.mudur, kategori, { sayilmayanlar: "sifirla" }, db);
+    await b.sayimiOnayla(kisi.mudur, kategori, await bakilmisOnay(b, kisi.mudur, kategori, "sifirla", db), db);
     kasada.set(`${depo.arka}:${urun.bej}`, 5);
     const bildirim = await uygula(kategori);
     assert.ok(bildirim.uygulanan.length >= 1);

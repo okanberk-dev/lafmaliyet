@@ -350,7 +350,7 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   personelin yanıtına hiç gitmez (sunucuda süzülür). Sürekli stok açık değilse "Ay sonu sayımını Stok sayımı'ndan girin".
 - **Kritik stok kartı (Genel bakış, Bugün):** sürekli stoğu açık şubenin satırları defterden ("Azaldı · 1,5 KG · asgari 2 KG";
   personelde yalnız "Azaldı" / "Bitti"), kart Eldeki stok'a bağlanır; öbür şubeler eskisi gibi Tahmini stok'tan.
-- **Zil ve sabah e-postası (0.167.0):** sürekli stoğu açık şubenin biten ve azalan malzemeleri zilin **Uyarılar** başlığında ve
+- **Zil ve sabah e-postası (0.166.0):** sürekli stoğu açık şubenin biten ve azalan malzemeleri zilin **Uyarılar** başlığında ve
   sabah e-postasının **Azalan ürünler** kutusunda şube başına **bir** satırdır ("2 malzeme azaldı ya da bitti · Tuzla"): en çok üç
   ad, son gün sonunun günü, Eldeki stok'a bağlantı. Liste Eldeki stok'unkinin aynısıdır (`loadLedgerView().alerts`), miktar ve
   tutar yazılmaz. Zil yalnız yöneticide ve seçili kapsamında; e-posta adresin şubesine göre. Açık defteri olmayan şubede defter okunmaz.
@@ -366,7 +366,7 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   onu hemen düşürür (`azHaberiEskit`); gün sonu, zayi, reçete, sayım ve kendiliğinden gelen fatura zilde en çok 10 dakika geç görünür.
   Süresi dolunca aynı anda açılan zillerden kaydı önce yazanınki söylenir, ötekiler defteri ikinci kez yürümez. Giden sabah e-postası
   defteri hep baştan okur, önizlemesi kayda yazmaz.
-- **Kaç gün yeter (0.167.0):** Eldeki stok'un yönetici tablosunda Eldeki sütununun ikinci satırı, telefonda kartın satırı: eldeki
+- **Kaç gün yeter (0.166.0):** Eldeki stok'un yönetici tablosunda Eldeki sütununun ikinci satırı, telefonda kartın satırı: eldeki
   miktar ÷ Tahmini stok'un ortalama günlük kullanımı (`yeterGun`; son 14 gün, en az 3 gün satış). Ayrı sütun değildir: onuncu sütun
   1280 px'te değeri ekranın dışına iterdi. Kullanım bilinmiyorsa, kalem yeniden sayılmalıysa ya da defter durdurulduysa yazılmaz.
   Personele gitmez.

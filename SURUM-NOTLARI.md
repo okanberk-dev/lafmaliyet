@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.167.0 (26 Aralık 2026)
+## 0.166.0 (26 Aralık 2026)
 
 - Azalan ürünler artık kendiliğinden haber verilir, stok sayfasını açmanız gerekmez. Mağazada kasanın son stok özetinde az kalan ürünler Bugün ekranında, bildirimlerde ve sabah e-postasında mağaza başına tek satırdır; rakamın hangi saate ait olduğu da yazar.
 - Sürekli stoğu açık kafede azalan ve biten malzemeler de bildirimlerde ve sabah e-postasında, şube başına tek satır.
@@ -13,6 +13,18 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Eldeki stok'ta miktarın altında kaç gün yeteceği yazar: eldeki miktar, son iki haftanın ortalama günlük kullanımına bölünür.
 - Tamamlanmayı bekleyen depo transferi bildirimlerde görünür.
 - Personel bu haberleri ve rakamları görmez.
+
+## 0.165.0 (26 Aralık 2026)
+
+- Mağazada sayım onaylanırken bakılması gerekenler tek yerde yazar: "Onaylamadan önce bakın". Yalnız o sayımda olanlar çıkar; hiçbiri yoksa onay eskisi gibidir.
+- Daha önce sayılmış ya da belgeyle gelmiş bir ürünün stoğu azalacaksa kaç ürün ve adet olduğu, satırında da önceki sayısı ve o belgenin bağlantısı görünür. Malın kalanı başka raftaysa saymaya devam edip okutursunuz.
+- Stoğa girmeyecek bilinmeyen barkodlar, kasada henüz olmayan ya da kasanın farkını göndermediği ürünler ve telefonda gönderilmemiş kalmış olabilecek okutmalar da ne yapılacağıyla yazar.
+- "Sıfırla" seçilince kaç ürünün ve adedin silineceği, bunların hangi sayımlarda sayıldığı yazar.
+- Bunlar için onaylamadan önce kutu işaretlenir; hiçbir kutu işaretli gelmez, sayım değişirse yeniden sorulur. Önceki sayının yerine geçecek ürünler ve kasayı bekleyen başka belgeler yalnız bilgi olarak yazar.
+- Telefonla sayılan her sayımın onay kartında, telefon çevrimdışıyken okutulanların internete bağlanana kadar görünmeyeceği yazar.
+- Sayımı bitirme penceresi, yolda olan son okutmayı bekler: okutmanın hemen ardından açılınca "Henüz okutma yok" yazmaz.
+- Onaylama yetkisi olan kişi sayımı bitirirken de stoğu azalacak ürünleri görür. Yalnız sayan kişi bunların hiçbirini görmez.
+- Onayın sonucu ve kasaya giden bilgi aynıdır. Kafelerde hiçbir şey değişmez.
 
 ## 0.164.0 (26 Aralık 2026)
 

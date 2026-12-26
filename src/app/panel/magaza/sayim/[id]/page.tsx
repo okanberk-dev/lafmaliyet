@@ -182,11 +182,11 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
         {unutulan && sonra.durum !== "incelemede" ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} burada /> : null}
         {y && liste && sonra.durum === "incelemede" ? (
-          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true && denemeUyari !== "kalir"} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} bilgi={unutulan ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} /> : null} />
+          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true && denemeUyari !== "kalir"} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} {...(liste.noktalar ? { noktalar: liste.noktalar } : {})} {...(liste.telefonlaSayildi ? { telefonlaSayildi: true } : {})} yerel={k.yerel} bilgi={unutulan ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} /> : null} />
         ) : null}
         <YazilmayanOkutmalar cihazlar={yazilmayan} tur="sayim" durum={sonra.durum} dil={k.dil} yerel={k.yerel} />
         {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
-        {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} notlar={notlar} /> : null}
+        {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} notlar={notlar} yerel={k.yerel} /> : null}
       </div>
     </DilKoku>
   );

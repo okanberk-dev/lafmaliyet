@@ -39,6 +39,7 @@ import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { kasaGonderimi } from "../src/lib/perakende/stok-kasa";
 import { KOR_SAYIM_YASAK_ANAHTARLAR } from "../src/lib/perakende/sayim-ucu";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.MAGAZA_SAYIM_ONAY_TEST_DATABASE_URL;
 const DB_NAME = `lm_magaza_sayim_onay_${process.pid}`;
@@ -432,7 +433,8 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     await oturum(kisi.personel);
     await assert.rejects(b.sayimiOnayla(kisi.personel, sayim, { sayilmayanlar: "sifirla", surum }, db), /yalnız yönetici ve müdür/);
     // İki yetkili aynı anda: biri onaylar, öbürü "Belge değişti" ya da "zaten onaylandı"
-    const [r1, r2] = await Promise.allSettled([b.sayimiOnayla(kisi.mudur, sayim, { sayilmayanlar: "sifirla", surum }, db), b.sayimiOnayla(kisi.ana, sayim, { sayilmayanlar: "sifirla", surum }, db)]);
+    const girdi = await bakilmisOnay(b, kisi.mudur, sayim, "sifirla", db);
+    const [r1, r2] = await Promise.allSettled([b.sayimiOnayla(kisi.mudur, sayim, girdi, db), b.sayimiOnayla(kisi.ana, sayim, girdi, db)]);
     const tamam = [r1, r2].filter((x) => x.status === "fulfilled");
     const red = [r1, r2].filter((x): x is PromiseRejectedResult => x.status === "rejected");
     assert.equal(tamam.length, 1, "tek onay");
@@ -487,7 +489,7 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     await b.kasaSonucuYaz("nairobi", { belge: id, surum: bit2.data.surum, kasa: KASA, egitim: true, satirlar: [[urun.bej, 2, -1, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
     const ys = await b.sayimSonrasi(kisi.mudur, id, "nairobi", db);
     assert.equal(ys.yetkili?.egitim, true, "eğitim kipi yetkiliye");
-    const on = await eylem.stokSayiminiOnayla(id, { sayilmayanlar: "degistirme", surum: bit2.data.surum });
+    const on = await eylem.stokSayiminiOnayla(id, { ...(await bakilmisOnay(b, kisi.mudur, id, "degistirme", db)), surum: bit2.data.surum });
     assert.ok(on.ok, !on.ok ? on.error : "");
     assert.equal(hataKodu(await eylem.stokBelgesiniGeriCek(id, "", on.data.surum)), "neden_kisa");
     await oturum(kisi.mombasaMuduru);
@@ -625,7 +627,7 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
       return surum;
     };
     const uygula = (id: number, surum: number, egitim: boolean) => b.kasaUygulandiYaz(sube, { belge: id, surum, kasa: KASA, egitim, an: new Date(), uygulanan: [[urunId, 2]], uygulanmayan: [] }, db);
-    const onayla = (id: number, surum: number) => b.sayimiOnayla(mudur, id, { sayilmayanlar: "degistirme", surum }, db);
+    const onayla = async (id: number, surum: number) => b.sayimiOnayla(mudur, id, { ...(await bakilmisOnay(b, mudur, id, "degistirme", db)), surum }, db);
 
     // Kasa deneme kipinde: bu sayım açılışı kapatmaz (uyarı yok), açılış sayımına da çevrilmez
     const deneme = await b.belgeAc(mudur, sube, { tur: "sayim", kapsam: "tam" }, db);
@@ -665,7 +667,7 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     const kayit = await db.select().from(s.activityLog).where(and(eq(s.activityLog.branchId, sube), eq(s.activityLog.action, "Açılış sayımı düz sayıma döndü")));
     assert.deepEqual(kayit.map((x) => x.detail), [`Sayım #${iki.id}: mağazada uygulanmış sayım var, onay bekliyor`]);
     assert.equal(hataKodu(await eylem.stokSayiminiOnayla(iki.id, { sayilmayanlar: "degistirme", surum: is })), "belge_degisti");
-    const io = await eylem.stokSayiminiOnayla(iki.id, { sayilmayanlar: "degistirme", surum: donen.surum });
+    const io = await eylem.stokSayiminiOnayla(iki.id, { ...(await bakilmisOnay(b, mudur, iki.id, "degistirme", db)), surum: donen.surum });
     assert.ok(io.ok, !io.ok ? io.error : "");
     const [giden] = (await kasa.belgeListesi(sube, KASA, null, db)).belgeler;
     assert.deepEqual([giden.id, giden.acilis ?? false], [iki.id, false]);

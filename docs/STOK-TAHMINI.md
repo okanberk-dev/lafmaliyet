@@ -170,7 +170,7 @@ tahmini stok olduğundan az görünür, sayım düzeltir.
   Tutarlılık'ta görünür.
 - Tuzla'nın stok defteriyle (sürekli stok, [STOK-DEFTERI.md](STOK-DEFTERI.md)) ilişkisi ayrı iş: tahmin hâlâ ay sonu sayımından
   başlar. Defterin ekranı (Eldeki stok) buradan yalnız günlük kullanımı alır: "Kaç gün yeter" satırı eldeki miktarı ona böler
-  (0.167.0; `yeterGun`, iki ekranda aynı hesap).
+  (0.166.0; `yeterGun`, iki ekranda aynı hesap).
 - Tuzla'nın online siparişi: site `branch=tuzla` demezse (eski site) bütün siparişleri Tuzla'nın sayar (siteBranchMatches); site güncelse sorun yok.
 
 ## 8. Kod

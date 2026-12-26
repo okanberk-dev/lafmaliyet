@@ -11,7 +11,7 @@ import type { BelgeTuru } from "./stok-belgesi";
 import type { KasaStokDurumu } from "./stok-kasa";
 import type { YazilmayanYolMetni } from "./yazilmayan-okutma";
 import { fiyatMetni } from "./urun-metin";
-import { magazaIngilizcesi } from "./hata-metin";
+import { magazaHata, magazaIngilizcesi } from "./hata-metin";
 import { katalog } from "../dil/katalog";
 
 type Sayi = (n: number) => string;
@@ -44,7 +44,7 @@ export interface OnayMetinleri {
   halaNeden: Record<GeridekiNeden, string>;
   geriKalanNotu: string;
   yerelBekleyen: Sayi;
-  /** Bitir, Tamamla ve Onayla pencerelerinde katalogda olmayan kodlar: ilk birkaçı ve kalanın sayısı */
+  /** Bitir ve Tamamla pencerelerinde katalogda olmayan kodlar: ilk birkaçı ve kalanın sayısı */
   bilinmeyenKodlar: (kodlar: string, kalan: number) => string;
   yukleniyor: string;
   vazgec: string;
@@ -133,8 +133,6 @@ export interface OnayMetinleri {
   degisecek: Sayi;
   sifirlanacak: Sayi;
   sayilmayanDegismez: Sayi;
-  /** Sayılanların bir kısmının kasada karşılığı yok (hepsi yoksa onay kapalı: `magazaHata.belge.onay.hicbiriKasadaYok`) */
-  kasadaYokSatiri: Sayi;
   /** Kasaya giden belgenin durum kartında ne kadar süreceği (sayım, mal kabul, çıkış, transfer) */
   kasaSuresi: { olagan: string; gecikti: string };
   eksikFazla: (eksik: number, fazla: number) => string;
@@ -279,7 +277,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     sayimBitti: "Sayım bitti: okutma kapandı",
     farkBaslik: "Fark listesi",
     farkHazirDegil: "Fark kasada hesaplanınca burada görünür.",
-    suzgec: { hepsi: "Hepsi", fark: "Fark olan", sayilmayan: "Sayılmayan", iki_kez: "İki kez sayılmış olabilir", bilinmeyen: "Bilinmeyen barkod", kasada_yok: "Kasada yok", uygulanmadi: "Uygulanmayan" },
+    suzgec: { hepsi: "Hepsi", fark: "Fark olan", azalan: "Stok azalıyor", artan: "Önce sayılmış, artıyor", hesapsiz: "Kasa hesaplamadı", sayilmayan: "Sayılmayan", iki_kez: "İki kez sayılmış olabilir", bilinmeyen: "Bilinmeyen barkod", kasada_yok: "Kasada yok", uygulanmadi: "Uygulanmayan" },
     suzgecAciklama: {
       sayilmayan: "Kapsamda olup bu sayımda okutulmayan ürünler: onayda Değiştirme ya da Sıfırla seçilir.",
       iki_kez: "Aynı bölümde aynı ürün iki ayrı cihazdan okutulmuş: iki kişi aynı rafı saymış olabilir.",
@@ -316,7 +314,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     karar: "Sayılmayan ürünler",
     kararAciklama: (n) => `Kasa ${tr(n)} ürünün sayılmadığını bildirdi. Ne olsun? Seçmeden onaylanmaz.`,
     degistirme: "Değiştirme",
-    degistirmeAciklama: "Bu sayımda okutulmayan ürünlerin stoğu olduğu gibi kalır",
+    degistirmeAciklama: "Bu sayımda okutulmayan ürünlerin stoğu olduğu gibi kalır. Mağazayı birkaç sayımda sayıyorsanız güvenli seçim budur.",
     sifirla: "Sıfırla",
     sifirlaAciklama: (n) => `Sayılmayanların stoğu sıfırlanır (${tr(n)} adet düşer): rafta yoklar.`,
     kararSecin: "Sayılmayan ürünler için seçim yapın",
@@ -327,7 +325,6 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     degisecek: (n) => `${tr(n)} ürünün stoğu değişecek`,
     sifirlanacak: (n) => `${tr(n)} sayılmayan ürün sıfırlanacak`,
     kasaSuresi: { olagan: "Kasa açıksa birkaç dakika sürer; en çok 10 dakika", gecikti: "Kasa bilgisayarı kapalı ya da çevrimdışı olabilir" },
-    kasadaYokSatiri: (n) => `${n.toLocaleString("tr-TR")} ürün kasada yok: adedi yazılmaz`,
     sayilmayanDegismez: (n) => `${tr(n)} sayılmayan ürün değişmeyecek`,
     eksikFazla: (e, f) => `${tr(e)} adet eksik, ${tr(f)} adet fazla`,
     deger: {
@@ -360,6 +357,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return "Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla";
         case "sifirla_olmaz":
           return "Sıfırla seçilemez: belge çok büyük; bölüm bölüm sayın ya da Değiştirme'yi seçin";
+        case "bakilmadi":
+          return magazaHata.tr.belge.onay.bakilmadi;
         case "zaten_bitti":
           return "Sayım zaten bitirildi ya da sürüyor: sayfayı yeniden yükleyin";
         case "zaten_onaylandi":
@@ -504,7 +503,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     sayimBitti: "The count is finished: scanning is closed",
     farkBaslik: "Differences",
     farkHazirDegil: "The difference appears here once the till has worked it out.",
-    suzgec: { hepsi: "All", fark: "With a difference", sayilmayan: "Not counted", iki_kez: "May be counted twice", bilinmeyen: "Unknown barcodes", kasada_yok: "Not at the till", uygulanmadi: "Not applied" },
+    suzgec: { hepsi: "All", fark: "With a difference", azalan: "Stock goes down", artan: "Counted before, goes up", hesapsiz: "No figure from the till", sayilmayan: "Not counted", iki_kez: "May be counted twice", bilinmeyen: "Unknown barcodes", kasada_yok: "Not at the till", uygulanmadi: "Not applied" },
     suzgecAciklama: {
       sayilmayan: "Products in scope that were not scanned in this count: choose Keep or Set to zero when approving.",
       iki_kez: "The same product was scanned in the same section from two devices: two people may have counted the same shelf.",
@@ -541,7 +540,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     karar: "Products not counted",
     kararAciklama: (n) => `The till reports ${cogul(n, "product", "products")} that ${n === 1 ? "wasn't" : "weren't"} counted. What should happen to ${n === 1 ? "it" : "them"}? You must choose before approving.`,
     degistirme: "Keep",
-    degistirmeAciklama: "Products not scanned in this count keep their stock",
+    degistirmeAciklama: "Products not scanned in this count keep their stock. The safe choice when you count the store in several counts.",
     sifirla: "Set to zero",
     sifirlaAciklama: (n) => `Stock is set to zero (${cogul(n, "unit", "units")} removed): nothing is on the shelf.`,
     kararSecin: "Choose what happens to the products that weren't counted",
@@ -552,7 +551,6 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     degisecek: (n) => `Stock will change for ${cogul(n, "product", "products")}`,
     sifirlanacak: (n) => `${cogul(n, "product", "products")} not counted will be set to zero`,
     kasaSuresi: { olagan: "Takes a few minutes while the till is on, 10 at most", gecikti: "The till may be off or offline" },
-    kasadaYokSatiri: (n) => `${cogul(n, "product is", "products are")} not at the till: ${n === 1 ? "its" : "their"} quantity will not be saved`,
     sayilmayanDegismez: (n) => `${cogul(n, "product", "products")} not counted will stay as ${n === 1 ? "it is" : "they are"}`,
     eksikFazla: (e, f) => `${cogul(e, "unit", "units")} short, ${cogul(f, "unit", "units")} over`,
     deger: {
@@ -585,6 +583,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return "Choose what happens to the products that weren't counted: Keep or Set to zero";
         case "sifirla_olmaz":
           return "Set to zero isn't possible: the count is too large. Count section by section or choose Keep";
+        case "bakilmadi":
+          return magazaHata.en.belge.onay.bakilmadi;
         case "zaten_bitti":
           return "The count was already finished or reopened: reload the page";
         case "zaten_onaylandi":
