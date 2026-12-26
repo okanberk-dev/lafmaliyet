@@ -15,6 +15,8 @@ export const azKalanHaberMetin = katalog("azalan ürün haberi", {
     /** Rakamın yaşı: deftere giren son gün sonu */
     defterYasi: (gun: string) => `Son gün sonu ${gun}`,
     defterYasiYok: "Dönemde henüz gün sonu yok",
+    /** Zil satırının köşesinde, günün yerinde */
+    gunSonuYok: "gün sonu yok",
     kutu: "Azalan ürünler",
     subelerde: (n: string) => `${n} şubede ürün azaldı`,
     stokOzetiAc: "Stok özeti'nde aç",
@@ -28,6 +30,7 @@ export const azKalanHaberMetin = katalog("azalan ürün haberi", {
     magazaYasi: (an) => `As of the till’s summary of ${an}`,
     defterYasi: (gun) => `Last end of day ${gun}`,
     defterYasiYok: "No end of day in this period yet",
+    gunSonuYok: "no day-end yet",
     kutu: "Running low",
     subelerde: (n) => `Stock is running low in ${n} ${bir(n) ? "branch" : "branches"}`,
     stokOzetiAc: "Open in Stock summary",

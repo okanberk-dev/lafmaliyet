@@ -83,8 +83,10 @@ export interface AzalmaIzi {
   bas: string | null;
   /** Son hareketin günü; o gün kapandıysa sonunda "~" (günün kendisinden büyük, ertesi günden küçük) */
   son: string;
-  /** Başlangıcın ve girişlerin kısa özü: giriş eklenince, değişince ya da iptal edilince değişir */
+  /** Başlangıcın ve bütün girişlerin kısa özü: giriş eklenince, değişince ya da iptal edilince değişir */
   giren: string;
+  /** Aynı öz, yalnız azaldığı güne kadarki girişlerle (`bas` dahil): sonraki giriş bu azalmadan önceki düzelme olamaz */
+  basaDek: string;
 }
 
 /** Kısa öz (FNV-1a; güvenlik için değil, değişikliği görmek için) */
@@ -109,7 +111,8 @@ export function azalmaIzi(moves: OnHandLine["moves"], threshold: number | null, 
     onceAz = az(qty);
   });
   const son = moves.at(-1)?.date ?? "";
-  return { bas, son: son && son < today ? `${son}~` : son, giren: kisaOz(moves.flatMap((m) => (m.qty > 0 ? [`${m.date} ${m.ref ?? m.kind} ${m.qty}`] : [])).join("|")) };
+  const girenler = (gun: string) => kisaOz(moves.flatMap((m) => (m.qty > 0 && m.date <= gun ? [`${m.date} ${m.ref ?? m.kind} ${m.qty}`] : [])).join("|"));
+  return { bas, son: son && son < today ? `${son}~` : son, giren: girenler(son), basaDek: girenler(bas ?? "") };
 }
 
 /** Kartın satır metni: yöneticiye "1,2 KG · asgari 2 KG"; personele yalnız durum (K9) */

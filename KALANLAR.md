@@ -90,7 +90,7 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**PR'da (25 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.163.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
+**PR'da (26 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.167.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
 mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube
 başına tek satır, aynı haber yinelenmez. Tamamlanmayı bekleyen depo transferi zilde. Eldeki stok'ta "Kaç gün yeter". Kafenin haberi zilde
 en çok 10 dakika saklanır (gün sonu o kadar geç görünebilir; mal girişi ve asgari seviye hemen). Açık kalan:
@@ -276,7 +276,7 @@ eşiği. Kafeler ve kasanın aldığı ürün listesi aynı. Sırada:
 
 1. **Eşiğin kasada okunması bitti** (kasa 0.103.0): panel eşiği 0.145.0'dan beri menü kaleminde gönderir (`azEsigi`), yalnız eşik
    değişince de menü işareti oynar. Kasanın Yönetim › Stok ekranı eşiği gelen ürünü onunla süzer; daha eski kasa kendi sınırıyla.
-2. Bugün ekranı, zil, sabah e-postası ve asistan mağazanın az kalan ürününü söyler: yukarıda, azalan ürün haberi (0.163.0).
+2. Bugün ekranı, zil, sabah e-postası ve asistan mağazanın az kalan ürününü söyler: yukarıda, azalan ürün haberi (0.167.0).
 3. "Tümü" görünümü mağazanın az kalanını göstermez (bugünkü gibi).
 
 **Sahibin 21 Aralık öğle sözleri (bağlayıcı):**

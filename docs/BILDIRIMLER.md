@@ -329,7 +329,7 @@ dolan belgeler tek satır ("2 personel belgesinin süresi doldu"), 30 gün için
 "Personel belgeleri" kutusu, her belge her aşamada bir kez (`belge:<id>:<bitiş>:30`, `belge:<id>:<bitiş>:bitti`).
 Yenilenen belge ve ayrılan kişinin belgesi hatırlatılmaz; seçili şubenin (şubeye bağlı alıcıda o şubenin) kişileri.
 
-**Azalan ürünler** (0.163.0): zilin **Uyarılar** başlığında ve sabah e-postasının "Azalan ürünler" kutusunda şube başına bir
+**Azalan ürünler** (0.167.0): zilin **Uyarılar** başlığında ve sabah e-postasının "Azalan ürünler" kutusunda şube başına bir
 satır. Mağazada kasanın son stok özetinde az kalan ürünler ("3 ürün az kaldı", özetin saatiyle; Stok özeti'ne götürür), sürekli
 stoğu açık kafede azalan ve biten malzemeler ("2 malzeme azaldı ya da bitti", son gün sonunun günüyle; Eldeki stok'a götürür). En
 çok üç ad yazılır, miktar ve tutar yazılmaz. Zilde mağazanınkini yönetici ve mağazanın müdürü, kafeninkini yalnız yönetici
@@ -739,7 +739,7 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
   değişmez): "Sayım onayınızı bekliyor · Nairobi" (kasa farkı
   hesapladı, sayım incelemede) ve "2 stok çıkışı tamamlanmayı bekliyor · Nairobi" (geri alınmamış en az bir okutması olan taslak
   çıkışlar; boş açılıp bırakılan ya da bütün okutmaları geri alınan sayılmaz); İç depolar'ı açık mağazada aynı koşulla "1 depo
-  transferi tamamlanmayı bekliyor" (0.163.0; telefon bildirimi yok). Tek belge varsa satır
+  transferi tamamlanmayı bekliyor" (0.167.0; telefon bildirimi yok). Tek belge varsa satır
   belgeyi, birden çoksa listeyi açar; bağlantı mağazayı da seçer. Metin şubenin dilinde (İngilizce mağazada İngilizce), Bugün'ün
   mağaza kartıyla aynı cümleler. Yalnız sayı: tutar, beklenen, fark ve adet yok. Satırın kimliği sayıdan ve en yeni belgenin
   sürümünden: yeni çıkışa ilk okutma gelince ya da sayım yeniden onaya düşünce satır yeniden okunmamış olur.

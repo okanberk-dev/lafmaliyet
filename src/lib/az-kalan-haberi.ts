@@ -20,6 +20,7 @@ import type { Dil } from "./dil";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { MAGAZA_AZ_KALAN_YOLU } from "./perakende/magaza-ekranlari";
 import { anMetni, saatDilimiOf } from "./perakende/urun-ekrani";
+import { dayMonthTR } from "./reminders";
 import { STOCK_LEDGER_PATH } from "./stok-defteri/turler";
 import type { AzalmaIzi } from "./stok-defteri/uyari";
 
@@ -34,7 +35,7 @@ export interface AzUrun {
   iz?: AzalmaIzi;
 }
 
-/** Bilinen az kalan: haber numarası ve (kafede) son görülen izi */
+/** Bilinen az kalan: haber numarası ve (kafede) görüldüğü andaki izi: son hareketin günü ve o güne kadarki bütün girişler */
 export interface BilinenAz {
   id: number;
   no: number;
@@ -74,10 +75,12 @@ export function haberDurumuOku(raw: unknown): AzHaberDurumu {
 
 /**
  * Bilinen malzeme son görüldüğünden beri dolup yeniden azaldı mı. Kafenin defteri geçmişi taşır: iki söyleyiş arasında (aynı
- * gün içinde de) olan buradan okunur. Süren azalma son görülenden sonra başlamış VE arada giriş kaydı değişmiş olmalı: online
- * satış ayın günlerine her gün yeniden bölündüğü için azalmanın başı tek başına oynayabilir
+ * gün içinde de) olan buradan okunur. Süren azalma son görülenden sonra başlamış VE başladığı güne kadar bilinmeyen bir giriş
+ * olmuş olmalı: azaldıktan sonraki günün girişi düzelme değildir, online satış ayın günlerine her gün yeniden bölündüğü için
+ * azalmanın başı da tek başına oynayabilir. Aynı günün hareketleri saatsizdir (giriş önce yürür): zayiyle azalıp görülen
+ * malzemeye aynı gün gelen yetmeyen giriş o gün bir kez daha haber olabilir
  */
-const yenidenAzaldi = (b: BilinenAz, iz: AzalmaIzi | undefined) => iz !== undefined && iz.bas !== null && iz.giren !== b.giren && iz.bas >= (b.son ?? "");
+const yenidenAzaldi = (b: BilinenAz, iz: AzalmaIzi | undefined) => iz !== undefined && iz.bas !== null && iz.basaDek !== b.giren && iz.bas >= (b.son ?? "");
 
 /** Şimdiki az kalanlarla kaydın sonraki hâli: katılan ve yeniden azalan yeni numarayı alır, çıkan düşer */
 export function haberIlerlet(d: AzHaberDurumu, simdi: readonly AzUrun[]): AzHaberDurumu {
@@ -96,9 +99,9 @@ export const haberNumaralari = (d: Pick<AzHaberDurumu, "azlar">): number[] => [.
 /** Kafenin saklanan haberi en çok bu kadar kullanılır; stoğu yazan eylemler hemen düşürür (`azHaberiEskit`) */
 export const HABER_TAZE_MS = 10 * 60_000;
 
+/** `now`dan az sonra yazılmış haber de tazedir: defteri aynı anda okumaya başlayanlardan biri önce yazmıştır */
 export function haberTaze(d: AzHaberDurumu, now: Date): boolean {
-  const yas = d.haber ? now.getTime() - Date.parse(d.haber.an) : NaN;
-  return yas >= 0 && yas < HABER_TAZE_MS;
+  return d.haber !== undefined && Math.abs(now.getTime() - Date.parse(d.haber.an)) < HABER_TAZE_MS;
 }
 
 // ---------------------------------------------------------------- Haber
@@ -138,6 +141,12 @@ export function haberYasi(h: Pick<AzKalanHaberi, "tur" | "yas" | "ulke">, dil: D
   return h.yas ? m.defterYasi(ortakBicim(dil).tarih(h.yas)) : m.defterYasiYok;
 }
 
+/** Rakamın yaşının kısası, zil satırının köşesinde: özetin anı ("14 Ara 21:05"), kafede son gün sonunun günü ("14 Aralık") */
+function haberYasiKisa(h: Pick<AzKalanHaberi, "tur" | "yas" | "ulke">, dil: Dil): string {
+  if (h.tur === "magaza") return h.yas ? anMetni(h.yas, dil === "en" ? "en-GB" : "tr-TR", saatDilimiOf(h.ulke)) : "";
+  return h.yas ? dayMonthTR(h.yas, dil) : azKalanHaberMetin(dil).gunSonuYok;
+}
+
 /** Adlar ve rakamın yaşı: "Örnek havlu, Örnek perde ve 2 ürün daha. Kasanın … özetine göre." */
 export function haberGovdesi(h: AzKalanHaberi, dil: Dil): string {
   const m = azKalanHaberMetin(dil);
@@ -164,7 +173,8 @@ export function haberZilSatiri(h: AzKalanHaberi, dil: Dil) {
     kind: "warning" as const,
     title: `${haberBasligi(h, dil)} · ${h.subeAdi}`,
     body: haberGovdesi(h, dil),
-    timeLabel: "",
+    // Gövde zilde iki satırda kesilir: uzun üç adda yaş yalnız burada okunur
+    timeLabel: haberYasiKisa(h, dil),
     unread: true,
     href: haberAdresi(h),
     group: "uyari" as const,
@@ -172,8 +182,11 @@ export function haberZilSatiri(h: AzKalanHaberi, dil: Dil) {
   };
 }
 
+/** Şubenin e-posta günlüğündeki anahtarlarının öneki; sondaki ":" kimliği aynı başlayan şubeyi ayırır */
+export const haberGunlukOneki = (h: Pick<AzKalanHaberi, "subeId">) => `azkalan:${h.subeId}:`;
+
 /** Sabah e-postasının günlük anahtarları (notification_log), numara başına bir: her numara şubesi için bir kez gider */
-export const haberGunlukAnahtarlari = (h: Pick<AzKalanHaberi, "subeId" | "nolar">) => h.nolar.map((no) => `azkalan:${h.subeId}:${no}`);
+export const haberGunlukAnahtarlari = (h: Pick<AzKalanHaberi, "subeId" | "nolar">) => h.nolar.map((no) => `${haberGunlukOneki(h)}${no}`);
 
 /**
  * Sabah e-postasının kutusu, şube başına bir satır; haber yoksa null (src/server/notify/digest-template.ts DigestBox). Bağlantı

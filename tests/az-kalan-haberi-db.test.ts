@@ -387,6 +387,54 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     await esikleriSil();
   });
 
+  test("zil, kafe: saklanan haber eskiyince yazma yarışını kaybeden zil defteri ikinci kez yürümez; giden e-posta yürür", async () => {
+    const { defterAzKalanBell } = await import("../src/server/bell/az-kalan");
+    const { loadAzKalanDigest } = await import("../src/server/notify/az-kalan-digest");
+    await oturum(kisi.ana, "tuzla");
+    await esikYaz("tuzla", malzeme.cekirdek, 6000);
+    const an = Date.now();
+    await defterAzKalanBell("tr", db, new Date(an));
+    /** İlk yazmasından hemen önce `rakip` çalışan veritabanı */
+    const yarisan = (rakip: () => Promise<unknown>) => {
+      let bitti = false;
+      return new Proxy(db, {
+        get(hedef, ad) {
+          const deger = Reflect.get(hedef, ad) as unknown;
+          if (ad !== "update" || bitti) return typeof deger === "function" ? deger.bind(hedef) : deger;
+          return (tablo: typeof s.integrationState) => ({
+            set: (v: Partial<typeof s.integrationState.$inferInsert>) => ({
+              where: (kosul: ReturnType<typeof sql>) => ({
+                returning: async () => {
+                  bitti = true;
+                  await rakip();
+                  return db.update(tablo).set(v).where(kosul).returning({ key: tablo.key });
+                },
+              }),
+            }),
+          });
+        },
+      }) as DB;
+    };
+    // Rakip bu zilden 50 ms sonra başladı ve önce yazdı. Araya doğrudan yazılan eşik, defterin yeniden okunup okunmadığını gösterir
+    const rakip = async () => {
+      await defterAzKalanBell("tr", db, new Date(an + 11 * 60_000 + 50));
+      await esikKaydi("tuzla", malzeme.sut, 6000);
+    };
+    const [r] = await defterAzKalanBell("tr", yarisan(rakip), new Date(an + 11 * 60_000));
+    assert.match(r.title, /^1 malzeme/, "rakibin yazdığı haber söylenir");
+    // Stok yazıldıysa saklanan haber yoktur: yeniden okunur
+    const [y] = await defterAzKalanBell("tr", yarisan(() => haberiDusur("tuzla")), new Date(an + 22 * 60_000));
+    assert.match(y.title, /^2 malzeme/);
+    // Giden e-posta saklananı kullanmaz
+    await db.delete(s.stockThresholds).where(eq(s.stockThresholds.ingredientId, malzeme.sut));
+    const e = await loadAzKalanDigest({ scope: "tuzla", preview: false }, yarisan(async () => {
+      await defterAzKalanBell("tr", db, new Date(an + 33 * 60_000));
+      await esikKaydi("tuzla", malzeme.sut, 6000);
+    }), new Date(an + 33 * 60_000));
+    assert.match(e!.box.lines[0].strong!, /2 malzeme/);
+    await esikleriSil();
+  });
+
   /** Sabah e-postasının kutusu (yalnız bu kaynak); `gonder`: gönderilmiş gibi günlüğe yazar */
   const kutu = async (o: { scope?: string; dil?: "tr" | "en"; gonder?: boolean; now?: Date } = {}) => {
     const { loadAzKalanDigest } = await import("../src/server/notify/az-kalan-digest");
@@ -450,10 +498,16 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     assert.equal(await haber(11), 1, "dolup yeniden azaldı");
     await hareket(11, -100);
     assert.equal(await haber(12), 0, "azalma sürüyor");
-    // Eşiğin üstüne çıkarmayan giriş düzelme değildir
+    // Eşiğin üstüne çıkarmayan giriş düzelme değildir; gün kapanmadan görülmüş azalmada da
     await hareket(12, 300);
     await hareket(12, -200);
     assert.equal(await haber(13), 0);
+    await hareket(13, 4000);
+    await hareket(13, -3700);
+    const gece = new Date(Date.UTC(2026, 11, 13, 18));
+    assert.equal((await kutu({ scope: "tuzla", gonder: true, now: gece }))?.box.lines.length, 1, "13'ünde dolup azaldı, o gece görüldü");
+    await hareket(14, 100);
+    assert.equal(await haber(15), 0, "ertesi gün yetmeyen giriş");
     await db.delete(s.stockEntries);
     await esikleriSil();
   });

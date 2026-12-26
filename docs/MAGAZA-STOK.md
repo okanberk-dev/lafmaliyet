@@ -1294,13 +1294,14 @@ eşiğini kullanır; arşivdeki ürün bugünkü gibi listede kalır.
 
 ### Az kalan haberi
 
-Az kalan ürün Stok özeti açılmadan da söylenir (0.163.0): yönetici ve müdürde Bugün'ün mağaza kartında ve zilin **Uyarılar**
+Az kalan ürün Stok özeti açılmadan da söylenir (0.167.0): yönetici ve müdürde Bugün'ün mağaza kartında ve zilin **Uyarılar**
 başlığında, firmaya ya da mağazaya bağlı adreste sabah e-postasının **Azalan ürünler** kutusunda, asistanın stok yanıtında.
 Mağaza başına **bir** satır ("3 ürün az kaldı · Nairobi"), ürün başına satır yok; bağlantı Stok özetinin az kalan süzgecidir.
 
 - **Sayı ekranınkidir:** kasanın son **gerçek** özetinden, aynı hesap ve aynı süzgeçle (`stokOzetiHesapla`, `stokOzetiSuz`;
   `src/server/perakende/az-kalan-haberi.ts`). Eşiği 0 olan, tükenen (miktarı 0) ve eksiye düşen ürün sayılmaz; deneme özeti haber olmaz.
-- **Rakamın yaşı** her yerde yazılır: "Kasanın 14 Ara 21:05 özetine göre" (mağazanın saatiyle). Zilde ve e-postada en çok üç ürün
+- **Rakamın yaşı** her yerde yazılır: "Kasanın 14 Ara 21:05 özetine göre" (mağazanın saatiyle). Zilin gövdesi iki satırda
+  kesildiği için yaş satırın köşesinde de durur ("14 Ara 21:05"; kafede son gün sonunun günü). Zilde ve e-postada en çok üç ürün
   adı vardır, miktar ve para yoktur; miktarı yalnız asistan söyler (yönetici ve müdüre, özetin anıyla).
 - **Aynı haber yinelenmez.** Az kalanlara katılan ürün bir **haber numarası** alır (birlikte katılanlar aynı numarayı) ve az kaldığı
   sürece onu taşır; düzelince numarası düşer, yeniden azalınca yenisini alır, düşen numara bir daha verilmez
@@ -1310,7 +1311,8 @@ Mağaza başına **bir** satır ("3 ürün az kaldı · Nairobi"), ürün başı
 - **Kayıt** mağaza başına `integration_state`'te durur (`az_kalan:<şube>`: ürün kimlikleri ve numaraları; göç yok). Kasanın özeti
   yazılırken aynı işlemde ilerler, haberi söyleyen zil ve giden e-posta da ilerletir (eşik iki özet arasında değişmiş olabilir);
   e-postanın önizlemesi yazmaz. Aynı anda söyleyenler karşılaştırıp yazar, aynı numarayı söyler (`src/server/az-kalan-durumu.ts`).
-  Şube kalıcı silinince kayıt da silinir.
+  Şube kalıcı silinince kayıt da, e-posta günlüğündeki gitmiş numaraları da silinir: aynı kimlikle açılan şubenin numaraları 1'den
+  başlar, ilk haberleri gider.
 - **Okuma** kasanın özetinin tek satırıdır; katalogdan yalnız kendi eşiği olan ürünler ve en çok üç ad okunur. Bugün'ün kartı yalnız
   sayıyı okur (`magazaAzSayisi`).
 - **Kör sayım:** personel ne sayıyı ne satırı görür, onun için özete sorgu gitmez. Stoğu kapalı mağazada, kafede ve kapsamda

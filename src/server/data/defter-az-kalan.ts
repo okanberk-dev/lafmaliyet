@@ -21,6 +21,7 @@ import { loadLedgerView } from "./stok-defteri";
  *
  * Defteri yürümek pahalıdır (dönemin bütün hareketleri); söylenen haber kayıtta saklanır ve en çok 10 dakika oradan okunur
  * (`haberTaze`). Stoğu yazan eylemler onu hemen düşürür (`azHaberiEskit`); gün sonu, reçete ve sayım en çok 10 dakika geç görünür.
+ * Aynı anda okuyan zillerden yazmayı kaybeden defteri ikinci kez yürümez, yazılanı söyler.
  */
 
 export interface DefterHaberSecenegi {
@@ -59,7 +60,7 @@ export async function defterAzKalanlari(subeler: readonly BranchRow[], db: DB = 
   const okunan = await Promise.all(
     (await acikDefterler(db, ekranAcikSubeler(STOCK_LEDGER_PATH, subeler))).map(async ({ sube, ham }) => {
       const kayit = haberDurumuOku(ham);
-      return { sube, d: !bastan && haberTaze(kayit, now) ? kayit : await azHaberiIlerlet(db, sube.id, ham, (d) => deftereBak(d, sube.id, now), yaz) };
+      return { sube, d: !bastan && haberTaze(kayit, now) ? kayit : await azHaberiIlerlet(db, sube.id, ham, async (d, yeniden) => (yeniden && !bastan && haberTaze(d, now) ? d : deftereBak(d, sube.id, now)), yaz) };
     }),
   );
   return okunan.flatMap(({ sube, d }) =>

@@ -15,6 +15,8 @@ import { test } from "node:test";
 import { HABER_TAZE_MS, haberBasligi, haberDurumuOku, haberGovdesi, haberGunlukAnahtarlari, haberIlerlet, haberKutusu, haberNumaralari, haberTaze, haberZilSatiri, type AzHaberDurumu, type AzKalanHaberi } from "../src/lib/az-kalan-haberi";
 import { MAGAZA_AZ_KALAN_YOLU, MAGAZA_STOK_YOLU } from "../src/lib/perakende/magaza-ekranlari";
 import { stokOzetiAdresi } from "../src/lib/perakende/stok-ozeti";
+import type { LedgerMove } from "../src/lib/stok-defteri";
+import { azalmaIzi } from "../src/lib/stok-defteri/uyari";
 
 const TURKCE = /[çğışöüÇĞİŞÖÜ]/;
 const YOK = haberDurumuOku(null);
@@ -75,27 +77,53 @@ test("numara: kayıt ilerletilmeden önce ve sonra aynı (önizleme yazmadan da 
 test("numara, kafe: iki sabah arasında dolup yeniden azalan malzeme yeniden haberdir; süren azalma değildir", () => {
   const gun = (d: number) => `2026-12-${String(d).padStart(2, "0")}`;
   // Pazartesi (14) sabahı az: son hareket 13'ünün gün sonu, azalma 13'ünde başladı
-  const pzt = haberIlerlet(YOK, [{ id: 3, iz: { bas: gun(13), son: `${gun(13)}~`, giren: "a" } }]);
-  const sali = (iz: { bas: string | null; son: string; giren: string }) => haberNumaralari(haberIlerlet(pzt, [{ id: 3, iz }]));
-  assert.deepEqual(sali({ bas: gun(14), son: `${gun(14)}~`, giren: "b" }), [2], "14'ünde mal geldi, akşam yine azaldı");
-  assert.deepEqual(sali({ bas: gun(13), son: `${gun(14)}~`, giren: "a" }), [1], "azalma sürüyor");
-  assert.deepEqual(sali({ bas: gun(13), son: `${gun(14)}~`, giren: "b" }), [1], "giriş yetmedi");
-  assert.deepEqual(sali({ bas: gun(14), son: `${gun(14)}~`, giren: "a" }), [1], "giriş yok: online satışın payı günlere yeniden bölündü");
-  assert.deepEqual(sali({ bas: null, son: `${gun(14)}~`, giren: "b" }), [1], "dönemin başından beri az");
+  const pzt = haberIlerlet(YOK, [{ id: 3, iz: { bas: gun(13), son: `${gun(13)}~`, giren: "a", basaDek: "a" } }]);
+  const sali = (iz: { bas: string | null; son: string; giren: string; basaDek: string }) => haberNumaralari(haberIlerlet(pzt, [{ id: 3, iz }]));
+  assert.deepEqual(sali({ bas: gun(14), son: `${gun(14)}~`, giren: "b", basaDek: "b" }), [2], "14'ünde mal geldi, akşam yine azaldı");
+  assert.deepEqual(sali({ bas: gun(13), son: `${gun(14)}~`, giren: "a", basaDek: "a" }), [1], "azalma sürüyor");
+  assert.deepEqual(sali({ bas: gun(13), son: `${gun(14)}~`, giren: "b", basaDek: "a" }), [1], "giriş yetmedi");
+  assert.deepEqual(sali({ bas: gun(14), son: `${gun(14)}~`, giren: "a", basaDek: "a" }), [1], "giriş yok: online satışın payı günlere yeniden bölündü");
+  assert.deepEqual(sali({ bas: null, son: `${gun(14)}~`, giren: "b", basaDek: "b" }), [1], "dönemin başından beri az");
   // Aynı gün: sabahki söyleyişten sonra gelen mal öğlen bitti
-  const oglen = haberIlerlet(YOK, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "a" } }]);
-  assert.deepEqual(haberNumaralari(haberIlerlet(oglen, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "b" } }])), [2]);
-  assert.deepEqual(haberNumaralari(haberIlerlet(oglen, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "a" } }])), [1]);
+  const oglen = haberIlerlet(YOK, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "a", basaDek: "a" } }]);
+  assert.deepEqual(haberNumaralari(haberIlerlet(oglen, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "b", basaDek: "b" } }])), [2]);
+  assert.deepEqual(haberNumaralari(haberIlerlet(oglen, [{ id: 3, iz: { bas: gun(14), son: gun(14), giren: "a", basaDek: "a" } }])), [1]);
 });
 
-test("saklanan kayıt: bozuk ya da yok ise boş; okunan kayıt aynen döner; saklanan haber 10 dakika geçerli", () => {
+/** Defterin hareketi: gün, miktar; ref girişin kimliği */
+const hareket = (gun: number, qty: number, ref = `x:${gun}`): LedgerMove => ({ date: `2026-12-${String(gun).padStart(2, "0")}`, kind: qty > 0 ? "giris" : "satis", qty, ref, value: 0, shortQty: 0 });
+/** Eşiği 1.000 olan malzeme, sırayla görüldüğü günlerde: her görüşte haberin numaraları */
+const gorusler = (...sira: [bugun: number, ...LedgerMove[]][]) => {
+  let d = YOK;
+  return sira.map(([bugun, ...moves]) => haberNumaralari((d = haberIlerlet(d, [{ id: 3, iz: azalmaIzi(moves, 1000, `2026-12-${bugun}`) }]))));
+};
+
+test("numara, kafe: eşiğin üstüne çıkarmayan giriş, gün kapanmadan görülmüş azalmayı da yeniden haber yapmaz", () => {
+  const azaldi = [hareket(1, 1500), hareket(13, -800)];
+  // 13'ünün gecesi görüldü (gün açık); 14'ünde az mal geldi, 15'inde yetecek kadar geldi ve o akşam yine azaldı
+  const azGeldi = [...azaldi, hareket(14, 200)];
+  assert.deepEqual(gorusler([13, ...azaldi], [14, ...azGeldi], [15, ...azGeldi, hareket(14, -100)]), [[1], [1], [1]]);
+  assert.deepEqual(gorusler([13, ...azaldi], [15, ...azGeldi, hareket(15, 5000), hareket(15, -4950)]), [[1], [2]], "gerçek düzelme yeni haberdir");
+  assert.deepEqual(gorusler([13, ...azaldi], [14, ...azaldi, hareket(14, 5000), hareket(14, -4900)], [15, ...azaldi, hareket(14, 5000), hareket(14, -4900), hareket(15, 100)]), [[1], [2], [2]]);
+  // Aynı gün: görüldükten sonra mal geldi, akşam yine azaldı
+  assert.deepEqual(gorusler([13, ...azaldi], [13, hareket(1, 1500), hareket(13, 5000, "x:b"), hareket(13, -5700)]), [[1], [2]]);
+});
+
+test("numara, kafe: bilinen giriş, azalmanın başı oynayınca (online satış günlere yeniden bölünür) yeni giriş sayılmaz", () => {
+  // Azalma 13'ünde başlamış görünüyordu, 14'ündeki giriş yetmedi; yeniden bölünen satışla azalma 15'inde başlar
+  const once = [hareket(1, 1500), hareket(13, -800), hareket(14, 200)];
+  assert.deepEqual(gorusler([14, ...once], [15, hareket(1, 1500), hareket(13, -400), hareket(14, 200), hareket(15, -600)]), [[1], [1]]);
+});
+
+test("saklanan kayıt: bozuk ya da yok ise boş; okunan kayıt aynen döner; saklanan haber 10 dakika geçerli, az sonra başlamış okumanınki de", () => {
   for (const raw of [null, undefined, 3, "x", [], {}, { sira: -1, azlar: [] }, { sira: 1, azlar: "1" }]) assert.deepEqual(haberDurumuOku(raw), { sira: 0, azlar: [] }, JSON.stringify(raw));
   assert.deepEqual(haberDurumuOku({ sira: 2, azlar: [3, null, { id: 4 }, { id: 5, no: 2 }], haber: 1 }), { sira: 2, azlar: [{ id: 5, no: 2 }] });
   const an = "2026-12-14T05:00:00.000Z";
-  const d: AzHaberDurumu = { ...haberIlerlet(YOK, [{ id: 4, iz: { bas: null, son: "2026-12-13~", giren: "a" } }, { id: 2 }]), haber: { an, adlar: ["Örnek süt"], yas: null } };
+  const d: AzHaberDurumu = { ...haberIlerlet(YOK, [{ id: 4, iz: { bas: null, son: "2026-12-13~", giren: "a", basaDek: "" } }, { id: 2 }]), haber: { an, adlar: ["Örnek süt"], yas: null } };
   assert.deepEqual(haberDurumuOku(JSON.parse(JSON.stringify(d))), d);
   const sonra = (ms: number) => haberTaze(d, new Date(Date.parse(an) + ms));
-  assert.deepEqual([sonra(0), sonra(HABER_TAZE_MS - 1), sonra(HABER_TAZE_MS), sonra(-1), haberTaze(YOK, new Date(an))], [true, true, false, false, false]);
+  assert.deepEqual([sonra(0), sonra(HABER_TAZE_MS - 1), sonra(HABER_TAZE_MS), sonra(-1), haberTaze(YOK, new Date(an))], [true, true, false, true, false]);
+  assert.equal(sonra(-HABER_TAZE_MS), false, "saati ileride kalmış kayıt kullanılmaz");
 });
 
 test("zil satırı, mağaza: iki dilde tek satır, adlar, özetin anı şubenin saatiyle, bağlantı şubesiyle", () => {
@@ -104,7 +132,7 @@ test("zil satırı, mağaza: iki dilde tek satır, adlar, özetin anı şubenin 
     kind: "warning",
     title: "2 items are running low · Sample Store",
     body: "Sample Towel, Sample Curtain. As of the till’s summary of 14 Dec, 21:05.",
-    timeLabel: "",
+    timeLabel: "14 Dec, 21:05",
     unread: true,
     href: "/panel/magaza/stok?durum=az&sube=ornek-magaza",
     group: "uyari",
@@ -123,6 +151,15 @@ test("zil satırı, kafe: malzeme sözleri, son gün sonu, Eldeki stok", () => {
   const en = haberZilSatiri(defter({ sayi: 4, adlar: ["Milk", "Cocoa", "Sugar"], subeAdi: "Cafe" }), "en");
   assert.equal(en.title, "4 ingredients are low or out · Cafe");
   assert.doesNotMatch(`${en.title} ${en.body}`, TURKCE);
+});
+
+test("zil satırı: gövde iki satırda kesilir, rakamın yaşı satırın köşesinde hep görünür", () => {
+  const sade = (r: { timeLabel: string }) => r.timeLabel.replaceAll("\u00a0", " ");
+  const uzun = ["Örnek uzun adlı birinci ürün", "Örnek uzun adlı ikinci ürün", "Örnek uzun adlı üçüncü ürün"];
+  assert.deepEqual([magaza({ adlar: uzun, sayi: 9 }), defter({ adlar: uzun, sayi: 9 }), defter({ yas: null })].map((h) => sade(haberZilSatiri(h, "tr"))), ["14 Ara 21:05", "14 Aralık", "gün sonu yok"]);
+  assert.deepEqual([magaza(), defter(), defter({ yas: null })].map((h) => sade(haberZilSatiri(h, "en"))), ["14 Dec, 21:05", "14 December", "no day-end yet"]);
+  // Köşe dardır: kısa kalır, bozuk an boş
+  for (const h of [magaza(), defter(), defter({ yas: null })]) for (const dil of ["tr", "en"] as const) assert.ok(haberZilSatiri(h, dil).timeLabel.length <= 16);
 });
 
 test("uzun ürün adı kısalır, miktar ve para yazılmaz", () => {
