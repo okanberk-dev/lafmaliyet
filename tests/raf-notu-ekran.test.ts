@@ -228,9 +228,12 @@ test("sayım ekranı: kuyruk okunmadan gelen okutma da kutudaki rafa yazılır, 
   ac();
   depoAcilisi = Promise.resolve();
   await otur();
+  // Açılmadan okutulan, "Son okutmalar"da kalır: "Son okutmayı geri al" onu hedefler
+  assert.equal(isaretli(e.s, "data-okutma-satiri").length, 1);
   okuyucu.onOkut({ kod: "8680000000013" });
   await otur();
   assert.deepEqual([e.kutu(), e.bekleyen()], ["R1", ["R1", "R1"]]);
+  assert.equal(isaretli(e.s, "data-okutma-satiri").length, 2);
   e.kapat();
 });
 

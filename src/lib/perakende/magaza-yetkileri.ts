@@ -456,6 +456,16 @@ export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: 
 }
 
 /**
+ * Kabuğun (kenar çubuğu, üst çubuk) sayfa verisine giden şubeler: seçicinin listesi, kafeye kilitli hesapta mağaza ve yurt dışı
+ * şubeleri olmadan (adı, kimliği ve para birimi sayfanın kaynağında da durmaz). Öbür kafeler kalır: üst çubuk şubenin adını
+ * yalnız birden çok şube varken yazar
+ */
+export function kabukSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: { role: Role; subeKapsami?: readonly string[] | null } | null | undefined, kilit: string | null): readonly T[] {
+  const liste = seciciSubeleri(subeler, kisi, kilit);
+  return kilit ? liste.filter((b) => (b as { id?: string }).id === kilit || !subesizKalamaz(b)) : liste;
+}
+
+/**
  * Kural b'nin görünüm ve yazım yolu (KP-56 incelemesi): kişinin göremediği şubelerin kimlikleri, yani `seciciSubeleri`'nin
  * süzdükleri. Kilitsiz personelde mağaza ve yurt dışı şubeleri, mağazaya kilitli hesapta öbür şubelerin hepsi; yönetici ile
  * kafeye kilitli müdür ve personelde boş. Bu şubeler kişiye

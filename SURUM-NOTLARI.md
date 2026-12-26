@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.171.1 (26 Aralık 2026)
+
+- Sayım sayfası daha açılırken okuttuğunuz ürün artık "Son okutmalar"da da görünür; "Son okutmayı geri al" onu geri alır. Sayılan
+  adet eskiden de doğruydu.
+
 ## 0.171.0 (26 Aralık 2026)
 
 - Ürün bul'da ürünün yeri yanlışsa "Düzelt" ile değiştirirsiniz, hiç yazmıyorsa "Yer yaz" ile eklersiniz. Stok değişmez.
