@@ -247,6 +247,13 @@ export interface UrunMetinleri {
     ekle: string;
     ipucu: string;
   };
+  /** Raf notlarının toplu işlerindeki ürün listesi (src/components/magaza/raf-notu-listesi.tsx) */
+  rafListesi: {
+    okunuyor: string;
+    tumu: string;
+    dahaFazla: (n: number) => string;
+    fazla: (n: number) => string;
+  };
   // Ürün bul
   okutEtiket: string;
   okutYerTutucu: string;
@@ -491,6 +498,12 @@ const TR: UrunMetinleri = {
     ekle: "Raf ekle",
     ipucu: "Boş bırakırsanız yer gösterilmez. Stok değişmez",
   },
+  rafListesi: {
+    okunuyor: "Yükleniyor…",
+    tumu: "Hepsini seç",
+    dahaFazla: (n) => `${n.toLocaleString("tr-TR")} ürün daha göster`,
+    fazla: (n) => `En çok ${n} raf yazılır, en yenileri kalır`,
+  },
   okutEtiket: "Okut ya da kodu yaz",
   okutYerTutucu: "Barkod ya da stok kodu",
   bul: "Bul",
@@ -731,6 +744,12 @@ const EN: UrunMetinleri = {
     raf: "Shelf",
     ekle: "Add shelf",
     ipucu: "Leave empty to show no location. Stock doesn't change",
+  },
+  rafListesi: {
+    okunuyor: "Loading…",
+    tumu: "Select all",
+    dahaFazla: (n) => `Show ${n.toLocaleString("en-GB")} more`,
+    fazla: (n) => `Up to ${n} shelves are kept, the latest ones stay`,
   },
   okutEtiket: "Scan or type the code",
   okutYerTutucu: "Barcode or SKU",

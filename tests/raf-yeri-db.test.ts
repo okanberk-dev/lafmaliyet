@@ -7,7 +7,8 @@
 // - kör sayım: personelin yanıtında deneme stoğu varken de adet yok, yer var;
 // - menü işareti olay başına bir kez ve bildirimin işleminden sonra; `rev` ve `updatedAt` oynamaz; işaret yazılamasa da belge
 //   uygulanmıştır ve kilitli işaret satırı bildirimi bekletmez; kafenin yanıtı ve sorguları değişmez;
-// - yerin yazılması (src/server/perakende/raf-kaydi.ts): elle düzeltme. Her yazımdan önce ve sonra okutmalar, belgeler, satırları,
+// - yerin yazılması (src/server/perakende/raf-kaydi.ts, raf-notlari.ts): elle düzeltme, bölümler arası taşıma, transferden sonra taşınan
+//   notlar. Her yazımdan önce ve sonra okutmalar, belgeler, satırları,
 //   özetler ve bölüm defteri bayt bayt aynı (`yaz`); süren sayımın okutması beklemez; yetki ve şube kapıları.
 // Saf kural tests/raf-yeri.test.ts'te.
 //
@@ -63,6 +64,7 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
   let devir: typeof import("../src/server/perakende/stok-devir");
   let ozellik: typeof import("../src/server/branch-features");
   let rk: typeof import("../src/server/perakende/raf-kaydi");
+  let rn: typeof import("../src/server/perakende/raf-notlari");
   let menuRoute: typeof import("../src/app/api/panel/pos/menu/route");
   let menu: typeof import("../src/server/asilpos/menu");
   const kisi = {} as Record<"ana" | "mudur" | "personel" | "sinirli" | "komsuMudur" | "kafe" | "subesiz", Kisi>;
@@ -120,6 +122,7 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     devir = await import("../src/server/perakende/stok-devir");
     ozellik = await import("../src/server/branch-features");
     rk = await import("../src/server/perakende/raf-kaydi");
+    rn = await import("../src/server/perakende/raf-notlari");
     menuRoute = await import("../src/app/api/panel/pos/menu/route");
     menu = await import("../src/server/asilpos/menu");
     await db.execute(sql`insert into integration_state (key, value) values (${`pos_kasa_stok:${SUBE}`}, ${JSON.stringify({ seviye: 3, at: new Date().toISOString() })}::jsonb)`);
@@ -676,6 +679,161 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     await tasi(ids[0], null, 2);
     assert.equal((await kayitlar()).at(-1)!.raflar.length, 10);
     assert.deepEqual(await yerler("bej"), [], "arşivdeki deponun yeri yazılmaz");
+  });
+
+  /** Transferi açar, okutur, tamamlar ve (istenirse) kasada uygular */
+  const aktar = async (l: readonly Urun[], o: { kaynak?: number | null; hedef?: number | null; asama?: "taslak" | "onaylandi" | "uygulandi"; egitim?: boolean; uygulanmayan?: [number, "urun_yok"][] } = {}) => {
+    const [kaynak, hedef] = [o.kaynak ?? null, o.hedef === undefined ? arka : o.hedef];
+    const { id } = await b.belgeAc(kisi.personel, SUBE, { tur: "transfer", depo: kaynak, hedefDepo: hedef }, db);
+    await okut(id, l.map((u) => ({ u })));
+    if (o.asama === "taslak") return id;
+    await b.belgeyiTamamla(kisi.personel, id, db);
+    if (o.asama !== "onaylandi") await uygula(id, o);
+    return id;
+  };
+  const uygula = async (id: number, o: { egitim?: boolean; uygulanmayan?: [number, "urun_yok"][] } = {}) => {
+    await b.kasaUygulandiYaz(SUBE, { belge: id, surum: await surumu(id), kasa: KASA, egitim: o.egitim ?? false, an: new Date(), uygulanan: [], uygulanmayan: o.uygulanmayan ?? [], depoBakiyeleri: [], anahtar: randomUUID() }, db);
+    await sonra();
+  };
+  const notlar = async (belge: number) => (await rn.tasinacakRafNotlari(kisi.mudur, belge, db)).map((x) => ({ u: (Object.keys(urun) as Urun[]).find((u) => urun[u] === x.urunId)!, raflar: x.raflar, kaynakta: x.kaynaktaStok ?? false }));
+  const tasiNotlari = (belge: number, l: readonly Urun[], k: Kisi = kisi.mudur) => rn.rafNotlariniTasi(k, belge, l.map((u) => urun[u]), db);
+
+  test("transferden sonra notları taşıma: not hedefe geçer, kaynakta kalkar; mağaza önce ya da sonra sayılsa sonuç aynı; ikinci kez yazılmaz", async () => {
+    for (const once of [false, true]) {
+      await db.execute(sql`truncate magaza_stok_belgeleri, magaza_stok_ozetleri cascade`);
+      await say([{ u: "bej", raf: "R1" }, { u: "gri", raf: "R1" }, { u: "havlu" }]);
+      const t = await aktar(["bej", "gri", "havlu"]);
+      const magaza = () => say([{ u: "bej", raf: "Raf 3" }]);
+      if (once) await magaza();
+      assert.deepEqual(await notlar(t), [{ u: "bej", raflar: ["R1"], kaynakta: false }, { u: "gri", raflar: ["R1"], kaynakta: false }], "notu olmayan ürün listede yok");
+      assert.equal(await rn.tasinacakRafNotuSayisi(kisi.mudur, t, db), 2);
+      assert.deepEqual(await yaz(() => tasiNotlari(t, ["bej"])), { urun: 1 });
+      if (!once) await magaza();
+      assert.equal((await kalem("bej")).raf, "Raf 3 · Back room: R1");
+      assert.deepEqual(await yerler("gri"), ["R1"], "seçilmeyen ürün olduğu gibi");
+      // Yeniden: taşınan ürün listede yok, istek satır ve işaret bırakmaz
+      assert.deepEqual([(await notlar(t)).map((x) => x.u), await rn.tasinacakRafNotuSayisi(kisi.mudur, t, db)], [["gri"], 1]);
+      const n = (await kayitlar()).length;
+      assert.deepEqual(await yaz(() => tasiNotlari(t, ["bej"]), 0), { urun: 0 });
+      assert.equal((await kayitlar()).length, n);
+      // İki kişi aynı anda: biri taşır
+      const iki = await Promise.all([tasiNotlari(t, ["bej", "gri"]), tasiNotlari(t, ["gri", "havlu"], kisi.ana)]);
+      assert.deepEqual(iki.map((x) => x.urun).sort(), [0, 1]);
+      assert.equal((await kayitlar()).length, n + 2);
+      assert.deepEqual(await yerler("gri"), ["Back room: R1"]);
+    }
+    assert.deepEqual((await gecmis("Raf notları taşındı")).at(-1)!.replace(/#\d+/, "#1"), "Depo transferi #1: Mağaza → Back room, 1 ürün");
+    const satir = (await kayitlar()).filter((x) => x.kaynak === "transfer" && x.urunId === urun.bej);
+    assert.deepEqual(satir.map((x) => [x.depoId, x.raflar, x.belgeId !== null]), [[arka, ["R1"], true], [null, [], true]]);
+    assert.equal(satir[0].an.getTime(), satir[1].an.getTime(), "ikisi de notun tarihiyle");
+  });
+
+  test("iki transfer iki raf ekler; ilk transfer uygulanırken süren sayımın notu yerinde kalır, ikinci transferle taşınır", async () => {
+    await say([{ u: "bej", raf: "R1" }]);
+    const suren = await say([{ u: "bej", raf: "R5" }], { asama: "sayiliyor" });
+    const t1 = await aktar(["bej"]);
+    const { surum } = await b.sayimiBitir(kisi.ana, suren, db);
+    await b.kasaSonucuYaz(SUBE, { belge: suren, surum, kasa: KASA, egitim: false, satirlar: [[urun.bej, 0, 7, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
+    await b.sayimiOnayla(kisi.ana, suren, await bakilmisOnay(b, kisi.ana, suren, "degistirme", db), db);
+    await bildir(suren);
+    assert.deepEqual((await notlar(t1)).map((x) => x.raflar), [["R1"]], "o an bilinen not R1'di");
+    await yaz(() => tasiNotlari(t1, ["bej"]));
+    assert.deepEqual(await yerler("bej"), ["R5", "Back room: R1"]);
+    const t2 = await aktar(["bej"]);
+    await yaz(() => tasiNotlari(t2, ["bej"]));
+    assert.deepEqual([await yerler("bej"), (await kalem("bej")).raf], [["Back room: R1, R5"], "Back room: R1, R5"]);
+
+    // Ters yönde transfer: notlar geri döner, depoda yer kalmaz
+    const geri = await aktar(["bej"], { kaynak: arka, hedef: null });
+    assert.deepEqual((await notlar(geri)).map((x) => x.raflar), [["R1", "R5"]]);
+    await yaz(() => tasiNotlari(geri, ["bej"]));
+    assert.deepEqual(await yerler("bej"), ["R1, R5"]);
+    for (const t of [t1, t2, geri]) assert.deepEqual(await notlar(t), []);
+  });
+
+  test("hedefte transferden sonra söylenen söz kalır, kaynağın notu yine kalkar; transferden önceki notla birleşir", async () => {
+    await say([{ u: "gri", raf: "R9" }], { depo: arka });
+    await say([{ u: "bej", raf: "R1" }, { u: "gri", raf: "R2" }, { u: "havlu", raf: "R3" }]);
+    const t = await aktar(["bej", "gri", "havlu"]);
+    await say([{ u: "bej", raf: "R4" }], { depo: arka });
+    await duzelt("havlu", [], arka); // yeri bilinmeyen depoda boş liste yazılmaz: söz sayılmaz
+    assert.deepEqual((await notlar(t)).map((x) => x.u), ["havlu", "bej", "gri"]);
+    await yaz(() => tasiNotlari(t, ["bej", "gri", "havlu"]));
+    assert.deepEqual([await yerler("bej"), await yerler("gri"), await yerler("havlu")], [["Back room: R4"], ["Back room: R2, R9"], ["Back room: R3"]]);
+    assert.deepEqual((await kayitlar()).filter((x) => x.urunId === urun.bej).map((x) => [x.depoId, x.raflar]), [[null, []]], "hedefe satır yazılmadı");
+    assert.deepEqual(await notlar(t), []);
+
+    // Kaynağı elle düzeltilmiş ve hedefi yazılmış ürünün taşınacak bir şeyi yoktur
+    await say([{ u: "havlu", raf: "R6" }]);
+    const t2 = await aktar(["havlu"]);
+    await duzelt("havlu", []);
+    await duzelt("havlu", ["R7"], arka);
+    assert.deepEqual(await notlar(t2), []);
+    assert.deepEqual(await yaz(() => tasiNotlari(t2, ["havlu"]), 0), { urun: 0 });
+  });
+
+  test("çıktığı yerde stoğu kalan ürün işaretli gelir: önce gerçek özet, yoksa deneme; dağılım bilinmiyorsa kimse; yanıtta miktar yok", async () => {
+    await say([{ u: "bej", raf: "R1" }, { u: "gri", raf: "R1" }]);
+    const t = await aktar(["bej", "gri"], { egitim: true });
+    const kalan = async () => (await notlar(t)).filter((x) => x.kaynakta).map((x) => x.u);
+    assert.deepEqual(await kalan(), []);
+    await ozet([[urun.bej, 41], [urun.gri, 43]], [[arka, urun.bej, 41], [arka, urun.gri, 12]], true);
+    assert.deepEqual(await kalan(), ["gri"]);
+    const metin = JSON.stringify(await rn.tasinacakRafNotlari(kisi.mudur, t, db));
+    assert.doesNotMatch(metin, /"(miktar|adet|stok|sayilan)"|\b(41|43|12|31|7)\b/);
+    await ozet([[urun.bej, 41], [urun.gri, 43]], [[arka, urun.bej, 40], [arka, urun.gri, 43]]);
+    assert.deepEqual(await kalan(), ["bej"], "gerçek özet denemeyi geçer");
+    await db.update(s.magazaStokOzetleri).set({ depoBakiyeleri: null });
+    assert.deepEqual(await kalan(), []);
+  });
+
+  test("devirden önce ve sonra taşınacak notlar aynı; kasanın uygulamadığı satır taşınmaz; on raftan çoğunun en yenileri kalır", async () => {
+    await say([{ u: "bej", raf: "R1" }, { u: "gri", raf: "R1" }], { egitim: true });
+    const t = await aktar(["bej", "gri"], { egitim: true, uygulanmayan: [[urun.gri, "urun_yok"]] });
+    const once = await notlar(t);
+    assert.deepEqual(once.map((x) => x.u), ["bej"]);
+    await devral([t]);
+    await sonra();
+    assert.deepEqual(await notlar(t), once);
+
+    await duzelt("bej", Array.from({ length: 10 }, (_, i) => `D${i}`), arka);
+    await say([{ u: "bej", raf: "R2" }]);
+    const t2 = await aktar(["bej"]);
+    assert.equal((await rn.tasinacakRafNotlari(kisi.ana, t2, db))[0].fazla, true);
+    await yaz(() => tasiNotlari(t2, ["bej"]));
+    assert.deepEqual((await kart("bej")).raflar!.map((x) => x.raflar), [["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "R2"]]);
+  });
+
+  test("not taşıma kapıları: uygulanmamış transfer, başka tür, başka mağaza, personel, kafe, arşivdeki depo, kapalı iç depolar; boş ve bozuk seçim", async () => {
+    const sayim = await say([{ u: "bej", raf: "R1" }]);
+    const [taslak, bekleyen, t] = [await aktar(["bej"], { asama: "taslak" }), await aktar(["bej"], { asama: "onaylandi" }), await aktar(["bej"])];
+    const red = async (k: Kisi, belge: unknown, m: RegExp, ids: unknown = [urun.bej]) => {
+      await assert.rejects(rn.rafNotlariniTasi(k, belge, ids, db), m);
+      if (ids instanceof Array && ids[0] === urun.bej) await assert.rejects(rn.tasinacakRafNotlari(k, belge, db), m);
+    };
+    await yaz(async () => {
+      for (const id of [taslak, bekleyen]) {
+        await red(kisi.mudur, id, /uygulanmış transferden sonra/);
+        assert.equal(await rn.tasinacakRafNotuSayisi(kisi.mudur, id, db), 0);
+      }
+      for (const id of [sayim, 999_999, 0, "1", null]) await red(kisi.mudur, id, /Belge bulunamadı/);
+      await red(kisi.personel, t, /yetki|müdür|yönetici/i);
+      for (const k of [kisi.komsuMudur, kisi.sinirli]) await red(k, t, /Belge bulunamadı/);
+      await red(kisi.kafe, t, /./);
+      for (const ids of [[], null, "1", [0], [1.5], ["1"]]) await red(kisi.mudur, t, /En az bir ürün seçin/, ids);
+      await db.update(s.magazaDepolari).set({ arsivlendiAt: new Date() }).where(eq(s.magazaDepolari.id, arka));
+      await assert.rejects(tasiNotlari(t, ["bej"]), /arşiv/);
+      assert.deepEqual([await notlar(t), await rn.tasinacakRafNotuSayisi(kisi.ana, t, db)], [[], 0]);
+      await db.update(s.magazaDepolari).set({ arsivlendiAt: null }).where(eq(s.magazaDepolari.id, arka));
+      await db.update(s.branches).set({ features: STOKLU.filter((x) => x !== "icdepo") }).where(eq(s.branches.id, SUBE));
+      await red(kisi.mudur, t, /[Ii]ç depolar/);
+      assert.equal(await rn.tasinacakRafNotuSayisi(kisi.ana, t, db), 0);
+      await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, SUBE));
+    }, 0);
+    assert.equal((await kayitlar()).length, 0);
+    // Başka mağazanın ürünü seçime karışırsa yok sayılır
+    assert.deepEqual(await rn.rafNotlariniTasi(kisi.mudur, t, [komsu.urun, urun.bej], db), { urun: 1 });
+    assert.ok((await kayitlar()).every((x) => x.urunId === urun.bej && x.branchId === SUBE));
   });
 
   test("kafe: menünün yanıtı ve sorguları mağazanın sayımından etkilenmez", async () => {

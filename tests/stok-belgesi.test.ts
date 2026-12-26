@@ -540,6 +540,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/perakende/raf-yeri.ts",
     // Yerin yazılması: yalnız kendi tablosuna ekler; belgenin yalnız şubesine ve uygulandığına, transferin ürünlerine bakar
     "src/server/perakende/raf-kaydi.ts",
+    // Uygulanmış belgenin raf notlarıyla toplu iş (yetkili): belgeyi ve satırlarının ürünlerini okur, yazdığı yalnız yukarıdakiyle
+    "src/server/perakende/raf-notlari.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

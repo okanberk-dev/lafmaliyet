@@ -323,6 +323,8 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/magaza-urun.ts#magazaUrunKarti": "sube",
   "src/server/actions/magaza-urun.ts#magazaUrunAdlaBul": "sube",
   "src/server/actions/magaza-urun.ts#magazaUrunYeriKaydet": "sube",
+  "src/server/actions/magaza-urun.ts#magazaRafNotlari": "sube",
+  "src/server/actions/magaza-urun.ts#magazaRafNotlariniTasi": "sube",
   "src/server/actions/stok-belgesi.ts#stokBelgesiAc": "sube",
   "src/server/actions/stok-belgesi.ts#stokOkutmalariGonder": "sube",
   "src/server/actions/stok-belgesi.ts#stokAdetDuzelt": "sube",

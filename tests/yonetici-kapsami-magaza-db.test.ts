@@ -469,6 +469,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
       ] as const)
         assert.deepEqual(r, { ok: false, error: veri.STOK_BASKA_SUBE }, `${k}: ${ad}`);
       assert.deepEqual(await bolum.magazaBolumTasi(MOMBASA, TASI(oteki.data.id, otekiRaf.data.id, urunler.mombasa)), { ok: false, error: veri.STOK_BASKA_SUBE, kesin: true }, `${k}: bölümler arası taşıma`);
+      for (const r of [await urunEylemi.magazaRafNotlari(mombasaSayimi), await urunEylemi.magazaRafNotlariniTasi(mombasaSayimi, [urunler.mombasa])]) assert.deepEqual([r.ok, "metin" in r && r.metin], [false, veri.BELGE_YOK], `${k}: raf notları`);
       assert.deepEqual(await belge.stokSayiminiAcilisaCevir(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılışa çevir`);
       assert.deepEqual(await belge.stokSayiminiAcilisIsaretle(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılış işareti`);
       assert.deepEqual(await bolum.magazaOkutmaBolumuDegistir(otekiFis.data.id, { kaynakBolumId: null }, otekiRaf.data.id), { ok: false, error: veri.BELGE_YOK }, `${k}: okutmaların bölümü`);

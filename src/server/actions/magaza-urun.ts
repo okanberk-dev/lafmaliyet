@@ -28,6 +28,7 @@ import {
 import { etiketOzeti, magazaIciKodVer, type EtiketOzeti, type KodSonucu } from "@/server/perakende/etiket";
 import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
 import { urunYeriYaz, type YerGirdisi } from "@/server/perakende/raf-kaydi";
+import { rafNotlariniTasi, tasinacakRafNotlari, type TasinacakNot } from "@/server/perakende/raf-notlari";
 import { urunAdlaBul, urunBul, urunKarti, type AdlaBulunanlar, type UrunKarti } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
 
@@ -225,6 +226,24 @@ export async function magazaUrunYeriKaydet(subeId: string, girdi: YerGirdisi): P
       return { degisti, kart: await urunKarti(kisiOf(me), String(subeId), girdi.urunId, getDb()) };
     });
     return r.ok ? { ok: true, ...r.deger } : r;
+  });
+}
+
+/** Uygulanmış transferin taşınabilecek raf notları (yetkili): ürün ve raf adları, miktar yok */
+export async function magazaRafNotlari(belgeId: number): Promise<{ ok: true; urunler: TasinacakNot[] } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    const r = await sarmala(() => tasinacakRafNotlari(kisiOf(me), belgeId, getDb()));
+    return r.ok ? { ok: true, urunler: r.deger } : r;
+  });
+}
+
+/** Seçilen ürünlerin raf notlarını transferin hedefine taşır. Stok, belge ve sayım değişmez; yeniden istenirse yazılmaz */
+export async function magazaRafNotlariniTasi(belgeId: number, urunIds: number[]): Promise<{ ok: true; urun: number } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    const r = await sarmala(() => rafNotlariniTasi(kisiOf(me), belgeId, urunIds, getDb()));
+    return r.ok ? { ok: true, urun: r.deger.urun } : r;
   });
 }
 

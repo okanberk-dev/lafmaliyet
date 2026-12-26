@@ -124,7 +124,7 @@ const rafMetni = (raflar: readonly string[]) => {
   return !m ? "bilinmiyor" : m.length <= 200 ? m : `${m.slice(0, 199).replace(/[\ud800-\udbff]$/, "")}…`;
 };
 
-const MAGAZA_YERI = "Mağaza";
+export const MAGAZA_YERI = "Mağaza";
 
 const kimlik = z.number({ message: magazaHata.tr.katalog.urunYok }).int({ message: magazaHata.tr.katalog.urunYok }).min(1, { message: magazaHata.tr.katalog.urunYok }).max(2_147_483_647, { message: magazaHata.tr.katalog.urunYok });
 

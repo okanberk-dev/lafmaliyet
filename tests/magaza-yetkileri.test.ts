@@ -107,6 +107,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   "stok-adedi": ["✓", "✓", "✓ açık sayımın kapsamındaki üründe gizli", "✗"],
   "depo-dagilimi": ["✓", "✓", "✓ açık sayımın kapsamındaki üründe gizli", "✗"],
   "son-yer": ["✓", "✓", "✓ kör sayımda da görünür, miktar yok", "✗"],
+  "raf-notu-toplu": ["✓", "✓", "✗", "✗"],
   "yer-duzelt": ["✓", "✓", "✓ sayım sürerken de; stok değişmez", "✗"],
   deger: ["✓ alış maliyetiyle; stoğunki Stok özeti'nde, farkınki sayım onayında", "✗", "✗", "✗"],
   kasiyer: ["kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)"],

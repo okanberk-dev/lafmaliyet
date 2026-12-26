@@ -9,6 +9,7 @@ import { DenemeUyarisi, GercekOlduNotu } from "@/components/magaza/deneme-uyaris
 import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { KasaSuresi } from "@/components/magaza/kasa-suresi";
+import { RafNotlariniTasi } from "@/components/magaza/raf-notu-listesi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -28,6 +29,7 @@ import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
 import { can } from "@/lib/roles";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { denemeNotuOku } from "@/server/perakende/deneme-uyarisi";
+import { tasinacakRafNotuSayisi } from "@/server/perakende/raf-notlari";
 import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, belgeninBolumleri, fisBasligi, kasaStokDestegi, yazilmayanOkutmalar, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 
@@ -44,7 +46,7 @@ const SATIR_EN_COK = 300;
  * uygulandı ve uygulanmayan satırlar, iptal, geri çekildi), okutulan ürünler (ürün, nitelik, adet) ve yetkiliye eylemler.
  * Stok, beklenen ve kasa bakiyesi yok. Başka şubenin ya da başka türün belgesi "bulunamadı". Depo transferi aynı ekranla
  * (başlıkta "Kaynak → Hedef"; kaynak uyarısı Tamamla penceresinde yalnız yetkiliye) ve yalnız İç depolar açıkken; mal kabulün ve
- * çıkışın yeri depoysa adı rozette
+ * çıkışın yeri depoysa adı rozette. Uygulanmış transferde yetkili, sayımda yazılmış raf notlarını malla birlikte taşıyabilir
  */
 export function FisBelgeSayfasi({ tur, params }: { tur: FisTuru; params: Promise<{ id: string }> }) {
   return (
@@ -156,11 +158,12 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   }
 
   // Tamamlanmış, iptal ya da geri çekilmiş fiş: durum, okutulan ürünler, yetkiliye eylemler
-  const [detay, kasa, denemeUyari, yazilmayan] = await Promise.all([
+  const [detay, kasa, denemeUyari, yazilmayan, rafNotu] = await Promise.all([
     belgeGetir(kisi, belge.id),
     belge.durum === "onaylandi" ? kasaStokDestegi(k.sube.id) : null,
     d === "uygulandi_egitim" ? denemeNotuOku(k.sube, belge.id) : null,
     yetkili ? yazilmayanOkutmalar(kisi, belge.id, k.sube.id) : null,
+    yetkili && tur === "transfer" && belge.durum === "uygulandi" ? tasinacakRafNotuSayisi(kisi, belge.id) : null,
   ]);
   const eylemler = fisEylemleriOf(tur, belge.durum, k.me.role).filter((e) => e !== "tamamla");
   return (
@@ -184,6 +187,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
             <EtiketDugmesi subeId={k.sube.id} dil={k.dil} yerel={k.yerel} hedef={{ belge: belge.id }} />
           </div>
         ) : null}
+        {rafNotu === null ? null : <RafNotlariniTasi belgeId={belge.id} n={rafNotu} dil={k.dil} />}
         {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
         {yazilmayan ? <YazilmayanOkutmalar cihazlar={yazilmayan} tur={tur} durum={belge.durum} dil={k.dil} yerel={k.yerel} /> : null}
         <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} iptal={belge.durum === "iptal"} urunEkle={belge.durum !== "iptal" && can(k.me.role, "katalog.yonet")} />
