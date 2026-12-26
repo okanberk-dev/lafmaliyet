@@ -225,7 +225,7 @@ e-postadaki gibi panelin adını görür.
 | Yer | Bağlı hesapta |
 | --- | --- |
 | Kenar çubuğunun başı | ilk satır şubenin adı, ikinci satır panelin adı ("Asil yönetim paneli" / "Asil admin panel") |
-| Mağazada kapalı ekranın başlığı | kafeyi anan açıklama yok |
+| Kapalı ekranın başlığı | kafeyi anan açıklama yok; mağazada başlık karttaki addır (Mağazanın sözü) |
 | Ana sayfa bağlantısı, menüde olmayan adresin başlığı, kök hata sayfasının sekme adı | şubenin ya da panelin adı |
 | Davet ve parola yenileme sayfası, iki adımlı kurulum | panelin adı; kafenin sitesine bağlantı yok |
 | Kurtarma kodları dosyası, doğrulama uygulamasındaki ad | panelin adı |
@@ -235,6 +235,30 @@ e-postadaki gibi panelin adını görür.
 Metinleri `src/lib/marka-metin.ts`'te. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı, panelin dışındaki adresin "Sayfa bulunamadı" ekranı) hesabı izleyemez;
 sekmenin ve telefona kurulan uygulamanın adı ve açıklaması herkeste panelin adıdır. İçeriği okunamayan bildirim de panelin adıyla gelir, oturumdaki kişinin dilinde; dil
 okunamazsa başlık "AsilPOS"tur, metin yazılmaz. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
+
+## Mağazanın sözü
+
+Perakende şubede ekranın hiçbir yerinde kafeye özgü söz geçmez, İngilizcede de Türkçede de: karaoke, reçete, hammadde, zayi, bar, süt ve
+benzeri (liste: `tests/helpers/kafe-sozu.ts`). Seçim dile değil şubenin iş türüne bakar: `kapsaminIsYeri` (`src/lib/branch-features.ts`),
+sayfada `sayfaIsYeri` (`src/server/ekran-tipi.ts`).
+
+| İş yeri | Ne zaman | Söz |
+| --- | --- | --- |
+| `kafe` | kafe seçili (yurt dışındaki de); "Tümü"de hiç mağaza görünmüyor | bugünkü metin, harfi harfine |
+| `magaza` | perakende şube seçili; kişinin gördüğü bütün şubeler perakende | mağazanın metni |
+| `karma` | "Tümü"de mağaza da görünüyor | örnekler iki işe de uyan sözle; sayfada duran kafe kaydını adıyla anan açıklama aynı |
+
+- Metin kataloğunda kafeninkinin yanına `…Magaza` anahtarıyla girer (kapsamı içinde `magaza` öbeği: `canli-metin.ts`). İstemci bileşeni
+  `useIsYeri()` ile seçer; değeri sayfa verir: `SayfaIsYeri`, veri başka kapsamla okunuyorsa aynı `kapsam` ile (Kasa'nın her kasası,
+  vardiya planının ve kontrol listesinin şubesi). Onaylar'da her kasa kartı kendi şubesinin sözüyledir.
+- Arama yalnız kaydı olan kategorileri gösterir: mağazada ekranlar. Kayıp önleme'nin kayıt kartı mağazada "İkram ve hasarlı ürün"dür, kayıt
+  yoksa çizilmez.
+- Yabancı para birimli mağazanın notları ve İngilizce çalışma kitabı `kdvHaricNotu` ve `yabanciKayitNotu`'nun `magaza` değişkeniyle yazılır.
+  Türkçe kitap, asistanın ve Claude bağlantısının cevapları eski metniyle kalır.
+- Mağazada kapalı ekranın başlığı kartındaki addır, kartın dilinde; sayfanın kendi açıklaması ve düğmeleri çizilmez (`KapaliEkran`,
+  `EkranBasligi`; `src/components/panel/tip-kapisi.tsx`). Ekranın adı `ekranAdi`'nden gelir.
+- Yeni sayfa `tests/magaza-sozu-db.test.ts`'in listesine eklenir: mağaza seçiliyken iki dilde çizilir, yer tutucu ve açıklama balonları dahil
+  kafe sözü aranır.
 
 ## Terimler
 
@@ -321,6 +345,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - Yabancı şubenin dışa aktarım dosyası (`src/app/api/export/yabanci-kitap.ts`) indirenin dilindedir: sekme adları, başlıklar, bölüm ve
   dönem adları, notlar, tarih ve ay. Rakam, toplam, sıra, formül, biçim ve dosyanın adı iki dilde aynıdır; şube, kategori, gider adı ve
   kişinin yazdığı not yazıldığı gibi. Sekme adları ekranlarınkiyle aynıdır. Metinleri `yabanci-kitap-metin.ts` ile `yabanci-ay-metin.ts`.
+- Mağazanın İngilizce kitabı mağazada doğru olanı söyler (Mağazanın sözü). Kitabı yazanın adı (dosyanın özelliği) da kitabın dilindedir.
+- Vardiya planı, kontrol listelerinin aylık belgesi ve personel belgesinin dosya adı belgenin dilindedir (`shift-plan-…`, `checklists-…`,
+  `staff_…`); Türkçe ad harfi harfine eskisi.
 - Aynı kurucuları kullanan asistan ve Claude bağlantısı dil vermez, yanıtı Türkçe kalır.
 - Muhasebeciye giden dosyalar (yabancı şubenin aylık dosyası, muhasebe paketi) ve Türk lirası şubesinin dışa aktarımı her dilde aynıdır.
 - Dosya uçlarının açıklamaları (yetki, tek şube, ay, para birimi, hazırlanamadı) isteğin dilinde: `ciktiHata`
@@ -383,6 +410,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `tests/dil-magaza-kalan.test.ts`, `tests/dil-magaza-kalan-db.test.ts`: yabancı şubenin dosyası iki dilde hücre hücre aynı rakam ve formül,
   açılış düzeltmesi, harcama notu, uçların açıklamaları; Türkçesi `tests/fixtures/para-altin/dil-magaza` ile bayt bayt aynı. İki dilde aynı
   yazan hücre yalnız kişinin yazdığı ad ya da not olabilir.
+- `tests/is-yeri.test.ts`, `tests/magaza-sozu-db.test.ts`: mağaza seçiliyken açık sayfalarda iki dilde kafe sözü yok, kapalı sayfanın başlığı
+  kartıyla aynı; kafede metin bugünkü. `tests/dil-kayitli-kategori.test.ts`: panelin açtığı kategorilerin adı göçlerdekiyle aynı.
 - `tests/dil-sabit-gider.test.ts`: Sabit giderler'in özeti, listesi, geçmişi, pencereleri ve yatırımlar iki dilde aynı tutar, sıra,
   seçenek ve renkle; tutar kutularının eyleme gönderdiği kayıt aynı, iki türlü okunan yazım gönderilmez.
 - `tests/dil-onay-formu.test.ts`, `tests/dil-ay-bilgisi-formu.test.ts`: formun gösterdiği tutar, kutusuna aynen yazılınca
@@ -467,5 +496,5 @@ tamamının çevrilmiş olmasını ister. Bir yol eklenince `tests/dil-magaza-yo
 | `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `/panel/magaza/stok`, `/panel/magaza/depolar`, `/panel/magaza/depolar/[id]` | Müdür | `dil-magaza` (#614) |
 
 Listede Türkçe kalan yol yoktur (0.146.0'dan beri). Kafeye özel ekranlar (Siparişler, Karaoke, Zayi & ikram, Reçete defteri,
-Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir, başlığı da kartla aynı dildedir. Kafede müdürün ve personelin açabildiği tek
+Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir, başlığı da kartla aynı ad ve dildedir (Mağazanın sözü). Kafede müdürün ve personelin açabildiği tek
 çevrilmemiş ekran Reçete defteridir; yurt dışı kafesinde kapalıdır.

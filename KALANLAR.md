@@ -92,13 +92,19 @@ Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yal
 
 **Birleştirilmeyi bekliyor (25 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.163.0,
 göç yok).** Yükleme iskeleti, içeriği okunamayan bildirim, açılış düzeltmesi cümlesi, harcamanın kaynak notu, yabancı şubenin dışa aktarım
-dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe görende her şey aynı ([docs/DIL.md](docs/DIL.md) › İndirilen dosyalar). Kalanlar:
+dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe görende her şey aynı ([docs/DIL.md](docs/DIL.md) › İndirilen dosyalar).
+Panelin açtığı harcama kategorileri ve Onaylar'ın son kararları da okuyanın dilinde. Mağaza seçiliyken ekranlarda kafeye özgü söz yok, iki dilde;
+kapalı ekranın başlığı kartıyla aynı (› Mağazanın sözü). Kalanlar:
 
 1. Ayarlar'daki dosya kartlarının kapalı nedeni ve yedek uçlarının iletileri Ayarlar'la birlikte çevrilir.
 2. Fatura kalemleri, tedarikçi fiyatları ve fatura belgesi uçlarının iletileri kendi ekranlarıyla (faturalar, ürünler ve reçete dalgası).
 3. Kasa raporunun İngilizce e-postasında ve WhatsApp metninde kasanın yazdığı açılış düzeltmesi Türkçe kalır (karar ister).
 4. Telefona kurulan uygulamanın kısayol adları Türkçe.
 5. Kullanıcılar ve Şubeler sayfalarının yüklenirken görünen başlığı kendi ekranlarıyla çevrilir (`tests/dil-iskelet.test.ts` › `SONRAKI`).
+   Kullanıcılar'ın rol tablosu bütün şubelerin işini anlatır: kafe sözleri mağaza seçiliyken de durur, ekranla birlikte ele alınır.
+6. Hesabım › Şube görünümü hesabın bütün şubelerini anlatır; mağaza seçiliyken de kafenin ekranlarını anar.
+7. Mağazada kapalı ekranın tarayıcı sekmesindeki adı, çevrilmemiş sayfalarda Türkçe kalır; sayfasıyla çevrilir.
+8. Mağazanın Türkçe çalışma kitabı eski metniyle kalır (dosyanın baytları değişmesin diye); mağazanın sözüne geçmesi karar ister.
 
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe

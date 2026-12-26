@@ -12,7 +12,12 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Dosya indirilemediğinde çıkan açıklama kişinin dilinde.
 - Yurt dışı mağazasında Satışlar ve Yardım açılırken başlık baştan okuyanın dilinde; önce Türkçe başlık görünmez.
 - Paneli İngilizce gören kişi panelin yazdığı harcama açıklamasına, notuna ya da kontrol listesinin fotoğraf cümlesine bir şey eklerse kayıttaki cümle Türkçe kalır, eklediği yazdığı gibi durur.
-- Paneli Türkçe kullananlarda sözler ve dosyalar aynı kalır. Muhasebeciye giden dosyalar, e-postalar ve WhatsApp metni değişmez.
+- Panelin hazır harcama kategorileri ("Nakit malzeme alımı" gibi) İngilizce seçen kişide her ekranda ve dışa aktarma dosyasında İngilizce. Kendi yazdığınız ya da değiştirdiğiniz ad yazdığınız gibi görünür.
+- Onaylar'daki son kararların başlıkları ve panelin yazdığı notlar İngilizce seçen kişide İngilizce.
+- İngilizce hazırlanan vardiya planının, aylık kontrol listesi belgesinin ve personel belgesinin dosya adı da İngilizce.
+- Mağaza seçiliyken panelde kafeye özgü söz yok, Türkçede de İngilizcede de: arama ekranları arar, örnekler ve açıklamalar mağazanın işine göre yazılır, karaoke, reçete ve zayi anılmaz. Mağazanın İngilizce dosyası da mağazada doğru olanı söyler.
+- Mağazada kullanılmayan bir ekran adresle açılırsa başlığı ve açıklaması aynı dilde; kafeyi anlatan açıklama ve düğmeler görünmez.
+- Kafelerde sözler ve dosyalar aynı kalır. Muhasebeciye giden dosyalar, e-postalar ve WhatsApp metni değişmez.
 
 ## 0.162.0 (25 Aralık 2026)
 
