@@ -21,8 +21,9 @@ import { BELGE_YOK, gecmiseYaz, subeKilitle, type StokKisisi, type Tx } from "./
 
 /**
  * Ürünün son bilinen yerini yazma (docs/PERAKENDE-KATALOG.md §9 › Son bilinen yer; kural src/lib/perakende/raf-yeri.ts, okuma
- * raf-yeri.ts). `magaza_stok_raf_kayitlari`'na yazan tek yer: `raflariYaz`. Satır yalnız eklenir ve bir yerdeki rafların
- * tamamıdır; sayım, okutma, belge satırı, stok ve özet değişmez, miktar okunmaz ve yazılmaz.
+ * raf-yeri.ts). `magaza_stok_raf_kayitlari`'na yazan tek yer. Satırı `raflariYaz` ekler ve satır bir yerdeki rafların tamamıdır;
+ * yazılmış satırda yalnız adı değişen bölümün adı değişir (`bolumAdiniTasi`). Sayım, okutma, belge satırı, stok ve özet
+ * değişmez, miktar okunmaz ve yazılmaz.
  *
  * Kilit: şubenin ve deponun satırı paylaşımlı (`for share`, okutmayla aynı: süren sayımın okutması beklemez), yazanlar kendi
  * aralarında şubenin danışma kilidiyle sırada (`rafKilidi`). Menü işareti yazımla aynı işlemde, işlem başına bir kez, en son oynar
@@ -103,6 +104,18 @@ export async function raflariYaz(tx: Tx, kim: { id: number | null; name: string 
   for (let i = 0; i < kayitlar.length; i += 1000) await tx.insert(s.magazaStokRafKayitlari).values(kayitlar.slice(i, i + 1000));
   await touchBranchMenu(tx, [sube.id]);
   return kayitlar.length;
+}
+
+/**
+ * Deponun bölümünün adı değişince o deponun kayıtlarındaki adı da değişir (sayımın okutması bölümü kimliğiyle tutar, notun metni
+ * değişmez). Bölümün yazımıyla aynı işlemde, deponun satırı `for update` kilitliyken; menü işaretini çağıran oynatır
+ */
+export async function bolumAdiniTasi(tx: Tx, subeId: string, depoId: number, eski: string, yeni: string): Promise<void> {
+  const t = s.magazaStokRafKayitlari;
+  await tx
+    .update(t)
+    .set({ raflar: sql`array_replace(${t.raflar}, ${eski}, ${yeni})` })
+    .where(and(eq(t.branchId, subeId), eq(t.depoId, depoId), sql`${eski} = any(${t.raflar})`));
 }
 
 /** İşlem geçmişinde rafların yazılışı: en çok 200 harf */

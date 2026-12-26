@@ -43,6 +43,7 @@ import { magazaHata } from "@/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK, depoAdlariAyni, depoBakiyeleriOku } from "@/lib/perakende/ic-depo";
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { ACIK_SAYIM_DURUMLARI, belgeSemaHatasi, type SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
+import { raflariSinirla } from "@/lib/perakende/raf-yeri";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
 import { anMetni, saatDilimiOf, stokGizli, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
 import { can } from "@/lib/roles";
@@ -50,6 +51,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { ACIK_BELGE_DURUMLARI, adKilidi, depoKilitle, subeyiKilitle, yazimKapisi } from "./ic-depo";
+import { bolumAdiniTasi, raflariYaz } from "./raf-kaydi";
 import { rafIsaretiniOynat } from "./raf-yeri";
 import { beklenenGorur, belgeEtiketi, gecmiseYaz, kisiKapisi, korSayimKapsamlari, subeKapisi, tekilIhlali, type Belge, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
 
@@ -334,6 +336,7 @@ export async function bolumKaydet(kisi: StokKisisi, subeId: string, depoId: unkn
       if (mevcut.some((x) => x.id !== eski.id && depoAdlariAyni(x.ad, d.ad))) throw new UserError(BOLUM_AD_VAR);
       if (eski.ad === d.ad) return { id: eski.id, ad: eski.ad, arsiv: eski.arsivlendiAt !== null };
       const [r] = await tx.update(t).set({ ad: d.ad, guncelleyenId: kisi.id, updatedAt: new Date() }).where(eq(t.id, eski.id)).returning();
+      await bolumAdiniTasi(tx, sube.id, depo.id, eski.ad, r.ad);
       await gecmiseYaz(tx, kisi, sube.id, "Depo bölümünün adı değişti", `${depo.ad} › ${r.ad} (önceki adı ${eski.ad})`);
       adDegisti = true;
       return { id: r.id, ad: r.ad, arsiv: r.arsivlendiAt !== null };
@@ -664,6 +667,18 @@ export async function bolumTasi(kisi: StokKisisi, subeId: string, girdi: unknown
     const satirlar = hareketler.map((x) => ({ branchId: sube.id, islemId: g.islemId, ...x }));
     for (let i = 0; i < satirlar.length; i += 1000) await tx.insert(h).values(satirlar.slice(i, i + 1000));
     await gecmiseYaz(tx, kisi, sube.id, "Bölümler arası taşındı", `${depo.ad}: ${kaynak?.ad ?? "Bölümsüz"} → ${hedef?.ad ?? "Bölümsüz"}, ${sonuc.urun} ürün, ${sonuc.adet} adet`);
+    // Taşıma ürünün yerini de söyler: kaldığı adlı bölümler (Bölümsüz ve arşivdeki bölüm yazılmaz, hiçbiri yoksa yeri bilinmiyor)
+    const adlar = new Map(bolumler.filter((x) => !x.arsiv).map((x) => [x.id, x.ad]));
+    const kaldigi = new Map(ids.map((id) => [id, new Map(stok.get(id))]));
+    for (const { urunId, bolumId, miktar } of hareketler) kaldigi.get(urunId)!.set(bolumId, (kaldigi.get(urunId)!.get(bolumId) ?? 0) + miktar);
+    // On bölümden çoksa taşındığı bölüm hep yazılır
+    const yerler = [...kaldigi].map(([urunId, l]) => ({
+      urunId,
+      depoId: depo.id,
+      raflar: raflariSinirla([...l].flatMap(([id, n]) => (n > 0 && adlar.has(id) ? [{ ad: adlar.get(id)!, an: Number(id === g.hedefBolumId) }] : []))).raflar,
+      an,
+    }));
+    await raflariYaz(tx, kisi, sube.id, yerler, "bolum");
     return { ...sonuc, tekrar: false };
   });
 }

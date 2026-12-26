@@ -609,6 +609,75 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     assert.doesNotMatch((await gecmis("Ürünün yeri değişti")).at(-1)!, /\b(41|12|29|97)\b|GIZLI/);
   });
 
+  test("bölümler arası taşıma son sözdür: ürünün kaldığı adlı bölümler yazılır, işaret bir kez oynar, aynı istek yeniden yazmaz", async () => {
+    const tasi = (u: Urun, kaynak: number | null, hedef: number | null, adet: number, islemId = randomUUID(), k: Kisi = kisi.ana) =>
+      y.bolumTasi(k, SUBE, { islemId, depoId: arka, kaynakBolumId: kaynak, hedefBolumId: hedef, satirlar: [{ urunId: urun[u], adet }] }, db);
+    await say([{ u: "bej", raf: "R7" }, { u: "gri", raf: "R7" }], { depo: arka });
+    await say([{ u: "bej", raf: "Raf 3" }]);
+    const [a, b2] = [(await y.bolumKaydet(kisi.ana, SUBE, arka, { ad: "Shelf A" }, db)).id, (await y.bolumKaydet(kisi.ana, SUBE, arka, { ad: "Shelf B" }, db)).id];
+    await ozet([[urun.bej, 14], [urun.gri, 7]], [[arka, urun.bej, 7], [arka, urun.gri, 7]]);
+    await sonra();
+    const once = await sayimVerisi();
+    const n = await sayac();
+    const islemId = randomUUID();
+    await tasi("bej", null, a, 3, islemId);
+    assert.equal(await sayac(), n + 1);
+    assert.equal((await kalem("bej")).raf, "Raf 3 · Back room: Shelf A", "Bölümsüz'de kalanın adı yazılmaz, Mağaza'nın notu değişmez");
+    assert.deepEqual(await yerler("gri"), ["Back room: R7"], "taşınmayan ürünün notu durur");
+    assert.deepEqual(await yerler("bej"), ["Raf 3"], "kart bölümü stokta zaten söyler");
+    // Aynı istek ikinci kez: ne satır ne işaret
+    const kayit = (await kayitlar()).length;
+    assert.equal((await tasi("bej", null, a, 3, islemId)).tekrar, true);
+    assert.deepEqual([(await kayitlar()).length, await sayac()], [kayit, n + 1]);
+    await tasi("bej", a, b2, 1);
+    assert.equal((await kalem("bej")).raf, "Raf 3 · Back room: Shelf A, Shelf B");
+    // Reddedilen taşıma satır bırakmaz
+    await assert.rejects(tasi("bej", a, b2, 99));
+    assert.equal((await kayitlar()).length, kayit + 1);
+
+    // Ad değişince kasanın metni de; elle yazılmış kayıttaki bölüm adı da değişir, öbür deponun ve Mağaza'nın aynı adlı rafı durur
+    await duzelt("gri", ["Shelf A", "R7"], arka);
+    await duzelt("havlu", ["Shelf A"]);
+    await sonra();
+    const m = await sayac();
+    await y.bolumKaydet(kisi.ana, SUBE, arka, { id: a, ad: "Shelf Z" }, db);
+    await sonra();
+    assert.equal(await sayac(), m + 1);
+    assert.deepEqual([(await kalem("bej")).raf, (await kalem("gri")).raf, (await kalem("havlu")).raf], ["Raf 3 · Back room: Shelf B, Shelf Z", "Back room: R7, Shelf Z", "Shelf A"]);
+
+    // Bölümsüz'e dönen ürünün yeri yazılmaz, sayımın eski notu geri gelmez
+    await tasi("bej", a, null, 2);
+    assert.equal((await kalem("bej")).raf, "Raf 3 · Back room: Shelf B");
+    await tasi("bej", b2, null, 1);
+    assert.equal((await kalem("bej")).raf, "Raf 3");
+    // Bölümden çıkmış ve arşivlenmiş bölümün adı yazılmaz; sayımların notları olduğu gibi durur
+    await y.bolumArsivle(kisi.ana, SUBE, arka, a, db);
+    assert.equal((await kalem("gri")).raf, "Back room: R7");
+    const simdi = await sayimVerisi();
+    for (const t of Object.keys(once).filter((x) => x !== "magaza_stok_bolum_hareketleri")) assert.deepEqual(simdi[t], once[t], t);
+    const satir = (await kayitlar()).filter((x) => x.kaynak === "bolum");
+    assert.deepEqual(satir.map((x) => [x.urunId, x.depoId, x.raflar, x.belgeId]), [
+      [urun.bej, arka, ["Shelf Z"], null],
+      [urun.bej, arka, ["Shelf B", "Shelf Z"], null],
+      [urun.bej, arka, ["Shelf B"], null],
+      [urun.bej, arka, [], null],
+    ]);
+  });
+
+  test("bölümler arası taşıma arşivdeki depodan da olur; on ikiden çok bölümde duran ürünün yazılan yerleri ondur, taşındığı bölüm içinde", async () => {
+    const ids: number[] = [];
+    for (let i = 1; i <= 12; i++) ids.push((await y.bolumKaydet(kisi.ana, SUBE, arka, { ad: `Shelf ${i}` }, db)).id);
+    await ozet([[urun.bej, 40]], [[arka, urun.bej, 40]]);
+    const tasi = (kaynak: number | null, hedef: number | null, adet: number) => y.bolumTasi(kisi.ana, SUBE, { islemId: randomUUID(), depoId: arka, kaynakBolumId: kaynak, hedefBolumId: hedef, satirlar: [{ urunId: urun.bej, adet }] }, db);
+    for (const id of ids) await tasi(null, id, 2);
+    const son = (await kayitlar()).at(-1)!;
+    assert.deepEqual([son.raflar.length, son.raflar[0]], [10, "Shelf 12"]);
+    await db.update(s.magazaDepolari).set({ arsivlendiAt: new Date() }).where(eq(s.magazaDepolari.id, arka));
+    await tasi(ids[0], null, 2);
+    assert.equal((await kayitlar()).at(-1)!.raflar.length, 10);
+    assert.deepEqual(await yerler("bej"), [], "arşivdeki deponun yeri yazılmaz");
+  });
+
   test("kafe: menünün yanıtı ve sorguları mağazanın sayımından etkilenmez", async () => {
     const oku = async (sube: string) => {
       gunluk.length = 0;
