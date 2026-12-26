@@ -13,6 +13,7 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
+import type { IsletmeToolDeps } from "@/server/ai/assistant/isletme-tools";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
@@ -21,6 +22,8 @@ import { can } from "@/lib/roles";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { currentBranches, currentBranchScope, staffBranchLock } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
+import { cashOutsBetween } from "@/server/data/cash-outs";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAsilposDayEnd, loadAsilposZTotals } from "@/server/data/asilpos-day-end";
@@ -109,7 +112,18 @@ export async function pendingFor(user: ReadUser, notificationsOf: () => Promise<
   };
 }
 
-export const assistantReads: ReadToolDeps & StockToolDeps = {
+/**
+ * İşletme okumaları yalnız bütün şubelerin yöneticisine: rol OTURUMDAN okunur (araç bağlamına güvenilmez). Uç zaten
+ * reddeder; okuyucu başka bir yoldan çağrılırsa da veri dönmez
+ */
+async function tamYonetici(): Promise<ReadUser> {
+  const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
+  if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("İşletme okumaları yalnız yöneticiye");
+  return user;
+}
+
+export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   branches: async () => {
     const [scope, rows] = await Promise.all([currentBranchScope(), listBranches()]);
     return { scope, rows };
@@ -194,4 +208,25 @@ export const assistantReads: ReadToolDeps & StockToolDeps = {
   ledger: (branchId, opts) => loadLedgerView(branchId, new Date(), { seal: opts.seal }),
   // Mal girişi sayfasının Son kayıtlar listesi; tutar yalnız yöneticiye (withAmount)
   recentEntries: (branchId, opts) => loadRecentEntries(branchId, { withAmount: opts.withAmount, limit: opts.limit }),
+  // İşletme okumaları (src/server/ai/assistant/isletme-tools.ts). Kasa ekranının satırları; yer, açıklama, fiş no ve kişi atılır
+  cashOuts: async (from, to, branchId) => {
+    await tamYonetici();
+    return (await cashOutsBetween(from, to, branchId ?? undefined)).map((r) => ({
+      id: r.id,
+      date: r.date,
+      kind: r.kind,
+      amount: r.amount,
+      category: r.categoryName,
+      docType: r.docType,
+      photo: r.photoId !== null,
+      fromPos: r.asilposId !== null,
+      awaitingCategory: r.asilposAwaitingCategory,
+    }));
+  },
+  // Faturalar'ın "Kasadan faturalı alımlar" listesi (aynı süzgeç); yalnız gün, şube ve tutar
+  cashOutInvoices: async (branchId) => {
+    await tamYonetici();
+    const [state, branches] = await Promise.all([loadCashOutInvoiceState(), listBranches()]);
+    return scopeCashOutInvoiceState(state, branchId ?? ALL_BRANCHES, branches).pending.map((r) => ({ date: r.date, branchId: r.branchId, amount: r.amount }));
+  },
 };

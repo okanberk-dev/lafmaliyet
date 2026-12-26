@@ -509,7 +509,8 @@ test("hepsi: personel okuyamaz; araç hatası Claude'a is_error; açıklamalar '
 
 test("araç listesi: okuma araçları işlem rehberinden ve işlem araçlarından önce; strict kümesi sınıra sığar, önce işlem araçları", () => {
   const stock = { stockAccess: () => Promise.reject(new Error("x")), ledger: () => Promise.reject(new Error("x")), recentEntries: async () => [] };
-  const tools = allAssistantTools([], { unlinked: async () => ({ items: [], total: 0 }), plan: async () => Promise.reject(new Error("x")), ...fakeDeps(), ...stock });
+  const isletme = { cashOuts: async () => [], cashOutInvoices: async () => [] };
+  const tools = allAssistantTools([], { unlinked: async () => ({ items: [], total: 0 }), plan: async () => Promise.reject(new Error("x")), ...fakeDeps(), ...stock, ...isletme });
   const names = tools.map((t) => t.name);
   const readNames = Object.keys(READ_TOOL_LABELS);
   const firstOp = names.indexOf("islem_rehberi");
@@ -738,6 +739,10 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/waste": ["productLabel"],
     // Şubelerle sınırlı yöneticiye okuyucular kapalı (docs/ROLLER.md › Şubelerle sınırlı yönetici)
     "@/lib/yonetici-kapsami": ["kapsamliMi"],
+    // İşletme okumaları (0.169.0): sayfaların okuyucuları, yalnız okur
+    "@/server/ai/assistant/isletme-tools": ["IsletmeToolDeps"],
+    "@/server/data/cash-out-invoices": ["loadCashOutInvoiceState", "scopeCashOutInvoiceState"],
+    "@/server/data/cash-outs": ["cashOutsBetween"],
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],
     "@/server/ai/assistant/stok-tools": ["StockToolDeps"],
     "@/lib/stok-defteri/gorunum": ["stockLedgerAudience"],
@@ -770,7 +775,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
   const body = code("src/server/assistant-reads/index.ts");
   assert.doesNotMatch(body, /\.(insert|update|delete)\(|refresh\(|revalidate|handlePosDay|noteUnverified|asilpos\/(gun-sonu|ingest|admin)/);
   // Okuma araçlarının saf modülü sunucuya uzanmaz (yalnız tür)
-  assert.doesNotMatch(read("src/server/ai/assistant/read-tools.ts"), /^import (?!type)[^;]*from "@\/server\//m);
+  for (const f of ["read-tools", "isletme-tools"]) assert.doesNotMatch(read(`src/server/ai/assistant/${f}.ts`), /^import (?!type)[^;]*from "@\/server\//m, f);
   // Eklenen okuyucuların gövdeleri yalnız select
   const fnBody = (file: string, name: string) => {
     const s = read(file);

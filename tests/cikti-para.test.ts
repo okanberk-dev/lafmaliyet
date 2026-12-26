@@ -46,6 +46,7 @@ const ARAC_DOSYALARI = [
   "src/server/mcp/tools.ts",
   "src/server/ai/assistant/read-tools.ts",
   "src/server/ai/assistant/stok-tools.ts",
+  "src/server/ai/assistant/isletme-tools.ts",
   "src/server/ai/assistant/tool-defs.ts",
   "src/server/ai/assistant/op-tools.ts",
   "src/server/asistan-ses/ek-araclar.ts",
@@ -172,6 +173,8 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     "arac:asilpos_durumu",
     "arac:bugun_ozeti",
     "arac:bekleyen_isler",
+    // 0.169.0: Kasa ekranının satırları şubenin para biriminde
+    "arac:kasadan_cikanlar",
     "arac:gelir_gider",
     "arac:kacak_kayip",
     "arac:zayi",

@@ -291,6 +291,8 @@ const shiftDay = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:0
 /** Sorudaki sözcüğe göre kayıtlı yanıtın çağıracağı araç ve girdisi (sıra önemli: ilk eşleşen) */
 const ASSISTANT_ROUTES: [RegExp, string, (today: string, question: string) => Record<string, unknown>][] = [
   [/\bsil\b|silmek|toplu|parolamı|şifremi/i, "islem_rehberi", (_t, q) => ({ konu: q.slice(0, 200) })],
+  // İşletme okumaları (isletme-tools.ts); İngilizce örnekler İngilizce paneli denemek için
+  [/kasadan (ne )?çık|out of the till|cash[- ]outs?/i, "kasadan_cikanlar", (today) => ({ baslangic: shiftDay(today, -30), bitis: today })],
   [/gün sonu|gun sonu|kasa tuttu/i, "gun_sonu", () => ({})],
   // Eski adla soran da aynı araca (ad değişikliği)
   [new RegExp(`asilpos|${ESKI_URUN_ADI}`, "i"), "asilpos_durumu", () => ({})],
