@@ -63,7 +63,8 @@ export async function writeAsilposSwitchDay(db: DB, me: Actor, branchId: string,
     // Kapalı dönem (R7): kaynağı değişen günlerin ayları (switchAffectedMonths) kapalı olmamalı
     const gunler = switchAffectedMonths(prev, day, today).map((m) => `${m}-01`);
     const kapali = await loadClosedPeriods(tx);
-    if (lockRefusal(gunler, kapali, "tr")) throw new UserError(ikiDilde((dil) => lockRefusal(gunler, kapali, dil)!));
+    const refusal = lockRefusal(gunler, kapali, "tr");
+    if (refusal) throw new UserError(ikiDilde((dil) => lockRefusal(gunler, kapali, dil) ?? refusal));
     await putBranchSetting(tx, ASILPOS_GROUP, branchId, { switchDay: day }, me.name);
     // Birden çok kasada işlem geçmişi şubenin adıyla
     return ikiDilde((dil) => gecisGunuMetin(dil).degisti(tillIds.length > 1 ? branch.name : null, switchText(prev, branch.businessType, dil), switchText(day, branch.businessType, dil)));

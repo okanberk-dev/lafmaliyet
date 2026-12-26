@@ -6,7 +6,7 @@ import { DURUM_ANAHTARI, ZIL_ONEKI } from "./eski-adlar";
 import { KASA_SUBE_KIMLIGI } from "./kasa-yollari";
 
 import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
-import { bicim } from "@/lib/dil/bicim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { paraBirimiAdi } from "@/lib/yabanci-rapor";
 import { addDays, dayLocativeTR, dayMonthTR } from "@/lib/reminders";
 
@@ -299,13 +299,13 @@ export function rejectionBells(o: {
 export function clearedText(e: AsilposRejection, today: string, dil: Dil = VARSAYILAN_DIL): string {
   const m = asilposDurumMetin(dil);
   const day = e.date ? dayText(e.date, today, dil) : null;
-  return `${e.clearedAt ? m.ret.silindi(day, bicim(dil).tarihSaat(e.clearedAt)) : m.ret.kayitYok(day)}. ${m.gonderIpucu}`;
+  return `${e.clearedAt ? m.ret.silindi(day, ortakBicim(dil).tarihSaat(e.clearedAt)) : m.ret.kayitYok(day)}. ${m.gonderIpucu}`;
 }
 
 /** İmzası doğrulanamayan isteklerin metni (yabancı bir istek de olabilir: suçlamadan) */
 export function unverifiedText(u: AsilposUnverified, dil: Dil = VARSAYILAN_DIL): string {
   const m = asilposDurumMetin(dil).imzasiz;
-  const b = bicim(dil);
+  const b = ortakBicim(dil);
   return m.sayac(u.lastStatus === 413 ? m.buyuk : m.imza, b.tarihSaat(u.lastAt), b.num(u.count));
 }
 
@@ -443,7 +443,7 @@ export function asilposCardSummary(c: AsilposCardInput, dil: Dil = VARSAYILAN_DI
 function summaryOf(c: AsilposCardInput, dil: Dil): Omit<AsilposCardSummary, "dayRejections" | "undated" | "alerts" | "short"> {
   const m = asilposDurumMetin(dil).ozet;
   const lines: string[] = [];
-  const last = c.lastDay ? m.sonGun(dayText(c.lastDay.date, c.today, dil), c.lastDay.zNo, bicim(dil).tarihSaat(c.lastDay.receivedAt)) : null;
+  const last = c.lastDay ? m.sonGun(dayText(c.lastDay.date, c.today, dil), c.lastDay.zNo, ortakBicim(dil).tarihSaat(c.lastDay.receivedAt)) : null;
 
   if (c.secretProblem) {
     const legacy = c.secretLegacy ?? true;

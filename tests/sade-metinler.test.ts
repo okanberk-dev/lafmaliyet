@@ -9,6 +9,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { asilposKartMetin } from "../src/app/panel/ayarlar/asilpos-metin";
+
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 /** Yorumlar atılır: belge yolu kodun açıklamasında kalabilir, ekranda değil */
 const code = (p: string) =>
@@ -18,8 +20,9 @@ const code = (p: string) =>
 
 test("Ayarlar › AsilPOS (kasa): anahtar talimatı yok; geçiş günü seçildikten sonra 'Eski kasa sayılır' cümlesi yok", () => {
   const card = code("src/app/panel/ayarlar/asilpos-card.tsx");
-  assert.doesNotMatch(card, /LAFMALIYET_SYNC_SECRET|Açılış sırası|docs\/ASILPOS\.md/);
-  assert.match(card, /anySwitch\s*\?\s*"Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir\."/);
+  for (const p of [card, code("src/app/panel/ayarlar/asilpos-metin.ts")]) assert.doesNotMatch(p, /LAFMALIYET_SYNC_SECRET|Açılış sırası|docs\/ASILPOS\.md/);
+  assert.match(card, /anySwitch\s*\?\s*m\.aciklama :/);
+  assert.equal(asilposKartMetin.tr.aciklama, "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir.");
 });
 
 test("Ayarlar › laffogato.net ve Yedek: bağlıyken imza ve belge yolu anlatılmaz", () => {

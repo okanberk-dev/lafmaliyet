@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
 import { asilposCardSummary, clearedText, isUnverifiedAfterOk, rejectionText, unverifiedText } from "@/lib/asilpos/status";
 import type { Dil } from "@/lib/dil";
-import { bicim } from "@/lib/dil/bicim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { longDateTR } from "@/lib/reminders";
 import type { AsilposCardData } from "@/server/asilpos/status";
 
@@ -21,7 +21,7 @@ const UNVERIFIED_DAYS = 14;
 /** Güne göre retler ve çözümü, güne bağlanamayan son ret, imzası doğrulanamayan istekler */
 export function KasaRetleri({ data, now, dil }: { data: AsilposCardData; now: Date; dil: Dil }) {
   const m = asilposKartMetin(dil).ret;
-  const an = bicim(dil).tarihSaat;
+  const an = ortakBicim(dil).tarihSaat;
   const sum = asilposCardSummary(data, dil);
   const { state, today } = data;
   const linked = data.secretProblem === null;
@@ -69,7 +69,7 @@ export function KasaRetleri({ data, now, dil }: { data: AsilposCardData; now: Da
 export function GelenGunler({ data, tutar, dil }: { data: AsilposCardData; tutar?: (zTotal: number) => string; dil: Dil }) {
   if (!data.days.length) return null;
   const m = asilposKartMetin(dil).gunler;
-  const { num, tarihSaat } = bicim(dil);
+  const { num, tarihSaat } = ortakBicim(dil);
   return (
     <div className="space-y-2">
       <p className="text-[13px] font-medium text-ink-soft">{data.totalDays > data.days.length ? m.sinirli(data.days.length, num(data.totalDays)) : m.baslik}</p>
