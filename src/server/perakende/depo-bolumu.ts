@@ -1,8 +1,10 @@
 import "server-only";
 
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { hasFeature } from "@/lib/branch-features";
+import { adlariTekle, bolumleriEkleSemasi, urunYerlesimleri, type OkutulanYer, type SayimOkutmasi, type UrunYerlesimi } from "@/lib/perakende/bolum-yerlesim";
 import {
   belgeBolumHareketleri,
   BOLUM_ACIK_BELGE,
@@ -42,6 +44,7 @@ import {
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK, depoAdlariAyni, depoBakiyeleriOku } from "@/lib/perakende/ic-depo";
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
+import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import { ACIK_SAYIM_DURUMLARI, belgeSemaHatasi, type SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import { raflariSinirla } from "@/lib/perakende/raf-yeri";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
@@ -52,8 +55,9 @@ import { UserError } from "@/server/user-error";
 
 import { ACIK_BELGE_DURUMLARI, adKilidi, depoKilitle, subeyiKilitle, yazimKapisi } from "./ic-depo";
 import { bolumAdiniTasi, raflariYaz } from "./raf-kaydi";
-import { rafIsaretiniOynat } from "./raf-yeri";
+import { rafIsaretiniOynat, rafSozleri } from "./raf-yeri";
 import { beklenenGorur, belgeEtiketi, gecmiseYaz, kisiKapisi, korSayimKapsamlari, subeKapisi, tekilIhlali, type Belge, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
+import { adAramasi } from "./urun-arama";
 
 /**
  * Depo bölümlerinin veri katmanı (docs/MAGAZA-STOK.md › Depo bölümleri): bölüm listesi ve düzenlemesi, bölüm miktarları,
@@ -349,6 +353,50 @@ export async function bolumKaydet(kisi: StokKisisi, subeId: string, depoId: unkn
   }
 }
 
+/** Tek seferde açılan bölümler: yeni açılanlar ve depoda zaten bu adla olanlar (yeniden açılmaz, değişmez) */
+export interface EklenenBolumler {
+  eklenen: KaydedilenBolum[];
+  /** `arsiv`: arşivde duruyor */
+  var: { ad: string; arsiv: boolean }[];
+}
+
+/**
+ * Birden çok bölümü tek işlemde açar; hepsi ya da hiçbiri (geçersiz ad ya da 200 sınırı hepsini durdurur). Depoda aynı adla olan
+ * bölüm atlanır ve yanıtta yazar: yanıtı gelmeyen istek yeniden gönderilince ikinci kez bölüm açılmaz. Kilitler `bolumKaydet`'inki,
+ * tek tek açmaktan daha kısa
+ */
+export async function bolumleriEkle(kisi: StokKisisi, subeId: string, depoId: unknown, girdi: unknown, db: DB = getDb()): Promise<EklenenBolumler> {
+  bolumYetkisi(kisi);
+  const sube = await yazimKapisi(db, kisi, subeId);
+  const p = bolumleriEkleSemasi.safeParse(girdi);
+  if (!p.success) throw new UserError(belgeSemaHatasi(p.error));
+  const adlar = adlariTekle(p.data.adlar);
+  const t = s.magazaDepoBolumleri;
+  try {
+    return await db.transaction(async (tx) => {
+      await subeyiKilitle(tx, sube.id);
+      const depo = await depoKilitle(tx, sube.id, depoId);
+      await adKilidi(tx, sube.id);
+      if (depo.arsivlendiAt) throw new UserError(DEPO_ARSIVDE);
+      const mevcut = await tx.select({ ad: t.ad, arsivlendiAt: t.arsivlendiAt }).from(t).where(and(eq(t.branchId, sube.id), eq(t.depoId, depo.id)));
+      const ayni = adlar.flatMap((ad) => mevcut.filter((x) => depoAdlariAyni(x.ad, ad)));
+      const yeni = adlar.filter((ad) => !mevcut.some((x) => depoAdlariAyni(x.ad, ad)));
+      if (mevcut.length + yeni.length > BOLUM_SAYISI_EN_COK) throw new UserError(BOLUM_COK);
+      const rows = yeni.length
+        ? await tx
+            .insert(t)
+            .values(yeni.map((ad) => ({ branchId: sube.id, depoId: depo.id, ad, olusturanId: kisi.id, guncelleyenId: kisi.id })))
+            .returning({ id: t.id, ad: t.ad })
+        : [];
+      if (rows.length) await gecmiseYaz(tx, kisi, sube.id, rows.length === 1 ? "Depo bölümü eklendi" : "Depo bölümleri eklendi", `${depo.ad} › ${rows.map((r) => r.ad).join(", ")}`);
+      return { eklenen: rows.map((r) => ({ id: r.id, ad: r.ad, arsiv: false })), var: ayni.map((x) => ({ ad: x.ad, arsiv: x.arsivlendiAt !== null })) };
+    });
+  } catch (e) {
+    if (!(e instanceof UserError) && tekilIhlali(e)?.includes("magaza_depo_bolumleri_ad")) throw new UserError(BOLUM_AD_VAR);
+    throw e;
+  }
+}
+
 /** Bölümün satırı, deposunun yazım kilidi altında */
 async function bolumuKilitle(tx: Tx, subeId: string, depoId: unknown, id: unknown) {
   const depo = await depoKilitle(tx, subeId, depoId);
@@ -438,6 +486,17 @@ export interface BolumdekiUrun {
   adet: number;
   /** Onaylı belgesi kasayı bekliyor: seçilemez */
   bekliyor?: true;
+  /** Yalnız Bölümsüz'de: uygulanmış sayımlarda okutulduğu yerler */
+  yerlesim?: UrunYerlesimi;
+}
+
+/** Ürünlerin okutulduğu sayım (süzgeçte "24 Aralık · Ayşe · 45 ürün (Sayım #12)") */
+export interface SuzgecSayimi {
+  id: number;
+  /** Uygulandığı an (ISO) */
+  an: string;
+  /** Sayımı açan */
+  kisi: string | null;
 }
 
 /** Bir bölümün (ya da Bölümsüz'ün) içindekiler, ürün adına göre */
@@ -451,6 +510,9 @@ export interface Bolumdekiler {
   bekleyen: number;
   /** Kasa depo dağılımını bildirdi mi; bildirmediyse taşınmaz */
   dagilim: boolean;
+  /** Yalnız Bölümsüz'de ve listedeki bir ürün uygulanmış sayımda okutulduysa: süzgecin rafları ve sayımları */
+  yerler?: OkutulanYer[];
+  sayimlar?: SuzgecSayimi[];
 }
 
 /** Taşıma okumalarının kapısı: `stok.say`, kişinin şubesi, İç depolar açık */
@@ -518,8 +580,71 @@ const gizleyenSayimlar = (db: Exec, kisi: StokKisisi, subeId: string): Promise<A
 export const urunEtiketi = (u: { ad: string; nitelikler: unknown }) => [u.ad, niteliklerOzeti(Array.isArray(u.nitelikler) ? (u.nitelikler as UrunNiteligi[]) : [])].filter(Boolean).join(" ");
 
 /**
+ * Bölümsüz'deki ürünlerin (`adet`: ürün → bölümsüz adet) uygulanmış sayımlarda okutulduğu yerler; kural
+ * src/lib/perakende/bolum-yerlesim.ts. Yalnız okur, kapısız: ürünler kör sayımdan süzülmüş gelir.
+ *
+ * Sayılan sayımlar: kasada gerçekten uygulanmış olanlar (devirde gerçek olan deneme sayımı da); iptal, süren, bekleyen ve hâlâ
+ * denemede duran değil. Deponun kendi sayımı her zaman; satış alanının sayımı yalnız ürünü ondan sonra uygulanan bir transfer bu
+ * depoya getirdiyse. Reddedilen ya da kasanın uygulamadığı satırın okutması sayılmaz
+ */
+async function yerlesimleriOku(db: DB, subeId: string, depoId: number, adet: ReadonlyMap<number, number>) {
+  const ids = [...adet.keys()];
+  const urunler = sql`any(${dizi(ids)}::int[])`;
+  const [okutmalar, bilinenler, sozler] = await Promise.all([
+    db.execute(sql`
+      with b as (
+        select b.id, b.depo_id, b.uygulandi_at from magaza_stok_belgeleri b
+        where b.branch_id = ${subeId} and b.tur = 'sayim' and b.durum = 'uygulandi' and b.egitim is not true and (b.depo_id = ${depoId} or b.depo_id is null)
+      ), n as (
+        select o.belge_id, o.urun_id, nullif(btrim(o.bolum), '') raf, sum(o.adet) adet, max(o.zaman) zaman
+        from b join magaza_stok_okutmalari o on o.belge_id = b.id
+        where o.urun_id = ${urunler} and o.geri_alinan is null and not exists (select 1 from magaza_stok_okutmalari g where g.geri_alinan = o.id)
+        group by 1, 2, 3
+      ), t as (
+        select r.urun_id, t.id, t.uygulandi_at from magaza_stok_belgeleri t join magaza_stok_belge_satirlari r on r.belge_id = t.id
+        where t.branch_id = ${subeId} and t.tur = 'transfer' and t.depo_id is null and t.hedef_depo_id = ${depoId} and t.durum = 'uygulandi' and t.egitim is not true
+          and r.urun_id = ${urunler} and r.uygulanmadi is null and r.sayilan > 0
+      )
+      select n.belge_id, n.urun_id, n.raf, n.adet::float8 adet, b.depo_id is not null depoda, (extract(epoch from n.zaman) * 1000)::float8 zaman,
+        (extract(epoch from case when b.depo_id is null then g.an else b.uygulandi_at end) * 1000)::float8 an
+      from n join b on b.id = n.belge_id
+        left join lateral (select max(t.uygulandi_at) an from t where b.depo_id is null and t.urun_id = n.urun_id and (t.uygulandi_at, t.id) > (b.uygulandi_at, b.id)) g on true
+      where (b.depo_id is not null or g.an is not null)
+        and not exists (select 1 from magaza_stok_belge_satirlari r where r.belge_id = n.belge_id and r.urun_id = n.urun_id and (r.karar = 'ret' or r.uygulanmadi is not null))
+    `) as unknown as Promise<{ belge_id: number; urun_id: number; raf: string | null; adet: number; depoda: boolean; zaman: number; an: number }[]>,
+    // Taşıma ve geri alınması birbirini götürür; belgenin yazdığı satır ürünü her zaman tanıtır
+    db.execute(sql`
+      select distinct x.urun_id from (
+        select h.urun_id from magaza_stok_bolum_hareketleri h join magaza_depo_bolumleri d on d.id = h.bolum_id
+        where d.depo_id = ${depoId} and h.urun_id = ${urunler}
+        group by h.urun_id, h.bolum_id having count(h.belge_id) > 0 or sum(h.miktar) <> 0
+      ) x
+    `) as unknown as Promise<{ urun_id: number }[]>,
+    rafSozleri(db, subeId, depoId, ids),
+  ]);
+  if (!okutmalar.length) return null;
+  const sonuc = urunYerlesimleri(
+    okutmalar.map((r): SayimOkutmasi => ({ belgeId: r.belge_id, urunId: r.urun_id, raf: r.raf, adet: Number(r.adet), depoda: r.depoda, an: Number(r.an), zaman: Number(r.zaman) })),
+    {
+      adet,
+      bilinen: new Set(bilinenler.map((r) => r.urun_id)),
+      // Sayımın sözü okutmaların kendisidir; taşımanınki (geri alınmış olabilir) defterden okunur
+      konum: new Map([...sozler].flatMap(([id, x]) => (x.kaynak === "sayim" || x.kaynak === "bolum" ? [] : [[id, x.raflar.map((r) => r.ad)] as const]))),
+    },
+  );
+  const b = s.magazaStokBelgeleri;
+  const sayimlar = await db
+    .select({ id: b.id, an: b.uygulandiAt, kisi: s.users.name })
+    .from(b)
+    .leftJoin(s.users, eq(s.users.id, b.acanId))
+    .where(sql`${b.id} = any(${dizi([...new Set(okutmalar.map((r) => r.belge_id))])}::int[])`)
+    .orderBy(sql`${b.uygulandiAt} desc`, sql`${b.id} desc`);
+  return { ...sonuc, sayimlar: sayimlar.map((x): SuzgecSayimi => ({ id: x.id, an: x.an!.toISOString(), kisi: x.kisi })) };
+}
+
+/**
  * Kaynakta ne var (`stok.say`): bölümün ya da Bölümsüz'ün (`null`) taşınabilecek ürünleri ve adetleri. Kör sayımın bu kişiden
- * gizlediği ürün listede yoktur, yalnız sayısı döner
+ * gizlediği ürün listede yoktur, yalnız sayısı döner. Bölümsüz'de ürünün uygulanmış sayımlarda okutulduğu yerler de (`yerlesim`)
  */
 export async function bolumdekiler(kisi: StokKisisi, subeId: string, depoId: unknown, kaynakBolumId: unknown, db: DB = getDb()): Promise<Bolumdekiler> {
   const sube = await tasimaKapisi(db, kisi, subeId, false);
@@ -550,18 +675,131 @@ export async function bolumdekiler(kisi: StokKisisi, subeId: string, depoId: unk
         .orderBy(asc(sql`lower(${u.ad})`), asc(u.id))
     : [];
   const gorunen = rows.filter((x) => !stokGizli(false, sayimlar, x));
+  const yerlesim = kaynakBolumId === null && !sayimda && gorunen.length ? await yerlesimleriOku(db, sube.id, depo.id, new Map(gorunen.map((x) => [x.id, icinde.get(x.id)!]))) : null;
   return {
     urunler: gorunen.map((x) => ({
       ...x,
       nitelikler: Array.isArray(x.nitelikler) ? x.nitelikler : [],
       adet: icinde.get(x.id)!,
       ...(bekleyen.urunler.has(x.id) ? { bekliyor: true as const } : {}),
+      ...(yerlesim?.yerlesimler.has(x.id) ? { yerlesim: yerlesim.yerlesimler.get(x.id)! } : {}),
     })),
     gizli: rows.length - gorunen.length,
     sayimda,
     bekleyen: bekleyen.belge,
     dagilim: miktarlar !== null,
+    ...(yerlesim ? { yerler: yerlesim.yerler, sayimlar: yerlesim.sayimlar } : {}),
   };
+}
+
+/** Aranan sözcüğe eşanlamlısıyla uyan ürünler (yalnız kimlik; stok okunmaz). En çok bu kadar */
+const ARAMA_EN_COK_URUN = 5_000;
+
+/**
+ * Taşıma ekranının aramasında eşanlamlılar (`stok.say`): dili Türkçe olmayan mağazada "towel" adı "Havlu" olan ürünü de bulur;
+ * kural ve tablo Ürün bul'unki (./urun-arama.ts). Ekran sonucu kendi listesiyle kesiştirir. Türkçe mağazada ve boş aramada boş
+ */
+export async function esanlamliUrunler(kisi: StokKisisi, subeId: string, arama: unknown, db: DB = getDb()): Promise<number[]> {
+  const sube = await tasimaKapisi(db, kisi, subeId, false);
+  if (typeof arama !== "string" || !magazaEsanlamlari({ locale: await subeDili(db, sube.id) })) return [];
+  const u = s.perakendeUrunler;
+  const a = adAramasi({ ad: u.ad, nitelikler: u.nitelikler }, arama, true);
+  if (!a) return [];
+  return (await db.select({ id: u.id }).from(u).where(and(eq(u.branchId, sube.id), a.kosul)).orderBy(asc(u.id)).limit(ARAMA_EN_COK_URUN)).map((x) => x.id);
+}
+
+// ---------------------------------------------------------------- Geçmiş taşımalar
+
+/** Yapılmış bir taşıma; adlar bölümün bugünkü adı */
+export interface GecmisTasima {
+  islemId: string;
+  an: string;
+  /** Taşıyan; kaydı yoksa null */
+  kisi: string | null;
+  /** null: Bölümsüz */
+  kaynak: { ad: string; arsiv: boolean } | null;
+  hedef: { ad: string; arsiv: boolean } | null;
+  /** Bu kişinin görebildiği ürünler ve adetleri */
+  urun: number;
+  adet: number;
+  /** Kör sayımın bu kişiden gizlediği ürün sayısı */
+  gizli: number;
+}
+
+/** Bir sayfada en çok taşıma */
+export const GECMIS_TASIMA_ADIMI = 20;
+
+/** Taşıma okumalarının deposu: kişinin şubesinin deposu (arşivdeki de) */
+async function gecmisDeposu(db: DB, kisi: StokKisisi, subeId: string, depoId: unknown) {
+  const sube = await tasimaKapisi(db, kisi, subeId, false);
+  if (!bolumKimligiMi(depoId)) throw new UserError(DEPO_YOK);
+  const [depo] = await db.select({ id: s.magazaDepolari.id }).from(s.magazaDepolari).where(and(eq(s.magazaDepolari.id, depoId), eq(s.magazaDepolari.branchId, sube.id)));
+  if (!depo) throw new UserError(DEPO_YOK);
+  return { sube, depo };
+}
+
+/** Taşımaların ürün satırları: taşıma başına ürün ve taşınan adet, ürünün adıyla */
+async function tasimaSatirlari(db: DB, subeId: string, islemler: readonly string[]) {
+  const h = s.magazaStokBolumHareketleri;
+  const u = s.perakendeUrunler;
+  return db
+    .select({ islemId: h.islemId, id: u.id, ad: u.ad, nitelikler: u.nitelikler, kategoriYolu: u.kategoriYolu, adet: sql<number>`max(abs(${h.miktar}))::int` })
+    .from(h)
+    .innerJoin(u, eq(u.id, h.urunId))
+    .where(and(eq(h.branchId, subeId), sql`${h.islemId} = any(${`{${islemler.join(",")}}`}::uuid[])`))
+    .groupBy(h.islemId, u.id)
+    .orderBy(asc(sql`lower(${u.ad})`), asc(u.id));
+}
+
+/**
+ * Deponun yapılmış taşımaları, en yenisi önce (`stok.say`); geri alma da ayrı bir taşımadır. `once` önceki sayfanın `sonraki`'si.
+ * Kör sayımın gizlediği ürün adedi ve ürün sayısına girmez, yalnız kaç tane olduğu yazar
+ */
+export async function bolumTasimalari(kisi: StokKisisi, subeId: string, depoId: unknown, once: unknown = null, db: DB = getDb()): Promise<{ tasimalar: GecmisTasima[]; sonraki: number | null }> {
+  const { sube, depo } = await gecmisDeposu(db, kisi, subeId, depoId);
+  const sinir = typeof once === "number" && Number.isSafeInteger(once) && once > 0 ? once : null;
+  const rows = (await db.execute(sql`
+    select g.*, k.ad kaynak_ad, k.arsivlendi_at is not null kaynak_arsiv, v.ad hedef_ad, v.arsivlendi_at is not null hedef_arsiv,
+      (select l.user_name from activity_log l where l.branch_id = ${sube.id} and l.at = g.kayit and l.action = 'Bölümler arası taşındı' limit 1) kisi
+    from (
+      select h.islem_id, max(h.id)::float8 sira, min(h.created_at) kayit, (extract(epoch from min(h.an)) * 1000)::float8 an,
+        max(h.bolum_id) filter (where h.miktar < 0) kaynak, max(h.bolum_id) filter (where h.miktar > 0) hedef
+      from magaza_stok_bolum_hareketleri h join magaza_depo_bolumleri b on b.id = h.bolum_id
+      where h.branch_id = ${sube.id} and b.depo_id = ${depo.id} and h.islem_id is not null
+      group by h.islem_id ${sinir === null ? sql`` : sql`having max(h.id) < ${sinir}`}
+      order by max(h.id) desc limit ${GECMIS_TASIMA_ADIMI + 1}
+    ) g left join magaza_depo_bolumleri k on k.id = g.kaynak left join magaza_depo_bolumleri v on v.id = g.hedef
+    order by g.sira desc
+  `)) as unknown as { islem_id: string; sira: number; an: number; kaynak: number | null; hedef: number | null; kaynak_ad: string | null; kaynak_arsiv: boolean; hedef_ad: string | null; hedef_arsiv: boolean; kisi: string | null }[];
+  const sayfa = rows.slice(0, GECMIS_TASIMA_ADIMI);
+  if (!sayfa.length) return { tasimalar: [], sonraki: null };
+  const [satirlar, sayimlar] = await Promise.all([tasimaSatirlari(db, sube.id, sayfa.map((r) => r.islem_id)), gizleyenSayimlar(db, kisi, sube.id)]);
+  const toplam = new Map<string, { urun: number; adet: number; gizli: number }>();
+  for (const x of satirlar) {
+    const t = toplam.get(x.islemId!) ?? { urun: 0, adet: 0, gizli: 0 };
+    toplam.set(x.islemId!, stokGizli(false, sayimlar, x) ? { ...t, gizli: t.gizli + 1 } : { ...t, urun: t.urun + 1, adet: t.adet + Number(x.adet) });
+  }
+  return {
+    tasimalar: sayfa.map((r) => ({
+      islemId: r.islem_id,
+      an: new Date(Number(r.an)).toISOString(),
+      kisi: r.kisi,
+      kaynak: r.kaynak === null ? null : { ad: r.kaynak_ad!, arsiv: r.kaynak_arsiv },
+      hedef: r.hedef === null ? null : { ad: r.hedef_ad!, arsiv: r.hedef_arsiv },
+      ...(toplam.get(r.islem_id) ?? { urun: 0, adet: 0, gizli: 0 }),
+    })),
+    sonraki: rows.length > sayfa.length ? Number(sayfa[sayfa.length - 1].sira) : null,
+  };
+}
+
+/** Bir taşımanın ürünleri, ada göre (`stok.say`); kör sayımın gizlediği ürünün yalnız sayısı */
+export async function bolumTasimasininUrunleri(kisi: StokKisisi, subeId: string, islemId: unknown, db: DB = getDb()): Promise<{ urunler: { id: number; ad: string; adet: number }[]; gizli: number }> {
+  const sube = await tasimaKapisi(db, kisi, subeId, false);
+  const p = z.uuid().safeParse(islemId);
+  if (!p.success) return { urunler: [], gizli: 0 };
+  const [satirlar, sayimlar] = await Promise.all([tasimaSatirlari(db, sube.id, [p.data]), gizleyenSayimlar(db, kisi, sube.id)]);
+  const gorunen = satirlar.filter((x) => !stokGizli(false, sayimlar, x));
+  return { urunler: gorunen.map((x) => ({ id: x.id, ad: urunEtiketi(x), adet: Number(x.adet) })), gizli: satirlar.length - gorunen.length };
 }
 
 /** Ürünün bir depodaki bölümleri ve düzeltilecek adet */

@@ -7,7 +7,21 @@ import { magazaHata } from "@/lib/perakende/hata-metin";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
-import { bolumArsivle, bolumdekiler, bolumGeriAl, bolumKaydet, bolumTasi, depoBolumleriniListele, urununBolumleri, type Bolumdekiler, type UrununBolumleri } from "@/server/perakende/depo-bolumu";
+import {
+  bolumArsivle,
+  bolumdekiler,
+  bolumGeriAl,
+  bolumKaydet,
+  bolumleriEkle,
+  bolumTasi,
+  bolumTasimalari,
+  bolumTasimasininUrunleri,
+  depoBolumleriniListele,
+  esanlamliUrunler,
+  urununBolumleri,
+  type Bolumdekiler,
+  type UrununBolumleri,
+} from "@/server/perakende/depo-bolumu";
 import { okutmaBolumuDegistir } from "@/server/perakende/stok-belgesi";
 
 import { attempt, UserError, type ActionResult } from "./util";
@@ -36,6 +50,14 @@ export async function magazaDepoBolumuKaydet(subeId: string, depoId: number, gir
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
     return attempt(() => bolumKaydet(me, zSubeId.parse(subeId), depoId, girdi, getDb()));
+  });
+}
+
+/** Birden çok bölümü tek seferde aç; depoda zaten olan ad atlanır */
+export async function magazaDepoBolumleriniEkle(subeId: string, depoId: number, girdi: unknown) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => bolumleriEkle(me, zSubeId.parse(subeId), depoId, girdi, getDb()));
   });
 }
 
@@ -75,6 +97,30 @@ export async function magazaBolumdekiler(subeId: string, depoId: number, kaynakB
       const liste = await bolumdekiler(me, sube, depoId, kaynakBolumId, getDb());
       return urunId === undefined ? liste : { ...liste, urun: await urununBolumleri(me, sube, depoId, urunId, getDb()) };
     });
+  });
+}
+
+/** Dili Türkçe olmayan mağazada aramaya eşanlamlısıyla uyan ürünlerin kimlikleri (stok yok) */
+export async function magazaTasimadaAra(subeId: string, arama: string) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => esanlamliUrunler(me, zSubeId.parse(subeId), arama, getDb()));
+  });
+}
+
+/** Deponun geçmiş taşımaları, en yenisi önce; `once`: önceki sayfanın `sonraki`'si */
+export async function magazaBolumTasimalari(subeId: string, depoId: number, once?: number | null) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => bolumTasimalari(me, zSubeId.parse(subeId), depoId, once ?? null, getDb()));
+  });
+}
+
+/** Geçmiş bir taşımanın ürünleri ve adetleri */
+export async function magazaBolumTasimasininUrunleri(subeId: string, islemId: string) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    return attempt(() => bolumTasimasininUrunleri(me, zSubeId.parse(subeId), islemId, getDb()));
   });
 }
 
