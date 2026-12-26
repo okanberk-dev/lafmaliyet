@@ -20,6 +20,7 @@ import { genelMetin, Uyari } from "./sayim-bitir";
 /*
  * Raf notlarının toplu işi (docs/MAGAZA-STOK.md › Raf notları; yalnız yetkili): uygulanmış transferde notları malla birlikte taşımak.
  * Liste düğmeye basınca okunur; ürün, nitelik ve raf adları vardır, miktar yoktur. Kural sunucuda (src/server/perakende/raf-notlari.ts).
+ * Sayımda yanlış raf notunu değiştiren pencere (sayim-raf-notu.tsx) aynı listeyi kullanır.
  */
 
 /** İlk çizimdeki ve her "daha göster"deki satır */

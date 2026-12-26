@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { rafDugmeleri, rafDugmesiEkle, rafKutusuAcilisi } from "../src/lib/perakende/raf-notu";
 import {
   KASA_RAF_EN_COK,
   kartRaflari,
@@ -201,6 +202,21 @@ test("tarih şubenin saatinde gün ve ay; başka yılınkinde yıl da", () => {
   assert.equal(rafTarihi("2026-12-24T22:30:00.000Z", "tr-TR", "Europe/Istanbul", simdi), "25 Ara");
   assert.equal(rafTarihi("2025-12-24T10:00:00.000Z", "tr-TR", "Europe/Istanbul", simdi), "24 Ara 2025");
   assert.equal(rafTarihi("bozuk", "tr-TR", "Europe/Istanbul", simdi), "");
+});
+
+test("raf notu kutusu: son okutmadan 31 dakika sonra boş açılır, eski raf ayrı gelir; 29 dakikada, okutma anı bilinmezken ve saat geri alınmışken metin durur", () => {
+  const simdi = 1_800_000_000_000;
+  const ac = (dakika: number | null, metin = " Raf  3 ") => rafKutusuAcilisi({ metin, sonOkutma: dakika === null ? null : simdi - dakika * 60_000, simdi });
+  assert.deepEqual(ac(31), { kutu: "", eski: "Raf 3" });
+  for (const d of [29, 30, null, -5]) assert.deepEqual(ac(d), { kutu: " Raf  3 ", eski: null }, String(d));
+  assert.deepEqual(ac(31, "  "), { kutu: "  ", eski: null });
+});
+
+test("raf düğmeleri: en çok dört, aynı raf bir kez; okutulan raf düğmedeyse sıra değişmez, değilse başa gelir", () => {
+  assert.deepEqual(rafDugmeleri([null, "R1", " r 1", "", "R2", "R 10", "Raf 4", "R5"]), ["R1", "R2", "R 10", "Raf 4"]);
+  assert.deepEqual(rafDugmesiEkle(["R1", "R2"], "r2"), ["R1", "R2"]);
+  assert.deepEqual(rafDugmesiEkle(["R1", "R2", "R3", "R4"], "R5"), ["R5", "R1", "R2", "R3"]);
+  assert.deepEqual(rafDugmesiEkle([], "R5"), ["R5"]);
 });
 
 test("metinler iki dilde", () => {

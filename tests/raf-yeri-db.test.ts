@@ -836,6 +836,104 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     assert.ok((await kayitlar()).every((x) => x.urunId === urun.bej && x.branchId === SUBE));
   });
 
+  const degistir = (belge: unknown, eski: string, yeni: string, l: readonly Urun[], k: Kisi = kisi.mudur) => rn.sayimRafNotunuDegistir(k, belge, { eski, yeni, urunIds: l.map((u) => urun[u]) }, db);
+  const sayimNotlari = async (belge: number) => {
+    const r = await rn.sayimRafNotlari(kisi.mudur, belge, db);
+    return { raflar: r.raflar, urunler: r.urunler.map((x) => [(Object.keys(urun) as Urun[]).find((u) => urun[u] === x.urunId)!, x.raflar]) };
+  };
+
+  test("sayımda yanlış yazılmış raf toplu değişir: yalnız o raf, yalnız bugünkü yeri o sayımdan olan ürünler; sonra söylenen söz yine geçer", async () => {
+    const x = await say([{ u: "bej", raf: "R1" }, { u: "bej", raf: "R4" }, { u: "gri", raf: "r 1" }, { u: "havlu", raf: "R1" }]);
+    await duzelt("havlu", ["R9"]);
+    assert.deepEqual(await sayimNotlari(x), { raflar: ["r 1", "R4"], urunler: [["bej", ["R1", "R4"]], ["gri", ["r 1"]]] }, "elle düzeltilen ürün listede yok, rafın son yazımı");
+    assert.equal(await rn.sayimRafNotuVar(kisi.mudur, x, db), true);
+    assert.deepEqual(await yaz(() => degistir(x, "R1", " R2 ", ["bej", "gri", "havlu"])), { urun: 2 });
+    assert.deepEqual([await yerler("bej"), await yerler("gri"), await yerler("havlu")], [["R2, R4"], ["R2"], ["R9"]]);
+    assert.equal((await gecmis("Raf notu değişti")).at(-1)!.replace(/#\d+/, "#1"), "Sayım #1: r 1 → R2, 2 ürün");
+    const [{ enSon }] = (await db.execute(sql`select max(zaman) "enSon" from magaza_stok_okutmalari o where belge_id = ${x} and urun_id = ${urun.gri}`)) as unknown as { enSon: string }[];
+    const satir = (await kayitlar()).filter((r) => r.urunId === urun.gri);
+    assert.deepEqual(satir.map((r) => [r.kaynak, r.belgeId, r.depoId]), [["toplu", x, null]]);
+    assert.ok(Math.abs(satir[0].an.getTime() - new Date(enSon).getTime()) <= 1, "notun kendi tarihi");
+
+    // Yeniden: eski raf kalmadı; düzeltilmiş not yine değiştirilebilir; aynı yazımla değişiklik satır bırakmaz
+    assert.deepEqual(await yaz(() => degistir(x, "R1", "R2", ["bej", "gri"]), 0), { urun: 0 });
+    assert.deepEqual(await yaz(() => degistir(x, "R2", "R2", ["bej", "gri"]), 0), { urun: 0 });
+    assert.deepEqual(await yaz(() => degistir(x, "R2", "R4", ["bej"])), { urun: 1 });
+    assert.deepEqual([await yerler("bej"), await yerler("gri")], [["R4"], ["R2"]], "iki raf bir oldu, seçilmeyen ürün durdu");
+    await say([{ u: "gri", raf: "R7" }]);
+    assert.deepEqual(await yerler("gri"), ["R7"]);
+    assert.deepEqual((await sayimNotlari(x)).urunler, [["bej", ["R4"]]]);
+
+    // Düzeltilen not transferle taşınır; taşındıktan sonra sayımın değildir
+    const t = await aktar(["bej"]);
+    assert.deepEqual((await notlar(t)).map((r) => r.raflar), [["R4"]]);
+    await yaz(() => tasiNotlari(t, ["bej"]));
+    assert.deepEqual([await yerler("bej"), await sayimNotlari(x)], [["Back room: R4"], { raflar: [], urunler: [] }]);
+    assert.equal(await rn.sayimRafNotuVar(kisi.mudur, x, db), false);
+  });
+
+  test("toplu değiştirme: transfer uygulandıktan sonra düzeltilen not, transferin anında bilinen nottur; deponun bölümü olan ad değiştirilmez", async () => {
+    const x = await say([{ u: "bej", raf: "R1" }]);
+    const t = await aktar(["bej"]);
+    await yaz(() => degistir(x, "R1", "R8", ["bej"]));
+    assert.deepEqual((await notlar(t)).map((r) => r.raflar), [["R8"]]);
+
+    const [bolum] = await db.insert(s.magazaDepoBolumleri).values({ branchId: SUBE, depoId: arka, ad: "Raf A" }).returning();
+    const d = await say([{ u: "gri", bolum: bolum.id }, { u: "gri", raf: "R3" }], { depo: arka });
+    assert.deepEqual(await sayimNotlari(d), { raflar: ["R3"], urunler: [["gri", ["R3", "Raf A"]]] });
+    assert.deepEqual(await yaz(() => degistir(d, "Raf A", "R5", ["gri"]), 0), { urun: 0 });
+    await yaz(() => degistir(d, "R3", "R5", ["gri"]));
+    assert.deepEqual(await yerler("gri"), ["Back room: R5, Raf A"]);
+  });
+
+  test("toplu değiştirme kapıları: uygulanmamış sayım, başka tür, başka mağaza, personel, kafe, arşivdeki depo, kapalı iç depolar; bozuk girdi", async () => {
+    const x = await say([{ u: "bej", raf: "R1" }], { depo: arka });
+    const suren = await say([{ u: "gri", raf: "R1" }], { asama: "sayiliyor" });
+    const t = await aktar(["bej"], { kaynak: arka, hedef: null });
+    const red = async (k: Kisi, belge: unknown, m: RegExp) => {
+      await assert.rejects(degistir(belge, "R1", "R2", ["bej"], k), m);
+      await assert.rejects(rn.sayimRafNotlari(k, belge, db), m);
+    };
+    await yaz(async () => {
+      await red(kisi.mudur, suren, /uygulanmış sayımda/);
+      assert.equal(await rn.sayimRafNotuVar(kisi.mudur, suren, db), false);
+      for (const id of [t, 999_999, 0, null]) await red(kisi.mudur, id, /Belge bulunamadı/);
+      await red(kisi.personel, x, /yetki|müdür|yönetici/i);
+      for (const k of [kisi.komsuMudur, kisi.sinirli]) await red(k, x, /Belge bulunamadı/);
+      await red(kisi.kafe, x, /./);
+      for (const yeni of ["", "  "]) await assert.rejects(degistir(x, "R1", yeni, ["bej"]), /Doğru rafı yazın/);
+      await assert.rejects(degistir(x, "", "R2", ["bej"]), /Doğru rafı yazın/);
+      await assert.rejects(degistir(x, "R1", "R".repeat(41), ["bej"]), /40/);
+      await assert.rejects(degistir(x, "R1", "R\u0007", ["bej"]));
+      await assert.rejects(degistir(x, "R1", "R2", []), /En az bir ürün seçin/);
+      for (const g of [null, {}, { eski: 1, yeni: "R2", urunIds: [urun.bej] }, { eski: "R1", yeni: "R2", urunIds: [urun.bej], an: 1 }]) await assert.rejects(rn.sayimRafNotunuDegistir(kisi.mudur, x, g, db), /Belge bilgisi geçersiz/);
+      await db.update(s.magazaDepolari).set({ arsivlendiAt: new Date() }).where(eq(s.magazaDepolari.id, arka));
+      await assert.rejects(degistir(x, "R1", "R2", ["bej"]), /arşiv/);
+      assert.deepEqual([await sayimNotlari(x), await rn.sayimRafNotuVar(kisi.ana, x, db)], [{ raflar: [], urunler: [] }, false]);
+      await db.update(s.magazaDepolari).set({ arsivlendiAt: null }).where(eq(s.magazaDepolari.id, arka));
+      await db.update(s.branches).set({ features: STOKLU.filter((f) => f !== "icdepo") }).where(eq(s.branches.id, SUBE));
+      await red(kisi.mudur, x, /[Ii]ç depolar/);
+      await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, SUBE));
+    }, 0);
+    assert.equal((await kayitlar()).length, 0);
+    const metin = JSON.stringify(await rn.sayimRafNotlari(kisi.mudur, x, db));
+    assert.doesNotMatch(metin, /"(miktar|adet|stok|sayilan)"/);
+  });
+
+  test("sayımın raf düğmeleri: önce bu sayımın notları, sonra aynı yerde uygulanmış son üç sayım; yalnız ad, geri alınan ve bölüm yok", async () => {
+    for (const raf of ["Eski", "R1", "R2", "R3"]) await say([{ u: "bej", raf }]);
+    await say([{ u: "gri", raf: "Depo rafı" }], { depo: arka });
+    const suren = await say([{ u: "bej", raf: "R3" }, { u: "gri" }], { asama: "sayiliyor" });
+    const oner = (k: Kisi = kisi.personel, id: unknown = suren) => rn.rafNotuOnerileri(k, id, db);
+    assert.deepEqual(await yaz(() => oner(), 0), ["R3", "R2", "R1"]);
+    const [, yanlis] = await okut(suren, [{ u: "bej", raf: "r 9" }, { u: "bej", raf: "Yanlış" }]);
+    await okut(suren, [{ u: "bej", raf: "Yanlış", adet: -7 }], yanlis);
+    assert.deepEqual(await oner(), ["r 9", "R3", "R2", "R1"]);
+    for (const k of [kisi.komsuMudur, kisi.sinirli]) await assert.rejects(oner(k), /Belge bulunamadı/);
+    await assert.rejects(oner(kisi.kafe));
+    await assert.rejects(oner(kisi.mudur, await aktar(["bej"], { asama: "taslak" })), /Belge bulunamadı/);
+  });
+
   test("kafe: menünün yanıtı ve sorguları mağazanın sayımından etkilenmez", async () => {
     const oku = async (sube: string) => {
       gunluk.length = 0;

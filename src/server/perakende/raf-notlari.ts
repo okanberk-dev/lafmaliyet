@@ -7,21 +7,23 @@ import { hasFeature } from "@/lib/branch-features";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { DEPO_KAPALI, depoBakiyeleriOku, yerBakiyeleri } from "@/lib/perakende/ic-depo";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
-import { tasinanSoz, type RafDurumu } from "@/lib/perakende/raf-yeri";
+import { rafDugmeleri } from "@/lib/perakende/raf-notu";
+import { rafAnahtari, raflariSinirla, raflarAyni, tasinanSoz, type RafDurumu } from "@/lib/perakende/raf-yeri";
 import { BELGE_SATIR_EN_COK } from "@/lib/perakende/stok-belgesi";
 import { bakiyeleriOku } from "@/lib/perakende/stok-ozeti";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { belgeDepolariniKilitle } from "./ic-depo";
-import { MAGAZA_YERI, rafKilidi, raflariYaz, type RafSatiri } from "./raf-kaydi";
+import { MAGAZA_YERI, rafKilidi, raflariHazirla, raflariYaz, type RafSatiri } from "./raf-kaydi";
 import { rafSozleri } from "./raf-yeri";
 import { BELGE_YOK, belgeEtiketi, belgeKapisi, gecmiseYaz, kisiKapisi, subeKilitle, type Belge, type Exec, type StokKisisi, type StokSubesi, type Tx } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
 
 /**
  * Uygulanmış belgenin raf notlarıyla toplu iş (docs/MAGAZA-STOK.md › Raf notları; `stok.onay`): transferden sonra notları malla
- * birlikte taşıma. Yazan yalnız `raflariYaz`; belge, okutma, satır ve özet değişmez, yanıtta miktar yoktur.
+ * birlikte taşıma, sayımda yanlış yazılmış rafı değiştirme. Yazan yalnız `raflariYaz`; belge, okutma, satır ve özet değişmez,
+ * yanıtta miktar yoktur. Sonda sayım ekranının raf düğmeleri (yalnız okur).
  *
  * Transfer: "transferin anı" iki tarihtir. Mal çıktığı yerden belge tamamlanınca ayrılır (`onaylandi_at`): ondan sonra söylenen
  * söz malın yeni yerini bilir. Kaynağın notu, belge kasada uygulanırken bilinendir (`uygulandi_at`): o sırada süren sayımın notu
@@ -55,17 +57,22 @@ function secimOku(ids: unknown): Set<number> {
   return new Set(p.data);
 }
 
-/** Ürünlerin adı ve niteliği; `l` şubenin dilinde ada göre döner */
+/** Adların sırası şubenin dilinde (R2, R10'dan önce) */
+async function siralayici(db: Exec, sube: StokSubesi): Promise<Intl.Collator> {
+  const [b] = await db.select({ dil: s.branches.locale }).from(s.branches).where(eq(s.branches.id, sube.id));
+  return new Intl.Collator(b?.dil === "en" ? "en" : "tr", { numeric: true });
+}
+
+/** Ürünlerin adı ve niteliği; `l` ada göre döner */
 async function adlariyla<T extends { urunId: number }>(db: Exec, sube: StokSubesi, l: readonly T[]): Promise<(T & Pick<NotluUrun, "ad" | "nitelik">)[]> {
   if (!l.length) return [];
   const u = s.perakendeUrunler;
-  const [b] = await db.select({ dil: s.branches.locale }).from(s.branches).where(eq(s.branches.id, sube.id));
   const rows = await db
     .select({ id: u.id, ad: u.ad, nitelikler: u.nitelikler })
     .from(u)
     .where(and(eq(u.branchId, sube.id), sql`${u.id} = any(${`{${l.map((x) => x.urunId).join(",")}}`}::int[])`));
   const adlar = new Map(rows.map((r) => [r.id, r]));
-  const sira = new Intl.Collator(b?.dil === "en" ? "en" : "tr", { numeric: true });
+  const sira = await siralayici(db, sube);
   return l
     .flatMap((x) => {
       const r = adlar.get(x.urunId);
@@ -184,6 +191,116 @@ export async function rafNotlariniTasi(kisi: StokKisisi, belgeId: unknown, urunI
     return { urun: l.length };
   });
 }
+
+// ---------------------------------------------------------------- Sayımda yanlış yazılmış rafı değiştirme
+
+export interface SayimRafNotlari {
+  /** Sayımda yazılmış raflar, ada göre; deponun bölümü olan ad yoktur (bölüm taşımayla değişir) */
+  raflar: string[];
+  /** Yeri bugün hâlâ bu sayımdan bilinen ürünler, bütün raflarıyla */
+  urunler: NotluUrun[];
+}
+
+async function sayimKapisi(db: DB, kisi: StokKisisi, belgeId: unknown, yazim: boolean): Promise<{ belge: Belge; sube: StokSubesi }> {
+  kisiKapisi(kisi, "stok.onay");
+  const { belge, sube } = await belgeKapisi(db, kisi, belgeId, yazim);
+  if (belge.tur !== "sayim") throw new UserError(BELGE_YOK);
+  if (belge.durum !== "uygulandi") throw new UserError(magazaHata.tr.raf.sayimUygulanmadi);
+  if (belge.depoId !== null && !hasFeature(sube, "icdepo")) throw new UserError(DEPO_KAPALI);
+  return { belge, sube };
+}
+
+/** Sayılan yerde bugünkü sözü bu sayımın olan (ya da bu sayımın düzeltilmiş notu olan) ürünler ve değiştirilebilir raflar */
+async function sayiminSozleri(db: Exec, b: Belge): Promise<{ sozler: Map<number, RafDurumu>; raflar: Map<string, string> }> {
+  const sr = s.magazaStokBelgeSatirlari;
+  const satirlar = await db.select({ urunId: sr.urunId }).from(sr).where(eq(sr.belgeId, b.id));
+  const hepsi = await rafSozleri(db, b.branchId, b.depoId, satirlar.map((x) => x.urunId));
+  const sozler = new Map([...hepsi].filter(([, x]) => x.belgeId === b.id && (x.kaynak === "sayim" || x.kaynak === "toplu") && x.raflar.length));
+  const t = s.magazaDepoBolumleri;
+  const bolumler = b.depoId === null ? [] : await db.select({ ad: t.ad }).from(t).where(eq(t.depoId, b.depoId));
+  const bolum = new Set(bolumler.map((x) => x.ad));
+  // Aynı rafın yazımlarından en son yazılanı
+  const raflar = new Map<string, string>();
+  for (const { ad } of [...sozler.values()].flatMap((x) => x.raflar).sort((x, y) => x.an - y.an)) if (!bolum.has(ad)) raflar.set(rafAnahtari(ad)!, ad);
+  return { sozler, raflar };
+}
+
+/** Uygulanmış sayımın sayfasındaki "Yanlış raf notunu değiştir": raflar ve ürünleri, miktarsız. Sayılan depo arşivdeyse boş */
+export async function sayimRafNotlari(kisi: StokKisisi, belgeId: unknown, db: DB = getDb()): Promise<SayimRafNotlari> {
+  const { belge, sube } = await sayimKapisi(db, kisi, belgeId, false);
+  const { sozler, raflar } = await sayiminSozleri(db, belge);
+  const urunler = await adlariyla(db, sube, [...sozler].map(([urunId, x]) => ({ urunId, raflar: x.raflar.map((y) => y.ad) })));
+  return { raflar: [...raflar.values()].sort((await siralayici(db, sube)).compare), urunler };
+}
+
+/** Sayımın sayfasında düğme görünsün mü: uygulanmış, iç depoya bağlıysa özelliği açık, değiştirilebilir rafı olan sayım */
+export async function sayimRafNotuVar(kisi: StokKisisi, belgeId: number, db: DB = getDb()): Promise<boolean> {
+  kisiKapisi(kisi, "stok.onay");
+  const { belge, sube } = await belgeKapisi(db, kisi, belgeId, false);
+  if (belge.tur !== "sayim" || belge.durum !== "uygulandi" || (belge.depoId !== null && !hasFeature(sube, "icdepo"))) return false;
+  return (await sayiminSozleri(db, belge)).raflar.size > 0;
+}
+
+/**
+ * Sayımda yanlış yazılmış rafı seçilen ürünlerde değiştirir: yalnız o raf değişir, ürünün öbür rafları durur. Söz notun kendi
+ * tarihiyle yazılır: daha sonra söylenen her söz yine geçer. Yeri artık bu sayımdan bilinmeyen ürüne ve aynı kalan listeye yazılmaz
+ */
+export async function sayimRafNotunuDegistir(kisi: StokKisisi, belgeId: unknown, girdi: unknown, db: DB = getDb()): Promise<{ urun: number }> {
+  const { belge } = await sayimKapisi(db, kisi, belgeId, true);
+  const p = z.object({ eski: z.string(), yeni: z.string(), urunIds: z.unknown() }).strict().safeParse(girdi);
+  if (!p.success) throw new UserError(magazaHata.tr.belge.bilgiGecersiz);
+  const secilen = secimOku(p.data.urunIds);
+  const eski = rafAnahtari(p.data.eski);
+  const yeni = rafAnahtari(p.data.yeni) === null ? null : raflariHazirla([p.data.yeni])[0];
+  if (eski === null || yeni === null) throw new UserError(magazaHata.tr.raf.yeniYazin);
+  return db.transaction(async (tx) => {
+    await yaziyaHazirla(tx, belge, [belge.depoId]);
+    const { sozler, raflar } = await sayiminSozleri(tx, belge);
+    const eskiAd = raflar.get(eski);
+    if (eskiAd === undefined) return { urun: 0 };
+    const satirlar = [...sozler].flatMap(([urunId, x]): RafSatiri[] => {
+      if (!secilen.has(urunId) || !x.raflar.some((y) => rafAnahtari(y.ad) === eski)) return [];
+      const oteki = x.raflar.filter((y) => rafAnahtari(y.ad) !== eski);
+      const l = raflariSinirla([{ ad: yeni, an: Number.POSITIVE_INFINITY }, ...oteki]).raflar;
+      return raflarAyni(l, x.raflar.map((y) => y.ad)) ? [] : [{ urunId, depoId: belge.depoId, raflar: l, an: tarih(x.an), belgeId: belge.id }];
+    });
+    if (!satirlar.length) return { urun: 0 };
+    await gecmiseYaz(tx, kisi, belge.branchId, "Raf notu değişti", `${belgeEtiketi(belge)}: ${eskiAd} → ${yeni}, ${satirlar.length} ürün`);
+    await raflariYaz(tx, kisi, belge.branchId, satirlar, "toplu");
+    return { urun: satirlar.length };
+  });
+}
+
+// ---------------------------------------------------------------- Sayım ekranının raf düğmeleri
+
+/** Düğme önerisinin baktığı uygulanmış sayım sayısı */
+const ONERI_SAYIMI = 3;
+
+/**
+ * Sayım ekranında raf düğmelerini tamamlayan adlar: önce bu sayımın, sonra aynı yerde uygulanmış son üç sayımın notları, en son
+ * yazılan önce. Yalnız ad: ürün, miktar ve kimin yazdığı yoktur (kör sayım). Kilitsiz, tek okuma
+ */
+export async function rafNotuOnerileri(kisi: StokKisisi, belgeId: unknown, db: DB = getDb()): Promise<string[]> {
+  kisiKapisi(kisi, "stok.say");
+  const { belge } = await belgeKapisi(db, kisi, belgeId, false);
+  if (belge.tur !== "sayim") throw new UserError(BELGE_YOK);
+  const rows = (await db.execute(sql`
+    select btrim(o.bolum) ad, bool_or(o.belge_id = ${belge.id}) bu, max(o.zaman) an
+    from magaza_stok_okutmalari o
+    where o.belge_id in (
+        select ${belge.id}::int union all
+        (select b.id from magaza_stok_belgeleri b
+          where b.branch_id = ${belge.branchId} and b.tur = 'sayim' and b.durum = 'uygulandi' and b.depo_id is not distinct from ${belge.depoId}::int
+          order by b.uygulandi_at desc limit ${ONERI_SAYIMI})
+      )
+      and o.bolum_id is null and btrim(o.bolum) <> '' and o.geri_alinan is null
+      and not exists (select 1 from magaza_stok_okutmalari g where g.geri_alinan = o.id)
+    group by 1 order by 2 desc, 3 desc limit 40
+  `)) as unknown as { ad: string }[];
+  return rafDugmeleri(rows.map((r) => r.ad));
+}
+
+// ---------------------------------------------------------------- Ortak
 
 /** Okuyup yazan işlerin kilitleri (sıra: şube, depolar, raf kilidi) ve depoların adları. Süren sayımın okutması beklemez */
 async function yaziyaHazirla(tx: Tx, belge: Belge, depolar: readonly (number | null)[]): Promise<Map<number, string>> {

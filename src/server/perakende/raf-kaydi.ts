@@ -48,7 +48,7 @@ export async function rafKilidi(tx: Tx, subeId: string): Promise<void> {
 }
 
 /** Rafların yazılan hali: boşluklar düzelir, boşlar ve aynı rafın öbür yazımları düşer; uzun ya da çok raf reddedilir */
-function raflariHazirla(l: readonly string[]): string[] {
+export function raflariHazirla(l: readonly string[]): string[] {
   const m = new Map<string, string>();
   for (const x of l) {
     const ad = metinYaz(x);

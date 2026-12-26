@@ -292,6 +292,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     await b.kasaUygulandiYaz("nairobi", { belge: id, surum, kasa: "KASA-yetki", egitim: false, an: new Date(), uygulanan: [], uygulanmayan: [], depoBakiyeleri: [], anahtar: randomUUID() });
     return id;
   };
+  /** Yöneticinin açtığı, kasanın uyguladığı sayım (kapının baktığı yalnız belgenin durumu) */
+  const uygulanmisSayim = async () => {
+    const id = await tazeSayim({ bitir: true });
+    await db.update(s.magazaStokBelgeleri).set({ durum: "uygulandi" }).where(eq(s.magazaStokBelgeleri.id, id));
+    return id;
+  };
   const nairobiUrunu = async () => (await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "nairobi")).orderBy(s.perakendeUrunler.id).limit(1))[0].id;
   /** "Yetki deposu"nun yeni bölümündeki 1 adedi Bölümsüz'e taşır */
   const bolumTasiOrnegi = async (x: Kisi) => {
@@ -518,6 +524,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     "son-yer": [{ ad: "urunBul (son bilinen yer)", yap: (x) => ub.urunBul(x, "nairobi", "8680000000013"), ret: { subesiz: k.KATALOG_SUBESIZ, baska: BASKA_KATALOG } }],
     "raf-notu-toplu": [
       { ad: "tasinacakRafNotlari", yap: (x) => depoyla(async () => rn.tasinacakRafNotlari(x, await uygulanmisTransfer())), ret: { personel: b.STOK_ONAY_YOK, subesiz: b.STOK_ONAY_YOK, baska: b.BELGE_YOK } },
+      { ad: "sayimRafNotlari", yap: async (x) => rn.sayimRafNotlari(x, await uygulanmisSayim()), ret: { personel: b.STOK_ONAY_YOK, subesiz: b.STOK_ONAY_YOK, baska: b.BELGE_YOK } },
+      { ad: "sayimRafNotunuDegistir", yap: async (x) => rn.sayimRafNotunuDegistir(x, await uygulanmisSayim(), { eski: "R1", yeni: "R2", urunIds: [await nairobiUrunu()] }), ret: { personel: b.STOK_ONAY_YOK, subesiz: b.STOK_ONAY_YOK, baska: b.BELGE_YOK } },
       { ad: "rafNotlariniTasi", yap: (x) => depoyla(async () => rn.rafNotlariniTasi(x, await uygulanmisTransfer(), [await nairobiUrunu()])), ret: { personel: b.STOK_ONAY_YOK, subesiz: b.STOK_ONAY_YOK, baska: b.BELGE_YOK } },
     ],
     "yer-duzelt": [{ ad: "urunYeriYaz", yap: async (x) => rk.urunYeriYaz(x, "nairobi", { urunId: await nairobiUrunu(), depoId: null, raflar: [`R${++depoSayac}`] }), ret: { subesiz: k.KATALOG_SUBESIZ, baska: BASKA_KATALOG } }],
@@ -1061,7 +1069,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "yer-sec": ["belgeAc (mal kabul, depo)", "belgeAc (sayım, depo)"],
       "depo-dagilimi": ["urunBul (dağılım)"],
       "son-yer": ["urunBul (son bilinen yer)"],
-      "raf-notu-toplu": ["tasinacakRafNotlari", "rafNotlariniTasi"],
+      "raf-notu-toplu": ["tasinacakRafNotlari", "sayimRafNotlari", "sayimRafNotunuDegistir", "rafNotlariniTasi"],
       "yer-duzelt": ["urunYeriYaz"],
     };
   }

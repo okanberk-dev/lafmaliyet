@@ -28,7 +28,7 @@ import {
 import { etiketOzeti, magazaIciKodVer, type EtiketOzeti, type KodSonucu } from "@/server/perakende/etiket";
 import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
 import { urunYeriYaz, type YerGirdisi } from "@/server/perakende/raf-kaydi";
-import { rafNotlariniTasi, tasinacakRafNotlari, type TasinacakNot } from "@/server/perakende/raf-notlari";
+import { rafNotlariniTasi, sayimRafNotlari, sayimRafNotunuDegistir, tasinacakRafNotlari, type SayimRafNotlari, type TasinacakNot } from "@/server/perakende/raf-notlari";
 import { urunAdlaBul, urunBul, urunKarti, type AdlaBulunanlar, type UrunKarti } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
 
@@ -243,6 +243,24 @@ export async function magazaRafNotlariniTasi(belgeId: number, urunIds: number[])
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
     const r = await sarmala(() => rafNotlariniTasi(kisiOf(me), belgeId, urunIds, getDb()));
+    return r.ok ? { ok: true, urun: r.deger.urun } : r;
+  });
+}
+
+/** Uygulanmış sayımda yazılmış raflar ve yeri hâlâ o sayımdan bilinen ürünler (yetkili); miktar yok */
+export async function magazaSayimRafNotlari(belgeId: number): Promise<({ ok: true } & SayimRafNotlari) | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    const r = await sarmala(() => sayimRafNotlari(kisiOf(me), belgeId, getDb()));
+    return r.ok ? { ok: true, ...r.deger } : r;
+  });
+}
+
+/** Sayımda yanlış yazılmış rafı seçilen ürünlerin yerinde değiştirir. Sayımın okutmaları, satırları ve stok değişmez */
+export async function magazaSayimRafNotunuDegistir(belgeId: number, girdi: { eski: string; yeni: string; urunIds: number[] }): Promise<{ ok: true; urun: number } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    const r = await sarmala(() => sayimRafNotunuDegistir(kisiOf(me), belgeId, girdi, getDb()));
     return r.ok ? { ok: true, urun: r.deger.urun } : r;
   });
 }

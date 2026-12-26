@@ -12,6 +12,7 @@ import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
 import { SayimOnayPaneli } from "@/components/magaza/sayim-onay-paneli";
+import { SayimRafNotu } from "@/components/magaza/sayim-raf-notu";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
 import { UnutulanOkutmalar } from "@/components/magaza/unutulan-okutmalar";
 import { YazilmayanOkutmalar } from "@/components/magaza/yazilmayan-okutmalar";
@@ -30,6 +31,7 @@ import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { acilisIsaretlenebilir, acilisUyarisi, beklenenGorur, belgeninBolumleri, farkListesi, sayimBasligi, sayimSonrasi, yazilmayanOkutmalar, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
 import { denemeNotuOku, denemeUyarisiOku } from "@/server/perakende/deneme-uyarisi";
 import { sayimYeri } from "@/server/perakende/ic-depo";
+import { rafNotuOnerileri, sayimRafNotuVar } from "@/server/perakende/raf-notlari";
 import { sayilmayanNotlari, unutulanOkutmalar } from "@/server/perakende/sayilmayan-satir";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
@@ -46,14 +48,15 @@ export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayi
 
 /**
  * Sayım ekranı (KP-48a, KP-48b). Sayılırken: okutma kutusu, son okutmalar, ürün başına sayılan, elle adet, son okutmayı geri
- * alma, raf notu, ilerleme, bekleyen kuyruk ve Bitir. Bitince okutma kutusu kapanır, durum görünür: sayan "Sayım bitti,
+ * alma, raf notu (altında son raflar düğme), ilerleme, bekleyen kuyruk ve Bitir. Bitince okutma kutusu kapanır, durum görünür: sayan "Sayım bitti,
  * yetkili onaylayacak" görür, sayılan dışında rakam görmez (kör sayım: sayfa ve RSC yükünde beklenen, fark ve stok yok).
  * Yeniden açılan sayımda yetkili, belge kapalıyken gelip yazılmayan okutmaları okutma ekranının üstünde de görür.
  * Yetkili (`stok.onay`) kasanın bekleme nedenini, fark listesini (süzgeç, arama, sayfa: adreste), onayı ve eylemleri görür.
  * Mağazada uygulanmış sayım yokken açılış sayımı olmayan sayımda yetkiliye uyarı ve "Açılış sayımına çevir" (sayılırken ve
  * onaya gelince); açılış sayımı olmayan mağazanın uygulanmış ilk tam sayımında yöneticiye "Açılış sayımı olarak işaretle". Açılış sayımı sürerken yetkiliye "Load counts from a file" (KP-48c; ekrana yalnız bir bayrak gider). Başka
  * şubenin belgesi "bulunamadı". Farkın para değeri (KP-24b) yalnız yöneticide: veri katmanı değeri yalnız ona koyar, şubenin para birimi
- * (`para`) yalnız değer varken bileşenlere verilir (müdürün sayfası ve RSC yükü değersiz haliyle aynı)
+ * (`para`) yalnız değer varken bileşenlere verilir (müdürün sayfası ve RSC yükü değersiz haliyle aynı). Uygulanmış sayımda yetkili
+ * yanlış yazılmış raf notunu toplu değiştirir
  */
 export default function SayimPage({ params, searchParams }: PageProps<"/panel/magaza/sayim/[id]">) {
   return (
@@ -131,6 +134,8 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
       yer ? belgeninBolumleri(kisi, belge.id, k.sube.id, ["sayim"]) : null,
       beklenenGorur(k.me.role) ? yazilmayanOkutmalar(kisi, belge.id, k.sube.id) : null,
     ]);
+    // Raf düğmeleri yalnız kolaylık: okunamazsa ekran düğmesiz açılır
+    const raflar = bolumler ? [] : await rafNotuOnerileri(kisi, belge.id).catch(() => []);
     return (
       <DilKoku dil={k.dil}>
         <div lang={k.dil}>
@@ -151,6 +156,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
             belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: belge.kapsam, kategoriler: belge.kategoriler, acilis: belge.acilis, okutmayaAcik: belge.okutmayaAcik }}
             dosyadan={belge.acilis && belge.durum === "sayiliyor" && beklenenGorur(k.me.role)}
             {...(bolumler ? { bolumler } : {})}
+            {...(raflar.length ? { raflar } : {})}
           />
         </div>
       </DilKoku>
@@ -170,6 +176,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   const denemeNotu = !y?.egitim ? null : sonra.durum === "incelemede" ? denemeUyari : await denemeNotuOku(k.sube, belge.id);
   const notlar = liste ? await sayilmayanNotlari(kisi, belge.id, k.sube.id, liste.satirlar) : undefined;
   const unutulan = y ? await unutulanOkutmalar(kisi, belge.id, k.sube.id) : null;
+  const rafNotu = y && sonra.durum === "uygulandi" ? await sayimRafNotuVar(kisi, belge.id) : false;
   // Şubenin para birimi (yalnız yöneticinin değeri için; Stok özeti'nin kuralı: paraBicimi)
   const para = liste?.ozet.deger ? { currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, yerel: k.yerel } : undefined;
   return (
@@ -180,6 +187,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} denemeNotu={denemeNotu === "bekle" ? null : denemeNotu} />
         {uyari}
         {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
+        {rafNotu ? <SayimRafNotu belgeId={belge.id} dil={k.dil} okuyucu={k.okuyucu} /> : null}
         {unutulan && sonra.durum !== "incelemede" ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} burada /> : null}
         {y && liste && sonra.durum === "incelemede" ? (
           <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true && denemeUyari !== "kalir"} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} {...(liste.noktalar ? { noktalar: liste.noktalar } : {})} {...(liste.telefonlaSayildi ? { telefonlaSayildi: true } : {})} yerel={k.yerel} bilgi={unutulan ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} /> : null} />

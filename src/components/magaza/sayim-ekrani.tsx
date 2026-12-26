@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CloudOff, FileSpreadsheet, Loader2, RotateCcw, Send, Undo2 } from "lucide-react";
+import { AlertTriangle, CloudOff, FileSpreadsheet, Loader2, RotateCcw, Send, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +21,8 @@ import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolu
 import { fisMetinleri, kuyrukRedMetni } from "@/lib/perakende/mal-kabul-metin";
 import { malKabulDosyaYolu, sayimDosyaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
+import { rafDugmeleri, rafDugmesiEkle, rafKutusuAcilisi } from "@/lib/perakende/raf-notu";
+import { rafAnahtari } from "@/lib/perakende/raf-yeri";
 import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
 import { redMetni, sayimMetinleri, type SayimMetinleri } from "@/lib/perakende/sayim-metin";
 import {
@@ -153,8 +155,23 @@ const SOZLUK_DOGRULAMA_MS = 30_000;
 const sozlukAnahtari = (sube: string) => `asilpos.sayim.sozluk:${sube}`;
 const bolumAnahtari = (belge: number) => `asilpos.sayim.bolum:${belge}`;
 const bolumKimligiAnahtari = (belge: number) => `asilpos.sayim.bolum-id:${belge}`;
+/** Raf notlu sayımda bu telefonun son okutmasının anı ve mağazada en son kullandığı raflar (raf-notu.ts) */
+const sonOkutmaAnahtari = (belge: number) => `asilpos.sayim.son-okutma:${belge}`;
+const sonRaflarAnahtari = (sube: string) => `asilpos.sayim.son-raflar:${sube}`;
 /** Okuturken "Bu belgede bölümler" en sık bu arayla sunucudan yenilenir */
 const BOLUM_YENILEME_MS = 4_000;
+
+const RAF_ONERISI_YOK: readonly string[] = [];
+
+/** Bu telefonda mağazada en son kullanılan raflar, en yenisi önce */
+function sonRaflariOku(sube: string): string[] {
+  try {
+    const l: unknown = JSON.parse(localStorage.getItem(sonRaflarAnahtari(sube)) ?? "[]");
+    return Array.isArray(l) ? l.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 declare global {
   interface Window {
@@ -176,6 +193,7 @@ export function SayimEkrani({
   dosyadan = false,
   urunEkle = false,
   bolumler: ilkBolumler,
+  raflar: rafOnerileri = RAF_ONERISI_YOK,
 }: {
   sube: string;
   kisiId: number;
@@ -198,6 +216,8 @@ export function SayimEkrani({
   urunEkle?: boolean;
   /** Yalnız okutmaların anlattığı deponun bölümü varken */
   bolumler?: EkranBolumleri;
+  /** Raf notu düğmelerini tamamlayan adlar: bu sayımın ve son sayımların rafları */
+  raflar?: readonly string[];
 }) {
   const fis: FisTuru | null = tur !== "sayim" ? tur : null;
   const m: SayimMetinleri = useMemo(() => (fis ? { ...sayimMetinleri(dil), ...fisMetinleri(dil).tur[fis].okutma } : sayimMetinleri(dil)), [dil, fis]);
@@ -220,6 +240,8 @@ export function SayimEkrani({
   const [gonderim, setGonderim] = useState<{ calisiyor: boolean; hata: string | null; deneme: number; sonraki: number }>({ calisiyor: false, hata: null, deneme: 0, sonraki: 0 });
   const [cevrimici, setCevrimici] = useState(true);
   const [bolum, setBolum] = useState("");
+  /** Raf notu kutusunun altındaki düğmeler */
+  const [raflar, setRaflar] = useState<readonly string[]>([]);
   const [bolumluk, setBolumluk] = useState<EkranBolumleri | null>(ilkBolumler ?? null);
   /** Seçili bölüm (null: Bölümsüz) */
   const [bolumId, setBolumId] = useState<number | null>(ilkBolumler?.varsayilanBolum ?? null);
@@ -242,6 +264,7 @@ export function SayimEkrani({
   const sozlukRef = useRef<SayimSozlugu | null>(null);
   const cizilecek = useRef<string | null>(null);
   const bolumRef = useRef("");
+  const okutmaAlani = useRef<HTMLElement | null>(null);
   /** Bu sekmenin depoya en son yazdığı ya da depodan okuduğu kuyruk (başka sekmenin boşalttığını anlamak için) */
   const kuyrukRef = useRef<KuyrukKaydi>(kuyruk);
   /** Toplamların eşzamanlı kopyası: art arda gelen yanıtlar birbirinin üstüne işlenir, geçişin çizimini beklemez */
@@ -275,6 +298,32 @@ export function SayimEkrani({
       } catch {
         // depo yok
       }
+    },
+    [sube, ilkBelge.id],
+  );
+
+  /** Raf notu: `sec` düğmeden (yaz ya da sil), odak okutma kutusuna döner ki hemen ardından gelen okutma kutuya düşsün */
+  const rafYaz = (metin: string, sec = false) => {
+    bolumRef.current = metin;
+    setBolum(metin);
+    try {
+      localStorage.setItem(bolumAnahtari(ilkBelge.id), metin);
+    } catch {
+      // depo yok
+    }
+    if (sec) okutmaAlani.current?.querySelector<HTMLInputElement>("[data-barkod-kutusu]")?.focus({ preventScroll: true });
+  };
+  /** Okutma bu notla yazıldı: anı (uzun aradan sonra kutu boş açılır), kutunun metni ve son raflar telefonda durur */
+  const rafKullanildi = useCallback(
+    (raf: string) => {
+      try {
+        localStorage.setItem(sonOkutmaAnahtari(ilkBelge.id), String(Date.now()));
+        localStorage.setItem(bolumAnahtari(ilkBelge.id), raf);
+        if (raf) localStorage.setItem(sonRaflarAnahtari(sube), JSON.stringify(rafDugmeleri([raf, ...sonRaflariOku(sube)])));
+      } catch {
+        // depo yok
+      }
+      if (raf) setRaflar((l) => rafDugmesiEkle(l, raf));
     },
     [sube, ilkBelge.id],
   );
@@ -505,12 +554,16 @@ export function SayimEkrani({
       if (iptal) return;
       setCevrimici(navigator.onLine);
       try {
-        setBolum(localStorage.getItem(bolumAnahtari(ilkBelge.id)) ?? "");
+        const sonAn = Number(localStorage.getItem(sonOkutmaAnahtari(ilkBelge.id)));
+        const acilis = rafKutusuAcilisi({ metin: localStorage.getItem(bolumAnahtari(ilkBelge.id)) ?? "", sonOkutma: sonAn > 0 ? sonAn : null, simdi: Date.now() });
+        setBolum(acilis.kutu);
+        setRaflar(rafDugmeleri([acilis.eski, ...sonRaflariOku(sube), ...rafOnerileri]));
         const secilen = localStorage.getItem(bolumKimligiAnahtari(ilkBelge.id));
         if (secilen !== null) setBolumId(/^\d+$/.test(secilen) ? Number(secilen) : null);
         setSonBolumler(sonBolumleriOku(sube));
       } catch {
         // depo yok
+        setRaflar(rafDugmeleri(rafOnerileri));
       }
       kuyrukRef.current = k;
       setKuyruk(k);
@@ -602,6 +655,7 @@ export function SayimEkrani({
       }
       const olay: SayimOlayi = { id: crypto.randomUUID(), barkod: o.kod, adet: 1, geriAlinan: null, ...(olayBolumu.current ?? { bolum: bolumRef.current.trim().slice(0, BOLUM_EN_COK) || null }), zaman: new Date().toISOString() };
       cizilecek.current = o.kod;
+      if (!fis && !olayBolumu.current) rafKullanildi(olay.bolum ?? "");
       setUyari(null);
       setSon((s) => [satirOf(olay, "bekliyor"), ...s].slice(0, SON_EN_COK));
       setDuyuru(m.sayildi(u?.ad ?? o.kod));
@@ -612,7 +666,7 @@ export function SayimEkrani({
       if (fis && u.arsiv) return { tur: "uyari", metin: bm.kameraArsivFis(u.ad), ad: u.ad };
       return { tur: "kabul", ad: u.ad, ...(u.nitelik ? { ayrinti: u.nitelik } : {}) };
     },
-    [acik, ekle, m, bm, fis],
+    [acik, ekle, m, bm, fis, rafKullanildi],
   );
 
   // Ölçüm: satırın DOM'a girdiği an (çizimden hemen önce)
@@ -869,7 +923,7 @@ export function SayimEkrani({
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-3 rounded-card bg-surface p-3 ring-1 ring-line sm:p-4">
+      <section ref={okutmaAlani} className="flex flex-col gap-3 rounded-card bg-surface p-3 ring-1 ring-line sm:p-4">
         {bolumluk && !fis ? (
           <p className="text-xs text-ink-mute" data-bolum-sayim-uyarisi="">
             {dbm.sayim.uyari}
@@ -884,29 +938,63 @@ export function SayimEkrani({
         </p>
         <div className={cn("flex flex-wrap items-end gap-3", (fis || bolumluk) && "justify-end")}>
           {fis || bolumluk ? null : (
-          <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
-            <span className="text-[13px] font-medium text-ink-soft">{m.bolumEtiket}</span>
-            <input
-              type="text"
-              value={bolum}
-              maxLength={BOLUM_EN_COK}
-              placeholder={m.bolumYerTutucu}
-              data-bolum=""
-              aria-describedby="raf-notu-ipucu"
-              autoComplete="off"
-              onChange={(e) => {
-                setBolum(e.target.value);
-                try {
-                  localStorage.setItem(bolumAnahtari(ilkBelge.id), e.target.value);
-                } catch {
-                  // depo yok
-                }
-              }}
-              className={cn(fieldControl, "h-11")}
-            />
-          </label>
+          <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+            <label htmlFor="raf-notu" className="self-start text-[13px] font-medium text-ink-soft">
+              {m.bolumEtiket}
+            </label>
+            <div className="relative">
+              <input
+                id="raf-notu"
+                type="text"
+                value={bolum}
+                maxLength={BOLUM_EN_COK}
+                placeholder={m.bolumYerTutucu}
+                data-bolum=""
+                aria-describedby="raf-notu-ipucu"
+                autoComplete="off"
+                onChange={(e) => rafYaz(e.target.value)}
+                className={cn(fieldControl, "h-11 w-full", bolum && "pr-12")}
+              />
+              {bolum ? (
+                <button
+                  type="button"
+                  onClick={() => rafYaz("", true)}
+                  aria-label={m.rafSil}
+                  title={m.rafSil}
+                  data-raf-sil=""
+                  className="absolute top-0 right-0 flex size-11 cursor-pointer touch-manipulation items-center justify-center rounded-full text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          </div>
           )}
-          {/* Dar ekranda kutunun hemen altında, düğmeden önce; düğme kutunun yanına sığınca ikisinin altında */}
+          {/* Son raflar: bir dokunuşla kutuya yazılır. Dar ekranda kutunun hemen altında, düğme kutunun yanına sığınca ikisinin altında */}
+          {fis || bolumluk || !raflar.length ? null : (
+            <div role="group" aria-label={m.sonRaflar} className="-mt-1 flex basis-full flex-wrap gap-2 min-[440px]:order-last" data-son-raflar="">
+              {raflar.map((raf) => {
+                const secilen = rafAnahtari(raf) === rafAnahtari(bolum);
+                return (
+                  <button
+                    key={raf}
+                    type="button"
+                    disabled={!acik}
+                    aria-pressed={secilen}
+                    onClick={() => rafYaz(raf, true)}
+                    data-raf-dugmesi=""
+                    className={cn(
+                      "min-h-11 min-w-11 cursor-pointer touch-manipulation rounded-card px-3.5 py-2 text-left text-sm font-medium text-ink ring-1 ring-inset [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+                      secilen ? "bg-accent-soft ring-accent" : "bg-surface ring-line hover:bg-sunken",
+                    )}
+                  >
+                    {raf}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {/* Dar ekranda kutunun ve son rafların hemen altında, düğmeden önce; düğme kutunun yanına sığınca ikisinin altında */}
           {fis || bolumluk ? null : (
             <p id="raf-notu-ipucu" className="-mt-2 basis-full text-xs text-ink-mute min-[440px]:order-last" data-bolum-ipucu="">
               {m.bolumIpucu}

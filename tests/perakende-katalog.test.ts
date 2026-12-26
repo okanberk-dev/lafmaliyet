@@ -434,6 +434,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/raf-kaydi.ts",
     "src/server/perakende/raf-notlari.ts",
     "src/components/magaza/raf-notu-listesi.tsx",
+    "src/components/magaza/sayim-raf-notu.tsx",
     // Etiket (KP-52): veri katmanı, PDF ucu ve penceresi; kapısı ürün ekranınınki (katalog.yonet, perakende şubesi, özellik)
     "src/server/perakende/etiket.ts",
     "src/app/api/magaza/etiket/route.ts",

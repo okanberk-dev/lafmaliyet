@@ -1233,7 +1233,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Son bilinen stok adedi (Ürün bul, Ürünler) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ | S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık) |
 | A Stoğun yerlere dağılımı (Stok özeti, Ürün bul) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ |  |
 | A Ürünün son bilinen yeri (Ürün bul'un kartı) | ✓ | ✓ | ✓ kör sayımda da görünür, miktar yok | ✗ |  |
-| A Transferden sonra raf notlarını taşımak | ✓ | ✓ | ✗ | ✗ |  |
+| A Transferden sonra raf notlarını taşımak, uygulanmış sayımda yanlış raf notunu değiştirmek | ✓ | ✓ | ✗ | ✗ |  |
 | A Ürünün yerini düzeltmek ve yazmak (Ürün bul) | ✓ | ✓ | ✓ sayım sürerken de; stok değişmez | ✗ |  |
 | A Farkın ve stoğun para değeri | ✓ alış maliyetiyle; stoğunki Stok özeti'nde, farkınki sayım onayında | ✗ | ✗ | ✗ |  |
 | A Kasiyerin satış ekranında stok adedi (S16) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) |  |
