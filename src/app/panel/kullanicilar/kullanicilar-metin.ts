@@ -193,7 +193,7 @@ export const kullanicilarMetin = katalog("kullanıcılar", {
       ikiAdimli: "2-step",
       davetBekleyen: "Invited",
       ara: "Search users",
-      araYer: "Search by name or email",
+      araYer: "Name or email",
       roleGore: "Filter by role",
       hepsi: "All",
       duzenle: (ad) => `Edit ${ad}`,

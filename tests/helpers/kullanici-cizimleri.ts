@@ -85,7 +85,10 @@ export async function kullaniciCizimleri(): Promise<Record<string, (dil: Dil) =>
   const { PasswordField } = await import("../../src/app/panel/kullanicilar/password-field");
   const ciz = <P extends object>(bilesen: FunctionComponent<P>, props: P, adres = "") => (dil: Dil) => dildeCiz(dil, createElement(bilesen, props), { adres });
   const liste = (ek: object = {}, adres = "") => ciz(c.UsersEditor as never, { users: HESAPLAR, meId: 1, emailConfigured: true, loginUrl: giris.loginUrl, branches: SUBELER, ...ek } as never, adres);
-  const secenekli = (branches: UserBranchOption[], zorunlu: boolean, cocuk: ReactNode) => (dil: Dil) => dildeCiz(dil, createElement(c.SubeSecenekleri, { branches, zorunlu } as ComponentProps<typeof c.SubeSecenekleri>, cocuk));
+  const secenekli = (branches: UserBranchOption[], zorunlu: boolean, cocuk: ReactNode) => {
+    const secenek = { branches, zorunlu, children: cocuk };
+    return (dil: Dil) => dildeCiz(dil, createElement(c.SubeSecenekleri, secenek));
+  };
   const pencere = (user: UserRow, ek: object = {}) =>
     createElement(c.UserDialog, { user, meId: 1, guarded: user.role === "admin", konsolUrl: null, loginUrl: giris.loginUrl, twoFactorRequired: false, linkBusy: false, onLink: noop, onAccess: noop, onClose: noop, ...ek });
   const out: Record<string, (dil: Dil) => string> = {

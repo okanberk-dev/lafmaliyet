@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 
-import { createElement, type ComponentProps, type ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 
 import type { Dil } from "../src/lib/dil";
 import { cozHata } from "../src/lib/dil/hata";
@@ -140,7 +140,8 @@ describe("Roller kartı", () => {
   test("kart ve rol seçimi mağazada mağazanın, kafede ve Tümü'nde bugünkü sözle", async () => {
     const { NewUserDialog, RolesCard, SubeSecenekleri } = await import("../src/app/panel/kullanicilar/users-client");
     const kart = createElement(RolesCard, {});
-    const ekle = createElement(SubeSecenekleri, { branches: SUBELER, zorunlu: false } as ComponentProps<typeof SubeSecenekleri>, createElement(NewUserDialog, { konsolUrl: null, onClose: () => undefined, onCreated: () => undefined }));
+    const secenek = { branches: SUBELER, zorunlu: false, children: createElement(NewUserDialog, { konsolUrl: null, onClose: () => undefined, onCreated: () => undefined }) };
+    const ekle = createElement(SubeSecenekleri, secenek);
     // Hazır parola her çizimde başkadır: karşılaştırmada sabit
     const ciz = (dil: Dil, govde: ReactNode, isYeri?: "magaza" | "karma") => dildeCiz(dil, govde, { isYeri }).replace(/value="[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}"/g, 'value="P"');
     for (const govde of [kart, ekle])

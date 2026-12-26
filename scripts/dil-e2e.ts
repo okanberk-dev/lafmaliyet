@@ -15,7 +15,7 @@
  *    1280 ve 360 px'te; davet ve düzenleme iki dilde aynı satırı yazar. Yönetici başkasının dilini verir.
  * 8. Yönetim konsolu: girişi ve kabuğu İngilizce.
  * 9. İngilizce mağazanın dil seçmemiş müdürü ve personeli: menüdeki her sayfa İngilizce, sayıyı İngilizce yazar; giriş sayfası
- *    cihazın dilinde kalır, bulunamayan adresin sekmesi de İngilizce, "bazı ekranlar henüz Türkçe" notu yalnız müdürde.
+ *    cihazın dilinde kalır, bulunamayan adresin sekmesi de İngilizce, "bazı ekranlar henüz Türkçe" notu yok.
  *    Hesabım'dan Türkçeye geçer, sonraki girişte de Türkçedir; Varsayılan mağazasının diline döndürür. Türkiye mağazasının personeli Türkçe görür.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
@@ -62,13 +62,14 @@ const yenilenmedi = (s: Sayfa) => s.evaluate<boolean>("window.__dilIsareti === 1
 const sec = (s: Sayfa, d: "tr" | "en", icinde = "") => s.click(`${icinde} [role='radio'][lang='${d}']`.trim());
 
 async function ingilizce(s: Sayfa, ad: string, secici = "main"): Promise<void> {
-  const m = await metin(s, secici);
+  // Bağlantının adresi çeviri değildir (/davet?…&dil=en)
+  const m = (await metin(s, secici)).replace(/https?:\/\/\S+/g, "");
   const kalan = turkceKalanlar(m, TURKCE_ASCII);
   denetle(m.length > 20 && kalan.length === 0, `${ad}: Türkçe sözcük yok${kalan.length ? ` (${kalan.slice(0, 12).join(", ")})` : ""}`);
 }
 
-async function goruntu(s: Sayfa, ad: string): Promise<void> {
-  if (EKRAN) await s.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true });
+async function goruntu(s: Sayfa, ad: string, tamSayfa = true): Promise<void> {
+  if (EKRAN) await s.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: tamSayfa });
 }
 
 async function main() {
@@ -245,7 +246,7 @@ async function main() {
         const [bw, dw] = await p.evaluate<[number, number]>("[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
         denetle(sw <= cw && bw <= dw, `${ad} ${w} px: yatay taşma yok (${sw} / ${cw}, ${bw} / ${dw})`);
         if (dil === "en") await ingilizce(p, `${ad} ${w} px`, secici);
-        if (w !== 320) await goruntu(p, `${ad.replace(/[^a-z0-9]+/gi, "-")}-${w}`);
+        if (w !== 320) await goruntu(p, `${ad.replace(/[^a-z0-9]+/gi, "-")}-${w}`, secici === "main");
       }
       await p.setViewportSize({ width: 1280, height: 900 });
     };
@@ -269,12 +270,16 @@ async function main() {
       await sql`DELETE FROM users WHERE email = ${eposta}`;
       await l.click(`main button:has-text('${dil === "en" ? "Add user" : "Kullanıcı ekle"}')`);
       await l.waitForSelector("dialog[open] #nu-n", { timeout: 10_000 });
+      // Boş adımda uyarılar okuyanın dilinde
+      await l.click("dialog[open] button[value='next']");
       await bak(l, dil, `${dil} ekle kisi`, "dialog[open]");
       await l.fill("#nu-n", "Ivy Invited");
       await l.fill("#nu-e", eposta);
       await l.click("dialog[open] button[value='next']");
       await l.waitForSelector("#nu-branch", { timeout: 10_000 });
       await bak(l, dil, `${dil} ekle rol`, "dialog[open]");
+      // Mağazası olan sınırlı yöneticide şube zorunlu: seçilmeden sonraki adım açılmaz
+      await l.selectOption("#nu-branch", MAGAZA);
       await l.click("dialog[open] button[value='next']");
       await l.waitForSelector("input[name='nu-mode']", { timeout: 10_000, state: "attached" });
       await l.click(`dialog[open] label:has-text('${dil === "en" ? "Send an invitation link" : "Davet bağlantısı gönder"}')`);
@@ -294,9 +299,9 @@ async function main() {
         if (satir?.name !== "Ivy Renamed") await new Promise((r) => setTimeout(r, 250));
       }
       satirlar.push(satir ?? {});
-      await new Promise((r) => setTimeout(r, 600));
-      if (dil === "en") await ingilizce(l, "kaydedildi bildirimi", "[data-sonner-toaster]");
-      await goruntu(l, `${dil}-kaydedildi`);
+      await l.waitForFunction("/User saved|Kullanıcı kaydedildi/.test(document.body.innerText)", undefined, { timeout: 10_000 }).catch(() => {});
+      denetle((await metin(l, "body")).includes(dil === "en" ? "User saved" : "Kullanıcı kaydedildi"), `${dil}: kaydedildi bildirimi`);
+      await goruntu(l, `${dil}-kaydedildi`, false);
     }
     denetle(satirlar[0].name === "Ivy Renamed" && satirlar[0].branch_id === MAGAZA && JSON.stringify(satirlar[0]) === JSON.stringify(satirlar[1]), `davet ve düzenleme iki dilde aynı satır (${JSON.stringify(satirlar)})`);
     await sb.close();
@@ -349,7 +354,7 @@ async function main() {
         const ad = await p.evaluate<string>("document.title");
         denetle(turkceKalanlar(ad, TURKCE_ASCII).length === 0, `${rol} ${yol}: sekmenin adı (${ad})`);
         if (yol === "/panel/kasa/yok") denetle(ad === "Page not found · Asil admin panel", `${rol} ${yol}: ${ad}`);
-        if (yol === "/panel/hesap") denetle(/Some screens are still in Turkish/.test(await metin(p)) === (rol === "manager"), `${rol}: Türkçe kalan ekran notu`);
+        if (yol === "/panel/hesap") denetle(/Some screens are still in Turkish/.test(await metin(p)) === false, `${rol}: Türkçe kalan ekran notu yok`);
       }
       // Kasa raporu'nun kutusu İngilizce yazımı okur, Türkçe yazımı tahmin etmez
       await p.goto(`${BASE}/panel/kasa`, { waitUntil: "networkidle" });
