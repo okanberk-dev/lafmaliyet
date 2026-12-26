@@ -28,6 +28,7 @@ import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { ParaCounter } from "@/components/ui/animated-counter";
 import { useHataMetni } from "@/components/magaza/hata-metni";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { EASE_OUT, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
 import { Badge } from "@/components/ui/badge";
@@ -296,6 +297,8 @@ export function MonthInfoForm({
   const sayfaParasi = useParaBicimi();
   const dil = useDil();
   const m = ayBilgisiMetin(dil);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const b = ortakBicim(dil);
   const para = dil === "en" ? b.paraBicimi(sayfaParasi.birim) : sayfaParasi;
   const ay = dil === "en" ? b.monthLabel(month) : label;
@@ -534,7 +537,7 @@ export function MonthInfoForm({
             <Field
               label={m.odenmez(para.simge)}
               aside={chipOf("offRevenue")}
-              tip={m.odenmezIpucu}
+              tip={kafe ? m.odenmezIpucu : m.odenmezIpucuMagaza}
               htmlFor="m-off"
               error={bad.off ? amountProblem(texts.offRevenue, dil) : undefined}
               hint={hintOf(

@@ -270,8 +270,8 @@ export interface MagazaYardimMetinleri {
   soruAciklama: string;
   /** Yöneticinin genel sorularından mağazada da geçerli olanların başlığı (cevapları Türkçe) */
   isletmeGeneli: string;
-  /** Kafelerin yardımının nerede olduğu (yönetici) */
-  kafeNotu: string;
+  /** Öbür şubelerin yardımının nerede olduğu (yönetici) */
+  oburSubeNotu: string;
   arama: { yerTutucu: string; ad: string; birim: string; bosBaslik: string; bosAciklama: string; temizle: string; aramayiTemizle: string; suzgeciTemizle: string };
   adimDugmesi: { goster: string; gizle: string };
   grup: Readonly<Record<GrupKimligi, string>>;
@@ -309,7 +309,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     soruBaslik: "Nasıl yapılır?",
     soruAciklama: "Kasada ve panelde mağazanın işleri",
     isletmeGeneli: "İşletme geneli",
-    kafeNotu: "Kafelerin yardımı, şube seçicide bir kafe ya da Tümü seçiliyken açılır.",
+    oburSubeNotu: "Öbür şubelerin yardımı, şube seçicide o şube ya da Tümü seçiliyken açılır.",
     arama: {
       yerTutucu: "Soru ya da konu ara",
       ad: "Yardımda ara",
@@ -596,7 +596,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     soruBaslik: "How do I…?",
     soruAciklama: "Everyday jobs at the till and in the panel",
     isletmeGeneli: "Whole business (in Turkish)",
-    kafeNotu: "To read the cafés' help, choose a café or Tümü (all) in the branch menu.",
+    oburSubeNotu: "To read the help for another branch, choose that branch or Tümü (all) in the branch menu.",
     arama: {
       yerTutucu: "Search questions",
       ad: "Search help",
@@ -895,7 +895,7 @@ const EKRANI_INGILIZCE: Pick<MagazaYardimMetinleri["soru"], "istek-onay" | "list
 const EN_EKRANI_INGILIZCE: MagazaYardimMetinleri = {
   ...MAGAZA_YARDIM_METINLERI.en,
   // Şube menüsünün İngilizcesi (kabuk-metin.ts)
-  kafeNotu: "To read the cafés' help, choose a café or All branches in the branch menu.",
+  oburSubeNotu: "To read the help for another branch, choose that branch or All branches in the branch menu.",
   soru: { ...MAGAZA_YARDIM_METINLERI.en.soru, ...EKRANI_INGILIZCE },
 };
 

@@ -3,10 +3,25 @@
 
 import { createRequire } from "node:module";
 
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 
 const require = createRequire(import.meta.url);
+
+const stub = (id: string, exports: unknown): void => {
+  const p = require.resolve(id);
+  require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+};
+
+/**
+ * Üzerine gelince açılan açıklama balonları (InfoTip, Terim) sunucu çiziminde kapalıdır: metinleri yerlerine yazılır ki
+ * sayfanın bütün sözleri okunsun. Sayfa modüllerinden önce çağrılır
+ */
+export function balonlariAc(): void {
+  stub("../../src/components/ui/info-tip", { InfoTip: ({ text }: { text: ReactNode }) => createElement("span", null, " ", text, " ") });
+  const { terimMetni } = require("../../src/lib/terimler") as { terimMetni: (ad: string, dil: "tr" | "en") => string };
+  stub("../../src/components/ui/terim", { Terim: ({ ad, children }: { ad: string; children?: ReactNode }) => createElement("span", null, children, " ", terimMetni(ad, "tr"), " ", terimMetni(ad, "en"), " ") });
+}
 
 /**
  * İstemci bileşenlerinin kancaları (yönlendirici, adres) ve Next'in istek dışı işlevleri; stil modülleri (grafik
@@ -15,10 +30,6 @@ const require = createRequire(import.meta.url);
 export function istemciKancalari(pathname = "/panel"): void {
   require.extensions[".css"] = (m) => {
     m.exports = new Proxy({}, { get: (_, key) => (key === "__esModule" ? false : typeof key === "string" ? key : undefined) });
-  };
-  const stub = (id: string, exports: unknown) => {
-    const p = require.resolve(id);
-    require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
   };
   const nav = require("next/navigation") as Record<string, unknown>;
   stub("next/navigation", {

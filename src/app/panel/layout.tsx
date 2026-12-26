@@ -24,6 +24,7 @@ import { companyWideScreens } from "@/lib/branch-view";
 import { branchScope, userBranchView } from "@/server/branch-scope";
 import { loadSearchIndex } from "@/server/data/search";
 import { istekDili } from "@/server/dil";
+import { sayfaIsYeri } from "@/server/ekran-tipi";
 
 export const metadata: Metadata = {
   // Türkçe sayfaların kalıbı; çevrilmiş sayfa başlığını kendi dilinde tam verir (sayfaBasligi, src/server/dil.ts)
@@ -107,7 +108,7 @@ async function TopActionsWithUser() {
   const user = await requireUser("kendi");
   return (
     <DilKoku>
-      <TopActions user={{ id: user.id, name: user.name, email: user.email, role: user.role, ...kabukIsareti(user) }} />
+      <TopActions user={{ id: user.id, name: user.name, email: user.email, role: user.role, ...kabukIsareti(user) }} magaza={(await sayfaIsYeri()) === "magaza"} />
     </DilKoku>
   );
 }

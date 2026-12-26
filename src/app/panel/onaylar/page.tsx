@@ -18,7 +18,7 @@ import { isUnpriced } from "@/lib/count-item";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { defaultNewProductBranches } from "@/lib/menu/branches";
-import { onayMetin } from "@/lib/onaylar-metin";
+import { onayMetin, onaylarAciklamasi } from "@/lib/onaylar-metin";
 import { onaylarBosMetni } from "@/lib/perakende/onaylar-metin";
 import { receteOneriMetin } from "@/lib/recete-oneri-metin";
 import { estimateNames, negativeQtyIssue, proposalGroupKey, qtyLabel, sameRecipe, type RecipeSnapshot } from "@/lib/recipe-change";
@@ -26,7 +26,7 @@ import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { ekranKapaliHatasi } from "@/server/ekran-tipi";
+import { ekranKapaliHatasi, sayfaIsYeri } from "@/server/ekran-tipi";
 import { loadModelOnce } from "@/server/data/model-once";
 import { approvedNewPairs, countPendingRequests, loadReviewQueue } from "@/server/data/recipe-requests";
 import { getDb } from "@/server/db";
@@ -69,7 +69,7 @@ async function DilliSayfa() {
         title={m.onaylar}
         path="/panel/onaylar"
         dil={dil}
-        description={m.personelinOnerileriVeIstekleri}
+        description={onaylarAciklamasi(m, await sayfaIsYeri())}
         actions={
           // Kapalı ekranın başlığı eylemsiz ve düğme kapalı ekrana götürmez (KP-10, P3): yüklenirken düğme çizili (Tuzla, Marina
           // ve Tümü'de hiç değişmez), kapı kapalı derse kalkar

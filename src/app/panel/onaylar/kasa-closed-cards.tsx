@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { useMetin, useDil } from "@/components/dil/dil-saglayici";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,8 @@ import { BranchBadge, kasaDayHref } from "./branch-badge";
 export function ClosedDayItem({ card, site }: { card: ClosedDayCard; site?: ReactNode }) {
   const dil = useDil();
   const m = useMetin(onayKasaMetin);
+  // Bakılan kayıtlar arasında mağazada zayi ve karaoke anılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const [note, setNote] = useState("");
   const [pending, start] = useActionTransition();
   const lines = closedEvidenceText(card.evidence, dil);
@@ -84,7 +87,7 @@ export function ClosedDayItem({ card, site }: { card: ClosedDayCard; site?: Reac
             ))}
           </ul>
         ) : (
-          <p className="text-ink-soft">{m.kasaRaporuKasadanCikan}</p>
+          <p className="text-ink-soft">{kafe ? m.kasaRaporuKasadanCikan : m.kasaRaporuKasadanCikanMagaza}</p>
         )}
         {site}
         <Link href={kasaDayHref(card)} className="inline-flex items-center gap-1 font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink pointer-coarse:py-2.5">

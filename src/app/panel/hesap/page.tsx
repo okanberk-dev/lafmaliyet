@@ -38,6 +38,7 @@ import { staffBranchLock, userBranchView } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili, sayfaBasligi } from "@/server/dil";
+import { sayfaIsYeri } from "@/server/ekran-tipi";
 import { loadMyConnections } from "@/server/mcp/connections";
 
 import { BranchViewCard, type BranchViewRow } from "./branch-view-card";
@@ -237,7 +238,7 @@ async function Account() {
           icon={<KeyRound />}
           title={m.parola.baslik}
           // dil-sabit: cümlenin adı (session-note.ts)
-          description={m.parola.aciklama(sessionsNote(claude, "Değişince"))}
+          description={((await sayfaIsYeri()) === "kafe" ? m.parola.aciklama : m.parola.aciklamaMagaza)(sessionsNote(claude, "Değişince"))}
         />
         <CardContent>
           <PasswordForm email={user.email} />

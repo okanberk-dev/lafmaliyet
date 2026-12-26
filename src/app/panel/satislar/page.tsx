@@ -9,6 +9,7 @@ import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
@@ -110,7 +111,9 @@ async function BaslikliSayfa({ searchParams }: { searchParams: PageProps<"/panel
       <EkranKapisi path="/panel/satislar" baslik={baslik}>
         {/* İstemci bileşenleri (sayaç, ay bilgisi, satır penceresi) tutarı sayfanın para birimiyle yazar (P10a) */}
         <SayfaParasi>
-          <SalesContent searchParams={searchParams} />
+          <SayfaIsYeri>
+            <SalesContent searchParams={searchParams} />
+          </SayfaIsYeri>
         </SayfaParasi>
       </EkranKapisi>
     </Suspense>

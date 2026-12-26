@@ -7,6 +7,7 @@ import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, IconButton } from "@/components/ui/button";
@@ -168,6 +169,9 @@ function DayPicker({ days, today, value, onChange }: { days: readonly string[]; 
 export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows: saved, others, previous, stamp, updatedText, draftState, links }: Props) {
   const dil = useDil();
   const m = useMetin(vardiyaMetin);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
+  const kisaltmalar = presets.map((p) => `“${presetShort(p, dil).toLocaleLowerCase(dilYereli(dil))}” ${presetName(p, dil).toLocaleLowerCase(dilYereli(dil))}`).join(", ");
   const router = useRouter();
   const addId = useId();
   const [pending, run] = useActionTransition();
@@ -659,7 +663,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
         <CardHeader
           icon={<CalendarRange />}
           title={`${branch.name} · ${weekLabel(monday, dil)}`}
-          description={presets.length ? m.kutulardaSSabahciA : m.kutularaSaatleriYazin10}
+          description={presets.length ? m.kutulardaSSabahciA : kafe ? m.kutularaSaatleriYazin10 : m.kutularaSaatleriMagaza}
           actions={
             <>
               <Button variant="secondary" size="sm" onClick={copyPrevious} disabled={pending}>
@@ -779,9 +783,11 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
           <p className={cn("text-[13px] text-ink-mute", presets.length > 0 && "mt-1.5")} aria-live="polite">
             {mode === "pick"
               ? m.seciliHarfeYenidenTiklayinca(choices.map((c) => `${c.short} = ${c.title}`).join(" · "))
-              : presets.length
-                ? m.saatleriYazin1018(presets.map((p) => `“${presetShort(p, dil).toLocaleLowerCase(dilYereli(dil))}” ${presetName(p, dil).toLocaleLowerCase(dilYereli(dil))}`).join(", "))
-                : m.saatleriYazin101818}{" "}
+              : kafe
+                ? presets.length
+                  ? m.saatleriYazin1018(kisaltmalar)
+                  : m.saatleriYazin101818
+                : m.saatleriMagaza(presets.length ? kisaltmalar : null)}{" "}
             {links.presets ? (
               <Link href={links.presets} className="font-medium whitespace-nowrap text-ink underline underline-offset-2">
                 {presets.length ? m.saatleriDegistir : m.sabahciVeAksamciEkle}

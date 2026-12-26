@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
 import { ExpenseBranchField, expenseBranchName, type ExpenseBranchChoice } from "@/components/panel/expense-branch-field";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { PhotoThumb } from "@/components/panel/photo-picker";
 import { PhotoViewer } from "@/components/panel/photo-viewer";
@@ -222,6 +223,8 @@ export function MonthlyExpenses({
 }) {
   const dil = useDil();
   const soz = useMetin(harcamaMetin);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const { monthLabel, num, tutarOku, tarih } = ortakBicim(dil);
   const [pending, start] = useActionTransition();
   // Tutarlar sayfanın para biriminde (P10b; SayfaParasi). Yabancı para birimli şubede fatura (Türk lirası, işletme geneli)
@@ -483,7 +486,7 @@ export function MonthlyExpenses({
                     id="x-desc"
                     value={draft.description}
                     onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-                    placeholder={soz.orKahveseverStoryInstagram}
+                    placeholder={kafe ? soz.orKahveseverStoryInstagram : soz.orMagazaHarcamasi}
                     autoComplete="off"
                   />
                 </Field>

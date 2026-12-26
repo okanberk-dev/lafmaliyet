@@ -119,8 +119,8 @@ kalemde kalemden kaleme kalemi kalemin kalemine kalemini kaleminin kalemler kale
 kalemleri kalemlerin kalemlerinde kalemlerini kalemleriyle kalemlik kalemse kalemsiz kalitesini kalkar kalmak
 kalmayan kamera kameraya kamerayla kampanya kanal kanala kanalda kanallar kanalsa kapak kapama kapanacak
 kapanan kapananlar kapananlardan kapanmadan kapanmaz kapat kapatabilirsiniz kapatacak kapatan kapatana kapatma
-kapatmak kapatmaya kapatmaz kapsam kapsamda kapsar kar karakter karakterden karakterle karamel karaokede
-karaokesi karar karara kararlar kararmaz karekod karekodda karekodu kargo kart kartla kartta karttaki
+kapatmak kapatmaya kapatmaz kapsam kapsamaz kapsamda kapsar kar karakter karakterden karakterle karamel
+karaokede karaokesi karar karara kararlar kararmaz karekod karekodda karekodu kargo kart kartla kartta karttaki
 karttakinden karttan kas kasa kasada kasadaki kasadakini kasadan kasalar kasalara kasaya kasiyer kat katalog
 katalogda kategori kategoride kategorideki kategoriden kategoriler kategorilerde kategorilerden kategorilere
 kategorileri kategorilerin kategorilerinden kategorinin kategorisi kategorisinde kategorisindeki kategorisini
@@ -150,17 +150,17 @@ listelenir listelenmez listeler listelerde listeleri listelerin listelerinde lis
 listesinde listesindeki listesinden listesine listesini listesinin listesiyle listeye listeyi listeyle litreyle
 madde maddeler maddeleri maddelerini maddeleriyle maddeye maddeyi mahalle mahsubu makbuzu makine makinesi
 makinesini mal mali maliyet maliyeti maliyetidir maliyetin maliyetine maliyetini maliyetinin maliyetiyle
-maliyetle maliyetler maliyetlerde maliyetleri maliyetlerine maliyetsiz maliyette malzeme malzemede malzemeler
-malzemelerde malzemelere malzemelerin malzemenin malzemesi malzemesiyle malzemeye malzemeyi marj marja marjlar
-marketten masa masada masadaki masalar masaya masraf matrah matrahla mavi mehmet merhaba merkez merkezde mesai
-mesaj mesajdaki meslek metin metinde metni mevcut meyveli mi mikrofon miktar miktara miktarfalse miktarlar
-miktarnull miktartrue misafir misafire misafirin misiniz miydi mn mobil mod moddan modele modeline modelle
-modemde modemden modu modunda modunu montaj montlu mu muaf muayene muayenesi muhasebe muhasebeci muhasebecinin
-muhasebeciniz muhasebecinizle muhtasarda muhtasardan muhtasarla mutabakat mutfak na nakde nakdi nakdine nakdini
-nakit nakiti nakitse nakitten nda ndaki ndakiler ndan nde nden ne neden nedene nedeni nedeninde nedenini
-nedeniyle nedenle nedenler negatif neler nerede nereden neredeyse nereye nevresim neye neyi neyin ni nin nis
-nitelik nitelikler nitelikte nokta normalde nosuyla nota notlar notlardan notlu notsuz notu notunu notunuz
-numune numuneyi nun oca oda odadaki odaya okan oku okuma okumayla okunamayan okunamazsa okunan okundu
+maliyetle maliyetler maliyetlerde maliyetleri maliyetlerine maliyetlerle maliyetsiz maliyette malzeme malzemede
+malzemeler malzemelerde malzemelere malzemelerin malzemenin malzemesi malzemesiyle malzemeye malzemeyi marj
+marja marjlar marketten masa masada masadaki masalar masaya masraf matrah matrahla mavi mehmet merhaba merkez
+merkezde mesai mesaj mesajdaki meslek metin metinde metni mevcut meyveli mi mikrofon miktar miktara miktarfalse
+miktarlar miktarnull miktartrue misafir misafire misafirin misiniz miydi mn mobil mod moddan modele modeline
+modelle modemde modemden modu modunda modunu montaj montlu mu muaf muayene muayenesi muhasebe muhasebeci
+muhasebecinin muhasebeciniz muhasebecinizle muhtasarda muhtasardan muhtasarla mutabakat mutfak na nakde nakdi
+nakdine nakdini nakit nakiti nakitse nakitten nda ndaki ndakiler ndan nde nden ne neden nedene nedeni nedeninde
+nedenini nedeniyle nedenle nedenler negatif neler nerede nereden neredeyse nereye nevresim neye neyi neyin ni
+nin nis nitelik nitelikler nitelikte nokta normalde nosuyla nota notlar notlardan notlu notsuz notu notunu
+notunuz numune numuneyi nun oca oda odadaki odaya okan oku okuma okumayla okunamayan okunamazsa okunan okundu
 okunmuyorsa okununca okunur okunurdur okunurken okunuyor okur okut okutabilir okutan okutanlara okutarak okutma
 okutmada okutmadaki okutmak okutmalar okutmaya okuttu okutulacak okutulamayan okutulan okutulanlar
 okutulanlarla okutulduysa okutulmayan okutulmaz okutulunca okutuluyor okutun okuturken okutuyor okuyabilir
@@ -232,19 +232,20 @@ vadesi vadesinde vadesinden vadesiz vadeyi vakti var vardiya vardiyadaki vardiya
 varken varsa ve ver verdi verdim verdiyseniz veren veresiye vergi vergiler vergisi vergisiyle veri verildi
 verildiyse verilecek verilemez verilen veriler verilerinizi verilir veriliyor verilmedi verilmeyi verilmez
 verilmiyor verilsin verin verince verinin verip verir veririm verirken verisi verisine verisini veriyi veriyle
-vermeden vermedi vermek vermesini vermezseniz vermiyor veya vitrinde webde webin wi ya yan yana yanda yandan
-yap yapabilir yapabilirsin yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken yaparsam yapay yapma
-yapmak yapmam yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan yazar yazarak yazarkasa
-yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmaz ye yedek yedekle yedekler
-yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilemeyi yenilendi yenilenecek
-yenilenemedi yenilenen yenilenince yenilenir yenileniyor yenilenmeli yeniler yenilerini yenileyebilirsiniz
-yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel yerelde yerelse yeri
-yerin yerinde yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler yetkileri yetkilerini
-yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden yetkisiz yetkiye yetkiyi
-yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa yoktu yoktur yol yola
-yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman
-zamana zamdan zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi zayisine zayiyi
-zayiyse zeminli zeynep zil zilde zili zinciri zincirinin ziyaret ziyarette zorunlu zorunludur zorunluyken
+vermeden vermedi vermek vermesini vermezseniz vermiyor veya vitrin vitrinde vitrini webde webin wi ya yan yana
+yanda yandan yap yapabilir yapabilirsin yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken yaparsam
+yapay yapma yapmak yapmam yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan yazar
+yazarak yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmaz ye yedek
+yedekle yedekler yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilemeyi yenilendi
+yenilenecek yenilenemedi yenilenen yenilenince yenilenir yenileniyor yenilenmeli yeniler yenilerini
+yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel
+yerelde yerelse yeri yerin yerinde yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler
+yetkileri yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkisi yetkisinden
+yetkisiz yetkiye yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa
+yoktu yoktur yol yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada
+yuvarlamayla zam zaman zamana zamdan zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi
+zayisine zayiyi zayiyse zeminli zeynep zil zilde zili zinciri zincirinin ziyaret ziyarette zorunlu zorunludur
+zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),

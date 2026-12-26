@@ -31,7 +31,7 @@ import { listBranches } from "@/server/branches";
 import { monthParam } from "@/server/data/dataset";
 import { loadLossSummary, type LossData } from "@/server/data/kayip-onleme";
 import { istekDili, sayfaBasligi } from "@/server/dil";
-import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { sayfaIsYeri, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 
 import { ReportHeader } from "../header";
@@ -66,11 +66,12 @@ export default function LossPage(props: PageProps<"/panel/raporlar/kayip">) {
 async function DilliSayfa({ searchParams }: PageProps<"/panel/raporlar/kayip">) {
   const dil = await istekDili();
   const soz = kayipMetin(dil);
+  const magaza = (await sayfaIsYeri()) === "magaza";
   return (
     <Suspense
       fallback={
         <>
-          <ReportHeader path={PATH} title={soz.kayipOnleme} description={soz.kayipAciklama} more={soz.kayipNasil} actions={<MonthPickerSkeleton />} role="admin" dil={dil} />
+          <ReportHeader path={PATH} title={soz.kayipOnleme} description={soz.kayipAciklama} more={magaza ? soz.kayipNasilMagaza : soz.kayipNasil} actions={<MonthPickerSkeleton />} role="admin" dil={dil} />
           <PageSkeleton rows={12} />
         </>
       }
@@ -89,6 +90,8 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
   const { tarih } = ortakBicim(dil);
   // Seçili şubenin tipi (KP-10): sekmelerin para sınıfına girer (PN13: yabancı para birimli mağazada Kaçak raporu sekmesi var)
   const tip = await seciliSubeTipi();
+  // Mağaza zayi ve ikram kaydı girmez (docs/DIL.md › Mağazanın sözü): açıklamada anılmaz, kaydı yoksa kartı da çizilmez
+  const magaza = (await sayfaIsYeri()) === "magaza";
   const sp = await searchParams;
   const current = businessDate().slice(0, 7);
   const asked = monthParam(sp.ay);
@@ -110,7 +113,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
       <MonthPicker months={months} value={last} />
     </>
   );
-  const header = <ReportHeader path={PATH} title={soz.kayipOnleme} description={soz.kayipAciklama} more={soz.kayipNasil} actions={actions} role="admin" tip={tip} para={para.birim} toplam={<ToplamdaYok path={PATH} dil={dil} />} dil={dil} />;
+  const header = <ReportHeader path={PATH} title={soz.kayipOnleme} description={soz.kayipAciklama} more={magaza ? soz.kayipNasilMagaza : soz.kayipNasil} actions={actions} role="admin" tip={tip} para={para.birim} toplam={<ToplamdaYok path={PATH} dil={dil} />} dil={dil} />;
   if (!data) {
     // Online kanal seçiliyken kanalın kasası yok (şube ayrımı): rapor şubelerin
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
@@ -127,7 +130,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
     );
   }
   const nameOf = (id: string) => data.branches.find((b) => b.id === id)?.name ?? id;
-  const note = yabanci ? yabanciKayitNotu("kayip", subeYeri(await currentBranchScope(), await listBranches(), dil), para.birim, dil) : null;
+  const note = yabanci ? yabanciKayitNotu("kayip", subeYeri(await currentBranchScope(), await listBranches(), dil), para.birim, dil, magaza) : null;
   return (
     <>
       {header}
@@ -141,7 +144,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
       <div className="space-y-6">
         <CashCard data={data} nameOf={nameOf} para={para} dil={dil} />
         {data.summary.recount.branches.length ? <RecountCard data={data} nameOf={nameOf} para={para} dil={dil} /> : null}
-        <WasteCard data={data} nameOf={nameOf} para={para} yabanci={yabanci} dil={dil} />
+        {magaza && !data.summary.waste.rows.length && !data.summary.waste.unknown.entries ? null : <WasteCard data={data} nameOf={nameOf} para={para} yabanci={yabanci} magaza={magaza} dil={dil} />}
         <DaysCard data={data} nameOf={nameOf} para={para} dil={dil} />
       </div>
     </>
@@ -281,7 +284,9 @@ function RecountCard({ data, nameOf, para, dil }: { data: LossData; nameOf: (id:
   );
 }
 
-function WasteCard({ data, nameOf, para, yabanci, dil }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi; yabanci: boolean; dil: Dil }) {
+/** `magaza`: perakende şube (docs/DIL.md › Mağazanın sözü): zayi yerine hasarlı ürün, malzeme maliyeti yok */
+function WasteCard({ data, nameOf, para, yabanci: yabanciPara, magaza, dil }: { data: LossData; nameOf: (id: string) => string; para: ParaBicimi; yabanci: boolean; magaza: boolean; dil: Dil }) {
+  const yabanci = yabanciPara || magaza;
   const soz = kayipMetin(dil);
   const { num, pct } = ortakBicim(dil);
   const { rows, unknown } = data.summary.waste;
@@ -289,12 +294,8 @@ function WasteCard({ data, nameOf, para, yabanci, dil }: { data: LossData; nameO
   return (
     <Card>
       <CardHeader
-        title={soz.zayiIkramKaydiGirene}
-        description={
-          yabanci
-            ? soz.paneldeGirilenZayiVe
-            : soz.paneldeGirilenZayiVeIkram
-        }
+        title={magaza ? soz.ikramHasarKaydiGirene : soz.zayiIkramKaydiGirene}
+        description={magaza ? soz.paneldeGirilenIkramHasar : yabanci ? soz.paneldeGirilenZayiVe : soz.paneldeGirilenZayiVeIkram}
       />
       {rows.length ? (
         <TableWrap>

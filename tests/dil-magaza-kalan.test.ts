@@ -385,13 +385,13 @@ test("kitabın dili dosyayı indirenin; özetin öbür okurları (asistan, Claud
     for (const cagri of readFileSync(f, "utf8").match(/yabanci(?:Ay|Yil)Summary\([^;\n]*/g) ?? []) assert.doesNotMatch(cagri, /\bdil\b|"en"/, f);
 });
 
-test("Yardım'ın kafe notu menünün o dildeki adını söyler", () => {
-  const not = (dil: Dil, ekran: Dil) => magazaYardimMetinleri(dil, ekran).kafeNotu;
+test("Yardım'ın öbür şube notu menünün o dildeki adını söyler, mağazada kafeyi anmaz", () => {
+  const not = (dil: Dil, ekran: Dil) => magazaYardimMetinleri(dil, ekran).oburSubeNotu;
   assert.ok(not("en", "en").includes(kabukMetin.en.sube.tumu), not("en", "en"));
   assert.doesNotMatch(not("en", "en"), /Tümü/);
   // Yardım'ı İngilizce okuyanın ekranı Türkçeyse menüde "Tümü" yazar
   assert.match(not("en", "tr"), /Tümü/);
-  assert.equal(not("tr", "tr"), "Kafelerin yardımı, şube seçicide bir kafe ya da Tümü seçiliyken açılır.");
+  for (const [dil, ekran] of [["tr", "tr"], ["en", "en"], ["en", "tr"]] as const) assert.equal(not(dil, ekran).match(KAFE_SOZU), null, not(dil, ekran));
 });
 
 test("indirilen belgelerin adı belgenin dilinde; Türkçesi bayt bayt aynı", () => {

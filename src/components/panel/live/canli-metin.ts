@@ -182,6 +182,16 @@ export const canliMetin = katalog("canlı uyarılar", {
       varsayilan: "Bilgisayarın varsayılan ses çıkışı:",
       varsayilanNot: ". Bu kafenin genel hoparlörüyse uyarılar için listeden bilgisayarın kendi hoparlörünü seçin.",
     },
+    /** Mağazanın sözü (docs/DIL.md): kafe, rezervasyon ve sipariş geçmez; öbür metinler ortak */
+    magaza: {
+      susturulduNeden: "Bu bilgisayarın hoparlörü seçili değil ya da bağlı değil; sesler genel hoparlöre gitmesin diye çalmıyor.",
+      acildiNot: "Sekme kapalıyken de hatırlatmalar gelir.",
+      neden: "Sekme kapalı ya da küçültülmüşken de bildirim gelsin.",
+      sustu: "uyarı sesleri genel hoparlöre gitmesin diye susturuldu",
+      secilmedi: "Bu bilgisayarın hoparlörü henüz seçilmedi; uyarı sesleri genel hoparlöre gitmesin diye susturuldu. Aşağıdan seçin.",
+      yalnizNot: "Açıkken sesler yalnız seçilen hoparlörden çıkar; o hoparlör yoksa genel hoparlöre geçmez, susar ve burada uyarı çıkar.",
+      varsayilanNot: ". Bu genel hoparlörse uyarılar için listeden bilgisayarın kendi hoparlörünü seçin.",
+    },
     bekleniyor: "Bekleniyor…",
     tarayici: "Tarayıcı",
     abone: {
@@ -374,6 +384,15 @@ export const canliMetin = katalog("canlı uyarılar", {
       buBilgisayar: (ad) => `This computer’s speaker · ${ad}`,
       varsayilan: "The computer’s default sound output:",
       varsayilanNot: ". If this is the café speaker, choose the computer’s own speaker from the list for alerts.",
+    },
+    magaza: {
+      susturulduNeden: "This computer’s speaker isn’t chosen or isn’t connected; sounds are held back so that they don’t play over the main speakers.",
+      acildiNot: "Reminders arrive even when the tab is closed.",
+      neden: "Get notified even when the tab is closed or minimised.",
+      sustu: "alert sounds are muted so that they don’t go to the main speakers",
+      secilmedi: "This computer’s speaker hasn’t been chosen yet; alert sounds are muted so that they don’t go to the main speakers. Choose it below.",
+      yalnizNot: "When on, sounds come only from the chosen speaker; if it isn’t there, they don’t move to the main speakers: they stay silent and a warning appears here.",
+      varsayilanNot: ". If this is the main speaker, choose the computer’s own speaker from the list for alerts.",
     },
     bekleniyor: "Waiting…",
     tarayici: "Browser",

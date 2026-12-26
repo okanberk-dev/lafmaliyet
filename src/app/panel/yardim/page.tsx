@@ -1367,7 +1367,7 @@ async function ShopHelpContent({ sube }: { sube: BranchRow }) {
       kisi={kisi}
       dil={dil}
       menuDili={menuDili}
-      kafeNotu
+      oburSubeNotu
       ekGruplar={genel.length ? buildFaq([{ title: magazaYardimMetinleri(dil).isletmeGeneli, items: genel }], adminPathText) : []}
     >
       <div lang={menuDili}>

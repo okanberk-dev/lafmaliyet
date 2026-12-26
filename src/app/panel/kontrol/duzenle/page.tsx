@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
+import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ortakListeSubesi } from "@/lib/checklists";
@@ -73,29 +74,31 @@ async function TemplatesContent() {
           {m.depoBaglananaKadarFotograf}
         </Notice>
       ) : null}
-      <TemplatesClient
-        templates={templates.map((t) => ({
-          id: t.id,
-          name: t.name,
-          // Ortak liste bütün şubelere uygulanır: şubelerle sınırlı yönetici okur, değiştirmez
-          // yönetici-kapsamı: genel ortak liste salt okunur
-          ...(sinirli && t.branchId === null ? { salt: true } : {}),
-          branchName: t.branchId ? (nameOf.get(t.branchId) ?? t.branchId) : null,
-          opensAt: t.opensAt,
-          dueAt: t.dueAt,
-          weekdays: t.weekdays,
-          staffAllowed: t.staffAllowed,
-          active: t.active,
-          items: t.items.length,
-          photos: t.items.filter((i) => i.type === "photo").length,
-          numbers: t.items.filter((i) => i.type === "number").length,
-        }))}
-        branches={branches}
-        // Yeni liste seçili şubeyle başlar (şube kapsamı C P2-12); "Tümü"de bütün şubeler
-        defaultBranchId={branches.some((b) => b.id === scope) ? scope : sinirli && branches.length === 1 ? branches[0].id : ""}
-        ortakYok={sinirli}
-        magazaVar={all.some((b) => b.active && !ortakListeSubesi(b))}
-      />
+      <SayfaIsYeri>
+        <TemplatesClient
+          templates={templates.map((t) => ({
+            id: t.id,
+            name: t.name,
+            // Ortak liste bütün şubelere uygulanır: şubelerle sınırlı yönetici okur, değiştirmez
+            // yönetici-kapsamı: genel ortak liste salt okunur
+            ...(sinirli && t.branchId === null ? { salt: true } : {}),
+            branchName: t.branchId ? (nameOf.get(t.branchId) ?? t.branchId) : null,
+            opensAt: t.opensAt,
+            dueAt: t.dueAt,
+            weekdays: t.weekdays,
+            staffAllowed: t.staffAllowed,
+            active: t.active,
+            items: t.items.length,
+            photos: t.items.filter((i) => i.type === "photo").length,
+            numbers: t.items.filter((i) => i.type === "number").length,
+          }))}
+          branches={branches}
+          // Yeni liste seçili şubeyle başlar (şube kapsamı C P2-12); "Tümü"de bütün şubeler
+          defaultBranchId={branches.some((b) => b.id === scope) ? scope : sinirli && branches.length === 1 ? branches[0].id : ""}
+          ortakYok={sinirli}
+          magazaVar={all.some((b) => b.active && !ortakListeSubesi(b))}
+        />
+      </SayfaIsYeri>
     </>
   );
 }

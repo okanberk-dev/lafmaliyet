@@ -1,14 +1,14 @@
 import "server-only";
 
 import { navAdi, screenFeatureOn } from "@/components/panel/nav";
-import { branchFeatures, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
+import { branchFeatures, type IsYeri, kapsaminIsYeri, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
 import { type DilliMetin, hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaKaydi, paraKapaliHatasiMetni } from "@/lib/ekran-para";
 import { kararHata } from "@/lib/karar-hata-metin";
 import { ekranTipteAcik, type SubeTipi, TIPLI_EKRANLAR, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 
-import { currentBranchScope } from "./branch-scope";
+import { currentBranchScope, gorunurKutuk } from "./branch-scope";
 import { listBranches } from "./branches";
 import { kapsamliKisiOf } from "./kapsam-kosulu";
 import { UserError } from "./user-error";
@@ -45,6 +45,15 @@ export function kisininKapsamParasi(scope: BranchScope, branches: readonly Branc
 /** İsteğin seçili şubesinin tipi; "Tümü"de, online kanalda ve istek dışında (cron, betik) null */
 export async function seciliSubeTipi(): Promise<SubeTipi | null> {
   return kisininKapsamTipi(await currentBranchScope(), await listBranches());
+}
+
+/**
+ * Sayfanın açıklama ve örneklerinin sözü (docs/DIL.md › Mağazanın sözü): kapsamın iş yeri, kişinin gördüğü şubelerle.
+ * `kapsam`: sayfa verisini `withBranchScope(k, …)` ile okuyorsa aynı kapsam
+ */
+export async function sayfaIsYeri(kapsam?: BranchScope): Promise<IsYeri> {
+  const branches = await gorunurKutuk(await listBranches());
+  return kapsaminIsYeri(kapsam ?? (await currentBranchScope()), branches, kapsamliKisiOf() !== null);
 }
 
 /** İsteğin seçili şubesinin para birimi (P3); "Tümü"de, online kanalda ve istek dışında null */

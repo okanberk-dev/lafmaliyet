@@ -6,13 +6,14 @@ import type { StaffRequestStatus } from "@/lib/staff-requests";
 import { isKume, tumuMu } from "@/lib/branches";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { istekNotuMetni } from "@/lib/istek-gorunumu";
-import { onayMetin } from "@/lib/onaylar-metin";
+import { onayMetin, sonKararlarAciklamasi } from "@/lib/onaylar-metin";
 import { istekTuruMetin, istekDurumuMetin } from "@/lib/personel-istek-metin";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranches, currentBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
 import { istekDili } from "@/server/dil";
+import { sayfaIsYeri } from "@/server/ekran-tipi";
 import { isteklerinSubeleri, requestsInScope } from "@/server/staff-requests/branch";
 import { istekBasliklari, recentDecisions } from "@/server/staff-requests/core";
 
@@ -53,7 +54,7 @@ export async function RecentDecisions() {
   if (!rows.length) return null;
   return (
     <Card>
-      <CardHeader icon={<History />} title={m.sonKararlar} description={m.son30GundePersonel} />
+      <CardHeader icon={<History />} title={m.sonKararlar} description={sonKararlarAciklamasi(m, await sayfaIsYeri())} />
       <ul className="divide-y divide-line border-t border-line">
         {rows.map((r) => (
           <li key={r.id} className="px-5 py-3">
