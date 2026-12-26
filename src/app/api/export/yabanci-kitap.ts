@@ -55,6 +55,8 @@ export interface YabanciKitapGirdisi {
   marka?: EpostaMarkasi;
   /** Dosyayı indirenin dili; notlar ve özetler de o dilde verilir. Verilmezse Türkçe */
   dil?: Dil;
+  /** Perakende şube: İngilizce kitap mağazada olanı ve olmayanı söyler (docs/DIL.md › Mağazanın sözü) */
+  magaza?: boolean;
 }
 
 /** Sekmelerin adları (sırasıyla) */
@@ -161,7 +163,7 @@ export function buildYabanciWorkbook(g: YabanciKitapGirdisi): ExcelJS.Workbook {
     kapak.addRow([ad, ne]);
   }
   kapak.addRow([]);
-  kapak.addRow([m.olmayanlar]).font = MUTED_FONT;
+  kapak.addRow([g.magaza ? m.olmayanlarMagaza : m.olmayanlar]).font = MUTED_FONT;
 
   // ---------------------------------------------------------------- Özet
   const ozet = sayfa(ozetAdi, [46, 20, 60]);

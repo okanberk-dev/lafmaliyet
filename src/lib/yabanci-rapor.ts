@@ -80,9 +80,13 @@ export function oranYazisi(oran: number, dil: Dil = "tr"): string {
  * tablosu olmayan ülke) KDV hariç rakamların neden olmadığını (P10a'nın notu, değişmedi). `brut` (PN12): ekran brüt marjı
  * çiziyor (ülkenin oranı biliniyor, görenin rolü alış maliyetini görür); Genel bakış'ta "brüt marj gösterilmez" cümlesi
  * brüt marjın nasıl bulunduğunu söyleyene, Gelir-gider'de kâr cümlesinin ardına brüt marjın yeri eklenir. Verilmezse not
- * bugünkü gibi
+ * bugünkü gibi.
+ *
+ * `magaza`: ekran perakende şubenin (docs/DIL.md › Mağazanın sözü): not reçeteden ve Türkiye'nin menüsünden söz etmez,
+ * mağazada doğru olanı söyler. "ekranda" yalnız perakende şubede verilir; onun İngilizcesi (çalışma kitabı) mağazanın
+ * sözüyle, Türkçesi asistanın ve kitabın bugünkü metniyle
  */
-export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null, iadeli = false, brut: boolean | "ekranda" = false, dil: Dil = "tr"): { title: string; text: string } {
+export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: string | null | undefined, oran?: number | null, iadeli = false, brut: boolean | "ekranda" = false, dil: Dil = "tr", magaza = brut === "ekranda" && dil === "en"): { title: string; text: string } {
   const m = genelBakisHesapMetin(dil);
   // "ekranda": görünümün kendisi brüt marjı vermez (asistanın cevabı, çalışma kitabı), ama şubenin ekranı verir: nerede olduğu söylenir
   const brutYeri = brut === "ekranda" ? m.brutMarjBuradaVerilmez : m.brutMarjMagazaninKatalogundaki;
@@ -96,15 +100,19 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
         return {
           title: m.karKayitliGiderlerleHesaplanir(yer),
           // Brüt marj (PN12) yalnız çizildiği görünümde söylenir; çizilmeyen görünümün notu bugünkü gibi
-          text: m.tutarlarIleNetSatis(ad, kdv, iade, m.malStogununDegisimiVe, brut
-              ? m.basabasAySonuTahmini(brutYeri)
-              : m.brutMarjBasabasAy),
+          text: m.tutarlarIleNetSatis(ad, kdv, iade, m.malStogununDegisimiVe, magaza
+              ? `${brut ? brutYeri : m.brutMarjRolde} ${m.basabasMagaza}`
+              : brut
+                ? m.basabasAySonuTahmini(brutYeri)
+                : m.brutMarjBasabasAy),
         };
       case "satislar":
         return {
           title: m.satirlarKdvDahil(yer),
           // Mağazada (PN12) mal maliyeti ve brüt marj başka ekranda var: "bu şubede" değil, "satırlarda"
-          text: m.satislarKdvBilinen(ad, brut === "ekranda" ? `${m.satirlardaGosterilmez} ${m.brutMarjBuradaVerilmez}` : m.subedeGosterilmez, m.kartKomisyonuNotu),
+          text: magaza
+            ? m.satislarMagaza(ad, m.brutMarjBuradaVerilmez, m.kartKomisyonuNotu)
+            : m.satislarKdvBilinen(ad, brut === "ekranda" ? `${m.satirlardaGosterilmez} ${m.brutMarjBuradaVerilmez}` : m.subedeGosterilmez, m.kartKomisyonuNotu),
         };
       case "gelir-gider":
         return {
@@ -118,12 +126,12 @@ export function kdvHaricNotu(ekran: YabanciRaporEkrani, yer: string, birim: stri
     case "genel-bakis":
       return {
         title,
-        text: m.tutarlarIleKasaRaporlarindan(ad),
+        text: magaza ? m.kasaRaporlarindanMagaza(ad) : m.tutarlarIleKasaRaporlarindan(ad),
       };
     case "satislar":
       return {
         title,
-        text: m.satislarKdvBilinmeyen(ad, m.kartKomisyonuNotu),
+        text: magaza ? m.satislarMagazaOransiz(ad, m.kartKomisyonuNotu) : m.satislarKdvBilinmeyen(ad, m.kartKomisyonuNotu),
       };
     case "gelir-gider":
       return {
@@ -301,9 +309,10 @@ export type YabanciKayitEkrani = "giderler" | "harcamalar" | "zayi" | "kayip";
 
 /**
  * Yabancı şubede ekranın başındaki not: tutarların neyle yazıldığı ve neyin düştüğü (sade Türkçe; ekran ekran). `yer`
- * `subeYeri`'nin metni, `birim` şubenin para birimi
+ * `subeYeri`'nin metni, `birim` şubenin para birimi. `magaza`: perakende şubede Kayıp önleme'nin notu (zayi ve ikramın
+ * malzeme maliyeti kafenindir; docs/DIL.md › Mağazanın sözü)
  */
-export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: string | null | undefined, dil: Dil = "tr"): { title: string; text: string } {
+export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: string | null | undefined, dil: Dil = "tr", magaza = false): { title: string; text: string } {
   const m = genelBakisHesapMetin(dil);
   const ad = paraBirimiAdi(birim, dil);
   switch (ekran) {
@@ -323,6 +332,7 @@ export function yabanciKayitNotu(ekran: YabanciKayitEkrani, yer: string, birim: 
         text: m.kayitlarAdetiyleMalzemeMaliyeti(ad),
       };
     case "kayip":
+      if (magaza) return { title: m.tutarlarSubeninParasinda(yer), text: m.kayipMagaza(ad) };
       return {
         title: m.zayiVeIkraminMaliyeti(yer),
         text: m.kasaFarkiKorSayim(ad),

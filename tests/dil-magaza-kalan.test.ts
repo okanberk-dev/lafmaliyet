@@ -43,6 +43,7 @@ import { kdvHaricNotu, yabanciKayitNotu } from "../src/lib/yabanci-rapor";
 
 import { AY, BOS_AY, EKIM, kenyaModeli, SATIRLAR, tamDokum, type KenyaSecenek } from "./helpers/kenya-kitap";
 import { altin } from "./helpers/para-altin";
+import { KAFE_SOZU } from "./helpers/kafe-sozu";
 
 const KES = ortakBicim("tr").paraBicimi("KES");
 const CTX = { base: "https://panel.test" };
@@ -96,6 +97,7 @@ function girdi(ad: string, ek: Partial<YabanciKitapGirdisi> = {}, dil: Dil = "tr
     },
     now: new Date("2026-12-16T09:00:00.000Z"),
     ...(dil === "en" ? { dil } : {}),
+    ...(brut ? { magaza: true } : {}),
     ...ek,
   };
 }
@@ -285,6 +287,21 @@ test("İngilizce kitapta Türkçe söz kalmaz; sayılar, sıra ve biçimler Tür
         }
       }
     }
+});
+
+test("mağazanın İngilizce kitabı mağazada doğru olanı söyler: reçete, zayi ve \"sayım yok\" cümlesi yok; kafeninki aynı", () => {
+  const metinler = (g: YabanciKitapGirdisi) => (tamDokum(buildYabanciWorkbook(g)) as Dokum).sekmeler.flatMap((x) => x.hucreler.map((h) => h[1])).filter((x): x is string => typeof x === "string");
+  for (const ad of ["iadeli", "cirosuz"]) {
+    const en = metinler(girdi(ad, {}, "en"));
+    for (const x of en) assert.deepEqual(x.match(KAFE_SOZU), null, `${ad}: ${x}`);
+    const birlikte = en.join("\n");
+    assert.match(birlikte, /Not in this workbook: gross margin, .*stock counts/);
+    assert.doesNotMatch(birlikte, /Not kept for this branch: [^.]*(stock count|cost of goods)/);
+    assert.match(birlikte, /aren’t shown on the lines\. Gross margin isn’t given here/);
+  }
+  assert.match(metinler(girdi("dokumlu", {}, "en")).join("\n"), /Not kept for this branch: cost of goods, recipes/, "kafede bugünkü gibi");
+  // Oranı bilinmeyen ülke de
+  assert.deepEqual(kdvHaricNotu("satislar", "In the Kenya branch", "KES", null, false, "ekranda", "en").text.match(KAFE_SOZU), null);
 });
 
 /** Metindeki sayılar, ayraçsız ve sırasız (cümle kurulurken sayının yeri değişebilir) */

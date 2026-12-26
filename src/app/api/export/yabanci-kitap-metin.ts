@@ -34,6 +34,8 @@ export const yabanciKitapMetin = katalog("yabancı şubenin dosyası", {
       harcama: "Aylık harcamalar: ayın harcama kayıtları",
     },
     olmayanlar: "Bu şubede olmayanlar: mal maliyeti, reçete ve ürün kârlılığı, sayım, faturalar ve tedarikçiler, personel ve bordro (ekranlarda da yok).",
+    /** Mağazanın kitabı; Türkçesi bugünkü cümle (kitabın baytları değişmez) */
+    olmayanlarMagaza: "Bu şubede olmayanlar: mal maliyeti, reçete ve ürün kârlılığı, sayım, faturalar ve tedarikçiler, personel ve bordro (ekranlarda da yok).",
     kalem: "Kalem",
     tutar: "Tutar",
     aciklama: "Açıklama",
@@ -104,6 +106,7 @@ export const yabanciKitapMetin = katalog("yabancı şubenin dosyası", {
       harcama: "Monthly spending: the month’s spending entries",
     },
     olmayanlar: "Not kept for this branch: cost of goods, recipes and product profitability, stock count, invoices and suppliers, staff and payroll (they aren’t on the screens either).",
+    olmayanlarMagaza: "Not in this workbook: gross margin, the shop’s catalogue and purchase prices, stock counts, goods receipts and stock removals; they are on the panel. Not kept for this branch: invoices and suppliers, payroll (they aren’t on the screens either).",
     kalem: "Item",
     tutar: "Amount",
     aciklama: "Description",

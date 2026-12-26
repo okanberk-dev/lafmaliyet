@@ -145,6 +145,7 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
       now: new Date(),
       marka,
       dil,
+      magaza: brut,
     });
     const buffer = await wb.xlsx.writeBuffer();
     return new Response(buffer as ArrayBuffer, {
