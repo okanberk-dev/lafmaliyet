@@ -149,7 +149,7 @@ test("banka POS: Türkiye şubesinde bugünkü liste; yabancı şubede yalnız '
   assert.equal(tillDeviceError(null, "KE", "pavo"), null, "cihazı boşaltmak serbest");
   assert.equal(tillDeviceError("pavo", "KE", "pavo"), null, "kayıtlı değer aynen kalabilir");
   assert.match(tillDeviceError("tokenx", "KE", null) ?? "", /TokenX Türkiye'deki şubelerin yazarkasası/);
-  assert.match(read("src/server/actions/branch-settings.ts"), /const err = tillDeviceError\(d\.device, branch\?\.country, \(await resolveBranchSetting\(TILL_DEVICE_GROUP, d\.branchId, tx\)\)\.value\.device\);\n\s+if \(err\) throw new UserError\(err\);/);
+  assert.match(read("src/server/actions/branch-settings.ts"), /const onceki = \(await resolveBranchSetting\(TILL_DEVICE_GROUP, d\.branchId, tx\)\)\.value\.device;\n\s+if \(tillDeviceError\(d\.device, branch\?\.country, onceki, "tr"\)\) throw new UserError\(/);
 });
 
 test("banka POS kartı: Türkiye şubesinde PR öncesiyle aynı metin; yabancı şubede 'Banka POS', yazarkasa yok", () => {

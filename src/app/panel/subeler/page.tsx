@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
+import type { Dil } from "@/lib/dil";
+import { subeListeMetin } from "@/lib/sube-liste-metin";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { konsolSubeYolu, panelden, YONETIM_YOLU } from "@/lib/yonetim-host";
 import { updateBranch } from "@/server/actions/branches";
 import { requireAdmin } from "@/server/auth/dal";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 
 import { BranchesAdmin } from "./branches-admin";
 import { subelerVerisi } from "./veri";
 
-export const metadata: Metadata = { title: "Şubeler" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => subeListeMetin(dil).sayfa.baslik);
 
 /**
  * Şubeler ve kanallar (docs/SUBE.md): fiziksel şubeler (Tuzla, Marina) ile laffogato.net'in online kanalı tek
@@ -23,48 +27,44 @@ export const metadata: Metadata = { title: "Şubeler" };
  */
 export default function BranchesPage() {
   return (
+    <Suspense fallback={<PageSkeleton rows={3} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Liste okunurken başlık kişinin dilinde görünür */
+async function DilliSayfa() {
+  const dil = await istekDili();
+  return (
     <Suspense
       fallback={
         <>
-          <BranchesHeader />
+          <BranchesHeader dil={dil} />
           <PageSkeleton rows={3} />
         </>
       }
     >
-      <BranchesContent />
+      <BranchesContent dil={dil} />
     </Suspense>
   );
 }
 
 /** Başlık; `sinirli`: şubelerle sınırlı yönetici (yalnız kendi şubeleri, öbür şubelerin adı yazılmaz) */
-function BranchesHeader({ sinirli = false }: { sinirli?: boolean }) {
-  if (sinirli) {
-    return (
-      <PageHeader
-        path="/panel/subeler"
-        title="Şubeler"
-        description="Hesabınızın şubeleri. Ad, açılış günü, POS oranı ve e-posta burada düzenlenir."
-        more="Şubeye göre değişen ayarlar satırdaki Ayarlar düğmesinde. Şube açmak, kapatmak ve kasa kurmak Yönetim konsolunda, asıl yöneticinin işi."
-      />
-    );
-  }
-  return (
-    <PageHeader
-      path="/panel/subeler"
-      title="Şubeler"
-      description="Fiziksel şubeler ve laffogato.net'in online kanalı. Ciro, kasa ve giderler bu listeye göre ayrılır."
-      more="Menü, reçete, hammadde ve tedarikçiler bütün şubelerde ortak; şubeye göre değişen satış fiyatı ve Satışta / Tükendi durumu. Tuzla ve laffogato.net silinemez, kapatılamaz. Şube açmak, kapatmak ve kasa kurmak Yönetim konsolunda; burada ad, açılış günü, POS oranı ve e-posta düzenlenir."
-    />
-  );
+function BranchesHeader({ dil, sinirli = false }: { dil: Dil; sinirli?: boolean }) {
+  const m = subeListeMetin(dil).sayfa;
+  return <PageHeader path="/panel/subeler" title={m.baslik} description={sinirli ? m.sinirliAciklama : m.aciklama} more={sinirli ? m.sinirliAyrinti : m.ayrinti} dil={dil} />;
 }
 
-async function BranchesContent() {
+async function BranchesContent({ dil }: { dil: Dil }) {
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): liste yalnız kendi şubeleri (subelerVerisi)
   const me = await requireAdmin("sube");
-  const { rows, settingsText, parasutText, emails } = await subelerVerisi();
+  const { rows, settingsText, parasutText, emails } = await subelerVerisi(dil);
   return (
     <>
-      <BranchesHeader sinirli={kapsamliMi(me)} />
+      <BranchesHeader dil={dil} sinirli={kapsamliMi(me)} />
       <BranchesAdmin
         rows={rows}
         settingsText={settingsText}

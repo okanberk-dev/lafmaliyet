@@ -3,7 +3,8 @@ import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import { settingModeText, type SettingMode } from "@/lib/branch-settings/rules";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, isKume, kumeIdleri, kumeOrtak, requestInScope } from "@/lib/branches";
-import { genelYazimRet, hesapKapsamRet, KAPSAM_METINLERI, kapsamKiskaci, kapsamliMi, kapsamTakvimSubesi, OBUR_SUBE, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
+import type { Dil } from "@/lib/dil";
+import { genelYazimRet, hesapKapsamRet, KAPSAM_METINLERI, kapsamKiskaci, kapsamliMi, kapsamTakvimSubesi, OBUR_SUBE, OBUR_SUBE_EN, yoneticiSubeyiGorur, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
 import { istekTutucusu } from "./auth/istek-tutucusu";
 import type { DB } from "./db";
@@ -99,8 +100,8 @@ export function hesapKapisi(me: Parameters<typeof kapsamliKisiOf>[0], hedef: { r
 }
 
 /** "Kendi ayarı" ya da "Tuzla ile aynı" (settingModeText), görünmeyen şubenin adı ve kimliği yazılmadan */
-export function ayarBagiMetni(mode: SettingMode, branches: readonly { id: string; name: string }[]): string {
-  return settingModeText(mode, mode.kind === "linked" ? [{ id: mode.to, name: gorunenSubeAdi(mode.to, branches) }] : branches);
+export function ayarBagiMetni(mode: SettingMode, branches: readonly { id: string; name: string }[], dil: Dil = "tr"): string {
+  return settingModeText(mode, mode.kind === "linked" ? [{ id: mode.to, name: gorunenSubeAdi(mode.to, branches, dil) }] : branches, dil);
 }
 
 /**
@@ -118,9 +119,9 @@ export function ayarBagi(mode: SettingMode, branches: readonly { id: string; nam
  * Ekrandaki ve metindeki şube adı: kütükteki adı; kütükte yoksa kimliği. Şubelerle sınırlı yöneticide kütük yalnız onun
  * şubeleri: başka şubeye bağlı ayarın hedefi "başka bir şube" olur, adı da kimliği de yazılmaz
  */
-export function gorunenSubeAdi(id: string, branches: readonly { id: string; name: string }[]): string {
+export function gorunenSubeAdi(id: string, branches: readonly { id: string; name: string }[], dil: Dil = "tr"): string {
   const kisi = kapsamliKisiOf();
-  if (kisi && !yoneticiSubeyiGorur(kisi, id)) return OBUR_SUBE;
+  if (kisi && !yoneticiSubeyiGorur(kisi, id)) return dil === "en" ? OBUR_SUBE_EN : OBUR_SUBE;
   return branches.find((b) => b.id === id)?.name ?? id;
 }
 

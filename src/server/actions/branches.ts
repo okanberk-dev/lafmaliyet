@@ -26,6 +26,10 @@ import {
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
 import type { Dil } from "@/lib/dil";
+import { dilli } from "@/lib/dil/hata";
+import { kasaHata } from "@/lib/kasa-hata-metin";
+import { subeAyarHata } from "@/lib/sube-ayar-hata-metin";
+import { subeKuralHata } from "@/lib/sube-liste-metin";
 import { AD_TUTMUYOR, adOnayiTutar, FATURA_ENGELI, geriAlmaHatasi, KAPALI_AY_ENGELI, kaliciSilmeHatasi, SILINENLERDE_CAKISMA, silmeYolu, tasimaHatasi } from "@/lib/sube-silme";
 import { kurulumHesabiBaglanir, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { KAPSAM_METINLERI, kapsamliMi, OBUR_SUBE } from "@/lib/yonetici-kapsami";
@@ -112,12 +116,14 @@ const openedOn = zDate.nullish().transform((v) => v ?? null);
  * (%2), düzenlemede eski değer kalır. Yalnız yönetici (eylemler requireAdmin); banka POS komisyonu şube şube bu oranla
  */
 const posRate = z
-  .number({ message: "POS oranını yüzde olarak yazın (ör. 2)" })
+  .number({ message: subeKuralHata.tr.oranYazin })
   .optional()
   .superRefine((v, ctx) => {
     const hata = v === undefined ? null : posRateError(v);
     if (hata) ctx.addIssue({ code: "custom", message: hata });
   });
+/** Alanın adı iki dilde ("Şube adı gerekli" / "Branch name is required") */
+const SUBE_ADI = { tr: "Şube adı", en: "Branch name" };
 const scopeInput = z.object({ scope: z.string().trim().max(24) });
 
 /** Şubenin e-postası (isteğe bağlı): verilirse şube hesabı açılır ve AsilPOS kurulum bağlantısı gider */
@@ -127,7 +133,7 @@ const branchEmail = z
   .toLowerCase()
   .optional()
   .transform((v) => v || null)
-  .refine((v) => v === null || epostaGecerli(v), { message: "E-posta adresi geçersiz" });
+  .refine((v) => v === null || epostaGecerli(v), { message: subeAyarHata.tr.sube.epostaGecersiz });
 
 /**
  * İlk personel (patron, müdür, barista: ad + PIN; docs/ASILPOS.md › Kasa açılışı › İlk personel). Kural saf dosyada
@@ -194,7 +200,7 @@ const kimlikInput = z.object({
 
 const createInput = z.object({
   id: z.string().trim(),
-  name: zText("Şube adı", BRANCH_NAME_MAX),
+  name: zText(SUBE_ADI, BRANCH_NAME_MAX),
   kind,
   posSource,
   openedOn,
@@ -316,7 +322,7 @@ export async function createBranch(input: z.input<typeof createInput>) {
     if (ayniKimlik) throw new UserError(ayniKimlik.deletedAt ? SILINENLERDE_CAKISMA("kimlik") : "Bu kimlikte bir şube zaten var");
     // Çok şube (27 Kasım 2026): her fiziksel şubenin kendi AsilPOS kasası olabilir; kasanın anahtarı kurulum kodunda üretilir
     const ayniAd = mevcut.find((b) => b.name.localeCompare(d.name, "tr", { sensitivity: "base" }) === 0);
-    if (ayniAd) throw new UserError(ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : "Bu adda bir şube zaten var");
+    if (ayniAd) throw new UserError(ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : subeAyarHata.tr.sube.adVar);
     if (d.email && d.kind !== "fiziksel") throw new UserError("E-posta ve AsilPOS kurulumu yalnız fiziksel şubede");
     const personel = checkPersonel(d.personel ?? []);
     if (personel.length && d.kind !== "fiziksel") throw new UserError("İlk personel yalnız fiziksel şubede");
@@ -410,7 +416,7 @@ async function onboard(me: { id: number; name: string }, b: { id: string; name: 
   const db = getDb();
   const [existing] = await db.select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(eq(s.users.email, b.email)).limit(1);
   const [tip] = await db.select({ country: s.branches.country, businessType: s.branches.businessType, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, b.id)).limit(1);
-  if (!tip) throw new UserError("Şube bulunamadı");
+  if (!tip) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
   const sube = { id: b.id, country: tip.country, businessType: tip.businessType, locale: tip.locale };
   if (existing) {
     if (kurulumHesabiBaglanir(existing, tip)) {
@@ -465,7 +471,7 @@ export async function sendBranchInstall(input: z.input<typeof installInput>) {
     const d = installInput.parse(input);
     const db = getDb();
     const [b] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, email: s.branches.email }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1);
-    if (!b) throw new UserError("Şube bulunamadı");
+    if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     if (b.kind !== "fiziksel" || !b.active) throw new UserError("AsilPOS kurulumu yalnız açık fiziksel şubede");
     const email = d.email ?? b.email;
     if (!email) throw new UserError("Şubenin e-postasını yazın");
@@ -496,7 +502,7 @@ export async function saveBranchStaff(input: z.input<typeof staffInput>) {
     const personel = checkPersonel(d.personel);
     const db = getDb();
     const [b] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1);
-    if (!b) throw new UserError("Şube bulunamadı");
+    if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     if (b.kind !== "fiziksel" || !b.active) throw new UserError("İlk personel yalnız açık fiziksel şubede ayarlanır");
     await saveIlkPersonel(db, b.id, personel, me.name);
     await logActivity(me, personel.length ? "İlk personel ayarlandı" : "İlk personel silindi", personel.length ? `${b.name} · ${rollerMetni(personel)}` : b.name, { branchId: b.id });
@@ -524,7 +530,7 @@ export async function releaseBranchTill(input: z.input<typeof releaseInput>, con
     const d = releaseInput.parse(input);
     const db = getDb();
     const [b] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1);
-    if (!b) throw new UserError("Şube bulunamadı");
+    if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     if (b.kind !== "fiziksel") throw new UserError("Kasa yalnız fiziksel şubede olur");
     if ((await loadKasaDurumu(b.id, db)).durum !== "kurulu") throw new UserError("Bu şubede kurulu kasa yok; serbest bırakılacak bir şey yok");
     if (d.ad.trim().toLocaleLowerCase("tr-TR") !== b.name.trim().toLocaleLowerCase("tr-TR")) throw new UserError("Onay için şubenin adını tam yazın");
@@ -545,7 +551,7 @@ export async function releaseBranchTill(input: z.input<typeof releaseInput>, con
  */
 const updateInput = z.object({
   id: z.string().trim().min(1),
-  name: zText("Şube adı", BRANCH_NAME_MAX).optional(),
+  name: zText(SUBE_ADI, BRANCH_NAME_MAX).optional(),
   kind: kind.optional(),
   posSource: posSource.optional(),
   /** Açılış günü: verilmezse (undefined) eskisi kalır, null siler */
@@ -780,9 +786,9 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     // yönetici-kapsamı: tam-kutuk ad çakışması bütün şubelerle denetlenir
     const hepsi = await listBranchesTam(db);
     const mevcut = hepsi.find((b) => b.id === d.id);
-    if (!mevcut) throw new UserError("Şube bulunamadı");
+    if (!mevcut) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     // Silinenler'deki şube düzenlenmez ve açılmaz: önce geri alınır (şube kapalı döner, sonra bugünkü akışla açılır)
-    if (mevcut.deletedAt) throw new UserError(`${mevcut.name} Silinenler'de: önce geri alın`);
+    if (mevcut.deletedAt) throw new UserError(dilli(subeAyarHata, (m) => m.sube.silinenlerde(mevcut.name)));
     // Verilmeyen alan eskisi kalır: ladmin'in ad düzenlemesi konsolda kapatılan şubeyi açmaz, kasa programını değiştirmez
     const yeni = {
       name: d.name ?? mevcut.name,
@@ -819,8 +825,8 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
       if (bagli) throw new UserError(bagli);
     }
     const ayniAd = hepsi.find((b) => b.id !== d.id && b.name.localeCompare(yeni.name, "tr", { sensitivity: "base" }) === 0);
-    if (ayniAd && gorunenSubeAdi(ayniAd.id, hepsi) === OBUR_SUBE) throw new UserError("Bu ad kullanılamıyor; başka bir ad seçin");
-    if (ayniAd) throw new UserError(ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : "Bu adda bir şube zaten var");
+    if (ayniAd && gorunenSubeAdi(ayniAd.id, hepsi) === OBUR_SUBE) throw new UserError(dilli(subeAyarHata, (m) => m.sube.adKullanilamaz));
+    if (ayniAd) throw new UserError(ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : subeAyarHata.tr.sube.adVar);
     // Şubenin e-postası şube hesabı olabilecek bir adres olmalı (personel olmayan hesabın değil)
     const [onceki] = emailChange ? await db.select({ email: s.branches.email }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1) : [];
     const yeniEposta = emailChange && (onceki?.email ?? null) !== d.email ? d.email : undefined;
@@ -937,7 +943,7 @@ export async function deleteBranch(input: z.input<typeof deleteInput>) {
     const { id } = deleteInput.parse(input);
     const db = getDb();
     const mevcut = await getBranch(db, id);
-    if (!mevcut) throw new UserError("Şube bulunamadı");
+    if (!mevcut) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     if (mevcut.deletedAt) throw new UserError(`${mevcut.name} zaten Silinenler'de`);
     // Şube sütunu taşıyan her tabloda bağlı kayıt aranır (src/server/branches.ts): bir kuruş bile yazılmışsa şube hemen
     // silinmez, Silinenler'e taşınır — yoksa ciro kütükten düşerdi
@@ -955,7 +961,7 @@ export async function deleteBranch(input: z.input<typeof deleteInput>) {
     const gecKayit = await db.transaction(async (tx) => {
       // Yarış: kayıt ve ayar bağı şube satırını paylaşımlı tutar; satır kilitlenince ikisi de yeniden sorulur
       const [row] = await tx.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, id)).for("update");
-      if (!row) throw new UserError("Şube bulunamadı");
+      if (!row) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
       const n = await branchUsageCount(tx, id);
       if (n) return n;
       const bag = await branchSettingsCloseError(tx, mevcut, BRANCH_SETTING_GROUPS);
@@ -996,7 +1002,7 @@ export async function moveBranchToTrash(input: z.input<typeof trashInput>) {
     const d = trashInput.parse(input);
     const db = getDb();
     const once = await getBranch(db, d.id);
-    if (!once) throw new UserError("Şube bulunamadı");
+    if (!once) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     const hata = tasimaHatasi(once);
     if (hata) throw new UserError(hata);
     if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(AD_TUTMUYOR);
@@ -1011,7 +1017,7 @@ export async function moveBranchToTrash(input: z.input<typeof trashInput>) {
         .from(s.branches)
         .where(eq(s.branches.id, d.id))
         .for("update");
-      if (!row) throw new UserError("Şube bulunamadı");
+      if (!row) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
       const yeniden = tasimaHatasi(row);
       if (yeniden) throw new UserError(yeniden);
       if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(AD_TUTMUYOR);
@@ -1045,7 +1051,7 @@ export async function restoreBranch(input: z.input<typeof deleteInput>) {
     const ad = await db.transaction(async (tx) => {
       // Kilit sırası taşımadaki gibi: önce şube satırı, sonra dönem
       const [row] = await tx.select({ id: s.branches.id, name: s.branches.name, deletedAt: s.branches.deletedAt }).from(s.branches).where(eq(s.branches.id, id)).for("update");
-      if (!row) throw new UserError("Şube bulunamadı");
+      if (!row) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
       const digerleri = await tx.select({ id: s.branches.id, name: s.branches.name, deletedAt: s.branches.deletedAt }).from(s.branches);
       // Şube Silinenler'deyken kapanan ay onsuz mühürlendi: geri gelince o ayın "Tümü"sü değişirdi
       const aylar = await subeninKapaliAylari(tx, id, await closedMonthsLocked(tx));
@@ -1072,7 +1078,7 @@ export async function purgePreview(input: z.input<typeof deleteInput>) {
     const { id } = deleteInput.parse(input);
     const db = getDb();
     const b = await getBranch(db, id);
-    if (!b) throw new UserError("Şube bulunamadı");
+    if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     const hata = kaliciSilmeHatasi(b);
     if (hata) throw new UserError(hata);
     return { id, name: b.name, ...(await kaliciSilmeOnizleme(db, id, await closedMonthsLocked(db))) };
@@ -1096,7 +1102,7 @@ export async function purgeBranch(input: z.input<typeof purgeInput>) {
     const d = purgeInput.parse(input);
     const db = getDb();
     const once = await getBranch(db, d.id);
-    if (!once) throw new UserError("Şube bulunamadı");
+    if (!once) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     const hata = kaliciSilmeHatasi(once);
     if (hata) throw new UserError(hata);
     if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(AD_TUTMUYOR);
@@ -1108,7 +1114,7 @@ export async function purgeBranch(input: z.input<typeof purgeInput>) {
         .from(s.branches)
         .where(eq(s.branches.id, d.id))
         .for("update");
-      if (!row) throw new UserError("Şube bulunamadı");
+      if (!row) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
       const yeniden = kaliciSilmeHatasi(row);
       if (yeniden) throw new UserError(yeniden);
       if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(AD_TUTMUYOR);

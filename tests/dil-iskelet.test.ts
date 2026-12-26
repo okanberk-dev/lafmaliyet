@@ -41,8 +41,8 @@ function kabuk(node: ReactNode): ReactNode {
   return cloneElement(el, props);
 }
 
-/** Sonraki parçaların ekranları (docs/DIL.md, KALANLAR.md): kullanıcılar ve şubeler henüz çevrilmedi, iskeletleri onlarla düzelir */
-const SONRAKI = ["/panel/sube-ekleme", "/panel/subeler", "/panel/subeler/[id]"];
+/** Sonraki parçaların ekranları (docs/DIL.md, KALANLAR.md): çevrilmemiş ekranın iskeleti onunla düzelir. Bekleyen yok */
+const SONRAKI: string[] = [];
 
 const bekleyen = new Promise<never>(() => {});
 const iskeletler = new Map<string, string>();

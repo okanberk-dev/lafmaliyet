@@ -90,7 +90,16 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**PR'da: sayfa açılırken yapılan okutma "Son okutmalar"da kalır (dal `son-okutma-ve-sube-listesi`, #644, 0.171.1, göç yok).** Kafeye
+**PR'da: Şubeler ve şube ayarları okuyanın dilinde (dal `dil-sube-ayar`, #643, 0.172.0, göç yok).** Şubeler, düzenleme penceresi, bir
+şubenin ayar kartları, özellik ve ayar adları ile bu ekranların eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır ve işlem geçmişi aynı
+([docs/DIL.md](docs/DIL.md) › Hangi ekran İngilizce). Kalanlar:
+
+1. Şube ayarlarında Türkçe kalan kartlar (İngilizce sayfada `lang="tr"`): AsilPOS bağlantısı, eski anahtar ve kasa durumu Kasa ve bağlantılar
+   dalgasında; yemek kartı ve platform süreleri Komisyonlar'la birlikte. Paket servis ve Paraşüt yalnız Türk kafesinin, çevrilmez.
+2. Yalnız Yönetim konsolundan yapılan işlerin iletileri (şube açma, kapatma, silme, tür, ülke, iş türü, kasa kurulumu ve anahtarı)
+   konsolla çevrilir (`tests/dil-ileti.test.ts` › `KONSOL_ILETISI`).
+
+**Birleşti (26 Aralık): sayfa açılırken yapılan okutma "Son okutmalar"da kalır (dal `son-okutma-ve-sube-listesi`, #644, 0.171.1, göç yok).** Kafeye
 kilitli hesabın sayfa verisinde mağaza ve yurt dışı şubelerinin adı, kimliği ve para birimi de artık yok (`kabukSubeleri`); ekranı aynı.
 
 **Birleşti (26 Aralık): ürünün rafı Ürün bul'dan düzeltilir, transferde raf notları taşınır (dal `raf-duzeltme`, #642, 0.171.0; göç 0158: yalnız yeni
@@ -110,9 +119,7 @@ bilgileri", parola onayı, Roller kartı ve kullanıcı eylemlerinin iletileri i
 e-posta aynı. Karar: mağaza seçiliyken Roller kartı o mağazanın açık ekranlarını anlatır, kafede ve "Tümü"de tablo eskisi; ekleme
 ve düzenlemede rol açıklaması kişinin formda seçilen şubesini izler ([docs/DIL.md](docs/DIL.md) › Mağazanın sözü). Kalanlar:
 
-1. Sonraki PR: Şubeler, bir şubenin ayarları, özellik ve ayar adları (`src/lib/branch-features.ts`, `src/lib/branch-settings/`) ve şube
-   eylemlerinin iletileri (`branches.ts`, `branch-settings.ts`). Yüklenirken görünen başlıkları da o PR'da
-   (`tests/dil-iskelet.test.ts` › `SONRAKI`). Yalnız Türk kafesinin gördüğü kartlar (paket servis, Paraşüt) Türkçe kalır.
+1. Yapıldı (#643): Şubeler, bir şubenin ayarları, özellik ve ayar adları, şube eylemlerinin iletileri ve yüklenen başlıkları.
 2. Yönetim konsolunun Kullanıcılar'la ortak parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla çevrilir.
 
 **Birleşti (26 Aralık): asistan kasadan çıkanları, zayi ve ikramı, komisyonu, günlük ciroyu ve bugünün içgörülerini okur (dal

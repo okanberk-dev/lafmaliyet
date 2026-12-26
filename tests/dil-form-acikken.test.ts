@@ -154,6 +154,7 @@ const FORMLAR = [
   "kasa/cash-form.tsx", "kasa/cash-out-dialog.tsx", "sayim/stock-form.tsx", "sayim/add-item.tsx", "sayim/mal-girisi/entry-form.tsx", "sayim/tahmini/threshold-input.tsx",
   "personel/staff-editor.tsx", "personel/avans/advance-board.tsx", "harcamalar/monthly-expenses.tsx", "hatirlaticilar/reminder-sheet.tsx", "hatirlaticilar/nakit/balance-dialog.tsx",
   "onaylar/review-list.tsx", "zayi/waste-board.tsx", "satislar/sales-client.tsx", "kontrol/[id]/run-form.tsx", "kontrol/duzenle/[id]/template-editor.tsx", "ay-sonu-hedef.tsx", "gelir-gider/pnl-grid.tsx", "gelir-gider/month-view.tsx", "giderler/expenses-client.tsx",
+  "subeler/[id]/ozet-tabani-card.tsx",
 ];
 
 test("sayı kutusu olan her form dil değişince çevirir ve tutarı tutar kuralıyla okur", () => {
@@ -163,8 +164,9 @@ test("sayı kutusu olan her form dil değişince çevirir ve tutarı tutar kural
     assert.doesNotMatch(s, /\bsayiOku\b/, p);
   }
   assert.doesNotMatch(kaynak("src/app/panel/kasa/okc-form.ts"), /\bsayiOku\b/);
-  // Listede olmayan yeni form da burada yakalanır; kalan kullanım tam gün sayısı (0–30, 0–120) ve kart oranı (yüzde)
+  // Listede olmayan yeni form da burada yakalanır; kalan kullanım tam gün sayısı (0–30, 0–120) ve kart oranı (yüzde; Satışlar ve Şubeler)
   const okuyan = (readdirSync(join(KOK, "src/app/panel"), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && /\bsayiOku\b/.test(kaynak(`src/app/panel/${f}`)));
-  assert.deepEqual(okuyan.sort(), ["hatirlaticilar/notifications-section.tsx", "satislar/sales-logic.ts"]);
+  assert.deepEqual(okuyan.sort(), ["hatirlaticilar/notifications-section.tsx", "satislar/sales-logic.ts", "subeler/branches-admin.tsx"]);
+  assert.match(kaynak("src/app/panel/subeler/branches-admin.tsx"), /useYazimDili\(dil, /);
   assert.equal(kaynak("src/app/panel/satislar/sales-logic.ts").match(/\bsayiOku\b/g)?.length, 1);
 });

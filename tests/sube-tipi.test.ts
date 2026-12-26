@@ -286,14 +286,14 @@ test("perakende şube: kartın listesi tipin kataloğu (kafe kimliği yok, M-Pes
 
 test("kart ve sunucu tipin listesini kullanır: sayfa featureListFor'u verir, kural tipi okur", () => {
   const card = read("src/app/panel/subeler/[id]/features-card.tsx");
-  assert.match(card, /list = BRANCH_FEATURES,/);
+  assert.doesNotMatch(card, /list = /, "liste hep sayfadan, tipiyle ve okuyanın dilinde gelir");
   // Kafe şubesinde grup yok: kart bugünkü düz listeyi aynı kapta, aynı satırla çizer; perakende şubede konu grupları
   assert.match(card, /const gruplar = ozellikGruplari\(list\);/);
   assert.match(card, /<div className="space-y-2 px-5 pb-5">\{list\.map\(satir\)\}<\/div>/);
   assert.match(card, /title=\{gruplar \? <OzellikAdi .* \/> : f\.label\}/);
   assert.equal(ozellikGruplari(featureListFor(BRANCHES[0])), null);
   assert.equal(ozellikGruplari(BRANCH_FEATURES), null);
-  assert.match(read("src/app/panel/subeler/[id]/page.tsx"), /heldBy=\{heldBy\} list=\{featureListFor\(branch\)\} \/>/);
+  assert.match(read("src/app/panel/subeler/[id]/page.tsx"), /heldBy=\{heldBy\} list=\{featureListFor\(branch, dil\)\} \/>/);
   // Sunucu kuralı şubenin tipiyle denetler (setBranchFeatureTx kütüğü tipiyle okur)
   const server = read("src/server/branch-features.ts");
   assert.match(server, /businessType: s\.branches\.businessType,\s*sector: s\.branches\.sector,\s*country: s\.branches\.country,/);

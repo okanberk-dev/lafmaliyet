@@ -1105,6 +1105,7 @@ export const SUBELERIMIN_HEPSI = "Şubelerimin hepsi";
 
 /** Şubelerle sınırlı yöneticinin görmediği şubenin adı yerine ("başka bir şube ile aynı") */
 export const OBUR_SUBE = "başka bir şube";
+export const OBUR_SUBE_EN = "another branch";
 
 /** Adlar dilin bağlacıyla: "Tuzla, Marina ve laffogato.net" / "Tuzla, Marina and laffogato.net" */
 export function adListesi(adlar: readonly string[], dil: SubeDili): string {

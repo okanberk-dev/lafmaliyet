@@ -223,7 +223,7 @@ test("Bilgisayara kur Yönetim konsolunda (yalnız asıl yönetici); ladmin'de k
   assert.ok(!existsSync(join(__dirname, "..", "src/app/panel/subeler/asilpos-install.tsx")), "eski kart dosyası silindi");
   const admin = read("src/app/panel/subeler/branches-admin.tsx");
   assert.ok(!admin.includes("/panel/sube-ekleme"), "Şube ekleme bağlantısı kalktı");
-  assert.ok(admin.includes('konu="Şube açmak ve kasa kurmak"'));
+  assert.ok(admin.includes("konu={m.acmakVeKurmak}"));
   // Konsol › Şubeler ve kasalar: yeni şube (e-postayla kurulum da gider) ve var olan şubeye bağlantı; ladmin'de çizilmez
   assert.ok(read("src/app/yonetim/(konsol)/subeler/page.tsx").includes("installAction={sendBranchInstall}"));
   assert.ok(!read("src/app/panel/sube-ekleme/page.tsx").includes("sendBranchInstall"));

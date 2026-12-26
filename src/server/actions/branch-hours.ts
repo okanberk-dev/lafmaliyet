@@ -5,7 +5,10 @@ import { z } from "zod";
 
 import { hasFeature } from "@/lib/branch-features";
 import { BRANCH_ID_MAX } from "@/lib/branches";
+import { dilli } from "@/lib/dil/hata";
 import { HOUR_DAY_LABEL, HOUR_DAYS, HOUR_TIME, weeklyHoursError, type BranchHours, type WeeklyHours } from "@/lib/site-hours";
+import { siteSaatHata } from "@/lib/site-saat-metin";
+import { subeAyarHata } from "@/lib/sube-ayar-hata-metin";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
@@ -19,7 +22,7 @@ import { attempt, UserError, type ActionResult } from "./util";
  * siteye yazılır (tek kaynak site; panelde kopya yok); işlem geçmişine "Açılış saatleri" satırı.
  */
 
-const zTime = z.string().regex(HOUR_TIME, "Saat SS:DD olmalı");
+const zTime = z.string().regex(HOUR_TIME, subeAyarHata.tr.saat.bicim);
 const zDay = z.object({ open: zTime, close: zTime, closed: z.boolean() }).strict();
 const input = z
   .object({
@@ -29,7 +32,7 @@ const input = z
   .strict();
 
 const summary = (w: WeeklyHours | null) =>
-  w ? HOUR_DAYS.map((d) => `${HOUR_DAY_LABEL[d].slice(0, 3)} ${w[d].closed ? "kapalı" : `${w[d].open}-${w[d].close}`}`).join(", ") : "sitenin varsayılanı";
+  w ? HOUR_DAYS.map((d) => `${HOUR_DAY_LABEL[d].slice(0, 3)} ${w[d].closed ? "kapalı" : `${w[d].open}-${w[d].close}`}`).join(", ") : "sitenin varsayılanı"; // dil-sabit: işlem geçmişi
 
 export async function saveBranchHours(raw: z.input<typeof input>): Promise<ActionResult<{ changed: boolean; hours: BranchHours | null }>> {
   return attempt(async () => {
@@ -37,10 +40,10 @@ export async function saveBranchHours(raw: z.input<typeof input>): Promise<Actio
     const d = input.parse(raw);
     kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
-    if (!branch) throw new UserError("Şube bulunamadı.");
-    if (!hasFeature(branch, "site")) throw new UserError(`${branch.name} siteye bağlı değil: açılış saatleri sitede gösterilmiyor.`);
+    if (!branch) throw new UserError(dilli(siteSaatHata, (m) => m.subeBulunamadi));
+    if (!hasFeature(branch, "site")) throw new UserError(dilli(siteSaatHata, (m) => m.siteyeBagliDegil(branch.name)));
     if (d.weeklyHours) {
-      const bad = weeklyHoursError(d.weeklyHours);
+      const bad = weeklyHoursError(d.weeklyHours, "tr");
       if (bad) throw new UserError(bad.message);
     }
     const r = await writeSiteHours(branch.id, d.weeklyHours, me.name);

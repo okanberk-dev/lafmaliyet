@@ -113,7 +113,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   ]);
   const presetInvoice = rawInvoice && /^\d+$/.test(rawInvoice) && linkable.some((i) => i.id === Number(rawInvoice)) ? Number(rawInvoice) : null;
   // Öbür ucu şubelerle sınırlı yöneticinin olmayan transfer: "başka bir şube"; iptali iki ucu da ister, düğmesi çizilmez
-  const branchName = (id: string) => gorunenSubeAdi(id, branches);
+  const branchName = (id: string) => gorunenSubeAdi(id, branches, dil);
   const transferTargets = admin ? tillBranches(g.subeler).filter((b) => b.id !== branch.id).map((b) => ({ id: b.id, name: b.name })) : [];
   const ingredients: EntryIngredient[] = rows
     .filter((r) => r.active)

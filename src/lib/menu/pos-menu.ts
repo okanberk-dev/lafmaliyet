@@ -1,3 +1,5 @@
+import type { Dil } from "../dil";
+import { menuKaynagiMetinleri, menuKaynagiRet } from "./menu-kaynagi-metin";
 import type { BranchMenuItem } from "./sale-items";
 import { kasaGorseli } from "./urun-gorseli";
 
@@ -22,10 +24,11 @@ export function menuKaynagiOku(v: unknown): MenuKaynagi {
  * Şube ayarları'ndaki satırın metni. `site` kipinde kasa bugünkü gibi çalışır: sitesi olan şubede ürünler
  * laffogato.net'ten gelir, sitesi olmayan şubede kasada tutulur
  */
-export function menuKaynagiMetni(kaynak: MenuKaynagi, site: boolean): string {
-  if (kaynak === "panel") return "Asil yönetim paneli";
-  if (kaynak === "karma") return site ? "laffogato.net ve Asil yönetim paneli (geçiş dönemi)" : "Kasa ve Asil yönetim paneli (geçiş dönemi)";
-  return site ? "laffogato.net (bugünkü gibi)" : "Kasa (bugünkü gibi)";
+export function menuKaynagiMetni(kaynak: MenuKaynagi, site: boolean, dil: Dil = "tr"): string {
+  const m = menuKaynagiMetinleri(dil).kip;
+  if (kaynak === "panel") return m.panel;
+  if (kaynak === "karma") return site ? m.karmaSite : m.karma;
+  return site ? m.siteSite : m.site;
 }
 
 /** Şube ayarları › AsilPOS › "Menünün kaynağı"nın bir seçeneği: ekrandaki ad, ne olacağı ve seçilemiyorsa nedeni */
@@ -43,15 +46,15 @@ export interface MenuKaynagiSecenegi {
  * kasanın raporu olmadan `panel`'e alınır. Kasası kurulu sitesiz şubenin ürünleri kasadadır (bugünkü kasa tohumu): onun
  * geçişi ayrı adımdır (kasa payı DS-2, kalan ürünler DS-3). Metinlerde site sözü geçmez (Ş-E9)
  */
-export const MENU_KAYNAGI_PANEL_SITESIZ = "Bu şubenin kasası kurulu ve ürünleri kasada; kurulu kasanın Asil yönetim paneline geçişi ayrı adımda gelecek.";
+export const MENU_KAYNAGI_PANEL_SITESIZ = menuKaynagiRet.tr.panelKurulu;
 /**
  * Sitesi olmayan şube `karma` alamaz: geçiş dönemi yok, yalnız `panel` (tasarım §5.1). Metinde site sözü yok (Ş-E9). Bu
  * metin `panel` açıkken (kasası kurulu değil, `raporsuz`); kasası kuruluyken `panel` de kapalı, o zaman kısa metin
  * (MENU_KAYNAGI_SITESIZ_KURULU): kullanıcıya yapamayacağı yol gösterilmez
  */
-export const MENU_KAYNAGI_SITESIZ = "Bu şubede geçiş dönemi yok: menü doğrudan Asil yönetim paneline alınır.";
+export const MENU_KAYNAGI_SITESIZ = menuKaynagiRet.tr.sitesiz;
 /** Kasası kurulu sitesiz şubede `karma`nın kapalılık nedeni (`panel` de kapalı: MENU_KAYNAGI_PANEL_SITESIZ) */
-export const MENU_KAYNAGI_SITESIZ_KURULU = "Bu şubede geçiş dönemi yok.";
+export const MENU_KAYNAGI_SITESIZ_KURULU = menuKaynagiRet.tr.sitesizKurulu;
 
 /**
  * Sitesiz şubede `panel` kasanın raporu olmadan alınabilir mi: şube siteye bağlı değil ve kasası kurulu değil (kasada
@@ -69,32 +72,17 @@ export function panelRaporsuz(site: boolean, kasaKurulu: boolean): boolean {
  * değilken (`raporsuz`, panelRaporsuz) ve raporsuz açık (DS-1). Metinler sade Türkçe: kasanın ne yapacağını söyler;
  * sitesiz şubenin metinlerinde site sözü geçmez
  */
-export function menuKaynagiSecenekleri(site: boolean, raporsuz = false): MenuKaynagiSecenegi[] {
+export function menuKaynagiSecenekleri(site: boolean, raporsuz = false, dil: Dil = "tr"): MenuKaynagiSecenegi[] {
+  const m = menuKaynagiMetinleri(dil).secenek;
+  const ret = menuKaynagiRet(dil);
   return [
-    {
-      kaynak: "site",
-      label: menuKaynagiMetni("site", site),
-      text: site ? "Kasa ürünleri ve fiyatları bugünkü gibi laffogato.net'ten alır." : "Ürünler ve fiyatlar bugünkü gibi kasada tutulur.",
-      disabled: null,
-    },
-    {
-      kaynak: "karma",
-      label: menuKaynagiMetni("karma", site),
-      text: "Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular.",
-      disabled: site ? null : raporsuz ? MENU_KAYNAGI_SITESIZ : MENU_KAYNAGI_SITESIZ_KURULU,
-    },
-    {
-      kaynak: "panel",
-      label: menuKaynagiMetni("panel", site),
-      text: site
-        ? "Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı \"Panele geç\"e basar."
-        : "Ürünler ve fiyatlar Asil yönetim panelinde tutulur; şubenin kasası güncel sürümdeyse menüyü buradan alır.",
-      disabled: site || raporsuz ? null : MENU_KAYNAGI_PANEL_SITESIZ,
-    },
+    { kaynak: "site", label: menuKaynagiMetni("site", site, dil), text: site ? m.siteSite : m.site, disabled: null },
+    { kaynak: "karma", label: menuKaynagiMetni("karma", site, dil), text: m.karma, disabled: site ? null : raporsuz ? ret.sitesiz : ret.sitesizKurulu },
+    { kaynak: "panel", label: menuKaynagiMetni("panel", site, dil), text: site ? m.panelSite : m.panel, disabled: site || raporsuz ? null : ret.panelKurulu },
   ];
 }
 
-/** Kip yazımının reddi (eylem ve ekran aynı kural): seçilemeyen seçenekse nedeni, değilse null */
+/** Kip yazımının reddi (eylem ve ekran aynı kural): seçilemeyen seçenekse nedeni (Türkçesi; İngilizcesi kayıt defterinde), değilse null */
 export function menuKaynagiYazimHatasi(kaynak: MenuKaynagi, site: boolean, raporsuz = false): string | null {
   return menuKaynagiSecenekleri(site, raporsuz).find((o) => o.kaynak === kaynak)?.disabled ?? null;
 }
