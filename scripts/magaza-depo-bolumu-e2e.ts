@@ -9,7 +9,10 @@
  * 3. Bağlantı kesikken okutur: seçili bölüm okutmayla kuyrukta durur, bağlantı gelince o bölüme yazılır.
  * 4. Yanlış bölümde okutulanların hepsi "Move to another section" ile, tek okutma "Change section" ile değişir.
  * 5. Tamamlanır, kasa uygular: Ürün bul ve Stok özeti bölümleri yazar, toplam deponun miktarıdır; bölüm süzgeci adreste durur.
- * 6. Müdür stok çıkışında bölüm seçmeden okutur: Tamamla penceresi "Which section did you take it from?" sorar, yanıt yazılır.
+ * 6. Müdür stok çıkışında bölüm seçmeden okutur: Tamamla penceresi "Which section did you take it from?" sorar, yanıtlanmadan
+ *    tamamlanmaz ("I don't know" da yanıttır), seçilen bölüm yazılır. Kapanan belgeye gelen okutmayı yetkili belgede görür; kaynakta
+ *    bilinenden fazlası aktarılırken personelin uyarısında sayı yoktur (ikisi de 320 px).
+ *    Bölüm yanıtının yanıtı zayıf ağda kaybolursa soru yeniden okunur, yanıtlanmış ürün Tamamla'yı kapalı tutmaz (320 px).
  * 7. Depo sayımı: personel tek bölümde sayar; ekranda uyarı, bitişte okutulmayan bölümün yalnız adı. Kasanın farkından sonra müdür
  *    sıfırlanacak bölümü adediyle görür, kutuyu işaretlemeden onaylayamaz; uygulanınca dağılım sayılandır.
  * 8. Türkçe mağazada (320 px) aynı ekranlar Türkçe; bölümü olmayan depoda okutma ekranında ve kamerada bölüm düğmesi yok.
@@ -63,6 +66,7 @@ const DEPOLAR = "/panel/magaza/depolar";
 const UZUN = ["Cage left wall by the loading door lower", "Cage left wall by the loading door upper"];
 const MK = "/panel/magaza/mal-kabul";
 const CIKIS = "/panel/magaza/stok-cikisi";
+const TRANSFER = "/panel/magaza/depo-transferi";
 const SAYIM = "/panel/magaza/sayim";
 
 interface Oge {
@@ -85,9 +89,10 @@ interface Sayfa {
   screenshot(o: Record<string, unknown>): Promise<unknown>;
   addInitScript(betik: string): Promise<void>;
   on(olay: "pageerror", f: (e: Error) => void): void;
-  route(url: string, f: (r: { request(): { method(): string }; continue(): Promise<void> }) => Promise<void>): Promise<void>;
+  route(url: string, f: (r: { request(): { method(): string; postData(): string | null }; continue(): Promise<void>; fetch(): Promise<unknown>; abort(): Promise<void> }) => Promise<void>): Promise<void>;
   unroute(url: string): Promise<void>;
   setViewportSize(v: { width: number; height: number }): Promise<void>;
+  isVisible(s: string): Promise<boolean>;
   $$(s: string): Promise<Oge[]>;
 }
 interface Baglam {
@@ -257,6 +262,20 @@ const yavaslat = (s: Sayfa, ms: number) =>
     if (r.request().method() === "POST") await new Promise((c) => setTimeout(c, ms));
     await r.continue();
   });
+
+/**
+ * Zayıf ağ: gövdesi uyan ilk sunucu eyleminin yanıtı kaybolur. `yazildi`: istek sunucuda işlenir, yalnız yanıtı gelmez; değilse
+ * istek hiç ulaşmaz. `sonrakiler`: ardından gelen eylemler de ulaşmaz (`unroute` ile biter). Kaç eylem düştü, onu döndürür
+ */
+const yanitiKaybet = async (s: Sayfa, uyan: RegExp, yazildi: boolean, sonrakiler = false) => {
+  let dusen = 0;
+  await s.route("**/panel/magaza/**", async (r) => {
+    if (r.request().method() !== "POST" || (dusen ? !sonrakiler : !uyan.test(r.request().postData() ?? ""))) return r.continue();
+    if (!dusen++ && yazildi) await r.fetch();
+    await r.abort();
+  });
+  return () => dusen;
+};
 
 function sunucuyuAc(env: Record<string, string>): ChildProcess {
   const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT)], { cwd: root, env: { ...process.env, ...env, NODE_ENV: "production", PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
@@ -498,9 +517,14 @@ async function main() {
     await m.s.waitForSelector("[data-bolum-sorulari]", { timeout: 15_000 });
     denetle(/Which section did you take it from\?/.test(await metinOf(m.s, "[data-bolum-sorulari]")), "Tamamla sorar");
     await ekran(m.s, "tamamla-sorusu-1280");
+    // Yanıtsız soruyla tamamlanmaz; "I don't know" yanıttır, sonra bölüm seçilebilir
+    const onayKapali = () => m.s.evaluate(() => (document.querySelector("[data-tamamla-onay]") as HTMLButtonElement | null)?.disabled ?? null);
+    denetle((await onayKapali()) === true && /1 product still needs an answer/.test(await metinOf(m.s, "[data-bolum-yanit-bekleyen]")), "yanıtsız soruyla düğme kapalı ve nedeni yazar");
+    await m.s.click("[data-bolum-bilmiyorum]");
+    denetle((await onayKapali()) === false && !(await varMi(m.s, "[data-bolum-yanit-bekleyen]")), "Bilmiyorum denince düğme açılır");
     // Yanlış düğmeye basıldı: pencerede düzeltilir
     await m.s.click(`[data-bolum-yanit-secenegi='${a2}']`);
-    await m.s.waitForSelector("[data-bolum-yaniti]", { timeout: 15_000 });
+    await m.s.waitForSelector(`[data-bolum-yaniti='${a2}']`, { timeout: 15_000 });
     const duzeltilir = await varMi(m.s, `[data-bolum-yanit-secenegi='${a10}']`);
     denetle(duzeltilir, "yanıttan sonra bölüm düğmeleri durur");
     if (duzeltilir) {
@@ -511,6 +535,134 @@ async function main() {
     await bekle(async () => (await sql`SELECT 1 FROM magaza_stok_belgeleri WHERE id = ${cikis} AND durum = 'onaylandi'`).length === 1, 15_000, "çıkış tamamlanmadı");
     await uygula(v.depo, cikis);
     denetle(ayni(await defter(v.urun[0]), { "Shelf A10": 1, "Shelf A2": 1 }), "yanıtlanan bölümden düştü");
+    // Kapanan belgeye gelen okutma: belge değişmez, yetkili 320 px'te ürünü ve adedi görür, personele yazılmaz
+    const mudurKisi = { id: v.mudur.id, name: v.mudur.name, role: v.mudur.role, branchId: SUBE };
+    const personelKisi = { id: v.personel.id, name: v.personel.name, role: v.personel.role, branchId: SUBE };
+    const yolla = (belge: number, adet: number, bolumId: number | null) => {
+      const zaman = new Date().toISOString();
+      return b.okutmalariYaz(personelKisi, belge, { cihaz: "e2e-bolum-tel-gec", cihazAdi: null, gonderim: zaman, olaylar: [{ id: randomUUID(), zaman, adet, urunId: v.urun[0], bolumId }] });
+    };
+    await yolla(cikis, 3, null).catch(() => null);
+    const mt = await oturumlu(v.mudur, TELEFON);
+    await mt.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
+    const yazilmayan = await metinOf(mt.s, "[data-yazilmayan-okutmalar]");
+    denetle(yazilmayan.includes(URUNLER[0]) && yazilmayan.includes(kodOf(0)) && /3$/.test(yazilmayan), `yetkili yazılmayan okutmaları görür ("${yazilmayan.slice(0, 160)}")`);
+    denetle(/with a new stock removal/.test(yazilmayan) && !/goods receipt/.test(yazilmayan), "çıkışta kart yeni stok çıkışını söyler");
+    await duzen(mt.s, "Yazılmayan okutmalar 320 px", "[data-yazilmayan-okutmalar]");
+    await ekran(mt.s, "yazilmayan-320");
+    await mt.s.goto(`${BASE}${CIKIS}`, { waitUntil: "networkidle" });
+    denetle(await varMi(mt.s, `[data-fis-satiri='${cikis}'] [data-yazilmayan-var]`), "yetkilinin listesinde işaret");
+    await p.s.goto(`${BASE}${CIKIS}`, { waitUntil: "networkidle" });
+    denetle(!(await varMi(p.s, "[data-yazilmayan-var]")), "personelin listesinde işaret yok");
+    await p.s.goto(`${BASE}${CIKIS}/${cikis}`, { waitUntil: "networkidle" });
+    denetle(!(await varMi(p.s, "[data-yazilmayan-okutmalar]")), "personelin sayfasında yazılmayan okutmalar yok");
+    // Kaynakta bilinenden fazlası: personele yalnız "kaynağı kontrol edin", yetkiliye ürün ve adet. Bilmiyorum 320 px'te sığar
+    const fazla = (await b.belgeAc(personelKisi, SUBE, { tur: "transfer", depo: v.depo })).id;
+    await yolla(fazla, 9, null);
+    for (const [kim, s] of [["personel", p.s], ["yetkili", mt.s]] as const) {
+      await s.goto(`${BASE}${TRANSFER}/${fazla}`, { waitUntil: "networkidle" });
+      await hazir(s);
+      await s.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]");
+      await s.waitForSelector("[data-tamamla-ozeti]", { timeout: 15_000 });
+      if (kim === "personel") {
+        const uyari = await metinOf(s, "[data-kaynaga-bak]");
+        denetle(/Check the source/.test(uyari) && !/\d/.test(uyari) && !(await varMi(s, "[data-kaynak-uyarisi]")), "personelin kaynak uyarısında sayı yok");
+      } else denetle((await metinOf(s, "[data-kaynak-uyarisi]")).includes(URUNLER[0]) && !(await varMi(s, "[data-kaynaga-bak]")), "yetkili kaynakta fazlası olan ürünü görür");
+      // Pencere açılınca kaynak uyarısının cümlesi de düğmenin kapalı olma nedeni de kaydırmadan görünür
+      const yerler = () => s.evaluate(() => {
+        const [cumle, neden, dugme] = ["[data-kaynak-uyarisi-cumlesi], dialog[open] [data-kaynaga-bak]", "[data-bolum-yanit-bekleyen]", "[data-tamamla-onay]"].map((x) => document.querySelector(`dialog[open] ${x}`)?.getBoundingClientRect());
+        return { uyari: !!cumle && !!neden && cumle.height > 0 && cumle.top >= 0 && cumle.bottom <= neden.top, neden: !!neden && !!dugme && neden.bottom <= dugme.top && neden.top >= 0 && dugme.bottom <= innerHeight };
+      });
+      // Alttan açılan pencere yerine oturunca
+      await bekle(async () => (await yerler()).neden, 5_000, "pencere").catch(() => {});
+      const gorunur = await yerler();
+      denetle(gorunur.uyari && gorunur.neden, `${kim}: uyarı ve neden kaydırmadan görünür (${JSON.stringify(gorunur)})`);
+      await duzen(s, `Transferi tamamla, ${kim}, 320 px`, "dialog[open]");
+      await ekran(s, `transfer-tamamla-${kim}-320`);
+      if (kim === "yetkili") {
+        denetle(!(await gorunurMu(s, "[data-kaynak-urunleri] li")), "ürün listesi katlı açılır");
+        await s.click("[data-kaynak-urunleri] summary");
+        denetle(await s.isVisible("[data-kaynak-urunleri] li"), "dokununca ürünler görünür");
+        await s.click("[data-kaynak-urunleri] summary");
+      }
+      // Son soru yanıtlanınca başka telefon hâlâ okutuyor olabilir: düğme kapalı, nedeni altbilgide, dokununca kutuya gider
+      await s.click("[data-bolum-bilmiyorum]");
+      const kapaliMi = () => s.evaluate(() => (document.querySelector("dialog[open] [data-tamamla-onay]") as HTMLButtonElement).disabled);
+      denetle((await kapaliMi()) && (await gorunurMu(s, "[data-gec-kalan-bekleyen]")), `${kim}: onay kutusu işaretlenmeden düğmenin nedeni yazar`);
+      await duzen(s, `Onay bekleyen Tamamla, ${kim}, 320 px`, "dialog[open]");
+      await s.click("[data-gec-kalan-bekleyen]");
+      denetle(await gorunurMu(s, "[data-gec-kalan-onay]"), `${kim}: neden, onay kutusuna götürür`);
+      await ekran(s, `transfer-onay-kutusu-${kim}-320`);
+      await s.click("[data-gec-kalan-onay]");
+      denetle(!(await kapaliMi()) && !(await varMi(s, "[data-gec-kalan-bekleyen]")), `${kim}: işaretlenince düğme açılır`);
+    }
+    await b.belgeyiIptalEt(mudurKisi, fazla, "Wrong document");
+    // Zayıf ağ: bölüm yanıtı yazıldı ama yanıtı gelmedi. Soru sunucudan yeniden okunur, yanıtlanmış ürün Tamamla'yı kapalı tutmaz
+    const zayif = (await b.belgeAc(personelKisi, SUBE, { tur: "transfer", depo: v.depo })).id;
+    await yolla(zayif, 1, null);
+    const bolumu = async () => (await sql<{ bolum: string | null }[]>`SELECT bolum FROM magaza_stok_okutmalari WHERE belge_id = ${zayif}`)[0].bolum;
+    const zayifAc = async () => {
+      await b.okutmaBolumuDegistir(mudurKisi, zayif, { kaynakBolumId: a2 }, null);
+      await b.okutmaBolumuDegistir(mudurKisi, zayif, { kaynakBolumId: a10 }, null);
+      await mt.s.goto(`${BASE}${TRANSFER}/${zayif}`, { waitUntil: "networkidle" });
+      await hazir(mt.s);
+      await mt.s.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]");
+      await mt.s.waitForSelector("[data-bolum-sorulari]", { timeout: 15_000 });
+    };
+    const oturdu = (kosul: () => Promise<boolean>) => bekle(kosul, 8_000, "yanıt").then(() => true, () => false);
+    const cevapli = () => oturdu(async () => !(await varMi(mt.s, "[data-bolum-sorusu]")) && !(await varMi(mt.s, "[data-bolum-yanit-bekleyen]")));
+    const secenek = (id: number) => `[data-bolum-yanit-secenegi='${id}']`;
+    const hataYazar = () => oturdu(async () => /Try again/.test(await metinOf(mt.s, "[data-bolum-sorusu]")));
+    await zayifAc();
+    let dusen = await yanitiKaybet(mt.s, /kaynakBolumId/, true);
+    await mt.s.click(secenek(a2));
+    denetle((await cevapli()) && dusen() === 1 && (await bolumu()) === "Shelf A2", "yanıtı kaybolan bölüm yanıtı: soru kalkar, Tamamla'yı kapatmaz");
+    denetle(/scanning screen/.test(await metinOf(mt.s, "[data-tamamla-penceresi]")), "sorulmayan ürün adıyla ve düzeltme yeriyle yazar");
+    await duzen(mt.s, "Yanıtı kaybolan bölüm yanıtı 320 px", "dialog[open]");
+    await ekran(mt.s, "tamamla-yanit-kayboldu-320");
+    await mt.s.unroute("**/panel/magaza/**");
+    // Sorular da okunamadı: yeniden dokununca çözülür
+    await zayifAc();
+    dusen = await yanitiKaybet(mt.s, /kaynakBolumId/, true, true);
+    await mt.s.click(secenek(a2));
+    denetle((await hataYazar()) && (await varMi(mt.s, "[data-bolum-yanit-bekleyen]")), "sorular da okunamayınca soru ve hata kalır");
+    await ekran(mt.s, "tamamla-yanit-belirsiz-320");
+    await mt.s.unroute("**/panel/magaza/**");
+    await mt.s.click(secenek(a2)).catch(() => {});
+    denetle(await cevapli(), "bağlantı gelince yeniden dokunmak yeter");
+    // Düzeltmenin yanıtı kayboldu: hangi bölümde kaldığı bilinmez, seçim gösterilmez
+    await zayifAc();
+    await mt.s.click(secenek(a2));
+    await mt.s.waitForSelector(`[data-bolum-yaniti='${a2}']`, { timeout: 15_000 });
+    await yanitiKaybet(mt.s, /okutmaIds/, true);
+    await mt.s.click(secenek(a10));
+    denetle((await hataYazar()) && !(await varMi(mt.s, "[data-bolum-yaniti]")) && (await varMi(mt.s, "[data-bolum-yanit-bekleyen]")), "yanıtı kaybolan düzeltme yanıtlanmış görünmez");
+    await mt.s.unroute("**/panel/magaza/**");
+    await mt.s.click(secenek(a2)).catch(() => {});
+    denetle((await oturdu(async () => varMi(mt.s, `[data-bolum-yaniti='${a2}']`))) && (await bolumu()) === "Shelf A2", "yeniden seçilen bölüm yazılır");
+    await b.belgeyiIptalEt(mudurKisi, zayif, "Wrong document");
+    // Onaylanınca gelen okutma yazılmadı, sonra sayım yeniden açıldı: yetkili okutma ekranında da görür, personel görmez
+    const yeniden = (await b.belgeAc(mudurKisi, SUBE, { tur: "sayim", kapsam: "tam", depo: v.depo })).id;
+    await yolla(yeniden, 1, null);
+    const bitti = await b.sayimiBitir(mudurKisi, yeniden);
+    await b.kasaSonucuYaz(SUBE, { belge: yeniden, surum: bitti.surum, kasa: KASA, egitim: false, satirlar: [[v.urun[0], 1, 0, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 });
+    const onayli = await b.sayimiOnayla(mudurKisi, yeniden, { sayilmayanlar: "degistirme" });
+    await yolla(yeniden, 7, null).catch(() => null);
+    await b.kasaDurumuYaz(SUBE, { belge: yeniden, surum: onayli.surum, kasa: KASA, neden: "yeniden_hesap" });
+    await b.saymayaDevam(mudurKisi, yeniden);
+    await mt.s.goto(`${BASE}${SAYIM}/${yeniden}`, { waitUntil: "networkidle" });
+    await hazir(mt.s);
+    const acikKart = await metinOf(mt.s, "[data-yazilmayan-okutmalar]");
+    denetle(/The count is open again/.test(acikKart) && acikKart.includes(URUNLER[0]) && /7$/.test(acikKart), `açık sayımda kart ("${acikKart.slice(0, 160)}")`);
+    await mt.s.click("[data-yazilmayan-okutmalar] summary");
+    denetle(await mt.s.isVisible("[data-yazilmayan-cihaz]"), "liste dokununca açılır");
+    await duzen(mt.s, "Açık sayımda yazılmayan okutmalar 320 px", "[data-yazilmayan-okutmalar]");
+    await ekran(mt.s, "yazilmayan-acik-sayim-320");
+    await p.s.goto(`${BASE}${SAYIM}/${yeniden}`, { waitUntil: "networkidle" });
+    await hazir(p.s);
+    denetle(!(await varMi(p.s, "[data-yazilmayan-okutmalar]")), "personelin okutma ekranında kart yok");
+    await b.belgeyiIptalEt(mudurKisi, yeniden, "Wrong document");
+    await mt.baglam.close();
 
     console.log("7. Depo sayımı");
     const say = (await b.belgeAc({ id: v.mudur.id, name: v.mudur.name, role: v.mudur.role, branchId: SUBE }, SUBE, { tur: "sayim", kapsam: "tam", depo: v.depo })).id;
@@ -544,6 +696,8 @@ async function main() {
     denetle(await kapali(), "kutu işaretlenmeden Onayla kapalı");
     await ekran(m.s, "onay-1280");
     await m.s.click("[data-bolumler-bos]");
+    // Bölümler dışındaki uyarılar ("Onaylamadan önce bakın") da işaretlenir
+    await m.s.evaluate(() => document.querySelectorAll<HTMLInputElement>("[data-onay-isareti]:not(:checked)").forEach((x) => x.click()));
     denetle(!(await kapali()), "işaretlenince açılır");
     await m.s.click("[data-onayla]");
     await m.s.click("[data-onay-onay]");

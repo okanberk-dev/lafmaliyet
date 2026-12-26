@@ -40,6 +40,7 @@ import {
   reddedilenleriTemizle,
   sayimIlerlemesi,
   siradakiParti,
+  tekGonderim,
   toplamlarEskiMi,
   yanitiIsle,
   type KuyrukKaydi,
@@ -237,7 +238,7 @@ export function SayimEkrani({
   const depoRef = useRef<Depo | null>(null);
   const cihaz = useRef<string>("");
   const anahtar = kuyrukAnahtari(kisiId, ilkBelge.id);
-  const gonderiyor = useRef(false);
+  const [tek] = useState(tekGonderim);
   const sozlukRef = useRef<SayimSozlugu | null>(null);
   const cizilecek = useRef<string | null>(null);
   const bolumRef = useRef("");
@@ -388,14 +389,13 @@ export function SayimEkrani({
     );
   }, []);
 
-  const bosalt = useCallback(
-    async (zorla = false) => {
-      if (gonderiyor.current) return;
+  /** Kuyruğu sırayla gönderir; boşaldıysa true, ağ ya da geçici hata yüzünden kaldıysa false */
+  const gonder = useCallback(
+    async (zorla: boolean): Promise<boolean> => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         setCevrimici(false);
-        return;
+        return false;
       }
-      gonderiyor.current = true;
       setGonderim((g) => ({ ...g, calisiyor: true, ...(zorla ? { deneme: 0 } : {}) }));
       try {
         for (let tur = 0; tur < 1000; tur++) {
@@ -408,7 +408,7 @@ export function SayimEkrani({
           const parti: Parti | null = siradakiParti(k);
           if (!parti) {
             setGonderim({ calisiyor: false, hata: null, deneme: 0, sonraki: 0 });
-            return;
+            return true;
           }
           const geriAlinanlar = new Map<string, string>();
           for (const o of k.bekleyen) {
@@ -432,7 +432,7 @@ export function SayimEkrani({
           } catch {
             setCevrimici(typeof navigator === "undefined" ? true : navigator.onLine);
             setGonderim((g) => ({ calisiyor: false, hata: "ag", deneme: g.deneme + 1, sonraki: Date.now() + geriCekilme(g.deneme + 1, Math.random()) }));
-            return;
+            return false;
           }
           if (r.ok) {
             const y = (await r.json()) as SayimOlayYaniti;
@@ -474,15 +474,17 @@ export function SayimEkrani({
           }
           const kod = r.status === 401 ? "oturum_yok" : r.status >= 500 ? "sunucu" : (hata.hata ?? "sunucu");
           setGonderim((g) => ({ calisiyor: false, hata: kod, deneme: g.deneme + 1, sonraki: Date.now() + geriCekilme(g.deneme + 1, Math.random()) }));
-          return;
+          return false;
         }
+        return false;
       } finally {
-        gonderiyor.current = false;
         setGonderim((g) => ({ ...g, calisiyor: false }));
       }
     },
     [anahtar, kisiId, ilkBelge.id, sube, kuyrukDegistir, satirlariIsle, yenile, sozlukEskidi, bolumVar, bolumSirasi],
   );
+  /** Gönderim sürüyorsa yenisi başlamaz, süren beklenir (tekGonderim) */
+  const bosalt = useCallback((zorla = false) => tek(() => gonder(zorla)), [tek, gonder]);
 
   const ekle = useCallback(
     async (oge: KuyrukOgesi) => {
@@ -647,14 +649,9 @@ export function SayimEkrani({
 
   /** Bu telefonda bekleyen okutma kalmayana kadar gönderir (süren gönderim beklenir); kalırsa false */
   const hepsiniGonder = async (): Promise<boolean> => {
-    for (let i = 0; i < 40; i++) {
-      await bosalt(true);
-      const depo = depoRef.current ?? (depoRef.current = await depoAc());
-      if (!kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id).bekleyen.length) return true;
-      if (!gonderiyor.current) return false;
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    return false;
+    if (await bosalt(true)) return true;
+    const depo = depoRef.current ?? (depoRef.current = await depoAc());
+    return !kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id).bekleyen.length;
   };
 
   const tasimaAc = (t: NonNullable<typeof tasinan>) => {

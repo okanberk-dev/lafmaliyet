@@ -35,8 +35,10 @@ import {
   BOLUM_YOK,
   type BolumSuzgeci,
 } from "../src/lib/perakende/depo-bolumu";
+import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK } from "../src/lib/perakende/ic-depo";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.DEPO_BOLUMU_TEST_DATABASE_URL;
 const DB_NAME = `lm_depo_bolumu_${process.pid}`;
@@ -219,7 +221,9 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
   const cikis = async (yer: number) => (await b.belgeAc(kisi.mudur, "nairobi", { tur: "cikis", neden: "hasar", depo: yer }, db)).id;
   const transfer = async (kaynak: number | null, hedef: number | null) => (await b.belgeAc(kisi.personel, "nairobi", { tur: "transfer", depo: kaynak, hedefDepo: hedef }, db)).id;
   const tamamlaUygula = async (id: number, ek?: Parameters<typeof uygula>[1]) => {
-    await b.belgeyiTamamla(kisi.mudur, id, db);
+    // Bölümü sorulan ürünlere pencerede "Bilmiyorum" denmiş gibi
+    const sorular = (await b.tamamlamaOnizlemesi(kisi.mudur, id, "nairobi", db)).bolumSorulari ?? [];
+    await b.belgeyiTamamla(kisi.mudur, id, db, null, null, sorular.map((x) => x.urunId));
     return uygula(id, ek);
   };
   /** Sayımı bitirir, kasa farkı bildirir (kapsamda sayılmayanlar dahil) */
@@ -246,7 +250,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     );
   };
   const onaylaUygula = async (id: number, sayilmayanlar: "degistirme" | "sifirla" = "degistirme", ek?: Parameters<typeof uygula>[1]) => {
-    await b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar }, db);
+    await b.sayimiOnayla(kisi.mudur, id, await bakilmisOnay(b, kisi.mudur, id, sayilmayanlar, db), db);
     return uygula(id, ek);
   };
 
@@ -391,7 +395,13 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     await okut(kisi.mudur, c, urun.bej, 2, null);
     const soru = (await b.tamamlamaOnizlemesi(kisi.mudur, c, "nairobi", db)).bolumSorulari;
     assert.deepEqual(soru, [{ urunId: urun.bej, ad: "Duvet Cover Beige", adet: 2, bolumler: [{ id: bolum.a1, ad: "Raf A1" }, { id: bolum.a10, ad: "Raf A10" }] }]);
+    // Yanıtsız soruyla tamamlanmaz: eski sekme (yanıt göndermez), başka ürüne verilen yanıt; belge değişmez
+    const taslak = await belgeOku(c);
+    for (const yanit of [undefined, null, [], [urun.gri]]) await red(b.belgeyiTamamla(kisi.mudur, c, db, null, null, yanit), magazaHata.tr.belge.tamamla.bolumYanitsiz);
+    assert.deepEqual(await belgeOku(c), taslak);
+    // "Bilmiyorum" geçerli yanıttır, işlem geçmişine düşer
     await tamamlaUygula(c);
+    assert.match((await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Stok çıkışı tamamlandı")).orderBy(desc(s.activityLog.id)))[0].detail!, /; 1 kalem, 2 adet; 1 ürünün bölümü bilinmiyor$/);
     assert.deepEqual(await dagilim(depo.arka, urun.bej), { "Raf A1": 3, "Raf A10": 4, yok: -2 });
     // Bölüm listesi: bir ürünün eksisini başka ürünün yerleştirilmemiş stoğu örtmez
     assert.deepEqual((await y.depoBolumleriniListele(kisi.mudur, "nairobi", depo.arka, db)).bolumsuz, { urun: 2, adet: 2, eksi: 1 });
@@ -410,7 +420,10 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     const geriAn = new Date().toISOString();
     await b.adetDuzelt(kisi.mudur, c, { olayId: secilmis, yeniAdet: 0, geriAlmaId: randomUUID(), cihaz: CIHAZ, zaman: geriAn, gonderim: geriAn }, db);
     assert.ok(!("bolumSorulari" in (await b.tamamlamaOnizlemesi(kisi.mudur, c, "nairobi", db))));
-    await tamamlaUygula(c);
+    // Bölümü seçilince soru kalmaz: yanıt listesi olmadan (eski sekmeden de) tamamlanır; yinelenen istek ikinci kez yazmaz
+    await b.belgeyiTamamla(kisi.mudur, c, db);
+    await red(b.belgeyiTamamla(kisi.mudur, c, db), /zaten tamamlandı/);
+    await uygula(c);
     assert.deepEqual(await dagilim(depo.arka, urun.bej), { "Raf A1": 3, "Raf A10": 3, yok: -2 });
     // Kasanın uygulamadığı satır bölümlere yazılmaz
     const m2 = await malKabul(depo.arka, bolum.a1);
@@ -469,7 +482,7 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     await okut(kisi.personel, mk, urun.bej, 2);
     await tamamlaUygula(mk);
     await sayimiGonder(kategori);
-    await b.sayimiOnayla(kisi.mudur, kategori, { sayilmayanlar: "sifirla" }, db);
+    await b.sayimiOnayla(kisi.mudur, kategori, await bakilmisOnay(b, kisi.mudur, kategori, "sifirla", db), db);
     kasada.set(`${depo.arka}:${urun.bej}`, 5);
     const bildirim = await uygula(kategori);
     assert.ok(bildirim.uygulanan.length >= 1);
@@ -547,8 +560,11 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     const p = await b.tamamlamaOnizlemesi(kisi.personel, t, "nairobi", db);
     assert.ok(!("bolumSorulari" in p), JSON.stringify(p));
     assert.ok((await b.sayimCihazlari(kisi.personel, x, "nairobi", db)).okutulmayanBolumler?.every((z) => typeof z === "string"));
+    // Personele sorulmayan soru onu durdurmaz; yetkili aynı belgede yanıtlar
+    await red(b.belgeyiTamamla(kisi.mudur, t, db), magazaHata.tr.belge.tamamla.bolumYanitsiz);
+    assert.equal((await b.belgeyiTamamla(kisi.personel, t, db)).durum, "onaylandi");
+    await b.belgeyiGeriCek(kisi.mudur, t, "Yanlış açıldı", db);
     await b.belgeyiIptalEt(kisi.mudur, x, "Yanlış açıldı", db);
-    await b.belgeyiIptalEt(kisi.mudur, t, "Yanlış açıldı", db);
   });
 
   // ---------------------------------------------------------------- Arşiv ve eksik özet

@@ -90,7 +90,7 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Birleştirilmeyi bekliyor (25 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.163.0,
+**Birleştirilmeyi bekliyor (26 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.167.0,
 göç yok).** Yükleme iskeleti, içeriği okunamayan bildirim, açılış düzeltmesi cümlesi, harcamanın kaynak notu, yabancı şubenin dışa aktarım
 dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe görende her şey aynı ([docs/DIL.md](docs/DIL.md) › İndirilen dosyalar).
 Panelin açtığı harcama kategorileri ve Onaylar'ın son kararları da okuyanın dilinde. Mağaza seçiliyken ekranlarda kafeye özgü söz yok, iki dilde;
@@ -105,6 +105,14 @@ kapalı ekranın başlığı kartıyla aynı (› Mağazanın sözü). Kalanlar:
 6. Hesabım › Şube görünümü hesabın bütün şubelerini anlatır; mağaza seçiliyken de kafenin ekranlarını anar.
 7. Mağazada kapalı ekranın tarayıcı sekmesindeki adı, çevrilmemiş sayfalarda Türkçe kalır; sayfasıyla çevrilir.
 8. Mağazanın Türkçe çalışma kitabı eski metniyle kalır (dosyanın baytları değişmesin diye); mağazanın sözüne geçmesi karar ister.
+
+**Birleşti (26 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.166.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
+mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube
+başına tek satır, aynı haber yinelenmez. Tamamlanmayı bekleyen depo transferi zilde. Eldeki stok'ta "Kaç gün yeter". Kafenin haberi zilde
+en çok 10 dakika saklanır (gün sonu o kadar geç görünebilir; mal girişi ve asgari seviye hemen). Açık kalan:
+tükenen ürün "az kalan" sayılmaz (tek kural sıfırı dışarıda bırakır), haberi de yok; istenirse ayrı iş.
+
+**Birleşti (26 Aralık): sayım onaylanmadan önce bakılması gerekenler onay ekranında tek yerde söylenir (`sayim-onay-uyarilari`, #638, 0.165.0, göç yok).** Stoğu azalacak ürün, bilinmeyen barkod, kasada olmayan ürün, kasanın farkını göndermediği ürün, gönderilmemiş okutma ve "Sıfırla" için onaylayan işaret koyar; işareti sunucu da denetler. Hiçbiri yoksa onay eskisi gibidir ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) › 11. Bitiş ve onay ekranı › Onaylamadan önce bakın).
 
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe
@@ -162,6 +170,23 @@ aynı ([docs/DIL.md](docs/DIL.md) › Sabit giderler ve yatırımlar). Kalanlar,
 3. Öteki dalgalar: ürünler ve reçete, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 4. Resmî terimin aslı ("VAT (KDV)", "withholding tax (stopaj)") daha önce çevrilen ekranların çoğunda ilk geçişte yazılmıyor (Gelir-gider,
    Genel bakış, Nakit planı, Ödemeler, Harcamalar, Analiz): ekran ekran eklenir; örnek `tests/dil-sabit-gider.test.ts`.
+
+**Yapıldı, birleşmeyi bekliyor: sayım onayında sayılmayan ürünün satırı ne olduğunu söyler (dal `sayilmayan-satir-anlami`, #635, 0.164.0, göç yok).**
+Uygulanmayacak fark yazılmaz; ürün başka sayımda okutulduysa hangisinde olduğu, iptal edilen sayımda kalan okutmalar ve iptal
+penceresinde okutulan adet görünür ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) › 11. Bitiş ve onay ekranı). Saklanan fark, onay ve kasaya giden aynı.
+
+**Birleştirilmeyi bekliyor (25 Aralık): mağazanın stok belgelerinde hiçbir okutma sessizce kaybolmaz (`stok-belgesi-korumalari`, #634,
+0.163.0, göç yok).** Kapanmış belgeye gelen okutma barkodu, adedi ve cihazıyla saklanır, yetkili belgede görür; geç gelen eski bakiye
+yenisinin üstüne yazılmaz; kaynakta bilinenden fazlası aktarılırken personel "Kaynağı kontrol edin" uyarısını, yetkili bütün listeyi
+görür; bölümü sorulan ürün yanıtlanmadan ("Bilmiyorum" da yanıttır) belge tamamlanmaz; geri çekilen transferin düzeltmesi ters yönde
+transferdir. Kasaya giden satırlar, eski belgelerin toplamları ve kafeler aynı ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §2, §9, §12, §16).
+Kalanlar:
+
+1. Yazılmayan okutmalar yalnız gösterilir; yeni belgeye aktaran bir düğme yok, yetkili elle girer.
+2. Bu sürümden önce reddedilmiş okutmaların yalnız sayısı işlem geçmişindedir, barkodu bilinmez.
+3. **Kasa işi:** kasa kapanmış belgeye okutmanın yalnız ilk 100'ünü yollar, kalanının sayısını kendi Denetim kaydına yazar. Kasa
+   `belge_kapali` yanıtından sonra kalan parçaları da yollarsa hepsi karta düşer; panelde değişiklik gerekmez. O zamana kadar kart
+   tam parça gelince kasanın Denetim kaydına bakılmasını söyler.
 
 **Birleşti (25 Aralık): Panel asistanının penceresi, onay kartları ve sesi iki dilde (W13a; `dil-asistan`, #622, 0.156.0, göç yok).**
 Kartın yazacağı iş dile bakmaz; bir dilde hazırlanan kart öteki dilde bir kez onaylanır ([docs/DIL.md](docs/DIL.md) › Onay kartları). Türkçe
@@ -286,8 +311,7 @@ eşiği. Kafeler ve kasanın aldığı ürün listesi aynı. Sırada:
 
 1. **Eşiğin kasada okunması bitti** (kasa 0.103.0): panel eşiği 0.145.0'dan beri menü kaleminde gönderir (`azEsigi`), yalnız eşik
    değişince de menü işareti oynar. Kasanın Yönetim › Stok ekranı eşiği gelen ürünü onunla süzer; daha eski kasa kendi sınırıyla.
-2. Bugün ekranı, zil, mağazanın sabah e-postası ve asistan mağazanın az kalan ürününü henüz saymıyor; eklenince
-   `src/lib/perakende/az-kalan.ts` çağrılır.
+2. Bugün ekranı, zil, sabah e-postası ve asistan mağazanın az kalan ürününü söyler: yukarıda, azalan ürün haberi (0.166.0).
 3. "Tümü" görünümü mağazanın az kalanını göstermez (bugünkü gibi).
 
 **Sahibin 21 Aralık öğle sözleri (bağlayıcı):**

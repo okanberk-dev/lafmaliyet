@@ -10,12 +10,13 @@ import { getDb } from "@/server/db";
 import { loadDocDigest } from "@/server/staff-docs";
 import { loadApprovalsDigest } from "@/server/staff-requests/digest";
 
+import { loadAzKalanDigest } from "./az-kalan-digest";
 import { collectDigestExtras, DIGEST_EXTRA_EKRANI, DIGEST_EXTRA_KEYS, type DigestExtrasResult, type DigestExtraSource } from "./digest-template";
 
 /**
  * Sabah e-postasının ek kutularının kaynakları (docs/planlar/CRITIQUE2.md R11): komisyon ve hakediş (komisyon grubu),
  * dünkü kontrol listeleri (kontrol), onay bekleyen personel istekleri (dalga 10), personel belgeleri (biten ve 30 gün
- * içinde bitecek). Her grup kutusunu kendi saf modülünde kurup sınar ve buraya
+ * içinde bitecek), azalan ürünler. Her grup kutusunu kendi saf modülünde kurup sınar ve buraya
  * bir satır ekler; e-postanın konusu, başlığı, düğmesi, gövdedeki yeri ve tekil anahtarı digest-template.ts'te tek
  * yerde. Kurallar:
  *
@@ -48,6 +49,9 @@ export const DIGEST_EXTRA_SOURCES: DigestExtraSource[] = [
   // Personel belgeleri (hijyen, sağlık raporu, SGK…): bitişe 30 gün kala bir kez, bitince bir kez
   // (belge:<id>:<bitiş>:30|bitti; docs/PERSONEL-BELGE.md). Şubeye bağlı alıcıya yalnız o şubenin kişileri
   { key: "staffDocs", news: true, load: (today, ctx) => loadDocDigest(getDb(), today, ctx.scope ?? ALL_BRANCHES, ctx.logKey, ctx.dil, ctx.gitmis) },
+  // Azalan ürünler: mağazanın az kalanları ve kafenin defter uyarıları, şube başına bir satır; her haber bir kez
+  // (azkalan:<şube>:<haber>; docs/BILDIRIMLER.md › Azalan ürünler)
+  { key: "azKalan", news: true, load: (_today, ctx) => loadAzKalanDigest(ctx) },
 ];
 
 /**
@@ -68,7 +72,7 @@ export function loadYalnizSubeExtras(today: string, subeId: string, dil?: Dil, g
 
 /**
  * Yabancı para birimli şubenin özetinin ek kutuları (PN09): yalnız o şubenin kapsamıyla ve yalnız ekranı o para biriminde
- * açık kaynaklar (kontrol listeleri, onay bekleyenler ve personel belgeleri; komisyon kapalı). Okuması önizleme gibi
+ * açık kaynaklar (kontrol listeleri, onay bekleyenler, personel belgeleri ve azalan ürünler; komisyon kapalı). Okuması önizleme gibi
  * (şube gruplarıyla aynı: branchGroupExtras). Günlük anahtarları şube ekli (yabanciGunlukAnahtari, PN09-eksik): firmaya
  * giden e-posta aynı belgeyi ya da listeyi ekli olmayan anahtarla bildirir, biri düşerse öbürü yinelemez
  */

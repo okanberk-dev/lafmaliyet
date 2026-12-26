@@ -7,12 +7,13 @@ import { ANAHTAR_UYUMU_KEY } from "@/lib/asilpos/anahtar-uyumu";
 import { modposKasaKey } from "@/lib/asilpos/modpos-isaret";
 import { stateKeysOf } from "@/lib/asilpos/status";
 import { posYerelUrunlerKey } from "@/lib/asilpos/yerel-urunler";
+import { azKalanKey } from "@/lib/az-kalan-haberi";
 import { durumYedegeGirer } from "@/lib/backup/format";
 import { posMenuRaporKey } from "@/lib/menu/gecis-raporu";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { haftalikGecmisAnahtari } from "@/lib/ozet-para";
 import { DEFAULT_PARASUT_ACCOUNT, parasutKey, qualifyBillKey } from "@/lib/parasut/accounts";
-import { kasaStokKey, kasaStokKimlikKey } from "@/lib/perakende/stok-kasa";
+import { kasaStokAnlarKey, kasaStokKey, kasaStokKimlikKey } from "@/lib/perakende/stok-kasa";
 import { pinRecordKey } from "@/lib/prices/pin";
 import { SALES_COVERAGE_BRANCH_KEY } from "@/lib/sales-coverage";
 import { WEEKLY_HISTORY_KEY } from "@/lib/weekly/core";
@@ -57,6 +58,9 @@ export function subeDurumAnahtarlari(id: string): string[] {
     posYerelUrunlerKey(id),
     kasaStokKey(id),
     kasaStokKimlikKey(id),
+    kasaStokAnlarKey(id),
+    // Azalan ürün haberinin söylenmiş kimlikleri
+    azKalanKey(id),
     // Şube eklenirken sabitlenen fiyatların kaydı
     pinRecordKey(id),
     // Yabancı para birimli şubenin haftalık özetinin geçmişi

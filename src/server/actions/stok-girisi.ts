@@ -13,6 +13,7 @@ import { num } from "@/lib/format"; // dil-sabit: işlem geçmişinin sayısı
 import { ENTRY_FORM_KINDS, entryDayIssue, entryLineIssue, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, stockEntryLineSchema, transferIssue } from "@/lib/stok-defteri/mal-girisi";
 import { currentVia } from "@/server/activity-via";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
+import { azHaberiEskit } from "@/server/az-kalan-durumu";
 import { formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -139,6 +140,7 @@ export async function voidStockEntry(input: z.input<typeof voidSchema>) {
         .set({ voidedAt: new Date(), voidedBy: me.name, voidReason: reason })
         .where(and(inArray(s.stockEntries.id, ids), isNull(s.stockEntries.voidedAt)))
         .returning({ id: s.stockEntries.id, kind: s.stockEntries.kind, date: s.stockEntries.date, branchId: s.stockEntries.branchId, ingredientId: s.stockEntries.ingredientId, enteredQty: s.stockEntries.enteredQty, enteredUnit: s.stockEntries.enteredUnit });
+      await azHaberiEskit(tx, done.map((r) => r.branchId));
       return done.find((r) => r.id === id) ?? null;
     });
     if (!row) throw new UserError(dilli(stokHata, (m) => m.kayitBulunamadiYaDaZaten));

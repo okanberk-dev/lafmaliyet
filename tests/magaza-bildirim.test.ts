@@ -58,6 +58,14 @@ test("Türkçe mağaza: Bugün kartıyla aynı cümleler; birden çok çıkış 
   assert.equal(magazaZilSatirlari([nairobi({ cikis: { sayi: 2, id: null, surum: 5 } })])[0].body, "Check the scanned items and complete them.");
 });
 
+test("depo transferi: tamamlanmayı bekleyen taslak, tek belge doğrudan belgeye; İç depolar kapalı mağazada (alan yok) satır yok", () => {
+  const [r] = magazaZilSatirlari([nairobi({ transfer: { sayi: 1, id: 21, surum: 44 } })]);
+  assert.deepEqual([r.id, r.title, r.body, r.href, r.group], ["magaza-transfer-nairobi-1-44", "1 stock transfer waiting to be completed · Nairobi", "Check the scanned items and complete it.", "/panel/magaza/depo-transferi/21?sube=nairobi", "onay"]);
+  const [t] = magazaZilSatirlari([nairobi({ dil: "tr", transfer: { sayi: 2, id: null, surum: 45 } })]);
+  assert.deepEqual([t.title, t.href], ["2 depo transferi tamamlanmayı bekliyor · Nairobi", "/panel/magaza/depo-transferi?sube=nairobi"]);
+  assert.deepEqual(magazaZilSatirlari([nairobi({ transfer: bos }), nairobi()]), []);
+});
+
 test("kimlik: sayı ya da en yeni sürüm değişince yeni satır (yeniden okunmamış), aynı durumda aynı", () => {
   const id = (sayi: number, surum: number) => magazaZilSatirlari([nairobi({ cikis: { sayi, id: sayi === 1 ? 7 : null, surum } })])[0].id;
   assert.equal(id(1, 5), id(1, 5));

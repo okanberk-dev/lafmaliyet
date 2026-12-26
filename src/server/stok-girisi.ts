@@ -10,6 +10,7 @@ import { num } from "@/lib/format";
 import { isGoodsCategory } from "@/lib/invoice-categories";
 import { baseQtyOf, entryUnits, type EntryFormKind } from "@/lib/stok-defteri/mal-girisi";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
+import { azHaberiEskit } from "@/server/az-kalan-durumu";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { readInvoiceCategories } from "@/server/invoice-categories";
 import { paraKaydiKilidi } from "@/server/para";
@@ -175,6 +176,7 @@ export async function writeStockEntries(a: {
       .returning({ id: s.stockEntries.id });
     // Aynı anahtarla, farklı satır sayısıyla eşzamanlı ikinci istek: satırların bir kısmı çarpıştıysa yarım kayıt bırakılmaz
     if (rows.length > 0 && rows.length < a.lines.length) throw new PartialRepeat();
+    await azHaberiEskit(tx, [a.branchId]);
     return { repeated: rows.length === 0 };
   })
     .catch((e: unknown) => {
@@ -249,6 +251,7 @@ export async function writeStockTransfer(a: {
         .onConflictDoNothing({ target: s.stockEntries.clientKey })
         .returning({ id: s.stockEntries.id });
       if (rows.length > 0 && rows.length < a.lines.length * 2) throw new PartialRepeat();
+      await azHaberiEskit(tx, [a.fromBranchId, a.toBranchId]);
       return { repeated: rows.length === 0 };
     })
     .catch((e: unknown) => {

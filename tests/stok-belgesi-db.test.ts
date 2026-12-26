@@ -31,6 +31,7 @@ import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { BELGE_KAPALI } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.STOK_BELGESI_TEST_DATABASE_URL;
 const DB_NAME = `lm_stok_belgesi_${process.pid}`;
@@ -372,7 +373,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     await red(b.sayimiOnayla(kisi.mombasaMuduru, sayim, { sayilmayanlar: "degistirme" }, db), b.BELGE_YOK);
     assert.equal((await belgeOku(sayim)).sayilmayanlar, null);
     const once = await belgeOku(sayim);
-    const r = await b.sayimiOnayla(kisi.nairobiMuduru, sayim, { sayilmayanlar: "sifirla" }, db);
+    const r = await b.sayimiOnayla(kisi.nairobiMuduru, sayim, await bakilmisOnay(b, kisi.nairobiMuduru, sayim, "sifirla", db), db);
     assert.equal(r.durum, "onaylandi");
     assert.ok(r.surum > once.surum);
     const sonra = await belgeOku(sayim);
@@ -388,7 +389,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     assert.equal((await db.select().from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.belgeId, sayim))).length, once.length);
     const [g] = await gecmis("Kapalı stok belgesine okutma geldi");
     assert.equal(g.branchId, "nairobi");
-    assert.equal(g.detail, `Sayım #${sayim} (onaylandı), cihaz Zebra 1: 1 okutma yazılmadı`);
+    assert.equal(g.detail, `Sayım #${sayim} (onaylandı), cihaz Zebra 1: okutma yazılmadı, barkodları ve adetleri belgenin sayfasında`);
     await red(b.belgeyiIptalEt(kisi.nairobiMuduru, sayim, "Yanlış sayıldı", db), "Sayım onaylandı: iptal edilmez, kasada uygulanmadıysa geri çekin");
     await red(b.saymayaDevam(kisi.nairobiMuduru, sayim, db), "Sayım onaylandı: saymaya devam edilemez");
     await red(b.belgeyiGeriCek(kisi.nairobiMuduru, sayim, "a", db), "Nedenini yazın (en az 3 karakter)");
@@ -601,7 +602,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     const bit2 = await b.sayimiBitir(kisi.nairobiPersoneli, a.id, db);
     await b.kasaSonucuYaz("nairobi", { belge: a.id, surum: bit2.surum, kasa: "KASA-0001-nairobi", egitim: false, satirlar: [[urun.bej, 1, 0, 0]], sayilmayanlar: [], kasadaYok: [urun.tava], disarida: 0 }, db);
     assert.equal((await b.farkListesi(kisi.nairobiMuduru, a.id, "nairobi", {}, db)).ozet.hicbiriKasadaYok, undefined);
-    const on = await b.sayimiOnayla(kisi.nairobiMuduru, a.id, { sayilmayanlar: "degistirme" }, db);
+    const on = await b.sayimiOnayla(kisi.nairobiMuduru, a.id, await bakilmisOnay(b, kisi.nairobiMuduru, a.id, "degistirme", db), db);
     await b.kasaDurumuYaz("nairobi", { belge: a.id, surum: on.surum, kasa: "KASA-0001-nairobi", neden: "urun_yok", sayi: 1 }, db);
     await b.belgeyiGeriCek(kisi.nairobiMuduru, a.id, "Ürün kasada yok", db);
     const yeni = await b.belgeAc(kisi.nairobiPersoneli, "nairobi", { tur: "sayim", kapsam: "tam" }, db);
@@ -632,9 +633,9 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     assert.deepEqual([f.ozet.deger?.sifirlanacak, f.ozet.deger?.sifirlanacakMaliyetsiz], [4 * 100_00, 0]);
     const liste = await b.farkListesi(kisi.ana, a.id, "thika", { suzgec: "sayilmayan" }, db);
     assert.deepEqual([liste.toplam, liste.satirlar.map((x) => x.urunId)], [1, [bos]], "sayılmayan süzgeci sayısıyla aynı");
-    await b.sayimiOnayla(kisi.ana, a.id, { sayilmayanlar: "sifirla" }, db);
+    await b.sayimiOnayla(kisi.ana, a.id, await bakilmisOnay(b, kisi.ana, a.id, "sifirla", db), db);
     const [g] = (await gecmis("Stok sayımı onaylandı")).filter((x) => x.branchId === "thika");
-    assert.equal(g.detail, `Sayım #${a.id}: 1 satırda fark (net +0, -6); sayılmayanlar sıfırlanacak (1 ürün)`);
+    assert.equal(g.detail, `Sayım #${a.id}: 1 satırda fark (net +0, -6); sayılmayanlar sıfırlanacak (1 ürün); bakıldı: sıfırlanacak 1 ürün (4 adet)`);
   });
 
   test("işlem geçmişi: her yazım şubesiyle; kasanın satırları AsilPOS adıyla", async () => {

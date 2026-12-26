@@ -77,6 +77,44 @@ export function ledgerAlerts(
     .map((a) => ({ ingredientId: a.ingredientId, name: a.name, status: a.status, qtyText: a.qtyText, thresholdText: a.thresholdText }));
 }
 
+/** Süren azalmanın defterdeki izi; miktar taşımaz (azalan haberin yinelenmemesi: src/lib/az-kalan-haberi.ts) */
+export interface AzalmaIzi {
+  /** Yeterliyken azaltan hareketin günü; dönemin başından beri azsa null */
+  bas: string | null;
+  /** Son hareketin günü; o gün kapandıysa sonunda "~" (günün kendisinden büyük, ertesi günden küçük) */
+  son: string;
+  /** Başlangıcın ve bütün girişlerin kısa özü: giriş eklenince, değişince ya da iptal edilince değişir */
+  giren: string;
+  /** Aynı öz, yalnız azaldığı güne kadarki girişlerle (`bas` dahil): sonraki giriş bu azalmadan önceki düzelme olamaz */
+  basaDek: string;
+}
+
+/** Kısa öz (FNV-1a; güvenlik için değil, değişikliği görmek için) */
+function kisaOz(metin: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < metin.length; i++) h = Math.imul(h ^ metin.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(36);
+}
+
+/** Az kalan satırın izi: hareketler yürüyüş sırasıyla (aynı gün girişler önce), durum bugünkü asgari seviyeyle */
+export function azalmaIzi(moves: OnHandLine["moves"], threshold: number | null, today: string): AzalmaIzi {
+  const az = (qty: number) => ledgerAlertStatus(qty, threshold) !== "yeterli";
+  let qty = 0;
+  let onceAz = true;
+  let bas: string | null = null;
+  moves.forEach((m, i) => {
+    qty += m.qty;
+    // Başlangıcın katmanları tek harekettir
+    if (m.kind === "baslangic" && moves[i + 1]?.kind === "baslangic") return;
+    if (!az(qty)) bas = null;
+    else if (!onceAz) bas = m.date;
+    onceAz = az(qty);
+  });
+  const son = moves.at(-1)?.date ?? "";
+  const girenler = (gun: string) => kisaOz(moves.flatMap((m) => (m.qty > 0 && m.date <= gun ? [`${m.date} ${m.ref ?? m.kind} ${m.qty}`] : [])).join("|"));
+  return { bas, son: son && son < today ? `${son}~` : son, giren: girenler(son), basaDek: girenler(bas ?? "") };
+}
+
 /** Kartın satır metni: yöneticiye "1,2 KG · asgari 2 KG"; personele yalnız durum (K9) */
 export function ledgerAlertText(a: LedgerAlert, amounts: boolean, dil: Dil = "tr"): string {
   const m = odemeKartiMetin(dil);

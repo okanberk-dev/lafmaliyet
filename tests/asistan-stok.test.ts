@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { ALL_BRANCHES, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { stockLedgerAudience } from "../src/lib/stok-defteri/gorunum";
+import { MANAGER_PROMPT, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { STOCK_ADMIN_ONLY, stockBranch, stockTools, type StockAccess, type StockToolDeps } from "../src/server/ai/assistant/stok-tools";
 import { runToolUse, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 import type { LedgerView } from "../src/server/data/stok-defteri";
@@ -421,4 +422,46 @@ test("para birimi (P6): başka para birimli şubede yöneticinin görünümü (d
   } finally {
     delete LEDGER.nairobi;
   }
+});
+
+test("mağaza: aracın tarifi ve iki istem stok_durumu'nun mağazada kasanın son özetinden yanıtladığını ve özetin saatini söyletir", () => {
+  const tarif = stockTools(deps(accessOf("admin", "tuzla"))).find((x) => x.name === "stok_durumu")!.description;
+  for (const [ad, metin] of [["araç", tarif], ["yönetici", SYSTEM_PROMPT], ["müdür", MANAGER_PROMPT]] as const) {
+    const cumle = metin.split(/(?<=\.) |\n/).filter((x) => /mağaza/i.test(x) && /özet/.test(x)).join(" ");
+    assert.match(cumle, /kasanın son özeti/, ad);
+    assert.match(cumle, /miktar/, ad);
+    assert.match(cumle, /`ozetAni`/, ad);
+  }
+  // Miktarın olmadığı yalnız kafenin yanıtıdır
+  assert.match(MANAGER_PROMPT, /Kafede stok_durumu'nda miktar, asgari seviye ve değer yok/);
+});
+
+test("mağaza: yönetici ve müdür az kalan ürünleri özetin anıyla alır, tutarsız; personel yalnız not, özete okuma yok; stoğu kapalı mağaza bugünkü gibi", async () => {
+  const ke = { ...BRANCHES[0], id: "nairobi", name: "Nairobi", sortOrder: 9, country: "KE", currency: "KES", businessType: "perakende", features: ["barkod", "stok"] } as BranchRow;
+  const okunan: string[] = [];
+  const kur = (role: Role, sube: BranchRow, liste: { an: string | null; urunler: { ad: string; kalan: number; esik: number }[] }) =>
+    stockTools({
+      ...deps({ ...accessOf(role, "nairobi"), branches: [...BRANCHES, sube], magazaStogu: role !== "staff" }),
+      ledger: async (id, o) => ({ ...fakeView("tuzla", o.seal, []), periods: [], branch: { ...BRANCHES[0], id } }) as never,
+      magazaAzKalan: async (id) => (okunan.push(id), liste),
+    });
+  const liste = { an: "2026-12-14T18:05:00.000Z", urunler: [{ ad: "Sample Towel", kalan: 1, esik: 3 }, { ad: "Sample Curtain", kalan: 8, esik: 10 }] };
+  for (const role of ["admin", "manager"] as const) {
+    const r = await call(kur(role, ke, liste), "stok_durumu");
+    assert.equal(r.isError, false, r.raw);
+    assert.deepEqual([r.json!.sube, r.json!.ozetAni, r.json!.azKalanSayisi], ["Nairobi", "14 Ara 21:05", 2], role);
+    assert.deepEqual(r.json!.azKalanlar, [{ urun: "Sample Towel", kalan: "1", azKalanEsigi: 3 }, { urun: "Sample Curtain", kalan: "8", azKalanEsigi: 10 }]);
+    assert.doesNotMatch(r.raw, /KES|₺|\bTL\b|deger|fiyat|tutar/i, role);
+    const tek = await call(kur(role, ke, liste), "stok_durumu", { malzeme: "curtain" });
+    assert.deepEqual((tek.json!.azKalanlar as { urun: string }[]).map((x) => x.urun), ["Sample Curtain"]);
+    const yok = await call(kur(role, ke, liste), "stok_durumu", { malzeme: "lamp" });
+    assert.match(String((yok.json!.uyarilar as string[])[0]), /az kalan ürünler arasında değil/);
+  }
+  assert.match(String((await call(kur("admin", ke, { an: null, urunler: [] }), "stok_durumu")).json!.not), /özetini henüz göndermedi/);
+  okunan.length = 0;
+  const p = await call(kur("staff", ke, liste), "stok_durumu");
+  assert.doesNotMatch(JSON.stringify({ ...p.json!, panelAdresi: null }), /\d|Sample/, "personel: ad ve rakam yok");
+  await call(kur("admin", { ...ke, features: ["barkod"] } as BranchRow, liste), "stok_durumu");
+  await call(kur("admin", ke, liste), "stok_durumu", { sube: "Tuzla" });
+  assert.deepEqual(okunan, [], "personelde, stoğu kapalı mağazada ve kafede okuma yok");
 });

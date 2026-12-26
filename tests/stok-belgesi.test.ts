@@ -125,6 +125,7 @@ test("durum makinesi: doğal cümleler (onaydan sonra iptal yok, uygulanmış be
   };
   assert.equal(hata("iptal", "sayim", "onaylandi"), "Sayım onaylandı: iptal edilmez, kasada uygulanmadıysa geri çekin");
   assert.equal(hata("geri_cek", "mal_kabul", "uygulandi"), "Mal kabul kasada uygulandı: geri çekilmez, düzeltmeyi yeni sayımla ya da stok çıkışıyla yapın");
+  assert.equal(hata("geri_cek", "transfer", "uygulandi"), "Depo transferi kasada uygulandı: geri çekilmez, düzeltmeyi ters yönde yeni bir transferle yapın");
   assert.equal(hata("geri_cek", "sayim", "incelemede"), "Sayım henüz onaylanmadı: geri çekmek yerine iptal edin");
   assert.equal(hata("onayla", "sayim", "kasada"), "Fark henüz kasada hesaplanıyor: kasanın sonucu gelince onaylayın");
   assert.equal(hata("onayla", "sayim", "sayiliyor"), "Sayım henüz bitirilmedi: önce Bitir'e basın");
@@ -387,6 +388,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // bölüm adları; eylemi açık belgede okutmanın bölümünü değiştirir
     "src/server/perakende/depo-bolumu.ts",
     "src/server/actions/magaza-depo-bolumu.ts",
+    // Azalan ürün haberi: yalnız kasanın gerçek özeti (stoğu açık mağaza, stok.onay; personelde ve kafede sorgu yok:
+    // tests/az-kalan-haberi-db.test.ts); belgeye bakmaz
+    "src/server/perakende/az-kalan-haberi.ts",
     // Silinen şubenin durum kayıtları: tabloyu okumaz; `kapsam` sütununun şube kimliği olmadığını adıyla yazar (kapsam kilidi)
     "src/server/sube-durumu.ts",
     // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç
@@ -419,10 +423,18 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Bitiş ve onay (KP-48b): Bitir, onay paneli ve yetkilinin eylemleri sunucu eylemlerini çağırır; fark listesi veri
     // katmanının türünü okur. Hepsi yalnız mağaza sayım sayfalarında (kapı kafe şubesinde belgeye inmez)
     "src/components/magaza/fark-listesi.tsx",
+    // Kapanmış belgeye yazılmayan okutmalar (yetkilinin kartı; yalnız türler, veri sayfadan gelir)
+    "src/components/magaza/yazilmayan-okutmalar.tsx",
     "src/components/magaza/sayim-bitir.tsx",
     "src/components/magaza/acilis-uyarisi.tsx",
     "src/components/magaza/sayim-eylemleri.tsx",
     "src/components/magaza/sayim-onay-paneli.tsx",
+    // Sayılmayan ürünün satırı ve unutulan okutma: yetkiliye başka sayımlardaki okutmaları ve kasanın son özetindeki stoğu okur
+    // (yalnız okur; kapı stok.onay ve belgenin kendisi: tests/sayilmayan-satir-db.test.ts)
+    "src/server/perakende/sayilmayan-satir.ts",
+    // Onaylamadan önce bakılacaklar: onay bekleyen sayımın ürünlerinin önceki belgelerini okur (yalnız okur, kendi kapısı yok:
+    // yalnız fark listesi ve onay çağırır, ikisi de stok.onay ister: tests/sayim-onay-uyarilari-db.test.ts)
+    "src/server/perakende/onay-noktalari.ts",
     // Dosyadan açılış sayımı (KP-48c): olayları mevcut çekirdekle yazar ve dosyanın olaylarını geri alır (yalnız stok.onay,
     // yalnız sayım sürerken; kafe şubesinde kapı belgeye inmez: tests/magaza-sayim-dosya-db.test.ts) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",

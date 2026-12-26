@@ -315,6 +315,24 @@ export interface DevirOncesi {
 }
 
 /**
+ * Kapanmış belgeye gelip yazılmayan okutmalar, cihaz başına (docs/MAGAZA-STOK.md › Yazılmayan okutmalar). Kişi adı yok. Her
+ * barkod bir kez durur, adedi toplamdır; hiçbiri düşmez. `izler` son okutmalardır: aynı gönderim yeniden gelirse iki kez
+ * sayılmaz, geri alma ve düzeltme asıl okutmayı bulur, sonradan belgeye giren okutma düşülür
+ */
+export interface YazilmayanCihaz {
+  cihaz: string;
+  cihazAdi: string | null;
+  /** Son yazılmayan okutmanın geldiği an (ISO) */
+  an: string;
+  /** `[barkod, ürün kimliği, toplam adet]`: elle seçilen üründe barkod, tanınmayan barkodda ürün boş */
+  satirlar: [string | null, number | null, number][];
+  /** `[okutmanın kısa izi, satırın sırası, adet, geri almada ve düzeltmenin yeni adedinde asıl okutmanın izi]` */
+  izler: ([string, number, number] | [string, number, number, string])[];
+  /** Kasanın gönderimi tam parçaydı: kalanını yollamadan "yazılmadı" saymış olabilir */
+  devamiOlabilir?: true;
+}
+
+/**
  * `kasa_bildirimleri`'nin bir türü: belgenin o andaki sürümü ve bildirimin tekrar anahtarları. `an` ve `duzeltilen` yalnız
  * `gecis`'te (`an` `isaret`'te de), `oncesi` ve `gecOkutma` yalnız `devir`'de (sayımın kasaya döndüğü sürümle; geç gelen okutmanın yeni sürümüne
  * taşınır, kişinin eylemi yeni sürüm verince geçersizdir). `isaret` kasanın değildir: yönetici sayımı açılış sayımı olarak işaretledi
@@ -332,6 +350,8 @@ export interface KasaBildirimKaydi {
   oncesi?: DevirOncesi;
   /** Sayıma kasaya döndükten sonra okutma geldi ya da bekleyen barkodu eşleşti */
   gecOkutma?: boolean;
+  /** Yalnız `yazilmayan`'da: belge kapandıktan sonra gelip yazılmayan okutmalar (kasanın değildir, kasaya gitmez) */
+  cihazlar?: YazilmayanCihaz[];
 }
 
 // ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)

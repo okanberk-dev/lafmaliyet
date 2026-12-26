@@ -159,16 +159,21 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
     if (!yolda) await b.kasaUygulandiYaz("nairobi", bildirim, db);
     return bildirim;
   };
+  /** Bölümü sorulan ürünlere pencerede "Bilmiyorum" denmiş gibi */
+  const tamamla = async (id: number) => {
+    const sorular = (await b.tamamlamaOnizlemesi(kisi.mudur, id, "nairobi", db)).bolumSorulari ?? [];
+    return b.belgeyiTamamla(kisi.mudur, id, db, null, null, sorular.map((x) => x.urunId));
+  };
   const malKabul = async (yer: number, satirlar: [number, number, (number | null)?][]) => {
     const { id } = await b.belgeAc(kisi.personel, "nairobi", { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Raf", depo: yer }, db);
     for (const [u, n, bl] of satirlar) await okut(id, u, n, bl);
-    await b.belgeyiTamamla(kisi.mudur, id, db);
+    await tamamla(id);
     return id;
   };
   const cikis = async (yer: number, urunId: number, n: number, bolumId?: number | null) => {
     const { id } = await b.belgeAc(kisi.mudur, "nairobi", { tur: "cikis", neden: "hasar", depo: yer }, db);
     await okut(id, urunId, n, bolumId);
-    await b.belgeyiTamamla(kisi.mudur, id, db);
+    await tamamla(id);
     return id;
   };
   /** { bölüm: miktar }, "yok" Bölümsüz; toplamı deponun miktarı, adlı bölüm eksi değil */
@@ -367,7 +372,7 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
     assert.deepEqual(await dagilim(depo.arka, urun.bej), { "Raf A1": 1, yok: 8 });
     const tr = (await b.belgeAc(kisi.personel, "nairobi", { tur: "transfer", depo: depo.arka, hedefDepo: depo.ust }, db)).id;
     await okut(tr, urun.havlu, 2, bolum.ust);
-    await b.belgeyiTamamla(kisi.mudur, tr, db);
+    await tamamla(tr);
     await yazmadanRed(girdi(bolum.a2, bolum.a1, [[urun.havlu, 1]]), bolumKasaBekliyor("Towel White"));
     await yazmadanRed(girdi(null, bolum.ust, [[urun.havlu, 1]], { depoId: depo.ust }), bolumKasaBekliyor("Towel White"));
     await uygula(tr);

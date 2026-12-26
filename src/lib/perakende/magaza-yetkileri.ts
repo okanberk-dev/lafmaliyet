@@ -175,7 +175,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     // Karar 5: mağazanın Bugün'ü (src/app/panel/bugun/today-magaza.tsx; yabancı para birimli mağazada da açık, parasız)
     id: "bugun",
     tur: "ekran",
-    ad: "Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı)",
+    ad: "Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı, az kalan ürünler)",
     yol: BUGUN_YOLU,
     yetenek: ["stok.say"],
     not: { yonetici: "onay bekleyenlerle", mudur: "onay bekleyenlerle", personel: "yalnız kendi işleri (kör)", subesiz: "kart yok" },
@@ -196,7 +196,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     tur: "eylem",
     ad: "Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek",
     yetenek: ["stok.onay"],
-    eylemler: ["stokSayiminiOnayla", "stokSaymayaDevam", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
+    eylemler: ["stokSayiminiOnayla", "stokSaymayaDevam", "stokIptalOzeti", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
   },
   {
     id: "dosyadan-acilis",

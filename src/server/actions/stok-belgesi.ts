@@ -3,11 +3,12 @@
 import { z } from "zod";
 
 import { magazaHata } from "@/lib/perakende/hata-metin";
-import { BELGE_TURLERI } from "@/lib/perakende/stok-belgesi";
+import { BELGE_SATIR_EN_COK, BELGE_TURLERI } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
+import { iptalOzeti } from "@/server/perakende/sayilmayan-satir";
 import {
   acilisaCevir,
   acilisOlarakIsaretle,
@@ -41,6 +42,8 @@ const zBelgeId = z.number({ message: magazaHata.tr.belge.sec }).int({ message: m
 const zSurum = z.number({ message: magazaHata.tr.belge.degisti }).int({ message: magazaHata.tr.belge.degisti }).min(0, { message: magazaHata.tr.belge.degisti }).max(2_147_483_647, { message: magazaHata.tr.belge.degisti }).nullish();
 /** Tamamla penceresinin gördüğü dosya olayı sayısı (yalnız mal kabulde gelir); tutmazsa "Belge değişti, yeniden yükleyin" */
 const zDosyaOlayi = z.number({ message: magazaHata.tr.belge.degisti }).int({ message: magazaHata.tr.belge.degisti }).min(0, { message: magazaHata.tr.belge.degisti }).nullish();
+/** Tamamla penceresinde bölümü sorulup "Bilmiyorum" denen ürünler; eski sekme göndermez, yanıtsız soru varsa cümleyle reddedilir */
+const zBolumuBilinmeyen = z.array(z.number().int().min(1).max(2_147_483_647), { message: magazaHata.tr.belge.tamamla.bolumYanitsiz }).max(BELGE_SATIR_EN_COK, { message: magazaHata.tr.belge.tamamla.bolumYanitsiz }).nullish();
 const zSubeId = z.string({ message: magazaHata.tr.ortak.subeSecin }).min(1, { message: magazaHata.tr.ortak.subeSecin }).max(64, { message: magazaHata.tr.ortak.subeYok });
 
 /** Yeni sayım, mal kabul ya da stok çıkışı (şube istemciden; kişinin şubesiyle denetlenir) */
@@ -98,12 +101,13 @@ export async function stokSayiminiBitir(belgeId: number, surum?: number | null) 
 
 /**
  * Mal kabulü ya da stok çıkışını tamamla (çıkışı yalnız yetkili tamamlar; veri katmanı denetler). Ekran gördüğü sürümü verir
- * (KP-49) ve mal kabulde pencerenin gördüğü dosya olayı sayısını: belge o arada değiştiyse "Belge değişti, yeniden yükleyin"
+ * (KP-49) ve mal kabulde pencerenin gördüğü dosya olayı sayısını: belge o arada değiştiyse "Belge değişti, yeniden yükleyin".
+ * `bolumuBilinmeyen`: "Hangi bölümden aldınız?"a "Bilmiyorum" denen ürünler
  */
-export async function stokBelgesiniTamamla(belgeId: number, surum?: number | null, dosyaOlayi?: number | null) {
+export async function stokBelgesiniTamamla(belgeId: number, surum?: number | null, dosyaOlayi?: number | null, bolumuBilinmeyen?: number[] | null) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => belgeyiTamamla(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum), zDosyaOlayi.parse(dosyaOlayi)));
+    return attempt(() => belgeyiTamamla(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum), zDosyaOlayi.parse(dosyaOlayi), zBolumuBilinmeyen.parse(bolumuBilinmeyen)));
   });
 }
 
@@ -115,11 +119,11 @@ export async function stokSaymayaDevam(belgeId: number, surum?: number | null) {
   });
 }
 
-/** Sayımı onayla: sayılmayanlar kararı zorunlu ("degistirme" ya da "sifirla") */
-export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null }) {
+/** Sayımı onayla: sayılmayanlar kararı zorunlu ("degistirme" ya da "sifirla"); `bakilan`: onaylamadan önce işaretlenen noktalar */
+export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null; bakilan?: unknown }) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
-    return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum) }, getDb()));
+    return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum), bakilan: girdi?.bakilan }, getDb()));
   });
 }
 
@@ -136,6 +140,14 @@ export async function stokSayiminiAcilisIsaretle(belgeId: number, surum?: number
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
     return attempt(() => acilisOlarakIsaretle(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
+  });
+}
+
+/** Sayımın iptal penceresi: okutulan ürün, adet ve bilinmeyen barkod sayısı */
+export async function stokIptalOzeti(belgeId: number) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => iptalOzeti(me, zBelgeId.parse(belgeId), getDb()));
   });
 }
 
@@ -182,7 +194,7 @@ export async function stokBelgesiniGetir(belgeId: number) {
 
 /**
  * Bitir'in onay penceresi (KP-48b): sayıma okutma gönderen cihazlar, kişi ve cihaz adı, son gönderim, telefonun bildirdiği
- * bekleyen. Sayan da görür: beklenen ve fark yok (kör sayım)
+ * bekleyen. Sayan da görür: beklenen ve fark yok (kör sayım). `onayda` (stoğu azalacak ürünler, yoldaki belgeler) yalnız onaylayana
  */
 export async function stokSayimCihazlari(belgeId: number, subeId: string) {
   return tutucuyla(async () => {

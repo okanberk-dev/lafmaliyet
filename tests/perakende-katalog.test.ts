@@ -365,6 +365,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağaza stok belgesi (KP-46a): okutmayı ürünle eşleyen veri katmanı ve onun sunucu eylemleri
     // (tests/stok-belgesi.test.ts kendi sızıntı kapısıyla denetler)
     "src/server/perakende/stok-belgesi.ts",
+    // Sayılmayan ürünün satırı ve unutulan okutma: ürünün adını, niteliğini ve barkodunu okur (docs/MAGAZA-STOK.md § 11)
+    "src/server/perakende/sayilmayan-satir.ts",
+    // Onaylamadan önce bakılacaklar: Bitir penceresinin örneklerinde yalnız ürünün adı, yalnız onaylayana (docs/MAGAZA-STOK.md § 11)
+    "src/server/perakende/onay-noktalari.ts",
     "src/server/actions/stok-belgesi.ts",
     // Mağazanın iç depoları: stok belgesinin kapısını ve işlem geçmişini kullanır; ürün ve katalog okumaz (yalnız depo adı,
     // kodu ve özetin depo dağılımının sayısı); Depolar sayfası ve eylemleri yalnız bu veri katmanını çağırır
@@ -410,6 +414,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Bitiş ve onay (KP-48b): fark listesi veri katmanının satır türünü okur (yalnız tür; satırın adı ve barkodu katalogdan,
     // yalnız stok.onay'a ve yalnız mağaza sayım sayfasında); tarayıcı denemesi aynı kurallarla deneme ürünlerini yazar
     "src/components/magaza/fark-listesi.tsx",
+    // Kapanmış belgeye yazılmayan okutmalar (yetkilinin kartı; yalnız türler)
+    "src/components/magaza/yazilmayan-okutmalar.tsx",
     "scripts/magaza-sayim-onay-e2e.ts",
     // Mal kabul ve stok çıkışı (KP-49): listesi ve belge ekranı veri katmanını okur (okutulan ürünün adı ve niteliği
     // katalogdan; stok, beklenen ve kasa bakiyesi yok); tarayıcı denemesi kendi deneme ürünlerini yazar (npm test'te değil)
@@ -537,6 +543,12 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // şubede çizilen görünüm; Satışlar'ın sayfası kataloğa dokunmaz)
     "src/server/perakende/satis-urunleri.ts",
     "src/app/panel/satislar/magaza-satislari.tsx",
+    // Azalan ürün haberi: kasanın son özetinde az kalan ürünlerin sayısı ve adları (fiyat ve maliyet yok); zil, sabah e-postası ve
+    // asistanın stok yanıtı yalnız bu veri katmanını çağırır. Stoğu açık mağaza dışında sorgu yok (tests/az-kalan-haberi-db.test.ts)
+    "src/server/perakende/az-kalan-haberi.ts",
+    "src/server/bell/az-kalan.ts",
+    "src/server/notify/az-kalan-digest.ts",
+    "src/server/assistant-reads/index.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
@@ -559,9 +571,14 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/muhasebe/paket.ts",
   ];
   for (const f of KAFE_OKUYUCULARI) assert.equal(dokunur(f), false, f);
+  const ASISTAN_OKUMALARI = "src/server/assistant-reads/index.ts";
   for (const dir of ["src/server/mcp", "src/lib/mcp", "src/server/assistant-reads", "src/server/assistant-ops", "src/lib/assistant", "src/server/data", "src/server/menu", "src/server/prices"]) {
-    for (const f of kaynaklar(dir)) assert.equal(dokunur(f), false, f);
+    for (const f of kaynaklar(dir)) if (f !== ASISTAN_OKUMALARI) assert.equal(dokunur(f), false, f);
   }
+  // Asistanın okumaları perakendeden yalnız az kalan listesini alır; tabloyu ve kataloğu okumaz
+  const asistan = read(ASISTAN_OKUMALARI);
+  assert.deepEqual(iceAktarmalar(asistan).filter((y) => y.includes("server/perakende")), ["@/server/perakende/az-kalan-haberi"]);
+  assert.doesNotMatch(asistan, /perakendeUrunler|perakende_urunler|perakendeIceAktarma|perakende_ice_aktarma/);
   // Saf kurallar istemciye de gider: sunucuya, veritabanına ve tabloya bağlı değil
   const lib = read("src/lib/perakende/katalog.ts");
   assert.doesNotMatch(lib, /server-only|@\/server\/|drizzle-orm/);

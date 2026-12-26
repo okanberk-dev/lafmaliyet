@@ -357,9 +357,9 @@ function listeVerisi(): FarkListesiVerisi {
     boy: 50,
     toplam: 3,
     satirlar: [
-      { urunId: 1, ad: "Duvet Cover", barkod: "8680000000013", sku: null, nitelik: "", sayilan: 2, beklenen: 5, fark: -3, sayilmadi: false, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null },
-      { urunId: 2, ad: "Bath Towel", barkod: null, sku: "TW-70", nitelik: "", sayilan: 1, beklenen: 0, fark: 1, sayilmadi: false, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null },
-      { urunId: 3, ad: "Throw", barkod: null, sku: null, nitelik: "", sayilan: 0, beklenen: 6, fark: null, sayilmadi: true, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null },
+      { urunId: 1, ad: "Duvet Cover", barkod: "8680000000013", sku: null, nitelik: "", sayilan: 2, beklenen: 5, fark: -3, sayilmadi: false, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null, karar: null },
+      { urunId: 2, ad: "Bath Towel", barkod: null, sku: "TW-70", nitelik: "", sayilan: 1, beklenen: 0, fark: 1, sayilmadi: false, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null, karar: null },
+      { urunId: 3, ad: "Throw", barkod: null, sku: null, nitelik: "", sayilan: 0, beklenen: 6, fark: null, sayilmadi: true, kasadaYok: false, hareketGordu: null, kapsamDisi: false, ikiKez: false, uygulanmadi: null, karar: null },
     ],
     bilinmeyenler: [],
   };
@@ -430,7 +430,7 @@ test("onay: sayılmayan varsa seçim zorunlu, varsayılan yok; yoksa sorulmaz ve
 });
 
 test("süzgeç, arama ve sayfa adresten güvenle okunur", () => {
-  assert.deepEqual([...FARK_SUZGECLERI], ["hepsi", "fark", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"]);
+  assert.deepEqual([...FARK_SUZGECLERI], ["hepsi", "fark", "azalan", "artan", "hesapsiz", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"]);
   assert.equal(farkSuzgeciOku("iki_kez"), "iki_kez");
   assert.equal(farkSuzgeciOku("drop table"), "hepsi");
   assert.equal(farkSuzgeciOku(undefined), "hepsi");
@@ -545,6 +545,7 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; baş
     { kod: "kasaya_sigmaz" },
     { kod: "karar_yok" },
     { kod: "sifirla_olmaz" },
+    { kod: "bakilmadi" },
     { kod: "zaten_bitti" },
     { kod: "zaten_onaylandi" },
     { kod: "kasada_hesaplaniyor" },
@@ -701,8 +702,6 @@ test("sayılanların hepsi kasada yoksa onay kapalı; bir kısmı yoksa açık; 
   assert.equal(onayDugmesiEtkin(o), true);
   assert.equal(onayDugmesiEtkin({ ...o, hicbiriKasadaYok: true }), false);
   assert.equal(onayDugmesiEtkin({ ...o, sayilmayan: 2, karar: "sifirla", hicbiriKasadaYok: true }), false);
-  assert.equal(onayMetinleri("tr").kasadaYokSatiri(3), "3 ürün kasada yok: adedi yazılmaz");
-  assert.equal(onayMetinleri("en").kasadaYokSatiri(3), "3 products are not at the till: their quantity will not be saved");
   const { magazaHata, magazaIngilizcesi } = await import("../src/lib/perakende/hata-metin");
   const tr = magazaHata.tr.belge.onay.hicbiriKasadaYok;
   assert.ok(tr.includes(`“${onayMetinleri("tr").saymayaDevam}”`), "düğmenin adı ekrandaki gibi");

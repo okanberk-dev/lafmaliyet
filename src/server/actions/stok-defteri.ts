@@ -13,6 +13,7 @@ import { monthLabel } from "@/lib/format"; // dil-sabit: işlem geçmişinin ay 
 import { dayAblativeTR } from "@/lib/reminders";
 import { openingAdditionDoneText, openingAdditionLogText, resealDoneText, sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
 import { requireAdmin } from "@/server/auth/dal";
+import { azHaberiEskit } from "@/server/az-kalan-durumu";
 import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
 import { assertMonthOpen } from "@/server/closed-period";
 import { addToLedgerOpening, resealLedgerPeriod, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
@@ -370,6 +371,7 @@ export async function acceptInvoicesToStock(input: { branchId: string; invoiceId
     const db = getDb();
     const added = await db.transaction(async (tx) => {
       await tx.execute(branchLock(branchId));
+      await azHaberiEskit(tx, [branchId]);
       return tx
         .insert(s.stockInvoiceAccepts)
         .values(targets.map((e) => ({ invoiceId: Number(e.key), branchId, acceptedOn: today, acceptedBy: me.name })))

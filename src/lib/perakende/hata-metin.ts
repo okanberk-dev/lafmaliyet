@@ -282,7 +282,11 @@ export const magazaHata = katalog("mağaza hataları", {
         islemYok: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} belgesinde bu işlem yok`),
         iptal: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} iptal edilmiş`),
         geriCekildi: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} geri çekilmiş`),
-        uygulandiGeriCekilmez: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} kasada uygulandı: geri çekilmez, düzeltmeyi yeni sayımla ya da stok çıkışıyla yapın`),
+        uygulandiGeriCekilmez: {
+          ...her(BELGE_ADLARI.tur.tr, (ad) => `${ad} kasada uygulandı: geri çekilmez, düzeltmeyi yeni sayımla ya da stok çıkışıyla yapın`),
+          // Transfer toplamı değiştirmez: düzeltmesi aynı malı ters yönde taşımaktır
+          transfer: `${BELGE_ADLARI.tur.tr.transfer} kasada uygulandı: geri çekilmez, düzeltmeyi ters yönde yeni bir transferle yapın`,
+        },
         uygulandi: her(BELGE_ADLARI.tur.tr, (ad) => `${ad} kasada uygulandı: değiştirilemez`),
         zatenBitti: "Sayım zaten bitirildi: fark kasada hesaplanıyor",
         bitirilemez: her(BELGE_ADLARI.durum.tr, (d) => `Sayım ${d}: bitirilemez`),
@@ -357,6 +361,7 @@ export const magazaHata = katalog("mağaza hataları", {
       },
       onay: {
         karar: "Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla",
+        bakilmadi: "Onaylanmadı: önce bakılması gerekenler var. Sayfayı yeniden yükleyin, “Onaylamadan önce bakın” bölümündeki kutuları işaretleyip yeniden onaylayın",
         cok: (n: number) => `Sayım ${tr(n)} satırı aşıyor: saymaya devam edip bölüm bölüm sayın`,
         hicbiriKasadaYok: "Sayılan ürünler kasada henüz yok. Kasada günü açın, birkaç dakika bekleyin, sonra “Saymaya devam” ile sayımı açıp yeniden bitirin",
         kesirli: (ad: string) => `Sayımda adetle sayılmayan ürün var (${ad}): saymaya devam edip okutmasını geri alın`,
@@ -372,6 +377,7 @@ export const magazaHata = katalog("mağaza hataları", {
         arsiv: (ad: string) => `Belgede arşivdeki ürün var (${ad}): önce ürünü arşivden geri alın ya da okutmayı geri alın`,
         kesirli: (ad: string) => `Belgede adetle sayılmayan ürün var (${ad}): okutmasını geri alın`,
         sigmaz: `Belge ${SIGMAZ_TR}: iki belgeye bölün`,
+        bolumYanitsiz: "Hangi bölümden aldığınızı söylemediğiniz ürün var: bölümünü seçin, bilmiyorsanız Bilmiyorum'a dokunun. Bu seçenek görünmüyorsa sayfayı yenileyin",
       },
       dosya: {
         sayimDegisti: "Sayım ya da dosya önizlemeden sonra değişti: yeniden önizleyin",
@@ -603,7 +609,10 @@ export const magazaHata = katalog("mağaza hataları", {
         islemYok: her(BELGE_ADLARI.tur.en, (ad) => `${ad} doesn't have this action`),
         iptal: her(BELGE_ADLARI.tur.en, (ad) => `${ad} was cancelled`),
         geriCekildi: her(BELGE_ADLARI.tur.en, (ad) => `${ad} was withdrawn`),
-        uygulandiGeriCekilmez: her(BELGE_ADLARI.tur.en, (ad) => `${ad} was applied at the till: it can't be withdrawn, correct it with a new count or a stock removal`),
+        uygulandiGeriCekilmez: {
+          ...her(BELGE_ADLARI.tur.en, (ad) => `${ad} was applied at the till: it can't be withdrawn, correct it with a new count or a stock removal`),
+          transfer: `${BELGE_ADLARI.tur.en.transfer} was applied at the till: it can't be withdrawn, correct it with a new transfer in the opposite direction`,
+        },
         uygulandi: her(BELGE_ADLARI.tur.en, (ad) => `${ad} was applied at the till: it can't be changed`),
         zatenBitti: "The stock count was already finished: the till is working out the difference",
         bitirilemez: her(BELGE_ADLARI.durum.en, (d) => `The stock count is ${d}: it can't be finished`),
@@ -678,6 +687,7 @@ export const magazaHata = katalog("mağaza hataları", {
       },
       onay: {
         karar: "Choose what happens to the products that weren't counted: Keep or Set to zero",
+        bakilmadi: "Not approved: some points must be checked first. Reload the page, tick the boxes under “Check before you approve” and approve again",
         cok: (n) => `The count has more than ${en(n)} lines: continue counting and count section by section`,
         hicbiriKasadaYok: "The counted products are not at the till yet. Open the day on the till, wait a few minutes, then reopen the count and finish it again",
         kesirli: (ad) => `The count has a product that isn't counted in units (${ad}): continue counting and undo its scans`,
@@ -693,6 +703,7 @@ export const magazaHata = katalog("mağaza hataları", {
         arsiv: (ad) => `An archived product is included (${ad}): restore it from the archive or undo the scan`,
         kesirli: (ad) => `A product isn't counted in units (${ad}): undo its scan`,
         sigmaz: `The document is ${SIGMAZ_EN}: split it in two`,
+        bolumYanitsiz: "You haven't said which section some products came from: choose the section, or tap I don't know. If you can't see that option, reload the page",
       },
       dosya: {
         sayimDegisti: "The count or the file changed after the preview: preview again",
