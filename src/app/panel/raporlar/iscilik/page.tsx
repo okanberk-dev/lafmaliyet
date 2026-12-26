@@ -20,6 +20,7 @@ import { bicim } from "@/lib/dil/bicim";
 import { cozHata } from "@/lib/dil/hata";
 import { dayLabel, LABOR_METHOD, LABOR_METHOD_NO_WAGES, weekLabel } from "@/lib/iscilik";
 import { iscilikMetin } from "@/lib/iscilik-metin";
+import { iscilikGorunumu, raporAyi, type IscilikGorunumu } from "@/lib/rapor-suzgec";
 import { shiftMonth } from "@/lib/reminders";
 import { can } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -31,14 +32,14 @@ import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { compareEmpty } from "../compare-empty";
 import { ReportHeader } from "../header";
+import { eksikUcretNotu, iscilikFarkNotu, iscilikSatirNotu } from "../ortak";
+import { RaporIndir } from "../rapor-indir";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => iscilikMetin(dil).iscilikCiro);
 
 const PATH = "/panel/raporlar/iscilik";
 
 const PICKER_MONTHS = 24;
-
-type View = "hafta" | "gun";
 
 export default function LaborPage(props: PageProps<"/panel/raporlar/iscilik">) {
   return (
@@ -86,9 +87,8 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   const more = admin ? soz.ayinSatiriGelirGider : soz.tamZamanlininAylikMaliyeti;
   const sp = await searchParams;
   const current = businessDate().slice(0, 7);
-  const asked = monthParam(sp.ay);
-  const month = asked && asked <= current ? asked : current;
-  const view: View = admin && (Array.isArray(sp.gorunum) ? sp.gorunum[0] : sp.gorunum) === "gun" ? "gun" : "hafta";
+  const month = raporAyi(monthParam(sp.ay), current);
+  const view = iscilikGorunumu(sp.gorunum, admin);
   const data = await loadLaborReport(month);
   const months = Array.from({ length: PICKER_MONTHS }, (_, i) => shiftMonth(current, i - PICKER_MONTHS + 1));
   const actions = (
@@ -104,6 +104,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
       />
       ) : null}
       <MonthPicker months={months} value={month} />
+      {data ? <RaporIndir rapor="iscilik" ad={soz.iscilikCiro} dil={dil} ay={month} gorunum={view} /> : null}
     </>
   );
   if (!data) {
@@ -115,6 +116,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
       </>
     );
   }
+  const eksik = eksikUcretNotu(data, dil);
   const list = data.total ? [...data.branches, { ...data.total, name: soz.subelerinToplami }] : data.branches;
   return (
     <>
@@ -123,16 +125,16 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
         {soz.yontem(cozHata(data.wages ? LABOR_METHOD : LABOR_METHOD_NO_WAGES, dil))}
       </p>
       <BranchViewChip area="karsilastirma" className="mb-4" dil={dil} />
-      {data.missing.length ? (
+      {eksik ? (
         <Notice
           tone="warn"
           size="sm"
           risk="para"
           className="mb-4"
-          title={soz.kisininUcretiHesabaGirmedi(data.missing.length)}
+          title={eksik.baslik}
           action={admin ? <NoticeLink href="/panel/personel">{soz.maaslar}</NoticeLink> : undefined}
         >
-          {soz.uydurulmadiIscilikOldugundanAz(data.missing.map((m) => soz.ucretiHesabaGirmeyen(m.name, m.branch, m.reason === "ucret-yok" ? soz.ucretYok : soz.vardiyaBaglantisiYokCalistigi)).join(" · "))}
+          {eksik.metin}
         </Notice>
       ) : null}
       <MonthSummary data={data} list={list} running={month === current} />
@@ -195,25 +197,13 @@ async function MonthSummary({ data, list, running }: { data: LaborReport; list: 
   );
 }
 
-function rowNote(r: LaborRowShown, dil: Dil = "tr"): string | null {
-  const soz = iscilikMetin(dil);
-  const parts: string[] = [];
-  if (r.unknownDays) parts.push(r.from === r.to ? soz.veriYok : soz.gunVeriYok(r.unknownDays));
-  if (r.closedDays) parts.push(r.from === r.to ? soz.satisYok : soz.gunSatisYok(r.closedDays));
-  return parts.length ? parts.join(" · ") : null;
-}
-
-async function BranchCard({ branch, view, data }: { branch: LaborBranchReport; view: View; data: LaborReport }) {
+async function BranchCard({ branch, view, data }: { branch: LaborBranchReport; view: IscilikGorunumu; data: LaborReport }) {
   const dil = await istekDili();
   const soz = iscilikMetin(dil);
   const { monthLabel, tl } = bicim(dil);
   const rows = view === "gun" ? branch.days : branch.weeks;
   const label = (r: LaborRowShown) => (view === "gun" ? dayLabel(r.from, dil) : weekLabel(r.from, r.to, dil));
-  // Tutar yalnız yöneticide (müdürde ikisi de null: not yok)
-  const gap =
-    branch.daysLabor !== null && branch.month.labor !== null && Math.abs(branch.daysLabor - branch.month.labor) >= 1
-      ? { days: branch.daysLabor, month: branch.month.labor }
-      : null;
+  const gap = iscilikFarkNotu(branch, dil);
   return (
     <Card>
       <CardHeader
@@ -235,7 +225,7 @@ async function BranchCard({ branch, view, data }: { branch: LaborBranchReport; v
           </THead>
           <tbody>
             {rows.map((r) => {
-              const note = rowNote(r, dil);
+              const note = iscilikSatirNotu(r, dil);
               return (
                 <TR key={r.key}>
                   <TD sticky className="sm:whitespace-nowrap">
@@ -269,7 +259,7 @@ async function BranchCard({ branch, view, data }: { branch: LaborBranchReport; v
       </TableWrap>
       {gap ? (
         <p className="px-5 pb-4 text-xs text-pretty text-ink-mute">
-          {soz.ayinGunlerininIsciligiGelir(tl(gap.days), tl(gap.month))}
+          {gap}
         </p>
       ) : null}
     </Card>

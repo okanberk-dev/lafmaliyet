@@ -30,6 +30,8 @@ import { hazirBaslik, istekDili, sayfaBasligi } from "@/server/dil";
 import { kacakSayfaBasligi } from "@/server/magaza-basligi";
 
 import { ReportHeader } from "../header";
+import { kacakNotlari } from "../ortak";
+import { RaporIndir } from "../rapor-indir";
 import { raporlarMetin } from "../raporlar-metin";
 import { MagazaKacak } from "./magaza";
 
@@ -106,8 +108,13 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
   }
   if (tip && isTuruOf(tip.businessType) === "perakende") return <MagazaKacak ay={sp.ay} tip={tip} />;
   const data = await loadLeakReport(monthParam(sp.ay));
-  const picker = data.months.length ? <MonthPicker months={data.months} value={data.month} /> : null;
-  const header = <ReportHeader path={PATH} title={soz.kacakRaporu} description={soz.kacakAciklama} more={soz.kacakNasil} actions={picker} role="admin" toplam={<ToplamdaYok path={PATH} dil={dil} />} dil={dil} />;
+  const actions = data.months.length ? (
+    <>
+      <MonthPicker months={data.months} value={data.month} />
+      {data.state === "ok" && data.report ? <RaporIndir rapor="kacak" ad={soz.kacakRaporu} dil={dil} ay={data.report.month} /> : null}
+    </>
+  ) : null;
+  const header = <ReportHeader path={PATH} title={soz.kacakRaporu} description={soz.kacakAciklama} more={soz.kacakNasil} actions={actions} role="admin" toplam={<ToplamdaYok path={PATH} dil={dil} />} dil={dil} />;
   if (data.state !== "ok" || !data.report) {
     return (
       <>
@@ -123,7 +130,7 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
         {soz.sonuSayimiAyinSon(data.branchName, monthLabel(r.month))}
       </p>
-      <LeakWarnings report={r} month={r.month} dil={dil} />
+      <LeakWarnings report={r} dil={dil} />
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat icon={<TrendingDown />} label={soz.kacakEksikCikan} value={tl(-r.leakTotal)} tone={r.leakTotal < 0 ? "bad" : "default"} sub={soz.kalem(num(r.lines.filter((l) => (l.value ?? 0) < 0).length))} />
         <Stat icon={<TrendingUp />} label={soz.fazlaCikan} value={tl(r.surplusTotal)} sub={soz.coguKezIsaretlenmemisFatura} />
@@ -203,32 +210,18 @@ function LeakEmpty({ data, dil }: { data: LeakData; dil: Dil }) {
   );
 }
 
-function LeakWarnings({ report: r, month, dil }: { report: LeakReport; month: string; dil: Dil }) {
-  const soz = raporlarMetin(dil);
-  const { monthLabel, num, tarih } = bicim(dil);
-  const notes: string[] = [];
-  if (r.missingDays.length) {
-    notes.push(
-      soz.gunAsilposGunSonu(num(r.missingDays.length), r.missingDays.slice(0, 5).map((g) => tarih(g)).join(", "), r.missingDays.length > 5 ? " …" : ""),
-    );
-  }
-  if (r.skippedLines) {
-    notes.push(soz.satisZayiSatiriUrune(num(r.skippedLines), r.skippedNames.join(", ")));
-  }
-  if (r.unpriced.length) notes.push(soz.fiyatiOlmayanKaleminFarki(num(r.unpriced.length), r.unpriced.slice(0, 5).join(", "), r.unpriced.length > 5 ? " …" : ""));
-  if (r.notCounted) notes.push(soz.tahminiOlanMalzemeSonunda(num(r.notCounted), monthLabel(month)));
-  if (r.noEstimate) notes.push(soz.malzemeninTahminiYokOnceki(num(r.noEstimate)));
-  if (!notes.length) return null;
-  const risky = r.missingDays.length > 0 || r.skippedLines > 0;
+function LeakWarnings({ report, dil }: { report: LeakReport; dil: Dil }) {
+  const not = kacakNotlari(report, dil);
+  if (!not) return null;
   return (
     <Notice
-      tone={risky ? "warn" : "neutral"}
+      tone={not.riskli ? "warn" : "neutral"}
       size="sm"
       className="mb-4"
-      title={risky ? soz.kacakOldugundanBuyukGorunebilir : soz.raporaGirmeyenler}
-      action={risky ? <NoticeLink href="/panel/sayim/tahmini">{soz.tahminiStok}</NoticeLink> : undefined}
+      title={not.baslik}
+      action={not.riskli ? <NoticeLink href="/panel/sayim/tahmini">{raporlarMetin(dil).tahminiStok}</NoticeLink> : undefined}
     >
-      {notes.join(" ")}
+      {not.metin}
     </Notice>
   );
 }

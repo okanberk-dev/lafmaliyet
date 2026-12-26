@@ -185,6 +185,7 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     "islem:kasadan_cikan_ekle",
     "islem:harcama_ekle",
     "dosya:/api/export",
+    "dosya:/api/export/rapor",
     "dosya:/api/muhasebe/yabanci-aylik",
     "dosya:/api/magaza/etiket",
     "bildirim:src/server/actions/cash-report.ts",

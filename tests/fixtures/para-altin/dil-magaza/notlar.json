@@ -142,6 +142,7 @@
   "islem:sayim_miktari": "Nairobi başka para birimiyle (KES) çalışıyor; sayım kartı henüz bu para biriminde hazırlanamıyor.",
   "islem:aylik_ayar_degistir": "Nairobi başka para birimiyle (KES) çalışıyor; ay bazlı ayar kartı henüz bu para biriminde hazırlanamıyor.",
   "dosya:/api/export": "Nairobi başka para birimiyle (KES) çalışıyor; dışa aktarım dosyası henüz bu para biriminde verilmiyor.",
+  "dosya:/api/export/rapor": "Nairobi başka para birimiyle (KES) çalışıyor; rapor dosyası henüz bu para biriminde verilmiyor.",
   "dosya:/api/muhasebe/paket": "Nairobi başka para birimiyle (KES) çalışıyor; muhasebe paketi henüz bu para biriminde verilmiyor.",
   "dosya:/api/muhasebe/yabanci-aylik": "Nairobi başka para birimiyle (KES) çalışıyor; aylık muhasebe dosyası henüz bu para biriminde verilmiyor.",
   "dosya:/api/magaza/etiket": "Nairobi başka para birimiyle (KES) çalışıyor; raf ve ürün etiketi henüz bu para biriminde verilmiyor.",
