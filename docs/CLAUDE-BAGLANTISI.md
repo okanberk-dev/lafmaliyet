@@ -72,7 +72,7 @@ Dışarıdan gelen adlar (ürün, tedarikçi, hammadde, fatura no) satır sonu v
 | `kasa_raporlari` (Gün sonu kasa raporları) | En çok 92 günün Z toplamı, nakit, kart, yemek kartı, Z'deki online (platformlar), kasa farkı, raporu girilmemiş günler | "Geçen hafta kasa tuttu mu?", "Ekimde toplam kart ne?" | Kasa raporu |
 | `ara` (Ürün, hammadde, tedarikçi ara) | Adla arama, tür ve ekran bağlantısı (tutar yok) | "Süt adlı hammaddeler hangileri?" | ⌘K arama |
 | `zayi_ikram` (Zayi ve ikram) | `ay`: ayın zayi ve ikram kaydı, malzeme maliyeti, ikramın menü değeri, en çok giden kalemler; `gun`: o günün kayıtları, AsilPOS'un ikram, ödenmez ve zayi satırları, Z ile karşılaştırma | "Bu ay ne kadar zayi verdik?", "Dün ne ikram edildi?" | Zayi & ikram |
-| `karaoke_ozeti` (Karaoke ay özeti) | Ayın rezervasyon sayısı, saati, tutarı ve iptalleri, rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali | "Bu ay karaoke nasıl gidiyor?" | Karaoke, Karaoke › Doluluk |
+| `karaoke_ozeti` (Karaoke ay özeti) | Ayın rezervasyon sayısı, saati, tutarı, iptalleri ve gelmeyenleri (ayrı sayı), rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali | "Bu ay karaoke nasıl gidiyor?" | Karaoke, Karaoke › Doluluk |
 | `hammadde_fiyat_gecmisi` (Hammadde fiyat geçmişi) | Bir hammaddenin en çok 31 günlük fiyat kayıtları, bugünkü ve önceki fiyatı; ad verilmezse son 30 günde fiyatı değişen hammaddeler | "Süt en son ne zaman zamlandı?" | Hammaddeler |
 
 **Şube** (şube kapsamı C, 24 Kasım 2026): `ay_ozeti`, `urun_karliligi`, `zam_etkisi`, `odemeler`, `kasa_raporlari`,

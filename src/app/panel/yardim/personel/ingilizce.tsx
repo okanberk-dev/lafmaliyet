@@ -280,7 +280,7 @@ export const SORU_EN: Readonly<Record<string, { q: string; a: ReactNode }>> = {
       <>
         The bar screen rings when a booking is made on laffogato.net. There is a short sound when a session starts and a warning shortly before it ends; when time is up the alarm rings until
         you press <B>I told them</B>. Extend with <B>+15</B> / <B>+30 min</B>; if the group leaves early, <B>End early</B>. If the guests of a booking don’t come, press{" "}
-        <B>No-show</B> in the first {NO_SHOW_MINUTES} minutes: the room counts as free, admins get a notification, and you can undo it in the same time. For a group without a booking, start the quick timer; if the
+        <B>No-show</B> in the first {NO_SHOW_MINUTES} minutes: the room counts as free, admins get a notification, and you can undo it in the same time (after that, until the booking ends, ask an admin or start the quick timer). For a group without a booking, start the quick timer; if the
         website has a booking at that time, the screen asks you. Delete a timer started by mistake with the bin in the first {KARAOKE_DELETE_FREE_MINUTES} minutes; after that press{" "}
         <B>Ask to delete</B> and write the reason, and it is deleted if an admin approves. Sessions you end, reopen or delete are saved in the activity log with your name.
       </>

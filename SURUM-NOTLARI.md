@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.176.0 (26 Aralık 2026)
 
-- Karaoke'de misafiri gelmeyen rezervasyon ilk 30 dakikada "Gelmedi" işaretlenir: oda boş sayılır, yöneticilere bildirim gider, aynı sürede geri alınır. Gelmeyenler aylık özette ve doluluk haritasında ayrı sayılır; ödeme ve sitedeki rezervasyon değişmez.
+- Karaoke'de misafiri gelmeyen rezervasyon ilk 30 dakikada "Gelmedi" işaretlenir: oda boş sayılır, yöneticilere bildirim gider, aynı sürede geri alınır; sonrasında yönetici rezervasyon bitene kadar geri alır. Gelmeyenler aylık özette ve doluluk haritasında ayrı sayılır; ödeme ve sitedeki rezervasyon değişmez.
 
 ## 0.175.0 (26 Aralık 2026)
 
