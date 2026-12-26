@@ -1219,7 +1219,7 @@ export function UserDialog({
   const m = useMetin(kullanicilarMetin);
   const onay = useMetin(erisimMetin).onay;
   const hata = useMetin(kullaniciHata);
-  const asil = useMetin(authMetin);
+  const ASIL_EPOSTA_SABIT = useMetin(authMetin).hesap.asilEpostaSabit;
   const dilNotu = useMetin(dilMetin);
   const kit = useKitMetni();
   const okuyanin = useDil();
@@ -1430,7 +1430,7 @@ export function UserDialog({
               setEmail(v);
               setErrors((x) => ({ ...x, email: undefined }));
             }}
-            emailLocked={self && user.anaAdmin ? asil.hesap.asilEpostaSabit : self}
+            emailLocked={self && user.anaAdmin ? ASIL_EPOSTA_SABIT : self}
           />
           <fieldset>
             <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{m.liste.rol}</legend>
