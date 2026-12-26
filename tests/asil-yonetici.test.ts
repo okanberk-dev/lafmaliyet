@@ -28,6 +28,8 @@ import {
 } from "../src/lib/asil-yonetici";
 import { ANA_ADMIN_ONLY } from "../src/lib/asilpos/kurulum";
 import { KASA_KURULU_GUN, kasaDurumMetni, kasaDurumu, YENI_KURULUM_ONEKI, yeniKurulumOnayi, type KasaKaniti } from "../src/lib/asilpos/kasa-durumu";
+import { konsolNotuMetin } from "../src/components/panel/konsol-notu-metin";
+import { subeListeMetin } from "../src/lib/sube-liste-metin";
 import { actionGatesOf } from "./helpers/action-gates";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -270,12 +272,13 @@ test("ekranlar (K-C): ladmin'de asıl yönetici işleri salt okunur, yerinde tek
   assert.match(page, /<SubeEklemeIcerik \/>/);
   assert.doesNotMatch(page, /SubeEkleme\b(?!Icerik)|createBranch|sendBranchInstall/, "eylemler ladmin'de çizilmez");
   const icerik = read("src/app/panel/sube-ekleme/icerik.tsx");
-  assert.match(icerik, /const me = await requireAdmin\(\);\s*if \(isAnaAdmin\(me\)\) redirect\(panelden\(YONETIM_YOLU\)\);\s*return <Notice tone="neutral" title=\{KONSOLDA_YAPILIR\} \/>;/);
+  assert.match(icerik, /const me = await requireAdmin\(\);\s*if \(isAnaAdmin\(me\)\) redirect\(panelden\(YONETIM_YOLU\)\);\s*return <Notice tone="neutral" title=\{konsolNotuMetin\(await istekDili\(\)\)\.yapilir\} \/>;/);
+  assert.equal(konsolNotuMetin.tr.yapilir, KONSOLDA_YAPILIR);
   // Ortak not: tek cümle, bağlantı yalnız verilirse (sunucu yalnız asıl yöneticiye verir)
   const not = read("src/components/panel/konsol-notu.tsx");
-  assert.match(not, /\{KONSOLDA_YAPILIR\}/);
+  assert.match(not, /\{m\.yapilir\}/);
   assert.match(not, /\{href \? \(/);
-  assert.doesNotMatch(not, /^"use client";|onClick=/m, "sunucu ve istemci bileşenleri birlikte kullanır");
+  assert.doesNotMatch(not, /onClick=/, "sunucu ve istemci bileşenleri birlikte kullanır (işlev prop'u yok)");
   assert.ok(existsSync(join(ROOT, "src/components/sube-ekleme/sube-ekleme-client.tsx")));
   const client = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
   // Kurulu kasada önce onay (ekranın ve sunucunun sorusu), sonuç penceresi istenen bilgilerle
@@ -289,7 +292,8 @@ test("ekranlar (K-C): ladmin'de asıl yönetici işleri salt okunur, yerinde tek
   assert.match(admin, /email: emails\[b\.id\] \?\? ""/);
   assert.ok(!admin.includes("installs["), "son kurulumdan dolmaz");
   assert.doesNotMatch(admin, /anaAdmin|href="\/panel\/sube-ekleme"|deleteAction|<Select|<Checkbox/);
-  assert.match(admin, /meta=\{<KonsolNotu href=\{konsol\?\.subeler \?\? null\} konu="Şube açmak ve kasa kurmak" \/>\}/);
+  assert.match(admin, /meta=\{<KonsolNotu href=\{konsol\?\.subeler \?\? null\} konu=\{m\.acmakVeKurmak\} \/>\}/);
+  assert.equal(subeListeMetin.tr.liste.acmakVeKurmak, "Şube açmak ve kasa kurmak");
   assert.match(admin, /<KonsolNotu href=\{konsolUrl\} konu=/);
   assert.match(
     read("src/app/panel/subeler/page.tsx"),
