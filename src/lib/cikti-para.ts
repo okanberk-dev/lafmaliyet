@@ -94,6 +94,7 @@ export const CIKTI_PARA_SINIFI = {
   "arac:stok_hareketleri": para("stok hareketleri", "arac", "Mal girişinin tutarı; kapı yalnız yöneticinin görünümünde (müdür ve personelin listesinde tutar yok)"),
   "arac:kasadan_cikanlar": hazir("kasadan çıkanlar", "arac", "Kasa ekranının satırları, şubenin para biriminde; faturası gelmeyenler yalnız Türk lirası şubesinde"),
   "arac:komisyon_kanallari": para("komisyon ve hakediş", "arac", "Komisyon & hakediş Türkiye'nin ekranıdır: faturalar ve hakediş Türk lirası"),
+  "arac:gunluk_ciro_kiyas": hazir("günlük ciro ve kıyas", "arac", "Genel bakış'ın günlük cirosu, şubenin para biriminde; Tümü ana para birimindeki kasalar"),
   "arac:islem_rehberi": parasiz("işlem rehberi", "arac"),
 
   // ---- Sesli asistanın kendi araçları (src/server/asistan-ses/ek-araclar.ts)

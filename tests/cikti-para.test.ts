@@ -176,6 +176,7 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     "arac:bekleyen_isler",
     // 0.169.0: Kasa ekranının satırları şubenin para biriminde
     "arac:kasadan_cikanlar",
+    "arac:gunluk_ciro_kiyas",
     "arac:gelir_gider",
     "arac:kacak_kayip",
     "arac:zayi",

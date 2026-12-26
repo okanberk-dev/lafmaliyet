@@ -26,10 +26,12 @@ import { currentBranches, currentBranchScope, sharedShownFor, staffBranchLock, w
 import { listBranches } from "@/server/branches";
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { cashOutsBetween } from "@/server/data/cash-outs";
+import { tillRows } from "@/server/data/cash-reports";
 import { loadCommissionReports } from "@/server/data/commission";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAsilposDayEnd, loadAsilposZTotals } from "@/server/data/asilpos-day-end";
+import { loadKiyas } from "@/server/data/kiyas";
 import { loadSoldOut } from "@/server/data/menu-status";
 import { posPendingSummaries } from "@/server/data/prices";
 import { loadStockEstimate } from "@/server/data/stock-estimate";
@@ -250,5 +252,14 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
         companyShown,
       };
     });
+  },
+  // Genel bakış'ın günlük cirosunun satırları (page.tsx › tillRows)
+  dailyRevenue: async (branchId) => {
+    await tamYonetici();
+    return withBranchScope(branchId ?? ALL_BRANCHES, () => tillRows());
+  },
+  comparison: async (branchId, now) => {
+    await tamYonetici();
+    return withBranchScope(branchId ?? ALL_BRANCHES, async () => (await loadKiyas(undefined, now))?.data ?? null);
   },
 };

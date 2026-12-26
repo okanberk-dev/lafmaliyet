@@ -5,6 +5,7 @@
  *
  * - `kasadan_cikanlar`: Kasa ekranının gün içinde kasadan çıkanları (harcama ve teslim).
  * - `komisyon_kanallari`: Komisyon & hakediş ekranı (kanal kanal satış, kesilen, oran, hakediş ve vadesi).
+ * - `gunluk_ciro_kiyas`: Genel bakış'ın günlük cirosu gün gün ve kaynağıyla, şubeler yan yana; Kıyas'ın satırları.
  *
  * Kurallar:
  * - Rakam sayfanın AYNI okuyucusundan ve toplayıcısından gelir; burada yeni hesap yok, yalnız alan seçimi ve biçim.
@@ -15,16 +16,21 @@
 
 import { z } from "zod";
 
+import { monthDays } from "@/app/panel/dashboard-daily";
 import { openPayouts, sourceLabel, statusBadge } from "@/app/panel/komisyonlar/texts";
 import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
+import type { TillRow } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
+import { dayRevenue } from "@/lib/cash-revenue";
 import { CASH_OUT_INVOICES_HREF, cashOutsTotal, teslimTotalOf, type CashOutDocType, type CashOutKind } from "@/lib/cash-outs";
 import type { CiktiAdi } from "@/lib/cikti-para";
 import { branchCommissionShare, groupOf, scopeCommissionReport, shownChannels, type ChannelMonth, type CommissionReport, type FlagKey } from "@/lib/commission/report";
 import type { ParaBicimi } from "@/lib/format";
+import type { KiyasRow, KiyasState, KiyasSummary } from "@/lib/kiyas";
 import { checkRange, cleanName, monthLabel, panelUrl, pctNum, r2, r2n, ToolInputError } from "@/lib/mcp/answers/common";
 import { zAy, zGun, zLimit } from "@/lib/mcp/schemas";
 import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
+import { addDays } from "@/lib/reminders";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 
 import { paraKapisi, readBranches, requireAdmin, zSube, type ReadToolDeps } from "./read-tools";
@@ -83,9 +89,16 @@ export interface IsletmeToolDeps extends Pick<ReadToolDeps, "branches"> {
   cashOutInvoices(branchId: string | null): Promise<CashOutInvoiceRead[]>;
   /** Komisyon & hakediş ekranının raporları o şubede; `branchId` null: "Tümü" */
   commission(branchId: string | null): Promise<CommissionRead>;
+  /** Ay bilgisinin kasa satırları (tillRows: kasa raporu, yoksa AsilPOS'un Z'si, yoksa eski kasa); `branchId` null: "Tümü" */
+  dailyRevenue(branchId: string | null): Promise<readonly TillRow[]>;
+  /** Kıyas'ın hesabı (loadKiyas): son kapanmış gün ve dönemler; hiç veri yoksa null */
+  comparison(branchId: string | null, now: Date): Promise<KiyasSummary | null>;
 }
 
 // ---------------------------------------------------------------- Ortak
+
+/** Şubesi artık listede olmayan satır ("Tümü"nün toplamında kalır) */
+const KAPALI_SUBE = "kapalı şube";
 
 interface Kapsam {
   /** Ekrandaki ad: "Marina" ya da "Tümü" */
@@ -96,6 +109,8 @@ interface Kapsam {
   /** Tek şubede kimliği, "Tümü"de null */
   id: string | null;
   para: ParaBicimi;
+  /** Şubenin adı (kapanmış şube de); kütükte yoksa "kapalı şube" */
+  adOf: (id: string | null | undefined) => string;
 }
 
 /** Soran, para kapısı ve okunacak şubeler (read-tools.ts'in kuralları); kapalıysa yanıtın kendisi */
@@ -106,7 +121,7 @@ async function kapsamOf(deps: Pick<IsletmeToolDeps, "branches">, cikti: CiktiAdi
   if (kapali) return { kapali };
   const subeler = readBranches(sube, scope, rows, "toplama");
   const tumu = !sube && scope === ALL_BRANCHES;
-  return { ad: tumu ? "Tümü" : subeler[0].name, tumu, subeler, id: tumu ? null : subeler[0].id, para: tumu ? ANA_PARA_BICIMI : subeParasi(subeler[0]) };
+  return { ad: tumu ? "Tümü" : subeler[0].name, tumu, subeler, id: tumu ? null : subeler[0].id, para: tumu ? ANA_PARA_BICIMI : subeParasi(subeler[0]), adOf: (id) => rows.find((b) => b.id === id)?.name ?? KAPALI_SUBE };
 }
 
 /** Aralık: verilmeyen uç öbürüyle aynı (tek gün), ikisi de yoksa `gun`; en çok 31 gün, gelecek yok */
@@ -129,8 +144,6 @@ const uyarili = (uyarilar: string[]) => (uyarilar.length ? { uyarilar } : {});
 export const kasadanCikanlarInput = z.object({ ...zAralik("bugün (iş günü 05:00'te döner)"), sube: zSube, limit: zLimit(30, 80) }).strict();
 
 const BELGE: Record<CashOutDocType, string> = { fis: "fiş", e_arsiv: "e-Arşiv", fatura: "fatura", yok: "yok" };
-/** Şubesi artık listede olmayan satır ("Tümü"nün toplamında kalır) */
-const KAPALI_SUBE = "kapalı şube";
 
 const cikanOzet = (rows: readonly CashOutRead[]) => ({ adet: rows.length, tutar: cashOutsTotal([...rows]) });
 
@@ -347,15 +360,113 @@ export function komisyonKanallari(deps: IsletmeToolDeps): AssistantTool<typeof k
   };
 }
 
+// ---------------------------------------------------------------- gunluk_ciro_kiyas
+
+export const gunlukCiroKiyasInput = z
+  .object({
+    baslangic: zGun.optional().describe("İlk gün (YYYY-AA-GG). İkisi de verilmezse dünle biten son 7 gün"),
+    bitis: zGun.optional().describe("Son gün (YYYY-AA-GG); verilmezse başlangıçla aynı (tek gün). En çok 31 gün"),
+    sube: zSube,
+  })
+  .strict();
+
+/** Günün rakamının geldiği yer: raporsuz gün rapor girilmiş gibi okunmasın */
+const kaynakOf = (r: TillRow): string => (!(r.zTotal > 0) ? "satış yok" : r.source === "asilpos" ? "AsilPOS Z'si, rapor yok" : r.source === "modpos" ? "eski kasa kaydı, rapor yok" : "kasa raporu");
+const ciroOf = (r: TillRow): number | null => (r.zTotal > 0 ? r2(dayRevenue({ zTotal: r.zTotal, offRevenue: r.offRevenue ?? null, payments: r.payments ?? null }).revenue) : null);
+
+const KIYAS_DURUMU: Record<Exclude<KiyasState, "ok">, string> = {
+  "onceki-satis-yok": "kıyaslanan günde satış yok",
+  "satis-yok": "bu günde satış yok",
+  "veri-yok": "kıyas için veri yok",
+  acilmamis: "şube o gün henüz açılmamıştı",
+  "tarih-yok": "geçen ayda bu tarih yok",
+};
+
+const kiyasSatiri = (r: KiyasRow, tekGun: boolean) => ({
+  kiyas: tekGun ? r.label : `${r.label} ↔ ${r.prevLabel}`,
+  ...(r.prevFrom ? { kiyaslanan: r.prevFrom === r.prevTo ? r.prevFrom : `${r.prevFrom} – ${r.prevTo}` } : {}),
+  ciro: r2n(r.curAll?.revenue),
+  oncekiCiro: r2n(r.prevAll?.revenue),
+  fark: r2n(r.diff),
+  degisimYuzde: pctNum(r.change),
+  ...(r.state === "ok" ? {} : { durum: KIYAS_DURUMU[r.state] }),
+  // Yüzde yalnız iki tarafı da bilinen günlerden: yazılan tutarlardan ayrıldığında dayandığı tutarlar
+  ...(r.state === "ok" && (r.cur!.revenue !== r.curAll?.revenue || r.prev!.revenue !== r.prevAll?.revenue) ? { yuzdeninDayandigi: { ciro: r2(r.cur!.revenue), oncekiCiro: r2(r.prev!.revenue) } } : {}),
+});
+
+export function gunlukCiroKiyas(deps: IsletmeToolDeps): AssistantTool<typeof gunlukCiroKiyasInput> {
+  return {
+    name: "gunluk_ciro_kiyas",
+    title: "Gün gün ciro ve kıyas",
+    label: "Günlük ciro ve kıyas",
+    description:
+      "Gün gün ciro (KDV dahil, ödenmez ve ikram hariç; Genel bakış'ın günlük cirosuyla aynı) ve her günün kaynağı: kasa raporu, raporsuz günde AsilPOS'un Z'si ya da eski kasa kaydı. 'Tümü'de şubeler yan yana. Ayrıca son kapanmış günün önceki gün, geçen hafta aynı gün ve geçen ay aynı tarihle; bu haftanın, bu ayın ve son 7 günün öncekiyle kıyası. En çok 31 gün. Örnek: 'Gün gün ciromu göster', 'Dün geçen haftaya göre nasıldı?', 'Bu hafta geçen haftadan iyi mi?'. Ödeme türleri ve kasa farkı için gun_sonu ya da kasa_raporlari." +
+      TAIL,
+    inputSchema: gunlukCiroKiyasInput,
+    run: async (args, ctx) => {
+      requireAdmin(ctx);
+      const bugun = businessDate(ctx.now);
+      const verildi = args.baslangic !== undefined || args.bitis !== undefined;
+      const { baslangic, bitis } = aralikOf(verildi ? args : { baslangic: addDays(bugun, -7), bitis: addDays(bugun, -1) }, bugun, bugun);
+      const k = await kapsamOf(deps, "arac:gunluk_ciro_kiyas", args.sube, ctx);
+      if ("kapali" in k) return k.kapali;
+      const [hepsi, kiyas] = await Promise.all([deps.dailyRevenue(k.id), deps.comparison(k.id, ctx.now)]);
+      const satirlar = hepsi.filter((r) => r.date >= baslangic && r.date <= bitis);
+      const aylar = [...new Set([baslangic.slice(0, 7), bitis.slice(0, 7)])];
+      // Günün cirosu Genel bakış'ın günlük kartının aynı toplayıcısından ("Tümü"de şubeler tek günde toplanır)
+      const ciro = new Map(aylar.flatMap((m) => monthDays(satirlar, m)).map((d) => [d.date, d.revenue]));
+      const gunler = [...new Set(satirlar.map((r) => r.date))].sort();
+      const toplam = r2([...ciro.values()].reduce((a, v) => a + v, 0));
+      const butunGunler: string[] = [];
+      for (let d = baslangic; d <= bitis; d = addDays(d, 1)) butunGunler.push(d);
+      const satiriOlmayan = k.subeler
+        .map((b) => {
+          const satirli = new Set(satirlar.filter((r) => !k.tumu || r.branchId === b.id).map((r) => r.date));
+          return { sube: b.name, gunler: butunGunler.filter((d) => d !== bugun && !satirli.has(d) && (b.openedOn === null || d >= b.openedOn)) };
+        })
+        .filter((x) => x.gunler.length);
+      const uyarilar: string[] = [];
+      if (!satirlar.length) uyarilar.push("Bu aralıkta kasa satırı yok.");
+      if (bitis === bugun && !k.subeler.every((b) => satirlar.some((r) => r.date === bugun && (!k.tumu || r.branchId === b.id)))) uyarilar.push("Bugün henüz kapanmadı; gün sonu gelmeyen şubenin bugünkü cirosu burada yok.");
+      if (satiriOlmayan.length) uyarilar.push("Satırı olmayan gün sıfır sayılmaz: gün sonu gelmemiş ya da kafe kapalıdır.");
+      return {
+        kapsam: k.ad,
+        aralik: { baslangic, bitis },
+        paraBirimi: k.para.kod,
+        toplam: { ciro: toplam, acikGun: ciro.size, gunlukOrtalama: ciro.size ? r2(toplam / ciro.size) : null },
+        gunler: gunler.map((gun) => {
+          const gunun = satirlar.filter((r) => r.date === gun);
+          return {
+            gun,
+            ciro: ciro.get(gun) ?? null,
+            ...(k.tumu ? { subeler: gunun.map((r) => ({ sube: k.adOf(r.branchId), ciro: ciroOf(r), kaynak: kaynakOf(r) })) } : { kaynak: kaynakOf(gunun[0]) }),
+          };
+        }),
+        satiriOlmayanGunler: satiriOlmayan,
+        kiyas: kiyas && {
+          gun: kiyas.day.date,
+          ciro: kiyas.day.revenue,
+          ...(kiyas.day.missing.length ? { verisiGelmeyen: kiyas.day.missing.map((b) => b.name) } : {}),
+          satirlar: [...kiyas.days.map((r) => kiyasSatiri(r, true)), ...kiyas.periods.map((r) => kiyasSatiri(r, false))],
+        },
+        kaynak: "Ayın cirosunu kuran kasa satırları: kasa raporu; raporu girilmemiş günde AsilPOS'un gün sonu, ondan önce eski kasa kaydı. Kıyas'ta yüzde ve fark yalnız iki günü de bilinen şube ve günlerden.",
+        panelAdresi: panelUrl(ctx.base, `/panel?ay=${bitis.slice(0, 7)}`),
+        ...uyarili(uyarilar),
+      };
+    },
+  };
+}
+
 // ---------------------------------------------------------------- Liste
 
 /** Durum satırları (ekranda "Kasadan çıkanlar hazırlanıyor…"); listedeki sırayla */
 export const ISLETME_TOOL_LABELS: Record<string, string> = {
   kasadan_cikanlar: "Kasadan çıkanlar",
   komisyon_kanallari: "Komisyon ve hakediş",
+  gunluk_ciro_kiyas: "Günlük ciro ve kıyas",
 };
 
 /** İşletme okumaları, sabit sırada (önbellek araç listesinin baytlarına bakar) */
 export function isletmeTools(deps: IsletmeToolDeps): AssistantTool[] {
-  return [kasadanCikanlar(deps), komisyonKanallari(deps)] as unknown as AssistantTool[];
+  return [kasadanCikanlar(deps), komisyonKanallari(deps), gunlukCiroKiyas(deps)] as unknown as AssistantTool[];
 }

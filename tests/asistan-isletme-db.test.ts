@@ -277,11 +277,42 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     for (const kapsam of ["nairobi", "mombasa"]) assert.deepEqual(Object.keys((await sor("komisyon_kanallari", {}, kapsam)).json), ["kapsam", "kapali"], kapsam);
   });
 
+  // ---------------------------------------------------------------- gunluk_ciro_kiyas
+
+  test("gunluk_ciro_kiyas: Genel bakış'ın günlük cirosu, Bugün'ün şube satırları ve Kıyas'ın hesabı; şube, Tümü ve yabancı şube", async () => {
+    const { tillRows } = await import("../src/server/data/cash-reports");
+    const { loadKiyas } = await import("../src/server/data/kiyas");
+    const { loadBranchDay } = await import("../src/server/data/branch-day");
+    const { monthDays } = await import("../src/app/panel/dashboard-daily");
+    for (const kapsam of ["tuzla", "marina", "nairobi", ALL_BRANCHES]) {
+      await girisYap(o, o.users.admin, kapsam);
+      const satirlar = await kapsamda(kapsam, () => tillRows());
+      const kiyas = await kapsamda(kapsam, () => loadKiyas(undefined, SIMDI));
+      for (const [baslangic, bitis] of [["2026-11-01", BUGUN], [addDays(BUGUN, -30), BUGUN], ["2026-11-24", "2026-11-24"]]) {
+        const { json } = await sor("gunluk_ciro_kiyas", { baslangic, bitis }, kapsam);
+        const ne = `${kapsam} ${baslangic}`;
+        const beklenen = ["2026-10", "2026-11"].flatMap((m) => monthDays(satirlar, m)).filter((d) => d.date >= baslangic && d.date <= bitis);
+        assert.ok(beklenen.length > 0, ne);
+        assert.deepEqual(json.gunler.filter((g: Json) => g.ciro !== null).map((g: Json) => [g.gun, g.ciro]), beklenen.map((d) => [d.date, d.revenue]), ne);
+        assert.equal(json.kiyas.ciro, kiyas!.data.day.revenue, ne);
+        assert.deepEqual(json.kiyas.satirlar.map((x: Json) => x.fark), [...kiyas!.data.days, ...kiyas!.data.periods].map((r) => r.diff), ne);
+        assert.equal(json.paraBirimi, kapsam === "nairobi" ? "KES" : "TRY", ne);
+      }
+    }
+    await girisYap(o, o.users.admin, ALL_BRANCHES);
+    const gun = (await kapsamda(ALL_BRANCHES, () => loadBranchDay(SIMDI)))!;
+    const tumu = await sor("gunluk_ciro_kiyas", { baslangic: "2026-11-24" }, ALL_BRANCHES);
+    for (const r of gun.rows.filter((x) => x.revenue !== null)) assert.equal(tumu.json.gunler[0].subeler.find((x: Json) => x.sube === r.name)?.ciro, r.revenue, r.name);
+    assert.doesNotMatch(tumu.raw, KENYA_IZ);
+    assert.doesNotMatch(tumu.raw, /Nairobi|Mombasa|KES/);
+  });
+
   // ---------------------------------------------------------------- Hepsi
 
   const SORULAR: [string, unknown][] = [
     ["kasadan_cikanlar", AY],
     ["komisyon_kanallari", { ay: "2026-11" }],
+    ["gunluk_ciro_kiyas", AY],
     ["zayi_ikram", { ay: "2026-11" }],
     ["zayi_ikram", { gun: "2026-11-24" }],
   ];
