@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
 import { Yukleniyor } from "@/components/dil/yukleniyor";
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { PageHeader } from "@/components/panel/page-header";
 import { Skeleton } from "@/components/ui/misc";
 import { PACKAGING_CATEGORY, RECIPE_PARAMS } from "@/lib/constants";
@@ -100,12 +100,7 @@ async function RecipeBookContent() {
   const kapali = await tipKapisi("/panel/receteler", { admin: isAdmin });
   if (kapali) {
     const baslik = kapaliBaslik(kisi);
-    return (
-      <>
-        {baslik ? <PageHeader title={baslik} path="/panel/receteler" role={user.role} /> : <RecipeBookHeader role={user.role} />}
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/receteler" baslik={baslik ? <PageHeader title={baslik} path="/panel/receteler" role={user.role} /> : <RecipeBookHeader role={user.role} />} kart={kapali} />;
   }
   const [model, mine, pendingKinds, pendingMap, pendingNew] = await Promise.all([
     loadModel(),

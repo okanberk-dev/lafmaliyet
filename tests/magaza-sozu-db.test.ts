@@ -17,8 +17,11 @@ import { closedTitle } from "../src/lib/closed-days";
 import type { Dil } from "../src/lib/dil";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
+import { EKRAN_PARA_SINIFI, ekranParadaAcik } from "../src/lib/ekran-para";
+import { ekranParaMetin } from "../src/lib/ekran-para-metin";
 import { istekNotuMetin } from "../src/lib/istek-notu-metin";
 import { istekTuruMetin } from "../src/lib/personel-istek-metin";
+import { ekranTipteAcik, type SubeTipi, tipKapaliMetni, tipliEkran } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 
 import { kafeSozleri } from "./helpers/kafe-sozu";
@@ -26,6 +29,7 @@ import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
 import { balonlariAc, ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
 const URL_ = process.env.MAGAZA_SOZU_TEST_DATABASE_URL;
+const MAGAZA_TIPI: SubeTipi = { businessType: "perakende", sector: null, country: KENYA.country };
 const TURKCE = new Set<string>(TURKCE_ASCII);
 const duz = (html: string) => metin(html).replace(/\s+/g, " ").trim();
 
@@ -134,7 +138,7 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
       await yonetici(dil, KENYA.id);
       for (const yol of SAYFALAR) {
         const html = await sayfa(yol);
-        assert.ok(metin(html).length > 40, `${yol} ${dil}: sayfa boş çizildi`);
+        assert.match(html, /<h1/, `${yol} ${dil}: sayfa çizilmedi`);
         // Tohumun uydurma ürünü ("Nairobi Espresso") elle yazılan satırın adıdır, panelin sözü değil
         for (const soz of kafeSozleri(html.replaceAll("Nairobi Espresso", "Nairobi Ürünü"))) bulunan.push(`${yol} ${dil}: ${soz}`);
       }
@@ -160,5 +164,46 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
     await yonetici("tr", ALL_BRANCHES);
     const karma = duz(await sayfa("/panel/onaylar"));
     assert.match(karma, /Personelin önerileri ve istekleri\. Ret notunuz/);
+  });
+
+  /** Mağazada kapalı her ekran (tip ya da para birimi); `[id]` ve `[cari]` uydurma */
+  const KAPALI = Object.keys(EKRAN_PARA_SINIFI).filter((yol) => !ekranTipteAcik(yol, MAGAZA_TIPI) || !ekranParadaAcik(yol, KENYA.currency, MAGAZA_TIPI));
+
+  test("kapalı ekranın başlığı kartıyla aynı dilde ve adda; açıklaması ve düğmesi yok", async () => {
+    const { ekranAdi } = await import("../src/server/ekran-tipi");
+    assert.ok(KAPALI.length > 25, KAPALI.join(", "));
+    const kusur: string[] = [];
+    for (const dil of ["en", "tr"] as const) {
+      await yonetici(dil, KENYA.id);
+      for (const yol of KAPALI) {
+        istemciKancalari(yol);
+        const mod = (await import(`../src/app${yol}/page`)) as { default: unknown };
+        const html = await ciz(createElement(mod.default as never, { searchParams: Promise.resolve({}), params: Promise.resolve({ id: "1", cari: "uydurma" }) } as never));
+        const basliklar = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => duz(m[1]));
+        const bas = duz(/<header[\s\S]*?<\/header>/.exec(html)?.[0] ?? "");
+        const sayfa_ = duz(html);
+        const tipte = !ekranTipteAcik(yol, MAGAZA_TIPI);
+        // Tipte kapalı kart kişinin, seçmemişse şubenin dilinde ve ekranın adıyla; para biriminde kapalı kart kişinin dilinde
+        const kart = tipte ? tipKapaliMetni(tipliEkran(yol)!, "en").baslik : ekranParaMetin(dil).baslik;
+        const beklenen = tipte ? tipliEkran(yol)!.en : ekranAdi(yol, dil);
+        if (!sayfa_.includes(kart)) kusur.push(`${yol} ${dil}: kart yok (${kart})`);
+        if (basliklar.length !== 1 || basliklar[0] !== beklenen) kusur.push(`${yol} ${dil}: başlık "${basliklar.join('" + "')}", kart "${kart}"`);
+        if (bas !== beklenen) kusur.push(`${yol} ${dil}: başlıkta fazlası var: ${bas}`);
+        if (dil === "en" && turkceKalanlar((basliklar[0] ?? "").replace("Paraşüt", ""), TURKCE).length) kusur.push(`${yol}: İngilizce başlıkta Türkçe: ${basliklar[0]}`);
+      }
+    }
+    assert.deepEqual(kusur, []);
+  });
+
+  test("yurt dışı kafesinde kapalı ekranın başlığı değişmedi", async () => {
+    await o.db.update(s.branches).set({ businessType: "kafe" }).where(eq(s.branches.id, KENYA.id));
+    try {
+      await yonetici("tr", KENYA.id);
+      const urunler = duz(await sayfa("/panel/urunler"));
+      assert.match(urunler, /^\S.*Ürünler & kârlılık \S/, "başlık açıklamasıyla");
+      assert.ok(urunler.includes(ekranParaMetin.tr.baslik));
+    } finally {
+      await o.db.update(s.branches).set({ businessType: "perakende" }).where(eq(s.branches.id, KENYA.id));
+    }
   });
 });

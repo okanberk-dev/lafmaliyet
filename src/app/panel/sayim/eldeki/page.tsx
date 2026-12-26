@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { LineAiSlot, ScanAllLinesButton } from "@/components/panel/line-ai";
 import { PageHeader } from "@/components/panel/page-header";
@@ -154,12 +154,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi("/panel/sayim/eldeki", { admin: user.role === "admin" });
   if (kapali) {
-    return (
-      <>
-        <PageHeader dil={dil} path="/panel/sayim/eldeki" role={user.role} title={m.sayfa.eldekiStok} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/sayim/eldeki" baslik={<PageHeader dil={dil} path="/panel/sayim/eldeki" role={user.role} title={m.sayfa.eldekiStok} />} kart={kapali} />;
   }
   const raw = (await searchParams).malzeme;
   const focus = Number(Array.isArray(raw) ? raw[0] : raw);

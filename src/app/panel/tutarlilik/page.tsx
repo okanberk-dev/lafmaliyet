@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
@@ -105,12 +105,7 @@ async function ConsistencyContent({ searchParams, dil }: { searchParams: PagePro
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/tutarlilik", { admin: true });
   if (kapali) {
-    return (
-      <>
-        <PageHeader path="/panel/tutarlilik" title={soz.baslik} description={soz.aciklama} more={soz.dahaFazla} dil={dil} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/tutarlilik" baslik={<PageHeader path="/panel/tutarlilik" title={soz.baslik} description={soz.aciklama} more={soz.dahaFazla} dil={dil} />} kart={kapali} />;
   }
   const sp = await searchParams;
   // Tutarlılık alanının kipi (şube ayrımı parça 5; docs/SUBE.md › Şube ayrımı): şube kipinde şubenin satışı, Z'si, reçete

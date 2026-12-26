@@ -6,6 +6,8 @@ import { createRequire } from "node:module";
 import { cloneElement, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 
+import type { TerimAdi } from "../../src/lib/terimler";
+
 const require = createRequire(import.meta.url);
 
 const stub = (id: string, exports: unknown): void => {
@@ -19,8 +21,9 @@ const stub = (id: string, exports: unknown): void => {
  */
 export function balonlariAc(): void {
   stub("../../src/components/ui/info-tip", { InfoTip: ({ text }: { text: ReactNode }) => createElement("span", null, " ", text, " ") });
-  const { terimMetni } = require("../../src/lib/terimler") as { terimMetni: (ad: string, dil: "tr" | "en") => string };
-  stub("../../src/components/ui/terim", { Terim: ({ ad, children }: { ad: string; children?: ReactNode }) => createElement("span", null, children, " ", terimMetni(ad, "tr"), " ", terimMetni(ad, "en"), " ") });
+  const { terimMetni } = require("../../src/lib/terimler") as typeof import("../../src/lib/terimler");
+  const sozu = (ad: TerimAdi) => [terimMetni(ad, "tr"), terimMetni(ad, "en")].map((t) => (t ? `${t.ad}: ${t.aciklama}` : "")).join(" ");
+  stub("../../src/components/ui/terim", { Terim: ({ ad, children }: { ad: TerimAdi; children?: ReactNode }) => createElement("span", null, children, " ", sozu(ad), " ") });
 }
 
 /**

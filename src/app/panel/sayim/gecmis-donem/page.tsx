@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -83,12 +83,7 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
   // yönetici-kapsamı: sube görünüm düzeyi
   const kapali = await tipKapisi("/panel/sayim/gecmis-donem", { admin: user.role === "admin" });
   if (kapali) {
-    return (
-      <>
-        <PageHeader dil={dil} path="/panel/sayim/gecmis-donem" role={user.role} title={m.sayfa.gecmisDonem} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/sayim/gecmis-donem" baslik={<PageHeader dil={dil} path="/panel/sayim/gecmis-donem" role={user.role} title={m.sayfa.gecmisDonem} />} kart={kapali} />;
   }
   const raw = (await searchParams).kapanis;
   const requested = (Array.isArray(raw) ? raw[0] : raw) ?? null;

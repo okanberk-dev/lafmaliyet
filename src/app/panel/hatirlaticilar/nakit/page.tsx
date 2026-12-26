@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -61,12 +61,7 @@ async function CashPlanContent() {
   // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
   const kapali = await tipKapisi("/panel/hatirlaticilar/nakit", { admin: true });
   if (kapali) {
-    return (
-      <>
-        <PageHeader path="/panel/hatirlaticilar/nakit" title={m.nakitPlani} description={m.onumuzdeki6HaftaGelecek} dil={dil} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/hatirlaticilar/nakit" baslik={<PageHeader path="/panel/hatirlaticilar/nakit" title={m.nakitPlani} description={m.onumuzdeki6HaftaGelecek} dil={dil} />} kart={kapali} />;
   }
   // şube-ayrımı: alan.nakit
   const area = await areaScope("nakit");

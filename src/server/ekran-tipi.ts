@@ -3,6 +3,7 @@ import "server-only";
 import { navAdi, screenFeatureOn } from "@/components/panel/nav";
 import { branchFeatures, type IsYeri, kapsaminIsYeri, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { type BranchRow, type BranchScope, tillBranches } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { type DilliMetin, hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaKaydi, paraKapaliHatasiMetni } from "@/lib/ekran-para";
 import { kararHata } from "@/lib/karar-hata-metin";
@@ -79,6 +80,20 @@ async function tipOf(branchId?: string | null): Promise<SubeTipi | null> {
  */
 export async function paraKapaliHatasi(href: string, branchId?: string | null): Promise<string | null> {
   return ekranParadaAcik(href, await paraBirimiOf(branchId), await tipOf(branchId)) ? null : paraKapaliHatasiMetni(href);
+}
+
+/**
+ * Ekranın adı `dil`de: şube tipine bağlı ekranın kendi adı (kapalı ekranın kartındaki; alt sayfası da onu taşır), öbüründe
+ * menüdeki ad. İngilizce menüde adı olmayan alt sayfa (ürün kartı, cari hesap) üst ekranının adını alır
+ */
+export function ekranAdi(href: string, dil: Dil): string {
+  const e = tipliEkran(href);
+  if (e) return dil === "en" ? e.en : e.ad;
+  const ad = ekranParaKaydi(href)?.ad;
+  const ust = href.slice(0, href.lastIndexOf("/"));
+  if (!ad) return ust.startsWith("/panel/") ? ekranAdi(ust, dil) : "";
+  if (dil === "tr" || navAdi(ad, "en") !== ad || !ust.startsWith("/panel/")) return navAdi(ad, dil);
+  return ekranAdi(ust, dil);
 }
 
 /** Eylemin para reddi iki dilde; ekranın İngilizce adı menüdeki ad (tipli ekranın kendi İngilizcesi aynıdır) */
