@@ -41,6 +41,11 @@ Listede "Sürekli ses" ve "Sessiz" rozetle görünür.
 
 **Yönetici** yeni bir hatırlatıcıyı başka bir kullanıcıya kurabilir ("Kime": Kendime · Ayşe · Mehmet …).
 
+**Müdür** de kendi ekibine kurar (26 Aralık 2026). "Kime"de yalnız kendi şubesinin etkin müdür ve personeli vardır, yalnız
+adlarıyla. Öteki şubenin kişisi, şubesiz personel, etkin olmayan hesap ve yönetici listede yoktur; sunucu da reddeder ve hangi
+sebeple reddettiğini söylemez: "Hatırlatıcıyı yalnız kendinize ya da kendi şubenizin etkin çalışanlarına kurabilirsiniz".
+Müdür ölçüsü Onaylar'ınkiyle aynıdır (rolü müdür, hesabının şubesi). Aşağıdaki kurallar müdürde de geçerlidir.
+
 - Kayıt **o kişinindir**: yalnız o görür, erteler, tamamlar ve siler. Kuran sonradan göremez ve değiştiremez.
 - Hatırlatıcıda "… kurdu" rozeti çıkar.
 - Atama yalnız **eklemede** olur; sahibi sonradan devredilmez.
@@ -52,7 +57,7 @@ Listede "Sürekli ses" ve "Sessiz" rozetle görünür.
 ## Açılır pencere ve köşe kartı (16 Kasım 2026)
 
 Sahibin isteği: hatırlatma saatinde kasa bilgisayarında çalsın, kişinin önüne hemen çıksın ve "Yaptım" denene kadar
-köşede rahatsız edici biçimde dursun. Kimin hatırlatmasıysa (yönetici "Kime" ile kurduysa o kişinin) panelinin açık
+köşede rahatsız edici biçimde dursun. Kimin hatırlatmasıysa (yönetici ya da müdür "Kime" ile kurduysa o kişinin) panelinin açık
 olduğu **her cihazda** olur; cihazın **Saatli hatırlatmalar bu cihazda** anahtarı kapalıysa o cihazda hiçbiri olmaz.
 
 **Açılır pencere.** Saat gelince ekranın ortasında (telefonda alttan açılan sayfa) pencere: başlık, not, "… kurdu",

@@ -1635,7 +1635,7 @@ seçimle okur ("Tümü"de değişen bir şey yok). Kural: şubesi bilinen kayıt
 | **Bugün** › Onaylar: personel istekleri | Bütün şubelerinki sayılıyordu (Onaylar'ın kartları zaten şubenindi) → şubenin (`pendingByKindInScope`) |
 | **Onaylar** › Son kararlar | Bütün şubeler → şubenin istekleri (`requestsInScope`) |
 | **Onaylar** › geç rapor kartının "Kasayı sayan"ı | Bütün kullanıcılar → kartın kasasını sayabilecekler (`cashCounters(şube)`, kasa formu gibi) |
-| **Hatırlatıcılarım** › Kime | Bütün kullanıcılar → şubenin ve şubesiz hesaplar (`assignablePeople(ben, kapsam)`) |
+| **Hatırlatıcılarım** › Kime | Bütün kullanıcılar → şubenin ve şubesiz hesaplar (`assignablePeople(ben, kapsam)`); müdürde yalnız kendi şubesinin çalışanları (`mudurEkibi`) |
 | **Teslim defteri**'nin ay seçicisi | Bütün şubelerin ilk teslimi → şubenin (`handoverFirstDate`) |
 | **Kontrol listeleri** › Listeleri düzenle | Bütün listeler → şubenin ve bütün şubelerin listeleri (`scoped: true`) |
 | **Genel bakış** ve **Gelir-gider**'in ay bilgisi: "onay bekliyor" günleri | Bütün şubelerin bekleyen geç raporu → şubenin; "Tümü"de her şube kendi bekleyen günleriyle (`pendingLateDays`) |

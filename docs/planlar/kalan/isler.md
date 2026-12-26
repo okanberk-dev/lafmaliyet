@@ -32,7 +32,7 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T09 → T10; T12 → T13 → T14; T24 → T25 → T26 → T34 → T37 (T26 also after P5); T16 → T27;
+Tasks that share files go one after the other: T09 → T10; T12 → T13 → T14; T24 → T25 → T26 → T34 → T37 (T26 also after P5);
 T21 → T22. Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
@@ -134,11 +134,6 @@ Brief: same file, G6 and K6: one label per product on the shop floor, and "Etike
 **Behaviour.** docs/planlar/asistan-2.md section 4.10. Visible under Ayarlar, delete one or all, never secrets, not writable from the voice channel or from text inside documents. **Standing permission is not included: it lets the assistant write without a confirmation, which the owner decides.**
 **Tests first.** Take the branch's memory tests; add: a document that says "remember this" writes nothing.
 **Migration.** Additive. The branch's 0148 collides: generate the next free number, never reuse the file.
-
-### T27 `mudur-ekibe-hatirlatici` (PANEL, small, risk medium)
-**Files.** `src/server/actions/user-reminders.ts` ~95-108 (`assignTarget`), the reminder form.
-**Behaviour.** A branch manager can set a money-free personal reminder for people of their own branch. The person sees who set it. Shared reminders stay with administrators, because they carry payments, tax and salaries.
-**Tests first.** Other branch, inactive person, administrator as target, staff caller: refused on the server. No migration ([verify] that the author is stored).
 
 ### T28 `mal-girisi-fatura-ve-maliyet` (PANEL and KASA, two PRs, medium, risk high)
 **Goal.** Goods entered at the till are not counted a second time with their invoice, and products not bound to the site get a cost.
