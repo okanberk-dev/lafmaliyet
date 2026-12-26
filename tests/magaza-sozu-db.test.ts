@@ -123,10 +123,10 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
   ] as const;
 
   let liste = 0;
-  async function sayfa(yol: string): Promise<string> {
+  async function sayfa(yol: string, adres: Record<string, string> = {}): Promise<string> {
     istemciKancalari(yol);
     const mod = (await import(`../src/app${yol}/page`)) as { default: unknown };
-    return ciz(createElement(mod.default as never, { searchParams: Promise.resolve({}), params: Promise.resolve({ id: String(liste) }) } as never));
+    return ciz(createElement(mod.default as never, { searchParams: Promise.resolve(adres), params: Promise.resolve({ id: String(liste) }) } as never));
   }
 
   test("mağaza seçiliyken açık sayfaların hiçbirinde kafeye özgü söz yok, İngilizcede ve Türkçede", async () => {
@@ -167,13 +167,13 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
     for (const u of urunler.slice(0, 4)) kasa.bilinen.add(u.id);
     const [{ id: depo }] = await o.db.insert(s.magazaDepolari).values({ branchId: n, ad: "Back room" }).returning({ id: s.magazaDepolari.id });
     const ac = async (ek: Record<string, unknown>) => (await b.belgeAc(mudur, n, ek as unknown as Parameters<typeof b.belgeAc>[2], o.db)).id;
-    const okut = async (id: number, kodlar: readonly (readonly [string, number])[], kuyrukta = 0) => {
+    const okut = async (id: number, kodlar: readonly (readonly [string, number])[], kuyrukta = 0, raf: string | null = null) => {
       const zaman = new Date().toISOString();
-      await b.okutmalariYaz(mudur, id, { cihaz: "telefon-ornek-01", cihazAdi: "TC21", gonderim: zaman, olaylar: kodlar.map(([barkod, adet]) => ({ id: randomUUID(), barkod, urunId: null, adet, zaman })) }, o.db, { kuyrukta });
+      await b.okutmalariYaz(mudur, id, { cihaz: "telefon-ornek-01", cihazAdi: "TC21", gonderim: zaman, olaylar: kodlar.map(([barkod, adet]) => ({ id: randomUUID(), barkod, urunId: null, adet, zaman, bolum: raf })) }, o.db, { kuyrukta });
     };
     // İlk sayım uygulandı, ikincisi iptal edildi; mal kabul geldi, stok çıkışı ve transfer tamamlanmayı bekliyor
     const ilk = await ac({ tur: "sayim", kapsam: "tam" });
-    await okut(ilk, [["ORN-0", 12], ["ORN-1", 2], ["ORN-2", 2], ["ORN-3", 4]]);
+    await okut(ilk, [["ORN-0", 12], ["ORN-1", 2], ["ORN-2", 2], ["ORN-3", 4]], 0, "Shelf 3");
     const { surum } = await b.sayimiBitir(mudur, ilk, o.db);
     await kasa.sonuc(ilk);
     await b.sayimiOnayla(mudur, ilk, { sayilmayanlar: "degistirme", surum, bakilan: [] }, o.db);
@@ -197,6 +197,19 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
     }
     const sayim = await ac({ tur: "sayim", kapsam: "tam" });
     await okut(sayim, [["ORN-0", 3], ["ORN-1", 9], ["ORN-4", 2], ["XX-2", 1]], 3);
+    /** Mağazanın ekranı `dil`'de: yönetici dilini seçmiş (seçmemişse mağazanın ekranı şubenin dilindedir) */
+    const dilSecmis = async (dil: Dil) => {
+      await o.db.update(s.users).set({ locale: dil }).where(eq(s.users.id, o.users.admin));
+      await girisYap(o, o.users.admin, n);
+    };
+    // Okutma ekranı: Raf notu kutusunun altında ipucu
+    for (const dil of ["en", "tr"] as const) {
+      await dilSecmis(dil);
+      liste = sayim;
+      const html = await sayfa("/panel/magaza/sayim/[id]");
+      assert.match(duz(html), dil === "en" ? /Shown as the product's location once the count is approved/ : /Sayım onaylanıp kasada uygulanınca ürünün yeri olarak görünür/);
+      bak("sayım ekranı", dil, html);
+    }
     await b.sayimiBitir(mudur, sayim, o.db);
     await kasa.sonuc(sayim);
 
@@ -261,6 +274,51 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
       const eposta = renderDigest([], "2026-11-25", null, null, null, { azKalan: extras.azKalan }, undefined, undefined, undefined, dil);
       assert.match(eposta.subject, dil === "en" ? /Nairobi: \d items are running low/ : /Nairobi: \d ürün az kaldı/);
       bak("sabah e-postası", dil, `${eposta.subject} · ${eposta.html} · ${eposta.text}`);
+    }
+
+    // Ürün bul'un kartı ve arama sonucu (okutunca açılır, sayfanın ilk çiziminde yok): son bilinen yer, sonra yalnız deneme özeti varken
+    const { Kart, SonucListesi } = await import("../src/components/magaza/urun-bul-ekrani");
+    const { urunAdlaBul, urunKarti } = await import("../src/server/perakende/urun-bul");
+    const parca = (bilesen: unknown, dil: Dil, props: object) =>
+      ciz(createElement(bilesen as never, { b: { dil, yerel: dil === "en" ? "en-GB" : "tr-TR", currency: KENYA.currency, saatDilimi: "Africa/Nairobi" }, onAc: () => {}, onCesit: () => {}, katalogYonet: true, kdvKodlu: true, ...props } as never));
+    await o.db.update(s.perakendeUrunler).set({ grupKodu: "ORN" }).where(eq(s.perakendeUrunler.branchId, n));
+    const kartlariBak = async (deneme: boolean) => {
+      const kart = (await urunKarti(mudur, n, urunler[0].id, o.db))!;
+      const sonuc = await urunAdlaBul(mudur, n, "Sample", o.db);
+      assert.ok(kart.raflar?.length && kart.cesitler.some((c) => c.raflar?.length) && sonuc.urunler.length > 1);
+      for (const dil of ["en", "tr"] as const) {
+        const html = await parca(Kart, dil, { kart });
+        const yazi = duz(html);
+        assert.match(yazi, dil === "en" ? /Last known location ?Shelf 3 ?last noted: / : /Son bilinen yeri ?Shelf 3 ?son bilgi: /);
+        assert.equal(yazi.includes(dil === "en" ? "Training stock" : "Deneme stoğu"), deneme, yazi);
+        assert.match(html, /data-dagilim/, "yerlere dağılım");
+        bak(`ürün kartı${deneme ? " (deneme)" : ""}`, dil, html);
+        bak(`ad araması${deneme ? " (deneme)" : ""}`, dil, await parca(SonucListesi, dil, { s: { ...sonuc, fazla: true, q: "Sample" } }));
+        bak("ad araması boş", dil, await parca(SonucListesi, dil, { s: { urunler: [], fazla: false, q: "Sample" } }));
+        // Stoğun öbür hâlleri aynı kartta: kör sayım, özette yok, bildirilmedi, kapalı; arşivdeki ürün
+        for (const stok of [{ durum: "gizli" }, { durum: "ozette_yok", an: new Date().toISOString(), ...(deneme ? { deneme } : {}) }, { durum: "bildirilmedi" }, { durum: "kapali" }])
+          bak(`ürün kartı, stok ${stok.durum}`, dil, await parca(Kart, dil, { kart: { ...kart, urun: { ...kart.urun, aktif: false, arsivlendi: new Date() }, stok, cesitler: kart.cesitler.map((c) => ({ ...c, stok })) } }));
+      }
+    };
+    await kartlariBak(false);
+    // Mağaza denemede: gerçek özet yok, sayı kasanın deneme özetinden; rozet listede, üründe ve kartta
+    await o.db.delete(s.magazaStokOzetleri).where(eq(s.magazaStokOzetleri.branchId, n));
+    kasa.egitim = true;
+    await kasa.ozet();
+    await kartlariBak(true);
+    await o.db.insert(s.magazaDepoBolumleri).values({ branchId: n, depoId: depo, ad: "A1" });
+    for (const dil of ["en", "tr"] as const) {
+      await dilSecmis(dil);
+      for (const [yol, id] of [["/panel/magaza/urunler", 0], ["/panel/magaza/urunler/[id]", urunler[0].id], ["/panel/magaza/stok", 0], ["/panel/magaza/depolar/[id]", depo], ["/panel/magaza/bolumler-arasi", 0], ["/panel/bugun", 0]] as const) {
+        liste = id;
+        const html = await sayfa(yol);
+        if (yol.startsWith("/panel/magaza/urunler")) assert.ok(duz(html).includes(dil === "en" ? "Training stock" : "Deneme stoğu"), `${yol} ${dil}`);
+        bak(`${yol} (deneme)`, dil, html);
+      }
+      // Stok özetinin deneme sekmesi aynı stoğu aynı adla anar
+      const ozet = await sayfa("/panel/magaza/stok", { ozet: "deneme", yer: String(depo) });
+      assert.ok(duz(ozet).includes(dil === "en" ? "Training stock isn't split into sections" : "Deneme stoğu bölümlere ayrılmaz"), duz(ozet));
+      bak("stok özeti (deneme)", dil, ozet);
     }
     assert.deepEqual([...new Set(kusur)], []);
   });
