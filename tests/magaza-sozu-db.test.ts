@@ -109,6 +109,7 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
     "/panel/kasa/teslim",
     "/panel/kontrol/gecmis",
     "/panel/personel/belgeler",
+    "/panel/kullanicilar",
     "/panel/magaza/stok",
     "/panel/magaza/urunler",
     "/panel/magaza/urun-bul",

@@ -9,7 +9,10 @@ import { z } from "zod";
 import { ACCESS_REASONS, accessEmail, dilAlani, linkAccessInfo, markaAlani, type AccessInfo, type AccessKind } from "@/app/panel/kullanicilar/access";
 import { asilHesapRet, yoneticiHesabi } from "@/lib/asil-yonetici";
 import type { Dil } from "@/lib/dil";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { markaliGonderen, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { kullaniciHata } from "@/lib/kullanici-hata-metin";
+import { epostaNedeni } from "@/lib/staff-errors";
 import { needsStepUp, stepUpWhat, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import { openAccessMailHandle } from "@/server/auth/access-handle";
 import { getYonetimUser, requireAdmin, requireAnaAdmin } from "@/server/auth/dal";
@@ -50,20 +53,20 @@ export async function createAccessLink(id: number, confirm?: StepUpConfirm) {
     const me = (await getYonetimUser()) ?? (await requireAdmin("sube"));
     const userId = zId.parse(id);
     // Kendi parolanız Hesabım'da (mevcut parolayla) değişir: kendine alınan bağlantı o parola onayını atlatmasın
-    if (userId === me.id) throw new UserError("Kendi parolanızı Hesabım'dan değiştirin");
+    if (userId === me.id) throw new UserError(dilli(kullaniciHata, (m) => m.kendiParolaniz));
     const [u] = await getDb()
       .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, branchId: s.users.branchId, passwordHash: s.users.passwordHash })
       .from(s.users)
       .where(eq(s.users.id, userId))
       .limit(1);
-    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (!u) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     // Şubelerle sınırlı yönetici yalnız kendi şubelerinin müdür ve personeline bağlantı oluşturur
     hesapKapisi(me, u);
     // Asıl yöneticiye bağlantıyı yalnız kendisi (docs/ROLLER.md › Asıl yönetici): bağlantıyı alan hesabına parola belirler
     const guarded = asilHesapRet(me, u, "hesapBaglantisi");
     if (guarded) throw new UserError(guarded);
     if (yoneticiHesabi(u.role)) await requireAnaAdmin("yoneticiBaglantisi");
-    if (!u.active) throw new UserError("Pasif kullanıcıya bağlantı oluşturulamaz; önce aktif yapın");
+    if (!u.active) throw new UserError(dilli(kullaniciHata, (m) => m.pasifeBaglanti));
     const change: StepUpCase = { kind: "link", targetRole: u.role };
     if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${u.email}`);
     const kind: TokenKind = isPendingInvite(u.passwordHash) ? "invite" : "reset";
@@ -94,32 +97,32 @@ export async function emailAccess(input: z.input<typeof emailSchema>) {
   return attempt(async () => {
     const me = (await getYonetimUser()) ?? (await requireAdmin("sube"));
     const data = emailSchema.parse(input);
-    if (!isEmailConfigured()) throw new UserError("E-posta gönderimi kapalı (RESEND_API_KEY tanımlı değil); bilgileri kopyalayıp iletin");
+    if (!isEmailConfigured()) throw new UserError(dilli(kullaniciHata, (m) => m.epostaKapali));
     const [u] = await getDb()
       .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, branchId: s.users.branchId, passwordHash: s.users.passwordHash })
       .from(s.users)
       .where(eq(s.users.id, data.userId))
       .limit(1);
-    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (!u) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     hesapKapisi(me, u);
     let info: AccessInfo;
     const marka = await hesapMarkasi(u.id);
     if (data.kind === "password") {
       const password = openAccessMailHandle(data.secret, u.id);
-      if (!password) throw new UserError("Parolanın e-postayla gönderilme süresi (15 dakika) doldu; kopyalayıp iletin ya da yeniden belirleyin");
-      if (!(await verifyPassword(password, u.passwordHash))) throw new UserError("Parola artık bu kullanıcının parolası değil; yeniden belirleyin");
+      if (!password) throw new UserError(dilli(kullaniciHata, (m) => m.parolaSuresi));
+      if (!(await verifyPassword(password, u.passwordHash))) throw new UserError(dilli(kullaniciHata, (m) => m.parolaDegisti));
       info = { kind: "password", reason: data.reason, userId: u.id, name: u.name, email: u.email, loginUrl: `${appUrl()}/giris`, password, ...markaAlani(marka), ...dilAlani(await iletiDiliOf(u.id)) };
     } else {
       const found = await loadToken(data.secret);
       if (!found || found.token.userId !== u.id || found.token.kind !== data.kind || tokenStatus(found.token, found.user) !== "ok") {
-        throw new UserError("Bu bağlantı artık geçerli değil; yeni bağlantı oluşturun");
+        throw new UserError(dilli(kullaniciHata, (m) => m.baglantiGecersiz));
       }
       info = { ...linkInfo(u, data.kind, data.secret, found.token.expiresAt, marka, await iletiDiliOf(u.id)), reason: data.reason };
     }
     const mail = accessEmail(info);
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: [u.email], subject: mail.subject, html: mail.html, text: mail.text });
-    if (!res.ok) throw new UserError(res.error);
+    if (!res.ok) throw new UserError(ikiDilde((dil) => epostaNedeni(res.error, dil)));
     const label: Record<AccessKind, string> = { password: "Giriş bilgileri e-postayla gönderildi", invite: "Davet e-postayla gönderildi", reset: "Sıfırlama bağlantısı e-postayla gönderildi" };
     await logActivity(me, label[data.kind], u.email);
     return { to: u.email };

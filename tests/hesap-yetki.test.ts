@@ -113,7 +113,7 @@ test("Kullanıcılar: anahtar yalnız erişimi gönderir; düzenleme penceresi a
   const settings = read("src/server/actions/settings.ts");
   assert.match(settings, /seen: z\.object\(\{ name: z\.string\(\), email: z\.string\(\), role: zSeenRole, active: z\.boolean\(\), branchId: z\.string\(\)\.nullable\(\) \}\),/, "zorunlu");
   assert.match(settings, /const zSeenRole = z\.enum\(\["admin", "manager", "staff", "accountant"\]\);/);
-  assert.match(settings, /const zRole = z\.enum\(ASSIGNABLE_ROLES, \{ message: RETIRED_ROLE_REFUSAL \}\);/);
+  assert.match(settings, /const zRole = z\.enum\(ASSIGNABLE_ROLES, \{ message: "Muhasebeci rolü kaldırıldı: yönetici, müdür ya da personel seçin" \}\);/);
   assert.match(settings, /\(before\.branchId \?\? null\) !== seen\.branchId/, "şube de (main'in personel şubesi)");
   // Reddetme parola sorulmadan önce
   const save = settings.slice(settings.indexOf("export async function saveUser"), settings.indexOf("export async function setUserActive"));

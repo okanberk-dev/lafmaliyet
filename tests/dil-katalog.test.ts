@@ -146,6 +146,7 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "ozetEpostaMetin.belge.bitiyor()",
   "girisMetin.davet.enAz()",
   "hesapMetin.parola.enAzSimdi()",
+  "kullanicilarMetin.form.parolaKisa()",
   "kasaHata.enCokGunSecilebilir()",
   "kasaHata.enCokGunGeriyeIsaretlenebilir()",
   "kasaHata.notEnCokKarakter()",

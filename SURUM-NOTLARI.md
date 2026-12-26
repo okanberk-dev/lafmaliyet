@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.170.0 (26 Aralık 2026)
+
+- Paneli İngilizce gören yönetici Kullanıcılar & roller'i baştan sona İngilizce görür: liste, rozetler, ekleme ve düzenleme pencereleri, "Giriş bilgileri" ve davet bağlantısı, parola onayı, Roller kartı. Kaydederken çıkan uyarılar ve hatalar da onun dilinde.
+- Eklediğiniz ya da davet ettiğiniz kişiye giden mesaj ve e-posta eskisi gibi o kişinin dilinde yazılır; sizin dilinize bakmaz.
+- Mağaza seçiliyken Roller kartı o mağazada açık olan ekranları anlatır, Türkçede de İngilizcede de: sayım, mal kabul, stok onayı ve ürünler yazar; kafenin ekranları ve o ülkede kullanılmayanlar (yurt dışındaki mağazada Paraşüt, Maaşlar, Vergi) anılmaz. "Tümü"nde ve kafede tablo aynı.
+- Kullanıcı eklerken ve düzenlerken rolün açıklaması kişi için seçtiğiniz şubeye göre yazılır: mağaza seçince mağazanın işini, kafe seçince ya da şube seçmeyince eskisi gibi kafelerinkini anlatır.
+- Kimin neyi görebildiği ve yapabildiği değişmez. Paneli Türkçe kullanan kafelerde ekran aynı kalır, işlem geçmişi Türkçe yazılmaya devam eder.
+- Şubeler ve şube ayarları bir sonraki güncellemede.
+
 ## 0.169.0 (26 Aralık 2026)
 
 - Asistan artık şu soruları da yanıtlar, rakamlar ilgili ekrandakiyle aynıdır: gün içinde kasadan ne çıktı, bu ay ne kadar zayi ve ikram verdik, yemek kartları ve platformlar ne kesti, hangi hakediş gecikti, ciro gün gün nasıl gitti.

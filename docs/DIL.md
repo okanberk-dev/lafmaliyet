@@ -260,6 +260,14 @@ sayfada `sayfaIsYeri` (`src/server/ekran-tipi.ts`).
   Türkçe kitap, asistanın ve Claude bağlantısının cevapları eski metniyle kalır.
 - Mağazada kapalı ekranın başlığı kartındaki addır, kartın dilinde; sayfanın kendi açıklaması ve düğmeleri çizilmez (`KapaliEkran`,
   `EkranBasligi`; `src/components/panel/tip-kapisi.tsx`). Ekranın adı `ekranAdi`'nden gelir.
+- Kullanıcılar'ın Roller kartı mağaza seçiliyken o mağazanın açabildiği ekranları anlatır (`src/lib/rol-yetki-metin.ts`). Hangi ekranın
+  açık olduğu menünün kuralından okunur (`screenFeatureOn`: şubenin tipi, ülkesi ve para birimi), ayrı bir liste yoktur: hiçbir ekranı
+  açık olmayan satır düşer, birkaç ekranı anlatan satır (`parca`) yalnız açık olanları anar. Yurt dışındaki mağazanın tablosunda bu yüzden
+  Ödemeler, Vergi, Paraşüt ve İşçilik / ciro yoktur. Sayım ve mal kabul, stok onayı, ürünler satırları mağazanındır. Kafede ve "Tümü"de tablo
+  `ROLE_PERMISSIONS`'ın kendisidir, harfi harfine; "Tümü" bütün şubelerin işini anlatır. Tablo yetki vermez: mağaza satırının hücresi
+  `can`'dan, ortak satırınki `ROLE_PERMISSIONS`'tan gelir (`tests/dil-kullanici-sube.test.ts`).
+- Kullanıcı ekle ve düzenle pencerelerindeki rol açıklaması seçili şubeyi değil, kişinin formda seçilen şubesini izler ve seçim değişince
+  değişir: mağazada mağazanın işini, kafede ve şube seçilmemişken kafelerinkini anlatır.
 - Yeni sayfa `tests/magaza-sozu-db.test.ts`'in listesine eklenir: mağaza seçiliyken iki dilde çizilir, yer tutucu ve açıklama balonları dahil
   kafe sözü aranır.
 
@@ -433,7 +441,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `scripts/dil-raporlar-e2e.ts`: İngilizce yönetici Gelir-gider'in hücresine, senaryoya ve Alınan kutusuna yazar; Gelir-gider, raporlar, Analiz ve
   Tutarlılık'ta (iki kafe, Tümü, Kenya mağazası) Türkçe sözcük ve yatay taşma aranır, tutarlar iki dilde aynıdır. Dolu Kaçak raporunda
   (kafe, mağaza; iki dilde) telefonda sabit ilk sütunun yanında her rakam görünür.
-- `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
+- `tests/dil-kullanici-sube.test.ts`, `tests/dil-kullanici-sube-db.test.ts`: Kullanıcılar'ın Türkçesi ve kullanıcı eylemlerinin iletileri
+  çeviriden önceki sabit çıktıyla aynı; yazılan satır, bağlantı, işlem geçmişi ve kişiye giden e-posta iki dilde aynı.
+- `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil (Kullanıcılar'ın pencereleri de). `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı; kafenin yanında Türkiye mağazasının müdürü ve personeli de.
   `scripts/dil-magaza-e2e.ts`: Kenya mağazasının dil seçmemiş müdürü ve personeli telefonda mağazanın her yolunu, her
   belge durumunu ve sayfadaki her düğmeyi açar; Türkçe sözcük ve kafenin adı aranır. Mağaza seçili yönetici de aynı
@@ -460,7 +470,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Mağaza ekranları: ürünler, stok özeti, sayım, mal kabul, stok çıkışı, depolar ve transfer, Ürün bul, barkod ve telefonla okutma, etiket penceresi, dosyadan aktarma, baskılar, indirilen dosyaların başlıkları | İki dilde (kişinin, seçmemişse şubenin dilinde); retler de |
 | Mağazanın Kaçak raporu | İki dilde |
 | Mağazanın Satışlar'ı | İki dilde; ay bilgisi formu kafeyle ortaktır, kafede Türkçe |
-| Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
+| Kullanıcılar | İki dilde: liste, ekleme ve düzenleme pencereleri, "Giriş bilgileri", parola onayı, Roller kartı, eylemlerin iletileri ve uyarıları. Kişiye giden mesaj ve e-posta o kişinin dilinde, işlem geçmişi Türkçe. Yönetim konsolunun aynı parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla birlikte Türkçe |
+| Şubeler, bir şubenin ayarları, özellik ve ayar adları | Türkçe |
 | Kontrol listeleri (doldurma, geçmiş, düzenleme), Vardiya | İki dilde; liste ve madde adları yazıldığı gibi, PDF'ler şubenin dilinde |
 | Karaoke, Karaoke doluluğu | İki dilde; rezervasyondaki ad ve not yazıldığı gibi |
 | Maaşlar, Personel belgeleri, Personel avansları, İşçilik / ciro | İki dilde; işe giriş belgeleri ve devlete verilen kâğıtlar Türkçe |

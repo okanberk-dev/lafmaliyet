@@ -19,6 +19,7 @@ import { alertRecipients } from "../src/lib/checklist-alerts";
 import { ROLE_ORDER, ROLES, type Role } from "../src/lib/constants";
 import { karaokeAudience } from "../src/lib/karaoke/staff-mail";
 import { blockReasonOf } from "../src/lib/notify-recipients";
+import { rolIpucu } from "../src/lib/rol-yetki-metin";
 import {
   ADMIN_ONLY_PATHS,
   adminLevel,
@@ -455,7 +456,8 @@ test("yetki tablosu (Kullanıcılar & roller) ekran ve yetenek kuralıyla aynı;
   assert.deepEqual([...ROLE_ORDER], ["admin", "manager", "staff"]);
   assert.deepEqual(Object.keys(ROLES).sort(), [...ROLE_ORDER, "accountant"].sort());
   const users = read("src/app/panel/kullanicilar/users-client.tsx");
-  assert.match(users, /\{ value: "manager", label: ROLES\.manager, hint: MANAGER_ROLE_HINT \}/);
+  assert.match(users, /\(\["staff", "manager", "admin"\] as const\)\.map\(\(rol\) => \(\{ value: rol, label: roller\[rol\], hint: rolIpucu\(rol, dil, magaza\) \}\)\)/);
+  assert.equal(rolIpucu("manager"), ROLE_HINTS.manager);
   assert.doesNotMatch(users, /value: "accountant"/, "muhasebeci seçeneği yok");
   // Müdürde şube zorunlu: form ve sunucu
   // Zorunluluk alanın içinde: müdürde hep (şubelerle sınırlı yöneticinin personelinde de)

@@ -4,20 +4,23 @@ import { Check, Copy, Mail, MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { SEND_OFFLINE_TEXT, tryAction } from "@/components/ui/action-error";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { Notice } from "@/components/ui/notice";
 import { emailAccess } from "@/server/actions/invites";
 
 import { accessSheetText, credentialsText, formatExpiry, whatsappUrl, type AccessInfo } from "./access";
 import { CloseGuardFooter } from "./close-guard";
+import { erisimMetin } from "./erisim-metin";
 import { useCopied } from "./password-field";
 
 const TAP = "h-11 pointer-coarse:h-11 w-full";
 
 function Row({
-  label,
+  metin,
   children,
   note,
   copyKey,
@@ -25,7 +28,7 @@ function Row({
   copied,
   onCopy,
 }: {
-  label: string;
+  metin: { ad: string; kopyala: string; kopyalandi: string };
   children: ReactNode;
   note?: ReactNode;
   copyKey: string;
@@ -36,15 +39,15 @@ function Row({
   return (
     <div className="flex items-start gap-2 py-2.5 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1">
-        <dt className="text-xs text-ink-mute">{label}</dt>
+        <dt className="text-xs text-ink-mute">{metin.ad}</dt>
         <dd className="mt-0.5 text-[15px] font-medium wrap-anywhere text-ink select-all">{children}</dd>
         {note ? <dd className="mt-1 text-xs text-ink-mute">{note}</dd> : null}
       </div>
       <button
         type="button"
-        onClick={() => onCopy(copyKey, value, `${label} kopyalandı.`)}
+        onClick={() => onCopy(copyKey, value, metin.kopyalandi)}
         className="-mr-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
-        aria-label={`${label} kopyala`}
+        aria-label={metin.kopyala}
       >
         {copied === copyKey ? <Check size={17} className="text-good" /> : <Copy size={17} />}
       </button>
@@ -60,18 +63,23 @@ function Row({
  * aşağı çekme, Esc, ✕, Tamam) önce sorulur.
  */
 export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessInfo; emailConfigured: boolean; onClose: () => void }) {
+  const m = useMetin(erisimMetin);
+  const kit = useKitMetni();
+  const dil = useDil();
   // Kopyalama sonucu pencerenin içinde yazar: telefonda üstte çıkan bildirim başlığı ve ✕'i örtmesin
-  const { copied, copy } = useCopied({ quiet: true });
+  const { copied, copy } = useCopied({ quiet: true, hata: m.kopyalanamadi });
   const [note, setNote] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   // Parola ya da bağlantı bir yere aktarıldı mı (kopyala, WhatsApp, e-posta)
   const [kept, setKept] = useState(false);
   const [asking, setAsking] = useState(false);
+  // Mesaj kişinin dilinde (`info.dil`), pencere okuyanın
   const message = credentialsText(info);
   const secret = info.kind === "password" ? info.handle : info.token;
-  const { title, description } = accessSheetText(info);
-  const what = info.kind === "password" ? "Parola" : "Bağlantı";
+  const { title, description } = accessSheetText(info, dil);
+  const iletilmedi = info.kind === "password" ? m.iletilmedi.parola : m.iletilmedi.baglanti;
+  const birDaha = info.kind === "password" ? m.birDaha.parola : m.birDaha.baglanti;
 
   const copyRow = async (key: string, value: string, okMessage: string) => {
     const ok = await copy(key, value);
@@ -94,6 +102,7 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
   async function sendMail() {
     if (!secret) return;
     setSending(true);
+    // dil-sabit: bildirim bu sabiti kişinin diline çevirir (action-error.ts eylemMetni)
     const res = await tryAction(() => emailAccess({ userId: info.userId, kind: info.kind, secret, reason: info.reason }), { offline: SEND_OFFLINE_TEXT });
     setSending(false);
     if (!res) return;
@@ -113,42 +122,40 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
       footer={
         asking ? (
           <CloseGuardFooter
-            title={`${what} henüz iletilmedi.`}
-            description={`Kopyalamadınız, paylaşmadınız ya da e-postayla göndermediniz. Pencere kapanınca ${what.toLocaleLowerCase("tr-TR")} bir daha gösterilmez${
-              info.kind === "password" ? "; yeniden parola belirlemeniz gerekir." : "; yeni bağlantı oluşturmanız gerekir."
-            }`}
-            confirmLabel="Yine de kapat"
+            title={iletilmedi.uyari}
+            description={iletilmedi.aciklama}
+            confirmLabel={m.iletilmedi.yineKapat}
             onStay={() => setAsking(false)}
             onLeave={onClose}
           />
         ) : (
           <Button onClick={requestClose} className="max-sm:h-11 max-sm:w-full">
-            Tamam
+            {kit.tamam}
           </Button>
         )
       }
     >
       <div className="space-y-4 pb-2">
         <dl className="divide-y divide-line rounded-card bg-panel px-4 py-3.5">
-          <Row label="Panel adresi" copyKey="url" value={info.loginUrl} copied={copied} onCopy={copyRow}>
+          <Row metin={m.bilgi.adres} copyKey="url" value={info.loginUrl} copied={copied} onCopy={copyRow}>
             {info.loginUrl}
           </Row>
-          <Row label="Giriş e-postası" copyKey="email" value={info.email} copied={copied} onCopy={copyRow}>
+          <Row metin={m.bilgi.eposta} copyKey="email" value={info.email} copied={copied} onCopy={copyRow}>
             {info.email}
           </Row>
           {info.kind === "password" && info.password ? (
-            <Row label="Parola" copyKey="password" value={info.password} copied={copied} onCopy={copyRow}>
+            <Row metin={m.bilgi.parola} copyKey="password" value={info.password} copied={copied} onCopy={copyRow}>
               <span className="font-mono text-base tracking-wide">{info.password}</span>
             </Row>
           ) : null}
           {info.link ? (
             <Row
-              label={info.kind === "invite" ? "Davet bağlantısı" : "Sıfırlama bağlantısı"}
+              metin={info.kind === "invite" ? m.bilgi.davet : m.bilgi.sifirlama}
               copyKey="link"
               value={info.link}
               copied={copied}
               onCopy={copyRow}
-              note={info.expiresAt ? `Tek kullanımlık · son geçerlilik ${formatExpiry(info.expiresAt)}` : "Tek kullanımlık"}
+              note={info.expiresAt ? m.bilgi.tekKullanimlikSon(formatExpiry(info.expiresAt, dil)) : m.bilgi.tekKullanimlik}
             >
               <span className="text-[13px] leading-5 font-normal text-ink-soft">{info.link}</span>
             </Row>
@@ -157,8 +164,8 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
 
         <div className="space-y-2">
           <div className="grid gap-2">
-            <Button className={TAP} onClick={() => copyRow("all", message, "Mesaj kopyalandı; WhatsApp'a ya da SMS'e yapıştırın.")}>
-              {copied === "all" ? <Check size={16} /> : <Copy size={16} />} {copied === "all" ? "Kopyalandı" : "Kopyala"}
+            <Button className={TAP} onClick={() => copyRow("all", message, m.gonder.mesajKopyalandi)}>
+              {copied === "all" ? <Check size={16} /> : <Copy size={16} />} {copied === "all" ? m.kopyalandi : m.kopyala}
             </Button>
             <a
               href={whatsappUrl(message)}
@@ -166,14 +173,14 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
               rel="noopener noreferrer"
               onClick={() => {
                 keep();
-                setNote("WhatsApp açıldı; kişiyi seçip gönderin.");
+                setNote(m.gonder.whatsappAcildi);
               }}
               className={buttonClass("secondary", "md", TAP)}
             >
-              <MessageCircle size={16} /> WhatsApp&apos;ta paylaş
+              <MessageCircle size={16} /> {m.gonder.whatsapp}
             </a>
             <Button variant="secondary" className={TAP} disabled={!emailConfigured || sending || !secret || sentTo !== null} onClick={sendMail}>
-              {sentTo ? <Check size={16} /> : <Mail size={16} />} {sending ? "Gönderiliyor…" : sentTo ? "Gönderildi" : "E-postayla gönder"}
+              {sentTo ? <Check size={16} /> : <Mail size={16} />} {sending ? m.gonder.gonderiliyor : sentTo ? m.gonder.gonderildi : m.gonder.eposta}
             </Button>
           </div>
           {/* Kopyalama / gönderim sonucu burada yazar (ekran okuyucu da duyurur) */}
@@ -183,17 +190,17 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
               <Notice
                 tone="neutral"
                 size="sm"
-                title={`E-posta kapalı · ${info.kind === "password" ? "parolayı" : "bağlantıyı"} kopyalayın ya da WhatsApp'la iletin`}
-                tech="Sunucuda RESEND_API_KEY tanımlı değil."
+                title={info.kind === "password" ? m.gonder.kapaliParola : m.gonder.kapaliBaglanti}
+                tech={m.gonder.kapaliNeden}
               />
             ) : sentTo ? (
-              <Notice tone="good" size="line" title={`${sentTo} adresine gönderildi. Gelmezse istenmeyen klasörüne baksın.`} />
+              <Notice tone="good" size="line" title={m.gonder.adreseGonderildi(sentTo)} />
             ) : null}
           </div>
         </div>
 
         <details className="group rounded-card bg-surface ring-1 ring-line">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center px-4 text-[13px] font-medium text-ink-soft select-none">Gidecek mesajı gör</summary>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center px-4 text-[13px] font-medium text-ink-soft select-none">{m.gonder.mesajiGor}</summary>
           <pre className="px-4 pb-4 font-sans text-[13px] leading-5 whitespace-pre-wrap break-words text-ink-soft">{message}</pre>
         </details>
 
@@ -201,12 +208,8 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
           tone="warn"
           size="sm"
           risk="veri"
-          title={info.kind === "password" ? "Parola bir daha gösterilmez" : "Bağlantı bir daha gösterilmez"}
-          text={
-            info.kind === "password"
-              ? "Unutulursa düzenle › Güvenlik'ten sıfırlama bağlantısı oluşturun."
-              : "Kaybolursa yenisini oluşturun; eskisi o an geçersiz olur."
-          }
+          title={birDaha.baslik}
+          text={birDaha.aciklama}
         />
       </div>
     </Dialog>

@@ -11,9 +11,11 @@
  * 5. Arama paleti İngilizce panelde iki dilin sözcüğüyle de bulur.
  * 6. İstemci geçişi: dil seçmemiş yönetici mağaza sayfasından (İngilizce) Genel bakış'a bağlantıyla geçince `html[lang]` tr'ye
  *    döner ve büyük harf Türkçe kuralla yazılır ("ALIŞ & GİDER"); İngilizce seçmiş kişide en'e döner.
- * 7. Kullanıcılar: yönetici başkasının dilini verir. 8. Yönetim konsolu: girişi ve kabuğu İngilizce.
+ * 7. Kullanıcılar iki dilde: Tümü, kafe ve mağaza, tam ve mağazayla sınırlı yönetici; ekleme adımları, "Giriş bilgileri" ve düzenleme
+ *    1280 ve 360 px'te; davet ve düzenleme iki dilde aynı satırı yazar. Yönetici başkasının dilini verir.
+ * 8. Yönetim konsolu: girişi ve kabuğu İngilizce.
  * 9. İngilizce mağazanın dil seçmemiş müdürü ve personeli: menüdeki her sayfa İngilizce, sayıyı İngilizce yazar; giriş sayfası
- *    cihazın dilinde kalır, bulunamayan adresin sekmesi de İngilizce, "bazı ekranlar henüz Türkçe" notu yalnız müdürde.
+ *    cihazın dilinde kalır, bulunamayan adresin sekmesi de İngilizce, "bazı ekranlar henüz Türkçe" notu yok.
  *    Hesabım'dan Türkçeye geçer, sonraki girişte de Türkçedir; Varsayılan mağazasının diline döndürür. Türkiye mağazasının personeli Türkçe görür.
  *
  *   dropdb --if-exists lm_dil_e2e && createdb lm_dil_e2e
@@ -33,7 +35,7 @@ import postgres from "postgres";
 import { DIL_ONERI_CEREZI, OTURUM_DILI_CEREZI } from "../src/lib/dil/cerez";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
-import { BRANCH_COOKIE } from "../src/lib/branches";
+import { ALL_BRANCHES, BRANCH_COOKIE } from "../src/lib/branches";
 import { NAV_FOOTER, NAV_GROUPS } from "../src/components/panel/nav";
 
 import { durul, girisYap, hazirla, MAGAZA, magazaHazirla, sunucuAc, sunucuKapat, tarayiciAc, type Sayfa } from "./dil-e2e-ortak";
@@ -60,13 +62,14 @@ const yenilenmedi = (s: Sayfa) => s.evaluate<boolean>("window.__dilIsareti === 1
 const sec = (s: Sayfa, d: "tr" | "en", icinde = "") => s.click(`${icinde} [role='radio'][lang='${d}']`.trim());
 
 async function ingilizce(s: Sayfa, ad: string, secici = "main"): Promise<void> {
-  const m = await metin(s, secici);
+  // Bağlantının adresi çeviri değildir (/davet?…&dil=en)
+  const m = (await metin(s, secici)).replace(/https?:\/\/\S+/g, "");
   const kalan = turkceKalanlar(m, TURKCE_ASCII);
   denetle(m.length > 20 && kalan.length === 0, `${ad}: Türkçe sözcük yok${kalan.length ? ` (${kalan.slice(0, 12).join(", ")})` : ""}`);
 }
 
-async function goruntu(s: Sayfa, ad: string): Promise<void> {
-  if (EKRAN) await s.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true });
+async function goruntu(s: Sayfa, ad: string, tamSayfa = true): Promise<void> {
+  if (EKRAN) await s.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: tamSayfa });
 }
 
 async function main() {
@@ -220,10 +223,98 @@ async function main() {
     }
     await y.addCookies([{ name: BRANCH_COOKIE, value: "tuzla", url: BASE, sameSite: "Lax" }]);
 
-    console.log("7. Kullanıcılar: başkasının dili");
+    console.log("7. Kullanıcılar: iki dilde sayfa, davet, düzenleme; başkasının dili");
+    const [sinirli] = await sql<{ id: number }[]>`
+      INSERT INTO users (name, email, role, branch_scoped, password_hash) SELECT 'Scoped E2E', 'e2e-dil-limited@ornek.test', 'admin', true, password_hash FROM users WHERE id = ${k.asil.id}
+      ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, active = true RETURNING id`;
+    await sql`INSERT INTO user_branch_scopes (user_id, branch_id) VALUES (${sinirli.id}, ${MAGAZA}) ON CONFLICT DO NOTHING`;
+    const sb = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+    const l = await sb.newPage();
+    l.on("pageerror", sayfaHatasi);
+    await l.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
+    await girisYap(l, "e2e-dil-limited@ornek.test", parola);
+    /** Pencerenin ya da sayfanın dili ve sığması, 1280 ve 360 px'te (sayfa 320'de de) */
+    const OLCU = {
+      main: "((e) => [e.scrollWidth, e.clientWidth])(document.querySelector('main') ?? document.body)",
+      "dialog[open]": "((e) => [e.scrollWidth, e.clientWidth])(document.querySelector('dialog[open]') ?? document.body)",
+    } as const;
+    const bak = async (p: Sayfa, dil: "tr" | "en", ad: string, secici: keyof typeof OLCU = "main") => {
+      for (const w of secici === "main" ? [1280, 360, 320] : [1280, 360]) {
+        await p.setViewportSize({ width: w, height: w === 1280 ? 900 : 740 });
+        await new Promise((r) => setTimeout(r, 400));
+        const [sw, cw] = await p.evaluate<[number, number]>(OLCU[secici]);
+        const [bw, dw] = await p.evaluate<[number, number]>("[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
+        denetle(sw <= cw && bw <= dw, `${ad} ${w} px: yatay taşma yok (${sw} / ${cw}, ${bw} / ${dw})`);
+        if (dil === "en") await ingilizce(p, `${ad} ${w} px`, secici);
+        if (w !== 320) await goruntu(p, `${ad.replace(/[^a-z0-9]+/gi, "-")}-${w}`, secici === "main");
+      }
+      await p.setViewportSize({ width: 1280, height: 900 });
+    };
+    const kisiAc = async (p: Sayfa, dil: "tr" | "en", ad: string) => {
+      await p.click(`tr button[aria-label='${dil === "en" ? `Edit ${ad}` : `${ad} kullanıcısını düzenle`}']`);
+      await p.waitForSelector("dialog[open] #u-n", { timeout: 10_000 });
+    };
+    const satirlar: Record<string, unknown>[] = [];
+    for (const dil of ["en", "tr"] as const) {
+      await sql`UPDATE users SET locale = ${dil} WHERE id IN (${k.asil.id}, ${sinirli.id})`;
+      for (const [ad, p, baglam, sube] of [["tam tumu", a, y, ALL_BRANCHES], ["tam kafe", a, y, "tuzla"], ["tam magaza", a, y, MAGAZA], ["sinirli magaza", l, sb, MAGAZA]] as const) {
+        await baglam.addCookies([{ name: BRANCH_COOKIE, value: sube, url: BASE, sameSite: "Lax" }]);
+        await p.goto(`${BASE}/panel/kullanicilar`, { waitUntil: "networkidle" });
+        await durul(p);
+        const baslik = await p.evaluate<string>("document.title");
+        denetle((dil === "en" ? /^Users & roles/ : /^Kullanıcılar & roller/).test(baslik), `${dil} ${ad}: sekmenin adı (${baslik})`);
+        await bak(p, dil, `${dil} ${ad}`);
+      }
+      // Sınırlı yönetici mağazasına davet eder; kişi pasif yapılır, yeni adıyla kaydedilir
+      const eposta = `e2e-dil-invite-${dil}@ornek.test`;
+      await sql`DELETE FROM users WHERE email = ${eposta}`;
+      await l.click(`main button:has-text('${dil === "en" ? "Add user" : "Kullanıcı ekle"}')`);
+      await l.waitForSelector("dialog[open] #nu-n", { timeout: 10_000 });
+      // Boş adımda uyarılar okuyanın dilinde
+      await l.click("dialog[open] button[value='next']");
+      await bak(l, dil, `${dil} ekle kisi`, "dialog[open]");
+      await l.fill("#nu-n", "Ivy Invited");
+      await l.fill("#nu-e", eposta);
+      await l.click("dialog[open] button[value='next']");
+      await l.waitForSelector("#nu-branch", { timeout: 10_000 });
+      await bak(l, dil, `${dil} ekle rol`, "dialog[open]");
+      // Mağazası olan sınırlı yöneticide şube zorunlu: seçilmeden sonraki adım açılmaz
+      // Rol açıklaması seçilen şubeyi izler: seçilmeden kafelerin, mağaza seçilince mağazanın işi
+      const personelAciklamasi = () => l.evaluate<string>("document.querySelector(\"input[name='nu-role'][value='staff']\").closest('label').innerText");
+      const subesiz = await personelAciklamasi();
+      await l.selectOption("#nu-branch", MAGAZA);
+      const magazada = await personelAciklamasi();
+      denetle((dil === "en" ? /waste and comps/ : /zayi ve ikram/).test(subesiz) && (dil === "en" ? /goods receipts/ : /mal kabul/).test(magazada), `${dil}: rol açıklaması seçilen şubeyle değişti`);
+      await l.click("dialog[open] button[value='next']");
+      await l.waitForSelector("input[name='nu-mode']", { timeout: 10_000, state: "attached" });
+      await l.click(`dialog[open] label:has-text('${dil === "en" ? "Send an invitation link" : "Davet bağlantısı gönder"}')`);
+      await bak(l, dil, `${dil} ekle parola`, "dialog[open]");
+      await l.click("dialog[open] button[value='finish']");
+      denetle(await l.waitForFunction("/davet\\?t=/.test([...document.querySelectorAll('dialog[open]')].map((e) => e.innerText + [...e.querySelectorAll('input,textarea')].map((x) => x.value).join(' ')).join(' '))", undefined, { timeout: 20_000 }).then(() => true, () => false), `${dil}: davet bağlantısı gösterildi`);
+      await bak(l, dil, `${dil} giris bilgileri`, "dialog[open]");
+      await l.goto(`${BASE}/panel/kullanicilar`, { waitUntil: "networkidle" });
+      await durul(l);
+      await kisiAc(l, dil, "Ivy Invited");
+      await bak(l, dil, `${dil} duzenle`, "dialog[open]");
+      await l.fill("#u-n", "Ivy Renamed");
+      await l.click("dialog[open] button[type='submit']");
+      let satir: Record<string, unknown> | undefined;
+      for (let i = 0; i < 40 && satir?.name !== "Ivy Renamed"; i++) {
+        [satir] = await sql`SELECT name, role, branch_id, active, locale, branch_scoped FROM users WHERE email = ${eposta}`;
+        if (satir?.name !== "Ivy Renamed") await new Promise((r) => setTimeout(r, 250));
+      }
+      satirlar.push(satir ?? {});
+      await l.waitForFunction("/User saved|Kullanıcı kaydedildi/.test(document.body.innerText)", undefined, { timeout: 10_000 }).catch(() => {});
+      denetle((await metin(l, "body")).includes(dil === "en" ? "User saved" : "Kullanıcı kaydedildi"), `${dil}: kaydedildi bildirimi`);
+      await goruntu(l, `${dil}-kaydedildi`, false);
+    }
+    denetle(satirlar[0].name === "Ivy Renamed" && satirlar[0].branch_id === MAGAZA && JSON.stringify(satirlar[0]) === JSON.stringify(satirlar[1]), `davet ve düzenleme iki dilde aynı satır (${JSON.stringify(satirlar)})`);
+    await sb.close();
+    await sql`UPDATE users SET locale = 'en' WHERE id = ${k.asil.id}`;
+    await y.addCookies([{ name: BRANCH_COOKIE, value: "tuzla", url: BASE, sameSite: "Lax" }]);
     await a.goto(`${BASE}/panel/kullanicilar`, { waitUntil: "networkidle" });
     await durul(a);
-    await a.click(`tr button[aria-label='${k.personel.ad} kullanıcısını düzenle']`);
+    await kisiAc(a, "en", k.personel.ad);
     await a.waitForSelector("dialog[open] [role='radio'][lang='tr']", { timeout: 10_000 });
     await sec(a, "tr", "dialog[open]");
     await goruntu(a, "kullanici-dili");
@@ -268,7 +359,7 @@ async function main() {
         const ad = await p.evaluate<string>("document.title");
         denetle(turkceKalanlar(ad, TURKCE_ASCII).length === 0, `${rol} ${yol}: sekmenin adı (${ad})`);
         if (yol === "/panel/kasa/yok") denetle(ad === "Page not found · Asil admin panel", `${rol} ${yol}: ${ad}`);
-        if (yol === "/panel/hesap") denetle(/Some screens are still in Turkish/.test(await metin(p)) === (rol === "manager"), `${rol}: Türkçe kalan ekran notu`);
+        if (yol === "/panel/hesap") denetle(/Some screens are still in Turkish/.test(await metin(p)) === false, `${rol}: Türkçe kalan ekran notu yok`);
       }
       // Kasa raporu'nun kutusu İngilizce yazımı okur, Türkçe yazımı tahmin etmez
       await p.goto(`${BASE}/panel/kasa`, { waitUntil: "networkidle" });

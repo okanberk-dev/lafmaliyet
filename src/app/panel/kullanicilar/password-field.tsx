@@ -4,11 +4,13 @@ import { Check, Copy, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/form";
 import { PasswordInput } from "@/components/ui/password-input";
 
 import { generatePassword } from "./access";
+import { erisimMetin } from "./erisim-metin";
 
 /** Panoya kopyalar; eski tarayıcıda ve güvenli olmayan bağlamda gizli metin alanıyla */
 export async function copyText(text: string): Promise<boolean> {
@@ -42,9 +44,9 @@ export async function copyText(text: string): Promise<boolean> {
  * sonucu çağıran sayfa kendi içinde gösterir (telefonda üstteki bildirim pencere başlığını örtmesin). `hata`: çevrilmiş
  * ekranda kopyalanamayınca çıkan bildirim (başarınınki `copy`ye verilir).
  */
-export function useCopied({ quiet = false, hata = "Kopyalanamadı; metni basılı tutup elle kopyalayın" }: { quiet?: boolean; hata?: string } = {}) {
+export function useCopied({ quiet = false, hata = erisimMetin.tr.kopyalanamadi }: { quiet?: boolean; hata?: string } = {}) {
   const [copied, setCopied] = useState<string | null>(null);
-  async function copy(key: string, text: string, okMessage = "Kopyalandı"): Promise<boolean> {
+  async function copy(key: string, text: string, okMessage = erisimMetin.tr.kopyalandi): Promise<boolean> {
     if (await copyText(text)) {
       setCopied(key);
       if (!quiet) toast.success(okMessage);
@@ -82,9 +84,10 @@ export function PasswordField({
   /** Kişinin e-postası: parola gücü sunucu gibi e-postayı içeren parolayı da "Zayıf" sayar */
   email?: string | null;
 }) {
+  const m = useMetin(erisimMetin);
   const [visible, setVisible] = useState(initiallyVisible);
   // Sonuç düğmede yazar ("Kopyalandı"); telefonda üstteki bildirim pencerenin başlığını örtmesin
-  const { copied, copy } = useCopied({ quiet: true });
+  const { copied, copy } = useCopied({ quiet: true, hata: m.kopyalanamadi });
   return (
     <Field label={label} hint={hint} error={error} htmlFor={id}>
       <PasswordInput
@@ -107,13 +110,13 @@ export function PasswordField({
             setVisible(true);
           }}
         >
-          <Sparkles size={15} /> Güçlü parola oluştur
+          <Sparkles size={15} /> {m.gucluParola}
         </Button>
-        <Button variant="secondary" className="h-11 flex-1 pointer-coarse:h-11 sm:flex-none sm:pointer-fine:h-9" disabled={!value} onClick={() => copy(id, value, "Parola kopyalandı")}>
-          {copied === id ? <Check size={15} /> : <Copy size={15} />} {copied === id ? "Kopyalandı" : "Kopyala"}
+        <Button variant="secondary" className="h-11 flex-1 pointer-coarse:h-11 sm:flex-none sm:pointer-fine:h-9" disabled={!value} onClick={() => copy(id, value, m.parolaKopyalandi)}>
+          {copied === id ? <Check size={15} /> : <Copy size={15} />} {copied === id ? m.kopyalandi : m.kopyala}
         </Button>
         <span role="status" className="sr-only">
-          {copied === id ? "Parola kopyalandı" : ""}
+          {copied === id ? m.parolaKopyalandi : ""}
         </span>
       </div>
     </Field>

@@ -1,0 +1,452 @@
+{
+ "onay, yönetici ekle password": {
+  "title": "Person Seven yönetici olarak eklensin mi?",
+  "description": "Yönetici maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Yöneticiyi ekle",
+  "danger": false
+ },
+ "onay, yönetici ekle invite": {
+  "title": "Person Seven yönetici olarak eklensin mi?",
+  "description": "Yönetici maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Ekle ve bağlantı oluştur",
+  "danger": false
+ },
+ "onay, kaydet hazir promote": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet hazir promote+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Person Seven kullanıcısının parolası değişecek; açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet hazir demote": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven artık yönetici olmayacak (personel). Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, kaydet hazir deactivate": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven pasif olacak: giriş yapamaz, açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, kaydet hazir activate": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yeniden giriş yapabilecek. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet hazir activate+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yeniden giriş yapabilecek. Person Seven kullanıcısının parolası değişecek; açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet hazir email": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Giriş e-postası person7@ornek.com yerine new@ornek.com olacak. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet hazir password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven kullanıcısının parolası değişecek; açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet hazir demote+deactivate+email+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven artık yönetici olmayacak (personel). Person Seven pasif olacak: giriş yapamaz, açık oturumları kapanır. Giriş e-postası person7@ornek.com yerine new@ornek.com olacak. Person Seven kullanıcısının parolası değişecek; açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, anahtar hazir true": {
+  "title": "Person Seven yeniden aktif yapılsın mı?",
+  "description": "Bu yönetici hesabıyla yeniden giriş yapılabilir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Aktif yap",
+  "danger": false
+ },
+ "onay, anahtar hazir false": {
+  "title": "Person Seven pasif yapılsın mı?",
+  "description": "Bu kullanıcı bir daha giriş yapamaz, açık oturumları kapanır. Bilgileri silinmez; istediğiniz zaman yeniden aktif yapabilirsiniz. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Pasif yap",
+  "danger": true
+ },
+ "onay, bağlantı hazir": {
+  "title": "Person Seven için parola sıfırlama bağlantısı oluşturulsun mu?",
+  "description": "Bağlantıyı alan kişi bu yönetici hesabına yeni parola belirleyebilir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Bağlantı oluştur",
+  "danger": false
+ },
+ "yeni bağlantı hazir": {
+  "title": "Person Seven için yeni sıfırlama bağlantısı oluşturulsun mu?",
+  "description": "Daha önce oluşturulan sıfırlama bağlantısı hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Kişinin mevcut parolası değişmez."
+ },
+ "onay, kaydet sifirlamali promote": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Geçerli parola sıfırlama bağlantısı iptal olur. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet sifirlamali promote+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Person Seven kullanıcısının parolası değişecek; açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet sifirlamali demote": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven artık yönetici olmayacak (personel). Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, kaydet sifirlamali deactivate": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven pasif olacak: giriş yapamaz, açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, kaydet sifirlamali activate": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yeniden giriş yapabilecek. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet sifirlamali activate+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yeniden giriş yapabilecek. Person Seven kullanıcısının parolası değişecek; açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet sifirlamali email": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Giriş e-postası person7@ornek.com yerine new@ornek.com olacak. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet sifirlamali password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven kullanıcısının parolası değişecek; açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet sifirlamali demote+deactivate+email+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven artık yönetici olmayacak (personel). Person Seven pasif olacak: giriş yapamaz, açık oturumları kapanır. Giriş e-postası person7@ornek.com yerine new@ornek.com olacak. Person Seven kullanıcısının parolası değişecek; açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, anahtar sifirlamali true": {
+  "title": "Person Seven yeniden aktif yapılsın mı?",
+  "description": "Bu yönetici hesabıyla yeniden giriş yapılabilir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Aktif yap",
+  "danger": false
+ },
+ "onay, anahtar sifirlamali false": {
+  "title": "Person Seven pasif yapılsın mı?",
+  "description": "Bu kullanıcı bir daha giriş yapamaz, açık oturumları kapanır. Bilgileri silinmez; istediğiniz zaman yeniden aktif yapabilirsiniz. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Pasif yap",
+  "danger": true
+ },
+ "onay, bağlantı sifirlamali": {
+  "title": "Person Seven için yeni sıfırlama bağlantısı oluşturulsun mu?",
+  "description": "Daha önce oluşturulan sıfırlama bağlantısı (son geçerlilik 26.11.2026 14:30) hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Kişinin mevcut parolası değişmez. Bağlantıyı alan kişi bu yönetici hesabına yeni parola belirleyebilir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Bağlantı oluştur",
+  "danger": false
+ },
+ "yeni bağlantı sifirlamali": {
+  "title": "Person Seven için yeni sıfırlama bağlantısı oluşturulsun mu?",
+  "description": "Daha önce oluşturulan sıfırlama bağlantısı (son geçerlilik 26.11.2026 14:30) hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Kişinin mevcut parolası değişmez."
+ },
+ "onay, kaydet davetli promote": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Gönderilen davet bağlantısı iptal olur; yenisini oluşturmanız gerekir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet davetli promote+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Person Seven için parola belirlenecek; davet bağlantısı çalışmaz olur. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet davetli demote": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven artık yönetici olmayacak (personel). Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, kaydet davetli deactivate": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven pasif olacak: giriş yapamaz, açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, kaydet davetli activate": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yeniden aktif olacak; giriş için yeni davet bağlantısı gerekir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet davetli activate+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yeniden giriş yapabilecek. Person Seven için parola belirlenecek; davet bağlantısı çalışmaz olur. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet davetli email": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Giriş e-postası person7@ornek.com yerine new@ornek.com olacak. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet davetli password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven için parola belirlenecek; davet bağlantısı çalışmaz olur. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet davetli demote+deactivate+email+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven artık yönetici olmayacak (personel). Person Seven pasif olacak: giriş yapamaz, açık oturumları kapanır. Giriş e-postası person7@ornek.com yerine new@ornek.com olacak. Person Seven için parola belirlenecek; davet bağlantısı çalışmaz olur. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, anahtar davetli true": {
+  "title": "Person Seven yeniden aktif yapılsın mı?",
+  "description": "Hesap yeniden aktif olur; giriş için yeni davet bağlantısı oluşturmanız gerekir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Aktif yap",
+  "danger": false
+ },
+ "onay, anahtar davetli false": {
+  "title": "Person Seven pasif yapılsın mı?",
+  "description": "Bu kullanıcı bir daha giriş yapamaz, açık oturumları kapanır. Bilgileri silinmez; istediğiniz zaman yeniden aktif yapabilirsiniz. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Pasif yap",
+  "danger": true
+ },
+ "onay, bağlantı davetli": {
+  "title": "Person Seven için yeni davet bağlantısı oluşturulsun mu?",
+  "description": "Gönderdiğiniz davet bağlantısı (son geçerlilik 28.11.2026 14:30) hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Yalnızca hatırlatmak istiyorsanız daha önce gönderdiğiniz mesajı yeniden iletin. Bağlantıyı alan kişi yönetici olarak giriş yapabilir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Bağlantı oluştur",
+  "danger": false
+ },
+ "yeni bağlantı davetli": {
+  "title": "Person Seven için yeni davet bağlantısı oluşturulsun mu?",
+  "description": "Gönderdiğiniz davet bağlantısı (son geçerlilik 28.11.2026 14:30) hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Yalnızca hatırlatmak istiyorsanız daha önce gönderdiğiniz mesajı yeniden iletin."
+ },
+ "onay, kaydet suresiDolan promote": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet suresiDolan promote+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Person Seven için parola belirlenecek. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet suresiDolan demote": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven artık yönetici olmayacak (personel). Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, kaydet suresiDolan deactivate": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven pasif olacak: giriş yapamaz, açık oturumları kapanır. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, kaydet suresiDolan activate": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yeniden aktif olacak; giriş için yeni davet bağlantısı gerekir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet suresiDolan activate+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven yeniden giriş yapabilecek. Person Seven için parola belirlenecek. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet suresiDolan email": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Giriş e-postası person7@ornek.com yerine new@ornek.com olacak. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet suresiDolan password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven için parola belirlenecek. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": false
+ },
+ "onay, kaydet suresiDolan demote+deactivate+email+password": {
+  "title": "Değişiklikleri onaylayın",
+  "description": "Person Seven artık yönetici olmayacak (personel). Person Seven pasif olacak: giriş yapamaz, açık oturumları kapanır. Giriş e-postası person7@ornek.com yerine new@ornek.com olacak. Person Seven için parola belirlenecek. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kaydet",
+  "danger": true
+ },
+ "onay, anahtar suresiDolan true": {
+  "title": "Person Seven yeniden aktif yapılsın mı?",
+  "description": "Hesap yeniden aktif olur; giriş için yeni davet bağlantısı oluşturmanız gerekir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Aktif yap",
+  "danger": false
+ },
+ "onay, anahtar suresiDolan false": {
+  "title": "Person Seven pasif yapılsın mı?",
+  "description": "Bu kullanıcı bir daha giriş yapamaz, açık oturumları kapanır. Bilgileri silinmez; istediğiniz zaman yeniden aktif yapabilirsiniz. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Pasif yap",
+  "danger": true
+ },
+ "onay, bağlantı suresiDolan": {
+  "title": "Person Seven için yeni davet bağlantısı oluşturulsun mu?",
+  "description": "Bağlantıyı alan kişi yönetici olarak giriş yapabilir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Bağlantı oluştur",
+  "danger": false
+ },
+ "yeni bağlantı suresiDolan": {
+  "title": "Person Seven için yeni davet bağlantısı oluşturulsun mu?",
+  "description": "Gönderdiğiniz davet bağlantısı hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Yalnızca hatırlatmak istiyorsanız daha önce gönderdiğiniz mesajı yeniden iletin."
+ },
+ "onay, iki adımlı true": {
+  "title": "İki adımlı doğrulama sıfırlansın mı?",
+  "description": "Telefonunu kaybeden yönetici ya da müdür için. Girişte parolanın ardından kurulum ekranı açılır: yeni telefonuyla hemen yeniden kurar, kurana kadar paneli kullanamaz. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Sıfırla",
+  "danger": true
+ },
+ "iki adımlı true": "Telefonunu kaybeden yönetici ya da müdür için. Girişte parolanın ardından kurulum ekranı açılır: yeni telefonuyla hemen yeniden kurar, kurana kadar paneli kullanamaz.",
+ "onay, iki adımlı false": {
+  "title": "İki adımlı doğrulama sıfırlansın mı?",
+  "description": "Telefonunu kaybeden kullanıcı için. Girişte yalnızca parola istenir; kişi Hesabım'dan yeniden kurabilir. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Sıfırla",
+  "danger": true
+ },
+ "iki adımlı false": "Telefonunu kaybeden kullanıcı için. Girişte yalnızca parola istenir; kişi Hesabım'dan yeniden kurabilir.",
+ "onay, sil": {
+  "title": "Person Seven silinsin mi?",
+  "description": "Hesap kalıcı olarak silinir, geri alınamaz; işlem geçmişindeki kayıtları durur. Yalnızca girişini durdurmak istiyorsanız Pasif yapın. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Kalıcı olarak sil",
+  "danger": true
+ },
+ "onay, yedek": {
+  "title": "Parolanızla onaylayın",
+  "description": "Bu işlem bir yönetici hesabını etkiliyor. Onaylamak için kendi parolanızı girin.",
+  "confirmLabel": "Onayla",
+  "danger": false
+ },
+ "pencere password new": {
+  "title": "Giriş bilgileri",
+  "description": "Person Seven eklendi. Bu bilgileri kendisine iletin."
+ },
+ "pencere invite new": {
+  "title": "Davet bağlantısı hazır",
+  "description": "Person Seven eklendi. Bağlantıyı iletin; kişi parolasını kendisi belirler."
+ },
+ "pencere reset new": {
+  "title": "Parola sıfırlama bağlantısı",
+  "description": "Person Seven bu bağlantıyla yeni parolasını belirler. Mevcut parolası o zamana kadar çalışmaya devam eder."
+ },
+ "pencere password set": {
+  "title": "Giriş bilgileri",
+  "description": "Person Seven için parola belirlendi; davet bağlantısı artık çalışmaz. Bu bilgileri kendisine iletin."
+ },
+ "pencere invite set": {
+  "title": "Davet bağlantısı hazır",
+  "description": "Person Seven eklendi. Bağlantıyı iletin; kişi parolasını kendisi belirler."
+ },
+ "pencere reset set": {
+  "title": "Parola sıfırlama bağlantısı",
+  "description": "Person Seven bu bağlantıyla yeni parolasını belirler. Mevcut parolası o zamana kadar çalışmaya devam eder."
+ },
+ "pencere password changed": {
+  "title": "Yeni giriş bilgileri",
+  "description": "Person Seven için yeni parola kaydedildi. Bu bilgileri kendisine iletin."
+ },
+ "pencere invite changed": {
+  "title": "Davet bağlantısı hazır",
+  "description": "Person Seven eklendi. Bağlantıyı iletin; kişi parolasını kendisi belirler."
+ },
+ "pencere reset changed": {
+  "title": "Parola sıfırlama bağlantısı",
+  "description": "Person Seven bu bağlantıyla yeni parolasını belirler. Mevcut parolası o zamana kadar çalışmaya devam eder."
+ },
+ "pencere password renewed": {
+  "title": "Giriş bilgileri",
+  "description": "Person Seven eklendi. Bu bilgileri kendisine iletin."
+ },
+ "pencere invite renewed": {
+  "title": "Yeni davet bağlantısı",
+  "description": "Person Seven için yeni bağlantı oluşturuldu; önceki bağlantı artık çalışmaz. Bunu iletin, kişi parolasını kendisi belirler."
+ },
+ "pencere reset renewed": {
+  "title": "Yeni sıfırlama bağlantısı",
+  "description": "Person Seven için yeni bağlantı oluşturuldu; önceki bağlantı artık çalışmaz. Mevcut parolası yenisini belirleyene kadar çalışır."
+ },
+ "liste uyarısı staff cash": "Person Seven (person7@ornek.com) kasa raporu alıcıları arasında; personel hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı manager cash": "Person Seven (person7@ornek.com) kasa raporu alıcıları arasında; müdür hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı inactive cash": "Person Seven (person7@ornek.com) kasa raporu alıcıları arasında; pasif hesaba bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı kapsamli cash": "Person Seven (person7@ornek.com) kasa raporu alıcıları arasında; şubelerle sınırlı yöneticiye bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "eski adres rename cash": "Person Seven hesabının eski adresi person7@ornek.com kasa raporu alıcıları arasında; adres artık hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.",
+ "eski adres delete cash": "Person Seven (person7@ornek.com) kasa raporu alıcıları arasında; hesap silindiği için adres hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı staff digest": "Person Seven (person7@ornek.com) sabah e-postasının bildirim adresleri arasında; personel hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı manager digest": "Person Seven (person7@ornek.com) sabah e-postasının bildirim adresleri arasında; müdür hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı inactive digest": "Person Seven (person7@ornek.com) sabah e-postasının bildirim adresleri arasında; pasif hesaba bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı kapsamli digest": "Person Seven (person7@ornek.com) sabah e-postasının bildirim adresleri arasında; şubelerle sınırlı yöneticiye bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "eski adres rename digest": "Person Seven hesabının eski adresi person7@ornek.com sabah e-postasının bildirim adresleri arasında; adres artık hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.",
+ "eski adres delete digest": "Person Seven (person7@ornek.com) sabah e-postasının bildirim adresleri arasında; hesap silindiği için adres hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı staff cash+digest": "Person Seven (person7@ornek.com) kasa raporu alıcıları ve sabah e-postasının bildirim adresleri arasında; personel hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı manager cash+digest": "Person Seven (person7@ornek.com) kasa raporu alıcıları ve sabah e-postasının bildirim adresleri arasında; müdür hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı inactive cash+digest": "Person Seven (person7@ornek.com) kasa raporu alıcıları ve sabah e-postasının bildirim adresleri arasında; pasif hesaba bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "liste uyarısı kapsamli cash+digest": "Person Seven (person7@ornek.com) kasa raporu alıcıları ve sabah e-postasının bildirim adresleri arasında; şubelerle sınırlı yöneticiye bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.",
+ "eski adres rename cash+digest": "Person Seven hesabının eski adresi person7@ornek.com kasa raporu alıcıları ve sabah e-postasının bildirim adresleri arasında; adres artık hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.",
+ "eski adres delete cash+digest": "Person Seven (person7@ornek.com) kasa raporu alıcıları ve sabah e-postasının bildirim adresleri arasında; hesap silindiği için adres hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.",
+ "kapanan adres rename": "Person Seven hesabının eski adresi person7@ornek.com sabah e-postasının bildirim adresleri arasında kapatıldı: adres onun şubelerinden fazlasının e-postasına yazılıydı. Gerekiyorsa listeden yeniden açın.",
+ "kapanan adres delete": "Person Seven (person7@ornek.com) sabah e-postasının bildirim adresleri arasında kapatıldı: adres onun şubelerinden fazlasının e-postasına yazılıydı. Gerekiyorsa listeden yeniden açın.",
+ "maaş satırı 1": "Bu hesap Maaşlar'da “Seven” satırına bağlı; silinirse Vardiya günleri o satıra sayılmaz, part-time ücreti geçmiş aylarda da 0'a düşer. Silmek yerine hesabı pasif yapın.",
+ "maaş satırı 2": "Bu hesap Maaşlar'da “Seven”, “Eight” satırlarına bağlı; silinirse Vardiya günleri o satıra sayılmaz, part-time ücreti geçmiş aylarda da 0'a düşer. Silmek yerine hesabı pasif yapın.",
+ "rozet tum": [
+  {
+   "metin": "Bütün şubeler",
+   "tur": "tum"
+  }
+ ],
+ "rozet bir": [
+  {
+   "metin": "Branch 1",
+   "tur": "sube"
+  }
+ ],
+ "rozet bes": [
+  {
+   "metin": "Branch 1 · Branch 2 · Branch 3",
+   "tur": "sube"
+  },
+  {
+   "metin": "+2",
+   "tur": "fazla"
+  }
+ ],
+ "rozet kapali": [
+  {
+   "metin": "Branch 1",
+   "tur": "sube"
+  },
+  {
+   "metin": "Açık şubesi yok",
+   "tur": "kapali"
+  }
+ ],
+ "rozet bos": [
+  {
+   "metin": "Açık şubesi yok",
+   "tur": "kapali"
+  }
+ ]
+}
