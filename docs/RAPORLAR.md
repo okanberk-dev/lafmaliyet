@@ -38,17 +38,18 @@ Dört raporun başlığında, ay seçicinin yanında **Dışa aktar** düğmesi 
 
 - **Rakamlar ekranınkidir.** Uç (`src/app/api/export/rapor/route.ts`) ekranın yükleyicisini çağırır, ikinci hesap yapmaz;
   ay ve görünüm ekranla aynı işlevden okunur (`src/lib/rapor-suzgec.ts`), notlar ekranla aynı yerden yazılır
-  (`src/app/panel/raporlar/ortak.ts`). Sayılar sayı olarak ve yuvarlanmadan yazılır, para birimi biçimdedir. Ekranın "—"
-  yazdığı yerde hücre boştur (bilinmiyor, sıfır değil); "ciro yok", "fiyat yok", "gelmiyor" gibi sözler olduğu gibi.
+  (`src/app/panel/raporlar/ortak.ts`). Sayılar sayı olarak yazılır, para birimi biçimdedir; yöneticinin dosyasında
+  yuvarlanmaz, müdürünkinde ciro tam lira, oran binde birdir (ekranındaki yuvarlama). Ekranın "—" yazdığı yerde hücre boştur (bilinmiyor, sıfır değil); "ciro yok", "fiyat yok", "gelmiyor" gibi sözler olduğu gibi.
 - **İçerik:** Şube karşılaştırma'nın bütün dönemleri tek sayfada; İşçilik / ciro'da ay ve seçili görünüm (haftalar ya da
   günler); Kaçak raporu'nda üç toplam ve bütün kalemler (satırın dökümü ayrı sütunlarda); Kayıp önleme'nin her tablosu bir
-  sayfada, "Dikkat" sütunu ekranın işaretiyle. "Tümü"nün dosyası toplamın dışında kalan şubeyi de yazar ("Toplamda yok").
+  sayfada, "Dikkat" sütunu ekranın işaretiyle, "AsilPOS'tan gelmeyenler" bildirimi başta. "Tümü"nün dosyası toplamın dışında kalan şubeyi de yazar ("Toplamda yok").
 - **Yetki ekranınkiyle aynı, uçta denetlenir** (`rapor.sube`). Yönetici dört raporu; müdür yalnız İşçilik / ciro'yu alır:
   kendi şubesi, haftalık görünüm, işçiliğin tutarı olmadan. Personel hiçbirini almaz. Şubelerle sınırlı yönetici yalnız
   kendi şubelerini. Bilinmeyen rapor, bilinmeyen, kapalı ya da kişinin görmediği şube 404 alır; şubenin para biriminde kapalı
   rapor dosya olarak da kapalıdır (409).
 - **Dil ve ad:** dosya indirenin dilindedir (mağazanın Kaçak raporu ekranı gibi mağaza ekranlarının dilinde). Ad marka,
-  rapor, dönem ve şubedir (`laffogato-kayip-onleme-2026-09-2026-11-marina.xlsx`). Kişinin yazdığı ad "=" ile başlasa da
+  rapor, dönem ve şubedir (`laffogato-kayip-onleme-2026-09-2026-11-marina.xlsx`); dosyada birden çok şube varsa (Yan yana
+  kipi, "Tümü") adında şube yoktur. Kişinin yazdığı ad "=" ile başlasa da
   metin hücresidir, formüle dönmez.
 
 Testler: `tests/rapor-dosyasi.test.ts` ve veritabanında `tests/rapor-dosyasi-db.test.ts` (dosyanın her satırı ve toplamı
