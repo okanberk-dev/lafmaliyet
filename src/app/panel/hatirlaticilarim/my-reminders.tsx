@@ -386,7 +386,7 @@ function ReminderDialog({
   const [time, setTime] = useState(initial?.dueTime ?? "09:00");
   const [repeat, setRepeat] = useState<UserRepeat>(initial?.repeat ?? "none");
   const [sound, setSound] = useState<UserSound>(initial?.sound ?? "tek");
-  // Kime: yalnız EKLEMEDE ve yalnız yöneticide; 0 = kendim (sahibi sonradan devredilmez)
+  // Kime: yalnız EKLEMEDE, yöneticide ve müdürde (kişi listesi boş değilse); 0 = kendim (sahibi sonradan devredilmez)
   const [forUserId, setForUserId] = useState(0);
   const [note, setNote] = useState(initial?.note ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -451,7 +451,7 @@ function ReminderDialog({
             aria-invalid={error ? true : undefined}
           />
         </Field>
-        {/* Kime en üstte (yalnız eklemede ve yalnız yöneticide): kimin ekranında açılıp çalacağı ilk bakışta seçilir */}
+        {/* Kime en üstte (yalnız eklemede; yöneticide ve müdürde): kimin ekranında açılıp çalacağı ilk bakışta seçilir */}
         {!initial && people.length ? (
           <Field
             label={m.form.kimeAlan}

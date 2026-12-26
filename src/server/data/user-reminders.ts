@@ -1,9 +1,10 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gt, lte, max, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, lte, max, ne, type SQL } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { addDays, todayTR } from "@/lib/reminders";
+import { BRANCH_ROLES } from "@/lib/roles";
 import type { UserRepeat, UserSound } from "@/lib/user-reminders";
 import { getDb, schema as s } from "@/server/db";
 import { hesapSeciciKosulu } from "@/server/yonetici-kapsami";
@@ -18,7 +19,7 @@ export interface UserReminderDTO {
   repeat: UserRepeat;
   /** Bilgisayarda çalan uyarı: tek ses, sürekli ya da sessiz */
   sound: UserSound;
-  /** Yönetici başkası için kurduysa adı; kendi kurduysa null */
+  /** Yönetici ya da şubesinin müdürü kurduysa adı; kendi kurduysa null */
   createdByName: string | null;
   active: boolean;
   doneAt: string | null;
@@ -93,5 +94,24 @@ export async function assignablePeople(meId: number, scope: BranchScope = ALL_BR
     .select({ id: u.id, name: u.name })
     .from(u)
     .where(and(eq(u.active, true), ne(u.id, meId), hesapSeciciKosulu(scope)))
+    .orderBy(asc(u.name));
+}
+
+/**
+ * Müdürün ekibi: kendi şubesinin etkin, yönetici olmayan hesapları (şubesiz personel ve o şubeyle sınırlı yönetici değil).
+ * Hem "Kime" listesi hem eylemin denetimi (src/server/actions/user-reminders.ts › assignTarget) bu koşulla ayrı ayrı okur
+ */
+export function mudurEkibiKosulu(branchId: string): SQL | undefined {
+  const u = s.users;
+  return and(eq(u.active, true), eq(u.branchId, branchId), inArray(u.role, [...BRANCH_ROLES]));
+}
+
+/** Müdürün hatırlatıcı kurabileceği kişiler: ekibi, kendisi hariç, ada göre; yalnız kimlik ve ad */
+export async function mudurEkibi(meId: number, branchId: string): Promise<{ id: number; name: string }[]> {
+  const u = s.users;
+  return getDb()
+    .select({ id: u.id, name: u.name })
+    .from(u)
+    .where(and(ne(u.id, meId), mudurEkibiKosulu(branchId)))
     .orderBy(asc(u.name));
 }
