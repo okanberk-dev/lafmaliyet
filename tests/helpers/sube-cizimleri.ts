@@ -116,12 +116,12 @@ async function parcalar(): Promise<Record<string, Parca>> {
   };
   const kimlik = { branchId: "east", branchName: "East" };
 
-  koy("özellikler, kafe", BranchFeaturesCard, (dil) => ({ branchId: "tuzla", branchName: "North", features: ["karaoke", "siparis"], heldBy: {}, list: featureListFor(SUBELER[0], dil) }));
-  koy("özellikler, karaoke başka şubede", BranchFeaturesCard, (dil) => ({ branchId: "marina", branchName: "South", features: ["yemek_karti"], heldBy: { karaoke: "North" }, list: featureListFor(SUBELER[1], dil) }));
-  koy("özellikler, yurt dışındaki kafe", BranchFeaturesCard, (dil) => ({ branchId: "abroad", branchName: "Abroad", features: ["siparis"], heldBy: {}, list: featureListFor(SUBELER[2], dil) }));
-  koy("özellikler, mağaza", BranchFeaturesCard, (dil) => ({ ...kimlik, features: ["barkod", "varyant", "stok", "mobilpara"], heldBy: {}, list: featureListFor(magazaSubesi, dil) }));
-  koy("özellikler, Türkiye'deki mağaza", BranchFeaturesCard, (dil) => ({ branchId: "west", branchName: "West", features: [], heldBy: {}, list: featureListFor(SUBELER[4], dil) }));
-  koy("özellikler, varsayılan liste", BranchFeaturesCard, (dil) => ({ branchId: "tuzla", branchName: "North", features: [], heldBy: {}, list: dil === "tr" ? BRANCH_FEATURES : featureListFor(SUBELER[0], dil) }));
+  koy("özellikler, kafe", BranchFeaturesCard, (dil): ComponentProps<typeof BranchFeaturesCard> => ({ branchId: "tuzla", branchName: "North", features: ["karaoke", "siparis"], heldBy: {}, list: featureListFor(SUBELER[0], dil) }));
+  koy("özellikler, karaoke başka şubede", BranchFeaturesCard, (dil): ComponentProps<typeof BranchFeaturesCard> => ({ branchId: "marina", branchName: "South", features: ["yemek_karti"], heldBy: { karaoke: "North" }, list: featureListFor(SUBELER[1], dil) }));
+  koy("özellikler, yurt dışındaki kafe", BranchFeaturesCard, (dil): ComponentProps<typeof BranchFeaturesCard> => ({ branchId: "abroad", branchName: "Abroad", features: ["siparis"], heldBy: {}, list: featureListFor(SUBELER[2], dil) }));
+  koy("özellikler, mağaza", BranchFeaturesCard, (dil): ComponentProps<typeof BranchFeaturesCard> => ({ ...kimlik, features: ["barkod", "varyant", "stok", "mobilpara"], heldBy: {}, list: featureListFor(magazaSubesi, dil) }));
+  koy("özellikler, Türkiye'deki mağaza", BranchFeaturesCard, (dil): ComponentProps<typeof BranchFeaturesCard> => ({ branchId: "west", branchName: "West", features: [], heldBy: {}, list: featureListFor(SUBELER[4], dil) }));
+  koy("özellikler, varsayılan liste", BranchFeaturesCard, (dil): ComponentProps<typeof BranchFeaturesCard> => ({ branchId: "tuzla", branchName: "North", features: [], heldBy: {}, list: dil === "tr" ? BRANCH_FEATURES : featureListFor(SUBELER[0], dil) }));
 
   for (const [ad, link] of Object.entries(baglar)) {
     koy(`takvim, ${ad}`, CalendarCard, { view: { branchId: "marina", branchName: "South", value: { openDays: 26, eveningHour: 20 }, link, secrets: {} } } as never);
@@ -203,7 +203,7 @@ async function parcalar(): Promise<Record<string, Parca>> {
 /** Parça adı → dilde çizimi */
 export async function subeCizimleri(): Promise<Record<string, (dil: Dil) => string>> {
   const p = await parcalar();
-  return Object.fromEntries(Object.entries(p).map(([ad, x]) => [ad, (dil: Dil) => dildeCiz(dil, createElement(x.bilesen, x.props(dil) as never), { yol: "/panel/subeler" })]));
+  return Object.fromEntries(Object.entries(p).map(([ad, x]) => [ad, (dil: Dil) => dildeCiz(dil, createElement(x.bilesen as FunctionComponent<object>, x.props(dil) as object), { yol: "/panel/subeler" })]));
 }
 
 // ---------------------------------------------------------------- Dokunuşlar

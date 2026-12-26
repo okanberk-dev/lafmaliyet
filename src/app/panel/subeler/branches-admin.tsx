@@ -164,7 +164,8 @@ export function BranchesAdmin({
               <li key={b.id} className="flex items-center gap-2 pr-3 hover:bg-sunken">
                 <button type="button" onClick={() => duzenle(b)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-3 pl-5 text-left text-sm">
                   <span className="shrink-0 text-ink-mute">{b.kind === "online" ? <Globe className="size-4" /> : <Building2 className="size-4" />}</span>
-                  <span className="min-w-0 flex-1 basis-40 font-medium text-ink">{b.name}</span>
+                  {/* İngilizcede Ayarlar düğmesi daha geniş: ad telefonda simgesinin yanında kalsın */}
+                  <span className={`min-w-0 flex-1 ${dil === "en" ? "basis-32" : "basis-40"} font-medium text-ink`}>{b.name}</span>
                   <Badge tone={b.kind === "online" ? "blue" : "gray"}>{metin.tur[b.kind]}</Badge>
                   <span className="text-[13px] text-ink-soft">{metin.kasa[b.posSource]}</span>
                   {b.kind === "fiziksel" ? <span className="text-[13px] text-ink-mute tabular">{m.pos(oranMetni(b.posRate, dil))}</span> : null}

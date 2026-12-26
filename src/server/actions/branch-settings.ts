@@ -210,7 +210,7 @@ export async function saveTillDevice(input: z.input<typeof deviceInput>) {
   });
 }
 
-const identityText = (alan: keyof BranchIdentitySetting) => z.string().max(BRANCH_IDENTITY_MAX[alan], RET.kimlik[alan](String(BRANCH_IDENTITY_MAX[alan]))).nullable();
+const identityText = (alan: keyof typeof RET.kimlik) => z.string().max(BRANCH_IDENTITY_MAX[alan], RET.kimlik[alan](String(BRANCH_IDENTITY_MAX[alan]))).nullable();
 const identityInput = z.object({
   branchId: zBranch,
   isletme: identityText("isletme"),

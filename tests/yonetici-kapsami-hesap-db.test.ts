@@ -513,8 +513,13 @@ describe("Yöneticinin şube kapsamı: hesaplar, personel, şubeler", { skip: !S
     assert.equal((await liste("genel")).rows.length, DEFAULT_BRANCHES.length + 2);
     const sayfa = await import("../src/app/panel/subeler/[id]/page");
     const cizer = async (k: Key, id: string) => {
-      const el = sayfa.default({ params: Promise.resolve({ id }) } as never) as unknown as { props: { children: { type: (p: unknown) => Promise<unknown>; props: unknown } } };
-      return olarak(k, null, () => el.props.children.type(el.props.children.props));
+      // Sayfa dil kökünün içinde (docs/DIL.md): Suspense › DilKoku › DilliSayfa; onun çizdiği Suspense'in içinde sayfanın içeriği
+      type Oge = { type: (p: unknown) => Promise<unknown>; props: { children: Oge } };
+      const dilli = (sayfa.default({ params: Promise.resolve({ id }) } as never) as unknown as Oge).props.children.props.children;
+      return olarak(k, null, async () => {
+        const icerik = ((await dilli.type(dilli.props)) as Oge).props.children;
+        return icerik.type(icerik.props);
+      });
     };
     for (const [k, dis] of DISARIDA) await assert.rejects(cizer(k, dis), /NEXT_NOT_FOUND/, `${k} ${dis}`);
     assert.ok(await cizer("l", "nairobi"));
