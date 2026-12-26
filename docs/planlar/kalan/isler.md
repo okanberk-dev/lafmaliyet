@@ -60,9 +60,6 @@ Brief: same file, slice 3 and "Found on the way, separate fix": a full stockroom
 ### T13 `fiyati-degisen-etiketler` (KASA, large, risk medium)
 Brief: [etiket.md](etiket.md), K5. Additive migration `label_prints`. Includes one line for the PANEL hint text of T31 (the list's final name).
 
-### T14 `etiket-adet-ve-belge` (KASA, medium, risk low; after T13)
-Brief: same file, G6 and K6: one label per product on the shop floor, and "Etiketleri bas" on an applied goods receipt or transfer (`StokBelgeleri.tsx`, `MenuAdmin.tsx`, `server/routes/etiket.ts` source list). Default stays one label. No migration.
-
 ### T16 `telefon-bildirimleri` (PANEL, medium, risk medium)
 **Goal.** Late checklists and new requests reach the right phone.
 **Files.** `src/server/notify/checklist-alerts.ts:109`, `src/server/staff-requests/push.ts`, `src/server/notify/reachable.ts:66`, `src/server/push/send.ts`, `vercel.json`, `.github/workflows/kontrol-hatirlatma.yml`.
