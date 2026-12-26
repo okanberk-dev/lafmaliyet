@@ -285,7 +285,7 @@ okuyucu, KP-47a) ya da telefonun kamerasıyla (Ürün bul'un okutma kutusunun ya
 | Ekran | Yol | Kim | Ne yapar |
 | --- | --- | --- | --- |
 | Ürünler | `/panel/magaza/urunler` (`/yeni`, `/[id]`) | `katalog.yonet`: yönetici, müdür | Liste, arama, kategori ağacı, yeni ürün, düzenleme, arşiv, toplu işlem, çeşitler, ürün geçmişi |
-| Ürün bul | `/panel/magaza/urun-bul` | `katalog.yonet` ya da `stok.say`: yönetici, müdür, personel | Okut ya da adıyla ara, fiyat, çeşitler, son bilinen stok, son okutulanlar; düzenleme yok |
+| Ürün bul | `/panel/magaza/urun-bul` | `katalog.yonet` ya da `stok.say`: yönetici, müdür, personel | Okut ya da adıyla ara, fiyat, çeşitler, son bilinen stok ve yer, son okutulanlar; düzenleme yok |
 
 İkisi de mağaza ekranlarının kapısının arkasında (tek perakende şubesi, stok özelliği açık; `magazaKapisi`): kafede ve
 "Tümü"de tek cümlelik boş durum, katalog tablosuna gidilmez. Personel Ürünler'e giremez (`canOpen`: `MAGAZA_YONETIM_PATHS`;
@@ -385,8 +385,10 @@ da fiyat kaydedilince bir satır kasaya en çok 10 dakikada gideceğini, kasadak
 
 ### 9.4 Son bilinen stok ve kör sayım
 
-Stok kasanın **gerçek** özetinden okunur (`stokOzeti(subeId).gercek`; deneme özeti hiçbir zaman): adet ve "Kasanın bildirdiği:
-<an>" (şubenin saat diliminde). Özet yoksa "Kasa henüz stok bildirmedi", ürün özette yoksa "Kasanın stok bildiriminde yok".
+Stok kasanın **gerçek** özetinden okunur (`stokOzeti(subeId).gercek`): adet ve "Kasanın bildirdiği: <an>" (şubenin saat
+diliminde). Gerçek özet hiç yoksa (mağaza denemede) deneme özetinden okunur ve yanıt `deneme` taşır: ekran her yerde, kısa satırlarda ve
+Ürünler'de de "Deneme stoğu" yazar. Gerçek özet varken deneme daha yeni olsa da okunmaz: gerçekten satan mağaza deneme rakamı görmez.
+İkisi de yoksa "Kasa henüz stok bildirmedi", ürün özette yoksa "Kasanın stok bildiriminde yok".
 
 **Kör sayım:** şubede açık bir sayım (sayılıyor, kasada, incelemede) ürünü kapsıyorsa (tam sayım her ürünü; kategori sayımı
 kategorisini, bitişte dondurduğu ürünü ve kendisine okutulmuş her ürünü) `stok.onay`'ı olmayan kişi "Sayım sürüyor: stok
@@ -395,7 +397,29 @@ uygulanır); bu yüzden sayıma okutulan kapsam dışı ürünün adedi de sayan
 sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 soru 16 yalnız kapsamdaki ürünü gizler; sayım sürerken bütün
 stoğu gizlemek öbür bölümlerin çalışanını da kör ederdi). Karar sunucuda
 verilir (`stokGorunumleri`); adet yanıta hiç girmez. Aynı kural Ürünler'de de geçerli. Sayımın kapsamı belge katmanından
-kapısız ve adetsiz okunur (`korSayimKapsamlari`).
+kapısız ve adetsiz okunur (`korSayimKapsamlari`). Deneme stoğu da aynı kuralla gizlenir; son bilinen yer (aşağıda) gizlenmez.
+
+**Son bilinen yer** (26 Aralık 2026). Ürün bul'un kartı ürünün ve çeşitlerinin son bilinen yerini yazar: "Raf 3 · son bilgi: 24 Ara",
+depoda "Arka depo: R1, R4". Kaynağı sayımın okutmalarıdır: raf notu ya da deponun bölümü (bölümün bugünkü adı). Ek tablo ve ek yazım
+yoktur; sayım, okutma ve stok yalnız okunur, yanıtta miktar yoktur.
+
+- **Yalnız kasada uygulanmış sayım**; geri alınan okutma, süren, bekleyen, onaylı, iptal edilen ve geri çekilen sayım sayılmaz. Açık
+  sayımda sayan kişi başkasının ne okuttuğunu buradan göremez. Sayımın deneme işareti okunmaz: denemenin devri yeri değiştirmez.
+- **Yer başına en son sayım** (Mağaza ve her depo ayrı; son notlu okutmanın anı, eşitse belge kimliği). Bir sayımda birden çok raf varsa
+  hepsi yazılır, ada göre (R2, R10'dan önce): miktara göre sıra stoğu ele verirdi. Kartta yer başına en çok üç raf, gerisi "+2". Notsuz
+  sayım eski notu ve tarihini bırakır; yerin süresi dolmaz, günü yanında yazar (başka yılınkinde yılıyla).
+- **Yazım farkları** birleşir: büyük-küçük harf, boşluk, harfle sayının arasındaki boşluk, nokta ve tire (R1 = "r 1" = R-1); en son
+  yazılan görünür. "Raf 1" ile "R1" ayrı kalır. Saklanan metin değişmez, sayımın "iki kez sayılmış olabilir" denetimi kendi
+  kuralını kullanır (`rafAnahtari`, `bolumAnahtari`).
+- **Mağaza'nın notunda yer adı yazmaz**: iç depolar açılmadan sayılan ürün arka odada da duruyor olabilir. Arşivdeki depo ve bölüm
+  atlanır, yerine daha eski not dönmez. İç depolar kapalıyken deponun yeri, stok kapalıyken hiçbir yer okunmaz.
+- Kart deponun **adlı** bir bölümünü zaten yazıyorsa o deponun yeri tekrarlanmaz; yalnız "Bölümsüz" yazıyorsa, stok gizliyse ya da deneme
+  stoğuysa yazılır.
+- Ad aramasının listesinde yer yoktur, kartta vardır. Kasadan okutulan sayım satırı raf taşımaz.
+- **Kasaya** menü kaleminin `raf` alanıyla gider ([ASILPOS.md](ASILPOS.md) › Mağaza kalemi).
+
+Saf kural `src/lib/perakende/raf-yeri.ts`, okuma `src/server/perakende/raf-yeri.ts`; testler `tests/raf-yeri.test.ts` ve
+`tests/raf-yeri-db.test.ts`.
 
 ### 9.5 Toplu işlemler
 

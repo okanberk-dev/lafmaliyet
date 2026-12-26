@@ -41,6 +41,11 @@ let gonderilen: BolumTasimaGirdisi[] = [];
 let ag: "yazildi" | "yazilmadi" | null = null;
 /** Listenin okunması başarısız */
 let listeYok = false;
+/** Kasa depo dağılımını gerçek özetiyle bildirdi mi */
+let dagilim = true;
+/** Okutma ve Ürün bul'a sorulan kodlar */
+let okuyucu: (x: { kod: string }) => void = () => {};
+let sorulan: string[] = [];
 const cihaz = new Map<string, string>();
 
 const urunOf = (id: number): UrununBolumleri => ({
@@ -57,7 +62,7 @@ const listeOf = (yer: number | null): Bolumdekiler => ({
   gizli: 0,
   sayimda: false,
   bekleyen: 0,
-  dagilim: true,
+  dagilim,
 });
 const tasi = async (_sube: string, g: BolumTasimaGirdisi) => {
   const durum = ag;
@@ -82,9 +87,9 @@ before(async () => {
     magazaBolumdekiler: async (_s: string, _d: number, yer: number | null, urunId?: number) => listeYok ? Promise.reject(new TypeError("Failed to fetch")) : ({ ok: true, data: { ...listeOf(yer), ...(urunId === undefined ? {} : { urun: urunOf(urunId) }) } }),
     magazaBolumTasi: tasi,
   });
-  sahte(src("server/actions/magaza-urun.ts"), { magazaUrunBul: async () => null });
+  sahte(src("server/actions/magaza-urun.ts"), { magazaUrunBul: async (_s: string, kod: string) => (sorulan.push(kod), { ok: true, kart: null }) });
   sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null });
-  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: () => {} });
+  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: { onOkut: (x: { kod: string }) => void }) => void (okuyucu = o.onOkut) });
   sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null });
   ({ HerGeliste } = await import("../src/components/panel/her-geliste"));
   Object.defineProperty(globalThis, "localStorage", {
@@ -101,6 +106,8 @@ after(() => {
 beforeEach(() => {
   [stok, kategori, gonderilen, ag] = [{}, {}, [], null];
   listeYok = false;
+  dagilim = true;
+  sorulan = [];
   cihaz.clear();
 });
 
@@ -156,6 +163,18 @@ test("biten kategorinin süzgeci kalkar: kutu Bütün kategoriler yazarken kalan
   const [ilk, geri] = gonderilen;
   assert.notEqual(geri.islemId, ilk.islemId);
   assert.deepEqual({ ...geri, islemId: ilk.islemId }, { ...ilk, kaynakBolumId: 1, hedefBolumId: null });
+});
+
+test("kasa gerçek dağılımı bildirmeden okutma Ürün bul'a sorulmaz: deneme stoğu bu ekrana ulaşmaz", async () => {
+  stok = { 1: { 0: 5 } };
+  for (const biliniyor of [true, false]) {
+    dagilim = biliniyor;
+    const s = await ac({ kaynak: null, hedef: 1 });
+    okuyucu({ kod: "8680000000099" });
+    await otur();
+    assert.deepEqual(sorulan, ["8680000000099"], `dağılım ${biliniyor ? "varken sorulur" : "yokken sorulmaz"}`);
+    void s;
+  }
 });
 
 test("eksik iki bölüme yayılmışsa kalan adet yeniden sorulur, fazlası seçilmez; bitince hiçbir ürün kendiliğinden seçilmez", async () => {

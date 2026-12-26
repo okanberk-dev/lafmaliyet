@@ -320,6 +320,12 @@ test("az kalan eşiği kalemde: ürününki (0 da), yoksa mağazanın seçtiği;
   assert.deepEqual(esiksiz(kur(7)), esiksiz(kur()));
 });
 
+test("son bilinen yer kalemde: metin geldiği gibi, bilinmiyorsa alan yok; başka hiçbir alan değişmez", () => {
+  const kur = (raf?: string | null) => perakendeMenuIcerigi([satir({ id: 1, ...(raf === undefined ? {} : { raf }) })], { country: "KE", locale: "en" }).content.items[0];
+  for (const yok of [undefined, null, ""]) assert.equal("raf" in kur(yok), false, String(yok));
+  assert.deepEqual(kur("Raf 3 · Arka depo: R1, R4"), { ...kur(), raf: "Raf 3 · Arka depo: R1, R4" });
+});
+
 test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı işlemde oynatır; okuma maliyeti seçmez", () => {
   const katalog = read("src/server/perakende/katalog.ts");
   const parca = (bas: string, son: string) => katalog.slice(katalog.indexOf(bas), katalog.indexOf(son));

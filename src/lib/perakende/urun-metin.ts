@@ -233,6 +233,11 @@ export interface UrunMetinleri {
   stokBildirilmedi: string;
   stokOzetteYok: string;
   stokKapaliKisa: string;
+  /** Kasa denemedeyken adedin yanındaki rozet */
+  denemeStogu: string;
+  /** Son bilinen yer (src/lib/perakende/raf-yeri.ts) */
+  sonYer: string;
+  sonBilgi: (an: string) => string;
   // Ürün bul
   okutEtiket: string;
   okutYerTutucu: string;
@@ -262,7 +267,7 @@ const TR: UrunMetinleri = {
   yeniUrun: "Yeni ürün",
   urunAdi: "Ürün",
   listeAciklama: (sube, n) => `${sube} · ${n.toLocaleString("tr-TR")} ürün`,
-  bulAciklama: "Raftaki ürünü okutun ya da adıyla arayın: fiyatı, öbür renk ve ebatları, son bilinen stoğu",
+  bulAciklama: "Raftaki ürünü okutun ya da adıyla arayın: fiyatı, öbür renk ve ebatları, son bilinen stoğu ve yeri",
   tumuSecili: "Ürünler tek mağazada açılır: üstten mağazayı seçin.",
   kafeSubesi: "Bu şube kafe: ürün kataloğu yalnız mağazada tutulur.",
   stokKapali: "Bu mağazada stok kapalı: ürün ekranları stokla birlikte açılır.",
@@ -465,6 +470,9 @@ const TR: UrunMetinleri = {
   stokBildirilmedi: "Kasa henüz stok bildirmedi",
   stokOzetteYok: "Kasanın stok bildiriminde yok",
   stokKapaliKisa: "Stok kapalı",
+  denemeStogu: "Deneme stoğu",
+  sonYer: "Son bilinen yeri",
+  sonBilgi: (an) => `son bilgi: ${an}`,
   okutEtiket: "Okut ya da kodu yaz",
   okutYerTutucu: "Barkod ya da stok kodu",
   bul: "Bul",
@@ -491,7 +499,7 @@ const EN: UrunMetinleri = {
   yeniUrun: "New product",
   urunAdi: "Product",
   listeAciklama: (sube, n) => `${sube} · ${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"}`,
-  bulAciklama: "Scan an item on the shelf or search by name: its price, other colours and sizes, and last known stock",
+  bulAciklama: "Scan an item on the shelf or search by name: its price, other colours and sizes, last known stock and location",
   tumuSecili: "Products open in one store: choose the store at the top.",
   kafeSubesi: "This branch is a cafe: the product catalogue is kept only in a store.",
   stokKapali: "Stock is off in this store: the product screens open together with stock.",
@@ -694,6 +702,9 @@ const EN: UrunMetinleri = {
   stokBildirilmedi: "The till has not reported stock yet",
   stokOzetteYok: "Not in the till's stock report",
   stokKapaliKisa: "Stock off",
+  denemeStogu: "Training stock",
+  sonYer: "Last known location",
+  sonBilgi: (an) => `last noted: ${an}`,
   okutEtiket: "Scan or type the code",
   okutYerTutucu: "Barcode or SKU",
   bul: "Find",

@@ -90,7 +90,7 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Birleştirilmeyi bekliyor (26 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.167.0,
+**Birleşti (26 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.168.0,
 göç yok).** Yükleme iskeleti, içeriği okunamayan bildirim, açılış düzeltmesi cümlesi, harcamanın kaynak notu, yabancı şubenin dışa aktarım
 dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe görende her şey aynı ([docs/DIL.md](docs/DIL.md) › İndirilen dosyalar).
 Panelin açtığı harcama kategorileri ve Onaylar'ın son kararları da okuyanın dilinde. Mağaza seçiliyken ekranlarda kafeye özgü söz yok, iki dilde;
@@ -105,6 +105,14 @@ kapalı ekranın başlığı kartıyla aynı (› Mağazanın sözü). Kalanlar:
 6. Hesabım › Şube görünümü hesabın bütün şubelerini anlatır; mağaza seçiliyken de kafenin ekranlarını anar.
 7. Mağazada kapalı ekranın tarayıcı sekmesindeki adı, çevrilmemiş sayfalarda Türkçe kalır; sayfasıyla çevrilir.
 8. Mağazanın Türkçe çalışma kitabı eski metniyle kalır (dosyanın baytları değişmesin diye); mağazanın sözüne geçmesi karar ister.
+
+**Birleşti (26 Aralık): Ürün bul ürünün son bilinen yerini de gösterir (`raf-yeri`, #639, 0.167.0, göç yok).** Kaynağı kasada uygulanmış sayımın
+raf notu ya da bölümü; miktar yok, ek yazım yok ([docs/PERAKENDE-KATALOG.md](docs/PERAKENDE-KATALOG.md) §9.4 › Son bilinen yer). Mağaza denemedeyken
+stok "Deneme stoğu" yazısıyla, iç depolar açıksa yerlere dağılımıyla. Kalanlar:
+
+1. Kasa menü kaleminin `raf` alanını satış ekranındaki aramada göstermeli (kasa sürümü; alanı bilmeyen kasa yok sayar).
+2. Yanlış yeri Ürün bul'dan düzeltmek, transferde ve toplu olarak raf notlarını taşımak (yeni tablo ister), uzun aradan sonra Raf notu
+   kutusunun boş açılması: ayrı iş.
 
 **Birleşti (26 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.166.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
 mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube

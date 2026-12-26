@@ -892,6 +892,7 @@ export function SayimEkrani({
               maxLength={BOLUM_EN_COK}
               placeholder={m.bolumYerTutucu}
               data-bolum=""
+              aria-describedby="raf-notu-ipucu"
               autoComplete="off"
               onChange={(e) => {
                 setBolum(e.target.value);
@@ -904,6 +905,12 @@ export function SayimEkrani({
               className={cn(fieldControl, "h-11")}
             />
           </label>
+          )}
+          {/* Dar ekranda kutunun hemen altında, düğmeden önce; düğme kutunun yanına sığınca ikisinin altında */}
+          {fis || bolumluk ? null : (
+            <p id="raf-notu-ipucu" className="-mt-2 basis-full text-xs text-ink-mute min-[440px]:order-last" data-bolum-ipucu="">
+              {m.bolumIpucu}
+            </p>
           )}
           <Button variant="secondary" size="lg" disabled={!sonGeriAlinabilir || !acik} onClick={() => sonGeriAlinabilir && geriAl(sonGeriAlinabilir)}>
             <Undo2 size={18} aria-hidden="true" />

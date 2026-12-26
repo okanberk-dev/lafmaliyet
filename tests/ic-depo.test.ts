@@ -250,14 +250,15 @@ test("Ürün bul'un dağılımı: yalnız dağılım biliniyor ve ürünün depo
   assert.deepEqual(urunDagilimi(10, 17, dagilim, depolar), { magaza: 4, depolar: [{ id: 4, ad: "Arka depo", miktar: 12 }, { id: 2, ad: "Üst kat", miktar: 1 }] });
   // Toplamı özette olmayan ürün: Mağaza eksiye düşer (satış Mağaza'dan düştü)
   assert.deepEqual(urunDagilimi(11, 0, dagilim, depolar), { magaza: -3, depolar: [{ id: 4, ad: "Arka depo", miktar: 3 }] });
-  // Depo kaydı yok, dağılım bilinmiyor ya da depo listesi boş: dağılım yok
-  assert.equal(urunDagilimi(12, 5, dagilim, depolar), null);
+  // Hiçbir depoda olmayan ürünün hepsi Mağaza'dadır; dağılım bilinmiyorsa ya da şubenin deposu yoksa dağılım yok
+  assert.deepEqual(urunDagilimi(12, 5, dagilim, depolar), { magaza: 5, depolar: [] });
+  assert.deepEqual(urunDagilimi(10, 17, [], depolar), { magaza: 17, depolar: [] });
   assert.equal(urunDagilimi(10, 17, null, depolar), null);
-  assert.equal(urunDagilimi(10, 17, [], depolar), null);
+  assert.equal(urunDagilimi(10, 17, dagilim, []), null);
   // Listede olmayan depo (başka şubenin; kasa yazarken zaten atılır) sayılmaz
   assert.deepEqual(urunDagilimi(10, 17, [...dagilim, [9, 10, 5]], depolar), { magaza: 4, depolar: [{ id: 4, ad: "Arka depo", miktar: 12 }, { id: 2, ad: "Üst kat", miktar: 1 }] });
-  // Sıfır kayıt yazılmaz; yalnız sıfır kaydı olan ürünün dağılımı yok
-  assert.equal(urunDagilimi(13, 2, [[4, 13, 0]], depolar), null);
+  // Sıfır kayıt yazılmaz; yalnız sıfır kaydı olan ürün Mağaza'dadır
+  assert.deepEqual(urunDagilimi(13, 2, [[4, 13, 0]], depolar), { magaza: 2, depolar: [] });
 
   // Deponun bölümlerine dağılımı verilirse satırına eklenir; miktarı sıfır olup bölümlerinde stok kalan depo da listelenir
   const pay = (miktar: number) => ({ id: 7, ad: "Raf A1", arsiv: false, miktar });

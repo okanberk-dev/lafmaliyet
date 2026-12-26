@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.167.0 (26 Aralık 2026)
+## 0.168.0 (26 Aralık 2026)
 
 - Yurt dışı şubesinin dışa aktarma dosyası artık indirenin dilinde: sekme adları, başlıklar, notlar ve tarihler İngilizce seçen kişide İngilizce. Rakamlar, toplamlar ve formüller iki dilde aynı.
 - Paneli İngilizce gören kişide kasanın açılış düzeltmesi cümlesi ve harcamanın nereden geldiğini söyleyen not ("Kasadan", "Şirket kartı") da İngilizce görünür; kayıt değişmez.
@@ -19,6 +19,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mağazada kullanılmayan bir ekran adresle açılırsa başlığı ve açıklaması aynı dilde; kafeyi anlatan açıklama ve düğmeler görünmez.
 - Yalnız seçili şubeleri gören yöneticide Onaylar'ın kasa bölümü ve Kasa'nın ay listesi, öbür şubelerde bekleyen istek ya da gün sonu olsa da eksiksiz açılır; yalnız kendi şubelerinin kayıtları görünür.
 - Paneli Türkçe kullanan kafelerde sözler ve dosyalar aynı kalır. Muhasebeciye giden dosyaların içeriği, e-postalar ve WhatsApp metni değişmez.
+
+## 0.167.0 (26 Aralık 2026)
+
+- Ürün bul artık ürünün son bilinen yerini de gösterir: sayımda "Raf notu" kutusuna yazdığınız raf, sayım onaylanıp kasada uygulanınca ürünün kartında çıkar. Yanında o bilginin günü yazar. Kasa yeni sürümünü alınca satış ekranındaki aramada da görünür.
+- Mağaza denemedeyken Ürün bul stoğu "Deneme stoğu" yazısıyla gösterir. İç depolar açıksa mağazada ve depolarda kaçar adet olduğu ayrı ayrı yazar. Açık bir sayım varken personel adedi görmez, yönetici ve müdür görür.
+- Sayım ekranında "Raf notu" kutusunun altında, yazdığınız rafın ne işe yaradığı ve başka rafa geçince değiştirmeniz gerektiği yazar.
+- Sayımlar, stok ve kafeler değişmez.
 
 ## 0.166.0 (26 Aralık 2026)
 
