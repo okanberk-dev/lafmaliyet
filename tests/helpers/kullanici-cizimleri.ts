@@ -114,8 +114,18 @@ export async function kullaniciCizimleri(): Promise<Record<string, (dil: Dil) =>
   return out;
 }
 
+/** Eşleşme kalmayana dek siler: silinen parçanın iki yanı birleşip yeni bir eşleşme kurabilir */
+function sil(metin: string, kalip: RegExp): string {
+  let onceki: string;
+  do {
+    onceki = metin;
+    metin = metin.replace(kalip, "");
+  } while (metin !== onceki);
+  return metin;
+}
+
 /** React'in yorumları ve kimlikleri olmadan HTML */
-export const sade = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "").replace(/_R_[a-z0-9]*_/gi, "_R_").replace(/:R[a-z0-9]*:/gi, "_R_");
+export const sade = (html: string): string => sil(html, /<!--[\s\S]*?-->/g).replace(/_R_[a-z0-9]*_/gi, "_R_").replace(/:R[a-z0-9]*:/gi, "_R_");
 
 /**
  * Çizimin Türkçe izi (tests/fixtures/para-altin/dil-kullanici-sube): HTML'in özeti ve okunan metni. React'in yorumları ve
@@ -123,7 +133,7 @@ export const sade = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "
  */
 export function turkceIz(html: string): { ozet: string; metin: string } {
   const duz = sade(html);
-  return { ozet: createHash("sha256").update(duz).digest("hex"), metin: duz.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() };
+  return { ozet: createHash("sha256").update(duz).digest("hex"), metin: sil(duz, /<(script|style)\b[\s\S]*?<\/\1>/g).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() };
 }
 
 /** Pencerelerin ve uyarıların saf metinleri, her durumuyla (`dil`: okuyanın dili) */

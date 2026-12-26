@@ -224,7 +224,7 @@ async function main() {
 
     console.log("7. Kullanıcılar: iki dilde sayfa, davet, düzenleme; başkasının dili");
     const [sinirli] = await sql<{ id: number }[]>`
-      INSERT INTO users (name, email, role, branch_scoped, password_hash) SELECT 'Limited E2E', 'e2e-dil-limited@ornek.test', 'admin', true, password_hash FROM users WHERE id = ${k.asil.id}
+      INSERT INTO users (name, email, role, branch_scoped, password_hash) SELECT 'Scoped E2E', 'e2e-dil-limited@ornek.test', 'admin', true, password_hash FROM users WHERE id = ${k.asil.id}
       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, active = true RETURNING id`;
     await sql`INSERT INTO user_branch_scopes (user_id, branch_id) VALUES (${sinirli.id}, ${MAGAZA}) ON CONFLICT DO NOTHING`;
     const sb = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
@@ -233,11 +233,15 @@ async function main() {
     await l.goto(`${BASE}/giris`, { waitUntil: "networkidle" });
     await girisYap(l, "e2e-dil-limited@ornek.test", parola);
     /** Pencerenin ya da sayfanın dili ve sığması, 1280 ve 360 px'te (sayfa 320'de de) */
-    const bak = async (p: Sayfa, dil: "tr" | "en", ad: string, secici = "main") => {
+    const OLCU = {
+      main: "((e) => [e.scrollWidth, e.clientWidth])(document.querySelector('main') ?? document.body)",
+      "dialog[open]": "((e) => [e.scrollWidth, e.clientWidth])(document.querySelector('dialog[open]') ?? document.body)",
+    } as const;
+    const bak = async (p: Sayfa, dil: "tr" | "en", ad: string, secici: keyof typeof OLCU = "main") => {
       for (const w of secici === "main" ? [1280, 360, 320] : [1280, 360]) {
         await p.setViewportSize({ width: w, height: w === 1280 ? 900 : 740 });
         await new Promise((r) => setTimeout(r, 400));
-        const [sw, cw] = await p.evaluate<[number, number]>(`((e) => [e.scrollWidth, e.clientWidth])(document.querySelector(${JSON.stringify(secici)}) ?? document.body)`);
+        const [sw, cw] = await p.evaluate<[number, number]>(OLCU[secici]);
         const [bw, dw] = await p.evaluate<[number, number]>("[document.documentElement.scrollWidth, document.documentElement.clientWidth]");
         denetle(sw <= cw && bw <= dw, `${ad} ${w} px: yatay taşma yok (${sw} / ${cw}, ${bw} / ${dw})`);
         if (dil === "en") await ingilizce(p, `${ad} ${w} px`, secici);
@@ -261,7 +265,7 @@ async function main() {
         await bak(p, dil, `${dil} ${ad}`);
       }
       // Sınırlı yönetici mağazasına davet eder; kişi pasif yapılır, yeni adıyla kaydedilir
-      const eposta = `e2e-dil-davet-${dil}@ornek.test`;
+      const eposta = `e2e-dil-invite-${dil}@ornek.test`;
       await sql`DELETE FROM users WHERE email = ${eposta}`;
       await l.click(`main button:has-text('${dil === "en" ? "Add user" : "Kullanıcı ekle"}')`);
       await l.waitForSelector("dialog[open] #nu-n", { timeout: 10_000 });
