@@ -1,5 +1,5 @@
 // Claude bağlantısının kaynak bekçileri (tests/roller.test.ts gibi dosyaları okur): araçlar yalnız okur (izinli
-// okuyucular listesi, yazım yok), yedi araç ve hepsi salt okunur işaretli, /api/mcp çerez okumaz, server-only
+// okuyucular listesi, yazım yok), on araç ve hepsi salt okunur işaretli, /api/mcp çerez okumaz, server-only
 // sınırları, onayda parola koddan önce, her uç önce açık mı diye bakar, girişten sonra /baglan'a dönülür ama başka
 // yere değil, anahtar ve kod yalnız özetiyle yazılır, yedek ve sabah işiyle sözleşmeler (CRITIQUE2 §5, §6, R15, R16).
 // Çalıştırma: npx tsx --test tests/claude-guvenlik.test.ts

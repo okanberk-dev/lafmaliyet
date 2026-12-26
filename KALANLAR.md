@@ -90,7 +90,12 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**PR'da: asistan dört yeni soruyu yanıtlar (dal `asistan-okuma-araclari`, göç yok).**
+**PR'da: asistan kasadan çıkanları, zayi ve ikramı, komisyonu, günlük ciroyu ve bugünün içgörülerini okur (dal
+`asistan-okuma-araclari`, #640, 0.169.0, göç yok).** Yedi salt okunur araç; her biri ekranının kendi okuyucusunu çağırır. Zayi ve
+ikram, karaoke ve hammadde fiyat geçmişi Claude bağlantısında da var. Kaydın notu, nedeni ve kişi adı verilmez; bir soruda en çok 31 gün
+ya da bir ay. Araçlar yalnız bütün şubeleri gören yöneticinin (sınırlı yöneticiye açılması yukarıda, ayrı iş). Açık kalan:
+gerçek modelle denenmedi (testler sahte modelle); Kıyas kartı ekrandan kalktığı hâlde `docs/KIYAS.md` ve `docs/BUGUN.md` onu
+hâlâ anlatıyor, belge düzeltmesi ayrı iş.
 
 **Birleşti (26 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.166.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
 mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube

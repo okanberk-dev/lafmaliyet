@@ -108,5 +108,6 @@ personel / ciro Genel bakış'ta.
 
 ## Sonraki (bu belgenin dışında)
 
-Katman 2'nin günlük özeti yukarıda (4 Aralık 2026). Kalan: Asistan'a "bugünün içgörüleri" sorusu, nakit akışı uyarısı,
+Katman 2'nin günlük özeti yukarıda (4 Aralık 2026). Asistan "Bugünün içgörüleri" sorusunu 0.169.0'dan beri
+kartın notlarıyla yanıtlar ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 5.2 `bugunun_icgoruleri`). Kalan: nakit akışı uyarısı,
 tükenenler ve saat saat yoğunluk içgörüleri.

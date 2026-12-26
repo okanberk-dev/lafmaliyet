@@ -1,6 +1,6 @@
 /**
  * Panel asistanının araç listesi (saf; veri okuyucuları dışarıdan verilir, tests/panel-asistani.test.ts; docs/ASISTAN.md):
- * Claude bağlantısının yedi aracı olduğu gibi (src/server/mcp/tools.ts: aynı şema, aynı hesap, kopya yok) ve asistana
+ * Claude bağlantısının on aracı olduğu gibi (src/server/mcp/tools.ts: aynı şema, aynı hesap, kopya yok) ve asistana
  * özgü iki salt okunur araç. Gerçek okuyucularla liste src/server/ai/assistant/tools.ts'te. Bu araçların hiçbiri
  * yazmaz, eşitlemez, ödeme işaretlemez. İşlem araçları (onay kartı hazırlar, kendileri de yazmaz) ve işlem rehberi
  * op-tools.ts'te; hepsi birlikte `allAssistantTools`.

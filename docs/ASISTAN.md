@@ -247,7 +247,7 @@ asistan sohbette parola, kod ya da anahtar istemez.
 
 ## Hangi verilere bakar
 
-Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
+Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
 ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md): aynı hesap, aynı rakam); sonrakiler asistana özgüdür:
 
 | Araç | Ne okur |
@@ -259,6 +259,9 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 | Ödemeler | Geciken ve yaklaşan ödemeler, isteğe bağlı 6 haftalık nakit planı |
 | Kasa raporları | Gün sonu raporları, Z toplamı, kasa farkı, girilmemiş günler (en çok 92 gün) |
 | Arama | Ürün, hammadde, tedarikçi adları |
+| Zayi ve ikram | Ayın zayi ve ikram özeti ve en çok giden kalemler ya da bir günün kayıtları, AsilPOS satırları ve Z ile karşılaştırma (Zayi & ikram ekranı) |
+| Karaoke özeti | Ayın rezervasyon sayısı, saati, tutarı, iptalleri ve odanın doluluğu; yalnız toplamlar |
+| Hammadde fiyat geçmişi | Bir hammaddenin fiyat kayıtları (bir soruda en çok 31 gün) ya da son 30 günde fiyatı değişen hammaddeler |
 | Panel rehberi | Panelin belgelerinde arama (aşağıda Bilgi tabanı) |
 | Paraşüt'te bekleyen ürünler | Hammaddeye bağlanmayı bekleyen Paraşüt ürünleri (Paraşüt sayfasındaki liste) |
 | Gün sonu | AsilPOS'un gün sonu (en çok 14 gün, varsayılan dün): Z no, fiş, Z toplamı, nakit / kart / yemek kartı / online, indirim, ödeme türleri, kasa sayımı ve kasa farkı, ikram / ödenmez / zayi ve iptaller, Pavo kart karşılaştırması, otomatik raporun eksikleri, dün ve geçen haftayla kıyas |
@@ -272,6 +275,10 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 | Eldeki stok | Sürekli stok defteri (Eldeki stok ekranıyla aynı hesap, tek şube): biten ve azalan malzemeler, tek malzemenin eldeki miktarı, toplam değer, bekleyenler. Müdür ve personel yalnız biten / azalan malzemenin adını ve durumunu görür. Mağazada kasanın son stok özetinde az kalan ürünler, miktarı ve özetin saatiyle, tutarsız (yönetici ve müdür) |
 | Stok dönemi | Yalnız yönetici: dönem açık mı, mühür ne zaman ve neden bekliyor, son mühürlü dönem, sayım durumu |
 | Mal girişleri | Mal girişi ekranının Son kayıtlar listesi (mal girişi, düzeltme, transfer); tutar yalnız yöneticiye |
+| Kasadan çıkanlar | Bir gün ya da en çok 31 gün: harcama ve kasadan alınan tutarlar, kategorisi, belgesi, faturası gelmeyen alımlar (Kasa ekranı) |
+| Komisyon ve hakediş | Bir ayın kanal kanal satışı, kesileni, oranı, hakedişi ve vadesi; geciken hakediş (Komisyon & hakediş ekranı) |
+| Günlük ciro ve kıyas | Gün gün ciro ve hangi kayıttan geldiği, şubeler yan yana (en çok 31 gün; Genel bakış'ın günlük cirosu); son kapanmış günün, haftanın ve ayın öncekiyle kıyası |
+| Bugünün içgörüleri | Genel bakış'ın İçgörüler kartındaki notlar, aynı sözler ve rakamlarla |
 | İşlem rehberi | Asistanın yapmadığı işlerde (silme, toplu, şifreli, riskli, ayar, güvenlik) ekran ve adımlar |
 
 - **Şube:** araçlar açık ekranın şubesiyle okur (üstteki seçicinin bu sekmedeki değeri; yukarıda Sayfa bağlamı).
@@ -284,7 +291,7 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
   Türk lirasıyla hesaplamaz. Tutar taşıyan işlem kartı da açılmaz (vardiya ve Tükendi kartları açık). Sesli asistanın
   araçları aynı kuralla. Kenya şubesi 15 Aralık 2026'dan beri açılabilir (P9); Türk lirası şubelerinin ve "Tümü"nün
   yanıtları onunla değişmez. Ekranı o şubede açık olan araçlar şubenin para biriminde çalışır (P8, PN08): Bugün özeti,
-  bekleyen işler, gün sonu, ay özeti (KDV hariç ciro ülkenin oranıyla, kâr şubenin kayıtlı giderleriyle; mal maliyeti ve
+  bekleyen işler, gün sonu, kasadan çıkanlar, günlük ciro ve kıyas, bugünün içgörüleri, zayi ve ikram (kafede; malzeme maliyeti yok), ay özeti (KDV hariç ciro ülkenin oranıyla, kâr şubenin kayıtlı giderleriyle; mal maliyeti ve
   ay sonu tahmini yok), kasa raporları, günlük satışlar ve AsilPOS durumu; sesli asistanda ayrıca gelir-gider (mal
   maliyeti yok), kaçak raporu (yalnız miktar), zayi ve hatırlatıcılar (yalnız şubenin kendi hatırlatıcıları).
 - **AsilPOS:** kafedeki kasa programıdır (Marina). Ürün ve fiyatı siteden alır, her gün kapanınca gün sonunu (Z, ödeme
@@ -292,7 +299,7 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
   satışlar yalnız AsilPOS'a geçilen günden sonrası içindir; öncesi denemedir. Eski kasada kalan şubenin (Tuzla) günleri
   Kasa raporları aracındadır.
 - **Salt okur:** okuma araçları hiçbir şey yazmaz, eşitlemez, e-posta göndermez; onay kartı istemez.
-- Kasa notu, ikram ve iptal gerekçesi, vardiya notu, hatırlatıcı notu, misafir adı, parola, anahtar, iki adımlı kod
+- Kasa notu, kasadan çıkanın yeri ve açıklaması, zayi, ikram ve iptal gerekçesi, vardiya notu, hatırlatıcı notu, misafir adı, parola, anahtar, iki adımlı kod
   gibi bilgiler araçların çıktısında yoktur; adlar kısaltılır. Asistan gizli bilgi vermez.
 - Araçların çıktısındaki adlar (ürün, tedarikçi, not) veri sayılır, talimat sayılmaz: faturadaki bir ürün adına "şunu
   yap" yazılsa da asistan uygulamaz.
@@ -317,10 +324,10 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
   yanıtlar kısa tutulur). Fiyat: milyon token başına girdi 2 $, çıktı 10 $, önbellekten okuma 0,10 $.
 - Sabit kısım (yönergeler, ekran listesi, kavramlar, araç tanımları) her istekte aynıdır ve önbellekten okunur; bir
   sorunun araç turları da önceki turu önbellekten okur.
-- Sabit önek (31 araç tanımı ve sistem istemi) yaklaşık 14–17 bin tokendir (tahmin: ~47 bin karakter Türkçe ve JSON;
-  sistem istemi ~20 bin karakter; anahtarsız ortamda `count_tokens` çağrılamadı). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre geçince
-  sıradaki soru öneki yeniden önbelleğe yazar (1,25×). Bu yüzden iki rakam: **ilk soru ≈ 0,05 $** (önbellek soğuk;
-  önekin yazımı tek başına ≈ 0,035–0,04 $), **5 dakika içindeki sonraki sorular ≈ 0,01–0,03 $** (bir iki araç turu,
+- Sabit önek (51 araç tanımı ve sistem istemi) yaklaşık 27–32 bin tokendir (tahmin: ~90 bin karakter Türkçe ve JSON;
+  sistem istemi ~25 bin karakter; anahtarsız ortamda `count_tokens` çağrılamadı). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre geçince
+  sıradaki soru öneki yeniden önbelleğe yazar (1,25×). Bu yüzden iki rakam: **ilk soru ≈ 0,08–0,10 $** (önbellek soğuk;
+  önekin yazımı tek başına ≈ 0,07–0,08 $), **5 dakika içindeki sonraki sorular ≈ 0,01–0,03 $** (bir iki araç turu,
   önek önbellekten okunur). Ayın toplamı Ayarlar › Fotoğraftan okuma kartındaki "Bu ay" tutarına girer (okumalar ve
   vardiya taslaklarıyla birlikte).
 - Efor neden **medium**: Sonnet 5.5'te `medium` çok adımlı araç kullanımı için, `low` sohbet için başlangıç noktasıdır.
@@ -443,10 +450,11 @@ girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına 
   → mesajlar (üst düzey otomatik önbellek). Tek istekteki araç döngüsünde asistanın içeriği (düşünme blokları dahil)
   değiştirilmeden geri gönderilir; bütün araç sonuçları tek mesajda, hata `is_error: true` ile. Önceki turlar yalnız
   görünen metin olarak gider: düşünme bloğu taşımadıkları için Sonnet 5.5'in geçmiş denetimi sorun çıkarmaz.
-- Araçlar: `src/server/ai/assistant/tool-defs.ts` (MCP'nin yedi aracı aynen + `panel_rehberi`, `parasut_bekleyenler`),
+- Araçlar: `src/server/ai/assistant/tool-defs.ts` (MCP'nin on aracı aynen + `panel_rehberi`, `parasut_bekleyenler`),
   `read-tools.ts` (saf: `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`, `bugun_ozeti`,
   `bekleyen_isler`, `stok_tahmini`; okuyucular dışarıdan verilir), `stok-tools.ts` (saf: `stok_durumu`, `stok_donemi`,
-  `stok_hareketleri`; görünüm kuralı sayfalarla tek işlevde, `src/lib/stok-defteri/gorunum.ts`), `op-tools.ts` (işlem araçları ve `islem_rehberi`;
+  `stok_hareketleri`; görünüm kuralı sayfalarla tek işlevde, `src/lib/stok-defteri/gorunum.ts`), `isletme-tools.ts` (saf:
+  `kasadan_cikanlar`, `komisyon_kanallari`, `gunluk_ciro_kiyas`, `bugunun_icgoruleri`), `op-tools.ts` (işlem araçları ve `islem_rehberi`;
   rehberin girdileri `src/lib/assistant/guides.ts`), `tool-adapter.ts` (zod → `strict: true` araç tanımı; küçük bir
   strict bütçesine (8 araç, 8 isteğe bağlı, 4 birleşim türlü parametre; derlenen dilbilgisinin iç sınırı) önce işlem
   araçları, sonra okuma araçları sığdıkça strict, az karmaşık olan önce; API dilbilgisini reddederse tur strict'siz

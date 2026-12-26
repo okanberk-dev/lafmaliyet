@@ -1,5 +1,5 @@
 // Panel asistanı (docs/ASISTAN.md), sahte istemciyle: isteğin biçimi (Sonnet 5.5, efor medium, yedek model, önbellek
-// sırası, düşünme / sıcaklık yok, araçlar = bağlantının yedi aracı + iki yeni, sınıra sığanlar strict), araç uyarlayıcısı
+// sırası, düşünme / sıcaklık yok, araçlar = bağlantının on aracı + iki yeni, sınıra sığanlar strict), araç uyarlayıcısı
 // (zod hatası, aracın kendi uyarısı, beklenmeyen hata ve süre → is_error), döngü (paralel araç sonuçları tek mesajda,
 // asistanın içeriği değişmeden geri, tur ve süre sınırı, ret, kesilen yanıt, durdurma, API hatası, yedek modelin sınırı),
 // uç (yönetici dışı 403, oturum, köken, gövde ve geçmiş sınırları, günlük sınır, akışın olayları, kayıt), tarayıcıdaki

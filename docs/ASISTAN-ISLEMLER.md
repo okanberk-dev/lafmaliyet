@@ -915,18 +915,26 @@ Okuma araçları onay kartı istemez ve sohbet rotasında doğrudan çalışır:
 - **odemeler**: loadUpcoming, loadCashPlan
 - **kasa_raporlari**: cashReportsBetween, firstCashReportDate, previousCarryOver
 - **ara**: loadSearchIndex
+- **zayi_ikram** (0.169.0): wasteEntriesBetween, dayWaste, loadDayAsilposIkram; ayın özeti motorun `wasteSummary`'si, kalemleri `src/lib/zayi-ozet.ts` (sayfayla ortak)
+- **karaoke_ozeti** (0.169.0): loadMonthStats (Karaoke'nin ay kartıyla ortak), loadOccupancySessions, computeOccupancy, kpiTexts
+- **hammadde_fiyat_gecmisi** (0.169.0): modelin fiyat kayıtları, `src/lib/supplier-prices.ts` fiyatGecmisi (Hammaddeler penceresiyle ortak); loadPriceAlerts'in değişenleri
 
 Panelde bu araçlar çerez yüzünden **seçili şubeye göre** okur; MCP'de "Tümü" okunuyordu. Bu fark araç açıklamasına yazılmalı.
 
 ### 5.2 Yeni AsilPOS ve operasyon okuma araçları
 
-İlk sekizi **var** (`src/server/ai/assistant/read-tools.ts`, okuyucular `src/server/assistant-reads/index.ts`);
-`kasadan_cikanlar`, `zayi_ikram`, `komisyon_kanallari` ve `gunluk_ciro_kiyas` **henüz yok**. Uygulananlarda:
+Hepsi **var** (okuyucular `src/server/assistant-reads/index.ts`): ilk sekizi `src/server/ai/assistant/read-tools.ts`,
+`kasadan_cikanlar`, `komisyon_kanallari`, `gunluk_ciro_kiyas` ve `bugunun_icgoruleri` `src/server/ai/assistant/isletme-tools.ts`
+(0.169.0), `zayi_ikram` Claude bağlantısının listesinde (§ 5.1). Uygulananlarda:
 - Yeni yönetici okuyucu modülü `src/server/data/asilpos-day-end.ts`: salt okunur `loadAsilposDayEnd(date, branchId)` (Z, ödeme türleri, Pavo, gönderim sırası,
   `asilpos_day_ends`'in rapor ve eksikleri) ve kıyas için `loadAsilposZTotals` eklendi; `daily-sales.ts`'e şube koşullu
   `dailyBranchSalesFrom` (gross ve isAddon ile). Var olan okuyucuların imzası değişmedi.
 - Gün sonu eski kasa gününde föy okumaz: "Eski kasa günü, kasa_raporlari'na bak" der (Z, fark ve ödemeler orada).
 - İkram ve iptal gerekçesi, vardiya notu, hatırlatıcı notu ve karaoke misafirinin adı okuyucuda atılır; araca gelmez.
+- İşletme okumaları (0.169.0) yalnız bütün şubeleri gören yöneticinin: araç da okuyucu da ayrı ayrı sorar; müdürün
+  listesinde yoklar. Kasadan çıkanın yeri, açıklaması ve kaydedeni, komisyon faturasının numarası ve notu, zayinin nedeni,
+  karaoke misafirinin adı ve fiyat kaydının notu araca gelmez. En çok 31 gün (ya da bir ay), satırlar sınırlı, dışarıda
+  kalan `uyarilar`'da yazar. Tutar kapsamın para birimindedir, para birimleri toplanmaz.
 - Okuyucu modülü yalnız izin listesindeki okuyucuları içe aktarır (test); AsilPOS yazıcıları yok. Veritabanı testi
   bütün araçları çalıştırıp hiçbir tablonun satır sayısının değişmediğini denetler.
 
@@ -940,10 +948,11 @@ Panelde bu araçlar çerez yüzünden **seçili şubeye göre** okur; MCP'de "T�
 | bugun_ozeti (var) | Bugün ekranının birebir özeti: sıradaki iş, Şimdi, Sonra, Tamamlanan, Bugün kafede | `src/server/data/today.ts` loadToday; `src/app/panel/bugun/logic.ts` dayTasks, splitTasks, daySummary, cafeLines; `src/server/data/branch-day.ts` loadBranchDay; loadStockAlert | `loadBranchDay` ve `loadKiyas` içeride `requireAdmin()` çağırır. Satırların href'i rehber bağlantısı olur. |
 | bekleyen_isler (var) | Zil satırları, kişinin hatırlatıcıları, Onaylar'da bekleyenler, geç raporlar | `src/server/actions/notifications.ts` loadPanelNotifications (refresh yok, rotada güvenli), `src/server/data/user-reminders.ts`, `src/server/staff-requests/core.ts` countPendingByKind, `src/server/data/cash-late.ts` lateCards, `src/server/data/checklists.ts` loadChecklistDay | Hatırlatıcı notu gönderilmez. |
 | stok_tahmini (var) | Marina'nın kritik kalemleri, kalemin tahmini, gelmeyen günler, atlanan satırlar | `src/server/data/stock-estimate.ts` loadStockEstimate, loadStockAlert; `src/lib/stock-estimate.ts` | Tutar, tedarikçi ve fatura döndürmez. "Yaklaşık" der. Tuzla seçiliyse "yalnız Marina" der. |
-| kasadan_cikanlar (henüz yok) | Gün ya da en çok 31 gün: tür, tutar, kategori, belge, fotoğraf var mı, AsilPOS'tan mı (kilitli), kategorisi bekleyen AsilPOS harcaması, faturası gelmeyenler | `src/server/data/cash-outs.ts` cashOutsBetween, cashOutsOn; `src/server/data/cash-out-invoices.ts` loadCashOutInvoiceState | description ve kişi adı gönderilmez. AsilPOS satırının tutarı, türü ve günü kilitlidir; asistan düzeltme önermez. |
-| zayi_ikram (henüz yok) | Panel zayisi ve ikramı + AsilPOS ikram/ödenmez/zayi satırları, iptaller, Z ile karşılaştırma | `waste.ts` dayWaste, wasteEntriesBetween; `asilpos-ikram.ts` loadAsilposIkram; `src/lib/asilpos/ikram.ts` asilposIkramCheck | Neden metinleri gönderilmez. |
-| komisyon_kanallari (henüz yok) | Kanal kanal satış, gerçek oran, beklenen hakediş ve vadesi, gecikenler | `src/server/data/commission.ts` loadCommissionReports, loadOverduePayouts, loadCommissionAlerts | hakedis_ay_kaydi önizlemesinin okuyucusu. |
-| gunluk_ciro_kiyas (henüz yok) | Gün gün Z ve kaynağı (rapor, AsilPOS ya da eski kasa), kıyas, şubeler yan yana | `cash-reports.ts` tillRows, asilposTillRows; `src/server/data/kiyas.ts` loadKiyas; loadBranchDay | Raporsuz AsilPOS günü "AsilPOS Z'si, rapor yok" diye görünür. |
+| kasadan_cikanlar (var) | Gün ya da en çok 31 gün: harcama ve kasadan alınan toplamları, satır satır gün, tür, tutar, kategori, belge, fotoğraf var mı, AsilPOS'tan mı, kategorisi bekleyenler; faturası gelmeyen alımlar | `src/server/data/cash-outs.ts` cashOutsBetween, `src/lib/cash-outs.ts` cashOutsTotal, teslimTotalOf; `cash-out-invoices.ts` scopeCashOutInvoiceState | Kasa ekranının rakamları. Yer, açıklama, belge no ve kişi adı gönderilmez. |
+| zayi_ikram (var) | `ay`: ayın zayi ve ikram özeti ve kalemleri. `gun`: o günün panel kayıtları, AsilPOS'un ikram / ödenmez / zayi satırları, iptaller, Z ile karşılaştırma | `waste.ts` dayWaste, wasteEntriesBetween; `asilpos-ikram.ts` loadDayAsilposIkram; `src/lib/asilpos/ikram.ts` asilposIkramCheck | Zayi & ikram ekranının rakamları; mağazada ekran gibi kapalı. Neden, not ve kişi gönderilmez. |
+| komisyon_kanallari (var) | Bir ayın kanal kanal satışı, kesilen, gerçek ve sözleşme oranı, hakediş ve vadesi; geciken hakedişler, kanal uyarıları | `src/server/data/commission.ts` loadCommissionReports; `src/app/panel/komisyonlar/texts.ts` openPayouts, statusBadge | Komisyon & hakediş ekranının rakamları. Faturanın tedarikçisi, numarası, kalemi ve not gönderilmez; yabancı para birimli şubede kapalı. |
+| bugunun_icgoruleri (var) | Genel bakış'ın İçgörüler kartının notları: başlık, önem, rakam, neden, bakılacak ekran (en çok 15) | `src/server/data/icgoruler.ts` loadIcgoruler | Notlar soranın dilinde. Günlük yapay zekâ özeti ve işlem önerisi verilmez. |
+| gunluk_ciro_kiyas (var) | Gün gün ciro ve kaynağı (kasa raporu, raporsuz AsilPOS günü, eski kasa), "Tümü"de şubeler yan yana, satırı olmayan günler; son kapanmış günün ve dönemlerin kıyası | `cash-reports.ts` tillRows; `src/app/panel/dashboard-daily.ts` monthDays; `src/server/data/kiyas.ts` loadKiyas | Genel bakış'ın günlük cirosunun rakamları. Raporsuz AsilPOS günü "AsilPOS Z'si, rapor yok" diye görünür. Kıyas kartı ekrandan kalktı, hesabı aynı yükleyiciden. |
 
 ### 5.3 Okuma olarak kullanılacak mevcut eylemler (refresh çağırmıyor, doğrulandı)
 
