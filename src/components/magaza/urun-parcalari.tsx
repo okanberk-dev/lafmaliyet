@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
+import { kartRaflari, rafTarihi, type RafYeri } from "@/lib/perakende/raf-yeri";
 import { anMetni, miktarMetni, type StokGorunumu } from "@/lib/perakende/urun-ekrani";
 import { birimAdi, fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -64,11 +65,17 @@ export function Nitelikler({ n, className }: { n: readonly UrunNiteligi[]; class
 /**
  * Son bilinen stok: adet ve kasanın bildirdiği an (şubenin saat diliminde); kör sayımda "Sayım sürüyor: stok gizli" (adet
  * yanıta hiç girmedi); kasa bildirmediyse ya da ürün özette yoksa cümlesi. İç depolar: yanıtta dağılım varsa (Ürün bul) adedin
- * altında "Mağaza 4 · Arka depo 12". `tasi` (ürün): bölümlü deponun altında bölümler arası taşımanın bağlantıları; düğmenin
+ * altında "Mağaza 4 · Arka depo 12". Sayı kasanın deneme özetindense "Deneme stoğu" rozeti her yerde, kısa satırda da. `tasi` (ürün): bölümlü deponun altında bölümler arası taşımanın bağlantıları; düğmenin
  * içindeki satırda verilmez
  */
 export function StokBilgisi({ stok, birim, b, kisa, tasi, className }: { stok: StokGorunumu; birim: string; b: Bicim; kisa?: boolean; tasi?: number; className?: string }) {
   const m = urunMetinleri(b.dil);
+  const deneme =
+    (stok.durum === "adet" || stok.durum === "ozette_yok") && stok.deneme ? (
+      <span className="inline-flex" data-deneme="">
+        <Badge tone="amber">{m.denemeStogu}</Badge>
+      </span>
+    ) : null;
   if (stok.durum === "gizli")
     return (
       <span className={cn("inline-flex items-center gap-1.5 text-sm text-ink-mute", className)} data-stok="gizli">
@@ -79,7 +86,10 @@ export function StokBilgisi({ stok, birim, b, kisa, tasi, className }: { stok: S
   if (stok.durum === "adet")
     return (
       <span className={cn("flex flex-col", className)} data-stok="adet" data-miktar={stok.miktar}>
-        <span className={cn("font-semibold text-ink tabular", kisa ? "text-sm" : "text-xl")}>{m.stokAdet(miktarMetni(stok.miktar, b.yerel), birimAdi(birim, b.dil, true, stok.miktar))}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className={cn("font-semibold text-ink tabular", kisa ? "text-sm" : "text-xl")}>{m.stokAdet(miktarMetni(stok.miktar, b.yerel), birimAdi(birim, b.dil, true, stok.miktar))}</span>
+          {deneme}
+        </span>
         {stok.dagilim ? (
           <span className={cn("text-ink-soft tabular [overflow-wrap:anywhere]", kisa ? "text-xs" : "text-sm")} data-dagilim="">
             <span className="sr-only">{icDepoMetinleri(b.dil).yer.dagilim}: </span>
@@ -117,7 +127,38 @@ export function StokBilgisi({ stok, birim, b, kisa, tasi, className }: { stok: S
   return (
     <span className={cn("text-sm text-ink-mute", className)} data-stok={stok.durum}>
       {metin}
+      {deneme ? <> {deneme}</> : null}
       {stok.durum === "ozette_yok" && !kisa ? <span className="block text-xs">{m.kasaBildirdi(anMetni(stok.an, b.yerel, b.saatDilimi))}</span> : null}
     </span>
+  );
+}
+
+/**
+ * Ürünün son bilinen yeri (uygulanmış sayımın raf notu ya da bölümü): yer başına en çok üç raf, gerisi "+2", yanında o yerin günü.
+ * Mağaza'nın notunda yer adı yazmaz, deponunkinde deponun adı. Miktar yoktur; kör sayımda da görünür. `kisa`: çeşit satırı
+ */
+export function SonYer({ yerler, b, kisa }: { yerler: readonly RafYeri[] | undefined; b: Bicim; kisa?: boolean }) {
+  if (!yerler?.length) return null;
+  const m = urunMetinleri(b.dil);
+  const satirlar = yerler.map((y) => {
+    const { gorunen, fazla } = kartRaflari(y.raflar);
+    return { yer: y.depoId ?? "magaza", raf: `${y.depoAdi === null ? "" : `${y.depoAdi}: `}${gorunen.join(", ")}${fazla ? ` +${fazla}` : ""}`, tarih: rafTarihi(y.an, b.yerel, b.saatDilimi) };
+  });
+  if (kisa)
+    return (
+      <span className="text-xs text-ink-soft [overflow-wrap:anywhere]" data-son-yer="">
+        {m.sonYer}: {satirlar.map((x) => `${x.raf} (${x.tarih})`).join(" · ")}
+      </span>
+    );
+  return (
+    <div className="flex flex-col gap-1" data-son-yer="">
+      <span className="text-xs font-medium text-ink-mute">{m.sonYer}</span>
+      {satirlar.map((x) => (
+        <span key={x.yer} className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink" data-yer={x.yer}>
+          <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{x.raf}</span>
+          <span className="text-xs text-ink-mute">{m.sonBilgi(x.tarih)}</span>
+        </span>
+      ))}
+    </div>
   );
 }

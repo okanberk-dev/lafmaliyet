@@ -90,7 +90,13 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**PR'da: ürün bul ürünün son bilinen rafını da gösterir (dal `raf-yeri`, göç yok).**
+**PR'da: Ürün bul ürünün son bilinen yerini de gösterir (dal `raf-yeri`, #639, 0.168.0, göç yok).** Kaynağı kasada uygulanmış sayımın
+raf notu ya da bölümü; miktar yok, ek yazım yok ([docs/PERAKENDE-KATALOG.md](docs/PERAKENDE-KATALOG.md) §9.4 › Son bilinen yer). Mağaza denemedeyken
+stok "Deneme stoğu" yazısıyla, iç depolar açıksa yerlere dağılımıyla. Kalanlar:
+
+1. Kasa menü kaleminin `raf` alanını satış ekranındaki aramada göstermeli (kasa sürümü; alanı bilmeyen kasa yok sayar).
+2. Yanlış yeri Ürün bul'dan düzeltmek, transferde ve toplu olarak raf notlarını taşımak (yeni tablo ister), uzun aradan sonra Raf notu
+   kutusunun boş açılması: ayrı iş.
 
 **Birleşti (26 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.166.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
 mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube

@@ -28,6 +28,8 @@ import { gecerliKdvKodu, kdvOrani, magazaVergisi } from "./vergi";
  * - Az kalan eşiği (`azEsigi`): ürününki (0 da), yoksa mağazanın seçtiği; ikisi de yoksa alan yok (panelin varsayılanı
  *   kasanınkiyle aynı sayı; az-kalan.ts). Eşiği değiştiren yazım ürünün `rev`'ini artırmaz ama menü işaretini oynatır.
  *   Alış maliyeti bu dosyaya hiç girmez: girdi türünde yok.
+ * - Son bilinen yer (`raf`; raf-yeri.ts kasaRafMetni): bitmiş metin olarak gelir, bilinmiyorsa alan yok. Eşik gibi ürünün
+ *   `rev`'ini artırmaz ama menü işaretini oynatır.
  */
 
 /** Kasanın kategori adı sınırı (60 harf) */
@@ -56,6 +58,8 @@ export interface PerakendeKasaSatiri {
   updatedAt: string | null;
   /** Ürünün kendi az kalan eşiği (0: hiç az kalan sayılmaz); null ya da yoksa mağazanınki geçer */
   azEsigi?: number | null;
+  /** Son bilinen yerin kasaya giden metni; bilinmiyorsa null ya da yok */
+  raf?: string | null;
 }
 
 /** Kasaya gönderilmeyen ürün ve nedeni (günlük için) */
@@ -167,6 +171,7 @@ export function perakendeMenuIcerigi(
       ...(vergi.taxCode ? { taxCode: vergi.taxCode } : {}),
       ...(r.listeFiyati != null ? { listPriceMinor: r.listeFiyati } : {}),
       ...(azEsigi != null ? { azEsigi } : {}),
+      ...(r.raf ? { raf: r.raf } : {}),
     });
   }
   const adli = [...yollar].filter((x): x is [string, string] => x[1] !== null).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));

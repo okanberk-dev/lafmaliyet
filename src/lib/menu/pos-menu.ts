@@ -268,6 +268,11 @@ export interface PosMenuItem {
    * panel bu üründe 3 sayar (STOK_AZ_ESIGI, kasanın varsayılanıyla aynı)
    */
   azEsigi?: number;
+  /**
+   * Mağaza ürününün son bilinen yeri (src/lib/perakende/raf-yeri.ts): bitmiş tek metin, "Raf 3 · Arka depo: R1, R4", en çok 120
+   * harf. Yalnız adlar: miktar, tarih ve çevrilecek söz yok. Bilinmiyorsa yok; değişmesi `rev`'i ve `updatedAt`'i oynatmaz
+   */
+  raf?: string;
 }
 
 export interface PosMenuContent {

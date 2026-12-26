@@ -396,8 +396,14 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
       // Kapatma ile iş türü aynı çağrıda: özellikler yeni tipin dizisinden (eski kafe özellikleri perakendeye kalmaz)
       const kemer = await branches.createBranch({ id: "kemer", name: "Kemer", kind: "fiziksel", posSource: "asilpos", ozellikler: ["yemek_karti", "garson"], kimlik: NAIROBI.kimlik });
       assert.equal(kemer.ok, true, JSON.stringify(kemer));
+      const isaret = async () => Number(((await db.select({ v: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, "pos_menu:kemer")))[0]?.v as { n?: number } | undefined)?.n ?? 0);
+      const once = await isaret();
+      assert.equal((await branches.updateBranch({ id: "kemer", name: "Kemer Kafe" })).ok, true);
+      assert.equal(await isaret(), once, "kafenin düzenlenmesi menü işaretini oynatmaz");
       const r = await branches.updateBranch({ id: "kemer", active: false, isTuru: "perakende", sektor: "ev_yasam" });
       assert.equal(r.ok, true, JSON.stringify(r));
+      // Mağazada stok açılınca kasaya giden son bilinen yerler de değişir: işaret aynı işlemde bir kez
+      assert.equal(await isaret(), once + 1);
       const row = await branchRow("kemer");
       assert.deepEqual([row.active, row.businessType, row.sector], [false, "perakende", "ev_yasam"]);
       assert.deepEqual(row.features, yeniSubeOzellikleri("perakende", "ev_yasam", "TR"));

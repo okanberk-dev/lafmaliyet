@@ -50,6 +50,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { ACIK_BELGE_DURUMLARI, adKilidi, depoKilitle, subeyiKilitle, yazimKapisi } from "./ic-depo";
+import { rafIsaretiniOynat } from "./raf-yeri";
 import { beklenenGorur, belgeEtiketi, gecmiseYaz, kisiKapisi, korSayimKapsamlari, subeKapisi, tekilIhlali, type Belge, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
 
 /**
@@ -313,8 +314,9 @@ export async function bolumKaydet(kisi: StokKisisi, subeId: string, depoId: unkn
   if (!p.success) throw new UserError(belgeSemaHatasi(p.error));
   const d = p.data;
   const t = s.magazaDepoBolumleri;
+  let adDegisti = false;
   try {
-    return await db.transaction(async (tx) => {
+    const bolum = await db.transaction(async (tx) => {
       await subeyiKilitle(tx, sube.id);
       const depo = await depoKilitle(tx, sube.id, depoId);
       await adKilidi(tx, sube.id);
@@ -333,8 +335,11 @@ export async function bolumKaydet(kisi: StokKisisi, subeId: string, depoId: unkn
       if (eski.ad === d.ad) return { id: eski.id, ad: eski.ad, arsiv: eski.arsivlendiAt !== null };
       const [r] = await tx.update(t).set({ ad: d.ad, guncelleyenId: kisi.id, updatedAt: new Date() }).where(eq(t.id, eski.id)).returning();
       await gecmiseYaz(tx, kisi, sube.id, "Depo bölümünün adı değişti", `${depo.ad} › ${r.ad} (önceki adı ${eski.ad})`);
+      adDegisti = true;
       return { id: r.id, ad: r.ad, arsiv: r.arsivlendiAt !== null };
     });
+    if (adDegisti) rafIsaretiniOynat(db, sube.id);
+    return bolum;
   } catch (e) {
     if (!(e instanceof UserError) && tekilIhlali(e)?.includes("magaza_depo_bolumleri_ad")) throw new UserError(BOLUM_AD_VAR);
     throw e;
@@ -358,7 +363,8 @@ async function bolumuKilitle(tx: Tx, subeId: string, depoId: unknown, id: unknow
 export async function bolumArsivle(kisi: StokKisisi, subeId: string, depoId: unknown, id: unknown, db: DB = getDb()): Promise<KaydedilenBolum> {
   bolumYetkisi(kisi);
   const sube = await yazimKapisi(db, kisi, subeId);
-  return db.transaction(async (tx) => {
+  let degisti = false;
+  const bolum = await db.transaction(async (tx) => {
     await subeyiKilitle(tx, sube.id);
     const { depo, bolum: r } = await bolumuKilitle(tx, sube.id, depoId, id);
     if (r.arsivlendiAt) return { id: r.id, ad: r.ad, arsiv: true };
@@ -383,22 +389,29 @@ export async function bolumArsivle(kisi: StokKisisi, subeId: string, depoId: unk
     const an = new Date();
     await tx.update(s.magazaDepoBolumleri).set({ arsivlendiAt: an, guncelleyenId: kisi.id, updatedAt: an }).where(eq(s.magazaDepoBolumleri.id, r.id));
     await gecmiseYaz(tx, kisi, sube.id, "Depo bölümü arşivlendi", `${depo.ad} › ${r.ad}`);
+    degisti = true;
     return { id: r.id, ad: r.ad, arsiv: true };
   });
+  if (degisti) rafIsaretiniOynat(db, sube.id);
+  return bolum;
 }
 
 /** Bölümü arşivden çıkar. Arşivde olmayan bölümde bir şey yapmaz */
 export async function bolumGeriAl(kisi: StokKisisi, subeId: string, depoId: unknown, id: unknown, db: DB = getDb()): Promise<KaydedilenBolum> {
   bolumYetkisi(kisi);
   const sube = await yazimKapisi(db, kisi, subeId);
-  return db.transaction(async (tx) => {
+  let degisti = false;
+  const bolum = await db.transaction(async (tx) => {
     await subeyiKilitle(tx, sube.id);
     const { depo, bolum: r } = await bolumuKilitle(tx, sube.id, depoId, id);
     if (!r.arsivlendiAt) return { id: r.id, ad: r.ad, arsiv: false };
     await tx.update(s.magazaDepoBolumleri).set({ arsivlendiAt: null, guncelleyenId: kisi.id, updatedAt: new Date() }).where(eq(s.magazaDepoBolumleri.id, r.id));
     await gecmiseYaz(tx, kisi, sube.id, "Depo bölümü arşivden çıkarıldı", `${depo.ad} › ${r.ad}`);
+    degisti = true;
     return { id: r.id, ad: r.ad, arsiv: false };
   });
+  if (degisti) rafIsaretiniOynat(db, sube.id);
+  return bolum;
 }
 
 // ---------------------------------------------------------------- Bölümler arası taşıma

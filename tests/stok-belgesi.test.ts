@@ -535,6 +535,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // stok çıkışı adetleri (yalnız okur; yalnız yönetici; çağıran sayfa yalnız seçili perakende şubede iner, kafede, "Tümü"de ve
     // online kanalda raporun kafe yolu bugünkü gibi: tests/kacak-magaza-db.test.ts)
     "src/server/perakende/kacak.ts",
+    // Ürünün son bilinen yeri: uygulanmış sayımların okutmalarındaki raf notu ve bölüm (yalnız okur; belgeye yazmaz, miktar
+    // okumaz). Ürün bul'un kartı ve kasanın menü kalemi, stoğu açık mağaza dışında okutmalara inmez (tests/raf-yeri-db.test.ts)
+    "src/server/perakende/raf-yeri.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

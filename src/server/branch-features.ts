@@ -15,6 +15,7 @@ import { logSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
+import { rafOzelligiIsareti } from "@/server/perakende/raf-yeri";
 import { ikiDilde } from "@/lib/dil/hata";
 import { UserError } from "@/server/user-error";
 
@@ -25,7 +26,8 @@ type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
  * özellik kilidi alınır, kütük işlemin içinden okunur, kural (`featureChangeError`: online kanalın özelliği yok, karaoke
  * tek şubede, şubenin tipinde olmayan özellik yok) denetlenir, satır yazılır ve işlem geçmişine "Şube özelliği" düşer. İki sekme aynı anda karaokeyi iki
  * şubede açamaz: ikincisi kilidi bekler, kütüğü yeniden okur ve reddedilir. Değişiklik yoksa yazmaz. Kasaya giden profil
- * değişiyorsa (varsayılan dışı şubede profile giren özellik) profilin damgası da yazılır.
+ * değişiyorsa (varsayılan dışı şubede profile giren özellik) profilin damgası da yazılır. Mağazada stok ya da iç depolar değişirse
+ * kasaya giden son bilinen yerler de değişir: menü işareti aynı işlemde oynar (kafede ek yazım yok).
  */
 export async function setBranchFeatureTx(
   tx: Tx,
@@ -73,6 +75,7 @@ export async function setBranchFeatureTx(
     .update(s.branches)
     .set({ features: next, updatedAt: new Date(), ...(damga ? { profileChangedAt: new Date() } : {}) })
     .where(eq(s.branches.id, d.branchId));
+  await rafOzelligiIsareti(tx, branch, { ...branch, features: next });
   await logSetting(tx, me, "Şube özelliği", `${branch.name} · ${featureLabel(d.feature)}: ${d.on ? "açıldı" : "kapatıldı"}`, d.branchId);
   return { features: next, changed: true };
 }

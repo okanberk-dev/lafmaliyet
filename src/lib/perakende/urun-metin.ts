@@ -233,6 +233,11 @@ export interface UrunMetinleri {
   stokBildirilmedi: string;
   stokOzetteYok: string;
   stokKapaliKisa: string;
+  /** Kasa denemedeyken adedin yanındaki rozet */
+  denemeStogu: string;
+  /** Son bilinen yer (src/lib/perakende/raf-yeri.ts) */
+  sonYer: string;
+  sonBilgi: (an: string) => string;
   // Ürün bul
   okutEtiket: string;
   okutYerTutucu: string;
@@ -465,6 +470,9 @@ const TR: UrunMetinleri = {
   stokBildirilmedi: "Kasa henüz stok bildirmedi",
   stokOzetteYok: "Kasanın stok bildiriminde yok",
   stokKapaliKisa: "Stok kapalı",
+  denemeStogu: "Deneme stoğu",
+  sonYer: "Son bilinen yeri",
+  sonBilgi: (an) => `son bilgi: ${an}`,
   okutEtiket: "Okut ya da kodu yaz",
   okutYerTutucu: "Barkod ya da stok kodu",
   bul: "Bul",
@@ -694,6 +702,9 @@ const EN: UrunMetinleri = {
   stokBildirilmedi: "The till has not reported stock yet",
   stokOzetteYok: "Not in the till's stock report",
   stokKapaliKisa: "Stock off",
+  denemeStogu: "Training stock",
+  sonYer: "Last known location",
+  sonBilgi: (an) => `last noted: ${an}`,
   okutEtiket: "Scan or type the code",
   okutYerTutucu: "Barcode or SKU",
   bul: "Find",
