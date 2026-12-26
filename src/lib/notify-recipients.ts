@@ -188,9 +188,8 @@ export function listsText(lists: readonly RecipientList[], dil: Dil = "tr"): str
  * Kullanıcılar: kaydedilen hesap e-posta almıyor (personel, müdür ya da pasif) ve adresi bir listede. Gönderim onu
  * zaten düşürür; yönetici listeyi temizlesin diye söylenir
  */
-export function userListNotice(user: { name: string; email: string }, reason: BlockReason, lists: readonly RecipientList[]): string {
-  const who = reason === "staff" ? "personel hesabına" : reason === "manager" ? "müdür hesabına" : reason === "kapsamli" ? "şubelerle sınırlı yöneticiye" : "pasif hesaba";
-  return `${user.name} (${user.email}) ${listsText(lists)} arasında; ${who} bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.`;
+export function userListNotice(user: { name: string; email: string }, reason: BlockReason, lists: readonly RecipientList[], dil: Dil = "tr"): string {
+  return aliciMetin(dil).hesapNotu.gitmez[reason](`${user.name} (${user.email})`, listsText(lists, dil));
 }
 
 /**
@@ -198,19 +197,16 @@ export function userListNotice(user: { name: string; email: string }, reason: Bl
  * değil (giriş e-postası değişti ya da hesap silindi). Gönderim onu hesabı olmayan adres sayar, e-posta gider; yönetici
  * istemiyorsa listeden kaldırsın diye söylenir
  */
-export function oldAddressNotice(user: { name: string; email: string }, lists: readonly RecipientList[], why: "rename" | "delete"): string {
-  const what = why === "rename" ? `${user.name} hesabının eski adresi ${user.email}` : `${user.name} (${user.email})`;
-  const because = why === "rename" ? "adres artık hiçbir hesaba ait değil" : "hesap silindiği için adres hiçbir hesaba ait değil";
-  return `${what} ${listsText(lists)} arasında; ${because}, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.`;
+export function oldAddressNotice(user: { name: string; email: string }, lists: readonly RecipientList[], why: "rename" | "delete", dil: Dil = "tr"): string {
+  return aliciMetin(dil).hesapNotu.eskiAdres[why](user.name, user.email, listsText(lists, dil));
 }
 
 /**
  * Şubelerle sınırlı yöneticinin hesabı silindi ya da giriş e-postası değişti: eski adresin bildirim satırı onun şubelerinin
  * dışını da taşıyordu, aynı işlemde kapatıldı (sinirliAdresiKapat)
  */
-export function kapananAdresNotu(user: { name: string; email: string }, why: "rename" | "delete"): string {
-  const what = why === "rename" ? `${user.name} hesabının eski adresi ${user.email}` : `${user.name} (${user.email})`;
-  return `${what} ${RECIPIENT_LIST_LABEL.digest} arasında kapatıldı: adres onun şubelerinden fazlasının e-postasına yazılıydı. Gerekiyorsa listeden yeniden açın.`;
+export function kapananAdresNotu(user: { name: string; email: string }, why: "rename" | "delete", dil: Dil = "tr"): string {
+  return aliciMetin(dil).hesapNotu.kapandi[why](user.name, user.email);
 }
 
 /** Listenin bütün adresleri düştü: "Alıcıların hepsi personel, müdür ya da pasif hesaba ait: ayse@… (personel hesabı)." */

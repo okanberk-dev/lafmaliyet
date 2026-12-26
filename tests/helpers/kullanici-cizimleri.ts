@@ -14,6 +14,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { AccessInfo } from "../../src/app/panel/kullanicilar/access";
 import type { UserBranchOption, UserRow } from "../../src/app/panel/kullanicilar/users-client";
 import { DilSaglayici } from "../../src/components/dil/dil-saglayici";
+import { IsYeriSaglayici } from "../../src/components/panel/is-yeri";
+import type { IsYeri } from "../../src/lib/branch-features";
 import type { Dil } from "../../src/lib/dil";
 
 const require = createRequire(import.meta.url);
@@ -37,8 +39,9 @@ export function eylemleriTaklitEt(): void {
 
 const sayfa = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as unknown as NonNullable<ComponentProps<typeof AppRouterContext.Provider>["value"]>;
 
-export function dildeCiz(dil: Dil, govde: ReactNode, { yol = "/panel/kullanicilar", adres = "" }: { yol?: string; adres?: string } = {}): string {
-  const dilli = createElement(DilSaglayici, { dil } as ComponentProps<typeof DilSaglayici>, govde);
+export function dildeCiz(dil: Dil, govde: ReactNode, { yol = "/panel/kullanicilar", adres = "", isYeri }: { yol?: string; adres?: string; isYeri?: IsYeri } = {}): string {
+  const icerik = isYeri ? createElement(IsYeriSaglayici, { deger: isYeri }, govde) : govde;
+  const dilli = createElement(DilSaglayici, { dil } as ComponentProps<typeof DilSaglayici>, icerik);
   return renderToStaticMarkup(
     createElement(AppRouterContext.Provider, { value: sayfa }, createElement(PathnameContext.Provider, { value: yol }, createElement(SearchParamsContext.Provider, { value: new URLSearchParams(adres) }, dilli))),
   );
@@ -111,12 +114,15 @@ export async function kullaniciCizimleri(): Promise<Record<string, (dil: Dil) =>
   return out;
 }
 
+/** React'in yorumları ve kimlikleri olmadan HTML */
+export const sade = (html: string): string => html.replace(/<!--.*?-->/gs, "").replace(/_R_[a-z0-9]*_/gi, "_R_").replace(/:R[a-z0-9]*:/gi, "_R_");
+
 /**
  * Çizimin Türkçe izi (tests/fixtures/para-altin/dil-kullanici-sube): HTML'in özeti ve okunan metni. React'in yorumları ve
  * kimlikleri (`useId`) ağacın yerine bağlıdır, izde yoktur
  */
 export function turkceIz(html: string): { ozet: string; metin: string } {
-  const duz = html.replace(/<!--.*?-->/gs, "").replace(/_R_[a-z0-9]*_/gi, "_R_").replace(/:R[a-z0-9]*:/gi, "_R_");
+  const duz = sade(html);
   return { ozet: createHash("sha256").update(duz).digest("hex"), metin: duz.replace(/<(script|style)\b.*?<\/\1>/gs, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() };
 }
 

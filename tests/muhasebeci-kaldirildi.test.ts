@@ -16,6 +16,7 @@ import { blockReasonOf, RECIPIENT_LISTS } from "../src/lib/notify-recipients";
 import { ASSIGNABLE_ROLES, CAPABILITIES, canOpen, homeFor, isRetiredRole, isRole, RETIRED_ROLES, retiredRedirect, ROLE_PERMISSIONS, TWO_FACTOR_ROLES } from "../src/lib/roles";
 import { asistanRoluIzinli, asistanSesAyariOf, ASISTAN_ROLLERI } from "../src/server/asistan-ses/bayrak";
 import { semaKaynagi } from "./helpers/bolunmus-kaynak";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 process.env.AUTH_SECRET ??= "muhasebeci-kaldirildi-saf-testi-icin-otuz-iki-karakter";
 
@@ -81,9 +82,9 @@ test("Kullanıcılar ve Yönetim konsolu: muhasebeci seçeneği yok; sunucu rol�
   const users = read("src/app/panel/kullanicilar/users-client.tsx");
   assert.doesNotMatch(users, /value: "accountant"/);
   assert.match(read("src/app/yonetim/(konsol)/yoneticiler/yoneticiler-client.tsx"), /const ALT_ROLLER: readonly YeniAltRol\[\] = \["manager", "staff"\];/);
-  const settings = read("src/server/actions/settings.ts");
-  assert.match(settings, /const zRole = z\.enum\(ASSIGNABLE_ROLES, \{ message: RETIRED_ROLE_REFUSAL \}\);/);
-  assert.match(settings, /if \(next && isRetiredRole\(before\.role\)\) throw new UserError\(RETIRED_ROLE_REFUSAL\);/);
+  const settings = turkceKaynak("src/server/actions/settings.ts");
+  assert.match(settings, /const zRole = z\.enum\(ASSIGNABLE_ROLES, \{ message: "Muhasebeci rolü kaldırıldı: yönetici, müdür ya da personel seçin" \}\);/);
+  assert.match(settings, /if \(next && isRetiredRole\(before\.role\)\) throw new UserError\("Muhasebeci rolü kaldırıldı: yönetici, müdür ya da personel seçin"\);/);
   // Giriş ve oturum
   assert.match(read("src/server/actions/auth.ts"), /if \(!user \|\| !user\.active \|\| isRetiredRole\(user\.role\)\) \{/);
   assert.match(read("src/server/auth/dal.ts"), /if \(isRetiredRole\(u\.role\)\) return null;/);

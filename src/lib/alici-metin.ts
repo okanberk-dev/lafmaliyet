@@ -28,6 +28,27 @@ export const aliciMetin = katalog("alici", {
     ve2: " ve ",
     hicbiriBuEPostayi: (subject: string | number, dropped: string | number) => `${subject} hiçbiri bu e-postayı alamıyor: ${dropped}.`,
     hepsiPersonelMudurYa: (subject: string | number, dropped: string | number) => `${subject} hepsi personel, müdür ya da pasif hesaba ait: ${dropped}.`,
+    /** Kullanıcılar: hesap kaydedilince ya da silinince adresinin bildirim listelerindeki durumu */
+    hesapNotu: {
+      gitmez: {
+        staff: (kim: string, listeler: string) => `${kim} ${listeler} arasında; personel hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.`,
+        manager: (kim: string, listeler: string) => `${kim} ${listeler} arasında; müdür hesabına bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.`,
+        kapsamli: (kim: string, listeler: string) => `${kim} ${listeler} arasında; şubelerle sınırlı yöneticiye bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.`,
+        inactive: (kim: string, listeler: string) => `${kim} ${listeler} arasında; pasif hesaba bu e-posta gitmez. Gerekmiyorsa listeden kaldırın.`,
+      },
+      eskiAdres: {
+        rename: (ad: string, eposta: string, listeler: string) =>
+          `${ad} hesabının eski adresi ${eposta} ${listeler} arasında; adres artık hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.`,
+        delete: (ad: string, eposta: string, listeler: string) =>
+          `${ad} (${eposta}) ${listeler} arasında; hesap silindiği için adres hiçbir hesaba ait değil, bu adrese e-posta gider. Gerekmiyorsa listeden kaldırın.`,
+      },
+      kapandi: {
+        rename: (ad: string, eposta: string) =>
+          `${ad} hesabının eski adresi ${eposta} sabah e-postasının bildirim adresleri arasında kapatıldı: adres onun şubelerinden fazlasının e-postasına yazılıydı. Gerekiyorsa listeden yeniden açın.`,
+        delete: (ad: string, eposta: string) =>
+          `${ad} (${eposta}) sabah e-postasının bildirim adresleri arasında kapatıldı: adres onun şubelerinden fazlasının e-postasına yazılıydı. Gerekiyorsa listeden yeniden açın.`,
+      },
+    },
   },
   en: {
     kasaRaporuAlicilari: "cash report recipients",
@@ -54,5 +75,25 @@ export const aliciMetin = katalog("alici", {
     ve2: " and ",
     hicbiriBuEPostayi: (subject, dropped) => `${subject}: none of them can receive this email: ${dropped}.`,
     hepsiPersonelMudurYa: (subject, dropped) => `${subject}: all belong to staff, branch manager or inactive accounts: ${dropped}.`,
+    hesapNotu: {
+      gitmez: {
+        staff: (kim, listeler) => `${kim} is on the list of ${listeler}; this email isn’t sent to a staff account. Remove the address from the list if it isn’t needed.`,
+        manager: (kim, listeler) => `${kim} is on the list of ${listeler}; this email isn’t sent to a branch manager account. Remove the address from the list if it isn’t needed.`,
+        kapsamli: (kim, listeler) => `${kim} is on the list of ${listeler}; this email isn’t sent to an admin limited to some branches. Remove the address from the list if it isn’t needed.`,
+        inactive: (kim, listeler) => `${kim} is on the list of ${listeler}; this email isn’t sent to an inactive account. Remove the address from the list if it isn’t needed.`,
+      },
+      eskiAdres: {
+        rename: (ad, eposta, listeler) =>
+          `${ad}’s old address ${eposta} is on the list of ${listeler}; it no longer belongs to any account, so emails are sent to it. Remove it from the list if it isn’t needed.`,
+        delete: (ad, eposta, listeler) =>
+          `${ad} (${eposta}) is on the list of ${listeler}; the account was deleted, so the address belongs to no account and emails are sent to it. Remove it from the list if it isn’t needed.`,
+      },
+      kapandi: {
+        rename: (ad, eposta) =>
+          `${ad}’s old address ${eposta} was turned off in the list of morning email recipients: it was receiving emails about more than their branches. Turn it on again in the list if needed.`,
+        delete: (ad, eposta) =>
+          `${ad} (${eposta}) was turned off in the list of morning email recipients: the address was receiving emails about more than their branches. Turn it on again in the list if needed.`,
+      },
+    },
   },
 });

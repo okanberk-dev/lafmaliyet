@@ -8,14 +8,15 @@ import { dilAlani, linkAccessInfo, markaAlani, type AccessInfo } from "@/app/pan
 import { asilAdresRet, asilHesapRet, isAnaAdminEmail, yoneticiDuzenlemeIsi, yoneticiHesabi } from "@/lib/asil-yonetici";
 import { authMetin } from "@/lib/auth-metin";
 import { bicim } from "@/lib/dil/bicim";
-import { cozHata, dilli, ikiDilde } from "@/lib/dil/hata";
+import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "@/lib/constants";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
 import { kararHata } from "@/lib/karar-hata-metin";
 import { CALC_VERSION_KEY, CALC_VERSION_MAX, isMonthSettingKey, isVersionKey } from "@/lib/month-settings";
+import { kullaniciHata } from "@/lib/kullanici-hata-metin";
 import { blockReasonOf, kapananAdresNotu, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
-import { ASSIGNABLE_ROLES, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, RETIRED_ROLE_REFUSAL } from "@/lib/roles";
+import { ASSIGNABLE_ROLES, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole } from "@/lib/roles";
 import { linkedDeleteText } from "@/lib/staff-link";
 import { subesizHesapRet } from "@/lib/perakende/magaza-yetkileri";
 import { needsStepUp, stepUpWhat, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
@@ -30,7 +31,7 @@ import { hesapMarkasi } from "@/server/notify/hesap-markasi";
 import { listBranches, listBranchesTam } from "@/server/branches";
 import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
-import { iletiDiliOf } from "@/server/dil";
+import { iletiDiliOf, istekDili } from "@/server/dil";
 import { hesapKapisi, kapsamKaydiKapisi, kapsamliKisiOf, kapsamYazimKapisi } from "@/server/kapsam-kosulu";
 import { kapsamDisiListeler, listsWithEmail, sinirliAdresiKapat } from "@/server/notify/recipients";
 import { applySettingChange, removeSettingVersion, restoreSettingVersions, type VersionSnapshot } from "@/server/setting-versions";
@@ -52,10 +53,10 @@ async function listNotice(user: { name: string; email: string; role: Role; activ
   const reason = blockReasonOf(user);
   if (!reason) {
     const disi = yoneticiHesabi(user.role) ? await kapsamDisiListeler(user.email) : [];
-    return disi.length ? userListNotice(user, "kapsamli", disi) : null;
+    return disi.length ? userListNotice(user, "kapsamli", disi, await istekDili()) : null;
   }
   const lists = await listsWithEmail(user.email, undefined, { gorunen: true });
-  return lists.length ? userListNotice(user, reason, lists) : null;
+  return lists.length ? userListNotice(user, reason, lists, await istekDili()) : null;
 }
 
 /**
@@ -69,7 +70,8 @@ async function listNotice(user: { name: string; email: string; role: Role; activ
 async function oldAddressListNotice(user: { name: string; email: string }, blocked: boolean, why: "rename" | "delete", ayrilan: { sinirli: boolean; kapandi: boolean }): Promise<string | null> {
   if (!blocked && !ayrilan.sinirli) return null;
   const lists = (await listsWithEmail(user.email, undefined, { gorunen: true })).filter((l) => !(ayrilan.kapandi && l === "digest"));
-  return [ayrilan.kapandi ? kapananAdresNotu(user, why) : null, lists.length ? oldAddressNotice(user, lists, why) : null].filter(Boolean).join(" ") || null;
+  const dil = await istekDili();
+  return [ayrilan.kapandi ? kapananAdresNotu(user, why, dil) : null, lists.length ? oldAddressNotice(user, lists, why, dil) : null].filter(Boolean).join(" ") || null;
 }
 const settingsSchema = z.object({
   kdv: numKey.min(0).max(1),
@@ -341,7 +343,7 @@ async function userBranch(me: KapsamKisisi, role: Role, branchId: string | null 
     return { id: null, name: null };
   }
   const b = branches.find((x) => x.id === branchId && x.kind === "fiziksel" && (x.active || x.id === keep));
-  if (!b) throw new UserError("Şube bulunamadı ya da pasif (sayfayı yenileyin)");
+  if (!b) throw new UserError(dilli(kullaniciHata, (m) => m.subeYok));
   return { id: b.id, name: b.name };
 }
 
@@ -349,7 +351,7 @@ async function userBranch(me: KapsamKisisi, role: Role, branchId: string | null 
  * Rol seçimi: yalnız verilebilen roller (src/lib/roles.ts › ASSIGNABLE_ROLES). Muhasebeci 4 Aralık 2026'da kaldırıldı:
  * yeni hesaba ve rol değişikliğine verilemez
  */
-const zRole = z.enum(ASSIGNABLE_ROLES, { message: RETIRED_ROLE_REFUSAL });
+const zRole = z.enum(ASSIGNABLE_ROLES, { message: zMetin(kullaniciHata, (m) => m.muhasebeciKalkti) });
 
 /** Pencere açılırken okunan rol (eski hesabın kaldırılan rolü de olabilir; yalnız karşılaştırılır) */
 const zSeenRole = z.enum(["admin", "manager", "staff", "accountant"]);
@@ -358,9 +360,9 @@ const zSeenRole = z.enum(["admin", "manager", "staff", "accountant"]);
 const roleWord = (role: Role) => ROLES[role].toLocaleLowerCase("tr-TR");
 
 /** Müdürün şubesi seçilmeden kayıt */
-const MANAGER_BRANCH_REQUIRED = "Müdürün şubesini seçin: müdür yalnız kendi şubesini yönetir";
+const MANAGER_BRANCH_REQUIRED = dilli(kullaniciHata, (m) => m.mudurunSubesi);
 /** Şubelerle sınırlı yönetici şubesiz (bütün kafe şubelerinde çalışan) personel açamaz */
-const STAFF_BRANCH_REQUIRED = "Personelin şubesini seçin: hesabınız yalnız kendi şubelerinizin personelini yönetir";
+const STAFF_BRANCH_REQUIRED = dilli(kullaniciHata, (m) => m.personelinSubesi);
 
 /** Şubelerle sınırlı yöneticinin açık şubesi yoksa aktif yapılsa da giremez: önce konsolda açık bir şube eklenir */
 async function acikSubesiOlmali(u: { id: number; role: Role; branchScoped: boolean; email: string }) {
@@ -374,7 +376,7 @@ const zKisiDili = z.enum(["tr", "en"]).nullable().optional();
 const userSchema = z.object({
   id: z.number().int().positive(),
   name: zText(dilli(authMetin, (m) => m.ad), 80),
-  email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin"),
+  email: z.string().trim().toLowerCase().email(zMetin(authMetin, (m) => m.giris.eposta)),
   role: zRole,
   active: z.boolean(),
   branchId: zUserBranch,
@@ -390,7 +392,7 @@ const userSchema = z.object({
 });
 
 /** Pencere açıkken başka sekmede ya da başka bir yöneticinin yaptığı değişiklik eski formla geri yazılmasın */
-const STALE_USER = "Bu kullanıcı bu arada değişti; liste yenilendi, pencereyi kapatıp yeniden açın";
+const STALE_USER = dilli(kullaniciHata, (m) => m.buArada);
 
 /**
  * Kullanıcıyı günceller (eklemek createUser'da). Kendi hesabınızın parolası ve e-postası burada değişmez, Hesabım'da
@@ -434,19 +436,19 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
       .select({ dup: count() })
       .from(s.users)
       .where(and(eq(s.users.email, data.email), ne(s.users.id, data.id)));
-    if (dup > 0) throw new UserError("Bu e-posta başka bir kullanıcıda kayıtlı");
+    if (dup > 0) throw new UserError(dilli(authMetin, (m) => m.hesap.epostaKayitli));
     // yönetici-kapsamı: muaf kendi satırı; şubelerle sınırlı yönetici hesapKapisi'nda durur
-    if (data.id === me.id && (data.role !== "admin" || !data.active)) throw new UserError("Kendi yönetici yetkinizi kaldıramazsınız");
+    if (data.id === me.id && (data.role !== "admin" || !data.active)) throw new UserError(dilli(kullaniciHata, (m) => m.kendiYetkiniz));
     // yönetici-kapsamı: muaf son etkin yönetici sayımı, kişinin yetkisi değil
     if (data.role !== "admin" || !data.active) {
       const [{ n }] = await db
         .select({ n: count() })
         .from(s.users)
         .where(and(eq(s.users.role, "admin"), eq(s.users.active, true), ne(s.users.id, data.id)));
-      if (n === 0) throw new UserError("En az bir aktif yönetici kalmalı");
+      if (n === 0) throw new UserError(dilli(kullaniciHata, (m) => m.sonYonetici));
     }
     const [before] = await db.select().from(s.users).where(eq(s.users.id, data.id)).limit(1);
-    if (!before) throw new UserError("Kullanıcı bulunamadı");
+    if (!before) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     const { seen } = data;
     if (
       before.name !== seen.name ||
@@ -458,7 +460,7 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
       refresh();
       throw new UserError(STALE_USER);
     }
-    if (data.id === me.id && (data.password || data.email !== before.email)) throw new UserError("Kendi parolanızı ve e-postanızı Hesabım'dan değiştirin");
+    if (data.id === me.id && (data.password || data.email !== before.email)) throw new UserError(dilli(kullaniciHata, (m) => m.kendiGirisiniz));
     const branch = await userBranch(me, data.role, data.branchId, before.branchId);
     const yoneticiOluyor = !yoneticiHesabi(before.role) && yoneticiHesabi(data.role);
     const yoneticilikAlinir = yoneticiHesabi(before.role) && !yoneticiHesabi(data.role);
@@ -536,10 +538,10 @@ export async function setUserActive(id: number, active: boolean, confirm?: StepU
     const me = (await getYonetimUser()) ?? (await requireAdmin("sube"));
     const userId = z.number().int().positive().parse(id);
     const next = z.boolean().parse(active);
-    if (userId === me.id) throw new UserError("Kendi hesabınızı pasif yapamazsınız");
+    if (userId === me.id) throw new UserError(dilli(kullaniciHata, (m) => m.kendiPasif));
     const db = getDb();
     const [before] = await db.select().from(s.users).where(eq(s.users.id, userId)).limit(1);
-    if (!before) throw new UserError("Kullanıcı bulunamadı");
+    if (!before) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     hesapKapisi(me, before);
     const guarded = asilHesapRet(me, before, "hesapErisimi");
     if (guarded) throw new UserError(guarded);
@@ -549,7 +551,7 @@ export async function setUserActive(id: number, active: boolean, confirm?: StepU
       return { notice: null };
     }
     // Kaldırılan rolün (muhasebeci) eski hesabı yeniden aktif yapılamaz: önce yeni bir rol seçilir (Düzenle)
-    if (next && isRetiredRole(before.role)) throw new UserError(RETIRED_ROLE_REFUSAL);
+    if (next && isRetiredRole(before.role)) throw new UserError(dilli(kullaniciHata, (m) => m.muhasebeciKalkti));
     if (next) await acikSubesiOlmali(before);
     // yönetici-kapsamı: muaf hedef yönetici: yalnız asıl yönetici (requireAnaAdmin)
     if (!next && before.role === "admin") {
@@ -557,7 +559,7 @@ export async function setUserActive(id: number, active: boolean, confirm?: StepU
         .select({ n: count() })
         .from(s.users)
         .where(and(eq(s.users.role, "admin"), eq(s.users.active, true), ne(s.users.id, userId)));
-      if (n === 0) throw new UserError("En az bir aktif yönetici kalmalı");
+      if (n === 0) throw new UserError(dilli(kullaniciHata, (m) => m.sonYonetici));
     }
     const change: StepUpCase = { kind: "save", before, after: { role: before.role, active: next, email: before.email, password: false } };
     if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${before.email}`);
@@ -580,20 +582,20 @@ const createSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("password"),
     name: zText(dilli(authMetin, (m) => m.ad), 80),
-    email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin"),
+    email: z.string().trim().toLowerCase().email(zMetin(authMetin, (m) => m.giris.eposta)),
     role: zRole,
     active: z.boolean(),
     branchId: zUserBranch,
     kapsam: zKapsamSecimi.optional(),
-    password: z.string().max(200, "Parola en fazla 200 karakter olabilir"),
+    password: z.string().max(200, zMetin(authMetin, (m) => m.parola.enFazla)),
     locale: zKisiDili,
   }),
   z.object({
     mode: z.literal("invite"),
     name: zText(dilli(authMetin, (m) => m.ad), 80),
-    email: z.string().trim().toLowerCase().email("Geçerli bir e-posta girin"),
+    email: z.string().trim().toLowerCase().email(zMetin(authMetin, (m) => m.giris.eposta)),
     role: zRole,
-    active: z.literal(true, { message: "Davet edilen kullanıcı aktif olmalı" }),
+    active: z.literal(true, { message: zMetin(kullaniciHata, (m) => m.davetliAktif) }),
     branchId: zUserBranch,
     kapsam: zKapsamSecimi.optional(),
     locale: zKisiDili,
@@ -623,7 +625,7 @@ export async function createUser(input: z.input<typeof createSchema>, confirm?: 
     // Asıl yöneticinin adresiyle hesap açılamaz, o hesap yokken de (docs/ROLLER.md › Asıl yönetici)
     const address = asilAdresRet({ next: data.email, before: null });
     if (address) throw new UserError(address);
-    if (dup > 0) throw new UserError("Bu e-posta başka bir kullanıcıda kayıtlı");
+    if (dup > 0) throw new UserError(dilli(authMetin, (m) => m.hesap.epostaKayitli));
     const branch = await userBranch(me, data.role, data.branchId ?? null);
     // yönetici-kapsamı: tam-kutuk yeni yöneticinin kapsam seçimi (yalnız asıl yönetici)
     const kutuk = yoneticiHesabi(data.role) ? await listBranchesTam() : [];
@@ -665,10 +667,10 @@ export async function deleteUser(id: number, confirm?: StepUpConfirm) {
   return attempt(async () => {
     const me = (await getYonetimUser()) ?? (await requireAdmin("sube"));
     const userId = z.number().int().positive().parse(id);
-    if (userId === me.id) throw new UserError("Kendi hesabınızı silemezsiniz");
+    if (userId === me.id) throw new UserError(dilli(kullaniciHata, (m) => m.kendiSilme));
     const db = getDb();
     const [u] = await db.select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, branchId: s.users.branchId }).from(s.users).where(eq(s.users.id, userId)).limit(1);
-    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (!u) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     hesapKapisi(me, u);
     const guarded = asilHesapRet(me, u, "hesapSilme");
     if (guarded) throw new UserError(guarded);
@@ -679,18 +681,18 @@ export async function deleteUser(id: number, confirm?: StepUpConfirm) {
         .select({ n: count() })
         .from(s.users)
         .where(and(eq(s.users.role, "admin"), eq(s.users.active, true), ne(s.users.id, userId)));
-      if (n === 0) throw new UserError("En az bir aktif yönetici kalmalı");
+      if (n === 0) throw new UserError(dilli(kullaniciHata, (m) => m.sonYonetici));
     }
     // Parola sorulmadan önce (yönetici hesabında); kesin denetim aşağıda kilit altında
     const linked = await staffLinkedTo(db, userId);
-    if (linked.length) throw new UserError(linkedDeleteText(linked));
+    if (linked.length) throw new UserError(ikiDilde((dil) => linkedDeleteText(linked, dil)));
     const change: StepUpCase = { kind: "delete", targetRole: u.role };
     if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${u.email}`);
     const ayrilan = await db.transaction(async (tx) => {
       // Bağlanmakta olan hesap da görülür: saveStaff aynı kilidi tutar (lockStaffLinks)
       await lockStaffLinks(tx);
       const now = await staffLinkedTo(tx, userId);
-      if (now.length) throw new UserError(linkedDeleteText(now));
+      if (now.length) throw new UserError(ikiDilde((dil) => linkedDeleteText(now, dil)));
       const sonuc = await sinirliAdresiKapat(tx, u.email);
       await tx.delete(s.users).where(eq(s.users.id, userId));
       return sonuc;
@@ -711,10 +713,10 @@ export async function resetUserTwoFactor(id: number, confirm?: StepUpConfirm) {
   return attempt(async () => {
     const me = (await getYonetimUser()) ?? (await requireAdmin("sube"));
     const userId = z.number().int().positive().parse(id);
-    if (userId === me.id) throw new UserError("Kendi iki adımlı doğrulamanızı Hesabım'dan (parolanızla) kapatın");
+    if (userId === me.id) throw new UserError(dilli(kullaniciHata, (m) => m.kendiIkiAdim));
     const db = getDb();
     const [target] = await db.select({ email: s.users.email, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(eq(s.users.id, userId)).limit(1);
-    if (!target) throw new UserError("Kullanıcı bulunamadı");
+    if (!target) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     hesapKapisi(me, target);
     const guarded = asilHesapRet(me, target, "hesapIkiAdim");
     if (guarded) throw new UserError(guarded);
@@ -726,7 +728,7 @@ export async function resetUserTwoFactor(id: number, confirm?: StepUpConfirm) {
       .set({ totpEnabled: false, totpSecret: null, totpLastStep: null, recoveryCodes: null, sessionVersion: sql`${s.users.sessionVersion} + 1` })
       .where(eq(s.users.id, userId))
       .returning();
-    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (!u) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     await logActivity(me, "İki adımlı doğrulama sıfırlandı", u.email);
     refresh();
     return null;
@@ -746,7 +748,7 @@ export async function unlockUser(id: number, confirm?: StepUpConfirm) {
     const userId = z.number().int().positive().parse(id);
     const db = getDb();
     const [target] = await db.select({ email: s.users.email, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(eq(s.users.id, userId)).limit(1);
-    if (!target) throw new UserError("Kullanıcı bulunamadı");
+    if (!target) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     hesapKapisi(me, target);
     const guarded = asilHesapRet(me, target, "hesapKilidi");
     if (guarded) throw new UserError(guarded);
@@ -754,7 +756,7 @@ export async function unlockUser(id: number, confirm?: StepUpConfirm) {
     const change: StepUpCase = { kind: "unlock", targetRole: target.role };
     if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${target.email}`);
     const [u] = await db.update(s.users).set({ failedLogins: 0, lockedUntil: null }).where(eq(s.users.id, userId)).returning({ email: s.users.email });
-    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (!u) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     await db.delete(s.loginDeviceLocks).where(eq(s.loginDeviceLocks.userId, userId));
     await logActivity(me, "Hesap kilidi açıldı", u.email);
     refresh();
@@ -767,9 +769,9 @@ export async function signOutUserEverywhere(id: number, confirm?: StepUpConfirm)
   return attempt(async () => {
     const me = (await getYonetimUser()) ?? (await requireAdmin("sube"));
     const userId = z.number().int().positive().parse(id);
-    if (userId === me.id) throw new UserError("Kendi oturumlarınız için Hesabım'daki parola değişikliğini kullanın");
+    if (userId === me.id) throw new UserError(dilli(kullaniciHata, (m) => m.kendiOturum));
     const [target] = await getDb().select({ email: s.users.email, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(eq(s.users.id, userId)).limit(1);
-    if (!target) throw new UserError("Kullanıcı bulunamadı");
+    if (!target) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     hesapKapisi(me, target);
     const guarded = asilHesapRet(me, target, "hesapOturumlari");
     if (guarded) throw new UserError(guarded);
@@ -781,7 +783,7 @@ export async function signOutUserEverywhere(id: number, confirm?: StepUpConfirm)
       .set({ sessionVersion: sql`${s.users.sessionVersion} + 1` })
       .where(eq(s.users.id, userId))
       .returning({ email: s.users.email });
-    if (!u) throw new UserError("Kullanıcı bulunamadı");
+    if (!u) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
     await logActivity(me, "Oturumlar kapatıldı", u.email);
     refresh();
     return null;

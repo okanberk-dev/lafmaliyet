@@ -18,6 +18,7 @@
 import type { Dil } from "./dil";
 import { guvenlikEpostaMetin } from "./hesap-eposta-metin";
 import { TWO_FACTOR_ROLES } from "./roles";
+import { yoneticiMetin } from "./yonetici-metin";
 
 /** İki adımlı kurulum ekranı (panelin dışında: kabuk, zil ve canlı veri yüklenmez) */
 export const TWO_FACTOR_SETUP_PATH = "/giris/iki-adim";
@@ -53,8 +54,7 @@ export function needsTwoFactorSetup(u: { role: string; totpEnabled: boolean }, r
  * Kural, ekranlarda ve belgelerde aynı cümleyle (Kullanıcılar, Yardım; docs/ROLLER.md): isteğe bağlı, zorunluluk açıksa
  * üç rolde kurmadan panel yok, personelde hiç zorunlu değil
  */
-export const TWO_FACTOR_RULE_TEXT =
-  "İki adımlı doğrulama isteğe bağlıdır (Hesabım'dan açılır). Zorunluluk açıksa (ADMIN_2FA_REQUIRED=1) yönetici ve müdür kurmadan paneli kullanamaz; personelde her zaman isteğe bağlıdır.";
+export const TWO_FACTOR_RULE_TEXT = yoneticiMetin.tr.ikiAdim.kural;
 
 /** Hesabım › İki adımlı doğrulama kartının ilk sözcükleri (`required`: bu hesabın rolünde zorunlu, twoFactorRequiredFor) */
 export const twoFactorCardNote = (required: boolean) => (required ? "Bu hesapta zorunlu" : "İsteğe bağlı");
@@ -67,17 +67,16 @@ export const ADMIN_2FA_REQUIRED_TEXT = "Yönetici ve müdür hesaplarında iki a
  * girişte parolanın ardından kurulum ekranına gider ve yeni telefonuyla hemen kurar; değilse yalnız parola. Rolden
  * hesaplayan: twoFactorResetTextFor
  */
-export function twoFactorResetText(required: boolean): string {
-  return required
-    ? "Telefonunu kaybeden yönetici ya da müdür için. Girişte parolanın ardından kurulum ekranı açılır: yeni telefonuyla hemen yeniden kurar, kurana kadar paneli kullanamaz."
-    : "Telefonunu kaybeden kullanıcı için. Girişte yalnızca parola istenir; kişi Hesabım'dan yeniden kurabilir.";
+export function twoFactorResetText(required: boolean, dil: Dil = "tr"): string {
+  const m = yoneticiMetin(dil).ikiAdim;
+  return required ? m.sifirlaZorunlu : m.sifirla;
 }
 
 /**
  * Sıfırlama penceresinin metni hedefin rolüne göre: zorunluluk açıkken yönetici ve müdür kurulum ekranına
  * gider; personel (ya da zorunluluk kapalıyken herkes) yalnız parolayla girer
  */
-export const twoFactorResetTextFor = (role: string, required: boolean) => twoFactorResetText(twoFactorRequiredFor(role, required));
+export const twoFactorResetTextFor = (role: string, required: boolean, dil: Dil = "tr") => twoFactorResetText(twoFactorRequiredFor(role, required), dil);
 
 /** Hesabım'da kapatma penceresinin uyarısı (bu hesabın rolünde zorunluyken: yönetici, müdür) */
 export const ADMIN_2FA_DISABLE_NOTE =

@@ -1,13 +1,15 @@
 "use client";
 
 import { Check, ExternalLink, KeyRound, LockOpen, LogOut, Minus, Pencil, Send, ShieldCheck, ShieldOff, Trash2, UserPlus, Users } from "lucide-react";
-import { createContext, useContext, useEffect, useOptimistic, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useOptimistic, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { AnimatedNumber } from "@/components/akmanos/charts/animated-number";
 import { DilAlani } from "@/components/dil/dil-alani";
 import { dilMetin } from "@/components/dil/dil-metin";
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { toastUnreachable, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass, IconButton } from "@/components/ui/button";
@@ -17,6 +19,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { clearQuery, FilterBar, matches, SearchField, useQueryState, useQueryText } from "@/components/ui/filters";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/icon-tile";
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { DotList, EmptyState } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
@@ -26,26 +29,33 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
 import { KapsamRozetleri } from "@/components/yonetici-kapsami/rozetler";
 import { twoFactorRequiredFor, twoFactorResetTextFor } from "@/lib/admin-security";
-import { ASIL_EPOSTA_SABIT, ASIL_YONETICI, YONETICI_KONSOLDA, YONETICI_ROLU_KAPALI } from "@/lib/asil-yonetici";
+import { authMetin } from "@/lib/auth-metin";
 import { seciliKalanlar } from "@/lib/branches";
-import { ROLE_ORDER, ROLES, type Role } from "@/lib/constants";
-import { num } from "@/lib/format";
+import { ROLE_ORDER, type Role } from "@/lib/constants";
+import { cozHata } from "@/lib/dil/hata";
+import { kullaniciHata } from "@/lib/kullanici-hata-metin";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
-import { ADMIN_ROLE_HINT, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, MANAGER_ROLE_HINT, RETIRED_ROLE_REFUSAL, ROLE_PERMISSIONS, STAFF_ROLE_HINT, type AssignableRole } from "@/lib/roles";
+import { rolMetin } from "@/lib/rol-metin";
+import { rolIpucu, yetkiSatirlari } from "@/lib/rol-yetki-metin";
+import { BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, type AssignableRole } from "@/lib/roles";
 import { isStepUpError, isStepUpRequired, needsStepUp, stepUpChanges, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import type { Dil } from "@/lib/dil";
 import { cn } from "@/lib/utils";
 import type { HesapKapsami } from "@/lib/yonetici-kapsami";
+import { yoneticiMetin } from "@/lib/yonetici-metin";
 import { createAccessLink } from "@/server/actions/invites";
 import { createUser, deleteUser, resetUserTwoFactor, saveUser, setUserActive, signOutUserEverywhere, unlockUser } from "@/server/actions/settings";
 
 import { generatePassword, linkReason, relinkText, type AccessInfo } from "./access";
 import { AccessSheet } from "./access-sheet";
 import { CloseGuardFooter } from "./close-guard";
+import { erisimMetin } from "./erisim-metin";
+import { kullanicilarMetin } from "./kullanicilar-metin";
 import { PasswordField } from "./password-field";
-import { DELETE_TEXT, stepUpText, type StepUpText } from "./step-up-text";
+import { stepUpText, type StepUpText } from "./step-up-text";
 
-const count = (v: number) => num(Math.round(v), 0);
+/** Ekranın katalogu; alt bileşenler `m` ile alır */
+type Metin = typeof kullanicilarMetin.tr;
 
 /** Personelin bağlanabileceği şubeler (etkin fiziksel şubeler) */
 export interface UserBranchOption {
@@ -84,6 +94,7 @@ function useBranchName(id: string | null): string | null {
  * kasa raporu, kontrol listeleri o şubenin. Yönetici için gösterilmez; tek şube açıkken de gösterilmez.
  */
 function UserBranchField({ id, value, onChange, role }: { id: string; value: string; onChange: (v: string) => void; role: Role }) {
+  const m = useMetin(kullanicilarMetin);
   const required = useBranchRequired()(role);
   const hepsi = useContext(BranchesContext);
   // Silinenler'deki şube yalnız hesabın pencere açıldığındaki şubesiyse seçenekte (başka hesaba seçilemez)
@@ -95,20 +106,12 @@ function UserBranchField({ id, value, onChange, role }: { id: string; value: str
   if (branches.length < 2 && !value && !required && !magaza) return null;
   return (
     <Field
-      label="Şube"
+      label={m.sube.ad}
       htmlFor={id}
-      hint={
-        branchRequired(role)
-          ? "Müdür yalnız bu şubeyi görür ve yönetir; öteki şubeler ona kapalıdır. Zorunlu."
-          : required
-            ? "Personel paneli bu şubede açar; kasa raporu ve kontrol listeleri bu şubenin olur. Zorunlu."
-            : `Personel paneli bu şubede açar; kasa raporu ve kontrol listeleri bu şubenin olur. Bütün şubeler: kişi şubeyi kendisi seçer.${
-              magaza ? " Mağaza ve yurt dışı şubeleri Bütün şubeler'e girmez: o şubelerin personeline şubesini seçin, sonra şubesiz yapılamaz." : ""
-            }`
-      }
+      hint={branchRequired(role) ? m.sube.mudur : required ? m.sube.personelZorunlu : magaza ? m.sube.personelMagaza : m.sube.personel}
     >
       <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
-        <option value="">{required ? "Şube seçin" : "Bütün şubeler"}</option>
+        <option value="">{required ? m.sube.secin : m.sube.butun}</option>
         {branches.map((b) => (
           <option key={b.id} value={b.id}>
             {b.name}
@@ -139,6 +142,7 @@ type StepUpRequest = StepUpText & { run: (confirm: StepUpConfirm) => Promise<str
  * penceresinin içinde değil yanında bağlanır (ConfirmDialog'daki kural).
  */
 function useStepUp() {
+  const dil = useDil();
   const [request, setRequest] = useState<StepUpRequest | null>(null);
   const focusAfter = useRef<string | null>(null);
   useEffect(() => {
@@ -171,7 +175,7 @@ function useStepUp() {
       // Ağ kesildi ya da panel güncellendi (E-51): bildirim çıkar, form yerinde kalır
       return toastUnreachable(e);
     }
-    if (!res.ok && isStepUpRequired(res.error)) return ask(stepUpText({ kind: "fallback" }));
+    if (!res.ok && isStepUpRequired(res.error)) return ask(stepUpText({ kind: "fallback" }, dil));
     const after = done(res);
     if (after) document.getElementById(after.focus)?.focus();
   }
@@ -270,12 +274,14 @@ export function SubeSecenekleri({ branches, zorunlu, children }: { branches: rea
 
 /**
  * Yönetici satırlarının ve rol seçiminin tek cümlesi (docs/ROLLER.md › Yönetici hesapları); asıl yöneticiye konsolun
- * Yöneticiler sekmesine bağlantıyla. Satır tıklanınca pencere açılır: bağlantı tıklaması satıra geçmez
+ * Yöneticiler sekmesine bağlantıyla. Satır tıklanınca pencere açılır: bağlantı tıklaması satıra geçmez. `rol`: rol seçiminin altındaki cümle
  */
-function KonsolNotu({ konsolUrl, text = YONETICI_KONSOLDA }: { konsolUrl: string | null; text?: string }) {
+function KonsolNotu({ konsolUrl, rol = false }: { konsolUrl: string | null; rol?: boolean }) {
+  const m = useMetin(kullanicilarMetin);
+  const yonetici = useMetin(yoneticiMetin);
   return (
     <span className="text-xs leading-5 text-ink-mute">
-      {text}
+      {rol ? yonetici.roluKapali : yonetici.konsolda}
       {konsolUrl ? (
         <>
           {" "}
@@ -284,7 +290,7 @@ function KonsolNotu({ konsolUrl, text = YONETICI_KONSOLDA }: { konsolUrl: string
             onClick={(e) => e.stopPropagation()}
             className="inline-flex items-center gap-1 font-medium whitespace-nowrap text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
           >
-            Yönetim konsolunu aç <ExternalLink size={12} aria-hidden />
+            {m.konsoluAc} <ExternalLink size={12} aria-hidden />
           </a>
         </>
       ) : null}
@@ -307,6 +313,12 @@ function UsersList({
   twoFactorRequired?: boolean;
   konsolUrl?: string | null;
 }) {
+  const m = useMetin(kullanicilarMetin);
+  const onay = useMetin(erisimMetin).onay;
+  const yonetici = useMetin(yoneticiMetin);
+  const roller = useMetin(rolMetin);
+  const dil = useDil();
+  const { num } = useBicim();
   /**
    * Yönetici satırı herkese (asıl yönetici dahil) salt okunur: yönetici hesaplarını yalnız asıl yönetici Yönetim
    * konsolunda yönetir (docs/ROLLER.md › Yönetici hesapları; sunucu aynı kuralı denetler). Müdür ve personel satırları
@@ -331,7 +343,7 @@ function UsersList({
   const twoFactorCount = rows.filter((u) => u.active && u.twoFactor).length;
   const invitedCount = rows.filter((u) => u.active && u.invite !== "none").length;
 
-  const visible = rows.filter((u) => (role === "all" || u.role === role) && matches(`${u.name} ${u.email} ${ROLES[u.role]}`, query));
+  const visible = rows.filter((u) => (role === "all" || u.role === role) && matches(`${u.name} ${u.email} ${roller[u.role]}`, query));
   const filterActive = Boolean(query.trim()) || role !== "all";
   const clear = () => {
     setQuery("");
@@ -344,7 +356,7 @@ function UsersList({
   const saveActive = (u: UserRow, active: boolean, confirm?: StepUpConfirm) => setUserActive(u.id, active, confirm);
   const activeDone = (u: UserRow, active: boolean) => (res: ActionResult<{ notice?: string | null } | null>) => {
     if (!res.ok) return void toast.error(res.error);
-    toast.success(active ? `${u.name} yeniden aktif` : `${u.name} pasif yapıldı`);
+    toast.success(active ? m.liste.yenidenAktif(u.name) : m.liste.pasifYapildi(u.name));
     // Pasif hesabın adresi bir bildirim listesindeyse: e-posta artık gitmez, liste temizlensin (E-53)
     if (res.data?.notice) toast.warning(res.data.notice, { duration: 12_000 });
   };
@@ -364,7 +376,7 @@ function UsersList({
    */
   function toggle(u: UserRow, active: boolean) {
     if (needsStepUp({ kind: "save", before: u, after: { role: u.role, active, email: u.email, password: false } })) {
-      void stepUp.guard(stepUpText({ kind: "toggle", name: u.name, active, invite: u.invite }), (confirm) => saveActive(u, active, confirm), activeDone(u, active));
+      void stepUp.guard(stepUpText({ kind: "toggle", name: u.name, active, invite: u.invite }, dil), (confirm) => saveActive(u, active, confirm), activeDone(u, active));
     } else if (active) setActive(u, true);
     else setConfirmOff(u);
   }
@@ -398,14 +410,14 @@ function UsersList({
    * soru parola penceresinin içindedir (iki ayrı onay açılmaz).
    */
   function newLink(u: UserRow, keepEditor = false) {
-    if (needsStepUp({ kind: "link", targetRole: u.role })) createLink(u, keepEditor, stepUpText({ kind: "link", user: u }));
+    if (needsStepUp({ kind: "link", targetRole: u.role })) createLink(u, keepEditor, stepUpText({ kind: "link", user: u }, dil));
     else if (u.liveLink) setConfirmLink({ user: u, keepEditor });
     else createLink(u, keepEditor, null);
   }
 
   const addButton = (
     <Button onClick={() => setEditing("new")} className={cn(TAP, "max-sm:w-full sm:pointer-fine:h-9")}>
-      <UserPlus size={16} /> Kullanıcı ekle
+      <UserPlus size={16} /> {m.liste.ekle}
     </Button>
   );
 
@@ -413,22 +425,22 @@ function UsersList({
     <Card id="kullanicilar">
       <CardHeader
         icon={<Users />}
-        title="Kullanıcılar"
-        description="Giriş bilgilerini WhatsApp'tan ya da e-postayla siz iletirsiniz."
+        title={m.liste.baslik}
+        description={m.liste.aciklama}
         meta={
           <DotList className="w-full" itemClassName="whitespace-nowrap">
             <span className="inline-flex items-center gap-x-1.5">
-              <span>Aktif</span>
-              <AnimatedNumber value={activeCount} format={count} className="font-semibold text-ink tabular" />
+              <span>{m.liste.aktif}</span>
+              <AnimatedNumber value={activeCount} format={(v) => num(Math.round(v), 0)} className="font-semibold text-ink tabular" />
               <span className="text-ink-quiet">/</span>
-              <span className="tabular">{rows.length} kullanıcı</span>
+              <span className="tabular">{m.liste.kullanici(rows.length)}</span>
             </span>
             <span>
-              İki adımlı <span className="font-semibold text-ink tabular">{twoFactorCount}</span>
+              {m.liste.ikiAdimli} <span className="font-semibold text-ink tabular">{twoFactorCount}</span>
             </span>
             {invitedCount ? (
               <span>
-                Davet bekleyen <span className="font-semibold text-ink tabular">{invitedCount}</span>
+                {m.liste.davetBekleyen} <span className="font-semibold text-ink tabular">{invitedCount}</span>
               </span>
             ) : null}
           </DotList>
@@ -437,15 +449,15 @@ function UsersList({
         actionsClassName="max-sm:w-full"
       />
       {rows.length > 1 ? (
-        <FilterBar active={filterActive} onClear={clear} shown={visible.length} total={rows.length} unit="kullanıcı" className="px-5 pb-4">
-          <SearchField value={query} onChange={setQuery} placeholder="Ad ya da e-posta ara" label="Kullanıcı ara" className="w-full sm:w-64" />
+        <FilterBar active={filterActive} onClear={clear} shown={visible.length} total={rows.length} unit={m.liste.birim(rows.length)} className="px-5 pb-4">
+          <SearchField value={query} onChange={setQuery} placeholder={m.liste.araYer} label={m.liste.ara} className="w-full sm:w-64" />
           <Segmented<RoleFilter>
             value={role}
             onChange={setRole}
-            label="Role göre süz"
+            label={m.liste.roleGore}
             options={[
-              { value: "all", label: "Hepsi" },
-              ...ROLE_ORDER.map((r) => ({ value: r, label: ROLES[r] })),
+              { value: "all", label: m.liste.hepsi },
+              ...ROLE_ORDER.map((r) => ({ value: r, label: roller[r] })),
             ]}
           />
         </FilterBar>
@@ -453,29 +465,29 @@ function UsersList({
       {visible.length ? (
         <>
           {/* Telefonda tablo yerine kart listesi: rol, durum ve son giriş kaydırmadan görünür; uzun ad ve e-posta satır kırar */}
-          <ul className="divide-y divide-line border-t border-line sm:hidden" aria-label="Kullanıcılar">
+          <ul className="divide-y divide-line border-t border-line sm:hidden" aria-label={m.liste.baslik}>
             {visible.map((u) => {
               const me = u.id === meId;
               return (
                 <li key={u.id} className={cn("px-5 py-3.5", !u.active && "opacity-60")}>
                   <div className="flex items-start gap-3">
                     <Avatar name={u.name} />
-                    <button type="button" onClick={() => setEditing(u)} className="min-w-0 flex-1 cursor-pointer text-left" aria-label={`${u.name} kullanıcısını düzenle`}>
+                    <button type="button" onClick={() => setEditing(u)} className="min-w-0 flex-1 cursor-pointer text-left" aria-label={m.liste.duzenle(u.name)}>
                       <span className="block font-medium break-words text-ink">
                         {u.name}
-                        {me ? <span className="ml-1.5 text-xs font-normal text-ink-mute">(siz)</span> : null}
+                        {me ? <span className="ml-1.5 text-xs font-normal text-ink-mute">{m.liste.siz}</span> : null}
                       </span>
                       <span className="block text-[13px] wrap-anywhere text-ink-mute">{u.email}</span>
                       <span className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                         {/* // yönetici-kapsamı: muaf rozetin rengi */}
-                        <Badge tone={u.role === "admin" ? "solid" : "gray"}>{roleLabel(u.role)}</Badge>
-                        {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
+                        <Badge tone={u.role === "admin" ? "solid" : "gray"}>{isRetiredRole(u.role) ? m.rol.kaldirildi(roller[u.role]) : roller[u.role]}</Badge>
+                        {u.anaAdmin ? <Badge tone="violet">{yonetici.asilYonetici}</Badge> : null}
                         <BranchBadge user={u} />
-                        <KapsamRozetleri kapsam={u.kapsam} />
+                        <KapsamRozetleri kapsam={u.kapsam} dil={dil} />
                         <StatusBadge user={u} />
                         {u.invite === "none" ? <TwoFactorMark on={u.twoFactor} /> : null}
                       </span>
-                      <span className="mt-1.5 block text-xs text-ink-mute tabular">{lastLoginText(u)}</span>
+                      <span className="mt-1.5 block text-xs text-ink-mute tabular">{lastLoginText(m, u)}</span>
                     </button>
                     <RowActions user={u} me={me} guarded={guardedRow(u)} pending={pending} onToggle={(next) => toggle(u, next)} onEdit={() => setEditing(u)} />
                   </div>
@@ -486,7 +498,7 @@ function UsersList({
                   ) : null}
                   {u.invite !== "none" && u.active && !guardedRow(u) ? (
                     <Button variant="secondary" className={cn(TAP, "mt-3 w-full")} disabled={linkBusy === u.id} onClick={() => newLink(u)}>
-                      <Send size={15} /> {linkBusy === u.id ? "Oluşturuluyor…" : u.invite === "expired" ? "Yeni davet bağlantısı oluştur" : "Yeni davet bağlantısı (eskisi iptal)"}
+                      <Send size={15} /> {linkBusy === u.id ? m.liste.olusturuluyor : u.invite === "expired" ? m.liste.yeniDavet : m.liste.yeniDavetEski}
                     </Button>
                   ) : null}
                 </li>
@@ -498,14 +510,14 @@ function UsersList({
               <Table>
                 <THead>
                   <tr>
-                    <TH>Kullanıcı</TH>
-                    <TH>Rol</TH>
-                    <TH>Durum</TH>
+                    <TH>{m.liste.sutunKullanici}</TH>
+                    <TH>{m.liste.rol}</TH>
+                    <TH>{m.liste.durum}</TH>
                     {/* Tablette (sm–lg) ayrı sütun yerine durumun altında: tablo 768px'te yana kaymasın */}
-                    <TH className="hidden lg:table-cell">İki adımlı</TH>
-                    <TH>Son giriş</TH>
+                    <TH className="hidden lg:table-cell">{m.liste.ikiAdimli}</TH>
+                    <TH>{m.liste.sonGiris}</TH>
                     <TH>
-                      <span className="sr-only">Eylemler</span>
+                      <span className="sr-only">{m.liste.eylemler}</span>
                     </TH>
                   </tr>
                 </THead>
@@ -520,7 +532,7 @@ function UsersList({
                             <div className="min-w-0">
                               <p className="font-medium break-words text-ink">
                                 {u.name}
-                                {me ? <span className="ml-1.5 text-xs font-normal text-ink-mute">(siz)</span> : null}
+                                {me ? <span className="ml-1.5 text-xs font-normal text-ink-mute">{m.liste.siz}</span> : null}
                               </p>
                               <p className="text-[13px] wrap-anywhere text-ink-mute">{u.email}</p>
                             </div>
@@ -529,10 +541,10 @@ function UsersList({
                         <TD>
                           <div className="flex flex-wrap items-center gap-1.5">
                             {/* // yönetici-kapsamı: muaf rozetin rengi */}
-                            <Badge tone={u.role === "admin" ? "solid" : "gray"}>{roleLabel(u.role)}</Badge>
-                            {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
+                            <Badge tone={u.role === "admin" ? "solid" : "gray"}>{isRetiredRole(u.role) ? m.rol.kaldirildi(roller[u.role]) : roller[u.role]}</Badge>
+                            {u.anaAdmin ? <Badge tone="violet">{yonetici.asilYonetici}</Badge> : null}
                             <BranchBadge user={u} />
-                            <KapsamRozetleri kapsam={u.kapsam} />
+                            <KapsamRozetleri kapsam={u.kapsam} dil={dil} />
                           </div>
                           {guardedRow(u) ? (
                             <p className="mt-1 max-w-[16rem]">
@@ -553,7 +565,7 @@ function UsersList({
                         <TD className="hidden lg:table-cell">
                           {u.invite === "none" ? <TwoFactorMark on={u.twoFactor} /> : <span className="text-[13px] text-ink-quiet">—</span>}
                         </TD>
-                        <TD className="text-[13px] whitespace-nowrap text-ink-mute tabular">{lastLoginText(u, true)}</TD>
+                        <TD className="text-[13px] whitespace-nowrap text-ink-mute tabular">{lastLoginText(m, u, true)}</TD>
                         <TD>
                           <RowActions
                             user={u}
@@ -577,16 +589,16 @@ function UsersList({
       ) : rows.length ? (
         <EmptyState
           icon={<Users />}
-          title="Eşleşen kullanıcı yok"
-          description="Aramayı ya da rol süzgecini değiştirin."
+          title={m.liste.eslesenYok}
+          description={m.liste.eslesenYokNot}
           action={
             <Button variant="secondary" onClick={clear}>
-              Süzgeci temizle
+              {m.liste.suzgeciTemizle}
             </Button>
           }
         />
       ) : (
-        <EmptyState icon={<Users />} title="Kullanıcı yok" action={addButton} />
+        <EmptyState icon={<Users />} title={m.liste.bos} action={addButton} />
       )}
       {editing === "new" ? (
         <NewUserDialog
@@ -620,17 +632,17 @@ function UsersList({
         open={confirmOff !== null}
         onClose={() => setConfirmOff(null)}
         onConfirm={() => confirmOff && setActive(confirmOff, false)}
-        title={confirmOff ? `${confirmOff.name} pasif yapılsın mı?` : ""}
-        description="Bu kullanıcı bir daha giriş yapamaz, açık oturumları kapanır. Bilgileri silinmez; istediğiniz zaman yeniden aktif yapabilirsiniz."
-        confirmLabel="Pasif yap"
+        title={confirmOff ? onay.pasif.baslik(confirmOff.name) : ""}
+        description={onay.pasif.aciklama}
+        confirmLabel={onay.pasif.dugme}
       />
       <ConfirmDialog
         open={confirmLink !== null}
         onClose={() => setConfirmLink(null)}
         onConfirm={() => confirmLink && createLink(confirmLink.user, confirmLink.keepEditor, null)}
-        title={confirmLink ? relinkText(confirmLink.user).title : ""}
-        description={confirmLink ? relinkText(confirmLink.user).description : undefined}
-        confirmLabel="Yeni bağlantı oluştur"
+        title={confirmLink ? relinkText(confirmLink.user, dil).title : ""}
+        description={confirmLink ? relinkText(confirmLink.user, dil).description : undefined}
+        confirmLabel={onay.baglanti.yeniDugme}
         tone="primary"
       />
       {stepUp.dialog}
@@ -638,48 +650,51 @@ function UsersList({
   );
 }
 
-function lastLoginText(u: UserRow, short = false) {
-  if (u.invite === "pending") return short ? "Davet bekliyor" : "Daveti henüz kabul etmedi";
-  if (u.invite === "expired") return short ? "Davet süresi doldu" : "Davet bağlantısının süresi doldu";
-  return short ? (u.lastLoginAt ?? "Hiç girmedi") : `Son giriş: ${u.lastLoginAt ?? "hiç girmedi"}`;
+function lastLoginText(m: Metin, u: UserRow, short = false) {
+  if (u.invite === "pending") return short ? m.giris.davetBekliyor : m.giris.kabulEtmedi;
+  if (u.invite === "expired") return short ? m.giris.davetDoldu : m.giris.baglantiDoldu;
+  if (short) return u.lastLoginAt ?? m.giris.hicGirmedi;
+  return u.lastLoginAt ? m.giris.son(u.lastLoginAt) : m.giris.sonYok;
 }
 
 function StatusBadge({ user }: { user: UserRow }) {
+  const m = useMetin(kullanicilarMetin);
   if (user.locked)
     return (
       <Badge dot tone="red">
-        {user.locked === "device" ? "Bir cihazda kilitli" : "Kilitli"}
+        {user.locked === "device" ? m.rozet.cihazdaKilitli : m.rozet.kilitli}
       </Badge>
     );
   if (user.active && user.invite === "pending")
     return (
       <Badge dot tone="amber">
-        Davet bekliyor
+        {m.giris.davetBekliyor}
       </Badge>
     );
   if (user.active && user.invite === "expired")
     return (
       <Badge dot tone="red">
-        Davet süresi doldu
+        {m.giris.davetDoldu}
       </Badge>
     );
   return (
     <Badge dot tone={user.active ? "green" : "gray"}>
-      {user.active ? "Aktif" : "Pasif"}
+      {user.active ? m.rozet.aktif : m.rozet.pasif}
     </Badge>
   );
 }
 
 /** labelled: "İki adımlı" her genişlikte yazar (ayrı sütun başlığı olmadığında) */
 function TwoFactorMark({ on, labelled = false }: { on: boolean; labelled?: boolean }) {
-  const label = <span className={labelled ? undefined : "sm:hidden"}>İki adımlı</span>;
+  const m = useMetin(kullanicilarMetin);
+  const label = <span className={labelled ? undefined : "sm:hidden"}>{m.liste.ikiAdimli}</span>;
   return on ? (
     <span className="inline-flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-good-ink">
-      <ShieldCheck size={15} aria-hidden /> {label} Açık
+      <ShieldCheck size={15} aria-hidden /> {label} {m.rozet.acik}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 text-[13px] whitespace-nowrap text-ink-mute">
-      <ShieldOff size={15} aria-hidden /> {label} Kapalı
+      <ShieldOff size={15} aria-hidden /> {label} {m.rozet.kapali}
     </span>
   );
 }
@@ -705,21 +720,23 @@ function RowActions({
   onToggle: (next: boolean) => void;
   onEdit: () => void;
 }) {
+  const m = useMetin(kullanicilarMetin);
+  const yonetici = useMetin(yoneticiMetin);
   return (
     <div className="flex shrink-0 items-center justify-end gap-2">
-      <span title={me ? "Kendi hesabınızı pasif yapamazsınız" : guarded ? YONETICI_KONSOLDA : undefined} onClick={(e) => e.stopPropagation()}>
+      <span title={me ? m.liste.kendiPasif : guarded ? yonetici.konsolda : undefined} onClick={(e) => e.stopPropagation()}>
         <Switch
           checked={user.active}
           disabled={me || guarded || pending}
           // Davetli parolasını belirleyene kadar giriş yapamaz; anahtar yalnızca hesabın açık olduğunu söyler
-          label={user.invite === "none" ? `${user.name} giriş yapabilir` : `${user.name} hesabı aktif`}
+          label={user.invite === "none" ? m.liste.girebilir(user.name) : m.liste.hesabiAktif(user.name)}
           onChange={onToggle}
           className="pointer-coarse:h-11"
         />
       </span>
       {onLink ? (
         <IconButton
-          label={`${user.name} için davet bağlantısını yeniden oluştur`}
+          label={m.liste.davetiYenile(user.name)}
           disabled={linkBusy}
           onClick={(e) => {
             e.stopPropagation();
@@ -731,7 +748,7 @@ function RowActions({
         </IconButton>
       ) : null}
       <IconButton
-        label={`${user.name} kullanıcısını düzenle`}
+        label={m.liste.duzenle(user.name)}
         onClick={(e) => {
           e.stopPropagation();
           onEdit();
@@ -746,18 +763,16 @@ function RowActions({
 
 // ---------------------------------------------------------------- Ortak form parçaları
 
-/** Verilebilen roller (src/lib/roles.ts › ASSIGNABLE_ROLES); muhasebeci 4 Aralık 2026'da kaldırıldı, seçenek değil */
-const ROLE_OPTIONS: { value: AssignableRole; label: string; hint: string }[] = [
-  { value: "staff", label: ROLES.staff, hint: STAFF_ROLE_HINT },
-  { value: "manager", label: ROLES.manager, hint: MANAGER_ROLE_HINT },
-  { value: "admin", label: ROLES.admin, hint: ADMIN_ROLE_HINT },
-];
-
-/** Listedeki rol adı: kaldırılan rolün eski hesabı (muhasebeci, pasif) "kaldırıldı" notuyla */
-const roleLabel = (role: Role) => (isRetiredRole(role) ? `${ROLES[role]} (kaldırıldı)` : ROLES[role]);
-
-/** Kaldırılan rolün eski hesabını düzenlerken: yeni bir rol seçilmeden kayıt olmaz (sunucu da reddeder) */
-const RETIRED_ROLE_TEXT = "Hesap pasif ve oturum açamaz. Kaydetmek için yeni bir rol seçin ya da hesabı olduğu gibi bırakın.";
+/**
+ * Verilebilen roller (src/lib/roles.ts › ASSIGNABLE_ROLES), okuyanın dilinde ve seçili şubenin sözüyle; muhasebeci 4 Aralık
+ * 2026'da kaldırıldı, seçenek değil. Formun gönderdiği `value` rolün anahtarıdır
+ */
+function useRolSecenekleri(): { value: AssignableRole; label: string; hint: string }[] {
+  const roller = useMetin(rolMetin);
+  const dil = useDil();
+  const isYeri = useIsYeri();
+  return (["staff", "manager", "admin"] as const).map((rol) => ({ value: rol, label: roller[rol], hint: rolIpucu(rol, dil, isYeri) }));
+}
 
 /** Büyük, dokunması kolay seçenek kartları (radyo grubu) */
 function ChoiceCards<T extends string>({
@@ -815,13 +830,17 @@ function ChoiceCards<T extends string>({
 type FormErrors = { name?: string; email?: string; password?: string };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validateUser({ name, email, password, needPassword }: { name: string; email: string; password: string; needPassword: boolean }): FormErrors {
+function validateUser({ name, email, password, needPassword }: { name: string; email: string; password: string; needPassword: boolean }, dil: Dil): FormErrors {
+  const mf = kullanicilarMetin(dil).form;
   const out: FormErrors = {};
-  if (!name.trim()) out.name = "Adı yazın";
-  if (!EMAIL_RE.test(email.trim())) out.email = "Geçerli bir e-posta girin (ör. ayse@laffogato.net)";
-  if (needPassword && !password) out.password = "Bir parola yazın ya da “Güçlü parola oluştur”a basın";
-  else if (password && password.length < PASSWORD_MIN) out.password = `Parola en az ${PASSWORD_MIN} karakter olmalı (şu an ${password.length})`;
-  else if (password) out.password = passwordProblem(password, email) ?? undefined;
+  if (!name.trim()) out.name = mf.adYok;
+  if (!EMAIL_RE.test(email.trim())) out.email = mf.epostaYok;
+  if (needPassword && !password) out.password = mf.parolaYok;
+  else if (password && password.length < PASSWORD_MIN) out.password = mf.parolaKisa(PASSWORD_MIN, password.length);
+  else if (password) {
+    const sorun = passwordProblem(password, email);
+    if (sorun) out.password = cozHata(sorun, dil);
+  }
   return out;
 }
 
@@ -849,9 +868,10 @@ function NameEmailFields({
   /** Kendi hesabınız: giriş e-postası Hesabım'da (parolayla) değişir; metin verilirse alanın altında o yazar */
   emailLocked?: boolean | string;
 }) {
+  const mf = useMetin(kullanicilarMetin).form;
   return (
     <div className="grid gap-4">
-      <Field label="Ad" htmlFor={ids.name} error={errors.name}>
+      <Field label={mf.ad} htmlFor={ids.name} error={errors.name}>
         <Input
           id={ids.name}
           value={name}
@@ -859,13 +879,13 @@ function NameEmailFields({
           autoComplete="off"
           autoCapitalize="words"
           maxLength={80}
-          placeholder="Ayşe Yılmaz"
+          placeholder={mf.adOrnek}
           aria-invalid={errors.name ? true : undefined}
           className={TAP}
         />
       </Field>
       <Field
-        label="Giriş e-postası"
+        label={mf.girisEpostasi}
         htmlFor={ids.email}
         error={errors.email}
         hint={
@@ -874,8 +894,8 @@ function NameEmailFields({
             : typeof emailLocked === "string"
               ? emailLocked
               : emailLocked
-                ? "Kendi e-postanızı ve parolanızı Hesabım'dan (mevcut parolanızla) değiştirin."
-                : "Kişi panele bu adresle girer."
+                ? mf.epostaKendi
+                : mf.epostaNot
         }
       >
         <Input
@@ -889,7 +909,7 @@ function NameEmailFields({
           value={email}
           onChange={(e) => onEmail(e.target.value)}
           autoComplete="off"
-          placeholder="ayse@laffogato.net"
+          placeholder={mf.epostaOrnek}
           aria-invalid={errors.email ? true : undefined}
           className={cn(TAP, emailLocked && "bg-panel text-ink-mute")}
         />
@@ -902,10 +922,10 @@ function NameEmailFields({
 
 type Mode = "password" | "invite";
 const NEW_IDS = { name: "nu-n", email: "nu-e", password: "nu-p" } as const;
-const NEW_STEPS: readonly WizardStep[] = [
-  { id: "kisi", title: "Kişi" },
-  { id: "rol", title: "Rol" },
-  { id: "parola", title: "Parola" },
+const yeniAdimlar = (m: Metin): readonly WizardStep[] => [
+  { id: "kisi", title: m.yeni.kisi },
+  { id: "rol", title: m.liste.rol },
+  { id: "parola", title: m.form.parola },
 ];
 
 /**
@@ -914,6 +934,12 @@ const NEW_STEPS: readonly WizardStep[] = [
  * canlı özet ve zorunlu alan sayacı; "Kullanıcıyı ekle" her adımdan basılır, eksik alanın adımına götürür.
  */
 export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | null; onClose: () => void; onCreated: (info: AccessInfo) => void }) {
+  const m = useMetin(kullanicilarMetin);
+  const roller = useMetin(rolMetin);
+  const okuyanin = useDil();
+  const rolSecenekleri = useRolSecenekleri();
+  const adimlar = useMemo(() => yeniAdimlar(m), [m]);
+  const kit = useKitMetni();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AssignableRole>("staff");
@@ -935,7 +961,7 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
   };
 
   const stepUp = useStepUp();
-  const wizard = useWizard(NEW_STEPS);
+  const wizard = useWizard(adimlar);
   const branches = useContext(BranchesContext);
   const subeGerekli = useBranchRequired();
   // Özetin sayacı: yalnız zorunlu alanlar (müdürün şubesi, kendi belirlenen parola)
@@ -949,14 +975,14 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
   /** "İleri": yalnız etkin adımın alanlarına bakar (parola son adımda, gönderimde denetlenir) */
   function stepReady(step: string): boolean {
     if (step === "kisi") {
-      const found = validateUser({ name, email, password: "", needPassword: false });
+      const found = validateUser({ name, email, password: "", needPassword: false }, okuyanin);
       setErrors((x) => ({ ...x, name: found.name, email: found.email }));
       const first = found.name ? NEW_IDS.name : found.email ? NEW_IDS.email : null;
       if (first) wizard.reveal(first);
       return !first;
     }
     if (step === "rol" && subeGerekli(role) && !branchId) {
-      toast.error(branchRequired(role) ? "Müdürün şubesini seçin" : "Personelin şubesini seçin");
+      toast.error(branchRequired(role) ? m.sube.mudurunkini : m.sube.personelinkini);
       wizard.reveal("nu-branch");
       return false;
     }
@@ -971,7 +997,7 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
     }
     // Az önce adım değişti: çift dokunuşun ikincisi bitirmeye düştü (rol adımından şifreyi görmeden oluşturmasın)
     if (wizard.settling()) return;
-    const found = validateUser({ name, email, password: mode === "password" ? password : "", needPassword: mode === "password" });
+    const found = validateUser({ name, email, password: mode === "password" ? password : "", needPassword: mode === "password" }, okuyanin);
     setErrors(found);
     const first = (["name", "email", "password"] as const).find((k) => found[k]);
     if (first) return wizard.reveal(NEW_IDS[first]);
@@ -984,7 +1010,7 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
         : ({ mode, name, email, role, active: true, branchId: branch, ...secilenDil } as const);
     // Yönetici eklemek kendi parolanızı ister: önce parola penceresi açılır
     await stepUp.guard(
-      needsStepUp({ kind: "create", role }) ? stepUpText({ kind: "create", name, mode }) : null,
+      needsStepUp({ kind: "create", role }) ? stepUpText({ kind: "create", name, mode }, okuyanin) : null,
       async (confirm) => {
         setBusy(true);
         try {
@@ -1015,31 +1041,31 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
       <Dialog
         open
         onClose={requestClose}
-        title="Kullanıcı ekle"
-        description="Kişi, rol ve parola: üç adım."
+        title={m.yeni.baslik}
+        description={m.yeni.aciklama}
         size="xl"
         footer={
           askDiscard ? (
             <CloseGuardFooter
-              title="Form kapatılsın mı?"
-              description="Yazdığınız ad ve e-posta silinir; kullanıcı eklenmez."
-              confirmLabel="Kapat ve sil"
+              title={m.yeni.kapatilsinMi}
+              description={m.yeni.kapatilsinMiNot}
+              confirmLabel={m.yeni.kapatVeSil}
               onStay={() => setAskDiscard(false)}
               onLeave={onClose}
             />
           ) : (
             <>
               <Button variant="ghost" onClick={wizard.first ? requestClose : wizard.back} className="max-sm:h-11">
-                {wizard.first ? "Vazgeç" : "Geri"}
+                {wizard.first ? kit.vazgec : m.yeni.geri}
               </Button>
               {/* İleri önce gelir: formun varsayılan düğmesi, Enter bir sonraki adıma geçer */}
               {wizard.last ? null : (
                 <Button type="submit" form="new-user-form" value="next" variant="secondary" disabled={busy} className="max-sm:h-11 max-sm:flex-1">
-                  İleri
+                  {m.yeni.ileri}
                 </Button>
               )}
               <Button type="submit" form="new-user-form" value="finish" disabled={busy} className="max-sm:h-11 max-sm:flex-1">
-                {busy ? "Ekleniyor…" : mode === "password" ? "Kullanıcıyı ekle" : "Ekle ve bağlantı oluştur"}
+                {busy ? m.yeni.ekleniyor : mode === "password" ? m.yeni.ekle : m.yeni.ekleBaglanti}
               </Button>
             </>
           )
@@ -1048,25 +1074,25 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
         <form id="new-user-form" onSubmit={submit} noValidate className="pb-2">
           <WizardLayout
             wizard={wizard}
-            steps={NEW_STEPS}
+            steps={adimlar}
             summary={
               <WizardSummary
                 rows={[
-                  { label: "Ad", value: name.trim() },
-                  { label: "E-posta", value: email.trim() },
-                  { label: "Rol", value: ROLES[role] },
+                  { label: m.form.ad, value: name.trim() },
+                  { label: m.form.eposta, value: email.trim() },
+                  { label: m.liste.rol, value: roller[role] },
                   ...(hasBranch(role) && (branches.length > 1 || subeGerekli(role))
-                    ? [{ label: "Şube", value: branchId ? branches.find((b) => b.id === branchId)?.name : subeGerekli(role) ? "" : "Bütün şubeler" }]
+                    ? [{ label: m.sube.ad, value: branchId ? branches.find((b) => b.id === branchId)?.name : subeGerekli(role) ? "" : m.sube.butun }]
                     : []),
-                  { label: "Parola", value: mode === "password" ? "Siz belirlersiniz" : "Davet bağlantısı" },
-                  ...(mode === "password" ? [{ label: "Durum", value: active ? "Aktif" : "Pasif" }] : []),
+                  { label: m.form.parola, value: mode === "password" ? m.yeni.sizBelirlersiniz : m.yeni.davetBaglantisi },
+                  ...(mode === "password" ? [{ label: m.liste.durum, value: active ? m.rozet.aktif : m.rozet.pasif }] : []),
                 ]}
                 filled={required.filter(Boolean).length}
                 total={required.length}
               />
             }
           >
-            <WizardPanel id="kisi" title="Kişi" active={wizard.step.id === "kisi"}>
+            <WizardPanel id="kisi" title={m.yeni.kisi} active={wizard.step.id === "kisi"}>
               <NameEmailFields
                 ids={NEW_IDS}
                 name={name}
@@ -1082,11 +1108,11 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
                 }}
               />
             </WizardPanel>
-            <WizardPanel id="rol" title="Rol" active={wizard.step.id === "rol"}>
+            <WizardPanel id="rol" title={m.liste.rol} active={wizard.step.id === "rol"}>
               {/* Yönetici hesabını yalnız asıl yönetici Yönetim konsolunda açar (sunucu da reddeder) */}
-              <ChoiceCards name="nu-role" value={role} onChange={setRole} options={ROLE_OPTIONS} disabled={(v) => v === "admin"} />
+              <ChoiceCards name="nu-role" value={role} onChange={setRole} options={rolSecenekleri} disabled={(v) => v === "admin"} />
               <p className="mt-1.5">
-                <KonsolNotu konsolUrl={konsolUrl} text={YONETICI_ROLU_KAPALI} />
+                <KonsolNotu konsolUrl={konsolUrl} rol />
               </p>
               {hasBranch(role) ? (
                 <div className="mt-3">
@@ -1097,26 +1123,26 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
                 <DilAlani deger={dil} onDegis={setDil} />
               </div>
             </WizardPanel>
-            <WizardPanel id="parola" title="Parola" active={wizard.step.id === "parola"} className="space-y-3">
+            <WizardPanel id="parola" title={m.form.parola} active={wizard.step.id === "parola"} className="space-y-3">
               <ChoiceCards<Mode>
                 name="nu-mode"
                 value={mode}
-                onChange={(m) => {
-                  setMode(m);
+                onChange={(v) => {
+                  setMode(v);
                   setErrors((x) => ({ ...x, password: undefined }));
                 }}
                 columns={false}
                 options={[
                   {
                     value: "password",
-                    label: "Parolayı ben belirleyeyim",
-                    hint: "Parolayı siz iletirsiniz (WhatsApp, e-posta); kişi sonra Hesabım'dan değiştirebilir.",
+                    label: m.yeni.parolaBen,
+                    hint: m.yeni.parolaBenNot,
                     icon: <KeyRound />,
                   },
                   {
                     value: "invite",
-                    label: "Davet bağlantısı gönder",
-                    hint: "Kişi tek kullanımlık bağlantıdan (72 saat geçerli) parolasını kendisi belirler.",
+                    label: m.yeni.davetGonder,
+                    hint: m.yeni.davetGonderNot,
                     icon: <Send />,
                   },
                 ]}
@@ -1124,8 +1150,8 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
               {mode === "password" ? (
                 <PasswordField
                   id={NEW_IDS.password}
-                  label="Parola"
-                  hint="En az 8 karakter. Hazır gelen güçlü parolayı kullanabilir ya da kendiniz yazabilirsiniz."
+                  label={m.form.parola}
+                  hint={m.yeni.parolaNot}
                   error={errors.password}
                   value={password}
                   email={email}
@@ -1137,15 +1163,15 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
                 />
               ) : (
                 <p className="rounded-card bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">
-                  Eklediğinizde bağlantı oluşur; sonraki ekrandan kopyalayıp WhatsApp&apos;tan ya da e-postayla iletirsiniz. Kişi parolasını belirleyene kadar
-                  listede <span className="font-medium text-ink">Davet bekliyor</span> yazar.
+                  {m.yeni.davetNot[0]} <span className="font-medium text-ink">{m.giris.davetBekliyor}</span>
+                  {m.yeni.davetNot[1]}
                 </p>
               )}
               {mode === "password" ? (
                 <ToggleRow
-                  title="Aktif (giriş yapabilir)"
-                  description={active ? "Bu hesapla hemen giriş yapılabilir." : "Pasif hesapla giriş yapılamaz; sonra aktif yapabilirsiniz."}
-                  label="Aktif (giriş yapabilir)"
+                  title={m.form.aktifGirebilir}
+                  description={active ? m.yeni.hemenGirer : m.yeni.pasifNot}
+                  label={m.form.aktifGirebilir}
                   checked={active}
                   onChange={setActive}
                 />
@@ -1189,6 +1215,14 @@ export function UserDialog({
   onAccess: (info: AccessInfo) => void;
   onClose: () => void;
 }) {
+  const m = useMetin(kullanicilarMetin);
+  const onay = useMetin(erisimMetin).onay;
+  const hata = useMetin(kullaniciHata);
+  const asil = useMetin(authMetin);
+  const dilNotu = useMetin(dilMetin);
+  const kit = useKitMetni();
+  const okuyanin = useDil();
+  const rolSecenekleri = useRolSecenekleri();
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [role, setRole] = useState<Role>(user.role);
@@ -1223,14 +1257,14 @@ export function UserDialog({
   async function submit(e: FormEvent) {
     e.preventDefault();
     // Sunucu da denetler; burada eksik alan pencere kapanmadan, alanın altında gösterilir
-    const found = validateUser({ name, email, password, needPassword: false });
+    const found = validateUser({ name, email, password, needPassword: false }, okuyanin);
     setErrors(found);
     if (focusFirst(found, EDIT_IDS)) return;
     // Kaldırılan rolün (muhasebeci) eski hesabı: yeni bir rol seçilmeden kaydedilmez (sunucu da reddeder)
-    if (isRetiredRole(role)) return void toast.error(RETIRED_ROLE_REFUSAL);
+    if (isRetiredRole(role)) return void toast.error(hata.muhasebeciKalkti);
     const nextRole = role as AssignableRole;
     await stepUp.guard(
-      asksPassword ? stepUpText({ kind: "save", user, changes: stepUpChanges(change), name, email }) : null,
+      asksPassword ? stepUpText({ kind: "save", user, changes: stepUpChanges(change), name, email }, okuyanin) : null,
       async (confirm) => {
         setBusy(true);
         try {
@@ -1247,7 +1281,7 @@ export function UserDialog({
           onAccess({ kind: "password", reason: invited ? "set" : "changed", userId: user.id, name: name.trim(), email: email.trim().toLowerCase(), loginUrl, password, handle: res.data?.handle ?? undefined, marka: res.data?.marka, dil: res.data?.dil });
         }
         else {
-          toast.success("Kullanıcı kaydedildi");
+          toast.success(m.duzenle.kaydedildi);
           onClose();
         }
         // Personele indirilen ya da pasif yapılan hesabın adresi bir bildirim listesindeyse (e-posta artık gitmez) ya da
@@ -1269,7 +1303,7 @@ export function UserDialog({
   const finish = (kind: Confirm | "unlock") => (res: ActionResult<{ notice?: string | null } | null>) => {
     if (!res.ok) return void toast.error(res.error);
     toast.success(
-      { "2fa": "İki adımlı doğrulama kapatıldı", logout: "Oturumları kapatıldı", unlock: "Hesap kilidi açıldı", delete: `${user.name} silindi` }[kind],
+      { "2fa": m.duzenle.ikiAdimKapandi, logout: m.duzenle.oturumlarKapandi, unlock: m.duzenle.kilitAcildi, delete: m.duzenle.silindi(user.name) }[kind],
     );
     // Silinen personel ya da pasif hesabın adresi bir bildirim listesindeyse: artık hesabı yok, e-posta ona gider (E-53)
     if (res.data?.notice) toast.warning(res.data.notice, { duration: 12_000 });
@@ -1287,7 +1321,7 @@ export function UserDialog({
   function ask(kind: "2fa" | "delete") {
     if (!needsStepUp({ kind, targetRole: user.role })) return setConfirm(kind);
     void stepUp.guard(
-      stepUpText(kind === "2fa" ? { kind, required: twoFactorRequiredFor(user.role, twoFactorRequired) } : { kind, name: user.name }),
+      stepUpText(kind === "2fa" ? { kind, required: twoFactorRequiredFor(user.role, twoFactorRequired) } : { kind, name: user.name }, okuyanin),
       (confirm) => act(kind, confirm),
       finish(kind),
     );
@@ -1296,58 +1330,55 @@ export function UserDialog({
   const secBtn = cn(TAP, "w-full justify-start sm:w-auto sm:pointer-fine:h-8");
   const security = (
     <div className="space-y-2 rounded-card bg-panel p-3">
-      <p className="px-1 text-[13px] font-medium text-ink-soft">Güvenlik</p>
+      <p className="px-1 text-[13px] font-medium text-ink-soft">{m.duzenle.guvenlik}</p>
       <div className="grid gap-2 sm:flex sm:flex-wrap">
         {!self && user.active ? (
           <Button variant="secondary" size="sm" className={secBtn} disabled={pending || linkBusy} onClick={() => onLink(dirty)}>
             {user.invite !== "none" ? <Send size={15} /> : <KeyRound size={15} />}
-            {linkBusy ? "Oluşturuluyor…" : user.invite !== "none" ? "Davet bağlantısını yeniden oluştur" : "Parola sıfırlama bağlantısı"}
+            {linkBusy ? m.liste.olusturuluyor : user.invite !== "none" ? m.duzenle.davetiYenile : m.duzenle.sifirlama}
           </Button>
         ) : null}
         {user.locked ? (
           <Button variant="secondary" size="sm" className={secBtn} disabled={pending} onClick={() => run("unlock")}>
-            <LockOpen size={15} /> Kilidi aç
+            <LockOpen size={15} /> {m.duzenle.kilidiAc}
           </Button>
         ) : null}
         {/* Kendi iki adımlınız Hesabım'da parolayla kapanır */}
         {user.twoFactor && !self ? (
           <Button variant="secondary" size="sm" className={secBtn} disabled={pending} onClick={() => ask("2fa")}>
-            <ShieldOff size={15} /> İki adımlıyı sıfırla
+            <ShieldOff size={15} /> {m.duzenle.ikiAdimSifirla}
           </Button>
         ) : null}
         {/* Davet bekleyenin hiç oturumu olmadı */}
         {!self && !invited ? (
           <Button variant="secondary" size="sm" className={secBtn} disabled={pending} onClick={() => setConfirm("logout")}>
-            <LogOut size={15} /> Tüm oturumlarını kapat
+            <LogOut size={15} /> {m.duzenle.oturumlariKapat}
           </Button>
         ) : null}
       </div>
       {!self && user.active && user.invite === "none" ? (
         <p className="px-1 text-xs leading-5 text-ink-mute">
-          Sıfırlama bağlantısıyla kişi yeni parolasını kendisi belirler (24 saat, tek kullanımlık); mevcut parolası o zamana kadar çalışır.
-          {user.liveLink ? ` Geçerli bir bağlantı var (son geçerlilik ${user.liveLink.until}); yenisi onu iptal eder.` : ""}
+          {user.liveLink ? m.duzenle.sifirlamaVar(user.liveLink.until) : m.duzenle.sifirlamaNot}
         </p>
       ) : null}
       {user.locked === "device" ? (
-        <p className="px-1 text-xs leading-5 text-ink-mute">
-          Daha önce giriş yapılmış bir tarayıcıdan 10 hatalı deneme yapıldı: o tarayıcıdan 15 dakika girilemez. Kilidi aç onu da açar.
-        </p>
+        <p className="px-1 text-xs leading-5 text-ink-mute">{m.duzenle.cihazNot}</p>
       ) : null}
       {!self && user.active && user.invite === "pending" && user.liveLink ? (
-        <p className="px-1 text-xs leading-5 text-ink-mute">Gönderilen davet bağlantısı {user.liveLink.until} tarihine kadar geçerli; yenisi onu iptal eder.</p>
+        <p className="px-1 text-xs leading-5 text-ink-mute">{m.duzenle.davetVar(user.liveLink.until)}</p>
       ) : null}
     </div>
   );
 
   const confirmText: Record<Confirm, { title: string; description: string; label: string }> = {
     "2fa": {
-      title: "İki adımlı doğrulama sıfırlansın mı?",
+      title: onay.ikiAdim.baslik,
       // Parola istemeyen sıfırlama (müdür, personel): zorunluluk açıkken müdür kurulum ekranına gider
-      description: twoFactorResetTextFor(user.role, twoFactorRequired),
-      label: "Sıfırla",
+      description: twoFactorResetTextFor(user.role, twoFactorRequired, okuyanin),
+      label: onay.ikiAdim.dugme,
     },
-    logout: { title: "Bütün oturumları kapatılsın mı?", description: "Kullanıcı bütün cihazlarda çıkış yapar ve yeniden giriş yapması gerekir.", label: "Oturumları kapat" },
-    delete: { title: `${user.name} silinsin mi?`, description: DELETE_TEXT, label: "Kalıcı olarak sil" },
+    logout: { title: m.duzenle.oturumBaslik, description: m.duzenle.oturumNot, label: m.duzenle.oturumDugme },
+    delete: { title: onay.sil.baslik(user.name), description: onay.sil.aciklama, label: onay.sil.dugme },
   };
 
   return (
@@ -1355,30 +1386,30 @@ export function UserDialog({
       <Dialog
         open
         onClose={requestClose}
-        title="Kullanıcıyı düzenle"
+        title={m.duzenle.baslik}
         footerStart={
           !self && !askDiscard ? (
             <Button variant="ghost" className={cn(TAP, "text-bad hover:bg-bad-soft hover:text-bad sm:pointer-fine:h-9")} disabled={pending} onClick={() => ask("delete")}>
-              <Trash2 size={15} /> Sil
+              <Trash2 size={15} /> {m.duzenle.sil}
             </Button>
           ) : undefined
         }
         footer={
           askDiscard ? (
             <CloseGuardFooter
-              title="Değişiklikler kaydedilmedi."
-              description="Kapatırsanız yazdıklarınız silinir; kullanıcı olduğu gibi kalır."
-              confirmLabel="Kaydetmeden kapat"
+              title={m.duzenle.kaydedilmedi}
+              description={m.duzenle.kaydedilmediNot}
+              confirmLabel={m.duzenle.kaydetmedenKapat}
               onStay={() => setAskDiscard(false)}
               onLeave={onClose}
             />
           ) : (
             <>
               <Button variant="ghost" onClick={requestClose} className="max-sm:h-11">
-                Vazgeç
+                {kit.vazgec}
               </Button>
               <Button type="submit" form="user-form" disabled={busy} className="max-sm:h-11">
-                {busy ? "Kaydediliyor…" : "Kaydet"}
+                {busy ? m.duzenle.kaydediliyor : m.duzenle.kaydet}
               </Button>
             </>
           )
@@ -1398,15 +1429,15 @@ export function UserDialog({
               setEmail(v);
               setErrors((x) => ({ ...x, email: undefined }));
             }}
-            emailLocked={self && user.anaAdmin ? ASIL_EPOSTA_SABIT : self}
+            emailLocked={self && user.anaAdmin ? asil.hesap.asilEpostaSabit : self}
           />
           <fieldset>
-            <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Rol</legend>
+            <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{m.liste.rol}</legend>
             {/* Yöneticilik burada verilmez: Yönetim konsolunda, yalnız asıl yönetici (sunucu da reddeder) */}
-            {isRetiredRole(role) ? <Notice tone="neutral" size="sm" className="mb-2" title="Muhasebeci rolü kaldırıldı" text={RETIRED_ROLE_TEXT} /> : null}
-            <ChoiceCards name="u-role" value={role} onChange={setRole} options={ROLE_OPTIONS} disabled={(v) => v === "admin"} />
+            {isRetiredRole(role) ? <Notice tone="neutral" size="sm" className="mb-2" title={m.rol.muhasebeci} text={m.rol.muhasebeciNot} /> : null}
+            <ChoiceCards name="u-role" value={role} onChange={setRole} options={rolSecenekleri} disabled={(v) => v === "admin"} />
             <p className="mt-1.5">
-              <KonsolNotu konsolUrl={konsolUrl} text={YONETICI_ROLU_KAPALI} />
+              <KonsolNotu konsolUrl={konsolUrl} rol />
             </p>
             {hasBranch(role) ? (
               <div className="mt-3">
@@ -1414,16 +1445,12 @@ export function UserDialog({
               </div>
             ) : null}
           </fieldset>
-          <DilAlani deger={dil} onDegis={setDil} not={user.eskiKasa ? `${dilMetin.tr.alanNot} ${dilMetin.tr.kasaGuncel}` : undefined} />
+          <DilAlani deger={dil} onDegis={setDil} not={user.eskiKasa ? `${dilNotu.alanNot} ${dilNotu.kasaGuncel}` : undefined} />
           {self ? null : (
             <PasswordField
               id={EDIT_IDS.password}
-              label={user.invite !== "none" ? "Parola (davet yerine siz belirleyin)" : "Yeni parola (değiştirmek için)"}
-              hint={
-                user.invite !== "none"
-                  ? "Boş bırakırsanız kişi davet bağlantısıyla belirler. Yazarsanız davet bağlantısı geçersiz olur."
-                  : "Boş bırakırsanız parola değişmez. Değişirse kişinin açık oturumları kapanır."
-              }
+              label={user.invite !== "none" ? m.duzenle.parolaDavetli : m.duzenle.parolaYeni}
+              hint={user.invite !== "none" ? m.duzenle.parolaDavetliNot : m.duzenle.parolaYeniNot}
               error={errors.password}
               value={password}
               email={email}
@@ -1434,23 +1461,17 @@ export function UserDialog({
             />
           )}
           {self ? (
-            <Notice tone="neutral" size="sm" title="Kendi hesabınızı pasif yapamazsınız" />
+            <Notice tone="neutral" size="sm" title={m.liste.kendiPasif} />
           ) : (
             <ToggleRow
-              title={invited ? "Aktif" : "Aktif (giriş yapabilir)"}
-              description={
-                !active
-                  ? "Pasif hesapla giriş yapılamaz; bilgiler saklanır."
-                  : invited
-                    ? "Henüz giriş yapamaz: kişi davet bağlantısından parolasını belirleyince girebilir."
-                    : "Bu hesapla giriş yapılabilir."
-              }
-              label={invited ? "Aktif" : "Aktif (giriş yapabilir)"}
+              title={invited ? m.rozet.aktif : m.form.aktifGirebilir}
+              description={!active ? m.duzenle.pasifNot : invited ? m.duzenle.davetliNot : m.duzenle.aktifNot}
+              label={invited ? m.rozet.aktif : m.form.aktifGirebilir}
               checked={active}
               onChange={setActive}
             />
           )}
-          {asksPassword ? <p className="px-1 text-xs leading-5 text-ink-mute">Bu değişiklik bir yönetici hesabını etkiliyor; kaydederken kendi parolanız sorulur.</p> : null}
+          {asksPassword ? <p className="px-1 text-xs leading-5 text-ink-mute">{m.duzenle.kendiParolaniz}</p> : null}
           {user.locked || !self ? security : null}
         </form>
       </Dialog>
@@ -1474,6 +1495,10 @@ export function UserDialog({
  * yönetici Yönetim konsolunda yönetir; kişinin kendi hesabı Hesabım'da
  */
 function AdminAccountDialog({ user, self, konsolUrl, onClose }: { user: UserRow; self: boolean; konsolUrl: string | null; onClose: () => void }) {
+  const m = useMetin(kullanicilarMetin);
+  const yonetici = useMetin(yoneticiMetin);
+  const roller = useMetin(rolMetin);
+  const kit = useKitMetni();
   return (
     <Dialog
       open
@@ -1482,28 +1507,28 @@ function AdminAccountDialog({ user, self, konsolUrl, onClose }: { user: UserRow;
       description={user.email}
       footer={
         <Button onClick={onClose} className="max-sm:h-11 max-sm:w-full">
-          Kapat
+          {kit.kapat}
         </Button>
       }
     >
       <div className="space-y-4 pb-2">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <Badge tone="solid">{ROLES[user.role]}</Badge>
-          {user.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
+          <Badge tone="solid">{roller[user.role]}</Badge>
+          {user.anaAdmin ? <Badge tone="violet">{yonetici.asilYonetici}</Badge> : null}
           <StatusBadge user={user} />
           {user.invite === "none" ? <TwoFactorMark on={user.twoFactor} labelled /> : null}
         </p>
-        <p className="text-[13px] text-ink-mute tabular">{lastLoginText(user)}</p>
+        <p className="text-[13px] text-ink-mute tabular">{lastLoginText(m, user)}</p>
         <Notice
           tone="neutral"
           size="sm"
-          title={`${YONETICI_KONSOLDA}.`}
-          text={self ? "Kendi parolanızı, e-postanızı, iki adımlı doğrulamanızı ve oturumlarınızı Hesabım'dan yönetin." : "Bu hesabı yalnız asıl yönetici değiştirir."}
-          action={self ? <NoticeLink href="/panel/hesap">Hesabım</NoticeLink> : undefined}
+          title={`${yonetici.konsolda}.`}
+          text={self ? m.yonetici.kendi : m.yonetici.baskasi}
+          action={self ? <NoticeLink href="/panel/hesap">{m.yonetici.hesabim}</NoticeLink> : undefined}
         />
         {konsolUrl ? (
           <a href={konsolUrl} className={cn(buttonClass("secondary", "md"), "w-full sm:w-auto")}>
-            Yönetim konsolunu aç <ExternalLink size={15} aria-hidden />
+            {m.konsoluAc} <ExternalLink size={15} aria-hidden />
           </a>
         ) : null}
       </div>
@@ -1513,15 +1538,17 @@ function AdminAccountDialog({ user, self, konsolUrl, onClose }: { user: UserRow;
 
 // ---------------------------------------------------------------- Roller
 
-// Yetki tablosu src/lib/roles.ts'te (personelin her ekranı bir satırda: tests/personel-yetkileri.test.ts)
+// Yetki tablosu src/lib/roles.ts'te (personelin her ekranı bir satırda: tests/personel-yetkileri.test.ts); sözleri ve mağazanın
+// satırları src/lib/rol-yetki-metin.ts'te
 
 function Mark({ on, label }: { on: boolean; label: string }) {
+  const mr = useMetin(kullanicilarMetin).roller;
   return on ? (
-    <span className="inline-flex size-6 items-center justify-center rounded-full bg-lime/30 text-good-ink" role="img" aria-label={`${label}: var`}>
+    <span className="inline-flex size-6 items-center justify-center rounded-full bg-lime/30 text-good-ink" role="img" aria-label={`${label}: ${mr.var}`}>
       <Check size={14} strokeWidth={2.5} />
     </span>
   ) : (
-    <span className="inline-flex size-6 items-center justify-center rounded-full bg-panel text-ink-quiet" role="img" aria-label={`${label}: yok`}>
+    <span className="inline-flex size-6 items-center justify-center rounded-full bg-panel text-ink-quiet" role="img" aria-label={`${label}: ${mr.yok}`}>
       <Minus size={14} />
     </span>
   );
@@ -1529,29 +1556,28 @@ function Mark({ on, label }: { on: boolean; label: string }) {
 
 /** `twoFactorRequired`: zorunluluk açık (yalnız ADMIN_2FA_REQUIRED=1 iken; yönetici ve müdürde; src/lib/admin-security.ts) */
 export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: boolean }) {
+  const mr = useMetin(kullanicilarMetin).roller;
+  const roller = useMetin(rolMetin);
+  const satirlar = yetkiSatirlari(useDil(), useIsYeri());
   return (
     <Card>
       <CardHeader
         icon={<ShieldCheck />}
-        title="Roller"
-        description={`Her kullanıcının tek rolü vardır. Müdür yalnız şubesini görür (şubesi zorunlu). Yönetici hesaplarını asıl yönetici Yönetim konsolunda açar.${
-          twoFactorRequired
-            ? " Yönetici ve müdür hesaplarında iki adımlı doğrulama zorunludur: kurmamış kişi girişten sonra kurulum ekranına gider."
-            : " İki adımlı doğrulama herkeste isteğe bağlıdır."
-        }`}
+        title={mr.baslik}
+        description={twoFactorRequired ? mr.aciklamaZorunlu : mr.aciklama}
       />
       {/* Telefonda yetki metni tam genişlikte, altında üç rolün çipi (dar ilk sütunda metin 8-20 satıra kırılırdı) */}
       <ul className="divide-y divide-line px-5 pb-3 sm:hidden">
-        {ROLE_PERMISSIONS.map((p) => (
-          <li key={p.label} className="py-3">
+        {satirlar.map((p) => (
+          <li key={p.id} className="py-3">
             <p className="text-[13px] leading-5 text-ink-soft">{p.label}</p>
             <ul className="mt-2 flex flex-wrap gap-1.5">
               {ROLE_ORDER.map((r) => (
                 <li key={r}>
                   <Badge tone={p[r] ? "green" : "gray"} className="gap-1 text-xs">
                     {p[r] ? <Check size={12} aria-hidden="true" /> : <Minus size={12} aria-hidden="true" />}
-                    {ROLES[r]}
-                    <span className="sr-only">{p[r] ? ": var" : ": yok"}</span>
+                    {roller[r]}
+                    <span className="sr-only">{`: ${p[r] ? mr.var : mr.yok}`}</span>
                   </Badge>
                 </li>
               ))}
@@ -1563,21 +1589,21 @@ export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: b
         <Table>
           <THead>
             <tr>
-              <TH>Yetki</TH>
+              <TH>{mr.yetki}</TH>
               {ROLE_ORDER.map((r) => (
                 <TH key={r} className="text-center">
-                  {ROLES[r]}
+                  {roller[r]}
                 </TH>
               ))}
             </tr>
           </THead>
           <tbody>
-            {ROLE_PERMISSIONS.map((p) => (
-              <TR key={p.label}>
+            {satirlar.map((p) => (
+              <TR key={p.id}>
                 <TD className="text-ink-soft">{p.label}</TD>
                 {ROLE_ORDER.map((r) => (
                   <TD key={r} className="text-center">
-                    <Mark on={p[r]} label={ROLES[r]} />
+                    <Mark on={p[r]} label={roller[r]} />
                   </TD>
                 ))}
               </TR>

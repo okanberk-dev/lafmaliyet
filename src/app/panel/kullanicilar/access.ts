@@ -8,6 +8,8 @@ import { button, C, divider, emailShell, esc, FONT, heading, para, TABLE } from 
 import { panelAdi, yonetimPaneliAdi, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { girisBilgisiMetin } from "@/lib/hesap-eposta-metin";
 
+import { erisimMetin } from "./erisim-metin";
+
 export type AccessKind = "password" | "invite" | "reset";
 
 /**
@@ -44,7 +46,7 @@ export interface AccessInfo {
    * mesajda ve e-postada L'Affogato geçmez. Kafede ve şubesiz hesapta alan yok
    */
   marka?: EpostaMarkasi;
-  /** Kişinin dili (`iletiDiliOf`; sunucu yazar): mesaj ve e-posta onun dilinde. Türkçede alan yok, pencerenin kendisi Türkçe */
+  /** Kişinin dili (`iletiDiliOf`; sunucu yazar): mesaj ve e-posta onun dilinde, pencerenin kendisi okuyanın. Türkçede alan yok */
   dil?: Dil;
 }
 
@@ -117,29 +119,25 @@ export function accessSubject(info: Pick<AccessInfo, "kind" | "reason" | "marka"
   return girisBilgisiMetin(info.dil).konu[info.kind === "password" && info.reason === "changed" ? "changed" : info.kind](panelAdi(info.marka ?? "laffogato", info.dil ?? "tr"));
 }
 
-/** "Giriş bilgileri" penceresinin başlığı ve açıklaması */
-export function accessSheetText(info: Pick<AccessInfo, "kind" | "reason" | "name">): { title: string; description: string } {
-  const name = info.name;
-  if (info.kind === "password") {
-    if (info.reason === "changed") return { title: "Yeni giriş bilgileri", description: `${name} için yeni parola kaydedildi. Bu bilgileri kendisine iletin.` };
-    if (info.reason === "set")
-      return { title: "Giriş bilgileri", description: `${name} için parola belirlendi; davet bağlantısı artık çalışmaz. Bu bilgileri kendisine iletin.` };
-    return { title: "Giriş bilgileri", description: `${name} eklendi. Bu bilgileri kendisine iletin.` };
-  }
-  if (info.kind === "invite") {
-    return info.reason === "renewed"
-      ? { title: "Yeni davet bağlantısı", description: `${name} için yeni bağlantı oluşturuldu; önceki bağlantı artık çalışmaz. Bunu iletin, kişi parolasını kendisi belirler.` }
-      : { title: "Davet bağlantısı hazır", description: `${name} eklendi. Bağlantıyı iletin; kişi parolasını kendisi belirler.` };
-  }
-  return info.reason === "renewed"
-    ? {
-        title: "Yeni sıfırlama bağlantısı",
-        description: `${name} için yeni bağlantı oluşturuldu; önceki bağlantı artık çalışmaz. Mevcut parolası yenisini belirleyene kadar çalışır.`,
-      }
-    : {
-        title: "Parola sıfırlama bağlantısı",
-        description: `${name} bu bağlantıyla yeni parolasını belirler. Mevcut parolası o zamana kadar çalışmaya devam eder.`,
-      };
+/** "Giriş bilgileri" penceresinin başlığı ve açıklaması, okuyanın dilinde (`dil`; kişinin dili değil) */
+export function accessSheetText(info: Pick<AccessInfo, "kind" | "reason" | "name">, dil: Dil = "tr"): { title: string; description: string } {
+  const m = erisimMetin(dil).pencere;
+  const renewed = info.reason === "renewed";
+  const t =
+    info.kind === "password"
+      ? info.reason === "changed"
+        ? m.parolaDegisti
+        : info.reason === "set"
+          ? m.parolaVerildi
+          : m.parola
+      : info.kind === "invite"
+        ? renewed
+          ? m.yeniDavet
+          : m.davet
+        : renewed
+          ? m.yeniSifirlama
+          : m.sifirlama;
+  return { title: t.baslik, description: t.aciklama(info.name) };
 }
 
 /**
@@ -154,21 +152,17 @@ export function linkReason(kind: "invite" | "reset", hadLiveLink: boolean): Acce
  * Geçerli bağlantısı olan kişiye yenisini oluşturmadan önceki soru: eskisi hemen çalışmaz olur. Yönetici bunu
  * çoğu zaman "yeniden gönder" sanır; hatırlatmak için eski mesajı iletmesi yeter.
  */
-export function relinkText(u: {
-  name: string;
-  invite: "none" | "pending" | "expired";
-  liveLink: { kind: "invite" | "reset"; until: string } | null;
-}): { title: string; description: string } {
-  const until = u.liveLink ? ` (son geçerlilik ${u.liveLink.until})` : "";
-  return u.invite === "none"
-    ? {
-        title: `${u.name} için yeni sıfırlama bağlantısı oluşturulsun mu?`,
-        description: `Daha önce oluşturulan sıfırlama bağlantısı${until} hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Kişinin mevcut parolası değişmez.`,
-      }
-    : {
-        title: `${u.name} için yeni davet bağlantısı oluşturulsun mu?`,
-        description: `Gönderdiğiniz davet bağlantısı${until} hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Yalnızca hatırlatmak istiyorsanız daha önce gönderdiğiniz mesajı yeniden iletin.`,
-      };
+export function relinkText(
+  u: {
+    name: string;
+    invite: "none" | "pending" | "expired";
+    liveLink: { kind: "invite" | "reset"; until: string } | null;
+  },
+  dil: Dil = "tr",
+): { title: string; description: string } {
+  const m = erisimMetin(dil).yeniden;
+  const t = u.invite === "none" ? m.sifirlama : m.davet;
+  return { title: t.baslik(u.name), description: t.aciklama(u.liveLink ? m.son(u.liveLink.until) : "") };
 }
 
 /** Parola gibi elle yazılacak değerin yazı tipi: her karakter ayrı genişlikte, karışmaz */
