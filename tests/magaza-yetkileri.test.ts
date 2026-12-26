@@ -50,6 +50,7 @@ import { eylemYetkisi } from "../src/lib/perakende/stok-belgesi";
 import { sayimMetinleri } from "../src/lib/perakende/sayim-metin";
 import { urunMetinleri } from "../src/lib/perakende/urun-metin";
 import { can, canOpen, CAPABILITIES, isAdmin, managerWithoutBranch, type Capability } from "../src/lib/roles";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
 const root = join(__dirname, "..");
@@ -481,8 +482,8 @@ test("kural a: mağaza ya da yurt dışı şubesinin hesabı şubesiz kalamaz; k
   assert.match(ayar, /const branch = await userBranch\(me, data\.role, data\.branchId, before\.branchId\);/);
   assert.match(ayar, /const branch = await userBranch\(me, data\.role, data\.branchId \?\? null\);/);
   // Ekranda ipucu yalnız mağaza ya da yurt dışı şubesi varken (kafede alan aynı)
-  const ekran = read("src/app/panel/kullanicilar/users-client.tsx");
-  assert.match(ekran, /magaza \? " Mağaza ve yurt dışı şubeleri Bütün şubeler'e girmez/);
+  const ekran = turkceKaynak("src/app/panel/kullanicilar/users-client.tsx");
+  assert.match(ekran, /: magaza \? "[^"]*Bütün şubeler: kişi şubeyi kendisi seçer\. Mağaza ve yurt dışı şubeleri Bütün şubeler'e girmez/);
   assert.match(read("src/app/panel/kullanicilar/page.tsx"), /\.\.\.\(subesizKalamaz\(b\) \? \{ subesizKalamaz: true as const \} : \{\}\)/);
 });
 

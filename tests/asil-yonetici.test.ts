@@ -29,12 +29,13 @@ import {
 import { ANA_ADMIN_ONLY } from "../src/lib/asilpos/kurulum";
 import { KASA_KURULU_GUN, kasaDurumMetni, kasaDurumu, YENI_KURULUM_ONEKI, yeniKurulumOnayi, type KasaKaniti } from "../src/lib/asilpos/kasa-durumu";
 import { actionGatesOf } from "./helpers/action-gates";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 /** Dışa açık eylemin gövdesi (bir sonraki `export ` bildirimine kadar) */
 const body = (file: string, name: string) => {
-  const src = read(file);
+  const src = turkceKaynak(file);
   const start = src.indexOf(`export async function ${name}(`);
   assert.ok(start >= 0, `${file} › ${name} yok`);
   const end = src.indexOf("\nexport ", start + 10);
@@ -307,14 +308,14 @@ test("ekranlar (K-C): ladmin'de asıl yönetici işleri salt okunur, yerinde tek
   assert.doesNotMatch(read("src/components/sube-islemleri/gecis-gunu.tsx"), /locked/);
   // Kullanıcılar & roller: etiket ve satır anahtarı; yönetici satırları herkese salt okunur, satırda ve pencerede tek
   // cümle; Yönetici rolü eklemede ve düzenlemede kapalı. Hesabım: asıl yöneticinin e-postası sabit
-  const users = read("src/app/panel/kullanicilar/users-client.tsx");
-  assert.equal((users.match(/\{u\.anaAdmin \? <Badge tone="violet">\{ASIL_YONETICI\}<\/Badge> : null\}/g) ?? []).length, 2, "telefon ve masaüstü satırı");
+  const users = turkceKaynak("src/app/panel/kullanicilar/users-client.tsx");
+  assert.equal((users.match(/\{u\.anaAdmin \? <Badge tone="violet">(?:Asıl yönetici|\{"Asıl yönetici"\})<\/Badge> : null\}/g) ?? []).length, 2, "telefon ve masaüstü satırı");
   assert.match(users, /disabled=\{me \|\| guarded \|\| pending\}/);
   assert.match(users, /const guardedRow = \(u: UserRow\) => u\.role === "admin";/, "asıl yönetici dahil herkese");
   assert.equal((users.match(/\{guardedRow\(u\) \? \(\s*<p[^>]*>\s*<KonsolNotu konsolUrl=\{konsolUrl\} \/>/g) ?? []).length, 2, "telefon ve masaüstü satırında cümle");
   assert.match(users, /if \(guarded\) return <AdminAccountDialog user=\{user\} self=\{self\} konsolUrl=\{konsolUrl\} onClose=\{onClose\} \/>;/, "pencere salt okunur");
-  assert.equal((users.match(/options=\{ROLE_OPTIONS\} disabled=\{\(v\) => v === "admin"\} \/>/g) ?? []).length, 2, "ekleme ve düzenlemede Yönetici rolü kapalı");
-  assert.equal((users.match(/<KonsolNotu konsolUrl=\{konsolUrl\} text=\{YONETICI_ROLU_KAPALI\} \/>/g) ?? []).length, 2, "nedeni yazılı");
+  assert.equal((users.match(/options=\{rolSecenekleri\} disabled=\{\(v\) => v === "admin"\} \/>/g) ?? []).length, 2, "ekleme ve düzenlemede Yönetici rolü kapalı");
+  assert.equal((users.match(/<KonsolNotu konsolUrl=\{konsolUrl\} rol \/>/g) ?? []).length, 2, "nedeni yazılı");
   const usersPage = read("src/app/panel/kullanicilar/page.tsx");
   assert.match(usersPage, /anaAdmin: isAnaAdminEmail\(u\.email\)/);
   assert.match(usersPage, /konsolUrl=\{isAnaAdmin\(me\) \? panelden\(KONSOL_YONETICILER_YOLU\) : null\}/, "konsol bağlantısı yalnız asıl yöneticiye");

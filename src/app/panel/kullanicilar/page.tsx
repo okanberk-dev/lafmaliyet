@@ -44,10 +44,10 @@ export default function UsersPage() {
 /** Başlık kişinin dilinde: içerik okunurken de görünür */
 async function DilliSayfa() {
   const dil = await istekDili();
-  const m = kullanicilarMetin(dil).sayfa;
+  const m = kullanicilarMetin(dil);
   return (
     <>
-      <PageHeader title={m.baslik} path="/panel/kullanicilar" description={m.aciklama} more={m.ayrinti(yoneticiMetin(dil).ikiAdim.kural)} dil={dil} />
+      <PageHeader title={m.sayfa.baslik} path="/panel/kullanicilar" description={m.sayfa.aciklama} more={m.sayfa.ayrinti(yoneticiMetin(dil).ikiAdim.kural)} dil={dil} />
       <Suspense
         fallback={
           <Yukleniyor className="space-y-4 lg:space-y-6">
@@ -69,7 +69,7 @@ async function UsersContent() {
   const me = await requireAdmin("sube");
   const kapsamli = kapsamliMi(me);
   const dil = await istekDili();
-  const m = kullanicilarMetin(dil).sayfa;
+  const m = kullanicilarMetin(dil);
   const { tarihSaat, num } = bicim(dil);
   const db = getDb();
   const now = new Date();
@@ -118,30 +118,30 @@ async function UsersContent() {
           tone="neutral"
           size="sm"
           title={KAPSAM_METINLERI[dil].KULLANICILAR_NOTU}
-          text={elsewhere && scopeName ? m.oburSubelerim(scopeName, num(elsewhere)) : undefined}
-          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">{m.butunHesaplar}</NoticeLink> : undefined}
+          text={elsewhere && scopeName ? m.sayfa.oburSubelerim(scopeName, num(elsewhere)) : undefined}
+          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">{m.sayfa.butunHesaplar}</NoticeLink> : undefined}
         />
       ) : scopeName ? (
         <Notice
           tone="neutral"
           size="sm"
-          title={m.seciliSube(scopeName)}
-          text={elsewhere ? m.herSubedeOburleri(num(elsewhere)) : m.herSubede}
-          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">{m.butunHesaplar}</NoticeLink> : undefined}
+          title={m.sayfa.seciliSube(scopeName)}
+          text={elsewhere ? m.sayfa.herSubedeOburleri(num(elsewhere)) : m.sayfa.herSubede}
+          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">{m.sayfa.butunHesaplar}</NoticeLink> : undefined}
         />
       ) : null}
       {unbound.length ? (
         <Notice
           tone="neutral"
           size="sm"
-          title={m.subesiz(
+          title={m.sayfa.subesiz(
             num(unbound.length),
             `${unbound
               .slice(0, 3)
               .map((u) => u.name)
               .join(", ")}${unbound.length > 3 ? " …" : ""}`,
           )}
-          text={m.subesizNot}
+          text={m.sayfa.subesizNot}
         />
       ) : null}
       <UsersEditor

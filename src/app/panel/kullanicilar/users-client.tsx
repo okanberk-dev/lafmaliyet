@@ -831,12 +831,12 @@ type FormErrors = { name?: string; email?: string; password?: string };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validateUser({ name, email, password, needPassword }: { name: string; email: string; password: string; needPassword: boolean }, dil: Dil): FormErrors {
-  const mf = kullanicilarMetin(dil).form;
+  const m = kullanicilarMetin(dil);
   const out: FormErrors = {};
-  if (!name.trim()) out.name = mf.adYok;
-  if (!EMAIL_RE.test(email.trim())) out.email = mf.epostaYok;
-  if (needPassword && !password) out.password = mf.parolaYok;
-  else if (password && password.length < PASSWORD_MIN) out.password = mf.parolaKisa(PASSWORD_MIN, password.length);
+  if (!name.trim()) out.name = m.form.adYok;
+  if (!EMAIL_RE.test(email.trim())) out.email = m.form.epostaYok;
+  if (needPassword && !password) out.password = m.form.parolaYok;
+  else if (password && password.length < PASSWORD_MIN) out.password = m.form.parolaKisa(PASSWORD_MIN, password.length);
   else if (password) {
     const sorun = passwordProblem(password, email);
     if (sorun) out.password = cozHata(sorun, dil);
@@ -868,10 +868,10 @@ function NameEmailFields({
   /** Kendi hesabınız: giriş e-postası Hesabım'da (parolayla) değişir; metin verilirse alanın altında o yazar */
   emailLocked?: boolean | string;
 }) {
-  const mf = useMetin(kullanicilarMetin).form;
+  const m = useMetin(kullanicilarMetin);
   return (
     <div className="grid gap-4">
-      <Field label={mf.ad} htmlFor={ids.name} error={errors.name}>
+      <Field label={m.form.ad} htmlFor={ids.name} error={errors.name}>
         <Input
           id={ids.name}
           value={name}
@@ -879,13 +879,13 @@ function NameEmailFields({
           autoComplete="off"
           autoCapitalize="words"
           maxLength={80}
-          placeholder={mf.adOrnek}
+          placeholder={m.form.adOrnek}
           aria-invalid={errors.name ? true : undefined}
           className={TAP}
         />
       </Field>
       <Field
-        label={mf.girisEpostasi}
+        label={m.form.girisEpostasi}
         htmlFor={ids.email}
         error={errors.email}
         hint={
@@ -894,8 +894,8 @@ function NameEmailFields({
             : typeof emailLocked === "string"
               ? emailLocked
               : emailLocked
-                ? mf.epostaKendi
-                : mf.epostaNot
+                ? m.form.epostaKendi
+                : m.form.epostaNot
         }
       >
         <Input
@@ -909,7 +909,7 @@ function NameEmailFields({
           value={email}
           onChange={(e) => onEmail(e.target.value)}
           autoComplete="off"
-          placeholder={mf.epostaOrnek}
+          placeholder={m.form.epostaOrnek}
           aria-invalid={errors.email ? true : undefined}
           className={cn(TAP, emailLocked && "bg-panel text-ink-mute")}
         />
@@ -1542,13 +1542,13 @@ function AdminAccountDialog({ user, self, konsolUrl, onClose }: { user: UserRow;
 // satırları src/lib/rol-yetki-metin.ts'te
 
 function Mark({ on, label }: { on: boolean; label: string }) {
-  const mr = useMetin(kullanicilarMetin).roller;
+  const m = useMetin(kullanicilarMetin);
   return on ? (
-    <span className="inline-flex size-6 items-center justify-center rounded-full bg-lime/30 text-good-ink" role="img" aria-label={`${label}: ${mr.var}`}>
+    <span className="inline-flex size-6 items-center justify-center rounded-full bg-lime/30 text-good-ink" role="img" aria-label={`${label}: ${m.roller.var}`}>
       <Check size={14} strokeWidth={2.5} />
     </span>
   ) : (
-    <span className="inline-flex size-6 items-center justify-center rounded-full bg-panel text-ink-quiet" role="img" aria-label={`${label}: ${mr.yok}`}>
+    <span className="inline-flex size-6 items-center justify-center rounded-full bg-panel text-ink-quiet" role="img" aria-label={`${label}: ${m.roller.yok}`}>
       <Minus size={14} />
     </span>
   );
@@ -1556,15 +1556,15 @@ function Mark({ on, label }: { on: boolean; label: string }) {
 
 /** `twoFactorRequired`: zorunluluk açık (yalnız ADMIN_2FA_REQUIRED=1 iken; yönetici ve müdürde; src/lib/admin-security.ts) */
 export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: boolean }) {
-  const mr = useMetin(kullanicilarMetin).roller;
+  const m = useMetin(kullanicilarMetin);
   const roller = useMetin(rolMetin);
   const satirlar = yetkiSatirlari(useDil(), useIsYeri());
   return (
     <Card>
       <CardHeader
         icon={<ShieldCheck />}
-        title={mr.baslik}
-        description={twoFactorRequired ? mr.aciklamaZorunlu : mr.aciklama}
+        title={m.roller.baslik}
+        description={twoFactorRequired ? m.roller.aciklamaZorunlu : m.roller.aciklama}
       />
       {/* Telefonda yetki metni tam genişlikte, altında üç rolün çipi (dar ilk sütunda metin 8-20 satıra kırılırdı) */}
       <ul className="divide-y divide-line px-5 pb-3 sm:hidden">
@@ -1577,7 +1577,7 @@ export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: b
                   <Badge tone={p[r] ? "green" : "gray"} className="gap-1 text-xs">
                     {p[r] ? <Check size={12} aria-hidden="true" /> : <Minus size={12} aria-hidden="true" />}
                     {roller[r]}
-                    <span className="sr-only">{`: ${p[r] ? mr.var : mr.yok}`}</span>
+                    <span className="sr-only">{`: ${p[r] ? m.roller.var : m.roller.yok}`}</span>
                   </Badge>
                 </li>
               ))}
@@ -1589,7 +1589,7 @@ export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: b
         <Table>
           <THead>
             <tr>
-              <TH>{mr.yetki}</TH>
+              <TH>{m.roller.yetki}</TH>
               {ROLE_ORDER.map((r) => (
                 <TH key={r} className="text-center">
                   {roller[r]}
