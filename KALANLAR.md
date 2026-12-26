@@ -90,6 +90,8 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**PR'da: ürünün rafı Ürün bul'dan düzeltilir, transferde raf notları taşınır (dal `raf-duzeltme`; göç: yalnız yeni tablo).**
+
 **Birleşti (26 Aralık): asistan kasadan çıkanları, zayi ve ikramı, komisyonu, günlük ciroyu ve bugünün içgörülerini okur (dal
 `asistan-okuma-araclari`, #640, 0.169.0, göç yok).** Yedi salt okunur araç; her biri ekranının kendi okuyucusunu çağırır. Zayi ve
 ikram, karaoke ve hammadde fiyat geçmişi Claude bağlantısında da var. Kaydın notu, nedeni ve kişi adı verilmez; bir soruda en çok 31 gün
