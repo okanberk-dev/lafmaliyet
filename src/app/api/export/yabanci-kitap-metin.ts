@@ -106,7 +106,7 @@ export const yabanciKitapMetin = katalog("yabancı şubenin dosyası", {
       harcama: "Monthly spending: the month’s spending entries",
     },
     olmayanlar: "Not kept for this branch: cost of goods, recipes and product profitability, stock count, invoices and suppliers, staff and payroll (they aren’t on the screens either).",
-    olmayanlarMagaza: "Not in this workbook: gross margin, the shop’s catalogue and purchase prices, stock counts, goods receipts and stock removals; they are on the panel. Not kept for this branch: invoices and suppliers, payroll (they aren’t on the screens either).",
+    olmayanlarMagaza: "Not in this workbook: gross margin, the shop’s catalogue and purchase prices, stock counts, goods receipts and stock removals; what the shop keeps of these is on the panel. Not kept for this branch: invoices and suppliers, payroll (they aren’t on the screens either).",
     kalem: "Item",
     tutar: "Amount",
     aciklama: "Description",

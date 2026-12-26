@@ -405,7 +405,7 @@ export function CashOutDialog({
             <NumberInput id="co-amount" value={draft.amount} onChange={set("amount")} placeholder="0" enterKeyHint="next" data-warn={warn("amount")} readOnly={fromAsilpos} disabled={fromAsilpos} />
           </Field>
           <Field label={chip("store", harcama ? m.cashOutDialog.yer : m.cashOutDialog.kime)} htmlFor="co-store">
-            <Input id="co-store" value={draft.store} onChange={set("store")} maxLength={60} placeholder={harcama ? m.cashOutDialog.orMigros : kafe ? m.cashOutDialog.orPatronaBankayaTedarikciye : m.cashOutDialog.orKimeMagaza} autoComplete="off" data-warn={warn("store")} />
+            <Input id="co-store" value={draft.store} onChange={set("store")} maxLength={60} placeholder={harcama ? (kafe ? m.cashOutDialog.orMigros : m.cashOutDialog.orYerMagaza) : kafe ? m.cashOutDialog.orPatronaBankayaTedarikciye : m.cashOutDialog.orKimeMagaza} autoComplete="off" data-warn={warn("store")} />
           </Field>
           {supplierHint ? (
             <Notice

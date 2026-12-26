@@ -2,6 +2,7 @@
 // src/lib/branch-features.ts kapsaminIsYeri. Uydurma şubeler.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { createElement } from "react";
@@ -88,6 +89,7 @@ const CIFTLER: [string, { tr: object; en: object }, string, string][] = [
   ["kontrol", kontrolMetin, "orEksikMalzeme", "orEksikUrun"],
   ["kontrol", kontrolMetin, "orBarSalonKaraoke", "orKasaReyonDepo"],
   ["kasadan çıkan", kasaCikanMetin, "cashOutDialog.orPatronaBankayaTedarikciye", "cashOutDialog.orKimeMagaza"],
+  ["kasadan çıkan", kasaCikanMetin, "cashOutDialog.orMigros", "cashOutDialog.orYerMagaza"],
   ["kasadan çıkan", kasaCikanMetin, "cashOutDialog.orSutBuz", "cashOutDialog.orAciklamaMagaza"],
   ["kasa formu", kasaFormMetin, "cashForm.orBuzBozukPara", "cashForm.orBozukParaMagaza"],
   ["kasa formu", kasaFormMetin, "cashForm.orSutBuzIstege", "cashForm.orAciklamaMagaza"],
@@ -111,6 +113,14 @@ test("mağazaya yazılan sözde kafeye özgü söz yok, iki dilde", () => {
       assert.deepEqual(m.match(KAFE_SOZU), null, `${ad} ${magazanin} ${dil}: ${m}`);
       assert.notEqual(oku(katalog, dil, kafe), "undefined", `${ad} ${kafe} ${dil}`);
     }
+});
+
+test("kasadan çıkanın yer örneği: mağazada her ülkede geçerli söz, zincir adı yalnız kafede", () => {
+  for (const dil of ["tr", "en"] as const) assert.doesNotMatch(oku(kasaCikanMetin, dil, "cashOutDialog.orYerMagaza"), /Migros/);
+  // Pencere sunucu çiziminde açılmaz: seçimi kaynakta denetlenir
+  const pencere = readFileSync("src/app/panel/kasa/cash-out-dialog.tsx", "utf8");
+  assert.match(pencere, /harcama \? \(kafe \? m\.cashOutDialog\.orMigros : m\.cashOutDialog\.orYerMagaza\)/);
+  assert.equal(pencere.split("orMigros").length, 2, "başka yerde kullanılmaz");
 });
 
 test("arama düğmesi: mağazada ekran arar, kafede bugünkü ipucu", async () => {

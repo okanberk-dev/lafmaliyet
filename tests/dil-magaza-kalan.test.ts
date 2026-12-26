@@ -296,6 +296,9 @@ test("mağazanın İngilizce kitabı mağazada doğru olanı söyler: reçete, z
     for (const x of en) assert.deepEqual(x.match(KAFE_SOZU), null, `${ad}: ${x}`);
     const birlikte = en.join("\n");
     assert.match(birlikte, /Not in this workbook: gross margin, .*stock counts/);
+    // Mağazanın stok özelliği kapalıyken de doğru: panelde durduğu kesin söylenmez
+    assert.doesNotMatch(birlikte, /they are on the panel/);
+    assert.match(birlikte, /what the shop keeps of these is on the panel\./);
     assert.doesNotMatch(birlikte, /Not kept for this branch: [^.]*(stock count|cost of goods)/);
     assert.match(birlikte, /aren’t shown on the lines\. Gross margin isn’t given here/);
   }
