@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { dilli } from "@/lib/dil/hata";
+import type { Dil } from "@/lib/dil";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { kasaHata } from "@/lib/kasa-hata-metin";
 import { BRANCH_FEATURE_IDS } from "@/lib/branch-features";
 import {
@@ -39,7 +40,9 @@ import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { ozetTabaniKartiAcik } from "@/lib/ozet-para";
 import { subeParasi } from "@/lib/para";
 import type { StepUpConfirm } from "@/lib/step-up";
+import { subeAyarHata } from "@/lib/sube-ayar-hata-metin";
 import { PRESET_KEYS, PRESET_LABELS, presetHours, presetText, shiftPresetsError, shiftPresetsOf, type SavedShiftPreset } from "@/lib/vardiya";
+import { vardiyaOrtakMetin } from "@/lib/vardiya-ortak-metin";
 import { VARSAYILAN_OZET_TABANI } from "@/lib/weekly/core";
 import { requireAdmin, requireAnaAdmin } from "@/server/auth/dal";
 import { requireStepUp } from "@/server/auth/step-up";
@@ -91,12 +94,12 @@ export async function setBranchSettingLink(input: z.input<typeof linkInput>) {
       if (d.sameAs) {
         if (group.id === PARASUT_GROUP.id) await beforeParasutLink(tx, d.branchId);
         await linkBranchSetting(tx, group, d.branchId, d.sameAs, me.name);
-        await logSetting(tx, me, "Şube ayarı", `${name(d.branchId)} · ${group.label}: ${name(d.sameAs)} ile aynı`, d.branchId);
+        await logSetting(tx, me, "Şube ayarı", `${name(d.branchId)} · ${group.label}: ${name(d.sameAs)} ile aynı`, d.branchId); // dil-sabit: işlem geçmişi
         return { secretsLeft: [] as string[] };
       }
       const r = await unlinkBranchSetting(tx, group, d.branchId, me.name);
-      const what = group.id === PARASUT_GROUP.id ? "ayrı hesap (boş; Paraşüt ekranından bağlanacak)" : "kendi ayarı (değerler kopyalandı)";
-      await logSetting(tx, me, "Şube ayarı", `${name(d.branchId)} · ${group.label}: ${what}`, d.branchId);
+      const what = group.id === PARASUT_GROUP.id ? "ayrı hesap (boş; Paraşüt ekranından bağlanacak)" : "kendi ayarı (değerler kopyalandı)"; // dil-sabit: işlem geçmişi
+      await logSetting(tx, me, "Şube ayarı", `${name(d.branchId)} · ${group.label}: ${what}`, d.branchId); // dil-sabit: işlem geçmişi
       return r;
     });
     refresh();
@@ -127,15 +130,17 @@ export async function setBranchFeature(input: z.input<typeof featureInput>) {
 }
 
 const zBranch = z.string().trim().min(1).max(BRANCH_ID_MAX);
+/** İletilerin Türkçesi; İngilizcesi kayıt defterinde (src/lib/sube-ayar-hata-metin.ts) */
+const RET = subeAyarHata.tr;
 
 const calendarInput = z.object({
   branchId: zBranch,
-  openDays: z.number({ message: "Açık gün sayısını yazın" }).int("Tam gün yazın").min(1, "En az 1 gün").max(31, "En fazla 31 gün"),
+  openDays: z.number({ message: RET.takvim.gunYok }).int(RET.takvim.tamGun).min(1, RET.takvim.enAzGun).max(31, RET.takvim.enFazlaGun),
   eveningHour: z
-    .number({ message: "Saati seçin" })
-    .int("Saati seçin")
-    .min(EVENING_HOUR_MIN, `En erken ${EVENING_HOUR_MIN}:00`)
-    .max(EVENING_HOUR_MAX, `En geç ${EVENING_HOUR_MAX}:00`),
+    .number({ message: RET.takvim.saatSecin })
+    .int(RET.takvim.saatSecin)
+    .min(EVENING_HOUR_MIN, RET.takvim.enErken(String(EVENING_HOUR_MIN)))
+    .max(EVENING_HOUR_MAX, RET.takvim.enGec(String(EVENING_HOUR_MAX))),
 });
 
 /**
@@ -153,12 +158,12 @@ export async function saveBranchCalendar(input: z.input<typeof calendarInput>) {
       await lockGroup(tx, CALENDAR_GROUP.id);
       const prev = (await resolveBranchSetting(CALENDAR_GROUP, d.branchId, tx)).value;
       const parts = [
-        prev.openDays !== d.openDays ? `ayda açık gün ${prev.openDays} → ${d.openDays}` : null,
-        prev.eveningHour !== d.eveningHour ? `kasa raporu saati ${prev.eveningHour}:00 → ${d.eveningHour}:00` : null,
+        prev.openDays !== d.openDays ? `ayda açık gün ${prev.openDays} → ${d.openDays}` : null, // dil-sabit: işlem geçmişi
+        prev.eveningHour !== d.eveningHour ? `kasa raporu saati ${prev.eveningHour}:00 → ${d.eveningHour}:00` : null, // dil-sabit: işlem geçmişi
       ].filter((x): x is string => x !== null);
       if (!parts.length) return 0;
       await putBranchSetting(tx, CALENDAR_GROUP, d.branchId, { openDays: d.openDays, eveningHour: d.eveningHour }, me.name);
-      await logSetting(tx, me, "Şube ayarı", `${name} · ${CALENDAR_GROUP.label}: ${parts.join(", ")}`, d.branchId);
+      await logSetting(tx, me, "Şube ayarı", `${name} · ${CALENDAR_GROUP.label}: ${parts.join(", ")}`, d.branchId); // dil-sabit: işlem geçmişi
       return parts.length;
     });
     if (changed) refresh();
@@ -169,8 +174,8 @@ export async function saveBranchCalendar(input: z.input<typeof calendarInput>) {
 const deviceInput = z.object({
   branchId: zBranch,
   device: z.enum(["pavo", "tokenx", "tokenkablo", "diger"] as const satisfies readonly TillDevice[]).nullable(),
-  registerNo: z.string().trim().max(40, "Sicil no en çok 40 karakter").nullable(),
-  bank: z.string().trim().max(60, "Banka adı en çok 60 karakter").nullable(),
+  registerNo: z.string().trim().max(40, RET.cihaz.sicilUzun).nullable(),
+  bank: z.string().trim().max(60, RET.cihaz.bankaUzun).nullable(),
 });
 
 /**
@@ -187,8 +192,8 @@ export async function saveTillDevice(input: z.input<typeof deviceInput>) {
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
     const name = branch?.name ?? d.branchId;
     const value = await getDb().transaction(async (tx) => {
-      const err = tillDeviceError(d.device, branch?.country, (await resolveBranchSetting(TILL_DEVICE_GROUP, d.branchId, tx)).value.device);
-      if (err) throw new UserError(err);
+      const onceki = (await resolveBranchSetting(TILL_DEVICE_GROUP, d.branchId, tx)).value.device;
+      if (tillDeviceError(d.device, branch?.country, onceki, "tr")) throw new UserError(ikiDilde((dil) => tillDeviceError(d.device, branch?.country, onceki, dil)!));
       const v = await putBranchSetting(
         tx,
         TILL_DEVICE_GROUP,
@@ -196,8 +201,8 @@ export async function saveTillDevice(input: z.input<typeof deviceInput>) {
         { device: d.device, registerNo: d.registerNo || null, bank: d.bank || null },
         me.name,
       );
-      const what = [v.device ? tillDeviceLabel(v.device) : "cihaz belirtilmedi", v.registerNo ? `sicil ${v.registerNo}` : null, v.bank].filter(Boolean).join(" · ");
-      await logSetting(tx, me, "Şube ayarı", `${name} · ${TILL_DEVICE_GROUP.label}: ${what}`, d.branchId);
+      const what = [v.device ? tillDeviceLabel(v.device, "tr") : "cihaz belirtilmedi", v.registerNo ? `sicil ${v.registerNo}` : null, v.bank].filter(Boolean).join(" · "); // dil-sabit: işlem geçmişi
+      await logSetting(tx, me, "Şube ayarı", `${name} · ${TILL_DEVICE_GROUP.label}: ${what}`, d.branchId); // dil-sabit: işlem geçmişi
       return v;
     });
     refresh();
@@ -205,18 +210,18 @@ export async function saveTillDevice(input: z.input<typeof deviceInput>) {
   });
 }
 
-const identityText = (label: string, max: number) => z.string().max(max, `${label} en çok ${max} karakter`).nullable();
+const identityText = (alan: keyof BranchIdentitySetting) => z.string().max(BRANCH_IDENTITY_MAX[alan], RET.kimlik[alan](String(BRANCH_IDENTITY_MAX[alan]))).nullable();
 const identityInput = z.object({
   branchId: zBranch,
-  isletme: identityText("İşletme adı", BRANCH_IDENTITY_MAX.isletme),
-  adres: identityText("Adres", BRANCH_IDENTITY_MAX.adres),
-  telefon: identityText("Telefon", BRANCH_IDENTITY_MAX.telefon),
-  fisUst: identityText("Fiş üstü", BRANCH_IDENTITY_MAX.fisUst),
-  fisAlt: identityText("Fiş altı", BRANCH_IDENTITY_MAX.fisAlt),
+  isletme: identityText("isletme"),
+  adres: identityText("adres"),
+  telefon: identityText("telefon"),
+  fisUst: identityText("fisUst"),
+  fisAlt: identityText("fisAlt"),
 });
 
 /** Kimlik alanlarının işlem geçmişindeki adı */
-const IDENTITY_LABEL: Record<keyof BranchIdentitySetting, string> = { isletme: "işletme adı", adres: "adres", telefon: "telefon", fisUst: "fiş üstü", fisAlt: "fiş altı" };
+const IDENTITY_LABEL: Record<keyof BranchIdentitySetting, string> = { isletme: "işletme adı", adres: "adres", telefon: "telefon", fisUst: "fiş üstü", fisAlt: "fiş altı" }; // dil-sabit: işlem geçmişi
 
 /**
  * Şubenin kasadaki kimliği (şube ayarı sube.kimlik; TUT-1 PR-4, docs/ASILPOS.md › Kimlik): işletme adı, adres, telefon, fiş
@@ -237,7 +242,7 @@ export async function saveBranchIdentity(input: z.input<typeof identityInput>) {
       const changed = BRANCH_IDENTITY_FIELDS.filter((k) => prev[k] !== next[k]);
       if (!changed.length) return { value: prev, changed: 0 };
       const value = await putBranchSetting(tx, BRANCH_IDENTITY_GROUP, d.branchId, next, me.name);
-      await logSetting(tx, me, "Şube ayarı", `${name} · ${BRANCH_IDENTITY_GROUP.label}: ${changed.map((k) => IDENTITY_LABEL[k]).join(", ")} değişti`, d.branchId);
+      await logSetting(tx, me, "Şube ayarı", `${name} · ${BRANCH_IDENTITY_GROUP.label}: ${changed.map((k) => IDENTITY_LABEL[k]).join(", ")} değişti`, d.branchId); // dil-sabit: işlem geçmişi
       return { value, changed: changed.length };
     });
     if (res.changed) refresh();
@@ -260,7 +265,7 @@ export async function saveBlindCount(input: z.input<typeof blindInput>) {
     const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
     const value = await getDb().transaction(async (tx) => {
       const v = await putBranchSetting(tx, BLIND_COUNT_GROUP, d.branchId, { enabled: d.enabled }, me.name);
-      await logSetting(tx, me, "Şube ayarı", `${name} · ${BLIND_COUNT_GROUP.label}: ${d.enabled ? "açık" : "kapalı"}`, d.branchId);
+      await logSetting(tx, me, "Şube ayarı", `${name} · ${BLIND_COUNT_GROUP.label}: ${d.enabled ? "açık" : "kapalı"}`, d.branchId); // dil-sabit: işlem geçmişi
       return v;
     });
     refresh();
@@ -269,18 +274,18 @@ export async function saveBlindCount(input: z.input<typeof blindInput>) {
 }
 
 /** Taban alanı: tam sayı, şubenin parasıyla; null girilmemiş (bugünkü sayı) */
-const tabanAlani = (ad: string) =>
+const tabanAlani = (ret: typeof RET.taban.madde) =>
   z
-    .number({ message: `${ad} tutarını yazın` })
-    .int(`${ad} tam sayı olmalı`)
-    .min(OZET_TABANI_MIN, `${ad} en az ${OZET_TABANI_MIN}`)
-    .max(OZET_TABANI_MAX, `${ad} çok büyük`)
+    .number({ message: ret.yok })
+    .int(ret.tamSayi)
+    .min(OZET_TABANI_MIN, ret.enAz(String(OZET_TABANI_MIN)))
+    .max(OZET_TABANI_MAX, ret.cokBuyuk)
     .nullable();
 const ozetTabaniInput = z.object({
   branchId: zBranch,
-  madde: tabanAlani("Madde tabanı"),
+  madde: tabanAlani(RET.taban.madde),
   /** Verilmezse kayıtlı değer kalır (kartta stok alanı yalnız stok kaynağı açıkken çizilir) */
-  stok: tabanAlani("Stok farkı tabanı").optional(),
+  stok: tabanAlani(RET.taban.stok).optional(),
 });
 
 /**
@@ -295,20 +300,20 @@ export async function saveOzetTabani(input: z.input<typeof ozetTabaniInput>) {
     const d = ozetTabaniInput.parse(input);
     kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
-    if (!branch) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
-    if (!ozetTabaniKartiAcik(branch)) throw new UserError(`${branch.name} Türk lirasıyla çalışıyor: haftalık özeti işletme geneli özettir, tabanı şubeye göre değişmez`);
+    if (!branch) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadiSayfayiYenileyin));
+    if (!ozetTabaniKartiAcik(branch)) throw new UserError(dilli(subeAyarHata, (m) => m.taban.turkLirasi(branch.name)));
     const para = subeParasi(branch);
-    const text = (v: number | null, varsayilan: number) => (v === null ? `varsayılan (${para.tl(varsayilan)})` : para.tl(v));
+    const text = (v: number | null, varsayilan: number) => (v === null ? `varsayılan (${para.tl(varsayilan)})` : para.tl(v)); // dil-sabit: işlem geçmişi
     const changed = await getDb().transaction(async (tx) => {
       await lockGroup(tx, OZET_TABANI_GROUP.id);
       const prev = (await resolveBranchSetting(OZET_TABANI_GROUP, d.branchId, tx)).value;
       const parts = [
-        prev.madde !== d.madde ? `madde ${text(prev.madde, VARSAYILAN_OZET_TABANI.madde)} → ${text(d.madde, VARSAYILAN_OZET_TABANI.madde)}` : null,
-        d.stok !== undefined && prev.stok !== d.stok ? `stok farkı ${text(prev.stok, VARSAYILAN_OZET_TABANI.stok)} → ${text(d.stok, VARSAYILAN_OZET_TABANI.stok)}` : null,
+        prev.madde !== d.madde ? `madde ${text(prev.madde, VARSAYILAN_OZET_TABANI.madde)} → ${text(d.madde, VARSAYILAN_OZET_TABANI.madde)}` : null, // dil-sabit: işlem geçmişi
+        d.stok !== undefined && prev.stok !== d.stok ? `stok farkı ${text(prev.stok, VARSAYILAN_OZET_TABANI.stok)} → ${text(d.stok, VARSAYILAN_OZET_TABANI.stok)}` : null, // dil-sabit: işlem geçmişi
       ].filter((x): x is string => x !== null);
       if (!parts.length) return 0;
       await putBranchSetting(tx, OZET_TABANI_GROUP, d.branchId, { madde: d.madde, ...(d.stok !== undefined ? { stok: d.stok } : {}) }, me.name);
-      await logSetting(tx, me, "Şube ayarı", `${branch.name} · ${OZET_TABANI_GROUP.label}: ${parts.join(", ")}`, d.branchId);
+      await logSetting(tx, me, "Şube ayarı", `${branch.name} · ${OZET_TABANI_GROUP.label}: ${parts.join(", ")}`, d.branchId); // dil-sabit: işlem geçmişi
       return parts.length;
     });
     if (changed) refresh();
@@ -335,18 +340,26 @@ export async function saveInvoiceToStock(input: z.input<typeof invoiceToStockInp
     const d = invoiceToStockInput.parse(input);
     kapsamKaydiKapisi(d.branchId, me);
     const source = await invoiceSourceOf(d.branchId);
-    if (!source.linked) throw new UserError("Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir.");
+    if (!source.linked) throw new UserError(dilli(subeAyarHata, (m) => m.fatura.baglantiYok));
     const today = businessDate(new Date());
     const from = d.from ?? today;
-    if (from > addDays(today, 366)) throw new UserError("En çok bir yıl sonrası için tarih seçilebilir.");
+    if (from > addDays(today, 366)) throw new UserError(dilli(subeAyarHata, (m) => m.fatura.cokIleri));
     const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
     const value = await getDb().transaction(async (tx) => {
       await lockGroup(tx, STOCK_LEDGER_GROUP.id);
       const current = await resolveBranchSetting(STOCK_LEDGER_GROUP, d.branchId, tx);
-      const plan = planInvoiceToStock(current.value.invoiceToStock, today, { from, on: d.on });
-      if ("error" in plan) throw new UserError(plan.error);
+      const planla = (dil?: Dil) => planInvoiceToStock(current.value.invoiceToStock, today, { from, on: d.on }, dil);
+      const plan = planla();
+      if ("error" in plan) {
+        throw new UserError(
+          ikiDilde((dil) => {
+            const r = planla(dil);
+            return "error" in r ? r.error : "";
+          }),
+        );
+      }
       const v = await putBranchSetting(tx, STOCK_LEDGER_GROUP, d.branchId, { invoiceToStock: plan.changes }, me.name);
-      await logSetting(tx, me, "Şube ayarı", `${name} · ${STOCK_LEDGER_GROUP.label}: ${invoiceToStockText(d.on, from, (day) => dayAblativeTR(day))}`, d.branchId);
+      await logSetting(tx, me, "Şube ayarı", `${name} · ${STOCK_LEDGER_GROUP.label}: ${invoiceToStockText(d.on, from, (day) => dayAblativeTR(day, "tr"), "tr")}`, d.branchId); // dil-sabit: işlem geçmişi
       return v;
     });
     refresh();
@@ -367,12 +380,12 @@ export async function saveStockLedgerKip(input: z.input<typeof kipInput>) {
     const d = kipInput.parse(input);
     kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
-    if (!branch) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
+    if (!branch) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadiSayfayiYenileyin));
     const source = await invoiceSourceOf(d.branchId);
     const value = await getDb().transaction(async (tx) => {
       const v = await putBranchSetting(tx, STOCK_LEDGER_GROUP, d.branchId, { kip: d.kip }, me.name);
       const shown = STOCK_LEDGER_KIP_LABEL[effectiveKip(d.kip, source.linked)];
-      await logSetting(tx, me, "Şube ayarı", `${branch.name} · Stok kipi: ${d.kip ? shown : `varsayılan (${shown.toLocaleLowerCase("tr")})`}`, d.branchId);
+      await logSetting(tx, me, "Şube ayarı", `${branch.name} · Stok kipi: ${d.kip ? shown : `varsayılan (${shown.toLocaleLowerCase("tr")})`}`, d.branchId); // dil-sabit: işlem geçmişi
       return v;
     });
     refresh();
@@ -385,7 +398,7 @@ const presetClock = z.object({ start: z.string().trim().max(5), end: z.string().
 const presetInput = z.object({ branchId: zBranch, morning: presetClock, evening: presetClock });
 
 /** Hazır vardiyaların işlem geçmişindeki metni: "Sabahçı 09:00–18:00 · Akşamcı 16:00–01:00" ya da "hazır vardiya yok" */
-const presetsLogText = (list: readonly SavedShiftPreset[]) => (list.length ? list.map((p) => `${PRESET_LABELS[p.key]} ${presetText(p)}`).join(" · ") : "hazır vardiya yok");
+const presetsLogText = (list: readonly SavedShiftPreset[]) => (list.length ? list.map((p) => `${PRESET_LABELS[p.key]} ${presetText(p)}`).join(" · ") : "hazır vardiya yok"); // dil-sabit: işlem geçmişi
 
 /**
  * Şubenin hazır vardiyaları (şube ayarı vardiya.hazir; docs/VARDIYA.md › Hazır vardiyalar): Vardiya ekranındaki S
@@ -402,12 +415,18 @@ export async function saveShiftPresets(input: z.input<typeof presetInput>) {
     for (const key of PRESET_KEYS) {
       const v = d[key];
       if (!v) continue;
-      const hours = presetHours(v.start, v.end);
-      if ("error" in hours) throw new UserError(`${PRESET_LABELS[key]}: ${hours.error}`);
+      const hours = presetHours(v.start, v.end, "tr");
+      if ("error" in hours) {
+        throw new UserError(
+          ikiDilde((dil) => {
+            const r = presetHours(v.start, v.end, dil);
+            return `${vardiyaOrtakMetin(dil).hazir[key]}: ${"error" in r ? r.error : ""}`;
+          }),
+        );
+      }
       list.push({ key, ...hours });
     }
-    const clash = shiftPresetsError(list);
-    if (clash) throw new UserError(clash);
+    if (shiftPresetsError(list, "tr")) throw new UserError(ikiDilde((dil) => shiftPresetsError(list, dil)!));
     const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
     const changed = await getDb().transaction(async (tx) => {
       await lockGroup(tx, SHIFT_PRESET_GROUP.id);
@@ -417,7 +436,7 @@ export async function saveShiftPresets(input: z.input<typeof presetInput>) {
       // Varsayılan saatlerle aynısı da bir kez yazılır (seçim kaydedilir); kayıtlı değerle aynıysa yazılmaz
       if (prev !== null && before === after) return false;
       await putBranchSetting(tx, SHIFT_PRESET_GROUP, d.branchId, { presets: list }, me.name);
-      await logSetting(tx, me, "Şube ayarı", `${name} · ${SHIFT_PRESET_GROUP.label}: ${before === after ? after : `${before} → ${after}`}`, d.branchId);
+      await logSetting(tx, me, "Şube ayarı", `${name} · ${SHIFT_PRESET_GROUP.label}: ${before === after ? after : `${before} → ${after}`}`, d.branchId); // dil-sabit: işlem geçmişi
       return true;
     });
     if (changed) refresh();
@@ -431,7 +450,7 @@ const secretInput = z.object({
    * Yeni anahtar; null: panelde saklanan anahtar silinir (Marina'da ortamdaki ASILPOS_SYNC_SECRET kullanılır, öbür şubede
    * kasa bağlantısız kalır)
    */
-  secret: z.string().trim().min(ASILPOS_SECRET_MIN, `Anahtar en az ${ASILPOS_SECRET_MIN} karakter olmalı`).max(256, "Anahtar çok uzun").nullable(),
+  secret: z.string().trim().min(ASILPOS_SECRET_MIN, `Anahtar en az ${ASILPOS_SECRET_MIN} karakter olmalı`).max(256, "Anahtar çok uzun").nullable(), // dil-sabit: yalnız Yönetim konsolundan (P4)
 });
 
 /**
@@ -456,22 +475,22 @@ export async function saveAsilposSecret(input: z.input<typeof secretInput>, conf
         loadPosTillIds(db, Date.now(), true),
         db.select({ id: s.asilposInstalls.id }).from(s.asilposInstalls).where(eq(s.asilposInstalls.branchId, d.branchId)).limit(1),
       ]);
-      if (!ids.includes(d.branchId) && !install) throw new UserError("AsilPOS anahtarı yalnız kasası AsilPOS olan (ya da AsilPOS kurulumu yapılmış) şubede saklanır (Ayarlar › Şubeler › kasa kaynağı)");
+      if (!ids.includes(d.branchId) && !install) throw new UserError("AsilPOS anahtarı yalnız kasası AsilPOS olan (ya da AsilPOS kurulumu yapılmış) şubede saklanır (Ayarlar › Şubeler › kasa kaynağı)"); // dil-sabit: yalnız Yönetim konsolundan (P4)
       const taken = await posKeyTaken(d.branchId, d.secret, db);
       if (taken) {
         const owner = (await listBranches()).find((b) => b.id === taken)?.name ?? taken;
-        throw new UserError(`Bu anahtar ${owner} şubesinin AsilPOS anahtarı; her şubenin kasası kendi anahtarını kullanır, yeni bir anahtar üretin`);
+        throw new UserError(`Bu anahtar ${owner} şubesinin AsilPOS anahtarı; her şubenin kasası kendi anahtarını kullanır, yeni bir anahtar üretin`); // dil-sabit: yalnız Yönetim konsolundan (P4)
       }
     }
-    if (d.secret && d.secret === process.env.KARAOKE_SYNC_SECRET?.trim()) throw new UserError("Bu, sitenin anahtarı (KARAOKE_SYNC_SECRET); AsilPOS için ayrı bir anahtar üretin");
-    if (d.secret === null && (await resolveBranchSetting(ASILPOS_GROUP, d.branchId, db)).secrets.secret === "none") throw new UserError("Bu şubede panelde saklanan AsilPOS anahtarı yok");
-    await requireStepUp(me, confirm, `AsilPOS anahtarı ${d.secret ? "değiştirme" : "silme"}`, "AsilPOS");
+    if (d.secret && d.secret === process.env.KARAOKE_SYNC_SECRET?.trim()) throw new UserError("Bu, sitenin anahtarı (KARAOKE_SYNC_SECRET); AsilPOS için ayrı bir anahtar üretin"); // dil-sabit: yalnız Yönetim konsolundan (P4)
+    if (d.secret === null && (await resolveBranchSetting(ASILPOS_GROUP, d.branchId, db)).secrets.secret === "none") throw new UserError("Bu şubede panelde saklanan AsilPOS anahtarı yok"); // dil-sabit: yalnız Yönetim konsolundan (P4)
+    await requireStepUp(me, confirm, `AsilPOS anahtarı ${d.secret ? "değiştirme" : "silme"}`, "AsilPOS"); // dil-sabit: yalnız Yönetim konsolundan (P4)
     const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
     await db.transaction(async (tx) => {
       await putBranchSetting(tx, ASILPOS_GROUP, d.branchId, { secret: d.secret }, me.name);
       // Silinince: ortamdaki anahtar yalnız eski kurulumun şubesine (Marina) hizmet eder; öbür şubenin kasası bağlantısız kalır
-      const dropped = d.branchId === LEGACY_POS_BRANCH_ID ? "silindi (ortamdaki anahtar kullanılır)" : "silindi (şubenin kasası bağlantısız kalır)";
-      await logSetting(tx, me, "Şube ayarı", `${name} · AsilPOS anahtarı ${d.secret ? "değiştirildi (panelde, şifreli)" : dropped}`, d.branchId);
+      const dropped = d.branchId === LEGACY_POS_BRANCH_ID ? "silindi (ortamdaki anahtar kullanılır)" : "silindi (şubenin kasası bağlantısız kalır)"; // dil-sabit: yalnız Yönetim konsolundan (P4)
+      await logSetting(tx, me, "Şube ayarı", `${name} · AsilPOS anahtarı ${d.secret ? "değiştirildi (panelde, şifreli)" : dropped}`, d.branchId); // dil-sabit: yalnız Yönetim konsolundan (P4)
     });
     forgetPosKeys();
     refresh();
