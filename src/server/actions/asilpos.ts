@@ -5,14 +5,18 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { businessDate } from "@/lib/cash-report";
-import { durumMetni, ELLE_SINAMA_ARALIGI_MS, gecerliSinama, HEDEF_ADI, HEDEFLER, hedefUyumlu, type Sinama } from "@/lib/asilpos/anahtar-uyumu";
+import { durumMetni, ELLE_SINAMA_ARALIGI_MS, gecerliSinama, hedefAdi, HEDEFLER, hedefUyumlu, type Sinama } from "@/lib/asilpos/anahtar-uyumu";
+import { asilposAyarHata } from "@/lib/asilpos/ayar-hata-metin";
 import { dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
 import { dayMonthYearTR } from "@/lib/asilpos/switch";
+import type { Dil } from "@/lib/dil";
+import { dilli } from "@/lib/dil/hata";
 import type { StepUpConfirm } from "@/lib/step-up";
 import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireAnaAdmin } from "@/server/auth/dal";
 import { requireStepUp } from "@/server/auth/step-up";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { kapsamKaydiKapisi } from "@/server/kapsam-kosulu";
 import { removeAsilposDay, writeAsilposSwitchDay } from "@/server/asilpos/admin";
 import { readAnahtarUyumu, sinaAnahtarlar } from "@/server/asilpos/anahtar-uyumu";
@@ -39,10 +43,10 @@ export async function saveAsilposSwitchDay(input: z.input<typeof switchSchema>) 
     const { branchId, day } = switchSchema.parse(input);
     const change = await writeAsilposSwitchDay(getDb(), me, branchId, day, businessDate());
     if (change) {
-      await logActivity(me, "Ayarlar", change);
+      await logActivity(me, "Ayarlar", change.tr);
       refresh();
     }
-    return { change };
+    return { change: change && change[await istekDili()] };
   });
 }
 
@@ -66,19 +70,19 @@ export async function deleteAsilposDay(input: z.input<typeof deleteSchema>, conf
       .from(s.posDayReports)
       .where(and(eq(s.posDayReports.date, data.date), eq(s.posDayReports.branchId, data.branchId)))
       .limit(1);
-    if (!rep) throw new UserError("Bu günün AsilPOS kaydı yok (silinmiş olabilir); sayfayı yenileyin");
-    await requireStepUp(me, confirm, `AsilPOS günü silme: ${data.date}`, "AsilPOS");
+    if (!rep) throw new UserError(dilli(asilposAyarHata, (m) => m.gun.kaydiYok));
+    await requireStepUp(me, confirm, `AsilPOS günü silme: ${data.date}`, "AsilPOS"); // dil-sabit: işlem geçmişi
     const r = await removeAsilposDay(db, me, data.branchId, data.date, data.zNo);
-    await logActivity(me, "AsilPOS günü silindi", `${dayMonthYearTR(data.date)} · Z ${r.zNo} · ${r.lines} satır`);
+    await logActivity(me, "AsilPOS günü silindi", `${dayMonthYearTR(data.date, "tr")} · Z ${r.zNo} · ${r.lines} satır`); // dil-sabit: işlem geçmişi
     refresh();
     return r;
   });
 }
 
-/** Sınamanın tek satırlık özeti (işlem geçmişi ve bildirim): "AsilPOS Uzaktan: anahtarı kabul ediyor · laffogato.net: …" */
-function sinamaOzeti(sinama: Sinama): string {
+/** Sınamanın tek satırlık özeti: "AsilPOS Uzaktan: anahtarı kabul ediyor · laffogato.net: …"; işlem geçmişinde Türkçe */
+function sinamaOzeti(sinama: Sinama, dil: Dil): string {
   return HEDEFLER.filter((h) => sinama.sonuc[h])
-    .map((h) => `${HEDEF_ADI[h]}: ${durumMetni(sinama.sonuc[h])}`)
+    .map((h) => `${hedefAdi(h, dil)}: ${durumMetni(sinama.sonuc[h], dil)}`)
     .join(" · ");
 }
 
@@ -93,17 +97,16 @@ export async function testAsilposKeys() {
   return attempt(async () => {
     const me = adminActor(await requireAdmin());
     const { surum } = dagitilanBaglantilar();
-    if (!surum) throw new UserError("Panel kasalara Uzaktan ve site anahtarı dağıtmıyor (ASILPOS_CLOUD_* ve ASILPOS_SITE_* tanımlı değil)");
+    if (!surum) throw new UserError(dilli(asilposAyarHata, (m) => m.sinama.dagitilmiyor));
     const db = getDb();
     const son = gecerliSinama(await readAnahtarUyumu(db), surum);
     const sinama = son && Date.now() - Date.parse(son.at) < ELLE_SINAMA_ARALIGI_MS ? son : await sinaAnahtarlar(db, { tetik: "elle" });
-    if (!sinama) throw new UserError("Sınanacak uç yok");
-    const ozet = sinamaOzeti(sinama);
-    if (sinama !== son) await logActivity(me, "AsilPOS anahtarları sınandı", ozet);
+    if (!sinama) throw new UserError(dilli(asilposAyarHata, (m) => m.sinama.ucYok));
+    if (sinama !== son) await logActivity(me, "AsilPOS anahtarları sınandı", sinamaOzeti(sinama, "tr")); // dil-sabit: işlem geçmişi
     refresh();
     const sonuclar = HEDEFLER.map((h) => sinama.sonuc[h]).filter((r) => r !== undefined);
     // Uç panelin anahtarını yalnız önceki değer olarak kabul ediyorsa uyumlu değil: panel güncellenmeli (`_ONCEKI` silinmesin)
     const panelEski = sonuclar.some((r) => r.durum === "ok" && r.anahtar === "onceki") && !sonuclar.some((r) => r.durum === "red" || r.durum === "kapali");
-    return { ok: sonuclar.every(hedefUyumlu), panelEski, ozet };
+    return { ok: sonuclar.every(hedefUyumlu), panelEski, ozet: sinamaOzeti(sinama, await istekDili()) };
   });
 }

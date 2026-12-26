@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
+import { hataIngilizcesi, type DilliMetin } from "@/lib/dil/hata";
 
+import { asilposAyarHata } from "./ayar-hata-metin";
 import { asilposDurumMetin } from "./durum-metin";
 import { merkezKoduMu } from "./sube-etiketi";
 
@@ -11,6 +13,9 @@ import { merkezKoduMu } from "./sube-etiketi";
  * okunması (bilinmeyen alanlar yok sayılır, bozuk satır atlanır), kurulumun panel şubesiyle eşlenmesi ve ekran metinleri.
  * İstek ve imza sunucuda (src/server/asilpos/kasa-guncelleme.ts).
  */
+
+/** İletilerin Türkçesi; İngilizcesi kayıt defterinde (ayar-hata-metin.ts) */
+const RET = asilposAyarHata.tr.kasa;
 
 /** Uzaktan'daki uç (tek uç, `islem` alanıyla) */
 export const PANEL_KASA_YOLU = "/api/uzaktan/panel/kasa";
@@ -129,9 +134,9 @@ export function kurulumlariEsle(kurulumlar: readonly KasaKurulumu[], subeler: re
  */
 export function islemHedefi(liste: KasaListesi, kurulumId: string, subeler: readonly { id: string }[]): { ok: true; satir: EslenmisKurulum } | { ok: false; error: string } {
   const satir = kurulumlariEsle(liste.kurulumlar, subeler).find((s) => s.kurulum.id === kurulumId);
-  if (!satir) return { ok: false, error: "Bu kasa AsilPOS Merkez'in listesinde yok; listeyi yenileyin." };
-  if (satir.subeId === null) return { ok: false, error: "Bu kasa panelde bir şubeyle eşleşmiyor; işlem AsilPOS Merkez'den." };
-  if (satir.eski) return { ok: false, error: "Bu, şubenin eski kurulumu (aynı şubede daha yakın zamanda görülen kasa var); işlem yapılmaz." };
+  if (!satir) return { ok: false, error: RET.listedeYok };
+  if (satir.subeId === null) return { ok: false, error: RET.eslesmiyor };
+  if (satir.eski) return { ok: false, error: RET.eskiKurulum };
   return { ok: true, satir };
 }
 
@@ -171,19 +176,9 @@ export function simdiGuncelleMetni(r: { sonuc?: unknown; not?: unknown; surum?: 
 }
 
 /** Kasa ucunun hata kodları → kullanıcıya cümle (ucun kendi metni yoksa) */
-const HATA_METNI: Record<string, string> = {
-  not_configured: "AsilPOS Uzaktan'da panelin anahtarı tanımlı değil; kasa güncellemesi buradan yapılamıyor.",
-  panel_key_invalid: "AsilPOS Uzaktan'daki panel anahtarı geçersiz (bir kasa anahtarıyla aynı).",
-  unauthorized: "AsilPOS Uzaktan panelin imzasını kabul etmedi (anahtarlar iki projede aynı mı?).",
-  forbidden: "AsilPOS Uzaktan isteği reddetti.",
-  replay: "Bu istek zaten işlendi; liste yenilendi, denetleyip gerekirse yeniden deneyin.",
-  not_found: "Kasa ya da sürüm bulunamadı; liste yenilendi.",
-  license_inactive: "Bu kasanın lisansı aktif değil; işlem yapılmaz (AsilPOS Merkez'de lisans).",
-  pin_changed: "Sabitleme bu arada değişti; liste yenilendi, yeniden bakıp deneyin.",
-  not_pinned: "Bu kasanın sürümü zaten sabit değil.",
-};
+const HATA_METNI: Record<string, string> = asilposAyarHata.tr.uc;
 
-export const UC_YOK_METNI = "AsilPOS Uzaktan bu ucu tanımıyor (güncel değil); kasa güncellemesi Uzaktan güncellenince buradan yapılır.";
+export const UC_YOK_METNI = RET.ucYok;
 
 /**
  * Hatadan sonra liste yenilensin mi: kasanın durumu ekrandakinden farklı olabilir (409: sabitleme değişti, istek zaten
@@ -191,7 +186,7 @@ export const UC_YOK_METNI = "AsilPOS Uzaktan bu ucu tanımıyor (güncel değil)
  */
 export const yenilemeli = (status: number, zamanAsimi = false) => zamanAsimi || status === 409 || status === 404;
 
-/** Ucun hata yanıtından cümle */
+/** Ucun hata yanıtından Türkçe cümle; İngilizcesi kayıt defterinde, ucun kendi metninin yerine `kasaUcuIletisi`nde */
 export function kasaUcuHatasi(status: number, body: unknown): string {
   const o = (body && typeof body === "object" ? body : {}) as { error?: unknown; code?: unknown };
   const kod = typeof o.code === "string" ? o.code : "";
@@ -199,5 +194,8 @@ export function kasaUcuHatasi(status: number, body: unknown): string {
   // Ucun kendi 404'ü hep `code` taşır (not_found); kodsuz 404 ucun hiç olmadığı eski Uzaktan'dır
   if (status === 404) return UC_YOK_METNI;
   if (typeof o.error === "string" && o.error.trim()) return o.error.trim().slice(0, 240);
-  return `AsilPOS Uzaktan yanıt vermedi (${status || "bağlantı yok"}).`;
+  return status ? RET.yanitVermedi(status) : RET.yanitYok;
 }
+
+/** Eylemin iletisi iki dilde: ucun kendi (Türkçe) metninin İngilizcesi yoktur, yerine panelin cümlesi durur */
+export const kasaUcuIletisi = (hata: string): DilliMetin => ({ tr: hata, en: hataIngilizcesi(hata) ?? asilposAyarHata.en.uc.forbidden });

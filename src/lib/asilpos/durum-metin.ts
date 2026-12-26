@@ -119,6 +119,9 @@ export const asilposDurumMetin = katalog("AsilPOS bağlantısının durumu", {
       kip: "Kanalın son sürümü bu kasanın menü kipini bilmiyor; gönderilmedi.",
       sabit: "Kasanın sürümü sabit; güncellemek için önce sabitlemeyi kaldırın.",
       gonderilmedi: "Kasa ucu güncellemeyi göndermedi.",
+      sabitlendi: (surum: string | null) =>
+        `Sabitleme gönderildi${parantez(surum)}, kasa bekleniyor: kasa bir sonraki bağlantısında uygular; o sürümde değilse gün kapalıyken o sürümü kurar.`,
+      sabitKalkti: "Sabitleme kaldırıldı: kasa olağan güncellemeye döner.",
     },
   },
   en: {
@@ -217,6 +220,8 @@ export const asilposDurumMetin = katalog("AsilPOS bağlantısının durumu", {
       kip: "The latest version doesn’t support this till’s menu mode; the update wasn’t sent.",
       sabit: "The till is pinned to a version; to update it, unpin it first.",
       gonderilmedi: "The remote console didn’t send the update.",
+      sabitlendi: (surum) => `Version pinned${parantez(surum)}, waiting for the till: it applies this the next time it connects; if it isn’t on that version, it installs it while the day is closed.`,
+      sabitKalkti: "Version unpinned: the till goes back to normal updates.",
     },
   },
 });

@@ -46,7 +46,7 @@ const TEKNIK_AD = /AsilPOS-Kur\b|[\w-]+\.(?:cmd|exe|ps1|csv|xlsx|pdf)\b|\b[A-Z0-
 const FIS_YAZISI = /\b(?:NET SATIŞ \/ TOPLAM|KÜMÜLATİF|MÜŞTERİ FİŞ ADEDİ|VERGİ DÖKÜMÜ)/g;
 
 /** Ürünün adı, kasanın kendi İngilizcesinde de böyle (kasa deposu shared/dil/en.ts); tek başına "Uzaktan" Türkçe sayılır */
-const URUN_ADI = /\bAsilPOS Uzaktan\b/g;
+const URUN_ADI = /\bAsilPOS (?:Uzaktan|Merkez)\b/g;
 
 /** Metnin sözcükleri (`{yer}`ler hariç): harf dizileri; kısa çizgili resmî ad ("e-Arşiv") tek sözcük, kesme ve sonrası düşer */
 export const sozcukler = (metin: string): string[] => (metin.replace(TEKNIK_AD, " ").replace(FIS_YAZISI, " ").replace(/\{\p{L}\w*\}/gu, " ").match(/[eE]-\p{L}+|\p{L}+(?:['’]\p{L}+)?/gu) ?? []).map((s) => s.replace(/['’].*/, ""));

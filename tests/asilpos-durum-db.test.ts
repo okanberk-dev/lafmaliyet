@@ -134,7 +134,7 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
   test("200: gün yazılır, son gün durum satırına; yanıtta counted ve switchDay geçiş gününe göre", async () => {
     assert.deepEqual(await send(push("2026-11-05", 31)), { status: 200, body: { ok: true, date: "2026-11-05", lines: 1, matched: 0, unmatched: ["LATTE 2026-11-05"], counted: false, switchDay: null, nextOpening: null } });
     assert.deepEqual((await stateRow())?.lastOk, { at: NOW.toISOString(), date: "2026-11-05", zNo: 31, lines: 1, counted: false });
-    assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-06", "2026-11-12"), "AsilPOS'a geçiş günü: yok (eski kasa geçerli) → 6 Kasım 2026");
+    assert.equal((await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-06", "2026-11-12"))?.tr, "AsilPOS'a geçiş günü: yok (eski kasa geçerli) → 6 Kasım 2026");
     assert.deepEqual((await send(push("2026-11-05", 31), { now: later(1) })).body, { ok: true, date: "2026-11-05", lines: 1, matched: 0, unmatched: ["LATTE 2026-11-05"], counted: false, switchDay: "2026-11-06", nextOpening: null });
     assert.deepEqual((await send(push("2026-11-06", 32), { now: later(2) })).body, { ok: true, date: "2026-11-06", lines: 1, matched: 0, unmatched: ["LATTE 2026-11-06"], counted: true, switchDay: "2026-11-06", nextOpening: { amount: 900, source: TEL_KAYNAK } });
     const st = (await stateRow()) as { lastOk: { date: string; counted: boolean }; lastError?: unknown };
@@ -279,7 +279,7 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
   test("zil: sayılan AsilPOS gününün reddi yöneticinin zilinde bir kez (gün ve neden başına); deneme günü düşmez, gün yeniden yazılınca kalkar", async () => {
     const rows = async (now: Date) => (await bell.asilposRejectionBell(db, now)).map((n) => [n.id, n.title, n.group, n.kind, n.href, n.timeLabel]);
     assert.deepEqual(await bell.asilposRejectionBell(db, later(1)), [], "ret yokken satır yok");
-    assert.match((await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-06", "2026-11-12")) ?? "", /→ 6\sKasım 2026$/);
+    assert.match((await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-06", "2026-11-12"))?.tr ?? "", /→ 6\sKasım 2026$/);
     // Deneme günü (geçişten önce) reddedilse de zile düşmez (kart gösterir)
     await send(push("2026-11-05", 31));
     assert.equal((await send(push("2026-11-05", 32), { now: later(1) })).status, 409);
@@ -417,10 +417,10 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
     await refused(core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-09-01", "2026-11-12"), /en erken/);
     await refused(core.writeAsilposSwitchDay(db, users.admin, "marina", "2027-03-01", "2026-11-12"), /90 gün/);
     assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", null, "2026-11-12"), null, "zaten boş");
-    assert.match((await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-10", "2026-11-12")) ?? "", /yok \(eski kasa geçerli\) → 10 Kasım 2026/);
+    assert.match((await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-10", "2026-11-12"))?.tr ?? "", /yok \(eski kasa geçerli\) → 10 Kasım 2026/);
     assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-10", "2026-11-12"), null);
     assert.equal(await (await import("../src/server/pos/tills")).switchDayOf("marina", db), "2026-11-10");
-    assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", null, "2026-11-12"), "AsilPOS'a geçiş günü: 10 Kasım 2026 → yok (eski kasa geçerli)");
+    assert.equal((await core.writeAsilposSwitchDay(db, users.admin, "marina", null, "2026-11-12"))?.tr, "AsilPOS'a geçiş günü: 10 Kasım 2026 → yok (eski kasa geçerli)");
     // Yazım AsilPOS'un şubesinin şube ayarına (Marina'nın satırı); eski genel kayıt (settings) yazılmaz
     assert.equal((await db.select().from(s.settings).where(eq(s.settings.key, "asilposGecisGunu"))).length, 0);
     assert.deepEqual((await db.select({ value: s.branchSettings.value }).from(s.branchSettings).where(eq(s.branchSettings.grp, SUBE_AYAR_GRUBU)))[0]?.value, { switchDay: null });

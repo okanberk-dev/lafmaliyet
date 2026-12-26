@@ -3,7 +3,10 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { islemHedefi, KURULUM_ID, simdiGuncelleMetni, type EslenmisKurulum } from "@/lib/asilpos/kasa-guncelleme";
+import { asilposAyarHata } from "@/lib/asilpos/ayar-hata-metin";
+import { asilposDurumMetin } from "@/lib/asilpos/durum-metin";
+import { islemHedefi, kasaUcuIletisi, KURULUM_ID, simdiGuncelleMetni, type EslenmisKurulum } from "@/lib/asilpos/kasa-guncelleme";
+import { ikiDilde } from "@/lib/dil/hata";
 import type { StepUpConfirm } from "@/lib/step-up";
 import { logActivity } from "@/server/actions/log";
 import { attempt } from "@/server/actions/util";
@@ -12,6 +15,7 @@ import { requireAnaAdmin } from "@/server/auth/dal";
 import { requireStepUp } from "@/server/auth/step-up";
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { UserError } from "@/server/user-error";
 
 /*
@@ -23,20 +27,21 @@ import { UserError } from "@/server/user-error";
  * eşleşen, o şubenin güncel kurulumu; Merkez başka işletmelerin kasalarını da listeler). Kasa ucu lisansı, kurulumu,
  * sürümün kanalda olduğunu ve menü kipi / göç uyumunu kendisi denetler; kasa yeni sürümü yalnız gün kapalıyken kurar. Her
  * işlem panelin işlem geçmişine ve Uzaktan › Geçmiş'e yazılır; günlükteki ad sunucunun listesinden (istemciden değil).
+ * İşlem geçmişi Türkçedir; dönen ileti isteğin dilinde (docs/DIL.md).
  */
 
-const kurulum = z.string().regex(KURULUM_ID, "Kasa anlaşılamadı");
+const kurulum = z.string().regex(KURULUM_ID, asilposAyarHata.tr.kasa.anlasilamadi);
 
 /** Hedef kurulumu Merkez'in listesinden denetler; geçmezse liste yenilenir (ekran eskimiştir) ve reddedilir */
 async function hedefKasa(kurulumId: string) {
   const [r, tum] = await Promise.all([kasaListesi(), listBranches(getDb())]);
-  if (!r.ok) throw new UserError(r.error);
+  if (!r.ok) throw new UserError(kasaUcuIletisi(r.error));
   // Kasası olan yalnız fiziksel şube (online kanalın kimliğine denk gelen bir şube kodu eşleşmesin); Silinenler'deki şube yok
   const subeler = tum.filter((b) => b.kind === "fiziksel" && !b.deletedAt);
   const h = islemHedefi(r.liste, kurulumId, subeler);
   if (!h.ok) {
     refresh();
-    throw new UserError(h.error);
+    throw new UserError(kasaUcuIletisi(h.error));
   }
   const subeAdi = subeler.find((b) => b.id === h.satir.subeId)?.name ?? h.satir.subeId;
   return { satir: h.satir, liste: r.liste, etiket: kasaEtiketi(h.satir, subeAdi) };
@@ -47,7 +52,7 @@ const kasaEtiketi = (s: EslenmisKurulum, subeAdi: string | null) => [subeAdi, s.
 /** Ucun hatası: durum değişmiş olabilirse (409, 404, zaman aşımı) liste yenilenir */
 function ucHatasi(r: Extract<KasaUcuYaniti, { ok: false }>): never {
   if (r.yenile) refresh();
-  throw new UserError(r.error);
+  throw new UserError(kasaUcuIletisi(r.error));
 }
 
 /** "Şimdi güncelle": kasa bir sonraki bağlantısında güncellemeyi alır, gün kapalıyken kurar */
@@ -56,14 +61,14 @@ export async function kasaSimdiGuncelle(input: { kurulum: string }, confirm?: St
     const me = await requireAnaAdmin("kasaGuncelleme");
     const d = z.object({ kurulum }).parse(input);
     const { etiket } = await hedefKasa(d.kurulum);
-    await requireStepUp(me, confirm, `Kasayı şimdi güncelle: ${etiket}`, "AsilPOS");
+    await requireStepUp(me, confirm, `Kasayı şimdi güncelle: ${etiket}`, "AsilPOS"); // dil-sabit: işlem geçmişi
     const r = await kasaUcunaGonder("simdi-guncelle", { kurulum: d.kurulum });
     if (!r.ok) ucHatasi(r);
-    const m = simdiGuncelleMetni(r.body);
+    const m = simdiGuncelleMetni(r.body, "tr");
     await logActivity(me, m.baslik, `${etiket} · ${m.metin}`.slice(0, 500), { branchId: null });
     refresh();
-    if (!m.ok) throw new UserError(m.metin);
-    return { metin: m.metin };
+    if (!m.ok) throw new UserError(ikiDilde((dil) => simdiGuncelleMetni(r.body, dil).metin));
+    return { metin: simdiGuncelleMetni(r.body, await istekDili()).metin };
   });
 }
 
@@ -74,13 +79,12 @@ export async function kasaSurumuSabitle(input: { kurulum: string; build: number 
     const d = z.object({ kurulum, build: z.number().int().positive() }).parse(input);
     const { etiket, liste } = await hedefKasa(d.kurulum);
     const surum = liste.surumler.find((v) => v.build === d.build)?.surum ?? null;
-    await requireStepUp(me, confirm, `Kasanın sürümünü sabitle: ${etiket} · ${surum ?? `derleme ${d.build}`}`, "AsilPOS");
+    await requireStepUp(me, confirm, `Kasanın sürümünü sabitle: ${etiket} · ${surum ?? `derleme ${d.build}`}`, "AsilPOS"); // dil-sabit: işlem geçmişi
     const r = await kasaUcunaGonder("sabitle", { kurulum: d.kurulum, build: d.build });
     if (!r.ok) ucHatasi(r);
-    const metin = `Sabitleme gönderildi${surum ? ` (${surum})` : ""}, kasa bekleniyor: kasa bir sonraki bağlantısında uygular; o sürümde değilse gün kapalıyken o sürümü kurar.`;
     await logActivity(me, "Kasanın sürümü sabitlendi (konsol)", `${etiket} · ${surum ?? `derleme ${d.build}`}`, { branchId: null });
     refresh();
-    return { metin };
+    return { metin: asilposDurumMetin(await istekDili()).guncelle.sabitlendi(surum) };
   });
 }
 
@@ -90,11 +94,11 @@ export async function kasaSabitlemeyiKaldir(input: { kurulum: string; at: number
     const me = await requireAnaAdmin("kasaGuncelleme");
     const d = z.object({ kurulum, at: z.number().int().nonnegative() }).parse(input);
     const { etiket } = await hedefKasa(d.kurulum);
-    await requireStepUp(me, confirm, `Kasanın sabitlemesini kaldır: ${etiket}`, "AsilPOS");
+    await requireStepUp(me, confirm, `Kasanın sabitlemesini kaldır: ${etiket}`, "AsilPOS"); // dil-sabit: işlem geçmişi
     const r = await kasaUcunaGonder("sabit-kaldir", { kurulum: d.kurulum, at: d.at });
     if (!r.ok) ucHatasi(r);
     await logActivity(me, "Kasanın sürüm sabitlemesi kaldırıldı (konsol)", etiket, { branchId: null });
     refresh();
-    return { metin: "Sabitleme kaldırıldı: kasa olağan güncellemeye döner." };
+    return { metin: asilposDurumMetin(await istekDili()).guncelle.sabitKalkti };
   });
 }

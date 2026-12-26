@@ -12,7 +12,7 @@
 import { FIXED_BRANCH_IDS, type BranchRow } from "./branches";
 import { monthTitle } from "./closed-period";
 import { VARSAYILAN_DIL, type Dil } from "./dil";
-import { subeSilmeMetin } from "./sube-silme-metin";
+import { kaliciSilmeEngelMetin, subeSilmeMetin } from "./sube-silme-metin";
 
 /** Silinenler'deki şubenin kayıtlarının kesin durduğu süre (gün); dolunca ekran "kalıcı silinebilir" der */
 export const SILINENLER_GUN = 30;
@@ -45,7 +45,7 @@ export function adOnayiTutar(yazilan: string | null | undefined, ad: string): bo
 
 /** Silinenler'e taşınabilir mi; değilse kullanıcının göreceği neden (sıra: sabit, zaten silinmiş, açık şube) */
 export function tasimaHatasi(branch: Pick<BranchRow, "id" | "name" | "active" | "deletedAt">): string | null {
-  if (FIXED_BRANCH_IDS.includes(branch.id)) return `${branch.name} silinemez`;
+  if (FIXED_BRANCH_IDS.includes(branch.id)) return subeSilmeMetin.tr.silinemez(branch.name);
   if (branch.deletedAt) return `${branch.name} zaten Silinenler'de`;
   if (branch.active) return ONCE_KAPATIN;
   return null;
@@ -53,22 +53,24 @@ export function tasimaHatasi(branch: Pick<BranchRow, "id" | "name" | "active" | 
 
 /**
  * Kalıcı silinebilir mi (docs/SUBE.md › Kalıcı silme): yalnız Silinenler'deki, sabit olmayan şube (açık şube Silinenler'de
- * olamaz: veritabanı da denetler). Engeller ayrıca: src/server/sube-kalici-silme.ts
+ * olamaz: veritabanı da denetler). Engeller ayrıca: src/server/sube-kalici-silme.ts. Neden okuyanın dilinde
  */
-export function kaliciSilmeHatasi(branch: Pick<BranchRow, "id" | "name" | "active" | "deletedAt">): string | null {
-  if (FIXED_BRANCH_IDS.includes(branch.id)) return `${branch.name} silinemez`;
-  if (!branch.deletedAt || branch.active) return `${branch.name} Silinenler'de değil: kalıcı silmeden önce Silinenler'e taşıyın`;
+export function kaliciSilmeHatasi(branch: Pick<BranchRow, "id" | "name" | "active" | "deletedAt">, dil: Dil = VARSAYILAN_DIL): string | null {
+  const m = subeSilmeMetin(dil);
+  if (FIXED_BRANCH_IDS.includes(branch.id)) return m.silinemez(branch.name);
+  if (!branch.deletedAt || branch.active) return m.onceTasiyin(branch.name);
   return null;
 }
 
 /**
  * Silinenler'den geri alınabilir mi: şube Silinenler'de olmalı ve aynı adda silinmemiş başka şube olmamalı (adlar
- * benzersiz; geri alınan şube kapalı kalır, yeniden açma bugünkü kapatma/açma akışıyla)
+ * benzersiz; geri alınan şube kapalı kalır, yeniden açma bugünkü kapatma/açma akışıyla). Neden okuyanın dilinde
  */
-export function geriAlmaHatasi(branch: Pick<BranchRow, "id" | "name" | "deletedAt">, others: readonly Pick<BranchRow, "id" | "name" | "deletedAt">[]): string | null {
-  if (!branch.deletedAt) return `${branch.name} Silinenler'de değil`;
+export function geriAlmaHatasi(branch: Pick<BranchRow, "id" | "name" | "deletedAt">, others: readonly Pick<BranchRow, "id" | "name" | "deletedAt">[], dil: Dil = VARSAYILAN_DIL): string | null {
+  const m = subeSilmeMetin(dil);
+  if (!branch.deletedAt) return m.silinenlerdeDegil(branch.name);
   const ayni = others.find((b) => b.id !== branch.id && !b.deletedAt && b.name.localeCompare(branch.name, "tr", { sensitivity: "base" }) === 0);
-  if (ayni) return `“${ayni.name}” adında başka bir şube var: önce onu yeniden adlandırın`;
+  if (ayni) return m.ayniAd(ayni.name);
   return null;
 }
 
@@ -77,10 +79,8 @@ export function geriAlmaHatasi(branch: Pick<BranchRow, "id" | "name" | "deletedA
  * sağlama tutmaz olurdu. Şubenin kapanmış ayda para kaydı varsa taşınmaz; Silinenler'deyken kapanan ay onsuz mühürlendiği
  * için geri alınmaz ve kayıtları kalıcı silinmez (aylar: src/server/sube-kapali-ay.ts). Yol: ayı açmak ya da beklemek
  */
-export function KAPALI_AY_ENGELI(aylar: readonly string[], is: "tasima" | "geri-alma" | "kalici-silme" = "tasima"): string {
-  const adlar = aylar.map((a) => monthTitle(a)).join(", ");
-  const yol = { tasima: " ya da şubeyi kapalı bırakın", "geri-alma": ", sonra geri alın", "kalici-silme": " ya da şubeyi Silinenler'de bırakın" }[is];
-  return `Bu şubenin kapanmış ayda kaydı var (${adlar}) ve kapanmış ay değişmez: önce ${aylar.length > 1 ? "o ayları" : "o ayı"} Ayarlar › Dönem kapanışı'ndan açın${yol}`;
+export function KAPALI_AY_ENGELI(aylar: readonly string[], is: "tasima" | "geri-alma" | "kalici-silme" = "tasima", dil: Dil = VARSAYILAN_DIL): string {
+  return subeSilmeMetin(dil).kapaliAy(aylar.map((a) => monthTitle(a, dil)).join(", "), aylar.length > 1, is);
 }
 
 /**
@@ -89,9 +89,9 @@ export function KAPALI_AY_ENGELI(aylar: readonly string[], is: "tasima" | "geri-
  */
 export const FATURA_ENGELI = {
   /** Şubeye yazılmış fatura */
-  sube: (n: number) => `Bu şubeye yazılmış ${n} fatura var: önce faturaların şubesini değiştirin (başka şube ya da işletme geneli)`,
+  sube: kaliciSilmeEngelMetin.tr.fatura,
   /** Şubenin kendi Paraşüt hesabından gelmiş fatura: hesabı ekrandan değişmez */
-  parasut: (n: number) => `${n} fatura bu şubenin Paraşüt hesabından geldi: faturanın kaynağı değişmez, şube kapalı kalır`,
+  parasut: kaliciSilmeEngelMetin.tr.parasut,
 };
 
 /** Silinenler'e taşınalı kaç gün oldu (tam gün, aşağı yuvarlanır; gelecekteki tarih 0) */

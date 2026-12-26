@@ -291,5 +291,9 @@ export const CEVRILEN = [
   "src/app/panel/analiz",
   "src/app/panel/tutarlilik",
   "src/server/actions/consistency.ts",
+  "src/server/actions/asilpos.ts",
+  "src/server/actions/kasa-guncelleme.ts",
+  "src/server/asilpos/admin.ts",
+  "src/server/asilpos/kasa-guncelleme.ts",
   "src/components/charts.tsx",
 ];

@@ -35,6 +35,7 @@ import { businessDate } from "@/lib/cash-report";
 import { addDays, dayAblativeTR } from "@/lib/reminders";
 import { invoiceToStockText, planInvoiceToStock } from "@/lib/stok-defteri/kabul";
 import { effectiveKip, STOCK_LEDGER_KIP_LABEL, STOCK_LEDGER_KIPS } from "@/lib/stok-defteri/mal-girisi";
+import { asilposAyarHata } from "@/lib/asilpos/ayar-hata-metin";
 import { ASILPOS_SECRET_MIN } from "@/lib/asilpos/request";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { ozetTabaniKartiAcik } from "@/lib/ozet-para";
@@ -450,7 +451,7 @@ const secretInput = z.object({
    * Yeni anahtar; null: panelde saklanan anahtar silinir (Marina'da ortamdaki ASILPOS_SYNC_SECRET kullanılır, öbür şubede
    * kasa bağlantısız kalır)
    */
-  secret: z.string().trim().min(ASILPOS_SECRET_MIN, `Anahtar en az ${ASILPOS_SECRET_MIN} karakter olmalı`).max(256, "Anahtar çok uzun").nullable(), // dil-sabit: yalnız Yönetim konsolundan (P4)
+  secret: z.string().trim().min(ASILPOS_SECRET_MIN, asilposAyarHata.tr.anahtar.kisa(ASILPOS_SECRET_MIN)).max(256, asilposAyarHata.tr.anahtar.uzun).nullable(),
 });
 
 /**
@@ -475,22 +476,22 @@ export async function saveAsilposSecret(input: z.input<typeof secretInput>, conf
         loadPosTillIds(db, Date.now(), true),
         db.select({ id: s.asilposInstalls.id }).from(s.asilposInstalls).where(eq(s.asilposInstalls.branchId, d.branchId)).limit(1),
       ]);
-      if (!ids.includes(d.branchId) && !install) throw new UserError("AsilPOS anahtarı yalnız kasası AsilPOS olan (ya da AsilPOS kurulumu yapılmış) şubede saklanır (Ayarlar › Şubeler › kasa kaynağı)"); // dil-sabit: yalnız Yönetim konsolundan (P4)
+      if (!ids.includes(d.branchId) && !install) throw new UserError(dilli(asilposAyarHata, (m) => m.anahtar.kasasiDegil));
       const taken = await posKeyTaken(d.branchId, d.secret, db);
       if (taken) {
         const owner = (await listBranches()).find((b) => b.id === taken)?.name ?? taken;
-        throw new UserError(`Bu anahtar ${owner} şubesinin AsilPOS anahtarı; her şubenin kasası kendi anahtarını kullanır, yeni bir anahtar üretin`); // dil-sabit: yalnız Yönetim konsolundan (P4)
+        throw new UserError(dilli(asilposAyarHata, (m) => m.anahtar.baskaSubenin(owner)));
       }
     }
-    if (d.secret && d.secret === process.env.KARAOKE_SYNC_SECRET?.trim()) throw new UserError("Bu, sitenin anahtarı (KARAOKE_SYNC_SECRET); AsilPOS için ayrı bir anahtar üretin"); // dil-sabit: yalnız Yönetim konsolundan (P4)
-    if (d.secret === null && (await resolveBranchSetting(ASILPOS_GROUP, d.branchId, db)).secrets.secret === "none") throw new UserError("Bu şubede panelde saklanan AsilPOS anahtarı yok"); // dil-sabit: yalnız Yönetim konsolundan (P4)
-    await requireStepUp(me, confirm, `AsilPOS anahtarı ${d.secret ? "değiştirme" : "silme"}`, "AsilPOS"); // dil-sabit: yalnız Yönetim konsolundan (P4)
+    if (d.secret && d.secret === process.env.KARAOKE_SYNC_SECRET?.trim()) throw new UserError(dilli(asilposAyarHata, (m) => m.anahtar.siteninki));
+    if (d.secret === null && (await resolveBranchSetting(ASILPOS_GROUP, d.branchId, db)).secrets.secret === "none") throw new UserError(dilli(asilposAyarHata, (m) => m.anahtar.yok));
+    await requireStepUp(me, confirm, `AsilPOS anahtarı ${d.secret ? "değiştirme" : "silme"}`, "AsilPOS"); // dil-sabit: işlem geçmişi
     const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
     await db.transaction(async (tx) => {
       await putBranchSetting(tx, ASILPOS_GROUP, d.branchId, { secret: d.secret }, me.name);
       // Silinince: ortamdaki anahtar yalnız eski kurulumun şubesine (Marina) hizmet eder; öbür şubenin kasası bağlantısız kalır
-      const dropped = d.branchId === LEGACY_POS_BRANCH_ID ? "silindi (ortamdaki anahtar kullanılır)" : "silindi (şubenin kasası bağlantısız kalır)"; // dil-sabit: yalnız Yönetim konsolundan (P4)
-      await logSetting(tx, me, "Şube ayarı", `${name} · AsilPOS anahtarı ${d.secret ? "değiştirildi (panelde, şifreli)" : dropped}`, d.branchId); // dil-sabit: yalnız Yönetim konsolundan (P4)
+      const dropped = d.branchId === LEGACY_POS_BRANCH_ID ? "silindi (ortamdaki anahtar kullanılır)" : "silindi (şubenin kasası bağlantısız kalır)"; // dil-sabit: işlem geçmişi
+      await logSetting(tx, me, "Şube ayarı", `${name} · AsilPOS anahtarı ${d.secret ? "değiştirildi (panelde, şifreli)" : dropped}`, d.branchId); // dil-sabit: işlem geçmişi
     });
     forgetPosKeys();
     refresh();

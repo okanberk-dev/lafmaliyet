@@ -425,7 +425,7 @@ describe("mağazanın açılışında ekran ve e-posta", { skip: !SERVER_URL && 
     const { writeAsilposSwitchDay } = await import("../src/server/asilpos/admin");
     const yonetici = { id: o.users.admin, name: "Yönetici", role: "admin" as const };
     await dil("en");
-    const yaz = async (gun: string | null) => (await writeAsilposSwitchDay(o.db, yonetici, N, gun, BUGUN))?.replace(/\s/g, " ");
+    const yaz = async (gun: string | null) => (await writeAsilposSwitchDay(o.db, yonetici, N, gun, BUGUN))?.tr.replace(/\s/g, " ");
     const oku = async () => {
       await girisYap(o, o.users.admin, N);
       return { satis: await sayfa("satislar/page", { ay: o.ay }), kasa: await sayfa("kasa/page", { gorunum: "ay", ay: o.ay }) };

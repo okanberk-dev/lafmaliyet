@@ -13,8 +13,11 @@ import { createElement } from "react";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
+import { turkceKalanlar } from "../src/lib/dil/terimler";
+import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import * as s from "../src/server/db/schema";
 
+import { okunanSozler } from "./helpers/kafe-sozu";
 import { sade, turkceIz } from "./helpers/kullanici-cizimleri";
 import { altin } from "./helpers/para-altin";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
@@ -91,6 +94,9 @@ describe("AsilPOS bağlantısı okuyanın dilinde", { skip: !URL_ && "DIL_ASILPO
     const [u] = await o.db.select().from(s.users).where(eq(s.users.id, kisi[kim]));
     await dal.startYonetimSession(u);
   }
+
+  /** Yanıttaki okunan sözler: ileti, özet, engeller (tablo adları hariç) */
+  const sozler = (v: unknown, k = ""): string[] => (typeof v === "string" ? (["tablo", "id", "name"].includes(k) || v.startsWith("→ ") ? [] : [v]) : v && typeof v === "object" ? Object.entries(v).flatMap(([a, x]) => sozler(x, Array.isArray(v) ? k : a)) : []);
 
   // ---------------------------------------------------------------- Eylemler
 
@@ -271,5 +277,51 @@ describe("AsilPOS bağlantısı okuyanın dilinde", { skip: !URL_ && "DIL_ASILPO
     const izler: Record<string, unknown> = {};
     for (const x of SAYFALAR) izler[x[0]] = turkceIz(sade(await sayfa(x, "tr")));
     altin("dil-asilpos-ayar/sayfalar", izler);
+  });
+
+  test("İngilizce gören kişide aynı iş geçer, aynı satır ve işlem geçmişi yazılır; iletide Türkçe söz kalmaz", async () => {
+    /** Düğmesi bu kişide olmayan işin kapısı (asıl yönetici, konsol oturumu) her ekranın ortağıdır; burada yalnız sonucu */
+    for (const kim of ["asil", "tam", "sinirli"] as const) {
+      const tr = await senaryo(kim, "tr");
+      const en = await senaryo(kim, "en");
+      assert.deepEqual(en.yazilan, tr.yazilan, `${kim}: yazılan`);
+      const sonuc = (r: unknown) => (r as { ok: boolean }).ok;
+      assert.deepEqual(en.yanitlar.map(([ad, r]) => [ad, sonuc(r)]), tr.yanitlar.map(([ad, r]) => [ad, sonuc(r)]), `${kim}: geçen ve reddedilen`);
+      const kalan = en.yanitlar.flatMap(([ad, r]) => turkceKalanlar(sozler(r).join(" "), TURKCE_ASCII).map((t) => `${kim}, ${ad}: "${t}" … ${sozler(r).join(" ")}`));
+      assert.deepEqual(kalan, []);
+      // Sayılar, sürüm ve alan adları iki dilde aynı
+      const sayilar = (r: unknown) => JSON.stringify(r, (k, v) => (["metin", "ozet", "change", "error"].includes(k) ? undefined : v));
+      assert.deepEqual(en.yanitlar.map(([, r]) => sayilar(r)), tr.yanitlar.map(([, r]) => sayilar(r)), `${kim}: verinin kendisi`);
+    }
+  });
+
+  /** `id`li öğenin HTML'i, kapanışına kadar (aynı adlı iç öğeler sayılır) */
+  function ogesi(html: string, id: string): string {
+    const m = new RegExp(`<(section|details)[^>]*\\bid="${id}"`).exec(html);
+    if (!m) return "";
+    let derinlik = 0;
+    for (const e of html.slice(m.index).matchAll(new RegExp(`<(/?)${m[1]}\\b`, "g"))) {
+      derinlik += e[1] ? -1 : 1;
+      if (derinlik === 0) return html.slice(m.index, m.index + e.index);
+    }
+    return html.slice(m.index);
+  }
+  /** Kartlar: kasanın bağlantısı ve anahtarı, Silinenler. Konsolun gerisi Türkçedir (P4) */
+  const KARTLAR = ["asilpos", "silinenler"];
+
+  test("İngilizce gören kişide kasa kartları İngilizce", async () => {
+    await retleriYaz();
+    const kalan: string[] = [];
+    const cizilen = new Set<string>();
+    for (const x of SAYFALAR) {
+      const html = await sayfa(x, "en");
+      for (const id of KARTLAR) {
+        const kart = okunanSozler(ogesi(html, id));
+        if (kart) cizilen.add(`${x[2]}: ${id}`);
+        for (const t of turkceKalanlar(kart, TURKCE_ASCII)) kalan.push(`${x[0]}, #${id}: "${t}" … ${kart.slice(Math.max(0, kart.indexOf(t) - 60), kart.indexOf(t) + 60)}`);
+      }
+    }
+    assert.deepEqual(kalan, []);
+    assert.deepEqual([...cizilen].sort(), ["konsol-liste: silinenler", "konsol: asilpos", "panel: asilpos"]);
   });
 });

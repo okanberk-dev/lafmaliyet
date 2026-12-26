@@ -3,6 +3,7 @@ import { genitive } from "@/lib/recipe-change";
 import type { Dil } from "@/lib/dil";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { asilposDurumMetin } from "./durum-metin";
+import { gecisGunuMetin } from "./gecis-metin";
 import { ESKI_KASA, type KasaName } from "./kasa-adi";
 import { addDays, dayMonthTR, daysBetween, shiftMonth } from "@/lib/reminders";
 import { YAZILMIS_RAPOR_KALIR } from "@/lib/pos/tills";
@@ -27,11 +28,12 @@ export const ASILPOS_SWITCH_MAX_AHEAD = 90;
 // settingsFromRows da onu kullanır, bu dosya oradan alır (constants.ts başka modül içe aktarmaz, döngü olmasın)
 export { isCalendarDay, ASILPOS_SWITCH_MIN, readAsilposSwitchDay as readSwitchDay };
 
-/** Kaydederken: gün geçersizse nedeni (kullanıcıya gösterilir), değilse null. `today` iş günü */
-export function switchDayProblem(day: string, today: string): string | null {
-  if (!isCalendarDay(day)) return "Geçerli bir gün seçin";
-  if (day < ASILPOS_SWITCH_MIN) return `Geçiş günü en erken ${dayMonthYearTR(ASILPOS_SWITCH_MIN)} olabilir`;
-  if (day > addDays(today, ASILPOS_SWITCH_MAX_AHEAD)) return `Geçiş günü en çok ${ASILPOS_SWITCH_MAX_AHEAD} gün ileride olabilir`;
+/** Kaydederken: gün geçersizse nedeni (okuyanın dilinde), değilse null. `today` iş günü */
+export function switchDayProblem(day: string, today: string, dil: Dil = "tr"): string | null {
+  const m = gecisGunuMetin(dil).sorun;
+  if (!isCalendarDay(day)) return m.gecersiz;
+  if (day < ASILPOS_SWITCH_MIN) return m.erken(dayMonthYearTR(ASILPOS_SWITCH_MIN, dil));
+  if (day > addDays(today, ASILPOS_SWITCH_MAX_AHEAD)) return m.gec(ASILPOS_SWITCH_MAX_AHEAD);
   return null;
 }
 

@@ -8,11 +8,12 @@ import { daysInMonth } from "@/lib/calc/engine";
 import { createPosMappingIndex, isSummaryRow, posMatchKey, samePosName } from "@/lib/calc/pos-paste";
 import { monthRowEmpty } from "@/lib/cash-month";
 import { cleanName, nameKey } from "@/lib/count-item";
-import { zMetin } from "@/lib/dil/hata";
+import { dilli, zMetin } from "@/lib/dil/hata";
 import { ayBilgisiHata } from "@/app/panel/satislar/ay-bilgisi-metin";
 import { pendingProposalIssue } from "@/lib/recipe-change";
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { monthLabel, num, tl } from "@/lib/format";
+import { asilposAyarHata } from "@/lib/asilpos/ayar-hata-metin";
 import { buildSaleItemIndex, saleItemProduct } from "@/lib/asilpos/day";
 import { modposImportRule } from "@/lib/asilpos/sales";
 import { monthSource } from "@/lib/asilpos/switch";
@@ -292,9 +293,7 @@ async function refuseUnstableMatch(
   isService: boolean,
 ) {
   if (!isService && rows.some((x) => x.asilposService)) {
-    throw new UserError(
-      `“${posName}” AsilPOS'tan hizmet (karaoke) olarak geliyor; gün sonları onu hep HİZMET yazar, burada ürüne bağlanamaz. Değiştirmek için kalemin hizmet işaretini AsilPOS'ta kaldırın.`,
-    );
+    throw new UserError(dilli(asilposAyarHata, (m) => m.esleme.hizmet(posName)));
   }
   const itemIds = [...new Set(rows.flatMap((x) => (x.saleItemId ? [x.saleItemId] : [])))];
   if (itemIds.length) {
@@ -307,9 +306,7 @@ async function refuseUnstableMatch(
       const id = saleItemProduct(bySaleItem, x);
       if (id === undefined || (isService && x.siteMenuId === null) || (!isService && id === productId)) continue;
       const p = itemRows.find((r) => r.id === id)!;
-      throw new UserError(
-        `“${posName}” kasadan panelin satış kalemiyle geliyor ve ${p.name} · ${p.size} ürününe bağlı; gün sonları onu hep bu ürüne yazar. Kalıcı değiştirmek için Ürünler'de kalemin satırını (boyunu ya da kalemini) düzeltin.`,
-      );
+      throw new UserError(dilli(asilposAyarHata, (m) => m.esleme.satisKalemi(posName, `${p.name} · ${p.size}`)));
     }
   }
   const keys = new Set(rows.flatMap((x) => (x.siteMenuId && x.slot ? [`${x.siteMenuId}|${x.slot}`] : [])));
@@ -320,9 +317,7 @@ async function refuseUnstableMatch(
     .where(inArray(s.products.siteMenuId, [...new Set([...keys].map((k) => k.split("|")[0]))]));
   const site = linked.find((p) => keys.has(`${p.siteMenuId}|${p.slot}`) && (isService || p.id !== productId));
   if (site) {
-    throw new UserError(
-      `“${posName}” AsilPOS'tan sitenin kalemiyle geliyor ve ${site.name} · ${site.size} ürününe bağlı; gün sonları onu hep bu ürüne yazar. Kalıcı değiştirmek için kalemin bağlantısını Ürünler › Site menüsü'nden düzeltin.`,
-    );
+    throw new UserError(dilli(asilposAyarHata, (m) => m.esleme.siteKalemi(posName, `${site.name} · ${site.size}`)));
   }
 }
 
@@ -374,7 +369,7 @@ async function matchAsilposRows(
           .where(and(ay, inArray(t.branchId, yabanci.map((b) => b.id))));
         yabanciSatirReddi(yabanci, disarida.filter((x) => (cur ? clicked(x) : open(x))).map((x) => x.branchId));
       }
-      throw new UserError("Bu AsilPOS satırı bu arada değişmiş; sayfayı yenileyin.");
+      throw new UserError(dilli(asilposAyarHata, (m) => m.esleme.satirDegismis));
     }
     await refuseUnstableMatch(tx, posName, chosen, pid, isService);
     const ids = chosen.map((x) => x.id);
@@ -410,7 +405,7 @@ export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>
     const pid = data.isService ? null : data.productId;
     const clearing = pid === null && !data.isService;
     // Eşleşmeyi kaldırmak yalnız Satışlar'daki bir ay toplamı satırında olur (ay ve şimdiki eşleşmesiyle)
-    if (clearing && !(data.month && data.current)) throw new UserError("Bir ürün ya da HİZMET seçin");
+    if (clearing && !(data.month && data.current)) throw new UserError(dilli(asilposAyarHata, (m) => m.esleme.secilmedi));
     const db = getDb();
     if (pid) {
       const [p] = await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.id, pid));
