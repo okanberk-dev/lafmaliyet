@@ -12,7 +12,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { KeyValue, Stat } from "@/components/ui/misc";
 import { Notice, NoticeTech } from "@/components/ui/notice";
 import type { MonthStats } from "@/lib/karaoke/month";
-import { dayLabel, isHold, isLive, sessionEnd, sessionStart, timeRange, type KaraokeSessionDTO } from "@/lib/karaoke/session";
+import { dayLabel, isHold, isLive, isNoShow, sessionEnd, sessionStart, timeRange, type KaraokeSessionDTO } from "@/lib/karaoke/session";
 import { karaokeErrorText } from "@/lib/karaoke/sync-text";
 import { cn } from "@/lib/utils";
 import type { SyncState } from "@/server/karaoke/sync";
@@ -23,7 +23,7 @@ import { karaokeMetin } from "./karaoke-metin";
 export type { MonthStats } from "@/lib/karaoke/month";
 
 /**
- * Yöneticinin karaoke takibi: bu ayın özeti (rezervasyon, saat, ciro, iptal, rezervasyonsuz oturum), son 30 günün
+ * Yöneticinin karaoke takibi: bu ayın özeti (rezervasyon, saat, ciro, iptal, gelmeyen, rezervasyonsuz oturum), son 30 günün
  * oturumları ve laffogato.net bağlantısının durumu. Rezervasyonu onaylama, iptal ve iade sitenin panelinde kalır.
  */
 export function KaraokeAdmin({
@@ -91,6 +91,7 @@ export function KaraokeAdmin({
             <Stat compact label={m.rezervasyon2} value={num(stats.reservations)} sub={m.saat2(num(stats.hours, 1))} />
             <Stat compact label={m.ciroSitede} value={tl(stats.revenueMinor / 100)} sub={m.odenenVeKasadaOdenecek} />
             <Stat compact label={m.iptal} value={num(stats.cancelled)} tone={stats.cancelled ? "warn" : "default"} />
+            <Stat compact label={m.gelmedi} value={num(stats.noShows)} tone={stats.noShows ? "warn" : "default"} />
             <Stat compact label={m.rezervasyonsuzOturum} value={num(stats.walkIns)} sub={m.saat3(num(stats.walkInHours, 1))} />
           </div>
         </Card>
@@ -107,8 +108,8 @@ export function KaraokeAdmin({
                     {s.customerName || (s.source === "panel" ? m.rezervasyonsuz : m.isimsiz)}
                     {s.guests ? <span className="text-ink-mute"> {m.kisi4(s.guests)}</span> : null}
                   </span>
-                  <Badge tone={s.source === "panel" ? "gray" : s.status === "cancelled" ? "red" : isHold(s) ? "gray" : "green"}>
-                    {s.source === "panel" ? m.panelden2 : s.status === "cancelled" ? m.iptal : isHold(s) ? m.odenmedi : m.rezervasyon2}
+                  <Badge tone={s.source === "panel" ? "gray" : s.status === "cancelled" ? "red" : isHold(s) ? "gray" : isNoShow(s) ? "amber" : "green"}>
+                    {s.source === "panel" ? m.panelden2 : s.status === "cancelled" ? m.iptal : isHold(s) ? m.odenmedi : isNoShow(s) ? m.gelmedi : m.rezervasyon2}
                   </Badge>
                   {/* Köşkte elle alınan rezervasyon (telefonla, kasada; ödemesi köşkte) */}
                   {s.desk === "booking" ? <Badge tone="gray">{m.elle}</Badge> : null}

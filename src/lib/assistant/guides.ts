@@ -435,6 +435,16 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["addDeskKaraoke", "removeDeskKaraoke"],
   },
   {
+    id: "karaoke-gelmedi",
+    kind: "rehber",
+    topic: "Karaoke misafiri gelmedi",
+    keywords: ["gelmedi", "karaoke misafiri", "gelmeyen"],
+    why: "Misafirin gelmediğini yalnız odanın başındaki bilir; süre 30 dakikadır ve yöneticilere bildirim gider.",
+    path: "/panel/karaoke",
+    steps: ["Karaoke › süren rezervasyonun kartı › Gelmedi (başlangıçtan sonraki 30 dakikada).", "Geri almak için aynı sürede bugünün listesi › Geri al."],
+    actions: ["markKaraokeNoShow", "undoKaraokeNoShow"],
+  },
+  {
     id: "sabah-epostasi",
     kind: "rehber",
     topic: "Sabah e-postasını şimdi göndermek",

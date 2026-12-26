@@ -337,7 +337,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
                 />
               </span>
             </DataRow>
-            <DataRow label={m.gelmeyenler}>{m.personelErkenBitirE}</DataRow>
+            <DataRow label={m.gelmeyenler}>{m.gelmeyenlerAciklamasi(summary.noShows)}</DataRow>
           </dl>
         </Card>
       </div>

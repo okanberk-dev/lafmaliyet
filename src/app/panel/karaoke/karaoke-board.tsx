@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CalendarPlus, ExternalLink, Hourglass, Lock, Mail, MicVocal, Plus, RefreshCw, RotateCcw, Square, Timer, Trash2, Undo2, Users, X } from "lucide-react";
+import { CalendarClock, CalendarPlus, ExternalLink, Hourglass, Lock, Mail, MicVocal, Plus, RefreshCw, RotateCcw, Square, Timer, Trash2, Undo2, UserX, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { adminLevel } from "@/lib/roles";
 import { blockReason, deskRemoveRefusal } from "@/lib/karaoke/desk";
 import { karaokeStaleLine } from "@/lib/karaoke/freshness";
+import { NO_SHOW_MINUTES, noShowRefusal, noShowUndoRefusal } from "@/lib/karaoke/no-show";
 import { overlapText, roomBusyUntil, siteOverlaps } from "@/lib/karaoke/overlap";
 import { reminderBadge } from "@/lib/karaoke/reminder";
 import {
@@ -53,11 +54,13 @@ import {
   deleteKaraokeTimer,
   endKaraokeSession,
   extendKaraokeSession,
+  markKaraokeNoShow,
   removeDeskKaraoke,
   reopenKaraokeSession,
   requestKaraokeTimerDelete,
   startKaraokeTimer,
   syncKaraokeNow,
+  undoKaraokeNoShow,
 } from "@/server/actions/karaoke";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 
@@ -85,6 +88,9 @@ function statusBadge(s: KaraokeSessionDTO, dil: Dil = "tr"): { tone: Tone; text:
   return s.paymentStatus === "paid" ? { tone: "green", text: soz.odendi } : { tone: "amber", text: soz.onayliKasadaOdenecek };
 }
 
+/** "Gelmedi"nin işaretlendiği ve geri alındığı son dakika: "20:30" (kural src/lib/karaoke/no-show.ts) */
+const noShowUntil = (s: KaraokeSessionDTO) => trClock(sessionStart(s) + NO_SHOW_MINUTES * 60_000).time;
+
 /** Sitenin geçerli ama ödemesi alınmamış rezervasyonu: ücret kasada, misafir odaya girmeden alınır */
 const unpaid = (s: KaraokeSessionDTO) => s.source === "site" && isLive(s) && s.paymentStatus !== "paid";
 
@@ -92,6 +98,7 @@ const PHASE_BADGE = (soz: typeof karaokeMetin.tr): Record<Phase, { tone: Tone; t
   upcoming: null,
   // Kapatılan saat: durum rozeti "Kapalı" der, ayrıca evre yok (sayaç, alarm yok)
   closed: null,
+  noshow: { tone: "amber", text: soz.gelmedi },
   active: { tone: "blue", text: soz.suruyor },
   overtime: { tone: "red", text: soz.sureDoldu },
   done: { tone: "gray", text: soz.bitti },
@@ -246,6 +253,7 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
   const soz = useMetin(karaokeMetin);
   const { pending, run } = useSessionActions();
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [confirmNoShow, setConfirmNoShow] = useState(false);
   /** Uzatma sitedeki bir rezervasyonla ya da kapatılan saatle çakışıyor: personele sorulur, onaylanınca yine de uzatılır */
   const [clash, setClash] = useState<{ minutes: number; title: string; message: string } | null>(null);
   const [extending, startExtend] = useActionTransition();
@@ -262,6 +270,8 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
   const left = end - now;
   const progress = Math.min(1, Math.max(0, (now - start) / (end - start)));
   const soon = p === "active" && warnMinutes > 0 && left <= warnMinutes * 60_000;
+  // Rezervasyonun ilk 30 dakikasında, süresi uzatılmadıysa (kural sunucuyla aynı)
+  const canNoShow = noShowRefusal(s, now) === null;
   return (
     <Card className={cn("overflow-hidden", p === "overtime" && "ring-2 ring-bad")}>
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
@@ -305,12 +315,17 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
         <Button variant="secondary" disabled={pending || extending} onClick={() => extend(30)}>
           <Plus size={15} /> {soz.n30Dk}
         </Button>
+        {canNoShow ? (
+          <Button variant="ghost" disabled={pending || extending} onClick={() => setConfirmNoShow(true)} className="ml-auto">
+            <UserX size={15} aria-hidden="true" /> {soz.gelmedi}
+          </Button>
+        ) : null}
         {p === "overtime" ? (
-          <Button disabled={pending} onClick={() => run(() => endKaraokeSession(s.id), soz.alarmSusturuldu)} className="ml-auto">
+          <Button disabled={pending} onClick={() => run(() => endKaraokeSession(s.id), soz.alarmSusturuldu)} className={canNoShow ? undefined : "ml-auto"}>
             {soz.haberVerdim}
           </Button>
         ) : (
-          <Button variant="ghost" disabled={pending} onClick={() => setConfirmEnd(true)} className="ml-auto">
+          <Button variant="ghost" disabled={pending} onClick={() => setConfirmEnd(true)} className={canNoShow ? undefined : "ml-auto"}>
             <Square size={14} /> {soz.erkenBitir}
           </Button>
         )}
@@ -325,6 +340,18 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
         title={soz.simdiBitirilsinMi(nameOf(s))}
         description={soz.sayacDururAlarmCalmaz}
         confirmLabel={soz.bitir}
+        tone="primary"
+      />
+      <ConfirmDialog
+        open={confirmNoShow}
+        onClose={() => setConfirmNoShow(false)}
+        onConfirm={() => {
+          setConfirmNoShow(false);
+          run(() => markKaraokeNoShow(s.id), soz.gelmediIsaretlendi);
+        }}
+        title={soz.gelmediIsaretlensinMi(nameOf(s))}
+        description={soz.gelmediAciklamasi(noShowUntil(s))}
+        confirmLabel={soz.gelmediIsaretle}
         tone="primary"
       />
       <ConfirmDialog
@@ -558,6 +585,13 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           {/* Tutar yalnız yöneticiye (sunucu personele göndermez; savunma: depoda başka oturumun verisi kalsa da çizilmez) */}
           {admin && s.totalMinor ? <span className="text-xs text-ink-mute tabular">· {ortakBicim(dil).num(s.totalMinor / 100, 2)} ₺</span> : null}
           {s.endedBy && p === "done" ? <span className="text-xs text-ink-mute">· {s.endedBy}</span> : null}
+          {/* Gelmedi: kim ve ne zaman */}
+          {p === "noshow" && s.noShowAt ? (
+            <span className="text-xs text-ink-mute tabular">
+              · {trClock(Date.parse(s.noShowAt)).time}
+              {s.noShowBy ? ` · ${s.noShowBy}` : null}
+            </span>
+          ) : null}
           {asks.map((a) =>
             admin ? (
               <Link key={a.requestId} href={`/panel/onaylar#istek-${a.requestId}`} className="rounded-full pointer-coarse:py-2" title={soz.onaylarDaKararVerin}>
@@ -582,6 +616,11 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
         {p === "done" && s.endedAt && !reopenRefusal(s, now) ? (
           <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => reopenKaraokeSession(s.id), soz.sayacYenidenAcildi)}>
             <RotateCcw size={14} /> {soz.geriAc}
+          </Button>
+        ) : null}
+        {p === "noshow" && !noShowUndoRefusal(s, now) ? (
+          <Button variant="ghost" size="sm" disabled={pending} onClick={() => run(() => undoKaraokeNoShow(s.id), soz.gelmediGeriAlindi)} className="min-h-11 sm:min-h-8" aria-label={soz.gelmediyiGeriAl(nameOf(s))}>
+            <Undo2 size={14} aria-hidden="true" /> {soz.geriAl}
           </Button>
         ) : null}
         {siteAdminBase && s.externalId ? (

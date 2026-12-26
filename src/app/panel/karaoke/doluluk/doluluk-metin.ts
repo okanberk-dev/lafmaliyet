@@ -57,7 +57,7 @@ export const dolulukMetin = katalog("karaoke doluluğu", {
     saatBasinaGelireGirmez: "Saat başına gelire girmez",
     uzatmalarinRezervasyonsuzOturumlarinVe: "Uzatmaların, rezervasyonsuz oturumların ve odadaki siparişlerin parası kasada alınır; hangi oturuma ait olduğu ayrılmıyor. Panel uygulama siparişlerinin geçmişini tutmaz.",
     gelmeyenler: "Gelmeyenler",
-    personelErkenBitirE: "Personel “Erken bitir”e basarsa oda o andan boş sayılır; basılmazsa rezervasyonun süresi dolu sayılır.",
+    gelmeyenlerAciklamasi: (n: number) => `Bu dönemde ${n} rezervasyon. Personel ilk 30 dakikada “Gelmedi”ye basarsa oda boş sayılır; basılmazsa rezervasyonun süresi dolu sayılır.`,
     // doluluk/heatmap.tsx
     kapali: "Kapalı",
     gunVeSaat: "Gün ve saat",
@@ -144,7 +144,7 @@ export const dolulukMetin = katalog("karaoke doluluğu", {
     saatBasinaGelireGirmez: "Not in income per hour",
     uzatmalarinRezervasyonsuzOturumlarinVe: "The money for extensions, walk-in sessions and orders in the room is taken at the till; it isn’t split by session. The panel doesn’t keep a history of app orders.",
     gelmeyenler: "No-shows",
-    personelErkenBitirE: "If staff tap “End early” the room counts as free from then on; if not, the time of the booking counts as busy.",
+    gelmeyenlerAciklamasi: (n) => `${cogul(n, "booking", "bookings")} in this period. If staff tap “No-show” in the first 30 minutes, the room counts as free; if not, the time of the booking counts as busy.`,
     kapali: "Closed",
     gunVeSaat: "Day and hour",
     herHucreOGun: "Each cell: time the room was busy ÷ time open on that day and hour. Hours until 05:00 are in the row of the day before (like the till day).",
