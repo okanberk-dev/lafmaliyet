@@ -509,7 +509,7 @@ test("hepsi: personel okuyamaz; araç hatası Claude'a is_error; açıklamalar '
 
 test("araç listesi: okuma araçları işlem rehberinden ve işlem araçlarından önce; strict kümesi sınıra sığar, önce işlem araçları", () => {
   const stock = { stockAccess: () => Promise.reject(new Error("x")), ledger: () => Promise.reject(new Error("x")), recentEntries: async () => [] };
-  const isletme = { cashOuts: async () => [], cashOutInvoices: async () => [], commission: async () => Promise.reject(new Error("x")), dailyRevenue: async () => [], comparison: async () => null };
+  const isletme = { cashOuts: async () => [], cashOutInvoices: async () => [], commission: async () => Promise.reject(new Error("x")), dailyRevenue: async () => [], comparison: async () => null, insights: async () => null };
   const tools = allAssistantTools([], { unlinked: async () => ({ items: [], total: 0 }), plan: async () => Promise.reject(new Error("x")), ...fakeDeps(), ...stock, ...isletme });
   const names = tools.map((t) => t.name);
   const readNames = Object.keys(READ_TOOL_LABELS);
@@ -743,9 +743,14 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/ai/assistant/isletme-tools": ["IsletmeToolDeps", "komisyonOkumasi"],
     "@/lib/branch-features": ["featureInScope", "kapsamSubeTipi"],
     "@/lib/sube-tipi": ["ekranTipteAcik"],
+    "@/lib/ekran-para": ["ekranParadaAcik"],
+    "@/lib/yabanci-rapor": ["yabanciParada"],
     "@/server/data/commission": ["loadCommissionReports"],
     "@/server/data/cash-reports": ["tillRows"],
     "@/server/data/kiyas": ["loadKiyas"],
+    "@/server/data/dataset": ["loadModel"],
+    "@/server/data/icgoruler": ["loadIcgoruler"],
+    "@/server/dil": ["istekDili"],
     "@/server/data/cash-out-invoices": ["loadCashOutInvoiceState", "scopeCashOutInvoiceState"],
     "@/server/data/cash-outs": ["cashOutsBetween"],
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],

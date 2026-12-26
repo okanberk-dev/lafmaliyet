@@ -307,12 +307,42 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     assert.doesNotMatch(tumu.raw, /Nairobi|Mombasa|KES/);
   });
 
+  // ---------------------------------------------------------------- bugunun_icgoruleri
+
+  test("bugunun_icgoruleri: Genel bakış'ın İçgörüler kartının notları (motorun olgularıyla); şube, Tümü ve yabancı şube", async () => {
+    const { loadIcgoruler } = await import("../src/server/data/icgoruler");
+    const { loadModel } = await import("../src/server/data/dataset");
+    // Art arda eksik kasa: notu kesin çıksın
+    await o.db.update(s.cashReports).set({ cashDiff: -450 }).where(and(eq(s.cashReports.branchId, "marina"), sql`${s.cashReports.date} >= '2026-11-16'`));
+    let toplam = 0;
+    for (const kapsam of ["tuzla", "marina", ALL_BRANCHES]) {
+      await girisYap(o, o.users.admin, kapsam);
+      const kart = (await kapsamda(kapsam, async () => loadIcgoruler({ model: await loadModel(), now: SIMDI, dil: "tr" })))!;
+      const { json } = await sor("bugunun_icgoruleri", {}, kapsam);
+      assert.deepEqual(json.icgoruler.map((x: Json) => [x.baslik, x.rakam, x.neden]), kart.items.slice(0, 15).map((x) => [x.baslik, x.rakam, x.neden]), kapsam);
+      assert.equal(json.toplamNot, kart.items.length);
+      toplam += kart.items.length;
+    }
+    assert.ok(toplam > 0, "en az bir not");
+    const { ekranParadaAcik } = await import("../src/lib/ekran-para");
+    const { ekranTipteAcik } = await import("../src/lib/sube-tipi");
+    const { seciliSubeTipi } = await import("../src/server/ekran-tipi");
+    await girisYap(o, o.users.admin, "nairobi");
+    const tip = await kapsamda("nairobi", () => seciliSubeTipi());
+    const kenya = (await kapsamda("nairobi", () => loadIcgoruler({ now: SIMDI, dil: "tr" })))!;
+    const { json, raw } = await sor("bugunun_icgoruleri", {}, "nairobi");
+    assert.ok(json.icgoruler.length <= kenya.items.length);
+    assert.deepEqual(json.icgoruler.map((x: Json) => x.baslik), kenya.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, "KES", tip)).map((x) => x.baslik));
+    assert.doesNotMatch(raw, /₺/);
+  });
+
   // ---------------------------------------------------------------- Hepsi
 
   const SORULAR: [string, unknown][] = [
     ["kasadan_cikanlar", AY],
     ["komisyon_kanallari", { ay: "2026-11" }],
     ["gunluk_ciro_kiyas", AY],
+    ["bugunun_icgoruleri", {}],
     ["zayi_ikram", { ay: "2026-11" }],
     ["zayi_ikram", { gun: "2026-11-24" }],
   ];

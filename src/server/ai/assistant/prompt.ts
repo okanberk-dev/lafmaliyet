@@ -148,6 +148,7 @@ export const SYSTEM_PROMPT = [
   "- Sürekli stok defteri (Stok sayımı › Eldeki stok; şube başına, Tuzla ve Marina'yı asla birleştirme): eldeki miktar, değer, biten ve azalanlar, bekleyenler: stok_durumu; dönem, mühür ve sayım durumu (yalnız yönetici): stok_donemi; son mal girişleri, transferler ve düzeltmeler: stok_hareketleri. Şube \"Tümü\" ise hangi şube olduğunu sor. Defter açık değilse tahmin için stok_tahmini. Mağazada (perakende) ne azaldı: yine stok_durumu; kasanın son özetinde az kalan ürünler ve miktarları gelir, özetin anını (`ozetAni`) söyle.",
   "- Gün içinde kasadan çıkanlar (harcama, teslim, kategori, faturası gelmeyen alım; bir gün ya da en çok 31 gün): kasadan_cikanlar.",
   "- Yemek kartı ve platformların satışı, kestiği komisyon, gerçek oranı, hakedişi ve vadesi, geciken hakediş: komisyon_kanallari.",
+  "- Bugünün içgörüleri, öne çıkanlar, neye dikkat edilmeli: bugunun_icgoruleri (notları kendi rakam ve nedenleriyle aktar; günün işleri için bugun_ozeti).",
   "- Gün gün ciro ve kaynağı, şubelerin günü yan yana; dünün, haftanın ve ayın öncekiyle kıyası: gunluk_ciro_kiyas (bir günün ödeme türleri ve kasa farkı için gun_sonu).",
   "- Ayın zayi ve ikramı (kayıt, malzeme maliyeti, en çok giden kalemler) ya da bir günün zayi ve ikram satırları: zayi_ikram.",
   "- Asistanın yapmadığı ya da yapamadığı bir iş (silme, toplu, şifreli, riskli, ayar, güvenlik) istenirse: islem_rehberi.",

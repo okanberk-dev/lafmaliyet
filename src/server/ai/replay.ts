@@ -294,6 +294,7 @@ const ASSISTANT_ROUTES: [RegExp, string, (today: string, question: string) => Re
   // İşletme okumaları (isletme-tools.ts); İngilizce örnekler İngilizce paneli denemek için
   [/kasadan (ne )?çık|out of the till|cash[- ]outs?/i, "kasadan_cikanlar", (today) => ({ baslangic: shiftDay(today, -30), bitis: today })],
   [/hakediş|hakedis|komisyon|commission|payout/i, "komisyon_kanallari", () => ({})],
+  [/içgörü|öne çıkan|insights/i, "bugunun_icgoruleri", () => ({})],
   [/gün gün ciro|geçen haftaya göre|daily revenue/i, "gunluk_ciro_kiyas", () => ({})],
   [/zayi|ikram|\bwaste|\bcomps?\b/i, "zayi_ikram", (today, q) => (/bugün|today/i.test(q) ? { gun: today } : {})],
   [/gün sonu|gun sonu|kasa tuttu/i, "gun_sonu", () => ({})],

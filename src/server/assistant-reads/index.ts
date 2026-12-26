@@ -14,7 +14,9 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
+import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 import { komisyonOkumasi, type IsletmeToolDeps } from "@/server/ai/assistant/isletme-tools";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
@@ -31,6 +33,8 @@ import { loadCommissionReports } from "@/server/data/commission";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAsilposDayEnd, loadAsilposZTotals } from "@/server/data/asilpos-day-end";
+import { loadModel } from "@/server/data/dataset";
+import { loadIcgoruler } from "@/server/data/icgoruler";
 import { loadKiyas } from "@/server/data/kiyas";
 import { loadSoldOut } from "@/server/data/menu-status";
 import { posPendingSummaries } from "@/server/data/prices";
@@ -40,6 +44,7 @@ import { loadRecentEntries } from "@/server/data/stok-girisleri";
 import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { loadDueReminders } from "@/server/data/user-reminders";
+import { istekDili } from "@/server/dil";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 import { getDb, schema as s } from "@/server/db";
@@ -261,5 +266,20 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   comparison: async (branchId, now) => {
     await tamYonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, async () => (await loadKiyas(undefined, now))?.data ?? null);
+  },
+  // Genel bakış'ın İçgörüler kartı (page.tsx › IcgoruBolumu): ana para biriminde hesap motorunun olgularıyla; yabancı para
+  // birimli şubede kasa satırlarından ve götürdüğü ekran o şubede açık olan notlar
+  insights: async (branchId, now) => {
+    await tamYonetici();
+    return withBranchScope(branchId ?? ALL_BRANCHES, async () => {
+      const [dil, { birim }, tip] = await Promise.all([istekDili(), seciliPara(), seciliSubeTipi()]);
+      if (!yabanciParada(birim)) {
+        // para-ağacı: ana para birimli kapsamın modeli; notların tutarları şubenin para biriminde yazılır
+        const r = await loadIcgoruler({ model: await loadModel(), now, dil });
+        return r && { items: r.items, veri: r.veri, dil };
+      }
+      const r = await loadIcgoruler({ now, dil });
+      return r && { items: r.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, birim, tip)), veri: r.veri, dil };
+    });
   },
 };

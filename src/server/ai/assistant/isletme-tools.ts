@@ -6,6 +6,7 @@
  * - `kasadan_cikanlar`: Kasa ekranının gün içinde kasadan çıkanları (harcama ve teslim).
  * - `komisyon_kanallari`: Komisyon & hakediş ekranı (kanal kanal satış, kesilen, oran, hakediş ve vadesi).
  * - `gunluk_ciro_kiyas`: Genel bakış'ın günlük cirosu gün gün ve kaynağıyla, şubeler yan yana; Kıyas'ın satırları.
+ * - `bugunun_icgoruleri`: Genel bakış'ın İçgörüler kartı (kurallı notlar; günlük yapay zekâ özeti ve işlem önerisi yok).
  *
  * Kurallar:
  * - Rakam sayfanın AYNI okuyucusundan ve toplayıcısından gelir; burada yeni hesap yok, yalnız alan seçimi ve biçim.
@@ -19,13 +20,16 @@ import { z } from "zod";
 import { monthDays } from "@/app/panel/dashboard-daily";
 import { openPayouts, sourceLabel, statusBadge } from "@/app/panel/komisyonlar/texts";
 import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
+import type { Icgoru } from "@/lib/calc/icgoruler";
 import type { TillRow } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
 import { dayRevenue } from "@/lib/cash-revenue";
 import { CASH_OUT_INVOICES_HREF, cashOutsTotal, teslimTotalOf, type CashOutDocType, type CashOutKind } from "@/lib/cash-outs";
 import type { CiktiAdi } from "@/lib/cikti-para";
 import { branchCommissionShare, groupOf, scopeCommissionReport, shownChannels, type ChannelMonth, type CommissionReport, type FlagKey } from "@/lib/commission/report";
+import type { Dil } from "@/lib/dil";
 import type { ParaBicimi } from "@/lib/format";
+import { icgoruMetin } from "@/lib/icgoru-metin";
 import type { KiyasRow, KiyasState, KiyasSummary } from "@/lib/kiyas";
 import { checkRange, cleanName, monthLabel, panelUrl, pctNum, r2, r2n, ToolInputError } from "@/lib/mcp/answers/common";
 import { zAy, zGun, zLimit } from "@/lib/mcp/schemas";
@@ -93,6 +97,8 @@ export interface IsletmeToolDeps extends Pick<ReadToolDeps, "branches"> {
   dailyRevenue(branchId: string | null): Promise<readonly TillRow[]>;
   /** Kıyas'ın hesabı (loadKiyas): son kapanmış gün ve dönemler; hiç veri yoksa null */
   comparison(branchId: string | null, now: Date): Promise<KiyasSummary | null>;
+  /** İçgörüler kartının notları, kartın sırasıyla ve soranın dilinde; kart çizilmiyorsa null */
+  insights(branchId: string | null, now: Date): Promise<{ items: readonly Icgoru[]; veri: boolean; dil: Dil } | null>;
 }
 
 // ---------------------------------------------------------------- Ortak
@@ -457,6 +463,52 @@ export function gunlukCiroKiyas(deps: IsletmeToolDeps): AssistantTool<typeof gun
   };
 }
 
+// ---------------------------------------------------------------- bugunun_icgoruleri
+
+/** Yanıttaki en çok not (kart ilk beşini gösterir, kalanını açar) */
+const ICGORU_LIMITI = 15;
+
+export const bugununIcgoruleriInput = z.object({ sube: zSube }).strict();
+
+export function bugununIcgoruleri(deps: IsletmeToolDeps): AssistantTool<typeof bugununIcgoruleriInput> {
+  return {
+    name: "bugunun_icgoruleri",
+    title: "Bugünün içgörüleri",
+    label: "Bugünün içgörüleri",
+    description:
+      "Genel bakış'ın İçgörüler kartındaki notlar, önem sırasıyla: ciro ve fiş değişimi, ödenmez / ikram oranı, art arda eksik kasa, zayi, personel / ciro oranı, ürün maliyeti ve marj. Her notta başlık, rakam, neden ve bakılacak ekran var; kurallarla çıkar, tahmin değildir. Notları olduğu gibi aktar, yeni neden uydurma. Örnek: 'Bugünün içgörüleri neler?', 'Bugün öne çıkan ne var?', 'Neye dikkat etmeliyim?'. Günün işleri ve uyarıları için bugun_ozeti." +
+      TAIL,
+    inputSchema: bugununIcgoruleriInput,
+    run: async (args, ctx) => {
+      const k = await kapsamOf(deps, "arac:bugunun_icgoruleri", args.sube, ctx);
+      if ("kapali" in k) return k.kapali;
+      const r = await deps.insights(k.id, ctx.now);
+      const kart = icgoruMetin(r?.dil).kart;
+      const items = r?.items ?? [];
+      const uyarilar: string[] = [];
+      if (items.length > ICGORU_LIMITI) uyarilar.push(`${items.length - ICGORU_LIMITI} not daha var; tamamı Genel bakış'ın İçgörüler kartında.`);
+      return {
+        kapsam: k.ad,
+        gun: businessDate(ctx.now),
+        paraBirimi: k.para.kod,
+        toplamNot: items.length,
+        icgoruler: items.slice(0, ICGORU_LIMITI).map((x) => ({
+          baslik: x.baslik,
+          onem: kart.onem[x.onem],
+          rakam: x.rakam,
+          neden: x.neden,
+          bakilacakYer: x.bak,
+          panelAdresi: panelUrl(ctx.base, x.href),
+        })),
+        ...(items.length ? {} : { durum: r?.veri ? kart.bos : kart.veriYok }),
+        kaynak: "Genel bakış'ın İçgörüler kartı: son günlerin kasa satırlarından ve hesap motorundan kurallarla çıkan notlar; seçili aydan bağımsız.",
+        panelAdresi: panelUrl(ctx.base, "/panel"),
+        ...uyarili(uyarilar),
+      };
+    },
+  };
+}
+
 // ---------------------------------------------------------------- Liste
 
 /** Durum satırları (ekranda "Kasadan çıkanlar hazırlanıyor…"); listedeki sırayla */
@@ -464,9 +516,10 @@ export const ISLETME_TOOL_LABELS: Record<string, string> = {
   kasadan_cikanlar: "Kasadan çıkanlar",
   komisyon_kanallari: "Komisyon ve hakediş",
   gunluk_ciro_kiyas: "Günlük ciro ve kıyas",
+  bugunun_icgoruleri: "Bugünün içgörüleri",
 };
 
 /** İşletme okumaları, sabit sırada (önbellek araç listesinin baytlarına bakar) */
 export function isletmeTools(deps: IsletmeToolDeps): AssistantTool[] {
-  return [kasadanCikanlar(deps), komisyonKanallari(deps), gunlukCiroKiyas(deps)] as unknown as AssistantTool[];
+  return [kasadanCikanlar(deps), komisyonKanallari(deps), gunlukCiroKiyas(deps), bugununIcgoruleri(deps)] as unknown as AssistantTool[];
 }
