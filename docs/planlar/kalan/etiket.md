@@ -1,27 +1,8 @@
-# T12, T13, T14: till labels (build briefs)
+# T13, T14: till labels (build briefs)
 
-All are KASA. "Product label" and "discount label", every Zebra model, 300 dpi, pace and paper-out handling and the label content (G1–G4) are
+All are KASA. "Product label" and "discount label", every Zebra model, 300 dpi, pace and paper-out handling and the label content (G1–G4) and typed roll sizes (G5) are
 live; `shared/etiket.ts` holds the sizes and the layout. "Section 4.2", "Section 8" and "section 9" below are the background parts at the end
 of this file. Real printers are only tried in the shop: never write "tested" for them.
-
-### G5 `etiket-kendi-boyu` (KASA)
-
-**Build.**
-- "Başka boy / Another size" beside the four fixed sizes: width 30 to 104 mm, height 25 to 100 mm, whole numbers, `ayar.yonet`.
-- `RuloBoyu` becomes `${number}x${number}`, with one `ruloOlcusu(boy)` for checking and measuring on both server and client.
-- The layout rules of 4.2 apply by width and height; the print head width still limits the picture.
-- Pictures over 99,999 bytes go out as several `^GFA` bands inside one label.
-- TSPL sends the same size in mm.
-- A size change raises `surum`.
-- An unreadable or out-of-range stored value falls back to 50 x 30.
-- G5 texts of section 9; docs and FAQ.
-
-**Lens 1, layout.** Check the corners of the range (30 x 25, 30 x 100, 104 x 25, 104 x 100) and odd widths, both labels, 203 and 300. No overlap, no cut price. Barcodes read back, or the preview says they left. Bands join without a missing or doubled row. The four fixed sizes keep their hashes.
-
-**Lens 2, input and rollback.** Empty, decimal, negative and out-of-range input gives a clear text and stores nothing. The server checks again. An old preview is refused after a change. An older version falls back to 50 x 30. The inputs work at 320 px with the phone keyboard open.
-
-**Browser.** Manager at 320 px picks Another size and enters 70 x 50. The preview changes shape. Print one label: picture size and `^PW`/`^LL` match. Enter 200 x 50: refused with the allowed range, and the old size stays. Choose 50 x 30 again: the preview is as before.
-
 
 ### K5 `fiyati-degisen-etiketler` (KASA)
 
