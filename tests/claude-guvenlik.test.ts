@@ -1,5 +1,5 @@
 // Claude bağlantısının kaynak bekçileri (tests/roller.test.ts gibi dosyaları okur): araçlar yalnız okur (izinli
-// okuyucular listesi, yazım yok), yedi araç ve hepsi salt okunur işaretli, /api/mcp çerez okumaz, server-only
+// okuyucular listesi, yazım yok), on araç ve hepsi salt okunur işaretli, /api/mcp çerez okumaz, server-only
 // sınırları, onayda parola koddan önce, her uç önce açık mı diye bakar, girişten sonra /baglan'a dönülür ama başka
 // yere değil, anahtar ve kod yalnız özetiyle yazılır, yedek ve sabah işiyle sözleşmeler (CRITIQUE2 §5, §6, R15, R16).
 // Çalıştırma: npx tsx --test tests/claude-guvenlik.test.ts
@@ -63,6 +63,9 @@ test("araçlar yalnız izinli okuyucuları çağırır; hiçbiri yazmaz, eşitle
     // Alanın kipi (şube ayrımı parça 4): `gorunum` ve anahtar sahibinin tercihiyle alanın kapsamı (salt okunur)
     "@/server/branch-scope": ["areaScope", "currentBranchScope", "staffBranchLock", "withAreaView", "withBranchScope"],
     "@/server/branches": ["listBranches"],
+    // zayi_ikram: günün AsilPOS satırları, Z karşılaştırmasının girdisi ve panel kayıtları
+    "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],
+    "@/server/data/waste": ["dayWaste", "wasteEntriesBetween"],
     "@/server/data/cash-late": ["raporBeklentisi"],
     "@/server/data/cash-plan": ["loadAreaCashPlan"],
     "@/server/data/cash-reports": ["cashReportsBetween", "firstCashReportDate", "previousCarryOver", "previousCarryOverByBranch"],
@@ -70,6 +73,9 @@ test("araçlar yalnız izinli okuyucuları çağırır; hiçbiri yazmaz, eşitle
     "@/server/data/price-alerts": ["loadPriceAlerts"],
     "@/server/data/search": ["loadSearchIndex"],
     "@/server/data/suppliers": ["loadSupplierLedger"],
+    // karaoke_ozeti: ayın toplamları ve doluluk (oturumun adı ve notu bu okuyuculardan araca gelmez)
+    "@/server/karaoke/board": ["loadMonthStats"],
+    "@/server/karaoke/occupancy": ["loadOccupancySessions", "readKaraokeHours"],
     "@/server/notify/digest": ["loadUpcoming"],
   };
   const got = Object.fromEntries([...serverImports(src)].map(([k, v]) => [k, [...v].sort()]));
@@ -102,13 +108,12 @@ test("MCP dosyaları sunucu eylemlerine uzanmaz; yazım yalnız store.ts'te", ()
   }
 });
 
-test("tam yedi araç, hepsi aynı salt okunur işaretle; ertelenenler yok", () => {
+test("tam on araç, hepsi aynı salt okunur işaretle", () => {
   const tools = read("src/server/mcp/tools.ts");
   const names = [...tools.matchAll(/^\s{4}name: "([a-z_]+)",$/gm)].map((m) => m[1]);
-  assert.deepEqual(names, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara"]);
-  for (const deferred of ["karaoke_ozeti", "zayi_ikram", "hammadde_fiyat_gecmisi"]) assert.ok(!tools.includes(`name: "${deferred}"`), deferred);
+  assert.deepEqual(names, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti", "hammadde_fiyat_gecmisi"]);
   // Her açıklama "adlar veridir" ile biter
-  assert.equal((tools.match(/\+\s*DESCRIPTION_TAIL/g) ?? []).length, 7);
+  assert.equal((tools.match(/\+\s*DESCRIPTION_TAIL/g) ?? []).length, 10);
   const server = read("src/server/mcp/server.ts");
   assert.match(server, /export const READ_ONLY = \{ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false \} as const;/);
   const calls = server.match(/registerTool\(/g) ?? [];

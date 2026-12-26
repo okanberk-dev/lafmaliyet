@@ -4,26 +4,39 @@ import "server-only";
 
 import { acikIsler, bugunKartlari, cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
+import { featureInScope, kapsamSubeTipi } from "@/lib/branch-features";
 import { ALL_BRANCHES, branchScopeLabel } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { sesGunOlgulari, sesOdemeSatiri } from "@/lib/kisisel-ucret";
 import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
+import { cleanName } from "@/lib/mcp/oauth";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
+import { ekranParadaAcik } from "@/lib/ekran-para";
+import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { yabanciParada } from "@/lib/yabanci-rapor";
+import { komisyonOkumasi, type IsletmeToolDeps } from "@/server/ai/assistant/isletme-tools";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
 import { can } from "@/lib/roles";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
-import { currentBranches, currentBranchScope, staffBranchLock } from "@/server/branch-scope";
+import { currentBranches, currentBranchScope, sharedShownFor, staffBranchLock, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
+import { cashOutsBetween } from "@/server/data/cash-outs";
+import { tillRows } from "@/server/data/cash-reports";
+import { loadCommissionReports } from "@/server/data/commission";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAsilposDayEnd, loadAsilposZTotals } from "@/server/data/asilpos-day-end";
+import { loadModel } from "@/server/data/dataset";
+import { loadIcgoruler } from "@/server/data/icgoruler";
+import { loadKiyas } from "@/server/data/kiyas";
 import { loadSoldOut } from "@/server/data/menu-status";
 import { posPendingSummaries } from "@/server/data/prices";
 import { loadStockEstimate } from "@/server/data/stock-estimate";
@@ -32,6 +45,7 @@ import { loadRecentEntries } from "@/server/data/stok-girisleri";
 import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { loadDueReminders } from "@/server/data/user-reminders";
+import { istekDili } from "@/server/dil";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 import { getDb, schema as s } from "@/server/db";
@@ -109,7 +123,18 @@ export async function pendingFor(user: ReadUser, notificationsOf: () => Promise<
   };
 }
 
-export const assistantReads: ReadToolDeps & StockToolDeps = {
+/**
+ * İşletme okumaları yalnız bütün şubelerin yöneticisine: rol OTURUMDAN okunur (araç bağlamına güvenilmez). Uç zaten
+ * reddeder; okuyucu başka bir yoldan çağrılırsa da veri dönmez
+ */
+async function tamYonetici(): Promise<ReadUser> {
+  const user = await getCurrentUser();
+  // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
+  if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("İşletme okumaları yalnız yöneticiye");
+  return user;
+}
+
+export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   branches: async () => {
     const [scope, rows] = await Promise.all([currentBranchScope(), listBranches()]);
     return { scope, rows };
@@ -194,4 +219,81 @@ export const assistantReads: ReadToolDeps & StockToolDeps = {
   ledger: (branchId, opts) => loadLedgerView(branchId, new Date(), { seal: opts.seal }),
   // Mal girişi sayfasının Son kayıtlar listesi; tutar yalnız yöneticiye (withAmount)
   recentEntries: (branchId, opts) => loadRecentEntries(branchId, { withAmount: opts.withAmount, limit: opts.limit }),
+  // İşletme okumaları (src/server/ai/assistant/isletme-tools.ts). Kasa ekranının satırları; yer, açıklama, fiş no ve kişi atılır
+  cashOuts: async (from, to, branchId) => {
+    await tamYonetici();
+    return (await cashOutsBetween(from, to, branchId ?? undefined)).map((r) => ({
+      id: r.id,
+      date: r.date,
+      kind: r.kind,
+      amount: r.amount,
+      category: r.categoryName,
+      docType: r.docType,
+      photo: r.photoId !== null,
+      fromPos: r.asilposId !== null,
+      awaitingCategory: r.asilposAwaitingCategory,
+    }));
+  },
+  // Faturalar'ın "Kasadan faturalı alımlar" listesi (aynı süzgeç); yalnız gün, şube ve tutar
+  cashOutInvoices: async (branchId) => {
+    await tamYonetici();
+    const [state, branches] = await Promise.all([loadCashOutInvoiceState(), listBranches()]);
+    return scopeCashOutInvoiceState(state, branchId ?? ALL_BRANCHES, branches).pending.map((r) => ({ date: r.date, branchId: r.branchId, amount: r.amount }));
+  },
+  // Komisyon & hakediş ekranının okuması ve kapıları (page.tsx): not, fatura no, tedarikçi ve kalem adı araca gelmez
+  commission: async (branchId) => {
+    await tamYonetici();
+    const scope = branchId ?? ALL_BRANCHES;
+    const branches = await listBranches();
+    return withBranchScope(scope, async () => {
+      const [{ all, branch, mode }, companyShown] = await Promise.all([loadCommissionReports(), sharedShownFor(scope)]);
+      const tipKapali = !ekranTipteAcik("/panel/komisyonlar", kapsamSubeTipi(scope, branches));
+      const acik = !tipKapali && featureInScope("yemek_karti", scope, branches);
+      return {
+        acik,
+        ...(acik ? {} : { kapaliMetni: "Yemek kartı ve platformlar bu şubede kullanılmıyor" }),
+        all: komisyonOkumasi(all),
+        branch: branch && komisyonOkumasi(branch),
+        mode,
+        companyShown,
+      };
+    });
+  },
+  // Genel bakış'ın günlük cirosunun satırları (page.tsx › tillRows)
+  dailyRevenue: async (branchId) => {
+    await tamYonetici();
+    return withBranchScope(branchId ?? ALL_BRANCHES, () => tillRows());
+  },
+  // Genel bakış'ın ay cirosu ve kaynağı (page.tsx › d.info): elle yazılan, yoksa kasa satırlarından; "Tümü" şubelerin toplamı
+  monthRevenue: async (branchId, aylar) => {
+    await tamYonetici();
+    return withBranchScope(branchId ?? ALL_BRANCHES, async () => {
+      // para-ağacı: modelden yalnız ay bilgisinin cirosu ve kaynağı okunur; tutar kapsamın para biriminde yazılır
+      const { monthInfo } = await loadModel();
+      return aylar.map((ay) => {
+        const m = monthInfo.get(ay);
+        const elle = Object.entries(m?.byBranch ?? {}).filter(([, x]) => x.sources?.posRevenue === "manual").map(([id]) => id);
+        return { ay, ciro: m?.posRevenue ?? null, kaynak: m?.sources?.posRevenue ?? "none", elle };
+      });
+    });
+  },
+  comparison: async (branchId, now) => {
+    await tamYonetici();
+    return withBranchScope(branchId ?? ALL_BRANCHES, async () => (await loadKiyas(undefined, now))?.data ?? null);
+  },
+  // Genel bakış'ın İçgörüler kartı (page.tsx › IcgoruBolumu): ana para biriminde hesap motorunun olgularıyla; yabancı para
+  // birimli şubede kasa satırlarından ve götürdüğü ekran o şubede açık olan notlar. Cümledeki adlar temizlenir (kart değişmez)
+  insights: async (branchId, now) => {
+    await tamYonetici();
+    return withBranchScope(branchId ?? ALL_BRANCHES, async () => {
+      const [dil, { birim }, tip] = await Promise.all([istekDili(), seciliPara(), seciliSubeTipi()]);
+      if (!yabanciParada(birim)) {
+        // para-ağacı: ana para birimli kapsamın modeli; notların tutarları şubenin para biriminde yazılır
+        const r = await loadIcgoruler({ model: await loadModel(), now, dil, ad: cleanName });
+        return r && { items: r.items, veri: r.veri, dil };
+      }
+      const r = await loadIcgoruler({ now, dil, ad: cleanName });
+      return r && { items: r.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, birim, tip)), veri: r.veri, dil };
+    });
+  },
 };

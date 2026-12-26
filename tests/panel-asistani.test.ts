@@ -1,5 +1,5 @@
 // Panel asistanı (docs/ASISTAN.md), sahte istemciyle: isteğin biçimi (Sonnet 5.5, efor medium, yedek model, önbellek
-// sırası, düşünme / sıcaklık yok, araçlar = bağlantının yedi aracı + iki yeni, sınıra sığanlar strict), araç uyarlayıcısı
+// sırası, düşünme / sıcaklık yok, araçlar = bağlantının on aracı + iki yeni, sınıra sığanlar strict), araç uyarlayıcısı
 // (zod hatası, aracın kendi uyarısı, beklenmeyen hata ve süre → is_error), döngü (paralel araç sonuçları tek mesajda,
 // asistanın içeriği değişmeden geri, tur ve süre sınırı, ret, kesilen yanıt, durdurma, API hatası, yedek modelin sınırı),
 // uç (yönetici dışı 403, oturum, köken, gövde ve geçmiş sınırları, günlük sınır, akışın olayları, kayıt), tarayıcıdaki
@@ -35,7 +35,7 @@ import {
   type ChatMessage,
 } from "../src/lib/assistant/protocol";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
-import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "../src/lib/mcp/schemas";
+import { araInput, ayOzetiInput, hammaddeFiyatGecmisiInput, karaokeOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "../src/lib/mcp/schemas";
 import { fitsStructuredOutputs, schemaComplexity } from "../src/lib/photo-read/claude-schema";
 import { handleAssistantGet, handleAssistantPost, type AssistantDeps, type AssistantStatus } from "../src/server/ai/assistant/handler";
 import {
@@ -59,7 +59,7 @@ import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scri
 import { findTool, isStrictGrammarRejection, runToolUse, TOOL_FAILED, TOOL_STRICT_LIMITS, toolParams, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 import { assistantTools, TOOL_LABELS, TOOL_TAIL, type UnlinkedProduct } from "../src/server/ai/assistant/tool-defs";
 import { costUsd, priceOf } from "../src/server/ai/pricing";
-import { replayAssistantMessage, replayEnabled } from "../src/server/ai/replay";
+import { replayAssistantMessage, replayEnabled, replayFigures } from "../src/server/ai/replay";
 import { AI_FALLBACK_BETA } from "../src/server/ai/run";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -86,6 +86,9 @@ const MCP_SCHEMAS: Record<string, z.ZodType> = {
   odemeler: odemelerInput,
   kasa_raporlari: kasaRaporlariInput,
   ara: araInput,
+  zayi_ikram: zayiIkramInput,
+  karaoke_ozeti: karaokeOzetiInput,
+  hammadde_fiyat_gecmisi: hammaddeFiyatGecmisiInput,
 };
 const MCP_NAMES = [...read("src/server/mcp/tools.ts").matchAll(/^\s{4}name: "([a-z_]+)",$/gm)].map((m) => m[1]);
 const fakeMcp = MCP_NAMES.map((name) => ({
@@ -191,8 +194,8 @@ test("istek: Sonnet 5.5, efor medium, yedek model 'default', önbellek sırası;
   assert.deepEqual(final.tool_choice, { type: "none" });
 });
 
-test("istek: araçlar = bağlantının yedi aracı (aynı sıra, aynı şema) + panel_rehberi + parasut_bekleyenler; sınıra sığanlar strict", () => {
-  assert.deepEqual(MCP_NAMES, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara"]);
+test("istek: araçlar = bağlantının on aracı (aynı sıra, aynı şema) + panel_rehberi + parasut_bekleyenler; sınıra sığanlar strict", () => {
+  assert.deepEqual(MCP_NAMES, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti", "hammadde_fiyat_gecmisi"]);
   // Sahte listedeki şemalar kaynaktakilerle aynı (araç adı → inputSchema)
   const mcpSource = read("src/server/mcp/tools.ts");
   for (const [name, schemaName] of [
@@ -203,6 +206,9 @@ test("istek: araçlar = bağlantının yedi aracı (aynı sıra, aynı şema) + 
     ["odemeler", "odemelerInput"],
     ["kasa_raporlari", "kasaRaporlariInput"],
     ["ara", "araInput"],
+    ["zayi_ikram", "zayiIkramInput"],
+    ["karaoke_ozeti", "karaokeOzetiInput"],
+    ["hammadde_fiyat_gecmisi", "hammaddeFiyatGecmisiInput"],
   ]) {
     assert.match(mcpSource, new RegExp(`name: "${name}",[\\s\\S]*?inputSchema: ${schemaName},`), name);
   }
@@ -909,6 +915,17 @@ test("kayıtlı yanıt (AI_REPLAY): soruya göre araç, sonra aracın sonucundan
   assert.equal(out.done, "end");
   assert.equal(out.toolCalls, 1);
   assert.match(textOf(r.events), /Kayıtlı yanıt[\s\S]*\[Ekranı aç\]\(\/panel\/parasut#urun-baglantilari\)/);
+});
+
+test("kayıtlı yanıt: aracın ilk rakamları satır satır yazılır, listeden ilk iki satır, adres yok, sınırlı", () => {
+  assert.deepEqual(replayFigures({ kapsam: "Marina", toplam: { adet: 3, tutar: 12.5 }, bos: null, satirlar: [{ gun: "2026-12-01" }, { gun: "2026-12-02" }, { gun: "2026-12-03" }], panelAdresi: "/panel/kasa" }), [
+    "kapsam: Marina",
+    "toplam.adet: 3",
+    "toplam.tutar: 12.5",
+    "satirlar[1/3].gun: 2026-12-01",
+    "satirlar[2/3].gun: 2026-12-02",
+  ]);
+  assert.equal(replayFigures(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`a${i}`, i]))).length, 24);
 });
 
 test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyaları sunucuya uzanmaz; düğme yalnız yöneticiye; istekte düşünme / sıcaklık yok", () => {

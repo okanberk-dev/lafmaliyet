@@ -177,7 +177,7 @@ export interface ReadToolContext extends ToolContext {
 
 // ---------------------------------------------------------------- Ortak
 
-const zSube = z.string().trim().min(2).max(40).optional().describe("Şube adı (ör. 'Marina', 'Tuzla'). Verilmezse panelde seçili şube; 'Tümü'de bütün şubeler");
+export const zSube = z.string().trim().min(2).max(40).optional().describe("Şube adı (ör. 'Marina', 'Tuzla'). Verilmezse panelde seçili şube; 'Tümü'de bütün şubeler");
 
 const WEEKDAY = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"] as const;
 const weekdayOf = (d: string) => WEEKDAY[new Date(`${d}T12:00:00Z`).getUTCDay()];
@@ -240,7 +240,8 @@ export function readBranches(raw: string | undefined, scope: string, rows: reado
 
 const clip = (s: string, max = 200) => cleanName(s, max);
 
-function requireAdmin(ctx: ToolContext) {
+/** Okuma yalnız yöneticinin (uç personeli zaten reddeder); isletme-tools.ts da bunu çağırır */
+export function requireAdmin(ctx: ToolContext) {
   const user = (ctx as ReadToolContext).user;
   if (user && user.role !== "admin") throw new ToolInputError("Bu bilgi yalnız yöneticiye açıktır.");
 }

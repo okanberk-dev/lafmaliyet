@@ -20,7 +20,7 @@ import { requireCan } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili, sayfaBasligi } from "@/server/dil";
-import { loadSessions } from "@/server/karaoke/board";
+import { loadMonthStats, loadSessions } from "@/server/karaoke/board";
 import { readKaraokeHours } from "@/server/karaoke/occupancy";
 import { karaokeSecret, readSyncState, siteUrl, syncKaraoke } from "@/server/karaoke/sync";
 
@@ -107,13 +107,10 @@ async function KaraokeContent() {
     }
   });
   const now = new Date().getTime();
-  const monthStart = `${trClock(now).date.slice(0, 7)}-01`;
-  const [y, m] = monthStart.split("-").map(Number);
-  const nextMonth = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}-01`;
-  const trMidnight = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 3 * 3_600_000);
-  const [upcoming, month, history, sync, devices, room] = await Promise.all([
+  const month = trClock(now).date.slice(0, 7);
+  const [upcoming, stats, history, sync, devices, room] = await Promise.all([
     loadSessions(new Date(now - 12 * 3_600_000), new Date(now + (admin ? 45 : 8) * DAY_MS), { admin }),
-    admin ? loadSessions(trMidnight(monthStart), trMidnight(nextMonth), { admin }) : Promise.resolve([]),
+    admin ? loadMonthStats(month) : Promise.resolve(monthStats([])),
     admin ? loadSessions(new Date(now - 30 * DAY_MS), new Date(now), { admin }) : Promise.resolve([]),
     admin ? readSyncState() : Promise.resolve(null),
     admin
@@ -144,8 +141,8 @@ async function KaraokeContent() {
           <KaraokeAdmin
             // Kapatılan saatler oturum değil: son 30 günün listesine girmez
             history={history.filter((r) => sessionEnd(r) < now && !isBlock(r)).reverse()}
-            stats={monthStats(month.filter((r) => r.date >= monthStart && r.date < nextMonth))}
-            monthLabel={ortakBicim(dil).monthLabel(monthStart.slice(0, 7))}
+            stats={stats}
+            monthLabel={ortakBicim(dil).monthLabel(month)}
             sync={sync}
             configured={Boolean(karaokeSecret())}
             devices={devices?.[0]?.n ?? 0}

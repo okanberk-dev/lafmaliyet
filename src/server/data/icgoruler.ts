@@ -56,10 +56,12 @@ export interface IcgoruSonucu {
  *
  * `till` verilirse (Genel bakış kasa satırlarını zaten okudu) yeniden okunmaz. Okunamayan her şey o içgörüyü düşürür, sayfayı değil.
  * `dil` okuyan kişinin (docs/DIL.md): yalnız metinleri seçer; verilmezse Türkçe.
+ * `ad` cümleye giren ürün ve şube adını yazan işlev: kart adı olduğu gibi yazar (verilmez), asistanın okuması temizler.
  */
-export async function loadIcgoruler(o: { model?: Model | null; till?: readonly TillRow[] | null; priceAlerts?: PriceAlerts | null | Promise<PriceAlerts | null>; now?: Date; dil?: Dil } = {}): Promise<IcgoruSonucu | null> {
+export async function loadIcgoruler(o: { model?: Model | null; till?: readonly TillRow[] | null; priceAlerts?: PriceAlerts | null | Promise<PriceAlerts | null>; now?: Date; dil?: Dil; ad?: (ad: string) => string } = {}): Promise<IcgoruSonucu | null> {
   await requireAdmin("sube");
   const db = getDb();
+  const ad = o.ad ?? ((x: string) => x);
   const today = businessDate(o.now ?? new Date());
   const from = addDays(today, -LOOKBACK_DAYS);
   const scope = await currentBranchScope();
@@ -83,11 +85,11 @@ export async function loadIcgoruler(o: { model?: Model | null; till?: readonly T
   const closedBy = new Map(closed);
   const receipts = new Map(reports.map((r) => [`${r.branchId}|${r.date}`, r.receipts] as const));
 
-  const olgular = o.model !== undefined && o.model !== null ? await modelOlgulariOf(o.model, o.priceAlerts, branches, scope, today) : new Map<string, ModelOlgulari>();
+  const olgular = o.model !== undefined && o.model !== null ? await modelOlgulariOf(o.model, o.priceAlerts, branches, scope, today, ad) : new Map<string, ModelOlgulari>();
   const onek = branches.length > 1;
   const perSube = branches.map((b) => {
     const g: SubeGirdisi = {
-      sube: { id: b.id, name: b.name, openedOn: b.openedOn },
+      sube: { id: b.id, name: ad(b.name), openedOn: b.openedOn },
       today,
       rows: recent,
       switchDays,
@@ -114,13 +116,14 @@ async function modelOlgulariOf(
   branches: readonly { id: string; currency?: string }[],
   scope: string,
   today: string,
+  ad: (ad: string) => string,
 ): Promise<Map<string, ModelOlgulari>> {
   const out = new Map<string, ModelOlgulari>();
   const fiyatli = new Set(branches.filter(anaParaSubesi).map((b) => b.id));
   const one = async (id: string, m: Model, alerts: Promise<PriceAlerts | null> | PriceAlerts | null | undefined): Promise<void> => {
     try {
       const pa = (await alerts) ?? (await loadPriceAlerts(m).catch(() => null));
-      out.set(id, modelOlgulari(m, today, pa ? pa.impacts.map((i) => urunEtkisiOf(i, fiyatli.has(id))) : []));
+      out.set(id, modelOlgulari(m, today, pa ? pa.impacts.map((i) => urunEtkisiOf(i, fiyatli.has(id))).map((u) => ({ ...u, ad: ad(u.ad) })) : []));
     } catch (e) {
       console.error("[icgoruler] model olguları", id, e);
     }

@@ -7,6 +7,7 @@
 
 import type { Model, ProductCalc } from "../../calc/engine";
 import { referenceSalesMonth } from "../../calc/insights";
+import { BRANCH_NAME_MAX } from "../../branches";
 import { isUnpriced } from "../../count-item";
 import { money as moneyNb, monthLabel, num, pct as pctNb, tl as tlNb } from "../../format";
 import { productLabel } from "../../waste";
@@ -14,6 +15,9 @@ import { cleanName } from "../oauth";
 import { kurus } from "../../money";
 
 export { cleanName };
+
+/** Şube kütüğü, adları cleanName'den geçmiş: `kapsam`a, satıra, uyarıya ve ret cümlesine giren şube adı da dışarıdan gelen addır */
+export const temizSubeler = <B extends { name: string }>(rows: readonly B[]): B[] => rows.map((b) => ({ ...b, name: cleanName(b.name, BRANCH_NAME_MAX) }));
 
 /** Kullanıcıya olduğu gibi söylenecek girdi sorunu (ör. tarih aralığı çok uzun); araç isError ile döner */
 export class ToolInputError extends Error {}
