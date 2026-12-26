@@ -35,13 +35,13 @@ test("Tümü'nün toplamında olmayan şubeler: açık ve yabancı para birimli 
   assert.match(tr, /href="\/panel\/kasa\?sube=nairobi"/, "ad o şubeyi seçer");
   assert.equal(yazi(tr), "Toplamda yok: Nairobi (Kenya şilini)");
   assert.equal(yazi(ciz("en", [nairobi])), "Not in the total: Nairobi (Kenyan shilling)");
-  // Şubenin para biriminde kapalı rapordan şubenin açık ekranına gidilir: satırın çizildiği beş yerin hiçbiri kapalı ekrana götürmez
+  // Şubenin para biriminde kapalı rapordan şubenin açık ekranına gidilir: satırın çizildiği altı yerin hiçbiri kapalı ekrana götürmez
   const magaza = { ...nairobi, businessType: "perakende", country: "KE" };
   const hedef = (path: string, b: typeof nairobi) => /href="([^"]+)"/.exec(renderToStaticMarkup(createElement(ToplamdaYokSatiri, { path, subeler: [b] })))![1];
-  const hedefler = ["/panel", "/panel/kasa", "/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kayip"].map((p) => hedef(p, magaza));
-  assert.deepEqual(hedefler, ["/panel?sube=nairobi", "/panel/kasa?sube=nairobi", "/panel?sube=nairobi", "/panel?sube=nairobi", "/panel/raporlar/kayip?sube=nairobi"]);
+  const hedefler = ["/panel", "/panel/kasa", "/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kayip", "/panel/raporlar/kacak"].map((p) => hedef(p, magaza));
+  assert.deepEqual(hedefler, ["/panel?sube=nairobi", "/panel/kasa?sube=nairobi", "/panel?sube=nairobi", "/panel?sube=nairobi", "/panel/raporlar/kayip?sube=nairobi", "/panel/raporlar/kacak?sube=nairobi"]);
   for (const h of hedefler) assert.ok(ekranParadaAcik(h, "KES", magaza) && ekranTipteAcik(h, magaza), h);
-  for (const p of ["src/app/panel/page.tsx", "src/app/panel/kasa/page.tsx", ...["page", "iscilik/page", "kayip/page"].map((r) => `src/app/panel/raporlar/${r}.tsx`)]) assert.match(kaynak(p), /<ToplamdaYok path=/, p);
+  for (const p of ["src/app/panel/page.tsx", "src/app/panel/kasa/page.tsx", ...["page", "iscilik/page", "kayip/page", "kacak/page"].map((r) => `src/app/panel/raporlar/${r}.tsx`)]) assert.match(kaynak(p), /<ToplamdaYok path=/, p);
 });
 
 test("zilin altındaki kısayollar menünün kuralıyla: mağaza seçiliyken Ödemeler yok, kafede ve Tümü'de var", () => {

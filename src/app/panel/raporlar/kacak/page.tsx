@@ -6,6 +6,7 @@ import { DilKoku } from "@/components/dil/dil-koku";
 import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
+import { ToplamdaYok } from "@/components/panel/toplamda-yok";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton, Stat } from "@/components/ui/misc";
@@ -106,7 +107,7 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
   if (tip && isTuruOf(tip.businessType) === "perakende") return <MagazaKacak ay={sp.ay} tip={tip} />;
   const data = await loadLeakReport(monthParam(sp.ay));
   const picker = data.months.length ? <MonthPicker months={data.months} value={data.month} /> : null;
-  const header = <ReportHeader path={PATH} title={soz.kacakRaporu} description={soz.kacakAciklama} more={soz.kacakNasil} actions={picker} role="admin" dil={dil} />;
+  const header = <ReportHeader path={PATH} title={soz.kacakRaporu} description={soz.kacakAciklama} more={soz.kacakNasil} actions={picker} role="admin" toplam={<ToplamdaYok path={PATH} dil={dil} />} dil={dil} />;
   if (data.state !== "ok" || !data.report) {
     return (
       <>
