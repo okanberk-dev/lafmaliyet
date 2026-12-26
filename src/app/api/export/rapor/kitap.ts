@@ -44,12 +44,16 @@ const MUTED: Partial<ExcelJS.Font> = { color: { argb: "FF71717A" } };
 const EN_AZ = 10;
 const EN_COK = 48;
 
+/** Kesirli miktar (kg, L). Tam sayıda kullanılmaz: ondalık ayracı sonda kalır ("5,") */
+const KESIRLI_MIKTAR = "#,##0.###";
+const kesirli = (v: number) => !Number.isInteger(Math.round(v * 1000) / 1000);
+
 function bicimler(para: ParaBicimi): Record<HucreTuru, string | undefined> {
   const lira = para.birim === ANA_PARA_BIRIMI;
   const birim = lira ? "₺" : para.kod.replace(/"/g, "");
   return {
     metin: undefined,
-    miktar: "#,##0.###",
+    miktar: "#,##0",
     para: lira ? '#,##0.00 "₺";[Red]-#,##0.00 "₺"' : yabanciParaBicimi(para),
     birimFiyat: `#,##0.00## "${birim}"`,
     oran: "0.0%",
@@ -97,7 +101,7 @@ function tabloYaz(ws: ExcelJS.Worksheet, t: RaporTablosu, bicim: Record<HucreTur
       t.sutunlar.forEach((s, n) => {
         const c = r.getCell(n + 1);
         const f = bicim[s.tur === "metin" ? "metin" : (tur ?? s.tur)];
-        if (typeof c.value === "number" && f) c.numFmt = f;
+        if (typeof c.value === "number" && f) c.numFmt = f === bicim.miktar && kesirli(c.value) ? KESIRLI_MIKTAR : f;
         // Sayı sütunundaki söz ("ciro yok") sayıların hizasında
         else if (s.tur !== "metin") c.alignment = { horizontal: "right" };
         genislet(ws, c);

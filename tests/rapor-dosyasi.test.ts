@@ -74,6 +74,10 @@ test("sayı sayı kalır: para, birim fiyat, oran ve adet biçimiyle; satırın 
   assert.match(tl.satirlar[0][1].numFmt, /#,##0\.00 "₺";\[Red\]-/);
   assert.match(tl.satirlar[0][2].numFmt, /#,##0\.00## "₺"/);
   assert.equal(tl.satirlar[0][3].numFmt, "0.0%");
+  // Tam sayıda ondalık ayracı yok: "#,##0.###" onu "5," gösterirdi
+  assert.deepEqual([tl.satirlar[0][4].numFmt, tl.satirlar[2][4].numFmt], ["#,##0.###", "0.0%"]);
+  const [adet] = dosyaTablolari(await kur({ baslik: "Adet", ustSatirlar: [], sayfalar: [{ ad: "Adet", tablolar: [{ sutunlar: [{ ad: "Ad", tur: "metin" }, { ad: "Adet", tur: "miktar" }], satirlar: [5, 0, -12, 4.99999999, 4.2].map((v) => ({ hucreler: ["a", v] })) }] }] }));
+  assert.deepEqual(adet.satirlar.map((x) => x[1].numFmt), ["#,##0", "#,##0", "#,##0", "#,##0", "#,##0.###"]);
   assert.deepEqual(tl.satirlar[1].slice(1).map((c) => c.value), [null, null, null, null], "bilinmeyen sıfır değil");
   assert.equal(tl.satirlar[2][1].numFmt, "0.0%", "satırın türü");
   assert.deepEqual([tl.satirlar[3][0].value, tl.satirlar[3][1].value], ["TOPLAM", 5]);
