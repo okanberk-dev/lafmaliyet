@@ -378,6 +378,36 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     assert.equal((await sor("karaoke_ozeti", { ay: "2026-12" }, "tuzla")).hata, true);
   });
 
+  // ---------------------------------------------------------------- hammadde_fiyat_gecmisi
+
+  test("hammadde_fiyat_gecmisi: Hammaddeler'in geçmiş satırları ve rozetleri; 31 gün, belirsiz ad, kapalı şube", async () => {
+    const { fiyatGecmisi } = await import("../src/lib/supplier-prices");
+    const { ingredientChanges } = await import("../src/lib/calc/price-impact");
+    const [ham] = await o.db.insert(s.ingredients).values({ name: "Deneme Yulaf Sütü", category: "Süt", unit: "ml", packagePrice: 90, packageSize: 1000 } as never).returning();
+    await o.db.insert(s.ingredientPrices).values(
+      [["2026-08-02T08:00:00Z", 60], ["2026-10-25T20:59:00Z", 72], ["2026-10-25T21:00:00Z", 75], ["2026-11-20T10:00:00Z", 90]].map(([at, packagePrice]) => ({ ingredientId: ham.id, packagePrice: packagePrice as number, packageSize: 1000, changedAt: new Date(at as string), changedBy: KISI, note: `${GIZLI} fatura no` })),
+    );
+    // Ekranın okuması: hammaddenin bütün kayıtları, eskiden yeniye
+    const kayitlar = await o.db.select().from(s.ingredientPrices).where(eq(s.ingredientPrices.ingredientId, ham.id)).orderBy(s.ingredientPrices.changedAt, s.ingredientPrices.id);
+    const ekran = fiyatGecmisi(kayitlar.map((k) => ({ price: k.packagePrice, size: k.packageSize })));
+    const { json } = await sor("hammadde_fiyat_gecmisi", { hammadde: "deneme yulaf" }, ALL_BRANCHES);
+    // 25 Ekim 21:00 UTC Türkiye'de 26 Ekim 00:00: son 31 günün ilk günü
+    assert.deepEqual(json.aralik, { baslangic: "2026-10-26", bitis: BUGUN });
+    assert.deepEqual(json.kayitlar.map((k: Json) => [k.gun, k.birimFiyat, k.degisimYuzde]), [["2026-11-20", 90, 20], ["2026-10-26", 75, 4.2]]);
+    assert.deepEqual(json.kayitlar.map((k: Json) => k.degisimYuzde), ekran.slice(2).reverse().map((x) => Math.round(x.degisim! * 1000) / 10));
+    assert.deepEqual([json.araliktanOnceki.birimFiyat, json.gecmis.kayitSayisi, json.gecmis.ilk.birimFiyat], [72, kayitlar.length, 60]);
+    const eski = await sor("hammadde_fiyat_gecmisi", { hammadde: "Deneme Yulaf Sütü", baslangic: "2026-08-01" }, "tuzla");
+    assert.deepEqual([eski.json.aralik.bitis, eski.json.kayitlar.length], ["2026-08-31", 1]);
+    for (const girdi of [{ hammadde: "süt", baslangic: "2026-10-01", bitis: "2026-11-01" }, { hammadde: "süt", bitis: "2026-11-26" }, { baslangic: "2026-11-01" }, { hammadde: GIZLI }]) assert.equal((await sor("hammadde_fiyat_gecmisi", girdi, "tuzla")).hata, true, JSON.stringify(girdi));
+
+    const liste = await sor("hammadde_fiyat_gecmisi", { limit: 60 }, ALL_BRANCHES);
+    const [hammaddeler, gecmis] = await Promise.all([o.db.select().from(s.ingredients), o.db.select().from(s.ingredientPrices)]);
+    const rozetler = ingredientChanges(hammaddeler as never, gecmis.map((h) => ({ ...h, changedAt: h.changedAt.toISOString() })), new Date(Date.now() - 30 * 86_400_000).toISOString());
+    assert.deepEqual(new Map(liste.json.degisenler.map((d: Json) => [d.hammadde, d.degisimYuzde])), new Map(rozetler.slice(0, 60).map((c) => [c.name, Math.round(c.pct * 1000) / 10])));
+    assert.ok(liste.json.degisenler.some((d: Json) => d.hammadde === "Deneme Yulaf Sütü"));
+    for (const kapali of ["nairobi", "mombasa"]) assert.deepEqual(Object.keys((await sor("hammadde_fiyat_gecmisi", {}, kapali)).json).sort(), ["kapali", "kapsam"], kapali);
+  });
+
   // ---------------------------------------------------------------- Hepsi
 
   const SORULAR: [string, unknown][] = [
@@ -388,6 +418,8 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     ["zayi_ikram", { ay: "2026-11" }],
     ["zayi_ikram", { gun: "2026-11-24" }],
     ["karaoke_ozeti", { ay: "2026-11" }],
+    ["hammadde_fiyat_gecmisi", {}],
+    ["hammadde_fiyat_gecmisi", { hammadde: "süt" }],
   ];
 
   test("tek şubenin yanıtında öbür şube yok; personel ve şubelerle sınırlı yönetici okuyamaz", async () => {

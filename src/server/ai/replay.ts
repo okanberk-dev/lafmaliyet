@@ -296,6 +296,7 @@ const ASSISTANT_ROUTES: [RegExp, string, (today: string, question: string) => Re
   [/hakediş|hakedis|komisyon|commission|payout/i, "komisyon_kanallari", () => ({})],
   [/içgörü|öne çıkan|insights/i, "bugunun_icgoruleri", () => ({})],
   [/gün gün ciro|geçen haftaya göre|daily revenue/i, "gunluk_ciro_kiyas", () => ({})],
+  [/fiyat geçmişi|fiyatı değişti|price history/i, "hammadde_fiyat_gecmisi", (_today, q) => (/süt|milk/i.test(q) ? { hammadde: "süt" } : {})],
   [/karaoke/i, "karaoke_ozeti", () => ({})],
   [/zayi|ikram|\bwaste|\bcomps?\b/i, "zayi_ikram", (today, q) => (/bugün|today/i.test(q) ? { gun: today } : {})],
   [/gün sonu|gun sonu|kasa tuttu/i, "gun_sonu", () => ({})],

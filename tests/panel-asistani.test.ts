@@ -35,7 +35,7 @@ import {
   type ChatMessage,
 } from "../src/lib/assistant/protocol";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
-import { araInput, ayOzetiInput, karaokeOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "../src/lib/mcp/schemas";
+import { araInput, ayOzetiInput, hammaddeFiyatGecmisiInput, karaokeOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "../src/lib/mcp/schemas";
 import { fitsStructuredOutputs, schemaComplexity } from "../src/lib/photo-read/claude-schema";
 import { handleAssistantGet, handleAssistantPost, type AssistantDeps, type AssistantStatus } from "../src/server/ai/assistant/handler";
 import {
@@ -88,6 +88,7 @@ const MCP_SCHEMAS: Record<string, z.ZodType> = {
   ara: araInput,
   zayi_ikram: zayiIkramInput,
   karaoke_ozeti: karaokeOzetiInput,
+  hammadde_fiyat_gecmisi: hammaddeFiyatGecmisiInput,
 };
 const MCP_NAMES = [...read("src/server/mcp/tools.ts").matchAll(/^\s{4}name: "([a-z_]+)",$/gm)].map((m) => m[1]);
 const fakeMcp = MCP_NAMES.map((name) => ({
@@ -193,8 +194,8 @@ test("istek: Sonnet 5.5, efor medium, yedek model 'default', önbellek sırası;
   assert.deepEqual(final.tool_choice, { type: "none" });
 });
 
-test("istek: araçlar = bağlantının dokuz aracı (aynı sıra, aynı şema) + panel_rehberi + parasut_bekleyenler; sınıra sığanlar strict", () => {
-  assert.deepEqual(MCP_NAMES, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti"]);
+test("istek: araçlar = bağlantının on aracı (aynı sıra, aynı şema) + panel_rehberi + parasut_bekleyenler; sınıra sığanlar strict", () => {
+  assert.deepEqual(MCP_NAMES, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti", "hammadde_fiyat_gecmisi"]);
   // Sahte listedeki şemalar kaynaktakilerle aynı (araç adı → inputSchema)
   const mcpSource = read("src/server/mcp/tools.ts");
   for (const [name, schemaName] of [
@@ -207,6 +208,7 @@ test("istek: araçlar = bağlantının dokuz aracı (aynı sıra, aynı şema) +
     ["ara", "araInput"],
     ["zayi_ikram", "zayiIkramInput"],
     ["karaoke_ozeti", "karaokeOzetiInput"],
+    ["hammadde_fiyat_gecmisi", "hammaddeFiyatGecmisiInput"],
   ]) {
     assert.match(mcpSource, new RegExp(`name: "${name}",[\\s\\S]*?inputSchema: ${schemaName},`), name);
   }

@@ -652,6 +652,9 @@ export function callSummary(tool: string, args: Record<string, unknown> | null |
     case "karaoke_ozeti":
       parts.push(monthOr(a.ay) ?? m.buAy);
       break;
+    case "hammadde_fiyat_gecmisi":
+      parts.push(str(a.hammadde) ?? m.son30);
+      break;
   }
   const rest = parts.filter((p): p is string => Boolean(p));
   if (!rest.length) return label;

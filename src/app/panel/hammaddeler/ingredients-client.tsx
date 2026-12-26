@@ -52,7 +52,7 @@ import { unitChangeNotes, unitConfirmText, unitFamilyChanged } from "@/lib/ingre
 import { activeUses, productListText, usageText } from "@/lib/ingredient-usage";
 import { dateTR, dayTR, num, pct, tl, tlUnit } from "@/lib/format";
 import { isListed, listName, type NamedList } from "@/lib/named-list";
-import { bulkPrice } from "@/lib/supplier-prices";
+import { bulkPrice, fiyatGecmisi } from "@/lib/supplier-prices";
 import { cn } from "@/lib/utils";
 import { downloadCsv } from "@/lib/csv";
 import { deleteIngredient, saveIngredient, setIngredientActive, setIngredientEstimate, updateIngredientPrice } from "@/server/actions/ingredients";
@@ -1581,13 +1581,8 @@ function IngredientDialog({
                   data={row.history.map((h) => ({ label: dateTR(dayTR(h.at)), value: h.size ? (h.price / h.size) * bulk.scale : 0 }))}
                 />
                 <ul className="mt-3 max-h-48 divide-y divide-line overflow-y-auto rounded-xl bg-surface px-3 text-xs text-ink-soft scroll-thin">
-                  {row.history
-                    .map((h, i, all) => {
-                      const prev = all[i - 1];
-                      const unitNow = h.size ? h.price / h.size : 0;
-                      const unitPrev = prev?.size ? prev.price / prev.size : 0;
-                      return { h, change: unitPrev ? unitNow / unitPrev - 1 : null, key: `${h.at}-${i}` };
-                    })
+                  {fiyatGecmisi(row.history)
+                    .map(({ h, degisim }, i) => ({ h, change: degisim, key: `${h.at}-${i}` }))
                     .reverse()
                     .map(({ h, change, key }) => (
                       <li key={key} className="py-1.5">

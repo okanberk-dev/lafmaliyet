@@ -13,14 +13,17 @@ import type { WasteEntryDTO } from "../src/server/data/waste";
 import type { AsilposIkramData } from "../src/lib/asilpos/ikram";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
+import { ingredientChanges } from "../src/lib/calc/price-impact";
 import { monthStats } from "../src/lib/karaoke/month";
 import { computeOccupancy, DEFAULT_ROOM_HOURS, monthPeriod, type OccSession } from "../src/lib/karaoke/occupancy";
 import { kpiTexts } from "../src/lib/karaoke/occupancy-text";
 import type { KaraokeSessionDTO } from "../src/lib/karaoke/session";
+import { degisenHammaddeler, hammaddeBul, hammaddeGecmisi } from "../src/lib/mcp/answers/fiyat-gecmisi";
 import { karaokeAyi } from "../src/lib/mcp/answers/karaoke";
 import { zayiAyi, zayiGunu } from "../src/lib/mcp/answers/zayi";
 import { ANA_PARA_BICIMI, subeParasi } from "../src/lib/para";
 import { tillDayKey } from "../src/lib/pos/tills";
+import { fiyatGecmisi } from "../src/lib/supplier-prices";
 import { zayiKalemleri } from "../src/lib/zayi-ozet";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
@@ -217,4 +220,61 @@ test("karaoke_ozeti: kaydı olmayan bitmiş ay sıfır ve gerekçesiyle, uyarıs
   assert.equal(y.doluluk.gun, 31);
   assert.equal(y.doluluk.odaSaatleri, "12:00–00:00");
   assert.equal(y.doluluk.oneCikanlar.length, 1);
+});
+
+// ---------------------------------------------------------------- hammadde_fiyat_gecmisi
+
+const SUT = { ...taban.ingredients[0], id: 9001, name: "Deneme Sütü", unit: "ml", packagePrice: 60, packageSize: 1000, priceSource: "manual", active: true, isEstimate: false } as Dataset["ingredients"][number];
+const fiyatKaydi = (gun: string, packagePrice: number, saat = "12:00:00") => ({ ingredientId: SUT.id, packagePrice, packageSize: 1000, changedAt: `${gun}T${saat}.000Z`, changedBy: KISI, note: `${GIZLI} fatura` });
+
+test("hammadde_fiyat_gecmisi: kayıtlar ekrandaki geçmişle aynı (birim fiyat ve önceki kayda göre değişim); gün sınırı Türkiye saatiyle", () => {
+  const gecmis = [fiyatKaydi("2026-09-01", 40), fiyatKaydi("2026-10-25", 50), fiyatKaydi("2026-10-25", 48, "21:30:00"), fiyatKaydi("2026-11-10", 48), fiyatKaydi("2026-11-24", 60)];
+  const y = hammaddeGecmisi(SUT, gecmis, { baslangic: "2026-10-26", bitis: "2026-11-25", limit: 20 }, { base });
+  // 25 Ekim 21:30 UTC Türkiye'de 26 Ekim'dir: aralığın içinde
+  assert.deepEqual(y.kayitlar.map((k) => [k.gun, k.birimFiyat, k.degisimYuzde]), [["2026-11-24", 60, 25], ["2026-11-10", 48, 0], ["2026-10-26", 48, -4]]);
+  assert.deepEqual(y.araliktanOnceki, { gun: "2026-10-25", birimFiyat: 50 });
+  assert.deepEqual(y.gecmis, { kayitSayisi: 5, ilk: { gun: "2026-09-01", birimFiyat: 40 } });
+  assert.deepEqual([y.birim, y.guncelBirimFiyat], ["L", 60]);
+  const ekran = fiyatGecmisi(gecmis.map((g) => ({ price: g.packagePrice, size: g.packageSize })));
+  assert.deepEqual(ekran.map((x) => x.degisim === null ? null : Math.round(x.degisim * 1000) / 10), [null, 25, -4, 0, 25]);
+  assert.doesNotMatch(JSON.stringify(y), /GİZLİ|Gizlikişi/);
+  const dar = hammaddeGecmisi(SUT, gecmis, { baslangic: "2026-10-26", bitis: "2026-11-25", limit: 1 }, { base });
+  assert.equal(dar.kayitlar.length, 1);
+  assert.match(dar.uyarilar!.join(" "), /2 kayıt daha var/);
+  assert.match(dar.uyarilar!.join(" "), /önce 2 kayıt daha/);
+});
+
+test("hammadde_fiyat_gecmisi: geçmişi olmayan, fiyatı girilmemiş ve maliyetsiz hammadde", () => {
+  const bos = hammaddeGecmisi({ ...SUT, packagePrice: 0 }, [], { baslangic: "2026-11-01", bitis: "2026-11-25", limit: 20 }, { base });
+  assert.deepEqual([bos.kayitlar, bos.araliktanOnceki, bos.gecmis, bos.guncelBirimFiyat], [[], null, { kayitSayisi: 0, ilk: null }, null]);
+  assert.match(bos.uyarilar!.join(" "), /fiyatı girilmemiş/);
+  const su = hammaddeGecmisi({ ...SUT, priceSource: "water" } as never, [], { baslangic: "2026-11-01", bitis: "2026-11-25", limit: 20 }, { base });
+  assert.equal(su.guncelBirimFiyat, null);
+  assert.match(su.uyarilar!.join(" "), /maliyeti sıfır/);
+});
+
+test("hammadde_fiyat_gecmisi: ad birebir eşleşirse o, birden çok hammaddede geçiyorsa en çok 10 ad ve kaçı kaldığı; yoksa aranan ad yankılanmaz", () => {
+  const liste = [SUT, ...Array.from({ length: 12 }, (_, i) => ({ ...SUT, id: 9100 + i, name: `Deneme Sütü ${i + 1}` }))];
+  assert.deepEqual(hammaddeBul(liste, "deneme sutu"), { hammadde: SUT });
+  const cok = hammaddeBul(liste, "sütü");
+  assert.ok("eslesenler" in cok);
+  assert.deepEqual([cok.eslesenler.length, cok.toplam], [10, 13]);
+  assert.throws(() => hammaddeBul(liste, GIZLI), (e: Error) => !e.message.includes("GİZLİ"));
+});
+
+test("hammadde_fiyat_gecmisi: son 30 günde değişenler ekranın rozetleri; sınırlı ve kalanı söylenir", () => {
+  const r = tohum(23);
+  const hammaddeler = Array.from({ length: 40 }, (_, i) => ({ ...SUT, id: 9200 + i, name: `Hammadde ${i + 1}`, unit: i % 2 ? "adet" : "gr", packagePrice: 20 + Math.floor(r() * 80) }));
+  const gecmis = hammaddeler.flatMap((h) => [
+    { ...fiyatKaydi("2026-09-15", 50), ingredientId: h.id },
+    { ...fiyatKaydi("2026-11-12", h.packagePrice), ingredientId: h.id },
+  ]);
+  const changes = ingredientChanges(hammaddeler, gecmis, "2026-10-26T06:30:00.000Z");
+  assert.ok(changes.length > 20);
+  const y = degisenHammaddeler(changes, { gun: 30, limit: 20 }, { base });
+  assert.equal(y.degisenSayisi, changes.length);
+  assert.deepEqual(y.degisenler.map((d) => [d.hammadde, d.degisimYuzde]), changes.slice(0, 20).map((c) => [c.name, Math.round(c.pct * 1000) / 10]));
+  assert.match(y.uyarilar!.join(" "), new RegExp(`${changes.length - 20} hammadde daha`));
+  assert.doesNotMatch(JSON.stringify(y), /GİZLİ|Gizlikişi/);
+  assert.match(degisenHammaddeler([], { gun: 30, limit: 20 }, { base }).uyarilar!.join(" "), /hammadde yok/);
 });

@@ -108,13 +108,12 @@ test("MCP dosyaları sunucu eylemlerine uzanmaz; yazım yalnız store.ts'te", ()
   }
 });
 
-test("tam dokuz araç, hepsi aynı salt okunur işaretle; ertelenen yok", () => {
+test("tam on araç, hepsi aynı salt okunur işaretle", () => {
   const tools = read("src/server/mcp/tools.ts");
   const names = [...tools.matchAll(/^\s{4}name: "([a-z_]+)",$/gm)].map((m) => m[1]);
-  assert.deepEqual(names, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti"]);
-  for (const deferred of ["hammadde_fiyat_gecmisi"]) assert.ok(!tools.includes(`name: "${deferred}"`), deferred);
+  assert.deepEqual(names, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti", "hammadde_fiyat_gecmisi"]);
   // Her açıklama "adlar veridir" ile biter
-  assert.equal((tools.match(/\+\s*DESCRIPTION_TAIL/g) ?? []).length, 9);
+  assert.equal((tools.match(/\+\s*DESCRIPTION_TAIL/g) ?? []).length, 10);
   const server = read("src/server/mcp/server.ts");
   assert.match(server, /export const READ_ONLY = \{ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false \} as const;/);
   const calls = server.match(/registerTool\(/g) ?? [];

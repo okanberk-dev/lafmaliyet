@@ -13,6 +13,7 @@ import { PRICE_ALERT_DAYS } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
 import { cashReportSummary, type CashTillLike } from "@/lib/mcp/answers/cash";
 import { checkRange, ToolInputError } from "@/lib/mcp/answers/common";
+import { degisenHammaddeler, eslesenHammaddeler, hammaddeBul, hammaddeGecmisi } from "@/lib/mcp/answers/fiyat-gecmisi";
 import { karaokeAyi } from "@/lib/mcp/answers/karaoke";
 import { monthSummary, yearSummary } from "@/lib/mcp/answers/month";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
@@ -22,7 +23,7 @@ import { productProfitability } from "@/lib/mcp/answers/products";
 import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
 import { zayiAyi, zayiGunu, type ZayiKasasi } from "@/lib/mcp/answers/zayi";
-import { araInput, ayOzetiInput, karaokeOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "@/lib/mcp/schemas";
+import { araInput, ayOzetiInput, hammaddeFiyatGecmisiInput, karaokeOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "@/lib/mcp/schemas";
 import type { ParaBicimi } from "@/lib/format";
 import { sesAyOzeti, sesYabanciAyOzeti, sesYabanciYilOzeti, sesYilOzeti } from "@/lib/kisisel-ucret";
 import { kapsamParasi } from "@/lib/para";
@@ -50,7 +51,7 @@ import { loadUpcoming } from "@/server/notify/digest";
  * Claude bağlantısının araçları (docs/CLAUDE-BAGLANTISI.md): her biri panelin okuyucusundan veriyi alır, saf yanıt
  * kurucusuna (src/lib/mcp/answers/*) verir. Yalnız okur: buradaki her @/server içe aktarımı
  * tests/claude-guvenlik.test.ts'teki izin listesinde; yazan (ensure*, eşitleme, hava durumu, kayıt) hiçbir şey
- * çağrılmaz. Ertelenen (CRITIQUE2 §6): hammadde_fiyat_gecmisi.
+ * çağrılmaz.
  */
 
 export interface ToolContext {
@@ -127,6 +128,9 @@ async function scoped(
   if (kapali) return kapaliYanit(label, kapali);
   return { kapsam: label, ...(await withBranchScope(scope, () => fn(scope, label, { para: kapsamParasi(scope, branches), branches }))) };
 }
+
+/** hammadde_fiyat_gecmisi: bir soruda en çok bu kadar gün */
+const FIYAT_ARALIGI = 31;
 
 /**
  * Ekranı şubenin tipinde kapalı araç (mağazada Zayi & ikram, Karaoke): ekranın kapalı kartının cümlesi; açıksa null.
@@ -367,6 +371,33 @@ export const TOOLS = [
         const period = monthPeriod(ay, bugun);
         const [stats, sessions, { hours }] = await Promise.all([loadMonthStats(ay), loadOccupancySessions(new Date(dayStart(period.from)), new Date(dayStart(period.to))), readKaraokeHours()]);
         return { ...karaokeAyi({ ay, stats }, { ...computeOccupancy(sessions, period, { hours }), period, hours }, ctx) };
+      });
+    },
+  }),
+  tool({
+    name: "hammadde_fiyat_gecmisi",
+    title: "Hammadde fiyat geçmişi",
+    description:
+      "Hammaddeler ekranının fiyat geçmişi. `hammadde` verilirse o hammaddenin en çok 31 günlük fiyat kayıtları (birim ve paket fiyatı, önceki kayda göre değişim), bugünkü fiyatı, aralıktan önceki son fiyatı ve ilk kaydı; verilmezse son 30 günde fiyatı en az %5 artan ve düşen hammaddeler. Daha eski kayıtlar için aralığı geriye alarak yeniden sor. Örnek: 'Süt en son ne zaman zamlandı?', 'Bu ay hangi hammaddelerin fiyatı değişti?'. Zamların kâra etkisi için zam_etkisi." +
+      DESCRIPTION_TAIL,
+    inputSchema: hammaddeFiyatGecmisiInput,
+    run: async (args, ctx) => {
+      const bugun = todayTR(ctx.now);
+      const verilen = args.baslangic ?? args.bitis;
+      if (!args.hammadde && verilen) throw new ToolInputError("Tarih aralığı yalnız bir hammadde adıyla verilebilir");
+      const bitis = args.bitis ?? (args.baslangic && addDays(args.baslangic, FIYAT_ARALIGI - 1) < bugun ? addDays(args.baslangic, FIYAT_ARALIGI - 1) : bugun);
+      const baslangic = args.baslangic ?? addDays(bitis, 1 - FIYAT_ARALIGI);
+      checkRange(baslangic, bitis, { maxDays: FIYAT_ARALIGI, today: bugun });
+      // Reçetenin fiyatı bütün şubelerde aynı: araç şube sormaz, seçili kapsamın para birimi ve tipi kapısı işler
+      return scoped(undefined, "arac:hammadde_fiyat_gecmisi", async (scope, _label, { branches }) => {
+        const kapali = tipKapisi("/panel/hammaddeler", scope, branches);
+        if (kapali) return kapali;
+        const model = await loadModel();
+        if (!args.hammadde) return { ...degisenHammaddeler((await loadPriceAlerts(model)).changes, { gun: PRICE_ALERT_DAYS, limit: args.limit }, ctx) };
+        const bulunan = hammaddeBul(model.ds.ingredients, args.hammadde);
+        if ("eslesenler" in bulunan) return eslesenHammaddeler(bulunan);
+        const { hammadde } = bulunan;
+        return { ...hammaddeGecmisi(hammadde, (model.ds.ingredientPrices ?? []).filter((r) => r.ingredientId === hammadde.id), { baslangic, bitis, limit: args.limit }, ctx) };
       });
     },
   }),

@@ -511,7 +511,7 @@ test("onay metinleri: sunucu her zaman yazılı; localhost uyarısı yalnız loc
 });
 
 test("Son sorular: araçların adları ve girdiden kurulan özet (yanıt saklanmaz)", () => {
-  assert.deepEqual(Object.keys(TOOL_LABELS), ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti"]);
+  assert.deepEqual(Object.keys(TOOL_LABELS), ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram", "karaoke_ozeti", "hammadde_fiyat_gecmisi"]);
   assert.equal(callSummary("ay_ozeti", { ay: "2026-10" }), "Ay özeti · Ekim 2026");
   assert.equal(callSummary("ay_ozeti", { yil: 2026 }), "Ay özeti · 2026 yılı");
   assert.equal(callSummary("ay_ozeti", {}), "Ay özeti · bu ay");
@@ -530,6 +530,8 @@ test("Son sorular: araçların adları ve girdiden kurulan özet (yanıt saklanm
   assert.equal(callSummary("zayi_ikram", {}), "Zayi ve ikram · bu ay");
   assert.equal(callSummary("karaoke_ozeti", { ay: "2026-10" }), "Karaoke · Ekim 2026");
   assert.equal(callSummary("karaoke_ozeti", {}), "Karaoke · bu ay");
+  assert.equal(callSummary("hammadde_fiyat_gecmisi", { hammadde: "süt", limit: 20 }), "Hammadde fiyat geçmişi · süt");
+  assert.equal(callSummary("hammadde_fiyat_gecmisi", {}), "Hammadde fiyat geçmişi · son 30 gün");
   assert.equal(callSummary("bilinmeyen", null), "bilinmeyen");
   // Girdi metni değil, biçimi tutmayan tarih ve ay yazılmaz
   assert.equal(callSummary("ay_ozeti", { ay: "<script>" }), "Ay özeti · bu ay");
