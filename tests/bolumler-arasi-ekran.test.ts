@@ -46,6 +46,9 @@ let dagilim = true;
 /** Okutma ve Ürün bul'a sorulan kodlar */
 let okuyucu: (x: { kod: string }) => void = () => {};
 let sorulan: string[] = [];
+/** Eşanlamlılar için sunucuya sorulan metinler ve bulunan ürünler */
+const aranan: string[] = [];
+const esanlamli: number[] = [];
 const cihaz = new Map<string, string>();
 
 const urunOf = (id: number): UrununBolumleri => ({
@@ -86,6 +89,9 @@ before(async () => {
   sahte(src("server/actions/magaza-depo-bolumu.ts"), {
     magazaBolumdekiler: async (_s: string, _d: number, yer: number | null, urunId?: number) => listeYok ? Promise.reject(new TypeError("Failed to fetch")) : ({ ok: true, data: { ...listeOf(yer), ...(urunId === undefined ? {} : { urun: urunOf(urunId) }) } }),
     magazaBolumTasi: tasi,
+    magazaTasimadaAra: async (_s: string, arama: string) => (aranan.push(arama), { ok: true, data: esanlamli }),
+    magazaBolumTasimalari: async () => ({ ok: true, data: { tasimalar: [], sonraki: null } }),
+    magazaBolumTasimasininUrunleri: async () => ({ ok: true, data: { urunler: [], gizli: 0 } }),
   });
   sahte(src("server/actions/magaza-urun.ts"), { magazaUrunBul: async (_s: string, kod: string) => (sorulan.push(kod), { ok: true, kart: null }) });
   sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null });
@@ -142,6 +148,9 @@ const cagir = async (e: Oge | undefined, olay: string, ...arg: unknown[]) => {
 };
 const bas = (s: Sahne<Props>, ad: string, deger?: unknown) => cagir(isaretli(s, ad).find((e) => deger === undefined || e.props[ad] === deger), "onClick");
 const yerSec = (s: Sahne<Props>, id: "nereden" | "nereye", yer: number | null | undefined) => cagir(s.tek((e) => e.props.id === id && "onSec" in e.props), "onSec", yer);
+const suzgec = (s: Sahne<Props>, ad: string) => s.tek((e) => ad in e.props && "onSec" in e.props);
+/** Süzgeçte seçim ("" hepsi) */
+const sec = (s: Sahne<Props>, ad: string, deger: string) => cagir(suzgec(s, ad), "onSec", deger);
 /** Listedeki ürünler ve seçili adetleri */
 const secili = (s: Sahne<Props>) => Object.fromEntries(s.bul((e) => "onAdet" in e.props).map((e) => [(e.props.x as { id: number }).id, e.props.secili]));
 
@@ -149,13 +158,14 @@ test("biten kategorinin süzgeci kalkar: kutu Bütün kategoriler yazarken kalan
   stok = { 1: { 0: 5 }, 2: { 0: 3 }, 3: { 0: 4 } };
   kategori = { 1: "Kitchen", 2: "Bath", 3: "Bath" };
   const s = await ac({ kaynak: null, hedef: 1 });
-  await cagir(isaretli(s, "data-tasima-kategori")[0], "onChange", { target: { value: "Kitchen" } });
+  await bas(s, "data-suz");
+  await sec(s, "data-tasima-kategori", "Kitchen");
   assert.deepEqual(secili(s), { 1: 0 });
   await bas(s, "data-hepsini-sec");
   await bas(s, "data-tasi");
   assert.deepEqual([metin(s, "data-tasima-bilgisi"), metin(s, "data-tasima-ozeti")], ["5 moved", "No section → Shelf A1: 1 product, 5 pieces"]);
   assert.deepEqual(secili(s), { 2: 0, 3: 0 });
-  assert.equal(isaretli(s, "data-tasima-kategori")[0].props.value, "");
+  assert.equal(suzgec(s, "data-tasima-kategori").props.deger, "");
 
   await bas(s, "data-tasimayi-geri-al");
   assert.deepEqual(stok[1], { 0: 5, 1: 0 });

@@ -507,6 +507,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "scripts/barkod-kamera-e2e.ts",
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
+    "scripts/magaza-bolum-ayirma-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının belgelerini yazar ve sayfalarını açar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",

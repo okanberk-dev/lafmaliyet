@@ -382,6 +382,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/panel/magaza/depolar/[id]/page.tsx",
     "src/app/panel/magaza/bolumler-arasi/page.tsx",
     "src/components/magaza/bolumler-arasi.tsx",
+    "src/components/magaza/bolum-gecmisi.tsx",
+    "src/components/magaza/cok-yerli-urun.tsx",
     // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri
     // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında magaza_stok_
     // ve perakende_ tablolarına sorgu yok: tests/stok-kasa-sabit-db.test.ts sorgu günlüğüyle); "Kasayı serbest bırak" belgenin kasa sahipliğini bırakır (yalnız mağaza)
@@ -499,6 +501,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "scripts/barkod-kamera-e2e.ts",
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
+    "scripts/magaza-bolum-ayirma-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının ürünlerini yazar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",

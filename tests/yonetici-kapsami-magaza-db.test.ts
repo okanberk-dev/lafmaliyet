@@ -466,6 +466,10 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["bölüm arşivle", await bolum.magazaDepoBolumuArsivle(MOMBASA, oteki.data.id, otekiRaf.data.id)],
         ["bölüm geri al", await bolum.magazaDepoBolumuGeriAl(MOMBASA, oteki.data.id, otekiRaf.data.id)],
         ["bölümdekiler", await bolum.magazaBolumdekiler(MOMBASA, oteki.data.id, otekiRaf.data.id)],
+        ["birden çok bölüm", await bolum.magazaDepoBolumleriniEkle(MOMBASA, oteki.data.id, { adlar: ["x", "y"] })],
+        ["taşımada ara", await bolum.magazaTasimadaAra(MOMBASA, "towel")],
+        ["geçmiş taşımalar", await bolum.magazaBolumTasimalari(MOMBASA, oteki.data.id)],
+        ["geçmiş taşımanın ürünleri", await bolum.magazaBolumTasimasininUrunleri(MOMBASA, 1)],
       ] as const)
         assert.deepEqual(r, { ok: false, error: veri.STOK_BASKA_SUBE }, `${k}: ${ad}`);
       assert.deepEqual(await bolum.magazaBolumTasi(MOMBASA, TASI(oteki.data.id, otekiRaf.data.id, urunler.mombasa)), { ok: false, error: veri.STOK_BASKA_SUBE, kesin: true }, `${k}: bölümler arası taşıma`);
@@ -482,6 +486,8 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     assert.deepEqual(await depo.magazaDepoArsivle(NAIROBI, oteki.data.id), { ok: false, error: DEPO_YOK });
     assert.equal(JSON.stringify([await mombasaSatirlari(), await db.select().from(s.magazaDepolari).where(eq(s.magazaDepolari.branchId, MOMBASA))]), once, "öteki mağazada hiçbir satır değişmedi");
     assert.equal((await bolum.magazaDepoBolumleriListele(NAIROBI, oteki.data.id)).ok, false, "öteki mağazanın deposu yok sayılır");
+    assert.equal((await bolum.magazaDepoBolumleriniEkle(NAIROBI, oteki.data.id, { adlar: ["x"] })).ok, false, "öteki mağazanın deposuna bölüm açılmaz");
+    assert.equal((await bolum.magazaBolumTasimalari(NAIROBI, oteki.data.id)).ok, false, "öteki mağazanın geçmişi yok sayılır");
     assert.deepEqual(await bolum.magazaBolumTasi(NAIROBI, TASI(oteki.data.id, otekiRaf.data.id, urunler.mombasa)), { ok: false, error: DEPO_YOK, kesin: true }, "öteki mağazanın deposuna taşınmaz");
     assert.equal(JSON.stringify(await otekiBolumler()), bolumOnce, "öteki mağazanın bölümleri değişmedi");
   });

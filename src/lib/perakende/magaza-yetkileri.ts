@@ -133,7 +133,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   { id: "stok-cikisi", tur: "ekran", ad: "Stok çıkışı: liste, aç, belge", yol: MAGAZA_STOK_CIKISI_YOLU, yetenek: ["stok.say"], not: { personel: "tamamlayamaz" } },
   // İç depolar (yalnız İç depolar özelliği açıkken menüde ve sayfada): transfer herkesin, Depolar yetkilinin
   { id: "depo-transferi", tur: "ekran", ad: "Depo transferi: liste, aç, belge", yol: MAGAZA_DEPO_TRANSFERI_YOLU, yetenek: ["stok.say"] },
-  { id: "bolumler-arasi", tur: "ekran", ad: "Bölümler arası taşıma: bölümdeki ürünler ve adetleri", yol: MAGAZA_BOLUMLER_ARASI_YOLU, yetenek: ["stok.say"], eylemler: ["magazaBolumdekiler"], not: { personel: "açık sayımın kapsamındaki üründe gizli" } },
+  { id: "bolumler-arasi", tur: "ekran", ad: "Bölümler arası taşıma: bölümdeki ürünler ve adetleri, geçmiş taşımalar", yol: MAGAZA_BOLUMLER_ARASI_YOLU, yetenek: ["stok.say"], eylemler: ["magazaBolumdekiler", "magazaTasimadaAra", "magazaBolumTasimalari", "magazaBolumTasimasininUrunleri"], not: { personel: "açık sayımın kapsamındaki üründe gizli" } },
   {
     id: "urunler",
     tur: "ekran",
@@ -237,7 +237,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   { id: "depo-yonet", tur: "eylem", ad: "Depo ekle, düzenle, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoKaydet", "magazaDepoArsivle", "magazaDepoGeriAl"] },
   { id: "bolum-sec", tur: "eylem", ad: "Okuturken deponun bölümünü seçmek ve belgede değiştirmek", yetenek: ["stok.say"], eylemler: ["stokOkutmalariGonder", "magazaOkutmaBolumuDegistir"], not: { personel: "bölümde kaç adet olduğunu görmez" } },
   { id: "bolum-tasi", tur: "eylem", ad: "Stoğu deponun bölümleri arasında taşımak", yetenek: ["stok.say"], eylemler: ["magazaBolumTasi"], not: { personel: "açık sayımın kapsamındaki ürünü taşıyamaz" } },
-  { id: "bolum-yonet", tur: "eylem", ad: "Depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumuKaydet", "magazaDepoBolumuArsivle", "magazaDepoBolumuGeriAl"] },
+  { id: "bolum-yonet", tur: "eylem", ad: "Depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumuKaydet", "magazaDepoBolumleriniEkle", "magazaDepoBolumuArsivle", "magazaDepoBolumuGeriAl"] },
   {
     id: "urun-yaz",
     tur: "eylem",

@@ -17,7 +17,7 @@ import { can } from "@/lib/roles";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { bolumlerArasiSayfaBasligi } from "@/server/magaza-basligi";
-import { bolumdekiler, tasimaDepolari, urununBolumleri } from "@/server/perakende/depo-bolumu";
+import { bolumdekiler, esanlamliAranir, tasimaDepolari, urununBolumleri } from "@/server/perakende/depo-bolumu";
 
 import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 
@@ -86,6 +86,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
               adres={adres}
               ilk={ilk}
               urun={urun}
+              esanlamli={esanlamliAranir(k.sube)}
             />
           </HerGeliste>
         ) : (

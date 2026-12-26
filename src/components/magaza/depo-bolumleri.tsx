@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, ArrowLeftRight, LayoutGrid, Pencil, Plus, RotateCw, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeftRight, LayoutGrid, PackagePlus, Pencil, Plus, RotateCw, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -17,6 +17,7 @@ import { stokOzetiAdresi } from "@/lib/perakende/stok-ozeti";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { magazaDepoBolumuArsivle, magazaDepoBolumuGeriAl, magazaDepoBolumuKaydet } from "@/server/actions/magaza-depo-bolumu";
+import { BolumTopluEkle } from "./bolum-toplu-ekle";
 
 /*
  * Deponun bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri): üstte tek alanlı "Bölüm ekle" (Enter ekler, kutu boşalır ve odak kalır:
@@ -133,6 +134,9 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
     </ButtonLink>
   );
 
+  /** Bölümsüz'de bölüme alınabilecek mal var */
+  const yerlestirilir = !veri.depo.arsiv && !!veri.bolumsuz && veri.bolumsuz.urun > veri.bolumsuz.eksi;
+
   const satir = (b: Satir) => (
     <li key={b.id} data-depo-bolumu={b.id} data-arsiv={b.arsiv ? "" : undefined}>
       {duzenlenen?.id === b.id ? (
@@ -184,6 +188,12 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
+            {yerlestirilir && !b.arsiv ? (
+              <ButtonLink href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo, kaynak: null, hedef: b.id })} variant="secondary" size="sm" aria-label={`${b.ad}: ${m.buraya}`} data-bolume-yerlestir={b.id}>
+                <PackagePlus size={14} aria-hidden="true" />
+                {m.buraya}
+              </ButtonLink>
+            ) : null}
             {b.urun ? tasiDugmesi(b.id, b.ad) : null}
             {b.arsiv ? null : (
               <Button
@@ -286,6 +296,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
       <p role="status" className={cn("text-sm text-ink", !bilgi && "sr-only")} data-bolum-bilgi="">
         {bilgi}
       </p>
+      {veri.depo.arsiv ? null : <BolumTopluEkle sube={sube} depo={depo} dil={dil} mevcut={veri.bolumler} />}
       {dolu ? <p className="text-sm text-ink-mute">{m.hata.cok}</p> : null}
       {etkin.length ? (
         <>
@@ -310,7 +321,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
                 ) : null}
               </div>
               {/* Arşivdeki deponun bölümüne taşınmaz: Bölümsüz'ünden taşınacak yer yok */}
-              {!veri.depo.arsiv && veri.bolumsuz && veri.bolumsuz.urun > veri.bolumsuz.eksi ? tasiDugmesi(null, m.bolumsuz) : null}
+              {yerlestirilir ? tasiDugmesi(null, m.bolumsuz) : null}
             </li>
           </ul>
         </>

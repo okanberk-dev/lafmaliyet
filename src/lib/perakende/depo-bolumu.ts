@@ -534,6 +534,8 @@ export interface TasimaAdresi {
   hedef?: number | null;
   urun?: number;
   adet?: number;
+  /** Yalnız Bölümsüz'den: sayımda yazılmış raf notunun süzgeci (bolum-yerlesim.ts) */
+  not?: string;
 }
 
 export function tasimaAdresi(taban: string, a: TasimaAdresi): string {
@@ -546,6 +548,7 @@ export function tasimaAdresi(taban: string, a: TasimaAdresi): string {
   yaz("hedef", a.hedef);
   yaz("urun", a.urun);
   yaz("adet", a.adet);
+  if (a.not) u.set("not", a.not);
   const q = u.toString();
   return q ? `${taban}?${q}` : taban;
 }
@@ -558,6 +561,8 @@ export function tasimaAdresiOku(q: Readonly<Record<string, unknown>>): TasimaAdr
     if (typeof v === "number") out[ad] = v;
     else if (v === null && (ad === "kaynak" || ad === "hedef")) out[ad] = null;
   }
+  const not = typeof q.not === "string" ? metinYaz(q.not) : "";
+  if (not && not.length <= BOLUM_AD_EN_COK) out.not = not;
   return out;
 }
 
@@ -574,13 +579,14 @@ export function tasimaBaslangici<D extends { id: number; arsiv: boolean; bolumle
   const verilen = depolar.find((d) => d.id === istenen.depo);
   const depo = verilen ?? depolar[0];
   if (istenen.depo !== undefined && !verilen) return { depo, adres: {}, secilemeyen: true };
-  const { kaynak, hedef, urun, adet } = istenen;
+  const { kaynak, hedef, urun, adet, not } = istenen;
   const bolum = (id: number) => verilen?.bolumler.find((b) => b.id === id);
   const adres: TasimaAdresi = verilen ? { depo: verilen.id } : {};
   if (kaynak === null ? !depo?.arsiv : kaynak !== undefined && bolum(kaynak)) adres.kaynak = kaynak;
   if (hedef !== undefined && hedef !== adres.kaynak && (hedef === null || (!verilen?.arsiv && bolum(hedef)?.arsiv === false))) adres.hedef = hedef;
   if (kaynak === undefined && adres.hedef !== null && depo && !depo.arsiv) adres.kaynak = null;
   if (verilen && urun !== undefined) Object.assign(adres, { urun }, adet === undefined ? {} : { adet });
+  if (verilen && adres.kaynak === null && not !== undefined) adres.not = not;
   return { depo, adres, secilemeyen: false };
 }
 
@@ -590,6 +596,10 @@ export interface BekleyenTasima {
   /** "Raf A1 → Bölümsüz" için adlar; Bölümsüz null */
   kaynakAd: string | null;
   hedefAd: string | null;
+  /** Seçimden ayrı gönderilen taşıma (başka bölümden buraya alma, birden çok yere yerleştirme): ekrandaki seçim durur */
+  ek?: true;
+  /** Bunun ardından gönderilecekler (birden çok yere yerleştirme): sayfa yenilense de sıra sürer */
+  kalan?: BekleyenTasima[];
 }
 
 /** Saklanan metni okur; bozuk ya da eksik kayıt null (gönderilemez) */
@@ -600,7 +610,8 @@ export function bekleyenTasimaOku(ham: string | null): BekleyenTasima | null {
     const p = bolumTasiSemasi.safeParse(v?.girdi);
     if (!p.success) return null;
     const ad = (x: unknown) => (typeof x === "string" ? x : null);
-    return { girdi: p.data, kaynakAd: ad(v?.kaynakAd), hedefAd: ad(v?.hedefAd) };
+    const kalan = (Array.isArray(v?.kalan) ? v.kalan : []).flatMap((x) => bekleyenTasimaOku(JSON.stringify(x)) ?? []);
+    return { girdi: p.data, kaynakAd: ad(v?.kaynakAd), hedefAd: ad(v?.hedefAd), ...(v?.ek === true ? { ek: true as const } : {}), ...(kalan.length ? { kalan } : {}) };
   } catch {
     return null;
   }
@@ -616,14 +627,15 @@ export function geriAlma(b: BekleyenTasima, depolar: readonly { id: number; arsi
   if (b.girdi.duzeltme) return null;
   const depo = depolar.find((d) => d.id === b.girdi.depoId);
   if (!depo || (kaynakBolumId !== null && (depo.arsiv || depo.bolumler.find((x) => x.id === kaynakBolumId)?.arsiv !== false))) return null;
-  return { girdi: { ...b.girdi, islemId, kaynakBolumId: hedefBolumId, hedefBolumId: kaynakBolumId }, kaynakAd: b.hedefAd, hedefAd: b.kaynakAd };
+  return { girdi: { ...b.girdi, islemId, kaynakBolumId: hedefBolumId, hedefBolumId: kaynakBolumId }, kaynakAd: b.hedefAd, hedefAd: b.kaynakAd, ...(b.ek ? { ek: true as const } : {}) };
 }
 
 export const tasimaToplami = (satirlar: readonly { adet: number }[]): number => satirlar.reduce((m, x) => m + x.adet, 0);
 
 /**
  * Kaynaktaki ürünlerde arama (istemcide): yazılan sözcüklerin hepsi adda ya da niteliklerde, ya da barkod (denkleriyle) ya da stok
- * kodunun başı. Boş metin null. Eşanlamlı tablosu (./magaza-arama.ts) istemciye inmez: başka dildeki ad Ürün bul'da aranır
+ * kodunun başı. Boş metin null. Eşanlamlı tablosu (./magaza-arama.ts) istemciye inmez: ekran eşanlamlıyla uyan ürünleri sunucuya
+ * sorar (`esanlamliUrunler`) ve sonuca ekler
  */
 export function kaynaktaArama(arama: string): ((x: { ad: string; nitelikler: readonly UrunNiteligi[]; barkod: string | null; sku: string | null }) => boolean) | null {
   const q = aramaMetni(arama);
