@@ -520,7 +520,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - Eylem işlem geçmişini Türkçe yazar, kişiye kendi dilinde döner: `writeAsilposSwitchDay` iki dili birlikte verir (`{ tr, en }`), geçmişe `tr`
   yazılır. AsilPOS Uzaktan'ın kendi Türkçe iletisi İngilizce görende panelin genel cümlesiyle değişir (`kasaUcuIletisi`).
 - Konsolun sayfası Türkçe kaldığı için çevrilen kart kendi `DilKoku`'su içindedir. Aynı bileşen sihirbazda dil sağlanmadan çizilir ve Türkçedir.
-- Eski kasanın (ModPOS) ve teslimat platformlarının kartları Türkçe kalır.
+- Eski kasanın ve teslimat platformlarının kartları Türkçe kalır.
 
 ## Mağaza müdürünün ve personelinin yolları
 
