@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.163.0 (25 Aralık 2026)
+## 0.167.0 (26 Aralık 2026)
 
 - Azalan ürünler artık kendiliğinden haber verilir, stok sayfasını açmanız gerekmez. Mağazada kasanın son stok özetinde az kalan ürünler Bugün ekranında, bildirimlerde ve sabah e-postasında mağaza başına tek satırdır; rakamın hangi saate ait olduğu da yazar.
 - Sürekli stoğu açık kafede azalan ve biten malzemeler de bildirimlerde ve sabah e-postasında, şube başına tek satır.
@@ -13,6 +13,24 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Eldeki stok'ta miktarın altında kaç gün yeteceği yazar: eldeki miktar, son iki haftanın ortalama günlük kullanımına bölünür.
 - Tamamlanmayı bekleyen depo transferi bildirimlerde görünür.
 - Personel bu haberleri ve rakamları görmez.
+
+## 0.164.0 (26 Aralık 2026)
+
+- Mağazada sayım onaylarken, sayılmayan ürünün satırında artık uygulanmayacak bir fark yazmaz: çizgi görürsünüz. "Sıfırla" ile onaylandıysa uygulanan fark ve stoğun sıfırlandığı yazılır.
+- Sayılmayan ürün başka bir sayımda okutulduysa satırında yazar ve o sayımı açar: "Sayım #2: 12 adet okutuldu. O sayım iptal edildi, stoğa girmedi." Sayım başka bir depodaysa adı, denemede kalıp gerçek stoğa girmediyse bu da yazar.
+- Stoğu sıfırın altında görünen ürünün satırında bu ve sayınca düzeleceği yazar; biliniyorsa nedeni de. Deneme döneminden kaldıysa bu ve şu anki stok yazılır.
+- Okutması olan bir sayımı iptal ederken kaç ürün ve adet okutulduğu ve bunların stoğa girmeyeceği yazılır.
+- İptal edilen sayımda okutulup sonra sayılmayan ürünler unutulmaz: o sayımın sayfasında ve sonraki tam sayımın onayında listesiyle çıkar, ürün aynı yerde sayılınca kendiliğinden kalkar. Onayı durdurmaz.
+- Fark listesinde "Hepsi" seçiliyken sayılan ürünler önce gelir. Stok, onayın sonucu ve kasaya giden bilgi aynıdır; sayan kişi bunları görmez.
+
+## 0.163.0 (26 Aralık 2026)
+
+- Mağazada kapanmış bir belgeye telefondan sonradan gelen okutmalar ve adet düzeltmeleri artık kaybolmaz: yetkili belgenin sayfasında cihazı, ürünü, barkodu ve adedi görür, belge listesinde "Yazılmayan okutma var" yazar, ne yapılacağı da orada yazar. Belgenin kendisi değişmez. Kasadan bir seferde 100'den çok okutma geldiyse kart kasanın Denetim kaydına bakılmasını söyler.
+- Kasadan geç gelen eski bir stok bilgisi, daha yeni stok rakamının üstüne yazılmaz.
+- Depo transferinde kaynakta bilinenden fazla ürün aktarılıyorsa personel de "Kaynağı kontrol edin" uyarısını görür (adet yazmaz); yetkili artık ürünlerin tamamını görür.
+- "Hangi bölümden aldınız?" sorusu yanıtlanmadan belge tamamlanmaz. Bilinmiyorsa "Bilmiyorum" seçilir; çok ürün varsa kalanlar tek dokunuşla işaretlenir. Yanıt verirken bağlantı koparsa pencere soruları yeniden okur.
+- Kasaya işlenmiş depo transferini düzeltmek için artık doğru yol yazar: ters yönde yeni bir transfer.
+- Kafelerde hiçbir şey değişmez.
 
 ## 0.162.0 (25 Aralık 2026)
 

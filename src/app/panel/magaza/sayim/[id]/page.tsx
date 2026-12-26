@@ -13,6 +13,8 @@ import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
 import { SayimOnayPaneli } from "@/components/magaza/sayim-onay-paneli";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
+import { UnutulanOkutmalar } from "@/components/magaza/unutulan-okutmalar";
+import { YazilmayanOkutmalar } from "@/components/magaza/yazilmayan-okutmalar";
 import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -25,9 +27,10 @@ import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perak
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { can } from "@/lib/roles";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
-import { acilisIsaretlenebilir, acilisUyarisi, beklenenGorur, belgeninBolumleri, farkListesi, sayimBasligi, sayimSonrasi, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
+import { acilisIsaretlenebilir, acilisUyarisi, beklenenGorur, belgeninBolumleri, farkListesi, sayimBasligi, sayimSonrasi, yazilmayanOkutmalar, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
 import { denemeNotuOku, denemeUyarisiOku } from "@/server/perakende/deneme-uyarisi";
 import { sayimYeri } from "@/server/perakende/ic-depo";
+import { sayilmayanNotlari, unutulanOkutmalar } from "@/server/perakende/sayilmayan-satir";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
@@ -45,6 +48,7 @@ export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayi
  * Sayım ekranı (KP-48a, KP-48b). Sayılırken: okutma kutusu, son okutmalar, ürün başına sayılan, elle adet, son okutmayı geri
  * alma, raf notu, ilerleme, bekleyen kuyruk ve Bitir. Bitince okutma kutusu kapanır, durum görünür: sayan "Sayım bitti,
  * yetkili onaylayacak" görür, sayılan dışında rakam görmez (kör sayım: sayfa ve RSC yükünde beklenen, fark ve stok yok).
+ * Yeniden açılan sayımda yetkili, belge kapalıyken gelip yazılmayan okutmaları okutma ekranının üstünde de görür.
  * Yetkili (`stok.onay`) kasanın bekleme nedenini, fark listesini (süzgeç, arama, sayfa: adreste), onayı ve eylemleri görür.
  * Mağazada uygulanmış sayım yokken açılış sayımı olmayan sayımda yetkiliye uyarı ve "Açılış sayımına çevir" (sayılırken ve
  * onaya gelince); açılış sayımı olmayan mağazanın uygulanmış ilk tam sayımında yöneticiye "Açılış sayımı olarak işaretle". Açılış sayımı sürerken yetkiliye "Load counts from a file" (KP-48c; ekrana yalnız bir bayrak gider). Başka
@@ -123,12 +127,20 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   );
   if (belge.durum === "sayiliyor" || belge.durum === "taslak") {
     // Bölüm yalnız depoda: Mağaza'daki sayımda sorgu yok
-    const bolumler = yer ? await belgeninBolumleri(kisi, belge.id, k.sube.id, ["sayim"]) : null;
+    const [bolumler, yazilmayan] = await Promise.all([
+      yer ? belgeninBolumleri(kisi, belge.id, k.sube.id, ["sayim"]) : null,
+      beklenenGorur(k.me.role) ? yazilmayanOkutmalar(kisi, belge.id, k.sube.id) : null,
+    ]);
     return (
       <DilKoku dil={k.dil}>
         <div lang={k.dil}>
           {baslikOf(null)}
           {uyari ? <div className="mb-4">{uyari}</div> : null}
+          {yazilmayan?.length ? (
+            <div className="mb-4">
+              <YazilmayanOkutmalar cihazlar={yazilmayan} tur="sayim" durum={belge.durum} dil={k.dil} yerel={k.yerel} />
+            </div>
+          ) : null}
           <SayimEkrani
             sube={k.sube.id}
             kisiId={k.me.id}
@@ -150,11 +162,14 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   const om = onayMetinleri(k.dil);
   const yol = `${MAGAZA_SAYIM_YOLU}/${belge.id}`;
   const y = sonra.yetkili;
+  const yazilmayan = y ? await yazilmayanOkutmalar(kisi, belge.id, k.sube.id) : [];
   const liste =
     y && sonra.durum !== "kasada" ? await farkListesi(kisi, belge.id, k.sube.id, { suzgec: farkSuzgeciOku(ilk(q.suzgec)), ara: aramaOku(ilk(q.ara)), sayfa: sayfaOku(ilk(q.sayfa)), boy: FARK_SAYFA_BOYU }) : null;
   // Onay adımında: kasa denemedeyse uyarı (onayı durdurmaz). Denemede hesaplanmış ya da uygulanmış sayımın durumunda da
   const denemeUyari = y && sonra.durum === "incelemede" ? await denemeUyarisiOku(k.sube) : null;
   const denemeNotu = !y?.egitim ? null : sonra.durum === "incelemede" ? denemeUyari : await denemeNotuOku(k.sube, belge.id);
+  const notlar = liste ? await sayilmayanNotlari(kisi, belge.id, k.sube.id, liste.satirlar) : undefined;
+  const unutulan = y ? await unutulanOkutmalar(kisi, belge.id, k.sube.id) : null;
   // Şubenin para birimi (yalnız yöneticinin değeri için; Stok özeti'nin kuralı: paraBicimi)
   const para = liste?.ozet.deger ? { currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, yerel: k.yerel } : undefined;
   return (
@@ -165,11 +180,13 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} denemeNotu={denemeNotu === "bekle" ? null : denemeNotu} />
         {uyari}
         {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
+        {unutulan && sonra.durum !== "incelemede" ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} burada /> : null}
         {y && liste && sonra.durum === "incelemede" ? (
-          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true && denemeUyari !== "kalir"} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} />
+          <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true && denemeUyari !== "kalir"} kasa={y.kasa} acilisDegil={acilisUyar !== null} {...(liste.bosalacakBolumler ? { bosalacakBolumler: liste.bosalacakBolumler } : {})} {...(liste.bilinmeyen ? { bilinmeyen: liste.bilinmeyen } : {})} {...(para ? { para } : {})} {...(denemeUyari ? { denemeUyari } : {})} bilgi={unutulan ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} /> : null} />
         ) : null}
+        <YazilmayanOkutmalar cihazlar={yazilmayan} tur="sayim" durum={sonra.durum} dil={k.dil} yerel={k.yerel} />
         {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
-        {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} /> : null}
+        {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} notlar={notlar} /> : null}
       </div>
     </DilKoku>
   );

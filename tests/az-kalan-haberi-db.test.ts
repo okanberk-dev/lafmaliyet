@@ -14,12 +14,13 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { azKalanKey } from "../src/lib/az-kalan-haberi";
+import { kasaStokAnlarKey } from "../src/lib/perakende/stok-kasa";
 import { businessDate } from "../src/lib/cash-report";
 import { STOCK_LEDGER_GROUP } from "../src/lib/branch-settings/groups";
 import { BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
@@ -275,6 +276,18 @@ describe("azalan ürün haberi, veritabanında", { skip: !SERVER_URL && "AZ_KALA
     gunluk.length = 0;
     assert.equal((await magazaGunu(kisi.mudur, "nairobi", gunlukluDb)).azKalan?.sayi, 2);
     assert.deepEqual([urunler().length, gunluk.filter((q) => /integration_state/.test(q)).length], [1, 0], "yalnız eşikler");
+  });
+
+  test("zil, mağaza: yolda beklemiş özet, sonradan uygulanmış miktarı değiştirmez; haber de değişmez", async () => {
+    await ozet({ havlu: 1, perde: 50 });
+    const [once] = await zilSatirlari(kisi.mudur);
+    // Kasa bu özetten sonra bir belgeyi uyguladı: havlu yine 1; ondan önce hazırlanmış özet 40 diyerek geç geldi
+    const [oz] = await db.select().from(s.magazaStokOzetleri).where(and(eq(s.magazaStokOzetleri.branchId, "nairobi"), eq(s.magazaStokOzetleri.egitim, false)));
+    const anlar = { gercek: { ozet: oz.anahtar, urun: { [urun.havlu]: oz.an.getTime() + 30 * 60_000 }, depo: {} } };
+    await db.insert(s.integrationState).values({ key: kasaStokAnlarKey("nairobi"), value: anlar }).onConflictDoUpdate({ target: s.integrationState.key, set: { value: anlar } });
+    await ozet({ havlu: 40, perde: 50 });
+    assert.deepEqual((await zilSatirlari(kisi.mudur)).map((r) => [r.id, r.title]), [[once.id, once.title]]);
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, kasaStokAnlarKey("nairobi")));
   });
 
   test("zil: personelde, kafe müdüründe, kafe seçili yöneticide ve stoğu kapalı mağazada özete sorgu gitmez", async () => {

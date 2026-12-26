@@ -665,7 +665,7 @@ async function main() {
     await m.sayfa.goto(`${BASE}/panel/zayi`, { waitUntil: "networkidle" });
     const zayiMagaza = await metinOf(m.sayfa, "main");
     // Kafenin "bu şubede kullanılmıyor" kartı: açık olduğu şubelere (Tuzla, Marina) düğme; giriş formu yok
-    denetle(/Zayi & ikram bu şubede kullanılmıyor/.test(zayiMagaza) && !(await varMi(m.sayfa, "main form")), `mağazada Zayi kapalı, giriş formu yok ("${zayiMagaza.replace(/\s+/g, " ").slice(0, 160)}")`);
+    denetle(/Waste & comps is not used in this branch/.test(zayiMagaza) && !(await varMi(m.sayfa, "main form")), `mağazada Zayi kapalı, giriş formu yok ("${zayiMagaza.replace(/\s+/g, " ").slice(0, 160)}")`);
     const tz = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, tuzla, BILGISAYAR);
     await tz.sayfa.goto(`${BASE}/panel/zayi`, { waitUntil: "networkidle" });
     const zayiTuzla = await metinOf(tz.sayfa, "main");

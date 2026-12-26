@@ -2,7 +2,7 @@
 
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -62,6 +62,7 @@ export function SayimOnayPaneli({
   bilinmeyen,
   bosalacakBolumler = [],
   denemeUyari,
+  bilgi,
 }: {
   belgeId: number;
   surum: number;
@@ -77,6 +78,8 @@ export function SayimOnayPaneli({
   bosalacakBolumler?: readonly { ad: string; urun: number; adet: number }[];
   /** Kasa denemedeyken kartta ve pencerede yazılan uyarı */
   denemeUyari?: DenemeUyariTuru;
+  /** Kararın üstünde yazılan bilgi (iptal edilen sayımda kalan okutmalar); onayı durdurmaz */
+  bilgi?: ReactNode;
 }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
@@ -140,6 +143,7 @@ export function SayimOnayPaneli({
           <SayimEylemleri belgeId={belgeId} surum={surum} durum="incelemede" dil={dil} yalniz="devam" />
         </div>
       ) : null}
+      {bilgi}
       {sor ? (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium text-ink">{om.karar}</legend>
