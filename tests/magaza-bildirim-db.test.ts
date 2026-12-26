@@ -25,6 +25,7 @@ import postgres from "postgres";
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { SIGNATURE_HEADER, signedHeaders, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.MAGAZA_BILDIRIM_TEST_DATABASE_URL;
 const DB_NAME = `lm_kp53_bildirim_${process.pid}`;
@@ -406,7 +407,7 @@ describe("mağaza belgelerinin bildirimi, veritabanında", { skip: !SERVER_URL &
     assert.equal(itilen[0].message.tag, `magaza-belge-${sayim}`, "telefonda öncekinin yerine geçer");
     assert.equal((await magazaSatirlari(kisi.ana))[0][0], `magaza-sayim-nairobi-1-${bitti.surum}`, "satır yeni sürümle yeniden okunmamış");
     // Gönderim anında artık beklemiyorsa (arada onaylandı) bildirim gitmez
-    await b.sayimiOnayla(kisi.nairobiMuduru, sayim, { sayilmayanlar: "degistirme" });
+    await b.sayimiOnayla(kisi.nairobiMuduru, sayim, await bakilmisOnay(b, kisi.nairobiMuduru, sayim, "degistirme", db));
     assert.equal(await push.magazaBelgePush(db, { tur: "sayim", belgeId: sayim, subeId: "nairobi" }, async () => assert.fail("onaylı sayım bildirilmez")), null);
     // Başka şubenin kimliğiyle de gitmez
     assert.equal(await push.magazaBelgePush(db, { tur: "sayim", belgeId: sayim, subeId: "mombasa" }, async () => assert.fail("başka şube")), null);
