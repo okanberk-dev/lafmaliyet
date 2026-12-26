@@ -298,11 +298,12 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
         "[data-ice-degisiklik]",
         "[data-ice-gecmis]",
         "[data-az-varsayilan]",
+        "[data-son-raflar]",
       ];
   // Onay kutusunun ve seçeneğin dokunulan yeri etiketidir
   const hedef = [
     ...alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=checkbox]):not([type=radio])`, `${a} select`, `${a} textarea`, `${a} summary`, `${a} label:has(input[type=checkbox], input[type=radio])`]),
-    ...(pencere ? [] : ["main [data-yeni-urun]", "main [data-arsiv-dugmesi]", "main [data-ice-aktar]", "main [data-ice-uygula]", "main [data-ice-dosya-sec]", "main [data-ice-katalog-indir]"]),
+    ...(pencere ? [] : ["main [data-yeni-urun]", "main [data-arsiv-dugmesi]", "main [data-ice-aktar]", "main [data-ice-uygula]", "main [data-ice-dosya-sec]", "main [data-ice-katalog-indir]", "main [data-raf-sil]", "main [data-raf-notlarini-tasi]", "main [data-raf-notunu-degistir]"]),
   ].join(", ");
   for (const o of await sayfa.$$(hedef)) {
     if (!(await o.isVisible())) continue;
@@ -879,9 +880,9 @@ async function main() {
       await duzen(uzun.sayfa, "Sayım ekranı ipucuyla 320");
       const [kutu, ipucu, geri] = await uzun.sayfa.evaluate(() => {
         const p = document.querySelector("[data-bolum-ipucu]");
-        return [document.querySelector("[data-bolum]"), p, p?.parentElement?.querySelector("button")].map((x) => x?.getBoundingClientRect().top ?? -1);
+        return [document.querySelector("[data-bolum]"), p, p?.parentElement?.querySelector(":scope > button")].map((x) => x?.getBoundingClientRect().top ?? -1);
       });
-      denetle(kutu < ipucu && ipucu < geri, "ipucu kutunun hemen altında, geri alma düğmesinden önce");
+      denetle(kutu < ipucu && ipucu < geri, "ipucu kutunun ve raf düğmelerinin altında, geri alma düğmesinden önce");
       await ekran(uzun.sayfa, "sayim-raf-ipucu-320");
     } finally {
       await sb.belgeyiIptalEt(mKisi, acik.id, "E2E deneme sayımı", db);
@@ -1034,7 +1035,10 @@ async function main() {
         await saatGeri(dakika);
         await e.sayfa.reload({ waitUntil: "networkidle" });
         await e.sayfa.waitForSelector("[data-raf-dugmesi]", { timeout: 30_000 });
-        denetle((await kutular(e.sayfa, "[data-bolum]"))[0] === kutu && (await metinlerOf(e.sayfa, "[data-raf-dugmesi]"))[0] === "R7", `${dakika} dakika sonra kutu "${kutu}", ilk düğme eski raf`);
+        const [yazan] = await kutular(e.sayfa, "[data-bolum]");
+        const [ilkDugme] = await metinlerOf(e.sayfa, "[data-raf-dugmesi]");
+        // Ara kısayken kutu durur, düğmeler son okutmaların sırasında; uzunsa kutunun eski metni ilk düğmedir
+        denetle(yazan === kutu && ilkDugme === (kutu ? ikinci : "R7"), `${dakika} dakika sonra kutu "${yazan}", ilk düğme ${ilkDugme}`);
       }
       await duzen(e.sayfa, "Sayım ekranı uzun aradan sonra 360");
       await ekran(e.sayfa, "sayim-uzun-ara-360-en");
