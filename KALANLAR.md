@@ -16,9 +16,8 @@ yazılımcı değildir: kısa ve sade Türkçe yazılır.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.171.1 (göç 0158'e kadar) |
+| Yayındaki panel | 0.172.0 (göç 0158'e kadar) |
 | Yayındaki kasa | 0.125.0 |
-| Şubeler ve şube ayarlarının İngilizcesi | panel #643, dal `dil-sube-ayar`, 0.172.0 olacak; yazıldı, bağımsız inceleme bekliyor |
 | Satış aramasında ürünün son bilinen yeri | kasa #467, dal `kasa-raf-yeri`, 0.126.0 olacak; yazıldı, bağımsız inceleme bekliyor |
 | Depodaki ürünleri bölümlere hızlı ayırma | panel #645, dal `bolumlere-ayirma`, 0.173.0 olacak; yazılıyor |
 <!-- /durum -->
@@ -62,7 +61,7 @@ Tarif sütunundaki kısaltmalar `plan/` klasöründeki dosyalardır: KALAN = `KA
 | 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5 |
 | 5 | T13 | kasa | Fiyatı değişen ürünlerin etiket listesi | ETİKET K5. Göçlü (yalnız yeni tablo). T12'den sonra |
 | 6 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
-| 7 | P3 | panel | Kasa bağlantısı, geçiş günü ve anahtar ekranlarının İngilizcesi | DİL P3. #643'ten sonra |
+| 7 | P3 | panel | Kasa bağlantısı, geçiş günü ve anahtar ekranlarının İngilizcesi | DİL P3. Yurt dışı mağazasının yöneticisi bu kartı bugün Türkçe görüyor |
 | 8 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4 |
 | 9 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
 | 10 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
@@ -188,7 +187,7 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**PR'da: Şubeler ve şube ayarları okuyanın dilinde (dal `dil-sube-ayar`, #643, 0.172.0, göç yok).** Şubeler, düzenleme penceresi, bir
+**Birleşti (26 Aralık): Şubeler ve şube ayarları okuyanın dilinde (dal `dil-sube-ayar`, #643, 0.172.0, göç yok).** Şubeler, düzenleme penceresi, bir
 şubenin ayar kartları, özellik ve ayar adları ile bu ekranların eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır ve işlem geçmişi aynı
 ([docs/DIL.md](docs/DIL.md) › Hangi ekran İngilizce). Kalanlar:
 
