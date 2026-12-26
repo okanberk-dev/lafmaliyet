@@ -552,7 +552,7 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     await say([{ u: "bej", raf: "R1" }]);
     const once = (await gecmis("Ürünün yeri değişti")).length;
     await Promise.all([duzelt("bej", ["R2"], null, kisi.personel), duzelt("bej", ["R3"], null, kisi.mudur)]);
-    const g = (await gecmis("Ürünün yeri değişti")).slice(once);
+    const g = (await gecmis("Ürünün yeri değişti")).slice(once).map(String);
     const son = (await yerler("bej"))[0];
     assert.deepEqual([g.length, g[0].includes(": R1 → "), g[1].endsWith(` → ${son}`), g[1].includes(`: ${son === "R2" ? "R3" : "R2"} → `)], [2, true, true, true], g.join("\n"));
     const r = await Promise.all([duzelt("gri", ["R4"]), duzelt("gri", ["R4"])]);

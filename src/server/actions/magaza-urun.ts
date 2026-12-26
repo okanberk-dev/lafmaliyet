@@ -223,7 +223,9 @@ export async function magazaUrunYeriKaydet(subeId: string, girdi: YerGirdisi): P
     const me = await requireCan("stok.say", "sube");
     const r = await sarmala(async () => {
       const { degisti } = await urunYeriYaz(kisiOf(me), String(subeId), girdi, getDb());
-      return { degisti, kart: await urunKarti(kisiOf(me), String(subeId), girdi.urunId, getDb()) };
+      const kart = await urunKarti(kisiOf(me), String(subeId), girdi.urunId, getDb());
+      if (!kart) throw new UserError(magazaHata.tr.katalog.urunYok);
+      return { degisti, kart };
     });
     return r.ok ? { ok: true, ...r.deger } : r;
   });
