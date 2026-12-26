@@ -439,7 +439,8 @@ kişinin seçtiği dildedir, seçmemişse Türkçe ("Sayım", "Kontrol", "Vardiy
   raf notu (telefonda hatırlanır, okutmaya `bolum` olarak gider), "Undo last scan", satırda elle adet (geri alma + yeni
   olay tek gönderimde; 0 okutmayı siler), bekleyen kuyruğun durumu. Metre ve kilo gibi kesirli birimli ürün telefonda uyarılır,
   kuyruğa girmez (sunucu da reddeder). Raf notu, sayım kasada uygulanınca ürünün son bilinen yeri olur
-  ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §9.4); kutunun altındaki satır bunu ve başka rafa geçince değiştirmeyi söyler. Raf notu ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
+  ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §9.4); kutunun altındaki satır bunu ve başka rafa geçince değiştirmeyi söyler, son
+  raflar düğmedir (§16 › Raf notları). Raf notu ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
   (KP-47a kuralı: yazı kutusunda 8, 12 ya da 13 haneli sayı, adet kutusunda en az 6 karakter): kutuya yazılmaz, sayılır; bu
   kutular `data-barkod-yok` taşımaz. Okutma kutusunun yanındaki "Scan with camera" ("Kamerayla okut") düğmesi telefonun
   kamerasıyla okutur (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): okutma aynı yoldan sayılır, pencere açık kalır;
@@ -1625,7 +1626,7 @@ ayarlarında **İç depolar** ile açılır (varsayılan kapalı) ve kasanın g�
 | `/panel/magaza/depolar` | Depo listesi (ad, kod, not, "Arşivde"; kasanın son özetine göre ürün ve adet, dağılım bilinmiyorsa "Kasadan henüz gelmedi"), "Yeni depo", düzenle, arşivle, arşivden çıkar; kasa eskiyse üstte uyarı şeridi | yönetici, müdür |
 | `/panel/magaza/depo-transferi` | Transfer listesi ("Kaynak → Hedef", durum, kalem ve adet, açan) | yönetici, müdür, personel |
 | `/panel/magaza/depo-transferi/yeni` | "Nereden", "Nereye" (Mağaza ve arşivde olmayan depolar), not; depo yoksa "Önce Depolar'dan bir depo açın" | yönetici, müdür, personel |
-| `/panel/magaza/depo-transferi/[id]` | Mal kabulün belge ekranı: kamerayla ya da okuyucuyla okutma, satırlar, Tamamla, durum kartı; yetkiliye iptal ve geri çekme | yönetici, müdür, personel |
+| `/panel/magaza/depo-transferi/[id]` | Mal kabulün belge ekranı: kamerayla ya da okuyucuyla okutma, satırlar, Tamamla, durum kartı; yetkiliye iptal ve geri çekme, uygulanınca "Raf notlarını da taşı" | yönetici, müdür, personel |
 
 - **Yer seçimleri:** mal kabul, stok çıkışı ve sayım açma formlarında seçim yalnız depo seçenekleri varken çizilir (özellik
   açık, kasa seviye 3, en az bir etkin depo); yoksa form bugünküyle aynı. İlk seçenek "Mağaza". Sayımda "Açılış sayımı"
@@ -1802,6 +1803,30 @@ kilidi → özet. Bölümler kasa sözleşmesinde yoktur: kasanın uçları böl
 
 **Dışarıda kalanlar:** Mağaza'nın içinde bölüm, tek bölümün sayımı, bölüm kapasitesi ve önerisi,
 bölüm etiketi, mal kabul dosyasında bölüm sütunu (dosya belgenin varsayılan bölümüne girer), eski raf notlarının bölüme çevrilmesi.
+
+### Raf notları (26 Aralık 2026)
+
+Sayımda yazılan raf notu ürünün son bilinen yeridir ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §9.4). Aşağıdakilerin hiçbiri okutmayı,
+belgeyi, belge satırını ve stoğu değiştirmez; yazılan yer kendi tablosunda durur.
+
+- **Transferden sonra notları taşıma** (`stok.onay`): kasada uygulanmış transferin sayfasında "Raf notlarını da taşı (N ürün)". Transferin,
+  kasa uygularken kaynakta rafı bilinen ürünleri listelenir; kaynakta kasanın bildirdiği stoğu kalan ürün işaretsiz gelir ("Çıktığı yerde
+  hâlâ stok var"). Taşınan raflar hedefin bilinen raflarına **eklenir** (ikinci transfer ikinci rafı ekler), en çok 10: fazlaysa en
+  yenileri kalır ve listede yazar. Hedefte transfer tamamlandıktan sonra bir yer söylendiyse o kalır. Kaynakta yalnız taşınan not kalkar:
+  daha sonra uygulanan sayımın notu durur. Ürün bir transferde bir kez taşınır (tekil dizin); iki kişi aynı anda bassa da. Ters yönde
+  transferde de çalışır. Kasanın uygulamadığı satır listede yoktur. Depolardan biri arşivdeyse ya da İç depolar kapalıysa düğme çıkmaz.
+- **Yanlış raf notunu değiştirme** (`stok.onay`): uygulanmış sayımın sayfasında. Sayımda yazılmış raflardan biri seçilir, yeri **bugün hâlâ o
+  sayımdan** bilinen ürünler hepsi işaretli listelenir, doğru raf yazılır: yalnız o raf değişir, ürünün öbür rafları durur. Notu transferle
+  taşınmış ürün artık bu sayımın değildir: önce burada düzeltin, sonra taşıyın. Deponun bölümü olan ad burada değişmez.
+- **Sayım ekranında son raflar:** raf notu kutusunun altında en çok dört düğme: bu telefonda son kullanılanlar, sonra bu sayımın ve aynı
+  yerde uygulanmış son üç sayımın rafları (yalnız ad). Dokununca kutuya yazılır, odak okutma kutusuna döner; kutuda silme düğmesi vardır.
+  Okutulan raf düğmelerdeyse düğmelerin yeri değişmez. Telefonda durur, internet istemez. Bölümlü depoda kutu da düğme de yoktur.
+- **Uzun ara:** ekran açılırken bu telefonun o sayımdaki son okutmasından 30 dakikadan çok geçmişse kutu boş gelir, eski raf ilk düğmedir.
+  Son okutmanın anı bilinmiyorsa kutu olduğu gibi kalır.
+
+Kod: `src/server/perakende/raf-notlari.ts` (yazan yalnız `raf-kaydi.ts` › `raflariYaz`), saf `src/lib/perakende/raf-notu.ts`, ekran
+`src/components/magaza/raf-notu-listesi.tsx`, `sayim-raf-notu.tsx`, `sayim-ekrani.tsx`. Testler `tests/raf-yeri-db.test.ts`,
+`tests/raf-notu-ekran.test.ts`; tarayıcı `scripts/magaza-urun-e2e.ts`.
 
 ### Bilerek dışarıda kalanlar
 

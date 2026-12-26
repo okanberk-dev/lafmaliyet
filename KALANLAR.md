@@ -90,7 +90,15 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**PR'da: ürünün rafı Ürün bul'dan düzeltilir, transferde raf notları taşınır (dal `raf-duzeltme`; göç: yalnız yeni tablo).**
+**PR'da: ürünün rafı Ürün bul'dan düzeltilir, transferde raf notları taşınır (dal `raf-duzeltme`, #642, 0.171.0; göç 0158: yalnız yeni
+tablo).** Ürün bul'da Düzelt ve Yer yaz; uygulanmış transferde "Raf notlarını da taşı"; uygulanmış sayımda "Yanlış raf notunu değiştir";
+bölümler arası taşıma ürünün yerini de yazar; sayımda son raflar düğme, yarım saatten uzun aradan sonra kutu boş
+([docs/PERAKENDE-KATALOG.md](docs/PERAKENDE-KATALOG.md) §9.4 › Yerin yazılması, [docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Raf notları).
+Sayım, okutma, belge ve stok değişmez. Kalanlar:
+
+1. Kasanın yeri göstermesi (kasa sürümü).
+2. Mağazada denenecekler: önce yanlış yazılmış raflar sayımda düzeltilir, sonra uygulanmış transferde notlar taşınır; el terminalinde raf
+   düğmesine basıp hemen okutmak.
 
 **Birleşti (26 Aralık): asistan kasadan çıkanları, zayi ve ikramı, komisyonu, günlük ciroyu ve bugünün içgörülerini okur (dal
 `asistan-okuma-araclari`, #640, 0.169.0, göç yok).** Yedi salt okunur araç; her biri ekranının kendi okuyucusunu çağırır. Zayi ve
@@ -121,8 +129,7 @@ raf notu ya da bölümü; miktar yok, ek yazım yok ([docs/PERAKENDE-KATALOG.md]
 stok "Deneme stoğu" yazısıyla, iç depolar açıksa yerlere dağılımıyla. Kalanlar:
 
 1. Kasa menü kaleminin `raf` alanını satış ekranındaki aramada göstermeli (kasa sürümü; alanı bilmeyen kasa yok sayar).
-2. Yanlış yeri Ürün bul'dan düzeltmek, transferde ve toplu olarak raf notlarını taşımak (yeni tablo ister), uzun aradan sonra Raf notu
-   kutusunun boş açılması: ayrı iş.
+2. Yanlış yeri düzeltmek, raf notlarını taşımak ve uzun aradan sonra kutunun boş açılması yukarıda (dal `raf-duzeltme`).
 
 **Birleşti (26 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.166.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
 mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube
