@@ -437,7 +437,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `scripts/dil-raporlar-e2e.ts`: İngilizce yönetici Gelir-gider'in hücresine, senaryoya ve Alınan kutusuna yazar; Gelir-gider, raporlar, Analiz ve
   Tutarlılık'ta (iki kafe, Tümü, Kenya mağazası) Türkçe sözcük ve yatay taşma aranır, tutarlar iki dilde aynıdır. Dolu Kaçak raporunda
   (kafe, mağaza; iki dilde) telefonda sabit ilk sütunun yanında her rakam görünür.
-- `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil. `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
+- `tests/dil-kullanici-sube.test.ts`, `tests/dil-kullanici-sube-db.test.ts`: Kullanıcılar'ın Türkçesi ve kullanıcı eylemlerinin iletileri
+  çeviriden önceki sabit çıktıyla aynı; yazılan satır, bağlantı, işlem geçmişi ve kişiye giden e-posta iki dilde aynı.
+- `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil (Kullanıcılar'ın pencereleri de). `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı; kafenin yanında Türkiye mağazasının müdürü ve personeli de.
   `scripts/dil-magaza-e2e.ts`: Kenya mağazasının dil seçmemiş müdürü ve personeli telefonda mağazanın her yolunu, her
   belge durumunu ve sayfadaki her düğmeyi açar; Türkçe sözcük ve kafenin adı aranır. Mağaza seçili yönetici de aynı
