@@ -330,9 +330,11 @@ export function sabitKaynakTara(dosya: string, kaynak: string, sabitler: Readonl
     }
     return false;
   };
+  /** Şube ayarı grubu (`CALENDAR_GROUP`) okuma ve yazmada nesne olarak geçer; ekrana çıkabilecek yanı adıdır (`.label`, src/lib/branch-settings/metin.ts çevirir) */
+  const grupNesnesi = (n: ts.Identifier) => /_GROUP$/.test(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n && n.parent.name.text === "label");
   const gez = (n: ts.Node): void => {
     if (ts.isImportDeclaration(n) || ts.isTypeNode(n)) return;
-    if (ts.isIdentifier(n) && yerel.has(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n) && !serbest(n)) {
+    if (ts.isIdentifier(n) && yerel.has(n.text) && !grupNesnesi(n) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n) && !serbest(n)) {
       const satir = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line;
       if (!/dil-sabit:/.test(satirlar[satir] ?? "") && !/dil-sabit:/.test(satirlar[satir - 1] ?? "")) out.push({ dosya, satir: satir + 1, kural: "sabit", metin: n.text });
     }

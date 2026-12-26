@@ -16,7 +16,7 @@ export const KORUNAN_TERIMLER: readonly string[] = [
 export const MARKALAR: readonly string[] = [
   "AsilPOS", "Asil", "Paraşüt", "Trendyol", "Yemeksepeti", "Getir", "Pavo", "Sodexo", "Multinet", "Ticket", "Edenred", "eTIMS", "KRA", "Claude", "PDF",
   "CSV", "QR", "WhatsApp", "iPhone", "iPad", "Safari", "Chrome", "Android", "Windows", "POS", "Türkçe", "English", "TR", "EN", "USB", "HEIC", "JPG", "PNG", "Enter", "Esc", "Ctrl", "K",
-  "KB", "MB", "sha256", "KES", "USD", "Google", "Authenticator", "Tuzla", "Marina", "Affogato", "laffogato", "laffogato.net", "net", "Bluetooth", "Edge", "Opera", "Firefox",
+  "KB", "MB", "sha256", "KES", "USD", "Google", "Authenticator", "Garanti", "BBVA", "Gafdigi", "Tuzla", "Marina", "Affogato", "laffogato", "laffogato.net", "net", "Bluetooth", "Edge", "Opera", "Firefox",
 ];
 
 /**

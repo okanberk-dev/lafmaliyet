@@ -109,6 +109,9 @@ test("tarama: başka dosyadan gelen Türkçe sabit ekrana yazılmaz", () => {
   const bul = (govde: string) => sabitKaynakTara("src/app/x.tsx", `import { GEREKLI, ADLAR, EN_COK, ILETI } from "@/lib/a";\nimport { BASKA } from "@/lib/b";\n${govde}`, s).map((b) => b.metin);
   assert.deepEqual(bul("toast.error(GEREKLI); const x = <p title={ADLAR.a}>{BASKA}</p>;"), ["GEREKLI", "ADLAR", "BASKA"]);
   assert.deepEqual(bul("if (x === GEREKLI) throw new UserError(ILETI); f(EN_COK); // dil-sabit: örnek\nf(BASKA);"), [], "karşılaştırma, atılan ileti ve gerekçeli istisna");
+  const grup = new Set(["src/lib/a.ts#TAKVIM_GROUP"]);
+  const grupBul = (govde: string) => sabitKaynakTara("src/app/x.tsx", `import { TAKVIM_GROUP } from "@/lib/a";\n${govde}`, grup).map((b) => b.metin);
+  assert.deepEqual([grupBul("oku(TAKVIM_GROUP); f(TAKVIM_GROUP.id);"), grupBul("const x = <p>{TAKVIM_GROUP.label}</p>;")], [[], ["TAKVIM_GROUP"]], "ayar grubunun yalnız adı ekrana çıkar");
 });
 
 test("çevrilmiş dosyalarda başka dosyadan gelen Türkçe sabit yok", () => {
