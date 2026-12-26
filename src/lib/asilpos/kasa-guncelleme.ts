@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
+
+import { asilposDurumMetin } from "./durum-metin";
 import { merkezKoduMu } from "./sube-etiketi";
 
 /*
@@ -143,23 +146,27 @@ export function geride(k: Pick<KasaKurulumu, "build" | "sabit">, enYeni: KasaLis
   return k.build < enYeni.build;
 }
 
-/** "Şimdi güncelle"nin sonucu (kasa ucu `sonuc`): kullanıcıya tek cümle */
-export function simdiGuncelleMetni(r: { sonuc?: unknown; not?: unknown; surum?: unknown }): { ok: boolean; metin: string; baslik: string } {
-  const not = typeof r.not === "string" && r.not.trim() ? r.not.trim() : null;
+/**
+ * "Şimdi güncelle"nin sonucu (kasa ucu `sonuc`): kullanıcıya tek cümle, okuyanın dilinde. `baslik` işlem geçmişinindir, her
+ * zaman Türkçe. Ucun kendi notu Türkçedir: İngilizcede yerine panelin cümlesi durur
+ */
+export function simdiGuncelleMetni(r: { sonuc?: unknown; not?: unknown; surum?: unknown }, dil: Dil = VARSAYILAN_DIL): { ok: boolean; metin: string; baslik: string } {
+  const m = asilposDurumMetin(dil).guncelle;
+  const not = dil === "tr" && typeof r.not === "string" && r.not.trim() ? r.not.trim() : null;
   const surum = typeof r.surum === "string" && r.surum.trim() ? r.surum.trim() : null;
   // İşlem geçmişinin başlığı: "istendi" yalnız kasa ucu isteği gerçekten kaydettiyse
   const gonderilmedi = "Kasaya güncelleme gönderilmedi (konsol)";
   switch (r.sonuc) {
     case "istendi":
-      return { ok: true, baslik: "Kasaya güncelleme istendi (konsol)", metin: `Güncelleme istendi${surum ? ` (${surum})` : ""}: kasa gün kapalıyken kurar, gün açıksa gün kapanınca.${not ? ` ${not}` : ""}` };
+      return { ok: true, baslik: "Kasaya güncelleme istendi (konsol)", metin: `${m.istendi(surum)}${not ? ` ${not}` : ""}` };
     case "guncel":
-      return { ok: true, baslik: "Kasa zaten güncel (konsol)", metin: "Kasa zaten en güncel sürümde." };
+      return { ok: true, baslik: "Kasa zaten güncel (konsol)", metin: m.guncel };
     case "kip":
-      return { ok: false, baslik: gonderilmedi, metin: not ?? "Kanalın son sürümü bu kasanın menü kipini bilmiyor; gönderilmedi." };
+      return { ok: false, baslik: gonderilmedi, metin: not ?? m.kip };
     case "sabit":
-      return { ok: false, baslik: gonderilmedi, metin: not ?? "Kasanın sürümü sabit; güncellemek için önce sabitlemeyi kaldırın." };
+      return { ok: false, baslik: gonderilmedi, metin: not ?? m.sabit };
     default:
-      return { ok: false, baslik: gonderilmedi, metin: not ?? "Kasa ucu güncellemeyi göndermedi." };
+      return { ok: false, baslik: gonderilmedi, metin: not ?? m.gonderilmedi };
   }
 }
 

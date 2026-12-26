@@ -1,35 +1,32 @@
 import { Store } from "lucide-react";
 import Link from "next/link";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { KonsolNotu } from "@/components/panel/konsol-notu";
 import { Badge } from "@/components/ui/badge";
 import { CardContent } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { dateTimeTR, money, num } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
 import { durumMetni, hedefUyumlu, KASA_RAPORU_GUN } from "@/lib/asilpos/anahtar-uyumu";
 import { asilposCardSummary } from "@/lib/asilpos/status";
-import { dayMonthYearTR, YAZILMIS_RAPOR_KALIR } from "@/lib/asilpos/switch";
+import { dayMonthYearTR } from "@/lib/asilpos/switch";
 import { anaParaSubesi, type BranchRow } from "@/lib/branches";
 import { asilposCardView } from "@/lib/pos-cards";
 import { ulkeOf } from "@/lib/sube-tipi";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { loadAnahtarUyumuKarti, type AnahtarUyumuKarti } from "@/server/asilpos/anahtar-uyumu";
 import { loadAsilposCard, type AsilposCardData } from "@/server/asilpos/status";
+import { istekDili } from "@/server/dil";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import type { ProductOption } from "../satislar/product-picker";
 import { GelenGunler, KasaRetleri } from "./asilpos-bolumleri";
 import { AsilposKeyTest, AsilposUnmatchedList } from "./asilpos-client";
+import { asilposKartMetin } from "./asilpos-metin";
 import { PosElsewhereCard } from "./pos-elsewhere";
 import { SectionCard } from "./section-card";
-
-/** Anahtarın nereden okunduğu (loadAsilposCard secretSource) */
-const SECRET_SOURCE_TEXT = {
-  panel: "Anahtar panelde saklı (şifreli).",
-  ortam: "Anahtar sunucunun ayarında.",
-  yok: "Anahtar yok.",
-} as const;
 
 /**
  * Ayarlar › AsilPOS (kasa) (docs/ASILPOS.md › Durum ve onarım, Geçiş günü): bağlantının durumu (kurulmadı, bağlı, geçiş
@@ -43,13 +40,19 @@ const SECRET_SOURCE_TEXT = {
  * bölümü (durumu, geçiş günü, günleri, anahtarı). Kasası AsilPOS olan şube seçiliyken yalnız onun bölümü; "Tümü"de her
  * kasanın adıyla bir bölüm; kasası AsilPOS olmayan şube ya da online kanal seçiliyken kart "Bu şubede kullanılmıyor"
  * satırına iner (durum okunmaz). İmzası doğrulanamayan isteklerin sayacı şubeye bağlanamaz: her bölümde görünür.
+ *
+ * Ayarlar'ın kendisi henüz çevrilmedi; kart okuyanın dilindedir ve dilini kendi kurar (docs/DIL.md)
  */
-export async function AsilposCard({
-  products,
-  scope,
-  branches,
-  anaAdmin = false,
-}: {
+export async function AsilposCard(props: KartProps) {
+  const dil = await istekDili();
+  return (
+    <DilKoku dil={dil}>
+      <AsilposKarti {...props} dil={dil} />
+    </DilKoku>
+  );
+}
+
+interface KartProps {
   products: ProductOption[];
   scope: string;
   branches: readonly BranchRow[];
@@ -58,10 +61,13 @@ export async function AsilposCard({
    * › Asıl yönetici). Öteki yöneticiye yalnız cümle
    */
   anaAdmin?: boolean;
-}) {
+}
+
+async function AsilposKarti({ products, scope, branches, anaAdmin = false, dil }: KartProps & { dil: Dil }) {
+  const m = asilposKartMetin(dil);
   const view = asilposCardView(scope, branches, kapsamliKisiOf() !== null);
   if (view.kind === "none") return null;
-  if (view.kind === "elsewhere") return <PosElsewhereCard id="asilpos" icon={<Store />} title="AsilPOS (kasa)" system="AsilPOS" users={view.users} />;
+  if (view.kind === "elsewhere") return <PosElsewhereCard id="asilpos" icon={<Store />} title={m.baslik} system="AsilPOS" users={view.users} dil={dil} />;
   const now = new Date();
   const [all, keys] = await Promise.all([
     Promise.all(
@@ -76,7 +82,7 @@ export async function AsilposCard({
     // şubelerle sınırlı yöneticide bölüm yok (öbür kasaların adı da yazılırdı)
     kapsamliKisiOf()
       ? null
-      : loadAnahtarUyumuKarti(undefined, now).catch((e) => {
+      : loadAnahtarUyumuKarti(undefined, now, undefined, dil).catch((e) => {
           console.error("AsilPOS anahtar uyumu okunamadı", e);
           return null;
         }),
@@ -84,9 +90,9 @@ export async function AsilposCard({
   const datas = all.filter((d): d is AsilposCardData => d !== null);
   if (datas.length !== all.length || !datas.length) {
     return (
-      <SectionCard id="asilpos" icon={<Store />} title="AsilPOS (kasa)" summary="Durum okunamadı">
+      <SectionCard id="asilpos" icon={<Store />} title={m.baslik} summary={m.okunamadiOzet}>
         <CardContent>
-          <Notice tone="bad" size="sm" title="AsilPOS bağlantısının durumu okunamadı; sayfayı yenileyin" />
+          <Notice tone="bad" size="sm" title={m.okunamadi} />
         </CardContent>
       </SectionCard>
     );
@@ -98,24 +104,20 @@ export async function AsilposCard({
   // "Tümü"de birden çok kasa açıkken bölümler ve özet şubenin adıyla (ModPOS kartının şube bölümleri gibi)
   const summary = [
     ...(keys?.uyarilar.map((u) => u.title) ?? []),
-    ...datas.map((d) => (view.named ? `${nameOf(d.branchId)}: ${asilposCardSummary(d).short}` : asilposCardSummary(d).short)),
+    ...datas.map((d) => (view.named ? `${nameOf(d.branchId)}: ${asilposCardSummary(d, dil).short}` : asilposCardSummary(d, dil).short)),
   ].join(" · ");
   const anySwitch = datas.some((d) => d.switchDay);
   return (
     <SectionCard
       id="asilpos"
       icon={<Store />}
-      title="AsilPOS (kasa)"
+      title={m.baslik}
       summary={summary}
       // Deneme cümlesi yalnız geçiş günü seçilmeden önce (sahibin isteği 24.11.2026)
-      description={
-        anySwitch
-          ? "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir."
-          : `Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. ${YAZILMIS_RAPOR_KALIR}`
-      }
+      description={anySwitch ? m.aciklama : `${m.aciklama} ${m.denemeAciklama}`}
     >
       <CardContent className="space-y-6">
-        {keys ? <KeySection data={keys} nameOf={nameOf} /> : null}
+        {keys ? <KeySection data={keys} nameOf={nameOf} dil={dil} /> : null}
         {datas.map((data) => (
           <TillSection
             key={data.branchId}
@@ -125,7 +127,8 @@ export async function AsilposCard({
             products={products}
             baglar={baglar}
             branchName={view.named ? nameOf(data.branchId) : null}
-            yabanci={yabanciKasa(branches.find((b) => b.id === data.branchId))}
+            yabanci={yabanciKasa(branches.find((b) => b.id === data.branchId), dil)}
+            dil={dil}
           />
         ))}
       </CardContent>
@@ -138,13 +141,13 @@ export async function AsilposCard({
  * biçimiyle çizer; "Tümü"de şilin lira diye görünmesin) ve satırlar paneldeki ürünlere bağlanmaz (urunBaglanir): bağlanmayan
  * adlar listesi yerine tek satır, ülkenin adıyla. Ana para birimli kasada null (bölüm bugünkü gibi)
  */
-function yabanciKasa(branch: BranchRow | undefined): { ulke: string } | null {
+function yabanciKasa(branch: BranchRow | undefined, dil: Dil): { ulke: string } | null {
   if (!branch || anaParaSubesi(branch)) return null;
-  return { ulke: ulkeOf(branch.country).ad.tr };
+  return { ulke: ulkeOf(branch.country).ad[dil] };
 }
 
 /** "Marina ve Tuzla" */
-const andList = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} ve ${names.at(-1)}` : (names[0] ?? ""));
+const andList = (names: readonly string[], ve: string) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} ${ve} ${names.at(-1)}` : (names[0] ?? ""));
 
 /**
  * Uzaktan ve site anahtarı (docs/ASILPOS.md › Şube kurulumu › Anahtar değişimi): panelin kasalara dağıttığı anahtarı iki
@@ -152,17 +155,18 @@ const andList = (names: readonly string[]) => (names.length > 1 ? `${names.slice
  * anahtarı (`_ONCEKI`) tanıyor mu ve tanımlı mı, kasalar güncel değerleri uyguladı mı, ve uyarılar adımlarıyla. Anahtar
  * ve sürüm gösterilmez. Kasalar şubeye göre değil: bütün kasaların bölümlerinin üstünde bir kez
  */
-function KeySection({ data, nameOf }: { data: AnahtarUyumuKarti; nameOf: (id: string) => string }) {
+function KeySection({ data, nameOf, dil }: { data: AnahtarUyumuKarti; nameOf: (id: string) => string; dil: Dil }) {
+  const { uclar: m, ve } = asilposKartMetin(dil);
   const { uygulayan, bekleyen } = data.kasalar;
   const kasalar = [
-    uygulayan.length ? `${andList(uygulayan.map(nameOf))} güncel değerleri uyguladı` : null,
-    bekleyen.length ? `${andList(bekleyen.map(nameOf))} gün kapanınca uygulayacak` : null,
+    uygulayan.length ? m.uyguladi(andList(uygulayan.map(nameOf), ve)) : null,
+    bekleyen.length ? m.uygulayacak(andList(bekleyen.map(nameOf), ve)) : null,
   ].filter(Boolean);
   return (
-    <section className="space-y-3" aria-label="Uzaktan ve site anahtarı">
+    <section className="space-y-3" aria-label={m.baslik}>
       <div className="space-y-1.5 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <p className="font-medium text-ink">Uzaktan ve site anahtarı</p>
+          <p className="font-medium text-ink">{m.baslik}</p>
           <AsilposKeyTest />
         </div>
         {data.hedefler.map((h) => (
@@ -170,17 +174,17 @@ function KeySection({ data, nameOf }: { data: AnahtarUyumuKarti; nameOf: (id: st
             <Badge tone={!h.sonuc ? "gray" : hedefUyumlu(h.sonuc) ? "green" : h.sonuc.durum === "red" || h.sonuc.durum === "kapali" ? "red" : "amber"} dot>
               {h.ad}
             </Badge>
-            <span className="text-ink-soft">{durumMetni(h.sonuc)}</span>
+            <span className="text-ink-soft">{durumMetni(h.sonuc, dil)}</span>
             {h.notlar.length ? <span className="text-ink-mute">· {h.notlar.join(" · ")}</span> : null}
           </p>
         ))}
         <p className="text-[13px] leading-5 text-pretty text-ink-mute">
-          {data.sinama ? `Son sınama ${dateTimeTR(data.sinama.at)}.` : data.eskiDegerlerle ? "Değerler son sınamadan sonra değişti; kasa sorunca ya da düğmeyle yeniden sınanır." : "Henüz sınanmadı."}{" "}
-          {kasalar.length ? `Kasalar: ${kasalar.join("; ")}.` : `Son ${KASA_RAPORU_GUN} günde bağlantıyı soran kasa yok.`}
+          {data.sinama ? m.sonSinama(bicim(dil).tarihSaat(data.sinama.at)) : data.eskiDegerlerle ? m.degisti : m.sinanmadi}{" "}
+          {kasalar.length ? m.kasalar(kasalar.join("; ")) : m.soranYok(KASA_RAPORU_GUN)}
         </p>
       </div>
       {data.uyarilar.map((u) => (
-        <Notice key={u.hedef} tone={u.kind === "danger" ? "bad" : u.kind === "warning" ? "warn" : "neutral"} size="sm" title={u.title} text={u.text} detailsLabel="Ne yapılmalı" defaultOpen>
+        <Notice key={u.hedef} tone={u.kind === "danger" ? "bad" : u.kind === "warning" ? "warn" : "neutral"} size="sm" title={u.title} text={u.text} detailsLabel={m.neYapilmali} defaultOpen>
           <ol className="list-decimal space-y-1 pl-4">
             {u.steps.map((step) => (
               <li key={step}>{step}</li>
@@ -201,6 +205,7 @@ function TillSection({
   branchName,
   anaAdmin,
   yabanci,
+  dil,
 }: {
   data: AsilposCardData;
   now: Date;
@@ -211,8 +216,11 @@ function TillSection({
   anaAdmin: boolean;
   /** Para birimi ana para birimi olmayan kasa (yabanciKasa); null: bölüm bugünkü gibi */
   yabanci: { ulke: string } | null;
+  dil: Dil;
 }) {
-  const sum = asilposCardSummary(data);
+  const m = asilposKartMetin(dil);
+  const { num, money } = bicim(dil);
+  const sum = asilposCardSummary(data, dil);
   return (
     <section className="space-y-4" aria-label={branchName ? `AsilPOS · ${branchName}` : undefined}>
         {branchName ? <p className="text-sm font-semibold text-ink">{branchName}</p> : null}
@@ -231,46 +239,39 @@ function TillSection({
           {sum.raporNotu ? <p className="text-[13px] leading-5 text-pretty text-ink-mute">{sum.raporNotu}</p> : null}
           {/* Anahtarın nereden okunduğu; kartı şubenin sayfasında (Şube ayarları › AsilPOS bağlantısı), değiştirmek Yönetim konsolunda */}
           <p className="text-[13px] leading-5 text-pretty text-ink-mute">
-            {SECRET_SOURCE_TEXT[data.secretSource ?? "yok"]}{" "}
+            {m.kaynak[data.secretSource ?? "yok"]}{" "}
             <Link href={`/panel/subeler/${encodeURIComponent(data.branchId)}#asilpos`} className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
-              Şube ayarları › AsilPOS bağlantısı
+              {m.kaynak.git}
             </Link>
           </p>
         </div>
 
-        <KasaRetleri data={data} now={now} />
+        <KasaRetleri data={data} now={now} dil={dil} />
 
         {/* Geçiş günü burada salt okunur: değiştirmek Yönetim konsolunda (K-C; saveAsilposSwitchDay yalnız konsol oturumuyla) */}
         <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="text-ink">
-            <span className="text-ink-mute">AsilPOS&apos;a geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (gelen günler deneme)"}
+            <span className="text-ink-mute">{m.gecis.etiket}</span> {data.switchDay ? dayMonthYearTR(data.switchDay, dil) : m.gecis.yok}
           </p>
-          <KonsolNotu href={anaAdmin ? panelden(`${konsolSubeYolu(data.branchId)}#gecis-gunu`) : null} konu="Geçiş gününü değiştirmek" />
+          <KonsolNotu href={anaAdmin ? panelden(`${konsolSubeYolu(data.branchId)}#gecis-gunu`) : null} konu={m.gecis.degistirmek} />
         </div>
 
         {/* Yabancı para birimli kasa (P12): Z tutarı yazılmaz */}
-        <GelenGunler data={data} tutar={yabanci ? undefined : money} />
+        <GelenGunler data={data} tutar={yabanci ? undefined : money} dil={dil} />
 
         {yabanci ? (
           // Yabancı para birimli kasanın satırları ürüne bağlanmaz (P12): bağlanmayan adlar listesi ve Bağla yok
           data.unmatchedCount || data.unmatchedIkramCount ? (
-            <p className="text-[13px] leading-5 text-pretty text-ink-mute">Bu şubenin satırları ürüne bağlanmaz ({yabanci.ulke} kataloğu ayrı).</p>
+            <p className="text-[13px] leading-5 text-pretty text-ink-mute">{m.adlar.yabanci(yabanci.ulke)}</p>
           ) : null
         ) : !baglar ? (
           data.unmatchedCount || data.unmatchedIkramCount ? (
-            <p className="text-[13px] leading-5 text-pretty text-ink-mute">
-              Ürüne bağlanamayan POS adları: {num(data.unmatchedCount + data.unmatchedIkramCount)}. Bağlamak bütün Türk lirası şubelerini etkiler; o şubelerin hepsini gören yönetici yapar.
-            </p>
+            <p className="text-[13px] leading-5 text-pretty text-ink-mute">{m.adlar.sinirli(num(data.unmatchedCount + data.unmatchedIkramCount))}</p>
           ) : null
         ) : data.unmatchedCount ? (
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-ink-soft">
-              Ürüne bağlanamayan POS adları: {num(data.unmatchedCount)}{" "}
-              <InfoTip
-                text={`${
-                  data.switchDay ? "Geçiş gününden önceki günlerde hiçbir hesaba girmez; sonrasında" : "Geçiş günü seçilene kadar hiçbir hesaba girmez; sonra"
-                } ciroya girer, maliyeti ortalama maliyet oranıyla tahmin edilir, stoğa ve Tutarlılık'a girmez. Adı buradan bir ürüne bağlayın ya da ürünü Ürünler › Site menüsü'nde sitenin kalemine bağlayın; kayıtlı günler de güncellenir.`}
-              />
+              {m.adlar.baslik(num(data.unmatchedCount))} <InfoTip text={m.adlar.ipucu(data.switchDay !== null)} />
             </p>
             <AsilposUnmatchedList items={data.unmatched} more={data.unmatchedCount - data.unmatched.length} products={products} />
           </div>
@@ -280,8 +281,7 @@ function TillSection({
           // Yalnız ikram edilen kalem satış listesine düşmez: tüketime girmesi için burada bağlanır (denetim B10)
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-ink-soft">
-              İkramda ürüne bağlanamayan POS adları: {num(data.unmatchedIkramCount)}{" "}
-              <InfoTip text="İkram, zayi ya da hazırlandıktan sonra iptal edilen ama ürüne bağlanamayan kalem Tutarlılık'a girmez. Adı buradan bir ürüne bağlayın ya da ürünü Ürünler › Site menüsü'nde sitenin kalemine bağlayın; geçmiş günlerin ikramı da o ürünle sayılır." />
+              {m.adlar.ikramBaslik(num(data.unmatchedIkramCount))} <InfoTip text={m.adlar.ikramIpucu} />
             </p>
             <AsilposUnmatchedList items={data.unmatchedIkram} more={data.unmatchedIkramCount - data.unmatchedIkram.length} products={products} ikram />
           </div>

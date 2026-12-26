@@ -308,7 +308,7 @@ test("ekranlar (K-C): ladmin'de asıl yönetici işleri salt okunur, yerinde tek
   // Geçiş günü: ladmin'de salt okunur; form yalnız konsolda (kilit seçeneği kalktı)
   const kart = read("src/app/panel/ayarlar/asilpos-card.tsx");
   assert.doesNotMatch(kart, /AsilposSwitchDayForm/);
-  assert.match(kart, /<KonsolNotu href=\{anaAdmin \? panelden\(`\$\{konsolSubeYolu\(data\.branchId\)\}#gecis-gunu`\) : null\} konu="Geçiş gününü değiştirmek" \/>/);
+  assert.match(kart, /<KonsolNotu href=\{anaAdmin \? panelden\(`\$\{konsolSubeYolu\(data\.branchId\)\}#gecis-gunu`\) : null\} konu=\{m\.gecis\.degistirmek\} \/>/);
   assert.doesNotMatch(read("src/components/sube-islemleri/gecis-gunu.tsx"), /locked/);
   // Kullanıcılar & roller: etiket ve satır anahtarı; yönetici satırları herkese salt okunur, satırda ve pencerede tek
   // cümle; Yönetici rolü eklemede ve düzenlemede kapalı. Hesabım: asıl yöneticinin e-postası sabit

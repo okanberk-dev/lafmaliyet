@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 
 import { ButtonLink } from "@/components/ui/button";
 import { BRANCH_PARAM } from "@/lib/branches";
-import { POS_ELSEWHERE, posElsewhereText } from "@/lib/pos-cards";
+import { asilposDurumMetin } from "@/lib/asilpos/durum-metin";
+import type { Dil } from "@/lib/dil";
+import { posElsewhereText } from "@/lib/pos-cards";
 
 import { SectionCard } from "./section-card";
 import type { SettingsSectionId } from "./sections";
@@ -19,6 +21,7 @@ export function PosElsewhereCard({
   title,
   system,
   users,
+  dil,
 }: {
   id: Extract<SettingsSectionId, "asilpos">;
   icon: ReactNode;
@@ -27,17 +30,19 @@ export function PosElsewhereCard({
   system: string;
   /** Sistemin kullanıldığı şubeler */
   users: readonly { id: string; name: string }[];
+  dil: Dil;
 }) {
+  const m = asilposDurumMetin(dil).baskaSubede;
   return (
     <SectionCard
       id={id}
       icon={icon}
       title={title}
-      summary={POS_ELSEWHERE}
-      description={`${POS_ELSEWHERE}. ${posElsewhereText(system, users)}`}
+      summary={m.ozet}
+      description={`${m.ozet}. ${posElsewhereText(system, users, dil)}`}
       actions={users.map((b) => (
         <ButtonLink key={b.id} href={`/panel/ayarlar?${BRANCH_PARAM}=${encodeURIComponent(b.id)}#${id}`} variant="secondary" className="min-h-11">
-          {b.name} ayarlarına geç
+          {m.git(b.name)}
         </ButtonLink>
       ))}
     />

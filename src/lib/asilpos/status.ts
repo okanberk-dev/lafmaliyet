@@ -3,13 +3,14 @@ import { z } from "zod";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 
 import { DURUM_ANAHTARI, ZIL_ONEKI } from "./eski-adlar";
-import { KASA_GIDEN_KUTUSU, KASA_SUBE_KIMLIGI } from "./kasa-yollari";
+import { KASA_SUBE_KIMLIGI } from "./kasa-yollari";
 
 import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
-import { dateTimeTR } from "@/lib/format";
+import { bicim } from "@/lib/dil/bicim";
 import { paraBirimiAdi } from "@/lib/yabanci-rapor";
 import { addDays, dayLocativeTR, dayMonthTR } from "@/lib/reminders";
 
+import { asilposDurumMetin } from "./durum-metin";
 import { dayMonthYearTR, daysUntilText, isAsilposDay } from "./switch";
 import { asilposZilMetin } from "./zil-metin";
 
@@ -86,10 +87,10 @@ export interface AsilposRejection {
 export const KESIR_NEDENI = "kesir";
 
 /** AsilPOS'ta reddedilen ya da silinen günü yeniden gönderen yol (AsilPOS kendisi yeniden denemez) */
-export const ASILPOS_RESEND_PATH = "AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder";
+export const ASILPOS_RESEND_PATH = asilposDurumMetin.tr.gonderYolu;
 
 /** AsilPOS'un reddi yeniden denemediğinin ve elle gönderimin cümlesi (kart, silme penceresi) */
-export const ASILPOS_RESEND_HINT = `AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: ${ASILPOS_RESEND_PATH}'e basın.`;
+export const ASILPOS_RESEND_HINT = asilposDurumMetin.tr.gonderIpucu;
 
 /** Güne göre saklanan açık retlerin üst sınırı (en eskisi düşer) */
 export const MAX_DAY_REJECTIONS = 10;
@@ -191,29 +192,23 @@ export function peekPosDay(raw: string): { date: string | null; zNo: number | nu
 /** "26 Ekim" (yıl bu yılsa yazılmaz) */
 const dayText = (d: string, today: string, dil: Dil = VARSAYILAN_DIL) => (d.slice(0, 4) === today.slice(0, 4) ? dayMonthTR(d, dil) : dayMonthYearTR(d, dil));
 
-/** Son retin kullanıcıya metni (yöneticiye; Ayarlar kartı) */
-export function rejectionText(e: AsilposRejection, today: string): string {
-  const day = e.date ? dayText(e.date, today) : null;
+/** Son retin kullanıcıya metni (yöneticiye; Ayarlar kartı ve şubenin sayfası), okuyanın dilinde */
+export function rejectionText(e: AsilposRejection, today: string, dil: Dil = VARSAYILAN_DIL): string {
+  const m = asilposDurumMetin(dil).ret;
+  const day = e.date ? dayText(e.date, today, dil) : null;
   switch (e.error) {
     case "z_conflict":
-      return `${day ?? "O gün"} için panelde Z ${e.zNo ?? "?"} kayıtlı; AsilPOS ${e.sentZNo !== null ? `Z ${e.sentZNo}` : "başka bir Z"} gönderdi, hiçbir şey yazılmadı. AsilPOS'taki doğruysa bu günün kaydını silin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS reddedilen günü kendisi yeniden denemez); AsilPOS'taki fazlaysa orada düzeltin.`;
+      return m.zCakisti(day, String(e.zNo ?? "?"), e.sentZNo);
     case "invalid":
-      if (e.reason === KESIR_NEDENI) {
-        return `Gün sonunda küsuratlı tutar var${day ? ` (${day})` : ""}: ilk alan ${e.field ?? "bilinmiyor"}. Şubenin para birimi (${paraBirimiAdi(e.expected)}) kesirsiz, tutarlar tam sayı olmalı; hiçbir şey yazılmadı. AsilPOS'ta o günün tutarlarını düzeltin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
-      }
-      return `Gün sonu sözleşmeye uymadı${day ? ` (${day})` : ""}: ilk sorunlu alan ${e.field ?? "bilinmiyor"}. Hiçbir şey yazılmadı; AsilPOS'un sürümü panelle uyumlu mu? Düzeltilince ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
+      return e.reason === KESIR_NEDENI ? m.kusurat(day, e.field, paraBirimiAdi(e.expected, dil)) : m.sozlesme(day, e.field);
     case "wrong_branch":
-      return `AsilPOS'un kasası${e.sube ? ` "${e.sube}"` : " başka bir"} şubeye ayarlı${day ? ` (${day})` : ""}; panel AsilPOS'un gün sonunu ${e.expected ? `"${e.expected}"` : "AsilPOS'un"} şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
+      return m.baskaSube(day, e.sube || null, e.expected || null);
     case "currency_mismatch":
-      return `AsilPOS'un kasası gün sonunu ${
-        e.currency
-          ? `${e.currency} para birimiyle gönderdi${day ? ` (${day})` : ""}, ama şubenin para birimi ${e.expected ?? "bu değil"}`
-          : `şubenin para biriminden${e.expected ? ` (${e.expected})` : ""} farklı bir para birimiyle gönderdi${day ? ` (${day})` : ""}`
-      }; hiçbir şey yazılmadı. Kasanın şubesini ve ülkesini denetleyin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
+      return m.paraBirimi(day, e.currency || null, e.expected || null);
     case "server_error":
-      return `Panel gün sonunu yazamadı${day ? ` (${day})` : ""}: veritabanı hatası. AsilPOS kendisi yeniden dener; sürerse Vercel günlüğünde [asilpos].`;
+      return m.yazilamadi(day);
     default:
-      return `${e.status} ${e.error}${day ? ` (${day})` : ""}`;
+      return m.baska(day, `${e.status} ${e.error}`);
   }
 }
 
@@ -260,6 +255,7 @@ function rejectionBellBody(e: AsilposRejection & { date: string }, today: string
       if (e.reason === KESIR_NEDENI) return m.kusuratGovde(day, e.field ?? m.birAlan, paraBirimiAdi(e.expected, dil));
       return m.sozlesmeGovde(day, e.field ?? m.bilinmiyor);
     case "wrong_branch":
+      // dil-sabit: kasanın yolu yalnız Türkçe cümlede geçer (zil-metin.ts)
       return m.subeGovde(day, e.sube ? `"${e.sube}"` : m.baskaBirSube, e.expected ? `"${e.expected}"` : m.asilposSubesi, KASA_SUBE_KIMLIGI);
     default:
       return subeSayfasinda ? m.yazilmadiSubede(day) : m.yazilmadi(day);
@@ -300,19 +296,17 @@ export function rejectionBells(o: {
 }
 
 /** Silinen (ya da panelde olmayan) 409 gününün satırı: AsilPOS'tan elle gönderim bekleniyor */
-export function clearedText(e: AsilposRejection, today: string): string {
-  const day = e.date ? dayText(e.date, today) : "O gün";
-  const what = e.clearedAt ? `${day} kaydı ${dateTimeTR(e.clearedAt)} silindi` : `${day} kaydı panelde yok`;
-  return `${what}. ${ASILPOS_RESEND_HINT}`;
+export function clearedText(e: AsilposRejection, today: string, dil: Dil = VARSAYILAN_DIL): string {
+  const m = asilposDurumMetin(dil);
+  const day = e.date ? dayText(e.date, today, dil) : null;
+  return `${e.clearedAt ? m.ret.silindi(day, bicim(dil).tarihSaat(e.clearedAt)) : m.ret.kayitYok(day)}. ${m.gonderIpucu}`;
 }
 
 /** İmzası doğrulanamayan isteklerin metni (yabancı bir istek de olabilir: suçlamadan) */
-export function unverifiedText(u: AsilposUnverified): string {
-  const what =
-    u.lastStatus === 413
-      ? "Gövdesi 256 KB'ı aşan istek geldi; AsilPOS'tansa gönderdiğine bakın"
-      : "İmzası doğrulanamayan istek geldi; AsilPOS'tansa anahtarı ve kafedeki saati (±5 dk) denetleyin";
-  return `${what}. Son ${dateTimeTR(u.lastAt)}, şimdiye dek en az ${u.count.toLocaleString("tr-TR")} kez.`;
+export function unverifiedText(u: AsilposUnverified, dil: Dil = VARSAYILAN_DIL): string {
+  const m = asilposDurumMetin(dil).imzasiz;
+  const b = bicim(dil);
+  return m.sayac(u.lastStatus === 413 ? m.buyuk : m.imza, b.tarihSaat(u.lastAt), b.num(u.count));
 }
 
 /** İmzasız istek son başarılı gönderimden sonra mı geldi (önceyse bağlantı o günden beri çalışıyor: uyarı değil) */
@@ -395,23 +389,15 @@ export interface AsilposCardSummary {
  * değişkenin adı. `legacy` değilse (Marina dışındaki kasa) ortamdaki değişken o şubeye hiç hizmet etmez: şubenin anahtarı
  * söylenir (inceleme 27 Kasım)
  */
-const secretText = (p: "missing" | "short" | "same_as_site" | "same_as_other_branch", name = "ASILPOS_SYNC_SECRET", legacy = true): string => {
-  if (p === "same_as_other_branch") return "anahtar başka bir şubenin AsilPOS anahtarıyla aynı";
-  const key = legacy ? name : "şube anahtarı";
-  return p === "missing" ? `${key} yok` : p === "short" ? `${key} 32 karakterden kısa` : `${key} sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı`;
+const secretText = (p: "missing" | "short" | "same_as_site" | "same_as_other_branch", dil: Dil, name = "ASILPOS_SYNC_SECRET", legacy = true): string => {
+  const m = asilposDurumMetin(dil).ozet.anahtar;
+  if (p === "same_as_other_branch") return m.baskaSubenin;
+  const key = legacy ? name : m.subeAnahtari;
+  return p === "missing" ? m.yok(key) : p === "short" ? m.kisa(key) : m.siteninki(key);
 };
 
 /** Cümlenin ilk harfi büyük */
-const capital = (s: string) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
-
-/** Marina dışındaki kasada anahtarın yolu: ortamdaki değişken değil, şubenin kendi anahtarı */
-const BRANCH_KEY_HINT = "Şube ayarları'ndan anahtar kaydedin ya da kurulum kodu gönderin.";
-
-/** Geçiş gününden önceki günlerin satırı: yazılmış Kasa raporu kayıttır, silinene kadar sayılır */
-const denemeSatiri = (n: number) => `${n} deneme günü: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır.`;
-
-/** Geçiş gününden bu yana: "10 Kasım'dan beri" */
-const sinceText = (d: string) => `${dayLocativeTR(d)}n beri`;
+const capital = (s: string, dil: Dil) => s.charAt(0).toLocaleUpperCase(dil) + s.slice(1);
 
 /**
  * Güne bağlanamayan ret (500 ya da gövdesi okunamayan 400) taze mi: gününe göre izlenemez, son başarılı gönderimden
@@ -425,10 +411,12 @@ export function isFreshRejection(e: AsilposRejection, ok: AsilposOk | null): boo
  * Kartın özeti. Sakin dil (sahibin 26 Ekim kararı): kurulmamış bağlantı ve seçilmemiş geçiş günü hata değildir, kasa
  * ModPOS'tur. Rozet bağlantının durumudur; kırmızı yalnız geçiş günü seçili ama bağlantı kapalıyken (AsilPOS günleri
  * gelemez). Retler kartta ayrı kutulardadır (açık günlü ret ve taze güne bağlanamayan ret kırmızı, elle gönderim
- * bekleyen turuncu); telefonda kapalı özetin başına yazılır.
+ * bekleyen turuncu); telefonda kapalı özetin başına yazılır. Metinler okuyanın dilinde; asistan ve konsol sihirbazları
+ * Türkçesini okur (dil verilmez).
  */
-export function asilposCardSummary(c: AsilposCardInput): AsilposCardSummary {
-  const s = summaryOf(c);
+export function asilposCardSummary(c: AsilposCardInput, dil: Dil = VARSAYILAN_DIL): AsilposCardSummary {
+  const s = summaryOf(c, dil);
+  const m = asilposDurumMetin(dil).ozet;
   const linked = c.secretProblem === null;
   const dayRejections: CardDayRejection[] = [];
   for (const e of Object.values(c.state.rejections)) {
@@ -444,33 +432,34 @@ export function asilposCardSummary(c: AsilposCardInput): AsilposCardSummary {
   const waiting = dayRejections.filter((x) => x.status === "cleared");
   const alerts = linked ? open.length + (undated?.fresh ? 1 : 0) : 0;
   const prefix: string[] = [];
-  if (alerts === 1) prefix.push(open.length ? `${dayText(open[0].rejection.date, c.today)} gönderimi reddedildi` : "Son gönderim reddedildi");
-  else if (alerts > 1) prefix.push(`${alerts} gönderim reddedildi`);
+  if (alerts === 1) prefix.push(open.length ? m.gunReddedildi(dayText(open[0].rejection.date, c.today, dil)) : m.sonReddedildi);
+  else if (alerts > 1) prefix.push(m.reddedilen(alerts));
   if (linked && waiting.length) {
-    prefix.push(`${waiting.length === 1 ? dayText(waiting[0].rejection.date, c.today) : `${waiting.length} gün`} için AsilPOS'tan Gönder bekleniyor`);
+    prefix.push(waiting.length === 1 ? m.gunBekleniyor(dayText(waiting[0].rejection.date, c.today, dil)) : m.gunlerBekleniyor(waiting.length));
   }
   return { ...s, dayRejections, undated, alerts, short: [...prefix, s.headline].join(" · ") };
 }
 
-function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections" | "undated" | "alerts" | "short"> {
+function summaryOf(c: AsilposCardInput, dil: Dil): Omit<AsilposCardSummary, "dayRejections" | "undated" | "alerts" | "short"> {
+  const m = asilposDurumMetin(dil).ozet;
   const lines: string[] = [];
-  const last = c.lastDay ? `Son gün sonu ${dayText(c.lastDay.date, c.today)} (Z ${c.lastDay.zNo}), alındı ${dateTimeTR(c.lastDay.receivedAt)}.` : null;
+  const last = c.lastDay ? m.sonGun(dayText(c.lastDay.date, c.today, dil), c.lastDay.zNo, bicim(dil).tarihSaat(c.lastDay.receivedAt)) : null;
 
   if (c.secretProblem) {
     const legacy = c.secretLegacy ?? true;
-    const problem = secretText(c.secretProblem, c.secretEnvName, legacy);
+    const problem = secretText(c.secretProblem, dil, c.secretEnvName, legacy);
     if (c.switchDay) {
       return {
         tone: "red",
-        badge: "Bağlantı kapalı",
-        headline: `Geçiş günü seçili (${dayMonthYearTR(c.switchDay)}) ama ${problem}: AsilPOS günleri gelemez.`,
-        lines: [last, legacy ? null : BRANCH_KEY_HINT].filter((x): x is string => x !== null),
+        badge: m.baglantiKapali,
+        headline: m.gelemez(dayMonthYearTR(c.switchDay, dil), problem),
+        lines: [last, legacy ? null : m.anahtar.subeyeKaydedin].filter((x): x is string => x !== null),
         raporNotu: null,
       };
     }
-    if (c.secretProblem !== "missing") lines.push(`${capital(problem)}: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin.`);
-    if (c.totalDays) lines.push(`Daha önce gelen ${c.totalDays} gün saklanıyor: ürün satışları sayılmıyor, yazılmış Kasa raporu sayılır.`);
-    return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: "Kurulmadı", headline: "Henüz kurulmadı · eski kasa kullanılıyor.", lines, raporNotu: null };
+    if (c.secretProblem !== "missing") lines.push(m.anahtar.kapali(capital(problem, dil)));
+    if (c.totalDays) lines.push(m.saklanan(c.totalDays));
+    return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: m.kurulmadi, headline: m.henuzKurulmadi, lines, raporNotu: null };
   }
 
   let tone: CardTone;
@@ -479,39 +468,34 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
   let raporNotu: string | null = null;
   if (!c.switchDay) {
     tone = "green";
-    badge = "Bağlı";
-    headline = c.totalDays
-      ? "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor (deneme)."
-      : "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.";
+    badge = m.bagli;
+    headline = c.totalDays ? m.bagliDeneme : m.bagliGelmedi;
     if (last) lines.push(last);
-    if (c.totalDays) lines.push(denemeSatiri(c.totalDays));
+    if (c.totalDays) lines.push(m.denemeGunleri(c.totalDays));
   } else if (c.switchDay > c.today) {
     tone = "blue";
-    badge = "Geçiş bekliyor";
-    headline = `Geçiş günü ${dayMonthYearTR(c.switchDay)} (${daysUntilText(c.switchDay, c.today)}). O güne kadar eski kasa geçerli.`;
+    badge = m.gecisBekliyor;
+    headline = m.gecisGunu(dayMonthYearTR(c.switchDay, dil), String(daysUntilText(c.switchDay, c.today, dil)));
     if (last) lines.push(last);
-    if (c.trialDays) lines.push(denemeSatiri(c.trialDays));
+    if (c.trialDays) lines.push(m.denemeGunleri(c.trialDays));
   } else {
     tone = "green";
     badge = "AsilPOS";
-    headline = `Kasa AsilPOS (${sinceText(c.switchDay)}).`;
+    headline = m.kasaAsilpos(dayLocativeTR(c.switchDay, dil));
     if (c.lastDay && isAsilposDay(c.lastDay.date, c.switchDay)) lines.push(last!);
     else if (c.switchDay < c.today) {
       tone = "amber";
-      lines.push("Geçiş gününden beri henüz gün sonu gelmedi.");
+      lines.push(m.gecistenBeriYok);
     }
     if (c.trialDays) {
-      lines.push(`Geçiş gününden önceki ${c.trialDays} gün deneme (sayılmıyor).`);
-      raporNotu = "Deneme günlerinde ürün satışları sayılmaz, yazılmış Kasa raporu sayılır.";
+      lines.push(m.gecistenOnce(c.trialDays));
+      raporNotu = m.raporNotu;
     }
   }
   if (c.missing.length) {
     if (tone === "green") tone = "amber";
-    const shown = c.missing.slice(-6).map((d) => dayText(d, c.today));
-    const more = c.missing.length - shown.length;
-    lines.push(
-      `Gün sonu gelmeyen ${c.missing.length} gün: ${shown.join(", ")}${more > 0 ? ` ve ${more} gün daha` : ""}. AsilPOS'ta ${KASA_GIDEN_KUTUSU}na bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider.`,
-    );
+    const shown = c.missing.slice(-6).map((d) => dayText(d, c.today, dil));
+    lines.push(m.eksikGunler(c.missing.length, shown.join(", "), c.missing.length - shown.length));
   }
   return { tone, badge, headline, lines, raporNotu };
 }

@@ -5,7 +5,8 @@
 
 import { createRequire } from "node:module";
 
-import { createElement, type ComponentProps, type Context, type FunctionComponent, type ReactElement, type ReactNode } from "react";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { createElement, isValidElement, type ComponentProps, type Context, type FunctionComponent, type ReactElement, type ReactNode } from "react";
 
 import { DilSaglayici } from "../../src/components/dil/dil-saglayici";
 import type { Dil } from "../../src/lib/dil";
@@ -19,18 +20,33 @@ import { dildeCiz } from "./kullanici-cizimleri";
 
 const require = createRequire(import.meta.url);
 
-type Yanit = { ok: true; data: unknown } | { ok: false; error: string } | { ok: false; metin: string };
+export type Yanit = { ok: true; data: unknown } | { ok: false; error: string } | { ok: false; metin: string };
 /** Eylemlere giden değerler ve ekrana çıkan bildirimler */
 export const gonderilen: { ad: string; arg: unknown[] }[] = [];
-export const bildirimler: { tur: "success" | "error"; metin: string; aciklama?: string }[] = [];
+interface Bildirim {
+  tur: "success" | "error" | "warning";
+  metin: string;
+  aciklama?: string;
+}
+export const bildirimler: Bildirim[] = [];
 let yanit: (ad: string, arg: unknown[]) => Yanit = () => ({ ok: true, data: {} });
 
+/** Modülün yerine sahtesini koyar (`yol` bu klasöre göre) */
+export function koy(yol: string, exports: unknown): void {
+  const p = require.resolve(yol);
+  require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+}
+/** Eylem dosyasının sahtesi: gelen değeri `gonderilen`e yazar, olayın yanıtını döner */
+export const eylemTaklidi = (yol: string, adlar: readonly string[]): void =>
+  koy(yol, Object.fromEntries(adlar.map((ad) => [ad, async (...arg: unknown[]) => (gonderilen.push({ ad, arg }), yanit(ad, arg))])));
+/** Bildirim balonunun sahtesi */
+export function bildirimTaklidi(): void {
+  const bildir = (tur: Bildirim["tur"]) => (metin: string, ek?: { description?: string }) => void bildirimler.push({ tur, metin, ...(ek?.description ? { aciklama: ek.description } : {}) });
+  koy("sonner", { toast: { success: bildir("success"), error: bildir("error"), warning: bildir("warning") }, Toaster: () => null });
+}
+
 export function subeEylemleriniTaklitEt(): void {
-  const koy = (yol: string, exports: unknown) => {
-    const p = require.resolve(yol);
-    require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
-  };
-  const taklit = (yol: string, adlar: readonly string[]) => koy(yol, Object.fromEntries(adlar.map((ad) => [ad, async (...arg: unknown[]) => (gonderilen.push({ ad, arg }), yanit(ad, arg))])));
+  const taklit = eylemTaklidi;
   koy("server-only", {});
   taklit("../../src/server/actions/branch-settings", [
     "setBranchFeature", "saveBranchCalendar", "saveBranchIdentity", "saveBlindCount", "saveInvoiceToStock", "saveStockLedgerKip", "saveTillDevice", "saveShiftPresets", "saveOzetTabani", "setBranchSettingLink", "saveAsilposSecret",
@@ -38,8 +54,7 @@ export function subeEylemleriniTaklitEt(): void {
   taklit("../../src/server/actions/branch-hours", ["saveBranchHours"]);
   taklit("../../src/server/actions/menu-kaynagi", ["setMenuKaynagi"]);
   taklit("../../src/server/actions/magaza-urun", ["magazaKdvKaydet"]);
-  const bildir = (tur: "success" | "error") => (metin: string, ek?: { description?: string }) => void bildirimler.push({ tur, metin, ...(ek?.description ? { aciklama: ek.description } : {}) });
-  koy("sonner", { toast: { success: bildir("success"), error: bildir("error") }, Toaster: () => null });
+  bildirimTaklidi();
 }
 
 // ---------------------------------------------------------------- Uydurma veri
@@ -83,7 +98,7 @@ const ENGELLI = rapor({
 const kasaBildirimi = (kip: MenuKaynagi | null, uygulanan: string | null = "a1") => ({ kip, uygulanan, at: "2026-11-25T06:20:00.000Z" });
 
 /** Kartların bütün durumları: ad → bileşen ve prop'ları (`dil`: sunucunun okuyanın dilinde kurduğu prop'lar için) */
-type Parca = { bilesen: FunctionComponent<never>; props: (dil: Dil) => object };
+export type Parca = { bilesen: FunctionComponent<never>; props: (dil: Dil) => object };
 
 async function parcalar(): Promise<Record<string, Parca>> {
   const { BRANCH_FEATURES, featureListFor } = await import("../../src/lib/branch-features");
@@ -201,22 +216,24 @@ async function parcalar(): Promise<Record<string, Parca>> {
 }
 
 /** Parça adı → dilde çizimi */
-export async function subeCizimleri(): Promise<Record<string, (dil: Dil) => string>> {
-  const p = await parcalar();
+export const subeCizimleri = async (): Promise<Record<string, (dil: Dil) => string>> => parcalariCiz(await parcalar());
+
+export function parcalariCiz(p: Record<string, Parca>): Record<string, (dil: Dil) => string> {
   return Object.fromEntries(Object.entries(p).map(([ad, x]) => [ad, (dil: Dil) => dildeCiz(dil, createElement(x.bilesen as FunctionComponent<object>, x.props(dil) as object), { yol: "/panel/subeler" })]));
 }
 
 // ---------------------------------------------------------------- Dokunuşlar
 
 type El = ReactElement<Record<string, unknown>>;
+const YONLENDIRICI = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
 /** Bileşenin dil bağlamı (dil-saglayici.tsx dışarı vermez): sağlayıcının çizdiği öğenin türü ve değeri */
 function dilBaglami(dil: Dil): Map<Context<unknown>, unknown> {
   const el = sahne(DilSaglayici, { dil, children: null } as ComponentProps<typeof DilSaglayici>).agac as El;
   return new Map([[el.type as unknown as Context<unknown>, el.props.value]]);
 }
 
-const adi = (el: El) => (typeof el.type === "string" ? el.type : ((el.type as { displayName?: string; name?: string }).displayName ?? (el.type as { name?: string }).name ?? ""));
-interface Dokunus {
+export const adi = (el: El) => (typeof el.type === "string" ? el.type : ((el.type as { displayName?: string; name?: string }).displayName ?? (el.type as { name?: string }).name ?? ""));
+export interface Dokunus {
   /** Alanın kimliğiyle yazar */
   yaz(id: string, deger: string): void;
   /** `n`'inci anahtarı (ToggleRow) çevirir */
@@ -225,14 +242,18 @@ interface Dokunus {
   bas(n: number): void;
   /** Açık onay penceresini onaylar */
   onayla(): void;
+  /** Açık parola penceresini onaylar; pencerede kalan hatayı döndürür */
+  parolayla(): Promise<string | null>;
+  /** Açık penceredeki (Dialog) `n`'inci alt düğmeye basar */
+  pencerede(n: number): void;
   ciz(): string;
   s: Sahne<object>;
 }
 
 /** Ad → [parça, dokunuşlar, eylemin yanıtı] */
-type Olay = [parca: string, yap: (d: Dokunus) => void | Promise<void>, yanit?: Yanit];
-const TAMAM = (data: unknown): Yanit => ({ ok: true, data });
-const RET: Yanit = { ok: false, error: "Refused" };
+export type Olay = [parca: string, yap: (d: Dokunus) => void | Promise<void>, yanit?: Yanit];
+export const TAMAM = (data: unknown): Yanit => ({ ok: true, data });
+export const RET: Yanit = { ok: false, error: "Refused" };
 
 function olaylar(): Record<string, Olay> {
   const out: Record<string, Olay> = {
@@ -306,17 +327,19 @@ export interface OlaySonucu {
   pencere: string | null;
 }
 
-export async function subeOlaylari(): Promise<Record<string, (dil: Dil) => Promise<OlaySonucu>>> {
-  const p = await parcalar();
+export const subeOlaylari = async (): Promise<Record<string, (dil: Dil) => Promise<OlaySonucu>>> => olaylariKur(await parcalar(), olaylar());
+
+/** Olay adı → dilde koşusu: parça çizilir, dokunulur, giden değer, bildirim ve pencere okunur */
+export function olaylariKur(p: Record<string, Parca>, liste: Record<string, Olay>): Record<string, (dil: Dil) => Promise<OlaySonucu>> {
   return Object.fromEntries(
-    Object.entries(olaylar()).map(([ad, [parca, yap, y]]) => [
+    Object.entries(liste).map(([ad, [parca, yap, y]]) => [
       ad,
       async (dil: Dil) => {
         gonderilen.length = 0;
         bildirimler.length = 0;
         yanit = () => y ?? TAMAM({});
         const { bilesen, props } = p[parca];
-        const s = sahne(bilesen as unknown as (props: object) => ReactNode, props(dil), { baglam: dilBaglami(dil) });
+        const s = sahne(bilesen as unknown as (props: object) => ReactNode, props(dil), { baglam: dilBaglami(dil).set(AppRouterContext as Context<unknown>, YONLENDIRICI) });
         const ciz = () => dildeCiz(dil, s.agac, { yol: "/panel/subeler" });
         let pencere: string | null = null;
         const dokunus: Dokunus = {
@@ -333,6 +356,17 @@ export async function subeOlaylari(): Promise<Record<string, (dil: Dil) => Promi
             if (!acik.length) return;
             pencere = ciz();
             (acik[0].props.onConfirm as () => void)();
+          },
+          parolayla: async () => {
+            const acik = s.tek((e) => adi(e) === "ConfirmPasswordDialog");
+            pencere = ciz();
+            return (acik.props.onConfirm as (parola: string) => Promise<string | null>)("parola");
+          },
+          pencerede: (n) => {
+            pencere = ciz();
+            const alt = s.tek((e) => adi(e) === "Dialog").props.footer as ReactElement<{ children: ReactNode[] }>;
+            const d = alt.props.children.filter((x) => isValidElement(x))[n] as El;
+            if (!d.props.disabled) (d.props.onClick as () => void)();
           },
         };
         await yap(dokunus);

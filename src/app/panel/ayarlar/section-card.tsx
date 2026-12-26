@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { Card, CardHeader } from "@/components/ui/card";
+import { kitMetin } from "@/components/ui/kit-metin";
 import { TONE_ICON } from "@/components/ui/notice";
 import { ESKI_BOLUM_CAPASI } from "@/lib/asilpos/eski-adlar";
 import { cn } from "@/lib/utils";
 
+import { bolumKartiMetin } from "./asilpos-metin";
 import { pinSection } from "./pin-scroll";
 import { SECTION_SCROLL_MARGIN, type SettingsSectionId } from "./sections";
 
@@ -76,6 +79,7 @@ export function SectionCard({
   className?: string;
   children?: ReactNode;
 }) {
+  const m = useMetin(bolumKartiMetin);
   const [open, setOpen] = useState(false);
   // #bölüm ile her gelişte artar; kaydırma, bölümün açılışı işlendikten (sayfa uzadıktan) sonra yapılır
   const [hashHits, setHashHits] = useState(0);
@@ -120,7 +124,7 @@ export function SectionCard({
           {dirty ? (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-warn">
               <span aria-hidden="true" className="size-2 rounded-full bg-warn" />
-              değişti
+              {m.degisti}
             </span>
           ) : null}
         </span>
@@ -187,10 +191,11 @@ export function SectionCard({
 /** Kapalı satırdaki uyarının ikonu (uyarılarla aynı tablo) */
 function SummaryIcon({ tone }: { tone: "warn" | "bad" }) {
   const Icon = TONE_ICON[tone];
+  const m = useMetin(kitMetin);
   return (
     <>
       <Icon size={14} strokeWidth={1.75} aria-hidden="true" className="mt-[3px] size-3.5 shrink-0" />
-      <span className="sr-only">{tone === "bad" ? "Önemli: " : "Dikkat: "}</span>
+      <span className="sr-only">{`${tone === "bad" ? m.onemli : m.dikkat}: `}</span>
     </>
   );
 }

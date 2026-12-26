@@ -1,0 +1,797 @@
+{
+ "anahtar kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSecret",
+    "arg": [
+     {
+      "branchId": "east",
+      "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "AsilPOS anahtarı kaydedildi",
+    "aciklama": "AsilPOS'taki bağlantı anahtarı da aynı olmalı."
+   }
+  ],
+  "html": {
+   "ozet": "9d430286929211a021a9223dded7b0aa03d9c3ebcb4545ecce88726cdbbb8c5a",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Önemli: East canlı: son 7 günde kasadan gün sonu geldi Anahtar değişince kasanın bugünkü bağlantısı kopar; kasadaki anahtar da aynı anda değişmeli. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil"
+  },
+  "pencere": {
+   "ozet": "a3a51c0866bd091acb1fe17b0b28bbb366ecc695a88b67afdde90d31e92c162f",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Önemli: East canlı: son 7 günde kasadan gün sonu geldi Anahtar değişince kasanın bugünkü bağlantısı kopar; kasadaki anahtar da aynı anda değişmeli. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil AsilPOS anahtarı kaydedilsin mi? Kaydedince AsilPOS&#x27;un istekleri bu anahtarla denetlenir; AsilPOS&#x27;taki bağlantı anahtarı aynı değilse gün sonları reddedilir. Parolanızla onaylayın. Önemli: East canlı: son 7 günde kasadan gün sonu geldi Anahtar değişince kasanın bugünkü bağlantısı kopar; kasadaki anahtar da aynı anda değişmeli. Parolanız Vazgeç Kaydet"
+  }
+ },
+ "anahtar kaydet, ret": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSecret",
+    "arg": [
+     {
+      "branchId": "east",
+      "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "de32350aed1a1693cddd1d056fe615e002bfaa5271f51cc7b8b42c9ad378b9d4",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Anahtar yok Anahtar yok: AsilPOS&#x27;un gönderdiği gün sonları reddedilir Anahtarı panelde sakla En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet"
+  },
+  "pencere": {
+   "ozet": "c29c798c1560198bf169935d5b6f45d48717f9f6ab02a30c5c28688904d79bd5",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Anahtar yok Anahtar yok: AsilPOS&#x27;un gönderdiği gün sonları reddedilir Anahtarı panelde sakla En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet AsilPOS anahtarı kaydedilsin mi? Kaydedince AsilPOS&#x27;un istekleri bu anahtarla denetlenir; AsilPOS&#x27;taki bağlantı anahtarı aynı değilse gün sonları reddedilir. Parolanızla onaylayın. Parolanız Vazgeç Kaydet"
+  }
+ },
+ "anahtar kısa yazıldı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "73467437cd76f45a5215f28f6ab7347d8f24d5c1c8f32d3bac99ca4861ae6f1e",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Anahtar yok Anahtar yok: AsilPOS&#x27;un gönderdiği gün sonları reddedilir Anahtarı panelde sakla En az 32 karakter Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet"
+  },
+  "pencere": null
+ },
+ "anahtar sil": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSecret",
+    "arg": [
+     {
+      "branchId": "east",
+      "secret": null
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Paneldeki AsilPOS anahtarı silindi",
+    "aciklama": "Bu şubenin kasası bağlantısız kalır: yeni anahtar kaydedin ya da kurulum kodu gönderin."
+   }
+  ],
+  "html": {
+   "ozet": "9d430286929211a021a9223dded7b0aa03d9c3ebcb4545ecce88726cdbbb8c5a",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Önemli: East canlı: son 7 günde kasadan gün sonu geldi Anahtar değişince kasanın bugünkü bağlantısı kopar; kasadaki anahtar da aynı anda değişmeli. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil"
+  },
+  "pencere": {
+   "ozet": "299c8972ac07953901c802101bcd7f61eca0f7c22db364b69d43b46361b88ab3",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Önemli: East canlı: son 7 günde kasadan gün sonu geldi Anahtar değişince kasanın bugünkü bağlantısı kopar; kasadaki anahtar da aynı anda değişmeli. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir. Kaydet Paneldeki anahtarı sil Paneldeki AsilPOS anahtarı silinsin mi? Bu şubenin kasasının istekleri reddedilir (bağlantısız kalır); yeni anahtar ya da kurulum kodu gerekir. Parolanızla onaylayın. Önemli: East canlı: son 7 günde kasadan gün sonu geldi Anahtar değişince kasanın bugünkü bağlantısı kopar; kasadaki anahtar da aynı anda değişmeli. Parolanız Vazgeç Sil"
+  }
+ },
+ "anahtar sil, eski kurulum": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSecret",
+    "arg": [
+     {
+      "branchId": "east",
+      "secret": null
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Paneldeki AsilPOS anahtarı silindi",
+    "aciklama": "Sunucudaki anahtar kullanılır."
+   }
+  ],
+  "html": {
+   "ozet": "5037cf7dc6fc593ae4f49c8d22b1b2753ced23035cf8ffdae9490e1b14c72a2e",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Ayrıntı Gizle Panelde saklanan anahtar sunucudakinin önüne geçer; silinirse sunucudaki kullanılır. Teknik ayrıntı (geliştirici için) Panelde saklanan anahtar sunucudaki ASILPOS_SYNC_SECRET&#x27;ın önüne geçer; AsilPOS&#x27;ta LAFMALIYET_SYNC_SECRET aynı olmalı. Kaydet Paneldeki anahtarı sil"
+  },
+  "pencere": {
+   "ozet": "b2d72e1cf638644f79d7ee83535bbd1352cc444c38e19603660830c204eebf01",
+   "metin": "AsilPOS bağlantısı Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS&#x27;un imzalı istekleriyle gelir. Panelde kayıtlı Anahtarı değiştir En az 32 karakter; AsilPOS&#x27;taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez. Bilgi: Anahtar nereden okunur Ayrıntı Gizle Panelde saklanan anahtar sunucudakinin önüne geçer; silinirse sunucudaki kullanılır. Teknik ayrıntı (geliştirici için) Panelde saklanan anahtar sunucudaki ASILPOS_SYNC_SECRET&#x27;ın önüne geçer; AsilPOS&#x27;ta LAFMALIYET_SYNC_SECRET aynı olmalı. Kaydet Paneldeki anahtarı sil Paneldeki AsilPOS anahtarı silinsin mi? Bundan sonra sunucudaki anahtar kullanılır; o yoksa AsilPOS&#x27;un istekleri reddedilir. Parolanızla onaylayın. Parolanız Vazgeç Sil"
+  }
+ },
+ "eski anahtar sil": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSecret",
+    "arg": [
+     {
+      "branchId": "east",
+      "secret": null
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Eski AsilPOS anahtarı silindi"
+   }
+  ],
+  "html": {
+   "ozet": "f79ffe9c42cd630388f143ebb1eab5e5e83dcd22884698adebddc0d0f4d1797f",
+   "metin": "Eski AsilPOS anahtarı Bu şubenin kasası artık AsilPOS değil, ama panelde saklanan AsilPOS anahtarı duruyor. Kullanılmıyor; silebilirsiniz. Paneldeki eski AsilPOS anahtarını sil"
+  },
+  "pencere": {
+   "ozet": "2ef7b5bccb5386cc14eec93b365ad2c7559f8cec5fe1a20ef47ec2fbb1032c30",
+   "metin": "Eski AsilPOS anahtarı Bu şubenin kasası artık AsilPOS değil, ama panelde saklanan AsilPOS anahtarı duruyor. Kullanılmıyor; silebilirsiniz. Paneldeki eski AsilPOS anahtarını sil Eski AsilPOS anahtarı silinsin mi? Anahtar bu şubeden silinir; öbür şubelerin AsilPOS anahtarları değişmez. Parolanızla onaylayın. Parolanız Vazgeç Sil"
+  }
+ },
+ "eski anahtar sil, ret": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSecret",
+    "arg": [
+     {
+      "branchId": "east",
+      "secret": null
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "f79ffe9c42cd630388f143ebb1eab5e5e83dcd22884698adebddc0d0f4d1797f",
+   "metin": "Eski AsilPOS anahtarı Bu şubenin kasası artık AsilPOS değil, ama panelde saklanan AsilPOS anahtarı duruyor. Kullanılmıyor; silebilirsiniz. Paneldeki eski AsilPOS anahtarını sil"
+  },
+  "pencere": {
+   "ozet": "2ef7b5bccb5386cc14eec93b365ad2c7559f8cec5fe1a20ef47ec2fbb1032c30",
+   "metin": "Eski AsilPOS anahtarı Bu şubenin kasası artık AsilPOS değil, ama panelde saklanan AsilPOS anahtarı duruyor. Kullanılmıyor; silebilirsiniz. Paneldeki eski AsilPOS anahtarını sil Eski AsilPOS anahtarı silinsin mi? Anahtar bu şubeden silinir; öbür şubelerin AsilPOS anahtarları değişmez. Parolanızla onaylayın. Parolanız Vazgeç Sil"
+  }
+ },
+ "geri al": {
+  "gonderilen": [
+   {
+    "ad": "restoreBranch",
+    "arg": [
+     {
+      "id": "east"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East geri alındı (kapalı)"
+   }
+  ],
+  "html": {
+   "ozet": "1fff9fbdc1e11fdb18d585dcf02902d09fcf83082e4518e0e90b31079a7a4e4d",
+   "metin": "Geri al"
+  },
+  "pencere": {
+   "ozet": "cf165759ab7ba7d2289c4ccd1d92810e0a429aae24f81829755f24968e7cda35",
+   "metin": "Geri al East geri alınsın mı? Şube kapalı olarak geri döner: listelerde kapalı şube olarak görünür, kasası bağlanmaz. Yeniden açmak için şubenin Açık / kapalı kartını kullanın. Vazgeç Geri al"
+  }
+ },
+ "geri al, ret": {
+  "gonderilen": [
+   {
+    "ad": "restoreBranch",
+    "arg": [
+     {
+      "id": "east"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "cf165759ab7ba7d2289c4ccd1d92810e0a429aae24f81829755f24968e7cda35",
+   "metin": "Geri al East geri alınsın mı? Şube kapalı olarak geri döner: listelerde kapalı şube olarak görünür, kasası bağlanmaz. Yeniden açmak için şubenin Açık / kapalı kartını kullanın. Vazgeç Geri al"
+  },
+  "pencere": {
+   "ozet": "cf165759ab7ba7d2289c4ccd1d92810e0a429aae24f81829755f24968e7cda35",
+   "metin": "Geri al East geri alınsın mı? Şube kapalı olarak geri döner: listelerde kapalı şube olarak görünür, kasası bağlanmaz. Yeniden açmak için şubenin Açık / kapalı kartını kullanın. Vazgeç Geri al"
+  }
+ },
+ "kalıcı sil penceresi, engelli": {
+  "gonderilen": [
+   {
+    "ad": "purgePreview",
+    "arg": [
+     {
+      "id": "east"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "080bfc5f58c2faf7af3cad53875b0d3ed0a6a2ef19bd99d7681b658103c839ca",
+   "metin": "Kalıcı sil East kalıcı silinsin mi? Dikkat: Bu şube şimdilik kalıcı silinemez Ayrıntı Gizle Başka şubeye ya da işletme geneline dokunan kayıtlar var. Şubeyi geri alın, kayıtları düzeltip yeniden taşıyın. Blocked Vazgeç Kalıcı sil"
+  },
+  "pencere": null
+ },
+ "kalıcı sil penceresi, okunamadı": {
+  "gonderilen": [
+   {
+    "ad": "purgePreview",
+    "arg": [
+     {
+      "id": "east"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e309ca19a288f6d45a6a6ff58665488dd3b490a5a9b53f52dc1428b76b6e5785",
+   "metin": "Kalıcı sil East kalıcı silinsin mi? Önemli: Refused Vazgeç Kalıcı sil"
+  },
+  "pencere": null
+ },
+ "kalıcı sil": {
+  "gonderilen": [
+   {
+    "ad": "purgePreview",
+    "arg": [
+     {
+      "id": "east"
+     }
+    ]
+   },
+   {
+    "ad": "purgeBranch",
+    "arg": [
+     {
+      "id": "east",
+      "confirmName": "east"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East kalıcı silindi"
+   }
+  ],
+  "html": {
+   "ozet": "fa756ca44ec6cf9f476cb913b869c86dfff7d81082286e32e73e6c991f0287b5",
+   "metin": "Kalıcı sil"
+  },
+  "pencere": {
+   "ozet": "bd01c60cdffd3833d4a5807cd4af6677ae85e4ef1eec8343fe8f88cd4cd4256d",
+   "metin": "Kalıcı sil East kalıcı silinsin mi? Önemli: Geri alınamaz Ayrıntı Gizle Şubenin 4 kaydı silinir, 2 kayıtta şube bağı boşalır (personel hesabı pasif ve şubesiz olur, tedarikçinin varsayılan şubesi boşalır). Şubenin kayıtlarındaki 5 fotoğraf 7 gün sonra dosyasıyla silinir. Silmeden önce kayıtları yeniden indirebilirsiniz. expenses: 3 silinir counts: 1 silinir users: 2 boşalır photos: 5 silinir (7 gün sonra, dosyasıyla) Kayıtları yeniden indir Şubenin adını yazın Onay için “East” yazın. Vazgeç Kalıcı sil"
+  }
+ },
+ "kalıcı sil, bir kayıt": {
+  "gonderilen": [
+   {
+    "ad": "purgePreview",
+    "arg": [
+     {
+      "id": "east"
+     }
+    ]
+   },
+   {
+    "ad": "purgeBranch",
+    "arg": [
+     {
+      "id": "east",
+      "confirmName": "east"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East kalıcı silindi"
+   }
+  ],
+  "html": {
+   "ozet": "fa756ca44ec6cf9f476cb913b869c86dfff7d81082286e32e73e6c991f0287b5",
+   "metin": "Kalıcı sil"
+  },
+  "pencere": {
+   "ozet": "12affcca6a88aa1e7d518c203550486fc17cf3b992c28215cfd0391189969134",
+   "metin": "Kalıcı sil East kalıcı silinsin mi? Önemli: Geri alınamaz Ayrıntı Gizle Şubenin 1 kaydı silinir, 1 kayıtta şube bağı boşalır (personel hesabı pasif ve şubesiz olur, tedarikçinin varsayılan şubesi boşalır). Şubenin kayıtlarındaki 1 fotoğraf 7 gün sonra dosyasıyla silinir. Silmeden önce kayıtları yeniden indirebilirsiniz. expenses: 1 silinir users: 1 boşalır photos: 1 silinir (7 gün sonra, dosyasıyla) Kayıtları yeniden indir Şubenin adını yazın Onay için “East” yazın. Vazgeç Kalıcı sil"
+  }
+ },
+ "kalıcı sil, ad tutmuyor": {
+  "gonderilen": [
+   {
+    "ad": "purgePreview",
+    "arg": [
+     {
+      "id": "east"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "3a5b33f25811c3c47a9572eddccf58f5125a2fc0a0c3749efa8d2de1fa129b5a",
+   "metin": "Kalıcı sil East kalıcı silinsin mi? Önemli: Geri alınamaz Ayrıntı Gizle Şubenin 3 kaydı silinir. Silmeden önce kayıtları yeniden indirebilirsiniz. expenses: 3 silinir Kayıtları yeniden indir Şubenin adını yazın Yazdığınız ad şubenin adıyla aynı değil Vazgeç Kalıcı sil"
+  },
+  "pencere": {
+   "ozet": "3a5b33f25811c3c47a9572eddccf58f5125a2fc0a0c3749efa8d2de1fa129b5a",
+   "metin": "Kalıcı sil East kalıcı silinsin mi? Önemli: Geri alınamaz Ayrıntı Gizle Şubenin 3 kaydı silinir. Silmeden önce kayıtları yeniden indirebilirsiniz. expenses: 3 silinir Kayıtları yeniden indir Şubenin adını yazın Yazdığınız ad şubenin adıyla aynı değil Vazgeç Kalıcı sil"
+  }
+ },
+ "geçiş günü kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSwitchDay",
+    "arg": [
+     {
+      "branchId": "east",
+      "day": "2026-11-20"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Change"
+   }
+  ],
+  "html": {
+   "ozet": "1d911fcd2ea3ffacfdfb8e311df0eb0a45f73272477ad7a8c3c315f2b6459055",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaydet Vazgeç"
+  },
+  "pencere": {
+   "ozet": "c3648123a630ce8e020155871febdd280bf878477d128fa1ebe6a46f03324292",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaydet Vazgeç Geçiş günü 20 Kasım 2026 Bu günden itibaren kasanın kaynağı AsilPOS olur: Kasa raporu bu günden itibaren AsilPOS&#x27;un gün sonuyla açılır: o günün gönderimi geldiyse form kendiliğinden dolar (kaydetmez), Z bölümü &quot;AsilPOS gün sonu (Z)&quot; olur ve eski kasa Z fotoğrafı istenmez; kayıtlı rapor, günden güne görünüm, e-posta ve WhatsApp AsilPOS&#x27;tan farklı yazılanları gösterir. Geç kasa raporu bu günden itibaren AsilPOS&#x27;un gün sonuyla girilir (gelmediyse yazarkasa Z fotoğrafıyla); kasa raporu girilmemiş günün ciro ve açık günü AsilPOS&#x27;un Z&#x27;sinden sayılır, gün yine &quot;rapor yok&quot; görünür. &quot;Kafe kapalıydı&quot; için bu günden itibaren AsilPOS&#x27;un satışlı gün sonu kanıttır: o gün kapalı onaylanamaz, işaretliyse kalkar. Ürün satışları bu günden itibaren AsilPOS&#x27;un gün sonlarından gelir: Satışlar, Tutarlılık, Ürünler, Analiz ve Genel bakış onları ay toplamı olarak sayar. Bu günden sonraki aylara yüklenen eski kasa ürün listesi sayılmaz (silinmez); geçiş ayında eski kasa ürün listesi geçiş gününden önceki günler içindir. Komisyon &amp; hakediş bu günden itibaren her yemek kartının ve platformun satışını AsilPOS&#x27;un ödeme türlerinden kart kart alır (ödeme türünün kanalı AsilPOS&#x27;ta seçili olmalı); yazdığınız ekstre yine önce gelir. Ürün ikramı bu günden itibaren AsilPOS&#x27;ta işaretlenir: AsilPOS&#x27;un ikramları Tutarlılık&#x27;ın kayıtlı tüketimine, Zayi &amp; ikram&#x27;a ve kasa e-postasına girer; gün sonu gelen günde panele girilmiş ürün ikramı sayılmaz, yenisi girilmez. Hammadde ikramı ve zayi panelde kalır. AsilPOS&#x27;tan gelen bu günden önceki günler deneme sayılır: Ayarlar&#x27;da görünür, ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kasadaki fiyatlar bu günden itibaren yalnız siteye bağlı olmayan ve fiyatı bu günden sonra panelde değişen ürünler içindir ve yalnız yöneticinin işidir (AsilPOS&#x27;ta ürün fiyatını kasiyer değiştiremez; personele görev düşmez): siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır, Kasaya işle&#x27;de, zilde ve Bugün&#x27;de görünmez. Eski kasada değişecek fiyatlar kaydedilmeye devam eder, yalnız gizlenir: geçiş günü kaldırılır ya da ileri alınırsa eksiksiz geri gelir. Metinler bu günden itibaren eski kasa yerine AsilPOS der: Bugün&#x27;ün ve zilin akşam kasa satırı (AsilPOS&#x27;ta Günü kapat), Kasa raporu, e-posta ve WhatsApp karşılaştırmaları, kapalı gün kartı; aylık rapor etiketleri (Genel bakış, Gelir-gider, Tutarlılık, Ürünler, Analiz, dışa aktarım, Claude) ayın kasasıyla, geçiş ayında &quot;Kasa (eski kasa 1–9 · AsilPOS 10–30)&quot;. South&#x27;un tahmini stoğu (Stok sayımı › Tahmini stok) bu günden itibaren AsilPOS&#x27;un satışlarını, ikram ve zayisini son ay sonu sayımından düşer; kritik eşiğe inen malzeme Genel bakış ve Bugün&#x27;de söylenir. Bunların hepsi yalnız South&#x27;un kasası içindir (her AsilPOS kasasının kendi geçiş günü vardır): North&#x27;un kasası eski kasa olarak kalır; eski kasa kaydı artık çekilmez (canlı bağlantı kaldırıldı), saklanan eski kayıtlar Kasa&#x27;da okunur; Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon &amp; hakediş o kasaların raporlarını kasa raporu kuralıyla ekler. Kaynağı değişen günlerin ayları: Kasım 2026. Hiçbir kayıt silinmez; tarihi sonra değiştirebilir ya da boşaltabilirsiniz. Vazgeç Kaydet"
+  }
+ },
+ "geçiş günü kaydet, ileride": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSwitchDay",
+    "arg": [
+     {
+      "branchId": "east",
+      "day": "2026-12-05"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Değişiklik yok"
+   }
+  ],
+  "html": {
+   "ozet": "2e831a6738b79facb707c0d4469b1ed757ea2bc609b4a52be6c694cee44e9af3",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaydet Vazgeç"
+  },
+  "pencere": {
+   "ozet": "a83ccb2e970e8f01db8d346154cf238a04dd123143046f652b7dc42047ccce74",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaydet Vazgeç Geçiş günü 5 Aralık 2026 Bu günden itibaren kasanın kaynağı AsilPOS olur: Kasa raporu bu günden itibaren AsilPOS&#x27;un gün sonuyla açılır: o günün gönderimi geldiyse form kendiliğinden dolar (kaydetmez), Z bölümü &quot;AsilPOS gün sonu (Z)&quot; olur ve eski kasa Z fotoğrafı istenmez; kayıtlı rapor, günden güne görünüm, e-posta ve WhatsApp AsilPOS&#x27;tan farklı yazılanları gösterir. Geç kasa raporu bu günden itibaren AsilPOS&#x27;un gün sonuyla girilir (gelmediyse yazarkasa Z fotoğrafıyla); kasa raporu girilmemiş günün ciro ve açık günü AsilPOS&#x27;un Z&#x27;sinden sayılır, gün yine &quot;rapor yok&quot; görünür. &quot;Kafe kapalıydı&quot; için bu günden itibaren AsilPOS&#x27;un satışlı gün sonu kanıttır: o gün kapalı onaylanamaz, işaretliyse kalkar. Ürün satışları bu günden itibaren AsilPOS&#x27;un gün sonlarından gelir: Satışlar, Tutarlılık, Ürünler, Analiz ve Genel bakış onları ay toplamı olarak sayar. Bu günden sonraki aylara yüklenen eski kasa ürün listesi sayılmaz (silinmez); geçiş ayında eski kasa ürün listesi geçiş gününden önceki günler içindir. Komisyon &amp; hakediş bu günden itibaren her yemek kartının ve platformun satışını AsilPOS&#x27;un ödeme türlerinden kart kart alır (ödeme türünün kanalı AsilPOS&#x27;ta seçili olmalı); yazdığınız ekstre yine önce gelir. Ürün ikramı bu günden itibaren AsilPOS&#x27;ta işaretlenir: AsilPOS&#x27;un ikramları Tutarlılık&#x27;ın kayıtlı tüketimine, Zayi &amp; ikram&#x27;a ve kasa e-postasına girer; gün sonu gelen günde panele girilmiş ürün ikramı sayılmaz, yenisi girilmez. Hammadde ikramı ve zayi panelde kalır. AsilPOS&#x27;tan gelen bu günden önceki günler deneme sayılır: Ayarlar&#x27;da görünür, ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kasadaki fiyatlar bu günden itibaren yalnız siteye bağlı olmayan ve fiyatı bu günden sonra panelde değişen ürünler içindir ve yalnız yöneticinin işidir (AsilPOS&#x27;ta ürün fiyatını kasiyer değiştiremez; personele görev düşmez): siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır, Kasaya işle&#x27;de, zilde ve Bugün&#x27;de görünmez. Eski kasada değişecek fiyatlar kaydedilmeye devam eder, yalnız gizlenir: geçiş günü kaldırılır ya da ileri alınırsa eksiksiz geri gelir. Metinler bu günden itibaren eski kasa yerine AsilPOS der: Bugün&#x27;ün ve zilin akşam kasa satırı (AsilPOS&#x27;ta Günü kapat), Kasa raporu, e-posta ve WhatsApp karşılaştırmaları, kapalı gün kartı; aylık rapor etiketleri (Genel bakış, Gelir-gider, Tutarlılık, Ürünler, Analiz, dışa aktarım, Claude) ayın kasasıyla, geçiş ayında &quot;Kasa (eski kasa 1–9 · AsilPOS 10–30)&quot;. South&#x27;un tahmini stoğu (Stok sayımı › Tahmini stok) bu günden itibaren AsilPOS&#x27;un satışlarını, ikram ve zayisini son ay sonu sayımından düşer; kritik eşiğe inen malzeme Genel bakış ve Bugün&#x27;de söylenir. Bunların hepsi yalnız South&#x27;un kasası içindir (her AsilPOS kasasının kendi geçiş günü vardır): North&#x27;un kasası eski kasa olarak kalır; eski kasa kaydı artık çekilmez (canlı bağlantı kaldırıldı), saklanan eski kayıtlar Kasa&#x27;da okunur; Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon &amp; hakediş o kasaların raporlarını kasa raporu kuralıyla ekler. Dikkat: Bağlantı kurulmadı: anahtar girilene kadar AsilPOS günleri gelmez Kaynağı değişen günlerin ayları: Kasım 2026. Hiçbir kayıt silinmez; tarihi sonra değiştirebilir ya da boşaltabilirsiniz. Vazgeç Kaydet"
+  }
+ },
+ "geçiş günü kaydet, mağaza": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSwitchDay",
+    "arg": [
+     {
+      "branchId": "east",
+      "day": "2026-10-20"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "2709fa7c2fe7603500f722ee67fdebc764dc7d8d1d62dd2e420c950324b0092c",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaydet Vazgeç Geçiş günü 20 Ekim 2026 Bu günden itibaren kasanın kaynağı AsilPOS olur: Satışlar ve Kasa raporu bu günden itibaren AsilPOS&#x27;un gün sonlarından gelir. AsilPOS&#x27;tan gelen bu günden önceki günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Kasadaki fiyatlar mağazanın kataloğundan gelir: fiyat panelde değişince kasa yenisini kendisi alır. Gün sonra geriye alınırsa aradaki günler toplamlara girer. Kapanmış bir ayın günlerini değiştiren gün kaydedilmez. Gün sonra ileri alınırsa aradaki günlerin ürün satışları sayılmaz; o günlere yazılmış Kasa raporları kalır ve sayılır. O günler denemeyse raporlarını silin. Kaynağı değişen günlerin ayları: Ekim 2026, Kasım 2026. Hiçbir kayıt silinmez; tarihi sonra değiştirebilir ya da boşaltabilirsiniz. Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "2709fa7c2fe7603500f722ee67fdebc764dc7d8d1d62dd2e420c950324b0092c",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaydet Vazgeç Geçiş günü 20 Ekim 2026 Bu günden itibaren kasanın kaynağı AsilPOS olur: Satışlar ve Kasa raporu bu günden itibaren AsilPOS&#x27;un gün sonlarından gelir. AsilPOS&#x27;tan gelen bu günden önceki günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Kasadaki fiyatlar mağazanın kataloğundan gelir: fiyat panelde değişince kasa yenisini kendisi alır. Gün sonra geriye alınırsa aradaki günler toplamlara girer. Kapanmış bir ayın günlerini değiştiren gün kaydedilmez. Gün sonra ileri alınırsa aradaki günlerin ürün satışları sayılmaz; o günlere yazılmış Kasa raporları kalır ve sayılır. O günler denemeyse raporlarını silin. Kaynağı değişen günlerin ayları: Ekim 2026, Kasım 2026. Hiçbir kayıt silinmez; tarihi sonra değiştirebilir ya da boşaltabilirsiniz. Vazgeç Kaydet"
+  }
+ },
+ "geçiş günü geçersiz": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e38a6ecbb46652212ad6b3d4c726e52220e67e35277104b0595165bf3ae028ec",
+   "metin": "AsilPOS&#x27;a geçiş günü Geçiş günü en çok 90 gün ileride olabilir Geçiş gününü kaydet Vazgeç"
+  },
+  "pencere": null
+ },
+ "geçiş günü çok erken": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "ae93af6708e01eb6a27972846bae021e7efe5bac1313daa9ae0d042f018aad22",
+   "metin": "AsilPOS&#x27;a geçiş günü Geçiş günü en erken 1 Ekim 2026 olabilir Geçiş gününü kaydet Vazgeç"
+  },
+  "pencere": null
+ },
+ "geçiş günü boşaltıldı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "f69900ba2316f23d1ad78ccf03749d0d4a6b6f50fb87ee04a7b47d02ac41c7a1",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaldır Vazgeç"
+  },
+  "pencere": null
+ },
+ "geçiş günü kaldır": {
+  "gonderilen": [
+   {
+    "ad": "saveAsilposSwitchDay",
+    "arg": [
+     {
+      "branchId": "east",
+      "day": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Change"
+   }
+  ],
+  "html": {
+   "ozet": "51577725d16d3e2b068938207dc2947703c32ff1a979e1aba3136a112d356183",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaldır"
+  },
+  "pencere": {
+   "ozet": "e59752faca6f5b217874e493911c18fcc1030d7f7d1c01744600345b79b6ecca",
+   "metin": "AsilPOS&#x27;a geçiş günü Kasada AsilPOS&#x27;u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS&#x27;tan gelen günler deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Geçiş gününü kaldır Geçiş gününü kaldır AsilPOS&#x27;tan gelen bütün günler deneme olur: ürün satışları sayılmaz. Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin. Kaynağı değişen günlerin ayları: Kasım 2026. Hiçbir kayıt silinmez; tarihi sonra değiştirebilir ya da boşaltabilirsiniz. Vazgeç Kaldır"
+  }
+ },
+ "gün sil": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "7a0a70d4fe76c969ddcb852727441137ca13fe733bf608c0b379f5d3a3d39058",
+   "metin": "24 Kasım 2026 AsilPOS kaydını sil Günün özeti (Z 41) ve 1 satış satırı silinir; geri alınamaz. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. Parolanız Vazgeç Sil"
+  },
+  "pencere": null
+ },
+ "gün sil, onayla": {
+  "gonderilen": [
+   {
+    "ad": "deleteAsilposDay",
+    "arg": [
+     {
+      "branchId": "east",
+      "date": "2026-11-24",
+      "zNo": 41
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "24 Kasım 2026 silindi (Z 41, 34 satır)"
+   }
+  ],
+  "html": {
+   "ozet": "9fd3feaddc7ff96899c723df4ace48bbd0d5376bc3b08ba6ac16a8a0a92ac08c",
+   "metin": "X"
+  },
+  "pencere": {
+   "ozet": "1f06eb79d5cb85336b758536415369833a22c0f1b9b766621161870de7730a86",
+   "metin": "X 24 Kasım 2026 AsilPOS kaydını sil Günün özeti (Z 41) ve 34 satış satırı silinir; geri alınamaz. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. Parolanız Vazgeç Sil"
+  }
+ },
+ "gün sil, bir satır": {
+  "gonderilen": [
+   {
+    "ad": "deleteAsilposDay",
+    "arg": [
+     {
+      "branchId": "east",
+      "date": "2026-11-24",
+      "zNo": 41
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "24 Kasım 2026 silindi (Z 41, 1 satır)"
+   }
+  ],
+  "html": {
+   "ozet": "9fd3feaddc7ff96899c723df4ace48bbd0d5376bc3b08ba6ac16a8a0a92ac08c",
+   "metin": "X"
+  },
+  "pencere": {
+   "ozet": "1f06eb79d5cb85336b758536415369833a22c0f1b9b766621161870de7730a86",
+   "metin": "X 24 Kasım 2026 AsilPOS kaydını sil Günün özeti (Z 41) ve 34 satış satırı silinir; geri alınamaz. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. Parolanız Vazgeç Sil"
+  }
+ },
+ "gün sil, ret": {
+  "gonderilen": [
+   {
+    "ad": "deleteAsilposDay",
+    "arg": [
+     {
+      "branchId": "east",
+      "date": "2026-11-24",
+      "zNo": 41
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "9fd3feaddc7ff96899c723df4ace48bbd0d5376bc3b08ba6ac16a8a0a92ac08c",
+   "metin": "X"
+  },
+  "pencere": {
+   "ozet": "1f06eb79d5cb85336b758536415369833a22c0f1b9b766621161870de7730a86",
+   "metin": "X 24 Kasım 2026 AsilPOS kaydını sil Günün özeti (Z 41) ve 34 satış satırı silinir; geri alınamaz. AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS&#x27;ta Kasa › Geçmiş günler › o günün Z raporu › Gönder&#x27;e basın. Parolanız Vazgeç Sil"
+  }
+ },
+ "anahtarları sına, uyumlu": {
+  "gonderilen": [
+   {
+    "ad": "testAsilposKeys",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Anahtarlar uyumlu",
+    "aciklama": "Summary"
+   }
+  ],
+  "html": {
+   "ozet": "0cf7fe651cac3efb7c41fe38033d6b0b3cb4b61864b4f5e3ed5bb179468fc7a3",
+   "metin": "Anahtarları sına"
+  },
+  "pencere": null
+ },
+ "anahtarları sına, panelinki eski": {
+  "gonderilen": [
+   {
+    "ad": "testAsilposKeys",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "warning",
+    "metin": "Panelin anahtarı eski",
+    "aciklama": "Summary"
+   }
+  ],
+  "html": {
+   "ozet": "0cf7fe651cac3efb7c41fe38033d6b0b3cb4b61864b4f5e3ed5bb179468fc7a3",
+   "metin": "Anahtarları sına"
+  },
+  "pencere": null
+ },
+ "anahtarları sına, uyuşmuyor": {
+  "gonderilen": [
+   {
+    "ad": "testAsilposKeys",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Anahtar uyuşmuyor",
+    "aciklama": "Summary"
+   }
+  ],
+  "html": {
+   "ozet": "0cf7fe651cac3efb7c41fe38033d6b0b3cb4b61864b4f5e3ed5bb179468fc7a3",
+   "metin": "Anahtarları sına"
+  },
+  "pencere": null
+ },
+ "anahtarları sına, ret": {
+  "gonderilen": [
+   {
+    "ad": "testAsilposKeys",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "0cf7fe651cac3efb7c41fe38033d6b0b3cb4b61864b4f5e3ed5bb179468fc7a3",
+   "metin": "Anahtarları sına"
+  },
+  "pencere": null
+ },
+ "bağlanmayan adlar, ürün": {
+  "gonderilen": [
+   {
+    "ad": "matchAsilposName",
+    "arg": [
+     {
+      "month": null,
+      "posName": "Item One",
+      "productId": 1,
+      "isService": false
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Bağlandı",
+    "aciklama": "“Item One”: 1.200 AsilPOS satırı bağlandı; sonraki gün sonlarında otomatik tanınacak."
+   }
+  ],
+  "html": {
+   "ozet": "342beb18bf4b8166e6dc6f10c30f52f0269de864624e367ebbf499d857ddf190",
+   "metin": "Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 4 ad daha (en çok satılan 10 ad gösteriliyor)"
+  },
+  "pencere": null
+ },
+ "bağlanmayan adlar, hizmet": {
+  "gonderilen": [
+   {
+    "ad": "matchAsilposName",
+    "arg": [
+     {
+      "month": null,
+      "posName": "Item One",
+      "productId": null,
+      "isService": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "HİZMET olarak işaretlendi",
+    "aciklama": "“Item One”: 1.200 AsilPOS satırı bağlandı; sonraki gün sonlarında otomatik tanınacak."
+   }
+  ],
+  "html": {
+   "ozet": "342beb18bf4b8166e6dc6f10c30f52f0269de864624e367ebbf499d857ddf190",
+   "metin": "Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 4 ad daha (en çok satılan 10 ad gösteriliyor)"
+  },
+  "pencere": null
+ },
+ "bağlanmayan ikram, ürün": {
+  "gonderilen": [
+   {
+    "ad": "matchAsilposName",
+    "arg": [
+     {
+      "month": null,
+      "posName": "Item One",
+      "productId": 1,
+      "isService": false
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Bağlandı",
+    "aciklama": "“Item One”: AsilPOS'un ikramı bu ürünle sayılıyor (geçmiş günler de); sonraki gün sonlarında otomatik tanınacak."
+   }
+  ],
+  "html": {
+   "ozet": "11bcca6dd65deafded069d6e28ef68ae00fe094f919e037fb30a6152fe23e77f",
+   "metin": "Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 1 ad daha (en çok ikram edilen 10 ad gösteriliyor)"
+  },
+  "pencere": null
+ },
+ "bağlanmayan ikram, hizmet": {
+  "gonderilen": [
+   {
+    "ad": "matchAsilposName",
+    "arg": [
+     {
+      "month": null,
+      "posName": "Item One",
+      "productId": null,
+      "isService": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "HİZMET olarak işaretlendi",
+    "aciklama": "“Item One”: AsilPOS'un ikramı bu ürünle sayılıyor (geçmiş günler de); sonraki gün sonlarında otomatik tanınacak."
+   }
+  ],
+  "html": {
+   "ozet": "11bcca6dd65deafded069d6e28ef68ae00fe094f919e037fb30a6152fe23e77f",
+   "metin": "Item One 12 adet · 3 gün Bağla Item Two 1 adet · 1 gün Bağla ve 1 ad daha (en çok ikram edilen 10 ad gösteriliyor)"
+  },
+  "pencere": null
+ }
+}

@@ -2,6 +2,7 @@ import { isCalendarDay, ASILPOS_SWITCH_MIN, readAsilposSwitchDay } from "@/lib/c
 import { genitive } from "@/lib/recipe-change";
 import type { Dil } from "@/lib/dil";
 import { isTuruOf } from "@/lib/sube-tipi";
+import { asilposDurumMetin } from "./durum-metin";
 import { ESKI_KASA, type KasaName } from "./kasa-adi";
 import { addDays, dayMonthTR, daysBetween, shiftMonth } from "@/lib/reminders";
 import { YAZILMIS_RAPOR_KALIR } from "@/lib/pos/tills";
@@ -121,11 +122,12 @@ export function dayMonthYearTR(day: string, dil: Dil = "tr"): string {
   return `${dayMonthTR(day, dil)} ${day.slice(0, 4)}`;
 }
 
-/** Geçiş gününe kalan gün: "yarın", "4 gün sonra"; bugün ya da geçmişse null */
-export function daysUntilText(day: string, today: string): string | null {
+/** Geçiş gününe kalan gün, okuyanın dilinde: "yarın", "4 gün sonra"; bugün ya da geçmişse null */
+export function daysUntilText(day: string, today: string, dil: Dil = "tr"): string | null {
   const n = daysBetween(today, day);
   if (n <= 0) return null;
-  return n === 1 ? "yarın" : `${n} gün sonra`;
+  const m = asilposDurumMetin(dil).ozet;
+  return n === 1 ? m.yarin : m.gunSonra(n);
 }
 
 /**

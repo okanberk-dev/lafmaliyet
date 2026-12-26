@@ -254,7 +254,13 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
               // Burada salt okunur: döndürmek ve silmek Yönetim konsolunda (saveAsilposSecret yalnız konsol oturumunu kabul eder)
               konsolUrl={konsolUrl}
               // Ayarlar yalnız Türk lirası şubesinde açık: öbür şubenin kasa durumu, retleri ve günleri bu kartta
-              durum={anaParaSubesi(branch) ? null : <SubeKasaDurumu branchId={branch.id} />}
+              durum={
+                anaParaSubesi(branch) ? null : (
+                  <DilKoku dil={dil}>
+                    <SubeKasaDurumu branchId={branch.id} />
+                  </DilKoku>
+                )
+              }
             />
           </TurkceKart>
         ) : (asilpos.secrets.secret ?? "none") !== "none" ? (

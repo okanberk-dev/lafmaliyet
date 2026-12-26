@@ -10,7 +10,7 @@ import {
   dagitilanHedefler,
   destekGuncelle,
   gecerliSinama,
-  HEDEF_ADI,
+  hedefAdi,
   hedefNotlari,
   kasalarinDurumu,
   kasaRaporuYazilsin,
@@ -32,6 +32,7 @@ import {
 } from "@/lib/asilpos/anahtar-uyumu";
 import { dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
 import { kendiUzaktanAnahtari } from "@/lib/asilpos/uzaktan-anahtari";
+import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { signedRequest } from "@/lib/karaoke/signature";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -180,8 +181,8 @@ export async function kendiAnahtarliSubeler(db: DB = getDb()): Promise<{ id: str
     .map((b) => ({ id: b.id, name: b.name }));
 }
 
-/** Kartın verisi; panel Uzaktan ya da site bağlantısı dağıtmıyorsa null (bölüm görünmez) */
-export async function loadAnahtarUyumuKarti(db: DB = getDb(), now: Date = new Date(), env: Env = process.env): Promise<AnahtarUyumuKarti | null> {
+/** Kartın verisi (metinleri okuyanın dilinde); panel Uzaktan ya da site bağlantısı dağıtmıyorsa null (bölüm görünmez) */
+export async function loadAnahtarUyumuKarti(db: DB = getDb(), now: Date = new Date(), env: Env = process.env, dil: Dil = VARSAYILAN_DIL): Promise<AnahtarUyumuKarti | null> {
   const hedefler = dagitilanHedefler(env);
   const { surum } = dagitilanBaglantilar(env);
   if (!hedefler.length || !surum) return null;
@@ -191,11 +192,11 @@ export async function loadAnahtarUyumuKarti(db: DB = getDb(), now: Date = new Da
   return {
     hedefler: hedefler.map(({ hedef }) => {
       const sonuc = sinama?.sonuc[hedef] ?? null;
-      return { hedef, ad: HEDEF_ADI[hedef], sonuc, notlar: hedefNotlari(sonuc, state.destek[hedef]) };
+      return { hedef, ad: hedefAdi(hedef, dil), sonuc, notlar: hedefNotlari(sonuc, state.destek[hedef], dil) };
     }),
     sinama,
     eskiDegerlerle: state.sinama !== null && sinama === null,
     kasalar: kasalarinDurumu(state, surum, now),
-    uyarilar: anahtarUyarilari({ state, surum, now, env, kendiAnahtarli: kendi.map((b) => b.name) }),
+    uyarilar: anahtarUyarilari({ state, surum, now, env, kendiAnahtarli: kendi.map((b) => b.name), dil }),
   };
 }
