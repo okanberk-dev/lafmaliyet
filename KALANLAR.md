@@ -90,7 +90,10 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: depodaki ürünler bölümlere hızlı ayrılır (dal `bolumlere-ayirma`, göç yok).**
+**PR'da: depodaki ürünler bölümlere hızlı ayrılır (dal `bolumlere-ayirma`, #645, 0.173.0, göç yok).** Birden çok bölüm tek seferde
+açılır; Bölümsüz'deki mal okutmayla, sayımdaki raf notuyla ya da sayımla süzülüp taşınır; geçmiş taşımalar ve eşanlamlı arama taşıma
+ekranında ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Hızlı ayırma). Kalan: raf notu yanlış yazılmış okutma "Birden çok yerde
+sayıldı"da görünür, not sayımın sayfasından düzeltilir; geçmiş taşımalar listesinden geri alma yok (yalnız son taşımanınki).
 
 **PR'da: sayfa açılırken yapılan okutma "Son okutmalar"da kalır (dal `son-okutma-ve-sube-listesi`, #644, 0.171.1, göç yok).** Kafeye
 kilitli hesabın sayfa verisinde mağaza ve yurt dışı şubelerinin adı, kimliği ve para birimi de artık yok (`kabukSubeleri`); ekranı aynı.

@@ -4,6 +4,16 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.173.0 (26 Aralık 2026)
+
+- Depodaki ürünleri bölümlere ayırmak kolaylaştı. Bölümü seçip ürünü bir kez okutun: bölümsüz adedin hepsi seçilir. Tek tek saymak isterseniz "1 adet" deyin.
+- Bir deponun bütün raflarını tek seferde açabilirsiniz: adları alt alta yazın ya da "Raf A" için 1'den 10'a ürettirin.
+- Ürünleri sayımına ya da raf notuna göre süzebilir, raf notlarından bölüm açabilirsiniz. Sayımda o rafta okutulanlar seçili gelir; iki yerde sayılan ürün için adedi siz yazarsınız.
+- Okuttuğunuz ürün başka bölümdeyse oradan buraya alabilirsiniz. Yarım kalan seçiminiz sayfa kapansa da durur, sonraki açılışta sorulur.
+- Ürün sayfasında ürünün hangi bölümde kaç adet olduğu yazar, oradan taşınır.
+- Taşıma ekranının altında geçmiş taşımalar durur: ne zaman, kim, nereden nereye. İngilizce arama Türkçe adlı ürünü de bulur.
+- Toplam stok değişmez, taşıma geri alınabilir. Kafelerde hiçbir şey değişmez.
+
 ## 0.171.1 (26 Aralık 2026)
 
 - Sayım sayfası daha açılırken okuttuğunuz ürün artık "Son okutmalar"da da görünür; "Son okutmayı geri al" onu geri alır. Sayılan
