@@ -430,7 +430,8 @@ okutması, belgesi, satırı ve stok hiç değişmez; satır silinmez, yenisi es
   `stok.say` (raf notunu yazabilen yeri de düzeltir), sayım sürerken de açık. Aynı liste yeniden yazılmaz. Pencere açıkken okutulan
   barkod kutuya yazılmaz, başka ürünü açmaz. Kartta deponun adlı bölümü yazıyorsa o yer burada değişmez, taşımayla değişir.
 - **Bölümler arası taşıma** ürünün taşımadan sonra durduğu adlı bölümleri yazar (hepsi Bölümsüz'e gittiyse boş). Bölümün adı değişince
-  yazılmış satırdaki adı da değişir; arşivlenen bölümün adı okunurken düşer.
+  yazılmış satırdaki adı da değişir (elle yazılmış aynı raf da: R1 = "r 1"; o depoda aynı sayılan iki bölüm varsa yalnız harfi
+  harfine aynısı); arşivlenen bölümün adı okunurken düşer.
 - **Tarih:** elle yazılanınki o andır, taşınan ve toplu değiştirilen notunki notun kendi tarihidir: daha sonra uygulanan ya da okutulan söz
   yine geçer.
 - **Kilit:** yazan işlem şubenin ve deponun satırını paylaşımlı kilitler, süren sayımın okutması beklemez; yazanlar kendi aralarında

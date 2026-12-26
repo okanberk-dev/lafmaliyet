@@ -108,14 +108,19 @@ export async function raflariYaz(tx: Tx, kim: { id: number | null; name: string 
 
 /**
  * Deponun bölümünün adı değişince o deponun kayıtlarındaki adı da değişir (sayımın okutması bölümü kimliğiyle tutar, notun metni
- * değişmez). Bölümün yazımıyla aynı işlemde, deponun satırı `for update` kilitliyken; menü işaretini çağıran oynatır
+ * değişmez). Elle yazılmış aynı raf da (R1 = "r 1", `rafAnahtari`), o depoda aynı sayılan başka bölüm (`oburleri`) yoksa. Bölümün yazımıyla aynı işlemde, deponun satırı `for update` kilitliyken; menü işaretini çağıran oynatır
  */
-export async function bolumAdiniTasi(tx: Tx, subeId: string, depoId: number, eski: string, yeni: string): Promise<void> {
+export async function bolumAdiniTasi(tx: Tx, subeId: string, depoId: number, eski: string, yeni: string, oburleri: readonly string[]): Promise<void> {
   const t = s.magazaStokRafKayitlari;
-  await tx
-    .update(t)
-    .set({ raflar: sql`array_replace(${t.raflar}, ${eski}, ${yeni})` })
-    .where(and(eq(t.branchId, subeId), eq(t.depoId, depoId), sql`${eski} = any(${t.raflar})`));
+  const deponun = and(eq(t.branchId, subeId), eq(t.depoId, depoId));
+  const anahtar = rafAnahtari(eski);
+  const yazilanlar = (await tx.selectDistinct({ ad: sql<string>`unnest(${t.raflar})` }).from(t).where(deponun)).map((x) => x.ad);
+  const ayniSayilanVar = oburleri.some((ad) => rafAnahtari(ad) === anahtar);
+  for (const ad of yazilanlar.filter((x) => x === eski || (!ayniSayilanVar && rafAnahtari(x) === anahtar)))
+    await tx
+      .update(t)
+      .set({ raflar: sql`array_replace(${t.raflar}, ${ad}, ${yeni})` })
+      .where(and(deponun, sql`${ad} = any(${t.raflar})`));
 }
 
 /** İşlem geçmişinde rafların yazılışı: en çok 200 harf */

@@ -336,7 +336,7 @@ export async function bolumKaydet(kisi: StokKisisi, subeId: string, depoId: unkn
       if (mevcut.some((x) => x.id !== eski.id && depoAdlariAyni(x.ad, d.ad))) throw new UserError(BOLUM_AD_VAR);
       if (eski.ad === d.ad) return { id: eski.id, ad: eski.ad, arsiv: eski.arsivlendiAt !== null };
       const [r] = await tx.update(t).set({ ad: d.ad, guncelleyenId: kisi.id, updatedAt: new Date() }).where(eq(t.id, eski.id)).returning();
-      await bolumAdiniTasi(tx, sube.id, depo.id, eski.ad, r.ad);
+      await bolumAdiniTasi(tx, sube.id, depo.id, eski.ad, r.ad, mevcut.filter((x) => x.id !== eski.id).map((x) => x.ad));
       await gecmiseYaz(tx, kisi, sube.id, "Depo bölümünün adı değişti", `${depo.ad} › ${r.ad} (önceki adı ${eski.ad})`);
       adDegisti = true;
       return { id: r.id, ad: r.ad, arsiv: r.arsivlendiAt !== null };

@@ -639,7 +639,7 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     assert.equal((await kayitlar()).length, kayit + 1);
 
     // Ad değişince kasanın metni de; elle yazılmış kayıttaki bölüm adı da değişir, öbür deponun ve Mağaza'nın aynı adlı rafı durur
-    await duzelt("gri", ["Shelf A", "R7"], arka);
+    await duzelt("gri", ["shelf a", "R7"], arka);
     await duzelt("havlu", ["Shelf A"]);
     await sonra();
     const m = await sayac();
@@ -647,6 +647,17 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     await sonra();
     assert.equal(await sayac(), m + 1);
     assert.deepEqual([(await kalem("bej")).raf, (await kalem("gri")).raf, (await kalem("havlu")).raf], ["Raf 3 · Back room: Shelf B, Shelf Z", "Back room: R7, Shelf Z", "Shelf A"]);
+
+    // Aynı sayılan iki bölüm varsa hangisi olduğu bilinmeyen yazım değişmez
+    const ikiz = (await d.depoKaydet(kisi.ana, SUBE, { ad: "Twin" }, db)).id;
+    const n1 = (await y.bolumKaydet(kisi.ana, SUBE, ikiz, { ad: "N1" }, db)).id;
+    await y.bolumKaydet(kisi.ana, SUBE, ikiz, { ad: "N 1" }, db);
+    await duzelt("havlu", ["n-1"], ikiz);
+    await sonra();
+    await y.bolumKaydet(kisi.ana, SUBE, ikiz, { id: n1, ad: "N9" }, db);
+    assert.equal((await kalem("havlu")).raf, "Shelf A · Twin: n-1");
+    await duzelt("havlu", [], ikiz);
+    await d.depoArsivle(kisi.ana, SUBE, ikiz, db);
 
     // Bölümsüz'e dönen ürünün yeri yazılmaz, sayımın eski notu geri gelmez
     await tasi("bej", a, null, 2);
