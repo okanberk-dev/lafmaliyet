@@ -80,7 +80,7 @@ async function MyRemindersContent() {
   ]);
   return (
     <>
-      <MyRemindersHeader role={user.role} dil={dil} isTuru={sube?.businessType} ekibi={mudurSubesi !== null} />
+      <MyRemindersHeader role={user.role} dil={dil} isTuru={sube?.businessType} ekibi={mudurSubesi !== null && people.length > 0} />
       <SayfaIsYeri>
         <MyReminders role={user.role} open={open} done={done} people={people} />
       </SayfaIsYeri>
