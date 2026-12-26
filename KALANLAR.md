@@ -187,6 +187,8 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Yapılıyor: kasa bağlantısı ekranları okuyanın dilinde (dal `dil-asilpos-ayar`, göç yok).**
+
 **Birleşti (26 Aralık): Şubeler ve şube ayarları okuyanın dilinde (dal `dil-sube-ayar`, #643, 0.172.0, göç yok).** Şubeler, düzenleme penceresi, bir
 şubenin ayar kartları, özellik ve ayar adları ile bu ekranların eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır ve işlem geçmişi aynı
 ([docs/DIL.md](docs/DIL.md) › Hangi ekran İngilizce). Kalanlar:
