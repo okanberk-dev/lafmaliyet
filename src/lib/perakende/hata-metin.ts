@@ -240,6 +240,13 @@ export const magazaHata = katalog("mağaza hataları", {
       satirCok: (n: number) => `Bir seferde en çok ${tr(n)} ürün taşınır`,
       adetGecersiz: "Taşınacak adet 1 ya da daha büyük bir tam sayı olmalı",
     },
+    raf: {
+      cok: (n: number) => `Bir yerde en çok ${n} raf yazılır: birini silin`,
+      transferUygulanmadi: "Raf notları yalnız kasada uygulanmış transferden sonra taşınır",
+      sayimUygulanmadi: "Raf notu yalnız kasada uygulanmış sayımda değiştirilir",
+      urunSecin: "En az bir ürün seçin",
+      yeniYazin: "Doğru rafı yazın",
+    },
     kasa: {
       numuneEski: "Kasanın sürümü numune nedenini bilmiyor: kasa güncellenince seçilebilir",
       desteklemiyor: "Kasanın sürümü stok belgesini desteklemiyor; kasa güncellenince kendiliğinden alır",
@@ -566,6 +573,13 @@ export const magazaHata = katalog("mağaza hataları", {
       satirYok: "Choose the products to move",
       satirCok: (n) => `You can move at most ${en(n)} products at a time`,
       adetGecersiz: "The quantity to move must be a whole number of 1 or more",
+    },
+    raf: {
+      cok: (n) => `A place can have at most ${n} shelves: remove one`,
+      transferUygulanmadi: "Shelf notes can be moved only after a transfer has been applied at the till",
+      sayimUygulanmadi: "A shelf note can be changed only on a count that has been applied at the till",
+      urunSecin: "Choose at least one product",
+      yeniYazin: "Enter the right shelf",
     },
     kasa: {
       numuneEski: "The till doesn't support samples yet: update the till to choose it",

@@ -400,12 +400,13 @@ verilir (`stokGorunumleri`); adet yanıta hiç girmez. Aynı kural Ürünler'de 
 kapısız ve adetsiz okunur (`korSayimKapsamlari`). Deneme stoğu da aynı kuralla gizlenir; son bilinen yer (aşağıda) gizlenmez.
 
 **Son bilinen yer** (26 Aralık 2026). Ürün bul'un kartı ürünün ve çeşitlerinin son bilinen yerini yazar: "Raf 3 · son bilgi: 24 Ara",
-depoda "Arka depo: R1, R4". Kaynağı sayımın okutmalarıdır: raf notu ya da deponun bölümü (bölümün bugünkü adı). Ek tablo ve ek yazım
-yoktur; sayım, okutma ve stok yalnız okunur, yanıtta miktar yoktur.
+depoda "Arka depo: R1, R4". Kaynağı sayımın okutmalarıdır (raf notu ya da deponun bölümü, bölümün bugünkü adıyla) ve sonradan yazılan
+yerdir (aşağıda › Yerin yazılması). Sayım, okutma ve stok yalnız okunur, yanıtta miktar yoktur.
 
 - **Yalnız kasada uygulanmış sayım**; geri alınan okutma, süren, bekleyen, onaylı, iptal edilen ve geri çekilen sayım sayılmaz. Açık
   sayımda sayan kişi başkasının ne okuttuğunu buradan göremez. Sayımın deneme işareti okunmaz: denemenin devri yeri değiştirmez.
-- **Yer başına en son sayım** (Mağaza ve her depo ayrı; son notlu okutmanın anı, eşitse belge kimliği). Bir sayımda birden çok raf varsa
+- **Yer başına en son söz** (Mağaza ve her depo ayrı; sayımınki son notlu okutmanın anı, eşitse yazılan yer sayımı geçer, sonra kimlik).
+  Bir sayımda birden çok raf varsa
   hepsi yazılır, ada göre (R2, R10'dan önce): miktara göre sıra stoğu ele verirdi. Kartta yer başına en çok üç raf, gerisi "+2". Notsuz
   sayım eski notu ve tarihini bırakır; yerin süresi dolmaz, günü yanında yazar (başka yılınkinde yılıyla).
 - **Yazım farkları** birleşir: büyük-küçük harf, boşluk, harfle sayının arasındaki boşluk, nokta ve tire (R1 = "r 1" = R-1); en son
@@ -418,8 +419,28 @@ yoktur; sayım, okutma ve stok yalnız okunur, yanıtta miktar yoktur.
 - Ad aramasının listesinde yer yoktur, kartta vardır. Kasadan okutulan sayım satırı raf taşımaz.
 - **Kasaya** menü kaleminin `raf` alanıyla gider ([ASILPOS.md](ASILPOS.md) › Mağaza kalemi).
 
-Saf kural `src/lib/perakende/raf-yeri.ts`, okuma `src/server/perakende/raf-yeri.ts`; testler `tests/raf-yeri.test.ts` ve
-`tests/raf-yeri-db.test.ts`.
+**Yerin yazılması.** Dört iş yeri yazar: Ürün bul'da düzeltme, bölümler arası taşıma, transferden sonra raf notlarını taşıma ve uygulanmış
+sayımda yanlış raf notunu değiştirme (son ikisi [MAGAZA-STOK.md](MAGAZA-STOK.md) › Raf notları). Hepsi `magaza_stok_raf_kayitlari`
+tablosuna satır ekler (göç `drizzle/0158_magaza_raf_kayitlari.sql`, yalnız yeni tablo; önceki sürüm onu okumadan çalışır): ürün, yer
+(boş: Mağaza), o yerdeki rafların **tamamı** (en çok 10, raf başına 40 harf), kaynak, geldiği belge, sözün tarihi, yazan. Sayımın
+okutması, belgesi, satırı ve stok hiç değişmez; satır silinmez, yenisi eskisinin yerine geçer.
+
+- **Düzelt / Yer yaz:** kartta her yerin yanında **Düzelt**; yeri yazmayan yer kalmışsa **Yer yaz** (birden çoksa yer seçilir). Raf başına bir
+  kutu, hepsi dolu gelir; kaydedilen liste yerin tamamıdır, boş liste "yeri bilinmiyor" demektir ve daha eski not geri gelmez. Yetki
+  `stok.say` (raf notunu yazabilen yeri de düzeltir), sayım sürerken de açık. Aynı liste yeniden yazılmaz. Pencere açıkken okutulan
+  barkod kutuya yazılmaz, başka ürünü açmaz. Kartta deponun adlı bölümü yazıyorsa o yer burada değişmez, taşımayla değişir.
+- **Bölümler arası taşıma** ürünün taşımadan sonra durduğu adlı bölümleri yazar (hepsi Bölümsüz'e gittiyse boş). Bölümün adı değişince
+  yazılmış satırdaki adı da değişir (elle yazılmış aynı raf da: R1 = "r 1"; o depoda aynı sayılan iki bölüm varsa yalnız harfi
+  harfine aynısı); arşivlenen bölümün adı okunurken düşer.
+- **Tarih:** elle yazılanınki o andır, taşınan ve toplu değiştirilen notunki notun kendi tarihidir: daha sonra uygulanan ya da okutulan söz
+  yine geçer.
+- **Kilit:** yazan işlem şubenin ve deponun satırını paylaşımlı kilitler, süren sayımın okutması beklemez; yazanlar kendi aralarında
+  şubenin danışma kilidiyle sırada. Kasaya giden menünün işareti aynı işlemde bir kez oynar.
+- İşlem geçmişinde eski ve yeni rafıyla bir satır.
+
+Saf kural `src/lib/perakende/raf-yeri.ts`, okuma `src/server/perakende/raf-yeri.ts`, yazma `src/server/perakende/raf-kaydi.ts`, pencere
+`src/components/magaza/urun-yeri.tsx`; testler `tests/raf-yeri.test.ts`, `tests/raf-yeri-db.test.ts`, `tests/urun-yeri-ekran.test.ts`,
+`tests/magaza-raf-kayitlari-goc-db.test.ts`.
 
 ### 9.5 Toplu işlemler
 

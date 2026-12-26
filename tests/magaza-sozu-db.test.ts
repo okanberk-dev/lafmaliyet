@@ -281,7 +281,7 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
     const { Kart, SonucListesi } = await import("../src/components/magaza/urun-bul-ekrani");
     const { urunAdlaBul, urunKarti } = await import("../src/server/perakende/urun-bul");
     const parca = (bilesen: unknown, dil: Dil, props: object) =>
-      ciz(createElement(bilesen as never, { b: { dil, yerel: dil === "en" ? "en-GB" : "tr-TR", currency: KENYA.currency, saatDilimi: "Africa/Nairobi" }, onAc: () => {}, onCesit: () => {}, katalogYonet: true, kdvKodlu: true, ...props } as never));
+      ciz(createElement(bilesen as never, { b: { dil, yerel: dil === "en" ? "en-GB" : "tr-TR", currency: KENYA.currency, saatDilimi: "Africa/Nairobi" }, onAc: () => {}, onCesit: () => {}, onYer: () => {}, depolar: [{ id: 987_654, ad: "Back room" }], katalogYonet: true, kdvKodlu: true, ...props } as never));
     await o.db.update(s.perakendeUrunler).set({ grupKodu: "ORN" }).where(eq(s.perakendeUrunler.branchId, n));
     const kartlariBak = async (deneme: boolean) => {
       const kart = (await urunKarti(mudur, n, urunler[0].id, o.db))!;

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, History, Loader2, Pencil, Plus, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, History, Loader2, MapPin, Pencil, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -11,6 +11,7 @@ import { fieldControl } from "@/components/ui/form";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { urunYolu, yeniUrunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
+import { yazilacakYerler, type RafYeri } from "@/lib/perakende/raf-yeri";
 import { ADLA_EN_AZ, SON_OKUTULANLAR_EN_COK } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import { kdvKoduGosterimi } from "@/lib/perakende/vergi";
@@ -21,6 +22,7 @@ import type { AdlaBulunanlar, UrunKarti } from "@/server/perakende/urun-bul";
 import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
 import { DurumRozeti, Fiyat, Nitelikler, SonYer, StokBilgisi, type Bicim } from "./urun-parcalari";
+import { UrunYeriPenceresi, type YerPenceresi } from "./urun-yeri";
 
 /*
  * Ürün bul (KP-23; docs/PERAKENDE-KATALOG.md §9): rafta okutulan ürünün fiyatı (liste fiyatı üstü çizili), vergi kodu, satışta
@@ -38,6 +40,9 @@ import { DurumRozeti, Fiyat, Nitelikler, SonYer, StokBilgisi, type Bicim } from 
  * aramasını bekler. Bulunursa pencere kendiliğinden kapanır, kart görünür alana gelir; bulunamazsa ya da bağlantı
  * yoksa pencere açık kalır, cümleyi ve "Yeniden okut"u (kataloğu yönetende "Ürün ekle"yi de) gösterir. Kameranın
  * okuyamadığı kod (sağlaması tutmayan EAN) stok kodu diye aranmaz: kamera simgeyi bilir, bu bir yanlış okumadır
+ *
+ * Son bilinen yerin yanında "Düzelt", yeri yazmayan yer için "Yer yaz" (urun-yeri.tsx). Pencere açıkken okuyucunun okuttuğu yok
+ * sayılır: kanca açık kalır ki okutma pencerenin kutusuna yazılmasın
  */
 
 interface SonOkutulan {
@@ -52,7 +57,24 @@ type Durum = { tur: "bos" } | { tur: "kart"; kart: UrunKarti } | { tur: "yok"; k
 /** Son ad aramasının sonucu (karttan geri dönülebilsin) */
 type Sonuclar = AdlaBulunanlar & { q: string };
 
-export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKodlu }: { subeId: string; kisiId: number; b: Bicim; katalogYonet: boolean; okuyucu: boolean; kdvKodlu: boolean }) {
+export function UrunBulEkrani({
+  subeId,
+  kisiId,
+  b,
+  katalogYonet,
+  okuyucu,
+  kdvKodlu,
+  depolar,
+}: {
+  subeId: string;
+  kisiId: number;
+  b: Bicim;
+  katalogYonet: boolean;
+  okuyucu: boolean;
+  kdvKodlu: boolean;
+  /** Yeri yazılabilecek depolar (arşivde olmayanlar) */
+  depolar: readonly { id: number; ad: string }[];
+}) {
   const hataMetni = useHataMetni();
   const m = urunMetinleri(b.dil);
   const router = useRouter();
@@ -62,6 +84,8 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
   const [son, setSon] = useState<SonOkutulan[]>([]);
   const [ad, setAd] = useState("");
   const [sonuclar, setSonuclar] = useState<Sonuclar | null>(null);
+  /** Açık yer penceresi: ürünü açıldığı andaki karttan (arada gelen yanıt kartı değiştirse de o ürüne yazar) */
+  const [yerPenceresi, setYerPenceresi] = useState<YerPenceresi | null>(null);
   /** Ekrana yazılacak son isteğin sırası: arada ürün okutulduysa geç gelen arama yanıtı onun yerine geçmez */
   const istek = useRef(0);
   /** Kameranın bulduğu ürünün kartı, pencere kapanınca görünür alana kaydırılacak */
@@ -161,7 +185,8 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
     }
   };
 
-  useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => void okut(o.kod), onHata: (h) => void okut(h.kod), tekrarSustur: false });
+  const okuyucudan = (kod: string) => (yerPenceresi ? undefined : void okut(kod));
+  useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => okuyucudan(o.kod), onHata: (h) => okuyucudan(h.kod), tekrarSustur: false, ses: !yerPenceresi, titresim: !yerPenceresi });
 
   return (
     <div className="flex flex-col gap-4" lang={b.dil} data-urun-bul="">
@@ -249,8 +274,20 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
             </Button>
           </div>
         ) : null}
-        {durum.tur === "kart" ? <Kart kart={durum.kart} b={b} katalogYonet={katalogYonet} kdvKodlu={kdvKodlu} onCesit={ac} /> : null}
+        {durum.tur === "kart" ? <Kart kart={durum.kart} b={b} katalogYonet={katalogYonet} kdvKodlu={kdvKodlu} depolar={depolar} onCesit={ac} onYer={setYerPenceresi} /> : null}
       </div>
+      {yerPenceresi ? (
+        <UrunYeriPenceresi
+          subeId={subeId}
+          b={b}
+          p={yerPenceresi}
+          onKapat={() => setYerPenceresi(null)}
+          onKaydedildi={(kart) => {
+            setYerPenceresi(null);
+            setDurum((d) => (d.tur === "kart" && d.kart.urun.id === kart.urun.id ? { tur: "kart", kart } : d));
+          }}
+        />
+      ) : null}
       <section className="flex flex-col gap-2" data-son-okutulanlar="">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
           <History size={16} aria-hidden="true" />
@@ -316,9 +353,28 @@ export function SonucListesi({ s, b, onAc }: { s: Sonuclar; b: Bicim; onAc: (id:
 }
 
 /** Okutulan ya da listeden seçilen ürünün kartı */
-export function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b: Bicim; katalogYonet: boolean; kdvKodlu: boolean; onCesit: (id: number) => void }) {
+export function Kart({
+  kart,
+  b,
+  katalogYonet,
+  kdvKodlu,
+  depolar,
+  onCesit,
+  onYer,
+}: {
+  kart: UrunKarti;
+  b: Bicim;
+  katalogYonet: boolean;
+  kdvKodlu: boolean;
+  depolar: readonly { id: number; ad: string }[];
+  onCesit: (id: number) => void;
+  onYer: (p: YerPenceresi) => void;
+}) {
   const m = urunMetinleri(b.dil);
   const u = kart.urun;
+  const yazilacak = yazilacakYerler(kart.raflar, kart.stok, depolar);
+  const yerAc = (yerler: YerPenceresi["yerler"], raflar: readonly string[]) =>
+    onYer({ urunId: u.id, ad: [u.ad, niteliklerOzeti(u.nitelikler)].filter(Boolean).join(" "), yerler, raflar, depolu: depolar.length > 0 });
   return (
     <article className="flex flex-col gap-4 rounded-card bg-surface p-4 ring-1 ring-line" data-urun-karti={u.id}>
       {u.arsivlendi ? (
@@ -344,7 +400,15 @@ export function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunK
           <StokBilgisi stok={kart.stok} birim={u.satisBirimi} b={b} tasi={u.id} />
         </div>
       </div>
-      <SonYer yerler={kart.raflar} b={b} />
+      <SonYer yerler={kart.raflar} b={b} onDuzelt={(y: RafYeri) => yerAc([y], y.raflar)} />
+      {yazilacak.length ? (
+        <div>
+          <Button variant="secondary" size="lg" onClick={() => yerAc(yazilacak, [])} data-yer-yaz="">
+            <MapPin size={16} aria-hidden="true" />
+            {m.yer.yaz}
+          </Button>
+        </div>
+      ) : null}
       {katalogYonet ? (
         <div>
           <ButtonLink href={urunYolu(u.id)} variant="secondary" size="lg" data-duzenle="">

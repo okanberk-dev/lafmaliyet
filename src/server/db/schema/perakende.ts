@@ -690,3 +690,43 @@ export const magazaStokBolumHareketleri = pgTable(
     check("magaza_stok_bolum_hareketleri_kaynak_ck", sql`(${t.belgeId} is null) <> (${t.islemId} is null)`),
   ],
 );
+
+/**
+ * Ürünün son bilinen yerinin elle, transferden sonra, toplu ya da bölüm taşımasıyla yazılan sözü (docs/PERAKENDE-KATALOG.md §9 ›
+ * Son bilinen yer): uygulanmış sayımın raf notunun yanında ikinci kaynak. Yalnız eklenen tablo; satır bir üründe ve yerde
+ * rafların tamamıdır (boş dizi: yeri bilinmiyor). En yeni `an` geçer. Tek istisna: bölümün adı değişince kendi deposunun
+ * satırlarındaki eski ad da değişir. Sayım, okutma, stok ve özet bu tablodan etkilenmez; miktar yoktur. Yazan tek yer
+ * src/server/perakende/raf-kaydi.ts
+ */
+export const magazaStokRafKayitlari = pgTable(
+  "magaza_stok_raf_kayitlari",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    urunId: integer("urun_id")
+      .notNull()
+      .references(() => perakendeUrunler.id, { onDelete: "restrict" }),
+    /** NULL = Mağaza */
+    depoId: integer("depo_id").references(() => magazaDepolari.id, { onDelete: "restrict" }),
+    raflar: text("raflar").array().notNull().default(sql`'{}'::text[]`),
+    /** `elle` (Ürün bul), `transfer` (raf notlarını taşıma), `toplu` (sayımın yanlış notu), `bolum` (bölümler arası taşıma) */
+    kaynak: text("kaynak").notNull(),
+    /** Notların geldiği transfer ya da sayım */
+    belgeId: integer("belge_id").references(() => magazaStokBelgeleri.id, { onDelete: "restrict" }),
+    /** Sözün tarihi: hangisinin daha yeni olduğu buna bakar; taşınan not kendi tarihini korur */
+    an: timestamp("an", { withTimezone: true }).notNull(),
+    /** Kaydedildiği an */
+    kayitAn: timestamp("kayit_an", { withTimezone: true }).notNull().defaultNow(),
+    kisiId: integer("kisi_id").references(() => users.id, { onDelete: "set null" }),
+    kisiAdi: text("kisi_adi"),
+  },
+  (t) => [
+    index("magaza_stok_raf_kayitlari_urun_idx").on(t.branchId, t.urunId),
+    // Bir transferde ürünün notu her yere bir kez yazılır: aynı istek yeniden gelirse ikinci satır olmaz
+    uniqueIndex("magaza_stok_raf_kayitlari_transfer_uq").on(t.belgeId, t.urunId, sql`coalesce(${t.depoId}, 0)`).where(sql`kaynak = 'transfer'`),
+    check("magaza_stok_raf_kayitlari_raflar_ck", sql`cardinality(${t.raflar}) <= 10`),
+    check("magaza_stok_raf_kayitlari_kaynak_ck", sql`${t.kaynak} in ('elle', 'transfer', 'toplu', 'bolum')`),
+  ],
+);

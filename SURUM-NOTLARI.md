@@ -4,6 +4,29 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.172.0 (26 Aralık 2026)
+
+- Paneli İngilizce gören yönetici Şubeler'i ve bir şubenin ayarlarını İngilizce görür: şube listesi, düzenleme penceresi, özelliklerin adı ve açıklaması, açılış saatleri, takvim, işletme adı ve fiş, KDV oranı, menünün kaynağı, kör sayım, stok, banka POS, hazır vardiyalar, haftalık özetin tabanı ve muhasebe bağlantısı. Kaydederken çıkan uyarılar ve hatalar da onun dilinde.
+- İngilizce ekranda kart oranı noktayla yazılır (2.5). Virgüllü yazım orada iki türlü okunabildiği için kabul edilmez, kutunun altında söylenir. Türkçe ekranda virgül eskisi gibi.
+- Bir özelliğin ya da ayarın adı yalnız ekranda çevrilir; kaydedilen değer aynıdır, işlem geçmişi Türkçe yazılmaya devam eder.
+- Hangi şubede hangi ayarın açık olduğu ve kimin neyi değiştirebildiği aynı.
+- Paket servis, Paraşüt, yemek kartı ve platform süreleri ile AsilPOS bağlantısı kartları şimdilik Türkçe; Yönetim konsolunun sayfaları da.
+- Paneli Türkçe kullanan kafelerde ekran aynı kalır.
+
+## 0.171.1 (26 Aralık 2026)
+
+- Sayım sayfası daha açılırken okuttuğunuz ürün artık "Son okutmalar"da da görünür; "Son okutmayı geri al" onu geri alır. Sayılan
+  adet eskiden de doğruydu.
+
+## 0.171.0 (26 Aralık 2026)
+
+- Ürün bul'da ürünün yeri yanlışsa "Düzelt" ile değiştirirsiniz, hiç yazmıyorsa "Yer yaz" ile eklersiniz. Stok değişmez.
+- Mağaza'dan depoya transfer kasada uygulandıktan sonra transferin sayfasındaki "Raf notlarını da taşı" ile sayımda yazdığınız raflar depoya geçer. Bunu yönetici ve müdür yapar; çıktığı yerde hâlâ stoğu olan ürün işaretsiz gelir.
+- Yanlış yazılmış raf notu, uygulanmış sayımın sayfasından toplu değişir: rafı seçin, doğrusunu yazın. Bunu da yönetici ve müdür yapar.
+- Malı deponun bölümleri arasında taşıyınca Ürün bul'daki yeri de yeni bölüm olur.
+- Sayımda son raflar kutunun altında düğme olarak durur, bir dokunuşla yazılır. Yarım saatten uzun aradan sonra kutu boş açılır, eski raf ilk düğmededir.
+- Sayımlar, okutmalar ve stok hiçbirinde değişmez; süren sayım bekletilmez. Kafelerde hiçbir şey değişmez.
+
 ## 0.170.0 (26 Aralık 2026)
 
 - Paneli İngilizce gören yönetici Kullanıcılar & roller'i baştan sona İngilizce görür: liste, rozetler, ekleme ve düzenleme pencereleri, "Giriş bilgileri" ve davet bağlantısı, parola onayı, Roller kartı. Kaydederken çıkan uyarılar ve hatalar da onun dilinde.

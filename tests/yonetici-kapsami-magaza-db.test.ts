@@ -258,6 +258,8 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     assert.ok((await urunEylemi.magazaAzVarsayilaniKaydet(NAIROBI, 5)).ok, "mağazanın az kalan eşiği");
     const bul = await urunEylemi.magazaUrunBul(NAIROBI, "8680000000013");
     assert.ok(bul.ok && bul.kart?.urun.id === urunler.nairobi, "Ürün bul");
+    const yer = await urunEylemi.magazaUrunYeriKaydet(NAIROBI, { urunId: urunler.nairobi, depoId: null, raflar: ["R1"] });
+    assert.deepEqual(yer.ok && [yer.degisti, yer.kart.raflar?.map((y) => y.raflar)], [true, [["R1"]]], "Ürünün yeri");
     const st = await sayfada(async () => ozet.stokOzetiEkrani(kapi.stokKisisiOf(await dal.requireCan("stok.onay", "sube")), NAIROBI, {}, db));
     assert.ok(st, "stok özeti");
   });
@@ -332,6 +334,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["ürün bul", await urunEylemi.magazaUrunBul(MOMBASA, "8680000000099"), M.KAYIT],
         ["ürün kartı", await urunEylemi.magazaUrunKarti(MOMBASA, urunler.mombasa), M.KAYIT],
         ["ürün adla arama", await urunEylemi.magazaUrunAdlaBul(MOMBASA, "deneme"), M.KAYIT],
+        ["ürünün yeri", await urunEylemi.magazaUrunYeriKaydet(MOMBASA, { urunId: urunler.mombasa, depoId: null, raflar: ["R1"] }), M.YAZIM],
         // Olmayan şube de aynı cümleyi alır: bir şubenin var olup olmadığı anlaşılmaz
         ["olmayan şube", await urunEylemi.magazaUrunBul("boyle-sube-yok", "1"), M.KAYIT],
       ];
@@ -466,6 +469,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
       ] as const)
         assert.deepEqual(r, { ok: false, error: veri.STOK_BASKA_SUBE }, `${k}: ${ad}`);
       assert.deepEqual(await bolum.magazaBolumTasi(MOMBASA, TASI(oteki.data.id, otekiRaf.data.id, urunler.mombasa)), { ok: false, error: veri.STOK_BASKA_SUBE, kesin: true }, `${k}: bölümler arası taşıma`);
+      for (const r of [await urunEylemi.magazaRafNotlari(mombasaSayimi), await urunEylemi.magazaRafNotlariniTasi(mombasaSayimi, [urunler.mombasa]), await urunEylemi.magazaSayimRafNotlari(mombasaSayimi), await urunEylemi.magazaSayimRafNotunuDegistir(mombasaSayimi, { eski: "R1", yeni: "R2", urunIds: [urunler.mombasa] })]) assert.deepEqual([r.ok, "metin" in r && r.metin], [false, veri.BELGE_YOK], `${k}: raf notları`);
       assert.deepEqual(await belge.stokSayiminiAcilisaCevir(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılışa çevir`);
       assert.deepEqual(await belge.stokSayiminiAcilisIsaretle(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılış işareti`);
       assert.deepEqual(await bolum.magazaOkutmaBolumuDegistir(otekiFis.data.id, { kaynakBolumId: null }, otekiRaf.data.id), { ok: false, error: veri.BELGE_YOK }, `${k}: okutmaların bölümü`);

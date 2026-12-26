@@ -300,6 +300,14 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { personel: "kör sayımda da görünür, miktar yok" },
   },
   {
+    id: "raf-notu-toplu",
+    tur: "eylem",
+    ad: "Transferden sonra raf notlarını taşımak, uygulanmış sayımda yanlış raf notunu değiştirmek",
+    yetenek: ["stok.onay"],
+    eylemler: ["magazaRafNotlari", "magazaRafNotlariniTasi", "magazaSayimRafNotlari", "magazaSayimRafNotunuDegistir"],
+  },
+  { id: "yer-duzelt", tur: "eylem", ad: "Ürünün yerini düzeltmek ve yazmak (Ürün bul)", yetenek: ["stok.say"], eylemler: ["magazaUrunYeriKaydet"], not: { personel: "sayım sürerken de; stok değişmez" } },
+  {
     id: "deger",
     tur: "eylem",
     ad: "Farkın ve stoğun para değeri",
@@ -445,6 +453,16 @@ export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: 
   if (magazaKilidi(subeler, kilit)) return subeler.filter((b) => (b as { id?: string }).id === kilit);
   if (!kisi || kisi.role !== "staff" || kilit) return subeler;
   return subeler.filter((b) => !subesizKalamaz(b));
+}
+
+/**
+ * Kabuğun (kenar çubuğu, üst çubuk) sayfa verisine giden şubeler: seçicinin listesi, kafeye kilitli hesapta mağaza ve yurt dışı
+ * şubeleri olmadan (adı, kimliği ve para birimi sayfanın kaynağında da durmaz). Öbür kafeler kalır: üst çubuk şubenin adını
+ * yalnız birden çok şube varken yazar
+ */
+export function kabukSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: { role: Role; subeKapsami?: readonly string[] | null } | null | undefined, kilit: string | null): readonly T[] {
+  const liste = seciciSubeleri(subeler, kisi, kilit);
+  return kilit ? liste.filter((b) => (b as { id?: string }).id === kilit || !subesizKalamaz(b)) : liste;
 }
 
 /**

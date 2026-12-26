@@ -267,6 +267,8 @@ export async function branchUsageCount(db: Pick<DB, "select" | "execute">, id: s
     // Depoların bölümleri ve bölüm defteri (yabancı anahtar da durdurur)
     s.magazaDepoBolumleri,
     s.magazaStokBolumHareketleri,
+    // Ürünlerin son bilinen yerinin sonradan yazılan sözleri (yabancı anahtar da durdurur)
+    s.magazaStokRafKayitlari,
     // Perakende ürün geçmişi (yabancı anahtar restrict): bugün yalnız ürünle birlikte oluşur, yine de ayrıca sayılır ki
     // ürünsüz kalan geçmiş satırı şubenin "hemen silinmesini" yabancı anahtar hatasına düşürmesin
     s.perakendeUrunGecmisi,

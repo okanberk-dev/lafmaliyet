@@ -187,9 +187,9 @@ personelin personeline personelini pik pingi plana planda plandaki plandakiyle p
 platformda platformdaki platformlara platformlardan platformu platformun pompa porsiyon posta postada postadaki
 postalar postaya postayla pozitif prim prime primi primleri prizdeyken profil profilde profili profilinde
 profilini programdan programlara projede projedeki projenin projesi projesinde projeye puan puandan pzt raf
-rafa rafta raftaki raftaysa rakam rakama rakamdan rakamla rakamlar rakamlardan rakamlarla rapor rapora raporda
-rapordaki rapordan raporla raporlar raporlarda raporlu raporsuz raporu raporudur raporun raporuna raporunda
-raporundaki raporundakinden raporundan raporunkinden raporunu raporunun raporuyla reddeder reddedildi
+rafa raflar rafta raftaki raftaysa rakam rakama rakamdan rakamla rakamlar rakamlardan rakamlarla rapor rapora
+raporda rapordaki rapordan raporla raporlar raporlarda raporlu raporsuz raporu raporudur raporun raporuna
+raporunda raporundaki raporundakinden raporundan raporunkinden raporunu raporunun raporuyla reddeder reddedildi
 reddedilen reddedilsin reddedin reddedip reddediyor reddet reddetti reddi rehberi reklam rengi renginizi renk
 renkler renkleri renkli resmi restoran ret retleri reyon rezerv rezervasyon rezervasyona rezervasyonda
 rezervasyondan rezervasyonlar rezervasyonlu rezervasyonsuz rezervasyonu rezervasyonun rezervasyonunu
@@ -228,32 +228,32 @@ telefonlar telefonu telefonum telefonun telefonuna telefonunda telefonunu telefo
 telefonunuzda telefonunuzdaki telefonunuzu telefonuyla tem tema temaya temizle temizlendi temizlenince
 temizlenmesini temizlensin temizler temizleyin temizleyince temizlik temkinli temposu tempoyla tercih
 terminaliyle termometreyi termostat ters teslim teslimat teslimde teslimden teslime teslimi teslimleri tipi
-tire tireden toplam toplama toplamda toplamdaki toplamdan toplamlar toplamlara toplu transferde transfere
-transferi transferin transferine transferiyle transferle tur turuncu tut tutacak tutar tutara tutarda tutardaki
-tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutturan tutulmadan tutulmaz
-tutulsun tutulur tutuluyor tutun tutup tutuyor ucu ucuz ucuza un una unda undan unki unun unutma unuttum
-unutulan unutulursa unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar
-uygulamaya uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular uygun
-uyku uykuya uymuyor uyumaz uyumlu uyumsuz uyumu uyumunu uyuyor uzak uzakta uzaktaki uzaktan uzar uzat uzatma
-uzun uzunsa vade vadeden vadeli vadesi vadesinde vadesinden vadesiz vadeyi vakti var vardiya vardiyadaki
-vardiyalar vardiyalardan vardiyaya varken varsa ve ver verdi verdim verdiyseniz verebilir veren veresiye vergi
-vergiler vergileri vergisi vergisiyle veri verildi verildiyse verilecek verilecekse verilemez verilen veriler
-verilerinizi verilir veriliyor verilmedi verilmeyi verilmez verilmiyor verilsin verin verince verinin verip
-verir veririm verirken verisi verisine verisini veriyi veriyle vermeden vermedi vermek vermesini vermezseniz
-vermiyor veya vitrin vitrinde vitrini webde webin wi ya yan yana yanda yandan yap yapabilecek yapabilir
-yapabilirsin yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken yaparsam yapay yapma yapmak yapmam
-yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan yazar yazarak yazarkasa yazarkasada
-yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmayla yazmaz ye yedek yedekle yedekler
-yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilemeyi yenilendi yenilenecek
-yenilenemedi yenilenen yenilenince yenilenir yenileniyor yenilenmeli yeniler yenilerini yenileyebilirsiniz
-yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel yerelde yerelse yeri
-yerin yerinde yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler yetkileri yetkilerini
-yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkinizi yetkisi yetkisinden yetkisiz yetkiye
-yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa yoktu yoktur yol
-yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam
-zaman zamana zamandan zamdan zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi
-zayisine zayiyi zayiyse zeminli zeynep zil zilde zili zinciri zincirinin ziyaret ziyarette zorunlu zorunludur
-zorunluluk zorunluyken
+tire tireden toplam toplama toplamda toplamdaki toplamdan toplamlar toplamlara toplu transferde transferden
+transfere transferi transferin transferine transferiyle transferle tur turuncu tut tutacak tutar tutara tutarda
+tutardaki tutardan tutarla tutarlar tutarlarla tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutturan tutulmadan
+tutulmaz tutulsun tutulur tutuluyor tutun tutup tutuyor ucu ucuz ucuza un una unda undan unki unun unutma
+unuttum unutulan unutulursa unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan
+uygulamalar uygulamaya uygulamayla uygulamaz uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz
+uygular uygun uyku uykuya uymuyor uyumaz uyumlu uyumsuz uyumu uyumunu uyuyor uzak uzakta uzaktaki uzaktan uzar
+uzat uzatma uzun uzunsa vade vadeden vadeli vadesi vadesinde vadesinden vadesiz vadeyi vakti var vardiya
+vardiyadaki vardiyalar vardiyalardan vardiyaya varken varsa ve ver verdi verdim verdiyseniz verebilir veren
+veresiye vergi vergiler vergileri vergisi vergisiyle veri verildi verildiyse verilecek verilecekse verilemez
+verilen veriler verilerinizi verilir veriliyor verilmedi verilmeyi verilmez verilmiyor verilsin verin verince
+verinin verip verir veririm verirken verisi verisine verisini veriyi veriyle vermeden vermedi vermek vermesini
+vermezseniz vermiyor veya vitrin vitrinde vitrini webde webin wi ya yan yana yanda yandan yap yapabilecek
+yapabilir yapabilirsin yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken yaparsam yapay yapma yapmak
+yapmam yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazamaz yazan yazar yazarak yazarkasa
+yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmayla yazmaz ye yedek yedekle
+yedekler yedekleri yedekte yedekten yemek yeni yeniden yenile yenileme yenilemeniz yenilemeyi yenilendi
+yenilenecek yenilenemedi yenilenen yenilenince yenilenir yenileniyor yenilenmeli yeniler yenileri yenilerini
+yenileyebilirsiniz yenileyin yenileyince yenileyip yenisi yenisini yenisiyle yer yerde yerden yere yerel
+yerelde yerelse yeri yerin yerinde yerinden yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki
+yetkiler yetkileri yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkinizi yetkisi
+yetkisinden yetkisiz yetkiye yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken
+yoklar yoksa yoktu yoktur yol yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama
+yuvarlamada yuvarlamayla zam zaman zamana zamandan zamdan zamla zamlar zarar zarara zararla zaten zayi zayide
+zayiden zayinin zayisi zayisine zayiyi zayiyse zeminli zeynep zil zilde zili zinciri zincirinin ziyaret
+ziyarette zorunlu zorunludur zorunluluk zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),

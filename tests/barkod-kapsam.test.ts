@@ -33,6 +33,8 @@ const IZIN_LISTESI: readonly string[] = [
   "src/components/magaza/urun-bul-ekrani.tsx",
   // Ürün formu (yeni ve düzenleme): formdayken okutulan kod Barkod alanına gider, odaktaki kutuya yazılıp formu kaydetmez
   "src/components/magaza/urun-formu.tsx",
+  // Uygulanmış sayımda raf notu düzeltme: pencere açıkken okutulan kod raf kutusuna yazılmaz
+  "src/components/magaza/sayim-raf-notu.tsx",
   // Bölümler arası taşıma: okutulan ürünün taşınacak adedi bir artar
   "src/components/magaza/bolumler-arasi.tsx",
 ];

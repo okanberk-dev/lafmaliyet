@@ -16,7 +16,7 @@ import { kapsamParaBirimi } from "@/lib/branch-features";
 import { istemciSecimi, yabanciParaKapsami } from "@/lib/branches";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import { hesapMarkasiOf } from "@/lib/eposta-marka";
-import { magazadaSubesiz, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
+import { kabukSubeleri, magazadaSubesiz } from "@/lib/perakende/magaza-yetkileri";
 import { canOpenFor, KAPSAM_METINLERI, kapsamliMi, yuzeyAcik } from "@/lib/yonetici-kapsami";
 import type { PanelUser } from "@/components/panel/profile-menu";
 import { requireUser, type CurrentUser } from "@/server/auth/dal";
@@ -67,12 +67,12 @@ async function SidebarWithUser() {
     }).filter((p) => ekranParadaAcik(p, para) && canOpenFor(user, p)).length;
   const companyWide = firmaGeneli ? kabukMetin(dil).sube.firmaGeneli(firmaGeneli) : null;
   // Mağaza ekranlarında şubesiz kişi (KP-56): menüde mağaza öğesi yok; kilitsiz personelin seçicisi mağaza ve yurt dışı
-  // şubesini göstermez (seçim de onları kabul etmez: src/server/branch-scope.ts). Yöneticide, müdürde ve kafe şubesine
-  // kilitli personelde liste aynı
+  // şubesini göstermez (seçim de onları kabul etmez: src/server/branch-scope.ts). Kafe şubesine kilitli müdür ve personelin
+  // sayfa verisinde de o şubeler yok; yöneticide liste aynı
   const subesiz = magazadaSubesiz(user);
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): seçici yalnız kendi şubeleri; "Tümü" şubelerinin toplamıdır (ipucu), tek
   // şubeli kapsamda seçici yerine şubenin adı. İstemciye küme belirteci değil "hepsi" gider
-  const branches = seciciSubeleri(branch.branches, user, branch.locked ? branch.scope : null);
+  const branches = kabukSubeleri(branch.branches, user, branch.locked ? branch.scope : null);
   // Hesabın markası (src/lib/eposta-marka.ts; e-postayla aynı kural): seçime değil hesabın bağlı olduğu şubeye bakar
   const kendi = user.branchId ?? (user.subeKapsami?.length === 1 ? user.subeKapsami[0] : null);
   const marka = hesapMarkasiOf(branch.branches, user) === "asil" ? { ad: branch.branches.find((b) => b.id === kendi)?.name ?? null } : null;

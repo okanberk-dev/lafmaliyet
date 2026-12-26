@@ -170,4 +170,5 @@ export {
   magazaStokBelgeSatirlari,
   magazaStokOzetleri,
   magazaStokBolumHareketleri,
+  magazaStokRafKayitlari,
 } from "./schema/perakende";
