@@ -103,6 +103,7 @@ export async function assignablePeople(meId: number, scope: BranchScope = ALL_BR
  */
 export function mudurEkibiKosulu(branchId: string): SQL | undefined {
   const u = s.users;
+  // yönetici-kapsamı: muaf müdürün kuralı (yalnız managedBranch ile gelinir; şubelerle sınırlı yönetici hesapSeciciKosulu'nda)
   return and(eq(u.active, true), eq(u.branchId, branchId), inArray(u.role, [...BRANCH_ROLES]));
 }
 

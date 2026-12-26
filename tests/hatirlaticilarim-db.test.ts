@@ -185,7 +185,7 @@ describe("kişisel hatırlatıcı eylemleri: veritabanında", { skip: !SERVER_UR
     assert.equal((await son()).sound, "surekli");
   });
 
-  test("sayfa: Kime'nin kişi listesi yalnız yöneticide yüklenir (kendisi ve etkin olmayan hariç); personelde boş", async () => {
+  test("sayfa: Kime'nin kişi listesi yöneticide yüklenir (kendisi ve etkin olmayan hariç); personelde boş", async () => {
     const { default: Sayfa } = await import("../src/app/panel/hatirlaticilarim/page");
     const { withBranchScope } = await import("../src/server/branch-scope");
     const kisiler = async () => {
@@ -336,7 +336,7 @@ describe("kişisel hatırlatıcı eylemleri: veritabanında", { skip: !SERVER_UR
     });
 
     test("kişinin 200 açık hatırlatıcı sınırı müdürde de hedefe göre sayılır", async () => {
-      await db.insert(s.userReminders).values(Array.from({ length: 200 }, (_, i) => ({ userId: ids.barista, title: `Not ${i}`, dueDate: todayTR(), anchorDate: todayTR(), repeat: "none" })));
+      await db.insert(s.userReminders).values(Array.from({ length: 200 }, (_, i) => ({ userId: ids.barista, title: `Not ${i}`, dueDate: todayTR(), anchorDate: todayTR(), repeat: "none" as const })));
       me = ol("mudur");
       const r = await kaydet({ forUserId: ids.barista });
       assert.equal(r.ok, false);
