@@ -4,10 +4,13 @@ import { EyeOff } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { saveBlindCount } from "@/server/actions/branch-settings";
+
+import { ayarMetin } from "./ayar-metin";
 
 /**
  * Şube ayarları › Kör sayım (şube ayarı kasa.kor; docs/KASA-RAPORU.md › Kör sayım): personel kasa raporunda önce
@@ -16,6 +19,7 @@ import { saveBlindCount } from "@/server/actions/branch-settings";
  * günlerinde sayım zaten AsilPOS'ta kördür. Her dokunuş hemen kaydedilir (tek işlem, işlem geçmişine yazılır).
  */
 export function BlindCountCard({ branchId, branchName, on, isDefault, asilpos }: { branchId: string; branchName: string; on: boolean; isDefault: boolean; asilpos: boolean }) {
+  const m = useMetin(ayarMetin).kor;
   const [pending, start] = useActionTransition();
   const [checked, setChecked] = useState(on);
 
@@ -28,24 +32,20 @@ export function BlindCountCard({ branchId, branchName, on, isDefault, asilpos }:
         setChecked(before);
         return void toast.error(res.error);
       }
-      toast.success(next ? `Kör sayım ${branchName} şubesinde açıldı` : `Kör sayım ${branchName} şubesinde kapatıldı`);
+      toast.success(next ? m.acildi(branchName) : m.kapatildi(branchName));
     });
   }
 
-  const note = asilpos
-    ? "AsilPOS günlerinde sayım zaten AsilPOS'ta kör; bu ayar yalnız AsilPOS'a geçişten önceki günlere uygulanır."
-    : isDefault
-      ? "Varsayılan: eski kasa kullanan şubede açık."
-      : null;
+  const note = asilpos ? m.asilposta : isDefault ? m.varsayilan : null;
   return (
     <Card id="kor-sayim" className="scroll-mt-20">
       <CardHeader
         icon={<EyeOff />}
-        title="Kör sayım"
-        description="Personel önce çekmecedeki nakdi sayıp kilitler; olması gereken ve kasa farkı sonra görünür. Sayım sonradan değişirse nedeniyle yazılır, siz görürsünüz."
+        title={m.baslik}
+        description={m.aciklama}
       />
       <div className="space-y-2 px-5 pb-5">
-        <ToggleRow title="Kasa raporunda kör sayım" description={note ?? undefined} label={`${branchName}: kör sayım`} checked={checked} disabled={pending} onChange={change} />
+        <ToggleRow title={m.anahtar} description={note ?? undefined} label={m.etiket(branchName)} checked={checked} disabled={pending} onChange={change} />
       </div>
     </Card>
   );

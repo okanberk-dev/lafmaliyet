@@ -107,7 +107,7 @@ test("eylemler önce yönetici oturumunu ister; ekran yalnız kasası AsilPOS ol
   assert.ok(page.search(/await requireAdmin\((?:"sube")?\);/) > 0);
   // Yabancı ve perakende şubede kart yok (KP-10, kartAcik); kafe Türkiye şubesinde koşul bugünkü gibi
   assert.match(page, /const paketServisHere = tillHere && branch\.posSource === "asilpos" && kartAcik\("paketServis"\);/);
-  assert.match(page, /\{paketServis \? <PaketServisCard view=\{paketServis\} \/> : null\}/);
+  assert.match(page, /\{paketServis \? \(\s*<TurkceKart dil=\{dil\}>\s*<PaketServisCard view=\{paketServis\} \/>\s*<\/TurkceKart>\s*\) : null\}/);
   // Kart sır değerini hiç almaz: görünümdeki tek değer alanı yalnız sır olmayan (`gorunur`) alanlarda dolar
   const server = read("src/server/asilpos/paket-servis.ts");
   assert.match(server, /export interface PaketServisAlanGorunumu \{\s*key: string;[^}]*state: PaketServisDurumu;\s*updatedAt: string \| null;\s*updatedBy: string \| null;[^}]*value: string \| null;\s*\}/);
