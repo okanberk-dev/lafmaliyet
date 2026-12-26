@@ -143,5 +143,6 @@ test("kartın sözü kendi iş yerininki: mağazanın kapalı günü kafeyi anma
     metin(renderToStaticMarkup(createElement(Saglayici, { dil }, createElement(Kartlar, { cards: [kart], counters: {}, categories: [], isYerleri })))).replace(/\s+/g, " ");
   assert.match(cizim("en", { 1: "magaza" }), /No cash report, cash out, checklist or staff activity\./);
   assert.match(cizim("tr", { 1: "magaza" }), /Kasa raporu, kasadan çıkan, kontrol listesi ve personel kaydı yok\./);
-  for (const isYerleri of [{ 1: "kafe" }, {}]) assert.match(cizim("tr", isYerleri), /Kasa raporu, kasadan çıkan, zayi, kontrol listesi, karaoke ve personel kaydı yok\./);
+  const kafeler: Record<number, string>[] = [{ 1: "kafe" }, {}];
+  for (const isYerleri of kafeler) assert.match(cizim("tr", isYerleri), /Kasa raporu, kasadan çıkan, zayi, kontrol listesi, karaoke ve personel kaydı yok\./);
 });
