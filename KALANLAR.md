@@ -90,7 +90,15 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**PR'da: Kullanıcılar, Şubeler ve şube ayarları okuyanın dilinde (dal `dil-kullanici-sube`, göç yok).**
+**PR'da: Kullanıcılar okuyanın dilinde (dal `dil-kullanici-sube`, #641, 0.170.0, göç yok).** Liste, ekleme ve düzenleme pencereleri, "Giriş
+bilgileri", parola onayı, Roller kartı ve kullanıcı eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır, işlem geçmişi ve kişiye giden
+e-posta aynı. Karar: mağaza seçiliyken Roller kartı mağazanın işini anlatır, kafede ve "Tümü"de tablo eskisi
+([docs/DIL.md](docs/DIL.md) › Mağazanın sözü). Kalanlar:
+
+1. Sonraki PR: Şubeler, bir şubenin ayarları, özellik ve ayar adları (`src/lib/branch-features.ts`, `src/lib/branch-settings/`) ve şube
+   eylemlerinin iletileri (`branches.ts`, `branch-settings.ts`). Yüklenirken görünen başlıkları da o PR'da
+   (`tests/dil-iskelet.test.ts` › `SONRAKI`). Yalnız Türk kafesinin gördüğü kartlar (paket servis, Paraşüt) Türkçe kalır.
+2. Yönetim konsolunun Kullanıcılar'la ortak parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla çevrilir.
 
 **Birleşti (26 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.168.0,
 göç yok).** Yükleme iskeleti, içeriği okunamayan bildirim, açılış düzeltmesi cümlesi, harcamanın kaynak notu, yabancı şubenin dışa aktarım
@@ -102,11 +110,9 @@ kapalı ekranın başlığı kartıyla aynı (› Mağazanın sözü). Kalanlar:
 2. Fatura kalemleri, tedarikçi fiyatları ve fatura belgesi uçlarının iletileri kendi ekranlarıyla (faturalar, ürünler ve reçete dalgası).
 3. Kasa raporunun İngilizce e-postasında ve WhatsApp metninde kasanın yazdığı açılış düzeltmesi Türkçe kalır (karar ister).
 4. Telefona kurulan uygulamanın kısayol adları Türkçe.
-5. Kullanıcılar ve Şubeler sayfalarının yüklenirken görünen başlığı kendi ekranlarıyla çevrilir (`tests/dil-iskelet.test.ts` › `SONRAKI`).
-   Kullanıcılar'ın rol tablosu bütün şubelerin işini anlatır: kafe sözleri mağaza seçiliyken de durur, ekranla birlikte ele alınır.
-6. Hesabım › Şube görünümü hesabın bütün şubelerini anlatır; mağaza seçiliyken de kafenin ekranlarını anar.
-7. Mağazada kapalı ekranın tarayıcı sekmesindeki adı, çevrilmemiş sayfalarda Türkçe kalır; sayfasıyla çevrilir.
-8. Mağazanın Türkçe çalışma kitabı eski metniyle kalır (dosyanın baytları değişmesin diye); mağazanın sözüne geçmesi karar ister.
+5. Hesabım › Şube görünümü hesabın bütün şubelerini anlatır; mağaza seçiliyken de kafenin ekranlarını anar.
+6. Mağazada kapalı ekranın tarayıcı sekmesindeki adı, çevrilmemiş sayfalarda Türkçe kalır; sayfasıyla çevrilir.
+7. Mağazanın Türkçe çalışma kitabı eski metniyle kalır (dosyanın baytları değişmesin diye); mağazanın sözüne geçmesi karar ister.
 
 **Birleşti (26 Aralık): Ürün bul ürünün son bilinen yerini de gösterir (`raf-yeri`, #639, 0.167.0, göç yok).** Kaynağı kasada uygulanmış sayımın
 raf notu ya da bölümü; miktar yok, ek yazım yok ([docs/PERAKENDE-KATALOG.md](docs/PERAKENDE-KATALOG.md) §9.4 › Son bilinen yer). Mağaza denemedeyken

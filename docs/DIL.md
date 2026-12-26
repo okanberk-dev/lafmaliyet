@@ -260,6 +260,10 @@ sayfada `sayfaIsYeri` (`src/server/ekran-tipi.ts`).
   Türkçe kitap, asistanın ve Claude bağlantısının cevapları eski metniyle kalır.
 - Mağazada kapalı ekranın başlığı kartındaki addır, kartın dilinde; sayfanın kendi açıklaması ve düğmeleri çizilmez (`KapaliEkran`,
   `EkranBasligi`; `src/components/panel/tip-kapisi.tsx`). Ekranın adı `ekranAdi`'nden gelir.
+- Kullanıcılar'ın Roller kartı ve rol açıklamaları mağaza seçiliyken mağazanın işini anlatır (`src/lib/rol-yetki-metin.ts`): kafenin
+  ekranlarının satırları düşer, sayım ve mal kabul, stok onayı, ürünler satırları gelir. Kafede ve "Tümü"de (`karma` da) tablo
+  `ROLE_PERMISSIONS`'ın kendisidir, harfi harfine; "Tümü" bütün şubelerin işini anlatır. Tablo yetki vermez: mağaza satırının hücresi
+  `can`'dan, ortak satırınki `ROLE_PERMISSIONS`'tan gelir (`tests/dil-kullanici-sube.test.ts`).
 - Yeni sayfa `tests/magaza-sozu-db.test.ts`'in listesine eklenir: mağaza seçiliyken iki dilde çizilir, yer tutucu ve açıklama balonları dahil
   kafe sözü aranır.
 
@@ -460,7 +464,8 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Mağaza ekranları: ürünler, stok özeti, sayım, mal kabul, stok çıkışı, depolar ve transfer, Ürün bul, barkod ve telefonla okutma, etiket penceresi, dosyadan aktarma, baskılar, indirilen dosyaların başlıkları | İki dilde (kişinin, seçmemişse şubenin dilinde); retler de |
 | Mağazanın Kaçak raporu | İki dilde |
 | Mağazanın Satışlar'ı | İki dilde; ay bilgisi formu kafeyle ortaktır, kafede Türkçe |
-| Kullanıcılar | Yalnız dil alanı eklendi; sayfa Türkçe |
+| Kullanıcılar | İki dilde: liste, ekleme ve düzenleme pencereleri, "Giriş bilgileri", parola onayı, Roller kartı, eylemlerin iletileri ve uyarıları. Kişiye giden mesaj ve e-posta o kişinin dilinde, işlem geçmişi Türkçe. Yönetim konsolunun aynı parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla birlikte Türkçe |
+| Şubeler, bir şubenin ayarları, özellik ve ayar adları | Türkçe |
 | Kontrol listeleri (doldurma, geçmiş, düzenleme), Vardiya | İki dilde; liste ve madde adları yazıldığı gibi, PDF'ler şubenin dilinde |
 | Karaoke, Karaoke doluluğu | İki dilde; rezervasyondaki ad ve not yazıldığı gibi |
 | Maaşlar, Personel belgeleri, Personel avansları, İşçilik / ciro | İki dilde; işe giriş belgeleri ve devlete verilen kâğıtlar Türkçe |
