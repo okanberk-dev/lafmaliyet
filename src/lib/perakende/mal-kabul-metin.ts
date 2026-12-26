@@ -142,6 +142,8 @@ export interface FisMetinleri {
   kaynagaBak: string;
   /** Uygulanmış transfer geri çekilemez: düzeltmesi ters yönde transferdir (sayım ya da stok çıkışı toplamı bozardı) */
   transferUygulandi: string;
+  /** Uygulanmış transferde raf notlarını malla birlikte taşımak (yalnız yetkili) */
+  rafNotlari: { dugme: (n: number) => string; baslik: string; ipucu: string; kaynaktaStok: string; tasi: string; tasindi: (n: number) => string };
   // Hatalar
   hata: (h: FisEylemHatasi, tur: FisTuru) => string;
 }
@@ -400,6 +402,14 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kaynakUrunleri: (n) => `${tr(n)} ürünü göster`,
     kaynakUyarisiSatiri: (a, b) => `aktarılan ${tr(a)} · bilinen ${tr(b)}`,
     transferUygulandi: "Kasa uyguladı: geri çekilemez. Malı geri taşımak için ters yönde yeni bir transfer açın",
+    rafNotlari: {
+      dugme: (n) => `Raf notlarını da taşı (${tr(n)} ürün)`,
+      baslik: "Raf notlarını da taşı",
+      ipucu: "Yalnız mal yerinden oynamadıysa kullanın. Stok değişmez",
+      kaynaktaStok: "Çıktığı yerde hâlâ stok var",
+      tasi: "Taşı",
+      tasindi: (n) => `${tr(n)} ürünün raf notu taşındı`,
+    },
     kaynagaBak: "Tamamlamadan önce kaynağı kontrol edin: okuttuklarınız gerçekten aldığınız yerden mi, adetleri doğru mu? Doğruysa transferi tamamlayabilirsiniz",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.tr[tur];
@@ -698,6 +708,14 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kaynakUrunleri: (n) => `Show ${cogul(n, "product", "products")}`,
     kaynakUyarisiSatiri: (a, b) => `moving ${en(a)} · known ${en(b)}`,
     transferUygulandi: "The till applied it: it can't be withdrawn. To move the stock back, start a new transfer in the opposite direction",
+    rafNotlari: {
+      dugme: (n) => `Move the shelf notes too (${cogul(n, "product", "products")})`,
+      baslik: "Move the shelf notes too",
+      ipucu: "Use this only if the goods stayed where they were. Stock doesn't change",
+      kaynaktaStok: "Still in stock at the source",
+      tasi: "Move",
+      tasindi: (n) => `Shelf notes moved for ${cogul(n, "product", "products")}`,
+    },
     kaynagaBak: "Check the source before you complete: did the items you scanned really come from there, and are the quantities right? If so, you can complete the transfer",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.en[tur];

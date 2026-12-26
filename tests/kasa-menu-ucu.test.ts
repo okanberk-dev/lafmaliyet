@@ -420,6 +420,9 @@ test("kilit sırası: işareti oynatan panel yazımı ürün satırına dokunmad
     "src/server/perakende/az-kalan.ts",
     "src/server/perakende/ice-aktarma.ts",
     "src/server/perakende/katalog.ts",
+    // Ürünün yerinin yazılması: şube ve depo satırı paylaşımlı, sonra yer yazanların danışma kilidi, sayaç işlemin sonunda. Ürün
+    // satırını değiştirmez
+    "src/server/perakende/raf-kaydi.ts",
     // Ürünün son bilinen yeri: sayım uygulanınca ve deponun ya da bölümün adı, arşivi değişince yazımın işleminden sonra (elde
     // kilit yok); stok ya da iç depolar açılıp kapanınca şube satırından sonra, işlemin sonunda. Ürün satırına dokunmaz
     "src/server/perakende/raf-yeri.ts",

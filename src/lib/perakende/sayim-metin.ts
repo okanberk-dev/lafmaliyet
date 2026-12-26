@@ -66,6 +66,11 @@ export interface SayimMetinleri {
   bolumYerTutucu: string;
   /** Raf notunun altındaki ipucu: not ürünün son bilinen yeri olur (src/lib/perakende/raf-yeri.ts) */
   bolumIpucu: string;
+  /** Raf notu kutusunun silme düğmesi ve altındaki son raflar */
+  rafSil: string;
+  sonRaflar: string;
+  /** Uygulanmış sayımda yanlış yazılmış rafı değiştirmek (yalnız yetkili) */
+  rafNotu: { baslik: string; ipucu: string; eski: string; sec: string; yeni: string; degistir: string; yok: string; secenek: (raf: string, n: number) => string; degisti: (n: number) => string };
   /** Büyük sayacın altındaki ad, sayıya uyar; sayının yanına `durumSatiri` yazılır */
   farkliUrun: (n: number) => string;
   sayacAdedi: (n: number) => string;
@@ -195,6 +200,19 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     bolumEtiket: "Raf notu",
     bolumYerTutucu: "Örn. Raf 3",
     bolumIpucu: "Sayım onaylanıp kasada uygulanınca ürünün yeri olarak görünür. Başka rafa geçince değiştirin",
+    rafSil: "Raf notunu sil",
+    sonRaflar: "Son raflar",
+    rafNotu: {
+      baslik: "Yanlış raf notunu değiştir",
+      ipucu: "Yalnız yeri bu sayımdan bilinen ürünler listelenir. Stok ve sayım değişmez",
+      eski: "Yanlış yazılan raf",
+      sec: "Rafı seçin",
+      yeni: "Doğru raf",
+      degistir: "Değiştir",
+      yok: "Değiştirilecek raf notu yok",
+      secenek: (raf, n) => `${raf} (${n.toLocaleString("tr-TR")} ürün)`,
+      degisti: (n) => `${n.toLocaleString("tr-TR")} ürünün raf notu değişti`,
+    },
     farkliUrun: () => "farklı ürün",
     sayacAdedi: () => "adet",
     adet: "adet",
@@ -345,6 +363,19 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     bolumEtiket: "Shelf note",
     bolumYerTutucu: "e.g. Shelf 3",
     bolumIpucu: "Shown as the product's location once the count is approved and applied. Change it when you move to another shelf",
+    rafSil: "Clear shelf note",
+    sonRaflar: "Recent shelves",
+    rafNotu: {
+      baslik: "Change a wrong shelf note",
+      ipucu: "Lists only products whose location comes from this count. Stock and the count don't change",
+      eski: "Wrong shelf",
+      sec: "Choose the shelf",
+      yeni: "Right shelf",
+      degistir: "Change",
+      yok: "No shelf note to change",
+      secenek: (raf, n) => `${raf} (${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"})`,
+      degisti: (n) => `Shelf note changed for ${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"}`,
+    },
     farkliUrun: (n) => (n === 1 ? "product" : "products"),
     sayacAdedi: (n) => (n === 1 ? "unit" : "units"),
     adet: "units",

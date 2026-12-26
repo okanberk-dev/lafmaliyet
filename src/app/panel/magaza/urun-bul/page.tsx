@@ -11,6 +11,7 @@ import { can } from "@/lib/roles";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { urunSayfaBasligi } from "@/server/magaza-basligi";
+import { yerDepolari } from "@/server/perakende/raf-kaydi";
 
 import { UrunKapali, urunKapisi } from "../urunler/ortak";
 
@@ -43,11 +44,12 @@ async function Icerik() {
     );
   }
   const m = urunMetinleri(k.b.dil);
+  const depolar = await yerDepolari(k.sube.id);
   return (
     <DilKoku dil={k.b.dil}>
       <div lang={k.b.dil} className="max-w-2xl">
         <PageHeader title={m.urunBul} path={MAGAZA_URUN_BUL_YOLU} role={k.me.role} dil={k.b.dil} description={m.bulAciklama} />
-        <UrunBulEkrani subeId={k.sube.id} kisiId={k.me.id} b={k.b} katalogYonet={can(k.me.role, "katalog.yonet")} okuyucu={k.okuyucu} kdvKodlu={k.vergi.kodlu} />
+        <UrunBulEkrani subeId={k.sube.id} kisiId={k.me.id} b={k.b} katalogYonet={can(k.me.role, "katalog.yonet")} okuyucu={k.okuyucu} kdvKodlu={k.vergi.kodlu} depolar={depolar} />
       </div>
     </DilKoku>
   );

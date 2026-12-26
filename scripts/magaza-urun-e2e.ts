@@ -21,6 +21,9 @@
  * 7b. Son bilinen yer ve deneme stoğu: uygulanan sayımların raf notu kartta ve çeşitte (mağaza ve uzun adlı depo), yalnız deneme özeti
  *    varken "Deneme stoğu" ve yerlere dağılım; 320 ve 360 px, iki dil, açık ve koyu; açık sayımda personelde adet yok, yer var;
  *    sayım ekranında Raf notu'nun ipucu.
+ * 7c. Yerin yazılması (360 × 640, 768 × 1024 ve 1280 px, iki dil): iki raftan birini düzeltme, pencere açıkken okutma; uygulanmış
+ *    sayımda yanlış rafı 80 üründe değiştirme; 80 ürünlük transferin raf notlarını taşıma (çıktığı yerde stoğu kalan işaretsiz); sayım
+ *    ekranında raf düğmesine basıp hemen okutma, 31 dakika sonra boş kutu. Sayımların okutmaları, belgeleri ve satırları aynı kalır.
  * 8. Personel Ürünler'i açamaz; menüsünde Ürün bul var, Ürünler yok.
  * 9. Tuzla (kafe): mağaza yolları tek cümle, menüde mağaza ekranı yok.
  * 10. Toplu içe aktarma (KP-21; §10): Ürünler başlığında "Import" yönetici ve müdürde; personel içe aktarma sayfasından
@@ -164,6 +167,7 @@ async function hazirla(sql: postgres.Sql): Promise<{ yonetici: Kisi; mudur: Kisi
   await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
+  await sql`DELETE FROM magaza_stok_raf_kayitlari WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM magaza_depolari WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
@@ -294,11 +298,12 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
         "[data-ice-degisiklik]",
         "[data-ice-gecmis]",
         "[data-az-varsayilan]",
+        "[data-son-raflar]",
       ];
   // Onay kutusunun ve seçeneğin dokunulan yeri etiketidir
   const hedef = [
     ...alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=checkbox]):not([type=radio])`, `${a} select`, `${a} textarea`, `${a} summary`, `${a} label:has(input[type=checkbox], input[type=radio])`]),
-    ...(pencere ? [] : ["main [data-yeni-urun]", "main [data-arsiv-dugmesi]", "main [data-ice-aktar]", "main [data-ice-uygula]", "main [data-ice-dosya-sec]", "main [data-ice-katalog-indir]"]),
+    ...(pencere ? [] : ["main [data-yeni-urun]", "main [data-arsiv-dugmesi]", "main [data-ice-aktar]", "main [data-ice-uygula]", "main [data-ice-dosya-sec]", "main [data-ice-katalog-indir]", "main [data-raf-sil]", "main [data-raf-notlarini-tasi]", "main [data-raf-notunu-degistir]"]),
   ].join(", ");
   for (const o of await sayfa.$$(hedef)) {
     if (!(await o.isVisible())) continue;
@@ -875,13 +880,187 @@ async function main() {
       await duzen(uzun.sayfa, "Sayım ekranı ipucuyla 320");
       const [kutu, ipucu, geri] = await uzun.sayfa.evaluate(() => {
         const p = document.querySelector("[data-bolum-ipucu]");
-        return [document.querySelector("[data-bolum]"), p, p?.parentElement?.querySelector("button")].map((x) => x?.getBoundingClientRect().top ?? -1);
+        return [document.querySelector("[data-bolum]"), p, p?.parentElement?.querySelector(":scope > button")].map((x) => x?.getBoundingClientRect().top ?? -1);
       });
-      denetle(kutu < ipucu && ipucu < geri, "ipucu kutunun hemen altında, geri alma düğmesinden önce");
+      denetle(kutu < ipucu && ipucu < geri, "ipucu kutunun ve raf düğmelerinin altında, geri alma düğmesinden önce");
       await ekran(uzun.sayfa, "sayim-raf-ipucu-320");
     } finally {
       await sb.belgeyiIptalEt(mKisi, acik.id, "E2E deneme sayımı", db);
       await uzun.baglam.close();
+    }
+
+    // 7c. Yerin yazılması: düzeltme, toplu değiştirme, notların taşınması, sayımın raf düğmeleri
+    console.log("7c. Yerin yazılması ve raf notları");
+    const YAZIM_GORUNUMLERI = (["en", "tr"] as const).flatMap((dil) => [
+      { ad: `360 ${dil}`, dil, o: TELEFON(360, 640), dokunmatik: true },
+      { ad: `768 ${dil}`, dil, o: TELEFON(768, 1024), dokunmatik: true },
+      { ad: `1280 ${dil}`, dil, o: BILGISAYAR, dokunmatik: false },
+    ]);
+    /** Aynı pencere bütün genişliklerde ve iki dilde: düzen, dil ve görüntü; hiçbir şey yazılmaz */
+    const gorunumlerde = async (k: Kisi, ad: string, hazir: (s: Sayfa) => Promise<void>) => {
+      for (const g of YAZIM_GORUNUMLERI) {
+        await sql`UPDATE branches SET locale = ${g.dil} WHERE id = ${SUBE}`;
+        const x = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, k, g.o);
+        await hazir(x.sayfa);
+        await duzen(x.sayfa, `${ad} ${g.ad}`, g.dokunmatik);
+        await ekran(x.sayfa, `${ad.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}-${g.ad.replace(" ", "-")}`);
+        if (g.ad === "360 en") await ingilizce(x.sayfa, ad);
+        await x.baglam.close();
+      }
+      await sql`UPDATE branches SET locale = 'en' WHERE id = ${SUBE}`;
+    };
+    /** Sayım verisinin özeti: yer yazılınca değişmemeli */
+    const sayimVerisi = async () =>
+      (await sql<{ o: string; b: string; s: string }[]>`
+        SELECT (SELECT md5(string_agg(o::text, '|' ORDER BY o.id)) FROM magaza_stok_okutmalari o JOIN magaza_stok_belgeleri b ON b.id = o.belge_id WHERE b.branch_id = ${SUBE}) o,
+          (SELECT md5(string_agg(b::text, '|' ORDER BY b.id)) FROM magaza_stok_belgeleri b WHERE b.branch_id = ${SUBE}) b,
+          (SELECT md5(string_agg(s::text, '|' ORDER BY s.belge_id, s.urun_id)) FROM magaza_stok_belge_satirlari s JOIN magaza_stok_belgeleri b ON b.id = s.belge_id WHERE b.branch_id = ${SUBE}) s`)[0];
+    const kutular = (s: Sayfa, secici: string) => s.evaluate((q) => [...document.querySelectorAll<HTMLInputElement>(q)].map((x) => x.value), secici);
+    const depoDuzelt = kartta(`[data-yer-duzelt='${depo}']`);
+    const ozetler = await sql`SELECT * FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
+    let yastiklar: number[] = [];
+    const yeniBelgeler: number[] = [];
+    try {
+      // Düzeltme: depodaki iki raftan biri
+      const d = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, personel, TELEFON(360, 640));
+      await karti(d.sayfa);
+      const once = await sayimVerisi();
+      await d.sayfa.click(depoDuzelt);
+      await d.sayfa.waitForSelector("[data-yer-penceresi]");
+      denetle(JSON.stringify(await kutular(d.sayfa, "[data-yer-raf]")) === '["R1","R4"]', "pencerede deponun iki rafı dolu gelir");
+      await d.sayfa.click("[data-yer-raf='1']");
+      await okuyucu(d.sayfa, barkodOf(1));
+      await new Promise((r) => setTimeout(r, 1_000));
+      denetle(JSON.stringify(await kutular(d.sayfa, "[data-yer-raf]")) === '["R1","R4"]' && (await varMi(d.sayfa, "[data-yer-penceresi]")) && (await varMi(d.sayfa, `[data-urun-karti="${gri}"]`)), "pencere açıkken okutulan kutuya yazılmaz, başka ürün açılmaz, kaydetmez");
+      await d.sayfa.fill("[data-yer-raf='1']", "R5");
+      await d.sayfa.click("[data-yer-kaydet]");
+      await bekle(async () => (await yerSatirlari(d.sayfa))[1]?.startsWith(`${DEPO}: R1, R5`) === true, 15_000, "düzeltilen raf kartta görünmedi");
+      denetle((await yerSatirlari(d.sayfa))[0]?.startsWith(RAF), "yalnız o yerin rafı değişti");
+      denetle(JSON.stringify(await sayimVerisi()) === JSON.stringify(once), "düzeltme sayım verisine dokunmadı");
+      await ekran(d.sayfa, "urun-yeri-duzeltildi-360");
+      await d.baglam.close();
+      await gorunumlerde(personel, "Ürünün yeri", async (s) => {
+        await karti(s);
+        await s.click(depoDuzelt);
+        await s.waitForSelector("[data-yer-penceresi]");
+      });
+
+      // 80 ürün: sayımda R1 yazıldı, doğrusu R2; sonra depoya aktarıldı
+      yastiklar = (
+        await sql<{ id: number }[]>`INSERT INTO perakende_urunler ${sql(
+          Array.from({ length: 80 }, (_, i) => ({ branch_id: SUBE, ad: `Cushion Cover ${i + 1}`, barkod: barkodOf(i + 500), sku: null, grup_kodu: null, nitelikler: sql.json([{ name: "Colour", value: i % 2 ? "Beige" : "Sand" }, { name: "Size", value: "45x45" }]), kategori_yolu: "Living > Cushions", satis_birimi: "adet", fiyat: 990_00, alis_maliyeti: 300_00 })),
+        )} RETURNING id`
+      ).map((x) => x.id);
+      const sonBelge = async () => (await sql<{ id: number }[]>`SELECT max(id) id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`)[0].id;
+      await sayVeUygula(null, yastiklar.map((u): [number, string] => [u, "R1"]));
+      const sayimId = await sonBelge();
+      yeniBelgeler.push(sayimId);
+      const mal = new Date().toISOString();
+      const { id: transferId } = await sb.belgeAc(mKisi, SUBE, { tur: "transfer", depo: null, hedefDepo: depo }, db);
+      yeniBelgeler.push(transferId);
+      await sb.okutmalariYaz(mKisi, transferId, { cihaz: "telefon-e2e-wanjiru", cihazAdi: "Zebra", gonderim: mal, olaylar: yastiklar.map((urunId) => ({ id: randomUUID(), urunId, adet: 1, zaman: mal, bolum: null })) }, db);
+      const { surum: transferSurumu } = await sb.belgeyiTamamla(mKisi, transferId, db);
+      await sb.kasaUygulandiYaz(SUBE, { belge: transferId, surum: transferSurumu, kasa: KASA, egitim: true, an: new Date(), uygulanan: [], uygulanmayan: [], depoBakiyeleri: [], anahtar: randomUUID() }, db);
+      // Son iki üründen mağazada birer adet kaldı
+      await sql`UPDATE magaza_stok_ozetleri SET bakiyeler = ${sql.json(yastiklar.map((u, i) => [u, i >= 78 ? 2 : 1]))}, depo_bakiyeleri = ${sql.json(yastiklar.map((u) => [depo, u, 1]))} WHERE branch_id = ${SUBE} AND egitim`;
+      const veri = await sayimVerisi();
+      const SAYIM = `${BASE}/panel/magaza/sayim/${sayimId}`;
+      const degistirAc = async (s: Sayfa) => {
+        await s.goto(SAYIM, { waitUntil: "networkidle" });
+        await s.click("[data-raf-notunu-degistir]");
+        await s.waitForSelector("[data-raf-notu-eski]", { timeout: 15_000 });
+        await s.selectOption("[data-raf-notu-eski]", "R1");
+        await s.waitForSelector("[data-raf-notlari='80']");
+      };
+      await gorunumlerde(mudur, "Yanlış raf notu", degistirAc);
+      const w = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, mudur, TELEFON(360, 640));
+      await degistirAc(w.sayfa);
+      denetle((await ozellik(w.sayfa, "[data-secili]", "data-secili")) === "80", "80 ürünün hepsi işaretli gelir");
+      await w.sayfa.click("[data-raf-notu-yeni]");
+      await okuyucu(w.sayfa, barkodOf(1));
+      denetle((await kutular(w.sayfa, "[data-raf-notu-yeni]"))[0] === "", "okutulan barkod raf kutusuna yazılmaz");
+      await w.sayfa.fill("[data-raf-notu-yeni]", "R2");
+      await w.sayfa.click("[data-raf-notu-onay]");
+      await w.sayfa.waitForSelector("[data-raf-notu-bilgisi]", { timeout: 20_000 });
+      denetle(/80 products/.test(await metinOf(w.sayfa, "[data-raf-notu-bilgisi]")), "yanlış raf 80 üründe değişti");
+
+      const TRANSFER = `${BASE}/panel/magaza/depo-transferi/${transferId}`;
+      const tasiAc = async (s: Sayfa) => {
+        await s.goto(TRANSFER, { waitUntil: "networkidle" });
+        await s.click("[data-raf-notlarini-tasi='80']");
+        await s.waitForSelector("[data-raf-notlari='80']", { timeout: 15_000 });
+      };
+      await gorunumlerde(mudur, "Raf notlarını taşıma", tasiAc);
+      await w.sayfa.goto(TRANSFER, { waitUntil: "networkidle" });
+      denetle(/Move the shelf notes too \(80 products\)/.test(await metinOf(w.sayfa, "[data-raf-notlarini-tasi]")), "uygulanmış transferde düğme ve ürün sayısı");
+      await ekran(w.sayfa, "transfer-uygulandi-360-en");
+      await tasiAc(w.sayfa);
+      denetle((await ozellik(w.sayfa, "[data-secili]", "data-secili")) === "78", "çıktığı yerde stoğu kalan iki ürün işaretsiz");
+      denetle(/R2/.test(await metinOf(w.sayfa, "[data-raf-notlari]")) && !/R1\b/.test(await metinOf(w.sayfa, "[data-raf-notlari]")), "listede düzeltilmiş raf");
+      await w.sayfa.click("[data-raf-notu-onay]");
+      await w.sayfa.waitForSelector("[data-raf-notu-bilgisi]", { timeout: 20_000 });
+      await bekle(async () => (await ozellik(w.sayfa, "[data-raf-notlarini-tasi]", "data-raf-notlarini-tasi")) === "2", 15_000, "kalan ürün sayısı yenilenmedi");
+      const { rafYerleri } = await import("../src/server/perakende/raf-yeri");
+      const yerler = await rafYerleri(db, SUBE, yastiklar);
+      denetle(yastiklar.filter((u) => JSON.stringify(yerler.get(u)?.map((x) => [x.depoId, x.raflar])) === JSON.stringify([[depo, ["R2"]]])).length === 78, "78 ürünün rafı depoya geçti");
+      denetle(JSON.stringify(await sayimVerisi()) === JSON.stringify(veri), "toplu işler sayım verisine dokunmadı");
+      await w.baglam.close();
+
+      // Sayım ekranı: raf düğmeleri ve uzun ara
+      const suren = await sb.belgeAc(mKisi, SUBE, { tur: "sayim", kapsam: "tam" }, db);
+      yeniBelgeler.push(suren.id);
+      const SUREN = `${BASE}/panel/magaza/sayim/${suren.id}`;
+      const sonNot = async () => (await sql<{ bolum: string | null }[]>`SELECT bolum FROM magaza_stok_okutmalari WHERE belge_id = ${suren.id} ORDER BY varis_at DESC, zaman DESC LIMIT 1`)[0]?.bolum;
+      const okutmaSayisi = async () => Number((await sql<{ n: number }[]>`SELECT count(*)::int n FROM magaza_stok_okutmalari WHERE belge_id = ${suren.id}`)[0].n);
+      const e = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, personel, TELEFON(360, 640));
+      await e.sayfa.goto(SUREN, { waitUntil: "networkidle" });
+      await e.sayfa.waitForSelector("[data-raf-dugmesi]", { timeout: 30_000 });
+      denetle((await metinlerOf(e.sayfa, "[data-raf-dugmesi]")).length <= 4, `en çok dört raf düğmesi (${JSON.stringify(await metinlerOf(e.sayfa, "[data-raf-dugmesi]"))})`);
+      await e.sayfa.fill("[data-bolum]", "R7");
+      await e.sayfa.click("[data-barkod-kutusu]");
+      await okuyucu(e.sayfa, barkodOf(1));
+      await bekle(async () => (await okutmaSayisi()) === 1, 15_000, "ilk okutma yazılmadı");
+      denetle((await sonNot()) === "R7" && (await metinlerOf(e.sayfa, "[data-raf-dugmesi]"))[0] === "R7", "yeni raf okutulunca ilk düğme olur");
+      const ikinci = (await metinlerOf(e.sayfa, "[data-raf-dugmesi]"))[1];
+      await e.sayfa.click("[data-bolum]");
+      await e.sayfa.click("[data-raf-dugmesi]:nth-child(2)");
+      await okuyucu(e.sayfa, barkodOf(2));
+      await bekle(async () => (await okutmaSayisi()) === 2, 15_000, "düğmeden sonraki okutma yazılmadı");
+      denetle((await sonNot()) === ikinci && (await kutular(e.sayfa, "[data-bolum]"))[0] === ikinci, `düğmeye basıp hemen okutunca o rafa yazılır (${ikinci})`);
+      await e.sayfa.click("[data-raf-sil]");
+      denetle((await kutular(e.sayfa, "[data-bolum]"))[0] === "" && (await e.sayfa.evaluate(() => document.activeElement?.hasAttribute("data-barkod-kutusu") === true)), "silme düğmesi kutuyu boşaltır, odak okutma kutusunda");
+      await e.sayfa.fill("[data-bolum]", "R7");
+      const saatGeri = (dakika: number) => e.sayfa.evaluate(({ id, an }) => localStorage.setItem(`asilpos.sayim.son-okutma:${id}`, String(an)), { id: suren.id, an: Date.now() - dakika * 60_000 });
+      for (const [dakika, kutu] of [[29, "R7"], [31, ""]] as const) {
+        await saatGeri(dakika);
+        await e.sayfa.reload({ waitUntil: "networkidle" });
+        await e.sayfa.waitForSelector("[data-raf-dugmesi]", { timeout: 30_000 });
+        const [yazan] = await kutular(e.sayfa, "[data-bolum]");
+        const [ilkDugme] = await metinlerOf(e.sayfa, "[data-raf-dugmesi]");
+        // Ara kısayken kutu durur, düğmeler son okutmaların sırasında; uzunsa kutunun eski metni ilk düğmedir
+        denetle(yazan === kutu && ilkDugme === (kutu ? ikinci : "R7"), `${dakika} dakika sonra kutu "${yazan}", ilk düğme ${ilkDugme}`);
+      }
+      await duzen(e.sayfa, "Sayım ekranı uzun aradan sonra 360");
+      await ekran(e.sayfa, "sayim-uzun-ara-360-en");
+      await e.baglam.close();
+      await gorunumlerde(personel, "Sayım raf düğmeleri", async (s) => {
+        await s.goto(SUREN, { waitUntil: "networkidle" });
+        await s.waitForSelector("[data-raf-dugmesi]", { timeout: 30_000 });
+        await s.click("[data-raf-dugmesi]");
+      });
+      await sb.belgeyiIptalEt(mKisi, suren.id, "E2E deneme sayımı", db);
+    } finally {
+      // Sonraki adımlar 33 üründe sürer
+      await sql`UPDATE branches SET locale = 'en' WHERE id = ${SUBE}`;
+      if (yastiklar.length) {
+        await sql`DELETE FROM magaza_stok_raf_kayitlari WHERE urun_id IN ${sql(yastiklar)}`;
+        await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN ${sql(yeniBelgeler)}`;
+        await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN ${sql(yeniBelgeler)}`;
+        await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN ${sql(yeniBelgeler)}`;
+        await sql`DELETE FROM magaza_stok_belgeleri WHERE id IN ${sql(yeniBelgeler)}`;
+        await sql`DELETE FROM perakende_urunler WHERE id IN ${sql(yastiklar)}`;
+        for (const o of ozetler) await sql`UPDATE magaza_stok_ozetleri SET bakiyeler = ${sql.json(o.bakiyeler)}, depo_bakiyeleri = ${sql.json(o.depo_bakiyeleri)} WHERE branch_id = ${SUBE} AND egitim = ${o.egitim}`;
+      }
     }
 
     // 8. Personel Ürünler'i açamaz; menü

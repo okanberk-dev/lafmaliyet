@@ -27,6 +27,8 @@ import {
 } from "@/server/perakende/katalog";
 import { etiketOzeti, magazaIciKodVer, type EtiketOzeti, type KodSonucu } from "@/server/perakende/etiket";
 import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
+import { urunYeriYaz, type YerGirdisi } from "@/server/perakende/raf-kaydi";
+import { rafNotlariniTasi, sayimRafNotlari, sayimRafNotunuDegistir, tasinacakRafNotlari, type SayimRafNotlari, type TasinacakNot } from "@/server/perakende/raf-notlari";
 import { urunAdlaBul, urunBul, urunKarti, type AdlaBulunanlar, type UrunKarti } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
 
@@ -209,6 +211,59 @@ export async function magazaUrunKarti(subeId: string, id: number): Promise<UrunB
     const me = await requireCan("stok.say", "sube");
     const r = await sarmala(() => urunKarti(kisiOf(me), String(subeId), Number(id), getDb()));
     return r.ok ? { ok: true, kart: r.deger } : r;
+  });
+}
+
+/**
+ * Ürün bul'da ürünün bir yerdeki raflarını düzeltmek ya da yazmak (liste yerin tamamıdır, boşsa yer gösterilmez). Stok ve sayım
+ * değişmez. Yanıt yenilenmiş karttır. Kapı `stok.say`: sayımda raf notunu yazabilen düzeltebilir
+ */
+export async function magazaUrunYeriKaydet(subeId: string, girdi: YerGirdisi): Promise<{ ok: true; degisti: boolean; kart: UrunKarti } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    const r = await sarmala(async () => {
+      const { degisti } = await urunYeriYaz(kisiOf(me), String(subeId), girdi, getDb());
+      const kart = await urunKarti(kisiOf(me), String(subeId), girdi.urunId, getDb());
+      if (!kart) throw new UserError(magazaHata.tr.katalog.urunYok);
+      return { degisti, kart };
+    });
+    return r.ok ? { ok: true, ...r.deger } : r;
+  });
+}
+
+/** Uygulanmış transferin taşınabilecek raf notları (yetkili): ürün ve raf adları, miktar yok */
+export async function magazaRafNotlari(belgeId: number): Promise<{ ok: true; urunler: TasinacakNot[] } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    const r = await sarmala(() => tasinacakRafNotlari(kisiOf(me), belgeId, getDb()));
+    return r.ok ? { ok: true, urunler: r.deger } : r;
+  });
+}
+
+/** Seçilen ürünlerin raf notlarını transferin hedefine taşır. Stok, belge ve sayım değişmez; yeniden istenirse yazılmaz */
+export async function magazaRafNotlariniTasi(belgeId: number, urunIds: number[]): Promise<{ ok: true; urun: number } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    const r = await sarmala(() => rafNotlariniTasi(kisiOf(me), belgeId, urunIds, getDb()));
+    return r.ok ? { ok: true, urun: r.deger.urun } : r;
+  });
+}
+
+/** Uygulanmış sayımda yazılmış raflar ve yeri hâlâ o sayımdan bilinen ürünler (yetkili); miktar yok */
+export async function magazaSayimRafNotlari(belgeId: number): Promise<({ ok: true } & SayimRafNotlari) | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    const r = await sarmala(() => sayimRafNotlari(kisiOf(me), belgeId, getDb()));
+    return r.ok ? { ok: true, ...r.deger } : r;
+  });
+}
+
+/** Sayımda yanlış yazılmış rafı seçilen ürünlerin yerinde değiştirir. Sayımın okutmaları, satırları ve stok değişmez */
+export async function magazaSayimRafNotunuDegistir(belgeId: number, girdi: { eski: string; yeni: string; urunIds: number[] }): Promise<{ ok: true; urun: number } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    const r = await sarmala(() => sayimRafNotunuDegistir(kisiOf(me), belgeId, girdi, getDb()));
+    return r.ok ? { ok: true, urun: r.deger.urun } : r;
   });
 }
 

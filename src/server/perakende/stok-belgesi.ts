@@ -162,7 +162,7 @@ const KAYITTAKI_OKUTMALAR = "okutma yazılmadı, barkodları ve adetleri belgeni
 
 // ---------------------------------------------------------------- Kapı
 
-interface StokSubesi {
+export interface StokSubesi {
   id: string;
   name: string;
   kind: "fiziksel" | "online";

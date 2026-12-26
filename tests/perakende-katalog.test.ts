@@ -430,6 +430,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // şubesinde, stok açıkken; kafede ve "Tümü"de sayfa boş durum çizer, menüde yok). Alış maliyeti yalnız yöneticinin formunda ve yanıtında.
     "src/server/perakende/urun-bul.ts",
     "src/server/actions/magaza-urun.ts",
+    // Ürünün son bilinen yerini yazma: ürünün yalnız şubesine ve adına bakar, kataloğa yazmaz
+    "src/server/perakende/raf-kaydi.ts",
+    "src/server/perakende/raf-notlari.ts",
+    "src/components/magaza/raf-notu-listesi.tsx",
+    "src/components/magaza/sayim-raf-notu.tsx",
     // Etiket (KP-52): veri katmanı, PDF ucu ve penceresi; kapısı ürün ekranınınki (katalog.yonet, perakende şubesi, özellik)
     "src/server/perakende/etiket.ts",
     "src/app/api/magaza/etiket/route.ts",
@@ -440,6 +445,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/panel/magaza/urunler/[id]/page.tsx",
     "src/components/magaza/toplu-islem.tsx",
     "src/components/magaza/urun-bul-ekrani.tsx",
+    // Ürün bul'un yer penceresi ve sayfası: ürünün kartının tipi, yer yazılabilecek depoların adı (kapı ve şube urunKapisi'nde)
+    "src/components/magaza/urun-yeri.tsx",
+    "src/app/panel/magaza/urun-bul/page.tsx",
     "src/components/magaza/urun-formu.tsx",
     "src/components/magaza/urun-listesi.tsx",
     // Toplu içe aktarma (KP-21): veri katmanı (taslak, uygulama, geri alma; kataloğu ve iki tablosunu tek yazan) ve onun

@@ -102,6 +102,7 @@ export type SoruKimligi =
   | "bilinmeyen-barkod"
   | "internet"
   | "urun-bul"
+  | "urun-yeri"
   | "sayim"
   | "sayim-bitir"
   | "mal-kabul"
@@ -112,6 +113,7 @@ export type SoruKimligi =
   | "sayim-dosya"
   | "sayim-onay"
   | "istek-onay"
+  | "raf-notlari"
   | "belge-durumu"
   | "cikis-tamamla"
   | "stok-ozeti"
@@ -160,6 +162,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "bilinmeyen-barkod", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
       { id: "internet", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
       { id: "urun-bul", kime: "herkes", ekran: MAGAZA_URUN_BUL_YOLU, bag: [MAGAZA_URUN_BUL_YOLU] },
+      { id: "urun-yeri", kime: "herkes", ekran: MAGAZA_URUN_BUL_YOLU },
     ],
   },
   {
@@ -181,6 +184,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "acilis-sayimi", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
       { id: "sayim-dosya", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-onay", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
+      { id: "raf-notlari", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "istek-onay", kime: "yetkili", ekran: "/panel/onaylar", bag: ["/panel/onaylar"] },
       { id: "cikis-tamamla", kime: "yetkili", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
       { id: "belge-durumu", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
@@ -408,9 +412,13 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Raftaki ürünün fiyatı ve stoğu",
         c: `{yol:/panel/magaza/urun-bul} ekranında ürünü okutun. Okunmuyorsa klavye simgesine (**Klavyeyle yaz**) dokunun, barkodunu ya da stok kodunu yazıp Enter'a basın; ya da **Adıyla ara** kutusuna adını ya da rengini yazıp (en az 2 harf) **Ara**'ya basın. Fiyatı, öbür renk ve ebatları, kasanın son bildirdiği stok (o andan sonraki satışları saymaz; denemede **Deneme stoğu** yazar) ve **Son bilinen yeri** çıkar: kasada uygulanan son sayımdaki raf notu ya da bölüm, günüyle. İç depolar açıksa mağazanın ve depoların adedi ayrı yazar; mağazanınki satış alanı sayılınca doğrudur, o güne dek 0 ya da eksi olabilir. Sayım sürerken sayılan ürünün stoğu personele gösterilmez, yeri gösterilir. Son ${tr(SON_OKUTULANLAR_EN_COK)} ürün altta durur.`,
       },
+      "urun-yeri": {
+        s: "Ürünün yeri yanlış ya da hiç yazmıyor",
+        c: "{yol:/panel/magaza/urun-bul} ekranında ürünü açın. Yerin yanındaki **Düzelt**'e basın: ürünün o yerdeki bütün rafları gelir, yanlışı değiştirin ya da silin, **Raf ekle** ile yenisini yazın. Yer hiç yazmıyorsa **Yer yaz**; mağazanın deposu varsa önce yeri seçersiniz. Kutuları boş bırakırsanız yer gösterilmez. Stok ve sayım değişmez, sayım sürerken de yapabilirsiniz. Malı bölümden bölüme taşıdığınızda yer kendiliğinden değişir.",
+      },
       sayim: {
         s: "Sayım yapmak",
-        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Kategori sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Raf notu** kutusuna rafın adını yazın, başka rafa geçince değiştirin: aynı rafı iki kişi sayarsa belli olur, sayım onaylanıp kasada uygulanınca da ürünün yeri olarak Ürün bul'da görünür. Kasadan okutulan ürüne raf yazılmaz. Rafta duran her parçayı bir kez okutun.",
+        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Kategori sayımı** seçtiğiniz kategorileri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Raf notu** kutusuna rafın adını yazın, başka rafa geçince değiştirin: son raflar kutunun altında düğmedir, yarım saatten uzun aradan sonra kutu boş açılır. Aynı rafı iki kişi sayarsa belli olur, sayım onaylanıp kasada uygulanınca da ürünün yeri olarak Ürün bul'da görünür. Kasadan okutulan ürüne raf yazılmaz. Rafta duran her parçayı bir kez okutun.",
       },
       "sayim-bitir": {
         s: "Sayımı bitirmek",
@@ -443,6 +451,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "sayim-onay": {
         s: "Sayımı onaylamak",
         c: "Fark hazır olunca {yol:/panel/magaza/sayim} ekranında **İncele ve onayla**. Önce **Fark olan** ve **İki kez sayılmış olabilir** süzgeçlerine bakın, gerekirse **Saymaya devam** ile yeniden okutturun. Sayılmayan ürünler için seçim zorunludur: **Değiştirme** stoklarını korur, **Sıfırla** sıfıra indirir. **Onayla** stoğu kasada değiştirir; kasa uygulayana dek **Geri çek** açıktır. Farkın para değerini yalnız yönetici görür.",
+      },
+      "raf-notlari": {
+        s: "Raf notlarını toplu düzeltmek ya da transferden sonra taşımak",
+        c: "Sayımda raf yanlış yazıldıysa {yol:/panel/magaza/sayim} ekranında uygulanmış o sayımı açıp **Yanlış raf notunu değiştir**'e basın: yanlış rafı seçin, doğrusunu yazın. Yalnız yeri hâlâ o sayımdan bilinen ürünler listelenir. Mal yerinden oynamadan yalnız depoya aktarıldıysa, kasa uygulayınca transferi açıp **Raf notlarını da taşı**'ya basın: yazılmış raflar depoya geçer. Çıktığı yerde hâlâ stoğu olan ürün işaretsiz gelir. Önce sayımı düzeltin, sonra notları taşıyın. Stok ve sayım değişmez.",
       },
       "istek-onay": {
         s: "Personelin isteklerini onaylamak",
@@ -695,9 +707,13 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Checking the price and stock of an item",
         c: `Open **Find product** and scan the item. If it won't scan, tap the keyboard icon (**Type with keyboard**), type its barcode or SKU and press Enter; or type its name or colour in **Search by name** (at least 2 letters; English words work too) and press **Search**. You see its price, its other colours and sizes, the stock the till last reported (later sales aren't in it; **Training stock** during the trial) and its **Last known location**: the shelf note or section from the last count applied at the till, with its date. With stockrooms on, each place has its own number; the shop floor's is right once it is counted, until then it can be 0 or negative. While a count is running, staff don't see the stock of the products being counted, only their location. Your last ${en(SON_OKUTULANLAR_EN_COK)} items stay at the bottom.`,
       },
+      "urun-yeri": {
+        s: "The product's location is wrong or missing",
+        c: "Open the product in **Find product**. Press **Change** next to the location: all shelves of the product in that place are filled in. Correct or clear the wrong one, or press **Add shelf**. If there is no location, press **Add location**; if the store has stockrooms, choose the place first. If you leave the boxes empty, no location is shown. Stock and counts don't change, and you can do it while a count is running. When you move goods between sections, the location changes by itself.",
+      },
       sayim: {
         s: "Doing a stock count",
-        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Category count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Shelf note** and change it when you move to another shelf: if two people count the same shelf, it shows, and once the count is approved and applied at the till, Find product shows it as the product's location. Items scanned at the till get no shelf. Scan every item on the shelf once.",
+        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Category count** the categories you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Shelf note** and change it when you move to another shelf: recent shelves are buttons under the box, and after a break of over half an hour it opens empty. If two people count the same shelf, it shows; once the count is approved and applied at the till, Find product shows it as the product's location. Items scanned at the till get no shelf. Scan every item on the shelf once.",
       },
       "sayim-bitir": {
         s: "Finishing a count",
@@ -730,6 +746,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "sayim-onay": {
         s: "Approving a count",
         c: "When the difference is ready open **Stock count** and press **Review and approve**. Look at **With a difference** and **May be counted twice** first; if something looks wrong, **Reopen count** and have it scanned again. You must choose what happens to products that weren't counted: **Keep** leaves their stock, **Set to zero** clears it. **Approve** changes stock at the till; **Withdraw** works until the till applies it. Only administrators see the value of the difference.",
+      },
+      "raf-notlari": {
+        s: "Correct shelf notes in bulk, or move them after a transfer",
+        c: "If a shelf was typed wrong in a count, open that applied count in **Stock count** and press **Change a wrong shelf note**: choose the wrong shelf and type the right one. Only products whose location still comes from that count are listed. If the goods never moved and were only transferred to the stockroom, open the transfer once the till has applied it and press **Move the shelf notes too**: the noted shelves go to the stockroom. Products still in stock at the source start unticked. Correct the count first, then move the notes. Stock and the count don't change.",
       },
       "istek-onay": {
         s: "Approving staff requests",

@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.171.0 (26 Aralık 2026)
+
+- Ürün bul'da ürünün yeri yanlışsa "Düzelt" ile değiştirirsiniz, hiç yazmıyorsa "Yer yaz" ile eklersiniz. Stok değişmez.
+- Mağaza'dan depoya transfer kasada uygulandıktan sonra transferin sayfasındaki "Raf notlarını da taşı" ile sayımda yazdığınız raflar depoya geçer. Bunu yönetici ve müdür yapar; çıktığı yerde hâlâ stoğu olan ürün işaretsiz gelir.
+- Yanlış yazılmış raf notu, uygulanmış sayımın sayfasından toplu değişir: rafı seçin, doğrusunu yazın. Bunu da yönetici ve müdür yapar.
+- Malı deponun bölümleri arasında taşıyınca Ürün bul'daki yeri de yeni bölüm olur.
+- Sayımda son raflar kutunun altında düğme olarak durur, bir dokunuşla yazılır. Yarım saatten uzun aradan sonra kutu boş açılır, eski raf ilk düğmededir.
+- Sayımlar, okutmalar ve stok hiçbirinde değişmez; süren sayım bekletilmez. Kafelerde hiçbir şey değişmez.
+
 ## 0.170.0 (26 Aralık 2026)
 
 - Paneli İngilizce gören yönetici Kullanıcılar & roller'i baştan sona İngilizce görür: liste, rozetler, ekleme ve düzenleme pencereleri, "Giriş bilgileri" ve davet bağlantısı, parola onayı, Roller kartı. Kaydederken çıkan uyarılar ve hatalar da onun dilinde.

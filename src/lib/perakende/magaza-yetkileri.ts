@@ -300,6 +300,14 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { personel: "kör sayımda da görünür, miktar yok" },
   },
   {
+    id: "raf-notu-toplu",
+    tur: "eylem",
+    ad: "Transferden sonra raf notlarını taşımak, uygulanmış sayımda yanlış raf notunu değiştirmek",
+    yetenek: ["stok.onay"],
+    eylemler: ["magazaRafNotlari", "magazaRafNotlariniTasi", "magazaSayimRafNotlari", "magazaSayimRafNotunuDegistir"],
+  },
+  { id: "yer-duzelt", tur: "eylem", ad: "Ürünün yerini düzeltmek ve yazmak (Ürün bul)", yetenek: ["stok.say"], eylemler: ["magazaUrunYeriKaydet"], not: { personel: "sayım sürerken de; stok değişmez" } },
+  {
     id: "deger",
     tur: "eylem",
     ad: "Farkın ve stoğun para değeri",
