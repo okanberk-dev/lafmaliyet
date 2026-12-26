@@ -1203,7 +1203,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Mal kabul: liste, aç, belge | ✓ | ✓ | ✓ | ✗ |  |
 | E Stok çıkışı: liste, aç, belge | ✓ | ✓ | ✓ tamamlayamaz | ✗ |  |
 | E Depo transferi: liste, aç, belge | ✓ | ✓ | ✓ | ✗ |  |
-| E Bölümler arası taşıma: bölümdeki ürünler ve adetleri | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ |  |
+| E Bölümler arası taşıma: bölümdeki ürünler ve adetleri, geçmiş taşımalar | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ |  |
 | E Ürünler: liste, yeni ürün, ürün ve geçmişi | ✓ alış maliyetiyle | ✓ alış maliyetsiz | ✗ | ✗ | S13: müdür kendi mağazasının ürününü yönetsin mi (bugün evet) |
 | E Ürünleri içe aktar | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ | S13: müdür maliyetsiz içe aktarsın mı (bugün evet) |
 | E Ürün bul | ✓ | ✓ | ✓ | ✗ |  |
@@ -1757,13 +1757,13 @@ sayımıyla da düzelir. Kasanın tam özeti belgenin bildiriminden önce gelirs
 
 **Bölümler arası taşıma** (25 Aralık 2026; `/panel/magaza/bolumler-arasi`, `stok.say`): stoğu aynı deponun bir bölümünden (ya da
 Bölümsüz'den) ötekine alır. Belge ve sayım açılmaz, kasaya bir şey gitmez; deftere yalnız toplamı sıfır olan satırlar yazılır, eski
-satırlar değişmez. Menüde yok: depo transferi listesinden, Ürün bul'dan, Stok özeti'ndeki eksi Bölümsüz'den ve deponun bölümlerinden
-açılır. Mağaza ile depo arası için depo transferi kullanılır.
+satırlar değişmez. Menüde yok: depo transferi listesinden, Ürün bul'dan, ürünün sayfasından, Stok özeti'ndeki eksi Bölümsüz'den ve
+deponun bölümlerinden açılır. Mağaza ile depo arası için depo transferi kullanılır.
 
-- **Ekran:** Nereden ve Nereye seçilir; kaynaktaki ürünler taşınabilecek adetleriyle listelenir. Arama, kategori, satırda adet ve
-  "Tümü", "Görünenlerin hepsini seç"; okutulan ürünün adedi bir artar. Okutulan ürün kaynakta yoksa nerede olduğu yazılır; satış
+- **Ekran:** Nereden ve Nereye seçilir; kaynaktaki ürünler taşınabilecek adetleriyle listelenir. Arama, süzgeç, satırda adet ve
+  "Tümü", "Görünenlerin hepsini seç"; okutma seçer (aşağıda, Hızlı ayırma). Okutulan ürün kaynakta yoksa nerede olduğu yazılır; satış
   alanındaysa bu depo ve bölüm dolu depo transferine (`/yeni?hedefDepo=&bolum=`) bağlantı çıkar. Adres:
-  `?depo=&kaynak=&hedef=&urun=&adet=` (bölüm yerine `yok`: Bölümsüz). Adresteki depo seçilemiyorsa ekran bunu yazar ve hiçbir yer
+  `?depo=&kaynak=&hedef=&urun=&adet=&not=` (bölüm yerine `yok`: Bölümsüz; `not`: raf notu, yalnız Bölümsüz'den). Adresteki depo seçilemiyorsa ekran bunu yazar ve hiçbir yer
   seçmez; seçilemeyen bölüm Bölümsüz'e çevrilmez (`tasimaBaslangici`).
 - **Geri al:** başarı satırı nereden nereye taşındığını yazar; "Geri al" aynı listeyi ters yönde, yeni kimlikle gönderir ve aynı
   denetimlerden geçer. Arşivdeki yere dönen taşımada ve eksi Bölümsüz'ün eksiğini kapatan taşımada yok (aynı ekrandaki sonraki
@@ -1787,22 +1787,64 @@ açılır. Mağaza ile depo arası için depo transferi kullanılır.
 - Arşivdeki bölüm yalnız kaynak olur; arşivdeki depodan yalnız Bölümsüz'e taşınır, o deponun
   Bölümsüz satırında taşıma bağlantısı yoktur.
 
+**Hızlı ayırma** (26 Aralık 2026): deponun içindeki malı sayım açmadan bölümlerine dağıtmak. Stoğu yalnız `bolumTasi` yazar, kuralları
+yukarıdakilerdir; aşağıdakilerin hiçbiri belge, okutma, sayım ya da kasaya giden bir şey yazmaz.
+
+- **Birden çok bölüm** (deponun bölüm sayfası, `stok.onay`): her satıra bir ad yazılır ya da numaralı adlar üretilir ("Raf A" 1–10).
+  `bolumleriEkle` hepsini tek işlemde açar ya da hiçbirini; depoda aynı adla olan (arşivdeki de) atlanır ve yazar, yinelenen istek ikinci
+  kez açmaz. Kilitler tek bölüm eklemeninkidir. Bölümün satırındaki **Ürün yerleştir** taşımayı Bölümsüz'den o bölüme açar.
+- **Her okutma:** "Ürünün hepsi" ya da "1 adet". Bölümsüz'den başlayınca hepsi, bölümden başlayınca bir adet; son seçim cihazda durur.
+  Hepsi seçiliyken okutma, zaten seçili ya da elle yazılmış adedi değiştirmez ("zaten seçili", hata sesi yok). Adet kutusuna okutma düşmez.
+- **Başka bölümde duran ürün** okutulunca kart, durduğu yerden seçili Nereye'ye almayı adediyle önerir (**Buraya al**). Bu ve birden çok
+  yere yerleştirme kendi taşımalarıdır; ekrandaki seçim durur.
+- **Yer değişikliği:** seçim varken Nereye, Nereden ya da depo değişirse sorulur: eski hedefe taşınıp geçilir ya da seçim silinir.
+  Taşıma reddedilirse yer değişmez.
+- **Yarım kalan seçim** nereden, nereye ve ürünleriyle cihazda (kişi ve şube başına) durur; ekran yeniden açılınca **Sürdür** ya da
+  **Seçimi sil** denir, o arada okutulan seçilmez. Sürdürülünce o anki stoğa kısılır; yedi günden eskisi önerilmez.
+  Ürünleri o an kör sayım gizliyorsa seçim silinmez, sayım bitince yeniden önerilir.
+- **Süz:** kategori, raf notu ve sayım ("24 Aralık · Ayşe · 45 ürün (Sayım #12)"). Not ve sayım yalnız Bölümsüz'de ve listedeki bir
+  ürüne uyuyorsa vardır. Sayılan sayımlar: kasada gerçekten uygulanmış olanlar (devirde gerçek olan deneme sayımı da); deponun kendi
+  sayımı her zaman, satış alanının sayımı yalnız ürünü ondan sonra uygulanan bir transfer bu depoya getirdiyse. Geri alınan okutma,
+  reddedilen ve uygulanmayan satır girmez.
+- **Kendiliğinden seçilen:** ürün bu sayımların hepsinde tek yerde (raf notu; notsuzsa sayımın kendisi) okutulduysa ve bu deponun bölüm
+  defteri onu henüz tanımıyorsa min(Bölümsüz, okutulan). Taşıma ve geri alınması birbirini götürür. Sonradan düzeltilen raf okutulanın
+  yerine geçer, adedi bilinmez, seçilmez. Kişinin yaptığı seçim süzgeçle değişmez; sayılanlar **Sayılanı seç** ile eklenir.
+- **Birden çok yerde sayıldı:** her yer için bölüm ve adet; bölüm başına bir taşıma, sırayla gider (yanıt gelmeden
+  sayfa yenilenirse kalan yerler cihazda durur, **Yeniden dene** hepsini gönderir). Okutulanların toplamı Bölümsüz'ü
+  aşıyorsa taşıma önerilmez, yeniden sayım söylenir. **Daha önce yerleştirilmiş:** defterin tanıdığı ürünün kalanı, adedi boş.
+- **Sayımda yazılan raflar** (deponun bölüm sayfası): Bölümsüz ürünlerin notları ürün sayısıyla; bölüm yapılır, aynı sayılan bölüme ya da
+  başkasına yerleştirilir. Üçü de taşıma ekranını o rafla dolu açar; taşıyan kişidir.
+- **Bilinen sınır:** iki kişi aynı raf notunu aynı anda açarsa ikisinde de aynı adet seçili gelir. Bölümsüz'de yeterince mal varsa
+  iki taşıma da yazılır ve o rafta fazla görünür; toplam doğru kalır, biri geri alınarak düzelir.
+- **Geçmiş taşımalar** (`stok.say`): deponun taşımaları en yenisi üstte, yirmişer; an, kişi, bölümlerin bugünkü adı (arşivdeyse yazar),
+  ürün ve adet. Geri alma ayrı satırdır, listeden geri alınmaz. Satırın anahtarı defterin sırasıdır; isteğin kimliği ekrana gitmez
+  (kör sayan kişi onunla yinelenen istekten gizli adedi tahmin edebilirdi).
+- **Arama** dili Türkçe olmayan mağazada eşanlamlıları da bulur ("towel" → Havlu): tablo sunucudadır, ekran yalnız kimlik ister
+  (`esanlamliUrunler`); bağlantı yoksa ad, kod ve nitelik araması çalışır.
+- **Kör sayım:** açık sayımın gizlediği ürün personelin listesinde, raflarında, sayımlarında ve geçmişinde yoktur, yalnız sayısı yazar.
+  Depo sayımdayken not ve sayım süzgeci çıkmaz.
+
 **Kod:** saf kurallar `src/lib/perakende/depo-bolumu.ts`, metinler `depo-bolumu-metin.ts`, tabloların tek yazarı
 `src/server/perakende/depo-bolumu.ts`, eylemler `src/server/actions/magaza-depo-bolumu.ts`; ekran `/panel/magaza/depolar/[id]`
 (menüde yok, Depolar'dan açılır), ortak seçici `src/components/magaza/bolum-secici.tsx`, taşıma
-`src/components/magaza/bolumler-arasi.tsx`. Kilit sırası: şube → belge → depo → ad
+`src/components/magaza/bolumler-arasi.tsx`. Hızlı ayırma: `src/lib/perakende/bolum-yerlesim.ts` (saf), `bolum-toplu-ekle.tsx`,
+`bolum-notlari.tsx`, `cok-yerli-urun.tsx`, `bolum-gecmisi.tsx`. Kilit sırası: şube → belge → depo → ad
 kilidi → özet. Bölümler kasa sözleşmesinde yoktur: kasanın uçları bölümlü ve bölümsüz belgede bayt bayt aynıdır.
 
 **Testler:** `tests/depo-bolumu.test.ts` (kurallar; tohumlu 1.000 rastgele dizi her adımda değişmez kuralı denetler),
 `tests/depo-bolumu-db.test.ts` (belgeler, sayım, düzeltme, kör sayım, arşiv, zorla düşürülen yazım),
 `tests/depo-bolumu-tasima-db.test.ts` (bölümler arası taşıma: yarış, yinelenen istek, sayım, kasayı bekleyen belge),
 `tests/bolumler-arasi-ekran.test.ts` (taşıma ekranı: düzeltme, yeniden deneme, kategori, geri alma, yeniden açılış),
+`tests/bolum-yerlesim.test.ts`, `tests/bolum-yerlesim-db.test.ts` (hızlı ayırma: toplu bölüm, süzgeçler, geçmiş, aynı anda taşıyan iki
+kişi), `tests/bolum-ayirma-ekran.test.ts` (okutma kipi, yer değişikliği, yarım kalan seçim, buraya al), tarayıcıda
+`scripts/magaza-bolum-ayirma-e2e.ts` (3.000 bölümsüz ürün, üç rol, sayım açıkken, iki dil),
 `tests/devir-bolumleri-db.test.ts` (deneme bitince: aynı belgeleri canlı giren mağazayla karşılaştırma, bölünmüş mesaj),
 `tests/magaza-depo-bolumleri-goc-db.test.ts`, `tests/stok-kasa-depo-db.test.ts` (hat aynı), tarayıcıda
 `scripts/magaza-depo-bolumu-e2e.ts`.
 
 **Dışarıda kalanlar:** Mağaza'nın içinde bölüm, tek bölümün sayımı, bölüm kapasitesi ve önerisi,
-bölüm etiketi, mal kabul dosyasında bölüm sütunu (dosya belgenin varsayılan bölümüne girer), eski raf notlarının bölüme çevrilmesi.
+bölüm etiketi, mal kabul dosyasında bölüm sütunu (dosya belgenin varsayılan bölümüne girer), eski raf notlarının kendiliğinden bölüme
+çevrilmesi (Hızlı ayırma'da kişi onaylar).
 
 ### Raf notları (26 Aralık 2026)
 

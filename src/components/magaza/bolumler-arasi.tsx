@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Loader2, PackageOpen, RotateCw, Search, Undo2, X } from "lucide-react";
+import { ArrowRight, Loader2, PackageOpen, RotateCw, Search, SlidersHorizontal, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
-import { bekleyenTasimaOku, geriAlma, kategoriSecenekleri, kaynaktaArama, TASIMA_SATIR_EN_COK, tasimaToplami, type BekleyenTasima, type TasimaAdresi } from "@/lib/perakende/depo-bolumu";
+import { notYeri, rafNotlari, secilecekAdet, taslakOku, yerdeMi, type SecimTaslagi, type YerSuzgeci } from "@/lib/perakende/bolum-yerlesim";
+import { bekleyenTasimaOku, geriAlma, kategoriSecenekleri, kaynaktaArama, TASIMA_SATIR_EN_COK, tasimaToplami, type BekleyenTasima, type BolumPayi, type TasimaAdresi } from "@/lib/perakende/depo-bolumu";
 import { bolumDagilimiMetni, bolumPayiAdi, depoBolumuHatasi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { kategoriOnekiTutar, niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
@@ -19,18 +20,26 @@ import { miktarMetni } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
-import { magazaBolumdekiler, magazaBolumTasi } from "@/server/actions/magaza-depo-bolumu";
+import { magazaBolumdekiler, magazaBolumTasi, magazaTasimadaAra } from "@/server/actions/magaza-depo-bolumu";
 import { magazaUrunBul } from "@/server/actions/magaza-urun";
 import type { Bolumdekiler, BolumdekiUrun, TasimaDeposu, UrununBolumleri } from "@/server/perakende/depo-bolumu";
 import type { UrunKarti } from "@/server/perakende/urun-bul";
 
+import { GecmisTasimalar } from "./bolum-gecmisi";
+import { CokYerliUrun } from "./cok-yerli-urun";
 import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
 
 /*
  * Bölümler arası taşıma (docs/MAGAZA-STOK.md › Bölümler arası taşıma): Nereden ve Nereye seçilir, kaynaktaki ürünler adetleriyle
- * listelenir. Satırda adet ya da "Tümü"; arama ve kategoriyle süzülenlerin hepsi tek düğmeyle seçilir; okutulan ürünün adedi bir
- * artar. Kasayı bekleyen belgenin ürünü seçilemez. Kural sunucuda (src/server/perakende/depo-bolumu.ts › bolumTasi).
+ * listelenir. Satırda adet ya da "Tümü"; arama ve süzgeçten geçenlerin hepsi tek düğmeyle seçilir. Okutma ürünün hepsini ya da bir
+ * adedini seçer ("Her okutma"; Bölümsüz'den hepsi, bölümden bir, son seçim cihazda). Kasayı bekleyen belgenin ürünü seçilemez.
+ * Kural sunucuda (src/server/perakende/depo-bolumu.ts › bolumTasi).
+ *
+ * Hızlı ayırma: Bölümsüz'de sayımın raf notuyla ya da sayımla süzülünce orada sayılanlar seçili gelir; birden çok yerde sayılan ürün
+ * yerlerine ayrı ayrı yerleştirilir (cok-yerli-urun.tsx). Başka bölümde duran ürün okutulunca buraya alınabilir. Bunlar kendi
+ * taşımalarıdır (`ek`), ekrandaki seçime dokunmaz. Seçim varken yer değişirse önce sorulur; gönderilmemiş seçim cihazda durur ve ekran
+ * yeniden açılınca önerilir (`taslak`): sürdürmeden ya da silmeden başka seçim yapılmaz.
  *
  * "Taşı" listeyi kimliğiyle (`islemId`) önce cihaza yazar, sonra gönderir. Yanıt gelmezse (bağlantı, sunucu hatası, kapanan
  * sayfa) ekran yalnız o listeyi yeniden göndermeyi sunar: sunucu aynı kimliği ikinci kez yazmaz. Kesin ret hiçbir şey yazmamıştır,
@@ -49,10 +58,19 @@ const SATIR_ADIMI = 100;
 /** Adet kutusuna yazılan en çok hane: kutuya düşen barkod adet sayılmaz */
 const ADET_HANESI = 7;
 
+/** Aramada yazma bu kadar durunca eşanlamlılar sunucuya sorulur */
+const ARAMA_BEKLEME_MS = 300;
+
 type Yer = number | null | undefined;
-type Kart = { ad: string; yerler: string | null; transfer: boolean };
-/** `ozet`: yapılan taşımanın nereden nereye olduğu; `geri`: geri alınabiliyorsa gönderilecek ters taşıma */
-type Bilgi = { metin: string; ozet?: string; geri?: BekleyenTasima | null };
+/** `depoda`: ürünün bu depodaki payları; Nereden ve Nereye dışındakilerden buraya alınır */
+type Kart = { id: number; ad: string; yerler: string | null; transfer: boolean; depoda: BolumPayi[] };
+/** `ozet`: yapılan taşımaların nereden nereye olduğu; `geri`: geri alınabiliyorsa gönderilecek ters taşımalar */
+type Bilgi = { metin: string; ozet?: string[]; geri?: BekleyenTasima[] };
+/** Her okutmanın seçtiği: ürünün hepsi ya da bir adet */
+type OkutmaKipi = "hepsi" | "bir";
+type KipSecimi = { bolumsuz: OkutmaKipi; bolum: OkutmaKipi };
+/** Seçim varken istenen yer değişikliği: `yer` null ise yalnız vazgeçilir ya da seçim silinir */
+type Gecis = { yer: string | null; uygula: () => void };
 
 const yerDegeri = (y: Yer) => (y === undefined ? "" : y === null ? "yok" : String(y));
 const yerOku = (v: string): Yer => (v === "" ? undefined : v === "yok" ? null : Number(v));
@@ -67,12 +85,65 @@ function sakla(anahtar: string, b: BekleyenTasima | null) {
   }
 }
 
+/** Cihaza yazılan kayıt: taşıma, ardından gidecekleriyle */
+const sirayla = (b: BekleyenTasima, kalan: BekleyenTasima[]): BekleyenTasima => (kalan.length ? { ...b, kalan } : b);
+
 function saklanan(anahtar: string): BekleyenTasima | null {
   try {
     return bekleyenTasimaOku(localStorage.getItem(anahtar));
   } catch {
     return null;
   }
+}
+
+function okunan(anahtar: string): string | null {
+  try {
+    return localStorage.getItem(anahtar);
+  } catch {
+    return null;
+  }
+}
+
+function yaz(anahtar: string, v: unknown) {
+  try {
+    if (v === null) localStorage.removeItem(anahtar);
+    else localStorage.setItem(anahtar, JSON.stringify(v));
+  } catch {
+    // depolama kapalı ya da dolu: seçim yalnız ekranda
+  }
+}
+
+const KIP_ANAHTARI = "asilpos.bolum-okutma";
+const ILK_KIP: KipSecimi = { bolumsuz: "hepsi", bolum: "bir" };
+function kipOku(): KipSecimi {
+  try {
+    const v = JSON.parse(okunan(KIP_ANAHTARI) ?? "null") as Partial<KipSecimi> | null;
+    const kip = (x: unknown, ilk: OkutmaKipi): OkutmaKipi => (x === "hepsi" || x === "bir" ? x : ilk);
+    return { bolumsuz: kip(v?.bolumsuz, ILK_KIP.bolumsuz), bolum: kip(v?.bolum, ILK_KIP.bolum) };
+  } catch {
+    return ILK_KIP;
+  }
+}
+
+const taslakYap = (t: Omit<SecimTaslagi, "an">): SecimTaslagi => ({ ...t, an: Date.now() });
+
+/** Süzgecin sayımları: gün, sayan ve listedeki kaç ürünü okuttuğu */
+function sayimSecenekleri(liste: Bolumdekiler, dil: SubeDili, yerel: string): { id: number; ad: string }[] {
+  const n = new Map<number, number>();
+  for (const x of liste.urunler) for (const id of x.yerlesim?.sayimlar ?? []) n.set(id, (n.get(id) ?? 0) + 1);
+  const m = depoBolumuMetinleri(dil).tasima.suz;
+  return (liste.sayimlar ?? []).map((x) => ({ id: x.id, ad: m.sayimAdi(new Date(x.an).toLocaleDateString(yerel, { day: "numeric", month: "long" }), x.kisi, n.get(x.id) ?? 0, x.id) }));
+}
+
+/** Süzülen yerde kendiliğinden seçilecekler; `once` seçili olanlar durur */
+function onerilenler(liste: Bolumdekiler | null, s: YerSuzgeci | null, once: ReadonlyMap<number, number> = new Map()): ReadonlyMap<number, number> {
+  const yeni = new Map(once);
+  if (s && liste && !liste.sayimda)
+    for (const x of liste.urunler) {
+      const n = x.bekliyor || yeni.has(x.id) || yeni.size >= TASIMA_SATIR_EN_COK ? 0 : secilecekAdet(x.yerlesim, s);
+      if (n > 0) yeni.set(x.id, n);
+    }
+  return yeni;
 }
 
 export function BolumlerArasi({
@@ -86,6 +157,7 @@ export function BolumlerArasi({
   adres,
   ilk,
   urun,
+  esanlamli = false,
 }: {
   sube: string;
   kisiId: number;
@@ -98,12 +170,15 @@ export function BolumlerArasi({
   ilk: Bolumdekiler | null;
   /** Adresteki ürün, bu depodaki bölümleri ve o anki eksik adedi */
   urun: UrununBolumleri | null;
+  /** Aramada eşanlamlılar sunucuya sorulur (dili Türkçe olmayan mağaza) */
+  esanlamli?: boolean;
 }) {
   const dm = depoBolumuMetinleri(dil);
   const m = dm.tasima;
   const um = urunMetinleri(dil);
   const hataMetni = useHataMetni();
   const anahtar = `asilpos.bolum-tasima:${sube}:${kisiId}`;
+  const taslakAnahtari = `asilpos.bolum-secim:${sube}:${kisiId}`;
   /** Düzeltilen ürün: hedefi Bölümsüz olan, eksik adetli bağlantı */
   const duzeltilen = adres.hedef === null && adres.adet !== undefined ? urun : null;
 
@@ -113,7 +188,13 @@ export function BolumlerArasi({
   const [liste, setListe] = useState<Bolumdekiler | null>(ilk);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [listeHatasi, setListeHatasi] = useState<string | null>(null);
+  /** Raf notu ya da sayım süzgeci ve yazılışı */
+  const [yer, setYer] = useState<{ s: YerSuzgeci; ad: string } | null>(() => {
+    const not = adres.not === undefined ? null : notYeri(adres.not);
+    return not === null ? null : { s: { not }, ad: ilk?.yerler?.find((y) => y.yer === not)?.ad ?? adres.not! };
+  });
   const [secim, setSecim] = useState<ReadonlyMap<number, number>>(() => {
+    if (yer) return onerilenler(ilk, yer.s);
     const n = duzeltilen ? (duzeltilen.eksik ?? 0) : (adres.adet ?? 0);
     const x = n > 0 ? ilk?.urunler.find((y) => y.id === adres.urun && !y.bekliyor) : undefined;
     return new Map(x ? [[x.id, Math.min(n, x.adet)]] : []);
@@ -135,6 +216,21 @@ export function BolumlerArasi({
   const [bekleyen, setBekleyen] = useState<BekleyenTasima | null>(null);
   /** Cihazda yanıtsız taşıma var mı, okundu */
   const [hazir, setHazir] = useState(false);
+  /** Cihazda yarım kalmış seçim: sürdürülür ya da silinir */
+  const [taslak, setTaslak] = useState<SecimTaslagi | null>(null);
+  const [gecis, setGecis] = useState<Gecis | null>(null);
+  const [kipler, setKipler] = useState<KipSecimi>(ILK_KIP);
+  const [suzAcik, setSuzAcik] = useState(false);
+  /** Sunucunun eşanlamlıyla bulduğu ürünler ve arandıkları metin */
+  const [bulunan, setBulunan] = useState<{ arama: string; ids: ReadonlySet<number> }>({ arama: "", ids: new Set() });
+  /** Yapılan taşımayla artar: geçmiş yeniden okunur */
+  const [surum, setSurum] = useState(0);
+  /** Seçimi kişi mi yaptı: süzgecin kendiliğinden seçtiği süzgeçle değişir, kişinin seçimi değişmez ve cihazda saklanır */
+  const kisiSecti = useRef(duzeltilen !== null || adres.adet !== undefined);
+  /** Cihazdaki yarım seçimi bu ekran yazdı: boşalınca yalnız o zaman siler (başka sekmeninki durur) */
+  const taslakYazildi = useRef(false);
+  /** Ardından gönderilecek taşımalar, bu sırada yapılanlar ve bitince olacak yer değişikliği */
+  const sirada = useRef<{ kalan: BekleyenTasima[]; yapilan: { b: BekleyenTasima; adet: number }[]; sonra: (() => void) | null }>({ kalan: [], yapilan: [], sonra: null });
   const istek = useRef(0);
   const calisan = useRef(false);
   /** Okutmanın gördüğü güncel liste ve seçim (kamera ve sunucu yanıtı çizimden bağımsız gelir) */
@@ -143,18 +239,57 @@ export function BolumlerArasi({
     simdi.current.liste = liste;
   }, [liste]);
 
+  const cihaziOku = useEffectEvent(() => {
+    // Ekran görünür kalırken (geri düğmesi) yeniden okunmaz: seçim zaten ekranda
+    if (hazir) return;
+    setBekleyen(saklanan(anahtar));
+    setKipler(kipOku());
+    if (!duzeltilen) setTaslak(taslakOku(okunan(taslakAnahtari), depolar, Date.now()));
+    setHazir(true);
+  });
   useEffect(() => {
-    const t = setTimeout(() => {
-      setBekleyen(saklanan(anahtar));
-      setHazir(true);
-    }, 0);
+    const t = setTimeout(() => cihaziOku(), 0);
     return () => clearTimeout(t);
   }, [anahtar]);
 
   const secimYaz = useCallback((yeni: ReadonlyMap<number, number>) => {
     simdi.current.secim = yeni;
     setSecim(yeni);
+    if (yeni.size) return;
+    kisiSecti.current = false;
+    setGecis(null);
   }, []);
+  /** Kişinin yaptığı seçim */
+  const elleSec = (yeni: ReadonlyMap<number, number>) => {
+    kisiSecti.current = true;
+    secimYaz(yeni);
+  };
+
+  // Gönderilmemiş seçim cihazda: sayfa kapanırsa yeniden açılınca önerilir. Düzeltmede seçim bağlantıdan yeniden kurulur
+  useEffect(() => {
+    if (!hazir || taslak || bekleyen || gonderiliyor || duzeltilen) return;
+    const kayit: SecimTaslagi | null = kisiSecti.current && secim.size && kaynak !== undefined ? taslakYap({ depoId: depo, kaynak, ...(hedef === undefined ? {} : { hedef }), secim: [...secim] }) : null;
+    if (kayit || taslakYazildi.current) yaz(taslakAnahtari, kayit);
+    taslakYazildi.current = kayit !== null;
+  }, [hazir, taslak, bekleyen, gonderiliyor, duzeltilen, secim, depo, kaynak, hedef, taslakAnahtari]);
+
+  // Eşanlamlılar: yazma durunca sorulur; yanıt gelmezse ekrandaki arama yine çalışır
+  useEffect(() => {
+    const arama = ara.trim();
+    if (!esanlamli || !arama) return;
+    let gecti = false;
+    const t = setTimeout(() => {
+      void magazaTasimadaAra(sube, arama)
+        .catch(() => null)
+        .then((r) => {
+          if (!gecti) setBulunan({ arama, ids: new Set(r?.ok ? r.data : []) });
+        });
+    }, ARAMA_BEKLEME_MS);
+    return () => {
+      gecti = true;
+      clearTimeout(t);
+    };
+  }, [ara, esanlamli, sube]);
 
   const secilenDepo = depolar.find((d) => d.id === depo) ?? depolar[0];
   const bolumAdi = (y: Yer): string => {
@@ -208,12 +343,13 @@ export function BolumlerArasi({
       ),
     );
     setListe(r.data);
+    return r.data;
   };
 
   /** Sayfa yeniden görününce (geri düğmesi) liste ve eksik adet o anki stoktan okunur; yarım seçim kalır */
   const gorundu = useRef(false);
   const geriDonuldu = useEffectEvent(() => {
-    if (calisan.current || saklanan(anahtar) || (kaynak === undefined && !duzeltilen)) return;
+    if (taslak || calisan.current || saklanan(anahtar) || (kaynak === undefined && !duzeltilen)) return;
     setHata(null);
     setKart(null);
     void getir(depo, kaynak, { sor: hedef === null && !simdi.current.secim.size });
@@ -232,12 +368,14 @@ export function BolumlerArasi({
     setBilgi(null);
     setKart(null);
     setSon(null);
+    setGecis(null);
   };
   const kaynakSec = (y: Yer, d = depo) => {
     temizle();
     setKaynak(y);
     secimYaz(new Map());
     setKategori("");
+    setYer(null);
     setSinir(SATIR_ADIMI);
     if (y !== undefined && y === hedef) setHedef(undefined);
     // Eski kaynağın listesi hemen kalkar: yenisi gelene kadar okutulan ürün eskisinde aranmaz
@@ -256,6 +394,47 @@ export function BolumlerArasi({
     // Arşivdeki deponun Bölümsüz'ünden taşınacak yer yok: kaynağı kişi seçer
     kaynakSec(depolar.find((x) => x.id === d)?.arsiv ? undefined : null, d);
   };
+  /** Seçim varken yer değişikliği önce sorulur: seçilenler ne eski yerde unutulur ne yeni yere gider */
+  const sorarak = (yeniYer: string | null, uygula: () => void) => {
+    // Düzeltmede seçim eksik adettir, kaynak seçilince yeniden kurulur
+    if (!simdi.current.secim.size || (duzeltilen && depo === ilkDepo)) return uygula();
+    temizle();
+    setGecis({ yer: yeniYer, uygula });
+  };
+  const hedefSec = (y: Yer) => {
+    const uygula = () => {
+      setHata(null);
+      setBilgi(null);
+      setSon(null);
+      setGecis(null);
+      setHedef(y);
+    };
+    // Henüz hedef yokken ya da hedef kaldırılırken seçim olduğu yerde kalır
+    if (hedef === undefined || y === undefined || y === hedef) uygula();
+    else sorarak(bolumAdi(y), uygula);
+  };
+  const surdur = async (t: SecimTaslagi) => {
+    setTaslak(null);
+    temizle();
+    setDepo(t.depoId);
+    setKaynak(t.kaynak);
+    setHedef(t.hedef);
+    setYalniz(false);
+    setYer(null);
+    setKategori("");
+    setSinir(SATIR_ADIMI);
+    simdi.current.liste = null;
+    setListe(null);
+    elleSec(new Map(t.secim));
+    const gelen = await getir(t.depoId, t.kaynak);
+    // Kör sayım ürünleri gizliyorsa seçim boşaldı ama kaybolmaz: sayım bitince yeniden önerilir
+    if (gelen?.gizli && !simdi.current.secim.size) {
+      yaz(taslakAnahtari, t);
+      taslakYazildi.current = false;
+    }
+    const azalan = t.secim.length - simdi.current.secim.size;
+    if (azalan > 0) setBilgi({ metin: m.taslak.azaldi(azalan) });
+  };
 
   // ---- Gönderim
   const gonder = async (b: BekleyenTasima) => {
@@ -263,6 +442,8 @@ export function BolumlerArasi({
     calisan.current = true;
     setGonderiliyor(true);
     temizle();
+    // Sayfa yenilendiyse sıradakiler cihazdaki kayıttan gelir
+    if (b.kalan && !sirada.current.kalan.length) sirada.current.kalan = [...b.kalan];
     const r = await magazaBolumTasi(sube, b.girdi).catch(() => null);
     calisan.current = false;
     setGonderiliyor(false);
@@ -272,45 +453,87 @@ export function BolumlerArasi({
     }
     if (saklanan(anahtar)?.girdi.islemId === b.girdi.islemId) sakla(anahtar, null);
     setBekleyen(null);
+    const sira = sirada.current;
     if (r.ok) {
-      const { satirlar } = b.girdi;
+      sira.yapilan.push({ b, adet: r.data.adet });
+      setSurum((n) => n + 1);
+      if (!b.ek) {
+        setYalniz(false);
+        secimYaz(new Map());
+      }
+      const sonraki = sira.kalan.shift();
+      if (sonraki) {
+        sakla(anahtar, sirayla(sonraki, sira.kalan));
+        return void gonder(sonraki);
+      }
+    }
+    // Sıra bitti ya da ret geldi: kalanlar gönderilmez, yapılanlar yazar
+    const { yapilan, sonra } = sira;
+    sirada.current = { kalan: [], yapilan: [], sonra: null };
+    const okuma = istek.current;
+    if (r.ok) sonra?.();
+    if (yapilan.length)
       setBilgi({
-        metin: m.tasindi(r.data.adet),
-        ozet: m.ozet(b.kaynakAd ?? dm.bolumsuz, b.hedefAd ?? dm.bolumsuz, satirlar.length, r.data.adet),
-        geri: geriAlma(b, depolar, crypto.randomUUID()),
+        metin: m.tasindi(yapilan.reduce((t, x) => t + x.adet, 0)),
+        ozet: yapilan.map(({ b: x, adet }) => m.ozet(x.kaynakAd ?? dm.bolumsuz, x.hedefAd ?? dm.bolumsuz, x.girdi.satirlar.length, adet)),
+        geri: yapilan.flatMap(({ b: x }) => geriAlma(x, depolar, crypto.randomUUID()) ?? []),
       });
-      setYalniz(false);
-      secimYaz(new Map());
-    } else setHata(depoBolumuHatasi(dil, r.error));
-    if (kaynak !== undefined || duzeltilen) void getir(depo, kaynak, { sor: r.ok && hedef === null });
+    if (!r.ok) {
+      setHata(depoBolumuHatasi(dil, r.error));
+      const g = b.girdi;
+      // Sayfa yenilendikten sonra yeniden denenip reddedildiyse seçim ekranda değil: yarım kalan seçim olarak önerilir
+      if (!b.ek && !g.duzeltme && !simdi.current.secim.size)
+        setTaslak(taslakYap({ depoId: g.depoId, kaynak: g.kaynakBolumId, hedef: g.hedefBolumId, secim: g.satirlar.map((x) => [x.urunId, x.adet]) }));
+    }
+    // Kaynak değiştiyse yeni yerin listesi zaten okunuyor (kaynakSec)
+    if (okuma === istek.current && (kaynak !== undefined || duzeltilen)) void getir(depo, kaynak, { sor: r.ok && hedef === null && !b.ek });
   };
-  /** Liste önce cihaza yazılır, sonra gönderilir; başka sekmede yanıtı gelmemiş taşıma varsa önce o biter */
-  const baslat = (b: BekleyenTasima) => {
+  /**
+   * Liste önce cihaza yazılır, sonra gönderilir; başka sekmede yanıtı gelmemiş taşıma varsa önce o biter. Birden çok taşıma sırayla
+   * gider: birinin yanıtı gelmeden öbürü gönderilmez
+   */
+  const baslat = ([ilkTasima, ...kalan]: BekleyenTasima[], sonra: (() => void) | null = null) => {
     if (calisan.current) return;
     const onceki = saklanan(anahtar);
     if (onceki) {
       setBekleyen(onceki);
       return;
     }
-    sakla(anahtar, b);
-    void gonder(b);
+    sirada.current = { kalan, yapilan: [], sonra };
+    sakla(anahtar, sirayla(ilkTasima, kalan));
+    if (!ilkTasima.ek) yaz(taslakAnahtari, null);
+    void gonder(ilkTasima);
   };
-  const tasi = () => {
+  const yerAdi = (y: number | null) => (y === null ? null : bolumAdi(y));
+  const tasi = (sonra: (() => void) | null = null) => {
     if (kaynak === undefined || hedef === undefined || !secim.size) return;
     const duzeltme = hedef === null && depo === ilkDepo && onarim?.eksik && secim.has(onarim.id) ? { urunId: onarim.id, adet: Math.min(onarim.eksik, secim.get(onarim.id)!) } : null;
-    baslat({
-      girdi: { islemId: crypto.randomUUID(), depoId: depo, kaynakBolumId: kaynak, hedefBolumId: hedef, satirlar: [...secim].map(([urunId, adet]) => ({ urunId, adet })), ...(duzeltme ? { duzeltme } : {}) },
-      kaynakAd: kaynak === null ? null : bolumAdi(kaynak),
-      hedefAd: hedef === null ? null : bolumAdi(hedef),
-    });
+    const girdi = { islemId: crypto.randomUUID(), depoId: depo, kaynakBolumId: kaynak, hedefBolumId: hedef, satirlar: [...secim].map(([urunId, adet]) => ({ urunId, adet })), ...(duzeltme ? { duzeltme } : {}) };
+    baslat([{ girdi, kaynakAd: yerAdi(kaynak), hedefAd: yerAdi(hedef) }], sonra);
   };
+  /** Seçimden ayrı, tek ürünlük taşımalar: ekrandaki seçim durur */
+  const ekTasi = (urunId: number, l: { kaynak: number | null; hedef: number | null; adet: number }[]) =>
+    baslat(
+      l.map((x) => ({
+        girdi: { islemId: crypto.randomUUID(), depoId: depo, kaynakBolumId: x.kaynak, hedefBolumId: x.hedef, satirlar: [{ urunId, adet: x.adet }] },
+        kaynakAd: yerAdi(x.kaynak),
+        hedefAd: yerAdi(x.hedef),
+        ek: true as const,
+      })),
+    );
 
   // ---- Seçim
+  const kip = kaynak === null ? kipler.bolumsuz : kipler.bolum;
+  const kipSec = (k: OkutmaKipi) => {
+    const yeni = kaynak === null ? { ...kipler, bolumsuz: k } : { ...kipler, bolum: k };
+    setKipler(yeni);
+    yaz(KIP_ANAHTARI, yeni);
+  };
   const adetYaz = (x: BolumdekiUrun, n: number) => {
     const yeni = new Map(simdi.current.secim);
     if (n > 0) yeni.set(x.id, Math.min(n, x.adet));
     else yeni.delete(x.id);
-    secimYaz(yeni);
+    elleSec(yeni);
     setBilgi(null);
     setSon(null);
   };
@@ -318,6 +541,14 @@ export function BolumlerArasi({
     const ad = urunAdi(x);
     if (x.bekliyor) return { tur: "ret", metin: `${ad}: ${m.bekliyor}` };
     const n = simdi.current.secim.get(x.id) ?? 0;
+    if (kip === "hepsi") {
+      // Yazılmış adet okutmayla değişmez
+      const metin = n ? m.zatenSecili(ad) : `${ad} · ${m.eklendi(x.adet)}`;
+      if (!n) adetYaz(x, x.adet);
+      setSon(metin);
+      if (urun && x.id !== urun.id) setYalniz(false);
+      return { tur: "kabul", ad, ayrinti: n ? m.zatenSecili(ad) : m.eklendi(x.adet) };
+    }
     if (n >= x.adet) return { tur: "ret", metin: m.hepsiSecili(ad, x.adet) };
     adetYaz(x, n + 1);
     setSon(`${ad} · ${m.eklendi(n + 1)}`);
@@ -335,7 +566,9 @@ export function BolumlerArasi({
       ...(magaza !== 0 ? [`${icDepoMetinleri(dil).yer.magaza} ${sayi(magaza)}`] : []),
       ...depodakiler.map((d) => (d.bolumler ? `${d.ad}: ${bolumDagilimiMetni(d.bolumler, dm, sayi)}` : `${d.ad} ${sayi(d.miktar)}`)),
     ].join(" · ");
-    setKart({ ad, yerler: yerler || null, transfer: magaza > 0 && !secilenDepo.arsiv });
+    const burasi = depodakiler.find((d) => d.id === depo);
+    const depoda: BolumPayi[] = burasi ? (burasi.bolumler ?? [{ id: null, ad: "", arsiv: false, miktar: burasi.miktar }]) : [];
+    setKart({ id: k.urun.id, ad, yerler: yerler || null, transfer: magaza > 0 && !secilenDepo.arsiv, depoda: depoda.filter((b) => b.miktar > 0) });
     return { tur: "ret", metin: `${m.burdaYok(ad)}. ${yerler ? m.yerleri(yerler) : m.stokYok}` };
   };
   const okut = async (kod: string): Promise<OkutmaYaniti> => {
@@ -347,6 +580,8 @@ export function BolumlerArasi({
     setKart(null);
     setBilgi(null);
     setSon(null);
+    if (taslak) return { tur: "ret", metin: m.taslak.once };
+    if (gecis) return bitir({ tur: "ret", metin: gecisSorusu });
     if (calisan.current || bekleyen) return { tur: "ret", metin: calisan.current ? m.tasiniyor : m.yanitYok };
     if (!l) return bitir({ tur: "ret", metin: kaynak === undefined ? m.kaynakSec : (listeHatasi ?? m.yukleniyor) });
     if (l.sayimda) return bitir({ tur: "ret", metin: dm.hata.sayimda });
@@ -364,17 +599,41 @@ export function BolumlerArasi({
     setHata(r.kart.stok.durum === "gizli" && y.tur === "ret" ? y.metin : null);
     return y;
   };
-  useBarkodOkuyucu({ etkin: okuyucu && !bekleyen, onOkut: (o) => void okut(o.kod), onHata: (h) => void okut(h.kod), tekrarSustur: false });
+  useBarkodOkuyucu({ etkin: okuyucu && !bekleyen && !taslak, onOkut: (o) => void okut(o.kod), onHata: (h) => void okut(h.kod), tekrarSustur: false });
 
   // ---- Liste
   const urunler = useMemo(() => liste?.urunler ?? [], [liste]);
   const kategoriler = useMemo(() => kategoriSecenekleri(urunler), [urunler]);
   // Kategorinin malı bitince seçenek de kalkar: süzgeç kutuda yazandan (Bütün kategoriler) farklı kalmaz
   const etkinKategori = kategoriler.includes(kategori) ? kategori : "";
-  const gorunen = useMemo(() => {
+  const araniyor = esanlamli && !!ara.trim() && bulunan.arama !== ara.trim();
+  const suzulen = useMemo(() => {
     const bulur = kaynaktaArama(ara);
-    return urunler.filter((x) => (!yalniz || !urun || x.id === urun.id) && (!etkinKategori || kategoriOnekiTutar(x.kategoriYolu, etkinKategori)) && (!bulur || bulur(x)));
-  }, [urunler, ara, etkinKategori, yalniz, urun]);
+    const es = bulunan.arama === ara.trim() ? bulunan.ids : null;
+    return urunler.filter(
+      (x) =>
+        (!yalniz || !urun || x.id === urun.id) &&
+        (!etkinKategori || kategoriOnekiTutar(x.kategoriYolu, etkinKategori)) &&
+        (!yer || yerdeMi(x.yerlesim, yer.s)) &&
+        (!bulur || bulur(x) || !!es?.has(x.id)),
+    );
+  }, [urunler, ara, bulunan, etkinKategori, yer, yalniz, urun]);
+  /** Yer süzülünce ürünler ayrılır: tek yerde sayılanlar listede, birden çok yerde sayılanlar ve kalanlar altında */
+  const turde = (t: string) => (yer ? suzulen.filter((x) => x.yerlesim?.tur === t) : []);
+  const gorunen = yer ? turde("tek") : suzulen;
+  const cokYerli = turde("cok");
+  const kalanlar = turde("kalan");
+  const notlar = useMemo(() => (liste ? rafNotlari(liste, dil) : []), [liste, dil]);
+  const sayimlar = useMemo(() => (liste ? sayimSecenekleri(liste, dil, yerel) : []), [liste, dil, yerel]);
+  const okutulanYer = (y: string): string => liste?.yerler?.find((x) => x.yer === y)?.ad ?? m.suz.notsuz(Number(y.slice(2)));
+  const yerSuz = (y: { s: YerSuzgeci; ad: string } | null) => {
+    temizle();
+    setYer(y);
+    setSinir(SATIR_ADIMI);
+    if (y) setYalniz(false);
+    if (!kisiSecti.current) secimYaz(onerilenler(liste, y?.s ?? null));
+  };
+  const sayilanlar = yer ? onerilenler(liste, yer.s, secim).size - secim.size : 0;
   const secilebilir = gorunen.filter((x) => !x.bekliyor);
   const hepsiniSec = () => {
     const yeni = new Map(simdi.current.secim);
@@ -383,10 +642,12 @@ export function BolumlerArasi({
       if (!yeni.has(x.id) && yeni.size >= TASIMA_SATIR_EN_COK) kesildi = true;
       else yeni.set(x.id, x.adet);
     }
-    secimYaz(yeni);
+    elleSec(yeni);
     temizle();
     if (kesildi) setBilgi({ metin: m.ilkler(TASIMA_SATIR_EN_COK) });
   };
+
+  const gecisSorusu = hedef === undefined || !gecis?.yer ? m.gecis.hedefsiz(secim.size) : m.gecis.soru(secim.size, bolumAdi(kaynak), bolumAdi(hedef));
 
   if (bekleyen) {
     const g = bekleyen.girdi;
@@ -405,6 +666,50 @@ export function BolumlerArasi({
     );
   }
 
+  if (taslak) {
+    const td = depolar.find((d) => d.id === taslak.depoId);
+    const ad = (y: number | null) => {
+      const b = y === null ? null : td?.bolumler.find((x) => x.id === y);
+      return b ? bolumPayiAdi(b, dm) : dm.bolumsuz;
+    };
+    return (
+      <section className="flex flex-col gap-3 rounded-card bg-sunken px-4 py-4" role="status" data-secim-taslagi={taslak.secim.length}>
+        {hata ? (
+          <div data-tasima-hatasi="">
+            <Uyari ton="bad" alert>
+              {hata}
+            </Uyari>
+          </div>
+        ) : null}
+        <p className="text-base font-semibold text-ink">{m.taslak.baslik}</p>
+        <p className="text-sm text-ink [overflow-wrap:anywhere]">
+          {depolar.length > 1 && td ? `${td.ad}: ` : ""}
+          {m.taslak.ozet(ad(taslak.kaynak), taslak.hedef === undefined ? null : ad(taslak.hedef), taslak.secim.length)}
+        </p>
+        <p className="text-sm text-ink-soft">{m.taslak.aciklama}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="lg" onClick={() => void surdur(taslak)} data-taslagi-surdur="">
+            <ArrowRight size={18} aria-hidden="true" />
+            {m.taslak.surdur}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            onClick={() => {
+              yaz(taslakAnahtari, null);
+              setTaslak(null);
+              setHata(null);
+            }}
+            data-taslagi-sil=""
+          >
+            {m.taslak.sil}
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
   const kapali = !liste || liste.sayimda || !liste.dagilim;
   // Kaynak seçilmeden sorulur; kaynak seçilince yalnız eksik kalmadıysa (başkası düzeltti) söylenir
   const soru = onarim && hedef === null && depo === ilkDepo && !yukleniyor && (kaynak === undefined || (yalniz && onarim.eksik === 0)) ? onarim : null;
@@ -414,7 +719,10 @@ export function BolumlerArasi({
         {depolar.length > 1 ? (
           <label className="flex flex-col gap-1">
             <span className="text-[13px] font-medium text-ink-soft">{m.depo}</span>
-            <select value={String(depo)} disabled={gonderiliyor} onChange={(e) => depoSec(Number(e.target.value))} className={cn(fieldControl, "h-12")} data-tasima-deposu="">
+            <select value={String(depo)} disabled={gonderiliyor} onChange={(e) => {
+                const d = depolar.find((x) => x.id === Number(e.target.value));
+                if (d) sorarak(d.ad, () => depoSec(d.id));
+              }} className={cn(fieldControl, "h-12")} data-tasima-deposu="">
               {depolar.map((d) => (
                 <option key={d.id} value={String(d.id)}>
                   {d.arsiv ? `${d.ad} (${dm.arsivde})` : d.ad}
@@ -426,20 +734,38 @@ export function BolumlerArasi({
           <p className="text-sm font-medium text-ink">{secilenDepo.ad}</p>
         )}
         <div className="flex flex-wrap items-end gap-3">
-          <YerSecimi id="nereden" dil={dil} depo={secilenDepo} deger={kaynak} disabled={gonderiliyor} onSec={(y) => kaynakSec(y)} />
-          <YerSecimi
-            id="nereye"
-            dil={dil}
-            depo={secilenDepo}
-            deger={hedef}
-            haric={kaynak}
-            disabled={gonderiliyor}
-            onSec={(y) => {
-              temizle();
-              setHedef(y);
-            }}
-          />
+          <YerSecimi id="nereden" dil={dil} depo={secilenDepo} deger={kaynak} disabled={gonderiliyor} onSec={(y) => sorarak(y === undefined ? null : bolumAdi(y), () => kaynakSec(y))} />
+          <YerSecimi id="nereye" dil={dil} depo={secilenDepo} deger={hedef} haric={kaynak} disabled={gonderiliyor} onSec={hedefSec} />
         </div>
+        {gecis ? (
+          <div role="alert" className="flex flex-col gap-3 rounded-card bg-warn-soft px-4 py-3" data-gecis-sorusu="">
+            <p className="text-sm font-medium text-ink [overflow-wrap:anywhere]">{gecisSorusu}</p>
+            <div className="flex flex-wrap gap-2">
+              {hedef !== undefined && gecis.yer !== null ? (
+                <Button type="button" size="lg" className="h-auto min-h-11 max-w-full py-1.5 text-left whitespace-normal" disabled={!hazir || kapali || gonderiliyor || yukleniyor} onClick={() => tasi(gecis.uygula)} data-tasi-ve-gec="">
+                  <ArrowRight size={18} aria-hidden="true" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{m.gecis.tasi(gecis.yer)}</span>
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                disabled={gonderiliyor}
+                onClick={() => {
+                  secimYaz(new Map());
+                  gecis.uygula();
+                }}
+                data-secimi-sil=""
+              >
+                {m.gecis.sil}
+              </Button>
+              <Button type="button" variant="ghost" size="lg" disabled={gonderiliyor} onClick={() => setGecis(null)} data-gecisten-vazgec="">
+                {m.gecis.vazgec}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {soru?.eksik ? (
@@ -473,13 +799,13 @@ export function BolumlerArasi({
             <p className="font-medium" data-tasima-bilgisi="">
               {bilgi.metin}
             </p>
-            {bilgi.ozet ? (
-              <p className="[overflow-wrap:anywhere]" data-tasima-ozeti="">
-                {bilgi.ozet}
+            {bilgi.ozet?.map((x) => (
+              <p key={x} className="[overflow-wrap:anywhere]" data-tasima-ozeti="">
+                {x}
               </p>
-            ) : null}
+            ))}
           </div>
-          {bilgi.geri ? (
+          {bilgi.geri?.length ? (
             <Button type="button" variant="secondary" size="lg" disabled={yukleniyor} onClick={() => baslat(bilgi.geri!)} data-tasimayi-geri-al="">
               <Undo2 size={16} aria-hidden="true" />
               {m.geriAl}
@@ -504,6 +830,23 @@ export function BolumlerArasi({
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
           ) : null}
+          {secilenDepo.arsiv
+            ? null
+            : kart.depoda
+                .filter((b) => b.id !== kaynak && b.id !== hedef)
+                .map((b) => (
+                  <BurayaAl
+                    key={`${kart.id}-${b.id}-${kip}`}
+                    urunAdi={kart.ad}
+                    bolum={bolumPayiAdi(b, dm)}
+                    enCok={b.miktar}
+                    ilkAdet={kip === "hepsi" ? b.miktar : 1}
+                    kapali={kapali || gonderiliyor || yukleniyor || !hazir || !!gecis}
+                    hedefsiz={hedef === undefined}
+                    dil={dil}
+                    onAl={(adet) => ekTasi(kart.id, [{ kaynak: b.id, hedef: hedef!, adet }])}
+                  />
+                ))}
         </div>
       ) : null}
 
@@ -520,6 +863,14 @@ export function BolumlerArasi({
               kamera={okuyucu}
               kameraGorunumu={{ kip: "surekli", durumSatiri: m.secilen(secim.size, tasimaToplami([...secim.values()].map((adet) => ({ adet })))) }}
             />
+            <div role="group" aria-label={m.okutma.baslik} className="mt-1 flex flex-wrap items-center gap-2" data-okutma-kipi={kip}>
+              <span className="w-full text-[13px] text-ink-soft sm:w-auto sm:text-sm">{m.okutma.baslik}</span>
+              {(["hepsi", "bir"] as const).map((k) => (
+                <Button key={k} type="button" variant={kip === k ? "dark" : "secondary"} size="lg" aria-pressed={kip === k} onClick={() => kipSec(k)} data-kip-sec={k}>
+                  {m.okutma[k]}
+                </Button>
+              ))}
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 basis-56">
@@ -539,26 +890,56 @@ export function BolumlerArasi({
                 data-tasima-ara=""
               />
             </div>
-            {kategoriler.length ? (
-              <select
-                value={etkinKategori}
-                onChange={(e) => {
-                  setKategori(e.target.value);
-                  setSinir(SATIR_ADIMI);
-                }}
-                aria-label={m.kategori}
-                className={cn(fieldControl, "h-11 min-w-0 flex-1 basis-48")}
-                data-tasima-kategori=""
-              >
-                <option value="">{m.butunKategoriler}</option>
-                {kategoriler.map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
+            {kategoriler.length || notlar.length || sayimlar.length ? (
+              <Button type="button" variant="secondary" size="lg" aria-expanded={suzAcik} onClick={() => setSuzAcik((x) => !x)} data-suz="">
+                <SlidersHorizontal size={16} aria-hidden="true" />
+                {suzAcik ? m.suz.kapat : m.suz.ac}
+              </Button>
             ) : null}
           </div>
+          {suzAcik ? (
+            <div className="flex flex-wrap gap-3 rounded-card bg-surface p-4 ring-1 ring-line" data-suzgecler="">
+              {kategoriler.length ? (
+                <SuzgecSecimi
+                  etiket={m.kategori}
+                  bos={m.butunKategoriler}
+                  deger={etkinKategori}
+                  secenekler={kategoriler.map((k) => ({ deger: k, ad: k }))}
+                  onSec={(v) => {
+                    setKategori(v);
+                    setSinir(SATIR_ADIMI);
+                  }}
+                  data-tasima-kategori=""
+                />
+              ) : null}
+              {notlar.length ? (
+                <SuzgecSecimi
+                  etiket={m.suz.not}
+                  bos={m.suz.sec}
+                  deger={yer && "not" in yer.s && notlar.some((n) => n.yer === (yer.s as { not: string }).not) ? yer.s.not : ""}
+                  secenekler={notlar.map((n) => ({ deger: n.yer, ad: m.suz.notAdi(n.ad, n.urun) }))}
+                  onSec={(v) => yerSuz(v ? { s: { not: v }, ad: notlar.find((n) => n.yer === v)!.ad } : null)}
+                  data-raf-suzgeci=""
+                />
+              ) : null}
+              {sayimlar.length ? (
+                <SuzgecSecimi
+                  etiket={m.suz.sayim}
+                  bos={m.suz.sec}
+                  deger={yer && "sayim" in yer.s ? String(yer.s.sayim) : ""}
+                  secenekler={sayimlar.map((x) => ({ deger: String(x.id), ad: x.ad }))}
+                  onSec={(v) => yerSuz(v ? { s: { sayim: Number(v) }, ad: sayimlar.find((x) => String(x.id) === v)!.ad } : null)}
+                  data-sayim-suzgeci=""
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {etkinKategori || yer ? (
+            <div className="flex flex-wrap gap-2" data-etkin-suzgecler="">
+              {etkinKategori ? <SuzgecPulu ad={etkinKategori} kaldir={m.suz.kaldir(etkinKategori)} onKaldir={() => setKategori("")} /> : null}
+              {yer ? <SuzgecPulu ad={yer.ad} kaldir={m.suz.kaldir(yer.ad)} onKaldir={() => yerSuz(null)} data-yer-pulu="" /> : null}
+            </div>
+          ) : null}
           {yalniz && urun ? (
             <div>
               <Button type="button" variant="secondary" size="lg" className="h-auto min-h-11 max-w-full py-1.5 text-left whitespace-normal" onClick={() => setYalniz(false)} title={m.hepsiniGoster} data-yalniz-urun="">
@@ -572,6 +953,21 @@ export function BolumlerArasi({
             <Button type="button" variant="secondary" size="lg" disabled={kapali || gonderiliyor || yukleniyor || !secilebilir.length} onClick={hepsiniSec} data-hepsini-sec={secilebilir.length}>
               {m.hepsiniSec} ({miktarMetni(secilebilir.length, yerel)})
             </Button>
+            {sayilanlar > 0 ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                disabled={kapali || gonderiliyor || yukleniyor}
+                onClick={() => {
+                  temizle();
+                  elleSec(onerilenler(liste, yer!.s, simdi.current.secim));
+                }}
+                data-sayilani-sec={sayilanlar}
+              >
+                {m.suz.sayilaniSec(sayilanlar)}
+              </Button>
+            ) : null}
             {secim.size ? (
               <Button type="button" variant="ghost" size="lg" disabled={gonderiliyor} onClick={() => secimYaz(new Map())} data-secimi-kaldir="">
                 {m.secimiKaldir}
@@ -605,7 +1001,12 @@ export function BolumlerArasi({
           {m.yukleniyor}
         </p>
       ) : null}
-      {liste && !gorunen.length ? <EmptyState icon={<PackageOpen size={22} aria-hidden="true" />} title={urunler.length ? m.suzgecteYok : m.bosKaynak} /> : null}
+      {liste && !suzulen.length && araniyor ? (
+        <p role="status" className="flex items-center gap-2 text-sm text-ink-mute">
+          <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+          {m.yukleniyor}
+        </p>
+      ) : liste && !suzulen.length ? <EmptyState icon={<PackageOpen size={22} aria-hidden="true" />} title={urunler.length ? m.suzgecteYok : m.bosKaynak} /> : null}
       {liste && gorunen.length ? (
         <ul className={cn("divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line", yukleniyor && "opacity-60")} aria-busy={yukleniyor || undefined} data-tasima-listesi={gorunen.length}>
           {gorunen.slice(0, sinir).map((x) => (
@@ -620,6 +1021,51 @@ export function BolumlerArasi({
           </Button>
         </div>
       ) : null}
+      {liste && cokYerli.length ? (
+        <section className="flex flex-col gap-2" data-cok-yerli-urunler={cokYerli.length}>
+          <h2 className="text-base font-semibold text-ink">{m.suz.cok}</h2>
+          <p className="text-sm text-ink-mute">{m.suz.cokAciklama}</p>
+          <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line">
+            {cokYerli.slice(0, sinir).map((x) => (
+              <CokYerliUrun
+                key={x.id}
+                x={x}
+                yerAdi={okutulanYer}
+                bolumler={secilenDepo.bolumler}
+                kapali={kapali || gonderiliyor || yukleniyor || !hazir || !!gecis}
+                dil={dil}
+                onYerlestir={(l) => ekTasi(x.id, l.map((y) => ({ kaynak: null, hedef: y.bolumId, adet: y.adet })))}
+              />
+            ))}
+          </ul>
+          {cokYerli.length > sinir ? (
+            <div>
+              <Button type="button" variant="secondary" size="lg" onClick={() => setSinir((n) => n + SATIR_ADIMI)}>
+                {m.dahaFazla(cokYerli.length - sinir)}
+              </Button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      {liste && kalanlar.length ? (
+        <section className="flex flex-col gap-2" data-kalan-urunler={kalanlar.length}>
+          <h2 className="text-base font-semibold text-ink">{m.suz.kalan}</h2>
+          <p className="text-sm text-ink-mute">{m.suz.kalanAciklama}</p>
+          <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line">
+            {kalanlar.slice(0, sinir).map((x) => (
+              <Satir key={x.id} x={x} secili={secim.get(x.id) ?? 0} kapali={kapali || gonderiliyor || yukleniyor} dil={dil} onAdet={(n) => adetYaz(x, n)} />
+            ))}
+          </ul>
+          {kalanlar.length > sinir ? (
+            <div>
+              <Button type="button" variant="secondary" size="lg" onClick={() => setSinir((n) => n + SATIR_ADIMI)}>
+                {m.dahaFazla(kalanlar.length - sinir)}
+              </Button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      <GecmisTasimalar key={depo} sube={sube} depo={depo} dil={dil} yerel={yerel} surum={surum} />
 
       {liste && urunler.length ? (
         <div className="sticky bottom-(--mobile-nav-h,0px) z-10 flex items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 shadow-lg ring-1 ring-line" data-tasima-cubugu="">
@@ -633,7 +1079,7 @@ export function BolumlerArasi({
               </p>
             ) : null}
           </div>
-          <Button type="button" size="lg" className="shrink-0" disabled={!hazir || kapali || gonderiliyor || yukleniyor || !secim.size || hedef === undefined} onClick={tasi} data-tasi="">
+          <Button type="button" size="lg" className="shrink-0" disabled={!hazir || kapali || gonderiliyor || yukleniyor || !secim.size || hedef === undefined} onClick={() => tasi()} data-tasi="">
             {gonderiliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
             {gonderiliyor ? m.tasiniyor : m.tasi}
           </Button>
@@ -666,6 +1112,63 @@ function YerSecimi({ id, dil, depo, deger, haric, disabled, onSec }: { id: "nere
   );
 }
 
+/** Okutulan ürünün bu depoda durduğu başka yer: adediyle seçili Nereye'ye alınır */
+function BurayaAl({ urunAdi: ad, bolum, enCok, ilkAdet, kapali, hedefsiz, dil, onAl }: { urunAdi: string; bolum: string; enCok: number; ilkAdet: number; kapali: boolean; hedefsiz: boolean; dil: SubeDili; onAl: (adet: number) => void }) {
+  const m = depoBolumuMetinleri(dil).tasima;
+  const [adet, setAdet] = useState(ilkAdet);
+  return (
+    <div className="flex flex-col gap-1" data-buraya-al={enCok}>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          value={adet || ""}
+          placeholder="0"
+          disabled={kapali || hedefsiz}
+          aria-label={m.buraya.adet(ad, bolum)}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, "");
+            if (v.length <= ADET_HANESI) setAdet(Math.min(Number(v), enCok));
+          }}
+          className={cn(fieldControl, "h-11 w-20 text-center tabular")}
+          data-buraya-adedi=""
+        />
+        <Button type="button" variant="secondary" size="lg" className="h-auto min-h-11 min-w-0 py-1.5 text-left whitespace-normal" disabled={kapali || hedefsiz || !adet} onClick={() => onAl(adet)} data-buraya-tasi="">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{m.buraya.al(bolum)}</span>
+        </Button>
+      </div>
+      {hedefsiz ? <p className="text-xs text-ink-soft">{m.buraya.hedefSec}</p> : null}
+    </div>
+  );
+}
+
+function SuzgecSecimi({ etiket, bos, deger, secenekler, onSec, ...veri }: { etiket: string; bos: string; deger: string; secenekler: { deger: string; ad: string }[]; onSec: (v: string) => void } & Record<`data-${string}`, string>) {
+  return (
+    <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+      <span className="text-[13px] font-medium text-ink-soft">{etiket}</span>
+      <select value={deger} onChange={(e) => onSec(e.target.value)} className={cn(fieldControl, "h-11 min-w-0")} {...veri}>
+        <option value="">{bos}</option>
+        {secenekler.map((x) => (
+          <option key={x.deger} value={x.deger}>
+            {x.ad}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Etkin süzgeç: dokununca kalkar */
+function SuzgecPulu({ ad, kaldir, onKaldir, ...veri }: { ad: string; kaldir: string; onKaldir: () => void } & Record<`data-${string}`, string>) {
+  return (
+    <Button type="button" variant="secondary" size="lg" className="h-auto min-h-11 max-w-full py-1.5 text-left whitespace-normal" onClick={onKaldir} aria-label={kaldir} data-suzgec-pulu="" {...veri}>
+      <X size={16} aria-hidden="true" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{ad}</span>
+    </Button>
+  );
+}
+
 /** Kaynaktaki ürün: adı, kodu, buradaki adedi; taşınacak adet ve "Tümü" */
 function Satir({ x, secili, kapali, dil, onAdet }: { x: BolumdekiUrun; secili: number; kapali: boolean; dil: SubeDili; onAdet: (n: number) => void }) {
   const m = depoBolumuMetinleri(dil).tasima;
@@ -681,7 +1184,7 @@ function Satir({ x, secili, kapali, dil, onAdet }: { x: BolumdekiUrun; secili: n
         <span className="text-sm text-ink-soft tabular">{m.burada(x.adet)}</span>
         {x.bekliyor ? <span className="text-xs text-warn">{m.bekliyor}</span> : null}
       </div>
-      <div className="flex shrink-0 items-center gap-2" data-barkod-yok="">
+      <div className="flex shrink-0 items-center gap-2">
         <label htmlFor={id} className="sr-only">
           {m.adet(urunAdi(x))}
         </label>

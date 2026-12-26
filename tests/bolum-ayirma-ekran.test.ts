@@ -1,0 +1,402 @@
+// Bölümler arası taşıma ekranında hızlı ayırma (src/components/magaza/bolumler-arasi.tsx; docs/MAGAZA-STOK.md › Hızlı ayırma), kanca
+// sahnesinde (tests/helpers/kanca-sahnesi.ts): tarayıcı ve veritabanı yok, sunucu eylemleri bir stok benzetimi.
+// - "Her okutma": hepsi ya da bir adet, son seçim cihazda; ikinci okutma seçili adedi ve elle yazılanı değiştirmez;
+// - seçim varken Nereye ya da Nereden değişince sorulur; seçim eski yere taşınır ya da silinir, yeni yere gitmez;
+// - gönderilmemiş seçim yeniden açılınca önerilir, o anki stoğa kısılır; karar verilmeden okutulan ürün seçilmez;
+// - başka bölümdeki ürünü buraya alma ve birden çok yere yerleştirme seçime dokunmaz, her biri kendi kimliğiyle;
+// - raf notu ve sayım süzgeci sayılanı seçer, kişinin seçimini değiştirmez; eşanlamlı arama.
+// Sunucunun kuralları: tests/bolum-yerlesim-db.test.ts. Çalıştırma: npx tsx --test tests/bolum-ayirma-ekran.test.ts
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { after, before, beforeEach, test } from "node:test";
+
+import type { ComponentProps, ReactElement } from "react";
+
+import type { OkutmaYaniti } from "../src/lib/barkod/yanit";
+import type { UrunYerlesimi } from "../src/lib/perakende/bolum-yerlesim";
+import type { BolumTasimaGirdisi, TasimaAdresi } from "../src/lib/perakende/depo-bolumu";
+import type { Bolumdekiler } from "../src/server/perakende/depo-bolumu";
+
+import { sahne, yazi, type Sahne } from "./helpers/kanca-sahnesi";
+
+const require = createRequire(import.meta.url);
+type Props = ComponentProps<typeof import("../src/components/magaza/bolumler-arasi").BolumlerArasi>;
+type Oge = ReactElement<Record<string, unknown>>;
+let Ekran: typeof import("../src/components/magaza/bolumler-arasi").BolumlerArasi;
+let CokYerliUrun: typeof import("../src/components/magaza/cok-yerli-urun").CokYerliUrun;
+let TopluEkle: typeof import("../src/components/magaza/bolum-toplu-ekle").BolumTopluEkle;
+
+const ADLAR: Record<number, string> = { 1: "Shelf A1", 2: "Shelf A2" };
+/** ürün → yer (0 Bölümsüz) → adet */
+let stok: Record<number, Record<number, number>> = {};
+let yerlesim: Record<number, UrunYerlesimi> = {};
+let gonderilen: BolumTasimaGirdisi[] = [];
+let ag: "yazildi" | "yazilmadi" | "ret" | null = null;
+let okut: (kod: string) => Promise<OkutmaYaniti> = async () => ({ tur: "ret", metin: "" });
+let aranan: string[] = [];
+let toplu: { adlar: string[] }[] = [];
+let topluAg = false;
+let gizli = false;
+const cihaz = new Map<string, string>();
+
+const liste = (yer: number | null): Bolumdekiler => {
+  const urunler = gizli ? [] : Object.keys(stok).map(Number).filter((u) => (stok[u][yer ?? 0] ?? 0) > 0);
+  const yerli = yer === null && urunler.some((u) => yerlesim[u]);
+  return {
+    urunler: urunler.map((id) => ({ id, ad: `Product ${id}`, nitelikler: [], sku: null, barkod: `kod-${id}`, kategoriYolu: null, adet: stok[id][yer ?? 0], ...(yerli && yerlesim[id] ? { yerlesim: yerlesim[id] } : {}) })),
+    gizli: gizli ? Object.keys(stok).length : 0,
+    sayimda: false,
+    bekleyen: 0,
+    dagilim: true,
+    ...(yerli ? { yerler: [{ yer: "n:a1", ad: "A1" }, { yer: "n:a2", ad: "A2" }, { yer: "s:12", ad: null }], sayimlar: [{ id: 12, an: "2026-12-24T09:00:00.000Z", kisi: "Njeri" }] } : {}),
+  };
+};
+const tasi = async (_s: string, g: BolumTasimaGirdisi) => {
+  const durum = ag;
+  ag = null;
+  if (durum === "ret") return { ok: false, kesin: true, error: "Bu depoda açık sayım var" };
+  if (durum !== "yazilmadi" && !gonderilen.some((x) => x.islemId === g.islemId)) {
+    gonderilen.push(g);
+    for (const { urunId, adet } of g.satirlar) for (const [yer, n] of [[g.kaynakBolumId, -adet], [g.hedefBolumId, adet]] as const) stok[urunId][yer ?? 0] = (stok[urunId][yer ?? 0] ?? 0) + n;
+  }
+  if (durum) throw new TypeError("Failed to fetch");
+  return { ok: true, data: { urun: g.satirlar.length, adet: g.satirlar.reduce((t, x) => t + x.adet, 0), tekrar: false } };
+};
+
+const eski = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+before(async () => {
+  const src = (p: string) => join(__dirname, "..", "src", p);
+  const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
+  sahte(require.resolve("server-only"), {});
+  sahte(require.resolve("next/navigation"), { useRouter: () => ({ refresh: () => {}, push: () => {} }) });
+  sahte(src("server/actions/magaza-depo-bolumu.ts"), {
+    magazaBolumdekiler: async (_s: string, _d: number, yer: number | null) => ({ ok: true, data: liste(yer) }),
+    magazaBolumTasi: tasi,
+    magazaTasimadaAra: async (_s: string, a: string) => (aranan.push(a), { ok: true, data: [2] }),
+    magazaBolumTasimalari: async () => ({ ok: true, data: { tasimalar: [], sonraki: null } }),
+    magazaDepoBolumleriniEkle: async (_s: string, _d: number, g: { adlar: string[] }) => {
+      toplu.push(g);
+      if (topluAg) throw new TypeError("Failed to fetch");
+      return { ok: true, data: { eklenen: g.adlar.map((ad, i) => ({ id: 70 + i, ad, arsiv: false })), var: [] } };
+    },
+  });
+  sahte(src("server/actions/magaza-urun.ts"), {
+    magazaUrunBul: async (_s: string, kod: string) => {
+      const id = Number(kod.slice(4));
+      if (!stok[id]) return { ok: true, kart: null };
+      const bolumler = [...[1, 2].map((b) => ({ id: b as number | null, ad: ADLAR[b], arsiv: false, miktar: stok[id][b] ?? 0 })), { id: null, ad: "", arsiv: false, miktar: stok[id][0] ?? 0 }].filter((x) => x.miktar !== 0);
+      const miktar = bolumler.reduce((t, x) => t + x.miktar, 0);
+      return { ok: true, kart: { urun: { id, ad: `Product ${id}`, nitelikler: [] }, stok: { durum: "adet", miktar, an: "", dagilim: { magaza: 0, depolar: [{ id: 1, ad: "Back room", miktar, bolumler }] } }, cesitler: [] } };
+    },
+  });
+  sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null });
+  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: () => {} });
+  sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => cihaz.get(k) ?? null, setItem: (k: string, v: string) => void cihaz.set(k, v), removeItem: (k: string) => void cihaz.delete(k) } });
+  ({ BolumlerArasi: Ekran } = await import("../src/components/magaza/bolumler-arasi"));
+  ({ CokYerliUrun } = await import("../src/components/magaza/cok-yerli-urun"));
+  ({ BolumTopluEkle: TopluEkle } = await import("../src/components/magaza/bolum-toplu-ekle"));
+});
+after(() => {
+  if (eski) Object.defineProperty(globalThis, "localStorage", eski);
+  else Reflect.deleteProperty(globalThis, "localStorage");
+});
+beforeEach(() => {
+  [stok, yerlesim, gonderilen, ag, aranan, toplu, topluAg] = [{ 1: { 0: 10 }, 2: { 0: 4 }, 3: { 0: 6 } }, {}, [], null, [], [], false];
+  cihaz.clear();
+  gizli = false;
+});
+
+const otur = async (ms = 1) => {
+  for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, ms));
+};
+const ac = async (adres: TasimaAdresi, ek: Partial<Props> = {}) => {
+  const s = sahne<Props>(Ekran, {
+    sube: "nairobi",
+    kisiId: 1,
+    dil: "en",
+    yerel: "en-GB",
+    okuyucu: true,
+    depolar: [{ id: 1, ad: "Back room", arsiv: false, bolumler: [1, 2].map((id) => ({ id, ad: ADLAR[id], arsiv: false })) }],
+    depo: 1,
+    adres,
+    ilk: adres.kaynak === undefined ? null : liste(adres.kaynak),
+    urun: null,
+    ...ek,
+  });
+  await otur();
+  okut = async (kod) => {
+    const kutu = s.tek((e) => "kameraGorunumu" in e.props);
+    const y = await (kutu.props.onOkut as (o: { kod: string; kaynak: string }) => Promise<OkutmaYaniti>)({ kod, kaynak: "kamera" });
+    await otur();
+    return y;
+  };
+  return s;
+};
+type S = Pick<Sahne<Props>, "bul">;
+const isaretli = (s: S, ad: string): Oge[] => s.bul((e) => ad in e.props);
+const metin = (s: S, ad: string) => isaretli(s, ad).map((e) => yazi(e)).join("|");
+const cagir = async (e: Oge | undefined, olay: string, ...arg: unknown[]) => {
+  assert.ok(e, "öğe ekranda yok");
+  assert.ok(!e.props.disabled, "öğe kapalı");
+  (e.props[olay] as (...a: unknown[]) => void)(...arg);
+  await otur();
+};
+const bas = (s: S, ad: string, deger?: unknown) => cagir(isaretli(s, ad).find((e) => deger === undefined || e.props[ad] === deger), "onClick");
+const yerSec = (s: Sahne<Props>, id: "nereden" | "nereye", yer: number | null | undefined) => cagir(s.tek((e) => e.props.id === id && "onSec" in e.props), "onSec", yer);
+const yerDegeri = (s: Sahne<Props>, id: "nereden" | "nereye") => s.tek((e) => e.props.id === id && "onSec" in e.props).props.deger;
+const suzgecSec = (s: S, ad: string, deger: string) => cagir(s.bul((e) => ad in e.props && "onSec" in e.props)[0], "onSec", deger);
+const secili = (s: S) => Object.fromEntries(s.bul((e) => "onAdet" in e.props && (e.props.secili as number) > 0).map((e) => [(e.props.x as { id: number }).id, e.props.secili]));
+const giden = () => gonderilen.map((g) => [g.kaynakBolumId, g.hedefBolumId, g.satirlar.map((x) => [x.urunId, x.adet])]);
+
+test("Bölümsüz'den ilk okutma ürünün hepsini seçer; ikinci okutma nötr, elle yazılan adet de okutmayla değişmez", async () => {
+  const s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  assert.deepEqual(await okut("kod-1"), { tur: "kabul", ad: "Product 1", ayrinti: "To move: 10" });
+  assert.deepEqual(await okut("kod-1"), { tur: "kabul", ad: "Product 1", ayrinti: "Product 1: already selected" });
+  await cagir(s.bul((e) => "onAdet" in e.props)[1], "onAdet", 3);
+  await okut("kod-2");
+  assert.deepEqual(secili(s), { 1: 10, 2: 3 });
+  assert.equal(isaretli(s, "data-tasima-hatasi").length, 0);
+});
+
+test("1 adet: her okutma bir artar, biterse söyler; seçim cihazda kalır; bölümden başlayınca varsayılan bir adet", async () => {
+  stok[3] = { 1: 6 };
+  let s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  await bas(s, "data-kip-sec", "bir");
+  for (let i = 0; i < 4; i++) await okut("kod-2");
+  assert.equal((await okut("kod-2")).tur, "ret");
+  assert.deepEqual(secili(s), { 2: 4 });
+  s.kaldir();
+  cihaz.delete("asilpos.bolum-secim:nairobi:1");
+  s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  assert.equal(isaretli(s, "data-okutma-kipi")[0].props["data-okutma-kipi"], "bir");
+  s.kaldir();
+  cihaz.clear();
+  s = await ac({ depo: 1, kaynak: 1, hedef: 2 });
+  await okut("kod-3");
+  assert.deepEqual(secili(s), { 3: 1 });
+});
+
+test("seçim varken Nereye değişince sorulur: taşı ve geç eski hedefe gönderir, sil seçimi boşaltır, vazgeç ve okutma bir şey değiştirmez", async () => {
+  const s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  await okut("kod-1");
+  await yerSec(s, "nereye", 2);
+  assert.match(metin(s, "data-gecis-sorusu"), /Move the 1 product you selected\? No section → Shelf A1/);
+  assert.equal(yerDegeri(s, "nereye"), 1);
+  assert.equal((await okut("kod-2")).tur, "ret");
+  await bas(s, "data-gecisten-vazgec");
+  assert.deepEqual([secili(s), yerDegeri(s, "nereye"), gonderilen.length], [{ 1: 10 }, 1, 0]);
+  await yerSec(s, "nereye", 2);
+  await bas(s, "data-tasi-ve-gec");
+  assert.deepEqual([giden(), yerDegeri(s, "nereye"), secili(s)], [[[null, 1, [[1, 10]]]], 2, {}]);
+  assert.deepEqual(metin(s, "data-tasima-ozeti"), "No section → Shelf A1: 1 product, 10 pieces");
+  assert.ok(!s.bul((e) => "onAdet" in e.props).some((e) => (e.props.x as { id: number }).id === 1), "taşınan ürün listeden kalktı");
+  await okut("kod-2");
+  await yerSec(s, "nereye", 1);
+  await bas(s, "data-secimi-sil");
+  assert.deepEqual([secili(s), yerDegeri(s, "nereye"), gonderilen.length], [{}, 1, 1]);
+});
+
+test("taşı ve geç: yanıt gelmezse yeniden denenince bir kez yazılır, sonra geçilir; reddedilirse yer ve seçim kalır", async () => {
+  const s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  await okut("kod-1");
+  await yerSec(s, "nereye", 2);
+  ag = "yazildi";
+  await bas(s, "data-tasi-ve-gec");
+  assert.equal(isaretli(s, "data-bekleyen-tasima").length, 1);
+  await bas(s, "data-tasimayi-yinele");
+  assert.deepEqual([giden().length, stok[1], yerDegeri(s, "nereye")], [1, { 0: 0, 1: 10 }, 2]);
+  await okut("kod-2");
+  await yerSec(s, "nereden", 1);
+  ag = "ret";
+  await bas(s, "data-tasi-ve-gec");
+  assert.deepEqual([yerDegeri(s, "nereden"), yerDegeri(s, "nereye"), secili(s), gonderilen.length], [null, 2, { 2: 4 }, 1]);
+  await yerSec(s, "nereden", 1);
+  await bas(s, "data-tasi-ve-gec");
+  assert.deepEqual([yerDegeri(s, "nereden"), yerDegeri(s, "nereye"), secili(s)], [1, 2, {}]);
+  assert.deepEqual(s.bul((e) => "onAdet" in e.props).map((e) => (e.props.x as { id: number }).id), [1]);
+});
+
+test("60 okutmadan sonra sayfa yenilenince seçim kaynağı ve hedefiyle önerilir, artık burada olmayan ürün çıkar; önce karar verilir", async () => {
+  stok = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [i + 1, { 0: 5 }]));
+  let s = await ac({ depo: 1, kaynak: null, hedef: 2 });
+  for (let i = 1; i <= 60; i++) await okut(`kod-${i}`);
+  s.kaldir();
+  // Bu arada başkası birini taşıdı, birinin adedi azaldı
+  stok[1] = { 0: 0, 1: 5 };
+  stok[2] = { 0: 2, 1: 3 };
+  s = await ac({});
+  assert.match(metin(s, "data-secim-taslagi"), /No section → Shelf A2: 60 products/);
+  assert.equal(isaretli(s, "data-tasima-listesi").length + isaretli(s, "data-tasi").length, 0, "karar verilmeden başka seçim yapılmaz");
+  await bas(s, "data-taslagi-surdur");
+  assert.deepEqual([yerDegeri(s, "nereden"), yerDegeri(s, "nereye"), Object.keys(secili(s)).length, secili(s)[2]], [null, 2, 59, 2]);
+  assert.equal(metin(s, "data-tasima-bilgisi"), "1 product no longer here, left out of the selection");
+  await bas(s, "data-tasi");
+  assert.deepEqual([gonderilen.length, gonderilen[0].satirlar.length, cihaz.has("asilpos.bolum-secim:nairobi:1")], [1, 59, false]);
+  s.kaldir();
+  s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  assert.equal(isaretli(s, "data-secim-taslagi").length, 0, "taşınan seçim yeniden önerilmez");
+});
+
+test("yarım kalan seçim silinince kalkar ve bir daha önerilmez; hiçbir şey seçmeyen ekran başka sekmenin seçimini silmez", async () => {
+  let s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  const bos = await ac({ depo: 1, kaynak: null, hedef: 2 });
+  await cagir(s.bul((e) => "onAdet" in e.props)[0], "onAdet", 2);
+  await yerSec(bos, "nereye", 1);
+  s.kaldir();
+  s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  await bas(s, "data-taslagi-sil");
+  assert.deepEqual([secili(s), cihaz.has("asilpos.bolum-secim:nairobi:1")], [{}, false]);
+});
+
+test("yarım kalan seçim kör sayım ürünleri gizlerken sürdürülürse kaybolmaz: sayım bitince yeniden önerilir", async () => {
+  let s = await ac({ depo: 1, kaynak: null, hedef: 2 });
+  await okut("kod-1");
+  await okut("kod-2");
+  s.kaldir();
+  gizli = true;
+  s = await ac({});
+  await bas(s, "data-taslagi-surdur");
+  await otur();
+  assert.deepEqual(secili(s), {});
+  s.kaldir();
+  gizli = false;
+  s = await ac({});
+  assert.match(metin(s, "data-secim-taslagi"), /No section → Shelf A2: 2 products/);
+  await bas(s, "data-taslagi-surdur");
+  assert.deepEqual(secili(s), { 1: 10, 2: 4 });
+});
+
+test("başka bölümdeki ürün okutulunca buraya alınır: hedef seçilince, yazılan adetle; ekrandaki seçim durur, geri alınır", async () => {
+  stok[3] = { 1: 6 };
+  const s = await ac({ depo: 1, kaynak: null });
+  await okut("kod-1");
+  await okut("kod-3");
+  assert.match(metin(s, "data-burada-yok"), /Product 3/);
+  const al = () => s.bul((e) => "onAl" in e.props);
+  assert.deepEqual(al().map((e) => [e.props.bolum, e.props.enCok, e.props.ilkAdet, e.props.hedefsiz]), [["Shelf A1", 6, 6, true]]);
+  await yerSec(s, "nereye", 2);
+  await cagir(al()[0], "onAl", 4);
+  assert.deepEqual([giden(), secili(s), stok[3]], [[[1, 2, [[3, 4]]]], { 1: 10 }, { 1: 2, 2: 4 }]);
+  await bas(s, "data-tasimayi-geri-al");
+  assert.deepEqual([stok[3], secili(s)], [{ 1: 6, 2: 0 }, { 1: 10 }]);
+  // Zaten hedefte duran ürün için öneri yok
+  await yerSec(s, "nereye", 1);
+  await bas(s, "data-secimi-sil");
+  await okut("kod-3");
+  assert.equal(al().length, 0);
+});
+
+test("raf notu: sayılanlar seçili gelir, süzgeç değişince değişir; kişinin seçimi değişmez, sayılanlar düğmeyle eklenir", async () => {
+  yerlesim = {
+    1: { tur: "tek", yerler: [{ yer: "n:a1", adet: 7 }], sayimlar: [12], sec: 7 },
+    2: { tur: "tek", yerler: [{ yer: "s:12", adet: 4 }], sayimlar: [12], sec: 4 },
+    3: { tur: "cok", yerler: [{ yer: "n:a1", adet: 4 }, { yer: "n:a2", adet: 2 }], sayimlar: [12], sec: 0 },
+  };
+  const s = await ac({ depo: 1, kaynak: null, hedef: 1, not: "a-1" });
+  assert.deepEqual([secili(s), metin(s, "data-yer-pulu")], [{ 1: 7 }, ""]);
+  assert.equal(isaretli(s, "data-yer-pulu")[0].props.ad, "A1");
+  assert.equal(isaretli(s, "data-cok-yerli-urunler").length, 1);
+  assert.equal(cihaz.has("asilpos.bolum-secim:nairobi:1"), false, "kendiliğinden seçilen saklanmaz");
+  await bas(s, "data-suz");
+  assert.deepEqual((s.bul((e) => "data-sayim-suzgeci" in e.props)[0].props.secenekler as { ad: string }[]).map((x) => x.ad), ["24 December · Njeri · 3 products (Count #12)"]);
+  await suzgecSec(s, "data-sayim-suzgeci", "12");
+  assert.deepEqual(secili(s), { 2: 4 });
+  await cagir(isaretli(s, "data-yer-pulu")[0], "onKaldir");
+  assert.deepEqual([secili(s), s.bul((e) => "onAdet" in e.props).length], [{}, 3]);
+  await cagir(s.bul((e) => "onAdet" in e.props)[1], "onAdet", 1);
+  await suzgecSec(s, "data-raf-suzgeci", "n:a1");
+  await bas(s, "data-sayilani-sec", 1);
+  await suzgecSec(s, "data-raf-suzgeci", "");
+  assert.deepEqual(secili(s), { 1: 7, 2: 1 });
+});
+
+test("birden çok yere yerleştirme: bölüm başına bir taşıma, biri reddedilirse sonrakiler gitmez; seçim durur, hepsi birden geri alınır", async () => {
+  yerlesim = { 3: { tur: "cok", yerler: [{ yer: "n:a1", adet: 4 }, { yer: "n:a2", adet: 2 }], sayimlar: [12], sec: 0 } };
+  const s = await ac({ depo: 1, kaynak: null, hedef: 1, not: "A1" });
+  const yerlestir = (l: { bolumId: number; adet: number }[]) => cagir(s.bul((e) => "onYerlestir" in e.props)[0], "onYerlestir", l);
+  ag = "ret";
+  await yerlestir([{ bolumId: 1, adet: 4 }, { bolumId: 2, adet: 2 }]);
+  assert.equal(gonderilen.length, 0);
+  ag = "yazildi";
+  await yerlestir([{ bolumId: 1, adet: 4 }, { bolumId: 2, adet: 2 }]);
+  await bas(s, "data-tasimayi-yinele");
+  assert.deepEqual([giden(), new Set(gonderilen.map((g) => g.islemId)).size], [[[null, 1, [[3, 4]]], [null, 2, [[3, 2]]]], 2]);
+  assert.equal(metin(s, "data-tasima-bilgisi"), "6 moved");
+  await bas(s, "data-tasimayi-geri-al");
+  assert.deepEqual(stok[3], { 0: 6, 1: 0, 2: 0 });
+});
+
+test("birden çok yere yerleştirme: yanıt gelmeden sayfa yenilenirse yeniden denenince kalan yerler de gider, her biri bir kez", async () => {
+  yerlesim = { 3: { tur: "cok", yerler: [{ yer: "n:a1", adet: 4 }, { yer: "n:a2", adet: 2 }], sayimlar: [12], sec: 0 } };
+  let s = await ac({ depo: 1, kaynak: null, hedef: 1, not: "A1" });
+  ag = "yazildi";
+  await cagir(s.bul((e) => "onYerlestir" in e.props)[0], "onYerlestir", [{ bolumId: 1, adet: 4 }, { bolumId: 2, adet: 2 }]);
+  s.kaldir();
+  s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  await bas(s, "data-tasimayi-yinele");
+  await otur();
+  assert.deepEqual([giden(), stok[3], metin(s, "data-tasima-bilgisi")], [[[null, 1, [[3, 4]]], [null, 2, [[3, 2]]]], { 0: 0, 1: 4, 2: 2 }, "6 moved"]);
+  assert.equal([...cihaz.keys()].filter((k) => /tasima/.test(k)).length, 0, "bekleyen kayıt kalmaz");
+});
+
+test("birden çok yerli ürün: sayılanlar ve aynı adlı bölümler dolu gelir; toplamı bölümsüzü geçerse taşıma önerilmez", async () => {
+  const urun = (adet: number) => ({ id: 3, ad: "Product 3", nitelikler: [], sku: null, barkod: null, kategoriYolu: null, adet, yerlesim: { tur: "cok" as const, yerler: [{ yer: "n:shelf a1", adet: 6 }, { yer: "n:b7", adet: 4 }], sayimlar: [1], sec: 0 } });
+  const giden2: unknown[] = [];
+  const ciz = (adet: number) => sahne(CokYerliUrun, { x: urun(adet), yerAdi: (y: string) => y.slice(2), bolumler: [{ id: 1, ad: "Shelf A1", arsiv: false }, { id: 2, ad: "Shelf A2", arsiv: false }], kapali: false, dil: "en", onYerlestir: (l: unknown) => void giden2.push(l) });
+  const s = ciz(10);
+  const dugme = () => isaretli(s, "data-yerlestir")[0];
+  assert.deepEqual([dugme().props["data-yerlestir"], dugme().props.disabled, isaretli(s, "data-yer-bolumu").map((e) => e.props.value)], [10, true, ["1", ""]]);
+  await cagir(isaretli(s, "data-yer-bolumu")[1], "onChange", { target: { value: "2" } });
+  await cagir(dugme(), "onClick");
+  await cagir(isaretli(s, "data-yer-bolumu")[1], "onChange", { target: { value: "1" } });
+  await cagir(dugme(), "onClick");
+  assert.deepEqual(giden2, [[{ bolumId: 1, adet: 6 }, { bolumId: 2, adet: 4 }], [{ bolumId: 1, adet: 10 }]]);
+  await cagir(isaretli(s, "data-yer-adedi")[0], "onChange", { target: { value: "7" } });
+  assert.equal(dugme().props.disabled, true, "toplam 11, burada 10");
+  await cagir(isaretli(s, "data-yer-adedi")[0], "onChange", { target: { value: "8680000000013" } });
+  assert.equal(isaretli(s, "data-yer-adedi")[0].props.value, 7, "kutuya düşen barkod adet sayılmaz");
+  const az = ciz(4);
+  assert.equal(isaretli(az, "data-yerlestir").length + isaretli(az, "data-yer-adedi").length, 0);
+  assert.match(metin(az, "data-cok-yerli-sigmaz"), /4 on record, 10 counted/);
+});
+
+test("arama eşanlamlıları sunucuya sorar, yalnız kaynaktaki ürünü ekler; Türkçe mağazada sorulmaz", async () => {
+  const yaz = async (s: S, v: string) => {
+    await cagir(isaretli(s, "data-tasima-ara")[0], "onChange", { target: { value: v } });
+    await otur(90);
+  };
+  const gorunen = (s: S) => s.bul((e) => "onAdet" in e.props).map((e) => (e.props.x as { id: number }).id);
+  let s = await ac({ depo: 1, kaynak: null, hedef: 1 }, { esanlamli: true });
+  await yaz(s, "towel");
+  assert.deepEqual([aranan, gorunen(s)], [["towel"], [2]]);
+  await yaz(s, "Product 3");
+  assert.deepEqual(gorunen(s), [2, 3]);
+  s.kaldir();
+  s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  await yaz(s, "towel");
+  assert.deepEqual([aranan.length, gorunen(s)], [2, []]);
+});
+
+test("birden çok bölüm: numaralı adlar listeye eklenir, var olan atlanır; yanıt gelmezse yazılanlar kalır", async () => {
+  const s = sahne(TopluEkle, { sube: "nairobi", depo: 1, dil: "en", mevcut: [{ ad: "Shelf A2" }] });
+  await bas(s, "data-toplu-ac");
+  const yaz = (ad: string, v: string) => cagir(isaretli(s, "data-numara").find((e) => e.props["data-numara"] === ad), "onChange", { target: { value: v } });
+  assert.equal(isaretli(s, "data-toplu-kaydet")[0].props.disabled, true);
+  const sayiKutusu = (ad: string) => isaretli(s, "data-numara").find((e) => e.props["data-numara"] === ad);
+  await yaz("bas", "Shelf A");
+  await yaz("ilk", "1");
+  await yaz("son", "10");
+  assert.equal(sayiKutusu("son")?.props.value, "10");
+  await bas(s, "data-numarali-ekle", 10);
+  assert.equal(isaretli(s, "data-toplu-kaydet")[0].props["data-toplu-kaydet"], 9);
+  topluAg = true;
+  const form = () => s.bul((e) => e.type === "form")[0];
+  await cagir(form(), "onSubmit", { preventDefault() {} });
+  assert.equal(isaretli(s, "data-toplu-hatasi").length, 1);
+  topluAg = false;
+  await cagir(form(), "onSubmit", { preventDefault() {} });
+  assert.deepEqual([toplu.length, toplu[1].adlar.length, isaretli(s, "data-toplu-acilan")[0].props["data-toplu-acilan"], isaretli(s, "data-toplu-adlar")[0].props.value], [2, 9, 9, ""]);
+});

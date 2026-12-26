@@ -76,6 +76,7 @@ test("tablo yalnız aramada: ekran ve metin dosyaları onu okumaz", () => {
   const kullanan = (readdirSync("src", { recursive: true, encoding: "utf8" }) as string[]).filter((f) => /\.tsx?$/.test(f) && readFileSync(join("src", f), "utf8").match(/from "(@\/lib\/perakende|\.)\/magaza-arama"/)).sort();
   assert.deepEqual(kullanan, [
     "lib/perakende/stok-ozeti-suz.ts",
+    "server/perakende/depo-bolumu.ts",
     "server/perakende/katalog.ts",
     "server/perakende/stok-belgesi.ts",
     "server/perakende/stok-ozeti.ts",

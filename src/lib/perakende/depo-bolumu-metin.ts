@@ -116,6 +116,38 @@ export interface DepoBolumuMetinleri {
   /** Depo listesindeki bağlantı */
   baglanti: (n: number) => string;
   sinir: (n: number, enCok: number) => string;
+  /** Birden çok bölümü tek seferde açma */
+  toplu: {
+    ac: string;
+    kapat: string;
+    adlar: string;
+    adlarIpucu: string;
+    numarali: string;
+    bas: string;
+    ilk: string;
+    son: string;
+    /** "Raf A1 … Raf A10" */
+    onizleme: (ilk: string, son: string, n: number) => string;
+    listeyeEkle: string;
+    var: (adlar: string) => string;
+    sigmaz: (bos: number) => string;
+    kaydet: (n: number) => string;
+    kaydediliyor: string;
+    eklendi: (n: number) => string;
+    yerlestir: string;
+  };
+  /** Sayımda yazılmış raf notlarından bölüm */
+  notlar: {
+    baslik: string;
+    aciklama: string;
+    urun: (n: number) => string;
+    bolumAc: string;
+    bolumeTasi: (bolum: string) => string;
+    baskaYere: string;
+    hepsi: (n: number) => string;
+  };
+  /** Bölüm satırında: Bölümsüz'deki malı bu bölüme al */
+  buraya: string;
   /** Eklenemeyen adlar: hepsini yeniden dene, birini listeden çıkar */
   yenidenDene: string;
   listedenCikar: (ad: string) => string;
@@ -227,6 +259,39 @@ export interface DepoBolumuMetinleri {
     yanitYokAciklama: string;
     ozet: (kaynak: string, hedef: string, urun: number, adet: number) => string;
     yenidenDene: string;
+    /** Her okutmanın seçtiği adet */
+    okutma: { baslik: string; hepsi: string; bir: string };
+    zatenSecili: (urun: string) => string;
+    /** Okutulan ürün deponun başka bölümünde */
+    buraya: { baslik: string; al: (bolum: string) => string; hedefSec: string; adet: (urun: string, bolum: string) => string };
+    /** Seçim varken Nereden ya da Nereye değişti */
+    gecis: { soru: (n: number, kaynak: string, hedef: string) => string; hedefsiz: (n: number) => string; tasi: (yer: string) => string; sil: string; vazgec: string };
+    /** Cihazda yarım kalan seçim */
+    taslak: { baslik: string; ozet: (kaynak: string, hedef: string | null, n: number) => string; aciklama: string; surdur: string; sil: string; once: string; azaldi: (n: number) => string };
+    suz: {
+      ac: string;
+      kapat: string;
+      not: string;
+      sayim: string;
+      sec: string;
+      sayimAdi: (gun: string, kisi: string | null, n: number, id: number) => string;
+      notAdi: (ad: string, n: number) => string;
+      kaldir: (ad: string) => string;
+      sayilaniSec: (n: number) => string;
+      cok: string;
+      cokAciklama: string;
+      kalan: string;
+      kalanAciklama: string;
+      /** Notsuz okutmaların yeri */
+      notsuz: (id: number) => string;
+      sayilan: (n: number) => string;
+      sigmaz: (kayitli: number, sayilan: number) => string;
+      yerlestir: string;
+      hangiBolum: (yer: string) => string;
+      yerAdedi: (urun: string, yer: string) => string;
+      fazla: (n: number) => string;
+    };
+    gecmis: { baslik: string; aciklama: string; bos: string; hata: string; dahaEski: string; urunler: string; gizli: (n: number) => string; satir: (kaynak: string, hedef: string) => string; toplam: (urun: number, adet: number) => string };
   };
 }
 
@@ -255,7 +320,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     ad: "Bölüm adı",
     adYerTutucu: "Örn. Raf A1",
     bos: "Henüz bölüm yok",
-    ilkAdimlar: "Yeni gelen malı mal kabulde bölümüne okutun. Depoda duran malı yerleştirmek için depoyu bölüm bölüm sayın",
+    ilkAdimlar: "Yeni gelen malı mal kabulde bölümüne okutun. Depoda duran malı Bölümsüz'den bölümüne taşıyın: toplam stok değişmez",
     kaydet: "Kaydet",
     vazgec: "Vazgeç",
     duzenle: "Adını değiştir",
@@ -271,6 +336,34 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     geriAlindi: (ad) => `${ad} arşivden çıkarıldı`,
     baglanti: (n) => `Bölümler (${tr(n)})`,
     sinir: (n, enCok) => `${tr(n)} / ${tr(enCok)} bölüm`,
+    toplu: {
+      ac: "Birden çok bölüm ekle",
+      kapat: "Kapat",
+      adlar: "Bölüm adları",
+      adlarIpucu: "Her satıra bir ad yazın",
+      numarali: "Numaralı ad üret",
+      bas: "Adın başı",
+      ilk: "İlk sayı",
+      son: "Son sayı",
+      onizleme: (a, b, n) => (n === 1 ? a : `${a} … ${b}: ${tr(n)} ad`),
+      listeyeEkle: "Listeye ekle",
+      var: (adlar) => `Zaten var, yeniden açılmaz: ${adlar}`,
+      sigmaz: (bos) => `Bu depoda ${tr(bos)} bölümlük yer kaldı`,
+      kaydet: (n) => (n ? `${tr(n)} bölüm aç` : "Bölümleri aç"),
+      kaydediliyor: "Açılıyor…",
+      eklendi: (n) => `${tr(n)} bölüm açıldı`,
+      yerlestir: "Ürünleri yerleştir",
+    },
+    notlar: {
+      baslik: "Sayımda yazılan raflar",
+      aciklama: "Bölümsüz duran ürünlerin sayımda yazılmış rafları. Taşımadan önce liste açılır, siz onaylarsınız",
+      urun: (n) => `${tr(n)} ürün`,
+      bolumAc: "Bölüm aç ve yerleştir",
+      bolumeTasi: (b) => `Yerleştir: ${b}`,
+      baskaYere: "Başka bölüme",
+      hepsi: (n) => `Hepsini göster (${tr(n)})`,
+    },
+    buraya: "Ürün yerleştir",
     yenidenDene: "Yeniden dene",
     listedenCikar: (ad) => (ad ? `${ad} adını listeden çıkar` : "Listeden çıkar"),
     urunAdet: (urun, adet) => `${tr(urun)} ürün, ${tr(adet)} adet`,
@@ -367,6 +460,63 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yanitYokAciklama: "Yeniden deneyin: taşıma yazıldıysa ikinci kez yazılmaz",
       ozet: (a, b, u, n) => `${a} → ${b}: ${tr(u)} ürün, ${tr(n)} adet`,
       yenidenDene: "Yeniden dene",
+      okutma: { baslik: "Her okutma", hepsi: "Ürünün hepsi", bir: "1 adet" },
+      zatenSecili: (urun) => `${urun}: zaten seçili`,
+      buraya: {
+        baslik: "Başka bölümde duruyor",
+        al: (b) => `Buraya al: ${b}`,
+        hedefSec: "Almak için önce Nereye'yi seçin",
+        adet: (urun, b) => `${urun}: alınacak adet, ${b}`,
+      },
+      gecis: {
+        soru: (n, a, b) => `Seçili ${tr(n)} ürün taşınsın mı? ${a} → ${b}`,
+        hedefsiz: (n) => `Seçili ${tr(n)} ürün henüz taşınmadı`,
+        tasi: (yer) => `Taşı ve geç: ${yer}`,
+        sil: "Seçimi sil",
+        vazgec: "Vazgeç",
+      },
+      taslak: {
+        baslik: "Yarım kalan seçiminiz var",
+        ozet: (a, b, n) => `${a} → ${b ?? "Nereye seçilmedi"}: ${tr(n)} ürün`,
+        aciklama: "Henüz taşınmadı. Sürdürürseniz burada artık olmayan ürün listeden çıkar",
+        surdur: "Sürdür",
+        sil: "Seçimi sil",
+        once: "Önce yarım kalan seçimi sürdürün ya da silin",
+        azaldi: (n) => `${tr(n)} ürün artık burada değil, seçimden çıktı`,
+      },
+      suz: {
+        ac: "Süz",
+        kapat: "Süzgeci kapat",
+        not: "Raf notu",
+        sayim: "Sayım",
+        sec: "Hepsi",
+        sayimAdi: (gun, kisi, n, id) => `${[gun, kisi, `${tr(n)} ürün`].filter(Boolean).join(" · ")} (Sayım #${id})`,
+        notAdi: (ad, n) => `${ad} · ${tr(n)} ürün`,
+        kaldir: (ad) => `${ad} süzgecini kaldır`,
+        sayilaniSec: (n) => `Sayılanı seç (${tr(n)})`,
+        cok: "Birden çok yerde sayıldı",
+        cokAciklama: "Her yere ne kadar gideceğini yazın",
+        kalan: "Daha önce yerleştirilmiş",
+        kalanAciklama: "Bu ürünlerin bir kısmı daha önce bölüme konmuş. Kalanı için adedi yazın",
+        notsuz: (id) => `Rafı yazılmamış (Sayım #${id})`,
+        sayilan: (n) => `sayılan ${tr(n)}`,
+        sigmaz: (k, n) => `Kayıtlı ${tr(k)}, sayılan ${tr(n)}: iki yeri birlikte yeniden sayın`,
+        yerlestir: "Yerleştir",
+        hangiBolum: (yer) => `${yer}: hangi bölüme`,
+        yerAdedi: (urun, yer) => `${urun}, ${yer}: adet`,
+        fazla: (n) => `Burada ${tr(n)} adet var: toplamı azaltın`,
+      },
+      gecmis: {
+        baslik: "Geçmiş taşımalar",
+        aciklama: "Bu deponun bölümleri arasında yapılanlar, en yenisi üstte",
+        bos: "Henüz taşıma yapılmadı",
+        hata: "Geçmiş yüklenemedi. Yeniden deneyin",
+        dahaEski: "Daha eskiler",
+        urunler: "Ürünler",
+        gizli: (n) => `Sayım sürdüğü için ${tr(n)} ürün gösterilmiyor`,
+        satir: (a, b) => `${a} → ${b}`,
+        toplam: (u, n) => `${tr(u)} ürün, ${tr(n)} adet`,
+      },
     },
   },
   en: {
@@ -393,7 +543,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     ad: "Section name",
     adYerTutucu: "e.g. Shelf A1",
     bos: "No sections yet",
-    ilkAdimlar: "Scan new goods into their section when you receive them. To place stock already here, count this stockroom section by section",
+    ilkAdimlar: "Scan new goods into their section when you receive them. Move stock already here from No section into its section: the total stays the same",
     kaydet: "Save",
     vazgec: "Cancel",
     duzenle: "Rename",
@@ -409,6 +559,34 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     geriAlindi: (ad) => `${ad} restored`,
     baglanti: (n) => `Sections (${en(n)})`,
     sinir: (n, enCok) => `${en(n)} / ${en(enCok)} sections`,
+    toplu: {
+      ac: "Add several sections",
+      kapat: "Close",
+      adlar: "Section names",
+      adlarIpucu: "One name per line",
+      numarali: "Make numbered names",
+      bas: "Start of the name",
+      ilk: "First number",
+      son: "Last number",
+      onizleme: (a, b, n) => (n === 1 ? a : `${a} … ${b}: ${en(n)} names`),
+      listeyeEkle: "Add to the list",
+      var: (adlar) => `Already there, not added again: ${adlar}`,
+      sigmaz: (bos) => `This stockroom has room for ${en(bos)} more ${bos === 1 ? "section" : "sections"}`,
+      kaydet: (n) => (n ? `Add ${en(n)} ${n === 1 ? "section" : "sections"}` : "Add the sections"),
+      kaydediliyor: "Adding…",
+      eklendi: (n) => `${en(n)} ${n === 1 ? "section" : "sections"} added`,
+      yerlestir: "Place products",
+    },
+    notlar: {
+      baslik: "Shelves typed in counts",
+      aciklama: "Shelves typed in a count for products that have no section yet. You see the list and confirm before anything moves",
+      urun: urunler,
+      bolumAc: "Make a section and place",
+      bolumeTasi: (b) => `Place in ${b}`,
+      baskaYere: "Another section",
+      hepsi: (n) => `Show all (${en(n)})`,
+    },
+    buraya: "Place products",
     yenidenDene: "Try again",
     listedenCikar: (ad) => (ad ? `Remove ${ad} from the list` : "Remove from the list"),
     urunAdet: (urun, adet) => `${urunler(urun)}, ${adetler(adet)}`,
@@ -505,6 +683,63 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yanitYokAciklama: "Try again: if the move was saved, it isn't saved twice",
       ozet: (a, b, u, n) => `${a} → ${b}: ${urunler(u)}, ${adetler(n)}`,
       yenidenDene: "Try again",
+      okutma: { baslik: "Each scan", hepsi: "All of the product", bir: "1 piece" },
+      zatenSecili: (urun) => `${urun}: already selected`,
+      buraya: {
+        baslik: "It is in another section",
+        al: (b) => `Bring here from ${b}`,
+        hedefSec: "To take it, first choose To",
+        adet: (urun, b) => `${urun}: quantity to take from ${b}`,
+      },
+      gecis: {
+        soru: (n, a, b) => `Move the ${urunler(n)} you selected? ${a} → ${b}`,
+        hedefsiz: (n) => `${urunler(n)} selected and not moved yet`,
+        tasi: (yer) => `Move, then go to ${yer}`,
+        sil: "Clear selection",
+        vazgec: "Cancel",
+      },
+      taslak: {
+        baslik: "You have an unfinished selection",
+        ozet: (a, b, n) => `${a} → ${b ?? "To not chosen"}: ${urunler(n)}`,
+        aciklama: "It hasn't been moved yet. If you continue, products no longer here are left out",
+        surdur: "Continue",
+        sil: "Clear selection",
+        once: "First continue or clear the unfinished selection",
+        azaldi: (n) => `${urunler(n)} no longer here, left out of the selection`,
+      },
+      suz: {
+        ac: "Filter",
+        kapat: "Close the filter",
+        not: "Shelf note",
+        sayim: "Count",
+        sec: "All",
+        sayimAdi: (gun, kisi, n, id) => `${[gun, kisi, urunler(n)].filter(Boolean).join(" · ")} (Count #${id})`,
+        notAdi: (ad, n) => `${ad} · ${urunler(n)}`,
+        kaldir: (ad) => `Remove the filter ${ad}`,
+        sayilaniSec: (n) => `Select what was counted (${en(n)})`,
+        cok: "Counted in more than one place",
+        cokAciklama: "Enter how many go to each place",
+        kalan: "Placed before",
+        kalanAciklama: "Some of these products were put in a section before. Enter the quantity for what is left",
+        notsuz: (id) => `No shelf typed (Count #${id})`,
+        sayilan: (n) => `counted ${en(n)}`,
+        sigmaz: (k, n) => `${en(k)} on record, ${en(n)} counted: count both places again together`,
+        yerlestir: "Place",
+        hangiBolum: (yer) => `${yer}: which section`,
+        yerAdedi: (urun, yer) => `${urun}, ${yer}: quantity`,
+        fazla: (n) => `There are ${en(n)} here: lower the quantities`,
+      },
+      gecmis: {
+        baslik: "Past moves",
+        aciklama: "Moves between the sections of this stockroom, newest first",
+        bos: "No moves yet",
+        hata: "Couldn't load the past moves. Try again",
+        dahaEski: "Older moves",
+        urunler: "Products",
+        gizli: (n) => `${urunler(n)} ${n === 1 ? "isn't" : "aren't"} shown because a count is open`,
+        satir: (a, b) => `${a} → ${b}`,
+        toplam: (u, n) => `${urunler(u)}, ${adetler(n)}`,
+      },
     },
   },
 });

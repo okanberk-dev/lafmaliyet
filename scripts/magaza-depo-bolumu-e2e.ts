@@ -26,7 +26,7 @@
  *    adlı düğmeler 320 px'te de sığar). Düzeltme yazılıp yanıtı kaybolunca sayfa yenilenir ve yeniden denenir: bir kez yazılır,
  *    yeniden sorulmaz, başka kaynak seçilince ürün seçili gelmez. Aynı eksik yeniden oluşunca aynı bağlantı (sayfa yenilenmeden) ve
  *    tarayıcının geri düğmesi yeniden sorar. Uzun ürün adı 320 px'te sığar. Seçilemeyen deponun bağlantısı başka deponun malını açmaz. Personel
- *    (320 px) transfer listesinden açar, okutur (adet bir artar), "All", arama ve "Select all shown" ile seçer; bağlantı kesikken
+ *    (320 px) transfer listesinden açar, "1 piece" ile okutur (adet bir artar), "All", arama ve "Select all shown" ile seçer; bağlantı kesikken
  *    taşır: yalnız "Try again" kalır, sayfa yenilenince de; bağlantı gelince bir kez yazılır. Kasayı bekleyen belgenin ürünü
  *    seçilemez, sayım açıkken taşınmaz. Bir kategorinin hepsi taşınınca kalan ürünler listelenir, "Undo" geri alır. Kaynakta olmayan ürün okutulunca yeri yazar. Dolu bölümün arşiv reddinden ekran açılır;
  *    transfer formu adresteki depo ve bölümle dolu gelir. Türkçe mağazada ekran Türkçe.
@@ -1014,13 +1014,14 @@ async function main() {
     await p.s.selectOption("[data-tasima-deposu]", String(v.depo));
     await listeHazir(p.s);
     await p.s.selectOption("[data-tasima-yeri='nereye']", String(b1));
+    await p.s.click("[data-kip-sec='bir']");
     await birak(p.s);
     for (let i = 1; i <= 2; i++) {
       await p.s.keyboard.type(kodOf(2), { delay: 5 });
       await p.s.keyboard.press("Enter");
       await p.s.waitForSelector(`[data-tasima-urunu='${v.urun[2]}'][data-secili='${i}']`, { timeout: 10_000 });
     }
-    denetle((await metinOf(p.s, "[data-son-okutulan]")) === "Table Runner Linen · To move: 2", "okutulan ürünün adedi bir artar (Bölümsüz'den), son okutulan çubukta yazar");
+    denetle((await metinOf(p.s, "[data-son-okutulan]")) === "Table Runner Linen · To move: 2", "\"1 piece\" ile okutulan ürünün adedi bir artar (Bölümsüz'den), son okutulan çubukta yazar");
     await duzen(p.s, "Bölümler arası taşıma 320 px", "[data-bolumler-arasi]");
     await ekran(p.s, "tasima-320");
     // Kaynakta olmayan ürün: nerede olduğu
@@ -1077,6 +1078,7 @@ async function main() {
     await sql`UPDATE perakende_urunler SET kategori_yolu = 'Kitchen' WHERE id = ${v.urun[2]}`;
     await m.s.goto(`${BASE}${TASIMA}?depo=${v.depo}&kaynak=${a10}&hedef=${b1}`, { waitUntil: "networkidle" });
     await listeHazir(m.s);
+    await m.s.click("[data-suz]");
     await m.s.selectOption("[data-tasima-kategori]", "Kitchen");
     await m.s.click("[data-hepsini-sec]");
     await m.s.click("[data-tasi]");

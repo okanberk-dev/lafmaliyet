@@ -16,10 +16,9 @@ yazılımcı değildir: kısa ve sade Türkçe yazılır.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.172.0 (göç 0158'e kadar) |
-| Yayındaki kasa | 0.125.0 |
-| Satış aramasında ürünün son bilinen yeri | kasa #467, dal `kasa-raf-yeri`, 0.126.0 olacak; yazıldı, bağımsız inceleme bekliyor |
-| Depodaki ürünleri bölümlere hızlı ayırma | panel #645, dal `bolumlere-ayirma`, 0.173.0 olacak; yazılıyor |
+| Yayındaki panel | 0.173.0 (göç 0158'e kadar) |
+| Yayındaki kasa | 0.126.0 (göç 0044'e kadar) |
+| Kasa bağlantısı ekranlarının İngilizcesi (P3) | panel #647, dal `dil-asilpos-ayar`, 0.174.0 olacak; yazılıyor, kümeler tek tek commit'lenir |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: `gh pr list` (iki depoda), `SURUM-NOTLARI.md` ve kasanın `CHANGELOG.md`'si. Açık PR varsa
@@ -55,7 +54,7 @@ Tarif sütunundaki kısaltmalar `plan/` klasöründeki dosyalardır: KALAN = `KA
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 1 | T09 | panel | Depoyu bölüm bölüm sayma: bir bölümün sayımı ürünün öbür bölümlerini boşaltmaz | BÖLÜM §4 ve dilim 2. #645'ten sonra. Çok büyük, göçlü; önce kural gerçek kodla kanıtlanır |
+| 1 | T09 | panel | Depoyu bölüm bölüm sayma: bir bölümün sayımı ürünün öbür bölümlerini boşaltmaz | BÖLÜM §4 ve dilim 2. Çok büyük, göçlü; önce kural gerçek kodla kanıtlanır |
 | 2 | T10 | panel | Bölüm sayımı açıkken yerleştirme; tam depo sayımında ürün başına tek an düzeltmesi | BÖLÜM dilim 3 ve ayrı düzeltme (örnek 16). T09'dan sonra |
 | 3 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
 | 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5 |
@@ -79,7 +78,7 @@ Tarif sütunundaki kısaltmalar `plan/` klasöründeki dosyalardır: KALAN = `KA
 | 22 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
 | 23 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04, T05, T07, T11, T15, T23. T06 (kasa #467) ve T08 (panel #645) yukarıdaki tabloda.
+Bitenler: T01, T02, T04–T08, T11, T15, T23.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski.
@@ -93,6 +92,9 @@ yüklemenin veritabanı kilidi beklemediği kanıtlanır, çünkü aynı kod ger
 - Etiket: bütün satırlar açıkken küçük yazılar okunuyor mu, barkod ilk okutmada geçiyor mu.
 - İngilizce Windows kasası: Başlat menüsündeki adlar, "Setup notes", bilgisayar açılınca başlangıç penceresi ve müşteri ekranı,
   "Till preparation"ın dört sorusu.
+- Depoyu bölümlere ayırma (6 numaralı sayım kapandıktan sonra): on rafı tek seferde açma, "ürünün hepsi" ve "1 adet" ile okutma, raf
+  notuna göre süzme, taşımayı geri alma, geçmiş taşımalar.
+- Kasada ürün aramasında "Son bilinen yeri": uygulanan bir sayımdan sonra "Ürünleri yenile"; kasiyer bunu "hâlâ orada" diye mi anlıyor.
 - Raf: Ürün bul'da "Düzelt"; uygulanmış sayımda toptan raf düzeltme; transfer sayfasında "Raf notlarını da taşı"; el
   terminalinde raf düğmesine dokunup hemen okutma.
 - Fiyatsız ürünü gerçek okuyucuyla okutup fiyatını yazarak satma ve fişi; telefona gelen bildirimin İngilizcesi.
@@ -188,6 +190,11 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
 **Yapılıyor: kasa bağlantısı ekranları okuyanın dilinde (dal `dil-asilpos-ayar`, göç yok).**
+
+**Birleşti (26 Aralık): depodaki ürünler bölümlere hızlı ayrılır (dal `bolumlere-ayirma`, #645, 0.173.0, göç yok).** Birden çok bölüm tek seferde
+açılır; Bölümsüz'deki mal okutmayla, sayımdaki raf notuyla ya da sayımla süzülüp taşınır; geçmiş taşımalar ve eşanlamlı arama taşıma
+ekranında ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Hızlı ayırma). Kalan: raf notu yanlış yazılmış okutma "Birden çok yerde
+sayıldı"da görünür, not sayımın sayfasından düzeltilir; geçmiş taşımalar listesinden geri alma yok (yalnız son taşımanınki).
 
 **Birleşti (26 Aralık): Şubeler ve şube ayarları okuyanın dilinde (dal `dil-sube-ayar`, #643, 0.172.0, göç yok).** Şubeler, düzenleme penceresi, bir
 şubenin ayar kartları, özellik ve ayar adları ile bu ekranların eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır ve işlem geçmişi aynı
