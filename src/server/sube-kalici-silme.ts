@@ -226,6 +226,10 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
   caprazEngel("magaza_stok_bolum_hareketleri", "bolum_id", "magaza_depo_bolumleri", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin bölümüne bağlı`),
   caprazEngel("magaza_stok_bolum_hareketleri", "urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin kataloğuna bağlı`),
   caprazEngel("magaza_stok_bolum_hareketleri", "belge_id", "magaza_stok_belgeleri", (n) => `Başka şubenin ${n} bölüm hareketi bu şubenin stok belgesine bağlı`),
+  // Ürünün yazılan yeri: ürün, depo ve belge aynı şubenindir (veri katmanı denetler)
+  caprazEngel("magaza_stok_raf_kayitlari", "urun_id", "perakende_urunler", (n) => `Başka şubenin ${n} yer kaydı bu şubenin kataloğuna bağlı`),
+  caprazEngel("magaza_stok_raf_kayitlari", "depo_id", "magaza_depolari", (n) => `Başka şubenin ${n} yer kaydı bu şubenin deposuna bağlı`),
+  caprazEngel("magaza_stok_raf_kayitlari", "belge_id", "magaza_stok_belgeleri", (n) => `Başka şubenin ${n} yer kaydı bu şubenin stok belgesine bağlı`),
   caprazEngel(
     "perakende_ice_aktarma_urunleri",
     "urun_id",
@@ -252,6 +256,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
   subeSil("perakende_urun_gecmisi", "katalog ürününün geçmişi (üründen önce)"),
   subeSil("perakende_ice_aktarmalar", "katalog içe aktarmaları"),
   subeSil("magaza_stok_bolum_hareketleri", "depo bölümlerinin hareketleri (belgeden ve bölümden önce)"),
+  subeSil("magaza_stok_raf_kayitlari", "ürünlerin yazılan yerleri (belgeden, depodan ve üründen önce)"),
   subeSil("magaza_stok_belgeleri", "mağaza stok belgeleri"),
   subeSil("magaza_depo_bolumleri", "depoların bölümleri (stok belgelerinden sonra, depodan önce)"),
   subeSil("magaza_depolari", "mağazanın iç depoları (stok belgelerinden sonra)"),

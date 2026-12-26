@@ -6,7 +6,9 @@
 //   kalır), arşivdeki bölümün yerine eski not dönmez; iç depolar ya da stok kapalıyken deponun yeri ya da hiçbir yer okunmaz;
 // - kör sayım: personelin yanıtında deneme stoğu varken de adet yok, yer var;
 // - menü işareti olay başına bir kez ve bildirimin işleminden sonra; `rev` ve `updatedAt` oynamaz; işaret yazılamasa da belge
-//   uygulanmıştır ve kilitli işaret satırı bildirimi bekletmez; kafenin yanıtı ve sorguları değişmez.
+//   uygulanmıştır ve kilitli işaret satırı bildirimi bekletmez; kafenin yanıtı ve sorguları değişmez;
+// - yerin yazılması (src/server/perakende/raf-kaydi.ts): elle düzeltme. Her yazımdan önce ve sonra okutmalar, belgeler, satırları,
+//   özetler ve bölüm defteri bayt bayt aynı (`yaz`); süren sayımın okutması beklemez; yetki ve şube kapıları.
 // Saf kural tests/raf-yeri.test.ts'te.
 //
 // RAF_YERI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -36,6 +38,7 @@ const SERVER_URL = process.env.RAF_YERI_TEST_DATABASE_URL;
 const DB_NAME = `lm_raf_yeri_${process.pid}`;
 const KASA = "KASA-ornek-R1";
 const SUBE = "nairobi";
+const KOMSU = "mombasa";
 const MENU = "https://ladmin.ornek.invalid/api/panel/pos/menu";
 // Uydurma anahtarlar; gerçek değil
 const ANAHTAR: Record<string, string> = {
@@ -59,12 +62,15 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
   let kasa: typeof import("../src/server/perakende/stok-kasa");
   let devir: typeof import("../src/server/perakende/stok-devir");
   let ozellik: typeof import("../src/server/branch-features");
+  let rk: typeof import("../src/server/perakende/raf-kaydi");
   let menuRoute: typeof import("../src/app/api/panel/pos/menu/route");
   let menu: typeof import("../src/server/asilpos/menu");
-  const kisi = {} as Record<"ana" | "personel", Kisi>;
+  const kisi = {} as Record<"ana" | "mudur" | "personel" | "sinirli" | "komsuMudur" | "kafe" | "subesiz", Kisi>;
   const urun = {} as Record<Urun, number>;
   const BARKOD: Record<Urun, string> = { bej: "8680000000013", gri: "8680000000020", havlu: "8680000000037" };
   let arka = 0;
+  /** Başka bir mağazanın ürünü ve deposu */
+  const komsu = { urun: 0, depo: 0 };
   /** Yanıttan sonraya bırakılan işler (`after`) */
   const afters: (() => unknown)[] = [];
   const gunluk: string[] = [];
@@ -93,12 +99,18 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     await migrate(db, { migrationsFolder: "drizzle" });
     await db.insert(s.branches).values(DEFAULT_BRANCHES.map((x) => ({ ...x, active: true }))).onConflictDoNothing();
     await db.insert(s.branches).values({ id: SUBE, name: "Nairobi", sortOrder: 4, kind: "fiziksel", posSource: "asilpos", active: true, country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en", features: STOKLU });
-    const yeniKisi = async (name: string, email: string, role: "admin" | "staff", branchId: string | null): Promise<Kisi> => {
+    await db.insert(s.branches).values({ id: KOMSU, name: "Mombasa", sortOrder: 5, kind: "fiziksel", posSource: "asilpos", active: true, country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en", features: STOKLU });
+    const yeniKisi = async (name: string, email: string, role: "admin" | "manager" | "staff", branchId: string | null): Promise<Kisi> => {
       const [{ id }] = await db.insert(s.users).values({ name, email, role, branchId, passwordHash: "x" }).returning({ id: s.users.id });
       return { id, name, role, branchId };
     };
     kisi.ana = await yeniKisi("Asıl", "asil@ornek.com", "admin", null);
+    kisi.mudur = await yeniKisi("Amina", "amina@ornek.com", "manager", SUBE);
     kisi.personel = await yeniKisi("Otieno", "otieno@ornek.com", "staff", SUBE);
+    kisi.sinirli = { ...(await yeniKisi("Sınırlı", "sinirli@ornek.com", "admin", null)), subeKapsami: [KOMSU], anaIsletme: false };
+    kisi.komsuMudur = await yeniKisi("Wanjiru", "wanjiru@ornek.com", "manager", KOMSU);
+    kisi.kafe = await yeniKisi("Barista", "barista@ornek.com", "staff", "tuzla");
+    kisi.subesiz = await yeniKisi("Şubesiz", "subesiz@ornek.com", "staff", null);
     const k = await import("../src/server/perakende/katalog");
     b = await import("../src/server/perakende/stok-belgesi");
     y = await import("../src/server/perakende/depo-bolumu");
@@ -107,6 +119,7 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     kasa = await import("../src/server/perakende/stok-kasa");
     devir = await import("../src/server/perakende/stok-devir");
     ozellik = await import("../src/server/branch-features");
+    rk = await import("../src/server/perakende/raf-kaydi");
     menuRoute = await import("../src/app/api/panel/pos/menu/route");
     menu = await import("../src/server/asilpos/menu");
     await db.execute(sql`insert into integration_state (key, value) values (${`pos_kasa_stok:${SUBE}`}, ${JSON.stringify({ seviye: 3, at: new Date().toISOString() })}::jsonb)`);
@@ -116,6 +129,8 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     urun.gri = await yeni("Duvet Cover", BARKOD.gri, "Grey");
     urun.havlu = await yeni("Bath Towel", BARKOD.havlu);
     arka = (await d.depoKaydet(kisi.ana, SUBE, { ad: "Back room" }, db)).id;
+    komsu.urun = (await k.urunOlustur(kisi.ana, KOMSU, { ad: "Lamp", barkod: "8680000000044", fiyat: 1_000_00 }, db)).urun.id;
+    komsu.depo = (await d.depoKaydet(kisi.ana, KOMSU, { ad: "Annex" }, db)).id;
     const { putBranchSetting } = await import("../src/server/branch-settings");
     for (const [id, secret] of Object.entries(ANAHTAR)) await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, id, { secret }, "test"));
     (await import("../src/server/asilpos/branch")).forgetPosKeys();
@@ -203,6 +218,25 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     kasa.kasaOzetiYaz(SUBE, { kasa: KASA, anahtar: randomUUID(), egitim, an: new Date(), neden: "gun_sonu", gun: "2026-12-24", bakiyeler, disarida: 0, ...(depoBakiyeleri ? { depoBakiyeleri } : {}) } as Parameters<typeof kasa.kasaOzetiYaz>[1], db);
   const devral = (ids: readonly number[], ek: Partial<GecisGovdesi> = {}) =>
     devir.gecisiIsle(SUBE, { v: 4, sube: SUBE, kasa: KASA, anahtar: `gecis-${randomUUID()}`, an: new Date(), neden: "deneme_bitti", belgeler: ids.map((id) => [id, new Date(), []]), duzeltmeler: [], ...ek } as unknown as GecisGovdesi, db);
+
+  /** Sayım verisi ve stok: bu tabloların hiçbir baytı yer yazılınca değişmez */
+  const sayimVerisi = async () => {
+    const out: Record<string, string[]> = {};
+    for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari", "magaza_stok_cihazlari", "magaza_stok_ozetleri", "magaza_stok_bolum_hareketleri", "perakende_urunler"])
+      out[t] = ((await db.execute(sql.raw(`select row_to_json(x)::text j from ${t} x order by 1`))) as unknown as { j: string }[]).map((r) => r.j);
+    return out;
+  };
+  /** Yeri yazan iş: sayım verisi önce ve sonra aynı, menü işareti beklenen kadar oynar */
+  const yaz = async <T,>(is: () => Promise<T>, isaret = 1): Promise<T> => {
+    const [once, n] = [await sayimVerisi(), await sayac()];
+    const r = await is();
+    assert.deepEqual(await sayimVerisi(), once, "sayım verisi değişti");
+    assert.equal((await sayac()) - n, isaret, "menü işareti");
+    return r;
+  };
+  const kayitlar = () => db.select().from(s.magazaStokRafKayitlari).orderBy(s.magazaStokRafKayitlari.id);
+  const gecmis = async (action: string) => (await db.select().from(s.activityLog).where(eq(s.activityLog.action, action)).orderBy(s.activityLog.id)).map((x) => x.detail);
+  const duzelt = (u: Urun, raflar: string[], depoId: number | null = null, k: Kisi = kisi.personel) => rk.urunYeriYaz(k, SUBE, { urunId: urun[u], depoId, raflar }, db);
 
   test("yalnız uygulanmış sayımın canlı okutması; öbür durumlar ve geri alınan okutma görünmez", async () => {
     assert.equal("raflar" in (await kart("bej")), false, "yer yokken yanıtta alan yok");
@@ -441,6 +475,140 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     assert.equal(await sayac(), n + 1);
   });
 
+  test("elle düzeltme: eski sayımı geçer, yeni sayıma yenilir; iki uzun raftan biri değişir; boş liste yeri gizler; aynı liste yazılmaz", async () => {
+    // 40 harflik üç raf; üçüncüsü fazladan boşlukla yazılır
+    const [a, b1, kc] = ["A", "B", "C"].map((h) => `${h} ${"x".repeat(37)}1`);
+    await say([{ u: "bej", raf: a }, { u: "bej", raf: b1 }, { u: "gri", raf: "R7" }]);
+    await say([{ u: "bej", raf: "R1" }], { depo: arka });
+    const ilk = (await kart("bej")).raflar!;
+    assert.deepEqual(await yaz(() => duzelt("bej", [a, ` ${kc.replace(" ", "   ")} `])), { degisti: true });
+    assert.deepEqual(await yerler("bej"), [`${a}, ${kc}`, "Back room: R1"], "öbür yer değişmez");
+    assert.ok((await kart("bej")).raflar![0].an > ilk[0].an, "son bilgi düzeltmenin günü");
+    assert.deepEqual([(await kart("bej")).raflar![1], await yerler("gri")], [ilk[1], ["R7"]]);
+    assert.equal((await kalem("bej")).raf, `${a}, ${kc} · Back room: R1`);
+
+    // Aynı liste (sırası başka) yazılmaz; yalnız yazımı değişen raf yazılır; aynı rafın iki yazımı teke iner
+    const n = (await kayitlar()).length;
+    assert.deepEqual(await yaz(() => duzelt("bej", [kc, a]), 0), { degisti: false });
+    assert.equal((await kayitlar()).length, n);
+    await yaz(() => duzelt("gri", ["r7", "R 7", "  "]));
+    assert.deepEqual(await yerler("gri"), ["r7"]);
+
+    // Boş liste: yer yazılmaz, eski not dönmez; yeniden boş kaydetmek bir şey yazmaz
+    await yaz(() => duzelt("gri", []));
+    assert.deepEqual([await yerler("gri"), "raflar" in (await kart("gri")), "raf" in (await kalem("gri"))], [[], false, false]);
+    assert.deepEqual(await yaz(() => duzelt("gri", ["", "  "]), 0), { degisti: false });
+    // Yeri hiç bilinmeyen ürüne yer yazılır, depoda da
+    await yaz(() => duzelt("havlu", ["R9"], arka));
+    assert.deepEqual([await yerler("havlu"), (await kart("havlu", kisi.personel)).raflar?.[0].raflar], [["Back room: R9"], ["R9"]]);
+
+    // Sonra uygulanan daha yeni not yine geçer; notsuz sayım düzeltmeyi bırakır
+    await say([{ u: "gri", raf: "R8" }, { u: "bej" }]);
+    assert.deepEqual([await yerler("gri"), await yerler("bej")], [["R8"], [`${a}, ${kc}`, "Back room: R1"]]);
+
+    const g = await gecmis("Ürünün yeri değişti");
+    assert.equal(g.length, 4, g.join("\n"));
+    assert.deepEqual([g[1], g[2], g[3]], ["Duvet Cover Grey · Mağaza: R7 → r7", "Duvet Cover Grey · Mağaza: r7 → bilinmiyor", "Bath Towel · Back room: bilinmiyor → R9"]);
+    const k = (await kayitlar()).at(-1)!;
+    assert.deepEqual([k.kaynak, k.belgeId, k.kisiId, k.kisiAdi, k.branchId], ["elle", null, kisi.personel.id, "Otieno", SUBE]);
+  });
+
+  test("elle düzeltme süren sayımda: sayıma dokunmaz, okutma beklemez; sayanın sonra uygulanan daha yeni notu geçer, daha eski notu geçmez", async () => {
+    await say([{ u: "bej", raf: "R1" }]);
+    const suren = await say([{ u: "bej", raf: "R2" }], { asama: "sayiliyor" });
+    await yaz(() => duzelt("bej", ["R5"]));
+    assert.deepEqual(await yerler("bej"), ["R5"]);
+    // Yazan işlem açıkken (bütün kilitleri elinde) gelen okutma
+    let birak = () => {};
+    let tutuldu = () => {};
+    const tutulana = new Promise<void>((r) => (tutuldu = r));
+    const tutan = db.transaction(async (tx) => {
+      await rk.raflariYaz(tx, kisi.mudur, SUBE, [{ urunId: urun.bej, depoId: null, raflar: ["R6"], an: new Date() }, { urunId: urun.gri, depoId: arka, raflar: ["R6"], an: new Date() }], "elle");
+      tutuldu();
+      await new Promise<void>((r) => (birak = r));
+    });
+    await tutulana;
+    let saat: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const sonuc = await Promise.race([okut(suren, [{ u: "gri", raf: "R2" }]).then(() => "yazıldı"), new Promise((r) => (saat = setTimeout(() => r("bekledi"), 5000)))]);
+      assert.equal(sonuc, "yazıldı", "okutma yeri yazanı beklemez");
+    } finally {
+      clearTimeout(saat);
+      birak();
+      await tutan;
+    }
+    // Sayım uygulanınca: bej düzeltmeden önce okutulmuştu, gri sonra
+    const { surum } = await b.sayimiBitir(kisi.ana, suren, db);
+    await b.kasaSonucuYaz(SUBE, { belge: suren, surum, kasa: KASA, egitim: false, satirlar: [[urun.bej, 0, 7, 0], [urun.gri, 0, 7, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
+    await b.sayimiOnayla(kisi.ana, suren, await bakilmisOnay(b, kisi.ana, suren, "degistirme", db), db);
+    await bildir(suren);
+    assert.deepEqual([await yerler("bej"), await yerler("gri")], [["R6"], ["R2", "Back room: R6"]]);
+  });
+
+  test("iki kişi aynı anda düzeltir: sırayla işler, son yazan kalır, geçmişte ikisi de; aynı istek iki kez tek satır yazar", async () => {
+    await say([{ u: "bej", raf: "R1" }]);
+    const once = (await gecmis("Ürünün yeri değişti")).length;
+    await Promise.all([duzelt("bej", ["R2"], null, kisi.personel), duzelt("bej", ["R3"], null, kisi.mudur)]);
+    const g = (await gecmis("Ürünün yeri değişti")).slice(once);
+    const son = (await yerler("bej"))[0];
+    assert.deepEqual([g.length, g[0].includes(": R1 → "), g[1].endsWith(` → ${son}`), g[1].includes(`: ${son === "R2" ? "R3" : "R2"} → `)], [2, true, true, true], g.join("\n"));
+    const r = await Promise.all([duzelt("gri", ["R4"]), duzelt("gri", ["R4"])]);
+    assert.deepEqual(r.map((x) => x.degisti).sort(), [false, true]);
+    assert.equal((await kayitlar()).filter((x) => x.urunId === urun.gri).length, 1);
+  });
+
+  test("elle düzeltme kapıları: başka mağazanın ürünü ve deposu, arşivdeki depo, kapalı iç depolar ve stok, kafe, şubesiz ve sınırlı hesap; bozuk girdi", async () => {
+    await say([{ u: "bej", raf: "R1" }]);
+    const gir = (g: unknown, k: Kisi = kisi.personel, sube = SUBE) => rk.urunYeriYaz(k, sube, g, db);
+    const g = { urunId: urun.bej, depoId: null, raflar: ["R2"] };
+    const red = async (is: Promise<unknown>, m: RegExp, ne: string) => assert.rejects(is, (e: Error) => m.test(e.message) && !/[0-9]{2,} adet/.test(e.message), ne);
+    await yaz(async () => {
+      await red(gir({ ...g, urunId: komsu.urun }), /Ürün bu şubenin kataloğunda yok/, "başka mağazanın ürünü");
+      await red(gir({ ...g, depoId: komsu.depo }), /Depo bulunamadı/, "başka mağazanın deposu");
+      await red(gir(g, kisi.komsuMudur), /Bu katalog|hesabınız/, "başka mağazanın müdürü");
+      await red(gir({ ...g, urunId: komsu.urun }, kisi.personel, KOMSU), /Bu katalog|hesabınız/, "başka mağaza");
+      await red(gir(g, kisi.sinirli), /./, "şubelerle sınırlı yönetici");
+      await red(gir(g, kisi.subesiz), /Hesabınızda şube yok/, "şubesiz personel");
+      await red(gir(g, kisi.kafe), /./, "kafenin personeli");
+      for (const sube of ["tuzla", "marina"]) await red(gir(g, kisi.ana, sube), /perakende/, sube);
+      await red(gir(g, kisi.ana, "tumu"), /./, "Tümü");
+      await red(gir({ ...g, raflar: Array.from({ length: 11 }, (_, i) => `R${i}`) }), /en çok 10 raf/, "on bir raf");
+      await red(gir({ ...g, raflar: ["x".repeat(41)] }), /en çok 40 karakter/, "uzun raf");
+      await red(gir({ ...g, raflar: ["R\u00071"] }), /yazdırılamayan/, "denetim karakteri");
+      for (const x of [null, {}, { ...g, urunId: 0 }, { ...g, urunId: "1" }, { ...g, raflar: "R1" }, { ...g, raflar: [1] }, { ...g, depoId: "x" }, { ...g, miktar: 3 }, { ...g, depoId: 2 ** 40 }]) await red(gir(x), /./, JSON.stringify(x));
+      await db.update(s.magazaDepolari).set({ arsivlendiAt: new Date() }).where(eq(s.magazaDepolari.id, arka));
+      await red(gir({ ...g, depoId: arka }), /arşiv/, "arşivdeki depo");
+      await db.update(s.magazaDepolari).set({ arsivlendiAt: null }).where(eq(s.magazaDepolari.id, arka));
+      await db.update(s.branches).set({ features: STOKLU.filter((x) => x !== "icdepo") }).where(eq(s.branches.id, SUBE));
+      await red(gir({ ...g, depoId: arka }), /[Ii]ç depolar/, "iç depolar kapalı");
+      await db.update(s.branches).set({ features: ["barkod", "varyant"] }).where(eq(s.branches.id, SUBE));
+      await red(gir(g), /stok kapalı/, "stok kapalı");
+      await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, SUBE));
+    }, 0);
+    assert.equal((await kayitlar()).length, 0, "reddedilen istek satır bırakmaz");
+    // İç depolar kapalıyken Mağaza'nın yeri yazılır; deponun yeri yanıttan çıkar ama kayıt durur
+    await duzelt("bej", ["R4"], arka);
+    await db.update(s.branches).set({ features: STOKLU.filter((x) => x !== "icdepo") }).where(eq(s.branches.id, SUBE));
+    await yaz(() => gir(g));
+    assert.deepEqual(await yerler("bej"), ["R2"]);
+    assert.deepEqual(await rk.yerDepolari(db, SUBE), []);
+    await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, SUBE));
+    assert.deepEqual(await yerler("bej"), ["R2", "Back room: R4"]);
+    const secilen = await rk.yerDepolari(db, SUBE);
+    assert.ok(secilen.some((x) => x.id === arka && x.ad === "Back room") && !secilen.some((x) => x.id === komsu.depo), JSON.stringify(secilen));
+  });
+
+  test("kör sayım: süren sayımda yer düzeltmek ne adedi ne sayımın rafını söyler; düzeltmenin yanıtı yalnız değişip değişmediğidir", async () => {
+    await say([{ u: "bej", raf: "Raf 3" }]);
+    await ozet([[urun.bej, 41]], [[arka, urun.bej, 12]]);
+    await say([{ u: "bej", raf: "GIZLI", adet: 97 }], { asama: "sayiliyor" });
+    assert.deepEqual(await yaz(() => duzelt("bej", ["Raf 4"])), { degisti: true });
+    const metin = JSON.stringify(await kart("bej", kisi.personel)).replace(/"[^"]*T[0-9:.]+Z"/g, '""');
+    assert.doesNotMatch(metin, /"miktar"|"dagilim"|GIZLI|\b(41|12|29|97)\b/);
+    assert.match(metin, /"Raf 4"/);
+    assert.doesNotMatch((await gecmis("Ürünün yeri değişti")).at(-1)!, /\b(41|12|29|97)\b|GIZLI/);
+  });
+
   test("kafe: menünün yanıtı ve sorguları mağazanın sayımından etkilenmez", async () => {
     const oku = async (sube: string) => {
       gunluk.length = 0;
@@ -451,6 +619,7 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     for (const sube of ["tuzla", "marina"]) await sor(sube);
     const once = [await oku("tuzla"), await oku("marina")];
     await say([{ u: "bej", raf: "Raf 3" }]);
+    await duzelt("bej", ["Raf 4"]);
     const simdi = [await oku("tuzla"), await oku("marina")];
     assert.deepEqual(simdi, once);
     assert.equal(once[0].status, 200);

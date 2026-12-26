@@ -511,7 +511,8 @@ async function depoMiktarlari(db: Exec, subeId: string, depoId: number, kilit = 
 /** Sayan kişiden adedi gizlenen ürünleri belirleyen açık sayımlar; yetkilide sorgu yok */
 const gizleyenSayimlar = (db: Exec, kisi: StokKisisi, subeId: string): Promise<AcikSayimKapsami[]> => (beklenenGorur(kisi.role) ? Promise.resolve([]) : korSayimKapsamlari(subeId, db));
 
-const urunEtiketi = (u: { ad: string; nitelikler: unknown }) => [u.ad, niteliklerOzeti(Array.isArray(u.nitelikler) ? (u.nitelikler as UrunNiteligi[]) : [])].filter(Boolean).join(" ");
+/** Geçmişte ve ret cümlesinde ürünün adı, nitelikleriyle */
+export const urunEtiketi = (u: { ad: string; nitelikler: unknown }) => [u.ad, niteliklerOzeti(Array.isArray(u.nitelikler) ? (u.nitelikler as UrunNiteligi[]) : [])].filter(Boolean).join(" ");
 
 /**
  * Kaynakta ne var (`stok.say`): bölümün ya da Bölümsüz'ün (`null`) taşınabilecek ürünleri ve adetleri. Kör sayımın bu kişiden

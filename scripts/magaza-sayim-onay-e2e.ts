@@ -138,6 +138,7 @@ async function hazirla(sql: postgres.Sql): Promise<{ yonetici: Kisi; mudur: Kisi
   await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
+  await sql`DELETE FROM magaza_stok_raf_kayitlari WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM perakende_urunler WHERE branch_id = ${SUBE}`;

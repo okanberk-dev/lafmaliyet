@@ -1,9 +1,11 @@
 /**
  * Ürünün son bilinen yeri, saf kural (docs/PERAKENDE-KATALOG.md §9 › Son bilinen yer): uygulanmış sayımların raf notundan ve
- * bölümünden ürünün hangi rafta olduğu. Okuma src/server/perakende/raf-yeri.ts'te; Ürün bul'un kartı ve kasaya giden menü
- * kalemi aynı kuralı kullanır.
+ * bölümünden, bir de sonradan yazılan kayıtlardan (düzeltme, transferde taşınan not, bölümler arası taşıma) ürünün hangi rafta
+ * olduğu. Okuma src/server/perakende/raf-yeri.ts'te, yazma raf-kaydi.ts'te; Ürün bul'un kartı ve kasaya giden menü kalemi aynı
+ * kuralı kullanır.
  *
- * - Yer: sayımın deposu (null: Mağaza). Her yerde en son sayımın söylediği geçer; bir yerin sayımı öbürünü değiştirmez.
+ * - Yer: sayımın deposu (null: Mağaza). Her yerde en son söz geçer (sayım ya da kayıt; aynı anda söylendiyse kayıt); bir yerin
+ *   sözü öbürünü değiştirmez. Boş kayıt "yeri bilinmiyor" demektir: yer yazılmaz, daha eski not geri gelmez.
  * - Bir sayımda birden çok raf varsa hepsi yazılır, ada göre: miktara göre sıra stoğu ele verirdi.
  * - Miktar bu dosyaya hiç girmez; yanıtta ve kasanın metninde yalnız adlar ve sayımın günü vardır.
  *
@@ -18,6 +20,12 @@ import type { StokGorunumu } from "./urun-ekrani";
 export const RAF_KARTTA_EN_COK = 3;
 /** Kasaya giden metnin sınırı (menü kaleminin `raf` alanı) */
 export const KASA_RAF_EN_COK = 120;
+/** Kayıtta bir yerin en çok bu kadar rafı durur */
+export const RAF_EN_COK = 10;
+
+/** Yeri yazan dört iş: Ürün bul'da düzeltme, transferden sonra taşınan not, sayımın toplu düzeltilen notu, bölümler arası taşıma */
+export const RAF_KAYNAKLARI = ["elle", "transfer", "toplu", "bolum"] as const;
+export type RafKaynagi = (typeof RAF_KAYNAKLARI)[number];
 
 /** Bir sayımda bir ürünün okutulduğu raf ya da bölüm */
 export interface RafKaydi {
@@ -32,6 +40,38 @@ export interface RafKaydi {
   /** Bölüm arşivde: yazılmaz, ama sayımın sözü yine en sondur */
   arsiv: boolean;
   /** Bu rafta son okutma (ms) */
+  an: number;
+}
+
+/** Sonradan yazılan söz (yazan src/server/perakende/raf-kaydi.ts): ürünün bir yerdeki raflarının tamamı */
+export interface RafSozu {
+  id: number;
+  urunId: number;
+  depoId: number | null;
+  depoAdi: string | null;
+  kaynak: RafKaynagi;
+  /** Notların geldiği transfer ya da sayım */
+  belgeId: number | null;
+  /** Boş: yeri bilinmiyor */
+  raflar: readonly string[];
+  /** Sözün tarihi (ms) */
+  an: number;
+}
+
+/** Bir raf ve en son söylendiği an (ms) */
+export interface SonRaf {
+  ad: string;
+  an: number;
+}
+
+/** Bir yerde geçerli olan söz; `raflar` boşsa yer yazılmaz */
+export interface RafDurumu {
+  depoId: number | null;
+  depoAdi: string | null;
+  kaynak: "sayim" | RafKaynagi;
+  /** Sayımın, taşınan notun ya da düzeltilen notun belgesi */
+  belgeId: number | null;
+  raflar: SonRaf[];
   an: number;
 }
 
@@ -59,48 +99,94 @@ export function rafAnahtari(raf: string | null | undefined): string | null {
 
 const oncekiMi = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Aynı rafın yazımlarından en son yazılanı; ada göre (R2, R10'dan önce). Sonuç girdinin sırasına bağlı değildir */
-function raflariTopla(l: readonly RafKaydi[], dil: string | null | undefined): string[] {
-  const m = new Map<string, { ad: string; an: number }>();
+/** Rafın yazılan hali: kenardaki ve art arda boşluklar atılır */
+export const rafYaz = (raf: string): string => raf.replace(/\s+/g, " ").trim();
+
+/** Aynı rafın yazımlarından en son yazılanı (eşitse ada göre öndeki); boşlar atılır */
+function tekle(l: readonly SonRaf[]): SonRaf[] {
+  const m = new Map<string, SonRaf>();
   for (const x of l) {
-    const anahtar = x.arsiv ? null : rafAnahtari(x.raf);
+    const anahtar = rafAnahtari(x.ad);
     if (anahtar === null) continue;
-    const ad = x.raf!.replace(/\s+/g, " ").trim();
+    const ad = rafYaz(x.ad);
     const eski = m.get(anahtar);
     if (!eski || x.an > eski.an || (x.an === eski.an && ad < eski.ad)) m.set(anahtar, { ad, an: x.an });
   }
-  const adlar = [...m.values()].map((x) => x.ad).sort(oncekiMi);
-  return bolumleriSirala(adlar.map((ad, id) => ({ id, ad })), dil).map((x) => x.ad);
+  return [...m.values()];
+}
+
+/** Yazımları birleşmiş raflar ada göre (R2, R10'dan önce). Sonuç girdinin sırasına bağlı değildir */
+function raflariTopla(l: readonly SonRaf[], dil: string | null | undefined): SonRaf[] {
+  const raflar = tekle(l).sort((a, b) => oncekiMi(a.ad, b.ad));
+  return bolumleriSirala(raflar.map((x, id) => ({ id, ad: x.ad, x })), dil).map((y) => y.x);
+}
+
+/** En yeni `RAF_EN_COK` raf (aynı anda söylenenler ada göre) ve düşenlerin sayısı */
+export function raflariSinirla(l: readonly SonRaf[]): { raflar: string[]; dusen: number } {
+  const raflar = tekle(l).sort((a, b) => b.an - a.an || oncekiMi(a.ad, b.ad));
+  return { raflar: raflar.slice(0, RAF_EN_COK).map((x) => x.ad), dusen: Math.max(0, raflar.length - RAF_EN_COK) };
 }
 
 /**
- * Ürün başına son bilinen yerler: her yerde son notlu okutması en yeni olan sayım (eşitse kimliği büyük olan). Önce Mağaza, sonra
- * depolar ada göre. Yazılacak rafı kalmayan yer ve ürün sonuçta yoktur; arşivdeki bölümün yerine daha eski not dönmez
+ * Ürün başına ve yerde geçerli olan söz: sayımlar ve kayıtlar arasında tarihi en yeni olan (sayımınki son notlu okutması). Aynı anda
+ * kayıt sayımı geçer, sonra kimliği büyük olan. Rafı kalmayan söz de sonuçtadır (boş liste). Önce Mağaza, sonra depolar ada göre
  */
-export function rafYeriSec(kayitlar: readonly RafKaydi[], dil: string | null | undefined): Map<number, RafYeri[]> {
-  type Sayim = { belgeId: number; an: number; kayitlar: RafKaydi[] };
-  const urunler = new Map<number, Map<number | null, Map<number, Sayim>>>();
+export function rafDurumlari(kayitlar: readonly RafKaydi[], sozler: readonly RafSozu[], dil: string | null | undefined): Map<number, RafDurumu[]> {
+  type Aday = Omit<RafDurumu, "raflar"> & { id: number; raflar: SonRaf[] };
+  const sayimlar = new Map<string, Aday & { urunId: number }>();
   for (const x of kayitlar) {
-    const yerler = urunler.get(x.urunId) ?? new Map<number | null, Map<number, Sayim>>();
-    const sayimlar = yerler.get(x.depoId) ?? new Map<number, Sayim>();
-    const s = sayimlar.get(x.belgeId) ?? { belgeId: x.belgeId, an: x.an, kayitlar: [] };
+    const k = `${x.urunId}:${x.depoId ?? ""}:${x.belgeId}`;
+    const s = sayimlar.get(k) ?? { urunId: x.urunId, depoId: x.depoId, depoAdi: x.depoAdi, kaynak: "sayim" as const, belgeId: x.belgeId, id: x.belgeId, raflar: [], an: x.an };
     s.an = Math.max(s.an, x.an);
-    s.kayitlar.push(x);
-    urunler.set(x.urunId, yerler.set(x.depoId, sayimlar.set(x.belgeId, s)));
+    if (!x.arsiv && x.raf !== null) s.raflar.push({ ad: x.raf, an: x.an });
+    sayimlar.set(k, s);
   }
-  const out = new Map<number, RafYeri[]>();
+  const kayitMi = (x: Aday) => Number(x.kaynak !== "sayim");
+  const yeni = (a: Aday, b: Aday) => (b.an - a.an || kayitMi(b) - kayitMi(a) || b.id - a.id) > 0;
+  const urunler = new Map<number, Map<number | null, Aday>>();
+  const ekle = (urunId: number, y: Aday) => {
+    const yerler = urunler.get(urunId) ?? new Map<number | null, Aday>();
+    const eski = yerler.get(y.depoId);
+    if (!eski || yeni(eski, y)) yerler.set(y.depoId, y);
+    urunler.set(urunId, yerler);
+  };
+  for (const { urunId, ...s } of sayimlar.values()) ekle(urunId, s);
+  for (const { urunId, raflar, ...s } of sozler) ekle(urunId, { ...s, raflar: raflar.map((ad) => ({ ad, an: s.an })) });
+  const out = new Map<number, RafDurumu[]>();
   for (const [urunId, yerler] of urunler) {
-    const l: RafYeri[] = [];
-    for (const [depoId, sayimlar] of yerler) {
-      const son = [...sayimlar.values()].reduce((a, b) => (b.an > a.an || (b.an === a.an && b.belgeId > a.belgeId) ? b : a));
-      const raflar = raflariTopla(son.kayitlar, dil);
-      if (raflar.length) l.push({ depoId, depoAdi: depoId === null ? null : son.kayitlar[0].depoAdi, raflar, an: new Date(son.an).toISOString() });
-    }
+    const l = [...yerler.values()].map(({ depoId, depoAdi, kaynak, belgeId, raflar, an }): RafDurumu => ({ depoId, depoAdi: depoId === null ? null : depoAdi, kaynak, belgeId, raflar: raflariTopla(raflar, dil), an }));
     const magaza = l.filter((y) => y.depoId === null);
     const depolar = bolumleriSirala(l.filter((y) => y.depoId !== null).map((y) => ({ id: y.depoId!, ad: y.depoAdi ?? "", y })), dil).map((x) => x.y);
-    if (l.length) out.set(urunId, [...magaza, ...depolar]);
+    out.set(urunId, [...magaza, ...depolar]);
   }
   return out;
+}
+
+/** Ürün başına son bilinen yerler (`rafDurumlari`): yazılacak rafı kalmayan yer ve ürün sonuçta yoktur; yerine daha eski not dönmez */
+export function rafYeriSec(kayitlar: readonly RafKaydi[], dil: string | null | undefined, sozler: readonly RafSozu[] = []): Map<number, RafYeri[]> {
+  const out = new Map<number, RafYeri[]>();
+  for (const [urunId, yerler] of rafDurumlari(kayitlar, sozler, dil)) {
+    const l = yerler.filter((y) => y.raflar.length).map((y): RafYeri => ({ depoId: y.depoId, depoAdi: y.depoAdi, raflar: y.raflar.map((x) => x.ad), an: new Date(y.an).toISOString() }));
+    if (l.length) out.set(urunId, l);
+  }
+  return out;
+}
+
+/** İki listede aynı raflar aynı yazımla mı (sıraya bakılmaz) */
+export function raflarAyni(a: readonly string[], b: readonly string[]): boolean {
+  const x = new Set(a);
+  return a.length === b.length && b.every((ad) => x.has(ad));
+}
+
+/**
+ * Transferden sonra taşınan notla hedefin yeni sözü: hedefin bilinen raflarına taşınanlar eklenir (ikinci transfer ikinci rafı ekler,
+ * ilkinin yerine geçmez), tarihi ikisinin yenisi. Hedefte transferden sonra bir söz söylendiyse (`sonra`) o kalır; değişen yoksa null
+ */
+export function tasinanSoz(not: Pick<RafDurumu, "raflar" | "an">, hedef: Pick<RafDurumu, "raflar" | "an"> | undefined, sonra: boolean): { raflar: string[]; dusen: number; an: number } | null {
+  if (sonra) return null;
+  const { raflar, dusen } = raflariSinirla([...(hedef?.raflar ?? []), ...not.raflar]);
+  const an = Math.max(not.an, hedef?.an ?? not.an);
+  return hedef && hedef.an === an && raflarAyni(hedef.raflar.map((x) => x.ad), raflar) ? null : { raflar, dusen, an };
 }
 
 /**

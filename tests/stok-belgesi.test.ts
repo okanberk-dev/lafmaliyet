@@ -538,6 +538,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Ürünün son bilinen yeri: uygulanmış sayımların okutmalarındaki raf notu ve bölüm (yalnız okur; belgeye yazmaz, miktar
     // okumaz). Ürün bul'un kartı ve kasanın menü kalemi, stoğu açık mağaza dışında okutmalara inmez (tests/raf-yeri-db.test.ts)
     "src/server/perakende/raf-yeri.ts",
+    // Yerin yazılması: yalnız kendi tablosuna ekler; belgenin yalnız şubesine ve uygulandığına, transferin ürünlerine bakar
+    "src/server/perakende/raf-kaydi.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
@@ -576,7 +578,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
 });
 
 test("yedek: üç tablo ve iç depolar tam yedeğe girer (kural yok); dışa aktarım ve muhasebe paketi tablo adı saymaz", () => {
-  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari", "magaza_stok_cihazlari", "magaza_depolari", "magaza_depo_bolumleri", "magaza_stok_bolum_hareketleri"]) assert.equal(TABLE_RULES[t], undefined, t);
+  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari", "magaza_stok_cihazlari", "magaza_depolari", "magaza_depo_bolumleri", "magaza_stok_bolum_hareketleri", "magaza_stok_raf_kayitlari"]) assert.equal(TABLE_RULES[t], undefined, t);
   for (const f of ["src/app/api/export/route.ts", "src/server/muhasebe/paket.ts"]) assert.doesNotMatch(read(f), /magaza_stok|magazaStok|magaza_depo|magazaDepo/, f);
 });
 

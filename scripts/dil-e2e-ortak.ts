@@ -133,6 +133,7 @@ export async function magazaHazirla(sql: postgres.Sql, parola: string): Promise<
     await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (${belgeler})`;
     await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (${belgeler})`;
     await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
+    await sql`DELETE FROM magaza_stok_raf_kayitlari WHERE branch_id = ${sube}`;
     await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${sube}`;
     await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${sube}`;
     await sql`DELETE FROM magaza_depolari WHERE branch_id = ${sube}`;
