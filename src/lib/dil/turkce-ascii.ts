@@ -194,7 +194,7 @@ puan puandan pzt raf rafa raflar rafta raftaki raftaysa rakam rakama rakamdan ra
 rakamlarla rapor rapora raporda rapordaki rapordan raporla raporlar raporlarda raporlu raporsuz raporu
 raporudur raporun raporuna raporunda raporundaki raporundakinden raporundan raporunkinden raporunu raporunun
 raporuyla reddeder reddedildi reddedilen reddedilir reddedilsin reddedin reddedip reddediyor reddet reddetti
-reddi rehberi reklam rengi renginizi renk renkler renkleri renkli resmi restoran ret retleri reyon rezerv
+reddi rehberi reklam rengi renginizi renk renkler renkleri renkli resmi restoran ret retleri reyon rez rezerv
 rezervasyon rezervasyona rezervasyonda rezervasyondan rezervasyonlar rezervasyonlu rezervasyonsuz rezervasyonu
 rezervasyonun rezervasyonunu rezervasyonunun rezerve riskli rol rolde roldeki rolden rolle roller rollere rozet
 rozetiyle rulo sa saat saate saati saatin saatinde saatinden saatine saatini saatiyle saatle saatler saatlerde

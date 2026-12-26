@@ -34,7 +34,7 @@ function cells(r: MonthRow, older: MonthRow | undefined, coverage: Coverage, dil
     occupancy: has && s.ratio !== null ? percentText(s.ratio, dil) : dash,
     delta,
     hours: has ? num(hours, hours > 0 && hours < 10 ? 1 : 0) : dash,
-    sessions: has ? `${sessions} (${s.sessions.site} rez.)` : dash,
+    sessions: has ? m.oturumRez(sessions, s.sessions.site) : dash,
     sessionsLong: has ? m.rezervasyonRezervasyonsuz(s.sessions.site, s.sessions.panel) : dash,
     perHour: has && s.revenue.perHour !== null ? tl(s.revenue.perHour / 100) : dash,
     extension: has && s.extension.rate !== null ? percentText(s.extension.rate, dil) : dash,

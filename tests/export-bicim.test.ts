@@ -214,7 +214,7 @@ test("sütun genişliği içeriğe yeter: hiçbir para, yüzde ya da tarih hücr
   for (const ws of wb.worksheets) for (const col of ws.columns) assert.ok((col.width ?? 10) <= 120, `${ws.name} ${col.letter}`);
 });
 
-test("cellWidth: binlik ayraç, ondalık, ₺, yüzde ve eksi işaretini sayar", () => {
+test("cellWidth: binlik ayraç, ondalık, para birimi, yüzde ve eksi işaretini sayar", () => {
   const ws = new ExcelJS.Workbook().addWorksheet("x");
   const c = (v: ExcelJS.CellValue, fmt: string) => {
     const cell = ws.getCell("A1");
@@ -224,6 +224,9 @@ test("cellWidth: binlik ayraç, ondalık, ₺, yüzde ve eksi işaretini sayar",
   };
   assert.equal(c(1234567.5, '#,##0.00 "₺";[Red]-#,##0.00 "₺"'), "1.234.567,50 ₺".length);
   assert.equal(c(-1234, '#,##0 "₺";[Red]-#,##0 "₺"'), "-1.234 ₺".length);
+  assert.equal(c(1234567, '#,##0 "₺";[Red]-#,##0 "₺";"-"'), "1.234.567 ₺".length, "sıfırın tiresi sayılmaz");
+  assert.equal(c(2.5, '0.00"×"'), "2,50".length, "bitişik işaret para birimi değil");
+  assert.equal(c(-1234567, '#,##0 "KES";[Red]-#,##0 "KES"'), "-1,234,567 KES".length);
   assert.equal(c(0.305, "0.0%"), "30,5%".length);
   assert.equal(c(new Date(Date.UTC(2026, 8, 1)), "dd.mm.yyyy"), 10);
   assert.equal(c("kısa", ""), 4);

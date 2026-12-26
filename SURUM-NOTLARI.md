@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.177.1 (27 Aralık 2026)
+
+- Kenya mağazasının rapor dosyalarında 100.000 KES ve üstü tutarlar artık "###" değil, rakam olarak görünür; bütün rapor dosyaları yazdırılınca kâğıdın enine sığar.
+- Karaoke listesindeki uzun rozet küçük telefonda ekrandan taşmaz, alt satıra inen yazı noktayla başlamaz; İngilizce doluluk tablosunda rezervasyon sayısı da İngilizce yazar.
+
 ## 0.177.0 (26 Aralık 2026)
 
 - Raporlar'ın dört ekranında (Şube karşılaştırma, İşçilik / ciro, Kaçak raporu, Kayıp önleme) Dışa aktar düğmesi var: ekrandaki rapor aynı ay ve şubeyle .xlsx dosyası olarak iner. Muhasebe paketinin Faturalar sekmesine tevkifat sütunu geldi; Kaçak raporu da Tümü seçiliyken toplama girmeyen şubeyi yazar.

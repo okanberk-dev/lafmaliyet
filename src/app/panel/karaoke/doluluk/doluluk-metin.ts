@@ -79,6 +79,7 @@ export const dolulukMetin = katalog("karaoke doluluğu", {
     kapanis: "Kapanış",
     herGunAyniSaatler: "Her gün aynı saatler",
     // doluluk/month-compare.tsx
+    oturumRez: (oturum: string | number, site: string | number) => `${oturum} (${site} rez.)`,
     rezervasyonRezervasyonsuz: (site: string | number, panel: string | number) => `${site} rezervasyon · ${panel} rezervasyonsuz`,
     gun: (avgDays: string | number) => `${avgDays} gün`,
     tamamlanmisGunYok: "tamamlanmış gün yok",
@@ -162,6 +163,7 @@ export const dolulukMetin = katalog("karaoke doluluğu", {
     acilis: "Opens",
     kapanis: "Closes",
     herGunAyniSaatler: "The same hours every day",
+    oturumRez: (oturum, site) => `${oturum} (${site} booked)`,
     rezervasyonRezervasyonsuz: (site, panel) => `${cogul(site, "booking", "bookings")} · ${panel} without`,
     gun: (avgDays) => `${cogul(avgDays, "day", "days")}`,
     tamamlanmisGunYok: "no complete day",

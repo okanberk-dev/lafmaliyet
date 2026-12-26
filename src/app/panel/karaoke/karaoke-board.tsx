@@ -468,8 +468,9 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
 function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: KaraokeSessionDTO; now: number; siteAdminBase: string | null; showDay?: boolean; env: RowEnv }) {
   const dil = useDil();
   const soz = useMetin(karaokeMetin);
-  // İngilizce rozet uzun (hesap adıyla birlikte): dar ekranda satırı taşırmaz, etiketin içinde alta iner. Türkçesi tek satır
-  const sarar = dil === "en" ? "whitespace-normal" : undefined;
+  // Uzun rozet ("Onaylı · kasada ödenecek", hesap adıyla silme isteği): dar ekranda satırı taşırmaz, etiketin içinde alta iner;
+  // durum noktası ezilmez
+  const sarar = "whitespace-normal [&>span]:shrink-0";
   const { pending: rowPending, run } = useSessionActions();
   const [deletePending, startAction] = useActionTransition();
   const pending = rowPending || deletePending;
@@ -562,6 +563,15 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   const canUndoNoShow = p === "noshow" && noShowUndoRefusal(s, adminLevel(env.role), now) === null;
   // Ters çakışma: sitedeki rezervasyon şu an süren rezervasyonsuz sayaçla kesişiyor (oda o saate kadar dolu; ad yok)
   const busyUntil = roomBusyUntil(s, env.running, now);
+  // Rozetlerin yanındaki söz
+  const ekler = [
+    p === "upcoming" && isLive(s) && start - now < 6 * 3_600_000 ? soz.sonra2(durationLabel(Math.round((start - now) / 60_000), dil)) : null,
+    // Tutar yalnız yöneticiye (sunucu personele göndermez; savunma: depoda başka oturumun verisi kalsa da çizilmez)
+    admin && s.totalMinor ? `${ortakBicim(dil).num(s.totalMinor / 100, 2)}\u00a0₺` : null,
+    p === "done" ? s.endedBy : null,
+    // Gelmedi: kim ve ne zaman
+    ...(p === "noshow" && s.noShowAt ? [trClock(Date.parse(s.noShowAt)).time, s.noShowBy] : []),
+  ].filter(Boolean);
   return (
     <li className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 px-5 py-3", (p === "cancelled" || p === "held") && "opacity-60")}>
       <div className="w-[7.5rem] shrink-0 pt-0.5 text-sm font-semibold text-ink tabular">
@@ -595,17 +605,8 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
               <Mail size={12} aria-hidden="true" /> {reminderBadge(s.reminder, now, dil)}
             </Badge>
           ) : null}
-          {p === "upcoming" && isLive(s) && start - now < 6 * 3_600_000 ? <span className="text-xs text-ink-mute tabular">{soz.sonra2(durationLabel(Math.round((start - now) / 60_000), dil))}</span> : null}
-          {/* Tutar yalnız yöneticiye (sunucu personele göndermez; savunma: depoda başka oturumun verisi kalsa da çizilmez) */}
-          {admin && s.totalMinor ? <span className="text-xs text-ink-mute tabular">· {ortakBicim(dil).num(s.totalMinor / 100, 2)} ₺</span> : null}
-          {s.endedBy && p === "done" ? <span className="text-xs text-ink-mute">· {s.endedBy}</span> : null}
-          {/* Gelmedi: kim ve ne zaman */}
-          {p === "noshow" && s.noShowAt ? (
-            <span className="text-xs text-ink-mute tabular">
-              · {trClock(Date.parse(s.noShowAt)).time}
-              {s.noShowBy ? ` · ${s.noShowBy}` : null}
-            </span>
-          ) : null}
+          {/* Satır bölününce ayraç önceki satırın sonunda kalır, yeni satır "·" ile başlamaz */}
+          {ekler.length ? <span className="text-xs text-ink-mute tabular">{ekler.join("\u00a0· ")}</span> : null}
           {asks.map((a) =>
             admin ? (
               <Link key={a.requestId} href={`/panel/onaylar#istek-${a.requestId}`} className="rounded-full pointer-coarse:py-2" title={soz.onaylarDaKararVerin}>
