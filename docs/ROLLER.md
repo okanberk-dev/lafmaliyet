@@ -130,7 +130,8 @@ değişmesin.
 **Görür ve yapar:** personelin her ekranı; kasa raporlarının rakamları ve geçmişi, onaysız düzeltme ve silme, kilitli
 ya da eski güne yazma, kafe kapalı günü işaretleme; kasadan çıkanı (yöneticinin kategorisindeki satır hariç) ve zayi /
 ikramı doğrudan; Onaylar (şubesinin istekleri); vardiya planını yazma; Teslim defteri; Bugün'de şubesinin günü (ciro,
-kasa farkı, geçen hafta); İşçilik / ciro (haftalık ve aylık oran, yalnız şubesi, yalnız aylık ücretlerle).
+kasa farkı, geçen hafta); İşçilik / ciro (haftalık ve aylık oran, yalnız şubesi, yalnız aylık ücretlerle); kendi şubesinin
+etkin çalışanına kişisel hatırlatıcı kurma ([HATIRLATICILAR.md](HATIRLATICILAR.md) › Başkasına kurma).
 
 **Görmez / yapamaz:** maaşlar ve kişisel ücretler (Maaşlar, avanslar, bordro, personel belgeleri, İşçilik'in günlük
 görünümü, işçilik tutarı ve part-time'ın günlük ücreti, kasadan çıkanın maaş / kira kategorileri: seçmek, adını ve o

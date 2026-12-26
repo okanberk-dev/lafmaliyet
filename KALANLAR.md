@@ -17,8 +17,8 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.174.0 (#647, göç 0158'e kadar) |
-| Yayındaki kasa | 0.126.0 (#467, göç 0044'e kadar) |
+| Yayındaki panel | 0.175.0 (müdür ekibine hatırlatıcı kurar; göç 0158'e kadar) |
+| Yayındaki kasa | 0.127.0 (#468, etiket için kendi kâğıt ölçüsü; göç 0044'e kadar). #468 hâlâ açıksa önce o bitirilir |
 | Açık PR, yarım iş | yok; 26 Aralık akşamı iki deponun bütün dalları denetlendi, tek yarım dal T26'da yazılı |
 | Sıradaki iş | aşağıdaki tablonun 1. satırı (T09) |
 <!-- /durum -->
@@ -71,27 +71,25 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 | 1 | T09 | panel | Depoyu bölüm bölüm sayma: bir bölümün sayımı ürünün öbür bölümlerini boşaltmaz | BÖLÜM §4 ve dilim 2. Çok büyük, göçlü; önce kural gerçek kodla kanıtlanır |
 | 2 | T10 | panel | Bölüm sayımı açıkken yerleştirme; tam depo sayımında ürün başına tek an düzeltmesi | BÖLÜM dilim 3 ve ayrı düzeltme (örnek 16). T09'dan sonra |
 | 3 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
-| 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5. Önce aşağıdaki "kasada ara sıra düşen test"e bakılır |
-| 5 | T13 | kasa | Fiyatı değişen ürünlerin etiket listesi | ETİKET K5. Göçlü (yalnız yeni tablo). T12'den sonra |
-| 6 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
-| 7 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
-| 8 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
-| 9 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
-| 10 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
-| 11 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 12 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
-| 13 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
-| 14 | T27 | panel | Müdür kendi ekibine hatırlatıcı kurar | KALAN |
-| 15 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
-| 16 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
-| 17 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 18 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 19 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 20 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 21 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 22 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 4 | T13 | kasa | Fiyatı değişen ürünlerin etiket listesi | ETİKET K5. Göçlü (yalnız yeni tablo). T12 bitti (#468) |
+| 5 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
+| 6 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
+| 7 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
+| 8 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
+| 9 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
+| 10 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
+| 11 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
+| 12 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
+| 13 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
+| 14 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
+| 15 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 16 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 17 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 18 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 19 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 20 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04–T08, T11, T15, T23 ve İngilizcenin P1–P3 dilimleri.
+Bitenler: T01, T02, T04–T08, T11, T12, T15, T23, T27 ve İngilizcenin P1–P3 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası
@@ -101,10 +99,8 @@ Ara sıra takılan test (T36): `tests/yedek-geri-yukleme.test.ts` › "belgesiz 
 aşımına düştü (komşu adımlar 2 saniye; PR yalnız belgeydi). Nedeni bulunmadı: yavaşlık değil, bekleme. Yine düşerse önce geri
 yüklemenin veritabanı kilidi beklemediği kanıtlanır, çünkü aynı kod gerçek geri yüklemede de çalışır.
 
-Kasada ara sıra düşen test: `tests/etiket-bekleme.test.ts` › "kâğıt yokken başka USB kapısına takılan yazıcı" › "iş iki soru
-arasındaki taşınmayı görmediyse kâğıt takılınca sürer". 26 Aralık'ta ana dalda (0.126.0) düştü, aynı kod ikinci koşuda geçti; daha
-önce bir PR'da da düşmüştü. İş 30 etiketin 10'unda "yarıda" kalıyor. Nedeni bulunmadı: gerçek bir yarış olabilir, yalnız süresi
-uzatılmaz. Etiket işlerinden (T12) önce bakılır.
+Kasada ara sıra düşen `tests/etiket-bekleme.test.ts` #468'de çözüldü: hata serviste değildi, test yazıcının sırasını şansa
+bırakıyordu.
 
 ### Mağazada denenecekler (sahip)
 

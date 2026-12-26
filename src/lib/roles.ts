@@ -150,6 +150,16 @@ export function managerWithoutBranch(u: { role: string; branchId: string | null;
   return u.role === "manager" && (!u.branchId || u.branchActive !== true);
 }
 
+/**
+ * Kişinin müdürü olduğu şube; müdür değilse (yönetici, personel) ya da şubesi yoksa null. Onaylar'ın kuralıyla aynı ölçü
+ * (src/server/staff-requests/branch.ts › reviewBranchRefusal): gerçek rol müdür ve hesabının şubesi. Kişi oturumdan gelir;
+ * şubesi pasif müdürün oturumu zaten açılmaz (`managerWithoutBranch`)
+ */
+export function managedBranch(me: { role: Role; realRole?: Role; branchId?: string | null }): string | null {
+  // yönetici-kapsamı: muaf müdürün kuralı
+  return realRoleOf(me) === "manager" && me.branchId ? me.branchId : null;
+}
+
 /** Hesabında şube zorunlu olan roller (Kullanıcılar & roller, davet ve veritabanı kısıtı users_manager_branch_ck) */
 export const BRANCH_REQUIRED_ROLES: readonly Role[] = ["manager"];
 

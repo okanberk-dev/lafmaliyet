@@ -4,7 +4,8 @@
 //   "Yaptım" sıradaki döneme serinin saatiyle geçer; erteleme ve geri al çapaya dokunmaz;
 // - ses: varsayılan "tek";
 // - atama: başkasına yalnız yönetici, yalnız etkin kişiye kurar; kendine kurulanda "kim kurdu" yazılmaz; sahip sonradan
-//   değişmez, başkasının kaydı düzenlenemez.
+//   değişmez, başkasının kaydı düzenlenemez;
+// - müdür: yalnız kendi şubesinin etkin, yönetici olmayan kişilerine kurar; ret metni kişinin var olup olmadığını söylemez.
 //
 // HATIRLATICILARIM_TEST_DATABASE_URL verilmezse atlanır. Bir Postgres sunucusunun adresi (veritabanı oluşturabilen
 // kullanıcı): test kendi geçici veritabanını açar, migration'ları uygular, sonunda siler.
@@ -14,12 +15,14 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { isValidElement, type ReactElement } from "react";
 
+import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { cozHata } from "../src/lib/dil/hata";
 import { todayTR } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
@@ -51,7 +54,7 @@ describe("kişisel hatırlatıcı eylemleri: veritabanında", { skip: !SERVER_UR
   let admin: postgres.Sql;
   let db: import("../src/server/db").DB;
   let eylem: typeof import("../src/server/actions/user-reminders");
-  type Who = { id: number; name: string; email: string; role: "admin" | "staff" };
+  type Who = { id: number; name: string; email: string; role: "admin" | "manager" | "staff"; branchId?: string | null };
   const users: Record<"ali" | "ayse" | "eski", Who> = {
     ali: { id: 0, name: "Ali", email: "ali@laffogato.net", role: "admin" },
     ayse: { id: 0, name: "Ayşe", email: "ayse@laffogato.net", role: "staff" },
@@ -73,7 +76,7 @@ describe("kişisel hatırlatıcı eylemleri: veritabanında", { skip: !SERVER_UR
     };
     stub("server-only", {});
     stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
-    const session = async () => ({ id: me.id, name: me.name, email: me.email, role: me.role });
+    const session = async () => ({ id: me.id, name: me.name, email: me.email, role: me.role, branchId: me.branchId ?? null });
     stub(require.resolve("../src/server/auth/dal"), { getCurrentUser: session, requireUser: session, ...dalCapabilities(session) });
     const dbModule = await import("../src/server/db");
     db = dbModule.getDb();
@@ -182,7 +185,7 @@ describe("kişisel hatırlatıcı eylemleri: veritabanında", { skip: !SERVER_UR
     assert.equal((await son()).sound, "surekli");
   });
 
-  test("sayfa: Kime'nin kişi listesi yalnız yöneticide yüklenir (kendisi ve etkin olmayan hariç); personelde boş", async () => {
+  test("sayfa: Kime'nin kişi listesi yöneticide yüklenir (kendisi ve etkin olmayan hariç); personelde boş", async () => {
     const { default: Sayfa } = await import("../src/app/panel/hatirlaticilarim/page");
     const { withBranchScope } = await import("../src/server/branch-scope");
     const kisiler = async () => {
@@ -225,5 +228,139 @@ describe("kişisel hatırlatıcı eylemleri: veritabanında", { skip: !SERVER_UR
     ok(await kaydet({ id: atanan, title: "Süt siparişi (2 koli)", forUserId: users.ali.id }));
     r = await satir(atanan);
     assert.deepEqual({ title: r.title, userId: r.userId, createdBy: r.createdBy, createdByName: r.createdByName }, { title: "Süt siparişi (2 koli)", userId: users.ayse.id, createdBy: users.ali.id, createdByName: "Ali" });
+  });
+
+  describe("müdür kendi ekibine kurar", () => {
+    const RET = { ok: false, error: "Hatırlatıcıyı yalnız kendinize ya da kendi şubenizin etkin çalışanlarına kurabilirsiniz" };
+    type Hesap = Omit<typeof s.users.$inferInsert, "email" | "passwordHash">;
+    const EKIP = {
+      mudur: { name: "Müdür Tuzla", role: "manager", branchId: "tuzla" },
+      mudur2: { name: "Müdür İki Tuzla", role: "manager", branchId: "tuzla" },
+      mudurMarina: { name: "Müdür Marina", role: "manager", branchId: "marina" },
+      barista: { name: "Barista Tuzla", role: "staff", branchId: "tuzla" },
+      ayrilan: { name: "Ayrılan Tuzla", role: "staff", branchId: "tuzla", active: false },
+      baristaMarina: { name: "Barista Marina", role: "staff", branchId: "marina" },
+      subesiz: { name: "Şubesiz", role: "staff" },
+      sinirli: { name: "Sınırlı Yönetici Tuzla", role: "admin", branchScoped: true },
+      eskiRol: { name: "Eski Rol Tuzla", role: "accountant", branchId: "tuzla" },
+    } satisfies Record<string, Hesap>;
+    type Ad = keyof typeof EKIP;
+    const ids = {} as Record<Ad, number>;
+    const ol = (k: Ad): Who => ({ id: ids[k], name: EKIP[k].name, email: `${k}@ornek.test`, role: EKIP[k].role as Who["role"], branchId: (EKIP[k] as Hesap).branchId ?? null });
+    const sayi = async () => (await db.select({ id: s.userReminders.id }).from(s.userReminders)).length;
+
+    before(async () => {
+      for (const b of DEFAULT_BRANCHES) await db.insert(s.branches).values({ ...b, active: true }).onConflictDoNothing();
+      for (const k of Object.keys(EKIP) as Ad[]) {
+        const [u] = await db
+          .insert(s.users)
+          .values({ ...EKIP[k], email: `${k}@ornek.test`, passwordHash: "x" })
+          .returning({ id: s.users.id });
+        ids[k] = u.id;
+      }
+      await db.insert(s.userBranchScopes).values({ userId: ids.sinirli, branchId: "tuzla" });
+    });
+    after(async () => {
+      await db.delete(s.userReminders);
+      await db.delete(s.users).where(inArray(s.users.id, Object.values(ids)));
+    });
+
+    test("kendi şubesinin etkin kişisine kurar: kayıt o kişinin, kimin kurduğu yazılı; kendine kurunca yazılmaz", async () => {
+      const { loadMyReminders } = await import("../src/server/data/user-reminders");
+      me = ol("mudur");
+      for (const k of ["barista", "mudur2"] as const) {
+        ok(await kaydet({ title: "Vitrini sil", forUserId: ids[k] }));
+        const r = await son();
+        assert.deepEqual({ userId: r.userId, createdBy: r.createdBy, createdByName: r.createdByName }, { userId: ids[k], createdBy: ids.mudur, createdByName: "Müdür Tuzla" });
+        const { open } = await loadMyReminders(ids[k]);
+        assert.deepEqual(open.map((x) => [x.title, x.createdByName]), [["Vitrini sil", "Müdür Tuzla"]], "kişi kimin kurduğunu görür");
+      }
+      assert.deepEqual((await loadMyReminders(ids.mudur)).open, [], "kuran sonradan göremez");
+      for (const forUserId of [null, ids.mudur]) {
+        ok(await kaydet({ title: "Kendime", forUserId }));
+        const r = await son();
+        assert.deepEqual({ userId: r.userId, createdBy: r.createdBy, createdByName: r.createdByName }, { userId: ids.mudur, createdBy: null, createdByName: null });
+      }
+    });
+
+    test("öteki şubenin kişisi, etkin olmayan, olmayan kimlik, şubesiz personel, yönetici: hepsi aynı metinle reddedilir, kayıt açılmaz", async () => {
+      me = ol("mudur");
+      const hedefler: Record<string, number> = {
+        "öteki şubenin personeli": ids.baristaMarina,
+        "öteki şubenin müdürü": ids.mudurMarina,
+        "etkin olmayan": ids.ayrilan,
+        "olmayan kimlik": 2_000_000_000,
+        "şubesiz personel": ids.subesiz,
+        "yönetici": users.ali.id,
+        "şubesiyle sınırlı yönetici": ids.sinirli,
+        "kaldırılan rol": ids.eskiRol,
+      };
+      for (const [ad, forUserId] of Object.entries(hedefler)) assert.deepEqual(await kaydet({ forUserId }), RET, ad);
+      assert.equal(await sayi(), 0, "hiç kayıt açılmadı");
+      const en = cozHata(RET.error, "en");
+      assert.notEqual(en, RET.error, "İngilizcesi kayıtlı");
+      assert.doesNotMatch(en, /[çğıöşüÇĞİÖŞÜ]/);
+    });
+
+    test("personel aynı şubenin kişisine kuramaz; müdürün yetkisi istemcinin yolladığına değil oturuma bakar", async () => {
+      me = ol("barista");
+      assert.deepEqual(await kaydet({ forUserId: ids.mudur }), { ok: false, error: "Hatırlatıcıyı yalnız kendinize kurabilirsiniz" });
+      assert.deepEqual(await kaydet({ forUserId: ids.baristaMarina }), { ok: false, error: "Hatırlatıcıyı yalnız kendinize kurabilirsiniz" });
+      me = { ...ol("mudur"), branchId: null };
+      assert.deepEqual(await kaydet({ forUserId: ids.subesiz }), { ok: false, error: "Hatırlatıcıyı yalnız kendinize kurabilirsiniz" }, "şubesi olmayan müdür kimseye kuramaz");
+      assert.equal(await sayi(), 0, "hiç kayıt açılmadı");
+    });
+
+    test("kurduğunu sonradan okuyamaz, değiştiremez, silemez; düzenleme hatırlatıcıyı başkasına taşımaz", async () => {
+      me = ol("mudur");
+      ok(await kaydet({ title: "Dolabı temizle", forUserId: ids.barista }));
+      const { id } = await son();
+      const yok = { ok: false, error: "Hatırlatıcı bulunamadı" };
+      assert.deepEqual(await kaydet({ id, title: "Değişti" }), yok);
+      assert.deepEqual(await kaydet({ id, title: "Değişti", forUserId: ids.barista }), yok);
+      assert.deepEqual(await eylem.completeUserReminder(id), yok);
+      assert.deepEqual(await eylem.postponeUserReminder(id, "day"), yok);
+      assert.deepEqual(await eylem.restoreUserReminder(id, { dueDate: todayTR(), dueTime: null, active: false, doneAt: null }), yok);
+      assert.deepEqual(await eylem.deleteUserReminder(id), yok);
+      const r = await satir(id);
+      assert.deepEqual({ title: r.title, userId: r.userId, active: r.active, dueTime: r.dueTime }, { title: "Dolabı temizle", userId: ids.barista, active: true, dueTime: "09:00" });
+
+      // Kendi kaydını düzenlerken yollanan "Kime" (öteki şube, yönetici, kendi ekibi) yok sayılır
+      ok(await kaydet({ title: "Benim notum" }));
+      const benim = (await son()).id;
+      for (const forUserId of [ids.baristaMarina, users.ali.id, ids.barista]) {
+        ok(await kaydet({ id: benim, title: "Benim notum 2", forUserId }));
+        const b = await satir(benim);
+        assert.deepEqual({ userId: b.userId, createdBy: b.createdBy, title: b.title }, { userId: ids.mudur, createdBy: null, title: "Benim notum 2" });
+      }
+    });
+
+    test("kişinin 200 açık hatırlatıcı sınırı müdürde de hedefe göre sayılır", async () => {
+      await db.insert(s.userReminders).values(Array.from({ length: 200 }, (_, i) => ({ userId: ids.barista, title: `Not ${i}`, dueDate: todayTR(), anchorDate: todayTR(), repeat: "none" as const })));
+      me = ol("mudur");
+      const r = await kaydet({ forUserId: ids.barista });
+      assert.equal(r.ok, false);
+      assert.match(r.ok ? "" : r.error, /^Bu kişinin 200 açık hatırlatıcısı var/);
+      assert.equal(await sayi(), 200);
+    });
+
+    test("sayfa: Kime'de müdüre yalnız kendi şubesinin etkin, yönetici olmayan kişileri, yalnız kimlik ve ad; seçim listeyi genişletmez", async () => {
+      const { default: Sayfa } = await import("../src/app/panel/hatirlaticilarim/page");
+      const { withBranchScope } = await import("../src/server/branch-scope");
+      const liste = async (kapsam: string) => {
+        const agac = await withBranchScope(kapsam, async () => coz(Sayfa()));
+        const el = oge(agac, "MyReminders");
+        assert.ok(el, "liste çizildi");
+        return el.props.people;
+      };
+      me = ol("mudur");
+      const beklenen = [
+        { id: ids.barista, name: "Barista Tuzla" },
+        { id: ids.mudur2, name: "Müdür İki Tuzla" },
+      ];
+      for (const kapsam of ["tuzla", "marina", ALL_BRANCHES]) assert.deepEqual(await liste(kapsam), beklenen, kapsam);
+      me = ol("barista");
+      assert.deepEqual(await liste("tuzla"), [], "personelde liste yok");
+    });
   });
 });

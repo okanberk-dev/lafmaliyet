@@ -40,6 +40,7 @@ export const hatirlaticiHata = katalog("hatırlatıcı iletileri", {
   tr: {
     bulunamadi: "Hatırlatıcı bulunamadı",
     yalnizKendinize: "Hatırlatıcıyı yalnız kendinize kurabilirsiniz",
+    yalnizEkibinize: "Hatırlatıcıyı yalnız kendinize ya da kendi şubenizin etkin çalışanlarına kurabilirsiniz",
     kisiYok: "Kişi bulunamadı",
     zatenTamam: "Bu hatırlatıcı zaten tamamlanmış",
     ertelenemez: "Tamamlanmış hatırlatıcı ertelenemez",
@@ -50,6 +51,7 @@ export const hatirlaticiHata = katalog("hatırlatıcı iletileri", {
   en: {
     bulunamadi: "Reminder not found",
     yalnizKendinize: "You can set reminders only for yourself",
+    yalnizEkibinize: "You can set reminders only for yourself or active staff in your own branch",
     kisiYok: "Person not found",
     zatenTamam: "This reminder is already done",
     ertelenemez: "A reminder that is done can’t be postponed",

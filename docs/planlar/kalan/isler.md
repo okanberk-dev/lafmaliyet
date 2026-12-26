@@ -32,7 +32,7 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T09 → T10; T12 → T13 → T14; T24 → T25 → T26 → T34 → T37 (T26 also after P5); T16 → T27;
+Tasks that share files go one after the other: T09 → T10; T13 → T14; T24 → T25 → T26 → T34 → T37 (T26 also after P5);
 T21 → T22. Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
@@ -52,16 +52,13 @@ T21 → T22. Only one task at a time takes the next migration number in a reposi
 **Risk and migration.** Point 2 can refuse a write that passes today: refuse with a sentence that says what to do. No migration.
 
 ### T09 `bolum-sayimi` (PANEL, very large, risk high)
-Brief: [bolum-sayimi.md](bolum-sayimi.md) section 4 and slice 2. First prove the rule with the real code and database (the 1,000 random sequences against known stock), then write the screens. Additive migration on two tables. **Do not roll the panel back while a section count is open or approved but not applied.** Byte-identical: full count, category count, wire format, cafes. One test in KASA only: it travels with the next till job (T12), because every commit on the till's main reaches the live tills.
+Brief: [bolum-sayimi.md](bolum-sayimi.md) section 4 and slice 2. First prove the rule with the real code and database (the 1,000 random sequences against known stock), then write the screens. Additive migration on two tables. **Do not roll the panel back while a section count is open or approved but not applied.** Byte-identical: full count, category count, wire format, cafes. One test in KASA only: it travels with the next till job, because every commit on the till's main reaches the live tills.
 
 ### T10 `bolum-sayimi-son` (PANEL, medium, risk high; after T09)
 Brief: same file, slice 3 and "Found on the way, separate fix": a full stockroom count uses one moment per product and can end wrong (example 16: 17 instead of 12). The fix changes an existing count, so it gets its own commit and its own review. No migration.
 
-### T12 `etiket-kendi-boyu` (KASA, medium, risk medium)
-Brief: [etiket.md](etiket.md), G5. **First** look at the test that fails now and then, `tests/etiket-bekleme.test.ts` (KALANLAR.md › "Kasada ara sıra düşen test"): it may be a real race. The size lives in `shared/etiket.ts:28` (`RULO_HAZIR`), `server/routes/etiket.ts:100` (`z.enum(RULOLAR)`), `server/lib/etiket-ayar.ts:64-104`, `server/services/etiket-yazici.ts`, `shared/etiket-dil.ts:75-81` (single `^GFA`), `shared/etiket-cizim.ts:209`, `shared/etiket-ekrani.ts`, `src/components/etiket/{YaziciKarti,IcerikKarti,EtiketResmi}.tsx`, `e2e/perakende.mjs`. The four fixed sizes keep their picture hashes. No migration.
-
-### T13 `fiyati-degisen-etiketler` (KASA, large, risk medium; after T12)
-Brief: same file, K5. Additive migration `label_prints`. Includes one line for the PANEL hint text of T31 (the list's final name).
+### T13 `fiyati-degisen-etiketler` (KASA, large, risk medium)
+Brief: [etiket.md](etiket.md), K5. Additive migration `label_prints`. Includes one line for the PANEL hint text of T31 (the list's final name).
 
 ### T14 `etiket-adet-ve-belge` (KASA, medium, risk low; after T13)
 Brief: same file, G6 and K6: one label per product on the shop floor, and "Etiketleri bas" on an applied goods receipt or transfer (`StokBelgeleri.tsx`, `MenuAdmin.tsx`, `server/routes/etiket.ts` source list). Default stays one label. No migration.
@@ -134,11 +131,6 @@ Brief: same file, G6 and K6: one label per product on the shop floor, and "Etike
 **Behaviour.** docs/planlar/asistan-2.md section 4.10. Visible under Ayarlar, delete one or all, never secrets, not writable from the voice channel or from text inside documents. **Standing permission is not included: it lets the assistant write without a confirmation, which the owner decides.**
 **Tests first.** Take the branch's memory tests; add: a document that says "remember this" writes nothing.
 **Migration.** Additive. The branch's 0148 collides: generate the next free number, never reuse the file.
-
-### T27 `mudur-ekibe-hatirlatici` (PANEL, small, risk medium)
-**Files.** `src/server/actions/user-reminders.ts` ~95-108 (`assignTarget`), the reminder form.
-**Behaviour.** A branch manager can set a money-free personal reminder for people of their own branch. The person sees who set it. Shared reminders stay with administrators, because they carry payments, tax and salaries.
-**Tests first.** Other branch, inactive person, administrator as target, staff caller: refused on the server. No migration ([verify] that the author is stored).
 
 ### T28 `mal-girisi-fatura-ve-maliyet` (PANEL and KASA, two PRs, medium, risk high)
 **Goal.** Goods entered at the till are not counted a second time with their invoice, and products not bound to the site get a cost.

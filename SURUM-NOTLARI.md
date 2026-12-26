@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.175.0 (26 Aralık 2026)
+
+- Müdür, Hatırlatıcılarım'da kendi şubesinin çalışanlarına da hatırlatıcı kurar: "Kime"den kişiyi seçer, hatırlatıcı o kişinin ekranında açılır ve kimin kurduğu yazar. Öteki şubelerin çalışanlarına ve yöneticilere kuramaz.
+
 ## 0.174.0 (26 Aralık 2026)
 
 - Paneli İngilizce gören yönetici kasanın bağlantısını da İngilizce görür: Ayarlar'daki ve şubenin sayfasındaki AsilPOS kartları, kasanın durumu, reddedilen günler, anahtarların sınanması ve bunları yaparken çıkan uyarılar.

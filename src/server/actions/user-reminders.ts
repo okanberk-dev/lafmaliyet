@@ -5,12 +5,14 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { ALL_BRANCHES } from "@/lib/branches";
+import type { Role } from "@/lib/constants";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { hatirlaticiSiniri } from "@/lib/hatirlatici-ortak-metin";
 import { todayTR } from "@/lib/reminders";
 import { anchorTimeOnEdit, completeTarget, isTime, postponeTarget, type UserRepeat } from "@/lib/user-reminders";
-import { adminActor } from "@/lib/roles";
+import { adminActor, managedBranch } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
+import { mudurEkibiKosulu } from "@/server/data/user-reminders";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili } from "@/server/dil";
 import { hesapSeciciKosulu } from "@/server/yonetici-kapsami";
@@ -23,7 +25,8 @@ import { attempt, UserError, zDate, zOptText, zText } from "./util";
 //
 // Tek istisna EKLEME (4 Kasım 2026, sahibin isteği): yönetici hatırlatıcıyı başka bir kullanıcıya atayabilir
 // (Ayşe, Mehmet ...). Atanan kayıt o kişinindir — yalnız o görür, erteler, tamamlar ve siler; atayan onu
-// sonradan göremez ve değiştiremez. Kim kurduğu `createdByName`'de durur, ekranda "… kurdu" diye görünür.
+// sonradan göremez ve değiştiremez. Kim kurduğu `createdByName`'de durur, ekranda "… kurdu" diye görünür. Müdür de
+// (26 Aralık 2026) yalnız kendi şubesinin etkin, yönetici olmayan kişilerine kurar; kayıt aynı kurallarla o kişinindir.
 
 const zId = z.number().int().positive();
 /** Kişi başına açık hatırlatıcı sınırı (yanlışlıkla döngüyle eklenen yüzlercesi listeyi ve sabah bildirimini boğmasın) */
@@ -42,7 +45,7 @@ const reminderSchema = z.object({
   dueTime: zTime,
   repeat: z.enum(["none", "daily", "weekly", "monthly"]),
   sound: z.enum(["tek", "surekli", "yok"]).default("tek"),
-  /** Yalnız EKLEMEDE ve yalnız yöneticide: hatırlatıcıyı bu kullanıcıya kur (boşsa kendine) */
+  /** Yalnız EKLEMEDE, yöneticide ve müdürde (assignTarget): hatırlatıcıyı bu kullanıcıya kur (boşsa kendine) */
   forUserId: zId.nullish().transform((v) => v ?? null),
 });
 
@@ -90,11 +93,22 @@ export async function saveUserReminder(input: z.input<typeof reminderSchema>) {
 }
 
 /**
- * Hatırlatıcı kime kurulacak. Boşsa kendine. Başkası verildiyse YALNIZ yönetici kurabilir ve hedef etkin bir
- * kullanıcı olmalı; personel başkasına kuramaz (kendi kimliğini vermesi serbesttir).
+ * Hatırlatıcı kime kurulacak. Boşsa kendine. Başkası verildiyse yönetici etkin bir kullanıcıya, müdür kendi şubesinin
+ * ekibine (`mudurEkibiKosulu`) kurabilir; personel başkasına kuramaz (kendi kimliğini vermesi serbesttir). Müdürün reddi tek
+ * metin: öteki şubenin kişisi, etkin olmayan, yönetici ve hiç olmayan kimlik birbirinden ayırt edilmez.
  */
-async function assignTarget(me: { id: number; role: string }, forUserId: number | null): Promise<number> {
+async function assignTarget(me: { id: number; role: Role; realRole: Role; branchId?: string | null }, forUserId: number | null): Promise<number> {
   if (forUserId === null || forUserId === me.id) return me.id;
+  const mudurSubesi = managedBranch(me);
+  if (mudurSubesi) {
+    const [kisi] = await getDb()
+      .select({ id: s.users.id })
+      .from(s.users)
+      .where(and(eq(s.users.id, forUserId), mudurEkibiKosulu(mudurSubesi)))
+      .limit(1);
+    if (!kisi) throw new UserError("Hatırlatıcıyı yalnız kendinize ya da kendi şubenizin etkin çalışanlarına kurabilirsiniz");
+    return kisi.id;
+  }
   // yönetici-kapsamı: sube hedef aşağıda kişinin şubeleriyle (hesapSeciciKosulu)
   if (me.role !== "admin") throw new UserError("Hatırlatıcıyı yalnız kendinize kurabilirsiniz");
   const [hedef] = await getDb()
