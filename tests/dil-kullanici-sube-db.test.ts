@@ -152,7 +152,7 @@ describe("Kullanıcılar okuyanın dilinde", { skip: !URL_ && "DIL_KULLANICI_TES
       return yap(ad, () => a.saveUser({ id: u.id, name: u.name, email: u.email, role: u.role as "staff", active: u.active, branchId: u.branchId, seen, ...ek }));
     };
     const PAROLA = "Uydurma-Parola-4821";
-    const yeni = { name: "Nora New", email: "nora@ornek.com", role: "staff" as const, active: true, branchId: KENYA.id };
+    const yeni = { name: "Nora New", email: "nora@ornek.com", role: "staff" as const, active: true as const, branchId: KENYA.id };
     await yap("ekle, parolayla", () => a.createUser({ mode: "password", ...yeni, password: PAROLA }));
     await yap("ekle, İngilizce gören kişi, pasif", () => a.createUser({ mode: "password", ...yeni, name: "Paul Passive", email: "paul@ornek.com", active: false, password: PAROLA, locale: "en" }));
     const davet = await yap("davet et, müdür", () => a.createUser({ mode: "invite", ...yeni, name: "Ivy Invited", email: "ivy@ornek.com", role: "manager" }));

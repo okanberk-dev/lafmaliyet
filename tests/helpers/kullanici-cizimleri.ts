@@ -85,7 +85,7 @@ export async function kullaniciCizimleri(): Promise<Record<string, (dil: Dil) =>
   const { PasswordField } = await import("../../src/app/panel/kullanicilar/password-field");
   const ciz = <P extends object>(bilesen: FunctionComponent<P>, props: P, adres = "") => (dil: Dil) => dildeCiz(dil, createElement(bilesen, props), { adres });
   const liste = (ek: object = {}, adres = "") => ciz(c.UsersEditor as never, { users: HESAPLAR, meId: 1, emailConfigured: true, loginUrl: giris.loginUrl, branches: SUBELER, ...ek } as never, adres);
-  const secenekli = (branches: UserBranchOption[], zorunlu: boolean, cocuk: ReactNode) => (dil: Dil) => dildeCiz(dil, createElement(c.SubeSecenekleri, { branches, zorunlu, children: cocuk }));
+  const secenekli = (branches: UserBranchOption[], zorunlu: boolean, cocuk: ReactNode) => (dil: Dil) => dildeCiz(dil, createElement(c.SubeSecenekleri, { branches, zorunlu } as ComponentProps<typeof c.SubeSecenekleri>, cocuk));
   const pencere = (user: UserRow, ek: object = {}) =>
     createElement(c.UserDialog, { user, meId: 1, guarded: user.role === "admin", konsolUrl: null, loginUrl: giris.loginUrl, twoFactorRequired: false, linkBusy: false, onLink: noop, onAccess: noop, onClose: noop, ...ek });
   const out: Record<string, (dil: Dil) => string> = {
@@ -115,7 +115,7 @@ export async function kullaniciCizimleri(): Promise<Record<string, (dil: Dil) =>
 }
 
 /** React'in yorumları ve kimlikleri olmadan HTML */
-export const sade = (html: string): string => html.replace(/<!--.*?-->/gs, "").replace(/_R_[a-z0-9]*_/gi, "_R_").replace(/:R[a-z0-9]*:/gi, "_R_");
+export const sade = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "").replace(/_R_[a-z0-9]*_/gi, "_R_").replace(/:R[a-z0-9]*:/gi, "_R_");
 
 /**
  * Çizimin Türkçe izi (tests/fixtures/para-altin/dil-kullanici-sube): HTML'in özeti ve okunan metni. React'in yorumları ve
@@ -123,7 +123,7 @@ export const sade = (html: string): string => html.replace(/<!--.*?-->/gs, "").r
  */
 export function turkceIz(html: string): { ozet: string; metin: string } {
   const duz = sade(html);
-  return { ozet: createHash("sha256").update(duz).digest("hex"), metin: duz.replace(/<(script|style)\b.*?<\/\1>/gs, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() };
+  return { ozet: createHash("sha256").update(duz).digest("hex"), metin: duz.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() };
 }
 
 /** Pencerelerin ve uyarıların saf metinleri, her durumuyla (`dil`: okuyanın dili) */

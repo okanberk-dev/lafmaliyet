@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 
-import { createElement } from "react";
+import { createElement, type ComponentProps, type ReactNode } from "react";
 
 import type { Dil } from "../src/lib/dil";
 import { cozHata } from "../src/lib/dil/hata";
@@ -130,7 +130,7 @@ describe("Roller kartı", () => {
     const satir = (id: string) => yetkiSatirlari("tr", "magaza").find((x) => x.id === id)!;
     const EKRAN = { stok: "sayim", stokOnayi: "stok", urunler: "urunler" };
     for (const [id, ekran] of Object.entries(EKRAN)) {
-      const [yetenek] = MAGAZA_YETKI_TABLOSU.find((x) => x.id === ekran)!.yetenek;
+      const [yetenek] = MAGAZA_YETKI_TABLOSU.find((x) => x.id === ekran)!.yetenek!;
       assert.deepEqual(hucre(satir(id)), ASSIGNABLE_ROLES.map((r) => can(r, yetenek)), id);
     }
     // Mağazanın kendi sözü olan her satır tabloda; fazladan metin yok
@@ -140,9 +140,9 @@ describe("Roller kartı", () => {
   test("kart ve rol seçimi mağazada mağazanın, kafede ve Tümü'nde bugünkü sözle", async () => {
     const { NewUserDialog, RolesCard, SubeSecenekleri } = await import("../src/app/panel/kullanicilar/users-client");
     const kart = createElement(RolesCard, {});
-    const ekle = createElement(SubeSecenekleri, { branches: SUBELER, zorunlu: false, children: createElement(NewUserDialog, { konsolUrl: null, onClose: () => undefined, onCreated: () => undefined }) });
+    const ekle = createElement(SubeSecenekleri, { branches: SUBELER, zorunlu: false } as ComponentProps<typeof SubeSecenekleri>, createElement(NewUserDialog, { konsolUrl: null, onClose: () => undefined, onCreated: () => undefined }));
     // Hazır parola her çizimde başkadır: karşılaştırmada sabit
-    const ciz = (dil: Dil, govde: typeof kart, isYeri?: "magaza" | "karma") => dildeCiz(dil, govde, { isYeri }).replace(/value="[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}"/g, 'value="P"');
+    const ciz = (dil: Dil, govde: ReactNode, isYeri?: "magaza" | "karma") => dildeCiz(dil, govde, { isYeri }).replace(/value="[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}"/g, 'value="P"');
     for (const govde of [kart, ekle])
       for (const dil of ["tr", "en"] as const) {
         assert.deepEqual(kafeSozleri(ciz(dil, govde, "magaza")), [], dil);
