@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { BLANK_WEEK, canResetToSiteDefault, hoursResponseOf, hoursSourceText, sameWeek, siteFieldMessage, weeklyHoursError, type WeeklyHours } from "../src/lib/site-hours";
+import { BLANK_WEEK, canResetToSiteDefault, hoursResponseOf, hoursSourceText, sameWeek, siteFieldMessage, weeklyHoursError, weeklyHoursLog, type WeeklyHours } from "../src/lib/site-hours";
 
 const ROOT = join(__dirname, "..");
 const week = (patch: Partial<WeeklyHours> = {}): WeeklyHours => ({ ...BLANK_WEEK, ...patch });
@@ -98,6 +98,18 @@ test("site: imzalı okuma ve yazım; changed:false; 400 alanı; 404 ve ağ hatas
     if (env.url === undefined) delete process.env.LAFFOGATO_URL;
     else process.env.LAFFOGATO_URL = env.url;
   }
+});
+
+test("işlem geçmişi: haftanın özetinde her günün adı farklı; kapalı gün ve sitenin varsayılanı", () => {
+  const gun = { open: "10:00", close: "23:00", closed: false };
+  const hafta = { mon: gun, tue: gun, wed: gun, thu: gun, fri: { ...gun, close: "02:00" }, sat: { ...gun, close: "02:00" }, sun: { ...gun, closed: true } };
+  assert.equal(
+    weeklyHoursLog(hafta),
+    "Pzt 10:00-23:00, Sal 10:00-23:00, Çar 10:00-23:00, Per 10:00-23:00, Cum 10:00-02:00, Cmt 10:00-02:00, Paz kapalı",
+  );
+  assert.equal(new Set(weeklyHoursLog(hafta).split(", ").map((x) => x.split(" ")[0])).size, 7);
+  assert.equal(weeklyHoursLog(null), "sitenin varsayılanı");
+  assert.match(readFileSync(join(ROOT, "src/server/actions/branch-hours.ts"), "utf8"), /logActivity\(me, "Açılış saatleri", `\$\{branch\.name\}: \$\{weeklyHoursLog\(d\.weeklyHours\)\}`/);
 });
 
 test("kaynak: eylem yalnız yönetici, yalnız siteye bağlı şube, sunucuda yeniden denetler; kart kendi Suspense'inde", () => {

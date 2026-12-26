@@ -1092,7 +1092,8 @@ masa siparişi bu saati kullanır (masa siparişi ve site hemen, uygulama birka�
 - **Sitenin varsayılanına dön** yalnız panelden girilmiş saatte (`weeklyHours: null`); Tuzla'da site bunu kabul etmez.
 - Kart kendi Suspense'inde: site yavaşsa ya da yanıt vermezse yalnız kart gecikir, hata kartın içinde yazılır; site
   bağlantısı kurulu değilse kart yok. Sitenin 400 yanıtındaki alan günün adıyla söylenir.
-- Değişiklik işlem geçmişine "Açılış saatleri" satırı (şubenin). Asistan bu işi yapmaz (hariç; ASISTAN-ISLEMLER.md § 4).
+- Değişiklik işlem geçmişine "Açılış saatleri" satırı (şubenin), günler Pzt, Sal, Çar, Per, Cum, Cmt, Paz (`weeklyHoursLog`; 0.174.0'dan
+  önceki satırlarda Pazartesi ile Pazar "Paz", Cuma ile Cumartesi "Cum" yazar, eski satır değişmez). Asistan bu işi yapmaz (hariç; ASISTAN-ISLEMLER.md § 4).
 
 ## Şube başına ayarlar (25 Kasım 2026)
 

@@ -10,6 +10,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Yönetim konsolunda kasa anahtarı, AsilPOS'a geçiş günü, AsilPOS Uzaktan anahtarı ve Silinenler kartları da okuyanın dilinde. Konsolun öteki yazıları şimdilik Türkçe.
 - Yalnız ekranda görünen söz çevrilir: kaydedilen değerler, işlem geçmişi ve kasaya giden yanıt aynıdır. Kimin neyi değiştirebildiği de aynı.
 - Paneli Türkçe kullananlarda ekran aynı kalır.
+- Açılış saatleri değişince işlem geçmişinde günler artık ayrı yazılır: Pzt, Sal, Çar, Per, Cum, Cmt, Paz. Eskiden Pazartesi ile Pazar, Cuma ile Cumartesi aynı görünüyordu. Eski satırlar olduğu gibi kalır.
 
 ## 0.173.0 (26 Aralık 2026)
 

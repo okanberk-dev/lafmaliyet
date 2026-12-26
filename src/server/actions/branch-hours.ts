@@ -6,7 +6,7 @@ import { z } from "zod";
 import { hasFeature } from "@/lib/branch-features";
 import { BRANCH_ID_MAX } from "@/lib/branches";
 import { dilli } from "@/lib/dil/hata";
-import { HOUR_DAY_LABEL, HOUR_DAYS, HOUR_TIME, weeklyHoursError, type BranchHours, type WeeklyHours } from "@/lib/site-hours";
+import { HOUR_DAYS, HOUR_TIME, weeklyHoursError, weeklyHoursLog, type BranchHours } from "@/lib/site-hours";
 import { siteSaatHata } from "@/lib/site-saat-metin";
 import { subeAyarHata } from "@/lib/sube-ayar-hata-metin";
 import { requireAdmin } from "@/server/auth/dal";
@@ -31,9 +31,6 @@ const input = z
   })
   .strict();
 
-const summary = (w: WeeklyHours | null) =>
-  w ? HOUR_DAYS.map((d) => `${HOUR_DAY_LABEL[d].slice(0, 3)} ${w[d].closed ? "kapalı" : `${w[d].open}-${w[d].close}`}`).join(", ") : "sitenin varsayılanı"; // dil-sabit: işlem geçmişi
-
 export async function saveBranchHours(raw: z.input<typeof input>): Promise<ActionResult<{ changed: boolean; hours: BranchHours | null }>> {
   return attempt(async () => {
     const me = await requireAdmin("sube");
@@ -49,7 +46,7 @@ export async function saveBranchHours(raw: z.input<typeof input>): Promise<Actio
     const r = await writeSiteHours(branch.id, d.weeklyHours, me.name);
     if (!r.ok) throw new UserError(r.error);
     if (r.changed) {
-      await logActivity(me, "Açılış saatleri", `${branch.name}: ${summary(d.weeklyHours)}`, { branchId: branch.id });
+      await logActivity(me, "Açılış saatleri", `${branch.name}: ${weeklyHoursLog(d.weeklyHours)}`, { branchId: branch.id });
       refresh();
     }
     return { changed: r.changed, hours: r.hours };

@@ -10,8 +10,6 @@ import { siteSaatHata, siteSaatMetin } from "./site-saat-metin";
 export const HOUR_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type HourDay = (typeof HOUR_DAYS)[number];
 
-export const HOUR_DAY_LABEL: Readonly<Record<HourDay, string>> = siteSaatMetin.tr.gunler;
-
 export interface DayHours {
   open: string;
   close: string;
@@ -118,3 +116,10 @@ export const sameWeek = (a: WeeklyHours, b: WeeklyHours) => HOUR_DAYS.every((d) 
 
 /** Saati bilinmeyen şubenin formu: her gün 10:00–23:00 */
 export const BLANK_WEEK: WeeklyHours = Object.fromEntries(HOUR_DAYS.map((d) => [d, { open: "10:00", close: "23:00", closed: false }])) as WeeklyHours;
+
+/** Günlerin kısa adı, HOUR_DAYS sırasıyla; hepsi farklı (adın ilk üç harfi değil: Pazar ve Pazartesi aynı olurdu) */
+const GUN_KISA: Readonly<Record<HourDay, string>> = { mon: "Pzt", tue: "Sal", wed: "Çar", thu: "Per", fri: "Cum", sat: "Cmt", sun: "Paz" }; // dil-sabit: işlem geçmişi
+
+/** Haftanın işlem geçmişindeki özeti (Türkçe): "Pzt 10:00-23:00, …, Paz kapalı"; null: sitenin varsayılanı */
+export const weeklyHoursLog = (w: WeeklyHours | null) =>
+  w ? HOUR_DAYS.map((d) => `${GUN_KISA[d]} ${w[d].closed ? "kapalı" : `${w[d].open}-${w[d].close}`}`).join(", ") : "sitenin varsayılanı"; // dil-sabit: işlem geçmişi
