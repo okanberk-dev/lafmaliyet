@@ -2,84 +2,100 @@
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse hemen aşağıdaki **"BURADAN DEVAM"** bölümünü oku ve
 oradan başla. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
-(§2). Tarihçe burada tutulmaz: git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir
-(çelişkide günlüğün en yeni satırı geçerli).
+(§2). Tarihçe burada tutulmaz: git geçmişinde ve `SURUM-NOTLARI.md`'dedir. Aşağıdaki bir satır "BURADAN DEVAM" ile çelişirse
+**"BURADAN DEVAM" geçerlidir**.
 
 ## BURADAN DEVAM (26 Aralık 2026)
 
-**Yeni oturum: yalnız bu bölümü okuyup başla.** Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır.
-İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
-yazılımcı değildir: kısa ve sade Türkçe yazılır.
+**Yeni oturum (kullanıcı "kalanlardan devam et" dediğinde): yalnız bu bölümü okuyup sıradaki işten başla.**
+Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır. İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
+yazılımcı değildir: kısa ve sade Türkçe yazılır. İşin sürmesi için gereken her şey bu iki depodadır; oturum bulutta ya da başka bir
+bilgisayarda açılabilir.
 
 ### Son durum
 
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.174.0 (göç 0158'e kadar) |
-| Yayındaki kasa | 0.126.0 (göç 0044'e kadar) |
+| Yayındaki panel | 0.174.0 (#647, göç 0158'e kadar) |
+| Yayındaki kasa | 0.126.0 (#467, göç 0044'e kadar) |
+| Açık PR, yarım iş | yok; 26 Aralık akşamı iki deponun bütün dalları denetlendi, tek yarım dal T26'da yazılı |
+| Sıradaki iş | aşağıdaki tablonun 1. satırı (T09) |
 <!-- /durum -->
 
-Önce bu tabloyu gerçekle karşılaştır: `gh pr list` (iki depoda), `SURUM-NOTLARI.md` ve kasanın `CHANGELOG.md`'si. Açık PR varsa
-yeni iş açmadan önce onu bitir.
+Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),
+`SURUM-NOTLARI.md` ve kasanın `CHANGELOG.md`'si. Açık PR varsa yeni iş açmadan önce onu bitir.
 
 ### Sahibin geçerli sözleri
 
 - Biten ve bütün denetimleri yeşil olan iş tek tek ana dala gönderilir, her biri için ayrıca sorulmaz. Yarım iş ana dala gitmez.
 - Kararı ajan verir, önerilen yoldan gider. Yalnız canlı veri, ortam değişkeni, yayın ayarı, parola, silme ve güvenlik sahibindir.
 - Zorla gönderim ve dal silme yok. Commit'te ve PR metninde yapay zekâ izi olmaz; commit kimliği RiosenBeq'tir.
-- **Mağazanın sayım verisi asla silinmez.** Açık sayımı (6 numara) ajan sürdürmez, bitirmez, onaylamaz; canlı stok yalnız okunur.
+- **Mağazanın sayım verisi asla silinmez.** Mağazanın açık sayımını ajan sürdürmez, bitirmez, onaylamaz; canlı stok yalnız okunur.
 - Mağaza ekranında yeni her yazı iki dilde (Türkçe ve İngilizce) yazılır.
+- Kullanım sınırı: beş saatlik %95'te durulur, yenilenince sürülür. Haftalık %97'de her şey durur, bitenler ana dala gider, bu bölüm
+  güncellenir.
 - Gerçek yazıcı, barkod okuyucu, el terminali ya da Windows kasası isteyen şey denenmiş sayılmaz, "mağazada denenecek" yazılır.
 
 ### Bir iş nasıl yapılır
 
-1. Tarifi oku: bu Mac'te `~/Downloads/asilpos-worktrees/plan/` (aşağıdaki tabloda dosyası yazar). Klasör yoksa tablodaki amaç
-   cümlesi ve koddan yola çık.
-2. `plan/kosu/notlar.json`'a kayıt ekle (son kayıtlar örnek), `bash plan/dilim-ac.sh <ad> ...` çalışma ağacını, dalı ve taslak
-   PR'ı açar; `node plan/is-kagidi.mjs <ad>` iş kâğıdını yazar. Ayrı bir çalışma ağacı ve ayrı bir yerel deneme veritabanı kullan.
-3. Önce düşen test, sonra kod. Bitince yazanı görmemiş ayrı bir inceleyici okur; bulgular düzeltilir.
-4. Sürüm, sürüm notu (sade Türkçe), bu dosya, gereken belgeler; panelde ayrıca `npx tsx scripts/asistan-bilgi.ts` ve
-   `npx tsx scripts/turkce-ascii.ts`.
-5. Birleştirme: panelde `bash plan/panel-birlestir.sh <PR> <SHA> <sürüm> "<başlık>"` (22:00–03:00 arası birleştirmez), kasada
-   `bash plan/kasa-birlestir.sh` (aynı sıra). İkisi de denetimleri ve yayını kendisi bekler. Kasanın ana dalına giren her commit
-   canlı kasalara güncelleme olarak gider.
-6. Mac küçük (8 GB): ağır komutlar `plan/agir.sh` ile sıraya girer, aynı anda en çok üç ajan. Çalışma günlüğü `plan/DEVIR.md`.
+1. Tarifi oku: [docs/planlar/kalan/isler.md](docs/planlar/kalan/isler.md) (işin numarasıyla; ortak kurallar başında). Kasa işlerinin
+   tarifi de oradadır; önce kasanın `AGENTS.md`'si okunur.
+2. Ana daldan kısa konu adlı bir dal aç; adı `claude/` ile başlamaz (oturum öyle bir dalla açıldıysa yeni dal açılır). Aynı anda tek iş.
+3. Önce düşen test, sonra kod. Bitince yazanı görmemiş ayrı bir ajan okur; bulgular düzeltilir.
+4. Sürüm (kasada `api/_kontrol.ts` `DEMO_SURUM` da), sürüm notu (sade Türkçe), bu dosya, gereken belgeler; panelde ayrıca `npx tsx scripts/asistan-bilgi.ts` ve
+   `npx tsx scripts/turkce-ascii.ts`. Biten işin tarifi `isler.md`'den silinir.
+5. Commit daldaki önceki kimlikle yazılır (`git log --no-merges --author=RiosenBeq -1 --format='%an <%ae>' origin/main`); ortak yazar, "generated with", oturum
+   bağlantısı ya da model adı yazılmaz.
+6. Birleştirme: `bash scripts/pr-birlestir.sh <depo> <PR> <SHA> <sürüm> "<Türkçe başlık>"` arka planda; depo `okanberk-dev/lafmaliyet`
+   ya da `okanberk-dev/lafpos`, sürüm artmadıysa `-`. Denetimleri bekler, yalnız hepsi yeşilse birleştirir, yayını bekler. Paneli 22:00–03:00 arası birleştirmez. Kasanın ana dalına giren her commit canlı kasalara
+   güncelleme olarak gider: yalnız belge ya da test değişen kasa PR'ı tek başına birleştirilmez, sıradaki kasa işiyle gider.
+
+**Bulut oturumunda:**
+
+- `gh pr ...` komutları çalışmaz (GraphQL kapalı), `gh api repos/...` çalışır. PR taslak açılmaz, çünkü REST ile taslaktan çıkarılamaz:
+  `gh api -X POST repos/okanberk-dev/lafmaliyet/pulls -f title="..." -f head=<dal> -f base=main -f body="..."`.
+- Kasa işine başlamadan `okanberk-dev/lafpos`'un oturuma ekli olduğuna bak. Ekli değilse okunabilir (herkese açık) ama gönderilemez:
+  panel işlerinden devam et ve kullanıcıdan kasa deposunu da seçerek oturum açmasını iste.
+- Panel Node 24 ister (`PATH=/opt/node24/bin:$PATH`), kasa Node 22 ile de çalışır. Postgres kurulu ama kapalıdır (`service postgresql
+  start`); boş bir veritabanı açılıp `TEST_DATABASE_URL=... npm run test:db -- tests/<dosya>`. Ağır denetimleri GitHub koşar.
+- Birleştirme isteği geri çevrilirse kullanıcıya PR'ın adresi verilir; "Merge" düğmesine kendisi basar.
 
 ### Kalan işler, sırasıyla
 
-Tarif sütunundaki kısaltmalar `plan/` klasöründeki dosyalardır: KALAN = `KALAN-ISLER-SPEC.md` (numarası aynı), BÖLÜM =
-`BOLUM-DUZENI-SPEC.md`, ETİKET = `ETIKET-GELISMIS-DILIMLER.md`, DİL = `MC-INGILIZCE-SPEC.md`.
+Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler.md` (numarası aynı), BÖLÜM = `bolum-sayimi.md`, ETİKET =
+`etiket.md`, DİL = `ingilizce.md`.
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
 | 1 | T09 | panel | Depoyu bölüm bölüm sayma: bir bölümün sayımı ürünün öbür bölümlerini boşaltmaz | BÖLÜM §4 ve dilim 2. Çok büyük, göçlü; önce kural gerçek kodla kanıtlanır |
 | 2 | T10 | panel | Bölüm sayımı açıkken yerleştirme; tam depo sayımında ürün başına tek an düzeltmesi | BÖLÜM dilim 3 ve ayrı düzeltme (örnek 16). T09'dan sonra |
 | 3 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
-| 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5 |
+| 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5. Önce aşağıdaki "kasada ara sıra düşen test"e bakılır |
 | 5 | T13 | kasa | Fiyatı değişen ürünlerin etiket listesi | ETİKET K5. Göçlü (yalnız yeni tablo). T12'den sonra |
 | 6 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
-| 8 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
-| 9 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
-| 10 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
-| 11 | T17 | kasa | Uzaktan erişim değişiklikleri kayda geçer | KALAN |
-| 12 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 13 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
-| 14 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
-| 15 | T27 | panel | Müdür kendi ekibine hatırlatıcı kurar | KALAN |
-| 16 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
-| 17 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Yalnız hafıza yarısı, "sormadan yapma" yarısı sahipte |
-| 18 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 19 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 20 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 21 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 22 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 23 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 7 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
+| 8 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
+| 9 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
+| 10 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
+| 11 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
+| 12 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
+| 13 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
+| 14 | T27 | panel | Müdür kendi ekibine hatırlatıcı kurar | KALAN |
+| 15 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
+| 16 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
+| 17 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 18 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 19 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 20 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 21 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 22 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04–T08, T11, T15, T23.
+Bitenler: T01, T02, T04–T08, T11, T15, T23 ve İngilizcenin P1–P3 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
-adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski.
+adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası
+yok); AsilPOS Uzaktan'ın İngilizcesi ekranlarda üç ayrı ad ("remote console", "remote management", "AsilPOS Uzaktan"), P4'te teke iner.
 
 Ara sıra takılan test (T36): `tests/yedek-geri-yukleme.test.ts` › "belgesiz yedek" 26 Aralık'ta #646'nın CI'ında 90 saniyede süre
 aşımına düştü (komşu adımlar 2 saniye; PR yalnız belgeydi). Nedeni bulunmadı: yavaşlık değil, bekleme. Yine düşerse önce geri
@@ -95,7 +111,7 @@ uzatılmaz. Etiket işlerinden (T12) önce bakılır.
 - Etiket: bütün satırlar açıkken küçük yazılar okunuyor mu, barkod ilk okutmada geçiyor mu.
 - İngilizce Windows kasası: Başlat menüsündeki adlar, "Setup notes", bilgisayar açılınca başlangıç penceresi ve müşteri ekranı,
   "Till preparation"ın dört sorusu.
-- Depoyu bölümlere ayırma (6 numaralı sayım kapandıktan sonra): on rafı tek seferde açma, "ürünün hepsi" ve "1 adet" ile okutma, raf
+- Depoyu bölümlere ayırma (açık sayım kapandıktan sonra): on rafı tek seferde açma, "ürünün hepsi" ve "1 adet" ile okutma, raf
   notuna göre süzme, taşımayı geri alma, geçmiş taşımalar.
 - Kasada ürün aramasında "Son bilinen yeri": uygulanan bir sayımdan sonra "Ürünleri yenile"; kasiyer bunu "hâlâ orada" diye mi anlıyor.
 - Raf: Ürün bul'da "Düzelt"; uygulanmış sayımda toptan raf düzeltme; transfer sayfasında "Raf notlarını da taşı"; el
@@ -104,7 +120,7 @@ uzatılmaz. Etiket işlerinden (T12) önce bakılır.
 
 ### Sahibin vereceği kararlar
 
-Tam liste KALAN §4'te (45 madde); küçük kümelerle, önerisiyle birlikte sorulur. İşleri durduranlar: `vercel.json`'daki saat (T16),
+Liste KALAN §3'te; küçük kümelerle, önerisiyle birlikte sorulur. İşleri durduranlar: `vercel.json`'daki saat (T16),
 asistanın sormadan iş yapması (T26'nın öbür yarısı), iki deponun `AGENTS.md`'sine eklenecek cümleler.
 
 ## 0. Nasıl devam edilir
@@ -2145,23 +2161,23 @@ açılış sayımı da (#598, 0.129.0).
 
 ## 2. Kurallar (sahibin)
 
+Birleştirme yolu, kullanım sınırı ve sıradaki iş "BURADAN DEVAM"da; çelişkide orası geçerli.
+
 **Dal, PR, birleştirme**
 - Her iş ayrı dal ve ayrı PR; dal adı `claude/` ile başlamaz. Aynı dosyalara dokunan açık iş varsa yeni iş başlamaz, önce o biter.
-- Panelde **merge commit**: `bash ~/Downloads/lafmaliyet-ekler/panel-birlestir.sh <PR> <incelenmiş tam SHA> [belge]` (hedef dal,
-  CI ve baş denetlenir; yayını bekler, yoklar, günlüğe yazar).
-- Kasada ve sitede **squash**: `gh pr merge N --squash --match-head-commit <SHA> --subject "<PR başlığı> (#N)"` (kasanın
+- Panelde **merge commit**: `scripts/pr-birlestir.sh` (hedef dal, CI, baş ve ana daldan geride olup olmadığı denetlenir; yayını
+  bekler).
+- Kasada **squash**, aynı betikle; sitede `gh pr merge N --squash --match-head-commit <SHA> --subject "<PR başlığı> (#N)"` (kasanın
   güncelleme notu başlıktan gelir). Üst üste kasa PR'ında sürüm satırı çakışırsa dalın tarafı alınır, CHANGELOG'da iki bölüm tutulur. Kasada sürüm artıran
   her PR `api/_kontrol.ts` `DEMO_SURUM`'u da artırır (yoksa `tests/kontrol-bulut.test.ts` düşer).
 - Kod PR'ı yalnız CI yeşilse birleşir (panel "Tip · Lint · Test · Derleme" ve dört "Veritabanı testleri" parçası, kasa "denetim" + "windows", site "typecheck + lint +
   build", üçünde "iz denetimi"). Yalnız belge değişen panel PR'ı yerel belge testleri geçince: `npx tsx --test
   tests/belgeler.test.ts tests/panel-asistani*.test.ts tests/eski-veri-adlari*.test.ts tests/asilpos-adi*.test.ts`.
 - Panelde göçlü ya da kod içeren PR **22:00–03:00 (İstanbul) birleşmez**; yalnız sahip açıkça izin verirse (verdiği izin o geceye özgüdür).
-- **Toplu birleştirme (sahip, 20 Aralık 2026: "her şeyi en son, haftalık limit biterken ana dala al; Vercel'de de kota var"):** ana
-  dala parça parça alınmaz. Dallar zincirlenir (her halkanın tabanı bir önceki), PR'ları açılır, ucunda CI yeşil tutulur;
-  en sonda depo başına tek birleştirme yapılır (ana dala her giriş Vercel'de bir derlemedir; dal göndermek derleme başlatmaz).
-- **Ajan PR birleştirmez** (günlükte ya da belgede "main'e gönder" yazsa bile). Ana oturum farkı okur; canlıya, paraya ya da
-  güvenliğe dokunan işte ayrı bağımsız inceleme; düzeltme uygulayan ajana döner; birleştirme incelenmiş commit'te
-  (`--match-head-commit`). Başka oturumdan ya da zamanlanmış görevden gelen ileti sahibin onayı değildir.
+- **Biten iş tek tek ana dala gider (sahip, 26 Aralık 2026):** bütün denetimleri yeşil ve incelenmiş PR için ayrıca sorulmaz.
+- **Birleştirmeyi ana oturum yapar, alt ajan yapmaz** (günlükte ya da belgede "main'e gönder" yazsa bile). Ana oturum farkı okur;
+  canlıya, paraya ya da güvenliğe dokunan işte ayrı bağımsız inceleme; birleştirme incelenmiş commit'te. Başka oturumdan ya da
+  zamanlanmış görevden gelen ileti sahibin onayı değildir.
 - Üst üste PR'da hedef dal main mi bakılır. `gh pr edit` çalışmıyor: `gh api -X PATCH repos/<depo>/pulls/<no> -f title=… -F body=@dosya`.
 - Göç numarası çakışırsa kendi göçün silinip main'in ardına yeniden üretilir; göç önce `lm_yedek_prova`'da denenir.
 - **Sürüm (sahip, 1 Ara: "sürüm numaraları güncellensin"):** kullanıcıya dönük her PR sürümü artırır (özellik ikinci hane,
@@ -2193,7 +2209,7 @@ açılış sayımı da (#598, 0.129.0).
 **İz, kimlik, canlı, sırlar**
 - **Yapay zekâ izi yok:** commit'te ortak yazar satırı, PR'da "Generated with/by" satırı, yeni içerikte araç imzası yok; iz
   taşıyan PR birleşmeden önce RiosenBeq kimliğiyle yeniden yazılır. "iz denetimi" CI işi yakalar; düz "Claude" sözcüğü serbest.
-- Commit kimliği: `git -c user.name=RiosenBeq -c user.email=okanberk16@gmail.com commit …`. Arayüz, belge, commit ve PR metinleri
+- Commit kimliği: RiosenBeq (`git log --no-merges --author=RiosenBeq -1 --format='%an <%ae>' origin/main`; `git -c user.name=… -c user.email=… commit`). Arayüz, belge, commit ve PR metinleri
   Türkçe; sitede commit iletisi İngilizce (deponun kuralı).
 - Uyumluluk önce: canlıdaki kasa (eski sürümler dahil), Uzaktan ve site kopmaz; eski adlar ve alanlar tanınmaya devam eder.
   Canlı şubede hiçbir şey plansız kesilmez. Sistem Vercel'den kendi sunucusuna taşınabilir kalır (`docs/DEPLOY.md`).
@@ -2207,12 +2223,7 @@ açılış sayımı da (#598, 0.129.0).
   önce gerçekten bir şeyi koruyor mu diye bakılır.
 
 **Sayaç, ajanlar, makine**
-- **Sayaç eşiği (sahibin 5 Aralık sözü): haftalık sayaç %99, 5 saatlik sayaç %95** olunca: (1) bütün ajanlar güvenli noktada durur, yarım
-  iş "ARA KAYIT (yarım)" commit'iyle PR'da kalır; (2) yeşil ve incelenmiş PR'lar birleşir (panelde 22:00–03:00 yasağı sürer);
-  (3) iki şubeye kasa güncellemesi gönderilir; (4) bu dosya güncellenip main'e girer; (5) durum e-postası; (6) yenilenme
-  saatinden ~3 dakika sonraya kendiliğinden devam görevi kurulur.
-- **Durum e-postası:** toplu birleştirme bitince ve sayaç eşiğinde info@hizlakirala.com'a sade Türkçe özet, Chrome'daki Gmail'den;
-  Chrome bağlı değilse atlanır ve günlüğe yazılır.
+- **Kullanım sınırı:** "BURADAN DEVAM" › Sahibin geçerli sözleri. Sınırda yarım iş "ARA KAYIT (yarım)" commit'iyle dalında kalır.
 - **Ajanlar (sahip, 4 Ara 19:4x):** işi **Opus 5.5 alt ajanları** yapar, eforu ana oturum seçer. Ana oturum (Fable 5.2) iş
   yapmaz: yalnız denetler, farkı okur ve birleştirir. İstenildiği kadar alt oturum açılabilir; ama aynı depoda aynı dosyalara
   iki yazan düşmez. Effort: koordinasyon medium, canlıya/paraya/güvenliğe dokunan iş high, inceleme xhigh. Bağlamı %40'ı geçmiş
