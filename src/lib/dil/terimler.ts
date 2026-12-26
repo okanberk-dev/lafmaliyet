@@ -31,7 +31,7 @@ null ok online openssl panel param part password pay per pesa pin plan platform 
 say story time run settings logs lira
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
-espresso gr spam form ml model resend deployments environment redeploy sensitive variables
+espresso gr photos spam form ml model resend deployments environment redeploy sensitive variables
 `
   .split(/\s+/)
   .filter(Boolean);
@@ -45,12 +45,15 @@ const TEKNIK_AD = /AsilPOS-Kur\b|[\w-]+\.(?:cmd|exe|ps1|csv|xlsx|pdf)\b|\b[A-Z0-
 /** Yazarkasanın (ÖKC) fişindeki satır başlıkları: kişi kâğıtta aynısını arar, İngilizce metinde de olduğu gibi yazılır */
 const FIS_YAZISI = /\b(?:NET SATIŞ \/ TOPLAM|KÜMÜLATİF|MÜŞTERİ FİŞ ADEDİ|VERGİ DÖKÜMÜ)/g;
 
+/** Ürünün adı, kasanın kendi İngilizcesinde de böyle (kasa deposu shared/dil/en.ts); tek başına "Uzaktan" Türkçe sayılır */
+const URUN_ADI = /\bAsilPOS Uzaktan\b/g;
+
 /** Metnin sözcükleri (`{yer}`ler hariç): harf dizileri; kısa çizgili resmî ad ("e-Arşiv") tek sözcük, kesme ve sonrası düşer */
 export const sozcukler = (metin: string): string[] => (metin.replace(TEKNIK_AD, " ").replace(FIS_YAZISI, " ").replace(/\{\p{L}\w*\}/gu, " ").match(/[eE]-\p{L}+|\p{L}+(?:['’]\p{L}+)?/gu) ?? []).map((s) => s.replace(/['’].*/, ""));
 
 /** İngilizce metinde kalmış Türkçe sözcükler: Türkçe harfli ya da listedeki harfsiz Türkçe sözcük; korunan ad sayılmaz */
 export function turkceKalanlar(metin: string, turkceAscii: ReadonlySet<string>): string[] {
-  return [...new Set(sozcukler(metin))].filter((s) => {
+  return [...new Set(sozcukler(metin.replace(URUN_ADI, " ")))].filter((s) => {
     const k = s.toLowerCase();
     if (KORUNAN.has(k)) return false;
     return TURKCE_HARF.test(s) || turkceAscii.has(k);

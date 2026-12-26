@@ -50,8 +50,8 @@ describe("AsilPOS bağlantısı, anahtarı ve geçiş günü: Türkçesi aynı, 
     altin("dil-asilpos-ayar/dokunuslar", Object.fromEntries(Object.entries(olaylar.tr).map(([ad, r]) => [ad, { ...r, html: turkceIz(r.html), pencere: r.pencere && turkceIz(r.pencere) }]))));
 
   /** Çevirisi sonraki işte olan parçalar */
-  const BEKLEYEN = /^(anahtar[ ,]|eski anahtar|Uzaktan|geri al|kalıcı sil|geçiş günü)/;
-  const BEKLEYEN_METIN = ["geçiş günü", "geçişin etkileri", "canlı", "silinen süre"];
+  const BEKLEYEN = /^geçiş günü/;
+  const BEKLEYEN_METIN = ["geçiş günü", "geçişin etkileri"];
   const hazir = <T,>(o: Record<string, T>) => Object.entries(o).filter(([ad]) => !BEKLEYEN.test(ad));
   const kalanlar = (soz: string) => turkceKalanlar(soz, TURKCE_ASCII).map((t) => `"${t}" … ${soz.slice(Math.max(0, soz.indexOf(t) - 50), soz.indexOf(t) + 50)}`);
   const duz = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(duz) : []);

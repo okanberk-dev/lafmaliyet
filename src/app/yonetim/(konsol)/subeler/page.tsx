@@ -2,16 +2,20 @@ import { ChevronDown, Globe, Plus, Settings2, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { SubeEkleme } from "@/components/sube-ekleme/sube-ekleme-client";
+import { silinenlerMetin } from "@/components/sube-islemleri/metin";
 import { GeriAlDugmesi, KaliciSilDugmesi } from "@/components/sube-islemleri/silinenler";
+import { dilYereli, type Dil } from "@/lib/dil";
 import { SILINENLER_GUN, silinenSureMetni, silinenSuresiDoldu } from "@/lib/sube-silme";
 import { KONSOL_YENI_SUBE_YOLU, konsolSubeYolu } from "@/lib/yonetim-host";
 import { createBranch, releaseBranchTill, saveBranchStaff, sendBranchInstall } from "@/server/actions/branches";
 import { requireYonetim } from "@/server/auth/dal";
+import { istekDili } from "@/server/dil";
 import { subeEklemeVerisi, subeSilinenler, type SilinenSube } from "@/server/sube-ekleme";
 
 export const metadata: Metadata = { title: "Şubeler ve kasalar" };
@@ -49,6 +53,7 @@ export default function SubelerVeKasalarPage() {
 
 async function Icerik() {
   await requireYonetim();
+  const dil = await istekDili();
   const silinenlerP = subeSilinenler();
   const veri = await subeEklemeVerisi();
   const silinenler = await silinenlerP;
@@ -83,27 +88,32 @@ async function Icerik() {
       staffAction={saveBranchStaff}
       releaseAction={releaseBranchTill}
     />
-    {silinenler.length ? <Silinenler rows={silinenler} now={new Date()} /> : null}
+    {silinenler.length ? (
+      <DilKoku dil={dil}>
+        <Silinenler rows={silinenler} now={new Date()} dil={dil} />
+      </DilKoku>
+    ) : null}
     </>
   );
 }
 
 /**
  * Silinenler (docs/SUBE.md › Şube işlemleri › Silme): ana listede olmayan, kayıtları duran şubeler; katlanır bölüm, en son
- * silinen önce. Satırda ad, silinme tarihi, kalan gün (süre dolunca "Kalıcı silinebilir"), Geri al, Kalıcı sil ve şubenin
+ * silinen önce. Okuyanın dilinde (sayfanın gerisi henüz Türkçe; docs/DIL.md). Satırda ad, silinme tarihi, kalan gün (süre dolunca "Kalıcı silinebilir"), Geri al, Kalıcı sil ve şubenin
  * sayfası
  */
-function Silinenler({ rows, now }: { rows: SilinenSube[]; now: Date }) {
+function Silinenler({ rows, now, dil }: { rows: SilinenSube[]; now: Date; dil: Dil }) {
+  const m = silinenlerMetin(dil).liste;
   return (
     <details id="silinenler" className="group mt-6 rounded-card bg-panel target:ring-2 target:ring-accent/50">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm font-semibold text-ink">
         <Trash2 className="size-4 text-ink-mute" aria-hidden="true" />
-        Silinenler
+        {m.baslik}
         <Badge tone="gray">{rows.length}</Badge>
         <ChevronDown className="ml-auto size-4 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       <p className="px-5 pb-2 text-[13px] text-ink-mute">
-        Hiçbir listede, seçicide ve kasada görünmezler; para tutarları “Tümü”den düşer. Kayıtları {SILINENLER_GUN} gün kesin durur, bu sürede geri alınır. Kalıcı silme adı yazılarak yapılır ve geri alınamaz.
+        {m.aciklama(SILINENLER_GUN)}
       </p>
       <ul className="flex flex-col gap-2 px-3 pb-3">
         {rows.map((b) => {
@@ -116,15 +126,15 @@ function Silinenler({ rows, now }: { rows: SilinenSube[]; now: Date }) {
                   <code className="text-[12px] text-ink-mute">{b.id}</code>
                 </p>
                 <p className="mt-0.5 text-[13px] text-ink-mute">
-                  {gunTR(b.deletedAt)} silindi{b.deletedBy ? ` · ${b.deletedBy}` : ""} ·{" "}
-                  <span className={doldu ? "font-medium text-ink" : undefined}>{silinenSureMetni(b.deletedAt, now)}</span>
+                  {m.silindi(gunYaz(b.deletedAt, dil), b.deletedBy)}{" "}
+                  <span className={doldu ? "font-medium text-ink" : undefined}>{silinenSureMetni(b.deletedAt, now, dil)}</span>
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 max-sm:w-full">
                 <GeriAlDugmesi id={b.id} name={b.name} />
                 <KaliciSilDugmesi id={b.id} name={b.name} />
-                <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="ghost" className="max-sm:w-full" aria-label={`${b.name}: Silinenler sayfası`}>
-                  Ayrıntı
+                <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="ghost" className="max-sm:w-full" aria-label={m.ayrintiEtiket(b.name)}>
+                  {m.ayrinti}
                 </ButtonLink>
               </div>
             </li>
@@ -135,7 +145,7 @@ function Silinenler({ rows, now }: { rows: SilinenSube[]; now: Date }) {
   );
 }
 
-/** "17 Aralık 2026" (İstanbul günü) */
-function gunTR(d: Date): string {
-  return new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric" }).format(d);
+/** "17 Aralık 2026", "17 December 2026" (İstanbul günü) */
+function gunYaz(d: Date, dil: Dil): string {
+  return new Intl.DateTimeFormat(dilYereli(dil), { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric" }).format(d);
 }

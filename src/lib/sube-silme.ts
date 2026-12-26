@@ -11,6 +11,8 @@
 
 import { FIXED_BRANCH_IDS, type BranchRow } from "./branches";
 import { monthTitle } from "./closed-period";
+import { VARSAYILAN_DIL, type Dil } from "./dil";
+import { subeSilmeMetin } from "./sube-silme-metin";
 
 /** Silinenler'deki şubenin kayıtlarının kesin durduğu süre (gün); dolunca ekran "kalıcı silinebilir" der */
 export const SILINENLER_GUN = 30;
@@ -29,7 +31,7 @@ export function silmeYolu(branch: Pick<BranchRow, "id">, kayitSayisi: number): S
 /** Kapalı olmayan şube taşınmaz: önce kapatılır (kapatma kasa ve kurulum kodlarını ele alır) */
 export const ONCE_KAPATIN = "Önce şubeyi kapatın";
 /** Yazılan ad şubenin adıyla aynı değil */
-export const AD_TUTMUYOR = "Yazdığınız ad şubenin adıyla aynı değil";
+export const AD_TUTMUYOR = subeSilmeMetin.tr.adTutmuyor;
 
 /**
  * Yazılan ad şubenin adı mı: baştaki ve sondaki boşluk ile Türkçe büyük-küçük harf farkı yok sayılır ("  kAŞ " = "Kaş";
@@ -107,10 +109,11 @@ export function silinenSuresiDoldu(deletedAt: Date, now: Date = new Date()): boo
   return silinenKalanGun(deletedAt, now) === 0;
 }
 
-/** Silinenler satırının süre metni: "29 gün kaldı" ya da "Kalıcı silinebilir" */
-export function silinenSureMetni(deletedAt: Date, now: Date = new Date()): string {
+/** Silinenler satırının süre metni, okuyanın dilinde: "29 gün kaldı" ya da "Kalıcı silinebilir" */
+export function silinenSureMetni(deletedAt: Date, now: Date = new Date(), dil: Dil = VARSAYILAN_DIL): string {
+  const m = subeSilmeMetin(dil);
   const kalan = silinenKalanGun(deletedAt, now);
-  return kalan === 0 ? "Kalıcı silinebilir" : `${kalan} gün kaldı`;
+  return kalan === 0 ? m.silinebilir : m.kaldi(kalan);
 }
 
 /** Yeni şubenin kimliği ya da adı Silinenler'deki bir şubeyle çakışıyorsa (createBranch) */

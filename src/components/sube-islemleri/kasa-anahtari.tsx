@@ -4,6 +4,7 @@ import { KeyRound } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { KonsolNotu } from "@/components/panel/konsol-notu";
 import { Badge } from "@/components/ui/badge";
@@ -13,10 +14,12 @@ import { Field } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { PasswordInput } from "@/components/ui/password-input";
 import { ASILPOS_SECRET_MIN } from "@/lib/asilpos/secret-rules";
-import { dayMonthYearTR, YAZILMIS_RAPOR_KALIR } from "@/lib/asilpos/switch";
+import { dayMonthYearTR } from "@/lib/asilpos/switch";
 import { isStepUpError } from "@/lib/step-up";
 import { saveAsilposSecret } from "@/server/actions/branch-settings";
 import type { SecretState } from "@/server/branch-settings";
+
+import { kasaAnahtariMetin } from "./metin";
 
 /*
  * Şubenin kasa anahtarı (docs/SUBE.md › Şube başına ayarlar, docs/ASILPOS.md › Şubeler): iki yerde aynı bileşen. Yönetim
@@ -25,7 +28,7 @@ import type { SecretState } from "@/server/branch-settings";
  * yalnız durumu gösterir: alan ve düğmeler yerine "Bu iş Yönetim konsolunda yapılır" (docs/planlar/yonetim-konsolu.md ›
  * K-C), asıl yöneticiye konsolun şube sayfasına bağlantı (`konsolUrl`). Konsolda ladmin'e bağlantı yok, geçiş günü aynı
  * sayfada kendi kartında. `canli`: son günlerde kasadan gün sonu gelen şubede (konsol) kartta ve parola penceresinde
- * belirgin uyarı.
+ * belirgin uyarı. Metinler okuyanın dilinde (metin.ts; docs/DIL.md)
  */
 
 /** Bileşenin çizildiği yer: ladmin (Şube ayarları) ya da Yönetim konsolu (Şube işlemleri) */
@@ -64,33 +67,6 @@ export interface AsilposBranchData {
   menuKaynagi?: string | null;
 }
 
-const PROBLEM_TEXT = {
-  missing: "Anahtar yok: AsilPOS'un gönderdiği gün sonları reddedilir",
-  short: "Sunucudaki anahtar 32 karakterden kısa: bağlantı kapalı",
-  same_as_site: "Sunucudaki anahtar sitenin anahtarıyla aynı: bağlantı kapalı",
-  same_as_other_branch: "Anahtar başka bir şubenin AsilPOS anahtarıyla aynı: bağlantı kapalı, yeni anahtar kaydedin",
-} as const;
-
-const DENEME_KURALI = `AsilPOS'un gün sonları saklanır, deneme sayılır: ürün satışları sayılmaz, Kasa raporu yazılmaz. ${YAZILMIS_RAPOR_KALIR}`;
-
-/** Kasa kaynağı hâlâ ModPOS notu: ladmin'de Şubeler'in alanını, konsolda aynı sayfadaki kasa programını anar */
-const MODPOS_NOTU = {
-  ladmin: {
-    title: "Kasa kaynağı Şubeler'de hâlâ eski kasa",
-    deneme: `${DENEME_KURALI} Şubeler'de kasa kaynağı AsilPOS olunca geçiş gününden itibaren sayılır.`,
-  },
-  konsol: {
-    title: "Kasa programı hâlâ eski kasa",
-    deneme: `${DENEME_KURALI} Kasa programı AsilPOS olunca geçiş gününden itibaren sayılır.`,
-  },
-} as const;
-
-// Teknik adlar yalnız `tech`'te (ekran gövdesinde geliştirici sözcüğü yok; tests/uyari-goc.test.ts)
-const secretTech = (envName: string) => `Panelde saklanan anahtar sunucudaki ${envName}'ın önüne geçer; AsilPOS'ta LAFMALIYET_SYNC_SECRET aynı olmalı.`; // tech-metni
-
-/** Anahtar silinince ne olur: Marina'da sunucudaki eski anahtar, öbür şubede kasa bağlantısız kalır */
-const dropText = (legacy: boolean) => (legacy ? "Sunucudaki anahtar kullanılır." : "Bu şubenin kasası bağlantısız kalır: yeni anahtar kaydedin ya da kurulum kodu gönderin.");
-
 /**
  * Şube ayarları › AsilPOS (şube ayarı SUBE_AYAR_GRUBU; docs/SUBE.md › Şube başına ayarlar): kasası AsilPOS olan ya da
  * AsilPOS kurulumu yapılmış şubede. ladmin'de geçiş günü yalnız gösterilir (değiştirmek konsolda). Konsolda geçiş günü
@@ -117,11 +93,13 @@ export function AsilposBranchCard({
   /** Kasanın durumu, retleri ve gelen günleri (sunucuda çizilir): yalnız Ayarlar'ın kapalı olduğu şubede */
   durum?: ReactNode;
 }) {
+  const m = useMetin(kasaAnahtariMetin);
+  const dil = useDil();
   const [secret, setSecret] = useState("");
   /** Parola penceresi: yeni anahtarı kaydet ya da paneldekini sil */
   const [ask, setAsk] = useState<"save" | "drop" | null>(null);
   const short = secret.trim().length > 0 && secret.trim().length < ASILPOS_SECRET_MIN;
-  const canliNotu = canli ? <Notice tone="bad" size="sm" title={canli} text="Anahtar değişince kasanın bugünkü bağlantısı kopar; kasadaki anahtar da aynı anda değişmeli." /> : null;
+  const canliNotu = canli ? <Notice tone="bad" size="sm" title={canli} text={m.canliUyari} /> : null;
 
   async function save(value: string | null, password: string): Promise<string | null> {
     const res = await saveAsilposSecret({ branchId: data.branchId, secret: value }, { password });
@@ -134,36 +112,36 @@ export function AsilposBranchCard({
     }
     setSecret("");
     setAsk(null);
-    toast.success(res.data.saved ? "AsilPOS anahtarı kaydedildi" : "Paneldeki AsilPOS anahtarı silindi", {
-      description: res.data.saved ? "AsilPOS'taki bağlantı anahtarı da aynı olmalı." : dropText(data.legacy),
+    toast.success(res.data.saved ? m.sonuc.kaydedildi : m.sonuc.silindi, {
+      description: res.data.saved ? m.sonuc.ayniOlmali : data.legacy ? m.sonuc.sunucudaki : m.sonuc.baglantisiz,
     });
     return null;
   }
 
   const status =
     data.problem === null
-      ? { tone: "green" as const, text: data.source === "panel" ? "Panelde kayıtlı" : "Sunucuda kayıtlı" }
-      : { tone: data.problem === "missing" ? ("gray" as const) : ("amber" as const), text: data.problem === "missing" ? "Anahtar yok" : "Anahtar kullanılmıyor" };
+      ? { tone: "green" as const, text: data.source === "panel" ? m.durum.panelde : m.durum.sunucuda }
+      : { tone: data.problem === "missing" ? ("gray" as const) : ("amber" as const), text: data.problem === "missing" ? m.durum.yok : m.durum.kullanilmiyor };
 
   return (
     <Card id="asilpos" className="scroll-mt-20">
-      <CardHeader icon={<KeyRound />} title="AsilPOS bağlantısı" description="Bu şubenin kasası AsilPOS: gün sonu, personel ve ürünler AsilPOS'un imzalı istekleriyle gelir." />
+      <CardHeader icon={<KeyRound />} title={m.baslik} description={m.aciklama} />
       <div className="space-y-3 px-5 pb-5">
         {canliNotu}
         {yer === "ladmin" ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
             <span className="min-w-0 flex-1 basis-48 text-ink">
-              <span className="text-ink-mute">Geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (gelen günler deneme)"}
+              <span className="text-ink-mute">{m.gecis.etiket}</span> {data.switchDay ? dayMonthYearTR(data.switchDay, dil) : m.gecis.yok}
             </span>
             {data.yabanci ? (
               data.yabanci.gecisUrl ? (
                 <ButtonLink href={data.yabanci.gecisUrl} variant="secondary" size="sm" className="max-sm:w-full">
-                  {data.switchDay ? "Yönetim konsolu" : "Geçiş gününü gir"}
+                  {data.switchDay ? m.gecis.konsol : m.gecis.gir}
                 </ButtonLink>
               ) : null
             ) : (
               <ButtonLink href={`/panel/ayarlar?sube=${encodeURIComponent(data.branchId)}#asilpos`} variant="secondary" size="sm" className="max-sm:w-full">
-                Ayarlar › AsilPOS
+                {m.gecis.ayarlar}
               </ButtonLink>
             )}
           </div>
@@ -172,42 +150,42 @@ export function AsilposBranchCard({
         {/* Menünün kaynağı (kip): yalnız okunur satır; değiştirme geçiş ekranıyla gelecek */}
         {yer === "ladmin" && data.menuKaynagi ? (
           <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line">
-            <span className="text-ink-mute">Menünün kaynağı:</span> {data.menuKaynagi}
+            <span className="text-ink-mute">{m.menuKaynagi}</span> {data.menuKaynagi}
           </p>
         ) : null}
         {data.sourceModpos ? (
           <Notice
             tone="neutral"
             size="sm"
-            title={MODPOS_NOTU[yer].title}
-            text={data.till ? "AsilPOS'un gün sonları yine bu şubeye yazılır; eski kasa kaydı yalnız yedektir, geçiş gününden sonra hesaba girmez." : MODPOS_NOTU[yer].deneme}
+            title={m.eskiKasa[yer].baslik}
+            text={data.till ? m.eskiKasa.sayiliyor : m.eskiKasa[yer].deneme}
           />
         ) : null}
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <Badge tone={status.tone} dot>
             {status.text}
           </Badge>
-          {data.problem ? <span className="text-[13px] text-ink-mute">{PROBLEM_TEXT[data.problem]}</span> : null}
+          {data.problem ? <span className="text-[13px] text-ink-mute">{m.sorun[data.problem]}</span> : null}
         </p>
         {data.stored === "unreadable" ? (
           <Notice
             tone="warn"
             size="sm"
-            title="Paneldeki anahtar açılamıyor"
-            text={`Sunucunun şifreleme anahtarı değişmiş olabilir; anahtarı yeniden girin. ${data.legacy ? "O zamana dek sunucudaki anahtar kullanılır." : "O zamana dek bu şubenin kasasının istekleri reddedilir."}`}
-            tech="AUTH_SECRET değişti"
+            title={m.okunamiyor.baslik}
+            text={`${m.okunamiyor.metin} ${data.legacy ? m.okunamiyor.sunucudaki : m.okunamiyor.reddedilir}`}
+            tech={m.okunamiyor.teknik}
           />
         ) : null}
         {yer === "konsol" ? (
           <Field
-            label={data.stored === "saved" ? "Anahtarı değiştir" : "Anahtarı panelde sakla"}
+            label={data.stored === "saved" ? m.alan.degistir : m.alan.sakla}
             htmlFor="asilpos-anahtar"
-            hint={`En az ${ASILPOS_SECRET_MIN} karakter; AsilPOS'taki bağlantı anahtarıyla aynı. Şifreli saklanır, bir daha gösterilmez.`}
-            error={short ? `En az ${ASILPOS_SECRET_MIN} karakter` : undefined}
+            hint={m.alan.ipucu(ASILPOS_SECRET_MIN)}
+            error={short ? m.alan.kisa(ASILPOS_SECRET_MIN) : undefined}
           >
             <PasswordInput
               id="asilpos-anahtar"
-              toggleLabels={{ show: "Anahtarı göster", hide: "Anahtarı gizle" }}
+              toggleLabels={{ show: m.alan.goster, hide: m.alan.gizle }}
               autoComplete="new-password"
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
@@ -218,41 +196,30 @@ export function AsilposBranchCard({
           </Field>
         ) : null}
         {data.legacy ? (
-          <Notice tone="neutral" size="sm" title="Anahtar nereden okunur" text="Panelde saklanan anahtar sunucudakinin önüne geçer; silinirse sunucudaki kullanılır." tech={secretTech(data.envName)} />
+          <Notice tone="neutral" size="sm" title={m.nereden.baslik} text={m.nereden.sunucuDa} tech={m.nereden.teknik(data.envName)} />
         ) : (
-          <Notice
-            tone="neutral"
-            size="sm"
-            title="Anahtar nereden okunur"
-            text="Yalnız burada saklanan anahtar kullanılır. Silinirse kasa bağlantısız kalır: yeni anahtar ya da kurulum kodu gerekir."
-          />
+          <Notice tone="neutral" size="sm" title={m.nereden.baslik} text={m.nereden.yalnizPanel} />
         )}
         {yer === "konsol" ? (
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setAsk("save")} disabled={!secret.trim() || short} className="max-sm:w-full">
-              Kaydet
+              {m.kaydet}
             </Button>
             {data.stored !== "none" ? (
               <Button variant="secondary" onClick={() => setAsk("drop")} className="max-sm:w-full">
-                Paneldeki anahtarı sil
+                {m.sil}
               </Button>
             ) : null}
           </div>
         ) : (
-          <KonsolNotu href={konsolUrl} konu="Anahtarı değiştirmek ya da silmek" />
+          <KonsolNotu href={konsolUrl} konu={m.konsolda} />
         )}
       </div>
       {ask ? (
         <ConfirmPasswordDialog
-          title={ask === "save" ? "AsilPOS anahtarı kaydedilsin mi?" : "Paneldeki AsilPOS anahtarı silinsin mi?"}
-          description={
-            ask === "save"
-              ? "Kaydedince AsilPOS'un istekleri bu anahtarla denetlenir; AsilPOS'taki bağlantı anahtarı aynı değilse gün sonları reddedilir. Parolanızla onaylayın."
-              : data.legacy
-                ? "Bundan sonra sunucudaki anahtar kullanılır; o yoksa AsilPOS'un istekleri reddedilir. Parolanızla onaylayın."
-                : "Bu şubenin kasasının istekleri reddedilir (bağlantısız kalır); yeni anahtar ya da kurulum kodu gerekir. Parolanızla onaylayın."
-          }
-          confirmLabel={ask === "save" ? "Kaydet" : "Sil"}
+          title={ask === "save" ? m.pencere.kaydetBaslik : m.pencere.silBaslik}
+          description={ask === "save" ? m.pencere.kaydet : data.legacy ? m.pencere.silSunucudaki : m.pencere.silBaglantisiz}
+          confirmLabel={ask === "save" ? m.kaydet : m.pencere.onayla}
           danger={ask === "drop"}
           onClose={() => setAsk(null)}
           onConfirm={(password) => save(ask === "save" ? secret.trim() : null, password)}
@@ -270,24 +237,25 @@ export function AsilposBranchCard({
  * değişmez. ladmin'de düğme yerine "Bu iş Yönetim konsolunda yapılır"
  */
 export function AsilposOldSecretCard({ branchId, yer = "ladmin", konsolUrl = null }: { branchId: string; yer?: SubeIslemYeri; konsolUrl?: string | null }) {
+  const m = useMetin(kasaAnahtariMetin);
   const [open, setOpen] = useState(false);
   return (
     <Card id="asilpos" className="scroll-mt-20">
-      <CardHeader icon={<KeyRound />} title="Eski AsilPOS anahtarı" description="Bu şubenin kasası artık AsilPOS değil, ama panelde saklanan AsilPOS anahtarı duruyor. Kullanılmıyor; silebilirsiniz." />
+      <CardHeader icon={<KeyRound />} title={m.eski.baslik} description={m.eski.aciklama} />
       <div className="space-y-2 px-5 pb-5">
         {yer === "konsol" ? (
           <Button variant="secondary" onClick={() => setOpen(true)} className="max-sm:w-full">
-            Paneldeki eski AsilPOS anahtarını sil
+            {m.eski.sil}
           </Button>
         ) : (
-          <KonsolNotu href={konsolUrl} konu="Eski anahtarı silmek" />
+          <KonsolNotu href={konsolUrl} konu={m.eski.konsolda} />
         )}
       </div>
       {open ? (
         <ConfirmPasswordDialog
-          title="Eski AsilPOS anahtarı silinsin mi?"
-          description="Anahtar bu şubeden silinir; öbür şubelerin AsilPOS anahtarları değişmez. Parolanızla onaylayın."
-          confirmLabel="Sil"
+          title={m.eski.pencereBaslik}
+          description={m.eski.pencere}
+          confirmLabel={m.pencere.onayla}
           danger
           onClose={() => setOpen(false)}
           onConfirm={async (password) => {
@@ -299,7 +267,7 @@ export function AsilposOldSecretCard({ branchId, yer = "ladmin", konsolUrl = nul
               return null;
             }
             setOpen(false);
-            toast.success("Eski AsilPOS anahtarı silindi");
+            toast.success(m.eski.silindi);
             return null;
           }}
         />

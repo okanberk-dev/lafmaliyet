@@ -103,6 +103,7 @@ export const asilposDurumMetin = katalog("AsilPOS bağlantısının durumu", {
       bekliyor: (gun: string) => `Kurulum bekliyor · son geçerlilik ${gun}`,
       kurulu: (gun: string) => `Kasa kurulu · son gün ${gun}`,
       kuruluGelmedi: "Kasa kurulu · henüz gün sonu gelmedi",
+      canli: (sube: string, gun: number) => `${sube} canlı: son ${gun} günde kasadan gün sonu geldi`,
       yeniKurulum: (gun: string | null) => `Bu şubede kurulu bir kasa var (${gun ? `son gün ${gun}` : "henüz gün sonu gelmedi"}). Yeni kurulum eski kasanın yerine geçer.`,
     },
     baskaSubede: {
@@ -200,6 +201,7 @@ export const asilposDurumMetin = katalog("AsilPOS bağlantısının durumu", {
       bekliyor: (gun) => `Waiting to be set up · valid until ${gun}`,
       kurulu: (gun) => `Till set up · last day ${gun}`,
       kuruluGelmedi: "Till set up · no end of day yet",
+      canli: (sube, gun) => `${sube} is live: the till sent an end of day in the last ${cogul(gun, "day", "days")}`,
       yeniKurulum: (gun) => `This branch already has a till set up (${gun ? `last day ${gun}` : "no end of day yet"}). The new setup replaces the old till.`,
     },
     baskaSubede: {
