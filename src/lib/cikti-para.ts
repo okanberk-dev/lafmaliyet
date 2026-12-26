@@ -78,6 +78,9 @@ export const CIKTI_PARA_SINIFI = {
   "arac:odemeler": para("ödemeler listesi", "arac"),
   "arac:kasa_raporlari": hazir("kasa raporları", "arac", "PN08. Hesap satırları kapsamın para biriminde (cashReportSummary › para)"),
   "arac:ara": parasiz("arama", "arac", "Ad, tür ve bağlantı; tutar yok"),
+  "arac:zayi_ikram": hazir("zayi ve ikram özeti", "arac", "AsilPOS satırının menü değeri ve kasanın ödenmez tutarı şubenin para biriminde; yabancı şubede malzeme maliyeti yok (Zayi & ikram ekranı gibi)"),
+  "arac:karaoke_ozeti": para("karaoke özeti", "arac", "Karaoke Türkiye'nin ekranıdır: rezervasyon tutarları Türk lirası"),
+  "arac:hammadde_fiyat_gecmisi": para("hammadde fiyat geçmişi", "arac", "Hammaddenin fiyatı ortak ve Türk lirası"),
 
   // ---- Panel asistanının öteki okuma araçları
   "arac:panel_rehberi": parasiz("panel rehberi", "arac", "Belgelerden metin; rakam yok"),
@@ -93,6 +96,10 @@ export const CIKTI_PARA_SINIFI = {
   "arac:stok_durumu": para("stok durumu", "arac", "Defterin değeri; kapı yalnız yöneticinin görünümünde (müdür ve personel ad ve durum görür, tutar yok). Mağazanın yanıtı az kalan ürünün adı ve adedi, tutarsız"),
   "arac:stok_donemi": para("stok dönemi", "arac", "Dönemin değeri ve mal girişleri"),
   "arac:stok_hareketleri": para("stok hareketleri", "arac", "Mal girişinin tutarı; kapı yalnız yöneticinin görünümünde (müdür ve personelin listesinde tutar yok)"),
+  "arac:kasadan_cikanlar": hazir("kasadan çıkanlar", "arac", "Kasa ekranının satırları, şubenin para biriminde; faturası gelmeyenler yalnız Türk lirası şubesinde"),
+  "arac:komisyon_kanallari": para("komisyon ve hakediş", "arac", "Komisyon & hakediş Türkiye'nin ekranıdır: faturalar ve hakediş Türk lirası"),
+  "arac:gunluk_ciro_kiyas": hazir("günlük ciro ve kıyas", "arac", "Genel bakış'ın günlük cirosu, şubenin para biriminde; Tümü ana para birimindeki kasalar"),
+  "arac:bugunun_icgoruleri": hazir("içgörüler", "arac", "Genel bakış'ın İçgörüler kartı; notlar şubenin para biriminde yazılır"),
   "arac:islem_rehberi": parasiz("işlem rehberi", "arac"),
 
   // ---- Sesli asistanın kendi araçları (src/server/asistan-ses/ek-araclar.ts)

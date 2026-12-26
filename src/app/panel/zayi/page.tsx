@@ -14,11 +14,11 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { businessDate } from "@/lib/cash-report";
-import { asilposReasonText, ikramTillDays, panelWasteCounts, productIkramClosed, productIkramNote } from "@/lib/asilpos/ikram";
+import { asilposReasonText, panelWasteCounts, productIkramClosed, productIkramNote } from "@/lib/asilpos/ikram";
 import { tillDayKey } from "@/lib/pos/tills";
 import { monthSource } from "@/lib/asilpos/switch";
 import { addDays, isCalendarDate, longDateTR, monthShortTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
-import { productLabel, qtyText, wasteKindLabel, type WasteKind } from "@/lib/waste";
+import { qtyText, wasteKindLabel } from "@/lib/waste";
 import { lateWasteDays, staffDeleteMode, staffWasteMode, wasteDayLabel, wasteItemText, type WasteDeleteMode, type WasteLock } from "@/lib/waste-requests";
 import type { Role } from "@/lib/constants";
 import { openableHref, opsLevel } from "@/lib/roles";
@@ -39,6 +39,7 @@ import type { SubeTipi } from "@/lib/sube-tipi";
 import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
 import { zayiMetin } from "@/lib/zayi-ekran-metin";
 import { ikramMetin, zayiIstekMetin } from "@/lib/zayi-metin";
+import { zayiKalemleri } from "@/lib/zayi-ozet";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { seciliPara } from "@/server/para";
 
@@ -319,28 +320,8 @@ async function WasteMonth({ month, today }: { month: string; today: string }) {
     wasteEntriesBetween(`${month}-01`, end),
   ]);
   const sum = model.wasteSummary(month);
-  // Gün sonu gelen (şube, gün) anahtarları (çok şube: kayıt yalnız kendi kasasının günü geldiyse düşer)
-  const asilposDays = ikramTillDays(model.ds.asilposIkram);
-  // Kalem başına: adet / miktar ve malzeme maliyeti (ürün: reçetenin malzeme toplamı, fire payı olmadan)
-  const rows = new Map<string, { kind: WasteKind; asilpos: boolean; name: string; unit: string; qty: number; cost: number; count: number }>();
-  const add = (key: string, base: { kind: WasteKind; asilpos: boolean; name: string; unit: string }, qty: number, cost: number) => {
-    const r = rows.get(key) ?? { ...base, qty: 0, cost: 0, count: 0 };
-    r.qty += qty;
-    r.cost += cost;
-    r.count += 1;
-    rows.set(key, r);
-  };
-  for (const e of entries) {
-    if (!panelWasteCounts(e, asilposDays)) continue;
-    add(`${e.kind}|${e.name}|${e.unit}`, { kind: e.kind, asilpos: false, name: e.name, unit: e.unit }, e.qty, yabanci ? 0 : model.wasteCost(e));
-  }
-  for (const w of model.countedWaste) {
-    if (w.source !== "asilpos" || w.date < `${month}-01` || w.date > end) continue;
-    const p = w.productId !== null ? model.productById.get(w.productId) : undefined;
-    const name = p ? productLabel(p) : (w.name ?? (w.kind === "zayi" ? m.asilposZayisi : m.asilposIkrami));
-    add(`asilpos|${w.kind}|${name}`, { kind: w.kind, asilpos: true, name, unit: "adet" }, w.qty, yabanci ? 0 : model.wasteCost(w));
-  }
-  const top = [...rows.values()].sort((a, b) => (yabanci ? b.count - a.count : b.cost - a.cost)).slice(0, 15);
+  // Kalem başına: adet / miktar ve malzeme maliyeti (asistanın zayi_ikram aracı da bu listeyi okur; src/lib/zayi-ozet.ts)
+  const top = zayiKalemleri(model, entries, month, { yabanci, adsiz: { zayi: m.asilposZayisi, ikram: m.asilposIkrami } }).slice(0, 15);
   const off = model.monthInfo.get(month)?.offRevenue ?? 0;
   const source = monthSource(month, model.ds.settings.asilposGecisGunu ?? null);
   const note = yabanci ? yabanciKayitNotu("zayi", subeYeri(await currentBranchScope(), await listBranches(), dil), para.birim, dil) : null;

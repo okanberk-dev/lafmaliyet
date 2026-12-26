@@ -100,6 +100,14 @@ e-posta aynı. Karar: mağaza seçiliyken Roller kartı mağazanın işini anlat
    (`tests/dil-iskelet.test.ts` › `SONRAKI`). Yalnız Türk kafesinin gördüğü kartlar (paket servis, Paraşüt) Türkçe kalır.
 2. Yönetim konsolunun Kullanıcılar'la ortak parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla çevrilir.
 
+**Birleşti (26 Aralık): asistan kasadan çıkanları, zayi ve ikramı, komisyonu, günlük ciroyu ve bugünün içgörülerini okur (dal
+`asistan-okuma-araclari`, #640, 0.169.0, göç yok).** Yedi salt okunur araç; her biri ekranının kendi okuyucusunu çağırır. Zayi ve
+ikram, karaoke ve hammadde fiyat geçmişi Claude bağlantısında da var. Kaydın notu, nedeni ve kişi adı verilmez; bir soruda en çok 31 gün
+ya da bir ay. Araçlar yalnız bütün şubeleri gören yöneticinin (sınırlı yöneticiye açılması yukarıda, ayrı iş). Açık kalan:
+gerçek modelle denenmedi (testler sahte modelle); Kıyas kartı ekrandan kalktığı hâlde `docs/KIYAS.md` ve `docs/BUGUN.md` onu
+hâlâ anlatıyor, belge düzeltmesi ayrı iş. Zayi & ikram'ın gün görünümü Tümü seçiliyken yalnız AsilPOS günü olan ilk şubenin
+kasa satırlarını gösterir (asistan bütün şubelerinkini verir ve bunu söyler); ekranın şube şube göstermesi ayrı iş.
+
 **Birleşti (26 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.168.0,
 göç yok).** Yükleme iskeleti, içeriği okunamayan bildirim, açılış düzeltmesi cümlesi, harcamanın kaynak notu, yabancı şubenin dışa aktarım
 dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe görende her şey aynı ([docs/DIL.md](docs/DIL.md) › İndirilen dosyalar).

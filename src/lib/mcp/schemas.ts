@@ -121,6 +121,31 @@ export const araInput = z
   })
   .strict();
 
+export const zayiIkramInput = z
+  .object({
+    ay: zAy.optional().describe("Ay, YYYY-MM: ayın özeti ve kalemleri; ay da gün de verilmezse bu ay"),
+    gun: zGun.optional().describe("Gün, YYYY-MM-DD: o günün kayıtları ve AsilPOS satırları; ay ile birlikte verilmez"),
+    limit: zLimit(15, 60),
+    sube: zSube,
+  })
+  .strict();
+
+export const karaokeOzetiInput = z
+  .object({
+    ay: zAy.optional().describe("Ay, YYYY-MM; verilmezse bu ay"),
+    sube: zSube,
+  })
+  .strict();
+
+export const hammaddeFiyatGecmisiInput = z
+  .object({
+    hammadde: zAd.optional().describe("Hammadde adı ya da bir parçası (ör. süt); verilmezse son 30 günde fiyatı değişen hammaddeler"),
+    baslangic: zGun.optional().describe("İlk gün, YYYY-MM-DD; yalnız hammadde ile. İkisi de verilmezse son 31 gün"),
+    bitis: zGun.optional().describe("Son gün, YYYY-MM-DD (en çok 31 gün; bugünden sonra olamaz)"),
+    limit: zLimit(20, 60),
+  })
+  .strict();
+
 export type AyOzetiInput = z.output<typeof ayOzetiInput>;
 export type UrunKarliligiInput = z.output<typeof urunKarliligiInput>;
 export type ZamEtkisiInput = z.output<typeof zamEtkisiInput>;
@@ -128,3 +153,6 @@ export type TedarikciOzetiInput = z.output<typeof tedarikciOzetiInput>;
 export type OdemelerInput = z.output<typeof odemelerInput>;
 export type KasaRaporlariInput = z.output<typeof kasaRaporlariInput>;
 export type AraInput = z.output<typeof araInput>;
+export type ZayiIkramInput = z.output<typeof zayiIkramInput>;
+export type KaraokeOzetiInput = z.output<typeof karaokeOzetiInput>;
+export type HammaddeFiyatGecmisiInput = z.output<typeof hammaddeFiyatGecmisiInput>;

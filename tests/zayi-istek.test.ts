@@ -163,5 +163,7 @@ test("kaynak: eylemlerin rolleri; kip sunucuda; personel yükleyicisi ham yük v
   assertNoLira(board, "zayi formu");
   // Yöneticinin onay kartı maliyeti aynı fonksiyondan (engine wasteCost)
   assert.match(read("src/lib/calc/engine/model.ts"), /function wasteCost\(/);
-  assert.match(read("src/app/panel/zayi/page.tsx"), /model\.wasteCost\(e\)/);
+  // Sayfanın ay özeti ve asistanın zayi_ikram aracı aynı listeden (0.169.0): maliyet motorun wasteCost'uyla
+  assert.match(read("src/app/panel/zayi/page.tsx"), /zayiKalemleri\(model, entries, month,/);
+  assert.match(read("src/lib/zayi-ozet.ts"), /model\.wasteCost\(e\)/);
 });

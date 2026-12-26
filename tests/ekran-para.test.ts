@@ -396,6 +396,7 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
     // tutarı ve Ödemeler'in hatırlatıcı cümlesi Türk lirasıyla, yabancı şubede çizilmez ve yazılmaz.
     // Asistanın önerisi (AS1-7): İçgörüler'deki öneri ve kartı yalnız ana para birimli görünümde; kart sözleşmenin Türk
     // lirası önizlemesiyle açılır (yabancı şube önerisiz döner)
+    // Asistanın "bugünün içgörüleri" okuması: kartın kendisi gibi model yalnız ana para birimli kapsamda yüklenir
     // Genel bakış'ın katalogları: Türkiye görünümünün uyarı ve fiyat kontrolü cümleleri (iki dilde birer satır)
     // Gelir-gider: motorun satır ve hücre metinlerinin çevirisi Türkiye görünümünün tablosunda
     // Açılış düzeltmesi: AsilPOS'un saklanan cümlesini tanıyan kalıp (okur, tutar yazmaz)
@@ -475,6 +476,8 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/server/actions/notifications.ts",
       "src/server/actions/notifications.ts",
       "src/server/ai/assistant/read-tools.ts",
+      "src/server/assistant-reads/index.ts",
+      "src/server/assistant-reads/index.ts",
       "src/server/cari/kasa.ts",
       "src/server/data/kayip-onleme.ts",
       "src/server/data/model-once.ts",

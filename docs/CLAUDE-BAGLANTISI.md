@@ -50,15 +50,15 @@ tahmini (Ay sonu tahmini kartıyla aynı hesap: temkinli / orta / iyimser kâr, 
 az; [AY-SONU-TAHMINI.md](AY-SONU-TAHMINI.md)), olağan bir ayda günlük başabaş; ürünlerin maliyeti, kârı, satış adedi, menü sınıfı; hammadde zamlarının aylık etkisi ve önerilen fiyatlar;
 tedarikçilerin fatura toplamları, ödendi / kalan borç, vadeler, fatura numaraları; ödenmemiş ve yaklaşan ödemeler,
 hatırlatıcıların başlıkları ve tutarları, 6 haftalık nakit planının haftalık toplamları; gün sonu kasa raporlarının
-tutarları ve kasa farkları; ürün, hammadde ve tedarikçi adları.
+tutarları ve kasa farkları; ürün, hammadde ve tedarikçi adları; 0.169.0'dan beri zayi ve ikramın kalemleri ve maliyeti,
+karaokenin ay toplamları ve doluluğu, hammaddelerin fiyat geçmişi.
 
 **Görmez:** parolalar ve anahtarlar; kimsenin e-postası; tedarikçilerin IBAN'ı, vergi numarası, telefonu, adresi,
-yetkili kişisi; notlar ve açıklamalar (fatura açıklaması, kasa raporu notu, "neye çıktı", hatırlatıcı notu); kasa
-raporunu giren ya da kasayı sayan personelin adı; müşteri adları; kişi başına maaş (yalnız toplam personel gideri).
+yetkili kişisi; notlar ve açıklamalar (fatura açıklaması, kasa raporu notu, "neye çıktı", hatırlatıcı notu, zayi, ikram ve
+iptalin nedeni, fiyat kaydının notu); kasa raporunu giren, kasayı sayan ya da zayiyi kaydeden personelin adı; müşteri ve
+karaoke misafirinin adları; kişi başına maaş (yalnız toplam personel gideri).
 Dışarıdan gelen adlar (ürün, tedarikçi, hammadde, fatura no) satır sonu ve görünmez karakterlerden temizlenir, en çok
 80 karaktere kısalır. Bu kurallar `tests/claude-araclar.test.ts`'in sızıntı taramasıyla sabittir.
-
-Bu sürümde karaoke, zayi / ikram ve hammadde fiyat geçmişi araçları **yok** (sonraya bırakıldı).
 
 ## 3. Araçlar
 
@@ -71,9 +71,12 @@ Bu sürümde karaoke, zayi / ikram ve hammadde fiyat geçmişi araçları **yok*
 | `odemeler` (Ödenmemiş ve yaklaşan ödemeler) | Geciken, bu hafta, bu ay, 45 gün; istenirse 6 haftalık nakit planı | "Bu hafta ne ödeyeceğiz?", "Geciken ödeme var mı?" | Ödemeler & hatırlatıcılar, Nakit planı |
 | `kasa_raporlari` (Gün sonu kasa raporları) | En çok 92 günün Z toplamı, nakit, kart, yemek kartı, Z'deki online (platformlar), kasa farkı, raporu girilmemiş günler | "Geçen hafta kasa tuttu mu?", "Ekimde toplam kart ne?" | Kasa raporu |
 | `ara` (Ürün, hammadde, tedarikçi ara) | Adla arama, tür ve ekran bağlantısı (tutar yok) | "Süt adlı hammaddeler hangileri?" | ⌘K arama |
+| `zayi_ikram` (Zayi ve ikram) | `ay`: ayın zayi ve ikram kaydı, malzeme maliyeti, ikramın menü değeri, en çok giden kalemler; `gun`: o günün kayıtları, AsilPOS'un ikram, ödenmez ve zayi satırları, Z ile karşılaştırma | "Bu ay ne kadar zayi verdik?", "Dün ne ikram edildi?" | Zayi & ikram |
+| `karaoke_ozeti` (Karaoke ay özeti) | Ayın rezervasyon sayısı, saati, tutarı ve iptalleri, rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali | "Bu ay karaoke nasıl gidiyor?" | Karaoke, Karaoke › Doluluk |
+| `hammadde_fiyat_gecmisi` (Hammadde fiyat geçmişi) | Bir hammaddenin en çok 31 günlük fiyat kayıtları, bugünkü ve önceki fiyatı; ad verilmezse son 30 günde fiyatı değişen hammaddeler | "Süt en son ne zaman zamlandı?" | Hammaddeler |
 
-**Şube** (şube kapsamı C, 24 Kasım 2026): `ay_ozeti`, `urun_karliligi`, `zam_etkisi`, `odemeler` ve `kasa_raporlari`
-isteğe bağlı `sube` alır (adı ya da kimliği, ör. "Marina"; "hepsi" bütün şubeler). Verilmezse Claude bağlantısında
+**Şube** (şube kapsamı C, 24 Kasım 2026): `ay_ozeti`, `urun_karliligi`, `zam_etkisi`, `odemeler`, `kasa_raporlari`,
+`zayi_ikram` ve `karaoke_ozeti` isteğe bağlı `sube` alır (adı ya da kimliği, ör. "Marina"; "hepsi" bütün şubeler). Verilmezse Claude bağlantısında
 bütün şubeler, panel asistanında yöneticinin seçimi. Her cevap `kapsam` yazar ("Tümü", "Marina"); `tedarikci_ozeti` ve
 `ara` "Firma geneli"dir. Nakit planı firmanındır (şube verilse de bütün şubelerle). Kapalı ya da bilinmeyen şube
 seçenekleriyle söylenir; şubesine kilitli hesap başka şubeyi isteyemez.
@@ -112,7 +115,8 @@ Ekranı o şubede açık olan araçlar şubenin para biriminde çalışır ([PAR
 şubenin Genel bakış ve Gelir-gider rakamlarını verir: POS cirosu, KDV hariç ciro ülkenin oranıyla, şubenin sabit giderleri
 ve aylık harcamaları, "kayıtlı giderlerle" kâr; `paraBirimi` ve ekranın notu (`not`) alanı. Mal maliyeti, reçeteye göre
 kâr, ay sonu tahmini ve başabaş yoktur (ekranlarda da yok). `kasa_raporlari` hesap satırlarını şilinle yazar
-("1.555.554 KES"). Öteki tutar taşıyan araçlar kapalı kalır.
+("1.555.554 KES"). `zayi_ikram` yabancı para birimli kafede kayıt sayısı ve AsilPOS'un menü değeriyle çalışır, malzeme
+maliyeti vermez; mağazada ekranı gibi kapalıdır. Öteki tutar taşıyan araçlar kapalı kalır.
 
 ## 4. Kaldırmak ve yeniden bağlanmak
 

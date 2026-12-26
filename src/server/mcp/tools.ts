@@ -4,14 +4,17 @@ import "server-only";
 
 import type { z } from "zod";
 
-import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
+import { asilposIkramCheck } from "@/lib/asilpos/ikram";
+import { ALL_BRANCHES, branchScopeLabel, KARAOKE_ELSEWHERE, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { latestSalesMonth } from "@/lib/calc/insights";
 import { PRICE_ALERT_DAYS } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
 import { cashReportSummary, type CashTillLike } from "@/lib/mcp/answers/cash";
-import { checkRange, ToolInputError } from "@/lib/mcp/answers/common";
+import { checkRange, temizSubeler, ToolInputError } from "@/lib/mcp/answers/common";
+import { degisenHammaddeler, eslesenHammaddeler, hammaddeBul, hammaddeGecmisi } from "@/lib/mcp/answers/fiyat-gecmisi";
+import { karaokeAyi } from "@/lib/mcp/answers/karaoke";
 import { monthSummary, yearSummary } from "@/lib/mcp/answers/month";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { sharedPaymentsAnswer, upcomingPayments } from "@/lib/mcp/answers/payments";
@@ -19,14 +22,19 @@ import { priceRiseImpact } from "@/lib/mcp/answers/prices";
 import { productProfitability } from "@/lib/mcp/answers/products";
 import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
-import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "@/lib/mcp/schemas";
+import { zayiAyi, zayiGunu, type ZayiKasasi } from "@/lib/mcp/answers/zayi";
+import { araInput, ayOzetiInput, hammaddeFiyatGecmisiInput, karaokeOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "@/lib/mcp/schemas";
 import type { ParaBicimi } from "@/lib/format";
 import { sesAyOzeti, sesYabanciAyOzeti, sesYabanciYilOzeti, sesYilOzeti } from "@/lib/kisisel-ucret";
 import { kapsamParasi } from "@/lib/para";
-import { addDays, daysBetween, todayTR } from "@/lib/reminders";
+import { featureInScope, kapsamSubeTipi } from "@/lib/branch-features";
+import { businessDay, computeOccupancy, dayStart, monthPeriod } from "@/lib/karaoke/occupancy";
+import { addDays, daysBetween, shiftMonth, todayTR } from "@/lib/reminders";
+import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 import { brutMarjEkranda, subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
 import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { cashReportsBetween, firstCashReportDate, previousCarryOver, previousCarryOverByBranch } from "@/server/data/cash-reports";
 import { raporBeklentisi } from "@/server/data/cash-late";
@@ -34,13 +42,16 @@ import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadSearchIndex } from "@/server/data/search";
 import { loadSupplierLedger } from "@/server/data/suppliers";
+import { dayWaste, wasteEntriesBetween } from "@/server/data/waste";
+import { loadMonthStats } from "@/server/karaoke/board";
+import { loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { loadUpcoming } from "@/server/notify/digest";
 
 /*
  * Claude bağlantısının araçları (docs/CLAUDE-BAGLANTISI.md): her biri panelin okuyucusundan veriyi alır, saf yanıt
  * kurucusuna (src/lib/mcp/answers/*) verir. Yalnız okur: buradaki her @/server içe aktarımı
  * tests/claude-guvenlik.test.ts'teki izin listesinde; yazan (ensure*, eşitleme, hava durumu, kayıt) hiçbir şey
- * çağrılmaz. Ertelenenler (CRITIQUE2 §6): karaoke_ozeti, zayi_ikram, hammadde_fiyat_gecmisi.
+ * çağrılmaz.
  */
 
 export interface ToolContext {
@@ -107,7 +118,8 @@ async function scoped(
   cikti: CiktiAdi,
   fn: (scope: BranchScope, label: string, ek: { para: ParaBicimi; branches: readonly BranchRow[] }) => Promise<Record<string, unknown>>,
 ): Promise<Record<string, unknown>> {
-  const [branches, lock, current] = await Promise.all([listBranches(), staffBranchLock(), currentBranchScope()]);
+  const [kutuk, lock, current] = await Promise.all([listBranches(), staffBranchLock(), currentBranchScope()]);
+  const branches = temizSubeler(kutuk);
   const picked = raw === undefined ? { scope: current } : mcpBranchScope(raw, branches);
   if ("error" in picked) throw new ToolInputError(picked.error);
   const scope: BranchScope = picked.scope;
@@ -116,6 +128,33 @@ async function scoped(
   const kapali = yabanciKapsamKapali(cikti, scope, branches);
   if (kapali) return kapaliYanit(label, kapali);
   return { kapsam: label, ...(await withBranchScope(scope, () => fn(scope, label, { para: kapsamParasi(scope, branches), branches }))) };
+}
+
+/** hammadde_fiyat_gecmisi: bir soruda en çok bu kadar gün */
+const FIYAT_ARALIGI = 31;
+
+/**
+ * Ekranı şubenin tipinde kapalı araç (mağazada Zayi & ikram, Karaoke): ekranın kapalı kartının cümlesi; açıksa null.
+ * Kapsamın tipi ekranlardaki gibi yalnız tek şube seçiliyken var ("Tümü"de her ekran açık)
+ */
+function tipKapisi(href: string, scope: BranchScope, branches: readonly BranchRow[]): { kapali: string } | null {
+  const ekran = tipliEkran(href);
+  if (!ekran || ekranTipteAcik(href, kapsamSubeTipi(scope, branches))) return null;
+  const { baslik, neden } = tipKapaliMetni(ekran, "tr");
+  return { kapali: `${baslik}. ${neden}` };
+}
+
+/** zayi_ikram'ın günü: kapsamın kasalarının AsilPOS satırları ve Z karşılaştırması (e-postadaki denetimle aynı işlev) */
+async function zayiKasalari(gun: string, scope: BranchScope, branches: readonly BranchRow[], para: ParaBicimi): Promise<ZayiKasasi[]> {
+  const kasalar = scope === ALL_BRANCHES ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
+  return Promise.all(
+    kasalar.map(async (b) => {
+      const asilpos = await loadDayAsilposIkram(gun, undefined, b.id);
+      const z = asilpos?.received ? (await dayWaste(gun, b.id)).asilpos : null;
+      const denetim = z && z.offRevenue !== null ? asilposIkramCheck(z.offRevenue, z.listValue, para, z.byKind) : null;
+      return { id: b.id, ad: b.name, asilpos, denetim };
+    }),
+  );
 }
 
 /** Firma geneli araçların kapsamı (arama): şubeye bölünmez */
@@ -285,6 +324,83 @@ export const TOOLS = [
     description: "Ürün, hammadde ve tedarikçi adlarında arar; ad, tür ve panel bağlantısı döner (tutar yok). Örnek: 'Latte hangi boylarda var?', 'Süt adlı hammaddeler hangileri?'" + DESCRIPTION_TAIL,
     inputSchema: araInput,
     run: async (args, ctx) => ({ kapsam: COMPANY_WIDE, ...searchResults(await loadSearchIndex(), args.metin, ctx) }),
+  }),
+  tool({
+    name: "zayi_ikram",
+    title: "Zayi ve ikram",
+    description:
+      "Zayi & ikram ekranı. `ay`: ayın kayıt sayısı, malzeme maliyeti, ikramın menü değeri, kasanın ödenmez tutarı ve en çok giden kalemler. `gun`: o günün kayıtları, AsilPOS'un ikram, ödenmez ve zayi satırları ve Z'deki ödenmez tutarıyla karşılaştırma. Örnek: 'Bu ay ne kadar zayi verdik?'." +
+      DESCRIPTION_TAIL,
+    inputSchema: zayiIkramInput,
+    run: async (args, ctx) => {
+      if (args.ay && args.gun) throw new ToolInputError("Ay ya da günden yalnız birini verin");
+      const bugun = businessDate(ctx.now);
+      const ay = args.ay ?? bugun.slice(0, 7);
+      if (ay > bugun.slice(0, 7)) throw new ToolInputError("Ay bu aydan sonra olamaz");
+      if (args.gun) checkRange(args.gun, args.gun, { maxDays: 1, today: bugun });
+      return scoped(args.sube, "arac:zayi_ikram", async (scope, _label, { para, branches }) => {
+        const kapali = tipKapisi("/panel/zayi", scope, branches);
+        if (kapali) return kapali;
+        if (args.gun) {
+          const { gun } = args;
+          const [entries, kasalar] = await Promise.all([wasteEntriesBetween(gun, gun), zayiKasalari(gun, scope, branches, para)]);
+          const subeAdi = (id: string) => branches.find((b) => b.id === id)?.name ?? "kapalı şube";
+          return { ...zayiGunu(entries, kasalar, { gun, tumu: scope === ALL_BRANCHES, limit: args.limit, subeAdi }, { base: ctx.base, para }) };
+        }
+        const [model, entries] = await Promise.all([loadModel(), wasteEntriesBetween(`${ay}-01`, addDays(`${shiftMonth(ay, 1)}-01`, -1))]);
+        return { ...zayiAyi(model, entries, { ay, limit: args.limit }, { base: ctx.base, para }) };
+      });
+    },
+  }),
+  tool({
+    name: "karaoke_ozeti",
+    title: "Karaoke ay özeti",
+    description:
+      "Karaoke ekranının ay kartı ve Doluluk: ayın rezervasyon sayısı, saati, tutarı ve iptalleri, rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali ve kaç gün önceden ayrıldığı. Yalnız ayın toplamları: misafir adı ve tek tek rezervasyon yok. Örnek: 'Bu ay karaoke nasıl gidiyor?'." +
+      DESCRIPTION_TAIL,
+    inputSchema: karaokeOzetiInput,
+    run: async (args, ctx) => {
+      const bugun = businessDay(ctx.now.getTime());
+      const buAy = todayTR(ctx.now).slice(0, 7);
+      const ay = args.ay ?? buAy;
+      if (ay > buAy) throw new ToolInputError("Ay bu aydan sonra olamaz");
+      return scoped(args.sube, "arac:karaoke_ozeti", async (scope, _label, { branches }) => {
+        const kapali = tipKapisi("/panel/karaoke", scope, branches);
+        if (kapali) return kapali;
+        // Karaoke yalnız karaokesi açık şubede (ekranın kendi kapısı)
+        if (!featureInScope("karaoke", scope, branches)) return { kapali: KARAOKE_ELSEWHERE };
+        const period = monthPeriod(ay, bugun);
+        const [stats, sessions, { hours }] = await Promise.all([loadMonthStats(ay), loadOccupancySessions(new Date(dayStart(period.from)), new Date(dayStart(period.to))), readKaraokeHours()]);
+        return { ...karaokeAyi({ ay, stats }, { ...computeOccupancy(sessions, period, { hours }), period, hours }, ctx) };
+      });
+    },
+  }),
+  tool({
+    name: "hammadde_fiyat_gecmisi",
+    title: "Hammadde fiyat geçmişi",
+    description:
+      "Hammaddeler ekranının fiyat geçmişi. `hammadde` verilirse o hammaddenin en çok 31 günlük fiyat kayıtları (birim ve paket fiyatı, önceki kayda göre değişim), bugünkü fiyatı, aralıktan önceki son fiyatı ve ilk kaydı (daha eskisi için aralığı geriye al); verilmezse son 30 günde fiyatı en az %5 artan ve düşen hammaddeler. Örnek: 'Süt en son ne zaman zamlandı?'. Zamların kâra etkisi için zam_etkisi." +
+      DESCRIPTION_TAIL,
+    inputSchema: hammaddeFiyatGecmisiInput,
+    run: async (args, ctx) => {
+      const bugun = todayTR(ctx.now);
+      const verilen = args.baslangic ?? args.bitis;
+      if (!args.hammadde && verilen) throw new ToolInputError("Tarih aralığı yalnız bir hammadde adıyla verilebilir");
+      const bitis = args.bitis ?? (args.baslangic && addDays(args.baslangic, FIYAT_ARALIGI - 1) < bugun ? addDays(args.baslangic, FIYAT_ARALIGI - 1) : bugun);
+      const baslangic = args.baslangic ?? addDays(bitis, 1 - FIYAT_ARALIGI);
+      checkRange(baslangic, bitis, { maxDays: FIYAT_ARALIGI, today: bugun });
+      // Reçetenin fiyatı bütün şubelerde aynı: araç şube sormaz, seçili kapsamın para birimi ve tipi kapısı işler
+      return scoped(undefined, "arac:hammadde_fiyat_gecmisi", async (scope, _label, { branches }) => {
+        const kapali = tipKapisi("/panel/hammaddeler", scope, branches);
+        if (kapali) return kapali;
+        const model = await loadModel();
+        if (!args.hammadde) return { ...degisenHammaddeler((await loadPriceAlerts(model)).changes, { gun: PRICE_ALERT_DAYS, limit: args.limit }, ctx) };
+        const bulunan = hammaddeBul(model.ds.ingredients, args.hammadde);
+        if ("eslesenler" in bulunan) return eslesenHammaddeler(bulunan);
+        const { hammadde } = bulunan;
+        return { ...hammaddeGecmisi(hammadde, (model.ds.ingredientPrices ?? []).filter((r) => r.ingredientId === hammadde.id), { baslangic, bitis, limit: args.limit }, ctx) };
+      });
+    },
   }),
 ] as const;
 

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AnimatedNumber } from "@/components/akmanos/charts/animated-number";
 import { DilAlani } from "@/components/dil/dil-alani";
 import { dilMetin } from "@/components/dil/dil-metin";
-import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { useIsYeri } from "@/components/panel/is-yeri";
 import { toastUnreachable, useActionTransition } from "@/components/ui/action-error";
@@ -33,6 +33,7 @@ import { authMetin } from "@/lib/auth-metin";
 import { seciliKalanlar } from "@/lib/branches";
 import { ROLE_ORDER, type Role } from "@/lib/constants";
 import { cozHata } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { kullaniciHata } from "@/lib/kullanici-hata-metin";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
 import { rolMetin } from "@/lib/rol-metin";
@@ -318,7 +319,7 @@ function UsersList({
   const yonetici = useMetin(yoneticiMetin);
   const roller = useMetin(rolMetin);
   const dil = useDil();
-  const { num } = useBicim();
+  const { num } = ortakBicim(dil);
   /**
    * Yönetici satırı herkese (asıl yönetici dahil) salt okunur: yönetici hesaplarını yalnız asıl yönetici Yönetim
    * konsolunda yönetir (docs/ROLLER.md › Yönetici hesapları; sunucu aynı kuralı denetler). Müdür ve personel satırları

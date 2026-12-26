@@ -20,6 +20,19 @@ export function bulkUnit(unit: string): { per: string; scale: number } {
   return { per: unit, scale: 1 };
 }
 
+/**
+ * Hammaddenin fiyat kayıtları (eskiden yeniye) birim fiyatıyla: her kaydın bir önceki kayda göre değişimi (0,04 = %4 artış;
+ * ilk kayıtta ve öncekinin fiyatı yokken null). Hammadde penceresinin geçmiş listesi ve hammadde_fiyat_gecmisi aracı
+ */
+export function fiyatGecmisi<T extends { price: number; size: number }>(kayitlar: readonly T[]): { h: T; birim: number; degisim: number | null }[] {
+  const birimOf = (k: T | undefined) => (k?.size ? k.price / k.size : 0);
+  return kayitlar.map((h, i) => {
+    const birim = birimOf(h);
+    const onceki = birimOf(kayitlar[i - 1]);
+    return { h, birim, degisim: onceki ? birim / onceki - 1 : null };
+  });
+}
+
 /** Birim fiyat okunur birimle: 0,04864 ₺/ml → "48,64 ₺/L"; 1 ₺'nin altındaki adet fiyatı kuruşun altına iner */
 export function bulkPrice(unitPrice: number, unit: string): string {
   const b = bulkUnit(unit);

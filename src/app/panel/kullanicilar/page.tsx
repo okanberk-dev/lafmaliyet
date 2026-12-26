@@ -11,7 +11,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { adminTwoFactorRequired } from "@/lib/admin-security";
 import { isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { silinenAdi, silinmis, tillBranches, tumuMu } from "@/lib/branches";
-import { bicim } from "@/lib/dil/bicim";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { subesizKalamaz } from "@/lib/perakende/magaza-yetkileri";
 import { hesapKapsami, KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { yoneticiMetin } from "@/lib/yonetici-metin";
@@ -70,7 +70,7 @@ async function UsersContent() {
   const kapsamli = kapsamliMi(me);
   const dil = await istekDili();
   const m = kullanicilarMetin(dil);
-  const { tarihSaat, num } = bicim(dil);
+  const { tarihSaat, num } = ortakBicim(dil);
   const db = getDb();
   const now = new Date();
   // Şube seçiliyken o şubenin ve şubesiz hesaplar (şube ayrımı doğrulaması); öbür şubelerinki sayı olarak
