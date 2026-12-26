@@ -598,6 +598,8 @@ export interface BekleyenTasima {
   hedefAd: string | null;
   /** Seçimden ayrı gönderilen taşıma (başka bölümden buraya alma, birden çok yere yerleştirme): ekrandaki seçim durur */
   ek?: true;
+  /** Bunun ardından gönderilecekler (birden çok yere yerleştirme): sayfa yenilense de sıra sürer */
+  kalan?: BekleyenTasima[];
 }
 
 /** Saklanan metni okur; bozuk ya da eksik kayıt null (gönderilemez) */
@@ -608,7 +610,8 @@ export function bekleyenTasimaOku(ham: string | null): BekleyenTasima | null {
     const p = bolumTasiSemasi.safeParse(v?.girdi);
     if (!p.success) return null;
     const ad = (x: unknown) => (typeof x === "string" ? x : null);
-    return { girdi: p.data, kaynakAd: ad(v?.kaynakAd), hedefAd: ad(v?.hedefAd), ...(v?.ek === true ? { ek: true as const } : {}) };
+    const kalan = (Array.isArray(v?.kalan) ? v.kalan : []).flatMap((x) => bekleyenTasimaOku(JSON.stringify(x)) ?? []);
+    return { girdi: p.data, kaynakAd: ad(v?.kaynakAd), hedefAd: ad(v?.hedefAd), ...(v?.ek === true ? { ek: true as const } : {}), ...(kalan.length ? { kalan } : {}) };
   } catch {
     return null;
   }

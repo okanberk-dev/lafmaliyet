@@ -38,14 +38,15 @@ let okut: (kod: string) => Promise<OkutmaYaniti> = async () => ({ tur: "ret", me
 let aranan: string[] = [];
 let toplu: { adlar: string[] }[] = [];
 let topluAg = false;
+let gizli = false;
 const cihaz = new Map<string, string>();
 
 const liste = (yer: number | null): Bolumdekiler => {
-  const urunler = Object.keys(stok).map(Number).filter((u) => (stok[u][yer ?? 0] ?? 0) > 0);
+  const urunler = gizli ? [] : Object.keys(stok).map(Number).filter((u) => (stok[u][yer ?? 0] ?? 0) > 0);
   const yerli = yer === null && urunler.some((u) => yerlesim[u]);
   return {
     urunler: urunler.map((id) => ({ id, ad: `Product ${id}`, nitelikler: [], sku: null, barkod: `kod-${id}`, kategoriYolu: null, adet: stok[id][yer ?? 0], ...(yerli && yerlesim[id] ? { yerlesim: yerlesim[id] } : {}) })),
-    gizli: 0,
+    gizli: gizli ? Object.keys(stok).length : 0,
     sayimda: false,
     bekleyen: 0,
     dagilim: true,
@@ -105,6 +106,7 @@ after(() => {
 beforeEach(() => {
   [stok, yerlesim, gonderilen, ag, aranan, toplu, topluAg] = [{ 1: { 0: 10 }, 2: { 0: 4 }, 3: { 0: 6 } }, {}, [], null, [], [], false];
   cihaz.clear();
+  gizli = false;
 });
 
 const otur = async (ms = 1) => {
@@ -249,6 +251,24 @@ test("yarım kalan seçim silinince kalkar ve bir daha önerilmez; hiçbir şey 
   assert.deepEqual([secili(s), cihaz.has("asilpos.bolum-secim:nairobi:1")], [{}, false]);
 });
 
+test("yarım kalan seçim kör sayım ürünleri gizlerken sürdürülürse kaybolmaz: sayım bitince yeniden önerilir", async () => {
+  let s = await ac({ depo: 1, kaynak: null, hedef: 2 });
+  await okut("kod-1");
+  await okut("kod-2");
+  s.kaldir();
+  gizli = true;
+  s = await ac({});
+  await bas(s, "data-taslagi-surdur");
+  await otur();
+  assert.deepEqual(secili(s), {});
+  s.kaldir();
+  gizli = false;
+  s = await ac({});
+  assert.match(metin(s, "data-secim-taslagi"), /No section → Shelf A2: 2 products/);
+  await bas(s, "data-taslagi-surdur");
+  assert.deepEqual(secili(s), { 1: 10, 2: 4 });
+});
+
 test("başka bölümdeki ürün okutulunca buraya alınır: hedef seçilince, yazılan adetle; ekrandaki seçim durur, geri alınır", async () => {
   stok[3] = { 1: 6 };
   const s = await ac({ depo: 1, kaynak: null });
@@ -307,6 +327,19 @@ test("birden çok yere yerleştirme: bölüm başına bir taşıma, biri reddedi
   assert.equal(metin(s, "data-tasima-bilgisi"), "6 moved");
   await bas(s, "data-tasimayi-geri-al");
   assert.deepEqual(stok[3], { 0: 6, 1: 0, 2: 0 });
+});
+
+test("birden çok yere yerleştirme: yanıt gelmeden sayfa yenilenirse yeniden denenince kalan yerler de gider, her biri bir kez", async () => {
+  yerlesim = { 3: { tur: "cok", yerler: [{ yer: "n:a1", adet: 4 }, { yer: "n:a2", adet: 2 }], sayimlar: [12], sec: 0 } };
+  let s = await ac({ depo: 1, kaynak: null, hedef: 1, not: "A1" });
+  ag = "yazildi";
+  await cagir(s.bul((e) => "onYerlestir" in e.props)[0], "onYerlestir", [{ bolumId: 1, adet: 4 }, { bolumId: 2, adet: 2 }]);
+  s.kaldir();
+  s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  await bas(s, "data-tasimayi-yinele");
+  await otur();
+  assert.deepEqual([giden(), stok[3], metin(s, "data-tasima-bilgisi")], [[[null, 1, [[3, 4]]], [null, 2, [[3, 2]]]], { 0: 0, 1: 4, 2: 2 }, "6 moved"]);
+  assert.equal([...cihaz.keys()].filter((k) => /tasima/.test(k)).length, 0, "bekleyen kayıt kalmaz");
 });
 
 test("birden çok yerli ürün: sayılanlar ve aynı adlı bölümler dolu gelir; toplamı bölümsüzü geçerse taşıma önerilmez", async () => {

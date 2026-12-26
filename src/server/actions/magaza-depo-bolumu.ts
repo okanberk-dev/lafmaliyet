@@ -116,11 +116,11 @@ export async function magazaBolumTasimalari(subeId: string, depoId: number, once
   });
 }
 
-/** Geçmiş bir taşımanın ürünleri ve adetleri */
-export async function magazaBolumTasimasininUrunleri(subeId: string, islemId: string) {
+/** Geçmiş bir taşımanın ürünleri ve adetleri; `sira` geçmişteki satırınki */
+export async function magazaBolumTasimasininUrunleri(subeId: string, sira: number) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => bolumTasimasininUrunleri(me, zSubeId.parse(subeId), islemId, getDb()));
+    return attempt(() => bolumTasimasininUrunleri(me, zSubeId.parse(subeId), sira, getDb()));
   });
 }
 

@@ -1,7 +1,6 @@
 import "server-only";
 
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { z } from "zod";
 
 import { hasFeature } from "@/lib/branch-features";
 import { adlariTekle, bolumleriEkleSemasi, urunYerlesimleri, type OkutulanYer, type SayimOkutmasi, type UrunYerlesimi } from "@/lib/perakende/bolum-yerlesim";
@@ -715,7 +714,8 @@ export async function esanlamliUrunler(kisi: StokKisisi, subeId: string, arama: 
 
 /** Yapılmış bir taşıma; adlar bölümün bugünkü adı */
 export interface GecmisTasima {
-  islemId: string;
+  /** Taşımanın defterdeki son satırı. İsteğin kimliği (`islemId`) verilmez: onunla yinelenen istek kör sayımın gizlediği adedi tahmin ettirir */
+  sira: number;
   an: string;
   /** Taşıyan; kaydı yoksa null */
   kisi: string | null;
@@ -784,7 +784,7 @@ export async function bolumTasimalari(kisi: StokKisisi, subeId: string, depoId: 
   }
   return {
     tasimalar: sayfa.map((r) => ({
-      islemId: r.islem_id,
+      sira: Number(r.sira),
       an: new Date(Number(r.an)).toISOString(),
       kisi: r.kisi,
       kaynak: r.kaynak === null ? null : { ad: r.kaynak_ad!, arsiv: r.kaynak_arsiv },
@@ -795,12 +795,13 @@ export async function bolumTasimalari(kisi: StokKisisi, subeId: string, depoId: 
   };
 }
 
-/** Bir taşımanın ürünleri, ada göre (`stok.say`); kör sayımın gizlediği ürünün yalnız sayısı */
-export async function bolumTasimasininUrunleri(kisi: StokKisisi, subeId: string, islemId: unknown, db: DB = getDb()): Promise<{ urunler: { id: number; ad: string; adet: number }[]; gizli: number }> {
+/** Bir taşımanın ürünleri, ada göre (`stok.say`); kör sayımın gizlediği ürünün yalnız sayısı. `sira`: `GecmisTasima.sira` */
+export async function bolumTasimasininUrunleri(kisi: StokKisisi, subeId: string, sira: unknown, db: DB = getDb()): Promise<{ urunler: { id: number; ad: string; adet: number }[]; gizli: number }> {
   const sube = await tasimaKapisi(db, kisi, subeId, false);
-  const p = z.uuid().safeParse(islemId);
-  if (!p.success) return { urunler: [], gizli: 0 };
-  const [satirlar, sayimlar] = await Promise.all([tasimaSatirlari(db, sube.id, [p.data]), gizleyenSayimlar(db, kisi, sube.id)]);
+  const h = s.magazaStokBolumHareketleri;
+  const [satir] = typeof sira === "number" && Number.isSafeInteger(sira) && sira > 0 ? await db.select({ islemId: h.islemId }).from(h).where(and(eq(h.id, sira), eq(h.branchId, sube.id))) : [];
+  if (!satir?.islemId) return { urunler: [], gizli: 0 };
+  const [satirlar, sayimlar] = await Promise.all([tasimaSatirlari(db, sube.id, [satir.islemId]), gizleyenSayimlar(db, kisi, sube.id)]);
   const gorunen = satirlar.filter((x) => !stokGizli(false, sayimlar, x));
   return { urunler: gorunen.map((x) => ({ id: x.id, ad: urunEtiketi(x), adet: Number(x.adet) })), gizli: satirlar.length - gorunen.length };
 }

@@ -73,7 +73,7 @@ export function GecmisTasimalar({ sube, depo, dil, yerel, surum }: { sube: strin
         {liste?.length ? (
           <ul className="divide-y divide-line" data-gecmis-listesi={liste.length}>
             {liste.map((t) => (
-              <Tasima key={t.islemId} t={t} sube={sube} dil={dil} yerel={yerel} />
+              <Tasima key={t.sira} t={t} sube={sube} dil={dil} yerel={yerel} />
             ))}
           </ul>
         ) : null}
@@ -111,13 +111,13 @@ function Tasima({ t, sube, dil, yerel }: { t: GecmisTasima; sube: string; dil: S
     if (urunler || calisan.current) return;
     calisan.current = true;
     setHata(false);
-    const r = await magazaBolumTasimasininUrunleri(sube, t.islemId).catch(() => null);
+    const r = await magazaBolumTasimasininUrunleri(sube, t.sira).catch(() => null);
     calisan.current = false;
     if (r?.ok) setUrunler(r.data.urunler);
     else setHata(true);
   };
   return (
-    <li className="flex flex-col gap-0.5 py-3 text-sm" data-gecmis-tasima={t.islemId}>
+    <li className="flex flex-col gap-0.5 py-3 text-sm" data-gecmis-tasima={t.sira}>
       <span className="font-medium text-ink [overflow-wrap:anywhere]">{m.satir(ad(t.kaynak), ad(t.hedef))}</span>
       <span className="text-xs text-ink-mute [overflow-wrap:anywhere]">
         <Zaman iso={t.an} yerel={yerel} />

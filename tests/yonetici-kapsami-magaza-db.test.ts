@@ -469,7 +469,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["birden çok bölüm", await bolum.magazaDepoBolumleriniEkle(MOMBASA, oteki.data.id, { adlar: ["x", "y"] })],
         ["taşımada ara", await bolum.magazaTasimadaAra(MOMBASA, "towel")],
         ["geçmiş taşımalar", await bolum.magazaBolumTasimalari(MOMBASA, oteki.data.id)],
-        ["geçmiş taşımanın ürünleri", await bolum.magazaBolumTasimasininUrunleri(MOMBASA, "00000000-0000-4000-8000-000000000001")],
+        ["geçmiş taşımanın ürünleri", await bolum.magazaBolumTasimasininUrunleri(MOMBASA, 1)],
       ] as const)
         assert.deepEqual(r, { ok: false, error: veri.STOK_BASKA_SUBE }, `${k}: ${ad}`);
       assert.deepEqual(await bolum.magazaBolumTasi(MOMBASA, TASI(oteki.data.id, otekiRaf.data.id, urunler.mombasa)), { ok: false, error: veri.STOK_BASKA_SUBE, kesin: true }, `${k}: bölümler arası taşıma`);

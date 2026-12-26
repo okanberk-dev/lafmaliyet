@@ -1801,6 +1801,7 @@ yukarıdakilerdir; aşağıdakilerin hiçbiri belge, okutma, sayım ya da kasaya
   Taşıma reddedilirse yer değişmez.
 - **Yarım kalan seçim** nereden, nereye ve ürünleriyle cihazda (kişi ve şube başına) durur; ekran yeniden açılınca **Sürdür** ya da
   **Seçimi sil** denir, o arada okutulan seçilmez. Sürdürülünce o anki stoğa kısılır; yedi günden eskisi önerilmez.
+  Ürünleri o an kör sayım gizliyorsa seçim silinmez, sayım bitince yeniden önerilir.
 - **Süz:** kategori, raf notu ve sayım ("24 Aralık · Ayşe · 45 ürün (Sayım #12)"). Not ve sayım yalnız Bölümsüz'de ve listedeki bir
   ürüne uyuyorsa vardır. Sayılan sayımlar: kasada gerçekten uygulanmış olanlar (devirde gerçek olan deneme sayımı da); deponun kendi
   sayımı her zaman, satış alanının sayımı yalnız ürünü ondan sonra uygulanan bir transfer bu depoya getirdiyse. Geri alınan okutma,
@@ -1808,12 +1809,16 @@ yukarıdakilerdir; aşağıdakilerin hiçbiri belge, okutma, sayım ya da kasaya
 - **Kendiliğinden seçilen:** ürün bu sayımların hepsinde tek yerde (raf notu; notsuzsa sayımın kendisi) okutulduysa ve bu deponun bölüm
   defteri onu henüz tanımıyorsa min(Bölümsüz, okutulan). Taşıma ve geri alınması birbirini götürür. Sonradan düzeltilen raf okutulanın
   yerine geçer, adedi bilinmez, seçilmez. Kişinin yaptığı seçim süzgeçle değişmez; sayılanlar **Sayılanı seç** ile eklenir.
-- **Birden çok yerde sayıldı:** her yer için bölüm ve adet; bölüm başına bir taşıma, sırayla gider. Okutulanların toplamı Bölümsüz'ü
+- **Birden çok yerde sayıldı:** her yer için bölüm ve adet; bölüm başına bir taşıma, sırayla gider (yanıt gelmeden
+  sayfa yenilenirse kalan yerler cihazda durur, **Yeniden dene** hepsini gönderir). Okutulanların toplamı Bölümsüz'ü
   aşıyorsa taşıma önerilmez, yeniden sayım söylenir. **Daha önce yerleştirilmiş:** defterin tanıdığı ürünün kalanı, adedi boş.
 - **Sayımda yazılan raflar** (deponun bölüm sayfası): Bölümsüz ürünlerin notları ürün sayısıyla; bölüm yapılır, aynı sayılan bölüme ya da
   başkasına yerleştirilir. Üçü de taşıma ekranını o rafla dolu açar; taşıyan kişidir.
+- **Bilinen sınır:** iki kişi aynı raf notunu aynı anda açarsa ikisinde de aynı adet seçili gelir. Bölümsüz'de yeterince mal varsa
+  iki taşıma da yazılır ve o rafta fazla görünür; toplam doğru kalır, biri geri alınarak düzelir.
 - **Geçmiş taşımalar** (`stok.say`): deponun taşımaları en yenisi üstte, yirmişer; an, kişi, bölümlerin bugünkü adı (arşivdeyse yazar),
-  ürün ve adet. Geri alma ayrı satırdır, listeden geri alınmaz.
+  ürün ve adet. Geri alma ayrı satırdır, listeden geri alınmaz. Satırın anahtarı defterin sırasıdır; isteğin kimliği ekrana gitmez
+  (kör sayan kişi onunla yinelenen istekten gizli adedi tahmin edebilirdi).
 - **Arama** dili Türkçe olmayan mağazada eşanlamlıları da bulur ("towel" → Havlu): tablo sunucudadır, ekran yalnız kimlik ister
   (`esanlamliUrunler`); bağlantı yoksa ad, kod ve nitelik araması çalışır.
 - **Kör sayım:** açık sayımın gizlediği ürün personelin listesinde, raflarında, sayımlarında ve geçmişinde yoktur, yalnız sayısı yazar.

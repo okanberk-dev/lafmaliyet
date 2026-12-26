@@ -85,6 +85,9 @@ function sakla(anahtar: string, b: BekleyenTasima | null) {
   }
 }
 
+/** Cihaza yazılan kayıt: taşıma, ardından gidecekleriyle */
+const sirayla = (b: BekleyenTasima, kalan: BekleyenTasima[]): BekleyenTasima => (kalan.length ? { ...b, kalan } : b);
+
 function saklanan(anahtar: string): BekleyenTasima | null {
   try {
     return bekleyenTasimaOku(localStorage.getItem(anahtar));
@@ -340,6 +343,7 @@ export function BolumlerArasi({
       ),
     );
     setListe(r.data);
+    return r.data;
   };
 
   /** Sayfa yeniden görününce (geri düğmesi) liste ve eksik adet o anki stoktan okunur; yarım seçim kalır */
@@ -422,7 +426,12 @@ export function BolumlerArasi({
     simdi.current.liste = null;
     setListe(null);
     elleSec(new Map(t.secim));
-    await getir(t.depoId, t.kaynak);
+    const gelen = await getir(t.depoId, t.kaynak);
+    // Kör sayım ürünleri gizliyorsa seçim boşaldı ama kaybolmaz: sayım bitince yeniden önerilir
+    if (gelen?.gizli && !simdi.current.secim.size) {
+      yaz(taslakAnahtari, t);
+      taslakYazildi.current = false;
+    }
     const azalan = t.secim.length - simdi.current.secim.size;
     if (azalan > 0) setBilgi({ metin: m.taslak.azaldi(azalan) });
   };
@@ -433,6 +442,8 @@ export function BolumlerArasi({
     calisan.current = true;
     setGonderiliyor(true);
     temizle();
+    // Sayfa yenilendiyse sıradakiler cihazdaki kayıttan gelir
+    if (b.kalan && !sirada.current.kalan.length) sirada.current.kalan = [...b.kalan];
     const r = await magazaBolumTasi(sube, b.girdi).catch(() => null);
     calisan.current = false;
     setGonderiliyor(false);
@@ -452,7 +463,7 @@ export function BolumlerArasi({
       }
       const sonraki = sira.kalan.shift();
       if (sonraki) {
-        sakla(anahtar, sonraki);
+        sakla(anahtar, sirayla(sonraki, sira.kalan));
         return void gonder(sonraki);
       }
     }
@@ -489,7 +500,7 @@ export function BolumlerArasi({
       return;
     }
     sirada.current = { kalan, yapilan: [], sonra };
-    sakla(anahtar, ilkTasima);
+    sakla(anahtar, sirayla(ilkTasima, kalan));
     if (!ilkTasima.ek) yaz(taslakAnahtari, null);
     void gonder(ilkTasima);
   };

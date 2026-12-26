@@ -457,7 +457,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "bolumdekiler", yap: (x) => depoyla(() => bl.bolumdekiler(x, "nairobi", yetkiDeposu, null)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
       { ad: "esanlamliUrunler", yap: (x) => depoyla(() => bl.esanlamliUrunler(x, "nairobi", "towel")), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumTasimalari", yap: (x) => depoyla(() => bl.bolumTasimalari(x, "nairobi", yetkiDeposu)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
-      { ad: "bolumTasimasininUrunleri", yap: (x) => depoyla(() => bl.bolumTasimasininUrunleri(x, "nairobi", "00000000-0000-4000-8000-000000000001")), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
+      { ad: "bolumTasimasininUrunleri", yap: (x) => depoyla(() => bl.bolumTasimasininUrunleri(x, "nairobi", 1)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
     ],
     "bolum-tasi": [{ ad: "bolumTasi", yap: (x) => depoyla(() => bolumTasiOrnegi(x)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } }],
     "bolum-yonet": [
