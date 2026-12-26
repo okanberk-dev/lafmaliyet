@@ -69,7 +69,7 @@ export const asilposAyarHata = katalog("AsilPOS bağlantısı retleri", {
     },
   },
   en: {
-    yalnizYonetici: "Only an administrator can do this",
+    yalnizYonetici: "Only an admin can do this",
     gecis: {
       kasasiDegil: (sube) => `${sube}’s till isn’t AsilPOS; a switch-over day is only saved for a branch whose till is AsilPOS (Settings › Branches › till source)`,
     },

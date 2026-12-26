@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.174.0 (26 Aralık 2026)
+
+- Paneli İngilizce gören yönetici kasanın bağlantısını da İngilizce görür: Ayarlar'daki ve şubenin sayfasındaki AsilPOS kartları, kasanın durumu, reddedilen günler, anahtarların sınanması ve bunları yaparken çıkan uyarılar.
+- Yönetim konsolunda kasa anahtarı, AsilPOS'a geçiş günü, AsilPOS Uzaktan anahtarı ve Silinenler kartları da okuyanın dilinde. Konsolun öteki yazıları şimdilik Türkçe.
+- Yalnız ekranda görünen söz çevrilir: kaydedilen değerler, işlem geçmişi ve kasaya giden yanıt aynıdır. Kimin neyi değiştirebildiği de aynı.
+- Paneli Türkçe kullananlarda ekran aynı kalır.
+
 ## 0.173.0 (26 Aralık 2026)
 
 - Depodaki ürünleri bölümlere ayırmak kolaylaştı. Bölümü seçip ürünü bir kez okutun: bölümsüz adedin hepsi seçilir. Tek tek saymak isterseniz "1 adet" deyin.

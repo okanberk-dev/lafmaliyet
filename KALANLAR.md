@@ -16,9 +16,8 @@ yazılımcı değildir: kısa ve sade Türkçe yazılır.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.173.0 (göç 0158'e kadar) |
+| Yayındaki panel | 0.174.0 (göç 0158'e kadar) |
 | Yayındaki kasa | 0.126.0 (göç 0044'e kadar) |
-| Kasa bağlantısı ekranlarının İngilizcesi (P3) | panel #647, dal `dil-asilpos-ayar`, 0.174.0 olacak; yazılıyor, kümeler tek tek commit'lenir |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: `gh pr list` (iki depoda), `SURUM-NOTLARI.md` ve kasanın `CHANGELOG.md`'si. Açık PR varsa
@@ -60,8 +59,7 @@ Tarif sütunundaki kısaltmalar `plan/` klasöründeki dosyalardır: KALAN = `KA
 | 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5 |
 | 5 | T13 | kasa | Fiyatı değişen ürünlerin etiket listesi | ETİKET K5. Göçlü (yalnız yeni tablo). T12'den sonra |
 | 6 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
-| 7 | P3 | panel | Kasa bağlantısı, geçiş günü ve anahtar ekranlarının İngilizcesi | DİL P3. Yurt dışı mağazasının yöneticisi bu kartı bugün Türkçe görüyor |
-| 8 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4 |
+| 8 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
 | 9 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
 | 10 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
 | 11 | T17 | kasa | Uzaktan erişim değişiklikleri kayda geçer | KALAN |
@@ -189,7 +187,14 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: kasa bağlantısı ekranları okuyanın dilinde (dal `dil-asilpos-ayar`, göç yok).**
+**Birleşti (26 Aralık): kasa bağlantısı okuyanın dilinde (dal `dil-asilpos-ayar`, #647, 0.174.0, göç yok).** Ayarlar'daki ve şubenin sayfasındaki AsilPOS
+kartları, kasanın durumu, kasa anahtarı, Uzaktan anahtarı, geçiş günü, Silinenler ve bunların eylemlerinin iletileri iki dilde; Türkçesi, saklanan
+satır, işlem geçmişi ve kasaya giden yanıt aynı ([docs/DIL.md](docs/DIL.md) › Kasa bağlantısında kurallar). Açılış saatlerinin işlem geçmişinde
+gün adları artık farklı (Pzt, Sal, Çar, Per, Cum, Cmt, Paz); eski satırlar olduğu gibi. Kalanlar:
+
+1. Konsolun sihirbazları, Kasa durumu tablosu, lisans sayfası, "Şubeyi sil" kartı ve `KONSOL_ILETISI` Yönetim konsoluyla (P4) çevrilir.
+2. Ayarlar sayfasının kendisi P5'te: AsilPOS kartı orada iki dilli, çevresi Türkçe. Kartın "Bağla" penceresindeki ürün seçici de Türkçe.
+3. AsilPOS Uzaktan'ın kendi Türkçe hata cümlesi İngilizce görende genel cümleyle değişir; nedeni İngilizce söylemek kasa deposunun işidir.
 
 **Birleşti (26 Aralık): depodaki ürünler bölümlere hızlı ayrılır (dal `bolumlere-ayirma`, #645, 0.173.0, göç yok).** Birden çok bölüm tek seferde
 açılır; Bölümsüz'deki mal okutmayla, sayımdaki raf notuyla ya da sayımla süzülüp taşınır; geçmiş taşımalar ve eşanlamlı arama taşıma
@@ -200,9 +205,9 @@ sayıldı"da görünür, not sayımın sayfasından düzeltilir; geçmiş taşı
 şubenin ayar kartları, özellik ve ayar adları ile bu ekranların eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır ve işlem geçmişi aynı
 ([docs/DIL.md](docs/DIL.md) › Hangi ekran İngilizce). Kalanlar:
 
-1. Şube ayarlarında Türkçe kalan kartlar (İngilizce sayfada `lang="tr"`): AsilPOS bağlantısı, eski anahtar ve kasa durumu Kasa ve bağlantılar
-   dalgasında; yemek kartı ve platform süreleri Komisyonlar'la birlikte. Paket servis ve Paraşüt yalnız Türk kafesinin, çevrilmez.
-2. Yalnız Yönetim konsolundan yapılan işlerin iletileri (şube açma, kapatma, silme, tür, ülke, iş türü, kasa kurulumu ve anahtarı)
+1. Şube ayarlarında Türkçe kalan kartlar (İngilizce sayfada `lang="tr"`): yemek kartı ve platform süreleri Komisyonlar'la birlikte. AsilPOS
+   kartları yapıldı (#647). Paket servis ve Paraşüt yalnız Türk kafesinin, çevrilmez.
+2. Yalnız Yönetim konsolundan yapılan işlerin iletileri (şube açma, kapatma, silme, tür, ülke, iş türü, kasa kurulumu)
    konsolla çevrilir (`tests/dil-ileti.test.ts` › `KONSOL_ILETISI`).
 
 **Birleşti (26 Aralık): sayfa açılırken yapılan okutma "Son okutmalar"da kalır (dal `son-okutma-ve-sube-listesi`, #644, 0.171.1, göç yok).** Kafeye

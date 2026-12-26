@@ -1580,11 +1580,11 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   "Kasadaki fiyatlar" yalnız siteye bağlı olmayan, fiyatı AsilPOS günü panelde değişen ürünler içindir ve yalnız
   yöneticinin işidir, eski kasa metinleri AsilPOS der (B11, aşağıda
   "Metinler ve kasadaki fiyatlar"); Marina'nın tahmini stoğu AsilPOS'un satışlarını, ikram ve zayisini okur
-  ([STOK-TAHMINI.md](STOK-TAHMINI.md)). Onay penceresinin listesi (`ASILPOS_SWITCH_EFFECTS`) kodun yaptığından fazlasını
-  söylemez. Mağazada (iş türü perakende) pencere beş maddedir (`MAGAZA_SWITCH_EFFECTS`; konsol gibi Türkçe): Satışlar ve
+  ([STOK-TAHMINI.md](STOK-TAHMINI.md)). Onay penceresinin listesi (`switchEffects`; metni `gecis-metin.ts`, okuyanın dilinde) kodun yaptığından fazlasını
+  söylemez. Mağazada (iş türü perakende) pencere beş maddedir: Satışlar ve
   Kasa raporu o günden başlar, önceki günler denemedir, fiyat katalogdan gelir, gün geriye ya da ileri alınırsa ne olur. Gün
   ileri alınınca aradaki günlerin ürün satışları sayılmaz; yazılmış Kasa raporu kayıttır, silinene kadar ciroya ve gelir
-  gidere girer. Gün kaldırılırken de aynısı (`SWITCH_REMOVE_TEXT`); kafenin penceresi de böyle der (25 Aralık 2026). Günü olmayan mağazanın iletisi yalnız "yok" der (24 Aralık
+  gidere girer. Gün kaldırılırken de aynısı; kafenin penceresi de böyle der (25 Aralık 2026). Günü olmayan mağazanın iletisi yalnız "yok" der (24 Aralık
   2026).
 - **Kural tek yerde:** `src/lib/asilpos/switch.ts` (`isAsilposDay`, `kasaName`, `monthSource`, `switchAffectedMonths`,
   `modposListCounts`, `asilposSalesFrom`, `asilposCountFrom`);
