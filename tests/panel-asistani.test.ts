@@ -59,7 +59,7 @@ import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scri
 import { findTool, isStrictGrammarRejection, runToolUse, TOOL_FAILED, TOOL_STRICT_LIMITS, toolParams, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 import { assistantTools, TOOL_LABELS, TOOL_TAIL, type UnlinkedProduct } from "../src/server/ai/assistant/tool-defs";
 import { costUsd, priceOf } from "../src/server/ai/pricing";
-import { replayAssistantMessage, replayEnabled } from "../src/server/ai/replay";
+import { replayAssistantMessage, replayEnabled, replayFigures } from "../src/server/ai/replay";
 import { AI_FALLBACK_BETA } from "../src/server/ai/run";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -915,6 +915,17 @@ test("kayıtlı yanıt (AI_REPLAY): soruya göre araç, sonra aracın sonucundan
   assert.equal(out.done, "end");
   assert.equal(out.toolCalls, 1);
   assert.match(textOf(r.events), /Kayıtlı yanıt[\s\S]*\[Ekranı aç\]\(\/panel\/parasut#urun-baglantilari\)/);
+});
+
+test("kayıtlı yanıt: aracın ilk rakamları satır satır yazılır, listeden ilk iki satır, adres yok, sınırlı", () => {
+  assert.deepEqual(replayFigures({ kapsam: "Marina", toplam: { adet: 3, tutar: 12.5 }, bos: null, satirlar: [{ gun: "2026-12-01" }, { gun: "2026-12-02" }, { gun: "2026-12-03" }], panelAdresi: "/panel/kasa" }), [
+    "kapsam: Marina",
+    "toplam.adet: 3",
+    "toplam.tutar: 12.5",
+    "satirlar[1/3].gun: 2026-12-01",
+    "satirlar[2/3].gun: 2026-12-02",
+  ]);
+  assert.equal(replayFigures(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`a${i}`, i]))).length, 24);
 });
 
 test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyaları sunucuya uzanmaz; düğme yalnız yöneticiye; istekte düşünme / sıcaklık yok", () => {

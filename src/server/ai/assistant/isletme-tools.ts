@@ -205,7 +205,7 @@ export function kasadanCikanlar(deps: IsletmeToolDeps): AssistantTool<typeof kas
           ...(r.awaitingCategory ? { kategoriBekliyor: true } : {}),
         })),
         not: "AsilPOS satırının tutarı, türü ve günü kilitlidir; düzeltme önerme. Yer, açıklama ve kişi burada yoktur: Kasa ekranında.",
-        kaynak: "Kasa › Gün içinde kasadan çıkanlar (sayfanın satırları ve toplamı).",
+        kaynak: "Kasa › Gün içinde kasadan çıkanlar (günün satırları ve toplamı; ay görünümünde güne dokununca açılır).",
         panelAdresi: panelUrl(ctx.base, baslangic === bitis ? `/panel/kasa?gun=${bitis}` : `/panel/kasa?ay=${bitis.slice(0, 7)}`),
         ...uyarili(uyarilar),
       };

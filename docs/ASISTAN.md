@@ -281,6 +281,8 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
 | Bugünün içgörüleri | Genel bakış'ın İçgörüler kartındaki notlar, aynı sözler ve rakamlarla |
 | İşlem rehberi | Asistanın yapmadığı işlerde (silme, toplu, şifreli, riskli, ayar, güvenlik) ekran ve adımlar |
 
+### Hangi şubeyi okur, neyi vermez
+
 - **Şube:** araçlar açık ekranın şubesiyle okur (üstteki seçicinin bu sekmedeki değeri; yukarıda Sayfa bağlamı).
   "Tümü" işletme genelidir. Asistan yanıtında hangi şubeye baktığını söyler. Soruda şube adı geçerse ("Marina'da bugün
   kim var?") o şubeye bakar.

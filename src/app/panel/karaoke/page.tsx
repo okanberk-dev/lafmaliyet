@@ -13,6 +13,7 @@ import { featureBranches, featureInScope } from "@/lib/branch-features";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
 import { cozHata } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { monthStats } from "@/lib/karaoke/month";
 import { isBlock, sessionEnd, trClock } from "@/lib/karaoke/session";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
@@ -109,7 +110,7 @@ async function KaraokeContent() {
   const month = trClock(now).date.slice(0, 7);
   const [upcoming, stats, history, sync, devices, room] = await Promise.all([
     loadSessions(new Date(now - 12 * 3_600_000), new Date(now + (admin ? 45 : 8) * DAY_MS), { admin }),
-    admin ? loadMonthStats(month) : Promise.resolve(null),
+    admin ? loadMonthStats(month) : Promise.resolve(monthStats([])),
     admin ? loadSessions(new Date(now - 30 * DAY_MS), new Date(now), { admin }) : Promise.resolve([]),
     admin ? readSyncState() : Promise.resolve(null),
     admin
@@ -136,7 +137,7 @@ async function KaraokeContent() {
           serverNow={now}
           roomHours={room?.hours ?? DEFAULT_ROOM_HOURS}
         />
-        {stats ? (
+        {admin ? (
           <KaraokeAdmin
             // Kapatılan saatler oturum değil: son 30 günün listesine girmez
             history={history.filter((r) => sessionEnd(r) < now && !isBlock(r)).reverse()}

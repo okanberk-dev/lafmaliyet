@@ -320,9 +320,22 @@ const ASSISTANT_ROUTES: [RegExp, string, (today: string, question: string) => Re
 const textOf = (content: AssistantParams["messages"][number]["content"]) =>
   typeof content === "string" ? content : content.map((b) => (b.type === "text" ? b.text : "")).join("\n");
 
+/** Aracın sonucundan ilk rakamlar ve sözler ("toplam.tutar: 1250"): yanıt ekrandakiyle gözle karşılaştırılsın. Listeden ilk iki satır */
+export function replayFigures(v: unknown, max = 24): string[] {
+  const out: string[] = [];
+  const gez = (x: unknown, yol: string) => {
+    if (out.length >= max || x === null || x === undefined || yol === "panelAdresi") return;
+    if (Array.isArray(x)) x.slice(0, 2).forEach((y, i) => gez(y, `${yol}[${i + 1}/${x.length}]`));
+    else if (typeof x === "object") for (const [k, y] of Object.entries(x)) gez(y, yol ? `${yol}.${k}` : k);
+    else out.push(`${yol}: ${String(x).slice(0, 120)}`);
+  };
+  gez(v, "");
+  return out;
+}
+
 /**
  * Asistanın geliştirmedeki yanıtı (sentetik; canlı istek yapılmaz, soru Claude'a gitmez): ilk turda sorudaki sözcüğe göre
- * bir araç çağrılır (araç yerel veritabanında gerçekten çalışır), ikinci turda aracın sonucunun boyu ve ekran
+ * bir araç çağrılır (araç yerel veritabanında gerçekten çalışır), ikinci turda aracın sonucunun boyu, ilk rakamları ve ekran
  * bağlantısı. Ekranın akışını (yazıyor, araç durumu, bağlantı, Durdur) denemeye yeter.
  */
 export function replayAssistantMessage(params: AssistantParams) {
@@ -333,13 +346,15 @@ export function replayAssistantMessage(params: AssistantParams) {
     const lines = results.map((r) => {
       const raw = typeof r.content === "string" ? r.content : "";
       let link: string | null = null;
+      let rakamlar: string[] = [];
       try {
         const v = JSON.parse(raw) as { panelAdresi?: unknown };
         link = typeof v.panelAdresi === "string" ? v.panelAdresi : null;
+        rakamlar = replayFigures(v);
       } catch {
         // Hata metni JSON değildir
       }
-      return r.is_error ? `- Araç hata verdi: ${raw.slice(0, 160)}` : `- Araç ${raw.length} karakterlik veri döndü.${link ? ` [Ekranı aç](${link})` : ""}`;
+      return r.is_error ? `- Araç hata verdi: ${raw.slice(0, 160)}` : `- Araç ${raw.length} karakterlik veri döndü.${link ? ` [Ekranı aç](${link})` : ""}${rakamlar.map((x) => `\n- ${x}`).join("")}`;
     });
     const text = [
       "**Kayıtlı yanıt** (geliştirme, AI_REPLAY=1): sorunuz Claude'a gitmedi.",
