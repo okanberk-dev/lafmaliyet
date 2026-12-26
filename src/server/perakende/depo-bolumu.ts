@@ -692,6 +692,9 @@ export async function bolumdekiler(kisi: StokKisisi, subeId: string, depoId: unk
   };
 }
 
+/** Taşıma ekranı bu şubede eşanlamlıları sunucuya sorsun mu (tablo ekrana inmez) */
+export const esanlamliAranir = (sube: { locale?: string | null }): boolean => magazaEsanlamlari(sube);
+
 /** Aranan sözcüğe eşanlamlısıyla uyan ürünler (yalnız kimlik; stok okunmaz). En çok bu kadar */
 const ARAMA_EN_COK_URUN = 5_000;
 

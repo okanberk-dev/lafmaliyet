@@ -13,12 +13,11 @@ import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { tasimaAdresi, tasimaAdresiOku, tasimaBaslangici } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { depoYolu, MAGAZA_BOLUMLER_ARASI_YOLU, MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import { can } from "@/lib/roles";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { bolumlerArasiSayfaBasligi } from "@/server/magaza-basligi";
-import { bolumdekiler, tasimaDepolari, urununBolumleri } from "@/server/perakende/depo-bolumu";
+import { bolumdekiler, esanlamliAranir, tasimaDepolari, urununBolumleri } from "@/server/perakende/depo-bolumu";
 
 import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 
@@ -87,7 +86,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
               adres={adres}
               ilk={ilk}
               urun={urun}
-              esanlamli={magazaEsanlamlari(k.sube)}
+              esanlamli={esanlamliAranir(k.sube)}
             />
           </HerGeliste>
         ) : (

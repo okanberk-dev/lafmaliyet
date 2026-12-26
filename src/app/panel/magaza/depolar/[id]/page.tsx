@@ -17,7 +17,6 @@ import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { depoBolumleriSayfaBasligi } from "@/server/magaza-basligi";
 import { bolumdekiler, depoBolumleriniListele, type DepoBolumleri as Bolumler } from "@/server/perakende/depo-bolumu";
-import type { StokKisisi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 
 import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../../sayim/kapi";
@@ -90,7 +89,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
 }
 
 /** Bölümsüz ürünlerin sayımda yazılmış rafları: bölüm yapılır ya da var olan bölüme taşınır. Depo sayımdayken taşınmaz, liste boş */
-async function Notlar({ kisi, sube, dil, veri }: { kisi: StokKisisi; sube: string; dil: SubeDili; veri: Bolumler }) {
+async function Notlar({ kisi, sube, dil, veri }: { kisi: ReturnType<typeof stokKisisiOf>; sube: string; dil: SubeDili; veri: Bolumler }) {
   const notlar = rafNotlari(await bolumdekiler(kisi, sube, veri.depo.id, null), dil);
   return <BolumNotlari sube={sube} depo={veri.depo.id} dil={dil} notlar={notlar} bolumler={veri.bolumler} />;
 }

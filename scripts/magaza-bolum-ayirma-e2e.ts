@@ -103,15 +103,9 @@ async function magaza(sql: postgres.Sql, id: string, ad: string, dil: "en" | "tr
     return { id: r.id, name, role, branchId, sv: r.session_version };
   };
   const urunler = (
-    await sql<{ id: number }[]>`INSERT INTO perakende_urunler ${sql(
-      adlar.map((x, i) => ({ branch_id: id, ad: x, barkod: kodOf(taban + i), kategori_yolu: i % 2 ? "Living" : "Bedroom", satis_birimi: "adet", fiyat: 100_000 + i })),
-      "branch_id",
-      "ad",
-      "barkod",
-      "kategori_yolu",
-      "satis_birimi",
-      "fiyat",
-    )} RETURNING id`
+    await sql<{ id: number }[]>`INSERT INTO perakende_urunler (branch_id, ad, barkod, kategori_yolu, satis_birimi, fiyat)
+      SELECT ${id}, x.ad, x.barkod, x.kategori, 'adet', 100000 + x.sira
+      FROM jsonb_to_recordset(${sql.json(adlar.map((x, i) => ({ sira: i, ad: x, barkod: kodOf(taban + i), kategori: i % 2 ? "Living" : "Bedroom" })))}) AS x(sira int, ad text, barkod text, kategori text) ORDER BY x.sira RETURNING id`
   ).map((x) => x.id);
   const [{ id: depoHam }] = await sql<{ id: number }[]>`INSERT INTO magaza_depolari (branch_id, ad) VALUES (${id}, ${dil === "en" ? "Back room" : "Arka depo"}) RETURNING id`;
   const depo = Number(depoHam);

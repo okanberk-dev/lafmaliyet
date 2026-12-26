@@ -130,7 +130,7 @@ describe("depodaki malı bölümlere hızlı ayırma, veritabanında", { skip: !
     if (satirlar.size) await db.insert(s.magazaStokBelgeSatirlari).values([...satirlar].map(([urunId, sayilan]) => ({ belgeId: id, urunId, sayilan, ...satir })));
     return id;
   };
-  const say = (l: Okutma[], g: Partial<typeof s.magazaStokBelgeleri.$inferInsert> = {}) => belge({ tur: "sayim", depoId: depo, ...g }, l);
+  const say = (l: Okutma[], g: Partial<typeof s.magazaStokBelgeleri.$inferInsert> = {}) => belge({ depoId: depo, ...g, tur: "sayim" }, l);
   const transfer = (l: Okutma[]) => belge({ tur: "transfer", hedefDepoId: depo }, l);
   const bolumler = async (...adlar: string[]) => (await y.bolumleriEkle(kisi.mudur, "nairobi", depo, { adlar }, db)).eklenen.map((b) => b.id);
   const tasi = async (kaynak: number | null, hedef: number | null, l: [number, number][], ek: { islemId?: string; kim?: Kisi } = {}) => {

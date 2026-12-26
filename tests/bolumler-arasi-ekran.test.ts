@@ -47,8 +47,8 @@ let dagilim = true;
 let okuyucu: (x: { kod: string }) => void = () => {};
 let sorulan: string[] = [];
 /** Eşanlamlılar için sunucuya sorulan metinler ve bulunan ürünler */
-let aranan: string[] = [];
-let esanlamli: number[] = [];
+const aranan: string[] = [];
+const esanlamli: number[] = [];
 const cihaz = new Map<string, string>();
 
 const urunOf = (id: number): UrununBolumleri => ({
