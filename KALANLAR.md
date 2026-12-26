@@ -90,6 +90,8 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Yapılıyor: Şubeler ve şube ayarları okuyanın dilinde (dal `dil-sube-ayar`).**
+
 **PR'da: Kullanıcılar okuyanın dilinde (dal `dil-kullanici-sube`, #641, 0.170.0, göç yok).** Liste, ekleme ve düzenleme pencereleri, "Giriş
 bilgileri", parola onayı, Roller kartı ve kullanıcı eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır, işlem geçmişi ve kişiye giden
 e-posta aynı. Karar: mağaza seçiliyken Roller kartı o mağazanın açık ekranlarını anlatır, kafede ve "Tümü"de tablo eskisi; ekleme
