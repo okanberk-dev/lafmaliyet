@@ -161,13 +161,13 @@ maliyetler maliyetlerde maliyetleri maliyetlerine maliyetlerle maliyetsiz maliye
 malzemeler malzemelerde malzemelere malzemelerin malzemenin malzemesi malzemesiyle malzemeye malzemeyi marj
 marja marjlar marketten masa masada masadaki masalar masaya masraf matrah matrahla mavi mehmet merhaba merkez
 merkezde mesai mesaj mesajdaki meslek metin metinde metinler metni mevcut meyveli mi mikrofon miktar miktara
-miktarfalse miktarlar miktarnull miktartrue misafir misafire misafirin misiniz miydi mn mobil mod moddan modele
-modeline modelle modemde modemden modu modunda modunu montaj montlu mu muaf muayene muayenesi muhasebe
-muhasebeci muhasebecinin muhasebeciniz muhasebecinizle muhtasarda muhtasardan muhtasarla mutabakat mutfak na
-nakde nakdi nakdine nakdini nakit nakiti nakitse nakitten nda ndaki ndakiler ndan nde nden ne neden nedene
-nedeni nedeninde nedenini nedeniyle nedenle nedenler negatif neler nerede nereden neredeyse nereye nevresim
-neye neyi neyin ni nin nis nitelik nitelikler nitelikte nokta normalde nosuyla nota notlar notlardan notlu
-notsuz notu notunu notunuz numune numuneyi nun oca oda odadaki odaya okan oku okuma okumayla okunamayan
+miktarfalse miktarlar miktarnull miktartrue misafir misafire misafiri misafirin misiniz miydi mn mobil mod
+moddan modele modeline modelle modemde modemden modu modunda modunu montaj montlu mu muaf muayene muayenesi
+muhasebe muhasebeci muhasebecinin muhasebeciniz muhasebecinizle muhtasarda muhtasardan muhtasarla mutabakat
+mutfak na nakde nakdi nakdine nakdini nakit nakiti nakitse nakitten nda ndaki ndakiler ndan nde nden ne neden
+nedene nedeni nedeninde nedenini nedeniyle nedenle nedenler negatif neler nerede nereden neredeyse nereye
+nevresim neye neyi neyin ni nin nis nitelik nitelikler nitelikte nokta normalde nosuyla nota notlar notlardan
+notlu notsuz notu notunu notunuz numune numuneyi nun oca oda odadaki odaya okan oku okuma okumayla okunamayan
 okunamazsa okunan okundu okunmuyorsa okununca okunur okunurdur okunurken okunuyor okur okut okutabilir okutan
 okutanlara okutarak okutma okutmada okutmadaki okutmak okutmalar okutmaya okuttu okutulacak okutulamayan
 okutulan okutulanlar okutulanlarla okutuldu okutulduysa okutulmayan okutulmaz okutulunca okutuluyor okutun
