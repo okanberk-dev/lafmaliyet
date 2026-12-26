@@ -85,6 +85,10 @@ Bitenler: T01, T02, T04, T05, T07, T11, T15, T23. T06 (kasa #467) ve T08 (panel 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski.
 
+Ara sıra takılan test (T36): `tests/yedek-geri-yukleme.test.ts` › "belgesiz yedek" 26 Aralık'ta #646'nın CI'ında 90 saniyede süre
+aşımına düştü (komşu adımlar 2 saniye; PR yalnız belgeydi). Nedeni bulunmadı: yavaşlık değil, bekleme. Yine düşerse önce geri
+yüklemenin veritabanı kilidi beklemediği kanıtlanır, çünkü aynı kod gerçek geri yüklemede de çalışır.
+
 ### Mağazada denenecekler (sahip)
 
 - Etiket: bütün satırlar açıkken küçük yazılar okunuyor mu, barkod ilk okutmada geçiyor mu.
