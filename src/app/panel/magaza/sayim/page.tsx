@@ -118,6 +118,11 @@ async function Icerik() {
                     <p className="mt-0.5 text-xs text-ink-mute">
                       <Zaman iso={b.acildi} yerel={k.yerel} /> · {m.sayilanUrun(b.urun)}
                     </p>
+                    {b.yazilmayanVar ? (
+                      <p className="mt-0.5 text-xs text-warn" data-yazilmayan-var="">
+                        {om.yazilmayan.var}
+                      </p>
+                    ) : null}
                     {yetkili && b.gercekOldu ? (
                       <p className="mt-0.5 text-xs text-ink-mute">
                         <GercekOlduNotu iso={b.gercekOldu} yerel={k.yerel} dil={k.dil} />

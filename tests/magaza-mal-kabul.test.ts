@@ -20,6 +20,7 @@ import { NAV_FOOTER, NAV_GROUPS, paletSayfalari, screenFeatureOn } from "../src/
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { fisAltSatiri, transferYonu } from "../src/app/panel/magaza/_fis/ortak";
+import { magazaHata } from "../src/lib/perakende/hata-metin";
 import {
   ayniBelgeNolar,
   FIS_TURLERI,
@@ -301,6 +302,29 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   const en = fisMetinleri("en");
   assert.equal(tr.kaynakUyarisi(2, "21 Ara 10:00"), "Kaynakta bilinen adetten fazlası aktarılıyor (2 ürün). Kasanın 21 Ara 10:00 tarihli bildirimine göre; transfer yine de tamamlanabilir");
   assert.equal(en.kaynakUyarisi(2, "21 Dec 10:00"), "More than the last known quantity at the source is being moved (2 products). Based on the till's report from 21 Dec 10:00; you can still complete the transfer");
+  // Geri çekilen ya da uygulanmış transferin düzeltmesi ters yönde transferdir; sayım ve stok çıkışı önerilmez. Öbür fişler eskisi gibi
+  const uygulanmis = magazaHata.tr.belge.gecis.uygulandiGeriCekilmez;
+  assert.deepEqual(fisEylemHatasi(uygulanmis.transfer), { kod: "uygulandi" });
+  assert.deepEqual(fisEylemHatasi(magazaHata.en.belge.gecis.uygulandiGeriCekilmez.transfer), { kod: "uygulandi" });
+  for (const x of [uygulanmis.transfer, tr.tur.transfer.geriCekAciklama, tr.hata({ kod: "uygulandi" }, "transfer")]) {
+    assert.match(x, /ters yönde yeni bir transfer/);
+    assert.doesNotMatch(x, /sayım|stok çıkışı/);
+  }
+  for (const x of [magazaHata.en.belge.gecis.uygulandiGeriCekilmez.transfer, en.tur.transfer.geriCekAciklama, en.hata({ kod: "uygulandi" }, "transfer")]) {
+    assert.match(x, /new transfer in the opposite direction/);
+    assert.doesNotMatch(x, /count|removal/);
+  }
+  assert.equal(tr.hata({ kod: "uygulandi" }, "cikis"), "Kasa uyguladı: geri çekilemez, düzeltmeyi yeni belgeyle yapın");
+  assert.match(uygulanmis.mal_kabul, /yeni sayımla ya da stok çıkışıyla/);
+  // Bölüm sorusunun reddi: eski sekme veri katmanının cümlesini, yeni sekme kendi kodunun metnini gösterir
+  assert.deepEqual(fisEylemHatasi(magazaHata.tr.belge.tamamla.bolumYanitsiz), { kod: "bolum_yanitsiz" });
+  assert.deepEqual(fisEylemHatasi(magazaHata.en.belge.tamamla.bolumYanitsiz), { kod: "bolum_yanitsiz" });
+  assert.match(tr.hata({ kod: "bolum_yanitsiz" }, "transfer"), /Bilmiyorum/);
+  assert.match(en.hata({ kod: "bolum_yanitsiz" }, "cikis"), /I don't know/);
+  // Personelin uyarısı: kaynağa bakması söylenir, sayı ve ürün geçmez
+  assert.match(tr.kaynagaBak, /kaynağı kontrol edin/);
+  assert.match(en.kaynagaBak, /Check the source/);
+  for (const m of [tr, en]) assert.doesNotMatch(m.kaynagaBak, /\d|stok|stock|bilinen|known/i);
   assert.deepEqual([tr.yerSoru, en.yerSoru], [
     { mal_kabul: "Giriş yeri", cikis: "Çıkış yeri", nereden: "Nereden", nereye: "Nereye" },
     { mal_kabul: "Receive into", cikis: "Take from", nereden: "From", nereye: "To" },
@@ -318,7 +342,8 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   assert.match(form, /const yerAlani = \(\) => \(depolar\.length && yerOf\(yer\) != null \? \{ depo: yerOf\(yer\) \} : \{\}\);/);
   // Personelin önizleme yanıtında kaynak uyarısı yok (veri katmanı); pencere yalnız gelirse çizer
   assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynakUyarisi \? \(/);
-  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /stokBelgesiniTamamla\(belgeId, surum, veri\?\.dosyaOlayi\)/, "pencerenin gördüğü dosyalarla gider");
+  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /veri\.kaynagaBak \? \(/);
+  assert.match(read("src/components/magaza/fis-tamamla.tsx"), /stokBelgesiniTamamla\(belgeId, surum, veri\?\.dosyaOlayi, /, "pencerenin gördüğü dosyalarla gider");
   assert.match(read("src/server/perakende/stok-belgesi.ts"), /if \(tur === "transfer" && beklenenGorur\(kisi\.role\)\) onizleme\.kaynakUyarisi = /);
 });
 
@@ -469,8 +494,20 @@ test("Tamamla: gönderilmemiş okutma varken fişte ek onay; sayımın 'yine de 
   assert.equal(gecKalanOnayiGerekir({ geride: 0, yerel: 2 }), true);
   const src = read("src/components/magaza/fis-tamamla.tsx");
   assert.match(src, /<OkutanCihazlar [^>]*geriKalanNotu=\{null\}/);
-  assert.match(src, /disabled=\{!veri \|\| engelli \|\| bekliyor \|\| \(gecKalan && !gecKalanBiliniyor\)\}/);
+  assert.match(src, /disabled=\{!veri \|\| engelli \|\| yanitsiz > 0 \|\| bekliyor \|\| \(gecKalan && !gecKalanBiliniyor\)\}/);
   assert.match(src, /fm\.gecKalanNotu/);
+  const tr = fisMetinleri("tr");
+  const en = fisMetinleri("en");
+  // Kapalı düğmenin nedeni her zaman altbilgide: yanıtsız soru ya da işaretlenmemiş onay kutusu (oraya götürür)
+  assert.match(src, /const onayBekliyor = gecKalan && !engelli && !gecKalanBiliniyor;/);
+  assert.match(src, /yanitsiz > 0 \? \([\s\S]*?\) : onayBekliyor \? \([\s\S]*?fm\.gecKalanOnayBekliyor/);
+  assert.match(tr.gecKalanOnayBekliyor, /yazılmayacağını/);
+  assert.match(en.gecKalanOnayBekliyor, /won't be added/);
+  // Kaynak uyarısının cümlesi özetin altında, sorulardan ve cihazlardan önce; ürünler altında katlı
+  const govde = src.slice(src.indexOf('data-tamamla-ozeti=""'));
+  assert.ok(govde.indexOf("data-kaynak-uyarisi=") > 0 && govde.indexOf("data-kaynak-uyarisi=") < govde.indexOf("<BolumSorulari "));
+  assert.match(govde, /<details data-kaynak-urunleri="">/);
+  assert.deepEqual([tr.kaynakUrunleri(25), en.kaynakUrunleri(1), en.kaynakUrunleri(25)], ["25 ürünü göster", "Show 1 product", "Show 25 products"]);
   // Sayımın Bitir'i eski notla (varsayılan)
   assert.match(read("src/components/magaza/sayim-bitir.tsx"), /<OkutanCihazlar veri=\{veri\} kisiId=\{kisiId\} dil=\{dil\} \/>/);
 });

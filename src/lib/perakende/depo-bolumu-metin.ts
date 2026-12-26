@@ -156,7 +156,14 @@ export interface DepoBolumuMetinleri {
     degisti: (n: number) => string;
     soru: string;
     soruAdet: (adet: number) => string;
-    atla: string;
+    /** Sorunun açıklaması: her ürün yanıtlanır, bilinmiyorsa Bilmiyorum */
+    soruAciklama: string;
+    bilmiyorum: string;
+    /** Yanıtlanmamış ürünlerin hepsine birden Bilmiyorum */
+    kalanlariBilmiyorum: (n: number) => string;
+    yanitBekleyen: (n: number) => string;
+    /** Pencere açıkken yanıtlanmış ya da sorusu kalmamış ürün: bölümü okutma ekranında düzeltilir */
+    sorulmuyor: (urunler: string) => string;
     kapat: string;
     genelHata: string;
   };
@@ -299,7 +306,11 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       degisti: (n) => `${tr(n)} okutmanın bölümü değişti`,
       soru: "Hangi bölümden aldınız?",
       soruAdet: (n) => `${tr(n)} adet`,
-      atla: "Bilmiyorsanız geçebilirsiniz",
+      soruAciklama: "Her ürünün bölümünü seçin. Bilmiyorsanız Bilmiyorum'a dokunun",
+      bilmiyorum: "Bilmiyorum",
+      kalanlariBilmiyorum: (n) => `Kalan ${tr(n)} ürün için Bilmiyorum`,
+      yanitBekleyen: (n) => `${tr(n)} ürünün bölümü yanıt bekliyor`,
+      sorulmuyor: (urunler) => `${urunler}: artık yanıt gerekmiyor. Yazılı bölümü okutma ekranında görebilir, oradan değiştirebilirsiniz`,
       kapat: "Kapat",
       genelHata: "Bölüm değiştirilemedi. Yeniden deneyin",
     },
@@ -433,7 +444,11 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       degisti: (n) => `${en(n)} ${n === 1 ? "scan" : "scans"} changed section`,
       soru: "Which section did you take it from?",
       soruAdet: adetler,
-      atla: "You can skip this if you don't know",
+      soruAciklama: "Choose the section for each product. If you don't know, tap I don't know",
+      bilmiyorum: "I don't know",
+      kalanlariBilmiyorum: (n) => `I don't know for the remaining ${urunler(n)}`,
+      yanitBekleyen: (n) => `${urunler(n)} still ${n === 1 ? "needs" : "need"} an answer`,
+      sorulmuyor: (urunler) => `${urunler}: no answer needed any more. You can see and change the section on the scanning screen`,
       kapat: "Close",
       genelHata: "Couldn't change the section. Try again",
     },

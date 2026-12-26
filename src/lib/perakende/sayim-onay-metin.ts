@@ -7,7 +7,9 @@
  */
 
 import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
+import type { BelgeTuru } from "./stok-belgesi";
 import type { KasaStokDurumu } from "./stok-kasa";
+import type { YazilmayanYolMetni } from "./yazilmayan-okutma";
 import { fiyatMetni } from "./urun-metin";
 import { magazaIngilizcesi } from "./hata-metin";
 import { katalog } from "../dil/katalog";
@@ -71,6 +73,21 @@ export interface OnayMetinleri {
   geriCekilemez: string;
   uygulanmayan: Sayi;
   uygulanmayaniGor: string;
+  /** Belge kapandıktan sonra gelen, belgeye yazılmayan okutmalar (yalnız yetkili; docs/MAGAZA-STOK.md › Yazılmayan okutmalar) */
+  yazilmayan: YazilmayanYolMetni & {
+    baslik: string;
+    aciklama: string;
+    /** Kasa bir gönderimlik okutma yolladıysa */
+    kasaDevami: string;
+    /** Listedeki satırın işareti */
+    var: string;
+    taninmayan: string;
+    barkodsuz: string;
+    geriAlma: string;
+    kalem: Sayi;
+    /** Okutma ekranında katlı duran listenin özeti */
+    goster: Sayi;
+  };
   acikSayimaGit: string;
   egitimUyarisi: string;
   nedenSatiri: (neden: string) => string;
@@ -222,6 +239,38 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     geriCekilemez: "Kasa uyguladı: geri çekilemez",
     uygulanmayan: (n) => `Kasa ${tr(n)} satırı uygulamadı`,
     uygulanmayaniGor: "Uygulanmayanları gör",
+    yazilmayan: {
+      baslik: "Belgeye yazılmayan okutmalar",
+      aciklama: "Bu okutmalar belge kapandıktan sonra geldi, adetleri belgeye ve stoğa girmedi.",
+      yapilacak: {
+        sayim: "Rafı kontrol edin; stok tutmuyorsa yeni sayımla düzeltin.",
+        mal_kabul: "Mal gerçekten geldiyse yeni mal kabulle girin.",
+        cikis: "Mal gerçekten çıktıysa yeni stok çıkışıyla düşün.",
+        transfer: "Mal gerçekten taşındıysa aynı yönde yeni transferle girin.",
+      },
+      eksi: {
+        sayim: "Eksi adet yazılmayan geri almadır: sayımda o kadar fazla kayıtlı. Rafı kontrol edin, stok tutmuyorsa yeni sayımla düzeltin.",
+        mal_kabul: "Eksi adet yazılmayan geri almadır: belgede o kadar fazla giriş var. Fazlasını yeni stok çıkışıyla düşün.",
+        cikis: "Eksi adet yazılmayan geri almadır: belgede o kadar fazla çıkış var. Fazlasını Düzeltme türünde yeni mal kabulle geri girin.",
+        transfer: "Eksi adet yazılmayan geri almadır: belgede o kadar fazla taşınmış. Fazlasını ters yönde yeni transferle geri taşıyın.",
+      },
+      sayimAcik: {
+        yapilacak: "Sayım yeniden açık: rafı kontrol edin, eksik ürünleri şimdi bu sayıma okutun. Okuttukça bu liste değişmez.",
+        eksi: "Eksi adet yazılmayan geri almadır: sayımda o kadar fazla kayıtlı, fazla okutmayı şimdi geri alın.",
+      },
+      sayimOnaysiz: {
+        yapilacak: "Rafı kontrol edin; eksik varsa onaydan önce Saymaya devam'a dokunup okutun.",
+        eksi: "Eksi adet yazılmayan geri almadır: sayımda o kadar fazla kayıtlı. Onaydan önce Saymaya devam'a dokunup fazla okutmayı geri alın.",
+      },
+      eksiEtkisiz: "Eksi adet yazılmayan geri almadır. Bu belge stoğa girmedi: eksi satır için bir şey yapmayın.",
+      kasaDevami: "Kasadaki okutmaların devamı buraya gelmemiş olabilir: kasanın Denetim kaydında yazılmayan okutma sayısına bakın.",
+      var: "Yazılmayan okutma var",
+      taninmayan: "Bilinmeyen barkod",
+      barkodsuz: "Barkodu yok",
+      geriAlma: "Geri alma yazılmadı",
+      kalem: (n) => `${n.toLocaleString("tr-TR")} barkod`,
+      goster: (n) => `${n.toLocaleString("tr-TR")} barkodu göster`,
+    },
     acikSayimaGit: "Açık sayıma git",
     egitimUyarisi: "Kasa eğitim kipinde: bu sayım gerçek stoğa uygulanmaz",
     nedenSatiri: (n) => `Neden: ${n}`,
@@ -415,6 +464,38 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     geriCekilemez: "Applied at the till: it can't be withdrawn",
     uygulanmayan: (n) => `The till didn't apply ${cogul(n, "line", "lines")}`,
     uygulanmayaniGor: "See lines not applied",
+    yazilmayan: {
+      baslik: "Scans not added to this document",
+      aciklama: "These scans arrived after the document was closed. Their quantities are not in the document or in the stock.",
+      yapilacak: {
+        sayim: "Check the shelf. If the stock is wrong, correct it with a new count.",
+        mal_kabul: "If the goods really arrived, enter them with a new goods receipt.",
+        cikis: "If the goods really left, enter them with a new stock removal.",
+        transfer: "If the goods really moved, enter them with a new transfer in the same direction.",
+      },
+      eksi: {
+        sayim: "A minus is an undo that was not added: the count has that many units too many. Check the shelf. If the stock is wrong, correct it with a new count.",
+        mal_kabul: "A minus is an undo that was not added: the document has that many units too many. Take them out with a new stock removal.",
+        cikis: "A minus is an undo that was not added: the document took out that many units too many. Put them back with a new goods receipt of type Correction.",
+        transfer: "A minus is an undo that was not added: the document moved that many units too many. Move them back with a new transfer in the opposite direction.",
+      },
+      sayimAcik: {
+        yapilacak: "The count is open again: check the shelf and scan what is missing into this count now. This list does not change as you scan.",
+        eksi: "A minus is an undo that was not added: the count has that many units too many. Undo the extra scan now.",
+      },
+      sayimOnaysiz: {
+        yapilacak: "Check the shelf. If something is missing, tap Reopen count before you approve it, and scan it.",
+        eksi: "A minus is an undo that was not added: the count has that many units too many. Tap Reopen count before you approve it, and undo the extra scan.",
+      },
+      eksiEtkisiz: "A minus is an undo that was not added. This document did not go into the stock, so there is nothing to do for it.",
+      kasaDevami: "More scans from the till may be missing here. Check the number of scans not added in the till's Audit log.",
+      var: "Some scans not added",
+      taninmayan: "Unknown barcode",
+      barkodsuz: "No barcode",
+      geriAlma: "Undo not added",
+      kalem: (n) => (n === 1 ? "1 barcode" : `${n.toLocaleString("en-GB")} barcodes`),
+      goster: (n) => (n === 1 ? "Show 1 barcode" : `Show ${n.toLocaleString("en-GB")} barcodes`),
+    },
     acikSayimaGit: "Go to open count",
     egitimUyarisi: "The till is in training mode: this count won't be applied to real stock",
     nedenSatiri: (n) => `Reason: ${n}`,
