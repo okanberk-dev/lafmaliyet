@@ -4,13 +4,14 @@
  */
 
 import { twoFactorResetText } from "@/lib/admin-security";
+import type { Dil } from "@/lib/dil";
 import type { StepUpChange } from "@/lib/step-up";
 
 import { relinkText } from "./access";
+import { erisimMetin } from "./erisim-metin";
 
-export const STEP_UP_CLOSING = "Onaylamak için kendi parolanızı girin.";
-/** Silme sorusunun açıklaması (personelde onay penceresi de aynısını yazar) */
-export const DELETE_TEXT = "Hesap kalıcı olarak silinir, geri alınamaz; işlem geçmişindeki kayıtları durur. Yalnızca girişini durdurmak istiyorsanız Pasif yapın.";
+/** Konsolun kendi onay metinlerinin son cümlesi (konsolun sayfaları Türkçe) */
+export const STEP_UP_CLOSING = erisimMetin.tr.onay.kendiParolaniz;
 
 export type StepUpText = { title: string; description: string; confirmLabel: string; danger: boolean };
 
@@ -35,104 +36,76 @@ export type StepUpTextCase =
   /** Sunucu parola istedi ama istemcinin kuralı beklemiyordu (eski satır, rol başka sekmede değişmiş) */
   | { kind: "fallback" };
 
-const close = (...sentences: string[]) => [...sentences, STEP_UP_CLOSING].join(" ");
+type OnayMetni = typeof erisimMetin.tr.onay;
 
-function changeSentence(change: StepUpChange, changes: StepUpChange[], name: string, user: Target, email: string): string {
+function changeSentence(m: OnayMetni["degisen"], change: StepUpChange, changes: StepUpChange[], name: string, user: Target, email: string): string {
   const password = changes.includes("password");
   switch (change) {
     case "promote": {
-      const promote = `${name} yönetici olacak: maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür.`;
+      const promote = m.yoneticiOlur(name);
       // Sunucu yönetici yapınca geçerli bağlantıyı iptal eder; parola da belirleniyorsa bağlantı zaten anlamsız
       if (!user.liveLink || password) return promote;
-      return user.liveLink.kind === "invite"
-        ? `${promote} Gönderilen davet bağlantısı iptal olur; yenisini oluşturmanız gerekir.`
-        : `${promote} Geçerli parola sıfırlama bağlantısı iptal olur.`;
+      return `${promote} ${user.liveLink.kind === "invite" ? m.davetIptal : m.sifirlamaIptal}`;
     }
     case "demote":
-      return `${name} artık yönetici olmayacak (personel).`;
+      return m.yoneticiOlmaz(name);
     case "deactivate":
-      return `${name} pasif olacak: giriş yapamaz, açık oturumları kapanır.`;
+      return m.pasif(name);
     case "activate":
       // Pasif yapılınca davet bağlantısı da iptal olmuştu; davetliye aynı kayıtta parola verilirse bağlantı gerekmez
-      return user.invite === "none" || password ? `${name} yeniden giriş yapabilecek.` : `${name} yeniden aktif olacak; giriş için yeni davet bağlantısı gerekir.`;
+      return user.invite === "none" || password ? m.girebilir(name) : m.davetGerekir(name);
     case "email":
-      return `Giriş e-postası ${user.email} yerine ${email.trim().toLowerCase()} olacak.`;
+      return m.eposta(user.email, email.trim().toLowerCase());
     case "password":
-      if (user.invite === "none") return `${name} kullanıcısının parolası değişecek; açık oturumları kapanır.`;
-      return user.liveLink ? `${name} için parola belirlenecek; davet bağlantısı çalışmaz olur.` : `${name} için parola belirlenecek.`;
+      if (user.invite === "none") return m.parola(name);
+      return user.liveLink ? m.parolaDavetli(name) : m.parolaIlk(name);
   }
 }
 
-export function stepUpText(c: StepUpTextCase): StepUpText {
+/** Parola onayının metni, okuyanın dilinde */
+export function stepUpText(c: StepUpTextCase, dil: Dil = "tr"): StepUpText {
+  const m = erisimMetin(dil).onay;
+  const close = (...sentences: string[]) => [...sentences, m.kendiParolaniz].join(" ");
   switch (c.kind) {
     case "create":
       return {
-        title: `${c.name.trim()} yönetici olarak eklensin mi?`,
-        description: close("Yönetici maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir."),
-        confirmLabel: c.mode === "password" ? "Yöneticiyi ekle" : "Ekle ve bağlantı oluştur",
+        title: m.yoneticiEkle.baslik(c.name.trim()),
+        description: close(m.yoneticiEkle.aciklama),
+        confirmLabel: c.mode === "password" ? m.yoneticiEkle.parola : m.yoneticiEkle.davet,
         danger: false,
       };
     case "save": {
       const name = c.name.trim() || c.user.name;
       return {
-        title: "Değişiklikleri onaylayın",
-        description: close(...c.changes.map((ch) => changeSentence(ch, c.changes, name, c.user, c.email))),
-        confirmLabel: "Kaydet",
+        title: m.kaydet.baslik,
+        description: close(...c.changes.map((ch) => changeSentence(m.degisen, ch, c.changes, name, c.user, c.email))),
+        confirmLabel: m.kaydet.dugme,
         danger: c.changes.includes("deactivate") || c.changes.includes("demote"),
       };
     }
     case "toggle":
       return c.active
         ? {
-            title: `${c.name} yeniden aktif yapılsın mı?`,
+            title: m.aktif.baslik(c.name),
             // Davetlinin bağlantısı pasif yapılınca iptal olmuştu, parolası da yok
-            description: close(
-              c.invite === "none" ? "Bu yönetici hesabıyla yeniden giriş yapılabilir." : "Hesap yeniden aktif olur; giriş için yeni davet bağlantısı oluşturmanız gerekir.",
-            ),
-            confirmLabel: "Aktif yap",
+            description: close(c.invite === "none" ? m.aktif.yonetici : m.aktif.davetli),
+            confirmLabel: m.aktif.dugme,
             danger: false,
           }
-        : {
-            title: `${c.name} pasif yapılsın mı?`,
-            description: close("Bu kullanıcı bir daha giriş yapamaz, açık oturumları kapanır. Bilgileri silinmez; istediğiniz zaman yeniden aktif yapabilirsiniz."),
-            confirmLabel: "Pasif yap",
-            danger: true,
-          };
+        : { title: m.pasif.baslik(c.name), description: close(m.pasif.aciklama), confirmLabel: m.pasif.dugme, danger: true };
     case "link": {
       const invite = c.user.invite !== "none";
-      const risk = invite ? "Bağlantıyı alan kişi yönetici olarak giriş yapabilir." : "Bağlantıyı alan kişi bu yönetici hesabına yeni parola belirleyebilir.";
+      const risk = invite ? m.baglanti.davetli : m.baglanti.parolali;
+      const relink = relinkText(c.user, dil);
       // Geçerli bağlantı varken "eskisi çalışmaz olur" sorusu da burada: ayrıca bir onay penceresi açılmaz
-      if (c.user.liveLink) {
-        const relink = relinkText(c.user);
-        return { title: relink.title, description: close(relink.description, risk), confirmLabel: "Bağlantı oluştur", danger: false };
-      }
-      return {
-        title: invite ? `${c.user.name} için yeni davet bağlantısı oluşturulsun mu?` : `${c.user.name} için parola sıfırlama bağlantısı oluşturulsun mu?`,
-        description: close(risk),
-        confirmLabel: "Bağlantı oluştur",
-        danger: false,
-      };
+      if (c.user.liveLink) return { title: relink.title, description: close(relink.description, risk), confirmLabel: m.baglanti.dugme, danger: false };
+      return { title: invite ? relink.title : m.baglanti.sifirlamaBaslik(c.user.name), description: close(risk), confirmLabel: m.baglanti.dugme, danger: false };
     }
     case "2fa":
-      return {
-        title: "İki adımlı doğrulama sıfırlansın mı?",
-        description: close(twoFactorResetText(c.required === true)),
-        confirmLabel: "Sıfırla",
-        danger: true,
-      };
+      return { title: m.ikiAdim.baslik, description: close(twoFactorResetText(c.required === true, dil)), confirmLabel: m.ikiAdim.dugme, danger: true };
     case "delete":
-      return {
-        title: `${c.name} silinsin mi?`,
-        description: close(DELETE_TEXT),
-        confirmLabel: "Kalıcı olarak sil",
-        danger: true,
-      };
+      return { title: m.sil.baslik(c.name), description: close(m.sil.aciklama), confirmLabel: m.sil.dugme, danger: true };
     case "fallback":
-      return {
-        title: "Parolanızla onaylayın",
-        description: close("Bu işlem bir yönetici hesabını etkiliyor."),
-        confirmLabel: "Onayla",
-        danger: false,
-      };
+      return { title: m.yedek.baslik, description: close(m.yedek.aciklama), confirmLabel: m.yedek.dugme, danger: false };
   }
 }

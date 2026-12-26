@@ -11,13 +11,14 @@
 // Kodda eski ad ("ana yönetici": isAnaAdmin, LADMIN_ANA_ADMIN) kalır; arayüzde ve belgede tek ad "Asıl yönetici".
 
 import { anaAdminEmail, isAnaAdmin } from "./asilpos/kurulum";
+import { yoneticiHataMetin, yoneticiMetin } from "./yonetici-metin";
 
 export { ANA_ADMIN_EMAIL, anaAdminEmail, isAnaAdmin } from "./asilpos/kurulum";
 
 type Env = Record<string, string | undefined>;
 
 /** Arayüzdeki tek ad (etiket, rozet) */
-export const ASIL_YONETICI = "Asıl yönetici";
+export const ASIL_YONETICI = yoneticiMetin.tr.asilYonetici;
 
 /**
  * Yalnız asıl yöneticinin yaptığı işlemler. Şubeler: şubenin öteki alanları (ad, sıra, POS oranı, özellikler, e-posta)
@@ -25,44 +26,13 @@ export const ASIL_YONETICI = "Asıl yönetici";
  * hesapları (yonetici*): işlemden önceki ya da sonraki rol yöneticiyse işi yalnız asıl yönetici yapar; yalnız ad
  * değişikliği serbest (docs/ROLLER.md › Yönetici hesapları)
  */
-export const ASIL_YONETICI_ISLERI = {
-  subeAcma: "şube açmak",
-  subeSilme: "şube silmek",
-  subeKapatma: "şubeyi kapatmak ya da yeniden açmak",
-  kasaProgrami: "şubenin kasa programını değiştirmek",
-  subeProfili: "şubenin ülkesini, iş türünü, sektörünü, dilini ya da sahipliğini değiştirmek",
-  kasaKurma: "kasa kurmak (kurulum bağlantısı göndermek)",
-  kasaSerbest: "şubenin kasasını serbest bırakmak",
-  ilkPersonel: "şubenin ilk personelini (patron, müdür, barista PIN'leri) ayarlamak",
-  kasaAnahtari: "kasa anahtarını değiştirmek ya da silmek",
-  gecisGunu: "AsilPOS'a geçiş gününü değiştirmek",
-  kasaGuncelleme: "kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek",
-  hesapDuzenleme: "asıl yöneticinin e-postasını, parolasını, rolünü ya da erişimini değiştirmek",
-  hesapErisimi: "asıl yöneticinin hesabını açıp kapatmak",
-  hesapSilme: "asıl yöneticinin hesabını silmek",
-  hesapIkiAdim: "asıl yöneticinin iki adımlı doğrulamasını sıfırlamak",
-  hesapKilidi: "asıl yöneticinin hesap kilidini açmak",
-  hesapOturumlari: "asıl yöneticinin oturumlarını kapatmak",
-  hesapBaglantisi: "asıl yöneticiye giriş ya da parola sıfırlama bağlantısı oluşturmak",
-  yoneticiAcma: "yönetici hesabı açmak",
-  yoneticilikVerme: "bir hesaba yöneticilik vermek",
-  yoneticilikAlma: "bir yöneticinin yöneticiliğini almak",
-  yoneticiDuzenleme: "bir yöneticinin e-postasını, parolasını ya da erişimini değiştirmek",
-  yoneticiErisimi: "bir yönetici hesabını pasif ya da yeniden aktif yapmak",
-  yoneticiSilme: "bir yönetici hesabını silmek",
-  yoneticiIkiAdim: "bir yöneticinin iki adımlı doğrulamasını sıfırlamak",
-  yoneticiKilidi: "bir yöneticinin hesap kilidini açmak",
-  yoneticiOturumlari: "bir yöneticinin oturumlarını kapatmak",
-  yoneticiBaglantisi: "bir yöneticiye giriş ya da parola sıfırlama bağlantısı oluşturmak",
-  // Şubelerle sınırlı yönetici (docs/ROLLER.md; src/lib/yonetici-kapsami.ts): kapsamı yalnız asıl yönetici konsolda yazar
-  yoneticiKapsami: "bir yöneticinin şubelerini değiştirmek",
-} as const;
+export const ASIL_YONETICI_ISLERI = yoneticiHataMetin.tr.isler;
 
 export type AsilYoneticiIsi = keyof typeof ASIL_YONETICI_ISLERI;
 
-/** Reddedilen işlemin cümlesi: "Bu işlemi yalnız asıl yönetici yapar: şube açmak" */
+/** Reddedilen işlemin cümlesi: "Bu işlemi yalnız asıl yönetici yapar: şube açmak" (İngilizcesi kayıt defterinde: src/lib/yonetici-metin.ts) */
 export function yalnizAsilYonetici(is: AsilYoneticiIsi): string {
-  return `Bu işlemi yalnız asıl yönetici yapar: ${ASIL_YONETICI_ISLERI[is]}`;
+  return yoneticiHataMetin.tr.yalnizAsil(ASIL_YONETICI_ISLERI[is]);
 }
 
 /**
@@ -70,7 +40,7 @@ export function yalnizAsilYonetici(is: AsilYoneticiIsi): string {
  * yönetici ladmin'in (panel) oturumuyla gelirse eylem bu cümleyle reddeder; ladmin'de taşınan düğmelerin yerinde de bu
  * cümle durur (asıl yöneticiye konsolun ilgili sayfasına bağlantıyla). Öteki yönetici yalnizAsilYonetici'yi alır
  */
-export const KONSOLDA_YAPILIR = "Bu iş Yönetim konsolunda yapılır";
+export const KONSOLDA_YAPILIR = yoneticiHataMetin.tr.konsoldaYapilir;
 
 /** Adres asıl yöneticinin adresi mi (büyük-küçük harf ve boşluk fark etmez) */
 export function isAnaAdminEmail(email: string | null | undefined, env: Env = process.env): boolean {
@@ -144,7 +114,7 @@ export function yoneticiDuzenlemeIsi(once: string, sonra: string): AsilYoneticiI
 }
 
 /** ladmin › Kullanıcılar: yönetici satırları herkese salt okunur, satırda ve pencerede bu cümle */
-export const YONETICI_KONSOLDA = "Yönetici hesapları Yönetim konsolunda yönetilir";
+export const YONETICI_KONSOLDA = yoneticiMetin.tr.konsolda;
 
 /** ladmin › Kullanıcılar: kullanıcı ekleme ve düzenlemede "Yönetici" rolü kapalı; seçeneğin altında nedeni */
-export const YONETICI_ROLU_KAPALI = "Yönetici rolü burada verilmez: yönetici hesaplarını asıl yönetici Yönetim konsolunda açar ve yönetir.";
+export const YONETICI_ROLU_KAPALI = yoneticiMetin.tr.roluKapali;

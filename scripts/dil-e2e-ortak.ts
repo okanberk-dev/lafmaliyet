@@ -25,6 +25,7 @@ export interface Sayfa {
   waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
   click(s: string, o?: Record<string, unknown>): Promise<void>;
   fill(s: string, v: string): Promise<void>;
+  selectOption(s: string, v: string): Promise<unknown>;
   setViewportSize(o: { width: number; height: number }): Promise<void>;
   keyboard: { press(k: string): Promise<void> };
   emulateMedia(o: { media: "screen" | "print" }): Promise<void>;

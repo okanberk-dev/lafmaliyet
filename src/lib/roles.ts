@@ -431,19 +431,22 @@ export const ROLE_HINTS: Record<AssignableRole, string> = {
 /**
  * Kullanıcılar & roller'deki yetki tablosu. `paths`: satırın anlattığı personel ekranları; personelin her ekranı
  * tabloda bir satırda geçer (tests/personel-yetkileri.test.ts), ekran eklenince tablo eskimesin. Müdür sütunu ekran ve
- * yetenek kuralıyla aynıdır (tests/roller.test.ts): müdür personelin her satırını yapar.
+ * yetenek kuralıyla aynıdır (tests/roller.test.ts): müdür personelin her satırını yapar. `id`: satırın İngilizcesinin ve
+ * mağazadaki sözünün anahtarı (src/lib/rol-yetki-metin.ts); yeni satır orada da yazılır.
  */
-export const ROLE_PERMISSIONS: readonly ({ label: string; paths?: readonly string[] } & Record<AssignableRole, boolean>)[] = [
-  { label: "Bugün: günün işleri (kasa raporu, açılış ve kapanış listeleri, zayi, ay sonu sayımı)", admin: true, manager: true, staff: true, paths: ["/panel/bugun"] },
+const YETKI_SATIRLARI = [
+  { id: "bugun", label: "Bugün: günün işleri (kasa raporu, açılış ve kapanış listeleri, zayi, ay sonu sayımı)", admin: true, manager: true, staff: true, paths: ["/panel/bugun"] },
   {
+    id: "siparisler",
     label: "Siparişler: uygulama siparişlerinin aşaması (Hazırlanıyor, Hazır, Teslim edildi), masa çağrısında Gördüm, tükenen ürünü işaretleme; iade ve iptal sitenin panelinde",
     admin: true,
     manager: true,
     staff: true,
     paths: ["/panel/siparisler"],
   },
-  { label: "Karaoke ve bar ekranı: oda sayacı, rezervasyonlar (personel tutarları görmez)", admin: true, manager: true, staff: true, paths: ["/panel/karaoke"] },
+  { id: "karaoke", label: "Karaoke ve bar ekranı: oda sayacı, rezervasyonlar (personel tutarları görmez)", admin: true, manager: true, staff: true, paths: ["/panel/karaoke"] },
   {
+    id: "kasa",
     label:
       "Gün sonu kasa raporu; Z raporu ve fişler fotoğraftan, kasadan çıkanlar; eski kasada değişecek satış fiyatları; ertesi gün kasa düzeltmesi, kilitli ve eski güne ekleme, 14 güne kadar geç rapor, silme ve fotoğraf kaldırma isteği, dünü “kafe kapalıydı” diye bildirme (yönetici onaylar)",
     admin: true,
@@ -451,33 +454,37 @@ export const ROLE_PERMISSIONS: readonly ({ label: string; paths?: readonly strin
     staff: true,
     paths: ["/panel/kasa"],
   },
-  { label: "Açılış ve kapanış kontrol listeleri; son 7 günün geçmişi (salt okunur)", admin: true, manager: true, staff: true, paths: ["/panel/kontrol"] },
-  { label: "Vardiya planı: haftanın vardiyalarını görme ve PDF'ini alma (planı yönetici ve müdür yazar)", admin: true, manager: true, staff: true, paths: ["/panel/vardiya"] },
-  { label: "Zayi ve ikram kaydı; 14 güne kadar geç kayıt ve başkasının kaydını silme isteği (yönetici onaylar)", admin: true, manager: true, staff: true, paths: ["/panel/zayi"] },
-  { label: "Reçete defteri; değişiklik ve yeni ürün önerisi, önerirken satış fiyatı (yönetici onaylar)", admin: true, manager: true, staff: true, paths: ["/panel/receteler"] },
-  { label: "Stok sayımı; sayım listesine kalem ekleme (Listeye ekle)", admin: true, manager: true, staff: true, paths: ["/panel/sayim"] },
-  { label: "Kendi hatırlatıcıları ve bildirimleri", admin: true, manager: true, staff: true, paths: ["/panel/hatirlaticilarim"] },
-  { label: "Kendi parolası ve iki adımlı doğrulama", admin: true, manager: true, staff: true, paths: ["/panel/hesap"] },
-  { label: "Yardım: kendi ekranlarının anlatımı (yönetici bölümleri gönderilmez)", admin: true, manager: true, staff: true, paths: ["/panel/yardim/personel"] },
-  { label: "Kasa raporlarının rakamları ve geçmişi: fark, devir, beklenen nakit, yazarkasa Z'si (müdür şubesinin)", admin: true, manager: true, staff: false },
-  { label: "Kasa raporunu onaysız düzeltme ve silme, kilitli ya da eski güne yazma, kafe kapalı günü işaretleme ve ileri tarihli kapalı günler (müdür şubesinin)", admin: true, manager: true, staff: false },
-  { label: "Personelin isteklerini onaylama (Onaylar; müdür yalnız şubesininkileri)", admin: true, manager: true, staff: false },
-  { label: "Vardiya planını yazma (müdür şubesinin)", admin: true, manager: true, staff: false },
-  { label: "Teslim defteri: ayın teslimleri ve kimin aldığı (müdür şubesinin)", admin: true, manager: true, staff: false },
-  { label: "Şubenin günü (ciro, kasa farkı, geçen hafta) ve İşçilik / ciro (müdür yalnız şubesinin; kişi başı ücret yok; mağazada bugün Kasa raporu'nda)", admin: true, manager: true, staff: false },
-  { label: "Faturalar, gelir-gider, aylık harcamalar ve muhasebe paketinin indirmesi", admin: true, manager: false, staff: false },
-  { label: "Bütün şubeler (müdür şubesine kilitli)", admin: true, manager: false, staff: false },
-  { label: "Reçeteyi doğrudan düzenleme; reçete önerilerini onaylama", admin: true, manager: false, staff: false },
-  { label: "Genel bakış, şube karşılaştırma, kaçak ve kayıp önleme raporları", admin: true, manager: false, staff: false },
-  { label: "Ürün maliyeti, fiyat değiştirme ve kârlılık", admin: true, manager: false, staff: false },
-  { label: "Hammadde fiyatları", admin: true, manager: false, staff: false },
-  { label: "Satışlar, komisyon ve analiz", admin: true, manager: false, staff: false },
-  { label: "Maaşlar, kişisel ücretler, avanslar ve personel belgeleri; sabit giderleri düzenleme", admin: true, manager: false, staff: false },
-  { label: "Ödemeler, hatırlatıcılar, e-posta bildirimleri", admin: true, manager: false, staff: false },
-  { label: "Vergi (tahmin): KDV, kâr vergisi, geçici vergi, maaş vergileri ve vergi takvimi; şirket tipi", admin: true, manager: false, staff: false },
-  { label: "Kontrol listelerini düzenleme, 7 günden eski geçmiş, karaoke doluluğu", admin: true, manager: false, staff: false },
-  { label: "Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false },
-];
+  { id: "kontrol", label: "Açılış ve kapanış kontrol listeleri; son 7 günün geçmişi (salt okunur)", admin: true, manager: true, staff: true, paths: ["/panel/kontrol"] },
+  { id: "vardiya", label: "Vardiya planı: haftanın vardiyalarını görme ve PDF'ini alma (planı yönetici ve müdür yazar)", admin: true, manager: true, staff: true, paths: ["/panel/vardiya"] },
+  { id: "zayi", label: "Zayi ve ikram kaydı; 14 güne kadar geç kayıt ve başkasının kaydını silme isteği (yönetici onaylar)", admin: true, manager: true, staff: true, paths: ["/panel/zayi"] },
+  { id: "receteler", label: "Reçete defteri; değişiklik ve yeni ürün önerisi, önerirken satış fiyatı (yönetici onaylar)", admin: true, manager: true, staff: true, paths: ["/panel/receteler"] },
+  { id: "sayim", label: "Stok sayımı; sayım listesine kalem ekleme (Listeye ekle)", admin: true, manager: true, staff: true, paths: ["/panel/sayim"] },
+  { id: "hatirlaticilarim", label: "Kendi hatırlatıcıları ve bildirimleri", admin: true, manager: true, staff: true, paths: ["/panel/hatirlaticilarim"] },
+  { id: "hesap", label: "Kendi parolası ve iki adımlı doğrulama", admin: true, manager: true, staff: true, paths: ["/panel/hesap"] },
+  { id: "yardim", label: "Yardım: kendi ekranlarının anlatımı (yönetici bölümleri gönderilmez)", admin: true, manager: true, staff: true, paths: ["/panel/yardim/personel"] },
+  { id: "kasaRakamlari", label: "Kasa raporlarının rakamları ve geçmişi: fark, devir, beklenen nakit, yazarkasa Z'si (müdür şubesinin)", admin: true, manager: true, staff: false },
+  { id: "kasaDuzeltme", label: "Kasa raporunu onaysız düzeltme ve silme, kilitli ya da eski güne yazma, kafe kapalı günü işaretleme ve ileri tarihli kapalı günler (müdür şubesinin)", admin: true, manager: true, staff: false },
+  { id: "onaylar", label: "Personelin isteklerini onaylama (Onaylar; müdür yalnız şubesininkileri)", admin: true, manager: true, staff: false },
+  { id: "vardiyaYazma", label: "Vardiya planını yazma (müdür şubesinin)", admin: true, manager: true, staff: false },
+  { id: "teslimDefteri", label: "Teslim defteri: ayın teslimleri ve kimin aldığı (müdür şubesinin)", admin: true, manager: true, staff: false },
+  { id: "subeninGunu", label: "Şubenin günü (ciro, kasa farkı, geçen hafta) ve İşçilik / ciro (müdür yalnız şubesinin; kişi başı ücret yok; mağazada bugün Kasa raporu'nda)", admin: true, manager: true, staff: false },
+  { id: "giderler", label: "Faturalar, gelir-gider, aylık harcamalar ve muhasebe paketinin indirmesi", admin: true, manager: false, staff: false },
+  { id: "butunSubeler", label: "Bütün şubeler (müdür şubesine kilitli)", admin: true, manager: false, staff: false },
+  { id: "receteOnayi", label: "Reçeteyi doğrudan düzenleme; reçete önerilerini onaylama", admin: true, manager: false, staff: false },
+  { id: "raporlar", label: "Genel bakış, şube karşılaştırma, kaçak ve kayıp önleme raporları", admin: true, manager: false, staff: false },
+  { id: "urunMaliyeti", label: "Ürün maliyeti, fiyat değiştirme ve kârlılık", admin: true, manager: false, staff: false },
+  { id: "hammaddeFiyatlari", label: "Hammadde fiyatları", admin: true, manager: false, staff: false },
+  { id: "satislar", label: "Satışlar, komisyon ve analiz", admin: true, manager: false, staff: false },
+  { id: "maaslar", label: "Maaşlar, kişisel ücretler, avanslar ve personel belgeleri; sabit giderleri düzenleme", admin: true, manager: false, staff: false },
+  { id: "odemeler", label: "Ödemeler, hatırlatıcılar, e-posta bildirimleri", admin: true, manager: false, staff: false },
+  { id: "vergi", label: "Vergi (tahmin): KDV, kâr vergisi, geçici vergi, maaş vergileri ve vergi takvimi; şirket tipi", admin: true, manager: false, staff: false },
+  { id: "listeDuzenleme", label: "Kontrol listelerini düzenleme, 7 günden eski geçmiş, karaoke doluluğu", admin: true, manager: false, staff: false },
+  { id: "sistem", label: "Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false },
+] as const satisfies readonly YetkiSatiri[];
+
+type YetkiSatiri<Id extends string = string> = { id: Id; label: string; paths?: readonly string[] } & Record<AssignableRole, boolean>;
+export type YetkiId = (typeof YETKI_SATIRLARI)[number]["id"];
+export const ROLE_PERMISSIONS: readonly YetkiSatiri<YetkiId>[] = YETKI_SATIRLARI;
 
 /**
  * Vardiyada çalışan ve sahada uyarı alan roller (vardiya planının kişileri, kontrol listesi ve karaoke uyarısının

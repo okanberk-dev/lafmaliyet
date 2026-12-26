@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { rolIpucu, yetkiSatirlari } from "../src/lib/rol-yetki-metin";
 import { ADMIN_ONLY_PATHS, ROLE_PERMISSIONS, STAFF_PATHS, STAFF_ROLE_HINT } from "../src/lib/roles";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
@@ -53,8 +54,12 @@ test("yetki tablosu: personelin her ekranı personele açık bir satırda; satı
 
 test("rol seçicinin açıklaması ve tablo tek kaynaktan; eski 'yalnız sayım ve reçete' metni kalmadı", () => {
   const users = read("src/app/panel/kullanicilar/users-client.tsx");
-  assert.match(users, /\{ value: "staff", label: ROLES\.staff, hint: STAFF_ROLE_HINT \}/);
-  assert.match(users, /\{ROLE_PERMISSIONS\.map\(\(p\) => \(/);
+  // Seçici ve tablo src/lib/rol-yetki-metin.ts'ten; onun Türkçesi roles.ts'in sabitleridir
+  assert.match(users, /\(\["staff", "manager", "admin"\] as const\)\.map\(\(rol\) => \(\{ value: rol, label: roller\[rol\], hint: rolIpucu\(rol, dil, magaza\) \}\)\)/);
+  assert.equal(rolIpucu("staff"), STAFF_ROLE_HINT);
+  assert.match(users, /const satirlar = yetkiSatirlari\(useDil\(\), sube\);/);
+  assert.match(users, /\{satirlar\.map\(\(p\) => \(/);
+  assert.deepEqual(yetkiSatirlari().map((p) => p.label), ROLE_PERMISSIONS.map((p) => p.label));
   assert.doesNotMatch(users, /const PERMISSIONS:/);
   for (const word of ["Bugün", "kasa raporu", "listeleri", "zayi", "stok sayımı", "reçete defteri", "karaoke"]) {
     assert.ok(STAFF_ROLE_HINT.toLocaleLowerCase("tr-TR").includes(word.toLocaleLowerCase("tr-TR")), word);

@@ -42,7 +42,7 @@ function kabuk(node: ReactNode): ReactNode {
 }
 
 /** Sonraki parçaların ekranları (docs/DIL.md, KALANLAR.md): kullanıcılar ve şubeler henüz çevrilmedi, iskeletleri onlarla düzelir */
-const SONRAKI = ["/panel/kullanicilar", "/panel/sube-ekleme", "/panel/subeler", "/panel/subeler/[id]"];
+const SONRAKI = ["/panel/sube-ekleme", "/panel/subeler", "/panel/subeler/[id]"];
 
 const bekleyen = new Promise<never>(() => {});
 const iskeletler = new Map<string, string>();

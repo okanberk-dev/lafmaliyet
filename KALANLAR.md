@@ -99,6 +99,18 @@ Sayım, okutma, belge ve stok değişmez. Kalanlar:
 1. Kasanın yeri göstermesi (kasa sürümü).
 2. Mağazada denenecekler: önce yanlış yazılmış raflar sayımda düzeltilir, sonra uygulanmış transferde notlar taşınır; el terminalinde raf
    düğmesine basıp hemen okutmak.
+3. Transfer tamamlandıktan sonra o raf yeniden sayıldıysa "Raf notlarını da taşı" o ürünü önermez (sayım transferden yeni bilgidir;
+   transferin tamamlandığı an esas alınır, kasada uygulandığı an değil).
+
+**Birleşti (26 Aralık): Kullanıcılar okuyanın dilinde (dal `dil-kullanici-sube`, #641, 0.170.0, göç yok).** Liste, ekleme ve düzenleme pencereleri, "Giriş
+bilgileri", parola onayı, Roller kartı ve kullanıcı eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır, işlem geçmişi ve kişiye giden
+e-posta aynı. Karar: mağaza seçiliyken Roller kartı o mağazanın açık ekranlarını anlatır, kafede ve "Tümü"de tablo eskisi; ekleme
+ve düzenlemede rol açıklaması kişinin formda seçilen şubesini izler ([docs/DIL.md](docs/DIL.md) › Mağazanın sözü). Kalanlar:
+
+1. Sonraki PR: Şubeler, bir şubenin ayarları, özellik ve ayar adları (`src/lib/branch-features.ts`, `src/lib/branch-settings/`) ve şube
+   eylemlerinin iletileri (`branches.ts`, `branch-settings.ts`). Yüklenirken görünen başlıkları da o PR'da
+   (`tests/dil-iskelet.test.ts` › `SONRAKI`). Yalnız Türk kafesinin gördüğü kartlar (paket servis, Paraşüt) Türkçe kalır.
+2. Yönetim konsolunun Kullanıcılar'la ortak parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla çevrilir.
 
 **Birleşti (26 Aralık): asistan kasadan çıkanları, zayi ve ikramı, komisyonu, günlük ciroyu ve bugünün içgörülerini okur (dal
 `asistan-okuma-araclari`, #640, 0.169.0, göç yok).** Yedi salt okunur araç; her biri ekranının kendi okuyucusunu çağırır. Zayi ve
@@ -118,11 +130,9 @@ kapalı ekranın başlığı kartıyla aynı (› Mağazanın sözü). Kalanlar:
 2. Fatura kalemleri, tedarikçi fiyatları ve fatura belgesi uçlarının iletileri kendi ekranlarıyla (faturalar, ürünler ve reçete dalgası).
 3. Kasa raporunun İngilizce e-postasında ve WhatsApp metninde kasanın yazdığı açılış düzeltmesi Türkçe kalır (karar ister).
 4. Telefona kurulan uygulamanın kısayol adları Türkçe.
-5. Kullanıcılar ve Şubeler sayfalarının yüklenirken görünen başlığı kendi ekranlarıyla çevrilir (`tests/dil-iskelet.test.ts` › `SONRAKI`).
-   Kullanıcılar'ın rol tablosu bütün şubelerin işini anlatır: kafe sözleri mağaza seçiliyken de durur, ekranla birlikte ele alınır.
-6. Hesabım › Şube görünümü hesabın bütün şubelerini anlatır; mağaza seçiliyken de kafenin ekranlarını anar.
-7. Mağazada kapalı ekranın tarayıcı sekmesindeki adı, çevrilmemiş sayfalarda Türkçe kalır; sayfasıyla çevrilir.
-8. Mağazanın Türkçe çalışma kitabı eski metniyle kalır (dosyanın baytları değişmesin diye); mağazanın sözüne geçmesi karar ister.
+5. Hesabım › Şube görünümü hesabın bütün şubelerini anlatır; mağaza seçiliyken de kafenin ekranlarını anar.
+6. Mağazada kapalı ekranın tarayıcı sekmesindeki adı, çevrilmemiş sayfalarda Türkçe kalır; sayfasıyla çevrilir.
+7. Mağazanın Türkçe çalışma kitabı eski metniyle kalır (dosyanın baytları değişmesin diye); mağazanın sözüne geçmesi karar ister.
 
 **Birleşti (26 Aralık): Ürün bul ürünün son bilinen yerini de gösterir (`raf-yeri`, #639, 0.167.0, göç yok).** Kaynağı kasada uygulanmış sayımın
 raf notu ya da bölümü; miktar yok, ek yazım yok ([docs/PERAKENDE-KATALOG.md](docs/PERAKENDE-KATALOG.md) §9.4 › Son bilinen yer). Mağaza denemedeyken

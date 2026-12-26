@@ -2,15 +2,19 @@ import { and, asc, gt, isNull, lt } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { PageHeader } from "@/components/panel/page-header";
-import { Skeleton } from "@/components/ui/misc";
+import { PageSkeleton, Skeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { adminTwoFactorRequired, TWO_FACTOR_RULE_TEXT } from "@/lib/admin-security";
+import { adminTwoFactorRequired } from "@/lib/admin-security";
 import { isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { silinenAdi, silinmis, tillBranches, tumuMu } from "@/lib/branches";
-import { dateTimeTR, num } from "@/lib/format";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { subesizKalamaz } from "@/lib/perakende/magaza-yetkileri";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { hesapKapsami, KAPSAM_METINLERI, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { yoneticiMetin } from "@/lib/yonetici-metin";
 import { KONSOL_YONETICILER_YOLU, panelden } from "@/lib/yonetim-host";
 import { eskiKasaliHesaplar } from "@/server/asilpos/kisi-dilleri";
 import { requireAdmin } from "@/server/auth/dal";
@@ -19,27 +23,38 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadUserRows } from "@/server/data/users";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili, sayfaBasligi } from "@/server/dil";
+import { kisininKapsamTipi } from "@/server/ekran-tipi";
 import { isEmailConfigured } from "@/server/notify/resend";
 
+import { kullanicilarMetin } from "./kullanicilar-metin";
 import { RolesCard, UsersEditor } from "./users-client";
 
-export const metadata: Metadata = { title: "Kullanıcılar & roller" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => kullanicilarMetin(dil).sayfa.baslik);
 
 export default function UsersPage() {
   return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür */
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const m = kullanicilarMetin(dil);
+  return (
     <>
-      <PageHeader
-        title="Kullanıcılar & roller"
-        path="/panel/kullanicilar"
-        description="Panele kim girer, neyi görür: kullanıcı ekleyin ya da davet gönderin."
-        more={`Parolayı siz verebilir ya da davet bağlantısı gönderebilirsiniz. ${TWO_FACTOR_RULE_TEXT}`}
-      />
+      <PageHeader title={m.sayfa.baslik} path="/panel/kullanicilar" description={m.sayfa.aciklama} more={m.sayfa.ayrinti(yoneticiMetin(dil).ikiAdim.kural)} dil={dil} />
       <Suspense
         fallback={
-          <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4 lg:space-y-6">
+          <Yukleniyor className="space-y-4 lg:space-y-6">
             <Skeleton className="h-[360px] rounded-card" />
             <Skeleton className="h-[420px] rounded-card" />
-          </div>
+          </Yukleniyor>
         }
       >
         <UsersContent />
@@ -52,6 +67,9 @@ async function UsersContent() {
   // Şubelerle sınırlı yönetici (docs/ROLLER.md): yalnız kendi şubelerinin müdür ve personeli (loadUserRows)
   const me = await requireAdmin("sube");
   const kapsamli = kapsamliMi(me);
+  const dil = await istekDili();
+  const m = kullanicilarMetin(dil);
+  const { tarihSaat, num } = ortakBicim(dil);
   const db = getDb();
   const now = new Date();
   // Şube seçiliyken o şubenin ve şubesiz hesaplar (şube ayrımı doğrulaması); öbür şubelerinki sayı olarak
@@ -80,10 +98,17 @@ async function UsersContent() {
     .filter((b) => b.kind === "fiziksel" && (b.active || branchIds.has(b.id)))
     // Silinenler'deki şube yalnız ona bağlı kalmış hesabın seçili değeri olarak, adıyla belli (`silinen`: öbür hesapların
     // seçicisinde yok; yeni bağlama için seçenek değildir)
-    .map((b) => ({ id: b.id, name: silinenAdi(b), ...(silinmis(b) ? { silinen: true as const } : {}), ...(subesizKalamaz(b) ? { subesizKalamaz: true as const } : {}) }));
+    // Mağazanın tipi rol açıklaması için gider (kişinin şubesi formda değişince açıklama da değişir)
+    .map((b) => ({
+      id: b.id,
+      name: silinenAdi(b, dil),
+      ...(silinmis(b) ? { silinen: true as const } : {}),
+      ...(subesizKalamaz(b) ? { subesizKalamaz: true as const } : {}),
+      ...(isTuruOf(b.businessType) === "kafe" ? {} : { magaza: { businessType: b.businessType, sector: b.sector, country: b.country } }),
+    }));
   // Kasası hesabın dilini henüz uygulamayan personel: dil alanının altına yazılır (okunamazsa yazılmaz)
   const eskiKasa = await eskiKasaliHesaplar(rows.map((u) => u.id)).catch(() => new Set<number>());
-  const live = new Map(links.map((l) => [l.userId, { kind: l.kind, until: dateTimeTR(l.until) }]));
+  const live = new Map(links.map((l) => [l.userId, { kind: l.kind, until: tarihSaat(l.until) }]));
   const deviceLocked = new Set(deviceLocks.map((l) => l.userId));
   // Yönetici ve müdür hesaplarında iki adımlı zorunlu mu (docs/DEPLOY.md › 6a; varsayılan hayır, ADMIN_2FA_REQUIRED=1 açar)
   const twoFactor = adminTwoFactorRequired();
@@ -98,32 +123,31 @@ async function UsersContent() {
         <Notice
           tone="neutral"
           size="sm"
-          title={KAPSAM_METINLERI.tr.KULLANICILAR_NOTU}
-          text={elsewhere ? `${scopeName} seçili: öbür şubelerinizin ${num(elsewhere)} hesabı burada yok; Tümü'de hepsi.` : undefined}
-          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">Bütün hesaplar</NoticeLink> : undefined}
+          title={KAPSAM_METINLERI[dil].KULLANICILAR_NOTU}
+          text={elsewhere && scopeName ? m.sayfa.oburSubelerim(scopeName, num(elsewhere)) : undefined}
+          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">{m.sayfa.butunHesaplar}</NoticeLink> : undefined}
         />
       ) : scopeName ? (
         <Notice
           tone="neutral"
           size="sm"
-          title={`${scopeName} seçili: ${scopeName} şubesinin hesapları ve şubesiz hesaplar`}
-          text={
-            elsewhere
-              ? `Yönetici ve şubesi seçilmemiş personel her şubede görünür. Öbür şubelerin ${num(elsewhere)} hesabı burada yok; Tümü'de hepsi.`
-              : "Yönetici ve şubesi seçilmemiş personel her şubede görünür."
-          }
-          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">Bütün hesaplar</NoticeLink> : undefined}
+          title={m.sayfa.seciliSube(scopeName)}
+          text={elsewhere ? m.sayfa.herSubedeOburleri(num(elsewhere)) : m.sayfa.herSubede}
+          action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">{m.sayfa.butunHesaplar}</NoticeLink> : undefined}
         />
       ) : null}
       {unbound.length ? (
         <Notice
           tone="neutral"
           size="sm"
-          title={`${num(unbound.length)} personelin şubesi seçilmemiş: ${unbound
-            .slice(0, 3)
-            .map((u) => u.name)
-            .join(", ")}${unbound.length > 3 ? " …" : ""}`}
-          text="Bütün şubeleri görür, kasa ve sayımda şubeyi her seferinde seçer. Tek şubedeyse satırından şubesini seçin."
+          title={m.sayfa.subesiz(
+            num(unbound.length),
+            `${unbound
+              .slice(0, 3)
+              .map((u) => u.name)
+              .join(", ")}${unbound.length > 3 ? " …" : ""}`,
+          )}
+          text={m.sayfa.subesizNot}
         />
       ) : null}
       <UsersEditor
@@ -144,7 +168,7 @@ async function UsersContent() {
           role: u.role,
           branchId: u.branchId,
           active: u.active,
-          lastLoginAt: u.lastLoginAt ? dateTimeTR(u.lastLoginAt) : null,
+          lastLoginAt: u.lastLoginAt ? tarihSaat(u.lastLoginAt) : null,
           twoFactor: u.totpEnabled,
           locked: u.lockedUntil && u.lockedUntil > now ? "account" : deviceLocked.has(u.id) ? "device" : null,
           invite: isPendingInvite(u.passwordHash) ? (live.has(u.id) ? "pending" : "expired") : "none",
@@ -156,7 +180,7 @@ async function UsersContent() {
           kapsam: hesapKapsami({ role: u.role, branchScoped: u.branchScoped, asil: isAnaAdminEmail(u.email) }, u.subeKimlikleri, all),
         }))}
       />
-      <RolesCard twoFactorRequired={twoFactor} />
+      <RolesCard twoFactorRequired={twoFactor} sube={kisininKapsamTipi(scope, all)} />
     </div>
   );
 }

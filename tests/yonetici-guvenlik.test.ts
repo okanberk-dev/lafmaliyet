@@ -297,10 +297,10 @@ test("belgeler ve ekran metinleri kuralla aynı: iki adımlı isteğe bağlı, z
     assert.match(read(f).replace(/\s+/g, " "), /isteğe bağlıdır, zorunluluk açıksa/, f);
   }
   // Kullanıcılar sayfası kuralı tek kaynaktan yazar
-  assert.match(read("src/app/panel/kullanicilar/page.tsx"), /davet bağlantısı gönderebilirsiniz\. \$\{TWO_FACTOR_RULE_TEXT\}`\}/);
+  assert.ok(read("src/app/panel/kullanicilar/page.tsx").includes(`davet bağlantısı gönderebilirsiniz. \${"${TWO_FACTOR_RULE_TEXT}"}\`}`));
   // Kullanıcılar istemci bileşeni: parolasız sıfırlama penceresi de hedefin rolüne bakar (müdür kurulum ekranına gider)
   const users = read("src/app/panel/kullanicilar/users-client.tsx");
-  assert.match(users, /description: twoFactorResetTextFor\(user\.role, twoFactorRequired\)/);
+  assert.match(users, /description: twoFactorResetTextFor\(user\.role, twoFactorRequired, okuyanin\)/);
   assert.match(users, /required: twoFactorRequiredFor\(user\.role, twoFactorRequired\)/);
   assert.doesNotMatch(users, /Girişte yalnızca parola istenir/);
   assert.match(users, /İki adımlı doğrulama herkeste isteğe bağlıdır\./, "Roller kartı zorunluluk kapalıyken de kuralı söyler");

@@ -34,10 +34,12 @@ import {
   type BranchScope,
 } from "./branches";
 import type { Role } from "./constants";
+import type { Dil } from "./dil";
 import { hatalariKaydet } from "./dil/hata";
 import { katalog } from "./dil/katalog";
 import { canOpen } from "./roles";
 import type { SubeDili } from "./sube-tipi";
+import { yoneticiHataMetin, yoneticiMetin } from "./yonetici-metin";
 
 // ---------------------------------------------------------------- Türler
 
@@ -796,21 +798,8 @@ export function kapsamTakvimSubesi(k: KapsamKisisi, scope: BranchScope, branches
 
 // ---------------------------------------------------------------- Konsol seçimi
 
-/** Konsolun ret metinleri (yalnız Türkçe; Yönetim konsolu) */
-export const KONSOL_METINLERI = {
-  ASIL_SINIRLANMAZ: "Asıl yönetici her şubeyi görür; şubeleri sınırlanmaz",
-  SON_SUBE: "Bu, yöneticinin tek şubesi: çıkarmak yerine erişimini kapatın",
-  SEEN_DEGISTI: "Bu yöneticinin şubeleri siz bakarken değişti; sayfa yenilendi, yeniden deneyin",
-  SECIM_YOK: "Yöneticinin göreceği şubeleri seçin",
-  YALNIZ_YONETICI: "Yalnız yöneticinin şubeleri değiştirilir",
-  /** Pasif yöneticiyi yeniden aktif yapmak: açık şubesi yoksa hesap zaten giriş yapamaz */
-  AKTIF_SUBESIZ: "Bu yöneticinin şubelerinin hepsi kapalı ya da silinmiş: önce Yönetim konsolunda açık bir şube ekleyin",
-  BOS: "En az bir şube seçin",
-  SUBE_YOK: "Seçilen şubelerden biri bulunamadı; sayfayı yenileyin",
-  SILINEN: "Silinen şube seçilemez",
-  ACIK_YOK: "En az bir açık şube seçin",
-  YABANCI_TEK: "Yurt dışı şubesi (Türk lirası dışı para birimi) yalnız tek başına seçilebilir: birden çok şube verilecekse hepsi Türk lirası şubesi olmalı",
-} as const;
+/** Konsolun ret metinleri (İngilizcesi kayıt defterinde: src/lib/yonetici-metin.ts) */
+export const KONSOL_METINLERI = yoneticiHataMetin.tr.kapsam;
 
 /**
  * Konsoldaki seçimin kuralları, sırayla: seçili ise en az bir şube; kimlikler tekrarsız ve kütükte; silinen şube seçilemez;
@@ -858,7 +847,7 @@ export function kapsamSecimiOf(k: HesapKapsami): KapsamSecimi {
 }
 
 /** "Bütün şubeler" */
-export const BUTUN_SUBELER = "Bütün şubeler";
+export const BUTUN_SUBELER = yoneticiMetin.tr.butunSubeler;
 /** Rozette en çok bu kadar şube adı yazılır, fazlası "+n" */
 const ROZET_ADI = 3;
 
@@ -869,13 +858,14 @@ export interface KapsamRozeti {
 }
 
 /** Yönetici satırının rozetleri (konsol › Yöneticiler ve panel › Kullanıcılar aynısını yazar) */
-export function kapsamRozetleri(k: HesapKapsami): KapsamRozeti[] {
-  if (k.tur === "tum") return [{ metin: BUTUN_SUBELER, tur: "tum" }];
+export function kapsamRozetleri(k: HesapKapsami, dil: Dil = "tr"): KapsamRozeti[] {
+  const m = yoneticiMetin(dil);
+  if (k.tur === "tum") return [{ metin: m.butunSubeler, tur: "tum" }];
   const adlar = k.subeler.map((b) => b.name);
   const out: KapsamRozeti[] = [];
   if (adlar.length) out.push({ metin: adlar.slice(0, ROZET_ADI).join(" · "), tur: "sube" });
   if (adlar.length > ROZET_ADI) out.push({ metin: `+${adlar.length - ROZET_ADI}`, tur: "fazla" });
-  if (!k.subeler.some((b) => b.active)) out.push({ metin: "Açık şubesi yok", tur: "kapali" });
+  if (!k.subeler.some((b) => b.active)) out.push({ metin: m.acikSubesiYok, tur: "kapali" });
   return out;
 }
 
