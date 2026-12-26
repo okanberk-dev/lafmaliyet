@@ -90,6 +90,18 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     }
     // Yabancı para birimli kafe: ekranı açık, Türk lirası maliyet yok
     await o.db.insert(s.branches).values({ id: "mombasa", name: "Mombasa Kafe", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 6, currency: "KES", country: "KE", businessType: "kafe" } as never);
+    // Komisyon faturaları (işletmenin) ve kanal-ay işaretleri; numara, kalem ve notta iz
+    for (const [supplier, date, amount] of [["Pluxee", "2026-10-31", 579], ["Multinet Up", "2026-10-30", 398], ["Trendyol Go", "2026-11-10", 1240], [`${GIZLI} Bilinmeyen`, "2026-11-12", 90]] as const) {
+      const [f] = await o.db
+        .insert(s.invoices)
+        .values({ date, supplier, description: GIZLI, invoiceNo: `${GIZLI} no`, category: "Komisyon", amount, vat: amount * 0.2, payable: amount * 1.2, companyWide: true } as never)
+        .returning({ id: s.invoices.id });
+      await o.db.insert(s.parasutBillLines).values({ invoiceId: f.id, externalId: `gizli-${f.id}`, productKey: `gizli-${f.id}`, productName: `${GIZLI} Pos Kira Bedeli`, description: GIZLI, quantity: 1, netTotal: amount });
+    }
+    await o.db.insert(s.commissionMonths).values([
+      { channel: "pluxee", month: "2026-10", sales: 9300, note: GIZLI, updatedByName: KISI },
+      { channel: "multinet", month: "2026-10", sales: 6200, receivedOn: "2026-11-20", received: 5000, note: GIZLI, updatedByName: KISI },
+    ]);
     // Zayi ve ikram: dört şubede, ayın değişik günlerinde; Marina'nın AsilPOS gününde ikram, ödenmez, zayi ve iptal satırları
     const urunler = await o.db.select({ id: s.products.id, name: s.products.name }).from(s.products).orderBy(s.products.id).limit(6);
     const [malzeme] = await o.db.select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit }).from(s.ingredients).orderBy(s.ingredients.id).limit(1);
@@ -230,10 +242,46 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     }
   });
 
+  // ---------------------------------------------------------------- komisyon_kanallari
+
+  test("komisyon_kanallari: Komisyon & hakediş ekranının raporu, Tümü ve şube şube; iki görünüm tercihinde", async () => {
+    const { loadCommissionReports } = await import("../src/server/data/commission");
+    const { withBranchView } = await import("../src/server/branch-scope");
+    const { openPayouts } = await import("../src/app/panel/komisyonlar/texts");
+    const { branchCommissionShare, scopeCommissionReport } = await import("../src/lib/commission/report");
+    const { kurus } = await import("../src/lib/money");
+    for (const kapsam of ["tuzla", "marina", ALL_BRANCHES]) {
+      for (const tercih of [{}, { komisyon: "firma" }, { komisyon: "sube", ortak_gider: "firma" }] as never[]) {
+        await girisYap(o, o.users.admin, kapsam);
+        const sayfa = await withBranchView(tercih, () => kapsamda(kapsam, () => loadCommissionReports()));
+        for (const ay of ["2026-10", "2026-11"]) {
+          const { json } = await withBranchView(tercih, () => sor("komisyon_kanallari", { ay }, kapsam));
+          const ne = `${kapsam} ${JSON.stringify(tercih)} ${ay}`;
+          const satirlar = sayfa.all.rows.filter((r) => r.month === ay);
+          assert.ok(satirlar.length > 0, ne);
+          const subeKipi = sayfa.mode === "sube" && sayfa.branch !== null;
+          assert.deepEqual(json.bekleyenHakedisler.map((x: Json) => [x.kanal, x.ay, x.sonGun]), (subeKipi ? scopeCommissionReport(sayfa.all, sayfa.branch!) : sayfa.all).pending.map((r) => [r.label, r.month, r.payout.due]), ne);
+          if (sayfa.branch) assert.deepEqual(json.subePayi.map((x: Json) => [x.satis, x.komisyonPayi]), branchCommissionShare(sayfa.all, sayfa.branch, ay).map((x) => [x.sales, x.commission]), ne);
+          else assert.equal(json.subePayi, undefined, ne);
+          if (!subeKipi) {
+            assert.equal(json.isletme.kesilen, kurus(satirlar.reduce((a, r) => a + r.feesTotal, 0)), ne);
+            assert.equal(json.isletme.bekleyenHakedis.tutar, openPayouts(sayfa.all.rows).total, ne);
+            for (const r of satirlar) {
+              const k = json.isletme.kanallar.find((x: Json) => x.kanal === r.label);
+              assert.deepEqual([k.satis, k.faturalarKdvDahil, k.hakedis.beklenen, k.hakedis.sonGun], [r.sales?.amount ?? null, kurus(r.payable), r.payout.expected, r.payout.due], `${ne} ${r.label}`);
+            }
+          }
+        }
+      }
+    }
+    for (const kapsam of ["nairobi", "mombasa"]) assert.deepEqual(Object.keys((await sor("komisyon_kanallari", {}, kapsam)).json), ["kapsam", "kapali"], kapsam);
+  });
+
   // ---------------------------------------------------------------- Hepsi
 
   const SORULAR: [string, unknown][] = [
     ["kasadan_cikanlar", AY],
+    ["komisyon_kanallari", { ay: "2026-11" }],
     ["zayi_ikram", { ay: "2026-11" }],
     ["zayi_ikram", { gun: "2026-11-24" }],
   ];

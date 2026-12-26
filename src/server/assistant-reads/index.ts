@@ -4,6 +4,7 @@ import "server-only";
 
 import { acikIsler, bugunKartlari, cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
+import { featureInScope, kapsamSubeTipi } from "@/lib/branch-features";
 import { ALL_BRANCHES, branchScopeLabel } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
@@ -13,17 +14,19 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
-import type { IsletmeToolDeps } from "@/server/ai/assistant/isletme-tools";
+import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { komisyonOkumasi, type IsletmeToolDeps } from "@/server/ai/assistant/isletme-tools";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
 import { can } from "@/lib/roles";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
-import { currentBranches, currentBranchScope, staffBranchLock } from "@/server/branch-scope";
+import { currentBranches, currentBranchScope, sharedShownFor, staffBranchLock, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { cashOutsBetween } from "@/server/data/cash-outs";
+import { loadCommissionReports } from "@/server/data/commission";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAsilposDayEnd, loadAsilposZTotals } from "@/server/data/asilpos-day-end";
@@ -228,5 +231,24 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
     await tamYonetici();
     const [state, branches] = await Promise.all([loadCashOutInvoiceState(), listBranches()]);
     return scopeCashOutInvoiceState(state, branchId ?? ALL_BRANCHES, branches).pending.map((r) => ({ date: r.date, branchId: r.branchId, amount: r.amount }));
+  },
+  // Komisyon & hakediş ekranının okuması ve kapıları (page.tsx): not, fatura no, tedarikçi ve kalem adı araca gelmez
+  commission: async (branchId) => {
+    await tamYonetici();
+    const scope = branchId ?? ALL_BRANCHES;
+    const branches = await listBranches();
+    return withBranchScope(scope, async () => {
+      const [{ all, branch, mode }, companyShown] = await Promise.all([loadCommissionReports(), sharedShownFor(scope)]);
+      const tipKapali = !ekranTipteAcik("/panel/komisyonlar", kapsamSubeTipi(scope, branches));
+      const acik = !tipKapali && featureInScope("yemek_karti", scope, branches);
+      return {
+        acik,
+        ...(acik ? {} : { kapaliMetni: "Yemek kartı ve platformlar bu şubede kullanılmıyor" }),
+        all: komisyonOkumasi(all),
+        branch: branch && komisyonOkumasi(branch),
+        mode,
+        companyShown,
+      };
+    });
   },
 };

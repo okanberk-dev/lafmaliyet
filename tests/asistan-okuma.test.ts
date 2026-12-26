@@ -509,7 +509,7 @@ test("hepsi: personel okuyamaz; araç hatası Claude'a is_error; açıklamalar '
 
 test("araç listesi: okuma araçları işlem rehberinden ve işlem araçlarından önce; strict kümesi sınıra sığar, önce işlem araçları", () => {
   const stock = { stockAccess: () => Promise.reject(new Error("x")), ledger: () => Promise.reject(new Error("x")), recentEntries: async () => [] };
-  const isletme = { cashOuts: async () => [], cashOutInvoices: async () => [] };
+  const isletme = { cashOuts: async () => [], cashOutInvoices: async () => [], commission: async () => Promise.reject(new Error("x")) };
   const tools = allAssistantTools([], { unlinked: async () => ({ items: [], total: 0 }), plan: async () => Promise.reject(new Error("x")), ...fakeDeps(), ...stock, ...isletme });
   const names = tools.map((t) => t.name);
   const readNames = Object.keys(READ_TOOL_LABELS);
@@ -740,7 +740,10 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     // Şubelerle sınırlı yöneticiye okuyucular kapalı (docs/ROLLER.md › Şubelerle sınırlı yönetici)
     "@/lib/yonetici-kapsami": ["kapsamliMi"],
     // İşletme okumaları (0.169.0): sayfaların okuyucuları, yalnız okur
-    "@/server/ai/assistant/isletme-tools": ["IsletmeToolDeps"],
+    "@/server/ai/assistant/isletme-tools": ["IsletmeToolDeps", "komisyonOkumasi"],
+    "@/lib/branch-features": ["featureInScope", "kapsamSubeTipi"],
+    "@/lib/sube-tipi": ["ekranTipteAcik"],
+    "@/server/data/commission": ["loadCommissionReports"],
     "@/server/data/cash-out-invoices": ["loadCashOutInvoiceState", "scopeCashOutInvoiceState"],
     "@/server/data/cash-outs": ["cashOutsBetween"],
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],
@@ -751,7 +754,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/perakende/az-kalan-haberi": ["magazaAzListesi"],
     "@/server/actions/notifications": ["loadPanelNotifications"],
     "@/server/auth/dal": ["getCurrentUser"],
-    "@/server/branch-scope": ["currentBranchScope", "currentBranches", "staffBranchLock"],
+    "@/server/branch-scope": ["currentBranchScope", "currentBranches", "sharedShownFor", "staffBranchLock", "withBranchScope"],
     "@/server/branches": ["listBranches"],
     "@/server/data/daily-sales": ["dailyBranchSalesFrom", "legacyPosKeys"],
     "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],
