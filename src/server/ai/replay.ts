@@ -293,6 +293,7 @@ const ASSISTANT_ROUTES: [RegExp, string, (today: string, question: string) => Re
   [/\bsil\b|silmek|toplu|parolamı|şifremi/i, "islem_rehberi", (_t, q) => ({ konu: q.slice(0, 200) })],
   // İşletme okumaları (isletme-tools.ts); İngilizce örnekler İngilizce paneli denemek için
   [/kasadan (ne )?çık|out of the till|cash[- ]outs?/i, "kasadan_cikanlar", (today) => ({ baslangic: shiftDay(today, -30), bitis: today })],
+  [/zayi|ikram|\bwaste|\bcomps?\b/i, "zayi_ikram", (today, q) => (/bugün|today/i.test(q) ? { gun: today } : {})],
   [/gün sonu|gun sonu|kasa tuttu/i, "gun_sonu", () => ({})],
   // Eski adla soran da aynı araca (ad değişikliği)
   [new RegExp(`asilpos|${ESKI_URUN_ADI}`, "i"), "asilpos_durumu", () => ({})],

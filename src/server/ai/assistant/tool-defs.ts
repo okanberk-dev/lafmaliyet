@@ -32,6 +32,7 @@ export const TOOL_LABELS: Record<string, string> = {
   odemeler: "Ödemeler",
   kasa_raporlari: "Kasa raporları",
   ara: "Arama",
+  zayi_ikram: "Zayi ve ikram",
   panel_rehberi: "Panel rehberi",
   parasut_bekleyenler: "Paraşüt'te bekleyen ürünler",
 };

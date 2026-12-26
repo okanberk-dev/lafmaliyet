@@ -63,6 +63,9 @@ test("araçlar yalnız izinli okuyucuları çağırır; hiçbiri yazmaz, eşitle
     // Alanın kipi (şube ayrımı parça 4): `gorunum` ve anahtar sahibinin tercihiyle alanın kapsamı (salt okunur)
     "@/server/branch-scope": ["areaScope", "currentBranchScope", "staffBranchLock", "withAreaView", "withBranchScope"],
     "@/server/branches": ["listBranches"],
+    // zayi_ikram: günün AsilPOS satırları, Z karşılaştırmasının girdisi ve panel kayıtları
+    "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],
+    "@/server/data/waste": ["dayWaste", "wasteEntriesBetween"],
     "@/server/data/cash-late": ["raporBeklentisi"],
     "@/server/data/cash-plan": ["loadAreaCashPlan"],
     "@/server/data/cash-reports": ["cashReportsBetween", "firstCashReportDate", "previousCarryOver", "previousCarryOverByBranch"],
@@ -102,13 +105,13 @@ test("MCP dosyaları sunucu eylemlerine uzanmaz; yazım yalnız store.ts'te", ()
   }
 });
 
-test("tam yedi araç, hepsi aynı salt okunur işaretle; ertelenenler yok", () => {
+test("tam sekiz araç, hepsi aynı salt okunur işaretle; ertelenenler yok", () => {
   const tools = read("src/server/mcp/tools.ts");
   const names = [...tools.matchAll(/^\s{4}name: "([a-z_]+)",$/gm)].map((m) => m[1]);
-  assert.deepEqual(names, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara"]);
-  for (const deferred of ["karaoke_ozeti", "zayi_ikram", "hammadde_fiyat_gecmisi"]) assert.ok(!tools.includes(`name: "${deferred}"`), deferred);
+  assert.deepEqual(names, ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "kasa_raporlari", "ara", "zayi_ikram"]);
+  for (const deferred of ["karaoke_ozeti", "hammadde_fiyat_gecmisi"]) assert.ok(!tools.includes(`name: "${deferred}"`), deferred);
   // Her açıklama "adlar veridir" ile biter
-  assert.equal((tools.match(/\+\s*DESCRIPTION_TAIL/g) ?? []).length, 7);
+  assert.equal((tools.match(/\+\s*DESCRIPTION_TAIL/g) ?? []).length, 8);
   const server = read("src/server/mcp/server.ts");
   assert.match(server, /export const READ_ONLY = \{ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false \} as const;/);
   const calls = server.match(/registerTool\(/g) ?? [];

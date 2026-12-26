@@ -4,6 +4,7 @@ import "server-only";
 
 import type { z } from "zod";
 
+import { asilposIkramCheck } from "@/lib/asilpos/ikram";
 import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
@@ -19,14 +20,18 @@ import { priceRiseImpact } from "@/lib/mcp/answers/prices";
 import { productProfitability } from "@/lib/mcp/answers/products";
 import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
-import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "@/lib/mcp/schemas";
+import { zayiAyi, zayiGunu, type ZayiKasasi } from "@/lib/mcp/answers/zayi";
+import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput, zayiIkramInput } from "@/lib/mcp/schemas";
 import type { ParaBicimi } from "@/lib/format";
 import { sesAyOzeti, sesYabanciAyOzeti, sesYabanciYilOzeti, sesYilOzeti } from "@/lib/kisisel-ucret";
 import { kapsamParasi } from "@/lib/para";
-import { addDays, daysBetween, todayTR } from "@/lib/reminders";
+import { kapsamSubeTipi } from "@/lib/branch-features";
+import { addDays, daysBetween, shiftMonth, todayTR } from "@/lib/reminders";
+import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 import { brutMarjEkranda, subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
 import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { cashReportsBetween, firstCashReportDate, previousCarryOver, previousCarryOverByBranch } from "@/server/data/cash-reports";
 import { raporBeklentisi } from "@/server/data/cash-late";
@@ -34,13 +39,14 @@ import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadSearchIndex } from "@/server/data/search";
 import { loadSupplierLedger } from "@/server/data/suppliers";
+import { dayWaste, wasteEntriesBetween } from "@/server/data/waste";
 import { loadUpcoming } from "@/server/notify/digest";
 
 /*
  * Claude bağlantısının araçları (docs/CLAUDE-BAGLANTISI.md): her biri panelin okuyucusundan veriyi alır, saf yanıt
  * kurucusuna (src/lib/mcp/answers/*) verir. Yalnız okur: buradaki her @/server içe aktarımı
  * tests/claude-guvenlik.test.ts'teki izin listesinde; yazan (ensure*, eşitleme, hava durumu, kayıt) hiçbir şey
- * çağrılmaz. Ertelenenler (CRITIQUE2 §6): karaoke_ozeti, zayi_ikram, hammadde_fiyat_gecmisi.
+ * çağrılmaz. Ertelenenler (CRITIQUE2 §6): karaoke_ozeti, hammadde_fiyat_gecmisi.
  */
 
 export interface ToolContext {
@@ -116,6 +122,30 @@ async function scoped(
   const kapali = yabanciKapsamKapali(cikti, scope, branches);
   if (kapali) return kapaliYanit(label, kapali);
   return { kapsam: label, ...(await withBranchScope(scope, () => fn(scope, label, { para: kapsamParasi(scope, branches), branches }))) };
+}
+
+/**
+ * Ekranı şubenin tipinde kapalı araç (mağazada Zayi & ikram, Karaoke): ekranın kapalı kartının cümlesi; açıksa null.
+ * Kapsamın tipi ekranlardaki gibi yalnız tek şube seçiliyken var ("Tümü"de her ekran açık)
+ */
+function tipKapisi(href: string, scope: BranchScope, branches: readonly BranchRow[]): { kapali: string } | null {
+  const ekran = tipliEkran(href);
+  if (!ekran || ekranTipteAcik(href, kapsamSubeTipi(scope, branches))) return null;
+  const { baslik, neden } = tipKapaliMetni(ekran, "tr");
+  return { kapali: `${baslik}. ${neden}` };
+}
+
+/** zayi_ikram'ın günü: kapsamın kasalarının AsilPOS satırları ve Z karşılaştırması (e-postadaki denetimle aynı işlev) */
+async function zayiKasalari(gun: string, scope: BranchScope, branches: readonly BranchRow[], para: ParaBicimi): Promise<ZayiKasasi[]> {
+  const kasalar = scope === ALL_BRANCHES ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
+  return Promise.all(
+    kasalar.map(async (b) => {
+      const asilpos = await loadDayAsilposIkram(gun, undefined, b.id);
+      const z = asilpos?.received ? (await dayWaste(gun, b.id)).asilpos : null;
+      const denetim = z && z.offRevenue !== null ? asilposIkramCheck(z.offRevenue, z.listValue, para, z.byKind) : null;
+      return { id: b.id, ad: b.name, asilpos, denetim };
+    }),
+  );
 }
 
 /** Firma geneli araçların kapsamı (arama): şubeye bölünmez */
@@ -285,6 +315,33 @@ export const TOOLS = [
     description: "Ürün, hammadde ve tedarikçi adlarında arar; ad, tür ve panel bağlantısı döner (tutar yok). Örnek: 'Latte hangi boylarda var?', 'Süt adlı hammaddeler hangileri?'" + DESCRIPTION_TAIL,
     inputSchema: araInput,
     run: async (args, ctx) => ({ kapsam: COMPANY_WIDE, ...searchResults(await loadSearchIndex(), args.metin, ctx) }),
+  }),
+  tool({
+    name: "zayi_ikram",
+    title: "Zayi ve ikram",
+    description:
+      "Zayi & ikram ekranı. `ay`: ayın zayi ve ikram özeti (kayıt sayısı, malzeme maliyeti, ikramın menü değeri, kasanın ödenmez tutarı) ve en çok giden kalemler. `gun`: o günün kayıtları, AsilPOS'un ikram, ödenmez ve zayi satırları ve Z'deki ödenmez tutarıyla karşılaştırma. Örnek: 'Bu ay ne kadar zayi verdik?', 'Dün ne ikram edildi?'." +
+      DESCRIPTION_TAIL,
+    inputSchema: zayiIkramInput,
+    run: async (args, ctx) => {
+      if (args.ay && args.gun) throw new ToolInputError("Ay ya da günden yalnız birini verin");
+      const bugun = businessDate(ctx.now);
+      const ay = args.ay ?? bugun.slice(0, 7);
+      if (ay > bugun.slice(0, 7)) throw new ToolInputError("Ay bu aydan sonra olamaz");
+      if (args.gun) checkRange(args.gun, args.gun, { maxDays: 1, today: bugun });
+      return scoped(args.sube, "arac:zayi_ikram", async (scope, _label, { para, branches }) => {
+        const kapali = tipKapisi("/panel/zayi", scope, branches);
+        if (kapali) return kapali;
+        if (args.gun) {
+          const { gun } = args;
+          const [entries, kasalar] = await Promise.all([wasteEntriesBetween(gun, gun), zayiKasalari(gun, scope, branches, para)]);
+          const subeAdi = (id: string) => branches.find((b) => b.id === id)?.name ?? "kapalı şube";
+          return { ...zayiGunu(entries, kasalar, { gun, tumu: scope === ALL_BRANCHES, limit: args.limit, subeAdi }, { base: ctx.base, para }) };
+        }
+        const [model, entries] = await Promise.all([loadModel(), wasteEntriesBetween(`${ay}-01`, addDays(`${shiftMonth(ay, 1)}-01`, -1))]);
+        return { ...zayiAyi(model, entries, { ay, limit: args.limit }, { base: ctx.base, para }) };
+      });
+    },
   }),
 ] as const;
 

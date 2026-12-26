@@ -244,6 +244,7 @@ test("kayıtlı yanıt (AI_REPLAY): yeni sorular kendi araçlarına gider", () =
     (replayAssistantMessage(assistantParams({ system: "S", context: "C", tools: [], messages: [{ role: "user", content: q }] })).content.find((b) => b.type === "tool_use") as { name: string } | undefined)?.name;
   for (const [ad, sorular] of Object.entries({
     kasadan_cikanlar: ["Bu ay kasadan ne çıktı?", "Kasadan çıkanları göster", "What went out of the till this month?"],
+    zayi_ikram: ["Bu ay ne kadar zayi verdik?", "Bugün ne ikram edildi?", "How much waste this month?"],
   })) for (const q of sorular) assert.equal(route(q), ad, q);
   // Eski sorular yerinde
   for (const [q, ad] of [["Dünkü gün sonu nasıldı?", "gun_sonu"], ["Kasa tuttu mu?", "gun_sonu"], ["Bu hafta ne ödeyeceğiz, ödeme var mı?", "odemeler"], ["Bu ay nasıl gidiyor?", "ay_ozeti"]]) assert.equal(route(q), ad, q);

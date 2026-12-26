@@ -168,6 +168,7 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     "eposta:gun-sonu",
     "arac:ay_ozeti",
     "arac:kasa_raporlari",
+    "arac:zayi_ikram",
     "arac:gun_sonu",
     "arac:gunluk_satislar",
     "arac:asilpos_durumu",

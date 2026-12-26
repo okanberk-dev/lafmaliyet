@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { cashOutsTotal, teslimTotalOf } from "../src/lib/cash-outs";
@@ -88,6 +88,35 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
         }
       }
     }
+    // Yabancı para birimli kafe: ekranı açık, Türk lirası maliyet yok
+    await o.db.insert(s.branches).values({ id: "mombasa", name: "Mombasa Kafe", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 6, currency: "KES", country: "KE", businessType: "kafe" } as never);
+    // Zayi ve ikram: dört şubede, ayın değişik günlerinde; Marina'nın AsilPOS gününde ikram, ödenmez, zayi ve iptal satırları
+    const urunler = await o.db.select({ id: s.products.id, name: s.products.name }).from(s.products).orderBy(s.products.id).limit(6);
+    const [malzeme] = await o.db.select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit }).from(s.ingredients).orderBy(s.ingredients.id).limit(1);
+    let k = 0;
+    for (const branchId of ["tuzla", "marina", "kapali", "mombasa"]) {
+      for (const gun of ["2026-10-31", "2026-11-01", "2026-11-24", BUGUN]) {
+        for (const kind of ["zayi", "ikram"] as const) {
+          k += 1;
+          const p = urunler[k % urunler.length];
+          await o.db.insert(s.wasteEntries).values([
+            { date: gun, branchId, kind, productId: p.id, name: p.name, qty: 1 + (k % 4), unit: "adet", reason: `${GIZLI} neden`, note: `${GIZLI} not`, createdByName: KISI },
+            { date: gun, branchId, kind, ingredientId: malzeme.id, name: malzeme.name, qty: 100 + k, unit: malzeme.unit, reason: `${GIZLI} neden`, createdByName: KISI },
+          ]);
+        }
+      }
+    }
+    await o.db
+      .update(s.posDayReports)
+      .set({
+        z: sql`${s.posDayReports.z} || '{"offRevenue": 310.5}'::jsonb`,
+        ikram: [
+          { posName: "Marina Espresso", siteMenuId: null, slot: null, qty: 2, menuValue: 270.5, reason: `${GIZLI} ikram`, kind: "ikram" },
+          { posName: "Marina Kek", siteMenuId: null, slot: null, qty: 1, menuValue: 90, reason: `${GIZLI} ödenmez`, kind: "odenmez", personKind: "patron" },
+        ] as never,
+        iptal: [{ posName: "Marina Çay", siteMenuId: null, slot: null, qty: 1, listValue: 40, reason: `${GIZLI} iptal`, prepared: true, refund: false }] as never,
+      })
+      .where(and(eq(s.posDayReports.branchId, "marina"), eq(s.posDayReports.date, "2026-11-24")));
   });
 
   after(async () => {
@@ -131,14 +160,95 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     }
   });
 
+  // ---------------------------------------------------------------- zayi_ikram
+
+  test("zayi_ikram ay: Zayi & ikram'ın ay özeti ve kalemleri, şube şube ve Tümü; yabancı kafede tutarsız", async () => {
+    const { loadModel } = await import("../src/server/data/dataset");
+    const { wasteEntriesBetween } = await import("../src/server/data/waste");
+    const { zayiKalemleri } = await import("../src/lib/zayi-ozet");
+    const { kurus } = await import("../src/lib/money");
+    for (const kapsam of ["tuzla", "marina", ALL_BRANCHES]) {
+      for (const [ay, son] of [["2026-10", "2026-10-31"], ["2026-11", "2026-11-30"], ["2026-09", "2026-09-30"]]) {
+        await girisYap(o, o.users.admin, kapsam);
+        const [model, entries] = await kapsamda(kapsam, () => Promise.all([loadModel(), wasteEntriesBetween(`${ay}-01`, son)]));
+        const sayfa = model.wasteSummary(ay);
+        const { json } = await sor("zayi_ikram", { ay, limit: 60 }, kapsam);
+        const ne = `${kapsam} ${ay}`;
+        assert.deepEqual(json.zayi, { kayit: sayfa.zayi.count, asilpostan: sayfa.zayi.asilpos, malzemeMaliyeti: kurus(sayfa.zayi.cost) }, ne);
+        assert.deepEqual(json.ikram, { kayit: sayfa.ikram.count, asilpostan: sayfa.ikram.asilpos, malzemeMaliyeti: kurus(sayfa.ikram.cost), menuDegeri: kurus(sayfa.ikram.menuValue) }, ne);
+        assert.deepEqual(
+          json.kalemler.map((x: Json) => [x.tur, x.miktar, x.malzemeMaliyeti]),
+          zayiKalemleri(model, entries, ay, { yabanci: false, adsiz: { zayi: "", ikram: "" } }).map((x) => [x.kind, kurus(x.qty), kurus(x.cost)]),
+          ne,
+        );
+        assert.equal(json.kasaninOdenmezTutari.tutar, model.monthInfo.get(ay)?.offRevenue || null, ne);
+        if (ay !== "2026-09") assert.ok(json.zayi.kayit > 0, ne);
+      }
+    }
+    const kes = await sor("zayi_ikram", { ay: "2026-11" }, "mombasa");
+    assert.equal(kes.json.paraBirimi, "KES");
+    assert.deepEqual([kes.json.zayi, kes.json.ikram], [{ kayit: 6, asilpostan: 0 }, { kayit: 6, asilpostan: 0 }]);
+    assert.doesNotMatch(kes.raw, /malzemeMaliyeti|menuDegeri|TRY|₺/);
+    // Mağazada ekran yok: ekranın cümlesi, hiçbir rakam
+    const magaza = await sor("zayi_ikram", { ay: "2026-11" }, "nairobi");
+    assert.deepEqual(Object.keys(magaza.json), ["kapsam", "kapali"]);
+    assert.match(magaza.json.kapali, /bu şubede kullanılmıyor/);
+  });
+
+  test("zayi_ikram gün: sayfanın günü (panel kayıtları, AsilPOS satırları) ve e-postanın Z karşılaştırması; gün sınırları", async () => {
+    const { wasteEntriesBetween, dayWaste } = await import("../src/server/data/waste");
+    const { loadDayAsilposIkram } = await import("../src/server/data/asilpos-ikram");
+    const { asilposIkramCheck } = await import("../src/lib/asilpos/ikram");
+    const { ANA_PARA_BICIMI } = await import("../src/lib/para");
+    for (const kapsam of ["tuzla", "marina", ALL_BRANCHES]) {
+      for (const gun of ["2026-10-31", "2026-11-01", "2026-11-24", BUGUN, "2026-11-13"]) {
+        await girisYap(o, o.users.admin, kapsam);
+        const entries = await kapsamda(kapsam, () => wasteEntriesBetween(gun, gun));
+        const laf = kapsam === "tuzla" ? null : await kapsamda(kapsam, () => loadDayAsilposIkram(gun, undefined, "marina"));
+        const { json } = await sor("zayi_ikram", { gun, limit: 60 }, kapsam);
+        const ne = `${kapsam} ${gun}`;
+        assert.deepEqual(json.kayitlar.map((x: Json) => [x.tur, x.miktar]), entries.map((e) => [e.kind, e.qty]), ne);
+        assert.equal(json.asilpos.length, laf ? 1 : 0, ne);
+        if (laf) assert.deepEqual(json.asilpos[0].satirlar.map((x: Json) => [x.tur, x.adet, x.menuDegeri]), laf.lines.map((l) => [l.kind, l.qty, l.menuValue]), ne);
+      }
+    }
+    const { json, raw } = await sor("zayi_ikram", { gun: "2026-11-24" }, "marina");
+    const z = (await kapsamda("marina", () => dayWaste("2026-11-24", "marina"))).asilpos!;
+    assert.equal(json.asilpos[0].odenmezToplami, 310.5);
+    assert.equal(json.asilpos[0].zKarsilastirma, asilposIkramCheck(z.offRevenue!, z.listValue, ANA_PARA_BICIMI, z.byKind)!.replace(/\u00a0/g, " "));
+    assert.equal(json.asilpos[0].satirlar.length, 3, "ikram, ödenmez ve hazırlanmış iptal");
+    assert.doesNotMatch(raw, /patron/);
+    const tumu = await sor("zayi_ikram", { gun: "2026-11-24", limit: 60 }, ALL_BRANCHES);
+    assert.ok(tumu.json.kayitlar.some((x: Json) => x.sube === "Kapalı Şube"));
+    assert.doesNotMatch(tumu.raw, /Mombasa|Nairobi|KES/);
+  });
+
+  test("zayi_ikram: bozuk girdi reddedilir (ay ve gün birlikte, gelecek, olmayan gün, tanınmayan şube, fazladan alan)", async () => {
+    for (const girdi of [{ ay: "2026-11", gun: "2026-11-24" }, { ay: "2026-12" }, { gun: "2026-11-26" }, { gun: "2026-02-30" }, { ay: "2026-13" }, { sube: "Olmayan" }, { limit: 61 }, { limit: 0 }, { neden: true }]) {
+      const r = await sor("zayi_ikram", girdi, "marina");
+      assert.equal(r.hata, true, JSON.stringify(girdi));
+    }
+  });
+
   // ---------------------------------------------------------------- Hepsi
 
-  const SORULAR: [string, unknown][] = [["kasadan_cikanlar", AY]];
+  const SORULAR: [string, unknown][] = [
+    ["kasadan_cikanlar", AY],
+    ["zayi_ikram", { ay: "2026-11" }],
+    ["zayi_ikram", { gun: "2026-11-24" }],
+  ];
 
   test("tek şubenin yanıtında öbür şube yok; personel ve şubelerle sınırlı yönetici okuyamaz", async () => {
+    const { TOOLS } = await import("../src/server/mcp/tools");
+    const { managerAssistantTools } = await import("../src/server/ai/assistant/tool-defs");
+    const baglanti = new Set<string>(TOOLS.map((t) => t.name));
+    const mudur = managerAssistantTools({} as never).map((t) => t.name);
     for (const [ad, girdi] of SORULAR) {
+      assert.ok(!mudur.includes(ad), ad);
       const marina = await sor(ad, girdi, "marina");
-      assert.doesNotMatch(marina.raw, /Tuzla|Nairobi|KES/, ad);
+      assert.doesNotMatch(marina.raw, /Tuzla|Nairobi|Mombasa|Kapalı|KES|TZMARK/, ad);
+      // Bağlantının araçları (server/mcp/tools.ts) rolü uçta sorar: uç yalnız kısıtsız yöneticiye açık, müdürün listesinde yok
+      if (baglanti.has(ad)) continue;
       const personel = await sor(ad, girdi, "marina", { id: o.users.admin, role: "staff" });
       assert.equal(personel.hata, true, ad);
       assert.match(personel.raw, /yalnız yöneticiye/, ad);
