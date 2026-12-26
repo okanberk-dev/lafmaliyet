@@ -251,11 +251,14 @@ export function kpiTexts(s: OccupancySummary, dil: Dil = "tr"): Record<KpiKey, {
       ? { value: "–", sub: soz.buDonemdeSiteRezervasyonu }
       : {
           value: percentText(c.lateRate, dil),
-          sub: c.cancelled
-            ? [soz.rezervasyonSonSaatte(c.late, c.bookings, LATE_CANCEL_HOURS), soz.toplamIptal(c.cancelled), c.unknownTime ? soz.iptalinZamaniBilinmiyor(c.unknownTime) : null]
-                .filter(Boolean)
-                .join(" · ")
-            : soz.rezervasyonIptalYok(c.bookings),
+          sub: [
+            ...(c.cancelled
+              ? [soz.rezervasyonSonSaatte(c.late, c.bookings, LATE_CANCEL_HOURS), soz.toplamIptal(c.cancelled), c.unknownTime ? soz.iptalinZamaniBilinmiyor(c.unknownTime) : null]
+              : [soz.rezervasyonIptalYok(c.bookings)]),
+            s.noShows ? soz.gelmediSayisi(s.noShows) : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
         };
 
   const l = s.lead;

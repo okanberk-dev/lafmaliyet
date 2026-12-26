@@ -141,6 +141,17 @@ export function reopenLogDetail(s: { customerName: string | null; source: "site"
   return `${sessionName(s)} · ${when} · ${ended}`;
 }
 
+type NoShowLogRow = { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; guests: number | null };
+const noShowLogHead = (s: NoShowLogRow) =>
+  [sessionLogRef(s.id), sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes }), s.guests ? `${s.guests} kişi` : null].filter(Boolean).join(" · ");
+
+/** "Gelmedi"nin işlem geçmişi ayrıntısı, adsız: "Oturum #42 · 24 Eki 20:00–22:00 · 4 kişi · 20:12" */
+export const noShowLogDetail = (s: NoShowLogRow, now: Date): string => `${noShowLogHead(s)} · ${trClock(now.getTime()).time}`;
+
+/** Geri almanın ayrıntısı: kimin ne zaman işaretlediği (temizlenmeden önce okunur) */
+export const noShowUndoLogDetail = (s: NoShowLogRow & { noShowAt: Date | null; noShowBy: string | null }): string =>
+  `${noShowLogHead(s)}${s.noShowAt ? ` · ${s.noShowBy ?? "Biri"} işaretlemişti (${trClock(s.noShowAt.getTime()).time})` : ""}`;
+
 /** Silinen sayacın işlem geçmişi ayrıntısı: "Mehmet · 24 Eki 21:00–23:00 · Ayşe açmıştı" */
 export function deletedLogDetail(s: { customerName: string | null; source: "site" | "panel"; startsAt: Date; endsAt: Date; extraMinutes: number; createdBy: string | null }): string {
   const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });

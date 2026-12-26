@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
 
 import { monthStats, type MonthStats } from "@/lib/karaoke/month";
+import { noShowAtOf } from "@/lib/karaoke/no-show";
 import { sessionReminder } from "@/lib/karaoke/reminder";
 import { deskKindOfChannel, refundKindOf, type KaraokeEvent, type KaraokeSessionDTO, type KaraokeStatus, type PaymentStatus } from "@/lib/karaoke/session";
 import { shiftMonth } from "@/lib/reminders";
@@ -34,6 +35,7 @@ export async function karaokeVersion(): Promise<string> {
 type Row = typeof s.karaokeSessions.$inferSelect;
 
 export function toSessionDTO(r: Row, opts: { admin: boolean }): KaraokeSessionDTO {
+  const noShowAt = noShowAtOf(r);
   return {
     id: r.id,
     source: r.source,
@@ -62,6 +64,8 @@ export function toSessionDTO(r: Row, opts: { admin: boolean }): KaraokeSessionDT
     lastEvent: (r.lastEvent as KaraokeEvent | null) ?? null,
     lastEventAt: r.lastEventAt?.toISOString() ?? null,
     createdBy: r.createdBy,
+    noShowAt: noShowAt?.toISOString() ?? null,
+    noShowBy: noShowAt ? r.noShowBy : null,
     // Köşkte alınan satır (elle rezervasyon ya da kapatılan saat): kanaldan (sync.ts › sessionChannel)
     desk: r.source === "site" ? deskKindOfChannel(r.channel) : null,
     bookedAt: r.bookedAt?.toISOString() ?? null,

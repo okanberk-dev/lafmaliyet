@@ -26,7 +26,7 @@ export function karaokeAyi(
     ay: ay.ay,
     ayAdi: monthLabel(ay.ay),
     paraBirimi: "TRY",
-    rezervasyon: { sayi: stats.reservations, saat: r2(stats.hours), tutar: r2(stats.revenueMinor / 100), iptal: stats.cancelled },
+    rezervasyon: { sayi: stats.reservations, saat: r2(stats.hours), tutar: r2(stats.revenueMinor / 100), iptal: stats.cancelled, ...(stats.noShows ? { gelmeyen: stats.noShows } : {}) },
     rezervasyonsuzSayac: { sayi: stats.walkIns, saat: r2(stats.walkInHours) },
     doluluk: {
       gun: doluluk.period.days,

@@ -1,5 +1,6 @@
 import { addDays, daysBetween, shiftMonth } from "@/lib/reminders";
 
+import { noShowAtOf } from "./no-show";
 import { DESK_BLOCK_CHANNEL, isCancelledBooking, isHold, type KaraokeStatus, type PaymentStatus } from "./session";
 
 /**
@@ -100,6 +101,8 @@ export interface OccSession {
   bookedAt: number | null;
   /** İptal anı; bilinmiyorsa null */
   cancelledAt: number | null;
+  /** Misafiri gelmedi ("Gelmedi" işareti): oda kullanılmadı, ayrı sayılır */
+  noShow?: boolean;
 }
 
 /** Yükleyicinin seçtiği sütunlar (Date alanlar; src/server/karaoke/occupancy.ts) */
@@ -118,6 +121,8 @@ export interface OccRow {
   cancelledAt: Date | null;
   lastEvent: string | null;
   lastEventAt: Date | null;
+  /** "Gelmedi" işaretinin anı; eski okuyucular vermeyebilir */
+  noShowAt?: Date | null;
   /** Panelin kanal sütunu: "desk-block" köşkün kapattığı saatler (doluluğa girmez); eski okuyucular vermeyebilir */
   channel?: string | null;
 }
@@ -141,6 +146,7 @@ export function rowToOcc(r: OccRow): OccSession {
     totalMinor: r.totalMinor,
     bookedAt: r.bookedAt?.getTime() ?? null,
     cancelledAt: cancelledAt?.getTime() ?? null,
+    ...(noShowAtOf(r) ? { noShow: true } : {}),
   };
 }
 
@@ -166,11 +172,11 @@ export function isOccupying(s: Pick<OccSession, "source" | "status" | "paymentSt
 
 /**
  * Odanın dolu olduğu aralık: başlangıçtan bitişe (uzatma dahil). Erken bitirilen oturum bittiği anda boşalır; süre
- * dolduktan sonraki "Haber verdim" doluluğu uzatmaz (o dakikalar satılmadı). Odayı tutmayan ya da başlar başlamaz
- * bitirilen (gelmeyen) oturumda null.
+ * dolduktan sonraki "Haber verdim" doluluğu uzatmaz (o dakikalar satılmadı). Odayı tutmayan, "Gelmedi" işaretli ya da
+ * başlar başlamaz bitirilen oturumda null.
  */
 export function occupiedInterval(s: OccSession): { start: number; end: number } | null {
-  if (!isOccupying(s)) return null;
+  if (!isOccupying(s) || s.noShow) return null;
   const start = s.startsAt;
   let end = s.endsAt + s.extraMinutes * MIN_MS;
   if (s.endedAt !== null && s.endedAt < end) end = Math.max(start, s.endedAt);
@@ -329,6 +335,8 @@ export interface OccupancySummary {
   extension: { total: number; extended: number; rate: number | null; avgMinutes: number | null };
   /** Sitedeki rezervasyonlar (iptal edilenler dahil; süresi dolan ödeme ve tutma hariç) */
   cancellations: { bookings: number; cancelled: number; late: number; unknownTime: number; lateRate: number | null };
+  /** "Gelmedi" işaretli rezervasyonlar (iptal edilenler hariç): dolu süreye, oturumlara ve gelire girmez */
+  noShows: number;
   lead: { n: number; missing: number; avgDays: number | null; medianDays: number | null; sameDayShare: number | null };
   guests: { n: number; avg: number | null };
   /**
@@ -473,7 +481,7 @@ export function computeOccupancy(sessions: readonly OccSession[], period: Period
   let revenueMs = 0;
   let revenueSessions = 0;
   for (const s of sessions) {
-    if (s.source !== "site" || !isOccupying(s) || !s.totalMinor || s.totalMinor <= 0) continue;
+    if (s.source !== "site" || !isOccupying(s) || s.noShow || !s.totalMinor || s.totalMinor <= 0) continue;
     if (s.paymentStatus !== "paid" && s.paymentStatus !== "none") continue;
     const bookedEnd = s.endedAt !== null ? Math.min(s.endsAt, s.endedAt) : s.endsAt;
     const full = bookedEnd - s.startsAt;
@@ -509,6 +517,7 @@ export function computeOccupancy(sessions: readonly OccSession[], period: Period
         unknownTime: cancelled.filter((s) => s.cancelledAt === null).length,
         lateRate: bookings.length ? late.length / bookings.length : null,
       },
+      noShows: bookings.filter((s) => s.noShow && !isCancelledBooking(s)).length,
       lead: {
         n: leads.length,
         missing: occupiedSite.length - leads.length,

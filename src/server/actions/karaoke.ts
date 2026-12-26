@@ -21,6 +21,7 @@ import {
   type DeskKind,
 } from "@/lib/karaoke/desk";
 import { extensionWindow, overlapConflict, siteOverlaps, type OverlapAction, type OverlapConflict } from "@/lib/karaoke/overlap";
+import { NO_SHOW_TEXT, noShowAtOf } from "@/lib/karaoke/no-show";
 import { reminderPlanned } from "@/lib/karaoke/reminder";
 import { DESK_BLOCK_CHANNEL, durationLabel, trClock } from "@/lib/karaoke/session";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
@@ -40,9 +41,10 @@ import { extendLogDetail, sessionWhen } from "@/lib/karaoke/timer-requests";
 import { onayMetin } from "@/lib/onaylar-metin";
 import { istekDili } from "@/server/dil";
 import { addExtraMinutes, MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
+import { pushNoShow } from "@/server/karaoke/no-show-push";
 import { cancelKaraokeReminder, findDeskExternalId, scheduleKaraokeReminder } from "@/server/karaoke/reminders";
 import { ensureKaraokeFresh, syncKaraoke } from "@/server/karaoke/sync";
-import { endKaraokeCore, proposeKaraokeDelete, removeKaraokeTimerCore, reopenKaraokeCore, reviewKaraokeDeleteCore } from "@/server/karaoke/timer";
+import { endKaraokeCore, markNoShowCore, proposeKaraokeDelete, removeKaraokeTimerCore, reopenKaraokeCore, reviewKaraokeDeleteCore, undoNoShowCore } from "@/server/karaoke/timer";
 import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
@@ -193,6 +195,7 @@ export async function extendKaraokeSession(
     if (!row) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.oturumBulunamadiSayfayiYenileyin));
     if (row.status === "cancelled") throw new UserError(dilli(karaokeOrtakMetin, (m) => m.iptalEdilmisRezervasyonUzatilamaz));
     if (row.channel === DESK_BLOCK_CHANNEL) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.kapatilanSaatlerUzatilmazAcmak));
+    if (noShowAtOf(row)) throw new UserError(NO_SHOW_TEXT.undoFirst);
     if (row.extraMinutes + add > MAX_EXTRA_MINUTES) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.enFazla12Saat));
     if (!force) {
       await freshBeforeConflict();
@@ -201,8 +204,9 @@ export async function extendKaraokeSession(
     }
     const done = await addExtraMinutes(db, sid, add);
     if (!done) {
-      // Arada silindi, iptal edildi ya da başka bir cihazın uzatmasıyla 12 saati geçti
-      const [cur] = await db.select({ status: s.karaokeSessions.status }).from(s.karaokeSessions).where(eq(s.karaokeSessions.id, sid)).limit(1);
+      // Arada silindi, iptal edildi, "Gelmedi" işaretlendi ya da başka bir cihazın uzatmasıyla 12 saati geçti
+      const [cur] = await db.select().from(s.karaokeSessions).where(eq(s.karaokeSessions.id, sid)).limit(1);
+      if (cur && cur.status !== "cancelled" && noShowAtOf(cur)) throw new UserError(NO_SHOW_TEXT.undoFirst);
       throw new UserError(dilli(karaokeOrtakMetin, (m) => (!cur ? m.oturumBulunamadiSayfayiYenileyin : cur.status === "cancelled" ? m.iptalEdilmisRezervasyonUzatilamaz : m.enFazla12Saat)));
     }
     await bumpKaraokeVersion();
@@ -239,6 +243,35 @@ export async function reopenKaraokeSession(id: number) {
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
     await reopenKaraokeCore(getDb(), me, sid);
+    refresh();
+    return null;
+  });
+}
+
+/**
+ * "Gelmedi": rezervasyonun misafiri gelmedi. Onaysız, başlangıçtan sonraki 30 dakikada (src/server/karaoke/timer.ts ›
+ * markNoShowCore); yöneticilere bir bildirim gider. İkinci basış bir şey yapmaz, bildirim de göndermez.
+ */
+export async function markKaraokeNoShow(id: number) {
+  return attempt(async () => {
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
+    await assertKaraokeBranch(me);
+    const sid = zId.parse(id);
+    const row = await markNoShowCore(getDb(), me, sid);
+    if (row) pushNoShow(row.id, me.id);
+    // Başkası işaretlediyse de ekran yeni hâli alsın
+    refresh();
+    return null;
+  });
+}
+
+/** "Gelmedi"yi geri al: işaretlemeyle aynı sürede; kimin işaretlediği işlem geçmişinde kalır */
+export async function undoKaraokeNoShow(id: number) {
+  return attempt(async () => {
+    const me = adminActor(await requireCan("kayit.yaz", "sube"));
+    await assertKaraokeBranch(me);
+    const sid = zId.parse(id);
+    await undoNoShowCore(getDb(), me, sid);
     refresh();
     return null;
   });

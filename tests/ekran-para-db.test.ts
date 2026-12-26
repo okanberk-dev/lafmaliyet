@@ -459,6 +459,8 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
         assert.equal(hata(await karaoke.startKaraokeTimer({ minutes: 30, label: "Kanıt", guests: 2, force: true })), KARAOKE, String(sube));
         assert.equal(hata(await karaoke.extendKaraokeSession(1, 15, { force: true })), KARAOKE);
         assert.equal(hata(await karaoke.endKaraokeSession(1)), KARAOKE);
+        assert.equal(hata(await karaoke.markKaraokeNoShow(1)), KARAOKE);
+        assert.equal(hata(await karaoke.undoKaraokeNoShow(1)), KARAOKE);
         assert.equal(hata(await karaoke.syncKaraokeNow()), KARAOKE);
       }
       assert.equal((await db.select().from(s.karaokeSessions)).length, 0);

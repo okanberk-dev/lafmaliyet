@@ -4,7 +4,8 @@ import { eq, isNull, and, sql } from "drizzle-orm";
 
 import { dilli } from "@/lib/dil/hata";
 import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
-import { DESK_BLOCK_CHANNEL } from "@/lib/karaoke/session";
+import { noShowAtOf, noShowRefusal, noShowUndoRefusal } from "@/lib/karaoke/no-show";
+import { DESK_BLOCK_CHANNEL, deskKindOfChannel } from "@/lib/karaoke/session";
 
 import {
   deletedLogDetail,
@@ -14,6 +15,8 @@ import {
   karaokeDeleteMode,
   karaokeDeleteTitle,
   KaraokeDeletePayload,
+  noShowLogDetail,
+  noShowUndoLogDetail,
   reopenLogDetail,
   reopenRefusal,
   type KaraokeDeletePayloadT,
@@ -24,6 +27,7 @@ import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede,
 import { UserError } from "@/server/user-error";
 
 import { bumpKaraokeVersion } from "./board";
+import { notNoShow } from "./extend";
 import { currentVia } from "@/server/activity-via";
 import { karaokeBranchId } from "@/server/branches";
 
@@ -61,7 +65,8 @@ async function lockSession(tx: Tx, id: number): Promise<KaraokeSessionRow | null
 
 /**
  * "Bitti" / "Haber verdim" / "Erken bitir": oturum bitti işaretlenir (alarm susar), kim ve ne zaman yazılır, işlem
- * geçmişine planlanan bitişle birlikte düşer. Zaten bitmişse (başka cihaz bastı) ya da oturum yoksa bir şey yapmaz (null).
+ * geçmişine planlanan bitişle birlikte düşer. Zaten bitmişse (başka cihaz bastı), "Gelmedi" işaretliyse ya da oturum
+ * yoksa bir şey yapmaz (null).
  */
 export async function endKaraokeCore(db: DB, me: KaraokeActor, id: number, now = new Date()): Promise<KaraokeSessionRow | null> {
   return db.transaction(async (tx) => {
@@ -69,7 +74,7 @@ export async function endKaraokeCore(db: DB, me: KaraokeActor, id: number, now =
       .update(s.karaokeSessions)
       .set({ endedAt: now, endedBy: me.name, updatedAt: now })
       // Köşkün kapattığı saatler oturum değildir: bitirilmez (bitti işareti odayı çakışma denetiminde boş gösterirdi)
-      .where(and(eq(s.karaokeSessions.id, id), isNull(s.karaokeSessions.endedAt), sql`${s.karaokeSessions.channel} is distinct from ${DESK_BLOCK_CHANNEL}`))
+      .where(and(eq(s.karaokeSessions.id, id), isNull(s.karaokeSessions.endedAt), notNoShow(), sql`${s.karaokeSessions.channel} is distinct from ${DESK_BLOCK_CHANNEL}`))
       .returning();
     if (!row) return null;
     await logIn(tx, me, "Karaoke oturumu bitirildi", endedLogDetail(row, now));
@@ -91,6 +96,40 @@ export async function reopenKaraokeCore(db: DB, me: KaraokeActor, id: number, no
     if (!row.endedAt) return null;
     await tx.update(s.karaokeSessions).set({ endedAt: null, endedBy: null, updatedAt: now }).where(eq(s.karaokeSessions.id, row.id));
     await logIn(tx, me, "Karaoke oturumu yeniden açıldı", reopenLogDetail(row));
+    await bumpKaraokeVersion(tx);
+    return row;
+  });
+}
+
+/**
+ * "Gelmedi": rezervasyonun misafiri gelmedi. Onaysız, yalnız başlangıçtan sonraki 30 dakikada (saat sunucunun) ve sayacı
+ * kullanılmamış rezervasyonda (src/lib/karaoke/no-show.ts). Kim ve ne zaman yazılır; ödemeye ve siteye dokunulmaz. Oturum
+ * kilitlidir: aynı anda basan ikinci kişi ve ikinci basış işareti görür, bir şey yazmaz (null; bildirim de gitmez).
+ */
+export async function markNoShowCore(db: DB, me: KaraokeActor, id: number, now = new Date()): Promise<KaraokeSessionRow | null> {
+  return db.transaction(async (tx) => {
+    const row = await lockSession(tx, id);
+    if (!row) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.oturumBulunamadi));
+    if (noShowAtOf(row) && row.status !== "cancelled") return null;
+    const refusal = noShowRefusal({ ...row, desk: deskKindOfChannel(row.channel) }, now.getTime());
+    if (refusal) throw new UserError(refusal);
+    const [marked] = await tx.update(s.karaokeSessions).set({ noShowAt: now, noShowBy: me.name, updatedAt: now }).where(eq(s.karaokeSessions.id, row.id)).returning();
+    await logIn(tx, me, "Karaoke rezervasyonu gelmedi işaretlendi", noShowLogDetail(row, now));
+    await bumpKaraokeVersion(tx);
+    return marked;
+  });
+}
+
+/** "Gelmedi"yi geri al: işaretlemeyle aynı sürede. Kimin işaretlediği ize yazılır; işaretli değilse bir şey yapmaz (null) */
+export async function undoNoShowCore(db: DB, me: KaraokeActor, id: number, now = new Date()): Promise<KaraokeSessionRow | null> {
+  return db.transaction(async (tx) => {
+    const row = await lockSession(tx, id);
+    if (!row) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.oturumBulunamadi));
+    if (!noShowAtOf(row)) return null;
+    const refusal = noShowUndoRefusal(row, now.getTime());
+    if (refusal) throw new UserError(refusal);
+    await tx.update(s.karaokeSessions).set({ noShowAt: null, noShowBy: null, updatedAt: now }).where(eq(s.karaokeSessions.id, row.id));
+    await logIn(tx, me, "Karaoke gelmedi işareti geri alındı", noShowUndoLogDetail(row));
     await bumpKaraokeVersion(tx);
     return row;
   });
