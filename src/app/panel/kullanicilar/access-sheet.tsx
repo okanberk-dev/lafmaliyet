@@ -102,6 +102,7 @@ export function AccessSheet({ info, emailConfigured, onClose }: { info: AccessIn
   async function sendMail() {
     if (!secret) return;
     setSending(true);
+    // dil-sabit: bildirim bu sabiti kişinin diline çevirir (action-error.ts eylemMetni)
     const res = await tryAction(() => emailAccess({ userId: info.userId, kind: info.kind, secret, reason: info.reason }), { offline: SEND_OFFLINE_TEXT });
     setSending(false);
     if (!res) return;

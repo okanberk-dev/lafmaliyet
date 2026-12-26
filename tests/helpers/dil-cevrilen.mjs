@@ -27,6 +27,7 @@ export const CEVRILEN = [
   "src/app/panel/kapsam-disi",
   "src/app/panel/karaoke",
   "src/app/panel/kontrol",
+  "src/app/panel/kullanicilar",
   "src/app/panel/kasa",
   "src/app/panel/layout.tsx",
   "src/app/panel/personel",

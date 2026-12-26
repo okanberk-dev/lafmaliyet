@@ -44,6 +44,13 @@ const DEGISKENLE: Record<string, string> = {
   "src/server/auth/iki-adim.ts wrongLoginCodeMessage(kod, false)": "authMetin",
   "src/server/actions/auth.ts address": "asilAdresRet: authMetin",
   "src/server/actions/branches.ts KAPSAM_METINLERI[g.kapsamli!.dil].SECIM": "KAPSAM_METINLERI",
+  "src/server/actions/settings.ts guarded": "asilHesapRet: yoneticiHataMetin, her iş için iki dilli kaydeder",
+  "src/server/actions/invites.ts guarded": "asilHesapRet: yoneticiHataMetin",
+  "src/server/auth/dal.ts isAnaAdmin(user) ? KONSOLDA_YAPILIR : yalnizAsilYonetici(is)": "yoneticiHataMetin",
+  "src/server/actions/settings.ts address": "asilAdresRet: authMetin",
+  "src/server/actions/settings.ts problem": "passwordProblem: authMetin",
+  "src/server/actions/settings.ts ret": "subesizHesapRet: magazaHesapMetni",
+  "src/server/yonetici-kapsami.ts r.hata": "kapsamSecimiDogrula: KONSOL_METINLERI",
   "src/server/actions/user-reminders.ts hatirlaticiSiniri(hedef === me.id, MAX_ACTIVE)": "hatirlatici-ortak-metin.ts, iki dili kendisi kaydeder",
   "src/server/cash-outs/guard.ts refusal": "staffBranchRefusal: iki dilli kaydeder",
   "src/server/cash-outs/guard.ts closed": "closedDayRefusal: CLOSED_TEXT",
@@ -178,7 +185,10 @@ test("değişkenle gelen iletilerin kaynakları iki dilde bilinir", async () => 
   const { LAST_BRANCH_TEXT } = await import("../src/lib/site-menu/listed");
   const { REQUEST_TEXT } = await import("../src/lib/staff-requests");
   const { WRONG_PASSWORD, TOO_MANY_REAUTH } = await import("../src/lib/step-up");
-  const { ASIL_ADRES_ALINAMAZ } = await import("../src/lib/asil-yonetici");
+  const { ASIL_ADRES_ALINAMAZ, KONSOLDA_YAPILIR, yalnizAsilYonetici } = await import("../src/lib/asil-yonetici");
+  const { yoneticiHataMetin } = await import("../src/lib/yonetici-metin");
+  const { passwordProblem } = await import("../src/lib/password-rules");
+  const { SUBESIZ_YENI_HESAP, subesizKalamazMetni } = await import("../src/lib/perakende/magaza-yetkileri");
   const { wrongLoginCodeMessage } = await import("../src/server/auth/totp");
   const { POS_UNDO_TEXT } = await import("../src/lib/prices/pos");
   const { ASILPOS_STAFF_WRITE_TEXT } = await import("../src/lib/asilpos/foto");
@@ -195,6 +205,14 @@ test("değişkenle gelen iletilerin kaynakları iki dilde bilinir", async () => 
     WRONG_PASSWORD,
     TOO_MANY_REAUTH,
     ASIL_ADRES_ALINAMAZ,
+    KONSOLDA_YAPILIR,
+    ...(Object.keys(yoneticiHataMetin.tr.isler) as (keyof typeof yoneticiHataMetin.tr.isler)[]).map((is) => yalnizAsilYonetici(is)),
+    ...Object.values(yoneticiHataMetin.tr.kapsam).filter((v): v is string => typeof v === "string"),
+    passwordProblem("kisa")!,
+    passwordProblem("aaaaaaaaaaaa")!,
+    passwordProblem("Uydurma.kisi-Parolasi-9", "uydurma.kisi@ornek.com")!,
+    SUBESIZ_YENI_HESAP,
+    subesizKalamazMetni("Nairobi"),
     wrongLoginCodeMessage("123456", false),
     wrongLoginCodeMessage("abc", false),
     KAPSAM_METINLERI.tr.KAYIT,
