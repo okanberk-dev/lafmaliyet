@@ -1,15 +1,19 @@
 import { Suspense } from "react";
 
+import type { IsYeri } from "@/lib/branch-features";
 import { closedEvidenceText } from "@/lib/closed-days";
 import { onayKasaMetin } from "@/lib/onaylar-kasa-metin";
 import { can } from "@/lib/roles";
 import { siteBranchOf } from "@/lib/site-sales/calc";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { cashOutCategories } from "@/server/data/cash-outs";
 import { cashCounters } from "@/server/data/cash-reports";
 import { loadCashRequestQueue } from "@/server/data/cash-requests";
 import { istekDili } from "@/server/dil";
+import { sayfaIsYeri } from "@/server/ekran-tipi";
 import { fetchSiteDayCounts } from "@/server/site-sales/sync";
 
 import { KasaRequestCards } from "./kasa-cards";
@@ -53,7 +57,17 @@ export async function KasaRequests() {
         : [],
     ),
   );
-  return <KasaRequestCards cards={cards} counters={counters} categories={categories.map((c) => ({ id: c.id, name: c.name }))} siteSlots={siteSlots} />;
+  // Kartın sözü kendi şubesinin, şubesi yazılmayan kartta (tek şube) sayfanın iş yerine göre (docs/DIL.md › Mağazanın sözü).
+  // İstemciye yalnız kartın sonucu gider: kişinin görmediği şubelerin kimlikleri gitmez
+  const [subeler, sayfaninki] = await Promise.all([listBranches(), sayfaIsYeri()]);
+  const magazalar = new Set(subeler.filter((b) => isTuruOf(b.businessType) === "perakende").map((b) => b.id));
+  const isYerleri = Object.fromEntries(
+    cards.map((c): [number, IsYeri] => {
+      const sube = c.kind === "kapali-gun" ? c.branchId : c.branch?.id;
+      return [c.id, sube ? (magazalar.has(sube) ? "magaza" : "kafe") : sayfaninki];
+    }),
+  );
+  return <KasaRequestCards cards={cards} counters={counters} categories={categories.map((c) => ({ id: c.id, name: c.name }))} siteSlots={siteSlots} isYerleri={isYerleri} />;
 }
 
 /** Sitenin o günkü, bildirilen şubenin sipariş sayıları (tutar yok); site okunamazsa bilgi satırı */

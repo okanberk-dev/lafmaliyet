@@ -11,6 +11,7 @@ import ExcelJS from "exceljs";
 
 import { cellWidth, excelDate, HEADER_ARGB, TOTAL_ARGB } from "../../app/api/export/workbook";
 import type { PosDayZ, PosPayment } from "../asilpos/day";
+import { markaAdi } from "../eposta-marka";
 import { paraBicimi, type ParaBicimi } from "../format";
 import { sumKurus, toKurus } from "../money";
 import { isSubeDili, type SubeDili, ulkeOf, type UlkeBilgisi } from "../sube-tipi";
@@ -441,7 +442,7 @@ export function buildYabanciAylikWorkbook(d: YabanciAylikVeri): ExcelJS.Workbook
   const odemeAdi = (k: keyof YabanciOdemeler) => (k === "mobile" ? mobilAdi : m.odeme[k]);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Asil yönetim paneli";
+  wb.creator = markaAdi("asil", dil);
   wb.created = d.createdAt;
 
   // ---------------------------------------------------------------- Özet

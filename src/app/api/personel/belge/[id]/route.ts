@@ -32,7 +32,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest, { param
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return Response.json({ error: cozHata(DOC_NOT_FOUND_TEXT, dil) }, { status: 404 });
   try {
-    const file = await readStaffDocFile(getDb(), id);
+    const file = await readStaffDocFile(getDb(), id, dil);
     if (!file) return Response.json({ error: cozHata(DOC_NOT_FOUND_TEXT, dil) }, { status: 404 });
     const pdf = file.contentType === "application/pdf";
     return new Response(new Uint8Array(file.bytes), {

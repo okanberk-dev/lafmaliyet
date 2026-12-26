@@ -4,6 +4,22 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.168.0 (26 Aralık 2026)
+
+- Yurt dışı şubesinin dışa aktarma dosyası artık indirenin dilinde: sekme adları, başlıklar, notlar ve tarihler İngilizce seçen kişide İngilizce. Rakamlar, toplamlar ve formüller iki dilde aynı.
+- Paneli İngilizce gören kişide kasanın açılış düzeltmesi cümlesi ve harcamanın nereden geldiğini söyleyen not ("Kasadan", "Şirket kartı") da İngilizce görünür; kayıt değişmez.
+- Sayfa yüklenirken ekran okuyucunun söylediği söz ve içeriği okunamayan telefon bildirimi kişinin dilinde.
+- Dosya indirilemediğinde çıkan açıklama kişinin dilinde.
+- Yurt dışı mağazasında Satışlar ve Yardım açılırken başlık baştan okuyanın dilinde; önce Türkçe başlık görünmez.
+- Paneli İngilizce gören kişi panelin yazdığı harcama açıklamasına, notuna ya da kontrol listesinin fotoğraf cümlesine bir şey eklerse kayıttaki cümle Türkçe kalır, eklediği yazdığı gibi durur.
+- Panelin hazır harcama kategorileri ("Nakit malzeme alımı" gibi) İngilizce seçen kişide her ekranda ve dışa aktarma dosyasında İngilizce. Kendi yazdığınız ya da değiştirdiğiniz ad yazdığınız gibi görünür; hazır kategori ekranda görünen adıyla ikinci kez açılmaz.
+- Onaylar'daki son kararların başlıkları ve panelin yazdığı notlar İngilizce seçen kişide İngilizce.
+- İngilizce hazırlanan vardiya planının, aylık kontrol listesi belgesinin ve personel belgesinin dosya adı da İngilizce.
+- Mağaza seçiliyken panelde kafeye özgü söz yok, Türkçede de İngilizcede de: arama ekranları arar, örnekler ve açıklamalar mağazanın işine göre yazılır, karaoke, reçete ve zayi anılmaz. Mağazanın İngilizce dosyası da mağazada doğru olanı söyler.
+- Mağazada kullanılmayan bir ekran adresle açılırsa başlığı ve açıklaması aynı dilde; kafeyi anlatan açıklama ve düğmeler görünmez.
+- Yalnız seçili şubeleri gören yöneticide Onaylar'ın kasa bölümü ve Kasa'nın ay listesi, öbür şubelerde bekleyen istek ya da gün sonu olsa da eksiksiz açılır; yalnız kendi şubelerinin kayıtları görünür.
+- Paneli Türkçe kullanan kafelerde sözler ve dosyalar aynı kalır. Muhasebeciye giden dosyaların içeriği, e-postalar ve WhatsApp metni değişmez.
+
 ## 0.167.0 (26 Aralık 2026)
 
 - Ürün bul artık ürünün son bilinen yerini de gösterir: sayımda "Raf notu" kutusuna yazdığınız raf, sayım onaylanıp kasada uygulanınca ürünün kartında çıkar. Yanında o bilginin günü yazar. Kasa yeni sürümünü alınca satış ekranındaki aramada da görünür.

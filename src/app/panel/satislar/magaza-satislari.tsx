@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import type { SalesLine } from "@/lib/calc/types";
-import { magazaYereli } from "@/lib/dil";
+import { type Dil, magazaYereli } from "@/lib/dil";
 import { magazaSatisDurumu, magazaSatisGruplari } from "@/lib/perakende/satis-gruplari";
 import { elleSatirNotu, magazaSatisMetinleri } from "@/lib/perakende/satislar-metin";
 import { ALT_BIRIM } from "@/lib/perakende/katalog";
@@ -21,6 +21,12 @@ import { magazaDili } from "@/server/dil";
 import { satisUrunleri } from "@/server/perakende/satis-urunleri";
 
 import { MagazaSatisTablosu } from "./magaza-satis-tablosu";
+
+/** Mağazanın Satışlar başlığı; ayın satırları okunurken `actions`suz çizilir (page.tsx) */
+export function MagazaSatisBasligi({ dil, actions }: { dil: Dil; actions?: ReactNode }) {
+  const m = magazaSatisMetinleri(dil);
+  return <PageHeader title={m.baslik} path="/panel/satislar" dil={dil} description={m.aciklama} more={m.nasil} actions={actions} />;
+}
 
 /**
  * Yurt dışı mağazasının Satışlar'ı (docs/PARA-BICIMI.md › Mağazanın Satışlar'ı): satırlar AsilPOS'un gün sonlarından, perakende
@@ -94,7 +100,7 @@ export async function MagazaSatislari({
   return (
     <DilKoku dil={dil}>
       <div lang={dil}>
-        <PageHeader title={m.baslik} path="/panel/satislar" dil={dil} description={m.aciklama} more={m.nasil} actions={<MonthPicker months={aylar} value={month} />} />
+        <MagazaSatisBasligi dil={dil} actions={<MonthPicker months={aylar} value={month} />} />
 
         {elleNotu ? <Notice tone={elleNotu.tone} size="sm" className="mb-4" title={m.elleBaslik} text={elleNotu.text} /> : null}
 

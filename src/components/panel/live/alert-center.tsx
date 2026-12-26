@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { canliMetin } from "@/components/panel/live/canli-metin";
 import { toastUnreachable } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
@@ -174,6 +175,8 @@ const soundSlotOf = () => document.getElementById("ses-yuvasi");
 export function AlertCenter({ role, userId, branchScope = null }: { role: Role; userId: number; branchScope?: string | null }) {
   const dil = useDil();
   const m = useMetin(canliMetin);
+  // Kabuk verir: mağazada "kafenin hoparlörü" yok (docs/DIL.md › Mağazanın sözü)
+  const isYeri = useIsYeri();
   const live = useLive();
   const prefs = usePrefs(role);
   const onlyComputer = onlyComputerOn(prefs);
@@ -750,7 +753,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
               tone="warn"
               size="sm"
               title={m.ses.susturuldu}
-              text={m.ses.susturulduNeden}
+              text={isYeri === "kafe" ? m.ses.susturulduNeden : m.magaza.susturulduNeden}
               className="no-print mb-4"
               action={
                 <Button size="xs" variant="secondary" onClick={() => router.push(`${ORDERS_PATH}#uyari-sesleri`)}>

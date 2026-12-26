@@ -222,12 +222,11 @@ export const PHOTO_PRIVACY_HINT = zMetin(listeMetin, (m) => m.fotograftaMusteriY
 
 /**
  * Maddenin ipucu okuyanın dilinde (docs/DIL.md › Saklanan metin): panelin fotoğraf cümlesi kayıtta Türkçe durur, tek başına ya da
- * kişinin sözünün sonunda. Kişinin yazdığı olduğu gibi kalır. `"tr"` kutudaki yazımı kayıttaki hâline çevirir
+ * kişinin sözünün arasında. Kişinin yazdığı olduğu gibi kalır. `"tr"` kutudaki yazımı kayıttaki hâline çevirir
  */
 export function maddeIpucu(hint: string, dil: Dil): string {
   const yazim = { tr: PHOTO_PRIVACY_HINT, en: cozHata(PHOTO_PRIVACY_HINT, "en") };
-  const son = [yazim.tr, yazim.en].find((c) => hint.endsWith(c));
-  return son ? hint.slice(0, -son.length) + yazim[dil] : hint;
+  return hint.replaceAll(yazim[dil === "tr" ? "en" : "tr"], () => yazim[dil]);
 }
 /** Gün kapandıktan sonra gelen yanıtın reddi (doldurma ekranı bunu görünce sayfayı yeniler: yeni günün listesi açılır) */
 export const DAY_CLOSED_TEXT = zMetin(listeMetin, (m) => m.buGununListesiKapandi);

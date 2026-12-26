@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { PhotoPicker, PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { SEND_OFFLINE_TEXT, tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -635,6 +636,8 @@ export function CashForm({
 }) {
   const dil = useDil();
   const soz = useMetin(kasaFormMetin);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const { tutarOku, sayiGirdisi: input } = ortakBicim(dil);
   // Tutarlar formun kasasının para biriminde (docs/PARA-BICIMI.md); KES'te küsuratsız
   const para = useKasaParasi(birim);
@@ -1996,7 +1999,15 @@ export function CashForm({
                   value={values.cashOutNote}
                   onChange={set("cashOutNote")}
                   maxLength={200}
-                  placeholder={outNoteNeeded ? soz.cashForm.orBuzBozukPara : soz.cashForm.orSutBuzIstege}
+                  placeholder={
+                    outNoteNeeded
+                      ? kafe
+                        ? soz.cashForm.orBuzBozukPara
+                        : soz.cashForm.orBozukParaMagaza
+                      : kafe
+                        ? soz.cashForm.orSutBuzIstege
+                        : soz.cashForm.orAciklamaMagaza
+                  }
                   autoComplete="off"
                   aria-invalid={Boolean(errors.cashOutNote)}
                 />

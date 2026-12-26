@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { PageHeader } from "@/components/panel/page-header";
 import { Skeleton } from "@/components/ui/misc";
 import { PACKAGING_CATEGORY, RECIPE_PARAMS } from "@/lib/constants";
@@ -73,7 +74,7 @@ function RecipeBookHeader({ action, role }: { action?: ReactNode; role: "admin" 
 
 function RecipeBookSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Yükleniyor">
+    <Yukleniyor>
       <div className="mb-6 space-y-2.5">
         <div className="flex gap-2">
           <Skeleton className="h-9 flex-1 rounded-full" />
@@ -86,7 +87,7 @@ function RecipeBookSkeleton() {
           <Skeleton key={i} className="h-56 rounded-card" />
         ))}
       </div>
-    </div>
+    </Yukleniyor>
   );
 }
 
@@ -99,12 +100,7 @@ async function RecipeBookContent() {
   const kapali = await tipKapisi("/panel/receteler", { admin: isAdmin });
   if (kapali) {
     const baslik = kapaliBaslik(kisi);
-    return (
-      <>
-        {baslik ? <PageHeader title={baslik} path="/panel/receteler" role={user.role} /> : <RecipeBookHeader role={user.role} />}
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/receteler" baslik={baslik ? <PageHeader title={baslik} path="/panel/receteler" role={user.role} /> : <RecipeBookHeader role={user.role} />} kart={kapali} />;
   }
   const [model, mine, pendingKinds, pendingMap, pendingNew] = await Promise.all([
     loadModel(),

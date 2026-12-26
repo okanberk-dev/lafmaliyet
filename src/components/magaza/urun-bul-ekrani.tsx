@@ -276,7 +276,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKod
 }
 
 /** Ad aramasının sonucu: ürün başına satır (ad, renk ve ebat, kod, fiyat, son bilinen stok); dokununca kart açılır */
-function SonucListesi({ s, b, onAc }: { s: Sonuclar; b: Bicim; onAc: (id: number) => void }) {
+export function SonucListesi({ s, b, onAc }: { s: Sonuclar; b: Bicim; onAc: (id: number) => void }) {
   const m = urunMetinleri(b.dil);
   if (s.urunler.length === 0)
     return (
@@ -315,7 +315,8 @@ function SonucListesi({ s, b, onAc }: { s: Sonuclar; b: Bicim; onAc: (id: number
   );
 }
 
-function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b: Bicim; katalogYonet: boolean; kdvKodlu: boolean; onCesit: (id: number) => void }) {
+/** Okutulan ya da listeden seçilen ürünün kartı */
+export function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b: Bicim; katalogYonet: boolean; kdvKodlu: boolean; onCesit: (id: number) => void }) {
   const m = urunMetinleri(b.dil);
   const u = kart.urun;
   return (

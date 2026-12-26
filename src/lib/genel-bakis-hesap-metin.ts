@@ -133,10 +133,27 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     karZararKayitliGiderlerle: "Kâr / zarar (kayıtlı giderlerle)",
     malStogununDegisimiVe: "Mal stoğunun değişimi ve bordro dahil değil; maaşlar Aylık harcamalar'a yazıldıysa girer.",
     kartKomisyonuYeri: "Kart komisyonu Satışlar'da; kâra girmez.",
+    kartKomisyonuNotu: "Kart komisyonu kasa raporlarındaki kart × şubenin POS oranı (Şubeler); ciro ya da kartlı oran elle yazıldıysa kart tutarı kasa raporlarından alınmadığı için hesaplanmaz. Kâr / zarara girmez.",
+    satirlarKdvDahil: (yer: string) => `${yer} satırlar KDV dahil`,
+    satislarKdvBilinen: (ad: string, gosterilmez: string, kart: string) =>
+      `Satırlar ${ad} ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro ${gosterilmez} ${kart}`,
+    satislarKdvBilinmeyen: (ad: string, kart: string) =>
+      `Satırlar ${ad} ile, KDV dahil. Ürün kataloğu ve reçeteler Türk lirası fiyatlı olduğu için bu şubenin satırları Türkiye ürünlerine bağlanmaz: maliyet, kâr ve net ciro bu şubede gösterilmez. ${kart}`,
+    satirlardaGosterilmez: "satırlarda gösterilmez.",
+    subedeGosterilmez: "bu şubede gösterilmez.",
     gelirGiderKdvBilinen: (ad: string | number, kdv: string | number, iade: string | number, karNotu: string | number, brut: string | number, kart: string | number) =>
       `Tutarlar ${ad} ile. KDV hariç ciroda ${kdv}.${iade} Kâr / zarar = KDV hariç ciro − şubenin sabit giderleri ve aylık harcamaları. ${karNotu}${brut} Mal alışı ve stok devri, personel (bordro) ve kira stopajı Türkiye'nin vergi ve bordro kuralıyla ya da Türk lirası faturalarla hesaplandığı için bu şubede gösterilmez. ${kart} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
     gelirGiderKdvBilinmeyen: (ad: string | number, kart: string | number) =>
       `Tutarlar ${ad} ile. Ciro KDV dahildir; KDV hariç ciro, mal maliyeti, personel (bordro), kira stopajı ve kâr / zarar Türkiye'nin vergi ve bordro kuralıyla hesaplandığı için bu şubede gösterilmez. ${kart} İşletme geneli giderler ve elle yazılan tutarlar Türk lirasıdır; burada yok.`,
+    // Mağazanın sözü (docs/DIL.md › Mağazanın sözü): perakende şubede reçete, hammadde ve zayi yok
+    brutMarjRolde: "Brüt marj yalnız alış fiyatını gören rolde çizilir.",
+    basabasMagaza: "Başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin bordrosuyla ve Türk lirası maliyetlerle hesaplandığı için bu şubede gösterilmez.",
+    kasaRaporlarindanMagaza: (ad: string | number) => `Tutarlar ${ad} ile, kasa raporlarından (KDV dahil). Net satış, kâr, başabaş, ay sonu tahmini ve maliyet hedefi Türkiye'nin KDV oranlarıyla, bordrosuyla ve Türk lirası maliyetlerle hesaplandığı için bu şubede gösterilmez. Ödemeler, nakit planı ve faturalar işletme genelinin Türk lirası kayıtlarıdır; burada yok.`,
+    satislarMagaza: (ad: string, brutYeri: string, kart: string) =>
+      `Satırlar ${ad} ile, KDV dahil; ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de. Satırlarda maliyet, kâr ve net ciro gösterilmez. ${brutYeri} ${kart}`,
+    satislarMagazaOransiz: (ad: string, kart: string) => `Satırlar ${ad} ile, KDV dahil. Maliyet, kâr ve net ciro bu şubede gösterilmez. ${kart}`,
+    tutarlarSubeninParasinda: (yer: string | number) => `${yer} tutarlar şubenin para biriminde`,
+    kayipMagaza: (ad: string | number) => `Kasa farkı, kör sayım, ikram ve indirim ${ad} ile, şubenin kasa raporlarından.`,
     kasaFarkiKorSayim: (ad: string | number) =>
       `Kasa farkı, kör sayım, ikram ve indirim ${ad} ile, şubenin kasa raporlarından. Zayi ve ikram kayıtlarının malzeme maliyeti Türk lirası reçetelerle hesaplandığı için bu şubede gösterilmez; kayıt sayısı kalır.`,
     brutMarjMagazaninKatalogundaki: "Brüt marj mağazanın kataloğundaki alış fiyatlarıyla, maliyeti bilinen satıştan hesaplanır; maliyeti bilinmeyen satış ayrı söylenir, kâr / zarara girmez.",
@@ -294,10 +311,26 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     karZararKayitliGiderlerle: "Profit / loss (with recorded expenses)",
     malStogununDegisimiVe: "Stock changes and payroll aren’t included; salaries count if they are entered under Monthly spending.",
     kartKomisyonuYeri: "Card commission is under Sales; it isn’t part of profit.",
+    kartKomisyonuNotu: "Card commission is the card total in the cash reports × the branch’s POS rate (Branches); it isn’t worked out when revenue or the card share was typed in, because then there is no card total from the cash reports. It isn’t part of profit / loss.",
+    satirlarKdvDahil: (yer) => `${yer}, sales lines include VAT`,
+    satislarKdvBilinen: (ad, gosterilmez, kart) =>
+      `Lines are in ${ad}, incl. VAT; the month’s revenue excl. VAT is under Overview and Income & expenses. The product catalogue and recipes are priced in Turkish lira, so this branch’s lines aren’t linked to the products in Turkey: cost, profit and net revenue ${gosterilmez} ${kart}`,
+    satislarKdvBilinmeyen: (ad, kart) =>
+      `Lines are in ${ad}, incl. VAT. The product catalogue and recipes are priced in Turkish lira, so this branch’s lines aren’t linked to the products in Turkey: cost, profit and net revenue aren’t shown for this branch. ${kart}`,
+    satirlardaGosterilmez: "aren’t shown on the lines.",
+    subedeGosterilmez: "aren’t shown for this branch.",
     gelirGiderKdvBilinen: (ad, kdv, iade, karNotu, brut, kart) =>
       `Amounts are in ${ad}. For revenue excl. VAT, ${kdv}.${iade} Profit / loss = revenue excl. VAT − the branch’s fixed expenses and monthly spending. ${karNotu}${brut} Goods purchases and stock carried over, staff (payroll) and rent withholding tax follow Turkey’s tax and payroll rules or use invoices in Turkish lira, so they aren’t shown for this branch. ${kart} Business-wide expenses and amounts typed by hand are in Turkish lira; they aren’t here.`,
     gelirGiderKdvBilinmeyen: (ad, kart) =>
       `Amounts are in ${ad}. Revenue includes VAT; revenue excl. VAT, cost of goods, staff (payroll), rent withholding tax and profit / loss follow Turkey’s tax and payroll rules, so they aren’t shown for this branch. ${kart} Business-wide expenses and amounts typed by hand are in Turkish lira; they aren’t here.`,
+    brutMarjRolde: "Gross margin is shown only to roles that see purchase prices.",
+    basabasMagaza: "Break-even, the month-end estimate and the cost target use Turkish payroll and costs in Turkish lira, so they aren’t shown for this branch.",
+    kasaRaporlarindanMagaza: (ad) => `Amounts are in ${ad}, from the cash reports (incl. VAT). Net sales, profit, break-even, the month-end estimate and the cost target use Turkish VAT rates, payroll and costs in Turkish lira, so they aren’t shown for this branch. Payments, the cash plan and invoices are business-wide records in Turkish lira; they aren’t shown here.`,
+    satislarMagaza: (ad, brutYeri, kart) =>
+      `Lines are in ${ad}, incl. VAT; the month’s revenue excl. VAT is under Overview and Income & expenses. Cost, profit and net revenue aren’t shown on the lines. ${brutYeri} ${kart}`,
+    satislarMagazaOransiz: (ad, kart) => `Lines are in ${ad}, incl. VAT. Cost, profit and net revenue aren’t shown for this branch. ${kart}`,
+    tutarlarSubeninParasinda: (yer) => `${yer}, amounts are in the branch’s currency`,
+    kayipMagaza: (ad) => `Cash differences, blind counts, comps and discounts are in ${ad}, from the branch’s cash reports.`,
     kasaFarkiKorSayim: (ad) =>
       `Cash differences, blind counts, comps and discounts are in ${ad}, from the branch’s cash reports. The ingredient cost of waste and comp records uses recipes in Turkish lira, so it isn’t shown for this branch; the number of records stays.`,
     brutMarjMagazaninKatalogundaki: "Gross margin uses the purchase prices in the shop’s catalogue and sales with a known cost; sales with unknown cost are stated separately and aren’t part of profit / loss.",

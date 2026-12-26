@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
@@ -81,12 +81,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
   // Cari işletme genelidir ve Türk lirasıyla tutulur (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kapalı
   const kapali = await tipKapisi(`/panel/tedarikciler/${encodeURIComponent(cari)}`, { admin: true });
   if (kapali) {
-    return (
-      <>
-        <PageHeader path="/panel/tedarikciler" title="Tedarikçi" />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path={`/panel/tedarikciler/${encodeURIComponent(cari)}`} baslik={<PageHeader path="/panel/tedarikciler" title="Tedarikçi" />} kart={kapali} />;
   }
   // Tedarikçi bakiyeleri alanı (şube ayrımı parça 4): şube kipinde özet kartları ve fatura listesi şubenin ve işletme
   // genelinin faturalarıyla, faturasız borç ve hesaptaki para "İşletme geneli" satırında; cari hareketleri ve ekstre

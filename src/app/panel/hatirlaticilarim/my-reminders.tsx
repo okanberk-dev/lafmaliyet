@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { hatirlaticiMetin } from "@/app/panel/hatirlaticilarim/hatirlatici-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { DeviceAlerts } from "@/components/panel/live/device-alerts";
 import { refreshLive } from "@/components/panel/live/store";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
@@ -33,6 +34,8 @@ import type { UserReminderDTO } from "@/server/data/user-reminders";
  */
 export function MyReminders({ role, open, done, people }: { role: Role; open: UserReminderDTO[]; done: UserReminderDTO[]; people: { id: number; name: string }[] }) {
   const m = useMetin(hatirlaticiMetin);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const dil = useDil();
   const [now, setNow] = useState(() => new Date());
   const [editing, setEditing] = useState<UserReminderDTO | "new" | null>(null);
@@ -133,7 +136,7 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
           />
           <form onSubmit={quickAdd} className="flex flex-wrap items-end gap-2 px-5 pb-4">
             <Field label={m.hizliEkle} htmlFor="hz-baslik" className="min-w-[12rem] flex-1">
-              <Input id="hz-baslik" value={quick} onChange={(e) => setQuick(e.target.value)} maxLength={120} placeholder={m.hizliOrnek} autoComplete="off" />
+              <Input id="hz-baslik" value={quick} onChange={(e) => setQuick(e.target.value)} maxLength={120} placeholder={kafe ? m.hizliOrnek : m.hizliOrnekMagaza} autoComplete="off" />
             </Field>
             <Segmented<"today" | "tomorrow">
               label={m.gun}
@@ -374,6 +377,8 @@ function ReminderDialog({
   onSaved: () => void | Promise<void>;
 }) {
   const m = useMetin(hatirlaticiMetin);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const dil = useDil();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [date, setDate] = useState(initial?.dueDate ?? todayTR());
@@ -442,7 +447,7 @@ function ReminderDialog({
               setError(null);
             }}
             maxLength={120}
-            placeholder={m.form.neOrnek}
+            placeholder={kafe ? m.form.neOrnek : m.form.neOrnekMagaza}
             aria-invalid={error ? true : undefined}
           />
         </Field>

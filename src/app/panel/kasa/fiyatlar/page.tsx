@@ -6,7 +6,7 @@ import { KasaText } from "@/components/panel/kasa-text";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
 import { PosChecklist } from "@/components/panel/pos-checklist";
-import { EkranKapisi } from "@/components/panel/tip-kapisi";
+import { EkranBasligi, EkranKapisi } from "@/components/panel/tip-kapisi";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { requireCan } from "@/server/auth/dal";
 import { loadMyPosMarks, loadStaffPosList } from "@/server/data/pos-staff";
@@ -40,7 +40,9 @@ async function DilliSayfa() {
   const m = kasaMetin(dil);
   return (
     <>
-      <PageHeader dil={dil} path="/panel/kasa/fiyatlar" role="staff" title={m.fiyatlar.kasadakiFiyatlar} description={<KasaText modpos={m.fiyatlar.buFiyatlarPaneldeDegisti} asilpos={m.fiyatlar.asilposMenudekiFiyatlariSiteden} />} />
+      <EkranBasligi path="/panel/kasa/fiyatlar">
+        <PageHeader dil={dil} path="/panel/kasa/fiyatlar" role="staff" title={m.fiyatlar.kasadakiFiyatlar} description={<KasaText modpos={m.fiyatlar.buFiyatlarPaneldeDegisti} asilpos={m.fiyatlar.asilposMenudekiFiyatlariSiteden} />} />
+      </EkranBasligi>
       <Suspense fallback={<PageSkeleton rows={6} />}>
         <EkranKapisi path="/panel/kasa/fiyatlar">
           <StaffPosContent />

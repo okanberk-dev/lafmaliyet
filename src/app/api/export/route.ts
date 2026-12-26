@@ -1,13 +1,16 @@
 import { desc } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 
+import { giderMetin } from "@/app/panel/giderler/gider-metin";
 import { branchPurchaseNote } from "@/app/panel/tutarlilik/branch-note";
 import { modeOfScope } from "@/lib/branch-view";
 import { anaParaSubesi, BRANCH_PARAM, branchScopeLabel, type BranchRow, type BranchScope, isKume, kapsamAdi, tumuMu } from "@/lib/branches";
+import { ciktiHata } from "@/lib/cikti-hata-metin";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { createModel, fixedMonthly } from "@/lib/calc/engine";
-import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
+import { pnlSabitMetin } from "@/lib/calc/engine/pnl-motor-metin";
 import { epostaMarkasi, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { kayitliAciklama, kayitliKategori, kayitliNot } from "@/lib/harcama-kayit-metin";
 import { yabanciAySummary, yabanciYilSummary } from "@/lib/mcp/answers/yabanci-ay";
 import { subeParasi } from "@/lib/para";
 import { brutMarjEkranda, kdvHaricNotu, subeYeri, yabanciKartKomisyonu, yabanciKayitNotu } from "@/lib/yabanci-rapor";
@@ -21,9 +24,11 @@ import { loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadInvestments } from "@/server/data/investments";
 import { loadBranchPurchases } from "@/server/data/purchase-lots";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili } from "@/server/dil";
 
 import { buildWorkbook, type ExportExtras } from "./workbook";
 import { buildYabanciWorkbook } from "./yabanci-kitap";
+import { yabanciKitapMetin } from "./yabanci-kitap-metin";
 
 /**
  * Dışa aktar: panelin bütün sayfaları tek .xlsx çalışma kitabında (yalnızca yönetici).
@@ -43,8 +48,9 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   // yönetici-kapsamı: sube kişinin şubeleri: adresKapsami, veri kümesi kıskaçla; ortak sekmeler yalnız işletme geneli onunsa
   const kapsamKapali = kapsamKapisi(user, "sube");
   if (kapsamKapali) return kapsamKapali;
+  const dil = await istekDili();
   // yönetici-kapsamı: sube kapsam yukarıdaki kapıda ve adresKapsami'nda
-  if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
+  if (!user || user.role !== "admin") return Response.json({ error: ciktiHata(dil).yoneticiGerekli }, { status: 403 });
 
   const raw = request.nextUrl.searchParams.get(BRANCH_PARAM);
   // Kapsamlı yöneticinin "Tümü"sü tek şubeli kapsamda o şubedir: para birimi kapısı ve dosya biçimi kütüğü ister
@@ -55,7 +61,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   // `download` bağlantısında tarayıcı bu metni göstermez: bağlantıyı çizen ekran aynı kapıyı sorar, bağlantı yerine metni
   // çizer (KapaliDosya). PN10'dan beri dosya yabancı para birimli şubede açık (kayıt hazır); kapı yine tek denetim yeri.
   // "Tümü" dosyası ana para birimindeki şubelerin (P4: ortak yükleyiciler paraBranchWhere ile okur)
-  const kapali = yabanciKapsamKapali("dosya:/api/export", scope, branches);
+  const kapali = yabanciKapsamKapali("dosya:/api/export", scope, branches, dil);
   if (kapali) return new Response(kapali, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   // Para birimi ana para birimi olmayan şube (PN10): ayrı kitap, yalnız o şubede hazır ekranların rakamları, şubenin para
   // biriminde. Türkiye'nin kitabı (exportWorkbook) bu yoldan geçmez
@@ -67,50 +73,51 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
 /** Dosya adının başı, markaya göre */
 const DOSYA_ONEKI: Record<EpostaMarkasi, string> = { laffogato: "laffogato", asil: "asil-panel" };
 
-const PERIOD_LABEL = new Map(FIXED_PERIODS.map((p) => [p.key, p.label]));
-const SECTION_LABEL = new Map(FIXED_SECTIONS.map((s) => [s.key, s.label]));
-const PAYMENT_LABEL: Record<string, string> = { nakit: "Nakit", kart: "Kart", havale: "Havale / EFT", diger: "Diğer" };
-
 /**
  * Yabancı para birimli şubenin dosyası (PN10; ./yabanci-kitap.ts): ekranların okuduğu yoldan (veri kümesi şubenin kendi
  * kayıtlarıyla: dataset.ts, sharedCostsHidden). Özet ve Gelir-Gider ay_ozeti'nin yabancı karşılığından (PN08: Genel bakış
  * ve Gelir-gider'in rakamları), Satış, Sabit Giderler ve Aylık Harcamalar ekranlarının satırlarından. Para dönüşümü yok.
- * Kitabın başlığı, özellikleri ve dosyanın adı şubenin markasıyla (`epostaMarkasi`), indiren kim olursa olsun
+ * Kitabın başlığı, özellikleri ve dosyanın adı şubenin markasıyla (`epostaMarkasi`), indiren kim olursa olsun. Metinleri
+ * indiren kişinin dilinde (`istekDili`); kişinin yazdığı ad, not ve kategori olduğu gibi. Türkiye'nin kitabı hep Türkçe
  */
 async function yabanciExport(request: NextRequest, sube: BranchRow, branches: BranchRow[]): Promise<Response> {
+  const dil = await istekDili();
   try {
     const para = subeParasi(sube);
     const marka = epostaMarkasi(sube);
     // Tanınmayan para birimi: tutarlar "—" olurdu; dosya kurulmaz
     if (!para.bilinen) {
-      return new Response(`${sube.name} şubesinin para birimi (${sube.currency ?? "bilinmeyen"}) tanınmıyor; dışa aktarım dosyası hazırlanamadı.`, {
+      return new Response(ciktiHata(dil).disaParaTaninmiyor(sube.name, sube.currency ?? null), {
         status: 409,
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
       });
     }
     const [model, investments] = await Promise.all([loadModel(), loadInvestments(sube.id)]);
     const month = resolveMonth(request.nextUrl.searchParams.get("ay") ?? undefined, model);
-    const yer = subeYeri(sube.id, branches);
+    const yer = subeYeri(sube.id, branches, dil);
     const brut = brutMarjEkranda(sube.id, branches);
     const oran = model.ds.yabanciKdv?.oran ?? null;
     const st = model.settings;
-    const kategori = new Map((model.ds.expenseCategories ?? []).map((c) => [c.id, c.name]));
+    const bolumAdi: Readonly<Record<string, string>> = pnlSabitMetin(dil).bolum;
+    const donemAdi: Readonly<Record<string, string>> = giderMetin(dil).donem;
+    const odemeAdi: Readonly<Record<string, string>> = yabanciKitapMetin(dil).odeme;
+    const kategori = new Map((model.ds.expenseCategories ?? []).map((c) => [c.id, kayitliKategori(c.name, dil)]));
     const wb = buildYabanciWorkbook({
       sube: sube.name,
       para,
       ay: month,
-      ozet: yabanciAySummary(model, month, { base: "" }, para, yer, brut),
-      yil: yabanciYilSummary(model, Number(month.slice(0, 4)), { base: "" }, para, yer, brut),
+      ozet: yabanciAySummary(model, month, { base: "" }, para, yer, brut, dil),
+      yil: yabanciYilSummary(model, Number(month.slice(0, 4)), { base: "" }, para, yer, brut, dil),
       satis: {
         satirlar: model.monthSales(month).lines.map((l) => ({ ad: l.line.posName, adet: l.line.qty, ciro: l.line.revenue, not: l.line.note ?? null, asilposGun: l.line.asilpos?.days ?? null })),
         komisyon: yabanciKartKomisyonu(model, month),
-        not: kdvHaricNotu("satislar", yer, para.birim, oran, false, brut && "ekranda"),
+        not: kdvHaricNotu("satislar", yer, para.birim, oran, false, brut && "ekranda", dil),
       },
       sabit: {
         kalemler: model.fixedOwnInMonth(month).map((f) => ({
           ad: f.name,
-          bolum: SECTION_LABEL.get(f.section) ?? f.section,
-          donem: PERIOD_LABEL.get(f.period) ?? f.period,
+          bolum: bolumAdi[f.section] ?? f.section,
+          donem: donemAdi[f.period] ?? f.period,
           tutar: f.amount,
           aylik: fixedMonthly(f, st),
           baslangic: f.startMonth ?? null,
@@ -119,7 +126,7 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
         })),
         // Yalnız şubenin yatırımları: işletme geneli yatırım Türk lirasıyla (yükleyici zaten şubeninkileri getirir; ikinci bekçi)
         yatirimlar: investments.filter((i) => i.branchId === sube.id).map((i) => ({ ad: i.name, tutar: i.amount, tarih: i.date, not: i.note })),
-        not: yabanciKayitNotu("giderler", yer, para.birim),
+        not: yabanciKayitNotu("giderler", yer, para.birim, dil),
       },
       harcamalar: {
         satirlar: (model.ds.expenseEntries ?? [])
@@ -128,15 +135,17 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
           .map((e) => ({
             tarih: e.date,
             kategori: kategori.get(e.categoryId) ?? "",
-            aciklama: e.description,
-            odeme: e.paymentMethod ? (PAYMENT_LABEL[e.paymentMethod] ?? e.paymentMethod) : null,
+            aciklama: e.description === null ? null : kayitliAciklama(e.description, dil),
+            odeme: e.paymentMethod ? (odemeAdi[e.paymentMethod] ?? e.paymentMethod) : null,
             tutar: e.amount,
-            not: e.note,
+            not: e.note === null ? null : kayitliNot(e.note, dil),
           })),
-        not: yabanciKayitNotu("harcamalar", yer, para.birim),
+        not: yabanciKayitNotu("harcamalar", yer, para.birim, dil),
       },
       now: new Date(),
       marka,
+      dil,
+      magaza: brut,
     });
     const buffer = await wb.xlsx.writeBuffer();
     return new Response(buffer as ArrayBuffer, {
@@ -148,7 +157,7 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
     });
   } catch (e) {
     console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
-    return new Response("Dışa aktarım dosyası (.xlsx) hazırlanamadı. Sayfayı yenileyip tekrar deneyin; sorun sürerse hata kaydına bakın.", {
+    return new Response(ciktiHata(dil).disaHazirlanamadi, {
       status: 500,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });
@@ -208,7 +217,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope, marka: E
     });
   } catch (e) {
     console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
-    return new Response("Dışa aktarım dosyası (.xlsx) hazırlanamadı. Sayfayı yenileyip tekrar deneyin; sorun sürerse hata kaydına bakın.", {
+    return new Response(ciktiHata(await istekDili()).disaHazirlanamadi, {
       status: 500,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });

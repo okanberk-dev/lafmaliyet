@@ -8,6 +8,7 @@ import type { BelgeKarti, BelgeOnizleme } from "@/lib/asistan-ses/belge";
 import { sesMetin } from "@/lib/asistan-ses/ses-metin";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { kurus } from "@/lib/money";
 import { photoUrl } from "@/lib/photo-rules";
 
@@ -60,7 +61,7 @@ export function BelgeOnizlemeKarti({
     ...(o.kdv !== null ? ([[satir.kdv, money(o.kdv)]] as [string, string][]) : []),
     ...(o.fisNo ? ([[satir.fisNo, o.fisNo]] as [string, string][]) : []),
     [satir.odeme, o.odeme ? m.odeme[o.odeme] : m.fisteYok],
-    [satir.kategori, o.kategori ?? m.yok],
+    [satir.kategori, o.kategori !== null ? kayitliKategori(o.kategori, dil) : m.yok],
     [satir.sube, o.sube ?? m.secilmedi],
   ];
   const sirali: BelgeKarti[] = o.oneri === "kasadan_cikan" ? ["kasadan_cikan", "harcama"] : ["harcama", "kasadan_cikan"];
@@ -126,7 +127,7 @@ export function BelgeOnizlemeKarti({
                 <option value="">{m.kategoriSecilmedi}</option>
                 {o.kategoriler.map((k) => (
                   <option key={k} value={k}>
-                    {k}
+                    {kayitliKategori(k, dil)}
                   </option>
                 ))}
               </select>

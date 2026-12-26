@@ -1,9 +1,11 @@
 import type { ParaBicimi } from "@/lib/format";
 
+import { acilisDuzeltmesiDilinde, type MetinYeri } from "./acilis-duzeltmesi";
 import { cardLineStateText, type CardExpenseLine } from "./card-expenses";
 import { asilposRecipient } from "./cash-moves";
 import type { PosDayPush, PosIadeler, PosRefund } from "./day";
 import { iadeSections } from "./iadeler";
+import { kayitliKategori } from "../harcama-kayit-metin";
 import { kurus } from "../money";
 import { handedToText } from "../teslim";
 import { dilYereli, type Dil } from "@/lib/dil";
@@ -115,7 +117,7 @@ export function companyCardSection(lines: readonly CardExpenseLine[], para: Para
   const notWritten = lines.filter((l) => l.state !== "yazildi");
   const rows: [string, string][] = [[soz.gunAyrinti.sirketKartiylaOdenen, soz.gunAyrinti.kasadanNakitDusmez(lines.length, para.money(sum(lines.map((l) => l.amount))))]];
   if (notWritten.length) rows.push([soz.gunAyrinti.aylikHarcamalarYazilamayan, `${notWritten.length} · ${para.money(sum(notWritten.map((l) => l.amount)))}`]);
-  for (const l of lines.slice(0, CARD_LINES_MAX)) rows.push([`${l.description || soz.gunAyrinti.harcama} · ${l.category ?? soz.gunAyrinti.kategorisiz}`, `${para.money(l.amount)} · ${cardLineStateText(l, dil)}`]);
+  for (const l of lines.slice(0, CARD_LINES_MAX)) rows.push([`${l.description || soz.gunAyrinti.harcama} · ${l.category !== null ? kayitliKategori(l.category, dil) : soz.gunAyrinti.kategorisiz}`, `${para.money(l.amount)} · ${cardLineStateText(l, dil)}`]);
   if (lines.length > CARD_LINES_MAX) rows.push(["…", soz.gunAyrinti.harcamaDahaAylikHarcamalar(lines.length - CARD_LINES_MAX)]);
   return { title: soz.gunAyrinti.sirketKartiAsilpos, rows };
 }
@@ -135,6 +137,7 @@ export function asilposDayDetail(
     },
   para: ParaBicimi,
   dil: Dil = "tr",
+  yer: MetinYeri = "ekran",
 ): AsilposDayDetail {
   const soz = asilposKasaMetin(dil);
   const sections: AsilposDayDetail["sections"] = [...iadeSections(d.iadeler, d.z.zTotal, para, dil)];
@@ -177,15 +180,16 @@ export function asilposDayDetail(
   for (const v of d.z.vat ?? []) fiscal.push([rateLabel(v.rate, v.code, dil), soz.gunAyrinti.matrahKdv(para.money(v.base), para.money(v.vat))]);
   if (fiscal.length) sections.push({ title: cihazli ? soz.gunAyrinti.yazarkasaVeKdv : soz.gunAyrinti.kdvDokumu, rows: fiscal });
   // Kasa zinciri (Faz 3): beklenen bilinmiyorsa (önceki gerçek gün yok) yalnız o satır
+  const duzeltme = (metin: string) => (yer === "ekran" ? acilisDuzeltmesiDilinde(metin, dil) : metin);
   if (d.z.expectedOpening !== undefined) {
     const opening: [string, string][] = [[soz.gunAyrinti.beklenenAcilis, d.z.expectedOpening === null ? soz.gunAyrinti.bilinmiyor : para.money(d.z.expectedOpening)]];
     if (d.z.expectedOpening !== null && d.z.openingDiff != null) opening.push([soz.gunAyrinti.acilisFarki, signedMoney(d.z.openingDiff, para)]);
     if (d.z.openingReason) opening.push([soz.gunAyrinti.farkinNedeni, d.z.openingReason]);
-    if (d.z.openingCorrection) opening.push([soz.gunAyrinti.acilisDuzeltmesi, d.z.openingCorrection]);
+    if (d.z.openingCorrection) opening.push([soz.gunAyrinti.acilisDuzeltmesi, duzeltme(d.z.openingCorrection)]);
     sections.push({ title: soz.gunAyrinti.kasaAcilisiAsilpos, rows: opening });
   } else if (d.z.openingCorrection) {
     // Açılış nakdi düzeltmesi (kasa KASA-24S): beklenen açılışı göndermeyen kasada da satırı yazılır
-    sections.push({ title: soz.gunAyrinti.kasaAcilisiAsilpos, rows: [[soz.gunAyrinti.acilisDuzeltmesi, d.z.openingCorrection]] });
+    sections.push({ title: soz.gunAyrinti.kasaAcilisiAsilpos, rows: [[soz.gunAyrinti.acilisDuzeltmesi, duzeltme(d.z.openingCorrection)]] });
   }
   if (d.cashMoves) {
     const of = (kind: string) => {

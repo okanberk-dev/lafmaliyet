@@ -411,7 +411,8 @@ yazılan açılış kasada ya da Uzaktan'dan düzeltildiyse kasa yalnız o gün�
 yazılmıştı, ₺150,00 olarak düzeltildi"; en çok 200 karakter, kırpılır; bozuksa yalnız alan düşer). `openingCash` zaten
 düzeltilmiş tutardır. Otomatik Kasa raporunun notuna "Düzeltme (AsilPOS): …" cümlesi olarak (öbür açılış notlarından
 sonra) ve gün görünümüyle gün sonu e-postasının **Kasa açılışı (AsilPOS)** bölümüne "Açılış düzeltmesi" satırı olarak
-yazılır (beklenen açılışı göndermeyen kasada da). Özete (`dayHash`) girmez. Düzeltilmemiş günde ve eski kasada not ve
+yazılır (beklenen açılışı göndermeyen kasada da). Paneli İngilizce okuyana cümle ekranda İngilizce görünür, kayıt ve
+gönderilen e-posta değişmez ([DIL.md](DIL.md) › Saklanan metin). Özete (`dayHash`) girmez. Düzeltilmemiş günde ve eski kasada not ve
 görünüm değişmez.
 
 **Gider kategorileri:** imzalı `GET /api/panel/pos/gider-kategorileri` (`src/server/asilpos/categories.ts`):

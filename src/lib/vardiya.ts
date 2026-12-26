@@ -391,8 +391,8 @@ export function weekSummary(rows: readonly Pick<ShiftRow, "cells">[], dil: Dil =
   return [m.kisi(planned.length), m.vardiya(work), off ? m.izinli(off) : null].filter(Boolean).join(" · ");
 }
 
-/** PDF'in dosya adı: vardiya-tuzla-2026-11-23.pdf */
-export const pdfFileName = (branchId: string, monday: string) => `vardiya-${branchId}-${monday}.pdf`;
+/** PDF'in dosya adı, belgenin (şubenin) dilinde: vardiya-tuzla-2026-11-23.pdf */
+export const pdfFileName = (branchId: string, monday: string, dil: Dil = "tr") => `${dil === "en" ? "shift-plan" : "vardiya"}-${branchId}-${monday}.pdf`;
 
 /** PDF'in adresi (kaydedilen planı her istekte yeniden çizer) */
 export function pdfHref(branchId: string, monday: string): string {

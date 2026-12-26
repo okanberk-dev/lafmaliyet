@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { hatirlaticiMetin } from "@/app/panel/hatirlaticilarim/hatirlatici-metin";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { PageHeader } from "@/components/panel/page-header";
+import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { PageSkeleton } from "@/components/ui/misc";
 import type { Dil } from "@/lib/dil";
 import { adminActor } from "@/lib/roles";
@@ -79,7 +80,9 @@ async function MyRemindersContent() {
   return (
     <>
       <MyRemindersHeader role={user.role} dil={dil} isTuru={sube?.businessType} />
-      <MyReminders role={user.role} open={open} done={done} people={people} />
+      <SayfaIsYeri>
+        <MyReminders role={user.role} open={open} done={done} people={people} />
+      </SayfaIsYeri>
     </>
   );
 }

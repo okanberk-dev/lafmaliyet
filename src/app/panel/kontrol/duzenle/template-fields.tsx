@@ -2,6 +2,7 @@
 
 import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { weekdayShort } from "@/lib/checklists";
@@ -84,6 +85,8 @@ export function TemplateFields({
   magazaVar?: boolean;
 }) {
   const m = useMetin(kontrolMetin);
+  // Mağazada aynı kural kafeyi anmadan (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const set = <K extends keyof TemplateDraft>(k: K, x: TemplateDraft[K]) => onChange({ ...v, [k]: x });
   return (
     <div className="space-y-4">
@@ -91,7 +94,7 @@ export function TemplateFields({
         <Input id="liste-ad" value={v.name} maxLength={60} placeholder={m.orHaftalikDerinTemizlik} onChange={(e) => set("name", e.target.value)} aria-invalid={errors?.name ? true : undefined} />
       </Field>
       {branches.length > 1 || v.branchId || ortakYok ? (
-        <Field label={m.sube} hint={m.listeYalnizBuSubede(magazaVar && !ortakYok ? m.butunSubelerKafelerdirMagazanin : "")} htmlFor="liste-sube" error={errors?.branchId}>
+        <Field label={m.sube} hint={m.listeYalnizBuSubede(magazaVar && !ortakYok ? (kafe ? m.butunSubelerKafelerdirMagazanin : m.butunSubelerMagazayiKapsamaz) : "")} htmlFor="liste-sube" error={errors?.branchId}>
           <Select id="liste-sube" value={v.branchId} onChange={(e) => set("branchId", e.target.value)}>
             {ortakYok ? v.branchId ? null : <option value="">{m.subeyiSecin}</option> : <option value="">{m.butunSubeler}</option>}
             {branches.map((b) => (

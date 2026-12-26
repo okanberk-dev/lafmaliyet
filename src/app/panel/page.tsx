@@ -95,7 +95,7 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { pendingHoldSummary } from "@/server/data/price-holds";
 import { loadStockAlert } from "@/server/data/stock-estimate";
 import { getDb, schema as s } from "@/server/db";
-import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { sayfaIsYeri, seciliSubeTipi } from "@/server/ekran-tipi";
 import { brutMarjNotta, yabanciBrutMarjlari } from "@/server/perakende/brut-marj";
 import { cariAlerts } from "@/lib/cari/match";
 import type { Dil } from "@/lib/dil";
@@ -298,7 +298,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     listBranches().catch(() => []),
   ]);
   // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede bağlantı yerine metin
-  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows);
+  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows, dil);
   // Ekrandaki ödeme listesi (kart, gecikme satırı, ayın işleri): alanın kapsamının (şube kipinde şubenin)
   const shownPayments = tumuMu(paymentsArea) ? upcoming : branchPayments;
   const month = resolveMonth(sp.ay, model);
@@ -1026,7 +1026,7 @@ async function YabanciGenelBakis({ searchParams, para, role }: { searchParams: P
     listBranches().catch(() => []),
   ]);
   // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede bağlantı yerine metin
-  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows);
+  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows, dil);
   const month = resolveMonth(sp.ay, model);
   const months = availableMonths(model);
   const d = dashboard(model, month, undefined, dil);
@@ -1049,7 +1049,7 @@ async function YabanciGenelBakis({ searchParams, para, role }: { searchParams: P
   // gören rolde ve ayda satış satırı varsa (src/server/perakende/brut-marj.ts)
   const brut = (await yabanciBrutMarjlari(role, scope, branchRows, model.ds, [month]))?.get(month) ?? null;
   // Önceki gün iadeli ayda (PN05) not iadenin cirodan düştüğünü söyler; iadesiz ayda bugünkü gibi
-  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows, dil), para.birim, oran, Boolean(pm.iade), brutMarjNotta(role, scope, branchRows), dil);
+  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows, dil), para.birim, oran, Boolean(pm.iade), brutMarjNotta(role, scope, branchRows), dil, (await sayfaIsYeri()) === "magaza");
   return (
     <>
       <PageHeader

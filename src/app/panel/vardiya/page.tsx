@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
 import { BranchChooser } from "@/components/panel/branch-chooser";
+import { IsYeriSaglayici } from "@/components/panel/is-yeri";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -15,6 +16,7 @@ import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
 import { istekDili, sayfaBasligi } from "@/server/dil";
+import { sayfaIsYeri } from "@/server/ekran-tipi";
 import { shiftDraftState } from "@/server/vardiya/draft";
 import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftBranches } from "@/server/vardiya/store";
@@ -99,7 +101,7 @@ async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/pane
   if (physical.length > 1 && !physical.some((b) => b.id === scope)) {
     return (
       <>
-        <PageHeader path={VARDIYA_PATH} role={user.role} title={TITLE(soz)[view]} description={DESCRIPTION(soz)[view]} more={canEdit ? soz.gununKutusunaSaatleriYazin : undefined} dil={dil} />
+        <PageHeader path={VARDIYA_PATH} role={user.role} title={TITLE(soz)[view]} description={DESCRIPTION(soz)[view]} more={canEdit ? ((await sayfaIsYeri()) === "kafe" ? soz.gununKutusunaSaatleriYazin : soz.gununKutusunaMagaza) : undefined} dil={dil} />
         <BranchChooser
           title={soz.hangiSubeninVardiyasi}
           description={canEdit ? soz.vardiyaPlaniSubeBasina : soz.vardiyaPlaniSubeBasinaSubeyi}
@@ -111,6 +113,8 @@ async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/pane
     );
   }
   const branch = await currentPhysicalBranch();
+  // Örneklerin sözü planın şubesine göre (docs/DIL.md › Mağazanın sözü)
+  const isYeri = await sayfaIsYeri(branch.id);
   const db = getDb();
   const prevMonday = addDays(monday, -7);
   const [week, previous, draft, presets] = await Promise.all([
@@ -131,7 +135,7 @@ async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/pane
         role={user.role}
         title={TITLE(soz)[view]}
         description={DESCRIPTION(soz)[view]}
-        more={canEdit ? soz.gununKutusunaSaatleriYazin : undefined}
+        more={canEdit ? (isYeri === "kafe" ? soz.gununKutusunaSaatleriYazin : soz.gununKutusunaMagaza) : undefined}
         actions={
           <>
             <ButtonLink href={href(prevMonday)} variant="secondary" size="sm" aria-label={soz.oncekiHafta(weekLabel(prevMonday, dil))}>
@@ -156,23 +160,25 @@ async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/pane
           <SegmentedLinks label={soz.sube} value={branch.id} options={physical.map((b) => ({ value: b.id, label: b.name, href: href(monday, b.id) }))} />
         ) : null}
         {/* Şube değişince ızgara baştan kurulur (doldurma biçimi şubenin hazır vardiyasına göre açılır) */}
-        <ShiftGrid
-          key={week.branch.id}
-          branch={week.branch}
-          presets={presets}
-          monday={monday}
-          today={today}
-          canEdit={canEdit}
-          meRef={userRef(user.id)}
-          rows={toGrid(week.rows, dil)}
-          others={week.others}
-          previous={previous ? toGrid(buildRows(prevMonday, [], previous.entries), dil) : null}
-          stamp={`${week.branch.id}:${monday}:${week.updated?.at ?? "bos"}:${week.rows.length}:${week.rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0)}`}
-          updatedText={updatedLine(week.updated, dil)}
-          draftState={draft}
-          // Şube ayarları ve Ayarlar bağlantıları yalnız açabilen role (müdürde null; src/lib/vardiya.ts › shiftGridLinks)
-          links={shiftGridLinks(user.role, week.branch.id)}
-        />
+        <IsYeriSaglayici deger={isYeri}>
+          <ShiftGrid
+            key={week.branch.id}
+            branch={week.branch}
+            presets={presets}
+            monday={monday}
+            today={today}
+            canEdit={canEdit}
+            meRef={userRef(user.id)}
+            rows={toGrid(week.rows, dil)}
+            others={week.others}
+            previous={previous ? toGrid(buildRows(prevMonday, [], previous.entries), dil) : null}
+            stamp={`${week.branch.id}:${monday}:${week.updated?.at ?? "bos"}:${week.rows.length}:${week.rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0)}`}
+            updatedText={updatedLine(week.updated, dil)}
+            draftState={draft}
+            // Şube ayarları ve Ayarlar bağlantıları yalnız açabilen role (müdürde null; src/lib/vardiya.ts › shiftGridLinks)
+            links={shiftGridLinks(user.role, week.branch.id)}
+          />
+        </IsYeriSaglayici>
       </div>
     </>
   );

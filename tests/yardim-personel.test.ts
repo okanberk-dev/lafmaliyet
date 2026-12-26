@@ -91,7 +91,8 @@ test("kaynak yalıtımı: personelin sayfası yöneticinin Yardım'ını almaz, 
   assert.ok(outer.length > 0);
   for (const name of ["FAQ", "FAQ_GROUPS", "ROUTINE", "FORMULAS", "MENU_LAYOUT"]) assert.doesNotMatch(outer, new RegExp(`\\b${name}\\b`), name);
   assert.match(outer, /<Suspense fallback=\{<PageSkeleton/);
-  assert.match(outer, /href="\/panel\/yardim\/personel"/, "başlıkta Personelin Yardım'ı");
+  assert.match(outer, /<YoneticiYardimBasligi /);
+  assert.match(readFileSync(join(DIR, "baslik.tsx"), "utf8"), /href="\/panel\/yardim\/personel"/, "başlıkta Personelin Yardım'ı");
   for (const name of ["FAQ_GROUPS", "ROUTINE", "FORMULAS", "MENU_LAYOUT", "FAQ"]) assert.doesNotMatch(ADMIN_PAGE, new RegExp(`export const ${name}\\b`), `${name} dışarı açılmaz`);
 });
 

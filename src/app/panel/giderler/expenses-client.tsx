@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { tryAction } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
@@ -1976,6 +1977,8 @@ export function InvestmentDialog({
   const formId = useId();
   const dil = useDil();
   const soz = useMetin(giderMetin);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const { num, tutarOku } = ortakBicim(dil);
   const nameRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
@@ -2055,7 +2058,7 @@ export function InvestmentDialog({
             id={`${formId}-n`}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={soz.orYatirim}
+            placeholder={kafe ? soz.orYatirim : soz.orYatirimMagaza}
             aria-invalid={nameError ? true : undefined}
             maxLength={160}
             data-autofocus={row ? undefined : true}

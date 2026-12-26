@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
+import { useIsYeri } from "@/components/panel/is-yeri";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -42,11 +43,11 @@ const TYPE_ICON: Record<ChecklistItemType, ReactNode> = {
   text: <Type size={16} aria-hidden="true" />,
 };
 
-const PLACEHOLDER = (m: typeof kontrolMetin.tr): Record<ChecklistItemType, string> => ({
+const PLACEHOLDER = (m: typeof kontrolMetin.tr, kafe: boolean): Record<ChecklistItemType, string> => ({
   check: m.orTezgahDezenfekteEdildi,
-  photo: m.orBarTezgahiHazir,
-  number: m.orBarBuzdolabiSicakligi,
-  text: m.orEksikMalzeme,
+  photo: kafe ? m.orBarTezgahiHazir : m.orVitrinHazir,
+  number: kafe ? m.orBarBuzdolabiSicakligi : m.orDepoSicakligi,
+  text: kafe ? m.orEksikMalzeme : m.orEksikUrun,
 });
 
 /** Satırın alt yazısı: "0–4 °C · zorunlu", "fotoğraf · zorunlu", "kısa not · isteğe bağlı" */
@@ -262,6 +263,8 @@ const FIELD_ID: Record<NonNullable<ItemError["field"]>, string> = { label: "madd
 function ItemDialog({ templateId, item, sections, onClose }: { templateId: number; item: ItemDTO | null; sections: string[]; onClose: () => void }) {
   const dil = useDil();
   const m = useMetin(kontrolMetin);
+  // Örnekler mağazada kafeye özgü sözle yazılmaz (docs/DIL.md › Mağazanın sözü)
+  const kafe = useIsYeri() === "kafe";
   const [type, setType] = useState<ChecklistItemType>(item?.type ?? "check");
   const [label, setLabel] = useState(item?.label ?? "");
   const [section, setSection] = useState(item?.section ?? "");
@@ -365,7 +368,7 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
             id="madde-ad"
             value={label}
             maxLength={120}
-            placeholder={PLACEHOLDER(m)[type]}
+            placeholder={PLACEHOLDER(m, kafe)[type]}
             aria-invalid={bad("label")}
             onChange={(e) => {
               setLabel(e.target.value);
@@ -374,7 +377,7 @@ function ItemDialog({ templateId, item, sections, onClose }: { templateId: numbe
           />
         </Field>
         <Field label={m.bolum} htmlFor="madde-bolum">
-          <Input id="madde-bolum" list="madde-bolumler" value={section} maxLength={40} placeholder={m.orBarSalonKaraoke} onChange={(e) => setSection(e.target.value)} />
+          <Input id="madde-bolum" list="madde-bolumler" value={section} maxLength={40} placeholder={kafe ? m.orBarSalonKaraoke : m.orKasaReyonDepo} onChange={(e) => setSection(e.target.value)} />
           <datalist id="madde-bolumler">
             {sections.map((s) => (
               <option key={s} value={s} />

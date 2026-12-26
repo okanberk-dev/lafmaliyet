@@ -417,7 +417,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
     tumu: "All sections",
     eksi: "The sections add up to more than the stockroom: move the product from the right section to No section",
     dagilimYok: "The till hasn't reported stock per stockroom yet",
-    deneme: "Trial stock isn't split into sections",
+    deneme: "Training stock isn't split into sections",
     secici: {
       sec: "Choose a section",
       sonlar: "Last used",

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
-import { tipKapisi } from "@/components/panel/tip-kapisi";
+import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { DilKoku } from "@/components/dil/dil-koku";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
@@ -100,12 +100,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   // yönetici-kapsamı: sube görünüm düzeyi; şube currentPhysicalBranch
   const kapali = await tipKapisi("/panel/sayim", { admin: user.role === "admin" });
   if (kapali) {
-    return (
-      <>
-        <PageHeader dil={dil} path="/panel/sayim" role={user.role} title={soz.sayfa.stokSayimi} />
-        {kapali}
-      </>
-    );
+    return <KapaliEkran path="/panel/sayim" baslik={<PageHeader dil={dil} path="/panel/sayim" role={user.role} title={soz.sayfa.stokSayimi} />} kart={kapali} />;
   }
   const sp = await searchParams;
   // Sayım şube başına (docs/SUBE.md): seçili fiziksel şubenin sayımı gösterilir ve ona yazılır ("Tümü" ya da online

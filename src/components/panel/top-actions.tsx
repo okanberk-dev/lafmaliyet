@@ -8,12 +8,12 @@ import { PanelProfileMenu, type PanelUser } from "./profile-menu";
  * İçeriğin sağ kenarıyla hizalı, sayfayla kayar. Telefonda ve personelde çizilmez: telefonda arama üst çubukta, profil
  * çekmecede; personelin kabuğu aynı kalır (K19).
  */
-export function TopActions({ user }: { user: PanelUser }) {
+export function TopActions({ user, magaza = false }: { user: PanelUser; /** Mağaza seçili: arama yalnız ekranları anar */ magaza?: boolean }) {
   // yönetici-kapsamı: kendi arama ve profil menüsü
   if (user.role !== "admin") return null;
   return (
     <div data-component="top-actions" className="no-print relative z-30 mb-6 hidden items-center justify-end gap-2 lg:flex">
-      <SearchTrigger onClick={openPanelSearch} className="w-80" />
+      <SearchTrigger onClick={openPanelSearch} magaza={magaza} className="w-80" />
       <PanelProfileMenu user={user} placement="bottom" align="end" />
     </div>
   );

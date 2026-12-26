@@ -11,6 +11,7 @@ import type { FixedExpense } from "@/lib/calc/types";
 import { basabasMetin } from "@/lib/basabas-metin";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 
 import { analizMetin } from "./analiz-metin";
 
@@ -114,7 +115,7 @@ export function scenarioBreakEvenItems(model: Model, month: string, dil: Dil = "
     }),
     ...be.expenses.map((x) => ({
       key: `expense:${x.cat.id}`,
-      label: x.cat.name,
+      label: kayitliKategori(x.cat.name, dil),
       sub: soz.aylikHarcamalar2(expensePlanSub(x, dil)),
       amount: x.amount,
       href: `/panel/harcamalar?ay=${x.from}`,

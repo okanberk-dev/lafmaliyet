@@ -90,6 +90,22 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Birleşti (26 Aralık): mağaza ekranlarında ve aylık çalışma kitabında kalan Türkçe sözler (`dil-magaza-kalan`, #636, 0.168.0,
+göç yok).** Yükleme iskeleti, içeriği okunamayan bildirim, açılış düzeltmesi cümlesi, harcamanın kaynak notu, yabancı şubenin dışa aktarım
+dosyası ve dosya uçlarının açıklamaları kişinin dilinde; Türkçe görende her şey aynı ([docs/DIL.md](docs/DIL.md) › İndirilen dosyalar).
+Panelin açtığı harcama kategorileri ve Onaylar'ın son kararları da okuyanın dilinde. Mağaza seçiliyken ekranlarda kafeye özgü söz yok, iki dilde;
+kapalı ekranın başlığı kartıyla aynı (› Mağazanın sözü). Kalanlar:
+
+1. Ayarlar'daki dosya kartlarının kapalı nedeni ve yedek uçlarının iletileri Ayarlar'la birlikte çevrilir.
+2. Fatura kalemleri, tedarikçi fiyatları ve fatura belgesi uçlarının iletileri kendi ekranlarıyla (faturalar, ürünler ve reçete dalgası).
+3. Kasa raporunun İngilizce e-postasında ve WhatsApp metninde kasanın yazdığı açılış düzeltmesi Türkçe kalır (karar ister).
+4. Telefona kurulan uygulamanın kısayol adları Türkçe.
+5. Kullanıcılar ve Şubeler sayfalarının yüklenirken görünen başlığı kendi ekranlarıyla çevrilir (`tests/dil-iskelet.test.ts` › `SONRAKI`).
+   Kullanıcılar'ın rol tablosu bütün şubelerin işini anlatır: kafe sözleri mağaza seçiliyken de durur, ekranla birlikte ele alınır.
+6. Hesabım › Şube görünümü hesabın bütün şubelerini anlatır; mağaza seçiliyken de kafenin ekranlarını anar.
+7. Mağazada kapalı ekranın tarayıcı sekmesindeki adı, çevrilmemiş sayfalarda Türkçe kalır; sayfasıyla çevrilir.
+8. Mağazanın Türkçe çalışma kitabı eski metniyle kalır (dosyanın baytları değişmesin diye); mağazanın sözüne geçmesi karar ister.
+
 **Birleşti (26 Aralık): Ürün bul ürünün son bilinen yerini de gösterir (`raf-yeri`, #639, 0.167.0, göç yok).** Kaynağı kasada uygulanmış sayımın
 raf notu ya da bölümü; miktar yok, ek yazım yok ([docs/PERAKENDE-KATALOG.md](docs/PERAKENDE-KATALOG.md) §9.4 › Son bilinen yer). Mağaza denemedeyken
 stok "Deneme stoğu" yazısıyla, iç depolar açıksa yerlere dağılımıyla. Kalanlar:
@@ -152,7 +168,7 @@ Türkçede de kırılır. Kalanlar:
 2. **W15:** indirilen dosyalar (Excel, CSV, PDF) Türkçe; Tutarlılık'ın Excel'deki şube notu da.
 3. Öteki dalgalar: ürünler ve reçete, satışlar, faturalar, ayarlar, konsol, W13b, yöneticinin Yardım'ı.
 
-**Birleştirilmeyi bekliyor (25 Aralık): sabit giderler ve yatırımlar iki dilde (W8 satırı bitti; `dil-sabit-gider`, #633, 0.162.0, göç
+**Birleşti (25 Aralık): sabit giderler ve yatırımlar iki dilde (W8 satırı bitti; `dil-sabit-gider`, #633, 0.162.0, göç
 yok).** Özet, liste, geçmiş, gider ve yatırım pencereleri, onaylar ve bildirimler kişinin dilinde; tutar ve resmi kira kişinin yazımıyla
 okunur. Hesap, sıra, süzgeç ve kayda yazılan dile bakmaz; Türkçe görende sayfa, Excel, asistanın ve Claude bağlantısının yanıtları
 aynı ([docs/DIL.md](docs/DIL.md) › Sabit giderler ve yatırımlar). Kalanlar, sırasıyla:
@@ -289,7 +305,7 @@ dosyalar, zil satırları. Saklanan sistem notları ekranda okuyanın dilinde (d
 **Birleşti (23 Aralık): `dil-bugun` (#612, 0.142.0, göç yok).** Bugün, Genel bakış, Onaylar, Zayi & ikram ve Siparişler
 kişinin dilinde (metin, hata iletisi, sayı ve sayı kutusu). Dil seçmeyende değişiklik yok. Ayrı işleme: bekleyen kasa isteğinin
 zil satırı şubenin müdüründe de görünür (`docs/BILDIRIMLER.md`). Bilerek Türkçe kalan: ay sonu tahmini ve İçgörüler kartı,
-isteğin kayıttaki başlığı (Onaylar › son kararlar), zil satırları. Kalan: sayısı 1 olan İngilizce metnin tekil denetimi
+zil satırları. Son kararların başlığı da Türkçe bırakılmıştı; sahibin 25 Aralık isteğiyle (İngilizce seçilince eksiksiz) #636'da çevrildi. Kalan: sayısı 1 olan İngilizce metnin tekil denetimi
 (`tests/dil-katalog.test.ts`) mağazanın eski kataloglarına (`src/lib/perakende`) henüz bakmıyor.
 
 Uyarlanan testler: ekran sözünü kaynakta arayan testler çevrilmiş dosyayı `turkceKaynak` ile okuyor (savları aynı); bağlantı

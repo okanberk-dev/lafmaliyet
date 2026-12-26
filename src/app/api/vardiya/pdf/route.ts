@@ -39,14 +39,15 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const branch = shiftBranches(subeler).find((b) => b.id === id);
   if (!branch) return Response.json({ error: soz.subeBulunamadi }, { status: 404 });
   const monday = weekParam(params.get("hafta"), todayTR());
+  const dil = subeDili(branch.locale);
   try {
     const db = getDb();
     const [week, presets] = await Promise.all([loadShiftWeek(db, branch, monday, { roster: false }), loadShiftPresets(branch.id, db)]);
-    const bytes = await renderShiftPdf({ presets, branchName: branch.name, monday, rows: week.rows, updated: week.updated, generatedAt: new Date(), marka: hesapMarkasiOf(subeler, user), dil: subeDili(branch.locale) });
+    const bytes = await renderShiftPdf({ presets, branchName: branch.name, monday, rows: week.rows, updated: week.updated, generatedAt: new Date(), marka: hesapMarkasiOf(subeler, user), dil });
     return new Response(bytes as Uint8Array<ArrayBuffer>, {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${pdfFileName(branch.id, monday)}"`,
+        "Content-Disposition": `inline; filename="${pdfFileName(branch.id, monday, dil)}"`,
         // Kişiye özel ve her istekte güncel: ara bellek tutmaz
         "Cache-Control": "private, no-store",
       },

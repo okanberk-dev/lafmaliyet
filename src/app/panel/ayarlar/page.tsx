@@ -7,7 +7,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { KapaliDosya } from "@/components/panel/kapali-dosya";
 import { PageHeader } from "@/components/panel/page-header";
-import { EkranKapisi } from "@/components/panel/tip-kapisi";
+import { EkranBasligi, EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -81,16 +81,21 @@ export const metadata: Metadata = { title: "Ayarlar" };
 export const maxDuration = 60;
 
 export default function SettingsPage() {
+  const baslik = (
+    <PageHeader
+      title="Ayarlar"
+      path="/panel/ayarlar"
+      description="Oranlar, ölçüler ve bağlantılar; değiştirince etkisi hemen altta görünür."
+      more="Kaydet'e basınca bütün hesaplar güncellenir."
+    />
+  );
   return (
     <>
-      <PageHeader
-        title="Ayarlar"
-        path="/panel/ayarlar"
-        description="Oranlar, ölçüler ve bağlantılar; değiştirince etkisi hemen altta görünür."
-        more="Kaydet'e basınca bütün hesaplar güncellenir."
-      />
+      <Suspense fallback={baslik}>
+        <EkranBasligi path="/panel/ayarlar">{baslik}</EkranBasligi>
+      </Suspense>
       <Suspense fallback={<SettingsSkeleton />}>
-        <EkranKapisi path="/panel/ayarlar" baslik={<GecisGunuYolu />}>
+        <EkranKapisi path="/panel/ayarlar" ek={<GecisGunuYolu />}>
           <SettingsContent />
         </EkranKapisi>
       </Suspense>

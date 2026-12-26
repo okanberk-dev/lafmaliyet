@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { girisMetin } from "@/app/giris/giris-metin";
 import { DilKoku } from "@/components/dil/dil-koku";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { setupContinueHref } from "@/lib/admin-security";
 import { homeFor } from "@/lib/roles";
 import { requireSignedIn } from "@/server/auth/dal";
@@ -28,8 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function TwoFactorSetupPage({ searchParams }: PageProps<"/giris/iki-adim">) {
   return (
     <AuthShell>
-      {/* dil-sabit: iskelet önceden çizilir, kişiyi bilmez */}
-      <Suspense fallback={<div aria-busy="true" aria-label="Yükleniyor" className="h-[420px] w-full animate-pulse rounded-3xl bg-white/15" />}>
+      <Suspense fallback={<Yukleniyor className="h-[420px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         <SetupContent searchParams={searchParams} />
       </Suspense>
     </AuthShell>

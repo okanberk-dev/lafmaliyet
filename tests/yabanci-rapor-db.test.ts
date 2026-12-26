@@ -23,7 +23,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
 import { and, eq } from "drizzle-orm";
-import type { ReactElement, ReactNode } from "react";
+import { isValidElement, Suspense, type ReactElement, type ReactNode } from "react";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
@@ -31,7 +31,7 @@ import { YABANCI_KAR_HEDEFI, YABANCI_PNL_HUCRESI } from "../src/lib/yabanci-rapo
 import * as s from "../src/server/db/schema";
 
 import { girisYap, KENYA, KENYA_TUTAR, kur, type Ortam } from "./helpers/para-altin-db";
-import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
+import { ciz, coz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
 const SERVER_URL = process.env.YABANCI_RAPOR_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_yabanci_rapor_${process.pid}`;
@@ -102,6 +102,47 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     // Ödemeler, Vergi, Nakit planı ve "para" sınıfındaki ekranlara bağlantı yok (Kasa ve Satışlar hazır)
     for (const href of ["/panel/hatirlaticilar", "/panel/vergi", "/panel/faturalar", "/panel/zayi", "/panel/giderler", "/panel/personel", "/panel/urunler"]) {
       assert.ok(!html.includes(`href="${href}`), `${href} bağlantısı yok`);
+    }
+  });
+
+  test("yüklenirken: Satışlar'ın ve Yardım'ın başlığı seçili şubenin ve okuyanın dilinde; kafede bugünkü başlık", async () => {
+    const yardim = (await import("../src/app/panel/yardim/page")).default as unknown as Sayfa;
+    /** Dış iskelet, başlık okununca görünen yazı (içteki Suspense'in yerine `fallback`'i) ve yazının dili */
+    const yuklenirken = async (s: Sayfa) => {
+      const dis = s({ searchParams: Promise.resolve({ ay: o.ay }) }) as ReactElement<{ fallback: ReactNode; children: ReactNode }>;
+      const iskelet = (n: unknown): unknown => {
+        if (Array.isArray(n)) return n.map(iskelet);
+        if (!isValidElement<Record<string, unknown>>(n)) return n;
+        if (n.type === Suspense) return iskelet(n.props.fallback);
+        return { ...n, props: Object.fromEntries(Object.entries(n.props).map(([k, v]) => [k, iskelet(v)])) };
+      };
+      const ic = await ciz(iskelet(await coz(dis.props.children)));
+      return { dis: metin(await ciz(dis.props.fallback)).trim(), ic: metin(ic).replace(/\s+/g, " ").trim(), lang: /<div lang="(\w+)"/.exec(ic)?.[1] ?? null };
+    };
+    const dilSec = (locale: "tr" | "en" | null) => o.db.update(s.users).set({ locale }).where(eq(s.users.id, o.users.admin));
+    try {
+      for (const [dil, sube, satis, yardimi] of [
+        ["en", KENYA.id, /Sales list Lines come from AsilPOS/, /^Help What to do when, common questions and the screens in the menu\. Staff help$/],
+        [null, KENYA.id, /Sales list Lines come from AsilPOS/, /^Help What to do when/],
+        ["tr", KENYA.id, /Satışlar Satırlar AsilPOS'tan gelir/, /^Yardım Ne zaman ne yapılır.* Personelin Yardım'ı$/],
+        ["en", "tuzla", /Satışlar Eski kasa dönemi: ürün listesi salt okunur/, /^Yardım Ne zaman ne yapılır.* Personelin Yardım'ı$/],
+        [null, "tuzla", /Satışlar Eski kasa dönemi: ürün listesi salt okunur/, /^Yardım Ne zaman ne yapılır/],
+      ] as const) {
+        await dilSec(dil);
+        await girisYap(o, o.users.admin, sube);
+        const [s1, y1] = [await yuklenirken(sayfalar.satislar), await yuklenirken(yardim)];
+        const ad = `${dil} ${sube}`;
+        assert.deepEqual([s1.dis, y1.dis], ["", ""], `${ad}: dış iskelet yazısız`);
+        assert.match(s1.ic, satis, ad);
+        assert.match(y1.ic, yardimi, ad);
+        const ingilizce = sube === KENYA.id && dil !== "tr";
+        const ekranin = sube === KENYA.id && dil !== "tr" ? "en" : "tr";
+        // Yardım'ın dil kökü `lang`'ı yalnız sayfanınkinden (<html lang>) farklıysa yazar
+        assert.deepEqual([s1.lang, y1.lang], [sube === KENYA.id ? ekranin : null, ekranin === (dil ?? "tr") ? null : ekranin], ad);
+        if (ingilizce) assert.doesNotMatch(`${s1.ic} ${y1.ic}`, /[çğıöşüÇĞİÖŞÜ]/, ad);
+      }
+    } finally {
+      await dilSec(null);
     }
   });
 

@@ -31,6 +31,7 @@ import { bicim } from "./dil/bicim";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { tarihEN } from "./dil/tarih";
 import { numPossessive } from "./format";
+import { kayitliKategori } from "./harcama-kayit-metin";
 import { isGoodsCategory, type InvoiceCategories } from "./invoice-categories";
 import {
   addDays,
@@ -1154,7 +1155,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       if (!spreadableExpense(x.id) || !(left > 0.005) || days <= 0) continue;
       const v = left / days;
       expenseOut[i] += v;
-      const part = expenseParts.get(x.id) ?? { name: x.name, perDay: dates.map(() => 0) };
+      const part = expenseParts.get(x.id) ?? { name: kayitliKategori(x.name, dil), perDay: dates.map(() => 0) };
       part.perDay[i] += v;
       expenseParts.set(x.id, part);
     }
@@ -1416,7 +1417,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     const st3: EstimateRow["status"] = coveredExpense.has(x.id) ? "covered" : off(key) ? "off" : "on";
     estimatesRows.push({
       key,
-      title: x.name,
+      title: kayitliKategori(x.name, dil),
       monthly: x.amount,
       status: st3,
       note:

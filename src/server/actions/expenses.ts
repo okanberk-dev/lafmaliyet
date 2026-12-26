@@ -13,7 +13,7 @@ import { dilli, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format"; // dil-sabit: işlem geçmişi Türkçe
 import { giderHata } from "@/lib/giderler-hata-metin";
-import { harcamaKayitMetin } from "@/lib/harcama-kayit-metin";
+import { harcamaKayitMetin, kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { KESIRSIZ_TUTAR, kesirAsar, kutukParasi } from "@/lib/para";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentExpenseBranch, formBranch } from "@/server/branch-scope";
@@ -85,7 +85,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
     const [cat] = await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.id, data.categoryId)).limit(1);
     if (!cat) throw new UserError(dilli(giderHata, (m) => m.kategoriBulunamadiSayfayiYenileyin));
     // Pasif kategoriye yeni harcama yazılmaz (açılır liste yalnız etkinleri gösterir; eski açık form gönderebilir)
-    if (!id && !cat.active) throw new UserError(dilli(giderHata, (m) => m.pasifYeniHarcamaYazilmaz(cat.name)));
+    if (!id && !cat.active) throw new UserError(ikiDilde((dil) => giderHata(dil).pasifYeniHarcamaYazilmaz(kayitliKategori(cat.name, dil))));
     const values = { ...data, description: data.description || null, note: data.note || null };
     // Aylık harcamalar P10b'den beri yabancı para birimli şubede de açık ("hazir"; P3'ün para kapısı reddetmez): kaydın
     // şubesi (düzeltmede bugünkü ve yeni şubesi, yeni kayıtta formun şubesi) seçimin para biriminde olmalı (ayniParaKaydi:
@@ -361,6 +361,10 @@ const fold = (t: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+/** Aynı adlı kategori: önce kayıttaki adı, sonra panelin açtığı kategorinin İngilizcede okunan adı (docs/DIL.md › Saklanan metin) */
+const kayittakiAdla = (ad: string) => (c: { name: string }) => fold(c.name) === fold(ad);
+const okunanAdla = (ad: string) => (c: { name: string }) => fold(kayitliKategori(c.name, "en")) === fold(ad);
+
 export async function saveExpenseCategory(input: z.input<typeof categorySchema>) {
   return attempt(async () => {
     const me = await requireAdmin("genel");
@@ -375,10 +379,13 @@ export async function saveExpenseCategory(input: z.input<typeof categorySchema>)
         throw new UserError(dilli(giderHata, (m) => m.faturalariZatenGelirGidere(categoryName(cats, data.invoiceCategory ?? ""))));
       }
       const all = await tx.select().from(s.expenseCategories);
-      const dup = all.find((c) => c.id !== id && fold(c.name) === fold(data.name));
-      if (dup) throw new UserError(dilli(giderHata, (m) => m.adindaBirKategoriZaten(dup.name)));
+      const oburleri = all.filter((c) => c.id !== id);
+      // Okunan ada yalnız yeni verilen adda bakılır: önceden açılmış aynı adlı kategori yine düzenlenir ve pasif yapılır
+      const adiAyni = all.some((c) => c.id === id && c.name === data.name);
+      const dup = oburleri.find(kayittakiAdla(data.name)) ?? (adiAyni ? undefined : oburleri.find(okunanAdla(data.name)));
+      if (dup) throw new UserError(ikiDilde((dil) => giderHata(dil).adindaBirKategoriZaten(kayitliKategori(dup.name, dil))));
       const taken = data.invoiceCategory ? all.find((c) => c.id !== id && c.invoiceCategory === data.invoiceCategory) : null;
-      if (taken) throw new UserError(dilli(giderHata, (m) => m.faturalariZatenKategorisindeSayiliyor(categoryName(cats, data.invoiceCategory!), taken.name)));
+      if (taken) throw new UserError(ikiDilde((dil) => giderHata(dil).faturalariZatenKategorisindeSayiliyor(categoryName(cats, data.invoiceCategory!), kayitliKategori(taken.name, dil))));
       if (id) {
         const [row] = await tx.update(s.expenseCategories).set(data).where(eq(s.expenseCategories.id, id)).returning({ id: s.expenseCategories.id });
         if (!row) throw new UserError(dilli(giderHata, (m) => m.kategoriBulunamadi));
@@ -441,7 +448,7 @@ export async function convertFixedToMonthly(fixedId: number, fromMonth: string) 
     const key = `fixed:${fe.id}`;
     const result = await db.transaction(async (tx) => {
       const cats = await tx.select().from(s.expenseCategories);
-      let cat = cats.find((c) => fold(c.name) === fold(fe.name));
+      let cat = cats.find(kayittakiAdla(fe.name)) ?? cats.find(okunanAdla(fe.name));
       // Kategori açmak ya da ayarını değiştirmek bütün şubelere (her kasaya) uygulanır: şubelerle sınırlı yönetici yalnız hazır kategoriye çevirir
       if (!cat || !cat.monthly || !cat.active) genelYazimKapisi(me);
       if (!cat) {

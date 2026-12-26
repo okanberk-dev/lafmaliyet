@@ -273,9 +273,9 @@ export function groupDocDigestBox(perBranch: readonly (readonly DocAlert[])[], t
   return docDigestBox([...byKey.values()].sort(byDocAlert), today, dil);
 }
 
-/** İndirilen dosyanın adı: "Ayse-Yilmaz_Saglik-raporu_2027-03-12.pdf" (kişi, belge, bitiş) */
-export function staffDocFileName(d: { staffName: string; kind: string; label?: string | null; validUntil?: string | null }, mime: DocumentMime): string {
-  const parts = [fileSlug(d.staffName) || "personel", fileSlug(docTitle(d)) || "belge", d.validUntil ?? ""].filter(Boolean);
+/** İndirilen dosyanın adı, isteyenin dilinde: "Ayse-Yilmaz_Saglik-raporu_2027-03-12.pdf" (kişi, belge, bitiş) */
+export function staffDocFileName(d: { staffName: string; kind: string; label?: string | null; validUntil?: string | null }, mime: DocumentMime, dil: Dil = "tr"): string {
+  const parts = [fileSlug(d.staffName) || (dil === "en" ? "staff" : "personel"), fileSlug(docTitle(d, dil)) || (dil === "en" ? "document" : "belge"), d.validUntil ?? ""].filter(Boolean);
   return `${parts.join("_")}.${extensionFor(mime)}`;
 }
 

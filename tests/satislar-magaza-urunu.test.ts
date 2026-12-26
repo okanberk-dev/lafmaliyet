@@ -187,7 +187,7 @@ test("geçiş günü girilmemiş yurt dışı mağazası: gün konsolda girilir;
   assert.equal(GECIS_GUNU_METNI("tr").istenir, "Geçiş günü henüz girilmedi: gelen günler deneme sayılır. Asıl yöneticiden isteyin.");
   assert.equal(GECIS_GUNU_METNI("en").istenir, "The switch-over day has not been entered: days that arrive count as training. Ask the primary admin.");
   const ayarlar = readFileSync(join(__dirname, "../src/app/panel/ayarlar/page.tsx"), "utf8");
-  assert.match(ayarlar, /<EkranKapisi path="\/panel\/ayarlar" baslik=\{<GecisGunuYolu \/>\}>/);
+  assert.match(ayarlar, /<EkranKapisi path="\/panel\/ayarlar" ek=\{<GecisGunuYolu \/>\}>/);
   const yol = readFileSync(join(__dirname, "../src/app/panel/ayarlar/gecis-gunu-yolu.tsx"), "utf8");
   assert.match(yol, /isAnaAdmin\(me\) \? \(\s*<ButtonLink href=\{panelden\(konsolSubeYolu\(sube\.id\)\)\}/);
 });

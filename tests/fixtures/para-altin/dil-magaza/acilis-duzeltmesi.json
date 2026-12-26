@@ -1,0 +1,270 @@
+{
+ "TRY tr whatsapp": "*L'Affogato · Gün sonu kasa raporu KR-20261127*\n27 Kasım Cuma · Ali\nZ no: 42 · 57 fiş\n\n*Eski kasa Z raporu*\nToplam satış: 9.870 ₺\n• Nakit: 6.010 ₺\n• Kredi / banka kartı: 3.860 ₺\n\n*Kasa (nakit)*\nAçılış (devir): 1.234 ₺\n+ Nakit satış: 6.010 ₺\n+ Gün içinde giren: 55 ₺\n= Olması gereken: 7.299 ₺\nSayılan: 5.678 ₺\n🔴 *1.621 ₺ EKSİK*\nTeslim edilen: 4.321 ₺ · Kime: Ali · Ertesi güne devir: 1.357 ₺\n\nNot: AsilPOS gün sonundan otomatik yazıldı. Açılış AsilPOS'ta beklenenden 35 ₺ fazla (beklenen 1.199 ₺); neden: loose change. Düzeltme (AsilPOS): Açılış ₺1.500,00 yazılmıştı, ₺150,50 olarak düzeltildi. Kapanış notu (AsilPOS): sakin geçti.",
+ "TRY tr kör whatsapp": "*L'Affogato · Gün sonu kasa raporu KR-20261127*\n27 Kasım Cuma · Ali\nZ no: 42 · 57 fiş\n\n*Eski kasa Z raporu*\nToplam satış: 9.870 ₺\n• Nakit: 6.010 ₺\n• Kredi / banka kartı: 3.860 ₺\n\n*Kasa (nakit)*\nNakit satış: 6.010 ₺\n+ Gün içinde giren: 55 ₺\nKör sayım: açılış, sayılan nakit ve kasa farkı yalnız yöneticide.\n\nNot: AsilPOS gün sonundan otomatik yazıldı. Kapanış notu (AsilPOS): sakin geçti.",
+ "TRY tr e-posta": [
+  {
+   "key": "head",
+   "lines": [
+    "*L'Affogato · Gün sonu kasa raporu KR-20261127*",
+    "27 Kasım Cuma · Ali",
+    "Z no: 42 · 57 fiş"
+   ]
+  },
+  {
+   "key": "z",
+   "lines": [
+    "*Eski kasa Z raporu*",
+    "Toplam satış: 9.870 ₺",
+    "• Nakit: 6.010 ₺",
+    "• Kredi / banka kartı: 3.860 ₺"
+   ]
+  },
+  {
+   "key": "kasa",
+   "lines": [
+    "*Kasa (nakit)*",
+    "Açılış (devir): 1.234 ₺",
+    "+ Nakit satış: 6.010 ₺",
+    "+ Gün içinde giren: 55 ₺",
+    "= Olması gereken: 7.299 ₺",
+    "Sayılan: 5.678 ₺",
+    "🔴 *1.621 ₺ EKSİK*",
+    "Teslim edilen: 4.321 ₺ · Kime: Ali · Ertesi güne devir: 1.357 ₺"
+   ]
+  },
+  {
+   "key": "note",
+   "lines": [
+    "Not: AsilPOS gün sonundan otomatik yazıldı. Açılış AsilPOS'ta beklenenden 35 ₺ fazla (beklenen 1.199 ₺); neden: loose change. Düzeltme (AsilPOS): Açılış ₺1.500,00 yazılmıştı, ₺150,50 olarak düzeltildi. Kapanış notu (AsilPOS): sakin geçti."
+   ]
+  }
+ ],
+ "TRY tr gün ayrıntısı": {
+  "sections": [
+   {
+    "title": "Kasa açılışı (AsilPOS)",
+    "rows": [
+     [
+      "Beklenen açılış",
+      "1.199 ₺"
+     ],
+     [
+      "Açılış farkı",
+      "+35 ₺"
+     ],
+     [
+      "Farkın nedeni",
+      "loose change"
+     ],
+     [
+      "Açılış düzeltmesi",
+      "Açılış ₺1.500,00 yazılmıştı, ₺150,50 olarak düzeltildi"
+     ]
+    ]
+   }
+  ],
+  "refunds": [],
+  "correction": null
+ },
+ "TRY en whatsapp": "*L'Affogato · End-of-day cash report KR-20261127*\nFriday 27 November · Ali\nZ no.: 42 · 57 receipts\n\n*Old till Z report*\nTotal sales: 9,870 ₺\n• Cash: 6,010 ₺\n• Credit / debit card: 3,860 ₺\n\n*Till (cash)*\nOpening (carry-over): 1,234 ₺\n+ Cash sales: 6,010 ₺\n+ Cash in during the day: 55 ₺\n= Expected: 7,299 ₺\nCounted: 5,678 ₺\n🔴 *1,621 ₺ SHORT*\nHanded over: 4,321 ₺ · To: Ali · Carried over to the next day: 1,357 ₺\n\nNote: Written automatically from the AsilPOS end of day. The opening cash is 35 ₺ more than AsilPOS expected (expected 1,199 ₺); reason: loose change. Correction (AsilPOS): Açılış ₺1.500,00 yazılmıştı, ₺150,50 olarak düzeltildi. Closing note (AsilPOS): sakin geçti.",
+ "TRY en kör whatsapp": "*L'Affogato · End-of-day cash report KR-20261127*\nFriday 27 November · Ali\nZ no.: 42 · 57 receipts\n\n*Old till Z report*\nTotal sales: 9,870 ₺\n• Cash: 6,010 ₺\n• Credit / debit card: 3,860 ₺\n\n*Till (cash)*\nCash sales: 6,010 ₺\n+ Cash in during the day: 55 ₺\nBlind count: only an admin sees the opening, the counted cash and the cash difference.\n\nNote: Written automatically from the AsilPOS end of day. Closing note (AsilPOS): sakin geçti.",
+ "TRY en e-posta": [
+  {
+   "key": "head",
+   "lines": [
+    "*L'Affogato · End-of-day cash report KR-20261127*",
+    "Friday 27 November · Ali",
+    "Z no.: 42 · 57 receipts"
+   ]
+  },
+  {
+   "key": "z",
+   "lines": [
+    "*Old till Z report*",
+    "Total sales: 9,870 ₺",
+    "• Cash: 6,010 ₺",
+    "• Credit / debit card: 3,860 ₺"
+   ]
+  },
+  {
+   "key": "kasa",
+   "lines": [
+    "*Till (cash)*",
+    "Opening (carry-over): 1,234 ₺",
+    "+ Cash sales: 6,010 ₺",
+    "+ Cash in during the day: 55 ₺",
+    "= Expected: 7,299 ₺",
+    "Counted: 5,678 ₺",
+    "🔴 *1,621 ₺ SHORT*",
+    "Handed over: 4,321 ₺ · To: Ali · Carried over to the next day: 1,357 ₺"
+   ]
+  },
+  {
+   "key": "note",
+   "lines": [
+    "Note: Written automatically from the AsilPOS end of day. The opening cash is 35 ₺ more than AsilPOS expected (expected 1,199 ₺); reason: loose change. Correction (AsilPOS): Açılış ₺1.500,00 yazılmıştı, ₺150,50 olarak düzeltildi. Closing note (AsilPOS): sakin geçti."
+   ]
+  }
+ ],
+ "TRY en gün ayrıntısı": {
+  "sections": [
+   {
+    "title": "Till opening (AsilPOS)",
+    "rows": [
+     [
+      "Expected opening",
+      "1,199 ₺"
+     ],
+     [
+      "Opening difference",
+      "+35 ₺"
+     ],
+     [
+      "Reason for the difference",
+      "loose change"
+     ],
+     [
+      "Opening correction",
+      "Açılış ₺1.500,00 yazılmıştı, ₺150,50 olarak düzeltildi"
+     ]
+    ]
+   }
+  ],
+  "refunds": [],
+  "correction": null
+ },
+ "KES tr whatsapp": "*L'Affogato · Gün sonu kasa raporu KR-20261127*\n27 Kasım Cuma · Ali\nZ no: 42 · 57 fiş\n\n*Eski kasa Z raporu*\nToplam satış: 9.870 KES\n• Nakit: 6.010 KES\n• Kredi / banka kartı: 3.860 KES\n\n*Kasa (nakit)*\nAçılış (devir): 1.234 KES\n+ Nakit satış: 6.010 KES\n+ Gün içinde giren: 55 KES\n= Olması gereken: 7.299 KES\nSayılan: 5.678 KES\n🔴 *1.621 KES EKSİK*\nTeslim edilen: 4.321 KES · Kime: Ali · Ertesi güne devir: 1.357 KES\n\nNot: AsilPOS gün sonundan otomatik yazıldı. Açılış AsilPOS'ta beklenenden 35 KES fazla (beklenen 1.199 KES); neden: loose change. Düzeltme (AsilPOS): Açılış KES 1,500 yazılmıştı, KES 150 olarak düzeltildi. Kapanış notu (AsilPOS): sakin geçti.",
+ "KES tr kör whatsapp": "*L'Affogato · Gün sonu kasa raporu KR-20261127*\n27 Kasım Cuma · Ali\nZ no: 42 · 57 fiş\n\n*Eski kasa Z raporu*\nToplam satış: 9.870 KES\n• Nakit: 6.010 KES\n• Kredi / banka kartı: 3.860 KES\n\n*Kasa (nakit)*\nNakit satış: 6.010 KES\n+ Gün içinde giren: 55 KES\nKör sayım: açılış, sayılan nakit ve kasa farkı yalnız yöneticide.\n\nNot: AsilPOS gün sonundan otomatik yazıldı. Kapanış notu (AsilPOS): sakin geçti.",
+ "KES tr e-posta": [
+  {
+   "key": "head",
+   "lines": [
+    "*L'Affogato · Gün sonu kasa raporu KR-20261127*",
+    "27 Kasım Cuma · Ali",
+    "Z no: 42 · 57 fiş"
+   ]
+  },
+  {
+   "key": "z",
+   "lines": [
+    "*Eski kasa Z raporu*",
+    "Toplam satış: 9.870 KES",
+    "• Nakit: 6.010 KES",
+    "• Kredi / banka kartı: 3.860 KES"
+   ]
+  },
+  {
+   "key": "kasa",
+   "lines": [
+    "*Kasa (nakit)*",
+    "Açılış (devir): 1.234 KES",
+    "+ Nakit satış: 6.010 KES",
+    "+ Gün içinde giren: 55 KES",
+    "= Olması gereken: 7.299 KES",
+    "Sayılan: 5.678 KES",
+    "🔴 *1.621 KES EKSİK*",
+    "Teslim edilen: 4.321 KES · Kime: Ali · Ertesi güne devir: 1.357 KES"
+   ]
+  },
+  {
+   "key": "note",
+   "lines": [
+    "Not: AsilPOS gün sonundan otomatik yazıldı. Açılış AsilPOS'ta beklenenden 35 KES fazla (beklenen 1.199 KES); neden: loose change. Düzeltme (AsilPOS): Açılış KES 1,500 yazılmıştı, KES 150 olarak düzeltildi. Kapanış notu (AsilPOS): sakin geçti."
+   ]
+  }
+ ],
+ "KES tr gün ayrıntısı": {
+  "sections": [
+   {
+    "title": "Kasa açılışı (AsilPOS)",
+    "rows": [
+     [
+      "Beklenen açılış",
+      "1.199 KES"
+     ],
+     [
+      "Açılış farkı",
+      "+35 KES"
+     ],
+     [
+      "Farkın nedeni",
+      "loose change"
+     ],
+     [
+      "Açılış düzeltmesi",
+      "Açılış KES 1,500 yazılmıştı, KES 150 olarak düzeltildi"
+     ]
+    ]
+   }
+  ],
+  "refunds": [],
+  "correction": null
+ },
+ "KES en whatsapp": "*L'Affogato · End-of-day cash report KR-20261127*\nFriday 27 November · Ali\nZ no.: 42 · 57 receipts\n\n*Old till Z report*\nTotal sales: 9,870 KES\n• Cash: 6,010 KES\n• Credit / debit card: 3,860 KES\n\n*Till (cash)*\nOpening (carry-over): 1,234 KES\n+ Cash sales: 6,010 KES\n+ Cash in during the day: 55 KES\n= Expected: 7,299 KES\nCounted: 5,678 KES\n🔴 *1,621 KES SHORT*\nHanded over: 4,321 KES · To: Ali · Carried over to the next day: 1,357 KES\n\nNote: Written automatically from the AsilPOS end of day. The opening cash is 35 KES more than AsilPOS expected (expected 1,199 KES); reason: loose change. Correction (AsilPOS): Açılış KES 1,500 yazılmıştı, KES 150 olarak düzeltildi. Closing note (AsilPOS): sakin geçti.",
+ "KES en kör whatsapp": "*L'Affogato · End-of-day cash report KR-20261127*\nFriday 27 November · Ali\nZ no.: 42 · 57 receipts\n\n*Old till Z report*\nTotal sales: 9,870 KES\n• Cash: 6,010 KES\n• Credit / debit card: 3,860 KES\n\n*Till (cash)*\nCash sales: 6,010 KES\n+ Cash in during the day: 55 KES\nBlind count: only an admin sees the opening, the counted cash and the cash difference.\n\nNote: Written automatically from the AsilPOS end of day. Closing note (AsilPOS): sakin geçti.",
+ "KES en e-posta": [
+  {
+   "key": "head",
+   "lines": [
+    "*L'Affogato · End-of-day cash report KR-20261127*",
+    "Friday 27 November · Ali",
+    "Z no.: 42 · 57 receipts"
+   ]
+  },
+  {
+   "key": "z",
+   "lines": [
+    "*Old till Z report*",
+    "Total sales: 9,870 KES",
+    "• Cash: 6,010 KES",
+    "• Credit / debit card: 3,860 KES"
+   ]
+  },
+  {
+   "key": "kasa",
+   "lines": [
+    "*Till (cash)*",
+    "Opening (carry-over): 1,234 KES",
+    "+ Cash sales: 6,010 KES",
+    "+ Cash in during the day: 55 KES",
+    "= Expected: 7,299 KES",
+    "Counted: 5,678 KES",
+    "🔴 *1,621 KES SHORT*",
+    "Handed over: 4,321 KES · To: Ali · Carried over to the next day: 1,357 KES"
+   ]
+  },
+  {
+   "key": "note",
+   "lines": [
+    "Note: Written automatically from the AsilPOS end of day. The opening cash is 35 KES more than AsilPOS expected (expected 1,199 KES); reason: loose change. Correction (AsilPOS): Açılış KES 1,500 yazılmıştı, KES 150 olarak düzeltildi. Closing note (AsilPOS): sakin geçti."
+   ]
+  }
+ ],
+ "KES en gün ayrıntısı": {
+  "sections": [
+   {
+    "title": "Till opening (AsilPOS)",
+    "rows": [
+     [
+      "Expected opening",
+      "1,199 KES"
+     ],
+     [
+      "Opening difference",
+      "+35 KES"
+     ],
+     [
+      "Reason for the difference",
+      "loose change"
+     ],
+     [
+      "Opening correction",
+      "Açılış KES 1,500 yazılmıştı, KES 150 olarak düzeltildi"
+     ]
+    ]
+   }
+  ],
+  "refunds": [],
+  "correction": null
+ }
+}

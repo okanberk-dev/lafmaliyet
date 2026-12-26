@@ -31,6 +31,7 @@ import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 import { kayitParasi } from "@/server/para";
 import { kurus } from "@/lib/money";
 import { onayKasaEkMetin } from "@/lib/onaylar-kasa-ek-metin";
@@ -320,11 +321,17 @@ function monthLineOf(
 export async function lateCards(now = new Date(), dil: Dil = "tr"): Promise<(LateCard & { branchId: string })[]> {
   const db = getDb();
   const m = onayKasaEkMetin(dil);
-  const rows = await db
+  const bekleyen = await db
     .select({ id: r.id, version: r.version, day: r.day, subject: r.subject, payload: r.payload, message: r.message, requestedByName: r.requestedByName, createdAt: r.createdAt })
     .from(r)
     .where(pendingLate)
     .orderBy(asc(r.day), asc(r.createdAt));
+  // Şubelerle sınırlı yöneticide öbür şubenin isteği burada düşer (docs/ROLLER.md): kartı kurulmaz, kütüğünde olmayan şubenin
+  // para birimi sorulmaz. Öbür hesaplarda hepsi
+  const rows = bekleyen.filter((x) => {
+    const p = LatePayload.safeParse(x.payload);
+    return satirGorunur(p.success ? lateBranchOf(p.data) : cashSubjectBranch(x.subject));
+  });
   if (!rows.length) return [];
   const today = businessDate(now);
   const days = [...new Set(rows.flatMap((x) => (x.day ? [x.day] : [])))];

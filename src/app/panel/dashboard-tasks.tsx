@@ -15,6 +15,7 @@ import { bicim } from "@/lib/dil/bicim";
 import { boyKodu } from "@/lib/dil/birim";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { genelBakisKartMetin } from "@/lib/genel-bakis-kart-metin";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { subeParasi } from "@/lib/para";
 import { salesSourceOf, type SalesSource } from "@/lib/sales-source";
 import type { UpcomingItem } from "@/lib/reminders";
@@ -261,7 +262,7 @@ export function monthTaskFacts(
       const xs = model.expenseAmounts(month);
       return {
         // Bağlı fatura kategorisinden faturası gelen ay girilmiş sayılır (Aylık harcamalar uyarısıyla aynı kural)
-        missing: xs.filter((x) => model.expenseExpected(x.cat, month) && !x.entries && !x.invoices).map((x) => x.cat.name),
+        missing: xs.filter((x) => model.expenseExpected(x.cat, month) && !x.entries && !x.invoices).map((x) => kayitliKategori(x.cat.name, dil)),
         entered: xs.filter((x) => x.total).length,
         total: xs.reduce((a, x) => a + x.total, 0),
       };

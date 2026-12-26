@@ -23,6 +23,7 @@ import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
+import { cashDaySubject } from "../src/lib/cash-requests";
 import { addDays } from "../src/lib/reminders";
 import { acikAdres, KAPSAM_METINLERI } from "../src/lib/yonetici-kapsami";
 import * as s from "../src/server/db/schema";
@@ -542,6 +543,75 @@ describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar"
     await signIn("genel");
     const hepsi = await metniOku(await disa.GET(istek(`/api/export?ay=${ay}`)));
     for (const x of [/IZ-tuzla/, /IZ-marina/, /IZ-ortak/, /IZ-bulgu/, /\[Hammaddeler\]/, /bütün şubeler ve laffogato\.net/]) assert.match(hepsi, x);
+  });
+
+  test("Onaylar › Kasa: öbür şubenin bekleyen istekleri kartları düşürmez ve anılmaz; kişi kendi şubelerininkini, genel yönetici hepsini görür", async () => {
+    const { loadCashRequestQueue, pendingCashBellRows } = await import("../src/server/data/cash-requests");
+    const { loadKasaAsilposDays } = await import("../src/server/data/asilpos-day");
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const gun = addDays(bugun, -4);
+    const tutar = { receipts: 1, card: 0, mealCard: 0, online: 0, other: 0, openingCash: 0, cashIn: 0, cashOut: 0, cashOutNote: null, handedOver: 0, bankPos: null, offRevenue: null, discounts: null };
+    const raporlar = new Map((await db.select().from(s.cashReports).where(eq(s.cashReports.date, dun))).map((r) => [r.branchId, r.id]));
+    // Şubenin dünü AsilPOS'un gün sonuyla: düzeltmenin kartı kasadan çıkanı onunla karşılaştırır
+    const z = { zNo: 1, receipts: 1, zTotal: 100, cash: 100, card: 0, mealCard: 0, online: 0, other: 0, offRevenue: 0, discounts: 0, openingCash: 0, cashOut: 0, countedCash: null, handedOver: 0, cashDiff: null };
+    const YUK: Record<"kasa-gec" | "kasa-duzeltme" | "kasa-silme" | "kasa-cikan" | "foto-kaldir", (b: Sube) => { day: string; subject: string; payload: object }> = {
+      "kasa-gec": (b) => ({ day: gun, subject: cashDaySubject(gun, b), payload: { ...tutar, date: gun, zNo: "70", zTotal: 100, cash: 100, countedCash: 100, handedTo: null, photos: [], cashDiff: 0, branchId: b, note: `IZ-${b} not` } }),
+      "kasa-duzeltme": (b) => {
+        const base = { ...tutar, zNo: null, zTotal: 100, cash: 100, countedCash: 93, note: `IZ-${b} rapor` };
+        return { day: dun, subject: cashDaySubject(dun, b), payload: { date: dun, reportId: raporlar.get(b), baseRevision: 1, base: { ...base, date: dun, cashDiff: -7, countedByName: `IZ-${b}` }, baseCountedBy: null, proposed: { ...base, cashOut: 5, countedBy: ids.genel, countedByName: `IZ-${b}` }, gate: "kilitli" } };
+      },
+      "kasa-silme": (b) => ({ day: dun, subject: cashDaySubject(dun, b), payload: { date: dun, reportId: raporlar.get(b), baseRevision: 1, snapshot: { ...tutar, zNo: null, zTotal: 100, cash: 100, countedCash: 93, note: `IZ-${b} rapor`, date: dun, cashDiff: -7, countedByName: `IZ-${b}` }, photos: 0 } }),
+      "kasa-cikan": (b) => ({ day: gun, subject: `cikan-yeni:${b}`, payload: { op: "ekle", day: gun, cashOutId: null, before: null, branchId: b, line: { kind: "harcama", amount: 12, store: `IZ-${b} yer`, description: null, docType: "yok", receiptDate: null, receiptNo: null, vat: null, categoryId: null, photoId: null } } }),
+      "foto-kaldir": (b) => ({ day: dun, subject: `foto:${b}`, payload: { photoId: 999_000, photoKind: "kasa-z", reportId: raporlar.get(b), day: dun } }),
+    };
+    const ekle = async (turler: (keyof typeof YUK)[]) => {
+      const satirlar = turler.flatMap((kind) => SUBELER.map((b) => ({ kind, title: `IZ-${b} istek`, message: `IZ-${b} ileti`, requestedBy: ids.genel, requestedByName: `IZ-${b} kişi`, ...YUK[kind](b) })));
+      return (await db.insert(s.staffRequests).values(satirlar as (typeof s.staffRequests.$inferInsert)[]).returning({ id: s.staffRequests.id })).map((r) => r.id);
+    };
+    const sil = async (idler: number[]) => {
+      for (const id of idler) await db.delete(s.staffRequests).where(eq(s.staffRequests.id, id));
+    };
+    const subeleri = (xs: readonly object[]) => xs.map((x) => (x as { branchId?: string | null }).branchId ?? null).sort();
+    await db.insert(s.posDayReports).values(SUBELER.map((branchId) => ({ date: dun, branchId, z, payments: [], ikram: [], source: "asilpos" })) as (typeof s.posDayReports.$inferInsert)[]);
+    for (const b of ["marina", "nairobi"]) await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay: dun }, "IZ"));
+    try {
+      // Ay listesinin ve zilin gün sonları da: öbür şubenin gün sonu kişinin kendi şubesininkini düşürmez
+      const gunSonu = (k: Key, b: Sube) => olarak(k, ALL_BRANCHES, async () => (await loadKasaAsilposDays(dun, dun))(dun, b).day !== null);
+      assert.deepEqual([await gunSonu("genel", "marina"), await gunSonu("genel", "nairobi")], [true, true]);
+      assert.deepEqual([await gunSonu("n", "marina"), await gunSonu("n", "nairobi"), await gunSonu("l", "nairobi"), await gunSonu("l", "marina")], [true, false, true, false]);
+      for (const kind of Object.keys(YUK) as (keyof typeof YUK)[]) {
+        const acilan = await ekle([kind]);
+        try {
+          assert.deepEqual(subeleri(await olarak("genel", ALL_BRANCHES, () => loadCashRequestQueue())), [...SUBELER].sort(), `${kind}: genel yönetici hepsini görür`);
+          for (const k of ["n", "t", "l"] as const) {
+            const kartlar = await olarak(k, ALL_BRANCHES, () => loadCashRequestQueue());
+            assert.deepEqual(subeleri(kartlar), [...GORUR[k]].sort(), `${k} ${kind}`);
+            assert.deepEqual(sizinti(JSON.stringify(kartlar), k), [], `${k} ${kind}`);
+          }
+        } finally {
+          await sil(acilan);
+        }
+      }
+      // Sayfanın kendisi ve zil: hepsi birlikte beklerken
+      const acilan = await ekle(["kasa-gec", "kasa-duzeltme", "kasa-cikan", "foto-kaldir"]);
+      try {
+        for (const k of ["n", "t", "l"] as const) {
+          const r = await sayfa(k, ALL_BRANCHES, "onaylar/page");
+          assert.ok("agac" in r, k);
+          assert.deepEqual(sizinti(r.agac, k), [], `${k} sayfa`);
+          for (const b of GORUR[k]) assert.ok(r.agac.includes(`IZ-${b} kişi`), `${k} sayfa: ${b}`);
+          const zil = await olarak(k, ALL_BRANCHES, () => pendingCashBellRows());
+          assert.deepEqual([...new Set(subeleri(zil))], [...GORUR[k]].sort(), `${k} zil`);
+          assert.deepEqual(sizinti(JSON.stringify(zil), k), [], `${k} zil`);
+        }
+      } finally {
+        await sil(acilan);
+      }
+    } finally {
+      await db.delete(s.posDayReports).where(eq(s.posDayReports.date, dun));
+      await db.delete(s.branchSettings);
+    }
   });
 
   test("kapalı ekrana bağlantı çizilmez: Genel bakış, Fiyatlar, Onaylar ve fatura kalemleri; ekranı açık olan yöneticide çizilir", async () => {

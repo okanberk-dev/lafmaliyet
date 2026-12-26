@@ -1,6 +1,7 @@
 import { Children, type ReactNode } from "react";
 
 import { AsilDots } from "@/components/brand";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { cn } from "@/lib/utils";
 
 import { EmptyIllustration } from "./empty-illustration";
@@ -13,8 +14,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function PageSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    // dil-sabit: iskelet önceden çizilir, kişiyi bilmez
-    <div className="space-y-4" aria-busy="true" aria-label="Yükleniyor">
+    <Yukleniyor className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} className="h-[108px] rounded-card bg-panel" />
@@ -25,7 +25,7 @@ export function PageSkeleton({ rows = 6 }: { rows?: number }) {
           <div key={i} className="h-9 animate-pulse rounded-full bg-sunken" />
         ))}
       </div>
-    </div>
+    </Yukleniyor>
   );
 }
 

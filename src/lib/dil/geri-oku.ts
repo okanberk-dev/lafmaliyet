@@ -29,6 +29,19 @@ export function kalipCevir<A extends (string | number)[]>(tr: (...a: A) => strin
   return a && en(...(a as unknown as A));
 }
 
+/**
+ * Panelin cümlesi metnin neresindeyse öbür dildekiyle; önüne ve ardına yazılan olduğu gibi kalır (düzeltme kutusunda kişi
+ * panelin sözüne ekleyebilir). `kalip` değişkenin düzenli ifadesi, `cevir` onun öbür dildeki yazımı; tanımıyorsa null: cümle
+ * yazıldığı gibi durur
+ */
+export function gomuluCevir(kaynak: (a: string) => string, hedef: (a: string) => string, kalip: string, cevir: (a: string) => string | null, metin: string): string {
+  const cumle = kacis(kaynak(AC)).replace(AC, () => `(${kalip})`);
+  return metin.replace(new RegExp(cumle, "g"), (soz: string, a: string) => {
+    const b = cevir(a);
+    return b === null ? soz : hedef(b);
+  });
+}
+
 /** Türkçe yazılmış tutar İngilizce ayraçlarla: "1.250,50 ₺" → "1,250.50 ₺" */
 export const ayracEN = (tutar: string): string => tutar.replace(/[.,]/g, (c) => (c === "." ? "," : "."));
 

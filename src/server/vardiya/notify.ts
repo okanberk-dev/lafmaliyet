@@ -75,7 +75,7 @@ export async function sendShiftChangeNotices(db: DB, changes: readonly ShiftChan
   for (const u of users) {
     const dil = diller.get(u.id);
     const notice = shiftChangeNotice(byUser.get(u.id) ?? [], branch, { manyBranches }, dil);
-    const push = await sendPush("shifts", { kind: "shifts", title: notice.title, body: notice.body, url: notice.url, tag: notice.tag }, { userIds: [u.id], ttl: 24 * 3600, urgency: "normal" });
+    const push = await sendPush("shifts", { kind: "shifts", title: notice.title, body: notice.body, url: notice.url, tag: notice.tag, ...(dil === "en" ? { dil } : {}) }, { userIds: [u.id], ttl: 24 * 3600, urgency: "normal" });
     if (push.sent) {
       run.pushed++;
       continue;
