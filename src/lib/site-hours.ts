@@ -4,10 +4,13 @@
  * Saf; tarayıcı (kart) ve sunucu (eylem, okuyucu) aynı kuralı kullanır. Testi tests/site-saatler.test.ts.
  */
 
+import type { Dil } from "./dil";
+import { siteSaatHata, siteSaatMetin } from "./site-saat-metin";
+
 export const HOUR_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type HourDay = (typeof HOUR_DAYS)[number];
 
-export const HOUR_DAY_LABEL: Record<HourDay, string> = { mon: "Pazartesi", tue: "Salı", wed: "Çarşamba", thu: "Perşembe", fri: "Cuma", sat: "Cumartesi", sun: "Pazar" };
+export const HOUR_DAY_LABEL: Readonly<Record<HourDay, string>> = siteSaatMetin.tr.gunler;
 
 export interface DayHours {
   open: string;
@@ -71,38 +74,39 @@ export function hoursResponseOf(json: unknown): BranchHours[] | null {
 }
 
 /** Formun denetimi (site de aynı kuralla denetler): ilk hatalı alan ve iletisi, ya da null */
-export function weeklyHoursError(w: WeeklyHours): { day: HourDay; field: "open" | "close"; message: string } | null {
+export function weeklyHoursError(w: WeeklyHours, dil: Dil = "tr"): { day: HourDay; field: "open" | "close"; message: string } | null {
   for (const day of HOUR_DAYS) {
     const d = w[day];
     if (d.closed) continue;
-    if (!HOUR_TIME.test(d.open)) return { day, field: "open", message: `${HOUR_DAY_LABEL[day]}: açılış saati SS:DD olmalı` };
-    if (!HOUR_TIME.test(d.close)) return { day, field: "close", message: `${HOUR_DAY_LABEL[day]}: kapanış saati SS:DD olmalı` };
+    if (!HOUR_TIME.test(d.open)) return { day, field: "open", message: siteSaatHata(dil).gun[day].acilisBicimi };
+    if (!HOUR_TIME.test(d.close)) return { day, field: "close", message: siteSaatHata(dil).gun[day].kapanisBicimi };
   }
   return null;
 }
 
-/** Sitenin 400 yanıtındaki alan ("weeklyHours.mon.open") → günün ve alanın iletisi */
+/** Sitenin 400 yanıtındaki alan ("weeklyHours.mon.open") → günün ve alanın iletisi (Türkçesi; İngilizcesi kayıt defterinde) */
 export function siteFieldMessage(field: unknown): string | null {
   if (typeof field !== "string") return null;
   const m = /^weeklyHours\.(mon|tue|wed|thu|fri|sat|sun)\.(open|close|closed)$/.exec(field);
-  if (m) return `${HOUR_DAY_LABEL[m[1] as HourDay]}: ${m[2] === "open" ? "açılış saati" : m[2] === "close" ? "kapanış saati" : "kapalı işareti"} site tarafından kabul edilmedi`;
-  if (field === "branch") return "Site bu şubeyi tanımıyor";
-  if (field === "weeklyHours") return "Site bu şubenin saatini varsayılana döndüremez";
+  if (m) return siteSaatHata.tr.gun[m[1] as HourDay][m[2] as "open" | "close" | "closed"];
+  if (field === "branch") return siteSaatHata.tr.subeYok;
+  if (field === "weeklyHours") return siteSaatHata.tr.varsayilanYok;
   return null;
 }
 
 /** Kartın kaynak cümlesi */
-export function hoursSourceText(h: Pick<BranchHours, "source" | "label">): string {
+export function hoursSourceText(h: Pick<BranchHours, "source" | "label">, dil: Dil = "tr"): string {
+  const m = siteSaatMetin(dil).kaynak;
   switch (h.source) {
     case "panel":
-      return "Panelden girildi.";
+      return m.panel;
     case "settings":
       // Sitenin Ayarlar › Saatler sekmesi salt okunur oldu (site #340): saatin tek yazanı bu kart
-      return "Sitenin Ayarlar › Saatler'inde girilmiş. Saatler buradan değişir; site ve uygulama buradan alır.";
+      return m.ayarlar;
     case "site":
-      return `Sitedeki varsayılan${h.label ? `: ${h.label}` : ""}. Kaydedince bu şubenin saati olur.`;
+      return m.site(h.label);
     case "none":
-      return "Site bu şubenin saatini bilmiyor; masa siparişi ana şubenin saatine bakar.";
+      return m.yok;
   }
 }
 

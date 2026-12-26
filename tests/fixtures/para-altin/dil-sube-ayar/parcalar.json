@@ -1,0 +1,354 @@
+{
+ "özellikler, kafe": {
+  "ozet": "9bb35d82c9d009b35106ee92dbd997b85c49f4e42a22906c3cd48b622971fb86",
+  "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. Karaoke Karaoke odası: rezervasyonlar, oda sayacı, alarm ve personel e-postası. Yalnız bir şubede açık olabilir. Uygulama siparişleri laffogato.net&#x27;ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi. Garson çağır Masadaki QR&#x27;dan gelen masa çağrıları, zili ve bildirimi. Yemek kartı ve platformlar Komisyon &amp; hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü."
+ },
+ "özellikler, karaoke başka şubede": {
+  "ozet": "7472387a45c35718daba3a13b146319131ef4dd421a76bf67f804634a9a21b12",
+  "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. Karaoke North şubesinde açık; yalnız bir şubede olabilir. Önce oradan kapatın. Uygulama siparişleri laffogato.net&#x27;ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi. Garson çağır Masadaki QR&#x27;dan gelen masa çağrıları, zili ve bildirimi. Yemek kartı ve platformlar Komisyon &amp; hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü."
+ },
+ "özellikler, yurt dışındaki kafe": {
+  "ozet": "87ea1601fd33b3e9d88a478f3f3b706e047460cbf13196533b16b55269b6f46c",
+  "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. Karaoke Karaoke odası: rezervasyonlar, oda sayacı, alarm ve personel e-postası. Yalnız bir şubede açık olabilir. Uygulama siparişleri laffogato.net&#x27;ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi. Garson çağır Masadaki QR&#x27;dan gelen masa çağrıları, zili ve bildirimi."
+ },
+ "özellikler, mağaza": {
+  "ozet": "171e6def3ab42675ab17a77dae2c39f2ef0b6d2a80df4b45ba1a9b4281e7deec",
+  "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. “Bugün çalışıyor” yazmayanların seçimi saklanır; özellik kasaya eklenince bu şubede kendiliğinden açılır. Satış ve ödeme 3 açık Barkodla satış Bugün çalışıyor Ürün barkod okutularak satılır. Renk ve ebat Bugün çalışıyor Aynı ürünün renk, ebat gibi seçenekleri ayrı stokla izlenir. Başka POS&#x27;tan kart Bugün çalışıyor Kartla ödeme kasaya bağlı olmayan bir POS cihazından çekilir ve kasada kart olarak yazılır. Mobil para (M-Pesa) Bugün çalışıyor M-Pesa ile ödeme alınır: işlem kodu kasada elle yazılır, otomatik onay sonra gelir. Hediye fişi Bugün çalışıyor Fiyatı yazmayan, iade ve değişime yarayan fiş. Stok 1 açık Stok Bugün çalışıyor Satış ve iadeyle düşen, artan ürün stoğu. Mal kabul Bugün çalışıyor Gelen ürün telefonla ya da okuyucuyla okutularak stoğa girer. Sayım Bugün çalışıyor Raftaki ürün sayılır, fark stoğa düzeltme olarak yazılır. İç depolar Bugün çalışıyor Mağazanın arka deposu gibi yerler ayrı izlenir; ürün yerler arasında transferle taşınır. Raf ve ürün etiketi Bugün çalışıyor Fiyatlı raf etiketi ve barkodlu ürün etiketi basılır. Şubeler arası aktarım Ürün bir şubenin stoğundan öbürüne aktarılır. İade ve müşteri 0 açık İade Bugün çalışıyor Satılan ürün fişle iade alınır. Mağaza kredisi İadenin karşılığı müşteriye sonraki alışverişte kullanacağı kredi olarak verilir. Müşteri kaydı Bugün çalışıyor Satış müşteri adıyla ve iletişim bilgisiyle kaydedilir. Kurumsal ve toptan satış Şirketlere faturalı ve toptan fiyatla satış. Sadakat puanı Müşteri alışverişte puan biriktirir ve harcar. Hediye kartı Bakiyeli hediye kartı satılır ve ödemede kullanılır. Kampanya 0 açık Kampanya &quot;4 al 3 öde&quot; gibi kurallı indirimler. Kupon Kodla kullanılan indirim kuponları. Set ve çeyiz paketi Birkaç ürün tek fiyatlı set olarak satılır. Sipariş ve teslimat 0 açık Telefon ve WhatsApp siparişi Telefonla ya da WhatsApp&#x27;tan gelen sipariş kasada açılır. Kurye teslimatı Sipariş kuryeyle müşteriye gönderilir. Mağazadan teslim Online verilen sipariş mağazadan teslim alınır. Pazaryeri Pazaryerindeki mağazanın siparişleri ve stoğu."
+ },
+ "özellikler, Türkiye'deki mağaza": {
+  "ozet": "852e4bba1a98fa5c770fc4e7099016d7aaa2ed9a24c0675c5bb49251b030caba",
+  "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. “Bugün çalışıyor” yazmayanların seçimi saklanır; özellik kasaya eklenince bu şubede kendiliğinden açılır. Satış ve ödeme 0 açık Barkodla satış Bugün çalışıyor Ürün barkod okutularak satılır. Renk ve ebat Bugün çalışıyor Aynı ürünün renk, ebat gibi seçenekleri ayrı stokla izlenir. Başka POS&#x27;tan kart Bugün çalışıyor Kartla ödeme kasaya bağlı olmayan bir POS cihazından çekilir ve kasada kart olarak yazılır. Hediye fişi Bugün çalışıyor Fiyatı yazmayan, iade ve değişime yarayan fiş. Stok 0 açık Stok Bugün çalışıyor Satış ve iadeyle düşen, artan ürün stoğu. Mal kabul Bugün çalışıyor Gelen ürün telefonla ya da okuyucuyla okutularak stoğa girer. Sayım Bugün çalışıyor Raftaki ürün sayılır, fark stoğa düzeltme olarak yazılır. İç depolar Bugün çalışıyor Mağazanın arka deposu gibi yerler ayrı izlenir; ürün yerler arasında transferle taşınır. Raf ve ürün etiketi Bugün çalışıyor Fiyatlı raf etiketi ve barkodlu ürün etiketi basılır. Şubeler arası aktarım Ürün bir şubenin stoğundan öbürüne aktarılır. İade ve müşteri 0 açık İade Bugün çalışıyor Satılan ürün fişle iade alınır. Mağaza kredisi İadenin karşılığı müşteriye sonraki alışverişte kullanacağı kredi olarak verilir. Müşteri kaydı Bugün çalışıyor Satış müşteri adıyla ve iletişim bilgisiyle kaydedilir. Kurumsal ve toptan satış Şirketlere faturalı ve toptan fiyatla satış. Sadakat puanı Müşteri alışverişte puan biriktirir ve harcar. Hediye kartı Bakiyeli hediye kartı satılır ve ödemede kullanılır. Kampanya 0 açık Kampanya &quot;4 al 3 öde&quot; gibi kurallı indirimler. Kupon Kodla kullanılan indirim kuponları. Set ve çeyiz paketi Birkaç ürün tek fiyatlı set olarak satılır. Sipariş ve teslimat 0 açık Telefon ve WhatsApp siparişi Telefonla ya da WhatsApp&#x27;tan gelen sipariş kasada açılır. Kurye teslimatı Sipariş kuryeyle müşteriye gönderilir. Mağazadan teslim Online verilen sipariş mağazadan teslim alınır. Pazaryeri Pazaryerindeki mağazanın siparişleri ve stoğu."
+ },
+ "özellikler, varsayılan liste": {
+  "ozet": "485601024cc2611ba55ea151817fdb8bef7c367d7e1f8c4293eee2582268fa93",
+  "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. Karaoke Karaoke odası: rezervasyonlar, oda sayacı, alarm ve personel e-postası. Yalnız bir şubede açık olabilir. Uygulama siparişleri laffogato.net&#x27;ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi. Garson çağır Masadaki QR&#x27;dan gelen masa çağrıları, zili ve bildirimi. Yemek kartı ve platformlar Komisyon &amp; hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü."
+ },
+ "takvim, bağ yok": {
+  "ozet": "ddeeb8b9b37aede86aef2074b2cf3939823bb50459aef6660512352bb9d9fcf6",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). Ayda kaç gün açık Olağan bir ayın günlük başabaşı ve günlük giderler Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+ },
+ "aynı, bağ yok": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": ""
+ },
+ "takvim, kendi ayarı, tek hedef": {
+  "ozet": "3d493386632991dea9d98bb069fe436fe4a17e8d055e13fa25817c1eaea8a960",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). North ile aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır Ayda kaç gün açık Olağan bir ayın günlük başabaşı ve günlük giderler Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+ },
+ "aynı, kendi ayarı, tek hedef": {
+  "ozet": "f24ef05d609a176e4729e5530a572ae21cb825b5940240e03a51de8ca5ab626e",
+  "metin": "North ile aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır"
+ },
+ "takvim, kendi ayarı, iki hedef": {
+  "ozet": "96bdbda801134f38e93471cea85f69be7fbc46c34c4874111b499b8e05b3517d",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). Diğer şubeyle aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır Ayda kaç gün açık Olağan bir ayın günlük başabaşı ve günlük giderler Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+ },
+ "aynı, kendi ayarı, iki hedef": {
+  "ozet": "91425110a88ffcb99fec0715cfab77fccadb219ebb342716147597a58dcf1bb9",
+  "metin": "Diğer şubeyle aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır"
+ },
+ "takvim, bir şube bunu kullanıyor": {
+  "ozet": "b1360bf64b5c811039df7b2dbc7c5b998c9d020103574725cabb64bfd06b914e",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). South şubesi de bu ayarı kullanıyor; buradaki değişiklik orada da geçerli olur. Ayda kaç gün açık Olağan bir ayın günlük başabaşı ve günlük giderler Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+ },
+ "aynı, bir şube bunu kullanıyor": {
+  "ozet": "34fbe89754cac659c50d74b2c8ecbdd4c7328a59e16912db53b46820abc2860c",
+  "metin": "South şubesi de bu ayarı kullanıyor; buradaki değişiklik orada da geçerli olur."
+ },
+ "takvim, iki şube bunu kullanıyor": {
+  "ozet": "40827fb4d209f3b064f3331ebe1a45744a1fa4af4887162fd3810951b178ed73",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). South, East şubeleri de bu ayarı kullanıyor; buradaki değişiklik orada da geçerli olur. Ayda kaç gün açık Olağan bir ayın günlük başabaşı ve günlük giderler Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+ },
+ "aynı, iki şube bunu kullanıyor": {
+  "ozet": "4d7e4c6276d5648b0f064f0be4b8582ff1a2a401f652833fdbf4ea82dc968666",
+  "metin": "South, East şubeleri de bu ayarı kullanıyor; buradaki değişiklik orada da geçerli olur."
+ },
+ "takvim, bağlı": {
+  "ozet": "ee25d77bf5cec02be04da5e13133a4a29bdebdf73c9f8d3b52e3fdea22dbbbe4",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). North ile aynı South, North şubesinin çalışma takvimi ayarını kullanır North şubesinde düzenle Ayda açık gün 26 gün Kasa raporu 20:00&#x27;den sonra"
+ },
+ "aynı, bağlı": {
+  "ozet": "8d5177bb26aff13ed9781707824fe216b12b85f5141b597b7c9723e1dcb1f2fe",
+  "metin": "North ile aynı Bu şube, North şubesinin çalışma takvimi ayarını kullanır North şubesinde düzenle"
+ },
+ "takvim, bağlı, görünmeyen şube": {
+  "ozet": "bcc9d9cdebe1bba052bc81b5cd942e8c798478a666b232431ec8f005dd081c08",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). Başka bir şube ile aynı South, başka bir şubenin çalışma takvimi ayarını kullanır Ayda açık gün 26 gün Kasa raporu 20:00&#x27;den sonra"
+ },
+ "aynı, bağlı, görünmeyen şube": {
+  "ozet": "bf986096aa59272ad69919e5a220aa11ebd4b1a93583038a63fbe454b76b0a44",
+  "metin": "Başka bir şube ile aynı South, başka bir şubenin çalışma takvimi ayarını kullanır"
+ },
+ "takvim, saat 13": {
+  "ozet": "380508305ea964acb8755c6c71270f2266f59a86c750330557aed3747967e1ca",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). North ile aynı Bu şube, North şubesinin çalışma takvimi ayarını kullanır North şubesinde düzenle Ayda açık gün 30 gün Kasa raporu 13:00&#x27;ten sonra"
+ },
+ "takvim, saat 16": {
+  "ozet": "5e0df7763337cd7797a4519576b5f067ace109d8cabe01cb27731715f21ac80c",
+  "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). North ile aynı Bu şube, North şubesinin çalışma takvimi ayarını kullanır North şubesinde düzenle Ayda açık gün 30 gün Kasa raporu 16:00&#x27;dan sonra"
+ },
+ "fiş, kasasız": {
+  "ozet": "e4f36476f294cbeedaba3727ca3971174fa9525505bc2f7ad1f40a70eccd5f3e",
+  "metin": "İşletme adı ve fiş East kasasının fişinde ve başlığında görünen ad, adres, telefon ve fiş yazıları. Doldurulan alan kasada değiştirilemez, buradan değişir; boş bırakılan alan kasanın kendi ayarında kalır. İşletme adı Fişin ve kasanın başlığında Telefon Fişte adresin altında Adres Fiş üstü Adın altında; birkaç satır olabilir Fiş altı Fişin sonunda; birkaç satır olabilir Bu şubede AsilPOS kasası yok: değerler kasa kurulunca gider. Kaydet"
+ },
+ "fiş, güncel kasa": {
+  "ozet": "e6e94220ba5fb89924537ccdf48c68da27002e9a0ef27ae2a4750db5e00e50b2",
+  "metin": "İşletme adı ve fiş East kasasının fişinde ve başlığında görünen ad, adres, telefon ve fiş yazıları. Doldurulan alan kasada değiştirilemez, buradan değişir; boş bırakılan alan kasanın kendi ayarında kalır. İşletme adı Fişin ve kasanın başlığında Telefon Fişte adresin altında Adres Fiş üstü Hello There Adın altında; birkaç satır olabilir Fiş altı Fişin sonunda; birkaç satır olabilir Kaydet"
+ },
+ "fiş, eski kasa": {
+  "ozet": "0932467c9f414f31551f18fcd499acd2eedf7ffdb587cd891e173097f3798576",
+  "metin": "İşletme adı ve fiş East kasasının fişinde ve başlığında görünen ad, adres, telefon ve fiş yazıları. Doldurulan alan kasada değiştirilemez, buradan değişir; boş bırakılan alan kasanın kendi ayarında kalır. İşletme adı Fişin ve kasanın başlığında Telefon Fişte adresin altında Adres Fiş üstü Adın altında; birkaç satır olabilir Fiş altı Fişin sonunda; birkaç satır olabilir Bu kasa sürümü (0.13.2) bu alanları almaz, fişi değişmez: AsilPOS 0.14.0 ve üstü gerekir. Kasa güncellenince kaydedilen değerler kendiliğinden gider. Kaydet"
+ },
+ "KDV, Kenya, seçilmemiş": {
+  "ozet": "8b44a4c6e20b643c2f9e13f51bf3e46670faf1b91c79bbce8dc08736f5b6d30c",
+  "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi: kasanın varsayılanı (B) B · %16 genel oran C · %0 sıfır oranlı A · muaf"
+ },
+ "KDV, Kenya, seçili": {
+  "ozet": "92fc390e3bbb0e7e935c25b7e631bb7899e0a649ce36faf3217ae0ac04dc7b07",
+  "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi: kasanın varsayılanı (B) B · %16 genel oran C · %0 sıfır oranlı A · muaf Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (B) başlar; onların oranını kasada seçin."
+ },
+ "KDV, Kenya, geçersiz": {
+  "ozet": "5cdc08bcd3a543dc8c9eb52598a5fe6c0931bdd036fe8989ea5ddddd4a0eeca0",
+  "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi: kasanın varsayılanı (B) B · %16 genel oran C · %0 sıfır oranlı A · muaf Dikkat: Kayıtlı oran (Q) bu ülkenin oranlarından biri değil ve kullanılmıyor: yeniden seçin."
+ },
+ "KDV, Türkiye, seçilmemiş": {
+  "ozet": "8d6b9c651ecf8d6eb3fb9c6b922116e33c410583b8a20270499752a00dc2c5a0",
+  "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi %20 genel oran (ev ve yaşam ürünlerinde genellikle bu) %10 indirimli oran %1 indirimli oran %0 istisna Dikkat: KDV oranı seçilmedi: kendi oranı olmayan ürünler kasaya gönderilmiyor. Ev ve yaşam ürünlerinde genellikle %20 genel oran kullanılır. Yazarkasada (ÖKC) kullandığınız her KDV oranı için bir departman tanımlı olmalı (özellikle %1); bu, kasa tarafında kurulur."
+ },
+ "KDV, Türkiye, seçili": {
+  "ozet": "31664f4b15782b9c0b9d67d09d32513bc126fbcd28f94e90117d9a2f98526d3a",
+  "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi %20 genel oran (ev ve yaşam ürünlerinde genellikle bu) %10 indirimli oran %1 indirimli oran %0 istisna Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (%10) başlar; onların oranını kasada seçin. Yazarkasada (ÖKC) kullandığınız her KDV oranı için bir departman tanımlı olmalı (özellikle %1); bu, kasa tarafında kurulur."
+ },
+ "KDV, Türkiye, geçersiz": {
+  "ozet": "1255de65c17f43ee7b81bdc82c76111f4077a293e289de2b6f28e3021de398b9",
+  "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi %20 genel oran (ev ve yaşam ürünlerinde genellikle bu) %10 indirimli oran %1 indirimli oran %0 istisna Dikkat: Kayıtlı oran (7) bu ülkenin oranlarından biri değil ve kullanılmıyor: yeniden seçin. Dikkat: KDV oranı seçilmedi: kendi oranı olmayan ürünler kasaya gönderilmiyor. Ev ve yaşam ürünlerinde genellikle %20 genel oran kullanılır. Yazarkasada (ÖKC) kullandığınız her KDV oranı için bir departman tanımlı olmalı (özellikle %1); bu, kasa tarafında kurulur."
+ },
+ "kör sayım, AsilPOS'lu": {
+  "ozet": "c3c89642442b0bfaf684148922063ca3cfe3316e006fedbaeb9029eb838d8ee1",
+  "metin": "Kör sayım Personel önce çekmecedeki nakdi sayıp kilitler; olması gereken ve kasa farkı sonra görünür. Sayım sonradan değişirse nedeniyle yazılır, siz görürsünüz. Kasa raporunda kör sayım AsilPOS günlerinde sayım zaten AsilPOS&#x27;ta kör; bu ayar yalnız AsilPOS&#x27;a geçişten önceki günlere uygulanır."
+ },
+ "kör sayım, varsayılan": {
+  "ozet": "49d2d0c2394d0b4e285f4b3082b8b723b3fe7cf964aa7739fb58662d1052e41a",
+  "metin": "Kör sayım Personel önce çekmecedeki nakdi sayıp kilitler; olması gereken ve kasa farkı sonra görünür. Sayım sonradan değişirse nedeniyle yazılır, siz görürsünüz. Kasa raporunda kör sayım Varsayılan: eski kasa kullanan şubede açık."
+ },
+ "kör sayım, seçilmiş": {
+  "ozet": "c063946428bf7041c6a38cb765eca2d5daf1a83fec1233ee2567d3316834aa76",
+  "metin": "Kör sayım Personel önce çekmecedeki nakdi sayıp kilitler; olması gereken ve kasa farkı sonra görünür. Sayım sonradan değişirse nedeniyle yazılır, siz görürsünüz. Kasa raporunda kör sayım"
+ },
+ "stok kipi, null, fatura true": {
+  "ozet": "0b8342ce1c585d95d256c614aa0ee6e68d419c897b2cd68c47fd7e8c4592c636",
+  "metin": "Stok kipi Sürekli stokta mal bu şubeye faturayla mı, yoksa mal girişi ve transferle mi geliyor? Hesap aynıdır; yalnız eksi bakiyenin uyarısı değişir. East: stok kipi Varsayılan (faturalı) Faturalı Faturasız Faturalı: eksi bakiye kırmızı, faturası gelmemiş olabilir. Faturasız: eksi bakiye gri, giriş kaydı yok."
+ },
+ "stok kipi, faturali, fatura true": {
+  "ozet": "6fa95b6b4e9a7ca5924c563b5e62897a6bc84b61594d4df0abf703579441259a",
+  "metin": "Stok kipi Sürekli stokta mal bu şubeye faturayla mı, yoksa mal girişi ve transferle mi geliyor? Hesap aynıdır; yalnız eksi bakiyenin uyarısı değişir. East: stok kipi Varsayılan (faturalı) Faturalı Faturasız Faturalı: eksi bakiye kırmızı, faturası gelmemiş olabilir. Faturasız: eksi bakiye gri, giriş kaydı yok."
+ },
+ "stok kipi, faturasiz, fatura true": {
+  "ozet": "cb883f0485f5a0e55411936f364818d959c02486dd3028abda0e174666d69e38",
+  "metin": "Stok kipi Sürekli stokta mal bu şubeye faturayla mı, yoksa mal girişi ve transferle mi geliyor? Hesap aynıdır; yalnız eksi bakiyenin uyarısı değişir. East: stok kipi Varsayılan (faturalı) Faturalı Faturasız Faturalı: eksi bakiye kırmızı, faturası gelmemiş olabilir. Faturasız: eksi bakiye gri, giriş kaydı yok."
+ },
+ "stok kipi, null, fatura false": {
+  "ozet": "7b4fcd670de1223987b0875070be14340aced8f0d4c8e5624edb8806206a8a0f",
+  "metin": "Stok kipi Sürekli stokta mal bu şubeye faturayla mı, yoksa mal girişi ve transferle mi geliyor? Hesap aynıdır; yalnız eksi bakiyenin uyarısı değişir. East: stok kipi Varsayılan (faturasız) Faturalı Faturasız Faturalı: eksi bakiye kırmızı, faturası gelmemiş olabilir. Faturasız: eksi bakiye gri, giriş kaydı yok."
+ },
+ "stok kipi, faturali, fatura false": {
+  "ozet": "28cb70cacdf384db04e5376c7c9421aef42b70f73c3570fa7daedb232d2122bd",
+  "metin": "Stok kipi Sürekli stokta mal bu şubeye faturayla mı, yoksa mal girişi ve transferle mi geliyor? Hesap aynıdır; yalnız eksi bakiyenin uyarısı değişir. East: stok kipi Varsayılan (faturasız) Faturalı Faturasız Faturalı: eksi bakiye kırmızı, faturası gelmemiş olabilir. Faturasız: eksi bakiye gri, giriş kaydı yok."
+ },
+ "stok kipi, faturasiz, fatura false": {
+  "ozet": "6a24b1ab7e9012948bf025d57a2ee243fe7f7ffa9198fedd2275df2e4714cec1",
+  "metin": "Stok kipi Sürekli stokta mal bu şubeye faturayla mı, yoksa mal girişi ve transferle mi geliyor? Hesap aynıdır; yalnız eksi bakiyenin uyarısı değişir. East: stok kipi Varsayılan (faturasız) Faturalı Faturasız Faturalı: eksi bakiye kırmızı, faturası gelmemiş olabilir. Faturasız: eksi bakiye gri, giriş kaydı yok."
+ },
+ "fatura stok, hiç değişmemiş": {
+  "ozet": "1504789060170e8f6506f1a71c1ab4e4edb8e9e9c27f3555fbd7e3c275f36fe5",
+  "metin": "Faturayla stok girişi Faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi? Kapatırsanız faturalar Eldeki stok&#x27;ta bekler, siz “Stoğa ekle” dersiniz. Faturalar stoğa kendiliğinden girsin Açık (varsayılan): eşlenmiş kalem faturanın gününde stoğa girer. Değişiklik şu günden itibaren geçerli Önceki girişler kalır, defterin geçmişi değişmez. Geçmiş bir gün seçilemez. Anahtara dokununca seçtiğiniz günden itibaren uygulanır."
+ },
+ "fatura stok, kapatılmış": {
+  "ozet": "8be2020797ed3670e7741f46b69766c5c05178cb5bb360491239d1b48b0496e2",
+  "metin": "Faturayla stok girişi Faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi? Kapatırsanız faturalar Eldeki stok&#x27;ta bekler, siz “Stoğa ekle” dersiniz. Faturalar stoğa kendiliğinden girsin Şimdi kapalı (1 Ekim&#x27;den itibaren). Değişiklik şu günden itibaren geçerli Önceki girişler kalır, defterin geçmişi değişmez. Geçmiş bir gün seçilemez. Anahtara dokununca seçtiğiniz günden itibaren uygulanır. Son değişiklikler: 1 Ekim kapalı"
+ },
+ "fatura stok, ileride açılacak": {
+  "ozet": "14a441f1ddeb5068db0d48ced391ba6ca6c08a5a71ccd942cda45df407d8f561",
+  "metin": "Faturayla stok girişi Faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi? Kapatırsanız faturalar Eldeki stok&#x27;ta bekler, siz “Stoğa ekle” dersiniz. Faturalar stoğa kendiliğinden girsin Şimdi kapalı; 16 Aralık&#x27;tan itibaren açılacak. Değişiklik şu günden itibaren geçerli Önceki girişler kalır, defterin geçmişi değişmez. Geçmiş bir gün seçilemez. Anahtara dokununca seçtiğiniz günden itibaren uygulanır. Son değişiklikler: 16 Aralık açık · 1 Ekim kapalı"
+ },
+ "fatura stok, ileride kapanacak": {
+  "ozet": "623314a30519e0138b1a0c4d4bfb7565dbd5baf476444733c0a9f4cf681e79b7",
+  "metin": "Faturayla stok girişi Faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi? Kapatırsanız faturalar Eldeki stok&#x27;ta bekler, siz “Stoğa ekle” dersiniz. Faturalar stoğa kendiliğinden girsin Şimdi açık; 1 Ocak&#x27;tan itibaren kapanacak. Değişiklik şu günden itibaren geçerli Önceki girişler kalır, defterin geçmişi değişmez. Geçmiş bir gün seçilemez. Anahtara dokununca seçtiğiniz günden itibaren uygulanır. Son değişiklikler: 1 Ocak kapalı · 4 Haziran açık · 3 Mayıs kapalı"
+ },
+ "cihaz, yazarkasalı, AsilPOS, null": {
+  "ozet": "a9b8fc18890d7783faf373bbcc56d96d338300d0be6e6860004624e39f869813",
+  "metin": "Banka POS ve yazarkasa Şubenin banka POS&#x27;u, yazarkasanın sicil numarası ve bankası. Kasa raporu e-postasında yazarkasa bölümünün başlığında görünür. Cihaz Belirtilmedi Pavo TokenX Beko (Token kablolu) Başka bir cihaz Boşsa AsilPOS&#x27;un gönderdiği cihaz (gelmediyse Pavo) Yazarkasa sicil no Cihazın arkasında ya da Z fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasalı, AsilPOS, pavo": {
+  "ozet": "430b33a3c2773c9d0efaa10bc5ce4fbd3de89f401c67514159cb2df9b4b11620",
+  "metin": "Banka POS ve yazarkasa Şubenin banka POS&#x27;u, yazarkasanın sicil numarası ve bankası. Kasa raporu e-postasında yazarkasa bölümünün başlığında görünür. Cihaz Belirtilmedi Pavo TokenX Beko (Token kablolu) Başka bir cihaz Boşsa AsilPOS&#x27;un gönderdiği cihaz (gelmediyse Pavo) Yazarkasa sicil no Cihazın arkasında ya da Z fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasalı, AsilPOS, diger": {
+  "ozet": "0a0d3771a1c259d58bc44775f1045c1fd84b5d36bfa7498d65ba8925a112cd89",
+  "metin": "Banka POS ve yazarkasa Şubenin banka POS&#x27;u, yazarkasanın sicil numarası ve bankası. Kasa raporu e-postasında yazarkasa bölümünün başlığında görünür. Cihaz Belirtilmedi Pavo TokenX Beko (Token kablolu) Başka bir cihaz Boşsa AsilPOS&#x27;un gönderdiği cihaz (gelmediyse Pavo) Yazarkasa sicil no Cihazın arkasında ya da Z fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasalı, başka kasa, null": {
+  "ozet": "61d8f82e127f5a5191e00563bbe1a0ddb7c25ed41c2e7b30715f47b822cedba9",
+  "metin": "Banka POS ve yazarkasa Şubenin banka POS&#x27;u, yazarkasanın sicil numarası ve bankası. Kasa raporu e-postasında yazarkasa bölümünün başlığında görünür. Cihaz Belirtilmedi Pavo TokenX Beko (Token kablolu) Başka bir cihaz Kasa raporu e-postasının yazarkasa başlığında görünür Yazarkasa sicil no Cihazın arkasında ya da Z fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasalı, başka kasa, pavo": {
+  "ozet": "3e21b55979fec6038c4685f995d5ba1ee8dd0c9bd70f45debd78ef1941738a29",
+  "metin": "Banka POS ve yazarkasa Şubenin banka POS&#x27;u, yazarkasanın sicil numarası ve bankası. Kasa raporu e-postasında yazarkasa bölümünün başlığında görünür. Cihaz Belirtilmedi Pavo TokenX Beko (Token kablolu) Başka bir cihaz Kasa raporu e-postasının yazarkasa başlığında görünür Yazarkasa sicil no Cihazın arkasında ya da Z fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasalı, başka kasa, diger": {
+  "ozet": "df9186ff0716aefaa914cabbee7ac4fedb363b070b10f9dd02d7e5409d97d28a",
+  "metin": "Banka POS ve yazarkasa Şubenin banka POS&#x27;u, yazarkasanın sicil numarası ve bankası. Kasa raporu e-postasında yazarkasa bölümünün başlığında görünür. Cihaz Belirtilmedi Pavo TokenX Beko (Token kablolu) Başka bir cihaz Kasa raporu e-postasının yazarkasa başlığında görünür Yazarkasa sicil no Cihazın arkasında ya da Z fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasasız, AsilPOS, null": {
+  "ozet": "6ac2ac53e9898e40beb41a377b38cd485da38a0c67e2175601a59bdc9c7a9f8e",
+  "metin": "Banka POS Şubenin banka POS&#x27;u, cihazın seri numarası ve bankası. Kasa raporu e-postasında görünür. Cihaz Belirtilmedi Başka bir cihaz Boşsa AsilPOS&#x27;un gönderdiği cihaz Cihazın seri no Cihazın arkasında ya da gün sonu fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasasız, AsilPOS, pavo": {
+  "ozet": "e2401c5b75df1f733df296084bd46c51e2d9fca5a32206e265be342020745cbc",
+  "metin": "Banka POS Şubenin banka POS&#x27;u, cihazın seri numarası ve bankası. Kasa raporu e-postasında görünür. Cihaz Belirtilmedi Pavo Başka bir cihaz Boşsa AsilPOS&#x27;un gönderdiği cihaz Cihazın seri no Cihazın arkasında ya da gün sonu fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasasız, AsilPOS, diger": {
+  "ozet": "b43e673fe89df296d7b23e310ea77bbbecc05306401d365e8f73d8c738241218",
+  "metin": "Banka POS Şubenin banka POS&#x27;u, cihazın seri numarası ve bankası. Kasa raporu e-postasında görünür. Cihaz Belirtilmedi Başka bir cihaz Boşsa AsilPOS&#x27;un gönderdiği cihaz Cihazın seri no Cihazın arkasında ya da gün sonu fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasasız, başka kasa, null": {
+  "ozet": "3bb150302127f600635665c0dba1e79a77874a392e0f921d8be6a45fb2ae56b1",
+  "metin": "Banka POS Şubenin banka POS&#x27;u, cihazın seri numarası ve bankası. Kasa raporu e-postasında görünür. Cihaz Belirtilmedi Başka bir cihaz Kasa raporu e-postasında görünür Cihazın seri no Cihazın arkasında ya da gün sonu fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasasız, başka kasa, pavo": {
+  "ozet": "21fd8fe913255ee2fc8bbb057adb1b505387414e039ef135b326ab59a6a65829",
+  "metin": "Banka POS Şubenin banka POS&#x27;u, cihazın seri numarası ve bankası. Kasa raporu e-postasında görünür. Cihaz Belirtilmedi Pavo Başka bir cihaz Kasa raporu e-postasında görünür Cihazın seri no Cihazın arkasında ya da gün sonu fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "cihaz, yazarkasasız, başka kasa, diger": {
+  "ozet": "7a74f0095ddc464b16bf112745f284bdd3cc0c7f1630a065f2ffc4332dc5151a",
+  "metin": "Banka POS Şubenin banka POS&#x27;u, cihazın seri numarası ve bankası. Kasa raporu e-postasında görünür. Cihaz Belirtilmedi Başka bir cihaz Kasa raporu e-postasında görünür Cihazın seri no Cihazın arkasında ya da gün sonu fişinin başında Bankası İsteğe bağlı Kaydet"
+ },
+ "vardiya, varsayılan saatler": {
+  "ozet": "b3ecdbfe95e0d7ac5b39ccfa60d3ccfa7dcb31319a5048fcbdcd071e471f8335",
+  "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Varsayılan saatler: Sabahçı 09:00–18:00, Akşamcı 16:00–01:00. Değiştirip kaydedince bu şubenin ayarı olur. Sabahçı (S) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+ },
+ "vardiya, hiç yok": {
+  "ozet": "93f621b10de4485bcfe68831f349726f97d4b1b24f10176497da5a7d88fec860",
+  "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Bu şubede hazır vardiya yok: Vardiya ekranı elle yazmayla açılır. Sabahçı ya da akşamcıyı açıp saatlerini girin. Sabahçı (S) Bu şubede kullanılmıyor Akşamcı (A) Bu şubede kullanılmıyor Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+ },
+ "vardiya, seçilmiş, geceye uzanan": {
+  "ozet": "b42ee3dee9d899678ba80008e6bd8d3a8c2bc93b12c8a79ea4e377bd2ad848eb",
+  "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Sabahçı (S) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Bilgi: Uyarı sesleri 01:00–09:00 arası çalmaz Sabahçı ve Akşamcı bu saatlere uzanıyor; o saatlerde gelen sipariş ve masa çağrısı sessiz gelir (ses saatleri şimdilik bütün şubelerde ortak). Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+ },
+ "vardiya, yalnız akşamcı": {
+  "ozet": "97dc532ab1afc9b52891387ddccd754cf31892b921eb943445b63065fed8f876",
+  "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Sabahçı (S) Bu şubede kullanılmıyor Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+ },
+ "özet tabanı, boş, stok false": {
+  "ozet": "abd74cdff2928bcee2d2435417f10426cbebfd903aa747e8ae90951f45fd7107",
+  "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES Boş bırakırsanız 100 KES Kaydet"
+ },
+ "özet tabanı, dolu, stok false": {
+  "ozet": "98764111f2dc052ea455add5a34f2031e4c7f09d3e514b9054b7d72495b629d3",
+  "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES Boş bırakırsanız 100 KES Kaydet"
+ },
+ "özet tabanı, boş, stok true": {
+  "ozet": "3634ad93bf06ce56ea9c4bb12377d9e2b775d402ad2c1c3b378833f971888735",
+  "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES Boş bırakırsanız 100 KES Stok farkında en küçük tutar KES Boş bırakırsanız 500 KES Kaydet"
+ },
+ "özet tabanı, dolu, stok true": {
+  "ozet": "9bce0506c12bc8a8354533c0873280b063f067b8036c3a52675e0996c68bbcdc",
+  "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES Boş bırakırsanız 100 KES Stok farkında en küçük tutar KES Boş bırakırsanız 500 KES Kaydet"
+ },
+ "muhasebe, Kenya": {
+  "ozet": "4208942b84b2c59e0e4a15341881a4ff3c38c4ab0bddcbead12123b003453e18",
+  "metin": "Fatura ve muhasebe bağlantısı Faturaların ve muhasebe kayıtlarının bir muhasebe yazılımına aktarılması. Bağlı değil İsteğe bağlı. Paraşüt Türkiye&#x27;deki şubeler içindir; Kenya şubesinde (KES) kurulmaz ve Kenya için hazır bir bağlantı henüz yok. Bağlantı zorunlu değil: şubenin satışları ve giderleri panelde kendi para biriminde tutulur. Vergi idaresine satış bildirimi bu bağlantıdan ayrıdır. Muhasebeci için aylık çalışma kitabı: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri, önceki gün iadeleri ve stok çıkışları; kasanın Z raporlarından, KES ile. Ay Kasım 2026 (devam ediyor) Ekim 2026 Eylül 2026 Ağustos 2026 Temmuz 2026 Haziran 2026 Mayıs 2026 Nisan 2026 Mart 2026 Şubat 2026 Ocak 2026 Aralık 2025 Kasım 2025 Aylık çalışma kitabı (.xlsx)"
+ },
+ "muhasebe, Türk lirası": {
+  "ozet": "21d30e83b8e15c1285ca3a32515859cadfc3b16aefaf1103b1cd02a3aa05ab06",
+  "metin": "Fatura ve muhasebe bağlantısı Faturaların ve muhasebe kayıtlarının bir muhasebe yazılımına aktarılması. Bağlı değil İsteğe bağlı. Paraşüt Türkiye&#x27;deki şubeler içindir; Kenya şubesinde (TRY) kurulmaz ve Kenya için hazır bir bağlantı henüz yok. Bağlantı zorunlu değil: şubenin satışları ve giderleri panelde kendi para biriminde tutulur. Vergi idaresine satış bildirimi bu bağlantıdan ayrıdır."
+ },
+ "saatler, settings": {
+  "ozet": "2577136ca3e1f1a6a4bc757c4e5e6872deae9df1178633a992b9e34080d2e75a",
+  "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Sitenin Ayarlar › Saatler&#x27;inde girilmiş. Saatler buradan değişir; site ve uygulama buradan alır. Sitede: 10:00 - 23:00 Pazartesi Açılış Kapanış Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Pazar Kapalı Kaydet"
+ },
+ "saatler, panel": {
+  "ozet": "7ee3f3aa800e9cfdc498cdb7dc959e6d03e03532d347013f516a816c95ed9161",
+  "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Panelden girildi. Sitede: 10:00 - 23:00 Pazartesi Açılış Kapanış Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Pazar Kapalı Kaydet Sitenin varsayılanına dön"
+ },
+ "saatler, site": {
+  "ozet": "057be87f1482d9b0062f1a41b4ccb793c2e34154c858f8dc31706562966d1341",
+  "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Sitedeki varsayılan: 10:00 - 23:00. Kaydedince bu şubenin saati olur. Pazartesi Açılış Kapanış Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Pazar Kapalı Kaydet"
+ },
+ "saatler, none": {
+  "ozet": "e08a8638084771b73b38fa98f77892d55ff1ffb8cbc27e6cbe97f568e05f7fe6",
+  "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Site bu şubenin saatini bilmiyor; masa siparişi ana şubenin saatine bakar. Pazartesi Açılış Kapanış Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Pazar Açılış Kapanış Kaydet"
+ },
+ "saatler, okunamadı": {
+  "ozet": "10e16eb909ca15f26fd45ba82bc6ef43a43cfb9dc2e12ebcb3903f36c001408e",
+  "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Dikkat: Saatler siteden okunamadı HTTP 500"
+ },
+ "menü, siteli, siteden": {
+  "ozet": "14a4f81c2b1357d73b380c596c7bcbf6f62704a42f803e6be90ffc45ede10322",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net (bugünkü gibi) Kasa ürünleri ve fiyatları bugünkü gibi laffogato.net&#x27;ten alır. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Bilgi: Menüyü tamamen panelden almak için Önce geçiş dönemine alın (&quot;Geçiş dönemine al&quot; düğmesi): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır. Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine siteden al (şu an)"
+ },
+ "menü, siteli, siteden, kasa bırakacak": {
+  "ozet": "ff03dfa2149e8c913966533808ebea174a096b2f0752248420f1de7ac04cad7c",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net (bugünkü gibi) Kasa ürünleri ve fiyatları bugünkü gibi laffogato.net&#x27;ten alır. Kasada şu an geçerli olan laffogato.net ve Asil yönetim paneli (geçiş dönemi) · son bildirim 25.11.2026 09:20 Kasa en geç 10 dakika içinde bırakır Kasa menünün son hâlini henüz almadı (en geç 10 dakika). Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Bilgi: Menüyü tamamen panelden almak için Önce geçiş dönemine alın (&quot;Geçiş dönemine al&quot; düğmesi): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır. Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine siteden al (şu an)"
+ },
+ "menü, siteli, geçiş, rapor yok": {
+  "ozet": "ed9150ee30da0bb5acc610aa409314e2b2987a356de70bbead508df1f0c03c4d",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan laffogato.net (bugünkü gibi) · son bildirim 25.11.2026 09:20 Kasa gün kapanınca uygular Kasa menünün son hâlini aldı. Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Bilgi: Menüyü tamamen panelden almak için Kasanın karşılaştırma raporu yok: kasada Yönetim › Site ve Asil paneli › &quot;Menüyü panelden almayı dene&quot;ye basın (eski kasada &quot;Panele geçişi dene&quot;; güncel kasa raporu kendiliğinden de gönderir); rapor buraya gelir. Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+ },
+ "menü, siteli, geçiş, engelli": {
+  "ozet": "ea1e23c05c884b2ec929578cb86bf6a67ee0593c6a88a0f2eb51cb336d7beed3",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan laffogato.net ve Asil yönetim paneli (geçiş dönemi) · son bildirim 25.11.2026 09:20 Aynı Kasa menünün son hâlini aldı. Kasanın geçiş raporu 4 engel 25.11.2026 08:30 (1 saat önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Item list incomplete Eşlendi Item 0 Bilgisi farklı Item 1 price 10 / 12 Kasada var, panelde yok Item 2 Eski site ürünü Item 3 price 10 / 12 Kasada açılacak Item 4 İki kez bağlı Item 5 price 10 / 12 Yalnız kasada Item 6 new-kind Item 7 price 10 / 12 Rapordan sonra menü değişti; kasa geçmeden önce raporu yeniden çıkarır. Bilgi: Menüyü tamamen panelden almak için Kasanın raporunda 4 engel var. Önce panelde düzeltin, sonra kasada Yönetim › Site ve Asil paneli › &quot;Menüyü panelden almayı dene&quot;ye basın (eski kasada &quot;Panele geçişi dene&quot;; güncel kasa raporu kendiliğinden de gönderir). Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+ },
+ "menü, siteli, geçiş, tek engel": {
+  "ozet": "b87ac4282e57279b63909d4963fed56530762c07f6f4863be5b1d14d2b7c7545",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu 1 engel 25.11.2026 08:30 (1 saat önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Bilgi: Menüyü tamamen panelden almak için Kasanın raporunda 1 engel var. Önce panelde düzeltin, sonra kasada Yönetim › Site ve Asil paneli › &quot;Menüyü panelden almayı dene&quot;ye basın (eski kasada &quot;Panele geçişi dene&quot;; güncel kasa raporu kendiliğinden de gönderir). Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+ },
+ "menü, siteli, geçiş, temiz": {
+  "ozet": "c661fbddd266a96df8b36faab7f7db4b7c8324cfca8ad6ab3e8a6797aede1b60",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 25.11.2026 08:30 (1 saat önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+ },
+ "menü, siteli, geçiş, eski rapor": {
+  "ozet": "00bdd3fbbdfea2ff21986d6aaf699a6682b6d26caf89d61911a44e405c392a97",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 23.11.2026 04:00 (2 gün önce) Eski Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Bilgi: Menüyü tamamen panelden almak için Kasanın son raporu 2 gün önce geldi; çok eski. Yeniden deneyin: kasada Yönetim › Site ve Asil paneli › &quot;Menüyü panelden almayı dene&quot;ye basın (eski kasada &quot;Panele geçişi dene&quot;; güncel kasa raporu kendiliğinden de gönderir). Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+ },
+ "menü, siteli, geçiş, çok eski rapor": {
+  "ozet": "c0c8ead95678f1a4f523728378690f68564d148249285e9b784a76515e6cd904",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 20.11.2026 04:00 (5 gün önce) Eski Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Bilgi: Menüyü tamamen panelden almak için Kasanın son raporu 5 gün önce geldi; çok eski. Yeniden deneyin: kasada Yönetim › Site ve Asil paneli › &quot;Menüyü panelden almayı dene&quot;ye basın (eski kasada &quot;Panele geçişi dene&quot;; güncel kasa raporu kendiliğinden de gönderir). Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+ },
+ "menü, siteli, geçiş, başka kipte rapor": {
+  "ozet": "1384bfd0dcdda0a0f882174eb6f4e308230980346c01ee448051e55603f30c07",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 25.11.2026 09:29 (1 dakika önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Bilgi: Menüyü tamamen panelden almak için Son rapor kasa geçiş dönemindeyken çıkarılmamış: kasada Yönetim › Site ve Asil paneli › &quot;Menüyü panelden almayı dene&quot;ye basın (eski kasada &quot;Panele geçişi dene&quot;; güncel kasa raporu kendiliğinden de gönderir). Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+ },
+ "menü, siteli, panelden, kasa geçecek": {
+  "ozet": "d797e9a8984b42b20faac75bccce99d28568cfbca666343fc1377581f5a8a24e",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı &quot;Panele geç&quot;e basar. Kasada şu an geçerli olan laffogato.net ve Asil yönetim paneli (geçiş dönemi) · son bildirim 25.11.2026 09:20 Kasa gün kapanınca geçer (eski kasada &quot;Panele geç&quot; bekleniyor) Kasa menünün son hâlini aldı. Kasanın geçiş raporu Engel yok 25.11.2026 09:10 (20 dakika önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine siteden al"
+ },
+ "menü, siteli, panelden": {
+  "ozet": "c83ce6e9d7ee10d945438bd9c4e28a45a30ca910d8e923566d8ad131c51cf72c",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı &quot;Panele geç&quot;e basar. Kasada şu an geçerli olan Asil yönetim paneli · son bildirim 25.11.2026 09:20 Aynı Kasa menünün son hâlini aldı. Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine siteden al"
+ },
+ "menü, sitesiz, kasada": {
+  "ozet": "d663b0bae8a5bdc1b8cb137b9b0a2404330a9861029183bc144919ece3f23e03",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Kasa (bugünkü gibi) Ürünler ve fiyatlar bugünkü gibi kasada tutulur. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (kasa kurulu değil ya da güncel değil). Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine kasadan al (şu an)"
+ },
+ "menü, sitesiz, kurulu kasa": {
+  "ozet": "d335fbdb7c409db0fe9ddbc7eb62a41adceff389367689a008b9086046f6b890",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Kasa (bugünkü gibi) Ürünler ve fiyatlar bugünkü gibi kasada tutulur. Kasada şu an geçerli olan Kasa (bugünkü gibi) · son bildirim 25.11.2026 09:20 Aynı Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine kasadan al (şu an)"
+ },
+ "menü, sitesiz, panelden": {
+  "ozet": "1119929d01eb727b527e7b6a7ff4365e3608373546f27bb2078d8221575d1c51",
+  "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Ürünler ve fiyatlar Asil yönetim panelinde tutulur; şubenin kasası güncel sürümdeyse menüyü buradan alır. Kasada şu an geçerli olan Kasa (bugünkü gibi) · son bildirim 25.11.2026 09:20 Kasa gün kapanınca uygular Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine kasadan al"
+ },
+ "şubeler, liste": {
+  "ozet": "376d6db7ed8dc2579cb61a79ca4f358e76ae64f3155e715912381af46c6fb324",
+  "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Paraşüt: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Paraşüt: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site"
+ },
+ "şubeler, asıl yönetici": {
+  "ozet": "b79fe80d1d3503c42f1d336acdf37a1d0568b7136e6636471e04407c59ad7369",
+  "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site"
+ },
+ "şubeler, boş": {
+  "ozet": "b581b66e77deae2f398aaedeef8ffcec9dfd2e4292ab122950e6e89b8e623b39",
+  "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır Henüz şube yok Şube açmak: Bu iş Yönetim konsolunda yapılır"
+ }
+}

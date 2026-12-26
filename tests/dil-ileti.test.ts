@@ -15,7 +15,26 @@ import { KOK, ciftleri, kataloglar, tsDosyalari } from "./helpers/dil-katalog";
 import { CEVRILEN } from "./helpers/dil-cevrilen.mjs";
 
 /** Eylemin kendisi Türkçe kalan bir özelliğin (asistanın öneri kartı; docs/DIL.md) */
-const TURKCE_OZELLIK = new Set(["asistan-onerisi"]);
+const TURKCE_OZELLIK = new Set([
+  "asistan-onerisi",
+  // Şube ayarlarının yalnız Türk kafesinde çizilen, Türkçe kalan kartları: paket servis; yemek kartı ve platform süreleri
+  "paket-servis",
+  "commission",
+]);
+
+/** `updateBranch`'in yalnız Yönetim konsolunun gönderdiği alanlarının (ülke, iş türü, sektör, sahiplik) reddi: konsolun sayfaları Türkçe */
+const KONSOL_ILETISI = new Set([
+  "Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede",
+  "Siteye bağlı şubenin ülkesi ve iş türü değişmez",
+  "Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez",
+  "Şubede para kaydı var: ülke ve para birimi değişmez",
+  "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez",
+  "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez",
+  "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest bırakın)",
+  "Franchise sahibinin adını yazın",
+  "Önce şubenin işletme adını ve fiş başlığını yazın (Şube ayarları › İşletme adı ve fiş)",
+  "Şubede kurulu kasa var: iş türü değişmez (önce kasayı serbest bırakın)",
+]);
 
 /** Kaynaktan okunamayan ileti (`dosya ifade`) → metni nereden gelir. Kaynağı kataloglu ve kayıtlı olmalı */
 const DEGISKENLE: Record<string, string> = {
@@ -91,6 +110,17 @@ const DEGISKENLE: Record<string, string> = {
   "src/server/staff-advances.ts problem": "advanceProblem, deleteProblem: belgeOrtakMetin",
   "src/server/staff-docs.ts problem": "docInputProblem, docFileProblem: belgeOrtakMetin",
   "src/server/actions/vardiya.ts other": "staffBranchRefusal",
+  "src/server/actions/branch-hours.ts bad.message": "weeklyHoursError: siteSaatHata",
+  "src/server/actions/branch-hours.ts r.error": "writeSiteHours: siteSaatHata",
+  "src/server/branch-features.ts error": "featureChangeError: ozellikRet",
+  "src/server/actions/menu-kaynagi.ts refused": "menuKaynagiYazimHatasi: menuKaynagiRet",
+  "src/server/actions/menu-kaynagi.ts engel": "panelKipiEngeli: menuKaynagiRet",
+  "src/server/actions/branches.ts hata": "branchChangeError: subeKuralHata",
+  "src/server/actions/branches.ts bagli": "branchSettingsCloseError: subeAyariMetin",
+  'src/server/actions/branches.ts ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : subeAyarHata.tr.sube.adVar': "subeAyarHata",
+  "src/server/actions/branches.ts ulkeCevrilemezMetni(d.ulke)": "yalnız Yönetim konsolundan (Türkçe)",
+  "src/server/actions/branches.ts sektorHata": "yalnız Yönetim konsolundan (Türkçe)",
+  "src/server/actions/branches.ts posOffConfirmText(mevcut.name)": "yalnız Yönetim konsolundan: konsol iletinin başına bakıp onay sorar, çevrilmez",
   "src/server/vardiya/draft.ts res.message": "aiErrorText(…, vardiya): taslakServisi, fotoHata",
 };
 
@@ -137,16 +167,19 @@ test("çevrilmiş ekranın çağırdığı eylem, kayıtlı olmayan Türkçe ile
   assert.ok(eylemler.includes("src/server/actions/cari.ts#payDebt") && eylemler.includes("src/server/actions/closed-days.ts#reviewClosedDay"), "eylem listesi ekranlardan okunuyor");
   const kacak = new Set<string>();
   const kullanilan = new Set<string>();
+  const konsol = new Set<string>();
   for (const x of iletiler(eylemler)) {
     if (x.dosya === SITE_YAZIMI) continue;
     const metin = await turkcesi(x);
     if (metin !== null) {
-      if (cozHata(metin, "en") === metin) kacak.add(`${x.dosya}:${x.satir} ${metin}`);
+      if (x.dosya === "src/server/actions/branches.ts" && KONSOL_ILETISI.has(metin)) konsol.add(metin);
+      else if (cozHata(metin, "en") === metin) kacak.add(`${x.dosya}:${x.satir} ${metin}`);
     } else if (DEGISKENLE[`${x.dosya} ${x.ifade}`]) kullanilan.add(`${x.dosya} ${x.ifade}`);
     else if (!MAGAZA_VERISI.test(x.dosya)) kacak.add(`${x.dosya}:${x.satir} okunamadı: ${x.ifade}`);
   }
   assert.deepEqual([...kacak], [], "iletiyi kataloga alın: new UserError(dilli(katalog, (m) => m.x)) ya da ikiDilde(…)");
   assert.deepEqual(Object.keys(DEGISKENLE).filter((k) => !kullanilan.has(k)), [], "artık kullanılmayan istisna");
+  assert.deepEqual([...KONSOL_ILETISI].filter((m) => !konsol.has(m)), [], "artık dönmeyen konsol iletisi");
 });
 
 test("iletisi kaydedilen kataloglarda aynı Türkçe cümlenin tek İngilizcesi var", async () => {

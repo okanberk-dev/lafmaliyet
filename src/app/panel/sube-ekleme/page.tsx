@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
+import { konsolNotuMetin } from "@/components/panel/konsol-notu-metin";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 
 import { SubeEklemeIcerik } from "./icerik";
 
-export const metadata: Metadata = { title: "Şube ekleme" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => konsolNotuMetin(dil).subeEkleme);
 
 /**
  * Eski adres (Ayarlar › Şube ekleme; 28 Kasım 2026'ya dek): şube ekleme ve kasa kurulumu artık yalnız Yönetim
@@ -16,8 +19,20 @@ export const metadata: Metadata = { title: "Şube ekleme" };
  */
 export default function BranchSetupPage() {
   return (
+    <Suspense fallback={<PageSkeleton rows={1} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const m = konsolNotuMetin(dil);
+  return (
     <>
-      <PageHeader path="/panel/sube-ekleme" title="Şube ekleme" description="Şube ekleme ve kasa kurulumu Yönetim konsolunda yapılır." />
+      <PageHeader path="/panel/sube-ekleme" title={m.subeEkleme} description={m.subeEklemeAciklama} dil={dil} />
       <Suspense fallback={<PageSkeleton rows={1} />}>
         <SubeEklemeIcerik />
       </Suspense>

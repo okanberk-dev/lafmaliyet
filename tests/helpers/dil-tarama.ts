@@ -315,10 +315,14 @@ export function sabitKaynakTara(dosya: string, kaynak: string, sabitler: Readonl
   const sf = ts.createSourceFile(dosya, kaynak, ts.ScriptTarget.Latest, true, /x$/.test(dosya) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const satirlar = kaynak.split("\n");
   const yerel = new Set<string>();
+  const ayarGruplari = new Set<string>();
   for (const n of sf.statements) {
     if (!ts.isImportDeclaration(n) || !n.importClause?.namedBindings || !ts.isNamedImports(n.importClause.namedBindings)) continue;
     for (const e of n.importClause.namedBindings.elements)
-      if (yollari(dosya, (n.moduleSpecifier as ts.StringLiteral).text).some((y) => sabitler.has(`${y}#${(e.propertyName ?? e.name).text}`))) yerel.add(e.name.text);
+      if (yollari(dosya, (n.moduleSpecifier as ts.StringLiteral).text).some((y) => sabitler.has(`${y}#${(e.propertyName ?? e.name).text}`))) {
+        yerel.add(e.name.text);
+        if (yollari(dosya, (n.moduleSpecifier as ts.StringLiteral).text).includes("src/lib/branch-settings/groups.ts") && /_GROUP$/.test((e.propertyName ?? e.name).text)) ayarGruplari.add(e.name.text);
+      }
   }
   const out: Bulgu[] = [];
   const serbest = (n: ts.Node): boolean => {
@@ -330,9 +334,11 @@ export function sabitKaynakTara(dosya: string, kaynak: string, sabitler: Readonl
     }
     return false;
   };
+  /** Şube ayarı grubu (`CALENDAR_GROUP`) okuma ve yazmada nesne olarak geçer; ekrana çıkabilecek yanı adıdır (`.label`, src/lib/branch-settings/metin.ts çevirir) */
+  const grupNesnesi = (n: ts.Identifier) => ayarGruplari.has(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n && n.parent.name.text === "label");
   const gez = (n: ts.Node): void => {
     if (ts.isImportDeclaration(n) || ts.isTypeNode(n)) return;
-    if (ts.isIdentifier(n) && yerel.has(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n) && !serbest(n)) {
+    if (ts.isIdentifier(n) && yerel.has(n.text) && !grupNesnesi(n) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n) && !serbest(n)) {
       const satir = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line;
       if (!/dil-sabit:/.test(satirlar[satir] ?? "") && !/dil-sabit:/.test(satirlar[satir - 1] ?? "")) out.push({ dosya, satir: satir + 1, kural: "sabit", metin: n.text });
     }

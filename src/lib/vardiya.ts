@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
-import { hataKaydet, zMetin } from "@/lib/dil/hata";
+import { cozHata, hataKaydet, zMetin } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { can, openableHref } from "@/lib/roles";
 import { addDays, isCalendarDate } from "@/lib/reminders";
@@ -158,11 +158,11 @@ const CLOCK_TEXT = /^\d{1,2}[:.]\d{2}$/;
  * Şube ayarına girilen saatler ("09:00", "18:00") → hazır vardiyanın dakikaları. Kutunun okuyucusuyla (parseShiftCell)
  * aynı kural: bitiş başlangıçtan önceyse ertesi gün (akşamcı 16:00–01:00), en geç ertesi gün 06:00, en çok 16 saat
  */
-export function presetHours(start: string, end: string): { startMin: number; endMin: number } | { error: string } {
-  if (!CLOCK_TEXT.test(start.trim()) || !CLOCK_TEXT.test(end.trim())) return { error: "Başlangıç ve bitiş saatini seçin." };
+export function presetHours(start: string, end: string, dil: Dil = "tr"): { startMin: number; endMin: number } | { error: string } {
+  if (!CLOCK_TEXT.test(start.trim()) || !CLOCK_TEXT.test(end.trim())) return { error: vardiyaOrtakMetin(dil).hazirRet.saatSecin };
   const p = parseShiftCell(`${start.trim()}-${end.trim()}`);
-  if (!p.ok) return { error: p.error };
-  if (p.cell?.kind !== "work") return { error: "Başlangıç ve bitiş saatini seçin." };
+  if (!p.ok) return { error: cozHata(p.error, dil) };
+  if (p.cell?.kind !== "work") return { error: vardiyaOrtakMetin(dil).hazirRet.saatSecin };
   return { startMin: p.cell.startMin, endMin: p.cell.endMin };
 }
 
@@ -173,9 +173,9 @@ export function validPresetMinutes(startMin: unknown, endMin: unknown): boolean 
 }
 
 /** Hazır vardiyaların birlikte sorunu: sabahçı ve akşamcı aynı saatlerde olamaz (hücrenin adı saatlerden türer) */
-export function shiftPresetsError(list: readonly SavedShiftPreset[]): string | null {
+export function shiftPresetsError(list: readonly SavedShiftPreset[], dil: Dil = "tr"): string | null {
   const [a, b] = list;
-  if (a && b && a.startMin === b.startMin && a.endMin === b.endMin) return "Sabahçı ve akşamcı aynı saatlerde olamaz: hücrenin adı saatlerden türer.";
+  if (a && b && a.startMin === b.startMin && a.endMin === b.endMin) return vardiyaOrtakMetin(dil).hazirRet.ayniSaat;
   return null;
 }
 

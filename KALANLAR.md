@@ -16,9 +16,8 @@ yazılımcı değildir: kısa ve sade Türkçe yazılır.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.171.1 (göç 0158'e kadar) |
+| Yayındaki panel | 0.172.0 (göç 0158'e kadar) |
 | Yayındaki kasa | 0.125.0 |
-| Şubeler ve şube ayarlarının İngilizcesi | panel #643, dal `dil-sube-ayar`, 0.172.0 olacak; yazıldı, bağımsız inceleme bekliyor |
 | Satış aramasında ürünün son bilinen yeri | kasa #467, dal `kasa-raf-yeri`, 0.126.0 olacak; yazıldı, bağımsız inceleme bekliyor |
 | Depodaki ürünleri bölümlere hızlı ayırma | panel #645, dal `bolumlere-ayirma`, 0.173.0 olacak; yazıldı, bağımsız inceleme bekliyor |
 <!-- /durum -->
@@ -62,7 +61,7 @@ Tarif sütunundaki kısaltmalar `plan/` klasöründeki dosyalardır: KALAN = `KA
 | 4 | T12 | kasa | Etiket için kendi kâğıt ölçüsünü yazma | ETİKET G5 |
 | 5 | T13 | kasa | Fiyatı değişen ürünlerin etiket listesi | ETİKET K5. Göçlü (yalnız yeni tablo). T12'den sonra |
 | 6 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
-| 7 | P3 | panel | Kasa bağlantısı, geçiş günü ve anahtar ekranlarının İngilizcesi | DİL P3. #643'ten sonra |
+| 7 | P3 | panel | Kasa bağlantısı, geçiş günü ve anahtar ekranlarının İngilizcesi | DİL P3. Yurt dışı mağazasının yöneticisi bu kartı bugün Türkçe görüyor |
 | 8 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4 |
 | 9 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
 | 10 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
@@ -193,7 +192,16 @@ açılır; Bölümsüz'deki mal okutmayla, sayımdaki raf notuyla ya da sayımla
 ekranında ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Hızlı ayırma). Kalan: raf notu yanlış yazılmış okutma "Birden çok yerde
 sayıldı"da görünür, not sayımın sayfasından düzeltilir; geçmiş taşımalar listesinden geri alma yok (yalnız son taşımanınki).
 
-**PR'da: sayfa açılırken yapılan okutma "Son okutmalar"da kalır (dal `son-okutma-ve-sube-listesi`, #644, 0.171.1, göç yok).** Kafeye
+**Birleşti (26 Aralık): Şubeler ve şube ayarları okuyanın dilinde (dal `dil-sube-ayar`, #643, 0.172.0, göç yok).** Şubeler, düzenleme penceresi, bir
+şubenin ayar kartları, özellik ve ayar adları ile bu ekranların eylemlerinin iletileri iki dilde; Türkçesi, saklanan satır ve işlem geçmişi aynı
+([docs/DIL.md](docs/DIL.md) › Hangi ekran İngilizce). Kalanlar:
+
+1. Şube ayarlarında Türkçe kalan kartlar (İngilizce sayfada `lang="tr"`): AsilPOS bağlantısı, eski anahtar ve kasa durumu Kasa ve bağlantılar
+   dalgasında; yemek kartı ve platform süreleri Komisyonlar'la birlikte. Paket servis ve Paraşüt yalnız Türk kafesinin, çevrilmez.
+2. Yalnız Yönetim konsolundan yapılan işlerin iletileri (şube açma, kapatma, silme, tür, ülke, iş türü, kasa kurulumu ve anahtarı)
+   konsolla çevrilir (`tests/dil-ileti.test.ts` › `KONSOL_ILETISI`).
+
+**Birleşti (26 Aralık): sayfa açılırken yapılan okutma "Son okutmalar"da kalır (dal `son-okutma-ve-sube-listesi`, #644, 0.171.1, göç yok).** Kafeye
 kilitli hesabın sayfa verisinde mağaza ve yurt dışı şubelerinin adı, kimliği ve para birimi de artık yok (`kabukSubeleri`); ekranı aynı.
 
 **Birleşti (26 Aralık): ürünün rafı Ürün bul'dan düzeltilir, transferde raf notları taşınır (dal `raf-duzeltme`, #642, 0.171.0; göç 0158: yalnız yeni
@@ -213,9 +221,7 @@ bilgileri", parola onayı, Roller kartı ve kullanıcı eylemlerinin iletileri i
 e-posta aynı. Karar: mağaza seçiliyken Roller kartı o mağazanın açık ekranlarını anlatır, kafede ve "Tümü"de tablo eskisi; ekleme
 ve düzenlemede rol açıklaması kişinin formda seçilen şubesini izler ([docs/DIL.md](docs/DIL.md) › Mağazanın sözü). Kalanlar:
 
-1. Sonraki PR: Şubeler, bir şubenin ayarları, özellik ve ayar adları (`src/lib/branch-features.ts`, `src/lib/branch-settings/`) ve şube
-   eylemlerinin iletileri (`branches.ts`, `branch-settings.ts`). Yüklenirken görünen başlıkları da o PR'da
-   (`tests/dil-iskelet.test.ts` › `SONRAKI`). Yalnız Türk kafesinin gördüğü kartlar (paket servis, Paraşüt) Türkçe kalır.
+1. Yapıldı (#643): Şubeler, bir şubenin ayarları, özellik ve ayar adları, şube eylemlerinin iletileri ve yüklenen başlıkları.
 2. Yönetim konsolunun Kullanıcılar'la ortak parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla çevrilir.
 
 **Birleşti (26 Aralık): asistan kasadan çıkanları, zayi ve ikramı, komisyonu, günlük ciroyu ve bugünün içgörülerini okur (dal

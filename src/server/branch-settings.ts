@@ -3,11 +3,11 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Dil } from "@/lib/dil";
-import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { dilli, hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { kasaHata } from "@/lib/kasa-hata-metin";
 import { sortBranches, type BranchRow } from "@/lib/branches";
 import { branchSettingGroup, groupReadIds, legacyOwnerId, plainFields, type BranchSettingGroup } from "@/lib/branch-settings/groups";
-import { ayarGrubuCumlede } from "@/lib/branch-settings/metin";
+import { ayarGrubuCumlede, subeAyariMetin } from "@/lib/branch-settings/metin";
 import { settingCloseError, settingLinkError, settingMode, settingSource, type SettingLink, type SettingMode } from "@/lib/branch-settings/rules";
 import { OBUR_SUBE, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 import { UserError } from "@/server/actions/util";
@@ -323,8 +323,9 @@ export async function branchSettingsCloseError(db: Reader, branch: Pick<BranchRo
   // Yeni adlı satır grubun yazılan adına sayılır (ad değişikliği; groupReadIds)
   const idOf = (grp: string) => groups.find((g) => groupReadIds(g).includes(grp))?.id ?? grp;
   for (const r of rows) byGroup.set(idOf(r.grp), [...(byGroup.get(idOf(r.grp)) ?? []), r]);
-  const err = settingCloseError(groups, branch, byGroup, branches);
-  if (err) return err;
+  // Metin Türkçe döner; İngilizcesi kayıt defterinde (eylem isteğin diline çevirir)
+  const err = (dil: Dil) => settingCloseError(groups, branch, byGroup, branches, undefined, dil);
+  if (err("tr")) return hataKaydet(ikiDilde((dil) => err(dil)!));
   // Kapalı şubeye bağlı satır kalmasın (kapalı şubeden de olsa: silmede yabancı anahtar reddeder)
   const [linked] = await db
     .select({ branchId: s.branchSettings.branchId })
@@ -333,7 +334,7 @@ export async function branchSettingsCloseError(db: Reader, branch: Pick<BranchRo
     .limit(1);
   if (linked) {
     const who = branches.find((b) => b.id === linked.branchId)?.name ?? linked.branchId;
-    return `${who} bir ayarında ${branch.name} şubesini kullanıyor; önce Şube ayarları'ndan ayırın`;
+    return hataKaydet(dilli(subeAyariMetin, (m) => m.kapatRetBag(who, branch.name)));
   }
   return null;
 }

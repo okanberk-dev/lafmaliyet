@@ -105,7 +105,7 @@ test("kaynak: eylem yalnız yönetici, yalnız siteye bağlı şube, sunucuda ye
   assert.match(action, /^"use server";/);
   assert.match(action, /const me = await requireAdmin\((?:"sube")?\);\s*const d = input\.parse\(raw\);/);
   assert.match(action, /if \(!hasFeature\(branch, "site"\)\) throw new UserError/);
-  assert.match(action, /const bad = weeklyHoursError\(d\.weeklyHours\);/);
+  assert.match(action, /const bad = weeklyHoursError\(d\.weeklyHours, "tr"\);/);
   const page = readFileSync(join(ROOT, "src/app/panel/subeler/[id]/page.tsx"), "utf8");
   assert.match(page, /hasFeature\(branch, "site"\) \? \(\s*<Suspense fallback=\{null\}>\s*<BranchHoursSection/);
 });

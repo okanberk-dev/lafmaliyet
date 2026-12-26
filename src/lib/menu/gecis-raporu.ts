@@ -1,5 +1,6 @@
-import { KASA_PANELE_GECIS } from "../asilpos/kasa-yollari";
 import { BRANCH_ID_PATTERN } from "../branches";
+import type { Dil } from "../dil";
+import { menuKaynagiMetinleri, menuKaynagiRet } from "./menu-kaynagi-metin";
 import { MENU_ISARET_DESENI, MENU_KAYNAKLARI, type MenuKaynagi } from "./pos-menu";
 
 /**
@@ -34,27 +35,12 @@ export const GECIS_SAYI_ALANLARI = ["eslesen", "alanFarki", "kasadaVar", "eskiSi
 export type GecisSayiAlani = (typeof GECIS_SAYI_ALANLARI)[number];
 
 /** Sayıların ekrandaki adı (sade Türkçe, TERİM-1; iç alan adları `GECIS_SAYI_ALANLARI` aynen kalır) */
-export const GECIS_SAYI_ADI: Record<GecisSayiAlani, string> = {
-  eslesen: "Panelle eşlenen",
-  alanFarki: "Fiyatı, KDV'si, adı ya da kategorisi farklı olan",
-  kasadaVar: "Kasada var, panelde yok",
-  eskiSite: "Kasada kalmış eski site ürünü",
-  paneldeVar: "Panelde var, kasada yok",
-  cakisan: "Aynı site ürününe iki kez bağlı",
-  yerel: "Yalnız kasada",
-  zatenPanel: "Zaten panelden gelen",
-};
+export const gecisSayiAdi = (dil: Dil = "tr"): Record<GecisSayiAlani, string> => menuKaynagiMetinleri(dil).sayi;
+export const GECIS_SAYI_ADI = gecisSayiAdi("tr");
 
 /** Satır türlerinin ekrandaki adı (kasa `GecisSatirTuru`; tür değerleri aynen kalır); tanınmayan tür adıyla gösterilir */
-export const GECIS_SATIR_ADI: Record<string, string> = {
-  eslesen: "Eşlendi",
-  "alan-farki": "Bilgisi farklı",
-  "kasada-var": "Kasada var, panelde yok",
-  "eski-site": "Eski site ürünü",
-  "panelde-var": "Kasada açılacak",
-  cakisan: "İki kez bağlı",
-  yerel: "Yalnız kasada",
-};
+export const gecisSatirAdi = (tur: string, dil: Dil = "tr"): string => menuKaynagiMetinleri(dil).satir[tur] ?? tur;
+export const GECIS_SATIR_ADI = menuKaynagiMetinleri.tr.satir;
 
 export interface GecisRaporuSatiri {
   tur: string;
@@ -200,31 +186,38 @@ export function raporYasi(r: SaklananGecisRaporu, now: Date): number {
   return now.getTime() - Date.parse(r.alindi);
 }
 
-/** "3 saat", "12 dakika", "2 gün" */
-export function sureMetni(ms: number): string {
+/** Sürenin birimi ve sayısı: bir saatten kısaysa dakika (en az 1), iki günden kısaysa saat, değilse gün */
+function sureOf(ms: number): { birim: "dakika" | "saat" | "gun"; n: number } {
   const dk = Math.max(0, Math.floor(ms / 60_000));
-  if (dk < 60) return dk <= 1 ? "1 dakika" : `${dk} dakika`;
+  if (dk < 60) return { birim: "dakika", n: Math.max(1, dk) };
   const sa = Math.floor(dk / 60);
-  if (sa < 48) return `${sa} saat`;
-  return `${Math.floor(sa / 24)} gün`;
+  return sa < 48 ? { birim: "saat", n: sa } : { birim: "gun", n: Math.floor(sa / 24) };
 }
 
-const DENE = KASA_PANELE_GECIS.dene;
+/** "3 saat", "12 dakika", "2 gün" */
+export function sureMetni(ms: number, dil: Dil = "tr"): string {
+  const { birim, n } = sureOf(ms);
+  return menuKaynagiMetinleri(dil).sure[birim](n);
+}
 
 /**
  * `panel` kipine almanın şartı (tasarım §5.3: "Engelleyen satır varken panelde kip `panel`'e alınamaz"). Ekran ve eylem aynı
  * işlevi çağırır; eylem menü kilidinin altında, kayıttaki kip ve raporla. Alınabiliyorsa null, değilse nedeni (sade
- * Türkçe). Kip zaten `panel`'se null (eylem hiçbir şey yazmaz)
+ * Türkçe; İngilizcesi menu-kaynagi-metin.ts). Kip zaten `panel`'se null (eylem hiçbir şey yazmaz)
  */
-export function panelKipiEngeli(input: { mevcut: MenuKaynagi; rapor: SaklananGecisRaporu | null; now: Date }): string | null {
+export function panelKipiEngeli(input: { mevcut: MenuKaynagi; rapor: SaklananGecisRaporu | null; now: Date }, dil: Dil = "tr"): string | null {
   const { mevcut, rapor, now } = input;
+  const ret = menuKaynagiRet(dil);
   if (mevcut === "panel") return null;
-  if (mevcut !== "karma") return "Önce geçiş dönemine alın (\"Geçiş dönemine al\" düğmesi): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır.";
-  if (!rapor) return `Kasanın karşılaştırma raporu yok: ${DENE}; rapor buraya gelir.`;
-  if (rapor.kip !== "karma") return `Son rapor kasa geçiş dönemindeyken çıkarılmamış: ${DENE}.`;
+  if (mevcut !== "karma") return ret.onceKarma;
+  if (!rapor) return ret.raporYok;
+  if (rapor.kip !== "karma") return ret.raporKarmaDegil;
   const yas = raporYasi(rapor, now);
-  if (yas > GECIS_RAPORU_TAZE_MS) return `Kasanın son raporu ${sureMetni(yas)} önce geldi; çok eski. Yeniden deneyin: ${DENE}.`;
-  if (raporEngelli(rapor)) return `Kasanın raporunda ${engelSayisi(rapor)} engel var. Önce panelde düzeltin, sonra ${DENE}.`;
+  if (yas > GECIS_RAPORU_TAZE_MS) {
+    const { birim, n } = sureOf(yas);
+    return { dakika: ret.eskiDakika, saat: ret.eskiSaat, gun: ret.eskiGun }[birim](n);
+  }
+  if (raporEngelli(rapor)) return ret.engelli(engelSayisi(rapor));
   return null;
 }
 

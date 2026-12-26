@@ -6,6 +6,8 @@ import { profilDegisiyor } from "@/lib/asilpos/profil";
 import { type BranchFeature, branchFeatures, featureBranches, featureChangeError, featureLabel, featureOffText, staffFeatureError, withFeature } from "@/lib/branch-features";
 import { sortBranches } from "@/lib/branches";
 import { magazaDiliCoz } from "@/lib/dil";
+import { kasaHata } from "@/lib/kasa-hata-metin";
+import { ozellikRet } from "@/lib/ozellik-metin";
 import { magazaKilidi } from "@/lib/perakende/magaza-yetkileri";
 import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { KAPSAM_METINLERI, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
@@ -16,7 +18,7 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { rafOzelligiIsareti } from "@/server/perakende/raf-yeri";
-import { ikiDilde } from "@/lib/dil/hata";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { UserError } from "@/server/user-error";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -55,13 +57,13 @@ export async function setBranchFeatureTx(
       .from(s.branches),
   );
   const branch = rows.find((b) => b.id === d.branchId);
-  if (!branch) throw new UserError("Şube bulunamadı");
+  if (!branch) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
   const error = featureChangeError(branch, d.feature, d.on, rows);
   if (error) {
     // Tek şubelik özelliği (karaoke) tutan şube şubelerle sınırlı yöneticinin değilse adı söylenmez
     const kisi = kapsamliKisiOf();
     if (kisi && !featureChangeError(branch, d.feature, d.on, rows.filter((b) => yoneticiSubeyiGorur(kisi, b.id)))) {
-      throw new UserError(`${featureLabel(d.feature)} başka bir şubede açık (yalnız bir şubede olabilir)`);
+      throw new UserError(ikiDilde((dil) => ozellikRet(dil).baskaSubede(featureLabel(d.feature, dil))));
     }
     throw new UserError(error);
   }

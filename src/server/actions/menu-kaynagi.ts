@@ -6,7 +6,9 @@ import { z } from "zod";
 import { hasFeature } from "@/lib/branch-features";
 import { POS_MENU_GROUP } from "@/lib/branch-settings/groups";
 import { BRANCH_ID_MAX } from "@/lib/branches";
-import { dateTimeTR } from "@/lib/format";
+import { dilli } from "@/lib/dil/hata";
+import { dateTimeTR } from "@/lib/format"; // dil-sabit: işlem geçmişi
+import { kasaHata } from "@/lib/kasa-hata-metin";
 import { panelKipiEngeli } from "@/lib/menu/gecis-raporu";
 import { MENU_KAYNAKLARI, menuKaynagiMetni, menuKaynagiYazimHatasi, panelRaporsuz } from "@/lib/menu/pos-menu";
 import { requireAdmin } from "@/server/auth/dal";
@@ -40,7 +42,7 @@ export async function setMenuKaynagi(raw: z.input<typeof input>) {
     const d = input.parse(raw);
     kapsamKaydiKapisi(d.branchId, me);
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
-    if (!branch || branch.kind !== "fiziksel") throw new UserError("Şube bulunamadı; sayfayı yenileyin");
+    if (!branch || branch.kind !== "fiziksel") throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadiSayfayiYenileyin));
     const site = hasFeature(branch, "site");
     // Sitesiz şube: kasası kurulu değilse `panel` raporsuz (siteli şubede kasa durumu okunmaz, kural bugünkü gibi)
     const raporsuz = !site && panelRaporsuz(site, (await loadKasaDurumu(branch.id)).durum === "kurulu");
@@ -53,15 +55,15 @@ export async function setMenuKaynagi(raw: z.input<typeof input>) {
       // `panel`: kasanın raporu şartı (tasarım §5.3: engelleyen satır varken eylem reddeder)
       let not = "";
       if (d.kaynak === "panel" && raporsuz) {
-        if (before !== "panel") not = " (kasası kurulu değil; kasanın raporu gerekmez)";
+        if (before !== "panel") not = " (kasası kurulu değil; kasanın raporu gerekmez)"; // dil-sabit: işlem geçmişi
       } else if (d.kaynak === "panel") {
         const rapor = await readGecisRaporu(tx, branch.id);
-        const engel = panelKipiEngeli({ mevcut: before, rapor, now: new Date() });
+        const engel = panelKipiEngeli({ mevcut: before, rapor, now: new Date() }, "tr");
         if (engel) throw new UserError(engel);
-        if (rapor && before !== "panel") not = ` (kasanın raporu engelsiz: ${rapor.sayilar.eslesen} eşleşen, ${rapor.sayilar.paneldeVar} açılacak; ${dateTimeTR(rapor.alindi)})`;
+        if (rapor && before !== "panel") not = ` (kasanın raporu engelsiz: ${rapor.sayilar.eslesen} eşleşen, ${rapor.sayilar.paneldeVar} açılacak; ${dateTimeTR(rapor.alindi)})`; // dil-sabit: işlem geçmişi
       }
       const w = await writeMenuKaynagi(tx, branch.id, d.kaynak, me.name);
-      if (w.changed) await logSetting(tx, me, "Menünün kaynağı", `${branch.name}: ${menuKaynagiMetni(before, site)} → ${menuKaynagiMetni(d.kaynak, site)}${not}`, branch.id);
+      if (w.changed) await logSetting(tx, me, "Menünün kaynağı", `${branch.name}: ${menuKaynagiMetni(before, site, "tr")} → ${menuKaynagiMetni(d.kaynak, site, "tr")}${not}`, branch.id); // dil-sabit: işlem geçmişi
       return w;
     });
     if (r.changed) refresh();
