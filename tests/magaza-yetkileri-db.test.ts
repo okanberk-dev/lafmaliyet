@@ -87,6 +87,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let b: typeof import("../src/server/perakende/stok-belgesi");
   let k: typeof import("../src/server/perakende/katalog");
   let ub: typeof import("../src/server/perakende/urun-bul");
+  let rk: typeof import("../src/server/perakende/raf-kaydi");
   let ia: typeof import("../src/server/perakende/ice-aktarma");
   let sd: typeof import("../src/server/perakende/sayim-dosya");
   let d: typeof import("../src/server/perakende/ic-depo");
@@ -167,6 +168,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     b = await import("../src/server/perakende/stok-belgesi");
     k = await import("../src/server/perakende/katalog");
     ub = await import("../src/server/perakende/urun-bul");
+    rk = await import("../src/server/perakende/raf-kaydi");
     ia = await import("../src/server/perakende/ice-aktarma");
     sd = await import("../src/server/perakende/sayim-dosya");
     d = await import("../src/server/perakende/ic-depo");
@@ -280,6 +282,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     if (arsiv) await bl.bolumArsivle(kisi.ana, "nairobi", yetkiDeposu, id);
     return id;
   };
+  const nairobiUrunu = async () => (await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "nairobi")).orderBy(s.perakendeUrunler.id).limit(1))[0].id;
   /** "Yetki deposu"nun yeni bölümündeki 1 adedi Bölümsüz'e taşır */
   const bolumTasiOrnegi = async (x: Kisi) => {
     const kaynakBolumId = await tazeBolum();
@@ -503,6 +506,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     ],
     "depo-dagilimi": [{ ad: "urunBul (dağılım)", yap: (x) => ub.urunBul(x, "nairobi", "8680000000013"), ret: { subesiz: k.KATALOG_SUBESIZ, baska: BASKA_KATALOG } }],
     "son-yer": [{ ad: "urunBul (son bilinen yer)", yap: (x) => ub.urunBul(x, "nairobi", "8680000000013"), ret: { subesiz: k.KATALOG_SUBESIZ, baska: BASKA_KATALOG } }],
+    "yer-duzelt": [{ ad: "urunYeriYaz", yap: async (x) => rk.urunYeriYaz(x, "nairobi", { urunId: await nairobiUrunu(), depoId: null, raflar: [`R${++depoSayac}`] }), ret: { subesiz: k.KATALOG_SUBESIZ, baska: BASKA_KATALOG } }],
   });
 
   // ---------------------------------------------------------------- Eylem satırları
@@ -1043,6 +1047,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "yer-sec": ["belgeAc (mal kabul, depo)", "belgeAc (sayım, depo)"],
       "depo-dagilimi": ["urunBul (dağılım)"],
       "son-yer": ["urunBul (son bilinen yer)"],
+      "yer-duzelt": ["urunYeriYaz"],
     };
   }
 });

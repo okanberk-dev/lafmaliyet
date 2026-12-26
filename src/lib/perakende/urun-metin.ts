@@ -238,6 +238,15 @@ export interface UrunMetinleri {
   /** Son bilinen yer (src/lib/perakende/raf-yeri.ts) */
   sonYer: string;
   sonBilgi: (an: string) => string;
+  yer: {
+    duzelt: string;
+    yaz: string;
+    baslik: string;
+    depo: string;
+    raf: string;
+    ekle: string;
+    ipucu: string;
+  };
   // Ürün bul
   okutEtiket: string;
   okutYerTutucu: string;
@@ -473,6 +482,15 @@ const TR: UrunMetinleri = {
   denemeStogu: "Deneme stoğu",
   sonYer: "Son bilinen yeri",
   sonBilgi: (an) => `son bilgi: ${an}`,
+  yer: {
+    duzelt: "Düzelt",
+    yaz: "Yer yaz",
+    baslik: "Ürünün yeri",
+    depo: "Depo",
+    raf: "Raf",
+    ekle: "Raf ekle",
+    ipucu: "Boş bırakırsanız yer gösterilmez. Stok değişmez",
+  },
   okutEtiket: "Okut ya da kodu yaz",
   okutYerTutucu: "Barkod ya da stok kodu",
   bul: "Bul",
@@ -705,6 +723,15 @@ const EN: UrunMetinleri = {
   denemeStogu: "Training stock",
   sonYer: "Last known location",
   sonBilgi: (an) => `last noted: ${an}`,
+  yer: {
+    duzelt: "Change",
+    yaz: "Add location",
+    baslik: "Product location",
+    depo: "Stockroom",
+    raf: "Shelf",
+    ekle: "Add shelf",
+    ipucu: "Leave empty to show no location. Stock doesn't change",
+  },
   okutEtiket: "Scan or type the code",
   okutYerTutucu: "Barcode or SKU",
   bul: "Find",

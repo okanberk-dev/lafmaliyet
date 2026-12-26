@@ -396,7 +396,7 @@ test("kapı: Ürünler eylemleri katalog.yonet, Ürün bul eylemleri stok.say il
   for (const ad of ["magazaUrunuKaydet", "magazaUrunuArsivle", "magazaUrununuAc", "magazaTopluOnizle", "magazaTopluUygula"]) {
     assert.match(govde(ad), /const me = await requireCan\("katalog\.yonet", "sube"\);/, ad);
   }
-  for (const ad of ["magazaUrunBul", "magazaUrunKarti", "magazaUrunAdlaBul"]) assert.match(govde(ad), /const me = await requireCan\("stok\.say", "sube"\);/, ad);
+  for (const ad of ["magazaUrunBul", "magazaUrunKarti", "magazaUrunAdlaBul", "magazaUrunYeriKaydet"]) assert.match(govde(ad), /const me = await requireCan\("stok\.say", "sube"\);/, ad);
   assert.doesNotMatch(src, /requireUser\(/);
   assert.match(src, /import \{ magazaKisisiOf as kisiOf \} from "@\/server\/perakende\/kisi";/);
   assert.match(

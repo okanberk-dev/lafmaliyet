@@ -299,6 +299,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     eylemler: ["magazaUrunBul", "magazaUrunKarti"],
     not: { personel: "kör sayımda da görünür, miktar yok" },
   },
+  { id: "yer-duzelt", tur: "eylem", ad: "Ürünün yerini düzeltmek ve yazmak (Ürün bul)", yetenek: ["stok.say"], eylemler: ["magazaUrunYeriKaydet"], not: { personel: "sayım sürerken de; stok değişmez" } },
   {
     id: "deger",
     tur: "eylem",

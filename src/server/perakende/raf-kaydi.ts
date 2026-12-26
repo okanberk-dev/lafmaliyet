@@ -159,7 +159,7 @@ export async function urunYeriYaz(kisi: StokKisisi, subeId: string, girdi: unkno
 }
 
 /** Ürün bul'un yer penceresinde seçilecek depolar: arşivde olmayanlar, ada göre; İç depolar kapalıysa boş. Kapısız, sunucu içi */
-export async function yerDepolari(db: DB, subeId: string): Promise<{ id: number; ad: string }[]> {
+export async function yerDepolari(subeId: string, db: DB = getDb()): Promise<{ id: number; ad: string }[]> {
   const b = s.branches;
   const [sube] = await db.select({ id: b.id, kind: b.kind, active: b.active, features: b.features }).from(b).where(eq(b.id, subeId));
   if (!sube || !hasFeature(sube, "stok") || !hasFeature(sube, "icdepo")) return [];

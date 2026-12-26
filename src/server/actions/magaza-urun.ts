@@ -27,6 +27,7 @@ import {
 } from "@/server/perakende/katalog";
 import { etiketOzeti, magazaIciKodVer, type EtiketOzeti, type KodSonucu } from "@/server/perakende/etiket";
 import { magazaKisisiOf as kisiOf } from "@/server/perakende/kisi";
+import { urunYeriYaz, type YerGirdisi } from "@/server/perakende/raf-kaydi";
 import { urunAdlaBul, urunBul, urunKarti, type AdlaBulunanlar, type UrunKarti } from "@/server/perakende/urun-bul";
 import { UserError } from "@/server/user-error";
 
@@ -209,6 +210,21 @@ export async function magazaUrunKarti(subeId: string, id: number): Promise<UrunB
     const me = await requireCan("stok.say", "sube");
     const r = await sarmala(() => urunKarti(kisiOf(me), String(subeId), Number(id), getDb()));
     return r.ok ? { ok: true, kart: r.deger } : r;
+  });
+}
+
+/**
+ * Ürün bul'da ürünün bir yerdeki raflarını düzeltmek ya da yazmak (liste yerin tamamıdır, boşsa yer gösterilmez). Stok ve sayım
+ * değişmez. Yanıt yenilenmiş karttır. Kapı `stok.say`: sayımda raf notunu yazabilen düzeltebilir
+ */
+export async function magazaUrunYeriKaydet(subeId: string, girdi: YerGirdisi): Promise<{ ok: true; degisti: boolean; kart: UrunKarti } | EylemHatasi> {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.say", "sube");
+    const r = await sarmala(async () => {
+      const { degisti } = await urunYeriYaz(kisiOf(me), String(subeId), girdi, getDb());
+      return { degisti, kart: await urunKarti(kisiOf(me), String(subeId), girdi.urunId, getDb()) };
+    });
+    return r.ok ? { ok: true, ...r.deger } : r;
   });
 }
 

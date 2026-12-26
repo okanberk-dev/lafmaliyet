@@ -258,6 +258,8 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     assert.ok((await urunEylemi.magazaAzVarsayilaniKaydet(NAIROBI, 5)).ok, "mağazanın az kalan eşiği");
     const bul = await urunEylemi.magazaUrunBul(NAIROBI, "8680000000013");
     assert.ok(bul.ok && bul.kart?.urun.id === urunler.nairobi, "Ürün bul");
+    const yer = await urunEylemi.magazaUrunYeriKaydet(NAIROBI, { urunId: urunler.nairobi, depoId: null, raflar: ["R1"] });
+    assert.deepEqual(yer.ok && [yer.degisti, yer.kart.raflar?.map((y) => y.raflar)], [true, [["R1"]]], "Ürünün yeri");
     const st = await sayfada(async () => ozet.stokOzetiEkrani(kapi.stokKisisiOf(await dal.requireCan("stok.onay", "sube")), NAIROBI, {}, db));
     assert.ok(st, "stok özeti");
   });
@@ -332,6 +334,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["ürün bul", await urunEylemi.magazaUrunBul(MOMBASA, "8680000000099"), M.KAYIT],
         ["ürün kartı", await urunEylemi.magazaUrunKarti(MOMBASA, urunler.mombasa), M.KAYIT],
         ["ürün adla arama", await urunEylemi.magazaUrunAdlaBul(MOMBASA, "deneme"), M.KAYIT],
+        ["ürünün yeri", await urunEylemi.magazaUrunYeriKaydet(MOMBASA, { urunId: urunler.mombasa, depoId: null, raflar: ["R1"] }), M.YAZIM],
         // Olmayan şube de aynı cümleyi alır: bir şubenin var olup olmadığı anlaşılmaz
         ["olmayan şube", await urunEylemi.magazaUrunBul("boyle-sube-yok", "1"), M.KAYIT],
       ];

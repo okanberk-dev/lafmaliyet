@@ -2,6 +2,7 @@ import { EyeOff } from "lucide-react";
 import { Fragment } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { kartRaflari, rafTarihi, type RafYeri } from "@/lib/perakende/raf-yeri";
@@ -135,14 +136,15 @@ export function StokBilgisi({ stok, birim, b, kisa, tasi, className }: { stok: S
 
 /**
  * Ürünün son bilinen yeri (uygulanmış sayımın raf notu ya da bölümü): yer başına en çok üç raf, gerisi "+2", yanında o yerin günü.
- * Mağaza'nın notunda yer adı yazmaz, deponunkinde deponun adı. Miktar yoktur; kör sayımda da görünür. `kisa`: çeşit satırı
+ * Mağaza'nın notunda yer adı yazmaz, deponunkinde deponun adı. Miktar yoktur; kör sayımda da görünür. `kisa`: çeşit satırı.
+ * `onDuzelt`: her yerin kendi "Düzelt" düğmesi
  */
-export function SonYer({ yerler, b, kisa }: { yerler: readonly RafYeri[] | undefined; b: Bicim; kisa?: boolean }) {
+export function SonYer({ yerler, b, kisa, onDuzelt }: { yerler: readonly RafYeri[] | undefined; b: Bicim; kisa?: boolean; onDuzelt?: (yer: RafYeri) => void }) {
   if (!yerler?.length) return null;
   const m = urunMetinleri(b.dil);
   const satirlar = yerler.map((y) => {
     const { gorunen, fazla } = kartRaflari(y.raflar);
-    return { yer: y.depoId ?? "magaza", raf: `${y.depoAdi === null ? "" : `${y.depoAdi}: `}${gorunen.join(", ")}${fazla ? ` +${fazla}` : ""}`, tarih: rafTarihi(y.an, b.yerel, b.saatDilimi) };
+    return { y, yer: y.depoId ?? "magaza", raf: `${y.depoAdi === null ? "" : `${y.depoAdi}: `}${gorunen.join(", ")}${fazla ? ` +${fazla}` : ""}`, tarih: rafTarihi(y.an, b.yerel, b.saatDilimi) };
   });
   if (kisa)
     return (
@@ -154,10 +156,17 @@ export function SonYer({ yerler, b, kisa }: { yerler: readonly RafYeri[] | undef
     <div className="flex flex-col gap-1" data-son-yer="">
       <span className="text-xs font-medium text-ink-mute">{m.sonYer}</span>
       {satirlar.map((x) => (
-        <span key={x.yer} className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink" data-yer={x.yer}>
-          <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{x.raf}</span>
-          <span className="text-xs text-ink-mute">{m.sonBilgi(x.tarih)}</span>
-        </span>
+        <div key={x.yer} className="flex items-center justify-between gap-3" data-yer={x.yer}>
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-ink">
+            <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{x.raf}</span>
+            <span className="text-xs text-ink-mute">{m.sonBilgi(x.tarih)}</span>
+          </span>
+          {onDuzelt ? (
+            <Button variant="secondary" size="sm" onClick={() => onDuzelt(x.y)} aria-label={`${m.yer.duzelt}: ${x.raf}`} data-yer-duzelt={x.yer}>
+              {m.yer.duzelt}
+            </Button>
+          ) : null}
+        </div>
       ))}
     </div>
   );

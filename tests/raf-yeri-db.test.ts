@@ -591,10 +591,10 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     await db.update(s.branches).set({ features: STOKLU.filter((x) => x !== "icdepo") }).where(eq(s.branches.id, SUBE));
     await yaz(() => gir(g));
     assert.deepEqual(await yerler("bej"), ["R2"]);
-    assert.deepEqual(await rk.yerDepolari(db, SUBE), []);
+    assert.deepEqual(await rk.yerDepolari(SUBE, db), []);
     await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, SUBE));
     assert.deepEqual(await yerler("bej"), ["R2", "Back room: R4"]);
-    const secilen = await rk.yerDepolari(db, SUBE);
+    const secilen = await rk.yerDepolari(SUBE, db);
     assert.ok(secilen.some((x) => x.id === arka && x.ad === "Back room") && !secilen.some((x) => x.id === komsu.depo), JSON.stringify(secilen));
   });
 
