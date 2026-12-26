@@ -87,13 +87,6 @@ Brief: same file, G6 and K6: one label per product on the shop floor, and "Etike
 **Byte-identical.** The two cafes' screens and all receipts.
 **Carries the stale notes of docs/04 and docs/ASISTAN-SES.** Migration: none if stored like the display images.
 
-### T19 `karaoke-gelmedi` (PANEL, small, risk low)
-**Goal.** Mark a booking whose guests did not come. The decision is in docs/planlar/personel-yetki.md:1651.
-**Files.** `src/server/actions/karaoke.ts`, `src/lib/karaoke/desk.ts`, `history.ts`, `occupancy.ts`, `src/app/panel/karaoke/karaoke-board.tsx`, `desk-dialog.tsx`, `karaoke-metin.ts`.
-**Behaviour.** "Gelmedi" can be pressed without approval in the 30 minutes after the start; who and when is stored and administrators are notified; it can be undone in the same period. A session that has a timer cannot be marked. Occupancy counts it separately, not as used time.
-**Tests first.** Minute 0, 30 and 31; second press; undo; site sync does not clear the mark.
-**Docs.** docs/KARAOKE.md. **Migration.** Additive: `no_show_at`, who.
-
 ### T20 `ana-sube-zamanli-fiyat` (PANEL, medium, risk high)
 **Goal.** A planned price of the home branch reaches the site like the other branches' prices.
 **Files.** `src/lib/menu/site-aynasi.ts` ~95-118, `src/server/site-menu/sync.ts` (planned rows on unlink, ~404), docs/FIYATLAR.md:322-326 ("Açık işler, GEÇİŞ'ten önce").

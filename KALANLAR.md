@@ -17,7 +17,7 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.175.0 (#650, müdür ekibine hatırlatıcı kurar; göç 0158'e kadar) |
+| Yayındaki panel | 0.176.0 (karaokede "gelmedi" işareti; göç 0159'a kadar) |
 | Yayındaki kasa | 0.127.0 (#468, etiket için kendi kâğıt ölçüsü; göç 0044'e kadar) ya da 0.128.0 (#469, göç 0045) |
 | Açık PR, yarım iş | Kasa #468 ve #469 26 Aralık 21:30'da denetimdeydi. Hâlâ açıksa **önce onlar** bitirilir, sırayla: #469, #468'in üstündedir (T13: fiyatı değişen ürünlerin etiket listesi; incelendi, bulguları düzeltiliyor). #468 birleşince #469'a ana dal alınır, denetimler yeşilse birleştirilir. İkisi de birleştiyse bu satır eskidir. Yarım dal: T26'da yazılı |
 | Sıradaki iş | aşağıdaki tablonun 1. satırı (T09) |
@@ -79,16 +79,15 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 | 9 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
 | 10 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
 | 11 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
-| 12 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
-| 13 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
-| 14 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 15 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 16 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 17 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 18 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 19 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 12 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
+| 13 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 14 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 15 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 16 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 17 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 18 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04–T08, T11, T12, T13 (#469), T15, T23, T27 ve İngilizcenin P1–P3 dilimleri.
+Bitenler: T01, T02, T04–T08, T11, T12, T13 (#469), T15, T19, T23, T27 ve İngilizcenin P1–P3 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası
