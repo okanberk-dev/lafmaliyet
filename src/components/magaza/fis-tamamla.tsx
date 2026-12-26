@@ -91,7 +91,7 @@ export function FisTamamla({
   dil: SubeDili;
   yer?: "ekran" | "liste";
   /** Pencere açılmadan önce (okutma ekranı: bu telefonun kuyruğunu göndermeyi dener) */
-  onAcilis?: () => Promise<void>;
+  onAcilis?: () => Promise<unknown>;
   onBitti?: () => void;
   /** Pencerede okutmaların bölümü değişti */
   onBolum?: () => void;

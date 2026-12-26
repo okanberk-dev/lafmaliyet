@@ -58,7 +58,7 @@ export function SayimBitir({
   dil: SubeDili;
   yer?: "ekran" | "liste";
   /** Pencere açılmadan önce (sayım ekranı: bu telefonun kuyruğunu göndermeyi dener) */
-  onAcilis?: () => Promise<void>;
+  onAcilis?: () => Promise<unknown>;
   onBitti?: () => void;
 }) {
   const om = onayMetinleri(dil);

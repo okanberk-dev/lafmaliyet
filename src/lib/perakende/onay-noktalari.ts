@@ -10,7 +10,7 @@ import { onayaGirer, sifirlamayaGirer, type OnaySatiri, type SayimCihazi } from 
 import type { BelgeTuru, SayilmayanlarKarari } from "./stok-belgesi";
 
 /** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
-export const ONAY_ISARETLERI = ["azalan", "bilinmeyen", "kasada_yok", "sifirla", "telefon"] as const;
+export const ONAY_ISARETLERI = ["azalan", "bilinmeyen", "kasada_yok", "hesapsiz", "sifirla", "telefon"] as const;
 export type OnayIsareti = (typeof ONAY_ISARETLERI)[number];
 
 /** Ürünün stoğa daha önce girdiği uygulanmış belge: sayıldığı sayım ya da geldiği mal kabul, transfer */
@@ -33,6 +33,8 @@ export interface OnayNoktalari {
   bilinmeyen?: { kod: number; adet: number };
   /** Sayılan ama kasanın henüz tanımadığı ürün: adedi yazılmaz. Hiçbiri kasada yoksa onay zaten kapalı (`hicbiriKasadaYok`) */
   kasadaYok?: { urun: number };
+  /** Sayılan ama kasanın sonucunda hiç geçmeyen ürün (kasadaki birimi metre ya da kilo): farkı yok, adedi yazılmaz */
+  hesapsiz?: { urun: number };
   /**
    * "Sıfırla" seçilirse: stoğu silinecek sayılmayan ürün ve adet, daha önce sayıldıkları sayımlarla (her ürün son sayımında; en
    * çok `SIFIRLA_SAYIM_EN_COK`, çok ürünlüden aza). Bu nokta ve işareti yalnız Sıfırla'da
@@ -78,9 +80,10 @@ export const SIFIRLA_SAYIM_EN_COK = 5;
 export interface OnayBulgulari {
   /** Söylenecek nokta yoksa null */
   noktalar: OnayNoktalari | null;
-  /** Fark listesinin süzgeçlerindeki ürünler ("Stok azalıyor", "Önce sayılmış, artıyor") */
+  /** Fark listesinin süzgeçlerindeki ürünler ("Stok azalıyor", "Önce sayılmış, artıyor", "Kasa hesaplamadı") */
   azalanlar: number[];
   artanlar: number[];
+  hesapsizlar: number[];
 }
 
 type Satir = OnaySatiri & { urunId: number };
@@ -139,12 +142,15 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yol
   // Artı adedi olmayan barkodun (yalnız geri alma) stoğa girmeyen malı yok
   const girmeyen = bilinmeyenler.reduce((n, x) => n + Math.max(0, x.sayilan), 0);
   const kasadaYok = satirlar.filter((x) => x.kasadaYok).length;
+  // Kasaya giden belgeyle aynı kural (stok-kasa-cikti.ts): farkı gelmemiş satır gitmez
+  const hesapsiz = satirlar.filter((x) => onayaGirer(x) && x.fark === null);
   const silinecek = satirlar.filter(sifirlaSiler);
   const noktalar: OnayNoktalari = {
     ...(azalan.length ? { azalan: { urun: azalan.length, adet: azalan.reduce((n, x) => n - (x.fark ?? 0), 0) } } : {}),
     ...(artan.length ? { artan: { urun: artan.length } } : {}),
     ...(girmeyen > 0 ? { bilinmeyen: { kod: bilinmeyenler.length, adet: girmeyen } } : {}),
     ...(kasadaYok ? { kasadaYok: { urun: kasadaYok } } : {}),
+    ...(hesapsiz.length ? { hesapsiz: { urun: hesapsiz.length } } : {}),
     // Ürün sayısı süzgecin ve onay penceresininkiyle aynı: stoğu sıfırın altındaki de sıfırlanır
     ...(silinecek.length
       ? {
@@ -158,7 +164,7 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yol
     ...(telefonlar.length ? { telefon: [...telefonlar] } : {}),
     ...(yolda.sayi ? { yolda } : {}),
   };
-  return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId), artanlar: artan.map((x) => x.urunId) };
+  return { noktalar: Object.keys(noktalar).length ? noktalar : null, azalanlar: azalan.map((x) => x.urunId), artanlar: artan.map((x) => x.urunId), hesapsizlar: hesapsiz.map((x) => x.urunId) };
 }
 
 /** Ekranda gösterilen noktalar; gösterilecek nokta yoksa null */
@@ -177,6 +183,7 @@ export function noktaIsareti(n: OnayNoktalari | null | undefined, ad: OnayIsaret
     azalan: n?.azalan && [n.azalan.urun, n.azalan.adet],
     bilinmeyen: n?.bilinmeyen && [n.bilinmeyen.kod, n.bilinmeyen.adet],
     kasada_yok: n?.kasadaYok && [n.kasadaYok.urun],
+    hesapsiz: n?.hesapsiz && [n.hesapsiz.urun],
     sifirla: n?.sifirla && [n.sifirla.urun, n.sifirla.adet],
     telefon: n?.telefon && [n.telefon.length, bekleyenOkutma(n.telefon)],
   }[ad];
@@ -205,6 +212,7 @@ export function isaretKaydi(n: OnayNoktalari | null | undefined, karar: Sayilmay
     n?.azalan ? `stoğu azalan ${n.azalan.urun} ürün (${n.azalan.adet} adet)` : null,
     n?.bilinmeyen ? `${n.bilinmeyen.kod} bilinmeyen barkod (${n.bilinmeyen.adet} adet)` : null,
     n?.kasadaYok ? `kasada olmayan ${n.kasadaYok.urun} ürün` : null,
+    n?.hesapsiz ? `kasanın farkını göndermediği ${n.hesapsiz.urun} ürün` : null,
     n?.sifirla && karar === "sifirla" ? `sıfırlanacak ${n.sifirla.urun} ürün (${n.sifirla.adet} adet)` : null,
     n?.telefon ? `telefonda bekleyen ${bekleyenOkutma(n.telefon)} okutma` : null,
   ].filter(Boolean);

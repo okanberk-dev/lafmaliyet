@@ -34,6 +34,7 @@ const HEPSI: OnayNoktalari = {
   artan: { urun: 1 },
   bilinmeyen: { kod: 26, adet: 31 },
   kasadaYok: { urun: 4 },
+  hesapsiz: { urun: 2 },
   sifirla: { urun: 76, adet: 1512, sayimlar: [{ id: 5, urun: 46 }, { id: 4, urun: 30, yer: "Loft" }] },
   telefon: [{ cihaz: "telefon-test-0002", cihazAdi: "TC21", kisi: "Ayşe", kuyrukta: 3, sonTemas: AN }],
   yolda: { sayi: 1, belgeler: [{ id: 9, tur: "transfer" }] },
@@ -63,6 +64,13 @@ test("bilinmeyen: yalnız geri almadan ibaret kod stoğa girmeyen mal değildir"
   assert.deepEqual(onayBulgulari(veri({ bilinmeyenler: [{ sayilan: -2 }, { sayilan: 5 }] })).noktalar, { bilinmeyen: { kod: 2, adet: 5 } });
 });
 
+test("hesapsız: kasanın iki listesinde de olmayan sayılan ürün yazılır; reddedilen, sayılmayan ve kasada olmayan girmez", () => {
+  const satirlar = [satir(1, null, { beklenen: null }), satir(2, null, { kasadaYok: true }), satir(3, null, { karar: "ret" }), satir(4, null, { sayilmadi: true, beklenen: 0 }), satir(5, 0)];
+  const { noktalar, hesapsizlar } = onayBulgulari(veri({ satirlar }));
+  assert.deepEqual([noktalar, hesapsizlar], [{ kasadaYok: { urun: 1 }, hesapsiz: { urun: 1 } }, [1]]);
+  assert.deepEqual(gerekenIsaretler(noktalar, "degistirme"), ["kasada_yok:1", "hesapsiz:1"]);
+});
+
 test("Sıfırla: stoğu sıfırın altındaki tek başına nokta olmaz; sayımlar çok ürünlüden aza, en çok birkaçı", () => {
   const eksi = satir(1, null, { sayilmadi: true, beklenen: -3 });
   assert.equal(onayBulgulari(veri({ satirlar: [eksi] })).noktalar, null);
@@ -77,8 +85,8 @@ test("Sıfırla: stoğu sıfırın altındaki tek başına nokta olmaz; sayımla
 
 test("işaret: karara göre istenir, görülen sayıyı taşır; istemciden gelen bozuk değer geçmez", () => {
   const keep = gerekenIsaretler(HEPSI, "degistirme");
-  assert.deepEqual(keep, ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "telefon:1:3"]);
-  assert.deepEqual(gerekenIsaretler(HEPSI, "sifirla"), ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "sifirla:76:1512", "telefon:1:3"]);
+  assert.deepEqual(keep, ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "hesapsiz:2", "telefon:1:3"]);
+  assert.deepEqual(gerekenIsaretler(HEPSI, "sifirla"), ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "hesapsiz:2", "sifirla:76:1512", "telefon:1:3"]);
   assert.deepEqual(gerekenIsaretler(HEPSI, null), keep);
   assert.equal(isaretlerTamam(keep, [...keep, "baska"]), true);
   assert.equal(isaretlerTamam(keep, gerekenIsaretler({ ...HEPSI, azalan: { urun: 3, adet: 15 } }, "degistirme")), false, "sayı değişti");
@@ -87,13 +95,13 @@ test("işaret: karara göre istenir, görülen sayıyı taşır; istemciden gele
 
 test("işlem geçmişi: yalnız işaret isteyen noktalar yazar; bilgi noktaları yazmaz", () => {
   assert.equal(isaretKaydi({ artan: { urun: 3 }, yolda: HEPSI.yolda }, "degistirme"), "");
-  assert.equal(isaretKaydi(HEPSI, "degistirme"), "; bakıldı: stoğu azalan 2 ürün (15 adet), 26 bilinmeyen barkod (31 adet), kasada olmayan 4 ürün, telefonda bekleyen 3 okutma");
+  assert.equal(isaretKaydi(HEPSI, "degistirme"), "; bakıldı: stoğu azalan 2 ürün (15 adet), 26 bilinmeyen barkod (31 adet), kasada olmayan 4 ürün, kasanın farkını göndermediği 2 ürün, telefonda bekleyen 3 okutma");
   assert.match(isaretKaydi(HEPSI, "sifirla"), /sıfırlanacak 76 ürün \(1512 adet\)/);
 });
 
-const kart = async (dil: "tr" | "en", noktalar?: OnayNoktalari) => {
+const kart = async (dil: "tr" | "en", noktalar?: OnayNoktalari, ek: { telefonlaSayildi?: true } = {}) => {
   const { SayimOnayPaneli } = await import("../src/components/magaza/sayim-onay-paneli");
-  return renderToStaticMarkup(createElement(SayimOnayPaneli, { belgeId: 7, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0 }, egitim: false, kasa: "destekliyor", ...(noktalar ? { noktalar } : {}) }));
+  return renderToStaticMarkup(createElement(SayimOnayPaneli, { belgeId: 7, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0 }, egitim: false, kasa: "destekliyor", ...(noktalar ? { noktalar } : {}), ...ek }));
 };
 const onayla = (html: string) => /<button[^>]*data-onayla=""[^>]*>/.exec(html)![0];
 
@@ -107,14 +115,32 @@ test("onay kartı: nokta yoksa çizim noktasız hâliyle aynı; Sıfırla'nın n
   }
 });
 
+test("onay kartı: telefonla sayıldıysa çevrimdışı okutmayı söyleyen tek satır; blok açılmaz, dokunuş istenmez", async () => {
+  const cumle = {
+    en: "Scans made while a phone was offline don't show here until it connects. Ask the people who counted.",
+    tr: "Telefon çevrimdışıyken okutulanlar, o telefon internete bağlanana kadar burada görünmez. Sayanlara sorun.",
+  };
+  for (const dil of ["tr", "en"] as const) {
+    const html = await kart(dil, undefined, { telefonlaSayildi: true });
+    assert.equal(yaziOf(html).split(cumle[dil]).length, 2, yaziOf(html));
+    assert.doesNotMatch(html, /data-onay-nokta|type="checkbox"/);
+    assert.doesNotMatch(onayla(html), /disabled=""/);
+    assert.equal(html.replace(/<p[^>]*data-telefon-notu=""[^>]*>[^<]*<\/p>/, ""), await kart(dil), "kartın kalanı aynı");
+    // Bekleyen bildiren telefonun noktasıyla yan yana: aynı şey iki kez söylenmez
+    const ikisi = yaziOf(await kart(dil, HEPSI, { telefonlaSayildi: true }));
+    assert.equal(ikisi.split(cumle[dil]).length, 2);
+    assert.doesNotMatch(ikisi, /only knows|yalnız telefonun/);
+  }
+});
+
 test("onay kartı: her nokta cümlesi, önerisi ve işaretiyle; hiçbiri işaretli gelmez, Onayla nedenini söyleyerek kapalı", async () => {
   for (const dil of ["tr", "en"] as const) {
     const m = onayNoktalariMetni[dil];
     const html = await kart(dil, HEPSI);
     const yazi = yaziOf(html);
-    for (const x of [m.baslik, m.azalan.cumle(2, 15), m.azalan.isaret(2), m.artan.cumle(1), m.bilinmeyen.cumle(26, 31), m.bilinmeyen.oneri, m.kasadaYok.cumle(4), m.telefon.cumle(1), m.telefon.isaret(3), m.yolda.cumle(1), m.isaretleyin]) assert.ok(yazi.includes(x), `${dil}: ${x} yok: ${yazi}`);
+    for (const x of [m.baslik, m.azalan.cumle(2, 15), m.azalan.isaret(2), m.artan.cumle(1), m.bilinmeyen.cumle(26, 31), m.bilinmeyen.oneri, m.kasadaYok.cumle(4), m.hesapsiz.cumle(2), m.hesapsiz.isaret(2), m.telefon.cumle(1), m.telefon.isaret(3), m.yolda.cumle(1), m.isaretleyin]) assert.ok(yazi.includes(x), `${dil}: ${x} yok: ${yazi}`);
     assert.equal(yazi.includes(m.sifirla.cumle(76, 1512)), false, "Sıfırla seçilmedi");
-    assert.deepEqual([...html.matchAll(/data-onay-isareti="([a-z_]+)"/g)].map((x) => x[1]), ["azalan", "bilinmeyen", "kasada_yok", "telefon"]);
+    assert.deepEqual([...html.matchAll(/data-onay-isareti="([a-z_]+)"/g)].map((x) => x[1]), ["azalan", "bilinmeyen", "kasada_yok", "hesapsiz", "telefon"]);
     assert.doesNotMatch(html, /checked=""/);
     assert.match(onayla(html), /disabled=""/);
     // Kutular ve bağlantılar parmakla dokunulacak boyda
@@ -133,8 +159,8 @@ test("metinler: adet ve ürün sayısı binlik ayracıyla; Sıfırla hiçbir cü
   assert.equal(onayNoktalariMetni.tr.sifirla.cumle(76, 1512), "“Sıfırla” 76 ürünün stoğunu siler (1.512 adet).");
   assert.equal(onayNoktalariMetni.en.sifirla.cumle(1, 1512), "“Set to zero” wipes the stock of 1 product (1,512 pcs).");
   assert.equal(onayNoktalariMetni.en.azalan.cumle(1, 1), "Stock goes down for 1 product (1 pc). It was counted before or came in with a document.");
-  const { azalan, bilinmeyen, kasadaYok, sifirla, telefon } = onayNoktalariMetni.en;
-  for (const x of [azalan, bilinmeyen, kasadaYok, sifirla, telefon]) assert.doesNotMatch(x.oneri, /set to zero/i);
+  const { azalan, bilinmeyen, kasadaYok, hesapsiz, sifirla, telefon } = onayNoktalariMetni.en;
+  for (const x of [azalan, bilinmeyen, kasadaYok, hesapsiz, sifirla, telefon]) assert.doesNotMatch(x.oneri, /set to zero/i);
   assert.match(sifirla.oneri, /choose Keep/);
 });
 

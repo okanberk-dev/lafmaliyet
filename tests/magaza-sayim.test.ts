@@ -44,6 +44,7 @@ import {
   reddedilenleriTemizle,
   sayimIlerlemesi,
   siradakiParti,
+  tekGonderim,
   telefondakiKuyruklar,
   toplamlarEskiMi,
   yanitiIsle,
@@ -584,4 +585,49 @@ test("sözlük: barkodlu ya da arşivdeki ürünün stok kodu benzer kodlu başk
   const ekran = read("src/components/magaza/sayim-ekrani.tsx");
   assert.match(ekran, /depo\.yaz\(sozlukAnahtari\(sube\), \{ etag, urunler: d\.urunler, kodlar: d\.kodlar, kapaliKodlar: d\.kapaliKodlar \}/);
   assert.match(ekran, /new SayimSozlugu\(kopya\.urunler, kopya\.kodlar, kopya\.kapaliKodlar\)/);
+});
+
+test("tek gönderim: sürerken çağıran (Bitir) süreni ve o sırada eklenen okutmayı bekler; iki gönderim üst üste gelmez", async () => {
+  const kuyruk = [1];
+  const giden: number[] = [];
+  let birak = () => {};
+  let calisan = 0;
+  const gonder = async (): Promise<boolean> => {
+    assert.equal(++calisan, 1, "aynı anda tek gönderim");
+    const parti = kuyruk.splice(0);
+    await new Promise<void>((r) => (birak = r));
+    giden.push(...parti);
+    calisan--;
+    return true;
+  };
+  const adim = () => new Promise((r) => setTimeout(r, 0));
+  const tek = tekGonderim();
+  const ilk = tek(gonder);
+  kuyruk.push(2); // ilk gönderim kuyruğu okuduktan sonra
+  const bekleyenler: boolean[] = [];
+  const ikisi = [tek(gonder), tek(gonder)].map((x) => x.then((y) => bekleyenler.push(y)));
+  await adim();
+  assert.deepEqual([giden, bekleyenler], [[], []], "süren bitmeden dönmez");
+  birak();
+  assert.equal(await ilk, true);
+  await adim();
+  assert.deepEqual([giden, bekleyenler], [[1], []], "kalanı da bekler");
+  birak();
+  await Promise.all(ikisi);
+  assert.deepEqual([giden, bekleyenler], [[1, 2], [true, true]], "bekleyenler ikinci gönderimi paylaşır");
+});
+
+test("tek gönderim: ağ yüzünden kalan gönderimin ardından hemen yenisi denenmez, bekleyen de kalmaz; sonraki çağrı yeniden dener", async () => {
+  let deneme = 0;
+  const tek = tekGonderim();
+  const kopuk = async () => (deneme++, await Promise.resolve(), false);
+  assert.deepEqual(await Promise.all([tek(kopuk), tek(kopuk), tek(kopuk)]), [false, false, false]);
+  assert.equal(deneme, 1);
+  const patlak = async () => {
+    await Promise.resolve();
+    throw new Error("depo");
+  };
+  const [a, b] = await Promise.allSettled([tek(patlak), tek(patlak)]);
+  assert.deepEqual([a.status, b], ["rejected", { status: "fulfilled", value: false }]);
+  assert.equal(await tek(async () => true), true);
 });

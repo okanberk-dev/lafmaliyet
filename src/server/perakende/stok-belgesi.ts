@@ -2785,6 +2785,8 @@ export interface FarkListesi {
   bosalacakBolumler?: { ad: string; urun: number; adet: number }[];
   /** İncelemedeki sayımda onaylamadan önce bakılacaklar (süzgeçten bağımsız); yoksa anahtar yok */
   noktalar?: OnayNoktalari;
+  /** İncelemedeki sayımda okutma telefondan geldiyse; yoksa anahtar yok */
+  telefonlaSayildi?: true;
 }
 
 /**
@@ -2835,7 +2837,7 @@ export async function farkListesi(
   // Sayılanların hiçbiri kasada yoksa onaylanmaz (`sayimiOnayla`): sayılan hiçbir adet yazılmazdı
   const kasadaHicYok = hicbiriKasadaYok(hafif);
   const bulgu = b.durum === "incelemede" && !kasadaHicYok ? await onayNoktalariOku(db, b, hafif, bilinmeyenler) : null;
-  const noktaUrunleri = { azalan: bulgu?.azalanlar ?? [], artan: bulgu?.artanlar ?? [] };
+  const noktaUrunleri = { azalan: bulgu?.azalanlar ?? [], artan: bulgu?.artanlar ?? [], hesapsiz: bulgu?.hesapsizlar ?? [] };
   const sayilar: SuzgecSayilari = {
     hepsi: hafif.length,
     fark: oz.farkOlan,
@@ -2846,6 +2848,7 @@ export async function farkListesi(
     uygulanmadi: hafif.filter((x) => x.uygulanmadi).length,
     ...(noktaUrunleri.azalan.length ? { azalan: noktaUrunleri.azalan.length } : {}),
     ...(noktaUrunleri.artan.length ? { artan: noktaUrunleri.artan.length } : {}),
+    ...(noktaUrunleri.hesapsiz.length ? { hesapsiz: noktaUrunleri.hesapsiz.length } : {}),
   };
   const istenen = secenek.suzgec ?? "hepsi";
   // Onaydan sonra ya da belge değişince noktanın süzgeci boşalır: eski bağlantı bütün listeyi açar
@@ -2873,7 +2876,7 @@ export async function farkListesi(
   };
   // Deneme kipinin belgesi bölümlere yazılmaz: sıfırlanacak bölüm yok
   const bosalacak = b.depoId !== null && b.durum === "incelemede" && !b.egitim ? await bosalacakBolumlerOf(db, b, b.depoId, hafif.filter(onayaGirer).map((x) => x.urunId)) : [];
-  const ortak = { belge, ozet, sayilar, suzgec, ara, sayfa, boy, ...(bosalacak.length ? { bosalacakBolumler: bosalacak } : {}), ...(bulgu?.noktalar ? { noktalar: bulgu.noktalar } : {}) };
+  const ortak = { belge, ozet, sayilar, suzgec, ara, sayfa, boy, ...(bosalacak.length ? { bosalacakBolumler: bosalacak } : {}), ...(bulgu?.noktalar ? { noktalar: bulgu.noktalar } : {}), ...(bulgu?.telefonla ? { telefonlaSayildi: true as const } : {}) };
   if (suzgec === "bilinmeyen") {
     const aranan = ara.toLocaleLowerCase("en");
     const liste = aranan ? bilinmeyenler.filter((x) => x.barkod.toLocaleLowerCase("en").includes(aranan)) : bilinmeyenler;

@@ -48,6 +48,7 @@ const EKRAN = process.env.E2E_EKRAN?.trim() || null;
 const SUBE = "e2e-onay";
 const KASA = "KASA-e2e-onay";
 const SAYIM_YOLU = "/panel/magaza/sayim";
+const OLAY_UCU = "**/api/magaza/sayim/olaylar";
 /** Kasanın ayırt edici sayıları (beklenen; kör sayım denetimi) */
 const KOR = { b1: 98_761, b2: 98_762, sayilmayan: 98_763 };
 
@@ -386,7 +387,6 @@ async function main() {
     await okut(k.sayfa, barkodOf(6));
     await bekle(async () => (await bekleyen(k.sayfa)) === 4, 10_000, "Kamau'nun kuyruğu").catch(() => {});
     let gecti = 0;
-    const OLAY_UCU = "**/api/magaza/sayim/olaylar";
     await k.sayfa.route(OLAY_UCU, (r) => {
       if (gecti++ === 0) void r.continue();
       else void r.abort();
@@ -668,10 +668,16 @@ async function main() {
     await mt.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge2 = Number(/(\d+)$/.exec(mt.sayfa.url())![1]);
     await mt.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+    // Yavaş ağda son okutma yoldayken Bitir: pencere gönderimi bekler, cihazları okutma varınca okur
+    await mt.sayfa.route(OLAY_UCU, (r) => void setTimeout(() => void r.continue(), 1500));
     await okut(mt.sayfa, barkodOf(10));
-    await bekle(async () => (await bekleyen(mt.sayfa)) === 0, 15_000, "müdürün okutması").catch(() => {});
     await mt.sayfa.click("[data-sayim-eylemleri-ekran] [data-sayim-bitir]");
+    const varan = async () => (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge2}`)[0].n;
+    denetle((await varan()) === 0, "Bitir'e son okutma yoldayken dokunuldu");
+    await bekle(async () => (await varan()) === 1, 15_000, "müdürün okutması veritabanında");
     await mt.sayfa.waitForSelector("[data-bitir-cihazlar]");
+    denetle(true, "Bitir penceresi son okutmayı bekleyip telefonu gösterir");
+    await mt.sayfa.unroute(OLAY_UCU);
     await mt.sayfa.click("[data-bitir-onay]");
     await mt.sayfa.waitForSelector("[data-sayim-durumu='kasada']", { timeout: 20_000 });
     denetle((await metinOf(mt.sayfa, "[data-durum-metni]")) === "The till is working out the difference", "yetkili kasadaki sayımı kasanın diliyle görür");

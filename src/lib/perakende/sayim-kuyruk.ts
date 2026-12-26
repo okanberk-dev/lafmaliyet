@@ -362,3 +362,30 @@ const BEKLEYENLI_DONUS_MS = 2_000;
 export function donusYenilemesi(gecen: number, bekleyenBarkodVar: boolean): number {
   return Math.max(0, (bekleyenBarkodVar ? BEKLEYENLI_DONUS_MS : LISTE_YENILEME_MS) - Math.max(0, gecen));
 }
+
+/**
+ * Aynı anda tek gönderim (`gonder`: kuyruk boşaldıysa true). Sürerken çağıran yenisini başlatmaz ama süreni bekler: Bitir'in
+ * penceresi son okutma varmadan cihazları okumaz. Süren gönderim kuyruğu boşalttıysa ardından bir kez daha bakılır (kuyruğu son
+ * okuduğundan sonra eklenen okutma da gitsin), bekleyenler o tek bakışı paylaşır; ağ yüzünden kaldıysa hemen yeniden denenmez
+ */
+export function tekGonderim(): (gonder: () => Promise<boolean>) => Promise<boolean> {
+  let suren: Promise<boolean> | null = null;
+  let ardindan: Promise<boolean> | null = null;
+  const basla = (gonder: () => Promise<boolean>) =>
+    (suren = gonder().finally(() => {
+      suren = null;
+    }));
+  return (gonder) => {
+    if (!suren) return basla(gonder);
+    return (ardindan ??= suren.then(
+      (bosaldi) => {
+        ardindan = null;
+        return bosaldi ? (suren ?? basla(gonder)) : false;
+      },
+      () => {
+        ardindan = null;
+        return false;
+      },
+    ));
+  };
+}

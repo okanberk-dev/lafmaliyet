@@ -90,7 +90,7 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Birleşti (26 Aralık): sayım onaylanmadan önce bakılması gerekenler onay ekranında tek yerde söylenir (`sayim-onay-uyarilari`, #638, 0.165.0, göç yok).** Stoğu azalacak ürün, bilinmeyen barkod, kasada olmayan ürün, gönderilmemiş okutma ve "Sıfırla" için onaylayan işaret koyar; işareti sunucu da denetler. Hiçbiri yoksa onay eskisi gibidir ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) › 11. Bitiş ve onay ekranı › Onaylamadan önce bakın).
+**Birleşti (26 Aralık): sayım onaylanmadan önce bakılması gerekenler onay ekranında tek yerde söylenir (`sayim-onay-uyarilari`, #638, 0.165.0, göç yok).** Stoğu azalacak ürün, bilinmeyen barkod, kasada olmayan ürün, kasanın farkını göndermediği ürün, gönderilmemiş okutma ve "Sıfırla" için onaylayan işaret koyar; işareti sunucu da denetler. Hiçbiri yoksa onay eskisi gibidir ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) › 11. Bitiş ve onay ekranı › Onaylamadan önce bakın).
 
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
 `ekran.sube` kapısı açık: İngilizce şubeye bağlı, dil seçmemiş müdür ve personel panelin tamamını İngilizce görür. Kafelerde, Türkçe

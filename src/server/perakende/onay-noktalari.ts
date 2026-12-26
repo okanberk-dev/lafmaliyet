@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, desc, eq, gt, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { BITIR_ORNEK_EN_COK, onayBulgulari, oncekiKaydiGereken, yerineGecer, YOLDA_BELGE_EN_COK, type BekleyenTelefon, type BitirNoktalari, type OnayBulgulari, type OncekiKayit, type YoldakiBelgeler } from "@/lib/perakende/onay-noktalari";
-import type { OnaySatiri } from "@/lib/perakende/sayim-onay";
+import { telefonMu, type OnaySatiri } from "@/lib/perakende/sayim-onay";
 import type { BelgeTuru } from "@/lib/perakende/stok-belgesi";
 import { schema as s, type DB } from "@/server/db";
 
@@ -64,11 +64,17 @@ async function oncekiKayitlar(db: Exec, b: Belge, urunler: readonly number[]): P
   return new Map(rows.map((r) => [r.urunId, { id: r.id, tur: r.tur as OncekiKayit["tur"], adet: r.adet, an: r.an.toISOString(), ...(r.burada ? {} : { yer: r.yer }) }]));
 }
 
-/** Son bildiriminde gönderilmemiş okutması olan telefonlar; bekleyenini bildirmeyen cihaz (eski sayfa, kasa) bilinmez, sayılmaz */
-async function bekleyenTelefonlar(db: Exec, belgeId: number): Promise<BekleyenTelefon[]> {
+/**
+ * Belge telefonla sayıldı mı ve son bildiriminde gönderilmemiş okutması olan telefonlar; bekleyenini bildirmeyen cihaz (eski
+ * sayfa, kasa) bilinmez, bekleyen sayılmaz
+ */
+async function belgeninTelefonlari(db: Exec, belgeId: number): Promise<{ telefonla: boolean; bekleyen: BekleyenTelefon[] }> {
   const c = s.magazaStokCihazlari;
-  const rows = await db.select().from(c).where(and(eq(c.belgeId, belgeId), gt(c.kuyrukta, 0))).orderBy(desc(c.sonTemas), c.cihaz, c.kisiId);
-  return rows.map((x) => ({ cihaz: x.cihaz, cihazAdi: x.cihazAdi, kisi: x.kisiAdi, kuyrukta: x.kuyrukta ?? 0, sonTemas: x.sonTemas.toISOString() }));
+  const rows = await db.select().from(c).where(eq(c.belgeId, belgeId)).orderBy(desc(c.sonTemas), c.cihaz, c.kisiId);
+  return {
+    telefonla: rows.some((x) => telefonMu(x.cihaz)),
+    bekleyen: rows.flatMap((x) => (x.kuyrukta ? [{ cihaz: x.cihaz, cihazAdi: x.cihazAdi, kisi: x.kisiAdi, kuyrukta: x.kuyrukta, sonTemas: x.sonTemas.toISOString() }] : [])),
+  };
 }
 
 /** Sayımın yerine giren ya da o yerden çıkan, onaylanmış ama kasanın henüz uygulamadığı belgeler; en yenisi başta */
@@ -87,14 +93,16 @@ async function yoldakiBelgeler(db: Exec, b: Belge): Promise<YoldakiBelgeler> {
 export interface OkunanNoktalar extends OnayBulgulari {
   /** Ürün → stoğa daha önce girdiği belge (bakılan ürünler) */
   onceki: ReadonlyMap<number, OncekiKayit>;
+  /** Telefonla sayıldı: kart çevrimdışı okutmayı tek satırla söyler (nokta değil) */
+  telefonla: boolean;
 }
 
 /** Onay bekleyen sayımın noktaları; `satirlar` belgenin bütün satırları, `bilinmeyenler` ürüne bağlanmamış bütün barkodları */
 export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[], bilinmeyenler: readonly { sayilan: number }[]): Promise<OkunanNoktalar> {
   const onceki = await oncekiKayitlar(db, b, oncekiKaydiGereken(satirlar));
-  const telefonlar = await bekleyenTelefonlar(db, b.id);
+  const telefon = await belgeninTelefonlari(db, b.id);
   const yolda = await yoldakiBelgeler(db, b);
-  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda }), onceki };
+  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar: telefon.bekleyen, yolda }), onceki, telefonla: telefon.telefonla };
 }
 
 /** Süren sayımın Bitir penceresinde onaylayana gösterilenler (yalnız `beklenenGorur`); söylenecek nokta yoksa null */
@@ -111,6 +119,8 @@ export async function bitirNoktalari(db: DB, b: Belge): Promise<BitirNoktalari |
         .innerJoin(u, eq(u.id, o.urunId))
         .where(eq(o.belgeId, b.id))
         .groupBy(u.id, u.ad)
+        // `satirOzeti`'nin kuralı: okutulup geri alınan ürün sayılmamıştır, satırı olmaz
+        .having(sql`sum(${o.adet}) <> 0 or bool_or(${o.geriAlinan} is null and not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id))`)
     : [];
   const stokOf = ozet ? yerdekiStok(ozet, b.depoId) : () => null;
   const degisen = okutulan.map((x) => ({ ...x, stok: stokOf(x.urunId) })).filter((x): x is typeof x & { stok: number } => x.stok !== null && x.stok !== x.sayilan);

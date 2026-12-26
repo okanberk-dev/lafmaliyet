@@ -39,6 +39,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       gor: "Bu ürünleri gör",
       isaret: (n: number) => `${n === 1 ? "Bu ürün" : `Bu ${tr(n)} ürün`} olmadan onayla`,
     },
+    hesapsiz: {
+      cumle: (n: number) => `Kasa ${tr(n)} ürünün farkını göndermedi: sayım dışında kalacak.`,
+      oneri: "Kasadaki birimi metre ya da kilo olabilir: öyle ürün adetle sayılmaz. Birimi kasada düzeltin, sonra Saymaya devam'a dokunup sayımı yeniden bitirin.",
+      gor: "Bu ürünleri gör",
+      isaret: (n: number) => `${n === 1 ? "Bu ürün" : `Bu ${tr(n)} ürün`} olmadan onayla`,
+    },
     sifirla: {
       cumle: (n: number, silinen: number) => `“Sıfırla” ${tr(n)} ürünün stoğunu siler (${tr(silinen)} adet).`,
       /** Ardından sayımların bağlantıları */
@@ -51,9 +57,11 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     telefon: {
       /** Ardından telefonların listesi */
       cumle: (n: number) => `${tr(n)} telefonda gönderilmemiş okutma kalmış olabilir.`,
-      oneri: "O kişi internet varken sayımı aynı telefonda bir kez açsın: okutmalar kendiliğinden gelir. Panel yalnız telefonun son bildirdiğini bilir.",
+      oneri: "O kişi internet varken sayımı aynı telefonda bir kez açsın: okutmalar kendiliğinden gelir.",
       isaret: (n: number) => `Bu ${tr(n)} okutmayı beklemeden onayla`,
     },
+    /** Telefonla sayılan her belgede, noktalardan ayrı tek satır: panel çevrimdışı telefonda yapılan okutmayı bilemez */
+    cevrimdisiNotu: "Telefon çevrimdışıyken okutulanlar, o telefon internete bağlanana kadar burada görünmez. Sayanlara sorun.",
     yolda: {
       /** Ardından belgelerin bağlantıları */
       cumle: (n: number) => `Bu yerin ${tr(n)} belgesi hâlâ kasayı bekliyor. Kasa uygulayınca beklenen sayılar değişebilir.`,
@@ -95,6 +103,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       gor: "See these products",
       isaret: (n) => `Approve without ${n === 1 ? "this product" : `these ${urun(n)}`}`,
     },
+    hesapsiz: {
+      cumle: (n) => `The till gave no figure for ${urun(n)}: ${n === 1 ? "it" : "they"} will be left out.`,
+      oneri: "The unit at the till may be metre or kilogram: such products can't be counted in pieces. Correct the unit there, then tap Reopen count and finish the count again.",
+      gor: "See these products",
+      isaret: (n) => `Approve without ${n === 1 ? "this product" : `these ${urun(n)}`}`,
+    },
     sifirla: {
       cumle: (n, silinen) => `“Set to zero” wipes the stock of ${urun(n)} (${adet(silinen)}).`,
       sayimlar: "Counted before:",
@@ -105,9 +119,10 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     },
     telefon: {
       cumle: (n) => `${sayiYaz(n, "en")} ${n === 1 ? "phone" : "phones"} may still hold scans that were not sent.`,
-      oneri: "Ask that person to open this count once on the same phone, with internet: the scans are then sent automatically. The panel only knows what a phone last reported.",
+      oneri: "Ask that person to open this count once on the same phone, with internet: the scans are then sent automatically.",
       isaret: (n) => `Approve without waiting for ${n === 1 ? "this 1 scan" : `these ${sayiYaz(n, "en")} scans`}`,
     },
+    cevrimdisiNotu: "Scans made while a phone was offline don't show here until it connects. Ask the people who counted.",
     yolda: {
       cumle: (n) => `${n === 1 ? "1 document for this place is" : `${sayiYaz(n, "en")} documents for this place are`} still waiting for the till. The expected figures can change when the till applies ${n === 1 ? "it" : "them"}.`,
     },

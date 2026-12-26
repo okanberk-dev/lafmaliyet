@@ -181,6 +181,11 @@ export function cihazEtiketi(c: Pick<SayimCihazi, "cihaz" | "cihazAdi">, kasaAdi
   return `${c.cihazAdi || telefonAdi} · ${c.cihaz.slice(-4).toUpperCase()}`;
 }
 
+/** Okutmaları telefondan mı geldi: kasada ve dosyadan sayılan değil */
+export function telefonMu(cihaz: string): boolean {
+  return !cihaz.startsWith("kasa:") && !dosyaCihaziMi(cihaz);
+}
+
 /** Kasa açıkken belge en geç 10 dakikada çekilir; bu kadar beklemiş belgede kasa kapalı ya da çevrimdışı olabilir */
 export const KASA_GECIKME_MS = 30 * 60_000;
 /** Kasaya giden ya da kasada hesaplanan belge ne zamandır bekliyor: süre notu, gecikmişse nedeni de */
@@ -204,11 +209,11 @@ export function bilinmeyenKodOzeti(kodlar: readonly string[]): BilinmeyenKodlar 
 
 // ---------------------------------------------------------------- Fark listesi
 
-/** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, önce sayılıp artan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
-export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "artan", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
+/** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, önce sayılıp artan, kasanın farkını göndermediği, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
+export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "artan", "hesapsiz", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
 export type FarkSuzgeci = (typeof FARK_SUZGECLERI)[number];
 /** Yalnız onay bekleyen sayımda, satırı varken gösterilen süzgeçler (./onay-noktalari.ts); yoksa sayıda anahtarları da yok */
-export const NOKTA_SUZGECLERI = ["azalan", "artan"] as const satisfies readonly FarkSuzgeci[];
+export const NOKTA_SUZGECLERI = ["azalan", "artan", "hesapsiz"] as const satisfies readonly FarkSuzgeci[];
 export type NoktaSuzgeci = (typeof NOKTA_SUZGECLERI)[number];
 export type SuzgecSayilari = Record<Exclude<FarkSuzgeci, NoktaSuzgeci>, number> & Partial<Record<NoktaSuzgeci, number>>;
 

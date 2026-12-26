@@ -87,6 +87,14 @@ export function OnayNoktalariBlogu({
             {kutu("kasada_yok", m.kasadaYok.isaret(n.kasadaYok.urun))}
           </Nokta>
         ) : null}
+        {n.hesapsiz ? (
+          <Nokta ad="hesapsiz" cumle={m.hesapsiz.cumle(n.hesapsiz.urun)} oneri={m.hesapsiz.oneri}>
+            <Satirlar yol={yol} suzgec="hesapsiz">
+              {m.hesapsiz.gor}
+            </Satirlar>
+            {kutu("hesapsiz", m.hesapsiz.isaret(n.hesapsiz.urun))}
+          </Nokta>
+        ) : null}
         {n.sifirla ? (
           <Nokta ad="sifirla" cumle={m.sifirla.cumle(n.sifirla.urun, n.sifirla.adet)} oneri={m.sifirla.oneri}>
             {n.sifirla.sayimlar.length ? (

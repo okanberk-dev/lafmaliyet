@@ -615,7 +615,8 @@ ya da telefonunda gönderilmemiş okutma varsa uyarır: "Kamau (SM-A515F · 3F9A
 haven't been sent" (Türkçede "… hâlâ okutuyor olabilir"); **engellemez**. Kasanın stok desteği yoksa (`kasaStokDurumu`) o da
 yazılır. Bitirince okutma kutusu kapanır, sayan "Sayım bitti, yetkili onaylayacak" görür; aynı sayımı okutan öbür telefonların
 ekranı da sonraki gönderimde duruma döner. Telefonda kalan okutma durum ekranında arka planda gönderilir ve "geç gelen" yazılır
-(sürüm artar, sayım yeniden kasaya gider; §4).
+(sürüm artar, sayım yeniden kasaya gider; §4). Pencere önce bu telefonun okutmalarını gönderir; gönderim zaten sürüyorsa onu bekler
+(`tekGonderim`): az önceki okutma varmadan "Henüz okutma yok" yazmaz.
 
 Kasadan okutulan sayımda (KP-55) kişi, kasanın son okutmasındaki addır (varışa göre en son; kasa adı göndermediyse kişi yok,
 ekran şubenin dilinde yalnız "Till"/"Kasa" yazar). Kasanın cihaz satırına ad yazılmaz; okutmaya yazılan "Kasa" yer tutucusu
@@ -744,6 +745,7 @@ süzgeçteki satır sayısıdır.
 | Stoğu artacak | fark artı ve ürün aynı yerin önceki sayımında sayılmış: yeni sayı eskisinin yerine geçer | istemez |
 | Bilinmeyen barkod | ürünü olmayan, adedi artı kalan kod | ister |
 | Kasada yok | sayılan ürün kasada henüz yok | ister |
+| Kasa hesaplamadı | sayılan ürün kasanın sonucunda hiç geçmiyor (kasadaki birimi metre ya da kilo): farkı yok, adedi yazılmaz | ister |
 | Sıfırla | yalnız Sıfırla seçiliyken ve silinecek adet varken; hangi sayımlarda sayıldıkları en çok beş bağlantıyla | ister |
 | Telefonda bekleyen | telefon son temasında gönderilmemiş okutma bildirmiş (`kuyrukta` > 0) | ister |
 | Yoldaki belge | aynı yerin onaylanmış, kasanın henüz uygulamadığı belgesi | istemez |
@@ -752,7 +754,7 @@ süzgeçteki satır sayısıdır.
   ve tarihiyle ("Sayım #5: 18 adet"). Sayım belgeden, aynı yer başka yerden önce gelir; aralarında en son uygulanan. Denemede kalan
   belge, kasanın yazmadığı satır, iptal ve geri çekilen belge kayıt sayılmaz. Stoğu eksi olan satırı sayımın düzeltmesi uyarı değildir.
   Önceki kaydı olmayan ürünün eksiği bugünkü gibi yalnız listededir.
-- **Süzgeçler** "Stok azalıyor" ve "Önce sayılmış, artıyor" yalnız satırı olan belgede görünür. Belge onaylanınca noktalar kalkar; o
+- **Süzgeçler** "Stok azalıyor", "Önce sayılmış, artıyor" ve "Kasa hesaplamadı" yalnız satırı olan belgede görünür. Belge onaylanınca noktalar kalkar; o
   süzgeçle açılmış eski adres "Hepsi"ni gösterir.
 - **İşaret sunucuda denetlenir** (`sayimiOnayla`, kilitli satırda): onay isteği işaretleri taşır (`bakilan`), sunucu noktaları yeniden
   hesaplar, biri eksikse onaylamaz ve neye bakılacağını yazar (`bakilmadi`; "Yeniden yükle" düğmesi). İşaret gördüğü sayıyı taşır
@@ -761,10 +763,13 @@ süzgeçteki satır sayısıdır.
 - **Onayı kilitlemez**: her nokta işaretlenince onaylanır. Onayın sonucu, kasaya giden belge ve toplamlar aynıdır; işlem geçmişinin onay
   satırına yalnız işaretlenen noktalar eklenir ("; bakıldı: stoğu azalan 2 ürün (15 adet)").
 - **Telefon**: panel yalnız telefonun son bildirdiğini bilir. Bitişten sonra temas etmeyen ama bekleyen bildirmemiş telefon yazılmaz:
-  biten sayımda telefonların çoğu öyledir, her sayım işaret isterdi.
+  biten sayımda telefonların çoğu öyledir, her sayım işaret isterdi. Yerine kart, telefonla sayılan her belgede tek sakin satır yazar:
+  "Telefon çevrimdışıyken okutulanlar, o telefon internete bağlanana kadar burada görünmez. Sayanlara sorun." Nokta değildir: bölümü
+  açmaz, işaret istemez (`telefonlaSayildi`; yalnız kasada ya da dosyadan sayılan belgede yazmaz).
 - **Bitir penceresi** onaylayana kısa hâlini yazar (`bitirNoktalari`): stoğu azalacak ürünler (en çok beş örnek), artacakların sayısı,
   yoldaki belgeler. Kasa farkı henüz hesaplamadığı için kasanın son özetiyledir ve anı yazar. Bilgidir, işaret istemez. Kasada olmayanlar
-  ve Sıfırla ancak bitince bilinir. Sayanın yanıtında bu alan yoktur (kör sayım).
+  ve Sıfırla ancak bitince bilinir. Okutulup geri alınan ürün burada da sayılmamıştır (`satirOzeti`'nin kuralı). Sayanın yanıtında bu
+  alan yoktur (kör sayım).
 - Sayımı onaylayan başka bir yol eklenirse (bugün asistanda yok) aynı işlevden, aynı denetimden geçer. Göç yok.
 
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla

@@ -20,6 +20,8 @@ export class SayimKasasi {
   private defter = new Map<string, Map<number, number>>();
   /** Kasanın çektiği ürünler: ötekiler sonuçta "kasada yok" */
   readonly bilinen = new Set<number>();
+  /** Kasada adetle satılmayan (metre, kilo) ürünler: sonucun hiçbir listesinde yok, yalnız `disarida` sayılır */
+  readonly kesirli = new Set<number>();
   egitim = false;
   private sira = 0;
 
@@ -56,7 +58,8 @@ export class SayimKasasi {
   async sonuc(id: number): Promise<void> {
     const b = await this.belge(id);
     const sr = s.magazaStokBelgeSatirlari;
-    const satirlar = await this.db.select({ urun: sr.urunId, sayilan: sr.sayilan }).from(sr).where(eq(sr.belgeId, id));
+    const hepsi = await this.db.select({ urun: sr.urunId, sayilan: sr.sayilan }).from(sr).where(eq(sr.belgeId, id));
+    const satirlar = hepsi.filter((x) => !this.kesirli.has(x.urun));
     const sayilan = new Set(satirlar.map((x) => x.urun));
     const kapsamda = b.kapsam === "bolum" ? new Set(b.kapsamUrunler ?? []) : null;
     await this.m.belge.kasaSonucuYaz(
@@ -70,7 +73,7 @@ export class SayimKasasi {
         satirlar: satirlar.filter((x) => this.bilinen.has(x.urun)).map((x) => [x.urun, this.stok(x.urun, b.depoId), x.sayilan - this.stok(x.urun, b.depoId), 0]),
         sayilmayanlar: [...this.yer(b.depoId)].filter(([u, n]) => n !== 0 && !sayilan.has(u) && (!kapsamda || kapsamda.has(u))),
         kasadaYok: satirlar.filter((x) => !this.bilinen.has(x.urun)).map((x) => x.urun),
-        disarida: 0,
+        disarida: hepsi.length - satirlar.length,
       },
       this.db,
     );

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, mock, test } from "node:test";
 
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { ReactElement } from "react";
 
 import { belgeYolu } from "../src/lib/perakende/magaza-ekranlari";
@@ -351,6 +351,28 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.doesNotMatch((await sonIslem()).detail!, /bakıldı/);
   });
 
+  test("hesapsız ürün: kasanın iki listede de bildirmediği sayılan ürün söylenir, satırları süzgeçte; işaretsiz onaylanmaz, kasaya giden aynı", async () => {
+    const [kupa, kumas] = await urunler("Item", 2);
+    kasa.kesirli.add(kumas.id);
+    const id = await ac();
+    await okut(id, [[kupa.barkod, 3], [kumas.barkod, 2]]);
+    await bitir(id);
+    assert.deepEqual(await noktalar(id), { hesapsiz: { urun: 1 } });
+    const l = await b.farkListesi(kim.mudur, id, N, { suzgec: "hesapsiz" }, o.db);
+    assert.deepEqual([l.suzgec, l.sayilar.hesapsiz, l.satirlar.map((x) => [x.urunId, x.sayilan, x.beklenen, x.fark, x.kasadaYok])], ["hesapsiz", 1, [[kumas.id, 2, null, null, false]]]);
+    const { html, yazi } = await ekran(id, "en", kim.mudur, { suzgec: "hesapsiz" });
+    for (const x of ["The till gave no figure for 1 product: it will be left out.", "Approve without this product"]) assert.ok(yazi.includes(x), `${x} yok: ${yazi}`);
+    assert.deepEqual(noktaAdlari(html), ["hesapsiz"]);
+    assert.ok((await ekran(id, "tr")).yazi.includes("Kasa 1 ürünün farkını göndermedi: sayım dışında kalacak."));
+    await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
+    await onayla(id, "degistirme", ["hesapsiz:1"]);
+    assert.match((await sonIslem()).detail!, /; bakıldı: kasanın farkını göndermediği 1 ürün$/);
+    const giden = (await o.db.transaction(async (tx) => cikti.belgeCikti(tx, await belge(id), 4))) as { satirlar: number[][] };
+    assert.deepEqual(giden.satirlar.map((x) => x[0]), [kupa.id]);
+    await kasa.uygula(id);
+    assert.deepEqual([kasa.stok(kupa.id), kasa.stok(kumas.id)], [3, 0]);
+  });
+
   // ---------------------------------------------------------------- 6. Telefonda bekleyen okutma
 
   test("telefonda bekleyen okutma: son bildiriminde bekleyeni olan telefon işaret ister; hepsini gönderen, bildirmeyen istemez", async () => {
@@ -365,7 +387,7 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     const n = await noktalar(id);
     assert.deepEqual(n, { telefon: [{ cihaz: "telefon-test-02", cihazAdi: "TC21", kisi: "mudur", kuyrukta: 3, sonTemas: n!.telefon![0].sonTemas }] });
     const { yazi } = await ekran(id, "en");
-    for (const x of ["1 phone may still hold scans that were not sent.", "mudur · TC21 · T-02: 3 scans waiting on the phone", "The panel only knows what a phone last reported.", "Approve without waiting for these 3 scans"]) assert.ok(yazi.includes(x), `${x} yok: ${yazi}`);
+    for (const x of ["1 phone may still hold scans that were not sent.", "mudur · TC21 · T-02: 3 scans waiting on the phone", "Approve without waiting for these 3 scans"]) assert.ok(yazi.includes(x), `${x} yok: ${yazi}`);
     await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
 
     // Telefon internete çıkınca okutmaları gelir, sayım yeniden kasaya gider, nokta kalkar
@@ -390,6 +412,35 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     await assert.rejects(onayla(id, "degistirme", isaret), { message: BAKILMADI });
     await onayla(id, "degistirme", ["telefon:1:5"]);
     assert.match((await sonIslem()).detail!, /; bakıldı: telefonda bekleyen 5 okutma$/);
+  });
+
+  test("çevrimdışı okutma notu: yalnız telefonla sayıldıysa ve onay beklerken; nokta değildir, işaret istemez", async () => {
+    const [kupa] = await urunler("Item", 1);
+    const NOT = { en: "Scans made while a phone was offline don't show here until it connects. Ask the people who counted.", tr: "Telefon çevrimdışıyken okutulanlar, o telefon internete bağlanana kadar burada görünmez. Sayanlara sorun." };
+    const liste = (id: number) => b.farkListesi(kim.mudur, id, N, {}, o.db);
+    const A = await ac();
+    await okut(A, [[kupa.barkod, 1]]);
+    await bitir(A);
+    const l = await liste(A);
+    assert.deepEqual([l.telefonlaSayildi, "noktalar" in l], [true, false]);
+    for (const dil of DILLER) {
+      const { html, yazi } = await ekran(A, dil);
+      assert.equal(yazi.split(NOT[dil]).length, 2, yazi);
+      assert.deepEqual(noktaAdlari(html), []);
+      assert.doesNotMatch((await ekran(A, dil, kim.personel)).html, /data-telefon-notu/);
+    }
+    await onayla(A, "degistirme");
+    assert.equal("telefonlaSayildi" in (await liste(A)), false, "onaylandı");
+    await kasa.uygula(A);
+
+    // Kasada ve dosyadan sayılan: telefon yok
+    const B = await ac();
+    await okut(B, [[kupa.barkod, 1]], { cihaz: "telefon-test-01" });
+    await okut(B, [[kupa.barkod, 1]], { cihaz: "telefon-test-02" });
+    for (const [eski, cihaz] of [["telefon-test-01", "kasa:till-01"], ["telefon-test-02", `dosya:${"a".repeat(16)}`]]) await o.db.update(s.magazaStokCihazlari).set({ cihaz, kuyrukta: null }).where(and(eq(s.magazaStokCihazlari.belgeId, B), eq(s.magazaStokCihazlari.cihaz, eski)));
+    await bitir(B);
+    assert.equal("telefonlaSayildi" in (await liste(B)), false);
+    assert.doesNotMatch((await ekran(B)).html, /data-telefon-notu/);
   });
 
   // ---------------------------------------------------------------- 7. Yoldaki belge
@@ -469,6 +520,29 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     await kasa.ozet();
     await okut(id, [[saat.barkod, 1]]);
     assert.equal("onayda" in (await b.sayimCihazlari(kim.yonetici, id, N, o.db)), false, "sayılan stokla aynı; öbürü önceden sayılmamış");
+  });
+
+  test("Bitir penceresi: okutulup geri alınan ürün sayılmamıştır, stoğu ne azalır ne artar denir", async () => {
+    const [kupa, eksi, saat] = await urunler("Cup", 3);
+    await sayimUygula([[kupa.barkod, 40], [eksi.barkod, 2], [saat.barkod, 6]]);
+    kasa.oyna(eksi.id, -5); // stok −3
+    await kasa.ozet();
+    const id = await ac();
+    const an = ilerle().toISOString();
+    const yaz = (olaylar: { id: string; barkod: string; adet: number; geriAlinan?: string }[]) =>
+      b.okutmalariYaz(kim.personel, id, { cihaz: "telefon-test-01", cihazAdi: "TC21", gonderim: an, olaylar: olaylar.map((x) => ({ urunId: null, zaman: an, ...x })) }, o.db, { kuyrukta: 0 });
+    for (const x of [kupa, eksi]) {
+      const okutma = randomUUID();
+      await yaz([{ id: okutma, barkod: x.barkod, adet: 1 }]);
+      await yaz([{ id: randomUUID(), barkod: x.barkod, adet: -1, geriAlinan: okutma }]);
+    }
+    assert.equal("onayda" in (await b.sayimCihazlari(kim.mudur, id, N, o.db)), false);
+    // Yerinde duran okutma söylenmeye devam eder
+    await okut(id, [[saat.barkod, 1]]);
+    assert.deepEqual((await b.sayimCihazlari(kim.mudur, id, N, o.db)).onayda?.azalan?.ornekler.map((x) => [x.ad, x.stok, x.sayilan]), [["Cup 03", 6, 1]]);
+    await bitir(id);
+    const n = await noktalar(id);
+    assert.deepEqual([n?.azalan, n?.artan], [{ urun: 1, adet: 5 }, undefined]);
   });
 
   // ---------------------------------------------------------------- Prova: mağazanın yaşayacağı onay, baştan sona

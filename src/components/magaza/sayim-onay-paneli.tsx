@@ -66,6 +66,7 @@ export function SayimOnayPaneli({
   denemeUyari,
   bilgi,
   noktalar,
+  telefonlaSayildi = false,
   yerel = dil === "en" ? "en-GB" : "tr-TR",
 }: {
   belgeId: number;
@@ -84,6 +85,8 @@ export function SayimOnayPaneli({
   bilgi?: ReactNode;
   /** Onaylamadan önce bakılacaklar; yoksa blok çizilmez, işaret istenmez */
   noktalar?: OnayNoktalari;
+  /** Çevrimdışı telefonda kalan okutmanın görünmeyeceği tek satırla yazılır; işaret istemez */
+  telefonlaSayildi?: boolean;
   /** Tarihlerin biçimi */
   yerel?: string;
 }) {
@@ -180,6 +183,11 @@ export function SayimOnayPaneli({
         </div>
       ) : null}
       {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yerel={yerel} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} /> : null}
+      {telefonlaSayildi ? (
+        <p className="text-sm text-ink-mute" data-telefon-notu="">
+          {onayNoktalariMetni[dil].cevrimdisiNotu}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <Button variant="primary" size="lg" disabled={!etkin} onClick={() => setAcik(true)} data-onayla="">
           <CheckCircle2 size={18} aria-hidden="true" />
