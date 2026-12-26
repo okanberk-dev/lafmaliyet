@@ -186,7 +186,7 @@ async function bugunkuStok(db: DB, b: Belge, urunler: readonly number[]): Promis
 }
 
 /** Özetteki ürünün bu yerdeki miktarı; bilinmiyorsa null */
-function yerdekiStok(ozet: typeof s.magazaStokOzetleri.$inferSelect, depoId: number | null): (urunId: number) => number | null {
+export function yerdekiStok(ozet: typeof s.magazaStokOzetleri.$inferSelect, depoId: number | null): (urunId: number) => number | null {
   const toplam = ozet.bakiyeler;
   if (!toplam) return () => null;
   const dagilim = depoBakiyeleriOku(ozet.depoBakiyeleri);

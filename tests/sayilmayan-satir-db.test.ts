@@ -14,6 +14,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import type { ReactElement } from "react";
 
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
 import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
@@ -82,7 +83,7 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     await b.kasaSonucuYaz(N, { belge: id, surum, kasa: KASA, anahtar: `sonuc-${++anahtar}`, egitim, satirlar: sayilan.map(([ad, n]) => [urun[ad], 0, n, 0]), sayilmayanlar: sayilmayan.map(([ad, n]) => [urun[ad], n]), kasadaYok: [], disarida: 0 }, o.db);
   };
   const uygula = async (id: number, karar: "degistirme" | "sifirla", egitim = true, bakiyeler: [Ad, number][] = []) => {
-    const { surum } = await b.sayimiOnayla(kim.mudur, id, { sayilmayanlar: karar }, o.db);
+    const { surum } = await b.sayimiOnayla(kim.mudur, id, await bakilmisOnay(b, kim.mudur, id, karar, o.db), o.db);
     await b.kasaUygulandiYaz(N, { belge: id, surum, kasa: KASA, egitim, an: kasaAni(), uygulanan: [], uygulanmayan: [], bakiyeler: bakiyeler.map(([ad, n]) => [urun[ad], n]), anahtar: `uyg-${++anahtar}` }, o.db);
   };
   /** Tamamlanan ve kasanın uyguladığı mal kabul: kasa yalnız etkilenen ürünün yeni bakiyesini bildirir */
@@ -312,7 +313,7 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     const C = await ac();
     await okut(C, ["kase", 5]);
     await incelemeye(C, [["kase", 5]], [["havlu", -1], ["tabak", 6]]);
-    const { surum } = await b.sayimiOnayla(kim.mudur, C, { sayilmayanlar: "sifirla" }, o.db);
+    const { surum } = await b.sayimiOnayla(kim.mudur, C, await bakilmisOnay(b, kim.mudur, C, "sifirla", o.db), o.db);
     const bak = async (tr: string, en: string) => {
       for (const dil of DILLER) {
         const { html } = await ekran(C, dil);
@@ -639,7 +640,7 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
     assert.equal(await oku(A).then((x) => x?.urun), 0);
     assert.equal(await oku(A).then((x) => x?.bilinmeyen), 1);
     assert.equal(await oku(G).then((x) => x?.urun), 0, "hepsi bu sayımda okutuldu");
-    const { surum } = await b.sayimiOnayla(kim.mudur, G, { sayilmayanlar: "degistirme" }, o.db);
+    const { surum } = await b.sayimiOnayla(kim.mudur, G, await bakilmisOnay(b, kim.mudur, G, "degistirme", o.db), o.db);
     await b.belgeyiGeriCek(kim.mudur, G, "Fark hatalı", o.db, surum);
     assert.equal((await oku(A))?.urun, 2, "geri çekilince yeniden görünür");
     assert.match((await ekran(G)).yazi, /3 products \(15 pcs\) scanned in this count did not go into the stock/);

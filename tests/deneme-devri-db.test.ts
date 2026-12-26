@@ -28,6 +28,7 @@ import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.DENEME_DEVRI_TEST_DATABASE_URL;
 const DB_NAME = `lm_deneme_devri_${process.pid}`;
@@ -185,7 +186,7 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
     const bit = await b.sayimiBitir(ana, sayim.id, db);
     const ortak = { v: 3, sube: "nairobi", kasa: KASA, egitim: true };
     assert.equal((await iste("sonuc", { govde: { ...ortak, anahtar: "sonuc-0001", belge: sayim.id, surum: bit.surum, satirlar: [[urun.bej, 3, 2, 0]], sayilmayanlar: [[urun.tava, 1]] } })).durum, 200);
-    await b.sayimiOnayla(ana, sayim.id, { sayilmayanlar: "sifirla" }, db);
+    await b.sayimiOnayla(ana, sayim.id, await bakilmisOnay(b, ana, sayim.id, "sifirla", db), db);
     const mk = await b.belgeAc(ana, "nairobi", { tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "C-2026-301" }, db);
     await okut(mk.id, "8680000000020", 6);
     await b.belgeyiTamamla(ana, mk.id, db);

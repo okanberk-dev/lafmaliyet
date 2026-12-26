@@ -12,7 +12,7 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import type { FarkListesi as FarkListesiVerisi, FarkSatiri } from "@/server/perakende/stok-belgesi";
 
-import { SayilmayanNotu } from "./sayilmayan-notu";
+import { OncekiKayitNotu, SayilmayanNotu } from "./sayilmayan-notu";
 import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
 
 /*
@@ -25,7 +25,7 @@ import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
  * personelin ekranı değersiz haliyle aynı
  */
 
-export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean; /** Sayılmayan satırların açıklamaları */ notlar?: ReadonlyMap<number, SatirNotu> }) {
+export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, yerel = dil === "en" ? "en-GB" : "tr-TR" }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean; /** Sayılmayan satırların açıklamaları */ notlar?: ReadonlyMap<number, SatirNotu>; /** Tarihlerin biçimi */ yerel?: string }) {
   const om = onayMetinleri(dil);
   const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para } : null;
   const s = (n: number) => sayiYaz(n, dil);
@@ -43,7 +43,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar }:
   const bas = liste.toplam ? (liste.sayfa - 1) * liste.boy + 1 : 0;
   const son = Math.min(liste.toplam, liste.sayfa * liste.boy);
   const aciklama = om.suzgecAciklama[liste.suzgec];
-  const suzgecler = FARK_SUZGECLERI.filter((x) => x === "hepsi" || x === liste.suzgec || liste.sayilar[x] > 0);
+  const suzgecler = FARK_SUZGECLERI.filter((x) => x === "hepsi" || x === liste.suzgec || (liste.sayilar[x] ?? 0) > 0);
 
   return (
     <section id="fark" className="flex scroll-mt-20 flex-col gap-3" aria-labelledby="fark-baslik" data-fark-listesi="">
@@ -86,7 +86,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar }:
             )}
           >
             {om.suzgec[x]}
-            <span className={cn("tabular-nums", x === liste.suzgec ? "text-on-solid/80" : "text-ink-mute")}>{s(liste.sayilar[x])}</span>
+            <span className={cn("tabular-nums", x === liste.suzgec ? "text-on-solid/80" : "text-ink-mute")}>{s(liste.sayilar[x] ?? 0)}</span>
           </Link>
         ))}
       </nav>
@@ -118,7 +118,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar }:
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line sm:hidden" data-fark-kartlari="">
             {liste.satirlar.map((x) => (
               <li key={x.urunId} className="flex flex-col gap-1.5 px-4 py-3" data-fark-satiri={x.urunId}>
-                <UrunHucresi x={x} om={om} dil={dil} not={notlar?.get(x.urunId)} />
+                <UrunHucresi x={x} om={om} dil={dil} not={notlar?.get(x.urunId)} yerel={yerel} />
                 <div className="grid grid-cols-3 gap-2 text-sm">
                   <Sayi ad={om.sayilan} deger={x.sayilmadi ? "—" : s(x.sayilan)} />
                   <Sayi ad={om.beklenen} deger={x.beklenen == null ? "—" : s(x.beklenen)} />
@@ -160,7 +160,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar }:
                 {liste.satirlar.map((x) => (
                   <tr key={x.urunId} data-fark-satiri={x.urunId}>
                     <td className="px-4 py-2.5 align-top">
-                      <UrunHucresi x={x} om={om} dil={dil} not={notlar?.get(x.urunId)} />
+                      <UrunHucresi x={x} om={om} dil={dil} not={notlar?.get(x.urunId)} yerel={yerel} />
                     </td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.sayilmadi ? "—" : s(x.sayilan)}</td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.beklenen == null ? "—" : s(x.beklenen)}</td>
@@ -234,7 +234,7 @@ function satirDegeriYaz(x: FarkSatiri, para: DegerParasi, om: OnayMetinleri): st
   return degerYaz(d.tutar, para, true);
 }
 
-function UrunHucresi({ x, om, dil, not }: { x: FarkSatiri; om: OnayMetinleri; dil: SubeDili; not?: SatirNotu }) {
+function UrunHucresi({ x, om, dil, not, yerel }: { x: FarkSatiri; om: OnayMetinleri; dil: SubeDili; not?: SatirNotu; yerel: string }) {
   const alt = [x.nitelik, x.barkod ?? (x.sku ? skuGosterimi(x.sku) : null)].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -251,6 +251,7 @@ function UrunHucresi({ x, om, dil, not }: { x: FarkSatiri; om: OnayMetinleri; di
         </span>
       ) : null}
       <SayilmayanNotu not={not} dil={dil} />
+      {x.onceki ? <OncekiKayitNotu x={x.onceki} dil={dil} yerel={yerel} /> : null}
     </div>
   );
 }

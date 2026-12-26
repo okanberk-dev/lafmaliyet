@@ -294,7 +294,11 @@ kapısı, sayım ekranındaki bağlantı, ekranın düzeni, kör sayım taramas�
 denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler). Sayılmayan ürünün satırı ve unutulan okutma:
 `tests/sayilmayan-satir.test.ts` (veritabanısız: kural, iki dilde çizim, dokunma alanı) ve `tests/sayilmayan-satir-db.test.ts`
 (`SAYILMAYAN_SATIR_TEST_DATABASE_URL`: iptal, deneme, Değiştirme ve Sıfırla baştan sona gerçek işlevlerle, özet ve kayıtlar öncesiyle
-aynı, başka yer ve şube, sorgu sayısı, sıra ve sayfalar, iptal penceresi, sayanın ekranı).
+aynı, başka yer ve şube, sorgu sayısı, sıra ve sayfalar, iptal penceresi, sayanın ekranı). Onaylamadan önce bakılacaklar:
+`tests/onay-noktalari.test.ts` (veritabanısız: kural, işaret, işlem geçmişinin eki, iki dilde çizim, Bitir'in kartı) ve
+`tests/sayim-onay-uyarilari-db.test.ts` (`SAYIM_UYARILARI_TEST_DATABASE_URL`: her nokta iki yönüyle, prova senaryosu baştan sona,
+rastgele geçmişler, deneme, yetki, eski sekme ve aynı anda iki onay; gerçek işlevler ve stok tutan benzetim kasası
+`tests/helpers/sayim-kasasi.ts` ile).
 
 ## 8. Sıradakiler
 
@@ -611,7 +615,8 @@ ya da telefonunda gönderilmemiş okutma varsa uyarır: "Kamau (SM-A515F · 3F9A
 haven't been sent" (Türkçede "… hâlâ okutuyor olabilir"); **engellemez**. Kasanın stok desteği yoksa (`kasaStokDurumu`) o da
 yazılır. Bitirince okutma kutusu kapanır, sayan "Sayım bitti, yetkili onaylayacak" görür; aynı sayımı okutan öbür telefonların
 ekranı da sonraki gönderimde duruma döner. Telefonda kalan okutma durum ekranında arka planda gönderilir ve "geç gelen" yazılır
-(sürüm artar, sayım yeniden kasaya gider; §4).
+(sürüm artar, sayım yeniden kasaya gider; §4). Pencere önce bu telefonun okutmalarını gönderir; gönderim zaten sürüyorsa onu bekler
+(`tekGonderim`): az önceki okutma varmadan "Henüz okutma yok" yazmaz.
 
 Kasadan okutulan sayımda (KP-55) kişi, kasanın son okutmasındaki addır (varışa göre en son; kasa adı göndermediyse kişi yok,
 ekran şubenin dilinde yalnız "Till"/"Kasa" yazar). Kasanın cihaz satırına ad yazılmaz; okutmaya yazılan "Kasa" yer tutucusu
@@ -636,7 +641,7 @@ değişmedi"), "İptal edildi", "Geri çekildi" (nedeniyle). Kasanın bekleme ne
 satır sayısı yalnız yetkiliye. Uygulanmış sayımda "Kasa uyguladı: geri çekilemez".
 
 **Fark listesi** (`stok.onay`; `farkListesi`, `src/components/magaza/fark-listesi.tsx`). Süzgeçler: hepsi, fark olan, sayılmayan,
-iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
+stok azalıyor ve önce sayılmış, artıyor (yalnız incelemede; aşağıda Onaylamadan önce bakın), iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"; deponun bölümünü kimliği ayırır, adı arada değişse de), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama adda ve nitelikte Ürünler'in kuralıyla (harf
 katlanmış, eşanlamlılarıyla), barkod ve SKU'nun içinde (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
@@ -720,16 +725,55 @@ satırlarına satırın değeri (`farkSatirDegeri`). Müdürün sorgusu `alis_ma
 müdürün ve personelin ekranı değişmedi. Sayım ekranı (`/panel/magaza/sayim/[id]`) bu yüzden para sınıfında `hazir`dır
 (`src/lib/ekran-para.ts`): yabancı para birimli mağazada da açık.
 
-**Bilinmeyen kodlar** Bitir, Tamamla ve Onayla pencerelerinde adıyla yazılır: ilk beşi ve kalanın sayısı ("Bilinmeyen kodlar
+**Bilinmeyen kodlar** Bitir ve Tamamla pencerelerinde adıyla yazılır (onayda sayısı "Onaylamadan önce bakın"dadır): ilk beşi ve kalanın sayısı ("Bilinmeyen kodlar
 (stoğa girmez): …"; `bilinmeyenKodOzeti`). Kapanışta kendiliğinden eşlenecek kod bu satıra girmez.
 
 **Kasada karşılığı olmayan sayım.** Sayılan ürünlerin hepsi kasada yoksa (kasa ürünleri henüz çekmemiş) mağazanın ilk sayımında da sonrakilerde de onay kapalıdır, sunucu
 da reddeder (`hicbiriKasadaYok`): sayılan hiçbir adet yazılmazdı; ilk sayımda mağazanın tek açılış hakkı boşa gider, sonrakilerde Sıfırla yalnız sayılmayanları sıfırlardı. Ekran kasada günün
 açılmasını, birkaç dakika beklenmesini ve sayımın yeniden açılıp bitirilmesini söyler, "Saymaya devam" düğmesi yanındadır. Bir
-kısmı kasada yoksa onaylanır; pencere sayısını yazar ("N ürün kasada yok: adedi yazılmaz").
+kısmı kasada yoksa onaylanır; sayısını ve ne yapılacağını "Onaylamadan önce bakın" yazar.
+
+**Onaylamadan önce bakın** (`stok.onay`, incelemede; saf kural `src/lib/perakende/onay-noktalari.ts`, metinler
+`onay-noktalari-metin.ts`, okumalar `src/server/perakende/onay-noktalari.ts`, çizim `src/components/magaza/onay-noktalari.tsx`). Onay
+kartında, kararın altında ve Onayla'nın üstünde tek bir bölüm. Yalnız belgede olan noktalar yazılır; hiçbiri yoksa bölüm de ek bir
+dokunuş da yoktur. Her nokta tek cümle, sayısı, ne yapılacağı ve fark listesinde kendi satırlarının bağlantısıdır; cümledeki sayı
+süzgeçteki satır sayısıdır.
+
+| Nokta | Ne zaman | İşaret |
+| --- | --- | --- |
+| Stoğu azalacak | sayılan üründe fark eksi, kasanın beklediği artı ve ürünün önceki kaydı var | ister |
+| Stoğu artacak | fark artı ve ürün aynı yerin önceki sayımında sayılmış: yeni sayı eskisinin yerine geçer | istemez |
+| Bilinmeyen barkod | ürünü olmayan, adedi artı kalan kod | ister |
+| Kasada yok | sayılan ürün kasada henüz yok | ister |
+| Kasa hesaplamadı | sayılan ürün kasanın sonucunda hiç geçmiyor (kasadaki birimi metre ya da kilo): farkı yok, adedi yazılmaz | ister |
+| Sıfırla | yalnız Sıfırla seçiliyken ve silinecek adet varken; hangi sayımlarda sayıldıkları en çok beş bağlantıyla | ister |
+| Telefonda bekleyen | telefon son temasında gönderilmemiş okutma bildirmiş (`kuyrukta` > 0) | ister |
+| Yoldaki belge | aynı yerin onaylanmış, kasanın henüz uygulamadığı belgesi | istemez |
+
+- **Önceki kayıt**: ürünün uygulanmış başka bir sayımdaki adedi, yoksa bu yere mal kabul ya da transferle gelen adedi; satırda bağlantısı
+  ve tarihiyle ("Sayım #5: 18 adet"). Sayım belgeden, aynı yer başka yerden önce gelir; aralarında en son uygulanan. Denemede kalan
+  belge, kasanın yazmadığı satır, iptal ve geri çekilen belge kayıt sayılmaz. Stoğu eksi olan satırı sayımın düzeltmesi uyarı değildir.
+  Önceki kaydı olmayan ürünün eksiği bugünkü gibi yalnız listededir.
+- **Süzgeçler** "Stok azalıyor", "Önce sayılmış, artıyor" ve "Kasa hesaplamadı" yalnız satırı olan belgede görünür. Belge onaylanınca noktalar kalkar; o
+  süzgeçle açılmış eski adres "Hepsi"ni gösterir.
+- **İşaret sunucuda denetlenir** (`sayimiOnayla`, kilitli satırda): onay isteği işaretleri taşır (`bakilan`), sunucu noktaları yeniden
+  hesaplar, biri eksikse onaylamaz ve neye bakılacağını yazar (`bakilmadi`; "Yeniden yükle" düğmesi). İşaret gördüğü sayıyı taşır
+  ("azalan:2:15") ve belgenin sürümüne aittir: belge ya da sayı değişirse yeniden sorulur, sürümsüz istekte (eski sekme) geçmez. Hangi
+  noktanın işaret istediğini sunucu bilir; ekran yalnız gösterir. Hiçbir kutu işaretli gelmez, Sıfırla'nın işareti seçim değişince kalkar.
+- **Onayı kilitlemez**: her nokta işaretlenince onaylanır. Onayın sonucu, kasaya giden belge ve toplamlar aynıdır; işlem geçmişinin onay
+  satırına yalnız işaretlenen noktalar eklenir ("; bakıldı: stoğu azalan 2 ürün (15 adet)").
+- **Telefon**: panel yalnız telefonun son bildirdiğini bilir. Bitişten sonra temas etmeyen ama bekleyen bildirmemiş telefon yazılmaz:
+  biten sayımda telefonların çoğu öyledir, her sayım işaret isterdi. Yerine kart, telefonla sayılan her belgede tek sakin satır yazar:
+  "Telefon çevrimdışıyken okutulanlar, o telefon internete bağlanana kadar burada görünmez. Sayanlara sorun." Nokta değildir: bölümü
+  açmaz, işaret istemez (`telefonlaSayildi`; yalnız kasada ya da dosyadan sayılan belgede yazmaz).
+- **Bitir penceresi** onaylayana kısa hâlini yazar (`bitirNoktalari`): stoğu azalacak ürünler (en çok beş örnek), artacakların sayısı,
+  yoldaki belgeler. Kasa farkı henüz hesaplamadığı için kasanın son özetiyledir ve anı yazar. Bilgidir, işaret istemez. Kasada olmayanlar
+  ve Sıfırla ancak bitince bilinir. Okutulup geri alınan ürün burada da sayılmamıştır (`satirOzeti`'nin kuralı). Sayanın yanıtında bu
+  alan yoktur (kör sayım).
+- Sayımı onaylayan başka bir yol eklenirse (bugün asistanda yok) aynı işlevden, aynı denetimden geçer. Göç yok.
 
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
-kapalı (sunucu da reddeder). Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
+kapalı (sunucu da reddeder). Değiştirme'nin cümlesi, mağaza birkaç sayımda sayılıyorsa güvenli seçimin o olduğunu söyler; Sıfırla hiçbir yerde önerilmez. Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
 uygulamadan önce geri çekebilirsiniz", değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet; kasa eğitimdeyse uyarı (§15 ›
 Deneme sürerken uyarı).
 Yöneticinin penceresinde ayrıca eksiğin ve fazlanın değeri, net değer (yalnız fark: fazla − eksik; sıfırlanacakları

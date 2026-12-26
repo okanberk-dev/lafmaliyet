@@ -48,6 +48,7 @@ const EKRAN = process.env.E2E_EKRAN?.trim() || null;
 const SUBE = "e2e-onay";
 const KASA = "KASA-e2e-onay";
 const SAYIM_YOLU = "/panel/magaza/sayim";
+const OLAY_UCU = "**/api/magaza/sayim/olaylar";
 /** Kasanın ayırt edici sayıları (beklenen; kör sayım denetimi) */
 const KOR = { b1: 98_761, b2: 98_762, sayilmayan: 98_763 };
 
@@ -246,7 +247,8 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
     );
   }
   const alan = pencere ? ["dialog[open]"] : ["[data-sayim-ekrani]", "[data-sayim-durumu]", "[data-sayim-listesi]"];
-  const hedef = alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=radio])`, `${a} label:has(input[type=radio])`]).join(", ");
+  // Kutunun ve seçeneğin dokunma alanı etiketidir
+  const hedef = alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=radio]):not([type=checkbox])`, `${a} label:has(input[type=radio], input[type=checkbox])`]).join(", ");
   for (const o of await sayfa.$$(hedef)) {
     if (!(await o.isVisible())) continue;
     const k = await o.boundingBox();
@@ -264,6 +266,11 @@ async function ingilizce(sayfa: Sayfa, ad: string): Promise<void> {
 async function ekran(sayfa: Sayfa, ad: string): Promise<void> {
   if (!EKRAN) return;
   await sayfa.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true });
+}
+
+/** "Onaylamadan önce bakın" bölümünün işaretsiz kutularını işaretler (docs/MAGAZA-STOK.md) */
+async function bakildi(sayfa: Sayfa): Promise<void> {
+  await sayfa.evaluate(() => document.querySelectorAll<HTMLInputElement>("[data-onay-isareti]:not(:checked)").forEach((x) => x.click()));
 }
 
 /** Bölüm kutusundan çık: okuyucunun tuşları sayım ekranına gitsin */
@@ -380,7 +387,6 @@ async function main() {
     await okut(k.sayfa, barkodOf(6));
     await bekle(async () => (await bekleyen(k.sayfa)) === 4, 10_000, "Kamau'nun kuyruğu").catch(() => {});
     let gecti = 0;
-    const OLAY_UCU = "**/api/magaza/sayim/olaylar";
     await k.sayfa.route(OLAY_UCU, (r) => {
       if (gecti++ === 0) void r.continue();
       else void r.abort();
@@ -531,6 +537,7 @@ async function main() {
     // Onay penceresi: Değiştirme'de sıfırlanacak değeri yok, maliyetsiz 1; Sıfırla'da sıfırlanacakların değeri, maliyetsiz 2
     const pencereDegeri = async (karar: "degistirme" | "sifirla") => {
       await y.sayfa.click(`[data-karar='${karar}']`);
+      await bakildi(y.sayfa);
       await y.sayfa.click("[data-onayla]");
       await y.sayfa.waitForSelector("[data-onay-degeri]");
       const r = await y.sayfa.evaluate(() => ({
@@ -594,8 +601,11 @@ async function main() {
     const kapali = await m.sayfa.evaluate(() => (document.querySelector("[data-onayla]") as HTMLButtonElement | null)?.disabled ?? null);
     denetle(kapali === true, "seçim yapılmadan Onayla kapalı");
     await m.sayfa.click("[data-karar='sifirla']");
+    const noktalar = await m.sayfa.evaluate(() => [...document.querySelectorAll("[data-onay-isareti]")].map((x) => x.getAttribute("data-onay-isareti")));
+    denetle(noktalar.includes("bilinmeyen") && noktalar.includes("sifirla") && (await m.sayfa.evaluate(() => (document.querySelector("[data-onayla]") as HTMLButtonElement).disabled)), `bakılacaklar işaretlenmeden Onayla kapalı (${noktalar.join(", ")})`);
+    await bakildi(m.sayfa);
     const acik = await m.sayfa.evaluate(() => (document.querySelector("[data-onayla]") as HTMLButtonElement | null)?.disabled ?? null);
-    denetle(acik === false, "Sıfırla seçilince Onayla açık");
+    denetle(acik === false, "Sıfırla seçilip bakılacaklar işaretlenince Onayla açık");
     await m.sayfa.click("[data-onayla]");
     await m.sayfa.waitForSelector("[data-onay-penceresi]");
     const pencere = await metinOf(m.sayfa, "dialog[open]");
@@ -658,10 +668,16 @@ async function main() {
     await mt.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge2 = Number(/(\d+)$/.exec(mt.sayfa.url())![1]);
     await mt.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+    // Yavaş ağda son okutma yoldayken Bitir: pencere gönderimi bekler, cihazları okutma varınca okur
+    await mt.sayfa.route(OLAY_UCU, (r) => void setTimeout(() => void r.continue(), 1500));
     await okut(mt.sayfa, barkodOf(10));
-    await bekle(async () => (await bekleyen(mt.sayfa)) === 0, 15_000, "müdürün okutması").catch(() => {});
     await mt.sayfa.click("[data-sayim-eylemleri-ekran] [data-sayim-bitir]");
+    const varan = async () => (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge2}`)[0].n;
+    denetle((await varan()) === 0, "Bitir'e son okutma yoldayken dokunuldu");
+    await bekle(async () => (await varan()) === 1, 15_000, "müdürün okutması veritabanında");
     await mt.sayfa.waitForSelector("[data-bitir-cihazlar]");
+    denetle(true, "Bitir penceresi son okutmayı bekleyip telefonu gösterir");
+    await mt.sayfa.unroute(OLAY_UCU);
     await mt.sayfa.click("[data-bitir-onay]");
     await mt.sayfa.waitForSelector("[data-sayim-durumu='kasada']", { timeout: 20_000 });
     denetle((await metinOf(mt.sayfa, "[data-durum-metni]")) === "The till is working out the difference", "yetkili kasadaki sayımı kasanın diliyle görür");

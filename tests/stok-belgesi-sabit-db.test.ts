@@ -30,6 +30,7 @@ import { ASILPOS_GROUP, BRANCH_IDENTITY_GROUP } from "../src/lib/branch-settings
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 import { ilkFark, kararli } from "./helpers/para-altin";
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
@@ -293,7 +294,7 @@ describe("stok belgesi: kafenin bugünkü çıktısı sabit", { skip: !SERVER_UR
     const bel = (await o.db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, sayim.id)))[0];
     assert.ok(bel.surum > bit.surum, "geç okutma sürümü artırdı");
     await belge.kasaSonucuYaz(KENYA.id, { belge: sayim.id, surum: bel.surum, kasa: "KASA-SABIT-nairobi", egitim: false, satirlar: [[bej, 3, -1, 0], [gri, 5, 0, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, o.db);
-    await belge.sayimiOnayla(kisi, sayim.id, { sayilmayanlar: "degistirme" }, o.db);
+    await belge.sayimiOnayla(kisi, sayim.id, await bakilmisOnay(belge, kisi, sayim.id, "degistirme", o.db), o.db);
     const mk = await belge.belgeAc(kisi, KENYA.id, { tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "C-2026-118" }, o.db);
     await gonder(mk.id, [{ barkod: "8680000000013", adet: 12 }]);
     await belge.belgeyiTamamla(kisi, mk.id, o.db);
