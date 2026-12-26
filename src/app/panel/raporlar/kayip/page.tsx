@@ -36,21 +36,13 @@ import { sayfaIsYeri, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 
 import { ReportHeader } from "../header";
-import { isaretliTutar, kayipNotlari, kayipSubeAdi, zayiBolumuVar } from "../ortak";
+import { asilposGelmeyenler, isaretliTutar, kayipNotlari, kayipSubeAdi, zayiBolumuVar } from "../ortak";
 import { RaporIndir } from "../rapor-indir";
 import { kayipMetin } from "./kayip-metin";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => kayipMetin(dil).kayipOnleme);
 
 const PATH = "/panel/raporlar/kayip";
-
-/** AsilPOS'tan gelmeyen alanlar (ekranda ve raporda açıkça) */
-const asilposGondermez = (soz: typeof kayipMetin.tr) => [
-  soz.iptaliYapan,
-  soz.ikramiVeOdenmeziVeren,
-  soz.indirimiYapan,
-  soz.asilposTaKasayiSayan,
-];
 
 const PICKER_MONTHS = 24;
 const METRICS: LossMetric[] = ["cashDiff", "iptal", "ikram", "discount"];
@@ -133,6 +125,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
     );
   }
   const nameOf = (id: string) => kayipSubeAdi(data, id);
+  const gelmeyenler = asilposGelmeyenler(data, dil);
   const notlar = kayipNotlari(data, para, yabanci || magaza, dil);
   const note = yabanci ? yabanciKayitNotu("kayip", subeYeri(await currentBranchScope(), await listBranches(), dil), para.birim, dil, magaza) : null;
   return (
@@ -141,8 +134,8 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
         {tarih(data.from)} – {tarih(data.to)} · {data.branches.map((b) => b.name).join(", ")}
       </p>
-      <Notice tone="neutral" size="sm" className="mb-6" title={soz.asilposTanGelmeyenlerKisiye}>
-        {soz.asilposSunlariGondermiyorBunlar(asilposGondermez(soz).join("; "), data.modpos ? soz.eskiKasaGunleriDe : "")}
+      <Notice tone="neutral" size="sm" className="mb-6" title={gelmeyenler.baslik}>
+        {gelmeyenler.metin}
       </Notice>
       {note ? <Notice tone="neutral" size="sm" className="mb-6" title={note.title} text={note.text} /> : null}
       <div className="space-y-6">
@@ -356,7 +349,7 @@ function DaysCard({ data, nameOf, not, para, dil }: { data: LossData; nameOf: (i
     <Card>
       <CardHeader
         title={soz.calistigiGunlereGoreKisiye}
-        description={soz.kisininCalistigiGunlerinGunluk(MIN_DAYS)}
+        description={soz.kisininCalistigiGunlerinGunluk(MIN_DAYS, "▲")}
       />
       {rows.length ? (
         <TableWrap>

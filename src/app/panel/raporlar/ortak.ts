@@ -85,6 +85,13 @@ export const isaretliTutar =
 
 export const kayipSubeAdi = (data: LossData, id: string): string => data.branches.find((b) => b.id === id)?.name ?? id;
 
+/** AsilPOS'tan gelmeyen alanlar: kişiye yazılamadıkları ekranda ve dosyada açıkça */
+export function asilposGelmeyenler(data: LossData, dil: Dil): { baslik: string; metin: string } {
+  const soz = kayipMetin(dil);
+  const alanlar = [soz.iptaliYapan, soz.ikramiVeOdenmeziVeren, soz.indirimiYapan, soz.asilposTaKasayiSayan];
+  return { baslik: soz.asilposTanGelmeyenlerKisiye, metin: soz.asilposSunlariGondermiyorBunlar(alanlar.join("; "), data.modpos ? soz.eskiKasaGunleriDe : "") };
+}
+
 /** Tabloların altındaki notlar (yoksa null). `maliyetsiz`: zayi ve ikramın malzeme maliyeti çizilmez (yabancı para birimi, mağaza) */
 export function kayipNotlari(data: LossData, para: ParaBicimi, maliyetsiz: boolean, dil: Dil): { kasa: string | null; korSayim: string; zayi: string | null; gunler: string | null } {
   const soz = kayipMetin(dil);

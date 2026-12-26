@@ -57,6 +57,7 @@ describe("Raporların dışa aktarılan dosyası (.xlsx), veritabanında", { ski
     assert.equal(res.headers.get("Cache-Control"), "no-store");
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());
+    for (const ws of wb.worksheets) ws.eachRow((r) => r.eachCell((c) => assert.ok(!(Number.isInteger(c.value) && c.numFmt === "#,##0.###"), `${ws.name} ${c.address}: tam sayı "5," görünür`)));
     return wb;
   };
   const dosyaAdi = (res: Response) => /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
@@ -184,6 +185,23 @@ describe("Raporların dışa aktarılan dosyası (.xlsx), veritabanında", { ski
     }
   });
 
+  test("dosyanın adı: Yan yana kipinde şube seçiliyken dosya bütün şubelerin, adında tek şube yok; tek şubenin dosyasında var", async () => {
+    await secim(o.users.admin, "marina");
+    try {
+      for (const [mod, tek] of [["firma", false], ["sube", true]] as const) {
+        await o.db.update(s.users).set({ branchView: { karsilastirma: mod } }).where(eq(s.users.id, o.users.admin));
+        for (const [r, sutun] of [["karsilastirma", (t: DosyaTablosu) => t.sutunlar], ["iscilik", (t: DosyaTablosu) => t.satirlar.map((x) => String(x[0].value))]] as [Rapor, (t: DosyaTablosu) => string[]][]) {
+          yeniIstek();
+          const { wb, ad } = await ikisi(r, { ay: "2026-10", sure: "1" });
+          assert.equal(sutun(dosyaTablolari(wb)[0]).includes("Tuzla"), !tek, `${r} ${mod}: Tuzla`);
+          assert.equal(/-marina\.xlsx$/.test(ad ?? ""), tek, `${r} ${mod}: ${ad}`);
+        }
+      }
+    } finally {
+      await o.db.update(s.users).set({ branchView: {} }).where(eq(s.users.id, o.users.admin));
+    }
+  });
+
   test("İşçilik / ciro, müdür: yalnız kendi şubesi, tutarsız; günlük görünüm adresle istense de haftalık; öbür şube reddedilir", async () => {
     await secim(o.users.marinaManager, "marina");
     const { html, adres, wb } = await ikisi("iscilik", { gorunum: "gun" });
@@ -191,9 +209,20 @@ describe("Raporların dışa aktarılan dosyası (.xlsx), veritabanında", { ski
     const d = dosyaTablolari(wb);
     ekranTablolari(html).forEach((t, i) => ayni(t, d[i]));
     for (const x of [wb, await kitap(await indir(`/api/export/rapor?rapor=iscilik&ay=${o.ay}&gorunum=gun&sube=marina`)), await kitap(await indir("/api/export/rapor?rapor=iscilik"))]) {
-      for (const t of dosyaTablolari(x)) assert.ok(!t.sutunlar.includes("İşçilik") && t.sutunlar[0] !== "Gün", t.sutunlar.join(", "));
+      for (const t of dosyaTablolari(x)) {
+        assert.ok(!t.sutunlar.includes("İşçilik") && t.sutunlar[0] !== "Gün", t.sutunlar.join(", "));
+        // Tam hassas oran × kuruşlu ciro işçiliğin tutarını verirdi: müdürün dosyasında ikisi de ekrandaki yuvarlamayla
+        for (const c of t.satirlar.flat()) if (typeof c.value === "number") assert.equal(c.value, /%/.test(c.numFmt) ? Number(c.value.toFixed(3)) : Math.round(c.value), `${t.sayfa} ${c.address}: ekrandan ayrıntılı`);
+      }
       assert.doesNotMatch(kitapYazisi(x), /Tuzla|TZMARK|Nairobi/, "öbür şube yok");
     }
+    const [ay] = d;
+    assert.ok(ay.satirlar.some((x) => typeof x[1].value === "number" && typeof x[2].value === "number"), "örnekte ciro ve oran var");
+    // Yöneticinin dosyası olduğu gibi: yuvarlanmamış
+    await secim(o.users.admin, "marina");
+    const [yonetici] = dosyaTablolari((await ikisi("iscilik")).wb);
+    assert.ok(yonetici.satirlar[0].some((c) => typeof c.value === "number" && c.value !== Number(c.value.toFixed(3))), "yöneticininki yuvarlanmaz");
+    await secim(o.users.marinaManager, "marina");
     const ret = await indir(`/api/export/rapor?rapor=iscilik&ay=${o.ay}&sube=tuzla`);
     assert.deepEqual([ret.status, await ret.text()], [404, "Şube bulunamadı."]);
     for (const r of ["karsilastirma", "kacak", "kayip"]) assert.equal((await indir(`/api/export/rapor?rapor=${r}&sube=marina`)).status, 403, r);
@@ -206,6 +235,12 @@ describe("Raporların dışa aktarılan dosyası (.xlsx), veritabanında", { ski
       const e = ekranTablolari(html);
       const d = dosyaTablolari(wb);
       assert.equal(d.length, e.length, `${sube}: tablo sayısı`);
+      // Ekranın "AsilPOS'tan gelmeyenler" bildirimi dosyada da; eski kasanın cümlesi yalnız eski kasa günü olan dönemde
+      const dosyada = kitapYazisi(wb);
+      const bildirim = /AsilPOS şunları göndermiyor:.*?çalıştığı günlerle karşılaştırılır\./.exec(metin(html).replace(/\s+/g, " "))?.[0];
+      assert.ok(bildirim && dosyada.includes(`AsilPOS'tan gelmeyenler: kişiye yazılamaz: ${bildirim}`), `${sube}: ${bildirim}`);
+      assert.equal(dosyada.includes("Eski kasa günleri de iptal göndermez"), sube === ALL_BRANCHES, sube);
+      assert.doesNotMatch(dosyada, /▲/, "dosyada işaret değil Dikkat sütunu var");
       const olcu = ["Kasa farkı", "İptal", "İkram / ödenmez", "İndirim"];
       e.forEach((t, i) => {
         // Çalıştığı günler: ekran hücresi "ortalama sapma …" iki satırdır, dosyada iki sütun

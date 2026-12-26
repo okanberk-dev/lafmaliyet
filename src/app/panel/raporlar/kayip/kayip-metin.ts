@@ -61,7 +61,8 @@ export const kayipMetin = katalog("Kayıp önleme", {
     azGun: "az gün",
     sapmaTutari: (flag: string | number, deviation: string | number) => `${flag}sapma ${deviation}`,
     calistigiGunlereGoreKisiye: "Çalıştığı günlere göre · kişiye yazılmaz",
-    kisininCalistigiGunlerinGunluk: (enAz: string | number) => `Kişinin çalıştığı günlerin günlük ortalaması ve aynı şubede çalışmadığı günlerinkinden sapması (iki tarafta da en az ${enAz} gün). Çalışanlar AsilPOS'un gün sonundaki listesinden, yoksa Vardiya planından. ▲: sapma kötü yönde ve şubenin günden güne oynamasından büyük.`,
+    /** `isaret`: ekranda ▲, dosyada "Dikkat" sütununun adı */
+    kisininCalistigiGunlerinGunluk: (enAz: string | number, isaret: string) => `Kişinin çalıştığı günlerin günlük ortalaması ve aynı şubede çalışmadığı günlerinkinden sapması (iki tarafta da en az ${enAz} gün). Çalışanlar AsilPOS'un gün sonundaki listesinden, yoksa Vardiya planından. ${isaret}: sapma kötü yönde ve şubenin günden güne oynamasından büyük.`,
     gun: "Gün",
     buDonemdeCalisaniBilinen: "Bu dönemde çalışanı bilinen gün yok: AsilPOS'un personel bağlantısı ya da Vardiya planı gerekir.",
     calisaniBilinenGunAsilpos: (sube: string | number, days: string | number, asilposDays: string | number, vardiyaDays: string | number, unknownDays: string | number, missingMetrics: string | number) => `${sube}: çalışanı bilinen ${days} gün (${asilposDays} AsilPOS, ${vardiyaDays} Vardiya), bilinmeyen ${unknownDays}${missingMetrics}`,
@@ -125,7 +126,7 @@ export const kayipMetin = katalog("Kayıp önleme", {
     azGun: "too few days",
     sapmaTutari: (flag, deviation) => `${flag}variance ${deviation}`,
     calistigiGunlereGoreKisiye: "By days worked · not recorded against a person",
-    kisininCalistigiGunlerinGunluk: (enAz) => `The daily average of the days a person worked and its variance from the days they didn’t work at the same branch (at least ${enAz} ${String(enAz) === "1" ? "day" : "days"} on both sides). Who worked comes from the AsilPOS end-of-day list, otherwise from the Shifts plan. ▲: the variance is in the bad direction and larger than the branch’s day-to-day swing.`,
+    kisininCalistigiGunlerinGunluk: (enAz, isaret) => `The daily average of the days a person worked and its variance from the days they didn’t work at the same branch (at least ${enAz} ${String(enAz) === "1" ? "day" : "days"} on both sides). Who worked comes from the AsilPOS end-of-day list, otherwise from the Shifts plan. ${isaret}: the variance is in the bad direction and larger than the branch’s day-to-day swing.`,
     gun: "Days",
     buDonemdeCalisaniBilinen: "No day in this period has known staff: this needs the AsilPOS staff link or a Shifts plan.",
     calisaniBilinenGunAsilpos: (sube, days, asilposDays, vardiyaDays, unknownDays, missingMetrics) => `${sube}: staff known on ${days} ${String(days) === "1" ? "day" : "days"} (${asilposDays} AsilPOS, ${vardiyaDays} Shifts), unknown on ${unknownDays}${missingMetrics}`,

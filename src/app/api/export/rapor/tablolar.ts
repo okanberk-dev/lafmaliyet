@@ -4,7 +4,7 @@
 
 import { magazaKacakNotu } from "@/app/panel/raporlar/kacak/magaza-notlari";
 import { kayipMetin } from "@/app/panel/raporlar/kayip/kayip-metin";
-import { donemBasligi, eksikUcretNotu, iscilikFarkNotu, iscilikSatirNotu, kacakNotlari, kayipNotlari, kayipSubeAdi, zayiBolumuVar } from "@/app/panel/raporlar/ortak";
+import { asilposGelmeyenler, donemBasligi, eksikUcretNotu, iscilikFarkNotu, iscilikSatirNotu, kacakNotlari, kayipNotlari, kayipSubeAdi, zayiBolumuVar } from "@/app/panel/raporlar/ortak";
 import { raporlarMetin } from "@/app/panel/raporlar/raporlar-metin";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
@@ -61,7 +61,11 @@ export function iscilikDosyasi(data: LaborReport, gorunum: IscilikGorunumu, sure
   const gun = gorunum === "gun" && data.wages;
   const liste = data.total ? [...data.branches, { ...data.total, name: soz.subelerinToplami }] : data.branches;
   const tutarlar = [{ ad: soz.ciroKdvHaric, tur: "para" as const }, ...(data.wages ? [{ ad: soz.iscilik, tur: "para" as const }] : []), { ad: soz.iscilikCiro, tur: "oran" as const }];
-  const hucreler = (r: { revenue: number | null; labor: number | null; ratio: number | null }, ciroYok: string): RaporHucresi[] => [r.revenue ?? ciroYok, ...(data.wages ? [r.labor] : []), r.ratio];
+  // Tutarı görmeyende ciro ve oran ekrandaki yuvarlamayla yazılır (tam lira, binde bir): dosya ekrandan ayrıntılı olmaz
+  const hucreler = (r: { revenue: number | null; labor: number | null; ratio: number | null }, ciroYok: string): RaporHucresi[] =>
+    data.wages
+      ? [r.revenue ?? ciroYok, r.labor, r.ratio]
+      : [r.revenue === null ? ciroYok : Math.round(r.revenue), r.ratio === null ? null : Math.round(r.ratio * 1000) / 1000];
   return {
     baslik: soz.iscilikCiro,
     ustSatirlar: dolu([toplamdaYok, soz.yontem(cozHata(data.wages ? LABOR_METHOD : LABOR_METHOD_NO_WAGES, dil)), notu(eksikUcretNotu(data, dil)), d.bosHucre]),
@@ -233,12 +237,13 @@ export function kayipDosyasi(data: LossData, o: { para: ParaBicimi; yabanci: boo
   const maliyetsiz = o.yabanci || o.magaza;
   const { cash, recount, waste, days } = data.summary;
   const not = kayipNotlari(data, o.para, maliyetsiz, dil);
+  const gelmeyenler = asilposGelmeyenler(data, dil);
   const kisi = [{ ad: soz.kisi, tur: "metin" as const }, { ad: soz.sube, tur: "metin" as const }];
   const kim = (r: { person: { name: string }; branchId: string }) => [r.person.name, kayipSubeAdi(data, r.branchId)];
   const gelmeyen = new Map(days.branches.map((b) => [b.branchId, new Set(b.missingMetrics)]));
   return {
     baslik: soz.kayipOnleme,
-    ustSatirlar: dolu([`${tarih(data.from)} – ${tarih(data.to)} · ${data.branches.map((b) => b.name).join(", ")}`, toplamdaYok, o.yabanciNot && `${o.yabanciNot.title}: ${o.yabanciNot.text}`, d.bosHucre]),
+    ustSatirlar: dolu([`${tarih(data.from)} – ${tarih(data.to)} · ${data.branches.map((b) => b.name).join(", ")}`, toplamdaYok, `${gelmeyenler.baslik}: ${gelmeyenler.metin}`, o.yabanciNot && `${o.yabanciNot.title}: ${o.yabanciNot.text}`, d.bosHucre]),
     sayfalar: [
       {
         ad: d.sayfa.kasaFarki,
@@ -311,7 +316,7 @@ export function kayipDosyasi(data: LossData, o: { para: ParaBicimi; yabanci: boo
         tablolar: [
           {
             baslik: soz.calistigiGunlereGoreKisiye,
-            aciklama: soz.kisininCalistigiGunlerinGunluk(MIN_DAYS),
+            aciklama: soz.kisininCalistigiGunlerinGunluk(MIN_DAYS, d.dikkat),
             sutunlar: [
               ...kisi,
               { ad: soz.gun, tur: "miktar" },
