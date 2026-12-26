@@ -27,7 +27,7 @@ interface Cikti {
   durum: number;
   ad?: string;
   metin?: string;
-  kitap?: { sekmeler: { ad: string; hucreler: [string, unknown][] }[] };
+  kitap?: { ozellikler: { creator: string }; sekmeler: { ad: string; hucreler: [string, unknown][] }[] };
 }
 
 const URL_ = process.env.DIL_MAGAZA_TEST_DATABASE_URL;
@@ -87,7 +87,13 @@ describe("indirilen dosyalar ve uçların iletileri", { skip: !URL_ && "DIL_MAGA
   }
 
   test("altın: Türkçe kullanan yöneticinin dosyaları ve uçların metinleri değişmedi", async () => {
-    altin("dil-magaza/uclar", await hepsi());
+    const cikti = (await hepsi()) as Record<string, Cikti>;
+    // Tek bilinçli fark: İngilizce hazırlanan aylık muhasebe dosyasının yazarı da İngilizce. Beklenen dosya eski adıyla durur,
+    // gerisi bayt bayt aynı
+    const { ozellikler } = cikti["aylik dosya"].kitap!;
+    assert.equal(ozellikler.creator, "Asil admin panel");
+    ozellikler.creator = "Asil yönetim paneli";
+    altin("dil-magaza/uclar", cikti);
   });
 
   test("dosya uçları yönetici olmayana isteğin dilinde 403 döner", async () => {
