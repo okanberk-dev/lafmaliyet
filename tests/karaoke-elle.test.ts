@@ -480,7 +480,7 @@ test("ekran: elle ekle iki rolde, satırda 'Elle' rozeti, kapatılan saat 'Kapal
   assert.match(deskAddedToast("booking", "x", true).description, /onay e-postası/);
   assert.equal(deskAddedToast("block", "28 Kas 14:00–17:00", false).title, "Saatler kapatıldı · 28 Kas 14:00–17:00");
   // Personel tutar görmez (sunucu göndermez; ekran ayrıca yöneticiye koşullu çizer)
-  assert.match(board, /\badmin && s\.totalMinor \?/);
+  assert.match(board, /^\s*admin && s\.totalMinor \?/m);
   // Rozetlerin yanındaki söz tek parça; satır bölününce ayraç önceki satırın sonunda kalır (bölünmez boşluk)
   assert.match(board, /\{ekler\.join\("\\u00a0· "\)\}/);
 });
