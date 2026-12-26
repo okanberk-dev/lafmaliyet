@@ -12,9 +12,10 @@ import type { Dil } from "../src/lib/dil";
 import { cozHata } from "../src/lib/dil/hata";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
-import { BRANCH_FEATURE_IDS, LOCKED_FEATURES } from "../src/lib/branch-features";
-import { OZELLIK_ACIKLAMA_EN } from "../src/lib/ozellik-metin";
+import { BRANCH_FEATURE_IDS, BRANCH_FEATURES, LOCKED_FEATURES } from "../src/lib/branch-features";
+import { OZELLIK_ACIKLAMA_EN, ozellikRet } from "../src/lib/ozellik-metin";
 import { siteSaatHata } from "../src/lib/site-saat-metin";
+import { subeKuralHata } from "../src/lib/sube-liste-metin";
 import { menuKaynagiRet } from "../src/lib/menu/menu-kaynagi-metin";
 
 import { kafeSozleri, okunanSozler } from "./helpers/kafe-sozu";
@@ -79,6 +80,12 @@ describe("Şubeler ve şube ayarları: Türkçesi aynı, İngilizcesi eksiksiz",
     for (const k of [siteSaatHata, menuKaynagiRet] as { tr: object; en: object }[])
       for (const [ad, tr] of Object.entries(k.tr)) if (typeof tr === "string") assert.equal(cozHata(tr, "en"), (k.en as Record<string, unknown>)[ad], ad);
     assert.equal(cozHata(menuKaynagiRet.tr.engelli(3), "en"), menuKaynagiRet.en.engelli(3));
+    // Türkçesinde özelliğin ve şubenin adı yan yana: şubenin adı birden çok sözcükken de doğru ayrılır
+    for (const f of BRANCH_FEATURES.filter((x) => x.single))
+      for (const sube of ["Tuzla", "Tuzla Sahil"])
+        assert.equal(cozHata(ozellikRet.tr.subede(f.label, sube), "en"), `${f.label} is on in ${sube}; turn it off there first (only one branch can have it)`);
+    // Kart oranı İngilizcede noktayla yazılır; örnek bunu gösterir
+    assert.match(subeKuralHata.en.oranYazin, /dot for decimals \(e\.g\. 2\.5\)/);
   });
 
   test("özetin tabanı iki dilde aynı sayıyı okur", () => {

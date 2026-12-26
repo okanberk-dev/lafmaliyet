@@ -43,7 +43,11 @@ export const ozellikRet = katalog("özellik retleri", {
     onlineKanal: "The online channel has no branch features",
     kilitli: "This feature can’t be changed in the panel",
     tipteYok: "This type of branch doesn’t have this feature",
-    subede: (ozellik, sube) => `${ozellik} is on in ${sube}; turn it off there first (only one branch can have it)`,
+    // Türkçesinde iki ad yan yana olduğu için çözülürken yanlış yerden ayrılabilir: tek şubelik özelliğin adı tek sözcüktür
+    subede: (ozellik, sube) => {
+      const [ad, ...kalan] = `${ozellik} ${sube}`.split(" ");
+      return `${ad} is on in ${kalan.join(" ")}; turn it off there first (only one branch can have it)`;
+    },
     baskaSubede: (ozellik) => `${ozellik} is on in another branch (only one branch can have it)`,
   },
 });

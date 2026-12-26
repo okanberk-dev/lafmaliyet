@@ -120,7 +120,7 @@ export const subeKuralHata = katalog("şube kuralları", {
     epostaBaskaHesapta: "Bu e-posta başka bir hesapta kayıtlı; şube için ayrı bir adres yazın",
   },
   en: {
-    oranYazin: "Write the card terminal rate as a percentage (e.g. 2)",
+    oranYazin: "Write the card terminal rate as a percentage, with a dot for decimals (e.g. 2.5)",
     oranCok: (enCok) => `The card terminal rate can be at most ${enCok}%`,
     onlineKasa: "The online channel has no till; choose “No till”",
     kasaSecin: "Choose the branch’s till software (AsilPOS)",

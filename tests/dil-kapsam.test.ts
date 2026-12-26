@@ -109,9 +109,10 @@ test("tarama: başka dosyadan gelen Türkçe sabit ekrana yazılmaz", () => {
   const bul = (govde: string) => sabitKaynakTara("src/app/x.tsx", `import { GEREKLI, ADLAR, EN_COK, ILETI } from "@/lib/a";\nimport { BASKA } from "@/lib/b";\n${govde}`, s).map((b) => b.metin);
   assert.deepEqual(bul("toast.error(GEREKLI); const x = <p title={ADLAR.a}>{BASKA}</p>;"), ["GEREKLI", "ADLAR", "BASKA"]);
   assert.deepEqual(bul("if (x === GEREKLI) throw new UserError(ILETI); f(EN_COK); // dil-sabit: örnek\nf(BASKA);"), [], "karşılaştırma, atılan ileti ve gerekçeli istisna");
-  const grup = new Set(["src/lib/a.ts#TAKVIM_GROUP"]);
-  const grupBul = (govde: string) => sabitKaynakTara("src/app/x.tsx", `import { TAKVIM_GROUP } from "@/lib/a";\n${govde}`, grup).map((b) => b.metin);
+  const grup = new Set(["src/lib/branch-settings/groups.ts#TAKVIM_GROUP", "src/lib/a.ts#OZET_GROUP"]);
+  const grupBul = (govde: string) => sabitKaynakTara("src/app/x.tsx", `import { TAKVIM_GROUP } from "@/lib/branch-settings/groups";\nimport { OZET_GROUP } from "@/lib/a";\n${govde}`, grup).map((b) => b.metin);
   assert.deepEqual([grupBul("oku(TAKVIM_GROUP); f(TAKVIM_GROUP.id);"), grupBul("const x = <p>{TAKVIM_GROUP.label}</p>;")], [[], ["TAKVIM_GROUP"]], "ayar grubunun yalnız adı ekrana çıkar");
+  assert.deepEqual(grupBul("const x = <p>{OZET_GROUP}</p>;"), ["OZET_GROUP"], "adı _GROUP ile biten başka sabit ayar grubu değildir");
 });
 
 test("çevrilmiş dosyalarda başka dosyadan gelen Türkçe sabit yok", () => {
