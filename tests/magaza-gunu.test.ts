@@ -78,6 +78,16 @@ test("satırlar: sayanın işi (süren sayım, taslak mal kabul); tek belge doğ
   assert.equal(magazaGunuSatirlari({ ...sayan, malKabul: { sayi: 1, id: 44 } }, "en")[1].metin, "1 goods receipt in draft");
 });
 
+test("satırlar: az kalan ürünler tek satır, kasanın özetinin anıyla; Stok özeti'nin az kalan süzgecine; yoksa satır yok", () => {
+  const az: MagazaGunu = { ...bos, azKalan: { sayi: 4, an: "2026-12-14T18:05:00.000Z" } };
+  assert.deepEqual(magazaGunuSatirlari(az, "tr", () => "14 Ara 21:05"), [{ key: "az-kalan", metin: "4 ürün az kaldı (kasanın 14 Ara 21:05 özetine göre)", href: "/panel/magaza/stok?durum=az", ton: "is" }]);
+  assert.equal(magazaGunuSatirlari({ ...az, azKalan: { sayi: 1, an: "x" } }, "en", () => "14 Dec, 21:05")[0].metin, "1 item is running low (as of the till’s summary of 14 Dec, 21:05)");
+  assert.deepEqual(magazaGunuSatirlari({ ...yetkili, azKalan: az.azKalan }, "tr").map((s) => s.key), ["onay", "mal-kabul", "cikis", "az-kalan"]);
+  assert.equal(JSON.stringify([yetkili, bos, sayan].flatMap((g) => magazaGunuSatirlari(g, "tr"))).includes("az-kalan"), false);
+  // Kartta an, mağazanın saatiyle (Nairobi UTC+3)
+  assert.match(html(TodayStore, { kart: { gun: az, dil: "en", ulke: "KE" }, vardiya: null }), /4 items are running low \(as of the till’s summary of 14 Dec, 21:05\)/);
+});
+
 test("satırlar: yetkilinin bekleyenleri (onay bekleyen sayım, tamamlanmayı bekleyen stok çıkışı); boşta tek satır", () => {
   assert.deepEqual(
     magazaGunuSatirlari(yetkili, "tr").map((s) => [s.key, s.metin, s.href, s.ton]),

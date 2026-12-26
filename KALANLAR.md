@@ -90,6 +90,12 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
+**Birleşti (26 Aralık): azalan ürün haberi (dal `az-kalan-haberleri`, #637, 0.166.0, göç yok).** Mağazanın az kalan ürünleri Bugün'ün
+mağaza kartında, zilde, sabah e-postasında ve asistanın stok yanıtında; kafenin defter uyarısı zilde ve sabah e-postasında; şube
+başına tek satır, aynı haber yinelenmez. Tamamlanmayı bekleyen depo transferi zilde. Eldeki stok'ta "Kaç gün yeter". Kafenin haberi zilde
+en çok 10 dakika saklanır (gün sonu o kadar geç görünebilir; mal girişi ve asgari seviye hemen). Açık kalan:
+tükenen ürün "az kalan" sayılmaz (tek kural sıfırı dışarıda bırakır), haberi de yok; istenirse ayrı iş.
+
 **Birleşti (26 Aralık): sayım onaylanmadan önce bakılması gerekenler onay ekranında tek yerde söylenir (`sayim-onay-uyarilari`, #638, 0.165.0, göç yok).** Stoğu azalacak ürün, bilinmeyen barkod, kasada olmayan ürün, kasanın farkını göndermediği ürün, gönderilmemiş okutma ve "Sıfırla" için onaylayan işaret koyar; işareti sunucu da denetler. Hiçbiri yoksa onay eskisi gibidir ([docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) › 11. Bitiş ve onay ekranı › Onaylamadan önce bakın).
 
 **Birleşti (24 Aralık): İngilizce mağazanın ekibi paneli kendi dilinde görür (P7; `dil-ev-dili`, #619, 0.150.0, göç yok).**
@@ -289,8 +295,7 @@ eşiği. Kafeler ve kasanın aldığı ürün listesi aynı. Sırada:
 
 1. **Eşiğin kasada okunması bitti** (kasa 0.103.0): panel eşiği 0.145.0'dan beri menü kaleminde gönderir (`azEsigi`), yalnız eşik
    değişince de menü işareti oynar. Kasanın Yönetim › Stok ekranı eşiği gelen ürünü onunla süzer; daha eski kasa kendi sınırıyla.
-2. Bugün ekranı, zil, mağazanın sabah e-postası ve asistan mağazanın az kalan ürününü henüz saymıyor; eklenince
-   `src/lib/perakende/az-kalan.ts` çağrılır.
+2. Bugün ekranı, zil, sabah e-postası ve asistan mağazanın az kalan ürününü söyler: yukarıda, azalan ürün haberi (0.166.0).
 3. "Tümü" görünümü mağazanın az kalanını göstermez (bugünkü gibi).
 
 **Sahibin 21 Aralık öğle sözleri (bağlayıcı):**

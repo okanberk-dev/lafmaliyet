@@ -4,6 +4,16 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.166.0 (26 Aralık 2026)
+
+- Azalan ürünler artık kendiliğinden haber verilir, stok sayfasını açmanız gerekmez. Mağazada kasanın son stok özetinde az kalan ürünler Bugün ekranında, bildirimlerde ve sabah e-postasında mağaza başına tek satırdır; rakamın hangi saate ait olduğu da yazar.
+- Sürekli stoğu açık kafede azalan ve biten malzemeler de bildirimlerde ve sabah e-postasında, şube başına tek satır.
+- Aynı haber her gün yinelenmez: yeni bir ürün azalınca ya da düzelen ürün yeniden azalınca bir kez daha gelir.
+- Asistana mağazada neyin azaldığını sorabilirsiniz; yanıt kasanın son özetinin saatini de söyler.
+- Eldeki stok'ta miktarın altında kaç gün yeteceği yazar: eldeki miktar, son iki haftanın ortalama günlük kullanımına bölünür.
+- Tamamlanmayı bekleyen depo transferi bildirimlerde görünür.
+- Personel bu haberleri ve rakamları görmez.
+
 ## 0.165.0 (26 Aralık 2026)
 
 - Mağazada sayım onaylanırken bakılması gerekenler tek yerde yazar: "Onaylamadan önce bakın". Yalnız o sayımda olanlar çıkar; hiçbiri yoksa onay eskisi gibidir.

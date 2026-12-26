@@ -281,6 +281,8 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
       await ex(sql`insert into pos_daily_sales (date, branch_id, pos_name, qty, revenue, perakende_kimligi, perakende_urun_id) values (${gun}, ${b}, 'Pil', 1, 100, ${magazaUrunu}, ${magazaUrunu})`);
       await ex(sql`insert into activity_log (action, detail, branch_id) values ('test', ${`işlem ${b}`}, ${b})`);
       await ex(sql`insert into notification_log (key, branch_id) values (${`test:${b}`}, ${b})`);
+      // Azalan ürün haberinin gitmiş numaraları: firmanın e-postası, şubenin kendi e-postası, yarım kalmış gönderimin kalemi
+      for (const key of [`azkalan:${b}:1`, `azkalan:${b}:2:${b}`, `dil:kalem:2026-12-02:1764662400000:azkalan:${b}:3`]) await ex(sql`insert into notification_log (key) values (${key})`);
       await ex(sql`insert into assistant_ops (user_id, tool, input, preview, expires_at, branch, status, undo) values
         (${ids.ana}, 'bekleyen', '{}'::jsonb, '{}'::jsonb, now(), ${b}, 'pending', null),
         (${ids.ana}, 'yapilan', '{}'::jsonb, '{}'::jsonb, now(), ${b}, 'done', '{"geri":1}'::jsonb)`);
@@ -305,6 +307,9 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     await durumYaz("parasut.deleted", [kopya("1", "bodrum"), kopya("bodrum/2", "bodrum"), kopya("marina/4", "marina"), kopya("7", null)]);
     await durumYaz("site_sales_sube:bodrum:2026-12", { ciro: 1 });
     await durumYaz("donem.kapali", { months: {} });
+    // Kimliği aynı başlayan şubelerin gitmiş haberleri, adında geçen başka kayıt
+    const komsuHaberler = ["azkalan:bodrum-2:1", "azkalan:bodrumlu:1", "azkalan:marina:7:bodrum", "dil:kalem:2026-12-02:1764662400000:azkalan:bodrumlu:1", "kontrol:azkalan:bodrum:1"];
+    for (const key of komsuHaberler) await ex(sql`insert into notification_log (key) values (${key})`);
     const [{ id: tedarikci }] = await rows<{ id: number }>(sql`insert into suppliers (name, key, default_branch_id) values ('Bodrum Süt', 'bodrum sut', 'bodrum') returning id`);
     await ex(sql`insert into suppliers (name, key, default_branch_id) values ('Marina Süt', 'marina sut', 'marina')`);
     await ex(sql`insert into notification_recipients (email, branch_ids) values ('yalniz-bodrum@ornek.com', '{bodrum}'), ('iki-sube@ornek.com', '{bodrum,marina}'), ('tuzla@ornek.com', '{tuzla}')`);
@@ -368,6 +373,7 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     assert.equal(silinecek.staff_requests, 4);
     assert.equal(silinecek.fiyat_onerileri, 1);
     assert.equal(silinecek.assistant_ops, 1, "yalnız onay bekleyen");
+    assert.equal(silinecek.notification_log, 3, "yalnız azalan ürün haberinin gitmiş numaraları");
     assert.equal(silinecek.integration_state, durumlar.subeDurumAnahtarlari("bodrum").length + 4);
     assert.ok(on.data.bosaltilacak.some((r) => r.tablo === "users" && r.sayi === 2));
     assert.ok(on.data.bosaltilacak.some((r) => r.tablo === "assistant_ops" && r.sayi === 1));
@@ -402,6 +408,10 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     // Durum kayıtları: adı şubenin olan hiçbir kayıt kalmadı, işletme genelindekilerden yalnız parçası çıktı
     const durumu = async (key: string) => (await rows<{ value: unknown }>(sql`select value from integration_state where key = ${key}`))[0]?.value;
     assert.equal(await n(sql`select count(*)::int as n from integration_state where key like '%bodrum%' and key not like 'site_sales_sube:%'`), 0);
+    // Haber numaraları 1'den yeniden başlar: gitmiş numara kalırsa aynı kimlikli yeni şubenin ilk haberleri e-postaya girmezdi
+    const gunluk = (await rows<{ key: string }>(sql`select key from notification_log where key like '%azkalan:%' order by key`)).map((x) => x.key);
+    assert.deepEqual(gunluk.filter((k) => k.includes("bodrum")).sort(), [...komsuHaberler].sort(), "yalnız bu şubenin numaraları silindi");
+    for (const b of ["tuzla", "marina"]) assert.equal(gunluk.filter((k) => k.includes(`azkalan:${b}:`)).length, b === "marina" ? 4 : 3, b);
     assert.deepEqual(await durumu("sales.coverage.sube"), { marina: { "2026-12": "2026-12-03" } });
     assert.deepEqual(await durumu("asilpos-anahtar-uyumu"), { kasalar: { marina: { surum: "b" } }, sinama: null });
     assert.deepEqual(await durumu("parasut.ignore"), ["1", "ei:3", "marina/4", "bodrumlu/6"]);
@@ -421,7 +431,7 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     assert.equal(await n(sql`select count(*)::int as n from activity_log where detail = 'işlem bodrum' and branch_id is null`), 1, "işlem geçmişi kaldı, şubesi boş");
     const log = await lastLog();
     assert.equal(log.action, "Şube kalıcı silindi");
-    assert.match(log.detail ?? "", /^Bodrum \(bodrum\) · \d+ satır silindi · boşaltılan: (?=.*users 2)(?=.*suppliers 1).* · silinen: integration_state \d+, staff_requests 4, pnl_entries 2, pos_daily_sales 2, stock_entries 2, /);
+    assert.match(log.detail ?? "", /^Bodrum \(bodrum\) · \d+ satır silindi · boşaltılan: (?=.*users 2)(?=.*suppliers 1).* · silinen: integration_state \d+, staff_requests 4, notification_log 3, pnl_entries 2, pos_daily_sales 2, stock_entries 2, /);
     assert.equal(log.branchId, null);
     // Kimlik ve ad artık boş: aynı kimlikle yeni şube açılır
     assert.equal((await branches.createBranch({ id: "bodrum", name: "Bodrum", kind: "fiziksel", posSource: "asilpos", openedOn: null })).ok, true);

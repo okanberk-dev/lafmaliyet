@@ -83,7 +83,8 @@ test("tablo yalnız aramada: ekran ve metin dosyaları onu okumaz", () => {
   ]);
   // Tablo istemciye inmesin: süzgeci yalnız sunucu okur
   const suzen = (readdirSync("src", { recursive: true, encoding: "utf8" }) as string[]).filter((f) => /\.tsx?$/.test(f) && /stok-ozeti-suz"/.test(readFileSync(join("src", f), "utf8")));
-  assert.deepEqual(suzen, ["server/perakende/stok-ozeti.ts"]);
+  // Azalan ürün haberi aynı az kalan süzgecini kullanır, aramasını değil
+  assert.deepEqual(suzen.sort(), ["server/perakende/az-kalan-haberi.ts", "server/perakende/stok-ozeti.ts"]);
 });
 
 test("stok kodu: ekranda sondaki nokta yok, içteki kalır", () => {

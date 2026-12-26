@@ -2,10 +2,12 @@ import "server-only";
 
 import { eq, inArray, sql, type SQL } from "drizzle-orm";
 
+import { haberGunlukOneki } from "@/lib/az-kalan-haberi";
 import { accountNs } from "@/lib/parasut/accounts";
 import { RELEASED_DAYS } from "@/lib/photo-rules";
 import { FATURA_ENGELI, KAPALI_AY_ENGELI } from "@/lib/sube-silme";
 import { schema as s, type DB } from "@/server/db";
+import { KALEM_ONEKI } from "@/server/notify/dile-gore";
 import { kapsamliYonetici } from "@/server/notify/reachable";
 import { staffDocKeys } from "@/server/staff-docs";
 import { releasePhoto } from "@/server/storage/photos";
@@ -126,6 +128,12 @@ function defterEngeli(tablo: string, metin: (n: number) => string): KaliciSilmeK
 function veritabaniBosaltir(tablo: string, sutun: string, hedef: string, neden: string, say?: (id: string) => SQL): KaliciSilmeKurali {
   return { tablo, sutun, hedef, islem: "bosalt", neden, say };
 }
+
+/**
+ * Azalan ürün haberinin şube için gitmiş numaraları (`azkalan:<şube>:…`; bir dili yarım kalmış gönderimin kalem işareti de).
+ * Numaralar kayıtla (`az_kalan:<şube>`) birlikte baştan başlar: kalsalardı aynı kimlikle açılan şubenin ilk haberleri gitmezdi
+ */
+const gitmisAzHaberi = (id: string) => sql`starts_with(regexp_replace(key, ${`^${KALEM_ONEKI}[0-9-]+:[0-9]+:`}, ''), ${haberGunlukOneki({ subeId: id })})`;
 
 /**
  * Kalıcı silmenin kuralları; dizinin sırası uygulama sırasıdır (kısıtlı çocuk ebeveynden önce, şube satırı en sonda ayrıca).
@@ -384,7 +392,13 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     uygula: (id) => sql`update assistant_ops set branch = null, undo = null where branch = ${id}`,
   },
   veritabaniBosaltir("activity_log", "branch_id", "branches", "işlem geçmişi kalır, şubesi boşalır (ON DELETE SET NULL)", (id) => sql`select count(*)::int as n from activity_log where branch_id = ${id}`),
-  veritabaniBosaltir("notification_log", "branch_id", "branches", "gönderim günlüğü kalır, şubesi boşalır (ON DELETE SET NULL)", (id) => sql`select count(*)::int as n from notification_log where branch_id = ${id}`),
+  {
+    ...veritabaniBosaltir("notification_log", "branch_id", "branches", "gönderim günlüğü kalır, şubesi boşalır (ON DELETE SET NULL); azalan ürün haberinin gitmiş numaraları silinir", (id) => sql`select count(*)::int as n from notification_log where branch_id = ${id} and not ${gitmisAzHaberi(id)}`),
+    silinen: {
+      say: (id) => sql`select count(*)::int as n from notification_log where ${gitmisAzHaberi(id)}`,
+      uygula: (id) => sql`delete from notification_log where ${gitmisAzHaberi(id)}`,
+    },
+  },
   {
     tablo: "parasut_product_links",
     sutun: "product_key",

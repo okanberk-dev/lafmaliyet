@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { LEDGER_ALERT_LABEL, ledgerAlerts, ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "../src/lib/stok-defteri/uyari";
+import { daysLeftText, yeterGun } from "../src/lib/stock-estimate";
+import { azalmaIzi, LEDGER_ALERT_LABEL, ledgerAlerts, ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "../src/lib/stok-defteri/uyari";
 import type { LedgerMove } from "../src/lib/stok-defteri";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -22,6 +23,25 @@ test("durum: sıfır ya da eksi bitti, asgariye eşit ve altı azaldı, asgari y
   assert.equal(ledgerAlertStatus(501, 500), "yeterli");
   assert.equal(ledgerAlertStatus(10, null), "yeterli");
   assert.equal(ledgerAlertStatus(10, 0), "yeterli", "asgari sıfır uyarı vermez");
+});
+
+test("azalmanın izi: başladığı gün, son hareketin günü (kapanan günde ~) ve girişlerin özü; durum bugünkü asgariyle", () => {
+  const h = (gun: number, qty: number, kind: LedgerMove["kind"] = qty > 0 ? "giris" : "satis", ref: string | null = `x:${gun}`): LedgerMove => ({ date: `2026-12-${String(gun).padStart(2, "0")}`, kind, qty, ref, value: 0, shortQty: 0 });
+  const acilis = [h(1, 3000, "baslangic", null), h(1, 2000, "baslangic", null)];
+  const iz = (moves: LedgerMove[], esik: number | null = 2000) => azalmaIzi(moves, esik, "2026-12-14");
+  assert.deepEqual([iz([...acilis, h(5, -4000)]).bas, iz([...acilis, h(5, -4000)]).son], ["2026-12-05", "2026-12-05~"]);
+  assert.equal(iz([...acilis, h(5, -4000), h(6, -500)]).bas, "2026-12-05", "süren azalma");
+  // Aynı gün giriş çıkıştan önce yürür: 10'unda doldu ve yine azaldı
+  assert.equal(iz([...acilis, h(5, -4000), h(10, 9000), h(10, -8500)]).bas, "2026-12-10");
+  assert.equal(iz([...acilis, h(5, -4000), h(10, 500), h(10, -200)]).bas, "2026-12-05", "yetmeyen giriş");
+  assert.deepEqual([iz(acilis, 6000).bas, iz([...acilis, h(5, -4000)], 6000).bas], [null, null], "başından beri az");
+  assert.equal(iz([h(1, 3000, "baslangic", null), h(1, 2000, "baslangic", null), h(5, -4000)], 4000).bas, "2026-12-05", "başlangıcın katmanları tek hareket");
+  assert.equal(iz([...acilis, h(14, -4000)]).son, "2026-12-14", "gün açık");
+  assert.equal(iz([]).son, "");
+  assert.ok("2026-12-13" < "2026-12-13~" && "2026-12-13~" < "2026-12-14", "sıra");
+  const oz = (m: LedgerMove[]) => iz(m).giren;
+  assert.equal(oz([...acilis, h(5, -4000)]), oz([...acilis, h(5, -4000), h(6, -10)]), "çıkış özü değiştirmez");
+  assert.notEqual(oz([...acilis, h(5, -4000)]), oz([...acilis, h(5, -4000), h(6, 10)]));
 });
 
 test("liste: önce bitenler, sonra asgariye oranı küçük olan; yeniden sayılacak ve asgarisiz sıfır sayılmış kalem gürültü yapmaz", () => {
@@ -88,4 +108,20 @@ test("kaynak: Bugün'ün kartı personelde miktarsız; Eldeki stok'un personel g
   const rule = read("src/lib/stok-defteri/gorunum.ts");
   assert.match(rule, /return view\.alerts\.map\(\(a\) => \(\{ name: a\.name, status: a\.status \}\)\);/);
   assert.match(rule, /export interface StaffAlertRow \{\n  name: string;\n  status: LedgerAlert\["status"\];\n\}/);
+});
+
+test("Kaç gün yeter: eldeki miktar ÷ Tahmini stok'un günlük kullanımı; kullanım yoksa –; yalnız yöneticinin tablosunda, Eldeki sütununun altında", () => {
+  assert.equal(yeterGun(3000, 500), 6);
+  assert.equal(yeterGun(-200, 500), 0, "eksi stok 0 gün");
+  for (const yok of [null, undefined, 0]) assert.equal(yeterGun(3000, yok), null);
+  assert.deepEqual([yeterGun(3000, 500), yeterGun(100, 500), yeterGun(3000, null)].map((g) => daysLeftText(g)), ["≈ 6 gün", "1 günden az", "–"]);
+  const page = read("src/app/panel/sayim/eldeki/page.tsx");
+  assert.ok(page.indexOf("<StaffAlerts") < page.indexOf("loadStockEstimate(branch.id)"), "personel görünümü kullanımı okumadan döner");
+  assert.match(page, /l\.recount \? null : yeterGun\(/, "yeniden sayılacak kalemde –");
+  // Ayrı sütun değil, Eldeki sütununun ikinci satırı: onuncu sütun 1280 px'te değeri ekranın dışına iterdi
+  assert.equal(page.match(/colSpan=\{9\}/g)?.length, 2);
+  assert.doesNotMatch(page, /colSpan=\{10\}/);
+  const tablo = page.slice(page.indexOf("<THead>"), page.indexOf("</THead>"));
+  assert.equal(tablo.match(/<TH\b/g)?.length, 9);
+  assert.match(tablo, /m\.sayfa\.eldeki\}\s*<span className="block [^"]*whitespace-normal[^"]*">\{m\.sayfa\.kacGunYeter\}/);
 });

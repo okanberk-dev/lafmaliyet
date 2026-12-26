@@ -88,7 +88,7 @@ export const CIKTI_PARA_SINIFI = {
   "arac:bugun_ozeti": hazir("Bugün özeti", "arac", "P8. Bugün ekranıyla aynı: okumanın kapsamının para biriminde, kapalı ekrana giden satır düşer (acikIsler)"),
   "arac:bekleyen_isler": hazir("bekleyen işler", "arac", "P8. Zilin satırları: satırın şubesinin para biriminde, kapalı ekrana giden satır düşer"),
   "arac:stok_tahmini": parasiz("tahmini stok", "arac", "Miktar ve gün; tutar yok. Tümü'de soru ana para birimindeki kasalarla (tahmin ekranı gibi)"),
-  "arac:stok_durumu": para("stok durumu", "arac", "Defterin değeri; kapı yalnız yöneticinin görünümünde (müdür ve personel ad ve durum görür, tutar yok)"),
+  "arac:stok_durumu": para("stok durumu", "arac", "Defterin değeri; kapı yalnız yöneticinin görünümünde (müdür ve personel ad ve durum görür, tutar yok). Mağazanın yanıtı az kalan ürünün adı ve adedi, tutarsız"),
   "arac:stok_donemi": para("stok dönemi", "arac", "Dönemin değeri ve mal girişleri"),
   "arac:stok_hareketleri": para("stok hareketleri", "arac", "Mal girişinin tutarı; kapı yalnız yöneticinin görünümünde (müdür ve personelin listesinde tutar yok)"),
   "arac:islem_rehberi": parasiz("işlem rehberi", "arac"),

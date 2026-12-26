@@ -361,6 +361,11 @@ export function suggestThreshold(dailyUse: number | null, leadDays: number, fact
   return Math.ceil((dailyUse * (leadDays + SAFETY_DAYS)) / step - EPS) * step;
 }
 
+/** Miktar günlük kullanımla kaç gün yeter (Tahmini stok ve Eldeki stok aynı hesap); kullanım bilinmiyorsa ya da yoksa null */
+export function yeterGun(miktar: number, dailyUse: number | null | undefined): number | null {
+  return dailyUse !== null && dailyUse !== undefined && dailyUse > EPS ? Math.max(0, miktar) / dailyUse : null;
+}
+
 /** "≈ 4 gün", "1 günden az", "60+ gün"; bilinmiyorsa "–" */
 export function daysLeftText(days: number | null, dil: Dil = "tr"): string {
   const m = odemeKartiMetin(dil);
@@ -640,7 +645,7 @@ export function estimateStock(input: StockEstimateInput): StockEstimate {
     const estimate = counted + purchased - soldQty - onlineQtyOwn - wastedQty;
     const dailyUse =
       avgDays >= MIN_AVG_DAYS ? ((recentSold.get(ing.id) ?? 0) * (1 + fire) + (recentWasted.get(ing.id) ?? 0)) / avgDays + onlineDaily(ing.id) * (1 + fire) : null;
-    const daysLeft = dailyUse !== null && dailyUse > EPS ? Math.max(0, estimate) / dailyUse : null;
+    const daysLeft = yeterGun(estimate, dailyUse);
     return {
       ...base,
       counted,

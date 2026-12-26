@@ -36,6 +36,9 @@ const PARTS = {
   tukendi: { group: "uyari", href: "/panel/urunler" },
   sayim: { group: "uyari", href: "/panel/sayim" },
   vardiya: { group: "uyari", href: "/panel/vardiya" },
+  // Azalan ürünler (src/server/bell/az-kalan.ts): mağazanınki yönetici ve müdürde, kafeninki yalnız yöneticide
+  azKalan: { group: "uyari", href: "/panel/magaza/stok" },
+  defter: { group: "uyari", href: "/panel/sayim/eldeki" },
   operasyon: { group: "uyari", href: "/panel" },
   belge: { group: "uyari", href: "/panel/personel/belgeler" },
 } as const;

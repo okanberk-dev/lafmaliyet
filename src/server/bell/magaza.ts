@@ -5,7 +5,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { branchFeatures } from "@/lib/branch-features";
 import { type BranchRow, kapsamIcerir } from "@/lib/branches";
 import { magazaDiliCoz, type KisiDiliGirdisi } from "@/lib/dil";
-import { magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
+import { depoEkraniAcik, magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { magazaZilSatirlari, type MagazaBekleyenleri } from "@/lib/perakende/magaza-bildirim";
 import { can, isAdmin } from "@/lib/roles";
 import type { PanelNotification } from "@/server/actions/notifications";
@@ -15,8 +15,9 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { okutmasiVar } from "@/server/perakende/stok-belgesi";
 
 /**
- * Zilin mağaza satırları (docs/BILDIRIMLER.md › Mağaza belgeleri): onay bekleyen sayım ve tamamlanmayı bekleyen stok
- * çıkışı (yalnız geri alınmamış okutması olan taslak: `okutmasiVar`), Onaylar başlığında, mağaza başına (metin
+ * Zilin mağaza satırları (docs/BILDIRIMLER.md › Mağaza belgeleri): onay bekleyen sayım, tamamlanmayı bekleyen stok
+ * çıkışı ve İç depolar'ı açık mağazada tamamlanmayı bekleyen depo transferi (ikisi de yalnız geri alınmamış okutması olan
+ * taslak: `okutmasiVar`), Onaylar başlığında, mağaza başına (metin
  * src/lib/perakende/magaza-bildirim.ts, şubenin dilinde). Kimin zilinde:
  * - yönetici: seçili kapsamın mağazaları ("Tümü"de bütün açık mağazalar, tek mağaza seçiliyken yalnız o; kafe şubesi ya da
  *   online kanal seçiliyken hiçbiri);
@@ -35,6 +36,12 @@ export async function magazaBell(
   kutukOku: () => Promise<BranchRow[]> = currentBranches,
 ): Promise<PanelNotification[]> {
   if (!can(user.role, "stok.onay")) return [];
+  const gorunen = await zilMagazalari(user, kutukOku);
+  return gorunen.length ? magazaZilSatirlari(await bekleyenler(db, gorunen, user)) : [];
+}
+
+/** Kişinin zilindeki stoğu açık mağazalar (yukarıdaki kural), sorgusuz; `stok.onay` kapısını çağıran denetler */
+export async function zilMagazalari(user: Pick<CurrentUser, "role" | "branchId">, kutukOku: () => Promise<BranchRow[]> = currentBranches): Promise<BranchRow[]> {
   // yönetici-kapsamı: sube yönetici isteğin kapsamını okur (sınırlıda kendi kümesi), müdür kendi şubesini
   const admin = isAdmin(user.role);
   // yönetici-kapsamı: muaf şubesiz personelin kuralı
@@ -53,9 +60,7 @@ export async function magazaBell(
   const magazalar = kutuk.filter((b) => b.active && magazaEkraniAcik(branchFeatures(b), b));
   if (!magazalar.length) return [];
   const scope = admin ? await currentBranchScope() : user.branchId;
-  const gorunen = scope ? magazalar.filter((b) => kapsamIcerir(scope, b.id)) : [];
-  if (!gorunen.length) return [];
-  return magazaZilSatirlari(await bekleyenler(db, gorunen, user));
+  return scope ? magazalar.filter((b) => kapsamIcerir(scope, b.id)) : [];
 }
 
 /** Mağazaların bekleyen belgeleri (kütüğün sırasıyla); satırın dili bakan kişinin, seçmemişse mağazanın */
@@ -67,14 +72,22 @@ async function bekleyenler(db: DB, magazalar: readonly BranchRow[], kisi: KisiDi
     .where(
       and(
         inArray(s.magazaStokBelgeleri.branchId, magazalar.map((b) => b.id)),
-        or(and(eq(t.tur, "sayim"), eq(t.durum, "incelemede")), and(eq(t.tur, "cikis"), eq(t.durum, "taslak"), okutmasiVar())),
+        or(and(eq(t.tur, "sayim"), eq(t.durum, "incelemede")), and(inArray(t.tur, ["cikis", "transfer"]), eq(t.durum, "taslak"), okutmasiVar())),
       ),
     )
     .groupBy(t.branchId, t.tur);
-  const bul = (subeId: string, tur: "sayim" | "cikis") => {
+  const bul = (subeId: string, tur: "sayim" | "cikis" | "transfer") => {
     const r = rows.find((x) => x.subeId === subeId && x.tur === tur);
     const sayi = Number(r?.n ?? 0);
     return { sayi, id: sayi === 1 ? Number(r!.son) : null, surum: Number(r?.surum ?? 0) };
   };
-  return magazalar.map((b) => ({ subeId: b.id, subeAdi: b.name, dil: magazaDiliCoz(kisi, b.locale), sayim: bul(b.id, "sayim"), cikis: bul(b.id, "cikis") }));
+  return magazalar.map((b) => ({
+    subeId: b.id,
+    subeAdi: b.name,
+    dil: magazaDiliCoz(kisi, b.locale),
+    sayim: bul(b.id, "sayim"),
+    cikis: bul(b.id, "cikis"),
+    // Özelliği kapatılan mağazanın eski taslağı kapalı ekrana götürmesin
+    ...(depoEkraniAcik(branchFeatures(b), b) ? { transfer: bul(b.id, "transfer") } : {}),
+  }));
 }

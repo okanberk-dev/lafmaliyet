@@ -36,6 +36,7 @@ import { zilGunu, zilMetin } from "@/lib/zil-metin";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { kasaBell } from "@/server/bell/kasa";
+import { defterAzKalanBell, magazaAzKalanBell } from "@/server/bell/az-kalan";
 import { magazaBell } from "@/server/bell/magaza";
 import { kasaSurumBell } from "@/server/asilpos/kasa-surum";
 import { asilposAnahtarBell, asilposRejectionBell, mudurRetBell } from "@/server/bell/asilpos";
@@ -655,8 +656,9 @@ async function bellRows(): Promise<PanelNotification[]> {
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında
   // Mağaza belgelerinin onayı (src/server/bell/magaza.ts): yönetici ve mağazanın müdürü; personelde ve kapsamda mağaza
   // yokken (Tuzla, Marina) sorgusuz boş, Onaylar başlığında reçete önerilerinin ardından
+  // Mağazanın az kalan ürünleri (src/server/bell/az-kalan.ts) aynı kişilerde ve aynı kapıyla, Uyarılar başlığında
   // Reddedilen gün sonu mağaza müdüründe tek satır, ayrıntısız (mudurRetBell, Kasa başlığında); öbür kişilerde sorgusuz boş
-  const [mine, recipes, cash, kontrol, ops, devices, magaza] = await Promise.all([
+  const [mine, recipes, cash, kontrol, ops, devices, magaza, azKalan] = await Promise.all([
     safe("hatirlatici", reminderNotifications(user)),
     // yönetici-kapsamı: isletme reçete önerileri
     safe("recete", user.role !== "admin" || isletme ? recipeNotifications(user) : yok),
@@ -665,12 +667,13 @@ async function bellRows(): Promise<PanelNotification[]> {
     safe("operasyon", opsBell(user, onFailed)),
     safe("guvenlik", newDeviceBellRows(user)),
     safe("magaza", magazaBell(user)),
+    safe("azKalan", magazaAzKalanBell(user)),
   ]);
-  if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR(), dil), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...ops]; // yönetici-kapsamı: sube sınırlı yönetici aşağıda devam eder
+  if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR(), dil), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...azKalan, ...ops]; // yönetici-kapsamı: sube sınırlı yönetici aşağıda devam eder
   // Maliyet modeli zilin en ağır okuması: düşerse (E-49) öbür maddeler yine gelir, modelNotifications kendi satırını
   // koyar. Ödemeler de öyle: okunamazsa "Ödemeler yüklenemedi" satırı (upcomingFailed). AsilPOS'un gün sonu reddedildiyse
   // ve Uzaktan ya da site kasanın anahtarını reddediyorsa Sistem başlığında (src/server/bell/asilpos.ts)
-  const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, kasaSurum, vardiya, staffDocs] = await Promise.all([
+  const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, kasaSurum, vardiya, staffDocs, defter] = await Promise.all([
     // para-ağacı: maliyet modelinin satırları yalnız ana para biriminde kurulur; yabancı şubede model hiç okunmaz
     modelNotifications(dil).catch((e: unknown) => modelFailed(e, dil)),
     // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri (docs/SUBE.md › Ödemeler)
@@ -692,6 +695,8 @@ async function bellRows(): Promise<PanelNotification[]> {
     // Gelecek haftanın vardiyası yazılmadıysa (Perşembe 18:00'den Pazar'a; docs/VARDIYA.md › Bildirimler)
     safe("vardiya", currentBranchScope().then((scope) => vardiyaBell(scope, undefined, dil))),
     safe("belge", staffDocNotifications(dil)),
+    // Sürekli stoğu açık kafenin azalan malzemeleri, şube başına bir satır
+    safe("defter", defterAzKalanBell(dil)),
   ]);
   const lost = failedBellRows(failed, user.role, todayTR(), dil);
 
@@ -741,8 +746,8 @@ async function bellRows(): Promise<PanelNotification[]> {
   // sıra kaydı); onun zili bu işte değişmez, düzeltmesi ayrı iştir. Şubelerle sınırlı yönetici kendi şubelerininkini görür
   const belgeler = sinirli ? staffDocs : [];
   // Sistem başlığında AsilPOS'un reddi ve anahtar uyarısı, yeni cihazdan girişler ondan sonra; vardiya hatırlatması Uyarılar başlığının
-  // ilk satırı, personel belgeleri (süresi dolan / yaklaşan) hemen ardından
-  const satirlar = [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...kasaSurum, ...vardiya, ...belgeler, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
+  // ilk satırı, personel belgeleri (süresi dolan / yaklaşan) hemen ardından, sonra azalan ürünler
+  const satirlar = [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...kasaSurum, ...vardiya, ...belgeler, ...azKalan, ...defter, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
   // Ekranı ona kapalı satır gelmez (dönem kapanışı, işletme geneli ekranlar): dokununca kapalı sayfaya götürürdü
   return sinirli ? satirlar.filter((r) => acikAdres(user, r.href) !== null) : satirlar;
 }

@@ -349,7 +349,7 @@ test("ek kutular: verilmezse ya da boşsa e-posta kutusuz hâliyle birebir aynı
       for (const pr of [null, prices]) {
         for (const sys of [null, system]) {
           const before = renderDigest(r, "2026-10-22", inv, pr, sys);
-          for (const ex of [undefined, null, {}, { commission: null, kontrol: null, approvals: null, staffDocs: null }, empty.extras]) {
+          for (const ex of [undefined, null, {}, { commission: null, kontrol: null, approvals: null, staffDocs: null, azKalan: null }, empty.extras]) {
             assert.deepEqual(renderDigest(r, "2026-10-22", inv, pr, sys, ex), before);
           }
         }
@@ -726,7 +726,7 @@ test("birden çok şubeli alıcı grubu: bütün kutular birleşir (personel bel
   const r1 = { extras: { staffDocs: box("Belgeler", "Ayşe: hijyen belgesi bitti"), kontrol: box("Kontrol", "Tuzla eksik") }, news: true, logKeys: ["belge:1:2026-12-04:bitti"], parts: ["belgeler"] };
   const r2 = { extras: { staffDocs: box("Belgeler (2)", "Can: sağlık raporu 30 gün"), approvals: box("Onay", "1 istek") }, news: true, logKeys: ["belge:2:2027-01-03:30"], parts: ["belgeler", "onay"] };
   const r3 = { extras: {}, news: false, logKeys: [], parts: [] };
-  assert.deepEqual([...DIGEST_EXTRA_KEYS].sort(), ["approvals", "commission", "kontrol", "staffDocs"], "her ek kutu anahtarı birleşmede");
+  assert.deepEqual([...DIGEST_EXTRA_KEYS].sort(), ["approvals", "azKalan", "commission", "kontrol", "staffDocs"], "her ek kutu anahtarı birleşmede");
   const m = mergeGroupExtras([r1, r2, r3]);
   assert.deepEqual(m.extras.staffDocs?.lines.map((l) => l.text), ["Ayşe: hijyen belgesi bitti", "Can: sağlık raporu 30 gün"]);
   assert.equal(m.extras.staffDocs?.title, "Belgeler", "başlık ilk şubeninki");

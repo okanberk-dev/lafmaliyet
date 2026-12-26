@@ -545,8 +545,8 @@ değişmez). Var olan kartların davranışı ve yöneticinin kartları değişm
     etkisini ve kişiye bağlı satırı düşürür (`forRole`). Sayımda müdür personelin ay kuralıyla (bu ay; geçen ay yalnız ayın
     ilk 10 günü), mühürlü ayı değiştiremez.
   - **Araçlar ve istem:** müdürün listesi yalnız `stok_durumu` ve `stok_hareketleri` (oturumdaki rolden süzülen görünüm:
-    `stok_durumu`'nda miktar, asgari seviye ve değer yok, yalnız biten ve azalanın adı ve durumu; `stok_hareketleri`'nde
-    tutar ve transferin karşı şubesi yok, miktar ve birim var, Mal girişi ekranındaki gibi) ve müdüre açık işlem araçları
+    `stok_durumu`'nda miktar, asgari seviye ve değer yok, yalnız biten ve azalanın adı ve durumu; mağazada kasanın
+    son özetinde az kalan ürünler, miktarı ve özetin anıyla; `stok_hareketleri`'nde tutar ve transferin karşı şubesi yok, miktar ve birim var, Mal girişi ekranındaki gibi) ve müdüre açık işlem araçları
     (`tool-defs.ts` › `managerAssistantTools`). Claude bağlantısının araçları (ciro, kâr, maliyet, ödemeler), operasyon
     okumaları, panel ve işlem rehberi, dönem ve mühür ve çok adımlı plan yok. İstemi ayrı sabit blok (`prompt.ts` ›
     `MANAGER_PROMPT`; ekran listesi müdürün menüsünden). Yöneticinin isteminde yalnız işlem araçları satırına iki yeni araç
@@ -967,7 +967,7 @@ işlevden (`stockLedgerAudience`, `staffAlertRows`: `src/lib/stok-defteri/gorunu
 
 | Araç | Ne verir | Kim | Not |
 |---|---|---|---|
-| stok_durumu (var) | Yönetici: dönem, malzeme sayısı, toplam değer (KDV hariç, FIFO), biten / azalan sayısı ve ilk 20'si (eldeki ve asgari), bekleyen giriş ve satış sayısı; `malzeme` ile tek kalem, `hepsi` ile en çok 60 satır (eldeki, değer, durum, asgari, dönemde başlangıç / giren / düşen, son hareket). Müdür ve personel: yalnız biten ve azalan malzemenin adı ve durumu. | Herkes (kendi düzeyinde) | Varsayılan yalnız azalanlar ve özet (modele gereğinden fazlası gitmez). Defter açık değilse "açık değil" ve başlatmanın engeli. |
+| stok_durumu (var) | Yönetici: dönem, malzeme sayısı, toplam değer (KDV hariç, FIFO), biten / azalan sayısı ve ilk 20'si (eldeki ve asgari), bekleyen giriş ve satış sayısı; `malzeme` ile tek kalem, `hepsi` ile en çok 60 satır (eldeki, değer, durum, asgari, dönemde başlangıç / giren / düşen, son hareket). Müdür ve personel: yalnız biten ve azalan malzemenin adı ve durumu. Mağazada defter yok: yönetici ve müdüre kasanın son özetinde az kalan ürünler (miktar, eşik, `ozetAni`), personele yalnız not. | Herkes (kendi düzeyinde) | Varsayılan yalnız azalanlar ve özet (modele gereğinden fazlası gitmez). Defter açık değilse "açık değil" ve başlatmanın engeli. |
 | stok_donemi (var) | Dönem (açık / durduruldu / mühürlü), dönemi kapatacak sayım, kesinleşme günü, mührü bekleten engel, mühürlenecek dönemde bekleyenler, son mühürlü dönem (elle mi kendiliğinden mi), son tam sayım ve eksik sayım | Yalnız yönetici | Okuyucuyu `seal: true` ile çağırır (Eldeki stok'un yönetici sayfası gibi). Mühürleyenin adı gönderilmez. Mühürlemez (§ 4 sealStockLedger). |
 | stok_hareketleri (var) | Mal girişi ekranının Son kayıtlar listesi: gün, tür (mal girişi, düzeltme, transfer giriş / çıkış), malzeme, miktar ve birim, tedarikçi, iptal edildi mi | Herkes; tutar, transferin karşı şubesi ve bağlı fatura yalnız yönetici | Kayıt notu, iptal nedeni ve kişi adları gönderilmez. En çok 40 satır. |
 

@@ -99,6 +99,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import type { YazilmayanCihaz } from "@/server/db/schema/perakende";
 import { UserError } from "@/server/user-error";
 
+import { magazaAzSayisi } from "./az-kalan-haberi";
 import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumlereAyir, bolumStoklari, depolarinBolumleri, okutmaBolumleri, sayilanAni, secilenBolum, type BelgeBolumleri } from "./depo-bolumu";
 import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
@@ -3054,7 +3055,7 @@ export function okutmasiVar(): SQL {
 /**
  * Bugün'ün mağaza kartı (KP-56; src/lib/perakende/magaza-gunu.ts): şubenin süren sayımı ve taslak mal kabulleri (sayanın
  * işi), yetkiliye (`stok.onay`) onay bekleyen sayımı ve tamamlanmayı bekleyen stok çıkışları (yalnız geri alınmamış
- * okutması olanlar: `okutmasiVar`). Yalnız kimlik ve sayı: beklenen,
+ * okutması olanlar: `okutmasiVar`) ve kasanın son özetinde az kalan ürün sayısı. Yalnız kimlik ve sayı: beklenen,
  * fark, adet, kişi adı ve para yok. Sayanın yanıtında yetkilinin alanları null (sorgusu da yok). Kapı belge listesininki:
  * şubesiz kişi, "Tümü", kafe, stoğu kapalı mağaza ve başka şube reddedilir
  */
@@ -3063,7 +3064,7 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
   const sube = await subeKapisi(db, kisi, subeId, false);
   const yetkili = beklenenGorur(kisi.role);
   const t = s.magazaStokBelgeleri;
-  const [[sayim], fisler] = await Promise.all([
+  const [[sayim], fisler, azKalan] = await Promise.all([
     db
       .select({ id: t.id, durum: t.durum, kapsam: t.kapsam, acilis: t.acilis })
       .from(t)
@@ -3075,6 +3076,13 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
       .from(t)
       .where(and(eq(t.branchId, sube.id), eq(t.durum, "taslak"), yetkili ? or(eq(t.tur, "mal_kabul"), and(eq(t.tur, "cikis"), okutmasiVar())) : eq(t.tur, "mal_kabul")))
       .groupBy(t.tur),
+    // Okunamazsa kartın öbür satırları yine gelir
+    yetkili
+      ? magazaAzSayisi(db, sube.id).catch((e: unknown) => {
+          console.error("Bugün: az kalan ürünler okunamadı", e);
+          return null;
+        })
+      : null,
   ]);
   const fis = (tur: "mal_kabul" | "cikis") => {
     const r = fisler.find((x) => x.tur === tur);
@@ -3086,6 +3094,7 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
     malKabul: fis("mal_kabul"),
     onay: yetkili && sayim?.durum === "incelemede" ? { id: sayim.id } : null,
     cikis: yetkili ? fis("cikis") : null,
+    ...(azKalan ? { azKalan } : {}),
   };
 }
 

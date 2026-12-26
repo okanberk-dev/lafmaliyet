@@ -24,6 +24,7 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
 
+import { magazaAzHaberiIsle } from "./az-kalan-haberi";
 import { KasaBelgeHatasi, ozetAnlariniOku, ozetAnlariniYaz, subeninDepoBakiyeleri, subeninUrunleri, type Tx } from "./stok-belgesi";
 import { belgeCikti, siraAnahtari } from "./stok-kasa-cikti";
 
@@ -318,6 +319,9 @@ export async function kasaOzetiYaz(
     const depoBakiyeleri = g.depoBakiyeleri ? (await subeninDepoBakiyeleri(tx, subeId, g.depoBakiyeleri)).filter(([, , q]) => q !== 0) : null;
     const korunan = await yeniBildirimleriKoru(tx, subeId, hedef, g, bakiyeler, depoBakiyeleri, simdi);
     await yaz(g.egitim, { an: g.an, neden: g.neden, gun: g.gun ?? null, bakiyeler: korunan.bakiyeler, depoBakiyeleri: korunan.depoBakiyeleri, disarida: g.disarida ?? 0 });
+    // Azalan ürün haberi yalnız yeni az kalanda yenilenir (docs/MAGAZA-STOK.md › Az kalan haberi), saklanan bakiyelerle; deneme
+    // özeti haber olmaz
+    if (!g.egitim) await magazaAzHaberiIsle(tx, subeId, gercek?.bakiyeler, korunan.bakiyeler);
     if (!g.egitim && deneme?.bakiyeler) {
       // Kimlik, özeti silen kasanınki olur (`deneme_bitti` satırındaki gibi): biten, gerçek özeti gönderen kasanın denemesidir
       await tx.update(o).set({ bakiyeler: null, depoBakiyeleri: null, kasaKimligi: g.kasa, updatedAt: simdi }).where(and(eq(o.branchId, subeId), eq(o.egitim, true)));

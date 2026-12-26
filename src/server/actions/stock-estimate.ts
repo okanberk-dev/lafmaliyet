@@ -15,6 +15,7 @@ import { displayUnit, parseThresholdInput, stockQty } from "@/lib/stock-estimate
 import { logActivity } from "@/server/actions/log";
 import { attempt, UserError, zMonth } from "@/server/actions/util";
 import { requireAdmin } from "@/server/auth/dal";
+import { azHaberiEskit } from "@/server/az-kalan-durumu";
 import { formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -85,6 +86,7 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
         });
     }
     if (before !== parsed.value) {
+      await azHaberiEskit(db, [branch.id]);
       const text = (v: number | null) => (v === null ? "yok" : stockQty(v, unit, "tr"));
       await logActivity(me, "Kritik stok eşiği", `${branch.name} · ${ing.name}: ${text(before)} → ${text(parsed.value)}`);
     }

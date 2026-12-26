@@ -1,6 +1,6 @@
 import "server-only";
 
-import { CircleCheck, ClipboardCheck, PackageMinus, PackagePlus, ScanBarcode, Store, UsersRound } from "lucide-react";
+import { CircleCheck, ClipboardCheck, PackageMinus, PackagePlus, PackageSearch, ScanBarcode, Store, UsersRound } from "lucide-react";
 
 import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { ButtonLink } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { branchFeatures } from "@/lib/branch-features";
 import { magazaDiliCoz } from "@/lib/dil";
 import { MAGAZA_SAYIM_YOLU, magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
 import { magazaGunuMetinleri, magazaGunuSatirlari, type MagazaGunu, type MagazaGunuSatiri } from "@/lib/perakende/magaza-gunu";
+import { anMetni, saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { magazadaSubesiz } from "@/lib/perakende/magaza-yetkileri";
 import { can } from "@/lib/roles";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -23,6 +24,8 @@ import { magazaGunu } from "@/server/perakende/stok-belgesi";
 export interface MagazaKarti {
   gun: MagazaGunu;
   dil: SubeDili;
+  /** Mağazanın ülkesi: kasanın özetinin anı mağazanın saatiyle yazılır */
+  ulke?: string | null;
 }
 
 /**
@@ -36,7 +39,7 @@ export async function loadMagazaKarti(user: CurrentUser): Promise<MagazaKarti | 
   const sube = await selectedBranchRow();
   if (!sube || !magazaEkraniAcik(branchFeatures(sube), sube)) return null;
   const gun = await safe(magazaGunu({ id: user.id, name: user.name, role: user.role, branchId: user.branchId ?? null }, sube.id));
-  return gun ? { gun, dil: magazaDiliCoz(user, sube.locale) } : null;
+  return gun ? { gun, dil: magazaDiliCoz(user, sube.locale), ulke: sube.country } : null;
 }
 
 /** Satırın ikonu ve karo rengi (ActivityItem: 0 yeşil, 1 turuncu, 2 mavi, 3 kırmızı, 4 mor) */
@@ -50,6 +53,8 @@ function look(s: MagazaGunuSatiri): { icon: React.ReactNode; tone: PastelTone } 
       return { icon: <PackagePlus />, tone: 4 };
     case "cikis":
       return { icon: <PackageMinus />, tone: 1 };
+    case "az-kalan":
+      return { icon: <PackageSearch />, tone: 1 };
     case "bos":
       return { icon: <CircleCheck />, tone: 0 };
   }
@@ -57,13 +62,13 @@ function look(s: MagazaGunuSatiri): { icon: React.ReactNode; tone: PastelTone } 
 
 /**
  * Bugün · mağaza kartı ("Bugün mağazada"): perakende şubede "Bugün kafede"nin yerinde. Süren sayım ve taslak mal kabul;
- * yetkiliye onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı; sonda bugünün vardiyası. Yalnız sayı ve bağlantı: para,
+ * yetkiliye onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı ve az kalan ürünler; sonda bugünün vardiyası. Yalnız sayı ve bağlantı: para,
  * beklenen ve fark yok; yabancı para birimli mağazada da çizilir. Kart şubenin dilinde (`lang`; noktanın ekran okuyucu
  * etiketi de); başlıktaki düğme Sayımlar'a
  */
 export function TodayStore({ kart, vardiya }: { kart: MagazaKarti; vardiya: string | null }) {
   const m = magazaGunuMetinleri(kart.dil);
-  const satirlar = magazaGunuSatirlari(kart.gun, kart.dil);
+  const satirlar = magazaGunuSatirlari(kart.gun, kart.dil, (iso) => anMetni(iso, kart.dil === "en" ? "en-GB" : "tr-TR", saatDilimiOf(kart.ulke)));
   return (
     <Card lang={kart.dil} data-bugun-magaza>
       <CardHeader

@@ -16,7 +16,7 @@ export type DilinIletisi = { subject: string; html: string; text: string };
 export const DIL_ONEKI = "dil:";
 
 /** Kalem kalem işaret: `dil:kalem:<gün>:<an>:<kalem>` (kalemler günden güne değişen iletiler: sabah e-postası, sistem uyarısı) */
-const KALEM_ONEKI = `${DIL_ONEKI}kalem:`;
+export const KALEM_ONEKI = `${DIL_ONEKI}kalem:`;
 
 const DILLER: readonly Dil[] = ["tr", "en"];
 

@@ -269,7 +269,7 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 | Bugün | Bugün ekranının özeti: sıradaki iş, Şimdi, Sonra, Tamamlananlar, Bugün kafede |
 | Bekleyen işler | Zildeki bekleyen işler başlık başlık ve bugünkü hatırlatıcılarınız |
 | Stok tahmini | Marina'nın tahmini stoğu (AsilPOS satışı ve kasadan geçmeyen online sipariş düşülmüş), kritik malzemeler, kaç gün yeteceği, önerilen eşik (öneri; eşiği yönetici ekranda kaydeder), tek malzemenin ayrıntısı (yaklaşık) |
-| Eldeki stok | Sürekli stok defteri (Eldeki stok ekranıyla aynı hesap, tek şube): biten ve azalan malzemeler, tek malzemenin eldeki miktarı, toplam değer, bekleyenler. Müdür ve personel yalnız biten / azalan malzemenin adını ve durumunu görür |
+| Eldeki stok | Sürekli stok defteri (Eldeki stok ekranıyla aynı hesap, tek şube): biten ve azalan malzemeler, tek malzemenin eldeki miktarı, toplam değer, bekleyenler. Müdür ve personel yalnız biten / azalan malzemenin adını ve durumunu görür. Mağazada kasanın son stok özetinde az kalan ürünler, miktarı ve özetin saatiyle, tutarsız (yönetici ve müdür) |
 | Stok dönemi | Yalnız yönetici: dönem açık mı, mühür ne zaman ve neden bekliyor, son mühürlü dönem, sayım durumu |
 | Mal girişleri | Mal girişi ekranının Son kayıtlar listesi (mal girişi, düzeltme, transfer); tutar yalnız yöneticiye |
 | İşlem rehberi | Asistanın yapmadığı işlerde (silme, toplu, şifreli, riskli, ayar, güvenlik) ekran ve adımlar |
