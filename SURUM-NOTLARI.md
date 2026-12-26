@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.177.0 (26 Aralık 2026)
+
+- Raporlar'ın dört ekranında (Şube karşılaştırma, İşçilik / ciro, Kaçak raporu, Kayıp önleme) Dışa aktar düğmesi var: ekrandaki rapor aynı ay ve şubeyle .xlsx dosyası olarak iner. Muhasebe paketinin Faturalar sekmesine tevkifat sütunu geldi; Kaçak raporu da Tümü seçiliyken toplama girmeyen şubeyi yazar.
+
 ## 0.176.0 (26 Aralık 2026)
 
 - Karaoke'de misafiri gelmeyen rezervasyon ilk 30 dakikada "Gelmedi" işaretlenir: oda boş sayılır, yöneticilere bildirim gider, aynı sürede geri alınır; sonrasında yönetici rezervasyon bitene kadar geri alır. Gelmeyenler aylık özette ve doluluk haritasında ayrı sayılır; ödeme ve sitedeki rezervasyon değişmez.
