@@ -90,9 +90,10 @@ dilinde yazılması (DIL P4; yalnız yeni boş durum iki dilli).
 
 Bilerek kapalı kalanlar: yedek, veritabanı, günlük işler ve hata kaydı yalnız bütün şubeleri gören yöneticidedir.
 
-**Yapılıyor: sayfa açılırken yapılan okutma "Son okutmalar"da kalır; şube seçicisi yalnız görülebilen şubeleri gönderir (dal `son-okutma-ve-sube-listesi`).**
+**PR'da: sayfa açılırken yapılan okutma "Son okutmalar"da kalır (dal `son-okutma-ve-sube-listesi`, #644, 0.171.1, göç yok).** Kafeye
+kilitli hesabın sayfa verisinde mağaza ve yurt dışı şubelerinin adı, kimliği ve para birimi de artık yok (`kabukSubeleri`); ekranı aynı.
 
-**PR'da: ürünün rafı Ürün bul'dan düzeltilir, transferde raf notları taşınır (dal `raf-duzeltme`, #642, 0.171.0; göç 0158: yalnız yeni
+**Birleşti (26 Aralık): ürünün rafı Ürün bul'dan düzeltilir, transferde raf notları taşınır (dal `raf-duzeltme`, #642, 0.171.0; göç 0158: yalnız yeni
 tablo).** Ürün bul'da Düzelt ve Yer yaz; uygulanmış transferde "Raf notlarını da taşı"; uygulanmış sayımda "Yanlış raf notunu değiştir";
 bölümler arası taşıma ürünün yerini de yazar; sayımda son raflar düğme, yarım saatten uzun aradan sonra kutu boş
 ([docs/PERAKENDE-KATALOG.md](docs/PERAKENDE-KATALOG.md) §9.4 › Yerin yazılması, [docs/MAGAZA-STOK.md](docs/MAGAZA-STOK.md) §16 › Raf notları).

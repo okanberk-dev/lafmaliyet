@@ -572,14 +572,12 @@ export function SayimEkrani({
       kuyrukRef.current = k;
       setKuyruk(k);
       // Telefonda bekleyen ve reddedilen okutmalar listede (yeniden yükleme, yeni sürüm)
-      setSon(
-        [
-          ...k.bekleyen.filter((o): o is Extract<KuyrukOgesi, { tur: "okutma" }> => o.tur === "okutma" && !o.olay.geriAlinan).map((o) => satirOf(o.olay, "bekliyor")),
-          ...k.reddedilen.flatMap((r) => (r.oge.tur === "okutma" && !r.oge.olay.geriAlinan ? [{ ...satirOf(r.oge.olay, "reddedildi"), kod: r.kod }] : [])),
-        ]
-          .reverse()
-          .slice(0, SON_EN_COK),
-      );
+      const saklanan = [
+        ...k.bekleyen.filter((o): o is Extract<KuyrukOgesi, { tur: "okutma" }> => o.tur === "okutma" && !o.olay.geriAlinan).map((o) => satirOf(o.olay, "bekliyor")),
+        ...k.reddedilen.flatMap((r) => (r.oge.tur === "okutma" && !r.oge.olay.geriAlinan ? [{ ...satirOf(r.oge.olay, "reddedildi"), kod: r.kod }] : [])),
+      ].reverse();
+      // Kuyruk açılmadan yapılan okutma listenin başında kalır ("Son okutmayı geri al" onu hedefler)
+      setSon((s) => [...s.filter((x) => !saklanan.some((y) => y.id === x.id)), ...saklanan].slice(0, SON_EN_COK));
       // Sözlük: telefondaki kopya hemen, sonra ETag ile koşullu istek (değişmediyse 304)
       const kopya = (await depo.oku(sozlukAnahtari(sube))) as SozlukKopyasi | undefined;
       if (kopya?.urunler && !iptal) {

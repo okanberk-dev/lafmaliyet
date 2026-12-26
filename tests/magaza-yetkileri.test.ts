@@ -15,7 +15,7 @@ import { test } from "node:test";
 
 import { BOTTOM_NAV, bottomNavFor, MAGAZA_PALETI, NAV_TREE, navTreeFor, paletSayfalari, screenFeatureOn, type NavItem } from "../src/components/panel/nav";
 import { BRANCH_FEATURE_IDS, branchFeatures, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
-import { ALL_BRANCHES, type BranchRow, defaultTill, tillBranches, toplamaSubeleri } from "../src/lib/branches";
+import { ALL_BRANCHES, type BranchRow, defaultTill, tillBranches, toplamaSubeleri, topBarBranchLabel } from "../src/lib/branches";
 import { ekranParadaAcik } from "../src/lib/ekran-para";
 import { depoEkraniMi, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import {
@@ -37,6 +37,7 @@ import {
   magazadaSubesiz,
   PERSONEL_SUBESI_KAPALI,
   personelSubesiKapali,
+  kabukSubeleri,
   seciciSubeleri,
   SUBESIZ_YENI_HESAP,
   subesizHesapRet,
@@ -446,7 +447,7 @@ test("alt menü (Karar 7): tablonun hücreleri bottomNavFor'la aynı; mağazada 
 test("menü: layout şubesizliği ve seçicinin şubelerini kenar çubuğuna verir", () => {
   const layout = read("src/app/panel/layout.tsx");
   assert.match(layout, /const subesiz = magazadaSubesiz\(user\);/);
-  assert.match(layout, /const branches = seciciSubeleri\(branch\.branches, user, branch\.locked \? branch\.scope : null\)(\.filter\(\(b\) => yoneticiSubeyiGorur\(user, b\.id\)\))?;/);
+  assert.match(layout, /const branches = kabukSubeleri\(branch\.branches, user, branch\.locked \? branch\.scope : null\);/);
   assert.match(layout, /branch=\{\{ scope: istemciSecimi\(branch\.scope\), branches, locked: branch\.locked, companyWide, subesiz, kapsamIpucu: [^\n]* \}\}/);
   const sidebar = read("src/components/panel/sidebar.tsx");
   assert.match(sidebar, /const features = branch \? menuOzellikleri\(BRANCH_FEATURE_IDS\.filter\(\(f\) => featureInScope\(f, branch\.scope, branch\.branches\)\), \(branch\.subesiz \?\? false\) \|\| \(!!kapsam && tumuMu\(branch\.scope\)\)\) : undefined;/);
@@ -487,6 +488,17 @@ test("kural a: mağaza ya da yurt dışı şubesinin hesabı şubesiz kalamaz; k
   const ekran = turkceKaynak("src/app/panel/kullanicilar/users-client.tsx");
   assert.match(ekran, /: magaza \? "[^"]*Bütün şubeler: kişi şubeyi kendisi seçer\. Mağaza ve yurt dışı şubeleri Bütün şubeler'e girmez/);
   assert.match(read("src/app/panel/kullanicilar/page.tsx"), /\.\.\.\(subesizKalamaz\(b\) \? \{ subesizKalamaz: true as const \} : \{\}\)/);
+});
+
+test("kabuk: kafeye kilitli hesabın sayfa verisinde mağaza ve yurt dışı şubesi yok; üst çubuğundaki ad aynı; öbürlerinde seçicinin listesi", () => {
+  for (const role of ["manager", "staff"] as const) {
+    const liste = kabukSubeleri(KUTUK, { role }, "tuzla");
+    assert.deepEqual(liste.map((b) => b.id), ["tuzla", "marina"], role);
+    assert.equal(topBarBranchLabel("tuzla", liste), topBarBranchLabel("tuzla", KUTUK));
+    assert.deepEqual(kabukSubeleri(KUTUK, { role }, "nairobi").map((b) => b.id), ["nairobi"]);
+  }
+  assert.equal(kabukSubeleri(KUTUK, { role: "admin" }, null), KUTUK);
+  assert.deepEqual(kabukSubeleri(KUTUK, { role: "staff" }, null), seciciSubeleri(KUTUK, { role: "staff" }, null));
 });
 
 test("kural b: kilitsiz personelin seçicisi mağaza ve yurt dışı şubesini göstermez; mağazaya kilitli hesap yalnız kendi şubesini görür; yönetici ve kafeye kilitli hesap aynı", () => {
