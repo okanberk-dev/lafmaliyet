@@ -193,7 +193,7 @@ export function yerSorgusu(yer: "tumu" | YerSecimi): string | null {
 }
 
 /**
- * Ürünün yerlere dağılımı (Ürün bul): Mağaza ve kaydı olan depolar (miktarı ya da bölümlerinden biri sıfırdan farklı). `bolumler`
+ * Ürünün yerlere dağılımı (Ürün bul): Mağaza (her zaman) ve kaydı olan depolar (miktarı ya da bölümlerinden biri sıfırdan farklı). `bolumler`
  * deponun bölümlerinde stoğu varken: payların toplamı `miktar`
  */
 export interface UrunDagilimi {
@@ -204,7 +204,8 @@ export interface UrunDagilimi {
 
 /**
  * Bir ürünün yerlere dağılımı: Mağaza = toplam − Σ depolar; depolar verilen listenin sırasıyla (listede olmayan depo sayılmaz).
- * Dağılım bilinmiyorsa (null) ya da ürünün hiçbir depoda sıfırdan farklı kaydı yoksa null: ekran yalnız toplamı yazar.
+ * Dağılım bilinmiyorsa (null) ya da şubenin deposu yoksa null: ekran yalnız toplamı yazar. Hiçbir depoda sıfırdan farklı kaydı
+ * olmayan ürünün hepsi Mağaza'dadır.
  * `bolumPaylari` deponun miktarının bölümlere dağılımı (bölümlerde stok yoksa boş): deponun miktarı sıfırken bölümlerde stok
  * görünüyorsa depo yine listelenir
  */
@@ -215,7 +216,7 @@ export function urunDagilimi(
   depolar: readonly { id: number; ad: string; arsiv?: boolean }[],
   bolumPaylari?: (depoId: number, miktar: number) => BolumPayi[],
 ): UrunDagilimi | null {
-  if (!depoBakiyeleri) return null;
+  if (!depoBakiyeleri || !depolar.length) return null;
   const miktar = new Map<number, number>();
   for (const [depo, urun, q] of depoBakiyeleri) if (urun === urunId) miktar.set(depo, (miktar.get(depo) ?? 0) + q);
   const out: UrunDagilimi["depolar"] = [];
@@ -224,7 +225,6 @@ export function urunDagilimi(
     const bolumler = bolumPaylari?.(d.id, q) ?? [];
     if (q !== 0 || bolumler.length) out.push({ id: d.id, ad: d.ad, miktar: q, ...(bolumler.length ? { bolumler, ...(d.arsiv ? { arsiv: true as const } : {}) } : {}) });
   }
-  if (!out.length) return null;
   return { magaza: out.reduce((m, d) => m - d.miktar, toplam), depolar: out };
 }
 

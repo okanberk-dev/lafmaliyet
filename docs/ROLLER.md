@@ -52,7 +52,7 @@ beklenen ve farkı hiçbir yerde görmez). Mal kabul ve stok çıkışı ekranla
 tamamlamak `stok.say`; stok çıkışını açmak ve okutmak `stok.say`, tamamlamak `stok.onay`; iptal ve geri çekme `stok.onay`).
 Ürün ekranları KP-23'te geldi (yalnız mağaza şubesinde): Ürünler (liste, form, arşiv, toplu fiyat, indirim ve kod işlemleri,
 geçmiş) `katalog.yonet`; Ürün bul (okut, fiyat, çeşit ve son bilinen stok; maliyet yok, düzenleme yok) `katalog.yonet` ya da
-`stok.say`; son bilinen stok kör sayımda `stok.onay` olmayana sayısız gelir (sunucuda). Ürünleri içe aktarma (KP-21)
+`stok.say`; son bilinen stok kör sayımda `stok.onay` olmayana sayısız gelir (sunucuda), son bilinen yer herkese görünür (miktarsız). Ürünleri içe aktarma (KP-21)
 `katalog.yonet`; alış maliyeti sütunu yalnız yöneticinin.
 İç depolar 21 Aralık 2026'da geldi (yalnız İç depolar özelliği açık mağazada; docs/MAGAZA-STOK.md §16): Depolar (liste, yeni
 depo, düzenleme, arşiv; yol MAGAZA_YONETIM_PATHS'te) `stok.onay`; Depo transferi (aç, okut, tamamla) ve mal kabulde, çıkışta,

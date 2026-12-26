@@ -106,6 +106,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   maliyet: ["✓", "✗", "✗", "✗"],
   "stok-adedi": ["✓", "✓", "✓ açık sayımın kapsamındaki üründe gizli", "✗"],
   "depo-dagilimi": ["✓", "✓", "✓ açık sayımın kapsamındaki üründe gizli", "✗"],
+  "son-yer": ["✓", "✓", "✓ kör sayımda da görünür, miktar yok", "✗"],
   deger: ["✓ alış maliyetiyle; stoğunki Stok özeti'nde, farkınki sayım onayında", "✗", "✗", "✗"],
   kasiyer: ["kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)"],
   "subesiz-hesap": ["✗ eylem reddeder", "✗", "✗", "✗"],

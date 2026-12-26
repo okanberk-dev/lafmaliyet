@@ -350,13 +350,14 @@ export function stokGizli(stokOnay: boolean, sayimlar: readonly AcikSayimKapsami
 
 /**
  * Ürünün son bilinen stoğu (yanıt): adet ve kasanın bildirdiği an; sayım sürüyor (adet yok); kasa bildirmedi; özette yok.
- * İç depolar (yalnız Ürün bul): adedin yerlere dağılımı, ürünün depo kaydı varken (`dagilim`; src/lib/perakende/ic-depo.ts)
+ * İç depolar (yalnız Ürün bul): adedin yerlere dağılımı, kasa dağılımı bildirdiyse (`dagilim`; src/lib/perakende/ic-depo.ts).
+ * `deneme`: gerçek özet yok, sayı kasanın deneme özetinden; ekran her yerde "Deneme stoğu" yazar
  */
 export type StokGorunumu =
-  | { durum: "adet"; miktar: number; an: string; dagilim?: UrunDagilimi }
+  | { durum: "adet"; miktar: number; an: string; dagilim?: UrunDagilimi; deneme?: true }
   | { durum: "gizli" }
   | { durum: "bildirilmedi" }
-  | { durum: "ozette_yok"; an: string }
+  | { durum: "ozette_yok"; an: string; deneme?: true }
   | { durum: "kapali" };
 
 // ---------------------------------------------------------------- Ürünün işlem geçmişi

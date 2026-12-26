@@ -64,6 +64,8 @@ export interface SayimMetinleri {
   okutmayaKapali: string;
   bolumEtiket: string;
   bolumYerTutucu: string;
+  /** Raf notunun altındaki ipucu: not ürünün son bilinen yeri olur (src/lib/perakende/raf-yeri.ts) */
+  bolumIpucu: string;
   /** Büyük sayacın altındaki ad, sayıya uyar; sayının yanına `durumSatiri` yazılır */
   farkliUrun: (n: number) => string;
   sayacAdedi: (n: number) => string;
@@ -192,6 +194,7 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     okutmayaKapali: "Bu sayım okutmaya kapalı: yeni okutma yazılmaz.",
     bolumEtiket: "Raf notu",
     bolumYerTutucu: "Örn. Raf 3",
+    bolumIpucu: "Sayım onaylanıp kasada uygulanınca ürünün yeri olarak görünür. Başka rafa geçince değiştirin",
     farkliUrun: () => "farklı ürün",
     sayacAdedi: () => "adet",
     adet: "adet",
@@ -341,6 +344,7 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     okutmayaKapali: "This count is closed: new scans aren't recorded.",
     bolumEtiket: "Shelf note",
     bolumYerTutucu: "e.g. Shelf 3",
+    bolumIpucu: "Shown as the product's location once the count is approved and applied. Change it when you move to another shelf",
     farkliUrun: (n) => (n === 1 ? "product" : "products"),
     sayacAdedi: (n) => (n === 1 ? "unit" : "units"),
     adet: "units",

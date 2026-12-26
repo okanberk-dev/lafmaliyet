@@ -2726,6 +2726,7 @@ menüyü buradan alır.
 | `sort`, `image`, `siteMenuId` | 0, `null`, `null` |
 | `barcode`, `sku`, `grup`, `nitelikler`, `birim`, `listPriceMinor` | Barkod, stok kodu, grup kodu, ad ve değer çiftleri, satış birimi kodu, liste fiyatı. **Yalnız doluyken yazılır** (boşsa anahtar yok) |
 | `azEsigi` | İsteğe bağlı, 0–9999 tam sayı (yalnız ekleme): ürünün kendi stok eşiği, yoksa mağazanın seçtiği eşik. Miktar sıfırdan büyük ve eşikten küçük ya da eşitse ürün az kalandır; **0** ise hiç az kalan sayılmaz. **Alan yoksa** ne üründe ne mağazada eşik seçilmiştir: panel o ürünü 3 ile sayar (kasanın `STOK_ESIK_VARSAYILAN`'ıyla aynı sayı). Kafe kaleminde hiç gitmez. Alanı bilmeyen kasa yok sayar |
+| `raf` | İsteğe bağlı metin, en çok 120 harf (yalnız ekleme): ürünün son bilinen yeri, olduğu gibi yazılacak hâliyle: `Raf 3 · Arka depo: R1, R4` (Mağaza'nın rafları yer adı olmadan, sonra depolar; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §9.4). Yalnız adlar: miktar, tarih ve çevrilecek söz yok. 120 harfe sığmazsa sondan raf düşer ve sonuna `…` gelir; ilk raf hep kalır. **Alan yoksa** yer bilinmiyordur: kasa eskisini siler. Kafe kaleminde hiç gitmez. Alanı bilmeyen kasa yok sayar |
 
 - **Gitmeyenler:** alış maliyeti (okuma onu seçmez bile), KRA alanları (menşe ülke, ambalaj ve miktar birimi,
   sınıflandırma kodu; eTIMS dalgası), kişi adları.
@@ -2739,6 +2740,10 @@ menüyü buradan alır.
   KDV seçimi) işareti oynatmaz. Kafe şubelerinin sayacı bunların hiçbirinde oynamaz.
   **Ürünün stok eşiği** (ürününki, toplu, içe aktarma ve geri alması, mağazanınki) da işareti oynatır ama kalemin `rev`'ini ve
   `updatedAt`'ini değiştirmez: kasa `azEsigi`'ni `rev` aynıyken de karşılaştırır.
+  **Ürünün yeri** (`raf`) da öyle, `rev` ve `updatedAt` aynı kalır. İşaret olay başına bir kez oynar: raf notlu ya da bölümlü bir sayım
+  kasada uygulanınca, deponun ya da bölümün adı değişince, arşive girip çıkınca (bunlar yazımın işleminden ve yanıttan sonra, kasanın
+  bildirimi beklemesin ve ondan hata almasın diye; kaçarsa metin sonraki menü değişikliğiyle iner) ve mağazada stok ya da iç depolar
+  açılıp kapanınca (yazımla aynı işlemde). Okutma, notsuz sayım, mal kabul, çıkış ve transfer oynatmaz.
 - **Türkiye mağazasının yazarkasası:** ÖKC'de kullanılan her KDV oranı için bir departman tanımlı olmalı (özellikle %1);
   bu kasa tarafında kurulur, panel yalnız `kdv`'yi gönderir.
 - **Eski kasa:** yeni alanları okumaz (kimlik, ad, fiyat, KDV, kategori ve `onMenu` ile ürünü yine yazar). Alanların kasada

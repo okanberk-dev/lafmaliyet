@@ -292,6 +292,14 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { personel: "açık sayımın kapsamındaki üründe gizli" },
   },
   {
+    id: "son-yer",
+    tur: "eylem",
+    ad: "Ürünün son bilinen yeri (Ürün bul'un kartı)",
+    yetenek: ["stok.say", "katalog.yonet"],
+    eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+    not: { personel: "kör sayımda da görünür, miktar yok" },
+  },
+  {
     id: "deger",
     tur: "eylem",
     ad: "Farkın ve stoğun para değeri",

@@ -28,6 +28,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { bolumBakiyeleri, depolarinBolumleri } from "./depo-bolumu";
+import { rafIsaretiniOynat } from "./raf-yeri";
 import { gecmiseYaz, kasaStokDestegi, kisiKapisi, subeKapisi, subeKilitle, tekilIhlali, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
 
 /**
@@ -41,7 +42,8 @@ import { gecmiseYaz, kasaStokDestegi, kisiKapisi, subeKapisi, subeKilitle, tekil
  * adlandırılır), yalnız seçimleri boşaltır.
  *
  * Her yazım tek işlemdir; kilit sırası şube satırı (`for share`; ekleme kolunda sayı sınırı için `for update`) → belge satırı →
- * depo satırı → danışma kilidi. Satır silinmez: kullanılmayan depo arşivlenir (içinde stok ya da açık belgesi yokken).
+ * depo satırı → danışma kilidi. Satır silinmez: kullanılmayan depo arşivlenir (içinde stok ya da açık belgesi yokken). Adı ya da
+ * arşivi değişen depo, kasaya giden son bilinen yeri de değiştirir: işlemden sonra menü işareti oynar (raf-yeri.ts).
  */
 
 const KIMLIK_EN_COK = 2_147_483_647;
@@ -129,9 +131,10 @@ export type OzetDeposu = { id: number; ad: string; arsiv: boolean };
 /**
  * Stok özetinin yer seçimi ve Ürün bul'un dağılımı için şubenin depoları, ada göre: yalnız İç depolar açık ve özet depo
  * dağılımını biliyorken (`depo_bakiyeleri` NULL değil). Arşivdeki depo yalnız özette sıfırdan farklı kaydı varsa (özet bayat
- * olabilir: arşiv boş depoyu ister) ya da bölümlerinde stok görünüyorsa. Değilse ya da gösterilecek depo yoksa null. Kapısız, sunucu içi: çağıranın kapısı geçilmiştir
+ * olabilir: arşiv boş depoyu ister) ya da bölümlerinde stok görünüyorsa. `bolumsuz` (deneme stoğu bölümlere ayrılmaz): bölümlerin
+ * defterine bakılmaz. Değilse ya da gösterilecek depo yoksa null. Kapısız, sunucu içi: çağıranın kapısı geçilmiştir
  */
-export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>[0], depoBakiyeleri: readonly (readonly [number, number, number])[] | null): Promise<OzetDeposu[] | null> {
+export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>[0], depoBakiyeleri: readonly (readonly [number, number, number])[] | null, secenek: { bolumsuz?: boolean } = {}): Promise<OzetDeposu[] | null> {
   if (!depoBakiyeleri || !hasFeature(sube, "icdepo")) return null;
   const kayitli = new Set(depoBakiyeleri.filter(([, , q]) => q !== 0).map(([depo]) => depo));
   const t = s.magazaDepolari;
@@ -141,7 +144,7 @@ export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>
     .where(eq(t.branchId, sube.id))
     .orderBy(asc(sql`lower(${t.ad})`), asc(t.id));
   // Özet sıfır miktarı saklamaz: arşivdeki deponun bölümlerinde kalan stok da görünür
-  const belirsiz = rows.filter((r) => r.arsivlendiAt !== null && !kayitli.has(r.id)).map((r) => r.id);
+  const belirsiz = secenek.bolumsuz ? [] : rows.filter((r) => r.arsivlendiAt !== null && !kayitli.has(r.id)).map((r) => r.id);
   if (belirsiz.length) for (const id of (await bolumBakiyeleri(db, sube.id, { depoIds: belirsiz })).keys()) kayitli.add(id);
   const out = rows.filter((r) => r.arsivlendiAt === null || kayitli.has(r.id)).map((r) => ({ id: r.id, ad: r.ad, arsiv: r.arsivlendiAt !== null }));
   return out.length ? out : null;
@@ -288,8 +291,9 @@ export async function depoKaydet(kisi: StokKisisi, subeId: string, girdi: unknow
   if (!p.success) throw new UserError(belgeSemaHatasi(p.error));
   const d = p.data;
   const t = s.magazaDepolari;
+  let adDegisti = false;
   try {
-    return await db.transaction(async (tx) => {
+    const depo = await db.transaction(async (tx) => {
       // Şubenin bütün depo adları (en çok 50, arşiv dahil) uygulamada karşılaştırılır: yerel ayardan bağımsız
       const ayniAd = async (haric?: number) =>
         (await tx.select({ id: t.id, ad: t.ad }).from(t).where(eq(t.branchId, sube.id))).filter((x) => x.id !== haric && depoAdlariAyni(x.ad, d.ad));
@@ -321,8 +325,11 @@ export async function depoKaydet(kisi: StokKisisi, subeId: string, girdi: unknow
       if (!degisen.length) return { id: eski.id, ad: eski.ad, kod: eski.kod, not: eski.not, arsiv: eski.arsivlendiAt !== null };
       const [r] = await tx.update(t).set({ ad: d.ad, kod: d.kod, not: d.not, guncelleyenId: kisi.id, updatedAt: new Date() }).where(eq(t.id, eski.id)).returning();
       await gecmiseYaz(tx, kisi, sube.id, "Depo güncellendi", `${r.ad}: ${degisen.join(", ")}${eski.ad !== r.ad ? ` (önceki adı ${eski.ad})` : ""}`);
+      adDegisti = eski.ad !== r.ad;
       return { id: r.id, ad: r.ad, kod: r.kod, not: r.not, arsiv: r.arsivlendiAt !== null };
     });
+    if (adDegisti) rafIsaretiniOynat(db, sube.id);
+    return depo;
   } catch (e) {
     if (e instanceof UserError) throw e;
     const ihlal = tekilIhlali(e);
@@ -339,7 +346,8 @@ export async function depoKaydet(kisi: StokKisisi, subeId: string, girdi: unknow
  */
 export async function depoArsivle(kisi: StokKisisi, subeId: string, id: unknown, db: DB = getDb()): Promise<KaydedilenDepo> {
   const sube = await yazimKapisi(db, kisi, subeId);
-  return db.transaction(async (tx) => {
+  let degisti = false;
+  const depo = await db.transaction(async (tx) => {
     await subeyiKilitle(tx, sube.id);
     const r = await depoKilitle(tx, sube.id, id);
     if (r.arsivlendiAt) return { id: r.id, ad: r.ad, kod: r.kod, not: r.not, arsiv: true };
@@ -356,19 +364,26 @@ export async function depoArsivle(kisi: StokKisisi, subeId: string, id: unknown,
     const an = new Date();
     await tx.update(s.magazaDepolari).set({ arsivlendiAt: an, guncelleyenId: kisi.id, updatedAt: an }).where(eq(s.magazaDepolari.id, r.id));
     await gecmiseYaz(tx, kisi, sube.id, "Depo arşivlendi", r.ad);
+    degisti = true;
     return { id: r.id, ad: r.ad, kod: r.kod, not: r.not, arsiv: true };
   });
+  if (degisti) rafIsaretiniOynat(db, sube.id);
+  return depo;
 }
 
 /** Depoyu arşivden çıkar: yeniden seçilebilir. Arşivde olmayan depoda bir şey yapmaz */
 export async function depoGeriAl(kisi: StokKisisi, subeId: string, id: unknown, db: DB = getDb()): Promise<KaydedilenDepo> {
   const sube = await yazimKapisi(db, kisi, subeId);
-  return db.transaction(async (tx) => {
+  let degisti = false;
+  const depo = await db.transaction(async (tx) => {
     await subeyiKilitle(tx, sube.id);
     const r = await depoKilitle(tx, sube.id, id);
     if (!r.arsivlendiAt) return { id: r.id, ad: r.ad, kod: r.kod, not: r.not, arsiv: false };
     await tx.update(s.magazaDepolari).set({ arsivlendiAt: null, guncelleyenId: kisi.id, updatedAt: new Date() }).where(eq(s.magazaDepolari.id, r.id));
     await gecmiseYaz(tx, kisi, sube.id, "Depo arşivden çıkarıldı", r.ad);
+    degisti = true;
     return { id: r.id, ad: r.ad, kod: r.kod, not: r.not, arsiv: false };
   });
+  if (degisti) rafIsaretiniOynat(db, sube.id);
+  return depo;
 }

@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.167.0 (26 Aralık 2026)
+
+- Ürün bul artık ürünün son bilinen yerini de gösterir: sayımda "Raf notu" kutusuna yazdığınız raf, sayım onaylanıp kasada uygulanınca ürünün kartında çıkar. Yanında o bilginin günü yazar. Kasa yeni sürümünü alınca satış ekranındaki aramada da görünür.
+- Mağaza denemedeyken Ürün bul stoğu "Deneme stoğu" yazısıyla gösterir. İç depolar açıksa mağazada ve depolarda kaçar adet olduğu ayrı ayrı yazar. Açık bir sayım varken personel adedi görmez, yönetici ve müdür görür.
+- Sayım ekranında "Raf notu" kutusunun altında, yazdığınız rafın ne işe yaradığı ve başka rafa geçince değiştirmeniz gerektiği yazar.
+- Sayımlar, stok ve kafeler değişmez.
+
 ## 0.166.0 (26 Aralık 2026)
 
 - Azalan ürünler artık kendiliğinden haber verilir, stok sayfasını açmanız gerekmez. Mağazada kasanın son stok özetinde az kalan ürünler Bugün ekranında, bildirimlerde ve sabah e-postasında mağaza başına tek satırdır; rakamın hangi saate ait olduğu da yazar.

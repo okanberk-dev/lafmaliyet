@@ -502,6 +502,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       },
     ],
     "depo-dagilimi": [{ ad: "urunBul (dağılım)", yap: (x) => ub.urunBul(x, "nairobi", "8680000000013"), ret: { subesiz: k.KATALOG_SUBESIZ, baska: BASKA_KATALOG } }],
+    "son-yer": [{ ad: "urunBul (son bilinen yer)", yap: (x) => ub.urunBul(x, "nairobi", "8680000000013"), ret: { subesiz: k.KATALOG_SUBESIZ, baska: BASKA_KATALOG } }],
   });
 
   // ---------------------------------------------------------------- Eylem satırları
@@ -1041,6 +1042,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "transfer-yaz": ["belgeAc (transfer)", "okutmalariYaz (transfer)", "belgeyiTamamla (transfer)", "tamamlamaOnizlemesi (transfer)"],
       "yer-sec": ["belgeAc (mal kabul, depo)", "belgeAc (sayım, depo)"],
       "depo-dagilimi": ["urunBul (dağılım)"],
+      "son-yer": ["urunBul (son bilinen yer)"],
     };
   }
 });

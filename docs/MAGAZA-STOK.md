@@ -438,7 +438,8 @@ kişinin seçtiği dildedir, seçmemişse Türkçe ("Sayım", "Kontrol", "Vardiy
   son okutmalar (ürün adı sözlükten, bilinmeyen barkod ayrı işaretli, gönderilemeyen kendi nedeniyle), sayılan ürün ve adet,
   raf notu (telefonda hatırlanır, okutmaya `bolum` olarak gider), "Undo last scan", satırda elle adet (geri alma + yeni
   olay tek gönderimde; 0 okutmayı siler), bekleyen kuyruğun durumu. Metre ve kilo gibi kesirli birimli ürün telefonda uyarılır,
-  kuyruğa girmez (sunucu da reddeder). Raf notu ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
+  kuyruğa girmez (sunucu da reddeder). Raf notu, sayım kasada uygulanınca ürünün son bilinen yeri olur
+  ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §9.4); kutunun altındaki satır bunu ve başka rafa geçince değiştirmeyi söyler. Raf notu ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
   (KP-47a kuralı: yazı kutusunda 8, 12 ya da 13 haneli sayı, adet kutusunda en az 6 karakter): kutuya yazılmaz, sayılır; bu
   kutular `data-barkod-yok` taşımaz. Okutma kutusunun yanındaki "Scan with camera" ("Kamerayla okut") düğmesi telefonun
   kamerasıyla okutur (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): okutma aynı yoldan sayılır, pencere açık kalır;
@@ -1231,6 +1232,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Alış maliyetini görmek ve yazmak | ✓ | ✗ | ✗ | ✗ |  |
 | A Son bilinen stok adedi (Ürün bul, Ürünler) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ | S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık) |
 | A Stoğun yerlere dağılımı (Stok özeti, Ürün bul) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ |  |
+| A Ürünün son bilinen yeri (Ürün bul'un kartı) | ✓ | ✓ | ✓ kör sayımda da görünür, miktar yok | ✗ |  |
 | A Farkın ve stoğun para değeri | ✓ alış maliyetiyle; stoğunki Stok özeti'nde, farkınki sayım onayında | ✗ | ✗ | ✗ |  |
 | A Kasiyerin satış ekranında stok adedi (S16) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) |  |
 | K Mağaza ya da yurt dışı şubenin hesabını şubesiz kaydetmek, şubesini boşaltmak | ✗ eylem reddeder | ✗ | ✗ | ✗ |  |
@@ -1633,9 +1635,10 @@ ayarlarında **İç depolar** ile açılır (varsayılan kapalı) ve kasanın g�
   "(Arşivde)" işaretiyle listelenir. Başka şubenin deposu ya da bilinmeyen kimlik Tümü'ye düşer. Deneme sekmesi kendi
   özetinin dağılımıyla. **Listeyi indir** ekrandaki yerin listesini indirir; yerin adı dosyanın ilk satırında yazar (Tümü'de
   yazmaz).
-- **Ürün bul:** adedi görebilen kişiye (kör sayımın dışında) adedin altında yerlere dağılım; yalnız İç depolar açık, kasanın
-  gerçek özeti dağılımı biliyor ve ürünün en az bir depo kaydı varken. Kör sayımda personelin yanıtında adet de dağılım da
-  yoktur. Ürünler listesi dağılım istemez.
+- **Ürün bul:** adedi görebilen kişiye (kör sayımın dışında) adedin altında yerlere dağılım; yalnız İç depolar açık, mağazanın
+  deposu var ve gösterilen özet dağılımı biliyorken. Hiçbir depoda kaydı olmayan ürünün hepsi Mağaza'dadır ("Mağaza 8"). Kör sayımda
+  personelin yanıtında adet de dağılım da yoktur. Ürünler listesi dağılım istemez. Deneme stoğunun dağılımı bölümsüzdür. Mağaza'nın
+  sayısı satış alanı sayılınca doğrudur: bütün mal depoya aktarıldıysa o güne dek 0, satış oldukça eksidir.
 - **Menü:** Stok grubunda Stok çıkışı'ndan sonra "Depo transferi" (yönetici, müdür, personel), Stok özeti'nden sonra "Depolar"
   (yönetici, müdür); komut paletinde ikisi. Telefonun alt menüsü değişmez. Kafenin ve "Tümü"nün menüsü aynı. Kamera yeni
   okutma ekranında da açılır (içerik güvenliği politikasının WebAssembly yolları listesinde).
