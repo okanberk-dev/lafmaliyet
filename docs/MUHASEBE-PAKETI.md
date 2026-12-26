@@ -22,7 +22,7 @@ tek gri satır: **"KDV beyanı firma geneli: beyan için bütün şubelerin pake
 | Sekme | İçerik |
 |-------|--------|
 | Özet | Ay, oluşturulma, dönemin panelde kapalı olup olmadığı; fatura adedi ve ödenecek toplamı, faturaların KDV'si, harcama adedi ve toplamı, kasa raporu olan gün, kasa ve yazarkasa Z toplamı, oran oran yazarkasa KDV'si, sabit giderlerin aylık karşılığı |
-| Faturalar | Belge tarihi, tedarikçi, vergi no, fatura no, kategori, KDV hariç, iskonto, KDV, ödenecek, ödendi mi, şube, kaynak (Paraşüt / elle), dönem notu |
+| Faturalar | Belge tarihi, tedarikçi, vergi no, fatura no, kategori, KDV hariç, iskonto, KDV, ödenecek, ödendi mi, şube, kaynak (Paraşüt / elle), dönem notu, tevkifat (KDV-2) |
 | Harcamalar | Aylık harcamalar (fatura dışı gider): tarih, kategori, açıklama, tutar, KDV, ödeme şekli, belge (fiş, e-Arşiv, fatura, belgesiz), şube, dönem notu |
 | Kasa raporları | Gün ve şube başına: kasa Z no ve toplamı, nakit, kart, yemek kartı, online, diğer, kasadan çıkan, kasa farkı, yazarkasa Z no, toplamı ve KDV'si |
 | Önceki gün iadeleri | Yalnız ayda mağaza kasasının önceki günlerin fişinden yaptığı iade varken (KP-17, AsilPOS'un gün yükündeki `iadeler`): gün ve şube başına iade belgesi sayısı, iade toplamı (KDV dahil), nakit iade, iade KDV'si ve oran (ve vergi kodu) başına döküm. Altında: iadeler ciroya ve Kasa Z toplamına girmez, nakit iade Kasa raporları'nın "Kasadan çıkan"ına dahildir. Kafenin paketinde sekme yok. İadenin ciroya ve KDV beyanına etkisi KP-17'nin sonraki adımında |
@@ -61,6 +61,15 @@ da bunu kullanır (ikinci bir hesap iki dosyayı ayırırdı). Özet'in açıkla
 Paket kayıtlı bir dosya değil, her indirmede yeniden üretilir: kapalı bir ayın paketi yeniden indirilince yeni (doğru) KDV
 çıkar; ayın 1'inde e-postayla gitmiş paketler eski rakamla kalır. Defter (Gelir-gider, kâr, kapanış sağlaması) ve ana dışa
 aktarımın rakamları değişmedi. Veritabanına toplu `vat` yazılmadı (tevkifat bilgisini bozardı).
+
+### Tevkifat sütunu
+
+Faturalar sekmesinin son sütunu **Tevkifat (KDV-2)**: faturada yazan KDV'nin tedarikçiye ödenmeyen kısmı (0.177.0).
+Rakam panelin ana dışa aktarımının aynı adlı sütunuyla **aynı fonksiyondan** gelir: `roundedPurchaseWithheld`
+(`src/lib/kdv.ts`; belgenin ayının yuvarlama kuralıyla). Tevkifatı olmayan faturada ve iadede hücre boştur; ayın hiçbir
+faturasında tevkifat yoksa TOPLAM'ın hücresi de boş kalır. Karar bekleyen fatura öbür tutarlardaki gibi TOPLAM'a girmez.
+Sütun sondadır: öbür sütunların yeri ve toplamları değişmedi. Vergi kuralı değişmez, var olan rakam gösterilir. Testi
+`tests/muhasebe-paketi-kdv.test.ts`.
 
 Kod: `src/lib/muhasebe/paket.ts` (saf: özet, çalışma kitabı; `tests/muhasebe-paketi.test.ts`),
 `src/server/muhasebe/paket.ts` (veri, dosya; `tests/donem-kapanisi-db.test.ts`), kart
@@ -125,4 +134,5 @@ Muhasebeci rolü de kaldırıldı ([ROLLER.md](ROLLER.md) › Muhasebeci rolü k
   girmez (Paraşüt'te zaten muhasebecide). Paraşüt'te olmayan ve panele dosyası yüklenmemiş faturalar Faturalar › **Belgesi
   yok** süzgecinde listelenir ([PARASUT.md](PARASUT.md) § 6a); paket bundan etkilenmez.
 - Faturanın KDV'si ana dışa aktarımla tek kaynaktan (`roundedPurchaseVat`; 1 Aralık 2026, sahibin onayı): yazan KDV doluysa
-  o, 0 ya da boşsa ve iadede ödenecek − net (yukarıda › Faturaların KDV'si). Tevkifat sütunu pakete eklenmedi (ayrı iş).
+  o, 0 ya da boşsa ve iadede ödenecek − net (yukarıda › Faturaların KDV'si). Tevkifat
+  ayrı sütundadır (yukarıda › Tevkifat sütunu).

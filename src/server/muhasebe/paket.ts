@@ -11,7 +11,7 @@ import { iadelerOf, iadeVar } from "@/lib/asilpos/iadeler";
 import { dateTR, money } from "@/lib/format";
 import { sumKurus } from "@/lib/money";
 import { invoiceSourceLabel } from "@/lib/import-labels";
-import { roundedPurchaseVat } from "@/lib/kdv";
+import { roundedPurchaseVat, roundedPurchaseWithheld } from "@/lib/kdv";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
 import { categoryName, datasetCategories } from "@/lib/invoice-categories";
 import { buildPackageWorkbook, packageFileName, type PackageData } from "@/lib/muhasebe/paket";
@@ -144,6 +144,8 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
         // Ham `vat` değil: içe aktarılmış ve tutarı panelde değişmiş faturada 0'dır. Çalışma kitabının Faturalar sekmesiyle
         // tek kaynak (src/lib/kdv.ts roundedPurchaseVat; docs/MUHASEBE-PAKETI.md › Faturaların KDV'si)
         vat: roundedPurchaseVat(i),
+        // Çalışma kitabının Tevkifat (KDV-2) sütunu: belgenin ayının yuvarlama kuralıyla
+        withheld: roundedPurchaseWithheld(i, model.tekKurusAt(i.date.slice(0, 7))),
         payable: i.payable,
         unpaid: i.unpaid,
         branch: i.companyWide ? SHARED_LABEL : (branchName(i.branchId) ?? UNASSIGNED_LABEL),
