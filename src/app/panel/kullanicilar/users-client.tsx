@@ -253,10 +253,17 @@ export function UsersEditor({
   konsolUrl?: string | null;
 }) {
   return (
-    <SubeZorunluContext.Provider value={subeZorunlu}>
-      <BranchesContext.Provider value={branches}>
-        <UsersList {...props} />
-      </BranchesContext.Provider>
+    <SubeSecenekleri branches={branches} zorunlu={subeZorunlu}>
+      <UsersList {...props} />
+    </SubeSecenekleri>
+  );
+}
+
+/** Pencerelerin şube seçenekleri ve kuralı */
+export function SubeSecenekleri({ branches, zorunlu, children }: { branches: readonly UserBranchOption[]; zorunlu: boolean; children: ReactNode }) {
+  return (
+    <SubeZorunluContext.Provider value={zorunlu}>
+      <BranchesContext.Provider value={branches}>{children}</BranchesContext.Provider>
     </SubeZorunluContext.Provider>
   );
 }
@@ -906,7 +913,7 @@ const NEW_STEPS: readonly WizardStep[] = [
  * ben belirleyeyim" (hazır güçlü parola, göster/gizle, kopyala) ya da "Davet bağlantısı gönder" (72 saat). Yanda
  * canlı özet ve zorunlu alan sayacı; "Kullanıcıyı ekle" her adımdan basılır, eksik alanın adımına götürür.
  */
-function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | null; onClose: () => void; onCreated: (info: AccessInfo) => void }) {
+export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | null; onClose: () => void; onCreated: (info: AccessInfo) => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AssignableRole>("staff");
@@ -1157,7 +1164,7 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
 const EDIT_IDS = { name: "u-n", email: "u-e", password: "u-p" } as const;
 type Confirm = "2fa" | "logout" | "delete";
 
-function UserDialog({
+export function UserDialog({
   user,
   meId,
   guarded = false,
