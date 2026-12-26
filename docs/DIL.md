@@ -510,7 +510,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `updateBranch`'in yalnız konsolun gönderdiği alanlarının reddi Türkçe kalır (`tests/dil-ileti.test.ts` › `KONSOL_ILETISI`). AsilPOS'tan çıkış onayı
   kaydedilmez: konsol iletinin başına bakıp onay sorar.
 
-Kasa bağlantısında kurallar:
+### Kasa bağlantısında kurallar
 
 - Metinler: durum, ret ve kasanın sürümü `src/lib/asilpos/durum-metin.ts`; geçiş günü `gecis-metin.ts`; eylemlerin retleri `ayar-hata-metin.ts`;
   kartlar `src/components/sube-islemleri/metin.ts` ve `src/app/panel/ayarlar/asilpos-metin.ts`; Silinenler ve kalıcı silmenin engelleri
