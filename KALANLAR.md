@@ -20,7 +20,7 @@ yazılımcı değildir: kısa ve sade Türkçe yazılır.
 | Yayındaki kasa | 0.125.0 |
 | Şubeler ve şube ayarlarının İngilizcesi | panel #643, dal `dil-sube-ayar`, 0.172.0 olacak; yazıldı, bağımsız inceleme bekliyor |
 | Satış aramasında ürünün son bilinen yeri | kasa #467, dal `kasa-raf-yeri`, 0.126.0 olacak; yazıldı, bağımsız inceleme bekliyor |
-| Depodaki ürünleri bölümlere hızlı ayırma | panel #645, dal `bolumlere-ayirma`, 0.173.0 olacak; yazılıyor |
+| Depodaki ürünleri bölümlere hızlı ayırma | panel #645, dal `bolumlere-ayirma`, 0.173.0 olacak; yazıldı, bağımsız inceleme bekliyor |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: `gh pr list` (iki depoda), `SURUM-NOTLARI.md` ve kasanın `CHANGELOG.md`'si. Açık PR varsa
