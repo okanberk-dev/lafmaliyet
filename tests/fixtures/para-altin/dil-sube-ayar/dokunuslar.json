@@ -1,0 +1,1399 @@
+{
+ "özellik aç": {
+  "gonderilen": [
+   {
+    "ad": "setBranchFeature",
+    "arg": [
+     {
+      "branchId": "tuzla",
+      "feature": "garson",
+      "on": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Garson çağır North şubesinde açıldı"
+   }
+  ],
+  "html": {
+   "ozet": "e553fe1a35d55caa204fe0747d6faa899dadef84b511ddd93790056f84a2941d",
+   "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. Karaoke Karaoke odası: rezervasyonlar, oda sayacı, alarm ve personel e-postası. Yalnız bir şubede açık olabilir. Uygulama siparişleri laffogato.net&#x27;ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi. Garson çağır Masadaki QR&#x27;dan gelen masa çağrıları, zili ve bildirimi. Yemek kartı ve platformlar Komisyon &amp; hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü."
+  },
+  "pencere": null
+ },
+ "özellik kapat": {
+  "gonderilen": [
+   {
+    "ad": "setBranchFeature",
+    "arg": [
+     {
+      "branchId": "east",
+      "feature": "barkod",
+      "on": false
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Barkodla satış East şubesinde kapatıldı"
+   }
+  ],
+  "html": {
+   "ozet": "c9d0196a971a425c87e117972e19a614ca9178701fffc5b329c1c97315b9a4e7",
+   "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. “Bugün çalışıyor” yazmayanların seçimi saklanır; özellik kasaya eklenince bu şubede kendiliğinden açılır. Satış ve ödeme 1 açık Barkodla satış Bugün çalışıyor Ürün barkod okutularak satılır. Renk ve ebat Bugün çalışıyor Aynı ürünün renk, ebat gibi seçenekleri ayrı stokla izlenir. Başka POS&#x27;tan kart Bugün çalışıyor Kartla ödeme kasaya bağlı olmayan bir POS cihazından çekilir ve kasada kart olarak yazılır. Mobil para (M-Pesa) Bugün çalışıyor M-Pesa ile ödeme alınır: işlem kodu kasada elle yazılır, otomatik onay sonra gelir. Hediye fişi Bugün çalışıyor Fiyatı yazmayan, iade ve değişime yarayan fiş. Stok 0 açık Stok Bugün çalışıyor Satış ve iadeyle düşen, artan ürün stoğu. Mal kabul Bugün çalışıyor Gelen ürün telefonla ya da okuyucuyla okutularak stoğa girer. Sayım Bugün çalışıyor Raftaki ürün sayılır, fark stoğa düzeltme olarak yazılır. İç depolar Bugün çalışıyor Mağazanın arka deposu gibi yerler ayrı izlenir; ürün yerler arasında transferle taşınır. Raf ve ürün etiketi Bugün çalışıyor Fiyatlı raf etiketi ve barkodlu ürün etiketi basılır. Şubeler arası aktarım Ürün bir şubenin stoğundan öbürüne aktarılır. İade ve müşteri 0 açık İade Bugün çalışıyor Satılan ürün fişle iade alınır. Mağaza kredisi İadenin karşılığı müşteriye sonraki alışverişte kullanacağı kredi olarak verilir. Müşteri kaydı Bugün çalışıyor Satış müşteri adıyla ve iletişim bilgisiyle kaydedilir. Kurumsal ve toptan satış Şirketlere faturalı ve toptan fiyatla satış. Sadakat puanı Müşteri alışverişte puan biriktirir ve harcar. Hediye kartı Bakiyeli hediye kartı satılır ve ödemede kullanılır. Kampanya 0 açık Kampanya &quot;4 al 3 öde&quot; gibi kurallı indirimler. Kupon Kodla kullanılan indirim kuponları. Set ve çeyiz paketi Birkaç ürün tek fiyatlı set olarak satılır. Sipariş ve teslimat 0 açık Telefon ve WhatsApp siparişi Telefonla ya da WhatsApp&#x27;tan gelen sipariş kasada açılır. Kurye teslimatı Sipariş kuryeyle müşteriye gönderilir. Mağazadan teslim Online verilen sipariş mağazadan teslim alınır. Pazaryeri Pazaryerindeki mağazanın siparişleri ve stoğu."
+  },
+  "pencere": null
+ },
+ "özellik ret": {
+  "gonderilen": [
+   {
+    "ad": "setBranchFeature",
+    "arg": [
+     {
+      "branchId": "tuzla",
+      "feature": "karaoke",
+      "on": false
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "9bb35d82c9d009b35106ee92dbd997b85c49f4e42a22906c3cd48b622971fb86",
+   "metin": "Özellikler Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez. Karaoke Karaoke odası: rezervasyonlar, oda sayacı, alarm ve personel e-postası. Yalnız bir şubede açık olabilir. Uygulama siparişleri laffogato.net&#x27;ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi. Garson çağır Masadaki QR&#x27;dan gelen masa çağrıları, zili ve bildirimi. Yemek kartı ve platformlar Komisyon &amp; hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü."
+  },
+  "pencere": null
+ },
+ "takvim kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchCalendar",
+    "arg": [
+     {
+      "branchId": "marina",
+      "openDays": 28,
+      "eveningHour": 21
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Çalışma takvimi kaydedildi"
+   }
+  ],
+  "html": {
+   "ozet": "361a3a80b8570c8bcdec25a37d033b429edcfeaab903cfad9c66cb1440dff9d3",
+   "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). Ayda kaç gün açık Olağan bir ayın günlük başabaşı ve günlük giderler Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+  },
+  "pencere": null
+ },
+ "takvim değişmedi": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchCalendar",
+    "arg": [
+     {
+      "branchId": "marina",
+      "openDays": 26,
+      "eveningHour": 21
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Değişiklik yok"
+   }
+  ],
+  "html": {
+   "ozet": "570b8f1b37e541d5df36285d7008f5796116b0c72fbd890ea42ff2d5c964090e",
+   "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). Ayda kaç gün açık Olağan bir ayın günlük başabaşı ve günlük giderler Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+  },
+  "pencere": null
+ },
+ "takvim tam gün değil": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "86d9afb8baef5b8b16c20e58848424267a013d24687c19ba557b5755d3464a4f",
+   "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). Ayda kaç gün açık Tam gün yazın Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+  },
+  "pencere": null
+ },
+ "takvim az": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "dbd8d26d6c033b343f9c449aa972bcce5d7dcb83a4e080ebbe42946b633f1a69",
+   "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). Ayda kaç gün açık En az 1 gün Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+  },
+  "pencere": null
+ },
+ "takvim çok": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "60aae350e74a3545c5b4d9eef08b699e19d9757ba83cd7e7d5c3d0b593bc5118",
+   "metin": "Çalışma takvimi Ayda kaç gün açık (başabaş ve günlük giderler) ve kasa raporunun hangi saatten sonra beklendiği (zil ve Bugün). Ayda kaç gün açık En fazla 31 gün Kasa raporu beklenir 12:00&#x27;den sonra 13:00&#x27;ten sonra 14:00&#x27;ten sonra 15:00&#x27;ten sonra 16:00&#x27;dan sonra 17:00&#x27;den sonra 18:00&#x27;den sonra 19:00&#x27;dan sonra 20:00&#x27;den sonra 21:00&#x27;den sonra 22:00&#x27;den sonra 23:00&#x27;ten sonra Bu saatten sonra zil ve Bugün bugünün raporunu sorar Kaydet"
+  },
+  "pencere": null
+ },
+ "fiş kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchIdentity",
+    "arg": [
+     {
+      "branchId": "east",
+      "isletme": " New Name ",
+      "adres": null,
+      "telefon": "+254 700 000 000",
+      "fisUst": "Hello\nThere",
+      "fisAlt": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East: işletme adı ve fiş kaydedildi; kasa en geç 10 dakikada alır"
+   }
+  ],
+  "html": {
+   "ozet": "e227ef234970adba5eae20ad92382c8771d36478c114f6430dc8fb88f9a71522",
+   "metin": "İşletme adı ve fiş East kasasının fişinde ve başlığında görünen ad, adres, telefon ve fiş yazıları. Doldurulan alan kasada değiştirilemez, buradan değişir; boş bırakılan alan kasanın kendi ayarında kalır. İşletme adı Fişin ve kasanın başlığında Telefon Fişte adresin altında Adres Fiş üstü Adın altında; birkaç satır olabilir Fiş altı Fişin sonunda; birkaç satır olabilir Kaydet"
+  },
+  "pencere": null
+ },
+ "fiş kaydet, eski kasa": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchIdentity",
+    "arg": [
+     {
+      "branchId": "east",
+      "isletme": null,
+      "adres": null,
+      "telefon": "123",
+      "fisUst": null,
+      "fisAlt": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East: işletme adı ve fiş kaydedildi; kasa güncellenince alır"
+   }
+  ],
+  "html": {
+   "ozet": "1a2633f9bf341411b75622218ce802977459e9da15058a8d518a6a0288c83f30",
+   "metin": "İşletme adı ve fiş East kasasının fişinde ve başlığında görünen ad, adres, telefon ve fiş yazıları. Doldurulan alan kasada değiştirilemez, buradan değişir; boş bırakılan alan kasanın kendi ayarında kalır. İşletme adı Fişin ve kasanın başlığında Telefon Fişte adresin altında Adres Fiş üstü Adın altında; birkaç satır olabilir Fiş altı Fişin sonunda; birkaç satır olabilir Bu kasa sürümü (0.13.2) bu alanları almaz, fişi değişmez: AsilPOS 0.14.0 ve üstü gerekir. Kasa güncellenince kaydedilen değerler kendiliğinden gider. Kaydet"
+  },
+  "pencere": null
+ },
+ "fiş değişmedi": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchIdentity",
+    "arg": [
+     {
+      "branchId": "east",
+      "isletme": null,
+      "adres": null,
+      "telefon": "123",
+      "fisUst": null,
+      "fisAlt": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Değişiklik yok"
+   }
+  ],
+  "html": {
+   "ozet": "0932467c9f414f31551f18fcd499acd2eedf7ffdb587cd891e173097f3798576",
+   "metin": "İşletme adı ve fiş East kasasının fişinde ve başlığında görünen ad, adres, telefon ve fiş yazıları. Doldurulan alan kasada değiştirilemez, buradan değişir; boş bırakılan alan kasanın kendi ayarında kalır. İşletme adı Fişin ve kasanın başlığında Telefon Fişte adresin altında Adres Fiş üstü Adın altında; birkaç satır olabilir Fiş altı Fişin sonunda; birkaç satır olabilir Bu kasa sürümü (0.13.2) bu alanları almaz, fişi değişmez: AsilPOS 0.14.0 ve üstü gerekir. Kasa güncellenince kaydedilen değerler kendiliğinden gider. Kaydet"
+  },
+  "pencere": null
+ },
+ "KDV seç": {
+  "gonderilen": [
+   {
+    "ad": "magazaKdvKaydet",
+    "arg": [
+     "east",
+     "A"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East: Mağazanın KDV'si: A · muaf"
+   }
+  ],
+  "html": {
+   "ozet": "ee841681f1a39656bc39c307515f27cbfa84e493acbecf4420a4961116d8e180",
+   "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi: kasanın varsayılanı (B) B · %16 genel oran C · %0 sıfır oranlı A · muaf"
+  },
+  "pencere": null
+ },
+ "KDV kaldır": {
+  "gonderilen": [
+   {
+    "ad": "magazaKdvKaydet",
+    "arg": [
+     "east",
+     null
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East: Mağazanın KDV seçimi kaldırıldı; kasanın varsayılanı (B) geçer"
+   }
+  ],
+  "html": {
+   "ozet": "1f16c2e8d01e887492c035409a45316fa360c99f749c7f513b42681bf50c6958",
+   "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi: kasanın varsayılanı (B) B · %16 genel oran C · %0 sıfır oranlı A · muaf Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (B) başlar; onların oranını kasada seçin."
+  },
+  "pencere": null
+ },
+ "KDV seç, Türkiye": {
+  "gonderilen": [
+   {
+    "ad": "magazaKdvKaydet",
+    "arg": [
+     "east",
+     "20"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East: Mağazanın KDV'si: %20 genel oran"
+   }
+  ],
+  "html": {
+   "ozet": "4caf38fbdedee4f0fdcad027d074cc8eadfb73ea4bff42ca47824c579dd36112",
+   "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi %20 genel oran (ev ve yaşam ürünlerinde genellikle bu) %10 indirimli oran %1 indirimli oran %0 istisna Dikkat: KDV oranı seçilmedi: kendi oranı olmayan ürünler kasaya gönderilmiyor. Ev ve yaşam ürünlerinde genellikle %20 genel oran kullanılır. Yazarkasada (ÖKC) kullandığınız her KDV oranı için bir departman tanımlı olmalı (özellikle %1); bu, kasa tarafında kurulur."
+  },
+  "pencere": null
+ },
+ "KDV ret": {
+  "gonderilen": [
+   {
+    "ad": "magazaKdvKaydet",
+    "arg": [
+     "east",
+     "A"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "ee841681f1a39656bc39c307515f27cbfa84e493acbecf4420a4961116d8e180",
+   "metin": "Mağazanın KDV&#x27;si Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz. East: varsayılan KDV oranı Seçilmedi: kasanın varsayılanı (B) B · %16 genel oran C · %0 sıfır oranlı A · muaf"
+  },
+  "pencere": null
+ },
+ "kör sayım aç": {
+  "gonderilen": [
+   {
+    "ad": "saveBlindCount",
+    "arg": [
+     {
+      "branchId": "east",
+      "enabled": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Kör sayım East şubesinde açıldı"
+   }
+  ],
+  "html": {
+   "ozet": "165c450c510cac945e588140952a1deefca638abbc21b6e53b4681b0836282fa",
+   "metin": "Kör sayım Personel önce çekmecedeki nakdi sayıp kilitler; olması gereken ve kasa farkı sonra görünür. Sayım sonradan değişirse nedeniyle yazılır, siz görürsünüz. Kasa raporunda kör sayım"
+  },
+  "pencere": null
+ },
+ "kör sayım kapat": {
+  "gonderilen": [
+   {
+    "ad": "saveBlindCount",
+    "arg": [
+     {
+      "branchId": "east",
+      "enabled": false
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Kör sayım East şubesinde kapatıldı"
+   }
+  ],
+  "html": {
+   "ozet": "14f076a2fbfc40bff9f9037fedd4acffeaca48f6cd824f807d677efd0eb439d3",
+   "metin": "Kör sayım Personel önce çekmecedeki nakdi sayıp kilitler; olması gereken ve kasa farkı sonra görünür. Sayım sonradan değişirse nedeniyle yazılır, siz görürsünüz. Kasa raporunda kör sayım Varsayılan: eski kasa kullanan şubede açık."
+  },
+  "pencere": null
+ },
+ "stok kipi seç": {
+  "gonderilen": [
+   {
+    "ad": "saveStockLedgerKip",
+    "arg": [
+     {
+      "branchId": "east",
+      "kip": "faturali"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East: stok kipi faturalı"
+   }
+  ],
+  "html": {
+   "ozet": "7b4fcd670de1223987b0875070be14340aced8f0d4c8e5624edb8806206a8a0f",
+   "metin": "Stok kipi Sürekli stokta mal bu şubeye faturayla mı, yoksa mal girişi ve transferle mi geliyor? Hesap aynıdır; yalnız eksi bakiyenin uyarısı değişir. East: stok kipi Varsayılan (faturasız) Faturalı Faturasız Faturalı: eksi bakiye kırmızı, faturası gelmemiş olabilir. Faturasız: eksi bakiye gri, giriş kaydı yok."
+  },
+  "pencere": null
+ },
+ "stok kipi varsayılan": {
+  "gonderilen": [
+   {
+    "ad": "saveStockLedgerKip",
+    "arg": [
+     {
+      "branchId": "east",
+      "kip": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East: stok kipi varsayılan (faturasız)"
+   }
+  ],
+  "html": {
+   "ozet": "28cb70cacdf384db04e5376c7c9421aef42b70f73c3570fa7daedb232d2122bd",
+   "metin": "Stok kipi Sürekli stokta mal bu şubeye faturayla mı, yoksa mal girişi ve transferle mi geliyor? Hesap aynıdır; yalnız eksi bakiyenin uyarısı değişir. East: stok kipi Varsayılan (faturasız) Faturalı Faturasız Faturalı: eksi bakiye kırmızı, faturası gelmemiş olabilir. Faturasız: eksi bakiye gri, giriş kaydı yok."
+  },
+  "pencere": null
+ },
+ "fatura stok aç": {
+  "gonderilen": [
+   {
+    "ad": "saveInvoiceToStock",
+    "arg": [
+     {
+      "branchId": "east",
+      "on": true,
+      "from": "2026-11-25"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Faturayla stok girişi East şubesinde açıldı"
+   }
+  ],
+  "html": {
+   "ozet": "8be2020797ed3670e7741f46b69766c5c05178cb5bb360491239d1b48b0496e2",
+   "metin": "Faturayla stok girişi Faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi? Kapatırsanız faturalar Eldeki stok&#x27;ta bekler, siz “Stoğa ekle” dersiniz. Faturalar stoğa kendiliğinden girsin Şimdi kapalı (1 Ekim&#x27;den itibaren). Değişiklik şu günden itibaren geçerli Önceki girişler kalır, defterin geçmişi değişmez. Geçmiş bir gün seçilemez. Anahtara dokununca seçtiğiniz günden itibaren uygulanır. Son değişiklikler: 1 Ekim kapalı"
+  },
+  "pencere": null
+ },
+ "fatura stok kapat, ileride": {
+  "gonderilen": [
+   {
+    "ad": "saveInvoiceToStock",
+    "arg": [
+     {
+      "branchId": "east",
+      "on": false,
+      "from": "2026-12-03"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Faturayla stok girişi East şubesinde kapatıldı",
+    "aciklama": "3 Aralık'tan itibaren geçerli"
+   }
+  ],
+  "html": {
+   "ozet": "452358fdb26929a4b0c1312b023ee083489811989f1fed5e6f9c611a5c80aa61",
+   "metin": "Faturayla stok girişi Faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi? Kapatırsanız faturalar Eldeki stok&#x27;ta bekler, siz “Stoğa ekle” dersiniz. Faturalar stoğa kendiliğinden girsin Açık (varsayılan): eşlenmiş kalem faturanın gününde stoğa girer. Değişiklik şu günden itibaren geçerli Önceki girişler kalır, defterin geçmişi değişmez. Geçmiş bir gün seçilemez. Anahtara dokununca seçtiğiniz günden itibaren uygulanır."
+  },
+  "pencere": null
+ },
+ "cihaz kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveTillDevice",
+    "arg": [
+     {
+      "branchId": "east",
+      "device": "diger",
+      "registerNo": "77",
+      "bank": "Example"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Banka POS kaydedildi"
+   }
+  ],
+  "html": {
+   "ozet": "ddda01b609cd0a06010584730fb368de2926d15cd30ae4afb4e9cd1e88e7ad93",
+   "metin": "Banka POS Şubenin banka POS&#x27;u, cihazın seri numarası ve bankası. Kasa raporu e-postasında görünür. Cihaz Belirtilmedi Başka bir cihaz Boşsa AsilPOS&#x27;un gönderdiği cihaz Cihazın seri no Cihazın arkasında ya da gün sonu fişinin başında Bankası İsteğe bağlı Kaydet"
+  },
+  "pencere": null
+ },
+ "cihaz kaydet, yazarkasalı": {
+  "gonderilen": [
+   {
+    "ad": "saveTillDevice",
+    "arg": [
+     {
+      "branchId": "east",
+      "device": "tokenx",
+      "registerNo": null,
+      "bank": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Banka POS ve yazarkasa kaydedildi"
+   }
+  ],
+  "html": {
+   "ozet": "61af2bd72c4d8d3a1511960e103c55644f132ec5381175900d61b1877f5a471e",
+   "metin": "Banka POS ve yazarkasa Şubenin banka POS&#x27;u, yazarkasanın sicil numarası ve bankası. Kasa raporu e-postasında yazarkasa bölümünün başlığında görünür. Cihaz Belirtilmedi Pavo TokenX Beko (Token kablolu) Başka bir cihaz Boşsa AsilPOS&#x27;un gönderdiği cihaz (gelmediyse Pavo) Yazarkasa sicil no Cihazın arkasında ya da Z fişinin başında Bankası İsteğe bağlı Kaydet"
+  },
+  "pencere": null
+ },
+ "vardiya kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveShiftPresets",
+    "arg": [
+     {
+      "branchId": "tuzla",
+      "morning": {
+       "start": "08:00",
+       "end": "18:00"
+      },
+      "evening": {
+       "start": "16:00",
+       "end": "01:00"
+      }
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "North: hazır vardiyalar kaydedildi",
+    "aciklama": "Vardiya ekranı ve PDF yeni saatleri kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "13e6e882c802863286ebe9df8dbac20367962711c66038ea5f96b6330da4734b",
+   "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Varsayılan saatler: Sabahçı 09:00–18:00, Akşamcı 16:00–01:00. Değiştirip kaydedince bu şubenin ayarı olur. Sabahçı (S) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Bilgi: Uyarı sesleri 01:00–09:00 arası çalmaz Sabahçı bu saatlere uzanıyor; o saatlerde gelen sipariş ve masa çağrısı sessiz gelir (ses saatleri şimdilik bütün şubelerde ortak). Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+  },
+  "pencere": null
+ },
+ "vardiya değişmedi": {
+  "gonderilen": [
+   {
+    "ad": "saveShiftPresets",
+    "arg": [
+     {
+      "branchId": "tuzla",
+      "morning": {
+       "start": "08:00",
+       "end": "18:00"
+      },
+      "evening": {
+       "start": "16:00",
+       "end": "01:00"
+      }
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Değişiklik yok"
+   }
+  ],
+  "html": {
+   "ozet": "13e6e882c802863286ebe9df8dbac20367962711c66038ea5f96b6330da4734b",
+   "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Varsayılan saatler: Sabahçı 09:00–18:00, Akşamcı 16:00–01:00. Değiştirip kaydedince bu şubenin ayarı olur. Sabahçı (S) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Bilgi: Uyarı sesleri 01:00–09:00 arası çalmaz Sabahçı bu saatlere uzanıyor; o saatlerde gelen sipariş ve masa çağrısı sessiz gelir (ses saatleri şimdilik bütün şubelerde ortak). Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+  },
+  "pencere": null
+ },
+ "vardiya boş saat": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "b02913f5b15bdbbd267fbac81428a7309ea4f9ffe052004fdf0e407977b180d2",
+   "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Varsayılan saatler: Sabahçı 09:00–18:00, Akşamcı 16:00–01:00. Değiştirip kaydedince bu şubenin ayarı olur. Sabahçı (S) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Başlangıç ve bitiş saatini seçin. Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+  },
+  "pencere": null
+ },
+ "vardiya uzun": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "1b2945c6c50e8184cde9d665d61f45055dd1064bc1b3bb97d8c719cc88877642",
+   "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Varsayılan saatler: Sabahçı 09:00–18:00, Akşamcı 16:00–01:00. Değiştirip kaydedince bu şubenin ayarı olur. Sabahçı (S) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Vardiya 16 saatten uzun olamaz; saatleri kontrol edin. Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+  },
+  "pencere": null
+ },
+ "vardiya aynı saat": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "c12a347f66f4016d77cca994c3952300b21dad857ed708684a27cf9487c0487c",
+   "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Varsayılan saatler: Sabahçı 09:00–18:00, Akşamcı 16:00–01:00. Değiştirip kaydedince bu şubenin ayarı olur. Sabahçı (S) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Sabahçı ve akşamcı aynı saatlerde olamaz: hücrenin adı saatlerden türer. Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+  },
+  "pencere": null
+ },
+ "vardiya kapat": {
+  "gonderilen": [
+   {
+    "ad": "saveShiftPresets",
+    "arg": [
+     {
+      "branchId": "tuzla",
+      "morning": null,
+      "evening": {
+       "start": "16:00",
+       "end": "01:00"
+      }
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "North: hazır vardiyalar kaydedildi",
+    "aciklama": "Vardiya ekranı ve PDF yeni saatleri kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "78e499f76896df5eaaf32cd71e412ccc390baa29435e489ac6d3e961235bc9a6",
+   "metin": "Hazır vardiyalar Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır. Varsayılan saatler: Sabahçı 09:00–18:00, Akşamcı 16:00–01:00. Değiştirip kaydedince bu şubenin ayarı olur. Sabahçı (S) Bu şubede kullanılmıyor Akşamcı (A) Başlangıç Bitiş Başlangıçtan önceyse ertesi gün Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür. Vardiya ekranını aç Kaydet"
+  },
+  "pencere": null
+ },
+ "özet tabanı kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveOzetTabani",
+    "arg": [
+     {
+      "branchId": "east",
+      "madde": 1500,
+      "stok": 900
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "East: haftalık özetin tabanı kaydedildi"
+   }
+  ],
+  "html": {
+   "ozet": "25360c5793b7afb2719ca7c58dfbe24a6b55fb8a571da5f27a2babb06eab8b69",
+   "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES Boş bırakırsanız 100 KES Stok farkında en küçük tutar KES Boş bırakırsanız 500 KES Kaydet"
+  },
+  "pencere": null
+ },
+ "özet tabanı değişmedi": {
+  "gonderilen": [
+   {
+    "ad": "saveOzetTabani",
+    "arg": [
+     {
+      "branchId": "east",
+      "madde": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Değişiklik yok"
+   }
+  ],
+  "html": {
+   "ozet": "4a32ffc9646b4abf5573a46a4dafb4f9b7d1468517407dd31ec1dc1fe833a4b7",
+   "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES Boş bırakırsanız 100 KES Kaydet"
+  },
+  "pencere": null
+ },
+ "özet tabanı sayı değil": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "54be07f2c0d166bcf3e808258aac02e086f2b2ad7a316a552de35feff168effa",
+   "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES Tam sayı yazın Kaydet"
+  },
+  "pencere": null
+ },
+ "özet tabanı sıfır": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "f22ed33629a7bae5bee5033d7817618ab444634306f44c7e99b3bbb50150061e",
+   "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES En az 1 Kaydet"
+  },
+  "pencere": null
+ },
+ "özet tabanı çok": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "872b2ba874d3a9401029fb06031c4c202e7792ae8b7829d820442bea7bc2e546",
+   "metin": "Haftalık özetin tabanı Pazartesi giden East özetine bu tutardan az olan madde girmez (ör. küçük bir kasa eksiği). Tutar şubenin parasıyla yazılır, çevrilmez. En küçük tutar KES Çok büyük Kaydet"
+  },
+  "pencere": null
+ },
+ "saatler kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchHours",
+    "arg": [
+     {
+      "branchId": "tuzla",
+      "weeklyHours": {
+       "mon": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": true
+       },
+       "tue": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "wed": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "thu": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "fri": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "sat": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "sun": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": true
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "North: açılış saatleri kaydedildi",
+    "aciklama": "Site ve masa siparişi hemen, uygulama birkaç dakikada yeni saati kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "81e02bcdf36f730e9a0f5077cea23919b3726679a758321ade7c455bc3bfac17",
+   "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Panelden girildi. Sitede: 10:00 - 23:00 Pazartesi Kapalı Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Pazar Kapalı Kaydet Sitenin varsayılanına dön"
+  },
+  "pencere": null
+ },
+ "saatler değişmedi": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchHours",
+    "arg": [
+     {
+      "branchId": "tuzla",
+      "weeklyHours": {
+       "mon": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": true
+       },
+       "tue": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "wed": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "thu": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "fri": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "sat": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": false
+       },
+       "sun": {
+        "open": "10:00",
+        "close": "23:00",
+        "closed": true
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Değişiklik yok"
+   }
+  ],
+  "html": {
+   "ozet": "4adaaf80ca50d19d3901027bda264125555c2519d6d92edd45dd987d6eacfc1d",
+   "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Sitedeki varsayılan: 10:00 - 23:00. Kaydedince bu şubenin saati olur. Pazartesi Kapalı Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Pazar Kapalı Kaydet"
+  },
+  "pencere": null
+ },
+ "saatler varsayılana": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchHours",
+    "arg": [
+     {
+      "branchId": "tuzla",
+      "weeklyHours": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "North: açılış saatleri kaydedildi",
+    "aciklama": "Site ve masa siparişi hemen, uygulama birkaç dakikada yeni saati kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "7ee3f3aa800e9cfdc498cdb7dc959e6d03e03532d347013f516a816c95ed9161",
+   "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Panelden girildi. Sitede: 10:00 - 23:00 Pazartesi Açılış Kapanış Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Pazar Kapalı Kaydet Sitenin varsayılanına dön"
+  },
+  "pencere": null
+ },
+ "saatler bozuk açılış": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "10f21c5f4b8864ac8f9d88fbe71fce71fa59833531049cc38298b1557689a081",
+   "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Panelden girildi. Sitede: 10:00 - 23:00 Pazartesi Açılış Kapanış Pazartesi: açılış saati SS:DD olmalı Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Pazar Kapalı Kaydet Sitenin varsayılanına dön"
+  },
+  "pencere": null
+ },
+ "saatler bozuk kapanış": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "19f984ec2f4534af09efc612fa8fbefd876e891c35a599bb8c5a55a1f6967a2e",
+   "metin": "Açılış saatleri Sitede, uygulamada ve masa siparişinde görünen saatler. Kapanış açılıştan önceyse ertesi gün (gece yarısını geçer). Panelden girildi. Sitede: 10:00 - 23:00 Pazartesi Açılış Kapanış Salı Açılış Kapanış Çarşamba Açılış Kapanış Perşembe Açılış Kapanış Cuma Açılış Kapanış Cumartesi Açılış Kapanış Cumartesi: kapanış saati SS:DD olmalı Pazar Kapalı Kaydet Sitenin varsayılanına dön"
+  },
+  "pencere": null
+ },
+ "şube düzenle": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "26001a4baedd7b57e9afb35be0e5e434ffacee1edbdc368f3ee078456333d1a7",
+   "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Paraşüt: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Paraşüt: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site South Kimlik: marina (değişmez) Şube adı Banka POS oranı (%) Bankanın kart satışından kestiği oran. Gelir-gider ve Satışlar&#x27;daki banka POS komisyonu = kart tutarı (yemek kartı hariç) × bu oran. Açılış günü Boş bırakılırsa “başından beri” sayılır. Şubenin e-postası Şubenin panel hesabı ve kasa kurulum bağlantısı bu adresle. Kaydetmek hesap açmaz, bağlantı göndermez (kasa kurulumu Yönetim konsolunda). Tür Şube Kasa programı AsilPOS Durum Açık Kapatmak, silmek, tür ve kasa programı: Bu iş Yönetim konsolunda yapılır Vazgeç Kaydet"
+  },
+  "pencere": null
+ },
+ "şube düzenle, mağaza": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "85ccabc5ab45e11dc0efd66dd009fe31643b1a07292441d6d9f42eae34cba993",
+   "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site East Kimlik: east (değişmez) Şube adı Banka POS oranı (%) Bankanın kart satışından kestiği oran. Açılış günü Boş bırakılırsa “başından beri” sayılır. Şubenin e-postası Şubenin panel hesabı ve kasa kurulum bağlantısı bu adresle. Kaydetmek hesap açmaz, bağlantı göndermez (kasa kurulumu Yönetim konsolunda). Tür Şube Kasa programı AsilPOS Durum Açık Kapatmak, silmek, tür ve kasa programı: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç Vazgeç Kaydet"
+  },
+  "pencere": null
+ },
+ "şube düzenle, sabit": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "a762dc363a8d8342b2cc17070dc0dde7801380bdf25652f1dd6e22a995bfe38b",
+   "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site North Kimlik: tuzla (değişmez) Şube adı Banka POS oranı (%) Bankanın kart satışından kestiği oran. Gelir-gider ve Satışlar&#x27;daki banka POS komisyonu = kart tutarı (yemek kartı hariç) × bu oran. Açılış günü Boş bırakılırsa “başından beri” sayılır. Şubenin e-postası Şubenin panel hesabı ve kasa kurulum bağlantısı bu adresle. Kaydetmek hesap açmaz, bağlantı göndermez (kasa kurulumu Yönetim konsolunda). Tür Şube Kasa programı Eski kasa (Gafdigi) Durum Açık Tür ve kasa programı: Bu iş Yönetim konsolunda yapılır Yönetim konsolunu aç Vazgeç Kaydet"
+  },
+  "pencere": null
+ },
+ "şube düzenle, kapalı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "4a2a4fc61bf49d6ad4ef55dc53b297f211f10b6272fbf402bab9c2a4b365ad66",
+   "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Paraşüt: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Paraşüt: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site West Kimlik: west (değişmez) Şube adı Banka POS oranı (%) Bankanın kart satışından kestiği oran. Gelir-gider ve Satışlar&#x27;daki banka POS komisyonu = kart tutarı (yemek kartı hariç) × bu oran. Açılış günü Boş bırakılırsa “başından beri” sayılır. Şubenin e-postası Şubenin panel hesabı ve kasa kurulum bağlantısı bu adresle. Kaydetmek hesap açmaz, bağlantı göndermez (kasa kurulumu Yönetim konsolunda). Tür Şube Kasa programı Kasa yok Durum Kapalı Kapatmak, silmek, tür ve kasa programı: Bu iş Yönetim konsolunda yapılır Vazgeç Kaydet"
+  },
+  "pencere": null
+ },
+ "şube düzenle, online": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "5bbcc143b249e5224e029b0e1f8bb26bc6e6af5de943a89bdc97f34599545603",
+   "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Paraşüt: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Paraşüt: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site example.org Kimlik: site (değişmez) Şube adı Açılış günü Boş bırakılırsa “başından beri” sayılır. Tür Online kanal Kasa programı Kasa yok Durum Açık Kapatmak, silmek, tür ve kasa programı: Bu iş Yönetim konsolunda yapılır Vazgeç Kaydet"
+  },
+  "pencere": null
+ },
+ "şube kaydet": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "marina",
+      "name": "South",
+      "openedOn": "2026-03-05",
+      "email": ""
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Şube güncellendi"
+   }
+  ],
+  "html": {
+   "ozet": "376d6db7ed8dc2579cb61a79ca4f358e76ae64f3155e715912381af46c6fb324",
+   "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Paraşüt: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Paraşüt: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site"
+  },
+  "pencere": null
+ },
+ "şube kaydet, ret": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "marina",
+      "name": "South 2",
+      "openedOn": "2026-03-05",
+      "email": "x"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "26001a4baedd7b57e9afb35be0e5e434ffacee1edbdc368f3ee078456333d1a7",
+   "metin": "Şubeler ve kanallar Ciro, kasa ve giderler bu listeye göre ayrılır. Şube açmak ve kasa kurmak: Bu iş Yönetim konsolunda yapılır North Şube Eski kasa (Gafdigi) POS %2 tuzla Alıcılar: Kendi ayarı Paraşüt: Kendi ayarı Karaoke Ayarlar South Şube AsilPOS POS %1,5 5 Mar Per açıldı marina Alıcılar: North ile aynı Paraşüt: North ile aynı Kullanılmıyor: Uygulama siparişleri, Garson çağır, Yemek kartı ve platformlar Ayarlar Abroad Şube AsilPOS POS %0 abroad Kullanılmıyor: Garson çağır Ayarlar East Şube AsilPOS POS %2,75 1 Kas Paz açıldı east Kullanılmıyor: İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar West Şube Kasa yok POS %2 Kapalı west Kullanılmıyor: Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kurye teslimatı, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Hediye kartı, Sadakat puanı, Raf ve ürün etiketi, Pazaryeri, Mağazadan teslim, Şubeler arası aktarım, İç depolar Ayarlar example.org Online kanal Kasa yok site South Kimlik: marina (değişmez) Şube adı Banka POS oranı (%) Bankanın kart satışından kestiği oran. Gelir-gider ve Satışlar&#x27;daki banka POS komisyonu = kart tutarı (yemek kartı hariç) × bu oran. Açılış günü Boş bırakılırsa “başından beri” sayılır. Şubenin e-postası Şubenin panel hesabı ve kasa kurulum bağlantısı bu adresle. Kaydetmek hesap açmaz, bağlantı göndermez (kasa kurulumu Yönetim konsolunda). Tür Şube Kasa programı AsilPOS Durum Açık Kapatmak, silmek, tür ve kasa programı: Bu iş Yönetim konsolunda yapılır Vazgeç Kaydet"
+  },
+  "pencere": null
+ },
+ "aynı sorusu, kendi ayarı, tek hedef": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "5190ed3f13d9ba53cb449b2a85f778d9eded40bbdd797026f2323f1154bcabe8",
+   "metin": "North ile aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır South ve North aynı çalışma takvimi ayarını kullansın mı? Bu şubenin kendi ayarı silinir; değer tek yerden, North şubesinden düzenlenir. Vazgeç Aynı yap"
+  },
+  "pencere": null
+ },
+ "aynı onayı, kendi ayarı, tek hedef": {
+  "gonderilen": [
+   {
+    "ad": "setBranchSettingLink",
+    "arg": [
+     {
+      "branchId": "marina",
+      "group": "isletme.takvim",
+      "sameAs": "tuzla"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South artık North ile aynı çalışma takvimi kullanıyor"
+   }
+  ],
+  "html": {
+   "ozet": "f24ef05d609a176e4729e5530a572ae21cb825b5940240e03a51de8ca5ab626e",
+   "metin": "North ile aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır"
+  },
+  "pencere": {
+   "ozet": "5190ed3f13d9ba53cb449b2a85f778d9eded40bbdd797026f2323f1154bcabe8",
+   "metin": "North ile aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır South ve North aynı çalışma takvimi ayarını kullansın mı? Bu şubenin kendi ayarı silinir; değer tek yerden, North şubesinden düzenlenir. Vazgeç Aynı yap"
+  }
+ },
+ "aynı sorusu, kendi ayarı, iki hedef": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "3381108374a4edddaa4bd744c85b75fe0696f48e5a68524fc266ea7453da86b8",
+   "metin": "Diğer şubeyle aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır South ve seçilen şube aynı çalışma takvimi ayarını kullansın mı? Bu şubenin kendi ayarı silinir; değer tek yerden, North şubesinden düzenlenir. Hangi şubeyle aynı North South Vazgeç Aynı yap"
+  },
+  "pencere": null
+ },
+ "aynı onayı, kendi ayarı, iki hedef": {
+  "gonderilen": [
+   {
+    "ad": "setBranchSettingLink",
+    "arg": [
+     {
+      "branchId": "marina",
+      "group": "isletme.takvim",
+      "sameAs": "tuzla"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South artık North ile aynı çalışma takvimi kullanıyor"
+   }
+  ],
+  "html": {
+   "ozet": "91425110a88ffcb99fec0715cfab77fccadb219ebb342716147597a58dcf1bb9",
+   "metin": "Diğer şubeyle aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır"
+  },
+  "pencere": {
+   "ozet": "3381108374a4edddaa4bd744c85b75fe0696f48e5a68524fc266ea7453da86b8",
+   "metin": "Diğer şubeyle aynı Açarsanız bu şubenin çalışma takvimi ayarı silinir, seçtiğiniz şubeninki kullanılır South ve seçilen şube aynı çalışma takvimi ayarını kullansın mı? Bu şubenin kendi ayarı silinir; değer tek yerden, North şubesinden düzenlenir. Hangi şubeyle aynı North South Vazgeç Aynı yap"
+  }
+ },
+ "aynı sorusu, bağlı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "c478d8bd68df80f434a0093175547c845e463c1e7e729542d66c05f1b780d8fa",
+   "metin": "North ile aynı Bu şube, North şubesinin çalışma takvimi ayarını kullanır North şubesinde düzenle Bu şube kendi çalışma takvimi ayarını kullansın mı? Bugünkü değerler (North şubesininki) bu şubeye kopyalanır; sonra ayrı düzenlenir. Vazgeç Ayır"
+  },
+  "pencere": null
+ },
+ "aynı onayı, bağlı": {
+  "gonderilen": [
+   {
+    "ad": "setBranchSettingLink",
+    "arg": [
+     {
+      "branchId": "marina",
+      "group": "isletme.takvim",
+      "sameAs": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Bu şube kendi çalışma takvimi ayarını kullanıyor",
+    "aciklama": "Bugünkü değerler kopyalandı; şimdi ayrı düzenleyebilirsiniz."
+   }
+  ],
+  "html": {
+   "ozet": "8d5177bb26aff13ed9781707824fe216b12b85f5141b597b7c9723e1dcb1f2fe",
+   "metin": "North ile aynı Bu şube, North şubesinin çalışma takvimi ayarını kullanır North şubesinde düzenle"
+  },
+  "pencere": {
+   "ozet": "c478d8bd68df80f434a0093175547c845e463c1e7e729542d66c05f1b780d8fa",
+   "metin": "North ile aynı Bu şube, North şubesinin çalışma takvimi ayarını kullanır North şubesinde düzenle Bu şube kendi çalışma takvimi ayarını kullansın mı? Bugünkü değerler (North şubesininki) bu şubeye kopyalanır; sonra ayrı düzenlenir. Vazgeç Ayır"
+  }
+ },
+ "aynı sorusu, bağlı, görünmeyen şube": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "b9252f516ea30927d3a082a21b2e073041151ea7374a9e60c165ebdb7c27e22b",
+   "metin": "Başka bir şube ile aynı South, başka bir şubenin çalışma takvimi ayarını kullanır South kendi çalışma takvimi ayarını kullansın mı? Bugünkü değerler (başka bir şubeninki) bu şubeye kopyalanır; sonra ayrı düzenlenir. Vazgeç Ayır"
+  },
+  "pencere": null
+ },
+ "aynı onayı, bağlı, görünmeyen şube": {
+  "gonderilen": [
+   {
+    "ad": "setBranchSettingLink",
+    "arg": [
+     {
+      "branchId": "marina",
+      "group": "isletme.takvim",
+      "sameAs": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South kendi çalışma takvimi ayarını kullanıyor",
+    "aciklama": "Bugünkü değerler kopyalandı; şimdi ayrı düzenleyebilirsiniz."
+   }
+  ],
+  "html": {
+   "ozet": "bf986096aa59272ad69919e5a220aa11ebd4b1a93583038a63fbe454b76b0a44",
+   "metin": "Başka bir şube ile aynı South, başka bir şubenin çalışma takvimi ayarını kullanır"
+  },
+  "pencere": {
+   "ozet": "b9252f516ea30927d3a082a21b2e073041151ea7374a9e60c165ebdb7c27e22b",
+   "metin": "Başka bir şube ile aynı South, başka bir şubenin çalışma takvimi ayarını kullanır South kendi çalışma takvimi ayarını kullansın mı? Bugünkü değerler (başka bir şubeninki) bu şubeye kopyalanır; sonra ayrı düzenlenir. Vazgeç Ayır"
+  }
+ },
+ "menü 0, siteli, siteden": {
+  "gonderilen": [
+   {
+    "ad": "setMenuKaynagi",
+    "arg": [
+     {
+      "branchId": "marina",
+      "kaynak": "karma"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South: menünün kaynağı laffogato.net ve Asil yönetim paneli (geçiş dönemi)",
+    "aciklama": "Kasa en geç 10 dakika içinde öğrenir."
+   }
+  ],
+  "html": {
+   "ozet": "14a4f81c2b1357d73b380c596c7bcbf6f62704a42f803e6be90ffc45ede10322",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net (bugünkü gibi) Kasa ürünleri ve fiyatları bugünkü gibi laffogato.net&#x27;ten alır. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Bilgi: Menüyü tamamen panelden almak için Önce geçiş dönemine alın (&quot;Geçiş dönemine al&quot; düğmesi): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır. Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine siteden al (şu an)"
+  },
+  "pencere": {
+   "ozet": "e804006432596e830f89b00e737dde6c41186c94a642421c3a934fbb9c8e1256",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net (bugünkü gibi) Kasa ürünleri ve fiyatları bugünkü gibi laffogato.net&#x27;ten alır. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Bilgi: Menüyü tamamen panelden almak için Önce geçiş dönemine alın (&quot;Geçiş dönemine al&quot; düğmesi): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır. Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine siteden al (şu an) Geçiş dönemine alınsın mı? Kasa, panelden bu şubeye eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Bu dönemde güncel kasa geçiş raporunu kendiliğinden çıkarıp buraya gönderir (eski kasada &quot;Panele geçişi dene&quot; ile). Vazgeç Geçiş dönemine al"
+  }
+ },
+ "menü 1, siteli, siteden": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "14a4f81c2b1357d73b380c596c7bcbf6f62704a42f803e6be90ffc45ede10322",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net (bugünkü gibi) Kasa ürünleri ve fiyatları bugünkü gibi laffogato.net&#x27;ten alır. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Bilgi: Menüyü tamamen panelden almak için Önce geçiş dönemine alın (&quot;Geçiş dönemine al&quot; düğmesi): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır. Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine siteden al (şu an)"
+  },
+  "pencere": null
+ },
+ "menü 2, siteli, siteden": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "14a4f81c2b1357d73b380c596c7bcbf6f62704a42f803e6be90ffc45ede10322",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net (bugünkü gibi) Kasa ürünleri ve fiyatları bugünkü gibi laffogato.net&#x27;ten alır. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Bilgi: Menüyü tamamen panelden almak için Önce geçiş dönemine alın (&quot;Geçiş dönemine al&quot; düğmesi): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır. Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine siteden al (şu an)"
+  },
+  "pencere": null
+ },
+ "menü 0, siteli, geçiş, temiz": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "c661fbddd266a96df8b36faab7f7db4b7c8324cfca8ad6ab3e8a6797aede1b60",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 25.11.2026 08:30 (1 saat önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+  },
+  "pencere": null
+ },
+ "menü 1, siteli, geçiş, temiz": {
+  "gonderilen": [
+   {
+    "ad": "setMenuKaynagi",
+    "arg": [
+     {
+      "branchId": "marina",
+      "kaynak": "panel"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South: menünün kaynağı Asil yönetim paneli",
+    "aciklama": "Kasa en geç 10 dakika içinde öğrenir; gün kapanınca engel yoksa kendiliğinden geçer."
+   }
+  ],
+  "html": {
+   "ozet": "c661fbddd266a96df8b36faab7f7db4b7c8324cfca8ad6ab3e8a6797aede1b60",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 25.11.2026 08:30 (1 saat önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+  },
+  "pencere": {
+   "ozet": "e8b4373777745a46862e3f1a669397965241dee81a61a110510417427aef6650",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 25.11.2026 08:30 (1 saat önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al Menünün kaynağı Asil yönetim paneli olsun mu? Kasa bunu gün kapalıyken uygular: güncel kasa gün kapanınca raporu yeniden çıkarır ve engel yoksa kendiliğinden geçer (eski kasada yetkili kullanıcı Yönetim › Site ve Asil paneli › &quot;Panele geç&quot;e basar). Engel çıkarsa geçmez. Sonra ürünler, adlar ve fiyatlar yalnız buradan gelir. Geri almak için &quot;Geçiş dönemine al&quot;. Vazgeç Menüyü tamamen panelden al"
+  }
+ },
+ "menü 2, siteli, geçiş, temiz": {
+  "gonderilen": [
+   {
+    "ad": "setMenuKaynagi",
+    "arg": [
+     {
+      "branchId": "marina",
+      "kaynak": "site"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South: menünün kaynağı laffogato.net (bugünkü gibi)",
+    "aciklama": "Kasa en geç 10 dakika içinde öğrenir."
+   }
+  ],
+  "html": {
+   "ozet": "c661fbddd266a96df8b36faab7f7db4b7c8324cfca8ad6ab3e8a6797aede1b60",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 25.11.2026 08:30 (1 saat önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al"
+  },
+  "pencere": {
+   "ozet": "938ebc3ee1fea28a2159d2be0cefe87bc435f4ee808259b9cecb994afbe02382",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan laffogato.net ve Asil yönetim paneli ( geçiş dönemi ) Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (menü siteden geldiği sürece istemez, ya da kasa güncel sürümde değil). Kasanın geçiş raporu Engel yok 25.11.2026 08:30 (1 saat önce) Panelle eşlenen 40 Fiyatı, KDV&#x27;si, adı ya da kategorisi farklı olan 3 Kasada var, panelde yok 1 Kasada kalmış eski site ürünü 0 Panelde var, kasada yok 2 Aynı site ürününe iki kez bağlı 1 Yalnız kasada 5 Zaten panelden gelen 0 Geçiş dönemine al (şu an) Menüyü tamamen panelden al Menüyü yine siteden al Menü yeniden yalnız siteden mi gelsin? Kasa panelden menü istemeyi hemen bırakır; ürünler ve fiyatlar bugünkü gibi laffogato.net&#x27;ten gelir. Panelden gelmiş ürünler kasada kalır ve satılır. Vazgeç Menüyü yine siteden al"
+  }
+ },
+ "menü 0, siteli, panelden": {
+  "gonderilen": [
+   {
+    "ad": "setMenuKaynagi",
+    "arg": [
+     {
+      "branchId": "marina",
+      "kaynak": "karma"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South: menünün kaynağı laffogato.net ve Asil yönetim paneli (geçiş dönemi)",
+    "aciklama": "Kasa en geç 10 dakika içinde öğrenir."
+   }
+  ],
+  "html": {
+   "ozet": "c83ce6e9d7ee10d945438bd9c4e28a45a30ca910d8e923566d8ad131c51cf72c",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı &quot;Panele geç&quot;e basar. Kasada şu an geçerli olan Asil yönetim paneli · son bildirim 25.11.2026 09:20 Aynı Kasa menünün son hâlini aldı. Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine siteden al"
+  },
+  "pencere": {
+   "ozet": "083d85ae9fe564c44345c87d17c5dbbd520b85581583081117cc8ab6b499357f",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı &quot;Panele geç&quot;e basar. Kasada şu an geçerli olan Asil yönetim paneli · son bildirim 25.11.2026 09:20 Aynı Kasa menünün son hâlini aldı. Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine siteden al Geçiş dönemine geri alınsın mı? Kasa gün kapanınca menüyü yeniden siteden almaya başlar (panelden gelen ürünler yeniden siteye bağlanır; satırlar ve satışlar aynı kalır). Acil durumda kasada Yönetim › Site ve Asil paneli › &quot;Menüyü yine siteden al&quot; (eski kasada &quot;Menüyü yeniden siteden al&quot;) hemen döner. Vazgeç Geçiş dönemine al"
+  }
+ },
+ "menü 1, siteli, panelden": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "c83ce6e9d7ee10d945438bd9c4e28a45a30ca910d8e923566d8ad131c51cf72c",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı &quot;Panele geç&quot;e basar. Kasada şu an geçerli olan Asil yönetim paneli · son bildirim 25.11.2026 09:20 Aynı Kasa menünün son hâlini aldı. Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine siteden al"
+  },
+  "pencere": null
+ },
+ "menü 2, siteli, panelden": {
+  "gonderilen": [
+   {
+    "ad": "setMenuKaynagi",
+    "arg": [
+     {
+      "branchId": "marina",
+      "kaynak": "site"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South: menünün kaynağı laffogato.net (bugünkü gibi)",
+    "aciklama": "Kasa en geç 10 dakika içinde öğrenir."
+   }
+  ],
+  "html": {
+   "ozet": "c83ce6e9d7ee10d945438bd9c4e28a45a30ca910d8e923566d8ad131c51cf72c",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı &quot;Panele geç&quot;e basar. Kasada şu an geçerli olan Asil yönetim paneli · son bildirim 25.11.2026 09:20 Aynı Kasa menünün son hâlini aldı. Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine siteden al"
+  },
+  "pencere": {
+   "ozet": "bfd2289ec309e59f126c7a98b9ae5c56233fe2d48939b245e2004480b3f5fed1",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı &quot;Panele geç&quot;e basar. Kasada şu an geçerli olan Asil yönetim paneli · son bildirim 25.11.2026 09:20 Aynı Kasa menünün son hâlini aldı. Kasanın geçiş raporu Rapor yok. Şube geçiş dönemindeyken güncel kasa raporu kendiliğinden çıkarıp buraya gönderir (gün açılınca ilk menü çekiminden sonra ve en geç 20 saatte bir; eski kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basılır). Kasa hiçbir şeyi değiştirmeden karşılaştırır. Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine siteden al Menü yeniden yalnız siteden mi gelsin? Kasa panelden menü istemeyi hemen bırakır; ürünler ve fiyatlar bugünkü gibi laffogato.net&#x27;ten gelir. Panelden gelmiş ürünler kasada kalır ve satılır. Vazgeç Menüyü yine siteden al"
+  }
+ },
+ "menü 0, sitesiz, kasada": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "d663b0bae8a5bdc1b8cb137b9b0a2404330a9861029183bc144919ece3f23e03",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Kasa (bugünkü gibi) Ürünler ve fiyatlar bugünkü gibi kasada tutulur. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (kasa kurulu değil ya da güncel değil). Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine kasadan al (şu an)"
+  },
+  "pencere": null
+ },
+ "menü 1, sitesiz, kasada": {
+  "gonderilen": [
+   {
+    "ad": "setMenuKaynagi",
+    "arg": [
+     {
+      "branchId": "marina",
+      "kaynak": "panel"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South: menünün kaynağı Asil yönetim paneli",
+    "aciklama": "Ürünleri Ürünler sayfasından bu şubeye ekleyin."
+   }
+  ],
+  "html": {
+   "ozet": "d663b0bae8a5bdc1b8cb137b9b0a2404330a9861029183bc144919ece3f23e03",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Kasa (bugünkü gibi) Ürünler ve fiyatlar bugünkü gibi kasada tutulur. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (kasa kurulu değil ya da güncel değil). Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine kasadan al (şu an)"
+  },
+  "pencere": {
+   "ozet": "0177c92b3de2e79a1cd0fd9a6fd416b96e0e66172cc096fb2f70b5fd72797697",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Kasa (bugünkü gibi) Ürünler ve fiyatlar bugünkü gibi kasada tutulur. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (kasa kurulu değil ya da güncel değil). Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine kasadan al (şu an) Menünün kaynağı Asil yönetim paneli olsun mu? Şubenin ürünleri ve fiyatları Asil yönetim panelinde tutulur (Ürünler › Yeni ürün › Hangi şubede satılacak). Şubenin kasası henüz kurulmadı; güncel sürümle kurulan kasa menüyü buradan alır. Geri almak için &quot;Menüyü yine kasadan al&quot;. Vazgeç Menüyü tamamen panelden al"
+  }
+ },
+ "menü 2, sitesiz, kasada": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "d663b0bae8a5bdc1b8cb137b9b0a2404330a9861029183bc144919ece3f23e03",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Kasa (bugünkü gibi) Ürünler ve fiyatlar bugünkü gibi kasada tutulur. Kasada şu an geçerli olan Bilinmiyor: kasa menüyü panelden hiç istemedi (kasa kurulu değil ya da güncel değil). Geçiş dönemine al Menüyü tamamen panelden al Menüyü yine kasadan al (şu an)"
+  },
+  "pencere": null
+ },
+ "menü 0, sitesiz, panelden": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "1119929d01eb727b527e7b6a7ff4365e3608373546f27bb2078d8221575d1c51",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Ürünler ve fiyatlar Asil yönetim panelinde tutulur; şubenin kasası güncel sürümdeyse menüyü buradan alır. Kasada şu an geçerli olan Kasa (bugünkü gibi) · son bildirim 25.11.2026 09:20 Kasa gün kapanınca uygular Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine kasadan al"
+  },
+  "pencere": null
+ },
+ "menü 1, sitesiz, panelden": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "1119929d01eb727b527e7b6a7ff4365e3608373546f27bb2078d8221575d1c51",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Ürünler ve fiyatlar Asil yönetim panelinde tutulur; şubenin kasası güncel sürümdeyse menüyü buradan alır. Kasada şu an geçerli olan Kasa (bugünkü gibi) · son bildirim 25.11.2026 09:20 Kasa gün kapanınca uygular Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine kasadan al"
+  },
+  "pencere": null
+ },
+ "menü 2, sitesiz, panelden": {
+  "gonderilen": [
+   {
+    "ad": "setMenuKaynagi",
+    "arg": [
+     {
+      "branchId": "marina",
+      "kaynak": "site"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South: menünün kaynağı Kasa (bugünkü gibi)",
+    "aciklama": "Kasa en geç 10 dakika içinde öğrenir."
+   }
+  ],
+  "html": {
+   "ozet": "1119929d01eb727b527e7b6a7ff4365e3608373546f27bb2078d8221575d1c51",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Ürünler ve fiyatlar Asil yönetim panelinde tutulur; şubenin kasası güncel sürümdeyse menüyü buradan alır. Kasada şu an geçerli olan Kasa (bugünkü gibi) · son bildirim 25.11.2026 09:20 Kasa gün kapanınca uygular Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine kasadan al"
+  },
+  "pencere": {
+   "ozet": "c0fabf1ca613ae17ebc5cfbdf65c6f47d879faf83c4295d35f1bd0ad76baaa67",
+   "metin": "Menünün kaynağı South kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez. Panelde seçili olan Asil yönetim paneli Ürünler ve fiyatlar Asil yönetim panelinde tutulur; şubenin kasası güncel sürümdeyse menüyü buradan alır. Kasada şu an geçerli olan Kasa (bugünkü gibi) · son bildirim 25.11.2026 09:20 Kasa gün kapanınca uygular Geçiş dönemine al Menüyü tamamen panelden al (şu an) Menüyü yine kasadan al Menü yeniden kasada mı tutulsun? Kasa panelden menü istemeyi hemen bırakır; ürünler ve fiyatlar bugünkü gibi kasada tutulur. Vazgeç Menüyü yine kasadan al"
+  }
+ }
+}

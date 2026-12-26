@@ -19,6 +19,7 @@
 import { anaParaSubesi, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID, isKume, kapsamIcerir, tumuMu } from "./branches";
 import type { Dil } from "./dil";
 import { kararHata } from "./karar-hata-metin";
+import { OZELLIK_ACIKLAMA_EN, ozellikRet } from "./ozellik-metin";
 import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, type SubeTipi, subeninKatalogu } from "./sube-tipi";
 import { kitleYoneticisi, type KitleKisisi } from "./yonetici-kapsami";
 
@@ -62,9 +63,11 @@ export const BRANCH_FEATURES: readonly BranchFeatureInfo[] = [
  * Şubenin Özellikler kartının listesi (KP-43): şubenin tipinde geçerli, formdan değiştirilebilen özellikler. Kafe şubesinde
  * (Tuzla, Marina; tipi okunmamış satır da) bugünkü liste, aynı nesne (BRANCH_FEATURES): perakende kimlikleri görünmez.
  * Perakende şubede tipin kataloğu (src/lib/sube-tipi.ts): kafe kimlikleri görünmez. Ülkesi TR olmayan kafe şubesinde
- * bugünkü liste, katalogda o ülkede olmayan özellik (yemek kartı, Türkiye'ye özel; KP-10) olmadan
+ * bugünkü liste, katalogda o ülkede olmayan özellik (yemek kartı, Türkiye'ye özel; KP-10) olmadan. İngilizcede aynı liste,
+ * adı ve açıklaması çevrilmiş (yalnız gösterim)
  */
-export function featureListFor(b: { businessType?: string | null; sector?: string | null; country?: string | null }): readonly BranchFeatureInfo[] {
+export function featureListFor(b: { businessType?: string | null; sector?: string | null; country?: string | null }, dil: Dil = "tr"): readonly BranchFeatureInfo[] {
+  if (dil === "en") return featureListFor(b, "tr").map((f) => ({ ...f, label: featureLabel(f.id, "en"), description: OZELLIK_ACIKLAMA_EN[f.id] ?? f.description }));
   if (isTuruOf(b.businessType) === "kafe") {
     const katalog = new Set<string>(subeninKatalogu(b).map((o) => o.id));
     return BRANCH_FEATURES.every((f) => katalog.has(f.id)) ? BRANCH_FEATURES : BRANCH_FEATURES.filter((f) => katalog.has(f.id));
@@ -95,7 +98,7 @@ export function isBranchFeature(raw: unknown): raw is BranchFeature {
   return typeof raw === "string" && (BRANCH_FEATURE_IDS as readonly string[]).includes(raw);
 }
 
-/** Kafe özelliklerinin İngilizce adı (Siparişler'in ve menünün sözcükleri); kapalı özelliğin reddinde */
+/** Kafe özelliklerinin İngilizce adı (Siparişler'in ve menünün sözcükleri): kapalı özelliğin reddinde ve Özellikler kartında */
 const KAFE_OZELLIGI_EN = { karaoke: "Karaoke", siparis: "App orders", garson: "Table calls", yemek_karti: "Meal cards and delivery platforms" } as const;
 
 export function featureLabel(id: BranchFeature, dil: Dil = "tr"): string {
@@ -295,9 +298,9 @@ export function featureAudience<U extends KitleKisisi>(
  * Fiziksel şubede kapalı özelliklerin adları (Şubeler listesinin ve Ayarlar'ın çipi: "Garson çağır, Yemek kartı ve
  * platformlar"). Tek şubelik özellik (karaoke) sayılmaz: bir şubede açık, öbürlerinde kapalı olması olağan
  */
-export function offFeatureLabels(b: FeatureBranch): string[] {
+export function offFeatureLabels(b: FeatureBranch, dil: Dil = "tr"): string[] {
   if (b.kind !== "fiziksel") return [];
-  return featureListFor(b).filter((f) => !f.single && !hasFeature(b, f.id)).map((f) => f.label);
+  return featureListFor(b, dil).filter((f) => !f.single && !hasFeature(b, f.id)).map((f) => f.label);
 }
 
 /** Kapalı özelliğin eylem metni ("Garson çağır bu şubede kullanılmıyor") */
@@ -325,7 +328,8 @@ export function staffFeatureError(
 
 /**
  * Özelliği açıp kapatmanın kuralı; sorun yoksa null. Online kanalın özelliği olmaz; tek şubelik özellik (karaoke) başka
- * bir etkin şubede açıksa açılamaz (önce oradan kapatılır: sitenin tek odası iki şubede görünmesin)
+ * bir etkin şubede açıksa açılamaz (önce oradan kapatılır: sitenin tek odası iki şubede görünmesin). Metin Türkçe atılır,
+ * eylem isteğin diline çevirir (ozellikRet kayıtlı)
  */
 export function featureChangeError(
   branch: FeatureBranch & { name: string },
@@ -333,15 +337,15 @@ export function featureChangeError(
   on: boolean,
   others: readonly (FeatureBranch & { name: string })[],
 ): string | null {
-  if (branch.kind !== "fiziksel") return "Online kanalın şube özelliği yok";
-  if (LOCKED_FEATURES.includes(feature)) return "Bu özellik panelden değiştirilemez";
+  if (branch.kind !== "fiziksel") return ozellikRet.tr.onlineKanal;
+  if (LOCKED_FEATURES.includes(feature)) return ozellikRet.tr.kilitli;
   // Şubenin tipinde olmayan özellik (kafede perakende kimliği, perakendede kafe kimliği) açılamaz ve kapatılamaz (KP-43)
-  if (!featureListFor(branch).some((f) => f.id === feature)) return "Bu özellik bu şube türünde yok";
+  if (!featureListFor(branch).some((f) => f.id === feature)) return ozellikRet.tr.tipteYok;
   if (!on) return null;
   const info = BRANCH_FEATURES.find((f) => f.id === feature);
   if (info?.single) {
     const holder = others.find((b) => b.id !== branch.id && b.active && hasFeature(b, feature));
-    if (holder) return `${info.label} ${holder.name} şubesinde açık; önce oradan kapatın (yalnız bir şubede olabilir)`;
+    if (holder) return ozellikRet.tr.subede(info.label, holder.name);
   }
   return null;
 }

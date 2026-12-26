@@ -9,7 +9,7 @@ import type { Dil } from "@/lib/dil";
 import { ayarKartiTipteAcik, type SubeTipi, type TipliAyarKarti, varsayilanSubeyeOrtukBaglanir } from "@/lib/sube-tipi";
 
 import type { BranchSettingGroup } from "./groups";
-import { ayarGrubuAdi, subeAyariMetin } from "./metin";
+import { ayarGrubuAdi, ayarGrubuCumlede, subeAyariMetin } from "./metin";
 
 /** Bir grubun bir şubedeki satırı (yalnız bağ bilgisi) */
 export interface SettingLink {
@@ -139,23 +139,24 @@ export function settingLinkTargets(group: Group, branchId: string, rows: readonl
   return branches.filter((b) => b.id !== branchId && isTill(b) && grupTipteAcik(group, b) && settingMode(group, b, rows, defaultBranchId).kind === "own");
 }
 
-/** Şubeyi kapatmadan önce: bu şubenin ayarını kullanan açık şubeler varsa ret metni (her grup için) */
+/** Şubeyi kapatmadan önce: bu şubenin ayarını kullanan açık şubeler varsa ret metni (her grup için), verilen dilde */
 export function settingCloseError(
   groups: readonly Pick<BranchSettingGroup, "linkable" | "label" | "id">[],
   branch: Pick<BranchRow, "id" | "name">,
   rowsByGroup: ReadonlyMap<string, readonly SettingLink[]>,
   branches: readonly Branch[],
   defaultBranchId = DEFAULT_BRANCH_ID,
+  dil: Dil = "tr",
 ): string | null {
   for (const g of groups) {
     const deps = settingDependents(g, branch.id, rowsByGroup.get(g.id) ?? [], branches, defaultBranchId);
-    if (deps.length) return `${deps.map((d) => d.name).join(", ")}, ${g.label.toLocaleLowerCase("tr-TR")} için ${branch.name} şubesinin ayarını kullanıyor; önce Şube ayarları'ndan ayırın`;
+    if (deps.length) return subeAyariMetin(dil).kapatRet(deps.map((d) => d.name).join(", "), ayarGrubuCumlede(g, dil), branch.name);
   }
   return null;
 }
 
 /** Kartın durum çipi: "Kendi ayarı" ya da "Tuzla ile aynı" */
-export function settingModeText(mode: SettingMode, branches: readonly Pick<BranchRow, "id" | "name">[]): string {
-  if (mode.kind === "own") return "Kendi ayarı";
-  return `${branches.find((b) => b.id === mode.to)?.name ?? mode.to} ile aynı`;
+export function settingModeText(mode: SettingMode, branches: readonly Pick<BranchRow, "id" | "name">[], dil: Dil = "tr"): string {
+  const m = subeAyariMetin(dil);
+  return mode.kind === "own" ? m.kendiAyari : m.ileAyni(branches.find((b) => b.id === mode.to)?.name ?? mode.to);
 }

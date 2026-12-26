@@ -4,6 +4,7 @@ import { Percent } from "lucide-react";
 import { useOptimistic } from "react";
 import { toast } from "sonner";
 
+import { useDil } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/form";
@@ -21,13 +22,14 @@ import { magazaKdvKaydet } from "@/server/actions/magaza-urun";
  * yöneticinin; müdür aynı seçimi Ürünler ekranında yapar
  */
 export function MagazaKdvCard({ branchId, branchName, vergi }: { branchId: string; branchName: string; vergi: KdvGorunumu }) {
-  const m = urunMetinleri("tr").kdv;
+  const dil = useDil();
+  const m = urunMetinleri(dil).kdv;
   const [pending, start] = useActionTransition();
   // Kayıt sürerken seçim seçilen oranı gösterir (eskisine dönüp sonra yeniye atlamaz); hata olursa kayıtlı değere döner
   const [secili, setSecili] = useOptimistic(vergi.secili ?? "");
   const secimsiz = vergi.ulkeVarsayilani ? m.ulkeninki(vergi.ulkeVarsayilani) : m.secilmedi;
   const kasa = kasaNotu(vergi);
-  const goster = (k: string) => kdvKoduGosterimi(k, vergi.kodlu);
+  const goster = (k: string) => kdvKoduGosterimi(k, vergi.kodlu, dil);
 
   function change(value: string) {
     const kod = value || null;

@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.172.0 (26 Aralık 2026)
+
+- Paneli İngilizce gören yönetici Şubeler'i ve bir şubenin ayarlarını İngilizce görür: şube listesi, düzenleme penceresi, özelliklerin adı ve açıklaması, açılış saatleri, takvim, işletme adı ve fiş, KDV oranı, menünün kaynağı, kör sayım, stok, banka POS, hazır vardiyalar, haftalık özetin tabanı ve muhasebe bağlantısı. Kaydederken çıkan uyarılar ve hatalar da onun dilinde.
+- İngilizce ekranda kart oranı noktayla yazılır (2.5). Virgüllü yazım orada iki türlü okunabildiği için kabul edilmez, kutunun altında söylenir. Türkçe ekranda virgül eskisi gibi.
+- Bir özelliğin ya da ayarın adı yalnız ekranda çevrilir; kaydedilen değer aynıdır, işlem geçmişi Türkçe yazılmaya devam eder.
+- Hangi şubede hangi ayarın açık olduğu ve kimin neyi değiştirebildiği aynı.
+- Paket servis, Paraşüt, yemek kartı ve platform süreleri ile AsilPOS bağlantısı kartları şimdilik Türkçe; Yönetim konsolunun sayfaları da.
+- Paneli Türkçe kullanan kafelerde ekran aynı kalır.
+
 ## 0.171.1 (26 Aralık 2026)
 
 - Sayım sayfası daha açılırken okuttuğunuz ürün artık "Son okutmalar"da da görünür; "Son okutmayı geri al" onu geri alır. Sayılan

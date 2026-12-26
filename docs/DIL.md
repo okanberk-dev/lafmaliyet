@@ -443,6 +443,9 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   (kafe, mağaza; iki dilde) telefonda sabit ilk sütunun yanında her rakam görünür.
 - `tests/dil-kullanici-sube.test.ts`, `tests/dil-kullanici-sube-db.test.ts`: Kullanıcılar'ın Türkçesi ve kullanıcı eylemlerinin iletileri
   çeviriden önceki sabit çıktıyla aynı; yazılan satır, bağlantı, işlem geçmişi ve kişiye giden e-posta iki dilde aynı.
+- `tests/dil-sube-ayar.test.ts`, `tests/dil-sube-ayar-db.test.ts`: özellik ve ayar adları, Şubeler ve her şube türünün ayarları
+  çeviriden önceki sabit çıktıyla aynı; İngilizcesinde Türkçe sözcük, mağazada kafe sözü yok (tam ve sınırlı yönetici). Kaydedilen satır
+  ve işlem geçmişi iki dilde aynı.
 - `scripts/dil-e2e.ts`: gerçek tarayıcıda iki dil (Kullanıcılar'ın pencereleri de). `scripts/dil-aynilik-e2e.ts`: önceki sürümle bu dal yan yana, dil
   seçmemiş kişide menünün her sayfası satır satır aynı; kafenin yanında Türkiye mağazasının müdürü ve personeli de.
   `scripts/dil-magaza-e2e.ts`: Kenya mağazasının dil seçmemiş müdürü ve personeli telefonda mağazanın her yolunu, her
@@ -471,7 +474,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Mağazanın Kaçak raporu | İki dilde |
 | Mağazanın Satışlar'ı | İki dilde; ay bilgisi formu kafeyle ortaktır, kafede Türkçe |
 | Kullanıcılar | İki dilde: liste, ekleme ve düzenleme pencereleri, "Giriş bilgileri", parola onayı, Roller kartı, eylemlerin iletileri ve uyarıları. Kişiye giden mesaj ve e-posta o kişinin dilinde, işlem geçmişi Türkçe. Yönetim konsolunun aynı parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla birlikte Türkçe |
-| Şubeler, bir şubenin ayarları, özellik ve ayar adları | Türkçe |
+| Şubeler, bir şubenin ayarları, özellik ve ayar adları | İki dilde: liste, düzenleme penceresi, ayar kartları, özelliklerin adı ve açıklaması, eylemlerin iletileri. Ad yalnız gösterilirken çevrilir: kaydedilen değer, anahtar ve işlem geçmişi Türkçe (aşağıda). Paket servis, Paraşüt, yemek kartı ve platform süreleri, AsilPOS bağlantısı ve kasa durumu kartları Türkçe |
 | Kontrol listeleri (doldurma, geçmiş, düzenleme), Vardiya | İki dilde; liste ve madde adları yazıldığı gibi, PDF'ler şubenin dilinde |
 | Karaoke, Karaoke doluluğu | İki dilde; rezervasyondaki ad ve not yazıldığı gibi |
 | Maaşlar, Personel belgeleri, Personel avansları, İşçilik / ciro | İki dilde; işe giriş belgeleri ve devlete verilen kâğıtlar Türkçe |
@@ -488,6 +491,17 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
 | İndirilen dosyalar | Yabancı şubenin dışa aktarımı ve uçların açıklamaları iki dilde; kafelerin dosyası, muhasebe paketi ve muhasebecinin aylık dosyası Türkçe |
 | Öteki ekranlar | Türkçe |
+
+Şube ayarlarında kurallar:
+
+- Özelliğin ve ayar grubunun adı kimliğinden okunur: `featureLabel(id, dil)` ve `featureListFor(şube, dil)` (`src/lib/branch-features.ts`, `src/lib/ozellik-metin.ts`), `ayarGrubuAdi`
+  (`src/lib/branch-settings/metin.ts`). `BRANCH_FEATURES` ve `BranchSettingGroup.label` Türkçe kalır: işlem geçmişi, konsol ve kayıt onları
+  okur. Çevrilmiş ad forma, anahtara ve karşılaştırmaya girmez.
+- Sayfada Türkçe kalan kart `TurkceKart` ile sarılır: metni ve biçimi Türkçedir, `lang="tr"` ile işaretlenir, içinden çağrılan eylemin
+  iletisi kişinin dilinde kalır. Dosyası `tests/helpers/dil-cevrilen.mjs`'e girmez; `[id]/` klasörü bu yüzden dosya dosya yazılıdır.
+- `BranchSettingGroup` nesnesini okuyup yazan kod serbesttir; taramanın aradığı yalnız adının (`.label`) çevrilmiş ekranda geçmesidir.
+- `updateBranch`'in yalnız konsolun gönderdiği alanlarının reddi Türkçe kalır (`tests/dil-ileti.test.ts` › `KONSOL_ILETISI`). AsilPOS'tan çıkış onayı
+  kaydedilmez: konsol iletinin başına bakıp onay sorar.
 
 ## Mağaza müdürünün ve personelinin yolları
 

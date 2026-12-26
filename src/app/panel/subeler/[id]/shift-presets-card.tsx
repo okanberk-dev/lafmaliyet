@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -13,8 +14,11 @@ import { Notice } from "@/components/ui/notice";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { alertQuietDuring } from "@/lib/audio-output";
 import { BRANCH_PARAM } from "@/lib/branches";
-import { clockOf, PRESET_KEYS, PRESET_LABELS, presetHours, presetText, shiftPresetsError, VARDIYA_PATH, type ShiftPreset } from "@/lib/vardiya";
+import { clockOf, PRESET_KEYS, presetHours, presetName, presetText, shiftPresetsError, VARDIYA_PATH, type ShiftPreset } from "@/lib/vardiya";
+import { vardiyaOrtakMetin } from "@/lib/vardiya-ortak-metin";
 import { saveShiftPresets } from "@/server/actions/branch-settings";
+
+import { ayarMetin } from "./ayar-metin";
 
 type Key = ShiftPreset["key"];
 /** Formdaki bir vardiya: kullanılıyor mu, başlangıç ve bitiş ("09:00") */
@@ -42,6 +46,9 @@ const keyOf = (rows: Record<Key, Row>) => PRESET_KEYS.map((k) => (rows[k].on ? `
  * ayrıca denetler); kayıtlı haftaların hücreleri değişmez.
  */
 export function ShiftPresetsCard({ branchId, branchName, presets, isDefault }: { branchId: string; branchName: string; presets: readonly ShiftPreset[]; isDefault: boolean }) {
+  const dil = useDil();
+  const metin = useMetin(ayarMetin);
+  const m = metin.vardiya;
   const [rows, setRows] = useState(() => rowsOf(presets));
   const [pending, start] = useActionTransition();
   // Kayıtlı değer değişince (kayıttan sonra) form ona döner
@@ -54,7 +61,7 @@ export function ShiftPresetsCard({ branchId, branchName, presets, isDefault }: {
   const set = (key: Key, patch: Partial<Row>) => setRows((r) => ({ ...r, [key]: { ...r[key], ...patch } }));
 
   // Her vardiyanın okunuşu (sunucu aynı kuralla denetler): hata ya da dakikalar
-  const parsed = Object.fromEntries(PRESET_KEYS.map((k) => [k, rows[k].on ? presetHours(rows[k].start, rows[k].end) : null])) as Record<Key, ReturnType<typeof presetHours> | null>;
+  const parsed = Object.fromEntries(PRESET_KEYS.map((k) => [k, rows[k].on ? presetHours(rows[k].start, rows[k].end, dil) : null])) as Record<Key, ReturnType<typeof presetHours> | null>;
   const errorOf = (k: Key) => {
     const p = parsed[k];
     return p && "error" in p ? p.error : null;
@@ -63,7 +70,7 @@ export function ShiftPresetsCard({ branchId, branchName, presets, isDefault }: {
     const p = parsed[key];
     return p && !("error" in p) ? [{ key, ...p }] : [];
   });
-  const clash = shiftPresetsError(list);
+  const clash = shiftPresetsError(list, dil);
   const invalid = PRESET_KEYS.some((k) => errorOf(k)) || Boolean(clash);
   const dirty = keyOf(rows) !== savedKey;
   const quiet = list.filter((p) => alertQuietDuring(p.startMin, p.endMin));
@@ -77,42 +84,40 @@ export function ShiftPresetsCard({ branchId, branchName, presets, isDefault }: {
         evening: rows.evening.on ? { start: rows.evening.start, end: rows.evening.end } : null,
       });
       if (!res.ok) return void toast.error(res.error);
-      toast.success(res.data.changed ? `${branchName}: hazır vardiyalar kaydedildi` : "Değişiklik yok", res.data.changed ? { description: "Vardiya ekranı ve PDF yeni saatleri kullanır." } : undefined);
+      toast.success(res.data.changed ? m.kaydedildi(branchName) : metin.ortak.degisiklikYok, res.data.changed ? { description: m.kaydedildiMetin } : undefined);
     });
   }
 
-  const note = isDefault
-    ? presets.length
-      ? `Varsayılan saatler: ${presets.map((p) => `${p.label} ${presetText(p)}`).join(", ")}. Değiştirip kaydedince bu şubenin ayarı olur.`
-      : "Bu şubede hazır vardiya yok: Vardiya ekranı elle yazmayla açılır. Sabahçı ya da akşamcıyı açıp saatlerini girin."
-    : null;
+  const note = isDefault ? (presets.length ? m.varsayilan(presets.map((p) => `${presetName(p, dil)} ${presetText(p)}`).join(", ")) : m.yok) : null;
+  /** Vardiyanın ekrandaki adı ("Sabahçı", "Morning"); eyleme anahtarı gider */
+  const adOf = (key: Key) => vardiyaOrtakMetin(dil).hazir[key];
 
   return (
     <Card id="vardiya" className="scroll-mt-20">
       <CardHeader
         icon={<CalendarRange />}
-        title="Hazır vardiyalar"
-        description="Vardiya ekranında S (sabahçı) ve A (akşamcı) düğmeleri bu saatleri yazar; “s” ve “a” kısaltması, yazarak doldurma ve PDF de bunları kullanır."
+        title={m.baslik}
+        description={m.aciklama}
       />
       <div className="space-y-3 px-5 pb-5">
         {note ? <p className="text-[13px] text-ink-mute">{note}</p> : null}
         {PRESET_KEYS.map((key) => {
           const r = rows[key];
           const error = errorOf(key);
-          const label = PRESET_LABELS[key];
+          const label = adOf(key);
           return (
             <div key={key} className="space-y-2">
               <ToggleRow
                 title={`${label} (${label.charAt(0)})`}
-                description={r.on ? undefined : "Bu şubede kullanılmıyor"}
-                label={`${branchName}: ${label.toLocaleLowerCase("tr-TR")} kullanılsın`}
+                description={r.on ? undefined : m.kullanilmiyor}
+                label={m.kullanilsin(branchName, label.toLocaleLowerCase(dil === "en" ? "en-GB" : "tr-TR"))}
                 checked={r.on}
                 disabled={pending}
                 onChange={(on) => set(key, { on })}
               />
               {r.on ? (
                 <div className="grid grid-cols-2 gap-3 px-1">
-                  <Field label="Başlangıç" htmlFor={`vardiya-${key}-bas`}>
+                  <Field label={m.baslangic} htmlFor={`vardiya-${key}-bas`}>
                     <Input
                       id={`vardiya-${key}-bas`}
                       type="time"
@@ -123,7 +128,7 @@ export function ShiftPresetsCard({ branchId, branchName, presets, isDefault }: {
                       className="pointer-coarse:h-12"
                     />
                   </Field>
-                  <Field label="Bitiş" htmlFor={`vardiya-${key}-bit`} hint="Başlangıçtan önceyse ertesi gün">
+                  <Field label={m.bitis} htmlFor={`vardiya-${key}-bit`} hint={m.bitisIpucu}>
                     <Input
                       id={`vardiya-${key}-bit`}
                       type="time"
@@ -149,18 +154,18 @@ export function ShiftPresetsCard({ branchId, branchName, presets, isDefault }: {
           <Notice
             tone="neutral"
             size="sm"
-            title="Uyarı sesleri 01:00–09:00 arası çalmaz"
-            text={`${quiet.map((p) => PRESET_LABELS[p.key]).join(" ve ")} bu saatlere uzanıyor; o saatlerde gelen sipariş ve masa çağrısı sessiz gelir (ses saatleri şimdilik bütün şubelerde ortak).`}
+            title={m.sessiz}
+            text={m.sessizMetin(quiet.map((p) => adOf(p.key)))}
           />
         ) : null}
         <p className="text-xs text-ink-mute">
-          Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür.{" "}
+          {m.kayitli}{" "}
           <Link href={`${VARDIYA_PATH}?${BRANCH_PARAM}=${encodeURIComponent(branchId)}`} className="relative font-medium whitespace-nowrap text-ink underline underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']">
-            Vardiya ekranını aç
+            {m.ekraniAc}
           </Link>
         </p>
         <Button onClick={save} disabled={pending || !dirty || invalid} className="max-sm:w-full">
-          {pending ? "Kaydediliyor…" : "Kaydet"}
+          {pending ? metin.ortak.kaydediliyor : metin.ortak.kaydet}
         </Button>
       </div>
     </Card>

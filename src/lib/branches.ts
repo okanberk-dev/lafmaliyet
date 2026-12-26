@@ -18,6 +18,7 @@ import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./su
 import type { Dil } from "@/lib/dil";
 import { kararHata } from "./karar-hata-metin";
 import { dilli, hataKaydet, ikiDilde } from "./dil/hata";
+import { subeKuralHata, subeListeMetin } from "./sube-liste-metin";
 import { subeMetin } from "./sube-metin";
 
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
@@ -53,16 +54,13 @@ export const BRANCH_ID_PATTERN = /^[a-z][a-z0-9-]{1,23}$/;
 
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 export const BRANCH_KINDS = ["fiziksel", "online"] as const;
-export const BRANCH_KIND_LABEL: Record<BranchKind, string> = { fiziksel: "Şube", online: "Online kanal" };
+/** Türün adı; Yönetim konsolu Türkçesini gösterir, Şubeler `subeListeMetin(dil).tur` */
+export const BRANCH_KIND_LABEL: Readonly<Record<BranchKind, string>> = subeListeMetin.tr.tur;
 
 /** Gün sonu hangi sistemden gelir (docs/SUBE.md › Kasa kaynağı) */
 export type BranchPosSource = (typeof BRANCH_POS_SOURCES)[number];
 export const BRANCH_POS_SOURCES = ["modpos", "asilpos", "yok"] as const;
-export const BRANCH_POS_SOURCE_LABEL: Record<BranchPosSource, string> = {
-  modpos: "Eski kasa (Gafdigi)",
-  asilpos: "AsilPOS",
-  yok: "Kasa yok",
-};
+export const BRANCH_POS_SOURCE_LABEL: Readonly<Record<BranchPosSource, string>> = subeListeMetin.tr.kasa;
 
 export interface BranchRow {
   id: string;
@@ -217,9 +215,10 @@ export const DEFAULT_POS_RATE = 0.02;
 export const POS_RATE_MAX = 0.1;
 
 /** POS oranı geçerli mi (0 ile %10 arası, 0 dahil: komisyonsuz anlaşma); geçersizse nedeni */
-export function posRateError(rate: number): string | null {
-  if (!Number.isFinite(rate) || rate < 0) return "POS oranını yüzde olarak yazın (ör. 2)";
-  if (rate > POS_RATE_MAX) return `POS oranı en çok %${POS_RATE_MAX * 100} olabilir`;
+export function posRateError(rate: number, dil: Dil = "tr"): string | null {
+  const m = subeKuralHata(dil);
+  if (!Number.isFinite(rate) || rate < 0) return m.oranYazin;
+  if (rate > POS_RATE_MAX) return m.oranCok(String(POS_RATE_MAX * 100));
   return null;
 }
 
@@ -239,9 +238,9 @@ export function posSourceOptions(current?: BranchPosSource | null): BranchPosSou
  * şubenin zaten kayıtlı değeriyse kalır (`current`), yeniden seçilemez
  */
 export function branchSourceError(kind: BranchKind, posSource: BranchPosSource, current?: BranchPosSource | null): string | null {
-  if (kind === "online" && posSource !== "yok") return "Online kanalın kasası olmaz; kasa kaynağını “Kasa yok” seçin";
-  if (kind === "fiziksel" && posSource === "yok") return "Şubenin kasa kaynağını seçin (AsilPOS)";
-  if (posSource === "modpos" && current !== "modpos") return "Eski kasa artık seçilemez: şubenin kasa programı AsilPOS";
+  if (kind === "online" && posSource !== "yok") return subeKuralHata.tr.onlineKasa;
+  if (kind === "fiziksel" && posSource === "yok") return subeKuralHata.tr.kasaSecin;
+  if (posSource === "modpos" && current !== "modpos") return subeKuralHata.tr.eskiKasa;
   return null;
 }
 
@@ -255,19 +254,19 @@ export function branchChangeError(
   others: readonly BranchRow[],
 ): string | null {
   const sabit = FIXED_BRANCH_IDS.includes(current.id);
-  if (sabit && next.kind !== current.kind) return `${current.name} kaydının türü değiştirilemez`;
-  if (sabit && !next.active) return `${current.name} kapatılamaz: panelin ciroyu bölmesi buna bağlı`;
+  if (sabit && next.kind !== current.kind) return subeKuralHata.tr.turSabit(current.name);
+  if (sabit && !next.active) return subeKuralHata.tr.kapatilamaz(current.name);
   const uyumsuz = branchSourceError(next.kind, next.posSource, current.posSource);
   if (uyumsuz) return uyumsuz;
   if (!next.active && current.active && next.kind === "fiziksel") {
     const kalan = others.filter((b) => b.kind === "fiziksel" && b.active);
-    if (!kalan.length) return "En az bir şube açık kalmalı";
+    if (!kalan.length) return subeKuralHata.tr.sonAcik;
   }
   return null;
 }
 
 /** Şubenin e-postası başka bir hesapta (createBranch, sendBranchInstall) */
-export const BRANCH_EMAIL_TAKEN = "Bu e-posta başka bir hesapta kayıtlı; şube için ayrı bir adres yazın";
+export const BRANCH_EMAIL_TAKEN = subeKuralHata.tr.epostaBaskaHesapta;
 
 /**
  * Şubenin e-postası var olan bir hesapta mı (kurulum o hesabı şubenin panel hesabı sayar, AsilPOS kurulum bağlantısı

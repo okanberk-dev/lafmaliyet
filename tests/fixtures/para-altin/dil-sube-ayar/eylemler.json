@@ -1,0 +1,2147 @@
+{
+ "tam": {
+  "yanitlar": [
+   [
+    "özellik aç",
+    {
+     "ok": true,
+     "data": {
+      "features": [
+       "barkod",
+       "varyant",
+       "stok",
+       "malkabul",
+       "sayim",
+       "iade",
+       "mobilpara"
+      ],
+      "changed": true
+     }
+    }
+   ],
+   [
+    "özellik zaten açık",
+    {
+     "ok": true,
+     "data": {
+      "features": [
+       "barkod",
+       "varyant",
+       "stok",
+       "malkabul",
+       "sayim",
+       "iade",
+       "mobilpara"
+      ],
+      "changed": false
+     }
+    }
+   ],
+   [
+    "özellik kapat",
+    {
+     "ok": true,
+     "data": {
+      "features": [
+       "barkod",
+       "varyant",
+       "malkabul",
+       "sayim",
+       "iade",
+       "mobilpara"
+      ],
+      "changed": true
+     }
+    }
+   ],
+   [
+    "takvim",
+    {
+     "ok": true,
+     "data": {
+      "changed": 1
+     }
+    }
+   ],
+   [
+    "takvim, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "changed": 0
+     }
+    }
+   ],
+   [
+    "cihaz",
+    {
+     "ok": true,
+     "data": {
+      "device": "diger",
+      "registerNo": "AB1",
+      "bank": "Example"
+     }
+    }
+   ],
+   [
+    "cihaz sil",
+    {
+     "ok": true,
+     "data": {
+      "device": null,
+      "registerNo": null,
+      "bank": null
+     }
+    }
+   ],
+   [
+    "fiş",
+    {
+     "ok": true,
+     "data": {
+      "value": {
+       "isletme": "Example Store",
+       "adres": null,
+       "telefon": null,
+       "fisUst": null,
+       "fisAlt": "Thanks"
+      },
+      "changed": 2
+     }
+    }
+   ],
+   [
+    "fiş, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "value": {
+       "isletme": "Example Store",
+       "adres": null,
+       "telefon": null,
+       "fisUst": null,
+       "fisAlt": "Thanks"
+      },
+      "changed": 0
+     }
+    }
+   ],
+   [
+    "kör sayım aç",
+    {
+     "ok": true,
+     "data": {
+      "enabled": true
+     }
+    }
+   ],
+   [
+    "kör sayım kapat",
+    {
+     "ok": true,
+     "data": {
+      "enabled": false
+     }
+    }
+   ],
+   [
+    "özet tabanı",
+    {
+     "ok": true,
+     "data": {
+      "changed": 1
+     }
+    }
+   ],
+   [
+    "özet tabanı, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "changed": 0
+     }
+    }
+   ],
+   [
+    "stok kipi",
+    {
+     "ok": true,
+     "data": {
+      "invoiceToStock": [],
+      "kip": "faturali"
+     }
+    }
+   ],
+   [
+    "stok kipi varsayılan",
+    {
+     "ok": true,
+     "data": {
+      "invoiceToStock": [],
+      "kip": null
+     }
+    }
+   ],
+   [
+    "hazır vardiya",
+    {
+     "ok": true,
+     "data": {
+      "changed": true
+     }
+    }
+   ],
+   [
+    "hazır vardiya, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "changed": false
+     }
+    }
+   ],
+   [
+    "hazır vardiya kaldır",
+    {
+     "ok": true,
+     "data": {
+      "changed": true
+     }
+    }
+   ],
+   [
+    "şube düzenle",
+    {
+     "ok": true,
+     "data": {
+      "id": "nairobi"
+     }
+    }
+   ],
+   [
+    "şube düzenle, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "id": "nairobi"
+     }
+    }
+   ],
+   [
+    "menü panelden",
+    {
+     "ok": true,
+     "data": {
+      "changed": true,
+      "kaynak": "panel"
+     }
+    }
+   ],
+   [
+    "kafe, özellik kapat",
+    {
+     "ok": true,
+     "data": {
+      "features": [
+       "karaoke",
+       "siparis",
+       "yemek_karti",
+       "site"
+      ],
+      "changed": true
+     }
+    }
+   ],
+   [
+    "kafe, cihaz",
+    {
+     "ok": true,
+     "data": {
+      "device": "pavo",
+      "registerNo": "AB1",
+      "bank": null
+     }
+    }
+   ],
+   [
+    "kafe, takvimi ayır",
+    {
+     "ok": true,
+     "data": {
+      "secretsLeft": []
+     }
+    }
+   ],
+   [
+    "kafe, takvimi aynı yap",
+    {
+     "ok": true,
+     "data": {
+      "secretsLeft": []
+     }
+    }
+   ],
+   [
+    "kafe, geçiş dönemi",
+    {
+     "ok": true,
+     "data": {
+      "changed": true,
+      "kaynak": "karma"
+     }
+    }
+   ],
+   [
+    "kafe, faturayla stok kapat",
+    {
+     "ok": false,
+     "error": "Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir."
+    }
+   ],
+   [
+    "ret: karaoke başka şubede",
+    {
+     "ok": false,
+     "error": "Karaoke Tuzla şubesinde açık; önce oradan kapatın (yalnız bir şubede olabilir)"
+    }
+   ],
+   [
+    "ret: tipte olmayan özellik",
+    {
+     "ok": false,
+     "error": "Bu özellik bu şube türünde yok"
+    }
+   ],
+   [
+    "ret: kilitli özellik",
+    {
+     "ok": false,
+     "error": "Bu özellik panelden değiştirilemez"
+    }
+   ],
+   [
+    "ret: online kanalın özelliği",
+    {
+     "ok": false,
+     "error": "Online kanalın şube özelliği yok"
+    }
+   ],
+   [
+    "ret: olmayan şubenin özelliği",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı"
+    }
+   ],
+   [
+    "ret: gün yok",
+    {
+     "ok": false,
+     "error": "Açık gün sayısını yazın"
+    }
+   ],
+   [
+    "ret: gün kesirli",
+    {
+     "ok": false,
+     "error": "Tam gün yazın"
+    }
+   ],
+   [
+    "ret: gün az",
+    {
+     "ok": false,
+     "error": "En az 1 gün"
+    }
+   ],
+   [
+    "ret: gün çok",
+    {
+     "ok": false,
+     "error": "En fazla 31 gün"
+    }
+   ],
+   [
+    "ret: saat yok",
+    {
+     "ok": false,
+     "error": "Saati seçin"
+    }
+   ],
+   [
+    "ret: saat erken",
+    {
+     "ok": false,
+     "error": "En erken 12:00"
+    }
+   ],
+   [
+    "ret: saat geç",
+    {
+     "ok": false,
+     "error": "En geç 23:00"
+    }
+   ],
+   [
+    "ret: Türkiye'nin cihazı",
+    {
+     "ok": false,
+     "error": "Beko (Token kablolu) Türkiye'deki şubelerin yazarkasası; bu şubede \"Başka bir cihaz\" seçin"
+    }
+   ],
+   [
+    "ret: sicil uzun",
+    {
+     "ok": false,
+     "error": "Sicil no en çok 40 karakter"
+    }
+   ],
+   [
+    "ret: banka uzun",
+    {
+     "ok": false,
+     "error": "Banka adı en çok 60 karakter"
+    }
+   ],
+   [
+    "ret: isletme uzun",
+    {
+     "ok": false,
+     "error": "İşletme adı en çok 60 karakter"
+    }
+   ],
+   [
+    "ret: adres uzun",
+    {
+     "ok": false,
+     "error": "Adres en çok 200 karakter"
+    }
+   ],
+   [
+    "ret: telefon uzun",
+    {
+     "ok": false,
+     "error": "Telefon en çok 30 karakter"
+    }
+   ],
+   [
+    "ret: fisUst uzun",
+    {
+     "ok": false,
+     "error": "Fiş üstü en çok 300 karakter"
+    }
+   ],
+   [
+    "ret: fisAlt uzun",
+    {
+     "ok": false,
+     "error": "Fiş altı en çok 300 karakter"
+    }
+   ],
+   [
+    "ret: madde tabanı yok",
+    {
+     "ok": false,
+     "error": "Madde tabanı tutarını yazın"
+    }
+   ],
+   [
+    "ret: madde tabanı kesirli",
+    {
+     "ok": false,
+     "error": "Madde tabanı tam sayı olmalı"
+    }
+   ],
+   [
+    "ret: madde tabanı az",
+    {
+     "ok": false,
+     "error": "Madde tabanı en az 1"
+    }
+   ],
+   [
+    "ret: madde tabanı çok",
+    {
+     "ok": false,
+     "error": "Madde tabanı çok büyük"
+    }
+   ],
+   [
+    "ret: stok tabanı yok",
+    {
+     "ok": false,
+     "error": "Stok farkı tabanı tutarını yazın"
+    }
+   ],
+   [
+    "ret: stok tabanı kesirli",
+    {
+     "ok": false,
+     "error": "Stok farkı tabanı tam sayı olmalı"
+    }
+   ],
+   [
+    "ret: stok tabanı az",
+    {
+     "ok": false,
+     "error": "Stok farkı tabanı en az 1"
+    }
+   ],
+   [
+    "ret: stok tabanı çok",
+    {
+     "ok": false,
+     "error": "Stok farkı tabanı çok büyük"
+    }
+   ],
+   [
+    "ret: taban Türk lirası şubesinde",
+    {
+     "ok": false,
+     "error": "Tuzla Türk lirasıyla çalışıyor: haftalık özeti işletme geneli özettir, tabanı şubeye göre değişmez"
+    }
+   ],
+   [
+    "ret: olmayan şubenin tabanı",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı; sayfayı yenileyin"
+    }
+   ],
+   [
+    "ret: olmayan şubenin stok kipi",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı; sayfayı yenileyin"
+    }
+   ],
+   [
+    "ret: fatura gelmeyen şube",
+    {
+     "ok": false,
+     "error": "Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir."
+    }
+   ],
+   [
+    "ret: geçmiş gün",
+    {
+     "ok": false,
+     "error": "Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir."
+    }
+   ],
+   [
+    "ret: çok ileri gün",
+    {
+     "ok": false,
+     "error": "Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir."
+    }
+   ],
+   [
+    "ret: zaten açık",
+    {
+     "ok": false,
+     "error": "Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir."
+    }
+   ],
+   [
+    "ret: vardiya saati yok",
+    {
+     "ok": false,
+     "error": "Sabahçı: Başlangıç ve bitiş saatini seçin."
+    }
+   ],
+   [
+    "ret: vardiya uzun",
+    {
+     "ok": false,
+     "error": "Akşamcı: Vardiya 16 saatten uzun olamaz; saatleri kontrol edin."
+    }
+   ],
+   [
+    "ret: iki vardiya aynı",
+    {
+     "ok": false,
+     "error": "Sabahçı ve akşamcı aynı saatlerde olamaz: hücrenin adı saatlerden türer."
+    }
+   ],
+   [
+    "ret: olmayan grup",
+    {
+     "ok": false,
+     "error": "Ayar grubu bulunamadı"
+    }
+   ],
+   [
+    "ret: bağsız grup",
+    {
+     "ok": false,
+     "error": "Banka POS ve yazarkasa şube başına tutulur; başka şubeyle aynı seçilemez"
+    }
+   ],
+   [
+    "ret: kendisiyle aynı",
+    {
+     "ok": false,
+     "error": "Şube kendisiyle aynı seçilemez"
+    }
+   ],
+   [
+    "ret: zaten kendi ayarı",
+    {
+     "ok": false,
+     "error": "Bu şubenin zaten kendi ayarı var"
+    }
+   ],
+   [
+    "ret: ana ayar",
+    {
+     "ok": false,
+     "error": "Tuzla öbür şubelerin bağlandığı ana ayardır; başka şubeye bağlanamaz"
+    }
+   ],
+   [
+    "ret: bağlıyken kaydet",
+    {
+     "ok": false,
+     "error": "Bu şube çalışma takvimi için Tuzla şubesinin ayarını kullanıyor; ayrı ayar için önce “Tuzla ile aynı”yı kapatın"
+    }
+   ],
+   [
+    "ret: kapalı şubeyle aynı",
+    {
+     "ok": false,
+     "error": "Bağlanacak şube açık bir şube olmalı"
+    }
+   ],
+   [
+    "ret: anahtar",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: kasa anahtarını değiştirmek ya da silmek"
+    }
+   ],
+   [
+    "ret: sitesiz şubenin saati",
+    {
+     "ok": false,
+     "error": "Nairobi West siteye bağlı değil: açılış saatleri sitede gösterilmiyor."
+    }
+   ],
+   [
+    "ret: olmayan şubenin saati",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı."
+    }
+   ],
+   [
+    "ret: sitesiz şubede geçiş dönemi",
+    {
+     "ok": false,
+     "error": "Bu şubede geçiş dönemi yok: menü doğrudan Asil yönetim paneline alınır."
+    }
+   ],
+   [
+    "ret: raporsuz panel",
+    {
+     "ok": false,
+     "error": "Kasanın karşılaştırma raporu yok: kasada Yönetim › Site ve Asil paneli › \"Menüyü panelden almayı dene\"ye basın (eski kasada \"Panele geçişi dene\"; güncel kasa raporu kendiliğinden de gönderir); rapor buraya gelir."
+    }
+   ],
+   [
+    "ret: online kanalın menüsü",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı; sayfayı yenileyin"
+    }
+   ],
+   [
+    "ret: ad boş",
+    {
+     "ok": false,
+     "error": "Şube adı gerekli"
+    }
+   ],
+   [
+    "ret: ad uzun",
+    {
+     "ok": false,
+     "error": "Şube adı çok uzun"
+    }
+   ],
+   [
+    "ret: ad var",
+    {
+     "ok": false,
+     "error": "Bu adda bir şube zaten var"
+    }
+   ],
+   [
+    "ret: tarih",
+    {
+     "ok": false,
+     "error": "Geçersiz tarih"
+    }
+   ],
+   [
+    "ret: oran eksi",
+    {
+     "ok": false,
+     "error": "POS oranını yüzde olarak yazın (ör. 2)"
+    }
+   ],
+   [
+    "ret: oran çok",
+    {
+     "ok": false,
+     "error": "POS oranı en çok %10 olabilir"
+    }
+   ],
+   [
+    "ret: e-posta",
+    {
+     "ok": false,
+     "error": "E-posta adresi geçersiz"
+    }
+   ],
+   [
+    "ret: e-posta başkasının",
+    {
+     "ok": false,
+     "error": "Bu e-posta başka bir hesapta kayıtlı; şube için ayrı bir adres yazın"
+    }
+   ],
+   [
+    "ret: olmayan şube",
+    {
+     "ok": false,
+     "error": "Şube bulunamadı"
+    }
+   ],
+   [
+    "ret: şubeyi kapat",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şubeyi kapatmak ya da yeniden açmak"
+    }
+   ],
+   [
+    "ret: kasa programı",
+    {
+     "ok": false,
+     "error": "Bu işlemi yalnız asıl yönetici yapar: şubenin kasa programını değiştirmek"
+    }
+   ]
+  ],
+  "yazilan": {
+   "subeler": [
+    {
+     "id": "kapali",
+     "name": "Kapalı Şube",
+     "kind": "fiziksel",
+     "posSource": "asilpos",
+     "active": false,
+     "openedOn": null,
+     "sortOrder": 5,
+     "posRate": 0.02,
+     "features": [
+      "yemek_karti"
+     ],
+     "email": null,
+     "country": "TR",
+     "currency": "TRY",
+     "businessType": "kafe",
+     "sector": null,
+     "locale": "tr",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": false
+    },
+    {
+     "id": "marina",
+     "name": "Marina",
+     "kind": "fiziksel",
+     "posSource": "asilpos",
+     "active": true,
+     "openedOn": null,
+     "sortOrder": 2,
+     "posRate": 0.02,
+     "features": [
+      "siparis",
+      "garson",
+      "yemek_karti",
+      "site"
+     ],
+     "email": null,
+     "country": "TR",
+     "currency": "TRY",
+     "businessType": "kafe",
+     "sector": null,
+     "locale": "tr",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": false
+    },
+    {
+     "id": "nairobi",
+     "name": "Nairobi West",
+     "kind": "fiziksel",
+     "posSource": "asilpos",
+     "active": true,
+     "openedOn": "2026-10-01",
+     "sortOrder": 4,
+     "posRate": 0.0275,
+     "features": [
+      "barkod",
+      "varyant",
+      "malkabul",
+      "sayim",
+      "iade",
+      "mobilpara"
+     ],
+     "email": "west@ornek.com",
+     "country": "KE",
+     "currency": "KES",
+     "businessType": "perakende",
+     "sector": "ev_yasam",
+     "locale": "en",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": true
+    },
+    {
+     "id": "online",
+     "name": "laffogato.net",
+     "kind": "online",
+     "posSource": "yok",
+     "active": true,
+     "openedOn": null,
+     "sortOrder": 3,
+     "posRate": 0.02,
+     "features": [],
+     "email": null,
+     "country": "TR",
+     "currency": "TRY",
+     "businessType": "kafe",
+     "sector": null,
+     "locale": "tr",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": false
+    },
+    {
+     "id": "tuzla",
+     "name": "Tuzla",
+     "kind": "fiziksel",
+     "posSource": "modpos",
+     "active": true,
+     "openedOn": null,
+     "sortOrder": 1,
+     "posRate": 0.02,
+     "features": [
+      "karaoke",
+      "siparis",
+      "yemek_karti",
+      "site"
+     ],
+     "email": null,
+     "country": "TR",
+     "currency": "TRY",
+     "businessType": "kafe",
+     "sector": null,
+     "locale": "tr",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": false
+    }
+   ],
+   "ayarlar": [
+    {
+     "branchId": "marina",
+     "grp": "isletme.takvim",
+     "value": {},
+     "secrets": null,
+     "sameAs": "tuzla",
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "marina",
+     "grp": "pos.lafpos",
+     "value": {
+      "switchDay": "2026-11-01"
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Para altın testi"
+    },
+    {
+     "branchId": "marina",
+     "grp": "pos.menu",
+     "value": {
+      "kaynak": "karma"
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "isletme.takvim",
+     "value": {
+      "openDays": 30,
+      "eveningHour": 21
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "kasa.cihaz",
+     "value": {
+      "bank": null,
+      "device": null,
+      "registerNo": null
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "kasa.kor",
+     "value": {
+      "enabled": false
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "ozet.taban",
+     "value": {
+      "stok": null,
+      "madde": 1500
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "pos.menu",
+     "value": {
+      "kaynak": "panel"
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "stok.defter",
+     "value": {
+      "kip": null,
+      "invoiceToStock": []
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "sube.kimlik",
+     "value": {
+      "adres": null,
+      "fisAlt": "Thanks",
+      "fisUst": null,
+      "isletme": "Example Store",
+      "telefon": null
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "vardiya.hazir",
+     "value": {
+      "presets": []
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "tuzla",
+     "grp": "kasa.cihaz",
+     "value": {
+      "bank": null,
+      "device": "pavo",
+      "registerNo": "AB1"
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Alex Full"
+    },
+    {
+     "branchId": "tuzla",
+     "grp": "kasa.rapor",
+     "value": {
+      "whatsapp": null,
+      "recipients": [
+       "kasa@ornek.com"
+      ],
+      "emailEnabled": true
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sistem"
+    }
+   ],
+   "gecmis": [
+    {
+     "action": "Şube özelliği",
+     "detail": "Nairobi · İade: açıldı",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube özelliği",
+     "detail": "Nairobi · Stok: kapatıldı",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Çalışma takvimi: kasa raporu saati 20:00 → 21:00",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Banka POS ve yazarkasa: Başka bir cihaz · sicil AB1 · Example",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Banka POS ve yazarkasa: cihaz belirtilmedi",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · İşletme adı ve fiş: işletme adı, fiş altı değişti",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Kör sayım: açık",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Kör sayım: kapalı",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Haftalık özetin tabanı: madde varsayılan (100 KES) → 1.500 KES",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Stok kipi: Faturalı",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Stok kipi: varsayılan (faturasız)",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Hazır vardiyalar: hazır vardiya yok → Sabahçı 08:00–16:00",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Hazır vardiyalar: Sabahçı 08:00–16:00 → hazır vardiya yok",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube güncellendi",
+     "detail": "Nairobi West · ad: Nairobi → Nairobi West · Nairobi West POS oranı %2 → %2,75 (Kasım 2026'dan itibaren) · e-posta: west@ornek.com",
+     "branchId": null
+    },
+    {
+     "action": "Şube güncellendi",
+     "detail": "Nairobi West",
+     "branchId": null
+    },
+    {
+     "action": "Menünün kaynağı",
+     "detail": "Nairobi West: Kasa (bugünkü gibi) → Asil yönetim paneli (kasası kurulu değil; kasanın raporu gerekmez)",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube özelliği",
+     "detail": "Tuzla · Garson çağır: kapatıldı",
+     "branchId": "tuzla"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Tuzla · Banka POS ve yazarkasa: Pavo · sicil AB1",
+     "branchId": "tuzla"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Marina · Çalışma takvimi: kendi ayarı (değerler kopyalandı)",
+     "branchId": "marina"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Marina · Çalışma takvimi: Tuzla ile aynı",
+     "branchId": "marina"
+    },
+    {
+     "action": "Menünün kaynağı",
+     "detail": "Marina: laffogato.net (bugünkü gibi) → laffogato.net ve Asil yönetim paneli (geçiş dönemi)",
+     "branchId": "marina"
+    }
+   ]
+  }
+ },
+ "sinirli": {
+  "yanitlar": [
+   [
+    "özellik aç",
+    {
+     "ok": true,
+     "data": {
+      "features": [
+       "barkod",
+       "varyant",
+       "stok",
+       "malkabul",
+       "sayim",
+       "iade",
+       "mobilpara"
+      ],
+      "changed": true
+     }
+    }
+   ],
+   [
+    "özellik zaten açık",
+    {
+     "ok": true,
+     "data": {
+      "features": [
+       "barkod",
+       "varyant",
+       "stok",
+       "malkabul",
+       "sayim",
+       "iade",
+       "mobilpara"
+      ],
+      "changed": false
+     }
+    }
+   ],
+   [
+    "özellik kapat",
+    {
+     "ok": true,
+     "data": {
+      "features": [
+       "barkod",
+       "varyant",
+       "malkabul",
+       "sayim",
+       "iade",
+       "mobilpara"
+      ],
+      "changed": true
+     }
+    }
+   ],
+   [
+    "takvim",
+    {
+     "ok": true,
+     "data": {
+      "changed": 1
+     }
+    }
+   ],
+   [
+    "takvim, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "changed": 0
+     }
+    }
+   ],
+   [
+    "cihaz",
+    {
+     "ok": true,
+     "data": {
+      "device": "diger",
+      "registerNo": "AB1",
+      "bank": "Example"
+     }
+    }
+   ],
+   [
+    "cihaz sil",
+    {
+     "ok": true,
+     "data": {
+      "device": null,
+      "registerNo": null,
+      "bank": null
+     }
+    }
+   ],
+   [
+    "fiş",
+    {
+     "ok": true,
+     "data": {
+      "value": {
+       "isletme": "Example Store",
+       "adres": null,
+       "telefon": null,
+       "fisUst": null,
+       "fisAlt": "Thanks"
+      },
+      "changed": 2
+     }
+    }
+   ],
+   [
+    "fiş, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "value": {
+       "isletme": "Example Store",
+       "adres": null,
+       "telefon": null,
+       "fisUst": null,
+       "fisAlt": "Thanks"
+      },
+      "changed": 0
+     }
+    }
+   ],
+   [
+    "kör sayım aç",
+    {
+     "ok": true,
+     "data": {
+      "enabled": true
+     }
+    }
+   ],
+   [
+    "kör sayım kapat",
+    {
+     "ok": true,
+     "data": {
+      "enabled": false
+     }
+    }
+   ],
+   [
+    "özet tabanı",
+    {
+     "ok": true,
+     "data": {
+      "changed": 1
+     }
+    }
+   ],
+   [
+    "özet tabanı, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "changed": 0
+     }
+    }
+   ],
+   [
+    "stok kipi",
+    {
+     "ok": true,
+     "data": {
+      "invoiceToStock": [],
+      "kip": "faturali"
+     }
+    }
+   ],
+   [
+    "stok kipi varsayılan",
+    {
+     "ok": true,
+     "data": {
+      "invoiceToStock": [],
+      "kip": null
+     }
+    }
+   ],
+   [
+    "hazır vardiya",
+    {
+     "ok": true,
+     "data": {
+      "changed": true
+     }
+    }
+   ],
+   [
+    "hazır vardiya, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "changed": false
+     }
+    }
+   ],
+   [
+    "hazır vardiya kaldır",
+    {
+     "ok": true,
+     "data": {
+      "changed": true
+     }
+    }
+   ],
+   [
+    "şube düzenle",
+    {
+     "ok": true,
+     "data": {
+      "id": "nairobi"
+     }
+    }
+   ],
+   [
+    "şube düzenle, değişmeden",
+    {
+     "ok": true,
+     "data": {
+      "id": "nairobi"
+     }
+    }
+   ],
+   [
+    "menü panelden",
+    {
+     "ok": true,
+     "data": {
+      "changed": true,
+      "kaynak": "panel"
+     }
+    }
+   ],
+   [
+    "ret: karaoke başka şubede",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: tipte olmayan özellik",
+    {
+     "ok": false,
+     "error": "Bu özellik bu şube türünde yok"
+    }
+   ],
+   [
+    "ret: kilitli özellik",
+    {
+     "ok": false,
+     "error": "Bu özellik panelden değiştirilemez"
+    }
+   ],
+   [
+    "ret: online kanalın özelliği",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: olmayan şubenin özelliği",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: gün yok",
+    {
+     "ok": false,
+     "error": "Açık gün sayısını yazın"
+    }
+   ],
+   [
+    "ret: gün kesirli",
+    {
+     "ok": false,
+     "error": "Tam gün yazın"
+    }
+   ],
+   [
+    "ret: gün az",
+    {
+     "ok": false,
+     "error": "En az 1 gün"
+    }
+   ],
+   [
+    "ret: gün çok",
+    {
+     "ok": false,
+     "error": "En fazla 31 gün"
+    }
+   ],
+   [
+    "ret: saat yok",
+    {
+     "ok": false,
+     "error": "Saati seçin"
+    }
+   ],
+   [
+    "ret: saat erken",
+    {
+     "ok": false,
+     "error": "En erken 12:00"
+    }
+   ],
+   [
+    "ret: saat geç",
+    {
+     "ok": false,
+     "error": "En geç 23:00"
+    }
+   ],
+   [
+    "ret: Türkiye'nin cihazı",
+    {
+     "ok": false,
+     "error": "Beko (Token kablolu) Türkiye'deki şubelerin yazarkasası; bu şubede \"Başka bir cihaz\" seçin"
+    }
+   ],
+   [
+    "ret: sicil uzun",
+    {
+     "ok": false,
+     "error": "Sicil no en çok 40 karakter"
+    }
+   ],
+   [
+    "ret: banka uzun",
+    {
+     "ok": false,
+     "error": "Banka adı en çok 60 karakter"
+    }
+   ],
+   [
+    "ret: isletme uzun",
+    {
+     "ok": false,
+     "error": "İşletme adı en çok 60 karakter"
+    }
+   ],
+   [
+    "ret: adres uzun",
+    {
+     "ok": false,
+     "error": "Adres en çok 200 karakter"
+    }
+   ],
+   [
+    "ret: telefon uzun",
+    {
+     "ok": false,
+     "error": "Telefon en çok 30 karakter"
+    }
+   ],
+   [
+    "ret: fisUst uzun",
+    {
+     "ok": false,
+     "error": "Fiş üstü en çok 300 karakter"
+    }
+   ],
+   [
+    "ret: fisAlt uzun",
+    {
+     "ok": false,
+     "error": "Fiş altı en çok 300 karakter"
+    }
+   ],
+   [
+    "ret: madde tabanı yok",
+    {
+     "ok": false,
+     "error": "Madde tabanı tutarını yazın"
+    }
+   ],
+   [
+    "ret: madde tabanı kesirli",
+    {
+     "ok": false,
+     "error": "Madde tabanı tam sayı olmalı"
+    }
+   ],
+   [
+    "ret: madde tabanı az",
+    {
+     "ok": false,
+     "error": "Madde tabanı en az 1"
+    }
+   ],
+   [
+    "ret: madde tabanı çok",
+    {
+     "ok": false,
+     "error": "Madde tabanı çok büyük"
+    }
+   ],
+   [
+    "ret: stok tabanı yok",
+    {
+     "ok": false,
+     "error": "Stok farkı tabanı tutarını yazın"
+    }
+   ],
+   [
+    "ret: stok tabanı kesirli",
+    {
+     "ok": false,
+     "error": "Stok farkı tabanı tam sayı olmalı"
+    }
+   ],
+   [
+    "ret: stok tabanı az",
+    {
+     "ok": false,
+     "error": "Stok farkı tabanı en az 1"
+    }
+   ],
+   [
+    "ret: stok tabanı çok",
+    {
+     "ok": false,
+     "error": "Stok farkı tabanı çok büyük"
+    }
+   ],
+   [
+    "ret: taban Türk lirası şubesinde",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: olmayan şubenin tabanı",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: olmayan şubenin stok kipi",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: fatura gelmeyen şube",
+    {
+     "ok": false,
+     "error": "Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir."
+    }
+   ],
+   [
+    "ret: geçmiş gün",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: çok ileri gün",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: zaten açık",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: vardiya saati yok",
+    {
+     "ok": false,
+     "error": "Sabahçı: Başlangıç ve bitiş saatini seçin."
+    }
+   ],
+   [
+    "ret: vardiya uzun",
+    {
+     "ok": false,
+     "error": "Akşamcı: Vardiya 16 saatten uzun olamaz; saatleri kontrol edin."
+    }
+   ],
+   [
+    "ret: iki vardiya aynı",
+    {
+     "ok": false,
+     "error": "Sabahçı ve akşamcı aynı saatlerde olamaz: hücrenin adı saatlerden türer."
+    }
+   ],
+   [
+    "ret: olmayan grup",
+    {
+     "ok": false,
+     "error": "Ayar grubu bulunamadı"
+    }
+   ],
+   [
+    "ret: bağsız grup",
+    {
+     "ok": false,
+     "error": "Hesabınızın şubeleri dışındaki bir şubeye kayıt yazılamaz."
+    }
+   ],
+   [
+    "ret: kendisiyle aynı",
+    {
+     "ok": false,
+     "error": "Şube kendisiyle aynı seçilemez"
+    }
+   ],
+   [
+    "ret: zaten kendi ayarı",
+    {
+     "ok": false,
+     "error": "Bu şubenin zaten kendi ayarı var"
+    }
+   ],
+   [
+    "ret: ana ayar",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: bağlıyken kaydet",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: kapalı şubeyle aynı",
+    {
+     "ok": false,
+     "error": "Hesabınızın şubeleri dışındaki bir şubeye kayıt yazılamaz."
+    }
+   ],
+   [
+    "ret: anahtar",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: sitesiz şubenin saati",
+    {
+     "ok": false,
+     "error": "Nairobi West siteye bağlı değil: açılış saatleri sitede gösterilmiyor."
+    }
+   ],
+   [
+    "ret: olmayan şubenin saati",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: sitesiz şubede geçiş dönemi",
+    {
+     "ok": false,
+     "error": "Bu şubede geçiş dönemi yok: menü doğrudan Asil yönetim paneline alınır."
+    }
+   ],
+   [
+    "ret: raporsuz panel",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: online kanalın menüsü",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: ad boş",
+    {
+     "ok": false,
+     "error": "Şube adı gerekli"
+    }
+   ],
+   [
+    "ret: ad uzun",
+    {
+     "ok": false,
+     "error": "Şube adı çok uzun"
+    }
+   ],
+   [
+    "ret: ad var",
+    {
+     "ok": false,
+     "error": "Bu ad kullanılamıyor; başka bir ad seçin"
+    }
+   ],
+   [
+    "ret: tarih",
+    {
+     "ok": false,
+     "error": "Geçersiz tarih"
+    }
+   ],
+   [
+    "ret: oran eksi",
+    {
+     "ok": false,
+     "error": "POS oranını yüzde olarak yazın (ör. 2)"
+    }
+   ],
+   [
+    "ret: oran çok",
+    {
+     "ok": false,
+     "error": "POS oranı en çok %10 olabilir"
+    }
+   ],
+   [
+    "ret: e-posta",
+    {
+     "ok": false,
+     "error": "E-posta adresi geçersiz"
+    }
+   ],
+   [
+    "ret: e-posta başkasının",
+    {
+     "ok": false,
+     "error": "Bu e-posta başka bir hesapta kayıtlı; şube için ayrı bir adres yazın"
+    }
+   ],
+   [
+    "ret: olmayan şube",
+    {
+     "ok": false,
+     "error": "Bu kayıt hesabınızın şubelerinde değil."
+    }
+   ],
+   [
+    "ret: şubeyi kapat",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ],
+   [
+    "ret: kasa programı",
+    {
+     "ok": false,
+     "error": "→ /panel/kapsam-disi"
+    }
+   ]
+  ],
+  "yazilan": {
+   "subeler": [
+    {
+     "id": "kapali",
+     "name": "Kapalı Şube",
+     "kind": "fiziksel",
+     "posSource": "asilpos",
+     "active": false,
+     "openedOn": null,
+     "sortOrder": 5,
+     "posRate": 0.02,
+     "features": [
+      "yemek_karti"
+     ],
+     "email": null,
+     "country": "TR",
+     "currency": "TRY",
+     "businessType": "kafe",
+     "sector": null,
+     "locale": "tr",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": false
+    },
+    {
+     "id": "marina",
+     "name": "Marina",
+     "kind": "fiziksel",
+     "posSource": "asilpos",
+     "active": true,
+     "openedOn": null,
+     "sortOrder": 2,
+     "posRate": 0.02,
+     "features": [
+      "siparis",
+      "garson",
+      "yemek_karti",
+      "site"
+     ],
+     "email": null,
+     "country": "TR",
+     "currency": "TRY",
+     "businessType": "kafe",
+     "sector": null,
+     "locale": "tr",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": false
+    },
+    {
+     "id": "nairobi",
+     "name": "Nairobi West",
+     "kind": "fiziksel",
+     "posSource": "asilpos",
+     "active": true,
+     "openedOn": "2026-10-01",
+     "sortOrder": 4,
+     "posRate": 0.02,
+     "features": [
+      "barkod",
+      "varyant",
+      "malkabul",
+      "sayim",
+      "iade",
+      "mobilpara"
+     ],
+     "email": "west@ornek.com",
+     "country": "KE",
+     "currency": "KES",
+     "businessType": "perakende",
+     "sector": "ev_yasam",
+     "locale": "en",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": true
+    },
+    {
+     "id": "online",
+     "name": "laffogato.net",
+     "kind": "online",
+     "posSource": "yok",
+     "active": true,
+     "openedOn": null,
+     "sortOrder": 3,
+     "posRate": 0.02,
+     "features": [],
+     "email": null,
+     "country": "TR",
+     "currency": "TRY",
+     "businessType": "kafe",
+     "sector": null,
+     "locale": "tr",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": false
+    },
+    {
+     "id": "tuzla",
+     "name": "Tuzla",
+     "kind": "fiziksel",
+     "posSource": "modpos",
+     "active": true,
+     "openedOn": null,
+     "sortOrder": 1,
+     "posRate": 0.02,
+     "features": [
+      "siparis",
+      "garson",
+      "yemek_karti",
+      "karaoke",
+      "site"
+     ],
+     "email": null,
+     "country": "TR",
+     "currency": "TRY",
+     "businessType": "kafe",
+     "sector": null,
+     "locale": "tr",
+     "ownership": "kendi",
+     "ownerName": null,
+     "ownerEmail": null,
+     "deletedAt": null,
+     "deletedBy": null,
+     "createdAt": "2026-11-20T06:00:00.000Z",
+     "damga": false
+    }
+   ],
+   "ayarlar": [
+    {
+     "branchId": "marina",
+     "grp": "pos.lafpos",
+     "value": {
+      "switchDay": "2026-11-01"
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Para altın testi"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "isletme.takvim",
+     "value": {
+      "openDays": 30,
+      "eveningHour": 21
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sam Limited"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "kasa.cihaz",
+     "value": {
+      "bank": null,
+      "device": null,
+      "registerNo": null
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sam Limited"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "kasa.kor",
+     "value": {
+      "enabled": false
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sam Limited"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "ozet.taban",
+     "value": {
+      "stok": null,
+      "madde": 1500
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sam Limited"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "pos.menu",
+     "value": {
+      "kaynak": "panel"
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sam Limited"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "stok.defter",
+     "value": {
+      "kip": null,
+      "invoiceToStock": []
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sam Limited"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "sube.kimlik",
+     "value": {
+      "adres": null,
+      "fisAlt": "Thanks",
+      "fisUst": null,
+      "isletme": "Example Store",
+      "telefon": null
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sam Limited"
+    },
+    {
+     "branchId": "nairobi",
+     "grp": "vardiya.hazir",
+     "value": {
+      "presets": []
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sam Limited"
+    },
+    {
+     "branchId": "tuzla",
+     "grp": "kasa.rapor",
+     "value": {
+      "whatsapp": null,
+      "recipients": [
+       "kasa@ornek.com"
+      ],
+      "emailEnabled": true
+     },
+     "secrets": null,
+     "sameAs": null,
+     "updatedBy": "Sistem"
+    }
+   ],
+   "gecmis": [
+    {
+     "action": "Şube özelliği",
+     "detail": "Nairobi · İade: açıldı",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube özelliği",
+     "detail": "Nairobi · Stok: kapatıldı",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Çalışma takvimi: kasa raporu saati 20:00 → 21:00",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Banka POS ve yazarkasa: Başka bir cihaz · sicil AB1 · Example",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Banka POS ve yazarkasa: cihaz belirtilmedi",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · İşletme adı ve fiş: işletme adı, fiş altı değişti",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Kör sayım: açık",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Kör sayım: kapalı",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Haftalık özetin tabanı: madde varsayılan (100 KES) → 1.500 KES",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Stok kipi: Faturalı",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Stok kipi: varsayılan (faturasız)",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Hazır vardiyalar: hazır vardiya yok → Sabahçı 08:00–16:00",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube ayarı",
+     "detail": "Nairobi · Hazır vardiyalar: Sabahçı 08:00–16:00 → hazır vardiya yok",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube güncellendi",
+     "detail": "Nairobi West · ad: Nairobi → Nairobi West · e-posta: west@ornek.com",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Şube güncellendi",
+     "detail": "Nairobi West",
+     "branchId": "nairobi"
+    },
+    {
+     "action": "Menünün kaynağı",
+     "detail": "Nairobi West: Kasa (bugünkü gibi) → Asil yönetim paneli (kasası kurulu değil; kasanın raporu gerekmez)",
+     "branchId": "nairobi"
+    }
+   ]
+  }
+ }
+}

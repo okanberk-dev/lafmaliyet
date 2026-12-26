@@ -128,7 +128,7 @@ test("kip: yalnız Şube ayarları'ndaki eylem ve şube ekleme (yeni sitesiz şu
     "const before = (await resolveBranchSetting(POS_MENU_GROUP, branch.id, tx)).value.kaynak;",
     'if (d.kaynak === "panel") {',
     "const rapor = await readGecisRaporu(tx, branch.id);",
-    "const engel = panelKipiEngeli({ mevcut: before, rapor, now: new Date() });",
+    "const engel = panelKipiEngeli({ mevcut: before, rapor, now: new Date() }, \"tr\");",
     "if (engel) throw new UserError(engel);",
     "await writeMenuKaynagi(tx, branch.id, d.kaynak, me.name)",
     "await logSetting(tx, me, \"Menünün kaynağı\"",

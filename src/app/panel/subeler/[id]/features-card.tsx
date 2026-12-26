@@ -4,11 +4,13 @@ import { Blocks } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { OzellikAdi, OzellikGrubuBolumu } from "@/components/sube-sihirbazi/ozellik-gruplari";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { BRANCH_FEATURES, type BranchFeature, type BranchFeatureInfo } from "@/lib/branch-features";
+import { type BranchFeature, type BranchFeatureInfo } from "@/lib/branch-features";
+import { ozellikMetin } from "@/lib/ozellik-metin";
 import { ozellikBilgisi, ozellikGruplari } from "@/lib/sube-tipi";
 import { setBranchFeature } from "@/server/actions/branch-settings";
 
@@ -16,14 +18,15 @@ import { setBranchFeature } from "@/server/actions/branch-settings";
  * Şube ayarları › Özellikler (şube kapsamı B6; docs/SUBE.md › Şube özellikleri): şubede hangi iş yapılıyor. Kapalı
  * özelliğin menüsü, ekranı ve bildirimi o şube seçiliyken gizlenir ("Bu şubede kullanılmıyor"); şubesine kilitli
  * personele ne ekranı ne bildirimi gider. Karaoke tek şubede açık olabilir: başka şubede açıksa anahtar kapalı ve
- * nerede açık olduğunu söyler. Her dokunuş hemen kaydedilir (tek işlem, işlem geçmişine yazılır).
+ * nerede açık olduğunu söyler. Her dokunuş hemen kaydedilir (tek işlem, işlem geçmişine yazılır). Metin okuyanın dilinde
+ * (docs/DIL.md): adlar ve açıklamalar `list` ile çevrilmiş gelir, eyleme özelliğin kimliği gider.
  */
 export function BranchFeaturesCard({
   branchId,
   branchName,
   features,
   heldBy,
-  list = BRANCH_FEATURES,
+  list,
 }: {
   branchId: string;
   branchName: string;
@@ -32,10 +35,11 @@ export function BranchFeaturesCard({
   heldBy: Partial<Record<BranchFeature, string>>;
   /**
    * Şubenin tipinde geçerli özellikler (featureListFor; KP-43): kafe şubesinde bugünkü liste (BRANCH_FEATURES), perakende
-   * şubede tipin kataloğu. Verilmezse bugünkü liste
+   * şubede tipin kataloğu
    */
-  list?: readonly BranchFeatureInfo[];
+  list: readonly BranchFeatureInfo[];
 }) {
+  const m = useMetin(ozellikMetin);
   const [pending, start] = useActionTransition();
   // Kaydedilene dek anahtar yeni konumunda görünür; ret gelirse eski konumuna döner
   const [on, setOn] = useState<readonly BranchFeature[]>(features);
@@ -51,7 +55,7 @@ export function BranchFeaturesCard({
       }
       setOn(res.data.features);
       const label = list.find((f) => f.id === feature)?.label ?? feature;
-      toast.success(next ? `${label} ${branchName} şubesinde açıldı` : `${label} ${branchName} şubesinde kapatıldı`);
+      toast.success(next ? m.acildi(label, branchName) : m.kapatildi(label, branchName));
     });
   }
 
@@ -65,7 +69,7 @@ export function BranchFeaturesCard({
       <ToggleRow
         key={f.id}
         title={gruplar ? <OzellikAdi ad={f.label} calisiyor={ozellikBilgisi(f.id)?.durum !== "sirada"} /> : f.label}
-        description={holder ? `${holder} şubesinde açık; yalnız bir şubede olabilir. Önce oradan kapatın.` : f.description}
+        description={holder ? m.baskaSubede(holder) : f.description}
         label={`${branchName}: ${f.label}`}
         checked={checked}
         disabled={pending || Boolean(holder)}
@@ -76,10 +80,10 @@ export function BranchFeaturesCard({
 
   return (
     <Card id="ozellikler" className="scroll-mt-20">
-      <CardHeader icon={<Blocks />} title="Özellikler" description="Şubede kullanılan işler. Kapalı olanın menüsü, ekranı ve bildirimi bu şube seçiliyken görünmez." />
+      <CardHeader icon={<Blocks />} title={m.baslik} description={m.aciklama} />
       {gruplar ? (
         <div className="space-y-5 px-5 pb-5">
-          <p className="text-[13px] leading-5 text-ink-mute">&ldquo;Bugün çalışıyor&rdquo; yazmayanların seçimi saklanır; özellik kasaya eklenince bu şubede kendiliğinden açılır.</p>
+          <p className="text-[13px] leading-5 text-ink-mute">{m.siradakiler}</p>
           {gruplar.map(({ grup, ozellikler }) => (
             <OzellikGrubuBolumu key={grup.id} grup={grup} idOnEki="ozellik-grup" acik={ozellikler.filter((f) => on.includes(f.id)).length} listClassName="space-y-2">
               {ozellikler.map(satir)}
