@@ -308,6 +308,8 @@ export function SayimEkrani({
     setBolum(metin);
     try {
       localStorage.setItem(bolumAnahtari(ilkBelge.id), metin);
+      // Yeni yazılan raf, okutmadan yenilenen sayfada eskimiş sayılmaz
+      localStorage.setItem(sonOkutmaAnahtari(ilkBelge.id), String(Date.now()));
     } catch {
       // depo yok
     }
@@ -549,13 +551,11 @@ export function SayimEkrani({
     cihaz.current = cihazKimligi();
     let iptal = false;
     void (async () => {
-      const depo = (depoRef.current = await depoAc());
-      const k = kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id);
-      if (iptal) return;
-      setCevrimici(navigator.onLine);
+      // Raf kutusu kuyruktan önce okunur: kuyruk açılmadan gelen okutma da nota yazılır ve saklanan notu boşaltmaz
       try {
         const sonAn = Number(localStorage.getItem(sonOkutmaAnahtari(ilkBelge.id)));
         const acilis = rafKutusuAcilisi({ metin: localStorage.getItem(bolumAnahtari(ilkBelge.id)) ?? "", sonOkutma: sonAn > 0 ? sonAn : null, simdi: Date.now() });
+        bolumRef.current = acilis.kutu;
         setBolum(acilis.kutu);
         setRaflar(rafDugmeleri([acilis.eski, ...sonRaflariOku(sube), ...rafOnerileri]));
         const secilen = localStorage.getItem(bolumKimligiAnahtari(ilkBelge.id));
@@ -565,6 +565,10 @@ export function SayimEkrani({
         // depo yok
         setRaflar(rafDugmeleri(rafOnerileri));
       }
+      const depo = (depoRef.current = await depoAc());
+      const k = kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id);
+      if (iptal) return;
+      setCevrimici(navigator.onLine);
       kuyrukRef.current = k;
       setKuyruk(k);
       // Telefonda bekleyen ve reddedilen okutmalar listede (yeniden yükleme, yeni sürüm)

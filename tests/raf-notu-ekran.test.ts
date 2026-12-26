@@ -33,6 +33,8 @@ let yenilendi = 0;
 let okuyucu: { onOkut: (x: { kod: string }) => unknown; etkin: boolean; ses?: boolean; titresim?: boolean };
 /** Telefonun deposu: sayımın kuyruğu */
 const depo = new Map<string, unknown>();
+/** Telefonun kuyruğu bu söz tutulunca açılır (yavaş telefon) */
+let depoAcilisi: Promise<void> = Promise.resolve();
 const DEPO = {
   oku: async (k: string) => depo.get(k),
   yaz: async (k: string, v: unknown) => void depo.set(k, v),
@@ -54,7 +56,7 @@ before(async () => {
   sahte(src("server/actions/stok-belgesi.ts"), {});
   sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
   sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: typeof okuyucu) => void (okuyucu = o) });
-  sahte(src("components/magaza/sayim-depo.ts"), { cihazKimligi: () => "tel-0123456789abcdef0001", depoAc: async () => DEPO });
+  sahte(src("components/magaza/sayim-depo.ts"), { cihazKimligi: () => "tel-0123456789abcdef0001", depoAc: async () => (await depoAcilisi, DEPO) });
   sahte(src("components/magaza/sayim-gonder.ts"), { sayimIstegi: async () => ({ ok: false, status: 503, headers: new Headers() }) });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => yerel.get(k) ?? null, setItem: (k: string, v: string) => void yerel.set(k, v) } });
   modul = await import("../src/components/magaza/raf-notu-listesi");
@@ -211,5 +213,35 @@ test("sayım ekranı: 29 dakikada ve okutma anı bilinmezken kutu dolu; boş aç
   ilk.kapat();
   const yine = await sayimEkrani();
   assert.equal(yine.kutu(), "");
+  yine.kapat();
+});
+
+test("sayım ekranı: kuyruk okunmadan gelen okutma da kutudaki rafa yazılır, saklanan not silinmez", async () => {
+  yerel.set(BOLUM, "R1");
+  yerel.set(SON_OKUTMA, String(Date.now() - 5 * 60_000));
+  let ac = () => {};
+  depoAcilisi = new Promise((r) => (ac = r));
+  const e = await sayimEkrani();
+  okuyucu.onOkut({ kod: "8680000000013" });
+  await otur();
+  assert.deepEqual([e.kutu(), yerel.get(BOLUM)], ["R1", "R1"]);
+  ac();
+  depoAcilisi = Promise.resolve();
+  await otur();
+  okuyucu.onOkut({ kod: "8680000000013" });
+  await otur();
+  assert.deepEqual([e.kutu(), e.bekleyen()], ["R1", ["R1", "R1"]]);
+  e.kapat();
+});
+
+test("sayım ekranı: uzun aradan sonra yazılan raf, okutmadan yenilenince kutuda kalır", async () => {
+  yerel.set(BOLUM, "R1");
+  yerel.set(SON_OKUTMA, String(Date.now() - 31 * 60_000));
+  const ilk = await sayimEkrani();
+  await cagir(isaretli(ilk.s, "data-bolum")[0], "onChange", { target: { value: "R2" } });
+  assert.equal(ilk.kutu(), "R2");
+  ilk.kapat();
+  const yine = await sayimEkrani();
+  assert.equal(yine.kutu(), "R2");
   yine.kapat();
 });
