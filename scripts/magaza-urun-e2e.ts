@@ -874,9 +874,8 @@ async function main() {
       denetle((await ozellik(uzun.sayfa, "[data-bolum]", "aria-describedby")) === (await ozellik(uzun.sayfa, "[data-bolum-ipucu]", "id")), `Raf notu'nun ipucu kutuya bağlı ("${await metinOf(uzun.sayfa, "[data-bolum-ipucu]")}")`);
       await duzen(uzun.sayfa, "Sayım ekranı ipucuyla 320");
       const [kutu, ipucu, geri] = await uzun.sayfa.evaluate(() => {
-        const ust = (x: Element | null | undefined) => x?.getBoundingClientRect().top ?? -1;
         const p = document.querySelector("[data-bolum-ipucu]");
-        return [ust(document.querySelector("[data-bolum]")), ust(p), ust(p?.parentElement?.querySelector("button"))];
+        return [document.querySelector("[data-bolum]"), p, p?.parentElement?.querySelector("button")].map((x) => x?.getBoundingClientRect().top ?? -1);
       });
       denetle(kutu < ipucu && ipucu < geri, "ipucu kutunun hemen altında, geri alma düğmesinden önce");
       await ekran(uzun.sayfa, "sayim-raf-ipucu-320");
