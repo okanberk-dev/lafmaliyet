@@ -22,7 +22,7 @@ export const GECIS_GUNU_METNI = katalog("geçiş günü", {
   },
   en: {
     konsolda: "Enter it in the management console, on the branch’s page.",
-    istenir: "The switch-over day has not been entered: days that arrive count as training. Ask the primary admin.",
+    istenir: "The switch-over day has not been entered: days that arrive count as a trial. Ask the primary admin.",
   },
 });
 
@@ -163,7 +163,7 @@ const EN: MagazaSatisMetinleri = {
   bagsizAciklama: "The till sent these without a product ID (older days with colours merged into one line, services), so the exact product is not known. They are part of the month total.",
   bagsizSayisi: (n) => cogul(n, "line", "lines"),
   gecisYok: "Fills in once the till is set up and the switch-over day is entered",
-  gecisYokAciklama: `Sales come from the end of day on the AsilPOS till; lines are not typed in. Days that arrive before the switch-over day is entered count as training. ${GECIS_GUNU_METNI.en.konsolda}`,
+  gecisYokAciklama: `Sales come from the end of day on the AsilPOS till; lines are not typed in. Days that arrive before the switch-over day is entered count as a trial. ${GECIS_GUNU_METNI.en.konsolda}`,
   gecisYokIstenir: `Sales come from the end of day on the AsilPOS till; lines are not typed in. ${GECIS_GUNU_METNI.en.istenir}`,
   gecisGir: "Enter the switch-over day",
   once: "This month is before the switch-over day",

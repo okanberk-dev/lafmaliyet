@@ -1,3 +1,4 @@
+import { DilKoku } from "@/components/dil/dil-koku";
 import { ButtonLink } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
@@ -22,19 +23,21 @@ export async function GecisGunuYolu() {
   const dil = await istekDili();
   const m = GECIS_GUNU_METNI(dil);
   return (
-    <Notice
-      id="asilpos"
-      tone="warn"
-      className="mb-4"
-      title={isAnaAdmin(me) ? magazaSatisMetinleri(dil).gecisYok : m.istenir}
-      text={isAnaAdmin(me) ? m.konsolda : undefined}
-      action={
-        isAnaAdmin(me) ? (
-          <ButtonLink href={panelden(konsolSubeYolu(sube.id))} variant="secondary" size="sm">
-            {magazaSatisMetinleri(dil).gecisGir}
-          </ButtonLink>
-        ) : undefined
-      }
-    />
+    <DilKoku dil={dil}>
+      <Notice
+        id="asilpos"
+        tone="warn"
+        className="mb-4"
+        title={isAnaAdmin(me) ? magazaSatisMetinleri(dil).gecisYok : m.istenir}
+        text={isAnaAdmin(me) ? m.konsolda : undefined}
+        action={
+          isAnaAdmin(me) ? (
+            <ButtonLink href={panelden(konsolSubeYolu(sube.id))} variant="secondary" size="sm">
+              {magazaSatisMetinleri(dil).gecisGir}
+            </ButtonLink>
+          ) : undefined
+        }
+      />
+    </DilKoku>
   );
 }
