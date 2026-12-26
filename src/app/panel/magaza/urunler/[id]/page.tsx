@@ -74,13 +74,15 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </DilKoku>
     );
-  const [cesitler, gecmis, agac, azVarsayilan] = await Promise.all([
+  const [cesitler, gecmis, agac, azVarsayilan, kendiStogu] = await Promise.all([
     grupCesitleri(k.kisi, k.sube.id, urun.grupKodu, urun.id),
     urunGecmisi(k.kisi, k.sube.id, urun.id),
     katalogAgaci(k.kisi, k.sube.id, "hepsi"),
     magazaAzVarsayilani(k.kisi, k.sube.id),
+    // Ürünün kendisi yerlerine dağılımıyla (hangi depoda, hangi bölümde kaç adet); çeşitler yalnız toplamla
+    stokGorunumleri(k.kisi, k.sube.id, [urun], undefined, { dagilim: true }),
   ]);
-  const stok = await stokGorunumleri(k.kisi, k.sube.id, [urun, ...cesitler]);
+  const stok = await stokGorunumleri(k.kisi, k.sube.id, cesitler);
   const maliyet = maliyetGorur(k.me.role);
   // Müdürün formuna maliyet anahtarı hiç gitmez (veri katmanı zaten koymaz; burada da çıkarılır)
   const formUrunu = maliyet ? urun : maliyetsiz(urun);
@@ -109,7 +111,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-ink-mute">{m.stok}</span>
-                <StokBilgisi stok={stok.get(urun.id) ?? { durum: "bildirilmedi" }} birim={urun.satisBirimi} b={b} />
+                <StokBilgisi stok={kendiStogu.get(urun.id) ?? { durum: "bildirilmedi" }} birim={urun.satisBirimi} b={b} tasi={urun.id} />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-ink-mute">{m.durumEtiket}</span>

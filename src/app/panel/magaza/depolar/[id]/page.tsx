@@ -4,16 +4,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
+import { BolumNotlari } from "@/components/magaza/bolum-notlari";
 import { DepoBolumleri } from "@/components/magaza/depo-bolumleri";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { rafNotlari } from "@/lib/perakende/bolum-yerlesim";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import type { SubeDili } from "@/lib/sube-tipi";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { depoBolumleriSayfaBasligi } from "@/server/magaza-basligi";
-import { depoBolumleriniListele, type DepoBolumleri as Bolumler } from "@/server/perakende/depo-bolumu";
+import { bolumdekiler, depoBolumleriniListele, type DepoBolumleri as Bolumler } from "@/server/perakende/depo-bolumu";
+import type { StokKisisi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 
 import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../../sayim/kapi";
@@ -75,7 +79,18 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
           <PageHeader title={`${veri.depo.ad}: ${m.baslik}`} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.aciklama}`} />
         </div>
         <DepoBolumleri sube={k.sube.id} dil={k.dil} veri={veri} />
+        {!veri.depo.arsiv && veri.bolumsuz?.urun ? (
+          <Suspense fallback={null}>
+            <Notlar kisi={stokKisisiOf(k.me)} sube={k.sube.id} dil={k.dil} veri={veri} />
+          </Suspense>
+        ) : null}
       </div>
     </DilKoku>
   );
+}
+
+/** Bölümsüz ürünlerin sayımda yazılmış rafları: bölüm yapılır ya da var olan bölüme taşınır. Depo sayımdayken taşınmaz, liste boş */
+async function Notlar({ kisi, sube, dil, veri }: { kisi: StokKisisi; sube: string; dil: SubeDili; veri: Bolumler }) {
+  const notlar = rafNotlari(await bolumdekiler(kisi, sube, veri.depo.id, null), dil);
+  return <BolumNotlari sube={sube} depo={veri.depo.id} dil={dil} notlar={notlar} bolumler={veri.bolumler} />;
 }
