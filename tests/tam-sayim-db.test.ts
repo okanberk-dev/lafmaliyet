@@ -367,6 +367,12 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     return { ...d, belge, haber };
   };
   const geriCek = (belge: number) => b.belgeyiGeriCek(kisi.mudur, belge, "Yanlış fiş", db);
+  /** Kasanın deneme devri mesajı: belge kasada uygulanmıştı, artık gerçek */
+  const devret = async (belge: number) => {
+    const { gecisiIsle } = await import("../src/server/perakende/stok-devir");
+    const an = new Date();
+    return gecisiIsle(SUBE, { v: 4, sube: SUBE, kasa: KASA, anahtar: `gecis-${randomUUID()}`, an, neden: "geri_yukle", belgeler: [[belge, an, []]], duzeltmeler: [] } as Parameters<typeof gecisiIsle>[1], db);
+  };
   /** Panelin saati `ms` ileri (eksi: geri) olan başka bir sunucusu yapar */
   const saatiFarkli = async <T,>(ms: number, is: () => Promise<T>): Promise<T> => {
     mock.timers.enable({ apis: ["Date"], now: Date.now() + ms });
@@ -439,35 +445,36 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     await red(onayla(z.id), H.hareketDegisti);
     await saatiFarkli(-3_000, () => kasa.sonuc(z.id));
     await onayla(z.id);
+    assert.equal(await kasa.uygula(z.id), "uygulandi");
+    // Yanıttan sonra denemenin devri, saati geri olan sunucuda, geri çekilmiş belgeyi uygulanmış yazar
+    const d = await haberiYolda({}, geriCek);
+    await saatiFarkli(-3_000, () => devret(d.belge));
+    await red(onayla(d.id), H.hareketDegisti);
+    await kasa.sonuc(d.id);
+    await onayla(d.id);
+    assert.equal(await kasa.uygula(d.id), "uygulandi");
+    assert.equal(kasa.stok(d.depo.id, d.urun), 12);
+    // Saati ileri sunucunun anları sonraki sınamalara kalmasın
+    const t = s.magazaStokBelgeleri;
+    const once = (x: typeof t.sonucAt | typeof t.updatedAt | typeof t.geriCekildiAt) => sql`${x} - interval '1 minute'`;
+    await db.update(t).set({ sonucAt: once(t.sonucAt), updatedAt: once(t.updatedAt), geriCekildiAt: once(t.geriCekildiAt) }).where(eq(t.branchId, SUBE));
   });
 
-  test("yazımın anı sırası gelince okunur: kilidi bekleyen geri çekme, beklediği yazımdan sonradır", async () => {
-    const depo = await depoAc();
-    const urun = await urunAc();
-    await baslangic(depo, urun, [3, 4, 0]);
-    const belge = await belgesi(depo, [[urun, 5, B]], 12);
-    const url = new URL(SERVER_URL!);
-    url.pathname = `/${DB_NAME}`;
-    const c = postgres(url.href, { max: 1, prepare: false, onnotice: () => {} });
-    let cekme: Promise<unknown> = Promise.resolve();
-    try {
-      const birakildi = await c.begin(async (tx) => {
-        await tx`select pg_advisory_xact_lock(hashtext(${`stok-kasa-bildirimi:${SUBE}`}))`;
-        cekme = geriCek(belge);
-        cekme.catch(() => {});
-        for (const son = Date.now() + 15_000; ; await new Promise((r) => setTimeout(r, 20))) {
-          const [r] = await tx<{ n: number }[]>`select count(*)::int n from pg_stat_activity where datname = ${DB_NAME} and wait_event = 'advisory'`;
-          if (r.n) break;
-          assert.ok(Date.now() < son, "geri çekme kilide gelmedi");
-        }
-        const [r] = await tx<{ an: Date }[]>`select clock_timestamp() an`;
-        return r.an;
-      });
-      await cekme;
-      assert.ok((await belgeOku(belge)).geriCekildiAt! >= birakildi, "geri çekmenin anı kilit bırakılmadan öncesi");
-    } finally {
-      await c.end();
-    }
+  test("denemede uygulanan mal, sayımın yanıtından sonra gerçek oldu: yanıt onu bilmiyordu, sayım yeniden sorulur", async () => {
+    let belge = 0;
+    const x = await oyna(ON_ALTI, {
+      belgeler: async (depo, urun) => {
+        belge = await belgesi(depo, [[urun, 5, B]], 12);
+        kasa.egitim = true;
+        await kasa.uygula(belge);
+        kasa.egitim = false;
+      },
+    });
+    assert.deepEqual([x.satir.beklenen, x.satir.fark], [7, 5]);
+    await devret(belge);
+    await red(onayla(x.id), H.hareketDegisti);
+    await kasa.sonuc(x.id);
+    await onayla(x.id);
   });
 
   /** `ilk` son yazımında (işlem geçmişi) bekletilir, bitmeden `ikinci` başlar, sonra ikisi de sürer: iki yazım gerçekten çakışır */
@@ -506,6 +513,18 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     }
     await Promise.all(isler);
   };
+
+  test("belgenin haberi ya da geri çekilmesi yazılırken gelen onay onu bekler, sayımı yeniden sorar", async () => {
+    for (const ne of ["haber", "geri çekme"] as const) {
+      const x = await haberiYolda({}, ne === "haber" ? geriCek : undefined);
+      const ilk = ne === "haber" ? x.haber : () => geriCek(x.belge) as Promise<unknown>;
+      await cakistir(ilk, () => red(onayla(x.id), H.hareketDegisti));
+      if (ne === "geri çekme") await x.haber();
+      await kasa.sonuc(x.id);
+      await onayla(x.id);
+      assert.equal(await kasa.uygula(x.id), "uygulandi", ne);
+    }
+  });
 
   test("belgenin haberi ya da geri çekilmesi yazılırken gelen yanıt onu bekler: uzun süren yazım da atlanmaz", async () => {
     for (const [ne, beklenen] of [["haber", [12, null]], ["geri çekme", [7, 5]]] as const) {

@@ -5,8 +5,8 @@ import "server-only";
 import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
-import { invoiceRoom } from "@/lib/cari/account";
-import { EPS, openBalance, paidViaOf, round2, trackingBase, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
+import { creditRoom } from "@/lib/cari/account";
+import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
 import { countFactor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
@@ -529,13 +529,6 @@ export async function invoicePaymentState(id: number) {
     .limit(1);
   return r ?? null;
 }
-
-/**
- * Hesaptaki paradan faturaya en çok sayılabilecek tutar: yazımın kuralı (creditFirst: invoiceRoom), takip bu ödemeyle
- * başlayacaksa tabanı da onunki (startTracking: trackingBase). Kalan borçtan (openBalance) az olabilir: Paraşüt'ün kalanı
- * Ödenecek'i aşarsa defter yine en çok Ödenecek'i sayar
- */
-const creditRoom = (inv: BalanceInvoice) => invoiceRoom({ payable: inv.payable, ledgerBase: inv.ledgerBase ?? trackingBase(inv), allocated: inv.allocated });
 
 /**
  * Önce hesaptaki para (settle.ts creditFirst'ün salt okunur tahmini): faturanın kartının hesabında sayılmamış ödeme
