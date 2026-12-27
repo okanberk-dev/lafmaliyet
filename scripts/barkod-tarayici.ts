@@ -139,6 +139,7 @@ function OdakSayfasi() {
       {ekran ? <main><input id="tutar" aria-label="Tutar" autoFocus /></main> : null}
       <main id="icerik" hidden={ekran} tabIndex={-1} style={{ padding: 16, display: ekran ? "none" : "grid", gap: 12, maxWidth: 480, outline: "none" }}>
         <OkutmaKutusu dil="tr" id="kutu" ses={false} tekrarSustur={false} onOkut={kaydet("kutu-okut")} onHata={kaydet("kutu-hata")} />
+        <input id="ad" aria-label="Adla ara" />
         <button id="duzelt" type="button" onClick={() => setDuzelt(true)}>Adedi düzelt</button>
         {duzelt ? <AdetFormu m={sayimMetinleri("tr")} adet={3} ad="Havlu" onKaydet={(n) => { w.__olay.push({ tur: "adet", n }); setDuzelt(false); }} onVazgec={() => setDuzelt(false)} /> : null}
         <button id="tasi" type="button" onClick={() => { w.__olay.push({ tur: "acildi" }); setPencere("kalan"); }}>Başka bölüme al</button>
@@ -1299,6 +1300,24 @@ async function odak(tarayici: Tarayici, js: string, css: string | null, dokunmat
 
   if (!dokunmatik) {
     await taze();
+    await adim(T, "yazı kutusundan açılan asistan ✕ ile kapanınca odak o kutuya döner: yazının gerisi okutma olmaz", async () => {
+      for (let i = 0; i < 8; i++) {
+        await p.click("#ad");
+        await yaz(cdp, "hav", 40);
+        await p.evaluate(() => (document.querySelector("#asistan") as HTMLElement).click());
+        await uyu(120);
+        await p.click("[data-component=panel-assistant] header button:last-of-type");
+        await uyu(120);
+        await olaylar();
+        await yaz(cdp, "lu", 60, "Enter");
+        await uyu(100);
+        const yer = await neresi();
+        const o = await olaylar();
+        if (yer !== "ad" || o.length) return JSON.stringify({ i, yer, o });
+      }
+      return null;
+    });
+    await taze();
     await adim(T, "klavyeyle açılan panel araması Esc ile kapanınca odak onu açan düğmeye döner", async () => {
       await p.focus("#ara");
       await tus(cdp, "Enter");
@@ -1346,14 +1365,15 @@ async function odak(tarayici: Tarayici, js: string, css: string | null, dokunmat
 async function main() {
   const js = await derle();
   const css = panelCss();
-  let pw: { chromium: { launch(): Promise<Tarayici> } };
+  let pw: { chromium: { launch(o?: { args: string[] }): Promise<Tarayici> } };
   try {
     pw = yukle("playwright");
   } catch {
     console.error("Playwright bulunamadı: bu deneme Playwright ve Chromium kurulu bir makinede koşar.");
     process.exit(2);
   }
-  const tarayici = await pw.chromium.launch();
+  // Zamanlayıcı bir sonraki çizimi beklemesin: Chrome tıklamadan sonra önce çizer, başka tarayıcı beklemeyebilir
+  const tarayici = await pw.chromium.launch({ args: ["--disable-features=DeferRendererTasksAfterInput"] });
   console.log(`Chromium ${tarayici.version()}, paket ${Math.round(js.length / 1024)} KB, CSS ${css ? "var" : "yok"}`);
   try {
     if (!process.env.YALNIZ_ODAK) await masaustu(tarayici, js, css);
