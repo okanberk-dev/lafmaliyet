@@ -6,7 +6,8 @@
 //
 // Burada: bir iş bağlantı hatasıyla düştükten sonra bekleyen işlerin hiçbiri ESIK_MS boyunca sunucuya yazılamadıysa eski
 // istemci kapatılır, yerine yenisi kurulur ve yazılmamış işler ona verilir: gerçek nedenle hemen düşerler ya da çalışırlar.
-// Yazılmamış iş sunucuya hiç gitmedi, yazım da güvenle verilir. Sunucuda süren bir iş varken istemciye dokunulmaz.
+// Yazılmamış iş sunucuya hiç gitmedi, yazım da güvenle verilir. Sunucuda süren bir iş varken istemciye dokunulmaz; yalnız
+// istemciyi doğrudan kullanan iş ($client: gece yedeği) burada görünmez, tam o anda yenilenirse yarıda kesilir ve hata verir.
 //
 // "server-only" yok ve Date okunmaz (retry.ts'teki nedenle). Test: tests/veritabani-kapali-sunucu.test.ts,
 // tests/veritabani-baglanti-db.test.ts.
