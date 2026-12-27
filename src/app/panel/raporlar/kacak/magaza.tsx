@@ -22,6 +22,8 @@ import { seciliPara } from "@/server/para";
 import { magazaKacakOku, type MagazaKacakVerisi } from "@/server/perakende/kacak";
 
 import { ReportHeader } from "../header";
+import { RaporIndir } from "../rapor-indir";
+import { magazaKacakNotu } from "./magaza-notlari";
 
 /**
  * Kaçak raporu mağazada (PN13, K-13; docs/RAPORLAR.md › Kaçak raporu › Mağazada): kafenin raporu reçete, hammadde ve genel
@@ -50,11 +52,16 @@ export async function MagazaKacak({ ay, tip }: { ay: string | string[] | undefin
   const para = dil === "en" ? b.paraBicimi(secili.birim) : secili;
   const y: Yazim = { m, b, para };
   const r = veri.durum === "ok" ? veri.rapor : null;
-  const picker = veri.aylar.length ? <MonthPicker months={veri.aylar} value={veri.ay} /> : null;
+  const actions = veri.aylar.length ? (
+    <>
+      <MonthPicker months={veri.aylar} value={veri.ay} />
+      {r ? <RaporIndir rapor="kacak" ad={m.baslik} dil={dil} ay={veri.ay} /> : null}
+    </>
+  ) : null;
   return (
     <DilKoku dil={dil}>
       <div lang={dil}>
-        <ReportHeader path={PATH} title={m.baslik} description={m.aciklama} more={m.nasil} actions={picker} role="admin" tip={tip} para={para.birim} dil={dil} />
+        <ReportHeader path={PATH} title={m.baslik} description={m.aciklama} more={m.nasil} actions={actions} role="admin" tip={tip} para={para.birim} dil={dil} />
         {r ? <MagazaRaporu rapor={r} subeAdi={veri.subeAdi} y={y} /> : <MagazaKacakBos veri={veri} y={y} />}
       </div>
     </DilKoku>
@@ -113,21 +120,12 @@ function MagazaKacakBos({ veri, y: { m, b } }: { veri: MagazaKacakVerisi; y: Yaz
   );
 }
 
-function MagazaUyarilari({ rapor: r, y: { m, b } }: { rapor: MagazaKacakRaporu; y: Yazim }) {
-  const g = m.girmeyen;
-  const notlar: string[] = [];
-  if (r.sayilmayan) notlar.push(g.sayilmayan(b.num(r.sayilmayan)));
-  if (r.kasadaYok) notlar.push(g.kasadaYok(b.num(r.kasadaYok)));
-  if (r.reddedilen) notlar.push(g.reddedilen(b.num(r.reddedilen)));
-  if (r.farkBilinmiyor) notlar.push(g.farkBilinmiyor(b.num(r.farkBilinmiyor)));
-  if (r.maliyetsiz.length) notlar.push(g.maliyetsiz(b.num(r.maliyetsiz.length), `${r.maliyetsiz.slice(0, 5).join(", ")}${r.maliyetsiz.length > 5 ? " …" : ""}`));
-  if (r.bagsizSatis.satir) {
-    notlar.push(g.bagsiz(b.num(r.bagsizSatis.satir), `${r.bagsizSatis.adlar.join(", ")}${r.bagsizAdSayisi > r.bagsizSatis.adlar.length ? " …" : ""}`));
-  }
-  if (!notlar.length) return null;
+function MagazaUyarilari({ rapor, y: { m, b } }: { rapor: MagazaKacakRaporu; y: Yazim }) {
+  const not = magazaKacakNotu(rapor, m, b);
+  if (!not) return null;
   return (
-    <Notice tone="neutral" size="sm" className="mb-4" title={g.baslik}>
-      {notlar.join(" ")}
+    <Notice tone="neutral" size="sm" className="mb-4" title={not.baslik}>
+      {not.metin}
     </Notice>
   );
 }

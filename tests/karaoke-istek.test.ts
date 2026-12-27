@@ -128,6 +128,9 @@ test("eylemler: her dışa açık işlev önce oturumu, karar yöneticiyi denetl
     "extendKaraokeSession",
     "endKaraokeSession",
     "reopenKaraokeSession",
+    // Misafiri gelmeyen rezervasyon (26 Aralık 2026): onaysız, iki rol de; süre kuralı src/lib/karaoke/no-show.ts
+    "markKaraokeNoShow",
+    "undoKaraokeNoShow",
     "deleteKaraokeTimer",
     "requestKaraokeTimerDelete",
     "reviewKaraokeDeleteRequest",
@@ -146,7 +149,7 @@ test("eylemler: her dışa açık işlev önce oturumu, karar yöneticiyi denetl
   const request = src.slice(src.indexOf("export async function requestKaraokeTimerDelete"));
   assert.match(request, /if \(me\.role === "admin"\) throw new UserError\("Yönetici doğrudan siler; istek gerekmez"\);/);
   // Bitirme, geri açma ve silme çekirdekten (işlem geçmişi aynı işlemde)
-  for (const call of ["endKaraokeCore(getDb(), me, sid)", "reopenKaraokeCore(getDb(), me, sid)", "removeKaraokeTimerCore(getDb(), me, sid)", "proposeKaraokeDelete(getDb(), me, data)", "reviewKaraokeDeleteCore(getDb(), me, data)"])
+  for (const call of ["endKaraokeCore(getDb(), me, sid)", "reopenKaraokeCore(getDb(), me, sid)", "markNoShowCore(getDb(), me, sid)", "undoNoShowCore(getDb(), me, sid, new Date(), force)", "removeKaraokeTimerCore(getDb(), me, sid)", "proposeKaraokeDelete(getDb(), me, data)", "reviewKaraokeDeleteCore(getDb(), me, data)"])
     assert.ok(src.includes(call), call);
   assert.doesNotMatch(src, /\.delete\(s\.karaokeSessions\)/, "sayaç eylemde doğrudan silinmez");
   // Bitmiş oturumu uzatmak onu yeniden açar: kim bitirmişti uzatmanın izine yazılır (metin saf yardımcıda, ad yerine

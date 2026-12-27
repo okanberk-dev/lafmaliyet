@@ -16,7 +16,7 @@ import { buildWorkbook } from "../src/app/api/export/workbook";
 import { amountsChanged } from "../src/app/panel/faturalar/rules";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset, Invoice } from "../src/lib/calc/types";
-import { purchaseVat, roundedPurchaseVat } from "../src/lib/kdv";
+import { purchaseVat, roundedPurchaseVat, roundedPurchaseWithheld } from "../src/lib/kdv";
 import { buildPackageWorkbook, INVOICE_VAT_NOTE, packageSummary, type PackageData, type PackageInvoice } from "../src/lib/muhasebe/paket";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
 
@@ -222,4 +222,67 @@ test("tek kaynak: paketin yükleyicisi ve çalışma kitabının Faturalar sekme
   assert.doesNotMatch(kitap, /(round2|ayKurus|kurus)\(purchaseVat\(/, "çalışma kitabında ikinci bir yuvarlama yok");
   // Paketin özeti satırlardan toplar (ikinci hesap yok)
   assert.match(read("src/lib/muhasebe/paket.ts"), /invoiceVat: sum\(counted\.map\(\(i\) => i\.vat\)\),/);
+});
+
+// ---- Tevkifat sütunu (T21): çalışma kitabının "Tevkifat (KDV-2)" sütunuyla aynı kaynaktan (kdv.ts purchaseWithheld)
+
+/** Çalışma kitabının Faturalar sekmesi: fatura no → Tevkifat hücresi; TOPLAM'ınki */
+function kitapTevkifat(invoices: Invoice[]): { satir: Map<string, unknown>; toplam: number } {
+  const ds: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-12", invoices };
+  const ws = buildWorkbook(createModel(ds), AY, { investments: data.investments.map(investmentSeed), findings: data.findings, now: NOW }).getWorksheet("Faturalar")!;
+  const satir = new Map<string, unknown>();
+  let toplam = NaN;
+  ws.eachRow((row) => {
+    const no = row.getCell("no").value;
+    const v = row.getCell("w").value;
+    if (row.getCell("d").value === "TOPLAM") toplam = Number(v && typeof v === "object" && "result" in v ? v.result : v);
+    else if (typeof no === "string" && row.number > 1) satir.set(no, v ?? null);
+  });
+  return { satir, toplam };
+}
+const tevkifatli = (i: Invoice): PackageInvoice => ({ ...paketSatiri(i), withheld: roundedPurchaseWithheld(i, false) });
+/** Sekmenin bütün hücreleri, istenen sütun dışında (adres → değer ve biçim) */
+function hucreler(ws: ExcelJS.Worksheet, haric: number): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  ws.eachRow((r) => r.eachCell({ includeEmpty: true }, (c) => {
+    if (Number(c.col) !== haric) out[c.address] = { v: c.value, f: c.numFmt, s: c.font, d: c.fill };
+  }));
+  return out;
+}
+
+test("tevkifat: paketin sütunu satır satır ve TOPLAM'da çalışma kitabının Tevkifat (KDV-2) sütunuyla aynı; tevkifatsızda boş", () => {
+  const ikinci = fatura("TEVKIFAT-2", { amount: 3_333.33, discount: 0, payable: 3_799.99, vat: 666.67, source: "parasut", externalId: "7" });
+  const invoices = [...Object.values(ORNEKLER), ikinci];
+  const kitap = kitapTevkifat(invoices);
+  const inv = buildPackageWorkbook({ ...paket(AY, []), invoices: invoices.map(tevkifatli) }).getWorksheet("Faturalar")!;
+  assert.equal(inv.getCell("N3").value, "Tevkifat (KDV-2)", "son sütun: öbür sütunların yeri değişmez");
+  invoices.forEach((i, n) => assert.equal(inv.getCell(`N${4 + n}`).value ?? null, kitap.satir.get(i.invoiceNo!), String(i.invoiceNo)));
+  assert.equal(kitap.satir.get("TEVKIFAT"), 100, "örnek gerçekten tevkifatlı");
+  assert.equal(inv.getCell("N4").value ?? null, null, "tevkifatsız faturada hücre boş, 0 yazmaz");
+  const son = 4 + invoices.length;
+  assert.equal(inv.getCell(`A${son}`).value, "TOPLAM");
+  assert.equal(kurus(Number(inv.getCell(`N${son}`).value)), kurus(kitap.toplam), "TOPLAM");
+  assert.match(String(inv.getCell(`N${son}`).numFmt), /₺/, "para biçimi");
+});
+
+test("tevkifat: karar bekleyen faturanın tevkifatı listelenir, TOPLAM'a girmez (öbür tutarlar gibi)", () => {
+  const bekleyen = { ...tevkifatli(ORNEKLER.tevkifat), held: true };
+  const inv = buildPackageWorkbook({ ...paket(AY, []), invoices: [bekleyen, tevkifatli(ORNEKLER.tevkifat)] }).getWorksheet("Faturalar")!;
+  assert.deepEqual([4, 5, 6].map((r) => inv.getCell(`N${r}`).value), [100, 100, 100]);
+});
+
+test("tevkifat yokken: sütun bomboş, paketin öbür hücreleri ve toplamları aynen", () => {
+  const invoices = [ORNEKLER.elle, ORNEKLER.parasut, ORNEKLER.iade];
+  const once = buildPackageWorkbook(paket(AY, invoices));
+  const sonra = buildPackageWorkbook({ ...paket(AY, []), invoices: invoices.map(tevkifatli) });
+  const inv = sonra.getWorksheet("Faturalar")!;
+  assert.equal(inv.getCell("N3").value, "Tevkifat (KDV-2)");
+  assert.deepEqual([4, 5, 6, 7].map((r) => inv.getCell(`N${r}`).value ?? null), [null, null, null, null], "satırlar ve TOPLAM boş");
+  for (const ws of once.worksheets) assert.deepEqual(hucreler(sonra.getWorksheet(ws.name)!, ws.name === "Faturalar" ? 14 : -1), hucreler(ws, ws.name === "Faturalar" ? 14 : -1), ws.name);
+  assert.deepEqual([6, 7, 8, 9].map((c) => inv.getRow(7).getCell(c).value), [1_000, -50, 305, 1_355], "tutar, iskonto, KDV ve ödenecek toplamı");
+});
+
+test("tevkifatın tek kaynağı: yükleyici ve çalışma kitabı roundedPurchaseWithheld kullanır", () => {
+  assert.match(read("src/server/muhasebe/paket.ts"), /withheld: roundedPurchaseWithheld\(i, model\.tekKurusAt\(i\.date\.slice\(0, 7\)\)\),/);
+  assert.match(read("src/app/api/export/workbook.ts"), /w: roundedPurchaseWithheld\(inv, tek\),/);
 });

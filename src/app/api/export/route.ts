@@ -26,6 +26,7 @@ import { loadBranchPurchases } from "@/server/data/purchase-lots";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili } from "@/server/dil";
 
+import { DOSYA_ONEKI } from "./dosya-oneki";
 import { buildWorkbook, type ExportExtras } from "./workbook";
 import { buildYabanciWorkbook } from "./yabanci-kitap";
 import { yabanciKitapMetin } from "./yabanci-kitap-metin";
@@ -69,9 +70,6 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches));
   return withBranchScope(scope, () => exportWorkbook(request, scope, epostaMarkasi(sube)));
 });
-
-/** Dosya adının başı, markaya göre */
-const DOSYA_ONEKI: Record<EpostaMarkasi, string> = { laffogato: "laffogato", asil: "asil-panel" };
 
 /**
  * Yabancı para birimli şubenin dosyası (PN10; ./yabanci-kitap.ts): ekranların okuduğu yoldan (veri kümesi şubenin kendi

@@ -127,7 +127,8 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
   test("Tuzla, Marina ve Tümü: sayfanın çizimi PN13 öncesi sayfayla bayt bayt aynı; Nairobi ve şilin karışmaz", async () => {
     // Bilinen tek fark köşe kararı (docs/TASARIM.md §1 "Köşe rolü"): katlanır bölüm 20 px'ten kartın 18 px'ine geçti, özeti
     // dış kabın köşesini aldı. Taban dosyası değişmez; çizimi bu iki sınıf eşlenerek karşılaştırılır. Metin katalogdan tek
-    // parça gelince React komşu metinlerin arasına boş açıklama koymaz: o ayraç iki yanda da atılır, başka bayt farkı yoktur
+    // parça gelince React komşu metinlerin arasına boş açıklama koymaz: o ayraç iki yanda da atılır. Sonradan eklenen iki parça
+    // (docs/RAPORLAR.md): rapor varken dışa aktarma bağlantısı ve yalnız Tümü'de "Toplamda yok" satırı; ikisi çıkınca bayt farkı yoktur
     const ayracsiz = (html: string) => html.replaceAll("<!-- -->", "");
     const kose = (html: string) =>
       html
@@ -140,8 +141,11 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
         await girisYap(o, o.users.admin, secim);
         const once = await ciz1(taban, sp);
         assert.ok(!bugun.includes("rounded-3xl"), "kaçak raporunda 20 px köşe kalmadı");
-        assert.equal(ayracsiz(bugun), ayracsiz(kose(once)), `${secim} ${JSON.stringify(sp)}`);
-        assert.doesNotMatch(bugun, /\bKES\b|Nairobi|Towel/, `${secim}: yabancı şube karışmaz`);
+        const toplamdaYok = /<p class="[^"]*" data-toplamda-yok="1">.*?<\/p>/.exec(bugun)?.[0] ?? "";
+        assert.equal(metin(toplamdaYok).replace(/\s+/g, " ").trim(), secim === ALL_BRANCHES ? "Toplamda yok: Nairobi (Kenya şilini)" : "", `${secim}: toplamda yok`);
+        const gerisi = bugun.replace(toplamdaYok, "").replace(/<a href="\/api\/export\/rapor\?.*?<\/a>/, "");
+        assert.equal(ayracsiz(gerisi), ayracsiz(kose(once)), `${secim} ${JSON.stringify(sp)}`);
+        assert.doesNotMatch(gerisi, /\bKES\b|Nairobi|Towel/, `${secim}: yabancı şube karışmaz`);
       }
     }
   });

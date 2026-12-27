@@ -424,7 +424,8 @@ altınları denetler (`tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-d
 **Toplamda olmayan şube söylenir:** "Tümü" seçiliyken Genel bakış, Kasa raporu ve Raporlar'da dönem satırının altında "Toplamda
 yok: Nairobi (Kenya şilini)" yazar; ada basınca o şube seçilir (`ToplamdaYok`): aynı ekran, orada kapalıysa (Şube
 karşılaştırma, İşçilik / ciro) şubenin Genel bakış'ı açılır. Yalnız açık bir yabancı para birimli şube varken ve onu
-görebilen kişide. Kaçak raporu bu satırı yazmaz: orada her şube zaten kendi bölümündedir.
+görebilen kişide. Kaçak raporu da yazar (0.177.0): orada toplam yerine şube sorulur, satır sorulmayan mağazanın kendi
+raporunu açar.
 
 ### Ekran dışı çıktılar (P6, 9 Aralık 2026)
 
@@ -2049,7 +2050,8 @@ tutarını gösterir ya da gizler. Bu yüzden İşletme geneli giderler okumayı
 almaz; elle yazılan hücreler ve işletme geneli faturalar (mal alımı bilgisi, vergi)
 okunmaya devam eder, motor yalnız tutarlarını yazmaz (`sharedHidden`).
 
-**Dışa aktarım** (Genel bakış'ın ve Ayarlar'ın **Dışa aktar** düğmesi; şube seçiliyken `?sube=`, Ayarlar'da yanında
+**Dışa aktarım** (Genel bakış'ın ve Ayarlar'ın **Dışa aktar** düğmesi; Raporlar'ınki yalnız ekrandaki rapordur:
+[RAPORLAR.md › Dışa aktarma](RAPORLAR.md#dışa-aktarma-01770); şube seçiliyken `?sube=`, Ayarlar'da yanında
 **Bütün şubeler**): satış, kasa, personel ve şubenin giderleri dosyanın şubesinin; öbür sekmeler alanlarının kipiyle
 (src/app/api/export/route.ts):
 

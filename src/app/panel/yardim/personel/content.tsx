@@ -37,6 +37,7 @@ import { STAFF_HISTORY_DAYS } from "@/lib/checklists";
 import { POS_UNDO_WINDOW_MS } from "@/lib/prices/pos";
 import { clockSuffixTR } from "@/lib/reminders";
 import { STAFF_SOLD_OUT_MAX } from "@/lib/site-menu/sold-out";
+import { NO_SHOW_MINUTES } from "@/lib/karaoke/no-show";
 import { KARAOKE_DELETE_FREE_MINUTES } from "@/lib/karaoke/timer-requests";
 import { CALL_OPEN_MS } from "@/lib/site-orders/calls";
 import { STAFF_APPROVAL_KINDS } from "@/lib/staff-requests";
@@ -422,7 +423,8 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: (
           <>
             laffogato.net&apos;te rezervasyon açılınca bar ekranı çalar. Oturum başlayınca kısa ses, bitime az kala uyarı çalar; süre dolunca alarm, siz{" "}
-            <B>Haber verdim</B>&apos;e basana kadar çalar. <B>+15</B> / <B>+30 dk</B> ile uzatın, erken çıkan grupta <B>Erken bitir</B>. Rezervasyonsuz gelen grup
+            <B>Haber verdim</B>&apos;e basana kadar çalar. <B>+15</B> / <B>+30 dk</B> ile uzatın, erken çıkan grupta <B>Erken bitir</B>. Rezervasyonun misafiri gelmediyse ilk{" "}
+            {NO_SHOW_MINUTES} dakikada <B>Gelmedi</B>: oda boş sayılır, yöneticilere haber verilir, aynı sürede geri alırsınız (sonra rezervasyon bitene kadar yöneticiden isteyin ya da hızlı sayacı başlatın). Rezervasyonsuz gelen grup
             için hızlı sayacı başlatın; o saatte sitede rezervasyon varsa ekran sorar. Yanlış açılan sayacı ilk {KARAOKE_DELETE_FREE_MINUTES} dakikada
             çöp kutusuyla silersiniz; sonrasında <B>Silinmesini iste</B>: nedenini yazın, yönetici onaylarsa silinir. Bitirdiğiniz, geri açtığınız ve
             sildiğiniz oturum işlem geçmişine adınızla yazılır.

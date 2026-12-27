@@ -215,9 +215,11 @@ export async function syncKaraoke(trigger: "ping" | "page" | "manual" | "cron" |
         if (same && !notify) continue;
         // Saat değiştiyse sayaçtaki uzatma ve "bitti" sıfırlanır (yeni saatle yeniden çalsın)
         const timer = event === "changed" ? { extraMinutes: 0, endedAt: null, endedBy: null } : {};
+        // "Gelmedi" eski saatindir: başlangıç değişince silinir (rezervasyon eski saatine dönse de geri gelmez)
+        const mark = prev.startsAt.getTime() !== values.startsAt.getTime() ? { noShowAt: null, noShowBy: null } : {};
         await tx
           .update(s.karaokeSessions)
-          .set({ ...values, ...eventCols, ...timer, updatedAt: now })
+          .set({ ...values, ...eventCols, ...timer, ...mark, updatedAt: now })
           .where(eq(s.karaokeSessions.id, prev.id));
         updated++;
       }

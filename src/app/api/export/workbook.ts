@@ -24,7 +24,7 @@ import { categoryName, datasetCategories, isGoodsCategory, isSeparateCategory, r
 import { goodsPart } from "../../../lib/invoice-split";
 import { FIXED_PERIODS, FIXED_SECTIONS, MONTH_NAMES } from "../../../lib/constants";
 import { dateTimeTR, dateTR, monthLabel, num, pct, tl } from "../../../lib/format";
-import { purchaseVat, purchaseWithheld, roundedPurchaseVat } from "../../../lib/kdv";
+import { purchaseVat, roundedPurchaseVat, roundedPurchaseWithheld } from "../../../lib/kdv";
 import { invoiceSourceLabel } from "../../../lib/import-labels";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "../../../lib/invoice-branch";
 import { monthKasa, salesMonthKasa, type MonthKasa } from "../../../lib/asilpos/kasa";
@@ -1467,7 +1467,6 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
     // Cari takipteki faturada panelde sayılan ödemeler düşülür (allocated, ledgerBase; src/lib/cari/balance.ts)
     const balance = openBalance({ payable: inv.payable, unpaid: inv.unpaid, outstanding: outstanding?.get(inv.id) ?? inv.outstanding ?? null, allocated: inv.allocated, ledgerBase: inv.ledgerBase });
     const vat = purchaseVat(inv);
-    const withheld = purchaseWithheld(inv);
     ws.addRow({
       d: excelDate(inv.date),
       s: inv.supplier,
@@ -1483,7 +1482,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       v: Math.abs(vat - (inv.payable - net)) < 0.005 ? { formula: `J${r}-H${r}`, result: roundedPurchaseVat(inv) } : roundedPurchaseVat(inv),
       p: inv.payable,
       m: { formula: `DATE(YEAR(A${r}),MONTH(A${r}),1)`, result: excelDate(`${monthOfDate(inv.date)}-01`) },
-      w: withheld > 0 ? ayKurus(tek, withheld) : null,
+      w: roundedPurchaseWithheld(inv, tek),
       pv: { formula: `J${r}-H${r}`, result: ayKurus(tek, inv.payable - net) },
       vkn: inv.supplierTaxNumber ?? null,
       ettn: inv.eInvoiceUuid ?? null,
@@ -1521,7 +1520,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
         ),
       ),
       pp: cell("pp", invoices.map((i) => (i.allocated && i.allocated > 0.005 ? ayKurus(tekOf(i), i.allocated) : 0))),
-      w: cell("w", invoices.map((i) => (purchaseWithheld(i) > 0 ? ayKurus(tekOf(i), purchaseWithheld(i)) : 0))),
+      w: cell("w", invoices.map((i) => roundedPurchaseWithheld(i, tekOf(i)) ?? 0)),
       pv: cell("pv", invoices.map((i) => ayKurus(tekOf(i), i.payable - (i.amount - i.discount)))),
     });
     tot.getCell("d").note = "Süzgeçte görünen faturaların toplamı. Aylık Alımlar bu satırı saymaz.";

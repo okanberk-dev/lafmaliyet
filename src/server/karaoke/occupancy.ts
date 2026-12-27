@@ -36,6 +36,7 @@ export async function loadOccupancySessions(from: Date, to: Date): Promise<OccSe
       totalMinor: k.totalMinor,
       bookedAt: k.bookedAt,
       cancelledAt: k.cancelledAt,
+      noShowAt: k.noShowAt,
       lastEvent: k.lastEvent,
       lastEventAt: k.lastEventAt,
       channel: k.channel,

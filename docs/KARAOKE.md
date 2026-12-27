@@ -110,7 +110,8 @@ grup olduğunu bilebilir):
   **Vazgeç** ya da **Yine de başlat** (uzatmada **Yine de uzat**). Onaylanınca kaydedilir ve işlem geçmişine "sitedeki
   rezervasyonla çakışmasına rağmen" diye düşer.
 - **Geçerli rezervasyon:** sitenin, iptal edilmemiş, ödeme sayfası açık bekleyen tutma değil, süresi dolup düşmemiş ya
-  da iade edilmemiş, panelde "bitti" denmemiş (onay bekleyen kasada ödemeli talep ve ödenmiş rezervasyon geçerlidir).
+  da iade edilmemiş, panelde "bitti" ya da "Gelmedi" denmemiş (onay bekleyen kasada ödemeli talep ve ödenmiş
+  rezervasyon geçerlidir).
   Uç uca gelen saatler (20:00'de biten, 20:00'de başlayan) çakışmaz. Uzatmada yalnız eklenen süre (şimdiki bitişten
   yeni bitişe) bakılır, uzatılan oturumun kendisi sayılmaz.
 - Panelde ileri bir saate oturum planlanmaz (sayaç hep şimdi başlar); geri açma (yanlışlıkla bitirilen oturum) süreyi
@@ -178,6 +179,45 @@ doluluktan ve aylık özetten çıkar: ikisi de iz bırakır.
 - Kurallar `src/lib/karaoke/timer-requests.ts` (saf; ekran ve sunucu aynı fonksiyonu çağırır), çekirdek
   `src/server/karaoke/timer.ts`, okuyucular `src/server/data/karaoke-requests.ts`. Migration yok: `staff_requests.kind`
   metin sütunu, tür listesi yalnız TypeScript'te.
+
+### Gelmedi
+
+26 Aralık 2026 (karar: docs/planlar/personel-yetki.md §5.1). Misafiri gelmeyen rezervasyon işaretlenir: oda boş sayılır,
+süre doldu alarmı çalmaz.
+
+- **Nerede:** Karaoke ekranında süren rezervasyonun kartında **Gelmedi**. Basınca sorar, onaylanınca kart kapanır;
+  bugünün listesinde sarı "Gelmedi" rozeti, saati, işaretleyenin adı ve **Geri al** durur. Son 30 gün listesinde de rozet
+  vardır.
+- **Süre:** rezervasyonun başlangıcından sonraki 30 dakika (0. ve 30. dakika dahil, 31. değil; saat sunucunun). Onay
+  istemez.
+- **Geri alma:** personel (müdür dahil) aynı 30 dakikada; yönetici rezervasyonun bitişine kadar, **Geri al** onda o süre
+  boyunca durur (şubelerle sınırlı yönetici yalnız karaokenin şubesi onunsa). Bitişten sonra kimse geri alamaz. Ret ne
+  yapılacağını söyler: yöneticiden geri almasını isteyin ya da hızlı sayacı başlatın. Odada o an başka oturum sürüyorsa
+  (rezervasyonsuz sayaç, uzayan önceki rezervasyon) sunucu geri almadan sorar: "Odada şu an: Rezervasyonsuz oturum
+  (bitişi 21:15). … Yine de geri alınsın mı?"; onaylanmadan yazmaz (`runningOthers`, `src/lib/karaoke/overlap.ts`).
+- **Kim:** sayacı bitirebilen herkes (`kayit.yaz`, karaokenin şubesi); sunucu yetkiyi ve şubeyi her basışta denetler.
+- **İşaretlenmeyen:** rezervasyonsuz sayaç, kapatılan saat, ödemesi beklenen tutma, iptal ya da iade edilmiş rezervasyon
+  ve sayacı kullanılmış rezervasyon (süresi uzatılmış ya da bitirilmiş; bitirilmişse önce **Geri aç**). Rezervasyonun
+  sayacı saatinde kendiliğinden başladığı için yalnız başlamış olması işaretlemeyi engellemez.
+- **İşaretliyken** sayaç, alarm ve kart yoktur; uzatmak "önce işareti geri alın ya da hızlı sayacı başlatın" der. Oda boş sayıldığı için aynı saate
+  rezervasyonsuz sayaç sorulmadan başlar.
+- **İz ve bildirim:** kim ve ne zaman `no_show_by`, `no_show_at` sütunlarında; İşlem geçmişine "Karaoke rezervasyonu
+  gelmedi işaretlendi" ve "Karaoke gelmedi işareti geri alındı · … · Ayşe işaretlemişti (20:12)" yazılır (adsız: "Oturum
+  #42 · 24 Eki 20:00–22:00 · 4 kişi"). Karaokenin şubesini gören ve cihazında karaoke bildirimleri açık yöneticilere bir
+  telefon bildirimi gider (işaretleyene gitmez; misafirin adı ve tutar yok); paneli öndeyse ekranda kısa yazı çıkar. Geri
+  alma bildirim göndermez.
+- **İkinci basış** bir şey değiştirmez, ikinci iz ve bildirim bırakmaz; iki kişi aynı anda bassa da böyledir (satır kilidi).
+- **Para ve site:** ödeme, iade ve sitedeki rezervasyon değişmez, siteye bir şey yazılmaz. Ödenmiş rezervasyonda iade
+  gerekiyorsa sitenin panelinden yapılır.
+- **Eşitleme** işareti silmez. Rezervasyonun başlangıcı sitede değişirse iki sütun boşalır: yeni saatte sayaç yine başlar
+  ve yeniden işaretlenebilir, eski saatine dönse de eski işaret geri gelmez (geçmiş alınırken de böyledir).
+- **Güncellemeden sonra** bar ekranı bir kez yenilenir: açık kalan eski sekme işareti tanımaz, sayacı saymayı sürdürür.
+- **Sayılar:** gelmeyen rezervasyon kullanılan süreye, "Bu ay"ın rezervasyon ve saat sayısına ve doluluğa girmez; ayrı
+  sayılır ("Bu ay" kartında ve Doluluk'ta **Gelmedi**). Sitede ödenmiş ücreti "Bu ay"ın cirosunda kalır (para geri
+  gitmedi), kasada ödenecek olanınki çıkar. İptal, iade (sürerken de) ve süresi dolan ödeme gelmeyen sayılmaz; iki ekran
+  aynı kurala bakar (`countsAsNoShow`). Claude bağlantısı ve asistan da gelmeyeni ayrı söyler (`gelmeyen`).
+- Kurallar `src/lib/karaoke/no-show.ts` (saf; ekran ve sunucu aynı fonksiyonu çağırır), çekirdek
+  `src/server/karaoke/timer.ts`, bildirim `src/server/karaoke/no-show-push.ts`. Göç 0159: iki boş olabilen sütun.
 
 ## Elle rezervasyon ve saati kapatma (22 Kasım 2026)
 
@@ -471,7 +511,7 @@ personele hiç gitmez. Oda hangi gün ve saatte dolu, hangisinde boş:
 
 | Gösterge | Hesap |
 |----------|-------|
-| Doluluk | Odanın dolu olduğu süre ÷ oda saatlerindeki açık süre. Dolu: başlangıçtan bitişe, uzatma dahil; erken bitirilen oturum bittiği anda boşalır, süre dolduktan sonraki "Haber verdim" uzatmaz. İptal, ödenmemiş tutma, süresi dolan ödeme ve iade (sürerken de) odayı tutmaz; kasada ödenecek onay bekleyen talep ve rezervasyonsuz sayaç tutar. Rozet: hemen önceki aynı uzunluktaki döneme göre puan farkı; yalnız iki dönem de verinin başladığı günden sonraysa ve rezervasyonsuz sayacın başladığı güne göre aynı taraftaysa (verisiz günlerle ya da yalnız site rezervasyonlarının sayıldığı günlerle kıyas yanıltırdı) |
+| Doluluk | Odanın dolu olduğu süre ÷ oda saatlerindeki açık süre. Dolu: başlangıçtan bitişe, uzatma dahil; erken bitirilen oturum bittiği anda boşalır, süre dolduktan sonraki "Haber verdim" uzatmaz. İptal, ödenmemiş tutma, süresi dolan ödeme ve iade (sürerken de) ve "Gelmedi" işaretli rezervasyon odayı tutmaz; kasada ödenecek onay bekleyen talep ve rezervasyonsuz sayaç tutar. Rozet: hemen önceki aynı uzunluktaki döneme göre puan farkı; yalnız iki dönem de verinin başladığı günden sonraysa ve rezervasyonsuz sayacın başladığı güne göre aynı taraftaysa (verisiz günlerle ya da yalnız site rezervasyonlarının sayıldığı günlerle kıyas yanıltırdı) |
 | Saat başına gelir | Sitede ödenmiş ya da kasada ödenecek rezervasyon ücretleri (KDV dahil) ÷ o rezervasyonların kullanılan saatleri: uzatma eklenmez (parası kasada alınır), erken bitirilen rezervasyon kullandığı saate bölünür, dönem sınırındaki oturum ücretinin payıyla girer. Alt satır: açık saat başına (ücretler ÷ oda saatleri; fiyatla doluluğu birlikte gösterir). Kasadaki karaoke (uzatma, rezervasyonsuz oturum) ve odadaki siparişler oturuma bağlanamadığı için girmez |
 | Uzatma | +15 / +30 dk ile uzatılan oturumlar ÷ oturumlar (rezervasyonlu ve rezervasyonsuz); uzatılanların ortalama ek süresi |
 | Son dakika iptal | Başlangıçtan önceki 24 saat içinde ya da sonra iptal edilen rezervasyonlar ÷ rezervasyonlar (iptaller dahil; ödeme sayfasında süresi dolan tutma rezervasyon değil). Anı bilinmeyen iptal ayrı sayılır, "son dakika" sayılmaz |
@@ -513,8 +553,10 @@ personele hiç gitmez. Oda hangi gün ve saatte dolu, hangisinde boş:
   iptal zilinin anı kullanılır. Geçmişten alınan iptallerin çoğunun anı bilinmez ("zamanı bilinmiyor"; ödemesiz
   iptalde sitenin son değişikliği kullanılır), eski ayların son dakika oranı bu yüzden alt sınırdır. Site
   `cancelledAt` gönderirse (isteğe bağlı) o kullanılır.
-- **Henüz yapılamayanlar:** gelmeyenler ("Gelmedi" düğmesi yok; personel **Erken bitir**'e basarsa oda o andan boş
-  sayılır, basılmazsa rezervasyonun süresi dolu sayılır), odadaki siparişler (uygulama siparişi bar ekranına "Masa"
+- **Gelmeyenler:** personel ilk 30 dakikada **Gelmedi**'ye basarsa rezervasyon ayrı sayılır (yukarıda › Gelmedi): dolu
+  süreye ve saat başına gelire girmez, rezervasyonlar arasında kalır (son dakika iptalin paydası değişmez). Basılmazsa
+  rezervasyonun süresi dolu sayılır.
+- **Henüz yapılamayanlar:** odadaki siparişler (uygulama siparişi bar ekranına "Masa"
   olarak gelir, odaya ait olduğu ayrılmıyor ve panel sipariş geçmişi tutmuyor), kasadaki karaoke parası (oturuma
   bağlı değil; AsilPOS'a geçildikten sonra kasanın karaoke satırları günlük gelir, `pos_daily_sales`, ama doluluk
   onları okumaz: oturumla eşleştirmek ayrı bir iş, docs/ASILPOS.md). Oda tek kabul edilir (site oda bilgisi göndermez);
@@ -559,7 +601,8 @@ hoparlörden çalmalı.
 | `src/server/site-link.ts` | Menü bağlantısıyla ortak: anahtar, sitenin adresi, imzalı istek (8 sn; [SITE-MENU.md](SITE-MENU.md)) |
 | `src/server/karaoke/board.ts` | Oturumlar, sürüm sayacı (ETag), ekran verisi |
 | `src/server/actions/karaoke.ts` | Hızlı sayaç, uzatma (ikisi de sitedeki rezervasyonla çakışmayı sorar), bitirme, geri açma, sayacı silme ve silme isteği, isteğin kararı (yönetici), elle eşitleme |
-| `src/server/karaoke/timer.ts`, `src/lib/karaoke/timer-requests.ts`, `src/server/data/karaoke-requests.ts` | Bitirme, geri açma, sayaç silme ve `karaoke-sil` isteğinin çekirdeği (işlem geçmişi aynı işlemde, önce oturum kilidi), saf kuralları (10 dakika, geri açma reddi, metinler) ve okuyucuları (bar ekranı, zil, Onaylar kartı) |
+| `src/lib/karaoke/no-show.ts`, `src/server/karaoke/no-show-push.ts` | "Gelmedi": süre, hangi rezervasyon, saati taşınan rezervasyon (saf, testli); yöneticilere telefon bildirimi |
+| `src/server/karaoke/timer.ts`, `src/lib/karaoke/timer-requests.ts`, `src/server/data/karaoke-requests.ts` | Bitirme, geri açma, "Gelmedi" ve geri alması, sayaç silme ve `karaoke-sil` isteğinin çekirdeği (işlem geçmişi aynı işlemde, önce oturum kilidi), saf kuralları (10 dakika, geri açma reddi, metinler) ve okuyucuları (bar ekranı, zil, Onaylar kartı) |
 | `src/app/panel/onaylar/karaoke-section.tsx`, `karaoke-cards.tsx` | Onaylar › Karaoke: sayaç silme istekleri |
 | `src/lib/karaoke/overlap.ts` | Çakışma kuralı: odayı tutan rezervasyon, aralık kesişimi, uyarı metni; ters yön (`roomBusyUntil`: siteden gelen rezervasyon ↔ süren rezervasyonsuz sayaç) (saf, testli) |
 | `src/app/panel/karaoke/orders-summary.tsx` | Ekranın üstündeki açık uygulama siparişi ve masa çağrısı satırı; pano Siparişler ekranında ([SITE-SIPARIS.md](SITE-SIPARIS.md)) |
@@ -573,6 +616,7 @@ hoparlörden çalmalı.
 | `src/server/karaoke/occupancy.ts`, `history.ts` | Doluluğun verisi (ad ve not okunmaz), oda saatleri; geçmişi siteden alma, KVKK temizliği ve sabah işinin karaoke adımı |
 | `src/server/actions/karaoke-doluluk.ts`, `src/app/panel/karaoke/doluluk/` | Oda saatleri ve geçmişi alma eylemleri (yalnız yönetici); Doluluk ekranı, ısı haritası, ay ay |
 | `tests/karaoke.test.ts`, `tests/web-push.test.ts`, `tests/ses-cikisi.test.ts`, `tests/karaoke-cakisma.test.ts`, `tests/karaoke-doluluk.test.ts` | İmza vektörleri, olaylar, evreler, alarm planı, adsız bildirim metni (push ve sekmenin sistem bildirimleri), şifreleme, hoparlör seçimi ve sessiz bildirim, çakışma uyarısı, doluluk |
+| `tests/karaoke-gelmedi.test.ts`, `tests/karaoke-gelmedi-db.test.ts` | "Gelmedi": 0., 30. ve 31. dakika, işaretlenmeyenler, ikinci ve aynı anda basış, geri alma (yönetici bitişe kadar, odada başka oturum varken soru), yetki ve şube, bildirim, site eşitlemesi, ay özeti ve doluluk (`SUBE_TEST_DATABASE_URL`) |
 | `tests/karaoke-istek.test.ts`, `tests/karaoke-istek-db.test.ts` | Sayaç silme kipi ve isteği, bitir ve geri aç izi, okuyucuların sızıntısı, kilit sırası yarışı (`ONAY_TEST_DATABASE_URL`) |
 | `tests/karaoke-elle.test.ts` | Elle rezervasyon ve saati kapatma: yanıtın eşlenmesi, `desk` / `block` (eski sitede türetme), ay özeti ve doluluktan çıkma, kapatılan saatle çakışma, personelin kaldırma kuralı, sayacın ve alarmın yolu (elle rezervasyon çalar, kapatılan saat hiç), geç başlangıç, cihazın varsayılanı |
 | `tests/karaoke-hatirlatma.test.ts`, `tests/karaoke-hatirlatma-db.test.ts` | Karaoke e-postaları: kurallar, sözler, şablonlar (ödeme vurgusu, konuda ad ve tutar yok), adresin şifreli durup silinmesi, tetikleyiciler; gerçek Postgres ve Resend'in sahte ucuyla gönderim, yineleme, vardiyaya göre alıcılar (`HATIRLATMA_TEST_DATABASE_URL`) |

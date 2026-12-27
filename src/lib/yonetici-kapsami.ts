@@ -389,6 +389,8 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/karaoke.ts#startKaraokeTimer": "sube",
   "src/server/actions/karaoke.ts#extendKaraokeSession": "sube",
   "src/server/actions/karaoke.ts#endKaraokeSession": "sube",
+  "src/server/actions/karaoke.ts#markKaraokeNoShow": "sube",
+  "src/server/actions/karaoke.ts#undoKaraokeNoShow": "sube",
   "src/server/actions/karaoke.ts#reopenKaraokeSession": "sube",
   "src/server/actions/karaoke.ts#deleteKaraokeTimer": "sube",
   "src/server/actions/karaoke.ts#reviewKaraokeDeleteRequest": "isletme",

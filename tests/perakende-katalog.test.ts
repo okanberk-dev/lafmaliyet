@@ -546,6 +546,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // raporun kafe yolu bugünkü gibi, katalog okunmaz: tests/kacak-magaza-db.test.ts)
     "src/server/perakende/kacak.ts",
     "src/app/panel/raporlar/kacak/magaza.tsx",
+    // Aynı raporun dışa aktarılan dosyası (docs/RAPORLAR.md › Dışa aktarma): aynı yükleyici, yalnız seçili perakende şubede
+    "src/app/api/export/rapor/route.ts",
     // Sesli asistanın kaçak okuması mağazada (20 Aralık 2026): aynı raporu (magazaKacakOku) yalnız tek perakende şube seçiliyken
     // çağırır; araç yönetime açık, tutarlar yalnız yöneticiye okunur (müdüre miktar). Kafede, "Tümü"de ve online kanalda kafenin
     // kaçak yolu bugünkü gibi, katalog okunmaz (tests/kacak-magaza-db.test.ts, tests/asistan-yabanci-para.test.ts)

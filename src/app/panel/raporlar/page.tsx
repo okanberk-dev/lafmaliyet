@@ -16,6 +16,7 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { businessDate } from "@/lib/cash-report";
 import type { Dil } from "@/lib/dil";
 import { bicim, type Bicim } from "@/lib/dil/bicim";
+import { raporAyi } from "@/lib/rapor-suzgec";
 import { shiftMonth } from "@/lib/reminders";
 import { COMPARE_SPANS, karsilastirmaSatiri, spanParam, type CompareFormat, type ComparePeriod } from "@/lib/sube-karsilastirma";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,8 @@ import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { compareEmpty } from "./compare-empty";
 import { ReportHeader } from "./header";
+import { donemBasligi } from "./ortak";
+import { RaporIndir } from "./rapor-indir";
 import { raporlarMetin } from "./raporlar-metin";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => raporlarMetin(dil).subeKarsilastirma);
@@ -75,8 +78,7 @@ async function BranchCompareContent({ searchParams }: { searchParams: PageProps<
   const tip = await seciliSubeTipi();
   const sp = await searchParams;
   const current = businessDate().slice(0, 7);
-  const asked = monthParam(sp.ay);
-  const last = asked && asked <= current ? asked : current;
+  const last = raporAyi(monthParam(sp.ay), current);
   const span = spanParam(sp.sure);
   const data = await loadBranchCompare(last, span);
   const months = Array.from({ length: PICKER_MONTHS }, (_, i) => shiftMonth(current, i - PICKER_MONTHS + 1));
@@ -88,6 +90,7 @@ async function BranchCompareContent({ searchParams }: { searchParams: PageProps<
         options={COMPARE_SPANS.map((n) => ({ value: String(n), label: n === 1 ? soz.birAy : soz.ayAdet(n), href: `${PATH}?ay=${last}&sure=${n}` }))}
       />
       <MonthPicker months={months} value={last} />
+      {data ? <RaporIndir rapor="karsilastirma" ad={soz.subeKarsilastirma} dil={dil} ay={last} sure={span} /> : null}
     </>
   );
   if (!data) {
@@ -127,13 +130,6 @@ async function BranchCompareContent({ searchParams }: { searchParams: PageProps<
   );
 }
 
-function periodTitle(p: ComparePeriod, data: BranchCompareData, dil: Dil): string {
-  const soz = raporlarMetin(dil);
-  const { monthLabel } = bicim(dil);
-  if (p.key !== "toplam") return `${monthLabel(p.key)}${p.key === data.current ? soz.buguneKadar : ""}`;
-  return soz.toplamDonem(monthLabel(data.months[0]), monthLabel(data.months[data.months.length - 1]));
-}
-
 function fmt(v: number | null, f: CompareFormat, { tl, pct, num }: Bicim): string {
   if (v === null) return "—";
   return f === "tl" ? tl(v) : f === "pct" ? pct(v) : num(v);
@@ -147,7 +143,7 @@ function PeriodCard({ period, data, dil }: { period: ComparePeriod; data: Branch
     <Card>
       <CardHeader
         icon={<Store />}
-        title={periodTitle(period, data, dil)}
+        title={donemBasligi(period, data, dil)}
         description={total ? soz.ayinToplamiOranlarToplamlarin(data.months.length) : undefined}
       />
       <TableWrap>

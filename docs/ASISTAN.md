@@ -260,7 +260,7 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
 | Kasa raporları | Gün sonu raporları, Z toplamı, kasa farkı, girilmemiş günler (en çok 92 gün) |
 | Arama | Ürün, hammadde, tedarikçi adları |
 | Zayi ve ikram | Ayın zayi ve ikram özeti ve en çok giden kalemler ya da bir günün kayıtları, AsilPOS satırları ve Z ile karşılaştırma (Zayi & ikram ekranı) |
-| Karaoke özeti | Ayın rezervasyon sayısı, saati, tutarı, iptalleri ve odanın doluluğu; yalnız toplamlar |
+| Karaoke özeti | Ayın rezervasyon sayısı, saati, tutarı, iptalleri, gelmeyenleri ve odanın doluluğu; yalnız toplamlar |
 | Hammadde fiyat geçmişi | Bir hammaddenin fiyat kayıtları (bir soruda en çok 31 gün) ya da son 30 günde fiyatı değişen hammaddeler |
 | Panel rehberi | Panelin belgelerinde arama (aşağıda Bilgi tabanı) |
 | Paraşüt'te bekleyen ürünler | Hammaddeye bağlanmayı bekleyen Paraşüt ürünleri (Paraşüt sayfasındaki liste) |

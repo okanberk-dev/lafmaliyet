@@ -296,6 +296,9 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
         return;
       }
       void refreshLive().then(() => refreshScreen(msg.kind));
+      // Karaoke misafiri gelmedi (yöneticiye; src/server/karaoke/no-show-push.ts): zil çalmaz, sekme öndeyken sistem
+      // bildirimi çıkmadığı için burada söylenir
+      if (msg.kind === "karaoke-gelmedi" && document.visibilityState === "visible" && msg.title) toast.info(msg.title, { id: "karaoke-gelmedi", description: msg.body, duration: 10_000 });
       if (msg.kind === "test") {
         if (prefs.sound) play("test");
         toast.success(msg.title ?? m.denemeBildirimi, { description: msg.body });

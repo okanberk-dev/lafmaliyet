@@ -13,7 +13,7 @@ import { encryptPayload, generateVapidKeys, isPushEndpoint, publicKeyOf, vapidAu
 
 /** Bildirimin içeriği (şifreli gider; service worker /sw.js gösterir) */
 export interface PushMessage {
-  kind: "karaoke" | "orders" | "reminders" | "approvals" | "shifts" | "test";
+  kind: "karaoke" | "karaoke-gelmedi" | "orders" | "reminders" | "approvals" | "shifts" | "test";
   title: string;
   body: string;
   /** Bildirime dokununca açılan panel adresi */

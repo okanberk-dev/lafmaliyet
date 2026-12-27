@@ -397,6 +397,7 @@ const summaryWith = (over: Partial<OccupancySummary>): OccupancySummary => ({
   sessions: { site: 10, panel: 2 },
   extension: { total: 12, extended: 0, rate: 0, avgMinutes: null },
   cancellations: { bookings: 12, cancelled: 0, late: 0, unknownTime: 0, lateRate: 0 },
+  noShows: 0,
   lead: { n: 0, missing: 0, avgDays: null, medianDays: null, sameDayShare: null },
   guests: { n: 0, avg: null },
   revenue: { minor: 0, hours: 0, sessions: 0, perHour: null, perOpenHour: null },

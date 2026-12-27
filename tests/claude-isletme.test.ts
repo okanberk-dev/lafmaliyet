@@ -227,7 +227,7 @@ test("karaoke_ozeti: ayın sayıları Karaoke ekranının kartıyla, göstergele
     const period = monthPeriod("2026-11", "2026-11-25");
     const doluluk = computeOccupancy(occ, period, { hours: DEFAULT_ROOM_HOURS });
     const y = karaokeAyi({ ay: "2026-11", stats }, { ...doluluk, period, hours: DEFAULT_ROOM_HOURS }, { base });
-    assert.deepEqual(y.rezervasyon, { sayi: stats.reservations, saat: Math.round(stats.hours * 100) / 100, tutar: Math.round(stats.revenueMinor) / 100, iptal: stats.cancelled });
+    assert.deepEqual(y.rezervasyon, { sayi: stats.reservations, saat: Math.round(stats.hours * 100) / 100, tutar: Math.round(stats.revenueMinor) / 100, iptal: stats.cancelled, gelmeyen: 0 });
     assert.deepEqual(y.rezervasyonsuzSayac, { sayi: stats.walkIns, saat: Math.round(stats.walkInHours * 100) / 100 });
     const kpi = kpiTexts(doluluk.summary);
     for (const [alan, k] of [["oran", "occupancy"], ["saatBasinaGelir", "revenue"], ["uzatma", "extension"], ["sonDakikaIptal", "cancel"], ["kacGunOnceden", "lead"]] as const)
@@ -240,10 +240,27 @@ test("karaoke_ozeti: ayın sayıları Karaoke ekranının kartıyla, göstergele
 test("karaoke_ozeti: kaydı olmayan bitmiş ay sıfır ve gerekçesiyle, uyarısız", () => {
   const period = monthPeriod("2026-10", "2026-11-25");
   const y = karaokeAyi({ ay: "2026-10", stats: monthStats([]) }, { ...computeOccupancy([], period, { hours: DEFAULT_ROOM_HOURS }), period, hours: DEFAULT_ROOM_HOURS }, { base });
-  assert.deepEqual([y.rezervasyon, y.rezervasyonsuzSayac, y.uyarilar], [{ sayi: 0, saat: 0, tutar: 0, iptal: 0 }, { sayi: 0, saat: 0 }, undefined]);
+  assert.deepEqual([y.rezervasyon, y.rezervasyonsuzSayac, y.uyarilar], [{ sayi: 0, saat: 0, tutar: 0, iptal: 0, gelmeyen: 0 }, { sayi: 0, saat: 0 }, undefined]);
   assert.equal(y.doluluk.gun, 31);
   assert.equal(y.doluluk.odaSaatleri, "12:00–00:00");
   assert.equal(y.doluluk.oneCikanlar.length, 1);
+});
+
+test("karaoke_ozeti: gelmeyen ayrı sayılır; kaynak cümlesi ve aracın açıklaması bunu söyler", () => {
+  const { dto } = rastgeleKaraoke(3);
+  const i = dto.findIndex((s) => s.source === "site" && s.status === "confirmed" && s.paymentStatus === "paid");
+  const isaretli = dto.map((s, k) => (k === i ? { ...s, noShowAt: s.startsAt, noShowBy: KISI } : s));
+  const period = monthPeriod("2026-11", "2026-11-25");
+  const yanit = (stats: ReturnType<typeof monthStats>) => karaokeAyi({ ay: "2026-11", stats }, { ...computeOccupancy([], period, { hours: DEFAULT_ROOM_HOURS }), period, hours: DEFAULT_ROOM_HOURS }, { base });
+  const [once, sonra] = [yanit(monthStats(dto)), yanit(monthStats(isaretli))];
+  assert.deepEqual([sonra.rezervasyon.gelmeyen, sonra.rezervasyon.sayi, sonra.rezervasyon.tutar], [1, once.rezervasyon.sayi - 1, once.rezervasyon.tutar], "ödenmiş ücret tutarda kalır");
+  assert.match(sonra.kaynak, /gelmeyen/i);
+  assert.match(sonra.kaynak, /ödediği ücret tutarda kalır/);
+  const kaynak = readFileSync(join(process.cwd(), "src/server/mcp/tools.ts"), "utf8");
+  const arac = kaynak.slice(kaynak.indexOf('name: "karaoke_ozeti"'));
+  assert.match(arac.slice(0, arac.indexOf("inputSchema")), /gelmeyen/i);
+  const istem = readFileSync(join(process.cwd(), "src/server/ai/assistant/prompt.ts"), "utf8");
+  assert.match(istem, /Ayın karaokesi:[^\n]*gelmeyen/);
 });
 
 // ---------------------------------------------------------------- hammadde_fiyat_gecmisi

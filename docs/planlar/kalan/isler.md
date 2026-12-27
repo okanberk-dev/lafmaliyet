@@ -60,9 +60,6 @@ Brief: same file, slice 3 and "Found on the way, separate fix": a full stockroom
 ### T13 `fiyati-degisen-etiketler` (KASA, large, risk medium)
 Brief: [etiket.md](etiket.md), K5. Additive migration `label_prints`. Includes one line for the PANEL hint text of T31 (the list's final name).
 
-### T14 `etiket-adet-ve-belge` (KASA, medium, risk low; after T13)
-Brief: same file, G6 and K6: one label per product on the shop floor, and "Etiketleri bas" on an applied goods receipt or transfer (`StokBelgeleri.tsx`, `MenuAdmin.tsx`, `server/routes/etiket.ts` source list). Default stays one label. No migration.
-
 ### T16 `telefon-bildirimleri` (PANEL, medium, risk medium)
 **Goal.** Late checklists and new requests reach the right phone.
 **Files.** `src/server/notify/checklist-alerts.ts:109`, `src/server/staff-requests/push.ts`, `src/server/notify/reachable.ts:66`, `src/server/push/send.ts`, `vercel.json`, `.github/workflows/kontrol-hatirlatma.yml`.
@@ -87,26 +84,12 @@ Brief: same file, G6 and K6: one label per product on the shop floor, and "Etike
 **Byte-identical.** The two cafes' screens and all receipts.
 **Carries the stale notes of docs/04 and docs/ASISTAN-SES.** Migration: none if stored like the display images.
 
-### T19 `karaoke-gelmedi` (PANEL, small, risk low)
-**Goal.** Mark a booking whose guests did not come. The decision is in docs/planlar/personel-yetki.md:1651.
-**Files.** `src/server/actions/karaoke.ts`, `src/lib/karaoke/desk.ts`, `history.ts`, `occupancy.ts`, `src/app/panel/karaoke/karaoke-board.tsx`, `desk-dialog.tsx`, `karaoke-metin.ts`.
-**Behaviour.** "Gelmedi" can be pressed without approval in the 30 minutes after the start; who and when is stored and administrators are notified; it can be undone in the same period. A session that has a timer cannot be marked. Occupancy counts it separately, not as used time.
-**Tests first.** Minute 0, 30 and 31; second press; undo; site sync does not clear the mark.
-**Docs.** docs/KARAOKE.md. **Migration.** Additive: `no_show_at`, who.
-
 ### T20 `ana-sube-zamanli-fiyat` (PANEL, medium, risk high)
 **Goal.** A planned price of the home branch reaches the site like the other branches' prices.
 **Files.** `src/lib/menu/site-aynasi.ts` ~95-118, `src/server/site-menu/sync.ts` (planned rows on unlink, ~404), docs/FIYATLAR.md:322-326 ("Açık işler, GEÇİŞ'ten önce").
 **Behaviour.** The planned price of the home branch is sent with the same rules; the moment it takes effect, site, till and panel show one price. First confirm with the site contract that it accepts the row for the home branch; if not, stop and move this to the outside list.
 **Tests first.** Plan added, changed, cancelled, reached; restart in between; 422 answer.
 **Byte-identical.** Menu bytes when there is no plan. No migration.
-
-### T21 `raporlar-disa-aktar` (PANEL, medium, risk medium)
-**Goal.** Reports can be handed to the accountant.
-**Files.** `src/app/panel/raporlar/**`, `src/app/api/export/` (route, `workbook.ts:1440` has the withholding column), `src/lib/muhasebe/paket.ts` ~318-338, `src/app/panel/raporlar/kacak`.
-**Behaviour.** Download button (Excel) on each report with exactly the figures on screen, same filter and rights. Withholding column in the accounting pack's invoice sheet, from the same source as the workbook. Kaçak shows a "Toplamda yok" row for what the total leaves out.
-**Tests first.** File totals equal screen totals; branch-limited user gets only their branches; formula-like text is escaped; pack without withholding has an empty column and the same sums.
-**Docs.** MUHASEBE-PAKETI.md:128. **Risk.** Shows an existing figure only; changes no tax rule. No migration.
 
 ### T22 `icgoru-yeni-turler` (PANEL, medium, risk low; after T21)
 **Files.** `src/lib/calc/icgoruler.ts:78` (nine kinds today), its data loader and texts.
@@ -138,12 +121,6 @@ Brief: same file, G6 and K6: one label per product on the shop floor, and "Etike
 **Behaviour.** The panel answers which ingredient already has an invoice that day, and the till warns before saving. The till accepts cost rows keyed by its own product id. **Order: the till's release first; the panel sends the new rows only to a till that announced the new contract version**, because installed tills reject the whole list when a row is unknown.
 **Tests first.** Old till + new panel and the reverse; one unknown row does not lose the others; no supplier or amount in the answer.
 **Byte-identical.** The cost list for old tills. No migration.
-
-### T29 `rapor-karsilastir` (KASA, medium, risk low)
-**Files.** `src/pages/reports/ReportsPage.tsx:563-590`, `server/services/reports.ts:305,705,730`; docs/08-*.md 506-514 and 711-720.
-**Behaviour.** "Karşılaştır" with the same day last week, the previous period or last year; tables then show period, comparison and percentage. The off-turnover report shows who approved complimentary and unpaid rows as well (today only voids). Where the approver was never stored the cell says so; nothing is guessed.
-**Tests first.** Partial day against the same hour; no data; division by zero; approver for each kind.
-**Byte-identical.** Report figures without comparison, CSV without comparison. **Carries the stale notes of docs/08.** No migration ([verify] `approver_id` in schema.ts:908, 1246, 1363 covers the kinds).
 
 ### T30 `paket-asama-yeniden-dene` (KASA, small, risk medium)
 **Files.** `server/delivery/live.ts` ~579 (`notifyParkedAt`), the package order screen, docs/PAKET-PLATFORMLARI.md:288.
@@ -201,7 +178,6 @@ Found by reading on 25 December; read the line and the code before changing it, 
 
 **KASA** (with the task in brackets, never alone)
 - [T17] docs/06-TEK-SISTEM.md: 25, 29-34, 45-46; docs/07-UZAKTAN-ERISIM.md: 50-55, 498, 512-520, 539-544, 565, 656-658, 660-661; docs/UZAKTAN-YONETIM.md: 46-47, 96-97, 356-357, 519; docs/DEMO.md: 28; docs/SKILLS.md: 9; README.md: 16, 19, 73, 164; PRODUCT.md: 8, 21, 39
-- [T29] docs/08: 260-261, 387-396, 506-508, 589, 623-626
 - [T30] docs/PAKET-PLATFORMLARI.md: 109-111, 318-319
 - [T18] docs/04-YAZARKASA.md: 885-886; docs/ASISTAN-SES.md: 144
 

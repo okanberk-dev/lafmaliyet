@@ -97,6 +97,9 @@ export interface KaraokeSessionDTO {
   lastEvent: KaraokeEvent | null;
   lastEventAt: string | null;
   createdBy: string | null;
+  /** "Gelmedi" işareti: ne zaman ve kim (yalnız bu saatin geçerli işareti; no-show.ts › noShowAtOf) */
+  noShowAt?: string | null;
+  noShowBy?: string | null;
   /** Köşkte alınan satır: elle rezervasyon (`booking`, köşkte ödenir) ya da kapatılan saatler (`block`); değilse null */
   desk: DeskKind | null;
   /** Sitede satırın yazıldığı an (rezervasyonun yapıldığı an; sayaçta boş): personelin elle satırı kaldırma süresi */
@@ -145,8 +148,18 @@ export function cancelledBadgeText(paymentStatus: PaymentStatus, refund: RefundK
 /** Ödemesi beklenen geçici tutma: saat ayrılmış ama rezervasyon henüz yok (ödenmezse kendiliğinden düşer) */
 export const isHold = (r: { status: KaraokeStatus; paymentStatus: PaymentStatus }) => r.status === "requested" && r.paymentStatus === "pending";
 
-/** Gerçek rezervasyon: iptal değil, ödemesi beklenen tutma değil, kapatılan saat değil */
-export const isLive = (r: { status: KaraokeStatus; paymentStatus: PaymentStatus; desk?: DeskKind | null }) => r.status !== "cancelled" && !isHold(r) && !isBlock(r);
+/** Misafiri gelmeyen rezervasyon (panelin işareti; docs/KARAOKE.md › Gelmedi) */
+export const isNoShow = (r: { noShowAt?: string | null }) => Boolean(r.noShowAt);
+
+/**
+ * İşareti "gelmeyen" sayılan rezervasyon: iptal, iade (sürerken de), süresi dolan ödeme ve ödenmemiş tutma değil. Ay kartı
+ * (month.ts) ve doluluk (occupancy.ts) aynı kurala bakar, iki ekranın sayısı ayrışmaz
+ */
+export const countsAsNoShow = (r: { status: KaraokeStatus; paymentStatus: PaymentStatus }) => r.status !== "cancelled" && r.paymentStatus !== "expired" && !isCancelledBooking(r) && !isHold(r);
+
+/** Gerçek rezervasyon: iptal değil, ödemesi beklenen tutma değil, kapatılan saat değil, "Gelmedi" işaretli değil */
+export const isLive = (r: { status: KaraokeStatus; paymentStatus: PaymentStatus; desk?: DeskKind | null; noShowAt?: string | null }) =>
+  r.status !== "cancelled" && !isHold(r) && !isBlock(r) && !isNoShow(r);
 
 /**
  * İptal edilmiş gerçek rezervasyon: iptal (ödeme sayfasında süresi dolan tutma değil) ya da iade. Doluluk haritasının
@@ -280,26 +293,27 @@ export function pushMessages(
 
 // ---------------------------------------------------------------- Sayaç
 
-export type Phase = "held" | "cancelled" | "closed" | "upcoming" | "active" | "overtime" | "done";
+export type Phase = "held" | "cancelled" | "closed" | "noshow" | "upcoming" | "active" | "overtime" | "done";
 
 /** Süresi dolup susturulmayan oturum en çok bu kadar "süre doldu" görünür (sonra bitti sayılır) */
 const STALE_OVERTIME_MS = 6 * 3_600_000;
 
 /**
  * Sayaçta çalınacak oturum: onaylı ya da kasada ödenecek talep (köşkte alınan elle rezervasyon dahil) ya da panelden
- * açılan; iptal, ödenmemiş tutma ve kapatılan saat değil (kapatılan saatte sayaç başlamaz, alarm çalmaz)
+ * açılan; iptal, ödenmemiş tutma, kapatılan saat ve "Gelmedi" işaretli rezervasyon değil (sayaç başlamaz, alarm çalmaz)
  */
-export const isPlayable = (s: Pick<KaraokeSessionDTO, "status" | "paymentStatus" | "source"> & { desk?: DeskKind | null }) =>
-  s.source === "panel" || (s.status !== "cancelled" && !isHold(s) && !isBlock(s) && s.paymentStatus !== "expired" && s.paymentStatus !== "refunded");
+export const isPlayable = (s: Pick<KaraokeSessionDTO, "status" | "paymentStatus" | "source"> & { desk?: DeskKind | null; noShowAt?: string | null }) =>
+  s.source === "panel" || (s.status !== "cancelled" && !isHold(s) && !isBlock(s) && !isNoShow(s) && s.paymentStatus !== "expired" && s.paymentStatus !== "refunded");
 
 /**
  * Oturumun evresi. Kapatılan saat (köşkün elle kapattığı) hep "closed": hiçbir zaman sürmez, süresi dolmaz, bitmez
- * (sayaç ve alarm yok; ekranda "Kapalı").
+ * (sayaç ve alarm yok; ekranda "Kapalı"). "Gelmedi" işaretli rezervasyon da öyle: "noshow".
  */
 export function phase(s: KaraokeSessionDTO, nowMs: number): Phase {
   if (s.status === "cancelled" || s.paymentStatus === "refunded" || s.paymentStatus === "expired") return "cancelled";
   if (isBlock(s)) return "closed";
   if (isHold(s)) return "held";
+  if (isNoShow(s)) return "noshow";
   if (s.endedAt) return "done";
   const start = sessionStart(s);
   const end = sessionEnd(s);

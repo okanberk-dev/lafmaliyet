@@ -1114,6 +1114,13 @@
       "when": 1798274844803,
       "tag": "0158_magaza_raf_kayitlari",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1798311013155,
+      "tag": "0159_karaoke_gelmedi",
+      "breakpoints": true
     }
   ]
 }

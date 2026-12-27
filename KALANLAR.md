@@ -17,9 +17,9 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.175.0 (#650, müdür ekibine hatırlatıcı kurar; göç 0158'e kadar) |
-| Yayındaki kasa | 0.127.0 (#468, etiket için kendi kâğıt ölçüsü; göç 0044'e kadar) ya da 0.128.0 (#469, göç 0045) |
-| Açık PR, yarım iş | Kasa #468 ve #469 26 Aralık 21:30'da denetimdeydi. Hâlâ açıksa **önce onlar** bitirilir, sırayla: #469, #468'in üstündedir (T13: fiyatı değişen ürünlerin etiket listesi; incelendi, bulguları düzeltiliyor). #468 birleşince #469'a ana dal alınır, denetimler yeşilse birleştirilir. İkisi de birleştiyse bu satır eskidir. Yarım dal: T26'da yazılı |
+| Yayındaki panel | 0.177.0 (raporlar dosya olarak iner, #653; karaokede "gelmedi" işareti, #652; göç 0159'a kadar) |
+| Yayındaki kasa | 0.129.0 (#470, raftaki adet kadar ve belgeden etiket; göç 0045'e kadar) ya da 0.130.0 (#471, raporlarda karşılaştırma) |
+| Açık PR, yarım iş | Kasa #471 (T29 `rapor-karsilastir`) 26 Aralık gecesi incelemede ve denetimdeydi. Hâlâ açıksa **önce o** bitirilir: inceleme bulguları PR'ın yorumunda ya da son commit'lerinde, sonra yeşil denetim ve `scripts/pr-birlestir.sh`. Birleştiyse bu satır eskidir. Yarım dal: T26'da yazılı |
 | Sıradaki iş | aşağıdaki tablonun 1. satırı (T09) |
 <!-- /durum -->
 
@@ -71,24 +71,21 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 | 1 | T09 | panel | Depoyu bölüm bölüm sayma: bir bölümün sayımı ürünün öbür bölümlerini boşaltmaz | BÖLÜM §4 ve dilim 2. Çok büyük, göçlü; önce kural gerçek kodla kanıtlanır |
 | 2 | T10 | panel | Bölüm sayımı açıkken yerleştirme; tam depo sayımında ürün başına tek an düzeltmesi | BÖLÜM dilim 3 ve ayrı düzeltme (örnek 16). T09'dan sonra |
 | 3 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
-| 4 | T14 | kasa | Satış alanındaki adet kadar etiket; uygulanmış mal kabulden etiket basma | ETİKET G6, K6. T13'ten sonra |
-| 5 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
-| 6 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
-| 7 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
-| 8 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
-| 9 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 10 | T21, T22 | panel | Raporlar muhasebeciye verilecek dosya olarak iner; dört yeni içgörü | KALAN |
-| 11 | T29 | kasa | Raporlarda dönem karşılaştırma | KALAN |
-| 12 | T19 | panel | Karaokede "gelmedi" işareti | KALAN. Göçlü (yalnız yeni sütun) |
-| 13 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
-| 14 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 15 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 16 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 17 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 18 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 19 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 4 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
+| 5 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
+| 6 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
+| 7 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
+| 8 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
+| 9 | T22 | panel | Dört yeni içgörü | KALAN |
+| 10 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
+| 11 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 12 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 13 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 14 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 15 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 16 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04–T08, T11, T12, T13 (#469), T15, T23, T27 ve İngilizcenin P1–P3 dilimleri.
+Bitenler: T01, T02, T04–T08, T11, T12, T13 (#469), T14 (#470), T15, T19 (#652), T21 (#653), T23, T27, T29 (#471) ve İngilizcenin P1–P3 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası
@@ -106,6 +103,7 @@ bırakıyordu.
 - Etiket: bütün satırlar açıkken küçük yazılar okunuyor mu, barkod ilk okutmada geçiyor mu.
 - Etiketin kendi boyu (kasa 0.127.0): "Başka boy" ile ruloya uyan ölçü, kesiksiz ve ortalı çıkıyor mu; büyük etikette parçalar
   arasında çizgi var mı. Fiyatı değişen birkaç üründe listeden toplu basma (kasa 0.128.0).
+  Bir mal kabulden "Etiketleri bas" ve "Satış alanındaki adet kadar" (kasa 0.129.0).
 - İngilizce Windows kasası: Başlat menüsündeki adlar, "Setup notes", bilgisayar açılınca başlangıç penceresi ve müşteri ekranı,
   "Till preparation"ın dört sorusu.
 - Depoyu bölümlere ayırma (açık sayım kapandıktan sonra): on rafı tek seferde açma, "ürünün hepsi" ve "1 adet" ile okutma, raf

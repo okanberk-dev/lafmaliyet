@@ -6,6 +6,7 @@
  */
 
 import type { Invoice } from "./calc/types";
+import { ayKurus } from "./money";
 
 type PurchaseVatInput = Pick<Invoice, "amount" | "discount" | "payable"> & { vat?: number | null };
 
@@ -52,4 +53,14 @@ export function purchaseWithheld(inv: PurchaseVatInput): number {
   if (vat === null) return 0;
   const withheld = vat - (inv.payable - (inv.amount - inv.discount));
   return withheld > 0.01 ? withheld : 0;
+}
+
+/**
+ * Dosyaya yazılan tevkifat: `purchaseWithheld`, ayın kuralıyla kuruşa yuvarlı (`tekKurus`: motorun `tekKurusAt(belgenin
+ * ayı)`); tevkifatsız faturada null (hücre boş kalır). Çalışma kitabının ve muhasebe paketinin "Tevkifat (KDV-2)" sütunu
+ * bu tek fonksiyondan (tests/muhasebe-paketi-kdv.test.ts)
+ */
+export function roundedPurchaseWithheld(inv: PurchaseVatInput, tekKurus: boolean): number | null {
+  const withheld = purchaseWithheld(inv);
+  return withheld > 0 ? ayKurus(tekKurus, withheld) : null;
 }

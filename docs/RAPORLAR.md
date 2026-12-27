@@ -31,6 +31,30 @@ yükleyiciler `src/server/data/` altında aynı adlarla (`kacak.ts`, `kayip-onle
 `tests/raporlar-db.test.ts` (dört yükleyici canlı şemayla; ay rakamları Gelir-gider'in şube görünümüyle aynı; kaçak
 raporu AsilPOS'a geçmiş Marina'da sayım, satış ve fiyatla uçtan uca; kör sayımın değişikliği değiştirene).
 
+### Dışa aktarma (0.177.0)
+
+Dört raporun başlığında, ay seçicinin yanında **Dışa aktar** düğmesi var: ekrandaki raporu aynı ay, dönem, görünüm ve
+şubeyle .xlsx dosyası olarak indirir. Yalnız ekranda rapor varken çizilir (şube sorulurken, sayım yokken düğme yok).
+
+- **Rakamlar ekranınkidir.** Uç (`src/app/api/export/rapor/route.ts`) ekranın yükleyicisini çağırır, ikinci hesap yapmaz;
+  ay ve görünüm ekranla aynı işlevden okunur (`src/lib/rapor-suzgec.ts`), notlar ekranla aynı yerden yazılır
+  (`src/app/panel/raporlar/ortak.ts`). Sayılar sayı olarak yazılır, para birimi biçimdedir; yöneticinin dosyasında
+  yuvarlanmaz, müdürünkinde ciro tam lira, oran binde birdir (ekranındaki yuvarlama). Ekranın "—" yazdığı yerde hücre boştur (bilinmiyor, sıfır değil); "ciro yok", "fiyat yok", "gelmiyor" gibi sözler olduğu gibi.
+- **İçerik:** Şube karşılaştırma'nın bütün dönemleri tek sayfada; İşçilik / ciro'da ay ve seçili görünüm (haftalar ya da
+  günler); Kaçak raporu'nda üç toplam ve bütün kalemler (satırın dökümü ayrı sütunlarda); Kayıp önleme'nin her tablosu bir
+  sayfada, "Dikkat" sütunu ekranın işaretiyle, "AsilPOS'tan gelmeyenler" bildirimi başta. "Tümü"nün dosyası toplamın dışında kalan şubeyi de yazar ("Toplamda yok").
+- **Yetki ekranınkiyle aynı, uçta denetlenir** (`rapor.sube`). Yönetici dört raporu; müdür yalnız İşçilik / ciro'yu alır:
+  kendi şubesi, haftalık görünüm, işçiliğin tutarı olmadan. Personel hiçbirini almaz. Şubelerle sınırlı yönetici yalnız
+  kendi şubelerini. Bilinmeyen rapor, bilinmeyen, kapalı ya da kişinin görmediği şube 404 alır; şubenin para biriminde kapalı
+  rapor dosya olarak da kapalıdır (409).
+- **Dil ve ad:** dosya indirenin dilindedir (mağazanın Kaçak raporu ekranı gibi mağaza ekranlarının dilinde). Ad marka,
+  rapor, dönem ve şubedir (`laffogato-kayip-onleme-2026-09-2026-11-marina.xlsx`); dosyada birden çok şube varsa (Yan yana
+  kipi, "Tümü") adında şube yoktur. Kişinin yazdığı ad "=" ile başlasa da
+  metin hücresidir, formüle dönmez.
+
+Testler: `tests/rapor-dosyasi.test.ts` ve veritabanında `tests/rapor-dosyasi-db.test.ts` (dosyanın her satırı ve toplamı
+ekranın çizdiğiyle karşılaştırılır; yetkiler, şube reddi, dil, şilin).
+
 ## Şube karşılaştırma
 
 `/panel/raporlar`. Birden çok ay seçiliyse önce dönemin toplamı, sonra aylar yeniden eskiye; her kartta satırlar,
@@ -110,6 +134,8 @@ TL = fark × malzemenin ay sonu birim maliyeti (Stok sayımı'nın fiyatı, `uni
   satışı düşülmedi) ya da ürüne bağlanmamış / reçetesi boş satış ve zayi satırı (tüketimi düşülmedi).
 - **Şube** (3 Aralık 2026, TUT-1 PR-7): rapor seçili şubenin sayımı, tahmini stoğu ve faturalarıyla; önceden yalnız
   Marina'nındı. "Tümü" ya da online kanal seçiliyken iki kasa açıksa önce şube sorulur (`sube-sec`, Stok sayımı gibi).
+  "Tümü"de başlığın altında öbür raporlardaki "Toplamda yok: Nairobi (Kenya şilini)" satırı da var (0.177.0): sorulan
+  şubelerde olmayan mağazanın kendi Kaçak raporuna götürür.
 - Durumlar: şube AsilPOS'a geçmediyse (geçiş günü yok) rapor yok, "Bu şube için tahmini stok yok" (`asilpos-yok`); ay
   bitmediyse yok (ay sonu sayımı ay bitince); seçilen ay şubede sayılmadıysa "sayım yok" ve Stok sayımı'na bağlantı.
   Seçicide şubenin sayıldığı bitmiş aylar.
@@ -122,7 +148,8 @@ TL = fark × malzemenin ay sonu birim maliyeti (Stok sayımı'nın fiyatı, `uni
 Mağaza şubesinde (iş türü perakende; Kenya'daki mağaza ve Türk lirasıyla çalışan bir mağaza da) reçete, hammadde ve genel
 fire yoktur: rapor mağazanın sayımlarındandır (`src/app/panel/raporlar/kacak/magaza.tsx`, veri
 `src/server/perakende/kacak.ts`, hesap `src/lib/perakende/kacak.ts`). Kafe şubesinde, "Tümü"de ve online kanalda rapor
-yukarıdaki gibidir; Tuzla, Marina ve "Tümü"nün çizimi önceki sayfanınkiyle bayt bayt aynıdır (`tests/kacak-magaza-db.test.ts`).
+yukarıdaki gibidir; Tuzla, Marina ve "Tümü"nün çizimi, sonradan eklenen "Toplamda yok" satırı ve Dışa aktar düğmesi dışında,
+önceki sayfanınkiyle bayt bayt aynıdır (`tests/kacak-magaza-db.test.ts`).
 
 ```
 fark = sayılan − beklenen (kasanın sayım sonucu: t*'daki stok = önceki sayım + mal kabul − satış − stok çıkışı)

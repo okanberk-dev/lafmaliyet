@@ -131,7 +131,8 @@ test("karaoke: kilitli personelin eylemleri, canlı uç, Bugün ve bildirim kara
   const users = actions.match(/const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;\n\s+await assertKaraokeBranch\(me\);/g) ?? [];
   const all = actions.match(/const me = (?:adminActor\()?await requireCan\("kayit\.yaz"(?:, "\w+")?\)\)?;/g) ?? [];
   assert.equal(users.length, all.length);
-  assert.equal(all.length, 9);
+  // 26 Aralık 2026: "Gelmedi" ve geri alması da (markKaraokeNoShow, undoKaraokeNoShow)
+  assert.equal(all.length, 11);
   assert.match(actions, /if \(at === null \|\| \(await staffBranchRefusal\(me, at\)\)\) throw new UserError\(KARAOKE_ELSEWHERE\);/);
   const live = read("src/app/api/canli/route.ts");
   assert.match(live, /const karaokeHere = canOpenFor\(me, "\/panel\/karaoke"\) && featureInScope\("karaoke", scope, branchRows\);/);

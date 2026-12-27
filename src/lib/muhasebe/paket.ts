@@ -31,6 +31,11 @@ export interface PackageInvoice {
    * Faturada yazan KDV toplamı doluysa o; 0, boş ya da net tutarın %20'sini aşıyorsa ödenecek − net. Ham `invoices.vat` değil
    */
   vat: number;
+  /**
+   * Tedarikçiye ödenmeyen KDV (tevkifat; alıcı 2 No.lu beyannameyle öder), kuruşa yuvarlı: src/lib/kdv.ts
+   * roundedPurchaseWithheld (çalışma kitabının Tevkifat sütunuyla tek kaynak). Tevkifatsız faturada boş
+   */
+  withheld?: number | null;
   payable: number;
   unpaid: boolean;
   branch: string;
@@ -332,6 +337,8 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
     { key: "branch", header: "Şube", width: 16 },
     { key: "source", header: "Kaynak", width: 12 },
     { key: "status", header: "Dönem notu", width: 34 },
+    // Sonda: öbür sütunların yeri değişmesin (muhasebecinin hazır formülleri)
+    { key: "withheld", header: "Tevkifat (KDV-2)", width: 13, fmt: MONEY },
   ];
   const inv = sheet(wb, "Faturalar", invCols, `${title} faturaları`);
   for (const i of d.invoices)
@@ -349,9 +356,18 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
       branch: i.branch,
       source: i.source,
       status: i.status ?? "",
+      withheld: i.withheld ?? null,
     });
   const countedInv = d.invoices.filter((i) => !i.held && i.accountDate.slice(0, 7) === d.month);
-  finish(inv, invCols, d.invoices.length, { amount: sum(countedInv.map((i) => i.amount)), discount: sum(countedInv.map((i) => i.discount)), vat: s.invoiceVat, payable: s.invoicePayable }, "Bu ay fatura yok");
+  // Ayın faturalarında tevkifat yoksa toplamı da boş
+  const withheld = countedInv.flatMap((i) => i.withheld ?? []);
+  finish(
+    inv,
+    invCols,
+    d.invoices.length,
+    { amount: sum(countedInv.map((i) => i.amount)), discount: sum(countedInv.map((i) => i.discount)), vat: s.invoiceVat, payable: s.invoicePayable, ...(withheld.length ? { withheld: sum(withheld) } : {}) },
+    "Bu ay fatura yok",
+  );
   if (d.invoices.length) branchVatNote(inv, "date");
 
   // ---------------------------------------------------------------- Harcamalar

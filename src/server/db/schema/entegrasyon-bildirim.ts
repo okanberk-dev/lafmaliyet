@@ -478,6 +478,12 @@ export const karaokeSessions = pgTable(
     /** Erken bitirildi ya da süre dolunca "haber verdim" denildi: alarm susar */
     endedAt: timestamp("ended_at", { withTimezone: true }),
     endedBy: text("ended_by"),
+    /**
+     * Misafir gelmedi: ne zaman ve kim işaretledi (docs/KARAOKE.md › Gelmedi). Panelindir; eşitleme yalnız başlangıç
+     * değişince boşaltır (işaret konduğu saatindir: src/lib/karaoke/no-show.ts › noShowAtOf)
+     */
+    noShowAt: timestamp("no_show_at", { withTimezone: true }),
+    noShowBy: text("no_show_by"),
     createdBy: text("created_by"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
