@@ -1750,9 +1750,11 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     await kasa.ozet();
     const eksik = (await y.urununBolumleri(kisi.mudur, SUBE, depo.id, eksi, db))?.eksik;
     assert.equal(eksik, 2);
-    const duzelt = (adet: number) => y.bolumTasi(kisi.mudur, SUBE, { islemId: randomUUID(), depoId: depo.id, kaynakBolumId: x, hedefBolumId: null, satirlar: [{ urunId: eksi, adet }], duzeltme: { urunId: eksi, adet: 2 }, okundu: once }, db);
-    // Eksiğin üstündeki adet düzeltme değildir: sayılan bölümden ikinci kez çıkardı
+    const duzelt = (adet: number, ...ek: { urunId: number; adet: number }[]) =>
+      y.bolumTasi(kisi.mudur, SUBE, { islemId: randomUUID(), depoId: depo.id, kaynakBolumId: x, hedefBolumId: null, satirlar: [{ urunId: eksi, adet }, ...ek], duzeltme: { urunId: eksi, adet: 2 }, okundu: once }, db);
+    // Eksiğin üstündeki adet ve başka ürün düzeltme değildir: sayılan bölümden ikinci kez çıkardı
     await red(duzelt(4), SAYILDI);
+    await red(duzelt(2, { urunId: urun, adet: 1 }), SAYILDI);
     await duzelt(2);
   });
 

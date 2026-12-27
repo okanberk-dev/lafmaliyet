@@ -28,7 +28,7 @@ import {
 } from "../src/lib/barkod/algilayici";
 import { barkodCoz, gs1SaglamaHanesi, gs1Tutar, upcEGenislet, upcETutar } from "../src/lib/barkod/bicim";
 import { okuyucuEtkin, okuyucuKapsamdaEtkin } from "../src/lib/barkod/etkin";
-import { odakGeriAlinsinMi } from "../src/lib/barkod/odak";
+import { odakGeriAlinsinMi, odakIstenince } from "../src/lib/barkod/odak";
 import { barkodMetinleri, BARKOD_METINLERI, okunamadiMetni } from "../src/lib/barkod/metin";
 import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
 import { ALL_BRANCHES } from "../src/lib/branches";
@@ -638,6 +638,16 @@ test("okutma kutusu odağı yalnız boşluktan ve dokunarak geçilen düğmeden 
   assert.equal(odakGeriAlinsinMi("kendi-dugmesi", "isaretci"), false);
   assert.equal(odakGeriAlinsinMi("pencerede", "isaretci"), false);
   assert.equal(odakGeriAlinsinMi("diger", "isaretci"), false, "başka yazı kutusu");
+  assert.equal(odakGeriAlinsinMi("secici", "isaretci"), false, "açılan seçici");
+  assert.deepEqual([odakGeriAlinsinMi("zemin", "isaretci"), odakGeriAlinsinMi("zemin", "klavye")], [true, false], "sayfada boş yere dokunuldu; İçeriğe atla bağlantısı");
+});
+
+test("ekran odağı isteyince: seçimini bitiren seçiciden ve düğmeden alınır; klavyeyle gezinenden, yazı kutusundan ve pencereden alınmaz", () => {
+  for (const hedef of ["secici", "dugme", "zemin"] as const) assert.deepEqual([odakIstenince(hedef, "isaretci"), odakIstenince(hedef, null), odakIstenince(hedef, "klavye")], [true, true, false], hedef);
+  for (const giris of ["isaretci", "klavye", null] as const) {
+    assert.equal(odakIstenince("bos", giris), true);
+    for (const hedef of ["diger", "pencerede", "kendi-dugmesi"] as const) assert.equal(odakIstenince(hedef, giris), false, hedef);
+  }
 });
 
 // ── Biçim ve sağlama hanesi ───────────────────────────────────────────────────────────────────────────────────
