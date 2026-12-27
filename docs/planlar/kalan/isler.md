@@ -65,13 +65,6 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 **Behaviour.** The missing product, ingredient, price-suggestion and invoice-link cards (`urun_kapali_tut`, `zam_uyarisini_kapat`, `urun_ac`, `kasaya_islendi`, `hammadde_*`, `fiyat_*`, `fatura_okut`, `parasut_hammadde_degil`) with the limits in the table. The remaining cards (:707-758) are a later part of the same shape: cash plan and fixed cost first, checklists and karaoke next, view cards last.
 **Tests first.** As T24. No migration.
 
-### T28 `mal-girisi-fatura-ve-maliyet` (PANEL and KASA, two PRs, medium, risk high)
-**Goal.** Goods entered at the till are not counted a second time with their invoice, and products not bound to the site get a cost.
-**Files.** PANEL `src/server/asilpos/stok-girisi.ts` (only a general `faturali` flag), `src/lib/asilpos/costs.ts`; KASA `server/sync/lafmaliyet.ts:2024,2065`, `MalGirisiAdmin.tsx`. STOK-DEFTERI.md:332.
-**Behaviour.** The panel answers which ingredient already has an invoice that day, and the till warns before saving. The till accepts cost rows keyed by its own product id. **Order: the till's release first; the panel sends the new rows only to a till that announced the new contract version**, because installed tills reject the whole list when a row is unknown.
-**Tests first.** Old till + new panel and the reverse; one unknown row does not lose the others; no supplier or amount in the answer.
-**Byte-identical.** The cost list for old tills. No migration.
-
 ### T30 `paket-asama-yeniden-dene` (KASA, small, risk medium)
 **Files.** `server/delivery/live.ts` ~579 (`notifyParkedAt`), the package order screen, docs/PAKET-PLATFORMLARI.md:288.
 **Behaviour.** A stage the platform refused for good can be tried again from the till with one button; it is audited and rate-limited, and the alarm clears only when the platform accepts.

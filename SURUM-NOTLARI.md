@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.186.0 (27 Aralık 2026)
+
+- Kasada elle mal girilirken seçilen malzemenin aynı gün faturası da gelmişse kasa uyarır: aynı mal iki kez sayılmasın. Girişi engellemez. Kasanın 0.132.0 ve sonrası sürümü gerekir.
+- Siteye bağlı olmayan ürünlerin maliyeti de kasaya gider: kasanın raporlarında "maliyet yok" yerine maliyet ve kâr görünür. Kasa bunları gün kapanınca ya da "Maliyetleri çek" ile alır.
+- Mal girişi sayfası, stok dönemi açılmamış şubede personele de bugün kabul edilmiş eski tarihli faturanın uyarısını gösterir; önceden yalnız yönetici görüyordu.
+
 ## 0.185.0 (27 Aralık 2026)
 
 - Panel asistanına "Hatırla: raporlar kısa olsun" gibi kısa tercihlerinizi söyleyebilirsiniz; sonraki yanıtlarında bunlara uyar. Yalnız böyle, tek satırda yazdığınızı kaydeder.
