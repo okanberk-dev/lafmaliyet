@@ -14,6 +14,7 @@ import { cleanName, panelUrl, r2 } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
 import type { ToolDef } from "@/server/mcp/tools";
 
+import { hafizaTool, type MemoryToolDeps } from "./hafiza-tool";
 import { isletmeTools, type IsletmeToolDeps } from "./isletme-tools";
 import { islemRehberiFor, opTools, planTool, type OpToolDeps } from "./op-tools";
 import { readTools, type ReadToolDeps } from "./read-tools";
@@ -136,13 +137,15 @@ export function assistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps)
 /**
  * Bütün liste, sabit sırada: okuma araçları (Claude bağlantısınınkiler, panel rehberi, Paraşüt; sonra AsilPOS ve
  * operasyon: read-tools.ts; sonra sürekli stok: stok-tools.ts; sonra işletme okumaları: isletme-tools.ts), işlem rehberi, sonra işlem araçları (onay kartı) ve çok adımlı
- * planın aracı (verildiyse).
+ * planın aracı, en sonda hafıza (verildiyse).
  * Yapılandırılmış girdinin karmaşıklık sınırına sığan önek strict gider (toolParams): okuma araçları önce.
  */
-export function allAssistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps & OpToolDeps & ReadToolDeps & StockToolDeps & IsletmeToolDeps): AssistantTool[] {
+export function allAssistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps & OpToolDeps & ReadToolDeps & StockToolDeps & IsletmeToolDeps & Partial<MemoryToolDeps>): AssistantTool[] {
   // Çok adımlı planın aracı (AS1-4) listenin sonunda: önceki araçların baytları ve önbellek değişmez
   const plan = deps.planSteps ? [planTool({ planSteps: deps.planSteps })] : [];
-  return [...assistantTools(mcp, deps), ...readTools(deps), ...stockTools(deps), ...isletmeTools(deps), islemRehberiFor(deps) as unknown as AssistantTool, ...opTools(deps), ...plan];
+  // Hafıza da öyle: yalnız yöneticinin sohbetinde (docs/ASISTAN-ISLEMLER.md § 1.21)
+  const memory = deps.remember ? [hafizaTool({ remember: deps.remember })] : [];
+  return [...assistantTools(mcp, deps), ...readTools(deps), ...stockTools(deps), ...isletmeTools(deps), islemRehberiFor(deps) as unknown as AssistantTool, ...opTools(deps), ...plan, ...memory];
 }
 
 /**

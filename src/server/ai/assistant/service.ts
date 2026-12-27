@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/server/auth/dal";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { chatReceiptBlock } from "@/server/assistant-ops/receipt";
+import { memoryBlockFor } from "@/server/asistan-hafiza";
 import { withBranchScope } from "@/server/branch-scope";
 import { istekDili } from "@/server/dil";
 import { ekranKapsami } from "@/server/ekran-kapsami";
@@ -53,6 +54,8 @@ export const liveAssistantDeps: AssistantDeps = {
     return chatReceiptBlock(userId, photoId, scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null), await istekDili());
   },
   setup: async (page, me) => {
+    // Hafıza yalnız yöneticinin (Ayarlar'ı o açar: orada görür ve siler); rolü değişenin eski kayıtları okunmaz
+    const hafiza = me?.role === "admin" ? memoryBlockFor(me.id) : null;
     // Müdürün kapsamı kilitli şubesi (branchScope ve withBranchScope müdürün kilidini uygular); araçları ve istemi kendi (AS1-6)
     const [branch, dil] = await Promise.all([ekranKapsami(page?.branch), istekDili()]);
     const manager = me?.role === "manager";
@@ -64,6 +67,7 @@ export const liveAssistantDeps: AssistantDeps = {
       tools: manager ? MANAGER_TOOLS : ASSISTANT_TOOLS,
       toolCtx: { base: "", now },
       context: contextBlock({ today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.label }),
+      memory: await hafiza,
       scoped: (fn) => withBranchScope(branch.scope, fn),
     };
   },

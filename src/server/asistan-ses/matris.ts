@@ -103,6 +103,8 @@ export const ASLA_VERILMEYEN = [
   // Sayım satırı ve ay bazlı ayar kartları (AS1-6): onay kartlı yazma; ses kanalına yazma aracı eklenmez
   "sayim_miktari",
   "aylik_ayar_degistir",
+  // Panel asistanının hafızası (docs/ASISTAN-ISLEMLER.md § 1.21): bu kanal hafızaya yazmaz ve hafızayı okumaz
+  "hafiza_ekle",
   "islem_rehberi",
   "maas",
   "maaslar",

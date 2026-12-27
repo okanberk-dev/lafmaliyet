@@ -52,6 +52,8 @@ export interface AssistantSetup {
   tools: readonly AssistantTool[];
   toolCtx: ToolContext;
   context: string;
+  /** Kişinin hafıza bloğu (yalnız yöneticide, kaydı varsa; docs/ASISTAN-ISLEMLER.md § 1.21) */
+  memory?: string | null;
   /** Araçların okuması bu sarmalayıcının içinde çalışır (seçili şube; withBranchScope) */
   scoped<T>(fn: () => Promise<T>): Promise<T>;
 }
@@ -228,6 +230,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
             system: setup.system ?? SYSTEM_PROMPT,
             // Değişken blok (önbellek işaretinden sonra): tarih, şube ve açık ekranın tek satırı
             context: [setup.context, pageContextLine(parsed.data.page)].filter(Boolean).join("\n"),
+            memory: setup.memory,
             tools: setup.tools,
             toolCtx,
             history: parsed.data.history,

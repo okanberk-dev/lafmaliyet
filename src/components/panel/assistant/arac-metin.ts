@@ -60,6 +60,7 @@ export const aracMetin = katalog("asistan araç adları", {
     sayim_miktari: "Sayım kartı",
     aylik_ayar_degistir: "Ay bazlı ayar kartı",
     cok_adimli_plan: "Çok adımlı plan kartı",
+    hafiza_ekle: "Hafıza",
   },
   en: {
     ay_ozeti: "Month summary",
@@ -114,6 +115,7 @@ export const aracMetin = katalog("asistan araç adları", {
     sayim_miktari: "Stock count card",
     aylik_ayar_degistir: "Monthly setting card",
     cok_adimli_plan: "Multi-step plan card",
+    hafiza_ekle: "Memory",
   },
 });
 

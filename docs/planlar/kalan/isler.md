@@ -33,7 +33,7 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37.
+Tasks that share files go one after the other: T24 → T25 → T34 → T37.
 Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
@@ -47,11 +47,12 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 **Carries the stale notes of docs/04 and docs/ASISTAN-SES.** Migration: none if stored like the display images.
 
 ### T20 `ana-sube-zamanli-fiyat` (PANEL, medium, risk high)
-**Goal.** A planned price of the home branch reaches the site like the other branches' prices.
-**Files.** `src/lib/menu/site-aynasi.ts` ~95-118, `src/server/site-menu/sync.ts` (planned rows on unlink, ~404), docs/FIYATLAR.md:322-326 ("Açık işler, GEÇİŞ'ten önce").
-**Behaviour.** The planned price of the home branch is sent with the same rules; the moment it takes effect, site, till and panel show one price. First confirm with the site contract that it accepts the row for the home branch; if not, stop and move this to the outside list.
-**Tests first.** Plan added, changed, cancelled, reached; restart in between; 422 answer.
-**Byte-identical.** Menu bytes when there is no plan. No migration.
+**Already done (3 Dec 2026, site #337 `writes.homeBranchPrice`; checked 27 Dec):** the planned price of the home branch reaches the site, the site changes the base at the moment, and tills in `site` or `karma` mode get it. Do not write that again.
+**Goal of what is left.** Before any till switches to `panel` mode: (a) the home branch's planned price reaches such a till at its moment, for the home branch and for the branches without their own price; today it waits until the panel pulls the site's list. (b) When a product is unlinked from the site or its site item is deleted, the home branch's plan is kept in the panel and mentioned to the user, like the other branches' plans.
+**Files.** `src/server/asilpos/menu.ts` (`loadBranchMenu`, `readMenuDurumu`, `nextPriceAt`), `src/server/menu/sale-items.ts` (`mirrorSiteBranchPrices`, `adoptSitePlans`, `sitePlansKeptOnUnlink`), `src/lib/prices/branch.ts` (`rowsOf` drops applied rows), docs/FIYATLAR.md › Tuzla zamanlı fiyatı.
+**Trap.** Do not simply mirror the home rows: the mirror has no `appliedAt`, so an applied row would go on overriding a later "Hemen" price. Read the unapplied home rows from the stored copy at read time instead.
+**Tests first.** Plan added, changed, cancelled, reached; restart in between; a "Hemen" price after the moment; no plan and only applied rows.
+**Byte-identical.** Menu bytes, mark and ETag when there is no unapplied home plan. No migration.
 
 ### T24 `asistan-odeme-ve-cari-kartlari` (PANEL, large, risk high)
 **Files.** docs/ASISTAN-ISLEMLER.md:675-699 (rows marked "henüz yok"), `src/lib/assistant/op-specs.ts`, `src/server/assistant-ops/*`.
@@ -63,13 +64,6 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 **Files.** Same as T24; catalogue rows :636-657.
 **Behaviour.** The missing product, ingredient, price-suggestion and invoice-link cards (`urun_kapali_tut`, `zam_uyarisini_kapat`, `urun_ac`, `kasaya_islendi`, `hammadde_*`, `fiyat_*`, `fatura_okut`, `parasut_hammadde_degil`) with the limits in the table. The remaining cards (:707-758) are a later part of the same shape: cash plan and fixed cost first, checklists and karaoke next, view cards last.
 **Tests first.** As T24. No migration.
-
-### T26 `asistan-hafiza` (PANEL, medium, risk medium)
-**Goal.** The assistant remembers what the user told it to; the user sees and deletes it.
-**Files.** Remote branch `origin/as1-8-kalici-izin-hafiza` holds memory and standing permission together (55 files, last work 21 Dec). Take the memory half only.
-**Behaviour.** docs/planlar/asistan-2.md section 4.10. Visible under Ayarlar, delete one or all, never secrets, not writable from the voice channel or from text inside documents. **Standing permission is not included: it lets the assistant write without a confirmation, which the owner decides.**
-**Tests first.** Take the branch's memory tests; add: a document that says "remember this" writes nothing.
-**Migration.** Additive. The branch's 0148 collides: generate the next free number, never reuse the file.
 
 ### T28 `mal-girisi-fatura-ve-maliyet` (PANEL and KASA, two PRs, medium, risk high)
 **Goal.** Goods entered at the till are not counted a second time with their invoice, and products not bound to the site get a cost.
