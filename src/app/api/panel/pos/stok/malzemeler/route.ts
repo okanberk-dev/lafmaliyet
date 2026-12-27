@@ -9,7 +9,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 /**
  * Kasadan mal girişinin malzeme listesi (ST1-4b; docs/ASILPOS.md › Kasadan mal girişi): etkin malzemeler, ad, kategori ve
- * girilebilen birimler (fiyat yok). Makine ucu: yalnız AsilPOS'un imzasıyla, oturumla açılmaz; önbelleğe alınmaz. Anahtar
+ * girilebilen birimler (fiyat yok); sorguda `v=2` söyleyen kasaya bugün ve dün deftere fatura kalemi girmiş malzemelerin
+ * kimliği de (`faturaKalemleri`). Makine ucu: yalnız AsilPOS'un imzasıyla, oturumla açılmaz; önbelleğe alınmaz. Anahtar
  * yoksa 503, imza tutmazsa 401, şube anahtarınki değilse 409
  */
 export async function GET(request: NextRequest) {

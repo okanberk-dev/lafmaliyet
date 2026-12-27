@@ -8,7 +8,7 @@ import { stokHata } from "@/lib/stok-hata-metin";
 import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate } from "@/lib/cash-report";
 import { addDays } from "@/lib/reminders";
-import { invoiceLineKey } from "@/lib/stok-defteri/mal-girisi";
+import { invoiceLineKey, STOCK_ENTRY_BACK_DAYS } from "@/lib/stok-defteri/mal-girisi";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { loadLedgerInflows } from "@/server/data/stok-defteri-giris";
 import { schema as s, type DB } from "@/server/db";
@@ -89,4 +89,17 @@ export async function invoiceLineDays(db: Pick<DB, "select">, branchId: string, 
   const keys = new Set<string>();
   for (const [ingredientId, list] of moves) for (const m of list) if (m.kind === "fatura" && m.date >= from && m.date <= to) keys.add(invoiceLineKey(m.date, ingredientId));
   return [...keys].sort();
+}
+
+/**
+ * Aynı gün fatura kalemi uyarısının TEK okuması: panelin mal girişi formu, asistanın mal girişi kartı ve kasanın malzeme
+ * listesi ucu (docs/STOK-DEFTERI.md §10b, docs/ASILPOS.md › Kasadan mal girişi) anahtarları buradan alır, hiçbiri pencereyi
+ * kendi kurmaz. Pencere yazılabilen en eski günden (yöneticinin `STOCK_ENTRY_BACK_DAYS` günü) bugüne; yalnız bugüne ya da
+ * düne yazan da bunu okur ve kendi gününü süzer: sürekli stok dönemi yokken bugün kabul edilen eski tarihli fatura dar
+ * pencerede görünmezdi. Pencerenin bugüne dek uzaması eski bir günün sonucunu değiştirmez: kabul edilen kalem kabul günü ile
+ * fatura tarihinin geç olanında girer, daha önce değil (`splitInvoiceEntries`). Salt okur.
+ */
+export function entryInvoiceLineDays(db: Pick<DB, "select">, branchId: string, now: Date = new Date()): Promise<string[]> {
+  const today = businessDate(now);
+  return invoiceLineDays(db, branchId, addDays(today, -STOCK_ENTRY_BACK_DAYS), today);
 }

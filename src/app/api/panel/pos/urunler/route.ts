@@ -8,7 +8,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 /**
  * AsilPOS'un ürün maliyetleri (docs/ASILPOS.md › Ürün maliyetleri): siteye bağlı ürünlerin reçete birim maliyeti (kuruş,
- * KDV hariç) `{ version: 1, now, items: [{ siteMenuId, slot, name, size, costMinor, active }] }`. Makine ucu: yalnız
+ * KDV hariç) `{ version: 1, now, items: [{ siteMenuId, slot, name, size, costMinor, active }] }`; sorguda `v=2` söyleyen
+ * kasaya siteye bağlı olmayan ürünler de (`siteMenuId`siz, satış kaleminin kimliğiyle). Makine ucu: yalnız
  * AsilPOS'un imzasıyla (ASILPOS_SYNC_SECRET), oturumla açılmaz; önbelleğe alınmaz. Anahtar yoksa 503, imza tutmazsa 401.
  */
 export async function GET(request: NextRequest) {

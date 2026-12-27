@@ -321,15 +321,19 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   transferden, eksi bakiye gri "Giriş kaydı yok". **Varsayılan:** şubenin fatura bağlantısı varsa faturalı. Kip hesabı değiştirmez,
   yalnız uyarının dilini; ayrıca mal girişi formunun (panel ve kasa) "faturalı mal burada yeniden girilmez" uyarısı kip seçildiyse
   ondan gelir (faturasız şubede çıkmaz). Faturayla stok girişi ayarı (§9) aynı grupta, değişmeden kalır.
-- **Aynı gün fatura kalemi uyarısı** (ST1-4c (6), 19 Aralık 2026; panelin formu ve asistanın mal girişi kartı): mal girişinde
+- **Aynı gün fatura kalemi uyarısı** (ST1-4c (6), 19 Aralık 2026; panelin formu, asistanın mal girişi kartı ve kasanın formu): mal girişinde
   seçili gün ve satırın malzemesi için şubenin defterine girmiş bir fatura kalemi varsa satırın altında uyarı çıkar: "Bu gün bu
   malzemenin fatura kalemi deftere girdi" ve altında "Faturalı malı yeniden girmeyin, iki kez sayılır." **Engel değil**: kayıt yine yazılır
   (aynı gün aynı malzemeden faturasız ikinci bir teslimat olabilir). Düzeltmede ve transferde çıkmaz. Kalemler defterin fatura
   girişiyle aynı okumadan gelir (şubenin kendi faturaları; kafe dışı fatura, çarpanı şüpheli kalem, iade, şubesi seçilmemiş ya da
   "Stoğa ekle" bekleyen fatura sayılmaz). Gün, kalemin deftere girdiği gündür: "Stoğa ekle" ile kabul edilen fatura kabul
-  gününde uyarı verir, faturanın kendi tarihinde değil; faturalar defter gibi açık dönemin başından okunur. Form yazabildiği
-  günlere (yönetici son 62 gün, personel bugün), kart aynı 62 günlük pencereye bakar; ikisi aynı uyarıyı verir. Formun üstündeki
-  kipe bağlı genel uyarı değişmez; faturası olmayan şubede (Marina) form bugünkü gibidir. Kasanın formunda gösterimi kasa işi.
+  gününde uyarı verir, faturanın kendi tarihinde değil; faturalar defter gibi açık dönemin başından okunur (dönem yoksa son 62
+  günden). Form, kart ve kasanın malzeme listesi ucu **aynı okumayı** çağırır (`entryInvoiceLineDays`) ve aynı gün için aynı uyarıyı
+  verir. Forma yalnız kişinin yazabildiği günler gider: yöneticiye son 62 gün, personele bugün (27 Aralık 2026'dan beri personelin
+  formu da bugün kabul edilen eski tarihli faturayı görür; önceden sürekli stok dönemi yokken kaçırıyordu). Kasaya, yazabildiği iki
+  gün için yalnız malzeme kimlikleri gider ([ASILPOS.md](ASILPOS.md) › Kasadan mal girişi). Formun üstündeki kipe bağlı genel uyarı
+  değişmez; faturası olmayan şubede (Marina) form bugünkü gibidir. Mağazada bu uyarıya gerek yoktur: mal, stok belgesiyle girer,
+  fatura kalemi mağaza stoğuna girmez.
 - **Tablo:** göç 0119 `stock_entries`'e yalnız ekleme: `transfer_key`, `invoice_id` (fatura silinirse bağ düşer) sütunları,
   `kind`'a `transfer`, iki kısıt (transfer ⇔ `transfer_key`; `invoice_id` yalnız mal girişinde) ve iki dizin. Eski satırlar
   değişmez. Geri almak için iki sütun ve kısıtlar düşürülür (transfer satırları önce silinir). Gelir-gider'in mal maliyeti,

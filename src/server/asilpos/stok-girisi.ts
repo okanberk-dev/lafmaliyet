@@ -1,11 +1,12 @@
 import "server-only";
 
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
-import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
-import { parsePosStokGiris, posDayAccepted, POS_STOK_GIRIS_MAX_BYTES, POS_STOK_GIRIS_RATE, POS_STOK_GIRIS_RETRY_AFTER_S } from "@/lib/asilpos/stok-girisi";
+import { checkAsilposRequest, kasaCevapSeviyesi, wrongBranchBody } from "@/lib/asilpos/request";
+import { parsePosStokGiris, posDayAccepted, posFaturaKalemleri, POS_STOK_GIRIS_MAX_BYTES, POS_STOK_GIRIS_RATE, POS_STOK_GIRIS_RETRY_AFTER_S } from "@/lib/asilpos/stok-girisi";
 import { businessDate } from "@/lib/cash-report";
+import { describeError, redactText } from "@/lib/error-log";
 import { addDays } from "@/lib/reminders";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
@@ -13,7 +14,8 @@ import { logActivity } from "@/server/actions/log";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { ingredientCategoryName } from "@/server/ingredient-lists";
-import { entryInvoiceWarning, entryLogText, stockEntryRepeated, writeStockEntries } from "@/server/stok-girisi";
+import { capped } from "@/server/jobs/capped";
+import { entryInvoiceLineDays, entryInvoiceWarning, entryLogText, stockEntryRepeated, writeStockEntries } from "@/server/stok-girisi";
 
 import type { EndpointResult } from "./ingest";
 
@@ -35,14 +37,54 @@ async function perakendeSube(db: DB, branchId: string): Promise<boolean> {
   return isTuruOf(b?.businessType) === "perakende";
 }
 
+/** Malzeme listesi fatura kalemlerini en çok bu kadar bekler; kasa yanıtın tamamını 10 sn bekler */
+export const POS_FATURA_OKUMA_SINIRI_MS = 4_000;
+
+/**
+ * Uyarının tek okuması (`entryInvoiceLineDays`), süresini veritabanının da bildiği kısa bir işlemde: listenin beklemeyi
+ * bırakması okumayı durdurmaz, kilitte bekleyen okuma havuzun 5 bağlantısından birini tutardı ve birkaç istek sonra o
+ * sunucudaki her istek (eski kasanınki de) bağlantı beklerdi. `statement_timeout` sorgu başınadır ve işlemle biter (`set
+ * local`; havuzlu adreste de geçerli). Boş bağlantı beklerken geçen süre sınırdan düşer
+ */
+function sureliFaturaGunleri(db: DB, branchId: string, now: Date, sinirMs: number): Promise<string[]> {
+  const basla = performance.now();
+  return db.transaction(async (tx) => {
+    const kalan = Math.max(1, Math.floor(sinirMs - (performance.now() - basla)));
+    await tx.execute(sql.raw(`set local statement_timeout = '${kalan}ms'`));
+    return entryInvoiceLineDays(tx, branchId, now);
+  });
+}
+
+/**
+ * Fatura kalemlerinin okuması malzeme listesini düşürmez ve bekletmez: hata olursa ya da süre dolarsa null (yanıtta alan
+ * olmaz, kasa uyarı göstermez) ve günlüğe tek satır (yalnız asıl neden: sorgunun değerleri, şube ve malzeme yazılmaz).
+ * Süresi dolan okuma arkada biterse sonucu, düşerse (veritabanı durdurunca) hatası sessizce atılır (`capped`in yarışı sözü
+ * zaten dinliyor)
+ */
+async function sinirliOku(oku: () => Promise<string[]>, sinirMs: number): Promise<string[] | null> {
+  try {
+    const anahtarlar = await capped<string[] | null>(oku(), sinirMs, null);
+    if (anahtarlar === null) console.error(`[asilpos stok] fatura kalemleri ${sinirMs} ms içinde okunamadı`);
+    return anahtarlar;
+  } catch (e) {
+    console.error("[asilpos stok] fatura kalemleri okunamadı:", redactText(describeError(e).message).split("\n", 1)[0].slice(0, 300));
+    return null;
+  }
+}
+
 /**
  * GET /api/panel/pos/stok/malzemeler: şubenin seçebileceği etkin malzemeler `{ version, now, items: [{ id, name, category,
- * units: [{ unit, factor }] }], faturali }` (fiyat ve tutar yok; `faturali`: şubeye son 62 günde fatura geldi). Anahtar yok 503, imza 401, şube anahtarınki değilse 409,
- * mağaza (perakende) şubesinde 409 `perakende_sube`
+ * units: [{ unit, factor }] }], faturali }` (fiyat ve tutar yok; `faturali`: şubenin stok kipi, seçilmediyse son 62 günde
+ * fatura geldi). Anahtar yok 503, imza 401, şube anahtarınki değilse 409, mağaza (perakende) şubesinde 409 `perakende_sube`.
+ *
+ * Sorguda `v=2` söyleyen kasaya (kasaCevapSeviyesi) ayrıca `faturaKalemleri` gider: kasanın yazabildiği iki günde deftere
+ * fatura kalemi girmiş malzemeler (posFaturaKalemleri), panelin formuyla aynı okumadan (`entryInvoiceLineDays`). Alan yoksa
+ * "bilinmiyor", boş dizi "yok" demektir. Söylemeyen kasada yanıt bayt bayt eskisi ve faturalar okunmaz
  */
 export async function servePosStockIngredients(
   db: DB,
   input: { secret: string | null; branchId: string | null; url: URL; timestamp: string | null; signature: string | null; now?: Date },
+  { faturaGunleri = sureliFaturaGunleri, sinirMs = POS_FATURA_OKUMA_SINIRI_MS }: { faturaGunleri?: typeof sureliFaturaGunleri; sinirMs?: number } = {},
 ): Promise<EndpointResult> {
   const now = input.now ?? new Date();
   const check = checkAsilposRequest({ ...input, method: "GET", body: "", maxBytes: 0, now: now.getTime() });
@@ -51,18 +93,24 @@ export async function servePosStockIngredients(
   if (input.branchId === null) return { status: 401, body: { error: "unauthorized" } };
   const wrong = wrongBranchBody(input.url, input.branchId);
   if (wrong) return { status: 409, body: wrong };
-  if (await perakendeSube(db, input.branchId)) return { status: 409, body: { error: "perakende_sube" } };
-  // Kategori kasanın listesinde başlıktır: Ayarlar'daki adıyla gider
-  const rows = await db
-    .select({ id: s.ingredients.id, name: s.ingredients.name, category: ingredientCategoryName, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
-    .from(s.ingredients)
-    .where(eq(s.ingredients.active, true))
-    .orderBy(asc(s.ingredients.name));
+  const branchId = input.branchId;
+  if (await perakendeSube(db, branchId)) return { status: 409, body: { error: "perakende_sube" } };
+  const [rows, faturali, faturaKalemleri] = await Promise.all([
+    // Kategori kasanın listesinde başlıktır: Ayarlar'daki adıyla gider
+    db
+      .select({ id: s.ingredients.id, name: s.ingredients.name, category: ingredientCategoryName, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
+      .from(s.ingredients)
+      .where(eq(s.ingredients.active, true))
+      .orderBy(asc(s.ingredients.name)),
+    // Şube faturalıysa kasa, panelin formu gibi "faturalı mal burada yeniden girilmez" uyarısını gösterir: stok kipi seçildiyse
+    // ondan (ST1-4c), seçilmediyse şubeye son 62 günde fatura geldiyse. Alanın adı ve türü değişmedi (eski kasa da okur)
+    entryInvoiceWarning(db, branchId, now),
+    kasaCevapSeviyesi(input.url) >= 2 ? sinirliOku(() => faturaGunleri(db, branchId, now, sinirMs), sinirMs) : null,
+  ]);
   const items = rows.map((r) => ({ id: r.id, name: r.name, category: r.category ?? "", units: entryUnits(r) }));
-  // Şube faturalıysa kasa, panelin formu gibi "faturalı mal burada yeniden girilmez" uyarısını gösterir: stok kipi seçildiyse
-  // ondan (ST1-4c), seçilmediyse şubeye son 62 günde fatura geldiyse. Alanın adı ve türü değişmedi (eski kasa da okur)
-  const faturali = await entryInvoiceWarning(db, input.branchId, now);
-  return { status: 200, body: { version: ASILPOS_VERSION, now: now.toISOString(), faturali, items } };
+  const yanit = { status: 200, body: { version: ASILPOS_VERSION, now: now.toISOString(), faturali, items } };
+  // Yeni alan en sonda: öncesi eski kasanın gövdesiyle aynı
+  return faturaKalemleri ? { ...yanit, body: { ...yanit.body, faturaKalemleri: posFaturaKalemleri(faturaKalemleri, businessDate(now), items) } } : yanit;
 }
 
 export interface StokGirisResult extends EndpointResult {
@@ -80,9 +128,9 @@ export interface StokGirisResult extends EndpointResult {
  * Mühürlü dönem (ST1-6 dilim 2a): gün şubenin mühürlenmiş stok dönemindeyse (dünkü gün, yönetici dönemi bugün mühürlediyse)
  * yeni kayıt 400 `{ error: "invalid", field: "donem" }` alır. `gun` değil: kasa `gun`'a "giriş günü geçti, panelden girin" der,
  * mühürlü dönemde ise mal o dönemin sayımında sayıldıysa yeniden girilmemelidir (sayım onu zaten içerir; plan §8.3). Kasa
- * deposunun server/sync/stok-girisi.ts stokYaniti'si her 400'ü kalıcı ret sayar, kendiliğinden yeniden denemez; tanımadığı
- * alana "girişi kabul etmedi (alan: donem)" der. Mühürden ÖNCE kabul edilmiş kaydın yeniden gönderimi tekrar denetimiyle her
- * şeyden önce yanıtlanır: 200 `tekrar: true` (hata değil)
+ * deposunun server/sync/stok-girisi.ts stokYaniti'si her 400'ü kalıcı ret sayar, kendiliğinden yeniden denemez; bu alana
+ * kendi metnini gösterir (shared/stok-girisi.ts STOK_METIN.donem). Mühürden ÖNCE kabul edilmiş kaydın yeniden gönderimi
+ * tekrar denetimiyle her şeyden önce yanıtlanır: 200 `tekrar: true` (hata değil)
  */
 export async function receivePosStockEntry(
   input: { secret: string | null; branchId: string | null; url: URL; body: string; timestamp: string | null; signature: string | null; now?: Date },

@@ -62,6 +62,22 @@ export function wrongBranchBody(url: URL, expected: string): { error: "wrong_bra
   return sube && sube !== expected ? { error: "wrong_branch", sube, expected } : null;
 }
 
+/** Panelin bildiği en yüksek yanıt seviyesi (`kasaCevapSeviyesi`) */
+const KASA_CEVAP_SEVIYESI = 2;
+
+/**
+ * Kasanın anladığı yanıt seviyesi: maliyet listesi ve malzeme listesi isteklerinin sorgusundaki `v` (docs/ASILPOS.md ›
+ * Ürün maliyetleri, Kasadan mal girişi). Eksik ya da okunmayan `v` 1'dir (eski kasa: yanıt bayt bayt eskisi), panelin
+ * bildiğinden yükseği 2 sayılır. `v` yüzünden istek hiç reddedilmez: kasanın söylediği bir sınır değil, neyi okuyabildiğidir.
+ * İki uçta ayrı ayrı söylenir ve panelde saklanmaz: önceki sürümüne dönen kasa bir sonraki isteğinde eski yanıtı alır.
+ * (Stok belgesi ucunun `v`'si başkadır, bilinmeyen seviyeyi reddeder: src/lib/perakende/stok-kasa.ts sorguSeviyesi)
+ */
+export function kasaCevapSeviyesi(url: URL): number {
+  const raw = url.searchParams.get("v");
+  if (raw === null || !/^\d{1,3}$/.test(raw)) return 1;
+  return Math.min(Math.max(Number(raw), 1), KASA_CEVAP_SEVIYESI);
+}
+
 export type AsilposCheck = { ok: true } | { ok: false; status: 401 | 413 | 503; error: "unauthorized" | "too_large" | "not_configured" };
 
 /**
