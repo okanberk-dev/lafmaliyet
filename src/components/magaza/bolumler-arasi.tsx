@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/misc";
 import type { OkutmaHatasi } from "@/lib/barkod/okutma";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { notYeri, rafNotlari, secilecekAdet, taslakOku, yerdeMi, type SecimTaslagi, type YerSuzgeci } from "@/lib/perakende/bolum-yerlesim";
-import { bekleyenTasimaOku, geriAlma, kategoriSecenekleri, kaynaktaArama, TASIMA_SATIR_EN_COK, tasimaToplami, yerSayimda, type BekleyenTasima, type BolumPayi, type TasimaAdresi, type TasimaSayimi } from "@/lib/perakende/depo-bolumu";
+import { bekleyenTasimaOku, geriAlma, kategoriSecenekleri, kaynaktaArama, TASIMA_SATIR_EN_COK, tasimaToplami, yalnizDuzeltme, yerSayimda, type BekleyenTasima, type BolumPayi, type TasimaAdresi, type TasimaSayimi } from "@/lib/perakende/depo-bolumu";
 import { bolumDagilimiMetni, bolumPayiAdi, depoBolumuHatasi, depoBolumuHataKodu, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { kategoriOnekiTutar, niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
@@ -328,11 +328,13 @@ export function BolumlerArasi({
     okunuyor.current = true;
     setYukleniyor(true);
     setListeHatasi(null);
+    const odaktaki = document.activeElement;
     const r = await magazaBolumdekiler(sube, d, k ?? null, o?.id).catch(() => null);
     if (no !== istek.current) return;
     okunuyor.current = false;
     setYukleniyor(false);
-    setOdakAni((n) => n + 1);
+    // Liste gelirken başka bir öğeye geçildiyse odak orada kalır: açılan "Nereye" seçicisi kapanmaz
+    if ([odaktaki, document.body, null].includes(document.activeElement)) setOdakAni((n) => n + 1);
     if (!r?.ok) {
       if (o) setOnarim(null);
       setListe(null);
@@ -341,7 +343,8 @@ export function BolumlerArasi({
     }
     setSayim(r.data.sayim);
     const kalan = o ? (r.data.urun ?? null) : null;
-    const azaldi = !!o && (kalan?.eksik ?? 0) < sonEksik.current;
+    const oncekiEksik = sonEksik.current;
+    const azaldi = !!o && (kalan?.eksik ?? 0) < oncekiEksik;
     if (o) {
       setOnarim(kalan);
       sonEksik.current = kalan?.eksik ?? 0;
@@ -356,9 +359,9 @@ export function BolumlerArasi({
     }
     simdi.current.liste = r.data;
     // Bölüm sayımı seçimin bir yerini kapattı: sayım o malı yeni yerinde sayacak, seçim sonra gönderilirse mal ikinci kez taşınırdı.
-    // Düzeltilen ürünün kendi seçimi durur: eksik adetten yeniden kurulur
-    const yalnizDuzeltme = !!o && simdi.current.hedef === null && [...simdi.current.secim.keys()].every((id) => id === o.id);
-    if (!yalnizDuzeltme && simdi.current.secim.size && sayimKapatti(r.data.sayim, k, simdi.current.hedef)) {
+    // Düzeltilen ürünün eksik kadar seçimi durur: eksik adetten yeniden kurulur
+    const duzeltme = !!o && simdi.current.hedef === null && [...simdi.current.secim].every(([id, n]) => id === o.id && n <= oncekiEksik);
+    if (!duzeltme && simdi.current.secim.size && sayimKapatti(r.data.sayim, k, simdi.current.hedef)) {
       secimYaz(new Map());
       setHata(m.secimSilindi);
     }
@@ -460,7 +463,8 @@ export function BolumlerArasi({
     setSinir(SATIR_ADIMI);
     simdi.current.liste = null;
     setListe(null);
-    okundu.current = t.okundu ?? null;
+    // Anı yazmayan sürümün kaydı: saklandığı an, yeni okunacak listeninkinden doğru
+    okundu.current = t.okundu ?? new Date(t.an).toISOString();
     elleSec(new Map(t.secim));
     const gelen = await getir(t.depoId, t.kaynak);
     // Kör sayım ürünleri gizliyorsa seçim boşaldı ama kaybolmaz: sayım bitince yeniden önerilir
@@ -520,7 +524,7 @@ export function BolumlerArasi({
     if (!r.ok) {
       const g = b.girdi;
       const kod = depoBolumuHataKodu(r.error);
-      const sayimda = !b.ek && (kod === "bolum_sayimda" || kod === "bolum_sayildi");
+      const sayimda = !b.ek && !yalnizDuzeltme(g) && (kod === "bolum_sayimda" || kod === "bolum_sayildi");
       if (sayimda) secimYaz(new Map());
       const sonucu = b.geri ? m.geriAlinmadi : !sayimda ? null : kod === "bolum_sayildi" ? m.secimSayildi : m.secimSilindi;
       setHata([depoBolumuHatasi(dil, r.error), sonucu, eklenmeyen].filter(Boolean).join(". "));

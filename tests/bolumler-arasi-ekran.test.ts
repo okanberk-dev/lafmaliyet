@@ -106,8 +106,11 @@ before(async () => {
   });
   ({ BolumlerArasi } = await import("../src/components/magaza/bolumler-arasi"));
   ({ DepoBolumleri } = await import("../src/components/magaza/depo-bolumleri"));
+  // Ekran odaktaki öğeye bakar; react-dom yüklenirken belge görmesin diye içe aktarmalardan sonra
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { body: null, activeElement: null } });
 });
 after(() => {
+  Reflect.deleteProperty(globalThis, "document");
   if (eskiDepolama) Object.defineProperty(globalThis, "localStorage", eskiDepolama);
   else Reflect.deleteProperty(globalThis, "localStorage");
 });

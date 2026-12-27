@@ -1783,7 +1783,8 @@ deponun bölümlerinden açılır. Mağaza ile depo arası için depo transferi 
   malı yeni yerinde bulmuşsa sonra gönderilen seçim onu ikinci kez taşırdı. Sayım sürerken liste okununca ya da "Taşı" denince, sayım
   uygulandıktan sonra "Taşı" ya da "Geri al" denince olur: istek, seçimin başladığı listenin anını taşır (`okundu`), sunucu o yer sonradan
   sayılıp uygulandıysa reddeder ("sayılmadı" denen bölüm sayılmaz). Mal hâlâ eski yerindeyse yeniden okutulur; sayım sürerken malı elle
-  taşımış olan öteki bölümü de sayıma ekler. Yalnız eksi Bölümsüz'ü kapatan düzeltme geçer: eksiği sunucu o anki stoktan denetler.
+  taşımış olan öteki bölümü de sayıma ekler. Yalnız eksi Bölümsüz'ü kapatan düzeltme geçer: eksiği sunucu o anki stoktan denetler; eksiğin üstünde
+  adet ya da başka ürün varsa geçmez.
 - **Sayım bitince:** açık duran ekranın şeridindeki "Yenile" sayımı yeniden sorar, kapanan yerler açılır.
 - **Kasayı bekleyen belge:** onaylanmış ve kasanın henüz uygulamadığı belgedeki ürün taşınmaz (belgenin bölümleri uygulanınca yazılır);
   şerit kaç belgenin beklediğini yazar, öteki ürünler taşınır. Onaylanmış bölüm sayımı kendi ürünlerini bekletmez: yalnız kendi

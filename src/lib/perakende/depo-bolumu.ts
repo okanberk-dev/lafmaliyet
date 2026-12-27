@@ -506,6 +506,11 @@ export const bolumTasiSemasi = z
 export type BolumTasimaGirdisi = z.input<typeof bolumTasiSemasi>;
 export type BolumTasimasi = z.output<typeof bolumTasiSemasi>;
 
+/** Taşıma yalnız eksi Bölümsüz'ü kapatan düzeltme mi: başka ürün ya da eksiğin üstünde adet varsa kalanı sıradan taşımadır */
+export function yalnizDuzeltme({ satirlar: [ilk, ...kalan], duzeltme: d }: Pick<BolumTasimaGirdisi, "satirlar" | "duzeltme">): boolean {
+  return !!d && !kalan.length && ilk.adet === d.adet;
+}
+
 /**
  * Taşımanın deftere yazılacak satırları: ürün başına kaynaktan düşen ve hedefe eklenen; Bölümsüz olan taraf yazılmaz (deponun
  * miktarı − bölümler). Deponun toplamı değişmez
