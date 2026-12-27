@@ -46,7 +46,7 @@ export function AsistanSettingsForm({ initial, subeler }: { initial: AsistanAyar
   const [roller, setRoller] = useState<Rol[]>(initial.roller);
   const [sinir, setSinir] = useState(String(initial.gunlukSinir));
   const [mikrofon, setMikrofon] = useState(initial.mikrofon);
-  const [kur, setKur] = useState(initial.binKrediUsd === null ? "" : dil === "en" ? b.sayiGirdisi(initial.binKrediUsd, 4) : b.num(initial.binKrediUsd, 4));
+  const [kur, setKur] = useState(initial.binKrediUsd === null ? "" : dil === "en" ? b.miktarGirdisi(initial.binKrediUsd, "", 4) : b.num(initial.binKrediUsd, 4));
   useYazimDili(dil, (yazildigi) => setKur((t) => taslakSayisi(t, yazildigi, dil)));
   const [ad, setAd] = useState(initial.isletmeAdi);
   const [enabled, setEnabled] = useState(initial.enabled);

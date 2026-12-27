@@ -134,12 +134,18 @@ export function isClean(text: string, baseText: string, current: number | null, 
   return current !== null && Math.abs(v - current) < 1e-9;
 }
 
-/** Kutuda yazılmakta olan sayı başka dilin yazımıyla; okunamayan ve iki türlü okunan yazım olduğu gibi kalır */
+/**
+ * Kutuda yazılmakta olan sayı başka dilin yazımıyla. Okunamayan yazım olduğu gibi kalır. İki türlü okunan (İngilizce "1.250") boşalır:
+ * öbür dilde sorulmadan başka sayı okunurdu; boş kutu kaydedilmez, alan yeniden sorar
+ */
 export function yazimiCevir(text: string, kind: FieldDef["kind"], yazildigi: Dil, dil: Dil): string {
-  const v = yazildigi === dil ? null : parseField(text, kind, yazildigi);
+  if (yazildigi === dil) return text;
+  const okunan = oku(text, kind, yazildigi);
+  if (belirsizMi(okunan)) return "";
+  const v = sayiYa(okunan);
   if (v === null) return text;
   const b = ortakBicim(dil);
-  return kind === "pct" ? b.yuzdeGirdisi(v, 6) : b.sayiGirdisi(v, 6);
+  return kind === "pct" ? b.yuzdeGirdisi(v, 6) : b.miktarGirdisi(v, "", 6);
 }
 
 /** Dil form açıkken değişti: el değmemiş kutu kayıtlı değerin yeni dildeki yazımını alır, yazılan sayı aynı kalır (yazim-dili.ts) */

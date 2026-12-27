@@ -247,6 +247,15 @@ test("kredi oranı kutusu: kayıtlı oran okuyanın yazımıyla, yazılan oran o
     virgul: ["asistan formu, küçük oran", (d) => (d.yaz("asistan-kur", "1,5"), d.bas(0))],
     binlik: ["asistan formu, küçük oran", (d) => (d.yaz("asistan-kur", "1,250.5"), d.bas(0))],
   });
+  // Kayıtlı oran tam üç ondalıklıyken kutuya dokunmayan kişi de kaydedebilir: açılıştaki yazım tek türlü okunur
+  const { ortakBicim, sayiYa } = await import("../src/lib/dil/ortak-bicim");
+  for (const oran of [1.125, 2.375, 999.999, 0.125, 18.0555, 1250])
+    for (const dil of DILLER) {
+      const s = sahne(AsistanSettingsForm, { ...(p["asistan formu, açık"].props(dil) as unknown as P), initial: { ...(p["asistan formu, açık"].props(dil) as unknown as P).initial, binKrediUsd: oran } } as P, { baglam: dilBaglami(dil) });
+      const { value } = s.tek((e) => e.props.id === "asistan-kur" && typeof e.props.onChange === "function").props;
+      s.kaldir();
+      assert.equal(sayiYa(ortakBicim(dil).tutarOku(value as string)), oran, `${dil}: ${value}`);
+    }
   const oran = async (ad: string, dil: Dil) => {
     const r = await olay[ad](dil);
     return r.gonderilen.length ? (r.gonderilen[0].arg[0] as { binKrediUsd: number }).binKrediUsd : r.bildirimler.map((b) => b.metin).join();

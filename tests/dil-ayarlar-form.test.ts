@@ -137,7 +137,7 @@ describe("Ayarlar: Türkçesi aynı, İngilizcesi eksiksiz", () => {
     assert.doesNotMatch(cizimler.tr.geçmiş, /lang="tr"/);
   });
 
-  test("dil form açıkken değişince kutular yeni dilde yazılır, sayı aynı kalır; okunamayan ve iki türlü okunan yazım olduğu gibi", async () => {
+  test("dil form açıkken değişince kutular yeni dilde yazılır, sayı aynı kalır; okunamayan yazım olduğu gibi, iki türlü okunan boşalır", async () => {
     const { ALL_FIELDS, parseField, textsOf, yazimiCevir, yazimlariCevir } = await import("../src/app/panel/ayarlar/fields");
     const { ayarlar } = await import("./helpers/ayarlar-form-cizimleri");
     const st = ayarlar({ komisyon: 0.025, kartOrani: 0.8565, potMl: 1800, mealCardDaily: 330.5 });
@@ -147,7 +147,10 @@ describe("Ayarlar: Türkçesi aynı, İngilizcesi eksiksiz", () => {
     const en = yazimlariCevir(yazilan, st, "tr", "en");
     assert.deepEqual([en.kdv, en.shotTek, en.pompa], ["12.5", "abc", ""]);
     for (const f of ALL_FIELDS) assert.equal(parseField(en[f.key], f.kind, "en"), parseField(yazilan[f.key], f.kind, "tr"), f.key);
-    // İngilizcede "1.250" iki türlü okunur: sorulur, çevrilmez
-    assert.equal(yazimiCevir("1.250", "num", "en", "tr"), "1.250");
+    // Üç ondalıklı sayı yeni dilde de tek türlü okunur
+    for (const [metin, a, b] of [["1,125", "tr", "en"], ["1,250.125", "en", "tr"], ["12,375", "tr", "en"]] as const)
+      assert.equal(parseField(yazimiCevir(metin, "num", a, b), "num", b), parseField(metin, "num", a), metin);
+    // İngilizcede "1.250" iki türlü okunur; Türkçede sorulmadan bin iki yüz elli olurdu: kutu boşalır, alan yeniden sorar
+    assert.equal(yazimiCevir("1.250", "num", "en", "tr"), "");
   });
 });
