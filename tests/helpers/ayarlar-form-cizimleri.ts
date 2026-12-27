@@ -318,7 +318,7 @@ export async function ayarlarParcalari(): Promise<Record<string, Parca>> {
   out.kategoriler = p(c.CategoriesEditor, () => ({ categories: KATEGORILER }));
   out["kategoriler, boş"] = p(c.CategoriesEditor, () => ({ categories: [] }));
   const satirlar = (dil: Dil) => {
-    const ctx = { accounts: [], accountById: new Map(), dayLabel: (dayLabeler as (now: Date, dil?: Dil) => (d: Date) => string)(new Date(), dil), branch: (logBranchLabeler as (b: object[], s: string, dil?: Dil) => () => null)(KAFELER, "hepsi", dil), dil };
+    const ctx = { accounts: [], accountById: new Map(), dayLabel: (dayLabeler as (now: Date, dil?: Dil) => (d: Date) => string)(new Date(), dil), branch: (logBranchLabeler as (b: typeof KAFELER, s: string, dil?: Dil) => (id: string | null) => string | null)(KAFELER, "hepsi", dil), dil };
     return GECMIS.map((l) => (logEntryOf as (l: ActivityRow, c: object) => object)(l, ctx));
   };
   out.geçmiş = p(c.ActivityLog, (dil) => ({ entries: satirlar(dil) }));

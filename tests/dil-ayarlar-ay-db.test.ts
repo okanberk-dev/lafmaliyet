@@ -57,7 +57,7 @@ describe("Ayarlar'ın aya bağlı eylemleri okuyanın dilinde", { skip: !URL_ &&
       { date: "2026-10-06", categoryId: panel.id, amount: 80, description: "Gelir-gider tablosundan aktarıldı", branchId: null, createdBy: "Alex Full", createdAt: at },
       { date: "2026-09-06", categoryId: repairs.id, amount: 40, description: null, branchId: null, createdBy: "Alex Full", createdAt: at },
     ]);
-    await o.db.insert(s.invoices).values({ supplier: "Example Foods", date: "2026-10-07", category: GOODS_CATEGORIES[0], amount: 11000, payable: 12000, source: "elle", createdAt: at });
+    await o.db.insert(s.invoices).values({ supplier: "Example Foods", date: "2026-10-07", category: GOODS_CATEGORIES[0], amount: 11000, payable: 12000, source: "manual", createdAt: at });
     await o.db.insert(s.fixedExpenses).values([
       { name: "Alarm", section: "genel", period: "aylik", amount: 12000, startMonth: "2026-07", branchId: null },
       { name: "Insurance", section: "genel", period: "yillik", amount: 1250, startMonth: null, branchId: null },

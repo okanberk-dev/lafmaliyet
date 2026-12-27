@@ -181,10 +181,10 @@ describe("Ayarlar'ın iş, hata, yedek ve geçmiş eylemleri okuyanın dilinde",
       assert.deepEqual(KIMLIKLER.filter((id) => kenya.kimlikler.includes(id)), ["claude", "sube-ekleme"]);
       assert.equal(kenya("claude").soru, "Asking Claude about the panel");
       // Aranan sözcükler düğmelerin adlarını da bulur
-      assert.match(en("yedek").arama, /Settings.*Backup.*Download backup.*Export \(\.xlsx\)/s);
-      assert.match(en("hata-kaydi").arama, /Error log.*Error code.*Mark as resolved/s);
-      assert.match(en("sube-ekleme").arama, /Branches and tills.*Branch page.*Admins.*This is done in the Management console/s);
-      assert.match(en("claude").arama, /My account.*Connected apps/s);
+      assert.match(en("yedek").arama, /Settings[\s\S]*Backup[\s\S]*Download backup[\s\S]*Export \(\.xlsx\)/);
+      assert.match(en("hata-kaydi").arama, /Error log[\s\S]*Error code[\s\S]*Mark as resolved/);
+      assert.match(en("sube-ekleme").arama, /Branches and tills[\s\S]*Branch page[\s\S]*Admins[\s\S]*This is done in the Management console/);
+      assert.match(en("claude").arama, /My account[\s\S]*Connected apps/);
     });
 
     test("dil seçmemiş yöneticide panel Türkçe: cevap mağazanın dilinde, düğme ve ekran adı Türkçesiyle, ayraçta İngilizcesi", async () => {

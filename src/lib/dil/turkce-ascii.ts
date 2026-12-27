@@ -155,7 +155,7 @@ kodundaki kodundan kodunu kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli 
 komisyonlar komisyonu komisyonunu komut komutla konan kondu konsol konsolu konsolun konsoluna konsolunda
 konsolundaki konsolundan konsolunu konsolunun kontrol kontroller kontrollerde kontrolleri konu konuda konunca
 konur kopar koparmaz koptu kopuk kopya kopyala kopyalama kopyalanacak kopyalanan kopyalanmayan korundu korunur
-korunuyor korur koruyan koruyucu koruyun kota kotaya koy koyu koyun kozmetik kr kredi kredili kredinin kredisi
+korunuyor korur koruyan koruyucu koruyun kota kotaya koy koyu koyun kozmetik kredi kredili kredinin kredisi
 kritik kruvasan kullan kullanabilecek kullanabilir kullanabilirsiniz kullanamaz kullanan kullanma kullanmak
 kullanmaya kullanmaz kupon kuponu kuponuyla kur kurabilir kurabilirsiniz kural kurala kuralla kurallara kurana
 kurar kurdu kurduktan kurmadan kurmak kurmaz kurmuyorsa kurtarma kurucu kurucusu kurulacak kurulan kurulana

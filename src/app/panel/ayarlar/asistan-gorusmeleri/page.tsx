@@ -53,7 +53,7 @@ export default function AsistanGorusmeleriPage({ searchParams }: PageProps<"/pan
 }
 
 /** Başlık kişinin dilinde: görüşmeler okunurken de görünür */
-async function DilliSayfa({ searchParams }: PageProps<"/panel/ayarlar/asistan-gorusmeleri">) {
+async function DilliSayfa({ searchParams }: Pick<PageProps<"/panel/ayarlar/asistan-gorusmeleri">, "searchParams">) {
   const dil = await istekDili();
   const m = gorusmeMetin(dil).sayfa;
   const baslik = <PageHeader dil={dil} title={m.baslik} path={YOL} description={m.aciklama(SAKLAMA_GUN)} more={m.ayrinti} />;

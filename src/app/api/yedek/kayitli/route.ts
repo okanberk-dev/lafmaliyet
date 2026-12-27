@@ -39,7 +39,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     return Response.json({ error: m.okunamadi }, { status: 500 });
   }
   if (!bytes) return Response.json({ error: m.bulunamadi }, { status: 404 });
-  await logActivity(user, "Otomatik yedek indirildi", `${parseAutoBackupName(name)?.day ?? name} · ${sizeText(bytes.byteLength)}`);
+  await logActivity(user, "Otomatik yedek indirildi", `${parseAutoBackupName(name)?.day ?? name} · ${sizeText(bytes.byteLength, "tr")}`);
   return new Response(Buffer.from(bytes), {
     headers: {
       "Content-Type": "application/gzip",

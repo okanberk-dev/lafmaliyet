@@ -31,7 +31,9 @@ export interface SiteLinkCheck {
   error: string | null;
 }
 
-function fromResult(key: SiteLinkCheck["key"], r: PromiseSettledResult<{ status: string; error?: string }>, dil: Dil): SiteLinkCheck {
+type Sonuc = PromiseSettledResult<{ status: string; error?: string }>;
+
+function fromResult(key: SiteLinkCheck["key"], r: Sonuc, dil: Dil): SiteLinkCheck {
   const bilinmeyen = siteHataMetin.tr.bilinmeyen;
   const hata = (metin: string): SiteLinkCheck => ({ key, ok: false, error: siteHatasi(key === "karaoke" ? karaokeErrorText(metin, dil) : metin, dil) });
   if (r.status === "rejected") return hata(r.reason instanceof Error ? r.reason.message.slice(0, 300) : bilinmeyen);
@@ -52,12 +54,12 @@ export async function testSiteLinks() {
         r.status === "error" ? { status: "error", error: r.results.find((x) => x.status === "error")?.error } : r,
       ),
     ]);
-    const dil = await istekDili();
-    const checks = [fromResult("karaoke", karaoke, dil), fromResult("menu", menu, dil), fromResult("orders", orders, dil), fromResult("sales", sales, dil)];
-    const ok = checks.filter((c) => c.ok).length;
+    const checks: [SiteLinkCheck["key"], Sonuc][] = [["karaoke", karaoke], ["menu", menu], ["orders", orders], ["sales", sales]];
+    const ok = checks.filter(([, r]) => r.status === "fulfilled" && r.value.status !== "error").length;
     // Müşteri verisi yok: yalnız kaç bağlantının çalıştığı
     await logActivity(me, "laffogato.net bağlantıları sınandı", `${ok}/${checks.length} bağlı`);
     refresh();
-    return checks;
+    const dil = await istekDili();
+    return checks.map(([key, r]) => fromResult(key, r, dil));
   });
 }
