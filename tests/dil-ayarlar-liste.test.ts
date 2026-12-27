@@ -20,7 +20,7 @@ import { okunanSozler } from "./helpers/kafe-sozu";
 import { sahne } from "./helpers/kanca-sahnesi";
 import { turkceIz } from "./helpers/kullanici-cizimleri";
 import { altin } from "./helpers/para-altin";
-import { olaylariKur, parcalariCiz, SIMDI, type OlaySonucu } from "./helpers/sube-cizimleri";
+import { adi, olaylariKur, parcalariCiz, SIMDI, type Olay, type OlaySonucu } from "./helpers/sube-cizimleri";
 import { istemciKancalari } from "./helpers/sunucu-cizimi";
 
 istemciKancalari("/panel/ayarlar");
@@ -303,4 +303,17 @@ test("fatura kategorisinin beslediği aylık harcama kendi ekranındaki adıyla:
   assert.ok(html("en").includes("Monthly spending: Cleaning & consumables"), html("en"));
   assert.ok(!html("en").includes("Temizlik & sarf malzemesi"));
   assert.ok(html("en").includes(`Monthly spending: ${YAZILAN.harcama}`));
+});
+
+test("asistanın kredi fiyatı: dil değişince iki türlü okunan yazım başka sayı olmaz, kayıtlı fiyat silinmez", async () => {
+  const p = await ayarParcalari();
+  const kos = async (yazi: string) => {
+    const yap = (d: Parameters<Olay[1]>[0]) => (d.yaz("asistan-kur", yazi), d.dilDegis("tr"), (d.s.bul((e) => adi(e) === "Button").at(-1)!.props.onClick as () => void)(), d.s.bekle());
+    return (await olaylariKur(p, { x: ["asistan formu, küçük oran", yap] }).x("en")).gonderilen.map((g) => (g.arg[0] as { binKrediUsd: number | null }).binKrediUsd);
+  };
+  // "1.000" İngilizcede bir ya da bin: Türkçede sorulmadan bin okunurdu. Kutu kayıtlı fiyata döner
+  assert.deepEqual(await kos("1.000"), [0.2215]);
+  assert.deepEqual(await kos("0.35"), [0.35]);
+  // Bilerek boşaltılan kutu boş kalır: fiyat yok
+  assert.deepEqual(await kos(""), [null]);
 });

@@ -1548,7 +1548,7 @@ yeni şube yalnız TRY'de açılır (`src/lib/sube-tipi.ts` `SUBE_ACILABILIR_PAR
 Kenya "Yakında", `createBranch` Kenya'yı ve `updateBranch` ülkeyi Kenya'ya çevirmeyi hiçbir şey yazmadan reddeder. Neden: etkin
 bir KES şubesi yalnız var olarak Tuzla ve Marina'nın çıktısını değiştirirdi ("Tümü" toplamı, `notify-recipients.ts`
 `digestGroups`'ta firma grubu, zil ve asistanın şube listeleri). KES'i listeye KP-9 ekler ("Tümü" yalnız ana para birimli
-şubeler, özet e-postası gruplaması para birimine göre); o güne dek Kenya şubesi açılmaz (docs/SUBE.md › Yeni şube: sihirbaz). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
+şubeler, özet e-postası gruplaması para birimine göre); o güne dek Kenya şubesi açılmaz (docs/SUBE.md › Yeni şube: sihirbaz). Sahipte: göç provası,
 birleştirme.
 
 **KP-45 mağaza stok belgesi sözleşmesi (11 Ara; dal `stok-belgesi`, yalnız belge, sürüm artmaz):** [docs/MAGAZA-STOK-SOZLESME.md](docs/MAGAZA-STOK-SOZLESME.md)

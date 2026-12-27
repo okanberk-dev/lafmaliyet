@@ -132,8 +132,8 @@ describe("Ayarlar'ın iş, hata, yedek ve geçmiş eylemleri okuyanın dilinde",
   test("daha eski kayıtlarda arama: İngilizce ekranda görünen \"assistant\" ve \"System\" kayıttaki karşılığını bulur", async () => {
     await senaryo("en");
     const { eskiIslemKayitlari } = await import("../src/server/actions/islem-gecmisi");
-    const ara = async (dil: Dil, soz: string) => {
-      await gir(dil);
+    const ara = async (dil: Dil, soz: string, sube?: string) => {
+      await gir(dil, sube);
       const r = await tutucuyla(() => eskiIslemKayitlari({ aralik: "ay", tur: null, kisi: null, ara: soz, imlec: null, bas: null, bit: null }));
       assert.ok(r.ok, JSON.stringify(r));
       return r.data.kayitlar.map((k) => k.action).filter((x) => ["Satış fiyatı değişti", "Hammadde silindi", "Yedek alındı"].includes(x));
@@ -145,6 +145,9 @@ describe("Ayarlar'ın iş, hata, yedek ve geçmiş eylemleri okuyanın dilinde",
     assert.deepEqual(await ara("en", "sistem"), ["Yedek alındı"]);
     assert.deepEqual(await ara("en", "ys"), [], "iki harflik parça karşılık getirmez");
     assert.deepEqual(await ara("en", "yst"), ["Yedek alındı"]);
+    // Şube seçiliyken iki kayıt da (işletme geneli) kapsam dışı: arama kapsamı genişletmez
+    assert.deepEqual(await ara("en", "assistant", "tuzla"), []);
+    assert.deepEqual(await ara("en", "System", "tuzla"), []);
     assert.deepEqual(await ara("tr", "assistant"), [], "Türkçe ekranda arama değişmez");
     assert.deepEqual(await ara("tr", "sistem"), ["Yedek alındı"]);
   });
