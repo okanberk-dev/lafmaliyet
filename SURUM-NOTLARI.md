@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.185.0 (27 Aralık 2026)
 
-- Panel asistanına "Hatırla: raporlar kısa olsun" gibi kısa tercihlerinizi söyleyebilirsiniz; sonraki yanıtlarında bunlara uyar. Yalnız siz açıkça isteyince kaydeder.
+- Panel asistanına "Hatırla: raporlar kısa olsun" gibi kısa tercihlerinizi söyleyebilirsiniz; sonraki yanıtlarında bunlara uyar. Yalnız böyle, tek satırda yazdığınızı kaydeder.
 - Kaydettiklerini Ayarlar › Asistan bölümünde görür, tek tek ya da hepsini birden silersiniz. Parola, kart, hesap ve telefon numarası gibi bilgileri kaydetmez.
 
 ## 0.184.0 (27 Aralık 2026)

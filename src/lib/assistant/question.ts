@@ -65,8 +65,11 @@ export const QUESTION_MARK = "[Seçenekli soru:";
 /** Sonraki isteğin geçmişine giden kısa satır: asistan sorduğu seçenekleri bilsin ("ilki" denince hangisi olduğunu) */
 export const questionLine = (q: Question): string => `${QUESTION_MARK} ${q.text}${q.options.length ? ` ${q.options.map((o) => o.value).join(" / ")}` : ""}]`;
 
-/** Kişinin iletisi, asistanın önceki turundaki seçenekli sorunun düğmesi mi (metni kayıttaki ad olabilir, kişinin sözü sayılmaz) */
+/**
+ * Kişinin iletisi, asistanın önceki turundaki seçenekli sorunun düğmesi mi (metni kayıttaki ad olabilir, kişinin sözü sayılmaz).
+ * İlk işaretten sonrasına bakılır: işareti taşıyan bir seçenek adı öncekileri gizleyemez
+ */
 export const secenekDugmesiMi = (asistanTuru: string, ileti: string): boolean => {
-  const at = asistanTuru.lastIndexOf(QUESTION_MARK);
+  const at = asistanTuru.indexOf(QUESTION_MARK);
   return at >= 0 && asistanTuru.slice(at).includes(ileti.trim());
 };

@@ -121,7 +121,7 @@ export function cleanFollowup(line: string, dil: Dil = "tr"): string | null {
   if (ACTION.test(q.toLocaleLowerCase("tr-TR")) || (dil === "en" && ACTION_EN.test(q))) return null;
   if (!/[\p{L}\p{N}]/u.test(q)) return null;
   q = q.charAt(0).toLocaleUpperCase(dil === "en" ? "en-GB" : "tr-TR") + q.slice(1);
-  // "Hatırla: …", "Remember …": dokununca son ileti olurdu (gönderilecek yazım denetlenir)
+  // "Hatırla: …", "Remember: …": dokununca son ileti olurdu (gönderilecek yazım denetlenir)
   return asksToRemember(q) ? null : q;
 }
 
