@@ -3,16 +3,21 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Field, NumberInput } from "@/components/ui/form";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { updateInsightSummary, updateInvoiceLineAi, updatePhotoReading } from "@/server/actions/photos";
 
+import { fotoKartMetin } from "./foto-metin";
+
 /**
  * Fotoğraftan (ve faturadan) okumayı aç / kapat (dokununca kaydedilir) ve günlük sınır (Kaydet ile). Yalnız yönetici.
  */
 export function PhotoReadingForm({ enabled: initialEnabled, dailyCap: initialCap }: { enabled: boolean; dailyCap: number }) {
+  const kart = useMetin(fotoKartMetin);
+  const m = kart.okumaFormu;
   const [enabled, setEnabled] = useState(initialEnabled);
   const [savedCap, setSavedCap] = useState(initialCap);
   const [cap, setCap] = useState(String(initialCap));
@@ -26,7 +31,7 @@ export function PhotoReadingForm({ enabled: initialEnabled, dailyCap: initialCap
         return void toast.error(res.error);
       }
       setSavedCap(res.data.dailyCap);
-      toast.success(`Fotoğraftan okuma ${res.data.enabled ? "açık" : "kapalı"}`, { description: `Günde en çok ${res.data.dailyCap} okuma` });
+      toast.success(res.data.enabled ? m.acildi : m.kapandi, { description: m.gunde(res.data.dailyCap) });
     });
   }
 
@@ -37,30 +42,30 @@ export function PhotoReadingForm({ enabled: initialEnabled, dailyCap: initialCap
 
   function saveCap() {
     const dailyCap = Number(cap.trim());
-    if (!cap.trim() || !Number.isInteger(dailyCap) || dailyCap < 0 || dailyCap > 500) return void toast.error("Günde en çok: 0 ile 500 arası bir tam sayı yazın");
+    if (!cap.trim() || !Number.isInteger(dailyCap) || dailyCap < 0 || dailyCap > 500) return void toast.error(m.sinirHatasi);
     save({ enabled, dailyCap }, enabled);
   }
 
   return (
     <div className="space-y-3">
       <ToggleRow
-        title="Fotoğraftan okuma"
-        description="Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz."
-        label="Fotoğraftan okuma"
+        title={kart.baslik}
+        description={m.aciklama}
+        label={kart.baslik}
         checked={enabled}
         onChange={toggle}
         disabled={pending}
       />
       <div>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Günde en çok" htmlFor="foto-cap" className="w-36">
+          <Field label={m.sinir} htmlFor="foto-cap" className="w-36">
             <NumberInput id="foto-cap" inputMode="numeric" value={cap} onChange={(e) => setCap(e.target.value)} />
           </Field>
           <Button onClick={saveCap} disabled={pending || cap.trim() === String(savedCap)}>
-            {pending ? "Kaydediliyor…" : "Kaydet"}
+            {pending ? m.kaydediliyor : m.kaydet}
           </Button>
         </div>
-        <p className="mt-1.5 text-xs text-ink-mute">Sınır dolunca o gün okuma durur.</p>
+        <p className="mt-1.5 text-xs text-ink-mute">{m.sinirNotu}</p>
       </div>
     </div>
   );
@@ -71,6 +76,7 @@ export function PhotoReadingForm({ enabled: initialEnabled, dailyCap: initialCap
  * modele gitmez, ekran addaki paket kanıtıyla yetinir. Yalnız yönetici
  */
 export function InvoiceLineAiToggle({ enabled: initial, disabled }: { enabled: boolean; disabled?: boolean }) {
+  const m = useMetin(fotoKartMetin).kalem;
   const [enabled, setEnabled] = useState(initial);
   const [pending, start] = useActionTransition();
   function toggle(v: boolean) {
@@ -81,14 +87,14 @@ export function InvoiceLineAiToggle({ enabled: initial, disabled }: { enabled: b
         setEnabled(!v);
         return void toast.error(res.error);
       }
-      toast.success(`Fatura kalemi önerisi ${res.data ? "açık" : "kapalı"}`);
+      toast.success(res.data ? m.acildi : m.kapandi);
     });
   }
   return (
     <ToggleRow
-      title="Fatura kalemi önerisi"
-      description="Bağlanmamış fatura kalemine hammadde, paket çarpanı ve birim fiyat önerir (Claude). Siz Uygula demedikçe hiçbir şey yazılmaz."
-      label="Fatura kalemi önerisi"
+      title={m.baslik}
+      description={m.aciklama}
+      label={m.baslik}
       checked={enabled}
       onChange={toggle}
       disabled={pending || disabled}
@@ -98,6 +104,7 @@ export function InvoiceLineAiToggle({ enabled: initial, disabled }: { enabled: b
 
 /** İçgörü özeti (AI1 Katman 2): aç / kapat; kapalıyken Genel bakış'ta günlük yapay zekâ özeti yazılmaz */
 export function InsightSummaryToggle({ enabled: initial, disabled }: { enabled: boolean; disabled?: boolean }) {
+  const m = useMetin(fotoKartMetin).icgoru;
   const [enabled, setEnabled] = useState(initial);
   const [pending, start] = useActionTransition();
   function toggle(v: boolean) {
@@ -108,14 +115,14 @@ export function InsightSummaryToggle({ enabled: initial, disabled }: { enabled: 
         setEnabled(!v);
         return void toast.error(res.error);
       }
-      toast.success(`İçgörü özeti ${res.data ? "açık" : "kapalı"}`);
+      toast.success(res.data ? m.acildi : m.kapandi);
     });
   }
   return (
     <ToggleRow
-      title="İçgörü özeti"
-      description="İçgörülerden günde bir kez kısa sabah özeti yazar (Claude Haiku; ayda en çok 1 $). Kişi adı ve maaş gitmez."
-      label="İçgörü özeti"
+      title={m.baslik}
+      description={m.aciklama}
+      label={m.baslik}
       checked={enabled}
       onChange={toggle}
       disabled={pending || disabled}

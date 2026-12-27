@@ -14,6 +14,7 @@ import { createModel } from "../src/lib/calc/engine";
 import { evaluateExpression, formulaParams, validateExpression } from "../src/lib/calc/expr";
 import type { Dataset } from "../src/lib/calc/types";
 import { DEFAULT_SETTINGS, RECIPE_PARAMS, settingsFromRows } from "../src/lib/constants";
+import { ayarAdi } from "../src/lib/ayar-kaydi-metin";
 import { NOT_PUMPED, notPumped, pumpCount, pumpHint, pumpOf, type PumpLine } from "../src/lib/recipe-pump";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
@@ -105,8 +106,8 @@ test("Ayarlar: alan şurup pompasının ardında, formül adıyla; eylem anahtar
   // Formdaki her sayı alanı eylemde de var (yeni ayar unutulursa kayıt sessizce düşmez)
   for (const f of ALL_FIELDS) assert.ok(keys.has(f.key), `saveSettings ${f.key} anahtarını tanımıyor`);
   assert.match(schema, /\n {2}pompaPure: numKey\.min\(0\),\n/);
-  assert.match(src, /\n {2}pompaPure: \["Püre pompası \(ml\)", "num"\],\n/);
-  assert.match(src, /\n {2}pompa: \["Şurup pompası \(ml\)", "num"\],\n/);
+  assert.equal(ayarAdi("pompaPure", "tr"), "Püre pompası (ml)");
+  assert.equal(ayarAdi("pompa", "tr"), "Şurup pompası (ml)");
 });
 
 test("formülle bağlı püre satırı: 1,5*PurePompa varsayılanla 45 ml, ölçü değişince birlikte değişir", () => {

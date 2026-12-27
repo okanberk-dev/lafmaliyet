@@ -149,7 +149,7 @@ const editors = async () => {
 };
 
 test("Ayarlar: iki kart sayfada; her biri kendi listesi, kendi sayıları, öbür listedeki yerleri ve defter durumuyla", async () => {
-  assert.match(read("src/app/panel/ayarlar/page.tsx"), /<InvoiceCategoriesCard \/>\n\s+<IngredientListCards \/>/);
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /<InvoiceCategoriesCard\s+\/>\n\s+<IngredientListCards\s+\/>/);
   const cards = await editors();
   assert.deepEqual(cards.map((c) => c.kind), ["kategori", "sayim-grubu"]);
   const row = (i: number, key: string) => {
@@ -166,8 +166,10 @@ test("Ayarlar: iki kart sayfada; her biri kendi listesi, kendi sayıları, öbü
 
 test("Ayarlar: düzenleyici kendi listesini kaydeder ve siler; ad kuralı ve pasif yapılamayan satır da kendi listesinin", async () => {
   for (const props of await editors()) {
-    const el = IngredientListEditor(props) as ReactElement<Record<string, unknown>>;
-    const p = el.props as unknown as {
+    // Bileşen dili bağlamdan okur: çizimin içinde çağrılır, listeye verdiği değerler alınır
+    let el = null as ReactElement<Record<string, unknown>> | null;
+    renderToStaticMarkup(createElement(() => ((el = IngredientListEditor(props) as ReactElement<Record<string, unknown>>), null)));
+    const p = el!.props as unknown as {
       save: (sent: unknown[], seen: unknown[]) => Promise<unknown>;
       remove: (key: string) => Promise<unknown>;
       nameIssue: (name: string) => string | null;

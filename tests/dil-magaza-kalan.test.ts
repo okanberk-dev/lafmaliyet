@@ -228,13 +228,10 @@ test("aynı cümle otomatik raporun notunda da çevrilir; neden, kapanış notu 
 
 // ---------------------------------------------------------------- P1-01: yükleme iskeletinin adı
 
-/** Sonraki parçanın ekranı (ayarlar): iskeletleri onunla çevrilir */
-const SONRAKI_ISKELETLER = ["src/app/panel/ayarlar/older-activity.tsx", "src/app/panel/ayarlar/page.tsx"];
-
 test("yükleme iskeletinin adı kaynakta gömülü değil; Türkçe iskelet bugünkü gibi", () => {
   const dosyalar = ["src/app", "src/components"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx")).map((f) => join(d, f)));
   const gomulu = dosyalar.filter((f) => /aria-label="Yükleniyor"/.test(readFileSync(f, "utf8"))).sort();
-  assert.deepEqual(gomulu, SONRAKI_ISKELETLER);
+  assert.deepEqual(gomulu, []);
   assert.equal(
     renderToStaticMarkup(createElement(Yukleniyor, { className: "h-4" }, createElement("i"))),
     '<div aria-busy="true" aria-label="Yükleniyor" class="h-4"><i></i></div>',

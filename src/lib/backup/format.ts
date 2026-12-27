@@ -20,6 +20,9 @@ import { formatBytes } from "@/lib/documents";
 
 import { bugunOrtakMetin } from "../bugun-ortak-metin";
 import type { Dil } from "../dil";
+import { anBicimi, anSaati } from "../dil/an";
+import { ortakBicim } from "../dil/ortak-bicim";
+import { yedekDurumuMetin } from "./yedek-metin";
 
 export const BACKUP_FORMAT = "laffogato-yedek";
 export const BACKUP_VERSION = 1;
@@ -71,6 +74,7 @@ export const USER_CREDENTIAL_COLUMNS = [
 /**
  * Dosyaya yazılmayan durum anahtarları (integration_state) ve nedeni. Şifreli olanlar AUTH_SECRET'sız zaten okunamaz
  * ama dosyada durmaları gerekmez: uygulama yokluklarında yenisini alır.
+ * dil-sabit-blok: nedenler ekrana çıkmaz
  */
 export const EXCLUDED_STATE_KEYS: Readonly<Record<string, string>> = {
   // Belirteçler her yenilemede değişir; yedekteki eski hâli işe yaramaz, AUTH_SECRET değişince de açılmaz
@@ -90,7 +94,8 @@ export const EXCLUDED_STATE_KEYS: Readonly<Record<string, string>> = {
  * ("parasut.token:marina", "parasut.settings:marina"; docs/PARASUT.md › Şube başına Paraşüt hesabı). Varsayılan hesabın
  * eski adlı kayıtları EXCLUDED_STATE_KEYS'te. Yarım bağlanma istekleri (parasut.connect:<özet>) ve "Aynı vergi numarası mı?"
  * onayını bekleyen bağlantı (parasut.connect.onay…) de şifreli ve 10 dakikalık: girmez. Kasaya teslimi bekleyen ilk
- * personelin PIN'leri (asilpos.ilk-personel:<şube>) de girmez
+ * personelin PIN'leri (asilpos.ilk-personel:<şube>) de girmez.
+ * dil-sabit-blok: nedenler ekrana çıkmaz
  */
 export const EXCLUDED_STATE_PREFIXES: Readonly<Record<string, string>> = {
   "parasut.token:": "öbür şubelerin Paraşüt oturumu (şifreli); geri yüklemeden sonra Paraşüt ekranında o şube seçiliyken yeniden bağlanır",
@@ -107,8 +112,10 @@ const sqlList = (keys: string[]) => keys.map((k) => `'${k.replace(/'/g, "''")}'`
 /** LIKE kalıbı: önekteki % ve _ harfi harfine */
 const likePrefix = (p: string) => `'${p.replace(/['\\%_]/g, (c) => (c === "'" ? "''" : `\\${c}`))}%'`;
 
+// dil-sabit: neden ekrana çıkmaz
 const MCP_SKIP = "Claude bağlantıları; geri yüklemeden sonra Claude'da yeniden bağlanılır";
 
+/** dil-sabit-blok: nedenler ekrana çıkmaz */
 export const TABLE_RULES: Record<string, TableRule> = {
   user_tokens: { skip: "tek kullanımlık bağlantılar (özet); yenisi gönderilir" },
   asilpos_installs: { skip: "AsilPOS kurulum bağlantıları (özet ve mühürlü kod); yenisi Şubeler'den gönderilir" },
@@ -199,7 +206,6 @@ export const rowLine = (json: string) => `${ROW_PREFIX}${json}}\n`;
 export const END_PREFIX = '{"end":';
 
 const TR_OFFSET_MS = 3 * 3600_000;
-const TZ = "Europe/Istanbul";
 
 /**
  * Komut satırının veritabanı adresi: önce havuzsuz bağlantı (uzun işlem PgBouncer'dan geçmesin). Ortamlar sırayla
@@ -259,6 +265,7 @@ export type SchemaPlan =
 /**
  * Yedeğin şema sürümü ile koddaki migration günlüğü: veri yedeğin sürümünde yüklenir (o sürüme kadar migration, veri,
  * sonra kalan migration'lar; veri migration'ları da geri yüklenen satırlarda çalışır). Yedek koddan yeniyse yüklenmez.
+ * dil-sabit-blok: geri yükleme komutunun çıktısı
  */
 export function backupSchemaPlan(migrations: BackupMigration[], journal: { when: number; tag: string }[]): SchemaPlan {
   if (!journal.length) return { error: "Kodda migration günlüğü yok (drizzle/meta/_journal.json)." };
@@ -292,6 +299,7 @@ export function backupSchemaPlan(migrations: BackupMigration[], journal: { when:
  * geçti; 0053'ten (4 Kasım 2026) önce alınmış bir yedekte ay, satış, personel ya da kasa satırı varken 0056 yabancı
  * anahtar hatası verir, bütün geri yükleme geri alınırdı. Satır 0057'dekinin aynısıdır (var olan kayda dokunmaz): sonuç
  * 0057'nin vereceğiyle aynı, yalnız bir migration erken (tests/yedek.test.ts ikisini karşılaştırır).
+ * dil-sabit-blok: SQL
  */
 export const BEFORE_MIGRATION_SQL: Readonly<Record<string, readonly string[]>> = {
   "0056_sube_kirilimi": [
@@ -474,31 +482,34 @@ export function backupReminder(lastAt: string | null, now: Date, dil: Dil = "tr"
 
 const thousands = (n: number) => new Intl.NumberFormat("tr-TR").format(n);
 
-/** İşlem geçmişi ve komut satırı: "41 tablo · 4.312 satır · 1,2 MB · belgeler hariç" */
+/** İşlem geçmişi ve komut satırı: "41 tablo · 4.312 satır · 1,2 MB · belgeler hariç". dil-sabit-blok: kayda yazılır */
 export function backupSummaryText(v: { tables: number; rows: number; bytes: number; documents: boolean; docCount: number }): string {
   const docs = v.documents ? `${thousands(v.docCount)} belge dahil` : "belgeler hariç";
   return `${v.tables} tablo · ${thousands(v.rows)} satır · ${formatBytes(v.bytes)} · ${docs}`;
 }
 
-/** Ekranda boyut: sayı ve birim ayrı satırlara bölünmesin ("1,2 MB", araları bölünmez boşluk) */
-export const sizeText = (bytes: number) => formatBytes(bytes).replace(" ", "\u00a0");
+/** Ekranda boyut: sayı ve birim ayrı satırlara bölünmesin ("1,2 MB" / "1.2 MB", araları bölünmez boşluk) */
+export function sizeText(bytes: number, dil: Dil = "tr"): string {
+  const t = formatBytes(bytes).replace(" ", "\u00a0");
+  return dil === "en" ? t.replace(",", ".") : t;
+}
 
 /** Belgeli yedek panelden inemeyecekse kartta ve eylemde aynı söz: "Belgelerle yedek yaklaşık 4,6 MB olur, …" */
-export const documentsTooBigText = (estimate: number) =>
-  `Belgelerle yedek yaklaşık ${sizeText(estimate)} olur, panelden en çok ${sizeText(PANEL_DOCUMENTS_MAX_BYTES).replace(",0\u00a0", "\u00a0")} iner`;
+export const documentsTooBigText = (estimate: number, dil: Dil = "tr") =>
+  yedekDurumuMetin(dil).belgeSigmaz(sizeText(estimate, dil), sizeText(PANEL_DOCUMENTS_MAX_BYTES, dil).replace(/[.,]0\u00a0/, "\u00a0"));
 
 /** Ayarlar › Yedek kartının telefonda kapalı satırı: "Son yedek 12 Eki · 1,2 MB", "Son yedek 34 gün önce" */
-export function backupCardSummary(last: LastBackup | null, now: Date): string {
-  if (!last) return "Henüz yedek indirilmedi";
+export function backupCardSummary(last: LastBackup | null, now: Date, dil: Dil = "tr"): string {
+  const m = yedekDurumuMetin(dil);
+  if (!last) return m.yok;
   const days = backupAgeDays(last.at, now);
-  if (days >= BACKUP_REMIND_DAYS) return `Son yedek ${days} gün önce`;
-  const day = new Date(last.at).toLocaleDateString("tr-TR", { day: "numeric", month: "short", timeZone: TZ });
-  return `Son yedek ${day} · ${sizeText(last.bytes)}`;
+  if (days >= BACKUP_REMIND_DAYS) return m.gunOnce(days);
+  return m.son(anBicimi(dil).gunAyKisa(last.at), sizeText(last.bytes, dil));
 }
 
 /** Kartın içindeki satır: "12 Ekim 2026 09:15 · Okan · 1,2 MB · belgeler hariç" */
-export function lastBackupText(last: LastBackup): string {
-  const at = new Date(last.at).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TZ });
-  const docs = last.documents ? `${thousands(last.docCount)} belge dahil` : "belgeler hariç";
-  return [at, last.by, sizeText(last.bytes), docs].filter(Boolean).join(" · ");
+export function lastBackupText(last: LastBackup, dil: Dil = "tr"): string {
+  const m = yedekDurumuMetin(dil);
+  const docs = last.documents ? m.belgeli(ortakBicim(dil).num(last.docCount)) : m.belgesiz;
+  return [`${anBicimi(dil).gunAyYil(last.at)} ${anSaati(last.at)}`, last.by, sizeText(last.bytes, dil), docs].filter(Boolean).join(" · ");
 }

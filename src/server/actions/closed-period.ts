@@ -6,7 +6,9 @@ import { z } from "zod";
 
 import { businessDate } from "@/lib/cash-report";
 import { closeRefusal, monthTitle, periodStateOf } from "@/lib/closed-period";
-import { dateTR } from "@/lib/format";
+import { donemHataMetin } from "@/lib/closed-period-metin";
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { dateTR } from "@/lib/format"; // dil-sabit: işlem geçmişi
 import { requireAdmin } from "@/server/auth/dal";
 import { isLockTimeout, loadClosedPeriods, lockClosedPeriodsForChange, PERIOD_BUSY_TEXT, periodCheckOf, saveClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
@@ -47,13 +49,13 @@ export async function closePeriod(month: string) {
     const done = await db.transaction(async (tx) => {
       await lockClosedPeriodsForChange(tx);
       const p = await loadClosedPeriods(tx);
-      const refusal = closeRefusal(m, businessDate(), p);
-      if (refusal) throw new UserError(refusal);
+      const bugun = businessDate();
+      if (closeRefusal(m, bugun, p, "tr")) throw new UserError(ikiDilde((dil) => closeRefusal(m, bugun, p, dil)!));
       const check = await periodCheckOf(tx, m, p);
       await saveClosedPeriods(tx, { months: { ...p.months, [m]: { at: new Date().toISOString(), by: me.name, check } } });
       return check;
     }).catch(busy);
-    await logActivity(me, "Dönem kapatıldı", `${monthTitle(m)}: ${done.invoices} fatura, ${done.expenses} harcama`);
+    await logActivity(me, "Dönem kapatıldı", `${monthTitle(m, "tr")}: ${done.invoices} fatura, ${done.expenses} harcama`);
     refresh();
     return done;
   });
@@ -67,17 +69,17 @@ export async function reopenPeriod(month: string, reason: string) {
   return attempt(async () => {
     const me = await requireAdmin();
     const m = zMonth.parse(month);
-    const why = z.string().trim().min(3, "Neden açtığınızı kısaca yazın").max(300, "Gerekçe çok uzun").parse(reason);
+    const why = z.string().trim().min(3, zMetin(donemHataMetin, (x) => x.gerekceKisa)).max(300, zMetin(donemHataMetin, (x) => x.gerekceUzun)).parse(reason);
     const db = getDb();
     await db.transaction(async (tx) => {
       await lockClosedPeriodsForChange(tx);
       const p = await loadClosedPeriods(tx);
-      if (!p.months[m]) throw new UserError(`${monthTitle(m)} zaten açık; sayfayı yenileyin`);
+      if (!p.months[m]) throw new UserError(ikiDilde((dil) => donemHataMetin(dil).zatenAcik(monthTitle(m, dil))));
       const months = { ...p.months };
       delete months[m];
       await saveClosedPeriods(tx, { months });
     }).catch(busy);
-    await logActivity(me, "Dönem yeniden açıldı", `${monthTitle(m)} · gerekçe: ${why}`);
+    await logActivity(me, "Dönem yeniden açıldı", `${monthTitle(m, "tr")} · gerekçe: ${why}`);
     await recountPurchases();
     refresh();
     return null;
@@ -117,9 +119,9 @@ export async function decideHeldRecord(input: z.input<typeof decisionInput>) {
               .from(s.expenseEntries)
               .where(eq(s.expenseEntries.id, d.id))
               .for("update");
-      if (!row) throw new UserError("Kayıt bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      if (!row) throw new UserError(dilli(donemHataMetin, (x) => x.kayitYok));
       const st = periodStateOf(row, p);
-      if (st.kind !== "held") throw new UserError("Bu kayıt artık beklemiyor (karar verilmiş ya da dönem açılmış); sayfayı yenileyin");
+      if (st.kind !== "held") throw new UserError(dilli(donemHataMetin, (x) => x.beklemiyor));
       const periodDate = d.decision === "move" ? today : row.date;
       if (d.kind === "invoice") await tx.update(s.invoices).set({ periodDate }).where(and(eq(s.invoices.id, d.id), isNull(s.invoices.periodDate)));
       else await tx.update(s.expenseEntries).set({ periodDate }).where(and(eq(s.expenseEntries.id, d.id), isNull(s.expenseEntries.periodDate)));
@@ -136,11 +138,12 @@ export async function decideHeldRecord(input: z.input<typeof decisionInput>) {
     }).catch(busy);
     // Bu aya alınan faturanın kalemleri karar gününün ayında sayılır
     if (d.kind === "invoice" && d.decision === "move") await recountPurchases();
+    // dil-sabit: işlem geçmişi
     const what = `${d.kind === "invoice" ? "Fatura" : "Harcama"} ${dateTR(out.date)} ${out.label}`.trim();
     await logActivity(
       me,
       d.decision === "move" ? "Kapalı döneme düşen kayıt bu aya alındı" : "Kapalı döneme düşen kayıt kapalı aya işlendi",
-      d.decision === "move" ? `${what} → ${dateTR(out.periodDate)} tarihinde sayılır (${monthTitle(out.month)} kapalı)` : `${what} → ${monthTitle(out.month)} rakamı değişti`,
+      d.decision === "move" ? `${what} → ${dateTR(out.periodDate)} tarihinde sayılır (${monthTitle(out.month, "tr")} kapalı)` : `${what} → ${monthTitle(out.month, "tr")} rakamı değişti`,
     );
     refresh();
     return { periodDate: out.periodDate };

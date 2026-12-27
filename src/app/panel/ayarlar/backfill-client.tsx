@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Select } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
-import { BACKFILL_KINDS, type BackfillItem, preselected } from "@/lib/branch-backfill";
-import { dateTR } from "@/lib/format";
+import { BACKFILL_KINDS, backfillKindLabel, type BackfillItem, preselected } from "@/lib/branch-backfill";
 import { applyBranchBackfill, previewBranchBackfill, undoBranchBackfill } from "@/server/actions/branch-backfill";
 import type { BackfillPreview } from "@/server/branch-backfill";
+
+import { acilisOncesiKartMetin } from "./acilis-oncesi-metin";
 
 const keyOf = (i: Pick<BackfillItem, "kind" | "id">) => `${i.kind}:${i.id}`;
 
@@ -31,6 +33,9 @@ interface Done {
  * listelenir ve atanmaz.
  */
 export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
+  const m = useMetin(acilisOncesiKartMetin);
+  const dil = useDil();
+  const { tarih } = useBicim();
   const [pending, start] = useActionTransition();
   const [preview, setPreview] = useState(initial);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(initial.ok ? initial.items.filter(preselected).map(keyOf) : []));
@@ -53,7 +58,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
       setConfirm(false);
       if (!r.ok) return void toast.error(r.error);
       setDone({ batchId: r.data.batchId, shortId: r.data.shortId, targetName: r.data.targetName, applied: r.data.applied, skipped: r.data.skipped });
-      toast.success(`${r.data.applied} kayıt ${r.data.targetName} şubesine atandı`, { description: `Toplu atama ${r.data.shortId}; Geri al aşağıda` });
+      toast.success(m.atandi(r.data.applied, r.data.targetName), { description: m.atandiBildirim(r.data.shortId) });
       const next = await previewBranchBackfill(preview.target.id);
       if (next.ok) {
         setPreview(next.data);
@@ -67,7 +72,8 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
       const r = await undoBranchBackfill(batchId);
       if (!r.ok) return void toast.error(r.error);
       setDone(null);
-      toast.success(`${r.data.restored} kayıt işletme geneline döndü`, r.data.skipped.length ? { description: `${r.data.skipped.length} kayıt dokunulmadı: ${r.data.skipped[0].reason}` } : undefined);
+      // dil-sabit: neden eylemden okuyanın dilinde gelir (src/lib/branch-backfill-dil.ts)
+      toast.success(m.geriDondu(r.data.restored), r.data.skipped.length ? { description: m.dokunulmadi(r.data.skipped.length, r.data.skipped[0].reason) } : undefined);
       reload(preview.ok ? preview.target.id : null);
     });
   }
@@ -75,15 +81,15 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
   const recent = preview.recent.filter((b) => !b.undone).slice(0, 3);
   const recentList = recent.length ? (
     <div className="space-y-2">
-      <p className="text-[13px] font-medium text-ink-soft">Son toplu atamalar</p>
+      <p className="text-[13px] font-medium text-ink-soft">{m.sonAtamalar}</p>
       <ul className="divide-y divide-line-strong/70 rounded-card bg-surface px-4 ring-1 ring-line">
         {recent.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm">
             <span className="text-ink">
-              {b.count} kayıt → {b.targetName} <span className="text-ink-mute">· {b.by} · {dateTR(b.at.slice(0, 10))} · {b.shortId}</span>
+              {m.atama(b.count, b.targetName)} <span className="text-ink-mute">· {b.by} · {tarih(b.at.slice(0, 10))} · {b.shortId}</span>
             </span>
             <Button size="sm" variant="secondary" onClick={() => undo(b.id)} disabled={pending}>
-              Geri al
+              {m.geriAl}
             </Button>
           </li>
         ))}
@@ -94,6 +100,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
   if (!preview.ok) {
     return (
       <div className="space-y-4">
+        {/* dil-sabit: neden sunucudan okuyanın dilinde gelir (src/lib/branch-backfill-dil.ts) */}
         <Notice tone="neutral" title={preview.reason} />
         {recentList}
       </div>
@@ -113,7 +120,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="Hedef şube" htmlFor="bf-target" className="w-56" hint={`${preview.laterName} ${dateTR(preview.cutoff)} günü açıldı; ondan önceki şubesiz kayıtlar listelenir.`}>
+        <Field label={m.hedef} htmlFor="bf-target" className="w-56" hint={m.hedefIpucu(preview.laterName, tarih(preview.cutoff))}>
           <Select id="bf-target" value={preview.target.id} onChange={(e) => reload(e.target.value)} disabled={pending}>
             {preview.targets.map((b) => (
               <option key={b.id} value={b.id}>
@@ -127,34 +134,33 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
       {done ? (
         <Notice
           tone="good"
-          title={`${done.applied} kayıt ${done.targetName} şubesine atandı`}
-          text={`Toplu atama ${done.shortId}. İşlem geçmişinde her kayıt eski → yeni şube ile yazıldı.${done.skipped.length ? ` ${done.skipped.length} kayıt atlandı: ${done.skipped.map((s) => `${s.title} (${s.reason})`).join("; ")}.` : ""}`}
+          title={m.atandi(done.applied, done.targetName)}
+          text={`${m.atandiMetni(done.shortId)}${done.skipped.length ? m.atlandi(done.skipped.length, done.skipped.map((s) => `${s.title} (${s.reason})`).join("; ")) : ""}`}
         />
       ) : null}
       {done ? (
         <Button variant="secondary" size="sm" onClick={() => undo(done.batchId)} disabled={pending}>
-          Geri al ({done.shortId})
+          {m.geriAlNo(done.shortId)}
         </Button>
       ) : null}
 
       {preview.items.length === 0 ? (
-        <Notice tone="neutral" title={`${preview.laterName} açılmadan önceki şubesiz kayıt yok`} />
+        <Notice tone="neutral" title={m.subeninYok(preview.laterName)} />
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="text-ink-soft tabular">
-              {chosen.length} / {selectable.length} kayıt seçili
-            </span>
+            <span className="text-ink-soft tabular">{m.secili(chosen.length, selectable.length)}</span>
             <span className="flex gap-2">
               <Button size="xs" variant="ghost" onClick={() => setPicked(new Set(selectable.map(keyOf)))} disabled={pending}>
-                Hepsini seç
+                {m.hepsiniSec}
               </Button>
               <Button size="xs" variant="ghost" onClick={() => setPicked(new Set())} disabled={pending}>
-                Hiçbirini seçme
+                {m.hicbiri}
               </Button>
             </span>
           </div>
-          {BACKFILL_KINDS.map(({ kind, label }) => {
+          {BACKFILL_KINDS.map(({ kind }) => {
+            const label = backfillKindLabel(kind, dil);
             const rows = preview.items.filter((i) => i.kind === kind);
             if (!rows.length) return null;
             return (
@@ -167,7 +173,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
                     <li key={keyOf(i)} className="flex items-start gap-3 py-2.5 text-sm">
                       <input
                         type="checkbox"
-                        aria-label={`${i.title}: ${preview.target.name}'ya ata`}
+                        aria-label={m.ataEtiketi(i.title, preview.target.name)}
                         checked={!i.skip && picked.has(keyOf(i))}
                         disabled={Boolean(i.skip) || pending}
                         onChange={() => toggle(i)}
@@ -178,10 +184,10 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
                         <span className="block text-xs text-ink-mute tabular">
                           {i.detail} · {i.when}
                         </span>
-                        {i.skip ? <span className="mt-0.5 block text-xs font-medium text-warn-ink">Atlanır: {i.skip}</span> : null}
-                        {!i.skip && i.review ? <span className="mt-0.5 block text-xs font-medium text-warn-ink">İşaretsiz geldi: {i.review}</span> : null}
+                        {i.skip ? <span className="mt-0.5 block text-xs font-medium text-warn-ink">{m.atlanir(i.skip)}</span> : null}
+                        {!i.skip && i.review ? <span className="mt-0.5 block text-xs font-medium text-warn-ink">{m.isaretsiz(i.review)}</span> : null}
                       </span>
-                      {i.skip ? <Badge tone="amber">Kapalı dönem</Badge> : null}
+                      {i.skip ? <Badge tone="amber">{m.kapaliDonem}</Badge> : null}
                     </li>
                   ))}
                 </ul>
@@ -190,9 +196,9 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
           })}
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => setConfirm(true)} disabled={pending || chosen.length === 0}>
-              {chosen.length} kaydı {preview.target.name} şubesine ata
+              {m.ataDugmesi(chosen.length, preview.target.name)}
             </Button>
-            <span className="text-xs text-ink-mute">İşaretini kaldırdığınız kayıt işletme geneli kalır, dokunulmaz.</span>
+            <span className="text-xs text-ink-mute">{m.kalirNotu}</span>
           </div>
         </>
       )}
@@ -205,9 +211,9 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
         onConfirm={apply}
         pending={pending}
         tone="primary"
-        title={`${chosen.length} kayıt ${preview.target.name} şubesine atanacak`}
-        confirmLabel="Ata"
-        description="Kayıtların şubesi işletme genelinden hedef şubeye geçer; tutar ve tarih değişmez. Tümü'nün rakamı aynı kalır, şube seçiliyken o şubenin listesi ve kârı değişir. İşlem geçmişine her kayıt yazılır; Geri al aynı ekranda."
+        title={m.onayBaslik(chosen.length, preview.target.name)}
+        confirmLabel={m.ata}
+        description={m.onayMetni}
       />
     </div>
   );

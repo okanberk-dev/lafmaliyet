@@ -3,7 +3,7 @@ import "server-only";
 import { asc, eq, sql } from "drizzle-orm";
 import { cache } from "react";
 
-import { dilli, zMetin } from "@/lib/dil/hata";
+import { dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { stokHata } from "@/lib/stok-hata-metin";
 import { adoptedValue, cleanListName, foldListName, isListed, listIndex, unlistedByName, type NamedItem, type NamedList, type UnlistedValues } from "@/lib/named-list";
 import { findListed, ingredientListNameIssue, NO_COUNT_GROUP, type IngredientListKind } from "@/lib/ingredient-lists";
@@ -119,7 +119,7 @@ export async function resolveIngredientCategory(
   if (current !== null && foldListName(typed) === foldListName(current)) return { key: current, added: null };
   if (!isNew) throw new UserError(dilli(stokHata, (m) => m.secilenKategoriAzOnceSilindi));
   const issue = ingredientListNameIssue("kategori", typed);
-  if (issue) throw new UserError(issue);
+  if (issue) throw new UserError(ikiDilde((dil) => ingredientListNameIssue("kategori", typed, dil) ?? issue));
   const name = cleanListName(typed);
   const key = adoptedValue(await unlistedRecordValues(tx, "kategori", list), name) ?? name;
   await tx.insert(s.ingredientCategories).values({ key, name, sortOrder: sql`(select coalesce(max(${s.ingredientCategories.sortOrder}), 0) + 1 from ${s.ingredientCategories})` });

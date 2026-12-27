@@ -9,6 +9,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { ayarlarMetin } from "../src/app/panel/ayarlar/sayfa-metin";
 import { kasaMetin } from "../src/app/panel/kasa/metin";
 import { subeSayfasiMetin } from "../src/app/yonetim/(konsol)/sube/[id]/metin";
 import { konsolSihirbazAdlari } from "../src/lib/konsol-sihirbaz-adlari-metin";
@@ -242,7 +243,9 @@ test("§8: yeni açıklamalar tek cümle, en çok 100 harf; eski uzun metin ⓘ'
         ? [kasaMetin.tr.sayfa.kapanistaZRaporunuAlin, kasaMetin.tr.sayfa.personelinAksamRaporlariEksik]
         : f === "src/app/panel/yardim/page.tsx"
           ? [magazaYardimMetinleri("tr").sayfa.yoneticiAciklama]
-          : descriptionStrings(read(f));
+          : f === "src/app/panel/ayarlar/page.tsx"
+            ? [ayarlarMetin.tr.sayfa.aciklama]
+            : descriptionStrings(read(f));
     assert.ok(strings.length > 0, `${f}: açıklama bulunamadı`);
     for (const s of strings) if ([...s].length > 100) long.push(`${f}: ${[...s].length} · ${s.slice(0, 60)}`);
   }

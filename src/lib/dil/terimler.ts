@@ -32,6 +32,7 @@ say story time run settings logs lira
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
 add create domain domains franchise key keys verified espresso gr photos spam form ml model resend deployments environment redeploy sensitive variables
+blob haiku cost delivered double food ideal kr limited only orders ping pot report solo top
 `
   .split(/\s+/)
   .filter(Boolean);
@@ -48,8 +49,11 @@ const FIS_YAZISI = /\b(?:NET SATIŞ \/ TOPLAM|KÜMÜLATİF|MÜŞTERİ FİŞ ADED
 /** Ürünün adı, kasanın kendi İngilizcesinde de böyle (kasa deposu shared/dil/en.ts); tek başına "Uzaktan" Türkçe sayılır */
 const URUN_ADI = /\bAsilPOS (?:Uzaktan|Merkez)\b/g;
 
+/** Şirket türünün resmî adı, İngilizcesinin yanında parantezle: "Limited company (limited şirket)" */
+const SIRKET_TURU = /\((?:şahıs şirketi|limited şirket|anonim şirket)\)/g;
+
 /** Metnin sözcükleri (`{yer}`ler hariç): harf dizileri; kısa çizgili resmî ad ("e-Arşiv") tek sözcük, kesme ve sonrası düşer */
-export const sozcukler = (metin: string): string[] => (metin.replace(TEKNIK_AD, " ").replace(FIS_YAZISI, " ").replace(/\{\p{L}\w*\}/gu, " ").match(/[eE]-\p{L}+|\p{L}+(?:['’]\p{L}+)?/gu) ?? []).map((s) => s.replace(/['’].*/, ""));
+export const sozcukler = (metin: string): string[] => (metin.replace(TEKNIK_AD, " ").replace(FIS_YAZISI, " ").replace(SIRKET_TURU, " ").replace(/\{\p{L}\w*\}/gu, " ").match(/[eE]-\p{L}+|\p{L}+(?:['’]\p{L}+)?/gu) ?? []).map((s) => s.replace(/['’].*/, ""));
 
 /** İngilizce metinde kalmış Türkçe sözcükler: Türkçe harfli ya da listedeki harfsiz Türkçe sözcük; korunan ad sayılmaz */
 export function turkceKalanlar(metin: string, turkceAscii: ReadonlySet<string>): string[] {

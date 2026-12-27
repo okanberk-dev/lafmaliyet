@@ -10,6 +10,7 @@ import type ExcelJS from "exceljs";
 
 import { BRANCH_INVOICE_VAT_NOTE, buildWorkbook, exportScopeText, GUIDE_SHEET, type CariExportRow, type ExportExtras } from "../src/app/api/export/workbook";
 import { packageHref } from "../src/app/panel/ayarlar/package-download";
+import { ayarlarMetin } from "../src/app/panel/ayarlar/sayfa-metin";
 import {
   ALWAYS_COMPANY_WIDE,
   compareBranchesIn,
@@ -337,7 +338,8 @@ test("kaynak: dışa aktarımın sekmeleri alanlarının kipiyle; Ayarlar'ın d�
   // Vergi sekmesi 27 Kasım 2026'da kalktı
   assert.doesNotMatch(route, /loadTaxView|vergi\.beyan|areaScope\("vergi"\)|loadBranchTaxView|taxShare|alan\.vergi/);
   assert.match(route, /const consistency = whole \? undefined : await consistencyOf\(consistencyScope, model, month, branches\);/);
-  assert.match(read("src/app/panel/ayarlar/page.tsx"), /Dışa aktar · \{exportBranch\.name\} \(\.xlsx\)/);
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /\{m\.sube\(exportBranch\.name\)\}/);
+  assert.equal(ayarlarMetin.tr.disaAktar.sube("Tuzla"), "Dışa aktar · Tuzla (.xlsx)");
   const page = read("src/app/panel/siparisler/page.tsx");
   assert.match(page, /const siteWide = siteWideBadge\(view\.scope, view\.branches\.filter\(\(b\) => b\.active\)\.length\);/);
   assert.match(page, /siteWide=\{siteWide\} \/>/);

@@ -1,0 +1,586 @@
+{
+ "yanitlar": [
+  [
+   "ön kontrol",
+   {
+    "ok": true,
+    "data": {
+     "month": "2026-10",
+     "satirlar": [
+      {
+       "subeId": "tuzla",
+       "subeAdi": "North",
+       "key": "sayim",
+       "baslik": "Ay sonu stok sayımı",
+       "aciklama": "Yarım: 1 / 80 kalem sayıldı. Kalanların stoğu 0 sayılır; mal maliyeti yüksek çıkar.",
+       "href": "/panel/sayim?ay=2026-10&sube=tuzla",
+       "eylem": "Sayımı tamamla",
+       "sorun": false
+      },
+      {
+       "subeId": "tuzla",
+       "subeAdi": "North",
+       "key": "satis",
+       "baslik": "Satış raporu",
+       "aciklama": "Eski kasa ürün listesi yok ve artık yüklenmez: reçeteye göre kâr hesaplanamıyor.",
+       "href": "/panel/satislar?ay=2026-10&sube=tuzla",
+       "eylem": "Satışları aç",
+       "sorun": false
+      },
+      {
+       "subeId": "tuzla",
+       "subeAdi": "North",
+       "key": "gun",
+       "baslik": "Açık gün ve POS cirosu",
+       "aciklama": "Girilmedi: sabit giderler tam ay sayılır, günlük ortalama ve başabaş karşılaştırması çıkmaz.",
+       "href": "/panel/satislar?ay=2026-10&sube=tuzla#m-days",
+       "eylem": "Ay bilgilerini gir",
+       "sorun": false
+      },
+      {
+       "subeId": "marina",
+       "subeAdi": "South",
+       "key": "sayim",
+       "baslik": "Ay sonu stok sayımı",
+       "aciklama": "Yarım: 1 / 80 kalem sayıldı. Kalanların stoğu 0 sayılır; mal maliyeti yüksek çıkar.",
+       "href": "/panel/sayim?ay=2026-10&sube=marina",
+       "eylem": "Sayımı tamamla",
+       "sorun": false
+      },
+      {
+       "subeId": "marina",
+       "subeAdi": "South",
+       "key": "satis",
+       "baslik": "Satış raporu",
+       "aciklama": "Eski kasa ürün listesi yok ve artık yüklenmez: reçeteye göre kâr hesaplanamıyor. Kâr oranı şimdilik Kasım 2026 satışlarından alınıyor.",
+       "href": "/panel/satislar?ay=2026-10&sube=marina",
+       "eylem": "Satışları aç",
+       "sorun": false
+      },
+      {
+       "subeId": "marina",
+       "subeAdi": "South",
+       "key": "gun",
+       "baslik": "Açık gün ve POS cirosu",
+       "aciklama": "Girilmedi: sabit giderler tam ay sayılır, günlük ortalama ve başabaş karşılaştırması çıkmaz.",
+       "href": "/panel/satislar?ay=2026-10&sube=marina#m-days",
+       "eylem": "Ay bilgilerini gir",
+       "sorun": false
+      },
+      {
+       "subeId": null,
+       "subeAdi": "İşletme geneli",
+       "key": "fatura",
+       "baslik": "Faturalar",
+       "aciklama": "1 faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.",
+       "href": "/panel/faturalar?ay=2026-10&durum=subesiz&sube=hepsi",
+       "eylem": "Şubesini seç",
+       "sorun": false
+      },
+      {
+       "subeId": null,
+       "subeAdi": "İşletme geneli",
+       "key": "su",
+       "baslik": "Su faturası",
+       "aciklama": "Girilmedi. Gelir-gider'deki SU GİDERİ satırına KDV hariç yazın.",
+       "href": "/panel/gelir-gider?yil=2026&ara=su+gideri&sube=hepsi",
+       "eylem": "Su faturasını gir",
+       "sorun": false
+      }
+     ],
+     "okunamayan": []
+    }
+   }
+  ],
+  [
+   "ret: ön kontrol, ay geçersiz",
+   {
+    "ok": false,
+    "error": "Geçersiz ay"
+   }
+  ],
+  [
+   "ret: ay bitmedi",
+   {
+    "ok": false,
+    "error": "Kasım 2026 daha bitmedi; yalnız bitmiş ay kapanır"
+   }
+  ],
+  [
+   "ret: ay geçersiz",
+   {
+    "ok": false,
+    "error": "Geçersiz ay"
+   }
+  ],
+  [
+   "kapat",
+   {
+    "ok": true,
+    "data": {
+     "invoices": 1,
+     "invoiceTotal": 12000,
+     "expenses": 2,
+     "expenseTotal": 1330.5,
+     "yuvarlama": 2
+    }
+   }
+  ],
+  [
+   "ret: zaten kapalı",
+   {
+    "ok": false,
+    "error": "Ekim 2026 zaten kapalı"
+   }
+  ],
+  [
+   "bu aya al",
+   {
+    "ok": true,
+    "data": {
+     "periodDate": "2026-11-25"
+    }
+   }
+  ],
+  [
+   "kapalı aya işle",
+   {
+    "ok": true,
+    "data": {
+     "periodDate": "2026-10-09"
+    }
+   }
+  ],
+  [
+   "ret: artık beklemiyor",
+   {
+    "ok": false,
+    "error": "Bu kayıt artık beklemiyor (karar verilmiş ya da dönem açılmış); sayfayı yenileyin"
+   }
+  ],
+  [
+   "ret: kayıt yok",
+   {
+    "ok": false,
+    "error": "Kayıt bulunamadı; silinmiş olabilir. Sayfayı yenileyin."
+   }
+  ],
+  [
+   "önizleme",
+   {
+    "ok": true,
+    "data": {
+     "ok": true,
+     "target": {
+      "id": "tuzla",
+      "name": "North"
+     },
+     "targets": [
+      {
+       "id": "tuzla",
+       "name": "North"
+      },
+      {
+       "id": "marina",
+       "name": "South"
+      }
+     ],
+     "cutoff": "2026-11-13",
+     "laterName": "South",
+     "items": [
+      {
+       "kind": "sabit",
+       "id": 1,
+       "title": "Alarm",
+       "detail": "12.000 ₺ · aylık",
+       "when": "Başlangıç Temmuz 2026",
+       "skip": null,
+       "review": null
+      },
+      {
+       "kind": "sabit",
+       "id": 2,
+       "title": "Insurance",
+       "detail": "1.250 ₺ · yıllık",
+       "when": "Başından beri",
+       "skip": null,
+       "review": null
+      },
+      {
+       "kind": "sabit",
+       "id": 3,
+       "title": "Cleaning crew",
+       "detail": "900 ₺ · haftalık",
+       "when": "Başlangıç Kasım 2026",
+       "skip": null,
+       "review": "Açılış ayında: açılıştan önce mi sonra mı girildiğine siz bakın"
+      },
+      {
+       "kind": "yatirim",
+       "id": 1,
+       "title": "Oven",
+       "detail": "15.300 ₺",
+       "when": "Tarihsiz",
+       "skip": null,
+       "review": "Tarihi yok: hangi şubenin olduğuna siz bakın"
+      },
+      {
+       "kind": "yatirim",
+       "id": 2,
+       "title": "Sign",
+       "detail": "400 ₺",
+       "when": "spring 2026",
+       "skip": null,
+       "review": "Tarihi okunamadı: hangi şubenin olduğuna siz bakın"
+      },
+      {
+       "kind": "yatirim",
+       "id": 3,
+       "title": "Tables",
+       "detail": "94.868 ₺",
+       "when": "14.07.2026",
+       "skip": null,
+       "review": null
+      },
+      {
+       "kind": "yatirim",
+       "id": 4,
+       "title": "Chairs",
+       "detail": "100 ₺",
+       "when": "2026-07",
+       "skip": null,
+       "review": null
+      },
+      {
+       "kind": "harcama",
+       "id": 3,
+       "title": "Repairs",
+       "detail": "40,00 ₺",
+       "when": "06.09.2026",
+       "skip": null,
+       "review": null
+      },
+      {
+       "kind": "harcama",
+       "id": 1,
+       "title": "Repairs · Water pump",
+       "detail": "1.250,50 ₺",
+       "when": "05.10.2026",
+       "skip": "Ekim 2026 dönemi kapalı; bu ayın kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı'ndan dönemi açın.",
+       "review": null
+      },
+      {
+       "kind": "harcama",
+       "id": 2,
+       "title": "Nakit malzeme alımı · Gelir-gider tablosundan aktarıldı",
+       "detail": "80,00 ₺",
+       "when": "06.10.2026",
+       "skip": "Ekim 2026 dönemi kapalı; bu ayın kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı'ndan dönemi açın.",
+       "review": null
+      },
+      {
+       "kind": "harcama",
+       "id": 4,
+       "title": "Repairs · Lock",
+       "detail": "75,25 ₺",
+       "when": "11.10.2026",
+       "skip": null,
+       "review": null
+      },
+      {
+       "kind": "hatirlatici",
+       "id": 1,
+       "title": "Rent payment",
+       "detail": "60.000 ₺ · tekrarlı",
+       "when": "20.10.2026",
+       "skip": null,
+       "review": null
+      },
+      {
+       "kind": "hatirlatici",
+       "id": 2,
+       "title": "Fee",
+       "detail": "26.10.2026",
+       "when": "20.10.2026",
+       "skip": null,
+       "review": null
+      }
+     ],
+     "recent": []
+    }
+   }
+  ],
+  [
+   "ret: seçim yok",
+   {
+    "ok": false,
+    "error": "Atanacak kayıt seçin"
+   }
+  ],
+  [
+   "ret: şube yok",
+   {
+    "ok": false,
+    "error": "Hedef şubeyi seçin"
+   }
+  ],
+  [
+   "ret: çok kayıt",
+   {
+    "ok": false,
+    "error": "Tek seferde en fazla 2000 kayıt"
+   }
+  ],
+  [
+   "ret: olmayan şube",
+   {
+    "ok": false,
+    "error": "Hedef şube bulunamadı ya da kapalı; sayfayı yenileyin"
+   }
+  ],
+  [
+   "ret: yabancı para birimli şube",
+   {
+    "ok": false,
+    "error": "Nairobi şubesi Kenya şilini ile çalışıyor; işletme geneli kayıtlar Türk lirasıyla tutulur, o şubeye atanmaz. Türk lirasıyla çalışan bir şube seçin."
+   }
+  ],
+  [
+   "ata",
+   {
+    "ok": true,
+    "data": {
+     "batchId": "<kimlik>",
+     "shortId": "<kısa>",
+     "target": "tuzla",
+     "targetName": "North",
+     "applied": 4,
+     "skipped": [
+      {
+       "kind": "harcama",
+       "id": 1,
+       "title": "Repairs · Water pump",
+       "reason": "Ekim 2026 dönemi kapalı; bu ayın kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı'ndan dönemi açın."
+      },
+      {
+       "kind": "hatirlatici",
+       "id": 777,
+       "title": "Ödeme hatırlatıcıları #777",
+       "reason": "Bu arada değişti (artık şubesiz ya da aday değil)"
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "geri al",
+   {
+    "ok": true,
+    "data": {
+     "restored": 3,
+     "skipped": [
+      {
+       "id": 2,
+       "kind": "sabit",
+       "title": "Insurance",
+       "reason": "Şubesi bu arada değişti ya da kayıt silindi; dokunulmadı"
+      }
+     ]
+    }
+   }
+  ],
+  [
+   "ret: zaten geri alındı",
+   {
+    "ok": false,
+    "error": "Bu toplu atama zaten geri alındı"
+   }
+  ],
+  [
+   "ret: atama yok",
+   {
+    "ok": false,
+    "error": "Toplu atama bulunamadı; sayfayı yenileyin"
+   }
+  ],
+  [
+   "ret: kısa gerekçe",
+   {
+    "ok": false,
+    "error": "Neden açtığınızı kısaca yazın"
+   }
+  ],
+  [
+   "ret: uzun gerekçe",
+   {
+    "ok": false,
+    "error": "Gerekçe çok uzun"
+   }
+  ],
+  [
+   "yeniden aç",
+   {
+    "ok": true,
+    "data": null
+   }
+  ],
+  [
+   "ret: zaten açık",
+   {
+    "ok": false,
+    "error": "Ekim 2026 zaten açık; sayfayı yenileyin"
+   }
+  ]
+ ],
+ "yazilan": {
+  "saklanan": {
+   "months": {
+    "2026-10": {
+     "at": "2026-11-25T06:30:00.000Z",
+     "by": "Alex Full",
+     "check": {
+      "expenses": 2,
+      "invoices": 1,
+      "yuvarlama": 2,
+      "expenseTotal": 1330.5,
+      "invoiceTotal": 12000
+     }
+    }
+   }
+  },
+  "gecmis": [
+   {
+    "action": "Dönem kapatıldı",
+    "detail": "Ekim 2026: 1 fatura, 2 harcama",
+    "branchId": null
+   },
+   {
+    "action": "Kapalı döneme düşen kayıt bu aya alındı",
+    "detail": "Harcama 11.10.2026 Lock → 25.11.2026 tarihinde sayılır (Ekim 2026 kapalı)",
+    "branchId": null
+   },
+   {
+    "action": "Kapalı döneme düşen kayıt kapalı aya işlendi",
+    "detail": "Fatura 09.10.2026 Late Supplier → Ekim 2026 rakamı değişti",
+    "branchId": null
+   },
+   {
+    "action": "Kaydın şubesi değişti",
+    "detail": "Sabit giderler · Alarm: İşletme geneli → North · toplu atama <kısa>",
+    "branchId": "tuzla"
+   },
+   {
+    "action": "Kaydın şubesi değişti",
+    "detail": "Sabit giderler · Insurance: İşletme geneli → North · toplu atama <kısa>",
+    "branchId": "tuzla"
+   },
+   {
+    "action": "Kaydın şubesi değişti",
+    "detail": "Tek seferlik yatırımlar · Tables: İşletme geneli → North · toplu atama <kısa>",
+    "branchId": "tuzla"
+   },
+   {
+    "action": "Kaydın şubesi değişti",
+    "detail": "Aylık harcamalar · Repairs: İşletme geneli → North · toplu atama <kısa>",
+    "branchId": "tuzla"
+   },
+   {
+    "action": "Kaydın şubesi değişti",
+    "detail": "Sabit giderler · Alarm: North → İşletme geneli · toplu atama <kısa> geri alındı",
+    "branchId": "tuzla"
+   },
+   {
+    "action": "Kaydın şubesi değişti",
+    "detail": "Tek seferlik yatırımlar · Tables: North → İşletme geneli · toplu atama <kısa> geri alındı",
+    "branchId": "tuzla"
+   },
+   {
+    "action": "Kaydın şubesi değişti",
+    "detail": "Aylık harcamalar · Repairs: North → İşletme geneli · toplu atama <kısa> geri alındı",
+    "branchId": "tuzla"
+   },
+   {
+    "action": "Dönem yeniden açıldı",
+    "detail": "Ekim 2026 · gerekçe: The accountant will correct it",
+    "branchId": null
+   }
+  ],
+  "toplu": [
+   {
+    "at": "2026-11-25T06:30:00.000Z",
+    "by": "Alex Full",
+    "target": "tuzla",
+    "records": [
+     {
+      "id": 1,
+      "kind": "sabit",
+      "title": "Alarm"
+     },
+     {
+      "id": 2,
+      "kind": "sabit",
+      "title": "Insurance"
+     },
+     {
+      "id": 3,
+      "kind": "yatirim",
+      "title": "Tables"
+     },
+     {
+      "id": 3,
+      "kind": "harcama",
+      "title": "Repairs"
+     }
+    ],
+    "undoneAt": "2026-11-25T06:30:00.000Z",
+    "targetName": "North"
+   }
+  ],
+  "faturalar": [
+   {
+    "id": 1,
+    "gun": null
+   },
+   {
+    "id": 2,
+    "gun": "2026-10-09"
+   }
+  ],
+  "harcamalar": [
+   {
+    "id": 1,
+    "gun": null,
+    "sube": null
+   },
+   {
+    "id": 2,
+    "gun": null,
+    "sube": null
+   },
+   {
+    "id": 3,
+    "gun": null,
+    "sube": null
+   },
+   {
+    "id": 4,
+    "gun": "2026-11-25",
+    "sube": null
+   }
+  ],
+  "sabitler": [
+   {
+    "id": 1,
+    "sube": null
+   },
+   {
+    "id": 2,
+    "sube": "marina"
+   },
+   {
+    "id": 3,
+    "sube": null
+   }
+  ]
+ }
+}

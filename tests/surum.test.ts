@@ -34,8 +34,8 @@ test("sürüm satırı: sürüm ve kısa commit; commit yoksa yalnız sürüm", 
 
 test("Ayarlar sayfası sürümü en altta ve yalnız yönetici ekranında gösterir", () => {
   const page = read("src/app/panel/ayarlar/page.tsx");
-  assert.match(page, /formatPanelVersion\(PANEL_VERSION, panelCommit\(\)\)/);
-  assert.ok(page.indexOf("<BackupCard />") < page.indexOf("panel-surumu"), "sürüm satırı en altta");
+  assert.match(page, /formatPanelVersion\(PANEL_VERSION, panelCommit\(\), dil\)/);
+  assert.ok(page.indexOf("<BackupCard dil={dil} />") > 0 && page.indexOf("<BackupCard dil={dil} />") < page.indexOf("panel-surumu"), "sürüm satırı en altta");
   // Sayfa yönetici ister; sürüm başka hiçbir kasa, site ya da AsilPOS ucuna girmez
   assert.match(page, /await requireAdmin\("sube"\)/);
   const baska = spawnSync("grep", ["-rlE", "lib/version", "src/app/api", "src/app/menu"], { encoding: "utf8" });

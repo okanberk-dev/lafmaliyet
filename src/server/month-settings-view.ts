@@ -4,6 +4,8 @@ import type { EffectiveMonths } from "@/app/panel/ayarlar/effective-picker";
 import type { MonthChangeRow } from "@/app/panel/ayarlar/month-history";
 import { currentMonthTR } from "@/lib/calc/engine";
 import type { Settings } from "@/lib/calc/types";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import {
   BASE_MONTH,
   changeMonthOptions,
@@ -20,6 +22,7 @@ import {
   type SettingVersion,
   type VersionKey,
 } from "@/lib/month-settings";
+import { ayDegeriMetin } from "@/lib/month-settings-metin";
 import { loadClosedPeriods } from "@/server/closed-period";
 
 /**
@@ -35,14 +38,16 @@ export async function loadEffectiveMonths(firstDataMonth: string | null): Promis
 
 /**
  * Ayarlar › Ay bazlı değişiklikler'in satırları: başlangıç sürümü (2000-01) dışındaki her sürüm, yeniden eskiye.
- * `bases`: genel anahtarın taban değeri (settings tablosu); şubenin POS oranında ilk sürüm tabandır
+ * `bases`: genel anahtarın taban değeri (settings tablosu); şubenin POS oranında ilk sürüm tabandır. Sözler okuyanın dilinde
  */
 export function monthChangeRows(
   versions: readonly SettingVersion[] | undefined,
   bases: Partial<Record<VersionKey, number>>,
   branchNames: ReadonlyMap<string, string>,
   closed: readonly string[],
+  dil: Dil = "tr",
 ): MonthChangeRow[] {
+  const soz = ayDegeriMetin(dil);
   const groups = new Map<string, SettingVersion[]>();
   for (const v of versions ?? []) {
     if (!isVersionKey(v.key)) continue;
@@ -55,7 +60,8 @@ export function monthChangeRows(
     const branchId = list[0].branchId;
     const sorted = versionsOf(list, key, branchId);
     const base = key === POS_RATE_KEY ? (sorted[0]?.value ?? 0) : (bases[key] ?? sorted[0]?.value ?? 0);
-    const label = key === POS_RATE_KEY ? `${VERSION_KEY_INFO[key].label} · ${branchNames.get(branchId) ?? branchId}` : VERSION_KEY_INFO[key].label;
+    const ad = cozHata(VERSION_KEY_INFO[key].label, dil);
+    const label = key === POS_RATE_KEY ? `${ad} · ${branchNames.get(branchId) ?? branchId}` : ad;
     for (const v of sorted) {
       if (v.id == null || v.fromMonth <= BASE_MONTH) continue;
       const eff = removalEffect(sorted, base, v.fromMonth);
@@ -63,15 +69,15 @@ export function monthChangeRows(
         id: v.id,
         label,
         fromMonth: v.fromMonth,
-        fromText: `${fromMonthAblative(v.fromMonth)} itibaren`,
-        valueText: versionValueText(key, v.value),
-        backText: versionValueText(key, eff.back),
+        fromText: soz.itibaren(fromMonthAblative(v.fromMonth, dil)),
+        valueText: versionValueText(key, v.value, dil),
+        backText: versionValueText(key, eff.back, dil),
         by: v.createdBy ?? null,
         locked: closedMonthIn(eff, closed) !== null,
       });
     }
   }
-  return rows.sort((a, b) => b.fromMonth.localeCompare(a.fromMonth) || a.label.localeCompare(b.label, "tr"));
+  return rows.sort((a, b) => b.fromMonth.localeCompare(a.fromMonth) || a.label.localeCompare(b.label, dil));
 }
 
 /** Ay bazlı genel anahtarların seçilebilir aylardaki değerleri (Ayarlar formu seçilen ayın değeriyle karşılaştırır) */

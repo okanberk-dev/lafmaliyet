@@ -3,8 +3,10 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { asistanAyarMetin } from "@/lib/asistan-ses/ayar-metin";
 import { BRANCH_ID_PATTERN } from "@/lib/branches";
-import { num } from "@/lib/format";
+import { dilli, zMetin } from "@/lib/dil/hata";
+import { num } from "@/lib/format"; // dil-sabit: işlem geçmişi
 import { saveAsistanSesAyari } from "@/server/asistan-ses/ayar";
 import { ASISTAN_ROLLERI, GUNLUK_SINIR_EN_AZ, GUNLUK_SINIR_EN_COK, ISLETME_ADI_EN_UZUN, type AsistanSesAyari } from "@/server/asistan-ses/bayrak";
 import { requireAdmin } from "@/server/auth/dal";
@@ -18,28 +20,33 @@ import { attempt, UserError } from "./util";
  * deneme şubesi panelin etkin bir şubesi olmalı; her kayıt İşlem geçmişi'ne kısa bir satır yazar.
  */
 
+/** Rolün satırdaki adı. dil-sabit-blok: işlem geçmişi */
 const ROL_ADI: Record<(typeof ASISTAN_ROLLERI)[number], string> = { admin: "yönetici", manager: "müdür" };
+
+/** Zod iletisi iki dilde: değeri Türkçesidir, kişinin dilindekini `attempt` yazar */
+const z2 = (f: (m: (typeof asistanAyarMetin)["tr"]["ret"]) => string) => zMetin(asistanAyarMetin, (m) => f(m.ret));
+const sinirDisi = z2((m) => m.arasi(GUNLUK_SINIR_EN_AZ, GUNLUK_SINIR_EN_COK));
 
 const ayarSemasi = z
   .object({
     enabled: z.boolean(),
     deneme: z.boolean(),
-    denemeSubesi: z.string().regex(BRANCH_ID_PATTERN, "Şube seçin").nullable(),
-    roller: z.array(z.enum(ASISTAN_ROLLERI)).min(1, "En az bir rol seçin").max(ASISTAN_ROLLERI.length),
+    denemeSubesi: z.string().regex(BRANCH_ID_PATTERN, z2((m) => m.subeSecin)).nullable(),
+    roller: z.array(z.enum(ASISTAN_ROLLERI)).min(1, z2((m) => m.rolSecin)).max(ASISTAN_ROLLERI.length),
     gunlukSinir: z
-      .number({ message: "Sayı girin" })
-      .int("Tam sayı girin")
-      .min(GUNLUK_SINIR_EN_AZ, `${GUNLUK_SINIR_EN_AZ} ile ${GUNLUK_SINIR_EN_COK} arası`)
-      .max(GUNLUK_SINIR_EN_COK, `${GUNLUK_SINIR_EN_AZ} ile ${GUNLUK_SINIR_EN_COK} arası`),
+      .number({ message: z2((m) => m.sayi) })
+      .int(z2((m) => m.tamSayi))
+      .min(GUNLUK_SINIR_EN_AZ, sinirDisi)
+      .max(GUNLUK_SINIR_EN_COK, sinirDisi),
     mikrofon: z.boolean(),
-    binKrediUsd: z.number({ message: "Sayı girin" }).positive("Sıfırdan büyük olmalı").max(1000, "Çok büyük").nullable(),
-    isletmeAdi: z.string().trim().max(ISLETME_ADI_EN_UZUN, `En çok ${ISLETME_ADI_EN_UZUN} harf`),
+    binKrediUsd: z.number({ message: z2((m) => m.sayi) }).positive(z2((m) => m.sifir)).max(1000, z2((m) => m.buyuk)).nullable(),
+    isletmeAdi: z.string().trim().max(ISLETME_ADI_EN_UZUN, z2((m) => m.harf(ISLETME_ADI_EN_UZUN))),
   })
   .strict();
 
 export type AsistanSesAyarGirdisi = z.input<typeof ayarSemasi>;
 
-/** İşlem geçmişinin kısa satırı */
+/** İşlem geçmişinin kısa satırı. dil-sabit-blok: kaydedenin dili ne olursa olsun Türkçe */
 function ozet(a: AsistanSesAyari, subeAdi: string | null): string {
   const kimler = a.deneme ? `deneme: yalnız yönetici, ${subeAdi ?? "şube seçilmedi"}` : `roller: ${a.roller.map((r) => ROL_ADI[r]).join(", ")}`;
   return [a.enabled ? "açık" : "kapalı", kimler, `günde ${num(a.gunlukSinir)} görüşme`, a.mikrofon ? "mikrofon açık" : "mikrofon kapalı"].join(" · ");
@@ -52,8 +59,8 @@ export async function updateAsistanSes(input: AsistanSesAyarGirdisi) {
     const data = ayarSemasi.parse(input);
     const subeler = await listBranches();
     const sube = data.denemeSubesi ? subeler.find((b) => b.id === data.denemeSubesi) : null;
-    if (data.denemeSubesi && (!sube || !sube.active)) throw new UserError("Deneme şubesi bulunamadı ya da kapalı");
-    if (data.enabled && data.deneme && !sube) throw new UserError("Deneme modunda asistanı açmak için deneme şubesini seçin");
+    if (data.denemeSubesi && (!sube || !sube.active)) throw new UserError(dilli(asistanAyarMetin, (m) => m.ret.denemeSubesiYok));
+    if (data.enabled && data.deneme && !sube) throw new UserError(dilli(asistanAyarMetin, (m) => m.ret.denemeSubesiSecin));
     const saved = await saveAsistanSesAyari({ ...data, roller: [...data.roller] });
     await logActivity(me, "Asistan ayarı", ozet(saved, sube?.name ?? null));
     refresh();

@@ -5,6 +5,8 @@ import { after } from "next/server";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { DilKoku } from "@/components/dil/dil-koku";
+import { Yukleniyor } from "@/components/dil/yukleniyor";
 import { KapaliDosya } from "@/components/panel/kapali-dosya";
 import { PageHeader } from "@/components/panel/page-header";
 import { EkranBasligi, EkranKapisi } from "@/components/panel/tip-kapisi";
@@ -22,12 +24,15 @@ import { payrollEffectText, sgkEmployerOverride, sgkEmployerRule } from "@/lib/b
 import { asilposCardView } from "@/lib/pos-cards";
 import { todayTR } from "@/lib/reminders";
 import { currentMonthTR, shiftMonth, type Model } from "@/lib/calc/engine";
-import { dateTimeTR } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { karaokeErrorText } from "@/lib/karaoke/sync-text";
+import { siteHatasi, siteSatisHatasi } from "@/lib/site-menu/site-hata-metin";
 import { missedPingShown } from "@/lib/site-orders/follow";
 import { dayLabeler, logBranchLabeler, logEntryOf } from "@/lib/islem-gecmisi";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { formatPanelVersion, PANEL_VERSION, panelCommit } from "@/lib/version";
-import { kapsamliMi, SUBELERIMIN_HEPSI } from "@/lib/yonetici-kapsami";
+import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { appUrl } from "@/server/auth/tokens";
 import { areaScope, branchWhereWithShared, currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
@@ -39,6 +44,7 @@ import { islemHesaplari, islemKosulu } from "@/server/data/islem-gecmisi";
 import { loadSirketAyari } from "@/server/data/vergi";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 import { CALC_VERSION_KEY, versionsOf } from "@/lib/month-settings";
 import { loadEffectiveMonths, monthChangeRows, monthValuesOf } from "@/server/month-settings-view";
@@ -50,6 +56,7 @@ import { readSalesState, syncSiteSales } from "@/server/site-sales/sync";
 
 import { AppearanceCard } from "./appearance-card";
 import { AsistanCard } from "./asistan-card";
+import { ayarlarMetin } from "./sayfa-metin";
 import { CalcVersionCard } from "./calc-version-card";
 import { BackupDownload, StoredBackupList } from "./backup-client";
 import { BackfillCard } from "./backfill-card";
@@ -76,19 +83,25 @@ import { GecisGunuYolu } from "./gecis-gunu-yolu";
 import { ActivityLog, CategoriesEditor, SettingsForm } from "./settings-client";
 import { StockValuationCard, type ValuationRow } from "./stock-valuation";
 
-export const metadata: Metadata = { title: "Ayarlar" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => ayarlarMetin(dil).sayfa.baslik);
 // Sayfanın sunucu eylemleri (site eşitlemeleri, yedek) 60 sn'ye kadar bekleyebilir
 export const maxDuration = 60;
 
 export default function SettingsPage() {
-  const baslik = (
-    <PageHeader
-      title="Ayarlar"
-      path="/panel/ayarlar"
-      description="Oranlar, ölçüler ve bağlantılar; değiştirince etkisi hemen altta görünür."
-      more="Kaydet'e basınca bütün hesaplar güncellenir."
-    />
+  return (
+    <Suspense fallback={<SettingsSkeleton />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
   );
+}
+
+/** Başlık kişinin dilinde: içerik okunurken de görünür. Sayfanın kartları dili yukarıdaki kökten alır */
+async function DilliSayfa() {
+  const dil = await istekDili();
+  const m = ayarlarMetin(dil).sayfa;
+  const baslik = <PageHeader title={m.baslik} path="/panel/ayarlar" description={m.aciklama} more={m.ayrinti} dil={dil} />;
   return (
     <>
       <Suspense fallback={baslik}>
@@ -96,7 +109,7 @@ export default function SettingsPage() {
       </Suspense>
       <Suspense fallback={<SettingsSkeleton />}>
         <EkranKapisi path="/panel/ayarlar" ek={<GecisGunuYolu />}>
-          <SettingsContent />
+          <SettingsContent dil={dil} />
         </EkranKapisi>
       </Suspense>
     </>
@@ -141,12 +154,12 @@ function SettingsSkeleton() {
       }
     >
       {/* Telefonda bölümler kapalı akordeon satırları olarak gelir: iskelet de o yükseklikte */}
-      <div className="space-y-4 lg:space-y-6" aria-busy="true" aria-label="Yükleniyor">
+      <Yukleniyor className="space-y-4 lg:space-y-6">
         <Skeleton className="h-28 rounded-card max-sm:h-20" />
         {["h-64", "h-72", "h-56", "h-72"].map((h, i) => (
           <Skeleton key={i} className={`${h} rounded-card max-sm:h-20`} />
         ))}
-      </div>
+      </Yukleniyor>
     </SettingsLayout>
   );
 }
@@ -155,18 +168,19 @@ function SettingsSkeleton() {
  * Kullanıcı yönetimi ayrı sayfada; Ayarlar'da en üstte görünür bir giriş kartı (sahibi orada arıyor). Telefonda
  * öteki bölümlerle aynı satır, dokununca doğrudan Kullanıcılar ekranı açılır.
  */
-function UsersLinkCard() {
+function UsersLinkCard({ dil }: { dil: Dil }) {
+  const m = ayarlarMetin(dil).kullanicilar;
   return (
     <SectionCard
       id="kullanicilar"
       href="/panel/kullanicilar"
       icon={<Users />}
-      title="Kullanıcılar & roller"
-      summary="Kullanıcı ekle, parola, iki adımlı doğrulama"
-      description="Kullanıcı ekle, parola, iki adımlı doğrulama."
+      title={m.baslik}
+      summary={m.ozet}
+      description={m.aciklama}
       actions={
         <ButtonLink href="/panel/kullanicilar" variant="dark">
-          Kullanıcıları yönet <ChevronRight size={16} />
+          {m.yonet} <ChevronRight size={16} />
         </ButtonLink>
       }
     />
@@ -177,7 +191,8 @@ function UsersLinkCard() {
  * Okunabilir dışa aktarımın bağlantıları (.xlsx; /api/export): şube seçiliyken o şubenin dosyası, yanında bütün şubelerinki
  * (`butunAdi`; null: yok). Yedek kartında ve şubelerle sınırlı yöneticinin Dışa aktar kartında
  */
-function ExportLinks({ exportBranch, exportKapali, butunAdi }: { exportBranch: { id: string; name: string } | null; exportKapali: string | null; butunAdi: string | null }) {
+function ExportLinks({ exportBranch, exportKapali, butunAdi, dil }: { exportBranch: { id: string; name: string } | null; exportKapali: string | null; butunAdi: string | null; dil: Dil }) {
+  const m = ayarlarMetin(dil).disaAktar;
   return exportBranch ? (
     <>
       {/* Başka para birimli şubede o şubenin dosyası kapalı (P6): `download` bağlantısı ucun açıklamasını göstermez */}
@@ -185,18 +200,18 @@ function ExportLinks({ exportBranch, exportKapali, butunAdi }: { exportBranch: {
         <KapaliDosya metin={exportKapali} />
       ) : (
         <a href={`/api/export?${BRANCH_PARAM}=${encodeURIComponent(exportBranch.id)}`} download className={buttonClass("secondary", "md", "max-sm:w-full")}>
-          <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar · {exportBranch.name} (.xlsx)
+          <FileSpreadsheet size={16} aria-hidden="true" /> {m.sube(exportBranch.name)}
         </a>
       )}
       {butunAdi ? (
         <a href="/api/export" download className={buttonClass("ghost", "md", "max-sm:w-full")}>
-          {butunAdi} (.xlsx)
+          {m.dosya(butunAdi)}
         </a>
       ) : null}
     </>
   ) : (
     <a href="/api/export" download className={buttonClass("secondary", "md", "max-sm:w-full")}>
-      <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar (.xlsx)
+      <FileSpreadsheet size={16} aria-hidden="true" /> {m.butunu}
     </a>
   );
 }
@@ -205,18 +220,19 @@ function ExportLinks({ exportBranch, exportKapali, butunAdi }: { exportBranch: {
  * Şubelerle sınırlı yöneticinin (docs/ROLLER.md) Yedek yerine kartı: yalnız kendi şubelerinin okunabilir dosyası. Geri yüklenebilir
  * yedek bütün veritabanıdır, ona kapalıdır
  */
-async function ExportCard({ butunAdi }: { butunAdi: string | null }) {
+async function ExportCard({ butunAdi, dil }: { butunAdi: string | null; dil: Dil }) {
+  const m = ayarlarMetin(dil).disaAktar;
   const exportBranch = await selectedBranchRow();
-  const exportKapali = exportBranch ? yabanciKapsamKapali("dosya:/api/export", exportBranch.id, [exportBranch]) : null;
+  const exportKapali = exportBranch ? yabanciKapsamKapali("dosya:/api/export", exportBranch.id, [exportBranch], dil) : null;
   return (
     <SectionCard
       id="yedek"
       icon={<FileSpreadsheet />}
-      title="Dışa aktar"
-      summary="Şubelerinizin kayıtları (.xlsx)"
-      description="Şubelerinizin kayıtları tek çalışma kitabında, okumak için. Dosyada ciro ve maaş var, kimseyle paylaşmayın."
+      title={m.baslik}
+      summary={m.ozet}
+      description={m.aciklama}
       actionsClassName="max-sm:w-full"
-      actions={<ExportLinks exportBranch={exportBranch} exportKapali={exportKapali} butunAdi={butunAdi} />}
+      actions={<ExportLinks exportBranch={exportBranch} exportKapali={exportKapali} butunAdi={butunAdi} dil={dil} />}
     />
   );
 }
@@ -226,23 +242,24 @@ async function ExportCard({ butunAdi }: { butunAdi: string | null }) {
  * dışa aktarım (.xlsx çalışma kitabı, /api/export; geri yüklenmez). Son yedek 30 günden eskiyse rozet çıkar, canlıda zil de hatırlatır
  * (src/lib/job-health.ts › systemAlerts). Geri yükleme panelde yok: bilgisayardan bir komutla yapılır.
  */
-async function BackupCard() {
+async function BackupCard({ dil }: { dil: Dil }) {
+  const m = ayarlarMetin(dil).yedek;
   // Dışa aktarım şube seçiliyken o şubenin dosyası (şube ayrımı parça 6; sekmeler alanlarının kipiyle), yanında bütün
   // şubelerin dosyası. Geri yüklenebilir tam yedek her zaman bütün veritabanı (yedek.tam)
   const exportBranch = await selectedBranchRow();
   // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede o şubenin bağlantısı yerine metin
-  const exportKapali = exportBranch ? yabanciKapsamKapali("dosya:/api/export", exportBranch.id, [exportBranch]) : null;
+  const exportKapali = exportBranch ? yabanciKapsamKapali("dosya:/api/export", exportBranch.id, [exportBranch], dil) : null;
+  const now = new Date();
   const [info, auto] = await Promise.all([
     loadBackupInfo().catch((e) => {
       console.error("Yedek bilgisi okunamadı", e);
       return null;
     }),
-    loadAutoBackupInfo().catch((e) => {
+    loadAutoBackupInfo(now, dil).catch((e) => {
       console.error("Otomatik yedekler okunamadı", e);
       return null;
     }),
   ]);
-  const now = new Date();
   const last = info?.last ?? null;
   // Telefonda kapalı satır: otomatik yedek alınamıyorsa o söylenir (kırmızı), yoksa elle alınan son yedek
   const autoFailed = auto?.status.tone === "bad";
@@ -250,15 +267,12 @@ async function BackupCard() {
     <SectionCard
       id="yedek"
       icon={<HardDriveDownload />}
-      title="Yedek"
-      summary={autoFailed ? "Otomatik yedek alınamadı" : info ? backupCardSummary(last, now) : "Durum okunamadı"}
+      title={m.baslik}
+      summary={autoFailed ? m.otomatikAlinamadi : info ? backupCardSummary(last, now, dil) : m.okunamadi}
       summaryTone={autoFailed || !info ? "bad" : !last || backupDue(last.at, now) ? "warn" : undefined}
       description={
         <>
-          Bütün veri tek dosyada iner. Ayda bir indirip saklayın; panel her sabah da yedek alır, son {AUTO_BACKUP_KEEP} yedeği ve son{" "}
-          {AUTO_BACKUP_KEEP_WEEKS} haftanın birer yedeğini tutar. Dosyada ciro, maaş ve
-          IBAN&apos;lar var, kimseyle paylaşmayın.{" "}
-          <InfoTip text="Otomatik yedekler sizde kalan kopyanın yerini tutmaz. Geri yükleme panelden yapılmaz, geliştirici yapar. Çalışma kitabı (.xlsx) okumak içindir, geri yüklenmez." />
+          {m.aciklama(AUTO_BACKUP_KEEP, AUTO_BACKUP_KEEP_WEEKS)} <InfoTip text={m.ipucu} />
         </>
       }
       actionsClassName="max-sm:w-full"
@@ -266,7 +280,7 @@ async function BackupCard() {
         <>
           <BackupDownload uploads={info?.uploads ?? { count: 0, bytes: 0 }} last={last ? { dataBytes: last.dataBytes } : null} />
           {/* Dosya indiren rota: düz bağlantı (istemci yönlendirmesi önce sayfa isteği yapıp ikinci kez indirmesin) */}
-          <ExportLinks exportBranch={exportBranch} exportKapali={exportKapali} butunAdi="Bütün şubeler" />
+          <ExportLinks exportBranch={exportBranch} exportKapali={exportKapali} butunAdi={ayarlarMetin(dil).disaAktar.butunSubeler} dil={dil} />
         </>
       }
     >
@@ -277,33 +291,33 @@ async function BackupCard() {
               {last ? (
                 <>
                   <span className="text-ink">
-                    <span className="text-ink-mute">Son yedek:</span> {lastBackupText(last)}
+                    <span className="text-ink-mute">{m.son}</span> {lastBackupText(last, dil)}
                   </span>
                   {backupDue(last.at, now) ? (
                     <Badge tone="amber" dot>
-                      30 günü geçti
+                      {m.gecti}
                     </Badge>
                   ) : null}
                 </>
               ) : (
                 <>
-                  <span className="text-ink">Henüz yedek indirilmedi.</span>
+                  <span className="text-ink">{m.indirilmedi}</span>
                   <Badge tone="amber" dot>
-                    Yedek yok
+                    {m.yok}
                   </Badge>
                 </>
               )}
             </p>
             {info.uploads.count > 0 ? (
               <p className="text-[13px] text-ink-mute">
-                Yüklenen fatura belgeleri: {info.uploads.count} dosya · {sizeText(info.uploads.bytes)}
+                {m.belgeler(info.uploads.count, sizeText(info.uploads.bytes, dil))}
               </p>
             ) : null}
           </div>
         ) : (
-          <Notice tone="bad" size="sm" title="Son yedeğin bilgisi okunamadı; sayfayı yenileyin" text="İndirme yine çalışır." />
+          <Notice tone="bad" size="sm" title={m.sonOkunamadi} text={m.sonOkunamadiNe} />
         )}
-        <AutoBackups auto={auto} />
+        <AutoBackups auto={auto} dil={dil} />
       </CardContent>
     </SectionCard>
   );
@@ -315,31 +329,33 @@ const AUTO_TONE = { ok: "green", warn: "amber", bad: "red", off: "gray" } as con
  * Otomatik günlük yedek (docs/YEDEK.md › Otomatik günlük yedek): durum satırı (son yedek, alınamadı, gecikti, depo
  * yok) ve depodaki dosyalar; her birinin İndir'i parola ister (StoredBackupList).
  */
-function AutoBackups({ auto }: { auto: AutoBackupInfo | null }) {
-  if (!auto) return <Notice tone="bad" size="sm" className="mt-3" title="Otomatik yedeklerin listesi okunamadı; sayfayı yenileyin" />;
+function AutoBackups({ auto, dil }: { auto: AutoBackupInfo | null; dil: Dil }) {
+  const m = ayarlarMetin(dil).yedek;
+  if (!auto) return <Notice tone="bad" size="sm" className="mt-3" title={m.listeOkunamadi} />;
   const { status, items } = auto;
   return (
     <section aria-labelledby="oto-yedek-baslik" className="mt-3 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 id="oto-yedek-baslik" className="font-medium text-ink">
-          Otomatik günlük yedek
+          {m.otomatik}
         </h3>
         <Badge tone={AUTO_TONE[status.tone]} dot>
           {status.badge}
         </Badge>
       </div>
       <p className="mt-1 text-[13px] text-pretty text-ink-mute">{status.text}</p>
-      {items.length ? <StoredBackupList items={items.map((b) => ({ name: b.name, label: storedBackupLabel(b), size: sizeText(b.bytes) }))} /> : null}
+      {items.length ? <StoredBackupList items={items.map((b) => ({ name: b.name, label: storedBackupLabel(b, dil), size: sizeText(b.bytes, dil) }))} /> : null}
     </section>
   );
 }
 
 /** Bir bağlantının son çekme durumu: son deneme hatalıysa "Hata", başarılı çekme varsa "Bağlı" */
-function linkHealth(configured: boolean, okAt: string | null, tryAt: string | null, error: string | null) {
-  if (!configured) return { tone: "gray" as const, text: "Kurulmadı" };
-  if (error && (!okAt || Date.parse(tryAt ?? "") >= Date.parse(okAt))) return { tone: "red" as const, text: "Hata" };
-  if (okAt) return { tone: "green" as const, text: "Bağlı" };
-  return { tone: "amber" as const, text: "Henüz çekilmedi" };
+function linkHealth(configured: boolean, okAt: string | null, tryAt: string | null, error: string | null, dil: Dil) {
+  const m = ayarlarMetin(dil).site;
+  if (!configured) return { tone: "gray" as const, text: m.kurulmadi };
+  if (error && (!okAt || Date.parse(tryAt ?? "") >= Date.parse(okAt))) return { tone: "red" as const, text: m.hata };
+  if (okAt) return { tone: "green" as const, text: m.bagli };
+  return { tone: "amber" as const, text: m.cekilmedi };
 }
 
 /**
@@ -347,54 +363,56 @@ function linkHealth(configured: boolean, okAt: string | null, tryAt: string | nu
  * çekme, son ping, hata ve her birinin ekranı; sitenin yönetim paneline bağlantı. Dört bağlantı aynı anahtarı
  * (KARAOKE_SYNC_SECRET) ve imzayı kullanır (docs/KARAOKE.md, SITE-MENU.md, SITE-SIPARIS.md, SITE-SATIS.md).
  */
-async function SiteLinksCard() {
+async function SiteLinksCard({ dil }: { dil: Dil }) {
+  const m = ayarlarMetin(dil).site;
+  const { tarihSaat } = bicim(dil);
   const configured = Boolean(siteLinkSecret());
   const [karaoke, menu, orders, sales] = await Promise.all([readSyncState(), readMenuSyncState(), readOrdersState(), readSalesState()]);
   const rows = [
     {
       key: "karaoke",
-      title: "Karaoke rezervasyonları",
+      title: m.satir.karaoke,
       href: "/panel/karaoke",
-      health: linkHealth(configured, karaoke.lastOkAt, karaoke.lastTryAt, karaoke.lastError),
+      health: linkHealth(configured, karaoke.lastOkAt, karaoke.lastTryAt, karaoke.lastError, dil),
       okAt: karaoke.lastOkAt,
       tryAt: karaoke.lastTryAt,
       pingAt: karaoke.lastPingAt,
-      error: karaoke.lastError,
+      error: karaoke.lastError && siteHatasi(karaokeErrorText(karaoke.lastError, dil), dil),
       missedPingAt: null,
     },
     {
       key: "menu",
-      title: "Menü: fiyat ve Satışta / Tükendi",
+      title: m.satir.menu,
       href: "/panel/urunler/site",
-      health: linkHealth(configured, menu.lastOkAt, menu.lastPullAt, menu.lastError),
+      health: linkHealth(configured, menu.lastOkAt, menu.lastPullAt, menu.lastError, dil),
       okAt: menu.lastOkAt,
       tryAt: menu.lastPullAt,
       pingAt: menu.lastPingAt,
-      error: menu.lastError,
+      error: menu.lastError && siteHatasi(menu.lastError, dil),
       missedPingAt: null,
     },
     {
       key: "orders",
-      title: "Uygulama siparişleri ve masa çağrıları",
+      title: m.satir.orders,
       href: "/panel/siparisler",
-      health: linkHealth(configured, orders.lastOkAt, orders.lastPullAt, orders.lastError),
+      health: linkHealth(configured, orders.lastOkAt, orders.lastPullAt, orders.lastError, dil),
       okAt: orders.lastOkAt,
       tryAt: orders.lastPullAt,
       pingAt: orders.lastPingAt,
-      error: orders.lastError,
+      error: orders.lastError && siteHatasi(orders.lastError, dil),
       // Pingle olmayan bir çekme, pingi hiç gelmemiş ödenmiş bir sipariş buldu (src/lib/site-orders/follow.ts); son yedi
       // günde değilse gösterilmez (missedPingShown)
       missedPingAt: orders.missedPingAt,
     },
     {
       key: "sales",
-      title: "Online satışlar (gelir-gider, tutarlılık, kasa)",
+      title: m.satir.sales,
       href: "/panel/gelir-gider",
-      health: linkHealth(configured, sales.lastOkAt, sales.lastPullAt, sales.lastError),
+      health: linkHealth(configured, sales.lastOkAt, sales.lastPullAt, sales.lastError, dil),
       okAt: sales.lastOkAt,
       tryAt: sales.lastPullAt,
       pingAt: null,
-      error: sales.lastError,
+      error: siteSatisHatasi(sales.lastError, dil),
       missedPingAt: null,
     },
   ];
@@ -428,18 +446,14 @@ async function SiteLinksCard() {
       id="site"
       icon={<Globe />}
       title="laffogato.net"
-      summary={!configured ? "Bağlantı kurulmadı" : errors ? `${errors} bağlantıda hata` : "Karaoke, menü, siparişler, online satışlar"}
-      description={
-        configured
-          ? "Değişiklikler kendiliğinden eşitlenir; panelde değişen menü fiyatı siteye yazılır."
-          : "Bağlantı kurulmadı: Vercel'de iki projeye de (laffogato.net ve bu panel) aynı değerle KARAOKE_SYNC_SECRET ekleyin (en az 32 karakter), ikisini yeniden yayınlayın."
-      }
+      summary={!configured ? m.ozetKurulmadi : errors ? m.ozetHata(errors) : m.ozet}
+      description={configured ? m.aciklama : m.aciklamaKurulmadi}
       actionsClassName="max-sm:w-full"
       actions={
         <>
           {configured ? <SiteLinksTest /> : null}
           <a href={`${siteUrl()}/admin`} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "md", "max-sm:w-full")}>
-            laffogato.net paneli <ExternalLink size={15} aria-hidden="true" />
+            {m.panel} <ExternalLink size={15} aria-hidden="true" />
           </a>
         </>
       }
@@ -458,19 +472,16 @@ async function SiteLinksCard() {
               </p>
               {configured ? (
                 <p className="mt-0.5 text-[13px] text-ink-mute">
-                  Son çekme {r.okAt ? dateTimeTR(r.okAt) : "—"}
-                  {r.key !== "sales" ? ` · sitenin son pingi ${r.pingAt ? dateTimeTR(r.pingAt) : "—"}` : " · her sabah ve Siteden yenile"}
+                  {m.sonCekme(r.okAt ? tarihSaat(r.okAt) : "—")} · {r.key !== "sales" ? m.sonPing(r.pingAt ? tarihSaat(r.pingAt) : "—") : m.herSabah}
                 </p>
               ) : null}
               {configured && r.missedPingAt && missedPingShown(r.missedPingAt, nowMs) ? (
                 <p className="mt-0.5 text-[13px] text-warn">
-                  Ping kaçtı {dateTimeTR(r.missedPingAt)}: ödenmiş bir sipariş sitenin pingiyle değil ekranın kontrolüyle geldi.
-                  Panel yayındayken tek tük olur. Tarih sık sık yenileniyorsa sitedeki PANEL_URL&apos;yi kontrol edin ve sitenin
-                  günlüğündeki &quot;[panel-orders] ping not delivered&quot; satırlarını panelin yayın saatleriyle karşılaştırın.
+                  {m.pingKacti(tarihSaat(r.missedPingAt))}
                 </p>
               ) : null}
               {r.health.tone === "red" && r.error ? (
-                <Notice tone="bad" size="sm" className="mt-1" title={`${r.tryAt ? `${dateTimeTR(r.tryAt)}: ` : ""}${r.error}`} />
+                <Notice tone="bad" size="sm" className="mt-1" title={`${r.tryAt ? `${tarihSaat(r.tryAt)}: ` : ""}${r.error}`} />
               ) : null}
             </div>
           </li>
@@ -511,7 +522,7 @@ function fifoMonthOptions(counted: string[], start: string | null, current: stri
 const SON_KAYIT = 60;
 
 /** İşlem geçmişi kartı: son 60 kayıt, kişinin gördüğü şubelerin (islemKosulu) */
-async function ActivityCard({ me, scope, branches }: { me: CurrentUser; scope: BranchScope; branches: BranchRow[] }) {
+async function ActivityCard({ me, scope, branches, dil }: { me: CurrentUser; scope: BranchScope; branches: BranchRow[]; dil: Dil }) {
   const db = getDb();
   const [log, accounts, [noBranchLogs]] = await Promise.all([
     db.select().from(s.activityLog).where(islemKosulu(scope, me)).orderBy(desc(s.activityLog.at), desc(s.activityLog.id)).limit(SON_KAYIT),
@@ -524,13 +535,13 @@ async function ActivityCard({ me, scope, branches }: { me: CurrentUser; scope: B
       .where(tumuMu(scope) || kapsamliMi(me) ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
   ]);
   // Birden çok şube açıkken kaydın şubesi satırda ("Tümü"de şube adı; şube seçiliyken yalnız işletme geneli kayıtlarda)
-  const logBranch = logBranchLabeler(branches, scope);
+  const logBranch = logBranchLabeler(branches, scope, dil);
   const accountById = new Map(accounts.map((a) => [a.id, a]));
-  const dayLabel = dayLabeler(new Date());
+  const dayLabel = dayLabeler(new Date(), dil);
   return (
     <div className="space-y-2">
-      <ActivityLog entries={log.map((l) => logEntryOf(l, { accounts, accountById, dayLabel, branch: logBranch }))} />
-      {noBranchLogs?.n ? <p className="px-1 text-xs text-ink-mute">{noBranchLogs.n} şubesiz kayıt · Tümü&apos;de; bu şubenin geçmişinde değil.</p> : null}
+      <ActivityLog entries={log.map((l) => logEntryOf(l, { accounts, accountById, dayLabel, branch: logBranch, dil }))} />
+      {noBranchLogs?.n ? <p className="px-1 text-xs text-ink-mute">{ayarlarMetin(dil).subesizKayit(noBranchLogs.n)}</p> : null}
     </div>
   );
 }
@@ -540,32 +551,32 @@ async function ActivityCard({ me, scope, branches }: { me: CurrentUser; scope: B
  * şubelerinin kartları. Oranlar, ölçüler, kategoriler ve site bütün Türk lirası şubelerinin, yedek ve sistem bölümleri bütün
  * panelin ayarıdır: ne okunur ne çizilir
  */
-async function SubeAyarlari({ me }: { me: CurrentUser }) {
+async function SubeAyarlari({ me, dil }: { me: CurrentUser; dil: Dil }) {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   // Şubelerinin hiçbirinin kasası AsilPOS değilse kartı da bölüm bağlantısı da yok
   const kasaYok = asilposCardView(scope, branches, true).kind === "none";
   return (
-    <SettingsLayout nav={<SettingsNav hide={[...SINIRLIYA_KAPALI_BOLUMLER, ...ISLETME_BOLUMLERI, ...(kasaYok ? (["asilpos"] as const) : [])]} adlar={DISA_AKTAR_ADI} />}>
-      <UsersLinkCard />
-      <BranchSettingsLinkCard />
+    <SettingsLayout nav={<SettingsNav hide={[...SINIRLIYA_KAPALI_BOLUMLER, ...ISLETME_BOLUMLERI, ...(kasaYok ? (["asilpos"] as const) : [])]} adlar={disaAktarAdi(dil)} />}>
+      <UsersLinkCard dil={dil} />
+      <BranchSettingsLinkCard dil={dil} />
       <AppearanceCard />
-      <PackageCard />
-      <ActivityCard me={me} scope={scope} branches={branches} />
+      <PackageCard dil={dil} />
+      <ActivityCard me={me} scope={scope} branches={branches} dil={dil} />
       <AsilposCard anaAdmin={false} products={[]} scope={scope} branches={branches} />
-      <ExportCard butunAdi={me.subeKapsami!.length > 1 ? SUBELERIMIN_HEPSI : null} />
-      <PanelSurumu />
+      <ExportCard butunAdi={me.subeKapsami!.length > 1 ? ayarlarMetin(dil).disaAktar.subelerimin : null} dil={dil} />
+      <PanelSurumu dil={dil} />
     </SettingsLayout>
   );
 }
 
 /** Şubelerle sınırlı yöneticide Yedek bölümünün adı */
-const DISA_AKTAR_ADI = { yedek: "Dışa aktar" } as const;
+const disaAktarAdi = (dil: Dil) => ({ yedek: ayarlarMetin(dil).disaAktar.baslik });
 
-async function SettingsContent() {
+async function SettingsContent({ dil }: { dil: Dil }) {
   const me = await requireAdmin("sube");
   // Şubelerle sınırlı yönetici: işletme geneli bölümler yalnız bütün Türk lirası şubeleri onunsa; sistem bölümleri hiç
   const sinirli = kapsamliMi(me);
-  if (sinirli && !me.anaIsletme) return <SubeAyarlari me={me} />;
+  if (sinirli && !me.anaIsletme) return <SubeAyarlari me={me} dil={dil} />;
   // İşlem geçmişi şube seçiliyken yalnız o şubenin kayıtları; şubesiz (işletme geneli, 0101'den önceki) kayıtlar şubenin
   // listesinde değil, Tümü'de ("N kayıt Tümü'de" notu; şube ayrımı 3, 2 Aralık 2026)
   const scope = await currentBranchScope();
@@ -606,10 +617,10 @@ async function SettingsContent() {
   const fifoOptions = fifoMonthOptions(company.countedMonths, company.fifoStart, company.ds.currentMonth ?? currentMonthTR());
 
   return (
-    <SettingsLayout nav={sinirli ? <SettingsNav hide={SINIRLIYA_KAPALI_BOLUMLER} adlar={DISA_AKTAR_ADI} /> : <SettingsNav />}>
-      <UsersLinkCard />
-      <BranchSettingsLinkCard />
-      <BackfillCard />
+    <SettingsLayout nav={sinirli ? <SettingsNav hide={SINIRLIYA_KAPALI_BOLUMLER} adlar={disaAktarAdi(dil)} /> : <SettingsNav />}>
+      <UsersLinkCard dil={dil} />
+      <BranchSettingsLinkCard dil={dil} />
+      <BackfillCard dil={dil} />
       <AppearanceCard />
       <SettingsForm
         settings={model.settings}
@@ -618,7 +629,7 @@ async function SettingsContent() {
         effectiveMonths={effectiveMonths}
         monthValues={monthValuesOf(model.settingsAt, effectiveMonths.months)}
         payroll={{
-          notices: pendingRulesNotices([nowMonth, shiftMonth(nowMonth, 2)]),
+          notices: pendingRulesNotices([nowMonth, shiftMonth(nowMonth, 2)], dil),
           year: Number(nowMonth.slice(0, 4)),
           legalEmployer: legalSgk.value,
           fullEmployer: legalSgk.overrideMax ?? legalSgk.value,
@@ -635,10 +646,10 @@ async function SettingsContent() {
         tableRate={typeof sgkRule?.value === "number" ? sgkRule.value : legalSgk.value}
         maxRate={sgkRule?.overrideMax ?? legalSgk.overrideMax ?? legalSgk.value}
         today={todayTR()}
-        effect={payrollEffectText(openLegalFrom, closedLegal)}
+        effect={payrollEffectText(openLegalFrom, closedLegal, dil)}
       />
       <MonthChangesCard
-        rows={monthChangeRows(gorunenSurumler, model.ds.settingsBase ?? model.settings, branchNames, effectiveMonths.closed)}
+        rows={monthChangeRows(gorunenSurumler, model.ds.settingsBase ?? model.settings, branchNames, effectiveMonths.closed, dil)}
         current={effectiveMonths.current}
         branchOnly={
           // Yalnız fiziksel şube seçiliyken ve başka fiziksel şube varken: online kanalın POS oranı yok
@@ -659,23 +670,23 @@ async function SettingsContent() {
         branch={valuationBranch}
       />
       {/* Dönem kapanışı ayı bütün şubeler için kilitler: şubelerle sınırlı yöneticiye kapalı */}
-      {sinirli ? null : <ClosedPeriodCard />}
-      <PackageCard />
-      <InvoiceCategoriesCard />
-      <IngredientListCards />
+      {sinirli ? null : <ClosedPeriodCard dil={dil} />}
+      <PackageCard dil={dil} />
+      <InvoiceCategoriesCard dil={dil} />
+      <IngredientListCards dil={dil} />
       <div className="grid gap-4 lg:gap-6 @5xl:grid-cols-2">
         <CategoriesEditor categories={model.categories.map((c) => ({ id: c.id, name: c.name, count: productCount.get(c.id) ?? 0 }))} />
-        <ActivityCard me={me} scope={scope} branches={branches} />
+        <ActivityCard me={me} scope={scope} branches={branches} dil={dil} />
       </div>
       {/* Alttaki kartlar kendi yükleme sınırında (G1-3): sayfa onların okumasını (günlük işler, hata kaydı, veritabanı
           boyutu, Blob'daki otomatik yedeklerin listesi) beklemeden açılır */}
       {sinirli ? null : (
         <CardSlot>
-          <JobsCard />
-          <ErrorLogCard />
+          <JobsCard dil={dil} />
+          <ErrorLogCard dil={dil} />
         </CardSlot>
       )}
-      <SiteLinksCard />
+      <SiteLinksCard dil={dil} />
       <AsilposCard
         // Geçiş günü burada salt okunur, Yönetim konsolunda değişir: asıl yöneticiye konsola bağlantı (saveAsilposSwitchDay
         // yalnız konsol oturumunu kabul eder)
@@ -693,27 +704,27 @@ async function SettingsContent() {
         branches={branches}
       />
       {sinirli ? (
-        <ExportCard butunAdi={SUBELERIMIN_HEPSI} />
+        <ExportCard butunAdi={ayarlarMetin(dil).disaAktar.subelerimin} dil={dil} />
       ) : (
         <>
-          <PhotoReadingCard />
-          <AsistanCard />
+          <PhotoReadingCard dil={dil} />
+          <AsistanCard dil={dil} />
           <CardSlot>
-            <DatabaseCard />
-            <BackupCard />
+            <DatabaseCard dil={dil} />
+            <BackupCard dil={dil} />
           </CardSlot>
         </>
       )}
-      <PanelSurumu />
+      <PanelSurumu dil={dil} />
     </SettingsLayout>
   );
 }
 
 /** Sayfanın altındaki sürüm satırı (package.json, SURUM-NOTLARI.md): yalnız bu yönetici ekranında, hiçbir kasa ya da site yanıtında değil */
-function PanelSurumu() {
+function PanelSurumu({ dil }: { dil: Dil }) {
   return (
     <p data-testid="panel-surumu" className="text-center text-xs text-ink-mute">
-      {formatPanelVersion(PANEL_VERSION, panelCommit())}
+      {formatPanelVersion(PANEL_VERSION, panelCommit(), dil)}
     </p>
   );
 }

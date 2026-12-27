@@ -1,7 +1,10 @@
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { builtInReason, canDeactivateListItem, findListed, ingredientListNameIssue, type IngredientListKind } from "@/lib/ingredient-lists";
 import { isListed, type NamedItem, type NamedList } from "@/lib/named-list";
 
 import { listFormOps, type ListRow } from "./list-rows";
+import { ayarListeleriMetin } from "./liste-metin";
 
 /** Ayarlar › Hammadde kategorileri ve Sayım grupları düzenleyicilerinin satırları (saf; docs/AYARLAR.md) */
 
@@ -12,7 +15,7 @@ export interface IngredientListItem extends NamedItem {
   places: readonly string[];
   /** Stok defterinin geçmiş dönemlerinde duruyor (yalnız sayım grubu) */
   inLedger: boolean;
-  /** Kodun özel davrandığı satırın nedeni (silinmez); yoksa null */
+  /** Kodun özel davrandığı satırın nedeni, okuyanın dilinde (silinmez); yoksa null */
   reason: string | null;
   /** Kod buraya kendisi yazar: pasife alınmaz */
   alwaysActive: boolean;
@@ -22,12 +25,12 @@ export type IngredientListRow = ListRow<IngredientListItem>;
 
 export const ingredientListRowOf = (c: IngredientListItem): IngredientListRow => ({ id: c.key, saved: c, name: c.name, active: c.active });
 
-export const ingredientListForm = (kind: IngredientListKind) =>
+export const ingredientListForm = (kind: IngredientListKind, dil: Dil = "tr") =>
   listFormOps<IngredientListItem, IngredientListRow, NamedItem>(ingredientListRowOf, (c) => ({
     ingredients: 0,
     places: [],
     inLedger: false,
-    reason: builtInReason(kind, c.key),
+    reason: builtInReason(kind, c.key, dil),
     alwaysActive: !canDeactivateListItem(kind, c.key),
     ...c,
   }));
@@ -44,7 +47,7 @@ const valueOf = (kind: IngredientListKind, u: IngredientPlaceCount): string | nu
  * Kartın satırları: kaç hammaddede, öbür listedeki yerleri (en çok malzemeli önce; `otherName` öbür listenin adını verir), stok
  * defterinin geçmiş dönemlerinde duruyor mu (`ledger`)
  */
-export function ingredientListItems(kind: IngredientListKind, list: NamedList, used: readonly IngredientPlaceCount[], otherName: (key: string) => string, ledger: ReadonlySet<string>): IngredientListItem[] {
+export function ingredientListItems(kind: IngredientListKind, list: NamedList, used: readonly IngredientPlaceCount[], otherName: (key: string) => string, ledger: ReadonlySet<string>, dil: Dil = "tr"): IngredientListItem[] {
   const other = kind === "kategori" ? "sayim-grubu" : "kategori";
   return list.map((c) => {
     const rows = used.filter((u) => valueOf(kind, u) === c.key);
@@ -58,7 +61,7 @@ export function ingredientListItems(kind: IngredientListKind, list: NamedList, u
       ingredients: rows.reduce((n, u) => n + u.n, 0),
       places: [...places].sort((a, b) => b[1] - a[1] || otherName(a[0]).localeCompare(otherName(b[0]), "tr")).map(([key]) => otherName(key)),
       inLedger: kind === "sayim-grubu" && ledger.has(c.key),
-      reason: builtInReason(kind, c.key),
+      reason: builtInReason(kind, c.key, dil),
       alwaysActive: !canDeactivateListItem(kind, c.key),
     };
   });
@@ -68,17 +71,16 @@ export function ingredientListItems(kind: IngredientListKind, list: NamedList, u
  * Hammaddelerde duran ama listede satırı olmayan eski değerlerin notu; yoksa null. Aynı adla eklenen satır değeri üstlenir.
  * Listedeki bir adın başka yazımı ve ad kuralına uymayan değer eklenemez: malzemesi düzeltilir
  */
-export function ingredientListNote(kind: IngredientListKind, list: NamedList, used: readonly IngredientPlaceCount[]): string | null {
+export function ingredientListNote(kind: IngredientListKind, list: NamedList, used: readonly IngredientPlaceCount[], dil: Dil = "tr"): string | null {
   const keys = new Set(used.map((u) => valueOf(kind, u)));
   const unlisted = [...keys].filter((k): k is string => Boolean(k) && !isListed(list, k!)).sort((a, b) => a.localeCompare(b, "tr"));
-  const blocked = (k: string) => findListed(list, k) !== undefined || ingredientListNameIssue(kind, k) !== null;
+  const blocked = (k: string) => findListed(list, k) !== undefined || ingredientListNameIssue(kind, k, dil) !== null;
   const [addable, rest] = [unlisted.filter((k) => !blocked(k)), unlisted.filter(blocked)];
-  const noun = kind === "kategori" ? "kategori" : "grup";
-  const where = kind === "kategori" ? "Hammaddeler'de bu adla, sonda görünür" : "Sayımda bu adla, malzemelerinin sırasında görünür";
+  const m = ayarListeleriMetin(dil).listesiz;
   return (
     [
-      addable.length ? `Listede olmayıp hammaddelerde duran eski ${noun}: ${addable.join(", ")}. ${where}; aynı adla eklerseniz listeye girer.` : null,
-      rest.length ? `Bu yazımla listeye eklenemeyen eski ${noun}: ${rest.join(", ")}. Malzemenin kartından listedeki adı seçin.` : null,
+      addable.length ? m.eklenir[kind](addable.join(", "), addable.length) : null,
+      rest.length ? m.eklenmez[kind](rest.join(", "), rest.length) : null,
     ]
       .filter(Boolean)
       .join(" ") || null
@@ -86,24 +88,27 @@ export function ingredientListNote(kind: IngredientListKind, list: NamedList, us
 }
 
 /** Silinemezse nedeni; sunucu aynı denetimi yeniden yapar */
-export function ingredientListDeleteBlock(kind: IngredientListKind, c: IngredientListItem): string | null {
-  if (c.reason) return `${c.reason}; silinemez${c.alwaysActive ? "" : ", kullanmıyorsanız pasif yapın"}`;
-  const what = kind === "kategori" ? "kategori" : "grup";
-  if (c.ingredients) return `Kullanılan ${what} silinemez; pasif yapın`;
-  if (c.inLedger) return `Geçmiş stok dönemlerinde duran ${what} silinemez; pasif yapın`;
+export function ingredientListDeleteBlock(kind: IngredientListKind, c: IngredientListItem, dil: Dil = "tr"): string | null {
+  const m = ayarListeleriMetin(dil).engel;
+  if (c.reason) return m.yerlesik(c.reason, !c.alwaysActive);
+  if (c.ingredients) return m.kullanilan[kind];
+  if (c.inLedger) return m.donemlerde[kind];
   return null;
 }
 
 /** "12 hammadde · sayımda KAHVE & ÇAY" / "8 hammadde · Kahve, Süt ve 2 kategori daha"; adı değiştirildiyse ilk adı da */
-export function ingredientListUsage(kind: IngredientListKind, c: IngredientListItem): string {
+export function ingredientListUsage(kind: IngredientListKind, c: IngredientListItem, dil: Dil = "tr"): string {
+  const m = ayarListeleriMetin(dil).kullanim;
   const shown = c.places.slice(0, 2).join(", ");
   const more = c.places.length - 2;
-  const places = shown ? `${kind === "kategori" ? "sayımda " : ""}${shown}${more > 0 ? ` ve ${more} ${kind === "kategori" ? "grup" : "kategori"} daha` : ""}` : null;
+  const kategoride = kind === "kategori";
+  const yerler = more > 0 ? (kategoride ? m.grupDaha : m.kategoriDaha)(shown, more) : shown;
   const parts = [
-    c.ingredients ? `${c.ingredients} hammadde` : null,
-    places,
-    !c.ingredients && c.inLedger ? "geçmiş stok dönemlerinde var" : null,
-    c.name !== c.key ? `ilk adı ${c.key}` : null,
+    // Türkçede sayı bugüne kadarki gibi ayraçsız
+    c.ingredients ? m.hammadde(dil === "en" ? ortakBicim(dil).num(c.ingredients) : String(c.ingredients)) : null,
+    shown ? (kategoride ? m.sayimda(yerler) : yerler) : null,
+    !c.ingredients && c.inLedger ? m.donemlerde : null,
+    c.name !== c.key ? m.ilkAdi(c.key) : null,
   ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "kullanılmıyor";
+  return parts.length ? parts.join(" · ") : m.yok;
 }

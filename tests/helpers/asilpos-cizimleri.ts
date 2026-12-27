@@ -233,12 +233,11 @@ export async function sunucuCizimleri(): Promise<Record<string, (dil: Dil) => Pr
         kartVerisi = x.kart;
         uyumState = x.uyum ?? null;
         sinirli = x.sinirli ?? null;
-        const el = x.sube
-          ? // Şubenin sayfası çevrilmiş bölümün içindedir (page.tsx DilKoku)
-            createElement(DilKoku, null, createElement(SubeKasaDurumu as unknown as FunctionComponent<object>, { branchId: x.sube, now: new Date() } as object))
+        const ic = x.sube
+          ? createElement(SubeKasaDurumu as unknown as FunctionComponent<object>, { branchId: x.sube, now: new Date() } as object)
           : createElement(AsilposCard as unknown as FunctionComponent<object>, { products: URUNLER, scope: x.scope ?? KAFE, branches: x.subeler ?? SUBELER, anaAdmin: x.anaAdmin ?? false } as object);
-        // Çevresi hep Türkçe (Ayarlar sayfası gibi): dili kartın kendisi verir
-        return dildeCiz("tr", (await coz(el)) as ReactNode, { yol: "/panel/ayarlar" });
+        // İkisinin de sayfası çevrilmiş bölümün içindedir (page.tsx DilKoku); çevresi hep Türkçe, dili kök verir
+        return dildeCiz("tr", (await coz(createElement(DilKoku, null, ic))) as ReactNode, { yol: "/panel/ayarlar" });
       },
     ]),
   );

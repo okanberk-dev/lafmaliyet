@@ -1,9 +1,12 @@
 import { ArrowRightLeft } from "lucide-react";
 
 import { CardContent } from "@/components/ui/card";
-import { dateTR } from "@/lib/format";
+import { onizlemeMetni } from "@/lib/branch-backfill-dil";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
 import { previewBackfill } from "@/server/branch-backfill";
 
+import { acilisOncesiKartMetin } from "./acilis-oncesi-metin";
 import { BackfillPanel } from "./backfill-client";
 import { SectionCard } from "./section-card";
 
@@ -12,21 +15,22 @@ import { SectionCard } from "./section-card";
  * şube varken, sonradan açılan şubenin açılış gününden önceki şubesiz (işletme geneli) kayıtları ilk şubeye toplu atama.
  * Önizleme kayıt kayıt, her satırda işaret kutusu; uygula tek işlem, Geri al toplu kimlikle. Sayfa yöneticiye açıktır.
  */
-export async function BackfillCard() {
-  const preview = await previewBackfill();
+export async function BackfillCard({ dil = "tr" }: { dil?: Dil }) {
+  const m = acilisOncesiKartMetin(dil);
+  const preview = onizlemeMetni(await previewBackfill(), dil);
   const summary = preview.ok
     ? preview.items.length
-      ? `${preview.items.length} şubesiz kayıt ${preview.target.name} için bekliyor (${dateTR(preview.cutoff)} öncesi)`
-      : "Açılıştan önceki şubesiz kayıt yok"
+      ? m.bekliyor(preview.items.length, preview.target.name, bicim(dil).tarih(preview.cutoff))
+      : m.yok
     : preview.reason;
   return (
     <SectionCard
       id="acilis-oncesi"
       icon={<ArrowRightLeft />}
-      title="Açılış öncesi kayıtlar"
+      title={m.baslik}
       summary={summary}
       summaryTone={preview.ok && preview.items.length ? "warn" : undefined}
-      description="İkinci şube açılmadan önce girilen, şubesi boş (işletme geneli) gider, sabit gider, yatırım ve ödemeleri ilk şubeye toplu atayın; ortak kalacakları işaretten çıkarın. Tümü'nün rakamı değişmez, Geri al vardır."
+      description={m.aciklama}
     >
       <CardContent>
         <BackfillPanel initial={preview} />

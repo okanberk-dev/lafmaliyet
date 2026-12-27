@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
 import { countGroupName } from "@/lib/ingredient-lists";
 import { listName } from "@/lib/named-list";
 import { getDb, schema as s } from "@/server/db";
@@ -13,7 +14,7 @@ import { IngredientListEditor } from "./ingredient-lists-editor";
  * hammaddelerin öbür listedeki yeri (aralarında kayıtlı bağ yok, ilişkiyi malzemeler kurar). İşletme geneli, şube seçimi
  * değiştirmez
  */
-export async function IngredientListCards() {
+export async function IngredientListCards({ dil = "tr" }: { dil?: Dil } = {}) {
   const db = getDb();
   const [categories, groups, used, frozen] = await Promise.all([
     loadIngredientCategories(db),
@@ -29,13 +30,13 @@ export async function IngredientListCards() {
     <>
       <IngredientListEditor
         kind="kategori"
-        items={ingredientListItems("kategori", categories, used, (key) => countGroupName(groups, key), ledger)}
-        note={ingredientListNote("kategori", categories, used)}
+        items={ingredientListItems("kategori", categories, used, (key) => countGroupName(groups, key, dil), ledger, dil)}
+        note={ingredientListNote("kategori", categories, used, dil)}
       />
       <IngredientListEditor
         kind="sayim-grubu"
-        items={ingredientListItems("sayim-grubu", groups, used, (key) => listName(categories, key), ledger)}
-        note={ingredientListNote("sayim-grubu", groups, used)}
+        items={ingredientListItems("sayim-grubu", groups, used, (key) => listName(categories, key), ledger, dil)}
+        note={ingredientListNote("sayim-grubu", groups, used, dil)}
       />
     </>
   );

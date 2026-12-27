@@ -196,12 +196,12 @@ test("E-posta bildirimleri: sınırlı yöneticide ortak ayarlar, deneme ve şim
 
 test("Ayarlar: sınırlı yöneticiye kapalı kartlar iki dalda da çizilmez; asistan görüşmelerinin kapısı sınıfsız", () => {
   const sayfa = oku("src/app/panel/ayarlar/page.tsx");
-  const dar = sayfa.slice(sayfa.indexOf("async function SubeAyarlari("), sayfa.indexOf("const DISA_AKTAR_ADI"));
+  const dar = sayfa.slice(sayfa.indexOf("async function SubeAyarlari("), sayfa.indexOf("const disaAktarAdi"));
   for (const kart of ["ClosedPeriodCard", "JobsCard", "ErrorLogCard", "PhotoReadingCard", "AsistanCard", "DatabaseCard", "BackupCard", "SettingsForm", "SiteLinksCard", "CategoriesEditor", "loadModel"]) assert.ok(!dar.includes(kart), kart);
-  const genis = sayfa.slice(sayfa.indexOf("async function SettingsContent()"));
-  assert.match(genis, /if \(sinirli && !me\.anaIsletme\) return <SubeAyarlari me=\{me\} \/>;/);
-  assert.match(genis, /\{sinirli \? null : <ClosedPeriodCard \/>\}/);
-  assert.match(genis, /\{sinirli \? null : \(\n\s+<CardSlot>\n\s+<JobsCard \/>\n\s+<ErrorLogCard \/>/);
-  assert.match(genis, /\{sinirli \? \(\n\s+<ExportCard [^\n]+\n\s+\) : \(\n\s+<>\n\s+<PhotoReadingCard \/>\n\s+<AsistanCard \/>\n\s+<CardSlot>\n\s+<DatabaseCard \/>\n\s+<BackupCard \/>/);
+  const genis = sayfa.slice(sayfa.indexOf("async function SettingsContent("));
+  assert.match(genis, /if \(sinirli && !me\.anaIsletme\) return <SubeAyarlari me=\{me\} dil=\{dil\} \/>;/);
+  assert.match(genis, /\{sinirli \? null : <ClosedPeriodCard dil=\{dil\} \/>\}/);
+  assert.match(genis, /\{sinirli \? null : \(\n\s+<CardSlot>\n\s+<JobsCard dil=\{dil\} \/>\n\s+<ErrorLogCard dil=\{dil\} \/>/);
+  assert.match(genis, /\{sinirli \? \(\n\s+<ExportCard [^\n]+\n\s+\) : \(\n\s+<>\n\s+<PhotoReadingCard dil=\{dil\} \/>\n\s+<AsistanCard dil=\{dil\} \/>\n\s+<CardSlot>\n\s+<DatabaseCard dil=\{dil\} \/>\n\s+<BackupCard dil=\{dil\} \/>/);
   assert.match(oku("src/app/panel/ayarlar/asistan-gorusmeleri/page.tsx"), /await requireAdmin\(\);/);
 });

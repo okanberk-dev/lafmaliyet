@@ -2,28 +2,34 @@
 
 import { FileText } from "lucide-react";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/form";
 import { InfoTip } from "@/components/ui/misc";
-import { num } from "@/lib/format";
-import { categoryNameIssue, INVOICE_CATEGORY_ROLE_LABEL, NEW_CATEGORY_ROLES, type InvoiceCategoryRole } from "@/lib/invoice-categories";
+import { ayarListesiMetin } from "@/lib/ayar-listesi-metin";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { categoryNameIssue, invoiceCategoryRoleLabel, NEW_CATEGORY_ROLES, type InvoiceCategoryRole } from "@/lib/invoice-categories";
 import { deleteInvoiceCategory, saveInvoiceCategories } from "@/server/actions/invoice-categories";
 
 import { ROLE_TONE } from "../faturalar/category-options";
 import { categoryForm, type CategoryRow, type InvoiceCategoryItem } from "./invoice-category-rows";
 import { ListEditor } from "./list-editor";
+import { ayarListeleriMetin } from "./liste-metin";
 import { listSummary } from "./summaries";
 
 const usedIn = (c: InvoiceCategoryItem) => c.invoices > 0 || c.rules > 0 || c.expenseName !== null;
 /** "12 fatura · Aylık harcamalar: Reklam · 2 kural"; adı değiştirildiyse ilk adı da (kayıtlarda o durur) */
-function usageText(c: InvoiceCategoryItem): string {
+function usageText(c: InvoiceCategoryItem, dil: Dil): string {
+  const m = ayarListeleriMetin(dil).kullanim;
+  const { num } = ortakBicim(dil);
   const parts = [
-    c.invoices ? `${num(c.invoices)} fatura` : null,
-    c.expenseName ? `Aylık harcamalar: ${c.expenseName}` : null,
-    c.rules ? `${num(c.rules)} Paraşüt kuralı` : null,
-    c.name !== c.key ? `ilk adı ${c.key}` : null,
+    c.invoices ? m.fatura(num(c.invoices)) : null,
+    c.expenseName ? m.harcama(c.expenseName) : null,
+    c.rules ? m.kural(num(c.rules)) : null,
+    c.name !== c.key ? m.ilkAdi(c.key) : null,
   ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "kullanılmıyor";
+  return parts.length ? parts.join(" · ") : m.yok;
 }
 
 /**
@@ -31,36 +37,39 @@ function usageText(c: InvoiceCategoryItem): string {
  * faturalara dokunulmaz, eski faturalar yeni adla aynı satırda sayılır.
  */
 export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCategoryItem[] }) {
+  const dil = useDil();
+  const m = useMetin(ayarListeleriMetin);
+  const kural = useMetin(ayarListesiMetin);
+  const t = m.fatura;
   return (
     <ListEditor
       listed={categories}
       form={categoryForm}
       id="fatura-kategorileri"
       icon={<FileText />}
-      title="Fatura kategorileri"
+      title={t.baslik}
       description={
         <>
-          Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır.{" "}
-          <InfoTip text="Mal alışı mal maliyetine girer. Gider, Aylık harcamalar'da bir kategoriye bağlıysa orada sayılır. Kafe dışı ve ortak hesabı kafenin hiçbir toplamına girmez. Kategorinin yeri eklerken seçilir, sonradan değişmez: geçmiş ayların rakamları oynamasın." />
+          {t.aciklama} <InfoTip text={t.bilgi} />
         </>
       }
-      summary={(items) => listSummary(items, "kategori")}
-      noun="kategori"
+      summary={(items) => listSummary(items, m.kategori.tur, dil)}
+      noun={m.kategori.tur}
       inputId="fatura-kat"
-      nameLabel="fatura kategorisinin adı"
-      namePlaceholder="Kategori adı"
-      nameIssue={categoryNameIssue}
-      repeated={(name) => `“${name}” iki kez yazılmış; her kategorinin adı farklı olmalı`}
+      nameLabel={t.adEtiketi}
+      namePlaceholder={m.kategori.adOrnegi}
+      nameIssue={(name) => categoryNameIssue(name, dil)}
+      repeated={kural.ikiKez.kategori}
       newRow={(id): CategoryRow => ({ id, saved: null, name: "", role: "gider", active: true })}
       cell={(r, { label, busy, patch }) =>
         r.saved ? (
           <span className="ml-7 flex min-w-0 flex-1 basis-[calc(100%-1.75rem)] flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-mute tabular sm:ml-0 sm:basis-40">
-            <Badge tone={ROLE_TONE[r.role]}>{INVOICE_CATEGORY_ROLE_LABEL[r.role]}</Badge>
-            <span className="min-w-0">{usageText(r.saved)}</span>
+            <Badge tone={ROLE_TONE[r.role]}>{invoiceCategoryRoleLabel(r.role, dil)}</Badge>
+            <span className="min-w-0">{usageText(r.saved, dil)}</span>
           </span>
         ) : (
           <Select
-            aria-label={`${label}: gelir-giderdeki yeri`}
+            aria-label={t.yeri(label)}
             value={r.role}
             // Yer kayıtla kesinleşir: kayıt sürerken değiştirilen yer yazılamazdı
             disabled={busy}
@@ -69,7 +78,7 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
           >
             {NEW_CATEGORY_ROLES.map((role) => (
               <option key={role} value={role}>
-                {INVOICE_CATEGORY_ROLE_LABEL[role]}
+                {invoiceCategoryRoleLabel(role, dil)}
               </option>
             ))}
           </Select>
@@ -81,15 +90,11 @@ export function InvoiceCategoriesEditor({ categories }: { categories: InvoiceCat
           seen,
         )
       }
-      saved={{ title: "Fatura kategorileri kaydedildi", description: "Faturalarınız değişmedi; seçim listeleri ve raporlar yeni adları ve sırayı kullanır." }}
+      saved={{ title: t.kaydedildi, description: t.kaydedildiNot }}
       remove={deleteInvoiceCategory}
-      deleteBlock={(c) => (c.builtIn ? "Yerleşik kategori, silinemez; kullanmıyorsanız pasif yapın" : usedIn(c) ? "Kullanılan kategori silinemez; pasif yapın" : null)}
-      alwaysActive={(c) => (c.alwaysActive ? "Yeni faturalar buraya yazılır; pasif yapılamaz" : null)}
-      confirm={{
-        title: (name) => `“${name}” kategorisi silinsin mi?`,
-        description: "Kategori listeden silinir. Hiçbir faturada kullanılmadığı için raporlar etkilenmez; aynı adla yeniden ekleyebilirsiniz.",
-        confirmLabel: "Kategoriyi sil",
-      }}
+      deleteBlock={(c) => (c.builtIn ? t.yerlesik : usedIn(c) ? m.engel.kullanilan.kategori : null)}
+      alwaysActive={(c) => (c.alwaysActive ? t.pasifOlmaz : null)}
+      confirm={{ title: m.kategori.silSorusu, description: t.silNot, confirmLabel: m.kategori.silDugmesi }}
     />
   );
 }

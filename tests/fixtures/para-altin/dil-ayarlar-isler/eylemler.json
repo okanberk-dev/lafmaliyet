@@ -1,0 +1,151 @@
+{
+ "ret": {
+  "parola yanlış": "Parola hatalı",
+  "parola çok uzun": "Parola hatalı",
+  "yedek yok": "Yedek bulunamadı",
+  "aralık": "Geçersiz aralık",
+  "tür": "Geçersiz işlem türü",
+  "kişi": "Geçersiz kişi",
+  "arama": "Arama çok uzun",
+  "sayfa": "Geçersiz sayfa",
+  "iki gün": "Başlangıç ve bitiş gününü seçin",
+  "sıra": "Başlangıç günü bitişten sonra olamaz",
+  "uzun": "Aralık en çok 366 gün olabilir"
+ },
+ "satirlar": [
+  {
+   "id": 1,
+   "at": "25.11.2026 08:00",
+   "iso": "2026-11-25T05:00:00.000Z",
+   "day": "2026-11-25",
+   "dayLabel": "Bugün",
+   "time": "08:00",
+   "userName": "Alex Full",
+   "person": {
+    "name": "Alex Full",
+    "email": null,
+    "label": "Alex Full"
+   },
+   "viaAssistant": false,
+   "via": null,
+   "action": "Satış fiyatı değişti",
+   "detail": "Latte · 120 → 130",
+   "branch": "North",
+   "subeAdi": "North"
+  },
+  {
+   "id": 2,
+   "at": "24.11.2026 08:00",
+   "iso": "2026-11-24T05:00:00.000Z",
+   "day": "2026-11-24",
+   "dayLabel": "Dün",
+   "time": "08:00",
+   "userName": "Alex Full",
+   "person": {
+    "name": "Alex Full",
+    "email": null,
+    "label": "Alex Full"
+   },
+   "viaAssistant": true,
+   "via": {
+    "assistant": true,
+    "onBehalf": false,
+    "text": "asistan aracılığıyla"
+   },
+   "action": "Hammadde silindi",
+   "detail": "Süt",
+   "branch": null,
+   "subeAdi": "İşletme geneli"
+  },
+  {
+   "id": 3,
+   "at": "16.11.2026 08:00",
+   "iso": "2026-11-16T05:00:00.000Z",
+   "day": "2026-11-16",
+   "dayLabel": "16 Kasım 2026 Pazartesi",
+   "time": "08:00",
+   "userName": "Sistem",
+   "person": {
+    "name": "Sistem",
+    "email": null,
+    "label": "Sistem"
+   },
+   "viaAssistant": false,
+   "via": null,
+   "action": "Yedek alındı",
+   "detail": "41 tablo",
+   "branch": null,
+   "subeAdi": "İşletme geneli"
+  }
+ ],
+ "kisiler": [
+  {
+   "value": "hesap:8",
+   "label": "Alex Full"
+  },
+  {
+   "value": "hesap:1",
+   "label": "Ali Yönetici"
+  },
+  {
+   "value": "hesap:4",
+   "label": "Ayşe Marina"
+  },
+  {
+   "value": "hesap:3",
+   "label": "Mert Marina"
+  },
+  {
+   "value": "hesap:2",
+   "label": "Mine Muhasebe"
+  },
+  {
+   "value": "hesap:7",
+   "label": "Şubesiz Personel"
+  },
+  {
+   "value": "hesap:6",
+   "label": "TZMARK Can"
+  },
+  {
+   "value": "hesap:5",
+   "label": "TZMARK Müdür"
+  },
+  {
+   "value": "hesapsiz",
+   "label": "Hesabı olmayan kayıtlar (Sistem, eski)"
+  }
+ ],
+ "kayit": [
+  {
+   "kim": "Alex Full",
+   "islem": "Satış fiyatı değişti",
+   "ayrinti": "Latte · 120 → 130"
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Hammadde silindi",
+   "ayrinti": "Süt"
+  },
+  {
+   "kim": "Sistem",
+   "islem": "Yedek alındı",
+   "ayrinti": "41 tablo"
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Hatalı parola onayı (Yedek)",
+   "ayrinti": "alex@ornek.com"
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Hata kaydı",
+   "ayrinti": "1 hata çözüldü işaretlendi"
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Hata kaydı",
+   "ayrinti": "2 hata çözüldü işaretlendi"
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 import { connection, type NextRequest } from "next/server";
 
 import { backupSummaryText, nextDataBytes } from "@/lib/backup/format";
+import { yedekDurumuMetin } from "@/lib/backup/yedek-metin";
 import { contentDisposition } from "@/lib/documents";
 import { logActivity } from "@/server/actions/log";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
@@ -8,6 +9,7 @@ import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { appVersion, backupLines, backupStream, type BackupSummary } from "@/server/backup/core";
 import { openBackupHandle, readLastBackup, saveLastBackup } from "@/server/backup/state";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 
 /**
  * Tam yedek (yalnız yönetici, docs/YEDEK.md): GET /api/yedek?t=<bağlantı>. Bağlantıyı Ayarlar › Yedek'te parola
@@ -24,9 +26,10 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const kapsamKapali = kapsamKapisi(user);
   if (kapsamKapali) return kapsamKapali;
   // yönetici-kapsamı: kapali yedek bütün veritabanı; kapsamKapisi önce reddeder
-  if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
+  const m = yedekDurumuMetin(await istekDili()).indirme;
+  if (!user || user.role !== "admin") return Response.json({ error: m.yonetici }, { status: 403 });
   const handle = openBackupHandle(request.nextUrl.searchParams.get("t") ?? "", user.id);
-  if (!handle) return Response.json({ error: "İndirme bağlantısının süresi doldu. Ayarlar › Yedek'ten yeniden indirin." }, { status: 403 });
+  if (!handle) return Response.json({ error: m.sureDoldu }, { status: 403 });
 
   const now = new Date();
   const lines = backupLines(getDb().$client, { documents: handle.documents, createdBy: user.name, app: appVersion(), now });
@@ -36,7 +39,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     first = await lines.next();
   } catch (e) {
     console.error("[yedek] başlatılamadı", e);
-    return Response.json({ error: "Yedek hazırlanamadı; biraz sonra yeniden deneyin." }, { status: 500 });
+    return Response.json({ error: m.hazirlanamadi }, { status: 500 });
   }
 
   let summary: BackupSummary | null = null;

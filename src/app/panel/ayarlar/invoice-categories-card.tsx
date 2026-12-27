@@ -1,5 +1,6 @@
 import { isNotNull, sql } from "drizzle-orm";
 
+import type { Dil } from "@/lib/dil";
 import { canDeactivateCategory, isBuiltInCategory } from "@/lib/invoice-categories";
 import { getDb, schema as s } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
@@ -8,9 +9,10 @@ import { InvoiceCategoriesEditor } from "./invoice-categories-editor";
 
 /**
  * Ayarlar › Fatura kategorileri (P6a; docs/PARASUT.md › 4a): liste ve her kategorinin kullanıldığı yer sayısı. Liste işletme
- * genelidir, şube seçimi değiştirmez; sayılar da bütün şubelerin kayıtlarıdır (kullanılan kategori silinmez).
+ * genelidir, şube seçimi değiştirmez; sayılar da bütün şubelerin kayıtlarıdır (kullanılan kategori silinmez). Kartın metni
+ * istemcideki düzenleyicide, kişinin dilinde: `dil` burada kullanılmaz
  */
-export async function InvoiceCategoriesCard() {
+export async function InvoiceCategoriesCard(_props: { dil?: Dil } = {}) {
   const db = getDb();
   const n = sql<number>`count(*)`.mapWith(Number);
   const [categories, invoices, links, rules] = await Promise.all([

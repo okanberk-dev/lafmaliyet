@@ -11,6 +11,8 @@ import { test } from "node:test";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 import { asilposKartMetin } from "../src/app/panel/ayarlar/asilpos-metin";
+import { ayarlarMetin } from "../src/app/panel/ayarlar/sayfa-metin";
+import { yedekIndirMetin } from "../src/app/panel/ayarlar/yedek-metin";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 /** Yorumlar atılır: belge yolu kodun açıklamasında kalabilir, ekranda değil */
@@ -27,9 +29,11 @@ test("Ayarlar › AsilPOS (kasa): anahtar talimatı yok; geçiş günü seçildi
 });
 
 test("Ayarlar › laffogato.net ve Yedek: bağlıyken imza ve belge yolu anlatılmaz", () => {
-  const page = code("src/app/panel/ayarlar/page.tsx");
-  assert.doesNotMatch(page, /imzalı ping|dört bağlantı: aynı anahtar/);
-  assert.doesNotMatch(page, /docs\/YEDEK\.md/);
+  for (const p of ["src/app/panel/ayarlar/page.tsx", "src/app/panel/ayarlar/sayfa-metin.ts"]) {
+    const page = code(p);
+    assert.doesNotMatch(page, /imzalı ping|dört bağlantı: aynı anahtar/, p);
+    assert.doesNotMatch(page, /docs\/YEDEK\.md/, p);
+  }
   assert.doesNotMatch(code("src/app/panel/ayarlar/backup-client.tsx"), /docs\/YEDEK\.md/);
 });
 
@@ -41,16 +45,19 @@ test("Karaoke ve Site menüsü: eşitlemenin iç işleyişi (imzalı ping, sorgu
 });
 
 test("Ayarlar › laffogato.net bağlıyken açıklama özeti tekrarlamaz; menü iki yönlü", () => {
-  const page = code("src/app/panel/ayarlar/page.tsx");
-  assert.doesNotMatch(page, /Karaoke rezervasyonları, menü, uygulama siparişleri ve online satışlar siteden kendiliğinden gelir/);
-  assert.match(page, /panelde değişen menü fiyatı siteye yazılır/);
+  assert.match(code("src/app/panel/ayarlar/page.tsx"), /description=\{configured \? m\.aciklama : m\.aciklamaKurulmadi\}/);
+  assert.doesNotMatch(code("src/app/panel/ayarlar/sayfa-metin.ts"), /Karaoke rezervasyonları, menü, uygulama siparişleri ve online satışlar siteden kendiliğinden gelir/);
+  assert.match(ayarlarMetin.tr.site.aciklama, /panelde değişen menü fiyatı siteye yazılır/);
 });
 
 test("Yedek: belgeli yedek panelden inemeyecek kadar büyükse ne yapılacağı yazılı (belge yolu değil)", () => {
-  assert.match(code("src/app/panel/ayarlar/backup-client.tsx"), /belgeli yedeği geliştiriciden isteyin/);
+  // Söz katalogda, iki dilde; kart ve eylem onu yazar
+  assert.match(code("src/app/panel/ayarlar/backup-client.tsx"), /m\.belgeSigmaz\(documentsTooBigText\(/);
   const action = code("src/server/actions/backup.ts");
-  assert.doesNotMatch(action, /docs\/YEDEK\.md/);
-  assert.match(action, /geliştiriciden isteyin/);
+  assert.doesNotMatch(action + code("src/app/panel/ayarlar/yedek-metin.ts"), /docs\/YEDEK\.md/);
+  assert.match(action, /m\.hata\.belgeSigmaz|\.belgeSigmaz\(documentsTooBigText\(/);
+  assert.match(yedekIndirMetin.tr.belgeSigmaz(""), /belgeli yedeği geliştiriciden isteyin/);
+  assert.match(yedekIndirMetin.tr.hata.belgeSigmaz(""), /geliştiriciden isteyin/);
 });
 
 test("Yönetim konsolu › Yeni şube (sihirbaz): ekranda geliştirici dili ve uzun tire yok; davet gitmediği söylenir", () => {

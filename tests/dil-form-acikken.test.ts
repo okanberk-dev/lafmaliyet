@@ -154,7 +154,7 @@ const FORMLAR = [
   "kasa/cash-form.tsx", "kasa/cash-out-dialog.tsx", "sayim/stock-form.tsx", "sayim/add-item.tsx", "sayim/mal-girisi/entry-form.tsx", "sayim/tahmini/threshold-input.tsx",
   "personel/staff-editor.tsx", "personel/avans/advance-board.tsx", "harcamalar/monthly-expenses.tsx", "hatirlaticilar/reminder-sheet.tsx", "hatirlaticilar/nakit/balance-dialog.tsx",
   "onaylar/review-list.tsx", "zayi/waste-board.tsx", "satislar/sales-client.tsx", "kontrol/[id]/run-form.tsx", "kontrol/duzenle/[id]/template-editor.tsx", "ay-sonu-hedef.tsx", "gelir-gider/pnl-grid.tsx", "gelir-gider/month-view.tsx", "giderler/expenses-client.tsx",
-  "subeler/[id]/ozet-tabani-card.tsx",
+  "subeler/[id]/ozet-tabani-card.tsx", "ayarlar/settings-client.tsx", "ayarlar/payroll-settings-card.tsx",
 ];
 
 test("sayı kutusu olan her form dil değişince çevirir ve tutarı tutar kuralıyla okur", () => {

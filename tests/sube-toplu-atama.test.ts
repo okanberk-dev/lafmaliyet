@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { ayarBolumuMetin } from "../src/app/panel/ayarlar/sayfa-metin";
 import {
   BACKFILL_KEY_PREFIX,
   backfillBatchKey,
@@ -120,8 +121,9 @@ test("yetki: üç eylem de yalnız yönetici; ekran Ayarlar'da, bölüm gezinmes
     const head = body.slice(0, body.indexOf("});") + 3);
     assert.match(head, /requireAdmin\((?:"\w+")?\)/, name);
   }
-  assert.match(read("src/app/panel/ayarlar/page.tsx"), /<BranchSettingsLinkCard \/>\s+<BackfillCard \/>/);
-  assert.match(read("src/app/panel/ayarlar/sections.ts"), /\{ id: "acilis-oncesi", label: "Açılış öncesi kayıtlar", icon: ArrowRightLeft \}/);
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /<BranchSettingsLinkCard dil=\{dil\} \/>\s+<BackfillCard dil=\{dil\} \/>/);
+  assert.match(read("src/app/panel/ayarlar/sections.ts"), /\{ id: "acilis-oncesi", icon: ArrowRightLeft \}/);
+  assert.equal(ayarBolumuMetin.tr["acilis-oncesi"], "Açılış öncesi kayıtlar");
   // Ekran: her satırda işaret kutusu, hepsi seçili gelir, kapalı dönem harcaması kutusuz; onaylı uygula; Geri al
   const ui = read("src/app/panel/ayarlar/backfill-client.tsx");
   assert.match(ui, /initial\.items\.filter\(preselected\)\.map\(keyOf\)/);

@@ -12,8 +12,10 @@
  * - `overrides`: kural tablosunun elle değerleri; yalnız elle değiştirilebilen bordro kuralı (SGK işveren payı) okunur.
  */
 
-import { monthLabel } from "../format";
+import type { Dil } from "../dil";
+import { ortakBicim } from "../dil/ortak-bicim";
 import { fromMonthAblative } from "../month-settings";
+import { bordroAyariMetin } from "./ayar-metin";
 import { findRule, overrideAllowed, PAYROLL_RULES, RULES_LATEST_YEAR } from "./rules";
 
 /** Saklı kaydın anahtarı (eski Vergi ayarları; adı değişmedi, kayıt yerinde) */
@@ -106,24 +108,25 @@ export function sgkEmployerOverride(settings: Pick<PayrollSettings, "overrides">
  * `stored` (kayıtlı elle değer) ile aynı ya da dokunulmamış değer (`keepsStoredRate`) yeniden doğrulanmaz; eski Vergi
  * ekranı elle değeri 0 ile %21,75 arasında kabul ediyordu, %10'un altında kayıtlı değer öbür alanların kaydını engellemesin
  */
-export function payrollSettingsProblem(input: unknown, today: string, stored: number | null = null): string | null {
-  if (!isObj(input)) return "Bordro ayarları okunamadı; sayfayı yenileyin";
+export function payrollSettingsProblem(input: unknown, today: string, stored: number | null = null, dil: Dil = "tr"): string | null {
+  const m = bordroAyariMetin(dil).sorun;
+  if (!isObj(input)) return m.okunamadi;
   const { periodStart, minWageSupport, sgkEmployer } = input;
   // Takvimde olan gün: 30 Şubat gibi tarihler Date.parse'ta ertesi aya kayar, reddedilir
-  if (!isDay(periodStart) || new Date(`${periodStart}T00:00:00Z`).toISOString().slice(0, 10) !== periodStart) return "Hesap döneminin başı geçerli bir gün olmalı";
-  if (periodStart < "2000-01-01") return "Hesap döneminin başı 2000'den önce olamaz";
+  if (!isDay(periodStart) || new Date(`${periodStart}T00:00:00Z`).toISOString().slice(0, 10) !== periodStart) return m.gun;
+  if (periodStart < "2000-01-01") return m.erken;
   const latest = `${Number(today.slice(0, 4)) + 1}-12-31`;
-  if (periodStart > latest) return `Hesap döneminin başı ${latest.slice(0, 4)} sonundan sonra olamaz`;
-  if (typeof minWageSupport !== "boolean") return "Asgari ücret desteği evet ya da hayır olmalı";
+  if (periodStart > latest) return m.gec(latest.slice(0, 4));
+  if (typeof minWageSupport !== "boolean") return m.destek;
   if (sgkEmployer !== null && !keepsStoredRate(sgkEmployer, stored)) {
     const rule = sgkEmployerRule();
-    if (typeof sgkEmployer !== "number" || !Number.isFinite(sgkEmployer)) return "SGK işveren payı bir oran olmalı";
+    if (typeof sgkEmployer !== "number" || !Number.isFinite(sgkEmployer)) return m.oran;
     if (!rule || !overrideAllowed(rule, sgkEmployer)) {
       const max = rule?.overrideMax;
-      return max !== undefined ? `SGK işveren payı en çok %${pctText(max)} olabilir (indirimsiz yasal oran)` : "SGK işveren payı elle değiştirilemez";
+      return max !== undefined ? m.enCok(pctText(max, dil)) : m.degismez;
     }
     if (sgkEmployer < SGK_EMPLOYER_OVERRIDE_MIN - 1e-9) {
-      return `SGK işveren payı %${pctText(SGK_EMPLOYER_OVERRIDE_MIN)}'dan küçük olamaz; yüzde olarak yazın (ör. %19,75 için 19,75)`;
+      return m.enAz(pctText(SGK_EMPLOYER_OVERRIDE_MIN, dil));
     }
   }
   return null;
@@ -172,20 +175,22 @@ export function payrollEngineChanged(before: PayrollSettings, after: PayrollSett
   return before.periodStart.slice(0, 7) !== after.periodStart.slice(0, 7) || !sameRate(sgkEmployerOverride(before), sgkEmployerOverride(after));
 }
 
-const pctText = (v: number) => (v * 100).toLocaleString("tr-TR", { maximumFractionDigits: 4 });
+const pctText = (v: number, dil: Dil) => (dil === "en" ? `${ortakBicim(dil).num(v * 100, 4)}%` : `%${(v * 100).toLocaleString("tr-TR", { maximumFractionDigits: 4 })}`);
 const dayText = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
-const sgkText = (v: number | null) => (v === null ? "kural tablosundan" : `%${pctText(v)}`);
 
-/** İşlem geçmişi metinleri ("Hesap döneminin başı: 25.06.2026 → 01.07.2026"); değişmeyen alan yazılmaz */
-export function payrollSettingsChanges(before: PayrollSettings, after: PayrollSettings): string[] {
+/**
+ * Değişen alanlar ("Hesap döneminin başı: 25.06.2026 → 01.07.2026"); değişmeyen alan yazılmaz. İşlem geçmişine Türkçesi
+ * yazılır, kaydeden kişiye kendi dilindeki gösterilir
+ */
+export function payrollSettingsChanges(before: PayrollSettings, after: PayrollSettings, dil: Dil = "tr"): string[] {
+  const m = bordroAyariMetin(dil).degisiklik;
+  const sgkText = (v: number | null) => (v === null ? m.tablodan : pctText(v, dil));
   const out: string[] = [];
-  if (before.periodStart !== after.periodStart) out.push(`Hesap döneminin başı: ${dayText(before.periodStart)} → ${dayText(after.periodStart)}`);
-  if (before.minWageSupport !== after.minWageSupport) {
-    out.push(`Asgari ücret desteği: ${before.minWageSupport ? "evet" : "hayır"} → ${after.minWageSupport ? "evet" : "hayır"}`);
-  }
+  if (before.periodStart !== after.periodStart) out.push(m.donem(dayText(before.periodStart), dayText(after.periodStart)));
+  if (before.minWageSupport !== after.minWageSupport) out.push(m.destek(before.minWageSupport, after.minWageSupport));
   const a = sgkEmployerOverride(before);
   const b = sgkEmployerOverride(after);
-  if (!sameRate(a, b)) out.push(`SGK işveren payı (bordro): ${sgkText(a)} → ${sgkText(b)}`);
+  if (!sameRate(a, b)) out.push(m.sgk(sgkText(a), sgkText(b)));
   return out;
 }
 
@@ -194,11 +199,9 @@ export function payrollSettingsChanges(before: PayrollSettings, after: PayrollSe
  * `closedLegal`: kapanmış sürüm 3 ayları. Motor iki değeri (hesap döneminin başı, SGK işveren payı) yalnız sürüm 3 ayında
  * okur; asgari ücret desteği yalnız nakit planına girer. Kapalı ayların hiçbir rakamı değişmez
  */
-export function payrollEffectText(openLegalFrom: string | null, closedLegal: readonly string[]): string {
-  const head = openLegalFrom
-    ? `Hesap döneminin başı ve SGK işveren payı ${fromMonthAblative(openLegalFrom)} itibaren personel giderini (hesap kuralı sürümü 3 ayları) ve nakit planını değiştirir; asgari ücret desteği yalnız nakit planını.`
-    : "Hesap kuralı sürümü 3'te açık ay yok: bu ayarlar bugün yalnız nakit planını değiştirir; sürüm 3 girilince o aydan itibaren personel giderini de.";
+export function payrollEffectText(openLegalFrom: string | null, closedLegal: readonly string[], dil: Dil = "tr"): string {
+  const m = bordroAyariMetin(dil).etki;
+  const head = openLegalFrom ? m.acik(fromMonthAblative(openLegalFrom, dil)) : m.acikYok;
   const last = closedLegal.length ? [...closedLegal].sort()[closedLegal.length - 1] : null;
-  const tail = last ? `; kapanmış sürüm 3 aylarının (son: ${monthLabel(last)}) personel rakamını değiştirecek kayıt reddedilir.` : ".";
-  return `${head} Sürüm 1 ve 2 ayları ve kapalı aylar değişmez${tail}`;
+  return `${head} ${m.degismez}${last ? m.kapali(ortakBicim(dil).monthLabel(last)) : "."}`;
 }

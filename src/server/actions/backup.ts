@@ -2,8 +2,11 @@
 
 import { z } from "zod";
 
+import { yedekIndirMetin } from "@/app/panel/ayarlar/yedek-metin";
 import { isAutoBackupName } from "@/lib/backup/auto";
 import { backupFileName, documentsDownloadBytes, documentsTooBigText, PANEL_DOCUMENTS_MAX_BYTES } from "@/lib/backup/format";
+import { ikiDilde, zMetin } from "@/lib/dil/hata";
+import { authMetin } from "@/lib/auth-metin";
 import { requireAdmin } from "@/server/auth/dal";
 import { requirePassword } from "@/server/auth/step-up";
 import { storedBackupHandle } from "@/server/backup/auto";
@@ -11,7 +14,8 @@ import { backupHandle, readLastBackup, uploadsTotal } from "@/server/backup/stat
 
 import { attempt, UserError } from "./util";
 
-const schema = z.object({ password: z.string().max(200, "Parola hatalı"), documents: z.boolean() });
+const parola = z.string().max(200, zMetin(authMetin, (m) => m.onay.hatali));
+const schema = z.object({ password: parola, documents: z.boolean() });
 
 /**
  * Ayarlar › Yedek › Yedeği indir: yöneticinin kendi parolasıyla onaylanır (yedek paneldeki bütün veriyi taşır; açık
@@ -23,12 +27,13 @@ export async function prepareBackupDownload(input: z.input<typeof schema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const data = schema.parse(input);
+    // dil-sabit: işlem geçmişi
     await requirePassword(me, data.password, "Yedek");
     if (data.documents) {
       const [{ bytes }, last] = await Promise.all([uploadsTotal(), readLastBackup()]);
       const estimate = documentsDownloadBytes(bytes, last);
       if (estimate > PANEL_DOCUMENTS_MAX_BYTES) {
-        throw new UserError(`${documentsTooBigText(estimate)}. Belgeli yedeği geliştiriciden isteyin.`);
+        throw new UserError(ikiDilde((dil) => yedekIndirMetin(dil).hata.belgeSigmaz(documentsTooBigText(estimate, dil))));
       }
     }
     const fileName = backupFileName(new Date());
@@ -36,7 +41,7 @@ export async function prepareBackupDownload(input: z.input<typeof schema>) {
   });
 }
 
-const storedSchema = z.object({ password: z.string().max(200, "Parola hatalı"), name: z.string().max(120).refine(isAutoBackupName, "Yedek bulunamadı") });
+const storedSchema = z.object({ password: parola, name: z.string().max(120).refine(isAutoBackupName, zMetin(yedekIndirMetin, (m) => m.hata.bulunamadi)) });
 
 /**
  * Ayarlar › Yedek › Otomatik yedekler › İndir: saklanan haftalık yedeğin indirme bağlantısı. Elle indirmeyle aynı
@@ -46,6 +51,7 @@ export async function prepareStoredBackupDownload(input: z.input<typeof storedSc
   return attempt(async () => {
     const me = await requireAdmin();
     const data = storedSchema.parse(input);
+    // dil-sabit: işlem geçmişi
     await requirePassword(me, data.password, "Yedek", data.name);
     return { url: `/api/yedek/kayitli?t=${encodeURIComponent(storedBackupHandle(me.id, data.name))}`, fileName: data.name };
   });

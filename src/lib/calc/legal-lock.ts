@@ -14,11 +14,11 @@
 // kapalıysa kendi anahtarıyla denetlenir.
 
 import { legalCumPrev, legalPayslip } from "../bordro/payroll";
+import { bordroAyariMetin } from "../bordro/ayar-metin";
 import type { RuleOverrides } from "../bordro/rules";
 import { DEFAULT_BRANCH_ID } from "../branches";
 import type { Dil } from "../dil";
 import { ortakBicim } from "../dil/ortak-bicim";
-import { monthLabel } from "../format";
 import { giderHata } from "../giderler-hata-metin";
 import { inRange, isPartTime, shiftMonth, staffAt } from "./engine";
 import type { Staff, StaffVersion } from "./types";
@@ -96,10 +96,6 @@ export function legalLockMessage(name: string, month: string, months: readonly s
  * hangi kapalı ay, kimin rakamı, ne yapmalı. Ayar ay bazlı değil, bütün aylara birden uygulanır: "şu aydan itibaren" seçeneği
  * yok, yalnız dönemi açmak
  */
-export function payrollSettingsLockMessage(name: string, month: string): string {
-  return (
-    `${monthLabel(month)} kapalı ve o ayın personel gideri yasal bordrodan (hesap kuralı sürümü 3, yıl içi birikimli matrahla) hesaplandı; ` +
-    `bu bordro ayarı kapalı ayın personel rakamını değiştirirdi (${name}). Hesap döneminin başı ya da SGK işveren payı değişecekse önce dönemi ` +
-    `açın (Ayarlar › Dönem kapanışı); asgari ücret desteği kapalı aylara dokunmaz.`
-  );
+export function payrollSettingsLockMessage(name: string, month: string, dil: Dil = "tr"): string {
+  return bordroAyariMetin(dil).kilit(name, ortakBicim(dil).monthLabel(month));
 }
