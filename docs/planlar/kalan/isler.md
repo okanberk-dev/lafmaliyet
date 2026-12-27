@@ -38,14 +38,6 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 
 ## 1. Tasks
 
-### T18 `isletme-logosu` (KASA, medium, risk low)
-**Goal.** A business uploads its own logo. Requested on 29 Nov 2026 (docs/KALANLAR.md, search "logo").
-**Files.** `src/components/IsletmeLogosu.tsx`, `shared/urun-karti.ts:18`, `CustomerDisplayView`, `ProductPanel`, `src/pages/admin/DisplayAdmin.tsx`, `server/lib/settings.ts:74,310`; pattern to copy: `server/lib/musteri-gorselleri.ts`, `server/routes/admin.ts:1712`, `server/routes/display.ts:98`.
-**Behaviour.** Upload, preview and remove under Yönetim › Müşteri ekranı. The logo replaces the centre mark of the welcome screen, the corner signature stays. Type and size checked on the server; SVG refused or cleaned. **Not included:** the wallpaper (its draft waits for the owner).
-**Tests first.** No logo = today's picture; bad file refused; removal returns to the default; demo works.
-**Byte-identical.** The two cafes' screens and all receipts.
-**Carries the stale notes of docs/04 and docs/ASISTAN-SES.** Migration: none if stored like the display images.
-
 ### T20 `ana-sube-zamanli-fiyat` (PANEL, medium, risk high)
 **Already done (3 Dec 2026, site #337 `writes.homeBranchPrice`; checked 27 Dec):** the planned price of the home branch reaches the site, the site changes the base at the moment, and tills in `site` or `karma` mode get it. Do not write that again.
 **Goal of what is left.** Before any till switches to `panel` mode: (a) the home branch's planned price reaches such a till at its moment, for the home branch and for the branches without their own price; today it waits until the panel pulls the site's list. (b) When a product is unlinked from the site or its site item is deleted, the home branch's plan is kept in the panel and mentioned to the user, like the other branches' plans.
@@ -121,7 +113,6 @@ Found by reading on 25 December; read the line and the code before changing it, 
 
 **KASA** (with the task in brackets, never alone)
 - [T30] docs/PAKET-PLATFORMLARI.md: 109-111, 318-319
-- [T18] docs/04-YAZARKASA.md: 885-886; docs/ASISTAN-SES.md: 144
 
 **PANEL** (T33)
 - README.md: 80; KALANLAR.md: every line below "BURADAN DEVAM" that says a finished job is open (read it once from top to bottom)

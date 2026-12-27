@@ -441,11 +441,17 @@ modelden gelir: Haiku 5.5 girdi 0,10 $/M (Opus 5.5 4 $/M); görsel ~4.800 token 
 Tahmin (ölçülmedi): çoğu gün yalnız ucuz okuma; fark ya da tutarsızlıkta Opus da (~0,04 $).
 
 **Çalışma ortamı ve boyut:** OCR Vercel işlevinde (Node 24) çalışır; dil verisi pakette (`@tesseract.js-data/tur`
-› `4.0.0_best_int/tur.traineddata.gz`, 2,1 MB), çekirdekten yalnız LSTM'li üç sürüm (~9 MB, işlemciye göre biri), ağ
-yok, diske yazmaz (`cacheMethod: "none"`). `next.config.ts`: `serverExternalPackages: ["tesseract.js",
-"tesseract.js-core"]` (işçisini kendi dosyasından açar) ve fotoğrafı okuyan iki yola `outputFileTracingIncludes`. Yerel
-`npx next build` bu dosyaların işleve girdiğini gösterir; canlıda ilk kodla okumada sunucu günlüğü "[foto] kodla okuma"
-yazmıyorsa çalışıyor demektir. node_modules'a ~55 MB eklenir (işleve giden ~12 MB).
+› `4.0.0_best_int/tur.traineddata.gz`, 2,1 MB), çekirdekten adı "-lstm" ile bitmeyen üç sürüm (~11 MB, işlemciye göre
+biri), ağ yok, diske yazmaz (`cacheMethod: "none"`). `next.config.ts`: `serverExternalPackages: ["tesseract.js",
+"tesseract.js-core"]` (işçisini kendi dosyasından açar) ve fotoğrafı okuyan yollara (`OCR_ROUTES`)
+`outputFileTracingIncludes`. node_modules'a ~55 MB eklenir (işleve giden ~14 MB).
+
+tesseract.js 7 Node'da yalnız LSTM istense de tam çekirdeği yükler. 0.186.0'a dek pakete yalnız "-lstm" çekirdekler konmuştu:
+yerelde node_modules eksiksiz olduğu için testler geçti, canlıda kodla okuma hiç çalışmadı ("Cannot find module
+'tesseract.js-core/tesseract-core-relaxedsimd'", 27 Aralık 2026). `tests/kodla-okuma-paketi.test.ts` yalnız pakete konan
+dosyalarla kurulan klasörde gerçek okuma yapar ve okuma koduna bağlanan her yolun paketi aldığını ya da neden almadığını
+denetler; CI'daki "Yayın paketi" adımı aynı dosyaları derlemenin çıktısında arar (`scripts/ci/paket-denetimi.ts`). Canlıda
+kodla okuma düşerse sunucu günlüğü "[foto] kodla okuma" ve nedeni yazar.
 
 Testler: `tests/gun-sonu-foto.test.ts` (modeller, ucuz okumanın denetimi, sıra ve her hata türünde koda düşme, ayrıştırıcı,
 güven kuralı, fotoğraf e-postası), `tests/gun-sonu-foto-ocr.test.ts` (testte çizilen sentetik Pavo fişi gerçek OCR'la,
