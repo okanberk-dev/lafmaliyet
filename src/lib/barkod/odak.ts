@@ -6,7 +6,8 @@
  * - Odak nereden kaçtıysa kaçsın bakılır: kutudan, adet formundan, seçiciden ya da kapanan pencereden.
  * - Odak boşluğa düştüyse (boş yere dokunmak, odaktaki öğenin kaybolması: kaydedilen adet formu) kutuya döner. Klavyeyle
  *   gezinenin bastığı düğme kaybolduysa ya da kapandıysa (Daha fazla, Geri al) dönmez: sayfadaki yerini yitirmesin.
- * - Pencere kapanınca odak açan düğmeye geri verildiyse (ya da o düğme kalmadıysa) kutuya döner.
+ * - Pencere kapanınca odak açan düğmeye geri verildiyse (ya da o düğme kalmadıysa) kutuya döner. Pencereyi dokunarak açan
+ *   klavyeyle gezinmiyordur: pencere açıkken gelen tuşlar (okuyucunun okuttuğu, pencerenin kutusuna yazılan) bunu değiştirmez.
  * - Sayfanın içerik alanının dışındaki işler (asistan, panel araması, telefon menüsü) kutuyu ilgilendirmez: orada düğmeye ya
  *   da boş yere dokununca odak alınmaz, oraya yazılan belgeye okutma olarak yazılmaz.
  * - Sayfanın içerik alanı (`main`) odaklanabilir: boş yere dokununca odak ona geçer, kutuya döner (fareyle yazı

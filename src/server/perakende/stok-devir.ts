@@ -10,7 +10,7 @@ import type { DevirOncesi } from "@/server/db/schema/perakende";
 
 import { devriBolumlereAyir, type DevirBelgesi } from "./depo-bolumu";
 import { rafIsaretiniOynat } from "./raf-yeri";
-import { belgeEtiketi, gecmiseYaz, ilkGercekTamSayim, KASA, KasaBelgeHatasi, sayimiKasayaDondur, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
+import { belgeEtiketi, gecmiseYaz, ilkGercekTamSayim, KASA, KasaBelgeHatasi, sayimiKasayaDondur, siradakiAn, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 import { arsivCikti, ciktiSatirlari } from "./stok-kasa-cikti";
 
@@ -152,7 +152,8 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     const subeninki = await subeninUrunleri(tx, subeId, urunler);
     if (urunler.some((u) => !subeninki.has(u)) || bizim.some((b) => b.tur !== "sayim" && duzeltmeler.has(b.id))) throw new KasaBelgeHatasi("invalid", { field: "duzeltmeler" });
 
-    const simdi = new Date();
+    // Şubenin kilidi tutuluyor: sayımın önceki yanıtından sonradır, kural gerçek olan belgeyi görmediğini bilir (ayrilanlarEskidi)
+    const simdi = await siradakiAn(tx, subeId);
     const yazilacak: [number, number, number, number][] = [];
     const uygulanmayanlar: [number, number, string][] = [];
     const katilmayan: Belge[] = [];

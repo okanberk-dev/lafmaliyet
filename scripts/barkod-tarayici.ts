@@ -13,7 +13,7 @@
  * Neden `npm test`'te değil: Playwright panelin bağımlılığı değil (CI'da Chromium yok) ve deneme gerçek zamanlıdır (tuş
  * aralıkları milisaniye); yük altındaki makinede birim testi gibi her koşuda kararlı olması beklenemez. Saf kuralların
  * hepsi tests/barkod-okuyucu.test.ts'te. `.next` derlemesi varsa (npx next build) panelin CSS'i düzeneğe eklenir ve
- * kutunun ölçüleri (48 px kutu, 44 px düğme) de denetlenir; yoksa ölçü adımı atlanır.
+ * kutunun ölçüleri (48 px kutu, 44 px düğme) de denetlenir; yoksa ölçü adımı atlanır, pencereler CSS_YOKKEN ile yerleşir.
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -61,6 +61,8 @@ import { createRoot } from "react-dom/client";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { AdetFormu } from "@/components/magaza/adet-formu";
+import { toggleAssistant } from "@/components/panel/assistant/assistant-open";
+import { PanelAssistant } from "@/components/panel/assistant/panel-assistant";
 import { PanelSearch } from "@/components/panel/command-palette";
 import { Dialog } from "@/components/ui/dialog";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
@@ -118,7 +120,7 @@ function IslemPenceresi({ onKapat }: { onKapat: () => void }) {
   return (
     <Dialog open onClose={onKapat} title="Taşı">
       {/* Sunucuyu bekleyen işlem: düğme kapanır (odak boşluğa düşer), yanıt gelince pencere sökülür */}
-      <button id="tamam" type="button" disabled={bekliyor} onClick={() => { setBekliyor(true); setTimeout(onKapat, 150); }}>Tamam</button>
+      <button id="tamam" type="button" disabled={bekliyor} onClick={() => { setBekliyor(true); setTimeout(onKapat, (w.__bekleme as number | undefined) ?? 150); }}>Tamam</button>
     </Dialog>
   );
 }
@@ -128,10 +130,14 @@ function OdakSayfasi() {
   const [gitti, setGitti] = useState(false);
   const [arama, setArama] = useState(false);
   const [tumu, setTumu] = useState(false);
+  // Panel aramasından gidilen ekran: açılınca kendi kutusuna odaklanır
+  const [ekran, setEkran] = useState(false);
+  w.__git = () => setEkran(true);
   useBarkodOkuyucu({ etkin: true, tekrarSustur: false, ses: false, onOkut: kaydet("okut"), onHata: kaydet("hata") });
   return (
     <>
-      <main id="icerik" tabIndex={-1} style={{ padding: 16, display: "grid", gap: 12, maxWidth: 480, outline: "none" }}>
+      {ekran ? <main><input id="tutar" aria-label="Tutar" autoFocus /></main> : null}
+      <main id="icerik" hidden={ekran} tabIndex={-1} style={{ padding: 16, display: ekran ? "none" : "grid", gap: 12, maxWidth: 480, outline: "none" }}>
         <OkutmaKutusu dil="tr" id="kutu" ses={false} tekrarSustur={false} onOkut={kaydet("kutu-okut")} onHata={kaydet("kutu-hata")} />
         <button id="duzelt" type="button" onClick={() => setDuzelt(true)}>Adedi düzelt</button>
         {duzelt ? <AdetFormu m={sayimMetinleri("tr")} adet={3} ad="Havlu" onKaydet={(n) => { w.__olay.push({ tur: "adet", n }); setDuzelt(false); }} onVazgec={() => setDuzelt(false)} /> : null}
@@ -148,7 +154,12 @@ function OdakSayfasi() {
         <button id="gonder" type="button" onClick={() => w.__olay.push({ tur: "soruldu" })}>Gönder</button>
         <p id="yanit">Yanıt</p>
       </div>
-      <PanelSearch pages={[]} index={[]} open={arama} onOpenChange={setArama} hideTrigger />
+      {/* Telefonun alt menüsü: asistan açıkken de üstte durur */}
+      <nav style={{ position: "fixed", left: 0, bottom: 0, zIndex: 70 }}>
+        <button id="asistan" type="button" data-assistant-tab onClick={() => { w.__olay.push({ tur: "asistan" }); toggleAssistant(); }}>Asistan</button>
+      </nav>
+      <PanelAssistant userId={1} rol="manager" dugmeAdi="Panel asistanı" />
+      <PanelSearch pages={[{ href: "/panel/kasa", label: "Kasa", icon: () => null }]} index={[]} open={arama} onOpenChange={setArama} hideTrigger />
     </>
   );
 }
@@ -167,13 +178,21 @@ async function derle(): Promise<string> {
     tsconfig: join(root, "tsconfig.json"),
     define: { "process.env.NODE_ENV": '"development"' },
     banner: { js: "globalThis.process ??= { env: {} };" },
-    // Panel araması seçilen ekrana gider; düzenekte gidilecek yer yok
+    // Panel araması seçilen ekrana gider (__git), asistanın sunucu işlemleri yoktur
     plugins: [
       {
         name: "gezinme",
-        setup(b: { onResolve(o: object, f: () => object): void; onLoad(o: object, f: () => object): void }) {
+        setup(b: { onResolve(o: object, f: (a: { path: string }) => object): void; onLoad(o: object, f: (a: { path: string }) => object): void }) {
           b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "gezinme", namespace: "duzenek" }));
-          b.onLoad({ filter: /.*/, namespace: "duzenek" }, () => ({ contents: "const r = { push() {}, refresh() {} }; export const useRouter = () => r; export const usePathname = () => '/'; export const useSearchParams = () => new URLSearchParams();", loader: "js" }));
+          b.onLoad({ filter: /.*/, namespace: "duzenek" }, () => ({ contents: "const r = { push() { setTimeout(() => window.__git(), 150); }, refresh() {} }; export const useRouter = () => r; export const usePathname = () => '/'; export const useSearchParams = () => new URLSearchParams();", loader: "js" }));
+          b.onResolve({ filter: /^next\/(link|image|dynamic)$/ }, (a) => ({ path: a.path, namespace: "duzenek-next" }));
+          b.onLoad({ filter: /.*/, namespace: "duzenek-next" }, (a) => ({
+            contents: a.path.endsWith("dynamic") ? "export default () => () => null" : "import { createElement } from 'react'; export default (p) => createElement('a', { href: p.href }, p.children); export const useLinkStatus = () => ({ pending: false });",
+            loader: "js",
+            resolveDir: root,
+          }));
+          b.onResolve({ filter: /^@\/server\// }, () => ({ path: "islem", namespace: "duzenek-islem" }));
+          b.onLoad({ filter: /.*/, namespace: "duzenek-islem" }, () => ({ contents: "module.exports = new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : async () => ({ ok: false })) });", loader: "js" }));
         },
       },
     ],
@@ -189,10 +208,13 @@ function panelCss(): string | null {
   return css.length ? css.join("\n") : null;
 }
 
+/** Derleme yokken: arama perdesinin ve asistanın yeri (dokunulabilsinler) */
+const CSS_YOKKEN = ".fixed{position:fixed}.inset-0{inset:0}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}[data-component=command-palette]{background:#fff}[data-component=panel-assistant]{inset:0 0 200px 0;background:#fff}";
+
 function html(js: string, css: string | null, dil: "tr" | "en", odak = false): string {
   return `<!doctype html><html lang="${dil}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>${css ?? ""}</style></head><body><div id="kok"></div>
-<script>window.__dil=${JSON.stringify(dil)};window.__odak=${odak};/* tsx, page.evaluate'e verilen işlevlere __name ekler */window.__name=(f)=>f;</script><script>${js.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
+<style>${css ?? (odak ? CSS_YOKKEN : "")}</style></head><body><div id="kok"></div>
+<script>window.__dil=${JSON.stringify(dil)};window.__odak=${odak};window.fetch=async()=>new Response(JSON.stringify({state:"on",left:50,cap:100}),{headers:{"content-type":"application/json"}});/* tsx, page.evaluate'e verilen işlevlere __name ekler */window.__name=(f)=>f;</script><script>${js.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 }
 
 // ── Tuşlar ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1223,7 +1245,60 @@ async function odak(tarayici: Tarayici, js: string, css: string | null, dokunmat
     return bekle(dugme !== "kutu" && yazi !== "kutu" && !o.length, JSON.stringify({ dugme, yazi, o })) ?? (await okunur());
   });
 
+  await taze();
+  await adim(T, "pencere sunucuyu beklerken okuyucu okutursa: kapanınca odak yine kutuya döner, son ek pencereyi yeniden açmaz", async () => {
+    await p.evaluate(() => void ((window as unknown as Record<string, unknown>).__bekleme = 600));
+    await bas("#tasi");
+    await uyu(120);
+    await bas("#tamam");
+    await uyu(120);
+    await dize(cdp, EAN13);
+    await uyu(800);
+    const yer = await neresi();
+    await olaylar();
+    await tus(cdp, "Enter");
+    await uyu(150);
+    const o = await olaylar();
+    return bekle(yer === "kutu" && !o.length, JSON.stringify({ yer, o })) ?? (await okunur());
+  });
+
+  await taze();
+  await adim(T, "asistan ✕ ile de sekmesiyle de kapanınca odak kutuya döner: okutmanın son eki asistanı yeniden açmaz", async () => {
+    const pencere = "[data-component=panel-assistant]";
+    for (const kapat of [`${pencere} header button:last-of-type`, "#asistan"]) {
+      await bas("#asistan");
+      await p.waitForFunction(`document.querySelector("${pencere}")`);
+      await uyu(150);
+      await bas(kapat);
+      await p.waitForFunction(`!document.querySelector("${pencere}")`);
+      await uyu(150);
+      const yer = await neresi();
+      await olaylar();
+      await tus(cdp, "Enter");
+      await uyu(150);
+      const o = await olaylar();
+      const hata = bekle(yer === "kutu" && !o.length, JSON.stringify({ kapat, yer, o })) ?? (await okunur());
+      if (hata) return hata;
+    }
+    return null;
+  });
+
+  await taze();
+  await adim(T, "panel araması kapanırken başka kutuya dokunulduysa odak orada kalır: yazılan tutar yarım kalmaz", async () => {
+    await bas("#ara");
+    await uyu(400);
+    await tus(cdp, "Escape");
+    await uyu(250);
+    await bas("#soru");
+    await yaz(cdp, "185", 60);
+    await uyu(600);
+    await yaz(cdp, "50", 60);
+    const r = await p.evaluate(() => ({ yer: document.activeElement?.id, deger: document.querySelector<HTMLInputElement>("#soru")!.value }));
+    return bekle(r.yer === "soru" && r.deger.endsWith("18550"), JSON.stringify(r));
+  });
+
   if (!dokunmatik) {
+    await taze();
     await adim(T, "klavyeyle açılan panel araması Esc ile kapanınca odak onu açan düğmeye döner", async () => {
       await p.focus("#ara");
       await tus(cdp, "Enter");
@@ -1250,6 +1325,19 @@ async function odak(tarayici: Tarayici, js: string, css: string | null, dokunmat
       return bekle(yer !== "kutu" && sonra === "satir59" && once > 0 && y >= once, JSON.stringify({ yer, sonra, once, y }));
     });
   }
+
+  await taze();
+  await adim(T, "panel aramasından açılan ekranın kendi kutusu odakta kalır: yazılan rakam oraya gider", async () => {
+    await bas("#ara");
+    await uyu(400);
+    await yaz(cdp, "kas", 60, "Enter");
+    await p.waitForFunction("document.querySelector('#tutar')");
+    await p.waitForFunction("!document.querySelector('[data-component=command-palette]')");
+    await uyu(100);
+    await yaz(cdp, "50", 60);
+    const r = await p.evaluate(() => ({ yer: document.activeElement?.id, deger: document.querySelector<HTMLInputElement>("#tutar")!.value }));
+    return bekle(r.yer === "tutar" && r.deger === "50", JSON.stringify(r));
+  });
 
   sonuclar.push({ tur: T, ad: "konsolda hata yok", tamam: !hatalar.length, ayrinti: hatalar.join(" | ") });
   await ctx.close();

@@ -111,9 +111,18 @@ const yaziKutusuMu = (x: EventTarget | null) => x instanceof HTMLTextAreaElement
  * bilinsin (seçim yapılınca açılan kutu, klavyeyle seçeni seçiciden çıkarmasın)
  */
 let sonGiris: SonGiris = null;
+/**
+ * Açık pencerenin dışındaki son girdi: pencereyi açan. Pencere sunucuyu beklerken okutulan barkodun tuşları boşluğa düşer;
+ * onlar da pencerenin kutusuna yazılan da "klavyeyle geziniyor" sayılmaz
+ */
+let pencereyiAcan: SonGiris = null;
 if (typeof window !== "undefined") {
-  window.addEventListener("pointerdown", () => (sonGiris = "isaretci"), { capture: true });
-  window.addEventListener("keydown", () => (sonGiris = "klavye"), { capture: true });
+  const girdi = (tur: SonGiris) => (e: Event) => {
+    sonGiris = tur;
+    if (e.target instanceof Element && e.target !== document.body && !e.target.closest("dialog, [role=dialog]")) pencereyiAcan = tur;
+  };
+  window.addEventListener("pointerdown", girdi("isaretci"), { capture: true });
+  window.addEventListener("keydown", girdi("klavye"), { capture: true });
 }
 
 export function OkutmaKutusu({
@@ -223,7 +232,7 @@ export function OkutmaKutusu({
       // Sayfanın içerik alanının dışı (asistan, panel araması, telefon menüsü) kutunun değildir: oraya yazılan okutma olmasın
       const alan = el.closest("main");
       if (alan && e.target instanceof Element && !e.target.contains(alan) && !alan.contains(e.target)) return;
-      const giris = sonGiris;
+      const giris = e.type === PENCERE_KAPANDI && pencereyiAcan === "isaretci" ? pencereyiAcan : sonGiris;
       const yazidan = e.type === "focusout" && yaziKutusuMu(e.target);
       setTimeout(() => {
         const s = geriCagir.current;
