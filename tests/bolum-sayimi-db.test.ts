@@ -1749,8 +1749,11 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     kasa.oyna(depo.id, eksi, Date.now(), -2);
     await kasa.ozet();
     const eksik = (await y.urununBolumleri(kisi.mudur, SUBE, depo.id, eksi, db))?.eksik;
-    if (eksik) await y.bolumTasi(kisi.mudur, SUBE, { islemId: randomUUID(), depoId: depo.id, kaynakBolumId: x, hedefBolumId: null, satirlar: [{ urunId: eksi, adet: eksik }], duzeltme: { urunId: eksi, adet: eksik }, okundu: once }, db);
     assert.equal(eksik, 2);
+    const duzelt = (adet: number) => y.bolumTasi(kisi.mudur, SUBE, { islemId: randomUUID(), depoId: depo.id, kaynakBolumId: x, hedefBolumId: null, satirlar: [{ urunId: eksi, adet }], duzeltme: { urunId: eksi, adet: 2 }, okundu: once }, db);
+    // Eksiğin üstündeki adet düzeltme değildir: sayılan bölümden ikinci kez çıkardı
+    await red(duzelt(4), SAYILDI);
+    await duzelt(2);
   });
 
   test("taşıma geçmişi: sayana yalnız sayım sürerken yapılan taşıma varsa liste boş ama sayım yüzünden gizli", async () => {

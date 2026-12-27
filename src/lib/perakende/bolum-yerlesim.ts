@@ -222,7 +222,7 @@ const taslakSemasi = z.object({
   hedef: zKimlik.nullable().optional(),
   secim: z.array(z.tuple([zKimlik, z.number().int().min(1)])).min(1).max(TASIMA_SATIR_EN_COK),
   okundu: z.iso.datetime().optional(),
-  an: z.number(),
+  an: z.number().min(0).max(8.64e15),
 });
 
 /** Saklanan metni okur: bozuk, eski ya da deposu ve bölümü artık seçilemeyen seçim null */

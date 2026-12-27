@@ -41,6 +41,7 @@ import {
   type BolumOkutmasi,
   type BolumStogu,
   type UygulananSatir,
+  yalnizDuzeltme,
   yerSayimda,
   type TasimaSayimi,
 } from "@/lib/perakende/depo-bolumu";
@@ -570,7 +571,7 @@ async function depoSayimi(db: Exec, kisi: StokKisisi, subeId: string, depoId: nu
 
 /**
  * Yerlerden biri (Bölümsüz sayılmaz) `an`dan sonra sayılıp uygulandı mı; "sayılmadı" denen bölüm sayılmaz. An onayla karşılaştırılır:
- * o da listenin anı gibi panelin saatiyle, uygulandığı an kasanınkiyle yazılır (geri çekildikten sonra uygulananda onay anı yok). Arada okunan listede sayılan yer zaten kapalıdır
+ * o da listenin anı gibi panelin saatiyle, uygulandığı an kasanınkiyle yazılır. Arada okunan listede sayılan yer zaten kapalıdır
  */
 async function sonraSayildi(db: Exec, subeId: string, depoId: number, an: string, yerler: readonly (number | null)[]): Promise<boolean> {
   const b = s.magazaStokBelgeleri;
@@ -928,7 +929,7 @@ export async function bolumTasi(kisi: StokKisisi, subeId: string, girdi: unknown
     const sayim = await depoSayimi(tx, kisi, sube.id, depo.id);
     if (yerSayimda(sayim, g.kaynakBolumId) || yerSayimda(sayim, g.hedefBolumId)) throw new UserError(sayim!.bolumler ? BOLUM_SAYIMDA_BOLUM : BOLUM_SAYIMDA);
     // Yalnız eksiği kapatan düzeltme sayımdan sonra da geçer: eksik aşağıda o anki stoktan denetlenir
-    if (g.okundu && !(g.duzeltme && ids.length === 1) && (await sonraSayildi(tx, sube.id, depo.id, g.okundu, [g.kaynakBolumId, g.hedefBolumId]))) throw new UserError(BOLUM_SAYILDI);
+    if (g.okundu && !yalnizDuzeltme(g) && (await sonraSayildi(tx, sube.id, depo.id, g.okundu, [g.kaynakBolumId, g.hedefBolumId]))) throw new UserError(BOLUM_SAYILDI);
     const sayimlar = await gizleyenSayimlar(tx, kisi, sube.id);
     if (ids.some((id) => stokGizli(false, sayimlar, urunler.get(id)!))) throw new UserError(BOLUM_SAYIMDA);
 
