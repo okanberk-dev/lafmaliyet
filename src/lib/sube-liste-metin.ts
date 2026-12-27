@@ -88,7 +88,7 @@ export const subeListeMetin = katalog("Şubeler", {
       ad: "Branch name",
       adGerekli: "Enter a branch name",
       oran: "Card terminal rate (%)",
-      oranIpucuTR: "The rate the bank takes from card sales. The card terminal commission in Income and expenses and Sales = card total (without meal cards) × this rate.",
+      oranIpucuTR: "The rate the bank takes from card sales. The bank POS commission in Income and expenses and Sales = card total (without meal cards) × this rate.",
       oranIpucu: "The rate the bank takes from card sales.",
       acilis: "Opening day",
       acilisIpucu: "Leave it empty if the branch has been there from the start.",

@@ -33,8 +33,8 @@ import { ordersVersion, readOrdersSnapshot, readOrdersState } from "@/server/sit
  *
  * Karaoke kopyası bayatsa (ping kaçtı, son çekme düştü) yanıttan sonra site yeniden sorulur
  * (src/lib/karaoke/freshness.ts): kaçan rezervasyonu, kimse bakmazken veritabanını uyandırmadan, bakan ilk sekme getirir.
- * Aynı yolla, yanıttan sonra ve en çok 5 dakikada bir, kontrol listesi e-posta hatırlatmaları
- * (src/server/notify/checklist-alerts.ts) ve karaoke e-postaları (misafirin "bir gün kaldı" hatırlatması, personelin
+ * Aynı yolla, yanıttan sonra ve en çok 5 dakikada bir, kontrol listesi hatırlatmaları (e-posta ve telefon bildirimi;
+ * src/server/notify/checklist-alerts.ts) ve karaoke e-postaları (misafirin "bir gün kaldı" hatırlatması, personelin
  * sabah ve 3 saat kala e-postaları; src/server/karaoke/staff-mail.ts) gönderilir.
  */
 

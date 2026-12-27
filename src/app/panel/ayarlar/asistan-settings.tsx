@@ -11,10 +11,10 @@ import { Checkbox, Field, Input, NumberInput, Select } from "@/components/ui/for
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
-import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { updateAsistanSes } from "@/server/actions/asistan-ses";
 
 import { asistanKartMetin } from "./asistan-metin";
+import { yazimiCevir } from "./fields";
 
 /** Ayardaki roller (personel seçenekte yok: asistan personele hiçbir koşulda açılmaz) */
 const ROLLER = ["admin", "manager"] as const;
@@ -46,8 +46,10 @@ export function AsistanSettingsForm({ initial, subeler }: { initial: AsistanAyar
   const [roller, setRoller] = useState<Rol[]>(initial.roller);
   const [sinir, setSinir] = useState(String(initial.gunlukSinir));
   const [mikrofon, setMikrofon] = useState(initial.mikrofon);
-  const [kur, setKur] = useState(initial.binKrediUsd === null ? "" : dil === "en" ? b.miktarGirdisi(initial.binKrediUsd, "", 4) : b.num(initial.binKrediUsd, 4));
-  useYazimDili(dil, (yazildigi) => setKur((t) => taslakSayisi(t, yazildigi, dil)));
+  const fiyatYazimi = (v: number | null) => (v === null ? "" : dil === "en" ? b.miktarGirdisi(v, "", 4) : b.num(v, 4));
+  const [kur, setKur] = useState(() => fiyatYazimi(initial.binKrediUsd));
+  // İki türlü okunan yazım kayıtlı fiyata döner: burada boş kutu "fiyat yok" diye kaydedilirdi
+  useYazimDili(dil, (yazildigi) => setKur((t) => (t.trim() ? yazimiCevir(t, "num", yazildigi, dil) || fiyatYazimi(saved.binKrediUsd) : t)));
   const [ad, setAd] = useState(initial.isletmeAdi);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [pending, start] = useActionTransition();
@@ -68,7 +70,8 @@ export function AsistanSettingsForm({ initial, subeler }: { initial: AsistanAyar
 
   function formDegeri(): AsistanAyarFormu | null {
     const gunlukSinir = Number(sinir.trim());
-    if (!sinir.trim() || !Number.isInteger(gunlukSinir) || gunlukSinir < 1 || gunlukSinir > 100) {
+    // Yalnız rakam: "1.000" Number'la bir okunurdu
+    if (!/^\d+$/.test(sinir.trim()) || gunlukSinir < 1 || gunlukSinir > 100) {
       toast.error(m.sinir.hata);
       return null;
     }

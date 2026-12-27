@@ -135,13 +135,15 @@ export function isClean(text: string, baseText: string, current: number | null, 
 }
 
 /**
- * Kutuda yazılmakta olan sayı başka dilin yazımıyla. Okunamayan yazım olduğu gibi kalır. İki türlü okunan (İngilizce "1.250") boşalır:
- * öbür dilde sorulmadan başka sayı okunurdu; boş kutu kaydedilmez, alan yeniden sorar
+ * Kutuda yazılmakta olan sayı başka dilin yazımıyla. Okunamayan yazım olduğu gibi kalır. İki türlü okunan noktalı tutar (İngilizce
+ * "1.250") boşalır: Türkçede sorulmadan başka sayı okunurdu; bu formda boş kutu kaydedilmez, alan yeniden sorar. Yüzde ve virgülle
+ * yazılan ondalık ("20,5", "0,35") boşalmaz: Türkçesi tek türlüdür. Boşu kaydedilen kutu (asistanın kredi fiyatı) boşalan yazımı
+ * kayıtlı değere çevirir
  */
 export function yazimiCevir(text: string, kind: FieldDef["kind"], yazildigi: Dil, dil: Dil): string {
   if (yazildigi === dil) return text;
   const okunan = oku(text, kind, yazildigi);
-  if (belirsizMi(okunan)) return "";
+  if (belirsizMi(okunan)) return kind === "pct" || !text.includes(".") ? text : "";
   const v = sayiYa(okunan);
   if (v === null) return text;
   const b = ortakBicim(dil);

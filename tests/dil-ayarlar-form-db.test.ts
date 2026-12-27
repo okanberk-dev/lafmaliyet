@@ -198,7 +198,7 @@ describe("Ayarlar'ın eylemleri okuyanın dilinde, kaydı Türkçe", { skip: !UR
     const parcalar: Buffer[] = [];
     for await (const p of prelude) parcalar.push(Buffer.from(p as Uint8Array));
     assert.deepEqual(hatalar, []);
-    return Buffer.concat(parcalar).toString("utf8").replaceAll("&amp;", "&").replaceAll("&#x27;", "'");
+    return Buffer.concat(parcalar).toString("utf8").replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
   }
 
   test("sayfanın tamamı İngilizce: kalan Türkçe sözler yalnız kayıtlı adlar; bağlantılar ve bölümler Türkçedekiyle aynı", async () => {

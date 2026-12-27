@@ -1,7 +1,8 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, lt, max, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, like, lt, max, ne } from "drizzle-orm";
 
+import { PUSH_KEY_PREFIX } from "@/lib/checklist-alerts";
 import { CUT_OFF_MESSAGE, RUNS_KEEP_DAYS, STUCK_MS, type JobOutcome, type JobRunLite, type RunJobKey } from "@/lib/job-health";
 import { getDb, schema as s } from "@/server/db";
 import { configuredParasutAccounts } from "@/server/parasut/accounts";
@@ -10,19 +11,22 @@ import { markWatchSince, WATCH_SINCE_KEY } from "./watch";
 
 /**
  * Günlük işin çalışma kaydını açar: aynı işin yarıda kalmış (işlev süresi dolmuş) çalışması "hata" olur (iletisi
- * CUT_OFF_MESSAGE; durumu yine "yarıda kesildi" sayılır), 90 günden eski kayıtlar silinir, izleme başlangıcı yoksa
- * yazılır. Kayıt yazılamazsa (veritabanı yok) iş yine çalışır: null.
+ * CUT_OFF_MESSAGE; durumu yine "yarıda kesildi" sayılır), 90 günden eski kayıtlar silinir (kontrol listesi bildiriminin
+ * sahiplenme satırları da: kişi ve saat başına bir tane, hiçbir ekranda yok), izleme başlangıcı yoksa yazılır. Kayıt
+ * yazılamazsa (veritabanı yok) iş yine çalışır: null.
  */
 export async function startJobRun(job: RunJobKey): Promise<number | null> {
   try {
     const db = getDb();
     const now = Date.now();
+    const eski = new Date(now - RUNS_KEEP_DAYS * 86_400_000);
     await Promise.all([
       db
         .update(s.jobRuns)
         .set({ status: "error", finishedAt: new Date(now), message: CUT_OFF_MESSAGE })
         .where(and(eq(s.jobRuns.job, job), eq(s.jobRuns.status, "running"), lt(s.jobRuns.startedAt, new Date(now - STUCK_MS)))),
-      db.delete(s.jobRuns).where(lt(s.jobRuns.startedAt, new Date(now - RUNS_KEEP_DAYS * 86_400_000))),
+      db.delete(s.jobRuns).where(lt(s.jobRuns.startedAt, eski)),
+      db.delete(s.notificationLog).where(and(like(s.notificationLog.key, `${PUSH_KEY_PREFIX}:%`), lt(s.notificationLog.sentAt, eski))),
       markWatchSince(db),
     ]);
     const [row] = await db.insert(s.jobRuns).values({ job }).returning({ id: s.jobRuns.id });

@@ -1,7 +1,7 @@
 /**
- * Kontrol listelerinin personele giden e-posta hatırlatmaları (saf; saat argümandır). İş açık bir panel sekmesinin canlı
+ * Kontrol listelerinin personele giden hatırlatmaları: e-posta ve telefon bildirimi (saf; saat argümandır). İş açık bir panel sekmesinin canlı
  * yoklamasıyla (/api/canli, en çok 5 dakikada bir) ve yedek olarak /api/cron/kontrol'le (GitHub Actions) tetiklenir, ama
- * yalnız günde 4 bildirim saatinde (10:00, 14:00, 18:00, 22:00; alertSendInstant) e-posta gider: sürekli bildirim
+ * yalnız günde 4 bildirim saatinde (10:00, 14:00, 18:00, 22:00; alertSendInstant) hatırlatma gider: sürekli bildirim
  * olmasın, ilk bildirim 10:00'dan önce, sonuncusu 01:00'dan sonra olmasın. Bildirim saatinde bugünün listelerine
  * (o saatin anına göre) bakar ve henüz gönderilmemiş olanları üretir:
  *
@@ -12,9 +12,12 @@
  * Bitmiş (zorunlu maddeleri yanıtlanmış) saat ya da liste için e-posta yok. İş gecikir ya da bir çalışma kaçarsa
  * durum yine doğru hesaplanır: aralığı bitmiş saat için "zamanı geldi" değil yalnız "gecikti" gider; LATE_ALERT_MIN'den
  * eski gecikme hiç gönderilmez (iş bir gün durup dönünce yığın halinde eski uyarı gitmesin). Her uyarının tekil
- * anahtarı notification_log'a yazılır: aynı uyarı iki kez gitmez. Ayrıntı docs/KONTROL-LISTELERI.md § 6.
+ * anahtarı notification_log'a yazılır: aynı uyarı iki kez gitmez. Telefon bildirimi (cihazında açana) aynı uyarılardan
+ * kurulur, kendi anahtarıyla: kişiye bildirim saatinde bir tane, listelerinin toplamı (`checklistPushText`). Ayrıntı
+ * docs/KONTROL-LISTELERI.md § 6.
  */
 
+import { ALL_BRANCHES, BRANCH_PARAM } from "./branches";
 import type { Role } from "./constants";
 import type { Dil } from "./dil";
 import { personelIletiMetin } from "./personel-ileti-metin";
@@ -28,6 +31,15 @@ export const LATE_ALERT_MIN = 120;
 export const ALERT_MISSING_MAX = 6;
 /** notification_log anahtarının öneki (sabah e-postasının `kontrol:<gün>` anahtarından ayrı) */
 export const ALERT_KEY_PREFIX = "kontrol-eposta";
+/** Telefon bildiriminin notification_log anahtarının öneki: gönderimin sahiplenmesi, "Son gönderimler"de listelenmez */
+export const PUSH_KEY_PREFIX = "kontrol-bildirim";
+/**
+ * Bildirimin servisteki ömrü (saniye): telefon kapalıysa bu kadar bekler, sonra düşer. Geciken listenin uyarı ömrü kadar;
+ * 22:00'ninki saatin sonunda gönderilse de ALERT_LAST_MIN'i (01:00) geçmez (tests/kontrol-hatirlatma.test.ts sınar)
+ */
+export const PUSH_TTL_SN = LATE_ALERT_MIN * 60;
+/** Bildirimin gövdesinde başlığıyla yazılan en çok uyarı (ilk uyarı bildirimin başlığında) */
+export const PUSH_TITLES_MAX = 3;
 /**
  * Açık panel sekmesinin canlı yoklaması (/api/canli) hatırlatma işini en çok bu sıklıkla tetikler (sunucu örneği
  * başına). GitHub'ın saatlik zamanlanmış işi yoğunlukta saatlerce gecikip düşebildiği için (17–20 Kasım 2026: 3 günde
@@ -41,7 +53,7 @@ export function alertPollDue(nowMs: number, lastMs: number): boolean {
 }
 
 /**
- * Hatırlatma e-postalarının gönderildiği saatler (İstanbul, dakika): günde 4 kez, 4 saat arayla (23 Kasım 2026; önceden
+ * Hatırlatmaların (e-posta ve telefon bildirimi) gönderildiği saatler (İstanbul, dakika): günde 4 kez, 4 saat arayla (23 Kasım 2026; önceden
  * saat başı gidiyordu, 08:07–02:07). Sabahın ilk bildirimi 10:00'dan önce, günün sonuncusu 01:00'dan sonra olamaz
  * (ALERT_FIRST_MIN, ALERT_LAST_MIN; tests/kontrol-hatirlatma.test.ts sınar).
  */
@@ -169,6 +181,34 @@ export function alertSubject(alerts: Pick<ChecklistAlert, "kind" | "listName" | 
   const first = alerts[0];
   if (!first) return personelIletiMetin(dil).kontrol.konu;
   return `${alertTitle(first, listTitle, dil)}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`;
+}
+
+/** Telefon bildiriminin sahiplenme anahtarı: kişi, gün ve bildirim saati ("10:00") başına bir bildirim */
+export const checklistPushKey = (day: string, saat: string, userId: number) => `${PUSH_KEY_PREFIX}:${day}:${saat}:${userId}`;
+
+/**
+ * Kişinin bir bildirim saatindeki telefon bildirimi: ona giden bütün uyarılar tek bildirimde (gecikenler önce; sıra
+ * `checklistAlerts`). Başlık e-postanın konusu; gövde tek uyarıda son saat ve madde sayısı, birden çoksa öbür uyarıların
+ * başlıkları. Madde adı, misafir adı ve tutar yok. Etiket saatin: aynı saatin bildirimi öncekinin yerine geçer. Adres
+ * uyarıların şubesini seçer (birden çoksa "Tümü"): Kontrol listeleri seçili şubeyi gösterir, telefonda başka şube seçili
+ * kalmış olabilir (seçici `?sube=`'yi benimsetir; şubesine kilitli kişide yok sayar)
+ */
+export function checklistPushText(
+  alerts: readonly Pick<ChecklistAlert, "kind" | "listName" | "branchId" | "slot" | "until" | "missing">[],
+  listTitle: (n: string, dil: Dil) => string,
+  at: { day: string; saat: string },
+  dil: Dil = "tr",
+): { title: string; body: string; url: string; tag: string } {
+  const [first, ...others] = alerts;
+  const shown = others.slice(0, PUSH_TITLES_MAX).map((a) => alertTitle(a, listTitle, dil));
+  const more = others.length - shown.length;
+  const subeler = [...new Set(alerts.flatMap((a) => a.branchId ?? []))];
+  return {
+    title: alertSubject([...alerts], listTitle, dil),
+    body: shown.length ? `${shown.join(", ")}${more ? ` ${personelIletiMetin(dil).kontrol.dahaHatirlatma(more)}` : ""}` : first ? alertText(first, dil) : "",
+    url: `/panel/kontrol${subeler.length ? `?${BRANCH_PARAM}=${subeler.length > 1 ? ALL_BRANCHES : encodeURIComponent(subeler[0])}` : ""}`,
+    tag: `kontrol-${at.day}-${at.saat.replace(":", "")}`,
+  };
 }
 
 /**

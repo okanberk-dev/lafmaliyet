@@ -20,7 +20,7 @@ import { okunanSozler } from "./helpers/kafe-sozu";
 import { sahne } from "./helpers/kanca-sahnesi";
 import { turkceIz } from "./helpers/kullanici-cizimleri";
 import { altin } from "./helpers/para-altin";
-import { olaylariKur, parcalariCiz, SIMDI, type OlaySonucu } from "./helpers/sube-cizimleri";
+import { adi, olaylariKur, parcalariCiz, SIMDI, type Olay, type OlaySonucu } from "./helpers/sube-cizimleri";
 import { istemciKancalari } from "./helpers/sunucu-cizimi";
 
 istemciKancalari("/panel/ayarlar");
@@ -303,4 +303,33 @@ test("fatura kategorisinin beslediği aylık harcama kendi ekranındaki adıyla:
   assert.ok(html("en").includes("Monthly spending: Cleaning & consumables"), html("en"));
   assert.ok(!html("en").includes("Temizlik & sarf malzemesi"));
   assert.ok(html("en").includes(`Monthly spending: ${YAZILAN.harcama}`));
+});
+
+test("asistanın kredi fiyatı: dil değişince iki türlü okunan yazım başka sayı olmaz, kayıtlı fiyat silinmez", async () => {
+  const p = await ayarParcalari();
+  const kos = async (yazi: string) => {
+    const yap = (d: Parameters<Olay[1]>[0]) => (d.yaz("asistan-kur", yazi), d.dilDegis("tr"), (d.s.bul((e) => adi(e) === "Button").at(-1)!.props.onClick as () => void)(), d.s.bekle());
+    return (await olaylariKur(p, { x: ["asistan formu, küçük oran", yap] }).x("en")).gonderilen.map((g) => (g.arg[0] as { binKrediUsd: number | null }).binKrediUsd);
+  };
+  // "1.000" İngilizcede bir ya da bin: Türkçede sorulmadan bin okunurdu. Kutu kayıtlı fiyata döner
+  assert.deepEqual(await kos("1.000"), [0.2215]);
+  assert.deepEqual(await kos("0.35"), [0.35]);
+  // Virgülle yazılan ondalığın Türkçesi tek türlü okunur: yazılan fiyat gider
+  assert.deepEqual(await kos("0,35"), [0.35]);
+  assert.deepEqual(await kos("1,5"), [1.5]);
+  // Bilerek boşaltılan kutu boş kalır: fiyat yok
+  assert.deepEqual(await kos(""), [null]);
+});
+
+test("günlük sınır yalnız rakamla yazılır: \"1.000\" bir diye kaydedilmez", async () => {
+  const p = await ayarParcalari();
+  const kos = async (parca: string, alan: string, yazi: string) => {
+    const yap = (d: Parameters<Olay[1]>[0]) => (d.yaz(alan, yazi), (d.s.bul((e) => adi(e) === "Button").at(-1)!.props.onClick as () => void)(), d.s.bekle());
+    const r = await olaylariKur(p, { x: [parca, yap] }).x("tr");
+    return [r.gonderilen.length, r.bildirimler.map((b) => b.tur)];
+  };
+  for (const [parca, alan] of [["okuma formu", "foto-cap"], ["asistan formu", "asistan-sinir"]] as const) {
+    for (const yazi of ["1.000", "2.0", "1e2"]) assert.deepEqual(await kos(parca, alan, yazi), [0, ["error"]], `${alan} ${yazi}`);
+    assert.deepEqual(await kos(parca, alan, " 25 "), [1, ["success"]], alan);
+  }
 });

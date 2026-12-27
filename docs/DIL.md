@@ -164,7 +164,9 @@ kutusu Türkçe yazımı okur. `sayiOku` iki türlü okunan yazıda sayı değil
 `sayiYa(…)` ile sarılır. Çevrilmemiş form İngilizce bir bölümün içinde çizilecekse `<DilSaglayici dil="tr" istek={istek}>`
 ile sarılır, tutarları da Türkçe yazılır. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
 (`src/lib/dil/taslak-sayi.ts`). Dil form açıkken değişirse kutudaki yazım yazıldığı dilde okunur, yeni dilde yazılır
-(`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez. Tutar, miktar ya da ölçüm kutusu olan her form bunu
+(`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez. Ayarlar'da iki türlü okunan noktalı tutar ("1.250") boşalır
+ve yeniden sorulur, boşu da kaydedilen kutuda kayıtlı değere döner; yüzde ve virgüllü ondalık ("0,35") olduğu gibi kalır (`fields.ts` ›
+`yazimiCevir`). Tutar, miktar ya da ölçüm kutusu olan her form bunu
 çağırır; `tests/dil-form-acikken.test.ts` listede olmayan yeni kullanımı yakalar.
 
 Nokta ve ardından üç rakam ("1.250") Türkçede bin iki yüz ellidir, İngilizcede bir tam çeyrek. İngilizce kutuda tutar ve adet için iki
@@ -501,7 +503,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Şubeler, bir şubenin ayarları, özellik ve ayar adları | İki dilde: liste, düzenleme penceresi, ayar kartları, özelliklerin adı ve açıklaması, eylemlerin iletileri. Ad yalnız gösterilirken çevrilir: kaydedilen değer, anahtar ve işlem geçmişi Türkçe (aşağıda). Paket servis, Paraşüt, yemek kartı ve platform süreleri kartları Türkçe |
 | Personelin Yardım'ı | İki dilde (kafede ve mağazada) |
 | Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); mağazada yöneticinin işletme geneli cevapları da. Kafenin yöneticisininki Türkçe |
-| Zildeki satırlar, e-postalar, telefon bildirimleri | İki dilde (alıcının dilinde); kişinin yazdığı ad ve not yazıldığı gibi. E-posta günlüğü ve işlem geçmişi Türkçe |
+| Zildeki satırlar, e-postalar, telefon bildirimleri (onay istekleri ve kontrol listesi hatırlatması dahil) | İki dilde (alıcının dilinde); kişinin yazdığı ad ve not yazıldığı gibi. E-posta günlüğü, bildirimin kaydı ve işlem geçmişi Türkçe |
 | Panel asistanı (yönetici ve müdür) | İki dilde: penceresi, önerileri, onay kartları, sesle soru ve sesli konuşma. Bilgi tabanı ve modelin okuduğu metinler Türkçe; dışarıdan Claude bağlantısının talimatı ve araç açıklamaları Türkçe |
 | İndirilen dosyalar | Yabancı şubenin dışa aktarımı ve uçların açıklamaları iki dilde; kafelerin dosyası, muhasebe paketi ve muhasebecinin aylık dosyası Türkçe |
 | Ayarlar | İki dilde: bölümler, formlar, kartlar, pencereler ve eylemlerin iletileri. İşlem geçmişinin satırları ve günlük işin tanınmayan iletisi Türkçe, İngilizcede bunu söyleyen bir satır durur; hatanın kendi iletisi kaydedildiği gibi |

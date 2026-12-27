@@ -42,7 +42,8 @@ export function PhotoReadingForm({ enabled: initialEnabled, dailyCap: initialCap
 
   function saveCap() {
     const dailyCap = Number(cap.trim());
-    if (!cap.trim() || !Number.isInteger(dailyCap) || dailyCap < 0 || dailyCap > 500) return void toast.error(m.sinirHatasi);
+    // Yalnız rakam: "1.000" Number'la bir okunurdu
+    if (!/^\d+$/.test(cap.trim()) || dailyCap > 500) return void toast.error(m.sinirHatasi);
     save({ enabled, dailyCap }, enabled);
   }
 

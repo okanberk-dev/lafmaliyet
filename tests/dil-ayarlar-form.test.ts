@@ -16,7 +16,7 @@ import { ayarlarMetinleri, ayarlarOlaylari, ayarlarParcalari, ayarlarTaklitleri,
 import { okunanSozler } from "./helpers/kafe-sozu";
 import { turkceIz } from "./helpers/kullanici-cizimleri";
 import { altin } from "./helpers/para-altin";
-import { olaylariKur, parcalariCiz, SIMDI, type OlaySonucu } from "./helpers/sube-cizimleri";
+import { olaylariKur, parcalariCiz, SIMDI, TAMAM, type Olay, type OlaySonucu } from "./helpers/sube-cizimleri";
 import { balonlariAc } from "./helpers/sunucu-cizimi";
 
 balonlariAc();
@@ -102,7 +102,7 @@ describe("Ayarlar: Türkçesi aynı, İngilizcesi eksiksiz", () => {
   });
 
   test("İngilizcenin ana sözleri", () => {
-    const soz = (html: string) => okunanSozler(html).replaceAll("&amp;", "&").replaceAll("&#x27;", "'");
+    const soz = (html: string) => okunanSozler(html).replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
     const sayfa = sayfalar.en["bütün şubeler"];
     assert.equal(sayfa.baslik, "Settings");
     for (const x of [
@@ -166,5 +166,22 @@ describe("Ayarlar: Türkçesi aynı, İngilizcesi eksiksiz", () => {
       assert.equal(parseField(yazimiCevir(metin, "num", a, b), "num", b), parseField(metin, "num", a), metin);
     // İngilizcede "1.250" iki türlü okunur; Türkçede sorulmadan bin iki yüz elli olurdu: kutu boşalır, alan yeniden sorar
     assert.equal(yazimiCevir("1.250", "num", "en", "tr"), "");
+    // Virgülle yazılan ondalığın Türkçesi tek türlü okunur: kutu boşalmaz
+    assert.equal(parseField(yazimiCevir("330,5", "num", "en", "tr"), "num", "tr"), 330.5);
+    assert.equal(parseField(yazimiCevir("20,5", "pct", "en", "tr"), "pct", "tr"), 0.205);
+  });
+
+  test("Maaş kartı: dil değişince elle girilen SGK oranı silinmez (boş kutu kural tablosu demek)", async () => {
+    const p = await ayarlarParcalari();
+    const kos = async (yazi: string) => {
+      const yap = (d: Parameters<Olay[1]>[0]) => (d.yaz("s-bordro-sgk", yazi), d.dilDegis("tr"), d.bas(1), d.s.bekle());
+      const r = await olaylariKur(p, { x: ["bordro, elle değerli, destekli", yap, TAMAM({ changes: [] })] }).x("en");
+      return { html: r.html, oran: r.gonderilen.map((g) => (g.arg[0] as { sgkEmployer: number | null }).sgkEmployer) };
+    };
+    const r = await kos("20,5");
+    assert.deepEqual(r.oran, [0.205]);
+    assert.ok(/<input[^>]*id="s-bordro-sgk"[^>]*>/.exec(r.html)?.[0].includes('value="20,5"'), r.html);
+    // Bilerek boşaltılan kutu boş kalır: kural tablosuna döner
+    assert.deepEqual((await kos("")).oran, [null]);
   });
 });
