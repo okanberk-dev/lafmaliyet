@@ -383,6 +383,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/panel/magaza/bolumler-arasi/page.tsx",
     "src/components/magaza/bolumler-arasi.tsx",
     "src/components/magaza/bolum-gecmisi.tsx",
+    // Bölüm sayımı: stok belgesinin kapısı ve işlem geçmişi; üründen kimlik, ad, nitelik, kod ve birim (fiyat ve maliyet yok).
+    // Eylemleri yalnız bu veri katmanını çağırır; onay ekranı yalnız türlerini okur, yalnız stok.onay'a çizilir
+    "src/server/perakende/bolum-sayimi.ts",
+    "src/server/actions/bolum-sayimi.ts",
+    "src/components/magaza/bolum-onay-paneli.tsx",
     "src/components/magaza/cok-yerli-urun.tsx",
     // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri
     // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında magaza_stok_
@@ -502,6 +507,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
     "scripts/magaza-bolum-ayirma-e2e.ts",
+    "scripts/magaza-bolum-sayimi-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının ürünlerini yazar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",

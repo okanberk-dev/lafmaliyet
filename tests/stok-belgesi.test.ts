@@ -336,7 +336,7 @@ function belgeyeDokunur(dosya: string, kaynak: string): boolean {
   return iceAktarmalar(kaynak).some((y) => {
     const c = yolCoz(dosya, y);
     // Veri katmanı, eylemleri ve kasa uçlarının veri katmanı ile denetimi (KP-46b)
-    return c !== null && ["src/server/perakende/stok-belgesi", "src/server/actions/stok-belgesi", "src/server/perakende/stok-kasa", "src/server/asilpos/stok-belgesi"].includes(c);
+    return c !== null && ["src/server/perakende/stok-belgesi", "src/server/actions/stok-belgesi", "src/server/perakende/stok-kasa", "src/server/asilpos/stok-belgesi", "src/server/perakende/bolum-sayimi", "src/server/actions/bolum-sayimi"].includes(c);
   });
 }
 
@@ -350,6 +350,7 @@ test("sızıntı kapısının bulucusu: takma adlı, göreli ve dinamik içe akt
     ["src/server/data/x.ts", 'import { stokBelgesiVar } from "@/server/perakende/stok-belgesi.ts";'],
     ["src/server/data/x.ts", 'export * from "../actions/stok-belgesi/index";'],
     ["src/app/panel/x/page.tsx", 'import { stokBelgesiniGetir } from "@/server/actions/stok-belgesi";'],
+    ["src/server/data/x.ts", 'import { bolumOnayiOku } from "@/server/perakende/bolum-sayimi";'],
     ["src/server/data/x.ts", "db.select().from(s.magazaStokOkutmalari)"],
     // Bitir'in cihaz tablosu (KP-48b: kişi adı, cihaz adı, son temas, kuyruk) ve kasanın stok özeti
     ["src/app/panel/sayim/x.ts", "getDb().select().from(s.magazaStokCihazlari)"],
@@ -388,6 +389,14 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // bölüm adları; eylemi açık belgede okutmanın bölümünü değiştirir
     "src/server/perakende/depo-bolumu.ts",
     "src/server/actions/magaza-depo-bolumu.ts",
+    // Bölüm sayımı: deponun yalnız seçilen bölümlerinin sayımı (belgenin satırları, bölüm durumları, onayın hesabı; veri
+    // katmanının kilidi ve kapısıyla), eylemleri, okutma ekranı ve onay kartı; hepsi yalnız mağaza sayım sayfalarında
+    "src/server/perakende/bolum-sayimi.ts",
+    "src/server/actions/bolum-sayimi.ts",
+    "src/components/magaza/sayim-ekrani.tsx",
+    "src/components/magaza/bolum-onay-paneli.tsx",
+    // Bölüm sayımının tarayıcı denemesi (npm test'te değil): kendi deneme şubesi, kendi yerel veritabanı (yalnız localhost)
+    "scripts/magaza-bolum-sayimi-e2e.ts",
     // Azalan ürün haberi: yalnız kasanın gerçek özeti (stoğu açık mağaza, stok.onay; personelde ve kafede sorgu yok:
     // tests/az-kalan-haberi-db.test.ts); belgeye bakmaz
     "src/server/perakende/az-kalan-haberi.ts",

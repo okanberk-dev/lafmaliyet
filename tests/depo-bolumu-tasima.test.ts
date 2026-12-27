@@ -129,7 +129,7 @@ test("metinler: iki dilde; adet ve tekil çoğul; ret cümlesi ekranın dilinde"
   assert.deepEqual([tr.tasima.baslik, en.tasima.baslik], ["Bölümler arası taşıma", "Move between sections"]);
   assert.deepEqual([tr.tasima.tasindi(12), en.tasima.tasindi(12)], ["12 adet taşındı", "12 moved"]);
   assert.equal(en.tasima.bekleyen(1), "1 document is waiting for the till: 10 minutes at most while it is on, otherwise when it is switched on");
-  assert.equal(en.tasima.gizli(2), "2 products aren't shown because a count is open");
+  assert.deepEqual([tr.tasima.gizli, en.tasima.gizli], ["Sayım sürüyor: sayılan ürünler burada görünmez", "A count is open: products being counted aren't shown here"]);
   assert.equal(tr.tasima.bekleyen(1), "1 belge kasayı bekliyor: kasa açıksa en çok 10 dakika, kapalıysa açılınca");
   // Ürün adı ve adet taşıyan retler kodla değil kalıpla çevrilir
   for (const [t, e] of [

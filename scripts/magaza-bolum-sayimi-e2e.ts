@@ -1,0 +1,557 @@
+/**
+ * Bölüm sayımının gerçek tarayıcı denemesi (docs/MAGAZA-STOK.md §16 › Bölüm sayımı). Kurulumu ve seçenekleri
+ * scripts/magaza-depo-bolumu-e2e.ts ile aynıdır (E2E_PORT burada 3932); kasa, zamanlı benzetimle öykünülür
+ * (tests/helpers/zamanli-kasa.ts).
+ *
+ * 1. Müdür (1280 px) bölümler sayfasındaki "Count this section" ile açar: bölüm seçili gelir, ikincisini ekler. Açık sayım varken
+ *    yenisi istenince o sayım hangi adımın beklendiğini yazar.
+ * 2. İki personel iki telefonda (320 ve 390 px) iki bölümü sayar: bölüm seçilmeden okutulan yazılmaz, bölüm seçilince imleç
+ *    okutma kutusundadır (tuş tuş ve tek parça yazan okuyucu), biri bir süre çevrimdışıdır. Arada bölümü yazılmadan mal girer. Biri
+ *    bölümünü bitirir: sunucu geç yanıt verirken sıradaki bölüm seçilir, yanıt seçimi değiştirmez; sayfa yenilenince biten bölüm
+ *    seçili gelmez. Son okutmanın üzerinden yarım saat geçince bölüm yeniden sorulur. Sayıma bölüm eklenir.
+ * 3. Bitir okutma olmayan bölümü sorar, yanıtlanmadan bitmez.
+ * 4. Onay (müdür, 1280 px): dört toplam; baştan sayılacak ürün sayımı yeniden açtırır, telefonda listelenir ve yeniden okutulur.
+ *    Bulunamayan ürünün üç yanıtının etkisi seçmeden yazar; "başka bölümde de kayıtlı", sayıma girmeyen ürün ve bilinmeyen barkod
+ *    işaretlenmeden onay kapalı. Kasa uygulayınca sayılmayan bölüm olduğu gibi durur.
+ * 5. Türkçe mağaza (320 px): deponun tek bölümü kendiliğinden seçilidir, bütün bölümler sayıldığı için Bölümsüz'de kalan sorulur.
+ * Her ekranda yatay taşma yok, düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok.
+ *
+ *   E2E_DATABASE_URL=postgres://localhost/lm_bolum_e2e npx tsx scripts/magaza-bolum-sayimi-e2e.ts
+ */
+
+import { spawn, type ChildProcess } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+import postgres from "postgres";
+
+import type { ZamanliKasa } from "../tests/helpers/zamanli-kasa";
+import { sahteKamera } from "./sahte-kamera";
+import { isLocalDbUrl } from "./test-db";
+
+const root = process.cwd();
+const yukle = createRequire(join(root, "package.json"));
+const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
+const PORT = Number(process.env.E2E_PORT ?? 3932);
+const BASE = `http://localhost:${PORT}`;
+const EKRAN = process.env.E2E_EKRAN?.trim() || null;
+const SUBE = "e2e-bsayim";
+const SUBE_TR = "e2e-bsayim-tr";
+const EPOSTALAR = ["e2e-bsayim-mudur@ornek.test", "e2e-bsayim-p1@ornek.test", "e2e-bsayim-p2@ornek.test", "e2e-bsayim-tr@ornek.test"];
+const DEPOLAR = "/panel/magaza/depolar";
+const SAYIM = "/panel/magaza/sayim";
+
+interface Oge {
+  boundingBox(): Promise<{ width: number; height: number } | null>;
+  isVisible(): Promise<boolean>;
+  evaluate<T>(f: (e: Element) => T): Promise<T>;
+}
+interface Istek {
+  request(): { method(): string };
+  continue(): Promise<void>;
+}
+interface Sayfa {
+  goto(url: string, o?: Record<string, unknown>): Promise<unknown>;
+  reload(o?: Record<string, unknown>): Promise<unknown>;
+  url(): string;
+  evaluate<T, A = undefined>(f: (a: A) => T | Promise<T>, a?: A): Promise<T>;
+  waitForFunction<A>(f: (a: A) => unknown, a?: A, o?: Record<string, unknown>): Promise<unknown>;
+  waitForURL(re: RegExp, o?: Record<string, unknown>): Promise<void>;
+  waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
+  click(s: string, o?: Record<string, unknown>): Promise<void>;
+  check(s: string): Promise<void>;
+  isDisabled(s: string): Promise<boolean>;
+  isChecked(s: string): Promise<boolean>;
+  keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; insertText(t: string): Promise<void>; press(k: string): Promise<void> };
+  route(adres: string, f: (r: Istek) => Promise<void>): Promise<void>;
+  unroute(adres: string): Promise<void>;
+  screenshot(o: Record<string, unknown>): Promise<unknown>;
+  addInitScript(betik: string): Promise<void>;
+  on(olay: "pageerror", f: (e: Error) => void): void;
+  $$(s: string): Promise<Oge[]>;
+}
+interface Baglam {
+  newPage(): Promise<Sayfa>;
+  addCookies(c: Record<string, unknown>[]): Promise<void>;
+  setOffline(v: boolean): Promise<void>;
+  close(): Promise<void>;
+}
+interface Tarayici {
+  newContext(o?: Record<string, unknown>): Promise<Baglam>;
+  close(): Promise<void>;
+  version(): string;
+}
+interface Kisi {
+  id: number;
+  name: string;
+  role: "manager" | "staff";
+  branchId: string;
+  sv: number;
+}
+
+const hatalar: string[] = [];
+function denetle(kosul: unknown, metin: string): void {
+  console.log(`  ${kosul ? "✓" : "✗"} ${metin}`);
+  if (!kosul) hatalar.push(metin);
+}
+function ean13(govde12: string): string {
+  let t = 0;
+  for (let i = 0; i < 12; i++) t += Number(govde12[i]) * (i % 2 ? 3 : 1);
+  return govde12 + String((10 - (t % 10)) % 10);
+}
+const kodOf = (i: number) => ean13(`629${String(900 + i).padStart(9, "0")}`);
+/** 0: yerleşen, 1: bulunamayan, 2: başka bölümde de kayıtlı, 3: eksik, 4: Bölümsüz'de kalan, 5: baştan sayılacak, 6: sayıma girmeyen (barkodu başka ürünün stok kodu) */
+const URUNLER = ["Duvet Cover Beige", "Bath Towel Grey", "Table Runner Linen", "Cushion Cover Blue", "Kitchen Apron Red", "Wool Blanket", "Door Mat"];
+const BILINMEYEN = kodOf(77);
+
+async function bekle(kosul: () => Promise<boolean>, ms: number, ad: string): Promise<void> {
+  const son = Date.now() + ms;
+  while (Date.now() < son) {
+    if (await kosul().catch(() => false)) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error(`Beklenen olmadı: ${ad}`);
+}
+
+async function hazirla(sql: postgres.Sql) {
+  for (const sube of [SUBE, SUBE_TR]) {
+    const belgeler = sql`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_stok_bolum_hareketleri WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (${belgeler})`;
+    await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (${belgeler})`;
+    await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
+    await sql`DELETE FROM magaza_stok_raf_kayitlari WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_depo_bolumleri WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_depolari WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${sube}`;
+    await sql`DELETE FROM perakende_urunler WHERE branch_id = ${sube}`;
+  }
+  await sql`DELETE FROM users WHERE email IN ${sql(EPOSTALAR)}`;
+  const kisi = async (name: string, email: string, role: Kisi["role"], branchId: string): Promise<Kisi> => {
+    const [r] = await sql<{ id: number; session_version: number }[]>`INSERT INTO users (name, email, role, branch_id, password_hash) VALUES (${name}, ${email}, ${role}, ${branchId}, 'x') RETURNING id, session_version`;
+    return { id: r.id, name, role, branchId, sv: r.session_version };
+  };
+  const ozellik = sql.array(["barkod", "varyant", "stok", "malkabul", "sayim", "icdepo"]);
+  for (const [id, ad, ulke, para, dil, sira] of [
+    [SUBE, "Kilimani sections E2E", "KE", "KES", "en", 57],
+    [SUBE_TR, "Bölüm sayımı E2E", "TR", "TRY", "tr", 58],
+  ] as const) {
+    await sql`DELETE FROM branches WHERE id = ${id}`;
+    await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, sector, locale, features)
+              VALUES (${id}, ${ad}, 'fiziksel', 'asilpos', true, ${sira}, ${ulke}, ${para}, 'perakende', 'ev_yasam', ${dil}, ${ozellik})`;
+    await sql`INSERT INTO integration_state (key, value) VALUES (${`pos_kasa_stok:${id}`}, ${sql.json({ seviye: 4, at: new Date().toISOString() })}) ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+  }
+  const urunAc = async (sube: string, ad: string, i: number) => (await sql<{ id: number }[]>`INSERT INTO perakende_urunler (branch_id, ad, barkod, kategori_yolu, satis_birimi, fiyat) VALUES (${sube}, ${ad}, ${kodOf(i)}, 'Bedroom', 'adet', ${100_000 + i}) RETURNING id`)[0].id;
+  const depoAc = async (sube: string, ad: string, bolumler: string[]) => {
+    const [d] = await sql<{ id: number }[]>`INSERT INTO magaza_depolari (branch_id, ad) VALUES (${sube}, ${ad}) RETURNING id`;
+    const l: number[] = [];
+    for (const x of bolumler) l.push((await sql<{ id: number }[]>`INSERT INTO magaza_depo_bolumleri (branch_id, depo_id, ad) VALUES (${sube}, ${d.id}, ${x}) RETURNING id`)[0].id);
+    return { id: d.id, bolum: l };
+  };
+  const urun: number[] = [];
+  for (const [i, ad] of URUNLER.entries()) urun.push(await urunAc(SUBE, ad, i));
+  await sql`INSERT INTO perakende_urunler (branch_id, ad, sku, kategori_yolu, satis_birimi, fiyat) VALUES (${SUBE}, 'Door Mat Old Code', ${kodOf(6)}, 'Bedroom', 'adet', 90000)`;
+  return {
+    mudur: await kisi("Wanjiru", EPOSTALAR[0], "manager", SUBE),
+    p1: await kisi("Otieno", EPOSTALAR[1], "staff", SUBE),
+    p2: await kisi("Achieng", EPOSTALAR[2], "staff", SUBE),
+    tr: await kisi("Deniz", EPOSTALAR[3], "manager", SUBE_TR),
+    urun,
+    urunTr: await urunAc(SUBE_TR, "Nevresim takımı çift kişilik bej", 0),
+    depo: await depoAc(SUBE, "Back room", ["Shelf A", "Shelf B", "Shelf C", "Cage left wall by the loading door"]),
+    depoTr: await depoAc(SUBE_TR, "Arka depo", ["Giriş rafı"]),
+  };
+}
+
+const telefon = (width: number) => ({ viewport: { width, height: 720 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "en-GB" });
+const BILGISAYAR = { viewport: { width: 1280, height: 900 }, locale: "en-GB" };
+
+const metinOf = (s: Sayfa, q: string) => s.evaluate((x) => document.querySelector(x)?.textContent ?? "", q);
+const varMi = (s: Sayfa, q: string) => s.evaluate((x) => !!document.querySelector(x), q);
+const ozellikOf = (s: Sayfa, q: string, ad: string) => s.evaluate(([x, a]) => document.querySelector(x)?.getAttribute(a) ?? null, [q, ad] as const);
+const bekleyen = (s: Sayfa) => s.evaluate(() => Number(document.querySelector("[data-kuyruk]")?.getAttribute("data-bekleyen") ?? -1));
+/** Son okutma kuyruğa yazılmadan da sıfır görünür: arka arkaya iki kez boş olmalı */
+const bosKuyruk = (s: Sayfa) =>
+  bekle(
+    async () => {
+      if ((await bekleyen(s)) !== 0) return false;
+      await new Promise((r) => setTimeout(r, 400));
+      return (await bekleyen(s)) === 0;
+    },
+    20_000,
+    "kuyruk boşalmadı",
+  );
+const birak = (s: Sayfa) => s.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+/** Okuyucu gibi: karakterler ve Enter; satır çizilene kadar */
+async function okut(s: Sayfa, kod: string, kez = 1): Promise<void> {
+  for (let i = 0; i < kez; i++) {
+    const once = await s.evaluate(() => window.__sayimCizim?.length ?? 0);
+    await s.keyboard.type(kod, { delay: 4 });
+    await s.keyboard.press("Enter");
+    await s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, once, { timeout: 10_000 });
+  }
+}
+async function duzen(s: Sayfa, ad: string, alan: string, turkce = false): Promise<void> {
+  // Pencereler alttan kayarak gelir: hareket bitsin
+  await new Promise((r) => setTimeout(r, 350));
+  const d = await s.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  denetle(d.sw <= d.cw, `${ad}: yatay taşma yok (${d.sw} / ${d.cw} px)`);
+  const kucuk: string[] = [];
+  for (const o of await s.$$(`${alan} button, ${alan} select, ${alan} summary, ${alan} a, ${alan} input:not([type=checkbox]):not([type=radio]), ${alan} label:has(input)`)) {
+    if (!(await o.isVisible())) continue;
+    const k = await o.boundingBox();
+    if (k && k.width > 0 && (k.height < 43.5 || k.width < 43.5)) kucuk.push(`${await o.evaluate((e) => e.getAttribute("aria-label") ?? e.textContent?.trim().slice(0, 24) ?? e.tagName)} ${Math.round(k.width)}x${Math.round(k.height)}`);
+  }
+  if (d.cw < 768) denetle(!kucuk.length, `${ad}: hedefler en az 44 px${kucuk.length ? ` (${kucuk.join(", ")})` : ""}`);
+  const metin = await metinOf(s, alan);
+  if (!turkce) denetle(metin.length > 0 && !/[çğışöüÇĞİŞÖÜ]/.test(metin), `${ad}: Türkçe harf yok`);
+}
+
+function sunucuyuAc(env: Record<string, string>): ChildProcess {
+  const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT)], { cwd: root, env: { ...process.env, ...env, NODE_ENV: "production", PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
+  p.stderr?.on("data", (d: Buffer) => {
+    if (/error/i.test(d.toString())) process.stderr.write(`  [sunucu] ${d.toString().slice(0, 600)}`);
+  });
+  return p;
+}
+async function sunucuyuKapat(p: ChildProcess): Promise<void> {
+  if (p.exitCode !== null) return;
+  await new Promise<void>((r) => {
+    p.once("exit", () => r());
+    p.kill("SIGTERM");
+    setTimeout(() => p.kill("SIGKILL"), 5_000).unref();
+  });
+}
+
+async function main() {
+  if (!isLocalDbUrl(DB_URL)) {
+    console.error("E2E_DATABASE_URL bu bilgisayardaki, göçleri uygulanmış bir Postgres olmalı: deneme şube, kişi ve ürün yazar.");
+    process.exit(2);
+  }
+  type Playwright = { chromium: { launch(o?: Record<string, unknown>): Promise<Tarayici> } };
+  let pw: Playwright | null = null;
+  for (const y of [yukle, ...(process.env.NODE_PATH ?? "").split(":").filter(Boolean).map((d) => createRequire(join(d, "x.js")))])
+    for (const ad of ["playwright", "playwright-core"]) {
+      try {
+        pw ??= y(ad) as Playwright;
+      } catch {
+        // sonraki
+      }
+    }
+  if (!pw) {
+    console.error("Playwright bulunamadı: NODE_PATH'e kurulu olduğu node_modules'ü verin.");
+    process.exit(2);
+  }
+  if (EKRAN) mkdirSync(EKRAN, { recursive: true });
+
+  // Oturum imzası: sunucuyla aynı (rastgele, yazdırılmaz) anahtar
+  const AUTH_SECRET = randomBytes(36).toString("base64url");
+  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: "production", DATABASE_URL: DB_URL });
+  const req = createRequire(join(root, "scripts/x.js"));
+  const sOnly = req.resolve("server-only");
+  req.cache[sOnly] = { id: sOnly, filename: sOnly, loaded: true, exports: {} } as unknown as NodeJS.Module;
+  const session = (await import("../src/server/auth/session")) as typeof import("../src/server/auth/session");
+  const b = await import("../src/server/perakende/stok-belgesi");
+  const db = (await import("../src/server/db")).getDb();
+  const kasaModulleri = { belge: b, kasa: await import("../src/server/perakende/stok-kasa"), cikti: await import("../src/server/perakende/stok-kasa-cikti") };
+  const { ZamanliKasa: Kasa } = await import("../tests/helpers/zamanli-kasa");
+  const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
+  let sunucu: ChildProcess | null = null;
+  const tarayici = await pw.chromium.launch().catch(() => pw!.chromium.launch({ channel: "chrome" }));
+
+  const oturumlu = async (k: Kisi, o: Record<string, unknown>): Promise<{ s: Sayfa; baglam: Baglam }> => {
+    const baglam = await tarayici.newContext(o);
+    const guvenli = session.SESSION_COOKIE.startsWith("__Host-");
+    await baglam.addCookies([{ name: session.SESSION_COOKIE, value: await session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv }), url: guvenli ? BASE.replace(/^http:/, "https:") : BASE, httpOnly: true, secure: guvenli, sameSite: "Lax" }]);
+    const s = await baglam.newPage();
+    s.on("pageerror", (e) => hatalar.push(`sayfa hatası (${k.name}): ${e.message}`));
+    await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; (${sahteKamera.toString()})();`);
+    return { s, baglam };
+  };
+  const ekran = async (s: Sayfa, ad: string) => {
+    if (EKRAN) await s.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true });
+  };
+  const hazir = (s: Sayfa) => s.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+  const belgeNo = (s: Sayfa) => Number(/\/(\d+)(\?|$)/.exec(s.url())![1]);
+  const durumOf = async (id: number) => (await sql<{ durum: string }[]>`SELECT durum FROM magaza_stok_belgeleri WHERE id = ${id}`)[0].durum;
+  /** Başlangıç stoğu, bir saat önce: bölümlerin kaydı ve Bölümsüz */
+  const baslangic = async (kasa: ZamanliKasa, sube: string, depo: number, urun: number, bolumler: [number, number][], bolumsuz: number) => {
+    const an = new Date(Date.now() - 3_600_000);
+    for (const [bolum, n] of bolumler) await sql`INSERT INTO magaza_stok_bolum_hareketleri (branch_id, bolum_id, urun_id, islem_id, miktar, an) VALUES (${sube}, ${bolum}, ${urun}, ${randomUUID()}, ${n}, ${an})`;
+    kasa.oyna(depo, urun, an.getTime(), bolumsuz + bolumler.reduce((a, [, n]) => a + n, 0));
+  };
+  /** Deponun kaydı: bölüm sırasına göre adetler ve Bölümsüz */
+  const kayit = async (kasa: ZamanliKasa, depo: { id: number; bolum: number[] }, urun: number) => {
+    const l = await sql<{ bolum_id: number; n: number }[]>`SELECT bolum_id, sum(miktar)::int AS n FROM magaza_stok_bolum_hareketleri WHERE urun_id = ${urun} GROUP BY 1`;
+    const bolumler = depo.bolum.map((id) => l.find((x) => x.bolum_id === id)?.n ?? 0);
+    return [...bolumler, kasa.stok(depo.id, urun) - bolumler.reduce((a, n) => a + n, 0)].join(",");
+  };
+  const onayAcik = (s: Sayfa) => s.waitForSelector("[data-bolum-onay-paneli]", { timeout: 20_000 });
+
+  try {
+    const v = await hazirla(sql);
+    const [rafA, rafB, rafC, kafes] = v.depo.bolum;
+    const kasa = new Kasa(db, SUBE, "KASA-e2e-bsayim", kasaModulleri);
+    const kasaTr = new Kasa(db, SUBE_TR, "KASA-e2e-bsayim-tr", kasaModulleri);
+    for (const [i, bolumler, bolumsuz] of [
+      [0, [], 10],
+      [1, [[rafA, 5]], 0],
+      [2, [[rafA, 2], [rafC, 3]], 0],
+      [3, [[rafA, 5]], 0],
+      [4, [], 4],
+      [5, [], 2],
+      [6, [[rafA, 2]], 0],
+    ] as [number, [number, number][], number][])
+      await baslangic(kasa, SUBE, v.depo.id, v.urun[i], bolumler, bolumsuz);
+    await baslangic(kasaTr, SUBE_TR, v.depoTr.id, v.urunTr, [], 5);
+    await kasa.ozet();
+    await kasaTr.ozet();
+    sunucu = sunucuyuAc({ DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" });
+    await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, 60_000, "sunucu açılmadı");
+    console.log(`Sunucu ${BASE}, Chromium ${tarayici.version()}`);
+
+    console.log("1. Aç (müdür, 1280 px)");
+    const m = await oturumlu(v.mudur, BILGISAYAR);
+    await m.s.goto(`${BASE}${DEPOLAR}/${v.depo.id}`, { waitUntil: "networkidle" });
+    await m.s.click(`[data-bolumu-say='${rafA}']`);
+    await m.s.waitForSelector("[data-bolum-secimi]", { timeout: 20_000 });
+    denetle(await m.s.isChecked("[data-kapsam-secenegi='bolum'] input"), "bölüm sayımı seçili gelir");
+    denetle((await m.s.isChecked(`[data-sayilacak-bolum='${rafA}']`)) && !(await m.s.isChecked(`[data-sayilacak-bolum='${rafB}']`)), "yalnız o bölüm işaretli");
+    await m.s.click("[data-kapsam-secenegi='tam'] input");
+    denetle((await ozellikOf(m.s, "#sayim-yer option:checked", "value")) === "", "tam sayıma dönünce yer Mağaza kalır");
+    await m.s.click("[data-kapsam-secenegi='bolum'] input");
+    await m.s.click("[data-hepsini-sec]");
+    denetle((await m.s.$$("[data-sayilacak-bolum]:checked")).length === 4, "hepsini seç");
+    for (const x of [rafC, kafes]) await m.s.click(`[data-sayilacak-bolum='${x}']`);
+    await duzen(m.s, "Sayım aç 1280 px", "main form");
+    await ekran(m.s, "1-ac-1280");
+    await m.s.click("main form button[type='submit']");
+    await m.s.waitForURL(/\/sayim\/\d+$/, { timeout: 20_000 });
+    const id = belgeNo(m.s);
+    await bekle(async () => /Section count: Shelf A, Shelf B/.test(await metinOf(m.s, "main")), 10_000, "başlıkta sayılan bölümler");
+    await m.s.goto(`${BASE}${SAYIM}/yeni`, { waitUntil: "networkidle" });
+    denetle((await ozellikOf(m.s, "[data-acik-sayim]", "data-acik-sayim")) === "sayiliyor" && /finish it first/.test(await metinOf(m.s, "[data-acik-sayim]")), "yenisi istenince açık sayım hangi adımda beklediğini yazar");
+
+    console.log("2. İki telefon, iki bölüm");
+    const a = await oturumlu(v.p1, telefon(320));
+    const c = await oturumlu(v.p2, telefon(390));
+    await Promise.all([a, c].map((x) => x.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" })));
+    await Promise.all([hazir(a.s), hazir(c.s)]);
+    denetle((await varMi(a.s, "[data-bolum-sorusu]")) && !(await varMi(a.s, "[data-bolum-sorusu] [data-bolum-secenegi='yok']")), "bölüm sorulur, Bölümsüz seçenek değil");
+    await birak(a.s);
+    await a.s.keyboard.type(kodOf(0), { delay: 4 });
+    await a.s.keyboard.press("Enter");
+    await bekle(async () => /Not recorded: choose the section/.test(await metinOf(a.s, "[data-sayim-ekrani]")), 5_000, "bölüm seçilmeden okutma uyarısı");
+    denetle(!(await sql`SELECT 1 FROM magaza_stok_okutmalari WHERE belge_id = ${id}`).length && (await bekleyen(a.s)) === 0, "bölüm seçilmeden okutulan yazılmaz");
+    await duzen(a.s, "Bölüm sorusu 320 px", "[data-sayim-ekrani]");
+    await ekran(a.s, "2-soru-320");
+    await a.s.click(`[data-bolum-sorusu] [data-bolum-secenegi='${rafA}']`);
+    await c.s.click(`[data-bolum-sorusu] [data-bolum-secenegi='${rafB}']`);
+    await Promise.all([a.s.waitForSelector("[data-bolum-secici]"), c.s.waitForSelector("[data-bolum-secici]")]);
+    const kutuda = (s: Sayfa) => s.evaluate(() => document.activeElement?.hasAttribute("data-barkod-kutusu") ?? false);
+    denetle((await kutuda(a.s)) && (await kutuda(c.s)), "bölüm seçilince imleç okutma kutusunda");
+    await c.baglam.setOffline(true);
+    await okut(c.s, kodOf(0), 4);
+    await okut(c.s, kodOf(4));
+    // Kutuya tuş tuş, sonra tek parça yazan okuyucu; kalanı imleç kutuda değilken
+    await okut(a.s, kodOf(0));
+    const cizilen = await a.s.evaluate(() => window.__sayimCizim?.length ?? 0);
+    await a.s.keyboard.insertText(kodOf(0));
+    await a.s.keyboard.press("Enter");
+    await a.s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, cizilen, { timeout: 10_000 });
+    await birak(a.s);
+    await okut(a.s, kodOf(0), 4);
+    await okut(a.s, kodOf(6));
+    await okut(a.s, kodOf(2), 4);
+    await okut(a.s, kodOf(3), 3);
+    await okut(a.s, kodOf(5), 2);
+    await okut(a.s, BILINMEYEN);
+    await bosKuyruk(a.s);
+    denetle(!(await sql`SELECT 1 FROM magaza_stok_okutmalari WHERE belge_id = ${id} AND bolum_id = ${rafB}`).length, "çevrimdışı telefonun okutmaları bekliyor");
+    await c.baglam.setOffline(false);
+    await c.s.evaluate(() => window.dispatchEvent(new Event("online")));
+    await bosKuyruk(c.s);
+    const okutulan = Object.fromEntries((await sql<{ bolum_id: number; n: number }[]>`SELECT bolum_id, sum(adet)::int AS n FROM magaza_stok_okutmalari WHERE belge_id = ${id} GROUP BY 1`).map((x) => [x.bolum_id, x.n]));
+    denetle(okutulan[rafA] === 17 && okutulan[rafB] === 5 && Object.keys(okutulan).length === 2, `herkes kendi bölümüne yazdı (${JSON.stringify(okutulan)})`);
+    // Bölümü yazılmadan giren mal: A sayıldıktan sonra gelir, B'ye konur ve orada okutulur
+    const mal = (await b.belgeAc(v.mudur, SUBE, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Late delivery", depo: v.depo.id }, db)).id;
+    const simdi = new Date().toISOString();
+    await b.okutmalariYaz(v.mudur, mal, { cihaz: "telefon-wanjiru-1", cihazAdi: "Zebra 2", gonderim: simdi, olaylar: [{ id: randomUUID(), zaman: simdi, adet: 3, urunId: v.urun[5], bolumId: null }] }, db);
+    await b.belgeyiTamamla(v.mudur, mal, db, null, null, [v.urun[5]]);
+    denetle((await kasa.uygula(mal)) === "uygulandi", "mal kabul sayım sürerken uygulandı");
+    await birak(c.s);
+    await okut(c.s, kodOf(5), 3);
+    await bosKuyruk(c.s);
+    // Sunucu geç yanıt verir: sıradaki bölüm beklemeden sorulur ve seçilir
+    await c.s.route("**/*", async (r) => {
+      if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, 1_500));
+      await r.continue();
+    });
+    await c.s.click(`[data-bolum-bitti='${rafB}']`);
+    await c.s.click(`[data-bolum-sorusu] [data-bolum-secenegi='${rafA}']`, { timeout: 1_000 });
+    denetle(!(await varMi(c.s, `[data-sayilan-bolum='${rafB}'][data-bolum-durumu='bitti']`)), "bölüm bitince sıradaki, yanıt beklenmeden sorulur");
+    await c.s.waitForSelector(`[data-sayilan-bolum='${rafB}'][data-bolum-durumu='bitti']`, { timeout: 15_000 });
+    denetle((await ozellikOf(c.s, "[data-bolum-secici]", "data-bolum-secici")) === String(rafA), "geç gelen yanıt seçimi değiştirmez");
+    await c.s.unroute("**/*");
+    await c.s.click(`[data-bolum-bitti='${rafA}']`);
+    await c.s.waitForSelector(`[data-sayilan-bolum='${rafA}'][data-bolum-durumu='bitti']`, { timeout: 15_000 });
+    await c.s.reload({ waitUntil: "networkidle" });
+    await hazir(c.s);
+    denetle((await varMi(c.s, "[data-bolum-sorusu]")) && !(await varMi(c.s, "[data-bolum-secici]")), "sayfa yenilenince biten bölüm seçili gelmez");
+    await a.s.evaluate((n) => localStorage.setItem(`asilpos.sayim.son-okutma:${n}`, String(Date.now() - 31 * 60_000)), id);
+    await a.s.reload({ waitUntil: "networkidle" });
+    await hazir(a.s);
+    await a.s.waitForSelector("[data-bolum-sorusu]", { timeout: 10_000 });
+    denetle(/half an hour since your last scan/.test(await metinOf(a.s, "[data-bolum-sorusu]")), "yarım saat sonra bölüm yeniden sorulur");
+    await bekle(async () => (await ozellikOf(a.s, `[data-sayilan-bolum='${rafB}']`, "data-bolum-durumu")) === "bitti", 10_000, "öbür telefon bölümün bittiğini görmedi");
+    await a.s.click("[data-bolum-ekle]");
+    await a.s.click(`[data-bolum-ekle-penceresi] [data-bolum-secenegi='${kafes}']`);
+    await bekle(async () => (await ozellikOf(a.s, `[data-sayilan-bolum='${kafes}']`, "data-bolum-durumu")) === "baslanmadi", 15_000, "bölüm eklenmedi");
+    denetle((await ozellikOf(a.s, "[data-bolum-secici]", "data-bolum-secici")) === String(kafes), "eklenen bölüm seçilir");
+    await duzen(a.s, "Okutma ekranı 320 px", "[data-sayim-ekrani]");
+    await ekran(a.s, "2-okutma-320");
+
+    console.log("3. Sayım biter");
+    const bitir = async (s: Sayfa) => {
+      await s.click("[data-sayim-bitir]");
+      await s.waitForSelector("[data-bos-bolumler]", { timeout: 15_000 });
+    };
+    await bitir(a.s);
+    denetle((await a.s.isDisabled("[data-bitir-onay]")) && (await ozellikOf(a.s, "[data-bos-bolum]", "data-bos-bolum")) === String(kafes), "okutma olmayan bölüm sorulur, yanıtlanmadan bitmez");
+    await duzen(a.s, "Bitir 320 px", "dialog[open]");
+    await a.s.click(`[data-bos-bolum='${kafes}'] [data-bos-yaniti='sayilmadi']`);
+    await ekran(a.s, "3-bitir-320");
+    await a.s.click("[data-bitir-onay]");
+    await bekle(async () => (await durumOf(id)) === "kasada", 15_000, "sayım bitmedi");
+    denetle(!/\b(expected|difference)\b/i.test(await metinOf(a.s, "main [data-durum-karti]")), "sayan fark ve beklenen görmez");
+
+    console.log("4. Onay (müdür)");
+    await kasa.sonuc(id);
+    await m.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
+    await onayAcik(m.s);
+    denetle((await ozellikOf(m.s, "[data-onay-engeli]", "data-onay-engeli")) === "yeniden" && (await m.s.isDisabled("[data-onayla]")), "baştan sayılacak ürün varken onay kapalı");
+    denetle(!(await varMi(m.s, "[data-fark-listesi]")), "onaydan önce fark listesi yok");
+    await ekran(m.s, "4-onay-ilk-1280");
+    await m.s.click(`[data-yeniden-urun='${v.urun[5]}'] input`);
+    await m.s.click("[data-bastan-say]");
+    await m.s.click("[data-soru-onay]");
+    await bekle(async () => (await durumOf(id)) === "sayiliyor", 15_000, "baştan say");
+    await a.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
+    await hazir(a.s);
+    await a.s.waitForSelector(`[data-yeniden-urun='${v.urun[5]}']`, { timeout: 10_000 });
+    denetle((await varMi(a.s, "[data-bolum-sorusu]")) && !(await varMi(a.s, `[data-bolum-sorusu] [data-bolum-secenegi='${kafes}']`)), "sayılmadı denen bölüm seçili kalmaz ve sorulmaz");
+    denetle(!/Shelf/.test(await metinOf(a.s, "[data-yeniden-sayilacaklar]")), "baştan sayılacak ürünün kayıtlı yeri yazılmaz");
+    for (const [raf, n] of [[rafA, 2], [rafB, 3]]) {
+      if (await varMi(a.s, "[data-bolum-sorusu]")) await a.s.click(`[data-bolum-sorusu] [data-bolum-secenegi='${raf}']`);
+      else {
+        await a.s.click("[data-bolum-secici]");
+        await a.s.click(`dialog[open] [data-bolum-secenegi='${raf}']`);
+      }
+      await bekle(async () => (await ozellikOf(a.s, "[data-bolum-secici]", "data-bolum-secici")) === String(raf), 10_000, "bölüm seçilmedi");
+      await birak(a.s);
+      await okut(a.s, kodOf(5), n);
+    }
+    await bosKuyruk(a.s);
+    await bekle(async () => (await ozellikOf(a.s, `[data-yeniden-urun='${v.urun[5]}']`, "data-tamam")) !== null, 15_000, "yeniden okutuldu yazmadı");
+    await duzen(a.s, "Baştan sayılacaklar 320 px", "[data-sayim-ekrani]");
+    await ekran(a.s, "4-yeniden-320");
+    await bitir(a.s);
+    denetle(await a.s.isChecked(`[data-bos-bolum='${kafes}'] [data-bos-yaniti='sayilmadi']`), "önceki yanıt seçili gelir");
+    await a.s.click("[data-bitir-onay]");
+    await bekle(async () => (await durumOf(id)) === "kasada", 15_000, "ikinci bitiş");
+    await kasa.sonuc(id);
+    await m.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
+    await onayAcik(m.s);
+    denetle(!(await varMi(m.s, "[data-onay-kutusu='yeniden']")), "baştan sayılan ürün çözüldü");
+    denetle((await ozellikOf(m.s, "[data-onay-engeli]", "data-onay-engeli")) === "bulunamayan", "bulunamayan ürün yanıt bekler");
+    const etki = async (x: string) => m.s.evaluate((q) => document.querySelector(`[data-yanit='${q}']`)?.closest("label")?.textContent ?? "", x);
+    denetle(/doesn't change/.test(await etki("bolumsuz")) && /changes by −5/.test(await etki("sifirla")), "yanıtların deponun toplamına etkisi seçmeden yazar");
+    await m.s.click("[data-yanit='bolumsuz']");
+    const adet = (x: string) => ozellikOf(m.s, `[data-toplam='${x}']`, "data-adet");
+    // Yerleşen: 10 + 1 + 5; kalan: bulunamayan 5 ve sayılmayan 3
+    denetle([await adet("yerlesen"), await adet("fazla"), await adet("eksik"), await adet("kalan")].join() === "16,2,2,8", `dört toplam (${[await adet("yerlesen"), await adet("fazla"), await adet("eksik"), await adet("kalan")].join()})`);
+    denetle(/clear once the other sections are counted/.test(await metinOf(m.s, "[data-toplam='kalan']")), "öteki bölümler sayılınca netleşir");
+    denetle((await m.s.isDisabled("[data-onayla]")) && (await varMi(m.s, `[data-baska-bolum='${rafC}']`)), "başka bölümde de kayıtlı ürün işaret ister, bölümü eklenebilir");
+    await m.s.click("[data-onay-isareti='baska']");
+    await m.s.click("[data-onay-isareti='bilinmeyen']");
+    denetle((await m.s.isDisabled("[data-onayla]")) && /Door Mat[^]*Counted: 1/.test(await metinOf(m.s, "[data-onay-kutusu='disarida']")), "okutulup sayıma girmeyen ürün işaret ister");
+    await m.s.click("[data-onay-isareti='disarida']");
+    denetle(!(await m.s.isDisabled("[data-onayla]")), "işaretler tamamlanınca onay açılır");
+    await m.s.click("[data-kalani-gor]");
+    denetle((await ozellikOf(m.s, "[data-onay-urunleri]", "data-onay-urunleri")) === "2", "Bölümsüz'de kalan ürünler süzülür");
+    await m.s.click("[data-hepsini-goster]");
+    await duzen(m.s, "Onay 1280 px", "[data-bolum-onay-paneli]");
+    await ekran(m.s, "4-onay-1280");
+    // Aynı ekran müdürün telefonunda; yanıt ve işaret o ekranda verilmedi
+    const t = await oturumlu(v.mudur, telefon(320));
+    await t.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
+    await onayAcik(t.s);
+    await t.s.click("[data-urun-urun] summary");
+    await duzen(t.s, "Onay 320 px", "[data-bolum-onay-paneli]");
+    await ekran(t.s, "4-onay-320");
+    await t.baglam.close();
+    await m.s.click("[data-onayla]");
+    await m.s.waitForSelector("[data-onay-penceresi]");
+    denetle((await ozellikOf(m.s, "[data-pencere-fark]", "data-pencere-fark")) === "0", "pencere deponun toplamındaki değişimi yazar");
+    await m.s.click("[data-onay-onay]");
+    await bekle(async () => (await durumOf(id)) === "onaylandi", 15_000, "onaylanmadı");
+    denetle((await kasa.uygula(id)) === "uygulandi", "kasa rakamları kabul etti");
+    const beklenen = ["6,4,0,0,0", "0,0,0,0,5", "4,0,3,0,0", "3,0,0,0,0", "0,1,0,0,3", "2,3,0,0,0", "2,0,0,0,0"];
+    for (const [i, x] of beklenen.entries()) {
+      const k = await kayit(kasa, v.depo, v.urun[i]);
+      denetle(k === x, `${URUNLER[i]}: ${k} (beklenen ${x})`);
+    }
+    await m.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
+    denetle(await varMi(m.s, "[data-fark-listesi]"), "uygulanınca fark listesi görünür");
+    await ekran(m.s, "4-uygulandi-1280");
+    await m.s.goto(`${BASE}${SAYIM}`, { waitUntil: "networkidle" });
+    denetle(/Shelf A, Shelf B/.test(await metinOf(m.s, "main")), "sayımlar listesinde bölümler");
+
+    console.log("5. Türkçe mağaza (320 px)");
+    const d = await oturumlu(v.tr, telefon(320));
+    await d.s.goto(`${BASE}${SAYIM}/yeni`, { waitUntil: "networkidle" });
+    await d.s.click("[data-kapsam-secenegi='bolum'] input");
+    await d.s.click(`[data-sayilacak-bolum='${v.depoTr.bolum[0]}']`);
+    await duzen(d.s, "Sayım aç 320 px", "main form", true);
+    await ekran(d.s, "5-ac-tr-320");
+    await d.s.click("main form button[type='submit']");
+    await d.s.waitForURL(/\/sayim\/\d+$/, { timeout: 20_000 });
+    const tr = belgeNo(d.s);
+    await hazir(d.s);
+    denetle(!(await varMi(d.s, "[data-bolum-sorusu]")) && (await ozellikOf(d.s, "[data-bolum-secici]", "data-bolum-secici")) === String(v.depoTr.bolum[0]), "tek bölüm kendiliğinden seçili");
+    await birak(d.s);
+    await okut(d.s, kodOf(0), 3);
+    await bosKuyruk(d.s);
+    await d.s.click("[data-sayim-bitir]");
+    await bekle(async () => !(await d.s.isDisabled("[data-bitir-onay]")), 15_000, "Bitir açılmadı");
+    denetle(!(await varMi(d.s, "[data-bos-bolumler]")), "okutulan bölüm sorulmaz");
+    await d.s.click("[data-bitir-onay]");
+    await bekle(async () => (await durumOf(tr)) === "kasada", 15_000, "Türkçe sayım bitmedi");
+    await kasaTr.sonuc(tr);
+    await d.s.goto(`${BASE}${SAYIM}/${tr}`, { waitUntil: "networkidle" });
+    await onayAcik(d.s);
+    denetle((await ozellikOf(d.s, "[data-onay-engeli]", "data-onay-engeli")) === "kalan" && /Bölümsüz'de kalanlar eksik mi/.test(await metinOf(d.s, "[data-onay-kutusu='kalan']")), "bütün bölümler sayılınca Bölümsüz'de kalan sorulur");
+    await d.s.click("[data-yanit='eksik']");
+    await duzen(d.s, "Onay (Türkçe) 320 px", "[data-bolum-onay-paneli]", true);
+    await ekran(d.s, "5-onay-tr-320");
+    await d.s.click("[data-onayla]");
+    await d.s.click("[data-onay-onay]");
+    await bekle(async () => (await durumOf(tr)) === "onaylandi", 15_000, "Türkçe sayım onaylanmadı");
+    denetle((await kasaTr.uygula(tr)) === "uygulandi" && (await kayit(kasaTr, v.depoTr, v.urunTr)) === "3,0", "eksik sayılan depodan düşer");
+  } catch (e) {
+    hatalar.push(e instanceof Error ? e.message : String(e));
+    console.error(e);
+  } finally {
+    await tarayici.close().catch(() => {});
+    if (sunucu) await sunucuyuKapat(sunucu);
+    await sql.end();
+    await db.$client.end();
+  }
+  console.log(hatalar.length ? `\n${hatalar.length} HATA:\n- ${hatalar.join("\n- ")}` : "\nHepsi geçti.");
+  process.exit(hatalar.length ? 1 : 0);
+}
+
+void main();

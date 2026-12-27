@@ -415,7 +415,7 @@ async function main() {
       await x.s.waitForSelector("[data-gecmis-listesi]", { timeout: 15_000 });
       if (ad === "personel-360") {
         const yazi = await metin(x.s, "[data-bolumler-arasi]");
-        denetle(!(await varMi(x.s, "[data-tasima-urunu]")) && !/\d+ (pieces|here)/.test(yazi.replace(/Selected: 0 products, 0 pieces/, "")), "personelin ekranında ürün ve adet yok, yalnız gizli ürün sayısı");
+        denetle(!(await varMi(x.s, "[data-tasima-urunu]")) && !/\d+ (pieces|products?|here)/.test(yazi.replace(/Selected: 0 products, 0 pieces/, "")), "personelin ekranında ürün, adet ve gizlenen ürünün sayısı yok");
         await duzen(x.s, "Sayım açıkken 360 px", "[data-bolumler-arasi]");
       }
       await ekran(x.s, `en-${ad}-sayimda`, true);

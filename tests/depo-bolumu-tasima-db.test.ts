@@ -248,7 +248,7 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
     await uygula(await malKabul(depo.arka, [[urun.bej, 10], [urun.gri, 4], [urun.havlu, 6, bolum.a1]]));
     const once = await oteki();
     const l = await y.bolumdekiler(kisi.personel, "nairobi", depo.arka, null, db);
-    assert.deepEqual([listede(l), l.gizli, l.sayimda, l.bekleyen, l.dagilim], [[[urun.bej, 10, false], [urun.gri, 4, false]], 0, false, 0, true]);
+    assert.deepEqual([listede(l), l.gizli, l.sayimda, l.bekleyen, l.dagilim], [[[urun.bej, 10, false], [urun.gri, 4, false]], false, false, 0, true]);
     assert.deepEqual(Object.keys(l.urunler[0]).sort(), ["ad", "adet", "barkod", "id", "kategoriYolu", "nitelikler", "sku"], "fiyat ve maliyet yanıtta yok");
     assert.deepEqual(listede(await y.bolumdekiler(kisi.personel, "nairobi", depo.arka, bolum.a1, db)), [[urun.havlu, 6, false]]);
 
@@ -329,17 +329,17 @@ describe("bölümler arası taşıma, veritabanında", { skip: !SERVER_URL && "D
     }
     await db.update(s.magazaStokBelgeleri).set({ durum: "sayiliyor" }).where(eq(s.magazaStokBelgeleri.id, id));
     const l = await y.bolumdekiler(kisi.personel, "nairobi", depo.arka, bolum.a1, db);
-    assert.deepEqual([l.urunler, l.gizli, l.sayimda], [[], 2, true], "sayana adet yok");
+    assert.deepEqual([l.urunler, l.gizli, l.sayimda], [[], true, true], "sayana adet de ürün sayısı da yok");
     // Öteki depo etkilenmez (yetkili)
     assert.equal((await y.bolumdekiler(kisi.mudur, "nairobi", depo.ust, null, db)).sayimda, false);
     await b.belgeyiIptalEt(kisi.mudur, id, "deneme", db);
     assert.equal((await y.bolumdekiler(kisi.personel, "nairobi", depo.arka, bolum.a1, db)).urunler.length, 2);
   });
 
-  test("satış alanının sayımında kör sayana gizli ürün listede yok ve taşınmaz; yalnız sayısı yazar; yetkili taşır", async () => {
+  test("satış alanının sayımında kör sayana gizli ürün listede yok ve taşınmaz; kaç tane olduğu yazmaz; yetkili taşır", async () => {
     const { id } = await b.belgeAc(kisi.mudur, "nairobi", { tur: "sayim", kapsam: "bolum", kategoriler: ["Bedroom"] }, db);
     const l = await y.bolumdekiler(kisi.personel, "nairobi", depo.arka, bolum.a1, db);
-    assert.deepEqual([listede(l), l.gizli, l.sayimda], [[], 2, false]);
+    assert.deepEqual([listede(l), l.gizli, l.sayimda], [[], true, false]);
     assert.ok(!JSON.stringify(l).includes("Duvet"), "gizlenen ürünün adı da yanıtta yok");
     assert.equal(await y.urununBolumleri(kisi.personel, "nairobi", depo.arka, urun.bej, db), null);
     assert.deepEqual(await y.urununBolumleri(kisi.mudur, "nairobi", depo.arka, urun.bej, db), { id: urun.bej, ad: "Duvet Cover Beige", bolumler: [{ id: bolum.a1, ad: "Raf A1", adet: 2 }], eksik: 0 });

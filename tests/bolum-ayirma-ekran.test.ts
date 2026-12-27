@@ -46,7 +46,7 @@ const liste = (yer: number | null): Bolumdekiler => {
   const yerli = yer === null && urunler.some((u) => yerlesim[u]);
   return {
     urunler: urunler.map((id) => ({ id, ad: `Product ${id}`, nitelikler: [], sku: null, barkod: `kod-${id}`, kategoriYolu: null, adet: stok[id][yer ?? 0], ...(yerli && yerlesim[id] ? { yerlesim: yerlesim[id] } : {}) })),
-    gizli: gizli ? Object.keys(stok).length : 0,
+    gizli,
     sayimda: false,
     bekleyen: 0,
     dagilim: true,
@@ -75,7 +75,7 @@ before(async () => {
     magazaBolumdekiler: async (_s: string, _d: number, yer: number | null) => ({ ok: true, data: liste(yer) }),
     magazaBolumTasi: tasi,
     magazaTasimadaAra: async (_s: string, a: string) => (aranan.push(a), { ok: true, data: [2] }),
-    magazaBolumTasimalari: async () => ({ ok: true, data: { tasimalar: [], sonraki: null } }),
+    magazaBolumTasimalari: async () => ({ ok: true, data: { tasimalar: [], gizli: false, sonraki: null } }),
     magazaDepoBolumleriniEkle: async (_s: string, _d: number, g: { adlar: string[] }) => {
       toplu.push(g);
       if (topluAg) throw new TypeError("Failed to fetch");
