@@ -259,6 +259,16 @@ describe("Ayarlar › Günlük işler, Hata kaydı, Yedek, Veritabanı, İşlem 
     assert.deepEqual(satirlar.slice(1).map((r) => [r[0], r[3], r[4]]), trSatirlar.slice(1).map((r) => [r[0], r[3], r[4]]));
   });
 
+  test("Daha eski kayıtlar: adresteki aralıkla açılınca özel aralık seçili gelir ve sunucuya o iki gün gider", async () => {
+    const { OlderActivity } = await import("../src/app/panel/ayarlar/older-activity");
+    const parca = { bilesen: OlderActivity as never, props: () => ({ initial: { ara: "Tükendi Tiramisu", tur: "", bas: "2026-10-29", bit: "2026-11-25" } }) };
+    const { html, gonderilen } = await olaylariKur({ parca }, { olay: ["parca", async (d) => d.s.bekle(), { ok: true, data: { aralik: { bas: "2026-10-29", bit: "2026-11-25" }, kayitlar: [], sonraki: null, kisiler: [] } }] }).olay("tr");
+    const [istek] = gonderilen[0].arg as [Record<string, unknown>];
+    assert.deepEqual([gonderilen[0].ad, istek.aralik, istek.bas, istek.bit, istek.ara, istek.imlec], ["eskiIslemKayitlari", "ozel", "2026-10-29", "2026-11-25", "Tükendi Tiramisu", null]);
+    assert.match(html, /<option value="ozel" selected="">/);
+    for (const gun of ["2026-10-29", "2026-11-25"]) assert.ok(html.includes(`value="${gun}"`), gun);
+  });
+
   test("Hata kaydının bildirimleri: tekil, çoğul, boş", () => {
     const b = (ad: string) => olay.en[ad].bildirimler.map((x) => x.metin);
     assert.deepEqual(b("hepsi çözüldü"), ["1,250 lines marked as resolved"]);

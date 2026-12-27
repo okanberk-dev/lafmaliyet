@@ -128,6 +128,8 @@ describe("Yöneticinin şube kapsamı: kasa, günlük işletme, kontrol listeler
       (await db.insert(s.photos).values({ kind, storageKey: `deneme/${ad}`, contentType: "image/jpeg", sizeBytes: 10, createdBy: ids.personel, linkedAt: new Date() }).returning({ id: s.photos.id }))[0].id;
     for (const b of SUBELER) {
       const iz = `IZ-${b}`;
+      // Üç gün üst üste "Tükendi": içgörülerin sık tükenen ürünü (yalnız kendi şubesinin yöneticisine)
+      await db.insert(s.activityLog).values([1, 2, 3].map((n) => ({ at: new Date(`${addDays(bugun, -n)}T12:00:00+03:00`), userId: ids.genel, userName: "Genel", action: "Tükendi", detail: `${iz} kek (M) · laffogato.net, uygulama ve QR menü`, branchId: b })));
       const [rapor] = await db.insert(s.cashReports).values({ date: dun, branchId: b, zTotal: 100, cash: 100, countedCash: 100, handedOver: 10, handedTo: iz, note: iz, submittedByName: iz, countedByName: iz, revision: 1 }).returning({ id: s.cashReports.id });
       const kasaFoto = await foto("kasa-z", `${b}-z`);
       await db.insert(s.cashReportPhotos).values({ reportId: rapor.id, photoId: kasaFoto, kind: "kasa-z" });
@@ -210,6 +212,7 @@ describe("Yöneticinin şube kapsamı: kasa, günlük işletme, kontrol listeler
     const kapsam = await import("../src/server/branch-scope");
     const outs = await import("../src/server/data/cash-outs");
     const icgoru = await import("../src/server/data/icgoruler");
+    const { loadModel } = await import("../src/server/data/dataset");
     const YUKLEYICILER: Record<string, (me: import("../src/server/auth/dal").CurrentUser) => Promise<unknown>> = {
       "kasa raporları": () => cash.cashReportsBetween(dun, bugun),
       "kasa raporları, Tümü verilerek": () => kapsam.withBranchScope(ALL_BRANCHES, () => cash.cashReportsBetween(dun, bugun)),
@@ -226,6 +229,7 @@ describe("Yöneticinin şube kapsamı: kasa, günlük işletme, kontrol listeler
       "Bugün": (me) => today.loadToday(me),
       "şubelerin günü": () => day.loadBranchDay(),
       "içgörüler": () => icgoru.loadIcgoruler(),
+      "içgörüler, hesap motoruyla": async () => icgoru.loadIcgoruler({ model: await loadModel(), priceAlerts: { impacts: [] } as never }),
     };
     for (const [ad, yukle] of Object.entries(YUKLEYICILER)) {
       const genel = JSON.stringify(await olarak("genel", ALL_BRANCHES, yukle));

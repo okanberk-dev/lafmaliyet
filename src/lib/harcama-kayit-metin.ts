@@ -86,6 +86,9 @@ const KATEGORI_ADLARI = Object.keys(kategoriAdiMetin.tr) as (keyof typeof katego
 const KATEGORI_EN: ReadonlyMap<string, string> = new Map(KATEGORI_ADLARI.map((k) => [kategoriAdiMetin.tr[k], kategoriAdiMetin.en[k]]));
 const KATEGORI_SATIRI_EN: ReadonlyMap<string, string> = new Map([...KATEGORI_EN].map(([ad, en]) => [ad.toLocaleUpperCase("tr-TR"), en]));
 
+/** Panelin kendi açtığı kategori mi: kayıttaki adı harfi harfine; kişinin yazdığı ya da değiştirdiği ad değil */
+export const panelinKategorisi = (ad: string): boolean => KATEGORI_EN.has(ad);
+
 /** Harcama kategorisinin adı okuyanın dilinde: yalnız panelin açtığı ad, harfi harfine; kişinin yazdığı ya da değiştirdiği ad olduğu gibi */
 export const kayitliKategori = (ad: string, dil: Dil = "tr"): string => (dil === "en" ? (KATEGORI_EN.get(ad) ?? ad) : ad);
 

@@ -21,7 +21,7 @@
  * - İşletme geneli Türk lirası kayıtlar (ödemeler, cari, faturalar, nakit planı, elle yazılan Gelir-gider hücreleri):
  *   düşer. Ürün kataloğu ve reçeteler Türk lirası fiyatlıdır: ürün eşleştirme, maliyet ve kâr düşer (P7).
  * - Kalan: şubenin kendi kaydı, şubenin para biriminde (kasa raporlarının cirosu, açık gün, satış satırlarının adet ve
- *   cirosu, şubenin kendi sabit giderleri ve aylık harcamaları, kasa içgörüleri).
+ *   cirosu, şubenin kendi sabit giderleri ve aylık harcamaları, kasa ve harcama artışı içgörüleri).
  *
  * Saf: veritabanına ve Next'e bağlı değil.
  */

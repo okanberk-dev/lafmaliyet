@@ -458,6 +458,12 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     kind: "butunluk", kapsamli: "sube",
     reason: "Kapanmış hesap kuralı sürümü 3 ayının personel koruması (Maaşlar ve bordro ayarı): ayın sürümü, şubenin ilk satış ayı ve bordro ayarı işletme genelinden okunur",
   },
+  {
+    id: "icgoru.kisi-adlari",
+    where: "src/server/data/icgoruler.ts#kisiAdlariOku",
+    kind: "butunluk", kapsamli: "sube",
+    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir: bütün şubelerin personel ve hesap adları okunur, hiçbir metne girmez",
+  },
   { id: "dataset.companyMonths", where: "src/server/data/dataset.ts#loadDataset", kind: "ortak-veri", kapsamli: "sube", reason: "İşletmenin günü: işletme geneli giderler Tümü'nün açık günüyle oranlanır" },
   { id: "asistan.isletme-geneli", where: "src/server/assistant-ops/resolve.ts#expenseBranch", kind: "yazim", kapsamli: "kapali", reason: "Okuma değil: asistanın yazdığı gider ve hatırlatıcının işletme geneli hedefi" },
   {
@@ -477,10 +483,10 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
   },
   {
     id: "alan.nakit",
-    where: "src/app/panel/hatirlaticilar/nakit/page.tsx#CashPlanContent; src/app/panel/page.tsx#DashboardContent; src/server/mcp/tools.ts#odemeler",
+    where: "src/app/panel/hatirlaticilar/nakit/page.tsx#CashPlanContent; src/app/panel/page.tsx#DashboardContent; src/server/mcp/tools.ts#odemeler; src/server/assistant-reads/index.ts#firmaninNakdi",
     kind: "alan", kapsamli: "isletme",
     area: "nakit",
-    reason: "Nakit planı ekranı, Genel bakış'ın kartı ve bağlantının nakit planı: firma kipinde firmanın planı",
+    reason: "Nakit planı ekranı, Genel bakış'ın kartı, bağlantının nakit planı ve asistanın içgörülerindeki nakit uyarısı: firma kipinde firmanın planı",
   },
   {
     id: "alan.tedarikciler",

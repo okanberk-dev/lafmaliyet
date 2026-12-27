@@ -12,7 +12,7 @@ import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { terimMetni } from "../src/lib/terimler";
 
-import { ayarlarMetinleri, ayarlarOlaylari, ayarlarParcalari, ayarlarTaklitleri, gecmisSuzgeci, sayfaCizimi, SAYFALAR } from "./helpers/ayarlar-form-cizimleri";
+import { ayarlarMetinleri, ayarlarOlaylari, ayarlarParcalari, ayarlarTaklitleri, gecmisSuzgeci, kartProplari, sayfaCizimi, SAYFALAR } from "./helpers/ayarlar-form-cizimleri";
 import { okunanSozler } from "./helpers/kafe-sozu";
 import { turkceIz } from "./helpers/kullanici-cizimleri";
 import { altin } from "./helpers/para-altin";
@@ -123,6 +123,20 @@ describe("Ayarlar: Türkçesi aynı, İngilizcesi eksiksiz", () => {
   test("işlem geçmişinde eşleşen yoksa kayıtların Türkçe olduğu söylenir", async () => {
     const { islemGecmisiKartiMetin } = await import("../src/app/panel/ayarlar/form-metin");
     assert.match(islemGecmisiKartiMetin("en").eslesenYokNe, /Entries are kept in Turkish, so search with Turkish words\.$/);
+  });
+
+  test("işlem geçmişi: adreste aralığın iki ucu varsa 'Daha eski kayıtlar' o arama ve aralıkla açılır (içgörünün bağlantısı); şube seçimi adresten düşene dek bekler", async () => {
+    const ac = async (adres: string) => {
+      delete kartProplari.OlderActivity;
+      const html = await gecmisSuzgeci("tr", adres);
+      assert.equal(html.includes('data-kart="OlderActivity"'), Boolean(kartProplari.OlderActivity), adres);
+      return kartProplari.OlderActivity?.initial ?? null;
+    };
+    const baglanti = "ara=T%C3%BCkendi%20Tiramisu&bas=2026-10-29&bit=2026-11-25";
+    assert.deepEqual(await ac(baglanti), { ara: "Tükendi Tiramisu", tur: "", bas: "2026-10-29", bit: "2026-11-25" });
+    // Kayıtlar çerezdeki şubeyle okunur: seçici ?sube='yi benimseyip adresten düşürmeden istenirse önceki şubenin kayıtları gelirdi
+    assert.equal(await ac(`${baglanti}&sube=north`), null);
+    for (const adres of ["", "ara=latte", "ara=latte&bas=2026-10-29", "bit=2026-11-25"]) assert.equal(await ac(adres), null, adres);
   });
 
   test("veri yazıldığı gibi: kategori, kişi, şube adı ve kayıttaki işlem metni iki dilde aynı", () => {

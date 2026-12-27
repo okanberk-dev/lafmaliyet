@@ -729,7 +729,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/app/panel/bugun/logic": ["DayTask", "acikIsler", "bugunKartlari", "cafeLines", "dayTasks", "daySummary", "splitTasks"].sort(),
     "@/app/panel/bugun/rows-ops": ["soldOutLine"],
     // Para kapısı (P6): seçili kapsamın adı ve ekran dışı çıktı kaydı (saf)
-    "@/lib/branches": ["ALL_BRANCHES", "branchScopeLabel"],
+    "@/lib/branches": ["ALL_BRANCHES", "branchScopeLabel", "tumuMu"],
     "@/lib/cikti-para": ["yabanciKapsamKapali"],
     "@/lib/vardiya": ["VARDIYA_PATH", "todayShiftText"],
     "@/lib/calc/pos-paste": ["posMatchKey"],
@@ -752,6 +752,8 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/data/kiyas": ["loadKiyas"],
     "@/server/data/dataset": ["loadModel"],
     "@/server/data/icgoruler": ["loadIcgoruler"],
+    // İçgörülerin nakit uyarısı: Nakit planı ekranının planı (yalnız okur)
+    "@/server/data/cash-plan": ["loadAreaCashPlan"],
     "@/server/dil": ["istekDili"],
     "@/server/data/cash-out-invoices": ["loadCashOutInvoiceState", "scopeCashOutInvoiceState"],
     "@/server/data/cash-outs": ["cashOutsBetween"],
@@ -763,7 +765,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/perakende/az-kalan-haberi": ["magazaAzListesi"],
     "@/server/actions/notifications": ["loadPanelNotifications"],
     "@/server/auth/dal": ["getCurrentUser"],
-    "@/server/branch-scope": ["currentBranchScope", "currentBranches", "sharedShownFor", "staffBranchLock", "withBranchScope"],
+    "@/server/branch-scope": ["areaScope", "currentBranchScope", "currentBranches", "sharedShownFor", "staffBranchLock", "withBranchScope"],
     "@/server/branches": ["listBranches"],
     "@/server/data/daily-sales": ["dailyBranchSalesFrom", "legacyPosKeys"],
     "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],

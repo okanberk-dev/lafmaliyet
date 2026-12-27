@@ -12,6 +12,7 @@ import {
   INSIGHT_SUMMARY_TRIES_KEY,
   insightSummarySchema,
   ozetKapsami,
+  ozetNotlari,
   parseStoredSummaries,
   summaryFor,
   summaryHash,
@@ -72,14 +73,15 @@ async function takeTry(scope: string, day: string, delta: 1 | -1 = 1): Promise<b
 export async function ensureInsightSummary(o: { scope: string; scopeName: string; day: string; items: readonly Icgoru[]; userId: number | null; dil?: Dil }): Promise<EnsureOutcome> {
   const dil = o.dil ?? "tr";
   const kayit = ozetKapsami(o.scope, dil);
-  if (!o.items.length) return "bos";
+  const items = ozetNotlari(o.items, o.scope);
+  if (!items.length) return "bos";
   if (!aiConfigured()) return "anahtar-yok";
   const settings = await loadAiSettings();
   if (!settings.enabled || !settings.insightSummary) return "kapali";
   if (await loadInsightSummary(o.scope, o.day, dil)) return "var";
   if ((await summaryUsdThisMonth()) >= INSIGHT_SUMMARY_MONTHLY_USD) return "sinir";
   if (!(await takeTry(kayit, o.day))) return "deneme-bitti";
-  const lines = summaryLines(o.items, dil);
+  const lines = summaryLines(items, dil);
   // Sınır düşünmeyi ve yanıtı birlikte kapsar: düşünme uzarsa yanıt yarım kalmasın diye geniş (çağrı başı maliyet yine ≈ 0,001 $)
   const res = await extractSummary({ userId: o.userId, system: summarySystem(dil), task: summaryTask(o.scopeName, lines, dil), schema: insightSummarySchema, maxTokens: 3000 });
   // Başka sekmenin çağrısı sürüyor: hata değil (o yazar), sonraki açılışta görünür

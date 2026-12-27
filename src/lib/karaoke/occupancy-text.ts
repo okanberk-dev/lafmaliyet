@@ -103,7 +103,7 @@ export function monthsRange(months: string[], dil: Dil = "tr"): string {
 
 /** Oranın yüzdesi (işaretsiz): 0,75 → "75"; sıfır değil ama yuvarlanınca sıfır olacaksa bir ondalık ("0,4") */
 function percentNumber(r: number, dil: Dil = "tr"): string {
-  const { num } = bicim(dil);
+  const { num } = ortakBicim(dil);
   const p = r * 100;
   return p > 0 && p < 0.5 ? num(p, 1) : num(p, 0);
 }

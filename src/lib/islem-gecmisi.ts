@@ -260,6 +260,19 @@ export function aramaKatla(text: string): string {
 export const KATLA_KAYNAK = "ÇĞİIÖŞÜÂÎÛçğıöşüâîû";
 export const KATLA_HEDEF = "cgiiosuaiucgiosuaiu";
 
+/** Veritabanındaki katlamanın karşılığı (tablodaki harf çevrilir, kalanı küçülür) */
+const vtKatla = (metin: string): string => [...metin].map((c) => (KATLA_KAYNAK.includes(c) ? KATLA_HEDEF[KATLA_KAYNAK.indexOf(c)] : c.toLowerCase())).join("");
+
+/**
+ * Kayıttaki bir adı "Daha eski kayıtlar"da aratan bağlantının metni: tablonun dışında aksanlı harfi olan sözcük ("Crème")
+ * veritabanında bulunmazdı, aramaya girmez (kaydı öbür sözcükler bulur)
+ */
+export const aranabilir = (metin: string): string =>
+  metin
+    .split(/\s+/)
+    .filter((w) => vtKatla(w) === aramaKatla(w))
+    .join(" ");
+
 /**
  * Tür süzgecinin küçük harfi: `lower(translate(metin, TR_BUYUK, TR_KUCUK))` Türkçe harflerde toLocaleLowerCase("tr-TR")
  * ile aynı (I → ı, İ → i). dil-sabit-blok: harf tablosu

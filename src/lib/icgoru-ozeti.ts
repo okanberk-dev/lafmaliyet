@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
+import { tumuMu } from "@/lib/branches";
 import type { Icgoru } from "@/lib/calc/icgoruler";
 import type { Dil } from "@/lib/dil";
 
@@ -95,9 +96,18 @@ const ONEM_ADI: Record<Dil, Record<Icgoru["onem"], string>> = {
   en: { yuksek: "high", orta: "medium", dusuk: "low" },
 };
 
-/** Modele giden satırlar: yalnız başlık, rakam, neden ve önem (bağlantı, kimlik ve şiddet gitmez) */
-export function summaryLines(items: readonly Pick<Icgoru, "baslik" | "rakam" | "neden" | "onem">[], dil: Dil = "tr"): string[] {
-  return items.slice(0, INSIGHT_SUMMARY_MAX_ITEMS).map((x, i) => `${i + 1}. [${ONEM_ADI[dil][x.onem]}] ${x.baslik} — ${x.rakam}. ${x.neden}`);
+/**
+ * Kapsamın özetine giren notlar. Şube seçiliyken nakit uyarısı girmez: o kişinin Nakit planı "Firma geneli" görünümündeyse çıkar,
+ * özet ise kapsamın adıyla saklanıp görünümü "yalnız bu şube" olan yöneticilere de gösterilir (kendi notlarında o uyarı yok)
+ */
+export const ozetNotlari = <T extends Pick<Icgoru, "tur">>(items: readonly T[], scope: string): readonly T[] => (tumuMu(scope) ? items : items.filter((x) => x.tur !== "nakit"));
+
+/**
+ * Modele giden satırlar: yalnız başlık, rakam, neden ve önem (bağlantı, kimlik ve şiddet gitmez). Harcama artışında kişinin yazdığı
+ * kategori adı gitmez: onun yerine notun `ozetBaslik`'ı
+ */
+export function summaryLines(items: readonly Pick<Icgoru, "baslik" | "ozetBaslik" | "rakam" | "neden" | "onem">[], dil: Dil = "tr"): string[] {
+  return items.slice(0, INSIGHT_SUMMARY_MAX_ITEMS).map((x, i) => `${i + 1}. [${ONEM_ADI[dil][x.onem]}] ${x.ozetBaslik ?? x.baslik} — ${x.rakam}. ${x.neden}`);
 }
 
 /** Girdinin parmak izi */

@@ -24,18 +24,19 @@ type Suzgec = Required<Pick<EskiIslemGirdisi, "aralik">> & { bas: string; bit: s
 /**
  * Ayarlar › İşlem geçmişi › Daha eski kayıtlar (docs/AYARLAR.md § 11): kartın son 60 kaydının ötesi. Tarih aralığı, tür,
  * kişi ve arama sunucuda (eskiIslemKayitlari); 50'şer kayıt, "Daha fazla" sonrakini ekler. "Görünen listeyi CSV indir"
- * yalnız o an yüklenmiş kayıtları indirir. Kartın araması ve türü açılışta buraya taşınır. Yalnız okur.
+ * yalnız o an yüklenmiş kayıtları indirir. Kartın araması ve türü açılışta buraya taşınır; `bas` ve `bit` varsa (adresteki
+ * aralık) özel aralıkla açılır. Yalnız okur.
  */
-export function OlderActivity({ initial }: { initial: { ara: string; tur: string } }) {
+export function OlderActivity({ initial }: { initial: { ara: string; tur: string; bas?: string; bit?: string } }) {
   const dil = useDil();
   const { tarih } = useBicim();
   const metin = islemGecmisiMetin(dil);
   const m = metin.eski;
   const [pending, run] = useActionTransition();
   const [form, setForm] = useState<Suzgec>(() => ({
-    aralik: "ay",
-    bas: "",
-    bit: "",
+    aralik: initial.bas && initial.bit ? "ozel" : "ay",
+    bas: initial.bas ?? "",
+    bit: initial.bit ?? "",
     tur: (ACTIVITY_KIND_IDS as readonly string[]).includes(initial.tur) ? initial.tur : "",
     kisi: "",
     ara: initial.ara.slice(0, ESKI_ARAMA_EN_COK),
@@ -71,7 +72,7 @@ export function OlderActivity({ initial }: { initial: { ara: string; tur: string
     );
   };
 
-  // Açılışta kartın araması ve türüyle bu ay
+  // Açılışta kartın araması ve türüyle bu ay ya da adresteki aralık
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current) return;

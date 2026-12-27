@@ -68,10 +68,10 @@ export function ActivityItem({
       </span>
       <span className="min-w-0 flex-1 pt-px">
         <span className="flex items-baseline justify-between gap-3">
-          <span className={cn("min-w-0 text-[15px] font-semibold tracking-[-0.01em] text-ink", wrap ? "text-pretty" : "truncate")}>{title}</span>
+          <span className={cn("min-w-0 text-[15px] font-semibold tracking-[-0.01em] text-ink", wrap ? "text-pretty break-words" : "truncate")}>{title}</span>
           {aside ? <span className="shrink-0 text-[13px] text-ink-mute tabular">{aside}</span> : null}
         </span>
-        {description ? <span className={cn("mt-0.5 block text-[13px] leading-[1.35] text-ink-mute", !wrap && "line-clamp-2")}>{description}</span> : null}
+        {description ? <span className={cn("mt-0.5 block text-[13px] leading-[1.35] text-ink-mute", wrap ? "break-words" : "line-clamp-2")}>{description}</span> : null}
       </span>
       {dot ? (
         <OnemNoktasi acil={dot === "danger"} label={dotLabel} className={cn("mt-2 size-2 shrink-0 rounded-full", dot === "danger" ? "bg-bad" : "bg-[#007aff] dark:bg-info")} />

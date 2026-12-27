@@ -326,7 +326,8 @@ değişmedi.
 
 - **Daha eski kayıtlar.** Kartın başlığındaki "Daha eski kayıtlar" düğmesi (ya da eşleşen işlem bulunamayınca "Daha eski
   kayıtlarda ara") kartı arşiv görünümüne geçirir; kartın arama metni ve türü yanında gelir. "Son işlemler" düğmesi kartın
-  ilk hâline döner. Arşivde süzgeçler sunucuda çalışır ve seçilen aralıktaki BÜTÜN kayıtlara bakar:
+  ilk hâline döner. Adreste aralığın iki ucu varsa (`?ara=…&bas=2026-11-23&bit=2026-12-20#gecmis`; İçgörüler'in "sık tükenen"
+  bağlantısı) kart arşiv görünümü ve o özel aralıkla açılır. Arşivde süzgeçler sunucuda çalışır ve seçilen aralıktaki BÜTÜN kayıtlara bakar:
   - **Aralık:** bu hafta (pazartesiden bugüne), bu ay, geçen ay ya da özel (iki gün seçilir; en çok 366 gün, iki uç dahil).
     Günler kartın saat dilimindedir (Türkiye saati): günün ilk ve son anı dahil.
   - **Tür:** kartın tür listesiyle ve kartın kuralıyla (işlem adı küçük harfe çevrilir, türler sırayla denenir, ilk eşleşen

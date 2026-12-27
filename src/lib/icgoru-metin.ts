@@ -64,12 +64,49 @@ export const icgoruMetin = katalog("içgörüler", {
       rakam: (urun: string, once: string, sonra: string) => `En çok: ${urun} marj ${once} → ${sonra}`,
       neden: "Maliyeti artan ürünlerden, artıştan önce hedefteyken şimdi “Dikkat” ya da “Düşük kâr” durumuna geçenler (hedef maliyet oranı Ayarlar'da).",
     },
+    gider: {
+      kim: (kategori: string) => `“${kategori}” harcaması`,
+      /** Günlük yapay zekâ özetine giden başlıkta kategorinin adı yok */
+      adsiz: "bir harcama kategorisi",
+      ustunde: (oran: string) => `${oran} üstünde`,
+      kati: (kat: string) => `${kat} katı`,
+      /** `olcu`: ustunde ya da kati; `suren`: ay bitmedi, tutar ayın bugüne kadarki kısmı */
+      konu: (kim: string, olcu: string, ay: number, suren: boolean) => `${kim} önceki ${ay} ayın ortalamasının ${suren ? "şimdiden " : ""}${olcu}`,
+      rakam: (tutar: string, ay: string, n: number, ortalama: string, fark: string) => `${tutar} · ${ay} (önceki ${n} ayın ortalaması ${ortalama}, ${fark})`,
+      aylar: (ay: readonly string[]) => (ay.length > 1 ? `${ay.slice(0, -1).join(", ")} ve ${ay[ay.length - 1]}` : ay.join("")),
+      neden: (aylar: string, ortakHaric: boolean) => `Gelir-gider'deki aynı satırın ${aylar} ortalamasıyla karşılaştırıldı${ortakHaric ? "; işletme geneli kayıtlar sayılmadı" : ""}.`,
+    },
+    nakit: {
+      /** `gun` bulunma ekiyle: "23 Aralık'ta" */
+      konu: (gun: string) => `${gun} para yetmeyebilir`,
+      isletme: (konu: string) => `İşletme geneli: ${konu}`,
+      rakam: (eksi: string, bakiye: string, gunOnce: number) => `Tahmini ${eksi} · bakiye ${bakiye} (${gunOnce ? `${gunOnce} gün önce` : "bugün"} girildi)`,
+      neden: "Nakit planı: o güne kadar planlanan ödemeler, beklenen satış girişi ve son girilen bakiye ile hesaplandı.",
+    },
+    tukenen: {
+      konu: (urun: string, hafta: number, gun: number) => `${urun} son ${hafta} haftada ${gun} ayrı gün Tükendi yapıldı`,
+      rakam: (gun: number, son: string) => `${gun} gün · son kez ${son}`,
+      /** `subesiz`: "Tümü" seçiliyken yapılan (şubesiz) işaretler de sayıldı */
+      neden: (subesiz: boolean): string =>
+        subesiz
+          ? "Panelin Tükenenler kartından yapılan işaretler sayıldı; kasada ve sitede kapatılanlar bu sayıda yok."
+          : "Panelin Tükenenler kartından bu şube seçiliyken yapılan işaretler sayıldı; “Tümü” seçiliyken, kasada ve sitede kapatılanlar bu sayıda yok.",
+    },
+    karaoke: {
+      konu: (nerede: string, oran: string) => `karaoke ${nerede} arası ${oran} dolu`,
+      rakam: (oran: string, genel: string) => `Bu saatlerde ${oran} · genel doluluk ${genel}`,
+      neden: "Son 4 haftanın en boş saatleri; bugün sayılmaz.",
+    },
     bak: {
       kasa: "Kasa raporları",
       zayi: "Zayi ve ikram",
       kayip: "Kayıp önleme",
       iscilik: "İşçilik / ciro",
       zamlar: "Ürünler › zamlar",
+      gelirGider: "Gelir-gider",
+      nakit: "Nakit planı",
+      gecmis: "İşlem geçmişi",
+      doluluk: "Karaoke doluluğu",
     },
     kart: {
       baslik: "İçgörüler",
@@ -144,12 +181,45 @@ export const icgoruMetin = katalog("içgörüler", {
       rakam: (urun, once, sonra) => `Most affected: ${urun} margin ${once} → ${sonra}`,
       neden: "Products whose cost rose and that were on target before the rise but are now “Attention” or “Low profit” (the target cost ratio is in Settings).",
     },
+    gider: {
+      kim: (kategori) => `spending on “${kategori}”`,
+      adsiz: "spending in one category",
+      ustunde: (oran) => `${oran} above`,
+      kati: (kat) => cogul(kat, "time", "times"),
+      konu: (kim, olcu, ay, suren) => `${kim} is ${suren ? "already " : ""}${olcu} the average of the previous ${cogul(ay, "month", "months")}`,
+      rakam: (tutar, ay, n, ortalama, fark) => `${tutar} · ${ay} (average of the previous ${cogul(n, "month", "months")} ${ortalama}, ${fark})`,
+      aylar: (ay) => (ay.length > 1 ? `${ay.slice(0, -1).join(", ")} and ${ay[ay.length - 1]}` : ay.join("")),
+      neden: (aylar, ortakHaric) => `Compared with the ${aylar} average of the same row in Income & expenses${ortakHaric ? "; business-wide records are not counted" : ""}.`,
+    },
+    nakit: {
+      konu: (gun) => `money may run short on ${gun}`,
+      isletme: (konu) => `Whole business: ${konu}`,
+      rakam: (eksi, bakiye, gunOnce) => `Estimated ${eksi} · balance ${bakiye} (entered ${gunOnce ? `${cogul(gunOnce, "day", "days")} ago` : "today"})`,
+      neden: "Cash plan: based on payments planned up to that day, expected sales and the last balance entered.",
+    },
+    tukenen: {
+      konu: (urun, hafta, gun) => `${urun} was marked sold out on ${cogul(gun, "day", "different days")} in the last ${cogul(hafta, "week", "weeks")}`,
+      rakam: (gun, son) => `${cogul(gun, "day", "days")} · last on ${son}`,
+      neden: (subesiz) =>
+        subesiz
+          ? "Counts marks made from the panel’s Sold out card; closures at the till or on the site are not included."
+          : "Counts marks made from the panel’s Sold out card with this branch selected; closures made under “All branches”, at the till or on the site are not included.",
+    },
+    karaoke: {
+      konu: (nerede, oran) => `karaoke is ${oran} full ${nerede}`,
+      rakam: (oran, genel) => `These hours ${oran} · overall ${genel}`,
+      neden: "The quietest hours of the last 4 weeks; today is not counted.",
+    },
     bak: {
       kasa: "Cash reports",
       zayi: "Waste & comps",
       kayip: "Loss prevention",
       iscilik: "Labour / revenue",
       zamlar: "Products › price rises",
+      gelirGider: "Income & expenses",
+      nakit: "Cash plan",
+      gecmis: "Activity log",
+      doluluk: "Karaoke occupancy",
     },
     kart: {
       baslik: "Insights",
