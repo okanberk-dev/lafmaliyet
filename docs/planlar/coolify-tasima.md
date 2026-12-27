@@ -23,8 +23,8 @@ Belgede sunucu adresi, gerçek alan adı, kimlik, anahtar ya da parola yoktur; d
 | Parça | Nerede | Ömrü |
 | --- | --- | --- |
 | Yeni veritabanı | Coolify'da ayrı bir proje, Postgres 18, kendi iç ağında; dışarıya açılmaz | Kalıcı |
-| Kapı | Coolify'da küçük bir aktarıcı (`scripts/tasima/`): Vercel'deki panelin veritabanına şifreli ulaştığı tek yol. Sunucuda yeni port açılmaz | Panel de sunucuya taşınınca kaldırılır |
-| Taşıma görevi | `scripts/tasima/gorev.mjs`: kopyalar, karşılaştırır, işaretler. Her başlatmada tek iş yapar (`KIP`) | Taşıma bitince kaldırılır |
+| Kapı | Coolify'da küçük bir aktarıcı (`scripts/tasima/compose.kapi.yml`): Vercel'deki panelin veritabanına şifreli ulaştığı tek yol. Sunucuda yeni port açılmaz, içeri yalnız panelin kullanıcısı girer | Panel de sunucuya taşınınca kaldırılır |
+| Taşıma görevi | `scripts/tasima/gorev.mjs` (`compose.gorev.yml` ile): kopyalar, karşılaştırır, işaretler. Her başlatmada tek iş yapar (`KIP`) | Taşıma bitince kaldırılır |
 | Panelin kodu | Hangi veritabanının kullanılacağı, yarım kopyaya geçmeme, taşınma sırasındaki yanıtlar (§ 3) | Kalıcı |
 
 ## 3. Panelin kodu
@@ -59,6 +59,7 @@ bir gizli saklanmaz. Görevin kendi kopyası `scripts/tasima/gorev.mjs`'dedir; i
 **Taşınırken** eski veritabanı salt okunurdur, her yazma Postgres'in `25006` koduyla düşer (`src/server/db/tasiniyor.ts`):
 
 - Panelde kaydeden kişi yukarıdaki cümleyi görür (iki dilde: `src/lib/tasiniyor-metin.ts`). Yazdığı form açık kalır.
+- Dondurma anında açık bağlantılar kapatılır: tam o saniyede yüklenen bir ekran bir kez hata verebilir, yenileyince açılır.
 - Kasaların, AsilPOS Uzaktan'ın ve sitenin yazdığı bütün uçlar `503` ve `Retry-After` döner; asla `4xx` ya da `200`. Kasa
   `503`'te kaydı saklar ve yeniden gönderir. Yeni eklenen uç bu kuralı atlayamaz (`tests/tasiniyor.test.ts`); gerçek salt okunur
   veritabanıyla denemesi `tests/tasiniyor-db.test.ts`.
@@ -81,7 +82,7 @@ Görev her adımda `KIP` ve **yeni bir** `KOSU` değeriyle başlatılır; aynı 
 | 4 | Vercel'e `TASIMA_ALICI` (görevin açık anahtarı) eklenir, canlı derleme başlatılır | Günlükte iki `TAŞIMA` satırı |
 | 5 | Görev `kur` (panelin açık anahtarıyla), kapı açılır | Mühürlü yeni adres yazıldı |
 | 6 | Görev `bak`, sonra `prova` | `prova` "EKSİKSİZ" der ve ne kadar sürdüğü bellidir |
-| 7 | Mühürlü adres Vercel'e `PANEL_DATABASE_URL_SIFRELI` olarak eklenir. **Yayın yapılmaz** | |
+| 7 | Mühürlü adres Vercel'e `PANEL_DATABASE_URL_SIFRELI` olarak, yalnız Production ortamına eklenir. **Yayın yapılmaz** | |
 | 8 | Sakin bir anda görev `son` | `EKSİKSİZ: … birebir aynı` |
 | 9 | Hemen canlı derleme | Günlükte `Veritabanı: yeni`; `/api/health` `yer: yeni` der |
 | 10 | § 5'teki denetimler | Hepsi tamam |

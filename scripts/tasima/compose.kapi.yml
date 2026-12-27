@@ -1,0 +1,136 @@
+# Kapı: panel sunucunun dışındayken veritabanına ulaştığı tek yol. Sunucuda yeni bir kapı açmaz: bağlantı sunucunun 443'üne gelir, Traefik
+# TLS'i (gerçek sertifikayla) açar ve buraya verir, HAProxy veritabanına iletir. Panel aynı sunucuya taşınınca bu servis kaldırılır.
+#
+# Doldurulacak yer tutucular (yalnız sunucudaki kopyada, depoda değil):
+#   __ALAN_ADI__             panelin bağlanacağı ad (KAPI değerindeki)
+#   __VERITABANI_SUNUCUSU__  veritabanının Docker ağındaki adı
+#   __VERITABANI_AGI__       o Docker ağı; Traefik de bu ağda olmalı
+#
+# Neden nginx değil HAProxy:
+# - Veritabanı yeniden başlayınca ya da iç adresi değişince adı kendisi yeniden sorar; açık kaynak nginx'in `stream` bölümünde bunun için
+#   değişkenli `proxy_pass` gerekir, o da sıra ve sağlık denetimi bilmez.
+# - Bağlantı sayısının sınırı var ve sınır dolunca yeni gelen reddedilmez, 10 saniye sırada bekler.
+# - Veritabanı kapalıyken Postgres dilinde hata verebilir (57P03). Bağlantı yalnız kapatılsaydı panelin kitaplığı (postgres.js) sonsuza
+#   dek yeniden denerdi: sayfa da kasa da yanıt alamadan beklerdi.
+# - İlk pakete bakabilir: içeri yalnız `panel` kullanıcısı `panel` veritabanı için girer. Süper kullanıcı `tasima` (taşıma bitene kadar
+#   durur) internetten denenemez bile.
+#
+# Süreler: panelin havuzu boş bağlantıyı 5 saniyede, her bağlantıyı 5 dakikada kapatır; göç, yedek ve uzun bir sorgu ise dakikalarca sessiz
+# kalabilir. Sessizlik sınırı bu yüzden 1 saattir. Karşısı yok olmuş bağlantıyı boştayken TCP yoklaması (tcpka) 2
+# dakikada, yanıt beklerken de onaylanmayan veri (tcp-ut) 20 saniyede kapatır.
+services:
+  kapi:
+    image: haproxy:3.2-alpine
+    restart: unless-stopped
+    mem_limit: 96m
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ulimits:
+      nofile: 4096
+    entrypoint: ["/bin/sh", "-ec"]
+    # Ayarda dolar işareti yoktur: Compose ve Coolify onu değişken sanır
+    command:
+      - |
+        cat > /tmp/kapali.lua <<'LUA'
+        core.register_service("kapali", "tcp", function(baglanti)
+          baglanti:receive(8)
+          local alanlar = "SFATAL\0VFATAL\0C57P03\0Mveritabanı şu an kapalı (kapı)\0\0"
+          baglanti:send("E" .. string.pack(">I4", #alanlar + 4) .. alanlar)
+        end)
+        LUA
+        cat > /tmp/haproxy.cfg <<'AYAR'
+        global
+          maxconn 400
+          tune.lua.bool-sample-conversion normal
+          lua-load /tmp/kapali.lua
+
+        defaults
+          mode tcp
+          timeout connect 5s
+          timeout queue 10s
+          timeout client 1h
+          timeout server 1h
+          timeout client-fin 30s
+          timeout server-fin 30s
+          option clitcpka
+          option srvtcpka
+          clitcpka-idle 60s
+          clitcpka-intvl 15s
+          clitcpka-cnt 4
+          srvtcpka-idle 60s
+          srvtcpka-intvl 15s
+          srvtcpka-cnt 4
+          retries 3
+
+        resolvers docker
+          nameserver ad 127.0.0.11:53
+          resolve_retries 3
+          timeout resolve 1s
+          timeout retry 1s
+          # Yeni adres 2 saniyede görülür; ad sunucusunun anlık susması ise açık bağlantıları etkilemez
+          hold valid 2s
+          hold obsolete 2s
+          hold nx 5s
+          hold other 30s
+          hold refused 30s
+          hold timeout 30s
+
+        frontend kapi
+          bind :5432 tcp-ut 20s
+          default_backend veritabani
+          # Postgres'in ilk paketi: uzunluk, sürüm 3.x, "user" "panel" "database" "panel". Uymayan bağlantı veritabanına hiç ulaşmaz
+          tcp-request inspect-delay 10s
+          acl sorgu_iptali req.payload(0,8),hex -m str 0000001004D2162E
+          acl tam_paket req.payload_lv(0,4,0) -m found
+          acl panel req.payload_lv(0,4,0),hex -m reg ^........000300..757365720070616E656C0064617461626173650070616E656C00
+          # Aynı ad ikinci kez yazılırsa Postgres sonuncusuna uyar: bu dört değerden sonra (33. bayt) yeniden geçemez. Pakete bütün olarak
+          # bakılır; "kalan her şey" (req.payload(33,0)) istenseydi HAProxy fazlası gelir mi diye her bağlantıyı 10 saniye bekletirdi
+          acl ikinci_ad req.payload_lv(0,4,0),hex -m reg ^(..){33}(..)*00(75736572|6461746162617365)00
+          tcp-request content accept if sorgu_iptali
+          tcp-request content reject if tam_paket ikinci_ad
+          tcp-request content use-service lua.kapali if tam_paket panel { nbsrv(veritabani) eq 0 }
+          tcp-request content accept if tam_paket panel
+          tcp-request content reject
+
+        backend veritabani
+          # Veritabanı 200 bağlantı kabul eder: 50'si yedeğe, göreve ve bakıma kalır
+          server veritabani __VERITABANI_SUNUCUSU__:5432 maxconn 150 check inter 3s fastinter 1s downinter 1s fall 3 rise 1 tcp-ut 20s resolvers docker init-addr none
+
+        frontend saglik
+          bind 127.0.0.1:8404
+          mode http
+          timeout client 5s
+          monitor-uri /
+        AYAR
+        exec haproxy -W -db -f /tmp/haproxy.cfg
+    # Yalnız kapının kendisine bakar: veritabanı kapalıyken kapı "sağlıksız" sayılsaydı Traefik yolu kaldırır, dönüş gecikirdi
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8404/"]
+      # İlk sağlık sorusu bilerek 10. saniyede: Traefik kapıyı ancak sağlıklı olunca açar, açılırken kapsayıcıları listelediği
+      # birkaç saniyede gelen haberi ise kaçırır. Sunucu yeniden başlayınca ikisi birlikte açılır; kapı o arada sağlıklı olsaydı yolu açılmazdı.
+      # "Sağlıksız" kapının yolu kapanır, başka yararı yoktur: yavaşlayan sunucuda panel düşmesin diye ancak 2 dakika sonra denir.
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=__VERITABANI_AGI__
+      - traefik.tcp.routers.panel-veri.rule=HostSNI(`__ALAN_ADI__`)
+      - traefik.tcp.routers.panel-veri.entrypoints=https
+      - traefik.tcp.routers.panel-veri.tls=true
+      - traefik.tcp.routers.panel-veri.tls.certresolver=letsencrypt
+      - traefik.tcp.routers.panel-veri.service=panel-veri
+      - traefik.tcp.services.panel-veri.loadbalancer.server.port=5432
+    networks:
+      - veritabani
+
+networks:
+  veritabani:
+    external: true
+    name: __VERITABANI_AGI__

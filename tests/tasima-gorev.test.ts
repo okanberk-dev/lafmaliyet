@@ -166,6 +166,11 @@ test("süzgeç: adresin her parçası, her yazılışıyla ve IP'ler [gizli] olu
   }
   // Tanınmayan ama belli ki sunucu adı olan yazılar da
   assert.equal(s.suz("compute.eu-central-1.aws.neon.tech yanıt vermedi").includes("neon.tech"), false);
+  // Süzgecin önceden bilemeyeceği adlar: sertifikanın içindeki ad, çözülemeyen ad
+  for (const [satir, kalmaz] of [
+    ['server certificate for "baska-ad.deneme.test" (and 2 other names) does not match host name "x.deneme.test"', "deneme.test"], ['could not translate host name "bilinmeyen.deneme.test" to address', "deneme.test"],
+    ['connection to server at "aradaki.deneme.test", port 5432 failed', "deneme.test"], ['connection to server on socket "/gizli/yol/.s.PGSQL.5432" failed', "gizli/yol"],
+  ]) assert.equal(s.suz(satir).includes(kalmaz), false, satir);
 });
 
 test("süzgeç: olağan yazıya dokunmaz", () => {
@@ -351,12 +356,52 @@ test("karşılaştırma: panel yazarken alınan provada sayaç iki okumanın ara
   assert.equal(g.farkBul({ ...eski, sayaclarSonra: resim().sayaclar }, { ...y, sayaclar: { ...y.sayaclar, "public.a_id_seq": { ...y.sayaclar["public.a_id_seq"], son: "11" } } }).farklar.length, 1);
 });
 
+test("işlem sayacı: satırda saklanan numaraların ötesine geçmeyen kopya eksiktir", () => {
+  // Stok defterinin tetikleri saklanan numarayı o anki işlemin numarasıyla karşılaştırır: eşitlik bile yeter
+  const dene = (saklanan: bigint, sayac: bigint) => g.farkBul(resim(), { ...resim(), islemNo: { saklanan, sayac } }).farklar;
+  assert.deepEqual(dene(500n, 501n), []);
+  assert.deepEqual(dene(0n, 3n), [], "numara saklayan satır yok");
+  for (const sayac of [500n, 499n, 3n]) assert.match(dene(500n, sayac).join(), /işlem sayacı.*500/i);
+});
+
+test("işlem sayacının hedefi: eskisinin de saklananın da ötesi; çok uzaksa saklananın ötesi yeter, o da uzaksa kopya başlamaz", () => {
+  const h = (saklanan: bigint, eskiSayac: bigint, yeniSayac = 800n) => g.islemNoHedefi({ saklanan, eskiSayac, yeniSayac });
+  assert.equal(h(400_000n, 500_000n), 501_000n);
+  assert.equal(h(700_000n, 500_000n), 701_000n, "eskisi de başka sunucudan taşınmışsa saklanan numara sayacından büyük olabilir");
+  assert.equal(h(400_000n, 9_000_000_000n), 401_000n);
+  assert.equal(h(0n, 9_000_000_000n), 1000n, "numara saklayan satır yoksa ilerletmek şart değil");
+  assert.equal(h(8_999_999_999n, 9_000_000_000n), null);
+  assert.equal(h(8_999_999_999n, 9_000_000_000n, 8_999_000_000n), 9_000_001_000n, "sınır uzaklıkladır, numarayla değil");
+});
+
+test("sıralama uyarısı: yalnız C ve C.UTF-8 sıralaması uyarısız geçer", () => {
+  const u = (saglayici: string, sirala: string, yerel: string | null = null) => g.siralamaUyarisi({ saglayici, sirala, yerel });
+  for (const x of ["C", "C.UTF-8", "C.utf8", "POSIX"]) assert.equal(u("c", x), null, x);
+  assert.equal(u("b", "tr_TR.UTF-8", "C.UTF-8"), null, "yerleşik sağlayıcıda geçerli olan datlocale'dir");
+  assert.match(u("c", "en_US.UTF-8")!, /en_US\.UTF-8/);
+  assert.match(u("i", "C.UTF-8", "tr-TR")!, /tr-TR/);
+  assert.match(u("d", "C.UTF-8", null)!, /C\.UTF-8/, "tanınmayan sağlayıcı");
+});
+
+test("ayar yazılırken: sunucunun bilmediği (noktalı) ayarın değeri gizli olabilir, yazılmaz", () => {
+  assert.equal(g.ayarYaz("search_path", "public"), "search_path=public");
+  assert.equal(g.ayarYaz("panel.anahtar", PAROLA), "panel.anahtar (değeri yazılmaz)");
+  const [a, b] = [resim(), resim()];
+  a.ayarlar["panel.anahtar"] = PAROLA;
+  for (const deger of [undefined, "baska-gizli"]) {
+    if (deger) b.ayarlar["panel.anahtar"] = deger;
+    const { farklar } = g.farkBul(a, b);
+    assert.match(farklar.join(), /ayar panel\.anahtar/);
+    assert.equal([PAROLA, "baska-gizli"].filter((x) => farklar.join().includes(x)).length, 0);
+  }
+});
+
 test("son satır: EKSİKSİZ ya da farklarıyla EKSİK", () => {
-  assert.equal(g.sonSatir({ farklar: [], notlar: [], ilerleyen: 0 }, resim()), "EKSİKSİZ: 2 tablo, 3 satır, 2 sayaç birebir aynı");
-  assert.equal(g.sonSatir({ farklar: [], notlar: [], ilerleyen: 1 }, resim()), "EKSİKSİZ: 2 tablo, 3 satır, 2 sayaç birebir aynı (1 sayaç kopya sürerken ilerledi, yenisi iki okumanın arasında)");
-  assert.equal(g.sonSatir({ farklar: ["bir", "iki"], notlar: [], ilerleyen: 0 }, resim()), "EKSİK: 2 fark: bir; iki");
+  assert.equal(g.sonSatir({ farklar: [], ilerleyen: 0 }, resim()), "EKSİKSİZ: 2 tablo, 3 satır, 2 sayaç birebir aynı");
+  assert.equal(g.sonSatir({ farklar: [], ilerleyen: 1 }, resim()), "EKSİKSİZ: 2 tablo, 3 satır, 2 sayaç birebir aynı (1 sayaç kopya sürerken ilerledi, yenisi iki okumanın arasında)");
+  assert.equal(g.sonSatir({ farklar: ["bir", "iki"], ilerleyen: 0 }, resim()), "EKSİK: 2 fark: bir; iki");
   const cok = Array.from({ length: 40 }, (_, i) => `fark ${i}`);
-  assert.match(g.sonSatir({ farklar: cok, notlar: [], ilerleyen: 0 }, resim()), /^EKSİK: 40 fark: fark 0; .*fark 11; … \(ötekiler yukarıda\)$/);
+  assert.match(g.sonSatir({ farklar: cok, ilerleyen: 0 }, resim()), /^EKSİK: 40 fark: fark 0; .*fark 11; … \(ötekiler yukarıda\)$/);
 });
 
 // ------------------------------------------------------------------------------------------------ dosya olarak çalışınca

@@ -5,13 +5,14 @@
 // Çalıştırma (Docker, openssl ve Node 24 ister; gizli ve gerçek adres istemez, internete yalnız imaj indirmek için çıkar):
 //   node scripts/tasima/deneme.mjs                          hepsi (15 dakika kadar)
 //   node scripts/tasima/deneme.mjs --surum=17 --parca=tam   tek sürüm, tek bölüm
-// Bölümler: tam, bozma, kopma, kapali, disk, sinirda, olcum. `olcum` yalnız adıyla istenince koşar (500 MB veri).
-// TASIMA_IMAJ: postgres:18-alpine + nodejs içeren hazır imaj (yoksa kurulur). Kapsayıcılar her koşuda yeni adla açılır, silinmez: sonunda
-// yalnız durdurulur, verileri bellektedir.
+// Bölümler: compose, kapi (eski sunucu istemez), tam, bozma, kopma, kapali, disk, sinirda, olcum. `olcum` yalnız adıyla istenince koşar.
+// TASIMA_IMAJ: postgres:18-alpine + nodejs içeren hazır imaj (yoksa kurulur). TASIMA_TRAEFIK: Traefik imajı. Sunucular bölüm bitince durdurulur; kapsayıcı da
+// verisi de o anda kendiliğinden gider (--rm), koşular diskte birikmez. compose bölümlerinin kapsayıcıları durmuş kalır, verileri yoktur.
+// Diskte 3 GB'tan az yer varsa bölüm başlamaz.
 
-import { execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, statfsSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -26,10 +27,11 @@ const BURASI = dirname(fileURLToPath(import.meta.url));
 const KOK = join(BURASI, "../..");
 const secenek = (ad) => process.argv.find((x) => x.startsWith(`--${ad}=`))?.slice(ad.length + 3).split(",");
 const SURUMLER = (secenek("surum") ?? ["16", "17", "18"]).map(Number);
-const PARCALAR = secenek("parca") ?? ["tam", "bozma", "kopma", "kapali", "disk", "sinirda"];
+const PARCALAR = secenek("parca") ?? ["compose", "kapi", "tam", "bozma", "kopma", "kapali", "disk", "sinirda"];
 const KOSU = `lm-tasima-${new Date().toISOString().slice(5, 19).replace(/[-T:]/g, "")}-${randomBytes(2).toString("hex")}`;
 const YER = mkdtempSync(join(process.env.TASIMA_YER ?? tmpdir(), `${KOSU}-`));
-const AG = KOSU;
+/** Bütün koşular aynı ağı kullanır: Docker'ın ağ adresleri sınırlıdır */
+const AG = "lm-tasima-deneme";
 
 /** Uydurma gizliler: hiçbir çıktıda görünmemeli. Sınama yalnız sayısını yazar */
 const GIZLI = { eskiParola: `uydurma/${randomBytes(9).toString("base64")}+'"?&%ğ`, eskiRol: `sahip_${randomBytes(3).toString("hex")}`, eskiVt: `eskivt_${randomBytes(3).toString("hex")}`, eskiAd: `ep-${randomBytes(3).toString("hex")}-uydurma` };
@@ -42,10 +44,21 @@ suzgec.ad(GIZLI.eskiRol, GIZLI.eskiVt, GIZLI.eskiAd);
 const yaz = (x) => console.log(suzgec.suz(String(x)));
 
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
-const docker = (...a) => execFileSync("docker", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }).trim();
+const docker = (is, ...a) => execFileSync("docker", [is, ...(is === "run" ? ["--rm"] : []), ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }).trim();
 const sonuclar = [];
 const kaplar = [];
 let bolum = "";
+/** `ilk`ten sonra açılanlar durur; bitmiş görevler çoktan gitmiştir, onları bulamayan komutun hatası beklenir */
+function kaplariDurdur(ilk = 0) {
+  const biten = kaplar.splice(ilk);
+  if (biten.length && !process.env.TASIMA_ACIK_KALSIN) spawnSync("docker", ["stop", "-t", "1", ...biten], { stdio: "ignore" });
+}
+const EN_AZ_GB = 3;
+function yerVarMi() {
+  const { bavail, bsize } = statfsSync(YER);
+  const gb = (bavail * bsize) / 2 ** 30;
+  if (gb < EN_AZ_GB) throw new Error(`Diskte ${gb.toFixed(1)} GB yer kaldı, en az ${EN_AZ_GB} GB gerekir: deneme durdu`);
+}
 function dogru(ad, kosul, ayrinti = "") {
   sonuclar.push({ ad: `${bolum}: ${ad}`, tamam: Boolean(kosul) });
   yaz(`${kosul ? "  ✓" : "  ✗ DÜŞTÜ"} ${ad}${kosul ? "" : `\n      ${String(ayrinti).slice(0, 3000)}`}`);
@@ -75,6 +88,10 @@ function sertifikalar() {
   ossl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "eski.key", "-out", "eski.csr", "-subj", `/CN=${ESKI_SUNUCU}`);
   writeFileSync(join(YER, "ek.cnf"), `subjectAltName=DNS:${ESKI_SUNUCU}\n`);
   ossl("x509", "-req", "-in", "eski.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-out", "eski.crt", "-extfile", "ek.cnf");
+  // Kapının (Traefik) ve sahte dosya sunucusunun sertifikası
+  ossl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "kapi.key", "-out", "kapi.csr", "-subj", "/CN=veri.deneme.test");
+  writeFileSync(join(YER, "kapi.cnf"), "subjectAltName=DNS:veri.deneme.test,DNS:komsu.deneme.test,DNS:raw.githubusercontent.com\n");
+  ossl("x509", "-req", "-in", "kapi.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-out", "kapi.crt", "-extfile", "kapi.cnf");
   const oku = (x) => readFileSync(join(YER, x), "utf8");
   return { key: oku("eski.key"), cert: oku("eski.crt") };
 }
@@ -97,8 +114,8 @@ async function hazirOlsun(kap, kullanici, vt) {
 }
 
 /** Neon'a benzeyen eski sunucu; `disk`: bellek yerine diskte tutulsun (ölçüm) */
-async function eskiSunucu(surum, tls, { disk = false } = {}) {
-  const kap = `${KOSU}-eski${surum}`;
+async function eskiSunucu(surum, tls, { disk = false, ad = "eski" } = {}) {
+  const kap = `${KOSU}-${ad}${surum}`;
   const veri = surum >= 18 ? "/var/lib/postgresql" : "/var/lib/postgresql/data";
   const uzanti = "comment = 'Uydurma neon uzantısı'\ndefault_version = '1.0'\nrelocatable = false\nschema = neon\n";
   docker("run", "-d", "--name", kap, "--network", AG, ...(disk ? [] : ["--tmpfs", `${veri}:size=1500m`]), "-e", "POSTGRES_USER=bulut_yonetici", "-e", `POSTGRES_PASSWORD=${randomBytes(12).toString("hex")}`,
@@ -126,6 +143,8 @@ async function eskiVeri(kap, surum, vt = GIZLI.eskiVt) {
   await sql.end();
   dogru(`${surum}: panelin bütün tablolarında satır var`, !kalan.length && !bos, `${kalan.join("\n")} ${bos}`);
   icinden(kap, GIZLI.eskiRol, vt, readFileSync(join(BURASI, "deneme/nesneler.sql"), "utf8"), "-h", "127.0.0.1", "-v", `surum=${surum}`, "sahip");
+  // Saklanan işlem numarası eski sunucunun kendi sayacından büyük: eskisi de bir zamanlar başka yerden taşınmış olabilir
+  icinden(kap, "bulut_yonetici", vt, "set session_replication_role = replica; update stock_ledger_periods set created_txid = pg_snapshot_xmax(pg_current_snapshot())::text::bigint + 1200000 where status = 'muhurlu'");
   icinden(kap, "bulut_yonetici", vt, `
     create schema neon; create extension neon schema neon; create table neon.ic_tablo (a int); insert into neon.ic_tablo values (1);
     create schema neon_auth authorization "${GIZLI.eskiRol}"; create table neon_auth.kullanicilar (id int); insert into neon_auth.kullanicilar values (1), (2);
@@ -150,7 +169,7 @@ class Is {
     const kap = `${KOSU}-${this.ad}-${this.sayi}`;
     const ortam = { KIP: kip, KOSU: `${kip}-${this.sayi}`, DURUM_KLASORU: "/durum", SSL_CERT_FILE: "/ca.crt", SABIR_SN: "60", ...this.ortam, ...ek };
     kaplar.push(kap);
-    const s = spawn("docker", ["run", "--name", kap, "--network", AG, "--add-host", `${ESKI_SUNUCU}:${this.gecit}`, ...(this.yeniKablo ? ["--add-host", `yeni-kablo.deneme.test:${this.gecit}`] : []), "-v", `${this.durum}:/durum`, "-v", `${join(YER, "ca.crt")}:/ca.crt:ro`,
+    const s = spawn("docker", ["run", "--rm", "--name", kap, "--network", AG, "--add-host", `${ESKI_SUNUCU}:${this.gecit}`, ...(this.yeniKablo ? ["--add-host", `yeni-kablo.deneme.test:${this.gecit}`] : []), "-v", `${this.durum}:/durum`, "-v", `${join(YER, "ca.crt")}:/ca.crt:ro`,
       "-v", `${join(BURASI, "gorev.mjs")}:/gorev/gorev.mjs:ro`, ...dockerEk, ...Object.entries(ortam).flatMap(([k, v]) => ["-e", `${k}=${v}`]), this.imajAdi, "node", "/gorev/gorev.mjs"]);
     const is = { kap, kosu: ortam.KOSU, cikti: "" };
     const al = (d) => {
@@ -181,6 +200,14 @@ class Is {
 }
 const deger = (cikti, ad) => new RegExp(`^${ad}=(\\S+)$`, "m").exec(cikti)?.[1];
 
+/** Panelin kendi kodu (deneme/panel-tarafi.ts); ortamda panelin gerçek değişkenleri yoktur, yalnız verilenler */
+function panelTarafi(ne, ortam) {
+  const { PATH, HOME } = process.env;
+  const cikti = execFileSync("npx", ["tsx", "scripts/tasima/deneme/panel-tarafi.ts", ne], { cwd: KOK, env: { PATH, HOME, ...ortam }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return JSON.parse(cikti.split("\n").find((x) => x.startsWith("{")));
+}
+const AUTH_SECRET = randomBytes(24).toString("base64");
+
 /** Yeni sunucu ve onun için hazırlanmış görev: anahtar + kur + yeniden başlatma */
 async function yeniOrtam(ad, imajAdi, eskiKablo, { disk = false, boyut = "3g", yeniKablodan = false } = {}) {
   const is = new Is(ad, imajAdi, eskiKablo.port, yeniKablodan);
@@ -194,13 +221,20 @@ async function yeniOrtam(ad, imajAdi, eskiKablo, { disk = false, boyut = "3g", y
     "trap 'exit 0' TERM; while :; do if [ -e /tmp/dur ]; then sleep 0.2; else docker-entrypoint.sh postgres -c log_statement=all & wait $!; fi; done");
   kaplar.push(is.yeni);
   await hazirOlsun(is.yeni, "panel", "panel");
-  is.panelCifti = gorev.anahtarCifti();
+  const eskiAdres = `postgresql://${GIZLI.eskiRol}:${encodeURIComponent(GIZLI.eskiParola)}@${ESKI_SUNUCU}:${eskiKablo.port}/${GIZLI.eskiVt}?sslmode=require&channel_binding=require`;
+  // İki satırı panelin derlemesi yazar; mühürlü yeni adresi de panel açar
+  const { sonuc } = panelTarafi("satirlar", { AUTH_SECRET, TASIMA_ALICI: is.acik, DATABASE_URL_UNPOOLED: eskiAdres });
+  is.panelAcar = (kutu) => {
+    const a = panelTarafi("adres", { AUTH_SECRET, PANEL_DATABASE_URL_SIFRELI: kutu ?? "", DATABASE_URL: eskiAdres });
+    if (a.hata || a.sonuc.yer !== "yeni") throw new Error(`Panel yeni adresi açamadı: ${a.hata ?? "eskisini seçti"}`);
+    return a.sonuc.url;
+  };
   let sunucu = is.yeni;
   if (yeniKablodan) {
     is.kablo = await kabloKur({ host: ipsi(is.yeni), port: 5432 });
     sunucu = `yeni-kablo.deneme.test:${is.kablo.port}`;
   }
-  is.ortam = { YENI_SUNUCU: sunucu, KAPI: "veri.deneme.test:443", PANEL_ACIK_ANAHTAR: is.panelCifti.acik, ESKI_ADRES_MUHURLU: gorev.muhurle(is.acik, "eski-adres", `postgresql://${GIZLI.eskiRol}:${encodeURIComponent(GIZLI.eskiParola)}@${ESKI_SUNUCU}:${eskiKablo.port}/${GIZLI.eskiVt}?sslmode=require&channel_binding=require`) };
+  is.ortam = { YENI_SUNUCU: sunucu, KAPI: "veri.deneme.test:443", PANEL_ACIK_ANAHTAR: sonuc.acik, ESKI_ADRES_MUHURLU: sonuc.kutu };
   is.kurSonucu = await is.calistir("kur");
   is.bakim = (sql) => icinden(is.yeni, "bakim", "panel", sql);
   is.satirSayisi = () => Number(is.bakim("select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema', 'tasima') and n.nspname !~ '^pg_'"));
@@ -210,6 +244,11 @@ async function yeniOrtam(ad, imajAdi, eskiKablo, { disk = false, boyut = "3g", y
 
 /** `bicim`: fast (düzgün) ya da immediate (elektrik kesilmiş gibi) */
 const durdur = (is, bicim = "fast") => docker("exec", "-u", "postgres", is.yeni, "sh", "-c", `touch /tmp/dur; pg_ctl stop -m ${bicim}`);
+/** Panelin kendi rolüyle, hiçbir şeyi (sayacı da) değiştirmeyen bir yazma: "yazdı" ya da SQLSTATE */
+const panelYazar = (is) => {
+  const r = spawnSync("docker", ["exec", is.yeni, "psql", "-h", "127.0.0.1", "-U", "panel", "-d", "panel", "-XAtq", "-v", "VERBOSITY=sqlstate", "-c", "update public.branches set name = name where false; select 'yazdı'"], { encoding: "utf8" });
+  return r.stdout.trim() || /ERROR:\s+(\w{5})/.exec(r.stderr)?.[1] || r.stderr;
+};
 async function yenidenBaslat(is, bicim) {
   durdur(is, bicim);
   docker("exec", is.yeni, "mv", "/tmp/dur", "/tmp/durdu");
@@ -288,12 +327,13 @@ async function tam(surum, imajAdi, eski, kablo) {
   const is = await yeniOrtam(`tam${surum}`, imajAdi, kablo);
   dogru("anahtar: açık anahtar ve doğrulayıcı", /^acik1\./.test(is.acik) && is.anahtarSonucu.kod === 0, is.anahtarSonucu.cikti);
   dogru("kur: çıkış 0, yeniden başlatma isteniyor", is.kurSonucu.kod === 0 && /YENİDEN BAŞLATMA GEREKLİ.*max_connections/.test(is.kurSonucu.cikti), is.kurSonucu.cikti);
-  is.panelAdresi = gorev.muhruAc(is.panelCifti.ozel, "yeni-adres", deger(is.kurSonucu.cikti, "PANEL_DATABASE_URL_SIFRELI"));
+  is.panelAdresi = is.panelAcar(deger(is.kurSonucu.cikti, "PANEL_DATABASE_URL_SIFRELI"));
+  suzgec.gizle(new URL(is.panelAdresi).password);
   const u = new URL(is.panelAdresi);
-  dogru("kur: panelin adresi yalnız panelin anahtarıyla açılıyor", u.host === "veri.deneme.test:443" && u.username === "panel" && u.pathname === "/panel" && u.search === "?sslmode=verify-full" && u.password.length >= 40);
+  dogru("kur: panel mühürlü adresini kendi koduyla açıyor", u.host === "veri.deneme.test:443" && u.username === "panel" && u.pathname === "/panel" && u.search === "?sslmode=verify-full" && u.password.length >= 40);
   await yenidenBaslat(is);
   const ikinci = await is.calistir("kur");
-  const acilan = gorev.muhruAc(is.panelCifti.ozel, "yeni-adres", deger(ikinci.cikti, "PANEL_DATABASE_URL_SIFRELI") ?? "");
+  const acilan = is.panelAcar(deger(ikinci.cikti, "PANEL_DATABASE_URL_SIFRELI"));
   dogru("kur yinelenince aynı adres, yeniden başlatma istenmez", ikinci.kod === 0 && acilan === is.panelAdresi && /Yeniden başlatma gerekmiyor/.test(ikinci.cikti), ikinci.cikti);
   const roller = is.bakim("select string_agg(rolname || ':' || rolsuper || ':' || rolcanlogin || ':' || rolcreatedb || ':' || rolcreaterole || ':' || rolbypassrls, ' ' order by rolname) from pg_roles where rolname !~ '^pg_'");
   dogru("roller: panel sıradan, bakım ve görev süper, kurucu girişe kapalı", roller === "bakim:true:true:false:false:false panel:false:true:false:false:false panel_ilk:true:false:true:true:true tasima:true:true:false:false:false", roller);
@@ -301,13 +341,20 @@ async function tam(surum, imajAdi, eski, kablo) {
   dogru("parolasız roller ağdan giremiyor", ag === "son", ag);
   dogru("Coolify'ın sağlık sorusu ve yedeği `panel` ile çalışıyor", docker("exec", is.yeni, "sh", "-c", "psql -U panel -d panel -Atc 'SELECT 1' && pg_dump --format=custom --no-acl --no-owner --username panel panel | wc -c").startsWith("1\n"));
 
+  const saklanan = icinden(eski, "bulut_yonetici", GIZLI.eskiVt, "select max(created_txid) from stock_ledger_periods");
   const bak = await is.calistir("bak");
+  dogru("bak: sıralama uyarısı yok, noktalı ayarın değeri yazılmadı", !/UYARI/.test(bak.cikti) && !/değer 'tek'/.test(bak.cikti), bak.cikti);
   dogru("bak: taşınabilir der", bak.kod === 0 && /^TAŞINABİLİR/.test(bak.son), bak.cikti);
   for (const [ne, kalip] of [
     ["sürüm", new RegExp(`Sürüm: PostgreSQL ${surum}\\.`)], ["saat dilimi", /TimeZone=GMT/], ["role yazılmış ayar", /DateStyle=ISO, DMY \(bizim rol, bu veritabanı\)/i], ["dışarıdaki şema", /Ek Şema: \d+ tablo.*panelin dışında, kopyalanır/],
     ["neon şemaları", /neon_auth: 1 tablo.*kopyalanmaz/], ["neon tablolarının adı", /neon_auth\.kullanicilar/], ["uzantılar", /citext .*hstore .*pg_trgm/], ["büyük nesneler", /3 büyük nesne/], ["yayın", /1 yayın/], ["özet görünüm", /3 özet görünüm/],
-    ["satır güvenliği", /2 satır güvenliği kuralı/], ["göçler", /Uygulanmış göç: 16\d/], ["süper kullanıcı isteyen uzantı", /görev kendisi kurar: pg_stat_statements/], ["başka role verilmiş yetki", /Başka rollere verilmiş 1 tablo yetkisi/],
+    ["satır güvenliği", /2 satır güvenliği kuralı/], ["göçler", /Uygulanmış göç: 16\d/], ["süper kullanıcı isteyen uzantı", /görev kendisi kurar: pg_stat_statements/], ["yerel", /sağlayıcı: c, sıralama: C(\.UTF-8)?, harf: C\.UTF-8/], ["saklanan işlem numarası", new RegExp(`en yüksek numara ${saklanan} \\(.*stock_ledger_opening_additions\\.created_txid, .*stock_ledger_periods\\.created_txid, .*stock_ledger_reseals\\.created_txid\\)`)],
+    ["noktalı ayarın yalnız adı", /panel\.ornek \(değeri yazılmaz\)/], ["başka role verilmiş yetki", /Başka rollere verilmiş 1 tablo yetkisi/],
   ]) dogru(`bak söylüyor: ${ne}`, kalip.test(bak.cikti), bak.cikti);
+
+  // Panelin derlemesi (canlı kipte) yeni veritabanını açmaya kalkarsa
+  const derleme = () => panelTarafi("gecis", { ADRES: `postgres://panel:${u.password}@${ipsi(is.yeni)}:5432/panel?sslmode=disable` });
+  dogru("boş yeni veritabanıyla panelin derlemesi durur", /bitmiş bir taşıma yok/.test(derleme().hata));
 
   // Panel yazarken prova
   const y = yazici(eski);
@@ -316,6 +363,16 @@ async function tam(surum, imajAdi, eski, kablo) {
   dogru(`prova: panel yazarken eksiksiz (bu sırada ${provaYazilan} işlem yazıldı)`, prova.kod === 0 && /^EKSİKSİZ: \d+ tablo, \d+ satır, \d+ sayaç birebir aynı/.test(prova.son) && provaYazilan > 20 && !y.baska.length, `${prova.cikti}\n${y.baska.slice(0, 3)}`);
   yaz(`    ${prova.son}`);
   dogru("prova eskiyi dondurmadı", y.donuk === 0);
+  const sayac = () => BigInt(is.bakim("select pg_snapshot_xmax(pg_current_snapshot())"));
+  dogru("işlem sayacı satırlarda saklanan en yüksek numaranın ötesinde, ilerleme yazıldı", sayac() > BigInt(saklanan) && BigInt(saklanan) > BigInt(icinden(eski, "bulut_yonetici", GIZLI.eskiVt, "select pg_snapshot_xmax(pg_current_snapshot())")) && /İşlem sayacı ilerletildi/.test(prova.cikti), prova.cikti);
+  // Stok dönemini silme denemesi, geri alınır. İkincisi tehlikenin kendisi: numarası tutan işlemde koruma susar
+  const sil = (once) => {
+    const r = spawnSync("docker", ["exec", is.yeni, "psql", "-U", "bakim", "-d", "panel", "-XAtq", "-v", "VERBOSITY=sqlstate", "-c", `begin; ${once} delete from public.stock_ledger_periods where status <> 'muhurlu'; rollback`], { encoding: "utf8" });
+    return /ERROR:\s+(\w{5})/.exec(r.stderr)?.[1] ?? "silindi";
+  };
+  const [korunan, numarasiTutan] = [sil(""), sil("set local session_replication_role = replica; update public.stock_ledger_periods set created_txid = txid_current(); set local session_replication_role = origin;")];
+  dogru(`stok dönemi yeni sunucuda silinemiyor (numarası tutan işlemde olsaydı: ${numarasiTutan})`, korunan === "23514" && numarasiTutan !== "23514", `${korunan} ${numarasiTutan}`);
+  dogru("yalnız prova bitmişken panelin derlemesi durur", /bitmiş bir taşıma yok/.test(derleme().hata));
   const ayni = await is.calistir("prova", { KOSU: prova.kosu });
   dogru("aynı KOSU: hiçbir şey yapmaz, çıkış 0", ayni.kod === 0 && /daha önce çalıştı/.test(ayni.cikti) && !/Eski veritabanına bağlanıldı/.test(ayni.cikti), ayni.cikti);
 
@@ -331,7 +388,8 @@ async function tam(surum, imajAdi, eski, kablo) {
   const [okur] = await eskiSql(eski)`select count(*)::int as n from branches`;
   dogru("donuk eski veritabanı okunabiliyor", okur.n > 0);
   // Kopyadan bağımsız ikinci göz: iki veritabanının pg_dump çıktısı (veri dahil) sıralanıp karşılaştırılır
-  if (surum === 18) dogru("bağımsız denetim: iki tarafın COPY satırları sıralanınca aynı", copyOzeti(eski, GIZLI.eskiRol, GIZLI.eskiVt) === copyOzeti(is.yeni, "bakim", "panel"));
+  const [eskiDokum, yeniDokum] = [copyOzeti(is, "-h", ipsi(eski), "-U", GIZLI.eskiRol, GIZLI.eskiVt), copyOzeti(is, "-U", "bakim", "panel")];
+  dogru(`bağımsız denetim: iki tarafın pg_dump verisi (${eskiDokum.satir} satır) sıralanınca birebir aynı`, eskiDokum.satir > 10_000 && eskiDokum.ozet === yeniDokum.ozet, JSON.stringify([eskiDokum, yeniDokum]));
   dogru("yeni veritabanında her şey panelin rolünün", is.bakim("select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname !~ '^(pg_|information_schema)' and c.relowner <> 'panel'::regrole and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e')") === "0");
   dogru("Neon'un nesneleri gelmedi", is.bakim("select count(*) from pg_namespace where nspname ~ '^neon'") === "0");
   dogru("işlem sayacı eskisinin ötesinde", BigInt(is.bakim("select pg_snapshot_xmax(pg_current_snapshot())")) > BigInt(icinden(eski, "bulut_yonetici", GIZLI.eskiVt, "select pg_snapshot_xmax(pg_current_snapshot())")));
@@ -346,6 +404,7 @@ async function tam(surum, imajAdi, eski, kablo) {
   // Geri: işaret kalkar, eskisi açılır; sonra yeniden son
   const geri = await is.calistir("geri");
   dogru("geri: işaret kalktı, eskisine yeniden yazılabiliyor", geri.kod === 0 && /^GERİ ALINDI/.test(geri.son) && (await eskiYazilir(eski)) && is.bakim("select count(*) from tasima.kayit where sonuc = 'tamam' and kip = 'son'") === "0", geri.cikti);
+  dogru("geri: panelin rolü yeni veritabanına yazamıyor", panelYazar(is) === "25006");
   dogru("geri iki kez zararsız", (await is.calistir("geri")).kod === 0 && (await eskiYazilir(eski)));
   const kapatErken = await is.calistir("kapat");
   dogru("kapat: panel kullanmadan kapatmaz", kapatErken.kod === 1 && /henüz kullanmıyor/.test(kapatErken.son), kapatErken.cikti);
@@ -355,18 +414,20 @@ async function tam(surum, imajAdi, eski, kablo) {
   dogru("değiştirilmiş kopya silinmez, eskisi dondurulmaz", degisen.kod === 1 && /değiştirilmiş/.test(degisen.son) && (await eskiYazilir(eski)) && is.satirSayisi() > 100, degisen.cikti);
   const son2 = await is.calistir("son", { DEGISEN_KOPYA: "sil" });
   dogru("bilerek istenince yeniden son: eksiksiz", son2.kod === 0 && /^EKSİKSİZ/.test(son2.son), son2.cikti);
+  dogru("yeni son'dan sonra panelin rolü yeniden yazabiliyor", panelYazar(is) === "yazdı");
 
   // Panelin ilk derlemesi: kullanım işareti (yazmadan)
-  const kullan = `insert into tasima.kullanim (surum) select 'deneme' where exists (select 1 from tasima.kayit where kip = 'son' and sonuc = 'tamam' and bitti is not null) on conflict do nothing`;
-  is.bakim(kullan);
-  dogru("kullanım işareti bitmiş son varken konuyor", is.bakim("select count(*) from tasima.kullanim") === "1");
+  dogru("bitmiş son varken panelin derlemesi geçer ve işaretler", derleme().sonuc === "basladi" && is.bakim("select count(*) from tasima.kullanim") === "1");
+  dogru("panelin ikinci derlemesi de geçer", derleme().sonuc === "suruyor");
   const geriYazilmamis = await is.calistir("geri");
   dogru("geri: panel yenisini açtı ama hiçbir şey yazmadıysa dönülür", geriYazilmamis.kod === 0 && (await eskiYazilir(eski)) && is.bakim("select count(*) from tasima.kullanim") === "0", geriYazilmamis.cikti);
-  is.bakim(kullan);
-  dogru("bitmiş son yokken kullanım işareti konmuyor", is.bakim("select count(*) from tasima.kullanim") === "0");
+  dogru("geri alınmışken panelin derlemesi durur, işaret konmaz", /bitmiş bir taşıma yok/.test(derleme().hata) && is.bakim("select count(*) from tasima.kullanim") === "0");
   const son3 = await is.calistir("son");
   dogru("üçüncü son: eksiksiz", son3.kod === 0, son3.cikti);
-  is.bakim(`${kullan}; insert into public."Panel Dışı Tablo" ("değer") values ('yeni panel yazdı')`);
+  derleme();
+  const goc = execFileSync("npx", ["tsx", "scripts/migrate.ts"], { cwd: KOK, env: { PATH: process.env.PATH, HOME: process.env.HOME, PANEL_DATABASE_URL: `postgres://panel:${u.password}@${ipsi(is.yeni)}:5432/panel?sslmode=disable` }, encoding: "utf8" });
+  dogru("panelin göçleri yeni sunucuda, panelin rolüyle çalışıyor: hepsi zaten uygulanmış", /güncel \(16\d migration\)/.test(goc), goc);
+  is.bakim(`insert into public."Panel Dışı Tablo" ("değer") values ('yeni panel yazdı')`);
   const once = is.bakim(`select count(*) from public."Panel Dışı Tablo"`);
   for (const [kip, kalip] of [["prova", /kullanıyor/], ["son", /kullanıyor/], ["kur", /kullanıyor/], ["geri", /bir şeyler değişti/]]) {
     const r = await is.calistir(kip, { DEGISEN_KOPYA: "sil" });
@@ -393,14 +454,17 @@ async function tam(surum, imajAdi, eski, kablo) {
   await eskiyiCoz(eski);
 }
 
-function copyOzeti(kap, kullanici, vt) {
-  return execFileSync("docker", ["exec", "-e", `PGPASSWORD=${GIZLI.eskiParola}`, "-e", "PGTZ=UTC", "-e", "PGDATESTYLE=ISO", kap, "bash", "-c", `set -o pipefail; pg_dump --data-only --no-owner --exclude-schema='neon*' --exclude-schema=tasima --exclude-extension='neon*' --restrict-key=x -U ${kullanici} ${vt} | grep -v '^--' | LC_ALL=C sort | sha256sum`], { encoding: "utf8" });
+/** Görevin karşılaştırmasından bağımsız: aynı pg_dump (18) iki tarafın da verisini döker, satırlar sıralanıp özetlenir */
+function copyOzeti(is, ...baglanti) {
+  const cikti = execFileSync("docker", ["exec", "-e", `PGPASSWORD=${GIZLI.eskiParola}`, is.yeni, "bash", "-c", `set -o pipefail; pg_dump --data-only --no-owner --exclude-schema='neon*' --exclude-schema=tasima --exclude-extension='neon*' --restrict-key=x "$@" | grep -v '^--' | LC_ALL=C sort > /tmp/dokum; wc -l < /tmp/dokum; sha256sum < /tmp/dokum`, "-", ...baglanti], { encoding: "utf8" });
+  const [satir, ozet] = cikti.split("\n");
+  return { satir: Number(satir), ozet };
 }
 
 const BOZULACAK = "bozulacak-satir-isareti";
 /** Karşılaştırmanın gördükleri: her bozukluk tek tek, sonra yolda gerçekten bozulan bir bayt */
 async function bozma(surum, imajAdi, eski, kablo) {
-  const is = await yeniOrtam(`bozma${surum}`, imajAdi, kablo, { yeniKablodan: true });
+  const is = await yeniOrtam(`bozma${surum}`, imajAdi, kablo, { yeniKablodan: true, disk: true });
   await yenidenBaslat(is);
   await eskiSql(eski).unsafe(`insert into public."Panel Dışı Tablo" ("değer") values ('${BOZULACAK}')`);
   for (const kip of ["prova", "son"]) {
@@ -562,7 +626,7 @@ async function sinirda(surum, imajAdi, eski, kablo) {
   await birinci.gor(/boş ve hazır/);
   const [ikinci, esKosu] = await Promise.all([is.calistir("prova"), is.calistir("son", { KOSU: birinci.kosu })]);
   await birinci.bitti;
-  dogru("iki görev aynı anda: ikincisi reddedilir, birincisi eksiksiz biter", birinci.kod === 0 && ikinci.kod === 1 && /başka bir görev/i.test(ikinci.son), `${birinci.cikti}\n${ikinci.cikti}`);
+  dogru("iki görev aynı anda: ikincisi reddedilir, birincisi eksiksiz biter", birinci.kod === 0 && ikinci.kod === 1 && /başka bir taşıma görevi/i.test(ikinci.son), `${birinci.cikti}\n${ikinci.cikti}`);
   dogru("aynı KOSU aynı anda ikinci kez: hiçbir şey yapmaz", esKosu.kod === 0 && /hiçbir şey yapılmadı/.test(esKosu.cikti), esKosu.cikti);
   await is.calistir("geri");
 
@@ -593,6 +657,20 @@ async function sinirda(surum, imajAdi, eski, kablo) {
   dogru("son: engel varken başlamaz, eskisi dondurulmaz", engelSon.kod === 1 && /yalniz_eskide/.test(engelSon.son) && (await eskiYazilir(eski)), engelSon.cikti);
   icinden(eski, "bulut_yonetici", GIZLI.eskiVt, "drop extension yalniz_eskide");
 
+  // Saklanan işlem numarası ilerletilemeyecek kadar uzakta
+  const donem = (deger) => icinden(eski, "bulut_yonetici", GIZLI.eskiVt, `set session_replication_role = replica; update stock_ledger_periods set created_txid = ${deger} where status = 'muhurlu' returning (select created_txid from stock_ledger_periods where status = 'muhurlu')`);
+  const onceki = donem("9000000000000");
+  for (const kip of ["bak", "prova", "son"]) {
+    const uzak = await is.calistir(kip);
+    dogru(`${kip}: saklanan işlem numarası çok uzaktaysa başlamaz, nedeni yazar`, uzak.kod === 1 && /işlem numarası \(9000000000000\)/.test(uzak.son) && (await eskiYazilir(eski)) && is.satirSayisi() > 100, uzak.cikti);
+  }
+  donem(onceki);
+
+  // Başka sıralamayla kurulmuş eski veritabanı
+  icinden(eski, "bulut_yonetici", "postgres", `create database "${GIZLI.eskiVt}_tr" owner "${GIZLI.eskiRol}" template template0 locale_provider icu icu_locale 'tr-TR'`);
+  const turkce = await is.calistir("bak", { ESKI_ADRES_MUHURLU: gorev.muhurle(is.acik, "eski-adres", `postgresql://${GIZLI.eskiRol}:${encodeURIComponent(GIZLI.eskiParola)}@${ESKI_SUNUCU}:${kablo.port}/${GIZLI.eskiVt}_tr?sslmode=require`) });
+  dogru("bak: sıralaması C olmayan veritabanında uyarır ve engel sayar", turkce.kod === 1 && /UYARI.*tr-TR/.test(turkce.cikti) && /Metin sıralaması iki sunucuda farklı/.test(turkce.son), turkce.cikti);
+
   // Veritabanının sahibi değiliz: dondurma role yazılır
   icinden(eski, "bulut_yonetici", "postgres", `alter database "${GIZLI.eskiVt}" owner to bulut_yonetici`);
   const y = yazici(eski);
@@ -616,29 +694,245 @@ async function sinirda(surum, imajAdi, eski, kablo) {
   sizintiDenetle(is);
 }
 
-const HEPSI = { tam, bozma, kopma, kapali, disk, sinirda };
+/** Depodaki compose dosyasını yer tutucuları doldurarak çalıştırır */
+function composeAc(dosya, ad, degerler, ek, ortam = {}) {
+  let metin = readFileSync(join(BURASI, dosya), "utf8");
+  for (const [k, v] of Object.entries(degerler)) metin = metin.replaceAll(`__${k}__`, v);
+  const kalan = metin.split("\n").filter((x) => !x.startsWith("#")).join("\n").match(/__[A-Z0-9_]+__/g);
+  if (kalan) throw new Error(`Doldurulmamış yer tutucu: ${kalan}`);
+  const klasor = join(YER, ad);
+  mkdirSync(klasor, { recursive: true });
+  writeFileSync(join(klasor, "compose.yml"), metin);
+  for (const x of Object.values(ek.services)) x.tmpfs = ["/var/lib/postgresql:size=16m"]; // Yoksa imaj buraya kalıcı, adsız bir birim açar
+  writeFileSync(join(klasor, "ek.yml"), JSON.stringify(ek));
+  const calistir = (...a) => execFileSync("docker", ["compose", "-p", `${KOSU}-${ad}`, "-f", join(klasor, "compose.yml"), "-f", join(klasor, "ek.yml"), ...a], { encoding: "utf8", env: { ...process.env, ...ortam }, stdio: ["ignore", "pipe", "pipe"] });
+  calistir("up", "-d");
+  const kap = calistir("ps", "-a", "-q").trim();
+  kaplar.push(kap);
+  return { kap, calistir, gunluk: () => execFileSync("sh", ["-c", `docker logs ${kap} 2>&1`], { encoding: "utf8" }), durumu: () => JSON.parse(docker("inspect", "-f", "{{json .State}}", kap)) };
+}
+async function olsun(kosul, sn = 60) {
+  for (let i = 0; i < sn * 5; i += 1) {
+    if (await kosul()) return true;
+    await bekle(200);
+  }
+  return false;
+}
+
+/** compose.gorev.yml: dosya commit adresinden iner, özeti tutmazsa çalışmaz; bağlanmış dosya da olur; yeniden başlatma zararsız */
+async function compose(imajAdi) {
+  const dosya = readFileSync(join(BURASI, "gorev.mjs"));
+  const ozet = createHash("sha256").update(dosya).digest("hex");
+  const commit = "0123456789abcdef0123456789abcdef01234567";
+  writeFileSync(join(YER, "sunucu.mjs"), `import https from "node:https"; import { readFileSync } from "node:fs";
+    https.createServer({ key: readFileSync("/y/kapi.key"), cert: readFileSync("/y/kapi.crt") }, (i, c) => { console.log(i.url); if (i.url !== "/ornek/depo/${commit}/scripts/tasima/gorev.mjs") return c.writeHead(404).end(); c.end(readFileSync("/g/gorev.mjs")); }).listen(443);`);
+  const sahte = `${KOSU}-sahte-depo`;
+  docker("run", "-d", "--name", sahte, "--network", AG, "--network-alias", "raw.githubusercontent.com", "-v", `${YER}:/y:ro`, "-v", `${BURASI}:/g:ro`, imajAdi, "node", "/y/sunucu.mjs");
+  kaplar.push(sahte);
+  const degerler = { DEPO: "ornek/depo", COMMIT: commit, SHA256: ozet, VERITABANI_AGI: AG };
+  // Yalnız provada: node'lu imaj ve sahte sunucunun CA'sı
+  const ek = (baglar = []) => ({ services: { gorev: { image: imajAdi, environment: { SSL_CERT_FILE: "/ca.crt" }, volumes: [`${join(YER, "ca.crt")}:/ca.crt:ro`, ...baglar] } } });
+
+  const a = composeAc("compose.gorev.yml", "is1", degerler, ek(), { KIP: "anahtar", KOSU: "c1" });
+  dogru("dosya iniyor, özeti tutuyor, görev çalışıyor", await olsun(() => /^GOREV_ACIK_ANAHTAR=acik1\./m.test(a.gunluk())), a.gunluk());
+  await bekle(1500);
+  dogru("bitince kapsayıcı günlüğü okunsun diye açık kalıyor", a.durumu().Running);
+  const acik = deger(a.gunluk(), "GOREV_ACIK_ANAHTAR");
+  docker("restart", "-t", "20", a.kap);
+  dogru("yeniden başlayınca aynı KOSU hiçbir şey yapmıyor", await olsun(() => /daha önce çalıştı/.test(a.gunluk())), a.gunluk());
+  const t = Date.now();
+  a.calistir("stop");
+  dogru("durdurma hemen bitiyor", Date.now() - t < 8000, `${Date.now() - t} ms`);
+  const a2 = composeAc("compose.gorev.yml", "is1", degerler, ek(), { KIP: "anahtar", KOSU: "c2" });
+  dogru("yeni KOSU ile yeniden kurulan servis aynı anahtarı buluyor", (await olsun(() => /^GOREV_ACIK_ANAHTAR=/m.test(a2.gunluk()))) && deger(a2.gunluk(), "GOREV_ACIK_ANAHTAR") === acik, a2.gunluk());
+
+  const b = composeAc("compose.gorev.yml", "is2", { ...degerler, SHA256: ozet.replace(/^./, (x) => (x === "0" ? "1" : "0")) }, ek(), { KIP: "anahtar", KOSU: "c1" });
+  dogru("özeti tutmayan dosya çalıştırılmıyor", (await olsun(() => !b.durumu().Running)) && b.durumu().ExitCode !== 0 && /FAILED/.test(b.gunluk()) && !/Başladı|GOREV_/.test(b.gunluk()), b.gunluk());
+  const c = composeAc("compose.gorev.yml", "is3", { ...degerler, COMMIT: commit.replaceAll("0", "f") }, ek(), { KIP: "anahtar", KOSU: "c1" });
+  dogru("inmeyen dosya: durur, hiçbir şey çalışmaz", (await olsun(() => !c.durumu().Running)) && c.durumu().ExitCode !== 0 && !/Başladı|GOREV_/.test(c.gunluk()), c.gunluk());
+  const e = composeAc("compose.gorev.yml", "is4", { ...degerler, COMMIT: commit.replaceAll("0", "f") }, ek([`${join(BURASI, "gorev.mjs")}:/gorev/gorev.mjs:ro`]), {});
+  dogru("bağlanmış dosya indirilmeden çalışıyor; KOSU boşsa hiçbir şey yapmıyor", (await olsun(() => /KOSU/.test(e.gunluk()))) && !/GOREV_/.test(e.gunluk()), e.gunluk());
+}
+
+/** compose.kapi.yml: Traefik + HAProxy + panelin kendi bağlantısı */
+async function kapi(imajAdi) {
+  const is = await yeniOrtam("kapi", imajAdi, { port: 1 });
+  await yenidenBaslat(is);
+  const adres = is.panelAcar(deger(is.kurSonucu.cikti, "PANEL_DATABASE_URL_SIFRELI"));
+  const { gizli } = JSON.parse(docker("run", "--name", `${KOSU}-oku-${randomBytes(3).toString("hex")}`, "-v", `${is.durum}:/durum:ro`, "postgres:18-alpine", "cat", "/durum/anahtar.json"));
+  suzgec.gizle(gizli);
+  suzgec.gizle(new URL(adres).password);
+  writeFileSync(join(YER, "dinamik.yml"), "tls:\n  certificates:\n    - certFile: /y/kapi.crt\n      keyFile: /y/kapi.key\n");
+  const soket = (process.env.DOCKER_HOST ?? "unix:///var/run/docker.sock").replace("unix://", "");
+  const traefik = `${KOSU}-traefik`;
+  docker("run", "-d", "--name", traefik, "--network", AG, "-v", `${soket}:/var/run/docker.sock:ro`, "-v", `${YER}:/y:ro`, process.env.TASIMA_TRAEFIK ?? "traefik:v3.7.19",
+    "--providers.docker=true", "--providers.docker.exposedbydefault=false", `--providers.docker.constraints=Label(\`deneme\`,\`${KOSU}\`)`, "--providers.file.filename=/y/dinamik.yml", "--entrypoints.http.address=:80", "--entrypoints.https.address=:443", "--log.level=ERROR",
+    // Canlıdaki gibi adı var; burada sertifika alamaz, dosyadaki sertifika kullanılır
+    "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=http", "--certificatesresolvers.letsencrypt.acme.caserver=http://127.0.0.1:9/", "--certificatesresolvers.letsencrypt.acme.storage=/acme.json");
+  kaplar.push(traefik);
+  const komsu = `${KOSU}-komsu`;
+  docker("run", "-d", "--name", komsu, "--network", AG, "-l", `deneme=${KOSU}`, "-l", "traefik.enable=true", "-l", "traefik.http.routers.komsu.rule=Host(`komsu.deneme.test`)", "-l", "traefik.http.routers.komsu.entrypoints=https", "-l", "traefik.http.routers.komsu.tls=true", "-l", "traefik.http.services.komsu.loadbalancer.server.port=80", "traefik/whoami");
+  kaplar.push(komsu);
+  // Canlıdaki gibi: Traefik çoktan açık. Açılırken durmuş kapsayıcıları da tek tek okur, o sürede gelen haberi kaçırır
+  const T = ipsi(traefik);
+  const komsuAcik = () => {
+    try {
+      return /Hostname/.test(execFileSync("curl", ["-sS", "--noproxy", "*", "--cacert", join(YER, "ca.crt"), "--resolve", `komsu.deneme.test:443:${T}`, "https://komsu.deneme.test/"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+    } catch {
+      return false;
+    }
+  };
+  dogru("aynı 443'teki komşu site çalışıyor", await olsun(komsuAcik, 60));
+  const k = composeAc("compose.kapi.yml", "kapi", { ALAN_ADI: "veri.deneme.test", VERITABANI_SUNUCUSU: is.yeni, VERITABANI_AGI: AG }, { services: { kapi: { labels: [`deneme=${KOSU}`] } } });
+  dogru("kapı sağlıklı", await olsun(() => k.durumu().Health?.Status === "healthy"), k.gunluk());
+  dogru("kapının ayarında uyarı yok", !/\[(WARNING|ALERT)\](?!.*(IP changed|UP\/READY|administratively READY))/.test(k.gunluk()), k.gunluk());
+  const ortam = { ...process.env, NODE_EXTRA_CA_CERTS: join(YER, "ca.crt"), ADRES: adres, TRAEFIK: T, YANLIS_AD: "komsu.deneme.test", SUPER_PAROLA: gizli };
+  const istemci = (ne) => {
+    const s = spawn("npx", ["tsx", "scripts/tasima/deneme/kapi-istemci.ts", ne], { cwd: KOK, env: ortam });
+    s.cikti = "";
+    s.stdout.on("data", (x) => (s.cikti += x));
+    s.stderr.on("data", (x) => (s.hatalar = (s.hatalar ?? "") + x));
+    s.bitti = new Promise((r) => s.on("close", r));
+    s.satirlar = () => s.cikti.split("\n").filter((x) => x.startsWith("{")).map((x) => JSON.parse(x));
+    return s;
+  };
+  for (const ne of ["guvenlik", "islevler"]) {
+    const s = istemci(ne);
+    await s.bitti;
+    const r = s.satirlar();
+    dogru(`${ne}: ${r.length} deneme koştu`, r.length === (ne === "guvenlik" ? 16 : 7), s.hatalar);
+    for (const x of r) dogru(x.ad, x.tamam, x.ayrinti);
+  }
+  const gunluk = execFileSync("sh", ["-c", `docker logs --since ${k.durumu().StartedAt} ${is.yeni} 2>&1`], { encoding: "utf8", maxBuffer: 1 << 28 });
+  dogru("kapıdan dönenler veritabanına hiç ulaşmadı", gunluk.includes("kapi_dene") && !/authentication failed|no password assigned|database "postgres"/.test(gunluk), gunluk.split("\n").filter((x) => /FATAL/.test(x)).join("\n"));
+  const u = new URL(adres);
+  // libpq 17 ve sonrası TLS'te "postgresql" uygulama adını söyler, Traefik onu tanımayıp bağlantıyı kapatır: psql 16 geçer, 18 geçmez. Panel
+  // (postgres.js) söylemez; yedek ve bakım zaten kapıdan değil, sunucunun içinden yapılır
+  const psql = (surum) => spawnSync("docker", ["run", "--rm", "--name", `${KOSU}-kapidan-psql${surum}`, "--network", AG, "--add-host", `veri.deneme.test:${T}`, "-e", `PGPASSWORD=${u.password}`, "-v", `${join(YER, "ca.crt")}:/ca.crt:ro`, `postgres:${surum}-alpine`, "psql", "host=veri.deneme.test port=443 user=panel dbname=panel sslmode=verify-full sslrootcert=/ca.crt", "-Atc", "select 'girdi'"], { encoding: "utf8" });
+  dogru("libpq 16 da kapıdan geçiyor", psql(16).stdout.trim() === "girdi");
+  dogru("(bilinen sınır) libpq 18 kapıdan geçmiyor", /application protocol/.test(psql(18).stderr));
+
+  // Kesintiler: panel yazarken
+  const olc = async (ad, yap, enCok) => {
+    const s = istemci("kesinti");
+    await olsun(() => /hazır/.test(s.cikti));
+    await bekle(3000);
+    await yap();
+    await bekle(enCok);
+    s.stdin.write("dur\n");
+    await s.bitti;
+    const r = s.satirlar().find((x) => x.ad === "kesinti");
+    const o = JSON.parse(r?.ayrinti ?? "{}");
+    dogru(`${ad}: en uzun kesinti ${(o.enUzunMs / 1000).toFixed(1)} sn, ${o.onaylanan} yazma onaylandı, ${o.dusen} tanesi hata aldı, onaylanandan kaybolan yok`, r?.tamam && o.enUzunMs < enCok, `${r?.ayrinti} ${s.hatalar ?? ""}`);
+  };
+  await olc("veritabanı yeniden başladı", () => yenidenBaslat(is), 12_000);
+  await olc("veritabanı çöktü ve kalktı", () => yenidenBaslat(is, "immediate"), 15_000);
+  const once = ipsi(is.yeni);
+  await olc("veritabanının iç adresi değişti", async () => {
+    docker("network", "disconnect", AG, is.yeni);
+    const yerTutan = `${KOSU}-adres-tutan`;
+    docker("run", "-d", "--name", yerTutan, "--network", AG, "postgres:18-alpine", "sleep", "600");
+    kaplar.push(yerTutan);
+    docker("network", "connect", AG, is.yeni);
+  }, 32_000);
+  dogru("(iç adres gerçekten değişti)", ipsi(is.yeni) !== once, once);
+  await olc("kapı yeniden başladı", () => docker("restart", "-t", "2", k.kap), 25_000);
+  durdur(is);
+  await bekle(12_000);
+  const bekleyen = istemci("kapaliyken");
+  await bekleyen.bitti;
+  dogru("(kapalıyken iki deneme koştu)", bekleyen.satirlar().length === 2, bekleyen.hatalar);
+  for (const x of bekleyen.satirlar()) dogru(x.ad, x.tamam);
+  dogru("veritabanı kapalıyken kapı sağlıklı sayılıyor, komşu site çalışıyor", k.durumu().Health.Status === "healthy" && komsuAcik());
+  docker("exec", is.yeni, "mv", "/tmp/dur", "/tmp/durdu");
+  await hazirOlsun(is.yeni, "bakim", "panel");
+  dogru("kapının ve Traefik'in günlüğünde parola yok", ![u.password, gizli].some((x) => (k.gunluk() + docker("logs", traefik)).includes(x)));
+}
+
+/** 500 MB'lık veritabanı, iki sunucu da diskte: prova ve son ne kadar sürer, panel ne kadar yazamaz */
+async function olcum(surum, imajAdi, _eski, _kablo, tls) {
+  const eski = await eskiSunucu(surum, tls, { disk: true, ad: "olcum" });
+  await eskiVeri(eski, surum);
+  // Panelin büyüyen verisine benzer karışım: hareket satırları, JSON kayıtları, sıkışmayan ikili belgeler (fotoğraf)
+  icinden(eski, GIZLI.eskiRol, GIZLI.eskiVt, `
+    create table public.olcum_hareket (id bigserial primary key, sube text not null, urun integer not null, adet numeric(12, 3), tutar numeric(14, 2), aciklama text, zaman timestamptz not null default now());
+    insert into public.olcum_hareket (sube, urun, adet, tutar, aciklama, zaman) select 'sube-' || i % 5, i % 900, (i % 77) / 7.0, i % 9999 * 1.13, 'Uydurma hareket ğüşıöç ' || md5(i::text), timestamptz '2025-01-01' + i * interval '17 seconds' from generate_series(1, 1300000) i;
+    create index on public.olcum_hareket (sube, zaman); create index on public.olcum_hareket (urun);
+    create table public.olcum_kayit (id serial primary key, govde jsonb);
+    insert into public.olcum_kayit (govde) select jsonb_build_object('no', i, 'kalemler', (select jsonb_agg(jsonb_build_object('ad', md5((i * k)::text), 'adet', k)) from generate_series(1, 12) k)) from generate_series(1, 60000) i;
+    create table public.olcum_belge (id serial primary key, icerik bytea);
+    alter table public.olcum_belge alter icerik set storage external;
+    insert into public.olcum_belge (icerik) select (select string_agg(sha256((i || '/' || k)::text::bytea), ''::bytea) from generate_series(1, 8000) k) from generate_series(1, 500) i;
+    analyze;`, "-h", "127.0.0.1", "sahip");
+  yaz(`    eski veritabanı: ${icinden(eski, "bulut_yonetici", GIZLI.eskiVt, "select pg_size_pretty(pg_database_size(current_database()))")}`);
+  const kablo = await kabloKur({ host: ipsi(eski), port: 5432 }, tls);
+  const is = await yeniOrtam(`olcum${surum}`, imajAdi, kablo, { disk: true });
+  await yenidenBaslat(is);
+  for (const kip of ["prova", "son"]) {
+    const y = yazici(eski);
+    let [sonYazma, kesintiBasi] = [y.yazilan, null];
+    const izle = setInterval(() => {
+      if (y.yazilan !== sonYazma) [sonYazma, kesintiBasi] = [y.yazilan, null];
+      else kesintiBasi ??= Date.now();
+    }, 100);
+    const t = Date.now();
+    const r = await is.calistir(kip);
+    const sure = (Date.now() - t) / 1000;
+    clearInterval(izle);
+    await y.durdur();
+    dogru(`${kip}: ${sure.toFixed(0)} sn; panel ${kip === "son" ? `son ${((Date.now() - (kesintiBasi ?? Date.now())) / 1000).toFixed(0)} saniyesinde yazamadı` : "hep yazabildi"}`, r.kod === 0 && /^EKSİKSİZ/.test(r.son), r.cikti);
+    for (const x of r.cikti.split("\n").filter((z) => /^\[|^EKSİKSİZ/.test(z))) yaz(`      ${x}`);
+  }
+  await is.calistir("geri");
+  kablo.kapat();
+}
+
+const HEPSI = { tam, bozma, kopma, kapali, disk, sinirda, olcum };
+/** Eski sunucu istemeyen, sürüme bağlı olmayan bölümler */
+const BIR_KEZ = { compose, kapi };
 
 // --------------------------------------------------------------------------------------------------------------- giriş
 
 async function ana() {
-  docker("network", "create", AG);
+  yerVarMi();
+  try {
+    docker("network", "inspect", AG);
+  } catch {
+    docker("network", "create", AG);
+  }
   const imajAdi = imaj();
   const tls = sertifikalar();
-  for (const surum of SURUMLER) {
+  const taniDisi = PARCALAR.find((p) => !HEPSI[p] && !BIR_KEZ[p]);
+  if (taniDisi) throw new Error(`Bölüm yok: ${taniDisi}`);
+  const kos = async (ad, f, ...degerler) => {
+    bolum = ad;
+    const [t, ilk] = [Date.now(), kaplar.length];
+    console.log(`\n== ${bolum}`);
+    yerVarMi();
+    try {
+      await f(...degerler);
+    } catch (e) {
+      dogru(`bölüm yarıda kaldı: ${String(e?.message ?? e).split("\n")[0].slice(0, 200)}`, false, e?.stack ?? e);
+    }
+    kaplariDurdur(ilk);
+    console.log(`   (${Math.round((Date.now() - t) / 1000)} sn)`);
+  };
+  for (const p of PARCALAR.filter((x) => BIR_KEZ[x])) await kos(p, BIR_KEZ[p], imajAdi);
+  const surumlu = PARCALAR.filter((x) => HEPSI[x]);
+  for (const surum of surumlu.length ? SURUMLER : []) {
     bolum = `Postgres ${surum}`;
     console.log(`\n== Postgres ${surum}: eski sunucu`);
     const eski = await eskiSunucu(surum, tls);
     await eskiVeri(eski, surum);
     const kablo = await kabloKur({ host: ipsi(eski), port: 5432 }, tls);
-    for (const p of PARCALAR) {
-      if (!HEPSI[p]) throw new Error(`Bölüm yok: ${p}`);
-      bolum = `Postgres ${surum} · ${p}`;
-      const t = Date.now();
-      console.log(`\n== ${bolum}`);
-      await HEPSI[p](surum, imajAdi, eski, kablo, tls);
-      console.log(`   (${Math.round((Date.now() - t) / 1000)} sn)`);
+    for (const p of surumlu) {
+      // Yarıda kalmış bölüm eskisini donuk ya da kabloyu kapalı bırakmış olabilir
+      Object.assign(kablo, { kip: "acik", kesmeBayti: Infinity, degistir: null });
+      await eskiyiCoz(eski);
+      await kos(`Postgres ${surum} · ${p}`, HEPSI[p], surum, imajAdi, eski, kablo, tls);
     }
     kablo.kapat();
+    kaplariDurdur();
   }
 }
 
@@ -646,7 +940,7 @@ ana().catch((e) => {
   yaz(e?.stack ?? e);
   sonuclar.push({ ad: `beklenmeyen hata: ${e.message}`, tamam: false });
 }).finally(() => {
-  if (!process.env.TASIMA_ACIK_KALSIN) for (const k of kaplar) try { docker("stop", "-t", "1", k); } catch { /* zaten durmuş */ }
+  kaplariDurdur();
   const dusen = sonuclar.filter((x) => !x.tamam);
   if (kitaplikDustu) yaz(`postgres kitaplığı ${kitaplikDustu} kez kapanan bağlantıya yazarken hata attı`);
   yaz(`\n${sonuclar.length - dusen.length}/${sonuclar.length} geçti${dusen.length ? `; düşen:\n${dusen.map((x) => `  ${x.ad}`).join("\n")}` : ""}`);

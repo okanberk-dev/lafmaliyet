@@ -213,6 +213,8 @@ export function suzgecKur() {
     if (desen) s = s.replace(desen, MASKE);
     return s
       .replace(/[\w.-]*neon\.(?:tech|build)/gi, MASKE)
+      // Bağlantı hatasının andığı ad (sertifikanın içindeki de) önceden bilinmeyebilir
+      .replace(/((?:certificate for|host name|server at|on socket|host) )"[^"]*"/gi, `$1"${MASKE}"`)
       .replace(/(?<!sürüm )(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.]*\d)/g, (x) => (isIP(x) ? MASKE : x))
       .replace(/(?<![\w:])[0-9a-f:]*:[0-9a-f:]*:[0-9a-f:.]*(?![\w:])/gi, (x) => (x !== "::" && isIP(x) === 6 ? MASKE : x));
   };
@@ -788,6 +790,9 @@ async function ayarlariOku(o, rol = "current_user") {
   return Object.fromEntries([...satirlar.filter((x) => x.ad !== SALT_OKUNUR && !x.ad.startsWith("neon")).map((x) => [x.ad, x.deger]), ...(yorum === null ? [] : [[ACIKLAMA, yorum]])]);
 }
 
+/** Noktalı ayarı sunucu tanımaz: içine ne konduğu bilinmez, değeri yazılmaz */
+export const ayarYaz = (k, d) => (k.includes(".") ? `${k} (değeri yazılmaz)` : `${k}=${d}`);
+
 /** Resmin tek satırlık özeti: kopya bittikten sonra yeni tarafta bir şey değişti mi */
 export function resimOzeti(r) {
   const sirala = (n) => Object.entries(n).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -862,7 +867,12 @@ export function farkBul(eski, yeni, { olcu } = {}) {
       else notlar.push(`özet görünüm ${k}: eskisi güncel değildi, yenisi tablolardan yeniden hesaplandı`);
     }
   });
-  for (const [k, d] of Object.entries(eski.ayarlar)) if (yeni.ayarlar[k] !== d) farklar.push(`ayar ${k}: eskisinde ${kisalt(d)}, yenisinde ${yeni.ayarlar[k] === undefined ? "yok" : kisalt(yeni.ayarlar[k])}`);
+  for (const [k, d] of Object.entries(eski.ayarlar)) {
+    const y = yeni.ayarlar[k];
+    if (y !== d) farklar.push(`ayar ${k}: ${y === undefined ? "yenisinde yok" : k.includes(".") ? "değeri farklı" : `eskisinde ${kisalt(d)}, yenisinde ${kisalt(y)}`}`);
+  }
+  const no = yeni.islemNo;
+  if (no && no.sayac <= no.saklanan) farklar.push(`işlem sayacı ${no.sayac}: satırlarda saklanan en yüksek numaranın (${no.saklanan}) ötesinde değil`);
   for (const [k, d] of Object.entries(eski.davranis)) if (yeni.davranis[k] !== undefined && yeni.davranis[k] !== d) farklar.push(`davranış ${k}: eskisinde ${kisalt(d)}, yenisinde ${kisalt(yeni.davranis[k])}`);
   return { farklar, notlar, ilerleyen };
 }
@@ -937,7 +947,10 @@ async function engelleriBul(eski, yeni) {
     (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where ${SEMA("n")} and c.relowner <> (select oid from pg_roles where rolname = current_user)) as baskasinin`);
   if (yetki > 0) notlar.push(`Başka rollere verilmiş ${yetki} tablo yetkisi taşınmaz: yeni sunucuda yalnız panelin rolü var`);
   if (baskasinin > 0) notlar.push(`Sahibi başka rol olan ${baskasinin} tablo ya da dizin var: yenisinde hepsi panelin rolünün olur`);
-  return { surum, engeller, notlar, onceden, uzantilar };
+  const islem = { ...(await saklananIslemNo(eski)), eskiSayac: await islemSayaci(eski), yeniSayac: yeni ? await islemSayaci(yeni) : 0n };
+  islem.hedef = islemNoHedefi(islem);
+  if (islem.hedef === null) engeller.push(`Satırlarda saklanan en yüksek işlem numarası (${islem.saklanan}) yeni sunucunun sayacından (${islem.yeniSayac}) çok uzak: sayaç en çok ${ISLEM_NO_SINIRI} ilerletilir`);
+  return { surum, engeller, notlar, onceden, uzantilar, islem };
 }
 
 // -------------------------------------------------------------------------------------------------------- yeni sunucu
@@ -1008,27 +1021,50 @@ async function bosDisk(o) {
   return Number(s.trim().split(/\s+/)[3]) * 1024;
 }
 
-const ISLEM_NO_SINIRI = 20_000_000n;
+/** 100 milyon numara dakikalar sürer; 200 milyonda sunucu bütün tabloları yeniden okuyan bakıma başlar (autovacuum_freeze_max_age) */
+const ISLEM_NO_SINIRI = 100_000_000n;
+const ISLEM_NO_PAYI = 1000n;
+const islemSayaci = async (o) => BigInt((await o.tek("select pg_snapshot_xmax(pg_current_snapshot())::text as no")).no);
+
+/** Satıra onu yazan işlemin numarasını koyan sütunlar (stok defterinin `created_txid`leri) ve içlerindeki en yüksek numara */
+async function saklananIslemNo(o) {
+  const sutunlar = await o.sor(`select c.oid::regclass::text as tablo, quote_ident(a.attname) as ad from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+      left join pg_attrdef v on v.adrelid = a.attrelid and v.adnum = a.attnum
+    where c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and ${SEMA("n")} and has_schema_privilege(n.oid, 'usage') and has_table_privilege(c.oid, 'select')
+      and (a.atttypid = 'xid8'::regtype or (a.atttypid in ('bigint'::regtype, 'numeric'::regtype) and (a.attname ~* 'txid|xact' or pg_get_expr(v.adbin, v.adrelid) ~ 'txid_current|pg_current_xact_id'))) order by 1, 2`);
+  if (!sutunlar.length) return { saklanan: 0n, sutunlar: [] };
+  const { no } = await o.tek(`select coalesce(max(no), 0)::text as no from (${sutunlar.map((x) => `select max(${x.ad}::text::numeric) as no from only ${x.tablo}`).join(" union all ")}) x`, UZUN);
+  return { saklanan: BigInt(no), sutunlar: sutunlar.map((x) => `${x.tablo}.${x.ad}`) };
+}
+
+/** Yeni sayacın varacağı yer. Eskisinin sayacı çok uzaktaysa saklanan numaraların ötesi yeter; o da uzaksa null: kopya başlamaz */
+export function islemNoHedefi({ saklanan, eskiSayac, yeniSayac }) {
+  const enYuksek = eskiSayac > saklanan ? eskiSayac : saklanan;
+  return [enYuksek, saklanan].map((x) => x + ISLEM_NO_PAYI).find((x) => x - yeniSayac <= ISLEM_NO_SINIRI) ?? null;
+}
 
 /**
- * Yeni sunucunun işlem sayacını eskisinin ötesine taşır. Panelin stok defteri satıra onu yazan işlemin numarasını koyar ve tetiklerde
- * "bu satırı ben mi ekledim" diye bakar; yeni sunucunun sayacı baştan başlasaydı ileride bir işlem eski bir satırın numarasını alabilirdi.
+ * Yeni sunucunun işlem sayacını `hedef`e ilerletir. Panelin stok defteri satıra onu yazan işlemin numarasını koyar ve tetiklerde "bu satırı
+ * ben mi ekledim" diye bakar; yeni sunucunun sayacı baştan başlasaydı ileride bir işlem eski bir satırın numarasını alır, koruma
+ * o işlemde susardı (dönem silinebilir, mühürlü döneme hareket yazılabilirdi). Sıradan rolle yapılır: numara almak yetki istemez.
  */
-async function islemNosunuIlerlet(eski, yeni) {
-  const { no } = await eski.tek("select pg_snapshot_xmax(pg_current_snapshot())::text as no");
-  const oku = async () => BigInt((await yeni.tek("select pg_snapshot_xmax(pg_current_snapshot())::text as no")).no);
-  const hedef = BigInt(no) + 1000n;
-  let simdi = await oku();
-  if (simdi >= hedef) return null;
-  if (hedef - simdi > ISLEM_NO_SINIRI) return `İşlem sayacı ilerletilmedi (eskisi ${no}): yeni sunucuda baştan başlar`;
-  await yeni.yap("set synchronous_commit = off");
-  for (; simdi < hedef; simdi = await oku()) {
+async function islemNosunuIlerlet(is, hedef) {
+  const o = await oturumAc(is.yeni("panel"));
+  const ilk = await islemSayaci(o);
+  const [basladi, toplam] = [Date.now(), hedef - ilk];
+  let [simdi, yazildi] = [ilk, basladi];
+  if (toplam > 0n) await o.yap("set synchronous_commit = off");
+  for (; simdi < hedef; simdi = await islemSayaci(o)) {
     kesmeDenetle();
+    if (Date.now() - yazildi > 10_000) {
+      yazildi = Date.now();
+      adim(`İşlem sayacı ilerletiliyor: ${simdi - ilk} / ${toplam}`);
+    }
     const adet = hedef - simdi > 500_000n ? 500_000n : hedef - simdi;
-    await yeni.yap(`do $ilerlet$ begin for i in 1..${adet} loop perform pg_catalog.pg_current_xact_id(); commit; end loop; end $ilerlet$`, 10 * 60_000);
+    await o.yap(`do $ilerlet$ begin for i in 1..${adet} loop perform pg_catalog.pg_current_xact_id(); commit; end loop; end $ilerlet$`, 10 * 60_000);
   }
-  await yeni.yap("reset synchronous_commit");
-  return null;
+  o.kapat();
+  if (toplam > 0n) adim(`İşlem sayacı ilerletildi: ${toplam} numara, ${saniye(Date.now() - basladi)}`);
 }
 
 // ------------------------------------------------------------------------------------------------------------- dondurma
@@ -1063,6 +1099,8 @@ async function donukMu(bag) {
       return false;
     } catch (e) {
       if (e.durum === "25006") return true;
+      // Şema açma yetkimiz yok (veritabanı bizim değil): sunucu salt okunurluğa yetkiden önce bakar, yani yazılabiliyor
+      if (e.durum === "42501") return false;
       throw e;
     } finally {
       await o.yap("rollback");
@@ -1229,8 +1267,7 @@ async function kopyala(is) {
   for (const x of await denetim.sor(`select datname as ad from pg_database where datname like '${OLCU_ADI.replaceAll("_", "\\_")}%'`)) await denetim.yap(`drop database if exists ${ad(x.ad)} with (force)`);
 
   await yeriAc(is, denetim, bilgi.surum);
-  const isNo = await islemNosunuIlerlet(eski, denetim);
-  if (isNo) yaz(`  not: ${isNo}`);
+  await islemNosunuIlerlet(is, bilgi.islem.hedef);
   adim("Yeni veritabanı boş ve hazır");
 
   let sayacEsas = null;
@@ -1285,6 +1322,7 @@ async function yeriAc(is, denetim, surum) {
     if (dolu.length) await bosalt(denetim);
     const { n } = await denetim.tek(`select count(*)::int as n from tasima.kayit where kosu = ${t(kosu)}`);
     if (n) throw new GorevHatasi("Bu KOSU yeni veritabanının kaydında zaten var: hiçbir şey yapılmadı");
+    await denetim.yap(`alter role panel in database panel reset ${SALT_OKUNUR}`);
     await denetim.yap(`insert into tasima.kayit (kosu, kip, eski_surum) values (${t(kosu)}, ${t(kip)}, ${t(surum)})`);
   });
   is.kayitVar = true;
@@ -1350,9 +1388,13 @@ async function kopyaVeKarsilastir(is, eski, denetim, { enDusuk, onceden }) {
 
     await ayarlariTasi(is, denetim, eskiResim);
     await denetim.yap("analyze", UZUN);
+    // Kopya başlayana dek panel yazmayı sürdürdü: sayaç bu kez kopyanın içindeki en yüksek numaraya göre
+    const { saklanan } = await saklananIslemNo(denetim);
+    await islemNosunuIlerlet(is, saklanan + ISLEM_NO_PAYI);
     const [y1, y2] = [await oturumAc(is.yeni("tasima")), await oturumAc(is.yeni("tasima"))];
     const yeniResim = await resimAl([y1, y2], enDusuk);
     yeniResim.ayarlar = await ayarlariOku(y1, "'panel'");
+    yeniResim.islemNo = { saklanan, sayac: await islemSayaci(y1) };
     y1.kapat();
     y2.kapat();
     const panel = await oturumAc(is.yeni("panel"));
@@ -1590,6 +1632,13 @@ async function kipKur(is) {
   return "tamam: yeni sunucu hazır";
 }
 
+/** Yeni veritabanı C.UTF-8 sıralamasıyla kurulur; eskisi başka türlü sıralıyorsa listelerin sırası değişirdi */
+export function siralamaUyarisi({ saglayici, sirala, yerel }) {
+  const gecerli = saglayici === "c" ? sirala : yerel;
+  if ((saglayici === "c" || saglayici === "b") && /^(C|POSIX|C\.UTF-?8)$/i.test(gecerli ?? "")) return null;
+  return `eski veritabanının sıralaması C.UTF-8 ya da C değil (sağlayıcı ${saglayici}, sıralama ${sirala}, yerel ${yerel ?? "yok"}): yenisi aynı yerelle kurulmalı`;
+}
+
 async function kipBak(is) {
   const o = await oturumAc(is.eskiBag);
   await o.yap("begin isolation level repeatable read read only");
@@ -1601,18 +1650,20 @@ async function kipBak(is) {
       yaz(`  not: Yeni sunucuya bakılamadı (${e.message}): uzantılar ve sıralama karşılaştırılmadı`);
     }
   }
-  const g = await o.tek(`select version() as surum, pg_database_size(current_database())::float8 as boy, pg_encoding_to_char(encoding) as kodlama, datcollate, datctype, datlocprovider::text as saglayici,
+  const g = await o.tek(`select version() as surum, pg_database_size(current_database())::float8 as boy, pg_encoding_to_char(encoding) as kodlama, datcollate as sirala, datctype as harf, datlocprovider::text as saglayici, coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale') as yerel,
     (select count(*)::int from pg_largeobject_metadata) as buyuk, (select count(*)::int from pg_prepared_xacts where database = current_database()) as hazirlanmis,
-    pg_has_role(datdba, 'usage') as sahibiz, current_setting('${SALT_OKUNUR}') as donuk, (select count(*)::int from pg_stat_activity where datname = current_database() and backend_type = 'client backend' and pid <> pg_backend_pid()) as oturum,
-    pg_snapshot_xmax(pg_current_snapshot())::text as islem from pg_database where datname = current_database()`);
-  yaz(`Sürüm: ${/PostgreSQL [\d.]+/.exec(g.surum)?.[0]}; boyut: ${boyut(g.boy)}; işlem sayacı: ${g.islem}`);
-  yaz(`Kodlama: ${g.kodlama}; sıralama: ${g.datcollate}; harf: ${g.datctype}; sağlayıcı: ${g.saglayici}`);
+    pg_has_role(datdba, 'usage') as sahibiz, current_setting('${SALT_OKUNUR}') as donuk, (select count(*)::int from pg_stat_activity where datname = current_database() and backend_type = 'client backend' and pid <> pg_backend_pid()) as oturum
+    from pg_database d where datname = current_database()`);
+  yaz(`Sürüm: ${/PostgreSQL [\d.]+/.exec(g.surum)?.[0]}; boyut: ${boyut(g.boy)}`);
+  yaz(`Kodlama: ${g.kodlama}; sağlayıcı: ${g.saglayici}, sıralama: ${g.sirala}, harf: ${g.harf}, yerel: ${g.yerel ?? "yok"}`);
+  const uyari = siralamaUyarisi(g);
+  if (uyari) yaz(`UYARI: ${uyari}`);
   yaz(`Açık oturum: ${g.oturum}; bitmemiş hazır işlem: ${g.hazirlanmis}; veritabanının sahibiyiz: ${g.sahibiz ? "evet" : "hayır (dondurma rol düzeyinde yapılır)"}; salt okunur: ${g.donuk === "on" ? "EVET" : "hayır"}`);
   const davranis = await davranisOku(o);
   yaz(`Yeni oturumun ayarları: ${Object.entries(davranis).map(([k, d]) => `${k}=${d}`).join("; ")}`);
   const ayarlar = await o.sor(`select case when s.setrole = 0 then 'bütün roller' when s.setrole = (select oid from pg_roles where rolname = current_user) then 'bizim rol' else 'başka rol' end as rol,
-    case when s.setdatabase = 0 then 'bütün veritabanları' else 'bu veritabanı' end as vt, k as ayar from pg_db_role_setting s, unnest(s.setconfig) k where s.setdatabase in (0, (select oid from pg_database where datname = current_database())) order by 1, 2, 3`);
-  yaz(`Role ya da veritabanına yazılmış ayar: ${ayarlar.length ? ayarlar.map((x) => `${x.ayar} (${x.rol}, ${x.vt})`).join("; ") : "yok"}`);
+    case when s.setdatabase = 0 then 'bütün veritabanları' else 'bu veritabanı' end as vt, split_part(k, '=', 1) as ad, substr(k, strpos(k, '=') + 1) as deger from pg_db_role_setting s, unnest(s.setconfig) k where s.setdatabase in (0, (select oid from pg_database where datname = current_database())) order by 1, 2, 3`);
+  yaz(`Role ya da veritabanına yazılmış ayar: ${ayarlar.length ? ayarlar.map((x) => `${ayarYaz(x.ad, x.deger)} (${x.rol}, ${x.vt})`).join("; ") : "yok"}`);
   yaz("Şemalar:");
   for (const x of await o.sor(`select n.nspname as ad, count(c.oid) filter (where c.relkind in ('r', 'p'))::int as tablo, coalesce(sum(pg_total_relation_size(c.oid)) filter (where c.relkind in ('r', 'm')), 0)::float8 as boy
     from pg_namespace n left join pg_class c on c.relnamespace = n.oid where n.nspname !~ '^pg_' and n.nspname <> 'information_schema' group by 1 order by 3 desc`)) {
@@ -1637,6 +1688,10 @@ async function kipBak(is) {
   yaz(`Toplam ${tablolar.length} tablo, ${satirlar.reduce((a, x) => a + BigInt(x.n), 0n)} satır; en büyükleri:`);
   for (const x of tablolar.slice(0, 12)) yaz(`  ${x.ad}: ${say.get(x.ad)} satır, ${boyut(x.boy)}`);
   const e = await engelleriBul(o, yeni);
+  const { islem } = e;
+  const ilerleme = islem.hedef === null || islem.hedef <= islem.yeniSayac ? 0n : islem.hedef - islem.yeniSayac;
+  yaz(islem.sutunlar.length ? `İşlem numarası saklayan satırlarda en yüksek numara ${islem.saklanan} (${islem.sutunlar.join(", ")})` : "İşlem numarası saklayan sütun yok");
+  yaz(`İşlem sayacı: eskisinde ${islem.eskiSayac}, yenisinde ${yeni ? islem.yeniSayac : "bilinmiyor"}; ilerletilecek: ${ilerleme} numara${ilerleme > 1_000_000n ? ` (kabaca ${Number(ilerleme / 100_000n)} sn, dondurmadan önce)` : ""}`);
   for (const x of e.notlar) yaz(`  not: ${x}`);
   if (e.onceden.length) yaz(`  not: Süper kullanıcı isteyen uzantıları görev kendisi kurar: ${e.onceden.join(", ")}`);
   o.kapat();
@@ -1673,8 +1728,11 @@ async function kipGeri(is) {
     if (!kullanim && (await o.tek("select 1 as var from tasima.kullanim"))) throw new GorevHatasi("Panel tam bu sırada yeni veritabanını kullanmaya başladı: geri alınmadı");
     await o.yap("delete from tasima.kullanim");
     await o.yap("update tasima.kayit set sonuc = 'geri alındı' where kip = 'son' and sonuc = 'tamam'");
+    // Yeni adresi bilen bir sürüm hâlâ yayında olabilir (o an bağlantısı yoktur): iki veritabanına birden yazılmasın. Yeni kopya bunu kaldırır
+    await o.yap(`alter role panel in database panel set ${SALT_OKUNUR} = on`);
   });
-  adim(bitmis ? "Bitiş işareti kaldırıldı: panel yeni veritabanıyla açılmaz" : "Bitiş işareti zaten yoktu");
+  await o.sor("select pg_terminate_backend(pid) as x from pg_stat_activity where usename = 'panel' and backend_type = 'client backend'");
+  adim(bitmis ? "Bitiş işareti kaldırıldı: panel yeni veritabanıyla açılmaz, oraya yazamaz da" : "Bitiş işareti zaten yoktu");
   o.kapat();
   try {
     await coz(is);
