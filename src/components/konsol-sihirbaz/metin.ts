@@ -268,7 +268,7 @@ export const sihirbazMetin = katalog("konsol sihirbazları", {
       "sube-kapat": "See what happens to the till, the website and accounts when the branch closes, then type its name to close it.",
     },
     kapat: {
-      adim: { sube: "Branch", sonuc: "What happens", onay: "Confirm" },
+      adim: { sube: "Branch", sonuc: "Effects", onay: "Close" },
       kapatildi: (sube) => `${sube} is closed`,
       kapandiMetin: "Its records are kept. To open it again, choose “Reopen the branch” on the branch’s page.",
       kapatiliyor: "Closing…",

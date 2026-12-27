@@ -188,7 +188,7 @@ export function AsilposGecisSihirbazi({
                 <Field label={ortak.subeEpostasi} htmlFor="ag-eposta" hint={m.kosul.epostaIpucu}>
                   <Input id="ag-eposta" type="email" inputMode="email" autoComplete="off" value={adres} onChange={(e) => setEposta(e.target.value)} />
                 </Field>
-                <Button type="button" size="sm" variant="secondary" onClick={kurulumGonder} disabled={bekliyor || !epostaGecerli(adres)} className="max-sm:w-full">
+                <Button type="button" size="sm" variant="secondary" onClick={kurulumGonder} disabled={bekliyor || !epostaGecerli(adres)} className="max-sm:h-auto max-sm:min-h-11 max-sm:w-full max-sm:py-2 max-sm:whitespace-normal">
                   <Send className="size-3.5" aria-hidden="true" />
                   {sube.kasa.durum === "bekliyor" ? m.kosul.yeniGonder : m.kosul.gonder}
                 </Button>
@@ -207,7 +207,7 @@ export function AsilposGecisSihirbazi({
           {satir(
             "personel",
             sube ? (
-              <ButtonLink href={konsolSubeYolu(sube.id)} size="sm" variant="ghost" className="mt-2 max-sm:w-full">
+              <ButtonLink href={konsolSubeYolu(sube.id)} size="sm" variant="ghost" className="mt-2 max-sm:h-auto max-sm:min-h-11 max-sm:w-full max-sm:py-2 max-sm:whitespace-normal">
                 {m.kosul.ilkPersonel}
               </ButtonLink>
             ) : null,

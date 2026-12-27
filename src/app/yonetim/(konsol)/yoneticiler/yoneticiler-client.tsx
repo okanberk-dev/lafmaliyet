@@ -360,8 +360,8 @@ export function Yoneticiler({
                   {u.anaAdmin ? <p className="mt-1 text-xs text-ink-mute">{y.herSube}</p> : null}
                 </div>
                 {ben ? (
-                  <a href={hesabim} className={buttonClass("ghost", "sm", "max-sm:w-full")}>
-                    {m.liste.kendiHesabiniz} <ExternalLink className="size-3.5" aria-hidden />
+                  <a href={hesabim} className={buttonClass("ghost", "sm", "max-sm:h-auto max-sm:min-h-11 max-sm:w-full max-sm:py-2 max-sm:whitespace-normal")}>
+                    {m.liste.kendiHesabiniz} <ExternalLink className="size-3.5 shrink-0" aria-hidden />
                   </a>
                 ) : (
                   <Button variant="secondary" size="sm" className={`${TAP} max-sm:w-full sm:pointer-fine:h-9`} onClick={() => setSecili(u.id)} aria-label={m.liste.islemleri(u.name)}>

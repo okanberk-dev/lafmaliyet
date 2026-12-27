@@ -1,12 +1,12 @@
 {
  "liste": {
-  "ozet": "bee3327b51de4d00e428f628b150f52688235ba39a8b021b8016590eef9e9fef",
+  "ozet": "d49ff72dc020a817113da5c4479bc07a197a7519b279f0bd14ee8e2e6085c8e6",
   "metin": "Yönetici hesapları Yönetici, gördüğü şubelerde her şeyi görür ve değiştirir. Bütün şubeleri gören yönetici işletmenin tamamını görür. Her işlem kendi parolanızı ister. Yönetici ekle Yöneticilik ver P1 Person 1 (siz) person1@ornek.com Asıl yönetici Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 Asıl yönetici her şubeyi görür; sınırlanmaz. Kendi hesabınız: Asil yönetim paneli › Hesabım P2 Person 2 person2@ornek.com North · South Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 İşlemler P3 Person 3 person3@ornek.com Bütün şubeler Davet bekliyor Davet bekliyor İşlemler P4 Person 4 person4@ornek.com North Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 İşlemler P5 Person 5 person5@ornek.com Abroad Davet süresi doldu Davet süresi doldu İşlemler P6 Person 6 person6@ornek.com Bütün şubeler Kilitli İki adımlı kapalı Son giriş: hiç girmedi İşlemler P7 Person 7 person7@ornek.com North · South · West +2 Bir cihazda kilitli İki adımlı açık Son giriş: 25.11.2026 09:30 İşlemler P8 Person 8 person8@ornek.com West Açık şubesi yok Pasif İki adımlı kapalı Son giriş: 25.11.2026 09:30 İşlemler Asıl yönetici adresi Vercel ayarından okunuyor (LADMIN_ANA_ADMIN).",
   "gonderilen": [],
   "bildirimler": []
  },
  "liste, varsayılan adres": {
-  "ozet": "7fec8c7d93cd8448dc75bc85d98f5bda4ff70a8ac9366e3c79cb3f8b075c911e",
+  "ozet": "46787d7a91ecf7c8418f674f6ae7725f18dfe6e9b9bde0b59e70aeba46f78439",
   "metin": "Yönetici hesapları Yönetici, gördüğü şubelerde her şeyi görür ve değiştirir. Bütün şubeleri gören yönetici işletmenin tamamını görür. Her işlem kendi parolanızı ister. Yönetici ekle Yöneticilik ver P1 Person 1 (siz) person1@ornek.com Asıl yönetici Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 Asıl yönetici her şubeyi görür; sınırlanmaz. Kendi hesabınız: Asil yönetim paneli › Hesabım P2 Person 2 person2@ornek.com North · South Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 İşlemler P3 Person 3 person3@ornek.com Bütün şubeler Davet bekliyor Davet bekliyor İşlemler P4 Person 4 person4@ornek.com North Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 İşlemler P5 Person 5 person5@ornek.com Abroad Davet süresi doldu Davet süresi doldu İşlemler P6 Person 6 person6@ornek.com Bütün şubeler Kilitli İki adımlı kapalı Son giriş: hiç girmedi İşlemler P7 Person 7 person7@ornek.com North · South · West +2 Bir cihazda kilitli İki adımlı açık Son giriş: 25.11.2026 09:30 İşlemler P8 Person 8 person8@ornek.com West Açık şubesi yok Pasif İki adımlı kapalı Son giriş: 25.11.2026 09:30 İşlemler Asıl yönetici adresi kodun varsayılanından okunuyor. Asıl yöneticiyi başka bir hesaba devretmeden önce Vercel&#x27;de LADMIN_ANA_ADMIN&#x27;i bugünkü adrese sabitleyin (docs/DEPLOY.md › Asıl yöneticiyi başka hesaba devretmek).",
   "gonderilen": [],
   "bildirimler": []
