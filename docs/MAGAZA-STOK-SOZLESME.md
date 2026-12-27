@@ -254,6 +254,8 @@ Ortak alanlara ek olarak sonuç, durum ve uygulandı `belge` (belgenin `id`'si),
   andan sonra olamaz (kasada `stock_moves.effective_at`; satış hareketinde boş).
 - **Beklenen(t):** ürünün etkin anı (yoksa yazıldığı an) t ya da öncesi olan hareketlerinin toplamı. Sayımda fark =
   `sayilan − beklenen(t*)`: t*'dan sonraki satış, iade, mal kabul ve çıkış farka girmez.
+- **Onaylı tam sayımda okutulan bazı ürünler listede olmayabilir:** bölümlere ayrılmış depoda, sayım sürerken giren ya da çıkan mal
+  okutmalara karıştıysa panel o ürünü göndermez, stoğu değişmez. Alanlar aynıdır; listede olmayan ürün reddedilmiş sayılır.
 - **Hareket gördü:** t* ± 2 dakikada ya da ilk ve son okutma arasında etkin anı olan hareket varsa 1.
 - **Sıra:** kasa aynı listede önce onaylı mal kabul ve çıkışları (onay anına göre), sonra sayımları işler. Bekleyen mal
   kabul sayım sonucundan önce deftere girer; sayım sırasında tamamlanıp sonra uygulanan mal iki kez sayılmaz.

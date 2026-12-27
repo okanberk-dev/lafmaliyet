@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.180.0 (27 Aralık 2026)
+
+- Bölümlere ayrılmış depoda tam sayım sürerken mal girip çıktıysa o mal artık iki kez sayılmaz. Rakamı tutmayan ürün sayımın dışında kalır, stoğu değişmez; onay ekranı hangileri olduğunu yazar.
+
 ## 0.179.0 (27 Aralık 2026)
 
 - Bölüm sayımı sürerken yetkililer, sayımda olmayan bölümler arasında ürün taşıyabilir. Sayılan bölümler ve bölümü yazılmamış ürünler sayım bitene kadar kapalıdır, ekran hangilerinin sayımda olduğunu yazar.

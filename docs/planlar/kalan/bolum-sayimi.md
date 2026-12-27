@@ -4,7 +4,8 @@ Slice 1 (sorting stock into sections) is live since panel 0.173.0: [docs/MAGAZA-
 numbers are those of the original document; missing numbers were finished work. RAF-YERI (shelf notes, `raf-yeri.ts`) is live since 0.169.0.
 
 Slice 2 (T09, section count) is live since panel 0.178.0: rules, known limits and rollback warning in docs/MAGAZA-STOK.md §16 › Bölüm
-sayımı. What is left is section 8 (T10). Section 4 stays as the reason behind the rule.
+sayımı. T10 is finished too: moving goods during a section count since 0.179.0, one moment per product in a full count (section 8) since
+0.180.0. Nothing is left to build here; sections 4 and 8 stay as the reasons behind the rules and as the tables the tests follow.
 
 25 December 2026, revised after review. Read at PANEL (`lafmaliyet`) origin/main 1487240c2 (0.161.0, last migration 0157) and KASA (`lafpos`) origin/main 8cfe963b (0.115.0). No product code was written. Both repositories are public: use invented names and numbers in code, tests and screenshots.
 
@@ -187,7 +188,7 @@ Checks at approval, under the branch, document and stockroom locks:
 - Tills from level 3 work as they are; stockrooms need that level already. Full count, category count and cafe output stay byte-identical.
 - **Do not roll the panel back while a section count is open or approved but not applied.** Old code would treat the counted number as the quantity of the whole stockroom. Finish or cancel it first. Write this into docs/MAGAZA-STOK.md and KALANLAR.md › "Son durum" with the release.
 
-## 8. What is left of T10: one moment per product in a full stockroom count (PANEL)
+## 8. One moment per product in a full stockroom count (live since panel 0.180.0)
 
 Moving goods while a section count is open is live since panel 0.179.0 (docs/MAGAZA-STOK.md §16 › Bölümler arası taşıma). This part changes an
 existing count, so it gets its own pull request and its own review. Decided after two designs and a simulation: the panel finds the products
@@ -243,30 +244,6 @@ CK:92 already omits rows with `fark` null, so the output code is not touched.
 - With right records, leaving an asked product alone was correct in 100% of cases.
 - The simulator also asks about products scanned without any section, which the rule above leaves alone.
 
-### B3. Files
-1. **New src/lib/perakende/tam-sayim.ts** (pure). One function returning `null` (as today) or `{ beklenen }`, with the between-scans check. Export one helper, `sayilanFark(x)`: `fark`, or 0 when `fark` is null and `beklenen === sayilan`.
-2. **New src/server/perakende/tam-sayim.ts** (reader). Its own query for documents in `onaylandi` and `uygulandi`, with the same effective date as `etkiler` (BS:216). Approved documents take their sections from live scans, applied ones from the ledger. Read state and rows in one statement, so an apply running at the same time cannot be missed. **Do not loosen `etkiler` or `urunHareketleri`** (BS:215, :232): section counts depend on them.
-3. **`kasaSonucuYaz`** (SB:3321): call it; one update for the marked rows.
-4. **`sayimiOnayla`** (SB:1616), before `onayNoktalariOku`, only if marked rows exist. Check whether a document of the window touching a marked product was withdrawn after `sonucAt`, or applied after it with that product's row `uygulanmadi`. If so: `sayimiKasayaDondur(tx, b, "kasada", …)`, a history line, and return `{ hata }`, so the message is thrown outside the transaction like `ACILIS_DUZE_DONDU`. It cannot loop, because the next `sonucAt` is later.
-5. **ON:** new point and mark `karisik` in `ONAY_ISARETLERI` (:13), `OnayNoktalari` (:37), `onayBulgulari` (:139-167), the mark (:186) and the history text (:215). Narrow `hesapsiz` (:146) to `beklenen === null`. The mark carries the product count, like `hesapsiz`.
-6. **src/lib/perakende/sayim-onay.ts:215 and :218:** filter `karisik`. Also farkListesi (SB:2940, :2951, the filter SQL near :2986), onay-noktalari.tsx:96, and `suzgecle` in bolum-onay-paneli.tsx:541 (a new case that returns nothing).
-7. **Use `sayilanFark` where a confirmed row must read as 0:** `satirdakiFark` in src/lib/perakende/sayilmayan-satir.ts (a left-out row still shows "—"), fark-listesi.tsx:207, kacak.ts:139 (left-out rows stay "fark bilinmiyor").
-8. **src/server/perakende/onay-noktalari.ts:46** (`oncekiKayitlar`): exclude left-out rows, since they never reached the stock.
-9. **`bosalacakBolumlerOf`** (called from farkListesi, SB:3049): pass only rows that will be sent, or it warns about sections that will not be cleared.
-
-### B4. Texts
-
-| Where | TR | EN |
-|---|---|---|
-| Point | Sayım sürerken N ürüne mal geldi ya da üründen mal çıktı, sayılan beklenenle tutmuyor. Bu ürünler sayımın dışında kalacak, stokları değişmez. | Stock came in or went out while N products were being counted, and the figures don't match. These products are left out of the count and their stock doesn't change. |
-| Advice | Onaydan sonra bu ürünlerin raflarını bölüm sayımıyla sayın. Burada yeniden okutmayın: okutmalar eskisinin üstüne eklenir. | After approving, count their shelves with a section count. Don't scan them again here: new scans are added to the old ones. |
-| Link | Bu ürünleri gör | See these products |
-| Tick | Bu N ürün olmadan onayla | Approve without these N products |
-| Filter | Sayılırken hareket olmuş | Moved while counting |
-| Sent back at approval | Sayım sürerken tamamlanan bir belge geri çekildi ya da bir ürünü uygulanmadı: sayım yeniden kasaya gitti, kasanın yanıtı gelince onaylayın | A document completed during the count was withdrawn or not fully applied: the count went back to the till, approve it once the till answers |
-
-For n = 1 use the singular forms the other points use ("Bu ürün olmadan onayla" / "Approve without this product"). All of this needs `stok.onay`; staff responses do not change.
-
 ### B5. Tests that must fail first
 New tests/tam-sayim.test.ts (pure) and tests/tam-sayim-db.test.ts (with tests/helpers/zamanli-kasa.ts). Sections are A/B/No section. They were run through a scratch version of the rule.
 
@@ -307,56 +284,6 @@ New tests/tam-sayim.test.ts (pure) and tests/tam-sayim-db.test.ts (with tests/he
 - **Staff `belgeGetir`:** deep-equal for a marked and an unmarked product, in all states.
 - **Section counts:** bolum-sayimi-db.test.ts and bolum-sayimi.test.ts unedited.
 - **Cafes:** no code path reached.
-
-### B7. Docs
-- docs/MAGAZA-STOK.md:
-  - :1702 (Sayım): one paragraph with example 16 and the three outcomes.
-  - The table under "Onaylamadan önce bakın" (:738): row "Sayılırken hareket olmuş | tam depo sayımında, sayım sürerken giren ya da çıkan mal yüzünden rakamı tutmayan ürün: sayım dışında kalır | ister".
-  - Filter list (:645); limits below.
-- docs/MAGAZA-STOK-SOZLESME.md :246-257: "onaylı tam sayımda bazı okutulan ürünler listede olmayabilir; alanlar aynıdır".
-- Raise the version and write under its own heading in SURUM-NOTLARI.md: "Bölümlere ayrılmış depoda tam sayım sürerken mal girip çıktıysa ve ürünün rakamı tutmuyorsa o ürün sayımın dışında kalır, stoğu değişmez. Onay ekranı hangileri olduğunu yazar."
-- Rerun `npx tsx scripts/asistan-bilgi.ts` and `npx tsx scripts/turkce-ascii.ts`.
-
-**Limits to write down:**
-- No section named on any scan of the product: today's rule (16 without sections still gives 17).
-- Category counts are not covered.
-- Documents completed after Finish, and documents naming the wrong section (example: exit booked from A but taken from B still gives 5, not 7).
-- A confirmed product is not sorted into sections by that count: 16 with an unsorted ledger 0/0/7 ends 0/5/7.
-- Goods booked but still on the floor cause a tick although today's total would also be right.
-- The till's detail screen lists left-out products as rejected in the panel.
-
-### B8. Browser (extend scripts/magaza-sayim-onay-e2e.ts)
-1. Example 16, 1280 px: row shows 12, 12, difference 0; no new point; after apply the stock is 12.
-2. Case 17: point, link to the filter with one row, Onayla closed until ticked; after apply the stock is still 12.
-3. Both in one count, in English at 320 px and Turkish at 390 px: singular and plural, targets ≥ 44 px, no sideways scroll.
-4. Withdraw the receipt while the approval screen is open, then approve: the "sent back" sentence shows once.
-5. Staff phone on the same count: only "Sayım bitti, yetkili onaylayacak".
-
-### B9. Counts open during the update
-- **Still counting, or waiting for the till's answer:** the rule applies when the answer arrives. Scans and the wire before that are unchanged.
-- **Already in review or approved:** rows have no mark, so they are approved and applied exactly as today, including the old mistake. To get the rule: Saymaya devam, then Bitir.
-- **Going back to 0.178.0:** marked rows look like "Kasa hesaplamadı" and are not sent. Safe.
-- The owner does not want the store's open count disturbed. Simplest is to deploy after it closes. If that is not possible, the only visible effect on a full count is the new point.
-
-### Do not build
-- **A later single moment, sent at Finish:** 14.3% silent errors when a third of the goods have no section, and it changes the wire.
-- **Sending the corrected figure:** fewer questions, but more readers to change plus rollback and message-order risk. Reconsider only if managers complain about too many ticks.
-- **Full counts through `bolumSonucu`:** changes every full count.
-- **A warning without leaving the product out:** the wrong stock is still written.
-- **The last shelf's first scan as the single moment:** breaks 14, 15, 19 and 22 of 4.4.
-- **The same rule for category counts:** they stay identical (B6).
-
-### Check by hand before writing
-1. Every reader of `fark` null: BS:226, BS:586, BS:952, CK:92, depo-bolumu.ts (lib) :384, sayim-onay.ts:368, ON:146, kacak.ts:139, fark-listesi.tsx:207, bolum-onayi.ts:48. Search again for SQL and exports my patterns may have missed.
-2. `kasaUygulandiYaz` (SB:3426) and `sayimHareketleri` (DB:998) when an approved row is missing from the till's list: neither written nor zeroed, as I read it.
-3. Is `onaylandiAt` always set for `onaylandi` documents, and are their rows always built by then?
-4. A phone sending late scans while the count is `kasada`: rows are rebuilt and the rule must run on the new answer.
-5. Training hand-over (stok-devir.ts:313-321) for a count answered in training and later made real: the rule was skipped there.
-6. Archived sections: a scan on a section archived during the count must still count as a named shelf.
-7. Speed of the new query on a count of several thousand products.
-8. The till with an empty approved list: run its real `satirlar()` (server/services/stok-belgesi.ts:111) and `uygulamaKarari` (:463) once.
-
-**Left out:** several open counts at once; one count limited to a category *and* a section; sections on the shop floor; a stored usual section per product (a second answer to "where is it"); quantities per section or live section names at the till; a setting for any of this.
 
 ## 9. What was checked, and what was not
 - **Code:** statements about existing behaviour were read at the two commits named at the top.

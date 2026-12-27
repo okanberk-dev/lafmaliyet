@@ -643,7 +643,7 @@ değişmedi"), "İptal edildi", "Geri çekildi" (nedeniyle). Kasanın bekleme ne
 satır sayısı yalnız yetkiliye. Uygulanmış sayımda "Kasa uyguladı: geri çekilemez".
 
 **Fark listesi** (`stok.onay`; `farkListesi`, `src/components/magaza/fark-listesi.tsx`). Süzgeçler: hepsi, fark olan, sayılmayan,
-stok azalıyor ve önce sayılmış, artıyor (yalnız incelemede; aşağıda Onaylamadan önce bakın), iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
+stok azalıyor, önce sayılmış, artıyor ve sayılırken hareket olmuş (yalnız incelemede; aşağıda Onaylamadan önce bakın), iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"; deponun bölümünü kimliği ayırır, adı arada değişse de), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama adda ve nitelikte Ürünler'in kuralıyla (harf
 katlanmış, eşanlamlılarıyla), barkod ve SKU'nun içinde (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
@@ -748,6 +748,7 @@ süzgeçteki satır sayısıdır.
 | Bilinmeyen barkod | ürünü olmayan, adedi artı kalan kod | ister |
 | Kasada yok | sayılan ürün kasada henüz yok | ister |
 | Kasa hesaplamadı | sayılan ürün kasanın sonucunda hiç geçmiyor (kasadaki birimi metre ya da kilo): farkı yok, adedi yazılmaz | ister |
+| Sayılırken hareket olmuş | bölümlere ayrılmış deponun tam sayımında, sayım sürerken giren ya da çıkan mal yüzünden rakamı tutmayan ürün: sayımın dışında kalır, stoğu değişmez (§16 › Bölümler) | ister |
 | Sıfırla | yalnız Sıfırla seçiliyken ve silinecek adet varken; hangi sayımlarda sayıldıkları en çok beş bağlantıyla | ister |
 | Telefonda bekleyen | telefon son temasında gönderilmemiş okutma bildirmiş (`kuyrukta` > 0) | ister |
 | Yoldaki belge | aynı yerin onaylanmış, kasanın henüz uygulamadığı belgesi | istemez |
@@ -756,7 +757,7 @@ süzgeçteki satır sayısıdır.
   ve tarihiyle ("Sayım #5: 18 adet"). Sayım belgeden, aynı yer başka yerden önce gelir; aralarında en son uygulanan. Denemede kalan
   belge, kasanın yazmadığı satır, iptal ve geri çekilen belge kayıt sayılmaz. Stoğu eksi olan satırı sayımın düzeltmesi uyarı değildir.
   Önceki kaydı olmayan ürünün eksiği bugünkü gibi yalnız listededir.
-- **Süzgeçler** "Stok azalıyor", "Önce sayılmış, artıyor" ve "Kasa hesaplamadı" yalnız satırı olan belgede görünür. Belge onaylanınca noktalar kalkar; o
+- **Süzgeçler** "Stok azalıyor", "Önce sayılmış, artıyor", "Kasa hesaplamadı" ve "Sayılırken hareket olmuş" yalnız satırı olan belgede görünür. Belge onaylanınca noktalar kalkar; o
   süzgeçle açılmış eski adres "Hepsi"ni gösterir.
 - **İşaret sunucuda denetlenir** (`sayimiOnayla`, kilitli satırda): onay isteği işaretleri taşır (`bakilan`), sunucu noktaları yeniden
   hesaplar, biri eksikse onaylamaz ve neye bakılacağını yazar (`bakilmadi`; "Yeniden yükle" düğmesi). İşaret gördüğü sayıyı taşır
@@ -1702,6 +1703,22 @@ sayılır.
 - **Sayım** (tam ve kategori; yalnız seçilen bölümlerin sayımı aşağıda, Bölüm sayımı): ürün bir bölüm adıyla sayıldıysa bütün bölümleri sayılanla değişir (okutulmayan bölümde sıfır). Bölümsüz sayıldıysa ve
   sayılan bölümlerin toplamından azsa eksik, yalnız tek bölüm doluyken oradan düşer. İlk okutmadan sonraki hareketler korunur.
   "Sayılmayanları sıfırla" kararı kapsamdaki sayılmayan ürünün bölümlerini de sıfırlar; "değiştirme" dokunmaz.
+- **Tam sayım sürerken giren ve çıkan mal:** kasa ürünün bütün okutmalarını ilk okutmanın anındaki stokla karşılaştırır. Raf A 10:00'da
+  3 sayıldı, 12:00'de Raf B'ye 5 geldi, Raf B 15:00'te 9 sayıldı (önceki 4 ve gelen 5): kasa 12'yi 7 ile karşılaştırır, 5 fazla bulur,
+  gelen malla stok 17 olurdu. Panel böyle ürünü kasanın yanıtı gelince ayırır ve kasaya göndermez; stoğu belgelerin yazdığı gibi kalır:
+  - fark hareketle açıklanıyorsa (örnekteki 12) kayıt doğrudur: fark 0 görünür, bir şey sorulmaz;
+  - açıklanmıyorsa ya da malın hangi bölüme girdiği yazılmadığı için bilinemiyorsa ürün **sayımın dışında kalır**: onayda "Sayılırken
+    hareket olmuş" diye yazılır ve işaret ister. Onaydan sonra o rafları bölüm sayımıyla sayın;
+  - hareketi okutmalara karışmayan ürün eskisi gibi yazılır.
+
+  Düzeltilmiş rakam hiçbir zaman gönderilmez. Kasanın yanıtından sonra böyle bir ürünün belgesi geri çekilir ya da kasada
+  uygulanmazsa sayım onayda bir kez yeniden kasaya gider. Kural yalnız bölümlere ayrılmış deponun tam sayımındadır; Mağaza, kategori,
+  bölüm, açılış ve eğitim sayımları aynıdır. Kod: `src/lib/perakende/tam-sayim.ts` (saf), `src/server/perakende/tam-sayim.ts`.
+
+  Sınırları: ürünün hiçbir okutmasında bölüm yazılmadıysa eski kural geçerlidir (örnek yine 17 olur). Sayım bittikten sonra tamamlanan
+  ya da yanlış bölüm yazılmış belge anlaşılmaz. Bu depodan başka depoya giden transferde malın çıktığı bölüm yazılamaz: arada böyle
+  transfer varsa ve rakam tutmuyorsa ürün dışarıda kalır. Tamamlanmış ama rafa konmamış mal da sorulur. Kaydı doğrulanan ürün bu
+  sayımla bölümlere yerleşmez. Kasanın belge ayrıntısı bu ürünleri panelde reddedilmiş gösterir.
 - **Sayım sürerken çıkan mal:** ilk yerleştirmede defterde bölüm henüz boştur, çıkan mal bölümünden düşemez. Sayım uygulanınca
   bölümler kasanın bildirdiği miktarı aşıyorsa ve ürün tek bölümdeyse fazlası oradan düşer (çıkışın kuralı). En çok, uygulandığı
   bildirilmiş çıkışların bölümlerinden düşemediği kadar: bildirimi sayımınkinden sonra gelen çıkış kendi adedini kendisi düşer.

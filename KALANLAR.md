@@ -17,11 +17,11 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.179.0 (bölüm sayımı ve sayım sürerken öteki bölümler arasında taşıma; göç 0160'a kadar) |
+| Yayındaki panel | 0.180.0 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün; göç 0160'a kadar) |
 | Yayındaki kasa | 0.130.0 (#471, raporlarda karşılaştırma; göç 0045'e kadar) |
 | Açık PR, yarım iş | Yok. Yarım dal: T26'da yazılı. T09'un kasa testi sıradaki kasa işiyle gider (aşağıdaki not) |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
-| Sıradaki iş | aşağıdaki tablonun 1. satırı (T10'un kalan yarısı) |
+| Sıradaki iş | aşağıdaki tablonun 1. satırı (T03) |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),
@@ -66,28 +66,27 @@ bilgisayarda açılabilir.
 
 ### Kalan işler, sırasıyla
 
-Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler.md` (numarası aynı), BÖLÜM = `bolum-sayimi.md`, ETİKET =
+Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler.md` (numarası aynı), ETİKET =
 `etiket.md`, DİL = `ingilizce.md`.
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 1 | T10 | panel | Tam depo sayımında ürün başına tek an düzeltmesi (öbür yarısı, sayım açıkken taşıma, 0.179.0'da) | BÖLÜM bölüm 8 (örnek 16). Var olan sayımı değiştirir: ayrı PR, ayrı inceleme; mağazanın açık sayımı kapandıktan sonra yayına alınması daha iyi |
-| 2 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
-| 3 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
-| 4 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
-| 5 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
-| 6 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
-| 7 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 8 | T22 | panel | Dört yeni içgörü | KALAN |
-| 9 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
-| 10 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 11 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 12 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 13 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 14 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 15 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 1 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
+| 2 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
+| 3 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
+| 4 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
+| 5 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
+| 6 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
+| 7 | T22 | panel | Dört yeni içgörü | KALAN |
+| 8 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
+| 9 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 10 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 11 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 12 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 13 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 14 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04–T09, T11, T12, T13 (#469), T14 (#470), T15, T19 (#652), T21 (#653), T23, T27, T29 (#471) ve İngilizcenin P1–P3 dilimleri.
+Bitenler: T01, T02, T04–T13 (#469), T14 (#470), T15, T19 (#652), T21 (#653), T23, T27, T29 (#471) ve İngilizcenin P1–P3 dilimleri.
 
 T09'un kasa testi (`okanberk-dev/lafpos`, yalnız test, sıradaki kasa işiyle birlikte): boş kapsamlı (`kapsamUrunler: []`) `bolum` sayımı
 kabul edilir; adedi sıfır olan satır ve hedef adetli satır uygulanır; tek yanlış satır olan belgede hiçbir şey yazılmaz.
@@ -2293,7 +2292,7 @@ Sahibin bu konudaki yetkisi §2'de ("Marina yerel ikizlerinde tam yetki"): sorma
 | 6e | KT1 gün sonu fotoğrafı eksik notu | — | — | ✓ eksik fotoğraf `asilpos_day_ends.missing` "photo" (`src/lib/asilpos/gun-sonu.ts`), Günden güne'de "Gün sonu fotoğrafı yok" rozeti (`src/app/panel/kasa/cash-history.tsx`), Bugün'de personelin işi, e-postada fotoğraf durumu; testler `tests/asilpos-gun-sonu-tam.test.ts` "Eksikler: … fotoğraf …", "Bugün: AsilPOS gününün raporu fotoğraf bekliyorsa …" |
 | 6f | TERİM-1 kasa düğmelerinin yeni adları | — | — | ✓ `src/lib/asilpos/kasa-yollari.ts` `KASA_MENU_DUGMELERI` (yeni ad, parantezde eski kasanın adı); test `tests/gorunen-adlar.test.ts` "kasa yolu sabitleri …". İsteğe bağlı küçük artık (para yok): iki kasa 0.33.x'te olduğundan "eski kasada …" ekleri (Şube › Menünün kaynağı kartı, `src/lib/menu/pos-menu.ts`) ileride sadeleşebilir; sahip istemedikçe sıraya girmez |
 | 7 | Nakit planının üç eski Vergi ayarı Ayarlar › Personel'e | — | — | **#408 birleşti, 0.56.0, 6 Ara** ✓ (Ayarlar › Personel bordrosu kartı; kapanmış sürüm 3 aylarının kilidi; Tuzla ve Marina kişileri birlikte) |
-| 8 | P6: sabit listeler ekrandan düzenlenebilsin | — | — | ✓ yapıldı (**0.105.0**); `docs/DEVAM.md`'deki P6 bölümü kapandı (zincirde #563) |
+| 15 | P6: sabit listeler ekrandan düzenlenebilsin | — | — | ✓ yapıldı (**0.105.0**); `docs/DEVAM.md`'deki P6 bölümü kapandı (zincirde #563) |
 | 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) | büyük | high | PEL-3b (**#409, 0.57.0** ✓) ve L9-b ölü yollar (**#406, 0.55.6** ✓) 6 Ara birleşti; AS1-1 (0.39.0) ve AS1-2 (0.43.0) 4 Aralık'ta yapılmıştı; AS1-3: DP13 (**#531, 0.103.0** ✓, 18 Ara birleşti) |
 | 10 | ŞUBE-SABİTLE'nin siteye toplu yazımı | orta | high | DP10; canlı site fiyatına yazar, birleştirmeden önce sahibe sorulur |
 | 11 | Siteye bağlamada fiyat işleri (a) Tuzla'nın elle fiyatı, (b) kalem bölünmesinde kalan boyun fiyatı, (c) ileri tarihli satırların sessizce silinmesi | — | — | **#410 birleşti, 0.57.1, 6 Ara** ✓ (üç bağımsız inceleme; sahibin 10. ve 11. soru yanıtıyla) |
