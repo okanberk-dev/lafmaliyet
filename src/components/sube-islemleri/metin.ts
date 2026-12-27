@@ -193,7 +193,7 @@ export const uzaktanAnahtariMetin = katalog("Uzaktan anahtarı", {
     },
     kural:
       "The till of a shop or a branch abroad doesn’t get the shared Remote key; it gets the branch’s own key. Set the key before you set up the till: it goes with the setup. If the till was set up without remote management, enter the address and the branch key on the till under Admin › Connection details › AsilPOS Uzaktan.",
-    ortakDegistiyse: "If the shared key was changed and its previous value was deleted, this till can’t reach remote management: give it the branch key now. Sales and the end of day go on.",
+    ortakDegistiyse: "If the shared key was changed and its previous value was deleted, this till can’t reach AsilPOS Uzaktan: give it the branch key now. Sales and the end of day go on.",
   },
 });
 

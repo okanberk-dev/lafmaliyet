@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.181.0 (27 Aralık 2026)
+
+- Yönetim konsolu baştan sona İngilizce de kullanılır: Genel durum, Şubeler ve kasalar, şubenin sayfası, Yöneticiler, Lisans ve güncelleme ile bütün sihirbazlar. Dili kişi menüsündeki TR | EN ile seçersiniz; Türkçesi değişmedi.
+- Kasa ve lisans satırlarının İngilizcesinde AsilPOS Uzaktan artık her yerde kendi adıyla yazılır.
+
 ## 0.180.1 (27 Aralık 2026)
 
 - "Tümü" seçiliyken hangi şubeye ait olduğu bilinmeyen kasa raporu, sayım, kasadan çıkan, kapalı gün ve mal girişi artık sessizce Tuzla'ya yazılmaz: ekran şubeyi seçmenizi ister, hiçbir şey kaydedilmez.

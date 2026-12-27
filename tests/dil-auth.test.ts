@@ -31,6 +31,11 @@ function* yapraklar(tr: unknown, en: unknown, yol: string): Generator<[yol: stri
 
 /** Sayısı sabitten gelen ileti kaynakta şablondur (`${DAKIKA} dakika`) */
 const kalip = (tr: string) => new RegExp(tr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+/g, String.raw`(?:\d+|\$\{[^}]+\})`));
+/** Kaynak iletiyi kopyalamayıp kataloğundan okuyorsa (`authMetin.tr.hesap.x`, `dilli(canliHata, (m) => m.x)`) sözler ayrılamaz */
+const katalogdan = (yol: string) => {
+  const [ad, ...alan] = yol.split(".");
+  return KAYNAK.includes(`${ad}.tr.${alan.join(".")};`) || KAYNAK.includes(`dilli(${ad}, (m) => m.${alan.join(".")})`);
+};
 /** Alan adı ortak denetimden birleşir (src/server/actions/util.ts › zText) */
 const ALAN = /^Başlık (?:gerekli|çok uzun)$/;
 
@@ -40,7 +45,7 @@ test("her iletinin Türkçesi kaynaktakiyle aynı ve İngilizcesi okunuyor", () 
   for (const [ad, k] of Object.entries({ authMetin, onayHata, hatirlaticiHata, canliHata })) {
     for (const [yol, tr, en] of yapraklar(k.tr, k.en, ad)) {
       n++;
-      if (!KAYNAK.includes(tr) && !kalip(tr).test(KAYNAK) && !ALAN.test(tr)) yok.push(`${yol}: ${tr}`);
+      if (!KAYNAK.includes(tr) && !kalip(tr).test(KAYNAK) && !ALAN.test(tr) && !katalogdan(yol)) yok.push(`${yol}: ${tr}`);
       assert.equal(cozHata(tr, "en"), en, yol);
       assert.equal(cozHata(tr, "tr"), tr, yol);
       assert.notEqual(en, tr, yol);
@@ -52,7 +57,7 @@ test("her iletinin Türkçesi kaynaktakiyle aynı ve İngilizcesi okunuyor", () 
 
 test("kataloğu ayrı duran iletiyi atan eylem kaydı yükler", () => {
   // Türkçesi kendi yerinde sabit; kaydı yüklemeyen süreçte ileti İngilizcesiz kalırdı
-  for (const f of ["branches"]) assert.match(readFileSync(join(KOK, `server/actions/${f}.ts`), "utf8"), /^import "\.\/canli-hata-metin";$/m, f);
+  for (const f of ["branches"]) assert.match(readFileSync(join(KOK, `server/actions/${f}.ts`), "utf8"), /^import (?:\{ canliHata \} from )?"\.\/canli-hata-metin";$/m, f);
 });
 
 test("sayı taşıyan iletiler de çevrilir", () => {

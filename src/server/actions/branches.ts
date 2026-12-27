@@ -27,6 +27,7 @@ import {
 import { anaAdminEmail } from "@/lib/asil-yonetici";
 import type { Dil } from "@/lib/dil";
 import { cozHata, dilli, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
+import { epostaNedeni } from "@/lib/staff-errors";
 import { kasaHata } from "@/lib/kasa-hata-metin";
 import { subeAcmaRet } from "@/lib/sube-acma-metin";
 import { subeAyarHata } from "@/lib/sube-ayar-hata-metin";
@@ -459,7 +460,7 @@ async function onboard(me: { id: number; name: string }, b: { id: string; name: 
 
 /** Kurulumun ekrana dönen hâli: gitmeyen e-postanın nedeni kişinin dilinde (işlem geçmişine Türkçesi yazıldı) */
 async function ekrandaki(k: KurulumSonucu): Promise<KurulumSonucu> {
-  return { ...k, mailError: k.mailError && cozHata(k.mailError, await istekDili()) };
+  return { ...k, mailError: k.mailError && epostaNedeni(k.mailError, await istekDili()) };
 }
 
 const installInput = z.object({

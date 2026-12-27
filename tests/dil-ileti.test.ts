@@ -106,6 +106,17 @@ const DEGISKENLE: Record<string, string> = {
   'src/server/actions/branches.ts ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : subeAyarHata.tr.sube.adVar': "subeAyarHata",
   'src/server/actions/branches.ts ulkeCevrilemezMetni(d.ulke, "tr")': "retKaydet (src/lib/sube-tipi.ts)",
   "src/server/actions/branches.ts sektorHata": "sektorHatasi: retKaydet (src/lib/sube-tipi.ts)",
+  'src/server/actions/branches.ts subeAcilamazMetni(d.ulke, "tr")': "retKaydet (src/lib/sube-tipi.ts)",
+  "src/server/actions/branches.ts idHata": "branchIdError: subeAcmaRet",
+  "src/server/actions/branches.ts uyumsuz": "branchSourceError: subeKuralHata",
+  'src/server/actions/branches.ts ayniKimlik.deletedAt ? SILINENLERDE_CAKISMA("kimlik") : subeAcmaRet.tr.kimlik.var': "subeAyarHata, subeAcmaRet",
+  "src/server/actions/branches.ts bag": "branchSettingsCloseError: subeAyariMetin",
+  "src/server/actions/branches.ts engel": "tasimaEngeli: iki dilli (subeSilmeMetin)",
+  "src/server/actions/branches.ts yeniden": "tasimaReddi: iki dilli (subeSilmeMetin)",
+  "src/server/actions/kasa-guncelleme.ts kasaUcuIletisi(r.error)": "kasaUcuIletisi: asilposAyarHata, iki dilli döner; tanınmayan söz İngilizcede genel cümle",
+  "src/server/actions/kasa-guncelleme.ts kasaUcuIletisi(h.error)": "islemHedefi: asilposAyarHata; kasaUcuIletisi iki dilli döner",
+  "src/server/actions/yonetici-kapsami.ts r.error": "createUser: iletiyi kendisi çevirir",
+  'src/server/actions/yonetim-hesap.ts yalnizAsilYonetici("hesapDuzenleme")': "yalnizAsilYonetici: yoneticiHataMetin",
   "src/server/vardiya/draft.ts res.message": "aiErrorText(…, vardiya): taslakServisi, fotoHata",
 };
 

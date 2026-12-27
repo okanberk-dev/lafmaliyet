@@ -113,7 +113,7 @@ export const subeninYoneticileriMetin = katalog("şubenin yöneticileri", {
     ACIKLAMA: "Admins limited to this branch. The primary admin and the admins who see all branches already see this branch.",
     BOS: "No admin is limited to this branch.",
     EKLE: "Add an admin",
-    VAR_OLAN: "Add this branch to an existing admin",
+    VAR_OLAN: "Add an existing admin",
     CIKAR: "Remove from this branch",
     SINIRLA: "Limit to this branch only",
     KAPALI: "A new admin can’t be added to a closed branch; open the branch first.",

@@ -3,8 +3,7 @@ import { katalog } from "./dil/katalog";
 
 /**
  * Silinenler'in sözleri okuyanın dilinde (sube-silme.ts, src/server/sube-kalici-silme.ts; docs/DIL.md): süre, ad onayı,
- * geri alma ve kalıcı silmenin retleri. Taşıma ve hemen silme (konsolun "Şubeyi sil" kartı) henüz yalnız Türkçe ekrandadır;
- * onların kendi cümleleri sube-silme.ts'te
+ * geri alma, taşıma ve kalıcı silmenin retleri
  */
 export const subeSilmeMetin = katalog("Şube silme", {
   tr: {

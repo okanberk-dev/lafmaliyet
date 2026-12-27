@@ -395,11 +395,11 @@ test("şube açma sihirbazı konsolda: /yonetim/yeni-sube, ana düğme oraya; k�
   // Sihirbazın sayfası: bugünkü eylem (createBranch; requireAnaAdmin yalnız konsol oturumu), sonuç bugünkü kurulum penceresi
   const sayfa = read("src/app/yonetim/(konsol)/yeni-sube/page.tsx");
   assert.match(sayfa, /<SubeSihirbazi rows=\{rows\} girisHesabi=\{anaAdminEmail\(\)\} createAction=\{createBranch\} \/>/);
-  assert.match(sayfa, /export const metadata: Metadata = \{ title: "Yeni şube" \};/);
+  assert.match(sayfa, /export const generateMetadata = \(\): Promise<Metadata> => sayfaBasligi\(\(dil\) => konsolSihirbazAdlari\(\)\["yeni-sube"\]\.baslik, "konsol"\);/);
   const sihirbaz = read("src/components/sube-sihirbazi/sube-sihirbazi.tsx");
   assert.ok(sihirbaz.includes('import { KurulumSonucDialog } from "@/components/sube-ekleme/sube-ekleme-client";'));
   assert.match(sihirbaz, /const girdi = sihirbazGirdisi\(t\);/);
-  assert.match(sihirbaz, /useWizard\(ADIMLAR\)/);
+  assert.match(sihirbaz, /const adimlar = sihirbazAdimlari\(\);\s*const wizard = useWizard\(adimlar\);/);
   assert.ok(!sihirbaz.includes("@/components/panel/"), "panelin kabuğundan bileşen yok");
   // Çift gönderim: istek sürerken ikinci gönderim gitmez
   assert.match(sihirbaz, /if \(gonderiyor\.current\) return;\s*gonderiyor\.current = true;/);

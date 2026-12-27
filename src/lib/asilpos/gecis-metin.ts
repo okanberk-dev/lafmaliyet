@@ -85,7 +85,7 @@ export const gecisGunuMetin = katalog("AsilPOS'a geçiş günü", {
     kart: {
       baslik: "Switch-over day to AsilPOS",
       aciklama: "From this day the branch’s ends of day count from AsilPOS. A change that affects a closed month isn’t saved.",
-      asilposDegil: "A switch-over day can only be chosen for a branch whose till program is AsilPOS.",
+      asilposDegil: "A switch-over day can only be chosen for a branch whose till software is AsilPOS.",
     },
     form: {
       etiket: "Switch-over day to AsilPOS",

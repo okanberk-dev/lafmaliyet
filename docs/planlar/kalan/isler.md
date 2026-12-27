@@ -146,7 +146,7 @@ Remove time and order dependence from the tests that fail now and then, and spli
 **Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches; business-wide figures (tax, salaries of others, cash plan) are refused with a sentence. Until all readers are covered the feature stays closed as today.
 **Tests first.** A table test over all tools: no other branch in any answer; a new tool without a scope fails the test. Independent security review. No migration.
 
-### P4, P5 (PANEL, İngilizce)
+### P5 (PANEL, İngilizce)
 Brief: [ingilizce.md](ingilizce.md).
 
 ## 2. Stale notes

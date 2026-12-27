@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 import { asilposKartMetin } from "../src/app/panel/ayarlar/asilpos-metin";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -53,12 +54,12 @@ test("Yedek: belgeli yedek panelden inemeyecek kadar büyükse ne yapılacağı 
 });
 
 test("Yönetim konsolu › Yeni şube (sihirbaz): ekranda geliştirici dili ve uzun tire yok; davet gitmediği söylenir", () => {
-  for (const p of ["src/components/sube-sihirbazi/sube-sihirbazi.tsx", "src/lib/sube-sihirbazi.ts", "src/app/yonetim/(konsol)/yeni-sube/page.tsx"]) {
+  for (const p of ["src/components/sube-sihirbazi/sube-sihirbazi.tsx", "src/components/sube-sihirbazi/sihirbaz-metin.ts", "src/lib/sube-sihirbazi.ts", "src/lib/sube-sihirbazi-metin.ts", "src/lib/sube-acma-metin.ts", "src/lib/sube-tipi-metin.ts", "src/app/yonetim/(konsol)/yeni-sube/page.tsx"]) {
     const src = code(p);
     assert.doesNotMatch(src, /docs\/|createBranch\(|LAFMALIYET_|Vercel|ladmin|lafmaliyet/, p);
     assert.doesNotMatch(src, /[–—]/, p);
   }
-  const sihirbaz = code("src/components/sube-sihirbazi/sube-sihirbazi.tsx");
+  const sihirbaz = turkceKaynak("src/components/sube-sihirbazi/sube-sihirbazi.tsx");
   // Franchise: davet gönderilmez, hesap açılmaz (sayfada söylenir)
   assert.ok(sihirbaz.includes('title="Sahibe davet gönderilmez"'));
   // "Sırada" özellikler seçilir, notuyla

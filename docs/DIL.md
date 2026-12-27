@@ -475,12 +475,12 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Analiz & senaryo | İki dilde: menü mühendisliği ve matrisi, senaryo simülatörü, dökümler |
 | Tutarlılık | İki dilde: kartlar ve dökümleri, malzeme tablosu, alım pencereleri, bulgular (yazıldığı gibi), online siparişler. İndirilen dosya Türkçe |
 | Onaylar, Zayi & ikram, Siparişler | İki dilde; Son kararlar'ın başlığı ve sistemin notu da (Saklanan metin), kişinin yazdığı not ve adlar yazıldığı gibi. Geç raporun dökümü, fotoğrafları ve "Düzeltip onayla" formu da iki dilde |
-| Yönetim konsolu: giriş, kabuk, menü | İki dilde; sayfaları Türkçe, içindeki kasa kartları (sonraki satır) okuyanın dilinde |
-| Kasa bağlantısı: Ayarlar › AsilPOS (kasa), şubenin AsilPOS bağlantısı ve kasa durumu, konsolda kasa anahtarı, Uzaktan anahtarı, geçiş günü ve Silinenler | İki dilde: bağlantının her durumu, reddedilen gün, anahtar sınaması, pencereler ve eylemlerin iletileri (aşağıda). İşlem geçmişi ve kasaya giden yanıt Türkçe durur. Konsolun sihirbazları, Kasa durumu tablosu, lisans sayfası ve "Şubeyi sil" kartı Türkçe |
+| Yönetim konsolu: giriş, kabuk, menü, Genel durum, Şubeler ve kasalar, bir şubenin sayfası, Yöneticiler, Lisans ve güncelleme, Yeni şube ve öteki sihirbazlar | İki dilde: dikkat isteyenler, şube kartları, kasa satırları, pencereler, eylemlerin iletileri ve parola kurtarma kodlarının indirilen metni. İşlem geçmişi, kasaya giden sözler ve şubenin indirilen kayıtları Türkçe; yeni yöneticiye giden mesaj onun dilinde |
+| Kasa bağlantısı: Ayarlar › AsilPOS (kasa), şubenin AsilPOS bağlantısı ve kasa durumu, konsolda kasa anahtarı, Uzaktan anahtarı, geçiş günü ve Silinenler | İki dilde: bağlantının her durumu, reddedilen gün, anahtar sınaması, pencereler ve eylemlerin iletileri (aşağıda). İşlem geçmişi ve kasaya giden yanıt Türkçe durur |
 | Mağaza ekranları: ürünler, stok özeti, sayım, mal kabul, stok çıkışı, depolar ve transfer, Ürün bul, barkod ve telefonla okutma, etiket penceresi, dosyadan aktarma, baskılar, indirilen dosyaların başlıkları | İki dilde (kişinin, seçmemişse şubenin dilinde); retler de |
 | Mağazanın Kaçak raporu | İki dilde |
 | Mağazanın Satışlar'ı | İki dilde; ay bilgisi formu kafeyle ortaktır, kafede Türkçe |
-| Kullanıcılar | İki dilde: liste, ekleme ve düzenleme pencereleri, "Giriş bilgileri", parola onayı, Roller kartı, eylemlerin iletileri ve uyarıları. Kişiye giden mesaj ve e-posta o kişinin dilinde, işlem geçmişi Türkçe. Yönetim konsolunun aynı parçaları (giriş bilgileri penceresi, parola alanı, onay metinleri) konsolla birlikte Türkçe |
+| Kullanıcılar | İki dilde: liste, ekleme ve düzenleme pencereleri, "Giriş bilgileri", parola onayı, Roller kartı, eylemlerin iletileri ve uyarıları. Kişiye giden mesaj ve e-posta o kişinin dilinde, işlem geçmişi Türkçe. Yönetim konsolunun aynı parçaları da (giriş bilgileri penceresi, parola alanı, onay metinleri) |
 | Şubeler, bir şubenin ayarları, özellik ve ayar adları | İki dilde: liste, düzenleme penceresi, ayar kartları, özelliklerin adı ve açıklaması, eylemlerin iletileri. Ad yalnız gösterilirken çevrilir: kaydedilen değer, anahtar ve işlem geçmişi Türkçe (aşağıda). Paket servis, Paraşüt, yemek kartı ve platform süreleri kartları Türkçe |
 | Kontrol listeleri (doldurma, geçmiş, düzenleme), Vardiya | İki dilde; liste ve madde adları yazıldığı gibi, PDF'ler şubenin dilinde |
 | Karaoke, Karaoke doluluğu | İki dilde; rezervasyondaki ad ve not yazıldığı gibi |
@@ -493,13 +493,13 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Yardım | Mağazanınki başlığıyla iki dilde (kişinin ya da şubenin dilinde); kafenin yöneticisininki ve mağazada yöneticinin işletme geneli cevapları Türkçe |
 | Zildeki satırlar, e-postalar, telefon bildirimleri | İki dilde (alıcının dilinde); kişinin yazdığı ad ve not yazıldığı gibi. E-posta günlüğü ve işlem geçmişi Türkçe |
 | Panel asistanı (yönetici ve müdür) | İki dilde: penceresi, önerileri, onay kartları, sesle soru ve sesli konuşma. Bilgi tabanı ve modelin okuduğu metinler Türkçe; dışarıdan Claude bağlantısının talimatı ve araç açıklamaları Türkçe |
-| Geçiş gününün satırları, reddedilen gün sonu, mağazanın stok koduyla sayımı ve kasaya gidiş süresi | İki dilde (kişinin, seçmemişse şubenin dilinde); konsoldaki satır Türkçe |
+| Geçiş gününün satırları, reddedilen gün sonu, mağazanın stok koduyla sayımı ve kasaya gidiş süresi | İki dilde (kişinin, seçmemişse şubenin dilinde) |
 | Kasa raporu (form, ay, Teslim defteri, AsilPOS ve eski kasa günleri, kapalı günler, istekler) | İki dilde; e-postası alıcının, WhatsApp metni şubenin dilinde. Kayıt Türkçe durur; sistemin kendi yazdığı (raporu gönderen "AsilPOS (otomatik)", otomatik not, teslimin "Banka"sı, "Neye çıktı" notundaki teslim ve önceki gün nakit iadesi) gösterilirken çevrilir (`yazarDilinde`, `otomatikNotDilinde`, `handedToText`, `cashOutNoteText`), kişinin yazdığı ad ve not olduğu gibi. "Neye çıktı" notu yalnız günün satırlarından ya da AsilPOS'un yazdığı notla aynıysa sistemindir (`cashOutNoteAuto`); raporu gönderenin adına bakılmaz |
 | Stok sayımı, Tahmini stok, Mal girişi, Eldeki stok, Geçmiş dönem | İki dilde; işlem geçmişi ve indirilen dosya Türkçe |
 | İndirilen dosyalar | Yabancı şubenin dışa aktarımı ve uçların açıklamaları iki dilde; kafelerin dosyası, muhasebe paketi ve muhasebecinin aylık dosyası Türkçe |
 | Öteki ekranlar | Türkçe |
 
-Şube ayarlarında kurallar:
+### Şube ayarlarında kurallar
 
 - Özelliğin ve ayar grubunun adı kimliğinden okunur: `featureLabel(id, dil)` ve `featureListFor(şube, dil)` (`src/lib/branch-features.ts`, `src/lib/ozellik-metin.ts`), `ayarGrubuAdi`
   (`src/lib/branch-settings/metin.ts`). `BRANCH_FEATURES` ve `BranchSettingGroup.label` Türkçe kalır: işlem geçmişi, konsol ve kayıt onları
@@ -507,8 +507,26 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - Sayfada Türkçe kalan kart `TurkceKart` ile sarılır: metni ve biçimi Türkçedir, `lang="tr"` ile işaretlenir, içinden çağrılan eylemin
   iletisi kişinin dilinde kalır. Dosyası `tests/helpers/dil-cevrilen.mjs`'e girmez; `[id]/` klasörü bu yüzden dosya dosya yazılıdır.
 - `BranchSettingGroup` nesnesini okuyup yazan kod serbesttir; taramanın aradığı yalnız adının (`.label`) çevrilmiş ekranda geçmesidir.
-- `updateBranch`'in yalnız konsolun gönderdiği alanlarının reddi Türkçe kalır (`tests/dil-ileti.test.ts` › `KONSOL_ILETISI`). AsilPOS'tan çıkış onayı
-  kaydedilmez: konsol iletinin başına bakıp onay sorar.
+- `updateBranch`'in konsoldan gelen retleri iki dillidir. "Kurulu kasa:" ve "AsilPOS'tan çıkış:" sorularının öneki her dilde aynıdır:
+  ekran iletinin başına bakıp onay sorar, öneki göstermez.
+
+### Yönetim konsolunda kurallar
+
+- Konsolun sayfaları iki dillidir: `DilKoku` sayfanın içeriğini sarar, kartların kendi `DilKoku`'su yoktur.
+- Merkez'in ve kasanın Türkçe gelen sözleri (lisans, güncelleme durumu, uyum engeli) `src/lib/asilpos/kasa-satiri.ts` ile okuyanın
+  dilinde yazılır; tanınmayan söz İngilizcede genel cümleyle değişir.
+- Sihirbazların adı ve açıklaması tek katalogdadır (`src/lib/konsol-sihirbaz-adlari-metin.ts`): ekran `konsolSihirbazlari(dil)` okur,
+  `KONSOL_SIHIRBAZLARI` Türkçe listedir. Ekranların sözü `src/components/konsol-sihirbaz/metin.ts`, kuralların cümleleri
+  `src/lib/konsol-sihirbazlari-metin.ts`.
+- Cümle kuran işlevler (`konsol-durum.ts`, `konsol-sihirbazlari.ts`, `yonetici-kapsami.ts`, `sube-sihirbazi.ts`, `sube-tipi.ts`) dili son
+  değişkenle alır, verilmezse Türkçedir; işlem geçmişi `"tr"`yi açıkça verir.
+- Yeni şube sihirbazı kişinin dilindedir. Açılan şubeye yazılanlar (dili, özellikleri, ayarları, işlem geçmişi) açanın dilini izlemez:
+  `tests/dil-konsol-yeni-sube-db.test.ts` iki dilde aynı kaydı ister. Şube açmanın retleri `src/lib/sube-acma-metin.ts`'te; ülke, sektör ve
+  özelliğinkiler `sube-tipi-metin.ts`'te, ilk personelinkiler `asilpos/ilk-personel-metin.ts`'tedir.
+- Formdaki hata Türkçe saklanır, çizilirken `cozHata` ile yazılır: dil form açıkken değişse de doğru kalır. Sunucunun reddinden alan
+  seçen kod önce Türkçesine çevirir (`retTurkcesi`).
+- Kişinin dilini okuyan rota (`istekDili`) `kapsamliRota` ile sarılır; yoksa şubelerle sınırlı yöneticinin isteği hata verir.
+- Ürünün adı İngilizcede de AsilPOS Uzaktan'dır, "remote console" yazılmaz; iş olarak uzaktan yönetim "remote management"tır.
 
 ### Kasa bağlantısında kurallar
 
@@ -519,7 +537,6 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
   asistan ve kasaya giden yanıt bu yüzden değişmez. Zil ve e-posta alıcının dilini kendisi verir, metin ikinci kez çevrilmez.
 - Eylem işlem geçmişini Türkçe yazar, kişiye kendi dilinde döner: `writeAsilposSwitchDay` iki dili birlikte verir (`{ tr, en }`), geçmişe `tr`
   yazılır. AsilPOS Uzaktan'ın kendi Türkçe iletisi İngilizce görende panelin genel cümlesiyle değişir (`kasaUcuIletisi`).
-- Konsolun sayfası Türkçe kaldığı için çevrilen kart kendi `DilKoku`'su içindedir. Aynı bileşen sihirbazda dil sağlanmadan çizilir ve Türkçedir.
 - Eski kasanın ve teslimat platformlarının kartları Türkçe kalır.
 
 ## Mağaza müdürünün ve personelinin yolları

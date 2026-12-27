@@ -11,6 +11,7 @@ import { test } from "node:test";
 
 import { kasaMetin } from "../src/app/panel/kasa/metin";
 import { subeSayfasiMetin } from "../src/app/yonetim/(konsol)/sube/[id]/metin";
+import { konsolSihirbazAdlari } from "../src/lib/konsol-sihirbaz-adlari-metin";
 import { magazaYardimMetinleri } from "../src/lib/perakende/yardim-metin";
 import { mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor } from "../src/components/panel/nav";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
@@ -261,8 +262,9 @@ test("§8: yeni açıklamalar tek cümle, en çok 100 harf; eski uzun metin ⓘ'
 
 test("Yönetim konsolu › Yeni şube: H1 ve sekme başlığı aynı; adım başlıklarında sonda nokta yok", () => {
   const sayfa = read("src/app/yonetim/(konsol)/yeni-sube/page.tsx");
-  assert.match(sayfa, /title: "Yeni şube"/);
-  assert.match(sayfa, /<h1 className="[^"]*">Yeni şube<\/h1>/);
+  assert.equal(konsolSihirbazAdlari.tr["yeni-sube"].baslik, "Yeni şube");
+  assert.match(sayfa, /sayfaBasligi\(\(dil\) => konsolSihirbazAdlari\(\)\["yeni-sube"\]\.baslik, "konsol"\)/);
+  assert.match(sayfa, /<h1 className="[^"]*">\{konsolSihirbazAdlari\(\)\["yeni-sube"\]\.baslik\}<\/h1>/);
   const sihirbaz = read("src/components/sube-sihirbazi/sube-sihirbazi.tsx");
   const basliklar = [...sihirbaz.matchAll(/<AdimBasi\s+baslik="([^"]+)"/g)].map((m) => m[1]!);
   assert.equal(basliklar.length, 7, "her adımda bir başlık");

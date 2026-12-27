@@ -1,8 +1,8 @@
-# P4, P5: English for the management console and Settings (build spec)
+# P5: English for Settings (build spec)
 
-P1, P2, P3 and the till slices K1–K3 are live. Normative: [docs/DIL.md](../../DIL.md). Numbers in brackets are Turkish lines counted on 25
-December; `[A]` = reported by a reading, check before editing. The till key, remote key, switch-over day and "Silinenler" cards are already
-bilingual (0.174.0): move their `DilKoku` up to the page.
+P1–P4 and the till slices K1–K3 are live. Normative: [docs/DIL.md](../../DIL.md). Numbers in brackets are Turkish lines counted on 25
+December; `[A]` = reported by a reading, check before editing. The AsilPOS card in Settings is already bilingual (0.174.0): move its
+`DilKoku` up to the page.
 
 Rules for every slice:
 - Turkish output stays byte for byte the same: the old Turkish sentence becomes the `tr` half unchanged.
@@ -12,22 +12,6 @@ Rules for every slice:
 
 Pattern: `katalog("ad", { tr, en })` in a `*metin.ts`, `useMetin` / `istekDili()`, page name by `sayfaBasligi`, `<DilKoku>`, add the files to
 `tests/helpers/dil-cevrilen.mjs`, move the row in `docs/DIL.md`.
-
-## P4. `dil-konsol`
-
-Shell, menu, sign-in and password pages are bilingual; the pages are Turkish. The primary admin sees them, not the shop.
-| # | Files (Turkish lines) | English samples |
-|---|---|---|
-| P4-01 | `src/app/yonetim/(konsol)/genel-durum.tsx` (37), `page.tsx`, `src/lib/konsol-durum.ts` (86) | "Tills online", "Open branches", "Latest version", "Admins"; "{ad}’s till hasn’t been seen for {n} hours", "Go to branch" |
-| P4-02 | `subeler/page.tsx` (22), `sube/[id]/*` (123), `yeni-sube/page.tsx` | "Branches", "New branch", "Close branch" |
-| P4-03 | `lisans/*` (68) | "Licence and updates" |
-| P4-04 | `yoneticiler/*` (160), `src/lib/asil-yonetici.ts` (81), `src/server/actions/yonetici-kapsami.ts` (23) | "Admins", "Primary admin", "Branch scope" |
-| P4-05 | `sihirbaz/*` (38), `src/components/konsol-sihirbaz/*` (279), `src/lib/konsol-sihirbazlari.ts` (109), branch wizard and `sube-ekleme` [A] | wizards: "Switch to AsilPOS", "Update a till", "Move a till", "Close a branch", "Add an admin" |
-| P4-06 | `src/app/yonetim/sube-kayitlari/route.ts` | error texts; the exported file stays as it is |
-
-**Tests first:** each console page rendered in `en`; wizard step names; Turkish snapshot. **Byte-identical:** activity log, exported branch
-records, permanent-deletion confirmation word (if the person must type a Turkish word, English shows and accepts its own, Turkish unchanged).
-**Docs:** DIL.md row "Yönetim konsolu", KALANLAR.
 
 ## P5. `dil-ayarlar`, and the store Help's business-wide answers
 
