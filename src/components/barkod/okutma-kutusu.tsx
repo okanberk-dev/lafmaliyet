@@ -244,9 +244,10 @@ export function OkutmaKutusu({
     if (autoFocus && !disabled) kutu.current?.focus({ preventScroll: true });
   }, [autoFocus, disabled]);
   useEffect(() => {
+    if (!odakAni) return;
     const a = document.activeElement;
     const yaziyor = a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && a !== kutu.current);
-    if (odakAni && !yaziyor) kutu.current?.focus({ preventScroll: true });
+    if (!yaziyor) kutu.current?.focus({ preventScroll: true });
   }, [odakAni]);
 
   const klavyeDegistir = () => {
