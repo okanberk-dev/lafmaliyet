@@ -589,7 +589,9 @@ React katmanı `src/components/barkod/` altında (istemci):
 - `okutma-kutusu.tsx`: `<OkutmaKutusu dil onOkut onHata? tekrarSustur? ses? titresim? klavyesiz? odakta? autoFocus? />`.
   `beforeinput` `insertText` (iptal edilemezse `input`'ta geri alınır; kutudaki elle metin ve seçim kalır), Enter ile elle
   giriş, `inputmode="none"`; klavye kipinde `siki`. Sayfanın içerik alanında (`main`) odak bir yerden kaçınca
-  (`focusout`) ve parmak kalkınca, ayrıca pencere kapanınca (`PENCERE_KAPANDI`, ui/pencere-kapandi.tsx) `odakGeriAlinsinMi` (son girdi `pointerdown` mı `keydown` mı, kutu açılmadan da sayfada yakalama aşamasında izlenir).
+  (`focusout`) ve parmak kalkınca, ayrıca pencere, panel araması, telefon menüsü ya da asistan kapanınca (`PENCERE_KAPANDI`,
+  ui/pencere-kapandi.tsx) `odakGeriAlinsinMi` (son girdi `pointerdown` mı `keydown` mı, kutu açılmadan da sayfada yakalama
+  aşamasında izlenir; pencereyi dokunarak açanın pencere açıkken gelen tuşları klavyeyle gezinme sayılmaz).
 - `kamera-dugmesi.tsx` (KP-47b): kamera düğmesi (`data-kamera-dugmesi`, 48 px; okutma kutusunun içinde ya da tek başına:
   Ürünler araması, ürün formu). Kamera penceresini `React.lazy` ile yalnız düğmeye basılınca yükler (parça inmezse
   "yüklenemedi" ve sonraki basışta yeniden dener); `kamera-okutma`'yı dinamik içe aktarabilen tek dosya. Sesi dokunuşta
