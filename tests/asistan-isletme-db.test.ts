@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { cashOutsTotal, teslimTotalOf } from "../src/lib/cash-outs";
@@ -382,6 +382,51 @@ describe("asistanın işletme okumaları: veritabanında", { skip: !SERVER_URL &
     assert.ok(json.icgoruler.length <= kenya.items.length);
     assert.deepEqual(json.icgoruler.map((x: Json) => x.baslik), kenya.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, "KES", tip)).map((x) => x.baslik.replace(/\u00a0/g, " ")));
     assert.doesNotMatch(raw, /₺/);
+  });
+
+  test("bugunun_icgoruleri: harcama artışı ve nakit uyarısı da kartın notlarıyla aynı; yabancı şubede harcama artışı kendi biriminde", async () => {
+    const { loadIcgoruler } = await import("../src/server/data/icgoruler");
+    const { loadModel } = await import("../src/server/data/dataset");
+    const { loadAreaCashPlan } = await import("../src/server/data/cash-plan");
+    const { areaScope } = await import("../src/server/branch-scope");
+    // Tohumda eksik aylar tamamlanır, artan bir kategori ve eksiye düşen plan kurulur; sonunda hepsi geri alınır
+    const AYLAR = ["2026-08", "2026-09", "2026-10", "2026-11"];
+    const eklenen = await o.db.insert(s.months).values(["tuzla", "nairobi"].flatMap((branchId) => AYLAR.map((month) => ({ month, branchId, openDays: 25, posRevenue: 400_000 })))).onConflictDoNothing().returning({ month: s.months.month, branchId: s.months.branchId });
+    // Kenya'da (Maaşlar kapalı) yalnız panelin kendi kategorisi yazılır; kişinin açtığı daha çok artsa da
+    const [{ id: tanitim }] = await o.db.insert(s.expenseCategories).values({ name: "Tanıtım Örneği", section: "genel", panelGroup: "diger" }).returning({ id: s.expenseCategories.id });
+    const [{ id: bakim }] = await o.db.select({ id: s.expenseCategories.id }).from(s.expenseCategories).where(eq(s.expenseCategories.name, "Bakım & onarım"));
+    const harcamalar = await o.db
+      .insert(s.expenseEntries)
+      .values(([["tuzla", tanitim, 250_000], ["nairobi", tanitim, 390_000], ["nairobi", bakim, 250_000]] as const).flatMap(([branchId, categoryId, son]) => [100_000, 100_000, 100_000, son].map((amount, i) => ({ categoryId, branchId, amount, date: `${AYLAR[i]}-05` }))))
+      .returning({ id: s.expenseEntries.id });
+    const PLAN = "cashflow.plan";
+    const [eskiPlan] = await o.db.select().from(s.integrationState).where(eq(s.integrationState.key, PLAN));
+    const planYaz = (value: unknown) => o.db.insert(s.integrationState).values({ key: PLAN, value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+    await planYaz({ balance: -900_000, balanceDate: BUGUN, excluded: [] });
+    try {
+      const gorulen = new Set<string>();
+      for (const kapsam of ["tuzla", ALL_BRANCHES]) {
+        await girisYap(o, o.users.admin, kapsam);
+        const kart = (await kapsamda(kapsam, async () => loadIcgoruler({ model: await loadModel(), nakit: await loadAreaCashPlan(await areaScope("nakit")), now: SIMDI, dil: "tr" })))!;
+        const { json } = await sor("bugunun_icgoruleri", {}, kapsam);
+        assert.deepEqual(json.icgoruler.map((x: Json) => [x.baslik, x.rakam, x.neden]), kart.items.slice(0, 15).map((x) => [x.baslik, x.rakam, x.neden].map((m) => m.replace(/\u00a0/g, " "))), kapsam);
+        for (const x of kart.items.slice(0, 15)) gorulen.add(`${kapsam}:${x.tur}`);
+      }
+      assert.ok(gorulen.has("tuzla:gider-artisi") && gorulen.has(`${ALL_BRANCHES}:gider-artisi`), [...gorulen].join(", "));
+      assert.ok(gorulen.has(`${ALL_BRANCHES}:nakit`), "firmanın planı");
+      await girisYap(o, o.users.admin, "nairobi");
+      const { json, raw } = await sor("bugunun_icgoruleri", {}, "nairobi");
+      const [artis] = json.icgoruler.filter((x: Json) => /Bakım & onarım/.test(x.baslik));
+      assert.match(artis?.rakam ?? "", /250\.000 KES/);
+      assert.match(artis.panelAdresi, /\/panel\/gelir-gider\?yil=2026&ay=2026-11/);
+      assert.doesNotMatch(raw, /₺|para yetmeyebilir|Tanıtım|390\.000/);
+    } finally {
+      await o.db.delete(s.expenseEntries).where(inArray(s.expenseEntries.id, harcamalar.map((x) => x.id)));
+      await o.db.delete(s.expenseCategories).where(eq(s.expenseCategories.id, tanitim));
+      for (const x of eklenen) await o.db.delete(s.months).where(and(eq(s.months.month, x.month), eq(s.months.branchId, x.branchId)));
+      if (eskiPlan) await planYaz(eskiPlan.value);
+      else await o.db.delete(s.integrationState).where(eq(s.integrationState.key, PLAN));
+    }
   });
 
   // ---------------------------------------------------------------- karaoke_ozeti

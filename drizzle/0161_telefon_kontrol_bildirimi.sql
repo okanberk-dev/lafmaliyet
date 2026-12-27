@@ -1,0 +1,2 @@
+ALTER TABLE "push_subscriptions" ADD COLUMN "manager_approvals" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "push_subscriptions" ADD COLUMN "checklists" boolean DEFAULT false NOT NULL;

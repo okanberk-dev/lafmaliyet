@@ -15,9 +15,10 @@ import { paraBicimi } from "@/lib/format";
 import { icgoruMetin } from "@/lib/icgoru-metin";
 import { cn } from "@/lib/utils";
 
-/** Satırın kuyusu ve ikonu: kötü haber önemine göre kırmızı ya da turuncu, iyi haber yeşil; ikon yönü de söyler (renk tek başına anlam taşımaz) */
+/** Satırın kuyusu ve ikonu: kötü haber önemine göre kırmızı ya da turuncu, iyi haber yeşil, karaokenin fırsat notu bilgi tonunda; ikon yönü de söyler (renk tek başına anlam taşımaz) */
 function look(x: Icgoru): { tone: NoticeTone; icon: ReactNode } {
   if (x.ton === "iyi") return { tone: "good", icon: <TrendingUp /> };
+  if (x.tur === "karaoke-bos") return { tone: "neutral", icon: <TONE_ICON.neutral /> };
   const bad = x.onem === "yuksek";
   const down = x.tur === "ciro-hafta" || x.tur === "ciro-yil" || x.tur === "fis";
   const tone: NoticeTone = bad ? "bad" : "warn";

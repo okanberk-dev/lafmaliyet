@@ -10,6 +10,7 @@ import {
   INSIGHT_SUMMARY_MAX_ITEMS,
   INSIGHT_SUMMARY_SYSTEM,
   insightSummarySchema,
+  ozetNotlari,
   parseStoredSummaries,
   summaryFor,
   summaryHash,
@@ -44,6 +45,20 @@ test("modele giden satırlar: yalnız başlık, rakam, neden ve önem; en çok 8
   assert.match(task, /^Kapsam: Tuzla\.\nNotlar:\n1\. /);
   assert.equal(summaryHash(lines), summaryHash([...lines]), "parmak izi kararlı");
   assert.notEqual(summaryHash(lines), summaryHash(lines.slice(1)));
+});
+
+test("modele giden satırlar: özet başlığı olan notta (harcama artışı) kişinin yazdığı ad yerine o başlık gider, ötekiler aynı", () => {
+  const adli = item(0, { tur: "gider-artisi", baslik: "Tuzla: “Deneme Kalemi” harcaması önceki 3 ayın ortalamasının %62 üstünde", ozetBaslik: "Tuzla: bir harcama kategorisi önceki 3 ayın ortalamasının %62 üstünde" });
+  const [satir, oteki] = summaryLines([adli, item(1)]);
+  assert.equal(satir, "1. [yüksek] Tuzla: bir harcama kategorisi önceki 3 ayın ortalamasının %62 üstünde — Bu hafta 100.000 ₺. Son 7 gün ile önceki 7 gün.");
+  assert.equal(oteki, "2. [yüksek] Tuzla: ciro geçen haftadan %11 düşük — Bu hafta 101.000 ₺. Son 7 gün ile önceki 7 gün.");
+});
+
+test("nakit uyarısı şubenin özetine girmez: uyarı o kişinin Nakit planı görünümüne bağlı, özet kapsamdaki bütün yöneticilere gösterilir", () => {
+  const notlar = [item(0), item(1, { id: "nakit:tuzla", tur: "nakit" }), item(2)];
+  assert.deepEqual(ozetNotlari(notlar, "tuzla").map((x) => x.id), ["ciro-hafta:tuzla-0", "ciro-hafta:tuzla-2"]);
+  // "Tümü"de nakit herkes için firma geneli: özet uyarıyı anar
+  assert.deepEqual(ozetNotlari(notlar, "hepsi"), notlar);
 });
 
 test("istem: sabit, Türkçe, yalnız verilen rakamlar, JSON yanıt; şema en az 20 karakter, uzunu 600'de kesilir", () => {

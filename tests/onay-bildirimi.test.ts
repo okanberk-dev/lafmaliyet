@@ -1,5 +1,5 @@
 // Onay isteklerinin telefon bildirimleri (docs/ONAYLAR.md › Bildirimler). (1) Dalga 2: personel yeni bir istek açınca push
-// aboneliği olan yöneticilere kısa bildirim (kim, ne istedi, şube). Metnin saf hâli (src/lib/staff-requests.ts
+// aboneliği olan yöneticilere ve isteğin şubesinin müdürüne kısa bildirim (kim, ne istedi, şube). Metnin saf hâli (src/lib/staff-requests.ts
 // requestPushText) ve kaynak denetimleri: isteği açan her yol bildirimi işlemden sonra ve yalnız yeni istekte çağırır,
 // gönderim isteği yeniden okur (hâlâ bekliyorsa), metinde personelin nedeni ve tutar yok. (2) İsteğin sonucu (21 Aralık
 // 2026): onay ya da ret isteyen kişinin telefonuna; metnin saf hâli (src/lib/istek-sonucu.ts decisionPushText: zilin
@@ -17,6 +17,7 @@ import { CLOSED_FOLLOW_UP_TEXT, staffResultBell, staffResultHref, type CashReque
 import { decisionPushText, DECISION_PUSH_STATUSES, DECISION_PUSH_TEXT, type DecisionFacts } from "../src/lib/istek-sonucu";
 import { KaraokeDeletePayload, karaokeRequestWhen, sessionWhen, STAFF_KARAOKE_HREF, staffKaraokeResult } from "../src/lib/karaoke/timer-requests";
 import { addDays } from "../src/lib/reminders";
+import { can } from "../src/lib/roles";
 import { KIND_LABEL, requestPushText, RETIRED_REQUEST_KINDS, STAFF_REQUEST_KINDS, STAFF_REQUEST_STATUSES, type StaffRequestKind } from "../src/lib/staff-requests";
 import { LATE_WINDOW_DAYS, staffWasteHref, staffWasteResult, wasteItemText } from "../src/lib/waste-requests";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
@@ -48,7 +49,7 @@ test("her canlı türün bildirim başlığı var; etiket isteğe özel (aynı i
   assert.notEqual(requestPushText({ id: 1, kind: "kasa-silme", title: "x", requestedByName: "A", branchName: null }).tag, requestPushText({ id: 2, kind: "kasa-silme", title: "x", requestedByName: "A", branchName: null }).tag);
 });
 
-test("gönderim: yalnız yeni istek (güncelleme ve çift dokunuş göndermez), yanıttan sonra; istek yeniden okunur, yalnız yöneticilere", () => {
+test("gönderim: yalnız yeni istek (güncelleme ve çift dokunuş göndermez), yanıttan sonra; istek yeniden okunur; yöneticilere ve karar verebilen müdüre", () => {
   const push = read("src/server/staff-requests/push.ts");
   assert.match(push, /^import "server-only";/);
   assert.match(push, /if \(!out\.created\) return;/, "güncellenen istek (sürüm artar) ve aynı istemci anahtarı yeniden bildirmez");
@@ -57,7 +58,13 @@ test("gönderim: yalnız yeni istek (güncelleme ve çift dokunuş göndermez), 
   // Alıcılar isteğin şubesini gören etkin yöneticiler, isteyen hariç (şubelerle sınırlı yönetici başka şubeninkini almaz)
   assert.match(push, /const admins = await yoneticiAlicilari\(db, branchId, row\.requestedBy\);/);
   assert.match(read("src/server/notify/reachable.ts"), /eq\(s\.users\.role, "admin"\), eq\(s\.users\.active, true\), yoneticiKitlesi\(subeId\)/);
-  assert.match(push, /sendPush\("approvals", \(dil\) => \(\{ kind: "approvals", \.\.\.text\((?:dil)?\) \}\), \{ userIds: admins,/);
+  assert.match(push, /sendPush\("approvals", \(dil\) => \(\{ kind: "approvals", \.\.\.text\((?:dil)?\) \}\), \{ userIds: \[\.\.\.admins, \.\.\.mudurler\],/);
+  // Müdür: bildirim alabilen (`reachableUsers`), isteyen değil ve kararın kendi kuralından geçen; kural burada yeniden yazılmaz
+  assert.match(push, /const mudurler = await istegiKararlayanMudurler\(db, row\);/);
+  const mudur = push.slice(push.indexOf("async function istegiKararlayanMudurler"), push.indexOf("export async function sendDecisionPush"));
+  assert.match(mudur, /await reachableUsers\(db\)/);
+  assert.match(mudur, /await reviewBranchRefusal\(db, u, row\.id\)\) === null/);
+  assert.match(mudur, /await adminCategoryOf\(db, /);
   assert.match(push, /requestPushText\(\{ id: row\.id, kind, title: yukluBaslik\(\{ kind, title: row\.title, day: row\.day, payload: row\.payload \}, dil\), requestedByName: row\.requestedByName, branchName \}(?:, dil)?\)/);
   assert.doesNotMatch(push, /r\.message/, "personelin nedeni okunmaz, bildirime girmez");
 });
@@ -91,9 +98,32 @@ test("isteği açan her yolun eylemi bildirimi çağırır (yeni bir istek yolu 
   assert.match(read("src/server/actions/karaoke.ts"), /const out = await proposeKaraokeDelete\(getDb\(\), me, data\);\n\s+pushNewRequest\(out\);/);
 });
 
-test("cihazdaki 'Onay bildirimleri' anahtarı yalnız yöneticide", () => {
+test("müdüre gitmeyen tür: kararını yalnız yöneticinin verdiği istek (eylemlerin kapılarıyla eşit; yeni karar yolu burayı da günceller)", () => {
+  // Karar eylemi `requireAdmin` ile açılan türler bildirimde de yalnız yöneticinin; öbürleri `requireCan("onay", "sube")`
+  const kapilar: Record<string, string> = {
+    "src/server/actions/cash-requests.ts reviewCashRequest": 'requireCan("onay", "sube")',
+    "src/server/actions/cash-out-requests.ts reviewCashOutRequest": 'requireCan("onay", "sube")',
+    "src/server/actions/cash-out-requests.ts reviewPhotoRemoval": 'requireCan("onay", "sube")',
+    "src/server/actions/closed-days.ts reviewClosedDay": 'requireCan("onay", "sube")',
+    "src/server/actions/waste-requests.ts reviewWasteRequest": 'requireCan("onay", "sube")',
+    "src/server/actions/karaoke.ts reviewKaraokeDeleteRequest": 'requireAdmin("isletme")',
+  };
+  const bulunan: Record<string, string> = {};
+  for (const f of walk("src/server/actions")) {
+    const src = read(f);
+    for (const m of src.matchAll(/export async function (review\w+)\([\s\S]*?\n\}\n/g)) {
+      if (!/pushDecision\(/.test(m[0])) continue;
+      bulunan[`${f} ${m[1]}`] = /await (require\w+\([^)]*\))/.exec(m[0])?.[1] ?? "kapı yok";
+    }
+  }
+  assert.deepEqual(bulunan, kapilar);
+  assert.match(read("src/server/staff-requests/push.ts"), /const YONETICI_KARARLI_TURLER: readonly StaffRequestKind\[\] = \["karaoke-sil"\];/);
+});
+
+test("cihazdaki 'Onay bildirimleri' anahtarı isteğe karar verebilende: yönetici ve müdür", () => {
   const device = read("src/components/panel/live/device-alerts.tsx");
-  assert.match(device, /\{role === "admin" \? \(\s+<ToggleRow\s+title="Onay bildirimleri"/);
+  assert.deepEqual((["admin", "manager", "staff"] as const).filter((r) => can(r, "onay")), ["admin", "manager"]);
+  assert.match(device, /\{can\(role, "onay"\) \? \(\s+<ToggleRow\s+title="Onay bildirimleri"/);
   assert.match(device, /onChange=\{\(v\) => void changeTopic\("approvals", v\)\}/);
 });
 
@@ -251,7 +281,8 @@ test("isteğin sonucu: gönderim yanıttan sonra, istek yeniden okunur, yalnız 
   assert.match(fn, /inArray\(r\.status, \[\.\.\.DECISION_PUSH_STATUSES\]\), notInArray\(r\.kind, \[\.\.\.RETIRED_REQUEST_KINDS\]\)/, "gönderim anında hâlâ onaylı ya da reddedilmiş");
   assert.match(fn, /if \(!row\?\.requestedBy \|\| row\.requestedBy === row\.reviewedBy\) return null;/, "kararı veren kendisiyse gitmez");
   assert.match(fn, /if \(b\?\.deletedAt\) return null;/, "şubesi Silinenler'de");
-  assert.match(fn, /sendPush\("approvals", \(dil\) => \(\{ kind: "approvals", \.\.\.\(metin\((?:dil)?\) \?\? text\) \}\), \{ userIds: \[row\.requestedBy\], ttl: 24 \* 3600, urgency: "normal" \}\)/);
+  // Kendi konusu ("decision"): sonuç müdür ve personelde anahtara bakmaz, türü (açık sekmenin davranışı) onayınki
+  assert.match(fn, /sendPush\("decision", \(dil\) => \(\{ kind: "approvals", \.\.\.\(metin\((?:dil)?\) \?\? text\) \}\), \{ userIds: \[row\.requestedBy\], ttl: 24 \* 3600, urgency: "normal" \}\)/);
   assert.equal(fn.match(/reviewNote/g)?.length, 3, "not seçilir (reviewNote: r.reviewNote) ve yalnız `noted` olur");
   assert.match(fn, /noted: Boolean\(row\.reviewNote\?\.trim\(\)\),/);
   assert.doesNotMatch(fn, /r\.message|row\.message/, "personelin nedeni okunmaz");

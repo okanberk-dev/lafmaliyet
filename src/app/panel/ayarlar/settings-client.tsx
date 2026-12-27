@@ -35,6 +35,7 @@ import { Pagination, usePaged } from "@/components/ui/pagination";
 import { Terim } from "@/components/ui/terim";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { basabasMetin } from "@/lib/basabas-metin";
+import { BRANCH_PARAM } from "@/lib/branches";
 import type { Settings } from "@/lib/calc/types";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
@@ -783,7 +784,8 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
 /**
  * Son işlemler gün gün: arama (işlem, ayrıntı, kişi), türe ve kişiye göre süzgeç. Süzgeçler adreste durur
  * (?ara=latte&tur=urun), sayfa yenilenince korunur. "Daha eski kayıtlar" son 60 kaydın ötesini sunucuda arar
- * (older-activity.tsx); kartın ilk açılışı ve bu süzgeçler ona dokunmaz.
+ * (older-activity.tsx); kartın ilk açılışı ve bu süzgeçler ona dokunmaz. Adreste aralığın iki ucu da varsa
+ * (?ara=…&bas=2026-11-23&bit=2026-12-20; içgörünün bağlantısı) kart o görünümle açılır.
  */
 export function ActivityLog({ entries }: { entries: LogEntry[] }) {
   const dil = useDil();
@@ -792,8 +794,15 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
   const [q, setQ] = useQueryText("ara");
   const [kindRaw, setKind] = useQueryState<string>("tur", "");
   const [personRaw, setPerson] = useQueryState<string>("kisi", "");
+  const [bas] = useQueryState<string>("bas", "");
+  const [bit] = useQueryState<string>("bit", "");
+  const [sube] = useQueryState<string>(BRANCH_PARAM, "");
   // "Daha eski kayıtlar" açık mı; açılınca kartın araması ve türü oraya taşınır
-  const [older, setOlder] = useState<{ ara: string; tur: string } | null>(null);
+  const [opened, setOlder] = useState<{ ara: string; tur: string } | null>(null);
+  // Adresteki aralık düğmeyle açılmış görünümden önce gelir. Bağlantının şubesi benimsenip adresten düşene dek beklenir
+  // (branch-picker.tsx): kayıtlar çerezdeki şubeyle okunur. `key`: başka bir bağlantıyla dönülünce yeniden yüklenir
+  const older = bas && bit && !sube ? { ara: q.trim(), tur: kindRaw, bas, bit } : opened;
+  const olderKey = older === opened ? "" : `${bas}|${bit}|${q.trim()}`;
 
   const withKind = entries.map((l) => ({ ...l, meta: kindOf(l.action), who: l.person.label }));
   const kinds = [...LOG_KINDS, OTHER_KIND]
@@ -814,6 +823,10 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
     clearQuery(["ara", "tur", "kisi"]);
   };
   const openOlder = () => setOlder({ ara: q.trim(), tur: kindRaw });
+  const closeOlder = () => {
+    setOlder(null);
+    clearQuery(["bas", "bit"]);
+  };
 
   // Sayfadaki kayıtlar gün başlıklarıyla gruplanır
   const days = groupByDay(paged.slice);
@@ -834,7 +847,7 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
       }
       actions={
         older ? (
-          <Button variant="secondary" size="sm" onClick={() => setOlder(null)}>
+          <Button variant="secondary" size="sm" onClick={closeOlder}>
             <Undo2 size={15} aria-hidden="true" /> {m.sonIslemler}
           </Button>
         ) : (
@@ -846,7 +859,7 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
       summary={logSummary(entries, dil)}
     >
       {older ? (
-        <OlderActivity initial={older} />
+        <OlderActivity key={olderKey} initial={older} />
       ) : entries.length ? (
         <>
           <FilterBar active={filterActive} onClear={clear} shown={shown.length} total={entries.length} unit={m.islem(entries.length)} className="px-5 pb-3">

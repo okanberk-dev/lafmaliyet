@@ -253,3 +253,13 @@ test("AsilPOS ad değişikliği (0098, 26 Kasım 2026): yalnız genişletme; esk
   // CHECK eski ve yeni değeri kabul eder
   assert.ok(sql.includes(`CHECK ("branches"."pos_source" in ('modpos','${TEL_KAYNAK}','asilpos','yok'))`));
 });
+
+test("cihazın kontrol listesi bildirimi (var olan cihazlarda kapalı) ve müdürün onay bildirimi (açık) seçimi: iki varsayılanlı NOT NULL sütun, Instant Rollback'e uygun", () => {
+  const entry = readJournal().find((e) => e.tag.endsWith("_telefon_kontrol_bildirimi"));
+  assert.ok(entry, "telefon_kontrol_bildirimi migration'ı yok");
+  const sql = readFileSync(join(process.cwd(), "drizzle", `${entry.tag}.sql`), "utf8").trim();
+  assert.deepEqual(sql.split("--> statement-breakpoint").map((x) => x.trim()), [
+    'ALTER TABLE "push_subscriptions" ADD COLUMN "manager_approvals" boolean DEFAULT true NOT NULL;',
+    'ALTER TABLE "push_subscriptions" ADD COLUMN "checklists" boolean DEFAULT false NOT NULL;',
+  ]);
+});

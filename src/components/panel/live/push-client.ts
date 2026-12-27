@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 import { sayfaDili } from "@/components/dil/dil-saglayici";
 import { canliMetin } from "@/components/panel/live/canli-metin";
-import { deletePushSubscription, savePushSubscription } from "@/server/actions/push";
+import { deletePushSubscription, savePushSubscription, setPushTopics } from "@/server/actions/push";
 
 /**
  * Tarayıcı tarafı bildirim aboneliği: service worker (/sw.js, kapsamı /panel/) kaydı, izin, abonelik ve sunucuya
@@ -51,6 +51,8 @@ export interface DeviceTopics {
   karaoke: boolean;
   reminders: boolean;
   orders: boolean;
+  /** Kontrol listesi bildirimleri (docs/KONTROL-LISTELERI.md § 6) */
+  checklists: boolean;
   /** Onay bildirimleri (docs/ONAYLAR.md) */
   approvals: boolean;
 }
@@ -76,6 +78,47 @@ export function useDeviceTopics(): DeviceTopics | null {
   return useSyncExternalStore(subscribeTopics, () => deviceTopics, () => null);
 }
 
+/**
+ * Kişinin bu tarayıcıdaki seçimi (localStorage; konu başına bir kayıt, "1" ya da "0"). Çıkış aboneliği siler, tarayıcı da onu
+ * ara sıra yeniler: yeni kayıt başlangıç değerleriyle açılır, kişinin açtığı kontrol listesi bildirimi sessizce kapanırdı
+ */
+const SECIM_KEY = "laf:bildirim-secimi";
+/** Rolüne göre başlayan ya da anlamı değişen konular rol başına saklanır: rolü değişenin eski rolündeki seçimi yenisine yazılmaz */
+const ROL_KONULARI: readonly (keyof DeviceTopics)[] = ["orders", "approvals"];
+/** Bu cihazda aboneliği kaydeden kişi (savePushSubscription) */
+let kaydeden: { kisi: number; rol: string } | null = null;
+const secimKaydi = (k: keyof DeviceTopics) => `${SECIM_KEY}:${kaydeden?.kisi}${ROL_KONULARI.includes(k) ? `-${kaydeden?.rol}` : ""}:${k}`;
+
+/** Kişinin kaydedilen seçimi (karttaki dokunuşta yalnız değişen konu): aynı kişi yeniden abone olursa geri yazılsın */
+export function rememberTopics(t: Partial<DeviceTopics>): void {
+  if (!kaydeden) return;
+  try {
+    for (const k of Object.keys(t) as (keyof DeviceTopics)[]) window.localStorage.setItem(secimKaydi(k), t[k] ? "1" : "0");
+  } catch {
+    // Saklanamadı: seçim yalnız abonelikte durur
+  }
+}
+
+/**
+ * Aboneliğin kayıtlı konularından kişinin hatırlanan seçimine uymayanlar geri yazılır; yazılamazsa kayıtlı olan döner. Sonuç
+ * hatırlanır: seçimini bu özellikten önce yapmış kişininki de ilk çıkışında kaybolmasın
+ */
+async function restoreTopics(endpoint: string, kayitli: DeviceTopics): Promise<DeviceTopics> {
+  const fark: Partial<DeviceTopics> = {};
+  try {
+    for (const k of Object.keys(kayitli) as (keyof DeviceTopics)[]) {
+      const secim = window.localStorage.getItem(secimKaydi(k));
+      if (secim !== null && (secim === "1") !== kayitli[k]) fark[k] = secim === "1";
+    }
+  } catch {
+    return kayitli;
+  }
+  if (Object.keys(fark).length && !(await setPushTopics(endpoint, fark).catch(() => null))?.ok) return kayitli;
+  const sonuc = { ...kayitli, ...fark };
+  rememberTopics(sonuc);
+  return sonuc;
+}
+
 /** "Chrome · Windows", "Safari · iPhone" */
 export function deviceLabel(): string {
   const ua = navigator.userAgent;
@@ -94,7 +137,7 @@ export async function subscribeDevice(
   ask: boolean,
 ): Promise<({ ok: true } & DeviceTopics) | { ok: false; error: string }> {
   const res = await subscribeOnce(publicKey, ask);
-  noteDeviceTopics(res.ok ? { karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, approvals: res.approvals } : null);
+  noteDeviceTopics(res.ok ? { karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, checklists: res.checklists, approvals: res.approvals } : null);
   return res;
 }
 
@@ -120,7 +163,11 @@ async function subscribeOnce(
     const json = sub.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return { ok: false, error: canliMetin(sayfaDili()).abone.eksik };
     const res = await savePushSubscription({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth }, label: deviceLabel() });
-    return res.ok ? { ok: true, ...res.data } : { ok: false, error: res.error };
+    if (!res.ok) return { ok: false, error: res.error };
+    const { kisi, rol, ...kayitli } = res.data;
+    // Yayın sırasında eski sunucu kişiyi göndermez: seçim kime ait bilinmeden saklanmaz
+    kaydeden = kisi && rol ? { kisi, rol } : null;
+    return { ok: true, ...(await restoreTopics(json.endpoint, kayitli)) };
   } catch {
     // Gizli pencere, tarayıcının push servisini engelleyen ağ ya da kesilen bağlantı: düğme takılı kalmasın
     return { ok: false, error: canliMetin(sayfaDili()).abone.ulasilamadi };

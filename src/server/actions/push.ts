@@ -1,8 +1,9 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import type { Role } from "@/lib/constants";
 import { dilli, zMetin } from "@/lib/dil/hata";
 import { personelIletiMetin } from "@/lib/personel-ileti-metin";
 import { requireUser } from "@/server/auth/dal";
@@ -14,9 +15,14 @@ import { canliEylemMetin } from "./canli-hata-metin";
 import { attempt, UserError } from "./util";
 
 // Bu cihazın bildirim aboneliği. Abonelik tarayıcı profiline bağlıdır: aynı tarayıcıda başka biri giriş yaparsa
-// abonelik ona geçer; çıkışta silinir. Oturum sürümüyle saklanır (src/server/push/send.ts).
+// abonelik ona geçer; çıkışta silinir. Oturum sürümüyle saklanır (src/server/push/send.ts). Abonelik başka kişiye geçince
+// bütün seçimler başlangıç değerine döner (önceki kişinin seçimi yeni kişinin değildir).
+// Aynı kişinin seçimini tarayıcı da hatırlar: yeniden abone olunca geri yazar (push-client.ts rememberTopics).
 
 const zKey = z.string().trim().min(16).max(200).regex(/^[A-Za-z0-9_-]+=*$/, zMetin(canliEylemMetin, (m) => m.bildirim.anahtar));
+
+/** "Onay bildirimleri" seçiminin sütunu: müdürünki ayrı (src/server/db/schema/entegrasyon-bildirim.ts managerApprovals) */
+const onaySutunu = (rol: Role) => (rol === "manager" ? "managerApprovals" : "approvals");
 
 const subscriptionSchema = z.object({
   endpoint: z.string().trim().max(1024).refine(isPushEndpoint, zMetin(canliEylemMetin, (m) => m.bildirim.servisTaninmadi)),
@@ -42,13 +48,28 @@ export async function savePushSubscription(input: z.input<typeof subscriptionSch
       failures: 0,
       updatedAt: new Date(),
     };
+    // Kayıtlı abonelik başkasınındı (oturumu çıkış yapmadan düştü): onun kapattıkları yeni kişiyi sessizce susturmasın, açtığı
+    // kontrol listesi bildirimi istemeyene gitmesin. Aynı kişinin seçimi durur, kartta görünür ve oradan değişir
+    const devir = sql`${s.pushSubscriptions.userId} <> excluded.user_id`;
     const [row] = await db
       .insert(s.pushSubscriptions)
       .values(values)
-      .onConflictDoUpdate({ target: s.pushSubscriptions.endpoint, set: values })
-      .returning({ karaoke: s.pushSubscriptions.karaoke, reminders: s.pushSubscriptions.reminders, orders: s.pushSubscriptions.orders, approvals: s.pushSubscriptions.approvals });
+      .onConflictDoUpdate({
+        target: s.pushSubscriptions.endpoint,
+        set: {
+          ...values,
+          karaoke: sql`case when ${devir} then true else ${s.pushSubscriptions.karaoke} end`,
+          reminders: sql`case when ${devir} then true else ${s.pushSubscriptions.reminders} end`,
+          orders: sql`case when ${devir} then null else ${s.pushSubscriptions.orders} end`,
+          checklists: sql`case when ${devir} then false else ${s.pushSubscriptions.checklists} end`,
+          approvals: sql`case when ${devir} then true else ${s.pushSubscriptions.approvals} end`,
+          managerApprovals: sql`case when ${devir} then true else ${s.pushSubscriptions.managerApprovals} end`,
+        },
+      })
+      .returning({ karaoke: s.pushSubscriptions.karaoke, reminders: s.pushSubscriptions.reminders, orders: s.pushSubscriptions.orders, checklists: s.pushSubscriptions.checklists, approvals: s.pushSubscriptions[onaySutunu(me.role)] });
     // Sipariş bildirimi seçilmemişse role göre: barın personel cihazında açık, yöneticininkinde kapalı
-    return { karaoke: row.karaoke, reminders: row.reminders, orders: row.orders ?? me.role === "staff", approvals: row.approvals };
+    // `kisi`, `rol`: seçimin tarayıcıdaki anahtarı (push-client.ts rememberTopics)
+    return { kisi: me.id, rol: me.role, karaoke: row.karaoke, reminders: row.reminders, orders: row.orders ?? me.role === "staff", checklists: row.checklists, approvals: row.approvals };
   });
 }
 
@@ -64,15 +85,15 @@ export async function deletePushSubscription(endpoint: string) {
   });
 }
 
-/** Bu cihazda hangi bildirimler gelsin (sipariş ya da onay verilmezse dokunulmaz) */
-export async function setPushTopics(endpoint: string, topics: { karaoke: boolean; reminders: boolean; orders?: boolean; approvals?: boolean }) {
+/** Bu cihazda hangi bildirimler gelsin: yalnız verilen konular yazılır (açık kalmış ikinci sekme öbürlerini eski hâline döndürmesin) */
+export async function setPushTopics(endpoint: string, topics: { karaoke?: boolean; reminders?: boolean; orders?: boolean; checklists?: boolean; approvals?: boolean }) {
   return attempt(async () => {
     const me = await requireUser("kendi");
     const e = z.string().max(1024).parse(endpoint);
-    const t = z.object({ karaoke: z.boolean(), reminders: z.boolean(), orders: z.boolean().optional(), approvals: z.boolean().optional() }).parse(topics);
+    const { approvals, ...t } = z.object({ karaoke: z.boolean().optional(), reminders: z.boolean().optional(), orders: z.boolean().optional(), checklists: z.boolean().optional(), approvals: z.boolean().optional() }).parse(topics);
     const [row] = await getDb()
       .update(s.pushSubscriptions)
-      .set({ ...t, updatedAt: new Date() })
+      .set({ ...t, [onaySutunu(me.role)]: approvals, updatedAt: new Date() })
       .where(and(eq(s.pushSubscriptions.endpoint, e), eq(s.pushSubscriptions.userId, me.id)))
       .returning({ id: s.pushSubscriptions.id });
     if (!row) throw new UserError(dilli(canliEylemMetin, (m) => m.bildirim.cihazKayitliDegil));

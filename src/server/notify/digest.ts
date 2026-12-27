@@ -10,6 +10,7 @@ import { priceLoss } from "@/lib/calc/price-loss";
 import { cariHints, upcomingWithCari } from "@/lib/cari/upcoming";
 import { digestItemBranch, scopeUpcoming, type InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
+import { PUSH_KEY_PREFIX } from "@/lib/checklist-alerts";
 import { allDroppedSentence, ANA_GRUP_ADI, digestItemInGroup, droppedListText, droppedLogSuffix, emailKey, hasFirmDigestGroup, type DigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
 import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
 import { epostaMarkasi, kapsaminMarkasi, markaAdi, markaliGonderen } from "@/lib/eposta-marka";
@@ -833,11 +834,12 @@ export function renderForeignDigest(sube: OzetSubesi, today: string, rows: Param
  * Son gönderimler (ekrandaki günlük). `scope`: tek şube seçiliyken yalnız o şubenin kayıtları (gün sonu, AsilPOS, vardiya,
  * şubeye bağlı alıcının e-postası); şubesiz kayıtlar (firmaya giden e-postalar, 0101'den önceki) şubenin listesinde değil,
  * Tümü'de (şube ayrımı 3, 2 Aralık 2026; önceden her şubede görünüyordu: Marina'da Tuzla'nın eski gün sonu e-postaları).
- * "Tümü"de hepsi
+ * "Tümü"de hepsi. Kontrol listesi bildiriminin sahiplenmesi (kişi ve saat başına bir satır) listelenmez: liste e-postalarındır,
+ * günde onlarca satır onları iterdi
  */
 export async function recentNotifications(limit = 12, scope: BranchScope = ALL_BRANCHES) {
   // Yarım kalan çok dilli gönderimin işareti (dile-gore.ts) gönderim değildir: iletinin kendi kaydı var
-  return getDb().select().from(s.notificationLog).where(and(branchWhere(s.notificationLog.branchId, scope), notLike(s.notificationLog.key, `${DIL_ONEKI}%`))).orderBy(desc(s.notificationLog.sentAt)).limit(limit);
+  return getDb().select().from(s.notificationLog).where(and(branchWhere(s.notificationLog.branchId, scope), notLike(s.notificationLog.key, `${DIL_ONEKI}%`), notLike(s.notificationLog.key, `${PUSH_KEY_PREFIX}:%`))).orderBy(desc(s.notificationLog.sentAt)).limit(limit);
 }
 
 /** Deneme e-postası: kayıtlı gönderenle, etkin adreslere (personel ya da pasif hesabın adresi düşer; `skipped` onlar) */

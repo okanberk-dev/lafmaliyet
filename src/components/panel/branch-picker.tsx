@@ -70,9 +70,9 @@ export function BranchPicker({
   // Derin bağlantı: her bağlantının ?sube='si BİR KEZ çereze yazılır ve adresten düşer (çerez zaten oysa yalnız düşer).
   // Anahtar bağlantının kendisi, değer değil: aynı bağlantı yeniden açılınca yine benimsenir; adreste kalmış eski
   // ?sube= de seçiciden sonradan yapılan seçimi geri almaz (branchLinkStep; denetim 21 Kasım #22). Şubesi kilitli
-  // personelde benimsenmez (sunucu da reddeder).
+  // personelde benimsenmez (sunucu da reddeder). # beklemeden önce okunur: sayfa içi yer (İşlem geçmişi) bağlantıyla kalır.
   useEffect(() => {
-    const adim = branchLinkStep({ pathname, search, scope, branches, locked, adopted: benimsenen.current });
+    const adim = branchLinkStep({ pathname, search, hash: window.location.hash, scope, branches, locked, adopted: benimsenen.current });
     benimsenen.current = adim.key;
     if (!adim.adopt) return;
     const { scope: secim, href } = adim.adopt;

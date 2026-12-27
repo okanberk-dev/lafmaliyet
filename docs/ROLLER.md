@@ -99,7 +99,10 @@ değişmesin.
   ediyordu; alıcı kuralı tek yerde (`src/server/notify/reachable.ts`), şube yeniden açılınca kendiliğinden yeniden alır.
 - Onaylar'da yalnız şubesinin kasa ve zayi / ikram isteklerini görür ve karara bağlar; şubesi bilinmeyen istek ona
   kapalı (`reviewBranchRefusal`, `loadCashRequestQueue(…, strict)`). Bekleyen kasa isteği zilinde de aynı süzgeçle
-  durur (`src/server/bell/kasa.ts` › `onayBekleyenler`); cihaz bildirimi ve e-posta gitmez. Kartın gösterdiği, isteğin tuttuğu fotoğrafı
+  durur (`src/server/bell/kasa.ts` › `onayBekleyenler`). Yeni istek telefonuna da gider (27 Aralık 2026), ama yalnız karar
+  verebileceği: karaoke sayacının silinmesi ve yöneticinin kategorisindeki kasadan çıkan satır gitmez
+  (`istegiKararlayanMudurler`; [ONAYLAR.md](ONAYLAR.md) › Bildirimler). Cihazındaki "Onay bildirimleri" anahtarından
+  kapatır; mağaza belgelerinin bildirimi de o anahtara bağlıdır. İstek e-postası gitmez. Kartın gösterdiği, isteğin tuttuğu fotoğrafı
   (geç kasa raporunun Z'si, kasadan çıkan isteğinin fişi; onaya kadar bağlanmaz, yükleyeni personel) /api/foto ona
   verir: karar veren görür, yalnız şubesinin isteğininki ve önerilen kategori yöneticinin değilse
   (`src/server/photo-read/rules.ts` › `heldForReview`). Personel isteğe karar vermez, tutulan fotoğrafı
@@ -547,7 +550,10 @@ oturumları kapanır (oturum sürümü).
 - `tests/yukleme-iskeleti-rol.test.ts`: yönetici dışında bir rolün açabildiği her sayfanın yükleme iskeletindeki her
   bağlantıyı o roller açabilir (bütün sayfalar taranır).
 - `tests/kapali-sube-mudur-bildirim-db.test.ts` (gerçek Postgres, `KAPALI_SUBE_TEST_DATABASE_URL`): şubesi kapanan
-  müdüre Web Push (bütün konular), hatırlatıcı özeti ve vardiya bildirimi gitmez; personeli ve öbür müdür alır.
+  müdüre Web Push (bütün konular; istek sonucu ve kontrol listesi dahil), hatırlatıcı özeti ve vardiya bildirimi gitmez;
+  personeli ve öbür müdür alır.
+- `tests/mudur-istek-bildirim-db.test.ts` (gerçek Postgres, `MUDUR_ISTEK_TEST_DATABASE_URL`): yeni istek yalnız karar
+  verebilen müdüre gider (başka şube, bilinmeyen şube, yöneticinin kararı ve kategorisi hariç).
 - `tests/roller.test.ts`: her rolün ekranları ve yetenekleri; menüdeki her öğe ↔ rol kuralı; proxy yönlendirmesi (her
   rol için birkaç yol); yetki tablosu; iki adımlı ve e-posta kuralları; **kaynak taraması**: her `"use server"`
   dosyasının dışa verdiği her eylem bir kapı çağırır (`tests/helpers/action-gates.ts`).

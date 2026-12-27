@@ -244,7 +244,7 @@ adresten düşürülür (öteki sorgu alanları korunur): bağlantı yine çalı
 
 Her bağlantı **bir kez** benimsenir (`branchLinkStep`, src/lib/branches.ts; denetim 21 Kasım #22): seçicinin
 hatırladığı anahtar bağlantının kendisidir (yol + sorgu), seçilen şube değil; adreste `?sube=` kalmayınca sıfırlanır.
-`?sube=` çerezle aynı olsa da adresten düşer. Böylece Bugün'deki Marina satırına ikinci kez basmak da Marina'yı açar
+`?sube=` çerezle aynı olsa da adresten düşer; sayfa içi yer (`#gecmis`) kalır. Böylece Bugün'deki Marina satırına ikinci kez basmak da Marina'yı açar
 (arada seçiciden Tümü seçilmiş olsa bile) ve adreste kalmış eski bir `?sube=` seçiciden sonradan yapılan seçimi geri
 almaz. Şubesi kilitli personelde `?sube=` benimsenmez (seçim zaten kişinin şubesinde).
 
@@ -982,7 +982,7 @@ birindedir:
   şubenin para biriminde (KES kuruşsuz), para dönüşümü yok. Türkiye'nin KDV'si, bordrosu, ürün kataloğu ya da işletme
   geneli Türk lirası kayıtlarıyla kurulan kartlar çizilmez; başta "Kenya şubesinde KDV hariç rakamlar henüz
   hesaplanmıyor" notu neyin neden düştüğünü söyler. Genel bakış'ta POS cirosu ve günlük ortalama ciro (KDV dahil),
-  günlük ciro grafiği ve kasa içgörüleri; Satışlar'da ayın cirosu, ay bilgisi ve elle girilen satış satırları (ürüne
+  günlük ciro grafiği, kasa ve harcama artışı içgörüleri; Satışlar'da ayın cirosu, ay bilgisi ve elle girilen satış satırları (ürüne
   bağlanmaz, P7); Gelir-gider'de salt okunur yıl tablosu (açık gün, KDV dahil ciro, şubenin kendi sabit giderleri ve
   harcamaları). Kâr hedefi ve Gelir-gider'in elle hücresi o şubede reddedilir; Türkiye ürününe bağlayan ve ürün açan
   Satışlar eylemleri P7'nin metniyle reddedilir. Kart kart liste [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
@@ -1596,7 +1596,7 @@ hedefi). Parça 1–5'in `bekliyor` türü (sonraki parçanın kapatacağı okum
 |---|---|
 | `yalniz-firma` | `eposta.firma` (sabah ve haftalık e-postası, önizlemenin okuması, komisyon kutusu), `muhasebe.paket-eposta` (aylık paket e-postası), `nakit.bakiye` (açılış bakiyesi), `vergi.firma` (sade Vergi ekranının verisi: vergi şubeye bölünmez), `asistan.ayar-etkisi` (asistanın ay bazlı ayar kartının net kâr etkisi: ayar işletme geneli, Tümü'yle); eski Vergi bölümünün `vergi.beyan`'ı bölümle 27 Kasım 2026'da kalktı |
 | `alan` | `alan.odemeler`, `alan.nakit`, `alan.tutarlilik`, `alan.tedarikciler`, `alan.stok_degeri`, `alan.komisyon`, `alan.karsilastirma`: her `areaScope` çağrısı. İşletme geneli giderler okumayı değiştirmez (veri kümesinin bayrağı `sharedCostsHidden`), kaydı yok; `alan.mutabakat` Mutabakat bölümüyle 28 Kasım 2026'da kalktı |
-| `butunluk` | `costs.dataMonths` (silme engeli) |
+| `butunluk` | `costs.dataMonths` (silme engeli), `icgoru.kisi-adlari` (içgörülerde kişinin adını taşıyan harcama kategorisini eleme; adlar gösterilmez) |
 | `ortak-veri` | `dataset.companyMonths` (işletmenin günü), `komisyon.oran` (komisyon oranı ve hakediş) |
 | `yazim` | `asistan.isletme-geneli` (asistanın işletme geneli yazımı) |
 

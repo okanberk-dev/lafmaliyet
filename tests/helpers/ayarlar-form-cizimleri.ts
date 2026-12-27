@@ -400,7 +400,7 @@ export const ayarlarOlaylari = (dil: Dil): Record<string, Olay> => {
   return out;
 };
 
-/** Adresteki süzgeçle işlem geçmişi */
+/** Adresteki süzgeçle işlem geçmişi; "Daha eski kayıtlar" açıldıysa ona giden prop'lar `kartProplari.OlderActivity`'de */
 export async function gecmisSuzgeci(dil: Dil, adres: string): Promise<string> {
   const parca = (await ayarlarParcalari()).geçmiş;
   return dildeCiz(dil, createElement(parca.bilesen as unknown as FunctionComponent<object>, parca.props(dil)), { yol: YOL, adres });

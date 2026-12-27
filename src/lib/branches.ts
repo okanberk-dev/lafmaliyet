@@ -700,7 +700,7 @@ export interface BranchLinkStep {
   adopt: {
     /** Çereze yazılacak seçim; çerez zaten bu seçimdeyse null (yalnız adres temizlenir) */
     scope: BranchScope | null;
-    /** `?sube=` düşürülmüş adres; öteki sorgu alanları sırasıyla korunur */
+    /** `?sube=` düşürülmüş adres; öteki sorgu alanları sırasıyla, sayfa içi yer (`#gecmis`) olduğu gibi kalır */
     href: string;
   } | null;
 }
@@ -718,6 +718,8 @@ export function branchLinkStep(o: {
   pathname: string;
   /** Adresin sorgusu (`useSearchParams().toString()`; baştaki `?` olsa da olur) */
   search: string;
+  /** Adresin sayfa içi yeri (`window.location.hash`; baştaki `#` ile). Anahtara girmez: aynı sayfada başka yere geçmek yeni bağlantı değildir */
+  hash?: string;
   /** Çerezdeki seçim (sunucunun verdiği) */
   scope: BranchScope;
   branches: readonly BranchRow[];
@@ -732,7 +734,7 @@ export function branchLinkStep(o: {
   const istenen = parseBranchScope(params.get(BRANCH_PARAM), o.branches);
   params.delete(BRANCH_PARAM);
   const qs = params.toString();
-  return { key, adopt: { scope: istenen === o.scope ? null : istenen, href: qs ? `${o.pathname}?${qs}` : o.pathname } };
+  return { key, adopt: { scope: istenen === o.scope ? null : istenen, href: `${o.pathname}${qs ? `?${qs}` : ""}${o.hash ?? ""}` } };
 }
 
 /**

@@ -109,7 +109,7 @@ test("(a) areaScope çağrısının işareti alanın kendi `alan` kaydı; öteki
 test("(a) kayıt: kimlikler tek, her kimlik kullanılıyor, `where` dosyaları işaretiyle var", () => {
   const ids = COMPANY_WIDE_READS.map((r) => r.id);
   assert.equal(new Set(ids).size, ids.length, "kimlik iki kez");
-  const used = new Set(companyReadSites().map((s) => s.id));
+  const used = new Set([...companyReadSites().map((s) => s.id), ...tableMarks()]);
   assert.deepEqual(
     ids.filter((id) => !used.has(id)),
     [],
@@ -178,8 +178,15 @@ const BRANCH_TABLES = [
 const SCOPED = /[bB]ranchWhere|currentBranchWhere|currentParaBranchWhere|branchWhereWithShared|invoiceScopeWhere|requestInScope|istekKapsamda|requestsInScope|recipientScopeWhere|islemKosulu/;
 const READ_DIRS = ["src/server/data", "src/server/bell", "src/server/notify", "src/server/ai", "src/server/mcp", "src/server/assistant-reads"];
 
+/** Şubesi olan tablonun okumasının üstündeki kayıtlı işaretler (b) */
+function tableMarks(): Set<string> {
+  const marks = new Set<string>();
+  unscopedReads(marks);
+  return marks;
+}
+
 /** `.from(s.X)` ifadesi: önceki `;`'den sonrası (en çok 10 satır yukarı) ile sonraki `;`'ye kadar (en çok 20 satır) */
-function unscopedReads(): Map<string, string[]> {
+function unscopedReads(marks = new Set<string>()): Map<string, string[]> {
   const files = [...READ_DIRS.flatMap(walk), ...walk("src/app/panel").filter((f) => f.endsWith("/page.tsx"))];
   const out = new Map<string, string[]>();
   for (const file of files) {
@@ -192,7 +199,9 @@ function unscopedReads(): Map<string, string[]> {
       let end = i;
       while (end < lines.length - 1 && end - i < 20 && !lines[end].includes(";")) end++;
       const st = lines.slice(start, end + 1).join("\n");
-      if (SCOPED.test(st) || MARK.test(st) || new RegExp(`(eq|inArray)\\(s\\.${table}\\.branchId`).test(st)) return;
+      const id = MARK.exec(st)?.[1];
+      if (id && REGISTRY.has(id)) marks.add(id);
+      if (SCOPED.test(st) || (id && REGISTRY.has(id)) || new RegExp(`(eq|inArray)\\(s\\.${table}\\.branchId`).test(st)) return;
       out.set(file, [...(out.get(file) ?? []), `${i + 1}: ${table}`]);
     });
   }

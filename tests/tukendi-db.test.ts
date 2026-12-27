@@ -26,9 +26,11 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { z } from "zod";
 
+import { aramaKatla, aramaSozcukleri } from "../src/lib/islem-gecmisi";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifySignature } from "../src/lib/karaoke/signature";
 import { LINK_CHANGED_TEXT, priceChangedText, priceMovedText, priceRefusedText } from "../src/lib/prices/seen";
 import { SITE_MENU_ID, type SiteMenuItem } from "../src/lib/site-menu/schema";
+import { tukendiAramasi, tukendiUrunAdi } from "../src/lib/site-menu/sik-tukenen";
 import { keepSeen, SOLD_OUT_KEY, SOLD_OUT_TEXT, STAFF_SOLD_OUT_MAX } from "../src/lib/site-menu/sold-out";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -323,6 +325,12 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
     const log = await db.select().from(s.activityLog).where(and(eq(s.activityLog.userId, users.ayse.id), eq(s.activityLog.action, "Tükendi")));
     assert.equal(log.length, 1);
     assert.match(log[0].detail ?? "", /\(M, L\) · laffogato\.net, uygulama ve QR menü/);
+    // İçgörülerin "sık tükenen" notu ürünün adını bu ayrıntıdan okur (src/lib/site-menu/sik-tukenen.ts)
+    const urun = (await productRow(prod.latteM)).name;
+    assert.equal(tukendiUrunAdi(log[0].detail), urun);
+    // Notun bağlantısının araması bu kaydı bulur ("Tükendi: kapalı tutuldu"nun ayrıntısında "QR" yok)
+    const satir = aramaKatla(`${log[0].action} ${log[0].detail}`);
+    for (const w of aramaSozcukleri(tukendiAramasi(urun))) assert.ok(satir.includes(w), w);
   });
 
   test("sitenin 'değişmedi' yanıtı ve eski kopyayla sahibin kapattığı kalem kayıt bırakmaz", async () => {
@@ -442,6 +450,8 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
     assert.equal((await productRow(prod.brownie)).showOnMenu, false);
     const log = await db.select().from(s.activityLog).where(and(eq(s.activityLog.userId, users.ali.id), eq(s.activityLog.action, "Tükendi: kapalı tutuldu")));
     assert.equal(log.length, 2);
+    // İçgörünün araması bu kaydı getirmez: "tükendi" değil, yöneticiye bırakma
+    for (const r of log) assert.ok(!aramaSozcukleri(tukendiAramasi("")).every((w) => aramaKatla(`${r.action} ${r.detail}`).includes(w)), r.detail ?? "");
   });
 
   test("sahip sitede az önce (5 sn içinde) kapattı, kopya eski: canlı damga aynı kalır, kayıt yazılmaz; personel açamaz", async () => {

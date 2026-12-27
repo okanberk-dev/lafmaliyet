@@ -67,7 +67,8 @@ export function okutmaSonrasiBildir(kisi: { role: Role }, belgeId: number, sonuc
 /**
  * Bildirimi gönderir. Belge yeniden okunur: gönderim anında hâlâ bekliyorsa (sayım `incelemede`, çıkış taslak) ve mağaza açık,
  * perakende ve stoğu açıksa gider. Alıcılar bildirim alabilen (`reachableUsers`) yöneticiler (şubelerle sınırlıysa mağaza onun şubesi) ve o
- * mağazanın müdürü (`stok.onay`); personel, başka mağazanın müdürü ve kafe şubelerinin hesapları alıcı değil. Gönderilecek yoksa null
+ * mağazanın müdürü (`stok.onay`), ikisinde de "Onay bildirimleri" açık cihazları; personel, başka mağazanın müdürü ve kafe şubelerinin
+ * hesapları alıcı değil. Gönderilecek yoksa null
  */
 export async function magazaBelgePush(
   db: DB,

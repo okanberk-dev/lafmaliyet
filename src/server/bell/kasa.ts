@@ -500,8 +500,9 @@ const KAPALI_OLAYLAR = ["kanit", "rapor", "acilis"] as const;
 /**
  * Kasa istekleri (docs/ONAYLAR.md): karar verebilene bekleyenler (yöneticiye seçili kapsamın, müdüre yalnız kendi şubesinin;
  * `onayBekleyenler`), yöneticiye kapalı gün bilgileri; müdüre ve personele son 7 günde sonuçlanan kendi istekleri ("22 Ekim
- * kasa düzeltmeniz onaylandı"). Personelin satırında tutar yok. Müdürün satırı yalnız zildedir: cihaz bildirimi ve e-posta
- * alıcıları değişmez.
+ * kasa düzeltmeniz onaylandı"). Personelin satırında tutar yok. Müdürün karar verebildiği yeni istek cihazına da gider
+ * (src/server/staff-requests/push.ts istegiKararlayanMudurler: buradakinden dar, yöneticinin kategorisindeki kasadan çıkan
+ * satır hariç); e-posta alıcıları değişmez.
  */
 async function requestNotifications(user: CurrentUser, dil: Dil): Promise<PanelNotification[]> {
   const now = new Date();

@@ -15,7 +15,7 @@ import { featureBranches, featureInScope, siparisSubeleri, siteScopeVisible } fr
 import { siteWideBadge } from "@/lib/branch-view";
 import { tillBranches } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
-import { adminActor } from "@/lib/roles";
+import { adminActor, realRoleOf } from "@/lib/roles";
 import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
@@ -169,8 +169,9 @@ async function SiparislerContent() {
         )}
         {soldOut?.configured ? <SoldOutCard role={isletmeDuzeyi(user)} entries={soldOut.entries} serverNow={now} branches={branchNames} lockedStaff={locked} siteWide={siteWide} /> : null}
         <div className="max-w-xl">
-          {/* Karaoke alarmlarının satırları yalnız karaoke bu kapsamda açıkken (şube özelliği) */}
-          <DeviceAlerts role={user.role} karaoke={featureInScope("karaoke", view.scope, view.branches)} />
+          {/* Karaoke alarmlarının satırları yalnız karaoke bu kapsamda açıkken (şube özelliği). Rol gerçeği: müdür "Onay
+              bildirimleri"ni görsün (sayfanın düzeyinde "staff" sayılır) */}
+          <DeviceAlerts role={realRoleOf(user)} karaoke={featureInScope("karaoke", view.scope, view.branches)} />
         </div>
       </div>
     </>

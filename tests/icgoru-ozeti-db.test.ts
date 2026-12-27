@@ -131,6 +131,17 @@ describe("içgörü özeti: veritabanında", { skip: !SERVER_URL && "ICGORU_TEST
     assert.equal(await ozet.loadInsightSummary("marina", DAY), null);
   });
 
+  test("şubenin özetine nakit uyarısı girmez; başka not yoksa çağrı da yok", async () => {
+    const nakit = item({ id: "nakit:sinar", tur: "nakit", baslik: "Sınar: nakit planı 5 gün sonra eksiye düşüyor" });
+    const run = (scope: string, items: Icgoru[]) => ozet.ensureInsightSummary({ scope, scopeName: "Sınar", day: DAY, items, userId: null });
+    const before = calls.length;
+    assert.equal(await run("sinar", [nakit]), "bos");
+    assert.equal(calls.length, before);
+    assert.equal(await run("sinar", [nakit, item()]), "yazildi");
+    assert.doesNotMatch(calls.at(-1)!.task, /nakit/);
+    assert.match(calls.at(-1)!.task, /\n1\. \[yüksek\] Tuzla: ciro/);
+  });
+
   test("bozuk yanıt kapsam başına günde en çok iki kez denenir; öbür kapsamın payı ayrı", async () => {
     const before = calls.length;
     const run = (scope: string, scopeName: string) => ozet.ensureInsightSummary({ scope, scopeName, day: DAY, items: [item()], userId: null });

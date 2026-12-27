@@ -157,10 +157,12 @@ describe("Kapalı şubenin müdürü bildirim almaz", { skip: !SERVER_URL && "KA
     await push.sendPush("reminders", { kind: "reminders", ...MSG });
     assert.deepEqual([...pushed].sort(), ["ali", "ayse", "selin", "tuna"]);
     pushed = [];
-    // Yalnız ona (kişiye özel konular: vardiya, deneme)
-    for (const topic of ["shifts", "approvals", "test"] as const) {
-      assert.deepEqual(await push.sendPush(topic, { kind: topic, ...MSG }, { userIds: [ids.meral] }), { sent: 0, removed: 0, failed: 0 }, topic);
+    // Yalnız ona (kişiye özel konular: vardiya, isteğinin sonucu, kontrol listesi, deneme; yeni istek)
+    await db.update(s.pushSubscriptions).set({ checklists: true }).where(eq(s.pushSubscriptions.userId, ids.meral));
+    for (const topic of ["shifts", "approvals", "decision", "checklists", "test"] as const) {
+      assert.deepEqual(await push.sendPush(topic, { kind: topic === "decision" ? "approvals" : topic, ...MSG }, { userIds: [ids.meral] }), { sent: 0, removed: 0, failed: 0 }, topic);
     }
+    assert.deepEqual([...(await push.pushAcanlar("checklists"))], [], "anahtarı açık kapalı şube müdürü sayılmaz");
     assert.deepEqual(pushed, []);
   });
 

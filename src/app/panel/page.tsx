@@ -801,9 +801,10 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
               // para-ağacı: nakit planı Türkiye'nin ekranı (işletme geneli Türk lirası); kart yabancı şubede çizilmez
               <DashboardCashPlan plan={cashPlan.view.plan} flow={cashPlan.flow} dil={dil} />
             ) : null}
-            {/* İçgörüler kendi Suspense'inde: "Tümü"de şube modelleri kurulurken sayfanın geri kalanı beklemez */}
+            {/* İçgörüler kendi Suspense'inde: "Tümü"de şube modelleri kurulurken sayfanın geri kalanı beklemez. Nakit uyarısı
+                yukarıdaki kartın planından: ikinci kez okunmaz */}
             <Suspense fallback={null}>
-              <IcgoruBolumu model={model} till={till} priceAlerts={priceAlertsP} birim={para.birim} ozetli dil={dil} />
+              <IcgoruBolumu model={model} till={till} priceAlerts={priceAlertsP} nakit={cashPlan} birim={para.birim} ozetli dil={dil} />
             </Suspense>
             {
               // para-ağacı: uyarılar Türkiye'nin ürün, reçete, fatura ve bordro kayıtlarından; kart yabancı şubede çizilmez
@@ -996,8 +997,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
  * ülkenin standart oranı; P11), kayıtlı giderlerle kâr / zarar (KDV hariç ciro − şubenin sabit giderleri ve aylık
  * harcamaları; Gelir-gider'in kâr satırıyla aynı sayı, `yabanciKar`; P11), mağazada brüt marj (PN12: kataloğun alış
  * fiyatıyla, maliyeti bilinmeyen satış ayrı; yalnız perakende şubede ve alış maliyetini gören rolde; YabanciBrutMarjKarti),
- * kasa içgörüleri ve ayın günlük cirosu. Ülkenin KDV oranı bilinmiyorsa (`model.ds.yabanciKdv.oran` null) net satış, kâr ve
- * brüt marj çizilmez, not P10a'daki gibi. Düşenler ve nedenleri:
+ * kasa ve harcama artışı içgörüleri ve ayın günlük cirosu. Ülkenin KDV oranı bilinmiyorsa (`model.ds.yabanciKdv.oran` null)
+ * net satış, kâr ve brüt marj çizilmez, not P10a'daki gibi. Düşenler ve nedenleri:
  * - Motorun brüt kârı, motorun net kârı, başabaş, ay sonu tahmini ve kâr hedefi, "Para nereye gitti?", reçete/fatura kartı,
  *   yıl grafiği, maliyet hedefi: Türkiye'nin bordrosuyla, Türk lirası mal maliyeti ve stok devriyle, Türk lirası fiyatlı ürün
  *   reçeteleriyle kurulur (ay sonu tahmini ülkeye göre bordro ister; başabaş mal maliyeti ve bordro).
@@ -1141,10 +1142,11 @@ async function YabanciGenelBakis({ searchParams, para, role }: { searchParams: P
 
         {brut ? <YabanciBrutMarjKarti month={month} brut={brut} para={para} iadeli={Boolean(pm.iade)} dil={dil} /> : null}
 
-        {/* Kasa içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) şubenin para biriminde; modele bağlı olanlar (zayi,
-            personel / ciro, ürün maliyeti) Türkiye'nin bordrosu ve reçeteleriyle kurulduğu için verilmez */}
+        {/* Kasa içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) ve harcama artışı (şubenin kendi harcamaları, `giderModeli`)
+            şubenin para biriminde; modele bağlı öbürleri (zayi, personel / ciro, ürün maliyeti) Türkiye'nin bordrosu ve
+            reçeteleriyle kurulduğu için verilmez */}
         <Suspense fallback={null}>
-          <IcgoruBolumu till={till} birim={para.birim} ozetli={false} dil={dil} />
+          <IcgoruBolumu till={till} giderModeli={model} birim={para.birim} ozetli={false} dil={dil} />
         </Suspense>
 
         {days.length > 1 ? <DailyRevenueCard month={month} days={days} birim={para.birim} dil={dil} /> : null}
