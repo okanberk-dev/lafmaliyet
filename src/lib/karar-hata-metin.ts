@@ -47,6 +47,8 @@ export const kararHata = katalog("karar hataları", {
     odemeGunuIleride: "Ödeme günü ileri bir tarih olamaz",
     faturalarGitmis: "Faturalar bulunamadı; silinmiş olabilir. Sayfayı yenileyin.",
     faturalarOdenmis: "Seçilen faturalar zaten ödenmiş; değişiklik yapılmadı.",
+    /** Asistanın kartındaki ileti (onizleme-metin.ts hesapDegisti): yazarken bakılır */
+    hesapDegisti: "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin.",
     geriAlinacakYok: "Geri alınacak değişiklik yok",
     faturaYok: "Fatura bulunamadı",
     faturaSilinmis: "Fatura bulunamadı (silinmiş olabilir)",
@@ -131,6 +133,7 @@ export const kararHata = katalog("karar hataları", {
     odemeGunuIleride: "The payment date can’t be in the future",
     faturalarGitmis: "Invoices not found; they may have been deleted. Refresh the page.",
     faturalarOdenmis: "The chosen invoices are already paid; nothing was changed.",
+    hesapDegisti: "The payment counted from the supplier’s account towards this invoice changed in the meantime; ask for the card again.",
     geriAlinacakYok: "There is nothing to undo",
     faturaYok: "Invoice not found",
     faturaSilinmis: "Invoice not found (it may have been deleted)",

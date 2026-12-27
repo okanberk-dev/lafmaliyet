@@ -17,7 +17,6 @@ import {
 } from "@/lib/cari/account";
 import { arrivalBase, coveredByAllocations, EPS, paidViaOf, round2, takesCreditOnArrival, trackingBase, type CariMethod } from "@/lib/cari/balance";
 import { linkableInvoice } from "@/lib/cari/match";
-import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { bicim } from "@/lib/dil/bicim";
 import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { kararHata } from "@/lib/karar-hata-metin";
@@ -850,7 +849,7 @@ export async function creditFirstForInvoices(invoiceIds: readonly number[], by: 
   if (!invoiceIds.length) return out;
   const tutmali = (used: CreditUse["used"]) => {
     const toplam = round2([...used.values()].reduce((a, b) => a + b, 0));
-    if (beklenen !== undefined && Math.abs(toplam - beklenen) > EPS) throw new UserError(dilli(onizlemeMetin, (m) => m.fatura.hesapDegisti));
+    if (beklenen !== undefined && Math.abs(toplam - beklenen) > EPS) throw new UserError(dilli(kararHata, (m) => m.hesapDegisti));
   };
   const db = getDb();
   const credit = await cardsWithCredit(db);
