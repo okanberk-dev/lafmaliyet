@@ -1914,6 +1914,9 @@ onaylanmaz: farkı olan ürünler sayımdan çıkarılır, tam depo sayımında 
 - Bu sayım yalnız sayılan bölümleri düzeltir: sayılmayan bir bölümün eski yanlışı o bölüm sayılana dek durur.
 - Kasada eksik kalmış eski bir belge ("Eksik stok belgelerini geri getir") bölüm sayımından **önce** geri getirilir. Sonra getirilirse adedi
   sayılmayan bölümlerden düşebilir.
+- Geri çekilen ama kasanın uyguladığı bir sayımın bildirimi yeni sayım onaylandıktan sonra gelir ve o yeni sayım da geri çekilirse, iki
+  sayımın ortak bölümündeki mal Bölümsüz'de görünür. Belge sınırına sığmayan ürünlerde de böyle bir bildirim yeni sayımın boş bulduğu
+  bölüme yazılabilir. Deponun toplamı doğrudur; o bölüm yeniden sayılınca düzelir.
 - Ürün bul, sayım sürerken de ürünün yerini (bölümün adını, adetsiz) söyler: sayan, ürünün başka hangi bölümde olduğunu görebilir.
 - Raftan alınmış ama transferi sayımdan sonra tamamlanan mal iki kez düşer (bugünkü sayımlarda da). Sayımı açarken yazar: önce açık
   transferleri tamamlayın.

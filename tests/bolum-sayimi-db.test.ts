@@ -1015,6 +1015,29 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     await bekle(depo, p, [4, 0], 6, "eski bildirimden sonra");
   });
 
+  test("yeni sayımdan çıkarılan ürün sayılmamıştır: geç gelen eski sayım bölümünü yazar", async () => {
+    const depo = await depoAc(2);
+    const [x, z] = depo.bolum;
+    const [p, q] = await urunAc(2);
+    await baslangic(depo.id, [{ urun: p, bolumler: [], bolumsuz: 10 }, { urun: q, bolumler: [], bolumsuz: 1 }]);
+    const ilk = await sayimAc(depo.id, [x]);
+    await okut(ilk, [[p, 6, x]]);
+    await bitir(ilk);
+    await kasa.sonuc(ilk);
+    await onayla(ilk);
+    const gonder = (await kasa.uygula(ilk, { bildir: false })) as () => Promise<unknown>;
+    await b.belgeyiGeriCek(kisi.mudur, ilk, "Yanlış", db);
+    const iki = await sayimAc(depo.id, [x, z]);
+    await okut(iki, [[p, 1, x], [q, 1, z]]);
+    await bitir(iki);
+    await kasa.sonuc(iki);
+    await bs.urunleriSayimdanCikar(kisi.mudur, iki, { surum: (await belgeOku(iki)).surum, urunler: [p], cikar: true }, db);
+    await onayla(iki, { bulunamayan: "birak", kalan: "birak" });
+    assert.equal(await kasa.uygula(iki), "uygulandi");
+    await gonder();
+    await bekle(depo, p, [6, 0], 4, "eski bildirimden sonra");
+  });
+
   test("ürünün bulunmadığı bölüme gezildikten sonra giren mal, sayım sonra uygulansa da orada kalır", async () => {
     const depo = await depoAc(2);
     const [x] = depo.bolum;
@@ -1043,6 +1066,11 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     assert.equal(await bakildi(), ilk, "yeniden boş denince ilk an kalır");
     await bs.sayimBolumleriniYaz(kisi.personel, id, { durumlar: [{ id: x, durum: "sayiliyor" }] }, db);
     assert.equal(await bakildi(), undefined);
+    await bosDe(id, x);
+    assert.ok(await bakildi());
+    const [p] = await urunAc(1);
+    await okut(id, [[p, 1, x]]);
+    assert.equal(await bakildi(), undefined, "boş denen bölümde okutma çıktı");
     await iptal(id);
   });
 

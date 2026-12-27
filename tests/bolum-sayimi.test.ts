@@ -468,6 +468,17 @@ test("sayımda boş çıkan bölüme sonra gelen mal ve öbür bölümden çık�
   }
 });
 
+test("geç gelen eski sayım: yeni sayımın boş bulduğu bölüm, sonraki bölümsüz çıkışın payını örtmez", () => {
+  const d = new SafDepo([A, B]);
+  d.baslangic(new Map(), 8);
+  const eski = d.say({ bolumler: [A, B], gezildi: new Map([[A, 1], [B, 2]]), okutmalar: [{ bolum: A, adet: 5, an: 1 }, { bolum: B, adet: 3, an: 2 }], bitti: 3 }, true)!;
+  const bildir = d.kasadaUygula(eski, {});
+  d.satirsizUygula({ bolumler: [A], gezildi: new Map([[A, 4]]), okutmalar: [], bitti: 5 });
+  d.uygula(d.belge({ an: 6, adet: -6, bolum: null }));
+  bildir();
+  assert.deepEqual(d.durum(), { bolumler: [0, 2], bolumsuz: 0, toplam: 2 });
+});
+
 describe("kayıpsız dünya: mal eksilmediyse sayım da eksiltmez", () => {
   const CEVAPLAR = ["sifirla", "birak", "bolumsuz"] as const;
   test("bölümü yazılan hareketlerde her yanıtla fark sıfır, sayılan bölümler gerçek", () => {
