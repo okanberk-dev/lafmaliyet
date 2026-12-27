@@ -395,6 +395,22 @@ async function main() {
     await a.s.keyboard.press("Enter");
     await a.s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, duzeltilince, { timeout: 10_000 });
     denetle(true, "adet düzeltilince sıradaki okutma kaybolmaz");
+    // Sunucuyu bekleyip kapanan pencere (okutmanın bölümünü değiştirme, sonra geri alma) ve telefonun menüsü
+    await bosKuyruk(a.s);
+    for (const hedef of [rafB, rafA]) {
+      await a.s.click("button:has-text('Change section')");
+      await a.s.click(`[data-bolum-tasi] [data-bolum-secenegi='${hedef}']`);
+      await a.s.waitForSelector("[data-bolum-tasi]", { state: "detached", timeout: 10_000 });
+      await bekle(() => kutuda(a.s), 3_000, "bölüm değişince imleç kutuya dönmedi");
+    }
+    await a.s.click("button[aria-haspopup='dialog'][aria-label*='enu']:visible");
+    await a.s.waitForSelector("[role='dialog'][aria-label]", { timeout: 5_000 });
+    denetle(!(await kutuda(a.s)), "menü açıkken imleç kutuda değil");
+    // Menünün kendi düğmesi: aynı adlı perdenin ortası, menü kayıp yerine oturunca onun altında kalır
+    await a.s.click("[role='dialog'] button[aria-label='Close menu']");
+    await a.s.waitForSelector("[role='dialog'][aria-label]", { state: "detached", timeout: 5_000 });
+    await bekle(() => kutuda(a.s), 3_000, "menü kapanınca imleç kutuya dönmedi");
+    denetle(true, "bölüm değişince ve menü kapanınca imleç kutuya döner");
     await okut(a.s, kodOf(5), 2);
     await okut(a.s, BILINMEYEN);
     await bosKuyruk(a.s);

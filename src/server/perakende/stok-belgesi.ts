@@ -265,9 +265,13 @@ export async function subeKilitle(tx: Tx, subeId: string, kilit: "share" | "upda
 
 /**
  * Şubede kasanın bildirimleri ve belgenin geri çekilmesi sırayla yazılır: sayımın yanıtı, o anda yazılan "uygulandı" haberini ya da
- * geri çekmeyi atlamaz (tam-sayim.ts, sayım sürerken gelen mal). Kilit sırası: şube → bu kilit → belge
+ * geri çekmeyi atlamaz (tam-sayim.ts, sayım sürerken gelen mal). Anları `VT_ANI` ile yazılır: panelin sunucularının saatleri
+ * farklı olabilir. Kilit sırası: şube → bu kilit → belge
  */
 const bildirimSirasi = (tx: Tx, subeId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`stok-kasa-bildirimi:${subeId}`}))`);
+
+/** Yazımın anı, veritabanının saatiyle (`now()` işlemin başıdır: kilidi bekleyen yazımda eski kalırdı) */
+const VT_ANI = sql`clock_timestamp()`;
 
 /** Belgenin satırı kilitli (aynı belgeye eşzamanlı iki yazım sırayla işler) */
 export async function belgeKilitle(tx: Tx, belgeId: number, subeId: string): Promise<Belge> {
@@ -1735,8 +1739,7 @@ export async function belgeyiGeriCek(kisi: StokKisisi, belgeId: number, neden: u
     await bolumSayimininYerleri(tx, kisi, b);
     const ys = await yeniSurumle(tx, b.branchId);
     const surum = ys.surum;
-    const an = new Date();
-    await tx.update(s.magazaStokBelgeleri).set({ durum: g.hedef, ...ys, geriCekenId: kisi.id, geriCekildiAt: an, geriCekmeNedeni: n, updatedAt: an }).where(eq(s.magazaStokBelgeleri.id, b.id));
+    await tx.update(s.magazaStokBelgeleri).set({ durum: g.hedef, ...ys, geriCekenId: kisi.id, geriCekildiAt: VT_ANI, geriCekmeNedeni: n, updatedAt: VT_ANI }).where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, kisi, b.branchId, "Stok belgesi geri çekildi", `${belgeEtiketi(b)}: ${n}; kasada uygulanmadı, stoğa etkisi yok${b.tur === "transfer" ? "; kasa önceden uyguladıysa düzeltmesi ters yönde transferdir" : ""}`);
     return { id: b.id, durum: g.hedef, surum };
   });
@@ -3355,9 +3358,15 @@ export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getD
         return { tekrar: false };
       }
     }
-    for (const [urunId, beklenen, fark, hareket] of b.sayimBolumleri ? [] : g.satirlar) {
-      if (!tamSayi(urunId) || !tamSayi(beklenen) || !tamSayi(fark)) throw new KasaBelgeHatasi("invalid", { field: "satirlar" });
-      await tx.update(sr).set({ beklenen, fark, hareketGordu: hareket === 1 }).where(and(eq(sr.belgeId, b.id), eq(sr.urunId, urunId)));
+    // Tek yazım: satır satır gitse binlerce ürünlük yanıt `bildirimSirasi`nı saniyelerce tutardı. Yinelenen ürünün sonuncusu geçer
+    const rakamlar = new Map((b.sayimBolumleri ? [] : g.satirlar).map((x) => [x[0], x]));
+    if ([...rakamlar.values()].some((x) => !tamSayi(x[0]) || !tamSayi(x[1]) || !tamSayi(x[2]))) throw new KasaBelgeHatasi("invalid", { field: "satirlar" });
+    if (rakamlar.size) {
+      const sutun = (i: 0 | 1 | 2 | 3) => `{${Array.from(rakamlar.values(), (x) => (i === 3 ? x[3] === 1 : x[i])).join(",")}}`;
+      await tx.execute(sql`
+        update magaza_stok_belge_satirlari r set beklenen = v.beklenen, fark = v.fark, hareket_gordu = v.hareket
+        from unnest(${sutun(0)}::int[], ${sutun(1)}::int[], ${sutun(2)}::int[], ${sutun(3)}::boolean[]) v(urun_id, beklenen, fark, hareket)
+        where r.belge_id = ${b.id} and r.urun_id = v.urun_id`);
     }
     // Tek dizi parametresiyle (subeninUrunleri): kimlik başına bağ parametresi 65.534 sınırına takılıp 500 dönerdi
     const sayilmayanlar = b.sayimBolumleri ? [] : g.sayilmayanlar;
@@ -3370,10 +3379,9 @@ export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getD
     if (yok.length) await tx.update(sr).set({ kasadaYok: true }).where(and(eq(sr.belgeId, b.id), sql`${sr.urunId} = any(${`{${yok.join(",")}}`}::int[])`));
     // Deneme kipinin yanıtında gerçek belgelerin hareketi yoktur
     const ayrilan = g.egitim ? 0 : await hareketliUrunleriAyir(tx, b);
-    const an = new Date();
     await tx
       .update(s.magazaStokBelgeleri)
-      .set({ durum: gc.hedef, egitim: g.egitim, disarida: tamSayi(g.disarida) ? g.disarida : 0, sonucAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "sonuc", g), updatedAt: an })
+      .set({ durum: gc.hedef, egitim: g.egitim, disarida: tamSayi(g.disarida) ? g.disarida : 0, sonucAt: VT_ANI, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "sonuc", g), updatedAt: VT_ANI })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, KASA, subeId, "Kasa sayımın farkını gönderdi", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.satirlar.length} satır, ${yeni.length} sayılmayan, ${yok.length} kasada yok${ayrilan ? `, sayılırken hareketi olan ${ayrilan} ürün kasaya gitmeyecek` : ""}${g.egitim ? "; deneme kipinde" : ""}`);
     return { tekrar: false };
@@ -3480,7 +3488,7 @@ export async function kasaUygulandiYaz(
     const an = g.an instanceof Date && !Number.isNaN(g.an.getTime()) && g.an.getTime() <= simdi.getTime() ? g.an : simdi;
     await tx
       .update(s.magazaStokBelgeleri)
-      .set({ durum: gc.hedef, egitim: g.egitim, uygulandiAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "uygulandi", g), updatedAt: new Date() })
+      .set({ durum: gc.hedef, egitim: g.egitim, uygulandiAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "uygulandi", g), updatedAt: VT_ANI })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     // Deneme stoğu bölümlere ayrılmaz. Bölümlerin yazımındaki hata belgeyi ve toplamı durdurmaz (kendi kayıt noktasında)
     if (!g.egitim) await bolumlereAyir(tx, KASA, b, g);

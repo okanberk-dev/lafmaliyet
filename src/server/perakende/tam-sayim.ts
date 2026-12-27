@@ -108,27 +108,26 @@ export async function hareketliUrunleriAyir(tx: Tx, b: Belge): Promise<number> {
  */
 export const okunanFark = sql<number | null>`coalesce(${s.magazaStokBelgeSatirlari.fark}, case when not ${s.magazaStokBelgeSatirlari.sayilmadi} and ${s.magazaStokBelgeSatirlari.beklenen} = ${s.magazaStokBelgeSatirlari.sayilan} then 0 end)`;
 
-/** Yazımlar sıralıdır (stok-belgesi.ts bildirimSirasi) ama anlarını sunucular kendi saatiyle yazar: küçük saat farkı payı */
-const AYNI_ANDA = sql.raw("interval '5 seconds'");
-
 /**
  * Kasanın yanıtından sonra bir ürünün hareketi değişti mi. Değiştiyse sayım kasaya yeniden sorulur; sonraki yanıt daha yenidir:
  * - ayrılmış ürünün belgesi geri çekildi, ürün kasada uygulanmadı ya da kasa belgeyi yanıttan sonra uyguladı (beklenen adette yoktu);
  * - yanıt yazılırken geri çekilmiş belgeyi kasa meğer uygulamış, haberi sonra geldi: kural o belgeyi görmedi, ürün ayrılmamış olabilir.
+ * Yazımlar sıralıdır ve anları veritabanının saatidir (stok-belgesi.ts `bildirimSirasi`): hangisinin önce yazıldığı kesindir.
  * Haberin geldiği an `updated_at`tır; `uygulandi_at` kasanın uyguladığı andır. Hiç ürün ayrılmayan sayımda (bölümü olmayan depo,
  * deneme kipi) yeni yanıt eskisinin aynısı olurdu: sorulmaz
  */
 export async function ayrilanlarEskidi(tx: Exec, b: Belge): Promise<boolean> {
   if (!bakilir(b) || !b.sonucAt || b.egitim) return false;
-  const an = sql`${b.sonucAt.toISOString()}::timestamptz`;
+  // Sütundan okunur: JavaScript'in tarihi milisaniyede kesilir
+  const an = sql`(select y.sonuc_at from magaza_stok_belgeleri y where y.id = ${b.id})`;
   const rows = (await tx.execute(sql`
     select 1 from (${malBelgeleri(b, sql`'geri_cekildi', 'uygulandi'`)}) x
     join magaza_stok_belge_satirlari r on r.belge_id = x.id and r.sayilan > 0
     join magaza_stok_belge_satirlari c on c.belge_id = ${b.id} and c.urun_id = r.urun_id and not c.sayilmadi and not c.kasada_yok and c.beklenen is not null
     where ${sayimSurerken(b)}
-      and case when x.durum = 'geri_cekildi' then c.fark is null and x.geri_cekildi_at > ${an} - ${AYNI_ANDA}
-        when x.geri_cekildi_at <= ${an} then r.uygulanmadi is null and x.updated_at > ${an} - ${AYNI_ANDA}
-        else c.fark is null and (r.uygulanmadi is not null and x.updated_at > ${an} - ${AYNI_ANDA} or x.uygulandi_at > ${an} and x.an <= c.ilk_okutma) end
+      and case when x.durum = 'geri_cekildi' then c.fark is null and x.geri_cekildi_at > ${an}
+        when x.geri_cekildi_at <= ${an} then r.uygulanmadi is null and x.updated_at > ${an}
+        else c.fark is null and (r.uygulanmadi is not null and x.updated_at > ${an} or x.uygulandi_at > ${an} and x.an <= c.ilk_okutma) end
     limit 1`)) as unknown as unknown[];
   return rows.length > 0 && (await depolarinBolumleri(tx, b.branchId, [b.depoId], "tr")).length > 0;
 }
