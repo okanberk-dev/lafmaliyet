@@ -25,8 +25,8 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   // yönetici-kapsamı: kapali kapsamlı yöneticiye kapalı (sınıfsız uç)
   const kapsamKapali = kapsamKapisi(user);
   if (kapsamKapali) return kapsamKapali;
-  // yönetici-kapsamı: kapali yedek bütün veritabanı; kapsamKapisi önce reddeder
   const m = yedekDurumuMetin(await istekDili()).indirme;
+  // yönetici-kapsamı: kapali yedek bütün veritabanı; kapsamKapisi önce reddeder
   if (!user || user.role !== "admin") return Response.json({ error: m.yonetici }, { status: 403 });
   const name = openStoredBackupHandle(request.nextUrl.searchParams.get("t") ?? "", user.id);
   if (!name) return Response.json({ error: m.sureDoldu }, { status: 403 });
