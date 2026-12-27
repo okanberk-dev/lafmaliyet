@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { after, afterEach, before, describe, test } from "node:test";
+import { after, afterEach, before, describe, mock, test } from "node:test";
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -367,9 +367,15 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     return { ...d, belge, haber };
   };
   const geriCek = (belge: number) => b.belgeyiGeriCek(kisi.mudur, belge, "Yanlış fiş", db);
-  /** Belgenin haberi sayımın yanıtından `ms` önce yazılmış olur (yanıtla aynı anda yazılan haber 5 saniyelik payda kalır) */
-  const haberAni = async (belge: number, id: number, ms: number) =>
-    db.update(s.magazaStokBelgeleri).set({ updatedAt: new Date((await belgeOku(id)).sonucAt!.getTime() - ms) }).where(eq(s.magazaStokBelgeleri.id, belge));
+  /** Panelin saati `ms` ileri (eksi: geri) olan başka bir sunucusu yapar */
+  const saatiFarkli = async <T,>(ms: number, is: () => Promise<T>): Promise<T> => {
+    mock.timers.enable({ apis: ["Date"], now: Date.now() + ms });
+    try {
+      return await is();
+    } finally {
+      mock.timers.reset();
+    }
+  };
 
   test("kasanın uyguladığı belge haberi gelmeden geri çekildi: haber gelince sayım yeniden sorulur, mal iki kez sayılmaz", async () => {
     for (const ne of ["yanıttan önce çekildi", "yanıttan sonra çekildi", "çekilince haberi de geldi"] as const) {
@@ -388,7 +394,6 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
         await haber();
         await red(onayla(id), H.hareketDegisti);
         await kasa.sonuc(id);
-        await haberAni(belge, id, 6_000);
       }
       assert.deepEqual(await satir(), [12, null], ne);
       await onayla(id);
@@ -397,28 +402,72 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     }
   });
 
-  test("belgenin haberi kasanın yanıtıyla aynı anda yazıldı: haberin anı yanıttan az önce olsa da sayım yeniden sorulur", async () => {
-    // Kasa geri çekilmiş belgeyi uygulamış
-    const x = await haberiYolda({}, geriCek);
-    assert.deepEqual([x.satir.beklenen, x.satir.fark], [7, 5], "yanıt belgeyi geri çekilmiş gördü");
-    await x.haber();
-    await haberAni(x.belge, x.id, 1_000);
+  test("haberin hemen ardından gelen yanıt belgeyi görmüştür: sayım yeniden sorulmaz", async () => {
+    // Çevrimdışı kasa kuyruğunu sırayla boşaltır: önce geri çekilmiş belgenin haberi, hemen ardından sayımın yanıtı
+    for (const [ne, o, sonra] of [["geri çekilmiş belgeyi uygulamış", {}, geriCek], ["belgenin ürününü uygulamamış", { uygulanmayan: [] }, undefined]] as const) {
+      const x = await haberiYolda(o as Parameters<typeof haberiYolda>[0], sonra);
+      await x.haber();
+      await red(onayla(x.id), H.hareketDegisti);
+      await kasa.sonuc(x.id);
+      await onayla(x.id);
+      assert.equal(await kasa.uygula(x.id), "uygulandi", ne);
+      assert.equal(kasa.stok(x.depo.id, x.urun), 12, `${ne}: mal iki kez sayılmaz`);
+    }
+  });
+
+  test("panelin sunucularının saati farklı olsa da yazımların sırası bilinir", async () => {
+    // Geri çekme yanıttan önce (saati ileri), geç gelen haber yanıttan sonra (saati geri): yanıt belgeyi görmedi
+    const x = await haberiYolda({}, (belge) => saatiFarkli(3_000, () => geriCek(belge)));
+    assert.deepEqual([x.satir.beklenen, x.satir.fark], [7, 5]);
+    await saatiFarkli(-3_000, x.haber);
     await red(onayla(x.id), H.hareketDegisti);
     await kasa.sonuc(x.id);
-    await haberAni(x.belge, x.id, 6_000);
     await onayla(x.id);
     assert.equal(await kasa.uygula(x.id), "uygulandi");
-    assert.equal(kasa.stok(x.depo.id, x.urun), 12, "mal iki kez sayılmaz");
-    // Kasa belgenin ürününü uygulamamış
-    const y = await haberiYolda({ uygulanmayan: [] });
-    assert.deepEqual([y.satir.beklenen, y.satir.fark], [12, null]);
-    await y.haber();
-    await haberAni(y.belge, y.id, 1_000);
+    assert.equal(kasa.stok(x.depo.id, x.urun), 12);
+    // Geri çekme yanıttan sonra, saati geri olan sunucuda
+    const y = await haberiYolda();
+    await saatiFarkli(-3_000, () => geriCek(y.belge));
     await red(onayla(y.id), H.hareketDegisti);
     await kasa.sonuc(y.id);
     await onayla(y.id);
     assert.equal(await kasa.uygula(y.id), "uygulandi");
-    assert.equal(kasa.stok(y.depo.id, y.urun), 12);
+    // Haber yanıttan önce, yanıtı saati geri olan sunucu yazar: yanıt haberi görmüştür
+    const z = await haberiYolda({}, geriCek);
+    await db.update(s.magazaStokBelgeleri).set({ geriCekildiAt: sql`${s.magazaStokBelgeleri.geriCekildiAt} - interval '10 seconds'` }).where(eq(s.magazaStokBelgeleri.id, z.belge));
+    await z.haber();
+    await red(onayla(z.id), H.hareketDegisti);
+    await saatiFarkli(-3_000, () => kasa.sonuc(z.id));
+    await onayla(z.id);
+  });
+
+  test("yazımın anı sırası gelince okunur: kilidi bekleyen geri çekme, beklediği yazımdan sonradır", async () => {
+    const depo = await depoAc();
+    const urun = await urunAc();
+    await baslangic(depo, urun, [3, 4, 0]);
+    const belge = await belgesi(depo, [[urun, 5, B]], 12);
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    const c = postgres(url.href, { max: 1, prepare: false, onnotice: () => {} });
+    let cekme: Promise<unknown> = Promise.resolve();
+    try {
+      const birakildi = await c.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtext(${`stok-kasa-bildirimi:${SUBE}`}))`;
+        cekme = geriCek(belge);
+        cekme.catch(() => {});
+        for (const son = Date.now() + 15_000; ; await new Promise((r) => setTimeout(r, 20))) {
+          const [r] = await tx<{ n: number }[]>`select count(*)::int n from pg_stat_activity where datname = ${DB_NAME} and wait_event = 'advisory'`;
+          if (r.n) break;
+          assert.ok(Date.now() < son, "geri çekme kilide gelmedi");
+        }
+        const [r] = await tx<{ an: Date }[]>`select clock_timestamp() an`;
+        return r.an;
+      });
+      await cekme;
+      assert.ok((await belgeOku(belge)).geriCekildiAt! >= birakildi, "geri çekmenin anı kilit bırakılmadan öncesi");
+    } finally {
+      await c.end();
+    }
   });
 
   /** `ilk` son yazımında (işlem geçmişi) bekletilir, bitmeden `ikinci` başlar, sonra ikisi de sürer: iki yazım gerçekten çakışır */
@@ -474,8 +523,6 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
       await b.sayimiBitir(kisi.personel, id, db);
       await cakistir(ilk, () => kasa.sonuc(id));
       assert.deepEqual((await satirlarOku(id)).filter((x) => x.urunId === urun).map((x) => [x.beklenen, x.fark]), [beklenen], ne);
-      await haberAni(belge, id, 6_000);
-      await db.update(s.magazaStokBelgeleri).set({ geriCekildiAt: saat(16) }).where(eq(s.magazaStokBelgeleri.id, belge));
       await onayla(id);
       assert.equal(await kasa.uygula(id), "uygulandi");
       assert.equal(kasa.stok(depo.id, urun), 12, ne);
@@ -535,18 +582,6 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     await onayla(id);
     assert.equal(await kasa.uygula(id), "uygulandi");
     assert.equal(kasa.stok(depo.id, urun), 12);
-  });
-
-  test("kasanın yanıtıyla aynı anda geri çekilen belge: çekilme anı yanıttan az önce olsa da sayım yeniden sorulur", async () => {
-    let belge = 0;
-    const { id } = await oyna(ON_ALTI, {
-      belgeler: async (depo, urun) => {
-        belge = await belgesi(depo, [[urun, 5, B]], 12);
-      },
-    });
-    await geriCek(belge);
-    await db.update(s.magazaStokBelgeleri).set({ geriCekildiAt: new Date((await belgeOku(id)).sonucAt!.getTime() - 1_000) }).where(eq(s.magazaStokBelgeleri.id, belge));
-    await red(onayla(id), H.hareketDegisti);
   });
 
   test("sayım bittikten sonra tamamlanıp geri çekilen belge sayımı kasaya döndürmez", async () => {
