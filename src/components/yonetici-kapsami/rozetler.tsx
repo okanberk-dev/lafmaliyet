@@ -7,7 +7,7 @@ const TON: Record<KapsamRozeti["tur"], Tone> = { tum: "gray", sube: "blue", fazl
 /**
  * Yöneticinin gördüğü şubeler (docs/ROLLER.md › Şubelerle sınırlı yönetici): "Bütün şubeler" ya da şube adları (en çok üç,
  * fazlası "+n"; hepsinin adı ipucunda). Konsol › Yöneticiler, konsolun şube sayfası ve panel › Kullanıcılar aynısını
- * gösterir. Asıl yöneticide ve öbür rollerde (`kapsam` yok) hiçbir şey çizmez. `dil`: ekranın dili (konsol vermez, Türkçe)
+ * gösterir. Asıl yöneticide ve öbür rollerde (`kapsam` yok) hiçbir şey çizmez. `dil`: ekranın dili
  */
 export function KapsamRozetleri({ kapsam, dil = "tr" }: { kapsam: HesapKapsami | null | undefined; dil?: Dil }) {
   if (!kapsam) return null;

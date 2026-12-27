@@ -11,8 +11,10 @@ import { test } from "node:test";
 
 import { NextRequest } from "next/server";
 
+import { subeEklemeMetin } from "../src/components/sube-ekleme/metin";
 import { kasaAnahtariMetin } from "../src/components/sube-islemleri/metin";
 import { ESKI_ENV_ONEKI, ESKI_INDIR_YOLU, ESKI_KURULUM_YOLU, KANAL_ALANI } from "../src/lib/asilpos/eski-adlar";
+import { konsolSihirbazAdlari } from "../src/lib/konsol-sihirbaz-adlari-metin";
 import { config, proxy } from "../src/proxy";
 import {
   isYonetimHost,
@@ -36,6 +38,7 @@ import {
   yonetimUrl,
   yonetimUrlAcik,
 } from "../src/lib/yonetim-host";
+import { metinleri } from "./helpers/dil-katalog";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(__dirname, "..");
@@ -294,7 +297,7 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
   assert.match(islem, /await deleteBranch\(\{ id: branch\.id \}\)/);
   assert.match(islem, /branchChangeError\(/, "kapatma ve tür kuralları sunucuyla aynı işlevden");
   assert.match(sayfa, /<AsilposSwitchDayForm branchId=\{branch\.id\} \{\.\.\.v\.gecis\} \/>/);
-  assert.match(sayfa, /<AsilposBranchCard data=\{v\.asilpos\} yer="konsol" canli=\{v\.canli \? canliBaslik\(branch\.name\) : null\} \/>/);
+  assert.match(sayfa, /<AsilposBranchCard data=\{v\.asilpos\} yer="konsol" canli=\{canli\} \/>/);
   assert.match(sayfa, /<AsilposOldSecretCard branchId=\{branch\.id\} yer="konsol" \/>/);
   // ladmin'in Şube ayarları aynı kartı salt okunur çizer (yer varsayılanı ladmin); geçiş günü formu yalnız konsolda
   for (const [f, ad] of [["src/app/panel/subeler/[id]/page.tsx", "AsilposBranchCard"]] as const) {
@@ -312,7 +315,7 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
     sayfa,
     islem,
     ana,
-    ekleme.slice(ekleme.indexOf("const YON_METNI = {"), ekleme.indexOf("} as const;", ekleme.indexOf("const YON_METNI = {"))),
+    ...metinleri(subeEklemeMetin.tr.hizli).map((x) => x.metin),
     ...Object.values(kasaAnahtariMetin.tr.eskiKasa.konsol),
   ];
   for (const t of konsolMetni) assert.doesNotMatch(t, /(?:ladmin|Asil yönetim paneli) ›|Şubeler'de|Ayarlar ›/, t.slice(0, 80));
@@ -384,7 +387,8 @@ test("şube açma sihirbazı konsolda: /yonetim/yeni-sube, ana düğme oraya; k�
   assert.deepEqual(konsolYolu("/yonetim/yeni-sube"), { tur: "gec" }, "konsol adresinde açık");
   // Şubeler ve kasalar: ana eylem sihirbaz; kısa form "Hızlı ekle" ve ikincil düğme (sayfada tek ana eylem)
   const ana = read("src/app/yonetim/(konsol)/subeler/page.tsx");
-  assert.match(ana, /<ButtonLink href=\{KONSOL_YENI_SUBE_YOLU\} variant="primary"[^>]*>\s*<Plus [^>]*\/> Yeni şube\s*<\/ButtonLink>/);
+  assert.match(ana, /<ButtonLink href=\{KONSOL_YENI_SUBE_YOLU\} variant="primary"[^>]*>\s*<Plus [^>]*\/> \{konsolSihirbazAdlari\(\)\["yeni-sube"\]\.baslik\}\s*<\/ButtonLink>/);
+  assert.equal(konsolSihirbazAdlari.tr["yeni-sube"].baslik, "Yeni şube");
   const ekleme = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
   assert.ok(ekleme.includes('title="Hızlı ekle"'));
   assert.match(ekleme, /<Button type="submit" variant="secondary" disabled=\{bekliyor\}/);

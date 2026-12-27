@@ -1,0 +1,2690 @@
+{
+ "liste": {
+  "ozet": "bee3327b51de4d00e428f628b150f52688235ba39a8b021b8016590eef9e9fef",
+  "metin": "Yönetici hesapları Yönetici, gördüğü şubelerde her şeyi görür ve değiştirir. Bütün şubeleri gören yönetici işletmenin tamamını görür. Her işlem kendi parolanızı ister. Yönetici ekle Yöneticilik ver P1 Person 1 (siz) person1@ornek.com Asıl yönetici Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 Asıl yönetici her şubeyi görür; sınırlanmaz. Kendi hesabınız: Asil yönetim paneli › Hesabım P2 Person 2 person2@ornek.com North · South Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 İşlemler P3 Person 3 person3@ornek.com Bütün şubeler Davet bekliyor Davet bekliyor İşlemler P4 Person 4 person4@ornek.com North Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 İşlemler P5 Person 5 person5@ornek.com Abroad Davet süresi doldu Davet süresi doldu İşlemler P6 Person 6 person6@ornek.com Bütün şubeler Kilitli İki adımlı kapalı Son giriş: hiç girmedi İşlemler P7 Person 7 person7@ornek.com North · South · West +2 Bir cihazda kilitli İki adımlı açık Son giriş: 25.11.2026 09:30 İşlemler P8 Person 8 person8@ornek.com West Açık şubesi yok Pasif İki adımlı kapalı Son giriş: 25.11.2026 09:30 İşlemler Asıl yönetici adresi Vercel ayarından okunuyor (LADMIN_ANA_ADMIN).",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "liste, varsayılan adres": {
+  "ozet": "7fec8c7d93cd8448dc75bc85d98f5bda4ff70a8ac9366e3c79cb3f8b075c911e",
+  "metin": "Yönetici hesapları Yönetici, gördüğü şubelerde her şeyi görür ve değiştirir. Bütün şubeleri gören yönetici işletmenin tamamını görür. Her işlem kendi parolanızı ister. Yönetici ekle Yöneticilik ver P1 Person 1 (siz) person1@ornek.com Asıl yönetici Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 Asıl yönetici her şubeyi görür; sınırlanmaz. Kendi hesabınız: Asil yönetim paneli › Hesabım P2 Person 2 person2@ornek.com North · South Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 İşlemler P3 Person 3 person3@ornek.com Bütün şubeler Davet bekliyor Davet bekliyor İşlemler P4 Person 4 person4@ornek.com North Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 İşlemler P5 Person 5 person5@ornek.com Abroad Davet süresi doldu Davet süresi doldu İşlemler P6 Person 6 person6@ornek.com Bütün şubeler Kilitli İki adımlı kapalı Son giriş: hiç girmedi İşlemler P7 Person 7 person7@ornek.com North · South · West +2 Bir cihazda kilitli İki adımlı açık Son giriş: 25.11.2026 09:30 İşlemler P8 Person 8 person8@ornek.com West Açık şubesi yok Pasif İki adımlı kapalı Son giriş: 25.11.2026 09:30 İşlemler Asıl yönetici adresi kodun varsayılanından okunuyor. Asıl yöneticiyi başka bir hesaba devretmeden önce Vercel&#x27;de LADMIN_ANA_ADMIN&#x27;i bugünkü adrese sabitleyin (docs/DEPLOY.md › Asıl yöneticiyi başka hesaba devretmek).",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "liste, boş": {
+  "ozet": "97020426f1418c92576d27f7fa6cb7a92e484310f0fdcd73fedc27626e7e250f",
+  "metin": "Yönetici hesapları Yönetici, gördüğü şubelerde her şeyi görür ve değiştirir. Bütün şubeleri gören yönetici işletmenin tamamını görür. Her işlem kendi parolanızı ister. Yönetici ekle Yöneticilik ver Yönetici yok Yönetici ekle ile ilk hesabı açın. Asıl yönetici adresi Vercel ayarından okunuyor (LADMIN_ANA_ADMIN).",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere 2": {
+  "ozet": "c090afa887ff42c78ed477d76d556dbf76309788a05ab4b999075d13effb5196",
+  "metin": "Person 2 person2@ornek.com Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 Giriş bağlantısı oluştur Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler North ve South Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere 3": {
+  "ozet": "93409b2521f9b4f2b6f804781f13f575612b13b9c2c6a552b352041d2f837da2",
+  "metin": "Person 3 person3@ornek.com Davet bekliyor Davet bekliyor Geçerli bir davet bağlantısı var (son geçerlilik 28.11.2026 14:30); yenisi onu iptal eder. Davet bağlantısını yenile Pasif yap (kapat) Gördüğü şubeler Bütün şubeler Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere 4": {
+  "ozet": "2aa0a782d7e0c7683f773d542a975176557463ef66076b34a27a27ea4918d7c8",
+  "metin": "Person 4 person4@ornek.com Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 Geçerli bir sıfırlama bağlantısı var (son geçerlilik 26.11.2026 14:30); yenisi onu iptal eder. Giriş bağlantısı oluştur İki adımlıyı sıfırla Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler North Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere 5": {
+  "ozet": "eb62a004ac5ddbd808193ab953aa2249be13c78c01e673a252f8033f1a132595",
+  "metin": "Person 5 person5@ornek.com Davet süresi doldu Davet süresi doldu Davet bağlantısını yenile Pasif yap (kapat) Gördüğü şubeler Abroad Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere 6": {
+  "ozet": "82766cc7d5a777db5226ef7a2b980891e9ce54b52c2e937f869d159dff0da850",
+  "metin": "Person 6 person6@ornek.com Kilitli İki adımlı kapalı Son giriş: hiç girmedi Giriş bağlantısı oluştur Kilidi aç Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler Bütün şubeler Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere 7": {
+  "ozet": "acd2bf14b06aa619887304e2cbb35bf67387a30d39d7c8f061c74db4683a2398",
+  "metin": "Person 7 person7@ornek.com Bir cihazda kilitli İki adımlı açık Son giriş: 25.11.2026 09:30 Giriş bağlantısı oluştur Kilidi aç İki adımlıyı sıfırla Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler North, South, West, Abroad ve Overseas Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere 8": {
+  "ozet": "3b27f1610b7b178e73b8e0d764ff2e45a63fa761a12d242cde3ccb81255569f3",
+  "metin": "Person 8 person8@ornek.com Pasif İki adımlı kapalı Son giriş: 25.11.2026 09:30 Oturumlarını kapat Yeniden aktif yap (aç) Gördüğü şubeler West Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere, asıl yönetici": {
+  "ozet": "65fce0761e38d427d2dff18cdb509998c77cfc8377af3707aa8f2d628e94a585",
+  "metin": "Person 1 person1@ornek.com Aktif İki adımlı açık Son giriş: 25.11.2026 09:30 Giriş bağlantısı oluştur İki adımlıyı sıfırla Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler Asıl yönetici her şubeyi görür; sınırlanmaz. Adı ve giriş e-postası Ad Giriş e-postası Asıl yöneticinin e-postası buradan değişmez: asıl yönetici yetkisi bu adrese bağlıdır. Değiştirmek için yazılımcınız önce hesabın adresini komut satırından değiştirir, sonra Vercel&#x27;de LADMIN_ANA_ADMIN yeni adrese çevrilip panel yeniden yayınlanır; arada asıl yönetici işleri kapalı kalır. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere, yeni rol manager": {
+  "ozet": "56d2a92c23700abcb9897479235022ed0bb643fecf69c0ff3af8ed61cd6f89df",
+  "metin": "Person 2 person2@ornek.com Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 Giriş bağlantısı oluştur Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler North ve South Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Şube Şube seçin North South West Abroad Overseas Müdür yalnız bu şubeyi görür ve yönetir. Zorunlu. Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere, yeni rol staff": {
+  "ozet": "b23e0dddb533649d10420ef56cdf0c19d41b49beca25ce5aa0872a7ebcbd848c",
+  "metin": "Person 2 person2@ornek.com Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 Giriş bağlantısı oluştur Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler North ve South Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Şube Bütün şubeler North South West Abroad Overseas Personel paneli bu şubede açar. Bütün şubeler: kişi şubeyi kendisi seçer. Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "pencere, müdürün şubesi yok": {
+  "ozet": "56d2a92c23700abcb9897479235022ed0bb643fecf69c0ff3af8ed61cd6f89df",
+  "metin": "Person 2 person2@ornek.com Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 Giriş bağlantısı oluştur Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler North ve South Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Şube Şube seçin North South West Abroad Overseas Müdür yalnız bu şubeyi görür ve yönetir. Zorunlu. Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Müdürün şubesini seçin"
+   }
+  ]
+ },
+ "pencere, hatalı yk-ad": {
+  "ozet": "36a2e5dda388ef22798140a894549d8207fd4a0687a69a2e63a23f5842b44dbf",
+  "metin": "Person 2 person2@ornek.com Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 Giriş bağlantısı oluştur Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler North ve South Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Ad gerekli"
+   }
+  ]
+ },
+ "pencere, hatalı yk-eposta": {
+  "ozet": "bace531b175dd97a5ad6a24f03a469a763ecd8659bc11595c487070de38e7096",
+  "metin": "Person 2 person2@ornek.com Aktif İki adımlı kapalı Son giriş: 25.11.2026 09:30 Giriş bağlantısı oluştur Oturumlarını kapat Pasif yap (kapat) Gördüğü şubeler North ve South Şubeleri değiştir Adı ve giriş e-postası Ad Giriş e-postası E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister. Kaydet Yöneticiliği al Yeni rolü Rol seçin Müdür Personel Yöneticiliği al Sil Kapat",
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Geçerli bir e-posta girin"
+   }
+  ]
+ },
+ "ad değişti": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "New Name",
+      "email": "person2@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     null
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Ad kaydedildi"
+   }
+  ]
+ },
+ "ad değişti, notla": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "New Name",
+      "email": "person2@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     null
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Ad kaydedildi",
+    "aciklama": "Notice"
+   }
+  ]
+ },
+ "ad değişti, ret": {
+  "ozet": "feaee7fd5fe88900f57e8f246b2e2ef27ef3cad665162bce2ea0982618efcea3",
+  "metin": "YoneticiPenceresi",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "New Name",
+      "email": "person2@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     null
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, pasif yap": {
+  "ozet": "df273d7430573cf58a7c44827519d195513ee902f2d9f81c812bf206d77af9d6",
+  "metin": "{\"title\":\"Person 2 pasif yapılsın mı?\",\"description\":\"Bu kullanıcı bir daha giriş yapamaz, açık oturumları kapanır. Bilgileri silinmez; istediğiniz zaman yeniden aktif yapabilirsiniz. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Pasif yap\",\"danger\":true}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, pasif yap, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "setUserActive",
+    "arg": [
+     2,
+     false,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 2 pasif yapıldı"
+   }
+  ]
+ },
+ "soru, pasif yap, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "setUserActive",
+    "arg": [
+     2,
+     false,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, aktif yap": {
+  "ozet": "871c10fb7e267a856b0656db91a63f37806de8383126f9e68addb3a1e6f605a0",
+  "metin": "{\"title\":\"Person 8 yeniden aktif yapılsın mı?\",\"description\":\"Bu yönetici hesabıyla yeniden giriş yapılabilir. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Aktif yap\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, aktif yap, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "setUserActive",
+    "arg": [
+     8,
+     true,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 8 yeniden aktif"
+   }
+  ]
+ },
+ "soru, aktif yap, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "setUserActive",
+    "arg": [
+     8,
+     true,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, davetli, aktif yap": {
+  "ozet": "05c2ea275651d2d0b32a594676c887ae964a1fd4d89b05a49873fe26a7080a94",
+  "metin": "{\"title\":\"Person 3 yeniden aktif yapılsın mı?\",\"description\":\"Hesap yeniden aktif olur; giriş için yeni davet bağlantısı oluşturmanız gerekir. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Aktif yap\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, davetli, aktif yap, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "setUserActive",
+    "arg": [
+     3,
+     true,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 3 yeniden aktif"
+   }
+  ]
+ },
+ "soru, davetli, aktif yap, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "setUserActive",
+    "arg": [
+     3,
+     true,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, bağlantı": {
+  "ozet": "26a70a7d404518f476a73cc19a4473a4767c875a52ad88abc4fe36b6d5b13ad5",
+  "metin": "{\"title\":\"Person 2 için parola sıfırlama bağlantısı oluşturulsun mu?\",\"description\":\"Bağlantıyı alan kişi bu yönetici hesabına yeni parola belirleyebilir. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Bağlantı oluştur\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, bağlantı, onaylandı": {
+  "ozet": "f5a9992f0ee11aed1004f4d160400f9014df0d56c44a954231bf98adfa623f66",
+  "metin": "YoneticiEkle AccessSheet {\"kind\":\"reset\",\"userId\":2,\"name\":\"Person 2\",\"email\":\"person2@ornek.com\",\"loginUrl\":\"https://ornek.com/giris\",\"link\":\"https://ornek.com/davet?t=abc\",\"token\":\"abc\",\"expiresAt\":\"2026-10-23T11:30:00Z\",\"reason\":\"new\"}",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createAccessLink",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": []
+ },
+ "soru, bağlantı, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createAccessLink",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, bağlantı, davetli": {
+  "ozet": "18fd813ef12a7c8e7c76eb559c8e02a00fefe58567e862da6f827773a8e1061e",
+  "metin": "{\"title\":\"Person 3 için yeni davet bağlantısı oluşturulsun mu?\",\"description\":\"Gönderdiğiniz davet bağlantısı (son geçerlilik 28.11.2026 14:30) hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Yalnızca hatırlatmak istiyorsanız daha önce gönderdiğiniz mesajı yeniden iletin. Bağlantıyı alan kişi yönetici olarak giriş yapabilir. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Bağlantı oluştur\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, bağlantı, davetli, onaylandı": {
+  "ozet": "db488941c0ceee21cebcd31e902ec159ff12ee4baf202e8200df3da492ea2778",
+  "metin": "YoneticiEkle AccessSheet {\"kind\":\"reset\",\"userId\":2,\"name\":\"Person 2\",\"email\":\"person2@ornek.com\",\"loginUrl\":\"https://ornek.com/giris\",\"link\":\"https://ornek.com/davet?t=abc\",\"token\":\"abc\",\"expiresAt\":\"2026-10-23T11:30:00Z\",\"reason\":\"renewed\"}",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createAccessLink",
+    "arg": [
+     3,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": []
+ },
+ "soru, bağlantı, davetli, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createAccessLink",
+    "arg": [
+     3,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, bağlantı, geçerlisi var": {
+  "ozet": "b4a16c5b00e8a9bea36e79b64a83e7727c2e02bf93e4aac40576365e9ff9bde1",
+  "metin": "{\"title\":\"Person 4 için yeni sıfırlama bağlantısı oluşturulsun mu?\",\"description\":\"Daha önce oluşturulan sıfırlama bağlantısı (son geçerlilik 26.11.2026 14:30) hemen çalışmaz olur; kişiye yenisini iletmeniz gerekir. Kişinin mevcut parolası değişmez. Bağlantıyı alan kişi bu yönetici hesabına yeni parola belirleyebilir. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Bağlantı oluştur\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, bağlantı, geçerlisi var, onaylandı": {
+  "ozet": "db488941c0ceee21cebcd31e902ec159ff12ee4baf202e8200df3da492ea2778",
+  "metin": "YoneticiEkle AccessSheet {\"kind\":\"reset\",\"userId\":2,\"name\":\"Person 2\",\"email\":\"person2@ornek.com\",\"loginUrl\":\"https://ornek.com/giris\",\"link\":\"https://ornek.com/davet?t=abc\",\"token\":\"abc\",\"expiresAt\":\"2026-10-23T11:30:00Z\",\"reason\":\"renewed\"}",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createAccessLink",
+    "arg": [
+     4,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": []
+ },
+ "soru, bağlantı, geçerlisi var, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createAccessLink",
+    "arg": [
+     4,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, iki adımlı": {
+  "ozet": "81f49267bd1adf9a7feccad9f891efcf3c0ed422ffc44a7f79fee7d9ee321a77",
+  "metin": "{\"title\":\"İki adımlı doğrulama sıfırlansın mı?\",\"description\":\"Telefonunu kaybeden kullanıcı için. Girişte yalnızca parola istenir; kişi Hesabım'dan yeniden kurabilir. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Sıfırla\",\"danger\":true}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, iki adımlı, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "resetUserTwoFactor",
+    "arg": [
+     4,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "İki adımlı doğrulama kapatıldı"
+   }
+  ]
+ },
+ "soru, iki adımlı, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "resetUserTwoFactor",
+    "arg": [
+     4,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, sil": {
+  "ozet": "2ab609fb2c91faa01a9a4cf15d5bf205d144bb306fdd1d9bdfc03d1de894886a",
+  "metin": "{\"title\":\"Person 2 silinsin mi?\",\"description\":\"Hesap kalıcı olarak silinir, geri alınamaz; işlem geçmişindeki kayıtları durur. Yalnızca girişini durdurmak istiyorsanız Pasif yapın. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Kalıcı olarak sil\",\"danger\":true}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, sil, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "deleteUser",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 2 silindi"
+   }
+  ]
+ },
+ "soru, sil, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "deleteUser",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, kilit": {
+  "ozet": "764db5b30ed9d79d7ab207ce5a95bc35db082d3f9c5c379475d045479f639d01",
+  "metin": "{\"title\":\"Person 2: hesap kilidi açılsın mı?\",\"description\":\"Hatalı denemelerle başlayan kilit ve cihazlardaki kilitler kalkar. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Kilidi aç\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, kilit, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "unlockUser",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Hesap kilidi açıldı"
+   }
+  ]
+ },
+ "soru, kilit, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "unlockUser",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, çıkış": {
+  "ozet": "255da5b3a7d7e84705fcca19ddd6729ac63adb36af24030363bc0db1eddc2079",
+  "metin": "{\"title\":\"Person 2: bütün oturumları kapatılsın mı?\",\"description\":\"Bütün cihazlarda çıkış yapar ve yeniden giriş yapması gerekir. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Oturumları kapat\",\"danger\":true}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, çıkış, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "signOutUserEverywhere",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Oturumları kapatıldı"
+   }
+  ]
+ },
+ "soru, çıkış, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "signOutUserEverywhere",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, al, müdür": {
+  "ozet": "42aaf78f157ba28c97342b6d711aa3bfc38bbdc239fb24eb45b12958aaff2878",
+  "metin": "{\"title\":\"Person 2 yöneticilikten alınsın mı?\",\"description\":\"Person 2 artık yönetici olmayacak; rolü Müdür olur ve açık oturumları kapanır. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Yöneticiliği al\",\"danger\":true}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, al, müdür, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "Person 2",
+      "email": "person2@ornek.com",
+      "role": "manager",
+      "active": true,
+      "branchId": "a",
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 2 artık Müdür"
+   }
+  ]
+ },
+ "soru, al, müdür, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "Person 2",
+      "email": "person2@ornek.com",
+      "role": "manager",
+      "active": true,
+      "branchId": "a",
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, al, personel": {
+  "ozet": "6d79f6eb6002be76debd556ca5c6fedb33a6d151a6620380d150052cef263783",
+  "metin": "{\"title\":\"Person 2 yöneticilikten alınsın mı?\",\"description\":\"Person 2 artık yönetici olmayacak; rolü Personel olur ve açık oturumları kapanır. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Yöneticiliği al\",\"danger\":true}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, al, personel, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "Person 2",
+      "email": "person2@ornek.com",
+      "role": "staff",
+      "active": true,
+      "branchId": null,
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 2 artık Personel"
+   }
+  ]
+ },
+ "soru, al, personel, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "Person 2",
+      "email": "person2@ornek.com",
+      "role": "staff",
+      "active": true,
+      "branchId": null,
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, düzenle, e-posta": {
+  "ozet": "4fc3e2dbb2b9a342f6babc50ae84b7f146c055c6279f88e87c9c22120942f1f6",
+  "metin": "{\"title\":\"Değişiklikleri onaylayın\",\"description\":\"Giriş e-postası person2@ornek.com yerine new@ornek.com olacak. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Kaydet\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, düzenle, e-posta, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "Person 2",
+      "email": "new@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Ad ve e-posta kaydedildi"
+   }
+  ]
+ },
+ "soru, düzenle, e-posta, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 2,
+      "name": "Person 2",
+      "email": "new@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "seen": {
+       "name": "Person 2",
+       "email": "person2@ornek.com",
+       "role": "admin",
+       "active": true,
+       "branchId": null
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, ekle, parola, bütün şubeler": {
+  "ozet": "703045b6b3d16d1bda9402a7524091c39df37519f1edd63fd4d64cbd189a73ae",
+  "metin": "{\"title\":\"Person 31 yönetici olarak eklensin mi?\",\"description\":\"Yönetici maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. Gördüğü şubeler: Bütün şubeler. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Yöneticiyi ekle\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, ekle, parola, bütün şubeler, onaylandı": {
+  "ozet": "0cce9548a6e1c65f9ccf33d7cf1e1d2fc0d37011cd45380671fd54a122a8e531",
+  "metin": "AccessSheet {\"kind\":\"password\",\"userId\":31,\"name\":\"Person 31\",\"email\":\"person31@ornek.com\",\"loginUrl\":\"https://ornek.com/giris\",\"handle\":\"x\",\"password\":\"hT7a-Ln3e-R4dy\",\"reason\":\"new\"}",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "hT7a-Ln3e-R4dy",
+      "branchId": null,
+      "kapsam": {
+       "tur": "tum"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": []
+ },
+ "soru, ekle, parola, bütün şubeler, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "hT7a-Ln3e-R4dy",
+      "branchId": null,
+      "kapsam": {
+       "tur": "tum"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, ekle, davet, tek şube": {
+  "ozet": "30f6aefb54d4cc9fc9c4054c8e8f06fa7f39bac0dff3886e05641bbbd29a5dae",
+  "metin": "{\"title\":\"Person 31 yönetici olarak eklensin mi?\",\"description\":\"Yönetici yalnız North şubesini görür; gördüğü şubelerde her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Ekle ve bağlantı oluştur\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, ekle, davet, tek şube, onaylandı": {
+  "ozet": "3567f7d3bbabbbeb1d879b430f5e06f43aebad4e1bc73cb4273b04c2de0f7e81",
+  "metin": "AccessSheet {\"kind\":\"password\",\"userId\":31,\"name\":\"Person 31\",\"email\":\"person31@ornek.com\",\"loginUrl\":\"https://ornek.com/giris\",\"handle\":\"x\",\"reason\":\"new\"}",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "invite",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": []
+ },
+ "soru, ekle, davet, tek şube, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "invite",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, ver, bütün şubeler": {
+  "ozet": "a38d6fcfabf9816e040df2b982339f1e9ba1305a86b8c03246e8989c87d94bde",
+  "metin": "{\"title\":\"Person 21 yönetici yapılsın mı?\",\"description\":\"Person 21 (Müdür) yönetici olacak: bütün şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Yönetici yap\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, ver, bütün şubeler, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "tum"
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 21 yönetici yapıldı"
+   }
+  ]
+ },
+ "soru, ver, bütün şubeler, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "tum"
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, ver, üç şube": {
+  "ozet": "b58023e34849073bcdd6c15353046f604e0cb9a55e6ea651eed77c33b54f9d93",
+  "metin": "{\"title\":\"Person 22 yönetici yapılsın mı?\",\"description\":\"Person 22 (Personel) yönetici olacak ve yalnız North, South ve West şubelerini görecek; gördüğü şubelerde her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Yönetici yap\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, ver, üç şube, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 22,
+      "name": "Person 22",
+      "email": "person22@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a",
+        "b",
+        "c"
+       ]
+      },
+      "seen": {
+       "name": "Person 22",
+       "email": "person22@ornek.com",
+       "role": "staff",
+       "active": true,
+       "branchId": null
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 22 yönetici yapıldı"
+   }
+  ]
+ },
+ "soru, ver, üç şube, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 22,
+      "name": "Person 22",
+      "email": "person22@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a",
+        "b",
+        "c"
+       ]
+      },
+      "seen": {
+       "name": "Person 22",
+       "email": "person22@ornek.com",
+       "role": "staff",
+       "active": true,
+       "branchId": null
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, şubeler, hepsi": {
+  "ozet": "284bb4e82386416c2202c137e8b49d99e38fd383caa0c2a41bbc124e1fd56182",
+  "metin": "{\"title\":\"Bütün şubeleri görsün mü?\",\"description\":\"Person 2 bütün şubeleri ve işletme geneli ekranları görecek; başka işletmelerin şubeleri de buna dahil. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Bütün şubeleri ver\",\"danger\":true}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, şubeler, hepsi, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "yoneticiKapsaminiKaydet",
+    "arg": [
+     2,
+     {
+      "tur": "tum"
+     },
+     "a,b",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Şubeler kaydedildi; Person 2 yeniden giriş yapacak."
+   }
+  ]
+ },
+ "soru, şubeler, hepsi, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "yoneticiKapsaminiKaydet",
+    "arg": [
+     2,
+     {
+      "tur": "tum"
+     },
+     "a,b",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, şubeler, dar": {
+  "ozet": "5d446f3de6e8b29a6a4c3f0bd906c6ec9ed5e731373592aedac781465b7c3ab2",
+  "metin": "{\"title\":\"Person 2: şubeleri değişsin mi?\",\"description\":\"Person 2 yalnız South şubesini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Şubeleri kaydet\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, şubeler, dar, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "yoneticiKapsaminiKaydet",
+    "arg": [
+     2,
+     {
+      "tur": "secili",
+      "subeler": [
+       "b"
+      ]
+     },
+     "a,b",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Şubeler kaydedildi; Person 2 yeniden giriş yapacak."
+   }
+  ]
+ },
+ "soru, şubeler, dar, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "yoneticiKapsaminiKaydet",
+    "arg": [
+     2,
+     {
+      "tur": "secili",
+      "subeler": [
+       "b"
+      ]
+     },
+     "a,b",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, şubeler, geniş": {
+  "ozet": "36502e21ee9c4b901108e9f952ae7efa644d78ab48e784c0223158bcc50224d7",
+  "metin": "{\"title\":\"Person 4: şubeleri değişsin mi?\",\"description\":\"Person 4 yalnız North ve South şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar. Onaylamak için kendi parolanızı girin.\",\"confirmLabel\":\"Şubeleri kaydet\",\"danger\":false}",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "soru, şubeler, geniş, onaylandı": {
+  "ozet": "baf6b565c26498df50be9f0fec78fe537ef07deda932a14f3a919179528ae90a",
+  "metin": "YoneticiEkle",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "yoneticiKapsaminiKaydet",
+    "arg": [
+     4,
+     {
+      "tur": "secili",
+      "subeler": [
+       "a",
+       "b"
+      ]
+     },
+     "a",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Şubeler kaydedildi; Person 4 yeniden giriş yapacak."
+   }
+  ]
+ },
+ "soru, şubeler, geniş, ret": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "yoneticiKapsaminiKaydet",
+    "arg": [
+     4,
+     {
+      "tur": "secili",
+      "subeler": [
+       "a",
+       "b"
+      ]
+     },
+     "a",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "soru, parola hatalı": {
+  "ozet": "a28acad771c68d26684cfc83e3d433c76230b16ac6fc0cb452cc14ea52081e51",
+  "metin": "YoneticiEkle ConfirmPasswordDialog",
+  "hata": "Parola hatalı",
+  "gonderilen": [
+   {
+    "ad": "deleteUser",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": []
+ },
+ "soru, parola boş": {
+  "ozet": "a28acad771c68d26684cfc83e3d433c76230b16ac6fc0cb452cc14ea52081e51",
+  "metin": "YoneticiEkle ConfirmPasswordDialog",
+  "hata": "Bu işlem için kendi parolanızı girin",
+  "gonderilen": [
+   {
+    "ad": "deleteUser",
+    "arg": [
+     2,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": []
+ },
+ "şubeleri değiştir": {
+  "ozet": "f9e1da4f0984f31700045354a5a5781d35ad05edb720381600fc34a7a130af96",
+  "metin": "Person 2: gördüğü şubeler person2@ornek.com Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: West seçili değil. Vazgeç Şubeleri kaydet",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "şubeleri değiştir, bütün şubeler": {
+  "ozet": "31202d70851f4dde460d0dee5f1da028402b7e63fdfbf746f8b31e4001f3512c",
+  "metin": "Person 6: gördüğü şubeler person6@ornek.com Gördüğü şubeler Bütün şubeler Seçili şubeler Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür. Vazgeç Şubeleri kaydet",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ekle": {
+  "ozet": "8d93373dc70590e873b982d5ba3da6b72f079d730928e9fb92383d82e6a8789a",
+  "metin": "Yönetici ekle Kişi, parola ya da davet bağlantısı. Eklerken kendi parolanız sorulur. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Parolayı ben belirleyeyim Davet bağlantısı Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Aktif (giriş yapabilir) Vazgeç Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ekle, davet": {
+  "ozet": "02777426c392406503dac536d6c1d8556cc869cab0558b8d6ce5c6264adf5328",
+  "metin": "Yönetici ekle Kişi, parola ya da davet bağlantısı. Eklerken kendi parolanız sorulur. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Parolayı ben belirleyeyim Davet bağlantısı Eklediğinizde tek kullanımlık bağlantı oluşur (72 saat); kişi parolasını kendisi belirler. Bağlantıyı sonraki ekrandan iletirsiniz. Vazgeç Ekle ve bağlantı oluştur",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ekle, eksik alanlar, kısa parola": {
+  "ozet": "a68e8510b37b518573a24ef826732d2a91e517096506fc0e3dd19bad502c7ec6",
+  "metin": "Yönetici ekle Kişi, parola ya da davet bağlantısı. Eklerken kendi parolanız sorulur. Ad Adı yazın Giriş e-postası Geçerli bir e-posta girin Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Parolayı ben belirleyeyim Davet bağlantısı Parola Parola gücü Parola gücü: Zayıf Güçlü parola oluştur Kopyala Parola en az 8 karakter olmalı Aktif (giriş yapabilir) Vazgeç Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ekle, eksik alanlar, kolay parola": {
+  "ozet": "055fa7a6f3399dfcdc1469553877a33715b667d05ed230bbc4283d26ed88fb3a",
+  "metin": "Yönetici ekle Kişi, parola ya da davet bağlantısı. Eklerken kendi parolanız sorulur. Ad Adı yazın Giriş e-postası Geçerli bir e-posta girin Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Parolayı ben belirleyeyim Davet bağlantısı Parola Parola gücü Parola gücü: Zayıf Güçlü parola oluştur Kopyala Bu parola çok kolay tahmin edilir; kelime, sayı ve işaret karışık daha uzun bir parola seçin Aktif (giriş yapabilir) Vazgeç Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ekle, eksik alanlar, parolada e-posta": {
+  "ozet": "9e1b2fe79ad9f8d30a58b0ad1975e283c64710970899f34749fb2a2625150aa9",
+  "metin": "Yönetici ekle Kişi, parola ya da davet bağlantısı. Eklerken kendi parolanız sorulur. Ad Adı yazın Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Parolayı ben belirleyeyim Davet bağlantısı Parola Parola gücü Parola gücü: Zayıf Güçlü parola oluştur Kopyala Parola e-posta adresinizi içermesin Aktif (giriş yapabilir) Vazgeç Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ekle, kapatma sorusu": {
+  "ozet": "37a3da34a2cc95f95e3f815a8b9b135683acf6951efb4cbf4fb0700be9ff9b1c",
+  "metin": "Yönetici ekle Kişi, parola ya da davet bağlantısı. Eklerken kendi parolanız sorulur. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Parolayı ben belirleyeyim Davet bağlantısı Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Aktif (giriş yapabilir) Dikkat: Form kapatılsın mı? Yazdığınız ad ve e-posta silinir; yönetici eklenmez. Geri dön Kapat ve sil",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ver": {
+  "ozet": "d106330bc2b0c67862c6f1e019edf9873a326b52360f249a7b3e110d8d2480ed",
+  "metin": "Yöneticilik ver Hesabın giriş e-postasını yazın. Onaylarken kendi parolanız sorulur. Giriş e-postası Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ver, müdür": {
+  "ozet": "43a7b4cee306f81933d3f71bf2a0df9b32a679608e91529287c530dd84d9ac8e",
+  "metin": "Yöneticilik ver Hesabın giriş e-postasını yazın. Onaylarken kendi parolanız sorulur. Giriş e-postası Bilgi: Person 21 · Müdür Yönetici olunca bugünkü şube bağlantısı kalkar; gördüğü şubeleri aşağıda siz seçersiniz. Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ver, pasif": {
+  "ozet": "4c07c629e9e2ccdf9d8c19169894e85e69ead4e2f32dd4335e10e370b8250930",
+  "metin": "Yöneticilik ver Hesabın giriş e-postasını yazın. Onaylarken kendi parolanız sorulur. Giriş e-postası Bilgi: Person 23 · Müdür · pasif Yönetici olunca bugünkü şube bağlantısı kalkar; gördüğü şubeleri aşağıda siz seçersiniz. Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ver, zaten": {
+  "ozet": "9b6d2425c4083746e5e65dcf92a95d0ee0b09b0b789d045b1222e371b185b22b",
+  "metin": "Yöneticilik ver Hesabın giriş e-postasını yazın. Onaylarken kendi parolanız sorulur. Giriş e-postası Bilgi: Bu hesap zaten yönetici. Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ver, yok": {
+  "ozet": "7ae7a1b07cd014ba6e3158f50c17f42a22f5c1d19161f400044085c3262bae68",
+  "metin": "Yöneticilik ver Hesabın giriş e-postasını yazın. Onaylarken kendi parolanız sorulur. Giriş e-postası Dikkat: Bu e-postayla müdür ya da personel hesabı yok. Yeni bir hesap için Yönetici ekle&#x27;yi kullanın. Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "ver, yarım": {
+  "ozet": "c46707e43bab73dd6d04d7291e478a49a03257e8a0240d8c62e037abaf5a69bd",
+  "metin": "Yöneticilik ver Hesabın giriş e-postasını yazın. Onaylarken kendi parolanız sorulur. Giriş e-postası Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, boş": {
+  "ozet": "6b955a4dc206828bfc4edf147656e9f0eda10a04af7a288626642778caa1eb1e",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün?",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, bütün şubeler": {
+  "ozet": "1878d0f4504b0241c63d0ba82ee8d51a98937ec18fefed2df5bc04a69c337e59",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, seçilmedi": {
+  "ozet": "574e8f6a097558121f961265c7d9ae2acd8c8d46c893f5a5c759857dc0b7b1d2",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas En az bir şube seçin",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, Türk lirası şubelerinin hepsi": {
+  "ozet": "b77f01e75a8ada93f8185d22c39a526adac20f51c5da9f70b232e43fcbfe5ab1",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar (ürün kataloğu, tedarikçiler, cari, vergi, nakit planı) açık: Türk lirası şubelerinin hepsi seçili.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, bir şube": {
+  "ozet": "b4191414c00597ffd7590ce672e329840e12795a3ec2e455c28dbf1f6f434b51",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, yalnız kapalı şube": {
+  "ozet": "919803c616405dc838f3f6b1f670fa21c8467f835f56c778c247d6de135f8a9d",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas En az bir açık şube seçin",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, yurt dışı ve başkası": {
+  "ozet": "cb3d4446844824333a30524d66068e39db4951d4c0e2c96af8d3b4cdb5b80bb4",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas Yurt dışı şubesi (Türk lirası dışı para birimi) yalnız tek başına seçilebilir: birden çok şube verilecekse hepsi Türk lirası şubesi olmalı",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, yalnız yurt dışı": {
+  "ozet": "ebe1d82f3a8d020721fd30f8aab0ea565d0ff6b1e2d6a8acabd92c3a00ec3e38",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, olmayan şube": {
+  "ozet": "7702a3b4a467c3f2a1f7b25d190827a2c387a3cc5662a2b724c43e0a05050d85",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas Seçilen şubelerden biri bulunamadı; sayfayı yenileyin",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "gördüğü şubeler, yalnız yurt dışı şubeler var": {
+  "ozet": "5dac27fc9f231d6ee6681826ae76cadf8dc9569481f48a2d6156c148a0e22e1d",
+  "metin": "Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "rozetler 1": {
+  "ozet": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "metin": "",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "durum 1": {
+  "ozet": "35e2aab46e90b4b468d6a8d7c8db4bc54836b485591ad655e8ddb67e8a2b61f6",
+  "metin": "Aktif",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "rozetler 2": {
+  "ozet": "1f4c607aee75fd9156eb025e88f2bc226f9666313acc5e619bcb0bb339e23e4e",
+  "metin": "North · South",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "durum 2": {
+  "ozet": "35e2aab46e90b4b468d6a8d7c8db4bc54836b485591ad655e8ddb67e8a2b61f6",
+  "metin": "Aktif",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "rozetler 3": {
+  "ozet": "fb6243adb6edb13286df2ac462994e5d87e517ba676f62a830942b4fbcfb4351",
+  "metin": "Bütün şubeler",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "durum 3": {
+  "ozet": "a08cfe5e457978d1e13698fd6bcc7325d3c065f41e22a1734a1af093384553ba",
+  "metin": "Davet bekliyor",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "rozetler 4": {
+  "ozet": "7027a50f7be31ff0cd2cd142684ff9413fb8ba74ba433d57d3b1b05ff3df118b",
+  "metin": "North",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "durum 4": {
+  "ozet": "35e2aab46e90b4b468d6a8d7c8db4bc54836b485591ad655e8ddb67e8a2b61f6",
+  "metin": "Aktif",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "rozetler 5": {
+  "ozet": "0f26f0c8305ecc51058ab60fec36ec007fc0d831041aceff9947d45eb6eced47",
+  "metin": "Abroad",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "durum 5": {
+  "ozet": "5ee35263c992317be34d48bb97aee92c1afc3aac57ab240dcd14634d4e000e7d",
+  "metin": "Davet süresi doldu",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "rozetler 6": {
+  "ozet": "fb6243adb6edb13286df2ac462994e5d87e517ba676f62a830942b4fbcfb4351",
+  "metin": "Bütün şubeler",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "durum 6": {
+  "ozet": "135b99d85feee5b3926c0fa89d33ec21fca10e32abd23d0e42c9d17bd5775352",
+  "metin": "Kilitli",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "rozetler 7": {
+  "ozet": "200bc9204605791eb35820912744cb60b7c1425b757d7db536ab6b08f62de2ce",
+  "metin": "North · South · West +2",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "durum 7": {
+  "ozet": "15a625b02a155f254a05d2f8ba9c10505a5ce14cb168bf70ef73f34394cd421a",
+  "metin": "Bir cihazda kilitli",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "rozetler 8": {
+  "ozet": "4a24f34c977a3837d6061d374122016419347f33cde1601b809ea4c974e75ce8",
+  "metin": "West Açık şubesi yok",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "durum 8": {
+  "ozet": "b0af17155af17bc9a757c614dc58e6c4e6ec7b727664cd730d22d8fbee1a04dc",
+  "metin": "Pasif",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "hesabınız": {
+  "ozet": "f90dbcfcddd6ca1bdacbf66412fa77a41b2fa053b3a3e9d494c182b41ba3b425",
+  "metin": "Hesabınız Parolanızı buradan değiştirebilirsiniz. Asil yönetim panelindeki ve öteki cihazlardaki oturumlarınız kapanır; bu konsol açık kalır. Giriş e-postası Asıl yöneticinin e-postası buradan değişmez: asıl yönetici yetkisi bu adrese bağlıdır. Değiştirmek için yazılımcınız önce hesabın adresini komut satırından değiştirir, sonra Vercel&#x27;de LADMIN_ANA_ADMIN yeni adrese çevrilip panel yeniden yayınlanır; arada asıl yönetici işleri kapalı kalır. Parolamı değiştir Mevcut parola Yeni parola Parola gücü En az 8 karakter Yeni parola (tekrar) Parolayı değiştir Oturumlarınız ve bağlı uygulamalar Asil yönetim paneli › Hesabım&#x27;da. Hesabım",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "parola kodları 0": {
+  "ozet": "f0f1e95f236f2eb93df1f3efdb50a102f5195881715e4eeb70896cfce3baf2da",
+  "metin": "Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. Kod yok Dikkat: Henüz parola kurtarma kodunuz yok Oluşturup güvenli bir yerde (kasada, parola yöneticisinde) saklayın. Kod oluştur",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "parola kodları 0, soru": {
+  "ozet": "73fc4e594e129816891a92591bf20d0eeac6d2f7034bd94199e0d1e2458747a4",
+  "metin": "Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. Kod yok Dikkat: Henüz parola kurtarma kodunuz yok Oluşturup güvenli bir yerde (kasada, parola yöneticisinde) saklayın. Kod oluştur Parola kurtarma kodları oluştur Onaylamak için mevcut parolanızı girin. Sekiz kod bir kez gösterilir. Parolanız Vazgeç Oluştur Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. Kod yok Dikkat: Henüz parola kurtarma kodunuz yok Oluşturup güvenli bir yerde (kasada, parola yöneticisinde) saklayın. Kod oluştur Parola kurtarma kodlarınız Parolanızı unutursanız konsolun “Parolamı unuttum” sayfasında bu kodlardan birini kullanın. Her kod bir kez çalışır ve bir daha gösterilmez. abcde-fghjk mnpqr-stuvw İndir (.txt) Kopyala Yazdır Kapat Asil yönetim paneli: parola kurtarma kodları Hesap: person1@ornek.com Parolanızı unutursanız Yönetim konsolunun giriş sayfasındaki \"Parolamı unuttum\" ile bu kodlardan biriyle yeni parola belirleyin. Her kod bir kez çalışır. Yeni kodlar oluşturulunca bunlar geçersiz olur. Güvenli bir yerde saklayın. abcde-fghjk mnpqr-stuvw asil-yonetim-parola-kurtarma-kodlari.txt",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "konsolParolaKodlariniOlustur",
+    "arg": [
+     "parola"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Parola kurtarma kodları oluşturuldu"
+   }
+  ]
+ },
+ "parola kodları 1": {
+  "ozet": "04698355d31717de7d42eec13330740b5daaa3468cb7ebcf42e1bd691d00a5a5",
+  "metin": "Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 1 kod kaldı Dikkat: Parola kurtarma kodunuz azaldı Yenilerini oluşturun; eskiler geçersiz olur. Kodları yenile",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "parola kodları 1, soru": {
+  "ozet": "1a40e95312accb14ceb9d2f983a79deba6fcc9bccf1fa9a068876c6cf53465a6",
+  "metin": "Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 1 kod kaldı Dikkat: Parola kurtarma kodunuz azaldı Yenilerini oluşturun; eskiler geçersiz olur. Kodları yenile Parola kurtarma kodlarını yenile Eski kodların hepsi geçersiz olur. Onaylamak için mevcut parolanızı girin; sekiz yeni kod bir kez gösterilir. Parolanız Vazgeç Oluştur Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 1 kod kaldı Dikkat: Parola kurtarma kodunuz azaldı Yenilerini oluşturun; eskiler geçersiz olur. Kodları yenile Parola kurtarma kodlarınız Parolanızı unutursanız konsolun “Parolamı unuttum” sayfasında bu kodlardan birini kullanın. Her kod bir kez çalışır ve bir daha gösterilmez. abcde-fghjk mnpqr-stuvw İndir (.txt) Kopyala Yazdır Kapat Asil yönetim paneli: parola kurtarma kodları Hesap: person1@ornek.com Parolanızı unutursanız Yönetim konsolunun giriş sayfasındaki \"Parolamı unuttum\" ile bu kodlardan biriyle yeni parola belirleyin. Her kod bir kez çalışır. Yeni kodlar oluşturulunca bunlar geçersiz olur. Güvenli bir yerde saklayın. abcde-fghjk mnpqr-stuvw asil-yonetim-parola-kurtarma-kodlari.txt",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "konsolParolaKodlariniOlustur",
+    "arg": [
+     "parola"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Parola kurtarma kodları oluşturuldu"
+   }
+  ]
+ },
+ "parola kodları 2": {
+  "ozet": "4ac73b3256d29e779313a01e55a4a30ba7b6990863b7d778169156bf9e679e22",
+  "metin": "Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 2 kod kaldı Dikkat: Parola kurtarma kodunuz azaldı Yenilerini oluşturun; eskiler geçersiz olur. Kodları yenile",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "parola kodları 2, soru": {
+  "ozet": "409a60098a8ffe2efc6481875eeb473de998bb509602906d3174b454a3145834",
+  "metin": "Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 2 kod kaldı Dikkat: Parola kurtarma kodunuz azaldı Yenilerini oluşturun; eskiler geçersiz olur. Kodları yenile Parola kurtarma kodlarını yenile Eski kodların hepsi geçersiz olur. Onaylamak için mevcut parolanızı girin; sekiz yeni kod bir kez gösterilir. Parolanız Vazgeç Oluştur Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 2 kod kaldı Dikkat: Parola kurtarma kodunuz azaldı Yenilerini oluşturun; eskiler geçersiz olur. Kodları yenile Parola kurtarma kodlarınız Parolanızı unutursanız konsolun “Parolamı unuttum” sayfasında bu kodlardan birini kullanın. Her kod bir kez çalışır ve bir daha gösterilmez. abcde-fghjk mnpqr-stuvw İndir (.txt) Kopyala Yazdır Kapat Asil yönetim paneli: parola kurtarma kodları Hesap: person1@ornek.com Parolanızı unutursanız Yönetim konsolunun giriş sayfasındaki \"Parolamı unuttum\" ile bu kodlardan biriyle yeni parola belirleyin. Her kod bir kez çalışır. Yeni kodlar oluşturulunca bunlar geçersiz olur. Güvenli bir yerde saklayın. abcde-fghjk mnpqr-stuvw asil-yonetim-parola-kurtarma-kodlari.txt",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "konsolParolaKodlariniOlustur",
+    "arg": [
+     "parola"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Parola kurtarma kodları oluşturuldu"
+   }
+  ]
+ },
+ "parola kodları 5": {
+  "ozet": "21396aaec31bcbc8340d74cc0ca5a008845bf61073363a62728d422ccac3eabd",
+  "metin": "Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 5 kod kaldı Kodları yenile",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "parola kodları 5, soru": {
+  "ozet": "9936e1a3af20da114dfb1abc7f57f825db74d357b1d2da6f916650f316a62d57",
+  "metin": "Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 5 kod kaldı Kodları yenile Parola kurtarma kodlarını yenile Eski kodların hepsi geçersiz olur. Onaylamak için mevcut parolanızı girin; sekiz yeni kod bir kez gösterilir. Parolanız Vazgeç Oluştur Parola kurtarma kodları Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir. 5 kod kaldı Kodları yenile Parola kurtarma kodlarınız Parolanızı unutursanız konsolun “Parolamı unuttum” sayfasında bu kodlardan birini kullanın. Her kod bir kez çalışır ve bir daha gösterilmez. abcde-fghjk mnpqr-stuvw İndir (.txt) Kopyala Yazdır Kapat Asil yönetim paneli: parola kurtarma kodları Hesap: person1@ornek.com Parolanızı unutursanız Yönetim konsolunun giriş sayfasındaki \"Parolamı unuttum\" ile bu kodlardan biriyle yeni parola belirleyin. Her kod bir kez çalışır. Yeni kodlar oluşturulunca bunlar geçersiz olur. Güvenli bir yerde saklayın. abcde-fghjk mnpqr-stuvw asil-yonetim-parola-kurtarma-kodlari.txt",
+  "hata": null,
+  "gonderilen": [
+   {
+    "ad": "konsolParolaKodlariniOlustur",
+    "arg": [
+     "parola"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Parola kurtarma kodları oluşturuldu"
+   }
+  ]
+ },
+ "iki adımlı true 1": {
+  "ozet": "f332111e52a694963474c116d4bfb345b5ab709cbf126158747be9540c07cda4",
+  "metin": "İki adımlı doğrulama İsteğe bağlı. Açıkken girişte parolanın ardından telefonunuzdaki doğrulama uygulamasının 6 haneli kodu istenir. Açık · 1 kurtarma kodu kaldı Dikkat: Kurtarma kodunuz azaldı: yenilerini oluşturun Güvenli bir yere kaydedin. Yeni kurtarma kodları Kapat Oturumlarınız Asil yönetim paneli › Hesabım&#x27;da. Hesabım",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "iki adımlı true 8": {
+  "ozet": "974ffafe554a1b14c241859ba05ca3609dc93221faf5fe8c5262a16350897af9",
+  "metin": "İki adımlı doğrulama İsteğe bağlı. Açıkken girişte parolanın ardından telefonunuzdaki doğrulama uygulamasının 6 haneli kodu istenir. Açık · 8 kurtarma kodu kaldı Yeni kurtarma kodları Kapat Oturumlarınız Asil yönetim paneli › Hesabım&#x27;da. Hesabım",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "iki adımlı false 1": {
+  "ozet": "7217df3c1efc0a3bf140e214735758757b3b83a8bb39a1c35beca5b012fea556",
+  "metin": "İki adımlı doğrulama İsteğe bağlı. Açıkken girişte parolanın ardından telefonunuzdaki doğrulama uygulamasının 6 haneli kodu istenir. Kapalı 1. Telefona Google Authenticator, Microsoft Authenticator ya da 1Password kurun. 2. Ekrandaki QR kodu uygulamayla okutun. 3. Uygulamadaki kodu girin, kurtarma kodlarını saklayın. İki adımlı doğrulamayı aç Oturumlarınız Asil yönetim paneli › Hesabım&#x27;da. Hesabım",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "iki adımlı false 8": {
+  "ozet": "7217df3c1efc0a3bf140e214735758757b3b83a8bb39a1c35beca5b012fea556",
+  "metin": "İki adımlı doğrulama İsteğe bağlı. Açıkken girişte parolanın ardından telefonunuzdaki doğrulama uygulamasının 6 haneli kodu istenir. Kapalı 1. Telefona Google Authenticator, Microsoft Authenticator ya da 1Password kurun. 2. Ekrandaki QR kodu uygulamayla okutun. 3. Uygulamadaki kodu girin, kurtarma kodlarını saklayın. İki adımlı doğrulamayı aç Oturumlarınız Asil yönetim paneli › Hesabım&#x27;da. Hesabım",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "e-posta true true": {
+  "ozet": "2f1d6c348abd7d1c2631ce07bfda533c707402f78599cd617ec73260ec73bb04",
+  "metin": "E-posta gönderimi Panel e-posta gönderebiliyor: parola sıfırlama, güvenlik uyarıları, sabah e-postası ve raporlar gidiyor. Açık Gönderen adresi ortamda tanımlı (EMAIL_FROM). Anahtarı yenilemek ya da yeniden kurmak için adımlar 1. Resend hesabına girin (resend.com; laffogato.net sitesinin kullandığı hesap varsa o, yoksa yeni hesap açın). 2. Resend › Domains: laffogato.net &quot;Verified&quot; değilse Add Domain ile ekleyin; verilen DNS kayıtlarını alan adının DNS yönetimine girin ve doğrulanmasını bekleyin. 3. Resend › API Keys › Create API Key: yalnız gönderme izniyle bir anahtar oluşturun ve kopyalayın (bir kez gösterilir). 4. Vercel › proje › Settings › Environment Variables: Production için RESEND_API_KEY (anahtar) ve EMAIL_FROM (ör. L&#x27;Affogato Panel &lt;bildirim@laffogato.net&gt;) ekleyin. 5. Vercel › Deployments › son Production yayını › ⋯ › Redeploy: değişkenler yeniden yayından sonra geçerli olur. 6. Yönetim konsolu › Yöneticiler › E-posta gönderimi &quot;Açık&quot; der; giriş sayfasındaki &quot;Parolamı unuttum&quot; ile kendinize bir sıfırlama e-postası göndererek deneyin.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "e-posta true false": {
+  "ozet": "a1b5a667934b127e519348457ddf14d23b882ccc176c365cdf65a853f8bd4dae",
+  "metin": "E-posta gönderimi Panel e-posta gönderebiliyor: parola sıfırlama, güvenlik uyarıları, sabah e-postası ve raporlar gidiyor. Açık Gönderen adresi ortamda tanımlı değil (EMAIL_FROM): Ödemeler &amp; hatırlatıcılar › Gönderim ayarları&#x27;ndaki adres, o da yoksa bildirim@laffogato.net kullanılır. Anahtarı yenilemek ya da yeniden kurmak için adımlar 1. Resend hesabına girin (resend.com; laffogato.net sitesinin kullandığı hesap varsa o, yoksa yeni hesap açın). 2. Resend › Domains: laffogato.net &quot;Verified&quot; değilse Add Domain ile ekleyin; verilen DNS kayıtlarını alan adının DNS yönetimine girin ve doğrulanmasını bekleyin. 3. Resend › API Keys › Create API Key: yalnız gönderme izniyle bir anahtar oluşturun ve kopyalayın (bir kez gösterilir). 4. Vercel › proje › Settings › Environment Variables: Production için RESEND_API_KEY (anahtar) ve EMAIL_FROM (ör. L&#x27;Affogato Panel &lt;bildirim@laffogato.net&gt;) ekleyin. 5. Vercel › Deployments › son Production yayını › ⋯ › Redeploy: değişkenler yeniden yayından sonra geçerli olur. 6. Yönetim konsolu › Yöneticiler › E-posta gönderimi &quot;Açık&quot; der; giriş sayfasındaki &quot;Parolamı unuttum&quot; ile kendinize bir sıfırlama e-postası göndererek deneyin.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "e-posta false true": {
+  "ozet": "f6ee26d702cf1d239f08eec8b23ae9587092b227ea18d7bb114b34fc957c6815",
+  "metin": "E-posta gönderimi Panel e-posta gönderemiyor (RESEND_API_KEY tanımlı değil). Şunlar çalışmaz: Kapalı &quot;Parolamı unuttum&quot; ile e-postayla parola sıfırlama bağlantısı Giriş bilgilerini, davet ve sıfırlama bağlantısını e-postayla gönderme (kopyala ve WhatsApp çalışır) Yeni cihazdan giriş, hesap kilidi ve parola kurtarma kodu kullanıldı uyarıları Sabah e-postası ve haftalık özet Kasa raporu ve gün sonu e-postaları Ödeme, kontrol listesi ve karaoke hatırlatma e-postaları Kasa kurulum bağlantısını e-postayla gönderme Vardiya, kasa açılışı ve Claude bağlantısı e-posta bildirimleri Gönderen adresi ortamda tanımlı (EMAIL_FROM). Nasıl açılır 1. Resend hesabına girin (resend.com; laffogato.net sitesinin kullandığı hesap varsa o, yoksa yeni hesap açın). 2. Resend › Domains: laffogato.net &quot;Verified&quot; değilse Add Domain ile ekleyin; verilen DNS kayıtlarını alan adının DNS yönetimine girin ve doğrulanmasını bekleyin. 3. Resend › API Keys › Create API Key: yalnız gönderme izniyle bir anahtar oluşturun ve kopyalayın (bir kez gösterilir). 4. Vercel › proje › Settings › Environment Variables: Production için RESEND_API_KEY (anahtar) ve EMAIL_FROM (ör. L&#x27;Affogato Panel &lt;bildirim@laffogato.net&gt;) ekleyin. 5. Vercel › Deployments › son Production yayını › ⋯ › Redeploy: değişkenler yeniden yayından sonra geçerli olur. 6. Yönetim konsolu › Yöneticiler › E-posta gönderimi &quot;Açık&quot; der; giriş sayfasındaki &quot;Parolamı unuttum&quot; ile kendinize bir sıfırlama e-postası göndererek deneyin.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "e-posta false false": {
+  "ozet": "d66e75f69a7b074262d0871798a6c844e57326cd1169d19908ebfaa69812aa33",
+  "metin": "E-posta gönderimi Panel e-posta gönderemiyor (RESEND_API_KEY tanımlı değil). Şunlar çalışmaz: Kapalı &quot;Parolamı unuttum&quot; ile e-postayla parola sıfırlama bağlantısı Giriş bilgilerini, davet ve sıfırlama bağlantısını e-postayla gönderme (kopyala ve WhatsApp çalışır) Yeni cihazdan giriş, hesap kilidi ve parola kurtarma kodu kullanıldı uyarıları Sabah e-postası ve haftalık özet Kasa raporu ve gün sonu e-postaları Ödeme, kontrol listesi ve karaoke hatırlatma e-postaları Kasa kurulum bağlantısını e-postayla gönderme Vardiya, kasa açılışı ve Claude bağlantısı e-posta bildirimleri Gönderen adresi ortamda tanımlı değil (EMAIL_FROM): Ödemeler &amp; hatırlatıcılar › Gönderim ayarları&#x27;ndaki adres, o da yoksa bildirim@laffogato.net kullanılır. Nasıl açılır 1. Resend hesabına girin (resend.com; laffogato.net sitesinin kullandığı hesap varsa o, yoksa yeni hesap açın). 2. Resend › Domains: laffogato.net &quot;Verified&quot; değilse Add Domain ile ekleyin; verilen DNS kayıtlarını alan adının DNS yönetimine girin ve doğrulanmasını bekleyin. 3. Resend › API Keys › Create API Key: yalnız gönderme izniyle bir anahtar oluşturun ve kopyalayın (bir kez gösterilir). 4. Vercel › proje › Settings › Environment Variables: Production için RESEND_API_KEY (anahtar) ve EMAIL_FROM (ör. L&#x27;Affogato Panel &lt;bildirim@laffogato.net&gt;) ekleyin. 5. Vercel › Deployments › son Production yayını › ⋯ › Redeploy: değişkenler yeniden yayından sonra geçerli olur. 6. Yönetim konsolu › Yöneticiler › E-posta gönderimi &quot;Açık&quot; der; giriş sayfasındaki &quot;Parolamı unuttum&quot; ile kendinize bir sıfırlama e-postası göndererek deneyin.",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, ilk": {
+  "ozet": "60e2254db86f0a3074522423e96ccfd8b2aaceb3d31aca801413690f5e4d7314",
+  "metin": "1 Adım 1: Kişi 2 Adım 2: Rol ve kapsam 3 Adım 3: Giriş 4 Adım 4: Gözden geçir Kişi Adım 1 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Yazılmadı Giriş e-postası Yazılmadı Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Adım 1 / 4: Kişi Vazgeç Adı ve geçerli bir e-posta yazın İleri",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, aday yok": {
+  "ozet": "cdcbdcc266a8ea2666c1fa313da89e0fc3336edb23391dffd4b4708daec1d27e",
+  "metin": "1 Adım 1: Kişi 2 Adım 2: Rol ve kapsam 3 Adım 3: Giriş 4 Adım 4: Gözden geçir Kişi Adım 1 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Müdür ya da personel hesabı yok Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantı e-postayla gider; parolayı kendisi belirler Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Yazılmadı Giriş e-postası Yazılmadı Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama: bu panelde yöneticiler için açık; ilk girişte kurması istenir. Adım 1 / 4: Kişi Vazgeç Adı ve geçerli bir e-posta yazın İleri",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var olan, yanlış e-posta": {
+  "ozet": "26cbbc8275fd0bfa2c1a983a0433ab5bcbfe78fcc30f5ec9e04ee032030c3747",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Geçerli bir e-posta girin Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Yazılmadı Giriş e-postası yanlis Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var olan, hesabı yok": {
+  "ozet": "1e24ed7ac0f4767ec23fbbf73c2332aebd353cc296d6c4397c0418e16ca477ce",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Bu e-postayla müdür ya da personel hesabı yok Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Yazılmadı Giriş e-postası nobody@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var olan, pasif": {
+  "ozet": "a2e1d96907644767f54b8baae247d3d4314482fca9dd7b67b3be112763bbaab4",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Bu hesap pasif; önce Kullanıcılar&#x27;da etkinleştirin Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 23 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 23 Giriş e-postası person23@ornek.com Hesap Var olan hesap (Müdür, pasif) Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 23 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var olan, müdür": {
+  "ozet": "69501e00ed7104f36a1079b572e437232a296529ccd3c6c5448c58f381f53952",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var olan, personel": {
+  "ozet": "d71efc0d046d0e2b748606e1bc09e2eaa76c8855c94de79b39460f865de59ec4",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 22 · Personel Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 22 Giriş e-postası person22@ornek.com Hesap Var olan hesap (Personel) Rol Yönetici Gördüğü şubeler Seçilmedi Dil English Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 22 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var olan, olmayan şubenin personeli": {
+  "ozet": "47fa0f89dc0154c4ba7c9120ba69c44b0ac2bdf723ff5306939341d02598c14f",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Bu hesap pasif; önce Kullanıcılar&#x27;da etkinleştirin Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 24 Giriş e-postası person24@ornek.com Hesap Var olan hesap (Personel, pasif) Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 24 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, bütün şubeler, özet": {
+  "ozet": "641cd90a401215d40288f6a99b2c2a33196824dd4a79362392063fea222fc8f7",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Bütün şubeler Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, bütün şubeler, soru": {
+  "ozet": "63d8378539b876d4b8c1ec8fceaf08af5be146a89532ee7dea85e1e0078d0814",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Bütün şubeler Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle Person 31 yönetici olarak eklensin mi? Yönetici bütün şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, bütün şubeler, bitti": {
+  "ozet": "04da0073774efb8a3bf74d58bed1f26e56d4c71ee6c5d87c975bd4e44eb28b69",
+  "metin": "Person 31 artık yönetici Giriş bilgilerini kendisine iletin. Parola yeniden gösterilmez; gerekirse Yöneticiler&#x27;den giriş bağlantısı oluşturun. Yöneticiler Genel durum Giriş bilgileri Person 31 eklendi. Bu bilgileri kendisine iletin. Panel adresi https://ornek.com/giris Giriş e-postası person31@ornek.com Parola nHYf-AM7m-FTey Kopyala WhatsApp&#x27;ta paylaş E-postayla gönder Bilgi: E-posta kapalı · parolayı kopyalayın ya da WhatsApp&#x27;la iletin Ayrıntı Gizle Teknik ayrıntı (geliştirici için) Sunucuda RESEND_API_KEY tanımlı değil. Gidecek mesajı gör Merhaba Person, L&#x27;Affogato yönetim paneline hesabınız açıldı. Panel: https://ornek.com/giris E-posta: person31@ornek.com Parola: nHYf-AM7m-FTey Giriş yaptıktan sonra Hesabım&#x27;dan parolanızı değiştirebilir, iki adımlı doğrulamayı açabilirsiniz. Dikkat: Parola bir daha gösterilmez Unutulursa düzenle › Güvenlik&#x27;ten sıfırlama bağlantısı oluşturun. Tamam",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "nHYf-AM7m-FTey",
+      "branchId": null,
+      "kapsam": {
+       "tur": "tum"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 31 yönetici olarak eklendi"
+   }
+  ]
+ },
+ "sihirbaz, yeni, bütün şubeler, ret": {
+  "ozet": "641cd90a401215d40288f6a99b2c2a33196824dd4a79362392063fea222fc8f7",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Bütün şubeler Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "nHYf-AM7m-FTey",
+      "branchId": null,
+      "kapsam": {
+       "tur": "tum"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "sihirbaz, var, bütün şubeler, özet": {
+  "ozet": "df9a86011a611e948cc6ad039d0bac9690bc75a63deb938ff113ca585663ab2b",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler Bütün şubeler Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var, bütün şubeler, soru": {
+  "ozet": "ddfe28ca3b27b4ccf77bac167554ca8632bb1ba6983ebab6d3f62e28f026d154",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler Bütün şubeler Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap Person 21 yönetici yapılsın mı? Person 21 (Müdür) yönetici olacak: bütün şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var, bütün şubeler, bitti": {
+  "ozet": "440a13398381d50574058fcc01607e0a785da84368124489a99c1a29de7b1d77",
+  "metin": "Person 21 artık yönetici Açık oturumları kapandı; bir sonraki girişinde yönetici olarak girer. Yöneticiler Genel durum",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "tum"
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 21 yönetici yapıldı"
+   }
+  ]
+ },
+ "sihirbaz, var, bütün şubeler, ret": {
+  "ozet": "df9a86011a611e948cc6ad039d0bac9690bc75a63deb938ff113ca585663ab2b",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Bütün şubeleri, işletme geneli ekranları ve ileride açılacak şubeleri görür. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler Bütün şubeler Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "tum"
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "sihirbaz, yeni, bir şube, özet": {
+  "ozet": "95cd43bc6ae4b6c40f2c7b558157444786ca3634ea04b6e57a58f4e7c672fa3b",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, bir şube, soru": {
+  "ozet": "3796f6d2e51c5ef1dade8f921c363a91eb06f6096a2b3a960bcf449c6c1ec978",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle Person 31 yönetici olarak eklensin mi? Yönetici yalnız North şubesini görür; gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, bir şube, bitti": {
+  "ozet": "04da0073774efb8a3bf74d58bed1f26e56d4c71ee6c5d87c975bd4e44eb28b69",
+  "metin": "Person 31 artık yönetici Giriş bilgilerini kendisine iletin. Parola yeniden gösterilmez; gerekirse Yöneticiler&#x27;den giriş bağlantısı oluşturun. Yöneticiler Genel durum Giriş bilgileri Person 31 eklendi. Bu bilgileri kendisine iletin. Panel adresi https://ornek.com/giris Giriş e-postası person31@ornek.com Parola nHYf-AM7m-FTey Kopyala WhatsApp&#x27;ta paylaş E-postayla gönder Bilgi: E-posta kapalı · parolayı kopyalayın ya da WhatsApp&#x27;la iletin Ayrıntı Gizle Teknik ayrıntı (geliştirici için) Sunucuda RESEND_API_KEY tanımlı değil. Gidecek mesajı gör Merhaba Person, L&#x27;Affogato yönetim paneline hesabınız açıldı. Panel: https://ornek.com/giris E-posta: person31@ornek.com Parola: nHYf-AM7m-FTey Giriş yaptıktan sonra Hesabım&#x27;dan parolanızı değiştirebilir, iki adımlı doğrulamayı açabilirsiniz. Dikkat: Parola bir daha gösterilmez Unutulursa düzenle › Güvenlik&#x27;ten sıfırlama bağlantısı oluşturun. Tamam",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "nHYf-AM7m-FTey",
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 31 yönetici olarak eklendi"
+   }
+  ]
+ },
+ "sihirbaz, yeni, bir şube, ret": {
+  "ozet": "95cd43bc6ae4b6c40f2c7b558157444786ca3634ea04b6e57a58f4e7c672fa3b",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "nHYf-AM7m-FTey",
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "sihirbaz, var, bir şube, özet": {
+  "ozet": "0f1f6ec33ad8512e4f8adcb9a9e4febbf76247b1d25ac612c5d5e530a74e91c8",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var, bir şube, soru": {
+  "ozet": "75a84e580dc32c6e42692a2c30c240dddcbd9c96221a96ce589891d2c2c6f597",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap Person 21 yönetici yapılsın mı? Person 21 (Müdür) yönetici olacak: yalnız North şubesini görür; gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var, bir şube, bitti": {
+  "ozet": "440a13398381d50574058fcc01607e0a785da84368124489a99c1a29de7b1d77",
+  "metin": "Person 21 artık yönetici Açık oturumları kapandı; bir sonraki girişinde yönetici olarak girer. Yöneticiler Genel durum",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a"
+       ]
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 21 yönetici yapıldı"
+   }
+  ]
+ },
+ "sihirbaz, var, bir şube, ret": {
+  "ozet": "0f1f6ec33ad8512e4f8adcb9a9e4febbf76247b1d25ac612c5d5e530a74e91c8",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a"
+       ]
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "sihirbaz, yeni, iki şube, özet": {
+  "ozet": "df56cac2d0b95011d0455c19fbd0da8a16bb5cd3b5a6f1676a57133b660dcd64",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North ve South Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, iki şube, soru": {
+  "ozet": "5262cbea9792e8c8035d429a6bdfce2382331d9cb77f8d82afd88ee45a3d985c",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North ve South Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle Person 31 yönetici olarak eklensin mi? Yönetici yalnız North ve South şubelerini görür; gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, iki şube, bitti": {
+  "ozet": "04da0073774efb8a3bf74d58bed1f26e56d4c71ee6c5d87c975bd4e44eb28b69",
+  "metin": "Person 31 artık yönetici Giriş bilgilerini kendisine iletin. Parola yeniden gösterilmez; gerekirse Yöneticiler&#x27;den giriş bağlantısı oluşturun. Yöneticiler Genel durum Giriş bilgileri Person 31 eklendi. Bu bilgileri kendisine iletin. Panel adresi https://ornek.com/giris Giriş e-postası person31@ornek.com Parola nHYf-AM7m-FTey Kopyala WhatsApp&#x27;ta paylaş E-postayla gönder Bilgi: E-posta kapalı · parolayı kopyalayın ya da WhatsApp&#x27;la iletin Ayrıntı Gizle Teknik ayrıntı (geliştirici için) Sunucuda RESEND_API_KEY tanımlı değil. Gidecek mesajı gör Merhaba Person, L&#x27;Affogato yönetim paneline hesabınız açıldı. Panel: https://ornek.com/giris E-posta: person31@ornek.com Parola: nHYf-AM7m-FTey Giriş yaptıktan sonra Hesabım&#x27;dan parolanızı değiştirebilir, iki adımlı doğrulamayı açabilirsiniz. Dikkat: Parola bir daha gösterilmez Unutulursa düzenle › Güvenlik&#x27;ten sıfırlama bağlantısı oluşturun. Tamam",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "nHYf-AM7m-FTey",
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a",
+        "b"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 31 yönetici olarak eklendi"
+   }
+  ]
+ },
+ "sihirbaz, yeni, iki şube, ret": {
+  "ozet": "df56cac2d0b95011d0455c19fbd0da8a16bb5cd3b5a6f1676a57133b660dcd64",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North ve South Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "nHYf-AM7m-FTey",
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a",
+        "b"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "sihirbaz, var, iki şube, özet": {
+  "ozet": "0fed414ee2628e9e96f8f19dd32a82e1ed0ab4400ad387efa135fedf99285f9d",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler North ve South Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var, iki şube, soru": {
+  "ozet": "301c854f91d18070bf13b234b2289727201adcbac24d483bbe320c3cb47452d5",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler North ve South Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap Person 21 yönetici yapılsın mı? Person 21 (Müdür) yönetici olacak: yalnız North ve South şubelerini görür; gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var, iki şube, bitti": {
+  "ozet": "440a13398381d50574058fcc01607e0a785da84368124489a99c1a29de7b1d77",
+  "metin": "Person 21 artık yönetici Açık oturumları kapandı; bir sonraki girişinde yönetici olarak girer. Yöneticiler Genel durum",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a",
+        "b"
+       ]
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 21 yönetici yapıldı"
+   }
+  ]
+ },
+ "sihirbaz, var, iki şube, ret": {
+  "ozet": "0fed414ee2628e9e96f8f19dd32a82e1ed0ab4400ad387efa135fedf99285f9d",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler North ve South Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a",
+        "b"
+       ]
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "sihirbaz, yeni, İngilizce şube, özet": {
+  "ozet": "c402f1a2d6e4b7d97d67db9b8bc36f9ef589bc303f73d1fc5fe907aa44357dba",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Şubeleri İngilizce: kalan ekranlar çevrilince Varsayılan İngilizce olacak. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Abroad Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, İngilizce şube, soru": {
+  "ozet": "c6e56ccd15f8adf3ecb682b0e6f7236735ed8887626227950a17806bb7c346fe",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Şubeleri İngilizce: kalan ekranlar çevrilince Varsayılan İngilizce olacak. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Abroad Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle Person 31 yönetici olarak eklensin mi? Yönetici yalnız Abroad şubesini görür; gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yöneticiyi ekle",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, İngilizce şube, bitti": {
+  "ozet": "04da0073774efb8a3bf74d58bed1f26e56d4c71ee6c5d87c975bd4e44eb28b69",
+  "metin": "Person 31 artık yönetici Giriş bilgilerini kendisine iletin. Parola yeniden gösterilmez; gerekirse Yöneticiler&#x27;den giriş bağlantısı oluşturun. Yöneticiler Genel durum Giriş bilgileri Person 31 eklendi. Bu bilgileri kendisine iletin. Panel adresi https://ornek.com/giris Giriş e-postası person31@ornek.com Parola nHYf-AM7m-FTey Kopyala WhatsApp&#x27;ta paylaş E-postayla gönder Bilgi: E-posta kapalı · parolayı kopyalayın ya da WhatsApp&#x27;la iletin Ayrıntı Gizle Teknik ayrıntı (geliştirici için) Sunucuda RESEND_API_KEY tanımlı değil. Gidecek mesajı gör Merhaba Person, L&#x27;Affogato yönetim paneline hesabınız açıldı. Panel: https://ornek.com/giris E-posta: person31@ornek.com Parola: nHYf-AM7m-FTey Giriş yaptıktan sonra Hesabım&#x27;dan parolanızı değiştirebilir, iki adımlı doğrulamayı açabilirsiniz. Dikkat: Parola bir daha gösterilmez Unutulursa düzenle › Güvenlik&#x27;ten sıfırlama bağlantısı oluşturun. Tamam",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "nHYf-AM7m-FTey",
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "d"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 31 yönetici olarak eklendi"
+   }
+  ]
+ },
+ "sihirbaz, yeni, İngilizce şube, ret": {
+  "ozet": "c402f1a2d6e4b7d97d67db9b8bc36f9ef589bc303f73d1fc5fe907aa44357dba",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Şubeleri İngilizce: kalan ekranlar çevrilince Varsayılan İngilizce olacak. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Abroad Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yöneticiyi ekle",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "password",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "password": "nHYf-AM7m-FTey",
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "d"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "sihirbaz, var, İngilizce şube, özet": {
+  "ozet": "161e13c999c40c369641590dccf97c924fcb805d938b1415c30ec0ddb99400b2",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Şubeleri İngilizce: kalan ekranlar çevrilince Varsayılan İngilizce olacak. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler Abroad Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var, İngilizce şube, soru": {
+  "ozet": "9fa6e0f9d0748e4a6d13b2e6dba54f9f5eee78f0ee3b2b6cadcd57ca0f3910cb",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Şubeleri İngilizce: kalan ekranlar çevrilince Varsayılan İngilizce olacak. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler Abroad Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap Person 21 yönetici yapılsın mı? Person 21 (Müdür) yönetici olacak: yalnız Abroad şubesini görür; gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yönetici yap",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, var, İngilizce şube, bitti": {
+  "ozet": "440a13398381d50574058fcc01607e0a785da84368124489a99c1a29de7b1d77",
+  "metin": "Person 21 artık yönetici Açık oturumları kapandı; bir sonraki girişinde yönetici olarak girer. Yöneticiler Genel durum",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "d"
+       ]
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 21 yönetici yapıldı"
+   }
+  ]
+ },
+ "sihirbaz, var, İngilizce şube, ret": {
+  "ozet": "161e13c999c40c369641590dccf97c924fcb805d938b1415c30ec0ddb99400b2",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür · North Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Şubeleri İngilizce: kalan ekranlar çevrilince Varsayılan İngilizce olacak. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Bilgi: Şube bağı kalkar Person 21 artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 21 Giriş e-postası person21@ornek.com Hesap Var olan hesap (Müdür) Rol Yönetici Gördüğü şubeler Abroad Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 21 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Yönetici yap",
+  "gonderilen": [
+   {
+    "ad": "saveUser",
+    "arg": [
+     {
+      "id": 21,
+      "name": "Person 21",
+      "email": "person21@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "d"
+       ]
+      },
+      "seen": {
+       "name": "Person 21",
+       "email": "person21@ornek.com",
+       "role": "manager",
+       "active": true,
+       "branchId": "a"
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ]
+ },
+ "sihirbaz, yeni, davet, özet": {
+  "ozet": "cde007bb6e23ebd831859c623b2f645165b7b11f8f9ac26e46cbe30b288be34e",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) Adım 3: Giriş (geçildi) 4 Adım 4: Gözden geçir Gözden geçir Adım 4 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantı e-postayla gider; parolayı kendisi belirler Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Davet bağlantısıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 4 / 4: Gözden geçir Geri Ekle ve bağlantı oluştur",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, yeni, davet, bitti": {
+  "ozet": "441dde7ec6ddaa2517e7c5f1c75321eb03e966e453dba8b0738145043bdfefdb",
+  "metin": "Person 31 artık yönetici Davet bağlantısını kendisine iletin; parolasını bağlantıyla kendisi belirler. Yöneticiler Genel durum Giriş bilgileri Person 31 eklendi. Bu bilgileri kendisine iletin. Panel adresi https://ornek.com/giris Giriş e-postası person31@ornek.com Kopyala WhatsApp&#x27;ta paylaş E-postayla gönder Bilgi: E-posta kapalı · parolayı kopyalayın ya da WhatsApp&#x27;la iletin Ayrıntı Gizle Teknik ayrıntı (geliştirici için) Sunucuda RESEND_API_KEY tanımlı değil. Gidecek mesajı gör Merhaba Person, L&#x27;Affogato yönetim paneline hesabınız açıldı. Panel: https://ornek.com/giris E-posta: person31@ornek.com Parola: Giriş yaptıktan sonra Hesabım&#x27;dan parolanızı değiştirebilir, iki adımlı doğrulamayı açabilirsiniz. Dikkat: Parola bir daha gösterilmez Unutulursa düzenle › Güvenlik&#x27;ten sıfırlama bağlantısı oluşturun. Tamam",
+  "gonderilen": [
+   {
+    "ad": "createUser",
+    "arg": [
+     {
+      "mode": "invite",
+      "name": "Person 31",
+      "email": "person31@ornek.com",
+      "role": "admin",
+      "active": true,
+      "branchId": null,
+      "kapsam": {
+       "tur": "secili",
+       "subeler": [
+        "a"
+       ]
+      }
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 31 yönetici olarak eklendi"
+   }
+  ]
+ },
+ "sihirbaz, yeni, kısa parola": {
+  "ozet": "a01e4d2391bfd94e669e514814790fbf7d11253f569e218d6d97dfc7bfbad3b4",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) 3 Adım 3: Giriş 4 Adım 4: Gözden geçir Giriş Adım 3 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Zayıf Güçlü parola oluştur Kopyala Parola en az 8 karakter olmalı Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 3 / 4: Giriş Geri Parolayı kurallara uygun yazın İleri",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, not, kişi": {
+  "ozet": "60e2254db86f0a3074522423e96ccfd8b2aaceb3d31aca801413690f5e4d7314",
+  "metin": "1 Adım 1: Kişi 2 Adım 2: Rol ve kapsam 3 Adım 3: Giriş 4 Adım 4: Gözden geçir Kişi Adım 1 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Yazılmadı Giriş e-postası Yazılmadı Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Adım 1 / 4: Kişi Vazgeç Adı ve geçerli bir e-posta yazın İleri",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, not, rol": {
+  "ozet": "46e3f5848a24770caa742a5a2aff89306fe9df4273247f580a57ea8ad1eb3be3",
+  "metin": "Adım 1: Kişi (geçildi) 2 Adım 2: Rol ve kapsam 3 Adım 3: Giriş 4 Adım 4: Gözden geçir Rol ve kapsam Adım 2 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 2 / 4: Rol ve kapsam Geri Gördüğü şubeleri seçin İleri",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, not, giriş": {
+  "ozet": "1d2e26755bfc035ff95752394ce7d13a630cc612e9f15b2c260b5ae8b2c355a3",
+  "metin": "Adım 1: Kişi (geçildi) Adım 2: Rol ve kapsam (geçildi) 3 Adım 3: Giriş 4 Adım 4: Gözden geçir Giriş Adım 3 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Yalnız işaretlediğiniz şubeleri görür. Yeni açılan şubeyi görmez. Türk lirası şubeleri North South West (kapalı) Yurt dışı şubeleri Abroad Overseas İşletme geneli ekranlar kapalı kalır: South ve West seçili değil. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Güçlü parola oluştur Kopyala Parola en az 8 karakter olmalı Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler North Dil Varsayılan Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 3 / 4: Giriş Geri Parolayı kurallara uygun yazın İleri",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, not, var olan": {
+  "ozet": "36b06c8318a69df73964b5482c5299cb00f8fb510a864a1f6239e73119f68143",
+  "metin": "1 Adım 1: Kişi 2 Adım 2: Rol ve kapsam 3 Adım 3: Giriş 4 Adım 4: Gözden geçir Kişi Adım 1 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Giriş e-postası Person 21 · Müdür Person 22 · Personel Person 23 · Müdür · pasif Person 24 · Personel · pasif Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Var olan hesap bugünkü parolasıyla girmeye devam eder. Bilgi: Parolası değişmez Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer. Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Yazılmadı Giriş e-postası Yazılmadı Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Seçilmedi Dil Varsayılan Giriş Bugünkü parolasıyla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Adım 1 / 4: Kişi Vazgeç Müdür ya da personel hesabının e-postasını yazın İleri",
+  "gonderilen": [],
+  "bildirimler": []
+ },
+ "sihirbaz, dil seçildi": {
+  "ozet": "4f7f567d6b27d7ed323cb94a36f3ef6b8e4da0e88df71347f3734e2fb5bad188",
+  "metin": "Adım 1: Kişi (geçildi) 2 Adım 2: Rol ve kapsam 3 Adım 3: Giriş 4 Adım 4: Gözden geçir Rol ve kapsam Adım 2 / 4 Kişi Kim yönetici olacak? Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin. Hesap Yeni hesap Panelde hesabı olmayan biri Var olan hesap Müdür ya da personel hesabı olan biri Ad Giriş e-postası Rol ve kapsam Rol ve kapsam Yönetim konsolu yalnız yönetici hesaplarını açar. Rol Yönetici Görür Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey Gördüğü şubeler Bütün şubeler Seçili şubeler Seçin: yönetici bütün şubeleri mi, yalnız seçtiğiniz şubeleri mi görsün? Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek şubeye bağlı müdür ya da personel mi açacaksınız? Asil yönetim paneli › Kullanıcılar &#x27;da açın. Giriş Nasıl giriş yapacak? Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun. Giriş Parolayı ben belirleyeyim Giriş bilgilerini kendiniz iletirsiniz Davet bağlantısı Bağlantıyı kopyalayıp kendiniz iletirsiniz Parola Parola gücü Parola gücü: Güçlü Güçlü parola oluştur Kopyala Gözden geçir Gözden geçirin Göndermek için kendi parolanız sorulur. Kişi Person 31 Giriş e-postası person31@ornek.com Hesap Yeni hesap Rol Yönetici Gördüğü şubeler Seçilmedi Dil English Giriş Sizin belirlediğiniz parolayla İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar. Kişi Person 31 Rol Yönetici Adım 2 / 4: Rol ve kapsam Geri Gördüğü şubeleri seçin İleri",
+  "gonderilen": [],
+  "bildirimler": []
+ }
+}

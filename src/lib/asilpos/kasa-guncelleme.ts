@@ -160,11 +160,13 @@ export function simdiGuncelleMetni(r: { sonuc?: unknown; not?: unknown; surum?: 
   const not = dil === "tr" && typeof r.not === "string" && r.not.trim() ? r.not.trim() : null;
   const surum = typeof r.surum === "string" && r.surum.trim() ? r.surum.trim() : null;
   // İşlem geçmişinin başlığı: "istendi" yalnız kasa ucu isteği gerçekten kaydettiyse
-  const gonderilmedi = "Kasaya güncelleme gönderilmedi (konsol)";
+  const gonderilmedi = "Kasaya güncelleme gönderilmedi (konsol)"; // dil-sabit: işlem geçmişi
   switch (r.sonuc) {
     case "istendi":
+      // dil-sabit: işlem geçmişi
       return { ok: true, baslik: "Kasaya güncelleme istendi (konsol)", metin: `${m.istendi(surum)}${not ? ` ${not}` : ""}` };
     case "guncel":
+      // dil-sabit: işlem geçmişi
       return { ok: true, baslik: "Kasa zaten güncel (konsol)", metin: m.guncel };
     case "kip":
       return { ok: false, baslik: gonderilmedi, metin: not ?? m.kip };

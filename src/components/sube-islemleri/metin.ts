@@ -97,7 +97,7 @@ export const kasaAnahtariMetin = katalog("Kasa anahtarı", {
     eskiKasa: {
       sayiliyor: "Ends of day from AsilPOS are still saved to this branch; the old till record is only a backup and doesn’t count after the switch-over day.",
       ladmin: { baslik: "The till source in Branches is still the old till", deneme: `${DENEME_EN} Once the till source in Branches is AsilPOS, days count from the switch-over day.` },
-      konsol: { baslik: "The till program is still the old till", deneme: `${DENEME_EN} Once the till program is AsilPOS, days count from the switch-over day.` },
+      konsol: { baslik: "The till software is still the old till", deneme: `${DENEME_EN} Once the till software is AsilPOS, days count from the switch-over day.` },
     },
     okunamiyor: {
       baslik: "The key in the panel can’t be opened",
@@ -141,7 +141,7 @@ export const kasaAnahtariMetin = katalog("Kasa anahtarı", {
     eski: {
       baslik: "Old AsilPOS key",
       aciklama: "This branch’s till is no longer AsilPOS, but its AsilPOS key is still kept in the panel. It isn’t used; you can delete it.",
-      sil: "Delete the old AsilPOS key in the panel",
+      sil: "Delete the old key in the panel",
       konsolda: "To delete the old key",
       pencereBaslik: "Delete the old AsilPOS key?",
       pencere: "The key is deleted from this branch; the AsilPOS keys of the other branches don’t change. Confirm with your password.",
@@ -179,7 +179,7 @@ export const uzaktanAnahtariMetin = katalog("Uzaktan anahtarı", {
       baslik: "The till gets the branch’s own Remote key",
       metin: "On the till, Admin › Connection details › AsilPOS Uzaktan should say “Branch key in use”.",
       ayrinti:
-        "The till picks up the key within 10 minutes and saves it when the day is closed; if the till program is out of date, after the update. If the till was given the shared key of the other branches before, that copy stops working when the shared key changes: check the message above on the till first, then change it.",
+        "The till picks up the key within 10 minutes and saves it when the day is closed; if the till software is out of date, after the update. If the till was given the shared key of the other branches before, that copy stops working when the shared key changes: check the message above on the till first, then change it.",
     },
     bekleniyor: "Waiting for the branch key for remote management",
     kurulumda: "The till can still be set up, and sales and the end of day work; remote management and cloud backup don’t turn on without the key.",

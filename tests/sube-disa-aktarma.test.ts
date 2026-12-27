@@ -62,7 +62,7 @@ test("dosya adı: sube-<kimlik>-<gün>.json", () => {
 
 test("uç: konsol oturumu (asıl yönetici), başka siteden istek reddi, akış, işlem geçmişi, ek dosya başlığı", () => {
   const uc = readFileSync("src/app/yonetim/sube-kayitlari/route.ts", "utf8");
-  assert.match(uc, /const me = await getYonetimUser\(\);\s+if \(!me\) return metin\([^)]*, 403\);/);
+  assert.match(uc, /const me = await getYonetimUser\(\);\s+const m = subeKayitlariMetin\(await istekDili\(\)\);\s+if \(!me\) return metin\(m\.yalnizAsil, 403\);/);
   assert.match(uc, /sec-fetch-site/);
   assert.match(uc, /const kaydet = \(\) => logActivity\(me, "Şube kayıtları indirildi"/);
   assert.match(uc, /new Response\(subeKayitlariAkisi\(db, id, now, kaydet\)/, "işlem geçmişi kaydı dosya bitince");

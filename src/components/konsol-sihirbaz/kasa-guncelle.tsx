@@ -6,19 +6,22 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Select } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
-import { useWizard, WizardPanel, type WizardStep } from "@/components/ui/wizard";
+import { useWizard, WizardPanel } from "@/components/ui/wizard";
 import type { KanalSurumu, KasaListesi } from "@/lib/asilpos/kasa-guncelleme";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
 import { gecerliSonuclar, guncellemeAnahtari, izinliAdim, ortakSabitSurumler, type GuncellemeSatiri, type GuncellemeSonuclari } from "@/lib/konsol-sihirbazlari";
 import { KONSOL_LISANS_YOLU } from "@/lib/yonetim-host";
+import { konsolMetin } from "@/lib/yonetim-metin";
 import type { ActionResult } from "@/server/actions/util";
 
+import { sihirbazMetin } from "./metin";
 import { AdimBasi, BilgiListesi, SecimKartlari, SihirbazCercevesi } from "./ortak";
 
 /*
@@ -27,18 +30,14 @@ import { AdimBasi, BilgiListesi, SecimKartlari, SihirbazCercevesi } from "./orta
  * kasaSurumuSabitle (asıl yönetici, konsol oturumu: requireAnaAdmin("kasaGuncelleme"); her çağrıda parola onayı,
  * requireStepUp; hedef kasa Merkez'in listesinden sunucuda yeniden denetlenir). Parola bir kez sorulur, kasalara sırayla
  * gider; parolayla ilgili hata pencerede kalır ve sıra durur, öteki hata yalnız o kasanın satırına yazılır. Sürümü sabit
- * kasa seçilmez: sabitlemesi Lisans ve güncelleme'de kaldırılır.
+ * kasa seçilmez: sabitlemesi Lisans ve güncelleme'de kaldırılır. Metinler okuyanın dilinde (metin.ts; docs/DIL.md).
  */
 
 type IslemSonucu = ActionResult<{ metin: string }>;
 export type GuncelleAction = (input: { kurulum: string }, confirm?: StepUpConfirm) => Promise<IslemSonucu>;
 export type SabitleAction = (input: { kurulum: string; build: number }, confirm?: StepUpConfirm) => Promise<IslemSonucu>;
 
-const ADIMLAR: readonly WizardStep[] = [
-  { id: "kasalar", title: "Kasalar" },
-  { id: "islem", title: "İşlem" },
-  { id: "gonder", title: "Gönder" },
-];
+const ADIMLAR = ["kasalar", "islem", "gonder"] as const;
 
 type Islem = "guncelle" | "sabitle";
 
@@ -53,13 +52,16 @@ export function KasaGuncelleSihirbazi({
   satirlar: GuncellemeSatiri[];
   enYeni: KasaListesi["enYeni"];
   surumler: KanalSurumu[];
-  /** AsilPOS Uzaktan'a ulaşılamadıysa nedeni */
+  /** AsilPOS Uzaktan'a ulaşılamadıysa nedeni, okuyanın dilinde */
   hata: string | null;
   guncelleAction: GuncelleAction;
   sabitleAction: SabitleAction;
 }) {
   const router = useRouter();
-  const wizard = useWizard(ADIMLAR);
+  const dil = useDil();
+  const { ortak: o, guncelle: m } = useMetin(sihirbazMetin);
+  const adimlar = ADIMLAR.map((id) => ({ id, title: m.adim[id] }));
+  const wizard = useWizard(adimlar);
   const [secim, setSecim] = useState<string[]>([]);
   const [islem, setIslem] = useState<Islem>("guncelle");
   const [build, setBuild] = useState<number | null>(null);
@@ -104,8 +106,8 @@ export function KasaGuncelleSihirbazi({
     setKayit({ anahtar, kasalar: yeni });
     setSoru(false);
     const hatali = hedefler.filter((s) => !yeni[s.id]?.ok).length;
-    if (hatali) toast.error(`${hatali} kasaya gönderilemedi`, { description: "Nedeni kasanın satırında." });
-    else toast.success(islem === "guncelle" ? "Güncelleme istendi" : "Sabitleme gönderildi");
+    if (hatali) toast.error(m.gonderilemedi(hatali), { description: m.nedeniSatirda });
+    else toast.success(islem === "guncelle" ? m.istendi : m.sabitlemeGitti);
     router.refresh();
     return null;
   }
@@ -113,31 +115,28 @@ export function KasaGuncelleSihirbazi({
   const onayla = (password: string) => new Promise<string | null>((resolve, reject) => basla(async () => gonder(password).then(resolve, reject)));
 
   if (hata) {
-    return <Notice tone="warn" title="Kasaların listesi alınamadı" text={hata} />;
+    return <Notice tone="warn" title={m.listeAlinamadi} text={hata} />;
   }
 
   return (
     <>
       <SihirbazCercevesi
         wizard={wizard}
-        adimlar={ADIMLAR}
+        adimlar={adimlar}
         izinli={izinli}
         onIleri={wizard.next}
         onBitir={() => hedefler.length && setSoru(true)}
         kilitli={bekliyor}
-        ileriNotu={adim === "kasalar" ? "En az bir kasa seçin" : islem === "guncelle" ? "Seçilen kasalar zaten güncel; sürüm sabitlemeyi seçin" : "Seçilen kasaların ortak sürümü yok"}
+        ileriNotu={adim === "kasalar" ? m.kasaSecin : islem === "guncelle" ? m.sabitlemeyiSecin : m.ortakYok}
         son={
           <Button type="submit" disabled={bekliyor || !hedefler.length} className="max-sm:h-11 max-sm:flex-1">
             <Send className="size-4" aria-hidden="true" />
-            {hedefler.length ? `${hedefler.length} kasaya gönder` : "Gönderildi"}
+            {hedefler.length ? m.gonder(hedefler.length) : m.gonderildi}
           </Button>
         }
       >
-        <WizardPanel id="kasalar" title="Kasalar" active={adim === "kasalar"} className="space-y-4">
-          <AdimBasi
-            baslik="Hangi kasalar güncellensin?"
-            aciklama={enYeni ? `Kanalın son sürümü ${enYeni.version}. Kasalar yeni sürümü yalnız gün kapalıyken kurar.` : "Kanalın son sürümü bilinmiyor."}
-          />
+        <WizardPanel id="kasalar" title={m.adim.kasalar} active={adim === "kasalar"} className="space-y-4">
+          <AdimBasi baslik={m.kasalar.baslik} aciklama={m.kasalar.aciklama(enYeni?.version ?? null)} />
           {satirlar.length ? (
             <ul className="flex flex-col gap-2">
               {satirlar.map((s) => (
@@ -151,19 +150,19 @@ export function KasaGuncelleSihirbazi({
                     <div className="flex flex-wrap gap-1.5">
                       {s.online ? (
                         <Badge tone="green">
-                          <Wifi className="size-3.5" aria-hidden="true" /> Çevrimiçi
+                          <Wifi className="size-3.5" aria-hidden="true" /> {o.cevrimici}
                         </Badge>
                       ) : (
                         <Badge tone="gray">
-                          <WifiOff className="size-3.5" aria-hidden="true" /> Çevrimdışı
+                          <WifiOff className="size-3.5" aria-hidden="true" /> {o.cevrimdisi}
                         </Badge>
                       )}
-                      {s.geride && enYeni ? <Badge tone="blue">Yeni sürüm: {enYeni.version}</Badge> : s.uygun && enYeni ? <Badge tone="gray">Güncel</Badge> : null}
+                      {s.geride && enYeni ? <Badge tone="blue">{m.kasalar.yeniSurum(enYeni.version)}</Badge> : s.uygun && enYeni ? <Badge tone="gray">{m.kasalar.guncel}</Badge> : null}
                     </div>
                   </div>
                   <p className="mt-1 text-[13px] text-ink-mute">
-                    Sürüm {s.surum}
-                    {s.gunAcik === true ? " · gün açık" : s.gunAcik === false ? " · gün kapalı" : ""}
+                    {m.kasalar.surum(s.surum)}
+                    {s.gunAcik === null ? "" : ` · ${s.gunAcik ? m.kasalar.gunAcik : m.kasalar.gunKapali}`}
                     {s.neden ? ` · ${s.neden}` : ""}
                   </p>
                   {sonuclar[s.id] ? <p className={sonuclar[s.id]!.ok ? "mt-1 text-[13px] text-good" : "mt-1 text-[13px] text-bad"}>{sonuclar[s.id]!.metin}</p> : null}
@@ -171,44 +170,44 @@ export function KasaGuncelleSihirbazi({
               ))}
             </ul>
           ) : (
-            <Notice tone="neutral" size="sm" title="AsilPOS Merkez'de kayıtlı kasa yok" text="Kasa ilk kez bağlanınca burada görünür." />
+            <Notice tone="neutral" size="sm" title={m.kasalar.yokBaslik} text={m.kasalar.yokMetin} />
           )}
           {satirlar.some((s) => s.kurulum.sabit) ? (
             <p className="text-[13px] text-ink-mute">
-              Sürümü sabit kasanın sabitlemesi{" "}
+              {m.kasalar.sabitNotu.on}{" "}
               <Link href={KONSOL_LISANS_YOLU} className="font-medium text-ink underline underline-offset-2">
-                Lisans ve güncelleme
+                {konsolMetin(dil).sekme.lisans.ad}
               </Link>
-              &apos;de kaldırılır.
+              {m.kasalar.sabitNotu.son}
             </p>
           ) : null}
         </WizardPanel>
 
-        <WizardPanel id="islem" title="İşlem" active={adim === "islem"} className="space-y-4">
-          <AdimBasi baslik="Ne gönderilsin?" aciklama="İki işlem de kasaya bir sonraki bağlantısında (birkaç dakika) ulaşır." />
+        <WizardPanel id="islem" title={m.adim.islem} active={adim === "islem"} className="space-y-4">
+          <AdimBasi baslik={m.islem.baslik} aciklama={m.islem.aciklama} />
           <SecimKartlari
             name="kg-islem"
-            etiket="İşlem"
+            etiket={m.adim.islem}
             sutun={1}
             secili={islem}
             onSec={(id) => setIslem(id as Islem)}
             secenekler={[
               {
                 id: "guncelle",
-                baslik: "Şimdi güncelle",
-                alt: `${enYeni ? `${enYeni.version} sürümü` : "Kanalın son sürümü"}; kasa gün kapalıyken kurar, açılmazsa eski sürüme döner.`,
-                kapali: secili.some((s) => s.geride) ? null : "Seçilen kasalar zaten güncel",
+                baslik: m.islem.guncelle,
+                alt: m.islem.guncelleAlt(enYeni?.version ?? null),
+                kapali: secili.some((s) => s.geride) ? null : m.zatenGuncel,
               },
               {
                 id: "sabitle",
-                baslik: "Sürümü sabitle",
-                alt: "Kasa seçilen sürümde kalır; o sürümde değilse gün kapalıyken onu kurar.",
-                kapali: ortak.length ? null : "Seçilen kasaların ortak sürümü yok",
+                baslik: m.islem.sabitle,
+                alt: m.islem.sabitleAlt,
+                kapali: ortak.length ? null : m.ortakYok,
               },
             ]}
           />
           {islem === "sabitle" && ortak.length ? (
-            <Field label="Sürüm" htmlFor="kg-surum" hint="Kasadakinden eski sürüme sabitlemeyle inilmez.">
+            <Field label={m.islem.surum} htmlFor="kg-surum" hint={m.islem.surumIpucu}>
               <Select id="kg-surum" value={hedefBuild ?? ""} onChange={(e) => setBuild(Number(e.target.value))}>
                 {ortak.map((v) => (
                   <option key={v.build} value={v.build}>
@@ -221,24 +220,24 @@ export function KasaGuncelleSihirbazi({
           ) : null}
         </WizardPanel>
 
-        <WizardPanel id="gonder" title="Gönder" active={adim === "gonder"} className="space-y-4">
-          <AdimBasi baslik="Gözden geçirin" aciklama="Göndermek için parolanız bir kez sorulur." />
+        <WizardPanel id="gonder" title={m.adim.gonder} active={adim === "gonder"} className="space-y-4">
+          <AdimBasi baslik={m.ozet.baslik} aciklama={m.ozet.aciklama} />
           <BilgiListesi
             satirlar={[
-              ["İşlem", islem === "guncelle" ? `Şimdi güncelle${enYeni ? ` (${enYeni.version})` : ""}` : `Sürümü sabitle (${hedefSurum?.surum ?? "seçilmedi"})`],
+              [m.adim.islem, islem === "guncelle" ? m.ozet.guncelle(enYeni?.version ?? null) : m.ozet.sabitle(hedefSurum?.surum ?? null)],
               ...secili.map((s): [string, ReactNode] => [
                 s.etiket,
                 sonuclar[s.id] ? (
                   <span className={sonuclar[s.id]!.ok ? "text-good" : "text-bad"}>{sonuclar[s.id]!.metin}</span>
                 ) : islem === "guncelle" && !s.geride ? (
-                  "Zaten güncel, gönderilmez"
+                  m.ozet.gonderilmez
                 ) : (
-                  `Şimdi ${s.surum}`
+                  m.ozet.simdi(s.surum)
                 ),
               ]),
             ]}
           />
-          {secili.some((s) => s.gunAcik) ? <Notice tone="neutral" size="sm" title="Günü açık kasa var" text="O kasa güncellemeyi gün kapanınca kurar; satış sürerken bir şey değişmez." /> : null}
+          {secili.some((s) => s.gunAcik) ? <Notice tone="neutral" size="sm" title={m.ozet.gunAcikBaslik} text={m.ozet.gunAcikMetin} /> : null}
         </WizardPanel>
       </SihirbazCercevesi>
 
@@ -246,20 +245,21 @@ export function KasaGuncelleSihirbazi({
         <ConfirmPasswordDialog
           onClose={() => setSoru(false)}
           onConfirm={onayla}
-          confirmLabel={islem === "guncelle" ? "Güncelleme iste" : "Sabitle"}
-          title={`${hedefler.length} kasa: ${islem === "guncelle" ? "şimdi güncelle" : "sürümü sabitle"}`}
-          description="Onaylamak için parolanızı girin."
+          confirmLabel={islem === "guncelle" ? m.pencere.guncelle : m.pencere.sabitle}
+          title={(islem === "guncelle" ? m.pencere.guncelleBaslik : m.pencere.sabitleBaslik)(hedefler.length)}
+          description={m.pencere.aciklama}
         >
           <p className="text-sm text-ink-soft">
             {islem === "guncelle" ? (
               <>
                 <RefreshCw className="mr-1 inline size-3.5" aria-hidden="true" />
-                Kasalar yeni sürümü <strong>yalnız gün kapalıyken</strong> kurar.
+                {m.pencere.guncelleMetin.on} <strong>{m.pencere.guncelleMetin.vurgu}</strong>
+                {m.pencere.guncelleMetin.son}
               </>
             ) : (
               <>
                 <Pin className="mr-1 inline size-3.5" aria-hidden="true" />
-                Kasalar {hedefSurum?.surum} sürümünde kalır.
+                {m.pencere.sabitleMetin(hedefSurum?.surum ?? "")}
               </>
             )}
           </p>

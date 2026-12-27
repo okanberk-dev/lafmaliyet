@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { kasaMetin } from "../src/app/panel/kasa/metin";
+import { subeSayfasiMetin } from "../src/app/yonetim/(konsol)/sube/[id]/metin";
 import { magazaYardimMetinleri } from "../src/lib/perakende/yardim-metin";
 import { mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor } from "../src/components/panel/nav";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
@@ -268,5 +269,6 @@ test("Yönetim konsolu › Yeni şube: H1 ve sekme başlığı aynı; adım baş
   for (const b of basliklar) assert.doesNotMatch(b, /\.$/, b);
   for (const m of sihirbaz.matchAll(/<OzetBolumu baslik="([^"]+)"/g)) assert.doesNotMatch(m[1]!, /\.$/, m[1]);
   // Şube işlemleri sayfasının yeni kartı
-  assert.match(read("src/app/yonetim/(konsol)/sube/[id]/page.tsx"), /<CardHeader icon=\{<Store \/>\} title="Şube tipi"/);
+  assert.match(read("src/app/yonetim/(konsol)/sube/[id]/page.tsx"), /<CardHeader icon=\{<Store \/>\} title=\{m\.baslik\}/);
+  assert.equal(subeSayfasiMetin.tr.tip.baslik, "Şube tipi");
 });

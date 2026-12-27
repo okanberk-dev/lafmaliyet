@@ -25,7 +25,7 @@ export function isAnaAdmin(user: { role: string; email: string } | null | undefi
   return !!user && user.role === "admin" && user.email.trim().toLowerCase() === anaAdminEmail(env);
 }
 
-/** Şube açmanın ret cümlesi (src/lib/asil-yonetici.ts yalnizAsilYonetici("subeAcma") ile aynı) */
+/** Şube açmanın ret cümlesi (src/lib/asil-yonetici.ts yalnizAsilYonetici("subeAcma") ile aynı). dil-sabit-blok: ekrandaki cümle asil-yonetici.ts'ten */
 export const ANA_ADMIN_ONLY = "Bu işlemi yalnız asıl yönetici yapar: şube açmak";
 
 /**
@@ -71,7 +71,7 @@ export async function fetchKurucu(urls: readonly string[], fetchImpl: typeof fet
     if (res.ok) return res.text();
     if (res.status !== 404 || i === urls.length - 1) throw new Error(`HTTP ${res.status} (${url})`);
   }
-  throw new Error("Kurucu adresi yok");
+  throw new Error("Kurucu adresi yok"); // dil-sabit: sunucu günlüğü
 }
 
 const ADRES_SATIRI = "$KurulumAdresi = ''";
@@ -82,10 +82,10 @@ const KOD_SATIRI = "$KurulumKodu = ''";
  * doldurulur. Satır yoksa (eski kurucu) ya da değer biçime uymuyorsa hata: kodsuz kurucu şubeye bağlanmaz
  */
 export function kurucuWithCode(cmd: string, adres: string, kod: string): string {
-  if (!KOD_RE.test(kod)) throw new Error("Kurulum kodu geçersiz");
+  if (!KOD_RE.test(kod)) throw new Error("Kurulum kodu geçersiz"); // dil-sabit: sunucu günlüğü
   const origin = new URL(adres).origin;
-  if (!/^https:\/\/[a-z0-9.-]+$/i.test(origin) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new Error("Panel adresi https olmalı");
-  if (cmd.split(ADRES_SATIRI).length !== 2 || cmd.split(KOD_SATIRI).length !== 2) throw new Error("Kurucu şube kodunu taşımıyor (AsilPOS güncel değil)");
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(origin) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw new Error("Panel adresi https olmalı"); // dil-sabit: sunucu günlüğü
+  if (cmd.split(ADRES_SATIRI).length !== 2 || cmd.split(KOD_SATIRI).length !== 2) throw new Error("Kurucu şube kodunu taşımıyor (AsilPOS güncel değil)"); // dil-sabit: sunucu günlüğü
   return cmd.replace(ADRES_SATIRI, () => `$KurulumAdresi = '${origin}'`).replace(KOD_SATIRI, () => `$KurulumKodu = '${kod}'`);
 }
 
@@ -101,6 +101,7 @@ export function kurulumDurumu(row: { usedAt: Date | null; revokedAt: Date | null
   return "bekliyor";
 }
 
+/** Durumun adı. dil-sabit-blok: ekranda kullanılmıyor */
 export const KURULUM_DURUM_ETIKET: Record<KurulumDurumu, string> = {
   bekliyor: "Kurulum bekliyor",
   kuruldu: "Kasa kuruldu",

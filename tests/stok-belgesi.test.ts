@@ -42,6 +42,7 @@ import {
   type BelgeTuru,
 } from "../src/lib/perakende/stok-belgesi";
 import { can } from "../src/lib/roles";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const read = (f: string) => readFileSync(f, "utf8");
 
@@ -628,7 +629,7 @@ test("şube profili kilidi stok belgesini kataloğun kilidinden sonra sorar; iş
   const stok = src.indexOf("if (katalogKilidi && (await stokBelgesiVar(mevcut.id, db))) throw new UserError(STOK_BELGESI_KILIDI);");
   assert.ok(katalog > 0 && stok > katalog, "stok belgesi kilidi kataloğun kilidinden sonra");
   assert.match(src, /if \(await stokBelgesiVar\(d\.id, tx\)\) throw new UserError\(STOK_BELGESI_KILIDI\);/);
-  assert.match(src, /const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";/);
+  assert.match(turkceKaynak("src/server/actions/branches.ts"), /const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";/);
   const sayim = read("src/server/branches.ts");
   assert.ok(sayim.slice(sayim.indexOf("export async function branchUsageCount")).includes("s.magazaStokBelgeleri,"));
   // Mağazanın iç depoları: deposu olan şube silinmez

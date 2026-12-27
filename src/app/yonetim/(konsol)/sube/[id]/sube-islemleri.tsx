@@ -15,9 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import {
-  BRANCH_KIND_LABEL,
   BRANCH_KINDS,
-  BRANCH_POS_SOURCE_LABEL,
   posSourceOptions,
   branchChangeError,
   FIXED_BRANCH_IDS,
@@ -26,11 +24,17 @@ import {
   type BranchRow,
 } from "@/lib/branches";
 import { dilYereli, type Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { POS_OFF_CONFIRM_PREFIX } from "@/lib/pos/tills";
-import { AD_TUTMUYOR, adOnayiTutar, ONCE_KAPATIN, SILINENLER_GUN, silinenSureMetni, silmeYolu } from "@/lib/sube-silme";
+import { subeIslemHata } from "@/lib/sube-islem-hata-metin";
+import { subeListeMetin } from "@/lib/sube-liste-metin";
+import { adOnayiTutar, SILINENLER_GUN, silinenSureMetni, silmeYolu } from "@/lib/sube-silme";
+import { subeSilmeMetin } from "@/lib/sube-silme-metin";
 import { kapananSubeUyarisi } from "@/lib/yonetici-kapsami";
 import { KONSOL_SUBELER_YOLU, konsolSubeKayitlariYolu } from "@/lib/yonetim-host";
 import { deleteBranch, moveBranchToTrash, updateBranch } from "@/server/actions/branches";
+
+import { subeIslemleriMetin } from "./metin";
 
 /*
  * Yönetim konsolu › Şubeler ve kasalar › şube (docs/SUBE.md › Şube işlemleri): açık / kapalı durumu, tür ve kasa
@@ -38,11 +42,13 @@ import { deleteBranch, moveBranchToTrash, updateBranch } from "@/server/actions/
  * (branchChangeError) okunur, ekran sunucuyla aynı şeyi önceden söyler, sunucu yine denetler. Her yıkıcı işlem onay
  * penceresiyle; canlı şubede (son günlerde kasadan gün sonu geldi) pencerede kırmızı uyarı. AsilPOS'tan çıkışın onayı
  * sunucudan (posOffConfirmText), ladmin'dekiyle aynı. ModPOS yeniden seçilemez (posSourceOptions; kayıtlı eski değer görünür).
+ * Metinler okuyanın dilinde (./metin.ts).
  */
 
 /** Canlı şubenin pencere uyarısı (başlık canliBaslik, sunucu sayfasında hesaplanır) */
 function CanliNotu({ canli }: { canli: string | null }) {
-  return canli ? <Notice tone="bad" size="sm" title={canli} text="Bu şubenin kasası çalışıyor. Bu işlem bugünkü kasayı etkileyebilir; emin değilseniz vazgeçin." /> : null;
+  const m = useMetin(subeIslemleriMetin);
+  return canli ? <Notice tone="bad" size="sm" title={canli} text={m.canliNot} /> : null;
 }
 
 const others = (rows: readonly BranchRow[], id: string) => rows.filter((b) => b.id !== id);
@@ -60,10 +66,13 @@ export function DurumKarti({
   /** Şube kapanınca açık şubesi kalmayan yöneticilerin adları */
   girisYapamayacaklar: string[];
 }) {
+  const dil = useDil();
+  const d = useMetin(subeIslemleriMetin).durum;
   const [soru, setSoru] = useState(false);
   const [bekliyor, basla] = useActionTransition();
   const kapat = branch.active;
-  const yoneticiUyarisi = kapananSubeUyarisi(girisYapamayacaklar);
+  const m = kapat ? d.kapat : d.ac;
+  const yoneticiUyarisi = kapananSubeUyarisi(girisYapamayacaklar, dil);
   const hata = branchChangeError(branch, { kind: branch.kind, posSource: branch.posSource, active: !branch.active }, others(rows, branch.id));
 
   function uygula() {
@@ -71,7 +80,7 @@ export function DurumKarti({
       const r = await updateBranch({ id: branch.id, active: !branch.active });
       if (!r.ok) return void toast.error(r.error);
       setSoru(false);
-      toast.success(kapat ? `${branch.name} kapatıldı` : `${branch.name} yeniden açıldı`);
+      toast.success(m.oldu(branch.name));
     });
   }
 
@@ -79,16 +88,16 @@ export function DurumKarti({
     <Card id="durum">
       <CardHeader
         icon={<Power />}
-        title="Açık / kapalı"
-        description={kapat ? "Şube açık: seçicide, listelerde ve toplamlarda görünür." : "Şube kapalı: seçicide ve toplamlarda görünmez, kayıtları durur."}
+        title={d.baslik}
+        description={kapat ? d.acik : d.kapali}
       />
       <div className="space-y-2 px-5 pb-5">
         {/* Kapatma geri alınabilir (yeniden açılır): kırmızı dolgu yalnız silmede; onay penceresi kırmızı */}
         <Button variant={kapat ? "secondary" : "primary"} onClick={() => setSoru(true)} disabled={bekliyor || !!hata} className="max-sm:w-full">
           <Power className="size-4" aria-hidden="true" />
-          {kapat ? "Şubeyi kapat" : "Şubeyi yeniden aç"}
+          {m.dugme}
         </Button>
-        {hata ? <p className="text-[13px] text-ink-mute">{hata}</p> : null}
+        {hata ? <p className="text-[13px] text-ink-mute">{cozHata(hata, dil)}</p> : null}
       </div>
       <ConfirmDialog
         open={soru}
@@ -96,17 +105,13 @@ export function DurumKarti({
         onConfirm={uygula}
         pending={bekliyor}
         tone={kapat ? "danger" : "primary"}
-        confirmLabel={kapat ? "Kapat" : "Yeniden aç"}
-        title={kapat ? `${branch.name} kapatılsın mı?` : `${branch.name} yeniden açılsın mı?`}
+        confirmLabel={m.onay}
+        title={m.soru(branch.name)}
         description={
           <div className="space-y-3">
             {kapat ? <CanliNotu canli={canli} /> : null}
             {kapat && yoneticiUyarisi ? <Notice tone="warn" size="sm" title={yoneticiUyarisi} /> : null}
-            <p>
-              {kapat
-                ? "Şube seçicide ve toplamlarda görünmez; kayıtları silinmez, sonra yeniden açılabilir. Bekleyen kasa kurulum bağlantıları iptal olur, kurulu kasanın anahtarı değişmez."
-                : "Şube yeniden seçicide ve toplamlarda görünür; kayıtları olduğu gibi durur."}
-            </p>
+            <p>{m.metin}</p>
           </div>
         }
       />
@@ -115,14 +120,18 @@ export function DurumKarti({
 }
 
 /** Kasa programının değişince ne olacağı (onay penceresinde) */
-function programEtkisi(from: BranchPosSource, to: BranchPosSource): string | null {
+function programEtkisi(from: BranchPosSource, to: BranchPosSource, dil: Dil): string | null {
   if (from === to) return null;
-  if (to === "asilpos") return "AsilPOS'un gün sonları geçiş günü seçilince sayılır; o güne dek deneme sayılır.";
-  return "Online kanalın kasası olmaz: gün sonu gelmez.";
+  const m = subeIslemleriMetin(dil).program.etki;
+  return to === "asilpos" ? m.asilpos : m.yok;
 }
 
 /** Tür ve kasa programı (sabit kaydın türü değişmez; online kanalın kasası olmaz) */
 export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; rows: BranchRow[]; canli: string | null }) {
+  const dil = useDil();
+  const ortak = useMetin(subeIslemleriMetin);
+  const m = ortak.program;
+  const adlar = useMetin(subeListeMetin);
   // Sayfa kartı şubenin tür ve kasa programıyla anahtarlar (key): kayıttan sonra sunucunun yeni değeriyle yeniden kurulur
   const [t, setT] = useState<{ kind: BranchKind; posSource: BranchPosSource }>({ kind: branch.kind, posSource: branch.posSource });
   const [soru, setSoru] = useState(false);
@@ -143,38 +152,40 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
       const r = await updateBranch({ id: branch.id, kind: t.kind, posSource: t.posSource, ...(confirmPosOff ? { confirmPosOff } : {}) });
       if (!r.ok) {
         // Kasası AsilPOS olan şube AsilPOS'tan çıkıyor ve AsilPOS'u kullanıyor: geçiş günü silinecek, sunucu onay ister
+        // dil-sabit: önek iki dilde aynı (sunucu ekler, ekran atar)
         if (!confirmPosOff && r.error.startsWith(POS_OFF_CONFIRM_PREFIX)) {
           setSoru(false);
+          // dil-sabit: önek ekranda gösterilmez
           return void setPosOff(r.error.slice(POS_OFF_CONFIRM_PREFIX.length).trim());
         }
         return void toast.error(r.error);
       }
       setSoru(false);
       setPosOff(null);
-      toast.success(`${branch.name}: kasa programı ${BRANCH_POS_SOURCE_LABEL[t.posSource]}`);
+      toast.success(m.degisti(branch.name, adlar.kasa[t.posSource]));
     });
   }
 
-  const etki = programEtkisi(branch.posSource, t.posSource);
+  const etki = programEtkisi(branch.posSource, t.posSource, dil);
   return (
     <Card>
-      <CardHeader icon={<Shuffle />} title="Tür ve kasa programı" description="Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez." />
+      <CardHeader icon={<Shuffle />} title={m.baslik} description={m.aciklama} />
       <div className="space-y-4 px-5 pb-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Tür" htmlFor="ks-tur" hint={sabit ? "Bu kaydın türü değiştirilemez." : undefined}>
+          <Field label={m.tur} htmlFor="ks-tur" hint={sabit ? m.turSabit : undefined}>
             <Select id="ks-tur" value={t.kind} disabled={sabit || bekliyor} onChange={(e) => turDegis(e.target.value as BranchKind)}>
               {BRANCH_KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {BRANCH_KIND_LABEL[k]}
+                  {adlar.tur[k]}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Kasa programı" htmlFor="ks-kasa" error={hata}>
+          <Field label={m.kasaProgrami} htmlFor="ks-kasa" error={hata && cozHata(hata, dil)}>
             <Select id="ks-kasa" value={t.posSource} disabled={t.kind === "online" || bekliyor} onChange={(e) => setT((o) => ({ ...o, posSource: e.target.value as BranchPosSource }))}>
               {posSourceOptions(branch.posSource).map((p) => (
                 <option key={p} value={p}>
-                  {BRANCH_POS_SOURCE_LABEL[p]}
+                  {adlar.kasa[p]}
                 </option>
               ))}
             </Select>
@@ -182,11 +193,11 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setSoru(true)} disabled={bekliyor || !degisti || !!hata} className="max-sm:w-full">
-            Kaydet
+            {ortak.kaydet}
           </Button>
           {degisti ? (
             <Button variant="ghost" onClick={() => setT({ kind: branch.kind, posSource: branch.posSource })} disabled={bekliyor} className="max-sm:w-full">
-              Vazgeç
+              {ortak.vazgec}
             </Button>
           ) : null}
         </div>
@@ -196,14 +207,14 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
         onClose={() => setSoru(false)}
         onConfirm={() => kaydet()}
         pending={bekliyor}
-        confirmLabel="Değiştir"
-        title="Kasa programı değişsin mi?"
+        confirmLabel={m.degistir}
+        title={m.soru}
         description={
           <div className="space-y-3">
             <CanliNotu canli={canli} />
             <p>
-              {t.kind !== branch.kind ? `Tür: ${BRANCH_KIND_LABEL[branch.kind]} → ${BRANCH_KIND_LABEL[t.kind]}. ` : null}
-              Kasa programı: {BRANCH_POS_SOURCE_LABEL[branch.posSource]} → {BRANCH_POS_SOURCE_LABEL[t.posSource]}.
+              {t.kind !== branch.kind ? m.turDegisir(adlar.tur[branch.kind], adlar.tur[t.kind]) : null}
+              {m.programDegisir(adlar.kasa[branch.posSource], adlar.kasa[t.posSource])}
             </p>
             {etki ? <p>{etki}</p> : null}
           </div>
@@ -214,16 +225,13 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
         onClose={() => setPosOff(null)}
         onConfirm={() => kaydet(true)}
         pending={bekliyor}
-        confirmLabel="AsilPOS'tan çık"
-        title="Kasa AsilPOS'tan çıksın mı?"
+        confirmLabel={m.cikis.dugme}
+        title={m.cikis.soru}
         description={posOff ?? ""}
       />
     </Card>
   );
 }
-
-/** Silme penceresinin ve kartının ortak metni: Silinenler'e taşınan şubeye ne olur */
-export const SILINENLER_ETKISI = silinenlerMetin.tr.kart.etkisi(SILINENLER_GUN);
 
 /**
  * Silme (docs/SUBE.md › Şube işlemleri › Silme; kural src/lib/sube-silme.ts silmeYolu). Hiç kaydı olmayan şube bugünkü
@@ -233,6 +241,11 @@ export const SILINENLER_ETKISI = silinenlerMetin.tr.kart.etkisi(SILINENLER_GUN);
  */
 export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRow; silinemez: string | null; kayit: number; canli: string | null }) {
   const router = useRouter();
+  const ortak = useMetin(subeIslemleriMetin);
+  const m = ortak.sil;
+  const etkisi = useMetin(silinenlerMetin).kart.etkisi(SILINENLER_GUN);
+  const onceKapatin = useMetin(subeIslemHata).silme.onceKapatin;
+  const adTutmuyor = useMetin(subeSilmeMetin).adTutmuyor;
   const [soru, setSoru] = useState(false);
   /** Sunucu "kaydı var" dediyse (sayfa açıkken kayıt geldi) ekran taşıma adımlarına geçer */
   const [tasima, setTasima] = useState(silmeYolu(branch, kayit) === "tasima");
@@ -248,9 +261,9 @@ export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRo
       setSoru(false);
       if (!r.data.silindi) {
         setTasima(true);
-        return void toast.info(`${branch.name} şubesinin kaydı var: önce kayıtları indirin, sonra Silinenler'e taşıyın`);
+        return void toast.info(m.kaydiVar(branch.name));
       }
-      toast.success(`${branch.name} silindi`);
+      toast.success(m.silindi(branch.name));
       router.push(KONSOL_SUBELER_YOLU);
     });
   }
@@ -259,7 +272,7 @@ export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRo
     basla(async () => {
       const r = await moveBranchToTrash({ id: branch.id, confirmName: ad });
       if (!r.ok) return void toast.error(r.error);
-      toast.success(`${branch.name} Silinenler'e taşındı`);
+      toast.success(m.tasindi(branch.name));
       router.push(`${KONSOL_SUBELER_YOLU}#silinenler`);
     });
   }
@@ -267,10 +280,10 @@ export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRo
   if (silinemez || !tasima) {
     return (
       <Card>
-        <CardHeader icon={<Trash2 />} title="Şubeyi sil" description="Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için)." />
+        <CardHeader icon={<Trash2 />} title={m.baslik} description={m.kayitsiz} />
         <div className="space-y-2 px-5 pb-5">
           <Button variant="danger" onClick={() => setSoru(true)} disabled={bekliyor || silinemez !== null} className="max-sm:w-full">
-            Şubeyi sil
+            {m.baslik}
           </Button>
           {silinemez ? <p className="text-[13px] text-ink-mute">{silinemez}</p> : null}
         </div>
@@ -279,11 +292,11 @@ export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRo
           onClose={() => setSoru(false)}
           onConfirm={sil}
           pending={bekliyor}
-          title={`${branch.name} silinsin mi?`}
+          title={m.soru(branch.name)}
           description={
             <div className="space-y-3">
               <CanliNotu canli={canli} />
-              <p>Şube kaydı silinir; geri alınamaz.</p>
+              <p>{m.metin}</p>
             </div>
           }
         />
@@ -294,42 +307,42 @@ export function SilKarti({ branch, silinemez, kayit, canli }: { branch: BranchRo
   const acik = branch.active;
   return (
     <Card>
-      <CardHeader icon={<Trash2 />} title="Şubeyi sil" description={`Bu şubeye yazılmış ${kayit.toLocaleString("tr-TR")} kayıt var: şube Silinenler'e taşınır.`} />
+      <CardHeader icon={<Trash2 />} title={m.baslik} description={m.kayitli(kayit)} />
       <div className="space-y-4 px-5 pb-5">
-        <p className="text-[13px] leading-5 text-ink-mute">{SILINENLER_ETKISI}</p>
+        <p className="text-[13px] leading-5 text-ink-mute">{etkisi}</p>
         {acik ? (
           <Notice
             tone="warn"
             size="sm"
-            title={ONCE_KAPATIN}
-            text="Açık şube Silinenler'e taşınmaz. Kapatınca kasa kurulum bağlantıları iptal olur."
+            title={onceKapatin}
+            text={m.acikSube}
             action={
               <ButtonLink href="#durum" size="sm" variant="secondary">
-                Açık / kapalı
+                {ortak.durum.baslik}
               </ButtonLink>
             }
           />
         ) : null}
         <ol className="space-y-4">
           <li className="space-y-2">
-            <p className="text-sm font-medium text-ink">1. Kayıtları indirin</p>
+            <p className="text-sm font-medium text-ink">{m.adim.indir}</p>
             {/* Dosya akışla iner (rota işleyicisi); indirme işlem geçmişine yazılır. Sunucu indirmeyi zorlamaz, ekran ister */}
             <a href={konsolSubeKayitlariYolu(branch.id)} download onClick={() => setIndirildi(true)} className={buttonClass("secondary", "md", "max-sm:w-full")}>
-              <Download className="size-4" aria-hidden="true" /> Kayıtları indir
+              <Download className="size-4" aria-hidden="true" /> {m.indir}
             </a>
-            {indirildi ? <p className="text-[13px] text-ink-mute">Dosya iniyor. Bilgisayarınızda açılıp açılmadığına bakın.</p> : null}
+            {indirildi ? <p className="text-[13px] text-ink-mute">{m.iniyor}</p> : null}
           </li>
           <li>
-            <Field label="2. Şubenin adını yazın" htmlFor="sil-ad" hint={`Onay için “${branch.name}” yazın.`} error={ad.trim() && !adTutar ? AD_TUTMUYOR : undefined}>
+            <Field label={m.adim.ad} htmlFor="sil-ad" hint={m.adIpucu(branch.name)} error={ad.trim() && !adTutar ? adTutmuyor : undefined}>
               <Input id="sil-ad" value={ad} autoComplete="off" disabled={acik || bekliyor} onChange={(e) => setAd(e.target.value)} />
             </Field>
           </li>
           <li className="space-y-2">
-            <p className="text-sm font-medium text-ink">{"3. Silinenler'e taşıyın"}</p>
+            <p className="text-sm font-medium text-ink">{m.adim.tasi}</p>
             <Button variant="danger" onClick={tasi} disabled={acik || !indirildi || !adTutar || bekliyor} className="max-sm:w-full">
-              <Trash2 className="size-4" aria-hidden="true" /> {"Silinenler'e taşı"}
+              <Trash2 className="size-4" aria-hidden="true" /> {m.tasi}
             </Button>
-            {!acik && !indirildi ? <p className="text-[13px] text-ink-mute">Önce kayıtları indirin.</p> : null}
+            {!acik && !indirildi ? <p className="text-[13px] text-ink-mute">{m.onceIndirin}</p> : null}
           </li>
         </ol>
       </div>

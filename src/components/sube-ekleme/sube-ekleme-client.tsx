@@ -4,7 +4,10 @@ import { Building2, ChevronDown, CircleCheck, CircleDashed, Clock3, Copy, KeyRou
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { PersonelDili } from "@/components/dil/personel-dili";
+import { useYazimDili } from "@/components/dil/yazim-dili";
+import { uzaktanAnahtariMetin } from "@/components/sube-islemleri/metin";
 import { UzaktanAnahtariNotu } from "@/components/sube-islemleri/uzaktan-anahtari";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -19,22 +22,21 @@ import { PasswordInput } from "@/components/ui/password-input";
 import {
   canliBaslik,
   doluSatirlar,
-  ILK_PERSONEL_ETIKET,
   ILK_PERSONEL_ROLLERI,
+  ilkPersonelEtiketi,
   ilkPersonelHatasi,
-  SERBEST_ONAY,
+  rolEtiketi,
   type IlkPersonel,
   type IlkPersonelDurumu,
   type IlkPersonelRolu,
 } from "@/lib/asilpos/kasa-acilis";
+import { kasaAcilisMetin } from "@/lib/asilpos/kasa-acilis-metin";
 import { gunMetni, kasaDurumMetni, YENI_KURULUM_ONEKI, yeniKurulumOnayi, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
-import { UZAKTAN_BEKLENIYOR, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
+import type { UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import {
   BRANCH_ID_MAX,
-  BRANCH_KIND_LABEL,
   BRANCH_KINDS,
   BRANCH_NAME_MAX,
-  BRANCH_POS_SOURCE_LABEL,
   branchIdError,
   branchSourceError,
   DEFAULT_POS_RATE,
@@ -45,11 +47,18 @@ import {
   type BranchPosSource,
   type BranchRow,
 } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
-import { oranMetni, oranOf, subeGirdisi, type SubeGirdisi } from "@/lib/sube-sihirbazi";
+import { subeAcmaRet } from "@/lib/sube-acma-metin";
+import { subeIslemHata } from "@/lib/sube-islem-hata-metin";
+import { subeListeMetin } from "@/lib/sube-liste-metin";
+import { oranCevir, oranMetni, oranOf, subeGirdisi, type SubeGirdisi } from "@/lib/sube-sihirbazi";
 import { konsolSubeYolu } from "@/lib/yonetim-host";
 import type { KurulumSonucu } from "@/server/actions/branches";
 import type { ActionResult } from "@/server/actions/util";
+
+import { subeEklemeMetin } from "./metin";
 
 /*
  * Şube ekleme (yalnız asıl yönetici; docs/SUBE.md › Şube ekleme): Yönetim konsolunda "Şubeler ve kasalar" (/yonetim/subeler; veri
@@ -59,7 +68,7 @@ import type { ActionResult } from "@/server/actions/util";
  * şubelerin kasa durumu (src/lib/asilpos/kasa-durumu.ts), "Bilgisayara kur" (kurulum bağlantısı; kurulu kasa varsa önce
  * onay), "İlk personeli ayarla" ve "Kasayı serbest bırak" (docs/ASILPOS.md › Kasa açılışı).
  * Kurallar saf dosyalardan okunur, sunucu aynısını denetler. PIN'ler yalnız formda durur: sunucu onları geri vermez,
- * ekranda yalnız "ayarlı" ya da "teslim edildi" görünür.
+ * ekranda yalnız "ayarlı" ya da "teslim edildi" görünür. Metinler ./metin.ts'te (iki dilde).
  */
 
 /** createBranch (kısa form yalnız bugünkü alanları gönderir: src/lib/sube-sihirbazi.ts subeGirdisi) */
@@ -72,13 +81,6 @@ export type ReleaseAction = (input: { id: string; ad: string }, confirm?: StepUp
 /** Serbest bırakma penceresinin bilgisi (sunucuda: son gün sonu ve anahtarın kaynağı) */
 export type SerbestBilgisi = { canli: boolean; anahtarOrtamda: boolean };
 
-/** Yön gösteren metinler: konsolun kendi adları (ladmin'e gönderme yok) */
-const YON_METNI = {
-  kasaProgrami:
-    "Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS'a geçiş sonra şubenin Şube işlemleri sayfasında.",
-  posOrani: "Bankanın kart satışından kestiği oran; sonradan değiştirilebilir.",
-} as const;
-
 /** İlk personelin üç satırı (Patron, Müdür, Barista); boş satır gönderilmez */
 type PersonelSatiri = IlkPersonel;
 const BOS_PERSONEL: PersonelSatiri[] = ILK_PERSONEL_ROLLERI.map((r) => ({ rol: r.rol, ad: "", pin: "" }));
@@ -87,7 +89,7 @@ const PERSONEL_TONU: Record<IlkPersonelDurumu, "green" | "blue" | "gray"> = { yo
 /** Hızlı ekle formunun taslağı; `posRate` yüzde metni ("2", "1,5") */
 type Taslak = { name: string; id: string; kind: BranchKind; posSource: BranchPosSource; posRate: string; openedOn: string; email: string };
 
-const BOS: Taslak = { name: "", id: "", kind: "fiziksel", posSource: "asilpos", posRate: oranMetni(DEFAULT_POS_RATE), openedOn: "", email: "" };
+const bosTaslak = (dil: Dil): Taslak => ({ name: "", id: "", kind: "fiziksel", posSource: "asilpos", posRate: oranMetni(DEFAULT_POS_RATE, dil), openedOn: "", email: "" });
 
 const DURUM_TONU: Record<KasaDurumu["durum"], "green" | "blue" | "gray"> = { kurulu: "green", bekliyor: "blue", yok: "gray" };
 /** Durum hapının simgesi: renk tek başına anlam taşımaz (simge ve metin birlikte) */
@@ -131,6 +133,10 @@ export function SubeEkleme({
   /** Listenin altında, Hızlı ekle'den önce (konsol: online kanallar) */
   kanallar?: ReactNode;
 }) {
+  const dil = useDil();
+  const m = useMetin(subeEklemeMetin);
+  const kasaAdi = useMetin(subeListeMetin).kasa;
+  const uzaktanBekleniyor = useMetin(uzaktanAnahtariMetin).bekleniyor;
   const subeler = rows.filter((b) => b.kind === "fiziksel").sort((a, b) => Number(b.active) - Number(a.active));
   const [sonuc, setSonuc] = useState<KurulumSonucu | null>(null);
   // "Bilgisayara kur": e-posta penceresi (onaylandıysa `confirmed`) ve kurulu kasanın onayı
@@ -143,7 +149,7 @@ export function SubeEkleme({
 
   function kurBasla(b: BranchRow) {
     const d = durum[b.id];
-    const text = d ? yeniKurulumOnayi(d) : null;
+    const text = d ? yeniKurulumOnayi(d, dil) : null;
     if (text) setOnay({ branch: b, text });
     else setKur({ branch: b, confirmed: false });
   }
@@ -172,9 +178,9 @@ export function SubeEkleme({
       <Card>
         <CardHeader
           icon={<Building2 />}
-          title="Fiziksel şubeler"
-          description="Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi."
-          meta={subeler.length ? <span className="tabular">{subeler.length} şube</span> : null}
+          title={m.liste.baslik}
+          description={m.liste.aciklama}
+          meta={subeler.length ? <span className="tabular">{m.liste.sayi(subeler.length)}</span> : null}
         />
         {subeler.length ? (
           <ul className="flex flex-col gap-2 px-3 pb-3">
@@ -196,48 +202,48 @@ export function SubeEkleme({
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-semibold break-words text-ink">{b.name}</span>
                       <code className="text-[12px] text-ink-mute">{b.id}</code>
-                      {b.active ? null : <Badge tone="amber">Kapalı</Badge>}
+                      {b.active ? null : <Badge tone="amber">{m.liste.kapali}</Badge>}
                     </p>
                     <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
                       <Badge tone={DURUM_TONU[d.durum]} className="max-w-full whitespace-normal">
                         <DurumSimgesi className="size-3.5 shrink-0" aria-hidden="true" />
-                        {kasaDurumMetni(d)}
+                        {kasaDurumMetni(d, dil)}
                       </Badge>
                       <Badge tone={PERSONEL_TONU[p]}>
                         <PersonelSimgesi className="size-3.5" aria-hidden="true" />
-                        {ILK_PERSONEL_ETIKET[p]}
+                        {ilkPersonelEtiketi(p, dil)}
                       </Badge>
                       {b.active && uzaktan[b.id]?.durum === "bekliyor" ? (
                         <Badge tone="amber" className="max-w-full whitespace-normal">
                           <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
-                          {UZAKTAN_BEKLENIYOR}
+                          {uzaktanBekleniyor}
                         </Badge>
                       ) : null}
                     </p>
                     <p className="mt-1.5 text-[13px] text-ink-mute">
-                      Kasa programı: {BRANCH_POS_SOURCE_LABEL[b.posSource]}
-                      {d.durum === "kurulu" && d.bekleyen ? <> · Yeni kurulum bağlantısı bekliyor, son geçerlilik {gunMetni(d.bekleyen)}</> : null}
+                      {m.liste.kasaProgrami(kasaAdi[b.posSource])}
+                      {d.durum === "kurulu" && d.bekleyen ? m.liste.yeniBaglanti(gunMetni(d.bekleyen, dil)) : null}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>*]:h-auto max-sm:[&>*]:min-w-0 max-sm:[&>*]:px-2 max-sm:[&>*]:py-1.5 max-sm:[&>*]:text-center max-sm:[&>*]:whitespace-normal">
                     {b.active ? (
                       <>
                         <Button size="sm" variant={kurSirada ? "secondary" : "ghost"} onClick={() => kurBasla(b)} disabled={bekliyor}>
-                          <MonitorDown className="size-4" aria-hidden="true" /> Bilgisayara kur
+                          <MonitorDown className="size-4" aria-hidden="true" /> {m.liste.kur}
                         </Button>
                         <Button size="sm" variant={personelSirada ? "secondary" : "ghost"} onClick={() => setEkip(b)} disabled={bekliyor}>
-                          <UsersRound className="size-4" aria-hidden="true" /> İlk personeli ayarla
+                          <UsersRound className="size-4" aria-hidden="true" /> {m.liste.personel}
                         </Button>
                         {d.durum === "kurulu" ? (
                           <Button size="sm" variant="ghost" onClick={() => setBirak(b)} disabled={bekliyor}>
-                            <Unlink className="size-4" aria-hidden="true" /> Kasayı serbest bırak
+                            <Unlink className="size-4" aria-hidden="true" /> {m.liste.serbest}
                           </Button>
                         ) : null}
                       </>
                     ) : null}
                     {/* Kapatma / yeniden açma, silme, tür, kasa programı, geçiş günü ve kasa anahtarı (kapalı şubede de) */}
-                    <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="secondary" className="max-sm:col-span-2" aria-label={`${b.name}: şube işlemleri`}>
-                      <Settings2 className="size-4" aria-hidden="true" /> Şube işlemleri
+                    <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="secondary" className="max-sm:col-span-2" aria-label={m.liste.islemlerEtiketi(b.name)}>
+                      <Settings2 className="size-4" aria-hidden="true" /> {m.liste.islemler}
                     </ButtonLink>
                   </div>
                 </li>
@@ -245,7 +251,7 @@ export function SubeEkleme({
             })}
           </ul>
         ) : (
-          <EmptyState title="Henüz fiziksel şube yok" description="İlk şubeyi Yeni şube düğmesiyle açın." />
+          <EmptyState title={m.liste.bos.baslik} description={m.liste.bos.metin} />
         )}
       </Card>
 
@@ -277,9 +283,9 @@ export function SubeEkleme({
           }
         }}
         pending={bekliyor}
-        title={`${onay?.branch.name ?? "Şube"}: yeni kurulum`}
+        title={m.kur.yeni(onay?.branch.name ?? m.kur.sube)}
         description={onay?.text ?? ""}
-        confirmLabel="Yine de kur"
+        confirmLabel={m.kur.yineDe}
         tone="primary"
       />
 
@@ -299,18 +305,21 @@ export function SubeEkleme({
  * farklı, kasanın örnek PIN'leri olamaz). Boş satır gönderilmez
  */
 function PersonelAlanlari({ rows, onChange, idPrefix, error }: { rows: PersonelSatiri[]; onChange: (rows: PersonelSatiri[]) => void; idPrefix: string; error: string | null }) {
+  const okunanDil = useDil();
+  const m = useMetin(subeEklemeMetin).personel;
   const set = (rol: IlkPersonelRolu, patch: Partial<PersonelSatiri>) => onChange(rows.map((r) => (r.rol === rol ? { ...r, ...patch } : r)));
   return (
     <div className="space-y-3">
-      {ILK_PERSONEL_ROLLERI.map(({ rol, etiket }) => {
+      {ILK_PERSONEL_ROLLERI.map(({ rol }) => {
+        const etiket = rolEtiketi(rol, okunanDil);
         const r: PersonelSatiri = rows.find((x) => x.rol === rol) ?? { rol, ad: "", pin: "" };
         return (
           <div key={rol} className="grid gap-3 sm:grid-cols-[6rem_1fr_9rem_9rem] sm:items-end">
             <p className="text-sm font-medium text-ink sm:pb-2">{etiket}</p>
-            <Field label={`${etiket}: ad`} htmlFor={`${idPrefix}-${rol}-ad`}>
+            <Field label={m.ad(etiket)} htmlFor={`${idPrefix}-${rol}-ad`}>
               <Input id={`${idPrefix}-${rol}-ad`} value={r.ad} maxLength={40} autoComplete="off" onChange={(e) => set(rol, { ad: e.target.value })} />
             </Field>
-            <Field label={`${etiket}: PIN`} htmlFor={`${idPrefix}-${rol}-pin`}>
+            <Field label={m.pin(etiket)} htmlFor={`${idPrefix}-${rol}-pin`}>
               <PasswordInput
                 id={`${idPrefix}-${rol}-pin`}
                 autoComplete="new-password"
@@ -331,6 +340,8 @@ function PersonelAlanlari({ rows, onChange, idPrefix, error }: { rows: PersonelS
 
 /** "İlk personeli ayarla": yeni değerler eskisinin yerine geçer; hepsi boş kaydedilirse kayıt silinir */
 function PersonelDialog({ branch, durum, staffAction, onClose }: { branch: BranchRow; durum: IlkPersonelDurumu; staffAction: StaffAction; onClose: () => void }) {
+  const dil = useDil();
+  const m = useMetin(subeEklemeMetin);
   const [rows, setRows] = useState<PersonelSatiri[]>(BOS_PERSONEL);
   const [denendi, setDenendi] = useState(false);
   const [bekliyor, basla] = useActionTransition();
@@ -344,7 +355,7 @@ function PersonelDialog({ branch, durum, staffAction, onClose }: { branch: Branc
     basla(async () => {
       const r = await staffAction({ id: branch.id, personel: dolu });
       if (!r.ok) return void toast.error(r.error);
-      toast.success(r.data.saved ? `${branch.name}: ilk personel ayarlandı` : `${branch.name}: ilk personel silindi`);
+      toast.success(r.data.saved ? m.personel.ayarlandi(branch.name) : m.personel.silindi(branch.name));
       onClose();
     });
   }
@@ -354,22 +365,22 @@ function PersonelDialog({ branch, durum, staffAction, onClose }: { branch: Branc
       open
       onClose={onClose}
       size="lg"
-      title={`${branch.name}: ilk personel`}
-      description="Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN'lerle açılır. PIN'ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir."
+      title={m.personel.baslik(branch.name)}
+      description={m.personel.aciklama}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={bekliyor}>
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button onClick={kaydet} disabled={bekliyor || (!dolu.length && !sil)} variant={sil ? "danger" : "primary"}>
-            {bekliyor ? "Kaydediliyor…" : sil ? "Kaydı sil" : "Kaydet"}
+            {bekliyor ? m.personel.kaydediliyor : sil ? m.personel.sil : m.personel.kaydet}
           </Button>
         </>
       }
     >
       <div className="space-y-4 pb-2">
-        {durum !== "yok" ? <Notice tone="neutral" size="sm" title={`${ILK_PERSONEL_ETIKET[durum]}. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir.`} /> : null}
-        <PersonelAlanlari rows={rows} onChange={setRows} idPrefix="ip" error={denendi ? hata : null} />
+        {durum !== "yok" ? <Notice tone="neutral" size="sm" title={m.personel.yerineGecer(ilkPersonelEtiketi(durum, dil))} /> : null}
+        <PersonelAlanlari rows={rows} onChange={setRows} idPrefix="ip" error={denendi && hata ? cozHata(hata, dil) : null} />
       </div>
     </Dialog>
   );
@@ -380,6 +391,9 @@ function PersonelDialog({ branch, durum, staffAction, onClose }: { branch: Branc
  * belirgin; anahtar ortam değişkenindeyse (eski kurulum) bunu söyler
  */
 function SerbestDialog({ branch, bilgi, releaseAction, onClose }: { branch: BranchRow; bilgi: SerbestBilgisi; releaseAction: ReleaseAction; onClose: () => void }) {
+  const dil = useDil();
+  const m = useMetin(subeEklemeMetin);
+  const onay = useMetin(kasaAcilisMetin).serbestOnay;
   const [ad, setAd] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -396,7 +410,7 @@ function SerbestDialog({ branch, bilgi, releaseAction, onClose }: { branch: Bran
         if (isStepUpError(r.error)) return void setError(r.error);
         return void toast.error(r.error);
       }
-      toast.success(`${branch.name}: kasa serbest bırakıldı`, { description: "Yeni bilgisayar şubeyi kasa açılışında seçebilir." });
+      toast.success(m.serbest.birakildi(branch.name), { description: m.serbest.secebilir });
       onClose();
     });
   }
@@ -405,15 +419,15 @@ function SerbestDialog({ branch, bilgi, releaseAction, onClose }: { branch: Bran
     <Dialog
       open
       onClose={onClose}
-      title={`${branch.name}: kasayı serbest bırak`}
-      description={SERBEST_ONAY}
+      title={m.serbest.baslik(branch.name)}
+      description={onay}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={bekliyor}>
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form="serbest-birak" variant="danger" disabled={bekliyor || !adTutar || !password}>
-            {bekliyor ? "Bekleyin…" : "Kasayı serbest bırak"}
+            {bekliyor ? m.serbest.bekleyin : m.serbest.dugme}
           </Button>
         </>
       }
@@ -423,23 +437,23 @@ function SerbestDialog({ branch, bilgi, releaseAction, onClose }: { branch: Bran
           <Notice
             tone="bad"
             size="sm"
-            title={canliBaslik(branch.name)}
-            text="Serbest bırakınca bugünkü kasa gün sonunu Asil yönetim paneline gönderemez. Yalnız kasa bilgisayarı değişiyorsa ya da kasa kayıpsa devam edin."
+            title={canliBaslik(branch.name, dil)}
+            text={m.serbest.canli}
           />
         ) : null}
         {bilgi.anahtarOrtamda ? (
           <Notice
             tone="warn"
             size="sm"
-            title="Bu şubenin anahtarı sunucunun ortam değişkeninde (eski kurulum)"
-            text="Yeni anahtar panelde saklanır ve ortamdakinin önüne geçer; ortamdaki anahtar bu şube için bir daha kullanılmaz."
+            title={m.serbest.ortamda.baslik}
+            text={m.serbest.ortamda.metin}
           />
         ) : null}
-        <p className="text-sm text-ink-soft">Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: kasanın yeniden bağlanması yeni kurulum ister.</p>
-        <Field label={`Onay için şubenin adını yazın: ${branch.name}`} htmlFor="serbest-ad">
+        <p className="text-sm text-ink-soft">{m.serbest.metin}</p>
+        <Field label={m.serbest.ad(branch.name)} htmlFor="serbest-ad">
           <Input id="serbest-ad" value={ad} autoComplete="off" onChange={(e) => setAd(e.target.value)} />
         </Field>
-        <Field label="Parolanız" htmlFor="serbest-pw" error={error}>
+        <Field label={m.serbest.parola} htmlFor="serbest-pw" error={error}>
           <PasswordInput id="serbest-pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} className="h-11 pointer-coarse:h-11" />
         </Field>
       </form>
@@ -454,6 +468,10 @@ function SerbestDialog({ branch, bilgi, releaseAction, onClose }: { branch: Bran
  * Kapatınca yazılanlar kaybolmaz
  */
 function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateAction; rows: BranchRow[]; onKurulum: (k: KurulumSonucu) => void }) {
+  const dil = useDil();
+  const m = useMetin(subeEklemeMetin);
+  const h = useMetin(subeEklemeMetin).hizli;
+  const ortak = useMetin(subeListeMetin);
   const [acik, setAcik] = useState(false);
   const kart = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -471,19 +489,24 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
       window.removeEventListener("hashchange", bak);
     };
   }, []);
-  const [t, setT] = useState<Taslak>(BOS);
+  const [t, setT] = useState<Taslak>(() => bosTaslak(dil));
+  // Form açıkken dil değişirse kutudaki oran aynı sayı kalır
+  useYazimDili(dil, (yazildigi) => setT((o) => ({ ...o, posRate: oranCevir(o.posRate, yazildigi, dil) })));
   const [ekip, setEkip] = useState<PersonelSatiri[]>(BOS_PERSONEL);
   const [denendi, setDenendi] = useState(false);
   const [bekliyor, basla] = useActionTransition();
   const fiziksel = t.kind === "fiziksel";
-  const adHata = t.name.trim() ? null : "Şube adı gerekli";
-  const idHata = branchIdError(t.id);
-  const kaynakHata = branchSourceError(t.kind, t.posSource);
-  const oranHata = fiziksel ? posRateError(oranOf(t.posRate)) : null;
-  const epostaHata = fiziksel && t.email.trim() && !epostaGecerli(t.email) ? "E-posta adresi geçersiz" : null;
+  const adHata = t.name.trim() ? null : subeAcmaRet(dil).ad.gerekli;
+  const kimlikHatasi = branchIdError(t.id);
+  const idHata = kimlikHatasi && cozHata(kimlikHatasi, dil);
+  const programHatasi = branchSourceError(t.kind, t.posSource);
+  const kaynakHata = programHatasi && cozHata(programHatasi, dil);
+  const oranHata = fiziksel ? posRateError(oranOf(t.posRate, dil), dil) : null;
+  const epostaHata = fiziksel && t.email.trim() && !epostaGecerli(t.email) ? ortak.pencere.epostaGecersiz : null;
   // İlk personel isteğe bağlı: boşsa kasa bugünkü gibi kendi PIN akışını kullanır
   const personel = fiziksel ? doluSatirlar(ekip) : [];
-  const personelHata = personel.length ? ilkPersonelHatasi(personel) : null;
+  const ekipHatasi = personel.length ? ilkPersonelHatasi(personel) : null;
+  const personelHata = ekipHatasi && cozHata(ekipHatasi, dil);
   const hata = adHata ?? idHata ?? kaynakHata ?? oranHata ?? epostaHata ?? personelHata;
   // Alan hatası ilk denemeden sonra (boş formda kırmızı yazı yok); kimlik hatası yazılmaya başlayınca
   const goster = (h: string | null, dolu = false) => (denendi || dolu ? h : null);
@@ -499,10 +522,10 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
     basla(
       async () => {
         // Sihirbazla aynı girdi (Türkiye'de kafe şubesi iki yoldan aynı kaydı üretir; src/lib/sube-sihirbazi.ts)
-        const r = await createAction(subeGirdisi({ ...t, personel: ekip }));
+        const r = await createAction(subeGirdisi({ ...t, personel: ekip }, dil));
         if (!r.ok) return void toast.error(r.error);
-        toast.success(`${t.name.trim()} eklendi`);
-        setT(BOS);
+        toast.success(h.eklendi(t.name.trim()));
+        setT(bosTaslak(dil));
         setEkip(BOS_PERSONEL);
         setDenendi(false);
         if (r.data.kurulum) onKurulum(r.data.kurulum);
@@ -515,19 +538,19 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
     <Card id={HIZLI_EKLE} ref={kart}>
       <CardHeader
         icon={<Zap />}
-        title="Hızlı ekle"
-        description="Türkiye'de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider."
+        title={h.baslik}
+        description={h.aciklama}
         actions={
           <Button variant="ghost" size="sm" onClick={() => setAcik((a) => !a)} aria-expanded={acik} aria-controls="hizli-ekle-formu">
             <ChevronDown className={acik ? "size-4 rotate-180 transition-transform" : "size-4 transition-transform"} aria-hidden="true" />
-            {acik ? "Formu kapat" : "Formu aç"}
+            {acik ? h.kapat : h.ac}
           </Button>
         }
       />
       {acik ? (
         <form id="hizli-ekle-formu" onSubmit={ekle} noValidate className="space-y-4 border-t border-line px-5 pt-4 pb-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Şube adı" htmlFor="se-ad" error={goster(adHata)}>
+            <Field label={ortak.pencere.ad} htmlFor="se-ad" error={goster(adHata)}>
               <Input
                 id="se-ad"
                 value={t.name}
@@ -538,50 +561,50 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
                 }}
               />
             </Field>
-            <Field label="Kimlik" htmlFor="se-id" error={goster(idHata, !!t.id)} hint="Adreste ve kayıtlarda geçer; sonradan değişmez. Küçük harf, rakam ve tire.">
+            <Field label={h.kimlik} htmlFor="se-id" error={goster(idHata, !!t.id)} hint={h.kimlikIpucu}>
               <Input id="se-id" value={t.id} maxLength={BRANCH_ID_MAX} spellCheck={false} autoCapitalize="none" onChange={(e) => setT((o) => ({ ...o, id: e.target.value }))} />
             </Field>
-            <Field label="Tür" htmlFor="se-tur">
+            <Field label={ortak.pencere.tur} htmlFor="se-tur">
               <Select id="se-tur" value={t.kind} onChange={(e) => turDegis(e.target.value as BranchKind)}>
                 {BRANCH_KINDS.map((k) => (
                   <option key={k} value={k}>
-                    {BRANCH_KIND_LABEL[k]}
+                    {ortak.tur[k]}
                   </option>
                 ))}
               </Select>
             </Field>
             <Field
-              label="Kasa programı"
+              label={ortak.pencere.kasaProgrami}
               htmlFor="se-kasa"
               error={goster(kaynakHata)}
               hint={
-                fiziksel ? YON_METNI.kasaProgrami : "Online kanalın kasası yok."
+                fiziksel ? h.kasaIpucu : h.kanalinKasasiYok
               }
             >
               <Select id="se-kasa" value={t.posSource} disabled={!fiziksel} onChange={(e) => setT((o) => ({ ...o, posSource: e.target.value as BranchPosSource }))}>
                 {fiziksel ? (
                   <>
-                    <option value="asilpos">{BRANCH_POS_SOURCE_LABEL.asilpos}</option>
+                    <option value="asilpos">{ortak.kasa.asilpos}</option>
                   </>
                 ) : (
-                  <option value="yok">{BRANCH_POS_SOURCE_LABEL.yok}</option>
+                  <option value="yok">{ortak.kasa.yok}</option>
                 )}
               </Select>
             </Field>
             {fiziksel ? (
-              <Field label="Banka POS oranı (%)" htmlFor="se-oran" error={goster(oranHata)} hint={YON_METNI.posOrani}>
+              <Field label={h.oran} htmlFor="se-oran" error={goster(oranHata)} hint={h.oranIpucu}>
                 <NumberInput id="se-oran" value={t.posRate} onChange={(e) => setT((o) => ({ ...o, posRate: e.target.value }))} />
               </Field>
             ) : null}
-            <Field label="Açılış günü" htmlFor="se-acilis" hint="Boş bırakılabilir.">
+            <Field label={h.acilis} htmlFor="se-acilis" hint={h.acilisIpucu}>
               <Input id="se-acilis" type="date" value={t.openedOn} onChange={(e) => setT((o) => ({ ...o, openedOn: e.target.value }))} />
             </Field>
             {fiziksel ? (
               <Field
-                label="Şubenin e-postası"
+                label={m.subeEpostasi}
                 htmlFor="se-eposta"
                 error={goster(epostaHata, !!t.email.trim())}
-                hint="Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir."
+                hint={h.epostaIpucu}
                 className="sm:col-span-2"
               >
                 <Input id="se-eposta" type="email" inputMode="email" autoComplete="off" value={t.email} onChange={(e) => setT((o) => ({ ...o, email: e.target.value }))} />
@@ -590,16 +613,14 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
           </div>
           {fiziksel ? (
             <fieldset className="space-y-3 rounded-card p-4 ring-1 ring-line">
-              <legend className="px-1 text-sm font-medium text-ink">İlk personel (isteğe bağlı)</legend>
-              <p className="text-[13px] text-ink-soft">
-                Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&apos;lerle açılır. PIN&apos;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&apos;leri kendisi sorar.
-              </p>
+              <legend className="px-1 text-sm font-medium text-ink">{h.personel}</legend>
+              <p className="text-[13px] text-ink-soft">{h.personelNotu}</p>
               <PersonelAlanlari rows={ekip} onChange={setEkip} idPrefix="se" error={goster(personelHata)} />
             </fieldset>
           ) : null}
-          {rows.length ? <p className="text-xs text-ink-mute">Şu anki şubeler: {rows.map((r) => r.name).join(" · ")}</p> : null}
+          {rows.length ? <p className="text-xs text-ink-mute">{h.bugunkuler(rows.map((r) => r.name).join(" · "))}</p> : null}
           <Button type="submit" variant="secondary" disabled={bekliyor} className="max-sm:w-full">
-            {bekliyor ? "Ekleniyor…" : fiziksel && t.email.trim() ? "Şubeyi ekle ve kurulum gönder" : "Şubeyi ekle"}
+            {bekliyor ? h.ekleniyor : fiziksel && t.email.trim() ? h.ekleVeKur : h.ekle}
           </Button>
         </form>
       ) : null}
@@ -609,27 +630,30 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
 
 /** "Bilgisayara kur": şubenin e-postası (kayıtlıdan dolar); bağlantı oraya gider */
 function KurDialog({ branch, email: kayitli, bekliyor, onClose, onSend }: { branch: BranchRow; email: string; bekliyor: boolean; onClose: () => void; onSend: (email: string) => void }) {
+  const m = useMetin(subeEklemeMetin);
+  const kural = useMetin(subeIslemHata).kasa;
+  const epostaGecersiz = useMetin(subeListeMetin).pencere.epostaGecersiz;
   const [email, setEmail] = useState(kayitli);
-  const hata = !email.trim() ? "Şubenin e-postasını yazın" : !epostaGecerli(email) ? "E-posta adresi geçersiz" : null;
+  const hata = !email.trim() ? kural.epostaGerekli : !epostaGecerli(email) ? epostaGecersiz : null;
   return (
     <Dialog
       open
       onClose={onClose}
-      title={`${branch.name}: bilgisayara kur`}
-      description="Kurulum bağlantısı 14 gün geçerli, tek kurulumluktur; yenisi eskisini iptal eder."
+      title={m.kur.baslik(branch.name)}
+      description={m.kur.aciklama}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={bekliyor}>
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button onClick={() => onSend(email)} disabled={bekliyor || !!hata}>
-            {bekliyor ? "Gönderiliyor…" : "Bağlantıyı gönder"}
+            {bekliyor ? m.kur.gonderiliyor : m.kur.gonder}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Şubenin e-postası" htmlFor="kur-eposta" error={email.trim() ? hata : null} hint="Kurulum bağlantısı buraya gider; şubenin panel hesabı yoksa bu adresle açılır.">
+        <Field label={m.subeEpostasi} htmlFor="kur-eposta" error={email.trim() ? hata : null} hint={m.kur.epostaIpucu}>
           <Input id="kur-eposta" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
       </div>
@@ -642,20 +666,23 @@ function KurDialog({ branch, email: kayitli, bekliyor, onClose, onSend }: { bran
  * geçerliliği, dört adım, e-postanın gidip gitmediği; mağaza ve yurt dışı şubesinde beklenen Uzaktan anahtarı
  */
 export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: KurulumSonucu; girisHesabi: string; onClose: () => void }) {
+  const dil = useDil();
+  const ortak = useMetin(subeEklemeMetin);
+  const soz = useMetin(subeEklemeMetin).sonuc;
   const giris = sonuc.girisHesabi || girisHesabi;
   const satirlar: [string, string][] = [
-    ["Şube", `${sonuc.branch.name} (${sonuc.branch.id})`],
-    ["Şubenin e-postası", sonuc.email],
-    ["Kasada giriş hesabı", `${giris} (asıl yönetici)`],
-    ["Son geçerlilik", gunMetni(sonuc.expiresAt)],
+    [soz.sube, `${sonuc.branch.name} (${sonuc.branch.id})`],
+    [ortak.subeEpostasi, sonuc.email],
+    [soz.girisHesabi, soz.asilYonetici(giris)],
+    [soz.sonGecerlilik, gunMetni(sonuc.expiresAt, dil)],
   ];
   return (
-    <Dialog open onClose={onClose} title={`${sonuc.branch.name}: kasa kurulumu`} footer={<Button onClick={onClose}>Tamam</Button>}>
+    <Dialog open onClose={onClose} title={soz.baslik(sonuc.branch.name)} footer={<Button onClick={onClose}>{soz.tamam}</Button>}>
       <div className="space-y-4 pb-2 text-sm">
         {sonuc.mailError ? (
-          <Notice tone="warn" size="sm" title="E-posta gitmedi" text={`Bağlantıyı kopyalayıp şubeye kendiniz iletin. Neden: ${sonuc.mailError}`} />
+          <Notice tone="warn" size="sm" title={soz.gitmedi} text={soz.neden(sonuc.mailError)} />
         ) : (
-          <Notice tone="good" size="sm" title={`Kurulum bağlantısı ${sonuc.email} adresine gönderildi`} />
+          <Notice tone="good" size="sm" title={soz.gitti(sonuc.email)} />
         )}
         <UzaktanAnahtariNotu uzaktan={sonuc.uzaktan} ekran="kurulum" />
         <dl className="grid gap-x-4 gap-y-2 rounded-card bg-surface px-4 py-3 ring-1 ring-line sm:grid-cols-[auto_1fr]">
@@ -674,21 +701,21 @@ export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: Kur
             className="max-sm:w-full"
             onClick={() => {
               void navigator.clipboard?.writeText(sonuc.link).then(
-                () => toast.success("Bağlantı kopyalandı"),
-                () => toast.error("Kopyalanamadı"),
+                () => toast.success(soz.kopyalandi),
+                () => toast.error(soz.kopyalanamadi),
               );
             }}
           >
-            <Copy className="size-4" aria-hidden="true" /> Bağlantıyı kopyala
+            <Copy className="size-4" aria-hidden="true" /> {soz.kopyala}
           </Button>
         </div>
         <ol className="list-decimal space-y-1.5 pl-5 text-ink-soft">
-          <li>Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin.</li>
-          <li>İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır.</li>
-          <li>Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar.</li>
-          <li>Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse {giris} hesabıyla girin.</li>
+          <li>{soz.adim.indir}</li>
+          <li>{soz.adim.calistir}</li>
+          <li>{soz.adim.baglanir}</li>
+          <li>{soz.adim.giris(giris)}</li>
         </ol>
-        {sonuc.account === "acildi" ? <p className="text-[13px] text-ink-mute">{sonuc.mailError ? "Şubenin panel hesabı açıldı. E-posta gönderilmedi: bağlantıyı siz iletin." : "Şubenin panel hesabı açıldı; davet bağlantısı aynı e-postada."}</p> : null}
+        {sonuc.account === "acildi" ? <p className="text-[13px] text-ink-mute">{sonuc.mailError ? soz.hesapAcildiPostasiz : soz.hesapAcildi}</p> : null}
       </div>
     </Dialog>
   );

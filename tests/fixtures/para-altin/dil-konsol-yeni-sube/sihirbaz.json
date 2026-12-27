@@ -1,0 +1,990 @@
+{
+ "başlangıç": {
+  "ozet": "c4f498f0f606c3a6f1c7d6dcb215566aa28f6e8b38f18115e50642027621918b",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [],
+  "metin": "1 Adım 1: Tip 2 Adım 2: Ülke ve dil 3 Adım 3: Kimlik 4 Adım 4: Özellikler 5 Adım 5: Sahiplik 6 Adım 6: Kasa ve personel 7 Adım 7: Gözden geçir Tip Adım 1 / 7 Tip Ne tür bir şube açıyorsunuz? Tip, şubenin özelliklerini ve kasanın ekranlarını belirler. İlk satıştan sonra değişmez. Şubenin tipi Kafe Masada servis, adisyon, bar ve mutfak; bugünkü şubeler gibi. Masa ve adisyon Mutfak ve bar ekranı Yemek kartı ve platformlar Garson çağır Perakende Ev ve yaşam Ev tekstili, mutfak ve dekorasyon ürünleri satan mağaza. Barkodla satış Renk ve ebat Stok ve sayım İade Perakende Market Yakında Gıda ve günlük ihtiyaç satan market. Barkodla satış Tartılı ürün Son kullanma tarihi Stok ve sayım Perakende Giyim Yakında Giyim ve ayakkabı satan mağaza. Renk ve beden Deneme kabini İade ve değişim Stok ve sayım Ülke ve dil Şube hangi ülkede? Para birimi ülkeden gelir. Kasadan çıkan fiş şubenin dilinde basılır; kasa ekranının dili cihazda ayrıca seçilir. Ülke Türkiye Türk lirası (TRY). Fiyatlar KDV dahil; kuruş gösterilir. Kenya Kenya şilini (KES). Fiyatlar KDV dahil; kuruş gösterilmez. Para birimi Türk lirası (TRY) Ülkeden gelir; değiştirilmez. Şubenin dili Türkçe İngilizce Varsayılanı ülkeden: Türkçe. Kimlik Şubenin adı ve fişi Kimlik adreste ve kayıtlarda geçer, sonradan değişmez. Fişin başında işletme adı ve fiş başlığı yazar. Şube adı Kimlik Küçük harf, rakam ve tire. Açılış günü Boş bırakılabilir. Fiş (isteğe bağlı) Boş kalırsa kasa fişi bugünkü başlıkla basar. Sonradan Şube ayarları&#x27;ndan da yazılır. İşletme adı Adres Fiş başlığı Fişin en üstünde; birkaç satır olabilir. Özellikler Bu şubede neler açık olsun? Önce şubenin tipini seçin. Sahiplik Şubeyi kim işletiyor? Raporlar ve kasalar ikisinde de aynı çalışır; sahiplik yalnız kayıtta durur. Sahiplik Kendi şubemiz Şubeyi siz işletirsiniz. Franchise Şubeyi başka biri işletir; kayıtları bu panelde durur. Kasa ve personel Kasa ve ilk personel E-posta yazılırsa kasa kurulum bağlantısı oraya gider. İlk personel boş kalırsa kasa PIN&#x27;leri kendisi sorar. Kasa programı AsilPOS Yeni şube AsilPOS ile açılır. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değişir. Şubenin e-postası Şubenin panel hesabı bu adresle açılır, kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca hesaplar bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Gözden geçir Her şey doğru mu? Şube açılınca hemen listede görünür. Kimlik, ülke ve tip ilk satıştan sonra değişmez. Tip ve ülke Düzenle Tip Seçilmedi Ülke Türkiye Para birimi Türk lirası (TRY) Dil Türkçe Kimlik Düzenle Şube adı Yazılmadı Kimlik Yazılmadı Açılış günü Boş İşletme adı Boş Fiş başlığı Boş Adres Boş Özellikler Düzenle Açık Hiçbiri Sahiplik Düzenle Sahiplik Kendi şubemiz Kasa ve personel Düzenle Kasa programı AsilPOS Banka POS oranı %2 Şubenin e-postası Boş: kurulum bağlantısı sonra gönderilir İlk personel Kasa PIN&#x27;leri kendisi sorar Bilgi: Yeni şubeyi bütün şubeleri gören yöneticiler hemen görür Şubelerle sınırlı yöneticiler görmez; gerekirse şubenin sayfasındaki &#x27;Şubenin yöneticileri&#x27; bölümünden ekleyin. Türk lirası şubelerinin hepsini gören sınırlı yöneticilerin işletme geneli ekranları, bu şube onlara eklenene kadar kapanır. Özet Tip — Ülke Türkiye Para birimi TRY Dil Türkçe Şube adı — Kimlik — Özellikler — Sahiplik Kendi şubemiz İlk personel Kasa sorar Zorunlu alanlar 0/3 Özet Zorunlu 0/3 Tip — Ülke Türkiye Para birimi TRY Dil Türkçe Şube adı — Kimlik — Özellikler — Sahiplik Kendi şubemiz İlk personel Kasa sorar Adım 1 / 7: Tip Vazgeç İleri"
+ },
+ "tip seçilmedi": {
+  "ozet": "3f16c8cbb4f4b3d41d786b248fc5b8c33bcd5774a71a8f65206598b250e89eee",
+  "hatalar": [
+   "Şubenin tipini seçin"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "tip: ss-tip"
+  ]
+ },
+ "kafe": {
+  "ozet": "36fd470a1d7a551b8ce52a5c358b55bbd2b300515dd93a0c166404207660c351",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "kafe, Kenya": {
+  "ozet": "afa62f1d5d423df11bf5e15b547bf4c917fca772925f06700e64c642956890a6",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "Türkiye'deki mağaza": {
+  "ozet": "d3c6e6787cf04aaabd99d8a8ad0a7d2c1e647da7205e905f567815fd4482b2f8",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza": {
+  "ozet": "eedc3892d262a7218e84016ac3349c40530fceed8c78154f88d6862ea469b158",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [],
+  "metin": "1 Adım 1: Tip 2 Adım 2: Ülke ve dil 3 Adım 3: Kimlik 4 Adım 4: Özellikler 5 Adım 5: Sahiplik 6 Adım 6: Kasa ve personel 7 Adım 7: Gözden geçir Tip Adım 1 / 7 Tip Ne tür bir şube açıyorsunuz? Tip, şubenin özelliklerini ve kasanın ekranlarını belirler. İlk satıştan sonra değişmez. Şubenin tipi Kafe Masada servis, adisyon, bar ve mutfak; bugünkü şubeler gibi. Masa ve adisyon Mutfak ve bar ekranı Yemek kartı ve platformlar Garson çağır Perakende Ev ve yaşam Ev tekstili, mutfak ve dekorasyon ürünleri satan mağaza. Barkodla satış Renk ve ebat Stok ve sayım İade Perakende Market Yakında Gıda ve günlük ihtiyaç satan market. Barkodla satış Tartılı ürün Son kullanma tarihi Stok ve sayım Perakende Giyim Yakında Giyim ve ayakkabı satan mağaza. Renk ve beden Deneme kabini İade ve değişim Stok ve sayım Ülke ve dil Şube hangi ülkede? Para birimi ülkeden gelir. Kasadan çıkan fiş şubenin dilinde basılır; kasa ekranının dili cihazda ayrıca seçilir. Ülke Türkiye Türk lirası (TRY). Fiyatlar KDV dahil; kuruş gösterilir. Kenya Kenya şilini (KES). Fiyatlar KDV dahil; kuruş gösterilmez. Para birimi Kenya şilini (KES) Ülkeden gelir; değiştirilmez. Şubenin dili Türkçe İngilizce Varsayılanı ülkeden: İngilizce. Kimlik Şubenin adı ve fişi Kimlik adreste ve kayıtlarda geçer, sonradan değişmez. Fişin başında işletme adı ve fiş başlığı yazar. Şube adı Kimlik Küçük harf, rakam ve tire. Açılış günü Boş bırakılabilir. Fiş Bu şubede işletme adı ve fiş başlığı zorunlu: kasa fişe bunları basar. İşletme adı Adres Fiş başlığı Harbour Home Pier 4 Fişin en üstünde; birkaç satır olabilir. Özellikler Bu şubede neler açık olsun? Ev ve yaşam şubesinin özellikleri; önerilenler açık geldi. Sonradan Şube ayarları&#x27;ndan da açılıp kapanır. 17 özellik açık Önerilenlere dön Kasaya eklenince açılır: seçim şimdi saklanır, özellik kasaya geldiği gün bu şubede kendiliğinden açılır. “Bugün çalışıyor” yazanlar hemen çalışır. Satış ve ödeme 5 açık Barkodla satış Bugün çalışıyor Ürün barkod okutularak satılır. Renk ve ebat Bugün çalışıyor Aynı ürünün renk, ebat gibi seçenekleri ayrı stokla izlenir. Başka POS&#x27;tan kart Bugün çalışıyor Kartla ödeme kasaya bağlı olmayan bir POS cihazından çekilir ve kasada kart olarak yazılır. Mobil para (M-Pesa) Bugün çalışıyor M-Pesa ile ödeme alınır: işlem kodu kasada elle yazılır, otomatik onay sonra gelir. Hediye fişi Bugün çalışıyor Fiyatı yazmayan, iade ve değişime yarayan fiş. Stok 4 açık Stok Bugün çalışıyor Satış ve iadeyle düşen, artan ürün stoğu. Mal kabul Bugün çalışıyor Gelen ürün telefonla ya da okuyucuyla okutularak stoğa girer. Sayım Bugün çalışıyor Raftaki ürün sayılır, fark stoğa düzeltme olarak yazılır. İç depolar Bugün çalışıyor Mağazanın arka deposu gibi yerler ayrı izlenir; ürün yerler arasında transferle taşınır. Raf ve ürün etiketi Bugün çalışıyor Fiyatlı raf etiketi ve barkodlu ürün etiketi basılır. Şubeler arası aktarım Ürün bir şubenin stoğundan öbürüne aktarılır. İade ve müşteri 4 açık İade Bugün çalışıyor Satılan ürün fişle iade alınır. Mağaza kredisi İadenin karşılığı müşteriye sonraki alışverişte kullanacağı kredi olarak verilir. Müşteri kaydı Bugün çalışıyor Satış müşteri adıyla ve iletişim bilgisiyle kaydedilir. Kurumsal ve toptan satış Şirketlere faturalı ve toptan fiyatla satış. Sadakat puanı Müşteri alışverişte puan biriktirir ve harcar. Hediye kartı Bakiyeli hediye kartı satılır ve ödemede kullanılır. Kampanya 3 açık Kampanya &quot;4 al 3 öde&quot; gibi kurallı indirimler. Kupon Kodla kullanılan indirim kuponları. Set ve çeyiz paketi Birkaç ürün tek fiyatlı set olarak satılır. Sipariş ve teslimat 1 açık Telefon ve WhatsApp siparişi Telefonla ya da WhatsApp&#x27;tan gelen sipariş kasada açılır. Kurye teslimatı Sipariş kuryeyle müşteriye gönderilir. Mağazadan teslim Online verilen sipariş mağazadan teslim alınır. Pazaryeri Pazaryerindeki mağazanın siparişleri ve stoğu. Sahiplik Şubeyi kim işletiyor? Raporlar ve kasalar ikisinde de aynı çalışır; sahiplik yalnız kayıtta durur. Sahiplik Kendi şubemiz Şubeyi siz işletirsiniz. Franchise Şubeyi başka biri işletir; kayıtları bu panelde durur. Kasa ve personel Kasa ve ilk personel E-posta yazılırsa kasa kurulum bağlantısı oraya gider. İlk personel boş kalırsa kasa PIN&#x27;leri kendisi sorar. Kasa programı AsilPOS Yeni şube AsilPOS ile açılır. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değişir. Şubenin e-postası Şubenin panel hesabı bu adresle açılır, kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca hesaplar bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Kasiyer Kasiyer: ad Kasiyer: PIN Kasiyer: dil Şubenin dili Türkçe English Gözden geçir Her şey doğru mu? Şube açılınca hemen listede görünür. Kimlik, ülke ve tip ilk satıştan sonra değişmez. Tip ve ülke Düzenle Tip Perakende › Ev ve yaşam Ülke Kenya Para birimi Kenya şilini (KES) Dil İngilizce Kimlik Düzenle Şube adı Harbour Kimlik harbour Açılış günü Boş İşletme adı Harbour Home Fiş başlığı Harbour Home Pier 4 Adres Boş Özellikler Düzenle Açık Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Raf ve ürün etiketi Sahiplik Düzenle Sahiplik Kendi şubemiz Kasa ve personel Düzenle Kasa programı AsilPOS Banka POS oranı %2 Şubenin e-postası Boş: kurulum bağlantısı sonra gönderilir İlk personel Kasa PIN&#x27;leri kendisi sorar Bilgi: Kasa bu şubenin profiliyle kurulur Ülke, para birimi, dil ve özellikler kasaya kurulumda gider. Bilgi: Yeni şubeyi bütün şubeleri gören yöneticiler hemen görür Şubelerle sınırlı yöneticiler görmez; gerekirse şubenin sayfasındaki &#x27;Şubenin yöneticileri&#x27; bölümünden ekleyin. Özet Tip Perakende › Ev ve yaşam Ülke Kenya Para birimi KES Dil İngilizce Şube adı Harbour Kimlik harbour Özellikler 17 açık Sahiplik Kendi şubemiz İlk personel Kasa sorar Zorunlu alanlar 5/5 Özet Zorunlu 5/5 Tip Perakende › Ev ve yaşam Ülke Kenya Para birimi KES Dil İngilizce Şube adı Harbour Kimlik harbour Özellikler 17 açık Sahiplik Kendi şubemiz İlk personel Kasa sorar Adım 1 / 7: Tip Vazgeç İleri"
+ },
+ "mağaza, adım 2": {
+  "ozet": "d8eb9384f388d888d00c95fe6076c8fd79a28582fb4ba3a079a547d9873e9b55",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, adım 3": {
+  "ozet": "7c6da3e54fa395a58408e91f45a6dd6addd4e1fe35cd730c8d58bad3d219d423",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, adım 4": {
+  "ozet": "d3960f87a117cd75d39d8af86ca627d0e759426cfacea4baf9b429778581c384",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, adım 5": {
+  "ozet": "b25d3bcda6d529a45572ead2231e817b9f2df28cbb147dcbfa1e57e0b403ec3e",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, adım 6": {
+  "ozet": "fcade03c95580813a4693322f9a900fd2ca7aa9d716474ada8d6ca31cfecfd32",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, adım 7": {
+  "ozet": "48fddbff78997bec8b99e6866bbd96981f093bb73e84e3b05db071451d7c8e52",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, geri": {
+  "ozet": "d8eb9384f388d888d00c95fe6076c8fd79a28582fb4ba3a079a547d9873e9b55",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, özellik seçilmiş": {
+  "ozet": "207841714b5a7ced20993104cbdc2d54237f0fa3e5268b5eb82452fb9a07cdf9",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, özelliksiz": {
+  "ozet": "56362b7f6ef21346a0399fcca03c308f6ad17b3075317c5051255efce2be168d",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "mağaza, önerilenlere dönmüş": {
+  "ozet": "eedc3892d262a7218e84016ac3349c40530fceed8c78154f88d6862ea469b158",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "hepsi dolu, franchise": {
+  "ozet": "66eb78f898f5c3457c200867d495e7086ec99e84aff85b90a21152a4761d609c",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [],
+  "metin": "Adım 1: Tip (geçildi) Adım 2: Ülke ve dil (geçildi) Adım 3: Kimlik (geçildi) Adım 4: Özellikler (geçildi) Adım 5: Sahiplik (geçildi) Adım 6: Kasa ve personel (geçildi) 7 Adım 7: Gözden geçir Gözden geçir Adım 7 / 7 Tip Ne tür bir şube açıyorsunuz? Tip, şubenin özelliklerini ve kasanın ekranlarını belirler. İlk satıştan sonra değişmez. Şubenin tipi Kafe Masada servis, adisyon, bar ve mutfak; bugünkü şubeler gibi. Masa ve adisyon Mutfak ve bar ekranı Yemek kartı ve platformlar Garson çağır Perakende Ev ve yaşam Ev tekstili, mutfak ve dekorasyon ürünleri satan mağaza. Barkodla satış Renk ve ebat Stok ve sayım İade Perakende Market Yakında Gıda ve günlük ihtiyaç satan market. Barkodla satış Tartılı ürün Son kullanma tarihi Stok ve sayım Perakende Giyim Yakında Giyim ve ayakkabı satan mağaza. Renk ve beden Deneme kabini İade ve değişim Stok ve sayım Ülke ve dil Şube hangi ülkede? Para birimi ülkeden gelir. Kasadan çıkan fiş şubenin dilinde basılır; kasa ekranının dili cihazda ayrıca seçilir. Ülke Türkiye Türk lirası (TRY). Fiyatlar KDV dahil; kuruş gösterilir. Kenya Kenya şilini (KES). Fiyatlar KDV dahil; kuruş gösterilmez. Para birimi Kenya şilini (KES) Ülkeden gelir; değiştirilmez. Şubenin dili Türkçe İngilizce Varsayılanı ülkeden: İngilizce. Kimlik Şubenin adı ve fişi Kimlik adreste ve kayıtlarda geçer, sonradan değişmez. Fişin başında işletme adı ve fiş başlığı yazar. Şube adı Kimlik Küçük harf, rakam ve tire. Açılış günü Boş bırakılabilir. Fiş Bu şubede işletme adı ve fiş başlığı zorunlu: kasa fişe bunları basar. İşletme adı Adres Fiş başlığı Harbour Home Pier 4 Fişin en üstünde; birkaç satır olabilir. Özellikler Bu şubede neler açık olsun? Ev ve yaşam şubesinin özellikleri; önerilenler açık geldi. Sonradan Şube ayarları&#x27;ndan da açılıp kapanır. 17 özellik açık Önerilenlere dön Kasaya eklenince açılır: seçim şimdi saklanır, özellik kasaya geldiği gün bu şubede kendiliğinden açılır. “Bugün çalışıyor” yazanlar hemen çalışır. Satış ve ödeme 5 açık Barkodla satış Bugün çalışıyor Ürün barkod okutularak satılır. Renk ve ebat Bugün çalışıyor Aynı ürünün renk, ebat gibi seçenekleri ayrı stokla izlenir. Başka POS&#x27;tan kart Bugün çalışıyor Kartla ödeme kasaya bağlı olmayan bir POS cihazından çekilir ve kasada kart olarak yazılır. Mobil para (M-Pesa) Bugün çalışıyor M-Pesa ile ödeme alınır: işlem kodu kasada elle yazılır, otomatik onay sonra gelir. Hediye fişi Bugün çalışıyor Fiyatı yazmayan, iade ve değişime yarayan fiş. Stok 4 açık Stok Bugün çalışıyor Satış ve iadeyle düşen, artan ürün stoğu. Mal kabul Bugün çalışıyor Gelen ürün telefonla ya da okuyucuyla okutularak stoğa girer. Sayım Bugün çalışıyor Raftaki ürün sayılır, fark stoğa düzeltme olarak yazılır. İç depolar Bugün çalışıyor Mağazanın arka deposu gibi yerler ayrı izlenir; ürün yerler arasında transferle taşınır. Raf ve ürün etiketi Bugün çalışıyor Fiyatlı raf etiketi ve barkodlu ürün etiketi basılır. Şubeler arası aktarım Ürün bir şubenin stoğundan öbürüne aktarılır. İade ve müşteri 4 açık İade Bugün çalışıyor Satılan ürün fişle iade alınır. Mağaza kredisi İadenin karşılığı müşteriye sonraki alışverişte kullanacağı kredi olarak verilir. Müşteri kaydı Bugün çalışıyor Satış müşteri adıyla ve iletişim bilgisiyle kaydedilir. Kurumsal ve toptan satış Şirketlere faturalı ve toptan fiyatla satış. Sadakat puanı Müşteri alışverişte puan biriktirir ve harcar. Hediye kartı Bakiyeli hediye kartı satılır ve ödemede kullanılır. Kampanya 3 açık Kampanya &quot;4 al 3 öde&quot; gibi kurallı indirimler. Kupon Kodla kullanılan indirim kuponları. Set ve çeyiz paketi Birkaç ürün tek fiyatlı set olarak satılır. Sipariş ve teslimat 1 açık Telefon ve WhatsApp siparişi Telefonla ya da WhatsApp&#x27;tan gelen sipariş kasada açılır. Kurye teslimatı Sipariş kuryeyle müşteriye gönderilir. Mağazadan teslim Online verilen sipariş mağazadan teslim alınır. Pazaryeri Pazaryerindeki mağazanın siparişleri ve stoğu. Sahiplik Şubeyi kim işletiyor? Raporlar ve kasalar ikisinde de aynı çalışır; sahiplik yalnız kayıtta durur. Sahiplik Kendi şubemiz Şubeyi siz işletirsiniz. Franchise Şubeyi başka biri işletir; kayıtları bu panelde durur. Sahibin adı Sahibin e-postası Boş bırakılabilir. Bilgi: Sahibe davet gönderilmez Panelde hesabı açılmaz; adı ve e-postası yalnız şubenin kaydında durur. Kasa ve personel Kasa ve ilk personel E-posta yazılırsa kasa kurulum bağlantısı oraya gider. İlk personel boş kalırsa kasa PIN&#x27;leri kendisi sorar. Kasa programı AsilPOS Yeni şube AsilPOS ile açılır. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değişir. Şubenin e-postası Şubenin panel hesabı bu adresle açılır, kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca hesaplar bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Kasiyer Kasiyer: ad Kasiyer: PIN Kasiyer: dil Şubenin dili Türkçe English Gözden geçir Her şey doğru mu? Şube açılınca hemen listede görünür. Kimlik, ülke ve tip ilk satıştan sonra değişmez. Tip ve ülke Düzenle Tip Perakende › Ev ve yaşam Ülke Kenya Para birimi Kenya şilini (KES) Dil Türkçe Kimlik Düzenle Şube adı Harbour Kimlik harbour Açılış günü 2027-02-01 İşletme adı Harbour Home Fiş başlığı Harbour Home Pier 4 Adres Pier 4 Özellikler Düzenle Açık Barkodla satış, Renk ve ebat, Stok, Mal kabul, Sayım, İade, Mağaza kredisi, Mobil para (M-Pesa), Başka POS&#x27;tan kart, Müşteri kaydı, Kurumsal ve toptan satış, Telefon ve WhatsApp siparişi, Kampanya, Kupon, Set ve çeyiz paketi, Hediye fişi, Raf ve ürün etiketi Sahiplik Düzenle Sahiplik Franchise Sahibin adı Robin Sahibin e-postası robin@ornek.com Kasa ve personel Düzenle Kasa programı AsilPOS Banka POS oranı %2 Şubenin e-postası harbour@ornek.com İlk personel Patron: Alex, Kasiyer: Sam Bilgi: Kasa bu şubenin profiliyle kurulur Ülke, para birimi, dil ve özellikler kasaya kurulumda gider. Bilgi: Yeni şubeyi bütün şubeleri gören yöneticiler hemen görür Şubelerle sınırlı yöneticiler görmez; gerekirse şubenin sayfasındaki &#x27;Şubenin yöneticileri&#x27; bölümünden ekleyin. Özet Tip Perakende › Ev ve yaşam Ülke Kenya Para birimi KES Dil Türkçe Şube adı Harbour Kimlik harbour Özellikler 17 açık Sahiplik Franchise İlk personel 2 kişi Zorunlu alanlar 6/6 Özet Zorunlu 6/6 Tip Perakende › Ev ve yaşam Ülke Kenya Para birimi KES Dil Türkçe Şube adı Harbour Kimlik harbour Özellikler 17 açık Sahiplik Franchise İlk personel 2 kişi Adım 7 / 7: Gözden geçir Geri Şubeyi aç ve kurulum gönder"
+ },
+ "franchise, sahibi yazılmamış": {
+  "ozet": "bef5df9a1132ef78a848c6800dc0fe793a206711778e708ccfc748f8fb501201",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "oran boş": {
+  "ozet": "aaea76da4a925ef73671a9740489ec26e9ea5a491f6cde025c4c1a096b675a1d",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "kimlik: hepsi boş": {
+  "ozet": "9813f184c0983422a34c9c3627f2727765df2213bdd433f7c331db63fcc43f6d",
+  "hatalar": [
+   "Şube adı gerekli",
+   "Şube kimliği gerekli",
+   "Bu şubede işletme adı gerekli",
+   "Bu şubede fiş başlığı gerekli"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kimlik: ss-ad"
+  ]
+ },
+ "kimlik: aynı ad ve kimlik": {
+  "ozet": "9daefbbad56a2de8a9be47bae04b33e79f70064584250dc98fc8cdbcba9d3b5a",
+  "hatalar": [
+   "Bu adda bir şube zaten var",
+   "Bu kimlikte bir şube zaten var"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kimlik: ss-ad"
+  ]
+ },
+ "kimlik: Silinenler'deki ad ve kimlik": {
+  "ozet": "de5bf20d3c80660e02842f9b27fb41797089634d5e725368eecb3acac5c2d7ec",
+  "hatalar": [
+   "Bu ad Silinenler'deki bir şubede: önce geri alın ya da kalıcı silin",
+   "Bu kimlik Silinenler'deki bir şubede: önce geri alın ya da kalıcı silin"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kimlik: ss-ad"
+  ]
+ },
+ "kimlik: bozuk": {
+  "ozet": "143e167e8f8285a4480228d947e5f4e2f5207bd167149ca656297872927183cc",
+  "hatalar": [
+   "Şube kimliği harfle başlamalı; yalnız küçük harf, rakam ve tire içerebilir"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kimlik: ss-kimlik"
+  ]
+ },
+ "kimlik: ayrılmış": {
+  "ozet": "79de2abff065a56791c567908b583be03d654b686cf400ec07de83a77f14a1bc",
+  "hatalar": [
+   "Bu kimlik ayrılmış; başka bir kimlik seçin"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kimlik: ss-kimlik"
+  ]
+ },
+ "kimlik: uzun": {
+  "ozet": "d923f11b941850dff598a336e0f3ef5579d9a87fcf222b0f0a602b0d81c66b8b",
+  "hatalar": [
+   "Şube adı en çok 60 karakter",
+   "Şube kimliği en çok 24 karakter olabilir",
+   "İşletme adı en çok 60 karakter",
+   "Adres en çok 200 karakter",
+   "Fiş başlığı en çok 300 karakter"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kimlik: ss-ad"
+  ]
+ },
+ "özellik: başka şubede": {
+  "ozet": "aeecfb58563da81e59a313d8ae4e789ae4e063c1cc47ac178a1d188b4bcaa577",
+  "hatalar": [
+   "Karaoke North şubesinde açık; önce oradan kapatın (yalnız bir şubede olabilir)"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "ozellik: ss-ozellik"
+  ]
+ },
+ "sahiplik: ad yok": {
+  "ozet": "7353b057378d8c0c56ea1c748806ceb6fe1b8b5f87f0cc86d86d7b666c515b33",
+  "hatalar": [
+   "Franchise sahibinin adını yazın",
+   "E-posta adresi geçersiz"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "sahiplik: ss-sahip-ad"
+  ]
+ },
+ "sahiplik: ad uzun": {
+  "ozet": "3dde7ae68fd7504a5c8ff07392f54dfde0f8cdf9552d020beaf727998da6af5a",
+  "hatalar": [
+   "Sahibin adı en çok 120 karakter"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "sahiplik: ss-sahip-ad"
+  ]
+ },
+ "kasa: oran ve e-posta": {
+  "ozet": "22a36f09c68f90ec9225e0875ea909bf58360999c6b3d6d47593bd4aed957f9f",
+  "hatalar": [
+   "POS oranını yüzde olarak yazın (ör. 2)",
+   "E-posta adresi geçersiz"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-oran"
+  ]
+ },
+ "kasa: oran çok": {
+  "ozet": "2aab4a7eca0d8190edd894c70549f0edaf582afd540aa9d987c98af27394e93a",
+  "hatalar": [
+   "POS oranı en çok %10 olabilir"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-oran"
+  ]
+ },
+ "personel, kafe: PIN yok": {
+  "ozet": "9c564856327a0a159404b2f370e7d36fa752956892a2e2c125efc95564725e60",
+  "hatalar": [
+   "Barista: PIN 4-6 rakam olmalı"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, mağaza: PIN yok": {
+  "ozet": "614b4e992f34c4a9bf439ac8d67ed0ada269bbff5a558b430b3f64580349a334",
+  "hatalar": [
+   "Kasiyer: PIN 4-6 rakam olmalı"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, kafe: ad yok": {
+  "ozet": "c82d1758b5153b724c3c46a9cbb2091ae1721b7ad9f4e87d0e1d0a328c65cd7e",
+  "hatalar": [
+   "Barista: ad gerekli"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, mağaza: ad yok": {
+  "ozet": "3037e0e8c996e21ee20930ab8ff740349883948601f9675b3553bc79cf87b5ee",
+  "hatalar": [
+   "Kasiyer: ad gerekli"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, kafe: ad uzun": {
+  "ozet": "c7bf00562033efba1182856cd09614200370d1f1458dbb95a96f7818a0abe59e",
+  "hatalar": [
+   "Barista: ad en çok 40 karakter"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, mağaza: ad uzun": {
+  "ozet": "c6d4f30c44233ec791e6d817904b92bb0f3b88ebb144db6aac94db8bc3e37722",
+  "hatalar": [
+   "Kasiyer: ad en çok 40 karakter"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, kafe: PIN kısa": {
+  "ozet": "9c564856327a0a159404b2f370e7d36fa752956892a2e2c125efc95564725e60",
+  "hatalar": [
+   "Barista: PIN 4-6 rakam olmalı"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, mağaza: PIN kısa": {
+  "ozet": "614b4e992f34c4a9bf439ac8d67ed0ada269bbff5a558b430b3f64580349a334",
+  "hatalar": [
+   "Kasiyer: PIN 4-6 rakam olmalı"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, kafe: PIN örnek": {
+  "ozet": "c3d6919518b249439d9ea2cf471128260c89535543855b1eb1f32bf6e58a2d13",
+  "hatalar": [
+   "Barista: Bu PIN kasanın deneme dönemindeki örnek PIN'i, herkes biliyor: başka bir PIN seçin"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, mağaza: PIN örnek": {
+  "ozet": "eef88a119df439af3dd19fec5da70f0fe85ab9fc3911ef1d564bc12779b5cbfb",
+  "hatalar": [
+   "Kasiyer: Bu PIN kasanın deneme dönemindeki örnek PIN'i, herkes biliyor: başka bir PIN seçin"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, kafe: PIN tekrar": {
+  "ozet": "1a8dd36c3e3c5bfc11d7d9b670b3d3b9c7bc819c01beb8f7059904c12cf7a5ea",
+  "hatalar": [
+   "Barista: Tek rakamın tekrarı olan PIN kolay tahmin edilir: başka bir PIN seçin"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, mağaza: PIN tekrar": {
+  "ozet": "39679b3f16be79f25eb0721f82bdc461876e0f3dd851adf6560b023514e7f3b4",
+  "hatalar": [
+   "Kasiyer: Tek rakamın tekrarı olan PIN kolay tahmin edilir: başka bir PIN seçin"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, kafe: PIN aynı": {
+  "ozet": "39f74d2cf3fdf0209f4ca7a46f0774ebcade5b24ccd61e06d9c46a5a46b63f67",
+  "hatalar": [
+   "Üç PIN birbirinden farklı olmalı"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel, mağaza: PIN aynı": {
+  "ozet": "afda8d6cfd65ecf18eff08a81ba1788940a26e591c118b8cff91b1e44c375c30",
+  "hatalar": [
+   "Üç PIN birbirinden farklı olmalı"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "personel: patron ve müdür": {
+  "ozet": "4f6658d9a6fd2b3700c8a41df1963dcbe873dc2aec7c30ec1a46047f3ed0257c",
+  "hatalar": [
+   "Patron: PIN 4-6 rakam olmalı"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kasa: ss-personel"
+  ]
+ },
+ "bitirme: eksik alan adımına döner": {
+  "ozet": "9813f184c0983422a34c9c3627f2727765df2213bdd433f7c331db63fcc43f6d",
+  "hatalar": [
+   "Şube adı gerekli",
+   "Şube kimliği gerekli",
+   "Bu şubede işletme adı gerekli",
+   "Bu şubede fiş başlığı gerekli"
+  ],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [
+   "kimlik: ss-ad"
+  ]
+ },
+ "açılıyor": {
+  "ozet": "edf0b171c03f069fef310bd6fb050beed3cb70c0227cd6a885df2406830e8296",
+  "hatalar": [],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02
+   }
+  ],
+  "bildirimler": [],
+  "gidilen": []
+ },
+ "açıldı": {
+  "ozet": "80dd8a802ad4a9040be73198ab26b1f92f856695ce4a3f2a9f4a379a25d31489",
+  "hatalar": [],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Harbour açıldı"
+   }
+  ],
+  "gidilen": [
+   "sayfa /yonetim/subeler"
+  ]
+ },
+ "açıldı, kurulum gitti": {
+  "ozet": "b6f6d64a63b74a3b18d9b364f2eb2e566e7af4c4f0b00657656047e6205016b0",
+  "hatalar": [],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "email": "harbour@ornek.com",
+    "personel": [
+     {
+      "rol": "patron",
+      "ad": "Alex",
+      "pin": "4821"
+     },
+     {
+      "rol": "kasiyer",
+      "ad": "Sam",
+      "pin": "7395",
+      "dil": "en"
+     }
+    ],
+    "ulke": "KE",
+    "isTuru": "perakende",
+    "sektor": "ev_yasam",
+    "kimlik": {
+     "isletme": "Harbour Home",
+     "fisUst": "Harbour Home\nPier 4",
+     "adres": null
+    }
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Harbour açıldı"
+   }
+  ],
+  "gidilen": []
+ },
+ "ret: Bu adda bir şube zaten var": {
+  "ozet": "76d8ea670cfc81582ef9a845573277f99c6a457c372185b5898977a9cccc87d4",
+  "hatalar": [
+   "Bu adda bir şube zaten var"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Bu adda bir şube zaten var"
+   }
+  ],
+  "gidilen": [
+   "kimlik: ss-ad"
+  ]
+ },
+ "ret: Bu kimlikte bir şube zaten var": {
+  "ozet": "7a4b2a2556d70ac44ef9d5fd22838a248153769d4790682a3c3cf5ff5b302d1e",
+  "hatalar": [
+   "Bu kimlikte bir şube zaten var"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Bu kimlikte bir şube zaten var"
+   }
+  ],
+  "gidilen": [
+   "kimlik: ss-kimlik"
+  ]
+ },
+ "ret: Bu ad Silinenler'deki bir şubede: önce geri alın ya da kalıcı silin": {
+  "ozet": "6507aa49622778053983007e1377b5a279b9e3889765fabb9de04642f6ca4805",
+  "hatalar": [],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Bu ad Silinenler'deki bir şubede: önce geri alın ya da kalıcı silin"
+   }
+  ],
+  "gidilen": []
+ },
+ "ret: Bu kimlik Silinenler'deki bir şubede: önce geri alın ya da kalıcı silin": {
+  "ozet": "6507aa49622778053983007e1377b5a279b9e3889765fabb9de04642f6ca4805",
+  "hatalar": [],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Bu kimlik Silinenler'deki bir şubede: önce geri alın ya da kalıcı silin"
+   }
+  ],
+  "gidilen": []
+ },
+ "ret: Şube kimliği gerekli": {
+  "ozet": "350a18f27759e8f528b173942053d0d9542998160ba890cfcc804eabc81c25de",
+  "hatalar": [
+   "Şube kimliği gerekli"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Şube kimliği gerekli"
+   }
+  ],
+  "gidilen": [
+   "kimlik: ss-kimlik"
+  ]
+ },
+ "ret: Bu şube işletme adı ve fiş başlığı girilmeden açılamaz": {
+  "ozet": "b7ad3a047ae7681ac9d110cd1b63e99c0adf48e244ddd288a4a4a18dd2144cf5",
+  "hatalar": [
+   "Bu şube işletme adı ve fiş başlığı girilmeden açılamaz"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Bu şube işletme adı ve fiş başlığı girilmeden açılamaz"
+   }
+  ],
+  "gidilen": [
+   "kimlik: ss-isletme"
+  ]
+ },
+ "ret: Franchise sahibinin adını yazın": {
+  "ozet": "6a9f87f030fffd439d26d1b3ca74489f1c7126042334d5cff62b955457907e4b",
+  "hatalar": [
+   "Franchise sahibinin adını yazın"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Franchise sahibinin adını yazın"
+   }
+  ],
+  "gidilen": [
+   "sahiplik: ss-sahip-ad"
+  ]
+ },
+ "ret: Sahip bilgisi yalnız franchise şubede": {
+  "ozet": "f07d8c6bca40827735f8bea25e70cf11a21da4d02e3dbf1f4dc8877ce4c1a4df",
+  "hatalar": [
+   "Sahip bilgisi yalnız franchise şubede"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Sahip bilgisi yalnız franchise şubede"
+   }
+  ],
+  "gidilen": [
+   "sahiplik: ss-sahip-ad"
+  ]
+ },
+ "ret: Sahibin adı en çok 120 karakter": {
+  "ozet": "4f97bfb5243cb1005b31058747e81a505ebbb8f338bc0b6a6c65fbb5428d483e",
+  "hatalar": [
+   "Sahibin adı en çok 120 karakter"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Sahibin adı en çok 120 karakter"
+   }
+  ],
+  "gidilen": [
+   "sahiplik: ss-sahip-ad"
+  ]
+ },
+ "ret: Sahibin e-posta adresi geçersiz": {
+  "ozet": "603ba16ef869b095c01605ff5fee4d5a1f84d1375dfa209b49e04915f21921d3",
+  "hatalar": [
+   "Sahibin e-posta adresi geçersiz"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Sahibin e-posta adresi geçersiz"
+   }
+  ],
+  "gidilen": [
+   "sahiplik: ss-sahip-eposta"
+  ]
+ },
+ "ret: E-posta adresi geçersiz": {
+  "ozet": "ec8c47c8a69dbec52a0d8543c157c58b2e730762815c88fef08840161ac0eaad",
+  "hatalar": [
+   "E-posta adresi geçersiz"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "E-posta adresi geçersiz"
+   }
+  ],
+  "gidilen": [
+   "kasa: ss-eposta"
+  ]
+ },
+ "ret: Bu e-posta başka bir hesapta kayıtlı; şube için ayrı bir adres yazın": {
+  "ozet": "832e4b9fc5695d0bc9aa162c6581bd987a24329a6a3bca705732ec5a57c91870",
+  "hatalar": [
+   "Bu e-posta başka bir hesapta kayıtlı; şube için ayrı bir adres yazın"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Bu e-posta başka bir hesapta kayıtlı; şube için ayrı bir adres yazın"
+   }
+  ],
+  "gidilen": [
+   "kasa: ss-eposta"
+  ]
+ },
+ "ret: Karaoke North şubesinde açık; önce oradan kapatın (yalnız bir şubede olabilir)": {
+  "ozet": "c6c0b43fffa72011f71455a1c47b8732dfcd08b9c95dcde47c1e3dd7f39ab6b8",
+  "hatalar": [
+   "Karaoke North şubesinde açık; önce oradan kapatın (yalnız bir şubede olabilir)"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Karaoke North şubesinde açık; önce oradan kapatın (yalnız bir şubede olabilir)"
+   }
+  ],
+  "gidilen": [
+   "ozellik: ss-ozellik"
+  ]
+ },
+ "ret: Bu özellik bu şube türünde yok": {
+  "ozet": "980580e50c0bc17c8d0e99301df65c7bc3d6dcc57dabb938995f76f703fedc8f",
+  "hatalar": [
+   "Bu özellik bu şube türünde yok"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Bu özellik bu şube türünde yok"
+   }
+  ],
+  "gidilen": [
+   "ozellik: ss-ozellik"
+  ]
+ },
+ "ret: Özellik tanınmadı": {
+  "ozet": "c19e3a2a3a13da4eaa48ecfddeac0838c2cc5828768dd4dcf9202305bee42ae6",
+  "hatalar": [
+   "Özellik tanınmadı"
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Özellik tanınmadı"
+   }
+  ],
+  "gidilen": [
+   "ozellik: ss-ozellik"
+  ]
+ },
+ "ret: Kenya şubesi henüz açılamıyor: panel bu ülkenin para birimine (KES) hazır olunca açılacak.": {
+  "ozet": "98a7bed08c305907709d55986632e8feceb4c0ebd28aea69a7f8a7d897a3a78b",
+  "hatalar": [
+   "Kenya şubesi henüz açılamıyor: panel bu ülkenin para birimine (KES) hazır olunca açılacak."
+  ],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kenya şubesi henüz açılamıyor: panel bu ülkenin para birimine (KES) hazır olunca açılacak."
+   }
+  ],
+  "gidilen": [
+   "ulke: ss-ulke"
+  ]
+ },
+ "ret: Market sektörü henüz açılmadı": {
+  "ozet": "6507aa49622778053983007e1377b5a279b9e3889765fabb9de04642f6ca4805",
+  "hatalar": [],
+  "gonderilen": [
+   {
+    "id": "harbour",
+    "name": "Harbour",
+    "kind": "fiziksel",
+    "posSource": "asilpos",
+    "openedOn": null,
+    "posRate": 0.02,
+    "sahiplik": "franchise",
+    "sahipAdi": "Robin"
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Market sektörü henüz açılmadı"
+   }
+  ],
+  "gidilen": []
+ },
+ "Kenya kapalı": {
+  "ozet": "af370f20b6d0a88ec08b6c9b7e9efef3414aa0805348d7d27a47a28509980a82",
+  "hatalar": [],
+  "gonderilen": [],
+  "bildirimler": [],
+  "gidilen": [],
+  "metin": "Adım 1: Tip (geçildi) 2 Adım 2: Ülke ve dil 3 Adım 3: Kimlik 4 Adım 4: Özellikler 5 Adım 5: Sahiplik 6 Adım 6: Kasa ve personel 7 Adım 7: Gözden geçir Ülke ve dil Adım 2 / 7 Tip Ne tür bir şube açıyorsunuz? Tip, şubenin özelliklerini ve kasanın ekranlarını belirler. İlk satıştan sonra değişmez. Şubenin tipi Kafe Masada servis, adisyon, bar ve mutfak; bugünkü şubeler gibi. Masa ve adisyon Mutfak ve bar ekranı Yemek kartı ve platformlar Garson çağır Perakende Ev ve yaşam Ev tekstili, mutfak ve dekorasyon ürünleri satan mağaza. Barkodla satış Renk ve ebat Stok ve sayım İade Perakende Market Yakında Gıda ve günlük ihtiyaç satan market. Barkodla satış Tartılı ürün Son kullanma tarihi Stok ve sayım Perakende Giyim Yakında Giyim ve ayakkabı satan mağaza. Renk ve beden Deneme kabini İade ve değişim Stok ve sayım Ülke ve dil Şube hangi ülkede? Para birimi ülkeden gelir. Kasadan çıkan fiş şubenin dilinde basılır; kasa ekranının dili cihazda ayrıca seçilir. Ülke Türkiye Türk lirası (TRY). Fiyatlar KDV dahil; kuruş gösterilir. Kenya Yakında Kenya şilini (KES). Panel bu ülkenin para birimine hazır olunca açılır. Para birimi Türk lirası (TRY) Ülkeden gelir; değiştirilmez. Şubenin dili Türkçe İngilizce Varsayılanı ülkeden: Türkçe. Kimlik Şubenin adı ve fişi Kimlik adreste ve kayıtlarda geçer, sonradan değişmez. Fişin başında işletme adı ve fiş başlığı yazar. Şube adı Kimlik Küçük harf, rakam ve tire. Açılış günü Boş bırakılabilir. Fiş (isteğe bağlı) Boş kalırsa kasa fişi bugünkü başlıkla basar. Sonradan Şube ayarları&#x27;ndan da yazılır. İşletme adı Adres Fiş başlığı Fişin en üstünde; birkaç satır olabilir. Özellikler Bu şubede neler açık olsun? Kafe şubesinin özellikleri; önerilenler açık geldi. Sonradan Şube ayarları&#x27;ndan da açılıp kapanır. 1 özellik açık Önerilenlere dön Karaoke Karaoke odası: rezervasyonlar, oda sayacı, alarm ve personel e-postası. Yalnız bir şubede açık olabilir. Uygulama siparişleri laffogato.net&#x27;ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi. Garson çağır Masadaki QR&#x27;dan gelen masa çağrıları, zili ve bildirimi. Yemek kartı ve platformlar Komisyon &amp; hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü. Sahiplik Şubeyi kim işletiyor? Raporlar ve kasalar ikisinde de aynı çalışır; sahiplik yalnız kayıtta durur. Sahiplik Kendi şubemiz Şubeyi siz işletirsiniz. Franchise Şubeyi başka biri işletir; kayıtları bu panelde durur. Kasa ve personel Kasa ve ilk personel E-posta yazılırsa kasa kurulum bağlantısı oraya gider. İlk personel boş kalırsa kasa PIN&#x27;leri kendisi sorar. Kasa programı AsilPOS Yeni şube AsilPOS ile açılır. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değişir. Şubenin e-postası Şubenin panel hesabı bu adresle açılır, kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca hesaplar bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Gözden geçir Her şey doğru mu? Şube açılınca hemen listede görünür. Kimlik, ülke ve tip ilk satıştan sonra değişmez. Tip ve ülke Düzenle Tip Kafe Ülke Türkiye Para birimi Türk lirası (TRY) Dil Türkçe Kimlik Düzenle Şube adı Harbour Kimlik harbour Açılış günü Boş İşletme adı Boş Fiş başlığı Boş Adres Boş Özellikler Düzenle Açık Yemek kartı ve platformlar Sahiplik Düzenle Sahiplik Kendi şubemiz Kasa ve personel Düzenle Kasa programı AsilPOS Banka POS oranı %2 Şubenin e-postası Boş: kurulum bağlantısı sonra gönderilir İlk personel Kasa PIN&#x27;leri kendisi sorar Bilgi: Yeni şubeyi bütün şubeleri gören yöneticiler hemen görür Şubelerle sınırlı yöneticiler görmez; gerekirse şubenin sayfasındaki &#x27;Şubenin yöneticileri&#x27; bölümünden ekleyin. Türk lirası şubelerinin hepsini gören sınırlı yöneticilerin işletme geneli ekranları, bu şube onlara eklenene kadar kapanır. Özet Tip Kafe Ülke Türkiye Para birimi TRY Dil Türkçe Şube adı Harbour Kimlik harbour Özellikler 1 açık Sahiplik Kendi şubemiz İlk personel Kasa sorar Zorunlu alanlar 3/3 Özet Zorunlu 3/3 Tip Kafe Ülke Türkiye Para birimi TRY Dil Türkçe Şube adı Harbour Kimlik harbour Özellikler 1 açık Sahiplik Kendi şubemiz İlk personel Kasa sorar Adım 2 / 7: Ülke ve dil Geri İleri"
+ }
+}

@@ -29,6 +29,7 @@ import {
 import { kurulumMail } from "../src/lib/asilpos/kurulum-mail";
 import { NEW_BRANCH_FEATURES, siteBagli } from "../src/lib/branch-features";
 import { semaKaynagi } from "./helpers/bolunmus-kaynak";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const KOD = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde";
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
@@ -227,7 +228,7 @@ test("Bilgisayara kur Yönetim konsolunda (yalnız asıl yönetici); ladmin'de k
   // Konsol › Şubeler ve kasalar: yeni şube (e-postayla kurulum da gider) ve var olan şubeye bağlantı; ladmin'de çizilmez
   assert.ok(read("src/app/yonetim/(konsol)/subeler/page.tsx").includes("installAction={sendBranchInstall}"));
   assert.ok(!read("src/app/panel/sube-ekleme/page.tsx").includes("sendBranchInstall"));
-  const client = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
+  const client = turkceKaynak("src/components/sube-ekleme/sube-ekleme-client.tsx");
   // Kısa form ve sihirbaz aynı girdiyi kurar (src/lib/sube-sihirbazi.ts subeGirdisi): e-posta yalnız yazıldıysa
   assert.match(client, /createAction\(subeGirdisi\(\{ \.\.\.t, personel: ekip \}\)\)/);
   assert.match(read("src/lib/sube-sihirbazi.ts"), /export function subeGirdisi\([\s\S]*?\.\.\.\(email \? \{ email \} : \{\}\)/);

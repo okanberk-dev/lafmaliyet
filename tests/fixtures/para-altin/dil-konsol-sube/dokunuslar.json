@@ -1,0 +1,1656 @@
+{
+ "parça: şube ekleme": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "663a1b5874c26a6d81555f853361d92a92c81634a7d11c2d9f57be4382c5d89d",
+   "metin": "Fiziksel şubeler Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi. 5 şube North tuzla Kasa kurulu · son gün 24 Kasım 2026 İlk personel teslim edildi Kasa programı: AsilPOS · Yeni kurulum bağlantısı bekliyor, son geçerlilik 5 Aralık 2026 Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri South marina Kasa kurulu · henüz gün sonu gelmedi İlk personel kasaya gönderildi Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri West west Kurulum bekliyor · son geçerlilik 5 Aralık 2026 İlk personel ayarlı Kasa programı: Eski kasa (Gafdigi) Bilgisayara kur İlk personeli ayarla Şube işlemleri East east Kasa kurulu değil İlk personel ayarlı değil Uzaktan için şube anahtarı bekleniyor Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Şube işlemleri Çınarlı Şube cinarli Kapalı Kasa kurulu değil İlk personel ayarlı değil Kasa programı: AsilPOS Şube işlemleri Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç"
+  },
+  "pencere": null
+ },
+ "parça: personel penceresi, yok": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "5b61fef9eb580bc295e59a39ae48cc7ba8b24f115dfb67282710ed5816ac9b51",
+   "metin": "East: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  },
+  "pencere": null
+ },
+ "parça: personel penceresi, ayarlı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "a105c39a50c2f6dc28a9d5c527a6a3323c84f7a10d2d6f3c61d1c3e7f8fce340",
+   "metin": "West: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel ayarlı. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydı sil"
+  },
+  "pencere": null
+ },
+ "parça: personel penceresi, gönderildi": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "77c98f2b38855091df5b0e7d961aa14ddf1e2efc5e0dd24cdfc583e97c3288e2",
+   "metin": "South: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel kasaya gönderildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydı sil"
+  },
+  "pencere": null
+ },
+ "parça: personel penceresi, teslim": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "82e801408dc31fef1006e1205bd903e384b549fb4590339f1fe7136d2edc35a7",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydı sil"
+  },
+  "pencere": null
+ },
+ "parça: serbest penceresi, canlı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "4f5e899649a2947739faebeaa3b961b2427130e0783e50ad0f29d7103bb417fe",
+   "metin": "North: kasayı serbest bırak Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir. Önemli: North canlı: son 7 günde kasadan gün sonu geldi Serbest bırakınca bugünkü kasa gün sonunu Asil yönetim paneline gönderemez. Yalnız kasa bilgisayarı değişiyorsa ya da kasa kayıpsa devam edin. Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: kasanın yeniden bağlanması yeni kurulum ister. Onay için şubenin adını yazın: North Parolanız Vazgeç Kasayı serbest bırak"
+  },
+  "pencere": null
+ },
+ "parça: serbest penceresi, ortamdaki anahtar": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "7b8200c15fa8b566cd082175c2aacc734594d0b69821ddbda7dacda330d542d2",
+   "metin": "South: kasayı serbest bırak Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir. Dikkat: Bu şubenin anahtarı sunucunun ortam değişkeninde (eski kurulum) Yeni anahtar panelde saklanır ve ortamdakinin önüne geçer; ortamdaki anahtar bu şube için bir daha kullanılmaz. Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: kasanın yeniden bağlanması yeni kurulum ister. Onay için şubenin adını yazın: South Parolanız Vazgeç Kasayı serbest bırak"
+  },
+  "pencere": null
+ },
+ "parça: kur penceresi": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "720fbfe8f10e1f9b4fa346bb9e856650b5283f1a90c359cd80c5e4e7951beee8",
+   "metin": "West: bilgisayara kur Kurulum bağlantısı 14 gün geçerli, tek kurulumluktur; yenisi eskisini iptal eder. Şubenin e-postası Kurulum bağlantısı buraya gider; şubenin panel hesabı yoksa bu adresle açılır. Vazgeç Bağlantıyı gönder"
+  },
+  "pencere": null
+ },
+ "parça: kur penceresi, gönderiliyor": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "cf7ea7b37d2bf57ccd991c210ee2cb28b2f8f301cd1a9de4f78b02c08b8b2af4",
+   "metin": "West: bilgisayara kur Kurulum bağlantısı 14 gün geçerli, tek kurulumluktur; yenisi eskisini iptal eder. Şubenin e-postası Kurulum bağlantısı buraya gider; şubenin panel hesabı yoksa bu adresle açılır. Vazgeç Gönderiliyor…"
+  },
+  "pencere": null
+ },
+ "parça: hızlı ekle": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "b627266eea2caf9776e660f0260792e836f708315f449a09347f8e97e17f5e6a",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç"
+  },
+  "pencere": null
+ },
+ "parça: kurulum sonucu": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "0fc7f1f5d6340b056ac1e71dcb0f2ae1c855d71ee2ab71ca73b77b9d206bdc1f",
+   "metin": "West: kasa kurulumu Tamam: Kurulum bağlantısı west@ornek.com adresine gönderildi Şube West (west) Şubenin e-postası west@ornek.com Kasada giriş hesabı asil@ornek.com (asıl yönetici) Son geçerlilik 5 Aralık 2026 https://ornek.com/indir?kod=abc Bağlantıyı kopyala Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin. İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır. Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar. Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse asil@ornek.com hesabıyla girin. Tamam"
+  },
+  "pencere": null
+ },
+ "parça: kurulum sonucu, hesap açıldı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "48d13d1ce4c15fef37953fddedac97e29e0322b8cf700aff5ed7f8ff11d4e914",
+   "metin": "West: kasa kurulumu Tamam: Kurulum bağlantısı west@ornek.com adresine gönderildi Dikkat: Uzaktan için şube anahtarı bekleniyor Ayrıntı Gizle Kasa yine kurulur, satış ve gün sonu çalışır; uzaktan yönetim ve bulut yedeği anahtar olmadan açılmaz. Mağaza ve yurt dışı şubesinin kasasına kafelerin ortak Uzaktan anahtarı gitmez; şubenin kendi anahtarı gider. Anahtarı kasayı kurmadan önce tanımlayın: kurulumla birlikte gider. Kasa Uzaktan&#x27;sız kurulduysa adres ve şube anahtarı kasada Yönetim › Bağlantı bilgileri › AsilPOS Uzaktan&#x27;a yazılır. Teknik ayrıntı (geliştirici için) X_WEST: en az 32 karakter, ortak anahtardan ve öbür şubelerinkinden farklı. Önce panelin ortamına eklenir ve panel yeniden yayınlanır; kasa anahtarı alınca AsilPOS Uzaktan&#x27;ın projesine aynı ad ve değerle. Şube West (west) Şubenin e-postası west@ornek.com Kasada giriş hesabı other@ornek.com (asıl yönetici) Son geçerlilik 5 Aralık 2026 https://ornek.com/indir?kod=abc Bağlantıyı kopyala Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin. İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır. Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar. Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse other@ornek.com hesabıyla girin. Şubenin panel hesabı açıldı; davet bağlantısı aynı e-postada. Tamam"
+  },
+  "pencere": null
+ },
+ "parça: kurulum sonucu, e-posta gitmedi": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "486ff2c3b4e43b5dafc4d1cf12c0a14fdb5dd971394d918b583af7ec60e9db0d",
+   "metin": "West: kasa kurulumu Dikkat: E-posta gitmedi Bağlantıyı kopyalayıp şubeye kendiniz iletin. Neden: SMTP 550 Şube West (west) Şubenin e-postası west@ornek.com Kasada giriş hesabı asil@ornek.com (asıl yönetici) Son geçerlilik 5 Aralık 2026 https://ornek.com/indir?kod=abc Bağlantıyı kopyala Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin. İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır. Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar. Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse asil@ornek.com hesabıyla girin. Şubenin panel hesabı açıldı. E-posta gönderilmedi: bağlantıyı siz iletin. Tamam"
+  },
+  "pencere": null
+ },
+ "parça: kurulum sonucu, e-posta gitmedi, hesap var": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "0a40826d16ab4843dd479a2571cf3d28045ad0cdc33e2eb8357223a50168246e",
+   "metin": "West: kasa kurulumu Dikkat: E-posta gitmedi Bağlantıyı kopyalayıp şubeye kendiniz iletin. Neden: SMTP 550 Şube West (west) Şubenin e-postası west@ornek.com Kasada giriş hesabı asil@ornek.com (asıl yönetici) Son geçerlilik 5 Aralık 2026 https://ornek.com/indir?kod=abc Bağlantıyı kopyala Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin. İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır. Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar. Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse asil@ornek.com hesabıyla girin. Tamam"
+  },
+  "pencere": null
+ },
+ "parça: durum, açık": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "d9343e8f25d639dedf2ac9df8d989e4587a62ef0e5ce3e59055788fc761166b8",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat"
+  },
+  "pencere": null
+ },
+ "parça: durum, canlı, tek yönetici": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "d9343e8f25d639dedf2ac9df8d989e4587a62ef0e5ce3e59055788fc761166b8",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat"
+  },
+  "pencere": null
+ },
+ "parça: durum, iki yönetici": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "d9343e8f25d639dedf2ac9df8d989e4587a62ef0e5ce3e59055788fc761166b8",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat"
+  },
+  "pencere": null
+ },
+ "parça: durum, kapalı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "893747bfb8186cf81d605461e7220c78a4c2d14a82360963926c0eeb6fa1808e",
+   "metin": "Açık / kapalı Şube kapalı: seçicide ve toplamlarda görünmez, kayıtları durur. Şubeyi yeniden aç"
+  },
+  "pencere": null
+ },
+ "parça: durum, kapalı, kasasız": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "b291c05a770ec64d4325efedb3959610c30606748628ee33a4fcb6c2eadc94b5",
+   "metin": "Açık / kapalı Şube kapalı: seçicide ve toplamlarda görünmez, kayıtları durur. Şubeyi yeniden aç Şubenin kasa kaynağını seçin (AsilPOS)"
+  },
+  "pencere": null
+ },
+ "parça: durum, sabit": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "49e0b33ba645c9860cc37f71cf613af0906beee0b2d045eba7feb9cc5e86d437",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat North kapatılamaz: panelin ciroyu bölmesi buna bağlı"
+  },
+  "pencere": null
+ },
+ "parça: durum, son açık": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "7c0abad9ec2fe23b0b6259069997755ba0da9bd652ccca07c7fae216fb392ce7",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat En az bir şube açık kalmalı"
+  },
+  "pencere": null
+ },
+ "parça: program, açık": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e057ce5c8c8bc777f5163dc279d061b18d05a1accbf952c9a3bfcb3df84d92df",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet"
+  },
+  "pencere": null
+ },
+ "parça: program, canlı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e057ce5c8c8bc777f5163dc279d061b18d05a1accbf952c9a3bfcb3df84d92df",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet"
+  },
+  "pencere": null
+ },
+ "parça: program, eski kasa": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e360c0e4757bc86b1c002b76614b09f68e7cf6ccd7425cced57946edd799720c",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı Eski kasa (Gafdigi) AsilPOS Kasa yok Kaydet"
+  },
+  "pencere": null
+ },
+ "parça: program, sabit": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "1937fff2b0e513f521e414f2787e601d113287dcfb92b6bad62acf778e12ad9e",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Bu kaydın türü değiştirilemez. Kasa programı AsilPOS Kasa yok Kaydet"
+  },
+  "pencere": null
+ },
+ "parça: program, kanal": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "814c936e3e020537e17ddf70ed79a8c75978fc4a706066744df2165aa0847238",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet"
+  },
+  "pencere": null
+ },
+ "parça: sil, kayıtsız": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "318fdb370d422424b0b6180553aac015717529e47445bc24edaabb7c9766a913",
+   "metin": "Şubeyi sil Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için). Şubeyi sil"
+  },
+  "pencere": null
+ },
+ "parça: sil, silinemez": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "6e7102d401f513c6012af9c8798fa5aa7c848b905401bc3266cd151678500be3",
+   "metin": "Şubeyi sil Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için). Şubeyi sil North silinemez"
+  },
+  "pencere": null
+ },
+ "parça: sil, açık şube": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e3a98c36535b95e71c70152f9122421cd04f113d71413a66e97a1a15ec2238a0",
+   "metin": "Şubeyi sil Bu şubeye yazılmış 12.345 kayıt var: şube Silinenler&#x27;e taşınır. Şube hiçbir listede, seçicide ve kasada görünmez; para tutarları “Tümü”den düşer. Kayıtları 30 gün kesin durur ve bu sürede geri alınır. Kalıcı silme Silinenler&#x27;den yapılır. Dikkat: Önce şubeyi kapatın Açık / kapalı Açık şube Silinenler&#x27;e taşınmaz. Kapatınca kasa kurulum bağlantıları iptal olur. 1. Kayıtları indirin Kayıtları indir 2. Şubenin adını yazın Onay için “South” yazın. 3. Silinenler&#x27;e taşıyın Silinenler&#x27;e taşı"
+  },
+  "pencere": null
+ },
+ "parça: sil, kapalı şube": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "c8c1a624ff7499bb8627437360f1fd1151e7d5bae81145beb58deadc89efb87f",
+   "metin": "Şubeyi sil Bu şubeye yazılmış 1 kayıt var: şube Silinenler&#x27;e taşınır. Şube hiçbir listede, seçicide ve kasada görünmez; para tutarları “Tümü”den düşer. Kayıtları 30 gün kesin durur ve bu sürede geri alınır. Kalıcı silme Silinenler&#x27;den yapılır. 1. Kayıtları indirin Kayıtları indir 2. Şubenin adını yazın Onay için “Çınarlı Şube” yazın. 3. Silinenler&#x27;e taşıyın Silinenler&#x27;e taşı Önce kayıtları indirin."
+  },
+  "pencere": null
+ },
+ "parça: yöneticiler": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": null
+ },
+ "parça: yöneticiler, boş": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "0bb20a4450b722e95e0d0411bf2e805e7c30dcb1d75c031adbfcd286f35b9631",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle Bu şubeyle sınırlı yönetici yok. Bütün şubeleri görenler Person 1 (asıl yönetici)"
+  },
+  "pencere": null
+ },
+ "parça: yöneticiler, kapalı şube": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "ca7b2e9890d2dbbedd58123e8873c846d3c0fa29e0d2af3e8b99eeda0d8c4245",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle Kapalı şubeye yeni yönetici eklenmez; önce şubeyi açın. P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": null
+ },
+ "parça: davet penceresi": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "a50e2adac5d0bd90973ce5669079fa5381acaab103851ddadab067eb64e2a396",
+   "metin": "Bu şubeye yönetici ekle Yeni yönetici yalnız South şubesini görür. Parolasını davet bağlantısıyla kendisi kurar. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz. Vazgeç Davet et"
+  },
+  "pencere": null
+ },
+ "parça: davet penceresi, İngilizce şube": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "0895731f567abdff5236431ef2fb37602cd0f9662a9fe0ffa8683f2f8cbc72b0",
+   "metin": "Bu şubeye yönetici ekle Yeni yönetici yalnız South şubesini görür. Parolasını davet bağlantısıyla kendisi kurar. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Şubeleri İngilizce: kalan ekranlar çevrilince Varsayılan İngilizce olacak. Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz. Vazgeç Davet et"
+  },
+  "pencere": null
+ },
+ "parça: var olan penceresi": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "db32c07a26c9991827e3ea42efc234458fbfb8d5ab70b10f161679ebf127b9eb",
+   "metin": "Var olan yöneticiye bu şubeyi ekle Person 8 person8@ornek.com · North Person 9 person9@ornek.com · East Yurt dışı şubesi yalnız tek başına verilebilir. Vazgeç Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "parça: var olan penceresi, boş": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "4e7d40f6ddc8f755d5381578a41dc21fd273be08b37b95319aae1c0a32c71aef",
+   "metin": "Var olan yöneticiye bu şubeyi ekle Şubelerle sınırlı başka yönetici yok. Bütün şubeleri gören bir yöneticiyi bu şubeyle sınırlamak için listedeki &#x27;Yalnız bu şubeyle sınırla&#x27;yı kullanın. Kapat"
+  },
+  "pencere": null
+ },
+ "kur, kurulu kasa sorusu, gün var": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "d790f32c367899db8738d9266a166c096b8e67eee799dfc0914b140a455f68a2",
+   "metin": "Fiziksel şubeler Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi. 5 şube North tuzla Kasa kurulu · son gün 24 Kasım 2026 İlk personel teslim edildi Kasa programı: AsilPOS · Yeni kurulum bağlantısı bekliyor, son geçerlilik 5 Aralık 2026 Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri South marina Kasa kurulu · henüz gün sonu gelmedi İlk personel kasaya gönderildi Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri West west Kurulum bekliyor · son geçerlilik 5 Aralık 2026 İlk personel ayarlı Kasa programı: Eski kasa (Gafdigi) Bilgisayara kur İlk personeli ayarla Şube işlemleri East east Kasa kurulu değil İlk personel ayarlı değil Uzaktan için şube anahtarı bekleniyor Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Şube işlemleri Çınarlı Şube cinarli Kapalı Kasa kurulu değil İlk personel ayarlı değil Kasa programı: AsilPOS Şube işlemleri Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç North: yeni kurulum Bu şubede kurulu bir kasa var (son gün 24 Kasım 2026). Yeni kurulum eski kasanın yerine geçer. Vazgeç Yine de kur"
+  },
+  "pencere": null
+ },
+ "kur, kurulu kasa sorusu, gün yok": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "f778051e702fa6fa4381007d2286f1d54d4320bb54b8cb4f1b4cb4e5efeab04c",
+   "metin": "Fiziksel şubeler Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi. 5 şube North tuzla Kasa kurulu · son gün 24 Kasım 2026 İlk personel teslim edildi Kasa programı: AsilPOS · Yeni kurulum bağlantısı bekliyor, son geçerlilik 5 Aralık 2026 Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri South marina Kasa kurulu · henüz gün sonu gelmedi İlk personel kasaya gönderildi Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri West west Kurulum bekliyor · son geçerlilik 5 Aralık 2026 İlk personel ayarlı Kasa programı: Eski kasa (Gafdigi) Bilgisayara kur İlk personeli ayarla Şube işlemleri East east Kasa kurulu değil İlk personel ayarlı değil Uzaktan için şube anahtarı bekleniyor Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Şube işlemleri Çınarlı Şube cinarli Kapalı Kasa kurulu değil İlk personel ayarlı değil Kasa programı: AsilPOS Şube işlemleri Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç South: bilgisayara kur Kurulum bağlantısı 14 gün geçerli, tek kurulumluktur; yenisi eskisini iptal eder. Şubenin e-postası Kurulum bağlantısı buraya gider; şubenin panel hesabı yoksa bu adresle açılır. Vazgeç Bağlantıyı gönder"
+  },
+  "pencere": {
+   "ozet": "8aa19c9ba46acf07023d0b4c02b2c77b4dca5f73a9cb4bbff344be88cd0daa40",
+   "metin": "Fiziksel şubeler Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi. 5 şube North tuzla Kasa kurulu · son gün 24 Kasım 2026 İlk personel teslim edildi Kasa programı: AsilPOS · Yeni kurulum bağlantısı bekliyor, son geçerlilik 5 Aralık 2026 Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri South marina Kasa kurulu · henüz gün sonu gelmedi İlk personel kasaya gönderildi Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri West west Kurulum bekliyor · son geçerlilik 5 Aralık 2026 İlk personel ayarlı Kasa programı: Eski kasa (Gafdigi) Bilgisayara kur İlk personeli ayarla Şube işlemleri East east Kasa kurulu değil İlk personel ayarlı değil Uzaktan için şube anahtarı bekleniyor Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Şube işlemleri Çınarlı Şube cinarli Kapalı Kasa kurulu değil İlk personel ayarlı değil Kasa programı: AsilPOS Şube işlemleri Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç South: yeni kurulum Bu şubede kurulu bir kasa var (henüz gün sonu gelmedi). Yeni kurulum eski kasanın yerine geçer. Vazgeç Yine de kur"
+  }
+ },
+ "kur, gönderildi": {
+  "gonderilen": [
+   {
+    "ad": "sendBranchInstall",
+    "arg": [
+     {
+      "id": "west",
+      "email": "west@ornek.com"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "9c67fa1ed8c2ecdc6b1aa3333fa71feb0ea84c6882d6342fb1be47d869a17fe9",
+   "metin": "Fiziksel şubeler Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi. 5 şube North tuzla Kasa kurulu · son gün 24 Kasım 2026 İlk personel teslim edildi Kasa programı: AsilPOS · Yeni kurulum bağlantısı bekliyor, son geçerlilik 5 Aralık 2026 Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri South marina Kasa kurulu · henüz gün sonu gelmedi İlk personel kasaya gönderildi Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri West west Kurulum bekliyor · son geçerlilik 5 Aralık 2026 İlk personel ayarlı Kasa programı: Eski kasa (Gafdigi) Bilgisayara kur İlk personeli ayarla Şube işlemleri East east Kasa kurulu değil İlk personel ayarlı değil Uzaktan için şube anahtarı bekleniyor Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Şube işlemleri Çınarlı Şube cinarli Kapalı Kasa kurulu değil İlk personel ayarlı değil Kasa programı: AsilPOS Şube işlemleri Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç West: kasa kurulumu Tamam: Kurulum bağlantısı west@ornek.com adresine gönderildi Şube West (west) Şubenin e-postası west@ornek.com Kasada giriş hesabı asil@ornek.com (asıl yönetici) Son geçerlilik 5 Aralık 2026 https://ornek.com/indir?kod=abc Bağlantıyı kopyala Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin. İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır. Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar. Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse asil@ornek.com hesabıyla girin. Tamam"
+  },
+  "pencere": null
+ },
+ "kur, ret": {
+  "gonderilen": [
+   {
+    "ad": "sendBranchInstall",
+    "arg": [
+     {
+      "id": "west"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "cb36f76fa3a24c44234144e0bbd3f9dc8b47d221b13c0ce3f4b50f9a8081f0db",
+   "metin": "Fiziksel şubeler Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi. 5 şube North tuzla Kasa kurulu · son gün 24 Kasım 2026 İlk personel teslim edildi Kasa programı: AsilPOS · Yeni kurulum bağlantısı bekliyor, son geçerlilik 5 Aralık 2026 Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri South marina Kasa kurulu · henüz gün sonu gelmedi İlk personel kasaya gönderildi Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri West west Kurulum bekliyor · son geçerlilik 5 Aralık 2026 İlk personel ayarlı Kasa programı: Eski kasa (Gafdigi) Bilgisayara kur İlk personeli ayarla Şube işlemleri East east Kasa kurulu değil İlk personel ayarlı değil Uzaktan için şube anahtarı bekleniyor Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Şube işlemleri Çınarlı Şube cinarli Kapalı Kasa kurulu değil İlk personel ayarlı değil Kasa programı: AsilPOS Şube işlemleri Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç West: bilgisayara kur Kurulum bağlantısı 14 gün geçerli, tek kurulumluktur; yenisi eskisini iptal eder. Şubenin e-postası Kurulum bağlantısı buraya gider; şubenin panel hesabı yoksa bu adresle açılır. Vazgeç Bağlantıyı gönder"
+  },
+  "pencere": null
+ },
+ "kur, sunucu onay ister": {
+  "gonderilen": [
+   {
+    "ad": "sendBranchInstall",
+    "arg": [
+     {
+      "id": "west",
+      "email": "west@ornek.com"
+     }
+    ]
+   },
+   {
+    "ad": "sendBranchInstall",
+    "arg": [
+     {
+      "id": "west",
+      "email": "west@ornek.com",
+      "confirmReplace": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kurulu kasa: Ask first"
+   }
+  ],
+  "html": {
+   "ozet": "72844886e189429055f41b12d734db18e00f1140e38d0f30970eb24d0ce8a8eb",
+   "metin": "Fiziksel şubeler Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi. 5 şube North tuzla Kasa kurulu · son gün 24 Kasım 2026 İlk personel teslim edildi Kasa programı: AsilPOS · Yeni kurulum bağlantısı bekliyor, son geçerlilik 5 Aralık 2026 Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri South marina Kasa kurulu · henüz gün sonu gelmedi İlk personel kasaya gönderildi Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri West west Kurulum bekliyor · son geçerlilik 5 Aralık 2026 İlk personel ayarlı Kasa programı: Eski kasa (Gafdigi) Bilgisayara kur İlk personeli ayarla Şube işlemleri East east Kasa kurulu değil İlk personel ayarlı değil Uzaktan için şube anahtarı bekleniyor Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Şube işlemleri Çınarlı Şube cinarli Kapalı Kasa kurulu değil İlk personel ayarlı değil Kasa programı: AsilPOS Şube işlemleri Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç West: yeni kurulum Ask first Vazgeç Yine de kur"
+  },
+  "pencere": {
+   "ozet": "72844886e189429055f41b12d734db18e00f1140e38d0f30970eb24d0ce8a8eb",
+   "metin": "Fiziksel şubeler Her şubenin AsilPOS kasası: kurulu mu, kurulum bekliyor mu, son gün sonu ne zaman geldi. 5 şube North tuzla Kasa kurulu · son gün 24 Kasım 2026 İlk personel teslim edildi Kasa programı: AsilPOS · Yeni kurulum bağlantısı bekliyor, son geçerlilik 5 Aralık 2026 Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri South marina Kasa kurulu · henüz gün sonu gelmedi İlk personel kasaya gönderildi Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Kasayı serbest bırak Şube işlemleri West west Kurulum bekliyor · son geçerlilik 5 Aralık 2026 İlk personel ayarlı Kasa programı: Eski kasa (Gafdigi) Bilgisayara kur İlk personeli ayarla Şube işlemleri East east Kasa kurulu değil İlk personel ayarlı değil Uzaktan için şube anahtarı bekleniyor Kasa programı: AsilPOS Bilgisayara kur İlk personeli ayarla Şube işlemleri Çınarlı Şube cinarli Kapalı Kasa kurulu değil İlk personel ayarlı değil Kasa programı: AsilPOS Şube işlemleri Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu aç West: yeni kurulum Ask first Vazgeç Yine de kur"
+  }
+ },
+ "kur penceresi, boş": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "720fbfe8f10e1f9b4fa346bb9e856650b5283f1a90c359cd80c5e4e7951beee8",
+   "metin": "West: bilgisayara kur Kurulum bağlantısı 14 gün geçerli, tek kurulumluktur; yenisi eskisini iptal eder. Şubenin e-postası Kurulum bağlantısı buraya gider; şubenin panel hesabı yoksa bu adresle açılır. Vazgeç Bağlantıyı gönder"
+  },
+  "pencere": null
+ },
+ "kur penceresi, bozuk adres": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "3b915d5358bd82dc65af9465300441a14b0a119ac379b40cdbdd9c61667d884d",
+   "metin": "West: bilgisayara kur Kurulum bağlantısı 14 gün geçerli, tek kurulumluktur; yenisi eskisini iptal eder. Şubenin e-postası E-posta adresi geçersiz Vazgeç Bağlantıyı gönder"
+  },
+  "pencere": null
+ },
+ "kur penceresi, geçerli": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "023073c6e189eaf469038a86bbeb78270bf7e5904235d5b19726b1cb60a2cf99",
+   "metin": "West: bilgisayara kur Kurulum bağlantısı 14 gün geçerli, tek kurulumluktur; yenisi eskisini iptal eder. Şubenin e-postası Kurulum bağlantısı buraya gider; şubenin panel hesabı yoksa bu adresle açılır. Vazgeç Bağlantıyı gönder"
+  },
+  "pencere": null
+ },
+ "personel kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchStaff",
+    "arg": [
+     {
+      "id": "east",
+      "personel": [
+       {
+        "rol": "patron",
+        "ad": "Person A",
+        "pin": "4821"
+       },
+       {
+        "rol": "mudur",
+        "ad": "Person B",
+        "pin": "5930"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "beklerken",
+    "metin": "East: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydediliyor…"
+   },
+   {
+    "tur": "success",
+    "metin": "East: ilk personel ayarlandı"
+   }
+  ],
+  "html": {
+   "ozet": "983500792042a7afed5bafeb6e31b8c5290483d70f7d3500b7fe359750487eb3",
+   "metin": "East: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "983500792042a7afed5bafeb6e31b8c5290483d70f7d3500b7fe359750487eb3",
+   "metin": "East: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ },
+ "personel sil": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchStaff",
+    "arg": [
+     {
+      "id": "west",
+      "personel": []
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "West: ilk personel silindi"
+   }
+  ],
+  "html": {
+   "ozet": "a105c39a50c2f6dc28a9d5c527a6a3323c84f7a10d2d6f3c61d1c3e7f8fce340",
+   "metin": "West: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel ayarlı. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydı sil"
+  },
+  "pencere": {
+   "ozet": "a105c39a50c2f6dc28a9d5c527a6a3323c84f7a10d2d6f3c61d1c3e7f8fce340",
+   "metin": "West: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel ayarlı. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydı sil"
+  }
+ },
+ "personel ret": {
+  "gonderilen": [
+   {
+    "ad": "saveBranchStaff",
+    "arg": [
+     {
+      "id": "east",
+      "personel": [
+       {
+        "rol": "patron",
+        "ad": "Person A",
+        "pin": "4821"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "e42574a11c7b7ee85e17f9f8ab1c01c4e713770fda21b0ac75b6770bcb87a378",
+   "metin": "East: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "e42574a11c7b7ee85e17f9f8ab1c01c4e713770fda21b0ac75b6770bcb87a378",
+   "metin": "East: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ },
+ "serbest bırak": {
+  "gonderilen": [
+   {
+    "ad": "releaseBranchTill",
+    "arg": [
+     {
+      "id": "tuzla",
+      "ad": " NORTH "
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "beklerken",
+    "metin": "North: kasayı serbest bırak Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir. Önemli: North canlı: son 7 günde kasadan gün sonu geldi Serbest bırakınca bugünkü kasa gün sonunu Asil yönetim paneline gönderemez. Yalnız kasa bilgisayarı değişiyorsa ya da kasa kayıpsa devam edin. Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: kasanın yeniden bağlanması yeni kurulum ister. Onay için şubenin adını yazın: North Parolanız Vazgeç Bekleyin…"
+   },
+   {
+    "tur": "success",
+    "metin": "North: kasa serbest bırakıldı",
+    "aciklama": "Yeni bilgisayar şubeyi kasa açılışında seçebilir."
+   }
+  ],
+  "html": {
+   "ozet": "5a3e529b9b5bd3bf8d866385b053f37d8bdb38f02e2b672a32bc1eced418e0da",
+   "metin": "North: kasayı serbest bırak Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir. Önemli: North canlı: son 7 günde kasadan gün sonu geldi Serbest bırakınca bugünkü kasa gün sonunu Asil yönetim paneline gönderemez. Yalnız kasa bilgisayarı değişiyorsa ya da kasa kayıpsa devam edin. Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: kasanın yeniden bağlanması yeni kurulum ister. Onay için şubenin adını yazın: North Parolanız Vazgeç Kasayı serbest bırak"
+  },
+  "pencere": null
+ },
+ "serbest bırak, ret": {
+  "gonderilen": [
+   {
+    "ad": "releaseBranchTill",
+    "arg": [
+     {
+      "id": "tuzla",
+      "ad": "North"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "45e8dc00eb2ff60c98de964fa3331950085d4750673fefd15c3f74461ea90a1f",
+   "metin": "North: kasayı serbest bırak Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir. Önemli: North canlı: son 7 günde kasadan gün sonu geldi Serbest bırakınca bugünkü kasa gün sonunu Asil yönetim paneline gönderemez. Yalnız kasa bilgisayarı değişiyorsa ya da kasa kayıpsa devam edin. Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: kasanın yeniden bağlanması yeni kurulum ister. Onay için şubenin adını yazın: North Parolanız Vazgeç Kasayı serbest bırak"
+  },
+  "pencere": null
+ },
+ "serbest bırak, ad tutmuyor": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "0dcdc5a4803663b61d76a7bf64cae3451b50e0fded82ce4596777d4b20fedc7d",
+   "metin": "North: kasayı serbest bırak Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir. Önemli: North canlı: son 7 günde kasadan gün sonu geldi Serbest bırakınca bugünkü kasa gün sonunu Asil yönetim paneline gönderemez. Yalnız kasa bilgisayarı değişiyorsa ya da kasa kayıpsa devam edin. Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: kasanın yeniden bağlanması yeni kurulum ister. Onay için şubenin adını yazın: North Parolanız Vazgeç Kasayı serbest bırak"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, açık": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "42c3936ceb5f3062546b2a40dcaf9564efcbb8f9cccdecc4e8d26f2612f8cfbe",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Adreste ve kayıtlarda geçer; sonradan değişmez. Küçük harf, rakam ve tire. Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değiştirilebilir. Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, boş gönderim": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "9525ded19e786cf07e423eea4be370d10d773e3592d24898c26bf2c3c43ebdaf",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Şube adı gerekli Kimlik Şube kimliği gerekli Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değiştirilebilir. Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, bozuk alanlar": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "79813062a23f27a08d218d5b79803f53ac91073396daa056d4317169d7e4f237",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Şube kimliği harfle başlamalı; yalnız küçük harf, rakam ve tire içerebilir Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) POS oranı en çok %10 olabilir Açılış günü Boş bırakılabilir. Şubenin e-postası E-posta adresi geçersiz İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Patron: ad gerekli Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle ve kurulum gönder"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, uzun kimlik": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "3fc95e98a8326fd27dcad8d0dc1a1e051eb73ba82e05a35743ae965fa84ca4e5",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Şube kimliği en çok 24 karakter olabilir Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değiştirilebilir. Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, ayrılmış kimlik": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "7618152a5a52c9fb0a68df19837808e5985c7d82747047a4027793259a4596af",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Adreste ve kayıtlarda geçer; sonradan değişmez. Küçük harf, rakam ve tire. Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değiştirilebilir. Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, oran yazılmamış": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "4b59c673926cf3a412a809c4a50e8bb3a1537f26a2c0845f3ecb34cb5aedab42",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Şube adı gerekli Kimlik Şube kimliği gerekli Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) POS oranını yüzde olarak yazın (ör. 2) Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, online": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "162712e43fd3ccfcb8f991e33488163e3e8d9f26a7c75e5f08079e2e7ef7c288",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Adreste ve kayıtlarda geçer; sonradan değişmez. Küçük harf, rakam ve tire. Tür Şube Online kanal Kasa programı Kasa yok Online kanalın kasası yok. Açılış günü Boş bırakılabilir. Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, online kaydet": {
+  "gonderilen": [
+   {
+    "ad": "createBranch",
+    "arg": [
+     {
+      "id": "web-shop",
+      "name": "Web shop",
+      "kind": "online",
+      "posSource": "yok",
+      "openedOn": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Web shop eklendi"
+   }
+  ],
+  "html": {
+   "ozet": "42c3936ceb5f3062546b2a40dcaf9564efcbb8f9cccdecc4e8d26f2612f8cfbe",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Adreste ve kayıtlarda geçer; sonradan değişmez. Küçük harf, rakam ve tire. Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değiştirilebilir. Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, kaydet": {
+  "gonderilen": [
+   {
+    "ad": "createBranch",
+    "arg": [
+     {
+      "id": "hill",
+      "name": "Hill",
+      "kind": "fiziksel",
+      "posSource": "asilpos",
+      "openedOn": "2026-12-01",
+      "posRate": 0.02,
+      "email": "hill@ornek.com",
+      "personel": [
+       {
+        "rol": "patron",
+        "ad": "Person A",
+        "pin": "4821"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "beklerken",
+    "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Adreste ve kayıtlarda geçer; sonradan değişmez. Küçük harf, rakam ve tire. Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değiştirilebilir. Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Ekleniyor…"
+   },
+   {
+    "tur": "success",
+    "metin": "Hill eklendi"
+   }
+  ],
+  "html": {
+   "ozet": "42c3936ceb5f3062546b2a40dcaf9564efcbb8f9cccdecc4e8d26f2612f8cfbe",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Adreste ve kayıtlarda geçer; sonradan değişmez. Küçük harf, rakam ve tire. Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değiştirilebilir. Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "hızlı ekle, ret": {
+  "gonderilen": [
+   {
+    "ad": "createBranch",
+    "arg": [
+     {
+      "id": "hill",
+      "name": "Hill",
+      "kind": "fiziksel",
+      "posSource": "asilpos",
+      "openedOn": null,
+      "posRate": 0.02
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "cd1a36b523d02e6e8030d22b7a40fdc18eb4f0bcfb2a2208f3bb872cc5ed106e",
+   "metin": "Hızlı ekle Türkiye&#x27;de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider. Formu kapat Şube adı Kimlik Adreste ve kayıtlarda geçer; sonradan değişmez. Küçük harf, rakam ve tire. Tür Şube Online kanal Kasa programı AsilPOS Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS&#x27;a geçiş sonra şubenin Şube işlemleri sayfasında. Banka POS oranı (%) Bankanın kart satışından kestiği oran; sonradan değiştirilebilir. Açılış günü Boş bırakılabilir. Şubenin e-postası Yazılırsa şubenin panel hesabı bu adresle açılır ve kasa kurulum bağlantısı buraya gider. Boş bırakılabilir. İlk personel (isteğe bağlı) Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur ve kasa aldığını onaylayınca silinir. Boş bırakılırsa kasa PIN&#x27;leri kendisi sorar. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Şu anki şubeler: North · South · West · East · Çınarlı Şube · example.org · Shop online Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "bağlantı kopyala": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Bağlantı kopyalandı"
+   }
+  ],
+  "html": {
+   "ozet": "0fc7f1f5d6340b056ac1e71dcb0f2ae1c855d71ee2ab71ca73b77b9d206bdc1f",
+   "metin": "West: kasa kurulumu Tamam: Kurulum bağlantısı west@ornek.com adresine gönderildi Şube West (west) Şubenin e-postası west@ornek.com Kasada giriş hesabı asil@ornek.com (asıl yönetici) Son geçerlilik 5 Aralık 2026 https://ornek.com/indir?kod=abc Bağlantıyı kopyala Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin. İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır. Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar. Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse asil@ornek.com hesabıyla girin. Tamam"
+  },
+  "pencere": null
+ },
+ "bağlantı kopyala, izin yok": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kopyalanamadı"
+   }
+  ],
+  "html": {
+   "ozet": "0fc7f1f5d6340b056ac1e71dcb0f2ae1c855d71ee2ab71ca73b77b9d206bdc1f",
+   "metin": "West: kasa kurulumu Tamam: Kurulum bağlantısı west@ornek.com adresine gönderildi Şube West (west) Şubenin e-postası west@ornek.com Kasada giriş hesabı asil@ornek.com (asıl yönetici) Son geçerlilik 5 Aralık 2026 https://ornek.com/indir?kod=abc Bağlantıyı kopyala Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin. İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır. Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar. Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse asil@ornek.com hesabıyla girin. Tamam"
+  },
+  "pencere": null
+ },
+ "kapat, soru": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "fb37e728cd05bba68bf11ebec28cc770d440498c8a838493f83c45a3527e7d79",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat South kapatılsın mı? Önemli: South canlı: son 7 günde kasadan gün sonu geldi Bu şubenin kasası çalışıyor. Bu işlem bugünkü kasayı etkileyebilir; emin değilseniz vazgeçin. Dikkat: Bu şube Person 2 adlı yöneticinin tek açık şubesi: şube kapanınca bu yönetici giriş yapamaz. Şube seçicide ve toplamlarda görünmez; kayıtları silinmez, sonra yeniden açılabilir. Bekleyen kasa kurulum bağlantıları iptal olur, kurulu kasanın anahtarı değişmez. Vazgeç Kapat"
+  },
+  "pencere": null
+ },
+ "kapat, soru, iki yönetici": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "0e719b3f44ddb60095d58901b1d36dbce4c93ec42038f5bb554806ee0e795031",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat South kapatılsın mı? Dikkat: Bu şube Person 2 ve Person 3 adlı yöneticilerin tek açık şubesi: şube kapanınca bu yöneticiler giriş yapamaz. Şube seçicide ve toplamlarda görünmez; kayıtları silinmez, sonra yeniden açılabilir. Bekleyen kasa kurulum bağlantıları iptal olur, kurulu kasanın anahtarı değişmez. Vazgeç Kapat"
+  },
+  "pencere": null
+ },
+ "kapat": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "marina",
+      "active": false
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South kapatıldı"
+   }
+  ],
+  "html": {
+   "ozet": "d9343e8f25d639dedf2ac9df8d989e4587a62ef0e5ce3e59055788fc761166b8",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat"
+  },
+  "pencere": {
+   "ozet": "1ef6849238691ea53edbc5e971b3951e6b7443d05cb19544bfed98cc73683a6c",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat South kapatılsın mı? Şube seçicide ve toplamlarda görünmez; kayıtları silinmez, sonra yeniden açılabilir. Bekleyen kasa kurulum bağlantıları iptal olur, kurulu kasanın anahtarı değişmez. Vazgeç Kapat"
+  }
+ },
+ "kapat, ret": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "marina",
+      "active": false
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "1ef6849238691ea53edbc5e971b3951e6b7443d05cb19544bfed98cc73683a6c",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat South kapatılsın mı? Şube seçicide ve toplamlarda görünmez; kayıtları silinmez, sonra yeniden açılabilir. Bekleyen kasa kurulum bağlantıları iptal olur, kurulu kasanın anahtarı değişmez. Vazgeç Kapat"
+  },
+  "pencere": {
+   "ozet": "1ef6849238691ea53edbc5e971b3951e6b7443d05cb19544bfed98cc73683a6c",
+   "metin": "Açık / kapalı Şube açık: seçicide, listelerde ve toplamlarda görünür. Şubeyi kapat South kapatılsın mı? Şube seçicide ve toplamlarda görünmez; kayıtları silinmez, sonra yeniden açılabilir. Bekleyen kasa kurulum bağlantıları iptal olur, kurulu kasanın anahtarı değişmez. Vazgeç Kapat"
+  }
+ },
+ "yeniden aç": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "cinarli",
+      "active": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Çınarlı Şube yeniden açıldı"
+   }
+  ],
+  "html": {
+   "ozet": "893747bfb8186cf81d605461e7220c78a4c2d14a82360963926c0eeb6fa1808e",
+   "metin": "Açık / kapalı Şube kapalı: seçicide ve toplamlarda görünmez, kayıtları durur. Şubeyi yeniden aç"
+  },
+  "pencere": {
+   "ozet": "b47914b7f504d9c417e098b582db163497ddf353aaecd7561981125b45fdad53",
+   "metin": "Açık / kapalı Şube kapalı: seçicide ve toplamlarda görünmez, kayıtları durur. Şubeyi yeniden aç Çınarlı Şube yeniden açılsın mı? Şube yeniden seçicide ve toplamlarda görünür; kayıtları olduğu gibi durur. Vazgeç Yeniden aç"
+  }
+ },
+ "program, online": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "marina",
+      "kind": "online",
+      "posSource": "yok"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South: kasa programı Kasa yok"
+   }
+  ],
+  "html": {
+   "ozet": "806820a2dee4f9732e3fc274b13f0430e6456303e9d6cd4e04730ec644fb4c85",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet Vazgeç"
+  },
+  "pencere": {
+   "ozet": "56d9f16830f02196bd0005d5edd864f0d9b6658500c82f3a60e2a4b729c50a3c",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet Vazgeç Kasa programı değişsin mi? Önemli: South canlı: son 7 günde kasadan gün sonu geldi Bu şubenin kasası çalışıyor. Bu işlem bugünkü kasayı etkileyebilir; emin değilseniz vazgeçin. Tür: Şube → Online kanal. Kasa programı: AsilPOS → Kasa yok. Online kanalın kasası olmaz: gün sonu gelmez. Vazgeç Değiştir"
+  }
+ },
+ "program, eski kasadan": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "west",
+      "kind": "fiziksel",
+      "posSource": "asilpos"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "West: kasa programı AsilPOS"
+   }
+  ],
+  "html": {
+   "ozet": "5f963355d79fd849cef75743dd20fb59794d4096b9e34257df6051a6d418609c",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı Eski kasa (Gafdigi) AsilPOS Kasa yok Kaydet Vazgeç"
+  },
+  "pencere": {
+   "ozet": "d28e3236cf2c433c6a6885902c63fe65fc7792cbac3eaa1d3a9f27a7e0b0bb54",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı Eski kasa (Gafdigi) AsilPOS Kasa yok Kaydet Vazgeç Kasa programı değişsin mi? Kasa programı: Eski kasa (Gafdigi) → AsilPOS. AsilPOS&#x27;un gün sonları geçiş günü seçilince sayılır; o güne dek deneme sayılır. Vazgeç Değiştir"
+  }
+ },
+ "program, kanaldan şubeye": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "eski-kanal",
+      "kind": "fiziksel",
+      "posSource": "asilpos"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "11d61756c1cb423775aae7fdb14edb16e1657c648a193fb443c505afb3804df9",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet Vazgeç Kasa programı değişsin mi? Tür: Online kanal → Şube. Kasa programı: Kasa yok → AsilPOS. AsilPOS&#x27;un gün sonları geçiş günü seçilince sayılır; o güne dek deneme sayılır. Vazgeç Değiştir"
+  },
+  "pencere": {
+   "ozet": "11d61756c1cb423775aae7fdb14edb16e1657c648a193fb443c505afb3804df9",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet Vazgeç Kasa programı değişsin mi? Tür: Online kanal → Şube. Kasa programı: Kasa yok → AsilPOS. AsilPOS&#x27;un gün sonları geçiş günü seçilince sayılır; o güne dek deneme sayılır. Vazgeç Değiştir"
+  }
+ },
+ "program, vazgeç": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e057ce5c8c8bc777f5163dc279d061b18d05a1accbf952c9a3bfcb3df84d92df",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet"
+  },
+  "pencere": null
+ },
+ "program, çıkış onayı": {
+  "gonderilen": [
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "marina",
+      "kind": "online",
+      "posSource": "yok"
+     }
+    ]
+   },
+   {
+    "ad": "updateBranch",
+    "arg": [
+     {
+      "id": "marina",
+      "kind": "online",
+      "posSource": "yok",
+      "confirmPosOff": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "AsilPOS'tan çıkış: Sentence from the server"
+   }
+  ],
+  "html": {
+   "ozet": "6d3766e1ca3e99956e65b6d3ae23fdb9d292b60f285e6d9c3a372c91fffe2e1c",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet Vazgeç Kasa AsilPOS&#x27;tan çıksın mı? Sentence from the server Vazgeç AsilPOS&#x27;tan çık"
+  },
+  "pencere": {
+   "ozet": "6d3766e1ca3e99956e65b6d3ae23fdb9d292b60f285e6d9c3a372c91fffe2e1c",
+   "metin": "Tür ve kasa programı Gün sonunun hangi programdan geldiği. Değiştirmek geçmiş kayıtları silmez. Tür Şube Online kanal Kasa programı AsilPOS Kasa yok Kaydet Vazgeç Kasa AsilPOS&#x27;tan çıksın mı? Sentence from the server Vazgeç AsilPOS&#x27;tan çık"
+  }
+ },
+ "sil, soru": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "23716e8fcc43599c42edd4d0566783937b0e1f885ab0bebd90874e4a4bb8d10b",
+   "metin": "Şubeyi sil Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için). Şubeyi sil South silinsin mi? Önemli: South canlı: son 7 günde kasadan gün sonu geldi Bu şubenin kasası çalışıyor. Bu işlem bugünkü kasayı etkileyebilir; emin değilseniz vazgeçin. Şube kaydı silinir; geri alınamaz. Vazgeç Sil"
+  },
+  "pencere": null
+ },
+ "sil": {
+  "gonderilen": [
+   {
+    "ad": "deleteBranch",
+    "arg": [
+     {
+      "id": "marina"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "South silindi"
+   }
+  ],
+  "html": {
+   "ozet": "318fdb370d422424b0b6180553aac015717529e47445bc24edaabb7c9766a913",
+   "metin": "Şubeyi sil Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için). Şubeyi sil"
+  },
+  "pencere": {
+   "ozet": "23716e8fcc43599c42edd4d0566783937b0e1f885ab0bebd90874e4a4bb8d10b",
+   "metin": "Şubeyi sil Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için). Şubeyi sil South silinsin mi? Önemli: South canlı: son 7 günde kasadan gün sonu geldi Bu şubenin kasası çalışıyor. Bu işlem bugünkü kasayı etkileyebilir; emin değilseniz vazgeçin. Şube kaydı silinir; geri alınamaz. Vazgeç Sil"
+  }
+ },
+ "sil, kaydı varmış": {
+  "gonderilen": [
+   {
+    "ad": "deleteBranch",
+    "arg": [
+     {
+      "id": "marina"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "info",
+    "metin": "South şubesinin kaydı var: önce kayıtları indirin, sonra Silinenler'e taşıyın"
+   }
+  ],
+  "html": {
+   "ozet": "7d26012c83d62612fe580f6f82081e73e0256bfc05ddefa13c8a72371fcdaccd",
+   "metin": "Şubeyi sil Bu şubeye yazılmış 0 kayıt var: şube Silinenler&#x27;e taşınır. Şube hiçbir listede, seçicide ve kasada görünmez; para tutarları “Tümü”den düşer. Kayıtları 30 gün kesin durur ve bu sürede geri alınır. Kalıcı silme Silinenler&#x27;den yapılır. Dikkat: Önce şubeyi kapatın Açık / kapalı Açık şube Silinenler&#x27;e taşınmaz. Kapatınca kasa kurulum bağlantıları iptal olur. 1. Kayıtları indirin Kayıtları indir 2. Şubenin adını yazın Onay için “South” yazın. 3. Silinenler&#x27;e taşıyın Silinenler&#x27;e taşı"
+  },
+  "pencere": {
+   "ozet": "23716e8fcc43599c42edd4d0566783937b0e1f885ab0bebd90874e4a4bb8d10b",
+   "metin": "Şubeyi sil Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için). Şubeyi sil South silinsin mi? Önemli: South canlı: son 7 günde kasadan gün sonu geldi Bu şubenin kasası çalışıyor. Bu işlem bugünkü kasayı etkileyebilir; emin değilseniz vazgeçin. Şube kaydı silinir; geri alınamaz. Vazgeç Sil"
+  }
+ },
+ "sil, ret": {
+  "gonderilen": [
+   {
+    "ad": "deleteBranch",
+    "arg": [
+     {
+      "id": "marina"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "23716e8fcc43599c42edd4d0566783937b0e1f885ab0bebd90874e4a4bb8d10b",
+   "metin": "Şubeyi sil Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için). Şubeyi sil South silinsin mi? Önemli: South canlı: son 7 günde kasadan gün sonu geldi Bu şubenin kasası çalışıyor. Bu işlem bugünkü kasayı etkileyebilir; emin değilseniz vazgeçin. Şube kaydı silinir; geri alınamaz. Vazgeç Sil"
+  },
+  "pencere": {
+   "ozet": "23716e8fcc43599c42edd4d0566783937b0e1f885ab0bebd90874e4a4bb8d10b",
+   "metin": "Şubeyi sil Hiç kaydı olmayan şube hemen silinir (yanlış açılan kayıt için). Şubeyi sil South silinsin mi? Önemli: South canlı: son 7 günde kasadan gün sonu geldi Bu şubenin kasası çalışıyor. Bu işlem bugünkü kasayı etkileyebilir; emin değilseniz vazgeçin. Şube kaydı silinir; geri alınamaz. Vazgeç Sil"
+  }
+ },
+ "taşı, ad tutmuyor": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "4576491c7175ff75f847ac796e0e38439254a631de7fb93da7c75f4bc7e5cbb9",
+   "metin": "Şubeyi sil Bu şubeye yazılmış 1 kayıt var: şube Silinenler&#x27;e taşınır. Şube hiçbir listede, seçicide ve kasada görünmez; para tutarları “Tümü”den düşer. Kayıtları 30 gün kesin durur ve bu sürede geri alınır. Kalıcı silme Silinenler&#x27;den yapılır. 1. Kayıtları indirin Kayıtları indir Dosya iniyor. Bilgisayarınızda açılıp açılmadığına bakın. 2. Şubenin adını yazın Yazdığınız ad şubenin adıyla aynı değil 3. Silinenler&#x27;e taşıyın Silinenler&#x27;e taşı"
+  },
+  "pencere": null
+ },
+ "taşı": {
+  "gonderilen": [
+   {
+    "ad": "moveBranchToTrash",
+    "arg": [
+     {
+      "id": "cinarli",
+      "confirmName": " ÇINARLI ŞUBE "
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Çınarlı Şube Silinenler'e taşındı"
+   }
+  ],
+  "html": {
+   "ozet": "45e54c66339aae12222337c3d587b687084d665f8ac8c4577a7b2c530c6360d8",
+   "metin": "Şubeyi sil Bu şubeye yazılmış 1 kayıt var: şube Silinenler&#x27;e taşınır. Şube hiçbir listede, seçicide ve kasada görünmez; para tutarları “Tümü”den düşer. Kayıtları 30 gün kesin durur ve bu sürede geri alınır. Kalıcı silme Silinenler&#x27;den yapılır. 1. Kayıtları indirin Kayıtları indir Dosya iniyor. Bilgisayarınızda açılıp açılmadığına bakın. 2. Şubenin adını yazın Onay için “Çınarlı Şube” yazın. 3. Silinenler&#x27;e taşıyın Silinenler&#x27;e taşı"
+  },
+  "pencere": null
+ },
+ "taşı, ret": {
+  "gonderilen": [
+   {
+    "ad": "moveBranchToTrash",
+    "arg": [
+     {
+      "id": "cinarli",
+      "confirmName": "Çınarlı Şube"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "05afb27ced1261f87942c9772f4bb6113a673a2d4515ec67d1228cec009622ab",
+   "metin": "Şubeyi sil Bu şubeye yazılmış 1 kayıt var: şube Silinenler&#x27;e taşınır. Şube hiçbir listede, seçicide ve kasada görünmez; para tutarları “Tümü”den düşer. Kayıtları 30 gün kesin durur ve bu sürede geri alınır. Kalıcı silme Silinenler&#x27;den yapılır. 1. Kayıtları indirin Kayıtları indir Dosya iniyor. Bilgisayarınızda açılıp açılmadığına bakın. 2. Şubenin adını yazın Onay için “Çınarlı Şube” yazın. 3. Silinenler&#x27;e taşıyın Silinenler&#x27;e taşı"
+  },
+  "pencere": null
+ },
+ "yönetici davet, boş": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "f4a93cb8300666e79b2f459c4262aeffa0b827da136211d39d16d8626c899ec0",
+   "metin": "Bu şubeye yönetici ekle Yeni yönetici yalnız South şubesini görür. Parolasını davet bağlantısıyla kendisi kurar. Ad Adı yazın Giriş e-postası Geçerli bir e-posta girin Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz. Vazgeç Davet et"
+  },
+  "pencere": null
+ },
+ "yönetici davet, onay": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "71721436fc80114f07bd02d9ded6364dfecedfd82c3e319ca86a6e5213d532e4",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Bu şubeye yönetici ekle Yeni yönetici yalnız South şubesini görür. Parolasını davet bağlantısıyla kendisi kurar. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz. Vazgeç Davet et Person New bu şubeye yönetici olarak eklensin mi? Person New yalnız South şubesini görür; orada her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Davet et"
+  },
+  "pencere": null
+ },
+ "var olan, seçili": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "a881d5c3664e73b6f8388d4568959a9c20ff332003a88e2cbf61bc53154dc539",
+   "metin": "Var olan yöneticiye bu şubeyi ekle Person 8 person8@ornek.com · North Person 9 person9@ornek.com · East Yurt dışı şubesi yalnız tek başına verilebilir. Vazgeç Şubeyi ekle"
+  },
+  "pencere": null
+ },
+ "yönetici davet et": {
+  "gonderilen": [
+   {
+    "ad": "subeyeYoneticiDavetEt",
+    "arg": [
+     "marina",
+     {
+      "name": "Person New",
+      "email": "new@ornek.com",
+      "locale": "en"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person New yalnız bu şubeyle eklendi"
+   }
+  ],
+  "html": {
+   "ozet": "4390c76c15f10e9906cedc7ce37f50bfbac85380bc8bba0c38f7d6e57c5e2b55",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Davet bağlantısı hazır Person New eklendi. Bağlantıyı iletin; kişi parolasını kendisi belirler. Panel adresi https://ornek.com/giris Giriş e-postası new@ornek.com Davet bağlantısı https://ornek.com/davet?t=abc Tek kullanımlık · son geçerlilik 28 Kasım 2026 Cumartesi 14:30 Kopyala WhatsApp&#x27;ta paylaş E-postayla gönder Gidecek mesajı gör Merhaba Person, L&#x27;Affogato yönetim paneline davet edildiniz. Parolanızı belirlemek için bu bağlantıyı açın: https://ornek.com/davet?t=abc (Tek kullanımlık. Son geçerlilik: 28 Kasım 2026 Cumartesi 14:30) Sonra panele bu bilgilerle girersiniz: Panel: https://ornek.com/giris E-posta: new@ornek.com Dikkat: Bağlantı bir daha gösterilmez Kaybolursa yenisini oluşturun; eskisi o an geçersiz olur. Tamam"
+  },
+  "pencere": {
+   "ozet": "71721436fc80114f07bd02d9ded6364dfecedfd82c3e319ca86a6e5213d532e4",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Bu şubeye yönetici ekle Yeni yönetici yalnız South şubesini görür. Parolasını davet bağlantısıyla kendisi kurar. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz. Vazgeç Davet et Person New bu şubeye yönetici olarak eklensin mi? Person New yalnız South şubesini görür; orada her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Davet et"
+  }
+ },
+ "yönetici davet et, ret": {
+  "gonderilen": [
+   {
+    "ad": "subeyeYoneticiDavetEt",
+    "arg": [
+     "marina",
+     {
+      "name": "Person New",
+      "email": "new@ornek.com",
+      "locale": "en"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "5861251cbeb0c77a2aff176213f5e256fc641494488dc44b4b47bc6a0a015114",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Bu şubeye yönetici ekle Yeni yönetici yalnız South şubesini görür. Parolasını davet bağlantısıyla kendisi kurar. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz. Vazgeç Davet et"
+  },
+  "pencere": {
+   "ozet": "71721436fc80114f07bd02d9ded6364dfecedfd82c3e319ca86a6e5213d532e4",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Bu şubeye yönetici ekle Yeni yönetici yalnız South şubesini görür. Parolasını davet bağlantısıyla kendisi kurar. Ad Giriş e-postası Kişi Asil yönetim paneline bu adresle girer. Dil Türkçe English Varsayılan Panelin ve konsolun bu kişiye görünen dili. Varsayılan şu an Türkçe. Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz. Vazgeç Davet et Person New bu şubeye yönetici olarak eklensin mi? Person New yalnız South şubesini görür; orada her şeyi görür ve değiştirir. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Davet et"
+  }
+ },
+ "yöneticiye şube ekle": {
+  "gonderilen": [
+   {
+    "ad": "subeyiYoneticiyeEkle",
+    "arg": [
+     "marina",
+     8,
+     "tuzla",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Şubeler kaydedildi; Person 8 yeniden giriş yapacak."
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "a6437d6f94ce3e0c09e956d22f784bb6d2584bccf91ef68c8eb8cda5d4d14415",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Var olan yöneticiye bu şubeyi ekle Person 8 person8@ornek.com · North Person 9 person9@ornek.com · East Yurt dışı şubesi yalnız tek başına verilebilir. Vazgeç Şubeyi ekle Person 8 bu şubeyi de görsün mü? Person 8 bugünkü şubelerine ek olarak South şubesini görecek. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Şubeyi ekle"
+  }
+ },
+ "yöneticiye şube ekle, ret": {
+  "gonderilen": [
+   {
+    "ad": "subeyiYoneticiyeEkle",
+    "arg": [
+     "marina",
+     8,
+     "tuzla",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "67d71708228e1e9eedb8fa0620c1959222a51ab4c562c4ec5125d5278ba1d54e",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Var olan yöneticiye bu şubeyi ekle Person 8 person8@ornek.com · North Person 9 person9@ornek.com · East Yurt dışı şubesi yalnız tek başına verilebilir. Vazgeç Şubeyi ekle"
+  },
+  "pencere": {
+   "ozet": "a6437d6f94ce3e0c09e956d22f784bb6d2584bccf91ef68c8eb8cda5d4d14415",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Var olan yöneticiye bu şubeyi ekle Person 8 person8@ornek.com · North Person 9 person9@ornek.com · East Yurt dışı şubesi yalnız tek başına verilebilir. Vazgeç Şubeyi ekle Person 8 bu şubeyi de görsün mü? Person 8 bugünkü şubelerine ek olarak South şubesini görecek. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Şubeyi ekle"
+  }
+ },
+ "erişimi kapat": {
+  "gonderilen": [
+   {
+    "ad": "setUserActive",
+    "arg": [
+     2,
+     false,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Person 2 hesabının erişimi kapatıldı"
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "88e3868b92fce21b305b1f14e0612cdc38861ec1493750a97c8cc216e54fe59a",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Bu, yöneticinin tek şubesi Son şube çıkarılırsa hesap hiçbir şubeyi görmez; boş bir şube listesi hiçbir zaman &#x27;bütün şubeler&#x27; sayılmaz. Hesap kullanılmayacaksa erişimini kapatın; başka şubeye geçecekse önce o şubeyi ekleyin. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Erişimi kapat"
+  }
+ },
+ "erişimi kapat, ret": {
+  "gonderilen": [
+   {
+    "ad": "setUserActive",
+    "arg": [
+     2,
+     false,
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "88e3868b92fce21b305b1f14e0612cdc38861ec1493750a97c8cc216e54fe59a",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Bu, yöneticinin tek şubesi Son şube çıkarılırsa hesap hiçbir şubeyi görmez; boş bir şube listesi hiçbir zaman &#x27;bütün şubeler&#x27; sayılmaz. Hesap kullanılmayacaksa erişimini kapatın; başka şubeye geçecekse önce o şubeyi ekleyin. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Erişimi kapat"
+  }
+ },
+ "şubeden çıkar, bir şube kalır": {
+  "gonderilen": [
+   {
+    "ad": "yoneticiyiSubedenCikar",
+    "arg": [
+     "marina",
+     3,
+     "marina,tuzla",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Şubeler kaydedildi; Person 3 yeniden giriş yapacak."
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "17a0dddb41bb9e75e24a62f06134c102f121afcb62d28d19aa9609eb35d2b350",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Person 3 bu şubeden çıkarılsın mı? Person 3 artık South şubesini görmeyecek; öbür şubesi (North) kalır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 5 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Şubeden çıkar"
+  }
+ },
+ "şubeden çıkar, bir şube kalır, ret": {
+  "gonderilen": [
+   {
+    "ad": "yoneticiyiSubedenCikar",
+    "arg": [
+     "marina",
+     3,
+     "marina,tuzla",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "17a0dddb41bb9e75e24a62f06134c102f121afcb62d28d19aa9609eb35d2b350",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Person 3 bu şubeden çıkarılsın mı? Person 3 artık South şubesini görmeyecek; öbür şubesi (North) kalır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 5 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Şubeden çıkar"
+  }
+ },
+ "şubeden çıkar, iki şube kalır": {
+  "gonderilen": [
+   {
+    "ad": "yoneticiyiSubedenCikar",
+    "arg": [
+     "marina",
+     4,
+     "marina,tuzla,west",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Şubeler kaydedildi; Person 4 yeniden giriş yapacak."
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "f06d204485b824f7bfc8da9b63e95c3105c0e28b1d238dbce00c72eaa59d64f2",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Person 4 bu şubeden çıkarılsın mı? Person 4 artık South şubesini görmeyecek; öbür şubeleri (North, West) kalır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 5 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Şubeden çıkar"
+  }
+ },
+ "şubeden çıkar, iki şube kalır, ret": {
+  "gonderilen": [
+   {
+    "ad": "yoneticiyiSubedenCikar",
+    "arg": [
+     "marina",
+     4,
+     "marina,tuzla,west",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "f06d204485b824f7bfc8da9b63e95c3105c0e28b1d238dbce00c72eaa59d64f2",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Person 4 bu şubeden çıkarılsın mı? Person 4 artık South şubesini görmeyecek; öbür şubeleri (North, West) kalır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 5 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Şubeden çıkar"
+  }
+ },
+ "bu şubeyle sınırla": {
+  "gonderilen": [
+   {
+    "ad": "yoneticiyiSubeyleSinirla",
+    "arg": [
+     "marina",
+     6,
+     "tum",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Şubeler kaydedildi; Person 6 yeniden giriş yapacak."
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "39af48a3b4764904375e116654b781f2b6c76a50c75bc0b011dc0222bac24c24",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Yalnız bu şubeyle sınırlansın mı? Person 6 şu an bütün şubeleri görüyor. Onaylarsanız yalnız South şubesini görecek; öbür şubeler ve işletme geneli ekranlar ona kapanır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yalnız bu şubeyle sınırla"
+  }
+ },
+ "bu şubeyle sınırla, ret": {
+  "gonderilen": [
+   {
+    "ad": "yoneticiyiSubeyleSinirla",
+    "arg": [
+     "marina",
+     6,
+     "tum",
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "8c209183384098028a75b7d7b0c5b408f438c3a5a9b6b1438f3c6289998db0b1",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla"
+  },
+  "pencere": {
+   "ozet": "39af48a3b4764904375e116654b781f2b6c76a50c75bc0b011dc0222bac24c24",
+   "metin": "Şubenin yöneticileri Bu şubeyle sınırlı yöneticiler. Asıl yönetici ve bütün şubeleri gören yöneticiler bu şubeyi zaten görür. Yönetici ekle Var olan yöneticiye bu şubeyi ekle P2 Person 2 person2@ornek.com Aktif Yalnız bu şube Bu şubeden çıkar P3 Person 3 person3@ornek.com Aktif Bu şube + North Bu şubeden çıkar P4 Person 4 person4@ornek.com Davet bekliyor Bu şube + North, West Bu şubeden çıkar P5 Person 5 person5@ornek.com Pasif Yalnız bu şube Erişimi kapalı Bütün şubeleri görenler Person 1 (asıl yönetici) Person 6 Yalnız bu şubeyle sınırla Person 7 (pasif) Yalnız bu şubeyle sınırla Yalnız bu şubeyle sınırlansın mı? Person 6 şu an bütün şubeleri görüyor. Onaylarsanız yalnız South şubesini görecek; öbür şubeler ve işletme geneli ekranlar ona kapanır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin. Onaylamak için kendi parolanızı girin. Parolanız Vazgeç Yalnız bu şubeyle sınırla"
+  }
+ },
+ "personel hatası, ad yok": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "49b652ed892a4f06a51480bedb1c086f1f6a161b366ead8fbb9b4c636ededd74",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Patron: ad gerekli Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "dcc85358e2dccc37e9e3c876c3d4b1d8c8fc6396ee89e4b98cafac83a3b69828",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ },
+ "personel hatası, uzun ad": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "a5f7d42b9765f4d3f525a50bb5f31d8b1da94552fbdcac6335b084985b9358cb",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Patron: ad en çok 40 karakter Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "d6df3ed8801c38a7a72c61b163923d4d303550671ca6937c051ede5139c236bd",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ },
+ "personel hatası, kısa PIN": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "1cb0dc4ad9c19c4a6bfd91d09ffc97a59308505e7d31dff8f88a1dcd9b9558e3",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Patron: PIN 4-6 rakam olmalı Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "e3d9513fbc3ed984d7c21bad0ec6bea4060f4847a1c1a9daab38eb5ac28aa2ab",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ },
+ "personel hatası, örnek PIN": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "b72c5e7a968cf9925194d386acb7816e61f834b8ea421dcd8f37626fb44577d7",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Patron: Bu PIN kasanın deneme dönemindeki örnek PIN&#x27;i, herkes biliyor: başka bir PIN seçin Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "e3d9513fbc3ed984d7c21bad0ec6bea4060f4847a1c1a9daab38eb5ac28aa2ab",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ },
+ "personel hatası, tek rakam": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "a29366b48b4121a8409f9bae081629153aabbba21cd129d3e3a8be2798701a66",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Patron: Tek rakamın tekrarı olan PIN kolay tahmin edilir: başka bir PIN seçin Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "e3d9513fbc3ed984d7c21bad0ec6bea4060f4847a1c1a9daab38eb5ac28aa2ab",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ },
+ "personel hatası, aynı PIN": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "a125cacf39a1dcba6789a0863a97621ffdee17e4079918438029484d8a7a58f9",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Üç PIN birbirinden farklı olmalı Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "9988314e9c2cb8cb0d35c637bb23f1904f4f17a4fbb7053d26a03d1866a95adf",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ },
+ "personel hatası, barista PIN": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "f8547b06f373c9f3c84e5e8e2463ebad41dfa2abc5abc69f6b7d8aa8ce16da42",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Barista: PIN 4-6 rakam olmalı Vazgeç Kaydet"
+  },
+  "pencere": {
+   "ozet": "22219f75841792755c4944a0c75e483a9d55ffa09c79931db5b485ed57c7ad41",
+   "metin": "North: ilk personel Kasa bu şubeye bağlanınca patron, müdür ve baristanın hesapları bu ad ve PIN&#x27;lerle açılır. PIN&#x27;ler panelde şifreli durur, kasaya şifreli gider; kasa aldığını onaylayınca panelden silinir. Bilgi: İlk personel teslim edildi. Yeni değerler eskisinin yerine geçer; hepsini boş bırakıp kaydederseniz kayıt silinir. Patron Patron: ad Patron: PIN Patron: dil Şubenin dili Türkçe English Müdür Müdür: ad Müdür: PIN Müdür: dil Şubenin dili Türkçe English Barista Barista: ad Barista: PIN Barista: dil Şubenin dili Türkçe English Vazgeç Kaydet"
+  }
+ }
+}

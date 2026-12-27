@@ -15,20 +15,26 @@ import { Notice } from "@/components/ui/notice";
 import { gecisGunuMetin } from "@/lib/asilpos/gecis-metin";
 import { canliBaslik } from "@/lib/asilpos/kasa-acilis";
 import { kasaDurumMetni, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
-import { BRANCH_ID_PATTERN, BRANCH_KIND_LABEL, BRANCH_POS_SOURCE_LABEL, type BranchRow } from "@/lib/branches";
-import { PARA_BIRIMI_ADI } from "@/lib/sube-sihirbazi";
+import { BRANCH_ID_PATTERN, type BranchRow } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { subeListeMetin } from "@/lib/sube-liste-metin";
+import { paraBirimiAdi } from "@/lib/sube-sihirbazi";
+import { subeSilmeMetin } from "@/lib/sube-silme-metin";
 import { IS_TURU_BILGISI, isSektor, isTuruOf, SAHIPLIK_ADI, SEKTOR_BILGISI, SUBE_DILI_ADI, isSubeDili, paraBirimiOf, ulkeOf } from "@/lib/sube-tipi";
 import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
+import { konsolMetin } from "@/lib/yonetim-metin";
 import { tekAcikSubesiOlanlar } from "@/lib/yonetici-kapsami";
 import { requireYonetim } from "@/server/auth/dal";
-import { istekDili } from "@/server/dil";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { subeIslemVerisi, type SubeIslemVerisi } from "@/server/sube-islemleri";
 import { subeYoneticileriVerisi } from "@/server/yonetici-hesaplari";
 
+import { subeSayfasiMetin } from "./metin";
 import { DurumKarti, KasaProgramiKarti, SilinenKarti, SilKarti } from "./sube-islemleri";
 import { SubeninYoneticileri } from "./sube-yoneticileri";
 
-export const metadata: Metadata = { title: "Şube işlemleri" };
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => subeSayfasiMetin(dil).sekme, "konsol");
 
 /**
  * Yönetim konsolu › Şubeler ve kasalar › şube (docs/SUBE.md › Şube işlemleri; docs/planlar/yonetim-konsolu.md › K-A):
@@ -37,14 +43,27 @@ export const metadata: Metadata = { title: "Şube işlemleri" };
  * deleteBranch; requireAnaAdmin yalnız konsol oturumunu kabul eder) ve ladmin'le ortak bileşenler
  * (src/components/sube-islemleri). Her yıkıcı işlem onaylı, kasa anahtarı parolayla; son günlerde kasadan gün sonu gelen
  * şubede (canlı) sayfanın başında ve pencerelerde kırmızı uyarı. Geniş ekranda iki sütun (ayarlar solda, şube tipi
- * sağda); altında şubenin yöneticileri (src/server/actions/yonetici-kapsami.ts); kapatma ve silme sayfanın sonunda ayrı bölümde. Sayfa requireYonetim ister
+ * sağda); altında şubenin yöneticileri (src/server/actions/yonetici-kapsami.ts); kapatma ve silme sayfanın sonunda ayrı bölümde. Sayfa requireYonetim ister.
+ * Dile bağlı her metin istek anında çizilen bölümde (docs/DIL.md)
  */
 export default function SubeIslemleriPage({ params }: PageProps<"/yonetim/sube/[id]">) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={4} />}>
+      <DilKoku>
+        <DilliSayfa params={params} />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Geri bağlantısı kişinin dilinde, şube okunurken de görünür */
+async function DilliSayfa({ params }: { params: PageProps<"/yonetim/sube/[id]">["params"] }) {
+  const dil = await istekDili();
   return (
     <>
       <div className="mb-4">
         <ButtonLink href={KONSOL_SUBELER_YOLU} variant="ghost" size="sm" className="-ml-3.5">
-          <ArrowLeft className="size-3.5" aria-hidden /> Şubeler ve kasalar
+          <ArrowLeft className="size-3.5" aria-hidden /> {konsolMetin(dil).sekme.subeler.ad}
         </ButtonLink>
       </div>
       <Suspense fallback={<PageSkeleton rows={4} />}>
@@ -62,6 +81,8 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
   const v = await subeIslemVerisi(id, undefined, undefined, dil);
   if (!v) notFound();
   const { branch } = v;
+  const m = subeSayfasiMetin(dil);
+  const adlar = subeListeMetin(dil);
   const gecisMetni = gecisGunuMetin(dil).kart;
   // Silinenler'deki şube: yalnız Silinenler durumu (geri al, kayıtları indir); kasa, ayar ve kapatma yok
   if (branch.deletedAt) {
@@ -69,66 +90,62 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
       <div className="flex flex-col gap-5">
         <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl font-semibold tracking-tight text-ink">
           {branch.name}
-          <Badge tone="red">{"Silinenler'de"}</Badge>
+          <Badge tone="red">{m.silindi}</Badge>
         </h1>
         <div className="max-w-2xl">
-          <DilKoku dil={dil}>
-            <SilinenKarti branch={{ ...branch, deletedAt: branch.deletedAt }} deletedBy={v.silen} />
-          </DilKoku>
+          <SilinenKarti branch={{ ...branch, deletedAt: branch.deletedAt }} deletedBy={v.silen} />
         </div>
       </div>
     );
   }
   const yon = await subeYoneticileriVerisi(branch.id, me.id);
-  const canli = v.canli ? canliBaslik(branch.name) : null;
+  const canli = v.canli ? canliBaslik(branch.name, dil) : null;
+  const silinemez = v.silinemez === null ? null : silinmemeNedeni(v.silinemez, branch.name, dil);
   const KasaSimgesi = v.kasa ? KASA_SIMGESI[v.kasa.durum] : null;
   return (
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl font-semibold tracking-tight text-ink">
           {branch.name}
-          {branch.active ? null : <Badge tone="amber">Kapalı</Badge>}
+          {branch.active ? null : <Badge tone="amber">{m.kapali}</Badge>}
         </h1>
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-mute">
           <code className="text-[13px]">{branch.id}</code>
-          <Badge tone="gray">{BRANCH_KIND_LABEL[branch.kind]}</Badge>
-          <Badge tone="gray">Kasa programı: {BRANCH_POS_SOURCE_LABEL[branch.posSource]}</Badge>
+          <Badge tone="gray">{adlar.tur[branch.kind]}</Badge>
+          <Badge tone="gray">{m.kasaProgrami(adlar.kasa[branch.posSource])}</Badge>
           {v.kasa && KasaSimgesi ? (
             <Badge tone={KASA_TONU[v.kasa.durum]} className="max-w-full whitespace-normal">
               <KasaSimgesi className="size-3.5 shrink-0" aria-hidden="true" />
-              {kasaDurumMetni(v.kasa)}
+              {kasaDurumMetni(v.kasa, dil)}
             </Badge>
           ) : null}
         </p>
       </div>
-      {canli ? <Notice tone="bad" title={canli} text="Kapatma, silme, kasa programı ve kasa anahtarı değişikliği bugünkü kasayı durdurabilir." /> : null}
+      {canli ? <Notice tone="bad" title={canli} text={m.canliUyari} /> : null}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Şube tipi (salt okunur): dar ekranda önce, geniş ekranda sağ sütunda */}
         <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-20 lg:order-last">
-          <SubeTipiKarti branch={branch} sahip={v.sahip} />
+          <SubeTipiKarti branch={branch} sahip={v.sahip} dil={dil} />
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <KasaProgramiKarti key={`${branch.kind}:${branch.posSource}`} branch={branch} rows={v.rows} canli={canli} />
-          {/* Geçiş günü ve kasa anahtarı kartları okuyanın dilinde; sayfanın gerisi henüz Türkçe (docs/DIL.md) */}
-          <DilKoku dil={dil}>
-            {v.gecis ? (
-              <Card id="gecis-gunu">
-                <CardHeader icon={<CalendarClock />} title={gecisMetni.baslik} description={gecisMetni.aciklama} />
-                <div className="px-5 pb-5">
-                  <AsilposSwitchDayForm branchId={branch.id} {...v.gecis} />
-                </div>
-              </Card>
-            ) : branch.kind === "fiziksel" ? (
-              <Notice tone="neutral" size="sm" title={gecisMetni.asilposDegil} />
-            ) : null}
-            {v.asilpos ? (
-              <AsilposBranchCard data={v.asilpos} yer="konsol" canli={v.canli ? canliBaslik(branch.name, dil) : null} />
-            ) : v.eskiAnahtar ? (
-              <AsilposOldSecretCard branchId={branch.id} yer="konsol" />
-            ) : null}
-            {/* Mağaza ve yurt dışı şubesi: şubenin kendi Uzaktan anahtarı bekleniyor ya da gidiyor */}
-            <UzaktanAnahtariNotu uzaktan={v.uzaktan} ekran="sube" />
-          </DilKoku>
+          {v.gecis ? (
+            <Card id="gecis-gunu">
+              <CardHeader icon={<CalendarClock />} title={gecisMetni.baslik} description={gecisMetni.aciklama} />
+              <div className="px-5 pb-5">
+                <AsilposSwitchDayForm branchId={branch.id} {...v.gecis} />
+              </div>
+            </Card>
+          ) : branch.kind === "fiziksel" ? (
+            <Notice tone="neutral" size="sm" title={gecisMetni.asilposDegil} />
+          ) : null}
+          {v.asilpos ? (
+            <AsilposBranchCard data={v.asilpos} yer="konsol" canli={canli} />
+          ) : v.eskiAnahtar ? (
+            <AsilposOldSecretCard branchId={branch.id} yer="konsol" />
+          ) : null}
+          {/* Mağaza ve yurt dışı şubesi: şubenin kendi Uzaktan anahtarı bekleniyor ya da gidiyor */}
+          <UzaktanAnahtariNotu uzaktan={v.uzaktan} ekran="sube" />
         </div>
       </div>
       {/* Şubenin yöneticileri (docs/ROLLER.md › Şubelerle sınırlı yönetici): buradan eklenen yönetici yalnız bu şubeyi görür */}
@@ -137,17 +154,22 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
       <section aria-labelledby="kapatma-silme" className="mt-3 flex flex-col gap-3 border-t border-line pt-6">
         <div>
           <h2 id="kapatma-silme" className="text-base font-semibold tracking-tight text-ink">
-            Kapatma ve silme
+            {m.kapatmaVeSilme.baslik}
           </h2>
-          <p className="mt-0.5 text-[13px] text-ink-mute">Kasayı durdurabilecek işlemler. Her biri onay ister.</p>
+          <p className="mt-0.5 text-[13px] text-ink-mute">{m.kapatmaVeSilme.aciklama}</p>
         </div>
         <div className="grid gap-5 md:grid-cols-2">
           <DurumKarti branch={branch} rows={v.rows} canli={canli} girisYapamayacaklar={tekAcikSubesiOlanlar(yon.sinirli, branch.id)} />
-          <SilKarti branch={branch} silinemez={v.silinemez} kayit={v.kayit} canli={canli} />
+          <SilKarti branch={branch} silinemez={silinemez} kayit={v.kayit} canli={canli} />
         </div>
       </section>
     </div>
   );
+}
+
+/** Şubenin silinmeme nedeni okuyanın dilinde: sabit kayıt (branchDeleteError) ya da ayarı başka şubece kullanılan şube */
+function silinmemeNedeni(neden: string, sube: string, dil: Dil): string {
+  return neden === subeSilmeMetin.tr.silinemez(sube) ? subeSilmeMetin(dil).silinemez(sube) : cozHata(neden, dil);
 }
 
 const KASA_TONU: Record<KasaDurumu["durum"], "green" | "blue" | "gray"> = { kurulu: "green", bekliyor: "blue", yok: "gray" };
@@ -158,28 +180,29 @@ const KASA_SIMGESI: Record<KasaDurumu["durum"], LucideIcon> = { kurulu: CircleCh
  * e-postası (subeIslemVerisi ayrı okur; konsol yalnız asıl yöneticiye açık). Okunmamış alan bugünkü varsayılan
  * (TR, TRY, kafe, tr, kendi). Şubeyi açarken sihirbazda seçilir; ülke, para birimi ve iş türü ilk satıştan sonra değişmez
  */
-function SubeTipiKarti({ branch, sahip }: { branch: BranchRow; sahip: SubeIslemVerisi["sahip"] }) {
+function SubeTipiKarti({ branch, sahip, dil }: { branch: BranchRow; sahip: SubeIslemVerisi["sahip"]; dil: Dil }) {
+  const m = subeSayfasiMetin(dil).tip;
   const ulke = ulkeOf(branch.country);
   const isTuru = isTuruOf(branch.businessType);
   const para = branch.currency === "TRY" || branch.currency === "KES" ? branch.currency : paraBirimiOf(ulke.kod);
   const satirlar: [string, string][] = [
-    ["Ülke", ulke.ad.tr],
-    ["Para birimi", PARA_BIRIMI_ADI[para]],
-    ["İş türü", IS_TURU_BILGISI[isTuru].ad.tr],
-    ["Sektör", isSektor(branch.sector) ? SEKTOR_BILGISI[branch.sector].ad.tr : "Yok"],
-    ["Dil", SUBE_DILI_ADI[isSubeDili(branch.locale) ? branch.locale : "tr"].tr],
-    ["Sahiplik", SAHIPLIK_ADI[branch.ownership === "franchise" ? "franchise" : "kendi"].tr],
+    [m.ulke, ulke.ad[dil]],
+    [m.paraBirimi, paraBirimiAdi(para, dil)],
+    [m.isTuru, IS_TURU_BILGISI[isTuru].ad[dil]],
+    [m.sektor, isSektor(branch.sector) ? SEKTOR_BILGISI[branch.sector].ad[dil] : m.sektorYok],
+    [m.dil, SUBE_DILI_ADI[isSubeDili(branch.locale) ? branch.locale : "tr"][dil]],
+    [m.sahiplik, SAHIPLIK_ADI[branch.ownership === "franchise" ? "franchise" : "kendi"][dil]],
     // Franchise şubede sahibin adı ve e-postası (yalnız bu sayfada okunur; şube listesinde yok)
     ...(sahip
       ? ([
-          ["Sahibin adı", sahip.ad ?? "Yazılmadı"],
-          ["Sahibin e-postası", sahip.eposta ?? "Yazılmadı"],
+          [m.sahipAdi, sahip.ad ?? m.yazilmadi],
+          [m.sahipEposta, sahip.eposta ?? m.yazilmadi],
         ] as [string, string][])
       : []),
   ];
   return (
     <Card id="sube-tipi">
-      <CardHeader icon={<Store />} title="Şube tipi" description="Şube açılırken seçildi. Ülke, para birimi ve iş türü ilk satıştan sonra değişmez." />
+      <CardHeader icon={<Store />} title={m.baslik} description={m.aciklama} />
       <dl className="grid gap-x-6 border-t border-line px-5 py-3 text-sm sm:grid-cols-2 lg:grid-cols-1">
         {satirlar.map(([k, val]) => (
           <div

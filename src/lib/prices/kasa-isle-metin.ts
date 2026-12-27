@@ -37,7 +37,7 @@ export const kasaIsleMetin = katalog("kasaIsle", {
       toplu: "Batch",
       geriAlindi: "Undone",
       yeniUrun: "New product",
-      uzaktan: "From the remote console",
+      uzaktan: "From AsilPOS Uzaktan",
     },
     pos: {
       bugun: "Today",

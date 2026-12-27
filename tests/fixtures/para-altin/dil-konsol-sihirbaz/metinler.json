@@ -1,0 +1,971 @@
+{
+ "kapatma, hepsi var": {
+  "engel": null,
+  "sonuclar": [
+   {
+    "tur": "canli",
+    "ton": "bad",
+    "baslik": "South canlı: son 7 günde kasadan gün sonu geldi",
+    "metin": "Bu şubenin kasası çalışıyor. Gün açıkken kapatmayın; önce kasada günü kapatın."
+   },
+   {
+    "tur": "kasa",
+    "ton": "warn",
+    "baslik": "Kasa kendiliğinden durmaz",
+    "metin": "Kurulu kasanın anahtarı değişmez. Kasa bilgisayarı kullanılmayacaksa son gün sonunu alıp kapatın ya da Şubeler ve kasalar'da kasayı serbest bırakın."
+   },
+   {
+    "tur": "site",
+    "ton": "warn",
+    "baslik": "Şube siteye bağlı",
+    "metin": "Kapalı şubeye panelden siteye yeni ürün ve şube fiyatı gitmez. Sitedeki şube sayfasını ve online siparişi sitenin kendi yönetiminden kapatın."
+   },
+   {
+    "tur": "mudur",
+    "ton": "warn",
+    "baslik": "1 müdür hesabı kullanılamaz olur",
+    "metin": "Şubesi kapalı müdür giriş yapamaz ve bildirim almaz; şube yeniden açılınca hesabı geri gelir. Başka şubeye almak Asil yönetim paneli › Kullanıcılar'da."
+   },
+   {
+    "tur": "personel",
+    "ton": "warn",
+    "baslik": "1 personel hesabının şube kilidi kalkar",
+    "metin": "Kapalı şubeye bağlı personel bütün şubeleri seçebilir. İstemiyorsanız önce Asil yönetim paneli › Kullanıcılar'da başka şubeye alın ya da pasif yapın."
+   },
+   {
+    "tur": "karaoke",
+    "ton": "neutral",
+    "baslik": "Karaoke bu şubede kapanır",
+    "metin": "Karaoke tek şubede açık olabilir; kapanınca başka şubede açılabilir. Şube yeniden açılırsa karaoke kendiliğinden açılmaz."
+   },
+   {
+    "tur": "kayit",
+    "ton": "neutral",
+    "baslik": "Kayıtlar silinmez",
+    "metin": "Şube seçicide ve toplamlarda görünmez, kayıtları olduğu gibi durur. İstediğiniz zaman Şube işlemleri'nden yeniden açılır."
+   }
+  ]
+ },
+ "kapatma, çok hesap, kurulum bekliyor": {
+  "engel": null,
+  "sonuclar": [
+   {
+    "tur": "kurulum",
+    "ton": "neutral",
+    "baslik": "Bekleyen kurulum bağlantısı iptal olur",
+    "metin": "Gönderilmiş kasa kurulum bağlantısı artık çalışmaz; şube yeniden açılırsa yeni bağlantı gönderilir."
+   },
+   {
+    "tur": "mudur",
+    "ton": "warn",
+    "baslik": "2 müdür hesabı kullanılamaz olur",
+    "metin": "Şubesi kapalı müdür giriş yapamaz ve bildirim almaz; şube yeniden açılınca hesabı geri gelir. Başka şubeye almak Asil yönetim paneli › Kullanıcılar'da."
+   },
+   {
+    "tur": "personel",
+    "ton": "warn",
+    "baslik": "3 personel hesabının şube kilidi kalkar",
+    "metin": "Kapalı şubeye bağlı personel bütün şubeleri seçebilir. İstemiyorsanız önce Asil yönetim paneli › Kullanıcılar'da başka şubeye alın ya da pasif yapın."
+   },
+   {
+    "tur": "kayit",
+    "ton": "neutral",
+    "baslik": "Kayıtlar silinmez",
+    "metin": "Şube seçicide ve toplamlarda görünmez, kayıtları olduğu gibi durur. İstediğiniz zaman Şube işlemleri'nden yeniden açılır."
+   }
+  ]
+ },
+ "kapatma, sabit kayıt": {
+  "engel": "Tuzla kapatılamaz: panelin ciroyu bölmesi buna bağlı",
+  "sonuclar": [
+   {
+    "tur": "site",
+    "ton": "warn",
+    "baslik": "Şube siteye bağlı",
+    "metin": "Kapalı şubeye panelden siteye yeni ürün ve şube fiyatı gitmez. Sitedeki şube sayfasını ve online siparişi sitenin kendi yönetiminden kapatın."
+   },
+   {
+    "tur": "karaoke",
+    "ton": "neutral",
+    "baslik": "Karaoke bu şubede kapanır",
+    "metin": "Karaoke tek şubede açık olabilir; kapanınca başka şubede açılabilir. Şube yeniden açılırsa karaoke kendiliğinden açılmaz."
+   },
+   {
+    "tur": "kayit",
+    "ton": "neutral",
+    "baslik": "Kayıtlar silinmez",
+    "metin": "Şube seçicide ve toplamlarda görünmez, kayıtları olduğu gibi durur. İstediğiniz zaman Şube işlemleri'nden yeniden açılır."
+   }
+  ]
+ },
+ "kapatma, zaten kapalı": {
+  "engel": "Bu şube zaten kapalı",
+  "sonuclar": [
+   {
+    "tur": "kayit",
+    "ton": "neutral",
+    "baslik": "Kayıtlar silinmez",
+    "metin": "Şube seçicide ve toplamlarda görünmez, kayıtları olduğu gibi durur. İstediğiniz zaman Şube işlemleri'nden yeniden açılır."
+   }
+  ]
+ },
+ "kapatma, son açık şube": {
+  "engel": "En az bir şube açık kalmalı",
+  "sonuclar": [
+   {
+    "tur": "kayit",
+    "ton": "neutral",
+    "baslik": "Kayıtlar silinmez",
+    "metin": "Şube seçicide ve toplamlarda görünmez, kayıtları olduğu gibi durur. İstediğiniz zaman Şube işlemleri'nden yeniden açılır."
+   }
+  ]
+ },
+ "kapatma, online kanal": {
+  "engel": null,
+  "sonuclar": [
+   {
+    "tur": "kayit",
+    "ton": "neutral",
+    "baslik": "Kayıtlar silinmez",
+    "metin": "Şube seçicide ve toplamlarda görünmez, kayıtları olduğu gibi durur. İstediğiniz zaman Şube işlemleri'nden yeniden açılır."
+   }
+  ]
+ },
+ "kapatma, ayar bağı": {
+  "engel": "Bound",
+  "sonuclar": [
+   {
+    "tur": "kayit",
+    "ton": "neutral",
+    "baslik": "Kayıtlar silinmez",
+    "metin": "Şube seçicide ve toplamlarda görünmez, kayıtları olduğu gibi durur. İstediğiniz zaman Şube işlemleri'nden yeniden açılır."
+   }
+  ]
+ },
+ "geçiş, kasa yok": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "sirada",
+    "metin": "Kasa bilgisayarına kurulum bağlantısı gönderin. Kasa deneme modunda açılır; satışları henüz hesaba girmez."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur ve kasadan deneme gün sonu gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "kapali",
+    "metin": "Önce kasa programı AsilPOS olur."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net (bugünkü gibi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": "kasa",
+  "tamam": false
+ },
+ "geçiş, kurulum bekliyor": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "bekliyor",
+    "metin": "Kurulum bağlantısı gönderildi, kasa henüz bağlanmadı. Bağlantı kaybolduysa yenisini gönderin."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "tamam",
+    "metin": "İlk personel ayarlı; kasa bağlanınca alır."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur ve kasadan deneme gün sonu gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "kapali",
+    "metin": "Önce kasa programı AsilPOS olur."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: Kasa ve Asil yönetim paneli (geçiş dönemi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": "kasa",
+  "tamam": false
+ },
+ "geçiş, kasa kurulu, gün yok": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "tamam",
+    "metin": "Kasa bu şubeye bağlı."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "bekliyor",
+    "metin": "Kasada bir deneme günü açıp kapatın. Gün sonu gelince kasanın panele yazabildiği görülür."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "tamam",
+    "metin": "Kasa ilk personeli aldı."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur ve kasadan deneme gün sonu gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "kapali",
+    "metin": "Önce kasa programı AsilPOS olur."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net ve Asil yönetim paneli (geçiş dönemi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": "gunsonu",
+  "tamam": false
+ },
+ "geçiş, son gün eski kasadan": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "tamam",
+    "metin": "Kasa bu şubeye bağlı."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "bekliyor",
+    "metin": "Yeni kasadan gün sonu bekleniyor: son gelen gün kasa bağlanmadan önceydi. Kasada bir deneme günü açıp kapatın."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur ve kasadan deneme gün sonu gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "kapali",
+    "metin": "Önce kasa programı AsilPOS olur."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: Asil yönetim paneli. Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": "gunsonu",
+  "tamam": false
+ },
+ "geçiş, deneme günü geldi": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "tamam",
+    "metin": "Kasa bu şubeye bağlı."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "tamam",
+    "metin": "Son gün sonu 24 Kasım 2026: kasa panele yazabiliyor."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "sirada",
+    "metin": "Eski kasa (Gafdigi) yerine AsilPOS seçilir. Geri alınmaz: eski kasa yeniden seçilemez."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "kapali",
+    "metin": "Önce kasa programı AsilPOS olur."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net (bugünkü gibi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": "program",
+  "tamam": false
+ },
+ "geçiş, program AsilPOS, anahtar yok": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "tamam",
+    "metin": "Kasa bu şubeye bağlı."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "tamam",
+    "metin": "Son gün sonu 24 Kasım 2026: kasa panele yazabiliyor."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "tamam",
+    "metin": "Şubenin gün sonu AsilPOS'tan gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "kapali",
+    "metin": "Şubenin kasa anahtarı yok: kasa bağlanınca seçilir."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net (bugünkü gibi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": null,
+  "tamam": false
+ },
+ "geçiş, geçiş günü bekliyor": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "tamam",
+    "metin": "Kasa bu şubeye bağlı."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "tamam",
+    "metin": "Son gün sonu 24 Kasım 2026: kasa panele yazabiliyor."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "tamam",
+    "metin": "Şubenin gün sonu AsilPOS'tan gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "sirada",
+    "metin": "Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. O güne dek gelen günler deneme sayılır."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net (bugünkü gibi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": "gecisGunu",
+  "tamam": false
+ },
+ "geçiş, geçiş günü bekliyor, bağlantı yok": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "tamam",
+    "metin": "Kasa bu şubeye bağlı."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "tamam",
+    "metin": "Son gün sonu 24 Kasım 2026: kasa panele yazabiliyor."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "tamam",
+    "metin": "Şubenin gün sonu AsilPOS'tan gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "sirada",
+    "metin": "Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. O güne dek gelen günler deneme sayılır. Kasa bağlantısı kurulmadı: anahtar girilene dek AsilPOS günleri gelmez."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net (bugünkü gibi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": "gecisGunu",
+  "tamam": false
+ },
+ "geçiş, geçti": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "tamam",
+    "metin": "Kasa bu şubeye bağlı."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "tamam",
+    "metin": "Son gün sonu 24 Kasım 2026: kasa panele yazabiliyor."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "tamam",
+    "metin": "Şubenin gün sonu AsilPOS'tan gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "tamam",
+    "metin": "10 Kasım 2026'den itibaren gün sonu AsilPOS'tan sayılır."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net (bugünkü gibi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": null,
+  "tamam": true
+ },
+ "geçiş, geçti, bağlantı sorunu": {
+  "engel": null,
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "tamam",
+    "metin": "Kasa bu şubeye bağlı."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "tamam",
+    "metin": "Son gün sonu 24 Kasım 2026: kasa panele yazabiliyor."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "tamam",
+    "metin": "Şubenin gün sonu AsilPOS'tan gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "tamam",
+    "metin": "10 Kasım 2026'den itibaren gün sonu AsilPOS'tan sayılır. Kasa bağlantısında sorun var: Şube işlemleri'nde kasa anahtarına bakın."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: Asil yönetim paneli. Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": null,
+  "tamam": true
+ },
+ "geçiş, kapalı şube": {
+  "engel": "Şube kapalı: önce şubeyi yeniden açın",
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "sirada",
+    "metin": "Kasa bilgisayarına kurulum bağlantısı gönderin. Kasa deneme modunda açılır; satışları henüz hesaba girmez."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur ve kasadan deneme gün sonu gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "kapali",
+    "metin": "Önce kasa programı AsilPOS olur."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net (bugünkü gibi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": null,
+  "tamam": false
+ },
+ "geçiş, online kanal": {
+  "engel": "Online kanalın kasası olmaz; yalnız fiziksel şube AsilPOS'a geçer",
+  "maddeler": [
+   {
+    "id": "kasa",
+    "baslik": "AsilPOS kasası kurulu",
+    "durum": "sirada",
+    "metin": "Kasa bilgisayarına kurulum bağlantısı gönderin. Kasa deneme modunda açılır; satışları henüz hesaba girmez."
+   },
+   {
+    "id": "gunsonu",
+    "baslik": "Kasadan deneme gün sonu geldi",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur."
+   },
+   {
+    "id": "personel",
+    "baslik": "İlk personel",
+    "durum": "istege-bagli",
+    "metin": "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
+   },
+   {
+    "id": "program",
+    "baslik": "Kasa programı AsilPOS",
+    "durum": "kapali",
+    "metin": "Önce kasa kurulur ve kasadan deneme gün sonu gelir."
+   },
+   {
+    "id": "gecisGunu",
+    "baslik": "AsilPOS'a geçiş günü",
+    "durum": "kapali",
+    "metin": "Önce kasa programı AsilPOS olur."
+   },
+   {
+    "id": "menu",
+    "baslik": "Menünün kaynağı",
+    "durum": "elle",
+    "metin": "Kasa ürünleri ve fiyatları bugün buradan alıyor: laffogato.net (bugünkü gibi). Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda."
+   },
+   {
+    "id": "modpos",
+    "baslik": "Eski kasanın günleri",
+    "durum": "bilgi",
+    "metin": "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz."
+   }
+  ],
+  "siradaki": null,
+  "tamam": false
+ },
+ "kasalar": [
+  {
+   "id": "k100000000000000000000",
+   "etiket": "North · Front",
+   "uygun": true,
+   "neden": null,
+   "geride": true,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k200000000000000000000",
+   "etiket": "South",
+   "uygun": true,
+   "neden": null,
+   "geride": false,
+   "surum": "0.41.0",
+   "build": 130,
+   "online": false,
+   "gunAcik": true
+  },
+  {
+   "id": "k300000000000000000000",
+   "etiket": "East",
+   "uygun": true,
+   "neden": null,
+   "geride": true,
+   "surum": "derleme 120",
+   "build": 120,
+   "online": true,
+   "gunAcik": false
+  },
+  {
+   "id": "k400000000000000000000",
+   "etiket": "POS7",
+   "uygun": false,
+   "neden": "Şube kodu panelde bir şubeyle eşleşmiyor",
+   "geride": false,
+   "surum": "bilinmiyor",
+   "build": null,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k500000000000000000000",
+   "etiket": "East",
+   "uygun": false,
+   "neden": "Bu şubede daha yeni bir kurulum var",
+   "geride": true,
+   "surum": "0.39.0",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k600000000000000000000",
+   "etiket": "West",
+   "uygun": false,
+   "neden": "Lisansı etkin değil",
+   "geride": true,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k700000000000000000000",
+   "etiket": "Quay",
+   "uygun": false,
+   "neden": "Sürümü sabit (0.40.1); sabitlemeyi Lisans ve güncelleme'de kaldırın",
+   "geride": false,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k800000000000000000000",
+   "etiket": "Pier",
+   "uygun": false,
+   "neden": "Sürümü sabit (derleme 90); sabitlemeyi Lisans ve güncelleme'de kaldırın",
+   "geride": false,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k900000000000000000000",
+   "etiket": "Adsız kasa",
+   "uygun": false,
+   "neden": "Şube kodu panelde bir şubeyle eşleşmiyor",
+   "geride": true,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  }
+ ],
+ "kasalar, kanal bilinmiyor": [
+  {
+   "id": "k100000000000000000000",
+   "etiket": "North · Front",
+   "uygun": true,
+   "neden": null,
+   "geride": false,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k200000000000000000000",
+   "etiket": "South",
+   "uygun": true,
+   "neden": null,
+   "geride": false,
+   "surum": "0.41.0",
+   "build": 130,
+   "online": false,
+   "gunAcik": true
+  },
+  {
+   "id": "k300000000000000000000",
+   "etiket": "East",
+   "uygun": true,
+   "neden": null,
+   "geride": false,
+   "surum": "derleme 120",
+   "build": 120,
+   "online": true,
+   "gunAcik": false
+  },
+  {
+   "id": "k400000000000000000000",
+   "etiket": "POS7",
+   "uygun": false,
+   "neden": "Şube kodu panelde bir şubeyle eşleşmiyor",
+   "geride": false,
+   "surum": "bilinmiyor",
+   "build": null,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k500000000000000000000",
+   "etiket": "East",
+   "uygun": false,
+   "neden": "Bu şubede daha yeni bir kurulum var",
+   "geride": false,
+   "surum": "0.39.0",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k600000000000000000000",
+   "etiket": "West",
+   "uygun": false,
+   "neden": "Lisansı etkin değil",
+   "geride": false,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k700000000000000000000",
+   "etiket": "Quay",
+   "uygun": false,
+   "neden": "Sürümü sabit (0.40.1); sabitlemeyi Lisans ve güncelleme'de kaldırın",
+   "geride": false,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k800000000000000000000",
+   "etiket": "Pier",
+   "uygun": false,
+   "neden": "Sürümü sabit (derleme 90); sabitlemeyi Lisans ve güncelleme'de kaldırın",
+   "geride": false,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  },
+  {
+   "id": "k900000000000000000000",
+   "etiket": "Adsız kasa",
+   "uygun": false,
+   "neden": "Şube kodu panelde bir şubeyle eşleşmiyor",
+   "geride": false,
+   "surum": "0.40.1",
+   "build": 100,
+   "online": true,
+   "gunAcik": null
+  }
+ ],
+ "yönetici": {
+  "yeni, boş": {
+   "ad": "Adı yazın",
+   "eposta": "Geçerli bir e-posta girin"
+  },
+  "var, boş": {
+   "eposta": "Geçerli bir e-posta girin"
+  },
+  "var, aday yok": {
+   "eposta": "Bu e-postayla müdür ya da personel hesabı yok"
+  },
+  "var, pasif": {
+   "eposta": "Bu hesap pasif; önce Kullanıcılar'da etkinleştirin"
+  },
+  "var, uygun": {},
+  "parola kısa": {
+   "parola": "Parola en az 8 karakter olmalı"
+  },
+  "parola yaygın": {
+   "parola": "Bu parola çok kolay tahmin edilir; kelime, sayı ve işaret karışık daha uzun bir parola seçin"
+  }
+ },
+ "kopya": [
+  [
+   {
+    "tur": "success",
+    "metin": "Bağlantı kopyalandı"
+   }
+  ],
+  [
+   {
+    "tur": "error",
+    "metin": "Kopyalanamadı"
+   }
+  ]
+ ]
+}

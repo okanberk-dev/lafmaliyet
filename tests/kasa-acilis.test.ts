@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { baglandiMail, serbestMail } from "../src/lib/asilpos/kasa-acilis-mail";
+import { kasaAcilisMetin } from "../src/lib/asilpos/kasa-acilis-metin";
 import {
   ACILIS_YOLLARI,
   acilisSubesi,
@@ -30,11 +31,12 @@ import {
   KURULU_NEDEN,
   ORNEK_PINLER,
   pinHatasi,
-  SERBEST_ONAY,
   zatenKuruluMesaji,
   type IlkPersonelKaydi,
 } from "../src/lib/asilpos/kasa-acilis";
 import { kasaDurumu, type KasaKaniti } from "../src/lib/asilpos/kasa-durumu";
+import { subeIslemHata } from "../src/lib/sube-islem-hata-metin";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -109,7 +111,8 @@ test("PIN: 4-6 rakam; kasanın örnek PIN'leri ve tek rakamın tekrarı reddedil
   assert.deepEqual([...ORNEK_PINLER], ["1897", "2468", "1111", "2222", "3333"]);
   for (const ok of ["4829", "48291", "482915"]) assert.equal(pinHatasi(ok), null, ok);
   for (const bad of ["482", "4829150", "48a9", " 4829", ...ORNEK_PINLER, "4444", "55555", "000000"]) {
-    const h = pinHatasi(bad);
+    assert.ok(pinHatasi(bad), bad);
+    const h = ilkPersonelHatasi([{ rol: "patron", ad: "A", pin: bad }]);
     assert.ok(h, bad);
     if (bad.trim().length >= 4) assert.ok(!h.includes(bad.trim()), `${bad}: metinde PIN yok`);
   }
@@ -174,7 +177,7 @@ test("ilk personel kaydı: tembel temizlik (gönderimden 24 saat sonra mühür, 
 });
 
 test("metinler: onay cümlesi, 409 cümlesi, e-postalar sır içermez; uzun tire yok", () => {
-  assert.equal(SERBEST_ONAY, "Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir.");
+  assert.equal(kasaAcilisMetin.tr.serbestOnay, "Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir.");
   assert.match(zatenKuruluMesaji("Marina"), /^Marina şubesinde kurulu bir kasa var\. .*Kasayı serbest bırak\.$/);
   const m = baglandiMail({ sube: "Tuzla <x>", kim: "asil@ornek.com", zaman: "28 Kasım 2026 14:05", kasa: "kasa-a" });
   assert.equal(m.subject, "Tuzla <x> kasası yeni bir bilgisayara bağlandı");
@@ -261,13 +264,16 @@ test("kaynak: ilk personel mühürlü, yedek dışı; serbest bırakma asıl yö
   const release = fnBody("src/server/actions/branches.ts", "releaseBranchTill");
   assert.match(release, /requireAnaAdmin\("kasaSerbest"\)/);
   assert.ok(release.indexOf("requireStepUp(") < release.indexOf("releaseTill("), "parola yazımdan önce");
-  assert.ok(release.indexOf("şubenin adını tam yazın") < release.indexOf("requireStepUp("));
+  const adSorusu = release.indexOf("m.kasa.adTam");
+  assert.ok(adSorusu > 0 && adSorusu < release.indexOf("requireStepUp("), "ad paroladan önce");
+  assert.equal(subeIslemHata.tr.kasa.adTam, "Onay için şubenin adını tam yazın");
   assert.match(fnBody("src/server/actions/branches.ts", "saveBranchStaff"), /requireAnaAdmin\("ilkPersonel"\)/);
   const actions = read("src/server/actions/branches.ts");
   assert.match(actions, /await writeHazirlik\(db, b\.id, me\.name\);/);
   // İşlem geçmişine PIN ve ad yazılmaz: yalnız roller
-  assert.match(actions, /const rollerMetni = \(list: readonly IlkPersonel\[\]\) => list\.map\(\(p\) => rolEtiketi\(p\.rol\)\)\.join\(", "\);/);
-  const client = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
-  for (const s of ["İlk personeli ayarla", "Kasayı serbest bırak", "SERBEST_ONAY", "İlk personel (isteğe bağlı)"]) assert.ok(client.includes(s), s);
+  assert.match(actions, /const rollerMetni = \(list: readonly IlkPersonel\[\]\) => list\.map\(\(p\) => rolEtiketi\(p\.rol, "tr"\)\)\.join\(", "\);/);
+  const client = turkceKaynak("src/components/sube-ekleme/sube-ekleme-client.tsx");
+  for (const s of ["İlk personeli ayarla", "Kasayı serbest bırak", "İlk personel (isteğe bağlı)"]) assert.ok(client.includes(s), s);
+  assert.match(read("src/components/sube-ekleme/sube-ekleme-client.tsx"), /const onay = useMetin\(kasaAcilisMetin\)\.serbestOnay;[\s\S]*description=\{onay\}/);
   assert.match(client, /d\.durum === "kurulu" \? \(\s*<Button size="sm" variant="ghost" onClick=\{\(\) => setBirak\(b\)\}/, "düğme yalnız kurulu kasada");
 });

@@ -6,6 +6,8 @@ import { z } from "zod";
 
 import { isAnaAdminEmail, yoneticiHesabi } from "@/lib/asil-yonetici";
 import { silinmis } from "@/lib/branches";
+import { dilli } from "@/lib/dil/hata";
+import { kullaniciHata } from "@/lib/kullanici-hata-metin";
 import type { StepUpConfirm } from "@/lib/step-up";
 import {
   anaIsletmeyiKapsar,
@@ -49,7 +51,7 @@ async function hedefiOku(db: Okuyan, userId: number, kutuk: readonly KutukSatiri
     .where(eq(s.users.id, userId))
     .limit(1);
   const [u] = await (kilitle ? sorgu.for("update") : sorgu);
-  if (!u) throw new UserError("Kullanıcı bulunamadı");
+  if (!u) throw new UserError(dilli(kullaniciHata, (m) => m.bulunamadi));
   if (!yoneticiHesabi(u.role)) throw new UserError(KONSOL_METINLERI.YALNIZ_YONETICI);
   if (isAnaAdminEmail(u.email)) throw new UserError(KONSOL_METINLERI.ASIL_SINIRLANMAZ);
   const satirlar = u.branchScoped ? await db.select({ id: s.userBranchScopes.branchId }).from(s.userBranchScopes).where(eq(s.userBranchScopes.userId, userId)) : [];
@@ -96,7 +98,7 @@ async function kapsamiDegistir(o: {
     refresh();
     return { kapanan: 0 };
   }
-  await requireStepUp(me, o.confirm, `yöneticinin şubelerini değiştirme: ${u.email}`);
+  await requireStepUp(me, o.confirm, `yöneticinin şubelerini değiştirme: ${u.email}`); // dil-sabit: işlem geçmişi
   const kapanan = await db.transaction(async (tx) => {
     const simdi = await hedefiOku(tx, userId, kutuk, true);
     if (kapsamParmakIzi(simdi.secim) !== seen || kapsamParmakIzi(simdi.secim) !== kapsamParmakIzi(once)) return null;
@@ -115,7 +117,7 @@ async function kapsamiDegistir(o: {
   await logActivity(
     me,
     "Yöneticinin şubeleri değişti",
-    `${u.name} (${u.email}): ${kapsamSecimiAdi(once, kutuk)} → ${kapsamSecimiAdi(sonra, kutuk)}${sube ? ` · ${SUBENIN_YONETICILERI.BASLIK}: ${sube.name}` : ""}${kapanan ? ` · ${kapanan} bekleyen bağlantı kapandı` : ""}`,
+    `${u.name} (${u.email}): ${kapsamSecimiAdi(once, kutuk, "tr")} → ${kapsamSecimiAdi(sonra, kutuk, "tr")}${sube ? ` · ${SUBENIN_YONETICILERI.BASLIK}: ${sube.name}` : ""}${kapanan ? ` · ${kapanan} bekleyen bağlantı kapandı` : ""}`,
     { branchId: null },
   );
   return { kapanan };

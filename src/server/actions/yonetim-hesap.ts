@@ -106,8 +106,8 @@ async function asilYonetici(): Promise<CurrentUser> {
 export async function konsolParolaDegistir(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
   return tutucuyla(async () => {
     const me = await requireYonetim();
-    if (!isAnaAdmin(me)) return { error: yalnizAsilYonetici("hesapDuzenleme") };
-    const r = await parolayiDegistir(me, formData, konsolOturumunuYenile, "Yönetim konsolu");
+    if (!isAnaAdmin(me)) return iletiCevir({ error: yalnizAsilYonetici("hesapDuzenleme") });
+    const r = await parolayiDegistir(me, formData, konsolOturumunuYenile, "Yönetim konsolu"); // dil-sabit: işlem geçmişi
     if (r.ok) refresh();
     return iletiCevir(r);
   });
@@ -121,7 +121,7 @@ export async function konsolParolaDegistir(_prev: PasswordState, formData: FormD
 export async function konsolParolaKodlariniOlustur(password: string) {
   return attempt(async () => {
     const me = await asilYonetici();
-    const u = await requirePassword(me, password, "Yönetim konsolu", "parola kurtarma kodları");
+    const u = await requirePassword(me, password, "Yönetim konsolu", "parola kurtarma kodları"); // dil-sabit: işlem geçmişi
     const codes = parolaKodlariUret();
     const hashes = await Promise.all(codes.map((c) => parolaKoduOzeti(me.id, c)));
     await getDb().update(s.users).set({ passwordRecoveryCodes: hashes }).where(eq(s.users.id, me.id));

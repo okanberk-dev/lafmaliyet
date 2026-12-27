@@ -47,6 +47,7 @@ import {
 } from "../src/lib/perakende/katalog";
 import * as katalogModulu from "../src/lib/perakende/katalog";
 import { hataMetni } from "../src/lib/perakende/urun-metin";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -636,7 +637,7 @@ test("şube profili kilidi kataloğu öbür kilitlerden sonra sorar (kataloğu o
   const para = src.indexOf("if (paraDegisir && (await paraKaydiVar(mevcut.id, db))) throw new UserError(PARA_KAYDI_KILIDI);");
   const katalog = src.indexOf("if (katalogKilidi && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);");
   assert.ok(para > 0 && katalog > para, "katalog kilidi para kaydı kilidinden sonra");
-  assert.match(src, /const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";/);
+  assert.match(turkceKaynak("src/server/actions/branches.ts"), /const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";/);
 });
 
 test("kategori yazımı: var olan seviyenin yazımı alınır; Türkiye'de Türkçe harf kuralı; çift yazımda birebir ya da çok ürünlü", async () => {

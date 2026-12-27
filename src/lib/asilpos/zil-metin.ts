@@ -119,18 +119,18 @@ export const asilposZilMetin = katalog("asilpos zili", {
     },
     surum: {
       baslik: (kasa, surum) => `${kasa} till is on an old version (${surum})`,
-      govde: (guncel, gun) => `The current version is ${guncel} (released ${gun}). The till installs updates by itself while the day is closed; if it doesn’t, set this till’s update mode to automatic in the AsilPOS remote console, or update it from there now.`,
+      govde: (guncel, gun) => `The current version is ${guncel} (released ${gun}). The till installs updates by itself while the day is closed; if it doesn’t, set this till’s update mode to automatic in AsilPOS Uzaktan, or update it from there now.`,
     },
     anahtar: {
       yer: {
         uzaktan: {
-          Yer: "The remote console",
-          yer: "the remote console",
-          yerIn: "the remote console",
-          YerDe: "In the remote console",
-          YerDeki: "The remote console’s",
-          yerDeki: "the remote console’s",
-          yerE: "the remote console",
+          Yer: "AsilPOS Uzaktan",
+          yer: "AsilPOS Uzaktan",
+          yerIn: "AsilPOS Uzaktan",
+          YerDe: "In AsilPOS Uzaktan",
+          YerDeki: "AsilPOS Uzaktan’s",
+          yerDeki: "AsilPOS Uzaktan’s",
+          yerE: "AsilPOS Uzaktan",
           durur: "the till’s summary, platform orders and remote management stop",
         },
         site: {
@@ -157,7 +157,7 @@ export const asilposZilMetin = katalog("asilpos zili", {
       ucAdlari: "{uc} or {ucYeni}",
       paneleYazin: "{YerDeki} new value ({ucAdlari}; the one you kept when you created the key) goes into the panel: {panelVercel}.",
       silmeyin: "The tills receive the new value within 10 minutes and apply it when the day is closed. Until then don’t delete {yerDeki} {onceki}: the till connects with it today.",
-      kendiAnahtarli: "First check the till of {kasalar}: its connection details screen should say that it uses the branch key. If it doesn’t, the till still works with the old shared key and is cut off from the remote console once the key is deleted (sales go on, the cloud backup stops).",
+      kendiAnahtarli: "First check the till of {kasalar}: its connection details screen should say that it uses the branch key. If it doesn’t, the till still works with the old shared key and is cut off from AsilPOS Uzaktan once the key is deleted (sales go on, the cloud backup stops).",
       silin: "Under {ucVercel}, delete {onceki}.",
       silinIkisi: "Under {ucVercel}, delete {onceki} (and {oncekiYeni} if it exists).",
       degistirmeyin: "Don’t change {yerDeki} value now: it hasn’t been seen that {yerIn} accepts the previous key ({onceki}); changing it cuts off the till that is waiting for the day to close.",

@@ -121,9 +121,9 @@ test("asıl yöneticinin e-postası: kilidin metni nedeni ve yolu söyler; iki e
   assert.match(ASIL_EPOSTA_SABIT, /asıl yönetici işleri kapalı/);
   const kart = read("src/app/yonetim/(konsol)/yoneticiler/parola-kartlari.tsx");
   assert.match(kart, /id="hk-eposta" type="email" value=\{email\} readOnly/);
-  assert.match(read("src/app/yonetim/(konsol)/yoneticiler/page.tsx"), /epostaKilidi=\{ASIL_EPOSTA_SABIT\}/);
+  assert.match(read("src/app/yonetim/(konsol)/yoneticiler/page.tsx"), /epostaKilidi=\{cozHata\(ASIL_EPOSTA_SABIT\)\}/);
   const dlg = read("src/app/yonetim/(konsol)/yoneticiler/yoneticiler-client.tsx");
-  assert.match(dlg, /hint=\{u\.anaAdmin \? ASIL_EPOSTA_SABIT :/);
+  assert.match(dlg, /hint=\{u\.anaAdmin \? cozHata\(ASIL_EPOSTA_SABIT\) :/);
   assert.match(dlg, /readOnly=\{Boolean\(u\.anaAdmin\)\}/);
 });
 

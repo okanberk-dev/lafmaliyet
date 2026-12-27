@@ -1,0 +1,253 @@
+{
+ "güncelle": {
+  "gonderilen": [
+   {
+    "ad": "kasaSimdiGuncelle",
+    "arg": [
+     {
+      "kurulum": "kurulum00000000000000000003"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Sent"
+   }
+  ],
+  "html": {
+   "ozet": "b9d5be2d18f478e9e48f5530156f7f0c9967a184328734cac82b2acb33376b8f",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle…"
+  },
+  "pencere": {
+   "ozet": "ef991fd42531c7a42cefb2fac5cb91a83f204e0f457af0aa49aef25cbaa4110d",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle… North kasası güncellensin mi? Onaylamak için parolanızı girin. Kasa: Counter · sürüm 0.50.0 · son görülme 25.11.2026 09:29 Kasa bir sonraki bağlantısında (birkaç dakika) 0.60.0 sürümünü alır ve yalnız gün kapalıyken kurar; gün açıksa gün kapanınca. Kurulum yaklaşık bir dakika sürer, açılmazsa kasa eski sürüme döner. Parolanız Vazgeç Güncelleme iste"
+  },
+  "hata": null
+ },
+ "güncelle, kanal okunmadı": {
+  "gonderilen": [
+   {
+    "ad": "kasaSimdiGuncelle",
+    "arg": [
+     {
+      "kurulum": "kurulum00000000000000000004"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Sent"
+   }
+  ],
+  "html": {
+   "ozet": "9bfbd70a81ba94ed8254ed1688796e838eb306c1ee851b55a4e46bd1ef2abbb2",
+   "metin": "North Sürüm derleme 500 Çevrimiçi Şimdi güncelle Sürümü sabitle…"
+  },
+  "pencere": {
+   "ozet": "f7f0b9fbc93d1dc63ede1e2689dca877d060f97d68edaf88ff9bca0694c24df1",
+   "metin": "North Sürüm derleme 500 Çevrimiçi Şimdi güncelle Sürümü sabitle… North kasası güncellensin mi? Onaylamak için parolanızı girin. Kasa: NORTH · sürüm derleme 500 · hiç görülmedi Kasa bir sonraki bağlantısında (birkaç dakika) kanalın son sürümünü alır ve yalnız gün kapalıyken kurar; gün açıksa gün kapanınca. Kurulum yaklaşık bir dakika sürer, açılmazsa kasa eski sürüme döner. Parolanız Vazgeç Güncelleme iste"
+  },
+  "hata": null
+ },
+ "güncelle, adsız kasa": {
+  "gonderilen": [
+   {
+    "ad": "kasaSimdiGuncelle",
+    "arg": [
+     {
+      "kurulum": "kurulum00000000000000000005"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Sent"
+   }
+  ],
+  "html": {
+   "ozet": "a52dbd349fc1afd2be1051b4d1eb476d8f33c7cc3b291a0c9bf26a19972432ab",
+   "metin": "North Sürüm bilinmiyor · gün açık · baska · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Şimdi güncelle Sürümü sabitle…"
+  },
+  "pencere": {
+   "ozet": "48cc522df2fe410c302161da39a65fc2774b8bbc046d9ac1c6db50bedd920556",
+   "metin": "North Sürüm bilinmiyor · gün açık · baska · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Şimdi güncelle Sürümü sabitle… North kasası güncellensin mi? Onaylamak için parolanızı girin. Kasa: adsız · sürüm bilinmiyor · son görülme 25.11.2026 09:29 Kasa bir sonraki bağlantısında (birkaç dakika) 0.60.0 sürümünü alır ve yalnız gün kapalıyken kurar; gün açıksa gün kapanınca. Kurulum yaklaşık bir dakika sürer, açılmazsa kasa eski sürüme döner. Parolanız Vazgeç Güncelleme iste"
+  },
+  "hata": null
+ },
+ "güncelle, ret": {
+  "gonderilen": [
+   {
+    "ad": "kasaSimdiGuncelle",
+    "arg": [
+     {
+      "kurulum": "kurulum00000000000000000003"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "b9d5be2d18f478e9e48f5530156f7f0c9967a184328734cac82b2acb33376b8f",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle…"
+  },
+  "pencere": {
+   "ozet": "ef991fd42531c7a42cefb2fac5cb91a83f204e0f457af0aa49aef25cbaa4110d",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle… North kasası güncellensin mi? Onaylamak için parolanızı girin. Kasa: Counter · sürüm 0.50.0 · son görülme 25.11.2026 09:29 Kasa bir sonraki bağlantısında (birkaç dakika) 0.60.0 sürümünü alır ve yalnız gün kapalıyken kurar; gün açıksa gün kapanınca. Kurulum yaklaşık bir dakika sürer, açılmazsa kasa eski sürüme döner. Parolanız Vazgeç Güncelleme iste"
+  },
+  "hata": null
+ },
+ "güncelle, parola yanlış": {
+  "gonderilen": [
+   {
+    "ad": "kasaSimdiGuncelle",
+    "arg": [
+     {
+      "kurulum": "kurulum00000000000000000003"
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "ef991fd42531c7a42cefb2fac5cb91a83f204e0f457af0aa49aef25cbaa4110d",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle… North kasası güncellensin mi? Onaylamak için parolanızı girin. Kasa: Counter · sürüm 0.50.0 · son görülme 25.11.2026 09:29 Kasa bir sonraki bağlantısında (birkaç dakika) 0.60.0 sürümünü alır ve yalnız gün kapalıyken kurar; gün açıksa gün kapanınca. Kurulum yaklaşık bir dakika sürer, açılmazsa kasa eski sürüme döner. Parolanız Vazgeç Güncelleme iste"
+  },
+  "pencere": {
+   "ozet": "ef991fd42531c7a42cefb2fac5cb91a83f204e0f457af0aa49aef25cbaa4110d",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle… North kasası güncellensin mi? Onaylamak için parolanızı girin. Kasa: Counter · sürüm 0.50.0 · son görülme 25.11.2026 09:29 Kasa bir sonraki bağlantısında (birkaç dakika) 0.60.0 sürümünü alır ve yalnız gün kapalıyken kurar; gün açıksa gün kapanınca. Kurulum yaklaşık bir dakika sürer, açılmazsa kasa eski sürüme döner. Parolanız Vazgeç Güncelleme iste"
+  },
+  "hata": "Parola hatalı"
+ },
+ "sabitlemeyi kaldır": {
+  "gonderilen": [
+   {
+    "ad": "kasaSabitlemeyiKaldir",
+    "arg": [
+     {
+      "kurulum": "kurulum00000000000000000006",
+      "at": 1795555800000
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Sent"
+   }
+  ],
+  "html": {
+   "ozet": "a3ace08920d9542241f5b263be1d0df4d97b3958d85fb7cba40d564375435659",
+   "metin": "North · Counter Sürüm 0.58.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: 0.58.0 Asil yönetim paneli sabitledi; kasa bu sürüme gün kapalıyken geçer. Sabitlemeyi kaldır Sürümü sabitle…"
+  },
+  "pencere": {
+   "ozet": "bf2861e8c12ec859c3312af8e55acd86b04bd7984cd7603a616e3833579fdcfc",
+   "metin": "North · Counter Sürüm 0.58.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: 0.58.0 Asil yönetim paneli sabitledi; kasa bu sürüme gün kapalıyken geçer. Sabitlemeyi kaldır Sürümü sabitle… North kasasının sabitlemesi kaldırılsın mı? Onaylamak için parolanızı girin. Kasa: Counter · sürüm 0.58.0 · son görülme 25.11.2026 09:29 Kasa olağan güncellemeye döner: Merkez&#x27;in moduna göre kanalın son sürümünü gün kapalıyken kurar. Parolanız Vazgeç Kaldır"
+  },
+  "hata": null
+ },
+ "sabitle": {
+  "gonderilen": [
+   {
+    "ad": "kasaSurumuSabitle",
+    "arg": [
+     {
+      "kurulum": "kurulum00000000000000000003",
+      "build": 500
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Sent"
+   }
+  ],
+  "html": {
+   "ozet": "9dcbdf96607a4f727b86f706b481af2922d50f37ec0d09c9db595ba6a1995764",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Sabitleme gönderildi (0.50.0), kasa bekleniyor: kasa bir sonraki bağlantısında uygular. Şimdi güncelle Sürümü sabitle…"
+  },
+  "pencere": {
+   "ozet": "107643cff09f185101a68bfddbca0790cb7ad02375abc14028f659a9d54576cd",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle… North kasasının sürümünü sabitle Kasa bu sürümde kalır; Şimdi güncelle ve otomatik güncelleme ona yeni sürüm kurmaz. Kasa sürümü yeniden denetler (menü kipi ve veritabanı uyumu). Kasa bağlıyken yapılır. Kasa: Counter · sürüm 0.50.0 · son görülme 25.11.2026 09:29 Sürüm 0.60.0 · 2026-11-20 0.58.0 0.50.0 (kasada şimdi) · 2026-10-01 Güncelleme kanalının son 10 sürümünden kasadaki ve daha yeni olanlar (eski sürüme sabitlemeyle inilmez; geri dönüş kasanın Sürüm kartında). Parolanız Vazgeç Sabitle"
+  },
+  "hata": null
+ },
+ "sabitle, eski sürüm seçildi": {
+  "gonderilen": [
+   {
+    "ad": "kasaSurumuSabitle",
+    "arg": [
+     {
+      "kurulum": "kurulum00000000000000000003",
+      "build": 580
+     },
+     {
+      "password": "parola"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Sent"
+   }
+  ],
+  "html": {
+   "ozet": "123b19d99c8885a425d11ba9043df4855261ed52fec291e7779fa6a7d96cb95c",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Sabitleme gönderildi (0.58.0), kasa bekleniyor: kasa bir sonraki bağlantısında uygular. Şimdi güncelle Sürümü sabitle…"
+  },
+  "pencere": {
+   "ozet": "4d6ee72be2edc5c0bfdb4889656a55cf5d0a36ae48f36cae96c78cd31279c18c",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle… North kasasının sürümünü sabitle Kasa bu sürümde kalır; Şimdi güncelle ve otomatik güncelleme ona yeni sürüm kurmaz. Kasa sürümü yeniden denetler (menü kipi ve veritabanı uyumu). Kasa bağlıyken yapılır. Kasa: Counter · sürüm 0.50.0 · son görülme 25.11.2026 09:29 Sürüm 0.60.0 · 2026-11-20 0.58.0 0.50.0 (kasada şimdi) · 2026-10-01 Güncelleme kanalının son 10 sürümünden kasadaki ve daha yeni olanlar (eski sürüme sabitlemeyle inilmez; geri dönüş kasanın Sürüm kartında). Parolanız Vazgeç Sabitle"
+  },
+  "hata": null
+ },
+ "sabitle, sürüm kalmadı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e22df5498503fabdea4eeece41bbb83bddc541eb85e9ea91a59d40292e82a459",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle North kasasının sürümünü sabitle Kasa bu sürümde kalır; Şimdi güncelle ve otomatik güncelleme ona yeni sürüm kurmaz. Kasa sürümü yeniden denetler (menü kipi ve veritabanı uyumu). Kasa bağlıyken yapılır. Kasa: Counter · sürüm 0.50.0 · son görülme 25.11.2026 09:29 Sürüm Güncelleme kanalının son 10 sürümünden kasadaki ve daha yeni olanlar (eski sürüme sabitlemeyle inilmez; geri dönüş kasanın Sürüm kartında). Parolanız Vazgeç Sabitle"
+  },
+  "pencere": {
+   "ozet": "e22df5498503fabdea4eeece41bbb83bddc541eb85e9ea91a59d40292e82a459",
+   "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle North kasasının sürümünü sabitle Kasa bu sürümde kalır; Şimdi güncelle ve otomatik güncelleme ona yeni sürüm kurmaz. Kasa sürümü yeniden denetler (menü kipi ve veritabanı uyumu). Kasa bağlıyken yapılır. Kasa: Counter · sürüm 0.50.0 · son görülme 25.11.2026 09:29 Sürüm Güncelleme kanalının son 10 sürümünden kasadaki ve daha yeni olanlar (eski sürüme sabitlemeyle inilmez; geri dönüş kasanın Sürüm kartında). Parolanız Vazgeç Sabitle"
+  },
+  "hata": "Sürüm seçin"
+ }
+}

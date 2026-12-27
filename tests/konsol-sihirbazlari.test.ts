@@ -39,6 +39,8 @@ import {
   YONETIM_YOLU,
 } from "../src/lib/yonetim-host";
 
+import { turkceKaynak } from "./helpers/turkce-kaynak";
+
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 const YENI = ["kasa-tasi", "yonetici-ekle", "sube-kapat", "kasa-guncelle", "asilpos-gecis"] as const;
@@ -95,7 +97,8 @@ test("sihirbaz sayfaları: yalnız asıl yönetici (requireYonetim, veriden önc
     }
     // Sayfa gövdesi Suspense içinde (Next 16 cacheComponents: oturum ve veri istek anında)
     assert.match(t, /<Suspense fallback=/, ad);
-    assert.match(t, /export const metadata: Metadata = \{ title: "[^".]+" \};/, ad);
+    // Sekme adı kişinin dilinde (docs/DIL.md)
+    assert.match(t, /export const generateMetadata = \(\): Promise<Metadata> => sayfaBasligi\(\(dil\) => .+, "konsol"\);/, ad);
   }
   assert.equal(sekmeAcik(KONSOL_SUBELER_YOLU, KONSOL_KASA_TASI_YOLU), true);
   assert.equal(sekmeAcik(KONSOL_SUBELER_YOLU, KONSOL_SUBE_KAPAT_YOLU), true);
@@ -402,7 +405,7 @@ test("yönetici ekle: pasif hesap yönetici yapılmaz (sessizce etkinleştirilme
   const t = { kaynak: "var" as const, ad: "", eposta: "pasif@ornek.com", giris: "parola" as const, parola: "" };
   assert.equal(yoneticiTaslakHatalari("kisi", t, { adayVar: true, adayPasif: true }).eposta, "Bu hesap pasif; önce Kullanıcılar'da etkinleştirin");
   assert.deepEqual(yoneticiTaslakHatalari("kisi", t, { adayVar: true, adayPasif: false }), {});
-  const src = read("src/components/konsol-sihirbaz/yonetici-ekle.tsx");
+  const src = turkceKaynak("src/components/konsol-sihirbaz/yonetici-ekle.tsx");
   assert.match(src, /adayPasif: aday\?\.active === false/);
   assert.match(src, /pasif/);
 });

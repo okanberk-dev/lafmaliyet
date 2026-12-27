@@ -56,7 +56,7 @@ export const KAPALI_AY_SUREN: readonly { tablo: string; surumler: string; bag: s
   { tablo: "staff", surumler: "staff_versions", bag: "staff_id", tutarlar: ["net_salary", "extras", "daily_wage"], isaretler: ["meal_card"], taban: null },
 ];
 
-/** Gün taşıyan ama ayın rakamına girmeyen tablolar, gerekçesiyle */
+/** Gün taşıyan ama ayın rakamına girmeyen tablolar, gerekçesiyle. dil-sabit-blok: gerekçe ekrana çıkmaz */
 export const KAPALI_AY_DISI: Readonly<Record<string, string>> = {
   checklist_runs: "kontrol listesi: para değil",
   invoices: "faturası olan şube hangi ayda olursa olsun taşınmaz ve kalıcı silinmez (FATURA_ENGELI)",
@@ -72,14 +72,15 @@ const t = (ad: string) => sql.identifier(ad);
 /**
  * Şubenin sabit giderlerine elle yazılmış Gelir-gider hücreleri (`fixed:<kimlik>`, `stopaj:<kimlik>`): pnl_entries'in şube
  * sütunu yok, hücre kalemin adıyla bağlıdır. Kalemin tutarı 0 olsa da, ay kalemin aralığı dışında kalsa da hücre o ayın
- * gideridir. Koşul `row_key` sütununa yazılır (dışa aktarma ve kalıcı silme de bunu kullanır)
+ * gideridir. Koşul `row_key` sütununa yazılır (dışa aktarma ve kalıcı silme de bunu kullanır). dil-sabit-blok: sorgu
  */
 export const subeninElleHucreleri = (id: string): SQL =>
   sql`row_key in (select o.onek || f.id from fixed_expenses f cross join (values ('fixed:'), ('stopaj:')) as o(onek) where f.branch_id = ${id})`;
 
 /**
  * Şubenin kaydı olan kapanmış aylar (eskiden yeniye); `kapaliAylar` boşsa sorgu yok. Yabancı para birimli şubede boş: o şube
- * "Tümü"de ve kapanışın sağlamasında hiç yoktur (tumuDisindakiSubeIdleri), taşınması kapanmış ayı değiştirmez
+ * "Tümü"de ve kapanışın sağlamasında hiç yoktur (tumuDisindakiSubeIdleri), taşınması kapanmış ayı değiştirmez.
+ * dil-sabit-blok: sorgu
  */
 export async function subeninKapaliAylari(db: Okuyucu, id: string, kapaliAylar: readonly string[]): Promise<string[]> {
   if (!kapaliAylar.length) return [];

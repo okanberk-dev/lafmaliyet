@@ -120,6 +120,14 @@ export const yoneticiMetin = katalog("yönetici hesapları", {
     roluKapali: "Yönetici rolü burada verilmez: yönetici hesaplarını asıl yönetici Yönetim konsolunda açar ve yönetir.",
     butunSubeler: "Bütün şubeler",
     acikSubesiYok: "Açık şubesi yok",
+    /** Asıl yöneticinin satırında şube seçimi yerine */
+    herSube: "Asıl yönetici her şubeyi görür; sınırlanmaz.",
+    /** Konsol › Yöneticiler'in altındaki satır: adres nereden okunuyor (değeri yazılmaz) */
+    adresKaynagi: {
+      ortam: "Asıl yönetici adresi Vercel ayarından okunuyor (LADMIN_ANA_ADMIN).",
+      varsayilan:
+        "Asıl yönetici adresi kodun varsayılanından okunuyor. Asıl yöneticiyi başka bir hesaba devretmeden önce Vercel'de LADMIN_ANA_ADMIN'i bugünkü adrese sabitleyin (docs/DEPLOY.md › Asıl yöneticiyi başka hesaba devretmek).",
+    },
     ikiAdim: {
       kural:
         "İki adımlı doğrulama isteğe bağlıdır (Hesabım'dan açılır). Zorunluluk açıksa (ADMIN_2FA_REQUIRED=1) yönetici ve müdür kurmadan paneli kullanamaz; personelde her zaman isteğe bağlıdır.",
@@ -134,6 +142,12 @@ export const yoneticiMetin = katalog("yönetici hesapları", {
     roluKapali: "The Admin role can’t be given here: the primary admin opens and manages admin accounts in the Management console.",
     butunSubeler: "All branches",
     acikSubesiYok: "No open branch",
+    herSube: "The primary admin sees every branch and can’t be limited.",
+    adresKaynagi: {
+      ortam: "The primary admin’s address is read from the Vercel settings (LADMIN_ANA_ADMIN).",
+      varsayilan:
+        "The primary admin’s address is read from the default in the code. Before you hand the primary admin role to another account, set LADMIN_ANA_ADMIN on Vercel to today’s address (docs/DEPLOY.md).",
+    },
     ikiAdim: {
       kural:
         "2-step verification is optional (turned on in My account). If it is made mandatory (ADMIN_2FA_REQUIRED=1), admins and managers can’t use the panel until they set it up; for staff it is always optional.",

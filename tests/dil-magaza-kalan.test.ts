@@ -228,8 +228,8 @@ test("aynı cümle otomatik raporun notunda da çevrilir; neden, kapanış notu 
 
 // ---------------------------------------------------------------- P1-01: yükleme iskeletinin adı
 
-/** Sonraki parçaların ekranları (kullanıcılar, şubenin sayfası, ayarlar, konsolun genel durumu): iskeletleri onlarla çevrilir */
-const SONRAKI_ISKELETLER = ["src/app/panel/ayarlar/older-activity.tsx", "src/app/panel/ayarlar/page.tsx", "src/app/yonetim/(konsol)/genel-durum.tsx"];
+/** Sonraki parçanın ekranı (ayarlar): iskeletleri onunla çevrilir */
+const SONRAKI_ISKELETLER = ["src/app/panel/ayarlar/older-activity.tsx", "src/app/panel/ayarlar/page.tsx"];
 
 test("yükleme iskeletinin adı kaynakta gömülü değil; Türkçe iskelet bugünkü gibi", () => {
   const dosyalar = ["src/app", "src/components"].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx")).map((f) => join(d, f)));

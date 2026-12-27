@@ -104,7 +104,7 @@ export const asilposKartMetin = katalog("AsilPOS kartı", {
       git: "Branch settings › AsilPOS connection",
     },
     uclar: {
-      baslik: "Remote console and site key",
+      baslik: "Remote key and site key",
       uyguladi: (kasalar) => `current values applied: ${kasalar}`,
       uygulayacak: (kasalar) => `applied when the day is closed: ${kasalar}`,
       sonSinama: (an) => `Last tested ${an}.`,

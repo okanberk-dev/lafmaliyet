@@ -6,10 +6,14 @@ import { toast } from "sonner";
 
 import { generatePassword, type AccessInfo } from "@/app/panel/kullanicilar/access";
 import { AccessSheet } from "@/app/panel/kullanicilar/access-sheet";
+import { erisimMetin } from "@/app/panel/kullanicilar/erisim-metin";
+import { kullanicilarMetin } from "@/app/panel/kullanicilar/kullanicilar-metin";
 import { PasswordField } from "@/app/panel/kullanicilar/password-field";
-import { STEP_UP_CLOSING, stepUpText } from "@/app/panel/kullanicilar/step-up-text";
+import { stepUpText } from "@/app/panel/kullanicilar/step-up-text";
+import { yoneticilerMetin } from "@/app/yonetim/(konsol)/yoneticiler/yoneticiler-metin";
 import { DilAlani } from "@/components/dil/dil-alani";
 import { DIL_ADI, dilMetin } from "@/components/dil/dil-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -17,15 +21,18 @@ import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { useWizard, WizardPanel, type WizardStep } from "@/components/ui/wizard";
 import { KapsamAlani } from "@/components/yonetici-kapsami/kapsam-alani";
-import { ROLES } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { izinliAdim, yoneticiTaslakHatalari, type YoneticiHatalari, type YoneticiTaslagi } from "@/lib/konsol-sihirbazlari";
+import { rolMetin } from "@/lib/rol-metin";
 import { isStepUpError } from "@/lib/step-up";
 import { BOS_KAPSAM_TASLAGI, kapsamSecimiAdi, taslakSecimi, yalnizSubeleri, type KapsamTaslagi, type KutukSatiri } from "@/lib/yonetici-kapsami";
+import { kapsamAlaniMetin } from "@/lib/yonetici-kapsami-metin";
 import { KONSOL_YONETICILER_YOLU, YONETIM_YOLU } from "@/lib/yonetim-host";
+import { konsolMetin } from "@/lib/yonetim-metin";
 import type { createUser, saveUser } from "@/server/actions/settings";
 
 import { AdimBasi, BilgiListesi, SecimKartlari, SihirbazCercevesi } from "./ortak";
+import { yoneticiEkleMetin } from "./yonetici-ekle-metin";
 
 /*
  * Konsol › Sihirbazlar › Yönetici ekle (docs/ROLLER.md › Yönetici hesapları; Yöneticiler sekmesinin "Yönetici ekle" ve
@@ -51,12 +58,7 @@ export interface YoneticiAdayi {
   locale: Dil | null;
 }
 
-const ADIMLAR: readonly WizardStep[] = [
-  { id: "kisi", title: "Kişi" },
-  { id: "rol", title: "Rol ve kapsam" },
-  { id: "giris", title: "Giriş" },
-  { id: "ozet", title: "Gözden geçir" },
-];
+const ADIMLAR = ["kisi", "rol", "giris", "ozet"] as const;
 
 export function YoneticiEkleSihirbazi({
   adaylar,
@@ -83,7 +85,18 @@ export function YoneticiEkleSihirbazi({
   createAction: CreateAction;
   saveAction: SaveAction;
 }) {
-  const wizard = useWizard(ADIMLAR);
+  // Ekranı okuyanın dili; yeni yöneticinin dili `dil`
+  const okuyanin = useDil();
+  const m = useMetin(yoneticiEkleMetin);
+  const y = useMetin(yoneticilerMetin);
+  const k = useMetin(kullanicilarMetin);
+  const roller = useMetin(rolMetin);
+  const diller = useMetin(dilMetin);
+  const { sekme } = useMetin(konsolMetin);
+  const gorduguSubeler = useMetin(kapsamAlaniMetin).ETIKET;
+  const kendiParolaniz = useMetin(erisimMetin).onay.kendiParolaniz;
+  const adimlar: readonly WizardStep[] = ADIMLAR.map((id) => ({ id, title: m.adim[id] }));
+  const wizard = useWizard(adimlar);
   const [t, setT] = useState<YoneticiTaslagi>(() => ({ kaynak: "yeni", ad: "", eposta: "", giris: "parola", parola: generatePassword() }));
   const [kapsamT, setKapsamT] = useState<KapsamTaslagi>(BOS_KAPSAM_TASLAGI);
   const { secim: kapsam } = taslakSecimi(kapsamT, kapsamSubeleri);
@@ -98,7 +111,7 @@ export function YoneticiEkleSihirbazi({
   /** Dil alanı var olan hesabın kendi diliyle başlar; seçim yalnız yapıldığı kişinindir (aday değişince geçmez) */
   const kayitliDil = aday?.locale ?? null;
   const dil = dilSecimi && dilSecimi.aday === (aday?.id ?? null) ? dilSecimi.dil : kayitliDil;
-  const hatalar = (adim: "kisi" | "giris") => yoneticiTaslakHatalari(adim, t, { adayVar: aday !== null, adayPasif: aday?.active === false });
+  const hatalar = (adim: "kisi" | "giris") => yoneticiTaslakHatalari(adim, t, { adayVar: aday !== null, adayPasif: aday?.active === false }, okuyanin);
   const kisiH = hatalar("kisi");
   const girisH = hatalar("giris");
   const kisiTamam = Object.keys(kisiH).length === 0;
@@ -139,29 +152,25 @@ export function YoneticiEkleSihirbazi({
     }
     setSoru(false);
     setBitti(ad);
-    toast.success(t.kaynak === "var" ? `${ad} yönetici yapıldı` : `${ad} yönetici olarak eklendi`);
+    toast.success(t.kaynak === "var" ? y.bildirim.yoneticiYapildi(ad) : m.eklendi(ad));
     return null;
   }
 
   const onayla = (password: string) => new Promise<string | null>((resolve, reject) => basla(async () => gonder(password).then(resolve, reject)));
 
-  const ikiAdimMetni = ikiAdimZorunlu
-    ? "İki adımlı doğrulama: bu panelde yöneticiler için açık; ilk girişte kurması istenir."
-    : "İki adımlı doğrulama isteğe bağlı: yönetici isterse kendi hesabından açar.";
-
   const ingilizceKapsam = kapsam?.tur === "secili" && kapsam.subeler.length > 0 && kapsam.subeler.every((id) => ingilizceSubeler.includes(id));
-  const kapsamAdi = kapsam ? kapsamSecimiAdi(kapsam, kapsamSubeleri) : "Seçilmedi";
-  const gorecegi = kapsam?.tur === "secili" ? `${yalnizSubeleri(kapsam, kapsamSubeleri)} görür; gördüğü şubelerde` : "bütün şubelerde";
+  const kapsamAdi = kapsam ? kapsamSecimiAdi(kapsam, kapsamSubeleri, okuyanin) : m.ozet.secilmedi;
+  const subeleri = kapsam?.tur === "secili" ? yalnizSubeleri(kapsam, kapsamSubeleri, okuyanin) : null;
   const soruMetni =
     t.kaynak === "var" && aday
       ? {
-          title: `${aday.name} yönetici yapılsın mı?`,
-          description: `${aday.name} (${ROLES[aday.role]}) yönetici olacak: ${gorecegi} maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır. Onaylamak için kendi parolanızı girin.`,
-          confirmLabel: "Yönetici yap",
+          title: y.onay.ver.baslik(aday.name),
+          description: `${m.soru.ver(aday.name, roller[aday.role], subeleri)} ${kendiParolaniz}`,
+          confirmLabel: y.onay.ver.dugme,
         }
       : {
-          ...stepUpText({ kind: "create", name: t.ad, mode: t.giris === "parola" ? "password" : "invite" }),
-          description: `Yönetici ${gorecegi} maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. ${STEP_UP_CLOSING}`,
+          ...stepUpText({ kind: "create", name: t.ad, mode: t.giris === "parola" ? "password" : "invite" }, okuyanin),
+          description: `${m.soru.ekle(subeleri)} ${kendiParolaniz}`,
         };
 
   if (bitti) {
@@ -169,20 +178,16 @@ export function YoneticiEkleSihirbazi({
       <>
         <div className="rounded-card bg-panel p-6 ring-1 ring-card-line">
           <CircleCheck className="size-6 text-good" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-semibold tracking-tight text-ink">{bitti} artık yönetici</h2>
+          <h2 className="mt-3 text-lg font-semibold tracking-tight text-ink">{m.bitti.baslik(bitti)}</h2>
           <p className="mt-1 max-w-[62ch] text-sm leading-6 text-ink-mute">
-            {t.kaynak === "var"
-              ? "Açık oturumları kapandı; bir sonraki girişinde yönetici olarak girer."
-              : t.giris === "parola"
-                ? "Giriş bilgilerini kendisine iletin. Parola yeniden gösterilmez; gerekirse Yöneticiler'den giriş bağlantısı oluşturun."
-                : "Davet bağlantısını kendisine iletin; parolasını bağlantıyla kendisi belirler."}
+            {t.kaynak === "var" ? m.bitti.varOlan : t.giris === "parola" ? m.bitti.parola : m.bitti.davet}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <ButtonLink href={KONSOL_YONETICILER_YOLU} variant="primary" className="max-sm:w-full">
-              Yöneticiler
+              {sekme.yoneticiler.ad}
             </ButtonLink>
             <ButtonLink href={YONETIM_YOLU} variant="secondary" className="max-sm:w-full">
-              Genel durum
+              {sekme.genel.ad}
             </ButtonLink>
           </div>
         </div>
@@ -195,47 +200,47 @@ export function YoneticiEkleSihirbazi({
     <>
       <SihirbazCercevesi
         wizard={wizard}
-        adimlar={ADIMLAR}
+        adimlar={adimlar}
         izinli={izinli}
         onIleri={wizard.next}
-        ileriNotu={adim === "kisi" ? (t.kaynak === "var" ? "Müdür ya da personel hesabının e-postasını yazın" : "Adı ve geçerli bir e-posta yazın") : adim === "rol" ? "Gördüğü şubeleri seçin" : adim === "giris" ? "Parolayı kurallara uygun yazın" : null}
+        ileriNotu={adim === "kisi" ? (t.kaynak === "var" ? m.not.varOlan : m.not.yeni) : adim === "rol" ? m.not.rol : adim === "giris" ? m.not.giris : null}
         onBitir={() => setSoru(true)}
         kilitli={bekliyor}
         son={
           <Button type="submit" disabled={bekliyor} className="max-sm:h-11 max-sm:flex-1">
             <UserPlus className="size-4" aria-hidden="true" />
-            {t.kaynak === "var" ? "Yönetici yap" : t.giris === "parola" ? "Yöneticiyi ekle" : "Ekle ve bağlantı oluştur"}
+            {t.kaynak === "var" ? y.onay.ver.dugme : t.giris === "parola" ? y.ekle.dugme : k.yeni.ekleBaglanti}
           </Button>
         }
         ozet={
           ad ? (
             <BilgiListesi
               satirlar={[
-                ["Kişi", ad],
-                ["Rol", "Yönetici"],
+                [m.adim.kisi, ad],
+                [m.rol.rol, roller.admin],
               ]}
             />
           ) : null
         }
       >
-        <WizardPanel id="kisi" title="Kişi" active={adim === "kisi"} className="space-y-4">
-          <AdimBasi baslik="Kim yönetici olacak?" aciklama="Yeni bir hesap açın ya da var olan müdür veya personel hesabına yöneticilik verin." />
+        <WizardPanel id="kisi" title={m.adim.kisi} active={adim === "kisi"} className="space-y-4">
+          <AdimBasi baslik={m.kisi.baslik} aciklama={m.kisi.aciklama} />
           <SecimKartlari
             name="ye-kaynak"
-            etiket="Hesap"
+            etiket={m.kisi.hesap}
             secili={t.kaynak}
             onSec={(id) => degis({ kaynak: id as YoneticiTaslagi["kaynak"] })}
             secenekler={[
-              { id: "yeni", baslik: "Yeni hesap", alt: "Panelde hesabı olmayan biri" },
-              { id: "var", baslik: "Var olan hesap", alt: "Müdür ya da personel hesabı olan biri", kapali: adaylar.length ? null : "Müdür ya da personel hesabı yok" },
+              { id: "yeni", baslik: m.kisi.yeni, alt: m.kisi.yeniAlt },
+              { id: "var", baslik: m.kisi.varOlan, alt: m.kisi.varOlanAlt, kapali: adaylar.length ? null : m.kisi.adayYok },
             ]}
           />
           {t.kaynak === "yeni" ? (
-            <Field label="Ad" htmlFor="ye-ad">
+            <Field label={k.form.ad} htmlFor="ye-ad">
               <Input id="ye-ad" value={t.ad} autoComplete="off" maxLength={80} onChange={(e) => degis({ ad: e.target.value })} />
             </Field>
           ) : null}
-          <Field label="Giriş e-postası" htmlFor="ye-eposta" error={hata.eposta} hint={aday ? `${aday.name} · ${ROLES[aday.role]}${aday.active ? "" : " · pasif"}${aday.branchId ? ` · ${subeAdi[aday.branchId] ?? aday.branchId}` : ""}` : undefined}>
+          <Field label={k.form.girisEpostasi} htmlFor="ye-eposta" error={hata.eposta} hint={aday ? `${y.ver.aday(aday.name, roller[aday.role], aday.active)}${aday.branchId ? ` · ${subeAdi[aday.branchId] ?? aday.branchId}` : ""}` : undefined}>
             <Input
               id="ye-eposta"
               type="email"
@@ -251,69 +256,68 @@ export function YoneticiEkleSihirbazi({
             <datalist id="ye-adaylar">
               {adaylar.map((a) => (
                 <option key={a.id} value={a.email}>
-                  {a.name} · {ROLES[a.role]}
-                  {a.active ? "" : " · pasif"}
+                  {y.ver.aday(a.name, roller[a.role], a.active)}
                 </option>
               ))}
             </datalist>
           ) : null}
         </WizardPanel>
 
-        <WizardPanel id="rol" title="Rol ve kapsam" active={adim === "rol"} className="space-y-4">
-          <AdimBasi baslik="Rol ve kapsam" aciklama="Yönetim konsolu yalnız yönetici hesaplarını açar." />
+        <WizardPanel id="rol" title={m.adim.rol} active={adim === "rol"} className="space-y-4">
+          <AdimBasi baslik={m.adim.rol} aciklama={m.rol.aciklama} />
           <BilgiListesi
             satirlar={[
-              ["Rol", "Yönetici"],
-              ["Görür", "Gördüğü şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şey"],
+              [m.rol.rol, roller.admin],
+              [m.rol.gorur, m.rol.gorduguSey],
             ]}
           />
           <KapsamAlani deger={kapsamT} subeler={kapsamSubeleri} onDegis={setKapsamT} />
-          <DilAlani deger={dil} onDegis={(v) => setDilSecimi({ aday: aday?.id ?? null, dil: v })} not={`${dilMetin.tr.konsolNot}${ingilizceKapsam ? ` ${dilMetin.tr.konsolIngilizce}` : ""}`} />
+          <DilAlani deger={dil} onDegis={(v) => setDilSecimi({ aday: aday?.id ?? null, dil: v })} not={`${diller.konsolNot}${ingilizceKapsam ? ` ${diller.konsolIngilizce}` : ""}`} />
           <p className="text-[13px] text-ink-mute">
-            Tek şubeye bağlı müdür ya da personel mi açacaksınız?{" "}
+            {m.rol.tekSube.on}{" "}
             <a href={kullanicilarAdresi} className="font-medium text-ink underline underline-offset-2">
-              Asil yönetim paneli › Kullanıcılar
+              {m.rol.tekSube.baglanti}
             </a>
-            &apos;da açın.
+            {m.rol.tekSube.son}
           </p>
-          {aday?.role === "manager" ? <Notice tone="neutral" size="sm" title="Şube bağı kalkar" text={`${aday.name} artık müdürü olduğu şubeye bağlı olmaz; gördüğü şubeler yukarıdaki seçimdir.`} /> : null}
+          {aday?.role === "manager" ? <Notice tone="neutral" size="sm" title={m.rol.subeBagi.baslik} text={m.rol.subeBagi.metin(aday.name)} /> : null}
         </WizardPanel>
 
-        <WizardPanel id="giris" title="Giriş" active={adim === "giris"} className="space-y-4">
-          <AdimBasi baslik="Nasıl giriş yapacak?" aciklama={t.kaynak === "var" ? "Var olan hesap bugünkü parolasıyla girmeye devam eder." : "Parolayı siz belirleyin ya da kendisinin belirleyeceği bir davet bağlantısı oluşturun."} />
+        <WizardPanel id="giris" title={m.adim.giris} active={adim === "giris"} className="space-y-4">
+          <AdimBasi baslik={m.giris.baslik} aciklama={t.kaynak === "var" ? m.giris.varOlan : m.giris.yeni} />
           {t.kaynak === "yeni" ? (
             <>
               <SecimKartlari
                 name="ye-giris"
-                etiket="Giriş"
+                etiket={m.adim.giris}
                 secili={t.giris}
                 onSec={(id) => degis({ giris: id as YoneticiTaslagi["giris"] })}
                 secenekler={[
-                  { id: "parola", baslik: "Parolayı ben belirleyeyim", alt: "Giriş bilgilerini kendiniz iletirsiniz" },
-                  { id: "davet", baslik: "Davet bağlantısı", alt: emailConfigured ? "Bağlantı e-postayla gider; parolayı kendisi belirler" : "Bağlantıyı kopyalayıp kendiniz iletirsiniz" },
+                  { id: "parola", baslik: k.yeni.parolaBen, alt: m.giris.parolaAlt },
+                  { id: "davet", baslik: k.yeni.davetBaglantisi, alt: emailConfigured ? m.giris.davetEposta : m.giris.davetKopya },
                 ]}
               />
-              {t.giris === "parola" ? <PasswordField id="ye-parola" label="Parola" error={hata.parola} value={t.parola} email={eposta} initiallyVisible onChange={(v) => degis({ parola: v })} /> : null}
+              {t.giris === "parola" ? <PasswordField id="ye-parola" label={k.form.parola} error={hata.parola} value={t.parola} email={eposta} initiallyVisible onChange={(v) => degis({ parola: v })} /> : null}
             </>
           ) : (
-            <Notice tone="neutral" size="sm" title="Parolası değişmez" text="Yönetici yapılınca açık oturumları kapanır; bir sonraki girişinde yönetici olarak girer." />
+            <Notice tone="neutral" size="sm" title={m.giris.degismez.baslik} text={m.giris.degismez.metin} />
           )}
         </WizardPanel>
 
-        <WizardPanel id="ozet" title="Gözden geçir" active={adim === "ozet"} className="space-y-4">
-          <AdimBasi baslik="Gözden geçirin" aciklama="Göndermek için kendi parolanız sorulur." />
+        <WizardPanel id="ozet" title={m.adim.ozet} active={adim === "ozet"} className="space-y-4">
+          <AdimBasi baslik={m.ozet.baslik} aciklama={m.ozet.aciklama} />
           <BilgiListesi
             satirlar={[
-              ["Kişi", ad || "Yazılmadı"],
-              ["Giriş e-postası", eposta || "Yazılmadı"],
-              ["Hesap", t.kaynak === "var" && aday ? `Var olan hesap (${ROLES[aday.role]}${aday.active ? "" : ", pasif"})` : "Yeni hesap"],
-              ["Rol", "Yönetici"],
-              ["Gördüğü şubeler", kapsamAdi],
-              ["Dil", dil ? DIL_ADI[dil] : dilMetin.tr.varsayilanKisa],
-              ["Giriş", t.kaynak === "var" ? "Bugünkü parolasıyla" : t.giris === "parola" ? "Sizin belirlediğiniz parolayla" : "Davet bağlantısıyla"],
+              [m.adim.kisi, ad || m.ozet.yazilmadi],
+              [k.form.girisEpostasi, eposta || m.ozet.yazilmadi],
+              [m.kisi.hesap, t.kaynak === "var" && aday ? m.ozet.varOlan(roller[aday.role], aday.active) : m.kisi.yeni],
+              [m.rol.rol, roller.admin],
+              [gorduguSubeler, kapsamAdi],
+              [diller.dil, dil ? DIL_ADI[dil] : diller.varsayilanKisa],
+              [m.adim.giris, t.kaynak === "var" ? m.ozet.bugunku : t.giris === "parola" ? m.ozet.sizin : m.ozet.davetle],
             ]}
           />
-          <p className="text-[13px] text-ink-mute">{ikiAdimMetni}</p>
+          <p className="text-[13px] text-ink-mute">{ikiAdimZorunlu ? m.ozet.ikiAdimZorunlu : m.ozet.ikiAdim}</p>
         </WizardPanel>
       </SihirbazCercevesi>
 

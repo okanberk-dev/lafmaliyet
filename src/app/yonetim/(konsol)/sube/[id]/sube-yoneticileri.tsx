@@ -6,9 +6,10 @@ import { toast } from "sonner";
 
 import type { AccessInfo } from "@/app/panel/kullanicilar/access";
 import { AccessSheet } from "@/app/panel/kullanicilar/access-sheet";
-import { STEP_UP_CLOSING } from "@/app/panel/kullanicilar/step-up-text";
+import { erisimMetin } from "@/app/panel/kullanicilar/erisim-metin";
 import type { UserRow } from "@/app/panel/kullanicilar/users-client";
 import { Durum } from "@/app/yonetim/(konsol)/yoneticiler/yoneticiler-client";
+import { yoneticilerMetin } from "@/app/yonetim/(konsol)/yoneticiler/yoneticiler-metin";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,13 +17,11 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/icon-tile";
-import { ASIL_YONETICI } from "@/lib/asil-yonetici";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
 import {
   kapanacakBaglanti,
   kapsamParmakIzi,
   kapsamSecimiOf,
-  SUBENIN_YONETICILERI,
   sinirlamaGovdesi,
   subedenCikarmaGovdesi,
   subesizKalan,
@@ -31,18 +30,23 @@ import {
 import { setUserActive } from "@/server/actions/settings";
 import { DilAlani } from "@/components/dil/dil-alani";
 import { dilMetin } from "@/components/dil/dil-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { subeninYoneticileriMetin } from "@/lib/yonetici-kapsami-metin";
 import { subeyeYoneticiDavetEt, subeyiYoneticiyeEkle, yoneticiyiSubedenCikar, yoneticiyiSubeyleSinirla } from "@/server/actions/yonetici-kapsami";
 import type { SubeYoneticileri } from "@/server/yonetici-hesaplari";
+
+import { subeYoneticileriMetin } from "./metin";
 
 /*
  * Yönetim konsolu › Şubeler › şube › "Şubenin yöneticileri" (docs/ROLLER.md › Şubelerle sınırlı yönetici): bu şubeyle
  * sınırlı yöneticiler, ekleme (davetle yeni yönetici yalnız bu şubeyi görür; var olan sınırlı yöneticiye bu şube),
  * çıkarma ve bütün şubeleri gören bir yöneticiyi bu şubeyle sınırlama. Her iş kendi parolanızla; sunucu kuralı yeniden
  * denetler (src/server/actions/yonetici-kapsami.ts). Son şube çıkarılmaz: onun yerine erişimi kapatma önerilir.
+ * Metinler okuyanın dilinde: M ortak sözler (src/lib/yonetici-kapsami-metin.ts), m bu kartın kendisi (./metin.ts).
  */
 
-const M = SUBENIN_YONETICILERI;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TAP = "h-11 pointer-coarse:h-11";
 
@@ -58,6 +62,11 @@ const secimi = (u: UserRow): KapsamSecimi => kapsamSecimiOf(u.kapsam ?? { tur: "
 const izi = (u: UserRow) => kapsamParmakIzi(secimi(u));
 
 export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: string; active: boolean; ingilizce?: boolean }; v: SubeYoneticileri }) {
+  const dil = useDil();
+  const M = useMetin(subeninYoneticileriMetin);
+  const m = useMetin(subeYoneticileriMetin);
+  const kaydedildi = useMetin(yoneticilerMetin).bildirim.subelerKaydedildi;
+  const kendiParolaniz = useMetin(erisimMetin).onay.kendiParolaniz;
   const [davet, setDavet] = useState(false);
   const [varOlan, setVarOlan] = useState(false);
   const [soru, setSoru] = useState<Soru | null>(null);
@@ -70,25 +79,26 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
   function metin(q: Soru): { title: string; govde: string; dugme: string; danger: boolean } {
     switch (q.tur) {
       case "davet":
-        return { title: `${q.name} bu şubeye yönetici olarak eklensin mi?`, govde: `${q.name} yalnız ${sube.name} şubesini görür; orada her şeyi görür ve değiştirir.`, dugme: "Davet et", danger: false };
+        return { title: m.soru.davet.baslik(q.name), govde: m.soru.davet.metin(q.name, sube.name), dugme: m.davetEt, danger: false };
       case "ekle":
-        return { title: `${q.u.name} bu şubeyi de görsün mü?`, govde: `${q.u.name} bugünkü şubelerine ek olarak ${sube.name} şubesini görecek. Açık oturumları kapanır.`, dugme: "Şubeyi ekle", danger: false };
+        return { title: m.soru.ekle.baslik(q.u.name), govde: m.soru.ekle.metin(q.u.name, sube.name), dugme: m.subeyiEkle, danger: false };
       case "cikar":
         return {
-          title: `${q.u.name} bu şubeden çıkarılsın mı?`,
+          title: m.soru.cikar.baslik(q.u.name),
           govde: subedenCikarmaGovdesi(
             q.u.name,
             sube.name,
             oburleri(q.u).map((b) => b.name),
             kapanan(q.u, kalan(q.u) ?? { tur: "secili", subeler: [] }),
+            dil,
           ),
-          dugme: "Şubeden çıkar",
+          dugme: m.soru.cikar.dugme,
           danger: false,
         };
       case "kapat":
         return { title: M.SON_BASLIK, govde: M.SON_GOVDE, dugme: M.ERISIMI_KAPAT, danger: true };
       case "sinirla":
-        return { title: "Yalnız bu şubeyle sınırlansın mı?", govde: sinirlamaGovdesi(q.u.name, sube.name, kapanan(q.u, { tur: "secili", subeler: [sube.id] })), dugme: M.SINIRLA, danger: true };
+        return { title: m.soru.sinirla.baslik, govde: sinirlamaGovdesi(q.u.name, sube.name, kapanan(q.u, { tur: "secili", subeler: [sube.id] }), dil), dugme: M.SINIRLA, danger: true };
     }
   }
 
@@ -100,7 +110,7 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
       const c = await subeyeYoneticiDavetEt(sube.id, { name: q.name, email: q.email, ...(q.dil ? { locale: q.dil } : {}) }, confirm);
       if (c.ok) setGiris({ ...c.data, reason: "new" });
       r = c;
-      tamam = `${q.name} yalnız bu şubeyle eklendi`;
+      tamam = m.eklendi(q.name);
     } else {
       const { u } = q;
       r =
@@ -111,7 +121,7 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
             : q.tur === "kapat"
               ? await setUserActive(u.id, false, confirm)
               : await yoneticiyiSubeyleSinirla(sube.id, u.id, izi(u), confirm);
-      tamam = q.tur === "kapat" ? `${u.name} hesabının erişimi kapatıldı` : `Şubeler kaydedildi; ${u.name} yeniden giriş yapacak.`;
+      tamam = q.tur === "kapat" ? m.erisimiKapandi(u.name) : kaydedildi(u.name);
     }
     if (!r.ok && isStepUpError(r.error)) return r.error;
     if (r.ok) {
@@ -161,12 +171,12 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
                     <Durum u={u} />
                     <Badge tone="blue" className="max-w-full whitespace-normal">
-                      {digerleri.length ? `Bu şube + ${digerleri.map((b) => b.name).join(", ")}` : "Yalnız bu şube"}
+                      {digerleri.length ? m.buSubeVe(digerleri.map((b) => b.name).join(", ")) : m.yalnizBuSube}
                     </Badge>
                   </p>
                 </div>
                 {son && !u.active ? (
-                  <span className="text-[13px] text-ink-mute">Erişimi kapalı</span>
+                  <span className="text-[13px] text-ink-mute">{m.erisimiKapali}</span>
                 ) : (
                   <Button variant="secondary" size="sm" className={`${TAP} max-sm:w-full sm:pointer-fine:h-9`} onClick={() => setSoru({ tur: son ? "kapat" : "cikar", u })} aria-label={`${u.name}: ${M.CIKAR}`}>
                     <UserMinus size={15} /> {M.CIKAR}
@@ -181,13 +191,13 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
       )}
       {v.genel.length ? (
         <div className="border-t border-line px-5 py-3">
-          <p className="text-[13px] font-medium text-ink-soft">Bütün şubeleri görenler</p>
+          <p className="text-[13px] font-medium text-ink-soft">{m.butunSubeler}</p>
           <ul className="mt-1 flex flex-col">
             {v.genel.map((u) => (
               <li key={u.id} className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
                 <span className="min-w-0 text-sm break-words text-ink">
                   {u.name}
-                  {u.anaAdmin ? <span className="text-ink-mute"> ({ASIL_YONETICI.toLocaleLowerCase("tr-TR")})</span> : u.active ? null : <span className="text-ink-mute"> (pasif)</span>}
+                  {u.anaAdmin ? <span className="text-ink-mute"> ({m.asilYonetici})</span> : u.active ? null : <span className="text-ink-mute"> ({m.pasif})</span>}
                 </span>
                 {u.anaAdmin ? null : (
                   <Button variant="ghost" size="sm" disabled={!sube.active} className={`${TAP} sm:pointer-fine:h-9`} onClick={() => setSoru({ tur: "sinirla", u })} aria-label={`${u.name}: ${M.SINIRLA}`}>
@@ -205,7 +215,7 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
       {soru && istek ? (
         <ConfirmPasswordDialog
           title={istek.title}
-          description={`${istek.govde} ${STEP_UP_CLOSING}`}
+          description={`${istek.govde} ${kendiParolaniz}`}
           confirmLabel={istek.dugme}
           danger={istek.danger}
           onClose={() => setSoru(null)}
@@ -218,6 +228,10 @@ export function SubeninYoneticileri({ sube, v }: { sube: { id: string; name: str
 
 /** Yönetici ekle: ad ve giriş e-postası; hesap davetle açılır ve baştan yalnız bu şubeyle sınırlıdır */
 function DavetPenceresi({ sube, onClose, onGonder }: { sube: { name: string; ingilizce?: boolean }; onClose: () => void; onGonder: (name: string, email: string, dil: Dil | null) => void }) {
+  const m = useMetin(subeYoneticileriMetin);
+  const y = useMetin(yoneticilerMetin);
+  const d = useMetin(dilMetin);
+  /** Yeni yöneticinin dili (ekranınki değil) */
   const [dil, setDil] = useState<Dil | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -225,8 +239,8 @@ function DavetPenceresi({ sube, onClose, onGonder }: { sube: { name: string; ing
   function gonder(e: FormEvent) {
     e.preventDefault();
     const h: typeof hata = {};
-    if (!name.trim()) h.name = "Adı yazın";
-    if (!EMAIL_RE.test(email.trim())) h.email = "Geçerli bir e-posta girin";
+    if (!name.trim()) h.name = m.davet.adYazin;
+    if (!EMAIL_RE.test(email.trim())) h.email = y.pencere.epostaYanlis;
     setHata(h);
     if (!h.name && !h.email) onGonder(name.trim(), email.trim().toLowerCase(), dil);
   }
@@ -234,28 +248,28 @@ function DavetPenceresi({ sube, onClose, onGonder }: { sube: { name: string; ing
     <Dialog
       open
       onClose={onClose}
-      title="Bu şubeye yönetici ekle"
-      description={`Yeni yönetici yalnız ${sube.name} şubesini görür. Parolasını davet bağlantısıyla kendisi kurar.`}
+      title={m.davet.baslik}
+      description={m.davet.aciklama(sube.name)}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} className="max-sm:h-11">
-            Vazgeç
+            {m.vazgec}
           </Button>
           <Button type="submit" form="sube-yonetici-davet" className="max-sm:h-11 max-sm:flex-1">
-            Davet et
+            {m.davetEt}
           </Button>
         </>
       }
     >
       <form id="sube-yonetici-davet" onSubmit={gonder} noValidate className="space-y-4 pb-2">
-        <Field label="Ad" htmlFor="sy-ad" error={hata.name}>
+        <Field label={m.davet.ad} htmlFor="sy-ad" error={hata.name}>
           <Input id="sy-ad" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={80} className={TAP} />
         </Field>
-        <Field label="Giriş e-postası" htmlFor="sy-eposta" error={hata.email} hint={hata.email ? undefined : "Kişi Asil yönetim paneline bu adresle girer."}>
+        <Field label={m.davet.eposta} htmlFor="sy-eposta" error={hata.email} hint={hata.email ? undefined : y.ekle.epostaNot}>
           <Input id="sy-eposta" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" className={TAP} />
         </Field>
-        <DilAlani deger={dil} onDegis={setDil} not={`${dilMetin.tr.konsolNot}${sube.ingilizce ? ` ${dilMetin.tr.konsolIngilizce}` : ""}`} />
-        <p className="rounded-card bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">Tek kullanımlık bağlantı oluşur (72 saat); bağlantıyı sonraki ekrandan iletirsiniz.</p>
+        <DilAlani deger={dil} onDegis={setDil} not={`${d.konsolNot}${sube.ingilizce ? ` ${d.konsolIngilizce}` : ""}`} />
+        <p className="rounded-card bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">{m.davet.not}</p>
       </form>
     </Dialog>
   );
@@ -263,6 +277,9 @@ function DavetPenceresi({ sube, onClose, onGonder }: { sube: { name: string; ing
 
 /** Var olan yöneticiye bu şubeyi ekle: yalnız zaten şubelerle sınırlı yöneticiler; uymayan nedeniyle kapalı durur */
 function VarOlanPenceresi({ adaylar, onClose, onSec }: { adaylar: SubeYoneticileri["eklenebilir"]; onClose: () => void; onSec: (u: UserRow) => void }) {
+  const dil = useDil();
+  const M = useMetin(subeninYoneticileriMetin);
+  const m = useMetin(subeYoneticileriMetin);
   const [secili, setSecili] = useState<number | null>(null);
   const secilen = adaylar.find((a) => a.u.id === secili && !a.engel)?.u ?? null;
   return (
@@ -273,18 +290,18 @@ function VarOlanPenceresi({ adaylar, onClose, onSec }: { adaylar: SubeYoneticile
       footer={
         <>
           <Button variant="ghost" onClick={onClose} className="max-sm:h-11">
-            {adaylar.length ? "Vazgeç" : "Kapat"}
+            {adaylar.length ? m.vazgec : m.kapat}
           </Button>
           {adaylar.length ? (
             <Button disabled={!secilen} onClick={() => secilen && onSec(secilen)} className="max-sm:h-11 max-sm:flex-1">
-              Şubeyi ekle
+              {m.subeyiEkle}
             </Button>
           ) : null}
         </>
       }
     >
       {adaylar.length ? (
-        <div role="radiogroup" aria-label="Yönetici" className="flex flex-col gap-1 pb-2">
+        <div role="radiogroup" aria-label={m.yonetici} className="flex flex-col gap-1 pb-2">
           {adaylar.map(({ u, engel }) => (
             <label key={u.id} className={`flex min-h-11 items-start gap-3 rounded-card px-3 py-2.5 ${engel ? "opacity-60" : "cursor-pointer hover:bg-panel"}`}>
               <input type="radio" name="sy-var-olan" value={u.id} disabled={!!engel} checked={secili === u.id} onChange={() => setSecili(u.id)} className="mt-0.5 size-5 shrink-0 accent-accent" />
@@ -294,7 +311,7 @@ function VarOlanPenceresi({ adaylar, onClose, onSec }: { adaylar: SubeYoneticile
                   {u.email}
                   {u.kapsam?.tur === "secili" && u.kapsam.subeler.length ? ` · ${u.kapsam.subeler.map((b) => b.name).join(", ")}` : ""}
                 </span>
-                {engel ? <span className="mt-0.5 block text-xs text-ink-mute">{engel}</span> : null}
+                {engel ? <span className="mt-0.5 block text-xs text-ink-mute">{cozHata(engel, dil)}</span> : null}
               </span>
             </label>
           ))}

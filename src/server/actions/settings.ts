@@ -514,7 +514,7 @@ export async function saveUser(input: z.input<typeof userSchema>, confirm?: Step
       me,
       "Kullanıcı güncellendi",
       // yönetici-kapsamı: muaf işlem geçmişinin metni
-      `${data.name} (${roleWord(data.role)})${branchChanged && (BRANCH_ROLES as readonly Role[]).includes(data.role) ? ` · şube ${branch.name ?? "bütün şubeler"}` : ""}${kapsam ? ` · gördüğü şubeler: ${kapsamSecimiAdi(kapsam, kutuk)}` : ""}`,
+      `${data.name} (${roleWord(data.role)})${branchChanged && (BRANCH_ROLES as readonly Role[]).includes(data.role) ? ` · şube ${branch.name ?? "bütün şubeler"}` : ""}${kapsam ? ` · gördüğü şubeler: ${kapsamSecimiAdi(kapsam, kutuk, "tr")}` : ""}`,
     );
     refresh();
     // Yeni adres listede (hesap e-posta almıyorsa) ve eski adres listede kaldıysa (artık hiçbir hesabın değil): ikisi de
@@ -644,7 +644,7 @@ export async function createUser(input: z.input<typeof createSchema>, confirm?: 
     await logActivity(
       me,
       data.mode === "invite" ? "Kullanıcı davet edildi" : "Kullanıcı eklendi",
-      `${data.name} (${roleWord(data.role)})${branch?.name ? ` · ${branch.name}` : ""}${kapsam ? ` · gördüğü şubeler: ${kapsamSecimiAdi(kapsam, kutuk)}` : ""}`,
+      `${data.name} (${roleWord(data.role)})${branch?.name ? ` · ${branch.name}` : ""}${kapsam ? ` · gördüğü şubeler: ${kapsamSecimiAdi(kapsam, kutuk, "tr")}` : ""}`,
     );
     refresh();
     const notice = (await listNotice(data)) ?? undefined;

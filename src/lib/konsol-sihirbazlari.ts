@@ -4,7 +4,11 @@
 // denetimini (asıl yönetici, konsol oturumu, parola onayı) yapar. Bu dosya saf: ekranın kuralları (adım sırası, adla
 // onay, kapatmanın sonuçları, güncellenebilen kasalar, AsilPOS'a geçişin kontrol listesi, yönetici taslağı). Kurallar
 // sunucunun kullandığı saf işlevlerden okunur (branchChangeError, geride, lisansAktif, passwordProblem); ekran sunucuyla
-// aynı şeyi önceden söyler, sunucu yine denetler. Testler: tests/konsol-sihirbazlari.test.ts.
+// aynı şeyi önceden söyler, sunucu yine denetler. Cümle kuran işlevler dili son parametre alır, verilmezse Türkçedir
+// (sözleri konsol-sihirbazlari-metin.ts; docs/DIL.md). Testler: tests/konsol-sihirbazlari.test.ts,
+// tests/dil-konsol-sihirbaz.test.ts.
+
+import "./auth-metin";
 
 import { canliBaslik, type IlkPersonelDurumu } from "./asilpos/kasa-acilis";
 import { geride, lisansAktif, sabitlenebilirSurumler, type KanalSurumu, type KasaKurulumu, type KasaListesi } from "./asilpos/kasa-guncelleme";
@@ -12,6 +16,9 @@ import type { KasaDurumu } from "./asilpos/kasa-durumu";
 import { dayMonthYearTR } from "./asilpos/switch";
 import { hasFeature } from "./branch-features";
 import { branchChangeError, type BranchKind, type BranchPosSource, type BranchRow } from "./branches";
+import { VARSAYILAN_DIL, type Dil } from "./dil";
+import { cozHata } from "./dil/hata";
+import { sihirbazKuralMetin } from "./konsol-sihirbazlari-metin";
 import { menuKaynagiMetni, type MenuKaynagi } from "./menu/pos-menu";
 import { passwordProblem } from "./password-rules";
 
@@ -76,7 +83,7 @@ export interface KapatmaGirdisi {
   canli: boolean;
   /** Panel hesapları (rol, etkin mi, şubesi): müdür ve personelin erişimi */
   hesaplar: readonly { role: string; active: boolean; branchId: string | null }[];
-  /** Başka şube bu şubenin ayarını kullanıyorsa sunucunun ret metni (branchSettingsCloseError); yoksa null */
+  /** Başka şube bu şubenin ayarını kullanıyorsa sunucunun ret metni (branchSettingsCloseError; sayfa okuyanın diline çevirir); yoksa null */
   ayarBagi: string | null;
 }
 
@@ -85,41 +92,38 @@ export interface KapatmaGirdisi {
  * Sonuçlar yalnız eldeki veriden, tahminsiz: canlı kasa, kurulu kasa, bekleyen kurulum, site bağı, şubeye kilitli müdür ve
  * personel hesapları, tek şubelik karaoke ve kayıtların durduğu
  */
-export function kapatmaDurumu(g: KapatmaGirdisi): { engel: string | null; sonuclar: KapatmaSonucu[] } {
+export function kapatmaDurumu(g: KapatmaGirdisi, dil: Dil = VARSAYILAN_DIL): { engel: string | null; sonuclar: KapatmaSonucu[] } {
   const { sube } = g;
-  const engel = !sube.active
-    ? "Bu şube zaten kapalı"
-    : (branchChangeError(sube, { kind: sube.kind, posSource: sube.posSource, active: false }, g.digerleri) ?? g.ayarBagi);
+  const m = sihirbazKuralMetin(dil).kapatma;
+  const kural = branchChangeError(sube, { kind: sube.kind, posSource: sube.posSource, active: false }, g.digerleri);
+  const engel = !sube.active ? m.zatenKapali : kural ? cozHata(kural, dil) : g.ayarBagi;
   const sonuclar: KapatmaSonucu[] = [];
   if (g.canli) {
     sonuclar.push({
       tur: "canli",
       ton: "bad",
-      baslik: canliBaslik(sube.name),
-      metin: "Bu şubenin kasası çalışıyor. Gün açıkken kapatmayın; önce kasada günü kapatın.",
+      baslik: canliBaslik(sube.name, dil),
+      metin: m.canli,
     });
   }
   if (g.kasa?.durum === "kurulu") {
     sonuclar.push({
       tur: "kasa",
       ton: "warn",
-      baslik: "Kasa kendiliğinden durmaz",
-      metin: "Kurulu kasanın anahtarı değişmez. Kasa bilgisayarı kullanılmayacaksa son gün sonunu alıp kapatın ya da Şubeler ve kasalar'da kasayı serbest bırakın.",
+      ...m.kasa,
     });
   } else if (g.kasa?.durum === "bekliyor") {
     sonuclar.push({
       tur: "kurulum",
       ton: "neutral",
-      baslik: "Bekleyen kurulum bağlantısı iptal olur",
-      metin: "Gönderilmiş kasa kurulum bağlantısı artık çalışmaz; şube yeniden açılırsa yeni bağlantı gönderilir.",
+      ...m.kurulum,
     });
   }
   if (sube.kind === "fiziksel" && hasFeature(sube, "site")) {
     sonuclar.push({
       tur: "site",
       ton: "warn",
-      baslik: "Şube siteye bağlı",
-      metin: "Kapalı şubeye panelden siteye yeni ürün ve şube fiyatı gitmez. Sitedeki şube sayfasını ve online siparişi sitenin kendi yönetiminden kapatın.",
+      ...m.site,
     });
   }
   const bu = g.hesaplar.filter((h) => h.active && h.branchId === sube.id);
@@ -129,31 +133,29 @@ export function kapatmaDurumu(g: KapatmaGirdisi): { engel: string | null; sonucl
     sonuclar.push({
       tur: "mudur",
       ton: "warn",
-      baslik: `${mudur} müdür hesabı kullanılamaz olur`,
-      metin: "Şubesi kapalı müdür giriş yapamaz ve bildirim almaz; şube yeniden açılınca hesabı geri gelir. Başka şubeye almak Asil yönetim paneli › Kullanıcılar'da.",
+      baslik: m.mudur.baslik(mudur),
+      metin: m.mudur.metin,
     });
   }
   if (personel) {
     sonuclar.push({
       tur: "personel",
       ton: "warn",
-      baslik: `${personel} personel hesabının şube kilidi kalkar`,
-      metin: "Kapalı şubeye bağlı personel bütün şubeleri seçebilir. İstemiyorsanız önce Asil yönetim paneli › Kullanıcılar'da başka şubeye alın ya da pasif yapın.",
+      baslik: m.personel.baslik(personel),
+      metin: m.personel.metin,
     });
   }
   if (hasFeature(sube, "karaoke")) {
     sonuclar.push({
       tur: "karaoke",
       ton: "neutral",
-      baslik: "Karaoke bu şubede kapanır",
-      metin: "Karaoke tek şubede açık olabilir; kapanınca başka şubede açılabilir. Şube yeniden açılırsa karaoke kendiliğinden açılmaz.",
+      ...m.karaoke,
     });
   }
   sonuclar.push({
     tur: "kayit",
     ton: "neutral",
-    baslik: "Kayıtlar silinmez",
-    metin: "Şube seçicide ve toplamlarda görünmez, kayıtları olduğu gibi durur. İstediğiniz zaman Şube işlemleri'nden yeniden açılır.",
+    ...m.kayit,
   });
   return { engel, sonuclar };
 }
@@ -178,32 +180,40 @@ export interface GuncellemeSatiri {
   kurulum: KasaKurulumu;
 }
 
-const surumAdi = (k: Pick<KasaKurulumu, "surum" | "build">) => k.surum || (k.build ? `derleme ${k.build}` : "bilinmiyor");
+function surumAdi(k: Pick<KasaKurulumu, "surum" | "build">, dil: Dil): string {
+  const m = sihirbazKuralMetin(dil).guncelleme;
+  return k.surum || (k.build ? m.derleme(k.build) : m.bilinmiyor);
+}
 
 /**
  * Kasaların güncellemesi sihirbazının satırları (Lisans ve güncelleme'deki satırla aynı eşleme: panel şubesiyle eşleşen,
  * o şubenin güncel kurulumu). Seçilebilen kasa: şubesi belli, eski kurulum değil, lisansı etkin, sürümü sabitlenmemiş
  * (sabit kasanın sabitlemesi Lisans ve güncelleme'de kaldırılır). Sunucu her eylemde aynı hedefi yeniden denetler
  */
-export function guncellemeSatirlari(satirlar: readonly { kurulum: KasaKurulumu; sube: string | null; eski: boolean }[], enYeni: KasaListesi["enYeni"]): GuncellemeSatiri[] {
+export function guncellemeSatirlari(
+  satirlar: readonly { kurulum: KasaKurulumu; sube: string | null; eski: boolean }[],
+  enYeni: KasaListesi["enYeni"],
+  dil: Dil = VARSAYILAN_DIL,
+): GuncellemeSatiri[] {
+  const m = sihirbazKuralMetin(dil).guncelleme;
   return satirlar.map(({ kurulum: k, sube, eski }) => {
     const neden =
       sube === null
-        ? "Şube kodu panelde bir şubeyle eşleşmiyor"
+        ? m.eslesmiyor
         : eski
-          ? "Bu şubede daha yeni bir kurulum var"
+          ? m.eski
           : !lisansAktif(k)
-            ? "Lisansı etkin değil"
+            ? m.lisans
             : k.sabit
-              ? `Sürümü sabit (${surumAdi(k.sabit)}); sabitlemeyi Lisans ve güncelleme'de kaldırın`
+              ? m.sabit(surumAdi(k.sabit, dil))
               : null;
     return {
       id: k.id,
-      etiket: [sube, k.ad].filter(Boolean).join(" · ") || k.kod || "Adsız kasa",
+      etiket: [sube, k.ad].filter(Boolean).join(" · ") || k.kod || m.adsiz,
       uygun: neden === null,
       neden,
       geride: geride(k, enYeni),
-      surum: surumAdi(k),
+      surum: surumAdi(k, dil),
       build: k.build ?? null,
       online: k.online,
       gunAcik: k.gunAcik ?? null,
@@ -255,7 +265,7 @@ export interface GecisGirdisi {
   gecisGunu: string | null;
   /** Geçiş günü formu açılabilir mi (kasa programı AsilPOS ve şubenin kasa anahtarı var; sunucunun ölçütü) */
   gecisFormu: boolean;
-  /** Kasa anahtarının sorunu (bağlantı kurulmadı); yoksa null */
+  /** Kasa anahtarının sorununun kodu (bağlantı kurulmadı); yoksa null */
   anahtarSorunu: string | null;
   menuKaynagi: MenuKaynagi;
 }
@@ -268,9 +278,9 @@ export interface GecisGirdisi {
  * değişmez: arada şubenin gün sonu hiçbir kasadan sayılmazdı. Menünün kaynağı Asil yönetim panelinde (elle); eski kasanın
  * günleri (ModPOS dönemi) kasaya kendiliğinden gelir
  */
-export function gecisKontrolListesi(g: GecisGirdisi): { engel: string | null; maddeler: GecisMaddesi[]; siradaki: GecisMaddesi["id"] | null; tamam: boolean } {
-  const engel =
-    g.sube.kind !== "fiziksel" ? "Online kanalın kasası olmaz; yalnız fiziksel şube AsilPOS'a geçer" : !g.sube.active ? "Şube kapalı: önce şubeyi yeniden açın" : null;
+export function gecisKontrolListesi(g: GecisGirdisi, dil: Dil = VARSAYILAN_DIL): { engel: string | null; maddeler: GecisMaddesi[]; siradaki: GecisMaddesi["id"] | null; tamam: boolean } {
+  const m = sihirbazKuralMetin(dil).gecis;
+  const engel = g.sube.kind !== "fiziksel" ? m.online : !g.sube.active ? m.kapali : null;
   const kasaTamam = g.kasa.durum === "kurulu";
   // Deneme günü bu kasadan olmalı: kurulum anı biliniyorsa son gün sonu ondan sonra gelmiş olmalı (Tuzla'nın aylar önceki
   // deneme günü yeni kurulan kasanın günü sayılmaz). Kurulum anı bilinmiyorsa (kayıtsız eski kasa) bugünkü ölçüt
@@ -282,73 +292,60 @@ export function gecisKontrolListesi(g: GecisGirdisi): { engel: string | null; ma
 
   maddeler.push({
     id: "kasa",
-    baslik: "AsilPOS kasası kurulu",
+    baslik: m.kasa.baslik,
     durum: kasaTamam ? "tamam" : g.kasa.durum === "bekliyor" ? "bekliyor" : "sirada",
-    metin: kasaTamam
-      ? "Kasa bu şubeye bağlı."
-      : g.kasa.durum === "bekliyor"
-        ? "Kurulum bağlantısı gönderildi, kasa henüz bağlanmadı. Bağlantı kaybolduysa yenisini gönderin."
-        : "Kasa bilgisayarına kurulum bağlantısı gönderin. Kasa deneme modunda açılır; satışları henüz hesaba girmez.",
+    metin: kasaTamam ? m.kasa.tamam : g.kasa.durum === "bekliyor" ? m.kasa.bekliyor : m.kasa.sirada,
   });
   maddeler.push({
     id: "gunsonu",
-    baslik: "Kasadan deneme gün sonu geldi",
+    baslik: m.gunsonu.baslik,
     durum: gunTamam ? "tamam" : kasaTamam ? "bekliyor" : "kapali",
     metin: gunTamam
-      ? `Son gün sonu ${dayMonthYearTR((g.kasa as { sonGun: string }).sonGun)}: kasa panele yazabiliyor.`
+      ? m.gunsonu.tamam(dayMonthYearTR((g.kasa as { sonGun: string }).sonGun, dil))
       : eskiGun
-        ? "Yeni kasadan gün sonu bekleniyor: son gelen gün kasa bağlanmadan önceydi. Kasada bir deneme günü açıp kapatın."
+        ? m.gunsonu.eskiGun
         : kasaTamam
-          ? "Kasada bir deneme günü açıp kapatın. Gün sonu gelince kasanın panele yazabildiği görülür."
-        : "Önce kasa kurulur.",
+          ? m.gunsonu.bekliyor
+        : m.gunsonu.kapali,
   });
   maddeler.push({
     id: "personel",
-    baslik: "İlk personel",
+    baslik: m.personel.baslik,
     durum: g.personel === "yok" ? "istege-bagli" : "tamam",
-    metin:
-      g.personel === "yok"
-        ? "İsteğe bağlı: patron, müdür ve baristanın adı ve PIN'i kasaya ilk açılışta gelir. Boş kalırsa kasa PIN'leri kendisi sorar."
-        : g.personel === "teslim"
-          ? "Kasa ilk personeli aldı."
-          : "İlk personel ayarlı; kasa bağlanınca alır.",
+    metin: g.personel === "yok" ? m.personel.yok : g.personel === "teslim" ? m.personel.teslim : m.personel.bekliyor,
   });
   maddeler.push({
     id: "program",
-    baslik: "Kasa programı AsilPOS",
+    baslik: m.program.baslik,
     durum: programTamam ? "tamam" : gunTamam ? "sirada" : "kapali",
-    metin: programTamam
-      ? "Şubenin gün sonu AsilPOS'tan gelir."
-      : gunTamam
-        ? "Eski kasa (Gafdigi) yerine AsilPOS seçilir. Geri alınmaz: eski kasa yeniden seçilemez."
-        : "Önce kasa kurulur ve kasadan deneme gün sonu gelir.",
+    metin: programTamam ? m.program.tamam : gunTamam ? m.program.sirada : m.program.kapali,
   });
   maddeler.push({
     id: "gecisGunu",
-    baslik: "AsilPOS'a geçiş günü",
+    baslik: m.gun.baslik,
     durum: gunuTamam ? "tamam" : programTamam && g.gecisFormu ? "sirada" : "kapali",
     metin: gunuTamam
-      ? `${dayMonthYearTR(g.gecisGunu!)}'den itibaren gün sonu AsilPOS'tan sayılır.${g.anahtarSorunu ? " Kasa bağlantısında sorun var: Şube işlemleri'nde kasa anahtarına bakın." : ""}`
+      ? `${m.gun.tamam(dayMonthYearTR(g.gecisGunu!, dil))}${g.anahtarSorunu ? m.gun.tamamSorunlu : ""}`
       : programTamam && g.gecisFormu
-        ? `Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. O güne dek gelen günler deneme sayılır.${g.anahtarSorunu ? " Kasa bağlantısı kurulmadı: anahtar girilene dek AsilPOS günleri gelmez." : ""}`
+        ? `${m.gun.sirada}${g.anahtarSorunu ? m.gun.siradaSorunlu : ""}`
         : programTamam
-          ? "Şubenin kasa anahtarı yok: kasa bağlanınca seçilir."
-          : "Önce kasa programı AsilPOS olur.",
+          ? m.gun.anahtarYok
+          : m.gun.kapali,
   });
   maddeler.push({
     id: "menu",
-    baslik: "Menünün kaynağı",
+    baslik: m.menu.baslik,
     durum: "elle",
-    metin: `Kasa ürünleri ve fiyatları bugün buradan alıyor: ${menuKaynagiMetni(g.menuKaynagi, g.site)}. Değiştirmek Asil yönetim paneli › Şubeler › şube › AsilPOS › Menünün kaynağı'nda.`,
+    metin: m.menu.metin(menuKaynagiMetni(g.menuKaynagi, g.site, dil)),
   });
   maddeler.push({
     id: "modpos",
-    baslik: "Eski kasanın günleri",
+    baslik: m.modpos.baslik,
     durum: "bilgi",
-    metin: "Geçiş gününden önceki eski kasa günleri kasanın raporlarına kendiliğinden gelir. Geçiş gününden sonra eski kasanın gün sonu sayılmaz.",
+    metin: m.modpos.metin,
   });
 
-  const siradaki = engel ? null : (maddeler.find((m) => m.durum === "sirada" || m.durum === "bekliyor")?.id ?? null);
+  const siradaki = engel ? null : (maddeler.find((x) => x.durum === "sirada" || x.durum === "bekliyor")?.id ?? null);
   return { engel, maddeler, siradaki, tamam: !engel && kasaTamam && programTamam && gunuTamam };
 }
 
@@ -373,23 +370,24 @@ const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Yönetici ekle sihirbazının adım denetimi (sunucu createUser / saveUser aynısını yeniden denetler). Var olan hesapta ad
  * ve parola sorulmaz; e-posta bir müdür ya da personel hesabına denk gelmeli (adayı çağıran bulur)
  */
-export function yoneticiTaslakHatalari(adim: YoneticiAdimi, t: YoneticiTaslagi, o: { adayVar?: boolean; adayPasif?: boolean } = {}): YoneticiHatalari {
+export function yoneticiTaslakHatalari(adim: YoneticiAdimi, t: YoneticiTaslagi, o: { adayVar?: boolean; adayPasif?: boolean } = {}, dil: Dil = VARSAYILAN_DIL): YoneticiHatalari {
+  const m = sihirbazKuralMetin(dil).yonetici;
   const h: YoneticiHatalari = {};
   const eposta = t.eposta.trim().toLowerCase();
   if (adim === "kisi") {
     if (t.kaynak === "var") {
-      if (!EPOSTA.test(eposta)) h.eposta = "Geçerli bir e-posta girin";
-      else if (!o.adayVar) h.eposta = "Bu e-postayla müdür ya da personel hesabı yok";
+      if (!EPOSTA.test(eposta)) h.eposta = m.eposta;
+      else if (!o.adayVar) h.eposta = m.adayYok;
       // Pasif hesap yöneticiliği alır ama giremez; sihirbaz sessizce etkinleştirmez
-      else if (o.adayPasif) h.eposta = "Bu hesap pasif; önce Kullanıcılar'da etkinleştirin";
+      else if (o.adayPasif) h.eposta = m.adayPasif;
       return h;
     }
-    if (!t.ad.trim()) h.ad = "Adı yazın";
-    if (!EPOSTA.test(eposta)) h.eposta = "Geçerli bir e-posta girin";
+    if (!t.ad.trim()) h.ad = m.ad;
+    if (!EPOSTA.test(eposta)) h.eposta = m.eposta;
   }
   if (adim === "giris" && t.kaynak === "yeni" && t.giris === "parola") {
     const p = passwordProblem(t.parola, eposta);
-    if (p) h.parola = p;
+    if (p) h.parola = cozHata(p, dil);
   }
   return h;
 }

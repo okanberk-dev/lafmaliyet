@@ -14,6 +14,7 @@ import { uzaktanDurumu, type UzaktanSubesi } from "@/lib/asilpos/uzaktan-anahtar
 import { siteBagli } from "@/lib/branch-features";
 import { subeDili, type Dil } from "@/lib/dil";
 import { epostaMarkasi, markaliGonderen } from "@/lib/eposta-marka";
+import { subeIslemHata } from "@/lib/sube-islem-hata-metin";
 import { appUrl } from "@/server/auth/tokens";
 import { KASA_PROFILI_SUTUNLARI } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -61,7 +62,7 @@ export async function issueInstallCode(db: DB, o: { branchId: string; email: str
       .set({ revokedAt: now })
       .where(and(eq(s.asilposInstalls.branchId, o.branchId), isNull(s.asilposInstalls.usedAt), isNull(s.asilposInstalls.revokedAt)));
     await tx.insert(s.asilposInstalls).values({ branchId: o.branchId, email: o.email, tokenHash: hashOf(raw), tokenSealed: seal(raw, KURULUM_SIFRE_AMACI), expiresAt, createdBy: o.by, createdAt: now });
-    await ensurePosKey(tx, o.branchId, "kurulum kodu");
+    await ensurePosKey(tx, o.branchId, "kurulum kodu"); // dil-sabit: kayıtta anahtarı üreten
   });
   forgetPosKeys();
   return { raw, expiresAt, link: kurulumLink(appUrl(), raw) };
@@ -87,7 +88,7 @@ export async function revokePendingInstalls(tx: Pick<DB, "update">, branchId: st
  * ve şubenin Uzaktan anahtarı beklenirken uzaktan yönetimi vaat etmez
  */
 export async function sendInstallMail(o: { to: string; branchName: string; sube: UzaktanSubesi & { locale?: string | null }; link: string; expiresAt: Date; davet: { raw: string; dil?: Dil } | null; db?: DB }): Promise<{ ok: boolean; error?: string }> {
-  if (!isEmailConfigured()) return { ok: false, error: "E-posta gönderimi kurulu değil (RESEND_API_KEY)" };
+  if (!isEmailConfigured()) return { ok: false, error: subeIslemHata.tr.kasa.epostaKurulmamis };
   const base = appUrl();
   const marka = epostaMarkasi(o.sube);
   // Alıcının dili: hesabının dili, hesapsız adreste şubenin dili (docs/BILDIRIMLER.md › Alıcının dili)
@@ -163,7 +164,7 @@ export type RedeemResult =
   | { status: 410; body: { ok: false; error: string; kod: "zaten_kurulu" } };
 
 /** Kapalı şubenin kodu (kasaya 410, "geçersiz / süresi geçmiş kod"la aynı biçim; kasa 404 ve 410'u kalıcı sayar) */
-export const KURULUM_SUBE_KAPALI = "Şube kapatıldı; bu kurulum bağlantısı geçersiz";
+export const KURULUM_SUBE_KAPALI = "Şube kapatıldı; bu kurulum bağlantısı geçersiz"; // dil-sabit: kasaya giden söz
 
 /**
  * Kasa kodu verir: kod bir kez geçer (koşullu güncelleme; aynı anda iki kasa veremez). Yanıt: şube (kimlik, ad) ve
@@ -236,7 +237,7 @@ export async function redeemInstallCode(
       .leftJoin(s.branches, eq(s.branches.id, s.asilposInstalls.branchId))
       .where(eq(s.asilposInstalls.tokenHash, hash))
       .limit(1);
-    if (!known) return { status: 404, body: { ok: false, error: "Kurulum kodu bulunamadı" } };
+    if (!known) return { status: 404, body: { ok: false, error: "Kurulum kodu bulunamadı" } }; // dil-sabit: kasaya giden söz
     // Kasa açılışıyla iptal edilen kod (G2): asıl neden "şubede kurulu kasa var", yeni bir bağlantı değil
     if (known.revokedAt && !known.usedAt && known.branchId) {
       const kayit = await readKasaKaydi(known.branchId, db);
@@ -246,17 +247,17 @@ export async function redeemInstallCode(
     }
     const d = kurulumDurumu(known, now);
     if (d !== "kuruldu" && known.active !== true) return { status: 410, body: { ok: false, error: KURULUM_SUBE_KAPALI } };
-    return { status: 410, body: { ok: false, error: d === "kuruldu" ? "Bu kurulum bağlantısı kullanılmış" : d === "iptal" ? "Bu kurulum bağlantısı yenisiyle değiştirildi" : "Kurulum bağlantısının süresi dolmuş" } };
+    return { status: 410, body: { ok: false, error: d === "kuruldu" ? "Bu kurulum bağlantısı kullanılmış" : d === "iptal" ? "Bu kurulum bağlantısı yenisiyle değiştirildi" : "Kurulum bağlantısının süresi dolmuş" } }; // dil-sabit: kasaya giden söz
   }
   const [branch] = await db
     .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features, ...KASA_PROFILI_SUTUNLARI })
     .from(s.branches)
     .where(eq(s.branches.id, row.branchId))
     .limit(1);
-  if (!branch) return { status: 404, body: { ok: false, error: "Şube bulunamadı" } };
+  if (!branch) return { status: 404, body: { ok: false, error: "Şube bulunamadı" } }; // dil-sabit: kasaya giden söz
   // Anahtar işlemin içinden (grubun kilidinin altında okunan ya da üretilen): aynı anda üretilen kod onu ezemez, kasaya
   // panelin sakladığı anahtar gider
-  const { key, created } = await db.transaction((tx) => ensurePosKey(tx, branch.id, "kurulum kodu"));
+  const { key, created } = await db.transaction((tx) => ensurePosKey(tx, branch.id, "kurulum kodu")); // dil-sabit: kayıtta anahtarı üreten
   if (created) forgetPosKeys();
   // Site adresi ve anahtarı yalnız site bağı olan şubenin kasasına (Tuzla, Marina; src/lib/branch-features.ts siteBagli)
   // Mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır (src/lib/asilpos/uzaktan-anahtari.ts)
@@ -265,7 +266,7 @@ export async function redeemInstallCode(
   // eski ölçütle (kullanılmış kod ve anahtar) yine "kurulu" çıkar
   let personel: KasaPersoneli | null = null;
   try {
-    await writeKasaKaydi(db, branch.id, { durum: "kurulu", kimlik: kasa.kimlik, surum: kasa.surum, at: now.toISOString(), by: "kurulum kodu", yol: "kod" });
+    await writeKasaKaydi(db, branch.id, { durum: "kurulu", kimlik: kasa.kimlik, surum: kasa.surum, at: now.toISOString(), by: "kurulum kodu", yol: "kod" }); // dil-sabit: kasanın kaydı
     personel = await personelForKasa(db, branch.id, kasa.acikAnahtar, now);
   } catch (e) {
     console.error("[asilpos] kurulum kodu: kasa kaydı ya da ilk personel yazılamadı", e);

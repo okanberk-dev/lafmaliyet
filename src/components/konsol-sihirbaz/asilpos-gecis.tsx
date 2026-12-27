@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import type { InstallAction } from "@/components/sube-ekleme/sube-ekleme-client";
 import { AsilposSwitchDayForm } from "@/components/sube-islemleri/gecis-gunu";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -12,7 +13,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
-import { useWizard, WizardPanel, type WizardStep } from "@/components/ui/wizard";
+import { useWizard, WizardPanel } from "@/components/ui/wizard";
 import type { IlkPersonelDurumu } from "@/lib/asilpos/kasa-acilis";
 import { gunMetni, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { epostaGecerli, type BranchKind, type BranchPosSource } from "@/lib/branches";
@@ -21,6 +22,7 @@ import type { MenuKaynagi } from "@/lib/menu/pos-menu";
 import { konsolSubeYolu } from "@/lib/yonetim-host";
 import type { ActionResult } from "@/server/actions/util";
 
+import { sihirbazMetin } from "./metin";
 import { AdimBasi, KontrolSatiri, SecimKartlari, SihirbazCercevesi } from "./ortak";
 
 /*
@@ -30,7 +32,7 @@ import { AdimBasi, KontrolSatiri, SecimKartlari, SihirbazCercevesi } from "./ort
  * kasanın günleri (kendiliğinden). Var olan eylemler: sendBranchInstall (asıl yönetici), updateBranch({ posSource })
  * (requireAnaAdmin("kasaProgrami"); geri alınmaz, sunucu branchChangeError ile yeniden denetler) ve Şube işlemleri'nin
  * geçiş günü formu (saveAsilposSwitchDay: requireAnaAdmin("gecisGunu")). Menünün kaynağı konsolda değiştirilmez: o eylem
- * panelin yönetici kapısında, sihirbaz nerede yapılacağını söyler.
+ * panelin yönetici kapısında, sihirbaz nerede yapılacağını söyler. Metinler okuyanın dilinde (metin.ts; docs/DIL.md).
  */
 
 export type ProgramAction = (input: { id: string; posSource: BranchPosSource }) => Promise<ActionResult<unknown>>;
@@ -48,18 +50,12 @@ export interface GecisSubesi {
   canli: boolean;
   /** Geçiş günü formunun verisi (Şube işlemleri'yle aynı); kasa programı AsilPOS ve anahtar varken */
   gecis: { effects: string[]; value: string | null; today: string; min: string; max: string; linked: boolean } | null;
+  /** Kasa anahtarının sorununun kodu; yoksa null */
   anahtarSorunu: string | null;
   menuKaynagi: MenuKaynagi;
 }
 
-const ADIMLAR: readonly WizardStep[] = [
-  { id: "sube", title: "Şube" },
-  { id: "kosul", title: "Ön koşullar" },
-  { id: "program", title: "Kasa programı" },
-  { id: "gun", title: "Geçiş günü" },
-  { id: "menu", title: "Menü ve eski kasa" },
-  { id: "ozet", title: "Özet" },
-];
+const ADIMLAR = ["sube", "kosul", "program", "gun", "menu", "ozet"] as const;
 
 /**
  * Gömülü geçiş günü formunun tarih alanında Enter sihirbazın formunu göndermesin (örtük gönderim İleri'ye basardı).
@@ -82,7 +78,10 @@ export function AsilposGecisSihirbazi({
   installAction: InstallAction;
 }) {
   const router = useRouter();
-  const wizard = useWizard(ADIMLAR);
+  const dil = useDil();
+  const { ortak, gecir: m } = useMetin(sihirbazMetin);
+  const adimlar = ADIMLAR.map((id) => ({ id, title: m.adim[id] }));
+  const wizard = useWizard(adimlar);
   const [secili, setSecili] = useState<string | null>(subeler.length === 1 ? subeler[0]!.id : null);
   const [soru, setSoru] = useState(false);
   const [eposta, setEposta] = useState<string | null>(null);
@@ -92,8 +91,8 @@ export function AsilposGecisSihirbazi({
   const [bekliyor, basla] = useActionTransition();
 
   const sube = subeler.find((b) => b.id === secili) ?? null;
-  const liste = sube ? gecisKontrolListesi({ ...sube, sube, gecisGunu: sube.gecis?.value ?? null, gecisFormu: sube.gecis !== null }) : null;
-  const madde = (id: GecisMaddesi["id"]) => liste?.maddeler.find((m) => m.id === id) ?? null;
+  const liste = sube ? gecisKontrolListesi({ ...sube, sube, gecisGunu: sube.gecis?.value ?? null, gecisFormu: sube.gecis !== null }, dil) : null;
+  const madde = (id: GecisMaddesi["id"]) => liste?.maddeler.find((x) => x.id === id) ?? null;
   const durum = (id: GecisMaddesi["id"]) => madde(id)?.durum;
   const izinli = izinliAdim([
     sube !== null && !liste?.engel,
@@ -110,8 +109,8 @@ export function AsilposGecisSihirbazi({
     basla(async () => {
       const r = await installAction({ id: sube.id, email: adres.trim() });
       if (!r.ok) return void toast.error(r.error);
-      setGonderildi(r.data.mailError ? `E-posta gitmedi; bağlantıyı kopyalayıp iletin: ${r.data.link}` : `Bağlantı ${r.data.email} adresine gitti, son geçerlilik ${gunMetni(r.data.expiresAt)}.`);
-      toast.success("Kurulum bağlantısı hazır");
+      setGonderildi(r.data.mailError ? m.kosul.gitmedi(r.data.link) : m.kosul.gitti(r.data.email, gunMetni(r.data.expiresAt, dil)));
+      toast.success(m.kosul.hazir);
       router.refresh();
     });
   }
@@ -122,15 +121,15 @@ export function AsilposGecisSihirbazi({
       const r = await updateAction({ id: sube.id, posSource: "asilpos" });
       if (!r.ok) return void toast.error(r.error);
       setSoru(false);
-      toast.success(`${sube.name}: kasa programı AsilPOS`);
+      toast.success(m.program.degisti(sube.name));
       router.refresh();
     });
   }
 
   const satir = (id: GecisMaddesi["id"], ek?: ReactNode) => {
-    const m = madde(id);
-    return m ? (
-      <KontrolSatiri key={m.id} durum={m.durum} baslik={m.baslik} metin={m.metin}>
+    const x = madde(id);
+    return x ? (
+      <KontrolSatiri key={x.id} durum={x.durum} baslik={x.baslik} metin={x.metin}>
         {ek}
       </KontrolSatiri>
     ) : null;
@@ -138,26 +137,26 @@ export function AsilposGecisSihirbazi({
 
   const ileriNotu =
     adim === "sube"
-      ? (liste?.engel ?? "Bir şube seçin")
+      ? (liste?.engel ?? ortak.subeSecin)
       : adim === "kosul"
-        ? "Kasa kurulup deneme gün sonu gelince ilerlenir"
+        ? m.not.kosul
         : adim === "program"
-          ? "Önce kasa programını AsilPOS yapın"
+          ? m.not.program
           : adim === "gun"
             ? gunTaslagi
-              ? "Önce geçiş gününü kaydedin ya da vazgeçin"
-              : "Önce geçiş gününü kaydedin"
+              ? m.not.gunTaslagi
+              : m.not.gun
             : null;
 
   return (
     <>
-      <SihirbazCercevesi wizard={wizard} adimlar={ADIMLAR} izinli={izinli} onIleri={wizard.next} kilitli={bekliyor} ileriNotu={ileriNotu}>
-        <WizardPanel id="sube" title="Şube" active={adim === "sube"} className="space-y-4">
-          <AdimBasi baslik="Hangi şube AsilPOS'a geçecek?" aciklama="Yalnız fiziksel şubeler. Her adım bir öncekinin bitmesini bekler." />
+      <SihirbazCercevesi wizard={wizard} adimlar={adimlar} izinli={izinli} onIleri={wizard.next} kilitli={bekliyor} ileriNotu={ileriNotu}>
+        <WizardPanel id="sube" title={m.adim.sube} active={adim === "sube"} className="space-y-4">
+          <AdimBasi baslik={m.hangi.baslik} aciklama={m.hangi.aciklama} />
           {subeler.length ? (
             <SecimKartlari
               name="ag-sube"
-              etiket="Şube"
+              etiket={ortak.sube}
               secili={secili}
               onSec={(id) => {
                 setSecili(id);
@@ -166,32 +165,32 @@ export function AsilposGecisSihirbazi({
                 setGunTaslagi(false);
               }}
               secenekler={subeler.map((b) => {
-                const l = gecisKontrolListesi({ ...b, sube: b, gecisGunu: b.gecis?.value ?? null, gecisFormu: b.gecis !== null });
+                const l = gecisKontrolListesi({ ...b, sube: b, gecisGunu: b.gecis?.value ?? null, gecisFormu: b.gecis !== null }, dil);
                 return {
                   id: b.id,
                   baslik: b.name,
-                  alt: l.tamam ? "AsilPOS'a geçti" : b.posSource === "asilpos" ? "Kasa programı AsilPOS, geçiş günü bekliyor" : "Eski kasada",
+                  alt: l.tamam ? m.sube.gecti : b.posSource === "asilpos" ? m.sube.gunBekliyor : m.sube.eskiKasada,
                   kapali: l.engel,
                 };
               })}
             />
           ) : (
-            <Notice tone="neutral" size="sm" title="Fiziksel şube yok" text="Önce Şubeler ve kasalar'da bir şube açın." />
+            <Notice tone="neutral" size="sm" title={m.subeYok.baslik} text={m.subeYok.metin} />
           )}
         </WizardPanel>
 
-        <WizardPanel id="kosul" title="Ön koşullar" active={adim === "kosul"} className="space-y-3">
-          <AdimBasi baslik="Ön koşullar" aciklama="Kasa kurulmadan ve kasadan bir deneme gün sonu gelmeden kasa programı değişmez." />
+        <WizardPanel id="kosul" title={m.adim.kosul} active={adim === "kosul"} className="space-y-3">
+          <AdimBasi baslik={m.adim.kosul} aciklama={m.kosul.aciklama} />
           {satir(
             "kasa",
             sube && sube.kasa.durum !== "kurulu" ? (
               <div className="mt-3 space-y-3">
-                <Field label="Şubenin e-postası" htmlFor="ag-eposta" hint="Kurulum bağlantısı buraya gider.">
+                <Field label={ortak.subeEpostasi} htmlFor="ag-eposta" hint={m.kosul.epostaIpucu}>
                   <Input id="ag-eposta" type="email" inputMode="email" autoComplete="off" value={adres} onChange={(e) => setEposta(e.target.value)} />
                 </Field>
                 <Button type="button" size="sm" variant="secondary" onClick={kurulumGonder} disabled={bekliyor || !epostaGecerli(adres)} className="max-sm:w-full">
                   <Send className="size-3.5" aria-hidden="true" />
-                  {sube.kasa.durum === "bekliyor" ? "Yeni bağlantı gönder" : "Kurulum bağlantısı gönder"}
+                  {sube.kasa.durum === "bekliyor" ? m.kosul.yeniGonder : m.kosul.gonder}
                 </Button>
                 {gonderildi ? <p className="text-[13px] break-all text-ink-mute">{gonderildi}</p> : null}
               </div>
@@ -201,7 +200,7 @@ export function AsilposGecisSihirbazi({
             "gunsonu",
             durum("gunsonu") === "bekliyor" ? (
               <Button type="button" size="sm" variant="ghost" onClick={() => router.refresh()} className="mt-2 max-sm:w-full">
-                <RefreshCw className="size-3.5" aria-hidden="true" /> Durumu yenile
+                <RefreshCw className="size-3.5" aria-hidden="true" /> {ortak.durumuYenile}
               </Button>
             ) : null,
           )}
@@ -209,27 +208,27 @@ export function AsilposGecisSihirbazi({
             "personel",
             sube ? (
               <ButtonLink href={konsolSubeYolu(sube.id)} size="sm" variant="ghost" className="mt-2 max-sm:w-full">
-                Şube işlemleri&apos;nde ilk personel
+                {m.kosul.ilkPersonel}
               </ButtonLink>
             ) : null,
           )}
         </WizardPanel>
 
-        <WizardPanel id="program" title="Kasa programı" active={adim === "program"} className="space-y-3">
-          <AdimBasi baslik="Kasa programını AsilPOS yapın" aciklama="Bu adım geri alınmaz: eski kasa yeniden seçilemez." />
+        <WizardPanel id="program" title={m.adim.program} active={adim === "program"} className="space-y-3">
+          <AdimBasi baslik={m.program.baslik} aciklama={m.program.aciklama} />
           {satir(
             "program",
             sube && durum("program") === "sirada" ? (
               <Button type="button" onClick={() => setSoru(true)} disabled={bekliyor} className="mt-3 max-sm:w-full">
-                <ArrowRightLeft className="size-4" aria-hidden="true" /> Kasa programını AsilPOS yap
+                <ArrowRightLeft className="size-4" aria-hidden="true" /> {m.program.yap}
               </Button>
             ) : null,
           )}
-          {sube?.canli && durum("program") !== "tamam" ? <Notice tone="warn" size="sm" title="Kasa bugün çalışıyor olabilir" text="Kasa programını gün kapalıyken değiştirin." /> : null}
+          {sube?.canli && durum("program") !== "tamam" ? <Notice tone="warn" size="sm" title={ortak.calisiyorOlabilir} text={m.program.gunKapaliyken} /> : null}
         </WizardPanel>
 
-        <WizardPanel id="gun" title="Geçiş günü" active={adim === "gun"} className="space-y-3">
-          <AdimBasi baslik="Geçiş gününü seçin" aciklama="O günden itibaren şubenin gün sonu AsilPOS'tan sayılır; önceki günler deneme kalır." />
+        <WizardPanel id="gun" title={m.adim.gun} active={adim === "gun"} className="space-y-3">
+          <AdimBasi baslik={m.gun.baslik} aciklama={m.gun.aciklama} />
           {satir("gecisGunu")}
           {sube?.gecis ? (
             <div className="rounded-card bg-surface p-4 ring-1 ring-line" onKeyDown={enterIleriGitmesin}>
@@ -246,12 +245,12 @@ export function AsilposGecisSihirbazi({
               />
             </div>
           ) : sube && durum("program") === "tamam" ? (
-            <Notice tone="warn" size="sm" title="Kasa anahtarı yok" text="Geçiş günü kasa bağlanınca seçilir. Kasa anahtarına Şube işlemleri'nde bakın." />
+            <Notice tone="warn" size="sm" title={m.gun.anahtarYok} text={m.gun.anahtarYokMetin} />
           ) : null}
         </WizardPanel>
 
-        <WizardPanel id="menu" title="Menü ve eski kasa" active={adim === "menu"} className="space-y-3">
-          <AdimBasi baslik="Menü ve eski kasa" aciklama="Biri elle, öbürü kendiliğinden. İkisi de geçiş gününü beklemez." />
+        <WizardPanel id="menu" title={m.adim.menu} active={adim === "menu"} className="space-y-3">
+          <AdimBasi baslik={m.adim.menu} aciklama={m.menu.aciklama} />
           {satir(
             "menu",
             sube ? (
@@ -261,19 +260,19 @@ export function AsilposGecisSihirbazi({
                 rel="noopener noreferrer"
                 className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink underline underline-offset-2"
               >
-                Asil yönetim panelinde aç <ExternalLink className="size-3.5" aria-hidden="true" />
+                {m.menu.ac} <ExternalLink className="size-3.5" aria-hidden="true" />
               </a>
             ) : null,
           )}
           {satir("modpos")}
         </WizardPanel>
 
-        <WizardPanel id="ozet" title="Özet" active={adim === "ozet"} className="space-y-3">
-          <AdimBasi baslik={liste?.tamam ? `${sube?.name ?? "Şube"} AsilPOS'a geçti` : "Kontrol listesi"} aciklama="Bütün maddeler bir arada. Eksik madde Şube işlemleri'nden de tamamlanır." />
-          {liste?.maddeler.map((m) => <KontrolSatiri key={m.id} durum={m.durum} baslik={m.baslik} metin={m.metin} />)}
+        <WizardPanel id="ozet" title={m.adim.ozet} active={adim === "ozet"} className="space-y-3">
+          <AdimBasi baslik={liste?.tamam ? m.ozet.gecti(sube?.name ?? ortak.sube) : m.ozet.liste} aciklama={m.ozet.aciklama} />
+          {liste?.maddeler.map((x) => <KontrolSatiri key={x.id} durum={x.durum} baslik={x.baslik} metin={x.metin} />)}
           {sube ? (
             <ButtonLink href={konsolSubeYolu(sube.id)} variant="secondary" className="max-sm:w-full">
-              Şube işlemleri
+              {ortak.subeIslemleri}
             </ButtonLink>
           ) : null}
         </WizardPanel>
@@ -285,9 +284,9 @@ export function AsilposGecisSihirbazi({
         onConfirm={programiDegistir}
         pending={bekliyor}
         tone="primary"
-        confirmLabel="AsilPOS yap"
-        title={`${sube?.name ?? "Şube"}: kasa programı AsilPOS olsun mu?`}
-        description="Geri alınmaz: eski kasa bu şube için yeniden seçilemez. Geçiş gününe dek gelen günler deneme sayılır."
+        confirmLabel={m.pencere.yap}
+        title={m.pencere.baslik(sube?.name ?? ortak.sube)}
+        description={m.pencere.metin}
       />
     </>
   );
