@@ -1,7 +1,7 @@
 "use client";
 
 import { BellOff, BellRing, ChevronDown, MonitorSmartphone, Send, Volume2 } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
@@ -49,6 +49,8 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
   // Kayıtlı seçimler; gelene dek (ya da alınamazsa) satırlar kapalı durur: varsayılan değer kişinin seçimi değildir, dokunuş
   // onu kayda yazar ve açılmış kontrol listesi bildirimini kapatırdı
   const [topics, setTopics] = useState<DeviceTopics | null>(null);
+  // Sunucunun kaydettiği son değerler: hızlı iki dokunuşta ekrandaki değer henüz yazılmamış (ya da yazılamamış) olabilir
+  const kayitli = useRef<DeviceTopics | null>(null);
   const [kayitHatasi, setKayitHatasi] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const audio = useAudioState();
@@ -61,7 +63,8 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
     if (!publicKey || pushSupport() !== "granted") return;
     void subscribeDevice(publicKey, false).then(async (res) => {
       if (!res.ok) return void setKayitHatasi(res.error);
-      setTopics({ karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, checklists: res.checklists, approvals: res.approvals });
+      kayitli.current = { karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, checklists: res.checklists, approvals: res.approvals };
+      setTopics(kayitli.current);
       setEndpoint(await currentEndpoint());
     });
   }, [publicKey]);
@@ -74,7 +77,8 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
     setRev((r) => r + 1);
     setKayitHatasi(res.ok ? null : res.error);
     if (!res.ok) return void toast.error(res.error);
-    setTopics({ karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, checklists: res.checklists, approvals: res.approvals });
+    kayitli.current = { karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, checklists: res.checklists, approvals: res.approvals };
+    setTopics(kayitli.current);
     setEndpoint(await currentEndpoint());
     toast.success(metin.bildirim.acildi, { description: soz.acildiNot });
   }
@@ -84,23 +88,26 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
     await unsubscribeDevice();
     setBusy(false);
     setEndpoint(null);
+    kayitli.current = null;
     setTopics(null);
     toast.success(metin.bildirim.kapatildi);
   }
 
   async function changeTopic(key: keyof DeviceTopics, value: boolean) {
     if (!endpoint || !topics) return;
-    const next = { ...topics, [key]: value };
-    setTopics(next);
+    setTopics((t) => t && { ...t, [key]: value });
     // Yalnız dokunulan konu: önceden açılmış ikinci sekme öbür konuları eski hâline döndürmesin
     const res = await tryAction(() => setPushTopics(endpoint, { [key]: value }));
-    // Kaydedilemeyen seçim anahtarda kalmaz (E-51: atılan eylemin bildirimi tryAction'dan)
+    // Beklerken abonelik kapandıysa yazılacak cihaz yok
+    if (res?.ok && kayitli.current) kayitli.current = { ...kayitli.current, [key]: value };
+    // Anahtar kaydedileni gösterir: kaydedilemeyen seçim ekranda kalmaz (E-51: atılan eylemin bildirimi tryAction'dan)
+    setTopics((t) => t && kayitli.current && { ...t, [key]: kayitli.current[key] });
     if (!res?.ok) {
-      setTopics((t) => t && { ...t, [key]: topics[key] });
       if (res) toast.error(res.error);
       return;
     }
-    noteDeviceTopics(next);
+    if (!kayitli.current) return;
+    noteDeviceTopics(kayitli.current);
     rememberTopics({ [key]: value });
   }
 

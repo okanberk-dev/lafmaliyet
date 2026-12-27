@@ -165,7 +165,8 @@ async function subscribeOnce(
     const res = await savePushSubscription({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth }, label: deviceLabel() });
     if (!res.ok) return { ok: false, error: res.error };
     const { kisi, rol, ...kayitli } = res.data;
-    kaydeden = { kisi, rol };
+    // Yayın sırasında eski sunucu kişiyi göndermez: seçim kime ait bilinmeden saklanmaz
+    kaydeden = kisi && rol ? { kisi, rol } : null;
     return { ok: true, ...(await restoreTopics(json.endpoint, kayitli)) };
   } catch {
     // Gizli pencere, tarayıcının push servisini engelleyen ağ ya da kesilen bağlantı: düğme takılı kalmasın
