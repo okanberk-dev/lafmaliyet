@@ -136,7 +136,7 @@ async function kayitlar(sql: postgres.Sql, kisi: { id: number; ad: string }): Pr
   await sql`DELETE FROM error_log`;
   for (let i = 1; i <= 12; i++) {
     await sql`INSERT INTO error_log (fingerprint, source, level, name, message, path, detail, digest, stack, count, first_seen, last_seen, resolved_at)
-              VALUES (${`e2e-${i}`.padEnd(64, "0")}, ${i % 3 ? "server" : "client"}, 'error', 'Error', ${`Sample failure ${i}`}, '/panel/urunler', 'Sample detail', ${`dig${i}`}, 'Error: sample', ${i * 700},
+              VALUES (${`e2e${i}`.padStart(64, "0")}, ${i % 3 ? "server" : "client"}, 'error', 'Error', ${`Sample failure ${i}`}, '/panel/urunler', 'Sample detail', ${`dig${i}`}, 'Error: sample', ${i * 700},
                       now() - interval '9 days', now() - ${`${i} hours`}::interval, ${i > 10 ? sql`now() - interval '1 day'` : null})`;
   }
   await sql`DELETE FROM job_runs`;

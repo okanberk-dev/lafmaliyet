@@ -112,7 +112,7 @@ export function mergeSirketAyari(stored: unknown, next: SirketAyari): Record<str
  */
 export function sirketAyariDegisiklikleri(before: SirketAyari, after: SirketAyari, dil: Dil = "tr"): string[] {
   const { ad, secilmedi, degisiklik: m } = sirketMetin(dil);
-  const tip = (t: SirketTipi | null) => (t ? ad[t].replace(/ \(.*\)$/, "") : secilmedi);
+  const tip = (t: SirketTipi | null) => (t ? ad[t].replace(/ \(.*$/, "") : secilmedi);
   const ilk = (v: IlkKurulus | null) => (v === "ilk" ? m.evet : v === "devir" ? m.hayir : m.yanitsiz);
   const yil = (v: number | null) => (v === null ? m.yok : String(v));
   const out: string[] = [];
