@@ -17,9 +17,9 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.177.0 (raporlar dosya olarak iner, #653; karaokede "gelmedi" işareti, #652; göç 0159'a kadar) |
-| Yayındaki kasa | 0.129.0 (#470, raftaki adet kadar ve belgeden etiket; göç 0045'e kadar) ya da 0.130.0 (#471, raporlarda karşılaştırma) |
-| Açık PR, yarım iş | Kasa #471 (T29 `rapor-karsilastir`) 26 Aralık gecesi incelemede ve denetimdeydi. Hâlâ açıksa **önce o** bitirilir: inceleme bulguları PR'ın yorumunda ya da son commit'lerinde, sonra yeşil denetim ve `scripts/pr-birlestir.sh`. Birleştiyse bu satır eskidir. Yarım dal: T26'da yazılı |
+| Yayındaki panel | 0.177.1 (rapor dosyalarının ve karaoke ekranının görünüş düzeltmeleri; raporlar dosya olarak iner, #653; karaokede "gelmedi" işareti, #652; göç 0159'a kadar) |
+| Yayındaki kasa | 0.130.0 (#471, raporlarda karşılaştırma; göç 0045'e kadar) |
+| Açık PR, yarım iş | Yok. Yarım dal: T26'da yazılı |
 | Sıradaki iş | aşağıdaki tablonun 1. satırı (T09) |
 <!-- /durum -->
 
@@ -33,7 +33,7 @@ bilgisayarda açılabilir.
 - Zorla gönderim ve dal silme yok. Commit'te ve PR metninde yapay zekâ izi olmaz; commit kimliği RiosenBeq'tir.
 - **Mağazanın sayım verisi asla silinmez.** Mağazanın açık sayımını ajan sürdürmez, bitirmez, onaylamaz; canlı stok yalnız okunur.
 - Mağaza ekranında yeni her yazı iki dilde (Türkçe ve İngilizce) yazılır.
-- Kullanım sınırı: beş saatlik %95'te durulur, yenilenince sürülür. Haftalık %97'de her şey durur, bitenler ana dala gider, bu bölüm
+- Kullanım sınırı: beş saatlik %98'de durulur, yenilenince kendiliğinden sürülür. Haftalık %97'de her şey durur, bitenler ana dala gider, bu bölüm
   güncellenir.
 - Gerçek yazıcı, barkod okuyucu, el terminali ya da Windows kasası isteyen şey denenmiş sayılmaz, "mağazada denenecek" yazılır.
 
