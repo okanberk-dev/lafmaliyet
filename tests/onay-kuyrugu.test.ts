@@ -312,7 +312,7 @@ test("push: onay bildirimleri ayrı konu (varsayılan açık, yalnız açık abo
   const senders = walk("src").filter((f) => /sendPush\(\s*"approvals"/.test(read(f)));
   if (senders.length) assert.match(device, /title="Onay bildirimleri"/, senders.join(", "));
   else assert.doesNotMatch(device, /title="Onay bildirimleri"|changeTopic\("approvals"/);
-  assert.match(device, /approvals: topics\?\.approvals \?\? true, \[key\]: value/);
+  assert.match(device, /setPushTopics\(endpoint, \{ \[key\]: value \}\)/, "yalnız dokunulan konu yazılır, öbürleri kayıtta korunur");
   assert.equal(staffRequests.kind.enumValues.length, 10);
 });
 
