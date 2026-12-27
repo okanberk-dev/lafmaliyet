@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Notice } from "@/components/ui/notice";
 import { osNotificationSilent } from "@/lib/audio-output";
+import { BRANCH_PARAM } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { roomBusyUntil } from "@/lib/karaoke/overlap";
 import { alarmPlan, eventMessage, isBlock, isLive, isPlayable, phase, sessionEnd, sessionStart, timeRange, trClock, type KaraokeSessionDTO, type PlannedAlarm } from "@/lib/karaoke/session";
@@ -287,11 +288,14 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
         window.dispatchEvent(new Event(ALERTS_REFRESH_EVENT));
         if (document.visibilityState === "visible" && msg.title) {
           const url = msg.url;
+          // Ekran zaten açıksa düğme yalnız başka şubenin (birden çoksa "Tümü") listesine götürür
+          const sube = url ? new URLSearchParams(url.split("#")[0].split("?")[1]).get(BRANCH_PARAM) : null;
+          const acik = url !== undefined && pathRef.current === url.split(/[?#]/)[0] && (!sube || sube === branchScope);
           toast.info(msg.title, {
             id: `${msg.kind === "shifts" ? "vardiya" : msg.kind === "checklists" ? "kontrol" : "onay"}-${url ?? msg.title}`,
             description: msg.body,
             duration: 10_000,
-            action: url && pathRef.current !== url.split(/[?#]/)[0] ? { label: m.gor, onClick: () => router.push(url) } : undefined,
+            action: url && !acik ? { label: m.gor, onClick: () => router.push(url) } : undefined,
           });
         }
         return;
@@ -307,7 +311,7 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
-  }, [m, prefs.sound, prefs.karaokeAlarms, prefs.orderAlerts, role, refreshScreen, router]);
+  }, [m, prefs.sound, prefs.karaokeAlarms, prefs.orderAlerts, role, refreshScreen, router, branchScope]);
 
   // Ses çıkışı: bu cihazda seçilen hoparlör (Bluetooth hoparlörde müzik çalarken uyarılar bilgisayardan gelsin);
   // hoparlör takılıp çıkınca yeniden uygulanır

@@ -79,36 +79,44 @@ export function useDeviceTopics(): DeviceTopics | null {
 }
 
 /**
- * Kişinin bu tarayıcıdaki seçimi (localStorage; kişi ve rol başına). Çıkış aboneliği siler, tarayıcı da onu ara sıra yeniler:
- * yeni kayıt başlangıç değerleriyle açılır, kişinin açtığı kontrol listesi bildirimi sessizce kapanırdı
+ * Kişinin bu tarayıcıdaki seçimi (localStorage; konu başına bir kayıt, "1" ya da "0"). Çıkış aboneliği siler, tarayıcı da onu
+ * ara sıra yeniler: yeni kayıt başlangıç değerleriyle açılır, kişinin açtığı kontrol listesi bildirimi sessizce kapanırdı
  */
 const SECIM_KEY = "laf:bildirim-secimi";
+/** Rolüne göre başlayan ya da anlamı değişen konular rol başına saklanır: rolü değişenin eski rolündeki seçimi yenisine yazılmaz */
+const ROL_KONULARI: readonly (keyof DeviceTopics)[] = ["orders", "approvals"];
 /** Bu cihazda aboneliği kaydeden kişi (savePushSubscription) */
-let kisi: string | null = null;
+let kaydeden: { kisi: number; rol: string } | null = null;
+const secimKaydi = (k: keyof DeviceTopics) => `${SECIM_KEY}:${kaydeden?.kisi}${ROL_KONULARI.includes(k) ? `-${kaydeden?.rol}` : ""}:${k}`;
 
-/** Kişi bir konuyu değiştirip kaydedince: aynı kişi yeniden abone olursa geri yazılsın */
-export function rememberTopics(t: DeviceTopics): void {
-  if (!kisi) return;
+/** Kişinin kaydedilen seçimi (karttaki dokunuşta yalnız değişen konu): aynı kişi yeniden abone olursa geri yazılsın */
+export function rememberTopics(t: Partial<DeviceTopics>): void {
+  if (!kaydeden) return;
   try {
-    window.localStorage.setItem(`${SECIM_KEY}:${kisi}`, JSON.stringify(t));
+    for (const k of Object.keys(t) as (keyof DeviceTopics)[]) window.localStorage.setItem(secimKaydi(k), t[k] ? "1" : "0");
   } catch {
     // Saklanamadı: seçim yalnız abonelikte durur
   }
 }
 
-/** Aboneliğin kayıtlı konuları kişinin hatırlanan seçiminden farklıysa seçim geri yazılır; yazılamazsa kayıtlı olan döner */
+/**
+ * Aboneliğin kayıtlı konularından kişinin hatırlanan seçimine uymayanlar geri yazılır; yazılamazsa kayıtlı olan döner. Sonuç
+ * hatırlanır: seçimini bu özellikten önce yapmış kişininki de ilk çıkışında kaybolmasın
+ */
 async function restoreTopics(endpoint: string, kayitli: DeviceTopics): Promise<DeviceTopics> {
-  let secim: DeviceTopics;
+  const fark: Partial<DeviceTopics> = {};
   try {
-    const raw = window.localStorage.getItem(`${SECIM_KEY}:${kisi}`);
-    if (!raw) return kayitli;
-    secim = { ...kayitli, ...(JSON.parse(raw) as DeviceTopics) };
+    for (const k of Object.keys(kayitli) as (keyof DeviceTopics)[]) {
+      const secim = window.localStorage.getItem(secimKaydi(k));
+      if (secim !== null && (secim === "1") !== kayitli[k]) fark[k] = secim === "1";
+    }
   } catch {
     return kayitli;
   }
-  if ((Object.keys(kayitli) as (keyof DeviceTopics)[]).every((k) => secim[k] === kayitli[k])) return kayitli;
-  const res = await setPushTopics(endpoint, secim).catch(() => null);
-  return res?.ok ? secim : kayitli;
+  if (Object.keys(fark).length && !(await setPushTopics(endpoint, fark).catch(() => null))?.ok) return kayitli;
+  const sonuc = { ...kayitli, ...fark };
+  rememberTopics(sonuc);
+  return sonuc;
 }
 
 /** "Chrome · Windows", "Safari · iPhone" */
@@ -156,8 +164,8 @@ async function subscribeOnce(
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return { ok: false, error: canliMetin(sayfaDili()).abone.eksik };
     const res = await savePushSubscription({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth }, label: deviceLabel() });
     if (!res.ok) return { ok: false, error: res.error };
-    const { kisi: kaydeden, ...kayitli } = res.data;
-    kisi = kaydeden;
+    const { kisi, rol, ...kayitli } = res.data;
+    kaydeden = { kisi, rol };
     return { ok: true, ...(await restoreTopics(json.endpoint, kayitli)) };
   } catch {
     // Gizli pencere, tarayıcının push servisini engelleyen ağ ya da kesilen bağlantı: düğme takılı kalmasın

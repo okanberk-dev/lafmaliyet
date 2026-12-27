@@ -53,6 +53,9 @@ interface Yoklama {
   audio?: AudioState;
   prefs?: Partial<DevicePrefs>;
   error?: string | null;
+  /** Açık ekran ve kabuğun seçili şubesi */
+  yol?: string;
+  sube?: string;
 }
 
 /**
@@ -72,7 +75,8 @@ function yoklama(o: Yoklama = {}) {
     data: canliVeri({ push: { publicKey: o.publicKey ?? null }, karaoke: { configured: true, sessions: [], okAt: null, error: o.error ?? null } }),
   });
   Object.assign(canli.prefs, o.prefs);
-  const merkez = sahne(AlertCenter, { role: "staff", userId: 1 });
+  if (o.yol) canli.pathname = o.yol;
+  const merkez = sahne(AlertCenter, { role: "staff", userId: 1, branchScope: o.sube ?? null });
   const tiklar = z.acik(LIVE_POLL.tickMs);
   assert.equal(tiklar.length, 1, "yedek kontrolün tıkı");
   canli.kayit = [];
@@ -408,7 +412,7 @@ test("bildirim kaydı: abonelik kaydedilince konular cihaza yazılır, kaydedile
   }
 });
 
-test("bildirim kaydı: çıkışta silinen ya da süresi dolup yenilenen abonelikte aynı kişinin bu tarayıcıdaki seçimi geri yazılır; başkasınınki ve eski rolünki yazılmaz", async () => {
+test("bildirim kaydı: çıkışta silinen ya da süresi dolup yenilenen abonelikte aynı kişinin bu tarayıcıdaki seçimi geri yazılır; başkasınınki ve eski rolünün onay seçimi yazılmaz", async () => {
   const { subscribeDevice, unsubscribeDevice, rememberTopics, useDeviceTopics } = yeniPushClient();
   const anahtar = "BAAB";
   let sira = 0;
@@ -434,47 +438,68 @@ test("bildirim kaydı: çıkışta silinen ya da süresi dolup yenilenen aboneli
   // Sunucunun kaydı: adres başına satır, yeni satır başlangıç değerleriyle
   const BASLANGIC: DeviceTopics = { karaoke: true, reminders: true, orders: false, checklists: false, approvals: true };
   const satirlar = new Map<string, DeviceTopics>();
-  const giris = (kisi: string) => {
+  const giris = (kisi: number, rol: string) => {
     canli.eylem.savePushSubscription = async (i) => {
       const { endpoint } = i as { endpoint: string };
       if (!satirlar.has(endpoint)) satirlar.set(endpoint, BASLANGIC);
-      return { ok: true, data: { ...satirlar.get(endpoint)!, kisi } };
+      return { ok: true, data: { ...satirlar.get(endpoint)!, kisi, rol } };
     };
   };
-  const secer = async (konular: DeviceTopics) => {
-    satirlar.set(`https://push.example/${sira}`, konular);
-    rememberTopics(konular);
+  // Karttaki dokunuş: yalnız değişen konu yazılır (device-alerts.tsx changeTopic)
+  const secer = (degisen: Partial<DeviceTopics>) => {
+    const endpoint = `https://push.example/${sira}`;
+    satirlar.set(endpoint, { ...satirlar.get(endpoint)!, ...degisen });
+    rememberTopics(degisen);
   };
   try {
     canliSifirla();
     canli.eylem.deletePushSubscription = async (e) => (satirlar.delete(e as string), { ok: true, data: null });
-    canli.eylem.setPushTopics = async (e, t) => (satirlar.set(e as string, t as DeviceTopics), { ok: true, data: null });
-    giris("7-manager");
+    canli.eylem.setPushTopics = async (e, t) => (satirlar.set(e as string, { ...satirlar.get(e as string)!, ...(t as Partial<DeviceTopics>) }), { ok: true, data: null });
+    giris(7, "manager");
     assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...BASLANGIC });
     assert.deepEqual(cagrilar("setPushTopics"), [], "seçim yapmamış kişide geri yazılacak bir şey yok");
     const secim = { ...BASLANGIC, checklists: true, approvals: false };
-    await secer(secim);
+    secer({ checklists: true });
+    secer({ approvals: false });
     // Çıkış ve yeniden giriş: yeni adres, başlangıç değerli satır; seçim geri gelir
     await unsubscribeDevice();
     assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...secim });
     assert.deepEqual([satirlar.get("https://push.example/2"), gorulen], [secim, secim]);
+    assert.deepEqual(cagrilar("setPushTopics"), [["https://push.example/2", { checklists: true, approvals: false }]], "yalnız farklı olan yazılır");
     // Olağan açılış: kayıt seçimle aynı, yeniden yazılmaz
     canli.kayit = [];
     await subscribeDevice(anahtar, false);
     assert.deepEqual(cagrilar("setPushTopics"), []);
-    // Ortak tablette başkası ve aynı kişinin yeni rolü: başlangıç değerleri
-    for (const kisi of ["8-staff", "7-admin"]) {
-      await unsubscribeDevice();
-      giris(kisi);
-      assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...BASLANGIC }, kisi);
-    }
-    // Geri yazılamazsa cihaz kayıtlı hâlini gösterir
+    // Ortak tablette başkası: başlangıç değerleri
     await unsubscribeDevice();
-    giris("7-manager");
+    giris(8, "staff");
+    assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...BASLANGIC });
+    // Aynı kişi yönetici olunca: onay seçimi rolün, kontrol listesi kişinin
+    await unsubscribeDevice();
+    giris(7, "admin");
+    assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...BASLANGIC, checklists: true });
+    secer({ reminders: false });
+    // Yeniden müdür olunca eski müdür kopyası, yöneticiyken yapılan seçimi ezmez
+    await unsubscribeDevice();
+    giris(7, "manager");
+    assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...secim, reminders: false });
+    // Bu sürümden önce yapılmış seçim (tarayıcıda izi yok, kayıtta var): ilk açılışta hatırlanır, ilk çıkışta kaybolmaz
+    await unsubscribeDevice();
+    giris(9, "admin");
+    satirlar.set(`https://push.example/${sira + 1}`, { ...BASLANGIC, approvals: false, reminders: false });
+    assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...BASLANGIC, approvals: false, reminders: false });
+    await unsubscribeDevice();
+    assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...BASLANGIC, approvals: false, reminders: false });
+    // Geri yazılamazsa cihaz kayıtlı hâlini gösterir, seçim unutulmaz
+    await unsubscribeDevice();
+    giris(7, "manager");
+    const calisan = canli.eylem.setPushTopics;
     canli.eylem.setPushTopics = async () => {
       throw new TypeError("Failed to fetch");
     };
     assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...BASLANGIC });
+    canli.eylem.setPushTopics = calisan;
+    assert.deepEqual(await subscribeDevice(anahtar, false), { ok: true, ...secim, reminders: false });
   } finally {
     s.kaldir();
     ortam.kaldir();
@@ -519,8 +544,9 @@ test("cihaz kartı: kayıtlı seçimler gelmeden satırlara dokunulamaz; alınam
     assert.deepEqual(satirlar().map((e) => e.props.checked), [true, true, false, true, true]);
     (satirlar()[4].props.onChange as (v: boolean) => void)(false);
     await kart.bekle();
-    assert.deepEqual(cagrilar("setPushTopics"), [["https://push.example/abc", { ...kayitli, reminders: false }]]);
-    assert.deepEqual(cagrilar("rememberTopics"), [[{ ...kayitli, reminders: false }]], "kişinin seçimi bu tarayıcıda hatırlanır");
+    // Yalnız dokunulan konu yazılır: önceden açılmış ikinci sekme öbür konuları eski hâline döndürmesin
+    assert.deepEqual(cagrilar("setPushTopics"), [["https://push.example/abc", { reminders: false }]]);
+    assert.deepEqual(cagrilar("rememberTopics"), [[{ reminders: false }]], "kişinin seçimi bu tarayıcıda hatırlanır");
     kart.kaldir();
   } finally {
     ortam.kaldir();
@@ -560,7 +586,7 @@ test("cihaz kartı: kaydedilemeyen konu seçimi (ret ya da atılan eylem, E-51) 
     (anahtar().onChange as (v: boolean) => void)(false);
     await kart.bekle();
     assert.equal(anahtar().checked, false);
-    assert.deepEqual(cagrilar("setPushTopics"), [["https://push.example/abc", { ...KONULAR, karaoke: false }]]);
+    assert.deepEqual(cagrilar("setPushTopics"), [["https://push.example/abc", { karaoke: false }]]);
     assert.deepEqual(cagrilar("noteDeviceTopics"), [[{ ...KONULAR, karaoke: false }]]);
     kart.kaldir();
   } finally {
@@ -590,7 +616,7 @@ test("cihaz kartı: 'Onay bildirimleri' yönetici ve müdürde, 'Kontrol listesi
       (liste.onChange as (v: boolean) => void)(true);
       await kart.bekle();
       assert.equal(satir("Kontrol listesi bildirimleri")!.checked, true, role);
-      assert.deepEqual(cagrilar("setPushTopics"), [["https://push.example/abc", { ...kayitli, checklists: true }]], role);
+      assert.deepEqual(cagrilar("setPushTopics"), [["https://push.example/abc", { checklists: true }]], role);
       assert.deepEqual(cagrilar("noteDeviceTopics"), [[{ ...kayitli, checklists: true }]], role);
       kart.kaldir();
     }
@@ -614,6 +640,15 @@ test("kontrol listesi bildirimi sekme öndeyken panelde söylenir ve açık list
     assert.deepEqual(cagrilar("router.push"), [["/panel/kontrol?sube=tuzla"]]);
     assert.deepEqual(cagrilar("play"), [], "zil çalmaz");
   });
+  // Kontrol listeleri açıkken: seçili şubenin uyarısında gidilecek yer yok, başka şubenin (ya da birden çok şubenin) uyarısında var
+  for (const [sube, url, gor] of [["tuzla", "/panel/kontrol?sube=tuzla", false], ["tuzla", "/panel/kontrol?sube=marina", true], ["tuzla", "/panel/kontrol?sube=hepsi", true], ["hepsi", "/panel/kontrol?sube=hepsi", false], ["hepsi", "/panel/kontrol?sube=tuzla", true], ["tuzla", "/panel/kontrol", false]] as const) {
+    yoklamada({ push: "granted", publicKey: "anahtar", topics: KONULAR, yol: "/panel/kontrol", sube }, () => {
+      const sw = globalThis.navigator.serviceWorker as unknown as EventTarget;
+      sw.dispatchEvent(Object.assign(new Event("message"), { data: { type: "laf:push", kind: "checklists", title: "Açılış listesi gecikti", url }, ports: [] }));
+      const [[, o]] = cagrilar("toast.info") as [string, { action?: unknown }][];
+      assert.equal(Boolean(o.action), gor, `${sube} seçiliyken ${url}`);
+    });
+  }
 });
 
 test("yedek kontrol: bildirim kapalıyken ekran kullanılıyorsa ya da yakında bir şey varsa dakikada bir, boşta 10 dk", () => {

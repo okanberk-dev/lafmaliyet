@@ -90,18 +90,18 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
 
   async function changeTopic(key: keyof DeviceTopics, value: boolean) {
     if (!endpoint || !topics) return;
-    const next = { karaoke: topics?.karaoke ?? true, reminders: topics?.reminders ?? true, orders: topics?.orders ?? role === "staff", checklists: topics?.checklists ?? false, approvals: topics?.approvals ?? true, [key]: value };
-    const prev = topics;
+    const next = { ...topics, [key]: value };
     setTopics(next);
-    const res = await tryAction(() => setPushTopics(endpoint, next));
+    // Yalnız dokunulan konu: önceden açılmış ikinci sekme öbür konuları eski hâline döndürmesin
+    const res = await tryAction(() => setPushTopics(endpoint, { [key]: value }));
     // Kaydedilemeyen seçim anahtarda kalmaz (E-51: atılan eylemin bildirimi tryAction'dan)
     if (!res?.ok) {
-      setTopics(prev);
+      setTopics((t) => t && { ...t, [key]: topics[key] });
       if (res) toast.error(res.error);
       return;
     }
     noteDeviceTopics(next);
-    rememberTopics(next);
+    rememberTopics({ [key]: value });
   }
 
   async function test() {

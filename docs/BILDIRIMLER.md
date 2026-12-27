@@ -733,12 +733,14 @@ ve 22:00'de tek bildirim ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6 › 
 (`manager_approvals`, varsayılan açık): anahtar önceden yalnız yöneticide göründüğü için müdürün kaydında kalmış kapalı
 `approvals` (hesabı yöneticiyken kapatmıştı ya da cihaz bir yöneticinindi) onun seçimi değildir ve onu susturmaz; yeniden
 yönetici olursa eski seçimi yerindedir. Cihaz **başka bir kişiye** geçerse (aynı tarayıcıda başka hesap bildirimleri
-açarsa) onay seçimleri açığa, kontrol listesi seçimi kapalıya döner: önceki kişinin seçimi yeni kişinin sayılmaz.
+açarsa) bütün seçimler başlangıç değerine döner (kontrol listesi kapalı, sipariş rolüne göre, öbürleri açık): önceki kişinin
+seçimi yeni kişinin sayılmaz.
 
 **Çıkış ve yenilenen abonelik:** çıkış cihazın aboneliğini siler, tarayıcı da onu ara sıra yeniler; yeni kayıt başlangıç
-değerleriyle açılır. Kişinin kartta kaydettiği son seçim bu tarayıcıda da saklanır (kişi ve rol başına,
-`laf:bildirim-secimi:{kişi}-{rol}`) ve aynı kişi aynı tarayıcıda yeniden abone olunca geri yazılır; başkasına ve değişen
-role uygulanmaz. Tarayıcının verisi silindiyse seçim yeniden yapılır. Kayıtlı seçimler gelmeden kartın konu satırları
+değerleriyle açılır. Kişinin seçimi bu tarayıcıda da saklanır (konu başına, `laf:bildirim-secimi:{kişi}:{konu}`; sipariş ve
+onay seçimi rol başına, `{kişi}-{rol}`) ve aynı kişi aynı tarayıcıda yeniden abone olunca geri yazılır; başkasına, onay ve
+sipariş seçimi değişen role uygulanmaz. Kart yalnız dokunulan konuyu yazar: önceden açılmış ikinci sekme öbür seçimleri eski
+hâline döndürmez. Tarayıcının verisi silindiyse seçim yeniden yapılır. Kayıtlı seçimler gelmeden kartın konu satırları
 kapalıdır; alınamazsa kart nedenini ve **Yeniden dene**'yi gösterir.
 
 **Vardiya bildirimleri** (konu `shifts`, cihaz anahtarı yok, kişiye özel): vardiyası değişen kişiye "Vardiyanız değişti"

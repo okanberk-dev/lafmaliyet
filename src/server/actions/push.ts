@@ -16,7 +16,7 @@ import { attempt, UserError } from "./util";
 
 // Bu cihazın bildirim aboneliği. Abonelik tarayıcı profiline bağlıdır: aynı tarayıcıda başka biri giriş yaparsa
 // abonelik ona geçer; çıkışta silinir. Oturum sürümüyle saklanır (src/server/push/send.ts). Abonelik başka kişiye geçince
-// "Kontrol listesi" ve "Onay bildirimleri" seçimi başlangıç değerine döner (önceki kişinin seçimi yeni kişinin değildir).
+// bütün seçimler başlangıç değerine döner (önceki kişinin seçimi yeni kişinin değildir).
 // Aynı kişinin seçimini tarayıcı da hatırlar: yeniden abone olunca geri yazar (push-client.ts rememberTopics).
 
 const zKey = z.string().trim().min(16).max(200).regex(/^[A-Za-z0-9_-]+=*$/, zMetin(canliEylemMetin, (m) => m.bildirim.anahtar));
@@ -48,8 +48,8 @@ export async function savePushSubscription(input: z.input<typeof subscriptionSch
       failures: 0,
       updatedAt: new Date(),
     };
-    // Kayıtlı abonelik başkasınındı: kapalı kalmış onay anahtarı yeni kişiyi sessizce susturmasın, açılmış kontrol listesi
-    // bildirimi istemeyene gitmesin. Aynı kişinin seçimi durur, kartta görünür ve oradan değişir
+    // Kayıtlı abonelik başkasınındı (oturumu çıkış yapmadan düştü): onun kapattıkları yeni kişiyi sessizce susturmasın, açtığı
+    // kontrol listesi bildirimi istemeyene gitmesin. Aynı kişinin seçimi durur, kartta görünür ve oradan değişir
     const devir = sql`${s.pushSubscriptions.userId} <> excluded.user_id`;
     const [row] = await db
       .insert(s.pushSubscriptions)
@@ -58,6 +58,9 @@ export async function savePushSubscription(input: z.input<typeof subscriptionSch
         target: s.pushSubscriptions.endpoint,
         set: {
           ...values,
+          karaoke: sql`case when ${devir} then true else ${s.pushSubscriptions.karaoke} end`,
+          reminders: sql`case when ${devir} then true else ${s.pushSubscriptions.reminders} end`,
+          orders: sql`case when ${devir} then null else ${s.pushSubscriptions.orders} end`,
           checklists: sql`case when ${devir} then false else ${s.pushSubscriptions.checklists} end`,
           approvals: sql`case when ${devir} then true else ${s.pushSubscriptions.approvals} end`,
           managerApprovals: sql`case when ${devir} then true else ${s.pushSubscriptions.managerApprovals} end`,
@@ -65,8 +68,8 @@ export async function savePushSubscription(input: z.input<typeof subscriptionSch
       })
       .returning({ karaoke: s.pushSubscriptions.karaoke, reminders: s.pushSubscriptions.reminders, orders: s.pushSubscriptions.orders, checklists: s.pushSubscriptions.checklists, approvals: s.pushSubscriptions[onaySutunu(me.role)] });
     // Sipariş bildirimi seçilmemişse role göre: barın personel cihazında açık, yöneticininkinde kapalı
-    // `kisi`: seçimin tarayıcıdaki anahtarı; rolü değişen kişinin eski seçimi yeni rolüne yazılmasın
-    return { kisi: `${me.id}-${me.role}`, karaoke: row.karaoke, reminders: row.reminders, orders: row.orders ?? me.role === "staff", checklists: row.checklists, approvals: row.approvals };
+    // `kisi`, `rol`: seçimin tarayıcıdaki anahtarı (push-client.ts rememberTopics)
+    return { kisi: me.id, rol: me.role, karaoke: row.karaoke, reminders: row.reminders, orders: row.orders ?? me.role === "staff", checklists: row.checklists, approvals: row.approvals };
   });
 }
 
@@ -82,12 +85,12 @@ export async function deletePushSubscription(endpoint: string) {
   });
 }
 
-/** Bu cihazda hangi bildirimler gelsin (sipariş, kontrol listesi ya da onay verilmezse dokunulmaz) */
-export async function setPushTopics(endpoint: string, topics: { karaoke: boolean; reminders: boolean; orders?: boolean; checklists?: boolean; approvals?: boolean }) {
+/** Bu cihazda hangi bildirimler gelsin: yalnız verilen konular yazılır (açık kalmış ikinci sekme öbürlerini eski hâline döndürmesin) */
+export async function setPushTopics(endpoint: string, topics: { karaoke?: boolean; reminders?: boolean; orders?: boolean; checklists?: boolean; approvals?: boolean }) {
   return attempt(async () => {
     const me = await requireUser("kendi");
     const e = z.string().max(1024).parse(endpoint);
-    const { approvals, ...t } = z.object({ karaoke: z.boolean(), reminders: z.boolean(), orders: z.boolean().optional(), checklists: z.boolean().optional(), approvals: z.boolean().optional() }).parse(topics);
+    const { approvals, ...t } = z.object({ karaoke: z.boolean().optional(), reminders: z.boolean().optional(), orders: z.boolean().optional(), checklists: z.boolean().optional(), approvals: z.boolean().optional() }).parse(topics);
     const [row] = await getDb()
       .update(s.pushSubscriptions)
       .set({ ...t, [onaySutunu(me.role)]: approvals, updatedAt: new Date() })

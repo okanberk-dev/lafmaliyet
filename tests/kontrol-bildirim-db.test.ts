@@ -701,7 +701,7 @@ describe("kontrol listesinin telefon bildirimi, veritabanında", { skip: !SERVER
 
   // ---------------------------------------------------------------- Cihazın kaydı
 
-  test("cihaz başka kişiye geçince seçim taşınmaz (kontrol listesi kapalı, onay açık); aynı kişinin seçimi kalır", async () => {
+  test("cihaz başka kişiye geçince hiçbir seçim taşınmaz (kontrol listesi kapalı, öbürleri başlangıç değerinde); aynı kişinin seçimi kalır", async () => {
     const c = denemeCihazi();
     const abonelik = { endpoint: "https://fcm.googleapis.com/fcm/send/ortak", keys: c.abonelik };
     const satir = async () => (await db.select({ userId: s.pushSubscriptions.userId, checklists: s.pushSubscriptions.checklists, approvals: s.pushSubscriptions.approvals, managerApprovals: s.pushSubscriptions.managerApprovals }).from(s.pushSubscriptions))[0];
@@ -712,9 +712,17 @@ describe("kontrol listesinin telefon bildirimi, veritabanında", { skip: !SERVER
     assert.equal((await eylem.setPushTopics(abonelik.endpoint, { karaoke: true, reminders: true, checklists: true, approvals: false })).ok, true);
     // Verilmeyen konuya dokunulmaz (açık kalmış eski sekme)
     assert.equal((await eylem.setPushTopics(abonelik.endpoint, { karaoke: false, reminders: true })).ok, true);
+    // Kart yalnız dokunulan konuyu gönderir
+    assert.equal((await eylem.setPushTopics(abonelik.endpoint, { reminders: false })).ok, true);
+    assert.equal((await eylem.setPushTopics(abonelik.endpoint, { orders: false })).ok, true);
     const ayni = await eylem.savePushSubscription(abonelik);
     assert.ok(ayni.ok, JSON.stringify(ayni));
-    assert.deepEqual([ayni.data.karaoke, ayni.data.checklists, ayni.data.approvals], [false, true, false], "açılıştaki tazeleme seçimi silmez");
+    assert.deepEqual([ayni.data.karaoke, ayni.data.reminders, ayni.data.orders, ayni.data.checklists, ayni.data.approvals], [false, false, false, true, false], "açılıştaki tazeleme seçimi silmez");
+    // Ortak tablet: önceki kişi çıkış yapmadan (oturumu düştü) öbürü girdi. Kapattıkları yeni kişiyi susturmaz
+    await oturum("ece");
+    const personel = await eylem.savePushSubscription(abonelik);
+    assert.ok(personel.ok, JSON.stringify(personel));
+    assert.deepEqual([personel.data.karaoke, personel.data.reminders, personel.data.orders], [true, true, true], "siparişte personelin başlangıcı açık");
     await oturum("mert");
     const devir = await eylem.savePushSubscription(abonelik);
     assert.ok(devir.ok, JSON.stringify(devir));
@@ -740,13 +748,13 @@ describe("kontrol listesinin telefon bildirimi, veritabanında", { skip: !SERVER
       await oturum("asil");
       const r = await eylem.savePushSubscription(abonelik);
       assert.ok(r.ok, JSON.stringify(r));
-      return [r.data.kisi, r.data.approvals];
+      return [r.data.kisi, r.data.rol, r.data.approvals];
     };
     try {
-      assert.deepEqual(await rol("admin", null), [`${kisi.asil.id}-admin`, true]);
+      assert.deepEqual(await rol("admin", null), [kisi.asil.id, "admin", true]);
       assert.equal((await eylem.setPushTopics(abonelik.endpoint, { karaoke: true, reminders: true, approvals: false })).ok, true);
-      assert.deepEqual(await rol("manager", "tuzla"), [`${kisi.asil.id}-manager`, true]);
-      assert.deepEqual(await rol("admin", null), [`${kisi.asil.id}-admin`, false]);
+      assert.deepEqual(await rol("manager", "tuzla"), [kisi.asil.id, "manager", true]);
+      assert.deepEqual(await rol("admin", null), [kisi.asil.id, "admin", false]);
     } finally {
       await rol("admin", null);
     }
