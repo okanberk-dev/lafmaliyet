@@ -31,7 +31,7 @@ import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import * as s from "../src/server/db/schema";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
-import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
+import { GOODS_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
 const SERVER_URL = process.env.ASISTAN_TEST_DATABASE_URL;
 const DB_NAME = `lm_asistan_soru_${process.pid}`;
@@ -440,6 +440,14 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     await snapshot([...site.values()]);
   };
 
+  const aylikHatirlatici = (ad: string) => db.insert(s.reminders).values(name3(ad).map((title) => ({ title, kind: "odeme" as const, amount: 900, dueDate: "2027-01-12", anchorDate: "2027-01-12", repeat: "monthly" as const })));
+  const vadeliFatura = (ad: string, x: Partial<typeof s.invoices.$inferInsert> = {}) =>
+    db.insert(s.invoices).values(name3(ad).map((supplier) => ({ date: "2026-12-02", supplier, invoiceNo: "T24", category: GOODS_CATEGORIES[0], amount: 600, payable: 600, unpaid: true, dueDate: "2027-01-10", ...x })));
+  /** Faturası beklenen üç kasadan alım: tutar, tutar + 1, tutar + 2 */
+  const kasadanAlim = (tutar: number) =>
+    db.insert(s.cashOuts).values([0, 1, 2].map((i) => ({ branchId: "tuzla", date: "2026-12-04", kind: "harcama" as const, amount: tutar + i, store: "Köşe Yapı", docType: "e_arsiv" as const, createdByName: "Ali" })));
+  const GIDER = SEED_CATEGORIES.filter((c) => c.role === "gider");
+
   const CASES: Record<OpName, Case> = {
     urun_tukendi_yap: {
       setup: siteSetup("dogrula-t", name3("Buzlu çay"), true),
@@ -626,6 +634,81 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       input: (i) => ({ ayar: "fire_payi", deger: 3 + i, ay: "2026-12", kapsam: "bu_aydan_itibaren" }),
       tamper: () => db.update(s.settingVersions).set({ value: 0.05 }).where(and(eq(s.settingVersions.key, "fire"), eq(s.settingVersions.branchId, ""), eq(s.settingVersions.fromMonth, "2026-12"))),
       diff: /^Aralık 2026: okunan %5, beklenen %4$/,
+      undo: true,
+    },
+    // Var olan hatırlatıcı, fatura ve kasadan alım (T24)
+    hatirlatici_duzenle: {
+      setup: () => aylikHatirlatici("Site aidatı"),
+      input: (i) => ({ hatirlatici: name3("Site aidatı")[i], tutar: 950 }),
+      tamper: () => db.update(s.reminders).set({ amount: 95 }).where(eq(s.reminders.title, name3("Site aidatı")[1])),
+      diff: /^Tutar: okunan 95,00\s₺, beklenen 950,00\s₺$/,
+      undo: true,
+    },
+    hatirlatici_ertele: {
+      setup: () => aylikHatirlatici("Yazılım ücreti"),
+      input: (i) => ({ hatirlatici: name3("Yazılım ücreti")[i], sure: "hafta" }),
+      tamper: () => db.update(s.reminders).set({ dueDate: "2027-01-12" }).where(and(eq(s.reminders.title, name3("Yazılım ücreti")[1]), eq(s.reminders.repeat, "monthly"))),
+      diff: /^Sıradaki gün: okunan 12\.01\.2027, beklenen 12\.02\.2027$/,
+      undo: true,
+    },
+    hatirlatici_kapat: {
+      setup: () => aylikHatirlatici("Eski abonelik"),
+      input: (i) => ({ hatirlatici: name3("Eski abonelik")[i] }),
+      tamper: () => db.update(s.reminders).set({ active: true }).where(eq(s.reminders.title, name3("Eski abonelik")[1])),
+      diff: /^Hatırlatıcı hâlâ açık$/,
+      undo: true,
+    },
+    sabit_giderden_hatirlatici: {
+      setup: () => db.insert(s.fixedExpenses).values(name3("Güvenlik hizmeti").map((name) => ({ name, section: "genel" as const, amount: 1_000, vatRate: 0.2 }))),
+      input: (i) => ({ gider: name3("Güvenlik hizmeti")[i], ilkTarih: "2027-01-12" }),
+      tamper: () => db.update(s.reminders).set({ amount: 1_000 }).where(eq(s.reminders.title, name3("Güvenlik hizmeti")[1])),
+      diff: /^Tutar: okunan 1\.000,00\s₺, beklenen 1\.200,00\s₺$/,
+      undo: true,
+    },
+    fatura_vadesi_ertele: {
+      setup: () => vadeliFatura("Kapakçı"),
+      input: (i) => ({ tedarikci: name3("Kapakçı")[i], sure: "hafta" }),
+      tamper: () => db.update(s.invoices).set({ dueDate: "2027-03-01" }).where(eq(s.invoices.supplier, name3("Kapakçı")[1])),
+      diff: /^Vade: okunan 01\.03\.2027, beklenen 17\.01\.2027$/,
+      undo: true,
+    },
+    fatura_vadesi_ayarla: {
+      setup: () => vadeliFatura("Pipetçi"),
+      input: (i) => ({ tedarikci: name3("Pipetçi")[i], vade: "2027-01-25" }),
+      tamper: () => db.update(s.invoices).set({ dueDate: "2027-01-10" }).where(eq(s.invoices.supplier, name3("Pipetçi")[1])),
+      diff: /^Vade: okunan 10\.01\.2027, beklenen 25\.01\.2027$/,
+      undo: true,
+    },
+    fatura_kategorisi: {
+      setup: () => vadeliFatura("Etiketçi"),
+      input: (i) => ({ tedarikci: name3("Etiketçi")[i], kategori: GIDER[0].name }),
+      tamper: () => db.update(s.invoices).set({ category: GIDER[1].key }).where(eq(s.invoices.supplier, name3("Etiketçi")[1])),
+      diff: new RegExp(`^Kategori: okunan ${GIDER[1].name}, beklenen ${GIDER[0].name}$`),
+      undo: true,
+    },
+    fatura_kontrol_edildi: {
+      setup: () => vadeliFatura("Kutucu", { needsReview: true }),
+      input: (i) => ({ tedarikci: name3("Kutucu")[i] }),
+      tamper: () => db.update(s.invoices).set({ needsReview: true }).where(eq(s.invoices.supplier, name3("Kutucu")[1])),
+      diff: /^Fatura hâlâ kontrol bekliyor$/,
+      undo: true,
+    },
+    kasadan_alim_gidere_yaz: {
+      setup: async () => {
+        await expenseCategory("Market");
+        await kasadanAlim(701);
+      },
+      input: (i) => ({ gun: "2026-12-04", tutar: 701 + i, kategori: "Market" }),
+      tamper: () => db.update(s.expenseEntries).set({ amount: 70 }).where(eq(s.expenseEntries.amount, 702)),
+      diff: /^Giderin tutarı: okunan 70,00\s₺, beklenen 702,00\s₺$/,
+      // Geri alması gider kaydını silmek olurdu
+      undo: false,
+    },
+    kasadan_alim_listeden_cikar: {
+      setup: () => kasadanAlim(801),
+      input: (i) => ({ gun: "2026-12-04", tutar: 801 + i }),
+      tamper: () => db.delete(s.integrationState).where(eq(s.integrationState.key, "cashOuts.invoiceHandled")),
+      diff: /^Kasadan alım hâlâ listede$/,
       undo: true,
     },
   };

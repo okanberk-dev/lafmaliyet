@@ -1,0 +1,1196 @@
+// Panel asistanının var olan hatırlatıcı, fatura ve faturası beklenen kasadan alım kartları gerçek Postgres'te ve gerçek
+// eylemlerle (T24; docs/ASISTAN-ISLEMLER.md § 1.22, § 2.4): kart eskiyi ve yeniyi gösterir, hiçbir şey yazmaz; onay bir kez
+// yazar ve yeniden okununca tutar; kartın gördüğü bir alan değiştiyse hiçbir şey yazılmaz; Geri al bütün sütunları eski
+// hâline döndürür, kayıt sonradan değiştiyse, bir saat geçtiyse ve ikinci kez reddedilir; iki uyan kayıt sorulur; müdür,
+// personel, şubelerle sınırlı yönetici ve yabancı para birimli şube reddedilir; hiçbir tabloda satır eksilmez; kart İngilizce
+// de açılır. Oturum ve next/cache taklit edilir, saat 18 Aralık 2026 Cuma'da durur; Claude'a istek gitmez.
+//
+// ASISTAN_TEST_DATABASE_URL verilmezse atlanır (ör. postgres://postgres:postgres@localhost:5432/lm_asistan). Test o sunucuda
+// kendi geçici veritabanını (lm_asistan_odeme_<pid>) açar, sonunda siler.
+// Çalıştırma: ASISTAN_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/lm_asistan npx tsx --test tests/asistan-odeme-kartlari-db.test.ts
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { after, before, beforeEach, describe, mock, test } from "node:test";
+
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import postgres from "postgres";
+
+import { QuestionError } from "../src/lib/assistant/ask";
+import { islemeCevir, OP_GRUPLARI, type OpAracAdi, type OpName } from "../src/lib/assistant/op-specs";
+import { lineText, OP_UNDO_MS, type OpCard, type OpOutcome, type OpVerify } from "../src/lib/assistant/ops";
+import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import type { Dil } from "../src/lib/dil";
+import { ToolInputError } from "../src/lib/mcp/answers/common";
+import * as s from "../src/server/db/schema";
+import { dalCapabilities } from "./helpers/dal-stub";
+import { GOODS_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
+
+const SERVER_URL = process.env.ASISTAN_TEST_DATABASE_URL;
+const DB_NAME = `lm_asistan_odeme_${process.pid}`;
+/** 18 Aralık 2026 Cuma, İstanbul 12.00 */
+const NOW = "2026-12-18T12:00:00+03:00";
+const HANDLED = "cashOuts.invoiceHandled";
+
+type Kisi = { id: number; name: string; role: "admin" | "manager" | "staff"; branchId?: string | null; subeKapsami?: string[]; anaIsletme?: boolean; locale?: Dil };
+
+const GIDER = SEED_CATEGORIES.filter((c) => c.role === "gider");
+const KOMISYON = SEED_CATEGORIES.find((c) => c.role === "komisyon")!;
+const KAFE_DISI = SEED_CATEGORIES.find((c) => c.role === "kafe_disi")!;
+const MAL = SEED_CATEGORIES.find((c) => c.key === GOODS_CATEGORIES[0])!;
+
+describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritabanında", { skip: !SERVER_URL && "ASISTAN_TEST_DATABASE_URL yok" }, () => {
+  let admin: postgres.Sql;
+  let db: import("../src/server/db").DB;
+  let plan: typeof import("../src/server/assistant-ops/plan");
+  let confirm: typeof import("../src/server/assistant-ops/confirm");
+  let reminders: typeof import("../src/server/actions/reminders");
+  let invoices: typeof import("../src/server/actions/invoices");
+  let alimlar: typeof import("../src/server/actions/cash-out-invoices");
+  const ali: Kisi = { id: 0, name: "Ali Yönetici", role: "admin" };
+  const mert: Kisi = { id: 0, name: "Mert Müdür", role: "manager", branchId: "tuzla" };
+  const ayse: Kisi = { id: 0, name: "Ayşe", role: "staff", branchId: "tuzla" };
+  /** Oturumdaki kişi (eylemlerin requireAdmin'i bunu döner) */
+  let me: Kisi = ali;
+  let market = 0;
+
+  before(async () => {
+    mock.timers.enable({ apis: ["Date"], now: new Date(NOW) });
+    admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
+    await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin.unsafe(`CREATE DATABASE ${DB_NAME}`);
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: "asistan-odeme-kartlari-testi-icin-en-az-otuz-iki-karakterlik-anahtar" });
+    delete process.env.LAFFOGATO_URL;
+    const require = createRequire(import.meta.url);
+    const stub = (id: string, exports: unknown) => {
+      const p = require.resolve(id);
+      require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+    };
+    stub("server-only", {});
+    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {} });
+    const oturum = async () => ({ ...me, branchId: me.branchId ?? null });
+    stub(require.resolve("../src/server/auth/dal"), {
+      requireAdmin: async () => {
+        if (me.role !== "admin") throw new Error("NEXT_REDIRECT yönetici değil");
+        return oturum();
+      },
+      requireUser: oturum,
+      getCurrentUser: oturum,
+      ...dalCapabilities(oturum),
+    });
+    db = (await import("../src/server/db")).getDb();
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await db.insert(s.branches).values(DEFAULT_BRANCHES.map((b) => ({ ...b }))).onConflictDoNothing();
+    await db.insert(s.branches).values({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, country: "KE", currency: "KES", businessType: "kafe", sortOrder: 9 });
+    for (const [eposta, k] of [["ali", ali], ["mert", mert], ["ayse", ayse]] as const) {
+      const [u] = await db.insert(s.users).values({ email: `${eposta}@test.local`, name: k.name, passwordHash: "x", role: k.role, branchId: k.branchId ?? null }).returning({ id: s.users.id });
+      k.id = u.id;
+    }
+    await db.insert(s.expenseCategories).values([{ name: "Market", section: "genel" }, { name: "Onarım", section: "genel" }]).onConflictDoNothing();
+    market = (await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.name, "Market")))[0].id;
+    plan = await import("../src/server/assistant-ops/plan");
+    confirm = await import("../src/server/assistant-ops/confirm");
+    reminders = await import("../src/server/actions/reminders");
+    invoices = await import("../src/server/actions/invoices");
+    alimlar = await import("../src/server/actions/cash-out-invoices");
+  });
+
+  after(async () => {
+    mock.timers.reset();
+    await db?.$client.end();
+    await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin?.end();
+  });
+
+  beforeEach(async () => {
+    me = ali;
+    mock.timers.setTime(Date.parse(NOW));
+    await temizle();
+  });
+
+  // ------------------------------------------------ yardımcılar
+
+  /** Boş tablolar: her senaryo kendi kaydıyla */
+  async function temizle() {
+    await db.execute(sql`truncate reminders, invoices, cash_outs, expense_entries, fixed_expenses, fixed_expense_versions, supplier_entries, suppliers, assistant_ops, activity_log restart identity cascade`);
+    await db.delete(s.integrationState).where(inArray(s.integrationState.key, [HANDLED, "donem.kapali", "payments.recent", "invoices.stockOnlyAccepted", "notify.settings"]));
+    await db.update(s.expenseCategories).set({ active: true });
+  }
+
+  const durum = async <T,>(key: string): Promise<T | null> => ((await db.select().from(s.integrationState).where(eq(s.integrationState.key, key)))[0]?.value as T | undefined) ?? null;
+  const durumYaz = (key: string, value: unknown) => db.insert(s.integrationState).values({ key, value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  const ayKapat = (...aylar: string[]) => durumYaz("donem.kapali", { months: Object.fromEntries(aylar.map((a) => [a, { at: "2099-01-01T00:00:00.000Z", by: "Ali" }])) });
+
+  /** Kartların dokunabildiği bütün tablolar, bütün sütunlarıyla */
+  const tablolar = async () => ({
+    hatirlatici: await db.select().from(s.reminders).orderBy(s.reminders.id),
+    fatura: await db.select().from(s.invoices).orderBy(s.invoices.id),
+    kasa: await db.select().from(s.cashOuts).orderBy(s.cashOuts.id),
+    gider: await db.select().from(s.expenseEntries).orderBy(s.expenseEntries.id),
+    sabit: await db.select().from(s.fixedExpenses).orderBy(s.fixedExpenses.id),
+    cari: await db.select().from(s.supplierEntries).orderBy(s.supplierEntries.id),
+    isaret: ((await durum<{ id: number; by: string; invoiceId?: number }[]>(HANDLED)) ?? []).map(({ id, by, invoiceId }) => ({ id, by, ...(invoiceId ? { invoiceId } : {}) })),
+    kalsin: (await durum<number[]>("invoices.stockOnlyAccepted")) ?? [],
+  });
+  type Tablolar = Awaited<ReturnType<typeof tablolar>>;
+  const TABLOLAR = ["hatirlatici", "fatura", "kasa", "gider", "sabit", "cari"] as const;
+  /** Hiçbir tabloda satır eksilmez: silen yol yok */
+  const eksilmedi = (once: Tablolar, sonra: Tablolar, ne: string) => {
+    for (const t of TABLOLAR) assert.ok(sonra[t].length >= once[t].length, `${ne}: ${t} ${once[t].length} → ${sonra[t].length}`);
+  };
+
+  const ac = (arac: OpAracAdi, girdi: unknown, x: { kim?: Kisi; kapsam?: string; dil?: Dil } = {}): Promise<OpCard> => plan.planOp((x.kim ?? ali) as never, arac, girdi, { scope: x.kapsam ?? "tuzla", dil: x.dil });
+  const onayla = (kart: OpCard, x: { dil?: Dil; now?: Date } = {}): Promise<OpOutcome> => confirm.confirmOp(me as never, kart.id, x.now, [], x.dil);
+  const geriAl = (kart: OpCard, x: { dil?: Dil; now?: Date } = {}): Promise<OpOutcome> => confirm.undoOp(me as never, kart.id, x.now, true, x.dil);
+  /** Onayın bayatlık denetiminden sonra, yazımdan önce `olay` olur (başka sekme, başka kişi) */
+  async function aradaBuOlurken(ad: OpName, olay: () => Promise<unknown>, kart: OpCard): Promise<OpOutcome> {
+    const { PREVIEWS } = await import("../src/server/assistant-ops/preview");
+    const kapi = PREVIEWS[ad] as unknown as { stale: (...a: unknown[]) => Promise<string | null> };
+    const { stale } = kapi;
+    kapi.stale = async (...a) => {
+      const r = await stale(...a);
+      await olay();
+      return r;
+    };
+    try {
+      return await onayla(kart);
+    } finally {
+      kapi.stale = stale;
+    }
+  }
+  const planSatiri = async (id: string) => (await db.select().from(s.assistantOps).where(eq(s.assistantOps.id, id)))[0];
+  const planSayisi = async () => (await db.select({ id: s.assistantOps.id }).from(s.assistantOps)).length;
+  const gecmis = async (bas = 0) => (await db.select().from(s.activityLog).orderBy(s.activityLog.id)).slice(bas);
+  /** Kart açılıp onaylanır; yazılan yeniden okununca tutmalı */
+  async function yap(arac: OpAracAdi, girdi: unknown, x: { kapsam?: string; dil?: Dil } = {}) {
+    const kart = await ac(arac, girdi, x);
+    const out = await onayla(kart, x);
+    assert.equal(out.status, "done", out.message);
+    assert.deepEqual(((await planSatiri(kart.id)).result as { verify: OpVerify }).verify, { state: "match" }, JSON.stringify((await planSatiri(kart.id)).result));
+    return { kart, out };
+  }
+  /** Kart açılmaz: modele dönen metin (soruysa seçenekleriyle); plan satırı ve kayıt yazılmaz */
+  async function acilmaz(arac: OpAracAdi, girdi: unknown, x: { kim?: Kisi; kapsam?: string; dil?: Dil } = {}) {
+    const [satir, once] = [await planSayisi(), await tablolar()];
+    try {
+      await ac(arac, girdi, x);
+    } catch (e) {
+      assert.ok(e instanceof ToolInputError, String(e));
+      assert.equal(await planSayisi(), satir, "plan yazılmaz");
+      assert.deepEqual(await tablolar(), once);
+      return { message: e.message, secenek: e instanceof QuestionError ? e.question.options.map((o) => o.label) : null, soru: e instanceof QuestionError ? e.question : null };
+    }
+    return assert.fail(`${arac}: kart açıldı`);
+  }
+  /** Tutarın bölünmez boşluğu düz boşluk olarak karşılaştırılır */
+  const duz = (t: string) => t.replace(/\u00a0/g, " ");
+
+  // ------------------------------------------------ kayıtlar
+
+  const hatirlatici = async (x: Partial<typeof s.reminders.$inferInsert> = {}) => {
+    const dueDate = x.dueDate ?? "2027-01-12";
+    return (await db.insert(s.reminders).values({ title: "Yazılım ücreti", kind: "odeme", amount: 900, anchorDate: dueDate, repeat: "monthly", branchId: "tuzla", ...x, dueDate }).returning())[0];
+  };
+  const hatirlaticiSatiri = async (id: number) => (await db.select().from(s.reminders).where(eq(s.reminders.id, id)))[0];
+  const fatura = async (x: Partial<typeof s.invoices.$inferInsert> = {}) =>
+    (await db.insert(s.invoices).values({ date: "2026-12-02", supplier: "Kuzey Süt", invoiceNo: "KS-104", category: MAL.key, amount: 600, payable: 600, unpaid: true, dueDate: "2027-01-10", ...x }).returning())[0];
+  const faturaSatiri = async (id: number) => (await db.select().from(s.invoices).where(eq(s.invoices.id, id)))[0];
+  const kasadanAlim = async (x: Partial<typeof s.cashOuts.$inferInsert> = {}) =>
+    (await db.insert(s.cashOuts).values({ branchId: "tuzla", date: "2026-12-04", kind: "harcama", amount: 480, store: "Köşe Yapı", description: "Ampul", docType: "e_arsiv", createdByName: "Ayşe", ...x }).returning())[0];
+  /** Komisyon kategorisinde, kalemi hammaddeye bağlı fatura: stoğa girer, gelir-gidere girmez (kontrolde kalır) */
+  async function stokluFatura(x: Partial<typeof s.invoices.$inferInsert> = {}) {
+    const f = await fatura({ supplier: "Aracı Pazar", invoiceNo: "AP-7", category: KOMISYON.key, needsReview: true, ...x });
+    const [ing] = await db.insert(s.ingredients).values({ name: `Bağlı Süt ${f.id}-${Math.round(performance.now() * 1000)}`, category: "Süt", packageDesc: "1 L", packagePrice: 100, packageSize: 1000, unit: "ml", countUnit: "LT", countGroup: "SÜT", priceSource: "manual", sortOrder: 1 }).returning();
+    const productKey = `araci|sut-${ing.id}`;
+    await db.insert(s.parasutBillLines).values({ invoiceId: f.id, externalId: `t24-${ing.id}`, productKey, productName: "SÜT 1 L", quantity: 1, unit: "Adet", unitPrice: 600, netTotal: 600 });
+    await db.insert(s.parasutProductLinks).values({ productKey, productName: "SÜT 1 L", ingredientId: ing.id, factor: 1000 });
+    return f;
+  }
+
+  // ------------------------------------------------ on kart, ortak kurallar
+
+  interface Vaka {
+    kur: () => Promise<unknown>;
+    girdi: Record<string, unknown>;
+    /** Gruplu aracın adı ve işi; tek araçta yok */
+    arac?: [OpAracAdi, string];
+    baslik: string;
+    sube: string;
+    /** Kartın satırları, "etiket: eski → yeni" */
+    satirlar: string[];
+    uyarilar: RegExp[];
+    /** Para etkisi (kuruş farkı) */
+    para: number[];
+    /** Yazılan (yalnız değişen alanlar) */
+    yazilan: (t: Tablolar) => unknown;
+    beklenen: unknown;
+    gecmis: string[];
+    /** Geri al'ın işlem geçmişi ve (eski hâlden farklı kalan yer varsa) son hâlin beklenen hâli; geri alınamayan kartta null */
+    geri: { gecmis: string[]; son?: (once: Tablolar, sonra: Tablolar) => Tablolar } | null;
+    /** Kart açıkken değişirse hiçbir şey yazılmayan alanlar */
+    bayat: [ad: string, degistir: () => Promise<unknown>, ileti: RegExp][];
+    /** Yazıldıktan sonra değişirse Geri al'ı reddettiren alanlar */
+    sonradan: [ad: string, degistir: () => Promise<unknown>][];
+    geriRet: RegExp;
+    /** Kartın dediği gibi: İngilizce başlık */
+    en: string;
+  }
+
+  const hatirlaticiYaz = (set: Partial<typeof s.reminders.$inferInsert>, id = 1) => () => db.update(s.reminders).set(set).where(eq(s.reminders.id, id));
+  const faturaYaz = (set: Partial<typeof s.invoices.$inferInsert>) => () => db.update(s.invoices).set(set).where(eq(s.invoices.id, 1));
+  const kasaYaz = (set: Partial<typeof s.cashOuts.$inferInsert>) => () => db.update(s.cashOuts).set(set).where(eq(s.cashOuts.id, 1));
+
+  const DEGISTI = /^Değer değişti, yeniden bakın: Hatırlatıcı bu arada değişti; kartı yeniden isteyin\. Hiçbir şey yazılmadı\.$/;
+  /** Hatırlatıcının kartta görünmeyenleri dahil her alanı */
+  const HATIRLATICI_BAYAT: Vaka["bayat"] = [
+    ["başlık", hatirlaticiYaz({ title: "Başka ad" }), DEGISTI],
+    ["tür", hatirlaticiYaz({ kind: "diger" }), DEGISTI],
+    ["tutar", hatirlaticiYaz({ amount: 901 }), DEGISTI],
+    ["tutar boşaldı", hatirlaticiYaz({ amount: null }), DEGISTI],
+    ["gün", hatirlaticiYaz({ dueDate: "2027-01-13" }), DEGISTI],
+    ["ayın günü", hatirlaticiYaz({ anchorDate: "2027-01-31" }), DEGISTI],
+    ["tekrar", hatirlaticiYaz({ repeat: "yearly" }), DEGISTI],
+    ["kaç gün önce", hatirlaticiYaz({ remindDaysBefore: 9 }), DEGISTI],
+    ["not", hatirlaticiYaz({ note: "başkası yazdı" }), DEGISTI],
+    ["kapandı", hatirlaticiYaz({ active: false }), DEGISTI],
+    ["ödendi", hatirlaticiYaz({ lastDoneAt: new Date("2026-12-18T10:00:00Z") }), DEGISTI],
+    ["şube", hatirlaticiYaz({ branchId: "marina" }), DEGISTI],
+    ["muhtasar rolü", hatirlaticiYaz({ muhtasarRolu: "muhtasar" }), DEGISTI],
+    ["silindi", () => db.delete(s.reminders).where(eq(s.reminders.id, 1)), /Hatırlatıcı bulunamadı; silinmiş olabilir/],
+  ];
+  const HATIRLATICI_SONRADAN: Vaka["sonradan"] = [
+    ["tutar", hatirlaticiYaz({ amount: 1_234 })],
+    ["gün", hatirlaticiYaz({ dueDate: "2027-06-06" })],
+    ["not", hatirlaticiYaz({ note: "elle düzeltildi" })],
+    ["ödendi", hatirlaticiYaz({ lastDoneAt: new Date("2026-12-18T10:00:00Z") })],
+    ["muhtasar rolü", hatirlaticiYaz({ muhtasarRolu: "muhtasar" })],
+    ["silindi", () => db.delete(s.reminders).where(eq(s.reminders.id, 1))],
+  ];
+  const VADE_DEGISTI = /Faturanın vadesi ya da ödeme durumu bu arada değişti; kartı yeniden isteyin/;
+  const VADE_BAYAT: Vaka["bayat"] = [
+    ["vade", faturaYaz({ dueDate: "2027-01-11" }), VADE_DEGISTI],
+    ["ödendi", faturaYaz({ unpaid: false }), VADE_DEGISTI],
+    ["ödenecek", faturaYaz({ payable: 610 }), VADE_DEGISTI],
+    ["gün", faturaYaz({ date: "2026-12-03" }), VADE_DEGISTI],
+    ["silindi", () => db.delete(s.invoices).where(eq(s.invoices.id, 1)), /Fatura bulunamadı/],
+  ];
+  const KATEGORI_BAYAT: Vaka["bayat"] = [
+    ["kategori", faturaYaz({ category: GIDER[3].key }), /kategorisi, tutarı ya da kontrolü bu arada değişti/],
+    ["kontrol", faturaYaz({ needsReview: false }), /kategorisi, tutarı ya da kontrolü bu arada değişti/],
+    ["ödenecek", faturaYaz({ payable: 610 }), /kategorisi, tutarı ya da kontrolü bu arada değişti/],
+    ["gün", faturaYaz({ date: "2026-12-03" }), /kategorisi, tutarı ya da kontrolü bu arada değişti/],
+    ["silindi", () => db.delete(s.invoices).where(eq(s.invoices.id, 1)), /Fatura bulunamadı/],
+  ];
+  const BEKLEMIYOR = /Bu alım artık beklemiyor/;
+  const ALIM_BAYAT: Vaka["bayat"] = [
+    ["tutar", kasaYaz({ amount: 481 }), /Kasadan alım bu arada değişti; kartı yeniden isteyin/],
+    ["gün", kasaYaz({ date: "2026-12-05" }), /Kasadan alım bu arada değişti/],
+    ["yer", kasaYaz({ store: "Başka Yer" }), /Kasadan alım bu arada değişti/],
+    ["fişin günü", kasaYaz({ receiptDate: "2026-12-02" }), /Kasadan alım bu arada değişti/],
+    ["şube", kasaYaz({ branchId: "marina" }), /Kasadan alım bu arada değişti/],
+    ["belgesi fiş oldu", kasaYaz({ docType: "fis" }), BEKLEMIYOR],
+    ["faturası geldi", () => fatura({ supplier: "Köşe Yapı", invoiceNo: "KY-9", date: "2026-12-04", amount: 480, payable: 480, unpaid: false, dueDate: null }), BEKLEMIYOR],
+    ["listeden çıkarıldı", () => durumYaz(HANDLED, [{ id: 1, by: "Veli", at: NOW }]), BEKLEMIYOR],
+    ["silindi", () => db.delete(s.cashOuts).where(eq(s.cashOuts.id, 1)), BEKLEMIYOR],
+  ];
+
+  const VAKALAR = {
+    hatirlatici_duzenle: {
+      kur: () => hatirlatici({ title: "Depo kirası", kind: "kira", dueDate: "2027-01-05", note: "dekontu yükle", muhtasarRolu: "kira_stopaji" }),
+      girdi: { hatirlatici: "depo kirası", yeniBaslik: "Depo payı", tur: "odeme", tutar: 950, tarih: "2027-01-08", tekrar: "quarterly", kacGunOnce: 5, aciklama: "dekontu e-postayla gönder" },
+      baslik: "“Depo kirası” hatırlatıcısı değişecek",
+      sube: "Tuzla",
+      satirlar: [
+        "Başlık: Depo kirası → Depo payı",
+        "Tür: Kira → Ödeme",
+        "Tutar: 900,00 ₺ → 950,00 ₺",
+        "Sıradaki gün: 5 Ocak Salı 2027 → 8 Ocak Cuma 2027",
+        "Tekrar: Her ay → 3 ayda bir",
+        "Hatırlatma: 3 gün önce → 5 gün önce",
+        "Açıklama: dekontu yükle → dekontu e-postayla gönder",
+      ],
+      uyarilar: [/^Sonraki dönemlerin günü de yeni tarihe göre kayar; yalnız bu dönem için erteleme kartı isteyin\.$/],
+      para: [50],
+      yazilan: (t) => t.hatirlatici,
+      beklenen: (t: Tablolar) => [{ ...t.hatirlatici[0], title: "Depo payı", kind: "odeme", amount: 950, dueDate: "2027-01-08", anchorDate: "2027-01-08", repeat: "quarterly", remindDaysBefore: 5, note: "dekontu e-postayla gönder" }],
+      gecmis: ["Hatırlatıcı düzenlendi"],
+      geri: { gecmis: ["Hatırlatıcı düzenlendi"] },
+      bayat: HATIRLATICI_BAYAT,
+      sonradan: [...HATIRLATICI_SONRADAN, ["kapandı", hatirlaticiYaz({ active: false })], ["şube", hatirlaticiYaz({ branchId: "marina" })], ["ayın günü", hatirlaticiYaz({ anchorDate: "2027-01-31" })]],
+      geriRet: /Hatırlatıcı bu arada değişmiş; geri alınmadı/,
+      en: "The “Depo kirası” reminder will change",
+    },
+    hatirlatici_ertele: {
+      kur: () => hatirlatici({ note: "dekontu yükle", muhtasarRolu: "degil", remindDaysBefore: 4 }),
+      girdi: { hatirlatici: "Yazılım ücreti", sure: "hafta" },
+      arac: ["hatirlatici_islemi", "ertele"],
+      baslik: "“Yazılım ücreti” bir hafta ertelenecek",
+      sube: "Tuzla",
+      satirlar: ["Tutar: 900,00 ₺", "Bu dönem: 12 Ocak Salı 2027 → 19 Ocak Salı 2027", "Seri: 12 Şubat Cuma 2027 tarihinden sürer", "Nasıl: Bu dönem tek seferlik ayrı bir hatırlatıcıya taşınır"],
+      uyarilar: [],
+      para: [],
+      yazilan: (t) => t.hatirlatici.map((r) => ({ ...r, createdAt: null })),
+      beklenen: (t: Tablolar) => [
+        { ...t.hatirlatici[0], createdAt: null, dueDate: "2027-02-12" },
+        { ...t.hatirlatici[0], createdAt: null, id: 2, dueDate: "2027-01-19", anchorDate: "2027-01-19", repeat: "none", note: "Ertelendi · asıl tarih 12.01.2027 · dekontu yükle" },
+      ],
+      gecmis: ["Hatırlatıcı ertelendi"],
+      // Kopya silinmez, kapatılır: iki satır da durur, tek açık kayıt seridir
+      geri: { gecmis: ["Hatırlatıcı geri alındı", "Asistan: ertelenen kopya kapatıldı"], son: (once, sonra) => ({ ...once, hatirlatici: [once.hatirlatici[0], { ...sonra.hatirlatici[1], active: false }] }) },
+      bayat: HATIRLATICI_BAYAT,
+      sonradan: [
+        ...HATIRLATICI_SONRADAN,
+        ["kopya ödendi", hatirlaticiYaz({ active: false, lastDoneAt: new Date("2026-12-18T10:00:00Z") }, 2)],
+        ["kopya kapandı", hatirlaticiYaz({ active: false }, 2)],
+        ["kopyanın günü", hatirlaticiYaz({ dueDate: "2027-01-20" }, 2)],
+        ["kopyanın tutarı", hatirlaticiYaz({ amount: 5 }, 2)],
+        ["kopya silindi", () => db.delete(s.reminders).where(eq(s.reminders.id, 2))],
+      ],
+      geriRet: /Hatırlatıcı bu arada değişmiş; geri alınmadı/,
+      en: "“Yazılım ücreti” will be postponed by one week",
+    },
+    hatirlatici_kapat: {
+      // Gecikmiş tekrarlı: "aç" düğmesi dönemi bugünden sonraya atardı, Geri al olduğu gibi döndürür
+      kur: () => hatirlatici({ title: "Eski abonelik", amount: 240, dueDate: "2026-12-10", lastDoneAt: new Date("2026-11-10T09:00:00Z") }),
+      girdi: { hatirlatici: "Eski abonelik" },
+      arac: ["hatirlatici_islemi", "kapat"],
+      baslik: "“Eski abonelik” kapatılacak",
+      sube: "Tuzla",
+      satirlar: ["Durum: Etkin → Kapalı", "Tutar: 240,00 ₺", "Sıradaki gün: 10 Aralık Perşembe 2026", "Tekrar: Her ay"],
+      uyarilar: [/^Bu dönemin ödemesi hâlâ bekliyor \(10\.12\.2026\)\.$/, /^Kapatmak ödemek değildir/],
+      para: [-240],
+      yazilan: (t) => t.hatirlatici,
+      beklenen: (t: Tablolar) => [{ ...t.hatirlatici[0], active: false }],
+      gecmis: ["Asistan: hatırlatıcı kapatıldı"],
+      geri: { gecmis: ["Hatırlatıcı geri alındı"] },
+      bayat: HATIRLATICI_BAYAT,
+      sonradan: [...HATIRLATICI_SONRADAN, ["yeniden açıldı", hatirlaticiYaz({ active: true })]],
+      geriRet: /Hatırlatıcı bu arada değişmiş; geri alınmadı/,
+      en: "“Eski abonelik” will be closed",
+    },
+    sabit_giderden_hatirlatici: {
+      kur: () => db.insert(s.fixedExpenses).values({ name: "Güvenlik hizmeti", section: "genel", amount: 1_000, vatRate: 0.2, branchId: "tuzla" }),
+      girdi: { gider: "güvenlik hizmeti", ilkTarih: "2027-01-15" },
+      baslik: "“Güvenlik hizmeti” sabit gideri için hatırlatıcı",
+      sube: "Tuzla",
+      satirlar: ["Tutar: 1.200,00 ₺", "Tekrar: Her ay", "İlk gün: 15 Ocak Cuma 2027", "Tür: Ödeme", "Şube: Tuzla"],
+      uyarilar: [/./],
+      para: [],
+      yazilan: (t) => t.hatirlatici.map(({ id, title, kind, amount, dueDate, anchorDate, repeat, note, active, lastDoneAt, branchId }) => ({ id, title, kind, amount, dueDate, anchorDate, repeat, note, active, lastDoneAt, branchId })),
+      beklenen: () => [{ id: 1, title: "Güvenlik hizmeti", kind: "odeme", amount: 1_200, dueDate: "2027-01-15", anchorDate: "2027-01-15", repeat: "monthly", note: "Sabit giderlerden", active: true, lastDoneAt: null, branchId: "tuzla" }],
+      gecmis: ["Hatırlatıcı eklendi"],
+      geri: { gecmis: ["Asistan: hatırlatıcı kapatıldı"], son: (once, sonra) => ({ ...once, hatirlatici: [{ ...sonra.hatirlatici[0], active: false }] }) },
+      bayat: [
+        ["ad", () => db.update(s.fixedExpenses).set({ name: "Güvenlik" }), /Sabit gider bu arada değişti/],
+        ["tutar", () => db.update(s.fixedExpenses).set({ amount: 1_100 }), /Sabit gider bu arada değişti/],
+        ["KDV", () => db.update(s.fixedExpenses).set({ vatRate: 0.1 }), /Sabit gider bu arada değişti/],
+        ["dönem", () => db.update(s.fixedExpenses).set({ period: "yillik" }), /Sabit gider bu arada değişti/],
+        ["sonraki aydan yeni tutar", () => db.insert(s.fixedExpenseVersions).values({ fixedExpenseId: 1, fromMonth: "2027-03", period: "aylik", amount: 1_300 }), /Sabit gider bu arada değişti/],
+        ["bitiş ayı", () => db.update(s.fixedExpenses).set({ endMonth: "2027-06" }), /Sabit gider bu arada değişti/],
+        ["bölüm", () => db.update(s.fixedExpenses).set({ section: "faturalar" }).then(() => db.update(s.fixedExpenses).set({ branchId: "marina" })), /Sabit gider bu arada değişti/],
+        ["silindi", () => db.delete(s.fixedExpenses), /Sabit gider bulunamadı/],
+        ["başka sekmede hatırlatıcısı açıldı", () => hatirlatici({ title: "GÜVENLİK HİZMETİ", dueDate: "2027-01-20" }), /için açık bir hatırlatıcı zaten var \(sıradaki 20\.01\.2027\)/],
+      ],
+      sonradan: [
+        ["tutar", hatirlaticiYaz({ amount: 5 })],
+        ["ödendi", hatirlaticiYaz({ dueDate: "2027-02-15", lastDoneAt: new Date("2026-12-18T10:00:00Z") })],
+        ["kapandı", hatirlaticiYaz({ active: false })],
+        ["silindi", () => db.delete(s.reminders)],
+      ],
+      geriRet: /Hatırlatıcı bu arada değişmiş; geri alınmadı/,
+      en: "Reminder for the “Güvenlik hizmeti” fixed expense",
+    },
+    fatura_vadesi_ertele: {
+      kur: () => fatura(),
+      girdi: { tedarikci: "kuzey süt", sure: "hafta" },
+      arac: ["fatura_islemi", "vade_ertele"],
+      baslik: "Kuzey Süt faturasının vadesi",
+      sube: "İşletme geneli",
+      satirlar: ["Fatura: KS-104 (02.12.2026)", "Ödenecek: 600,00 ₺", "Vade: 10.01.2027 → 17.01.2027"],
+      uyarilar: [/^Yalnız vade değişir: ödeme yapılmaz, talep edilmez\.$/],
+      para: [],
+      yazilan: (t) => t.fatura,
+      beklenen: (t: Tablolar) => [{ ...t.fatura[0], dueDate: "2027-01-17" }],
+      gecmis: ["Fatura vadesi ertelendi"],
+      geri: { gecmis: ["Fatura vadesi"] },
+      bayat: VADE_BAYAT,
+      sonradan: [["vade", faturaYaz({ dueDate: "2027-01-18" })], ["ödendi", faturaYaz({ unpaid: false })], ["vade boşaldı", faturaYaz({ dueDate: null })], ["silindi", () => db.delete(s.invoices)]],
+      geriRet: /Faturanın vadesi ya da ödeme durumu bu arada değişmiş; geri alınmadı/,
+      en: "Due date of the Kuzey Süt invoice",
+    },
+    fatura_vadesi_ayarla: {
+      kur: () => fatura({ source: "parasut" }),
+      girdi: { tedarikci: "Kuzey Süt", faturaNo: "ks-104", vade: "2026-12-10" },
+      arac: ["fatura_islemi", "vade_ayarla"],
+      baslik: "Kuzey Süt faturasının vadesi",
+      sube: "İşletme geneli",
+      satirlar: ["Fatura: KS-104 (02.12.2026)", "Ödenecek: 600,00 ₺", "Vade: 10.01.2027 → 10.12.2026"],
+      uyarilar: [/^Yeni vade geçmişte: fatura gecikmiş görünür\.$/, /^Yalnız vade değişir/, /^Yalnız panelde değişir, Paraşüt'e yazılmaz\./],
+      para: [],
+      yazilan: (t) => t.fatura,
+      beklenen: (t: Tablolar) => [{ ...t.fatura[0], dueDate: "2026-12-10" }],
+      gecmis: ["Fatura vadesi"],
+      geri: { gecmis: ["Fatura vadesi"] },
+      bayat: VADE_BAYAT,
+      sonradan: [["vade", faturaYaz({ dueDate: "2027-01-18" })], ["ödendi", faturaYaz({ unpaid: false })], ["silindi", () => db.delete(s.invoices)]],
+      geriRet: /Faturanın vadesi ya da ödeme durumu bu arada değişmiş; geri alınmadı/,
+      en: "Due date of the Kuzey Süt invoice",
+    },
+    fatura_kategorisi: {
+      // Kontrol bekleyen ve ödenmiş fatura: kategori kartı ödenmişte de açılır
+      kur: () => fatura({ needsReview: true, unpaid: false }),
+      girdi: { tedarikci: "Kuzey Süt", tutar: 600, kategori: GIDER[0].name },
+      arac: ["fatura_islemi", "kategori"],
+      baslik: "Kuzey Süt faturasının kategorisi",
+      sube: "İşletme geneli",
+      satirlar: ["Fatura: KS-104 (02.12.2026)", "Tutar: 600,00 ₺", `Kategori: ${MAL.name} → ${GIDER[0].name}`, "Kontrol: Bekliyor → Kontrol edildi"],
+      uyarilar: [/^Tutar gelir-giderde yer değiştirir: Mal alışı → Gider\.$/],
+      para: [],
+      yazilan: (t) => t.fatura,
+      beklenen: (t: Tablolar) => [{ ...t.fatura[0], category: GIDER[0].key, needsReview: false }],
+      gecmis: ["Fatura kategorisi değişti"],
+      geri: { gecmis: ["Fatura kategorisi değişti"] },
+      bayat: [...KATEGORI_BAYAT, ["yeni kategori pasif yapıldı", () => db.update(s.invoiceCategories).set({ active: false }).where(eq(s.invoiceCategories.key, GIDER[0].key)), /Kategori bu arada pasif yapıldı ya da silindi/]],
+      sonradan: [["kategori", faturaYaz({ category: GIDER[3].key })], ["yeniden kontrole alındı", faturaYaz({ needsReview: true })], ["silindi", () => db.delete(s.invoices)]],
+      geriRet: /Faturanın kategorisi ya da kontrolü bu arada değişmiş; geri alınmadı/,
+      en: "Category of the Kuzey Süt invoice",
+    },
+    fatura_kontrol_edildi: {
+      kur: () => fatura({ needsReview: true }),
+      girdi: { tedarikci: "Kuzey Süt", faturaTarihi: "2026-12-02" },
+      arac: ["fatura_islemi", "kontrol_edildi"],
+      baslik: "Kuzey Süt faturası kontrol edildi sayılacak",
+      sube: "İşletme geneli",
+      satirlar: ["Fatura: KS-104 (02.12.2026)", "Tutar: 600,00 ₺", `Kategori: ${MAL.name} (tahmin)`, "Kontrol: Bekliyor → Kontrol edildi"],
+      uyarilar: [/^Kategorinin doğru olduğunu söylersiniz/],
+      para: [],
+      yazilan: (t) => t.fatura,
+      beklenen: (t: Tablolar) => [{ ...t.fatura[0], needsReview: false }],
+      gecmis: ["Faturalar onaylandı"],
+      geri: { gecmis: ["Asistan: fatura yeniden kontrol bekliyor"] },
+      bayat: KATEGORI_BAYAT,
+      sonradan: [["kategori", faturaYaz({ category: GIDER[3].key })], ["yeniden kontrole alındı", faturaYaz({ needsReview: true })], ["silindi", () => db.delete(s.invoices)]],
+      geriRet: /Faturanın kategorisi ya da kontrolü bu arada değişmiş; geri alınmadı/,
+      en: "The Kuzey Süt invoice will be marked as checked",
+    },
+    kasadan_alim_gidere_yaz: {
+      kur: () => kasadanAlim(),
+      girdi: { gun: "2026-12-04", yer: "köşe", kategori: "market" },
+      arac: ["kasa_satiri_islemi", "gidere_yaz"],
+      baslik: "Kasadan alım Aylık harcamalar'a yazılacak",
+      sube: "Tuzla",
+      satirlar: ["Kasa günü: 4 Aralık Cuma 2026", "Yer: Köşe Yapı", "Tutar: 480,00 ₺", "Şube: Tuzla", "Kategori: Market", "Harcama günü: 4 Aralık Cuma 2026", "Ödeme: Nakit"],
+      uyarilar: [/^Faturası sonradan gelirse alım iki kez sayılır/],
+      para: [480],
+      yazilan: (t) => t.gider.map(({ date, amount, categoryId, branchId, paymentMethod, cashOutId }) => ({ date, amount, categoryId, branchId, paymentMethod, cashOutId })),
+      beklenen: () => [{ date: "2026-12-04", amount: 480, categoryId: market, branchId: "tuzla", paymentMethod: "nakit", cashOutId: 1 }],
+      gecmis: ["Kasadan faturalı alım Aylık harcamalar'a yazıldı"],
+      geri: null,
+      bayat: [
+        ...ALIM_BAYAT,
+        ["Aylık harcamalar'a yazıldı", () => db.insert(s.expenseEntries).values({ date: "2026-12-04", categoryId: market, amount: 480, cashOutId: 1, branchId: "tuzla" }), BEKLEMIYOR],
+        ["kategori pasif", () => db.update(s.expenseCategories).set({ active: false }).where(eq(s.expenseCategories.id, market)), /kategori/i],
+        ["ay kapandı", () => ayKapat("2026-12"), /Aralık 2026 kapalı: yazılan harcama hesaba girmez/],
+      ],
+      sonradan: [],
+      geriRet: /./,
+      en: "A purchase from the till will be written to Monthly spending",
+    },
+    kasadan_alim_listeden_cikar: {
+      kur: () => kasadanAlim(),
+      girdi: { gun: "2026-12-04", tutar: 480 },
+      arac: ["kasa_satiri_islemi", "listeden_cikar"],
+      baslik: "Kasadan alım listeden çıkarılacak",
+      sube: "Tuzla",
+      satirlar: ["Kasa günü: 4 Aralık Cuma 2026", "Yer: Köşe Yapı", "Tutar: 480,00 ₺", "Şube: Tuzla", "Liste: Fatura bekliyor → Çıkarıldı"],
+      uyarilar: [/^Gelir-gidere hiçbir şey yazılmaz: faturası girilmediyse bu alım hiçbir hesapta görünmez\.$/, /^Bir saatten sonra ekranda geri almanın yolu yok\.$/],
+      para: [],
+      yazilan: (t) => t.isaret,
+      beklenen: () => [{ id: 1, by: "Ali Yönetici" }],
+      gecmis: ["Kasadan faturalı alım listeden çıkarıldı"],
+      geri: { gecmis: ["Asistan: kasadan alım yeniden faturasını bekliyor"] },
+      bayat: ALIM_BAYAT,
+      sonradan: [["faturasına bağlandı", async () => durumYaz(HANDLED, [{ id: 1, by: "Veli", at: NOW, invoiceId: (await fatura({ supplier: "Köşe Yapı", date: "2026-12-04", payable: 480 })).id }])], ["yeniden listeye alındı", () => durumYaz(HANDLED, [])]],
+      geriRet: /Kasadan alımın kaydı bu arada değişmiş/,
+      en: "A purchase from the till will leave the list",
+    },
+  } satisfies Record<string, Vaka>;
+  const ADLAR = Object.keys(VAKALAR) as (keyof typeof VAKALAR)[];
+  const vaka = (ad: (typeof ADLAR)[number]): Vaka => VAKALAR[ad];
+
+  for (const ad of ADLAR) {
+    const v = vaka(ad);
+
+    test(`${ad}: kart eskiyi ve yeniyi gösterir, hiçbir şey yazmaz; onay bir kez yazar, okununca tutar; Geri al eski hâle döndürür, bir kez`, async () => {
+      await v.kur();
+      const once = await tablolar();
+      const kart = await ac(ad, v.girdi);
+      assert.deepEqual(await tablolar(), once, "kart yazmaz");
+      assert.equal((await gecmis()).length, 0, "kart işlem geçmişine yazmaz");
+      assert.deepEqual([kart.tool, kart.title, kart.branch], [ad, v.baslik, v.sube]);
+      assert.deepEqual(kart.lines.map((l) => duz(`${l.label}: ${lineText(l)}`)), v.satirlar);
+      assert.equal(kart.warnings.length, v.uyarilar.length, kart.warnings.join(" | "));
+      v.uyarilar.forEach((r, i) => assert.match(kart.warnings[i], r));
+      assert.deepEqual((kart.money ?? []).map((x) => x.delta), v.para);
+      assert.equal(kart.undoable, v.geri !== null);
+      assert.ok(kart.undo, "geri alma yolu yazılı");
+
+      const out = await onayla(kart);
+      assert.equal(out.status, "done", out.message);
+      assert.deepEqual(((await planSatiri(kart.id)).result as { verify: OpVerify }).verify, { state: "match" }, out.message);
+      const sonra = await tablolar();
+      assert.deepEqual(v.yazilan(sonra), (v.beklenen as (t: Tablolar) => unknown)(once));
+      eksilmedi(once, sonra, ad);
+      // Kartın dokunmadığı tablolar olduğu gibi. Gidere yazan eylem kasa satırını kendi değerleriyle yeniden yazar: yalnız `updatedAt`ı değişir
+      const yalin = (t: Tablolar) => ({ ...t, kasa: t.kasa.map((r) => ({ ...r, updatedAt: null })) });
+      const [o, y] = [yalin(once), yalin(sonra)];
+      const degisen = (Object.keys(o) as (keyof Tablolar)[]).filter((k) => JSON.stringify(o[k]) !== JSON.stringify(y[k]));
+      assert.equal(degisen.length, 1, degisen.join());
+      const satirlar = await gecmis();
+      assert.deepEqual(satirlar.map((l) => [l.action, l.via, l.userName]), v.gecmis.map((a) => [a, "asistan", ali.name]));
+
+      // İkinci onay hiçbir şey yazmaz
+      assert.equal((await onayla(kart)).status, "refused");
+      assert.deepEqual(await tablolar(), sonra);
+      assert.equal((await gecmis()).length, satirlar.length);
+
+      if (!v.geri) {
+        assert.equal(out.undoUntil, null);
+        assert.equal((await geriAl(kart)).status, "refused");
+        assert.deepEqual(await tablolar(), sonra);
+        return;
+      }
+      assert.equal(Date.parse(out.undoUntil!), Date.parse(NOW) + OP_UNDO_MS);
+      const geri = await geriAl(kart);
+      assert.equal(geri.status, "undone", geri.message);
+      const son = await tablolar();
+      // Her sütun kartın açıldığı andaki değerinde
+      assert.deepEqual(son, v.geri.son ? v.geri.son(once, sonra) : once);
+      eksilmedi(sonra, son, `${ad} geri al`);
+      assert.deepEqual((await gecmis(satirlar.length)).map((l) => [l.action, l.via]), v.geri.gecmis.map((a) => [a, "asistan"]));
+      // İkinci Geri al hiçbir şey yazmaz
+      assert.notEqual((await geriAl(kart)).status, "undone");
+      assert.deepEqual(await tablolar(), son);
+    });
+
+    test(`${ad}: kartın gördüğü alan değiştiyse onay hiçbir şey yazmaz ve bunu söyler`, async () => {
+      for (const [alan, degistir, ileti] of v.bayat) {
+        await temizle();
+        await db.update(s.invoiceCategories).set({ active: true });
+        await v.kur();
+        const kart = await ac(ad, v.girdi);
+        await degistir();
+        const once = await tablolar();
+        const out = await onayla(kart);
+        assert.equal(out.status, "failed", `${alan}: ${out.message}`);
+        assert.match(out.message, ileti, alan);
+        assert.equal(out.undoUntil, null, alan);
+        assert.deepEqual(await tablolar(), once, alan);
+        assert.equal((await gecmis()).length, 0, alan);
+        // Tüketilen kart yeniden denenemez
+        assert.equal((await onayla(kart)).status, "refused", alan);
+      }
+      await db.update(s.invoiceCategories).set({ active: true });
+    });
+
+    if (v.geri)
+      test(`${ad}: kayıt sonradan değiştiyse ya da bir saat geçtiyse Geri al hiçbir şey yazmaz`, async () => {
+        for (const [alan, degistir] of v.sonradan) {
+          await temizle();
+          await v.kur();
+          const { kart } = await yap(ad, v.girdi);
+          await degistir();
+          const [once, satir] = [await tablolar(), (await gecmis()).length];
+          const out = await geriAl(kart);
+          assert.equal(out.status, "done", `${alan}: ${out.message}`);
+          assert.match(out.message, v.geriRet, alan);
+          assert.deepEqual(await tablolar(), once, alan);
+          assert.equal((await gecmis()).length, satir, alan);
+        }
+        await temizle();
+        await v.kur();
+        const { kart } = await yap(ad, v.girdi);
+        const once = await tablolar();
+        const gec = await geriAl(kart, { now: new Date(Date.parse(NOW) + OP_UNDO_MS + 1_000) });
+        assert.equal(gec.status, "refused", gec.message);
+        assert.deepEqual(await tablolar(), once);
+      });
+
+    test(`${ad}: İngilizce kart, sonuç ve Geri al Türkçe sözcük taşımaz; kaydın kendisi aynı yazılır`, async () => {
+      await v.kur();
+      const kart = await ac(ad, v.girdi, { dil: "en" });
+      assert.equal(kart.dil, "en");
+      assert.equal(kart.title, v.en);
+      // Kişinin yazdığı ad, not, tedarikçi, yer ve hizmetin adı çevrilmez
+      const kisinin = ["Depo kirası", "Depo payı", "Yazılım ücreti", "Eski abonelik", "Güvenlik hizmeti", "Kuzey Süt", "Köşe Yapı", "Paraşüt", "dekontu yükle", "dekontu e-postayla gönder", ...SEED_CATEGORIES.map((c) => c.name)];
+      const temiz = (t: string, ne: string) => assert.doesNotMatch(kisinin.reduce((x, k) => x.replaceAll(k, ""), t), /[ğışçöüİĞŞÇÖÜ]|undefined/, `${ne}: ${t}`);
+      for (const t of [kart.title, kart.branch, kart.day, kart.undo, ...kart.warnings, ...kart.lines.flatMap((l) => [l.label, l.from ?? "", l.to]), ...(kart.money ?? []).map((x) => x.label)]) temiz(t ?? "", ad);
+      const once = await tablolar();
+      const out = await onayla(kart, { dil: "en" });
+      assert.equal(out.status, "done", out.message);
+      temiz(out.message, "sonuç");
+      assert.deepEqual(v.yazilan(await tablolar()), (v.beklenen as (t: Tablolar) => unknown)(once), "yazılan değer dile bağlı değil");
+      if (v.geri) {
+        const geri = await geriAl(kart, { dil: "en" });
+        assert.equal(geri.status, "undone", geri.message);
+        temiz(geri.message, "geri al");
+      }
+    });
+
+    test(`${ad}: müdür ve personel kart açamaz, onaylayamaz; şubelerle sınırlı yöneticinin eylemi hiçbir şey yazmaz; şilinli şube seçiliyken kart yok`, async () => {
+      await v.kur();
+      for (const kim of [mert, ayse]) await acilmaz(ad, v.girdi, { kim });
+      if (v.arac) for (const kim of [mert, ayse]) await acilmaz(v.arac[0], { is: v.arac[1], ...v.girdi }, { kim });
+      assert.match((await acilmaz(ad, v.girdi, { kapsam: "nairobi" })).message, /para birimi/);
+      // Yöneticinin kartını başkası onaylayamaz
+      const kart = await ac(ad, v.girdi);
+      const once = await tablolar();
+      for (const kim of [mert, ayse]) assert.equal((await confirm.confirmOp(kim as never, kart.id)).status, "refused");
+      // Kart açıkken rolü müdüre inen kişi
+      me = { ...ali, role: "manager", branchId: "tuzla" };
+      assert.equal((await onayla(kart)).status, "failed");
+      assert.deepEqual(await tablolar(), once);
+      // Şubelerle sınırlı yönetici (asistan ona zaten kapalı): eylemin kendi kapısı da reddeder
+      me = { ...ali, subeKapsami: ["marina"], anaIsletme: false };
+      const ikinci = await ac(ad, v.girdi);
+      const out = await onayla(ikinci);
+      assert.equal(out.status, "failed", out.message);
+      assert.match(out.message, /hesabınızın şubelerinde değil/);
+      assert.deepEqual(await tablolar(), once);
+      assert.equal((await gecmis()).length, 0);
+    });
+  }
+
+  test("gruplu araç: modelin gördüğü adla aynı kart açılır; saklanan plan kartın kendi adını ve girdisini taşır; bilinmeyen `is` ve başka işin alanı kart açmaz", async () => {
+    for (const ad of ADLAR) {
+      const v = vaka(ad);
+      if (!v.arac) continue;
+      await temizle();
+      await v.kur();
+      const kart = await ac(v.arac[0], { is: v.arac[1], ...v.girdi });
+      assert.equal(kart.title, v.baslik, ad);
+      const satir = await planSatiri(kart.id);
+      assert.deepEqual([satir.tool, satir.input], [ad, v.girdi]);
+      assert.equal(islemeCevir(v.arac[0], { is: v.arac[1], ...v.girdi }).name, ad);
+      assert.equal((await onayla(kart)).status, "done", ad);
+    }
+    await temizle();
+    await fatura();
+    await hatirlatici();
+    assert.match((await acilmaz("fatura_islemi", { is: "sil", tedarikci: "Kuzey Süt" })).message, /“is” gerekli/);
+    assert.match((await acilmaz("hatirlatici_islemi", { is: "kapat", hatirlatici: "Yazılım ücreti", sure: "ay" })).message, /“sure” bu işte kullanılmaz/);
+    assert.equal(Object.values(OP_GRUPLARI).flatMap((g) => Object.keys(g.isler)).length, ADLAR.filter((a) => vaka(a).arac).length);
+  });
+
+  // ------------------------------------------------ çok adımlı plan
+
+  test("plan: gruplu ve kendi adıyla adımlar tek kartta; saklanan adımlar kartların adıyla; tek Geri al hepsini geri alır; aynı kayda iki adım ve sonda olmayan gidere yazma açılmaz", async () => {
+    await hatirlatici();
+    await fatura();
+    await kasadanAlim();
+    const once = await tablolar();
+    const adim = (islem: string, girdi: unknown) => ({ islem, girdi: JSON.stringify(girdi) });
+    const kart = await plan.planSteps(ali as never, { adimlar: [adim("hatirlatici_islemi", { is: "kapat", hatirlatici: "Yazılım ücreti" }), adim("fatura_islemi", { is: "vade_ayarla", tedarikci: "Kuzey Süt", vade: "2027-01-25" }), adim("kasa_satiri_islemi", { is: "listeden_cikar", gun: "2026-12-04" })] }, { scope: "tuzla" });
+    assert.deepEqual(((await planSatiri(kart.id)).input as { adimlar: { islem: string }[] }).adimlar.map((a) => a.islem), ["hatirlatici_kapat", "fatura_vadesi_ayarla", "kasadan_alim_listeden_cikar"]);
+    assert.deepEqual(await tablolar(), once);
+    const out = await onayla(kart);
+    assert.equal(out.status, "done", out.message);
+    const sonra = await tablolar();
+    assert.deepEqual([sonra.hatirlatici[0].active, sonra.fatura[0].dueDate, sonra.isaret.length], [false, "2027-01-25", 1]);
+    const geri = await geriAl(kart);
+    assert.equal(geri.status, "undone", geri.message);
+    assert.deepEqual(await tablolar(), once);
+
+    const ret = async (adimlar: { islem: string; girdi: string }[], metin: RegExp) => assert.rejects(plan.planSteps(ali as never, { adimlar }, { scope: "tuzla" }), (e: unknown) => e instanceof ToolInputError && metin.test(e.message));
+    await ret([adim("hatirlatici_duzenle", { hatirlatici: "Yazılım ücreti", tutar: 950 }), adim("hatirlatici_islemi", { is: "ertele", hatirlatici: "Yazılım ücreti", sure: "hafta" })], /aynı kaydı değiştiriyor/);
+    await ret([adim("fatura_islemi", { is: "vade_ertele", tedarikci: "Kuzey Süt", sure: "ay" }), adim("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: GIDER[0].name })], /aynı kaydı değiştiriyor/);
+    await ret([adim("kasa_satiri_islemi", { is: "gidere_yaz", gun: "2026-12-04", kategori: "Market" }), adim("hatirlatici_kapat", { hatirlatici: "Yazılım ücreti" })], /geri al/i);
+    await ret([adim("hatirlatici_kapat", { hatirlatici: "Yazılım ücreti" }), adim("fatura_islemi", { is: "kapat" })], /2\. adımın girdisi geçersiz \(fatura_islemi\): “is” gerekli/);
+    assert.deepEqual(await tablolar(), once);
+  });
+
+  // ------------------------------------------------ hatırlatıcı: özel kurallar
+
+  test("hatırlatıcı bulma: aynı adlı ikisi şubesi ve günüyle sorulur (tutar yazılmaz), seçilen metin kendi kaydını açar; olmayan ad ve kapalı hatırlatıcı kart açmaz", async () => {
+    await hatirlatici({ title: "Aidat", amount: 4_321, dueDate: "2027-01-05" });
+    const marina = await hatirlatici({ title: "Aidat", amount: 7_654, dueDate: "2027-01-07", branchId: "marina" });
+    await hatirlatici({ title: "Eski aidat payı", active: false });
+    for (const [arac, girdi] of [["hatirlatici_duzenle", { tutar: 5 }], ["hatirlatici_ertele", { sure: "hafta" }], ["hatirlatici_kapat", {}]] as const) {
+      const r = await acilmaz(arac, { hatirlatici: "aidat", ...girdi });
+      assert.deepEqual([r.soru?.field, r.secenek], ["hatirlatici", ["Aidat · Tuzla · 05.01.2027", "Aidat · Marina · 07.01.2027"]], arac);
+      assert.doesNotMatch(r.message + JSON.stringify(r.soru), /4\.?321|7\.?654/);
+      const kart = await ac(arac, { hatirlatici: r.soru!.options[1].value, ...girdi });
+      assert.equal(((await planSatiri(kart.id)).preview as { args: { reminderId: number } }).args.reminderId, marina.id, arac);
+      assert.match((await acilmaz(arac, { hatirlatici: "olmayan ödeme", ...girdi })).message, /olmayan ödeme/);
+      assert.match((await acilmaz(arac, { hatirlatici: "Eski aidat payı", ...girdi })).message, /kapalı bir hatırlatıcı.*hatirlatici-yeniden-ac/);
+    }
+    // Değişecek alan yoksa ve değer zaten öyleyse kart açılmaz
+    assert.match((await acilmaz("hatirlatici_duzenle", { hatirlatici: "Aidat · Tuzla · 05.01.2027" })).message, /Değişecek alan verilmedi/);
+    assert.match((await acilmaz("hatirlatici_duzenle", { hatirlatici: "Aidat · Tuzla · 05.01.2027", tutar: 4_321 })).message, /zaten böyle/);
+  });
+
+  test("şilinli şubenin hatırlatıcısı, sabit gideri ve kasadan alımı 'Tümü'den adıyla da kart açmaz", async () => {
+    await hatirlatici({ title: "Mombasa yolu kirası", branchId: "nairobi" });
+    await db.insert(s.fixedExpenses).values({ name: "Mombasa yolu bekçisi", section: "genel", amount: 9_000, branchId: "nairobi" });
+    await kasadanAlim({ branchId: "nairobi" });
+    for (const [arac, girdi] of [["hatirlatici_duzenle", { tutar: 5 }], ["hatirlatici_ertele", { sure: "ay" }], ["hatirlatici_kapat", {}]] as const) {
+      const { message } = await acilmaz(arac, { hatirlatici: "Mombasa yolu kirası", ...girdi }, { kapsam: ALL_BRANCHES });
+      assert.match(message, /Nairobi/, arac);
+      assert.doesNotMatch(message, /900/, arac);
+    }
+    // Yabancı şubenin kalemi "Tümü"nün adayları ve listesi arasında değildir; şubesi söylenince kapı reddeder
+    await acilmaz("sabit_giderden_hatirlatici", { gider: "Mombasa yolu bekçisi", ilkTarih: "2027-01-15" }, { kapsam: ALL_BRANCHES });
+    assert.match((await acilmaz("sabit_giderden_hatirlatici", { gider: "Mombasa yolu bekçisi", ilkTarih: "2027-01-15", sube: "Nairobi" }, { kapsam: ALL_BRANCHES })).message, /para birimi/);
+    for (const [arac, girdi] of [["kasadan_alim_gidere_yaz", { kategori: "Market" }], ["kasadan_alim_listeden_cikar", {}]] as const) {
+      await acilmaz(arac, { gun: "2026-12-04", ...girdi }, { kapsam: ALL_BRANCHES });
+      assert.match((await acilmaz(arac, { gun: "2026-12-04", sube: "Nairobi", ...girdi }, { kapsam: ALL_BRANCHES })).message, /para birimi/, arac);
+    }
+  });
+
+  test("düzenleme: her ayın son günü (31) olan hatırlatıcının günü değişip geri alınınca ay sonu günü de geri gelir", async () => {
+    const r = await hatirlatici({ title: "SGK primi", dueDate: "2027-02-28", anchorDate: "2027-01-31" });
+    const { kart, out } = await yap("hatirlatici_duzenle", { hatirlatici: "SGK primi", tarih: "2027-02-25" });
+    assert.equal(out.verify, undefined);
+    assert.deepEqual([(await hatirlaticiSatiri(r.id)).dueDate, (await hatirlaticiSatiri(r.id)).anchorDate], ["2027-02-25", "2027-02-25"]);
+    const geri = await geriAl(kart);
+    assert.equal(geri.status, "undone", geri.message);
+    assert.equal(geri.message, "Hatırlatıcının eski değerleri geri yazıldı.");
+    assert.deepEqual(await hatirlaticiSatiri(r.id), r, "anchorDate 31'de");
+    // Gün değişmeyen düzenleme ay sonu gününe hiç dokunmaz
+    await yap("hatirlatici_duzenle", { hatirlatici: "SGK primi", tutar: 910 });
+    assert.deepEqual(await hatirlaticiSatiri(r.id), { ...r, amount: 910 });
+  });
+
+  test("düzenleme uyarıları: ay sonu günü, geçmiş gün, sabit gideri izlemeyi bırakan değişiklik, vergi adı; panelin yazdığı not başı kalır", async () => {
+    await db.insert(s.fixedExpenses).values({ name: "Depo kirası", section: "kira", amount: 1_000, vatRate: 0.2, branchId: "tuzla" });
+    const takip = await hatirlatici({ title: "Depo kirası", kind: "kira", amount: 1_200, note: "Sabit giderlerden · dekontu yükle" });
+    const uyarilar = async (girdi: Record<string, unknown>) => (await ac("hatirlatici_duzenle", girdi)).warnings;
+    const IZLEMEZ = /“Depo kirası” sabit giderini izliyordu; bundan sonra giderin tutarı değişince kendiliğinden değişmez/;
+    assert.match((await uyarilar({ hatirlatici: "Depo kirası", tutar: 1_300 })).join(" | "), IZLEMEZ);
+    assert.match((await uyarilar({ hatirlatici: "Depo kirası", yeniBaslik: "Arka depo" })).join(" | "), IZLEMEZ);
+    // İzlemeyi bozmayan değişiklik uyarmaz
+    assert.deepEqual(await uyarilar({ hatirlatici: "Depo kirası", kacGunOnce: 7 }), []);
+    // Açıklama değişirken panelin yazdığı baş kalır: hatırlatıcı gideri izlemeyi sürdürür
+    const { kart } = await yap("hatirlatici_duzenle", { hatirlatici: "Depo kirası", aciklama: "dekontu e-postayla gönder" });
+    assert.deepEqual(kart.lines.map((l) => [l.from, l.to]), [["dekontu yükle", "dekontu e-postayla gönder"]]);
+    assert.equal((await hatirlaticiSatiri(takip.id)).note, "Sabit giderlerden · dekontu e-postayla gönder");
+    assert.match((await acilmaz("hatirlatici_duzenle", { hatirlatici: "Depo kirası", aciklama: "x".repeat(300), yeniBaslik: "y" })).message, /.+/);
+
+    await hatirlatici({ title: "KDV", kind: "vergi", dueDate: "2027-01-28" });
+    assert.match((await uyarilar({ hatirlatici: "KDV", yeniBaslik: "Ocak vergisi" })).join(" | "), /Vergi takvimi bu hatırlatıcıyı başlığından tanır/);
+    assert.match((await uyarilar({ hatirlatici: "KDV", tarih: "2027-02-28" })).join(" | "), /Tekrar ayın bu gününde kalır; “Her ayın son günü” için Ödemeler › Düzenle/);
+    assert.doesNotMatch((await uyarilar({ hatirlatici: "KDV", tarih: "2027-01-31" })).join(" | "), /Tekrar ayın bu gününde kalır/);
+    assert.match((await uyarilar({ hatirlatici: "KDV", tarih: "2026-12-01" })).join(" | "), /Yeni gün geçmişte: gecikmiş görünür/);
+  });
+
+  test("düzenleme: kartın okumasıyla yazım arasında başka sekmede değişen hatırlatıcı ezilmez (`gorulen`, yazım işleminde kilitli)", async () => {
+    const r = await hatirlatici();
+    const alanlar = { title: r.title, kind: r.kind, amount: r.amount, dueDate: r.dueDate, repeat: r.repeat, remindDaysBefore: r.remindDaysBefore, note: r.note, active: r.active };
+    // Satırı başka işlem tutarken yazım bekler; o işlem tutarı değiştirip bitince eski görülenle hiçbir şey yazılmaz
+    const obur = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    try {
+      let birak = () => {};
+      const kapi = new Promise<void>((ok) => (birak = ok));
+      let kilitli = () => {};
+      const kilit = new Promise<void>((ok) => (kilitli = ok));
+      const islem = obur.begin(async (tx) => {
+        await tx`update reminders set amount = 1234 where id = ${r.id}`;
+        kilitli();
+        await kapi;
+      });
+      await kilit;
+      const yazim = reminders.saveReminder({ id: r.id, ...alanlar, amount: 950, gorulen: alanlar });
+      await new Promise((ok) => setTimeout(ok, 150));
+      birak();
+      await islem;
+      const out = await yazim;
+      assert.equal(out.ok, false, JSON.stringify(out));
+      assert.match(JSON.stringify(out), /Hatırlatıcı bu arada değişti; hiçbir şey yazılmadı/);
+      assert.equal((await hatirlaticiSatiri(r.id)).amount, 1_234);
+    } finally {
+      await obur.end();
+    }
+    // Ekranın gövdesinde alan yok: bugünkü gibi yazar
+    assert.equal((await reminders.saveReminder({ id: r.id, ...alanlar, amount: 77 })).ok, true);
+    assert.deepEqual(await hatirlaticiSatiri(r.id), { ...r, amount: 77 });
+  });
+
+  test("erteleme: tek seferlikte gün kayar ve Geri al satırı olduğu gibi döndürür; gecikmiş gün bugünden sayılır; sıradaki döneme binen kart açılmaz", async () => {
+    const tek = await hatirlatici({ title: "Tabela boyası", repeat: "none", dueDate: "2026-12-10", note: "usta: Kemal" });
+    const { kart } = await yap("hatirlatici_ertele", { hatirlatici: "Tabela boyası", sure: "ay" });
+    assert.match(kart.warnings.join(" | "), /Gecikmiş gün bugünden sayılır/);
+    assert.deepEqual(kart.lines.map((l) => l.label), ["Tutar", "Bu dönem"]);
+    assert.deepEqual([(await tablolar()).hatirlatici.length, (await hatirlaticiSatiri(tek.id)).dueDate, (await hatirlaticiSatiri(tek.id)).note], [1, "2027-01-18", "Ertelendi · asıl tarih 10.12.2026 · usta: Kemal"]);
+    assert.equal((await geriAl(kart)).message, "Erteleme geri alındı.");
+    assert.deepEqual((await tablolar()).hatirlatici, [tek]);
+    // Haftalık ödeme bir hafta ertelenince sıradaki dönemin üstüne binerdi
+    await hatirlatici({ title: "Çiçekçi", repeat: "weekly", dueDate: "2027-01-06" });
+    assert.match((await acilmaz("hatirlatici_ertele", { hatirlatici: "Çiçekçi", sure: "hafta" })).message, /13\.01\.2027/);
+  });
+
+  test("erteleme: vergi tutarı ertelenen dönemde kalır ve Geri al serideki tutarı geri yazar; geri alınca tek açık kayıt seridir", async () => {
+    const kdv = await hatirlatici({ title: "KDV", kind: "vergi", amount: 5_400, dueDate: "2027-01-28" });
+    const { kart } = await yap("hatirlatici_ertele", { hatirlatici: "KDV", sure: "hafta" });
+    assert.match(kart.warnings.join(" | "), /Tutar ertelenen döneme aittir; sonraki dönemin tutarı boşalır/);
+    const [seri, kopya] = (await tablolar()).hatirlatici;
+    assert.deepEqual([seri.amount, seri.dueDate, kopya.amount, kopya.dueDate], [null, "2027-02-28", 5_400, "2027-02-04"]);
+    const geri = await geriAl(kart);
+    assert.equal(geri.message, "Erteleme geri alındı. Ertelenen kopya kapatıldı; isterseniz Ödemeler › Tüm hatırlatıcılar'dan silin.");
+    const son = (await tablolar()).hatirlatici;
+    assert.deepEqual(son[0], kdv);
+    assert.deepEqual(son.map((x) => x.active), [true, false], "iki satır durur, tam biri açık");
+  });
+
+  test("erteleme: gece yarısını geçen kart (gecikmiş gün bugünden sayılır) başka bir güne ertelemez", async () => {
+    await hatirlatici({ title: "Tabela boyası", repeat: "none", dueDate: "2026-12-10" });
+    mock.timers.setTime(Date.parse("2026-12-18T23:55:00+03:00"));
+    const kart = await ac("hatirlatici_ertele", { hatirlatici: "Tabela boyası", sure: "hafta" });
+    const once = await tablolar();
+    mock.timers.setTime(Date.parse("2026-12-19T00:01:00+03:00"));
+    const out = await onayla(kart);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /Kart açıldıktan sonra gün değişti/);
+    assert.deepEqual(await tablolar(), once);
+  });
+
+  test("kapatma: tek seferlik ödenmemiş hatırlatıcının Geri al'ı onu ödendi saymaz; gecikmiş dönem bugünden sonraya atılmaz", async () => {
+    const tek = await hatirlatici({ title: "Tabela boyası", repeat: "none", dueDate: "2026-12-10" });
+    const { kart } = await yap("hatirlatici_kapat", { hatirlatici: "Tabela boyası" });
+    assert.deepEqual([(await hatirlaticiSatiri(tek.id)).active, (await hatirlaticiSatiri(tek.id)).lastDoneAt], [false, null]);
+    await geriAl(kart);
+    assert.deepEqual(await hatirlaticiSatiri(tek.id), tek);
+    // Ekrandaki "aç" düğmesi gecikmiş dönemi atlatır: Geri al onu kullanmaz
+    const aylik = await hatirlatici({ title: "Eski abonelik", dueDate: "2026-12-10" });
+    const ikinci = await yap("hatirlatici_kapat", { hatirlatici: "Eski abonelik" });
+    await geriAl(ikinci.kart);
+    assert.equal((await hatirlaticiSatiri(aylik.id)).dueDate, "2026-12-10", "ödenmemiş dönem yerinde");
+    // Uzaktaki ödeme "bekliyor" uyarısı taşımaz; vergi hatırlatıcısı takvimden düşeceğini söyler
+    await hatirlatici({ title: "Geçici vergi", kind: "vergi", dueDate: "2027-05-17" });
+    const uyarilar = (await ac("hatirlatici_kapat", { hatirlatici: "Geçici vergi" })).warnings.join(" | ");
+    assert.doesNotMatch(uyarilar, /bekliyor/);
+    assert.match(uyarilar, /Vergi takvimi bu ödemeyi göstermez/);
+  });
+
+  test("sabit giderden: ikinci açık hatırlatıcı açılmaz, kapalısı uyarır; geçmiş gün, bitmiş gider ve günlük gider açılmaz; iki şubedeki aynı ad sorulur", async () => {
+    await db.insert(s.fixedExpenses).values([
+      { name: "Kira", section: "kira", amount: 10_000, vatRate: 0, branchId: "tuzla" },
+      { name: "Kira", section: "kira", amount: 20_000, vatRate: 0, branchId: "marina" },
+      { name: "Çöp vergisi", section: "genel", amount: 50, vatRate: 0, period: "gunluk", branchId: "tuzla" },
+      { name: "Eski depo", section: "genel", amount: 50, vatRate: 0, endMonth: "2026-10", branchId: "tuzla" },
+      { name: "Fuar standı", section: "genel", amount: 50, vatRate: 0, endMonth: "2027-02", branchId: "tuzla" },
+      { name: "Muhasebe", section: "genel", amount: 700, vatRate: 0.2, branchId: null },
+    ]);
+    const girdi = { gider: "Kira", ilkTarih: "2027-01-05" };
+    const iki = await acilmaz("sabit_giderden_hatirlatici", girdi, { kapsam: ALL_BRANCHES });
+    assert.deepEqual([iki.soru?.field, iki.secenek], ["gider", ["Kira · Tuzla", "Kira · Marina"]]);
+    assert.doesNotMatch(iki.message + JSON.stringify(iki.soru), /[12]0\.?000/);
+    // Tuzla seçiliyken Tuzla'nınki; ikinci kart aynı giderin ikinci hatırlatıcısını açmaz
+    const { kart } = await yap("sabit_giderden_hatirlatici", girdi);
+    assert.equal(kart.branch, "Tuzla");
+    assert.match((await acilmaz("sabit_giderden_hatirlatici", girdi)).message, /“Kira” için açık bir hatırlatıcı zaten var \(sıradaki 05\.01\.2027\)\. Değiştirmek için düzenleme kartı isteyin/);
+    // Marina'nın kirası ayrı ödemedir; iki kart aynı anda açıksa ikincisi onayda durur
+    const [a, b] = [await ac("sabit_giderden_hatirlatici", { ...girdi, sube: "Marina" }, { kapsam: ALL_BRANCHES }), await ac("sabit_giderden_hatirlatici", { ...girdi, sube: "Marina" }, { kapsam: ALL_BRANCHES })];
+    assert.equal((await onayla(a)).status, "done");
+    const tekrar = await onayla(b);
+    assert.equal(tekrar.status, "failed");
+    assert.match(tekrar.message, /için açık bir hatırlatıcı zaten var/);
+    assert.deepEqual((await tablolar()).hatirlatici.map((x) => [x.title, x.branchId, x.amount]), [["Kira", "tuzla", 10_000], ["Kira", "marina", 20_000]]);
+    // Geri al kapatır, silmez; ondan sonra yeni kart kapalıyı söyler
+    await geriAl(kart);
+    assert.match((await ac("sabit_giderden_hatirlatici", girdi)).warnings.join(" | "), /Aynı adla kapalı bir hatırlatıcı var/);
+    // İşletme geneli kalem Tuzla seçiliyken de bulunur ve işletme geneli kalır
+    await yap("sabit_giderden_hatirlatici", { gider: "Muhasebe", ilkTarih: "2027-01-05" });
+    assert.equal((await tablolar()).hatirlatici.at(-1)!.branchId, null);
+    assert.match((await acilmaz("sabit_giderden_hatirlatici", { ...girdi, gider: "Çöp vergisi" })).message, /Günlük giderler için hatırlatıcı oluşturulmaz/);
+    assert.match((await acilmaz("sabit_giderden_hatirlatici", { ...girdi, gider: "Eski depo" })).message, /Eski depo/);
+    assert.match((await acilmaz("sabit_giderden_hatirlatici", { gider: "Fuar standı", ilkTarih: "2027-03-05" })).message, /Fuar standı Şubat 2027 ayında bitiyor/);
+    assert.match((await ac("sabit_giderden_hatirlatici", { gider: "Fuar standı", ilkTarih: "2027-01-05" })).warnings.join(" | "), /Gider Şubat 2027 ayında bitiyor: hatırlatıcıyı o zaman kapatın/);
+    assert.match((await acilmaz("sabit_giderden_hatirlatici", { ...girdi, ilkTarih: "2026-12-17", sube: "Marina" })).message, /geçmişte olamaz/);
+  });
+
+  // ------------------------------------------------ fatura: özel kurallar
+
+  test("fatura bulma: iki tedarikçi ve aynı tedarikçinin iki faturası sorulur; ayırt edilemeyen ikiz ekrana yönlenir; ödenmiş faturanın vadesi değişmez", async () => {
+    await fatura({ supplier: "Kuzey Süt", invoiceNo: "KS-1", date: "2026-12-01" });
+    await fatura({ supplier: "Kuzey Süt", invoiceNo: "KS-2", date: "2026-12-03", needsReview: true });
+    await fatura({ supplier: "Kuzey Süt", invoiceNo: "KS-3", date: "2026-12-05", needsReview: true });
+    await fatura({ supplier: "Kuzey Peynir", invoiceNo: "KP-1", needsReview: true });
+    await fatura({ supplier: "Kuzey Peynir", invoiceNo: "KP-2", needsReview: true });
+    const ISLER = [["fatura_vadesi_ertele", { sure: "ay" }, 3], ["fatura_vadesi_ayarla", { vade: "2027-02-01" }, 3], ["fatura_kategorisi", { kategori: GIDER[0].name }, 3], ["fatura_kontrol_edildi", {}, 2]] as const;
+    for (const [arac, ek, n] of ISLER) {
+      const iki = await acilmaz(arac, { tedarikci: "kuzey", ...ek });
+      assert.deepEqual([iki.soru?.field, [...iki.secenek!].sort()], ["tedarikci", ["Kuzey Peynir", "Kuzey Süt"]], arac);
+      const cok = await acilmaz(arac, { tedarikci: "Kuzey Süt", ...ek });
+      assert.deepEqual([cok.soru?.field, cok.secenek?.length], ["fatura", n], arac);
+      assert.equal((await ac(arac, { tedarikci: "Kuzey Süt", faturaNo: "ks-3", ...ek })).lines[0].to, "KS-3 (05.12.2026)", arac);
+      assert.match((await acilmaz(arac, { tedarikci: "Olmayan Gıda", ...ek })).message, /Olmayan Gıda/, arac);
+      assert.match((await acilmaz(arac, { tedarikci: "Kuzey Süt", faturaNo: "YOK-1", ...ek })).message, /bulunamadı/, arac);
+    }
+    await fatura({ supplier: "İkiz Gıda", invoiceNo: "IKZ", needsReview: true });
+    await fatura({ supplier: "İkiz Gıda", invoiceNo: "IKZ", needsReview: true });
+    for (const [arac, ek] of ISLER) {
+      const r = await acilmaz(arac, { tedarikci: "İkiz Gıda", ...ek });
+      assert.equal(r.soru, null, arac);
+      assert.match(r.message, /asistan ayıramaz.*\/panel\/faturalar/, arac);
+    }
+    await fatura({ supplier: "Ödenmiş Ambalaj", invoiceNo: "OA-1", unpaid: false });
+    for (const [arac, ek] of ISLER.slice(0, 2)) assert.match((await acilmaz(arac, { tedarikci: "Ödenmiş Ambalaj", ...ek })).message, /Bu fatura ödenmiş görünüyor; vadesi değişmez/, arac);
+    assert.match((await acilmaz("fatura_kontrol_edildi", { tedarikci: "Ödenmiş Ambalaj" })).message, /kontrol bekleyen fatura bulunamadı/);
+    // Kategoride sekizden çok fatura düğme olmaz: numarası ya da günü sorulur
+    for (let i = 1; i <= 9; i++) await fatura({ supplier: "Çok Faturalı", invoiceNo: `CF-${i}`, date: `2026-11-0${i}` });
+    const cok = await acilmaz("fatura_kategorisi", { tedarikci: "Çok Faturalı", kategori: GIDER[0].name });
+    assert.deepEqual([cok.soru?.field, cok.soru?.text, cok.secenek], ["fatura", "Çok Faturalı: 9 fatura var. Numarası ya da günü ne?", []]);
+    assert.match((await acilmaz("fatura_kategorisi", { tedarikci: "Çok Faturalı", kategori: GIDER[0].name }, { dil: "en" })).soru!.text, /has 9 invoices/);
+  });
+
+  test("vade: yazılı vadesi olmayan fatura tahmini gösterir, Geri al düğmesi çıkmaz ve vade hiçbir yoldan boşalmaz", async () => {
+    for (const [arac, girdi, hedef] of [["fatura_vadesi_ertele", { sure: "hafta" }, null], ["fatura_vadesi_ayarla", { vade: "2027-01-20" }, "2027-01-20"]] as const) {
+      await temizle();
+      const f = await fatura({ dueDate: null });
+      const { kart, out } = await yap(arac, { tedarikci: "Kuzey Süt", ...girdi });
+      const vade = kart.lines.find((l) => l.label === "Vade")!;
+      assert.match(vade.from!, /^\d{2}\.\d{2}\.2027 \(tahmini\)$|^\d{2}\.\d{2}\.2026 \(tahmini\)$/, arac);
+      assert.deepEqual([kart.undoable, out.undoUntil], [false, null], arac);
+      assert.equal(kart.undo, "Kartla geri alınmaz: faturanın yazılı vadesi yoktu. Değiştirmek için Faturalar › fatura › Vade.");
+      const yazilan = (await faturaSatiri(f.id)).dueDate;
+      assert.ok(yazilan && (hedef === null || yazilan === hedef), arac);
+      assert.equal((await geriAl(kart)).status, "refused", arac);
+      assert.equal((await faturaSatiri(f.id)).dueDate, yazilan, arac);
+    }
+  });
+
+  test("vade ayarla: faturanın gününden önce, iki yıldan sonra ve aynı gün kart açmaz; erteleme kartı vade ayarı değişince yazmaz", async () => {
+    await fatura();
+    assert.match((await acilmaz("fatura_vadesi_ayarla", { tedarikci: "Kuzey Süt", vade: "2026-12-01" })).message, /faturanın gününden \(02\.12\.2026\) önce olamaz/);
+    assert.match((await acilmaz("fatura_vadesi_ayarla", { tedarikci: "Kuzey Süt", vade: "2028-12-19" })).message, /en çok iki yıl sonrası/);
+    assert.match((await acilmaz("fatura_vadesi_ayarla", { tedarikci: "Kuzey Süt", vade: "2027-01-10" })).message, /zaten bu gün/);
+    await temizle();
+    const f = await fatura({ dueDate: null });
+    const kart = await ac("fatura_vadesi_ertele", { tedarikci: "Kuzey Süt", sure: "ay" });
+    // Tedarikçinin kartına vade günü yazıldı: tahmin ve ertelenen gün değişti
+    await db.insert(s.suppliers).values({ name: "Kuzey Süt", key: "kuzey süt", paymentTermDays: 75 });
+    const out = await onayla(kart);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /gün ya da vade ayarı değişti/);
+    assert.equal((await faturaSatiri(f.id)).dueDate, null);
+  });
+
+  test("kategori: kapalı ay ve faturasız alımı bağlı fatura kart açmaz, arada kapanan ay yazdırmaz; kafe dışı kategori stok uyarısı taşır; pasif kategori önerilmez", async () => {
+    const f = await fatura({ date: "2026-10-12" });
+    await ayKapat("2026-10");
+    assert.match((await acilmaz("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: GIDER[0].name })).message, /Ekim 2026/);
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    const kart = await ac("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: KAFE_DISI.name });
+    assert.match(kart.warnings.join(" | "), /Stok miktarları bu fatura için yeniden hesaplanır/);
+    await ayKapat("2026-10");
+    const out = await onayla(kart);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /Ekim 2026/);
+    assert.equal((await faturaSatiri(f.id)).category, MAL.key);
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    // Kart yapıldıktan sonra ay kapandıysa Geri al da yazmaz
+    const { kart: yapilan } = await yap("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: GIDER[0].name });
+    await ayKapat("2026-10");
+    const geri = await geriAl(yapilan);
+    assert.equal(geri.status, "done", geri.message);
+    assert.match(geri.message, /Ekim 2026/);
+    assert.equal((await faturaSatiri(f.id)).category, GIDER[0].key);
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+
+    // Faturasız alımı bağlı fatura komisyona alınamaz (E-45); eylemin kendi sözüyle
+    const [kartId] = await db.insert(s.suppliers).values({ name: "Kuzey Süt", key: "kuzey süt" }).returning({ id: s.suppliers.id });
+    await db.insert(s.supplierEntries).values({ supplierId: kartId.id, kind: "borc", costMode: "fatura", date: "2026-10-10", amount: 600, description: "Süt", invoiceId: f.id, createdByName: "Veli" });
+    const ret = await acilmaz("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: KOMISYON.name });
+    const eylem = await invoices.setInvoiceCategory([{ id: f.id, category: KOMISYON.key }]);
+    assert.equal(eylem.ok, false);
+    assert.ok(ret.message.includes(eylem.ok ? "" : eylem.error.replace(/ Kategori değişmedi\.$/, "")), `${ret.message} ↔ ${JSON.stringify(eylem)}`);
+
+    // Pasif kategori aday değildir
+    await db.update(s.invoiceCategories).set({ active: false }).where(eq(s.invoiceCategories.key, GIDER[1].key));
+    try {
+      assert.match((await acilmaz("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: GIDER[1].name })).message, /Kategoriler: /);
+    } finally {
+      await db.update(s.invoiceCategories).set({ active: true });
+    }
+    // Aynı kategori: bekliyorsa kontrol kartına yönlenir, beklemiyorsa değişiklik yok
+    assert.match((await acilmaz("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: GIDER[0].name })).message, /zaten/);
+    await db.update(s.invoices).set({ needsReview: true });
+    assert.match((await acilmaz("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: GIDER[0].name })).message, /is=kontrol_edildi/);
+  });
+
+  test("kategori: faturasız alım kart açıkken bağlanırsa eylem reddeder; İngilizce gören kişi nedeni iki yerde de İngilizce okur", async () => {
+    const f = await fatura();
+    me = { ...ali, locale: "en" };
+    const kart = await ac("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: KOMISYON.name }, { dil: "en" });
+    const [kartId] = await db.insert(s.suppliers).values({ name: "Kuzey Süt", key: "kuzey süt" }).returning({ id: s.suppliers.id });
+    await db.insert(s.supplierEntries).values({ supplierId: kartId.id, kind: "borc", costMode: "fatura", date: "2026-12-01", amount: 600, description: "Süt", invoiceId: f.id, createdByName: "Veli" });
+    const neden =
+      `Kuzey Süt KS-104: a purchase without an invoice is linked to it (Süt). An invoice in ${KOMISYON.name} isn’t part of the café’s goods purchases, so the linked purchase would drop out of income & expenses. ` +
+      "Remove the link in the supplier’s account entries first. The category wasn’t changed.";
+    const once = await tablolar();
+    const out = await onayla(kart, { dil: "en" });
+    assert.equal(out.status, "failed", out.message);
+    assert.equal(out.message, neden);
+    assert.deepEqual(await tablolar(), once);
+    assert.equal((await acilmaz("fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: KOMISYON.name }, { dil: "en" })).message, neden);
+  });
+
+  test("kategori ve kontrol: kalemi hammaddeye bağlı komisyon faturası kontrolde kalır; kart ve ileti bunu söyler, 'mal alışı sayılmasın' kararı verilmez", async () => {
+    const f = await stokluFatura();
+    // Kontrol kartı açılmaz
+    assert.match((await acilmaz("fatura_kontrol_edildi", { tedarikci: "Aracı Pazar" })).message, /Kalemi hammaddeye bağlı ama kategorisi mal alışı değil: önce kategoriyi değiştirin/);
+    // Kart açıkken kalemi bağlandıysa eylem onu kontrolde tutar: kart "yapıldı" demez
+    await db.delete(s.parasutProductLinks);
+    const kart = await ac("fatura_kontrol_edildi", { tedarikci: "Aracı Pazar" });
+    const [line] = await db.select().from(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, f.id));
+    const [ing] = await db.select().from(s.ingredients).where(sql`name like 'Bağlı Süt%'`);
+    await db.insert(s.parasutProductLinks).values({ productKey: line.productKey, productName: "SÜT 1 L", ingredientId: ing.id, factor: 1000 });
+    const out = await onayla(kart);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /önce kategoriyi değiştirin/);
+    assert.deepEqual([(await faturaSatiri(f.id)).needsReview, (await tablolar()).kalsin], [true, []]);
+
+    // Mal alışından komisyona alınan fatura kontrolde kalır: ileti söyler, doğrulama bunu fark saymaz
+    await db.update(s.invoices).set({ category: MAL.key, needsReview: false });
+    const { kart: k2, out: o2 } = await yap("fatura_kategorisi", { tedarikci: "Aracı Pazar", kategori: KOMISYON.name });
+    assert.equal(o2.message, "Kategori değişti ama fatura kontrolde kaldı: kalemi hammaddeye bağlı, kategorisi mal alışı değil.");
+    assert.equal((await faturaSatiri(f.id)).needsReview, true);
+    await geriAl(k2);
+    assert.deepEqual([(await faturaSatiri(f.id)).category, (await faturaSatiri(f.id)).needsReview], [MAL.key, false]);
+
+    // Karttan sonra "Kalsın" denmişse (kontrol kapandı, karar yeni kategori için verildi) Geri al o kararı silmez
+    const { kart: kalan } = await yap("fatura_kategorisi", { tedarikci: "Aracı Pazar", kategori: KOMISYON.name });
+    await db.update(s.invoices).set({ needsReview: false });
+    await durumYaz("invoices.stockOnlyAccepted", [f.id]);
+    const once = await tablolar();
+    assert.match((await geriAl(kalan)).message, /Faturanın kategorisi ya da kontrolü bu arada değişmiş; geri alınmadı/);
+    assert.deepEqual(await tablolar(), once);
+
+    // Kararı verilmiş fatura: kart kararın düşeceğini söyler; Geri al kategoriyi döndürür, kararın gelmediğini de söyler
+    await db.update(s.invoices).set({ category: KOMISYON.key, needsReview: false });
+    await durumYaz("invoices.stockOnlyAccepted", [f.id]);
+    const { kart: k3 } = await yap("fatura_kategorisi", { tedarikci: "Aracı Pazar", kategori: GIDER[0].name });
+    assert.match(k3.warnings.join(" | "), /“mal alışı sayılmasın” kararı düşer; Geri al kararı geri getirmez/);
+    const g3 = await geriAl(k3);
+    assert.equal(g3.message, "Faturanın eski kategorisi geri yazıldı; “mal alışı sayılmasın” kararınız geri gelmedi, fatura kontrol bekliyor.");
+    assert.deepEqual([(await faturaSatiri(f.id)).category, (await faturaSatiri(f.id)).needsReview, (await tablolar()).kalsin], [KOMISYON.key, true, []]);
+  });
+
+  // ------------------------------------------------ kasadan alım: özel kurallar
+
+  test("kasadan alım bulma: aynı günün iki satırı yeriyle sorulur, modelin metninde yer yok; başka gün, tutar ve şube bulunmaz", async () => {
+    await kasadanAlim();
+    await kasadanAlim({ store: "Sahil Kırtasiye", amount: 95 });
+    await kasadanAlim({ store: null, amount: 70, branchId: "marina" });
+    for (const [arac, ek] of [["kasadan_alim_gidere_yaz", { kategori: "Market" }], ["kasadan_alim_listeden_cikar", {}]] as const) {
+      const r = await acilmaz(arac, { gun: "2026-12-04", ...ek });
+      assert.deepEqual([r.soru?.field, r.secenek?.map(duz)], ["satir", ["04.12.2026 · Köşe Yapı · 480,00 ₺ · Tuzla", "04.12.2026 · Sahil Kırtasiye · 95,00 ₺ · Tuzla"]], arac);
+      // Alışverişin yeri modele gitmez (okuma aracıyla aynı kural)
+      assert.doesNotMatch(r.message, /Köşe Yapı|Sahil/, arac);
+      assert.match(duz(r.message), /04\.12\.2026 · 480,00 ₺ · Tuzla/);
+      const tumu = await acilmaz(arac, { gun: "2026-12-04", ...ek }, { kapsam: ALL_BRANCHES });
+      assert.equal(tumu.secenek?.length, 3, arac);
+      assert.match(duz(tumu.secenek![2]), /yeri yazılmamış · 70,00 ₺ · Marina/);
+      assert.equal((await ac(arac, { gun: "2026-12-04", sube: "Marina", ...ek }, { kapsam: ALL_BRANCHES })).branch, "Marina", arac);
+      assert.match((await acilmaz(arac, { gun: "2026-12-05", ...ek })).message, /05\.12\.2026 günü faturası beklenen kasadan alım yok/, arac);
+      assert.match((await acilmaz(arac, { gun: "2026-12-04", tutar: 12, ...ek })).message, /bulunamadı/, arac);
+      assert.equal((await ac(arac, { gun: "2026-12-04", tutar: 95, ...ek })).lines[1].yalnizKart, true, arac);
+    }
+    // Aynı gün, yer ve tutar: soruyla ayrılmaz
+    await temizle();
+    await kasadanAlim();
+    await kasadanAlim();
+    const ikiz = await acilmaz("kasadan_alim_listeden_cikar", { gun: "2026-12-04" });
+    assert.equal(ikiz.soru, null);
+    assert.match(ikiz.message, /asistan ayıramaz/);
+  });
+
+  test("gidere yazma: gider fişin gününe yazılır; yeni alımda uyarır; kapalı ayda kart açılmaz, onayla yazım arasında kapanan ayda da yazılmaz", async () => {
+    await kasadanAlim({ date: "2026-12-17", receiptDate: "2026-12-16" });
+    const { kart } = await yap("kasadan_alim_gidere_yaz", { gun: "2026-12-17", kategori: "Onarım" });
+    assert.match(kart.warnings.join(" | "), /Fatura birkaç gün içinde gelebilir/);
+    assert.equal(kart.undo, "Kartla geri alınmaz: Aylık harcamalar › kayıt › Sil; satır yeniden faturasını bekler.");
+    assert.equal((await tablolar()).gider[0].date, "2026-12-16");
+    // Kartın dediği yol doğru: gider silinince alım yeniden bekler (ekranın işi; asistanda bu yol yok)
+    await temizle();
+    await kasadanAlim({ date: "2026-10-20" });
+    await ayKapat("2026-10");
+    assert.match((await acilmaz("kasadan_alim_gidere_yaz", { gun: "2026-10-20", kategori: "Market" })).message, /Ekim 2026 kapalı: yazılan harcama hesaba girmez, karar bekler/);
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    const kart2 = await ac("kasadan_alim_gidere_yaz", { gun: "2026-10-20", kategori: "Market" });
+    // Bayatlık denetiminden sonra, yazımdan önce kapanan ay: uyarlayıcı yazımdan hemen önce yeniden bakar
+    const once = await tablolar();
+    const out = await aradaBuOlurken("kasadan_alim_gidere_yaz", () => ayKapat("2026-10"), kart2);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /Ekim 2026 kapalı/);
+    assert.deepEqual(await tablolar(), once);
+  });
+
+  test("listeden çıkarma: iki kez sayılan satırda kart açılmaz; Geri al faturasına bağlanmış satırın bağını kesmez", async () => {
+    // İki kez sayılan: gideri yazılmış, sonra faturası gelmiş (eylem bunu "Ayrı alım" diye kabul eder, kart etmez)
+    const ikiKezSay = async (id: number) => {
+      await db.insert(s.expenseEntries).values({ date: "2026-12-04", categoryId: market, amount: 480, cashOutId: id, branchId: "tuzla" });
+      await fatura({ supplier: "Köşe Yapı", invoiceNo: "KY-9", date: "2026-12-04", amount: 480, payable: 480, dueDate: null });
+    };
+    await ikiKezSay((await kasadanAlim()).id);
+    const { loadCashOutInvoiceState } = await import("../src/server/data/cash-out-invoices");
+    assert.equal((await loadCashOutInvoiceState()).duplicates.length, 1);
+    await acilmaz("kasadan_alim_listeden_cikar", { gun: "2026-12-04" });
+
+    // Bayatlık denetiminden sonra, yazımdan önce iki kez sayılana dönen satır da çıkarılmaz
+    await temizle();
+    const c = await kasadanAlim();
+    const arada = await aradaBuOlurken("kasadan_alim_listeden_cikar", () => ikiKezSay(c.id), await ac("kasadan_alim_listeden_cikar", { gun: "2026-12-04" }));
+    assert.equal(arada.status, "failed", arada.message);
+    assert.match(arada.message, /Bu alım artık beklemiyor/);
+    assert.deepEqual((await tablolar()).isaret, []);
+
+    await temizle();
+    const d = await kasadanAlim();
+    const { kart } = await yap("kasadan_alim_listeden_cikar", { gun: "2026-12-04" });
+    // Sonra "Faturalar'a ekle" ile faturasına bağlandı: Geri al işareti silseydi alım iki kez sayılırdı
+    const f = await fatura({ supplier: "Başka Unvan", invoiceNo: "BU-1", date: "2026-12-04", amount: 480, payable: 480 });
+    await durumYaz(HANDLED, [{ id: d.id, by: "Veli", at: NOW, invoiceId: f.id }]);
+    const geri = await geriAl(kart);
+    assert.equal(geri.status, "done", geri.message);
+    assert.deepEqual((await tablolar()).isaret, [{ id: d.id, by: "Veli", invoiceId: f.id }], "faturanın bağı yerinde");
+    // Kartın yanındaki ekran eylemi olduğu gibi çalışır
+    assert.equal((await alimlar.dismissCashOutInvoices({ ids: [d.id], undo: true })).ok, true);
+    assert.deepEqual((await tablolar()).isaret, []);
+  });
+
+  test("silen yollar: hiçbir kart ve Geri al bir satır eksiltmez (bütün kartlar aynı tablolarda art arda)", async () => {
+    await hatirlatici();
+    await hatirlatici({ title: "Depo kirası", kind: "kira", dueDate: "2027-01-05" });
+    await db.insert(s.fixedExpenses).values({ name: "Güvenlik hizmeti", section: "genel", amount: 1_000, vatRate: 0.2, branchId: "tuzla" });
+    await fatura({ needsReview: true });
+    await kasadanAlim();
+    let once = await tablolar();
+    for (const [arac, girdi] of [
+      ["hatirlatici_duzenle", { hatirlatici: "Depo kirası", tarih: "2027-01-09" }],
+      ["hatirlatici_ertele", { hatirlatici: "Yazılım ücreti", sure: "hafta" }],
+      ["hatirlatici_kapat", { hatirlatici: "Depo kirası" }],
+      ["sabit_giderden_hatirlatici", { gider: "Güvenlik hizmeti", ilkTarih: "2027-01-15" }],
+      ["fatura_vadesi_ertele", { tedarikci: "Kuzey Süt", sure: "ay" }],
+      ["fatura_vadesi_ayarla", { tedarikci: "Kuzey Süt", vade: "2027-01-25" }],
+      ["fatura_kontrol_edildi", { tedarikci: "Kuzey Süt" }],
+      ["fatura_kategorisi", { tedarikci: "Kuzey Süt", kategori: GIDER[0].name }],
+      ["kasadan_alim_listeden_cikar", { gun: "2026-12-04" }],
+      ["kasadan_alim_gidere_yaz", { gun: "2026-12-04", kategori: "Market" }],
+    ] as const) {
+      const { kart } = await yap(arac, girdi);
+      const sonra = await tablolar();
+      eksilmedi(once, sonra, arac);
+      assert.ok(sonra.fatura.every((f) => f.dueDate !== null), `${arac}: vade boşalmaz`);
+      await geriAl(kart);
+      const son = await tablolar();
+      eksilmedi(sonra, son, `${arac} geri al`);
+      assert.ok(son.fatura.every((f) => f.dueDate !== null), `${arac} geri al: vade boşalmaz`);
+      once = son;
+    }
+    assert.equal((await db.select().from(s.assistantOps).where(and(eq(s.assistantOps.status, "undone")))).length, 9);
+  });
+});

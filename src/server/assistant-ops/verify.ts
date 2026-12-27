@@ -3,12 +3,15 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 
 import type { OpName } from "@/lib/assistant/op-specs";
+import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
 import { paraDilde } from "@/lib/dil/ortak-bicim";
 import { miktarBirimi } from "@/lib/dil/birim";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
+import { categoryName } from "@/lib/invoice-categories";
 import { cleanName } from "@/lib/mcp/answers/common";
 import { ANA_PARA_BICIMI, subeninParasi } from "@/lib/para";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
@@ -18,9 +21,11 @@ import { payAt, sameTimeline, type PayTimeline } from "@/lib/staff-pay";
 import { dayLong, formatShiftCell, parseShiftCell, weekDays } from "@/lib/vardiya";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { readInvoiceCategories } from "@/server/invoice-categories";
 import { settingVersionState } from "@/server/setting-versions";
 import { readSiteSnapshot } from "@/server/site-menu/sync";
 
+import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
@@ -414,6 +419,143 @@ const monthSetting: OpVerifier<{ key: string; value: number; month: string; only
   };
 };
 
+// ---------------------------------------------------------------- Var olan hatırlatıcı (T24)
+
+/** Hatırlatıcının beklenen hâlden farkları: kartın yazdığı alanlar da, dokunmaması gerekenler de */
+function hatirlaticiFarki(now: HatirlaticiHali, beklenen: HatirlaticiHali, dil: Dil | undefined, haric: readonly (keyof HatirlaticiHali)[] = []): string[] {
+  const { m, o, e, tl, diff, text, day, same } = yazi(dil);
+  const { etiket: et } = odemeKartMetin(dil ?? "tr");
+  const tutar = (n: number | null) => (n === null ? m.yok : tl(n, 2));
+  const alan: Partial<Record<keyof HatirlaticiHali, () => string[]>> = {
+    title: () => text(e.baslik, now.title, beklenen.title),
+    kind: () => same(e.tur, now.kind === beklenen.kind),
+    amount: () => diff(e.tutar, tutar(now.amount), tutar(beklenen.amount), now.amount === beklenen.amount || (now.amount !== null && beklenen.amount !== null && near(now.amount, beklenen.amount))),
+    dueDate: () => day(et.siradakiGun, now.dueDate, beklenen.dueDate),
+    anchorDate: () => same(et.ayGunu, now.anchorDate === beklenen.anchorDate),
+    repeat: () => same(e.tekrar, now.repeat === beklenen.repeat),
+    remindDaysBefore: () => diff(e.hatirlatma, o.hatirlatici.gunOnce(now.remindDaysBefore), o.hatirlatici.gunOnce(beklenen.remindDaysBefore)),
+    note: () => text(e.aciklama, now.note, beklenen.note),
+    branchId: () => same(e.sube, now.branchId === beklenen.branchId),
+    active: () => (now.active === beklenen.active ? [] : [now.active ? m.hatirlaticiAcik : m.hatirlaticiKapali]),
+  };
+  return (Object.keys(alan) as (keyof HatirlaticiHali)[]).flatMap((k) => (haric.includes(k) ? [] : alan[k]!()));
+}
+
+const reminderEdit: OpVerifier<{ reminderId: number; values: Partial<HatirlaticiHali> }, HatirlaticiHali> = async (args, before, ctx) => {
+  const { m, missing } = yazi(ctx.dil);
+  const now = await hatirlaticiOku(args.reminderId);
+  if (!now) return missing(m.hatirlatici);
+  // Gün elle değişince tekrarın bağlandığı gün de değişir (eylemin işi); gün değişmediyse yerinde kalmalı
+  const diffs = hatirlaticiFarki(now, { ...before, ...args.values }, ctx.dil, args.values.dueDate === before.dueDate ? [] : ["anchorDate"]);
+  return { diffs, undo: { ...(ctx.undo as object | null), after: now } };
+};
+
+const reminderPostpone: OpVerifier<{ reminderId: number; target: string; next: string | null }, HatirlaticiHali> = async (args, before, ctx) => {
+  const { m, missing, day } = yazi(ctx.dil);
+  const { etiket: et, fark } = odemeKartMetin(ctx.dil ?? "tr");
+  const now = await hatirlaticiOku(args.reminderId);
+  if (!now) return missing(m.hatirlatici);
+  const undo = { ...(ctx.undo as object | null), after: now };
+  // Tek seferlikte gün ve notu eylem yazar ("asıl tarih"); tekrarlıda seri yalnız sıradaki döneme geçer
+  if (args.next === null) return { diffs: hatirlaticiFarki(now, { ...before, dueDate: args.target }, ctx.dil, ["anchorDate", "note"]), undo };
+  const seri = hatirlaticiFarki(now, { ...before, dueDate: args.next }, ctx.dil, ["amount"]);
+  const createdId = (ctx.undo as { createdId?: number | null } | null)?.createdId ?? null;
+  const kopya = createdId === null ? null : await hatirlaticiOku(createdId);
+  if (!kopya) return { diffs: [...seri, ...missing(et.kopya)], undo };
+  // Kopyanın adı, günü, tutarı ve şubesi serininkiyle aynı olmalı
+  const farklar = [
+    ...day(et.buDonem, kopya.dueDate, args.target),
+    ...hatirlaticiFarki(kopya, { ...before, repeat: "none" }, ctx.dil, ["dueDate", "anchorDate", "note", "active"]),
+    ...(kopya.active ? [] : [fark.kopyaKapali]),
+  ];
+  return { diffs: [...seri, ...farklar], undo: { ...undo, kopya } };
+};
+
+const reminderClose: OpVerifier<{ reminderId: number }, HatirlaticiHali> = async (args, before, ctx) => {
+  const { m, missing } = yazi(ctx.dil);
+  const now = await hatirlaticiOku(args.reminderId);
+  if (!now) return missing(m.hatirlatici);
+  return { diffs: hatirlaticiFarki(now, { ...before, active: false }, ctx.dil), undo: { ...(ctx.undo as object | null), after: now } };
+};
+
+const fixedReminder: OpVerifier<{ title: string; dueDate: string; branchId: string | null }, { maxId: number; gider: SabitGiderHali }> = async (args, before, ctx) => {
+  const { m, missing } = yazi(ctx.dil);
+  const id = (ctx.undo as { reminderId?: number } | null)?.reminderId ?? (await createdReminderId(args, before.maxId));
+  const now = id ? await hatirlaticiOku(id) : null;
+  if (!now) return missing(m.eklenenHatirlatici);
+  const { gider } = before;
+  // Notu, kaç gün önce haber vereceğini ve bağlandığı günü eylem seçer: kart onları göstermez
+  const beklenen: HatirlaticiHali = { ...now, title: args.title, kind: gider.kind, amount: gider.amount, dueDate: args.dueDate, repeat: gider.repeat ?? now.repeat, branchId: args.branchId, active: true };
+  return { diffs: hatirlaticiFarki(now, beklenen, ctx.dil), undo: { reminderId: id, after: now } };
+};
+
+// ---------------------------------------------------------------- Var olan fatura (T24)
+
+type VadeBefore = Pick<FaturaHali, "dueDate">;
+
+/** İki vade kartının ortak denetimi: vade yazıldı, fatura hâlâ ödenmemiş. Yazılı vadesi olmayan faturada geri al görüntüsü yoktur (null kalır) */
+function vadeFarki(now: FaturaHali, dueDate: string, before: VadeBefore, undo: unknown, dil: Dil | undefined) {
+  const { m, day } = yazi(dil);
+  return {
+    diffs: [...day(odemeKartMetin(dil ?? "tr").etiket.vade, now.dueDate, dueDate), ...(now.unpaid ? [] : [m.faturaOdenmis])],
+    undo: before.dueDate === null ? null : { ...(undo as object | null), after: now },
+  };
+}
+
+const invoicePostpone: OpVerifier<{ invoiceId: number; dueDate: string }, VadeBefore> = async (args, before, ctx) => {
+  const { e, missing } = yazi(ctx.dil);
+  const now = await faturaOku(args.invoiceId);
+  return now ? vadeFarki(now, args.dueDate, before, ctx.undo, ctx.dil) : missing(e.fatura);
+};
+
+const invoiceDue: OpVerifier<{ invoiceId: number; dueDate: string }, VadeBefore> = async (args, before, ctx) => {
+  const { e, missing } = yazi(ctx.dil);
+  const now = await faturaOku(args.invoiceId);
+  return now ? vadeFarki(now, args.dueDate, before, ctx.undo, ctx.dil) : missing(e.fatura);
+};
+
+const invoiceCategory: OpVerifier<{ invoiceId: number; category: string }, unknown> = async (args, _before, ctx) => {
+  const { e, diff, missing } = yazi(ctx.dil);
+  const now = await faturaOku(args.invoiceId);
+  if (!now) return missing(e.fatura);
+  const cats = await readInvoiceCategories(db());
+  // Kontrolde kalması fark değildir: kalemi hammaddeye bağlı komisyon faturasını eylem kontrolde tutar, ileti söyler
+  return {
+    diffs: diff(e.kategori, cleanName(categoryName(cats, now.category)), cleanName(categoryName(cats, args.category)), now.category === args.category),
+    undo: { ...(ctx.undo as object | null), after: now },
+  };
+};
+
+const invoiceCheck: OpVerifier<{ invoiceId: number }, { category: string }> = async (args, before, ctx) => {
+  const { e, same, missing } = yazi(ctx.dil);
+  const now = await faturaOku(args.invoiceId);
+  if (!now) return missing(e.fatura);
+  return { diffs: [...(now.needsReview ? [odemeKartMetin(ctx.dil ?? "tr").fark.kontroldeKaldi] : []), ...same(e.kategori, now.category === before.category)], undo: { ...(ctx.undo as object | null), after: now } };
+};
+
+// ---------------------------------------------------------------- Faturası beklenen kasadan alım (T24)
+
+const cashOutExpense: OpVerifier<{ cashOutId: number; categoryId: number; amount: number; expenseDay: string; branchId: string }, unknown> = async (args, _before, ctx) => {
+  const { m, e, dil, diff, day, same, missing } = yazi(ctx.dil);
+  const now = await alimGideri(args.cashOutId, ctx.made ?? undefined);
+  if (!now) return missing(m.harcamadakiGider);
+  const tutar = await money(now.branchId, dil);
+  const kategori = async (id: number) => {
+    const [c] = await db().select({ name: s.expenseCategories.name }).from(s.expenseCategories).where(eq(s.expenseCategories.id, id)).limit(1);
+    return c ? cleanName(kayitliKategori(c.name, dil)) : m.yok;
+  };
+  const kategoriFarki = now.categoryId === args.categoryId ? [] : diff(m.giderKategorisi, await kategori(now.categoryId), await kategori(args.categoryId), false);
+  return [...diff(m.giderTutari, tutar(now.amount), tutar(args.amount), near(now.amount, args.amount)), ...kategoriFarki, ...day(e.giderinGunu, now.date, args.expenseDay), ...same(e.sube, now.branchId === args.branchId)];
+};
+
+const cashOutDismiss: OpVerifier<{ cashOutId: number }, unknown> = async (args, _before, ctx) => {
+  const { missing, m } = yazi(ctx.dil);
+  const { fark } = odemeKartMetin(ctx.dil ?? "tr");
+  const [isaret, bekliyor] = await Promise.all([alimIsareti(args.cashOutId), bekleyenAlim(args.cashOutId)]);
+  if (bekliyor) return { diffs: [fark.listede], undo: { ...(ctx.undo as object | null), isaret } };
+  return isaret === "yok" ? missing(m.kasaSatiri) : [];
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -438,4 +580,14 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   recete_degisikligi_oner: recipeProposal,
   sayim_miktari: stockCount,
   aylik_ayar_degistir: monthSetting,
+  hatirlatici_duzenle: reminderEdit,
+  hatirlatici_ertele: reminderPostpone,
+  hatirlatici_kapat: reminderClose,
+  sabit_giderden_hatirlatici: fixedReminder,
+  fatura_vadesi_ertele: invoicePostpone,
+  fatura_vadesi_ayarla: invoiceDue,
+  fatura_kategorisi: invoiceCategory,
+  fatura_kontrol_edildi: invoiceCheck,
+  kasadan_alim_gidere_yaz: cashOutExpense,
+  kasadan_alim_listeden_cikar: cashOutDismiss,
 };

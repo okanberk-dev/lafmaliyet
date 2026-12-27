@@ -6,7 +6,7 @@ import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
-import { OP_INPUTS, PLAN_INPUT, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
+import { islemeCevir, IslemHatasi, OP_INPUTS, PLAN_KAYDI, PLAN_TOOL, type OpAracAdi, type OpName } from "@/lib/assistant/op-specs";
 import { clashMessage, planCardBody, planClash, planReads, planShortId, readsWarning, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan } from "@/lib/assistant/plan-steps";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
@@ -73,8 +73,18 @@ function ownBranch(me: PlanUser, branch: string | null): void {
   if (me.role !== "admin" && branch !== me.branchId) throw new ToolInputError(OWN_BRANCH_ONLY);
 }
 
+/** Gruplu araç → kart ve kendi girdisi (op-specs.ts › islemeCevir); çevrilemeyen girdinin metnini model okur */
+function cevir(arac: OpAracAdi, raw: unknown): { name: OpName; input: unknown } {
+  try {
+    return islemeCevir(arac, raw);
+  } catch (e) {
+    throw e instanceof IslemHatasi ? new ToolInputError(`Girdi geçersiz: ${e.message}`) : e;
+  }
+}
+
 /**
- * Modelin girdisinden onay kartı: rol, şema (yeniden), önizleme, plan satırı. Kart açılamıyorsa (bulunamadı, değişiklik
+ * Modelin girdisinden onay kartı: rol, şema (yeniden), önizleme, plan satırı. `arac`: kartın adı ya da onu taşıyan gruplu
+ * araç; saklanan plan her zaman kartın adını taşır. Kart açılamıyorsa (bulunamadı, değişiklik
  * yok) ToolInputError: metni asistana döner. Belirsizlikte (birden çok aday, şube, hafta sınırında gün, tekrar) onun alt
  * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için.
  * `dil`: kartın dili (isteyenin panel dili); İngilizce kart bunu `card.dil`de taşır, Türkçe kart eskisiyle aynıdır.
@@ -82,7 +92,7 @@ function ownBranch(me: PlanUser, branch: string | null): void {
  */
 export async function planOp(
   me: PlanUser,
-  name: OpName,
+  arac: OpAracAdi,
   raw: unknown,
   ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; oneri?: true; dil?: Dil },
 ): Promise<OpCard> {
@@ -91,9 +101,10 @@ export async function planOp(
   // Rol araç listesi kurulurken de denetlenir (uç personele kapalı, müdüre yalnız kendi araçları); burada ikinci kez,
   // sözleşmenin roles'uyla (AS1-6)
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
+  const { name, input: girdi } = cevir(arac, raw);
   if (!opAllowed(name, me.role)) throw new KartReddi(red.rolBu);
   // dil-sabit: girdinin şeması
-  const parsed = OP_INPUTS[name].safeParse(raw);
+  const parsed = OP_INPUTS[name].safeParse(girdi);
   // Şemanın iletisini yalnız model okur (planSteps'te de öyle): İngilizce görene kisiyeRet'in genel sözü gider
   if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
   const input = parsed.data;
@@ -140,18 +151,28 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
   const dil = ctx.dil ?? "tr";
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   // dil-sabit: girdinin şeması
-  const parsed = PLAN_INPUT.safeParse(raw);
+  const parsed = PLAN_KAYDI.safeParse(raw);
   if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
   const steps: { name: OpName; input: unknown }[] = [];
-  for (const [i, a] of parsed.data.adimlar.entries()) {
+  for (const [i, adim] of parsed.data.adimlar.entries()) {
     const k = i + 1;
-    if (!opAllowed(a.islem, me.role)) throw new ToolInputError(`${k}. adım (${a.islem}): bu işlemin kartını bu rol açamaz.`);
+    let ham: unknown;
+    try {
+      ham = JSON.parse(adim.girdi);
+    } catch {
+      throw new ToolInputError(`${k}. adımın girdisi (${adim.islem}) tek bir JSON nesnesi olmalı.`);
+    }
+    // Gruplu aracın adı önce karta çevrilir; rol, şema ve saklanan adım kartın adıyladır
+    let a: { islem: OpName };
     let json: unknown;
     try {
-      json = JSON.parse(a.girdi);
-    } catch {
-      throw new ToolInputError(`${k}. adımın girdisi (${a.islem}) tek bir JSON nesnesi olmalı.`);
+      const c = islemeCevir(adim.islem, ham);
+      a = { islem: c.name };
+      json = c.input;
+    } catch (e) {
+      throw e instanceof IslemHatasi ? new ToolInputError(`${k}. adımın girdisi geçersiz (${adim.islem}): ${e.message}`) : e;
     }
+    if (!opAllowed(a.islem, me.role)) throw new ToolInputError(`${k}. adım (${a.islem}): bu işlemin kartını bu rol açamaz.`);
     // dil-sabit: girdinin şeması
     const input = OP_INPUTS[a.islem].safeParse(json);
     if (!input.success) {
@@ -194,7 +215,8 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
   const { id } = await createStepPlan({
     userId: me.id,
     tool: PLAN_TOOL,
-    input: parsed.data,
+    // Saklanan plan kartların adını ve kendi girdilerini taşır (gruplu aracın adı ve `is` değeri değil)
+    input: { ...parsed.data, adimlar: steps.map((st) => ({ islem: st.name, girdi: JSON.stringify(st.input) })) },
     preview: { card: body, steps: steps.length },
     // Bütün adımlar aynı şubedeyse o (kalıcı silme planı onunla bulur); değilse boş, her adım kendi şubesiyle
     branch: common.size === 1 ? [...common][0] : null,

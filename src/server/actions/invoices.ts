@@ -335,7 +335,7 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
         await lockedInvoiceCategories(tx, [data.category]);
         if (linkedInvoiceProblem(cats, cur, nextLink)) {
           const locked = await tx.select().from(s.invoices).where(eq(s.invoices.id, id)).for("update");
-          await assertLinkedStayLinkable(tx, cats, locked, () => nextLink, () => "Fatura kaydedilmedi.");
+          await assertLinkedStayLinkable(tx, cats, locked, () => nextLink, (_, m) => m.faturaKaldi);
         }
         await tx.update(s.invoices).set(set).where(eq(s.invoices.id, id));
       });
@@ -442,27 +442,32 @@ async function assertLinkedStayLinkable(
   cats: InvoiceCategories,
   rows: readonly LinkGuardRow[],
   next: (r: LinkGuardRow) => { category: string; payable: number },
-  /** Reddin son cümlesi: neyin değişmediği ve ne yapılmalı (reddedilen fatura sayısıyla) */
-  kept: (blocked: number) => string,
+  /** Reddin son cümlesi: neyin değişmediği ve ne yapılmalı (reddedilen fatura sayısıyla), ret metinlerinin dilinde */
+  kept: (blocked: number, m: ReturnType<typeof kararHata>["bagliAlim"]) => string,
 ) {
-  const risky = rows.map((r) => ({ r, reason: linkedInvoiceProblem(cats, r, next(r)) })).filter((x): x is { r: LinkGuardRow; reason: string } => x.reason !== null);
+  const risky = rows.filter((r) => linkedInvoiceProblem(cats, r, next(r)) !== null);
   if (!risky.length) return;
   const debts = await tx
     .select({ invoiceId: s.supplierEntries.invoiceId, description: s.supplierEntries.description, date: s.supplierEntries.date })
     .from(s.supplierEntries)
-    .where(and(inArray(s.supplierEntries.invoiceId, risky.map((x) => x.r.id)), eq(s.supplierEntries.kind, "borc")))
+    .where(and(inArray(s.supplierEntries.invoiceId, risky.map((r) => r.id)), eq(s.supplierEntries.kind, "borc")))
     .orderBy(s.supplierEntries.date, s.supplierEntries.id);
-  const blocked = risky.filter((x) => debts.some((d) => d.invoiceId === x.r.id));
+  const blocked = risky.filter((r) => debts.some((d) => d.invoiceId === r.id));
   if (!blocked.length) return;
   throw new UserError(
-    linkedInvoiceRefusal({
-      blocked: blocked.map((b) => ({
-        invoice: `${splitSupplier(b.r.supplier).base} ${invoiceLabel(b.r)}`,
-        purchases: debts.filter((d) => d.invoiceId === b.r.id).map((d) => debtLabel(d)),
-        reason: b.reason,
-      })),
-      kept: kept(blocked.length),
-    }),
+    ikiDilde((dil) =>
+      linkedInvoiceRefusal(
+        {
+          blocked: blocked.map((r) => ({
+            invoice: `${splitSupplier(r.supplier).base} ${invoiceLabel(r, dil)}`,
+            purchases: debts.filter((d) => d.invoiceId === r.id).map((d) => debtLabel(d, dil)),
+            reason: linkedInvoiceProblem(cats, r, next(r), dil)!,
+          })),
+          kept: kept(blocked.length, kararHata(dil).bagliAlim),
+        },
+        dil,
+      ),
+    ),
   );
 }
 
@@ -519,10 +524,7 @@ export async function setInvoiceCategory(changes: z.input<typeof categoryChanges
         cats,
         changed,
         (r) => ({ category: wanted.get(r.id)!, payable: r.payable }),
-        (blocked) =>
-          changed.length === 1
-            ? "Kategori değişmedi."
-            : `Faturaların hiçbirinin kategorisi değişmedi; ${blocked === 1 ? "bağlı faturayı" : "bağlı faturaları"} ayırıp kalanları yeniden değiştirin.`,
+        (blocked, m) => (changed.length === 1 ? m.kategoriKaldi : m.kategorilerKaldi(blocked)),
       );
       const byCategory = new Map<string, number[]>();
       for (const r of changed) {

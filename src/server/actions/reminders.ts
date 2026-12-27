@@ -110,6 +110,23 @@ const reminderSchema = z.object({
    * hatırlatıcıda boş: başlıktan bulunur); null seçimi kaldırır (yine başlıktan)
    */
   muhtasarRolu: z.enum(["muhtasar", "kira_stopaji", "degil"]).nullable().optional(),
+  /**
+   * Düzenlemede çağıranın gördüğü değerler (asistanın kartı; ekran göndermez). Kayıt bütün alanlarıyla yazıldığından, görülenle
+   * yazım arasında değişmiş bir alan sessizce eskiye dönerdi: satır yazım işleminde kilitlenip karşılaştırılır, farklıysa hiçbir
+   * şey yazılmaz
+   */
+  gorulen: z
+    .object({
+      title: z.string(),
+      kind: z.string(),
+      amount: z.number().nullable(),
+      dueDate: z.string(),
+      repeat: z.string(),
+      remindDaysBefore: z.number(),
+      note: z.string().nullable(),
+      active: z.boolean(),
+    })
+    .optional(),
 });
 
 /** Ödemenin şubesi kütükte bir fiziksel şube mi (düzenlemede şimdiki şubesi pasif olsa da kalabilir) */
@@ -123,7 +140,7 @@ async function reminderBranch(branchId: string | null, keep?: string | null): Pr
 export async function saveReminder(input: z.input<typeof reminderSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
-    const { id, endOfMonth, branchId: rawBranch, muhtasarRolu, ...data } = reminderSchema.parse(input);
+    const { id, endOfMonth, branchId: rawBranch, muhtasarRolu, gorulen, ...data } = reminderSchema.parse(input);
     // Şubelerle sınırlı yönetici (docs/ROLLER.md): ödeme ve yazılacağı şube onun şubelerinden; işletme geneli yalnız bütün Türk lirası
     // şubeleri onunsa
     await kapsamKayitlariKapisi(getDb(), s.reminders, [id], me);
@@ -154,6 +171,11 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
       // geçti (Türk lirası); şubesi değişmeyen kaydın şubesi kapıya girmez, yalnız kilitlenir
       await db.transaction(async (tx) => {
         await paraKaydiKilidi(tx, rawBranch ? ANA_PARA_BIRIMI : null, "branchId" in branch ? branch.branchId : prev.branchId);
+        if (gorulen) {
+          const [simdi] = await tx.select().from(s.reminders).where(eq(s.reminders.id, id)).limit(1).for("update");
+          if (!simdi) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
+          if ((Object.keys(gorulen) as (keyof typeof gorulen)[]).some((k) => simdi[k] !== gorulen[k])) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiDegisti));
+        }
         await tx.update(s.reminders).set({ ...data, ...branch, ...rolu, anchorDate }).where(eq(s.reminders.id, id));
       });
       roluLog = muhtasarRoluLog(prev.muhtasarRolu, muhtasarRolu);
