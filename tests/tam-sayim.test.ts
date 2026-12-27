@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sayilanFark, tamSayimKarari, type TamSayimYeri } from "../src/lib/perakende/tam-sayim";
+import { tamSayimKarari, type TamSayimYeri } from "../src/lib/perakende/tam-sayim";
 import { rastgele } from "./helpers/bolum-dunyasi";
 
 const [A, B, C] = [1, 2, 3];
@@ -111,18 +111,6 @@ test("satırın beklenen adedi, sayanın gördüğü hareketle: tutan üründe s
   assert.deepEqual(hesapla({ once: [3, 4, 0], okutma: [[A, 3, 10], [B, 8, 15]], mal: [[12, 5, B]] }).beklenen, 12);
   assert.deepEqual(hesapla({ once: [5, 0, 0], okutma: [[A, 5, 10]], mal: [[9.5, 5, B]], gezildi: [[B, 9]] }).beklenen, 5);
   assert.deepEqual(hesapla({ once: [3, 4, 0], okutma: [[A, 3, 10], [B, 9, 15]], mal: [[12, 5, null]] }).beklenen, 7);
-});
-
-test("satırın farkı: kasanın farkı; tutan üründe 0, dışarıda kalan ve kasanın hesaplamadığı üründe yok", () => {
-  assert.deepEqual(
-    [
-      { sayilan: 5, beklenen: 7, fark: -2 },
-      { sayilan: 12, beklenen: 12, fark: null },
-      { sayilan: 11, beklenen: 12, fark: null },
-      { sayilan: 5, beklenen: null, fark: null },
-    ].map(sayilanFark),
-    [-2, 0, null, null],
-  );
 });
 
 /**

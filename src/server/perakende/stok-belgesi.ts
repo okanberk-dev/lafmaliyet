@@ -126,6 +126,7 @@ import { magazayiGorur, type MagazaKisisi } from "./kisi";
 import { bitirNoktalari, onayNoktalariOku } from "./onay-noktalari";
 import { rafIsaretiniOynat } from "./raf-yeri";
 import { kasayaSigmaz } from "./stok-kasa-cikti";
+import { ayrilanlarEskidi, hareketliUrunleriAyir, okunanFark } from "./tam-sayim";
 import { adAramasi } from "./urun-arama";
 
 /**
@@ -1640,7 +1641,7 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
       return "hata" in r ? r : onaylandiYaz(tx, kisi, b, g.hedef, karar as SayilmayanlarKarari, r.gecmis);
     }
     const sr = s.magazaStokBelgeSatirlari;
-    const satirlar = await tx.select({ urunId: sr.urunId, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: sr.fark, beklenen: sr.beklenen }).from(sr).where(eq(sr.belgeId, b.id));
+    const satirlar = await tx.select({ urunId: sr.urunId, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: okunanFark, beklenen: sr.beklenen }).from(sr).where(eq(sr.belgeId, b.id));
     if (hicbiriKasadaYok(satirlar)) throw new UserError(magazaHata.tr.belge.onay.hicbiriKasadaYok);
     const onaylanan = satirlar.filter(onayaGirer);
     // Sıfırlanacaklar kasanın listesiyle aynı (reddedilen sayılmayan satır gitmez)
@@ -1652,6 +1653,11 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
     if (kesirli) throw new UserError(magazaHata.tr.belge.onay.kesirli(kesirli));
     if (onaylanan.length + sifirlanan.length > BELGE_SATIR_EN_COK) {
       throw new UserError(magazaHata.tr.belge.onay.sifirlaCok(BELGE_SATIR_EN_COK));
+    }
+    if (await ayrilanlarEskidi(tx, b)) {
+      await sayimiKasayaDondur(tx, b, "kasada", b.kasaBildirimleri, new Date());
+      await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı yeniden kasaya gitti", `${belgeEtiketi(b)}, sürüm ${b.surum}: sayım sürerken tamamlanan bir belge geri çekildi ya da kasada sonradan uygulandı, fark yeniden hesaplanacak`);
+      return { hata: magazaHata.tr.belge.onay.hareketDegisti };
     }
     const { noktalar } = await onayNoktalariOku(tx, b, satirlar, await bilinmeyenBarkodlar(tx, b.id));
     if (!isaretlerTamam(gerekenIsaretler(noktalar, karar as SayilmayanlarKarari), typeof girdi.surum === "number" ? girdi.bakilan : null)) throw new UserError(magazaHata.tr.belge.onay.bakilmadi);
@@ -2914,7 +2920,7 @@ export async function farkListesi(
   const o = s.magazaStokOkutmalari;
   const u = s.perakendeUrunler;
   const deger = maliyetGorur(kisi.role);
-  const hafifAlanlar = { urunId: sr.urunId, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: sr.fark, beklenen: sr.beklenen, uygulanmadi: sr.uygulanmadi };
+  const hafifAlanlar = { urunId: sr.urunId, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: okunanFark, beklenen: sr.beklenen, uygulanmadi: sr.uygulanmadi };
   const [hafif, bolumlu, bilinmeyenler] = await Promise.all([
     // Yalnız yöneticide hafif sorgu ürünün bugünkü alış maliyetini de seçer (tek seferde); müdürün sorgusu alis_maliyeti'ni hiç seçmez
     deger
@@ -2940,7 +2946,7 @@ export async function farkListesi(
   const kasadaHicYok = hicbiriKasadaYok(hafif);
   // Bölüm sayımının onayı kendi ekranındadır (`bolumOnayiOku`): satırların farkı ancak onaylanınca yazılır
   const bulgu = b.durum === "incelemede" && !kasadaHicYok && !b.sayimBolumleri ? await onayNoktalariOku(db, b, hafif, bilinmeyenler) : null;
-  const noktaUrunleri = { azalan: bulgu?.azalanlar ?? [], artan: bulgu?.artanlar ?? [], hesapsiz: bulgu?.hesapsizlar ?? [] };
+  const noktaUrunleri = { azalan: bulgu?.azalanlar ?? [], artan: bulgu?.artanlar ?? [], hesapsiz: bulgu?.hesapsizlar ?? [], karisik: bulgu?.karisiklar ?? [] };
   const sayilar: SuzgecSayilari = {
     hepsi: hafif.length,
     fark: oz.farkOlan,
@@ -2952,6 +2958,7 @@ export async function farkListesi(
     ...(noktaUrunleri.azalan.length ? { azalan: noktaUrunleri.azalan.length } : {}),
     ...(noktaUrunleri.artan.length ? { artan: noktaUrunleri.artan.length } : {}),
     ...(noktaUrunleri.hesapsiz.length ? { hesapsiz: noktaUrunleri.hesapsiz.length } : {}),
+    ...(noktaUrunleri.karisik.length ? { karisik: noktaUrunleri.karisik.length } : {}),
   };
   const istenen = secenek.suzgec ?? "hepsi";
   // Onaydan sonra ya da belge değişince noktanın süzgeci boşalır: eski bağlantı bütün listeyi açar
@@ -3013,7 +3020,7 @@ export async function farkListesi(
         nitelikler: u.nitelikler,
         sayilan: sr.sayilan,
         beklenen: sr.beklenen,
-        fark: sr.fark,
+        fark: okunanFark,
         sayilmadi: sr.sayilmadi,
         kasadaYok: sr.kasadaYok,
         hareketGordu: sr.hareketGordu,
@@ -3053,12 +3060,14 @@ async function bosalacakBolumlerOf(db: Exec, b: Belge, depoId: number, sayilanUr
   const bolumler = await depolarinBolumleri(db, b.branchId, [depoId]);
   if (!bolumler.length || !sayilanUrunler.length) return [];
   const sr = s.magazaStokBelgeSatirlari;
-  const [okutmalar, satirlar] = await Promise.all([belgeBolumOkutmalari(db, b.id), db.select({ urunId: sr.urunId, ilkOkutma: sr.ilkOkutma }).from(sr).where(eq(sr.belgeId, b.id))]);
+  const [okutmalar, satirlar] = await Promise.all([belgeBolumOkutmalari(db, b.id), db.select({ urunId: sr.urunId, ilkOkutma: sr.ilkOkutma, fark: sr.fark }).from(sr).where(eq(sr.belgeId, b.id))]);
   // Bölümlere yazımla aynı an: ürünün ilk okutması (`sayilanAni`); sayım sürerken bölüme giren mal sıfırlanacak görünmez
   const sayilan = new Set(sayilanUrunler);
+  // Farkı boş satır kasaya gitmez, bölümlere de yazılmaz
+  for (const r of satirlar) if (r.fark === null) sayilan.delete(r.urunId);
   const anlar = new Map(satirlar.filter((r) => sayilan.has(r.urunId)).map((r) => [r.urunId, sayilanAni(b, r.ilkOkutma)]));
   const stok = await bolumStoklari(db, bolumler.map((x) => x.id), anlar);
-  return bosalacakBolumler(bolumler, sayilanUrunler, okutmalar, stok);
+  return bosalacakBolumler(bolumler, [...sayilan], okutmalar, stok);
 }
 
 /** Kategori sayımının kapsamındaki arşivlenmemiş ürün sayısı (yalnız sayı) */
@@ -3351,12 +3360,14 @@ export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getD
     for (let i = 0; i < yeni.length; i += 1000) await tx.insert(sr).values(yeni.slice(i, i + 1000)).onConflictDoNothing();
     const yok = [...new Set(g.kasadaYok.filter(tamSayi))];
     if (yok.length) await tx.update(sr).set({ kasadaYok: true }).where(and(eq(sr.belgeId, b.id), sql`${sr.urunId} = any(${`{${yok.join(",")}}`}::int[])`));
+    // Deneme kipinin yanıtında gerçek belgelerin hareketi yoktur
+    const ayrilan = g.egitim ? 0 : await hareketliUrunleriAyir(tx, b);
     const an = new Date();
     await tx
       .update(s.magazaStokBelgeleri)
       .set({ durum: gc.hedef, egitim: g.egitim, disarida: tamSayi(g.disarida) ? g.disarida : 0, sonucAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "sonuc", g), updatedAt: an })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
-    await gecmiseYaz(tx, KASA, subeId, "Kasa sayımın farkını gönderdi", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.satirlar.length} satır, ${yeni.length} sayılmayan, ${yok.length} kasada yok${g.egitim ? "; deneme kipinde" : ""}`);
+    await gecmiseYaz(tx, KASA, subeId, "Kasa sayımın farkını gönderdi", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.satirlar.length} satır, ${yeni.length} sayılmayan, ${yok.length} kasada yok${ayrilan ? `, sayılırken hareketi olan ${ayrilan} ürün kasaya gitmeyecek` : ""}${g.egitim ? "; deneme kipinde" : ""}`);
     return { tekrar: false };
   });
 }

@@ -53,6 +53,8 @@ async function oncekiKayitlar(db: Exec, b: Belge, urunler: readonly number[]): P
         eq(sr.sayilmadi, false),
         eq(sr.kasadaYok, false),
         isNull(sr.uygulanmadi),
+        // Sayımın dışında kalan ürün o sayımla stoğa girmedi (./tam-sayim.ts)
+        sql`not (${sayim} and ${sr.fark} is null and coalesce(${sr.beklenen} <> ${sr.sayilan}, false))`,
         sql`${sr.karar} is distinct from 'ret'`,
         eq(t.branchId, b.branchId),
         eq(t.durum, "uygulandi"),

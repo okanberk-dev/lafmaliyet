@@ -211,11 +211,11 @@ export function bilinmeyenKodOzeti(kodlar: readonly string[]): BilinmeyenKodlar 
 
 // ---------------------------------------------------------------- Fark listesi
 
-/** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, önce sayılıp artan, kasanın farkını göndermediği, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
-export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "artan", "hesapsiz", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
+/** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, önce sayılıp artan, kasanın farkını göndermediği, sayılırken hareketi olup tutmayan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
+export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "artan", "hesapsiz", "karisik", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
 export type FarkSuzgeci = (typeof FARK_SUZGECLERI)[number];
 /** Yalnız onay bekleyen sayımda, satırı varken gösterilen süzgeçler (./onay-noktalari.ts); yoksa sayıda anahtarları da yok */
-export const NOKTA_SUZGECLERI = ["azalan", "artan", "hesapsiz"] as const satisfies readonly FarkSuzgeci[];
+export const NOKTA_SUZGECLERI = ["azalan", "artan", "hesapsiz", "karisik"] as const satisfies readonly FarkSuzgeci[];
 export type NoktaSuzgeci = (typeof NOKTA_SUZGECLERI)[number];
 export type SuzgecSayilari = Record<Exclude<FarkSuzgeci, NoktaSuzgeci>, number> & Partial<Record<NoktaSuzgeci, number>>;
 

@@ -10,6 +10,8 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
+import { okunanFark } from "./tam-sayim";
+
 /**
  * Mağazanın kaçak raporunun okuması (PN13, K-13; docs/RAPORLAR.md › Kaçak raporu › Mağazada; hesap
  * src/lib/perakende/kacak.ts). Kafenin raporunun (src/server/data/kacak.ts) mağazadaki karşılığı: reçete ve hammadde yerine
@@ -79,7 +81,7 @@ export async function magazaKacakOku(subeId: string, ay: string | null, now: Dat
   if (!belgeIds.length) return { ...bosVeri, aylar, ay: secilen, durum: "sayim-yok" };
 
   const satirlar = await db
-    .select({ belgeId: sr.belgeId, urunId: sr.urunId, sayilan: sr.sayilan, beklenen: sr.beklenen, fark: sr.fark, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar })
+    .select({ belgeId: sr.belgeId, urunId: sr.urunId, sayilan: sr.sayilan, beklenen: sr.beklenen, fark: okunanFark, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar })
     .from(sr)
     .where(inArray(sr.belgeId, belgeIds));
   const urunIds = [...new Set(satirlar.map((x) => x.urunId))];

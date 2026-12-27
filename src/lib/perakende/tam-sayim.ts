@@ -89,8 +89,3 @@ export function tamSayimKarari(g: TamSayimGirdisi): { beklenen: number } | null 
   const beklenen = g.beklenen + hareket;
   return gerekli || ((belirsiz || arada) && sayilan !== beklenen) ? { beklenen } : null;
 }
-
-/** Satırın farkı, okuyan ekranlar için: kasaya gitmeyen ama sayımın doğruladığı üründe 0, sayımın dışında kalanda null */
-export function sayilanFark(x: { sayilan: number; beklenen: number | null; fark: number | null }): number | null {
-  return x.fark ?? (x.beklenen !== null && x.beklenen === x.sayilan ? 0 : null);
-}
