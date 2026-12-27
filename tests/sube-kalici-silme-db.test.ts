@@ -217,8 +217,8 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     for (const o of ["asilpos.kasa:", "asilpos.hazirlik:", "asilpos.ilk-personel:", "pos_kasa_surum:", "pos_menu:", "pos_kasa_stok:", "pos_kasa_stok_kimlik:", "pos_kasa_stok_anlar:", "sube_fiyat_sabitleme:", "site_sales_sube:"]) assert.ok(onekler.has(o), `tarama ${o} anahtarını görmeli`);
     onekler.delete(""); // genel yardımcının parametresi (`${prefix}${id}`): önekleri çağıranlarda
     const kapsanan = new Set(durumlar.subeDurumAnahtarlari("SUBE"));
-    // Aynı kalıpta üretilen ama durum kaydı olmayan adlar: nakit planının satır kimliği, gün ve stok özeti danışma kilitleri
-    const durumDegil = ["expense:", GUN_KILIDI_ONEKI, "magaza_stok_ozeti:"];
+    // Aynı kalıpta üretilen ama durum kaydı olmayan adlar: nakit planının satır kimliği, gün, stok özeti ve kasa bildirimi danışma kilitleri
+    const durumDegil = ["expense:", GUN_KILIDI_ONEKI, "magaza_stok_ozeti:", "stok-kasa-bildirimi:"];
     // Anahtarı yardımcı işlevle kurulan kayıt (haftalık özetin geçmişi) kalıpla görünmez: çağıranlar ve anahtar adıyla
     const haftalik = dosyalar.flatMap((d) => [...d.matchAll(/(?<!const )haftalikGecmisAnahtari\(([^)]*)\)/g)].map((m) => m[1]));
     assert.deepEqual([...new Set(haftalik)].sort(), ["WEEKLY_HISTORY_KEY, id", "WEEKLY_HISTORY_KEY, sube.id"]);
