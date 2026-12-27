@@ -404,7 +404,8 @@ Kutu el terminalinde ekran klavyesini açmaz (okutmada klavye ekranı kapatması
 için klavyeyi açar, yeniden basınca kapatır. Kutu odakta tutulur: boş bir yere ya da bir düğmeye dokununca odak kutuya
 döner, düğmenin işi yine olur (başka bir yazı kutusu ve açık pencere hariç). Klavyeyle gezinen kullanıcı kutuya hapsolmaz:
 Tab kutudan klavye düğmesine ve sonraki düğmelere geçer, Shift+Tab geri döner; Tab ile varılan düğmeden odak geri
-alınmaz. Kutu 48 px, düğme 44 px; erişilebilir adı ve metinleri şubenin dilinde (Türkçe ya da İngilizce).
+alınmaz. Bölümler arası taşımada Nereden değişince ve taşıma bitince de odak kutuya döner; açılan seçici kapanmaz, klavyeyle
+seçen kişi seçicide kalır. Kutu 48 px, düğme 44 px; erişilebilir adı ve metinleri şubenin dilinde (Türkçe ya da İngilizce).
 
 Dize biçiminde okutma kutusu dışında bir kutu odaktaysa (ör. sayımda adet kutusuna dokunulduysa):
 
