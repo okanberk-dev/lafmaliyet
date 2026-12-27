@@ -14,7 +14,7 @@ import { bicim } from "../dil/bicim";
 import { kararHata } from "../karar-hata-metin";
 import { dateTR, tl } from "../format";
 import { addDays, daysBetween } from "../reminders";
-import { coveredByAllocations, EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod, type InvoicePaidVia } from "./balance";
+import { coveredByAllocations, EPS, openBalance, paidViaOf, round2, trackingBase, type BalanceInvoice, type CariMethod, type InvoicePaidVia } from "./balance";
 import { kurus } from "../money";
 
 // ---------------------------------------------------------------- Türler
@@ -419,6 +419,15 @@ export function fitAllocations<A extends { id: number; amount: number }>(allocat
 export function invoiceRoom(i: Pick<BalanceInvoice, "payable" | "ledgerBase" | "allocated">): number {
   if (i.payable <= 0) return 0;
   return round2(Math.max(0, i.payable - (i.ledgerBase ?? 0) - (i.allocated ?? 0)));
+}
+
+/**
+ * Hesaptaki paradan faturaya en çok sayılacak tutar, takip henüz başlamamışsa da (asistanın "fatura ödendi" kartı): yazım
+ * önce tabanı koyar, sonra yeri ölçer (settle.ts creditFirst). Kalan borçtan (openBalance) az olabilir: Paraşüt'ün kalanı
+ * Ödenecek'i aşarsa yine en çok Ödenecek sayılır
+ */
+export function creditRoom(i: BalanceInvoice): number {
+  return invoiceRoom({ payable: i.payable, ledgerBase: i.ledgerBase ?? trackingBase(i), allocated: i.allocated });
 }
 
 /**
