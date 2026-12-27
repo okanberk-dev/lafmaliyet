@@ -70,9 +70,11 @@ interface Sayfa {
   check(s: string): Promise<void>;
   fill(s: string, v: string): Promise<void>;
   selectOption(s: string, v: string): Promise<unknown>;
+  focus(s: string): Promise<void>;
   isDisabled(s: string): Promise<boolean>;
   isChecked(s: string): Promise<boolean>;
   keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; insertText(t: string): Promise<void>; press(k: string): Promise<void> };
+  mouse: { move(x: number, y: number, o?: { steps?: number }): Promise<void>; down(): Promise<void>; up(): Promise<void> };
   route(adres: string, f: (r: Istek) => Promise<void>): Promise<void>;
   unroute(adres: string): Promise<void>;
   screenshot(o: Record<string, unknown>): Promise<unknown>;
@@ -614,6 +616,54 @@ async function main() {
     await dize(kodOf(10));
     await seciliAdet(m.s, v.tasinan, 1);
     denetle(true, "Nereden değişince dize biçimindeki okutma kaybolmaz");
+    await m.s.fill(`[data-tasima-urunu='${v.tasinan}'] [data-tasima-adedi]`, "0");
+    // Liste gelirken dokunulan düğmeden odak döner, açılan seçici kapanmaz, klavyeyle seçen kişi seçicide kalır
+    const odakta = () =>
+      m.s.evaluate(() => {
+        const a = document.activeElement;
+        return a?.matches("[data-barkod-kutusu]") ? "kutu" : (a?.getAttribute("data-tasima-yeri") ?? a?.tagName ?? null);
+      });
+    await tasimaAc(m.s, CK);
+    await m.s.click("[data-barkod-kutusu]");
+    await m.s.click("h1");
+    await bekle(async () => (await odakta()) === "kutu", 2_000, "boş yere dokununca odak kutuya dönmedi");
+    denetle(true, "boş yere dokununca odak kutuya döner");
+    const [solu, ortasi] = await m.s.evaluate(() => {
+      const r = document.querySelector("h1")!.getBoundingClientRect();
+      return [r.left, r.top + r.height / 2];
+    });
+    await m.s.mouse.move(solu + 2, ortasi);
+    await m.s.mouse.down();
+    await new Promise((r) => setTimeout(r, 60));
+    await m.s.mouse.move(solu + 120, ortasi, { steps: 8 });
+    await m.s.mouse.up();
+    await new Promise((r) => setTimeout(r, 100));
+    const secili = await m.s.evaluate(() => getSelection()!.toString());
+    denetle(secili.length > 3, `fareyle yazı seçilebilir (${secili})`);
+    for (const [ad, ilk, sonra, beklenen] of [
+      ["düğmeye dokunuldu", () => m.s.click("h1"), () => m.s.click("[data-kip-sec='bir']"), "kutu"],
+      ["Nereye açıldı", () => m.s.click("h1"), () => m.s.click("[data-tasima-yeri='nereye']"), "nereye"],
+      ["klavyeyle seçildi", () => m.s.keyboard.press("Shift"), () => m.s.focus("[data-tasima-yeri='nereden']"), "nereden"],
+    ] as const) {
+      await tasimaAc(m.s, `depo=${v.depo.id}&hedef=${rafC}`);
+      await m.s.route("**/*", async (r) => {
+        if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, 800));
+        await r.continue();
+      });
+      await ilk();
+      await m.s.selectOption("[data-tasima-yeri='nereden']", String(kafes));
+      await sonra();
+      const gelmedi = !(await varMi(m.s, `[data-tasima-urunu='${v.tasinan}']`));
+      await m.s.waitForSelector(`[data-tasima-urunu='${v.tasinan}']`, { timeout: 15_000 });
+      await new Promise((r) => setTimeout(r, 200));
+      const [son, acik] = [await odakta(), await m.s.evaluate(() => !!document.querySelector("[data-tasima-yeri='nereye']:open"))];
+      denetle(gelmedi && son === beklenen && acik === (beklenen === "nereye"), `liste gelirken ${ad}: odak ${son}${acik ? ", seçici açık" : ""}`);
+      await m.s.unroute("**/*");
+      if (acik) await m.s.keyboard.press("Escape");
+    }
+    await tasimaAc(m.s, `depo=${v.depo.id}&hedef=${rafC}`);
+    await m.s.selectOption("[data-tasima-yeri='nereden']", String(kafes));
+    await m.s.waitForSelector(`[data-tasima-urunu='${v.tasinan}']`, { timeout: 15_000 });
     await m.s.fill(`[data-tasima-urunu='${v.tasinan}'] [data-tasima-adedi]`, "2");
     await tasi();
     await m.s.waitForSelector("[data-tasimayi-geri-al]:not([disabled])", { timeout: 15_000 });
@@ -802,7 +852,7 @@ async function main() {
     await bekle(async () => (await durumOf(trBelge.belge)) === "kasada", 15_000, "sayım kasaya dönmedi");
     await bekle(async () => /yeniden kasaya gitti/.test(await metinOf(g.s, "body")), 15_000, "neden kasaya gittiği yazmadı");
     await ekran(g.s, "7-kasaya-dondu-tr-390");
-    denetle(true, "geri çekilen malda sayım kasaya döner, nedeni yazar");
+    denetle(!(await varMi(g.s, "[data-onay-onay]")) && /Yeniden yükle/.test(await metinOf(g.s, "[role=dialog],dialog[open]")), "geri çekilen malda sayım kasaya döner, nedeni yazar, pencere yeniden yüklemeyi sunar");
     await kasaTr.sonuc(trBelge.belge);
     await trAc();
     await isaretle();

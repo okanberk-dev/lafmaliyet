@@ -328,13 +328,13 @@ export function BolumlerArasi({
     okunuyor.current = true;
     setYukleniyor(true);
     setListeHatasi(null);
-    const odaktaki = document.activeElement;
+    setOdakAni((n) => n + 1);
     const r = await magazaBolumdekiler(sube, d, k ?? null, o?.id).catch(() => null);
     if (no !== istek.current) return;
     okunuyor.current = false;
     setYukleniyor(false);
-    // Liste gelirken başka bir öğeye geçildiyse odak orada kalır: açılan "Nereye" seçicisi kapanmaz
-    if ([odaktaki, document.body, null].includes(document.activeElement)) setOdakAni((n) => n + 1);
+    // Liste gelirken odaktaki düğme kalktıysa; bu arada açılan seçici kapanmaz
+    if (!document.activeElement || document.activeElement === document.body) setOdakAni((n) => n + 1);
     if (!r?.ok) {
       if (o) setOnarim(null);
       setListe(null);

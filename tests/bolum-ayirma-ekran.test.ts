@@ -57,6 +57,7 @@ let bekleyenBelge = 0;
 let duzeltilen: Props["urun"] = null;
 /** Tarayıcıda odaktaki öğe */
 let odaktaki: object | null = null;
+const GOVDE = { ad: "body" };
 /** Ürün aramasının yanıtını bekleten kapı */
 let bulKapisi: Promise<void> | null = null;
 /** Listenin okunduğu an: her okumada bir dakika ilerler */
@@ -124,7 +125,7 @@ before(async () => {
   sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
   sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: BarkodOkuyucuSecenekleri) => void (okuyucu = o) });
   sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null });
-  Object.defineProperty(globalThis, "document", { configurable: true, value: { body: null, get activeElement() { return odaktaki; } } });
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { body: GOVDE, get activeElement() { return odaktaki; } } });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => cihaz.get(k) ?? null, setItem: (k: string, v: string) => void cihaz.set(k, v), removeItem: (k: string) => void cihaz.delete(k) } });
   ({ BolumlerArasi: Ekran } = await import("../src/components/magaza/bolumler-arasi"));
   ({ sonucuBildir } = await import("../src/components/barkod/geri-bildirim"));
@@ -398,10 +399,11 @@ test("Nereden değişince, taşıma bitince ve reddedilince okutma kutusu odağ�
   const l = kapi();
   listeKapisi = l.soz;
   await yerSec(s, "nereden", 1);
-  assert.equal(odakAni(s), once, "liste gelmeden istemez");
+  artti("seçilince, liste gelmeden");
+  odaktaki = { ad: "kutu" };
   l.ac();
   await otur();
-  artti("liste geldi");
+  assert.equal(odakAni(s), once, "odak yerindeyse liste gelince yeniden istemez");
   await cagir(s.bul((e) => "onAdet" in e.props)[0], "onAdet", 2);
   assert.equal(odakAni(s), once, "adet yazılırken istemez");
   await bas(s, "data-tasi");
@@ -412,16 +414,15 @@ test("Nereden değişince, taşıma bitince ve reddedilince okutma kutusu odağ�
   artti("taşıma reddedildi");
 });
 
-test("liste gelirken kişi başka bir öğeye geçtiyse kutu odağı istemez: açtığı Nereye seçicisi kapanmaz", async () => {
+test("liste gelince kutu odağı yalnız odak boşluktaysa ister: bu arada açılan seçici kapanmaz", async () => {
   stok[3] = { 1: 6 };
   const s = await ac({ depo: 1, kaynak: null, hedef: 2 });
-  const [nereden, nereye, govde] = [{ ad: "nereden" }, { ad: "nereye" }, null];
-  for (const [ad, basta, sonda, ister] of [["seçicide kaldı", nereden, nereden, true], ["Nereye'yi açtı", nereden, nereye, false], ["bastığı düğme kalktı", nereden, govde, true]] as const) {
+  for (const [ad, sonda, ister] of [["Nereden'i yeniden açtı", { ad: "nereden" }, false], ["bastığı düğme kalktı", GOVDE, true], ["odak yok", null, true]] as const) {
     const l = kapi();
     listeKapisi = l.soz;
-    const once = odakAni(s);
-    odaktaki = basta;
+    odaktaki = { ad: "nereden" };
     await yerSec(s, "nereden", yerDegeri(s, "nereden") === 1 ? null : 1);
+    const once = odakAni(s);
     odaktaki = sonda;
     l.ac();
     await otur();

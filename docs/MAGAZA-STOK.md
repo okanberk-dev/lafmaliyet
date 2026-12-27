@@ -1711,13 +1711,15 @@ sayılır.
     hareket olmuş" diye yazılır ve işaret ister. Onaydan sonra o rafları bölüm sayımıyla sayın;
   - hareketi okutmalara karışmayan ürün eskisi gibi yazılır.
 
-  Düzeltilmiş rakam hiçbir zaman gönderilmez. Kasanın yanıtından sonra böyle bir ürünün belgesi geri çekilir ya da kasada
-  uygulanmazsa sayım onayda bir kez yeniden kasaya gider. Kural yalnız bölümlere ayrılmış deponun tam sayımındadır; Mağaza, kategori,
+  Düzeltilmiş rakam hiçbir zaman gönderilmez. Kasanın yanıtından sonra böyle bir ürünün belgesi geri çekilir, kasada uygulanmaz ya
+  da ilk okutmadan önceki belgesi kasada yeni uygulanırsa sayım onayda bir kez yeniden kasaya gider; geri çekilmiş belgeyi kasanın
+  uyguladığı sonradan öğrenilirse de. Kural yalnız bölümlere ayrılmış deponun tam sayımındadır; Mağaza, kategori,
   bölüm, açılış ve eğitim sayımları aynıdır. Kod: `src/lib/perakende/tam-sayim.ts` (saf), `src/server/perakende/tam-sayim.ts`; testler
   `tests/tam-sayim.test.ts`, `tests/tam-sayim-db.test.ts`, tarayıcıda `scripts/magaza-bolum-sayimi-e2e.ts` 7. adım.
 
   Sınırları: ürünün hiçbir okutmasında bölüm yazılmadıysa eski kural geçerlidir (örnek yine 17 olur). Sayım bittikten sonra tamamlanan
-  ya da yanlış bölüm yazılmış belge anlaşılmaz. Bu depodan başka depoya giden transferde malın çıktığı bölüm yazılamaz: arada böyle
+  ya da yanlış bölüm yazılmış belge anlaşılmaz. Kasanın uyguladığı ama haberi gelmeden geri çekilen belge, haber onaydan sonra
+  gelirse görülmez: eski kural geçerlidir. Bu depodan başka depoya giden transferde malın çıktığı bölüm yazılamaz: arada böyle
   transfer varsa ve rakam tutmuyorsa ürün dışarıda kalır. Tamamlanmış ama rafa konmamış mal da sorulur. Kaydı doğrulanan ürün bu
   sayımla bölümlere yerleşmez. Kasanın belge ayrıntısı bu ürünleri panelde reddedilmiş gösterir.
 - **Sayım sürerken çıkan mal:** ilk yerleştirmede defterde bölüm henüz boştur, çıkan mal bölümünden düşemez. Sayım uygulanınca

@@ -457,6 +457,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "karar_yok":
         case "sifirla_olmaz":
         case "bakilmadi":
+        case "hareket_degisti":
         case "acilis_olmaz":
         case "acilis_duze_dondu":
         case "genel":
@@ -763,6 +764,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "karar_yok":
         case "sifirla_olmaz":
         case "bakilmadi":
+        case "hareket_degisti":
         case "acilis_olmaz":
         case "acilis_duze_dondu":
           return "Couldn't complete this. Reload and try again.";
