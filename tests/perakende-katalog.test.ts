@@ -387,6 +387,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Eylemleri yalnız bu veri katmanını çağırır; onay ekranı yalnız türlerini okur, yalnız stok.onay'a çizilir
     "src/server/perakende/bolum-sayimi.ts",
     "src/server/actions/bolum-sayimi.ts",
+    // Tam depo sayımında hareketi okutmalara karışan ürün: yalnız stok-belgesi.ts ve kacak.ts çağırır; belge, satır ve okutmanın
+    // adedi, anı ve bölümü; üründen yalnız ortak kodlu kimlikler, bolum-sayimi.ts üzerinden (tests/tam-sayim-db.test.ts)
+    "src/server/perakende/tam-sayim.ts",
     "src/components/magaza/bolum-onay-paneli.tsx",
     "src/components/magaza/cok-yerli-urun.tsx",
     // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri

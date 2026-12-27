@@ -1,11 +1,11 @@
 import "server-only";
 
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { tamSayimKarari, type TamSayimHareketi, type TamSayimYeri } from "@/lib/perakende/tam-sayim";
 import { schema as s } from "@/server/db";
 
-import { ortakKodlular } from "./bolum-sayimi";
+import { subeninOrtakKodlulari } from "./bolum-sayimi";
 import { depolarinBolumleri } from "./depo-bolumu";
 import type { Belge, Exec, Tx } from "./stok-belgesi";
 
@@ -88,8 +88,7 @@ export async function hareketliUrunleriAyir(tx: Tx, b: Belge): Promise<number> {
   if (!karar.size) return 0;
 
   // Kodu ortak üründe kasanın farkı iki ürünündür: biri dışarıda kalınca öbürünün farkı da tutmaz
-  const u = s.perakendeUrunler;
-  const ortak = ortakKodlular(await tx.select({ id: u.id, barkod: u.barkod, sku: u.sku }).from(u).where(eq(u.branchId, b.branchId)));
+  const ortak = await subeninOrtakKodlulari(tx, b.branchId);
   const yazilan = [...karar].filter(([id]) => !ortak.has(id));
   if (!yazilan.length) return 0;
   await tx.execute(sql`

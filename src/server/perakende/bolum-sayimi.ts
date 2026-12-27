@@ -356,6 +356,11 @@ export function ortakKodlular(urunler: readonly { id: number; barkod: string | n
   return ortak;
 }
 
+export async function subeninOrtakKodlulari(tx: Exec, branchId: string): Promise<Set<number>> {
+  const u = s.perakendeUrunler;
+  return ortakKodlular(await tx.select({ id: u.id, barkod: u.barkod, sku: u.sku }).from(u).where(eq(u.branchId, branchId)));
+}
+
 export interface KurulanSatir {
   urunId: number;
   /** Sayılan bölümlerde okutulan toplam */

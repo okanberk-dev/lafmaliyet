@@ -17,6 +17,8 @@
  * 6. Sayım sürerken taşıma: yetkili (1280 px) yalnız sayımda olmayan iki bölüm arasında taşır ve geri alır, sayılan bölüm ve Bölümsüz
  *    seçilemez, "(in the count)" yazar. Seçiliyken sayıma eklenen bölüm reddedilir, seçim silinir. Sayan kişi (320 ve 390 px) hangi
  *    bölümlerin sayıldığını görmez ve taşıyamaz. Taşınan mal yeni bölümünde sayılınca toplam değişmez, ürünün yeri doğrudur. Türkçe mağaza (320 px).
+ * 7. Bölümlü deponun tam sayımı sürerken mal gelir: bölümüyle gelen iki kez sayılmaz (fark 0), bölümsüz gelen ürün işaretle sayımın
+ *    dışında kalır (1280 ve 320 px). Türkçe mağazada (390 px) onay ekranı açıkken belge geri çekilir: sayım bir kez kasaya döner.
  * Her ekranda yatay taşma yok, düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok.
  *
  *   E2E_DATABASE_URL=postgres://localhost/lm_bolum_e2e npx tsx scripts/magaza-bolum-sayimi-e2e.ts
@@ -169,6 +171,11 @@ async function hazirla(sql: postgres.Sql) {
     urunTr: await urunAc(SUBE_TR, "Nevresim takımı çift kişilik bej", 0),
     tasinan: await urunAc(SUBE, "Linen Napkin", 10),
     ikisinde: await urunAc(SUBE, "Tea Towel", 11),
+    /** Tam sayımın depoları: 0 kaydı hareketle doğrulanan, 1 hareketi karışan, 2 hareketsiz; Türkçe mağazada karışan */
+    tam: [await urunAc(SUBE, "Bath Mat Cream", 12), await urunAc(SUBE, "Curtain Panel Sage", 13), await urunAc(SUBE, "Glass Jar", 14)],
+    tamTr: await urunAc(SUBE_TR, "Pamuklu battaniye tek kişilik gri", 12),
+    tamDepo: await depoAc(SUBE, "Annex", ["Rack A", "Rack B"]),
+    tamDepoTr: await depoAc(SUBE_TR, "Ek depo", ["Sol raf", "Sağ raf"]),
     depo: await depoAc(SUBE, "Back room", ["Shelf A", "Shelf B", "Shelf C", "Cage left wall by the loading door"]),
     depoTr: await depoAc(SUBE_TR, "Arka depo", ["Giriş rafı"]),
   };
@@ -698,6 +705,110 @@ async function main() {
     await d.s.click("[data-sayimi-yenile]");
     await bekle(async () => !(await varMi(d.s, "[data-acik-sayim]")) && (await kapaliYerler(d.s, "nereye")) === "Bölümsüz", 15_000, "Yenile kapalı yerleri açmadı");
     denetle(true, "sayım bitince Yenile yerleri açar");
+
+    console.log("7. Tam sayım sürerken gelen mal");
+    const dk = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+    /** Belge açılır, okutmalar telefonun anlarıyla yazılır: [ürün, adet, bölüm, kaç dakika önce] */
+    const tamOkut = async (kim: Kisi, belge: number, l: [number, number, number | null, number][]) =>
+      b.okutmalariYaz(kim, belge, { cihaz: `telefon-${kim.name.toLowerCase()}-7`, cihazAdi: "Zebra 1", gonderim: new Date().toISOString(), olaylar: l.map(([urunId, adet, bolumId, once]) => ({ id: randomUUID(), zaman: dk(once), adet, urunId, bolumId })) }, db);
+    /** Sayım açılalı 40 dakika oldu: soldaki raf sayıldı, sağdaki rafa mal geldi, sonra o raf sayıldı */
+    const tamSayim = async (k: ZamanliKasa, sube: string, say: Kisi, onaylayan: Kisi, depo: { id: number; bolum: number[] }, urunler: { urun: number; bolumlu: boolean; mal: boolean }[]) => {
+      const [sol, sag] = depo.bolum;
+      const belge = (await b.belgeAc(say, sube, { tur: "sayim", kapsam: "tam", depo: depo.id }, db)).id;
+      await sql`UPDATE magaza_stok_belgeleri SET acildi_at = ${dk(40)} WHERE id = ${belge}`;
+      await tamOkut(say, belge, urunler.map((x) => [x.urun, 3, sol, 30]));
+      const gelen = urunler.filter((x) => x.mal);
+      const mal = (await b.belgeAc(onaylayan, sube, { tur: "mal_kabul", kaynakTur: "duzeltme", depo: depo.id, not: "e2e" }, db)).id;
+      await b.okutmalariYaz(onaylayan, mal, { cihaz: "telefon-mal-7", cihazAdi: "Zebra 2", gonderim: new Date().toISOString(), olaylar: gelen.map((x) => ({ id: randomUUID(), zaman: dk(20), adet: 5, urunId: x.urun, bolumId: x.bolumlu ? sag : null })) }, db);
+      await b.belgeyiTamamla(onaylayan, mal, db, null, null, gelen.filter((x) => !x.bolumlu).map((x) => x.urun));
+      await sql`UPDATE magaza_stok_belgeleri SET onaylandi_at = ${dk(20)} WHERE id = ${mal}`;
+      denetle((await k.uygula(mal)) === "uygulandi", "sayım sürerken gelen mal kasada");
+      await tamOkut(say, belge, urunler.map((x) => [x.urun, x.mal ? 9 : 4, sag, 10]));
+      return { belge, mal };
+    };
+    for (const u of v.tam) await baslangic(kasa, SUBE, v.tamDepo.id, u, [[v.tamDepo.bolum[0], 3], [v.tamDepo.bolum[1], 4]], 0);
+    await baslangic(kasaTr, SUBE_TR, v.tamDepoTr.id, v.tamTr, [[v.tamDepoTr.bolum[0], 3], [v.tamDepoTr.bolum[1], 4]], 0);
+    await kasa.ozet();
+    await kasaTr.ozet();
+    const [dogru, karisan, sakin] = v.tam;
+    const { belge: tam } = await tamSayim(kasa, SUBE, v.p1, v.mudur, v.tamDepo, [{ urun: dogru, bolumlu: true, mal: true }, { urun: karisan, bolumlu: false, mal: true }, { urun: sakin, bolumlu: true, mal: false }]);
+    await b.sayimiBitir(v.p1, tam, db);
+    await kasa.sonuc(tam);
+    // Sayan kişi: hareket ve rakam görünmez
+    const sayan = await oturumlu(v.p1, telefon(320));
+    await sayan.s.goto(`${BASE}${SAYIM}/${tam}`, { waitUntil: "networkidle" });
+    await sayan.s.waitForSelector("[data-sayim-durumu]", { timeout: 20_000 });
+    denetle(!/left out|Moved while counting|karisik/.test(await sayan.s.evaluate(() => document.documentElement.innerHTML)), "sayan kişiye hareket yazmaz");
+    await sayan.baglam.close();
+    await m.s.goto(`${BASE}${SAYIM}/${tam}`, { waitUntil: "networkidle" });
+    await m.s.waitForSelector("[data-onay-noktalari]", { timeout: 20_000 });
+    const satirOf = (s: Sayfa, urun: number) => s.evaluate((u) => [...(document.querySelector(`[data-fark-tablosu] [data-fark-satiri='${u}']`)?.querySelectorAll("td") ?? [])].map((x) => x.textContent!.trim()), urun);
+    const dogruSatir = (await satirOf(m.s, dogru)).join("|");
+    denetle(/12\|12\|0/.test(dogruSatir), `gelen malla tutan ürün: sayılan 12, beklenen 12, fark 0 (${dogruSatir})`);
+    denetle((await ozellikOf(m.s, "[data-onay-noktasi='karisik']", "data-onay-noktasi")) === "karisik" && /while 1 product was being counted/.test(await metinOf(m.s, "[data-onay-noktasi='karisik']")), `yalnız bir ürün dışarıda kalır (${await metinOf(m.s, "[data-onay-noktasi='karisik']")})`);
+    denetle(await m.s.isDisabled("[data-onayla]"), "işaretlenmeden Onayla kapalı");
+    await duzen(m.s, "Tam sayımın onayı 1280 px", "main");
+    await ekran(m.s, "7-onay-1280");
+    const t7 = await oturumlu(v.mudur, telefon(320));
+    await t7.s.goto(`${BASE}${SAYIM}/${tam}`, { waitUntil: "networkidle" });
+    await t7.s.waitForSelector("[data-onay-noktalari]", { timeout: 20_000 });
+    await duzen(t7.s, "Tam sayımın onayı 320 px", "[data-onay-noktalari]");
+    await ekran(t7.s, "7-onay-320");
+    await t7.baglam.close();
+    await m.s.click("[data-onay-noktasi='karisik'] a");
+    await m.s.waitForSelector("[data-fark-tablosu]");
+    await bekle(async () => /suzgec=karisik/.test(m.s.url()), 10_000, "süzgeç açılmadı");
+    const suzulen = await m.s.evaluate(() => [...document.querySelectorAll("[data-fark-tablosu] [data-fark-satiri]")].map((x) => x.getAttribute("data-fark-satiri")).join());
+    denetle(suzulen === String(karisan), `bağlantı yalnız o ürünü gösterir (${suzulen})`);
+    denetle(/—/.test((await satirOf(m.s, karisan)).join("|")), "dışarıda kalanın farkı yazmaz");
+    await ekran(m.s, "7-suzgec-1280");
+    await m.s.click("[data-onay-isareti='karisik']");
+    for (const ad of ["azalan", "bilinmeyen"]) if (await varMi(m.s, `[data-onay-isareti='${ad}']`)) await m.s.check(`[data-onay-isareti='${ad}']`);
+    denetle(!(await m.s.isDisabled("[data-onayla]")), "işaretlenince Onayla açılır");
+    await m.s.click("[data-onayla]");
+    await m.s.click("[data-onay-onay]");
+    await bekle(async () => (await durumOf(tam)) === "onaylandi", 15_000, "tam sayım onaylanmadı");
+    denetle((await kasa.uygula(tam)) === "uygulandi", "kasa tam sayımı uyguladı");
+    for (const [u, x, ad] of [[dogru, "3,9,0", "kaydı doğru olan"], [karisan, "3,4,5", "dışarıda kalan"], [sakin, "3,4,0", "hareketsiz"]] as const) {
+      const k7 = await kayit(kasa, v.tamDepo, u);
+      denetle(k7 === x, `${ad} ürün: ${k7} (beklenen ${x})`);
+    }
+
+    // Türkçe mağaza: ekran açıkken malın belgesi geri çekilir, onay sayımı bir kez kasaya geri yollar
+    const trBelge = await tamSayim(kasaTr, SUBE_TR, v.tr, v.tr, v.tamDepoTr, [{ urun: v.tamTr, bolumlu: false, mal: true }]);
+    // İkinci mal kasaya henüz ulaşmadı: geri çekilebilir
+    const bekleyenMal = (await b.belgeAc(v.tr, SUBE_TR, { tur: "mal_kabul", kaynakTur: "duzeltme", depo: v.tamDepoTr.id, not: "e2e" }, db)).id;
+    await b.okutmalariYaz(v.tr, bekleyenMal, { cihaz: "telefon-mal-8", cihazAdi: "Zebra 2", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: dk(15), adet: 2, urunId: v.tamTr, bolumId: null }] }, db);
+    await b.belgeyiTamamla(v.tr, bekleyenMal, db, null, null, [v.tamTr]);
+    await sql`UPDATE magaza_stok_belgeleri SET onaylandi_at = ${dk(15)} WHERE id = ${bekleyenMal}`;
+    await b.sayimiBitir(v.tr, trBelge.belge, db);
+    await kasaTr.sonuc(trBelge.belge);
+    const g = await oturumlu(v.tr, telefon(390));
+    const trAc = async () => {
+      await g.s.goto(`${BASE}${SAYIM}/${trBelge.belge}`, { waitUntil: "networkidle" });
+      await g.s.waitForSelector("[data-onay-isareti='karisik']", { timeout: 20_000 });
+    };
+    await trAc();
+    denetle(/sayım/i.test(await metinOf(g.s, "[data-onay-noktasi='karisik']")), `Türkçe nokta (${await metinOf(g.s, "[data-onay-noktasi='karisik']")})`);
+    await duzen(g.s, "Tam sayımın onayı (Türkçe) 390 px", "[data-onay-noktalari]", true);
+    await ekran(g.s, "7-onay-tr-390");
+    const isaretle = async () => {
+      for (const ad of ["karisik", "azalan", "bilinmeyen"]) if (await varMi(g.s, `[data-onay-isareti='${ad}']`)) await g.s.check(`[data-onay-isareti='${ad}']`);
+      await g.s.click("[data-onayla]");
+      await g.s.click("[data-onay-onay]");
+    };
+    await b.belgeyiGeriCek(v.tr, bekleyenMal, "e2e", db);
+    await isaretle();
+    await bekle(async () => (await durumOf(trBelge.belge)) === "kasada", 15_000, "sayım kasaya dönmedi");
+    await bekle(async () => /yeniden kasaya gitti/.test(await metinOf(g.s, "body")), 15_000, "neden kasaya gittiği yazmadı");
+    await ekran(g.s, "7-kasaya-dondu-tr-390");
+    denetle(true, "geri çekilen malda sayım kasaya döner, nedeni yazar");
+    await kasaTr.sonuc(trBelge.belge);
+    await trAc();
+    await isaretle();
+    await bekle(async () => (await durumOf(trBelge.belge)) === "onaylandi", 15_000, "ikinci onay geçmedi");
+    denetle((await kasaTr.uygula(trBelge.belge)) === "uygulandi" && (await kayit(kasaTr, v.tamDepoTr, v.tamTr)) === "3,4,5", `ikinci onay geçer, stok değişmez (${await kayit(kasaTr, v.tamDepoTr, v.tamTr)})`);
+    await g.baglam.close();
   } catch (e) {
     hatalar.push(e instanceof Error ? e.message : String(e));
     console.error(e);

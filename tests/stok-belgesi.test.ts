@@ -393,6 +393,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // katmanının kilidi ve kapısıyla), eylemleri, okutma ekranı ve onay kartı; hepsi yalnız mağaza sayım sayfalarında
     "src/server/perakende/bolum-sayimi.ts",
     "src/server/actions/bolum-sayimi.ts",
+    // Tam depo sayımında hareketi okutmalara karışan ürün: yalnız stok-belgesi.ts ve kacak.ts çağırır; belge, satır ve okutmanın
+    // adedi, anı ve bölümü (tests/tam-sayim-db.test.ts)
+    "src/server/perakende/tam-sayim.ts",
     "src/components/magaza/sayim-ekrani.tsx",
     "src/components/magaza/bolum-onay-paneli.tsx",
     // Bölüm sayımının tarayıcı denemesi (npm test'te değil): kendi deneme şubesi, kendi yerel veritabanı (yalnız localhost)
