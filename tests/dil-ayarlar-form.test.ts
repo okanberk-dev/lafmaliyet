@@ -152,7 +152,8 @@ describe("Ayarlar: Türkçesi aynı, İngilizcesi eksiksiz", () => {
       assert.equal(parseField(yazimiCevir(metin, "num", a, b), "num", b), parseField(metin, "num", a), metin);
     // İngilizcede "1.250" iki türlü okunur; Türkçede sorulmadan bin iki yüz elli olurdu: kutu boşalır, alan yeniden sorar
     assert.equal(yazimiCevir("1.250", "num", "en", "tr"), "");
-    // Yüzdede "20,5"in Türkçesi tek türlü okunur: kutu boşalmaz
+    // Virgülle yazılan ondalığın Türkçesi tek türlü okunur: kutu boşalmaz
+    assert.equal(parseField(yazimiCevir("330,5", "num", "en", "tr"), "num", "tr"), 330.5);
     assert.equal(parseField(yazimiCevir("20,5", "pct", "en", "tr"), "pct", "tr"), 0.205);
   });
 

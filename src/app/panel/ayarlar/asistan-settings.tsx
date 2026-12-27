@@ -70,7 +70,8 @@ export function AsistanSettingsForm({ initial, subeler }: { initial: AsistanAyar
 
   function formDegeri(): AsistanAyarFormu | null {
     const gunlukSinir = Number(sinir.trim());
-    if (!sinir.trim() || !Number.isInteger(gunlukSinir) || gunlukSinir < 1 || gunlukSinir > 100) {
+    // Yalnız rakam: "1.000" Number'la bir okunurdu
+    if (!/^\d+$/.test(sinir.trim()) || gunlukSinir < 1 || gunlukSinir > 100) {
       toast.error(m.sinir.hata);
       return null;
     }

@@ -15,7 +15,7 @@
  *   NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=postgres://localhost/lm_ayarlar_e2e npx tsx scripts/dil-ayarlar-e2e.ts
  *
  * Seçenekler (ortam): E2E_PORT (3971; öncekininki bir fazlası), E2E_ONCEKI (önceki sürümün derlenmiş klasörü), E2E_KANAL (chrome: kurulu
- * Chrome), E2E_EKRAN (ekran görüntülerinin klasörü).
+ * Chrome), E2E_EKRAN (ekran görüntülerinin klasörü), E2E_DUGME ("6,83": yalnız bu düğmeler).
  */
 
 import type { ChildProcess } from "node:child_process";
@@ -37,6 +37,8 @@ const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
 const PORT = Number(process.env.E2E_PORT ?? 3971);
 const EKRAN = process.env.E2E_EKRAN?.trim() || null;
 const ONCEKI = process.env.E2E_ONCEKI?.trim() || null;
+/** Yalnız bu düğmeler (1'den sayılır; düşen denemeyi yinelemek için) */
+const DUGME = process.env.E2E_DUGME?.split(",").map(Number) ?? null;
 const YOL = "/panel/ayarlar";
 /** Düğmeli sayfanın düğmeleri bu kadar oturuma bölünür (0, 3, 6 … · 1, 4, 7 … · 2, 5, 8 …) */
 const SERIT = 3;
@@ -131,9 +133,12 @@ async function gez(b: Baglam, s: Sayfa, base: string, dil: "tr" | "en", g: Gezi,
   const adlar = await s.evaluate<string[]>(`${DUGMELER}.map((e) => (e.innerText || e.getAttribute("aria-label") || "").trim())`);
   durdur = true;
   for (let i = serit; i < adlar.length; i += SERIT) {
+    if (DUGME && !DUGME.includes(i + 1)) continue;
     await ac(1280);
     await s.evaluate(`${DUGMELER}[${i}]?.click()`);
     await new Promise((r) => setTimeout(r, 450));
+    // Etki hesabı yoğun makinede sonra gelir: yarım ekran okunmaz
+    await durul(s);
     const pencere = await s.evaluate<number>(PENCERE);
     const satirlar = await s.evaluate<string[]>(OKU);
     if (pencere || satirlar.some((x) => !once.has(x))) await oku(`${g.ad} › ${i + 1}. düğme`);
