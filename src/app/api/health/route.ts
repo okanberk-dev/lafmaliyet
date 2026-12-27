@@ -3,6 +3,7 @@ import { connection, type NextRequest } from "next/server";
 
 import { createTtlCache } from "@/lib/ttl-cache";
 import { getDb } from "@/server/db";
+import { baglantiSinifi } from "@/server/db/kapali";
 
 /** Veritabanı yanıt verdiyse bu kadar süre yeniden sorulmaz (işlev örneği başına) */
 const DB_CHECK_TTL_MS = 5 * 60_000;
@@ -20,7 +21,9 @@ const jobsCheck = createTtlCache<{ status: number; body: Record<string, unknown>
  *
  * Yanıt veren veritabanı 5 dakika, işlerin durumu 10 dakika yeniden sorulmaz (`cached: true`): adres giriş istemez,
  * sık yoklayan biri (ya da sık ayarlanmış bir izleme) Neon'u hiç uyutmayıp ücretsiz planın aylık kotasını yemesin.
- * Veritabanına ulaşılamazsa önbellek kullanılmaz, her yoklama yeniden dener.
+ * Veritabanına ulaşılamazsa önbellek kullanılmaz, her yoklama yeniden dener; yanıttaki `neden` hatanın sınıfıdır (kota,
+ * kimlik, adres…; src/lib/veritabani-kapali.ts). Yalnız sınıf: adres giriş istemez, sunucunun iletisi, adresi ve
+ * kullanıcısı yazılmaz. Panelin hata ekranı da veritabanının açıldığını buradan anlar (kapali-yoklama.ts).
  *
  * A13 (4 Aralık 2026; docs/planlar/HIZ-OLCUMU.md › Sağlık ucu): soğuk yoklama 1,9 sn ve önbellekte `ms: 1532` gösteriyordu.
  * Isınmış ucun yanıtı 0,2–0,4 sn, `select 1` 30 ms civarı; 1,5 sn yeni işlev örneğinin ilk bağlantısı ve beş dakika boşta
@@ -46,9 +49,9 @@ export async function GET(request: NextRequest) {
     await getDb().execute(sql`select 1`);
     ilkMs = t1 - t0;
     took = Date.now() - t1;
-  } catch {
+  } catch (e) {
     dbCheck.clear();
-    return Response.json({ ok: false, db: "down" }, { status: 503 });
+    return Response.json({ ok: false, db: "down", neden: baglantiSinifi(e) ?? "baska" }, { status: 503 });
   }
   dbCheck.set({ ms: took, ilkMs, at: Date.now() });
   if (!isler) return Response.json({ ok: true, db: "up", ms: took, ilkMs });

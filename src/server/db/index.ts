@@ -2,8 +2,10 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
 import { canliTut } from "./canli-tut";
+import { adresHatasi, istemciKur, kapaliIsaretli } from "./kapali";
 import { withConnectionRetry } from "./retry";
 import * as schema from "./schema";
+import { tazeIstemci } from "./taze-istemci";
 
 export type DB = PostgresJsDatabase<typeof schema> & { $client: postgres.Sql };
 
@@ -13,7 +15,7 @@ const globalForDb = globalThis as unknown as { __lafDb?: DB };
 export function connectionString(): string {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (!url) {
-    throw new Error(
+    throw adresHatasi(
       "DATABASE_URL tanımlı değil. Yerelde .env.local dosyasına, Vercel'de proje ortam değişkenlerine ekleyin.",
     );
   }
@@ -37,25 +39,30 @@ export function sslOption(url: string, env: Record<string, string | undefined> =
 }
 
 export function createDb(url = connectionString(), max = Number(process.env.DB_POOL_MAX ?? 5)): DB {
-  const client = postgres(url, {
-    // Neon/PgBouncer havuzlu bağlantılarda hazırlanmış sorgular desteklenmez
-    prepare: false,
-    max,
-    // Boşta kalan bağlantı 5 sn'de kapanır, hiçbir bağlantı 5 dakikadan uzun yaşamaz. Her sorgu isteğin ömründe
-    // idle_timeout + pay kadar tutulduğu için (izle → canli-tut.ts; BOSTA_KAPANIS_MS bu değere bağlıdır) boştaki
-    // bağlantılar işlev askıya alınmadan kapanır: uyanışta askıdan kalma soket ya da yarım el sıkışması kalmaz (son
-    // sorgusu maxDuration'a çok yakın biten istek ve $client işi hariç; canli-tut.ts). Yeniden deneme (retry.ts) artık
-    // yedektir; bağlantı en çok 10 sn bekler, ikinci deneme de işlevin süresine sığsın
-    idle_timeout: 5,
-    max_lifetime: 5 * 60,
-    connect_timeout: 10,
-    ssl: sslOption(url),
-    onnotice: () => {},
-  });
-  // Drizzle'ın sorguları uyuyan bağlantıda bir kez yeniden denenir; komut satırının doğrudan kullandığı istemci
-  // ($client: yedek, geri yükleme, kapatma) sarılmaz
+  // Çözülemeyen adresin hatası parolayı taşımasın (kapali.ts)
+  const kur = () =>
+    postgres(url, {
+      // Neon/PgBouncer havuzlu bağlantılarda hazırlanmış sorgular desteklenmez
+      prepare: false,
+      max,
+      // Boşta kalan bağlantı 5 sn'de kapanır, hiçbir bağlantı 5 dakikadan uzun yaşamaz. Her sorgu isteğin ömründe
+      // idle_timeout + pay kadar tutulduğu için (izle → canli-tut.ts; BOSTA_KAPANIS_MS bu değere bağlıdır) boştaki
+      // bağlantılar işlev askıya alınmadan kapanır: uyanışta askıdan kalma soket ya da yarım el sıkışması kalmaz (son
+      // sorgusu maxDuration'a çok yakın biten istek ve $client işi hariç; canli-tut.ts). Yeniden deneme (retry.ts) artık
+      // yedektir; bağlantı en çok 10 sn bekler, ikinci deneme de işlevin süresine sığsın
+      idle_timeout: 5,
+      max_lifetime: 5 * 60,
+      connect_timeout: 10,
+      ssl: sslOption(url),
+      onnotice: () => {},
+    });
+  // İşin ortasında kapanan veritabanında istemci takılı kalmasın (taze-istemci.ts)
+  const client = istemciKur(() => tazeIstemci(kur));
+  // Drizzle'ın sorguları uyuyan bağlantıda bir kez yeniden denenir; yine de kurulamayan bağlantının hatası nedenini hata
+  // kodunda taşır (kapaliIsaretli). Komut satırının doğrudan kullandığı istemci ($client: yedek, geri yükleme, kapatma)
+  // sarılmaz
   const db = drizzle(
-    withConnectionRetry(client, {
+    withConnectionRetry(client.sql, {
       onRetry: (code, query, sure) => {
         console.warn(`[db] bağlantı yenilendi (${code}), sorgu yeniden gönderildi: ${query.slice(0, 80)}`);
         // Süre ayrı bir bilgi satırında: uyarı satırı belgede ve testlerde birebir aranır (docs/DEPLOY.md § 3)
@@ -65,7 +72,7 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
     }),
     { schema },
   ) as unknown as DB;
-  return Object.assign(db, { $client: client });
+  return Object.defineProperty(kapaliIsaretli(db), "$client", { get: client.simdiki, configurable: true, enumerable: true });
 }
 
 /** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır). */

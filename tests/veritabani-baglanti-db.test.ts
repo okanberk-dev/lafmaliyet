@@ -416,6 +416,52 @@ describe("Neon'un kimlik doğrulama zaman aşımı: gerçek postgres.js, drizzle
     });
   }
 
+  test("sorgu sürerken kapanan, sonra açılışı reddeden veritabanı: istemci yenilenir (taze-istemci.ts), açılınca sonuçlar bayt bayt aynı", async () => {
+    const oku = async (db: DB) => ({
+      ham: await db.execute(sql`select '2026-12-27'::date d, '2026-12-27 10:20:30.5+03'::timestamptz t, '{"a":[1,2]}'::jsonb j, array['a','b'] dizi, array['2026-12-27'::date] gunler, 12.50::numeric n`),
+      satirlar: await db.select().from(s.jobRuns).orderBy(s.jobRuns.id).limit(3),
+    });
+    await direct.insert(s.jobRuns).values({ job: "gunluk", message: "taze-istemci" });
+    await viaNeon(async (db) => {
+      const once = await oku(db);
+      const ilk = db.$client;
+      const suren = db.execute(sql`select pg_sleep(20)`);
+      const sirada = db.insert(s.jobRuns).values({ job: "gunluk", message: "taze-istemci-sirada" });
+      await pause(300);
+      proxy.fail(100_000);
+      proxy.closeAll("end");
+      const t = performance.now();
+      for (const is of [suren, sirada]) await assert.rejects(Promise.resolve(is), (e: unknown) => connectionErrorCode(e) !== null);
+      assert.ok(performance.now() - t < 5_000, "sorgular askıda kalmadı");
+      assert.notEqual(db.$client, ilk, "istemci yenilendi");
+      const { connections } = proxy.stats;
+      await pause(500);
+      assert.ok(proxy.stats.connections - connections <= 1, `iş yokken ${proxy.stats.connections - connections} bağlantı denendi`);
+
+      proxy.fail(0);
+      assert.deepEqual(await oku(db), once);
+      await poolStillServes(db, "taze-istemci");
+    });
+    await pause(200);
+    assert.equal(proxy.acik(), 0, "yeni istemci de kapandı");
+    assert.equal((await direct.select().from(s.jobRuns).where(eq(s.jobRuns.message, "taze-istemci-sirada"))).length, 0);
+  });
+
+  test("bir bağlantı kopunca öteki bağlantıda süren uzun iş kesilmez, istemci yenilenmez", async () => {
+    const db = createDb(proxy.url, 2);
+    try {
+      const uzun = Promise.resolve(db.execute(sql`select pg_sleep(3), 'uzun-is' ad`));
+      await pause(300);
+      const istemci = db.$client;
+      proxy.closeOn("kopan-is", "end");
+      assert.equal((await db.execute(sql`select 'kopan-is' ad`))[0]?.ad, "kopan-is", "okuma bir kez daha gönderildi");
+      assert.equal((await uzun)[0]?.ad, "uzun-is");
+      assert.equal(db.$client, istemci);
+    } finally {
+      await db.$client.end({ timeout: 5 });
+    }
+  });
+
   test("işlevin ömrü: ömür bitince boştaki bağlantılar kapanmış", async () => {
     // Canlıda 15–17 Aralık 2026: askıya alınan işlevde kalan bağlantı uyanışta CONNECT_TIMEOUT / AUTH_TIMEOUT / ETIMEDOUT
     // ile düşüyordu. Her sorgu isteğin waitUntil'ine idle_timeout + pay kadar eklenir: o bitince açık bağlantı yoktur

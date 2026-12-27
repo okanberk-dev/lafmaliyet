@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 import { kitMetin } from "@/components/ui/kit-metin";
 import { reportClientError } from "@/lib/client-error-report";
 import { AUTO_RETRY, takeAutoRetry } from "@/lib/error-retry";
+import { kapaliSinifi } from "@/lib/veritabani-kapali";
+
+import { kapaliDenendi, useKapaliYoklama } from "./kapali-yoklama";
 
 /** Kendiliğinden yeniden denemelerin zamanları (sayfa açık kaldıkça; src/lib/error-retry.ts) */
 const autoRetries: number[] = [];
@@ -17,11 +20,16 @@ const autoRetries: number[] = [];
  * sunucudan yeniden ister ve çizer (`reset` yalnız aynı hatalı çıktıyı yeniden çizerdi; veritabanının geçici hatası
  * geçse de ekran düzelmiyordu). `auto`: gözetimsiz ekranda (bar) 10 sn sonra kendiliğinden dener. Tarayıcıda oluşan
  * çizim hatası hata kaydına gider (docs/HATA-KAYDI.md); sunucuda oluşan (kodlu) hatayı sunucu kancası zaten yazdı.
+ *
+ * Panel veritabanına ulaşamadıysa (kodu nedeni taşır; src/lib/veritabani-kapali.ts) ekran nedeni ve verinin durduğunu
+ * söyler, görünür kaldıkça kendiliğinden de dener (kapali-yoklama.ts).
  */
 export function ErrorView({ error, retry, auto = false }: { error: unknown; retry: () => void; auto?: boolean }) {
   const m = kitMetin(useSayfaDili());
   const digest = error && typeof error === "object" && "digest" in error && typeof error.digest === "string" ? error.digest : null;
+  const sinif = kapaliSinifi(digest);
   const [waiting, setWaiting] = useState(false);
+  useKapaliYoklama(sinif !== null, retry);
 
   useEffect(() => {
     reportClientError("boundary", error);
@@ -30,7 +38,10 @@ export function ErrorView({ error, retry, auto = false }: { error: unknown; retr
   useEffect(() => {
     if (!auto || !takeAutoRetry(autoRetries, Date.now())) return;
     const show = window.setTimeout(() => setWaiting(true), 0);
-    const id = window.setTimeout(retry, AUTO_RETRY.delayMs);
+    const id = window.setTimeout(() => {
+      kapaliDenendi();
+      retry();
+    }, AUTO_RETRY.delayMs);
     return () => {
       window.clearTimeout(show);
       window.clearTimeout(id);
@@ -42,13 +53,24 @@ export function ErrorView({ error, retry, auto = false }: { error: unknown; retr
       <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-bad-soft text-bad">
         <AlertTriangle size={22} aria-hidden="true" />
       </span>
-      <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink">{m.hata.baslik}</h1>
+      <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink">{sinif ? m.hata.kapali.baslik : m.hata.baslik}</h1>
       <p className="mt-2 text-sm text-pretty text-ink-mute">
-        {m.hata.metin}
-        {waiting ? <span className="mt-1 block">{m.hata.otomatik}</span> : null}
+        {sinif ? `${m.hata.kapali.neden[sinif]} ${m.hata.kapali.veri}` : m.hata.metin}
+        {waiting ? (
+          <span className="mt-1 block">{m.hata.otomatik}</span>
+        ) : sinif ? (
+          <span className="mt-1 block">{m.hata.kapali.kendiliginden}</span>
+        ) : null}
+        {sinif === "kota" ? <span className="mt-3 block text-xs text-ink-quiet">{m.hata.kapali.sahip}</span> : null}
         {digest ? <span className="mt-1 block font-mono text-xs text-ink-quiet">{m.hata.kod} {digest}</span> : null}
       </p>
-      <Button className="mt-5" onClick={() => retry()}>
+      <Button
+        className="mt-5"
+        onClick={() => {
+          kapaliDenendi();
+          retry();
+        }}
+      >
         <RotateCcw size={16} aria-hidden="true" /> {m.hata.tekrar}
       </Button>
     </div>

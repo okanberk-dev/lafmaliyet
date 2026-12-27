@@ -11,6 +11,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { kitMetin } from "../src/components/ui/kit-metin";
 import { ASIL_EPOSTA_SABIT } from "../src/lib/asil-yonetici";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -275,6 +276,11 @@ const BILEREK_EKRANDA = [
     cumle: ASIL_EPOSTA_SABIT,
     dosyalar: ["src/app/panel/hesap/page.tsx", "src/app/panel/kullanicilar/users-client.tsx"],
     neden: "asıl yönetici kendi adresini yalnız bu yolla değiştirebilir; cümleyi ondan başkası görmez",
+  },
+  {
+    cumle: kitMetin.tr.hata.kapali.sahip,
+    dosyalar: ["src/components/panel/error-view.tsx"],
+    neden: "veritabanı kapalıyken panelde başka hiçbir ekran açılmaz; sahip planı yalnız orada yükseltebilir",
   },
 ];
 

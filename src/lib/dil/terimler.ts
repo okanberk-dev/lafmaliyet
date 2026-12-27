@@ -32,7 +32,7 @@ say story time run settings logs lira
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
 webhook xls xlsx
 add create domain domains franchise key keys verified espresso gr photos spam form ml model resend deployments environment redeploy sensitive variables
-blob haiku cost delivered double food ideal kr limited only orders ping pot report solo top
+blob haiku cost delivered double food ideal kr limited only orders ping pot report solo top change configuration storage
 `
   .split(/\s+/)
   .filter(Boolean);

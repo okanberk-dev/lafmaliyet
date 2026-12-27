@@ -108,6 +108,16 @@ döngüsü turuna denk gelirse (işlemde ya da işlemsiz bir sorguda; işlemde b
 sonraki açılışları yine `connect_timeout`'u bekler. Günlükte TypeError olmadan art arda `CONNECT_TIMEOUT` görünür.
 Bu postgres.js'in içindedir, dışarıdan düzeltilemez; canlıda görülmedi.
 
+**Sorgu sürerken kapanan veritabanı (27 Ara 2026).** Veritabanı bir sorgunun ortasında kapanır ve yeni bağlantıları
+reddederse (kota doldu, parola değişti, sunucu kapanıyor) postgres.js 3.4.9 o bağlantının yerinde ölü sorguyu tutar: ret
+ona yazılır, sıradaki sorgu hiç düşmez, istemci de beklemeden yeniden bağlanır. Yerel denemede bir sunucu 25 saniyede
+12–50 bin bağlantı denedi, sayfa ve `/api/health` yanıtsız kaldı; veritabanı açılınca kendiliğinden düzeldi. Canlıda
+görülüp görülmediği bilinmiyor. `src/server/db/taze-istemci.ts` bir iş bağlantı hatasıyla düştükten sonra bekleyen işlerin
+hiçbiri 1 saniye boyunca sunucuya gönderilemezse istemciyi yeniler ve bu işleri yenisine verir: gerçek nedenle hemen
+düşerler ya da çalışırlar. Gönderilmiş iş yeniden verilmez, sunucuda süren bir iş varken istemciye dokunulmaz. Günlükte
+`[db] istemci yenilendi: … iş sunucuya hiç gönderilemeden bekliyordu` satırı bunu gösterir (testler:
+`tests/veritabani-kapali-sunucu.test.ts`, `tests/veritabani-baglanti-db.test.ts`).
+
 **Önizlemeler ve migration.** `DATABASE_URL` hem Production hem Preview ortamında aynı veritabanını gösteriyor:
 önizleme (PR) dağıtımları canlının verisini kullanır. Bu yüzden derleme öncesi hazırlık (`scripts/predeploy.ts`)
 önizlemede **migration ve seed çalıştırmaz** (`! Önizleme dağıtımı …: migration ve seed atlandı`); migration yalnız
@@ -265,7 +275,8 @@ commit'te `main` dışındaki bir dal Production'a derlenirse derleme `✗ Produ
 bu derlemenin dalı: …` diye durur (§ 7; bekçiden önce açılmış eski dalların dağıtımları durmaz, onlar yeniden
 derlenmez). Sonra
 `https://<proje>.vercel.app/giris` adresinden giriş yapın. Sağlık kontrolü: `/api/health` (günlük işlerle birlikte:
-`/api/health?isler=1`).
+`/api/health?isler=1`); veritabanına ulaşılamıyorsa 503 ve nedeni (`neden`; [BILDIRIMLER.md](BILDIRIMLER.md) › Panel
+kapalıyken dış izleme ve veritabanı kotası).
 
 ## 6. Alan adı (ladmin.laffogato.net)
 
@@ -845,6 +856,14 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
   biterse derleme `Migration 4 denemede de tablo kilidini alamadı …` diye durur ve uzun süredir açık işlemleri yazar
   (pid, durum, süre, tuttuğu tablolar, son sorgu). Açık işlem bitince yeniden dağıtılır; `idle in transaction` bir
   oturum takılı kaldıysa Neon'un SQL Editor'ünde `select pg_terminate_backend(<pid>)` ile kapatılır.
+- **"veritabanına ulaşılamadı" hatası.** Canlı derleme ve `npm run db:migrate` önce veritabanına bağlanır. Bağlanamazsa
+  tek satır yazar ve çıkış kodu 1 ile durur: `Veritabanı hazırlığı başarısız: veritabanına ulaşılamadı (<sınıf>:
+  <neden>; kod <kod>); yayındaki sürüm değişmedi. <ne yapılacağı>` (`db:migrate`'te başı `Migration uygulanamadı:`;
+  `scripts/baglanti-hatasi.ts`). Sınıflar `/api/health`'in `neden`iyle aynıdır ([BILDIRIMLER.md](BILDIRIMLER.md) › Panel
+  kapalıyken dış izleme). Satırda sunucunun iletisi, adresi ve kullanıcısı yoktur. `kota`da planı yükseltin (Vercel ›
+  Storage › Settings › Change Configuration) ya da yeni dönemi bekleyin; veritabanı açılınca son Production yayınını
+  yeniden derleyin (Deployments › ⋯ › Redeploy; yalnız `main`'den). Kapalıyken gönderilen her sürüm böyle düşer, eskisi
+  yayında kalır; açılınca yalnız en sonuncusunu yayınlamak yeter, migration'lar sırayla uygulanır.
 - **"Migration uygulanmadı" hatası.** Canlı derleme (ve `npm run db:migrate`) migration'dan sonra günlükteki her
   girdinin `drizzle.__drizzle_migrations`'ta kaydını arar (`scripts/migration-check.ts`). Eksik varsa derleme
   `Migration uygulanmadı: 0021_x … (sıra bozuk)` diye durur ve yayındaki sürüm değişmez. Çözüm: yukarıdaki gibi
