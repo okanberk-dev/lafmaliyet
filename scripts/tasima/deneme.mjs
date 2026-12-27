@@ -3,7 +3,7 @@
 // tabloda uydurma satırlar ve sıra dışı nesneler (deneme/nesneler.sql) bulunur. `npm test` ve CI çalıştırmaz.
 //
 // Çalıştırma (Docker, openssl ve Node 24 ister; gizli ve gerçek adres istemez, internete yalnız imaj indirmek için çıkar):
-//   node scripts/tasima/deneme.mjs                          hepsi (15 dakika kadar)
+//   node scripts/tasima/deneme.mjs                          hepsi (dolu bir makinede 45 dakika kadar)
 //   node scripts/tasima/deneme.mjs --surum=17 --parca=tam   tek sürüm, tek bölüm
 // Bölümler: compose, kapi (eski sunucu istemez), tam, bozma, kopma, kapali, disk, sinirda, olcum. `olcum` yalnız adıyla istenince koşar.
 // TASIMA_IMAJ: postgres:18-alpine + nodejs içeren hazır imaj (yoksa kurulur). TASIMA_TRAEFIK: Traefik imajı. Sunucular bölüm bitince durdurulur; kapsayıcı da

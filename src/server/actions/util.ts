@@ -36,7 +36,9 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>>
     if (tasiniyorMu(e)) return { ok: false, error: tasiniyorMetin(await eylemDili()).ileti };
     const code = (e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code;
     if (code === "23505") return { ok: false, error: eylemMetin(await eylemDili()).zatenVar };
-    if (code === "23503") return { ok: false, error: eylemMetin(await eylemDili()).kullaniliyor };
+    // Kaydı başka bir kayıt tutuyor. ON DELETE RESTRICT'li bağda Postgres 17 ve öncesi 23503, 18 ve sonrası 23001 verir
+    // (tests/kullanilan-kayit-db.test.ts)
+    if (code === "23503" || code === "23001") return { ok: false, error: eylemMetin(await eylemDili()).kullaniliyor };
     console.error(e);
     reportActionError(e);
     return { ok: false, error: eylemMetin(await eylemDili()).tamamlanamadi };

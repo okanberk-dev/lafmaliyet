@@ -165,7 +165,7 @@ test("süzgeç: adresin her parçası, her yazılışıyla ve IP'ler [gizli] olu
     assert.ok(!cikan.includes("birsey"));
   }
   // Tanınmayan ama belli ki sunucu adı olan yazılar da
-  assert.equal(s.suz("compute.eu-central-1.aws.neon.tech yanıt vermedi").includes("neon.tech"), false);
+  assert.equal(s.suz("compute.uydurma-bolge-1.aws.neon.tech yanıt vermedi").includes("neon.tech"), false);
   // Süzgecin önceden bilemeyeceği adlar: sertifikanın içindeki ad, çözülemeyen ad
   for (const [satir, kalmaz] of [
     ['server certificate for "baska-ad.deneme.test" (and 2 other names) does not match host name "x.deneme.test"', "deneme.test"], ['could not translate host name "bilinmeyen.deneme.test" to address', "deneme.test"],
@@ -359,19 +359,19 @@ test("karşılaştırma: panel yazarken alınan provada sayaç iki okumanın ara
 test("işlem sayacı: satırda saklanan numaraların ötesine geçmeyen kopya eksiktir", () => {
   // Stok defterinin tetikleri saklanan numarayı o anki işlemin numarasıyla karşılaştırır: eşitlik bile yeter
   const dene = (saklanan: bigint, sayac: bigint) => g.farkBul(resim(), { ...resim(), islemNo: { saklanan, sayac } }).farklar;
-  assert.deepEqual(dene(500n, 501n), []);
-  assert.deepEqual(dene(0n, 3n), [], "numara saklayan satır yok");
-  for (const sayac of [500n, 499n, 3n]) assert.match(dene(500n, sayac).join(), /işlem sayacı.*500/i);
+  assert.deepEqual(dene(BigInt(500), BigInt(501)), []);
+  assert.deepEqual(dene(BigInt(0), BigInt(3)), [], "numara saklayan satır yok");
+  for (const sayac of [BigInt(500), BigInt(499), BigInt(3)]) assert.match(dene(BigInt(500), sayac).join(), /işlem sayacı.*500/i);
 });
 
 test("işlem sayacının hedefi: eskisinin de saklananın da ötesi; çok uzaksa saklananın ötesi yeter, o da uzaksa kopya başlamaz", () => {
-  const h = (saklanan: bigint, eskiSayac: bigint, yeniSayac = 800n) => g.islemNoHedefi({ saklanan, eskiSayac, yeniSayac });
-  assert.equal(h(400_000n, 500_000n), 501_000n);
-  assert.equal(h(700_000n, 500_000n), 701_000n, "eskisi de başka sunucudan taşınmışsa saklanan numara sayacından büyük olabilir");
-  assert.equal(h(400_000n, 9_000_000_000n), 401_000n);
-  assert.equal(h(0n, 9_000_000_000n), 1000n, "numara saklayan satır yoksa ilerletmek şart değil");
-  assert.equal(h(8_999_999_999n, 9_000_000_000n), null);
-  assert.equal(h(8_999_999_999n, 9_000_000_000n, 8_999_000_000n), 9_000_001_000n, "sınır uzaklıkladır, numarayla değil");
+  const h = (saklanan: bigint, eskiSayac: bigint, yeniSayac = BigInt(800)) => g.islemNoHedefi({ saklanan, eskiSayac, yeniSayac });
+  assert.equal(h(BigInt(400_000), BigInt(500_000)), BigInt(501_000));
+  assert.equal(h(BigInt(700_000), BigInt(500_000)), BigInt(701_000), "eskisi de başka sunucudan taşınmışsa saklanan numara sayacından büyük olabilir");
+  assert.equal(h(BigInt(400_000), BigInt(9_000_000_000)), BigInt(401_000));
+  assert.equal(h(BigInt(0), BigInt(9_000_000_000)), BigInt(1000), "numara saklayan satır yoksa ilerletmek şart değil");
+  assert.equal(h(BigInt(8_999_999_999), BigInt(9_000_000_000)), null);
+  assert.equal(h(BigInt(8_999_999_999), BigInt(9_000_000_000), BigInt(8_999_000_000)), BigInt(9_000_001_000), "sınır uzaklıkladır, numarayla değil");
 });
 
 test("sıralama uyarısı: yalnız C ve C.UTF-8 sıralaması uyarısız geçer", () => {

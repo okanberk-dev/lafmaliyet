@@ -45,7 +45,11 @@ describe("sabit sıralı veritabanı sunucuda", { skip: !SERVER_URL && "SABIT_SI
     const [d] = await admin.unsafe<{ saglayici: string; datcollate: string; datctype: string }[]>(
       `SELECT ${saglayici}, datcollate, datctype FROM pg_database WHERE datname = '${DB_NAME}'`,
     );
-    assert.deepEqual(d, { saglayici: "c", datcollate: "C.UTF-8", datctype: "C.UTF-8" });
+    // LC_COLLATE'in adını işletim sistemi verir: glibc "C.UTF-8", küçük (Alpine, musl) imaj "C" yazar. İkisi de bayt sırasıdır
+    // (sıranın kendisi aşağıdaki testte)
+    const { datcollate, ...oteki } = d;
+    assert.deepEqual(oteki, { saglayici: "c", datctype: "C.UTF-8" });
+    assert.ok(["C.UTF-8", "C"].includes(datcollate), `beklenmeyen sıralama: ${datcollate}`);
   });
 
   test("metin bayt sırasıyla sıralanır", async () => {
