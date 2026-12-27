@@ -207,7 +207,7 @@ export function SayimOnayPaneli({
             <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor}>
               {om.vazgec}
             </Button>
-            {hata?.kod === "belge_degisti" || hata?.kod === "acilis_duze_dondu" || hata?.kod === "bakilmadi" ? (
+            {hata && ["belge_degisti", "acilis_duze_dondu", "bakilmadi", "hareket_degisti"].includes(hata.kod) ? (
               <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
                 {om.yenidenYukle}
               </Button>

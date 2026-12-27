@@ -546,6 +546,7 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; baş
     { kod: "karar_yok" },
     { kod: "sifirla_olmaz" },
     { kod: "bakilmadi" },
+    { kod: "hareket_degisti" },
     { kod: "zaten_bitti" },
     { kod: "zaten_onaylandi" },
     { kod: "kasada_hesaplaniyor" },
@@ -562,6 +563,8 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; baş
     { kod: "genel", metin: "" },
   ];
   for (const h of kodlar) for (const d of [ONAY_METINLERI.tr, ONAY_METINLERI.en]) assert.ok(d.hata(h).length > 5, h.kod);
+  // Pencere bu kodda "Onayla" yerine "Yeniden yükle"yi gösterir
+  for (const dil of ["tr", "en"] as const) assert.equal(sayimEylemHatasi(magazaHata[dil].belge.onay.hareketDegisti).kod, "hareket_degisti", dil);
 });
 
 // ---------------------------------------------------------------- Açılış sayımı olmayan ilk sayım: uyarı ve çevirme

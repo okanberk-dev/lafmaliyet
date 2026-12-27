@@ -352,6 +352,86 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     await onayla(id);
   });
 
+  /** 16'nın belgesi kasada uygulanmış, haberi yolda */
+  const haberiYolda = async (o: Parameters<ZamanliKasa["uygula"]>[1] = {}, sonra: (belge: number) => Promise<unknown> = async () => {}) => {
+    let belge = 0;
+    let haber: () => Promise<unknown> = async () => {};
+    const d = await oyna(ON_ALTI, {
+      belgeler: async (depo, urun) => {
+        belge = await belgesi(depo, [[urun, 5, B]], 12);
+        haber = (await kasa.uygula(belge, { ...o, bildir: false, ...(o.uygulanmayan ? { uygulanmayan: [[urun, "hizmet"]] } : {}) })) as typeof haber;
+        await sonra(belge);
+        await new Promise((r) => setTimeout(r, 5));
+      },
+    });
+    return { ...d, belge, haber };
+  };
+  const geriCek = (belge: number) => b.belgeyiGeriCek(kisi.mudur, belge, "Yanlış fiş", db);
+
+  test("kasanın uyguladığı belge haberi gelmeden geri çekildi: haber gelince sayım yeniden sorulur, mal iki kez sayılmaz", async () => {
+    for (const ne of ["yanıttan önce çekildi", "yanıttan sonra çekildi", "çekilince haberi de geldi"] as const) {
+      const { id, depo, urun, belge, haber } = await haberiYolda({}, ne === "yanıttan önce çekildi" ? geriCek : undefined);
+      if (ne === "yanıttan sonra çekildi") {
+        await geriCek(belge);
+        await red(onayla(id), H.hareketDegisti);
+        await kasa.sonuc(id);
+      }
+      const satir = async () => (await satirlarOku(id)).filter((x) => x.urunId === urun).map((x) => [x.beklenen, x.fark])[0];
+      if (ne === "çekilince haberi de geldi") {
+        await geriCek(belge);
+        await haber();
+      } else {
+        assert.deepEqual(await satir(), [7, 5], `${ne}: geri çekilmiş belge görülmez`);
+        await haber();
+        await red(onayla(id), H.hareketDegisti);
+        await kasa.sonuc(id);
+      }
+      assert.deepEqual(await satir(), [12, null], ne);
+      await onayla(id);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      assert.equal(kasa.stok(depo.id, urun), 12, ne);
+    }
+  });
+
+  test("haberi geç gelen geri çekilmiş belgenin ürünü kasada uygulanmamış: yanıt doğrudur, sayım yeniden sorulmaz", async () => {
+    const { id, depo, urun, satir, haber } = await haberiYolda({ uygulanmayan: [] }, geriCek);
+    assert.deepEqual([satir.beklenen, satir.fark], [7, 5]);
+    await haber();
+    await onayla(id);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    assert.equal(kasa.stok(depo.id, urun), 12);
+  });
+
+  test("ürünün uygulanmadığı yanıttan önce belliydi, haberi sonra geldi: sayım yeniden sorulur", async () => {
+    const { id, depo, urun, satir, haber } = await haberiYolda({ uygulanmayan: [] });
+    assert.deepEqual([satir.beklenen, satir.fark], [12, null]);
+    await haber();
+    await red(onayla(id), H.hareketDegisti);
+    await kasa.sonuc(id);
+    await onayla(id);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    assert.equal(kasa.stok(depo.id, urun), 12);
+  });
+
+  test("kasanın yanıtıyla aynı anda geri çekilen belge: çekilme anı yanıttan az önce olsa da sayım yeniden sorulur", async () => {
+    let belge = 0;
+    const { id } = await oyna(ON_ALTI, {
+      belgeler: async (depo, urun) => {
+        belge = await belgesi(depo, [[urun, 5, B]], 12);
+      },
+    });
+    await geriCek(belge);
+    await db.update(s.magazaStokBelgeleri).set({ geriCekildiAt: new Date((await belgeOku(id)).sonucAt!.getTime() - 1_000) }).where(eq(s.magazaStokBelgeleri.id, belge));
+    await red(onayla(id), H.hareketDegisti);
+  });
+
+  test("sayım bittikten sonra tamamlanıp geri çekilen belge sayımı kasaya döndürmez", async () => {
+    const { id, depo, urun, satir } = await oyna({ ...ON_ALTI, mal: [[12, 5, B]] });
+    assert.deepEqual([satir.beklenen, satir.fark], [12, null]);
+    await geriCek(await belgesi(depo, [[urun, 2, B]], (Date.now() - BAS) / 3_600_000));
+    await onayla(id);
+  });
+
   test("ilk okutmadan önceki belge kasada yanıttan sonra uygulandı: kasanın beklediğinde yoktu, sayım yeniden sorulur", async () => {
     let belge = 0;
     const { id, depo, urun, satir } = await oyna({ once: [5, 0, 0], okutma: [[A, 5, 10]], gezildi: [[B, 9]] }, {

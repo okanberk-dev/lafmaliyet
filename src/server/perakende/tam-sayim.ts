@@ -25,9 +25,14 @@ type DepoSayimi = Belge & { depoId: number };
 /** Kuralın baktığı sayım: deponun tam sayımı. Kategori, bölüm, açılış ve Mağaza sayımı bugünkü gibi */
 const bakilir = (b: Belge): b is DepoSayimi => b.tur === "sayim" && b.kapsam === "tam" && b.depoId !== null && !b.sayimBolumleri && !b.acilis;
 
+/** Belgenin anı sayımın ilk okutmasından sonra, bitişinden önce; `x` malBelgeleri'nin takma adı */
+const sayimSurerken = (b: DepoSayimi) => sql`
+    x.an > (select min(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null)
+      and x.an <= greatest(${b.bittiAt?.toISOString() ?? null}::timestamptz, (select max(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null))`;
+
 /** Belgenin deposuna mal getiren ya da oradan çıkaran, sayım olmayan gerçek belgeler; `an` kasanın hareketi yazdığı an */
 const malBelgeleri = (b: DepoSayimi, durumlar: ReturnType<typeof sql>) => sql`
-  select x.id, x.durum, x.onaylandi_at, x.uygulandi_at, x.geri_cekildi_at, x.tur = 'mal_kabul' or (x.tur = 'transfer' and x.hedef_depo_id = ${b.depoId}) giris,
+  select x.id, x.durum, x.onaylandi_at, x.uygulandi_at, x.geri_cekildi_at, x.updated_at, x.tur = 'mal_kabul' or (x.tur = 'transfer' and x.hedef_depo_id = ${b.depoId}) giris,
     coalesce(x.onaylandi_at, x.uygulandi_at) an
   from magaza_stok_belgeleri x
   where x.branch_id = ${b.branchId} and x.tur <> 'sayim' and x.durum in (${durumlar}) and x.egitim is distinct from true
@@ -53,8 +58,7 @@ export async function hareketliUrunleriAyir(tx: Tx, b: Belge): Promise<number> {
         where o.belge_id = x.id and o.urun_id = r.urun_id and o.bolum_id = any(${dizi(bolumIds)}::int[]) and ${canli} group by 1
       ) y
     ) a on true
-    where x.an > (select min(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null)
-      and x.an <= greatest(${b.bittiAt?.toISOString() ?? null}::timestamptz, (select max(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null))
+    where ${sayimSurerken(b)}
   `)) as unknown as { urun_id: number; an: number; n: number; adli: [number, number][] }[];
   if (!hareketler.length) return 0;
 
@@ -104,9 +108,14 @@ export async function hareketliUrunleriAyir(tx: Tx, b: Belge): Promise<number> {
  */
 export const okunanFark = sql<number | null>`coalesce(${s.magazaStokBelgeSatirlari.fark}, case when not ${s.magazaStokBelgeSatirlari.sayilmadi} and ${s.magazaStokBelgeSatirlari.beklenen} = ${s.magazaStokBelgeSatirlari.sayilan} then 0 end)`;
 
+/** Geri çekme kasanın yanıtıyla aynı anda yazılabilir: anı yanıttan biraz önce, kaydı sonra olabilir */
+const AYNI_ANDA = sql.raw("interval '5 seconds'");
+
 /**
- * Kasanın yanıtından sonra ayrılmış bir ürünün hareketi değişti mi: belgesi geri çekildi, ürün kasada uygulanmadı ya da kasa
- * belgeyi yanıttan sonra uyguladı (beklenen adette yoktu). Değiştiyse sayım kasaya yeniden sorulur; sonraki yanıt daha yenidir
+ * Kasanın yanıtından sonra bir ürünün hareketi değişti mi. Değiştiyse sayım kasaya yeniden sorulur; sonraki yanıt daha yenidir:
+ * - ayrılmış ürünün belgesi geri çekildi, ürün kasada uygulanmadı ya da kasa belgeyi yanıttan sonra uyguladı (beklenen adette yoktu);
+ * - yanıt yazılırken geri çekilmiş belgeyi kasa meğer uygulamış, haberi sonra geldi: kural o belgeyi görmedi, ürün ayrılmamış olabilir.
+ * Haberin geldiği an `updated_at`tır; `uygulandi_at` kasanın uyguladığı andır
  */
 export async function ayrilanlarEskidi(tx: Exec, b: Belge): Promise<boolean> {
   if (!bakilir(b) || !b.sonucAt) return false;
@@ -114,9 +123,11 @@ export async function ayrilanlarEskidi(tx: Exec, b: Belge): Promise<boolean> {
   const rows = (await tx.execute(sql`
     select 1 from (${malBelgeleri(b, sql`'geri_cekildi', 'uygulandi'`)}) x
     join magaza_stok_belge_satirlari r on r.belge_id = x.id and r.sayilan > 0
-    join magaza_stok_belge_satirlari c on c.belge_id = ${b.id} and c.urun_id = r.urun_id and not c.sayilmadi and not c.kasada_yok and c.fark is null and c.beklenen is not null
-    where x.an > (select min(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null)
-      and ((x.durum = 'geri_cekildi' and x.geri_cekildi_at > ${an}) or (x.durum = 'uygulandi' and x.uygulandi_at > ${an} and (r.uygulanmadi is not null or x.an <= c.ilk_okutma)))
+    join magaza_stok_belge_satirlari c on c.belge_id = ${b.id} and c.urun_id = r.urun_id and not c.sayilmadi and not c.kasada_yok and c.beklenen is not null
+    where ${sayimSurerken(b)}
+      and case when x.durum = 'geri_cekildi' then c.fark is null and x.geri_cekildi_at > ${an} - ${AYNI_ANDA}
+        when x.geri_cekildi_at <= ${an} then r.uygulanmadi is null and x.updated_at > ${an}
+        else c.fark is null and (r.uygulanmadi is not null and x.updated_at > ${an} or x.uygulandi_at > ${an} and x.an <= c.ilk_okutma) end
     limit 1`)) as unknown as unknown[];
   return rows.length > 0;
 }

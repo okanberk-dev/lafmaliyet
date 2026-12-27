@@ -802,7 +802,7 @@ async function main() {
     await bekle(async () => (await durumOf(trBelge.belge)) === "kasada", 15_000, "sayım kasaya dönmedi");
     await bekle(async () => /yeniden kasaya gitti/.test(await metinOf(g.s, "body")), 15_000, "neden kasaya gittiği yazmadı");
     await ekran(g.s, "7-kasaya-dondu-tr-390");
-    denetle(true, "geri çekilen malda sayım kasaya döner, nedeni yazar");
+    denetle(!(await varMi(g.s, "[data-onay-onay]")) && /Yeniden yükle/.test(await metinOf(g.s, "[role=dialog],dialog[open]")), "geri çekilen malda sayım kasaya döner, nedeni yazar, pencere yeniden yüklemeyi sunar");
     await kasaTr.sonuc(trBelge.belge);
     await trAc();
     await isaretle();
