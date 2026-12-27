@@ -128,6 +128,15 @@ export function raflariSinirla(l: readonly SonRaf[]): { raflar: string[]; dusen:
 }
 
 /**
+ * Bölüm sayımı sürerken taşınan ürünün yeni sözü: yalnız taşımanın iki bölümünün adı değişir (`dolu`: taşımadan sonra orada malı var).
+ * Öteki adlar olduğu gibi kalır: sayılan bölümü eklemek ya da çıkarmak sayana orada kayıt olup olmadığını söylerdi
+ */
+export function sayimdaTasimaSozu(soz: readonly SonRaf[], iki: readonly { ad: string; dolu: boolean }[]): string[] {
+  const degisen = new Set(iki.map((x) => rafAnahtari(x.ad)));
+  return raflariSinirla([...soz.flatMap((x) => (degisen.has(rafAnahtari(x.ad)) ? [] : [{ ad: x.ad, an: 0 }])), ...iki.flatMap((x) => (x.dolu ? [{ ad: x.ad, an: 1 }] : []))]).raflar;
+}
+
+/**
  * Ürün başına ve yerde geçerli olan söz: sayımlar ve kayıtlar arasında tarihi en yeni olan (sayımınki son notlu okutması). Aynı anda
  * kayıt sayımı geçer, sonra kimliği büyük olan. Rafı kalmayan söz de sonuçtadır (boş liste). Önce Mağaza, sonra depolar ada göre
  */

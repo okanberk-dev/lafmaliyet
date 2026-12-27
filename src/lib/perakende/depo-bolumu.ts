@@ -44,6 +44,8 @@ export const BOLUM_ACIK_BELGE = h.acikBelge;
 export const BOLUM_YETKI_YOK = h.yetkiYok;
 export const BOLUM_AYNI = h.ayni;
 export const BOLUM_SAYIMDA = h.sayimda;
+/** Bölüm sayımı açıkken sayılan bir bölüme ya da Bölümsüz'e dokunan taşıma */
+export const BOLUM_SAYIMDA_BOLUM = h.bolumSayimda;
 export const BOLUM_ISLEM_FARKLI = h.islemFarkli;
 export const BOLUM_DAGILIM_YOK = h.dagilimYok;
 export const bolumYetmiyor = h.yetmiyor;
@@ -659,3 +661,14 @@ export function kategoriSecenekleri(urunler: readonly { kategoriYolu: string | n
   }
   return [...out].sort((a, b) => a.localeCompare(b, "tr"));
 }
+
+/** Deponun açık sayımı, taşımayı ne kadar kapattığıyla */
+export interface TasimaSayimi {
+  /** Belge: ekrandaki "Açık sayıma git" */
+  id: number;
+  /** Bölüm sayımının bölümleri ("sayılmadı" denenler dahil: geç okutma geri getirir); null: deponun tamamı kapalı (tam ve kategori sayımı, sayan kişi) */
+  bolumler: readonly number[] | null;
+}
+
+/** Açık sayım bu yeri (null: Bölümsüz) taşımaya kapatıyor mu */
+export const yerSayimda = (s: TasimaSayimi | null | undefined, yer: number | null): boolean => !!s && (s.bolumler === null || yer === null || s.bolumler.includes(yer));

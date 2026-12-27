@@ -38,6 +38,8 @@ import {
   TASIMA_SATIR_EN_COK,
   tasimaToplami,
   tasinabilir,
+  yerSayimda,
+  type TasimaSayimi,
 } from "../src/lib/perakende/depo-bolumu";
 import { depoBolumuHatasi, depoBolumuMetinleri } from "../src/lib/perakende/depo-bolumu-metin";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
@@ -226,4 +228,13 @@ test("geri alma: aynı liste yeni kimlikle ters yönde; arşivdeki bölüme ya d
   const duzeltme = b(2, null);
   duzeltme.girdi.duzeltme = { urunId: 7, adet: 3 };
   assert.equal(geriAlma(duzeltme, DEPOLAR, YENI), null, "düzeltmenin taşıdığı adet eksiği kapattı, Bölümsüz'de geri alınacak mal yok");
+});
+
+test("açık sayım hangi yerleri kapatır: bölüm sayımı kendi bölümlerini ve Bölümsüz'ü, tam sayım ve sayan kişi hepsini", () => {
+  const yerler = [null, 1, 2, 3];
+  const kapali = (s: TasimaSayimi | null | undefined) => yerler.filter((x) => yerSayimda(s, x));
+  assert.deepEqual([kapali(null), kapali(undefined)], [[], []]);
+  assert.deepEqual(kapali({ id: 7, bolumler: [1, 3] }), [null, 1, 3]);
+  assert.deepEqual(kapali({ id: 7, bolumler: [] }), [null]);
+  assert.deepEqual(kapali({ id: 7, bolumler: null }), yerler);
 });

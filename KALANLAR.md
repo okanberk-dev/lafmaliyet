@@ -17,11 +17,11 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.178.0 (depo bölüm bölüm sayılır; göç 0160'a kadar) |
+| Yayındaki panel | 0.179.0 (bölüm sayımı ve sayım sürerken öteki bölümler arasında taşıma; göç 0160'a kadar) |
 | Yayındaki kasa | 0.130.0 (#471, raporlarda karşılaştırma; göç 0045'e kadar) |
 | Açık PR, yarım iş | Yok. Yarım dal: T26'da yazılı. T09'un kasa testi sıradaki kasa işiyle gider (aşağıdaki not) |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
-| Sıradaki iş | aşağıdaki tablonun 1. satırı (T10) |
+| Sıradaki iş | aşağıdaki tablonun 1. satırı (T10'un kalan yarısı) |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),
@@ -71,7 +71,7 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 1 | T10 | panel | Bölüm sayımı açıkken yerleştirme; tam depo sayımında ürün başına tek an düzeltmesi | BÖLÜM dilim 3 ve ayrı düzeltme (örnek 16) |
+| 1 | T10 | panel | Tam depo sayımında ürün başına tek an düzeltmesi (öbür yarısı, sayım açıkken taşıma, 0.179.0'da) | BÖLÜM bölüm 8 (örnek 16). Var olan sayımı değiştirir: ayrı PR, ayrı inceleme; mağazanın açık sayımı kapandıktan sonra yayına alınması daha iyi |
 | 2 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
 | 3 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
 | 4 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |

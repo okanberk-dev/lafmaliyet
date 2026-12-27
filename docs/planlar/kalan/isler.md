@@ -52,7 +52,7 @@ T21 → T22. Only one task at a time takes the next migration number in a reposi
 **Risk and migration.** Point 2 can refuse a write that passes today: refuse with a sentence that says what to do. No migration.
 
 ### T10 `bolum-sayimi-son` (PANEL, medium, risk high)
-Brief: same file, slice 3 and "Found on the way, separate fix": a full stockroom count uses one moment per product and can end wrong (example 16: 17 instead of 12). The fix changes an existing count, so it gets its own commit and its own review. No migration.
+Brief: `bolum-sayimi.md`, section 8: a full stockroom count uses one moment per product and can end wrong (example 16: 17 instead of 12). The fix changes an existing count, so it gets its own pull request and its own review. No migration. The other half (moving goods while a section count is open) is live since 0.179.0.
 
 ### T16 `telefon-bildirimleri` (PANEL, medium, risk medium)
 **Goal.** Late checklists and new requests reach the right phone.

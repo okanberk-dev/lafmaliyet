@@ -1311,4 +1311,395 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     assert.ok(gorunen < baslanan / 20, `${gorunen} ürünün yanlışı Bölümsüz'de`);
     assert.ok(bastan > 0 && bastan < baslanan / 3, `${bastan} baştan sayıldı`);
   });
+
+  // ---------------------------------------------------------------- Sayım sürerken taşıma
+
+  const tasi = (depo: number, kaynak: number | null, hedef: number | null, satirlar: [number, number][], kim = kisi.mudur) =>
+    y.bolumTasi(kim, SUBE, { islemId: randomUUID(), depoId: depo, kaynakBolumId: kaynak, hedefBolumId: hedef, satirlar: satirlar.map(([urunId, adet]) => ({ urunId, adet })) }, db);
+  const yerAdlari = async (depo: number, urun: number) => ((await ry.rafSozleri(db, SUBE, depo, [urun])).get(urun)?.raflar.map((r) => r.ad) ?? []).sort();
+  const KAPALI = magazaHata.tr.depoBolumu.sayimda;
+  const BOLUMDE = magazaHata.tr.depoBolumu.bolumSayimda;
+
+  test("taşıma: sayım sürerken yetkili yalnız sayımda olmayan bölümler arasında taşır, dört adımda; personel hiç", async () => {
+    const depo = await depoAc(4);
+    const [x, z, c, d] = depo.bolum;
+    const [urun] = await urunAc();
+    await baslangic(depo.id, [{ urun, bolumler: [[x, 6], [z, 3], [c, 5]], bolumsuz: 2 }]);
+    const id = await sayimAc(depo.id, [x, z]);
+    // "Sayılmadı" denen bölüm de sayımdadır: geç gelen okutma onu geri getirir
+    await bs.sayimBolumleriniYaz(kisi.personel, id, { durumlar: [{ id: z, durum: "sayilmadi" }] }, db);
+    const adim = async (ad: string, n: number) => {
+      assert.equal((await belgeOku(id)).durum, ad);
+      for (const [k, h] of [[x, c], [c, x], [z, c], [c, z], [null, c], [c, null], [x, z]] as const) await red(tasi(depo.id, k, h, [[urun, 9_999]]), BOLUMDE);
+      for (const [k, h] of [[c, d], [x, c], [null, c], [z, c]] as const) for (const adet of [1, 9_999]) await red(tasi(depo.id, k, h, [[urun, adet]], kisi.personel), KAPALI);
+      await tasi(depo.id, c, d, [[urun, 1]]);
+      await bekle(depo, urun, [6, 3, 5 - n, n], 2, ad);
+      const m = await y.bolumdekiler(kisi.mudur, SUBE, depo.id, c, db);
+      assert.deepEqual([m.sayimda, m.sayim, m.bekleyen, m.urunler.map((u) => [u.id, u.adet, !!u.bekliyor])], [true, { id, bolumler: [x, z] }, 0, [[urun, 5 - n, false]]], ad);
+      assert.deepEqual((await y.bolumdekiler(kisi.personel, SUBE, depo.id, c, db)).sayim, { id, bolumler: null }, ad);
+    };
+    await adim("sayiliyor", 1);
+    await okut(id, [[urun, 6, x]]);
+    await bitir(id);
+    await adim("kasada", 2);
+    await kasa.sonuc(id);
+    await adim("incelemede", 3);
+    await onayla(id);
+    await adim("onaylandi", 4);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    await bekle(depo, urun, [6, 3, 1, 4], 2, "uygulandı");
+    await tasi(depo.id, null, x, [[urun, 2]], kisi.personel);
+    assert.equal((await y.bolumdekiler(kisi.mudur, SUBE, depo.id, c, db)).sayim, null);
+  });
+
+  test("taşıma: sayımın rakamı, kasaya giden ve sayılan bölümün sonu taşımayla da taşımasız da aynı", async () => {
+    const calis = async (tasinir: boolean) => {
+      const depo = await depoAc(4);
+      const [x, z, c, d] = depo.bolum;
+      const [bir, iki] = await urunAc(2);
+      await baslangic(depo.id, [{ urun: bir, bolumler: [[x, 6], [z, 2], [c, 5]], bolumsuz: 4 }, { urun: iki, bolumler: [[c, 7]], bolumsuz: 0 }]);
+      const t = async (n: number) => { if (tasinir) await tasi(depo.id, c, d, [[bir, n], [iki, n]]); };
+      const id = await sayimAc(depo.id, [x, z]);
+      await t(1);
+      await okut(id, [[bir, 9, x], [bir, 1, z], [iki, 2, x]], 10);
+      await mal(depo.id, [[bir, 3, x], [iki, 4, c]], 12);
+      await bitir(id);
+      await t(1);
+      await kasa.sonuc(id);
+      await t(1);
+      const e = await ekran(id);
+      await onayla(id);
+      await t(1);
+      const giden = (await kasa.cikti(id)).c.satirlar.map((r) => [r[3], r[5]]);
+      const cikis = await malBelgesi(depo.id, [[bir, -2, x]], 14);
+      await kasa.uygula(cikis);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      const son = await Promise.all([bir, iki].map((u) => durum(depo, u)));
+      return { giden, satirlar: e.satirlar.map((r) => [r.sonuc?.fark, r.sonuc?.yerlesen, r.sonuc?.bolumsuzSonra, r.sonuc?.sonra.map(([, n]) => n)]), son: son.map((r) => [r.bolumler[0], r.bolumler[1], r.bolumler[2] + r.bolumler[3], r.bolumsuz, r.toplam]) };
+    };
+    assert.deepEqual(await calis(true), await calis(false));
+  });
+
+  /** Bir satırı tutar, işleri verilen sırayla kuyruğa sokar, sonra bırakır: hangisinin önce geçtiği bellidir */
+  const sirayla = async (tablo: "magaza_depolari" | "perakende_urunler", satir: number, isler: (() => Promise<unknown>)[]) => {
+    const tutan = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    const kos: Promise<unknown>[] = [];
+    try {
+      await tutan.begin(async (q) => {
+        await q`select id from ${q(tablo)} where id = ${satir} for update`;
+        for (const [i, is] of isler.entries()) {
+          kos.push(is().then(() => null, (e: Error) => e.message));
+          for (let k = 0; ; k++) {
+            const [{ n }] = await q<{ n: number }[]>`select count(distinct pid)::int n from pg_locks where not granted and database = (select oid from pg_database where datname = current_database())
+              or not granted and locktype = 'transactionid' and pid in (select pid from pg_stat_activity where datname = current_database())`;
+            if (n > i) break;
+            assert.ok(k < 200, "iş kilitte beklemedi");
+            await new Promise((r) => setTimeout(r, 5));
+          }
+        }
+      });
+      return await Promise.all(kos);
+    } finally {
+      await tutan.end();
+    }
+  };
+
+  test("taşıma ile sayıma bölüm ekleme ve sayım açma yarışı: önce eklenen bölümden taşınmaz, önce taşınan mal rafta sayılır", async () => {
+    for (const acik of [true, false]) for (const onceTasima of [true, false]) {
+      const depo = await depoAc(3);
+      const [x, c, d] = depo.bolum;
+      const [urun] = await urunAc();
+      await baslangic(depo.id, [{ urun, bolumler: [[c, 5]], bolumsuz: 0 }]);
+      let id = acik ? await sayimAc(depo.id, [x]) : 0;
+      const t = () => tasi(depo.id, c, d, [[urun, 2]]);
+      const e = async () => void (acik ? await bs.sayimBolumleriniYaz(kisi.personel, id, { ekle: [c] }, db) : (id = (await b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "bolum", depo: depo.id, bolumler: [c] }, db)).id));
+      const ad = `${acik ? "bölüm ekleme" : "sayım açma"}, önce ${onceTasima ? "taşıma" : "sayım"}`;
+      assert.deepEqual(await sirayla("magaza_depolari", depo.id, onceTasima ? [t, e] : [e, t]), onceTasima ? [null, null] : [null, BOLUMDE], ad);
+      await okut(id, [[urun, onceTasima ? 3 : 5, c]]);
+      if (acik) await bosDe(id, x);
+      await bitir(id);
+      await kasa.sonuc(id);
+      await onayla(id);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      await bekle(depo, urun, onceTasima ? [0, 3, 2] : [0, 5, 0], 0, ad);
+    }
+  });
+
+  test("taşımadan sonra sayıma eklenen bölüm: taşımadan önceki okutması da doğru sayılır", async () => {
+    const depo = await depoAc(3);
+    const [x, c, d] = depo.bolum;
+    const [urun] = await urunAc();
+    await baslangic(depo.id, [{ urun, bolumler: [[c, 5]], bolumsuz: 0 }]);
+    const id = await sayimAc(depo.id, [x]);
+    await okut(id, [[urun, 5, c]], 5);
+    await tasi(depo.id, c, d, [[urun, 2]]);
+    await bs.sayimBolumleriniYaz(kisi.personel, id, { ekle: [c] }, db);
+    await red(tasi(depo.id, d, c, [[urun, 2]]), BOLUMDE);
+    await bosDe(id, x);
+    await bitir(id);
+    await kasa.sonuc(id);
+    await onayla(id);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    await bekle(depo, urun, [0, 3, 2], 0, "sonradan eklendi");
+  });
+
+  test("taşıma: ürünün yerinde yalnız iki bölümün adı değişir, sayılan bölümde kayıtlı olduğu yazılmaz; sayım uygulanınca yer bölümlerin son halidir", async () => {
+    const depo = await depoAc(4);
+    const [x, , c, d] = depo.bolum;
+    const [kayitli, sozsuz, notlu] = await urunAc(3);
+    await baslangic(depo.id, [kayitli, sozsuz, notlu].map((urun) => ({ urun, bolumler: [[x, 4], [c, 2]] as [number, number][], bolumsuz: 0 })));
+    const soz = (urunId: number, raflar: string[], kaynak: "elle" | "bolum") => db.insert(s.magazaStokRafKayitlari).values({ branchId: SUBE, urunId, depoId: depo.id, raflar, kaynak, an: dk(-50), kisiAdi: "Wanjiru" });
+    await soz(kayitli, ["Raf A", "Raf C"], "bolum");
+    await soz(notlu, ["R7", "raf c"], "elle");
+    const id = await sayimAc(depo.id, [x]);
+    await okut(id, [[kayitli, 4], [notlu, 4]], 5);
+    await tasi(depo.id, c, d, [[kayitli, 1], [sozsuz, 2], [notlu, 2]]);
+    assert.deepEqual([await yerAdlari(depo.id, kayitli), await yerAdlari(depo.id, sozsuz), await yerAdlari(depo.id, notlu)], [["Raf A", "Raf C", "Raf D"], ["Raf D"], ["R7", "Raf D"]]);
+    await tasi(depo.id, c, d, [[kayitli, 1]]);
+    assert.deepEqual(await yerAdlari(depo.id, kayitli), ["Raf A", "Raf D"]);
+    await bitir(id);
+    await kasa.sonuc(id);
+    await onayla(id, { bulunamayan: "bolumsuz" });
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    assert.deepEqual([await yerAdlari(depo.id, kayitli), await yerAdlari(depo.id, sozsuz), await yerAdlari(depo.id, notlu)], [["Raf A", "Raf D"], ["Raf D"], ["Raf A", "Raf D"]]);
+  });
+
+  test("taşıma: yeni bulunan mal taşımadan sonra uygulanan sayımla ürünün yerine girer; sayım sürerken elle yazılan yer kalır", async () => {
+    const depo = await depoAc(3);
+    const [x, c, d] = depo.bolum;
+    const [tasinan, elle] = await urunAc(2);
+    await baslangic(depo.id, [tasinan, elle].map((urun) => ({ urun, bolumler: [[c, 2]] as [number, number][], bolumsuz: 3 })));
+    const id = await sayimAc(depo.id, [x]);
+    await okut(id, [[tasinan, 3], [elle, 3]], 5);
+    await tasi(depo.id, c, d, [[tasinan, 2]]);
+    await db.insert(s.magazaStokRafKayitlari).values({ branchId: SUBE, urunId: elle, depoId: depo.id, raflar: ["Kolon 4"], kaynak: "elle", an: new Date(), kisiAdi: "Wanjiru" });
+    await bitir(id);
+    await kasa.sonuc(id);
+    await onayla(id);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    assert.deepEqual([await yerAdlari(depo.id, tasinan), await yerAdlari(depo.id, elle)], [["Raf A", "Raf C"], ["Kolon 4"]]);
+  });
+
+  test("taşıma ve kör sayım: yetkili taşırken sayanın gördüğü her yanıt, sayılan bölümde stok varken ve yokken aynı", async () => {
+    const gorulen = async (stoklu: boolean, tasinan: number) => {
+      const depo = await depoAc(4);
+      const [x, z, c, d] = depo.bolum;
+      const l = await urunAc(3);
+      await baslangic(depo.id, l.map((urun) => ({ urun, bolumler: [[x, stoklu ? 977 : 0], [c, 5]] as [number, number][], bolumsuz: stoklu ? 983 : 0 })));
+      // Sayımdan önce yazılan yer bilinen sınırdır, karşılaştırmaya girmez
+      await tasi(depo.id, c, d, [[l[2], 1]], kisi.personel);
+      const { id } = await b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "bolum", depo: depo.id, bolumler: [x, z] }, db);
+      const ilk = (await y.bolumTasimalari(kisi.personel, SUBE, depo.id, null, db)).tasimalar;
+      const out: unknown[] = [];
+      const bak = async () => {
+        const dene = (p: Promise<unknown>) => p.then((r) => r, (e: Error) => `${e.constructor.name} ${e.message}`);
+        for (const kaynak of [null, x, c, d]) {
+          const r = await y.bolumdekiler(kisi.personel, SUBE, depo.id, kaynak, db);
+          out.push([r.urunler, r.gizli, r.sayimda, r.sayim?.bolumler, r.bekleyen, r.yerler, r.sayimlar]);
+        }
+        for (const [k, h] of [[c, d], [x, c], [null, c]] as const) for (const n of [1, 9_999]) out.push(await dene(tasi(depo.id, k, h, [[l[0], n]], kisi.personel)));
+        const g = await y.bolumTasimalari(kisi.personel, SUBE, depo.id, null, db);
+        assert.deepEqual(g.tasimalar, ilk, "sayım açıldıktan sonraki taşıma sayana yazmaz: sırası kaç ürün taşındığını söylerdi");
+        out.push([g.gizli, g.sonraki, g.tasimalar.length - ilk.length]);
+        out.push(await Promise.all(l.slice(0, 2).map((u) => yerAdlari(depo.id, u))));
+      };
+      await bak();
+      await tasi(depo.id, c, d, l.slice(0, tasinan).map((u): [number, number] => [u, 1]));
+      await bak();
+      await okut(id, [[l[0], 2, x]]);
+      await bosDe(id, z);
+      await bitir(id);
+      await bak();
+      await kasa.sonuc(id);
+      await bak();
+      assert.equal((await y.bolumTasimalari(kisi.mudur, SUBE, depo.id, null, db)).tasimalar.length, ilk.length + 1, "yetkili görür");
+      await iptal(id);
+      assert.equal((await y.bolumTasimalari(kisi.personel, SUBE, depo.id, null, db)).tasimalar.length, ilk.length + 1, "sayım bitince görünür");
+      return out;
+    };
+    assert.deepEqual(await gorulen(true, 1), await gorulen(false, 1));
+  });
+
+  test("taşıma: onaylanmış sayım kendi ürünlerini bekletmez, onaylı mal kabul bekletir; tam ve kategori sayımı bütün depoyu kapatır", async () => {
+    const { bolumKasaBekliyor } = await import("../src/lib/perakende/depo-bolumu");
+    const depo = await depoAc(3);
+    const [x, c, d] = depo.bolum;
+    const [urun, gelen] = await urunAc(2);
+    await baslangic(depo.id, [urun, gelen].map((u) => ({ urun: u, bolumler: [[x, 2], [c, 5]] as [number, number][], bolumsuz: 0 })));
+    const id = await sayimAc(depo.id, [x]);
+    await okut(id, [[urun, 2], [gelen, 2]], 5);
+    await bitir(id);
+    await kasa.sonuc(id);
+    await onayla(id);
+    const m = await malBelgesi(depo.id, [[gelen, 1, c]], 20);
+    const ad = (await db.select({ ad: s.perakendeUrunler.ad }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.id, gelen)))[0].ad;
+    await tasi(depo.id, c, d, [[urun, 1]]);
+    await red(tasi(depo.id, c, d, [[gelen, 1]]), bolumKasaBekliyor(ad));
+    assert.equal((await y.bolumdekiler(kisi.mudur, SUBE, depo.id, c, db)).bekleyen, 1);
+    await kasa.uygula(m);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    await tasi(depo.id, c, d, [[gelen, 1]]);
+    for (const kapsam of [{ kapsam: "tam" as const }, { kapsam: "bolum" as const, kategoriler: ["Bath"] }]) {
+      const s2 = (await b.belgeAc(kisi.mudur, SUBE, { tur: "sayim", ...kapsam, depo: depo.id }, db)).id;
+      await red(tasi(depo.id, c, d, [[urun, 1]]), KAPALI);
+      const l = await y.bolumdekiler(kisi.mudur, SUBE, depo.id, c, db);
+      assert.deepEqual([l.sayimda, l.sayim], [true, { id: s2, bolumler: null }]);
+      await iptal(s2);
+    }
+  });
+
+  /** Ürünün bu depodaki geçerli sözü ve onu yazan */
+  const yerSozu = async (depo: number, urun: number) => {
+    const x = (await ry.rafSozleri(db, SUBE, depo, [urun])).get(urun);
+    return [x?.kaynak, (x?.raflar ?? []).map((r) => r.ad).sort()];
+  };
+  const elleYaz = (depo: number, urunId: number, raflar: string[], an: Date) => db.insert(s.magazaStokRafKayitlari).values({ branchId: SUBE, urunId, depoId: depo, raflar, kaynak: "elle", an, kisiAdi: "Wanjiru" });
+
+  test("sayım kapanınca taşınan ürünün yeri bölümlerin son halinden yazılır: uygulandı, iptal, geri çekildi, iç depolar kapalıyken iptal; elle yazılan kalır", async () => {
+    const subeOzelligi = (features: string[]) => db.update(s.branches).set({ features }).where(eq(s.branches.id, SUBE));
+    for (const son of ["uygulandi", "iptal", "geri_cekildi", "kapaliyken_iptal"] as const) {
+      const depo = await depoAc(4);
+      const [a, bb, c, d] = depo.bolum;
+      const [sozsuz, eskiSozlu, sayimda, elle, bosalan] = await urunAc(5);
+      await baslangic(depo.id, [
+        { urun: sozsuz, bolumler: [[bb, 4], [d, 2]], bolumsuz: 0 },
+        { urun: eskiSozlu, bolumler: [[bb, 4], [d, 2]], bolumsuz: 0 },
+        { urun: sayimda, bolumler: [[a, 3], [bb, 4]], bolumsuz: 0 },
+        { urun: elle, bolumler: [[bb, 4], [d, 2]], bolumsuz: 0 },
+        { urun: bosalan, bolumler: [[bb, 1]], bolumsuz: 0 },
+      ]);
+      await elleYaz(depo.id, eskiSozlu, ["Arka raf"], dk(-50));
+      const id = await sayimAc(depo.id, [a]);
+      await tasi(depo.id, bb, c, [sozsuz, eskiSozlu, sayimda, elle].map((u): [number, number] => [u, 4]));
+      await tasi(depo.id, bb, c, [[bosalan, 1]]);
+      await mal(depo.id, [[bosalan, -1, c]], (Date.now() - BAS) / 60_000);
+      assert.deepEqual([await yerSozu(depo.id, sozsuz), await yerSozu(depo.id, eskiSozlu)], [["bolum", ["Raf C"]], ["bolum", ["Arka raf", "Raf C"]]], "sayım sürerken yalnız taşımanın iki bölümü değişir");
+      await elleYaz(depo.id, elle, ["Kolon 4"], new Date());
+      if (son === "iptal") await iptal(id);
+      else if (son === "kapaliyken_iptal") {
+        await subeOzelligi(MAGAZA.features.filter((x) => x !== "icdepo"));
+        await iptal(id).finally(() => subeOzelligi(MAGAZA.features));
+        assert.equal((await belgeOku(id)).durum, "iptal");
+        // Yer yazılamadı ama iptal durmadı
+        assert.deepEqual(await yerSozu(depo.id, sozsuz), ["bolum", ["Raf C"]]);
+        continue;
+      } else {
+        await bosDe(id, a);
+        await bitir(id);
+        await kasa.sonuc(id);
+        await onayla(id, { bulunamayan: "birak" });
+        if (son === "uygulandi") assert.equal(await kasa.uygula(id), "uygulandi");
+        else await b.belgeyiGeriCek(kisi.mudur, id, "Yanlış onaylandı", db);
+      }
+      assert.equal((await belgeOku(id)).durum, son);
+      assert.deepEqual(
+        await Promise.all([sozsuz, eskiSozlu, sayimda, elle, bosalan].map((u) => yerSozu(depo.id, u))),
+        [["bolum", ["Raf C", "Raf D"]], ["bolum", ["Raf C", "Raf D"]], ["bolum", ["Raf A", "Raf C"]], ["elle", ["Kolon 4"]], ["bolum", []]],
+        son,
+      );
+    }
+  });
+
+  test("sayım kapanınca yeri zaten doğru olan ürüne yeniden yazılmaz: sayımdan önce taşınan ve sayım sürerken taşınan", async () => {
+    const depo = await depoAc(3);
+    const [a, bb, c] = depo.bolum;
+    const [once, dogru] = await urunAc(2);
+    await baslangic(depo.id, [once, dogru].map((urun) => ({ urun, bolumler: [[bb, 4]] as [number, number][], bolumsuz: 0 })));
+    await tasi(depo.id, bb, c, [[once, 1]]);
+    const { id } = await b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "bolum", depo: depo.id, bolumler: [a] }, db);
+    await tasi(depo.id, bb, c, [[dogru, 1]]);
+    const t = s.magazaStokRafKayitlari;
+    const say = async () => (await db.select({ id: t.id }).from(t).where(eq(t.depoId, depo.id))).length;
+    assert.deepEqual([await yerSozu(depo.id, once), await yerSozu(depo.id, dogru)], [["bolum", ["Raf B", "Raf C"]], ["bolum", ["Raf B", "Raf C"]]]);
+    const n = await say();
+    await iptal(id);
+    assert.equal(await say(), n);
+  });
+
+  test("tohumlu dünya, sayım sürerken serbest bölümler arasında rastgele taşımalarla: kasaya giden, sayılan bölümler ve toplam aynı; taşınanın yeri son hali", async () => {
+    let tasinan = 0;
+    for (let tohum = 1; tohum <= 6; tohum++) {
+      const calis = async (tasinir: boolean) => {
+        const [r, rt] = [rastgele(tohum * 211), rastgele(tohum * 977)];
+        const depo = await depoAc(6);
+        const [sayilan, serbest] = [depo.bolum.slice(0, 3), depo.bolum.slice(3)];
+        const urunler = await urunAc(20);
+        await baslangic(depo.id, urunler.map((urun) => ({ urun, bolumler: depo.bolum.map((x): [number, number] => [x, r.olur(0.4) ? 0 : r.tam(8)]), bolumsuz: r.tam(5) })));
+        const tasindi = new Set<number>();
+        const gezdir = async () => {
+          if (!tasinir) return;
+          for (let i = 0; i < 2; i++) {
+            const k = rt.sec(serbest);
+            const h = rt.sec(serbest.filter((x) => x !== k));
+            const l = (await y.bolumdekiler(kisi.mudur, SUBE, depo.id, k, db)).urunler.flatMap((u): [number, number][] => (!u.bekliyor && rt.olur(0.4) ? [[u.id, 1 + rt.tam(u.adet)]] : []));
+            if (l.length) await tasi(depo.id, k, h, l);
+            for (const [u] of l) tasindi.add(u);
+          }
+        };
+        const id = await sayimAc(depo.id, sayilan);
+        await gezdir();
+        for (const [i, bolum] of sayilan.entries()) {
+          await okut(id, urunler.flatMap((u): Satir[] => (r.olur(0.6) ? [[u, 1 + r.tam(8), bolum]] : [])), 5 + i * 3);
+          const l = urunler.flatMap((u): Satir[] => (r.olur(0.2) ? [[u, 1 + r.tam(3), r.sec(depo.bolum)]] : []));
+          if (l.length) await mal(depo.id, l, 6 + i * 3);
+          await gezdir();
+        }
+        await bitir(id);
+        await gezdir();
+        await kasa.sonuc(id);
+        await gezdir();
+        const c: BolumOnayCevaplari = { bulunamayan: tohum % 2 ? "sifirla" : "bolumsuz", kalan: "birak" };
+        const yeniden = (await ekran(id, c)).satirlar.filter((x) => x.sonuc?.durum === "yeniden").length;
+        assert.equal(yeniden, 0, `tohum ${tohum}: baştan sayılacak yok`);
+        await onayla(id, c);
+        await gezdir();
+        const sirasi = new Map(urunler.map((u, i) => [u, i]));
+        const giden = (await kasa.cikti(id)).c.satirlar.map((x) => [sirasi.get(x[0]), x[3], x[5]]);
+        assert.equal(await kasa.uygula(id), "uygulandi");
+        const son = await Promise.all(urunler.map((u) => durum(depo, u)));
+        for (const u of tasindi) {
+          const { bolumler } = son[sirasi.get(u)!];
+          assert.deepEqual(await yerSozu(depo.id, u), ["bolum", depo.bolum.flatMap((_, i) => (bolumler[i] > 0 ? [`Raf ${"ABCDEF"[i]}`] : []))], `tohum ${tohum}: yer`);
+        }
+        tasinan += tasindi.size;
+        return { giden, son: son.map((x) => [x.bolumler.slice(0, 3), x.bolumler.slice(3).reduce((t, n) => t + n, 0), x.bolumsuz, x.toplam]) };
+      };
+      assert.deepEqual(await calis(true), await calis(false), `tohum ${tohum}`);
+    }
+    assert.ok(tasinan > 60, `${tasinan} ürün taşındı`);
+  });
+
+  test("bir depoda sayım uygulanırken öbür depoda taşıma: birbirini kilitlemez", async () => {
+    const [bir, iki] = [await depoAc(2), await depoAc(2)];
+    const [sayilan, tasinan] = await urunAc(2);
+    await baslangic(bir.id, [{ urun: sayilan, bolumler: [[bir.bolum[0], 4]], bolumsuz: 0 }]);
+    await baslangic(iki.id, [{ urun: tasinan, bolumler: [[iki.bolum[0], 5]], bolumsuz: 0 }]);
+    const id = await sayimAc(bir.id, [bir.bolum[0]]);
+    await okut(id, [[sayilan, 4]]);
+    await bitir(id);
+    await kasa.sonuc(id);
+    await onayla(id);
+    const bildir = (await kasa.uygula(id, { bildir: false })) as () => Promise<unknown>;
+    // Taşınan ürünün satırı tutulur: taşıma yarıda, uygulama ardında bekler
+    assert.deepEqual(await sirayla("perakende_urunler", tasinan, [() => tasi(iki.id, iki.bolum[0], iki.bolum[1], [[tasinan, 2]]), bildir]), [null, null]);
+    assert.equal((await belgeOku(id)).durum, "uygulandi");
+    await bekle(iki, tasinan, [3, 2], 0, "taşındı");
+  });
+
+  test("taşıma geçmişi: sayana yalnız sayım sürerken yapılan taşıma varsa liste boş ama sayım yüzünden gizli", async () => {
+    const depo = await depoAc(3);
+    const [x, c, d] = depo.bolum;
+    const [urun] = await urunAc();
+    const id = await sayimAc(depo.id, [x]);
+    await mal(depo.id, [[urun, 5, c]], 5);
+    const oku = async (kim: Kisi) => {
+      const g = await y.bolumTasimalari(kim, SUBE, depo.id, null, db);
+      return [g.tasimalar.length, g.gizli];
+    };
+    assert.deepEqual([await oku(kisi.personel), await oku(kisi.mudur)], [[0, true], [0, false]]);
+    await tasi(depo.id, c, d, [[urun, 1]]);
+    assert.deepEqual([await oku(kisi.personel), await oku(kisi.mudur)], [[0, true], [1, false]]);
+    await iptal(id);
+    assert.deepEqual(await oku(kisi.personel), [1, false]);
+  });
 });

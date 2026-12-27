@@ -12,11 +12,11 @@ import { EmptyState } from "@/components/ui/misc";
 import type { OkutmaHatasi } from "@/lib/barkod/okutma";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { notYeri, rafNotlari, secilecekAdet, taslakOku, yerdeMi, type SecimTaslagi, type YerSuzgeci } from "@/lib/perakende/bolum-yerlesim";
-import { bekleyenTasimaOku, geriAlma, kategoriSecenekleri, kaynaktaArama, TASIMA_SATIR_EN_COK, tasimaToplami, type BekleyenTasima, type BolumPayi, type TasimaAdresi } from "@/lib/perakende/depo-bolumu";
-import { bolumDagilimiMetni, bolumPayiAdi, depoBolumuHatasi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import { bekleyenTasimaOku, geriAlma, kategoriSecenekleri, kaynaktaArama, TASIMA_SATIR_EN_COK, tasimaToplami, yerSayimda, type BekleyenTasima, type BolumPayi, type TasimaAdresi, type TasimaSayimi } from "@/lib/perakende/depo-bolumu";
+import { bolumDagilimiMetni, bolumPayiAdi, depoBolumuHatasi, depoBolumuHataKodu, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { kategoriOnekiTutar, niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
-import { transferAcmaYolu } from "@/lib/perakende/magaza-ekranlari";
+import { belgeYolu, transferAcmaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { miktarMetni } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -147,6 +147,9 @@ function onerilenler(liste: Bolumdekiler | null, s: YerSuzgeci | null, once: Rea
   return yeni;
 }
 
+/** Bölüm sayımı taşımanın iki yerinden birini kapattı mı (tam sayım ve sayan kişi ayrı: orada seçim durur) */
+const sayimKapatti = (sayim: TasimaSayimi | null | undefined, ...yerler: Yer[]): boolean => !!sayim?.bolumler && yerler.some((y) => y !== undefined && yerSayimda(sayim, y));
+
 export function BolumlerArasi({
   sube,
   kisiId,
@@ -187,6 +190,8 @@ export function BolumlerArasi({
   const [kaynak, setKaynak] = useState<Yer>(adres.kaynak);
   const [hedef, setHedef] = useState<Yer>(adres.hedef);
   const [liste, setListe] = useState<Bolumdekiler | null>(ilk);
+  /** Deponun son okunan açık sayımı: kaynak değişirken liste boşalsa da kapalı yerler kapalı kalır */
+  const [sayim, setSayim] = useState<TasimaSayimi | null>(ilk?.sayim ?? null);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [listeHatasi, setListeHatasi] = useState<string | null>(null);
   /** Raf notu ya da sayım süzgeci ve yazılışı */
@@ -236,11 +241,14 @@ export function BolumlerArasi({
   const calisan = useRef(false);
   /** Liste okunuyor (`yukleniyor`un çizimi beklemeyen hâli) */
   const okunuyor = useRef(false);
+  /** Taşıma giderken okutulup eklenmeyen ürünün yazısı: sıradaki taşıma ya da yer değişikliği silmez, taşıma bitince de yazar */
+  const kacan = useRef<string | null>(null);
   /** Okutmanın gördüğü güncel liste ve seçim (kamera ve sunucu yanıtı çizimden bağımsız gelir) */
-  const simdi = useRef({ liste, secim });
+  const simdi = useRef({ liste, secim, hedef });
   useEffect(() => {
     simdi.current.liste = liste;
-  }, [liste]);
+    simdi.current.hedef = hedef;
+  }, [liste, hedef]);
 
   const cihaziOku = useEffectEvent(() => {
     // Ekran görünür kalırken (geri düğmesi) yeniden okunmaz: seçim zaten ekranda
@@ -321,6 +329,7 @@ export function BolumlerArasi({
       setListeHatasi(r ? depoBolumuHatasi(dil, r.error) : m.listeHatasi);
       return;
     }
+    setSayim(r.data.sayim);
     const kalan = o ? (r.data.urun ?? null) : null;
     const azaldi = !!o && (kalan?.eksik ?? 0) < sonEksik.current;
     if (o) {
@@ -334,6 +343,11 @@ export function BolumlerArasi({
       secimYaz(new Map());
       setListe(null);
       return;
+    }
+    // Bölüm sayımı seçimin bir yerini kapattı: sayım o malı yeni yerinde sayacak, seçim sonra gönderilirse mal ikinci kez taşınırdı
+    if (!o && simdi.current.secim.size && sayimKapatti(r.data.sayim, k, simdi.current.hedef)) {
+      secimYaz(new Map());
+      setHata(m.secimSilindi);
     }
     const byId = new Map(r.data.urunler.map((x) => [x.id, x]));
     const istenen = !sec ? [...simdi.current.secim] : kalan?.eksik ? [[kalan.id, kalan.eksik] as const] : [];
@@ -395,6 +409,7 @@ export function BolumlerArasi({
   };
   const depoSec = (d: number) => {
     setDepo(d);
+    setSayim(null);
     setHedef(undefined);
     setYalniz(false);
     // Arşivdeki deponun Bölümsüz'ünden taşınacak yer yok: kaynağı kişi seçer
@@ -423,6 +438,7 @@ export function BolumlerArasi({
     setTaslak(null);
     temizle();
     setDepo(t.depoId);
+    setSayim(null);
     setKaynak(t.kaynak);
     setHedef(t.hedef);
     setYalniz(false);
@@ -439,7 +455,7 @@ export function BolumlerArasi({
       taslakYazildi.current = false;
     }
     const azalan = t.secim.length - simdi.current.secim.size;
-    if (azalan > 0) setBilgi({ metin: m.taslak.azaldi(azalan) });
+    if (azalan > 0 && !sayimKapatti(gelen?.sayim, t.kaynak, t.hedef)) setBilgi({ metin: m.taslak.azaldi(azalan) });
   };
 
   // ---- Gönderim
@@ -454,6 +470,7 @@ export function BolumlerArasi({
     calisan.current = false;
     setGonderiliyor(false);
     if (!r || (!r.ok && !r.kesin)) {
+      kacan.current = null;
       setBekleyen(b);
       return;
     }
@@ -478,6 +495,8 @@ export function BolumlerArasi({
     sirada.current = { kalan: [], yapilan: [], sonra: null };
     const okuma = istek.current;
     if (r.ok) sonra?.();
+    if (kacan.current) setHata(kacan.current);
+    kacan.current = null;
     if (yapilan.length)
       setBilgi({
         metin: m.tasindi(yapilan.reduce((t, x) => t + x.adet, 0)),
@@ -485,10 +504,12 @@ export function BolumlerArasi({
         geri: yapilan.flatMap(({ b: x }) => geriAlma(x, depolar, crypto.randomUUID()) ?? []),
       });
     if (!r.ok) {
-      setHata(depoBolumuHatasi(dil, r.error));
       const g = b.girdi;
+      const sayimda = !b.ek && depoBolumuHataKodu(r.error) === "bolum_sayimda";
+      if (sayimda) secimYaz(new Map());
+      setHata(sayimda ? `${depoBolumuHatasi(dil, r.error)}. ${m.secimSilindi}` : depoBolumuHatasi(dil, r.error));
       // Sayfa yenilendikten sonra yeniden denenip reddedildiyse seçim ekranda değil: yarım kalan seçim olarak önerilir
-      if (!b.ek && !g.duzeltme && !simdi.current.secim.size)
+      if (!sayimda && !b.ek && !g.duzeltme && !simdi.current.secim.size)
         setTaslak(taslakYap({ depoId: g.depoId, kaynak: g.kaynakBolumId, hedef: g.hedefBolumId, secim: g.satirlar.map((x) => [x.urunId, x.adet]) }));
     }
     // Kaynak değiştiyse yeni yerin listesi zaten okunuyor (kaynakSec)
@@ -527,6 +548,11 @@ export function BolumlerArasi({
         ek: true as const,
       })),
     );
+
+  // ---- Açık sayım
+  const yerKapali = (y: Yer) => y !== undefined && yerSayimda(sayim, y);
+  /** Bölüm sayımında yetkiliye öteki bölümler açıktır; tam ve kategori sayımında, sayan kişiye her sayımda deponun tamamı kapalı */
+  const sayimMetni = sayim?.bolumler ? dm.hata.bolum_sayimda : dm.hata.sayimda;
 
   // ---- Seçim
   const kip = kaynak === null ? kipler.bolumsuz : kipler.bolum;
@@ -588,13 +614,15 @@ export function BolumlerArasi({
     if (bekleyen) return m.yanitYok;
     const l = simdi.current.liste;
     if (!l) return kaynak === undefined ? m.kaynakSec : (listeHatasi ?? m.okutulamadi);
-    if (l.sayimda) return dm.hata.sayimda;
+    if (yerKapali(kaynak) || yerKapali(hedef)) return sayimMetni;
     return l.dagilim ? null : dm.dagilimYok;
   };
   const kaynaktaki = (kod: string) => simdi.current.liste?.urunler.find((x) => x.barkod === kod.trim());
   const okut = async (kod: string): Promise<OkutmaYaniti> => {
     const bitir = (y: OkutmaYaniti) => {
       setHata(y.tur === "ret" ? y.metin : null);
+      // Taşıma giderken her okutma ret alır (okutmaEngeli)
+      if (calisan.current && y.tur === "ret") kacan.current = y.metin;
       return y;
     };
     const engel = okutmaEngeli();
@@ -729,7 +757,7 @@ export function BolumlerArasi({
     );
   }
 
-  const kapali = !liste || liste.sayimda || !liste.dagilim;
+  const kapali = !liste || !liste.dagilim || yerKapali(kaynak) || yerKapali(hedef);
   // Kaynak seçilmeden sorulur; kaynak seçilince yalnız eksik kalmadıysa (başkası düzeltti) söylenir
   const soru = onarim && hedef === null && depo === ilkDepo && !yukleniyor && (kaynak === undefined || (yalniz && onarim.eksik === 0)) ? onarim : null;
   return (
@@ -753,8 +781,8 @@ export function BolumlerArasi({
           <p className="text-sm font-medium text-ink">{secilenDepo.ad}</p>
         )}
         <div className="flex flex-wrap items-end gap-3">
-          <YerSecimi id="nereden" dil={dil} depo={secilenDepo} deger={kaynak} disabled={gonderiliyor} onSec={(y) => sorarak(y === undefined ? null : bolumAdi(y), () => kaynakSec(y))} />
-          <YerSecimi id="nereye" dil={dil} depo={secilenDepo} deger={hedef} haric={kaynak} disabled={gonderiliyor} onSec={hedefSec} />
+          <YerSecimi id="nereden" dil={dil} depo={secilenDepo} sayim={sayim} deger={kaynak} disabled={gonderiliyor} onSec={(y) => sorarak(y === undefined ? null : bolumAdi(y), () => kaynakSec(y))} />
+          <YerSecimi id="nereye" dil={dil} depo={secilenDepo} sayim={sayim} deger={hedef} haric={kaynak} disabled={gonderiliyor} onSec={hedefSec} />
         </div>
         {gecis ? (
           <div role="alert" className="flex flex-col gap-3 rounded-card bg-warn-soft px-4 py-3" data-gecis-sorusu="">
@@ -806,8 +834,18 @@ export function BolumlerArasi({
         </p>
       ) : null}
 
-      {liste?.sayimda ? <Uyari ton="warn">{dm.hata.sayimda}</Uyari> : liste && !liste.dagilim ? <Uyari ton="warn">{dm.dagilimYok}</Uyari> : null}
-      {liste && !liste.sayimda && liste.bekleyen ? (
+      {sayim ? (
+        <div className="flex flex-col items-start gap-1" data-acik-sayim={sayim.id}>
+          <Uyari ton="warn">{sayimMetni}</Uyari>
+          <Link href={belgeYolu("sayim", sayim.id)} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-ink underline" data-acik-sayima-git="">
+            {m.acikSayimaGit}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+      ) : liste && !liste.dagilim ? (
+        <Uyari ton="warn">{dm.dagilimYok}</Uyari>
+      ) : null}
+      {liste && (!sayim || sayim.bolumler) && liste.bekleyen ? (
         <div data-kasayi-bekleyen={liste.bekleyen}>
           <Uyari ton="warn">{m.bekleyen(liste.bekleyen)}</Uyari>
         </div>
@@ -852,7 +890,7 @@ export function BolumlerArasi({
           {secilenDepo.arsiv
             ? null
             : kart.depoda
-                .filter((b) => b.id !== kaynak && b.id !== hedef)
+                .filter((b) => b.id !== kaynak && b.id !== hedef && !yerSayimda(sayim, b.id))
                 .map((b) => (
                   <BurayaAl
                     key={`${kart.id}-${b.id}-${kip}`}
@@ -879,8 +917,8 @@ export function BolumlerArasi({
                 onOkut={(o) => (o.kaynak === "kamera" ? okut(o.kod) : void okut(o.kod))}
                 onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? void okut(h.kod) : undefined)}
                 tekrarSustur={false}
-                // Taşınırken ve liste gelirken açık kalır: odaktaki kutuya yazan okuyucunun okutması da hata sesi verir
-                disabled={liste ? liste.sayimda || !liste.dagilim : !yukleniyor}
+                // Taşınırken, liste gelirken ve bölüm sayımında açık kalır: odaktaki kutuya yazan okuyucunun okutması da hata sesi verir
+                disabled={liste ? (!!sayim && !sayim.bolumler) || !liste.dagilim : !yukleniyor}
                 kamera={okuyucu}
                 kameraGorunumu={{ kip: "surekli", durumSatiri: m.secilen(secim.size, tasimaToplami([...secim.values()].map((adet) => ({ adet })))) }}
               />
@@ -1111,22 +1149,24 @@ export function BolumlerArasi({
   );
 }
 
-/** Nereden ya da Nereye: deponun bölümleri ve Bölümsüz. Nereye'de seçili kaynak (`haric`), arşivdeki bölüm ve arşivdeki deponun bölümü yok */
-function YerSecimi({ id, dil, depo, deger, haric, disabled, onSec }: { id: "nereden" | "nereye"; dil: SubeDili; depo: TasimaDeposu; deger: Yer; haric?: Yer; disabled: boolean; onSec: (y: Yer) => void }) {
+/** Nereden ya da Nereye: deponun bölümleri ve Bölümsüz. Bölüm sayımının kapattığı yer seçilemez. Nereye'de seçili kaynak (`haric`), arşivdeki bölüm ve arşivdeki deponun bölümü yok */
+function YerSecimi({ id, dil, depo, sayim, deger, haric, disabled, onSec }: { id: "nereden" | "nereye"; dil: SubeDili; depo: TasimaDeposu; sayim: TasimaSayimi | null; deger: Yer; haric?: Yer; disabled: boolean; onSec: (y: Yer) => void }) {
   const dm = depoBolumuMetinleri(dil);
+  // Deponun tamamı kapalıysa yerler seçilebilir kalır: listeler okunur, taşınmaz
+  const kapali = (y: number | null) => !!sayim?.bolumler && yerSayimda(sayim, y);
   return (
     <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
       <span className="text-[13px] font-medium text-ink-soft">{dm.tasima[id]}</span>
       <select value={yerDegeri(deger)} disabled={disabled} onChange={(e) => onSec(yerOku(e.target.value))} className={cn(fieldControl, "h-12")} data-tasima-yeri={id}>
         <option value="">{dm.tasima.secin}</option>
-        <option value="yok" disabled={haric === null || (id === "nereden" && depo.arsiv)}>
+        <option value="yok" disabled={haric === null || kapali(null) || (id === "nereden" && depo.arsiv)}>
           {dm.bolumsuz}
         </option>
         {depo.bolumler
           .filter((b) => id === "nereden" || (!b.arsiv && !depo.arsiv))
           .map((b) => (
-            <option key={b.id} value={String(b.id)} disabled={haric === b.id}>
-              {bolumPayiAdi(b, dm)}
+            <option key={b.id} value={String(b.id)} disabled={haric === b.id || kapali(b.id)}>
+              {kapali(b.id) ? `${bolumPayiAdi(b, dm)} (${dm.tasima.sayimda})` : bolumPayiAdi(b, dm)}
             </option>
           ))}
       </select>

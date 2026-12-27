@@ -1775,10 +1775,15 @@ deponun bölümlerinden açılır. Mağaza ile depo arası için depo transferi 
   miktar. Sayım miktardan önce denetlenir: ret, sayan kişiye adet söylemez.
 - **Yinelenen istek:** listenin kimliği (`islemId`) gönderilmeden cihaza yazılır. Yanıt gelmezse ekran yalnız "Yeniden dene" sunar ve
   aynı listeyi gönderir; sunucu kayıtlı satırlarla karşılaştırır: aynıysa başarı (ikinci kez yazılmaz), değilse ret.
-- **Sayım sürerken taşınmaz:** depoda açık sayım varsa kimse, ürün başka yerin açık sayımının kapsamındaysa kör sayan kişi taşıyamaz;
-  o ürünler listede yoktur, yalnız sayıları yazar.
+- **Sayım sürerken:** tam ve kategori sayımında kimse taşıyamaz. Bölüm sayımında yetkili (`stok.onay`), sayımda olmayan iki bölüm arasında
+  taşır; sayılan bölüme (sayılmadı denen de), sayılan bölümden ve Bölümsüz'le taşınmaz, bu yerler listede "(sayımda)" yazar ve
+  seçilemez. Sayım uygulanana ya da iptal edilene dek böyledir. Sayan kişi (`stok.say`) taşıyamaz ve hangi yerin açık kaldığını görmez; ürün
+  başka yerin açık sayımının kapsamındaysa da taşıyamaz, o ürünler listede yoktur, yalnız sayıları yazar.
+- **Seçiliyken sayıma giren yer:** seçilen yerlerden biri bu arada sayıma eklendiyse seçim ve cihazdaki kaydı silinir, ekran bunu yazar.
+  Sayımdan sonra gönderilseydi sayımın yeni yerinde bulduğu mal ikinci kez taşınırdı. Malı elle taşımış olan öteki bölümü de sayıma ekler.
 - **Kasayı bekleyen belge:** onaylanmış ve kasanın henüz uygulamadığı belgedeki ürün taşınmaz (belgenin bölümleri uygulanınca yazılır);
-  şerit kaç belgenin beklediğini yazar, öteki ürünler taşınır.
+  şerit kaç belgenin beklediğini yazar, öteki ürünler taşınır. Onaylanmış bölüm sayımı kendi ürünlerini bekletmez: yalnız kendi
+  bölümlerine yazar, onlara taşıma zaten kapalıdır.
 - **Eksi Bölümsüz:** bağlantı ürünü ve hedef Bölümsüz'ü dolu açar; kişi yalnız hangi bölümden alındığını seçer. Eksik adet adresten
   değil sunucudan okunur (`urununBolumleri` › `eksik`) ve her kaynak seçiminde, her taşımadan sonra yenilenir: birden çok bölüme
   yayılan eksik parça parça düzelir, kalan yoksa ekran bunu yazar ve ürünü kendiliğinden seçmez. Taşıma, kapattığı eksik adedi de
@@ -1822,7 +1827,8 @@ yukarıdakilerdir; aşağıdakilerin hiçbiri belge, okutma, sayım ya da kasaya
   iki taşıma da yazılır ve o rafta fazla görünür; toplam doğru kalır, biri geri alınarak düzelir.
 - **Geçmiş taşımalar** (`stok.say`): deponun taşımaları en yenisi üstte, yirmişer; an, kişi, bölümlerin bugünkü adı (arşivdeyse yazar),
   ürün ve adet. Geri alma ayrı satırdır, listeden geri alınmaz. Satırın anahtarı defterin sırasıdır; isteğin kimliği ekrana gitmez
-  (kör sayan kişi onunla yinelenen istekten gizli adedi tahmin edebilirdi).
+  (kör sayan kişi onunla yinelenen istekten gizli adedi tahmin edebilirdi). Bölüm sayımı sürerken yetkilinin yaptığı taşımalar sayan
+  kişiye sayım onaylanınca ya da kapanınca görünür.
 - **Arama** dili Türkçe olmayan mağazada eşanlamlıları da bulur ("towel" → Havlu): tablo sunucudadır, ekran yalnız kimlik ister
   (`esanlamliUrunler`); bağlantı yoksa ad, kod ve nitelik araması çalışır.
 - **Kör sayım:** açık sayımın gizlediği ürün personelin listesinde, raflarında, sayımlarında ve geçmişinde yoktur; kaç ürün olduğu da
@@ -1920,6 +1926,9 @@ onaylanmaz: farkı olan ürünler sayımdan çıkarılır, tam depo sayımında 
   sayımın ortak bölümündeki mal Bölümsüz'de görünür. Belge sınırına sığmayan ürünlerde de böyle bir bildirim yeni sayımın boş bulduğu
   bölüme yazılabilir. Deponun toplamı doğrudur; o bölüm yeniden sayılınca düzelir.
 - Ürün bul, sayım sürerken de ürünün yerini (bölümün adını, adetsiz) söyler: sayan, ürünün başka hangi bölümde olduğunu görebilir.
+- Onay ekranı açıldıktan sonra taşınan ürünün "başka bölümde de kayıtlı" satırı eski bölümü yazabilir. Rakamlar değişmez.
+- Bölümü yazılmadan çıkan mal, ürün tek bölümde kayıtlıysa o bölümden düşer: sayım sürerken yapılan taşıma ürünün kayıtlı olduğu bölümleri
+  değiştirdiği için düştüğü yer de değişebilir. Toplam doğrudur.
 - Raftan alınmış ama transferi sayımdan sonra tamamlanan mal iki kez düşer (bugünkü sayımlarda da). Sayımı açarken yazar: önce açık
   transferleri tamamlayın.
 - Kasanın artık tanımadığı ya da adetle sayılmayan ürünün adedi yazılmaz, yalnız onaylayana söylenir.

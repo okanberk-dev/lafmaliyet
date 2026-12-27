@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { barkodDenkleri } from "@/lib/gs1";
@@ -28,7 +28,7 @@ import { magazaHata } from "@/lib/perakende/hata-metin";
 import { niteliklerOzeti, urunKoduYaz } from "@/lib/perakende/katalog";
 import { isaretlerOf, onayEngeli, onayiHesapla, type OnaylanacakSatir } from "@/lib/perakende/bolum-onayi";
 import { isaretKaydi, isaretlerTamam, type BekleyenTelefon, type OncekiKayit, type YoldakiBelgeler } from "@/lib/perakende/onay-noktalari";
-import { raflariSinirla } from "@/lib/perakende/raf-yeri";
+import { raflariSinirla, raflarAyni } from "@/lib/perakende/raf-yeri";
 import { farkOzeti, hicbiriKasadaYok, YENIDEN_CIHAZ_ONEKI } from "@/lib/perakende/sayim-onay";
 import { adetleSayilir, BELGE_SATIR_EN_COK, okutmaBarkodu, OKUTMAYA_ACIK_DURUMLAR, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
@@ -37,8 +37,10 @@ import { UserError } from "@/server/user-error";
 
 import { denemeUyarisiOku } from "./deneme-uyarisi";
 import { bolumStoklari, depolarinBolumleri, depoMiktarlari } from "./depo-bolumu";
+import { depoKilitle } from "./ic-depo";
 import { onayBaglamiOku, onayNoktalariOku } from "./onay-noktalari";
-import { raflariYaz, type RafSatiri } from "./raf-kaydi";
+import { rafKilidi, raflariYaz, type RafSatiri } from "./raf-kaydi";
+import { rafSozleri } from "./raf-yeri";
 import {
   belgeEtiketi,
   belgeKapisi,
@@ -978,11 +980,32 @@ export async function bolumSayimiHareketleri(tx: Tx, belge: Belge, g: { uygulana
   return { hareketler: out, yerler };
 }
 
-/** Bölüm sayımından sonra ürünlerin yeri, kendi kayıt noktasında: hatası (iç depolar arada kapatıldı) bölümlerin yazımını geri almaz */
-export async function bolumSayimininYerleri(tx: Tx, kim: { id: number | null; name: string }, b: Belge, yerler: readonly RafSatiri[]): Promise<void> {
-  if (!yerler.length) return;
+/**
+ * Bölüm sayımı kapanınca (uygulandı, iptal edildi, geri çekildi) ürünlerin yeri; `yerler`: uygulananın saydıkları. Sayım sürerken taşınan
+ * ürünün sözü yalnız iki bölümle değişmişti (`sayimdaTasimaSozu`): şimdi bölümlerin son halinden yazılır, sonradan elle yazılan kalır.
+ * Kilit sırası depo → raf: aynı anda taşıyan ya önce biter ve görülür ya da sayımı kapanmış bulur. Kendi kayıt noktasında: hatası
+ * (iç depolar arada kapatıldı) bölümlerin yazımını, iptali ve geri çekmeyi durdurmaz
+ */
+export async function bolumSayimininYerleri(tx: Tx, kim: { id: number | null; name: string }, b: Belge, yerler: readonly RafSatiri[] = []): Promise<void> {
+  if (!bolumSayimiMi(b)) return;
+  const { branchId, depoId } = b;
   try {
-    await tx.transaction((ic) => raflariYaz(ic, kim, b.branchId, yerler, "bolum"));
+    await tx.transaction(async (ic) => {
+      await depoKilitle(ic, branchId, depoId);
+      await rafKilidi(ic, branchId);
+      const bolumler = await depolarinBolumleri(ic, branchId, [depoId], "tr");
+      const ids = bolumler.map((x) => x.id);
+      const h = s.magazaStokBolumHareketleri;
+      const tasinan = (await ic.selectDistinct({ urunId: h.urunId }).from(h).where(and(sql`${h.bolumId} = any(${dizi(ids)}::int[])`, isNotNull(h.islemId), gte(h.an, b.acildiAt)))).map((x) => x.urunId);
+      const sozler = await rafSozleri(ic, branchId, depoId, tasinan);
+      const onarilan = tasinan.filter((id) => sozler.get(id)?.kaynak === "bolum");
+      const simdi = new Date();
+      const etkin = new Map(bolumler.filter((x) => !x.arsiv).map((x) => [x.id, x.ad]));
+      const dolu = new Map(onarilan.map((id) => [id, [] as { ad: string; an: number }[]]));
+      for (const x of await bolumStoklari(ic, ids, new Map(onarilan.map((id) => [id, simdi])))) if (x.simdi > 0 && etkin.has(x.bolumId)) dolu.get(x.urunId)!.push({ ad: etkin.get(x.bolumId)!, an: 0 });
+      const yeni = onarilan.map((urunId) => ({ urunId, depoId, raflar: raflariSinirla(dolu.get(urunId)!).raflar, an: new Date(Math.max(simdi.getTime(), sozler.get(urunId)!.an)) }));
+      await raflariYaz(ic, kim, branchId, [...yerler.filter((x) => !dolu.has(x.urunId)), ...yeni.filter((x) => !raflarAyni(sozler.get(x.urunId)!.raflar.map((y) => y.ad), x.raflar))], "bolum");
+    });
   } catch (e) {
     console.error(`[stok belgesi] bölüm sayımı ${b.id}: ürünlerin yeri yazılamadı:`, gunlukHatasi(e));
   }

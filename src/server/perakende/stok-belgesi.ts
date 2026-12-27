@@ -108,6 +108,7 @@ import {
   bolumSatirlariniKur,
   bolumSayimiAcilir,
   bolumSayimiMi,
+  bolumSayimininYerleri,
   bolumSonucunuYaz,
   eskiOkutmalariGeriAl,
   reddiKaydet,
@@ -1695,6 +1696,7 @@ export async function belgeyiIptalEt(kisi: StokKisisi, belgeId: number, neden: u
     await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "iptal", b, beklenenSurum);
+    await bolumSayimininYerleri(tx, kisi, b);
     const ys = await yeniSurumle(tx, b.branchId);
     const surum = ys.surum;
     const an = new Date();
@@ -1717,6 +1719,7 @@ export async function belgeyiGeriCek(kisi: StokKisisi, belgeId: number, neden: u
     await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "geri_cek", b, beklenenSurum);
+    await bolumSayimininYerleri(tx, kisi, b);
     const ys = await yeniSurumle(tx, b.branchId);
     const surum = ys.surum;
     const an = new Date();

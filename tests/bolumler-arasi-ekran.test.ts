@@ -64,6 +64,7 @@ const listeOf = (yer: number | null): Bolumdekiler => ({
     .map((id) => ({ id, ad: `Product ${id}`, nitelikler: [], sku: null, barkod: null, kategoriYolu: kategori[id] ?? null, adet: stok[id][yer ?? 0] })),
   gizli: false,
   sayimda: false,
+  sayim: null,
   bekleyen: 0,
   dagilim,
 });

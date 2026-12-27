@@ -21,6 +21,7 @@ import {
   BOLUM_DOLU,
   BOLUM_ISLEM_FARKLI,
   BOLUM_SAYIMDA,
+  BOLUM_SAYIMDA_BOLUM,
   BOLUM_YAZDIRILAMAZ,
   BOLUM_YETKI_YOK,
   BOLUM_YOK,
@@ -43,6 +44,7 @@ export const DEPO_BOLUMU_HATA_KODLARI = [
   "yetki_yok",
   "ayni",
   "sayimda",
+  "bolum_sayimda",
   "islem_farkli",
   "dagilim_yok",
 ] as const;
@@ -62,6 +64,7 @@ const KOD_BY_METIN: ReadonlyMap<string, DepoBolumuHataKodu> = new Map<string, De
   [BOLUM_YETKI_YOK, "yetki_yok"],
   [BOLUM_AYNI, "ayni"],
   [BOLUM_SAYIMDA, "sayimda"],
+  [BOLUM_SAYIMDA_BOLUM, "bolum_sayimda"],
   [BOLUM_ISLEM_FARKLI, "islem_farkli"],
   [BOLUM_DAGILIM_YOK, "dagilim_yok"],
 ]);
@@ -250,6 +253,11 @@ export interface DepoBolumuMetinleri {
     yerleri: (yerler: string) => string;
     stokYok: string;
     transferAc: string;
+    /** Seçilemeyen bölümün yanında: "Raf A (sayımda)" */
+    sayimda: string;
+    acikSayimaGit: string;
+    /** Bölüm sayımı seçimin yerlerinden birini kapattı: sayımdan sonra gönderilseydi mal ikinci kez taşınırdı */
+    secimSilindi: string;
     /** Geri bağlantısı: depo transferi listesi */
     transfer: string;
     eklendi: (adet: number) => string;
@@ -312,6 +320,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yetki_yok: BOLUM_YETKI_YOK,
       ayni: BOLUM_AYNI,
       sayimda: BOLUM_SAYIMDA,
+      bolum_sayimda: BOLUM_SAYIMDA_BOLUM,
       islem_farkli: BOLUM_ISLEM_FARKLI,
       dagilim_yok: BOLUM_DAGILIM_YOK,
     },
@@ -454,6 +463,9 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yerleri: (yerler) => `Bulunduğu yer: ${yerler}`,
       stokYok: "Hiçbir yerde stoğu görünmüyor",
       transferAc: "Depo transferi aç",
+      sayimda: "sayımda",
+      acikSayimaGit: "Açık sayıma git",
+      secimSilindi: "Seçim silindi: sayım bitince yeniden okutun",
       transfer: "Depo transferi",
       eklendi: (n) => `Taşınacak: ${tr(n)}`,
       hepsiSecili: (urun, n) => `${urun}: buradaki ${tr(n)} adedin hepsi seçili`,
@@ -535,6 +547,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yetki_yok: magazaHata.en.depoBolumu.yetkiYok,
       ayni: magazaHata.en.depoBolumu.ayni,
       sayimda: magazaHata.en.depoBolumu.sayimda,
+      bolum_sayimda: magazaHata.en.depoBolumu.bolumSayimda,
       islem_farkli: magazaHata.en.depoBolumu.islemFarkli,
       dagilim_yok: magazaHata.en.depoBolumu.dagilimYok,
     },
@@ -677,6 +690,9 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yerleri: (yerler) => `Where it is: ${yerler}`,
       stokYok: "No stock shown anywhere",
       transferAc: "Open a stock transfer",
+      sayimda: "in the count",
+      acikSayimaGit: "Go to open count",
+      secimSilindi: "Selection cleared: scan again after the count",
       transfer: "Stock transfer",
       eklendi: (n) => `To move: ${en(n)}`,
       hepsiSecili: (urun, n) => `${urun}: all ${en(n)} here are already selected`,
