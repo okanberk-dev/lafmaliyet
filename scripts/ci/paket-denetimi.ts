@@ -3,17 +3,18 @@
  * kodla okumanın çekirdeği ve dil verisi, PDF yazı tipleri). `next build`den sonra koşar (CI › "Yayın paketi"). Yerelde
  * eksik dosya görünmez, canlıda "Cannot find module" olur (docs/FOTOGRAF.md › Çalışma ortamı ve boyut).
  */
-import { existsSync, globSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 import nextConfig from "../../next.config";
+import { paketDosyalari } from "./paket-dosyalari";
 
 const root = process.cwd();
 let missing = 0;
 for (const [key, patterns] of Object.entries(nextConfig.outputFileTracingIncludes ?? {})) {
   const route = key.replace(/\\/g, "");
   const trace = ["route", "page"].map((n) => join(root, ".next/server/app", route, `${n}.js.nft.json`)).find((f) => existsSync(f));
-  const wanted = patterns.flatMap((p) => globSync(p, { cwd: root })).filter((f) => statSync(join(root, f)).isFile());
+  const wanted = paketDosyalari(patterns, root);
   if (!trace || !wanted.length) {
     console.error(`✗ ${route}: ${trace ? "kalıplara uyan dosya yok" : "derleme çıktısı yok"}`);
     missing++;

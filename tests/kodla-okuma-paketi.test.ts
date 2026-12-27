@@ -5,25 +5,25 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, globSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { after, before, test } from "node:test";
 
 import nextConfig from "../next.config";
+import { paketDosyalari } from "../scripts/ci/paket-dosyalari";
 import { slipPng } from "./helpers/fis-gorsel";
 
 const ROOT = process.cwd();
 const INCLUDES = nextConfig.outputFileTracingIncludes ?? {};
 /** Yolun paketine açıkça konan dosya kalıpları (anahtar yolun kendisi; köşeli ayraç kaçışlı) */
-const packed = (route: string): string[] => INCLUDES[route.replace(/[[\]]/g, "\\$&")] ?? [];
+const packed = (route: string): string[] => INCLUDES[route.replace(/[[\]\\]/g, "\\$&")] ?? [];
 
 let dir = "";
 before(() => {
   dir = mkdtempSync(join(tmpdir(), "lm-okuma-paketi-"));
-  for (const file of packed("/api/foto").flatMap((p) => globSync(p, { cwd: ROOT }))) {
+  for (const file of paketDosyalari(packed("/api/foto"), ROOT)) {
     const from = join(ROOT, file);
-    if (!statSync(from).isFile()) continue;
     const to = join(dir, file);
     mkdirSync(dirname(to), { recursive: true });
     try {
