@@ -271,13 +271,13 @@ export const silinenlerMetin = katalog("Silinen şubeler", {
     kart: {
       baslik: "In Deleted branches",
       tasindi: (an, kim, sure) => `Moved on ${an}${kim ? ` by ${kim}` : ""} · ${sure}`,
-      etkisi: (gun) => `The branch doesn’t appear in any list, chooser or till, and its amounts leave “All branches”. Its records are kept for ${cogul(gun, "day", "days")} and can be restored in that time. Deleting for good is done from Deleted branches.`,
+      etkisi: (gun) => `The branch doesn’t appear in any list, branch selector or till, and its amounts leave “All branches”. Its records are kept for ${cogul(gun, "day", "days")} and can be restored in that time. Deleting for good is done from Deleted branches.`,
       indir: "Download the records",
     },
     liste: {
       baslik: "Deleted branches",
       aciklama: (gun) =>
-        `They don’t appear in any list, chooser or till, and their amounts leave “All branches”. Their records are kept for ${cogul(gun, "day", "days")} and can be restored in that time. Deleting for good asks you to type the name and can’t be undone.`,
+        `They don’t appear in any list, branch selector or till, and their amounts leave “All branches”. Their records are kept for ${cogul(gun, "day", "days")} and can be restored in that time. Deleting for good asks you to type the name and can’t be undone.`,
       silindi: (gun, kim) => `Deleted ${gun}${kim ? ` by ${kim}` : ""} ·`,
       ayrinti: "Details",
       ayrintiEtiket: (sube) => `${sube}: page in Deleted branches`,

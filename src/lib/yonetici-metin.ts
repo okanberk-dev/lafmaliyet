@@ -68,7 +68,7 @@ export const yoneticiHataMetin = katalog("yönetici hesabı retleri", {
       subeKapatma: "close or reopen a branch",
       kasaProgrami: "change a branch’s till software",
       subeProfili: "change a branch’s country, business type, sector, language or ownership",
-      kasaKurma: "install a till (send an installation link)",
+      kasaKurma: "set up a till (send a setup link)",
       kasaSerbest: "release a branch’s till",
       ilkPersonel: "set up a branch’s first staff (the PINs of the owner, manager and barista)",
       kasaAnahtari: "change or delete the till key",
@@ -144,9 +144,9 @@ export const yoneticiMetin = katalog("yönetici hesapları", {
     acikSubesiYok: "No open branch",
     herSube: "The primary admin sees every branch and can’t be limited.",
     adresKaynagi: {
-      ortam: "The primary admin’s address is read from the Vercel settings (LADMIN_ANA_ADMIN).",
+      ortam: "The primary admin’s email address is read from the Vercel settings (LADMIN_ANA_ADMIN).",
       varsayilan:
-        "The primary admin’s address is read from the default in the code. Before you hand the primary admin role to another account, set LADMIN_ANA_ADMIN on Vercel to today’s address (docs/DEPLOY.md).",
+        "The primary admin’s email address is read from the default in the code. Before you hand the primary admin role to another account, set LADMIN_ANA_ADMIN on Vercel to today’s email address (docs/DEPLOY.md).",
     },
     ikiAdim: {
       kural:

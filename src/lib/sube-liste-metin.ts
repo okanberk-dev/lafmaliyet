@@ -93,7 +93,7 @@ export const subeListeMetin = katalog("Şubeler", {
       acilis: "Opening day",
       acilisIpucu: "Leave it empty if the branch has been there from the start.",
       eposta: "Branch email",
-      epostaIpucu: "The branch’s panel account and the till installation link use this address. Saving doesn’t open an account or send a link (tills are set up in the Management console).",
+      epostaIpucu: "The branch’s panel account and the till’s setup link use this address. Saving doesn’t open an account or send a link (tills are set up in the Management console).",
       epostaGecersiz: "The email address isn’t valid",
       tur: "Type",
       kasaProgrami: "Till software",

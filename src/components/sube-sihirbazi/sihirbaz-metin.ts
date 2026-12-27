@@ -215,7 +215,7 @@ export const sihirbazMetin = katalog("yeni şube sihirbazı", {
       profilMetni: "The country, currency, language and features are sent to the till during setup.",
       yoneticiler: "Admins who see all branches see the new branch right away",
       yoneticilerMetni: (bolum) => `Admins limited to certain branches don’t see it; if they need it, add them in the ‘${bolum}’ section of the branch’s page.`,
-      yoneticilerLira: "For limited admins who see all Turkish lira branches, the screens for the whole business close until this branch is added to theirs.",
+      yoneticilerLira: "Admins who are limited to certain branches but could see all Turkish lira branches can’t open the screens for the whole business until you add this branch to their branches.",
     },
   },
 });

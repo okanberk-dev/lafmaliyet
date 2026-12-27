@@ -257,8 +257,8 @@ export const sihirbazMetin = katalog("konsol sihirbazları", {
         bekliyor: "Waiting",
         kapali: "Waiting for the previous step",
         "istege-bagli": "Optional",
-        elle: "By hand",
-        bilgi: "By itself",
+        elle: "Manual",
+        bilgi: "Automatic",
       },
     },
     sayfa: {
@@ -374,7 +374,7 @@ export const sihirbazMetin = katalog("konsol sihirbazları", {
       yeni: {
         baslik: "Setup link for the new computer",
         aciklama: "The link works for 14 days and for one setup; a new link cancels the old one.",
-        bekleyen: (gun) => `A link has already been sent: valid until ${gun}`,
+        bekleyen: (gun) => `There is a setup link that hasn’t been used yet, valid until ${gun}`,
         bekleyenMetin: "If you don’t have it, send a new one; otherwise press Next.",
         epostaIpucu: "The link goes here; if the branch has no panel account, one is opened with this address.",
         epostaYazin: "Enter the branch’s email",

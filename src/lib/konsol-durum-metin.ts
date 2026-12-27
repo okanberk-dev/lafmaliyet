@@ -141,7 +141,7 @@ export const konsolDurumMetin = katalog("konsol genel durum", {
       },
       kurtarmaKodu: {
         baslik: (kalan) => `${cogul(kalan, "recovery code", "recovery codes")} left`,
-        metin: "If you lose your phone, you log in with these codes. Get new codes from the 2-step verification card in Admins.",
+        metin: "If you lose your phone, you sign in with these codes. Get new codes from the 2-step verification card in Admins.",
         eylem: "Get new codes",
       },
       parolaKodu: {
@@ -182,7 +182,7 @@ export const konsolDurumMetin = katalog("konsol genel durum", {
       kapaliSube: (n) => (n ? cogul(n, "closed branch", "closed branches") : "No closed branches"),
       sonSurum: "Latest version",
       // Dar sütun: kısa
-      buSurumde: (kasa, toplam) => (toplam ? `${kasa} of ${cogul(toplam, "till has it", "tills have it")}` : "No tills connected"),
+      buSurumde: (kasa, toplam) => (toplam ? `On ${kasa} of ${cogul(toplam, "till", "tills")}` : "No tills connected"),
       kanalYok: "Couldn’t be read",
       yonetici: "Admins",
       etkinHesap: "Active accounts",

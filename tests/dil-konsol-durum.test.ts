@@ -125,8 +125,8 @@ describe("Genel durum ve Lisans ve güncelleme: Türkçesi aynı, İngilizcesi e
 
   test("özet: sayılar, tekil ve çoğul, Uzaktan'a ulaşılamayınca nedeni", () => {
     assert.match(soz(cizim.en["özet, dolu"]), /Tills online 2 \/ 3 tills online/);
-    assert.match(soz(cizim.en["özet, dolu"]), /1 of 3 tills have it/);
-    assert.match(soz(cizim.en["özet, sakin"]), /1 of 1 till has it/);
+    assert.match(soz(cizim.en["özet, dolu"]), /On 1 of 3 tills/);
+    assert.match(soz(cizim.en["özet, sakin"]), /On 1 of 1 till /);
     assert.match(soz(cizim.en["özet, bir kapalı şube"]), /Open branches 1 1 closed branch /);
     assert.match(soz(cizim.en["özet, sakin"]), /No closed branches/);
     assert.match(soz(cizim.en["özet, Uzaktan kapalı"]), /AsilPOS Uzaktan couldn’t be reached\./);
@@ -139,7 +139,7 @@ describe("Genel durum ve Lisans ve güncelleme: Türkçesi aynı, İngilizcesi e
 
   test("sihirbazların adı tek katalogdan", () => {
     const s = soz(cizim.en.sihirbazlar);
-    for (const ad of ["New branch", "Quick add", "Move a till to a new computer", "Add an admin", "Close a branch", "Update a till", "Switch to AsilPOS"]) assert.ok(s.includes(ad), ad);
+    for (const ad of ["New branch", "Quick add", "Move a till to a new computer", "Add an admin", "Close a branch", "Update tills", "Switch to AsilPOS"]) assert.ok(s.includes(ad), ad);
   });
 
   test("Merkez'in ve kasanın Türkçe metinleri kasanın kendi İngilizcesiyle; tanınmayan söz genel cümleyle", () => {
@@ -185,7 +185,7 @@ describe("Genel durum ve Lisans ve güncelleme: Türkçesi aynı, İngilizcesi e
     assert.equal(olay.en["sabitle, sürüm kalmadı"].hata, "Choose a version");
     const pencere = (ad: string) => soz(olay.en[ad].pencere!);
     assert.match(pencere("güncelle"), /Update North’s till\? .*gets version 0\.60\.0 and installs it only while the day is closed; if the day is open, once it is closed\. .*Request update/);
-    assert.match(pencere("güncelle, kanal okunmadı"), /gets the channel’s latest version and installs it/);
+    assert.match(pencere("güncelle, kanal okunmadı"), /gets the latest version and installs it/);
     assert.match(pencere("sabitlemeyi kaldır"), /Remove the version pin from North’s till\? .*Remove pin/);
     assert.match(pencere("sabitle"), /Pin a version on North’s till .*0\.50\.0 \(on the till now\) · 2026-10-01 .*Pin version/);
   });

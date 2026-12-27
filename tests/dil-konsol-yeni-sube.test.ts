@@ -111,7 +111,7 @@ describe("Yeni şube sihirbazı: İngilizcesi", () => {
       "The till is set up with this branch’s profile", "Admins who see all branches see the new branch right away", "‘Admins of this branch’",
     ]);
     assert.doesNotMatch(adim(dolu, "ozet"), /Turkish lira branches/, "yabancı para birimli şubede lira cümlesi yok");
-    icerir(adim(kafe, "ozet"), ["who see all Turkish lira branches", "Empty: the setup link is sent later", "The till asks for the PINs itself", "Meal cards and delivery platforms"]);
+    icerir(adim(kafe, "ozet"), ["could see all Turkish lira branches", "Empty: the setup link is sent later", "The till asks for the PINs itself", "Meal cards and delivery platforms"]);
     icerir(adim(en["mağaza, özelliksiz"].html, "ozet"), ["None"]);
     icerir(adim(en["başlangıç"].html, "ozet"), ["Not chosen", "Not entered"]);
     icerir(adim(en["oran boş"].html, "ozet"), ["?%"]);

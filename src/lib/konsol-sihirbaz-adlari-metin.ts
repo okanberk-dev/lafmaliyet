@@ -22,7 +22,7 @@ export const konsolSihirbazAdlari = katalog("konsol sihirbazlarının adları", 
     "kasa-tasi": { baslik: "Move a till to a new computer", aciklama: "Stop the old till and send a setup link to the new computer." },
     "yonetici-ekle": { baslik: "Add an admin", aciklama: "Open a new account or make an existing account an admin." },
     "sube-kapat": { baslik: "Close a branch", aciklama: "See what it does to the till, the website and accounts, then type the name to close it." },
-    "kasa-guncelle": { baslik: "Update a till", aciklama: "Choose the tills, see their versions and send the update." },
+    "kasa-guncelle": { baslik: "Update tills", aciklama: "Choose the tills, see their versions and send the update." },
     "asilpos-gecis": { baslik: "Switch to AsilPOS", aciklama: "A checklist in a safe order: till, trial day, till software, switch-over day." },
   },
 });

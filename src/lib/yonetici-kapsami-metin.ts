@@ -75,7 +75,7 @@ export const kapsamCumleMetin = katalog("yöneticinin şubeleri", {
     hepsi: {
       baslik: "Give access to all branches?",
       govde: (ad) => `${ad} will see all branches and the screens for the whole business, including the branches of other businesses. Their open sessions end.`,
-      dugme: "Give all branches",
+      dugme: "Give access to all branches",
     },
     degisir: {
       baslik: (ad) => `Change ${ad}’s branches?`,

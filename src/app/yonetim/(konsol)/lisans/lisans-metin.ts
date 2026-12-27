@@ -85,7 +85,7 @@ export const lisansMetin = katalog("konsol lisans ve güncelleme", {
     },
   },
   en: {
-    aciklama: "Licences, shops and sending updates are in AsilPOS Merkez; you log in with your AsilPOS Uzaktan member account, not with your Asil admin panel password.",
+    aciklama: "Licences, shops and sending updates are in AsilPOS Merkez; you sign in with your AsilPOS Uzaktan member account, not with your Asil admin panel password.",
     merkez: {
       baslik: "AsilPOS Merkez",
       aciklama: "Manage licences, shops and the updates sent to tills here.",
@@ -126,7 +126,7 @@ export const lisansMetin = katalog("konsol lisans ve güncelleme", {
       eslesmemis: "Unmatched till",
       eskiKurulum: "Old installation",
       kasadaki: (durum) => `Update on the till: ${durum}`,
-      gonderildi: (surum) => `Version pinned (${surum}), waiting for the till: it applies this the next time it connects.`,
+      gonderildi: (surum) => `Version pin sent (${surum}), waiting for the till: it applies this the next time it connects.`,
       sabitNotu: (kim, neden, bitti) => `${kim ? `Pinned by ${kim}` : "Pinned"}${neden ? ` (${neden})` : ""}${bitti ? "; the till is running this version." : "; the till moves to this version while the day is closed."}`,
       eslesmiyor: "The branch code doesn’t match a branch in the panel; this till can only be managed from AsilPOS Merkez.",
       eskiNotu: "A till of this branch was seen more recently; use the buttons on its row. If this installation is no longer used, remove it in AsilPOS Merkez.",
@@ -137,14 +137,14 @@ export const lisansMetin = katalog("konsol lisans ve güncelleme", {
       kimlik: (kasa, surum, gorulme) => `Till: ${kasa || "unnamed"} · version ${surum} · ${gorulme ? `last seen ${gorulme}` : "never seen"}`,
       guncelle: {
         baslik: (ad) => `Update ${ad}’s till?`,
-        once: (surum) => `The next time it connects (within a few minutes), the till gets ${surum ? `version ${surum}` : "the channel’s latest version"} and installs it `,
+        once: (surum) => `The next time it connects (within a few minutes), the till gets ${surum ? `version ${surum}` : "the latest version"} and installs it `,
         vurgu: "only while the day is closed",
         sonra: "; if the day is open, once it is closed. Installing takes about a minute; if the new version doesn’t open, the till goes back to the old one.",
         iste: "Request update",
       },
       kaldir: {
         baslik: (ad) => `Remove the version pin from ${ad}’s till?`,
-        metin: "The till goes back to normal updates: it installs the channel’s latest version while the day is closed, following its update mode in AsilPOS Merkez.",
+        metin: "The till goes back to normal updates: it installs the latest version while the day is closed, following its update mode in AsilPOS Merkez.",
         onay: "Remove pin",
       },
       sabitle: {
@@ -152,7 +152,7 @@ export const lisansMetin = katalog("konsol lisans ve güncelleme", {
         aciklama: "The till stays on this version; Update now and automatic updates don’t install a newer one. The till checks the version again (menu mode and database). The till must be connected.",
         secin: "Choose a version",
         surum: "Version",
-        ipucu: "The till’s own version and the newer ones, from the last 10 on the update channel. Pinning doesn’t take the till back to an older version; you do that on the till’s Version and updates card.",
+        ipucu: "The till’s own version and the newer ones, from the last 10 versions. Pinning doesn’t take the till back to an older version; you do that on the till’s Version and updates card.",
         kasadaSimdi: "(on the till now)",
         onay: "Pin version",
       },
