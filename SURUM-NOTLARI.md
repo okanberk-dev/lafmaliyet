@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.186.1 (27 Aralık 2026)
+
+- Yapay zekâ yanıt vermediğinde gün sonu fotoğrafındaki rakamları panel kendisi okur. Bu yedek okuma yayında çalışmıyordu; düzeltildi.
+
 ## 0.186.0 (27 Aralık 2026)
 
 - Kasada elle mal girilirken seçilen malzemenin aynı gün faturası da gelmişse kasa uyarır: aynı mal iki kez sayılmasın. Girişi engellemez. Kasanın 0.132.0 ve sonrası sürümü gerekir.

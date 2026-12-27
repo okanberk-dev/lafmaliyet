@@ -17,12 +17,13 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Ana daldaki panel | 0.186.0 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası, kasada mal girişi uyarısı ve bağsız ürünlerin maliyeti; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar: 27 Aralık 14:00'te hâlâ 0.177.0'dı, çünkü veritabanı kapalıydı ve sonraki yayınlar düştü |
+| Ana daldaki panel | 0.186.1 (yapay zekâ yokken fotoğrafı kodla okuma canlıda çalışır; öncesi: bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası, kasada mal girişi uyarısı ve bağsız ürünlerin maliyeti; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar: 27 Aralık 14:00'te hâlâ 0.177.0'dı, çünkü veritabanı kapalıydı ve sonraki yayınlar düştü |
 | **Yayın düşerse** | Önce `https://ladmin.laffogato.net/api/health`: `db: down` ise neden kod değildir, derleme veritabanına bağlanamıyordur (27 Aralık'ta #659, #660 ve #662 böyle düştü; canlıda eski sürüm kalır, bozulmaz). Temiz iş yine ana dala gider (sahip, 27 Aralık 2026). Veritabanı dönünce yalnız **en son** yayın yenilenir: sıradaki birleştirme ya da Vercel'de "Redeploy"; hepsi birlikte çıkar. Kota ve plan sahibindir (docs/BILDIRIMLER.md › Panel kapalıyken dış izleme ve veritabanı kotası) |
-| Yayındaki kasa | 0.132.0 (#473, mal girişinde fatura uyarısı ve bağsız ürünlerin maliyeti; göç 0045'e kadar) |
-| Açık PR, yarım iş | Yok |
+| Yayındaki kasa | 0.133.0 (#474, işletme kendi logosunu yükler; göç 0045'e kadar). Sırada 0.134.0 (#475, adresi değişen Pavo'yu kasa kendisi bulur) |
+| Açık PR, yarım iş | Kasa #475. Dallarda süren: sayımları bölümlere toplama ve bölüm adları (`sayimlari-bolumlere-topla`), veritabanı kapalıyken doğru ekran (`veritabani-kapali-ekrani`), T24 1. bölüm (`asistan-odeme-cari`), T20 (`ana-sube-zamanli-fiyat`), kasada T30 (`paket-asama-yeniden-dene`) |
+| **Veritabanı** | 27 Aralık'ta Neon'un ücretsiz payı bitti, panel 10.40–18.56 arası kapalı kaldı; sahip Neon'u ücretli plana aldı. Veritabanı sahibin Coolify sunucusunda ayrı bir projeye taşınacak (sahip, 27 Aralık; dal `veritabani-tasima`); panelin kendisi sonra oraya geçer. Eski veritabanı silinmez |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
-| Sıradaki iş | aşağıdaki tablonun 1. satırı (T18) |
+| Sıradaki iş | önce yukarıdaki yarım işler, sonra aşağıdaki tablo (T18 bitti) |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),
