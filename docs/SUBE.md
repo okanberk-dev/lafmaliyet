@@ -244,7 +244,7 @@ adresten düşürülür (öteki sorgu alanları korunur): bağlantı yine çalı
 
 Her bağlantı **bir kez** benimsenir (`branchLinkStep`, src/lib/branches.ts; denetim 21 Kasım #22): seçicinin
 hatırladığı anahtar bağlantının kendisidir (yol + sorgu), seçilen şube değil; adreste `?sube=` kalmayınca sıfırlanır.
-`?sube=` çerezle aynı olsa da adresten düşer. Böylece Bugün'deki Marina satırına ikinci kez basmak da Marina'yı açar
+`?sube=` çerezle aynı olsa da adresten düşer; sayfa içi yer (`#gecmis`) kalır. Böylece Bugün'deki Marina satırına ikinci kez basmak da Marina'yı açar
 (arada seçiciden Tümü seçilmiş olsa bile) ve adreste kalmış eski bir `?sube=` seçiciden sonradan yapılan seçimi geri
 almaz. Şubesi kilitli personelde `?sube=` benimsenmez (seçim zaten kişinin şubesinde).
 

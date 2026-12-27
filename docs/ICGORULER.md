@@ -37,8 +37,9 @@ aynı çıkarsa tek içgörü olur ("Tüm şubeler: …"); şubenin kendi fiyat�
 **Nakit uyarısı** şubenin değil işletmenindir (bakiye tektir): birden çok şube varken başlığı "İşletme geneli: …" diye başlar.
 
 **Bağlantının açtığı ekran notun rakamını gösterir.** Sık tükenen ürünün bağlantısı aramayı ve sayılan 28 günü de taşır
-(`?ara=…&bas=…&bit=…`): İşlem geçmişi "Daha eski kayıtlar" görünümüyle, yalnız o işaretlerle açılır
-([AYARLAR.md](AYARLAR.md) § 11). "Tümü"nden açılan harcama artışı ve sık tükenen ürün bağlantısı şubeyi de
+(`?ara=…&bas=…&bit=…`): İşlem geçmişi "Daha eski kayıtlar" görünümüyle, o ürünün "Tükendi" işaretleriyle açılır
+([AYARLAR.md](AYARLAR.md) § 11). Arama sözcüğün içine de baktığı için liste notun gün sayısından uzun olabilir: adı başka
+ürünün adında geçen ürün ("Latte" ve "Iced Latte") ve kapalı işaretli gün (notta sayılmaz) listede görünür. "Tümü"nden açılan harcama artışı ve sık tükenen ürün bağlantısı şubeyi de
 taşır (`?sube=`), Gelir-gider ve İşlem geçmişi o şubeyle açılır; seçili şube de o olur. İki istisna: şube seçicisi çizilmeyen
 işletmede (tek etkin şube) harcama artışı "Tümü"nün tablosundan hesaplanır ve bağlantı şube taşımaz (kişi "Tümü"ye dönemezdi);
 "Tümü" seçiliyken yapılmış, şubesi olmayan "Tükendi" işaretleri sayıldıysa bağlantı yine şubesizdir (o kayıtlar yalnız "Tümü"de
@@ -68,8 +69,8 @@ yüzde. "Dikkat" = orta, "Önemli" = yüksek.
 ### Harcama artışında kişi ve ücret
 
 Kategorinin adını kişi yazar: "Selin'e ödenen" diye bir kategori, tutarıyla birlikte o kişinin
-ücretini söylerdi. Bu yüzden personel bölümündeki kategoriler, adında ücret sözcüğü geçenler (maaş, ücret, avans, prim, yevmiye,
-haftalık, wage…) ve bütün şubelerin personelinden ya da panel hesaplarından (ayrılanlar dahil) birinin adını ya da soyadını taşıyanlar
+ücretini söylerdi. Bu yüzden personel bölümündeki kategoriler, adında ücret sözcüğü ya da görev adı geçenler (maaş, ücret, avans, prim, yevmiye,
+haftalık, wage…; müdür, şef, usta, komi…) ve bütün şubelerin personelinden ya da panel hesaplarından (ayrılanlar dahil) birinin adını ya da soyadını taşıyanlar
 içgörüye girmez; sıradaki kategoriye bakılır. Ad cümledeki ekiyle de tanınır ("Ali'ye", "Aliye", "Mehmede", "Burağın", "Alibey"); adla
 başlayan başka sözcük elenmez (Temiz adlı kişi varken "Temizlik", Ulaş varken "Ulaşım" yazılır). Kuşkulu ad da elenir ("Banka ücreti"
 gibi masum bir kategori de susar; Su adlı kişi varken "Su" da). Kişi adları okunamazsa harcama artışı hiç çıkmaz.

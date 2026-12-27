@@ -305,6 +305,12 @@ test("harcama artışı: ücretle ya da bir kişiyle ilgili kategori hiç yazıl
   for (const ad of ["Haftalık", "Yövmiye", "Hakediş ödemesi", "Huzur hakkı", "Bahşiş", "Stajyer", "Ekstra eleman", "Derya'ya ödenen", "Elden verilen", "Casual labour", "Kitchen labor", "Cleaner", "NSSF", "Tips", "Aşçı", "Temizlikçi", "Bulaşıkçı parası", "Chef"]) {
     assert.equal(kisiKategorisi(kategori(7, ad), []), true, ad);
   }
+  // Yumuşayan son harf ("haftalık" → "haftalığı") ve sık yazılan öbür ücret ve görev adları
+  for (const ad of ["Derya'nın haftalığı", "Derya harçlığı", "Gündelik", "Deryanın gündeliği", "İkramiye", "Aylıklar", "Derya'nın aylığı", "Aylık", "Derya aylık", "Aylık ödemesi", "Part-time", "Parttime", "Komi", "Komiye", "Şef", "Şefin payı", "Müdür", "Kasiyer", "Barmen", "Usta"]) {
+    assert.equal(kisiKategorisi(kategori(7, ad), []), true, ad);
+  }
+  // Benzer başlayan olağan kategoriler susmaz
+  for (const ad of ["Kart komisyonu", "Komisyon", "Aylık bakım", "Aylık bakım ödemesi", "Yedek parça", "Spare parts", "Şeffaf poşet", "Seferberlik deneme", "Kurye"]) assert.equal(kisiKategorisi(kategori(7, ad), []), false, ad);
   // Elenen kategori, sıradaki kategorinin notunu susturmaz
   const iki = modelOf([...aylik([15_000, 15_000, 15_000, 90_000], 8), ...aylik([15_000, 15_000, 15_000, 24_300])], { expenseCategories: [REKLAM, kategori(8, "Selin")] });
   const x = giderNotu(iki, { kisiAdlari: kisiler })!;

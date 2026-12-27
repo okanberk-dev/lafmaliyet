@@ -18,9 +18,14 @@ import type { Model } from "./engine";
 import { degerlendirmeAyi, ICGORU_ESIK, type GiderArtisi } from "./icgoruler";
 import type { ExpenseCategory } from "./types";
 
-/** Ücretle ilgili sözcüklerin başları (katlanmış; "maaşı", "primler", "wages" da tutar). "odenen" ve "elden": "Derya'ya ödenen" */
+/** Ücretle ilgili sözcüklerin başları (katlanmış; "maaşı", "primler", "haftalığı", "wages" da tutar). "odenen" ve "elden": "Derya'ya ödenen" */
 const UCRET_SOZCUGU =
-  /^(maas|ucret|bordro|avans|yevmiye|yovmiye|haftalik|hakedis|huzur|bahsis|prim|mesai|tazminat|kidem|ihbar|harclik|odenen|elden|sgk|personel|calisan|isci|eleman|garson|barista|asci|temizlikci|bulasikci|stajyer|ekstra|salar|wage|payroll|staff|employee|labou?r|casual|crew|waiter|waitress|chef|cleaner|tips|bonus|overtime|severance|allowance|nssf)/;
+  /^(maas|ucret|bordro|avans|yevmiye|yovmiye|gundeli[kg]|haftali[kg]|aylikl|ayligi|ikramiye|hakedis|huzur|bahsis|prim|mesai|tazminat|kidem|ihbar|harcli[kg]|odenen|elden|sgk|personel|calisan|isci|eleman|garson|barista|asci|temizlikci|bulasikci|stajyer|ekstra|parttime|part$|salar|wage|payroll|staff|employee|labou?r|casual|crew|waiter|waitress|chef|cleaner|tips|bonus|overtime|severance|allowance|nssf)/;
+
+/** "Aylık" yalnız sonda ya da ödemenin önünde ücrettir ("Derya aylık", "Aylık ödemesi"); "Aylık bakım" değildir */
+const AYLIK_UCRET = /(^| )aylik( odeme\p{L}*)?$/u;
+/** Görev adları (katlanmış): kendisi ya da ek almış hâli ("Şefin payı"); "Komisyon" komi, "Şeffaf" şef değildir */
+const GOREVLER = ["komi", "sef", "mudur", "kasiyer", "barmen", "usta"] as const;
 
 /**
  * Adın cümledeki eki (katlanmış): bitişik unvan ("Alibey"), çoğul, hâl ekleri ("Aliye", "Nurun", "Eceden", "Selinle"), İngilizce
@@ -40,13 +45,13 @@ const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}
 
 /**
  * Kategori bir kişinin ücretiyle ilgili olabilir mi: adını kişi yazar ("Selin'e ödenen"), tutarı o kişinin maaşı olur. Böyle
- * kategori içgörüye hiç girmez. Personel bölümü ve panelin personel grubu; adında ücret sözcüğü geçen; `kisiAdlari`ndan birinin
+ * kategori içgörüye hiç girmez. Personel bölümü ve panelin personel grubu; adında ücret sözcüğü ya da görev adı geçen; `kisiAdlari`ndan birinin
  * (personel ve panel hesapları) adını ya da soyadını ekiyle de olsa taşıyan. Kuşkulu ad elenir: susan not, sızan maaştan iyidir
  */
 export function kisiKategorisi(cat: Pick<ExpenseCategory, "name" | "section" | "panelGroup">, kisiAdlari: readonly string[]): boolean {
   if (cat.section === "personel" || cat.panelGroup === "personel") return true;
   const ad = sozcukleri(cat.name);
-  if (ad.some((x) => UCRET_SOZCUGU.test(x))) return true;
+  if (AYLIK_UCRET.test(ad.join(" ")) || ad.some((x) => UCRET_SOZCUGU.test(x) || GOREVLER.some((g) => adTasir(x, g)))) return true;
   // Tek harf ("M.") ad değil kısaltmadır
   return kisiAdlari.flatMap(sozcukleri).some((k) => k.length > 1 && ad.some((x) => adTasir(x, k)));
 }

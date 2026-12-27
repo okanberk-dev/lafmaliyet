@@ -247,6 +247,7 @@ async function tukenenOlgulari(
     .where(and(eq(a.action, SOLD_OUT_ACTIONS.close), gte(a.at, new Date(`${tukenenIlkGun(bugun)}T00:00:00+03:00`)), islemKosulu(scope, me)));
   const subesiz = tumuMu(scope) && kafe.length === 1;
   for (const b of kafe) {
+    // yönetici-kapsamı: kendi şubesiz işaret sorguda süzülür (islemKosulu): şubelerle sınırlı yönetici yalnız kendi yaptığını okur
     const olgu = sikTukenen(rows.filter((r) => r.branchId === b.id || (subesiz && r.branchId === null)), bugun, (d) => kapali(b.id, d));
     if (olgu) out.set(b.id, { ...olgu, subesiz });
   }
