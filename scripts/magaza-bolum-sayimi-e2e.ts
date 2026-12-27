@@ -853,6 +853,8 @@ async function main() {
     await bekle(async () => /yeniden kasaya gitti/.test(await metinOf(g.s, "body")), 15_000, "neden kasaya gittiği yazmadı");
     await ekran(g.s, "7-kasaya-dondu-tr-390");
     denetle(!(await varMi(g.s, "[data-onay-onay]")) && /Yeniden yükle/.test(await metinOf(g.s, "[role=dialog],dialog[open]")), "geri çekilen malda sayım kasaya döner, nedeni yazar, pencere yeniden yüklemeyi sunar");
+    // Geri çekmeyle aynı 5 saniyede gelen yanıt o belgeyi görmemiş sayılır (AYNI_ANDA): kasa daha geç yanıtlar
+    await new Promise((r) => setTimeout(r, 5_500));
     await kasaTr.sonuc(trBelge.belge);
     await trAc();
     await isaretle();
