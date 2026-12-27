@@ -63,7 +63,7 @@ export interface EkranParaKaydi {
 export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Genel
   // Genel bakış (P10a): Türkiye'de bugünkü gibi; yabancı para birimli şubede sade görünüm (POS cirosu, günlük ortalama,
-  // kasa içgörüleri, günlük ciro; şubenin para biriminde). Türk KDV'si, bordro ve işletme geneli Türk lirası kayıtlarıyla
+  // kasa ve harcama artışı içgörüleri, günlük ciro; şubenin para biriminde). Türk KDV'si, bordro ve işletme geneli Türk lirası kayıtlarıyla
   // kurulan kartlar (net satış, kâr, ay sonu, ödemeler, nakit planı, uyarılar) orada çizilmez (src/lib/yabanci-rapor.ts)
   "/panel": { ad: "Genel bakış", sinif: "hazir" },
   // Kafede para birimine hazır (P8): şubelerin günü, içgörüler ve kasa satırları şubenin para biriminde; ödemeler kartı

@@ -33,18 +33,10 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37;
-T21 → T22. Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
+Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37.
+Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
-
-### T17 `uzaktan-kucukler` (KASA cloud, small, risk medium)
-**Goal.** Uzaktan › Geçmiş is complete, and the set-up script asks before it renews something.
-**Files.** `api/_kontrol.ts` (`ikiAdimSifirla` 541, `uyeSubeleri` 596, `uyeIslemi` 620, `gecmiseYaz` 320); `scripts/vercel/baglanti-kur.sh`.
-**Behaviour.** The member actions of the listed functions are written to Geçmiş with who and when, without the person's secret or link. `--yenile` stops with an explanation unless the operator types a confirmation.
-**Tests first.** Each member action writes one row; the script refuses without confirmation (dry run).
-**Byte-identical.** Existing history rows and command contract.
-**Carries the stale notes of docs/06, docs/07, docs/UZAKTAN-YONETIM, DEMO, SKILLS, README, PRODUCT.** No migration.
 
 ### T18 `isletme-logosu` (KASA, medium, risk low)
 **Goal.** A business uploads its own logo. Requested on 29 Nov 2026 (docs/KALANLAR.md, search "logo").
@@ -60,12 +52,6 @@ T21 → T22. Only one task at a time takes the next migration number in a reposi
 **Behaviour.** The planned price of the home branch is sent with the same rules; the moment it takes effect, site, till and panel show one price. First confirm with the site contract that it accepts the row for the home branch; if not, stop and move this to the outside list.
 **Tests first.** Plan added, changed, cancelled, reached; restart in between; 422 answer.
 **Byte-identical.** Menu bytes when there is no plan. No migration.
-
-### T22 `icgoru-yeni-turler` (PANEL, medium, risk low; after T21)
-**Files.** `src/lib/calc/icgoruler.ts:78` (nine kinds today), its data loader and texts.
-**Behaviour.** Four kinds: expense jump by category, cash-flow warning, products sold out often, busy or quiet hours. Each has a minimum amount of data below which it says nothing, and the figures it was built from.
-**Tests first.** One positive, one "too little data" and one closed-day case per kind; foreign-currency branch uses its own currency and threshold.
-**Byte-identical.** The existing nine. **Docs.** ICGORULER.md:115. No migration.
 
 ### T24 `asistan-odeme-ve-cari-kartlari` (PANEL, large, risk high)
 **Files.** docs/ASISTAN-ISLEMLER.md:675-699 (rows marked "henüz yok"), `src/lib/assistant/op-specs.ts`, `src/server/assistant-ops/*`.
@@ -147,7 +133,6 @@ Remove time and order dependence from the tests that fail now and then, and spli
 Found by reading on 25 December; read the line and the code before changing it, numbers move.
 
 **KASA** (with the task in brackets, never alone)
-- [T17] docs/06-TEK-SISTEM.md: 25, 29-34, 45-46; docs/07-UZAKTAN-ERISIM.md: 50-55, 498, 512-520, 539-544, 565, 656-658, 660-661; docs/UZAKTAN-YONETIM.md: 46-47, 96-97, 356-357, 519; docs/DEMO.md: 28; docs/SKILLS.md: 9; README.md: 16, 19, 73, 164; PRODUCT.md: 8, 21, 39
 - [T30] docs/PAKET-PLATFORMLARI.md: 109-111, 318-319
 - [T18] docs/04-YAZARKASA.md: 885-886; docs/ASISTAN-SES.md: 144
 

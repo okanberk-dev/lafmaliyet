@@ -594,6 +594,56 @@ test("cihaz kartı: kaydedilemeyen konu seçimi (ret ya da atılan eylem, E-51) 
   }
 });
 
+test("cihaz kartı: hızlı iki dokunuşta anahtar ve cihazın konuları sunucunun kaydettiğini gösterir", async () => {
+  const ortam = sahteOrtam({ navigator: { serviceWorker: new EventTarget(), userAgent: "Deneme" } });
+  try {
+    canliSifirla({ push: "granted", data: canliVeri({ push: { publicKey: "anahtar" } }) });
+    const kayitli = { ...KONULAR, karaoke: false, reminders: true };
+    canli.eylem.subscribeDevice = async () => ({ ok: true, ...kayitli });
+    canli.eylem.currentEndpoint = async () => "https://push.example/abc";
+    const kart = sahne(DeviceAlerts, { role: "staff", karaoke: true });
+    await kart.bekle();
+    const anahtar = (ad: string) => kart.tek((e) => turAdi(e) === "ToggleRow" && e.props.label === ad, ad).props;
+    const dokun = (ad: string, v: boolean) => (anahtar(ad).onChange as (v: boolean) => void)(v);
+    // Yanıtlar elle verilir: ikinci dokunuş birincinin yanıtından önce
+    let yanitlar: ((r: unknown) => void)[] = [];
+    canli.eylem.setPushTopics = () => new Promise((r) => void yanitlar.push(r));
+    // İki ayrı anahtar: birincisi yazılamadı, ikincisi yazıldı. Yazılamayan konu cihazın konularına "açık" diye geçmez
+    // (uyarı motoru bildirimi güvenilir sanıp yoklamayı 30 dakikaya indirirdi)
+    dokun("Karaoke bildirimleri", true);
+    dokun("Sabah hatırlatma özeti", false);
+    yanitlar[0]({ ok: false, error: "Kaydedilemedi" });
+    yanitlar[1]({ ok: true, data: {} });
+    await kart.bekle();
+    assert.deepEqual([anahtar("Karaoke bildirimleri").checked, anahtar("Sabah hatırlatma özeti").checked], [false, false]);
+    assert.deepEqual(cagrilar("noteDeviceTopics"), [[{ ...kayitli, reminders: false }]]);
+    // Aynı anahtar iki kez, ikisi de yazılamadı: sunucudaki değere döner, ilk dokunuşunkine değil
+    yanitlar = [];
+    dokun("Karaoke bildirimleri", true);
+    dokun("Karaoke bildirimleri", false);
+    for (const y of yanitlar) y({ ok: false, error: "Kaydedilemedi" });
+    await kart.bekle();
+    assert.equal(anahtar("Karaoke bildirimleri").checked, false);
+    yanitlar = [];
+    dokun("Sabah hatırlatma özeti", true);
+    dokun("Sabah hatırlatma özeti", true);
+    for (const y of yanitlar) y({ ok: false, error: "Kaydedilemedi" });
+    await kart.bekle();
+    assert.equal(anahtar("Sabah hatırlatma özeti").checked, false, "kayıtta kapalı");
+    // Üç dokunuşta ilki yazılamadı, sonuncusu yazıldı: anahtar sonuncusunu gösterir
+    yanitlar = [];
+    for (const v of [true, false, true]) dokun("Karaoke bildirimleri", v);
+    yanitlar[0]({ ok: false, error: "Kaydedilemedi" });
+    await kart.bekle();
+    for (const y of yanitlar.slice(1)) y({ ok: true, data: {} });
+    await kart.bekle();
+    assert.equal(anahtar("Karaoke bildirimleri").checked, true);
+    kart.kaldir();
+  } finally {
+    ortam.kaldir();
+  }
+});
+
 test("cihaz kartı: 'Onay bildirimleri' yönetici ve müdürde, 'Kontrol listesi bildirimleri' herkeste ve kapalı başlar; açınca kaydedilir, öbür seçimler korunur", async () => {
   const ortam = sahteOrtam({ navigator: { serviceWorker: new EventTarget(), userAgent: "Deneme" } });
   try {

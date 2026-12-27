@@ -6,13 +6,16 @@ notlar. **Yapay zekâ kullanılmaz, dış servis çağrılmaz, maliyeti sıfırd
 ayrı iştir). Yalnız yönetici görür (tutar taşır). Kenara bir şey yazmaz: yalnız okur.
 
 Dosyalar: `src/lib/calc/icgoruler.ts` (saf hesap ve eşikler), `src/server/data/icgoruler.ts` (yükleyici),
-`src/app/panel/icgoruler-card.tsx` (kart). Test: `tests/icgoruler.test.ts`.
+`src/app/panel/icgoruler-card.tsx` (kart), `src/lib/calc/gider-artisi.ts` (harcama artışının olgusu),
+`src/lib/site-menu/sik-tukenen.ts` (sık tükenen ürünün), `src/lib/karaoke/bos-saat.ts` (karaokenin boş saatlerinin). Test:
+`tests/icgoruler.test.ts`, `tests/icgoruler-yeni-turler.test.ts`, `tests/icgoruler-db.test.ts`.
 
 ## Her içgörü
 
 Kısa **başlık**, **rakam**, **neden** (hesap tek cümle), **nereye bak** bağlantısı ve **önem** (Önemli, Dikkat, Bilgi). İyi haber
 (ciro ya da fiş artışı) hep en düşük önemde ve sırada sonda. Veri yoksa içgörü **sessizce çıkmaz**: sıfır uydurulmaz, "veri yok"
-gürültüsü yapılmaz. Metne **kişi adı ve maaş girmez**; personel yalnız cironun yüzdesi olarak anılır.
+gürültüsü yapılmaz. Metne **kişi adı ve maaş girmez**; personel yalnız cironun yüzdesi olarak anılır, bir kişiyle ya da ücretle
+ilgili harcama kategorisi hiç yazılmaz (aşağıda).
 
 Kartta en önemli **5** içgörü görünür, kalanı "Tümü (N not daha)" ile açılır; Bugün'de en önemli **3**, başlık ve rakamıyla
 (neden ve bağlantı satırı olmadan), altında "Genel bakış'ta" bağlantısı. Kart seçili aydan bağımsızdır (bugünün tarihine bakar).
@@ -22,12 +25,25 @@ Kartta en önemli **5** içgörü görünür, kalanı "Tümü (N not daha)" ile 
 Kapsam şube seçicisine uyar (`currentBranchScope`): tek şube seçiliyse yalnız o şube, **"Tümü"de her etkin fiziksel şube ayrı
 hesaplanır** (Tuzla'nın rakamı Marina'nınkine, Marina'nın zayisi Tuzla'nın cirosuna karışmaz) ve başlıkta şube adı önek olur
 ("Tuzla: …"). Online kanal seçiliyken kasa olmadığından kart çizilmez. Başka para birimiyle çalışan şube (Kenya, KES;
-0.90.0) seçiliyken Genel bakış'ın kartı yalnız kasa içgörülerini, şubenin para biriminde yazar ("KES'ten"); hesap motorunun
-içgörüleri (maliyet, zam) ve o şubede kapalı ekrana götüren notlar (ör. ikram, Zayi henüz Türk lirasıyla) çıkmaz. Sitesiz işletmede de çalışır: hiçbir içgörü siteye ya da
-`siteBagli`'ya dayanmaz (kasa raporları ve hesap motoru).
+0.90.0) seçiliyken Genel bakış'ın kartı kasa içgörülerini ve harcama artışını, şubenin para biriminde yazar ("KES'ten"); hesap motorunun
+öbür içgörüleri (maliyet, zam), işletmenin nakit uyarısı ve o şubede kapalı ekrana götüren notlar (ör. ikram, Zayi henüz Türk lirasıyla;
+İşlem geçmişi, Karaoke) çıkmaz. Mağazada (perakende) sık tükenen ürün ve karaoke notu yoktur: Tükenenler kartı ve karaoke kafenindir.
+Sitesiz işletmede de çalışır: hiçbir içgörü siteye ya da `siteBagli`'ya dayanmaz (kasa raporları, hesap motoru ve panelin kendi
+kayıtları).
 
 Reçete ve hammadde şubeler arasında ortaktır: **ürün maliyeti içgörüleri** (maliyet oranı artışı, marjı düşen ürün) iki şubede de
 aynı çıkarsa tek içgörü olur ("Tüm şubeler: …"); şubenin kendi fiyatıyla farklı çıkıyorsa her şubenin kendisi kalır.
+
+**Nakit uyarısı** şubenin değil işletmenindir (bakiye tektir): birden çok şube varken başlığı "İşletme geneli: …" diye başlar.
+
+**Bağlantının açtığı ekran notun rakamını gösterir.** Sık tükenen ürünün bağlantısı aramayı ve sayılan 28 günü de taşır
+(`?ara=…&bas=…&bit=…`): İşlem geçmişi "Daha eski kayıtlar" görünümüyle, o ürünün "Tükendi" işaretleriyle açılır
+([AYARLAR.md](AYARLAR.md) § 11). Arama sözcüğün içine de baktığı için liste notun gün sayısından uzun olabilir: adı başka
+ürünün adında geçen ürün ("Latte" ve "Iced Latte") ve kapalı işaretli gün (notta sayılmaz) listede görünür. "Tümü"nden açılan harcama artışı ve sık tükenen ürün bağlantısı şubeyi de
+taşır (`?sube=`), Gelir-gider ve İşlem geçmişi o şubeyle açılır; seçili şube de o olur. İki istisna: şube seçicisi çizilmeyen
+işletmede (tek etkin şube) harcama artışı "Tümü"nün tablosundan hesaplanır ve bağlantı şube taşımaz (kişi "Tümü"ye dönemezdi);
+"Tümü" seçiliyken yapılmış, şubesi olmayan "Tükendi" işaretleri sayıldıysa bağlantı yine şubesizdir (o kayıtlar yalnız "Tümü"de
+görünür).
 
 ## İçgörüler ve eşikler
 
@@ -45,13 +61,42 @@ yüzde. "Dikkat" = orta, "Önemli" = yüksek.
 | **Personel gideri / ciro** | "personel gideri ciroya oranla %34" | Gelir-gider'in personel bölümü ÷ KDV hariç ciro (İşçilik / ciro raporundaki ayın oranı). **Yalnız oran; tutar, ad ve maaş yok** | hedef üstü: > %30 | ≥ %38 | Ciro ya da personel gideri yoksa çıkmaz |
 | **Ürün maliyet oranı artışı** | "3 ürünün maliyet oranı arttı" | Son 30 günde hammadde zammı olan ürünlerin maliyet oranı, zamdan önceki hesapla (Ürünler › zamlar ile aynı kaynak); "Şimdilik böyle kalsın" denenler girmez | 3 puandan fazla artış (1 ürün: bilgi; 5 puan ya da 3 ürün: dikkat) | 8 puan ya da 5 ürün | Zam yoksa çıkmaz |
 | **Marjı düşen ürün** | "2 ürünün kâr marjı hedefin altına indi" | Aynı kaynak: zamdan önce "İyi" olup şimdi "Dikkat" ya da "Düşük kâr" olanlar | "Dikkat"e inen | "Düşük kâr"a inen | Yoksa çıkmaz |
+| **Nakit uyarısı** | "23 Aralık'ta para yetmeyebilir" | [Nakit planı](NAKIT-PLANI.md) kartının planındaki ilk eksi gün, o günün tahmini bakiyesi ve son girilen bakiye; ayrı hesap yok. O günün gider adları yazılmaz (maaş, kişi) | ilk eksi gün 14 gün içinde | 7 günden yakın | Bakiye girilmemiş ya da 7 günden eski, satış tahmini kurulamamış ya da satışlar plandan çıkarılmışsa çıkmaz; şubenin nakit akışında bakiye olmadığından çıkmaz |
+| **Harcama artışı** | "“Reklam” harcaması önceki 3 ayın ortalamasının şimdiden %62 üstünde" | Gelir-gider'in o kategori hücresi, değerlendirilen ay ↔ önceki 3 ayın ortalaması. Şube başına en çok artan (tutarca) tek kategori; tutar üç ayın en yükseğinden de en az %20 fazla olmalı (bir ay düşük kalınca ortalama yanıltır). Şubenin işletme geneli kayıtları sayılmaz (neden söyler) | artış ≥ %30 ve ortalama aylık cironun ≥ %0,5'i | artış ≥ %60 ve cironun ≥ %1'i | Üç ayın birinde kategori ya da ciro boşsa, şube ilk kıyas ayından sonra açıldıysa, kıyaslanan bir ayda 7'den çok kapalı gün varsa çıkmaz |
+| **Sık tükenen ürün** | "Tiramisu son 4 haftada 4 ayrı gün Tükendi yapıldı" | İşlem geçmişi'nin "Tükendi" kayıtları (Bugün › Tükenenler kartı), son 28 günde ayrı gün sayısı (ekranın takvim günü: gece yarısı döner, 05:00'te değil); şube başına en sık tükenen tek ürün. Kasada (AsilPOS) ve sitede yapılan kapatmanın panelde günlüğü yok (neden söyler) | 3 ayrı gün | 6 ayrı gün | 3 günden azsa çıkmaz; kapalı işaretli gün sayılmaz. "Tümü" seçiliyken yapılan işaret şubesizdir: tek kafe varsa onun, birden çok kafede hiçbirinin sayılmaz (neden söyler) |
+| **Karaokenin boş saatleri** | "karaoke Pazartesi–Perşembe 12–16 arası %8 dolu" | [Doluluk](KARAOKE.md) ekranının "Son 4 hafta" hesabı ve en boş bloğu, ekrandaki yazılışıyla. Hep **Bilgi** (kötü haber değil, fırsat) | yok | yok | Ekranın öne çıkanlarına yetecek oturum yoksa, dört haftanın birinde hiç oturum yoksa, oda genelde %25'ten boşsa, en boş blok %25'ten doluysa ya da o günlerde kapalı işaretli gün varsa çıkmaz |
 
-**Değerlendirilen ay** (zayi ve personel / ciro): ayın 8. günü geçtiyse bu ay (bugüne kadar), değilse önceki ay; ayın ilk günlerinde
+### Harcama artışında kişi ve ücret
+
+Kategorinin adını kişi yazar: "Selin'e ödenen" diye bir kategori, tutarıyla birlikte o kişinin
+ücretini söylerdi. Bu yüzden personel bölümündeki kategoriler, adında ücret sözcüğü ya da görev adı geçenler (maaş, ücret, avans, prim, yevmiye,
+haftalık, wage…; müdür, şef, usta, komi…) ve bütün şubelerin personelinden ya da panel hesaplarından (ayrılanlar dahil) birinin adını ya da soyadını taşıyanlar
+içgörüye girmez; sıradaki kategoriye bakılır. Ad cümledeki ekiyle de tanınır ("Ali'ye", "Aliye", "Mehmede", "Burağın", "Alibey"); adla
+başlayan başka sözcük elenmez (Temiz adlı kişi varken "Temizlik", Ulaş varken "Ulaşım" yazılır). Kuşkulu ad da elenir ("Banka ücreti"
+gibi masum bir kategori de susar; Su adlı kişi varken "Su" da). Kişi adları okunamazsa harcama artışı hiç çıkmaz.
+
+**Yabancı ülkedeki şubede** Maaşlar ekranı kapalıdır, ücret Aylık harcamalar'a yazılır ve kişinin adı panelde yoktur: orada yalnız
+panelin kendi açtığı kategorilere (Bakım & onarım, Temizlik & sarf malzemesi, Diğer fatura dışı) bakılır, kişinin açtığı ya da adını
+değiştirdiği kategori hiç yazılmaz.
+
+Türkiye'de panelde kaydı olmayan bir kişinin adını taşıyan kategori kartta görünebilir (yalnız yönetici görür); günlük yapay zekâ
+özetine ise hiçbir kategori adı gitmez (aşağıda). Eşik lira değil cironun payıdır: küçük şubede de yabancı para biriminde de aynı ağırlıkta.
+
+### Saat bilgisi yalnız karaokede
+
+Panelde satışın saati yoktur (kasa satırları günlük): "şu saatler sakin" denebilecek tek veri karaoke
+oturumlarıdır. Kafenin saat saat yoğunluğu [Sonraki](#sonraki-bu-belgenin-dışında) bölümünde.
+
+### Değerlendirilen ay ve sıra
+
+**Değerlendirilen ay** (zayi, personel / ciro ve harcama artışı): ayın 8. günü geçtiyse bu ay (bugüne kadar), değilse önceki ay; ayın ilk günlerinde
 yarım rakam gürültü olmasın diye. **Hedef** personel / ciro için `ICGORU_ESIK.personelCiro.hedef`'tedir (şimdilik %30, Ayarlar'da
 değildir); ileride ayar olacaksa tek yerden okunur.
 
 **Sıra:** önem (Önemli, Dikkat, Bilgi), sonra şiddet (değerin ilgili "Dikkat" eşiğine oranı, büyük önce), sonra tür sırası (kasa farkı,
-ciro, fiş, ödenmez / ikram, zayi, personel / ciro, geçen yıl, ürün maliyeti, marj), sonra şubenin ekrandaki sırası. Marjı düşen
+ciro, fiş, ödenmez / ikram, zayi, personel / ciro, geçen yıl, ürün maliyeti, marj, nakit, harcama artışı, sık tükenen, karaoke), sonra
+şubenin ekrandaki sırası. Harcama artışının ve sık tükenenin şiddeti hep 1'dir: aynı önemdeki kasa, ciro,
+fiş, ödenmez / ikram, zayi ve personel notları önce gelir (küçük tabanın on katı ya da her gün biten ürün kasa eksiğinin önüne geçmez); nakit uyarısınınki 14. günde 1, yaklaştıkça artar (bugün 2,9). Marjı düşen
 ürünlerin şiddeti ürün sayısı değil, en çok düşen marj puanının maliyet oranının "Dikkat" puanına oranıdır (3 Aralık 2026; marjın
 düşüşü maliyet oranının artışıdır): öbür içgörülerle aynı ölçek. Kasa satırları bütün geçmişten okunur: geçen yılın aynı günleri
 (400 günlük pencere) kıyası için gereklidir. Yükleyicinin veritabanı testi `tests/icgoruler-db.test.ts`.
@@ -71,11 +116,20 @@ sohbetinde açar (yapay zekâ çağrılmaz; Onayla'ya basılmadıkça hiçbir ş
 
 Yeni dış servis ve ortam değişkeni yok. Yükleyici yalnız okur (asistanın önerisinin kişi başı kaydı ayrı tablodadır, yukarıda): kasa satırları (`tillRows`; Genel bakış zaten
 okuduğunu verir), kasa raporlarının fişi ve kasa farkı, kapalı günler (Kasa raporu'nda işaretlenen), ve (Genel bakış'ta) hesap motoru ile zam etkisi
-(`loadPriceAlerts`; Genel bakış zaten okuduğunu verir). Tek şube seçiliyken Genel bakış'ın yüklü modeli kullanılır; **"Tümü"de her
-şubenin modeli ayrıca okunur** (istek başına bir kez) ve en çok 8 saniye beklenir: dolarsa ya da okunamazsa yalnız zayi, personel / ciro
-ve ürün maliyeti içgörüleri çıkmaz, kasa satırlarından çıkanlar ve sayfa etkilenmez. Bugün'ün kısa hâli hesap motorunu yüklemez
-(hızlı açılsın): yalnız kasa satırlarından çıkan içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) gösterir; ürün maliyeti, zayi ve
-personel / ciro Genel bakış'ta.
+(`loadPriceAlerts`; Genel bakış zaten okuduğunu verir). Dört yeni türün Genel bakış'taki ek yükü en çok dört küçük sorgudur
+(şubelerle sınırlı yöneticide karaokenin şubesi için bir tane daha); her biri okunamazsa yalnız kendi notu çıkmaz:
+
+| İçgörü | Ek sorgu | Nerede |
+|---|---|---|
+| Nakit uyarısı | yok: Nakit planı kartının okuduğu plan verilir | Genel bakış ve asistan (asistan planı kendisi okur); yalnız kartın kendisi firmanın planıyken ("Tümü" ya da Hesabım › Şube görünümü › Nakit planı "Firma geneli") |
+| Harcama artışı | 1 (personelin ve panel hesaplarının adları, yalnız kategori elemek için; ücret okunmaz) | Genel bakış ve asistan; yabancı şubede de |
+| Sık tükenen ürün | 1 (son 28 günün "Tükendi" kayıtları; işareti yapan okunmaz) | Genel bakış ve asistan; Türkiye'nin kafeleri |
+| Karaokenin boş saatleri | 2 (son 4 haftanın oturumları, oda saatleri; ad ve not okunmaz) | Genel bakış ve asistan; yalnız karaokenin şubesi kapsamdaysa |
+
+Tek şube seçiliyken Genel bakış'ın yüklü modeli kullanılır; **"Tümü"de her şubenin modeli ayrıca okunur** (istek başına bir kez) ve en çok 8 saniye beklenir: dolarsa ya da okunamazsa yalnız zayi, personel / ciro,
+ürün maliyeti ve harcama artışı içgörüleri çıkmaz, kasa satırlarından çıkanlar ve sayfa etkilenmez. Bugün'ün kısa hâli hesap motorunu yüklemez
+(hızlı açılsın): yalnız kasa satırlarından çıkan içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) gösterir; ürün maliyeti, zayi,
+personel / ciro ve yeni dört tür Genel bakış'ta. Bugün onlar için hiç sorgu yapmaz (`tests/icgoruler-db.test.ts` denetler).
 
 ## Günlük özet (yapay zekâ, AI1 Katman 2; 4 Aralık 2026)
 
@@ -94,7 +148,10 @@ personel / ciro Genel bakış'ta.
 - **Dil:** notlar okuyanın dilindedir; özet her dilde ayrı yazılır ve saklanır (İngilizcesi `kapsam@en`), öbür dildeki kişiye
   gösterilmez. Deneme sayısı dil başına, günlük çağrı ve aylık tutar sınırı ortaktır ([DIL.md](DIL.md)).
 - **Giden veri:** yalnız içgörülerin başlığı, rakamı, nedeni ve önemi (en çok 8 not) ve kapsamın adı; bağlantı, kimlik, kişi adı,
-  maaş ya da ham kasa satırı gitmez. İstem modeli yalnız verilen rakamları kullanmaya bağlar. ElevenLabs kullanılmaz.
+  maaş ya da ham kasa satırı gitmez. Harcama artışında kategorinin adını kişi yazdığı için adı da gitmez: özete giden başlık "bir harcama
+  kategorisi önceki 3 ayın ortalamasının %62 üstünde" (`ozetBaslik`), tutar ve ay karttaki gibi. Nakit uyarısının tahmini ve son
+  bakiyesi yalnız "Tümü"nün özetine gider (`ozetNotlari`), o günün gider adları gitmez: şube seçiliyken uyarı kişinin Hesabım › Şube
+  görünümü seçimine bağlıdır, özet ise kapsamdaki bütün yöneticilere gösterilir. İstem modeli yalnız verilen rakamları kullanmaya bağlar. ElevenLabs kullanılmaz.
 - **Kapatmak:** Ayarlar › Fotoğraftan okuma › **İçgörü özeti** (varsayılan açık; okuma kapalıyken de yazılmaz). Anahtar
   (`ANTHROPIC_API_KEY`) yoksa yazılmaz. Kapatınca o günün kayıtlı özeti de kartta görünmez.
 - **Kod:** saf kurallar `src/lib/icgoru-ozeti.ts`, okuma/yazma `src/server/icgoru-ozeti.ts`, çağrı `src/server/ai/claude.ts ›
@@ -109,5 +166,12 @@ personel / ciro Genel bakış'ta.
 ## Sonraki (bu belgenin dışında)
 
 Katman 2'nin günlük özeti yukarıda (4 Aralık 2026). Asistan "Bugünün içgörüleri" sorusunu 0.169.0'dan beri
-kartın notlarıyla yanıtlar ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 5.2 `bugunun_icgoruleri`). Kalan: nakit akışı uyarısı,
-tükenenler ve saat saat yoğunluk içgörüleri.
+kartın notlarıyla yanıtlar ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 5.2 `bugunun_icgoruleri`). Nakit uyarısı, harcama artışı,
+sık tükenen ürün ve karaokenin boş saatleri yukarıda (27 Aralık 2026). Kalan:
+
+- **Kafenin saat saat yoğunluğu:** kasa satırları günlük, panele satışın saati gelmiyor. AsilPOS gün sonunda saat dökümü gönderirse
+  "Salı 15–17 arası önceki haftalardan sakin" notu yazılabilir.
+- **İşletme geneli harcamanın artışı:** şubesi seçilmemiş (işletme geneli) harcama hiçbir şubenin artışına girmez, kendisi de
+  yazılmaz: Gelir-gider'in "Tümü" tablosu şubelerin toplamıyla birlikte gösterir, yalnız işletme genelinin tutarını gösteren bir ekran
+  yok. Not, rakamının kontrol edileceği ekran gelince eklenebilir.
+- **Kasada ve sitede tükenen ürün:** bu kapatmaların panelde günlüğü yok; sık tükenen not yalnız Tükenenler kartının işaretlerini sayar.

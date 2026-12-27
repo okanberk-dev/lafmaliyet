@@ -91,9 +91,18 @@ test("?sube= yoksa ya da şube kilitliyse iş yok ve anahtar sıfırlanır", () 
   assert.equal(kilitli("/panel/kasa?gun=D&sube=marina", "tuzla"), null);
 });
 
+test("bağlantının sayfa içi yeri (#) ?sube= düşerken kalır; anahtara girmez", () => {
+  const ortak = { pathname: "/panel/ayarlar", branches: SUBELER, locked: false, adopted: null };
+  const adim = branchLinkStep({ ...ortak, search: "ara=T%C3%BCkendi&sube=marina", hash: "#gecmis", scope: ALL_BRANCHES });
+  assert.deepEqual(adim, { key: "/panel/ayarlar?ara=T%C3%BCkendi&sube=marina", adopt: { scope: "marina", href: "/panel/ayarlar?ara=T%C3%BCkendi#gecmis" } });
+  // Başka sorgu alanı yokken ve şube zaten seçiliyken de
+  assert.deepEqual(branchLinkStep({ ...ortak, search: "sube=marina", hash: "#asilpos", scope: "marina" }).adopt, { scope: null, href: "/panel/ayarlar#asilpos" });
+  assert.deepEqual(branchLinkStep({ ...ortak, search: "sube=marina", hash: "", scope: "tuzla" }).adopt, { scope: "marina", href: "/panel/ayarlar" });
+});
+
 test("seçici branchLinkStep'i kullanır: anahtar bağlantı, ?sube= aynı şubede de düşer", () => {
   const src = readFileSync(join(process.cwd(), "src/components/panel/branch-picker.tsx"), "utf8");
-  assert.match(src, /branchLinkStep\(\{ pathname, search, scope, branches, locked, adopted: benimsenen\.current \}\)/);
+  assert.match(src, /branchLinkStep\(\{ pathname, search, hash: window\.location\.hash, scope, branches, locked, adopted: benimsenen\.current \}\)/);
   assert.match(src, /benimsenen\.current = adim\.key;/);
   assert.match(src, /if \(secim !== null\) await chooseBranchScope\(\{ scope: secim \}\);\s*router\.replace\(href\);/);
   // Eski değer anahtarı geri gelmesin

@@ -5,7 +5,7 @@ import "server-only";
 import { acikIsler, bugunKartlari, cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { featureInScope, kapsamSubeTipi } from "@/lib/branch-features";
-import { ALL_BRANCHES, branchScopeLabel } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, tumuMu } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { sesGunOlgulari, sesOdemeSatiri } from "@/lib/kisisel-ucret";
@@ -25,10 +25,11 @@ import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
 import { can } from "@/lib/roles";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
-import { currentBranches, currentBranchScope, sharedShownFor, staffBranchLock, withBranchScope } from "@/server/branch-scope";
+import { areaScope, currentBranches, currentBranchScope, sharedShownFor, staffBranchLock, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { cashOutsBetween } from "@/server/data/cash-outs";
+import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { tillRows } from "@/server/data/cash-reports";
 import { loadCommissionReports } from "@/server/data/commission";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
@@ -132,6 +133,21 @@ async function tamYonetici(): Promise<ReadUser> {
   // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
   if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("İşletme okumaları yalnız yöneticiye");
   return user;
+}
+
+/**
+ * İçgörülerin nakit uyarısı için firmanın Nakit planı (Genel bakış'ın kartındaki plan): yalnız alan firmanın tamamını gösterirken,
+ * şubenin akışında bakiye yok (docs/ICGORULER.md). Okunamazsa null, öteki notlar düşmez
+ */
+async function firmaninNakdi(model: Awaited<ReturnType<typeof loadModel>>, dil: Awaited<ReturnType<typeof istekDili>>) {
+  try {
+    // şube-ayrımı: alan.nakit
+    const alan = await areaScope("nakit");
+    return tumuMu(alan) ? await loadAreaCashPlan(alan, { model: model.ds.branchView ? undefined : model, dil }) : null;
+  } catch (e) {
+    console.error("[asistan] nakit planı", e);
+    return null;
+  }
 }
 
 export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
@@ -282,18 +298,20 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
     await tamYonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, async () => (await loadKiyas(undefined, now))?.data ?? null);
   },
-  // Genel bakış'ın İçgörüler kartı (page.tsx › IcgoruBolumu): ana para biriminde hesap motorunun olgularıyla; yabancı para
-  // birimli şubede kasa satırlarından ve götürdüğü ekran o şubede açık olan notlar. Cümledeki adlar temizlenir (kart değişmez)
+  // Genel bakış'ın İçgörüler kartı (page.tsx › IcgoruBolumu): ana para biriminde hesap motorunun olgularıyla ve Nakit planı
+  // kartının planıyla (okunamazsa yalnız nakit uyarısı çıkmaz); yabancı para birimli şubede kasa satırlarından, şubenin
+  // harcamalarından ve götürdüğü ekran o şubede açık olan notlar. Cümledeki adlar temizlenir (kart değişmez)
   insights: async (branchId, now) => {
     await tamYonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, async () => {
       const [dil, { birim }, tip] = await Promise.all([istekDili(), seciliPara(), seciliSubeTipi()]);
       if (!yabanciParada(birim)) {
         // para-ağacı: ana para birimli kapsamın modeli; notların tutarları şubenin para biriminde yazılır
-        const r = await loadIcgoruler({ model: await loadModel(), now, dil, ad: cleanName });
+        const model = await loadModel();
+        const r = await loadIcgoruler({ model, nakit: await firmaninNakdi(model, dil), now, dil, ad: cleanName });
         return r && { items: r.items, veri: r.veri, dil };
       }
-      const r = await loadIcgoruler({ now, dil, ad: cleanName });
+      const r = await loadIcgoruler({ giderModeli: await loadModel(), now, dil, ad: cleanName });
       return r && { items: r.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, birim, tip)), veri: r.veri, dil };
     });
   },

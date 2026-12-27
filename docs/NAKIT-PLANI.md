@@ -153,7 +153,8 @@ Tedarikçiler'de **Borçlara say**). Notta “Hesaptaki ödeme” satırı çık
 Yaklaşan ödemeler kartının altında **Nakit planı** kartı: seçili aydan bağımsız (bugüne göre). Bakiye varsa “6 hafta sonra
 ≈ …” ve en sıkışık gün (eksi günde kırmızı “1 Kasım'da para yetmeyebilir”); yoksa “Gereken en az para ≈ …” ve “Bakiyenizi
 girin, kalanı görün”. Plan verisizse ya da yüklenemezse kart hiç çizilmez (`loadCashPlan(…).catch(() => null)`); sayfa
-zaten okuduğu modeli ve Ödemeler listesini paylaşır, ek `loadModel()` yoktur. Zil ve e-posta uyarısı yok (önce tahminin
+zaten okuduğu modeli ve Ödemeler listesini paylaşır, ek `loadModel()` yoktur. Aynı sayfadaki İçgörüler kartının nakit uyarısı bu
+kartın planının ilk eksi günüdür, yeniden hesaplanmaz ([ICGORULER.md](ICGORULER.md)). Zil ve e-posta uyarısı yok (önce tahminin
 isabeti görülsün).
 
 ## Saklama

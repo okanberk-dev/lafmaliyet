@@ -20,15 +20,17 @@ import { aySonuOf, TILL_RECENT_DAYS } from "../src/lib/calc/ay-sonu";
 import * as metin from "../src/lib/calc/ay-sonu-text";
 import { createModel } from "../src/lib/calc/engine";
 import { malMaliyetiAciklamasi, malMaliyetiMetin } from "../src/lib/calc/engine/mal-maliyeti-metin";
-import { icgoruBirlestir, subeIcgoruleri, type Icgoru, type SubeGirdisi, type UrunEtkisi } from "../src/lib/calc/icgoruler";
+import { icgoruBirlestir, nakitIcgorusu, subeIcgoruleri, type Icgoru, type SubeGirdisi, type UrunEtkisi } from "../src/lib/calc/icgoruler";
 import type { Dataset } from "../src/lib/calc/types";
 import type { TillRow } from "../src/lib/cash-month";
 import { resolveMonths, tillMonths } from "../src/lib/cash-month";
+import type { CashPlan } from "../src/lib/cash-plan";
 import { DEFAULT_SETTINGS } from "../src/lib/constants";
 import type { Dil } from "../src/lib/dil";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { paraBicimi } from "../src/lib/format";
 import { INSIGHT_SUMMARY_SYSTEM, ozetKapsami, summaryFor, summaryLines, summarySystem, summaryTask } from "../src/lib/icgoru-ozeti";
+import { hourRangeLabel, percentText, weekdayRange } from "../src/lib/karaoke/occupancy-text";
 import { changeSpeech, changeText, diffText, kiyasEtiketi, kiyasSummary } from "../src/lib/kiyas";
 import { addDays } from "../src/lib/reminders";
 import { oneriMetni } from "../src/lib/assistant/oneri";
@@ -294,11 +296,23 @@ function icgoruler(birim: string, today: string, ciro: number, fis: number, iki:
       receipts: new Map(rows.map((r) => [`${id}|${r.date}`, r.date >= son ? Math.round(100 * fis) : 100])),
       kasaFarklari: gunler(addDays(today, -5), addDays(today, -1)).map((date) => ({ date, cashDiff: -1120.5 })),
       model: { ay: "2026-11", netCiro: 100_000, zayiMaliyeti: 3500, personelOrani: 0.41, urunler: iki ? URUNLER : URUNLER.slice(1) },
+      gider: { ay: "2026-11", ad: "Reklam Örneği", tutar: 15_000 * (1 + ciro), ortalama: 15_000, aylar: ["2026-08", "2026-09", "2026-10"], suren: iki, onemli: iki, ortakHaric: iki },
+      tukenen: { urun: "Latte", gun: iki ? 4 : 7, son: addDays(today, -1), ara: "Tükendi QR Latte", bas: addDays(today, -27), bit: today },
+      karaoke: { nerede: `${weekdayRange(1, 3, dil)} ${hourRangeLabel(14, 17)}`, oran: 0.004, oranYazi: percentText(0.004, dil), genelYazi: percentText(0.41, dil) },
+      adresteSube: iki,
     };
   };
   const p = paraBicimi(birim);
   const subeler = iki ? [girdi("tuzla", "Tuzla"), girdi("marina", "Marina")] : [girdi("tuzla", "Tuzla")];
-  return icgoruBirlestir(subeler.map((g) => subeIcgoruleri(g, iki, p, dil)), dil);
+  // Nakit uyarısı işletmenin (şubenin değil): iki şubede "İşletme geneli" önekiyle
+  const plan = {
+    today,
+    opening: { amount: 45_000, date: addDays(today, iki ? -1 : 0), staleDays: iki ? 1 : 0 },
+    firstNegative: { date: addDays(today, iki ? 3 : 10), balance: -12_400.4, top: [{ title: "Maaşlar", amount: 41_237 }] },
+    basis: { sales: { kind: "kasa" } },
+    excluded: [],
+  } as unknown as CashPlan;
+  return icgoruBirlestir(subeler.map((g) => subeIcgoruleri(g, iki, p, dil)), dil, [nakitIcgorusu(plan, iki, p, dil)!]);
 }
 const HALLER = ["TRY", "KES"].flatMap((birim) =>
   [true, false].flatMap((iki) =>
@@ -308,7 +322,7 @@ const HALLER = ["TRY", "KES"].flatMap((birim) =>
   ),
 );
 const METIN_ALANI = ["baslik", "konu", "rakam", "neden", "bak"] as const;
-const metinsiz = (x: Icgoru) => ({ ...x, baslik: "", konu: "", rakam: "", neden: "", bak: "" });
+const metinsiz = (x: Icgoru) => ({ ...x, baslik: "", konu: "", rakam: "", neden: "", bak: "", ozetBaslik: x.ozetBaslik && "" });
 
 test("içgörüler: dil verilmeyen çağrı Türkçesiyle aynı; İngilizcede aynı notlar aynı sırada, aynı önem, bağlantı, öneri ve birleşme", () => {
   const turler = new Set<string>();
@@ -323,9 +337,13 @@ test("içgörüler: dil verilmeyen çağrı Türkçesiyle aynı; İngilizcede ay
       for (const k of METIN_ALANI) ayniSayilar(tr[i][k], x[k]);
       assert.match(x.baslik, /^[A-Z#]/, "başlık büyük harfle");
       if (x.oneri) assert.deepEqual(turkceKalan(Object.values(oneriMetni(x.oneri, "en"))), [], ad);
+      if (x.ozetBaslik) {
+        assert.deepEqual(turkceKalan([x.ozetBaslik]), [], ad);
+        ayniSayilar(tr[i].ozetBaslik!, x.ozetBaslik);
+      }
     });
   }
-  assert.deepEqual([...turler].sort(), ["ciro-hafta", "ciro-yil", "fire", "fis", "ikram", "kasa-farki", "maliyet-orani", "marj-dusen", "personel-ciro"], "her tür denendi");
+  assert.deepEqual([...turler].sort(), ["ciro-hafta", "ciro-yil", "fire", "fis", "gider-artisi", "ikram", "karaoke-bos", "kasa-farki", "maliyet-orani", "marj-dusen", "nakit", "personel-ciro", "tukenen"], "her tür denendi");
 });
 
 test("İçgörüler kartı: uzun, kısa ve boş hâlinde İngilizce; düğümler ve bağlantılar aynı", async () => {

@@ -222,7 +222,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   kayıtlı giderlerle kârı çizer (aşağıda); bu bölümdeki "düşenler" P10a'nın listesidir.
   - **Genel bakış:** çizilenler: başlık, ay seçici, dışa aktarımın kapalı notu (dosya o para biriminde henüz yok), POS cirosu (KDV dahil) ve günlük
     ortalama ciro (kasa raporlarından; rozet aynı şubenin önceki ayıyla kıyaslar; dökümleri `genel-bakis-yabanci.ts`),
-    günlük ciro grafiği (kaynak kasa ise), kasa içgörüleri (yalnız o şubede açık ekranlara giden). Düşenler: net satış
+    günlük ciro grafiği (kaynak kasa ise), kasa ve harcama artışı içgörüleri (yalnız o şubede açık ekranlara giden). Düşenler: net satış
     ve net kâr (Türk KDV'siyle ve bordroyla; P11'de şubenin kendi kartları geldi), brüt kâr, başabaş, ay sonu tahmini ve
     kâr hedefi (bordro ve mal maliyeti; P11'de de kapalı), maliyet hedefi, reçete /
     fatura kartı, kategori marjları (Türk lirası fiyatlı ürün ve reçete, P7), "Para nereye gitti?", yıl grafiği ve yıl

@@ -160,7 +160,7 @@ function FlowLine({
       {sub ? (
         // Yalnız bitiş sütunu değişir: "sm:col-span-1" grid-column'ı baştan yazıp col-start-2'yi silerdi, açıklama
         // renk karesinin sütununa düşer, o sütun açıklama kadar genişler ve ad ile tutar sıkışırdı
-        <span className="col-start-2 col-end-4 mt-0.5 block min-w-0 text-xs text-ink-mute sm:col-end-3 sm:truncate" title={sub}>
+        <span className="col-start-2 col-end-4 mt-0.5 block min-w-0 break-words text-xs text-ink-mute sm:col-end-3 sm:truncate" title={sub}>
           {sub}
         </span>
       ) : null}

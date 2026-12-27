@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.184.0 (27 Aralık 2026)
+
+- Genel bakış'taki İçgörüler kartı dört yeni şeyi de söyler: önceki üç ayın epey üstüne çıkan harcama kalemi, iki hafta içinde yetmeyecek görünen nakit, son dört haftada sık sık "Tükendi" yapılan ürün ve karaokenin hep boş kalan saatleri. Her notta dayandığı rakam ve kontrol edeceğiniz ekranın bağlantısı var; yeterli veri yoksa not çıkmaz. Eski notlar değişmedi.
+- Maaş ve ücret kalemleri ile adında çalışanınızın adı geçen harcama kalemleri bu notlarda hiç yazılmaz.
+- İşlem geçmişinde bir bağlantıyla gelen arama ve tarih aralığı kendiliğinden açılır.
+
 ## 0.183.0 (27 Aralık 2026)
 
 - Yapılmamış kontrol listesi telefonunuza bildirim olarak da gelebilir: Hatırlatıcılarım › Bu cihazda uyarılar'dan "Kontrol listesi bildirimleri"ni açın. Kapalı başlar; e-postalar eskisi gibi gelir.

@@ -9,6 +9,11 @@
  * rakamına karışmaz; her içgörü bir şubenin (ya da, iki şubede de aynı çıkan ortak ürün maliyeti içgörüsü, "tüm
  * şubelerin") olur. Metne kişi adı ve maaş girmez: personel yalnız cironun yüzdesi olarak anılır.
  *
+ * Dört tür (harcama artışı, nakit uyarısı, sık tükenen ürün, karaokenin boş saatleri) başka ekranların hesabından gelir:
+ * olguları o hesapların yanındaki saf dosyalar kurar (src/lib/calc/gider-artisi.ts, src/lib/cash-plan.ts,
+ * src/lib/site-menu/sik-tukenen.ts, src/lib/karaoke/bos-saat.ts), burada yalnız eşik, önem ve metin var. O dosyalar buraya
+ * yalnız tür olarak girer: kart istemcide bu modülden eşikleri okur, hesapları tarayıcıya taşımaz.
+ *
  * **Eşikler ve sıra tek yerde:** `ICGORU_ESIK` (sayılar), `ONEM_SIRASI` ve `TUR_SIRASI` (sıralama), `icgoruSirala`. Başka
  * yerde eşik yazılmaz; docs/ICGORULER.md tabloyu bu sabitlerden aktarır.
  *
@@ -24,9 +29,10 @@
  * önerisi hep Türkçe kurulur, gösterilirken çevrilir (`oneriMetni`).
  */
 
-import { DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { BRANCH_PARAM, DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import type { TillRow } from "@/lib/cash-month";
+import type { CashPlan } from "@/lib/cash-plan";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { dayRevenue } from "@/lib/cash-revenue";
 import type { Dil } from "@/lib/dil";
@@ -37,7 +43,7 @@ import { icgoruMetin } from "@/lib/icgoru-metin";
 import { kurus } from "@/lib/money";
 import { cellReader, comparePairs, diffText, mondayOf, pickKiyasDay, type KiyasBranch, type KiyasInput } from "@/lib/kiyas";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
-import { addDays, dayMonthTR, shiftMonth } from "@/lib/reminders";
+import { addDays, dayLocativeTR, dayMonthTR, daysBetween, shiftMonth } from "@/lib/reminders";
 
 import type { Model, ProductStatus } from "./engine";
 
@@ -68,6 +74,28 @@ export const ICGORU_ESIK = {
   enAzAyGunu: 8,
   /** Ürün maliyet oranı artışı (puan: 0,03 = 3 puan) ve çok artan ürün / sayı sınırları */
   maliyetOrani: { enAzPuan: 0.03, ortaPuan: 0.05, yuksekPuan: 0.08, ortaSayi: 3, yuksekSayi: 5 },
+  /**
+   * Harcama kategorisi, değerlendirilen ay ↔ önceki `aySayisi` ayın ortalaması. Üç ay: tek ayın oynamasını eler, mevsim
+   * değişince eskimez. %30'un altı aylık harcamada olağandır. `enYuksekAy`: tutar üç ayın en yükseğinden de %20 fazla olmalı;
+   * bir ay düşük kalınca (geç girilen fatura) ortalama da düşer, öbür iki ayla aynı tutar artış görünürdü. Tutar eşiği lira
+   * değil cironun payı: küçük şubede de yabancı para biriminde de aynı ağırlıkta (600.000 ₺ ciroda 3.000 ₺); önemli için iki
+   * katı istenir, birkaç yüz liralık kalemin ikiye katlanması önemli sayılmasın. Kıyaslanan bir ayda `enCokKapaliGun` günden
+   * çok kapanış varsa ortalama kapanış yüzünden düşüktür, not çıkmaz (bir hafta sıradan tatildir)
+   */
+  giderArtisi: { aySayisi: 3, orta: 0.3, yuksek: 0.6, enYuksekAy: 0.2, enAzCiroPayi: 0.005, yuksekCiroPayi: 0.01, enCokKapaliGun: 7 },
+  /**
+   * Nakit planının ilk eksi günü: `gun` gün içindeyse not, `yuksekGun` günden yakınsa önemli; bakiye `bakiyeYasi` günden eskiyse
+   * plan güncel değildir, not çıkmaz. Gün ve bakiye yaşı pazartesi özetininkiyle aynı (src/lib/weekly/core.ts): kart ve
+   * e-posta aynı uyarıyı verir
+   */
+  nakit: { gun: 14, yuksekGun: 7, bakiyeYasi: 7 },
+  /** Son `gun` günde panelden "Tükendi" yapılan ürün: 3 ayrı gün rastlantı değildir, 6 gün haftada birden çok demektir */
+  tukenen: { gun: 28, orta: 3, yuksek: 6 },
+  /**
+   * Karaokenin en boş saatleri (son 4 hafta): blok `enCokOran`'dan boş, oda genelinde `enAzGenel`'den dolu olmalı. Oda hep
+   * boşsa "şu saatler boş" bir şey söylemez. Blok sınırı pazartesi özetininkiyle aynı (src/lib/weekly/core.ts)
+   */
+  karaokeBos: { enCokOran: 0.25, enAzGenel: 0.25 },
   /** Kartta ilk görünen sayı (kalanı "tümü" ile açılır) ve Bugün'deki kısa hâlin sayısı */
   kartta: 5,
   bugun: 3,
@@ -75,12 +103,25 @@ export const ICGORU_ESIK = {
 
 export type IcgoruOnem = "yuksek" | "orta" | "dusuk";
 export type IcgoruTon = "kotu" | "iyi" | "bilgi";
-export type IcgoruTuru = "ciro-hafta" | "ciro-yil" | "fis" | "ikram" | "kasa-farki" | "fire" | "personel-ciro" | "maliyet-orani" | "marj-dusen";
+export type IcgoruTuru =
+  | "ciro-hafta"
+  | "ciro-yil"
+  | "fis"
+  | "ikram"
+  | "kasa-farki"
+  | "fire"
+  | "personel-ciro"
+  | "maliyet-orani"
+  | "marj-dusen"
+  | "nakit"
+  | "gider-artisi"
+  | "tukenen"
+  | "karaoke-bos";
 
 /** Önem sırası (küçük önce) */
 export const ONEM_SIRASI: Record<IcgoruOnem, number> = { yuksek: 0, orta: 1, dusuk: 2 };
 /** Aynı önemde ve şiddette olanların sırası: para ve kasa önce, ürün sonra */
-export const TUR_SIRASI: readonly IcgoruTuru[] = ["kasa-farki", "ciro-hafta", "fis", "ikram", "fire", "personel-ciro", "ciro-yil", "maliyet-orani", "marj-dusen"];
+export const TUR_SIRASI: readonly IcgoruTuru[] = ["kasa-farki", "ciro-hafta", "fis", "ikram", "fire", "personel-ciro", "ciro-yil", "maliyet-orani", "marj-dusen", "nakit", "gider-artisi", "tukenen", "karaoke-bos"];
 
 export interface IcgoruSube {
   id: string;
@@ -88,15 +129,20 @@ export interface IcgoruSube {
 }
 
 export interface Icgoru {
-  /** `tur:şube` (ortak içgörüde `tur:hepsi`) */
+  /** `tur:şube` (ortak içgörüde `tur:hepsi`, işletmenin nakit uyarısında `nakit:isletme`) */
   id: string;
   tur: IcgoruTuru;
-  /** Şube; iki şubede de aynı çıkan ortak ürün içgörüsünde null ("tüm şubeler") */
+  /** Şube; iki şubede de aynı çıkan ortak ürün içgörüsünde ("tüm şubeler") ve işletmenin nakit uyarısında null */
   sube: IcgoruSube | null;
   /** Başlık: şube önekiyle ("Tuzla: …"); tek şubeli kapsamda önek yok */
   baslik: string;
   /** Başlığın önek taşımayan hâli (ortak içgörüyü kurmak için) */
   konu: string;
+  /**
+   * Günlük yapay zekâ özetine giden başlık (src/lib/icgoru-ozeti.ts summaryLines), karttakinden farklıysa: harcama kategorisinin
+   * adını kişi yazar, özet dışarıdaki modele gider. Yoksa `baslik` gider
+   */
+  ozetBaslik?: string;
   /** Rakam: tek satır, tutarlar ve oranlar */
   rakam: string;
   /** Neden: hesap, tek cümle */
@@ -106,7 +152,7 @@ export interface Icgoru {
   bak: string;
   onem: IcgoruOnem;
   ton: IcgoruTon;
-  /** Aynı önemdeki içgörüleri sıralar: değerin ilgili "orta" eşiğine oranı (büyük önce) */
+  /** Aynı önemdeki içgörüleri sıralar: değerin ilgili "orta" eşiğine oranı (büyük önce; harcama artışında ve sık tükenende hep 1) */
   siddet: number;
   /** Ortak ürün içgörüsünün şubeler arası eşlik anahtarı (içerik imzası); öteki türlerde yok */
   anahtar?: string;
@@ -180,7 +226,8 @@ function onemOf(buyukluk: number, kotu: boolean, orta: number, yuksek: number, i
 }
 
 /** Başlık: şube önekiyle; öneksiz İngilizce başlık büyük harfle başlar (Türkçesi bugünkü gibi) */
-const prefix = (sube: IcgoruSube, onek: boolean, konu: string, dil: Dil) => (onek ? `${sube.name}: ${konu}` : dil === "en" ? konu.charAt(0).toUpperCase() + konu.slice(1) : konu);
+const basHarf = (konu: string, dil: Dil) => (dil === "en" ? konu.charAt(0).toUpperCase() + konu.slice(1) : konu);
+const prefix = (sube: IcgoruSube, onek: boolean, konu: string, dil: Dil) => (onek ? `${sube.name}: ${konu}` : basHarf(konu, dil));
 const pctText = (v: number, dil: Dil) => ortakBicim(dil).pct(Math.abs(v), Math.abs(v) < 0.1 ? 1 : 0);
 const aralik = (from: string, to: string, dil: Dil) => `${dayMonthTR(from, dil)} – ${dayMonthTR(to, dil)}`;
 
@@ -713,6 +760,174 @@ export function marjDusenIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunle
 }
 
 // ============================================================================
+// Harcama artışı, nakit uyarısı, sık tükenen ürün, karaokenin boş saatleri
+// ============================================================================
+
+/**
+ * Harcama artışının ve sık tükenenin şiddeti: dikkat eşiği (1), oran ne olursa olsun. Kasa, ciro, fiş, ikram, zayi ve personel
+ * notlarınınki 1'den küçük olmaz (eşitlikte TUR_SIRASI onları öne alır): küçük tabanın on katı ya da her gün biten ürün aynı
+ * önemdeki kasa eksiğinin önüne geçmez
+ */
+const SONRAKI_SIDDET = 1;
+
+/** Yeni türlerin ortak girdisi; `adreste`: bağlantı şubeyi taşır ("Tümü"nden açılan ekran notun şubesiyle açılsın) */
+interface SubeNotu {
+  sube: IcgoruSube;
+  onek: boolean;
+  adreste?: boolean;
+}
+const subeParametresi = (g: SubeNotu): string => (g.adreste ? `&${BRANCH_PARAM}=${encodeURIComponent(g.sube.id)}` : "");
+
+/** Önceki aylara göre en çok artan harcama kategorisi (src/lib/calc/gider-artisi.ts giderArtisiOf) */
+export interface GiderArtisi {
+  /** Değerlendirilen ay (YYYY-MM) */
+  ay: string;
+  /** Kategorinin okuyanın dilindeki adı; kişiyle ya da ücretle ilgili kategori buraya hiç gelmez (kisiKategorisi) */
+  ad: string;
+  /** Gelir-gider'de o ayın hücresi ve kıyaslanan ayların ortalaması */
+  tutar: number;
+  ortalama: number;
+  /** Kıyaslanan aylar, eskiden yeniye */
+  aylar: readonly string[];
+  /** Ay sürüyor: tutar ayın bugüne kadarki kısmı, not "şimdiden" der */
+  suren: boolean;
+  /** Artış cironun `yuksekCiroPayi` kadarını geçti (geçmediyse oran ne olursa olsun önemli sayılmaz) */
+  onemli: boolean;
+  /** Şubenin görünümünden: işletme geneli kayıtlar tutarda yok (neden bunu söyler) */
+  ortakHaric: boolean;
+}
+
+/** Bir harcama kategorisi kendi önceki aylarının belirgin üstünde */
+export function giderArtisiIcgorusu(g: SubeNotu, o: GiderArtisi, para: ParaBicimi, dil: Dil = "tr"): Icgoru {
+  const e = ICGORU_ESIK.giderArtisi;
+  const m = icgoruMetin(dil);
+  const { monthLabel, num, pct } = ortakBicim(dil);
+  const p = paraDilde(para, dil);
+  const oran = o.tutar / o.ortalama - 1;
+  // İki kattan sonra yüzde okunmaz ("%160 üstünde"): "2,6 katı"
+  const olcu = oran >= 1 ? m.gider.kati(num(oran + 1, 1)) : m.gider.ustunde(pct(oran, 0));
+  const konuOf = (kim: string) => m.gider.konu(kim, olcu, e.aySayisi, o.suren);
+  const konu = konuOf(m.gider.kim(o.ad));
+  // Geçen yılın ayı yılıyla: bağlantının açtığı tabloda (değerlendirilen ayın yılı) o ay yoktur
+  const ayAdi = (ay: string) => (ay.slice(0, 4) === o.ay.slice(0, 4) ? monthLabel(ay).replace(/ \d{4}$/, "") : monthLabel(ay));
+  return {
+    id: `gider-artisi:${g.sube.id}`,
+    tur: "gider-artisi",
+    sube: g.sube,
+    konu,
+    baslik: prefix(g.sube, g.onek, konu, dil),
+    ozetBaslik: prefix(g.sube, g.onek, konuOf(m.gider.adsiz), dil),
+    rakam: m.gider.rakam(p.tl(o.tutar), monthLabel(o.ay), e.aySayisi, p.tl(o.ortalama), diffText(o.tutar - o.ortalama, para, dil)),
+    neden: m.gider.neden(m.gider.aylar(o.aylar.map(ayAdi)), o.ortakHaric),
+    href: `/panel/gelir-gider?yil=${o.ay.slice(0, 4)}&ay=${o.ay}${subeParametresi(g)}`,
+    bak: m.bak.gelirGider,
+    onem: oran >= e.yuksek && o.onemli ? "yuksek" : "orta",
+    ton: "kotu",
+    siddet: SONRAKI_SIDDET,
+  };
+}
+
+/**
+ * Nakit uyarısı: Nakit planı ekranının planındaki ilk eksi gün (src/lib/cash-plan.ts; burada hesap yok). İşletmenindir, şubenin
+ * değil: bakiye tektir. Plan dayanaksızsa susar: bakiye girilmemiş ya da eski, satış tahmini kurulamamış ya da satışlar plandan
+ * çıkarılmış (o zaman her plan eksiye düşer). O günün gider adları (`top`: maaş, kişi) metne girmez. `coklu`: birden çok şube
+ * varsa başlık işletme geneli olduğunu söyler
+ */
+export function nakitIcgorusu(plan: CashPlan, coklu: boolean, para: ParaBicimi, dil: Dil = "tr"): Icgoru | null {
+  const e = ICGORU_ESIK.nakit;
+  const { opening, firstNegative: eksi } = plan;
+  if (!opening || opening.staleDays > e.bakiyeYasi || !eksi || !(eksi.balance < 0)) return null;
+  if (plan.basis.sales.kind === "none" || plan.excluded.includes("sales")) return null;
+  const kalan = daysBetween(plan.today, eksi.date);
+  if (kalan < 0 || kalan >= e.gun) return null;
+  const m = icgoruMetin(dil);
+  const { tl } = paraDilde(para, dil);
+  const konu = m.nakit.konu(dayLocativeTR(eksi.date, dil));
+  return {
+    id: "nakit:isletme",
+    tur: "nakit",
+    sube: null,
+    konu,
+    baslik: coklu ? m.nakit.isletme(konu) : basHarf(konu, dil),
+    rakam: m.nakit.rakam(`−${tl(-eksi.balance)}`, tl(opening.amount), opening.staleDays),
+    neden: m.nakit.neden,
+    href: "/panel/hatirlaticilar/nakit",
+    bak: m.bak.nakit,
+    onem: kalan < e.yuksekGun ? "yuksek" : "orta",
+    ton: "kotu",
+    // Uzak gün 1 (dikkat eşiği), her yakınlaşan hafta 1 artar: bugün 2,9
+    siddet: 1 + (e.gun - 1 - kalan) / e.yuksekGun,
+  };
+}
+
+/** Son 4 haftada en çok ayrı günde "Tükendi" yapılan ürün (src/lib/site-menu/sik-tukenen.ts sikTukenen) */
+export interface TukenenOlgusu {
+  urun: string;
+  /** Ayrı gün sayısı (İşlem geçmişi'nin takvim günü) */
+  gun: number;
+  /** Son işaretin günü */
+  son: string;
+  /** Bağlantının arattığı söz ve sayılan pencerenin iki ucu: İşlem geçmişi'nin "Daha eski kayıtlar"ı aynı satırlarla açılır */
+  ara: string;
+  bas: string;
+  bit: string;
+  /** "Tümü" seçiliyken yapılmış (şubesiz) işaretler de sayıldı: ekran onları yalnız "Tümü"de gösterir, bağlantı şubeyi taşımaz */
+  subesiz?: boolean;
+}
+
+/** Sık tükenen ürün: yalnız panelin kartındaki işaretler (kasanın ve sitenin kapatması panelde iz bırakmaz; neden bunu söyler) */
+export function tukenenIcgorusu(g: SubeNotu, o: TukenenOlgusu, dil: Dil = "tr"): Icgoru | null {
+  const e = ICGORU_ESIK.tukenen;
+  if (o.gun < e.orta) return null;
+  const m = icgoruMetin(dil);
+  const konu = m.tukenen.konu(o.urun, e.gun / 7, o.gun);
+  return {
+    id: `tukenen:${g.sube.id}`,
+    tur: "tukenen",
+    sube: g.sube,
+    konu,
+    baslik: prefix(g.sube, g.onek, konu, dil),
+    rakam: m.tukenen.rakam(o.gun, dayMonthTR(o.son, dil)),
+    neden: m.tukenen.neden(o.subesiz ?? false),
+    href: `/panel/ayarlar?ara=${encodeURIComponent(o.ara)}&bas=${o.bas}&bit=${o.bit}${o.subesiz ? "" : subeParametresi(g)}#gecmis`,
+    bak: m.bak.gecmis,
+    onem: o.gun >= e.yuksek ? "yuksek" : "orta",
+    ton: "kotu",
+    siddet: SONRAKI_SIDDET,
+  };
+}
+
+/** Karaoke odasının son 4 haftadaki en boş saatleri (src/lib/karaoke/bos-saat.ts bosSaatOlgusu); yazılar Doluluk ekranınınki */
+export interface KaraokeBosOlgusu {
+  /** "Salı–Perşembe 14–17" */
+  nerede: string;
+  oran: number;
+  /** Bloğun ve odanın genel doluluğu, ekrandaki yazılışıyla ("%8") */
+  oranYazi: string;
+  genelYazi: string;
+}
+
+/** Karaokenin boş saatleri: fırsat notu (kötü haber değil), hep en düşük önemde */
+export function karaokeBosIcgorusu(g: SubeNotu, o: KaraokeBosOlgusu, dil: Dil = "tr"): Icgoru {
+  const m = icgoruMetin(dil);
+  const konu = m.karaoke.konu(o.nerede, o.oranYazi);
+  return {
+    id: `karaoke-bos:${g.sube.id}`,
+    tur: "karaoke-bos",
+    sube: g.sube,
+    konu,
+    baslik: prefix(g.sube, g.onek, konu, dil),
+    rakam: m.karaoke.rakam(o.oranYazi, o.genelYazi),
+    neden: m.karaoke.neden,
+    href: "/panel/karaoke/doluluk",
+    bak: m.bak.doluluk,
+    onem: "dusuk",
+    ton: "bilgi",
+    siddet: 1 - o.oran / ICGORU_ESIK.karaokeBos.enCokOran,
+  };
+}
+
+// ============================================================================
 // Şube şube birleştirme ve sıralama
 // ============================================================================
 
@@ -721,6 +936,12 @@ export interface SubeGirdisi extends Omit<CiroGirdisi, "onek"> {
   kasaFarklari?: readonly KasaFarkiGunu[];
   /** Hesap motorundan olgular; yüklenmediyse (hafif kip, okunamadı) verilmez */
   model?: ModelOlgulari | null;
+  /** Harcama artışı, sık tükenen ürün ve karaokenin boş saatleri; yoksa (hafif kip, veri az, okunamadı) verilmez */
+  gider?: GiderArtisi | null;
+  tukenen?: TukenenOlgusu | null;
+  karaoke?: KaraokeBosOlgusu | null;
+  /** Harcama artışının ve tükenenin bağlantısı şubeyi taşısın ("Tümü"nden açılınca) */
+  adresteSube?: boolean;
 }
 
 /** Bir şubenin bütün içgörüleri (sıralanmamış); tutarlar şubenin para biriminde (`para`: subeParasi(şube)) */
@@ -734,6 +955,10 @@ export function subeIcgoruleri(g: SubeGirdisi, onek: boolean, para: ParaBicimi, 
     out.push(maliyetOraniIcgorusu({ sube, onek }, g.model.urunler, para, dil));
     out.push(marjDusenIcgorusu({ sube, onek }, g.model.urunler, para, dil));
   }
+  const not: SubeNotu = { sube, onek, adreste: g.adresteSube };
+  if (g.gider) out.push(giderArtisiIcgorusu(not, g.gider, para, dil));
+  if (g.tukenen) out.push(tukenenIcgorusu(not, g.tukenen, dil));
+  if (g.karaoke) out.push(karaokeBosIcgorusu(not, g.karaoke, dil));
   return out.filter((x): x is Icgoru => x !== null);
 }
 
@@ -755,10 +980,11 @@ export function icgoruSirala(list: readonly Icgoru[]): Icgoru[] {
 /**
  * Şubelerin içgörülerini birleştirir ve sıralar. Reçete ve hammadde şubeler arasında ortaktır: ürün maliyeti içgörüsü bütün
  * şubelerde aynı çıkıyorsa (aynı içerik imzası) tek içgörü olur ("Tüm şubeler: …"); şubenin kendi fiyatıyla farklı çıkıyorsa
- * her şubenin kendisi kalır. Öteki içgörüler şube şube ayrıdır.
+ * her şubenin kendisi kalır. Öteki içgörüler şube şube ayrıdır. `isletme`: şubenin değil işletmenin notları (nakit uyarısı);
+ * yalnız sıraya girer.
  */
-export function icgoruBirlestir(perSube: readonly (readonly Icgoru[])[], dil: Dil = "tr"): Icgoru[] {
-  const hepsi = perSube.flat();
+export function icgoruBirlestir(perSube: readonly (readonly Icgoru[])[], dil: Dil = "tr", isletme: readonly Icgoru[] = []): Icgoru[] {
+  const hepsi = [...perSube.flat(), ...isletme];
   const subeSayisi = perSube.length;
   if (subeSayisi < 2) return icgoruSirala(hepsi);
   const gruplar = new Map<string, Icgoru[]>();

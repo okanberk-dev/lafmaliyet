@@ -506,7 +506,7 @@ export function bugununIcgoruleri(deps: IsletmeToolDeps): AssistantTool<typeof b
     title: "Bugünün içgörüleri",
     label: "Bugünün içgörüleri",
     description:
-      "Genel bakış'ın İçgörüler kartındaki notlar, önem sırasıyla: ciro ve fiş değişimi, ödenmez / ikram oranı, art arda eksik kasa, zayi, personel / ciro oranı, ürün maliyeti ve marj; her birinde rakam, neden ve bakılacak ekran. Kurallarla çıkar, tahmin değildir: olduğu gibi aktar, yeni neden uydurma. Günün işleri ve uyarıları için bugun_ozeti." +
+      "Genel bakış'ın İçgörüler kartındaki notlar, önem sırasıyla: ciro ve fiş değişimi, ödenmez / ikram oranı, art arda eksik kasa, zayi, personel / ciro oranı, ürün maliyeti ve marj, harcama artışı, nakit uyarısı, sık tükenen ürün, karaokenin boş saatleri; her birinde rakam, neden ve bakılacak ekran. Kurallarla çıkar, tahmin değildir: olduğu gibi aktar, yeni neden uydurma. Günün işleri ve uyarıları için bugun_ozeti." +
       TAIL,
     inputSchema: bugununIcgoruleriInput,
     run: async (args, ctx) => {
