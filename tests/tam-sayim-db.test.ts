@@ -598,7 +598,7 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
       insert into magaza_stok_okutmalari (id, belge_id, urun_id, adet, zaman, istemci_zamani, cihaz, bolum_id)
       select gen_random_uuid(), ${mk.id}::int, u.id, 2, ${saat(13).toISOString()}::timestamptz, now(), 'telefon-otieno-1', case when u.n % 2 = 0 then ${depo.raf[3]}::int end from unnest(${dizi}) with ordinality u(id, n)`);
     await b.sayimiBitir(kisi.personel, id, db);
-    const satirlar = (await satirlarOku(id)).map((x): [number, number, number, number] => [x.urunId, 6, x.sayilan - 6, 0]);
+    const satirlar = (await satirlarOku(id)).map((x): [number, number, number, 0 | 1] => [x.urunId, 6, x.sayilan - 6, 0]);
     assert.equal(satirlar.length, N);
     const olc = async (ne: string, sinir: number, f: () => Promise<unknown>) => {
       const bas = performance.now();
