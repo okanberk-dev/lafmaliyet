@@ -511,6 +511,8 @@ const invoiceState = z.object({
   paymentRequestedAt: z.string().nullable(),
   /** Kartın gösterdiği Ödenecek; eski kartta yok (o zaman bakılmaz) */
   payable: z.number().optional(),
+  /** Kartın "Ödenmemiş faturalar" satırındaki kalan; yalnız ödendi kartlarında (ayrıca ödendi dahil), eski kartta yok */
+  open: z.number().optional(),
   /** Kartın gösterdiği hesap tahmini (null: sayılmamış ödeme yoktu); eski kartta ve hesaba bakmayan kartta (ayrıca ödendi, ödeme talebi) yok */
   credit: creditState.nullable().optional(),
 });
@@ -617,6 +619,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       { label: e.durum, from: inv.paymentRequestedAt ? m.fatura.istendi : m.fatura.odenmedi, to: status === "paid" ? m.fatura.odendi : m.fatura.istendi },
     ];
     const credit = status === "paid" && !input.ayricaOdendi ? await creditEstimate(inv) : undefined;
+    const kalan = status === "paid" ? round2(openBalance(inv)) : undefined;
     if (credit) {
       lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(inv.payable - credit.used), 2)) });
     }
@@ -648,7 +651,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         effects: ["nakit"],
         // Ödendi: faturanın KALANI ödenmemişlerden çıkar (Ödemeler'in toplamıyla aynı kural: openBalance; kısmen ödenmiş
         // ya da dağıtımla karşılanmış kısım zaten sayılmıyor). Ödeme talebi parayı değiştirmez
-        money: status === "paid" && round2(openBalance(inv)) > 0 ? [{ label: m.fatura.odenmemis, delta: -round2(openBalance(inv)) }] : [],
+        money: kalan && kalan > 0 ? [{ label: m.fatura.odenmemis, delta: -kalan }] : [],
         undo: m.fatura.geri,
         undoable: true,
         warnings,
@@ -656,7 +659,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         confirmAmounts: [{ label: e.faturaTutari, amount: inv.payable }],
       },
       args: { invoiceId: inv.id, status, date, via: status === "paid" ? (input.odemeSekli ?? null) : null, separately: Boolean(input.ayricaOdendi) },
-      before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt, payable: inv.payable, credit },
+      before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt, payable: inv.payable, open: kalan, credit },
       branch: null,
       // Hesaptaki parayı harcar: aynı plandaki ikinci adımın kartı bu parayı yeniden sayardı (planda çakışma)
       ...(credit ? { keys: [`cari:${credit.cardId}`] } : {}),
@@ -668,7 +671,9 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
     if (!now) return m.yok;
     const same = now.unpaid === before.unpaid && now.paidAt === before.paidAt && now.paidVia === before.paidVia && now.paymentRequestedAt === before.paymentRequestedAt;
     if (!same || (before.payable !== undefined && now.payable !== before.payable)) return m.degisti;
-    return before.credit === undefined || sameCredit(before.credit, await creditEstimate(now)) ? null : m.hesapDegisti;
+    if (before.credit !== undefined && !sameCredit(before.credit, await creditEstimate(now))) return m.hesapDegisti;
+    // Kalan başka yoldan değişti (kısmi ödeme girildi ya da silindi, eşitleme): kartın kapatacağını söylediği borç bu değil
+    return before.open !== undefined && round2(openBalance(now)) !== before.open ? m.degisti : null;
   },
 };
 

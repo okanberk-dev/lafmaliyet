@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.180.1 (27 Aralık 2026)
 
 - "Tümü" seçiliyken hangi şubeye ait olduğu bilinmeyen kasa raporu, sayım, kasadan çıkan, kapalı gün ve mal girişi artık sessizce Tuzla'ya yazılmaz: ekran şubeyi seçmenizi ister, hiçbir şey kaydedilmez.
-- Asistanın "fatura ödendi" kartı açıkken tedarikçinin hesabındaki ödeme ya da faturanın tutarı değişirse onay durur ve kartı yeniden istemenizi söyler; ödenmemiş fatura yanlışlıkla ödendi görünmez.
+- Asistanın "fatura ödendi" kartı açıkken tedarikçinin hesabındaki ödeme ya da faturanın tutarı ve kalanı değişirse onay durur ve kartı yeniden istemenizi söyler; ödenmemiş fatura yanlışlıkla ödendi görünmez.
 - Ürün kartında, başka para birimiyle çalışan şubenin satırı artık Türk lirası fiyatı göstermez: şubenin kendi fiyatı varsa o, yoksa "fiyat girilmemiş" yazar. Toplu fiyat değiştirmede bu şubeler listeden çıktı.
 - Türkiye'de "eski ürün" diye bıraktığınız bir ad, başka para birimiyle çalışan şubede artık eşleşmiş sayılmaz. O şubede kasadan küsuratlı gelen iade de öbür tutarlar gibi geri çevrilir.
 
