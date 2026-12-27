@@ -39,6 +39,8 @@ export interface BarkodOkuyucuSecenekleri {
   onHata?: (hata: OkutmaHatasi) => void;
   /** Okunamayan kodu ekran katalogdan tanıyor mu: tanınan kod okutma sayılır (geri-bildirim.ts › taninanOkutma) */
   taniyor?: (kod: string) => boolean;
+  /** Ekran şu an okutma yazmıyor: hata sesi çalar, `onOkut` nedenini yazar */
+  almaz?: () => boolean;
   /** Aynı kodun art arda okutulması susturulsun mu (varsayılan true; sayımda bilinçli tekrar için false) */
   tekrarSustur?: boolean;
   /** Ses (varsayılan true) */

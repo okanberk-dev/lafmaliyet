@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, ArrowLeftRight, LayoutGrid, PackagePlus, Pencil, Plus, RotateCw, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeftRight, LayoutGrid, PackagePlus, Pencil, Plus, RotateCw, ScanBarcode, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -10,9 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, iconButtonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
+import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import { BOLUM_AD_EN_COK, BOLUM_SAYISI_EN_COK, eklenemeyenlerdenCikar, tasimaAdresi, type EklenemeyenBolum } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
-import { MAGAZA_BOLUMLER_ARASI_YOLU, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { bolumSayimiYolu, MAGAZA_BOLUMLER_ARASI_YOLU, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { stokOzetiAdresi } from "@/lib/perakende/stok-ozeti";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,7 @@ import { BolumTopluEkle } from "./bolum-toplu-ekle";
 /*
  * Deponun bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri): üstte tek alanlı "Bölüm ekle" (Enter ekler, kutu boşalır ve odak kalır:
  * raflar art arda yazılır; kayıt sürerken yazılan ad sıraya girer, eklenemeyen adlar eklenene ya da çıkarılana kadar listede durur), altında bölümler ürün ve adediyle, Bölümsüz satırı, kapalı "Arşivdekiler". Bölümün "Taşı"sı bölümler arası taşımayı o bölümden açar; içinde
- * stok olduğu için arşivlenemeyen bölümün reddi de. Yalnız `stok.onay` açar;
+ * stok olduğu için arşivlenemeyen bölümün reddi de. "Bu bölümü say" o bölüm işaretli sayım formunu açar. Yalnız `stok.onay` açar;
  * kural sunucuda, cümle şubenin dilinde
  */
 
@@ -38,6 +39,7 @@ type Hata = { yer: number; metin: string } | null;
 
 export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili; veri: { depo: { id: number; arsiv: boolean }; bolumler: Satir[]; bolumsuz: { urun: number; adet: number; eksi: number } | null } }) {
   const m = depoBolumuMetinleri(dil);
+  const sm = bolumSayimiMetinleri(dil);
   const router = useRouter();
   const depo = veri.depo.id;
   const [ad, setAd] = useState("");
@@ -194,6 +196,12 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
                 {m.buraya}
               </ButtonLink>
             ) : null}
+            {b.arsiv || veri.depo.arsiv ? null : (
+              <ButtonLink href={bolumSayimiYolu(depo, b.id)} variant="secondary" size="sm" aria-label={`${b.ad}: ${sm.ac.buBolumuSay}`} data-bolumu-say={b.id}>
+                <ScanBarcode size={14} aria-hidden="true" />
+                {sm.ac.buBolumuSay}
+              </ButtonLink>
+            )}
             {b.urun ? tasiDugmesi(b.id, b.ad) : null}
             {b.arsiv ? null : (
               <Button

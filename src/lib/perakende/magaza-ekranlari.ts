@@ -47,6 +47,16 @@ export function malKabulDosyaYolu(belgeId: number): string {
   return `${MAGAZA_MAL_KABUL_YOLU}/${belgeId}/dosya`;
 }
 
+/** Sayım aç formu, deponun bu bölümü seçili ("Bu bölümü say") */
+export function bolumSayimiYolu(depo: number, bolum: number): string {
+  return `${MAGAZA_SAYIM_YOLU}/yeni?depo=${depo}&bolum=${bolum}`;
+}
+
+/** Açık sayım varken yenisi istendi: açık sayımın sayfası hangi adımın beklendiğini söyler */
+export function acikSayimYolu(id: number): string {
+  return `${MAGAZA_SAYIM_YOLU}/${id}?yeni=1`;
+}
+
 /** Deponun bölümleri (stok.onay): menüde ve palette yok, Depolar listesinden açılır */
 export function depoYolu(id: number): string {
   return `${MAGAZA_DEPOLAR_YOLU}/${id}`;

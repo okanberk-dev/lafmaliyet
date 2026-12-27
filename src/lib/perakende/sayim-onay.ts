@@ -110,6 +110,8 @@ export interface SayimCihazi {
  * biçimi alamaz (okutma şeması); kişisi dosyayı yükleyen, adı dosyanın adı
  */
 export const DOSYA_CIHAZ_ONEKI = "dosya:";
+/** Baştan sayılacak ürünün eski okutmalarını geri alan olayların "cihazı" (`yeniden:<belge>`): telefon değildir, listede görünmez */
+export const YENIDEN_CIHAZ_ONEKI = "yeniden:";
 
 /** Cihaz bir dosya mı: Bitir'in "geride kalan cihaz" uyarısına girmez, listede dosya adıyla görünür */
 export function dosyaCihaziMi(cihaz: string | null | undefined): boolean {

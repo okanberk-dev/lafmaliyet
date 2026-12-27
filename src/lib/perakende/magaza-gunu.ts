@@ -15,7 +15,7 @@ import { MAGAZA_AZ_KALAN_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_
 /** Mağazanın süren işleri (veri katmanının yanıtı) */
 export interface MagazaGunu {
   /** Süren sayım (sayılıyor): sayan herkesin işi. Şubede aynı anda tek açık sayım olur */
-  sayim: { id: number; bolum: boolean; acilis: boolean } | null;
+  sayim: { id: number; bolum: boolean; /** Bölüm sayımı: deponun seçilen bölümleri */ depoBolumu?: true; acilis: boolean } | null;
   /** Taslak mal kabuller: sayısı ve tekse kimliği (bağlantı doğrudan belgeye) */
   malKabul: { sayi: number; id: number | null };
   /** Onay bekleyen sayım (incelemede: kasa farkı hesapladı). Yalnız yetkilide; sayanın yanıtında null */
@@ -40,7 +40,7 @@ export interface MagazaGunuMetinleri {
   baslik: string;
   /** Kartın başlığındaki düğme (Sayımlar ekranı) */
   sayimDugmesi: string;
-  sayim: (o: { bolum: boolean; acilis: boolean }) => string;
+  sayim: (o: { bolum: boolean; depoBolumu?: true; acilis: boolean }) => string;
   onay: string;
   malKabul: (n: number) => string;
   cikis: (n: number) => string;
@@ -58,7 +58,7 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
   tr: {
     baslik: "Bugün mağazada",
     sayimDugmesi: "Sayım",
-    sayim: (o) => (o.acilis ? "Açılış sayımı sürüyor" : o.bolum ? "Kategori sayımı sürüyor" : "Sayım sürüyor"),
+    sayim: (o) => (o.acilis ? "Açılış sayımı sürüyor" : o.depoBolumu ? "Bölüm sayımı sürüyor" : o.bolum ? "Kategori sayımı sürüyor" : "Sayım sürüyor"),
     onay: "Sayım onayınızı bekliyor",
     malKabul: (n) => `${sayiTr(n)} mal kabul taslakta`,
     cikis: (n) => `${sayiTr(n)} stok çıkışı tamamlanmayı bekliyor`,
@@ -69,7 +69,7 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
   en: {
     baslik: "Today in the store",
     sayimDugmesi: "Stock count",
-    sayim: (o) => (o.acilis ? "Opening count in progress" : o.bolum ? "Category count in progress" : "Count in progress"),
+    sayim: (o) => (o.acilis ? "Opening count in progress" : o.depoBolumu ? "Section count in progress" : o.bolum ? "Category count in progress" : "Count in progress"),
     onay: "A count is waiting for your approval",
     malKabul: (n) => (n === 1 ? "1 goods receipt in draft" : `${sayiEn(n)} goods receipts in draft`),
     cikis: (n) => (n === 1 ? "1 stock removal waiting to be completed" : `${sayiEn(n)} stock removals waiting to be completed`),

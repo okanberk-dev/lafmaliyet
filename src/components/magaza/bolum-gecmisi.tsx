@@ -15,7 +15,7 @@ import { Zaman } from "./zaman";
 /*
  * Deponun geçmiş taşımaları (docs/MAGAZA-STOK.md › Hızlı ayırma): kapalı durur, açılınca okunur, yeni taşımadan sonra (`surum`)
  * yenilenir. Satırda an, kişi, nereden nereye (bölümün bugünkü adı, arşivdeyse yazar) ve toplam; ürünler istenince iner. Kör
- * sayımın gizlediği ürünün yalnız sayısı yazar
+ * sayımın gizlediği ürün yazmaz; sayımın sürdüğü listenin üstünde bir kez söylenir
  */
 
 type Yanit = Awaited<ReturnType<typeof magazaBolumTasimalari>>;
@@ -25,6 +25,7 @@ export function GecmisTasimalar({ sube, depo, dil, yerel, surum }: { sube: strin
   const [acik, setAcik] = useState(false);
   const [liste, setListe] = useState<GecmisTasima[] | null>(null);
   const [sonraki, setSonraki] = useState<number | null>(null);
+  const [gizli, setGizli] = useState(false);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState(false);
   const istek = useRef(0);
@@ -42,6 +43,7 @@ export function GecmisTasimalar({ sube, depo, dil, yerel, surum }: { sube: strin
     const gelen = r.data.tasimalar;
     setListe((l) => (once === null || !l ? gelen : [...l, ...gelen]));
     setSonraki(r.data.sonraki);
+    setGizli(r.data.gizli);
   };
   const okunan = useRef(surum);
   useEffect(() => {
@@ -70,6 +72,11 @@ export function GecmisTasimalar({ sube, depo, dil, yerel, surum }: { sube: strin
       <div className="flex flex-col gap-2 px-4 pb-4">
         <p className="text-sm text-ink-mute">{m.gecmis.aciklama}</p>
         {liste && !liste.length ? <p className="text-sm text-ink-mute">{m.gecmis.bos}</p> : null}
+        {liste?.length && gizli ? (
+          <p className="text-sm text-ink-mute" data-gecmis-gizli="">
+            {m.gizli}
+          </p>
+        ) : null}
         {liste?.length ? (
           <ul className="divide-y divide-line" data-gecmis-listesi={liste.length}>
             {liste.map((t) => (
@@ -124,7 +131,6 @@ function Tasima({ t, sube, dil, yerel }: { t: GecmisTasima; sube: string; dil: S
         {t.kisi ? ` · ${t.kisi}` : ""}
         {t.urun ? ` · ${m.toplam(t.urun, t.adet)}` : ""}
       </span>
-      {t.gizli ? <span className="text-xs text-ink-mute">{m.gizli(t.gizli)}</span> : null}
       {t.urun ? (
         <details onToggle={(e) => (e.currentTarget.open ? void oku() : undefined)}>
           <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-ink-soft underline">{m.urunler}</summary>

@@ -121,6 +121,8 @@ export type SoruKimligi =
   | "depo-bolumleri"
   | "bolum-sec"
   | "bolum-tasi"
+  | "bolum-sayimi"
+  | "bolum-sayimi-onay"
   | "kacak"
   | "urunler"
   | "cesitler"
@@ -176,6 +178,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "depo-transferi", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU, bag: [MAGAZA_DEPO_TRANSFERI_YOLU] },
       { id: "bolum-sec", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU },
       { id: "bolum-tasi", kime: "herkes", ekran: MAGAZA_BOLUMLER_ARASI_YOLU },
+      { id: "bolum-sayimi", kime: "herkes", ekran: MAGAZA_DEPO_TRANSFERI_YOLU },
     ],
   },
   {
@@ -191,6 +194,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "stok-ozeti", kime: "yetkili", ekran: MAGAZA_STOK_YOLU, bag: [MAGAZA_STOK_YOLU] },
       { id: "depolar", kime: "yetkili", ekran: MAGAZA_DEPOLAR_YOLU, bag: [MAGAZA_DEPOLAR_YOLU] },
       { id: "depo-bolumleri", kime: "yetkili", ekran: MAGAZA_DEPOLAR_YOLU },
+      { id: "bolum-sayimi-onay", kime: "yetkili", ekran: MAGAZA_DEPOLAR_YOLU },
       { id: "kacak", kime: "yonetici", ekran: "/panel/raporlar/kacak", bag: ["/panel/raporlar/kacak"] },
     ],
   },
@@ -483,6 +487,14 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "bolum-tasi": {
         s: "Depoda malı bölümden bölüme almak",
         c: "Depo transferi'ndeki **Bölümler arası taşı** ile ya da Ürün bul'dan açılır. **Nereden** ve **Nereye**'yi seçip ürünü okutun: Bölümsüz'den alırken ürünün hepsi seçilir, tek tek için **1 adet** deyin. **Süz** ile sayımda yazdığınız raftakiler seçili gelir. Yarım kalan seçim sonraki açılışta sorulur. Yapılanlar altta **Geçmiş taşımalar**'dadır. **Taşı** deyince yalnız bölümler değişir: deponun toplamı ve kasa etkilenmez. Yanıt gelmezse **Yeniden dene** deyin, taşıma ikinci kez yazılmaz. Depoda sayım açıkken ya da ürünün belgesi kasayı beklerken taşınmaz. Bölümler depodan fazla görünüyorsa aynı ekranda ürünü doğru bölümden **Bölümsüz**'e taşıyın.",
+      },
+      "bolum-sayimi": {
+        s: "Deponun yalnız bazı bölümlerini saymak",
+        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**, sonra **Bölüm sayımı**: bugün sayacağınız bölümleri işaretleyin, öteki bölümler değişmez. Açık transferleri önce tamamlayın. Okutmadan önce **Hangi bölümü sayıyorsunuz?** sorusunu yanıtlayın, başka rafa geçince bölümü değiştirin. Rafı bitince **Bitti**, unutulan raf için **Bölüm ekle**. Hiç okutma olmayan bölüm için bitirirken **Boş** ya da **Sayılmadı** deyin: sayılmayan bölüm olduğu gibi kalır. **Baştan sayılacak ürünler** çıkarsa onları bu sayımın bütün bölümlerinde yeniden okutun. Sayım sürerken giren ve çıkan malı hep bölümünü seçerek okutun.",
+      },
+      "bolum-sayimi-onay": {
+        s: "Bölüm sayımını onaylamak",
+        c: "Bölümü yazılmamış mal önce sayıldığı bölüme yerleşir; toplam yalnız **Fazla çıkan** ve **Eksik çıkan** kadar değişir. Bulunamayan ürün için **Burada yok, Bölümsüz'e al** önerilir: başka bölümde çıkabilir. Başka bölümde de kayıtlı ürün artıyorsa o bölümü sayıma ekleyin ya da baktığınızı işaretleyin. Bölümü yazılmadan mal girip çıktıysa ürünü **Baştan say** ya da **Bu sayımdan çıkar**. Bütün bölümler sayıldıysa Bölümsüz'de kalanı **Eksik say** ya da **Bölümsüz'de bırak**. Sayılmayan bölümler değişmez.",
       },
       "depo-bolumleri": {
         s: "Depoyu raflara, bölümlere ayırmak",
@@ -778,6 +790,14 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "bolum-tasi": {
         s: "Moving stock from one section to another",
         c: "Open it with **Move between sections** on the Stock transfer screen, or from Find product. Choose **From** and **To**, then scan: from No section one scan selects all of that product; for one by one, choose **1 piece**. **Filter** by a shelf typed in a count and what was counted there comes selected. An unfinished selection is offered next time. Finished moves are under **Past moves** below. **Move** changes only the sections: the stockroom total and the till stay the same. If there's no answer, press **Try again**; the move isn't saved twice. You can't move stock while a count is open in the stockroom or while the product's document is waiting for the till. If the sections add up to more than the stockroom, move the product from the right section to **No section** on the same screen.",
+      },
+      "bolum-sayimi": {
+        s: "Counting only some sections of a stockroom",
+        c: "In {yol:/panel/magaza/sayim} press **Start a count**, then **Section count**: tick the sections you'll count today, the others don't change. Complete open transfers first. Answer **Which section are you counting?** before you scan, and change the section when you move to another shelf. When a shelf is finished press **Done**; for a forgotten shelf use **Add a section**. When you finish, answer **Empty** or **Not counted** for every section without scans: a section that wasn't counted stays as it is. If **Products to count again from zero** appears, scan them again in all sections of this count. While counting, always choose the section for goods coming in or going out.",
+      },
+      "bolum-sayimi-onay": {
+        s: "Approving a section count",
+        c: "Stock without a section is placed where it was counted first; the total only changes by **Extra** and **Missing**. For products not found, **Not here, move to No section** is recommended: they may turn up in another section. If a product that is also on record elsewhere goes up, add that section to the count or tick that you checked. If goods moved without a section during the count, choose **Count again** or **Leave out of this count**. If all sections were counted, choose **Count as missing** or **Leave in No section** for what is left. Sections that weren't counted don't change.",
       },
       "depo-bolumleri": {
         s: "Splitting the stockroom into shelves and sections",

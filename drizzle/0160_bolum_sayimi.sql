@@ -1,0 +1,3 @@
+ALTER TABLE "magaza_stok_belge_satirlari" ADD COLUMN "bolum_hesabi" jsonb;--> statement-breakpoint
+ALTER TABLE "magaza_stok_belgeleri" ADD COLUMN "sayim_bolumleri" jsonb;--> statement-breakpoint
+ALTER TABLE "magaza_stok_belgeleri" ADD CONSTRAINT "magaza_stok_belgeleri_sayim_bolumleri_ck" CHECK ("magaza_stok_belgeleri"."sayim_bolumleri" is null or (jsonb_typeof("magaza_stok_belgeleri"."sayim_bolumleri") = 'object' and "magaza_stok_belgeleri"."tur" = 'sayim' and "magaza_stok_belgeleri"."kapsam" = 'bolum' and "magaza_stok_belgeleri"."depo_id" is not null));

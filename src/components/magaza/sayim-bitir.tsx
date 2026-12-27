@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import type { SayilanBolumler } from "@/lib/perakende/bolum-sayimi";
+import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import type { BitirNoktalari } from "@/lib/perakende/onay-noktalari";
 import { kuyrukAnahtari, kuyrukOku } from "@/lib/perakende/sayim-kuyruk";
 import { cihazEtiketi, geridekiCihazlar, sayimEylemHatasi, type BilinmeyenKodlar, type SayimCihazi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
@@ -15,8 +17,10 @@ import { kuyrukMetni, onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
+import { bolumSayimiBolumleri, bolumSayimiHicbirindeYok } from "@/server/actions/bolum-sayimi";
 import { stokSayimCihazlari, stokSayiminiBitir } from "@/server/actions/stok-belgesi";
 
+import { BosBolumSorusu, YenidenSayilacaklar, yanitlanacakBolumler, type BosYaniti } from "./bolum-sayimi-okut";
 import { BitirNoktalariKarti } from "./onay-noktalari";
 import { cihazKimligi, depoAc } from "./sayim-depo";
 
@@ -26,7 +30,8 @@ import { cihazKimligi, depoAc } from "./sayim-depo";
  * dakikada okutma varsa "<kişi> (<cihaz>) hâlâ okutuyor olabilir" der. Uyarır, engellemez. Kasanın stok desteği eksikse onu da
  * söyler. Eylem belgenin sürümüyle gider: belge değiştiyse "Belge değişti, yeniden yükleyin". Sayanda beklenen ve fark yok (kör sayım);
  * yalnız onaylayana, onayda stoğu azalacak ürünler ve yoldaki belgeler (`onayda`). Bölümlü depo sayımında hiç okutulmayan bölümler
- * yalnız adıyla
+ * yalnız adıyla. Bölüm sayımında okutma olmayan her bölüm "Boş mu, sayılmadı mı?" ile yanıtlanmadan ve baştan sayılacak ürünler
+ * tamamlanmadan bitmez; yanıtlar bitirmeden hemen önce yazılır
  */
 
 /** Pencerenin cihaz verisi (Bitir ve Tamamla) */
@@ -64,7 +69,8 @@ export function SayimBitir({
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [acik, setAcik] = useState(false);
-  const [veri, setVeri] = useState<(CihazVerisi & { okutulmayanBolumler?: string[]; onayda?: BitirNoktalari }) | null>(null);
+  const [veri, setVeri] = useState<(CihazVerisi & { okutulmayanBolumler?: string[]; onayda?: BitirNoktalari; bolumSayimi?: SayilanBolumler }) | null>(null);
+  const [yanitlar, setYanitlar] = useState<ReadonlyMap<number, BosYaniti>>(() => new Map());
   const [yukHatasi, setYukHatasi] = useState<SayimEylemHatasi | null>(null);
   const [hata, setHata] = useState<SayimEylemHatasi | null>(null);
   const [bekliyor, basla] = useActionTransition();
@@ -87,17 +93,44 @@ export function SayimBitir({
         return;
       }
       const d = r.data;
-      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}), ...(d.okutulmayanBolumler ? { okutulmayanBolumler: d.okutulmayanBolumler } : {}), ...(d.onayda ? { onayda: d.onayda } : {}) });
+      setVeri({ surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel: yerelBekleyen, buCihaz: cihazKimligi(), ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}), ...(d.okutulmayanBolumler ? { okutulmayanBolumler: d.okutulmayanBolumler } : {}), ...(d.onayda ? { onayda: d.onayda } : {}), ...(d.bolumSayimi ? { bolumSayimi: d.bolumSayimi } : {}) });
+      setYanitlar(new Map(d.bolumSayimi ? yanitlanacakBolumler(d.bolumSayimi).flatMap((b) => (b.yanit ? [[b.id, b.yanit] as const] : [])) : []));
       if (d.belge.surum !== surum || d.belge.durum !== "sayiliyor") setHata({ kod: "belge_degisti" });
     } catch {
       setYukHatasi({ kod: "genel", metin: "" });
     }
   };
 
+  const bos = veri?.bolumSayimi ? yanitlanacakBolumler(veri.bolumSayimi) : [];
+  const yeniden = veri?.bolumSayimi?.yeniden.filter((x) => !x.tamam || x.yok) ?? [];
+  const sm = bolumSayimiMetinleri(dil).bitir;
+  /** Bitirmeyi bekleten yanıt; sunucu da aynı kuralla reddeder */
+  const eksikYanit = yeniden.some((x) => !x.tamam) ? sm.yenidenBekliyor : bos.some((b) => !yanitlar.has(b.id)) ? sm.yanitlayin : null;
+
+  const yokYaz = (urunId: number, yok: boolean) => {
+    setHata(null);
+    basla(async () => {
+      const r = await bolumSayimiHicbirindeYok(belgeId, urunId, yok).catch(() => null);
+      if (!r?.ok) {
+        setHata(r ? sayimEylemHatasi(r.error) : { kod: "genel", metin: "" });
+        return;
+      }
+      setVeri((v) => (v?.bolumSayimi ? { ...v, bolumSayimi: { ...v.bolumSayimi, yeniden: v.bolumSayimi.yeniden.map((x) => (x.urunId === urunId ? { ...x, yok, tamam: yok } : x)) } } : v));
+    });
+  };
+
   const bitir = () => {
     setHata(null);
     basla(async () => {
       try {
+        const durumlar = bos.flatMap((b) => (yanitlar.get(b.id) !== b.yanit ? [{ id: b.id, durum: yanitlar.get(b.id)! }] : []));
+        if (durumlar.length) {
+          const y = await bolumSayimiBolumleri(belgeId, { durumlar });
+          if (!y.ok) {
+            setHata(sayimEylemHatasi(y.error));
+            return;
+          }
+        }
         const r = await stokSayiminiBitir(belgeId, surum);
         if (!r.ok) {
           setHata(sayimEylemHatasi(r.error));
@@ -136,7 +169,7 @@ export function SayimBitir({
                 {om.yenidenYukle}
               </Button>
             ) : (
-              <Button variant="primary" size="lg" onClick={bitir} disabled={!veri || bekliyor} data-bitir-onay="">
+              <Button variant="primary" size="lg" onClick={bitir} disabled={!veri || bekliyor || eksikYanit !== null} data-bitir-onay="">
                 {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
                 {bekliyor ? om.bitiriliyor : om.bitirOnay}
               </Button>
@@ -156,6 +189,13 @@ export function SayimBitir({
             <Uyari ton="warn">
               <span data-okutulmayan-bolumler={veri.okutulmayanBolumler.length}>{depoBolumuMetinleri(dil).sayim.okutulmayan(veri.okutulmayanBolumler.join(", "))}</span>
             </Uyari>
+          ) : null}
+          <YenidenSayilacaklar dil={dil} liste={yeniden} acik bekliyor={bekliyor} onYok={yokYaz} />
+          <BosBolumSorusu dil={dil} bolumler={bos} yanitlar={yanitlar} onYanit={(id, y) => setYanitlar((l) => new Map(l).set(id, y))} />
+          {veri && eksikYanit ? (
+            <p className="text-sm text-ink-mute" data-bitir-yanit-bekliyor="">
+              {eksikYanit}
+            </p>
           ) : null}
           {veri?.onayda ? <BitirNoktalariKarti n={veri.onayda} dil={dil} yerel={dil === "en" ? "en-GB" : "tr-TR"} /> : null}
           {veri ? <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} /> : null}

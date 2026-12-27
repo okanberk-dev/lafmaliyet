@@ -975,8 +975,8 @@ export function BolumlerArasi({
             ) : null}
           </div>
           {liste?.gizli ? (
-            <p className="text-sm text-ink-mute" data-gizli-urun={liste.gizli}>
-              {m.gizli(liste.gizli)}
+            <p className="text-sm text-ink-mute" data-gizli-urun="">
+              {m.gizli}
             </p>
           ) : null}
         </>

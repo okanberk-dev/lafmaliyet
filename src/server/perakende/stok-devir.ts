@@ -255,7 +255,7 @@ async function onayiSakla(tx: Tx, b: Belge): Promise<DevirOncesi> {
     onaylayanId: b.onaylayanId,
     onaylayanAdi: b.onaylayanAdi,
     onaylandiAt: b.onaylandiAt?.toISOString() ?? null,
-    satirlar: rows.map((r) => [r.urunId, r.sayilan, r.ilkOkutma?.toISOString() ?? null, r.sonOkutma?.toISOString() ?? null, r.kapsamDisi, r.sayilmadi, r.kasadaYok, r.beklenen, r.fark, r.hareketGordu, r.karar]),
+    satirlar: rows.map((r): DevirOncesi["satirlar"][number] => [r.urunId, r.sayilan, r.ilkOkutma?.toISOString() ?? null, r.sonOkutma?.toISOString() ?? null, r.kapsamDisi, r.sayilmadi, r.kasadaYok, r.beklenen, r.fark, r.hareketGordu, r.karar, ...(r.bolumHesabi ? ([r.bolumHesabi] as const) : ([] as const))]),
   };
 }
 
@@ -268,8 +268,8 @@ async function devirdenGeriAl(tx: Tx, b: Belge, o: DevirOncesi, simdi: Date): Pr
   const sr = s.magazaStokBelgeSatirlari;
   await tx.delete(sr).where(eq(sr.belgeId, b.id));
   await tx.execute(sql`
-    insert into ${sr} (belge_id, urun_id, sayilan, ilk_okutma, son_okutma, kapsam_disi, sayilmadi, kasada_yok, beklenen, fark, hareket_gordu, karar)
-    select ${b.id}::int, (x->>0)::int, (x->>1)::int, (x->>2)::timestamptz, (x->>3)::timestamptz, (x->>4)::boolean, (x->>5)::boolean, (x->>6)::boolean, (x->>7)::int, (x->>8)::int, (x->>9)::boolean, x->>10
+    insert into ${sr} (belge_id, urun_id, sayilan, ilk_okutma, son_okutma, kapsam_disi, sayilmadi, kasada_yok, beklenen, fark, hareket_gordu, karar, bolum_hesabi)
+    select ${b.id}::int, (x->>0)::int, (x->>1)::int, (x->>2)::timestamptz, (x->>3)::timestamptz, (x->>4)::boolean, (x->>5)::boolean, (x->>6)::boolean, (x->>7)::int, (x->>8)::int, (x->>9)::boolean, x->>10, x->11
       from jsonb_array_elements(${JSON.stringify(o.satirlar)}::jsonb) as x`);
   const kasaBildirimleri = Object.fromEntries(Object.entries(b.kasaBildirimleri).filter(([tur]) => tur !== "devir"));
   const an = (x: string | null) => (x ? new Date(x) : null);
@@ -300,7 +300,10 @@ async function devirdenGeriAl(tx: Tx, b: Belge, o: DevirOncesi, simdi: Date): Pr
   return r;
 }
 
-/** Sayım satırlarının yeni beklenen miktarı ve farkı (tek sorgu); satırı olmayan ürün sayılmamış satır olarak açılır. Değişen satırların belgeleri */
+/**
+ * Sayım satırlarının yeni beklenen miktarı ve farkı (tek sorgu); satırı olmayan ürün sayılmamış satır olarak açılır. Değişen
+ * satırların belgeleri. Bölüm sayımında kasanın beklediği deponun tamamınındır, satırınki sayılan bölümlerin
+ */
 async function duzeltmeleriYaz(tx: Tx, xs: readonly (readonly [number, number, number, number])[]): Promise<number[]> {
   if (!xs.length) return [];
   const sutun = (i: number) => pgDizi(xs.map((x) => x[i]));
@@ -310,8 +313,12 @@ async function duzeltmeleriYaz(tx: Tx, xs: readonly (readonly [number, number, n
     select x.belge, x.urun, 0, true, false, x.beklenen, x.fark
       from unnest(${sutun(0)}::int[], ${sutun(1)}::int[], ${sutun(2)}::int[], ${sutun(3)}::int[]) as x(belge, urun, beklenen, fark)
      order by x.belge, x.urun
-    on conflict (belge_id, urun_id) do update set beklenen = excluded.beklenen, fark = excluded.fark
-      where (${sr.beklenen}, ${sr.fark}) is distinct from (excluded.beklenen, excluded.fark)
+    on conflict (belge_id, urun_id) do update set
+      beklenen = case when ${sr.bolumHesabi} is null then excluded.beklenen else ${sr.sayilan} - excluded.fark end,
+      fark = excluded.fark,
+      bolum_hesabi = ${sr.bolumHesabi} || jsonb_build_object('duzeltilen', excluded.beklenen)
+      where (${sr.beklenen}, ${sr.fark}) is distinct from (case when ${sr.bolumHesabi} is null then excluded.beklenen else ${sr.sayilan} - excluded.fark end, excluded.fark)
+         or coalesce(${sr.bolumHesabi}->>'duzeltilen', ${sr.bolumHesabi}->>'beklenen')::int <> excluded.beklenen
     returning belge_id`);
   return rows.map((r) => r.belge_id);
 }

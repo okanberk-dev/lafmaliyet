@@ -52,8 +52,9 @@ import { can } from "@/lib/roles";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
+import { bolumSayimiHareketleri, bolumSayimininYerleri } from "./bolum-sayimi";
 import { ACIK_BELGE_DURUMLARI, adKilidi, depoKilitle, subeyiKilitle, yazimKapisi } from "./ic-depo";
-import { bolumAdiniTasi, raflariYaz } from "./raf-kaydi";
+import { bolumAdiniTasi, raflariYaz, type RafSatiri } from "./raf-kaydi";
 import { rafIsaretiniOynat, rafSozleri } from "./raf-yeri";
 import { beklenenGorur, belgeEtiketi, gecmiseYaz, kisiKapisi, korSayimKapsamlari, subeKapisi, tekilIhlali, type Belge, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
 import { adAramasi } from "./urun-arama";
@@ -210,12 +211,14 @@ export async function belgeBolumOzeti(db: Exec, b: Belge): Promise<BelgeBolumler
     .groupBy(o.bolumId);
   const byId = new Map(rows.map((r) => [r.bolumId, { urun: r.urun, adet: Number(r.adet) }]));
   const bos = { urun: 0, adet: 0 };
-  const gorunen = bolumler.filter((x) => !x.arsiv || byId.has(x.id));
+  // Bölüm sayımında yalnız sayılanlar ve (düzeltilecek) okutması olanlar
+  const sayimda = b.sayimBolumleri ? new Set(b.sayimBolumleri.bolumler.map((x) => x.id)) : null;
+  const gorunen = bolumler.filter((x) => (sayimda ? sayimda.has(x.id) : !x.arsiv) || byId.has(x.id));
   if (!gorunen.length) return null;
   return {
     bolumler: gorunen.map((x) => ({ id: x.id, ad: x.ad, arsiv: x.arsiv, ...(byId.get(x.id) ?? bos) })),
     bolumsuz: byId.get(null) ?? bos,
-    varsayilanBolum: b.bolumId,
+    varsayilanBolum: b.sayimBolumleri ? b.sayimBolumleri.varsayilan : b.bolumId,
   };
 }
 
@@ -407,8 +410,8 @@ async function bolumuKilitle(tx: Tx, subeId: string, depoId: unknown, id: unknow
 }
 
 /**
- * Bölümü arşivle: herhangi bir üründe stoğu varsa (`BOLUM_DOLU`) ya da açık bir belge onu varsayılan bölüm olarak ya da canlı bir
- * okutmada kullanıyorsa (`BOLUM_ACIK_BELGE`) arşivlenmez
+ * Bölümü arşivle: herhangi bir üründe stoğu varsa (`BOLUM_DOLU`) ya da açık bir belge onu varsayılan bölüm olarak, sayılacak bölüm
+ * olarak ya da canlı bir okutmada kullanıyorsa (`BOLUM_ACIK_BELGE`) arşivlenmez
  */
 export async function bolumArsivle(kisi: StokKisisi, subeId: string, depoId: unknown, id: unknown, db: DB = getDb()): Promise<KaydedilenBolum> {
   bolumYetkisi(kisi);
@@ -430,7 +433,7 @@ export async function bolumArsivle(kisi: StokKisisi, subeId: string, depoId: unk
         and(
           eq(b.branchId, sube.id),
           inArray(b.durum, [...ACIK_BELGE_DURUMLARI]),
-          sql`(${b.bolumId} = ${r.id} or exists (select 1 from ${o} where ${o.belgeId} = ${b.id} and ${o.bolumId} = ${r.id} and ${o.geriAlinan} is null
+          sql`(${b.bolumId} = ${r.id} or ${b.sayimBolumleri}->'bolumler' @> ${JSON.stringify([{ id: r.id }])}::jsonb or exists (select 1 from ${o} where ${o.belgeId} = ${b.id} and ${o.bolumId} = ${r.id} and ${o.geriAlinan} is null
             and not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)))`,
         ),
       )
@@ -501,8 +504,8 @@ export interface SuzgecSayimi {
 /** Bir bölümün (ya da Bölümsüz'ün) içindekiler, ürün adına göre */
 export interface Bolumdekiler {
   urunler: BolumdekiUrun[];
-  /** Kör sayımın bu kişiden gizlediği ürün sayısı (adları ve adetleri yanıtta yok) */
-  gizli: number;
+  /** Bu kişiden ürün gizleyen sayım sürüyor. Kaç ürün gizlendiği, hiç gizlenip gizlenmediği söylenmez: sayana stoğu ele verir */
+  gizli: boolean;
   /** Depoda açık sayım var: taşınmaz */
   sayimda: boolean;
   /** Bu deponun kasayı bekleyen onaylı belgesi */
@@ -565,7 +568,7 @@ async function kasayiBekleyenler(db: Exec, subeId: string, depoId: number): Prom
 }
 
 /** Kasanın son gerçek özetindeki depo miktarları (ürün, miktar); dağılım bildirilmediyse null. `kilit`: taşıma sürerken değişmesin */
-async function depoMiktarlari(db: Exec, subeId: string, depoId: number, kilit = false): Promise<[number, number][] | null> {
+export async function depoMiktarlari(db: Exec, subeId: string, depoId: number, kilit = false): Promise<[number, number][] | null> {
   const o = s.magazaStokOzetleri;
   const q = db.select({ depoBakiyeleri: o.depoBakiyeleri }).from(o).where(and(eq(o.branchId, subeId), eq(o.egitim, false)));
   const [oz] = await (kilit ? q.for("share") : q);
@@ -584,7 +587,7 @@ export const urunEtiketi = (u: { ad: string; nitelikler: unknown }) => [u.ad, ni
  *
  * Sayılan sayımlar: kasada gerçekten uygulanmış olanlar (devirde gerçek olan deneme sayımı da); iptal, süren, bekleyen ve hâlâ
  * denemede duran değil. Deponun kendi sayımı her zaman; satış alanının sayımı yalnız ürünü ondan sonra uygulanan bir transfer bu
- * depoya getirdiyse. Reddedilen ya da kasanın uygulamadığı satırın okutması sayılmaz
+ * depoya getirdiyse. Bölüm sayımı da değil: okuttuğu mal zaten bölümüne yazılmıştır. Reddedilen ya da kasanın uygulamadığı satırın okutması sayılmaz
  */
 async function yerlesimleriOku(db: DB, subeId: string, depoId: number, adet: ReadonlyMap<number, number>) {
   const ids = [...adet.keys()];
@@ -593,7 +596,7 @@ async function yerlesimleriOku(db: DB, subeId: string, depoId: number, adet: Rea
     db.execute(sql`
       with b as (
         select b.id, b.depo_id, b.uygulandi_at from magaza_stok_belgeleri b
-        where b.branch_id = ${subeId} and b.tur = 'sayim' and b.durum = 'uygulandi' and b.egitim is not true and (b.depo_id = ${depoId} or b.depo_id is null)
+        where b.branch_id = ${subeId} and b.tur = 'sayim' and b.durum = 'uygulandi' and b.egitim is not true and b.sayim_bolumleri is null and (b.depo_id = ${depoId} or b.depo_id is null)
       ), n as (
         select o.belge_id, o.urun_id, nullif(btrim(o.bolum), '') raf, sum(o.adet) adet, max(o.zaman) zaman
         from b join magaza_stok_okutmalari o on o.belge_id = b.id
@@ -643,7 +646,7 @@ async function yerlesimleriOku(db: DB, subeId: string, depoId: number, adet: Rea
 
 /**
  * Kaynakta ne var (`stok.say`): bölümün ya da Bölümsüz'ün (`null`) taşınabilecek ürünleri ve adetleri. Kör sayımın bu kişiden
- * gizlediği ürün listede yoktur, yalnız sayısı döner. Bölümsüz'de ürünün uygulanmış sayımlarda okutulduğu yerler de (`yerlesim`)
+ * gizlediği ürün listede yoktur, sayısı da söylenmez. Bölümsüz'de ürünün uygulanmış sayımlarda okutulduğu yerler de (`yerlesim`)
  */
 export async function bolumdekiler(kisi: StokKisisi, subeId: string, depoId: unknown, kaynakBolumId: unknown, db: DB = getDb()): Promise<Bolumdekiler> {
   const sube = await tasimaKapisi(db, kisi, subeId, false);
@@ -683,7 +686,7 @@ export async function bolumdekiler(kisi: StokKisisi, subeId: string, depoId: unk
       ...(bekleyen.urunler.has(x.id) ? { bekliyor: true as const } : {}),
       ...(yerlesim?.yerlesimler.has(x.id) ? { yerlesim: yerlesim.yerlesimler.get(x.id)! } : {}),
     })),
-    gizli: rows.length - gorunen.length,
+    gizli: sayimlar.length > 0,
     sayimda,
     bekleyen: bekleyen.belge,
     dagilim: miktarlar !== null,
@@ -725,8 +728,6 @@ export interface GecmisTasima {
   /** Bu kişinin görebildiği ürünler ve adetleri */
   urun: number;
   adet: number;
-  /** Kör sayımın bu kişiden gizlediği ürün sayısı */
-  gizli: number;
 }
 
 /** Bir sayfada en çok taşıma */
@@ -756,9 +757,9 @@ async function tasimaSatirlari(db: DB, subeId: string, islemler: readonly string
 
 /**
  * Deponun yapılmış taşımaları, en yenisi önce (`stok.say`); geri alma da ayrı bir taşımadır. `once` önceki sayfanın `sonraki`'si.
- * Kör sayımın gizlediği ürün adedi ve ürün sayısına girmez, yalnız kaç tane olduğu yazar
+ * Kör sayımın gizlediği ürün adedi ve ürün sayısına girmez; `gizli` yalnız böyle bir sayımın sürdüğünü söyler
  */
-export async function bolumTasimalari(kisi: StokKisisi, subeId: string, depoId: unknown, once: unknown = null, db: DB = getDb()): Promise<{ tasimalar: GecmisTasima[]; sonraki: number | null }> {
+export async function bolumTasimalari(kisi: StokKisisi, subeId: string, depoId: unknown, once: unknown = null, db: DB = getDb()): Promise<{ tasimalar: GecmisTasima[]; gizli: boolean; sonraki: number | null }> {
   const { sube, depo } = await gecmisDeposu(db, kisi, subeId, depoId);
   const sinir = typeof once === "number" && Number.isSafeInteger(once) && once > 0 ? once : null;
   const rows = (await db.execute(sql`
@@ -775,12 +776,13 @@ export async function bolumTasimalari(kisi: StokKisisi, subeId: string, depoId: 
     order by g.sira desc
   `)) as unknown as { islem_id: string; sira: number; an: number; kaynak: number | null; hedef: number | null; kaynak_ad: string | null; kaynak_arsiv: boolean; hedef_ad: string | null; hedef_arsiv: boolean; kisi: string | null }[];
   const sayfa = rows.slice(0, GECMIS_TASIMA_ADIMI);
-  if (!sayfa.length) return { tasimalar: [], sonraki: null };
+  if (!sayfa.length) return { tasimalar: [], gizli: false, sonraki: null };
   const [satirlar, sayimlar] = await Promise.all([tasimaSatirlari(db, sube.id, sayfa.map((r) => r.islem_id)), gizleyenSayimlar(db, kisi, sube.id)]);
-  const toplam = new Map<string, { urun: number; adet: number; gizli: number }>();
+  const toplam = new Map<string, { urun: number; adet: number }>();
   for (const x of satirlar) {
-    const t = toplam.get(x.islemId!) ?? { urun: 0, adet: 0, gizli: 0 };
-    toplam.set(x.islemId!, stokGizli(false, sayimlar, x) ? { ...t, gizli: t.gizli + 1 } : { ...t, urun: t.urun + 1, adet: t.adet + Number(x.adet) });
+    if (stokGizli(false, sayimlar, x)) continue;
+    const t = toplam.get(x.islemId!) ?? { urun: 0, adet: 0 };
+    toplam.set(x.islemId!, { urun: t.urun + 1, adet: t.adet + Number(x.adet) });
   }
   return {
     tasimalar: sayfa.map((r) => ({
@@ -789,21 +791,21 @@ export async function bolumTasimalari(kisi: StokKisisi, subeId: string, depoId: 
       kisi: r.kisi,
       kaynak: r.kaynak === null ? null : { ad: r.kaynak_ad!, arsiv: r.kaynak_arsiv },
       hedef: r.hedef === null ? null : { ad: r.hedef_ad!, arsiv: r.hedef_arsiv },
-      ...(toplam.get(r.islem_id) ?? { urun: 0, adet: 0, gizli: 0 }),
+      ...(toplam.get(r.islem_id) ?? { urun: 0, adet: 0 }),
     })),
+    gizli: sayimlar.length > 0,
     sonraki: rows.length > sayfa.length ? Number(sayfa[sayfa.length - 1].sira) : null,
   };
 }
 
-/** Bir taşımanın ürünleri, ada göre (`stok.say`); kör sayımın gizlediği ürünün yalnız sayısı. `sira`: `GecmisTasima.sira` */
-export async function bolumTasimasininUrunleri(kisi: StokKisisi, subeId: string, sira: unknown, db: DB = getDb()): Promise<{ urunler: { id: number; ad: string; adet: number }[]; gizli: number }> {
+/** Bir taşımanın ürünleri, ada göre (`stok.say`); kör sayımın gizlediği ürün yok. `sira`: `GecmisTasima.sira` */
+export async function bolumTasimasininUrunleri(kisi: StokKisisi, subeId: string, sira: unknown, db: DB = getDb()): Promise<{ urunler: { id: number; ad: string; adet: number }[] }> {
   const sube = await tasimaKapisi(db, kisi, subeId, false);
   const h = s.magazaStokBolumHareketleri;
   const [satir] = typeof sira === "number" && Number.isSafeInteger(sira) && sira > 0 ? await db.select({ islemId: h.islemId }).from(h).where(and(eq(h.id, sira), eq(h.branchId, sube.id))) : [];
-  if (!satir?.islemId) return { urunler: [], gizli: 0 };
+  if (!satir?.islemId) return { urunler: [] };
   const [satirlar, sayimlar] = await Promise.all([tasimaSatirlari(db, sube.id, [satir.islemId]), gizleyenSayimlar(db, kisi, sube.id)]);
-  const gorunen = satirlar.filter((x) => !stokGizli(false, sayimlar, x));
-  return { urunler: gorunen.map((x) => ({ id: x.id, ad: urunEtiketi(x), adet: Number(x.adet) })), gizli: satirlar.length - gorunen.length };
+  return { urunler: satirlar.filter((x) => !stokGizli(false, sayimlar, x)).map((x) => ({ id: x.id, ad: urunEtiketi(x), adet: Number(x.adet) })) };
 }
 
 /** Ürünün bir depodaki bölümleri ve düzeltilecek adet */
@@ -1025,15 +1027,15 @@ const belgeDepolari = (b: Pick<Belge, "depoId" | "hedefDepoId">): number[] => [.
 /**
  * Kasanın uyguladığı belgeyi depolarının bölümlerine yazar (`bolumlereAyir`'ın kayıt noktasında): depolar kimlik sırasıyla kilitlenir,
  * bölümü olmayan depoda bir şey yapılmaz. Yalnız belgenin kendi satırlarında olup kasanın uyguladığı ürünler; bildirimin tanınmayan
- * kimliği hiçbir satır yazmaz
+ * kimliği hiçbir satır yazmaz. Bölüm sayımında ürünlerin sayımdan sonraki yerlerini döner (çağıran kendi kayıt noktasında yazar)
  */
-async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge, devir?: DevirAyrimi): Promise<void> {
+async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge, devir?: DevirAyrimi): Promise<readonly RafSatiri[]> {
   const depolar = belgeDepolari(b).filter((x) => !devir || devir.depolar.has(x));
   const d = s.magazaDepolari;
   for (const id of depolar) await tx.select({ id: d.id }).from(d).where(and(eq(d.id, id), eq(d.branchId, b.branchId))).for("update");
   const t = s.magazaDepoBolumleri;
   const bolumler = await tx.select({ id: t.id, depoId: t.depoId }).from(t).where(and(eq(t.branchId, b.branchId), inArray(t.depoId, depolar)));
-  if (!bolumler.length) return;
+  if (!bolumler.length) return [];
   const bolumlerOf = (depoId: number) => bolumler.filter((x) => x.depoId === depoId).map((x) => x.id);
   // Devirden önceki onayına dönen sayımda, onaydan sonra gelen okutma belgede durur ama satırlarında yoktur (stok-devir.ts)
   const okutmalar = await belgeBolumOkutmalari(tx, b.id, devir && b.tur === "sayim" ? b.onaylandiAt : null);
@@ -1043,7 +1045,12 @@ async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge, devir?:
   /** Kasanın bu depo için bildirdiği yeni miktarlar */
   const bakiyeOf = (depoId: number) => new Map((g.depoBakiyeleri ?? []).filter(([x]) => x === depoId).map(([, u, q]) => [u, q]));
 
-  if (b.tur === "sayim") {
+  let yerler: readonly RafSatiri[] = [];
+  if (b.sayimBolumleri) {
+    const r = await bolumSayimiHareketleri(tx, b, g);
+    hareketler.push(...r.hareketler);
+    yerler = r.yerler;
+  } else if (b.tur === "sayim") {
     if (b.depoId !== null) hareketler.push(...(await sayimHareketleri(tx, b, g, bolumlerOf(b.depoId), bakiyeOf(b.depoId), okutmalar, simdi, devir?.oncekiler)));
   } else {
     const sr = s.magazaStokBelgeSatirlari;
@@ -1069,6 +1076,7 @@ async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge, devir?:
   }
   const satirlar = hareketler.map((x) => ({ branchId: b.branchId, belgeId: b.id, ...x }));
   for (let i = 0; i < satirlar.length; i += 1000) await tx.insert(s.magazaStokBolumHareketleri).values(satirlar.slice(i, i + 1000));
+  return yerler;
 }
 
 /**
@@ -1079,7 +1087,8 @@ async function belgeBolumleriniIsle(tx: Tx, b: Belge, g: UygulananBelge, devir?:
 export async function bolumlereAyir(tx: Tx, kim: { id: number | null; name: string }, b: Belge, g: UygulananBelge, devir?: DevirAyrimi): Promise<void> {
   if (b.depoId === null && b.hedefDepoId === null) return;
   try {
-    await tx.transaction((ic) => belgeBolumleriniIsle(ic, b, g, devir));
+    const yerler = await tx.transaction((ic) => belgeBolumleriniIsle(ic, b, g, devir));
+    await bolumSayimininYerleri(tx, kim, b, yerler);
   } catch (e) {
     console.error(`[stok belgesi] belge ${b.id} bölümlere ayrılamadı:`, gunlukHatasi(e));
     await gecmiseYaz(tx, kim, b.branchId, "Belge bölümlere ayrılamadı", `${belgeEtiketi(b)}: deponun toplamı doğru; belgenin stoğu "Bölümsüz"de görünür`);

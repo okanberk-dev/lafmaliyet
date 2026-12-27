@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 
+import { hesabaGiren } from "@/lib/perakende/bolum-sayimi";
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { depoBakiyeleriOku, yerBakiyeleri } from "@/lib/perakende/ic-depo";
 import { baskaSayimlar, eksiNotu, kodSonradanTaninir, SAYIM_PENCERESI, stogaGirmedi, UNUTULAN_SATIR_EN_COK, unutulanAramasi, type BaskaSayim, type OkutmaOzeti, type SatirNotu, type SonrakiStok, type UnutulanOkutma } from "@/lib/perakende/sayilmayan-satir";
@@ -9,7 +10,9 @@ import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
+import { tamamiMi } from "./bolum-sayimi";
 import { denemedeKalanlar } from "./deneme-uyarisi";
+import { depolarinBolumleri } from "./depo-bolumu";
 import { barkodlariEsle, belgeKapisi, BELGE_YOK, kisiKapisi, type FarkSatiri, type StokKisisi } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
 
@@ -228,9 +231,20 @@ export async function iptalOzeti(kisi: StokKisisi, belgeId: unknown, db: DB = ge
 
 const pgSayilar = (l: readonly number[]) => `{${l.join(",")}}`;
 
+/** Deponun yalnız bir kısmını sayan bölüm sayımları, saydıkları bölümlerle: öbür bölümdeki okutma onlarla sayılmış olmaz */
+async function kismiSayimlar(db: DB, b: Belge, sayimlar: readonly number[]): Promise<{ belge_id: number; bolumler: number[] }[]> {
+  if (b.depoId === null || !sayimlar.length) return [];
+  const t = s.magazaStokBelgeleri;
+  const rows = await db.select({ id: t.id, sb: t.sayimBolumleri }).from(t).where(and(inArray(t.id, [...sayimlar]), isNotNull(t.sayimBolumleri)));
+  if (!rows.length) return [];
+  const bolumler = await depolarinBolumleri(db, b.branchId, [b.depoId]);
+  return rows.flatMap(({ id, sb }) => (tamamiMi(sb!, bolumler) ? [] : [{ belge_id: id, bolumler: hesabaGiren(sb!) }]));
+}
+
 /**
  * Belgenin sayfasında yazılacak unutulan okutmalar (hangi sayımlara bakılacağı `unutulanAramasi`'nda); yoksa null. Ürün birkaç
- * iptal edilen sayımda okutulduysa bir kez, son okutulduğu sayımdaki adediyle. Yalnız bilgi: onayı durdurmaz, hiçbir şey yazmaz
+ * iptal edilen sayımda okutulduysa bir kez, son okutulduğu sayımdaki adediyle. Bölüm sayımı yalnız saydığı bölümlerdeki okutmanın
+ * yerine geçer. Yalnız bilgi: onayı durdurmaz, hiçbir şey yazmaz
  */
 export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<UnutulanOkutma | null> {
   const b = await sayimOku(db, kisi, belgeId, subeId);
@@ -243,16 +257,22 @@ export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, sube
   const taninir = arama.sayan.filter((id) => kodSonradanTaninir(durum.get(id)!));
   const taninan = [...(await sonradanTaninan(db, b.branchId, [...arama.kaynak, ...taninir]))].map(([kod, urun_id]) => ({ kod, urun_id }));
   const sonraki = [...arama.sayan, ...arama.deneme];
+  const kismi = await kismiSayimlar(db, b, arama.sayan);
   const o = s.magazaStokOkutmalari;
   const u = s.perakendeUrunler;
   const rows = (await db.execute(sql`
     with taninan as (select kod, urun_id from jsonb_to_recordset(${JSON.stringify(taninan)}::text::jsonb) as t(kod text, urun_id int)),
-    net as materialized (
+    kismi as (select belge_id, bolumler from jsonb_to_recordset(${JSON.stringify(kismi)}::text::jsonb) as k(belge_id int, bolumler int[])),
+    bolumde as (
       select ${o.belgeId} as belge_id, coalesce(${o.urunId}, t.urun_id) as urun_id,
-             coalesce(coalesce(${o.urunId}, t.urun_id)::text, 'kod:' || ${okutmaKodu}) as anahtar, sum(${o.adet})::int as adet
+             coalesce(coalesce(${o.urunId}, t.urun_id)::text, 'kod:' || ${okutmaKodu}) as anahtar, coalesce(${o.bolumId}, 0) as bolum, sum(${o.adet})::int as adet
       from ${o} left join taninan t on ${o.urunId} is null and t.kod = ${okutmaKodu}
       where ${o.belgeId} = any(${pgSayilar(arama.kaynak)}::int[])
-      group by 1, 2, 3 having sum(${o.adet}) > 0
+      group by 1, 2, 3, 4
+    ),
+    net as materialized (
+      select belge_id, urun_id, anahtar, sum(adet)::int as adet, array_agg(bolum) filter (where adet > 0) as bolumler
+      from bolumde group by 1, 2, 3 having sum(adet) > 0
     ),
     sayilan as materialized (
       select x.belge_id, x.anahtar from (
@@ -268,7 +288,12 @@ export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, sube
       select distinct on (n.anahtar) n.belge_id, n.urun_id, n.adet,
              exists (select 1 from sayilan y where y.anahtar = n.anahtar and y.belge_id > n.belge_id) as deneme
       from net n
-      where not exists (select 1 from sayilan y where y.anahtar = n.anahtar and y.belge_id > n.belge_id and y.belge_id = any(${pgSayilar(arama.sayan)}::int[]))
+      where exists (
+        select 1 from unnest(n.bolumler) x(bolum) where not exists (
+          select 1 from sayilan y left join kismi k on k.belge_id = y.belge_id
+          where y.anahtar = n.anahtar and y.belge_id > n.belge_id and y.belge_id = any(${pgSayilar(arama.sayan)}::int[]) and (k.belge_id is null or x.bolum = any(k.bolumler))
+        )
+      )
       order by n.anahtar, n.belge_id desc
     )
     select x.belge_id as "belgeId", x.urun_id as "urunId", x.adet as "adet", x.deneme as "deneme", ${u.ad} as "ad", ${u.barkod} as "barkod", ${u.nitelikler} as "nitelikler"

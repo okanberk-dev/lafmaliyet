@@ -46,9 +46,10 @@ import { kutuyuBosalt } from "./kutu-deger";
 
 /**
  * Okunamayan koda ekranın tutumu (altındaki okutma kutuları için): `taniyor` kataloğun bildiği kodu okutma saydırır
- * (geri-bildirim.ts › taninanOkutma), `onHata` öbürlerinin nedenini ekrana yazdırır. Verilmeyen ekranda kutu eskisi gibi
+ * (geri-bildirim.ts › taninanOkutma), `onHata` öbürlerinin nedenini ekrana yazdırır, `almaz` ekran okutma yazmazken hata sesi
+ * çaldırır. Verilmeyen ekranda kutu eskisi gibi
  */
-export const OkunamayanKod = createContext<{ taniyor: (kod: string) => boolean; onHata: (hata: OkutmaHatasi) => void } | null>(null);
+export const OkunamayanKod = createContext<{ taniyor: (kod: string) => boolean; onHata: (hata: OkutmaHatasi) => void; almaz?: () => boolean } | null>(null);
 
 export interface OkutmaKutusuProps {
   /** Metinlerin dili (şubenin dili) */
@@ -74,6 +75,8 @@ export interface OkutmaKutusuProps {
   autoFocus?: boolean;
   /** "Kamerayla okut" düğmesi (KP-47b; varsayılan false): yalnız okuyucunun etkin olduğu mağaza ekranlarında */
   kamera?: boolean;
+  /** Kamera şimdilik beklesin: yalnız düğmesi (ve penceresi) kalkar, kutu aynı öğe kalır; dinleyicileri ve odağı kaybolmaz */
+  kameraBekler?: boolean;
   /**
    * Kamera penceresinin görünümü (sürekli ya da tek seferlik; liste, adetler ve durum satırı ekrandan). Verilmezse bugünkü
    * gibi sürekli ve listesiz
@@ -107,6 +110,7 @@ export function OkutmaKutusu({
   odakta = true,
   autoFocus = true,
   kamera = false,
+  kameraBekler = false,
   kameraGorunumu,
   kameraOtomatik = false,
   disabled = false,
@@ -120,9 +124,10 @@ export function OkutmaKutusu({
   const okunamayan = useContext(OkunamayanKod);
   const onHata = kutununHatasi ?? okunamayan?.onHata;
   const taniyor = okunamayan?.taniyor;
-  const geriCagir = useRef({ onOkut, onHata, taniyor, ses, titresim, tekrarSustur, elle, odakta, disabled, dil });
+  const almaz = okunamayan?.almaz;
+  const geriCagir = useRef({ onOkut, onHata, taniyor, almaz, ses, titresim, tekrarSustur, elle, odakta, disabled, dil });
   useEffect(() => {
-    geriCagir.current = { onOkut, onHata, taniyor, ses, titresim, tekrarSustur, elle, odakta, disabled, dil };
+    geriCagir.current = { onOkut, onHata, taniyor, almaz, ses, titresim, tekrarSustur, elle, odakta, disabled, dil };
   });
   /** Kutunun işleyicisi: elle, dize biçimi ve kamera aynı susturma hafızasını paylaşır */
   const isleyiciRef = useRef<OkutmaIsleyici | null>(null);
@@ -226,7 +231,8 @@ export function OkutmaKutusu({
       window.removeEventListener("pointerdown", isaretci, { capture: true });
       window.removeEventListener("keydown", klavye, { capture: true });
     };
-  }, [isle]);
+    // `kamera` değişince kutu yeni bir öğedir: dinleyiciler ona da bağlanır
+  }, [isle, kamera]);
 
   /** Kamera penceresi kapandı: odak okutma kutusuna döner (DataWedge'in dize biçimi kutuya gelsin) */
   const kameraKapandi = useCallback(() => kutu.current?.focus({ preventScroll: true }), []);
@@ -285,7 +291,7 @@ export function OkutmaKutusu({
   return (
     <div className={cn("flex items-center gap-2", className)}>
       {kutuOgesi}
-      <KameraDugmesi dil={dil} onKod={kameradan} gorunum={kameraGorunumu} otomatik={kameraOtomatik} disabled={disabled} onKapandi={kameraKapandi} etiketli />
+      {kameraBekler ? null : <KameraDugmesi dil={dil} onKod={kameradan} gorunum={kameraGorunumu} otomatik={kameraOtomatik} disabled={disabled} onKapandi={kameraKapandi} etiketli />}
     </div>
   );
 }

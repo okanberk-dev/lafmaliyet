@@ -232,7 +232,7 @@ export interface DepoBolumuMetinleri {
     bolumluYok: string;
     yukleniyor: string;
     listeHatasi: string;
-    gizli: (n: number) => string;
+    gizli: string;
     bekleyen: (n: number) => string;
     bekliyor: string;
     /** Bölümsüz'ü eksiye düşen ürün */
@@ -291,7 +291,7 @@ export interface DepoBolumuMetinleri {
       yerAdedi: (urun: string, yer: string) => string;
       fazla: (n: number) => string;
     };
-    gecmis: { baslik: string; aciklama: string; bos: string; hata: string; dahaEski: string; urunler: string; gizli: (n: number) => string; satir: (kaynak: string, hedef: string) => string; toplam: (urun: number, adet: number) => string };
+    gecmis: { baslik: string; aciklama: string; bos: string; hata: string; dahaEski: string; urunler: string; satir: (kaynak: string, hedef: string) => string; toplam: (urun: number, adet: number) => string };
   };
 }
 
@@ -439,7 +439,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       bolumluYok: "Bölümü olan depo yok: önce Depolar'da deponun bölümlerini ekleyin",
       yukleniyor: "Yükleniyor…",
       listeHatasi: "Liste yüklenemedi. Yeniden deneyin",
-      gizli: (n) => `Sayım sürdüğü için ${tr(n)} ürün gösterilmiyor`,
+      gizli: "Sayım sürüyor: sayılan ürünler burada görünmez",
       bekleyen: (n) => `${tr(n)} belge kasayı bekliyor: kasa açıksa en çok 10 dakika, kapalıysa açılınca`,
       bekliyor: "Belgesi kasayı bekliyor",
       onarim: (urun, n) => `${urun}: bölümlerde depodakinden ${tr(n)} adet fazla görünüyor. Hangi bölümden alındı?`,
@@ -513,7 +513,6 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
         hata: "Geçmiş yüklenemedi. Yeniden deneyin",
         dahaEski: "Daha eskiler",
         urunler: "Ürünler",
-        gizli: (n) => `Sayım sürdüğü için ${tr(n)} ürün gösterilmiyor`,
         satir: (a, b) => `${a} → ${b}`,
         toplam: (u, n) => `${tr(u)} ürün, ${tr(n)} adet`,
       },
@@ -662,7 +661,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       bolumluYok: "No stockroom has sections: first add them under Stockrooms",
       yukleniyor: "Loading…",
       listeHatasi: "Couldn't load the list. Try again",
-      gizli: (n) => `${urunler(n)} ${n === 1 ? "isn't" : "aren't"} shown because a count is open`,
+      gizli: "A count is open: products being counted aren't shown here",
       bekleyen: (n) => `${en(n)} ${n === 1 ? "document is" : "documents are"} waiting for the till: 10 minutes at most while it is on, otherwise when it is switched on`,
       bekliyor: "Its document is waiting for the till",
       onarim: (urun, n) => `${urun}: the sections show ${en(n)} more than the stockroom has. Which section was it taken from?`,
@@ -736,7 +735,6 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
         hata: "Couldn't load the past moves. Try again",
         dahaEski: "Older moves",
         urunler: "Products",
-        gizli: (n) => `${urunler(n)} ${n === 1 ? "isn't" : "aren't"} shown because a count is open`,
         satir: (a, b) => `${a} → ${b}`,
         toplam: (u, n) => `${urunler(u)}, ${adetler(n)}`,
       },

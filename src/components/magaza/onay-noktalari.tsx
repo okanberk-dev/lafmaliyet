@@ -28,6 +28,8 @@ export function OnayNoktalariBlogu({
   dil,
   yerel,
   yol,
+  onGor,
+  isaretOf,
 }: {
   noktalar: OnayNoktalari;
   /** Sayılmayanlar için seçim; Sıfırla'nın noktası yalnız o seçiliyken */
@@ -38,6 +40,10 @@ export function OnayNoktalariBlogu({
   yerel: string;
   /** Sayımın sayfası: satırlar fark listesinin süzgecinde */
   yol: string;
+  /** Bölüm sayımı: satırlar aynı ekranın listesinde, adres değişmez */
+  onGor?: (suzgec: GorulenSatirlar) => void;
+  /** Bölüm sayımının işaretleri ürünlere de bağlıdır (src/lib/perakende/bolum-onayi.ts) */
+  isaretOf?: (ad: OnayIsareti) => string | null;
 }) {
   const m = onayNoktalariMetni[dil];
   const om = onayMetinleri(dil);
@@ -46,7 +52,7 @@ export function OnayNoktalariBlogu({
   /** İşaret isteyen nokta yoksa kart bilgidir: uyarı rengi de simgesi de yok */
   const uyari = gerekenIsaretler(noktalar, karar).length > 0;
   const kutu = (ad: OnayIsareti, etiket: string) => {
-    const isaret = noktaIsareti(n, ad);
+    const isaret = isaretOf ? isaretOf(ad) : noktaIsareti(n, ad);
     return isaret ? <Checkbox label={etiket} checked={isaretli.includes(isaret)} onChange={(e) => isaretle(isaret, e.target.checked)} className="min-h-11 py-1 font-medium" data-onay-isareti={ad} /> : null;
   };
   return (
@@ -58,7 +64,7 @@ export function OnayNoktalariBlogu({
       <ul className="flex flex-col divide-y divide-line-strong">
         {n.azalan ? (
           <Nokta ad="azalan" cumle={m.azalan.cumle(n.azalan.urun, n.azalan.adet)} oneri={m.azalan.oneri}>
-            <Satirlar yol={yol} suzgec="azalan">
+            <Satirlar yol={yol} onGor={onGor} suzgec="azalan">
               {m.azalan.gor}
             </Satirlar>
             {kutu("azalan", m.azalan.isaret(n.azalan.urun))}
@@ -66,14 +72,14 @@ export function OnayNoktalariBlogu({
         ) : null}
         {n.artan ? (
           <Nokta ad="artan" cumle={m.artan.cumle(n.artan.urun)}>
-            <Satirlar yol={yol} suzgec="artan">
+            <Satirlar yol={yol} onGor={onGor} suzgec="artan">
               {m.artan.gor}
             </Satirlar>
           </Nokta>
         ) : null}
         {n.bilinmeyen ? (
           <Nokta ad="bilinmeyen" cumle={m.bilinmeyen.cumle(n.bilinmeyen.kod, n.bilinmeyen.adet)} oneri={m.bilinmeyen.oneri}>
-            <Satirlar yol={yol} suzgec="bilinmeyen">
+            <Satirlar yol={yol} onGor={onGor} suzgec="bilinmeyen">
               {m.bilinmeyen.gor}
             </Satirlar>
             {kutu("bilinmeyen", m.bilinmeyen.isaret(n.bilinmeyen.adet))}
@@ -81,7 +87,7 @@ export function OnayNoktalariBlogu({
         ) : null}
         {n.kasadaYok ? (
           <Nokta ad="kasada_yok" cumle={m.kasadaYok.cumle(n.kasadaYok.urun)} oneri={m.kasadaYok.oneri}>
-            <Satirlar yol={yol} suzgec="kasada_yok">
+            <Satirlar yol={yol} onGor={onGor} suzgec="kasada_yok">
               {m.kasadaYok.gor}
             </Satirlar>
             {kutu("kasada_yok", m.kasadaYok.isaret(n.kasadaYok.urun))}
@@ -89,7 +95,7 @@ export function OnayNoktalariBlogu({
         ) : null}
         {n.hesapsiz ? (
           <Nokta ad="hesapsiz" cumle={m.hesapsiz.cumle(n.hesapsiz.urun)} oneri={m.hesapsiz.oneri}>
-            <Satirlar yol={yol} suzgec="hesapsiz">
+            <Satirlar yol={yol} onGor={onGor} suzgec="hesapsiz">
               {m.hesapsiz.gor}
             </Satirlar>
             {kutu("hesapsiz", m.hesapsiz.isaret(n.hesapsiz.urun))}
@@ -107,7 +113,7 @@ export function OnayNoktalariBlogu({
                 ))}
               </div>
             ) : null}
-            <Satirlar yol={yol} suzgec="sayilmayan">
+            <Satirlar yol={yol} onGor={onGor} suzgec="sayilmayan">
               {m.sifirla.gor}
             </Satirlar>
             {kutu("sifirla", m.sifirla.isaret(n.sifirla.urun))}
@@ -194,7 +200,15 @@ function Nokta({ ad, cumle, oneri, children }: { ad: string; cumle: string; oner
   );
 }
 
-function Satirlar({ yol, suzgec, children }: { yol: string; suzgec: NoktaSuzgeci | "bilinmeyen" | "kasada_yok" | "sayilmayan"; children: ReactNode }) {
+export type GorulenSatirlar = NoktaSuzgeci | "bilinmeyen" | "kasada_yok" | "sayilmayan";
+
+function Satirlar({ yol, onGor, suzgec, children }: { yol: string; onGor?: (suzgec: GorulenSatirlar) => void; suzgec: GorulenSatirlar; children: ReactNode }) {
+  if (onGor)
+    return (
+      <button type="button" onClick={() => onGor(suzgec)} className={cn(BAGLANTI, "cursor-pointer")} data-nokta-satirlari={suzgec}>
+        {children}
+      </button>
+    );
   return (
     <Link href={`${yol}?suzgec=${suzgec}#fark`} className={BAGLANTI} data-nokta-satirlari={suzgec}>
       {children}

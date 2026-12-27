@@ -309,7 +309,7 @@ async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly Okun
     barkodla,
     skuyla: new Map([...skuyla].map(([kod, r]) => [kod, urun(r)])),
     mevcut,
-    kapsam: b.kapsam === "bolum" ? (b.kapsamKategoriler ?? []) : null,
+    kapsam: b.kapsam === "bolum" && !b.sayimBolumleri ? (b.kapsamKategoriler ?? []) : null,
     oncekiler: new Map(onceki.asillar.map((a) => [a.id, oncekiOlay(a)])),
     kimlik: (satir, kusak) => uuidBicimi(sha256(olayKimligiTohumu(b.id, dosyaOzeti, satir, kusak))),
     simdi,

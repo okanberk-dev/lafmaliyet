@@ -6,9 +6,10 @@ import { DilKoku } from "@/components/dil/dil-koku";
 import { SayimAcFormu } from "@/components/magaza/sayim-ac-formu";
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
-import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { acikSayimYolu, MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
+import { bolumSecenekleri } from "@/server/perakende/depo-bolumu";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { acikSayim, acilisBekleniyor, acilisSecilebilir, sayimKategorileri } from "@/server/perakende/stok-belgesi";
 import { selectedBranchRow } from "@/server/branch-scope";
@@ -26,18 +27,21 @@ export async function generateMetadata(): Promise<Metadata> {
  * Sayım aç (KP-48a): tam ya da kategori (KP-20 kataloğunun kategori yollarından ağaç). Açılış sayımı yalnız yetkiliye
  * (`stok.onay`) ve şubede uygulanmış sayım yokken görünür; veri katmanı ayrıca denetler. Uygulanmış sayım yokken başka sayım
  * açan herkes uyarılır (onaylanınca açılış sayımı kapanır). Açık sayım varsa ona gider. Sayılan
- * yer yalnız İç depolar açık, kasa depoları biliyor ve etkin depo varken (depoSecenekleri boşsa form bugünkü gibi)
+ * yer yalnız İç depolar açık, kasa depoları biliyor ve etkin depo varken (depoSecenekleri boşsa form bugünkü gibi). Bölüm sayımı
+ * bölümü olan depo varken; `?depo=&bolum=`: deponun bölümler sayfasındaki "Bu bölümü say"
  */
-export default function SayimAcPage() {
+export default function SayimAcPage({ searchParams }: PageProps<"/panel/magaza/sayim/yeni">) {
   return (
     <Suspense fallback={<PageSkeleton rows={6} />}>
-      <Icerik />
+      <Icerik searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Icerik() {
-  const k = await magazaKapisi();
+const kimlikOku = (v: string | string[] | undefined) => (typeof v === "string" && /^[1-9]\d{0,8}$/.test(v) ? Number(v) : null);
+
+async function Icerik({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [k, q] = await Promise.all([magazaKapisi(), searchParams]);
   const m = sayimMetinleri(k.dil);
   if (!k.acik)
     return (
@@ -48,13 +52,15 @@ async function Icerik() {
     );
   const kisi = stokKisisiOf(k.me);
   const acik = await acikSayim(kisi, k.sube.id);
-  if (acik) redirect(`${MAGAZA_SAYIM_YOLU}/${acik}`);
+  if (acik) redirect(acikSayimYolu(acik));
   const [yollar, acilis, bekleniyor, depolar] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id), acilisBekleniyor(kisi, k.sube.id), depoSecenekleri(kisi, k.sube.id)]);
+  const bolumler = await bolumSecenekleri(kisi, k.sube.id, depolar.map((d) => d.id));
+  const [depo, bolum] = [kimlikOku(q.depo), kimlikOku(q.bolum)];
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil}>
         <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={k.sube.name} />
-        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} />
+        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} bolumler={bolumler} secim={depo && bolum ? { depo, bolum } : null} />
       </div>
     </DilKoku>
   );

@@ -285,6 +285,10 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   // Şube seçici: yalnız kişinin açık şubeleri ve "Tümü" (şubelerinin toplamı)
   "src/server/actions/branches.ts#chooseBranchScope": "sube",
   // Mağaza: şube ve belge veri katmanında kişinin şubeleriyle denetlenir (src/server/perakende/kisi.ts › magazayiGorur)
+  "src/server/actions/bolum-sayimi.ts#bolumSayimiBolumleri": "sube",
+  "src/server/actions/bolum-sayimi.ts#bolumSayimiHicbirindeYok": "sube",
+  "src/server/actions/bolum-sayimi.ts#bolumSayimiBastanSay": "sube",
+  "src/server/actions/bolum-sayimi.ts#bolumSayimindanCikar": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumdekiler": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumTasi": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumTasimalari": "sube",
