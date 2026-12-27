@@ -251,12 +251,14 @@ function PaletteDialog({ entries, magaza, onClose }: { entries: Entry[]; magaza:
     listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [sel]);
 
-  // Kapanınca odak paleti açarken odakta olan öğeye döner. Çizimde okunur: etki çalıştığında odak aramanın kutusundadır
+  // Kapanınca odak paleti açarken odakta olan öğeye döner; o sırada başka yere geçtiyse (açılan ekranın kutusu, dokunulan
+  // alan) orada kalır. Çizimde okunur: etki çalıştığında odak aramanın kutusundadır
   const kutu = useRef<HTMLInputElement>(null);
   const [previous] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(
     () => () => {
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
+      const simdiki = document.activeElement;
+      if (previous?.isConnected && (!simdiki || simdiki === document.body)) previous.focus({ preventScroll: true });
     },
     [previous],
   );

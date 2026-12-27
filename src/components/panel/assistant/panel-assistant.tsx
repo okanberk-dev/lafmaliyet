@@ -8,6 +8,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { gezinmeHedefi, type SesliSekme } from "@/lib/asistan-ses/istemci";
+import { PencereKapaninca } from "@/components/ui/pencere-kapandi";
 import { SegmentedHighlight, segmentedItem, segmentedTrack } from "@/components/ui/segmented";
 import { useMediaQuery } from "@/components/ui/use-media";
 import type { OpCardState } from "@/lib/assistant/ops";
@@ -689,6 +690,7 @@ export function PanelAssistant({
             "lg:right-6 lg:bottom-6 lg:h-[min(560px,calc(100dvh-3rem-var(--alarm-h,0px)))] lg:w-[400px] lg:rounded-modal lg:shadow-[0_16px_48px_rgba(0,0,0,0.22)] lg:ring-1 lg:ring-line-strong",
           )}
         >
+          <PencereKapaninca />
           <header className="flex shrink-0 items-center gap-2.5 border-b border-line px-4 py-3 max-lg:gap-1 max-lg:border-b-0 max-lg:py-1.5 max-lg:pr-2 max-lg:pl-5">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-panel max-lg:hidden">
               <Sparkles className="size-4 text-accent" aria-hidden="true" />
