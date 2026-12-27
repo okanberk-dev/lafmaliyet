@@ -11,7 +11,7 @@ export const PENCERE_KAPANDI = "pencere-kapandi";
 
 export const pencereKapandi = () => window.dispatchEvent(new Event(PENCERE_KAPANDI));
 
-/** `ui/dialog.tsx` kullanmayan pencerenin (panel araması, telefon menüsü, asistan) içine konur: pencere sayfadan kalkınca haber verir */
+/** `ui/dialog.tsx` kullanmayan pencerenin (panel araması, telefon menüsü) içine konur: pencere sayfadan kalkınca haber verir */
 export function PencereKapaninca() {
   useEffect(() => () => queueMicrotask(pencereKapandi), []);
   return null;
