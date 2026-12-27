@@ -136,9 +136,9 @@ sabah e-postası ve Son kararlar bunu yazar.
   ([BUGUN.md](BUGUN.md)).
 - **Sabah e-postası:** "Onay bekleyenler" kutusu: "2 istek onay bekliyor", en eskisinin beklediği ve istek başına
   başlık ile isteyenin adı; karar verilene kadar her sabah.
-- **Telefon bildirimi, yöneticiye yeni istek (push; Dalga 2, 25 Kasım 2026):** sahibin isteği "Onay istekleri
+- **Telefon bildirimi, yöneticiye ve müdüre yeni istek (push; Dalga 2, 25 Kasım 2026; müdür 27 Aralık 2026):** sahibin isteği "Onay istekleri
   yöneticinin telefonuna bildirim olarak gitsin". Personel yeni bir istek açınca bildirimi açık her yönetici cihazına
-  kısa bildirim gider:
+  ve isteğe karar verebilen müdürün cihazına kısa bildirim gider:
   "Onay isteği · Kasa düzeltmesi" / "Mehmet: 22 Ekim kasa düzeltmesi · Tuzla". Kim (isteyenin adı), ne (türü ve
   tutarsız başlığı) ve şube (yalnız birden çok şube açıkken); personelin yazdığı neden ve tutar yazılmaz. Dokununca
   Onaylar'daki karta iner (`/panel/onaylar#istek-<id>`; seçili şube başkaysa üstte "öbür şubelerde N istek daha").
@@ -146,14 +146,19 @@ sabah e-postası ve Son kararlar bunu yazar.
     anahtarı) ve yeniden deneme yeniden göndermez; etiket `istek-<id>` olduğu için telefonda da tek bildirim kalır.
   - **Ne zaman:** işlem bittikten sonra, yanıttan sonra (`after`): personelin "Onaya gönderildi"si beklemez. Gönderim
     anında istek yeniden okunur; arada geri çekildiyse ya da karara bağlandıysa gitmez.
-  - **Kime:** etkin yöneticiler (isteyen hariç), bildirimi açık ve **Bu cihazda uyarılar › Onay bildirimleri** anahtarı
-    açık cihazlarına (konu `approvals`, aboneliğin `approvals` sütunu, varsayılan açık; anahtar yalnız yöneticide).
-    Bildirimi açık cihazı olmayan yönetici zilde, Bugün'de ve sabah e-postasında görür.
+  - **Kime:** etkin yöneticiler ve isteğin şubesinin müdürü (isteyen hariç), bildirimi açık ve **Bu cihazda uyarılar › Onay
+    bildirimleri** anahtarı açık cihazlarına (konu `approvals`; seçim aboneliğin yöneticide `approvals`, müdürde
+    `manager_approvals` sütununda, ikisi de varsayılan açık; anahtar yönetici ve müdürde). Bildirimi açık cihazı olmayan yönetici zilde, Bugün'de ve sabah e-postasında görür.
+  - **Müdüre yalnız karar verebileceği istek** (27 Aralık 2026; `istegiKararlayanMudurler`): kural kararın kendisinden
+    okunur. Başka şubenin isteği, şubesi bilinmeyen istek (`reviewBranchRefusal`), karaoke sayacının silinmesi (kararı
+    yöneticinin) ve yöneticinin kategorisindeki kasadan çıkan satır (maaş, avans; `adminCategoryOf`) müdüre gitmez. Şubesi
+    kapalı müdür hiçbir bildirim almaz; şubesi Silinenler'de olan istek kimseye gitmez.
   - Sekme öndeyken sistem bildirimi yerine sekme kendisi gösterir ("Gör" düğmesiyle), zili tazeler ve Onaylar'ı yeniler
     (`alert-center.tsx`, `src/lib/live-poll.ts` › `refreshesScreen`).
   - Kod: metin `src/lib/staff-requests.ts` › `requestPushText`, gönderim `src/server/staff-requests/push.ts`
     (`pushNewRequest`; isteği açan her eylem çekirdeğin hemen ardından çağırır), test `tests/onay-bildirimi.test.ts`;
-    veritabanında (yalnız hâlâ bekleyen istek, etkin yönetici varken) `tests/bildirim-gonderim-db.test.ts`.
+    veritabanında (yalnız hâlâ bekleyen istek, etkin yönetici varken) `tests/bildirim-gonderim-db.test.ts`; müdürün alıp almadığı,
+    kararın kuralıyla karşılaştırılarak `tests/mudur-istek-bildirim-db.test.ts` (`MUDUR_ISTEK_TEST_DATABASE_URL`).
     Yeni bir istek yolu eklenince eylemi de `pushNewRequest` çağırır (test isteği açan çekirdeklerin listesini tutar).
   - Önceden (26 Ekim – 25 Kasım 2026) hiçbir istek push göndermiyordu; tek gönderen mal siparişi taslağıydı.
 - **İşlem geçmişi:** eylem adları her türün kendi maddesinde; ayrıntıda nedenin yalnız ilk 200 karakteri. Genel geri
@@ -179,10 +184,10 @@ reddedince isteyen kişinin bildirimi açık cihazlarına kısa bildirim gider.
   telefonda tek kalır, yöneticiye giden `istek-<id>` bildirimiyle karışmaz.
 - **Yalnız onay ve ret:** kapanan (başka bir yol aynı işi yaptı), süresi dolan, kaldırılan (onaylı kapalı gün işareti
   kalktı) ve geri çekilen istek bildirim göndermez; bunlar zilde kalır.
-- **Kime:** yalnız isteği açan kişiye (kişiye özel, konu `approvals`). Kararı veren kendisiyse, hesabı pasifse ya da
-  silindiyse ve isteğin şubesi Silinenler'deyse gitmez. Personelin ve müdürün cihazında **Onay bildirimleri** anahtarı
-  yok; tercihe yalnız yöneticide bakılır, onlarda konu hep açıktır ve bildirimi açık her cihazına gider (cihaz önceden bir
-  yöneticinin olup anahtarı kapatılmış olsa da). Bildirimi açık cihazı olmayan personel sonucu zilde görür.
+- **Kime:** yalnız isteği açan kişiye (kişiye özel, konu `decision`). Kararı veren kendisiyse, hesabı pasifse ya da
+  silindiyse ve isteğin şubesi Silinenler'deyse gitmez. **Onay bildirimleri** anahtarına yalnız yöneticide bakılır: müdürün
+  anahtarı ona gelen istekler içindir, kapalıyken de kendi isteğinin sonucunu alır; personelde anahtar yoktur. İkisinde de
+  bildirimi açık her cihazına gider. Bildirimi açık cihazı olmayan personel sonucu zilde görür.
 - **Hangi kararlar:** Onaylar'daki bütün karar düğmeleri (kasa düzeltmesi, kasa raporu silme, geç kasa raporu, kasadan
   çıkan, fotoğraf kaldırma, kapalı gün, geç zayi / ikram ve zayi silme, karaoke sayacı silme) ve yöneticinin günü Kasa'da
   doğrudan **Kafe kapalıydı** işaretlemesi (o günün bekleyen bildirimleri onaylanır). Asistan, Claude bağlantısı ve

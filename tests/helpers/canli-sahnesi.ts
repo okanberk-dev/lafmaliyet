@@ -74,6 +74,18 @@ let kuruldu = false;
 /** canliKur'un sahtelerle değiştirdiği modüllerin gerçeği (sahteler önbelleğe girmeden yüklenir) */
 export const gercek = {} as { pushClient: typeof import("../../src/components/panel/live/push-client") };
 
+/** Gerçek push-client.ts'in taze kopyası: modül service worker kaydını ve kişiyi saklar, her test kendi sahte kaydıyla başlasın */
+export function yeniPushClient(): typeof import("../../src/components/panel/live/push-client") {
+  const yol = src("components/panel/live/push-client.ts");
+  const sahte = require.cache[yol];
+  delete require.cache[yol];
+  try {
+    return require(yol) as typeof import("../../src/components/panel/live/push-client");
+  } finally {
+    require.cache[yol] = sahte;
+  }
+}
+
 /** Modül sahtelerini require önbelleğine koyar (bir kez) */
 export function canliKur(): void {
   if (kuruldu) return;
@@ -161,6 +173,7 @@ export function canliKur(): void {
     },
     useDeviceTopics: () => canli.topics,
     noteDeviceTopics: yaz("noteDeviceTopics"),
+    rememberTopics: yaz("rememberTopics"),
     subscribeDevice: eylem("subscribeDevice", () => ({ ok: false, error: "Bildirim izni verilmedi" })),
     deviceLabel: () => "Deneme",
     currentEndpoint: () => (canli.eylem.currentEndpoint ? canli.eylem.currentEndpoint() : Promise.resolve(null)),

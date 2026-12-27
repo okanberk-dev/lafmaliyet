@@ -16,19 +16,20 @@ import { Segmented } from "@/components/ui/segmented";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import type { Role } from "@/lib/constants";
 import { hiddenTabNote } from "@/lib/live-poll";
+import { can } from "@/lib/roles";
 import { sendTestPush, setPushTopics } from "@/server/actions/push";
 
 import { outputTips, OutputPicker } from "./output-picker";
 import { updatePrefs, usePrefs, WARN_CHOICES } from "./prefs";
-import { currentEndpoint, noteDeviceTopics, pushSupport, subscribeDevice, unsubscribeDevice, type PushSupport } from "./push-client";
+import { currentEndpoint, noteDeviceTopics, pushSupport, rememberTopics, subscribeDevice, unsubscribeDevice, type DeviceTopics, type PushSupport } from "./push-client";
 import { alertsAudible, play, unlockAudio, useAudioState } from "./sounds";
 import { useLive } from "./store";
 
 const noopSubscribe = () => () => {};
 
 /**
- * "Bu cihazda uyarılar": bildirim izni ve aboneliği (sekme kapalıyken bile yeni rezervasyon, yeni uygulama siparişi ve
- * sabah hatırlatma bildirimi), ses ve sesin çalacağı hoparlör, sipariş zili, karaoke alarmları, kaç dakika kala
+ * "Bu cihazda uyarılar": bildirim izni ve aboneliği (sekme kapalıyken bile yeni rezervasyon, yeni uygulama siparişi, onay
+ * isteği, istenirse kontrol listesi ve sabah hatırlatma bildirimi), ses ve sesin çalacağı hoparlör, sipariş zili, karaoke alarmları, kaç dakika kala
  * uyarılacağı ve ekranın açık kalması. Tercihler cihaza özeldir: bardaki tablet çalar, yöneticinin telefonu yalnız
  * bildirim alabilir.
  */
@@ -45,7 +46,10 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
   const [rev, setRev] = useState(0);
   const support = useSyncExternalStore<PushSupport>(noopSubscribe, pushSupport, () => "unsupported");
   const [endpoint, setEndpoint] = useState<string | null>(null);
-  const [topics, setTopics] = useState<{ karaoke: boolean; reminders: boolean; orders: boolean; approvals: boolean } | null>(null);
+  // Kayıtlı seçimler; gelene dek (ya da alınamazsa) satırlar kapalı durur: varsayılan değer kişinin seçimi değildir, dokunuş
+  // onu kayda yazar ve açılmış kontrol listesi bildirimini kapatırdı
+  const [topics, setTopics] = useState<DeviceTopics | null>(null);
+  const [kayitHatasi, setKayitHatasi] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const audio = useAudioState();
 
@@ -56,8 +60,8 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
   useEffect(() => {
     if (!publicKey || pushSupport() !== "granted") return;
     void subscribeDevice(publicKey, false).then(async (res) => {
-      if (!res.ok) return;
-      setTopics({ karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, approvals: res.approvals });
+      if (!res.ok) return void setKayitHatasi(res.error);
+      setTopics({ karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, checklists: res.checklists, approvals: res.approvals });
       setEndpoint(await currentEndpoint());
     });
   }, [publicKey]);
@@ -68,8 +72,9 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
     const res = await subscribeDevice(publicKey, true);
     setBusy(false);
     setRev((r) => r + 1);
+    setKayitHatasi(res.ok ? null : res.error);
     if (!res.ok) return void toast.error(res.error);
-    setTopics({ karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, approvals: res.approvals });
+    setTopics({ karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, checklists: res.checklists, approvals: res.approvals });
     setEndpoint(await currentEndpoint());
     toast.success(metin.bildirim.acildi, { description: soz.acildiNot });
   }
@@ -83,9 +88,9 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
     toast.success(metin.bildirim.kapatildi);
   }
 
-  async function changeTopic(key: "karaoke" | "reminders" | "orders" | "approvals", value: boolean) {
-    if (!endpoint) return;
-    const next = { karaoke: topics?.karaoke ?? true, reminders: topics?.reminders ?? true, orders: topics?.orders ?? role === "staff", approvals: topics?.approvals ?? true, [key]: value };
+  async function changeTopic(key: keyof DeviceTopics, value: boolean) {
+    if (!endpoint || !topics) return;
+    const next = { karaoke: topics?.karaoke ?? true, reminders: topics?.reminders ?? true, orders: topics?.orders ?? role === "staff", checklists: topics?.checklists ?? false, approvals: topics?.approvals ?? true, [key]: value };
     const prev = topics;
     setTopics(next);
     const res = await tryAction(() => setPushTopics(endpoint, next));
@@ -96,6 +101,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
       return;
     }
     noteDeviceTopics(next);
+    rememberTopics(next);
   }
 
   async function test() {
@@ -167,6 +173,20 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
           </div>
         ) : (
           <>
+            {!topics && kayitHatasi ? (
+              <Notice
+                tone="bad"
+                size="sm"
+                live="polite"
+                title={metin.bildirim.secimYok}
+                text={kayitHatasi}
+                action={
+                  <Button size="xs" variant="secondary" onClick={() => void enable()} disabled={busy || !publicKey}>
+                    {metin.yenidenDene}
+                  </Button>
+                }
+              />
+            ) : null}
             {/* // yönetici-kapsamı: kendi cihazın bildirim tercihi */}
             {karaoke || (role === "admin" && isYeri !== "magaza") ? (
               <ToggleRow
@@ -175,6 +195,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
                 label={metin.bildirim.karaoke}
                 checked={topics?.karaoke ?? true}
                 onChange={(v) => void changeTopic("karaoke", v)}
+                disabled={!topics}
               />
             ) : null}
             {karaoke ? (
@@ -184,26 +205,38 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
                 label={metin.bildirim.siparis}
                 checked={topics?.orders ?? role === "staff"}
                 onChange={(v) => void changeTopic("orders", v)}
+                disabled={!topics}
               />
             ) : null}
-            {/* Onay bildirimleri (yalnız yönetici): personel onaya yeni bir istek gönderince (src/server/staff-requests/push.ts;
-                docs/ONAYLAR.md). Gönderen yokken anahtar görünmezdi (tests/onay-kuyrugu.test.ts) */}
-            {/* // yönetici-kapsamı: kendi cihazın bildirim tercihi */}
-            {role === "admin" ? (
+            {/* Onay bildirimleri (isteğe karar verebilen: yönetici ve müdür): personel onaya yeni bir istek gönderince
+                (src/server/staff-requests/push.ts; docs/ONAYLAR.md), mağazada belge onay bekleyince. Kendi isteğinin sonucu bu
+                anahtara bakmaz (müdürde). Gönderen yokken anahtar görünmezdi (tests/onay-kuyrugu.test.ts) */}
+            {can(role, "onay") ? (
               <ToggleRow
                 title={metin.bildirim.onay}
-                description={metin.bildirim.onayNot}
+                description={soz.onayNot}
                 label={metin.bildirim.onay}
                 checked={topics?.approvals ?? true}
                 onChange={(v) => void changeTopic("approvals", v)}
+                disabled={!topics}
               />
             ) : null}
+            {/* Kontrol listesi hatırlatması (herkeste, kapalı başlar): e-postayla aynı kişilere (docs/KONTROL-LISTELERI.md § 6) */}
+            <ToggleRow
+              title={metin.bildirim.kontrol}
+              description={metin.bildirim.kontrolNot}
+              label={metin.bildirim.kontrol}
+              checked={topics?.checklists ?? false}
+              onChange={(v) => void changeTopic("checklists", v)}
+              disabled={!topics}
+            />
             <ToggleRow
               title={metin.bildirim.ozet}
               description={metin.bildirim.ozetNot}
               label={metin.bildirim.ozet}
               checked={topics?.reminders ?? true}
               onChange={(v) => void changeTopic("reminders", v)}
+              disabled={!topics}
             />
             <div className="flex flex-wrap gap-2 pt-1">
               <Button variant="secondary" size="sm" onClick={() => void test()} disabled={busy}>

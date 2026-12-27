@@ -248,7 +248,7 @@ export interface RequestPush {
 }
 
 /**
- * Personel istek açınca yöneticinin telefonuna giden bildirim (docs/ONAYLAR.md › Bildirimler): kim, ne istedi ve şube.
+ * Personel istek açınca yöneticinin ve karar verebilen müdürün telefonuna giden bildirim (docs/ONAYLAR.md › Bildirimler): kim, ne istedi ve şube.
  * "Onay isteği · Kasa düzeltmesi" / "Mehmet: 22 Ekim kasa düzeltmesi · Tuzla". Metin isteğin tutarsız başlığından;
  * personelin yazdığı neden (içinde tutar olabilir) bildirime girmez. Şube yalnız birden çok şube açıkken yazılır
  * (`branchName`). Dokununca Onaylar'daki karta iner; etiket `istek-<id>`: aynı isteğin bildirimi öncekinin yerine geçer.

@@ -228,7 +228,8 @@ altındaki **Son ödenenler** bölümünden (kapalı açılır kutu; `#son-odene
 
 Ödemeler › E-posta bildirimleri'ndeki **Hatırlatma e-postaları** anahtarı tek başına birden çok e-postayı açıp kapatır:
 sabah e-postası, sistem uyarısı e-postası ve personelin kontrol listesi ve karaoke e-postaları (ekranda anahtarın altında
-yazar). Kasa e-postaları (iki şubenin de) Kasa › Rapor alıcıları'ndan, haftalık özet kendi anahtarından açılıp kapanır.
+yazar). Kontrol listesinin telefon bildirimi bu anahtara bakmaz, cihazdaki kendi anahtarından açılır
+([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6 › Telefon bildirimi). Kasa e-postaları (iki şubenin de) Kasa › Rapor alıcıları'ndan, haftalık özet kendi anahtarından açılıp kapanır.
 
 ### Sabah e-postasında ödemeler, faturalar ve kontrol listeleri
 
@@ -717,14 +718,29 @@ görür ve değiştirir (yönetici de başkasınınkini görmez); ödemeler ve s
 Her cihaz kendi tercihini tutar (**Bu cihazda uyarılar** kartı, Hatırlatıcılarım ve Karaoke ekranlarında): bildirim
 izni ve aboneliği, karaoke bildirimleri, sipariş bildirimleri ve sipariş zili (laffogato.net'ten yeni uygulama
 siparişi; [SITE-SIPARIS.md](SITE-SIPARIS.md)), sabah özeti, sesli uyarı, saatli hatırlatmalar. Web Push'un ayrıntısı ve
-güvenliği [KARAOKE.md](KARAOKE.md)'de. **Onay bildirimleri** (`approvals`, varsayılan açık; anahtar yalnız
-yöneticide): personel onaya yeni bir istek gönderince yöneticinin telefonuna "Onay isteği · Kasa düzeltmesi" /
-"Mehmet: 22 Ekim kasa düzeltmesi · Tuzla" gider, istek başına bir kez, tutarsız ([ONAYLAR.md](ONAYLAR.md) › Bildirimler).
-Aynı konuyla, 21 Aralık 2026'dan beri isteğin sonucu da isteyen personele gider (kişiye özel, yalnız onay ve ret):
+güvenliği [KARAOKE.md](KARAOKE.md)'de. **Onay bildirimleri** (`approvals`, varsayılan açık; anahtar yönetici ve
+müdürde): personel onaya yeni bir istek gönderince yöneticinin ve isteğe karar verebilen müdürün telefonuna "Onay isteği ·
+Kasa düzeltmesi" / "Mehmet: 22 Ekim kasa düzeltmesi · Tuzla" gider, istek başına bir kez, tutarsız
+([ONAYLAR.md](ONAYLAR.md) › Bildirimler). 21 Aralık 2026'dan beri isteğin sonucu da isteyen personele gider (kişiye özel, yalnız onay ve ret):
 "22 Ekim kasa düzeltmeniz onaylandı" / "Rapor güncellendi", rette "… reddedildi" / "Nedeni panelde"; başlık zilin
 İsteklerim satırıyla aynı, yöneticinin notu, tutar ve personelin nedeni yazılmaz, dokununca zilin satırının gittiği yere
-iner ([ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu). Personelin ve müdürün cihazında anahtar yok: tercihe
-yalnız yöneticide bakılır, onlarda konu hep açık (cihaz önceden bir yöneticinin olup anahtarı kapatılmış olsa da).
+iner ([ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu). Sonuçta anahtara yalnız yöneticide bakılır (konu
+`decision`): müdür anahtarı kapatsa da kendi isteğinin sonucunu alır, personelde anahtar yoktur. **Kontrol listesi
+bildirimleri** (`checklists`, varsayılan kapalı; anahtar herkeste): vardiyasında yapılmamış listesi olana 10:00, 14:00, 18:00
+ve 22:00'de tek bildirim ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6 › Telefon bildirimi).
+
+**Kayıtlı eski seçim** (27 Aralık 2026): seçim cihazın kaydında durur. Müdürün onay seçimi ayrı sütundadır
+(`manager_approvals`, varsayılan açık): anahtar önceden yalnız yöneticide göründüğü için müdürün kaydında kalmış kapalı
+`approvals` (hesabı yöneticiyken kapatmıştı ya da cihaz bir yöneticinindi) onun seçimi değildir ve onu susturmaz; yeniden
+yönetici olursa eski seçimi yerindedir. Cihaz **başka bir kişiye** geçerse (aynı tarayıcıda başka hesap bildirimleri
+açarsa) onay seçimleri açığa, kontrol listesi seçimi kapalıya döner: önceki kişinin seçimi yeni kişinin sayılmaz.
+
+**Çıkış ve yenilenen abonelik:** çıkış cihazın aboneliğini siler, tarayıcı da onu ara sıra yeniler; yeni kayıt başlangıç
+değerleriyle açılır. Kişinin kartta kaydettiği son seçim bu tarayıcıda da saklanır (kişi ve rol başına,
+`laf:bildirim-secimi:{kişi}-{rol}`) ve aynı kişi aynı tarayıcıda yeniden abone olunca geri yazılır; başkasına ve değişen
+role uygulanmaz. Tarayıcının verisi silindiyse seçim yeniden yapılır. Kayıtlı seçimler gelmeden kartın konu satırları
+kapalıdır; alınamazsa kart nedenini ve **Yeniden dene**'yi gösterir.
+
 **Vardiya bildirimleri** (konu `shifts`, cihaz anahtarı yok, kişiye özel): vardiyası değişen kişiye "Vardiyanız değişti"
 (bildirim açık cihazı yoksa e-posta), gelecek haftanın planı yazılmadıysa Cuma–Pazar sabahı yöneticilere
 ([VARDIYA.md](VARDIYA.md) › Bildirimler).
@@ -756,8 +772,8 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
   sayım onaya yeniden düşünce bir kez daha bildirir (telefonda aynı belgenin bildirimi öncekinin yerine geçer). Stok çıkışında
   personel taslak çıkışa ilk okutmayı gönderince (belge listede "Onay bekliyor" olur), belge başına bir kez; sonraki okutmalar,
   yeniden denenen gönderim ve yetkilinin kendi okuttuğu çıkış bildirmez. Bildirim işlem bittikten ve yanıt gittikten sonra
-  gönderilir; gönderilemezse belge etkilenmez. Müdürün cihazında "Onay bildirimleri" anahtarı görünmez, konu hep açık
-  (tercihe yalnız yöneticide bakılır).
+  gönderilir; gönderilemezse belge etkilenmez. "Onay bildirimleri" anahtarı yöneticide de müdürde de (kendi seçimi) geçer: kapatan almaz
+  (27 Aralık 2026; önceden müdürde görünmüyordu ve konu hep açıktı).
 
 ## Zilde reddedilen gün sonu ve alt kısayollar
 

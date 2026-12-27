@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 import { sayfaDili } from "@/components/dil/dil-saglayici";
 import { canliMetin } from "@/components/panel/live/canli-metin";
-import { deletePushSubscription, savePushSubscription } from "@/server/actions/push";
+import { deletePushSubscription, savePushSubscription, setPushTopics } from "@/server/actions/push";
 
 /**
  * Tarayıcı tarafı bildirim aboneliği: service worker (/sw.js, kapsamı /panel/) kaydı, izin, abonelik ve sunucuya
@@ -51,6 +51,8 @@ export interface DeviceTopics {
   karaoke: boolean;
   reminders: boolean;
   orders: boolean;
+  /** Kontrol listesi bildirimleri (docs/KONTROL-LISTELERI.md § 6) */
+  checklists: boolean;
   /** Onay bildirimleri (docs/ONAYLAR.md) */
   approvals: boolean;
 }
@@ -76,6 +78,39 @@ export function useDeviceTopics(): DeviceTopics | null {
   return useSyncExternalStore(subscribeTopics, () => deviceTopics, () => null);
 }
 
+/**
+ * Kişinin bu tarayıcıdaki seçimi (localStorage; kişi ve rol başına). Çıkış aboneliği siler, tarayıcı da onu ara sıra yeniler:
+ * yeni kayıt başlangıç değerleriyle açılır, kişinin açtığı kontrol listesi bildirimi sessizce kapanırdı
+ */
+const SECIM_KEY = "laf:bildirim-secimi";
+/** Bu cihazda aboneliği kaydeden kişi (savePushSubscription) */
+let kisi: string | null = null;
+
+/** Kişi bir konuyu değiştirip kaydedince: aynı kişi yeniden abone olursa geri yazılsın */
+export function rememberTopics(t: DeviceTopics): void {
+  if (!kisi) return;
+  try {
+    window.localStorage.setItem(`${SECIM_KEY}:${kisi}`, JSON.stringify(t));
+  } catch {
+    // Saklanamadı: seçim yalnız abonelikte durur
+  }
+}
+
+/** Aboneliğin kayıtlı konuları kişinin hatırlanan seçiminden farklıysa seçim geri yazılır; yazılamazsa kayıtlı olan döner */
+async function restoreTopics(endpoint: string, kayitli: DeviceTopics): Promise<DeviceTopics> {
+  let secim: DeviceTopics;
+  try {
+    const raw = window.localStorage.getItem(`${SECIM_KEY}:${kisi}`);
+    if (!raw) return kayitli;
+    secim = { ...kayitli, ...(JSON.parse(raw) as DeviceTopics) };
+  } catch {
+    return kayitli;
+  }
+  if ((Object.keys(kayitli) as (keyof DeviceTopics)[]).every((k) => secim[k] === kayitli[k])) return kayitli;
+  const res = await setPushTopics(endpoint, secim).catch(() => null);
+  return res?.ok ? secim : kayitli;
+}
+
 /** "Chrome · Windows", "Safari · iPhone" */
 export function deviceLabel(): string {
   const ua = navigator.userAgent;
@@ -94,7 +129,7 @@ export async function subscribeDevice(
   ask: boolean,
 ): Promise<({ ok: true } & DeviceTopics) | { ok: false; error: string }> {
   const res = await subscribeOnce(publicKey, ask);
-  noteDeviceTopics(res.ok ? { karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, approvals: res.approvals } : null);
+  noteDeviceTopics(res.ok ? { karaoke: res.karaoke, reminders: res.reminders, orders: res.orders, checklists: res.checklists, approvals: res.approvals } : null);
   return res;
 }
 
@@ -120,7 +155,10 @@ async function subscribeOnce(
     const json = sub.toJSON();
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return { ok: false, error: canliMetin(sayfaDili()).abone.eksik };
     const res = await savePushSubscription({ endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth }, label: deviceLabel() });
-    return res.ok ? { ok: true, ...res.data } : { ok: false, error: res.error };
+    if (!res.ok) return { ok: false, error: res.error };
+    const { kisi: kaydeden, ...kayitli } = res.data;
+    kisi = kaydeden;
+    return { ok: true, ...(await restoreTopics(json.endpoint, kayitli)) };
   } catch {
     // Gizli pencere, tarayıcının push servisini engelleyen ağ ya da kesilen bağlantı: düğme takılı kalmasın
     return { ok: false, error: canliMetin(sayfaDili()).abone.ulasilamadi };

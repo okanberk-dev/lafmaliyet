@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { SayfaIsYeri } from "@/components/panel/sayfa-is-yeri";
 import { PageSkeleton } from "@/components/ui/misc";
 import type { Dil } from "@/lib/dil";
-import { adminActor, managedBranch } from "@/lib/roles";
+import { adminActor, managedBranch, realRoleOf } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
 import { assignablePeople, loadMyReminders, mudurEkibi } from "@/server/data/user-reminders";
@@ -82,7 +82,8 @@ async function MyRemindersContent() {
     <>
       <MyRemindersHeader role={user.role} dil={dil} isTuru={sube?.businessType} ekibi={mudurSubesi !== null && people.length > 0} />
       <SayfaIsYeri>
-        <MyReminders role={user.role} open={open} done={done} people={people} />
+        {/* Rol yalnız cihaz kartının: gerçek rol, müdür "Onay bildirimleri"ni görsün (sayfanın düzeyinde "staff" sayılır) */}
+        <MyReminders role={realRoleOf(user)} open={open} done={done} people={people} />
       </SayfaIsYeri>
     </>
   );

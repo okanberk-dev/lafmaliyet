@@ -257,7 +257,8 @@ değiştirmek için `ALERT_SEND_MINUTES`'i ve `.github/workflows/kontrol-hatirla
   `/api/cron/kontrol`. GitHub zamanlanmış işleri yoğunlukta saatlerce geciktirip düşürebiliyor (17–20 Kasım 2026: 3
   günde 57 yerine 11 çalışma); bu yüzden yalnız yedektir.
 
-Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme).
+Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme). Canlı yoklama işi e-posta kurulu değilken de başlatır
+(27 Aralık 2026; telefon bildirimi e-postasız gider).
 
 ### Hatırlatma kime, ne zaman ve kaç kez gider
 
@@ -285,7 +286,8 @@ Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme).
   gecikmeler önce. E-postada ödeme ya da maliyet yok.
 - Her uyarı bir kez: anahtar `kontrol-eposta:{liste}:{gün}:{saat|liste}:{due|late}` gönderimden önce
   `notification_log`'a yazılır. Kimseye kesin olarak gidemezse anahtar silinir, sonraki saat yeniden dener.
-- Ayarlar'daki e-posta anahtarı kapalıysa ya da `RESEND_API_KEY` yoksa hiçbir şey gönderilmez.
+- Ayarlar'daki e-posta anahtarı kapalıysa ya da `RESEND_API_KEY` yoksa e-posta gönderilmez ve uyarının kaydı yazılmaz;
+  telefon bildirimi yine gider (aşağıda).
 - **Kapalı işaretli gün** (kafe kapalı işareti, Kasa raporu; kapalı gün işletmenindir, bütün şubeler): o gün hiç açılmamış
   listeler için e-posta gitmez; o gün açılmış (kaydı olan) liste yine hatırlatılır (`remindableLists`; zilin dünkü
   listeler kuralı, 21 Kasım denetimi #25).
@@ -299,6 +301,40 @@ Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme).
   gidemediyse (kontrol listesi ya da karaoke) zilde "Personel e-postası gidemedi" uyarısı çıkar ve uç 500 döner: GitHub
   işi kırmızı biter. Dilimi kaçırmak uyarı vermez (asıl tetik açık sekme). Her çağrı Vercel günlüğüne tek satır özet
   yazar (`[cron] kontrol`); sabah işi ve Paraşüt işi de (`[cron] gunluk`, `[cron] parasut`).
+
+### Telefon bildirimi
+
+27 Aralık 2026. Hatırlatmayı e-postada görmeyen vardiyadaki kişi telefonunda da görsün diye aynı iş, isteyene telefon
+bildirimi (Web Push) de gönderir. E-posta değişmedi; ikisini de açık tutan kişi ikisini de alır.
+
+- **Kime:** e-postanın alıcılarına (yukarıdaki kural: şube, vardiya, kendi ekibi; `alertRecipients`), cihazında
+  **Bu cihazda uyarılar › Kontrol listesi bildirimleri** açıksa. Anahtar her rolde görünür ve **kapalı başlar**
+  (`push_subscriptions.checklists`); her cihaz kendi seçimini tutar. Vardiyada olmayan, anahtarı açık olsa da almaz.
+- **Ne zaman:** e-postayla aynı 4 bildirim saatinde ve aynı kapalı gün kuralıyla. Ayarlar'daki e-posta anahtarına ve
+  `RESEND_API_KEY`'e **bakmaz**: e-posta kapalıyken de gider.
+- **Ne yazar:** kişiye bildirim saatinde **tek** bildirim, ona ait bütün listeler bir arada, gecikenler önce. Başlık
+  e-postanın konusu ("Açılış listesi gecikti", birden çoksa "Açılış listesi gecikti (+2)"); gövde tek listede son saat ve
+  eksik madde sayısı, birden çoksa öbür listelerin adları (en çok 3, fazlası "ve 2 hatırlatma daha"). Madde adı, misafir
+  adı ve tutar yok; metin okuyanın dilinde. Dokununca Kontrol listeleri uyarının şubesiyle açılır (`?sube=`; birden çok
+  şubenin listesi varsa bütün şubeler), telefonda başka şube seçili kalmış olsa da (`checklistPushText`).
+- **Hâlâ yapılmamış liste** sonraki bildirim saatinde yeniden sayılır (günde en çok 4 bildirim); e-posta her uyarıyı bir kez
+  gönderir. Etiket saatindir (`kontrol-{gün}-{saat}`): aynı saatin bildirimi telefonda öncekinin yerine geçer.
+  Kapalı telefona bildirim en çok 2 saat bekletilir (`PUSH_TTL_SN`, gecikme penceresi kadar): daha eskisi yanıltır.
+- **Bir kez:** bildirimin kendi anahtarı vardır, `kontrol-bildirim:{gün}:{saat}:{kişi}`; e-postanınkinden ayrı ve
+  gönderimden önce `notification_log`'a yazılır. Aynı dakikada kaç tetik gelirse gelsin (sekme, GitHub, elle ya da
+  eklenecek üçüncü bir zamanlayıcı) kişiye bir bildirim gider. E-postanın yeniden denenmesi bildirimi, bildirimin yeniden
+  denenmesi e-postayı yinelemez.
+- **Gidemezse:** kişinin hiçbir cihazına ulaşmadıysa kaydı silinir, aynı saat içindeki sonraki çalışma yalnız onu yeniden
+  dener. Bildirim servisi yanıt vermediyse (süre doldu, bağlantı koptu) bildirim gitmiş olabilir: e-postadaki kural gibi
+  kayıt durur, ikinci kez gönderilmez. Bir saatte çok kez denendiği için bu konunun hataları cihazın hata sayısına
+  eklenmez (10 hatada cihazın kaydı silinir); servisin "abonelik yok" yanıtı (404, 410) kaydı yine siler.
+- **Süre:** en çok 5 kişiye yan yana gönderilir; yanıt vermeyen cihazlar arkadakileri bekletmez. İşin süresi bitmek
+  üzereyse yeni kişi sahiplenilmez, sonraki çalışmaya kalır. Bildirim tarafının hatası sunucu günlüğüne yazılır; "Personel
+  e-postası gidemedi" uyarısına girmez. E-posta kapalıyken listeler okunamazsa da öyle.
+- **Anahtarı açan yoksa** bu hata değildir: kayıt yazılmaz, yeniden deneme olmaz. Aynı saatin içinde sonradan açan kişi
+  o saatin bildirimini yine alır.
+- Bildirimin kayıtları **Son gönderimler** listesinde görünmez (liste e-postalarındır; `recentNotifications`); 90 günden
+  eskisi iş başlarken silinir (`startJobRun`).
 
 **İşlem geçmişi:** liste tamamlandı, aralık dışı değer, sorun bildirildi, ölçüm değişti; listelerin ve maddelerin
 eklenmesi, düzenlenmesi, kaldırılması. Düz "Tamam" işaretleri ve fotoğraflar yazılmaz (yanıtın kendisi kimin ne zaman
@@ -324,5 +360,8 @@ yaptığını tutar).
 - `src/app/api/kontrol/foto/route.ts`: fotoğraflı yanıt
 - `src/lib/checklist-month.ts`, `src/server/checklists/month-pdf.ts`, `src/app/api/kontrol/pdf/route.ts`: aylık PDF (§5)
 - `src/app/panel/kontrol/`: ekranlar
+- `src/lib/checklist-alerts.ts`, `src/server/notify/checklist-alerts.ts`: personelin hatırlatmaları, e-posta ve telefon
+  bildirimi (§6); testleri `tests/kontrol-hatirlatma.test.ts` ve veritabanıyla `tests/kontrol-bildirim-db.test.ts`
+  (`KONTROL_BILDIRIM_TEST_DATABASE_URL`: alıcılar, tek bildirim, üç tetik aynı anda, yeniden deneme, e-postanın aynı kalması)
 - Testler: `tests/kontrol-listeleri.test.ts`, `tests/kontrol-aylik.test.ts`; veritabanıyla `KONTROL_TEST_DATABASE_URL=postgres://…/laffogato_…`
   verilince `tests/kontrol-listeleri-db.test.ts`

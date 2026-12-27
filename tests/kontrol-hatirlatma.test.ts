@@ -1,10 +1,11 @@
 // Kontrol listesi e-posta hatırlatmaları (src/lib/checklist-alerts.ts, src/server/notify/checklist-alert-template.ts):
 // saatlik bölümün "zamanı geldi" ve "gecikti" anları, düz listenin aralığı, biten saat, eski gecikme, kime gider,
-// e-postanın metni ve tetikleyicinin kaynak denetimleri. Saatler Türkiye (UTC+3).
+// e-postanın metni, telefon bildiriminin metni ve anahtarı, tetikleyicinin kaynak denetimleri. Saatler Türkiye (UTC+3).
 // Çalıştırma: npx tsx --test tests/kontrol-hatirlatma.test.ts
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -12,6 +13,7 @@ import { withoutLogo } from "./helpers/html-metin";
 
 import {
   ALERT_FIRST_MIN,
+  ALERT_KEY_PREFIX,
   ALERT_LAST_MIN,
   ALERT_POLL_GAP_MS,
   ALERT_SEND_GRACE_MIN,
@@ -21,12 +23,16 @@ import {
   alertRecipients,
   alertSendInstant,
   checklistAlerts,
+  checklistPushKey,
+  checklistPushText,
   LATE_ALERT_MIN,
+  PUSH_TTL_SN,
   remindableLists,
   type AlertList,
+  type ChecklistAlert,
 } from "../src/lib/checklist-alerts";
 import { DEFAULT_CHECKLISTS, TUZLA_HOURLY_CHECKLISTS } from "../src/lib/checklist-seed";
-import type { ChecklistItemSnap } from "../src/lib/checklists";
+import { listTitle, type ChecklistItemSnap } from "../src/lib/checklists";
 import { renderChecklistAlert } from "../src/server/notify/checklist-alert-template";
 
 const tr = (local: string) => new Date(`${local}:00+03:00`);
@@ -328,7 +334,10 @@ test("kaynak: /api/canli hatırlatma işini yanıttan sonra, 304'ten önce, giri
   // Bir şey gönderdiyse ya da gidemediyse job_runs'a (izleme); hata da
   assert.match(route.slice(claim, notModified), /if \(r\.sent \|\| r\.failed\) await recordJobRun\("kontrol"/);
   const run = read("src/server/notify/checklist-alerts.ts");
-  assert.match(run, /export function claimChecklistAlertPoll[\s\S]*isEmailConfigured\(\)[\s\S]*alertPollDue\(/);
+  // Yoklama e-postanın kurulu olmasına bakmaz: telefon bildirimi e-posta kapalıyken de gider (docs/KONTROL-LISTELERI.md § 6)
+  const yoklama = run.slice(run.indexOf("export function claimChecklistAlertPoll"));
+  assert.match(yoklama, /alertSendInstant\([\s\S]*alertPollDue\(/);
+  assert.doesNotMatch(yoklama, /isEmailConfigured/);
 });
 
 test("bildirim saatleri: günde 4 kez, 4 saat arayla; ilk 10:00'dan önce değil, son 01:00'dan sonra değil", () => {
@@ -397,4 +406,73 @@ test("kaynak: iş bildirim saati dışında hiçbir şey göndermez; yoklama da 
   assert.ok(run.indexOf("alertSendInstant(clock)") < run.indexOf("isEmailConfigured()"));
   assert.ok(run.indexOf("alertSendInstant(clock)") < run.indexOf("loadNotifySettings()"));
   assert.match(run, /claimChecklistAlertPoll[\s\S]*alertSendInstant\(new Date\(nowMs\)\)/);
+});
+
+// ---------------------------------------------------------------- Telefon bildirimi (docs/KONTROL-LISTELERI.md § 6)
+
+const uyari = (listName: string, kind: "due" | "late", o: Partial<ChecklistAlert> = {}): ChecklistAlert => ({ key: `x:${listName}:${kind}`, kind, templateId: 1, listName, branchId: "tuzla", slot: null, until: "09:30", missing: ["Kasa sayıldı", "Işıklar açık"], ...o });
+
+test("telefon bildirimi: tek uyarıda başlık e-postanın konusu, gövde son saat ve sayı; madde adı yok; dokununca Kontrol listeleri", () => {
+  assert.deepEqual(checklistPushText([uyari("Açılış", "late")], listTitle, { day: DAY, saat: "10:00" }), {
+    title: "Açılış listesi gecikti",
+    body: "Son saat 09:30 geçti; 2 madde yapılmadı. Hemen tamamlayın.",
+    url: "/panel/kontrol?sube=tuzla",
+    tag: "kontrol-2026-11-18-1000",
+  });
+  const en = checklistPushText([uyari("Açılış", "due", { until: "11:00" })], listTitle, { day: DAY, saat: "10:00" }, "en");
+  assert.equal(en.body, "Deadline 11:00. 2 items to do.");
+  assert.match(en.title, / is due$/);
+  assert.equal(en.tag, "kontrol-2026-11-18-1000", "etiket dilsiz");
+  assert.doesNotMatch(JSON.stringify([en, checklistPushText([uyari("Açılış", "late")], listTitle, { day: DAY, saat: "10:00" })]), /Kasa sayıldı|Işıklar/);
+});
+
+test("telefon bildirimi uyarının şubesini açar: telefonda başka şube seçili kalmışsa geciken liste ekranda olmazdı", () => {
+  const adres = (...subeler: (string | null)[]) => checklistPushText(subeler.map((branchId, i) => uyari(`Liste ${i}`, "late", { branchId })), listTitle, { day: DAY, saat: "10:00" }).url;
+  assert.equal(adres("marina"), "/panel/kontrol?sube=marina");
+  assert.equal(adres("marina", "marina"), "/panel/kontrol?sube=marina");
+  assert.equal(adres("tuzla", "marina"), "/panel/kontrol?sube=hepsi", "iki şubenin listesi birden yalnız Tümü'de görünür");
+  assert.equal(adres(null), "/panel/kontrol", "şubesi bilinmeyen: seçim durur");
+  assert.equal(adres(null, "marina"), "/panel/kontrol?sube=marina");
+});
+
+test("telefon bildirimi: birden çok uyarı tek bildirimde; başlık ilki ve kalanın sayısı, gövde en çok üç başlık, fazlası sayıyla", () => {
+  const uc = [uyari("Açılış", "late"), uyari("Tuvalet çizelgesi", "due", { slot: "10:00" }), uyari("Vitrin", "due")];
+  const p = checklistPushText(uc, listTitle, { day: DAY, saat: "14:00" });
+  assert.equal(p.title, "Açılış listesi gecikti (+2)");
+  assert.equal(p.body, "Tuvalet çizelgesi · 10:00 zamanı geldi, Vitrin listesi zamanı geldi");
+  assert.equal(p.tag, "kontrol-2026-11-18-1400");
+  const alti = [...uc, uyari("Depo", "due"), uyari("Bar", "due"), uyari("Mutfak", "due")];
+  assert.equal(checklistPushText(alti, listTitle, { day: DAY, saat: "14:00" }).body, "Tuvalet çizelgesi · 10:00 zamanı geldi, Vitrin listesi zamanı geldi, Depo listesi zamanı geldi ve 2 hatırlatma daha");
+  assert.match(checklistPushText(alti, listTitle, { day: DAY, saat: "14:00" }, "en").body, / and 2 more reminders$/);
+  assert.match(checklistPushText(alti.slice(0, 5), listTitle, { day: DAY, saat: "14:00" }, "en").body, / and 1 more reminder$/);
+});
+
+test("telefon bildiriminin ömrü: en geç gönderilen bildirim de 01:00'dan sonra telefona düşmez", () => {
+  assert.equal(PUSH_TTL_SN, 7200);
+  assert.ok((Math.max(...ALERT_SEND_MINUTES) + ALERT_SEND_GRACE_MIN) * 60 + PUSH_TTL_SN <= ALERT_LAST_MIN * 60);
+});
+
+test("telefon bildiriminin anahtarı kişiye ve bildirim saatine bağlı, e-postanınkinden ayrı", () => {
+  assert.equal(checklistPushKey(DAY, "10:00", 7), "kontrol-bildirim:2026-11-18:10:00:7");
+  assert.equal(new Set([checklistPushKey(DAY, "10:00", 7), checklistPushKey(DAY, "14:00", 7), checklistPushKey(DAY, "10:00", 8), checklistPushKey("2026-11-19", "10:00", 7)]).size, 4);
+  assert.ok(!checklistPushKey(DAY, "10:00", 7).startsWith(`${ALERT_KEY_PREFIX}:`));
+});
+
+test("canlı yoklama e-posta kurulu değilken de işi başlatır (telefon bildirimi): bildirim saatinde, 5 dakikada bir", async () => {
+  const require = createRequire(import.meta.url);
+  const p = require.resolve("server-only");
+  require.cache[p] = { id: p, filename: p, loaded: true, exports: {} } as unknown as NodeJS.Module;
+  const eski = { RESEND_API_KEY: process.env.RESEND_API_KEY, resend_api_key: process.env.resend_api_key };
+  delete process.env.RESEND_API_KEY;
+  delete process.env.resend_api_key;
+  try {
+    const { claimChecklistAlertPoll } = await import("../src/server/notify/checklist-alerts");
+    assert.equal(claimChecklistAlertPoll(tr(`${DAY}T09:59`).getTime()), false, "bildirim saati değil");
+    assert.equal(claimChecklistAlertPoll(tr(`${DAY}T10:01`).getTime()), true);
+    assert.equal(claimChecklistAlertPoll(tr(`${DAY}T10:03`).getTime()), false, "5 dakika geçmedi");
+    assert.equal(claimChecklistAlertPoll(tr(`${DAY}T10:06`).getTime()), true);
+    assert.equal(claimChecklistAlertPoll(tr(`${DAY}T11:00`).getTime()), false);
+  } finally {
+    for (const [k, v] of Object.entries(eski)) if (v !== undefined) process.env[k] = v;
+  }
 });

@@ -3,27 +3,30 @@ import "server-only";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { after } from "next/server";
 
+import { CashOutRequestPayload } from "@/lib/cash-out-requests";
 import type { Dil } from "@/lib/dil";
 import { yukluBaslik } from "@/lib/istek-yuk-basligi";
 import { decisionPushText, DECISION_PUSH_STATUSES, isDecisionPushStatus } from "@/lib/istek-sonucu";
 import { karaokeRequestWhen } from "@/lib/karaoke/timer-requests";
+import { can } from "@/lib/roles";
 import { RETIRED_REQUEST_KINDS, requestPushText, type StaffRequestKind } from "@/lib/staff-requests";
 import { listBranches } from "@/server/branches";
+import { adminCategoryOf } from "@/server/cash-outs/write";
 import { wasteRequestItem } from "@/server/data/waste-requests";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { yoneticiAlicilari, yoneticiKitlesi } from "@/server/notify/reachable";
+import { reachableUsers, yoneticiAlicilari, yoneticiKitlesi } from "@/server/notify/reachable";
 import { sendPush, type PushResult } from "@/server/push/send";
 
-import { requestBranches, silinenSubeIstekleri } from "./branch";
+import { requestBranches, reviewBranchRefusal, silinenSubeIstekleri } from "./branch";
 import type { StaffRequestRow } from "./core";
 
 /*
- * Onay isteklerinin telefon bildirimleri (docs/ONAYLAR.md › Bildirimler), ikisi de konu "approvals":
- * - Yöneticiye yeni istek (pushNewRequest): personel yeni bir istek açınca, push aboneliği olan ve "Onay bildirimleri"
- *   açık yöneticilere kısa bildirim (kim, ne istedi, şube; dokununca Onaylar'daki kart). Yalnız istek ilk açıldığında:
- *   aynı isteğin güncellemesi (sürüm artar) ve çift dokunuş (aynı istemci anahtarı) yeniden göndermez. Metinde tutar yok
- *   (başlık tutarsızdır, personelin nedeni yazılmaz).
- * - Personele isteğinin sonucu (pushDecision): yönetici ya da müdür isteği onaylayınca ya da reddedince yalnız isteyen
+ * Onay isteklerinin telefon bildirimleri (docs/ONAYLAR.md › Bildirimler):
+ * - Yeni istek (pushNewRequest; konu "approvals"): personel yeni bir istek açınca, push aboneliği olan ve "Onay bildirimleri"
+ *   açık yöneticilere ve isteğe karar verebilen müdüre kısa bildirim (kim, ne istedi, şube; dokununca Onaylar'daki kart).
+ *   Yalnız istek ilk açıldığında: aynı isteğin güncellemesi (sürüm artar) ve çift dokunuş (aynı istemci anahtarı) yeniden
+ *   göndermez. Metinde tutar yok (başlık tutarsızdır, personelin nedeni yazılmaz).
+ * - Personele isteğinin sonucu (pushDecision; konu "decision"): yönetici ya da müdür isteği onaylayınca ya da reddedince yalnız isteyen
  *   kişiye; metin src/lib/istek-sonucu.ts (zilin başlığı, sabit gövde; not, tutar ve neden yok).
  */
 
@@ -47,8 +50,9 @@ export function pushNewRequest(out: { row: Pick<StaffRequestRow, "id">; created:
 
 /**
  * Bildirimi gönderir. İstek yeniden okunur: gönderim anında hâlâ bekliyorsa (arada geri çekilmediyse, karara
- * bağlanmadıysa) ve şubesi Silinenler'de değilse gider. Alıcılar isteğin şubesini gören etkin yöneticiler (isteyen hariç; sendPush aboneliğin "Onay bildirimleri" tercihine
- * bakar). Gönderilecek yoksa null.
+ * bağlanmadıysa) ve şubesi Silinenler'de değilse gider. Alıcılar isteğin şubesini gören etkin yöneticiler ve isteğe karar
+ * verebilen müdür (`istegiKararlayanMudurler`), isteyen hariç; sendPush aboneliğin "Onay bildirimleri" tercihine ikisinde de
+ * bakar. Gönderilecek yoksa null.
  */
 export async function sendRequestPush(db: DB, id: number): Promise<PushResult | null> {
   const r = s.staffRequests;
@@ -63,11 +67,33 @@ export async function sendRequestPush(db: DB, id: number): Promise<PushResult | 
   const branchId = branchOf.get(row.id) ?? null;
   // Şubelerle sınırlı yönetici yalnız kendi şubesinin isteğinde (şubesi bilinmeyen istek işletme geneli onunsa)
   const admins = await yoneticiAlicilari(db, branchId, row.requestedBy);
-  if (!admins.length) return null;
+  const mudurler = await istegiKararlayanMudurler(db, row);
+  if (!admins.length && !mudurler.length) return null;
   const branchName = open.length > 1 && branchId ? (branches.find((b) => b.id === branchId)?.name ?? null) : null;
   const kind = row.kind as StaffRequestKind;
   const text = (dil: Dil) => requestPushText({ id: row.id, kind, title: yukluBaslik({ kind, title: row.title, day: row.day, payload: row.payload }, dil), requestedByName: row.requestedByName, branchName }, dil);
-  return sendPush("approvals", (dil) => ({ kind: "approvals", ...text(dil) }), { userIds: admins, ttl: 24 * 3600, urgency: "normal" });
+  return sendPush("approvals", (dil) => ({ kind: "approvals", ...text(dil) }), { userIds: [...admins, ...mudurler], ttl: 24 * 3600, urgency: "normal" });
+}
+
+/** Kararını yalnız yöneticinin verdiği türler: müdür kendi şubesinin isteği de olsa karar veremez (reviewKaraokeDeleteRequest) */
+const YONETICI_KARARLI_TURLER: readonly StaffRequestKind[] = ["karaoke-sil"];
+
+/**
+ * İsteğe karar verebilen müdürler (kimlikler): bildirim alabilen, isteyen olmayan ve kararın kendi kuralından geçen. Kural
+ * burada yeniden yazılmaz: şube `reviewBranchRefusal`'dan (yalnız kendi şubesinin isteği; şubesi bilinmeyen istek hiçbir müdüre),
+ * yöneticinin kategorisindeki kasadan çıkan satır `adminCategoryOf`'tan (assertOwnerRowOpen'ın denetimi; docs/ROLLER.md ›
+ * Kararlar). Yükü okunamayan kasadan çıkan isteği gitmez: hangi satır olduğu bilinmez
+ */
+async function istegiKararlayanMudurler(db: DB, row: Pick<StaffRequestRow, "id" | "kind" | "payload" | "requestedBy">): Promise<number[]> {
+  if (YONETICI_KARARLI_TURLER.includes(row.kind as StaffRequestKind)) return [];
+  // yönetici-kapsamı: muaf müdürün kuralı
+  const adaylar = (await reachableUsers(db)).filter((u) => u.role === "manager" && can(u.role, "onay") && u.id !== row.requestedBy);
+  const out: number[] = [];
+  for (const u of adaylar) if ((await reviewBranchRefusal(db, u, row.id)) === null) out.push(u.id);
+  if (!out.length || row.kind !== "kasa-cikan") return out;
+  const p = CashOutRequestPayload.safeParse(row.payload);
+  if (!p.success) return [];
+  return p.data.cashOutId !== null && (await adminCategoryOf(db, p.data.cashOutId)) ? [] : out;
 }
 
 /**
@@ -91,8 +117,8 @@ export function pushDecision(row: Pick<StaffRequestRow, "id" | "status">): void 
 
 /**
  * İsteğin sonucunu isteyen kişiye gönderir. İstek yeniden okunur: gönderim anında hâlâ onaylı ya da reddedilmişse
- * (arada kaldırılmadıysa) gider. Alıcı yalnız isteyen (kişiye özel; sendPush etkin hesaba bakar, aboneliğin "approvals"
- * tercihine yalnız yöneticide: müdür ve personelin cihazında anahtar yok, yöneticiyken kapatılmış cihaz da alır); kararı
+ * (arada kaldırılmadıysa) gider. Alıcı yalnız isteyen (kişiye özel; konu "decision": sendPush etkin hesaba bakar, aboneliğin
+ * "Onay bildirimleri" tercihine yalnız yöneticide: müdürün anahtarı ona gelen isteklerindir, personelde anahtar yok); kararı
  * veren kendisiyse, isteyenin hesabı silindiyse ya da isteğin şubesi Silinenler'deyse gönderilmez. Gönderilecek yoksa null.
  */
 export async function sendDecisionPush(db: DB, id: number, now = new Date()): Promise<PushResult | null> {
@@ -136,5 +162,5 @@ export async function sendDecisionPush(db: DB, id: number, now = new Date()): Pr
     );
   const text = metin("tr");
   if (!text) return null;
-  return sendPush("approvals", (dil) => ({ kind: "approvals", ...(metin(dil) ?? text) }), { userIds: [row.requestedBy], ttl: 24 * 3600, urgency: "normal" });
+  return sendPush("decision", (dil) => ({ kind: "approvals", ...(metin(dil) ?? text) }), { userIds: [row.requestedBy], ttl: 24 * 3600, urgency: "normal" });
 }

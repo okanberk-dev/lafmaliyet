@@ -127,11 +127,13 @@ export const ALERTS_REFRESH_EVENT = "laf:zil-yenile";
 
 /**
  * Bildirim gelince açık ekran (sunucu bileşenleri) yenilensin mi: karaoke, hatırlatıcılar ve Bugün her bildirimde; onay
- * bildiriminde (personelin yeni isteği) ayrıca Onaylar, vardiya bildiriminde Vardiya. Panel sekmesi öndeyken sistem
+ * bildiriminde (personelin yeni isteği) ayrıca Onaylar, vardiya bildiriminde Vardiya, kontrol listesi bildiriminde Kontrol
+ * listeleri. Panel sekmesi öndeyken sistem
  * bildirimi gösterilmez (public/sw.js): sayfa güncel olmalı
  */
 export function refreshesScreen(path: string, kind: string | undefined): boolean {
   if (path.startsWith("/panel/karaoke") || path.startsWith("/panel/hatirlaticilarim") || path.startsWith("/panel/bugun")) return true;
   if (kind === "shifts") return path.startsWith("/panel/vardiya");
+  if (kind === "checklists") return path.startsWith("/panel/kontrol");
   return kind === "approvals" && path.startsWith("/panel/onaylar");
 }

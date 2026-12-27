@@ -291,11 +291,13 @@ test("reçete onayı ekranda görülen sürümle: öneri güncellenince sürüm 
 test("push: onay bildirimleri ayrı konu (varsayılan açık, yalnız açık aboneliklere); cihazdaki anahtar ancak gönderen varken", () => {
   const send = read("src/server/push/send.ts");
   // "karaoke-gelmedi": yöneticiye giden karaoke bildirimi, konusu "karaoke" (kendi konusu yok); onayın türü ve konusu ayrı kalır
-  assert.match(send, /kind: "karaoke" \| "karaoke-gelmedi" \| "orders" \| "reminders" \| "approvals" \| "shifts" \| "test";/);
-  assert.match(send, /topic: "karaoke" \| "orders" \| "reminders" \| "approvals" \| "shifts" \| "test",/);
-  // Tercihe yalnız yöneticide bakılır: anahtar yalnız onda görünür, müdür ve personelin cihazında kalmış "kapalı" (yöneticiyken
-  // kapatılıp rolü değişen cihaz) onların seçimi değildir (isteğin sonucu ve mağaza belgesi onlara da gider)
-  assert.match(send, /if \(topic === "approvals"\) conditions\.push\(sql`\(\$\{s\.pushSubscriptions\.approvals\} or \$\{s\.users\.role\} <> 'admin'\)`\);/);
+  assert.match(send, /kind: "karaoke" \| "karaoke-gelmedi" \| "orders" \| "reminders" \| "approvals" \| "checklists" \| "shifts" \| "test";/);
+  assert.match(send, /export type PushTopic = "karaoke" \| "orders" \| "reminders" \| "approvals" \| "decision" \| "checklists" \| "shifts" \| "test";/);
+  // Yeni istek ve mağaza belgesi: anahtar karar verebilen herkeste (yönetici ve müdür) görünür ve geçer; müdürünki kendi sütununda
+  assert.match(send, /if \(topic === "approvals"\) conditions\.push\(onayAcik\);/);
+  assert.match(send, /const onayAcik = sql`case when \$\{s\.users\.role\} = 'manager' then \$\{s\.pushSubscriptions\.managerApprovals\} else \$\{s\.pushSubscriptions\.approvals\} end`;/);
+  // Kendi isteğinin sonucu: tercihe yalnız yöneticide bakılır; müdür ve personel anahtarı kapalı olsa da alır
+  assert.match(send, /if \(topic === "decision"\) conditions\.push\(sql`\(\$\{s\.pushSubscriptions\.approvals\} or \$\{s\.users\.role\} <> 'admin'\)`\);/);
   assert.match(read("src/server/karaoke/no-show-push.ts"), /sendPush\(\s*"karaoke",/);
   const actions = read("src/server/actions/push.ts");
   assert.match(actions, /approvals: z\.boolean\(\)\.optional\(\)/);

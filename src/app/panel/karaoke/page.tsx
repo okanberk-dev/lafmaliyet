@@ -15,7 +15,7 @@ import { cozHata } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { monthStats } from "@/lib/karaoke/month";
 import { isBlock, sessionEnd, trClock } from "@/lib/karaoke/session";
-import { adminActor } from "@/lib/roles";
+import { adminActor, realRoleOf } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
@@ -130,7 +130,8 @@ async function KaraokeContent() {
         {/* Uygulama siparişleri ve masa çağrıları Siparişler ekranında (/panel/siparisler): burada açık olanların tek satırı */}
         <OrdersSummary role={user.role} serverNow={now} />
         <KaraokeBoard
-          role={user.role}
+          // Gerçek rol: müdür cihaz kartında "Onay bildirimleri"ni görsün. Panonun kendisi yalnız yöneticiyi ayırır
+          role={realRoleOf(user)}
           upcoming={upcoming}
           siteAdminBase={admin ? `${siteUrl()}/admin/mobil/karaoke` : null}
           configured={Boolean(karaokeSecret())}

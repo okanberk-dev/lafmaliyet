@@ -98,7 +98,7 @@ export async function lockCashOut(tx: CashOutTx, id: number): Promise<CashOutRow
 const writesAllCategories = (me: CashOutActor) => me.role === "admin" && can(realRoleOf(me), "kategori.tum");
 
 /** Satırın bağlı harcama kaydı yöneticinin kategorisinde mi (personelin seçemediği; maaş, avans, kapatılmış kategori) */
-export async function adminCategoryOf(tx: CashOutTx, cashOutId: number): Promise<boolean> {
+export async function adminCategoryOf(tx: CashOutTx | DB, cashOutId: number): Promise<boolean> {
   const [cur] = await tx
     .select({ section: s.expenseCategories.section, panelGroup: s.expenseCategories.panelGroup, active: s.expenseCategories.active })
     .from(s.expenseEntries)

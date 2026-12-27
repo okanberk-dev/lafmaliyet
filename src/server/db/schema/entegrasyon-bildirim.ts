@@ -552,10 +552,18 @@ export const pushSubscriptions = pgTable(
      */
     orders: boolean("orders"),
     /**
-     * Onay bildirimleri: yöneticiye personelin yeni açtığı istek, personele isteğinin sonucu (src/server/staff-requests/push.ts;
-     * docs/ONAYLAR.md). Cihazdaki "Onay bildirimleri" anahtarı (yalnız yönetici) bunu yazar; personelde açık kalır
+     * Onay bildirimleri: yöneticiye ve isteğin şubesinin müdürüne personelin yeni açtığı istek (src/server/staff-requests/push.ts;
+     * docs/ONAYLAR.md), mağazanın onay bekleyen belgesi. Cihazdaki "Onay bildirimleri" anahtarı yöneticide bunu, müdürde
+     * `managerApprovals`'ı yazar. Kendi isteğinin sonucunda seçime yalnız yöneticide bakılır: müdür ve personel kapalıyken de alır
      */
     approvals: boolean("approvals").notNull().default(true),
+    /**
+     * Müdürün "Onay bildirimleri" seçimi. Ayrı sütun: 27 Aralık 2026'ya dek anahtar yalnız yöneticide görünürdü; müdürün
+     * kaydında kalmış kapalı `approvals` onun seçimi değildir (yöneticiyken kapatmış ya da cihaz önceden bir yöneticinindi)
+     */
+    managerApprovals: boolean("manager_approvals").notNull().default(true),
+    /** Kontrol listesi hatırlatması (docs/KONTROL-LISTELERI.md § 6): cihazda açılmadıkça gitmez; hatırlatma e-postası buna bakmaz */
+    checklists: boolean("checklists").notNull().default(false),
     lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
     failures: integer("failures").notNull().default(0),
     createdAt: createdAt(),

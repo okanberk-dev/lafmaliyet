@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import type { Dil } from "@/lib/dil";
 import { appUrl } from "@/server/auth/tokens";
@@ -13,7 +13,7 @@ import { encryptPayload, generateVapidKeys, isPushEndpoint, publicKeyOf, vapidAu
 
 /** Bildirimin içeriği (şifreli gider; service worker /sw.js gösterir) */
 export interface PushMessage {
-  kind: "karaoke" | "karaoke-gelmedi" | "orders" | "reminders" | "approvals" | "shifts" | "test";
+  kind: "karaoke" | "karaoke-gelmedi" | "orders" | "reminders" | "approvals" | "checklists" | "shifts" | "test";
   title: string;
   body: string;
   /** Bildirime dokununca açılan panel adresi */
@@ -27,6 +27,9 @@ export interface PushMessage {
   /** Metnin dili (telefonun sesli okuması); yoksa Türkçe. İşlevle verilen metinde gönderici yazar */
   dil?: Dil;
 }
+
+/** Gönderimin konusu: aboneliğin hangi tercihine bakılır (`konuKosullari`) */
+export type PushTopic = "karaoke" | "orders" | "reminders" | "approvals" | "decision" | "checklists" | "shifts" | "test";
 
 const KEY = "webpush_vapid";
 
@@ -78,24 +81,66 @@ export interface PushResult {
   sent: number;
   removed: number;
   failed: number;
+  /**
+   * `failed`'ın belirsiz olanı (yoksa alan da yok): yanıt süresinde gelmedi ya da ağ koptu, servis bildirimi almış olabilir.
+   * Gidemeyeni yeniden deneyen bunu "gitmedi" saymaz (e-postadaki `uncertain`; src/server/notify/resend-http.ts)
+   */
+  uncertain?: number;
+}
+
+/** "Onay bildirimleri" anahtarının satırdaki değeri: müdürünki kendi sütununda (src/server/db/schema/entegrasyon-bildirim.ts) */
+const onayAcik = sql`case when ${s.users.role} = 'manager' then ${s.pushSubscriptions.managerApprovals} else ${s.pushSubscriptions.approvals} end`;
+
+/** Konunun aboneliğin tercihindeki karşılığı; tercihi olmayan konuda (vardiya, deneme) boş */
+function konuKosullari(topic: PushTopic): SQL[] {
+  const conditions: SQL[] = [];
+  if (topic === "karaoke") conditions.push(eq(s.pushSubscriptions.karaoke, true));
+  if (topic === "orders") conditions.push(sql`coalesce(${s.pushSubscriptions.orders}, ${s.users.role} = 'staff')`);
+  if (topic === "reminders") conditions.push(eq(s.pushSubscriptions.reminders, true));
+  if (topic === "checklists") conditions.push(eq(s.pushSubscriptions.checklists, true));
+  // Yeni istek ve mağaza belgesi: alıcıları isteğe karar verebilenler (yönetici, müdür), "Onay bildirimleri" anahtarı ikisinde de
+  // görünür ve geçer
+  if (topic === "approvals") conditions.push(onayAcik);
+  // Kendi isteğinin sonucu: tercihe yalnız yöneticide bakılır. Müdürün anahtarı ona gelen isteklerindir, personelin cihazında
+  // anahtar yok (yöneticiyken kapatılıp sonra rolü değişen cihaz olabilir)
+  if (topic === "decision") conditions.push(sql`(${s.pushSubscriptions.approvals} or ${s.users.role} <> 'admin')`);
+  return conditions;
+}
+
+/** Aboneliğin bildirim alabilmesi: hesap bildirim alabiliyor ve abonelik geçerli oturum sürümüyle alınmış */
+const aboneKosullari = (): SQL[] => [reachableUser(), eq(s.users.sessionVersion, s.pushSubscriptions.sessionVersion)];
+
+/**
+ * Konunun anahtarı açık ve bildirim alabilen en az bir cihazı olan kişiler: `sendPush`'un o konuda ulaşacağı küme. Kontrol
+ * listesi hatırlatması kimin için kayıt açacağını buradan bilir (src/server/notify/checklist-alerts.ts)
+ */
+export async function pushAcanlar(topic: "checklists"): Promise<Set<number>> {
+  const rows = await getDb()
+    .selectDistinct({ userId: s.pushSubscriptions.userId })
+    .from(s.pushSubscriptions)
+    .innerJoin(s.users, eq(s.users.id, s.pushSubscriptions.userId))
+    .where(and(...aboneKosullari(), ...konuKosullari(topic)));
+  return new Set(rows.map((r) => r.userId));
 }
 
 /**
  * Aboneliklere bildirim gönderir: yalnız bildirim alabilen hesaplar (etkin ve şubesi kapalı müdür değil: panele giremeyen
  * müdürün cihazına hiçbir konuda gitmez; src/server/notify/reachable.ts) ve aboneliği alırken geçerli olan oturum sürümü
  * hâlâ geçerliyse (parola, rol ya da erişim değişince eski cihaza gitmez). `topic` aboneliğin tercihine bakar (karaoke /
- * sipariş / hatırlatıcı / onay; sipariş tercihi seçilmemişse personel cihazında açık, yöneticininkinde kapalı); "test"
- * herkese değil yalnız `userIds`'e gider. "approvals" (docs/ONAYLAR.md): yöneticiye personelin yeni açtığı istek (etiket
- * `istek-<id>`) ve personele isteğinin sonucu (kişiye özel, yalnız isteyen; etiket `istek-<id>-sonuc`;
- * src/server/staff-requests/push.ts); metinde tutar yok; tercihine yalnız yöneticide bakılır (müdür ve personelde anahtar
- * yok, hep açık sayılır). "shifts" (docs/VARDIYA.md › Bildirimler):
+ * sipariş / hatırlatıcı / onay / kontrol listesi; sipariş tercihi seçilmemişse personel cihazında açık, yöneticininkinde
+ * kapalı); "test" herkese değil yalnız `userIds`'e gider. "approvals" (docs/ONAYLAR.md): yöneticiye ve isteğin şubesinin
+ * müdürüne personelin yeni açtığı istek (etiket `istek-<id>`), mağazanın onay bekleyen belgesi (docs/BILDIRIMLER.md › Mağaza
+ * belgeleri). "decision": isteğin sonucu, kişiye özel, yalnız isteyen (etiket `istek-<id>-sonuc`); aynı tercihe yalnız
+ * yöneticide bakılır (src/server/staff-requests/push.ts); ikisinde de tutar yok. "checklists" (docs/KONTROL-LISTELERI.md § 6):
+ * kişiye özel; tercihi cihazda açılmadıkça kapalı. "shifts" (docs/VARDIYA.md › Bildirimler):
  * kişiye özel, yalnız `userIds`'e (vardiyası değişen kişi, planı yazılmamış haftada yöneticiler); cihaz tercihi yok,
- * bildirim açık her cihazına gider. Süresi geçmiş abonelik (404/410) silinir; art arda 10 kez başarısız olan da. Hata
+ * bildirim açık her cihazına gider. Süresi geçmiş abonelik (404/410) silinir; art arda 10 kez başarısız olan da ("checklists"
+ * dışında: o konu gidemeyen bildirimi kendisi yeniden dener, denemeler ayrı bildirim değildir). Hata
  * fırlatmaz, sonucu sayar. `message` işlevse metin her cihaza sahibinin dilinde gider (docs/BILDIRIMLER.md › Alıcının dili):
  * her dil bir kez kurulur; hazır verilen metin olduğu gibi gider (çağıran dili kendisi çözmüştür).
  */
 export async function sendPush(
-  topic: "karaoke" | "orders" | "reminders" | "approvals" | "shifts" | "test",
+  topic: PushTopic,
   message: PushMessage | ((dil: Dil) => PushMessage),
   opts: { userIds?: number[]; ttl?: number; urgency?: "high" | "normal" } = {},
 ): Promise<PushResult> {
@@ -103,14 +148,10 @@ export async function sendPush(
   if (opts.userIds && !opts.userIds.length) return result;
   // Vardiya bildirimi kişiye özeldir: alıcısız çağrı herkese gitmesin
   if (topic === "shifts" && !opts.userIds) return result;
+  // İsteğin sonucu ve kontrol listesi de
+  if ((topic === "decision" || topic === "checklists") && !opts.userIds) return result;
   const db = getDb();
-  const conditions = [reachableUser(), eq(s.users.sessionVersion, s.pushSubscriptions.sessionVersion)];
-  if (topic === "karaoke") conditions.push(eq(s.pushSubscriptions.karaoke, true));
-  if (topic === "orders") conditions.push(sql`coalesce(${s.pushSubscriptions.orders}, ${s.users.role} = 'staff')`);
-  if (topic === "reminders") conditions.push(eq(s.pushSubscriptions.reminders, true));
-  // Onay tercihi yalnız yöneticinin (anahtar yalnız onda görünür): müdür ve personelin cihazında saklanan değer onların
-  // seçimi değildir (yöneticiyken kapatılıp sonra rolü değişen ya da başkasına geçen cihaz) ve ona bakılmaz
-  if (topic === "approvals") conditions.push(sql`(${s.pushSubscriptions.approvals} or ${s.users.role} <> 'admin')`);
+  const conditions = [...aboneKosullari(), ...konuKosullari(topic)];
   if (opts.userIds) conditions.push(inArray(s.pushSubscriptions.userId, opts.userIds));
   const subs = await db
     .select({ id: s.pushSubscriptions.id, userId: s.pushSubscriptions.userId, endpoint: s.pushSubscriptions.endpoint, p256dh: s.pushSubscriptions.p256dh, auth: s.pushSubscriptions.auth })
@@ -156,19 +197,30 @@ export async function sendPush(
         body: new Uint8Array(body),
         signal: AbortSignal.timeout(8000),
         cache: "no-store",
+      }).catch((e: unknown) => {
+        result.uncertain = (result.uncertain ?? 0) + 1;
+        throw e;
       });
       if (res.status === 404 || res.status === 410) {
         await db.delete(s.pushSubscriptions).where(eq(s.pushSubscriptions.id, sub.id));
         result.removed++;
       } else if (res.ok) {
-        await db.update(s.pushSubscriptions).set({ lastSuccessAt: new Date(), failures: 0 }).where(eq(s.pushSubscriptions.id, sub.id));
+        // Servis aldı: cihazın kaydı yazılamasa da gitmiştir
         result.sent++;
+        await db
+          .update(s.pushSubscriptions)
+          .set({ lastSuccessAt: new Date(), failures: 0 })
+          .where(eq(s.pushSubscriptions.id, sub.id))
+          .catch((e: unknown) => console.error("[push] cihaz kaydı", (e as Error).message));
       } else {
         throw new Error(`HTTP ${res.status}`);
       }
     } catch (e) {
       result.failed++;
       console.warn("[push] gönderilemedi:", new URL(sub.endpoint).hostname, (e as Error).message);
+      // Aynı bildirim saat içinde 5 dakikada bir yeniden denenir (src/server/notify/checklist-alerts.ts): sayılsaydı servisin
+      // bir saatlik arızası sağlam cihazın aboneliğini ve seçimlerini silerdi
+      if (topic === "checklists") return;
       const [row] = await db
         .update(s.pushSubscriptions)
         .set({ failures: sql`${s.pushSubscriptions.failures} + 1` })
