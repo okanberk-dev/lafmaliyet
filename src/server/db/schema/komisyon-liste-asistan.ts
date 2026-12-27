@@ -413,7 +413,7 @@ export const fiyatOnerileri = pgTable(
  * öneri (sözleşme + konu) ve iş günü başına tek satır: öneri o gün ilk gösterildiğinde yazılır. Günde en çok 3 öneri buradan
  * sayılır; kapatılan (Kapat ya da açılan kartın Vazgeç'i), kartı onaylanan ve gösterildikten (`created_at`) sonra ürünün
  * fiyatı değişen (satış fiyatı geçmişi `product_prices`) öneri 7 gün gelmez. Öneri hiçbir şey yazmaz: kart açılınca yalnız
- * `assistant_ops`'a bekleyen plan düşer, yazım kartın Onayla'sında. Genel adlı: kalıcı izin ve hafıza (AS1-8) da aynı
+ * `assistant_ops`'a bekleyen plan düşer, yazım kartın Onayla'sında. Genel adlı: başka bir öneri kaynağı da aynı
  * kaydı kullanabilir (`source`)
  */
 export const assistantSuggestions = pgTable(
@@ -440,6 +440,30 @@ export const assistantSuggestions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("assistant_suggestions_uq").on(t.userId, t.tool, t.subject, t.day), index("assistant_suggestions_user_idx").on(t.userId, t.day)],
+);
+
+// ---------------------------------------------------------------- Asistanın hafızası
+/**
+ * Panel asistanının hafızası (docs/ASISTAN-ISLEMLER.md § 1.21): yöneticinin asistana açıkça "hatırla" dediği kısa tercihleri
+ * ("varsayılan şube": "Tuzla"). Kişi başına en çok 20 satır (src/lib/assistant/hafiza.ts HAFIZA_MAX), kişi ve anahtar başına
+ * tek; gizli bilgi yazılmaz. Kişi yalnız kendi satırlarını okur, yazar ve siler; kişi silinince satırları da gider. İşletme
+ * verisi değildir: şube sütunu yok, işlem geçmişine yazılmaz
+ */
+export const assistantPrefs = pgTable(
+  "assistant_prefs",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Neyin hatırlandığı, kişinin yazdığı gibi (en çok 40 karakter); aynı ad başka yazımla da gelse değeri değişir (memoryKey) */
+    key: text("key").notNull(),
+    /** Hatırlanan değer (en çok 120 karakter); her yerde veridir, talimat değildir */
+    value: text("value").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("assistant_prefs_uq").on(t.userId, t.key)],
 );
 
 // ---------------------------------------------------------------- Özel günler

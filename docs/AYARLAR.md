@@ -373,3 +373,13 @@ Kural [ROLLER.md › Şubelerle sınırlı yönetici](ROLLER.md#şubelerle-sın�
   yazanlar vardır. "Daha eski kayıtlar" aynı kuralla çalışır.
 - **Bildirim adresleri** Ödemeler ekranındadır: yalnız bütün şubeleri onun olan adres görünür ve yazılır
   ([BILDIRIMLER.md](BILDIRIMLER.md#şubelerle-sınırlı-yöneticinin-adresi)).
+
+## 14. Asistanın hafızası (27 Aralık 2026; kod `src/app/panel/ayarlar/asistan-hafiza.tsx`, `src/server/actions/asistan-hafiza.ts`; testler `tests/asistan-hafiza.test.ts`, `tests/asistan-hafiza-db.test.ts`)
+
+Ayarlar › Asistan kartının altında (`#asistan`), panel asistanına "hatırla" dediğiniz kısa tercihler listelenir: adı, değeri ve kaç
+kaydın dolu olduğu ("3 / 20 kayıt").
+
+- **Sil** tek kaydı, **Hepsini sil** listenin tamamını siler; ikisi de onay ister, silinen kayıt geri gelmez.
+- **Buradan eklenmez:** kaydetmek için panel asistanına "Hatırla: raporlar kısa olsun" gibi yazılır ([ASISTAN.md](ASISTAN.md) › Hafıza).
+- **Yalnız kendi kayıtlarınız:** başka bir yöneticinin listesi görünmez ve silinemez. Şubelerle sınırlı yöneticide kart yoktur (§ 13).
+- Silme işlem geçmişine yazılmaz (kişisel tercih, işletme kaydı değil).

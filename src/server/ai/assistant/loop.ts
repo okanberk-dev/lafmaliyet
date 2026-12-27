@@ -9,7 +9,8 @@
  * düşünme uyarlamalı ve varsayılan; `{type: "disabled"}` 400), temperature / top_p / top_k (400), asistan ön
  * doldurması (400), zorunlu araç (`tool_choice` "any" / "tool" 400; araç turu bitince yalnız "none").
  *
- * Önbellek: araçlar → sabit sistem istemi (cache_control) → değişken bağlam (tarih, şube; işaretsiz) → mesajlar
+ * Önbellek: araçlar → sabit sistem istemi (cache_control) → değişken bağlam (tarih, şube; işaretsiz) → kişinin hafızası
+ * (yalnız kaydı olan yöneticide; işaretsiz, docs/ASISTAN-ISLEMLER.md § 1.21) → mesajlar
  * (üst düzey otomatik önbellek: araç turlarında konuşmanın öncesi önbellekten okunur).
  *
  * Döngü elle yazıldı (SDK'nın toolRunner'ı yerine): araç turu sınırı, süre sınırı, araç başına durum olayı, her turun
@@ -100,9 +101,9 @@ export interface AssistantClient {
 
 /**
  * İsteğin kendisi (testte biçimi sınanır). `final`: araç turu bitti, yalnız yanıt (`tool_choice: none`). `deep`: derin
- * analiz (efor high, çıktı sınırı yüksek; ASSISTANT_DEEP)
+ * analiz (efor high, çıktı sınırı yüksek; ASSISTANT_DEEP). `memory`: kişinin hafıza bloğu; yoksa istek onsuz, bayt bayt aynı
  */
-export function assistantParams(opts: { system: string; context: string; tools: Anthropic.Beta.Messages.BetaTool[]; messages: BetaMessageParam[]; final?: boolean; deep?: boolean }): AssistantParams {
+export function assistantParams(opts: { system: string; context: string; memory?: string | null; tools: Anthropic.Beta.Messages.BetaTool[]; messages: BetaMessageParam[]; final?: boolean; deep?: boolean }): AssistantParams {
   return {
     model: ASSISTANT_MODEL,
     max_tokens: opts.deep ? ASSISTANT_DEEP.maxTokens : ASSISTANT_MAX_TOKENS,
@@ -116,6 +117,7 @@ export function assistantParams(opts: { system: string; context: string; tools: 
     system: [
       { type: "text", text: opts.system, cache_control: { type: "ephemeral" } },
       { type: "text", text: opts.context },
+      ...(opts.memory ? [{ type: "text" as const, text: opts.memory }] : []),
     ],
     // Kopya: döngü sonraki turu bu diziye ekler (istek o zamana gönderilmiş olur; testte yakalanan istek de değişmesin)
     messages: [...opts.messages],
@@ -161,6 +163,8 @@ export interface AssistantOutcome {
 export interface AssistantRun {
   system: string;
   context: string;
+  /** Kişinin hafıza bloğu (src/lib/assistant/hafiza.ts memoryBlock); yanıt boyunca aynı kalır, kaydı yoksa yok */
+  memory?: string | null;
   tools: readonly AssistantTool[];
   toolCtx: ToolContext;
   history: readonly AssistantTurn[];
@@ -244,7 +248,7 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
     let rounds = 0;
     for (;;) {
       const final = rounds >= timing.maxToolRounds || clock() - t0 > timing.softMs;
-      const params = assistantParams({ system: run.system, context: run.context, tools, messages, final, deep: run.deep });
+      const params = assistantParams({ system: run.system, context: run.context, memory: run.memory, tools, messages, final, deep: run.deep });
       out.apiCalls++;
       let usage: UsageLike | null = null;
       let model: string | null = null;

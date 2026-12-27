@@ -2,7 +2,7 @@
 
 import { ArrowUp, Brain, Camera, Check, Copy, History, LoaderCircle, RefreshCw, RotateCcw, Sparkles, Square, X } from "lucide-react";
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
@@ -178,6 +178,7 @@ export function PanelAssistant({
   /** Sesli asistanın açtığı ekranın adresi: telefonda pano yalnız bu adrese gelince kapanmaz (istemci.ts › gezinmeHedefi) */
   const sesliGezinme = useRef<string | null>(null);
   const pathname = usePathname();
+  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(userId, dil));
   /** Etkin sohbetin geçmişteki kimliği; "Yeni sohbet" yenisini açar */
   const [convId, setConvId] = useState(() => (typeof window === "undefined" ? "" : loadConversationId(userId)));
@@ -461,11 +462,16 @@ export function PanelAssistant({
     lastText.current = "";
     /** Yanıttaki seçenekli soru (duyuru için; kart açılınca kalkar) */
     let asked: Question | undefined;
+    /** Yanıtta hafızaya yazan araç çalıştı (hafiza_ekle) */
+    let hafiza = false;
     const handle = (e: AssistantEvent) => {
       // Yanıtın kendisi: src/lib/assistant/reply.ts (araç adı yalnız durum satırı)
       if (e.type !== "tool") patchLast((x) => onReplyEvent(x, e, dil));
       if (e.type === "text") lastText.current += e.text;
-      else if (e.type === "tool") setTool(aracAdi(e.name, e.label, dil));
+      else if (e.type === "tool") {
+        setTool(aracAdi(e.name, e.label, dil));
+        hafiza ||= e.name === "hafiza_ekle";
+      }
       else if (e.type === "card") {
         asked = undefined;
         setAnnounce(m.duyuru.kartHazir);
@@ -531,6 +537,8 @@ export function PanelAssistant({
       setBusy(false);
       setTool(null);
       drainInbox();
+      // Hafızanın listesi açık ekrandaysa (Ayarlar › Asistan) yeni kayıt görünsün: uç bir Route Handler, sayfayı yenileyemez
+      if (hafiza && window.location.pathname === "/panel/ayarlar") router.refresh();
     }
   };
 

@@ -319,6 +319,118 @@
   },
   "pencere": null
  },
+ "hafıza, silme sorusu": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "c013a6f8fe77de056527be43aaf3c2e1770781f59317953b97a99f23a832506e",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil “report length” hafızadan silinsin mi? Yeni sohbet başlatınca asistan bunu kullanmaz; açık sohbet içinde yazılanı hatırlar. Silinen kayıt geri gelmez. Vazgeç Sil"
+  },
+  "pencere": null
+ },
+ "hafıza, sil": {
+  "gonderilen": [
+   {
+    "ad": "hafizaKaydiniSil",
+    "arg": [
+     42
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Hafızadan silindi"
+   }
+  ],
+  "html": {
+   "ozet": "921f1b1e1a03016992ca6f9dace9e911ac909e7bb08e892efd68b2a61dd3f0d1",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil"
+  },
+  "pencere": {
+   "ozet": "c013a6f8fe77de056527be43aaf3c2e1770781f59317953b97a99f23a832506e",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil “report length” hafızadan silinsin mi? Yeni sohbet başlatınca asistan bunu kullanmaz; açık sohbet içinde yazılanı hatırlar. Silinen kayıt geri gelmez. Vazgeç Sil"
+  }
+ },
+ "hafıza, zaten silinmiş": {
+  "gonderilen": [
+   {
+    "ad": "hafizaKaydiniSil",
+    "arg": [
+     41
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Bu kayıt zaten silinmiş"
+   }
+  ],
+  "html": {
+   "ozet": "921f1b1e1a03016992ca6f9dace9e911ac909e7bb08e892efd68b2a61dd3f0d1",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil"
+  },
+  "pencere": {
+   "ozet": "459d744ba3e5c34d8c9bda788c265590f49353bc37f3ec074bf79ca25da8d9c8",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil “default branch” hafızadan silinsin mi? Yeni sohbet başlatınca asistan bunu kullanmaz; açık sohbet içinde yazılanı hatırlar. Silinen kayıt geri gelmez. Vazgeç Sil"
+  }
+ },
+ "hafıza, sil, ret": {
+  "gonderilen": [
+   {
+    "ad": "hafizaKaydiniSil",
+    "arg": [
+     41
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "921f1b1e1a03016992ca6f9dace9e911ac909e7bb08e892efd68b2a61dd3f0d1",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil"
+  },
+  "pencere": {
+   "ozet": "459d744ba3e5c34d8c9bda788c265590f49353bc37f3ec074bf79ca25da8d9c8",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil “default branch” hafızadan silinsin mi? Yeni sohbet başlatınca asistan bunu kullanmaz; açık sohbet içinde yazılanı hatırlar. Silinen kayıt geri gelmez. Vazgeç Sil"
+  }
+ },
+ "hafıza, hepsini silme sorusu": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "8b7214f73470f6d2c88bdf0a971c1f12b99c5e39dedfd512567103b25605e27e",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil Hafızadaki bütün kayıtlar silinsin mi? Yalnız sizin kayıtlarınız silinir. Silinen kayıtlar geri gelmez. Vazgeç Hepsini sil"
+  },
+  "pencere": null
+ },
+ "hafıza, hepsini sil": {
+  "gonderilen": [
+   {
+    "ad": "hafizayiTemizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Hafıza boşaltıldı"
+   }
+  ],
+  "html": {
+   "ozet": "921f1b1e1a03016992ca6f9dace9e911ac909e7bb08e892efd68b2a61dd3f0d1",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil"
+  },
+  "pencere": {
+   "ozet": "8b7214f73470f6d2c88bdf0a971c1f12b99c5e39dedfd512567103b25605e27e",
+   "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil Hafızadaki bütün kayıtlar silinsin mi? Yalnız sizin kayıtlarınız silinir. Silinen kayıtlar geri gelmez. Vazgeç Hepsini sil"
+  }
+ },
  "okumayı kapat": {
   "gonderilen": [
    {

@@ -73,6 +73,7 @@ export function ayarListeTaklitleri(): void {
   koy("server-only", {});
   bildirimTaklidi();
   eylemTaklidi("../../src/server/actions/asistan-ses", ["updateAsistanSes"]);
+  eylemTaklidi("../../src/server/actions/asistan-hafiza", ["hafizaKaydiniSil", "hafizayiTemizle"]);
   eylemTaklidi("../../src/server/actions/photos", ["updateInsightSummary", "updateInvoiceLineAi", "updatePhotoReading"]);
   eylemTaklidi("../../src/server/actions/site-links", ["testSiteLinks"]);
   eylemTaklidi("../../src/server/actions/ingredient-lists", ["saveIngredientList", "deleteIngredientListItem"]);
@@ -190,6 +191,12 @@ const asistan = (ayar: object, x: Partial<NonNullable<Veri["asistan"]>> = {}): V
 const foto = (x: Partial<typeof FOTO> | object = {}): Veri => ({ foto: { ...FOTO, ...x } as NonNullable<Veri["foto"]> });
 const LISTELER: Veri = { kategoriler: KATEGORILER, gruplar: GRUPLAR, defter: ["OLD SHELF"], sorgular: [[...YERLER, { category: "Sarf", group: YAZILAN.raf, n: 1 }, { category: "ŞURUP", group: "=x", n: 1 }]] };
 
+/** Asistanın hafızası: kişinin yazdığı ad ve değer olduğu gibi */
+const HAFIZA = [
+  { id: 41, key: "default branch", value: YAZILAN.sube },
+  { id: 42, key: "report length", value: "short" },
+];
+
 type Kart = "asistan" | "foto" | "paket" | "hammadde" | "fatura";
 const KARTLAR: Record<string, [Kart, Veri]> = {
   "asistan, kapalı, okunamadı": ["asistan", asistan({}, { ay: null, satirlar: null, ortam: ORTAM_YOK })],
@@ -202,6 +209,7 @@ const KARTLAR: Record<string, [Kart, Veri]> = {
   "asistan, eşik aşıldı": ["asistan", asistan({ enabled: true, deneme: false, binKrediUsd: 1000 })],
   "asistan, hizmetin bildirdiği": ["asistan", asistan({ enabled: true, deneme: false }, { ay: { gorusme: 12, kredi: 3450, usd: 1.236, usdsuz: 0 }, satirlar: KIRILIM.map((k) => ({ ...k, usd: 0.4, usdsuz: 0 })) })],
   "asistan, görüşmesiz ay": ["asistan", asistan({ enabled: true }, { ay: { gorusme: 0, kredi: 0, usd: 0, usdsuz: 0 }, satirlar: [] })],
+  "asistan, hafızalı": ["asistan", { ...asistan({ enabled: true }), sorgular: [HAFIZA] }],
   "foto, açık": ["foto", foto()],
   "foto, bir okuma": ["foto", foto({ kullanim: { monthCalls: 1, monthUsd: 0.001, today: 1 }, kalem: { usedToday: 1, cap: 80, monthCalls: 1, monthUsd: 0 }, depo: { driver: "fs" }, sayim: { count: 1, bytes: 512 } })],
   "foto, kapalı, depo dolu": ["foto", foto({ ayar: { ...FOTO_AYAR, enabled: false, insightSummary: true }, sayim: { count: 90_000, bytes: 900 * MB } })],
@@ -325,6 +333,7 @@ const AYLAR = [
 
 export async function ayarParcalari(): Promise<Record<string, Parca>> {
   const { AsistanSettingsForm } = await import("../../src/app/panel/ayarlar/asistan-settings");
+  const { AsistanHafizasi } = await import("../../src/app/panel/ayarlar/asistan-hafiza");
   const { PhotoReadingForm, InvoiceLineAiToggle, InsightSummaryToggle } = await import("../../src/app/panel/ayarlar/photo-settings");
   const { PackageDownload } = await import("../../src/app/panel/ayarlar/package-download");
   const { SiteLinksTest } = await import("../../src/app/panel/ayarlar/site-links-test");
@@ -341,6 +350,8 @@ export async function ayarParcalari(): Promise<Record<string, Parca>> {
   koyParca("asistan formu", AsistanSettingsForm, form());
   koyParca("asistan formu, açık", AsistanSettingsForm, form({ enabled: true, deneme: false, roller: ["admin", "manager"], binKrediUsd: 1250.5, gunlukSinir: 25, mikrofon: true, isletmeAdi: "Example Ltd" }));
   koyParca("asistan formu, küçük oran", AsistanSettingsForm, form({ binKrediUsd: 0.2215, denemeSubesi: "north" }));
+  koyParca("hafıza", AsistanHafizasi, { enCok: 20, satirlar: HAFIZA });
+  koyParca("hafıza, okunamadı", AsistanHafizasi, { enCok: 20, satirlar: null });
   koyParca("okuma formu", PhotoReadingForm, { enabled: true, dailyCap: 40 });
   koyParca("okuma formu, kapalı", PhotoReadingForm, { enabled: false, dailyCap: 0 });
   koyParca("kalem önerisi", InvoiceLineAiToggle, { enabled: false });
@@ -399,6 +410,12 @@ export function ayarOlaylari(): Record<string, Olay> {
     "asistan, oran sıfır": ["asistan formu", (d) => (d.yaz("asistan-kur", "0"), d.bas(0))],
     "asistan, oran sayı değil": ["asistan formu", (d) => (d.yaz("asistan-kur", "abc"), d.bas(0))],
     "asistan, rol yok": ["asistan formu, açık", (d) => (rol(d, 0, false), rol(d, 1, false), d.bas(0))],
+    "hafıza, silme sorusu": ["hafıza", (d) => d.bas(1)],
+    "hafıza, sil": ["hafıza", (d) => (d.bas(1), d.onayla()), TAMAM({ deleted: 1 })],
+    "hafıza, zaten silinmiş": ["hafıza", (d) => (d.bas(0), d.onayla()), TAMAM({ deleted: 0 })],
+    "hafıza, sil, ret": ["hafıza", (d) => (d.bas(0), d.onayla()), RET],
+    "hafıza, hepsini silme sorusu": ["hafıza", (d) => d.bas(2)],
+    "hafıza, hepsini sil": ["hafıza", (d) => (d.bas(2), d.onayla()), TAMAM({ deleted: 2 })],
     "okumayı kapat": ["okuma formu", (d) => d.cevir(0, false), TAMAM({ enabled: false, dailyCap: 40 })],
     "okumayı aç": ["okuma formu, kapalı", (d) => d.cevir(0, true), TAMAM({ enabled: true, dailyCap: 1 })],
     "okumayı kapat, ret": ["okuma formu", (d) => d.cevir(0, false), RET],

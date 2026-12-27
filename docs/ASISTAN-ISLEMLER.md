@@ -18,7 +18,8 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18), `sayim_miktari`, `aylik_ayar_degistir` (§ 1.19). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
-`stok_donemi`, `stok_hareketleri`.
+`stok_donemi`, `stok_hareketleri`. Bir de kişinin tercihini hafızasına yazan `hafiza_ekle` (§ 1.21): panelin verisine dokunmadığı
+için işlem aracı sayılmaz, onay kartı açmaz.
 
 Doğrulanan dayanaklar:
 - **Next sürümü ve refresh():** Next 16.4.6. `refresh()` Route Handler'da ya da Server Action dışında hata fırlatıyor
@@ -57,13 +58,15 @@ Doğrulanan dayanaklar:
 | Kartın düğmelerinin sunucu eylemleri | `src/server/actions/assistant-ops.ts` |
 | "Asistan aracılığıyla" bağlamı | `src/server/activity-via.ts` (`runViaAssistant`, `currentVia`) |
 | Kartın ekranı | `src/components/panel/assistant/op-card.tsx` |
-| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`); asistanın önerilerinin kişi başı kaydı `assistant_suggestions` (`0147_asistan_oneri_kaydi`, § 1.20) |
+| Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`); asistanın önerilerinin kişi başı kaydı `assistant_suggestions` (`0147_asistan_oneri_kaydi`, § 1.20); kişinin hafızası `assistant_prefs` (`0162_asistan_hafizasi`, § 1.21) |
 | Sohbete eklenen fiş fotoğrafı (§ 1.13): veri bloğu, kart uyarıları (saf) | `src/lib/assistant/receipt.ts` |
 | Asistanın önerisi (§ 1.20): öneri bağlanan işlemler, önerinin kimliği, günlük sınır, 7 günlük susturma, sohbete düşen mesajlar (saf) | `src/lib/assistant/oneri.ts`; içgörünün taslağı `src/lib/calc/icgoruler.ts` (`fiyatOnerisi`) |
 | Önerinin kaydı, seçimi ve kartının açılması (yazma eylemi çağırmaz) | `src/server/asistan-onerisi.ts`; düğmelerin eylemleri `src/server/actions/asistan-onerisi.ts` |
 | Önerinin şeridi ve sohbete düşüşü | `src/components/panel/assistant/oneri-seridi.tsx`, `assistant-inbox.ts` |
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı) |
+| Hafıza (§ 1.21): "hatırla" isteği, gizli bilgi, kişinin kendi sözü, isteğe giren blok (saf) | `src/lib/assistant/hafiza.ts`; retler `hafiza-metin.ts` |
+| Hafızanın aracı, kaydı, silme eylemleri ve Ayarlar'daki listesi | `src/server/ai/assistant/hafiza-tool.ts`; `src/server/asistan-hafiza.ts`; `src/server/actions/asistan-hafiza.ts`; `src/app/panel/ayarlar/asistan-hafiza.tsx` |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); hafıza `tests/asistan-hafiza.test.ts` (saf: istek, gizli bilgi, blok, araç listesi, kanallar, kaynak taraması), `tests/asistan-hafiza-db.test.ts` (Postgres; kişiye özel, 20 sınırı ve yarış, silme, kullanıcı silme, yedek) |
 
 ---
 
@@ -605,6 +608,49 @@ Asistanın önerisi). Yeni araç yok; var olan kartların davranışı, asistan�
   `requireAdmin`) asistanın araçları değildir, model onları çağıramaz (§ 4, tablonun dışında).
 - **Ses kanalı değişmedi:** sesli asistana yazma aracı eklenmedi (`ASLA_VERILMEYEN`); öneri yalnız ekranda.
 
+### 1.21 Kişinin hafızası (Asistan 2)
+
+Yöneticinin panel asistanına "hatırla" dediği kısa tercihler: anahtar ("rapor uzunluğu") ve değer ("kısa"). Anlatımı
+[ASISTAN.md](ASISTAN.md) › Hafıza; ekranı Ayarlar › Asistan ([AYARLAR.md](AYARLAR.md) § 14).
+
+- **Araç:** `hafiza_ekle` (`src/server/ai/assistant/hafiza-tool.ts`), yöneticinin araç listesinin sonunda. Panelin verisini
+  değiştirmediği için onay kartı açmaz; yazan yol yalnız budur, Ayarlar'da ekleme yoktur.
+- **Denetim sunucuda, sırayla:** (1) kişi yönetici mi; (2) son tur kişinin mi ve kendi sözü açık bir "hatırla" isteği mi
+  (`asksToRemember`), seçenekli sorunun düğmesi değil mi (`secenekDugmesiMi`); (3) girdinin şeması; (4) anahtar ya da değer gizli
+  bilgi mi (`gizliBilgiMi`); (5) değer kişinin kendi sözlerinde geçiyor mu (`kisininSozuMu`), ad da öyle mi (`kaydinAdi`); (6) kişi
+  başına 20 sınırı.
+- **Kişinin kendi sözü** son iletinin ilk satırıdır; tırnak, köşeli ayraç, kod ve etiket içi, alıntı satırı ve iki noktadan sonrası
+  sayılmaz (yapıştırılmış yazı orada durur). Metin işi isteği ("özetle", "çevir", "ne demek", "translate") ya da mektup sözü taşıyan
+  satır başkasının yazısını taşıyor sayılır, "siz" biçimi ("lütfen unutmayın") asistana söylenmiş sayılmaz. Hiçbir işaret taşımayan
+  tek satırlık yapıştırma kişinin sözünden ayırt edilemez. Soru, olumsuz söz ("bunu kaydetme") ve "hatırlat" istek değildir. Şüphede
+  kalınan söz de değildir: asistan kişiden "Hatırla: …" diye yazmasını ister. Araç sonucu, belge, fiş, sayfa bağlamı ve asistanın
+  kendi turu hiç bakılmaz.
+- **Asistanın yazdığı çip istek olamaz:** takip önerisi sunucunun aynı denetiminden geçer (`cleanFollowup` › `asksToRemember`),
+  "Hatırla: …" diye bir öneri çizilmez. Seçenekli sorunun düğmesi de saymaz: metni kayıttaki ürün ya da tedarikçi adı olabilir.
+- **Değer ve ad kişinin sözünden:** kişi "bunu hatırla" dese bile okunan bir belgenin sözü değer ya da ad olamaz; sözcükleri kişinin
+  yazdıklarında geçmelidir (istek iletinin başındaysa altındaki satırlar da, boş satıra dek). Adda "biçimi", "varsayılan", "dili" gibi
+  yalın birkaç sözcük serbesttir. Adı kişinin sözüyle yabancı bir sözcüğün karışımıysa yalnız zaten duran kayıt değişir, yenisi
+  açılmaz. Ad kişinin yazdığı gibi durur; karşılaştırma büyük küçük harfe ve aksana bakmaz (`memoryKey`).
+- **Gizli bilgi** hem ada (parola, PIN, kapı, alarm ve kasa kodu, IBAN, kart no, TC kimlik, telefon, e-posta ve İngilizceleri) hem
+  biçime (uzun rakam dizisi, dörtlü kart kümeleri, e-posta, anahtar ve belirteç biçimleri) göre reddedilir; ret kişinin dilindedir ve
+  değeri yinelemez. Sıradan tutar ve tutar aralığı, tarih, yıl, saat, adet ve ürün adı geçer; hangi numara olduğu anlaşılmayan dokuz ve
+  daha çok haneli dizi ("2026000123", "100 200 300") geçmez. Biçimi ayırt edilemeyen bir sır (ör. düz bir sözcükten parola, adı
+  söylenmeden) yakalanmayabilir.
+- **İsteğe girişi:** sabit istem ve değişken bağlamdan sonra üçüncü sistem bloğu (`<kullanici_tercihleri>`), önbellek işareti yok;
+  kaydı olmayanın isteği bayt bayt eskisi gibidir. Değerler tırnaklı veri olarak, satır sonu ve açılı ayraç olmadan yazılır: kayıt
+  bloğu kapatamaz, yeni satır açamaz. Yetki, şube kilidi ve onay kartı zaten sunucuda denetlendiği için kayıt onları değiştiremez.
+- **Yalnız yönetici:** hafızayı görmenin ve silmenin yeri Ayarlar, o da yöneticinindir; müdürde olsaydı kaydını göremez ve silemezdi.
+  Şubelerle sınırlı yöneticinin asistanı yoktur. Rolü değişen kişinin eski kayıtları okunmaz.
+- **Kişiye özel:** her sorgu oturumdaki kişinin kimliğiyledir; silme eylemleri kimliği tarayıcıdan almaz. Kullanıcı silinince
+  kayıtları da silinir. Yazma kişi başına kilitlidir, aynı anda iki istek sınırı aşmaz.
+- **İşlem geçmişine yazılmaz** (kişisel tercih, işletme kaydı değil; Hatırlatıcılarım gibi). Şube sütunu yok: şubenin dışa aktarması ve
+  kalıcı silmesi dokunmaz. Tam yedeğe girer.
+- **Düğmelerin eylemleri** `hafizaKaydiniSil`, `hafizayiTemizle` (`src/server/actions/asistan-hafiza.ts`, `requireAdmin`) asistanın
+  araçları değildir (§ 4, tablonun dışında). "Bunu unut" denince asistan silmiş gibi yapmaz, Ayarlar › Asistan'ı gösterir.
+- **Açık listenin yenilenmesi:** kayıt uçta (Route Handler) yazılır, orada `refresh()` çalışmaz; hafızaya yazan yanıt bitince pencere,
+  açık ekran Ayarlar ise sayfayı kendisi yeniler (`router.refresh()`, `panel-assistant.tsx`).
+- **Öteki kanallar:** ses ve yazılı ElevenLabs asistanı (`ASLA_VERILMEYEN`) ve Claude bağlantısı bu aracı görmez, hafızayı okumaz.
+
 ---
 
 ## 2) "Uygula" araçları
@@ -868,6 +914,10 @@ verir (türü `haric`).
 kartındaki şeridin "Kartı aç" ve "Kapat"ı; kullanıcının dokunuşudur, asistanın aracı değildir. "Kartı aç" yalnız bekleyen onay
 kartını açar (yazım kartın Onayla'sında), "Kapat" yalnız kişinin öneri kaydına yazar. Asistan bunları çağırmaz ve önermez;
 `islem_rehberi`'nde girdi yok (girdi asistanın yanıtını değiştirirdi).
+
+**Hafızanın düğmeleri (§ 1.21; tablonun dışında):** hafizaKaydiniSil, hafizayiTemizle. Ayarlar › Asistan'daki listenin "Sil" ve
+"Hepsini sil"i, onay penceresiyle; kişi yalnız kendi kayıtlarını siler. Asistan çağıramaz, yerini söyler; `islem_rehberi`'nde girdi
+yok (aracın kendi açıklaması yolu verir).
 
 **Mağaza stok belgesi (KP-46a; tablonun dışında):** stokBelgesiAc, stokOkutmalariGonder, stokAdetDuzelt, stokSayiminiBitir, stokBelgesiniTamamla, stokSaymayaDevam, stokSayiminiOnayla, stokSayiminiAcilisaCevir, stokSayiminiAcilisIsaretle, stokIptalOzeti (iptal penceresinin okutma sayıları), stokBelgesiniIptalEt, stokBelgesiniGeriCek, stokBelgeleriniListele, stokBelgesiniGetir; mağazanın Sayım aç ekranının magazaSayimiAc'i (KP-48a); Bitir penceresinin okutan cihazlar listesi stokSayimCihazlari (KP-48b); mal kabul ve stok çıkışının Tamamla penceresi stokTamamlamaOnizlemesi ve aynı belge numarası uyarısı stokAyniBelgeNo (KP-49); açılış sayımının dosyadan yüklenmesi magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle, magazaSayimDosyalari, magazaSayimDosyasiniGeriAl (KP-48c); mal kabule dosyadan ekleme magazaMalKabulDosyasiOnizle, magazaMalKabulDosyasiYukle, magazaMalKabulDosyalari, magazaMalKabulDosyasiniGeriAl. Sayım, mal kabul ve çıkış rafta barkod okutularak yapılır, onay kasanın farkına
 bakar; asistan okutmaz, onaylamaz, kör sayımı bozacak beklenen miktarı okumaz. Asistan kafeye kurulu: mağaza belgesi onun

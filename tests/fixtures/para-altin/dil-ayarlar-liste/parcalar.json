@@ -11,6 +11,14 @@
   "ozet": "3ee073956d2694d41b986207f2bce6202832467d444c44c7fd08e5f97868f661",
   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
  },
+ "hafıza": {
+  "ozet": "921f1b1e1a03016992ca6f9dace9e911ac909e7bb08e892efd68b2a61dd3f0d1",
+  "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil"
+ },
+ "hafıza, okunamadı": {
+  "ozet": "64a212e6ba7dbd708b8be207dbf3baea575f9fa72e46bb9445ddfebfa33daadf",
+  "metin": "Asistanın hafızası Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. Hafıza şu an okunamadı. Sayfayı biraz sonra yenileyin."
+ },
  "okuma formu": {
   "ozet": "1aaaf751b1a2f74f658485a1e4d20e58de6419b1a424144926834175a2012884",
   "metin": "Fotoğraftan okuma Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz. Günde en çok Kaydet Sınır dolunca o gün okuma durur."
