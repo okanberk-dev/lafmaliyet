@@ -213,7 +213,8 @@ birimi, arşivden alma, içe aktarma) okutma **aynı işlemde** ona bağlanır; 
   İşlem geçmişine belge başına bir satır: "Bekleyen okutmalar ürüne eşleşti" ya da "Eşleşen okutmalar yeniden bekliyor". Hiçbir
   cümlede beklenen, stok ve maliyet yoktur. Bekleyen yoksa yanıt ve ekran aynıdır.
 - **Ürün ekle:** belgenin bilinmeyen barkod satırında kataloğu yönetebilen kişiye barkodu dolu yeni ürün formu.
-- **Kilit sırası** her yolda: şube (paylaşımlı) → açık belgeler (kimlik sırasıyla) → ürünler → sürümün danışma kilidi. Tanıtma,
+- **Kilit sırası** her yolda: şube (paylaşımlı) → (kasanın bildirimi ve geri çekme) bildirim sırası → açık belgeler (kimlik
+  sırasıyla) → ürünler → sürümün danışma kilidi. Tanıtma,
   bekleyen olmasa da açık belgeleri ürün satırından önce kilitler: o anda yazılan okutma kaçmaz. Barkodu ve birimi değiştirmeyen
   kayıt (ör. fiyat) belge kilitlemez. Yazılacak ürün satırı `for no key update` ile kilitlenir (`URUN_KILIDI`): `for update`
   olsaydı kasadaki sayımın satırlarını yeniden kuran tanıtma ile başka ürünün fiyatını yazan işlem birbirini kilitlerdi. İçe
@@ -1619,7 +1620,7 @@ ayarlarında **İç depolar** ile açılır (varsayılan kapalı) ve kasanın g�
   onaylandı) depo arşivlenmez. Arşivdeki depo yeni belgede seçilmez, geçmiş belgelerde adıyla görünür, "Arşivden çıkar" ile
   geri gelir. Arşivle belge açma ve tamamlama yarışında ya belge arşivi görür ya arşiv açık belgeyi. Özet bayat olabilir:
   arşiv yalnız panelin yeni belge kapısıdır, kasa hareketleri kabul etmeye devam eder.
-- **Kilit sırası:** şube satırı → belge satırı → depo satırı → danışma kilidi. İşlem geçmişi: "Depo eklendi", "Depo
+- **Kilit sırası:** şube satırı → (kasanın bildirimi ve geri çekme) bildirim sırasının danışma kilidi → belge satırı → depo satırı → sürümün danışma kilidi. İşlem geçmişi: "Depo eklendi", "Depo
   güncellendi", "Depo arşivlendi", "Depo arşivden çıkarıldı"; depolu belgede "; yer <ad>", transferde "<kaynak> → <hedef>".
 
 ### Ekranlar
@@ -1713,7 +1714,8 @@ sayılır.
 
   Düzeltilmiş rakam hiçbir zaman gönderilmez. Kasanın yanıtından sonra böyle bir ürünün belgesi geri çekilir, kasada uygulanmaz ya
   da ilk okutmadan önceki belgesi kasada yeni uygulanırsa sayım onayda bir kez yeniden kasaya gider; geri çekilmiş belgeyi kasanın
-  uyguladığı sonradan öğrenilirse de. Kural yalnız bölümlere ayrılmış deponun tam sayımındadır; Mağaza, kategori,
+  uyguladığı sonradan öğrenilirse de. Kasanın bildirimleri ve geri çekme şube içinde sırayla yazılır; geri çekmeden ya da
+  haberden sonraki 5 saniyede gelen yanıt için sayım yine de bir kez daha sorulur (sunucuların saat farkı payı). Kural yalnız bölümlere ayrılmış deponun tam sayımındadır; Mağaza, kategori,
   bölüm, açılış ve eğitim sayımları aynıdır. Kod: `src/lib/perakende/tam-sayim.ts` (saf), `src/server/perakende/tam-sayim.ts`; testler
   `tests/tam-sayim.test.ts`, `tests/tam-sayim-db.test.ts`, tarayıcıda `scripts/magaza-bolum-sayimi-e2e.ts` 7. adım.
 

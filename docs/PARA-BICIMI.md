@@ -398,7 +398,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     geri alma tutar yazmaz, serbest. Yeni ürün penceresi ve öneri onayı böyle şubeyi önermez; ürün kartının şube listeleri
     (`urunKartiSubeleri`) onu yalnız kalem orada menüdeyse gösterir (çıkarılabilsin). Kartta kalan böyle şubenin satırı
     lira tabanını göstermez: şubenin yürürlükteki kendi fiyatı kendi para biriminde (`yabanciSubeFiyati`, kasanın menüsüyle aynı
-    kural), yoksa "fiyat girilmemiş"; "Şube fiyatı" düğmesi yok. Siteye bağlı kalemde sitenin satırı okunamadıysa "—". Toplu
+    kural), yoksa "fiyat girilmemiş"; "Şube fiyatı" düğmesi yok. Siteye bağlı kalemde sitenin satırı okunamadıysa ya da şube fiyatları henüz alınmadıysa "—". Toplu
     değiştir'in Şube listesinde de böyle şube yok (önceden lira tabanıyla önizleniyor, kayıt reddediliyordu).
   - **Sabit gider ve yatırım:** `endFixedExpense`, `deleteFixedExpense`, `deleteInvestment` kaydın şubesiyle
     `ayniParaKaydi`'den geçer: kaydın para birimi seçiminkiyle aynı olmalı (Tuzla ya da "Tümü" seçiliyken Marina'nın ve

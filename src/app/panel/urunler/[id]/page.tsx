@@ -373,9 +373,10 @@ async function productBranchesInfo(
       if (item.bound) {
         if (b.id === HOME_BRANCH_ID) price = { ...base, from: null };
         else {
-          const site = siteRows.find((r) => r?.branch?.id === b.id)?.items.find((i) => i.id === siteMenuId);
-          // Sitenin satırı okunamadı: fiyat bilinmiyor, "girilmemiş" denmez
-          if (!site) para = undefined;
+          const okunan = siteRows.find((r) => r?.branch?.id === b.id);
+          const site = okunan?.items.find((i) => i.id === siteMenuId);
+          // Sitenin satırı okunamadı ya da şube fiyatlarının kopyası henüz alınmadı: fiyat bilinmiyor, "girilmemiş" denmez
+          if (!site || (para && !okunan?.ctx.rowsAt)) para = undefined;
           else price = para ? yabanciSubeFiyati(site.base.L > 0, site.rows, t) : { M: site.current.M, L: site.current.L, from: site.current.from };
         }
       } else {

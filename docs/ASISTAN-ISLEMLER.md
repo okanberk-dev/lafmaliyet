@@ -106,7 +106,7 @@ Doğrulanan dayanaklar:
 2. Planı tek koşullu UPDATE ile tüketir (§ 1.5): sahibi oturumdaki kullanıcı, durumu `pending`, süresi geçmemiş.
 3. Girdiyi aracın zod şemasıyla (`OP_INPUTS`), sunucunun çözdüğü kimlikleri ve önceki değerleri kendi şemalarıyla
    yeniden ayrıştırır. Veritabanındaki ham değer eyleme gitmez; bozuksa `failed` ("Kartın verisi geçersiz").
-4. **Bayatlık:** önizlemede okunan değer yeniden okunur (fiyat, faturanın ödeme durumu, Ödenecek'i ve tedarikçinin hesabından sayılacak ödeme, bağlantı, hücreler, site kalemi, kasa
+4. **Bayatlık:** önizlemede okunan değer yeniden okunur (fiyat, faturanın ödeme durumu, Ödenecek'i, kalanı ve tedarikçinin hesabından sayılacak ödeme, bağlantı, hücreler, site kalemi, kasa
    raporu, iş günü). Farklıysa iş yapılmaz: "Değer değişti, yeniden bakın". Eylemin kendi denetimi olanda o da verilir
    (`updateProductPrice`'ın `seenPrice`'ı).
 5. Asıl eylemi planın şubesiyle (`withBranchScope`) ve `runViaAssistant` içinde çağırır.
@@ -678,7 +678,7 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `sabit_giderden_hatirlatici` (henüz yok) | reminders.ts:addFixedExpenseReminder | (fixedExpenseId, firstDate). Önce aynı gider için hatırlatıcı var mı diye bakılır. | Gider, tutar, dönem, ilk tarih | hatirlatici_kapat | Dolaylı |
 | `fatura_vadesi_ertele` (henüz yok) | reminders.ts:postponeInvoice | (id, 'week' ya da 'month'), yalnız ödenmemiş fatura | Tedarikçi, no, vade eski → yeni | setInvoiceDueDate(id, prev) | Paraşüt'e yazmaz |
 | `fatura_vadesi_ayarla` (henüz yok) | reminders.ts:setInvoiceDueDate | (id, tarih). Eylem "ödenmemiş" denetimi yapmıyor; uyarlayıcı önce okur, ödenmişse reddeder. null (vadeyi kaldır) kullanılmaz. | Vade eski → yeni | Önceki vadeyle aynı eylem | Yok |
-| `fatura_odendi` (**var**) | invoices.ts:setInvoicePayment | ([id], {status:'paid', date ≤ bugün, via}, {onlyOpen:true}). `separately` yalnız kullanıcı "ayrıca ödendi" derse. 'requested' (ödeme talep edildi) de bu araçla yapılır. 'unpaid' bu araçta yok. | **Tutar, tedarikçi, fatura no, ödeme günü, ödeme şekli, "Hesaptan sayılacak: X ₺"** (creditFirst'ün salt okunur tahmini: `paymentCredits`, en eski ödemeden). Fatura hesaptaki parayla tamamen kapanacaksa gün ve şekil ödemenin kendisindendir: kart "Ödeme günü ve şekli: ödemenin kendisinden (gg.aa.yyyy, şekil)" yazar, kartın günü ve seçilen şekli göstermez. Tahmin ve Ödenecek kartla saklanır; onayda biri değiştiyse yazılmaz | Kartın Geri al'ı: restoreInvoicePayment(previous); "bizim mi" denetimi yazımdan hemen sonra okunan durumla (defterin kapattığı faturada da çalışır: dağıtım silinir, para hesaba döner). Ya da Ödemeler › Son ödenenler › Geri al (30 gün). | Paraşüt'e yazmaz, banka ödemesi yapmaz |
+| `fatura_odendi` (**var**) | invoices.ts:setInvoicePayment | ([id], {status:'paid', date ≤ bugün, via}, {onlyOpen:true}). `separately` yalnız kullanıcı "ayrıca ödendi" derse. 'requested' (ödeme talep edildi) de bu araçla yapılır. 'unpaid' bu araçta yok. | **Tutar, tedarikçi, fatura no, ödeme günü, ödeme şekli, "Hesaptan sayılacak: X ₺"** (creditFirst'ün salt okunur tahmini: `paymentCredits`, en eski ödemeden). Fatura hesaptaki parayla tamamen kapanacaksa gün ve şekil ödemenin kendisindendir: kart "Ödeme günü ve şekli: ödemenin kendisinden (gg.aa.yyyy, şekil)" yazar, kartın günü ve seçilen şekli göstermez. Tahmin, Ödenecek ve kalan kartla saklanır; onayda biri değiştiyse yazılmaz | Kartın Geri al'ı: restoreInvoicePayment(previous); "bizim mi" denetimi yazımdan hemen sonra okunan durumla (defterin kapattığı faturada da çalışır: dağıtım silinir, para hesaba döner). Ya da Ödemeler › Son ödenenler › Geri al (30 gün). | Paraşüt'e yazmaz, banka ödemesi yapmaz |
 | `fatura_kategorisi` (henüz yok) | invoices.ts:setInvoiceCategory | [1] {id, category ∈ `invoice_categories.key`} | Eski → yeni kategori. Kafe dışına geçişte "stok miktarları yeniden hesaplanır". | Aynı eylem, previous ile | Yok |
 | `fatura_kontrol_edildi` (henüz yok) | invoices.ts:confirmInvoices | ([id]), acceptStockOnly verilmez. Dönen kept doluysa "kategoriyi mal alışı yapın" diye yol gösterilir. | Fatura, tahmin edilen kategori | Aynı eylem, undo=true | Yok |
 | `kasadan_alim_gidere_yaz` (henüz yok) | cash-out-invoices.ts:writeCashOutInvoiceExpense | {id, categoryId (etkin)} | Kasa satırı (gün, yer, tutar, şube), kategori | Kartta rehber: bildirimdeki Geri al ya da Aylık harcamalar'dan silmek (silme, kullanıcı yapar) | Gelir-gider |
@@ -998,10 +998,11 @@ listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yin
 2. **Fatura.** `fatura_odendi` faturayı tedarikçi adı + numara / fatura tarihi / tutarla bulur (yalnız ödenmemişler).
    Birden çok fatura kalırsa "N ödenmemiş faturası var: …" adaylarla döner. Ödeme günü ileri olamaz.
    `setInvoicePayment([id], …, { onlyOpen: true, separately })`; geri al `restoreInvoicePayment(previous)`, fatura bu
-   arada değişmediyse. Kart gösterdiği Ödenecek'i ve hesap tahminini (sayılacak tutar, faturayı kapatıp kapatmadığı, son
-   ödemenin günü ve şekli) saklar. Onayda Ödenecek değiştiyse "Faturanın tutarı ya da ödeme durumu bu arada değişti", tahmin
-   değiştiyse "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin" der ve hiçbir şey
-   yazmaz. Ayrıca ödendi ve ödeme talebi kartı hesaba bakmaz. Bu alanları taşımayan eski kart önceki gibi onaylanır.
+   arada değişmediyse. Kart gösterdiği Ödenecek'i, kalan borcu ve hesap tahminini (sayılacak tutar, faturayı kapatıp
+   kapatmadığı, son ödemenin günü ve şekli) saklar. Onayda Ödenecek ya da kalan değiştiyse "Faturanın tutarı, kalanı ya da
+   ödeme durumu bu arada değişti", tahmin değiştiyse "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti;
+   kartı yeniden isteyin" der ve hiçbir şey yazmaz. Sayılacak tutara yazarken, tedarikçi kilitliyken bir kez daha bakılır
+   (`hesaptan`, `creditFirstForInvoices`): aynı paraya dayanan iki kart aynı anda onaylanırsa ikincisi yazmaz. Ayrıca ödendi ve ödeme talebi kartı hesaba bakmaz. Bu alanları taşımayan eski kart önceki gibi onaylanır.
 3. **Tedarikçi ödemesi.** Yalnız kartı olan tedarikçi (`{cardId}`), yöntem kasa değil, `cashOut: null`, `photoId: null`,
    dağıtım `auto` ya da `none`, `lines: []`. Kartta "nereye sayılır" kuralı yazılır; kalem kalem tahmin (`accountOf`
    defterinden) **henüz yok**. Aynı gün aynı tutarda ödeme varsa kart uyarır.

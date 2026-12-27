@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.180.1 (27 Aralık 2026)
 
 - "Tümü" seçiliyken hangi şubeye ait olduğu bilinmeyen kasa raporu, sayım, kasadan çıkan, kapalı gün ve mal girişi artık sessizce Tuzla'ya yazılmaz: ekran şubeyi seçmenizi ister, hiçbir şey kaydedilmez.
-- Asistanın "fatura ödendi" kartı açıkken tedarikçinin hesabındaki ödeme ya da faturanın tutarı değişirse onay durur ve kartı yeniden istemenizi söyler; ödenmemiş fatura yanlışlıkla ödendi görünmez.
+- Asistanın "fatura ödendi" kartı açıkken tedarikçinin hesabındaki ödeme ya da faturanın tutarı ve kalanı değişirse onay durur ve kartı yeniden istemenizi söyler; ödenmemiş fatura yanlışlıkla ödendi görünmez.
 - Ürün kartında, başka para birimiyle çalışan şubenin satırı artık Türk lirası fiyatı göstermez: şubenin kendi fiyatı varsa o, yoksa "fiyat girilmemiş" yazar. Toplu fiyat değiştirmede bu şubeler listeden çıktı.
 - Türkiye'de "eski ürün" diye bıraktığınız bir ad, başka para birimiyle çalışan şubede artık eşleşmiş sayılmaz. O şubede kasadan küsuratlı gelen iade de öbür tutarlar gibi geri çevrilir.
 
@@ -20,7 +20,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Bölüm sayımı sürerken yetkililer, sayımda olmayan bölümler arasında ürün taşıyabilir. Sayılan bölümler ve bölümü yazılmamış ürünler sayım bitene kadar kapalıdır, ekran hangilerinin sayımda olduğunu yazar.
 - Bölümler arası taşımada, taşıma gönderilirken ya da liste yenilenirken okutulan ürün artık sessizce kaybolmaz: hata sesi çalar ve yeniden okutmanız istenir.
 - Taşımak için seçtiğiniz bölüm siz beklerken sayıldıysa seçim silinir ve ekran bunu yazar: aynı mal ikinci kez taşınmaz. Sayım bitince açık duran ekran "Yenile" ile güncellenir.
-- Okutma kutusu olan ekranlarda boş bir yere dokununca imleç kutuya geri döner: sonraki okutma kaybolmaz.
+- Okutma kutusu olan ekranlarda boş bir yere dokununca, adet düzeltip kaydedince ya da pencere kapanınca imleç kutuya geri döner: sonraki okutma kaybolmaz.
 
 ## 0.178.0 (27 Aralık 2026)
 

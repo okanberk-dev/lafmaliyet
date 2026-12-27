@@ -196,7 +196,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       hesapBos: "Tedarikçinin hesabında sayılmamış ödeme yok: fatura bu gün ve şekille işaretlenir.",
       geri: "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
       yok: "Fatura bulunamadı; silinmiş olabilir.",
-      degisti: "Faturanın tutarı ya da ödeme durumu bu arada değişti; Faturalar ekranında bakın.",
+      degisti: "Faturanın tutarı, kalanı ya da ödeme durumu bu arada değişti; Faturalar ekranında bakın.",
       hesapDegisti: "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin.",
     },
     tedarikci: {
@@ -611,7 +611,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       hesapBos: "The supplier’s account has no payment left to count: the invoice is marked with this date and method.",
       geri: "Undo on the result card restores the previous state; or Payments › Recently paid › Undo (30 days).",
       yok: "Invoice not found; it may have been deleted.",
-      degisti: "The invoice’s amount or payment status changed in the meantime; check the Invoices screen.",
+      degisti: "The invoice’s amount, open balance or payment status changed in the meantime; check the Invoices screen.",
       hesapDegisti: "The payment counted from the supplier’s account towards this invoice changed in the meantime; ask for the card again.",
     },
     tedarikci: {

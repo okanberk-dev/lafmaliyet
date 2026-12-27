@@ -263,6 +263,12 @@ export async function subeKilitle(tx: Tx, subeId: string, kilit: "share" | "upda
   return b;
 }
 
+/**
+ * Şubede kasanın bildirimleri ve belgenin geri çekilmesi sırayla yazılır: sayımın yanıtı, o anda yazılan "uygulandı" haberini ya da
+ * geri çekmeyi atlamaz (tam-sayim.ts, sayım sürerken gelen mal). Kilit sırası: şube → bu kilit → belge
+ */
+const bildirimSirasi = (tx: Tx, subeId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`stok-kasa-bildirimi:${subeId}`}))`);
+
 /** Belgenin satırı kilitli (aynı belgeye eşzamanlı iki yazım sırayla işler) */
 export async function belgeKilitle(tx: Tx, belgeId: number, subeId: string): Promise<Belge> {
   const [b] = await tx
@@ -1723,6 +1729,7 @@ export async function belgeyiGeriCek(kisi: StokKisisi, belgeId: number, neden: u
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
   return db.transaction(async (tx) => {
     await subeKilitle(tx, belge.branchId);
+    await bildirimSirasi(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "geri_cek", b, beklenenSurum);
     await bolumSayimininYerleri(tx, kisi, b);
@@ -3269,6 +3276,7 @@ type KasaBildirimTuru = "sonuc" | "durum" | "uygulandi";
 async function kasaBelgesi(tx: Tx, subeId: string, belgeId: number, kasa: string, tur?: KasaBildirimTuru, anahtar?: string | null): Promise<Belge | { tekrar: true }> {
   const [sube] = await tx.select(SUBE_ALANLARI).from(s.branches).where(eq(s.branches.id, subeId)).for("share");
   if (!sube || isTuruOf(sube.businessType) !== "perakende") throw new KasaBelgeHatasi("perakende_degil");
+  await bildirimSirasi(tx, subeId);
   const [b] = kimlikGecerli(belgeId)
     ? await tx
         .select()
