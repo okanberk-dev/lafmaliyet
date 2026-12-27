@@ -609,6 +609,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
 
   test("ödendi yazımı kartın beklediği hesap parasını bulamazsa hiçbir şey yazmaz: hesap boş, para eksik, para beklenmiyordu", async () => {
     const { setInvoicePayment } = await import("../src/server/actions/invoices");
+    const { cardsWithCredit } = await import("../src/server/cari/settle");
     const x = await supplier("Portakalcı");
     const id = await x.bill("POR1", 400);
     const yaz = (hesaptan?: number) => setInvoicePayment([id], { status: "paid", date: todayTR(), via: "havale" }, { onlyOpen: true, hesaptan });
@@ -618,6 +619,10 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       await x.untouched(id);
       assert.equal((await db.select().from(s.supplierAllocations).where(eq(s.supplierAllocations.invoiceId, id))).length, 0, ne);
     };
+    // Öteki testlerin hesaplarda bıraktığı para: hiçbir kartın hesabında para olmayan hâl
+    await db.delete(s.supplierAllocations);
+    await db.delete(s.supplierEntries);
+    assert.equal((await cardsWithCredit()).size, 0);
     await durur(400, "hiçbir hesapta para yok");
     await (await supplier("Greyfurtçu")).pay(400);
     await durur(400, "para başka tedarikçinin hesabında");
@@ -626,6 +631,40 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     await durur(0, "kart hesabı boş gösteriyordu");
     await byHand(() => yaz(300));
     assert.deepEqual([(await x.invoice(id)).unpaid, (await x.invoice(id)).allocated], [false, 300]);
+  });
+
+  test("fatura ödendi: hesabı boş gösteren kartın yazımı hesapta para bulursa durur", async () => {
+    const { APPLIERS } = await import("../src/server/assistant-ops/apply");
+    const x = await supplier("Greyfurt Bahçesi");
+    const id = await x.bill("GRE1", 400);
+    await x.pay(400);
+    // Bayatlık denetiminden sonra girilen ödeme: kart boş hesapla hazırlanmıştı (credit: null)
+    const args = { invoiceId: id, status: "paid", date: todayTR(), via: "havale", separately: false };
+    const once = { unpaid: true, paidAt: null, paidVia: null, paymentRequestedAt: null };
+    const yaz = (before: object) => (APPLIERS.fatura_odendi.apply as (a: unknown, b: unknown, c: unknown) => Promise<{ ok: boolean; error?: string }>)(args, before, { dil: "tr" });
+    const r = await yaz({ ...once, credit: null });
+    assert.deepEqual([r.ok, r.error], [false, "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin."]);
+    await x.untouched(id);
+    // Eski kart (tahmini taşımaz) önceki gibi yazar
+    await byHand(() => yaz(once));
+    assert.equal((await x.invoice(id)).paidByLedger, true);
+  });
+
+  test("fatura ödendi: Paraşüt'ün kalanı Ödenecek'ten büyükse kart hesaptan en çok Ödenecek kadar sayar ve onaylanır", async () => {
+    for (const [ad, hesapta, kapatir] of [["Limoni", 1500, true], ["Bergamotçu", 600, false]] as const) {
+      const x = await supplier(ad);
+      await x.pay(hesapta);
+      // Ödemeden sonra gruba giren fatura: tabanı boş, eşitleme Paraşüt'ün kalanını Ödenecek'ten büyük yazmış
+      const id = await x.bill("BER1", 1000);
+      await db.update(s.invoices).set({ outstanding: 1200 }).where(eq(s.invoices.id, id));
+      const card = await x.card("BER1");
+      const satir = card.lines.find((l) => l.label === "Hesaptan sayılacak")?.to ?? "";
+      assert.match(satir, kapatir ? /^1\.000,00\s₺ \(/ : /^600,00\s₺ \(kalan 400,00\s₺ /, ad);
+      const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+      assert.equal(out.status, "done", out.message);
+      const son = await x.invoice(id);
+      assert.deepEqual([son.unpaid, son.allocated, son.paidByLedger], [false, kapatir ? 1000 : 600, kapatir], ad);
+    }
   });
 
   test("fatura ödendi: kısmen ödenmiş faturada kartın 'kalan'ı kalan borçtan çıkar, Ödenecek'ten değil", async () => {
