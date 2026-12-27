@@ -30,5 +30,5 @@ Kullanıcı "kalanlardan devam et" derse [KALANLAR.md](KALANLAR.md)'yi oku: gün
 sahibin kuralları orada. Oturum bitmeden o dosyayı güncel duruma getir. Mantıksız ya da yapılanla çelişen iş yapılmaz;
 [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır.
 
-Commit iletisinde ve PR açıklamasında yapay zekâ izi olmaz (KALANLAR.md §2). "iz denetimi" işi bu kuralı CI'da denetler;
-kırmızıysa commit'i RiosenBeq kimliğiyle yeniden yazın ve PR açıklamasından satırı silin.
+Commit iletisinde ve PR başlığında yapay zekâ izi olmaz (KALANLAR.md §2). "iz denetimi" işi bu kuralı CI'da denetler;
+kırmızıysa commit'i RiosenBeq kimliğiyle yeniden yazın. PR açıklamasının sonundaki araç imzası serbesttir.

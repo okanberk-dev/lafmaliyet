@@ -31,7 +31,7 @@ bilgisayarda açılabilir.
 
 - Biten ve bütün denetimleri yeşil olan iş tek tek ana dala gönderilir, her biri için ayrıca sorulmaz. Yarım iş ana dala gitmez.
 - Kararı ajan verir, önerilen yoldan gider. Yalnız canlı veri, ortam değişkeni, yayın ayarı, parola, silme ve güvenlik sahibindir.
-- Zorla gönderim ve dal silme yok. Commit'te ve PR metninde yapay zekâ izi olmaz; commit kimliği RiosenBeq'tir.
+- Zorla gönderim ve dal silme yok. Commit'te ve PR başlığında yapay zekâ izi olmaz; PR açıklamasının sonundaki araç imzası serbesttir (27 Aralık 2026); commit kimliği RiosenBeq'tir.
 - **Mağazanın sayım verisi asla silinmez.** Mağazanın açık sayımını ajan sürdürmez, bitirmez, onaylamaz; canlı stok yalnız okunur.
 - Mağaza ekranında yeni her yazı iki dilde (Türkçe ve İngilizce) yazılır.
 - Kullanım sınırı: beş saatlik %98'de durulur, yenilenince kendiliğinden sürülür. Haftalık %97'de her şey durur, bitenler ana dala gider, bu bölüm
@@ -61,8 +61,8 @@ bilgisayarda açılabilir.
 - Panel Node 24 ister (`PATH=/opt/node24/bin:$PATH`), kasa Node 22 ile de çalışır. Postgres kurulu ama kapalıdır (`service postgresql
   start`); boş bir veritabanı açılıp `TEST_DATABASE_URL=... npm run test:db -- tests/<dosya>`. Ağır denetimleri GitHub koşar.
 - Birleştirme isteği geri çevrilirse kullanıcıya PR'ın adresi verilir; "Merge" düğmesine kendisi basar.
-- Bu ortam PR açıklamasının sonuna kendi imza satırını ekler; API ile silinince yeniden ekler ve "iz denetimi" düşer. Sahip
-  açıklamayı GitHub sayfasında düzenleyip son iki satırı siler, sonra yalnız o iş yeniden koşturulur.
+- Bu ortam PR açıklamasının sonuna kendi imza satırını ekler. Sahip 27 Aralık 2026'da bu kuralı kaldırdı: "iz denetimi" açıklamaya bakmaz,
+  satırı silmek gerekmez. Commit iletisi, yazarı ve PR başlığı denetlenir.
 
 ### Kalan işler, sırasıyla
 
@@ -2206,7 +2206,7 @@ Birleştirme yolu, kullanım sınırı ve sıradaki iş "BURADAN DEVAM"da; çeli
   görünür (`siteBagli(şube)`, kasada `siteLinked()`); L'Affogato'ya özel ad çekirdeğe gömülmez (`docs/planlar/disariya-satis.md`).
 
 **İz, kimlik, canlı, sırlar**
-- **Yapay zekâ izi yok:** commit'te ortak yazar satırı, PR'da "Generated with/by" satırı, yeni içerikte araç imzası yok; iz
+- **Yapay zekâ izi yok:** commit'te ortak yazar satırı, PR başlığında ve yeni içerikte araç imzası yok (PR açıklamasının sonundaki satır serbest); iz
   taşıyan PR birleşmeden önce RiosenBeq kimliğiyle yeniden yazılır. "iz denetimi" CI işi yakalar; düz "Claude" sözcüğü serbest.
 - Commit kimliği: RiosenBeq (`git log --no-merges --author=RiosenBeq -1 --format='%an <%ae>' origin/main`; `git -c user.name=… -c user.email=… commit`). Arayüz, belge, commit ve PR metinleri
   Türkçe; sitede commit iletisi İngilizce (deponun kuralı).
