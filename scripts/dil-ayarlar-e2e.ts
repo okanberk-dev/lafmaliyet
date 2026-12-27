@@ -151,11 +151,11 @@ async function kayitlar(sql: postgres.Sql, kisi: { id: number; ad: string }): Pr
     (now() - interval '2 days', 'Sistem', 'Hatırlatıcı gönderildi', 'Kira', NULL, NULL, NULL),
     (now() - interval '3 days', 'Former Person', 'Kullanıcı silindi', 'Someone', NULL, NULL, ${MAGAZA})`;
   await sql`DELETE FROM setting_versions`;
-  await sql`INSERT INTO setting_versions (key, branch_id, from_month, value, note, created_by) VALUES ('kdv', NULL, '2026-10', 0.2, 'Sample note', ${kisi.ad}), ('fire', 'tuzla', '2026-11', 0.07, NULL, ${kisi.ad})`;
+  await sql`INSERT INTO setting_versions (key, branch_id, from_month, value, note, created_by) VALUES ('kdv', '', '2026-10', 0.2, 'Sample note', ${kisi.ad}), ('fire', 'tuzla', '2026-11', 0.07, NULL, ${kisi.ad})`;
   await sql`DELETE FROM asistan_gorusmeleri`;
   await sql`INSERT INTO asistan_gorusmeleri (conversation_id, user_id, user_name, rol, kanal, baslangic, sure_sn, arac_sayisi, arac_adlari, kredi, usd, durum, hata, dokum) VALUES
-    ('e2e-1', ${kisi.id}, ${kisi.ad}, 'admin', 'ses', now() - interval '2 hours', 132, 2, ${sql.json(["ciro"])}, 1250, 0.25, 'done', NULL, ${sql.json([{ rol: "user", metin: "Sample question" }])}),
-    ('e2e-2', ${kisi.id}, ${kisi.ad}, 'admin', 'yazi', now() - interval '3 hours', 12, 0, ${sql.json([])}, 10, 0.01, 'failed', 'sample', ${sql.json([])})`;
+    ('e2e-1', ${kisi.id}, ${kisi.ad}, 'admin', 'sesli', now() - interval '2 hours', 132, 2, ${sql.json(["ciro"])}, 1250, 0.25, 'done', NULL, ${sql.json([{ rol: "user", metin: "Sample question" }])}),
+    ('e2e-2', ${kisi.id}, ${kisi.ad}, 'admin', 'yazili', now() - interval '3 hours', 12, 0, ${sql.json([])}, 10, 0.01, 'failed', 'sample', ${sql.json([])})`;
   await sql`DELETE FROM invoices WHERE supplier LIKE 'E2E %'`;
   await sql`INSERT INTO invoices (date, supplier, invoice_no, category, amount, payable, source, branch_id) SELECT '2026-10-07', 'E2E Foods', 'X-1', key, 11000, 12000, 'manual', NULL FROM invoice_categories ORDER BY sort_order LIMIT 1`;
   // Ekim kapalı: yukarıdaki fatura ve aşağıdaki harcama kapanıştan sonra girildi, karar bekler
@@ -187,10 +187,10 @@ async function main() {
   ];
 
   const adlar = await sql<{ ad: string }[]>`SELECT name AS ad FROM branches UNION SELECT id FROM branches UNION SELECT name FROM users UNION SELECT name FROM invoice_categories UNION SELECT name FROM ingredient_categories
-    UNION SELECT name FROM count_groups UNION SELECT name FROM categories UNION SELECT name FROM expense_categories UNION SELECT name FROM sale_items UNION SELECT name FROM products`;
+    UNION SELECT supplier FROM invoices UNION SELECT name FROM suppliers UNION SELECT name FROM count_groups UNION SELECT name FROM categories UNION SELECT name FROM expense_categories UNION SELECT name FROM sale_items UNION SELECT name FROM products`;
   const yazilar = [...new Set(adlar.map((x) => x.ad.trim()))].filter((x) => x.length > 2).sort((x, y) => y.length - x.length);
   const kalanlar = (ham: string) => {
-    let m = ham.replace(/[\w.-]+@[\w.-]+/g, " ").replace(/^\p{Lu}{1,2}$/u, "").replace("Notifications alt+T", "");
+    let m = ham.replace(/[\w.-]+@[\w.-]+/g, " ").replace(/^\p{Lu}{1,2}$/u, "").replace("Notifications alt+T", "").replace(/docs\/[A-Z-]+\.md/g, "");
     for (const y of yazilar) m = m.split(y).join(" ");
     return [...turkceKalanlar(m, TURKCE_ASCII), ...(m.match(/(?<![\d.,])(?!0)\d{1,3}(?:\.\d{3})+(?![\d.])|(?<![\d.,])\d+,\d{1,2}(?!\d)/g) ?? [])];
   };
@@ -210,21 +210,27 @@ async function main() {
       }
       return g;
     };
+    const taskinlar = new Set<string>();
     const sigar = async (dil: string, ad: string, s: Sayfa) => {
       for (const w of [1280, 768, 320]) {
         await s.setViewportSize({ width: w, height: 900 });
         await new Promise((r) => setTimeout(r, 150));
         if (w === 320 && !ad.includes(" › ")) await s.evaluate(HEPSINI_AC);
         await new Promise((r) => setTimeout(r, 150));
-        const t = await s.evaluate<string[]>(TASMA);
+        const t = (await s.evaluate<string[]>(TASMA)).filter((x) => !taskinlar.has(`${dil} ${w} ${x}`));
+        for (const x of t) taskinlar.add(`${dil} ${w} ${x}`);
         denetle(!t.length, `${dil} ${ad} ${w} px: ${t.join("; ")}`);
         if (EKRAN && w !== 768) await s.screenshot({ path: join(EKRAN, `${dil}-${ad.replace(/[^\p{L}\d]+/gu, "-")}-${w}.png`), fullPage: !ad.includes(" › ") });
       }
     };
 
     console.log("1. İngilizce");
+    // Her düğmede sayfanın geri kalanı da okunur: aynı satır bir kez söylenir
+    const bakilan = new Set<string>();
     const en = await gezinti(PORT, "en", async (ad, satirlar, s) => {
       for (const satir of satirlar) {
+        if (bakilan.has(satir)) continue;
+        bakilan.add(satir);
         const kalan = kalanlar(satir);
         denetle(!kalan.length, `en ${ad}: "${satir.slice(0, 140)}" (${kalan.join(", ")})`);
       }

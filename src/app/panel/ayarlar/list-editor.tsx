@@ -220,7 +220,8 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
                       label={m.aktif(label)}
                       disabled={keepActive !== null}
                       showText
-                      className="w-20"
+                      // Açık ve kapalıyken aynı genişlik: İngilizcesi ("Inactive") daha uzun
+                      className={dil === "tr" ? "w-20" : "w-[6.25rem]"}
                     />
                   </span>
                   <IconButton label={m.yukari(label)} disabled={i === 0} onClick={() => move(i, -1)}>
