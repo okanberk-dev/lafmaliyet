@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.178.0 (27 Aralık 2026)
+
+- Artık deponun yalnız seçtiğiniz bölümlerini sayabilirsiniz. Öteki bölümler değişmez. Bölümü yazılmamış ürün sayıldığı bölüme yerleşir, toplamı iki kez artmaz. Yerleşmeyen ürünler onayda ayrı görünür. Tam sayım ve kategori sayımı aynen duruyor.
+
 ## 0.177.1 (27 Aralık 2026)
 
 - Kenya mağazasının rapor dosyalarında 100.000 KES ve üstü tutarlar artık "###" değil, rakam olarak görünür; Raporlar'dan inen dosyalar yazdırılınca kâğıdın enine sığar.

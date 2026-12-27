@@ -32,7 +32,7 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T09 → T10; T13 → T14; T24 → T25 → T26 → T34 → T37 (T26 also after P5);
+Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37 (T26 also after P5);
 T21 → T22. Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
@@ -51,14 +51,8 @@ T21 → T22. Only one task at a time takes the next migration number in a reposi
 **Docs.** docs/SUBE.md, docs/ASISTAN-ISLEMLER.md section 6.
 **Risk and migration.** Point 2 can refuse a write that passes today: refuse with a sentence that says what to do. No migration.
 
-### T09 `bolum-sayimi` (PANEL, very large, risk high)
-Brief: [bolum-sayimi.md](bolum-sayimi.md) section 4 and slice 2. First prove the rule with the real code and database (the 1,000 random sequences against known stock), then write the screens. Additive migration on two tables. **Do not roll the panel back while a section count is open or approved but not applied.** Byte-identical: full count, category count, wire format, cafes. One test in KASA only: it travels with the next till job, because every commit on the till's main reaches the live tills.
-
-### T10 `bolum-sayimi-son` (PANEL, medium, risk high; after T09)
+### T10 `bolum-sayimi-son` (PANEL, medium, risk high)
 Brief: same file, slice 3 and "Found on the way, separate fix": a full stockroom count uses one moment per product and can end wrong (example 16: 17 instead of 12). The fix changes an existing count, so it gets its own commit and its own review. No migration.
-
-### T13 `fiyati-degisen-etiketler` (KASA, large, risk medium)
-Brief: [etiket.md](etiket.md), K5. Additive migration `label_prints`. Includes one line for the PANEL hint text of T31 (the list's final name).
 
 ### T16 `telefon-bildirimleri` (PANEL, medium, risk medium)
 **Goal.** Late checklists and new requests reach the right phone.

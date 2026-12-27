@@ -3,6 +3,9 @@
 Slice 1 (sorting stock into sections) is live since panel 0.173.0: [docs/MAGAZA-STOK.md](../../MAGAZA-STOK.md) §16 › Hızlı ayırma. Section
 numbers are those of the original document; missing numbers were finished work. RAF-YERI (shelf notes, `raf-yeri.ts`) is live since 0.169.0.
 
+Slice 2 (T09, section count) is live since panel 0.178.0: rules, known limits and rollback warning in docs/MAGAZA-STOK.md §16 › Bölüm
+sayımı. What is left is slice 3 and "Found on the way, separate fix" (T10). Section 4 stays as the reason behind the rule.
+
 25 December 2026, revised after review. Read at PANEL (`lafmaliyet`) origin/main 1487240c2 (0.161.0, last migration 0157) and KASA (`lafpos`) origin/main 8cfe963b (0.115.0). No product code was written. Both repositories are public: use invented names and numbers in code, tests and screenshots.
 
 Short names: **SB** PANEL `src/server/perakende/stok-belgesi.ts` · **DB** `src/server/perakende/depo-bolumu.ts` · **LB** `src/lib/perakende/depo-bolumu.ts` · **CK** `src/server/perakende/stok-kasa-cikti.ts` · **SO** `src/lib/perakende/sayim-onay.ts` · **POS** KASA `server/services/stok-belgesi.ts`. If a line has moved, find the function by name.
@@ -27,8 +30,8 @@ Short names: **SB** PANEL `src/server/perakende/stok-belgesi.ts` · **DB** `src/
 ### 4.2 Names
 For one product. A product belongs to the count if it was scanned, or if a counted section has stock of it on record at Finish.
 
-- `C` = scanned in section *s*. `t` = first live scan of the product in *s*. If it was not scanned there: the first scan of **any** product in *s* (the walk began); if *s* was declared empty without a scan: Finish.
-- `T` = the latest `t` of a scanned section; if a counted section has stock on record but no scan of the product: Finish.
+- `C` = scanned in section *s*. `t` = first live scan of the product in *s*. If it was not scanned there: the first scan of **any** product in *s* (the walk began); if *s* was declared empty without a scan: the moment of that answer. Undone scans count as the walk's start too.
+- `T` = the latest `t` of a scanned section; if a counted section has stock on record but no scan of the product, or goods left it by name after its walk began: Finish. If goods left the stockroom before an unscanned section was walked: at least that walk's start.
 - `moved(s, a, b)` = units that applied documents and section moves brought into or took out of *s* after `a` until `b`. **Read from the document's own live scans that name *s*, not from the section ledger.** Reason: a removal that names a section takes from it at most what the ledger holds there; the rest falls on "No section" and leaves no row (LB `belgeBolumHareketleri`, `cikis`). Before sorting every ledger is 0, so every such removal is of this kind.
 - `L` = ledger of *s* at `T`. `E` = what the till expects in the stockroom at `T`. `U` = `E` minus all named sections at `T`; may be negative.
 - `A` = goods in *s* at `T`: `max(0, C + moved(s, t, T))`. If not scanned: only what arrived in *s* after `t`, at most `L`. The rest, `R = L − A`, is "on record, not found".
@@ -176,6 +179,7 @@ Checks at approval, under the branch, document and stockroom locks:
 | 10 unsorted elsewhere, and 3 unknown extra ones on A | Counting A gives total 10 (truth 13), No section 7. Counting the rest as 10 gives +3. Until then the 7 are visible |
 | Negative "No section", sections counted in separate documents (13b) | The total can stay too low; usually the minus is visible. Count the sections together, or do a full count |
 | A document without a section **between** two section counts | The next count may see its goods as extra. In almost all cases the tick appears. Help text: always choose the section |
+| "No section" holds units that do not exist, and goods leave a section without the section being named | The exit is covered by those units; the section keeps the old number until it is counted. The total stays right |
 | Recorded product that the till no longer knows, or that became a weight or length product | No figure. Left out and shown to the manager only |
 | Goods carried out before the scan, their document completed after it | Deducted twice. True of every count today. Text at opening: "Complete open transfers first" |
 

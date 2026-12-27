@@ -90,7 +90,7 @@ panelin bağlantı yanıtındaki `v`'nin küçüğü), `devam` (isteğe bağlı:
 | `isaret` | metin | evet | listenin işareti; kasa işini bitirince "işlendi" diye saklar | kasa yanıtı okumaz |
 | `depolar` | dizi, en çok 100 | hayır (yalnız `v` 3 ve üstünde) | şubenin bütün iç depoları `{ id, ad, kod, aktif }`, arşivdekiler dahil (`aktif: false`); her sayfada. Kasa belgeleri işlemeden önce kendi depo listesine yazar; listede olmayanı silmez | kasa depo listesine dokunmaz |
 | `belgeler` | dizi | evet | kasanın işi olan belgeler: `kasada` sayımlar ve `onaylandi` belgeler; önce mal kabul ve çıkış, sonra sayım, her grupta eskisi önce | kasa yanıtı okumaz |
-| `acik` | dizi | hayır | açık belgelerin başlığı `{ id, tur, kapsam, yer, acildi }` (KP-55): `sayim` (sayılıyor), `mal_kabul` ve `cikis` (taslak). `kapsam` yalnız sayımda (`tam`, `bolum`); `yer` isteğe bağlı, belgenin iç deposunun adı (en çok 60 karakter; Mağaza'daki belgede yok). Adet ve beklenen yok (kör sayım). Kasa bilmediği türü atlar | kasada açık belge görünmez; `yer` yokken belge yersiz görünür (eski panel) |
+| `acik` | dizi | hayır | açık belgelerin başlığı `{ id, tur, kapsam, yer, acildi }` (KP-55): `sayim` (sayılıyor), `mal_kabul` ve `cikis` (taslak). `kapsam` yalnız sayımda (`tam`, `bolum`); yalnız seçilen bölümleri sayan bölüm sayımında yoktur, çünkü kasa `bolum`'u kategori sayımı diye yazar; `yer` isteğe bağlı, belgenin iç deposunun adı (en çok 60 karakter; Mağaza'daki belgede yok). Adet ve beklenen yok (kör sayım). Kasa bilmediği türü atlar | kasada açık belge görünmez; `yer` yokken belge yersiz görünür (eski panel) |
 | `devam` | metin, en çok 64 | hayır | sonraki sayfanın imleci: 1 MB'a sığmayan belge kaldı; kasa onu sorguda `devam` diye geri yollar, sıra aynı kalır | son sayfa |
 
 Belge (`belgeler[]`); bozuk belge atlanır ve kasa durum bildirir, öbür belgeler işlenir:
@@ -106,8 +106,8 @@ Belge (`belgeler[]`); bozuk belge atlanır ve kasa durum bildirir, öbür belgel
 | `neden` | `hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `numune`, `diger` | hayır | çıkışın nedeni; `ic_kullanim` mağaza kullanımı, `numune` numune olarak verilen ürün (yalnız konuşulan seviye 2 ve üstünde: Sürüm uyumu) | `diger` |
 | `depo` | tam sayı > 0 | hayır (yalnız `v` 3 ve üstünde) | belgenin yeri (iç depo): mal kabulde giriş yeri, çıkışta çıkış yeri, sayımda sayılan yer, transferde kaynak. Açılış sayımında bulunmaz | Mağaza (satış alanı); bozuksa atlanır, `bicim`; kasada tanımlı değilse `depo_yok` |
 | `hedefDepo` | tam sayı > 0 | hayır (yalnız transferde) | transferin hedefi | Mağaza; kaynakla aynıysa atlanır, `bicim`; kasada tanımlı değilse `depo_yok` |
-| `kapsam` | `tam`, `bolum` | sayımda evet | tam: şubenin bütün ürünleri; bölüm: seçilen kategoriler | atlanır, `bicim` |
-| `kapsamUrunler` | perakende kimliği dizisi | `bolum`'de evet | bölümün bitiş anındaki ürünleri | atlanır, `bicim` |
+| `kapsam` | `tam`, `bolum` | sayımda evet | tam: şubenin bütün ürünleri; bölüm: seçilen kategoriler, ya da deponun seçilen bölümlerinin sayımı (kasa ayırt etmez: aşağıda) | atlanır, `bicim` |
+| `kapsamUrunler` | perakende kimliği dizisi | `bolum`'de evet | kategorilerin bitiş anındaki ürünleri; deponun bölüm sayımında boş dizi | atlanır, `bicim` |
 | `acilis` | boolean | hayır | açılış sayımı: hareket türü `acilis` | `false` |
 | `bitti` | ISO an | sayımda evet | "Bitir" anı: sayılmayanların beklenen anı | atlanır, `bicim` |
 | `egitim` | boolean | onaylı sayımda evet | kasanın sonucu hesapladığı kip (sonuç bildiriminden) | atlanır, `bicim` |
@@ -133,6 +133,11 @@ Belge (`belgeler[]`); bozuk belge atlanır ve kasa durum bildirir, öbür belgel
   girmez (panel okutmada "Bu ürün adetle sayılmıyor" der) ve `sayilmayanlar`'a da konmaz, sonuçta `disarida` sayısına
   girer. `sayilan` sıfır ya da artı, `fark` ve `beklenen` işaretli tam sayıdır. `ilkOkutma`, `sonOkutma` Unix ms (UTC, panel
   saati).
+
+- **Deponun bölüm sayımı** aynı sözleşmeyle gider, yeni alan yoktur ve seviye değişmez (depolar için 3 yeter). `kapsam: "bolum"`,
+  `kapsamUrunler: []`; `sayilan` deponun tamamıdır: `kasada` iken sayılan bölümlerin toplamı (kayıtlı ama okutulmamış ürün 0 ile gelir),
+  `onaylandi` iken kasanın bildirdiği beklenen ile panelin bulduğu farkın toplamı. `ilkOkutma` hesabın anıdır; `sayilmayanlar` her zaman
+  `degistirme`. Farkı 0 olan satır da gider: aynı onayla bölümler yazılır. Kasa bölümleri bilmez (MAGAZA-STOK.md › Bölüm sayımı).
 
 ### Bildirimler (kasa → panel)
 

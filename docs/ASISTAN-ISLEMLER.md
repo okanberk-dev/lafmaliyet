@@ -880,7 +880,8 @@ magazaDepoKaydet, magazaDepoArsivle ve magazaDepoGeriAl'ı; depo transferi var o
 bölümleri (24 Aralık 2026): bölüm ekranının magazaDepoBolumleriListele, magazaDepoBolumuKaydet, magazaDepoBolumuArsivle ve
 magazaDepoBolumuGeriAl'ı, okutma ekranında okutmanın bölümünü değiştiren magazaOkutmaBolumuDegistir, bölümler
 arası taşımanın magazaBolumdekiler ve magazaBolumTasi'sı; hızlı ayırmanın (26 Aralık 2026) magazaDepoBolumleriniEkle,
-magazaTasimadaAra, magazaBolumTasimalari ve magazaBolumTasimasininUrunleri'si. Asistan bunları da kullanmaz.
+magazaTasimadaAra, magazaBolumTasimalari ve magazaBolumTasimasininUrunleri'si. Bölüm sayımının (27 Aralık 2026)
+bolumSayimiBolumleri, bolumSayimiHicbirindeYok, bolumSayimiBastanSay ve bolumSayimindanCikar'ı. Asistan bunları da kullanmaz.
 
 **Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri
 magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul,
