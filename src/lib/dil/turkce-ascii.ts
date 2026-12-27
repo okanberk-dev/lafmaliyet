@@ -154,7 +154,7 @@ kipinin kipte kira kirada kiradan klasik klavye klavyede klavyesi klavyeyle kod 
 kodlarla kodlu kodsuz kodu kodum kodun koduna kodunda kodundaki kodundan kodunu kodunun kodunuz kodunuzla
 kodunuzu koduyla kolay koli kolileri kombi komisyon komisyonlar komisyonu komisyonunu komut komutla konan kondu
 konsol konsolu konsolun konsoluna konsolunda konsolundaki konsolundan konsolunu konsolunun kontrol kontrolde
-kontroller kontrollerde kontrolleri konu konuda konunca konur kopar koparmaz koptu kopuk kopya kopyala
+kontrole kontroller kontrollerde kontrolleri konu konuda konunca konur kopar koparmaz koptu kopuk kopya kopyala
 kopyalama kopyalanacak kopyalanan kopyalanmayan korundu korunur korunuyor korur koruyan koruyucu koruyun kota
 kotaya koy koyar koyu koyun kozmetik kredi kredili kredinin kredisi kritik kruvasan kullan kullanabilecek
 kullanabilir kullanabilirsiniz kullanamaz kullanan kullanma kullanmak kullanmaya kullanmaz kupon kuponu
@@ -235,14 +235,14 @@ sorusunu sorusunun soruyla soruyu sos soyad sss standart stok stokla stoklu stok
 sube sunucu sunucuda sunucudaki sunucudakini sunucudakinin sunucudan sunucunun sunucusuna sunucusunda sunucuya
 sunun susar susarsa susturuldu sut sutun sutunlar ta taban tabela tabletler tablette tablo tabloda tablodaki
 tablodan tablolar tablosu tablosuna tablosunda tablosundaki tablosundan tablosunun tablosuyla tabloyu tadilat
-tahakkuk tahmin tahminden tahmindir tahmine tahmini tahminidir tahminin tahminine tahmininin tahminle tahminler
-tahsil tahsilat tahsilata tahsilatlar tahsilattan taki takim takini takip takiyle taksit takvim takvimde
-takvimdir takvimi talebi talep tam tamam tamamen tamamla tamamlamadan tamamlamak tamamlanabilir tamamlanamaz
-tamamlanan tamamlananlar tamamlanmaz tamamlanmazsa tamamlar tamamlayabilirsiniz tamamlayan tamir tane tanesi
-tanesinin tansa tara taraf tarafta taramadan taranmaz tarar tarif tarifesi tarifesiyle tarih tarihe tarihi
-tarihinde tarihinden tarihine tarihini tarihiyle tarihler tarihleri tarihleriyle tarihli tarihsiz tarihte
-tarihten taslak taslakta taslaktan tatil tazelenir te tedarik tek teki teknik tekrar tekrarlar tekstili telefon
-telefona telefonda telefondaki telefondan telefonla telefonlar telefonu telefonum telefonun telefonuna
+tahakkuk tahmin tahminden tahmindir tahmine tahmini tahminidir tahminin tahmininden tahminine tahmininin
+tahminle tahminler tahsil tahsilat tahsilata tahsilatlar tahsilattan taki takim takini takip takiyle taksit
+takvim takvimde takvimdir takvimi talebi talep tam tamam tamamen tamamla tamamlamadan tamamlamak tamamlanabilir
+tamamlanamaz tamamlanan tamamlananlar tamamlanmaz tamamlanmazsa tamamlar tamamlayabilirsiniz tamamlayan tamir
+tane tanesi tanesinin tansa tara taraf tarafta taramadan taranmaz tarar tarif tarifesi tarifesiyle tarih tarihe
+tarihi tarihinde tarihinden tarihine tarihini tarihiyle tarihler tarihleri tarihleriyle tarihli tarihsiz
+tarihte tarihten taslak taslakta taslaktan tatil tazelenir te tedarik tek teki teknik tekrar tekrarlar tekstili
+telefon telefona telefonda telefondaki telefondan telefonla telefonlar telefonu telefonum telefonun telefonuna
 telefonunda telefonunu telefonunuz telefonunuza telefonunuzda telefonunuzdaki telefonunuzu telefonuyla tem tema
 temaya temiz temizle temizlendi temizlenince temizlenmesini temizlensin temizler temizleyin temizleyince
 temizlik temkinli temposu tempoyla tercih tercihinizin terminaliyle termometreyi termostat ters teslim teslimat

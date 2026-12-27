@@ -26,7 +26,7 @@ import { settingVersionState } from "@/server/setting-versions";
 import { readSiteSnapshot } from "@/server/site-menu/sync";
 
 import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
-import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
+import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import type { OpVerifier } from "./types";
@@ -131,11 +131,11 @@ const reminderAdd: OpVerifier<ReminderArgs, { maxId: number }> = async (args, be
 
 const reminderPaid: OpVerifier<{ reminderId: number }, { dueDate: string }> = async (args, before, ctx) => {
   const { m, e, day, missing } = yazi(ctx.dil);
-  const now = await reminderState(args.reminderId);
+  const now = await hatirlaticiOku(args.reminderId);
   if (!now) return missing(m.hatirlatici);
   // Sıradaki dönemi eylem hesaplar; tutar dönemle birlikte değişebilir (vergi, sabit gider): yalnız dönem ve açık / kapalı
   const next = (ctx.undo as { next?: string | null } | null)?.next ?? null;
-  const undo = { ...(ctx.undo as object | null), now: { dueDate: now.dueDate, active: now.active } };
+  const undo = { ...(ctx.undo as object | null), now: { dueDate: now.dueDate, active: now.active }, after: now };
   if (next) return { diffs: [...day(e.siradakiDonem, now.dueDate, next), ...(now.active ? [] : [m.hatirlaticiKapali])], undo };
   return { diffs: [...day(m.donem, now.dueDate, before.dueDate), ...(now.active ? [m.hatirlaticiAcik] : [])], undo };
 };
@@ -478,15 +478,15 @@ const reminderClose: OpVerifier<{ reminderId: number }, HatirlaticiHali> = async
   return { diffs: hatirlaticiFarki(now, { ...before, active: false }, ctx.dil), undo: { ...(ctx.undo as object | null), after: now } };
 };
 
-const fixedReminder: OpVerifier<{ title: string; dueDate: string; branchId: string | null }, { maxId: number; gider: SabitGiderHali }> = async (args, before, ctx) => {
+const fixedReminder: OpVerifier<{ title: string; dueDate: string; branchId: string | null }, { gider: SabitGiderHali }> = async (args, before, ctx) => {
   const { m, missing } = yazi(ctx.dil);
-  const id = (ctx.undo as { reminderId?: number } | null)?.reminderId ?? (await createdReminderId(args, before.maxId));
-  const now = id ? await hatirlaticiOku(id) : null;
+  const { reminderId } = ctx.undo as { reminderId: number };
+  const now = await hatirlaticiOku(reminderId);
   if (!now) return missing(m.eklenenHatirlatici);
   const { gider } = before;
   // Notu, kaç gün önce haber vereceğini ve bağlandığı günü eylem seçer: kart onları göstermez
   const beklenen: HatirlaticiHali = { ...now, title: args.title, kind: gider.kind, amount: gider.amount, dueDate: args.dueDate, repeat: gider.repeat ?? now.repeat, branchId: args.branchId, active: true };
-  return { diffs: hatirlaticiFarki(now, beklenen, ctx.dil), undo: { reminderId: id, after: now } };
+  return { diffs: hatirlaticiFarki(now, beklenen, ctx.dil), undo: { reminderId, after: now } };
 };
 
 // ---------------------------------------------------------------- Var olan fatura (T24)

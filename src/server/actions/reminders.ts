@@ -1,13 +1,13 @@
 "use server";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, tumuDisindakiSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
-import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
+import { ayniOdeme, foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { kapsaminMarkasi } from "@/lib/eposta-marka";
 import type { Dil } from "@/lib/dil";
 import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
@@ -54,7 +54,7 @@ import { forgetChangedReminder, forgetPaid, loadRecentPaid, rememberPaid } from 
 import { loadTermDays } from "@/server/data/suppliers";
 import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/server/branch-scope";
 import { listBranches, listBranchesTam } from "@/server/branches";
-import { getDb, schema as s } from "@/server/db";
+import { getDb, schema as s, type DB } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { genelYazimKapisi, kapsamKaydiKapisi, kapsamKayitlariKapisi, kapsamliKisiOf, kapsamYazimKapisi, satirGorunur } from "@/server/kapsam-kosulu";
 import { ANA_PARA_BICIMI, kayitParasi, paraKaydiKilidi } from "@/server/para";
@@ -87,6 +87,31 @@ const zId = z.number().int().positive();
 /** Ödemeler: kapının ekranı (src/lib/ekran-para.ts; işletme geneli, Türk lirası) */
 const REMINDERS_HREF = "/panel/hatirlaticilar";
 
+/** Çağıranın gördüğü hatırlatıcı (asistanın kartı; ekran göndermez) */
+const gorulenSema = z.object({
+  title: z.string(),
+  kind: z.string(),
+  amount: z.number().nullable(),
+  dueDate: z.string(),
+  repeat: z.string(),
+  remindDaysBefore: z.number(),
+  note: z.string().nullable(),
+  active: z.boolean(),
+});
+/** Yalnız dönemi değiştiren eylemler (Ödendi, Ertele): çağıran gördüğü alanları verir */
+const gorulenParcasi = gorulenSema.partial().optional();
+type Gorulen = z.input<typeof gorulenParcasi>;
+
+/**
+ * Görülenle yazım arasında değişen kayda yazılmaz: satır yazım işleminde kilitlenip karşılaştırılır (iki sekme, iki kart ya da
+ * ekranla kart yarışırsa yalnız biri olur; ertelemede ikinci bir kopya açılmaz)
+ */
+async function gorulenKilidi(tx: Pick<DB, "select">, id: number, gorulen: NonNullable<Gorulen>) {
+  const [simdi] = await tx.select().from(s.reminders).where(eq(s.reminders.id, id)).limit(1).for("update");
+  if (!simdi) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
+  if ((Object.keys(gorulen) as (keyof typeof gorulen)[]).some((k) => simdi[k] !== gorulen[k])) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiDegisti));
+}
+
 const reminderSchema = z.object({
   id: z.number().int().positive().nullable(),
   title: zText("Başlık", 120),
@@ -112,21 +137,9 @@ const reminderSchema = z.object({
   muhtasarRolu: z.enum(["muhtasar", "kira_stopaji", "degil"]).nullable().optional(),
   /**
    * Düzenlemede çağıranın gördüğü değerler (asistanın kartı; ekran göndermez). Kayıt bütün alanlarıyla yazıldığından, görülenle
-   * yazım arasında değişmiş bir alan sessizce eskiye dönerdi: satır yazım işleminde kilitlenip karşılaştırılır, farklıysa hiçbir
-   * şey yazılmaz
+   * yazım arasında değişmiş bir alan sessizce eskiye dönerdi (gorulenKilidi)
    */
-  gorulen: z
-    .object({
-      title: z.string(),
-      kind: z.string(),
-      amount: z.number().nullable(),
-      dueDate: z.string(),
-      repeat: z.string(),
-      remindDaysBefore: z.number(),
-      note: z.string().nullable(),
-      active: z.boolean(),
-    })
-    .optional(),
+  gorulen: gorulenSema.optional(),
 });
 
 /** Ödemenin şubesi kütükte bir fiziksel şube mi (düzenlemede şimdiki şubesi pasif olsa da kalabilir) */
@@ -171,11 +184,7 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
       // geçti (Türk lirası); şubesi değişmeyen kaydın şubesi kapıya girmez, yalnız kilitlenir
       await db.transaction(async (tx) => {
         await paraKaydiKilidi(tx, rawBranch ? ANA_PARA_BIRIMI : null, "branchId" in branch ? branch.branchId : prev.branchId);
-        if (gorulen) {
-          const [simdi] = await tx.select().from(s.reminders).where(eq(s.reminders.id, id)).limit(1).for("update");
-          if (!simdi) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiYok));
-          if ((Object.keys(gorulen) as (keyof typeof gorulen)[]).some((k) => simdi[k] !== gorulen[k])) throw new UserError(dilli(odemelerHata, (m) => m.hatirlaticiDegisti));
-        }
+        if (gorulen) await gorulenKilidi(tx, id, gorulen);
         await tx.update(s.reminders).set({ ...data, ...branch, ...rolu, anchorDate }).where(eq(s.reminders.id, id));
       });
       roluLog = muhtasarRoluLog(prev.muhtasarRolu, muhtasarRolu);
@@ -245,12 +254,14 @@ function addDaysBack(day: string) {
  * muhtasar ve geçici vergi hatırlatıcısının tutarı o döneme aittir (her dönem başka; taxAmountTravels): sıradaki
  * döneme geçerken silinir (`amountCleared`, türü `clearedKind`), geri al geri yazar; yoksa nakit planı Eylül'ün
  * tutarını Kasım'da da kesin sayardı (docs/NAKIT-PLANI.md). Sabit tutarlı "Kira stopajı"nın tutarı kalır.
+ * `gorulen`: asistanın kartı gördüğü dönemi verir; bu arada ödenmiş ya da ertelenmişse ikinci dönem kapanmaz (ekran vermez)
  */
-export async function markReminderDone(id: number, through?: string) {
+export async function markReminderDone(id: number, through?: string, gorulen?: Gorulen) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const rid = zId.parse(id);
     const until = through === undefined ? null : zDate.parse(through);
+    const gordu = gorulenParcasi.parse(gorulen);
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.reminders, [rid], me);
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
@@ -264,10 +275,13 @@ export async function markReminderDone(id: number, through?: string) {
     // Sabit gideri izleyen hatırlatıcı (Sabit giderlerden ekle): sıradaki dönem zamlı ayda ise tutar o ayın sürümüne
     // geçer (nakit planı ve Ödemeler aynı tutarı söyler; geri al eski tutarı yazar)
     const follow = next && !clear ? await followedAmount(r, next) : null;
-    await db
-      .update(s.reminders)
-      .set(next ? { dueDate: next, lastDoneAt: new Date(), ...(clear ? { amount: null } : follow !== null ? { amount: follow } : {}) } : { active: false, lastDoneAt: new Date() })
-      .where(eq(s.reminders.id, rid));
+    await db.transaction(async (tx) => {
+      if (gordu) await gorulenKilidi(tx, rid, gordu);
+      await tx
+        .update(s.reminders)
+        .set(next ? { dueDate: next, lastDoneAt: new Date(), ...(clear ? { amount: null } : follow !== null ? { amount: follow } : {}) } : { active: false, lastDoneAt: new Date() })
+        .where(eq(s.reminders.id, rid));
+    });
     await rememberPaid([{ kind: "reminder", id: rid, title: r.title, amount: r.amount, dueDate: r.dueDate, prev: snapshot(r), next }]);
     await logActivity(
       me,
@@ -512,13 +526,14 @@ const zPostpone = z.enum(["week", "month"]);
 /**
  * Ertele (+1 hafta / +1 ay). Tek seferlik hatırlatıcının tarihi kayar. Tekrar edende seri bozulmasın diye bu dönem
  * ertelenen tarihte tek seferlik bir hatırlatıcıya taşınır, seri sıradaki döneme geçer (Kira 1 Kas → 8 Kas tek
- * sefer; aylık kira 1 Ara'dan devam eder).
+ * sefer; aylık kira 1 Ara'dan devam eder). `gorulen`: asistanın kartı gördüğü kaydı verir (ekran vermez).
  */
-export async function postponeReminder(id: number, by: "week" | "month") {
+export async function postponeReminder(id: number, by: "week" | "month", gorulen?: Gorulen) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const rid = zId.parse(id);
     const step = zPostpone.parse(by);
+    const gordu = gorulenParcasi.parse(gorulen);
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.reminders, [rid], me);
     const [r] = await db.select().from(s.reminders).where(eq(s.reminders.id, rid)).limit(1);
@@ -531,39 +546,39 @@ export async function postponeReminder(id: number, by: "week" | "month") {
       throw new UserError(dilli(kararHata, (m) => m.siradakiDoneme(dateTR(next), step)));
     }
     const prev = snapshot(r);
-    let createdId: number | null = null;
-    if (!next) {
-      // Tek seferlik de asıl gününü notunda taşır (nakit planı ertelenen vergi hatırlatıcısının ayını ondan bulur)
-      await db.update(s.reminders).set({ dueDate: target, anchorDate: target, note: postponeNote(r.note, r.dueDate) }).where(eq(s.reminders.id, rid));
-    } else {
-      createdId = await db.transaction(async (tx) => {
-        const [c] = await tx
-          .insert(s.reminders)
-          .values({
-            title: r.title,
-            kind: r.kind,
-            amount: r.amount,
-            dueDate: target,
-            anchorDate: target,
-            repeat: "none",
-            remindDaysBefore: r.remindDaysBefore,
-            note: postponeNote(postponedFrom(r.note) ? null : r.note, r.dueDate),
-            // Kopya serinin şubesinde kalır: Marina'nın kirası ertelenince Tuzla'nın Ödemeler'ine "işletme geneli"
-            // olarak düşmesin (docs/SUBE.md › Ödemeler; denetim 21 Kasım #17)
-            branchId: r.branchId,
-            // Kopya serinin muhtasar rolünü taşır: nakit planı ve vergi takvimi ertelenen dönemi de aynı tanır
-            muhtasarRolu: r.muhtasarRolu,
-          })
-          .returning({ id: s.reminders.id });
-        // KDV, KDV-2, muhtasar ve geçici vergi tutarı ertelenen döneme aittir: kopyada kalır, seriden silinir (geri al
-        // geri yazar; taxAmountTravels)
-        await tx
-          .update(s.reminders)
-          .set({ dueDate: next, ...(taxAmountTravels(r) ? { amount: null } : {}) })
-          .where(eq(s.reminders.id, rid));
-        return c.id;
-      });
-    }
+    const createdId = await db.transaction(async (tx) => {
+      if (gordu) await gorulenKilidi(tx, rid, gordu);
+      if (!next) {
+        // Tek seferlik de asıl gününü notunda taşır (nakit planı ertelenen vergi hatırlatıcısının ayını ondan bulur)
+        await tx.update(s.reminders).set({ dueDate: target, anchorDate: target, note: postponeNote(r.note, r.dueDate) }).where(eq(s.reminders.id, rid));
+        return null;
+      }
+      const [c] = await tx
+        .insert(s.reminders)
+        .values({
+          title: r.title,
+          kind: r.kind,
+          amount: r.amount,
+          dueDate: target,
+          anchorDate: target,
+          repeat: "none",
+          remindDaysBefore: r.remindDaysBefore,
+          note: postponeNote(postponedFrom(r.note) ? null : r.note, r.dueDate),
+          // Kopya serinin şubesinde kalır: Marina'nın kirası ertelenince Tuzla'nın Ödemeler'ine "işletme geneli"
+          // olarak düşmesin (docs/SUBE.md › Ödemeler; denetim 21 Kasım #17)
+          branchId: r.branchId,
+          // Kopya serinin muhtasar rolünü taşır: nakit planı ve vergi takvimi ertelenen dönemi de aynı tanır
+          muhtasarRolu: r.muhtasarRolu,
+        })
+        .returning({ id: s.reminders.id });
+      // KDV, KDV-2, muhtasar ve geçici vergi tutarı ertelenen döneme aittir: kopyada kalır, seriden silinir (geri al
+      // geri yazar; taxAmountTravels)
+      await tx
+        .update(s.reminders)
+        .set({ dueDate: next, ...(taxAmountTravels(r) ? { amount: null } : {}) })
+        .where(eq(s.reminders.id, rid));
+      return c.id;
+    });
     await logActivity(me, "Hatırlatıcı ertelendi", `${r.title} · ${dateTR(r.dueDate)} → ${dateTR(target)}${next ? ` · seri ${dateTR(next)} tarihinden sürer` : ""}`);
     refresh();
     return { dueDate: target, next, createdId, prev };
@@ -612,11 +627,15 @@ export async function setInvoiceDueDate(id: number, dueDate: string | null) {
   });
 }
 
-/** Sabit giderden hatırlatıcı (kira, aidat, internet …): ilk ödeme tarihi verilir, gider döneminde tekrar eder */
-export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate: string) {
+/**
+ * Sabit giderden hatırlatıcı (kira, aidat, internet …): ilk ödeme tarihi verilir, gider döneminde tekrar eder. `tek`: aynı
+ * ödemenin açık hatırlatıcısı varsa açılmaz (asistanın kartı; ekranın "yine ekle"si bilerek ikincisini açar, vermez)
+ */
+export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate: string, tek = false) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const dueDate = zDate.parse(firstDate);
+    const yalnizBir = z.boolean().parse(tek);
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.fixedExpenses, [zId.parse(fixedExpenseId)], me);
     const [f] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, zId.parse(fixedExpenseId))).limit(1);
@@ -640,21 +659,34 @@ export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate:
     if (at.period === "gunluk") throw new UserError(dilli(odemelerHata, (m) => m.gunlukGider));
     const repeat = at.period === "yillik" ? "yearly" : at.period === "haftalik" ? "weekly" : "monthly";
     const kind = f.section === "kira" ? "kira" : f.section === "personel" ? "maas" : "odeme";
-    await db.insert(s.reminders).values({
-      title: f.name,
-      kind,
-      amount: at.amount,
-      dueDate,
-      anchorDate: dueDate,
-      repeat,
-      remindDaysBefore: 3,
-      note: FIXED_REMINDER_NOTE,
-      // Kalemin şubesi (boş: işletme geneli): Marina'nın kirası Marina'nın ödemesi
-      branchId: f.branchId,
+    const id = await db.transaction(async (tx) => {
+      if (yalnizBir) {
+        // İki kart aynı anda onaylanırsa ikincisi birincinin açtığını görsün: aynı adın yazımı sırayla
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`hatirlatici:${foldName(f.name)}`}))`);
+        const acik = await tx.select({ ad: s.reminders.title, dueDate: s.reminders.dueDate, branchId: s.reminders.branchId }).from(s.reminders).where(eq(s.reminders.active, true)).orderBy(asc(s.reminders.id));
+        const onceki = acik.find((r) => ayniOdeme(r, { ad: f.name, branchId: f.branchId }));
+        if (onceki) throw new UserError(ikiDilde((d) => odemelerHata(d).acikHatirlaticiVar(f.name, ortakBicim(d).tarih(onceki.dueDate))));
+      }
+      const [r] = await tx
+        .insert(s.reminders)
+        .values({
+          title: f.name,
+          kind,
+          amount: at.amount,
+          dueDate,
+          anchorDate: dueDate,
+          repeat,
+          remindDaysBefore: 3,
+          note: FIXED_REMINDER_NOTE,
+          // Kalemin şubesi (boş: işletme geneli): Marina'nın kirası Marina'nın ödemesi
+          branchId: f.branchId,
+        })
+        .returning({ id: s.reminders.id });
+      return r.id;
     });
     await logActivity(me, "Hatırlatıcı eklendi", `${f.name} · ${dateTR(dueDate)}${at.amount ? ` · ${tl(at.amount)}` : ""}`);
     refresh();
-    return { dueDate, amount: at.amount, changesFrom: at.changesFrom, endMonth: f.endMonth };
+    return { id, dueDate, amount: at.amount, changesFrom: at.changesFrom, endMonth: f.endMonth };
   });
 }
 

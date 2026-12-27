@@ -176,7 +176,7 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   assert.match(apply, /allocation: \{ mode: args\.mode, lines: \[\] \}/);
   assert.match(apply, /lines: \[\{ ingredientId: args\.ingredientId, qty: args\.qty, unit: args\.unit, factor: args\.factor, amount: null \}\]/);
   // Hatırlatıcı: tek dönem (through yok); geri al hiçbir kaydı silmez (removeId yok)
-  assert.match(apply, /markReminderDone\(args\.reminderId\);/);
+  assert.match(apply, /markReminderDone\(args\.reminderId, undefined, before\);/);
   // Sayım tek kalem, şubesi açıkça ve kartın gördüğü miktarla (eylemin bayatlığı); miktarsız (silen) satır yok
   assert.match(apply, /saveStockCounts\(args\.month, \[\{ ingredientId: args\.ingredientId, qty: args\.qty, base: before\.qty \}\], args\.branchId\)/);
   assert.match(apply, /saveStockCounts\(args\.month, \[\{ ingredientId: args\.ingredientId, qty: before\.qty, base: written \}\], args\.branchId\)/);

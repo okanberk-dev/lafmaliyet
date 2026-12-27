@@ -174,9 +174,20 @@ test("kaynak: hiçbir kart silen, bağı koparan ya da günü boşaltan bir ça�
   // Hatırlatıcının düzenlenmesi kartın gördüğünü eyleme de söyler (yazım işleminde kilitli karşılaştırma)
   assert.equal((apply.match(/saveReminder\(\{ id: args\.reminderId, [^;]*gorulen: kayitAlanlari\((?:before|now)\) \}\);/g) ?? []).length, 2);
   const eylem = code("src/server/actions/reminders.ts");
-  assert.match(eylem, /if \(gorulen\) \{\s*const \[simdi\] = await tx\.select\(\)\.from\(s\.reminders\)\.where\(eq\(s\.reminders\.id, id\)\)\.limit\(1\)\.for\("update"\);/);
-  // Ekran bu alanı göndermez: davranışı değişmedi
-  for (const f of readdirSync(join(ROOT, "src/app/panel/hatirlaticilar"), { recursive: true }) as string[]) if (/\.tsx?$/.test(f)) assert.doesNotMatch(read(`src/app/panel/hatirlaticilar/${f}`), /\bgorulen:/, f);
+  assert.match(eylem, /const \[simdi\] = await tx\.select\(\)\.from\(s\.reminders\)\.where\(eq\(s\.reminders\.id, id\)\)\.limit\(1\)\.for\("update"\);/);
+  // Düzenle, Ödendi, Ertele: denetim yazım işleminin içinde
+  assert.equal((eylem.match(/if \((?:gorulen|gordu)\) await gorulenKilidi\(tx, /g) ?? []).length, 3);
+  // Dönemi değiştiren kartlar ve sabit gider de gördüğünü söyler
+  assert.match(apply, /markReminderDone\(args\.reminderId, undefined, before\);/);
+  assert.match(apply, /postponeReminder\(args\.reminderId, args\.by, kayitAlanlari\(before\)\);/);
+  assert.match(apply, /addFixedExpenseReminder\(args\.fixedExpenseId, args\.dueDate, true\);/);
+  // Ekran bunları göndermez: davranışı değişmedi ("yine ekle" ikinci hatırlatıcıyı açar)
+  for (const f of readdirSync(join(ROOT, "src/app/panel"), { recursive: true }) as string[]) {
+    if (!/\.tsx?$/.test(f)) continue;
+    const ekran = read(`src/app/panel/${f}`);
+    if (!/server\/actions\/reminders"/.test(ekran)) continue;
+    assert.doesNotMatch(ekran, /\bgorulen:|postponeReminder\([^)]*,[^)]*,|markReminderDone\([^;]*,[^;]*,|addFixedExpenseReminder\([^;]*, true\)/, f);
+  }
 });
 
 test("kaynak: okuyucu modülü yalnız okur; önizleme kaydın şubesini para kapısından geçirir", () => {
@@ -264,14 +275,14 @@ test("metinler: her metin iki dilde, aynı biçimde; İngilizcesinde Türkçe s�
     for (const k of Object.keys(TR[bolum])) {
       const [a, b] = [TR[bolum][k], EN[bolum][k]];
       assert.equal(typeof a, typeof b, `${bolum}.${k}`);
-      const yaz = (f: unknown) => (typeof f === "function" ? (f as (...x: unknown[]) => string)("Xq1", k === "ertele" ? "hafta" : k === "cok" ? 9 : "Xq2") : (f as string));
+      const yaz = (f: unknown) => (typeof f === "function" ? (f as (...x: unknown[]) => string)("Xq1", k === "ertele" ? "hafta" : k === "cok" || k === "donemDuser" ? 9 : "Xq2", "Xq3") : (f as string));
       const [t, i] = [yaz(a), yaz(b)];
       assert.ok(t.trim() && i.trim(), `${bolum}.${k}`);
       assert.notEqual(t, i, `${bolum}.${k}: çevrilmemiş`);
       // Hizmetin adı (Paraşüt) iki dilde aynıdır; ötesi Türkçe harf taşımaz
       assert.doesNotMatch(i.replaceAll("Paraşüt", ""), /[ğışçöüİĞŞÇÖÜ]/, `${bolum}.${k}: ${i}`);
       assert.doesNotMatch(t + i, /undefined|\[object|—/, `${bolum}.${k}`);
-      for (const x of ["Xq1", "Xq2"]) assert.equal(t.includes(x), i.includes(x), `${bolum}.${k}: ${x}`);
+      for (const x of ["Xq1", "Xq2", "Xq3"]) assert.equal(t.includes(x), i.includes(x), `${bolum}.${k}: ${x}`);
       n++;
     }
   }
