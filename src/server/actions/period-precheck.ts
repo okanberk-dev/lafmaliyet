@@ -12,6 +12,7 @@ import { listBranches } from "@/server/branches";
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState, type CashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { capped } from "@/server/jobs/capped";
 
 import { attempt, zMonth } from "./util";
@@ -32,14 +33,15 @@ const MODEL_WAIT_MS = 8_000;
  */
 async function branchTasks(branch: Pick<BranchRow, "id">, month: string, cash: Promise<CashOutInvoiceState | null>): Promise<{ isler: MonthTask[]; faturaYok: boolean } | null> {
   try {
+    const dil = await istekDili();
     const model = await loadModel({ scope: branch.id });
     const current = resolveCurrentMonth(model);
     const state: MonthState = !current || month < current ? "closed" : month === current ? "running" : "future";
     const cashState = await cash;
-    const cashOuts = cashState ? monthCashOuts(scopeCashOutInvoiceState(cashState, branch.id), month) : null;
-    const facts = monthTaskFacts(model, month, state, referenceSalesMonth(model, month), { payments: null, parasut: null, cashOuts });
+    const cashOuts = cashState ? monthCashOuts(scopeCashOutInvoiceState(cashState, branch.id), month, dil) : null;
+    const facts = monthTaskFacts(model, month, state, referenceSalesMonth(model, month), { payments: null, parasut: null, cashOuts }, dil);
     const faturaYok = !facts.invoices.count && !facts.invoices.review && !cashOuts?.count && !cashOuts?.duplicates;
-    return { isler: monthTasks(facts), faturaYok };
+    return { isler: monthTasks(facts, dil), faturaYok };
   } catch (err) {
     console.error("[dönem] açık işler okunamadı", branch.id, err);
     return null;
@@ -101,6 +103,7 @@ export async function periodPrecheck(month: string) {
       m,
       branches.map((b, i) => ({ sube: { id: b.id, name: b.name }, isler: tasks[i]?.isler ?? null, faturaYok: tasks[i]?.faturaYok })),
       await isletme,
+      await istekDili(),
     );
   });
 }

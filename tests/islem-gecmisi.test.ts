@@ -311,7 +311,7 @@ test("kaynak: kartın ilk açılışı aynı sorgu (son 60), sayfa ortak satır�
   const page = read("src/app/panel/ayarlar/page.tsx");
   assert.match(page, /db\.select\(\)\.from\(s\.activityLog\)\.where\(islemKosulu\(scope, me\)\)\.orderBy\(desc\(s\.activityLog\.at\), desc\(s\.activityLog\.id\)\)\.limit\(SON_KAYIT\),/);
   assert.match(page, /const SON_KAYIT = 60;/);
-  assert.match(page, /<ActivityLog entries=\{log\.map\(\(l\) => logEntryOf\(l, \{ accounts, accountById, dayLabel, branch: logBranch \}\)\)\} \/>/);
+  assert.match(page, /<ActivityLog entries=\{log\.map\(\(l\) => logEntryOf\(l, \{ accounts, accountById, dayLabel, branch: logBranch, dil \}\)\)\} \/>/);
   assert.doesNotMatch(page, /eskiIslemKayitlari/, "sayfa eski kayıtları okumaz (istenince yüklenir)");
   const action = read("src/server/actions/islem-gecmisi.ts");
   assert.match(action, /^"use server";/);

@@ -462,7 +462,7 @@ export async function deleteCategory(id: number) {
     const me = await requireAdmin("isletme");
     const db = getDb();
     const used = await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.categoryId, id)).limit(1);
-    if (used.length) throw new UserError("Bu kategoride ürün var; önce ürünleri başka kategoriye taşıyın");
+    if (used.length) throw new UserError(dilli(kararHata, (m) => m.kategoriDolu));
     // İşlem geçmişinde numara değil ad görünsün
     const [cat] = await db.select({ name: s.categories.name }).from(s.categories).where(eq(s.categories.id, id)).limit(1);
     await db.transaction(async (tx) => {

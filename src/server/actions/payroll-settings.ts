@@ -13,9 +13,11 @@ import {
   sgkEmployerOverride,
   type PayrollSettingsInput,
 } from "@/lib/bordro/settings";
+import { ikiDilde } from "@/lib/dil/hata";
 import { todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { assertPayrollSettingsKeepClosed } from "@/server/staff-legal-lock";
 
 import { logActivity } from "./log";
@@ -37,16 +39,18 @@ import { attempt, UserError } from "./util";
 export async function savePayrollSettings(input: PayrollSettingsInput) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
-    const changes = await getDb().transaction(async (tx) => {
+    const dil = await istekDili();
+    const { changes, kayit } = await getDb().transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${PAYROLL_SETTINGS_KEY}))`);
       const [row] = await tx.select().from(s.integrationState).where(eq(s.integrationState.key, PAYROLL_SETTINGS_KEY)).for("update");
       const before = parsePayrollSettings(row?.value);
       const stored = sgkEmployerOverride(before);
-      const problem = payrollSettingsProblem(input, todayTR(), stored);
-      if (problem) throw new UserError(problem);
+      const problem = payrollSettingsProblem(input, todayTR(), stored, "tr");
+      if (problem) throw new UserError(ikiDilde((d) => payrollSettingsProblem(input, todayTR(), stored, d) ?? problem));
       const next = payrollSettingsOf(input, stored);
-      const out = payrollSettingsChanges(before, next);
-      if (!out.length) return out;
+      // İşlem geçmişine Türkçesi, ekrana kişinin dilindeki
+      const out = { kayit: payrollSettingsChanges(before, next, "tr"), changes: payrollSettingsChanges(before, next, dil) };
+      if (!out.kayit.length) return out;
       await assertPayrollSettingsKeepClosed(tx, before, next);
       const value = mergePayrollSettings(row?.value, next);
       await tx
@@ -55,8 +59,8 @@ export async function savePayrollSettings(input: PayrollSettingsInput) {
         .onConflictDoUpdate({ target: s.integrationState.key, set: { value, updatedAt: new Date() } });
       return out;
     });
-    if (changes.length) {
-      await logActivity(me, "Ayarlar", changes.join(", "), { branchId: null });
+    if (kayit.length) {
+      await logActivity(me, "Ayarlar", kayit.join(", "), { branchId: null });
       refresh();
     }
     return { changes };

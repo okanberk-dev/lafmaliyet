@@ -7,6 +7,9 @@
  * - Listede olmayan değer (eski kayıt) kendi adıyla görünür.
  */
 
+import { ayarListesiMetin } from "./ayar-listesi-metin";
+import type { Dil } from "./dil";
+
 export interface NamedItem {
   key: string;
   name: string;
@@ -36,14 +39,16 @@ export const foldListName = (name: string): string =>
 /**
  * Adın sorunu (yoksa null): boş, uzun, harf ya da rakamla başlamayan ve tablo programlarında joker ya da işleç sayılan
  * karakterli ad olmaz. Kaydedilecek hâline (cleanListName) bakılır; satır sonu ve öbür denetim karakterleri boşluğa
- * çevrilmez, reddedilir. `label`: "Kategori" → "Kategori adı gerekli"; `inName`: "Kategori adında"
+ * çevrilmez, reddedilir. `tur`: "kategori" → "Kategori adı gerekli"
  */
-export function listNameIssue(name: string, { label, inName }: { label: string; inName: string }): string | null {
+export function listNameIssue(name: string, tur: "kategori" | "grup", dil: Dil = "tr"): string | null {
+  const m = ayarListesiMetin(dil).ad;
+  const { ad, adda } = m[tur];
   const t = cleanListName(name);
-  if (!t) return `${label} gerekli`;
-  if (t.length > LIST_NAME_MAX) return `${label} en çok ${LIST_NAME_MAX} karakter olabilir`;
-  if (!/^[\p{L}\p{N}]/u.test(t)) return `${label} harf ya da rakamla başlamalı`;
-  if (/[*?~<>="]/.test(t) || /\p{Cc}/u.test(name.trim())) return `${inName} * ? ~ < > = " kullanılamaz`;
+  if (!t) return m.gerekli(ad);
+  if (t.length > LIST_NAME_MAX) return m.uzun(ad, LIST_NAME_MAX);
+  if (!/^[\p{L}\p{N}]/u.test(t)) return m.harfle(ad);
+  if (/[*?~<>="]/.test(t) || /\p{Cc}/u.test(name.trim())) return m.isaret(adda);
   return null;
 }
 

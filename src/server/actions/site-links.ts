@@ -2,8 +2,14 @@
 
 import { refresh } from "next/cache";
 
+import { siteSinamaMetin } from "@/app/panel/ayarlar/site-sinama-metin";
 import { currentMonthTR } from "@/lib/calc/engine";
+import type { Dil } from "@/lib/dil";
+import { dilli } from "@/lib/dil/hata";
+import { karaokeErrorText } from "@/lib/karaoke/sync-text";
+import { siteHatasi, siteHataMetin } from "@/lib/site-menu/site-hata-metin";
 import { requireAdmin } from "@/server/auth/dal";
+import { istekDili } from "@/server/dil";
 import { syncKaraoke } from "@/server/karaoke/sync";
 import { siteLinkSecret } from "@/server/site-link";
 import { syncSiteMenu } from "@/server/site-menu/sync";
@@ -21,20 +27,24 @@ import { attempt, UserError } from "./util";
 export interface SiteLinkCheck {
   key: "karaoke" | "menu" | "orders" | "sales";
   ok: boolean;
-  /** Hata açıklaması (Türkçe); başarılıysa null */
+  /** Hata açıklaması, sınayanın dilinde; başarılıysa null (kayıttaki `lastError` Türkçe kalır) */
   error: string | null;
 }
 
-function fromResult(key: SiteLinkCheck["key"], r: PromiseSettledResult<{ status: string; error?: string }>): SiteLinkCheck {
-  if (r.status === "rejected") return { key, ok: false, error: r.reason instanceof Error ? r.reason.message.slice(0, 300) : "Bilinmeyen hata" };
-  if (r.value.status === "error") return { key, ok: false, error: r.value.error ?? "Bilinmeyen hata" };
+type Sonuc = PromiseSettledResult<{ status: string; error?: string }>;
+
+function fromResult(key: SiteLinkCheck["key"], r: Sonuc, dil: Dil): SiteLinkCheck {
+  const bilinmeyen = siteHataMetin.tr.bilinmeyen;
+  const hata = (metin: string): SiteLinkCheck => ({ key, ok: false, error: siteHatasi(key === "karaoke" ? karaokeErrorText(metin, dil) : metin, dil) });
+  if (r.status === "rejected") return hata(r.reason instanceof Error ? r.reason.message.slice(0, 300) : bilinmeyen);
+  if (r.value.status === "error") return hata(r.value.error ?? bilinmeyen);
   return { key, ok: true, error: null };
 }
 
 export async function testSiteLinks() {
   return attempt<SiteLinkCheck[]>(async () => {
     const me = await requireAdmin("isletme");
-    if (!siteLinkSecret()) throw new UserError("laffogato.net bağlantısı kurulmamış (iki projede de aynı KARAOKE_SYNC_SECRET)");
+    if (!siteLinkSecret()) throw new UserError(dilli(siteSinamaMetin, (m) => m.kurulmamis));
     const [karaoke, menu, orders, sales] = await Promise.allSettled([
       syncKaraoke("manual"),
       syncSiteMenu("manual"),
@@ -44,11 +54,12 @@ export async function testSiteLinks() {
         r.status === "error" ? { status: "error", error: r.results.find((x) => x.status === "error")?.error } : r,
       ),
     ]);
-    const checks = [fromResult("karaoke", karaoke), fromResult("menu", menu), fromResult("orders", orders), fromResult("sales", sales)];
-    const ok = checks.filter((c) => c.ok).length;
+    const checks: [SiteLinkCheck["key"], Sonuc][] = [["karaoke", karaoke], ["menu", menu], ["orders", orders], ["sales", sales]];
+    const ok = checks.filter(([, r]) => r.status === "fulfilled" && r.value.status !== "error").length;
     // Müşteri verisi yok: yalnız kaç bağlantının çalıştığı
     await logActivity(me, "laffogato.net bağlantıları sınandı", `${ok}/${checks.length} bağlı`);
     refresh();
-    return checks;
+    const dil = await istekDili();
+    return checks.map(([key, r]) => fromResult(key, r, dil));
   });
 }

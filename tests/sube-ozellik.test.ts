@@ -161,8 +161,8 @@ test("çip: kapalı özelliklerin adları; karaoke ve online kanal sayılmaz", (
   assert.deepEqual(offFeatureLabels({ ...BRANCHES[1], features: ["siparis"] }), ["Garson çağır", "Yemek kartı ve platformlar"]);
   assert.deepEqual(offFeatureLabels(BRANCHES[2]), []);
   const card = read("src/app/panel/ayarlar/branch-settings-card.tsx");
-  assert.match(card, /offFeatureLabels\(b\)/);
-  assert.match(card, /hasFeature\(b, "karaoke"\) \? "karaoke" : null/);
+  assert.match(card, /offFeatureLabels\(b, dil\)/);
+  assert.match(card, /hasFeature\(b, "karaoke"\) \? m\.karaoke : null/);
 });
 
 /** src altındaki bütün .ts / .tsx dosyaları */

@@ -7,14 +7,15 @@
  */
 
 import { ALL_BRANCHES, BRANCH_PARAM } from "./branches";
-import { num } from "./format";
+import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { kapanisOncesiMetin } from "./kapanis-oncesi-metin";
 
 /**
- * "Ayı kapat" penceresinin sabit açıklaması (bugünkü metin, aynen): kapanınca ne kilitlenir, kapalı aya sonradan düşen
+ * "Ayı kapat" penceresinin sabit açıklaması (Türkçesi; ekran okuyanın dilindekini katalogdan alır): kapanınca ne kilitlenir, kapalı aya sonradan düşen
  * kayıt ne olur, stok sayımı neden kesinleşir
  */
-export const KAPANIS_ACIKLAMASI =
-  "Bu ayın faturaları ve harcamaları düzeltilemez, silinemez. Bu aya tarihli yeni fatura ya da harcama gelirse hesaplara girmez, burada kararınızı bekler. Gerekirse ayı yeniden açabilirsiniz. Ay kapanınca o ayın stok sayımı da kesinleşir: sürekli stok açık şubelerde ertesi sabah stok defterinin açılışı donar ya da dönemi mühürlenir ve bu, ay yeniden açılsa da geri alınmaz.";
+export const KAPANIS_ACIKLAMASI = kapanisOncesiMetin.tr.aciklama;
 
 /**
  * Kapanışı ilgilendiren işler ve penceredeki sırası. Sayım en üstte: ay kapanınca kesinleşir ve ay yeniden açılsa da
@@ -29,7 +30,7 @@ export type KapanisIsi = (typeof KAPANIS_ISLERI)[number];
  * aynı değerdir ve satırı yalnız "Tümü"de vardır: pencerede bir kez, "İşletme geneli" adıyla ve "Tümü" seçili bağlantıyla
  */
 const ISLETME_GENELI: ReadonlySet<string> = new Set<KapanisIsi>(["su"]);
-export const ISLETME_GENELI_AD = "İşletme geneli";
+export const ISLETME_GENELI_AD = kapanisOncesiMetin.tr.isletmeGeneli;
 
 /** Genel bakış'ın ayın işinin pencereye giren alanları (MonthTask ile aynı biçim; tip burada yeniden yazılır) */
 export interface AyIsi {
@@ -70,26 +71,25 @@ export interface IsletmeFaturalari {
 }
 
 /** İşletme geneli faturaların okunamadığını söyleyen ad (`okunamayan`) */
-export const ISLETME_FATURALARI_AD = "İşletme geneli faturalar";
+export const ISLETME_FATURALARI_AD = kapanisOncesiMetin.tr.isletmeFaturalari;
 
 /**
  * Şubelerin görünümüne girmeyen faturaların işi, "İşletme geneli" başlığında bir kez ve "Tümü" seçili bağlantıyla:
  * kontrol bekleyen varsa Faturalar'ın kontrol süzgecine, yoksa şubesi seçilmemişlerin süzgecine. Yoksa null
  */
-export function isletmeFaturaSatiri(month: string, f: IsletmeFaturalari): KapanisSatiri | null {
+export function isletmeFaturaSatiri(month: string, f: IsletmeFaturalari, dil: Dil = "tr"): KapanisSatiri | null {
   if (!f.kontrol && !f.subesiz) return null;
-  const parts = [
-    f.kontrol ? `${num(f.kontrol)} fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli); doğruysa tek dokunuşla onaylayın.` : "",
-    f.subesiz ? `${num(f.subesiz)} faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.` : "",
-  ].filter(Boolean);
+  const m = kapanisOncesiMetin(dil);
+  const { num } = ortakBicim(dil);
+  const parts = [f.kontrol ? m.kontrolBekliyor(num(f.kontrol)) : "", f.subesiz ? m.subesiz(num(f.subesiz)) : ""].filter(Boolean);
   return {
     subeId: null,
-    subeAdi: ISLETME_GENELI_AD,
+    subeAdi: m.isletmeGeneli,
     key: "fatura",
-    baslik: "Faturalar",
+    baslik: m.faturalar,
     aciklama: parts.join(" "),
     href: subeliAdres(`/panel/faturalar?ay=${month}&durum=${f.kontrol ? "kontrol" : "subesiz"}`, ALL_BRANCHES),
-    eylem: f.kontrol ? "Kontrol et" : "Şubesini seç",
+    eylem: f.kontrol ? m.kontrolEt : m.subesiniSec,
     sorun: false,
   };
 }
@@ -133,11 +133,13 @@ export function kapanisOnKontrolu(
   month: string,
   subeler: readonly { sube: { id: string; name: string }; isler: readonly AyIsi[] | null; faturaYok?: boolean }[],
   isletme?: IsletmeFaturalari | null,
+  dil: Dil = "tr",
 ): AyKapanisOnKontrolu {
+  const m = kapanisOncesiMetin(dil);
   const satirlar: KapanisSatiri[] = [];
   const genel = new Map<string, KapanisSatiri>();
   const okunamayan: string[] = [];
-  const faturalar = isletme ? isletmeFaturaSatiri(month, isletme) : null;
+  const faturalar = isletme ? isletmeFaturaSatiri(month, isletme, dil) : null;
   if (faturalar) genel.set(faturalar.key, faturalar);
   for (const { sube, isler, faturaYok } of subeler) {
     if (!isler) {
@@ -154,7 +156,7 @@ export function kapanisOnKontrolu(
       if (ortak && genel.has(t.key)) continue;
       const satir: KapanisSatiri = {
         subeId: ortak ? null : sube.id,
-        subeAdi: ortak ? ISLETME_GENELI_AD : sube.name,
+        subeAdi: ortak ? m.isletmeGeneli : sube.name,
         key: t.key,
         baslik: t.title,
         aciklama: t.detail,
@@ -166,7 +168,7 @@ export function kapanisOnKontrolu(
       else satirlar.push(satir);
     }
   }
-  if (isletme === null) okunamayan.push(ISLETME_FATURALARI_AD);
+  if (isletme === null) okunamayan.push(m.isletmeFaturalari);
   return { month, satirlar: [...satirlar, ...[...genel.values()].sort((a, b) => ORDER.get(a.key)! - ORDER.get(b.key)!)], okunamayan };
 }
 
@@ -175,7 +177,7 @@ export type OnKontrolDurumu = { durum: "okunuyor" } | { durum: "okundu"; sonuc: 
 
 export interface KapanisPenceresi {
   /** Onay düğmesinin adı: açık iş varsa "Yine de kapat" (kapanış engellenmez) */
-  onay: "Ayı kapat" | "Yine de kapat";
+  onay: string;
   /** Okuma sürerken onay düğmesi bekler (en çok istemcinin süresi kadar; sonra "okunamadı") */
   bekle: boolean;
   /** Okunurken tek satır */
@@ -190,21 +192,20 @@ export interface KapanisPenceresi {
   gruplar: { ad: string; satirlar: KapanisSatiri[] }[];
 }
 
-export const KONTROL_EDILIYOR = "Kontrol ediliyor: bu ayın açık işleri okunuyor…";
-export const KAPATMADAN_ONCE = "Kapatmadan önce";
-const ACIK_IS_METNI = "Ay kapanınca bu ayın kayıtları ve sayımı düzeltilemez; eksikleri bağlantılardan tamamlayıp sonra kapatın.";
-export const OKUNAMADI = "Açık işler okunamadı";
-const OKUNAMADI_METNI = "Ayı yine kapatabilirsiniz; ayın işlerine Genel bakış'tan bakın.";
+export const KONTROL_EDILIYOR = kapanisOncesiMetin.tr.kontrolEdiliyor;
+export const KAPATMADAN_ONCE = kapanisOncesiMetin.tr.kapatmadanOnce;
+export const OKUNAMADI = kapanisOncesiMetin.tr.okunamadi;
 
 /**
  * Pencerenin metni ve düğmesi. Açık iş yoksa pencere bugünkü gibidir (sabit açıklama ve "Ayı kapat"); varsa "Kapatmadan
  * önce" listesi ve "Yine de kapat"; okunamadıysa (düştü ya da süresi doldu) "Açık işler okunamadı" notu, düğme "Ayı
  * kapat". Bir şube okunamadıysa öbürlerinin listesi yine gösterilir, not okunamayan şubeyi adıyla söyler
  */
-export function kapanisPenceresi(d: OnKontrolDurumu): KapanisPenceresi {
-  const bos: KapanisPenceresi = { onay: "Ayı kapat", bekle: false, durumSatiri: null, baslik: null, metin: null, okunamadi: null, okunamadiMetni: null, gruplar: [] };
-  if (d.durum === "okunuyor") return { ...bos, bekle: true, durumSatiri: KONTROL_EDILIYOR };
-  if (d.durum === "okunamadi") return { ...bos, okunamadi: OKUNAMADI, okunamadiMetni: OKUNAMADI_METNI };
+export function kapanisPenceresi(d: OnKontrolDurumu, dil: Dil = "tr"): KapanisPenceresi {
+  const m = kapanisOncesiMetin(dil);
+  const bos: KapanisPenceresi = { onay: m.ayiKapat, bekle: false, durumSatiri: null, baslik: null, metin: null, okunamadi: null, okunamadiMetni: null, gruplar: [] };
+  if (d.durum === "okunuyor") return { ...bos, bekle: true, durumSatiri: m.kontrolEdiliyor };
+  if (d.durum === "okunamadi") return { ...bos, okunamadi: m.okunamadi, okunamadiMetni: m.okunamadiMetni };
   const { satirlar, okunamayan } = d.sonuc;
   const gruplar: KapanisPenceresi["gruplar"] = [];
   for (const s of satirlar) {
@@ -214,11 +215,11 @@ export function kapanisPenceresi(d: OnKontrolDurumu): KapanisPenceresi {
   }
   return {
     ...bos,
-    onay: satirlar.length ? "Yine de kapat" : "Ayı kapat",
-    baslik: satirlar.length ? `${KAPATMADAN_ONCE}: ${satirlar.length} açık iş` : null,
-    metin: satirlar.length ? ACIK_IS_METNI : null,
-    okunamadi: okunamayan.length ? `${OKUNAMADI}: ${okunamayan.join(", ")}` : null,
-    okunamadiMetni: okunamayan.length ? OKUNAMADI_METNI : null,
+    onay: satirlar.length ? m.yineDeKapat : m.ayiKapat,
+    baslik: satirlar.length ? `${m.kapatmadanOnce}: ${m.acikIs(satirlar.length)}` : null,
+    metin: satirlar.length ? m.acikIsMetni : null,
+    okunamadi: okunamayan.length ? `${m.okunamadi}: ${okunamayan.join(", ")}` : null,
+    okunamadiMetni: okunamayan.length ? m.okunamadiMetni : null,
     gruplar,
   };
 }

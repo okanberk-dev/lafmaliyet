@@ -1068,9 +1068,6 @@ export const KAPSAM_METINLERI = katalog<KapsamMetinleri>("yönetici kapsamı", {
 // Ret metinleri `UserError`a düz metin olarak geçer: İngilizce gören kişiye karşılığı kayıttan yazılır
 hatalariKaydet(KAPSAM_METINLERI);
 
-/** Şubelerle sınırlı yöneticinin "bütün şubeler" yerine gördüğü seçenek (dosyalar, bildirim adresi) */
-export const SUBELERIMIN_HEPSI = "Şubelerimin hepsi";
-
 /** Şubelerle sınırlı yöneticinin görmediği şubenin adı yerine ("başka bir şube ile aynı") */
 export const OBUR_SUBE = "başka bir şube";
 export const OBUR_SUBE_EN = "another branch";

@@ -619,7 +619,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
     gunAciklama: "From opening to end of day; each step opens its screen.",
     soruBaslik: "How do I…?",
     soruAciklama: "Everyday jobs at the till and in the panel",
-    isletmeGeneli: "Whole business (in Turkish)",
+    isletmeGeneli: "Whole business",
     oburSubeNotu: "To read the help for another branch, choose that branch or Tümü (all) in the branch menu.",
     arama: {
       yerTutucu: "Search questions",

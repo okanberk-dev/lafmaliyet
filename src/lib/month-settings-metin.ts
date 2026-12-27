@@ -70,7 +70,7 @@ export const ayDegeriMetin = katalog("aylara göre değer", {
     ambalajinAlisKdvSi: "Purchase VAT on packaging",
     gidaninAlisKdvSi: "Purchase VAT on food",
     hesapKuraliSurumu: "Calculation rule version",
-    posOrani: "POS rate",
+    posOrani: "Card terminal rate",
     suAydanItibaren: "From this month",
     yalnizBuAy: "Only this month",
     yalnizSuAydanItibaren: (label) => `${label} can only be entered “from this month”: it can’t be set for a single month`,

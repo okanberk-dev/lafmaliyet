@@ -8,8 +8,12 @@ import { logPerson, sameName, type LogAccount } from "./activity-person";
 import { activityViaView } from "./activity-via";
 import { tumuMu } from "./branches";
 import { csvText } from "./csv";
+import type { Dil } from "./dil";
+import { anBicimi, anSaati } from "./dil/an";
+import { geriOku } from "./dil/geri-oku";
 import { dateTimeTR } from "./format";
 import { activityActionLabel } from "./import-labels";
+import { islemGecmisiHata, islemGecmisiMetin } from "./islem-gecmisi-metin";
 
 // ---------------------------------------------------------------- Gün ve saat
 
@@ -20,15 +24,16 @@ const TZ = ISLEM_SAAT_DILIMI;
 /** Kafenin saatine göre gün anahtarı (YYYY-MM-DD) */
 export const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
 
-/** İşlem geçmişi gün başlıkları: "Bugün", "Dün", "17 Ekim 2026 Cumartesi" */
-export function dayLabeler(now: Date) {
+/** İşlem geçmişi gün başlıkları: "Bugün", "Dün", "17 Ekim 2026 Cumartesi" / "Saturday 17 October 2026" */
+export function dayLabeler(now: Date, dil: Dil = "tr") {
+  const m = islemGecmisiMetin(dil);
   const today = dayKey(now);
   const yesterday = dayKey(new Date(now.getTime() - 86_400_000));
   return (d: Date) => {
     const k = dayKey(d);
-    if (k === today) return "Bugün";
-    if (k === yesterday) return "Dün";
-    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: TZ });
+    if (k === today) return m.bugun;
+    if (k === yesterday) return m.dun;
+    return anBicimi(dil).uzunGun(d);
   };
 }
 
@@ -49,7 +54,7 @@ export type LogEntry = {
   /** Panel asistanının onay kartından yapıldı (docs/ASISTAN-ISLEMLER.md › İşlem geçmişi) */
   viaAssistant?: boolean;
   /**
-   * Aracının görünüşü (src/lib/activity-via.ts): parantez içindeki metin ("asistan aracılığıyla", "sesli", "yazılı") ve
+   * Aracının görünüşü, okuyanın dilinde (src/lib/activity-via.ts): parantez içindeki metin ("asistan aracılığıyla", "sesli", "yazılı") ve
    * kişi adına asistan mı ("Asistan (adına: <kişi>)"). Çok adımlı planın adımında `step` ("plan #3f2a9c1b · adım 2/3"). Yoksa
    * eski görünüş
    */
@@ -78,36 +83,57 @@ export interface LogEntryContext {
   accountById: ReadonlyMap<number, LogAccount>;
   dayLabel: (d: Date) => string;
   branch: (id: string | null) => string | null;
+  /** Okuyanın dili; işlem ve ayrıntı kayıttaki gibi kalır */
+  dil?: Dil;
 }
 
 /**
  * Kaydın şubesinin satırdaki yazısı: birden çok şube açıkken "Tümü"de şubenin adı, şube seçiliyken yalnız işletme geneli
  * (şubesiz) kayıtta "İşletme geneli"; tek şube açıkken hiç
  */
-export function logBranchLabeler(branches: readonly { id: string; name: string; active: boolean }[], scope: string): (id: string | null) => string | null {
+export function logBranchLabeler(branches: readonly { id: string; name: string; active: boolean }[], scope: string, dil: Dil = "tr"): (id: string | null) => string | null {
   const branchNames = new Map(branches.map((b) => [b.id, b.name]));
   const manyBranches = branches.filter((b) => b.active).length > 1;
   return (id: string | null): string | null => {
     if (!manyBranches) return null;
     if (tumuMu(scope)) return id ? (branchNames.get(id) ?? id) : null;
-    return id ? null : "İşletme geneli";
+    return id ? null : islemGecmisiMetin(dil).isletmeGeneli;
   };
+}
+
+/** Aracının görünüşü (src/lib/activity-via.ts) okuyanın dilinde */
+function viaOf(via: string | null, dil: Dil): LogEntry["via"] {
+  const v = activityViaView(via);
+  if (!v || dil === "tr") return v;
+  const tr = islemGecmisiMetin.tr;
+  const m = islemGecmisiMetin(dil);
+  const k = (Object.keys(tr.araci) as (keyof typeof tr.araci)[]).find((x) => tr.araci[x] === v.text);
+  const plan = v.step ? geriOku(tr.planAdimi, v.step) : null;
+  return { ...v, text: k ? m.araci[k] : v.text, ...(plan ? { step: m.planAdimi(...plan) } : {}) };
+}
+
+/** Kaydın kişisi; hesabı olmayan sistem kaydının adı okuyanın dilinde (kişilerin adı yazıldığı gibi) */
+function personOf(l: ActivityRow, account: LogAccount | null, accounts: readonly LogAccount[], dil: Dil): LogEntry["person"] {
+  const p = logPerson(l.userName, account, accounts);
+  if (l.userId !== null || p.name !== islemGecmisiMetin.tr.sistem) return p;
+  const name = islemGecmisiMetin(dil).sistem;
+  return { ...p, name, label: name };
 }
 
 /** Kartın satırı (sayfanın son 60 kaydı ve "Daha eski kayıtlar" aynı satırı çizer) */
 export function logEntryOf(l: ActivityRow, ctx: LogEntryContext): LogEntry {
-  const { accounts, accountById, dayLabel } = ctx;
+  const { accounts, accountById, dayLabel, dil = "tr" } = ctx;
   return {
     id: l.id,
     at: dateTimeTR(l.at),
     iso: l.at.toISOString(),
     day: dayKey(l.at),
     dayLabel: dayLabel(l.at),
-    time: l.at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }),
+    time: anSaati(l.at),
     userName: l.userName,
-    person: logPerson(l.userName, (l.userId !== null && accountById.get(l.userId)) || null, accounts),
+    person: personOf(l, (l.userId !== null && accountById.get(l.userId)) || null, accounts, dil),
     viaAssistant: activityViaView(l.via) !== null,
-    via: activityViaView(l.via),
+    via: viaOf(l.via, dil),
     action: activityActionLabel(l.action),
     detail: l.detail,
     branch: ctx.branch(l.branchId),
@@ -122,29 +148,35 @@ export interface ActivityKind {
   keys: readonly string[];
 }
 
+const TUR = islemGecmisiMetin.tr.tur;
+
 /**
  * İşlem adına göre tür (ikon, renk, süzgeç); ilk eşleşen kazanır, bu yüzden "silindi" en başta. Karaoke kullanıcıdan
  * önce: "Karaoke oturumu bitirildi" hesabın oturumu değildir (denetim E-65). Anahtarlar Türkçe küçük harfle yazılır; işlem
- * adı Türkçe küçük harfe çevrilip içinde aranır (sunucu aynı listeyle aynı sırada arar)
+ * adı Türkçe küçük harfe çevrilip içinde aranır (sunucu aynı listeyle aynı sırada arar).
+ * dil-sabit-blok: kayıttaki işlem adında aranır; türün ekrandaki adı `islemTuruAdi`
  */
 export const ACTIVITY_KINDS = [
-  { kind: "silme", label: "Silinenler", keys: ["silindi"] },
-  { kind: "karaoke", label: "Karaoke", keys: ["karaoke"] },
-  { kind: "kullanici", label: "Kullanıcı ve parola", keys: ["kullanıcı", "parola", "oturum", "iki adımlı"] },
-  { kind: "ayar", label: "Ayarlar", keys: ["ayarlar", "sgk"] },
-  { kind: "parasut", label: "Paraşüt", keys: ["paraşüt"] },
-  { kind: "odeme", label: "Ödeme ve hatırlatıcı", keys: ["hatırlatıcı", "ödeme", "bildirim"] },
-  { kind: "urun", label: "Ürün ve reçete", keys: ["satış fiyatı", "reçete", "ürün", "kategori"] },
-  { kind: "fatura", label: "Fatura", keys: ["fatura"] },
-  { kind: "hammadde", label: "Hammadde", keys: ["hammadde"] },
-  { kind: "satis", label: "Satış", keys: ["satış", "pos", "ciro", "açık gün", "ay bilgisi"] },
-  { kind: "sayim", label: "Stok sayımı", keys: ["sayım", "alınan miktar", "bulgu"] },
-  { kind: "gider", label: "Gider ve personel", keys: ["gelir-gider", "sabit gider", "personel", "yatırım"] },
+  { kind: "silme", label: TUR.silme, keys: ["silindi"] },
+  { kind: "karaoke", label: TUR.karaoke, keys: ["karaoke"] },
+  { kind: "kullanici", label: TUR.kullanici, keys: ["kullanıcı", "parola", "oturum", "iki adımlı"] },
+  { kind: "ayar", label: TUR.ayar, keys: ["ayarlar", "sgk"] },
+  { kind: "parasut", label: TUR.parasut, keys: ["paraşüt"] },
+  { kind: "odeme", label: TUR.odeme, keys: ["hatırlatıcı", "ödeme", "bildirim"] },
+  { kind: "urun", label: TUR.urun, keys: ["satış fiyatı", "reçete", "ürün", "kategori"] },
+  { kind: "fatura", label: TUR.fatura, keys: ["fatura"] },
+  { kind: "hammadde", label: TUR.hammadde, keys: ["hammadde"] },
+  { kind: "satis", label: TUR.satis, keys: ["satış", "pos", "ciro", "açık gün", "ay bilgisi"] },
+  { kind: "sayim", label: TUR.sayim, keys: ["sayım", "alınan miktar", "bulgu"] },
+  { kind: "gider", label: TUR.gider, keys: ["gelir-gider", "sabit gider", "personel", "yatırım"] },
 ] as const satisfies readonly ActivityKind[];
-export const OTHER_ACTIVITY_KIND = { kind: "diger", label: "Diğer", keys: [] } as const satisfies ActivityKind;
+export const OTHER_ACTIVITY_KIND = { kind: "diger", label: TUR.diger, keys: [] } as const satisfies ActivityKind;
 
 export type ActivityKindId = (typeof ACTIVITY_KINDS)[number]["kind"] | typeof OTHER_ACTIVITY_KIND.kind;
 export const ACTIVITY_KIND_IDS: readonly ActivityKindId[] = [...ACTIVITY_KINDS.map((k) => k.kind), OTHER_ACTIVITY_KIND.kind];
+
+/** Türün adı okuyanın dilinde (süzgeç); `label` Türkçesidir */
+export const islemTuruAdi = (kind: ActivityKindId, dil: Dil): string => islemGecmisiMetin(dil).tur[kind];
 
 /** İşlemin türü (kartta gösterilen ada göre: ilk aktarım "İlk veri aktarımı") */
 export function activityKindOf(action: string): (typeof ACTIVITY_KINDS)[number] | typeof OTHER_ACTIVITY_KIND {
@@ -163,10 +195,10 @@ export const ESKI_ARAMA_EN_COK = 100;
 const ESKI_SOZCUK_EN_COK = 8;
 
 export const ESKI_ARALIKLAR = [
-  { id: "hafta", label: "Bu hafta" },
-  { id: "ay", label: "Bu ay" },
-  { id: "gecen-ay", label: "Geçen ay" },
-  { id: "ozel", label: "Özel aralık" },
+  { id: "hafta", label: islemGecmisiMetin.tr.aralik.hafta },
+  { id: "ay", label: islemGecmisiMetin.tr.aralik.ay },
+  { id: "gecen-ay", label: islemGecmisiMetin.tr.aralik["gecen-ay"] },
+  { id: "ozel", label: islemGecmisiMetin.tr.aralik.ozel },
 ] as const;
 export type EskiAralik = (typeof ESKI_ARALIKLAR)[number]["id"];
 export const ESKI_ARALIK_IDS = ESKI_ARALIKLAR.map((a) => a.id) as [EskiAralik, ...EskiAralik[]];
@@ -186,7 +218,8 @@ const gunEkle = (s: string, n: number) => new Date(gunMs(s) + n * 86_400_000).to
  * Aralığın günleri (iki uç dahil, kartın saat diliminde): bu hafta pazartesiden bugüne, bu ay ayın 1'inden bugüne, geçen
  * ay baştan sona; özel aralık verilen iki gün (en çok 366 gün). Hatada kullanıcıya gösterilecek metin
  */
-export function eskiAralikGunleri(aralik: EskiAralik, bugun: string, bas?: string | null, bit?: string | null): { bas: string; bit: string } | { hata: string } {
+export function eskiAralikGunleri(aralik: EskiAralik, bugun: string, bas?: string | null, bit?: string | null, dil: Dil = "tr"): { bas: string; bit: string } | { hata: string } {
+  const m = islemGecmisiHata(dil);
   const ayBasi = `${bugun.slice(0, 8)}01`;
   switch (aralik) {
     case "hafta":
@@ -198,10 +231,10 @@ export function eskiAralikGunleri(aralik: EskiAralik, bugun: string, bas?: strin
       return { bas: `${son.slice(0, 8)}01`, bit: son };
     }
     case "ozel": {
-      if (!bas || !bit) return { hata: "Başlangıç ve bitiş gününü seçin" };
-      if (!takvimGunu(bas) || !takvimGunu(bit)) return { hata: "Geçersiz tarih" };
-      if (bas > bit) return { hata: "Başlangıç günü bitişten sonra olamaz" };
-      if ((gunMs(bit) - gunMs(bas)) / 86_400_000 + 1 > ESKI_EN_COK_GUN) return { hata: `Aralık en çok ${ESKI_EN_COK_GUN} gün olabilir` };
+      if (!bas || !bit) return { hata: m.ikiGun };
+      if (!takvimGunu(bas) || !takvimGunu(bit)) return { hata: m.tarih };
+      if (bas > bit) return { hata: m.sira };
+      if ((gunMs(bit) - gunMs(bas)) / 86_400_000 + 1 > ESKI_EN_COK_GUN) return { hata: m.uzun(ESKI_EN_COK_GUN) };
       return { bas, bit };
     }
   }
@@ -222,16 +255,17 @@ export function aramaKatla(text: string): string {
 /**
  * Veritabanındaki katlamanın harf tablosu: `lower(translate(metin, KATLA_KAYNAK, KATLA_HEDEF))` Türkçe harflerde
  * aramaKatla ile aynı sonucu verir (veritabanının yerel ayarından bağımsız; I ve İ önce çevrilir). Tablonun dışındaki
- * aksanlı harf (é) yalnız küçültülür
+ * aksanlı harf (é) yalnız küçültülür. dil-sabit-blok: harf tablosu
  */
 export const KATLA_KAYNAK = "ÇĞİIÖŞÜÂÎÛçğıöşüâîû";
 export const KATLA_HEDEF = "cgiiosuaiucgiosuaiu";
 
 /**
  * Tür süzgecinin küçük harfi: `lower(translate(metin, TR_BUYUK, TR_KUCUK))` Türkçe harflerde toLocaleLowerCase("tr-TR")
- * ile aynı (I → ı, İ → i)
+ * ile aynı (I → ı, İ → i). dil-sabit-blok: harf tablosu
  */
 export const TR_BUYUK = "ÇĞİIÖŞÜÂÎÛ";
+// dil-sabit: harf tablosu
 export const TR_KUCUK = "çğiıöşüâîû";
 
 /** Aramanın sözcükleri (katlanmış, tekrarsız, en çok 8): her biri kayıtta geçmeli */
@@ -240,6 +274,14 @@ export function aramaSozcukleri(q: string | null | undefined): string[] {
   return [...new Set(words)].slice(0, ESKI_SOZCUK_EN_COK);
 }
 
+/**
+ * İngilizce ekranda satırda görünen ama kayıtta Türkçe duran iki sözün karşılığı ("(via the assistant)", "System"): aranan sözcük
+ * görünenin parçasıysa kayıttaki de aranır. İki harflik parça karşılık getirmez. dil-sabit: sütunlardaki değerler
+ */
+const KAYITTAKI_SOZ = [["assistant", "asistan"], ["system", "sistem"]] as const;
+export const kayittakiSozler = (sozcuk: string): string[] =>
+  sozcuk.length < 3 ? [] : KAYITTAKI_SOZ.filter(([gorunen]) => gorunen.includes(sozcuk)).map(([, kayitta]) => kayitta);
+
 /** LIKE deseni: metin içinde geçer; % _ ve \ kaçırılır (sorgu `escape '\'` ile) */
 export function likeDeseni(s: string): string {
   return `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -247,7 +289,7 @@ export function likeDeseni(s: string): string {
 
 /** Kişi süzgeci: bir hesabın bütün kayıtları (eski adıyla yazılanlar dahil) ya da hesabı olmayan kayıtlar (sistem, eski) */
 export type EskiKisi = "hesapsiz" | `hesap:${number}`;
-export const HESAPSIZ_ETIKET = "Hesabı olmayan kayıtlar (Sistem, eski)";
+export const HESAPSIZ_ETIKET = islemGecmisiMetin.tr.hesapsiz;
 
 export function eskiKisiCoz(v: string | null | undefined): { hesap: number } | "hesapsiz" | null {
   if (!v) return null;
@@ -257,14 +299,14 @@ export function eskiKisiCoz(v: string | null | undefined): { hesap: number } | "
 }
 
 /** Kişi seçicisinin seçenekleri: bütün hesaplar bugünkü adıyla (aynı ad iki hesaptaysa e-postasıyla), sonda hesapsızlar */
-export function eskiKisiSecenekleri(accounts: readonly LogAccount[]): { value: EskiKisi; label: string }[] {
+export function eskiKisiSecenekleri(accounts: readonly LogAccount[], dil: Dil = "tr"): { value: EskiKisi; label: string }[] {
   const out = accounts.map((a) => {
     const name = a.name.trim() || a.email;
     const twin = accounts.some((b) => b.id !== a.id && sameName(b.name, a.name));
     return { value: `hesap:${a.id}` as EskiKisi, label: twin ? `${name} (${a.email})` : name };
   });
   out.sort((x, y) => x.label.localeCompare(y.label, "tr"));
-  return [...out, { value: "hesapsiz", label: HESAPSIZ_ETIKET }];
+  return [...out, { value: "hesapsiz", label: islemGecmisiMetin(dil).hesapsiz }];
 }
 
 /**
@@ -288,20 +330,21 @@ export function eskiImlecCoz(v: string | null | undefined): { at: string; id: nu
 export type EskiKayit = LogEntry & { subeAdi: string };
 
 /** Düz metin kişi (CSV): "Ayşe (asistan aracılığıyla)", "Asistan (adına: Ayşe) (sesli)"; ad yanıltabiliyorsa e-postasıyla */
-export function islemKisiSatiri(e: Pick<LogEntry, "person" | "viaAssistant" | "via">): string {
+export function islemKisiSatiri(e: Pick<LogEntry, "person" | "viaAssistant" | "via">, dil: Dil = "tr"): string {
+  const m = islemGecmisiMetin(dil);
   const who = e.person.label;
   if (!e.viaAssistant) return who;
-  const text = e.via?.text ?? "asistan aracılığıyla";
-  if (e.via?.onBehalf) return `Asistan (adına: ${who}) (${text})`;
+  const text = e.via?.text ?? m.araci.asistan;
+  if (e.via?.onBehalf) return `${m.adina.bas}${who}${m.adina.son} (${text})`;
   return `${who} (${text})${e.via?.step ? ` · ${e.via.step}` : ""}`;
 }
 
-export const ISLEM_CSV_BASLIK = ["Tarih", "Kişi", "Şube", "İşlem", "Ayrıntı"] as const;
+export const ISLEM_CSV_BASLIK = islemGecmisiMetin.tr.csv.baslik;
 
-/** Görünen listenin CSV satırları (başlıkla): yalnız o an yüklenmiş kayıtlar */
-export function islemCsvSatirlari(kayitlar: readonly EskiKayit[]): string[][] {
-  return [[...ISLEM_CSV_BASLIK], ...kayitlar.map((k) => [k.at, islemKisiSatiri(k), k.subeAdi, k.action, k.detail ?? ""].map(csvText))];
+/** Görünen listenin CSV satırları (başlıkla): yalnız o an yüklenmiş kayıtlar. Dosyanın yazısı indirenin dilinde, kayıtlar olduğu gibi */
+export function islemCsvSatirlari(kayitlar: readonly EskiKayit[], dil: Dil = "tr"): string[][] {
+  return [[...islemGecmisiMetin(dil).csv.baslik], ...kayitlar.map((k) => [k.at, islemKisiSatiri(k, dil), k.subeAdi, k.action, k.detail ?? ""].map(csvText))];
 }
 
 /** CSV'nin adı: "islem-gecmisi-2026-11-01-2026-11-30.csv" */
-export const islemCsvAdi = (bas: string, bit: string) => `islem-gecmisi-${bas}-${bit}.csv`;
+export const islemCsvAdi = (bas: string, bit: string, dil: Dil = "tr") => islemGecmisiMetin(dil).csv.ad(bas, bit);

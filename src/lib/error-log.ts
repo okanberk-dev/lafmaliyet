@@ -7,6 +7,9 @@
  */
 
 import type { Dil } from "./dil";
+import { anBicimi, anSaati } from "./dil/an";
+import { geriOku } from "./dil/geri-oku";
+import { hataKaydiMetin } from "./error-log-metin";
 import { ozetEpostaMetin } from "./ozet-eposta-metin";
 
 export type ErrorSource = "server" | "action" | "client" | "csp";
@@ -93,12 +96,10 @@ export const LIST_LIMIT = 50;
 export const overflowFingerprint = (source: ErrorSource, day: string) => `sinir:${source}:${day}`;
 export const isOverflowFingerprint = (fp: string) => fp.startsWith("sinir:");
 
-const SOURCE_ABLATIVE: Record<ErrorSource, string> = { server: "sunucu hatasından", action: "işlem hatasından", client: "tarayıcı hatasından", csp: "CSP ihlalinden" };
-
-/** "Sınır doldu" satırının iletisi: satır 30 gün durur, "bugün" yazılmaz, gün yazılır */
+/** "Sınır doldu" satırının iletisi (kayda Türkçe yazılır; ekranda `rowMessage`): satır 30 gün durur, "bugün" yazılmaz, gün yazılır */
 export function overflowMessage(source: ErrorSource, day: string): string {
-  const date = new Date(`${day}T12:00:00Z`).toLocaleDateString("tr-TR", { day: "numeric", month: "short", timeZone: "Europe/Istanbul" });
-  return `Günlük sınır doldu (${date}): o gün ${DAILY_NEW_CAP[source]} farklı ${SOURCE_ABLATIVE[source]} sonrakiler ayrı satır açmadı, yalnız sayıldı`;
+  const m = hataKaydiMetin.tr;
+  return m.sinir(anBicimi("tr").gunAyKisa(`${day}T12:00:00Z`), DAILY_NEW_CAP[source], m.sinirKaynagi[source]);
 }
 
 /** Satırın hata kodları (sütunda boşlukla ayrılmış, yeni önce) */
@@ -143,6 +144,7 @@ function looksSecret(seg: string): boolean {
 /** Gruplamada yol: sayısal kesimler `:n` (aynı hatanın /faturalar/12 ve /faturalar/13'te tek satır olması) */
 const groupPath = (p: string | null) => (p ? p.replace(/\/\d+(?=\/|$)/g, "/:n") : "");
 
+// dil-sabit: iletide aranan anahtar adları
 const SECRET_KEYS = "password|passwd|parola|şifre|sifre|secret|token|api[_-]?key|apikey|authorization|cookie|session|signature|imza|otp";
 
 /**
@@ -174,6 +176,7 @@ export function redactText(raw: string): string {
   v = v.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[e-posta]");
   v = v.replace(/\bTR\d{2}(?:\s?[0-9]{2,4}){5,7}\b/gi, "[IBAN]");
   // Geriye bakış yok: eski Safari'de (iOS < 16.4) düzenli ifade modülü hiç yükletmezdi
+  // dil-sabit: kayda yazılır
   v = v.replace(/(^|[^\w.])\+?\d(?:[ -]?\d){9,}(?![\w.])/g, "$1[sayı]");
   // Harf ve rakam karışık uzun rastgele dizgi (anahtar, belirteç)
   v = v.replace(/\b(?=[A-Za-z0-9_-]{32,}\b)(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]+\b/g, "[anahtar]");
@@ -190,7 +193,7 @@ function cleanLine(raw: unknown, max: number): string | null {
 /** İleti: temizlenir, satır sonları korunur (en çok 500 karakter) */
 function cleanMessage(raw: unknown): string {
   const v = typeof raw === "string" ? redactText(prep(raw, LIMITS.message * RAW_FACTOR)).replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim() : "";
-  return v ? cut(v, LIMITS.message) : "(iletisiz hata)";
+  return v ? cut(v, LIMITS.message) : hataKaydiMetin.tr.iletisiz;
 }
 
 /** Yığın satırı mı (V8: "    at f (file:1:2)"; Safari / Firefox: "f@https://…:1:2") */
@@ -304,7 +307,8 @@ export function describeError(err: unknown): { name: string | null; message: str
 /** Bağlantı kesildi (kullanıcı sayfadan çıktı): hata sayılmaz */
 const isAbort = (name: string | null, message: string) => /^(AbortError|ResponseAborted)/.test(name ?? "") || /^(aborted|The operation was aborted)/i.test(message);
 
-const ROUTE_TYPES: Record<string, string> = { render: "Sayfa", route: "API yolu", action: "Sunucu eylemi", proxy: "Ara katman" };
+const YER = hataKaydiMetin.tr.yer;
+const ROUTE_TYPES: Record<string, string> = { render: YER.render, route: YER.route, action: YER.action, proxy: YER.proxy };
 
 /**
  * `onRequestError` (src/instrumentation.ts) girdisinden kayıt. İsteğin başlıkları (çerez, oturum, yetki) ve gövdesi
@@ -327,7 +331,7 @@ export function requestErrorEntry(
 export function actionErrorEntry(err: unknown, page: string | null): ErrorEntry | null {
   const d = describeError(err);
   if (d.digest && FRAMEWORK_DIGEST.test(d.digest)) return null;
-  return { source: "action", name: d.name, message: d.message, stack: d.stack, digest: d.digest, path: page, detail: "Sunucu eylemi" };
+  return { source: "action", name: d.name, message: d.message, stack: d.stack, digest: d.digest, path: page, detail: YER.action };
 }
 
 /**
@@ -343,7 +347,7 @@ export function jobErrorEntry(err: unknown, job: string): ErrorEntry | null {
 // ---------------------------------------------------------------- Tarayıcı hataları
 
 /** Tarayıcının gönderdiği hata türü */
-export const CLIENT_KINDS = { error: "Sayfa hatası", rejection: "Yakalanmamış söz", boundary: "Hata ekranı" } as const;
+export const CLIENT_KINDS = { error: YER.error, rejection: YER.rejection, boundary: YER.boundary } as const;
 export type ClientKind = keyof typeof CLIENT_KINDS;
 
 /** Tarayıcı ailesi ve işletim sistemi (tam kullanıcı aracısı saklanmaz) */
@@ -404,7 +408,7 @@ export function cspEntry(v: { directive: string; blocked: string; page: string; 
     name: v.directive,
     message: `${v.directive} ${v.blocked}`,
     path: v.page,
-    detail: [enforce ? "Engellendi" : "Report-Only", v.source ? `kaynak ${v.source}` : null].filter(Boolean).join(" · "),
+    detail: [enforce ? YER.engellendi : "Report-Only", v.source ? hataKaydiMetin.tr.yerKaynagi(v.source) : null].filter(Boolean).join(" · "),
   };
 }
 
@@ -430,9 +434,6 @@ export interface CspVerdict {
   violations: number;
 }
 
-const ENFORCE_HOW = "Vercel › Settings › Environment Variables › CSP_ENFORCE = 1 (Production), sonra yeniden yayın. Geri almak: değişkeni silip yeniden yayın (docs/DEPLOY.md › Güvenlik başlıkları).";
-const OVERFLOW_NOTE = "Bir gün 30'dan fazla farklı ihlal geldi; sonrakilerin ayrıntısı yalnız Vercel günlüğündeydi (bir saat).";
-
 /**
  * `CSP_ENFORCE` kararı kanıtla (docs/HATA-KAYDI.md § 6): panelin kendi kodundan son ihlalden (ya da kaydın
  * başlangıcından) bu yana 7 gün geçtiyse ve açık ihlal yoksa açılabilir. Çözüldü işaretlemek bekleme süresini
@@ -440,7 +441,8 @@ const OVERFLOW_NOTE = "Bir gün 30'dan fazla farklı ihlal geldi; sonrakilerin a
  * doldu" satırı ihlal sayısına girmez ama içinde ne olduğu bilinmediği için o da temiz günleri yeniden başlatır.
  * `since`: kaydın başladığı an (integration_state › errors.since).
  */
-export function cspVerdict(rows: readonly CspRow[], i: { enforced: boolean; since: string | null; now: Date }): CspVerdict {
+export function cspVerdict(rows: readonly CspRow[], i: { enforced: boolean; since: string | null; now: Date }, dil: Dil = "tr"): CspVerdict {
+  const m = hataKaydiMetin(dil).csp;
   const now = i.now.getTime();
   const from = now - CSP_CLEAN_DAYS * 86_400_000;
   const recent = rows.filter((r) => r.lastSeen.getTime() >= from);
@@ -448,54 +450,24 @@ export function cspVerdict(rows: readonly CspRow[], i: { enforced: boolean; sinc
   const violations = live.reduce((a, r) => a + r.count, 0);
   const kinds = live.length;
   const overflowed = recent.some((r) => r.overflow);
-  const days = `son ${CSP_CLEAN_DAYS} günde`;
+  const note = overflowed ? ` ${m.sinirNotu}` : "";
   if (i.enforced) {
     if (violations || overflowed) {
-      return {
-        tone: "warn",
-        violations,
-        title: violations ? `Güvenlik politikası uygulanıyor: ${days} ${violations} engelleme (${kinds} farklı)` : "Güvenlik politikası uygulanıyor: günlük CSP sınırı doldu",
-        text: `Bir ekranın bir parçası yüklenmemiş olabilir; aşağıdaki CSP satırlarına bakın.${overflowed ? ` ${OVERFLOW_NOTE}` : ""}`,
-        tech: "CSP_ENFORCE=1. Geri almak: Vercel'de değişkeni silip yeniden yayın.",
-      };
+      return { tone: "warn", violations, title: violations ? m.engelleme(CSP_CLEAN_DAYS, violations, kinds) : m.engellemeSinir, text: `${m.engellemeNe}${note}`, tech: m.engellemeTeknik };
     }
-    return { tone: "good", violations, title: "Güvenlik politikası uygulanıyor; açık engelleme yok", text: "Başka kökenden betik, istek ve görsel yüklenemez.", tech: "CSP_ENFORCE=1." };
+    return { tone: "good", violations, title: m.temiz, text: m.temizNe, tech: m.temizTeknik };
   }
-  if (violations) {
-    return {
-      tone: "warn",
-      violations,
-      title: `Güvenlik politikası henüz uygulanmasın: ${days} ${violations} ihlal (${kinds} farklı)`,
-      text: `Uygulansaydı bu kaynaklar engellenirdi. Önce düzeltilsin, satırlar Çözüldü işaretlensin; son ihlalden sonra 7 gün temiz kalınca uygulanabilir.${overflowed ? ` ${OVERFLOW_NOTE}` : ""}`,
-      tech: "CSP_ENFORCE açılmaz; politika Report-Only kalır.",
-    };
-  }
+  if (violations) return { tone: "warn", violations, title: m.ihlal(CSP_CLEAN_DAYS, violations, kinds), text: `${m.ihlalNe}${note}`, tech: m.ihlalTeknik };
   // Temiz günlerin başı: kaydın başlangıcı, penceredeki çözülmüş ihlalin ya da sınır satırının son görülüşü
   const sinceMs = i.since ? Date.parse(i.since) : NaN;
   const lastSeen = Math.max(-Infinity, ...recent.map((r) => r.lastSeen.getTime()));
   const cleanFrom = Number.isFinite(sinceMs) ? Math.max(sinceMs, lastSeen) : NaN;
   if (!Number.isFinite(cleanFrom) || cleanFrom > from) {
     const elapsed = Number.isFinite(cleanFrom) ? Math.max(0, Math.floor((now - cleanFrom) / 86_400_000)) : 0;
-    const why = overflowed
-      ? `${OVERFLOW_NOTE} Temiz günler o günden sayılır.`
-      : recent.length
-        ? "Son ihlal düzeltildi (Çözüldü); temiz günler son görülüşünden sayılır."
-        : `Tarayıcılar politikanın engelleyeceği her kaynağı bildirir; ${CSP_CLEAN_DAYS} gün boyunca panelin kendi kodundan bildirim gelmezse uygulanabilir.`;
-    return {
-      tone: "neutral",
-      violations,
-      title: `Güvenlik politikası: kanıt toplanıyor (${elapsed}/${CSP_CLEAN_DAYS} gün)`,
-      text: why,
-      tech: "CSP_ENFORCE kapalı (Report-Only); kayıt başlangıcı integration_state › errors.since.",
-    };
+    const why = overflowed ? `${m.sinirNotu} ${m.toplaniyorSinir}` : recent.length ? m.toplaniyorDuzeldi : m.toplaniyorNe(CSP_CLEAN_DAYS);
+    return { tone: "neutral", violations, title: m.toplaniyor(elapsed, CSP_CLEAN_DAYS), text: why, tech: m.toplaniyorTeknik };
   }
-  return {
-    tone: "good",
-    violations,
-    title: `Güvenlik politikası uygulanabilir: ${days} ihlal yok`,
-    text: "Geliştirici politikayı açabilir; bir şey bozulursa geri almak tek bir ayardır.",
-    tech: ENFORCE_HOW,
-  };
+  return { tone: "good", violations, title: m.hazir(CSP_CLEAN_DAYS), text: m.hazirNe, tech: m.hazirTeknik };
 }
 
 // ---------------------------------------------------------------- Yazma kapısı (sunucu örneği başına)
@@ -584,25 +556,52 @@ export interface ErrorRow {
 }
 
 /** Ayarlar › Hata kaydı'nın telefondaki kapalı satırı ve tonu: son 24 saatte açık sunucu / işlem hatası varsa kırmızı (satır sayısı) */
-export function errorSummary(rows: readonly Pick<ErrorRow, "source" | "level" | "lastSeen" | "resolvedAt" | "count">[], now: Date): { text: string; tone?: "warn" | "bad" } {
+export function errorSummary(rows: readonly Pick<ErrorRow, "source" | "level" | "lastSeen" | "resolvedAt" | "count">[], now: Date, dil: Dil = "tr"): { text: string; tone?: "warn" | "bad" } {
+  const m = hataKaydiMetin(dil).ozet;
   const open = rows.filter((r) => !r.resolvedAt);
-  if (!open.length) return { text: "Açık hata yok" };
+  if (!open.length) return { text: m.yok };
   const day = now.getTime() - 86_400_000;
   const recentCritical = open.filter((r) => isCritical(r) && r.lastSeen.getTime() >= day).length;
-  if (recentCritical) return { text: recentCritical === 1 ? "Son 24 saatte bir sunucu / işlem hatası" : `Son 24 saatte ${recentCritical} farklı sunucu / işlem hatası`, tone: "bad" };
+  if (recentCritical) return { text: recentCritical === 1 ? m.birKritik : m.kritik(recentCritical), tone: "bad" };
   const errors = open.filter((r) => r.level === "error").length;
-  return errors ? { text: `${errors} açık hata`, tone: "warn" } : { text: `${open.length} açık uyarı (CSP)` };
+  return errors ? { text: m.hata(errors), tone: "warn" } : { text: m.uyari(open.length) };
 }
 
 /** "bugün 11:40" / "dün 09:12" / "25 Kas 10:02" (İstanbul) */
-export function seenText(at: Date, now: Date): string {
+export function seenText(at: Date, now: Date, dil: Dil = "tr"): string {
+  const m = hataKaydiMetin(dil);
   const day = trDay(at);
-  const today = trDay(now);
-  const yesterday = trDay(new Date(now.getTime() - 86_400_000));
-  const time = at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
-  if (day === today) return `bugün ${time}`;
-  if (day === yesterday) return `dün ${time}`;
-  return `${at.toLocaleDateString("tr-TR", { day: "numeric", month: "short", timeZone: "Europe/Istanbul" })} ${time}`;
+  const time = anSaati(at);
+  if (day === trDay(now)) return m.bugun(time);
+  if (day === trDay(new Date(now.getTime() - 86_400_000))) return m.dun(time);
+  return `${anBicimi(dil).gunAyKisa(at)} ${time}`;
+}
+
+/** Satırın iletisi ekranda: sistemin kendi yazdığı ("sınır doldu", iletisiz hata) okuyanın dilinde, hatanın iletisi olduğu gibi */
+export function rowMessage(r: Pick<ErrorRow, "source" | "message" | "firstSeen" | "overflow">, dil: Dil): string {
+  if (dil === "tr") return r.message;
+  const m = hataKaydiMetin(dil);
+  if (r.message === hataKaydiMetin.tr.iletisiz) return m.iletisiz;
+  // Günün satırı o gün açılır: gün ilk görülüşten, sayı satırdan (sınır sonradan değişmiş olabilir)
+  const eski = r.overflow ? geriOku(hataKaydiMetin.tr.sinir, r.message) : null;
+  return eski ? m.sinir(anBicimi(dil).gunAyKisa(r.firstSeen), eski[1], m.sinirKaynagi[r.source]) : r.message;
+}
+
+const YER_ANAHTARI = new Map(Object.entries(YER).map(([k, v]) => [v, k as keyof typeof YER]));
+
+/** Satırın "Yer"i ekranda: sistemin yazdığı parçalar okuyanın dilinde, gerisi (tarayıcı, yöntem, işin adı) olduğu gibi */
+export function rowDetail(detail: string, dil: Dil): string {
+  if (dil === "tr") return detail;
+  const m = hataKaydiMetin(dil);
+  return detail
+    .split(" · ")
+    .map((p) => {
+      const k = YER_ANAHTARI.get(p);
+      if (k) return m.yer[k];
+      const kaynak = geriOku(hataKaydiMetin.tr.yerKaynagi, p);
+      return kaynak ? m.yerKaynagi(kaynak[0]) : p;
+    })
+    .join(" · ");
 }
 
 /** Kritik hata e-postasının anahtarı (notification_log): günde bir */

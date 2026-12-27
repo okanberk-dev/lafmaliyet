@@ -51,6 +51,7 @@ import { maliyetKarti } from "../src/server/asistan-ses/maliyet";
 import { sdkIstemcisi } from "../scripts/elevenlabs-sdk-istemci";
 import { GENEL_ISLETME_ADI, OTURUM_METINLERI, oturumIstegi, type OturumDeps, type OturumYaniti } from "../src/server/asistan-ses/oturum";
 import { gorusmeKaydiOf, webhookIstegi, type GorusmeKaydi, type WebhookDeps } from "../src/server/asistan-ses/webhook";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -536,7 +537,7 @@ test("webhook: olağan bitiş nedeni (termination_reason) hata sayılmaz; failed
   assert.equal(gorusmeKaydiOf({ conversation_id: "c3", status: "failed", metadata: {} }).hata, "hata");
   assert.equal(gorusmeKaydiOf({ conversation_id: "c4", status: "done", metadata: { error: { code: 1011, reason: "x" }, termination_reason: "y" } }).hata, "1011 x");
   // Görüşmeler sayfasının rozeti yalnız hata ya da failed'da kırmızı
-  const sayfa = read("src/app/panel/ayarlar/asistan-gorusmeleri/page.tsx");
+  const sayfa = turkceKaynak("src/app/panel/ayarlar/asistan-gorusmeleri/page.tsx");
   assert.match(sayfa, /if \(hata \|\| durum === "failed"\) return <Badge tone="red">Hata<\/Badge>;/);
 });
 
@@ -1105,9 +1106,9 @@ test("kurulum gerçek SDK ile (sahte fetch): API'ye giden alan adları snake_cas
 
 test("Ayarlar › Asistan ve görüşmeler ekranı: yalnız yönetici, zod ve işlem geçmişi; personel seçeneği yok; 90 gün temizliği günlük işte", () => {
   const sections = read("src/app/panel/ayarlar/sections.ts");
-  assert.match(sections, /\{ id: "asistan", label: "Asistan", icon: AudioLines \}/);
+  assert.match(sections, /\{ id: "asistan", icon: AudioLines \}/);
   const page = read("src/app/panel/ayarlar/page.tsx");
-  assert.match(page, /<PhotoReadingCard \/>\s*<AsistanCard \/>/);
+  assert.match(page, /<PhotoReadingCard dil=\{dil\} \/>\s*<AsistanCard dil=\{dil\} \/>/);
   assert.match(page, /requireAdmin\("sube"\)/, "Ayarlar sayfası yöneticinin");
   const kart = read("src/app/panel/ayarlar/asistan-card.tsx");
   assert.match(kart, /id="asistan"/);
@@ -1117,6 +1118,7 @@ test("Ayarlar › Asistan ve görüşmeler ekranı: yalnız yönetici, zod ve i�
   assert.match(kart, /href="\/panel\/ayarlar\/asistan-gorusmeleri"/);
   const form = read("src/app/panel/ayarlar/asistan-settings.tsx");
   assert.doesNotMatch(form, /"staff"|Personel"/);
+  assert.match(form, /const ROLLER = \["admin", "manager"\] as const;/, "rol seçeneklerinde personel yok");
   const eylem = read("src/server/actions/asistan-ses.ts");
   assert.match(eylem, /const me = await requireAdmin\(\);\s*const data = ayarSemasi\.parse\(input\);/);
   assert.match(eylem, /z\.enum\(ASISTAN_ROLLERI\)/);

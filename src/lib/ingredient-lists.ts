@@ -11,29 +11,30 @@
  * - Sayım ekranında gruplar malzemelerin sırasıyla dizilir; listenin sırası seçim listelerinin sırasıdır.
  */
 
+import { ayarListesiMetin } from "./ayar-listesi-metin";
 import { PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "./constants";
 import type { Dil } from "./dil";
 import { foldListName, isListed, listIndex, listName, listNameIssue, type NamedItem, type NamedList } from "./named-list";
 import { PUREE_CATEGORY, SYRUP_CATEGORY } from "./recipe-pump";
 
 /** Kategorisi seçilmemiş ya da bulunamayan malzemenin yeri: formun varsayılanı, "Listeye ekle"nin yedeği */
-export const OTHER_INGREDIENT_CATEGORY = "Diğer";
+export const OTHER_INGREDIENT_CATEGORY = "Diğer"; // dil-sabit: kayıtlı değer
 /** Kategorisinden grubu çıkmayan malzemeye önerilen sayım grubu */
-export const OTHER_COUNT_GROUP = "DİĞER GIDA ÜRÜNLERİ";
+export const OTHER_COUNT_GROUP = "DİĞER GIDA ÜRÜNLERİ"; // dil-sabit: kayıtlı değer
 /** Sayım grubu boş kalemlerin sayım listesindeki başlığı (engine.ts stockSheet): listede satırı yoktur, grup adı olamaz */
-export const NO_COUNT_GROUP = "DİĞER";
+export const NO_COUNT_GROUP = "DİĞER"; // dil-sabit: motorun anahtarı; ekranda countGroupName
 
 const seed = (keys: readonly string[]): NamedItem[] => keys.map((key) => ({ key, name: key, active: true }));
 
 /**
  * İlk listeler (göç 0142'nin tohumu). Canlıda liste hep tablodan gelir; bunlar yalnız listesi verilmemiş veri kümesinin
- * (motorun saf kullanımı: testler, betikler) varsayılanı
+ * (motorun saf kullanımı: testler, betikler) varsayılanı. dil-sabit-blok: kayıtlı değerler
  */
 export const SEED_INGREDIENT_CATEGORIES: NamedList = seed([
   "Kahve",
   "Süt",
-  SYRUP_CATEGORY,
-  PUREE_CATEGORY,
+  SYRUP_CATEGORY, // dil-sabit: kayıtlı değer
+  PUREE_CATEGORY, // dil-sabit: kayıtlı değer
   "Toz",
   "Dondurma",
   "Tatlı",
@@ -42,8 +43,9 @@ export const SEED_INGREDIENT_CATEGORIES: NamedList = seed([
   PACKAGING_CATEGORY,
   OTHER_INGREDIENT_CATEGORY,
 ]);
+/** Sayım gruplarının ilk listesi. dil-sabit-blok: kayıtlı değerler */
 export const SEED_COUNT_GROUPS: NamedList = seed([
-  PACKAGING_COUNT_GROUP,
+  PACKAGING_COUNT_GROUP, // dil-sabit: kayıtlı değer
   "KAHVE & ÇAY",
   "SÜT ÜRÜNLERİ & DONDURMA",
   "SOS / ŞURUP / PÜRE",
@@ -64,32 +66,36 @@ export const datasetCountGroups = (ds: { countGroups?: NamedList }): NamedList =
 export const INGREDIENT_LIST_KINDS = ["kategori", "sayim-grubu"] as const;
 export type IngredientListKind = (typeof INGREDIENT_LIST_KINDS)[number];
 
-/** Kodun anahtarıyla özel davrandığı satırlar ve nedeni: silinemez */
-const BUILT_IN: Record<IngredientListKind, ReadonlyMap<string, string>> = {
-  kategori: new Map([
-    [PACKAGING_CATEGORY, "Ambalaj fireden ayrı tutulur ve reçetede ambalaj sayılır"],
-    [SYRUP_CATEGORY, "Reçetede şurup pompasıyla ölçülür"],
-    [PUREE_CATEGORY, "Reçetede püre pompasıyla ölçülür"],
-    [OTHER_INGREDIENT_CATEGORY, "Kategorisi belli olmayan malzeme buraya yazılır"],
+type BuiltInText = keyof (typeof ayarListesiMetin)["tr"]["yerlesik"];
+/** Kodun anahtarıyla özel davrandığı satırlar ve nedeni (ayar-listesi-metin.ts › yerlesik): silinemez. */
+const BUILT_IN: Record<IngredientListKind, ReadonlyMap<string, BuiltInText>> = {
+  kategori: new Map<string, BuiltInText>([
+    [PACKAGING_CATEGORY, "ambalaj"],
+    [SYRUP_CATEGORY, "surup"], // dil-sabit: kayıtlı değer
+    [PUREE_CATEGORY, "pure"], // dil-sabit: kayıtlı değer
+    [OTHER_INGREDIENT_CATEGORY, "belirsiz"],
   ]),
-  "sayim-grubu": new Map([
-    [PACKAGING_COUNT_GROUP, "Alış KDV'si ambalaj oranıyla önerilir"],
-    [OTHER_COUNT_GROUP, "Grubu belli olmayan malzemeye bu grup önerilir"],
+  "sayim-grubu": new Map<string, BuiltInText>([
+    [PACKAGING_COUNT_GROUP, "ambalajGrubu"], // dil-sabit: kayıtlı değer
+    [OTHER_COUNT_GROUP, "belirsizGrup"],
   ]),
 };
 /** Kod bu satırlara kendisi yazar (formun varsayılanı, "Listeye ekle"nin yedeği): pasif de olamaz */
 const ALWAYS_ACTIVE: Record<IngredientListKind, string> = { kategori: OTHER_INGREDIENT_CATEGORY, "sayim-grubu": OTHER_COUNT_GROUP };
 
 /** Yerleşik satırın nedeni ("Reçetede püre pompasıyla ölçülür"); yerleşik değilse null */
-export const builtInReason = (kind: IngredientListKind, key: string): string | null => BUILT_IN[kind].get(key) ?? null;
+export function builtInReason(kind: IngredientListKind, key: string, dil: Dil = "tr"): string | null {
+  const neden = BUILT_IN[kind].get(key);
+  return neden ? ayarListesiMetin(dil).yerlesik[neden] : null;
+}
 export const canDeactivateListItem = (kind: IngredientListKind, key: string): boolean => ALWAYS_ACTIVE[kind] !== key;
 
 /** Adın sorunu (yoksa null): ortak ad kuralı; sayım grubu, grupsuz kalemlerin başlığının adını alamaz */
-export function ingredientListNameIssue(kind: IngredientListKind, name: string): string | null {
-  if (kind === "kategori") return listNameIssue(name, { label: "Kategori adı", inName: "Kategori adında" });
-  const issue = listNameIssue(name, { label: "Grup adı", inName: "Grup adında" });
+export function ingredientListNameIssue(kind: IngredientListKind, name: string, dil: Dil = "tr"): string | null {
+  if (kind === "kategori") return listNameIssue(name, "kategori", dil);
+  const issue = listNameIssue(name, "grup", dil);
   if (issue) return issue;
-  if (foldListName(name) === foldListName(NO_COUNT_GROUP)) return `“${NO_COUNT_GROUP}” sayımda grubu boş kalemlerin başlığı; başka bir ad yazın`;
+  if (foldListName(name) === foldListName(NO_COUNT_GROUP)) return ayarListesiMetin(dil).ad.grupsuz(NO_COUNT_GROUP);
   return null;
 }
 

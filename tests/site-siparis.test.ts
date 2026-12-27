@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { ayarlarMetin } from "../src/app/panel/ayarlar/sayfa-metin";
 import { sign, signedHeaders } from "../src/lib/karaoke/signature";
 import {
   dueAt,
@@ -594,7 +595,7 @@ test("Ayarlar › laffogato.net: 'Bağlantıları sına' dördünü hemen çeker
   // Düğme yalnız bağlantı kuruluyken; kırmızı satır hatanın zamanını gösterir
   assert.match(page, /\{configured \? <SiteLinksTest \/> : null\}/);
   // ux-sade Ek A 20: hata satırı ortak Notice'te, zamanı başlığın başında
-  assert.match(page, /<Notice tone="bad" size="sm" className="mt-1" title=\{`\$\{r\.tryAt \? `\$\{dateTimeTR\(r\.tryAt\)\}: ` : ""\}\$\{r\.error\}`\} \/>/);
+  assert.match(page, /<Notice tone="bad" size="sm" className="mt-1" title=\{`\$\{r\.tryAt \? `\$\{tarihSaat\(r\.tryAt\)\}: ` : ""\}\$\{r\.error\}`\} \/>/);
   // Yarım saatten eski kırmızı satır sayfadan sonra (after) yeniden denenir; sayfa beklemez
   assert.match(page, /r\.health\.tone === "red" && \(!r\.tryAt \|\| nowMs - Date\.parse\(r\.tryAt\) > 30 \* 60_000\)/);
   assert.match(page, /after\(async \(\) => \{/);
@@ -742,10 +743,11 @@ test("ping kaçtı: pingle olmayan çekmenin getirdiği, bir dakikadan önce öd
   const page = read("src/app/panel/ayarlar/page.tsx");
   assert.match(page, /missedPingAt: orders\.missedPingAt/);
   assert.match(page, /\{configured && r\.missedPingAt && missedPingShown\(r\.missedPingAt, nowMs\) \? \(/);
-  assert.match(page, /Ping kaçtı \{dateTimeTR\(r\.missedPingAt\)\}: ödenmiş bir sipariş sitenin pingiyle değil ekranın kontrolüyle geldi\./);
+  assert.match(page, /\{m\.pingKacti\(tarihSaat\(r\.missedPingAt\)\)\}/);
+  const missedLine = ayarlarMetin.tr.site.pingKacti("28.10.2026 15:00");
+  assert.match(missedLine, /^Ping kaçtı 28\.10\.2026 15:00: ödenmiş bir sipariş sitenin pingiyle değil ekranın kontrolüyle geldi\./);
   assert.match(page, /await requireAdmin\((?:"\w+")?\);/);
   // Öneri doğru yere bakar: ping ve çekme aynı anahtarla imzalanır, çekme başarılıyken anahtar sorun olamaz
-  const missedLine = page.slice(page.indexOf("Ping kaçtı {"), page.indexOf("</p>", page.indexOf("Ping kaçtı {")));
   assert.doesNotMatch(missedLine, /anahtar/);
   assert.match(missedLine, /PANEL_URL/);
   assert.match(missedLine, /\[panel-orders\] ping not delivered/);

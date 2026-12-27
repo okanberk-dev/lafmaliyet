@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { ayarBolumuMetin } from "../src/app/panel/ayarlar/sayfa-metin";
 import {
   keepsStoredRate,
   mergePayrollSettings,
@@ -230,14 +231,16 @@ test("bağlantı pini: eylem yalnız yönetici, satır kilidiyle okur, yazmadan 
   assert.match(src, /const me = await requireAdmin\((?:"isletme")?\);/);
   assert.match(src, /pg_advisory_xact_lock\(hashtext\(\$\{PAYROLL_SETTINGS_KEY\}\)\)/);
   assert.match(src, /\.for\("update"\)/);
-  assert.match(src, /payrollSettingsProblem\(input, todayTR\(\), stored\)/);
+  assert.match(src, /payrollSettingsProblem\(input, todayTR\(\), stored, "tr"\)/);
   const lock = src.indexOf("await assertPayrollSettingsKeepClosed(tx, before, next)");
   const write = src.indexOf(".insert(s.integrationState)");
   assert.ok(lock > 0 && write > lock, "kilit yazımdan önce, aynı işlemde");
   assert.match(src, /mergePayrollSettings\(row\?\.value, next\)/);
-  assert.match(src, /logActivity\(me, "Ayarlar", changes\.join\(", "\), \{ branchId: null \}\)/);
+  assert.match(src, /kayit: payrollSettingsChanges\(before, next, "tr"\)/);
+  assert.match(src, /logActivity\(me, "Ayarlar", kayit\.join\(", "\), \{ branchId: null \}\)/);
   const page = read("src/app/panel/ayarlar/page.tsx");
   assert.match(page, /<PayrollSettingsCard/);
-  assert.match(read("src/app/panel/ayarlar/sections.ts"), /id: "bordro", label: "Personel bordrosu"/);
+  assert.match(read("src/app/panel/ayarlar/sections.ts"), /id: "bordro", icon/);
+  assert.equal(ayarBolumuMetin.tr.bordro, "Personel bordrosu");
   assert.doesNotMatch(read("src/lib/bordro/settings.ts"), /yazan yok/);
 });

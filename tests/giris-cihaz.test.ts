@@ -104,8 +104,8 @@ test("ad değişikliği: başkasının adı alınamaz (Türkçe büyük-küçük
   assert.match(profile, /Bu ad başka bir kullanıcıda kayıtlı/);
   // Ayarlar › İşlem geçmişi hesabı birleştirir (kartın satırı ortak modülde: son 60 kayıt ve Daha eski kayıtlar)
   const page = read("src/lib/islem-gecmisi.ts");
-  assert.match(page, /person: logPerson\(l\.userName, \(l\.userId !== null && accountById\.get\(l\.userId\)\) \|\| null, accounts\),/);
-  assert.match(read("src/app/panel/ayarlar/page.tsx"), /logEntryOf\(l, \{ accounts, accountById, dayLabel, branch: logBranch \}\)/);
+  assert.match(page, /person: personOf\(l, \(l\.userId !== null && accountById\.get\(l\.userId\)\) \|\| null, accounts\),/);
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /logEntryOf\(l, \{ accounts, accountById, dayLabel, branch: logBranch(?:, dil)? \}\)/);
 });
 
 // ---------------------------------------------------------------- Kasadan çıkanı geri alma

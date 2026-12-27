@@ -4,6 +4,7 @@ import { History, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/misc";
 import { removeSettingChange } from "@/server/actions/settings";
 
+import { ayDegisiklikleriMetin } from "./ay-degisiklikleri-metin";
 import { SectionCard } from "./section-card";
 
 /** Ay bazlı ayarın bir değişikliği (başlangıç değeri hariç; sunucu hazırlar: src/server/month-settings-view.ts) */
@@ -45,6 +47,7 @@ export function MonthChangesCard({
   /** Tek şube seçili (şube ayrımı): liste yalnız o şubenin POS oranını taşır; öbür şubeler Tümü'nde */
   branchOnly?: string | null;
 }) {
+  const m = useMetin(ayDegisiklikleriMetin);
   const [ask, setAsk] = useState<MonthChangeRow | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -54,7 +57,7 @@ export function MonthChangesCard({
     setBusy(false);
     setAsk(null);
     if (!res) return;
-    if (res.ok) toast.success("Değişiklik kaldırıldı", { description: res.data.text });
+    if (res.ok) toast.success(m.kaldirildi, { description: res.data.text });
     else toast.error(res.error);
   }
 
@@ -62,15 +65,13 @@ export function MonthChangesCard({
     <SectionCard
       id="ay-degisiklikleri"
       icon={<History />}
-      title="Ay bazlı değişiklikler"
-      description="Oranların, yemek kartının, SGK oranlarının, hesap kuralı sürümünün ve şubelerin POS oranının değişiklikleri. Kaldırılan değişikliğin ayları önceki değere döner; kapalı aya dokunan kaldırılamaz."
-      summary={rows.length ? `${rows.length} değişiklik` : "Değişiklik yok"}
+      title={m.baslik}
+      description={m.aciklama}
+      summary={rows.length ? m.ozet(rows.length) : m.ozetYok}
     >
       <CardContent>
         {branchOnly ? (
-          <p className="mb-2 text-xs leading-5 text-ink-mute">
-            {branchOnly} seçili: POS oranında yalnız bu şubenin değişiklikleri listede. Öbür şubelerin POS oranı için şube seçicide Tümü&apos;ne geçin.
-          </p>
+          <p className="mb-2 text-xs leading-5 text-ink-mute">{m.subeSecili(branchOnly)}</p>
         ) : null}
         {rows.length ? (
           <ul className="divide-y divide-line">
@@ -81,17 +82,17 @@ export function MonthChangesCard({
                     {r.label}: <span className="tabular">{r.valueText}</span>
                     {r.fromMonth > current ? (
                       <Badge tone="blue" className="ml-2">
-                        İleri tarihli
+                        {m.ileriTarihli}
                       </Badge>
                     ) : null}
                   </div>
                   <div className="text-xs text-ink-mute">
                     {r.fromText}
-                    {r.by ? ` · ${r.by}` : ""} · kaldırılırsa {r.backText}
+                    {r.by ? ` · ${r.by}` : ""} · {m.kaldirilirsa(r.backText)}
                   </div>
                 </div>
                 <IconButton
-                  label={r.locked ? `${r.label} (${r.fromText}): kapalı aya dokunuyor, önce dönemi açın` : `${r.label} değişikliğini kaldır (${r.fromText})`}
+                  label={r.locked ? m.kapaliAyaDokunuyor(r.label, r.fromText) : m.kaldirEtiketi(r.label, r.fromText)}
                   tone="danger"
                   disabled={r.locked || busy}
                   onClick={() => setAsk(r)}
@@ -102,7 +103,7 @@ export function MonthChangesCard({
             ))}
           </ul>
         ) : (
-          <EmptyState title="Ay bazlı değişiklik yok" description="Değerler ilk aydan beri aynı." />
+          <EmptyState title={m.bosBaslik} description={m.bosMetin} />
         )}
       </CardContent>
       <ConfirmDialog
@@ -110,9 +111,9 @@ export function MonthChangesCard({
         onClose={() => setAsk(null)}
         onConfirm={() => ask && remove(ask)}
         pending={busy}
-        title={ask ? `${ask.label} değişikliği (${ask.fromText}, ${ask.valueText}) kaldırılsın mı?` : ""}
-        description={ask ? `O aydan sonraki değişikliğe kadar ${ask.backText} geçer; o ayların rakamı yeniden hesaplanır.` : ""}
-        confirmLabel="Değişikliği kaldır"
+        title={ask ? m.kaldirilsinMi(ask.label, ask.fromText, ask.valueText) : ""}
+        description={ask ? m.kaldirmaMetni(ask.backText) : ""}
+        confirmLabel={m.kaldir}
       />
     </SectionCard>
   );

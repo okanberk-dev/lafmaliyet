@@ -7,13 +7,15 @@ import { z } from "zod";
 import { dilAlani, linkAccessInfo, markaAlani, type AccessInfo } from "@/app/panel/kullanicilar/access";
 import { asilAdresRet, asilHesapRet, isAnaAdminEmail, yoneticiDuzenlemeIsi, yoneticiHesabi } from "@/lib/asil-yonetici";
 import { authMetin } from "@/lib/auth-metin";
-import { bicim } from "@/lib/dil/bicim";
-import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
+import { ayarAdi, ayarDegeri, ayarKaydiHata, ayarKaydiMetin } from "@/lib/ayar-kaydi-metin";
+import { dilli, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import type { Dil } from "@/lib/dil";
 import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "@/lib/constants";
 import { currentMonthTR } from "@/lib/calc/engine";
-import { monthLabel } from "@/lib/format";
 import { kararHata } from "@/lib/karar-hata-metin";
 import { CALC_VERSION_KEY, CALC_VERSION_MAX, isMonthSettingKey, isVersionKey } from "@/lib/month-settings";
+import { ayDegeriMetin } from "@/lib/month-settings-metin";
 import { kullaniciHata } from "@/lib/kullanici-hata-metin";
 import { blockReasonOf, kapananAdresNotu, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
 import { ASSIGNABLE_ROLES, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole } from "@/lib/roles";
@@ -78,14 +80,14 @@ const settingsSchema = z.object({
   kdvHizmet: numKey.min(0).max(1),
   komisyon: numKey.min(0).max(1),
   kartOrani: numKey.min(0).max(1),
-  hedefMaliyet: numKey.gt(0, "Hedef maliyet oranı 0'dan büyük olmalı").max(1),
+  hedefMaliyet: numKey.gt(0, zMetin(ayarKaydiHata, (m) => m.hedefSifir)).max(1),
   fire: numKey.min(0).max(1),
   shotTek: numKey.min(0),
   shotCift: numKey.min(0),
   pompa: numKey.min(0),
   pompaPure: numKey.min(0),
   potGr: numKey.min(0),
-  potMl: numKey.gt(0, "Pottan çıkan miktar 0'dan büyük olmalı"),
+  potMl: numKey.gt(0, zMetin(ayarKaydiHata, (m) => m.potSifir)),
   dondurmaTop: numKey.min(0),
   tkGr: numKey.min(0),
   // acikGun (ayda açık gün) şube başına: Şube ayarları › Çalışma takvimi (saveBranchCalendar); eski sekme gönderirse yok sayılır
@@ -99,38 +101,9 @@ const settingsSchema = z.object({
   publicMenu: z.boolean(),
 });
 
-/** İşlem geçmişinde okunur ad ve biçim ("Satış KDV: %10 → %20") */
-const SETTING_LOG: Record<string, [label: string, kind: "pct" | "num" | "bool"]> = {
-  kdv: ["Satış KDV", "pct"],
-  kdvHizmet: ["Hizmet satışı KDV", "pct"],
-  komisyon: ["POS komisyonu", "pct"],
-  kartOrani: ["Kartlı satış oranı", "pct"],
-  hedefMaliyet: ["Hedef maliyet oranı", "pct"],
-  fire: ["Fire payı", "pct"],
-  shotTek: ["Tek shot (gr)", "num"],
-  shotCift: ["Çift shot (gr)", "num"],
-  pompa: ["Şurup pompası (ml)", "num"],
-  pompaPure: ["Püre pompası (ml)", "num"],
-  potGr: ["Filtre kahve pot (gr)", "num"],
-  potMl: ["Pottan çıkan (ml)", "num"],
-  dondurmaTop: ["Dondurma topu (ml)", "num"],
-  tkGr: ["Türk kahvesi (gr)", "num"],
-  mealCardDaily: ["Yemek kartı günlük (₺)", "num"],
-  mealCardDays: ["Yemek kartı ayda gün", "num"],
-  alisKdvAmbalaj: ["Ambalajın alış KDV'si", "pct"],
-  alisKdvGida: ["Gıdanın alış KDV'si", "pct"],
-  fireExcludesPackaging: ["Fire ambalaja uygulanmasın", "bool"],
-  publicMenu: ["QR menü yayında", "bool"],
-};
-
-function logValue(key: string, value: unknown) {
-  const kind = SETTING_LOG[key]?.[1] ?? "num";
-  const n = (v: number, digits = 2) => v.toLocaleString("tr-TR", { maximumFractionDigits: digits });
-  if (value === null || value === undefined) return "otomatik";
-  if (typeof value === "boolean") return value ? "evet" : "hayır";
-  if (typeof value !== "number") return String(value);
-  return kind === "pct" ? `%${n(value * 100, 4)}` : n(value, 2);
-}
+/** İşlem geçmişinin satırı ("Satış KDV: %10 → %20") iki dilde: kayda Türkçesi, kaydedene kendi dilindeki */
+const degisti = (key: string, once: unknown, sonra: unknown): DilliMetin =>
+  ikiDilde((dil) => ayarKaydiMetin(dil).degisti(ayarAdi(key, dil), ayarDegeri(key, once, dil), ayarDegeri(key, sonra, dil)));
 
 /** Aynı değer yeniden gönderilince kayıt ve işlem geçmişi satırı oluşmaz */
 function sameValue(a: unknown, b: unknown) {
@@ -146,7 +119,7 @@ const PCT_SANITY = ["kdv", "kdvHizmet", "komisyon", "hedefMaliyet"] as const;
 
 /**
  * Yalnızca gönderilen ve kayıtlı değerden farklı ayarları yazar; işlem geçmişine "Etiket: eski → yeni" olarak
- * düşer. Dönüşteki `changes` aynı metinlerdir (istemci bildirimde gösterir).
+ * düşer. Dönüşteki `changes` aynı metinlerin kişinin dilindekileridir (istemci bildirimde gösterir).
  */
 export async function saveSettings(input: Partial<z.input<typeof settingsSchema>>, effective?: z.input<typeof zSettingEffective>) {
   return attempt(async () => {
@@ -158,7 +131,7 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
     for (const key of PCT_SANITY) {
       const v = data[key];
       if (v !== undefined && v > 0 && v < 0.005) {
-        throw new UserError(ikiDilde((dil) => kararHata(dil).yuzdeOlamaz(cozHata(SETTING_LOG[key][0], dil), dil === "en" ? `${bicim(dil).num(v * 100, 4)}%` : logValue(key, v))));
+        throw new UserError(ikiDilde((dil) => kararHata(dil).yuzdeOlamaz(ayarAdi(key, dil), ayarDegeri(key, v, dil))));
       }
     }
     const db = getDb();
@@ -167,13 +140,13 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
       const rows = await tx.select().from(s.settings);
       const prev: Record<string, unknown> = { ...DEFAULT_SETTINGS };
       for (const r of rows) if (r.key in DEFAULT_SETTINGS) prev[r.key] = r.value;
-      const out: string[] = [];
+      const out: DilliMetin[] = [];
       for (const [key, value] of Object.entries(data)) {
         if (isMonthSettingKey(key)) {
           if (typeof value !== "number") continue;
           const done = await applySettingChange(tx, { key, value, month: eff.month, mode: eff.mode, by: me.name });
           if (done) {
-            out.push(done.text);
+            out.push(done.soz);
             undo.push(done.undo);
           }
           continue;
@@ -181,16 +154,17 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
         if (!(key in DEFAULT_SETTINGS) || value === undefined || sameValue(prev[key], value)) continue;
         if (value === null) await tx.delete(s.settings).where(eq(s.settings.key, key));
         else await tx.insert(s.settings).values({ key, value }).onConflictDoUpdate({ target: s.settings.key, set: { value, updatedAt: new Date() } });
-        out.push(`${SETTING_LOG[key]?.[0] ?? key}: ${logValue(key, prev[key])} → ${logValue(key, value)}`);
+        out.push(degisti(key, prev[key], value));
       }
       return out;
     });
     if (changes.length) {
-      await logActivity(me, "Ayarlar", changes.join(", "));
+      await logActivity(me, "Ayarlar", changes.map((c) => c.tr).join(", "));
       refresh();
     }
+    const dil = await istekDili();
     // "Geri al" ay bazlı ayarların sürümlerini tam önceki hâline döndürür (restoreSettingChanges)
-    return { changes, undo };
+    return { changes: changes.map((c) => c[dil]), undo };
   });
 }
 
@@ -203,20 +177,20 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
 export async function saveCalcRuleVersion(version: number, month: string) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
-    const value = z.number().int("Sürüm tam sayı olmalı").min(1).max(CALC_VERSION_MAX).parse(version);
+    const value = z.number().int(zMetin(ayarKaydiHata, (m) => m.surumTam)).min(1).max(CALC_VERSION_MAX).parse(version);
     const fromMonth = zMonth.parse(month);
     const done = await getDb().transaction((tx) => applySettingChange(tx, { key: CALC_VERSION_KEY, value, month: fromMonth, mode: "from", by: me.name }));
     if (done) {
       await logActivity(me, "Ayarlar", done.text);
       refresh();
     }
-    return { change: done?.text ?? null };
+    return { change: done ? done.soz[await istekDili()] : null };
   });
 }
 
 const zSnapshotList = z.array(z.object({ fromMonth: z.string(), value: z.number().finite() })).max(400);
 const zSnapshot = z.object({
-  key: z.string().refine(isVersionKey, "Geçersiz ayar"),
+  key: z.string().refine(isVersionKey, zMetin(ayarKaydiHata, (m) => m.gecersizAyar)),
   branchId: z.string().max(64),
   before: zSnapshotList,
   after: zSnapshotList,
@@ -236,13 +210,14 @@ export async function restoreSettingChanges(snapshots: VersionSnapshot[]) {
     // Şubenin kendi oranı (branchId dolu) yalnız kişinin şubesininse
     for (const snap of list) kapsamKaydiKapisi(snap.branchId || null, me);
     const texts = await getDb().transaction(async (tx) => {
-      const out: string[] = [];
+      const out: DilliMetin[] = [];
       for (const snap of list) out.push(await restoreSettingVersions(tx, snap, me.name));
       return out;
     });
-    await logActivity(me, "Ayarlar", texts.join(", "));
+    await logActivity(me, "Ayarlar", texts.map((t) => t.tr).join(", "));
     refresh();
-    return { changes: texts };
+    const dil = await istekDili();
+    return { changes: texts.map((t) => t[dil]) };
   });
 }
 
@@ -260,16 +235,16 @@ export async function removeSettingChange(id: number) {
       if (v) kapsamKaydiKapisi(v.branchId || null, me);
     }
     const done = await getDb().transaction((tx) => removeSettingVersion(tx, vid));
-    await logActivity(me, "Ayarlar", done.text);
+    await logActivity(me, "Ayarlar", done.soz.tr);
     refresh();
-    return { text: done.text };
+    return { text: done.soz[await istekDili()] };
   });
 }
 
 // ---------------------------------------------------------------- Stok değerleme
 
-const fifoStartSchema = z.union([z.literal(null), z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Geçerli bir ay seçin")]);
-const fifoText = (v: string | null) => (v ? `FIFO, başlangıç ${monthLabel(v)}` : "ay sonu fiyatı (FIFO kapalı)");
+const fifoStartSchema = z.union([z.literal(null), z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, zMetin(ayDegeriMetin, (m) => m.gecerliAySecin))]);
+const fifoText = (v: string | null, dil: Dil) => (v ? ayarKaydiMetin(dil).fifo(ortakBicim(dil).monthLabel(v)) : ayarKaydiMetin(dil).fifoKapali);
 
 /**
  * Stok değerleme başlangıcı (FIFO): bu aydan itibaren ay sonu stoğu faturaların sırasıyla değerlenir; null = eski
@@ -286,13 +261,13 @@ export async function saveStockValuationStart(input: string | null) {
       if (prev === start) return null;
       const value = start ?? FIFO_OFF;
       await tx.insert(s.settings).values({ key: "stokFifoBaslangic", value }).onConflictDoUpdate({ target: s.settings.key, set: { value, updatedAt: new Date() } });
-      return `Stok değerleme: ${fifoText(prev)} → ${fifoText(start)}`;
+      return ikiDilde((dil) => ayarKaydiMetin(dil).stok(fifoText(prev, dil), fifoText(start, dil)));
     });
     if (change) {
-      await logActivity(me, "Ayarlar", change);
+      await logActivity(me, "Ayarlar", change.tr);
       refresh();
     }
-    return { change };
+    return { change: change ? change[await istekDili()] : null };
   });
 }
 
@@ -356,7 +331,7 @@ const zRole = z.enum(ASSIGNABLE_ROLES, { message: zMetin(kullaniciHata, (m) => m
 /** Pencere açılırken okunan rol (eski hesabın kaldırılan rolü de olabilir; yalnız karşılaştırılır) */
 const zSeenRole = z.enum(["admin", "manager", "staff", "accountant"]);
 
-/** İşlem geçmişinde rolün adı: "müdür", "personel" */
+/** İşlem geçmişinde rolün adı: "müdür", "personel" (dil-sabit: kayıt Türkçedir) */
 const roleWord = (role: Role) => ROLES[role].toLocaleLowerCase("tr-TR");
 
 /** Müdürün şubesi seçilmeden kayıt */

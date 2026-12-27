@@ -124,7 +124,7 @@ export async function assertPayrollSettingsKeepClosed(tx: Tx, before: PayrollSet
   const states: StaffState[] = model.ds.staff.map((row) => ({ row, versions: (model.ds.staffVersions ?? []).filter((v) => v.staffId === row.id) }));
   for (const month of months) {
     for (const st of states) {
-      if (legalMonthKey(st, month, was) !== legalMonthKey(st, month, now)) throw new UserError(payrollSettingsLockMessage(st.row.name, month));
+      if (legalMonthKey(st, month, was) !== legalMonthKey(st, month, now)) throw new UserError(ikiDilde((dil) => payrollSettingsLockMessage(st.row.name, month, dil)));
     }
   }
 }

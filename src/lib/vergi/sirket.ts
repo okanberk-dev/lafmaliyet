@@ -12,19 +12,16 @@
  * tests/vergi-sade.test.ts.
  */
 
+import type { Dil } from "../dil";
+import { sirketMetin } from "./sirket-metin";
+
 export const SIRKET_TIPLERI = ["sahis", "limited", "anonim"] as const;
 export type SirketTipi = (typeof SIRKET_TIPLERI)[number];
 export type IlkKurulus = "ilk" | "devir";
 
-/** Seçim kutusunun metinleri */
-export const SIRKET_TIPI_ADLARI: Record<SirketTipi, string> = {
-  sahis: "Şahıs şirketi (gelir vergisi)",
-  limited: "Limited şirket (kurumlar vergisi)",
-  anonim: "Anonim şirket (kurumlar vergisi)",
-};
-export const SECILMEDI = "Seçilmedi";
-/** Kurum seçilince sorulan tek soru */
-export const ILK_KURULUS_SORUSU = "Şirket ilk kez mi kuruldu (devir ya da tür değişikliği değil)?";
+/** Türkçe adlar (Vergi ekranının kartları, kartlar.ts); okuyanın dilinde `sirketMetin(dil)` */
+export const SIRKET_TIPI_ADLARI: Record<SirketTipi, string> = sirketMetin.tr.ad;
+export const SECILMEDI = sirketMetin.tr.secilmedi;
 
 export interface SirketAyari {
   companyType: SirketTipi | null;
@@ -70,21 +67,22 @@ export interface SirketAyariInput {
  * seçilmedi; kurumda soru evet / hayır / yanıtsız; kuruluş yılı 1900 ile bu yıl arasında ve "evet" yanıtıyla gerekli.
  * Gönderilmeyen (undefined) yıl `before`'daki kayıtlı değerdir (sirketAyariOf)
  */
-export function sirketAyariSorunu(input: unknown, today: string, before: SirketAyari = BOS_SIRKET_AYARI): string | null {
-  if (!isObj(input)) return "Şirket tipi okunamadı; sayfayı yenileyin";
+export function sirketAyariSorunu(input: unknown, today: string, before: SirketAyari = BOS_SIRKET_AYARI, dil: Dil = "tr"): string | null {
+  const m = sirketMetin(dil).sorun;
+  if (!isObj(input)) return m.okunamadi;
   const { companyType, firstActivity, foundedYear } = input;
-  if (companyType !== null && !isTip(companyType)) return "Şirket tipi şahıs, limited ya da anonim olmalı";
+  if (companyType !== null && !isTip(companyType)) return m.tip;
   if (!kurumMu(companyType)) return null;
-  if (firstActivity !== undefined && firstActivity !== null && !isIlk(firstActivity)) return "İlk kez kuruluş sorusu evet ya da hayır olmalı";
+  if (firstActivity !== undefined && firstActivity !== null && !isIlk(firstActivity)) return m.ilk;
   if (foundedYear !== undefined && foundedYear !== null) {
     const buYil = Number(today.slice(0, 4));
-    if (typeof foundedYear !== "number" || !Number.isInteger(foundedYear)) return "Kuruluş yılı bir yıl olmalı (ör. 2026)";
-    if (foundedYear < 1900) return "Kuruluş yılı 1900'den önce olamaz";
-    if (foundedYear > buYil) return `Kuruluş yılı ${buYil}'den sonra olamaz`;
+    if (typeof foundedYear !== "number" || !Number.isInteger(foundedYear)) return m.yil;
+    if (foundedYear < 1900) return m.yilErken;
+    if (foundedYear > buYil) return m.yilGec(buYil);
   }
   // "Evet" yanıtı yılla gelir; eski Vergi kaydından kalan yılsız "ilk" ise hesap döneminin başının yılıyla sürer (kurulusYiliOf)
   const yil = foundedYear === undefined ? before.foundedYear : foundedYear;
-  if (firstActivity === "ilk" && yil === null) return "İlk kez kurulan şirketin kuruluş yılını yazın";
+  if (firstActivity === "ilk" && yil === null) return m.yilGerekli;
   return null;
 }
 
@@ -108,15 +106,18 @@ export function mergeSirketAyari(stored: unknown, next: SirketAyari): Record<str
   return { ...o, companyType: next.companyType, firstActivity: next.firstActivity, foundedYear: next.foundedYear };
 }
 
-const tipMetni = (t: SirketTipi | null) => (t ? SIRKET_TIPI_ADLARI[t].replace(/ \(.*\)$/, "") : SECILMEDI);
-const ilkMetni = (v: IlkKurulus | null) => (v === "ilk" ? "evet" : v === "devir" ? "hayır (devir ya da tür değişikliği)" : "yanıtsız");
-const yilMetni = (v: number | null) => (v === null ? "yok" : String(v));
-
-/** İşlem geçmişi metinleri ("Şirket tipi: Seçilmedi → Limited şirket"); değişmeyen alan yazılmaz */
-export function sirketAyariDegisiklikleri(before: SirketAyari, after: SirketAyari): string[] {
+/**
+ * Değişen alanlar ("Şirket tipi: Seçilmedi → Limited şirket"); değişmeyen alan yazılmaz. İşlem geçmişine Türkçesi yazılır,
+ * kaydeden kişiye kendi dilindeki gösterilir
+ */
+export function sirketAyariDegisiklikleri(before: SirketAyari, after: SirketAyari, dil: Dil = "tr"): string[] {
+  const { ad, secilmedi, degisiklik: m } = sirketMetin(dil);
+  const tip = (t: SirketTipi | null) => (t ? ad[t].replace(/ \(.*$/, "") : secilmedi);
+  const ilk = (v: IlkKurulus | null) => (v === "ilk" ? m.evet : v === "devir" ? m.hayir : m.yanitsiz);
+  const yil = (v: number | null) => (v === null ? m.yok : String(v));
   const out: string[] = [];
-  if (before.companyType !== after.companyType) out.push(`Şirket tipi: ${tipMetni(before.companyType)} → ${tipMetni(after.companyType)}`);
-  if (before.firstActivity !== after.firstActivity) out.push(`Şirket ilk kez kuruldu: ${ilkMetni(before.firstActivity)} → ${ilkMetni(after.firstActivity)}`);
-  if (before.foundedYear !== after.foundedYear) out.push(`Kuruluş yılı: ${yilMetni(before.foundedYear)} → ${yilMetni(after.foundedYear)}`);
+  if (before.companyType !== after.companyType) out.push(m.tip(tip(before.companyType), tip(after.companyType)));
+  if (before.firstActivity !== after.firstActivity) out.push(m.ilk(ilk(before.firstActivity), ilk(after.firstActivity)));
+  if (before.foundedYear !== after.foundedYear) out.push(m.yil(yil(before.foundedYear), yil(after.foundedYear)));
   return out;
 }

@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/form";
 import { documentsDownloadBytes, documentsTooBigText, PANEL_DOCUMENTS_MAX_BYTES, sizeText, type LastBackup } from "@/lib/backup/format";
 import { prepareBackupDownload, prepareStoredBackupDownload } from "@/server/actions/backup";
+
+import { yedekIndirMetin } from "./yedek-metin";
 
 /**
  * İndirme bitince kart son yedeği göstersin diye sayfa bir kez yenilenir: belgesiz yedek ~1 MB, birkaç saniyede iner
@@ -18,14 +21,14 @@ import { prepareBackupDownload, prepareStoredBackupDownload } from "@/server/act
 const REFRESH_AFTER_MS = 5_000;
 
 /** Dosya düz bir bağlantıyla iner (tarayıcı kendisi kaydeder; sayfa yönlendirmesi değil) */
-function startDownload(url: string, fileName: string) {
+function startDownload(url: string, fileName: string, m: typeof yedekIndirMetin.tr) {
   const a = document.createElement("a");
   a.href = url;
   a.download = fileName;
   document.body.append(a);
   a.click();
   a.remove();
-  toast.success("Yedek iniyor", { description: fileName });
+  toast.success(m.iniyor, { description: fileName });
 }
 
 /**
@@ -35,6 +38,8 @@ function startDownload(url: string, fileName: string) {
  * (tahmin belgelerden ve son belgesiz yedeğin boyutundan; bilgisayardan alınır, docs/YEDEK.md › Belgeler).
  */
 export function BackupDownload({ uploads, last }: { uploads: { count: number; bytes: number }; last: Pick<LastBackup, "dataBytes"> | null }) {
+  const m = useMetin(yedekIndirMetin);
+  const dil = useDil();
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [documents, setDocuments] = useState(false);
@@ -49,18 +54,17 @@ export function BackupDownload({ uploads, last }: { uploads: { count: number; by
     },
     [],
   );
-  const size = `${uploads.count} dosya · ${sizeText(uploads.bytes)}`;
 
   return (
     <>
       <Button onClick={() => setAsking(true)} className="max-sm:w-full">
-        <Download size={16} aria-hidden="true" /> Yedeği indir
+        <Download size={16} aria-hidden="true" /> {m.indir}
       </Button>
       {asking ? (
         <ConfirmPasswordDialog
-          title="Yedeği indir"
-          description="Parolanızı girin: yedek paneldeki bütün veriyi taşır."
-          confirmLabel="İndir"
+          title={m.indir}
+          description={m.parola}
+          confirmLabel={m.onay}
           onClose={() => setAsking(false)}
           onConfirm={async (password) => {
             const res = await prepareBackupDownload({ password, documents: documents && !tooBig });
@@ -68,7 +72,7 @@ export function BackupDownload({ uploads, last }: { uploads: { count: number; by
             // Önce pencere kapanır, sonra indirme başlar
             setAsking(false);
             setDocuments(false);
-            startDownload(res.data.url, res.data.fileName);
+            startDownload(res.data.url, res.data.fileName, m);
             if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current);
             refreshTimer.current = window.setTimeout(() => router.refresh(), REFRESH_AFTER_MS);
             return null;
@@ -77,14 +81,14 @@ export function BackupDownload({ uploads, last }: { uploads: { count: number; by
           {uploads.count > 0 ? (
             <div className="rounded-card bg-panel px-3.5 py-2.5">
               <Checkbox
-                label="Yüklenen fatura belgelerini de ekle"
+                label={m.belgeler}
                 checked={documents && !tooBig}
                 disabled={tooBig}
                 onChange={(e) => setDocuments(e.target.checked)}
                 className={tooBig ? "cursor-not-allowed text-ink-mute [&>input]:cursor-not-allowed" : undefined}
               />
               <p className="mt-0.5 pl-6 text-xs leading-5 text-pretty text-ink-mute pointer-coarse:pl-7">
-                {tooBig ? `${documentsTooBigText(estimate)}; belgeli yedeği geliştiriciden isteyin` : `${size}; dosya büyür, Wi-Fi'de indirin`}
+                {tooBig ? m.belgeSigmaz(documentsTooBigText(estimate, dil)) : m.dosya(uploads.count, sizeText(uploads.bytes, dil))}
               </p>
             </div>
           ) : null}
@@ -97,7 +101,7 @@ export function BackupDownload({ uploads, last }: { uploads: { count: number; by
 /** Ayarlar › Yedek › Otomatik günlük yedek: listedeki bir satır (sunucu biçimler) */
 export interface StoredBackupRow {
   name: string;
-  /** "23 Kasım 2026 Pazartesi 08:12" */
+  /** "23 Kasım 2026 Pazartesi 08:12", okuyanın dilinde */
   label: string;
   /** "1,2 MB" */
   size: string;
@@ -108,6 +112,7 @@ export interface StoredBackupRow {
  * iki dakika geçerli, bu kişiye özel bağlantı (prepareStoredBackupDownload; dosyayı /api/yedek/kayitli verir).
  */
 export function StoredBackupList({ items }: { items: StoredBackupRow[] }) {
+  const m = useMetin(yedekIndirMetin);
   const [asking, setAsking] = useState<StoredBackupRow | null>(null);
   return (
     <>
@@ -117,27 +122,27 @@ export function StoredBackupList({ items }: { items: StoredBackupRow[] }) {
             <div className="min-w-0">
               <p className="text-sm text-pretty text-ink">
                 {b.label}
-                {i === 0 ? <span className="ml-1.5 text-[13px] text-ink-mute">(en yeni)</span> : null}
+                {i === 0 ? <span className="ml-1.5 text-[13px] text-ink-mute">{m.enYeni}</span> : null}
               </p>
               <p className="text-[13px] text-ink-mute tabular">{b.size}</p>
             </div>
-            <Button variant="secondary" size="sm" onClick={() => setAsking(b)} aria-label={`${b.label} yedeğini indir`}>
-              <Download size={14} aria-hidden="true" /> İndir
+            <Button variant="secondary" size="sm" onClick={() => setAsking(b)} aria-label={m.satiriIndir(b.label)}>
+              <Download size={14} aria-hidden="true" /> {m.onay}
             </Button>
           </li>
         ))}
       </ul>
       {asking ? (
         <ConfirmPasswordDialog
-          title="Otomatik yedeği indir"
-          description={`Parolanızı girin: ${asking.label} yedeği paneldeki bütün veriyi taşır.`}
-          confirmLabel="İndir"
+          title={m.otoIndir}
+          description={m.otoParola(asking.label)}
+          confirmLabel={m.onay}
           onClose={() => setAsking(null)}
           onConfirm={async (password) => {
             const res = await prepareStoredBackupDownload({ password, name: asking.name });
             if (!res.ok) return res.error;
             setAsking(null);
-            startDownload(res.data.url, res.data.fileName);
+            startDownload(res.data.url, res.data.fileName, m);
             return null;
           }}
         />

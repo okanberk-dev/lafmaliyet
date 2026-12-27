@@ -821,7 +821,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
     ayar: {
       kar: (ay) => `${ay} net profit (Income & expenses, All branches)`,
       degismez: (deger) => `${deger} (doesn’t change)`,
-      uyari: "It is written to Settings › Monthly settings; earlier months don’t change.",
+      uyari: "It is written to Settings › Monthly changes; earlier months don’t change.",
       planli: (ay) => `Another change is already entered for ${ay}: from that month on, that value stays.`,
       gecenAy: (ay) => `Last month’s (${ay}) setting is changing: that month’s Income & expenses is recalculated too.`,
       hesaplanamadi: "The effect on the month’s net profit couldn’t be calculated; check the Income & expenses screen.",

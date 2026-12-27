@@ -8,6 +8,7 @@
 
 import { BACKUP_HREF, backupReminder } from "@/lib/backup/format";
 import { DB_QUOTA_HREF, quotaAlert, type DbQuotaState } from "@/lib/db-quota";
+// dil-sabit: kayda yazılan ileti
 import { monthLabel } from "@/lib/format";
 import { addDays, dayMonthTR, longDateTR } from "@/lib/reminders";
 import { incompleteSealNote, sealBlockedShortMany, type LedgerIncomplete, type SealBlocker } from "@/lib/stok-defteri/muhur";
@@ -15,6 +16,7 @@ import { incompleteSealNote, sealBlockedShortMany, type LedgerIncomplete, type S
 import { bugunOrtakMetin } from "./bugun-ortak-metin";
 import { calismaIletisi } from "./calisma-iletisi";
 import type { Dil } from "./dil";
+import { isSagligiMetin } from "./job-health-metin";
 import { ozetEpostaMetin } from "./ozet-eposta-metin";
 
 export type JobKey = "parasut" | "gunluk";
@@ -28,15 +30,15 @@ export const JOB_KEYS: JobKey[] = ["parasut", "gunluk"];
 export type RunJobKey = JobKey | "kontrol";
 
 export const JOBS: Record<JobKey, { label: string; window: string; startMin: number; endMin: number; href: string }> = {
-  parasut: { label: "Paraşüt eşitlemesi", window: "07:00–08:00", startMin: 7 * 60, endMin: 8 * 60, href: "/panel/parasut" },
-  gunluk: { label: "Sabah işi", window: "08:00–09:00", startMin: 8 * 60, endMin: 9 * 60, href: "/panel/hatirlaticilar" },
+  parasut: { label: isSagligiMetin.tr.is.parasut, window: "07:00–08:00", startMin: 7 * 60, endMin: 8 * 60, href: "/panel/parasut" },
+  gunluk: { label: isSagligiMetin.tr.is.gunluk, window: "08:00–09:00", startMin: 8 * 60, endMin: 9 * 60, href: "/panel/hatirlaticilar" },
 };
 
 /** Hobby'de iş pencerenin sonuna doğru da başlayabilir; "çalışmadı" demeden önce beklenen süre */
 export const GRACE_MIN = 30;
 /** İşlevin süresi 60 sn; "running" 5 dakikayı geçtiyse işlev kesilmiş, sonuç yazılamamıştır */
 export const STUCK_MS = 5 * 60_000;
-/** Yarıda kalan çalışmayı aynı işin sonraki çalışması bu iletiyle "hata" olarak kapatır (src/server/jobs/runs.ts) */
+/** Yarıda kalan çalışmayı aynı işin sonraki çalışması bu iletiyle "hata" olarak kapatır (src/server/jobs/runs.ts). dil-sabit-blok: kayda yazılır */
 export const CUT_OFF_MESSAGE = "Yarıda kesildi (işlev süresi doldu)";
 /** Canlı derlemede son bu kadar süredir hiçbir iş kaydı yoksa izleme o yayından yeniden başlar (`watchRestarts`) */
 export const WATCH_IDLE_MS = 26 * 3600_000;
@@ -130,20 +132,21 @@ export function watchRestarts(lastRunAt: string | null, now: Date): boolean {
  * Ayarlar › Günlük işler kartının kapalı satırdaki (telefonda) özeti: en önemli durum. "İkisi de çalıştı" yalnız iki iş
  * de bugün çalışıp bittiyse; bekleyen iş (ilk yayın günü) önce söylenir.
  */
-export function jobsSummary(o: { production: boolean; cronSecret: boolean; health: Record<JobKey, JobHealth> } | null, now: Date): string {
-  if (!o) return "Durum okunamadı";
-  if (!o.production) return "Yalnız canlıda çalışır";
-  if (!o.cronSecret) return "CRON_SECRET eksik";
+export function jobsSummary(o: { production: boolean; cronSecret: boolean; health: Record<JobKey, JobHealth> } | null, now: Date, dil: Dil = "tr"): string {
+  const m = isSagligiMetin(dil).ozet;
+  if (!o) return m.okunamadi;
+  if (!o.production) return m.yalnizCanli;
+  if (!o.cronSecret) return m.anahtarEksik;
   const { gunluk: g, parasut: p } = o.health;
-  if (g.state === "late") return "Sabah işi çalışmadı";
-  if (g.state === "failed" || g.state === "stuck") return "Sabah işi hata verdi";
-  if (p.state === "failed" || p.state === "stuck") return "Paraşüt işi hata verdi";
-  if (p.state === "late") return "Paraşüt işi çalışmadı";
-  if (g.state === "partial") return "Sabah işinde bir adım hata verdi";
-  if (g.state === "running" || p.state === "running") return "Bir iş şu an sürüyor";
-  if (g.state === "waiting" || p.state === "waiting") return "İlk çalışma bekleniyor";
+  if (g.state === "late") return m.sabahCalismadi;
+  if (g.state === "failed" || g.state === "stuck") return m.sabahHata;
+  if (p.state === "failed" || p.state === "stuck") return m.parasutHata;
+  if (p.state === "late") return m.parasutCalismadi;
+  if (g.state === "partial") return m.sabahAdim;
+  if (g.state === "running" || p.state === "running") return m.suruyor;
+  if (g.state === "waiting" || p.state === "waiting") return m.ilkCalisma;
   const today = trClock(now).day;
-  return g.day === today && p.day === today ? "Bu sabah ikisi de çalıştı" : "Son çalışmalar sorunsuz";
+  return g.day === today && p.day === today ? m.ikisiDe : m.sorunsuz;
 }
 
 // ---------------------------------------------------------------- Adımlar ve sonuç
@@ -154,89 +157,21 @@ export interface JobOutcome {
   message: string | null;
 }
 
-/** Hata metninde adımın adı */
-const STEP_NAMES: Record<string, string> = {
-  sync: "Paraşüt eşitlemesi",
-  digest: "Sabah e-postası",
-  reminders: "Hatırlatıcı bildirimi",
-  karaoke: "Karaoke eşitlemesi",
-  menu: "Menü eşitlemesi",
-  sales: "Online satışlar",
-  forecast: "Satış tahmini",
-  modpos: "Eski kasa verisi (kaldırıldı)",
-  photos: "Fotoğraf temizliği",
-  count: "Sayım bildirimi",
-  weekly: "Haftalık özet",
-  requests: "Personel istekleri",
-  gunSonu: "AsilPOS gün sonu",
-  vardiya: "Vardiya hatırlatması",
-  backup: "Otomatik yedek",
-  quota: "Veritabanı kotası",
-  muhasebe: "Muhasebe paketi",
-  watchdog: "Sistem uyarısı e-postası",
-  checklist: "Kontrol listesi e-postası",
-  karaokeMail: "Karaoke e-postası",
-  stokDefteri: "Stok defteri",
-};
+/** Hata metninde adımın adı (kayda yazılır: hep Türkçe) */
+const STEP_NAMES: Record<string, string> = isSagligiMetin.tr.adimAdi;
 
 /** Adım kodlarının ekrandaki karşılığı (Ayarlar › Günlük işler); sıra da buradan */
-export const STEP_LABELS: Record<string, Record<string, string>> = {
-  digest: {
-    sent: "E-posta gönderildi",
-    skipped: "E-posta: yeni bir şey yok",
-    off: "E-posta kapalı",
-    nokey: "E-posta: Resend kurulmadı",
-    norecipient: "E-posta gitmedi: gönderilecek adres yok",
-    error: "E-posta gönderilemedi",
-  },
-  sync: { ok: "Paraşüt eşitlendi", today: "Paraşüt bugün eşitlenmişti", busy: "Paraşüt eşitlemesi sürüyordu", off: "Paraşüt bağlı değil", error: "Paraşüt hata" },
-  reminders: { ok: "Hatırlatıcı bildirimi gitti", nodevice: "Hatırlatıcı var, bildirim açık cihaz yok", none: "Bugün kişisel hatırlatıcı yok", error: "Hatırlatıcı bildirimi hata" },
-  karaoke: { ok: "Karaoke tamam", fresh: "Karaoke tamam", off: "Karaoke kurulmadı", error: "Karaoke hata" },
-  menu: { ok: "Menü tamam", fresh: "Menü tamam", off: "Menü kurulmadı", error: "Menü hata" },
-  sales: { ok: "Online satış tamam", off: "Online satış kurulmadı", error: "Online satış hata" },
-  forecast: { ok: "Tahmin kaydedildi", noweather: "Tahmin kaydedildi, hava alınamadı", nodata: "Tahmin: veri yok", error: "Tahmin hata" },
-  modpos: {
-    ok: "Eski kasa verisi alındı",
-    nothing: "Eski kasa: çekilecek gün yok",
-    kota: "Eski kasa: günlük hak doldu",
-    partial: "Eski kasa: bir kısmı alınamadı",
-    busy: "Eski kasa: başka çekim sürüyordu",
-    error: "Eski kasa verisi hata",
-  },
-  photos: { ok: "Eski fotoğraflar silindi", none: "Silinecek fotoğraf yok", off: "Fotoğraf deposu yok", error: "Fotoğraf temizliği hata" },
-  count: { sent: "Sayım bildirimi gitti", error: "Sayım bildirimi hata" },
-  weekly: {
-    sent: "Haftalık özet gönderildi",
-    off: "Haftalık özet kapalı",
-    nokey: "Haftalık özet: Resend kurulmadı",
-    late: "Haftalık özet: süre yetmedi, yarın denenecek",
-    error: "Haftalık özet gönderilemedi",
-  },
-  requests: { ok: "Süresi dolan personel istekleri kapandı", error: "Personel istekleri hata" },
-  gunSonu: { ok: "AsilPOS gün sonu: eksik rapor ya da e-posta tamamlandı", error: "AsilPOS gün sonu hata" },
-  vardiya: { sent: "Gelecek haftanın vardiyası yazılmadı: yöneticilere bildirim gitti", nodevice: "Gelecek haftanın vardiyası yazılmadı (bildirim açık yönetici cihazı yok)", error: "Vardiya hatırlatması hata" },
-  backup: { ok: "Günlük yedek alındı", off: "Otomatik yedek: depo yok", error: "Otomatik yedek alınamadı" },
-  quota: { warn70: "Veritabanı kotası %70'i geçti", warn90: "Veritabanı kotası %90'ı geçti", error: "Veritabanı kotası ölçülemedi" },
-  muhasebe: { sent: "Muhasebe paketi gönderildi", error: "Muhasebe paketi gönderilemedi" },
-  watchdog: { sent: "Sistem uyarısı e-postası gitti", error: "Sistem uyarısı e-postası gönderilemedi" },
-  checklist: { sent: "Kontrol listesi e-postaları gitti", none: "Kontrol listesi: gönderilecek yok", failed: "Kontrol listesi e-postası bir kısmına gidemedi", error: "Kontrol listesi hata" },
-  karaokeMail: { sent: "Karaoke e-postaları gitti", none: "Karaoke e-postası: gönderilecek yok", failed: "Karaoke e-postası bir kısmına gidemedi", error: "Karaoke e-postası hata" },
-  stokDefteri: {
-    sealed: "Stok defteri: dönem mühürlendi",
-    waiting: "Stok defteri: mühür bekliyor, yeniden denenecek",
-    frozen: "Stok defteri: açılış sayımı kesinleşti",
-    extended: "Stok defteri: sayım eksik, dönem mühürlenmedi",
-    late: "Stok defteri: süre yetmedi, sonraki koşuda",
-    error: "Stok defteri hata",
-  },
-};
+export const STEP_LABELS: Record<string, Record<string, string>> = isSagligiMetin.tr.adim;
 
 /** Adımların ekrandaki sözcükleri, STEP_LABELS sırasıyla */
-export function stepTexts(steps: Record<string, string> | null): string[] {
+export function stepTexts(steps: Record<string, string> | null, dil: Dil = "tr"): string[] {
   if (!steps) return [];
+  const m = isSagligiMetin(dil);
+  const adim: Record<string, Record<string, string>> = m.adim;
+  const ad: Record<string, string> = m.adimAdi;
   return Object.keys(STEP_LABELS)
     .filter((k) => steps[k])
-    .map((k) => STEP_LABELS[k][steps[k]] ?? `${STEP_NAMES[k]}: ${steps[k]}`);
+    .map((k) => adim[k][steps[k]] ?? `${ad[k]}: ${steps[k]}`);
 }
 
 /**
@@ -301,6 +236,7 @@ export function digestStep(r: {
   return r.epostasiz ? { ...step, note: r.epostasiz } : step;
 }
 
+/** dil-sabit-blok: kayda yazılan ileti (bütün adımların iletileri de); ekranda olduğu gibi gösterilir */
 function digestStepCode(r: Parameters<typeof digestStep>[0]): StepResult {
   // Birden çok alıcı grubundan biri gidemedi (şubeye bağlı adresler; docs/BILDIRIMLER.md): gidenler gitti, iş hata söyler
   if (r.status === "sent" && r.partialError) return { code: "error", error: `bir alıcı grubuna gidemedi: ${r.partialError}` };
@@ -322,7 +258,7 @@ function digestStepCode(r: Parameters<typeof digestStep>[0]): StepResult {
   return { code: r.off === "disabled" ? "off" : (r.off ?? "skipped") };
 }
 
-/** Adreslerin hepsi yabancı para birimli şubeye bağlıyken sabah adımının nedeni (P6, PN09) */
+/** Adreslerin hepsi yabancı para birimli şubeye bağlıyken sabah adımının nedeni (P6, PN09). dil-sabit-blok: kayda yazılır */
 const foreignOnlyText = (n: number) =>
   `gönderilecek bir şey vardı ama etkin bildirim adreslerinin hepsi başka para birimli şubeye bağlı (${n} adres); Türk lirası şubelerinin özeti gidecek adres yok`;
 
@@ -330,7 +266,7 @@ const foreignOnlyText = (n: number) =>
 export function reminderStep(r: { users: number; sent: number; failed: number } | { error: string }): StepResult {
   if ("error" in r) return { code: "error", error: r.error };
   if (r.sent) return { code: "ok" };
-  if (r.failed) return { code: "error", error: `${r.failed} cihaza gönderilemedi` };
+  if (r.failed) return { code: "error", error: `${r.failed} cihaza gönderilemedi` }; // dil-sabit: kayda yazılır
   return { code: r.users ? "nodevice" : "none" };
 }
 
@@ -342,6 +278,7 @@ const stepFailed = (k: DailyStep, s: StepResult) => s.code === "error" || (k ===
  * hata verdiyse ya da e-posta alıcısız kaldıysa "partial", aksi "ok". Mesaj önce hatalı adımların adı ve hatası (e-posta
  * önce), sonra ayrı bir "Bilgi:" bölümünde adımların notları (`note`; hata veren adımınki de: hata ile başarı notu aynı cümlede
  * karışmaz). Yalnız not varsa ileti notlardır, iş "tamam" kalır. İsteğe bağlı adım verilmediyse hiç yazılmaz (o gün çalışmadı).
+ * dil-sabit-blok: kayda yazılır
  */
 export function dailyOutcome(steps: Record<CoreStep, StepResult> & Partial<Record<OptionalStep, StepResult>>): JobOutcome {
   const order: DailyStep[] = ["digest", "sync", "reminders", "karaoke", "menu", "sales", "forecast", "modpos", "photos", "count", "weekly", "requests", "gunSonu", "vardiya", "backup", "quota", "muhasebe", "stokDefteri"];
@@ -359,6 +296,7 @@ export function dailyOutcome(steps: Record<CoreStep, StepResult> & Partial<Recor
  * Ay sonu sayım bildiriminin adımı (src/server/notify/count-push.ts): yalnız ayın son günü bildirim gönderilince yazılır
  * (ayın son günü değil, hepsi sayılmış ya da bildirimi açık cihaz yoksa adım yok); hiçbir cihaza gidemediyse hata.
  * Adın anahtarı (`count`) eski kayıtlar için aynı kaldı: 26 Eki 2026'ya kadar haftalık hızlı sayım bildirimi de buydu.
+ * dil-sabit-blok: kayda yazılır
  */
 export function countStep(r: { status: "sent" | "skip"; sent: number; failed: number } | { error: string }): StepResult | undefined {
   if ("error" in r) return { code: "error", error: r.error };
@@ -381,6 +319,7 @@ export function requestsStep(r: { expired: number } | { error: string }): StepRe
  * (rapor yazıldı ya da e-posta gitti) ya da hata varsa yazılır. Süre yetmediği için başlanamayan, işi bekleyen gün
  * (`left`) de hatadır: e-postası ya da raporu bu sabah tamamlanmadı. Çok şube: birden çok kasanın günü varsa metin günü
  * şubesiyle yazar (`left` zaten `<şube>:<gün>`)
+ * dil-sabit-blok: kayda yazılır
  */
 export function gunSonuStep(
   r: { status: string; days: { date?: string; branchId?: string; report: string; email: string; staff?: string; error?: string }[]; left?: string[] } | { error: string },
@@ -423,6 +362,7 @@ export interface LedgerDailyBranchLite {
  *   notlar ayrı alanda kalır: başarılı mühür hiçbir zaman hata olarak raporlanmaz.
  * Birden çok şube aynı sabah engellenirse engeller tek kısa satırdır (`sealBlockedShortMany`; zil 200'de keser).
  * Kod en önemli sonuç: hata > mühürlendi > bekliyor > uzadı > donduruldu > süre yetmedi. Kesinleşmemiş sayımda adım yok
+ * dil-sabit-blok: kayda yazılır
  */
 export function stokDefteriStep(r: { branches: LedgerDailyBranchLite[] } | { error: string }): StepResult | undefined {
   if ("error" in r) return { code: "error", error: r.error };
@@ -469,6 +409,7 @@ export function stokDefteriStep(r: { branches: LedgerDailyBranchLite[] } | { err
  * gelecek haftanın planı yazılmamış bir şube için bildirim denendiyse (Cuma–Pazar sabahı, gün başına bir kez) ya da hata
  * verdiyse yazılır. Bildirim açık yönetici cihazı yoksa "nodevice" (sorun sayılmaz: zil yine söyler); hiçbir cihaza
  * gidemediyse hata.
+ * dil-sabit-blok: kayda yazılır
  */
 export function vardiyaStep(r: { status: "skip" | "sent"; tried: number; sent: number; failed: number } | { error: string }): StepResult | undefined {
   if ("error" in r) return { code: "error", error: r.error };
@@ -499,7 +440,7 @@ export function quotaStep(r: { status: "ok"; notified: 70 | 90 | null } | { stat
   return r.notified ? { code: `warn${r.notified}` } : undefined;
 }
 
-/** Fotoğraf temizliğinin adımı (src/server/storage/photos.ts cleanupPhotos) */
+/** Fotoğraf temizliğinin adımı (src/server/storage/photos.ts cleanupPhotos). dil-sabit-blok: kayda yazılır */
 export function photosStep(r: { deleted: number; failed: number; off: boolean } | { error: string }): StepResult {
   if ("error" in r) return { code: "error", error: r.error };
   if (r.off) return { code: "off" };
@@ -510,6 +451,7 @@ export function photosStep(r: { deleted: number; failed: number; off: boolean } 
 /**
  * Paraşüt işinin sonucu: bağlı değilse ya da başka bir eşitleme sürüyorsa "skipped" (uyarı vermez), eşitleme hata
  * verdiyse "error". Bekçi e-postası (dünkü sabah işinin sorunu) gittiyse ya da gidemediyse adımlarda görünür.
+ * dil-sabit-blok: kayda yazılır
  */
 export function parasutOutcome(r: {
   configured: boolean;
@@ -533,6 +475,7 @@ type MailRun = { skipped?: string; sent: number; failed: number } | { error: str
  * Kontrol listesi ve karaoke e-postalarının çalışması (/api/cron/kontrol ve canlı yoklama; job_runs `kontrol`). Bir
  * e-posta gidemediyse "partial", hepsi düştüyse ya da iş hata verdiyse "error", hiçbir şey gönderilecek değilse
  * "skipped". Mesaj gidemeyenlerin sayısı: "Kontrol listesi e-postası: 2 kişiye gidemedi"
+ * dil-sabit-blok: kayda yazılır
  */
 export function kontrolOutcome(r: { checklist: MailRun; karaoke: MailRun[] }): JobOutcome {
   const code = (m: MailRun) => ("error" in m ? "error" : m.failed ? "failed" : m.sent ? "sent" : "none");
@@ -707,7 +650,7 @@ export function emailProblems(i: { now: Date; mode: "digest" | "watchdog"; runs:
   const yesterday = addDays(today, -1);
   const out: EmailProblem[] = [];
   const g = jobHealth("gunluk", i.runs, i.now, { watchSince: i.watchSince, day: yesterday });
-  const dayMonth = dil === "en" ? dayMonthTR(yesterday, dil) : longDateTR(yesterday).split(" ").slice(0, 2).join(" ");
+  const dayMonth = dil === "en" ? dayMonthTR(yesterday, dil) : longDateTR(yesterday, "tr").split(" ").slice(0, 2).join(" ");
   const gMsg = cut(g.run?.message ? calismaIletisi(g.run.message, dil) : m.bilinmeyen, 300);
   const gunluk: Partial<Record<JobState, { title: string; body: string }>> = {
     late: {

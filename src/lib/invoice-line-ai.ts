@@ -2,10 +2,11 @@ import { z } from "zod";
 
 import type { AiErrorCode } from "@/server/ai/run";
 
-import { num } from "./format";
 import { factorText } from "./price-hold";
 import { packConflict, unitPriceText } from "./product-match-ai";
 import type { Dil } from "./dil";
+import { ortakBicim } from "./dil/ortak-bicim";
+import { kalemOneriKullanimi } from "./kalem-oneri-metin";
 import { sayimOrtakMetin } from "./sayim-metin";
 
 /**
@@ -404,6 +405,7 @@ export function servedByStrong(s: Pick<LineSuggestion, "servedBy"> | null): bool
 }
 
 /** Bu ayın ve bugünün kullanımı (Ayarlar satırı): "Bugün 3 / 80 · bu ay 12 çağrı" */
-export function lineUsageText(o: { usedToday: number; cap: number; monthCalls: number }): string {
-  return `Bugün ${num(o.usedToday)} / ${num(o.cap)} · bu ay ${num(o.monthCalls)} çağrı`;
+export function lineUsageText(o: { usedToday: number; cap: number; monthCalls: number }, dil: Dil = "tr"): string {
+  const { num: sayi } = ortakBicim(dil);
+  return kalemOneriKullanimi(dil).satir(sayi(o.usedToday), sayi(o.cap), sayi(o.monthCalls));
 }

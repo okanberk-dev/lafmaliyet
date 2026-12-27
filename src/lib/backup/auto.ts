@@ -7,7 +7,10 @@
  * aynıdır (src/lib/backup/format.ts; yazılmayan gizli değerler de aynı), `npm run db:restore` ile yüklenir.
  */
 
-import { formatBytes } from "@/lib/documents";
+import type { Dil } from "../dil";
+import { anBicimi, anSaati } from "../dil/an";
+import { sizeText } from "./format";
+import { yedekDurumuMetin } from "./yedek-metin";
 
 /** Depodaki klasör (özel Vercel Blob; yerelde .data/backups altında). Adı yedeğin haftalık olduğu günden kalma */
 export const AUTO_BACKUP_PREFIX = "yedek/haftalik/";
@@ -21,7 +24,6 @@ export const AUTO_BACKUP_STALE_DAYS = 4;
 export const AUTO_BACKUP_STATE_KEY = "backup.auto";
 
 const TR_OFFSET_MS = 3 * 3600_000;
-const TZ = "Europe/Istanbul";
 const NAME_RE = /^laffogato-yedek-oto-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})-[0-9a-f]{8}\.json\.gz$/;
 
 const trDay = (d: Date) => new Date(d.getTime() + TR_OFFSET_MS).toISOString().slice(0, 10);
@@ -113,9 +115,14 @@ export function asAutoBackupState(v: unknown): AutoBackupState {
   };
 }
 
-const dayText = (iso: string) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", timeZone: TZ });
 const ageDays = (iso: string, now: Date) => Math.round((Date.parse(trDay(now)) - Date.parse(trDay(new Date(iso)))) / 86_400_000);
-const size = (bytes: number) => formatBytes(bytes).replace(" ", " ");
+
+/** Son denemenin nedeni: panelin yazdığı bilinen söz okuyanın dilinde, servisin yanıtı olduğu gibi */
+function errorText(error: string, dil: Dil): string {
+  const tr = yedekDurumuMetin.tr.oto.neden;
+  const k = (Object.keys(tr) as (keyof typeof tr)[]).find((x) => tr[x] === error);
+  return k ? yedekDurumuMetin(dil).oto.neden[k] : error;
+}
 
 export interface AutoBackupStatus {
   tone: "ok" | "warn" | "bad" | "off";
@@ -129,25 +136,25 @@ export interface AutoBackupStatus {
  * hata verdiyse kırmızı (hata metniyle; sabah işi ertesi gün yeniden dener); en yeni dosya 4 günden eskiyse turuncu;
  * hiç dosya yoksa ilk sabah işini bekler.
  */
-export function autoBackupStatus(i: { available: boolean; state: AutoBackupState; items: Pick<StoredBackup, "at" | "bytes">[]; now: Date }): AutoBackupStatus {
-  if (!i.available) return { tone: "off", badge: "Depo yok", text: "Otomatik yedek kapalı: bu ortamda özel dosya deposu (Vercel Blob) bağlı değil." };
+export function autoBackupStatus(i: { available: boolean; state: AutoBackupState; items: Pick<StoredBackup, "at" | "bytes">[]; now: Date }, dil: Dil = "tr"): AutoBackupStatus {
+  const m = yedekDurumuMetin(dil).oto;
+  const dayText = (iso: string) => anBicimi(dil).gunAy(iso);
+  if (!i.available) return { tone: "off", badge: m.depoYok.rozet, text: m.depoYok.metin };
   const newest = i.items[0] ?? null;
   const { lastError, lastAttemptAt } = i.state;
   if (lastError && lastAttemptAt && (!newest || Date.parse(lastAttemptAt) > Date.parse(newest.at))) {
-    return { tone: "bad", badge: "Alınamadı", text: `Son deneme (${dayText(lastAttemptAt)}) başarısız: ${lastError}. Sabah işi yarın yeniden dener.` };
+    return { tone: "bad", badge: m.alinamadi.rozet, text: m.alinamadi.metin(dayText(lastAttemptAt), errorText(lastError, dil)) };
   }
-  if (!newest) return { tone: "warn", badge: "Bekliyor", text: "Henüz otomatik yedek yok; ilk yedek bir sonraki sabah işinde alınır." };
+  if (!newest) return { tone: "warn", badge: m.bekliyor.rozet, text: m.bekliyor.metin };
   const age = ageDays(newest.at, i.now);
   if (age >= AUTO_BACKUP_STALE_DAYS) {
-    return { tone: "warn", badge: "Gecikti", text: `Son otomatik yedek ${age} gün önce alındı (${dayText(newest.at)}). Ayarlar › Günlük işler'e bakın.` };
+    return { tone: "warn", badge: m.gecikti.rozet, text: m.gecikti.metin(age, dayText(newest.at)) };
   }
-  return { tone: "ok", badge: "Çalışıyor", text: `Son otomatik yedek ${dayText(newest.at)} · ${size(newest.bytes)}. Her sabah alınır; son ${AUTO_BACKUP_KEEP} yedek ve son ${AUTO_BACKUP_KEEP_WEEKS} haftanın birer yedeği saklanır.` };
+  return { tone: "ok", badge: m.calisiyor.rozet, text: m.calisiyor.metin(dayText(newest.at), sizeText(newest.bytes, dil), AUTO_BACKUP_KEEP, AUTO_BACKUP_KEEP_WEEKS) };
 }
 
-/** Listede bir satır: "23 Kasım 2026 Pazartesi 08:12" */
-export function storedBackupLabel(b: Pick<StoredBackup, "at">): string {
-  return new Date(b.at).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: TZ });
-}
+/** Listede bir satır: "23 Kasım 2026 Pazartesi 08:12" / "Monday 23 November 2026 08:12" */
+export const storedBackupLabel = (b: Pick<StoredBackup, "at">, dil: Dil = "tr"): string => `${anBicimi(dil).uzunGun(b.at)} ${anSaati(b.at)}`;
 
 /** Otomatik yedeğin sonucu (src/server/backup/auto.ts runAutoBackup) */
 export type AutoBackupResult =

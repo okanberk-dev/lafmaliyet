@@ -1,0 +1,556 @@
+{
+ "form, değişiklik yok": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "bilgi",
+    "metin": "Değişiklik yok",
+    "aciklama": "Kaydedilecek yeni bir değer girilmedi."
+   }
+  ],
+  "html": {
+   "ozet": "7247663f5981bede9b1c88a041a7228fffcc598e5f672589d0733a283b9862a5",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Kafe satışlarında %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır."
+  },
+  "pencere": null
+ },
+ "form, oran kaydedildi, geri alındı": {
+  "gonderilen": [
+   {
+    "ad": "saveSettings",
+    "arg": [
+     {
+      "kdv": 0.2,
+      "shotTek": 9.5
+     },
+     {
+      "mode": "from",
+      "month": "2026-11"
+     }
+    ]
+   },
+   {
+    "ad": "restoreSettingChanges",
+    "arg": [
+     [
+      {
+       "key": "kdv"
+      }
+     ]
+    ]
+   },
+   {
+    "ad": "saveSettings",
+    "arg": [
+     {
+      "shotTek": 11
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Ayarlar kaydedildi; bütün hesaplar güncellendi",
+    "aciklama": "Change 1 · Change 2",
+    "dugme": "Geri al"
+   },
+   {
+    "tur": "success",
+    "metin": "Önceki değerler geri yüklendi",
+    "aciklama": "Change 1 · Change 2 · Change 1 · Change 2"
+   }
+  ],
+  "html": {
+   "ozet": "9c3f04a3e521726eabf20efb552695b75fb97d0204bfe212b9941032ed20a7c7",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar değişti KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Yeni: %20 · kayıtlı %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri değişti Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Yeni: 9,5 · kayıtlı 11 Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır. Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Kaydedilmedi · 11 ürünün durumu değişir · ort. maliyet %28,9 → %31,4 Etkisi Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, kaydedilen değer aynıymış": {
+  "gonderilen": [
+   {
+    "ad": "saveSettings",
+    "arg": [
+     {
+      "kdv": 0.2
+     },
+     {
+      "mode": "from",
+      "month": "2026-11"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "bilgi",
+    "metin": "Değişiklik yok",
+    "aciklama": "Değerler zaten kayıtlıydı."
+   }
+  ],
+  "html": {
+   "ozet": "63ce5bcc4d42ddc0a38fa408a1d4954a9514ec9d7d8827aed8b8eb1677e3f35a",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar değişti KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Yeni: %20 · kayıtlı %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır. Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Kaydedilmedi · 11 ürünün durumu değişir · ort. maliyet %28,9 → %31,5 Etkisi Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, ret": {
+  "gonderilen": [
+   {
+    "ad": "saveSettings",
+    "arg": [
+     {
+      "potMl": 2000
+     },
+     {
+      "mode": "from",
+      "month": "2026-11"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "2f5ccd89321979c519d684f5e95ce63cb557c0ea41938b6711f593c5f1ca7e60",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Kafe satışlarında %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri değişti Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Yeni: 2.000 · kayıtlı 1.800 Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır. Kaydedilmedi · 2 ürünün maliyeti değişir · ort. maliyet %28,9 → %28,9 Etkisi Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, hatalı alan": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Satış KDV oranı: Bir yüzde girin (ör. 10 ya da 2,5)"
+   }
+  ],
+  "html": {
+   "ozet": "1aaad55293f3d9860af72771347d6ba1fb56a1e5936be4e8001c8b121e68d066",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar değişti KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Bir yüzde girin (ör. 10 ya da 2,5) Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır. Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Kaydedilmedi · 1 alan hatalı Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, etkisi açık": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "db16074de94091bb9c188e123015749a7ff111cd22eb17a2846f7a15f99b3631",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar değişti KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Kafe satışlarında %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Yeni: %25 · kayıtlı %30 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri değişti Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Yeni: 17 · kayıtlı 18 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır. Kaydetmeden önce etkisi Kaydedince bütün ekranlara (ürün kârlılığı, panel, gelir-gider) yansır. Durumu değişen ürün 26 / 129 Maliyeti değişen ürün 34 Önerilen fiyatı değişen ürün 129 Ortalama maliyet oranı Aktif, reçeteli ürünlerin maliyet ÷ KDV hariç fiyat ortalaması (Ürünler listesi). %28,9 → yeni değer %28,7 Eylül 2026 brüt kâr O ayın ürün satış listesine göre: KDV hariç ciro − reçete maliyeti − POS komisyonu. 290.257 ₺ → yeni değer 291.050 ₺ Olağan bir ayda günlük başabaş Bu ayın standart sabit giderini karşılamak için gereken günlük KDV dahil ciro (son satış ayının brüt kâr oranıyla). Bu, standart bir ayın günlük başabaşıdır. Bu ayın kalan günleri için Ay sonu tahmini kartına bakın. 19.176 ₺ → yeni değer 19.123 ₺ Item 5 · M İyi → yeni durum Dikkat Item 66 · M İyi → yeni durum Dikkat Item 80 · M İyi → yeni durum Dikkat Item 82 · M İyi → yeni durum Dikkat Item 1 · M İyi → yeni durum Dikkat Item 35 · M İyi → yeni durum Dikkat +20 ürün daha Kaydedilmedi · 26 ürünün durumu değişir · ort. maliyet %28,9 → %28,7 Etkiyi gizle Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, etkisi açık, hatalı alanla": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "0ef0d950d9ca9ef2e57e582fb51b8b7f8476f09010b2933a9ab84bf6313ddcbf",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar değişti KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % %100&#x27;den büyük olamaz Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Negatif olamaz Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri değişti Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Yeni: 17 · kayıtlı 18 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır. Kaydetmeden önce etkisi Kaydedince bütün ekranlara (ürün kârlılığı, panel, gelir-gider) yansır. Hatalı 2 alan hesaba katılmadı. Durumu değişen ürün 0 / 129 Maliyeti değişen ürün 34 Önerilen fiyatı değişen ürün 28 Ortalama maliyet oranı Aktif, reçeteli ürünlerin maliyet ÷ KDV hariç fiyat ortalaması (Ürünler listesi). %28,9 → yeni değer %28,7 Eylül 2026 brüt kâr O ayın ürün satış listesine göre: KDV hariç ciro − reçete maliyeti − POS komisyonu. 290.257 ₺ → yeni değer 291.050 ₺ Olağan bir ayda günlük başabaş Bu ayın standart sabit giderini karşılamak için gereken günlük KDV dahil ciro (son satış ayının brüt kâr oranıyla). Bu, standart bir ayın günlük başabaşıdır. Bu ayın kalan günleri için Ay sonu tahmini kartına bakın. 19.176 ₺ → yeni değer 19.123 ₺ Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Kaydedilmedi · 2 alan hatalı · 34 ürünün maliyeti değişir · ort. maliyet %28,9 → %28,7 Etkiyi gizle Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, yalnız önerilen fiyat": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "caec40d9a614e9563e4c8c4749eebefc5b71a2bdca326b25e70084b6c73a1a22",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar değişti KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Kafe satışlarında %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Yeni: %29 · kayıtlı %30 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır. Kaydedilmedi · 4 ürünün durumu değişir Etkisi Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, etkisi yok": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "a30c1e0bcd3f8a1e8f13706c7a9f2f42ada667b8d09f1794fdd71cdc444158d6",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar değişti KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Kafe satışlarında %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Yeni: %10 · kayıtlı %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır. Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Kaydedilmedi · hesaplara etkisi yok Etkisi Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, anahtarlar": {
+  "gonderilen": [
+   {
+    "ad": "saveSettings",
+    "arg": [
+     {
+      "fireExcludesPackaging": true,
+      "publicMenu": true
+     },
+     {
+      "mode": "from",
+      "month": "2026-11"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Ayarlar kaydedildi; bütün hesaplar güncellendi",
+    "aciklama": "Change",
+    "dugme": "Geri al"
+   }
+  ],
+  "html": {
+   "ozet": "15c8acff6012d55c8a39b463f5e0f8af2ec55cbce51ba8167b5a32897e55ee4c",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar değişti KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Kafe satışlarında %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire yalnızca malzemelere eklenir. Reçete ölçüleri Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü değişti Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü herkese açık olur. Kaydedilmedi · 121 ürünün maliyeti değişir · ort. maliyet %28,9 → %28,8 Etkisi Geri al Kaydet"
+  },
+  "pencere": null
+ },
+ "form, başka ay": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "635af71608285e5d77b6f71d9a6bf6144f454f90ff7de828ce48e1ade6d4da3f",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Yalnız Aralık 2026 değişir; önceki ve sonraki aylar kendi değerinde kalır. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Alanlar Aralık 2026 ayının kayıtlı değerini gösteriyor; değiştirilen değer bu seçimle kaydedilir. Oranlar KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Kafe satışlarında %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır."
+  },
+  "pencere": null
+ },
+ "form, geri al": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "7247663f5981bede9b1c88a041a7228fffcc598e5f672589d0733a283b9862a5",
+   "metin": "Oranların ve yemek kartının ayı Geçerlilik Şu aydan itibaren Yalnız bu ay Ay Ocak 2027 Aralık 2026 Kasım 2026 (bu ay) Ekim 2026 Eylül 2026 (kapalı) Kasım 2026&#x27;dan itibaren, sonraki kayıtlı değişikliğe kadar. Önceki aylar değişmez. Eylül 2026 kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı). Oranlar KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5 Oranlar Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10. Satış KDV oranı (%) % Kafe satışlarında %10 Hizmet satışı KDV oranı (%) % Satışlar&#x27;da HİZMET işaretli satırlar (karaoke odası): %20 Banka / POS komisyon oranı (%) % Kasa raporu olmayan aylarda; kasa raporu olan ayda her şubenin oranı Şubeler&#x27;de. Ürün kartı, Fiyatlar ve nakit planında birim kâr hesabında da kullanılır Kartlı satış oranı (%) % Kredi kartı + yemek kartı ÷ ciro. Kasa raporu olan aylarda o ayın gerçek oranı kullanılır; bu değer ürün fiyat hesabında ve raporu olmayan aylarda geçer. Hedef maliyet oranı (food cost) (%) % Kafeler için ideal %25–35 Fire / kayıp payı (%) % Dökülen süt, atılan kahve; yalnız ürün kartında zayi oranı boş ürünlere uygulanır Ambalajın alış KDV&#x27;si (%) % Sayımın Ambalaj grubu (bardak, kapak, peçete): Hammaddeler&#x27;de yeni malzemeye önerilen KDV, %20 Gıdanın alış KDV&#x27;si (%) % Sayımın öteki grupları ve listede olmayan kalemler: yeni malzemeye önerilen KDV, %1 Fireyi ambalaja (bardak, kapak, peçete) uygulama Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer. Fire ambalaj dahil bütün reçeteye eklenir. Reçete ölçüleri Shot 11 / 18 gr · Pompa 10 ml · püre 30 ml · 3 varsayım Reçete ölçüleri Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi&#x27;nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın. Tek shot kahve (gr) Reçete formüllerinde ShotTek adıyla kullanılır; değiştirince ShotTek geçen bütün reçeteler güncellenir. Solo espresso Çift shot kahve (gr) Reçete formüllerinde ShotCift adıyla kullanılır; değiştirince ShotCift geçen bütün reçeteler güncellenir. Double espresso 1 pompa şurup (ml) Reçete formüllerinde Pompa adıyla kullanılır; değiştirince Pompa geçen bütün reçeteler güncellenir. Şurup pompasının bir basışı 1 pompa püre (ml) Reçete formüllerinde PurePompa adıyla kullanılır; değiştirince PurePompa geçen bütün reçeteler güncellenir. Püre pompasının bir basışı 1 top dondurma (ml) Reçete formüllerinde DondurmaTop adıyla kullanılır; değiştirince DondurmaTop geçen bütün reçeteler güncellenir. Varsayım ~70 ml. Ölçüp yazın. Türk kahvesi 1 fincan (gr) Reçete formüllerinde TKGr adıyla kullanılır; değiştirince TKGr geçen bütün reçeteler güncellenir. Varsayım 7 gr. Ölçüp yazın. Filtre kahve tam pot (gr) Reçete formüllerinde PotGr adıyla kullanılır; değiştirince PotGr geçen bütün reçeteler güncellenir. Bir pota konan çekilmiş kahve Tam pottan çıkan (ml) Reçete formüllerinde PotMl adıyla kullanılır; değiştirince PotMl geçen bütün reçeteler güncellenir. Varsayım ~1.800 ml. Makinenizin değerini ölçüp yazın. Personel yemek kartı 330 ₺ × 26 gün = 8.580 ₺ / kişi Personel yemek kartı Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Maaşlar&#x27;da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK&#x27;ya girmez. Gelir-gider&#x27;de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır. Yemek kartı günlük tutar (₺) Kişi başı, günlük; Maaşlar&#x27;da yemek kartı işaretli personel için Yemek kartı ayda gün Ayda kaç gün yüklenir (26); brütleştirilmez SGK oranları Maaşlar › SGK oranları&#x27;nda, ay bazlı. Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar. İşveren SGK bu ay %15,75. 2026 yasal oranı %19,75 (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı). QR menü Yayında değil · ornek.com/menu açılır QR menü panel.ornek.com/menu Yayında değil Önizle panel.ornek.com/menu Yayında değil Önizle Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla ürün bazında gizleyebilirsiniz. Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle) ornek.com/menu &#x27;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir. Menüyü yayınla Kaydedince menü sayfası kapanır."
+  },
+  "pencere": null
+ },
+ "kategori eklendi, ad boş": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adı boş olamaz",
+    "aciklama": "Adı yazın ya da satırı silin."
+   }
+  ],
+  "html": {
+   "ozet": "ddb1c1832974350f36829015f310c7064fce5e67a0a2c8966db29ca60165537d",
+   "metin": "Ürün kategorileri değişti 3 kategori · 13 ürün Ürün kategorileri Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 4 kategori Ekle Kaydet Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 4 kategori Ekle Kaydet 1 12 ürün 2 0 ürün 3 1 ürün 4 yeni Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori iki kez": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "\"COFFEE\" iki kez yazılmış",
+    "aciklama": "Her kategorinin adı farklı olmalı."
+   }
+  ],
+  "html": {
+   "ozet": "5ad9dd1adb72e4aa941ef383cd74fd9b701880f43ad0964701d8f858544840ac",
+   "metin": "Ürün kategorileri değişti 3 kategori · 13 ürün Ürün kategorileri Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 3 kategori Ekle Kaydet Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 3 kategori Ekle Kaydet 1 12 ürün 2 0 ürün 3 1 ürün Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori kaydedildi": {
+  "gonderilen": [
+   {
+    "ad": "saveCategories",
+    "arg": [
+     [
+      {
+       "id": 1,
+       "name": "Coffee"
+      },
+      {
+       "id": 2,
+       "name": "Desserts"
+      },
+      {
+       "id": 3,
+       "name": "Tea"
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Kategoriler kaydedildi",
+    "aciklama": "Sıra ürün listesinde ve QR menüde de güncellendi."
+   }
+  ],
+  "html": {
+   "ozet": "e786cbf487e57599807711e9b7e9ced4d8fc38481d7775c6585c45e350a4c5a7",
+   "metin": "Ürün kategorileri değişti 3 kategori · 13 ürün Ürün kategorileri Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 3 kategori Ekle Kaydet Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 3 kategori Ekle Kaydet 1 12 ürün 2 0 ürün 3 1 ürün Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori ret": {
+  "gonderilen": [
+   {
+    "ad": "saveCategories",
+    "arg": [
+     [
+      {
+       "id": 1,
+       "name": "Coffee"
+      },
+      {
+       "id": 2,
+       "name": "Desserts"
+      },
+      {
+       "id": 3,
+       "name": "Tea"
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "e786cbf487e57599807711e9b7e9ced4d8fc38481d7775c6585c45e350a4c5a7",
+   "metin": "Ürün kategorileri değişti 3 kategori · 13 ürün Ürün kategorileri Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 3 kategori Ekle Kaydet Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 3 kategori Ekle Kaydet 1 12 ürün 2 0 ürün 3 1 ürün Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori silindi": {
+  "gonderilen": [
+   {
+    "ad": "deleteCategory",
+    "arg": [
+     2
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "\"Cakes\" silindi"
+   }
+  ],
+  "html": {
+   "ozet": "82c9b142cf1a42e641ed4c63b7706e75aab66be9c5a3a456bcf68f5d8973ec33",
+   "metin": "Ürün kategorileri değişti 3 kategori · 13 ürün Ürün kategorileri Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 2 kategori Ekle Kaydet Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 2 kategori Ekle Kaydet 1 12 ürün 2 1 ürün Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": {
+   "ozet": "c112033a94e7905dbf923f28b2080542b22ca33e4c31d3bbc72c66abee2b6d4e",
+   "metin": "Ürün kategorileri 3 kategori · 13 ürün Ürün kategorileri Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 3 kategori Ekle Kaydet Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter&#x27;a basınca kaydedilir. 3 kategori Ekle Kaydet 1 12 ürün 2 0 ürün 3 1 ürün &quot;Cakes&quot; kategorisi silinsin mi? Kategori kalıcı olarak silinir; geri alınamaz. Kategoride ürün olmadığı için hiçbir ürün etkilenmez. Vazgeç Kategoriyi sil"
+  }
+ },
+ "geçmiş, daha eski": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "5b10086c2f2e6986c403f532baa83e8c04250e7fe26cb99ab2170297e19892a4",
+   "metin": "İşlem geçmişi Son işlem: Bugün 09:00 · Person Two İşlem geçmişi Kim, ne zaman, neyi değiştirdi. Seçilen aralıktaki bütün kayıtlar aranır; 50&#x27;şer yüklenir. Son işlemler Kim, ne zaman, neyi değiştirdi. Seçilen aralıktaki bütün kayıtlar aranır; 50&#x27;şer yüklenir. Son işlemler"
+  },
+  "pencere": null
+ },
+ "bordro kaydedildi": {
+  "gonderilen": [
+   {
+    "ad": "savePayrollSettings",
+    "arg": [
+     {
+      "periodStart": "2026-06-25",
+      "minWageSupport": true,
+      "sgkEmployer": 0.205
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Change 1, Change 2",
+    "aciklama": "Nakit planı ve hesap kuralı sürümü 3'teki açık aylar yeni ayarla hesaplanır."
+   }
+  ],
+  "html": {
+   "ozet": "01a9fd08705941c7c1d10fa4fe8a5ea051be03076696ad89d1f7ba3d829a68a0",
+   "metin": "Personel bordrosu değişti Dönem başı 25.06.2026 · SGK işveren %19,75 Personel bordrosu Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Hesap döneminin başı İşe başlama günü (vergi levhası). Bordro bu aydan önce hesaplanmaz; yıl içi birikimli matrah en erken bu aydan başlar. SGK işveren payı (%) Boş bırakılırsa kural tablosundan: %19,75. Elle değer %10 ile %21,75 (indirimsiz yasal oran) arasında. Asgari ücret desteği Şartlı destek nakit planındaki SGK priminden düşülür (kişi başına günlük tutar × 30). Gelir-gider&#x27;i değiştirmez. Hesap döneminin başı ve SGK işveren payı Aralık 2026&#x27;dan itibaren personel giderini (hesap kuralı sürümü 3 ayları) ve nakit planını değiştirir; asgari ücret desteği yalnız nakit planını. Sürüm 1 ve 2 ayları ve kapalı aylar değişmez; kapanmış sürüm 3 aylarının (son: Kasım 2026) personel rakamını değiştirecek kayıt reddedilir."
+  },
+  "pencere": null
+ },
+ "bordro değişmedi": {
+  "gonderilen": [
+   {
+    "ad": "savePayrollSettings",
+    "arg": [
+     {
+      "periodStart": "2026-06-25",
+      "minWageSupport": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Değişiklik yok",
+    "aciklama": "Nakit planı ve hesap kuralı sürümü 3'teki açık aylar yeni ayarla hesaplanır."
+   }
+  ],
+  "html": {
+   "ozet": "a8fe4c79946cec6997bb91499e25954d12f7d7cd404385020da6664c4d53ce95",
+   "metin": "Personel bordrosu değişti Dönem başı 25.06.2026 · SGK işveren %19,75 Personel bordrosu Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Hesap döneminin başı İşe başlama günü (vergi levhası). Bordro bu aydan önce hesaplanmaz; yıl içi birikimli matrah en erken bu aydan başlar. SGK işveren payı (%) Boş bırakılırsa kural tablosundan: %19,75. Elle değer %10 ile %21,75 (indirimsiz yasal oran) arasında. Asgari ücret desteği Şartlı destek nakit planındaki SGK priminden düşülür (kişi başına günlük tutar × 30). Gelir-gider&#x27;i değiştirmez. Hesap döneminin başı ve SGK işveren payı Aralık 2026&#x27;dan itibaren personel giderini (hesap kuralı sürümü 3 ayları) ve nakit planını değiştirir; asgari ücret desteği yalnız nakit planını. Sürüm 1 ve 2 ayları ve kapalı aylar değişmez; kapanmış sürüm 3 aylarının (son: Kasım 2026) personel rakamını değiştirecek kayıt reddedilir."
+  },
+  "pencere": null
+ },
+ "bordro ret": {
+  "gonderilen": [
+   {
+    "ad": "savePayrollSettings",
+    "arg": [
+     {
+      "periodStart": "2026-06-25",
+      "minWageSupport": true
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "a8fe4c79946cec6997bb91499e25954d12f7d7cd404385020da6664c4d53ce95",
+   "metin": "Personel bordrosu değişti Dönem başı 25.06.2026 · SGK işveren %19,75 Personel bordrosu Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Hesap döneminin başı İşe başlama günü (vergi levhası). Bordro bu aydan önce hesaplanmaz; yıl içi birikimli matrah en erken bu aydan başlar. SGK işveren payı (%) Boş bırakılırsa kural tablosundan: %19,75. Elle değer %10 ile %21,75 (indirimsiz yasal oran) arasında. Asgari ücret desteği Şartlı destek nakit planındaki SGK priminden düşülür (kişi başına günlük tutar × 30). Gelir-gider&#x27;i değiştirmez. Hesap döneminin başı ve SGK işveren payı Aralık 2026&#x27;dan itibaren personel giderini (hesap kuralı sürümü 3 ayları) ve nakit planını değiştirir; asgari ücret desteği yalnız nakit planını. Sürüm 1 ve 2 ayları ve kapalı aylar değişmez; kapanmış sürüm 3 aylarının (son: Kasım 2026) personel rakamını değiştirecek kayıt reddedilir."
+  },
+  "pencere": null
+ },
+ "bordro oranı okunamadı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "27527d1e36c03c8120c21f64b7a0b962405ffa4a24df864f4edc22076519e779",
+   "metin": "Personel bordrosu değişti Dönem başı 25.06.2026 · SGK işveren %19,75 Personel bordrosu Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Hesap döneminin başı İşe başlama günü (vergi levhası). Bordro bu aydan önce hesaplanmaz; yıl içi birikimli matrah en erken bu aydan başlar. SGK işveren payı (%) Boş bırakılırsa kural tablosundan: %19,75. Elle değer %10 ile %21,75 (indirimsiz yasal oran) arasında. Asgari ücret desteği Şartlı destek nakit planındaki SGK priminden düşülür (kişi başına günlük tutar × 30). Gelir-gider&#x27;i değiştirmez. SGK işveren payı bir oran olmalı (ör. 19,75) Hesap döneminin başı ve SGK işveren payı Aralık 2026&#x27;dan itibaren personel giderini (hesap kuralı sürümü 3 ayları) ve nakit planını değiştirir; asgari ücret desteği yalnız nakit planını. Sürüm 1 ve 2 ayları ve kapalı aylar değişmez; kapanmış sürüm 3 aylarının (son: Kasım 2026) personel rakamını değiştirecek kayıt reddedilir."
+  },
+  "pencere": null
+ },
+ "bordro oranı küçük": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "100d89a006f379e4e6c5edcb73813ba7dad9234c71442997728edda72f80ce51",
+   "metin": "Personel bordrosu değişti Dönem başı 25.06.2026 · SGK işveren %19,75 Personel bordrosu Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Hesap döneminin başı İşe başlama günü (vergi levhası). Bordro bu aydan önce hesaplanmaz; yıl içi birikimli matrah en erken bu aydan başlar. SGK işveren payı (%) Boş bırakılırsa kural tablosundan: %19,75. Elle değer %10 ile %21,75 (indirimsiz yasal oran) arasında. Asgari ücret desteği Şartlı destek nakit planındaki SGK priminden düşülür (kişi başına günlük tutar × 30). Gelir-gider&#x27;i değiştirmez. SGK işveren payı %10&#x27;dan küçük olamaz; yüzde olarak yazın (ör. %19,75 için 19,75) Hesap döneminin başı ve SGK işveren payı Aralık 2026&#x27;dan itibaren personel giderini (hesap kuralı sürümü 3 ayları) ve nakit planını değiştirir; asgari ücret desteği yalnız nakit planını. Sürüm 1 ve 2 ayları ve kapalı aylar değişmez; kapanmış sürüm 3 aylarının (son: Kasım 2026) personel rakamını değiştirecek kayıt reddedilir."
+  },
+  "pencere": null
+ },
+ "bordro dönemi geçersiz": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "14dcaaa2218441076fefdfddbea44ab3a611345731f45b2f72070039c94e9176",
+   "metin": "Personel bordrosu değişti Dönem başı 25.06.2026 · SGK işveren %19,75 Personel bordrosu Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır. Vazgeç Kaydet Hesap döneminin başı İşe başlama günü (vergi levhası). Bordro bu aydan önce hesaplanmaz; yıl içi birikimli matrah en erken bu aydan başlar. SGK işveren payı (%) Boş bırakılırsa kural tablosundan: %19,75. Elle değer %10 ile %21,75 (indirimsiz yasal oran) arasında. Asgari ücret desteği Şartlı destek nakit planındaki SGK priminden düşülür (kişi başına günlük tutar × 30). Gelir-gider&#x27;i değiştirmez. Hesap döneminin başı 2000&#x27;den önce olamaz Hesap döneminin başı ve SGK işveren payı Aralık 2026&#x27;dan itibaren personel giderini (hesap kuralı sürümü 3 ayları) ve nakit planını değiştirir; asgari ücret desteği yalnız nakit planını. Sürüm 1 ve 2 ayları ve kapalı aylar değişmez; kapanmış sürüm 3 aylarının (son: Kasım 2026) personel rakamını değiştirecek kayıt reddedilir."
+  },
+  "pencere": null
+ },
+ "şirket tipi kaydedildi": {
+  "gonderilen": [
+   {
+    "ad": "saveCompanyType",
+    "arg": [
+     {
+      "companyType": "sahis"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Change 1",
+    "aciklama": "Vergi ekranının kâr ve geçici vergi kartları yeni tiple hesaplanır."
+   }
+  ],
+  "html": {
+   "ozet": "bd3c1fe3b36c92841803d0ca76c59bead1063fa5f1590d45f5153b1b9d94acc5",
+   "metin": "Şirket tipi değişti Seçilmedi Şirket tipi Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Şirket tipi Şahıs şirketi (gelir vergisi) Kâr gelir vergisi tarifesiyle vergilenir; yıllık beyan Mart&#x27;ta. Tek sahip varsayılır. Limited şirket (kurumlar vergisi) Kâr kurumlar vergisiyle (%25) vergilenir; yıllık beyan Nisan&#x27;da. Anonim şirket (kurumlar vergisi) Vergide limitedle aynı hesaplanır; ad yalnız metinde değişir. Seçilmedi Kâr vergisi ve geçici vergi kartları rakam göstermez."
+  },
+  "pencere": null
+ },
+ "şirket tipi değişmedi": {
+  "gonderilen": [
+   {
+    "ad": "saveCompanyType",
+    "arg": [
+     {
+      "companyType": "anonim",
+      "firstActivity": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Değişiklik yok",
+    "aciklama": "Vergi ekranının kâr ve geçici vergi kartları yeni tiple hesaplanır."
+   }
+  ],
+  "html": {
+   "ozet": "cb83f1bf26224df5a8d14f978d7ddab11ee8b827eed396946b151ff6a8c7fbd6",
+   "metin": "Şirket tipi değişti Seçilmedi Şirket tipi Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Şirket tipi Şahıs şirketi (gelir vergisi) Kâr gelir vergisi tarifesiyle vergilenir; yıllık beyan Mart&#x27;ta. Tek sahip varsayılır. Limited şirket (kurumlar vergisi) Kâr kurumlar vergisiyle (%25) vergilenir; yıllık beyan Nisan&#x27;da. Anonim şirket (kurumlar vergisi) Vergide limitedle aynı hesaplanır; ad yalnız metinde değişir. Seçilmedi Kâr vergisi ve geçici vergi kartları rakam göstermez. Şirket ilk kez mi kuruldu (devir ya da tür değişikliği değil)? Evet, ilk kez kuruldu Asgari kurumlar vergisinden kuruluş yılı dahil ilk 3 hesap dönemi muaf. Hayır: devir, birleşme ya da tür değişikliği Asgari kurumlar vergisi muafiyeti yok. Yanıt yoksa kartta muafiyet “bilinmiyor” yazar."
+  },
+  "pencere": null
+ },
+ "şirket tipi ret": {
+  "gonderilen": [
+   {
+    "ad": "saveCompanyType",
+    "arg": [
+     {
+      "companyType": "sahis"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "bd3c1fe3b36c92841803d0ca76c59bead1063fa5f1590d45f5153b1b9d94acc5",
+   "metin": "Şirket tipi değişti Seçilmedi Şirket tipi Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Şirket tipi Şahıs şirketi (gelir vergisi) Kâr gelir vergisi tarifesiyle vergilenir; yıllık beyan Mart&#x27;ta. Tek sahip varsayılır. Limited şirket (kurumlar vergisi) Kâr kurumlar vergisiyle (%25) vergilenir; yıllık beyan Nisan&#x27;da. Anonim şirket (kurumlar vergisi) Vergide limitedle aynı hesaplanır; ad yalnız metinde değişir. Seçilmedi Kâr vergisi ve geçici vergi kartları rakam göstermez."
+  },
+  "pencere": null
+ },
+ "şirket, yıl yok": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "8389b391afc36133f784c38965c173bed3706f8cbadb962569a9e86eb03aa97d",
+   "metin": "Şirket tipi değişti Anonim şirket (kurumlar vergisi) Şirket tipi Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Şirket tipi Şahıs şirketi (gelir vergisi) Kâr gelir vergisi tarifesiyle vergilenir; yıllık beyan Mart&#x27;ta. Tek sahip varsayılır. Limited şirket (kurumlar vergisi) Kâr kurumlar vergisiyle (%25) vergilenir; yıllık beyan Nisan&#x27;da. Anonim şirket (kurumlar vergisi) Vergide limitedle aynı hesaplanır; ad yalnız metinde değişir. Seçilmedi Kâr vergisi ve geçici vergi kartları rakam göstermez. Şirket ilk kez mi kuruldu (devir ya da tür değişikliği değil)? Evet, ilk kez kuruldu Asgari kurumlar vergisinden kuruluş yılı dahil ilk 3 hesap dönemi muaf. Hayır: devir, birleşme ya da tür değişikliği Asgari kurumlar vergisi muafiyeti yok. Kuruluş yılı Muaf üç hesap dönemi bu yıldan sayılır. İlk kez kurulan şirketin kuruluş yılını yazın"
+  },
+  "pencere": null
+ },
+ "şirket, yıl ileride": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "2681f589fa422c97fec77f379e61ad4ee1d63ab0f0bbc525e38523e17d2540c0",
+   "metin": "Şirket tipi değişti Limited şirket (kurumlar vergisi) · kuruluş 2026 Şirket tipi Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Şirket tipi Şahıs şirketi (gelir vergisi) Kâr gelir vergisi tarifesiyle vergilenir; yıllık beyan Mart&#x27;ta. Tek sahip varsayılır. Limited şirket (kurumlar vergisi) Kâr kurumlar vergisiyle (%25) vergilenir; yıllık beyan Nisan&#x27;da. Anonim şirket (kurumlar vergisi) Vergide limitedle aynı hesaplanır; ad yalnız metinde değişir. Seçilmedi Kâr vergisi ve geçici vergi kartları rakam göstermez. Şirket ilk kez mi kuruldu (devir ya da tür değişikliği değil)? Evet, ilk kez kuruldu Asgari kurumlar vergisinden kuruluş yılı dahil ilk 3 hesap dönemi muaf. Hayır: devir, birleşme ya da tür değişikliği Asgari kurumlar vergisi muafiyeti yok. Kuruluş yılı Muaf üç hesap dönemi bu yıldan sayılır. Kuruluş yılı 2026&#x27;den sonra olamaz"
+  },
+  "pencere": null
+ },
+ "şirket, yıl okunamadı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "378888ca929304b98023a35ab5577806714b3f4f229519b8e2b98640c5322c1b",
+   "metin": "Şirket tipi değişti Limited şirket (kurumlar vergisi) · kuruluş 2026 Şirket tipi Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı. Vazgeç Kaydet Şirket tipi Şahıs şirketi (gelir vergisi) Kâr gelir vergisi tarifesiyle vergilenir; yıllık beyan Mart&#x27;ta. Tek sahip varsayılır. Limited şirket (kurumlar vergisi) Kâr kurumlar vergisiyle (%25) vergilenir; yıllık beyan Nisan&#x27;da. Anonim şirket (kurumlar vergisi) Vergide limitedle aynı hesaplanır; ad yalnız metinde değişir. Seçilmedi Kâr vergisi ve geçici vergi kartları rakam göstermez. Şirket ilk kez mi kuruldu (devir ya da tür değişikliği değil)? Evet, ilk kez kuruldu Asgari kurumlar vergisinden kuruluş yılı dahil ilk 3 hesap dönemi muaf. Hayır: devir, birleşme ya da tür değişikliği Asgari kurumlar vergisi muafiyeti yok. Kuruluş yılı Muaf üç hesap dönemi bu yıldan sayılır. Kuruluş yılı bir yıl olmalı (ör. 2026)"
+  },
+  "pencere": null
+ }
+}

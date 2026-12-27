@@ -24,6 +24,8 @@ const TURKCE_OZELLIK = new Set([
 
 /** Kaynaktan okunamayan ileti (`dosya ifade`) → metni nereden gelir. Kaynağı kataloglu ve kayıtlı olmalı */
 const DEGISKENLE: Record<string, string> = {
+  "src/server/branch-backfill.ts ref.reason": "backfillReference: acilisOncesiMetin, iki dilli kaydeder",
+  "src/server/branch-backfill.ts backfillForeignTargetText(target.name, hedef.currency)": "acilisOncesiHataMetin, iki dilli kaydeder",
   "src/server/actions/pnl.ts lock": "monthWriteLock: gelirGiderKural, iki dilli kaydeder",
   "src/server/actions/pnl.ts refusal": "fixedCellRefusal: gelirGiderKural, iki dilli kaydeder",
   "src/server/cari/entries.ts till.error": "chooseTill: kararHata",

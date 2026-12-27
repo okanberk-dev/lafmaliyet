@@ -253,7 +253,7 @@ test("özel Blob deposu: klasör öneki, özel erişim, üzerine yazmaz, sayfal�
 test("kaynakta: indirme yalnız yöneticiye ve parolayla; dosya adı bağlantıda mühürlü; depo adresi çıkmaz", () => {
   const action = read("src/server/actions/backup.ts");
   assert.match(action, /export async function prepareStoredBackupDownload[\s\S]*const me = await requireAdmin\(\);[\s\S]*await requirePassword\(me, data\.password, "Yedek", data\.name\);/);
-  assert.match(action, /refine\(isAutoBackupName, "Yedek bulunamadı"\)/);
+  assert.match(action, /refine\(isAutoBackupName, zMetin\(yedekIndirMetin, \(m\) => m\.hata\.bulunamadi\)\)/);
   const route = read("src/app/api/yedek/kayitli/route.ts");
   assert.match(route, /!user \|\| user\.role !== "admin"/);
   assert.match(route, /openStoredBackupHandle\(request\.nextUrl\.searchParams\.get\("t"\) \?\? "", user\.id\)/);
@@ -268,8 +268,8 @@ test("kaynakta: indirme yalnız yöneticiye ve parolayla; dosya adı bağlantıd
   const ids = SETTINGS_SECTIONS.map((s) => s.id) as string[];
   assert.equal(ids.indexOf("veritabani") + 1, ids.indexOf("yedek"), "Veritabanı Yedek'ten hemen önce");
   const page = read("src/app/panel/ayarlar/page.tsx");
-  assert.match(page, /<DatabaseCard \/>\s*<BackupCard \/>/);
-  assert.match(page, /loadAutoBackupInfo\(\)/);
+  assert.match(page, /<DatabaseCard dil=\{dil\} \/>\s*<BackupCard dil=\{dil\} \/>/);
+  assert.match(page, /loadAutoBackupInfo\(now, dil\)/);
   assert.match(read("src/app/panel/ayarlar/backup-client.tsx"), /prepareStoredBackupDownload\(\{ password, name: asking\.name \}\)/);
   // Yerel depo git'e girmez
   assert.match(read(".gitignore"), /^\/\.data\/$/m);

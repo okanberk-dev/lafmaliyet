@@ -3,8 +3,9 @@ import Link from "next/link";
 
 import { CardContent } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
-import { ASISTAN_KVKK_BASLIGI, ASISTAN_KVKK_METNI } from "@/lib/asistan-kvkk";
-import { dateTR, num, pct } from "@/lib/format";
+import { asistanKvkk } from "@/lib/asistan-kvkk";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { loadAsistanSesAyari } from "@/server/asistan-ses/ayar";
 import { asistanSesOrtamDurumu, AYLIK_UYARI_USD } from "@/server/asistan-ses/bayrak";
 import { ayKirilimSatirlari, ayMaliyeti } from "@/server/asistan-ses/kayit";
@@ -12,26 +13,21 @@ import { maliyetKarti, maliyetKirilimi, type KirilimKalemi } from "@/server/asis
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
 
+import { asistanKartMetin } from "./asistan-metin";
 import { AsistanSettingsForm } from "./asistan-settings";
 import { SectionCard } from "./section-card";
 import { usdText } from "./summaries";
 
-/** Ortam satırının adları (değerleri hiçbir yerde gösterilmez: yalnız var / yok) */
-const ORTAM_ADLARI = [
-  ["apiAnahtari", "Ses hizmetinin API anahtarı"],
-  ["ajanKimligi", "Ajan kimliği"],
-  ["webhookGizlisi", "Görüşme kaydının gizli değeri"],
-  ["aracGizlisi", "Araç gizli değeri"],
-  ["oturumAnahtari", "Oturum imza anahtarı"],
-] as const;
-
-const KANAL_ADLARI: Record<string, string> = { sesli: "Sesli", yazili: "Yazılı", bilinmiyor: "Bilinmiyor" };
+/** Ortam satırları, sırasıyla (değerleri hiçbir yerde gösterilmez: yalnız var / yok) */
+const ORTAM = ["apiAnahtari", "ajanKimligi", "webhookGizlisi", "aracGizlisi", "oturumAnahtari"] as const;
 
 /** Eşiğe yakınlığın çubuğu ve metni */
 const ESIK_TONU = { asildi: "bg-bad", yakin: "bg-warn", uzak: "bg-good" } as const;
 
 /** Kırılımın küçük tablosu: ad, görüşme, kredi, USD tahmini */
-function KirilimTablosu({ baslik, kalemler, ad }: { baslik: string; kalemler: KirilimKalemi[]; ad: (k: KirilimKalemi) => string }) {
+function KirilimTablosu({ baslik, kalemler, ad, dil }: { baslik: string; kalemler: KirilimKalemi[]; ad: (k: KirilimKalemi) => string; dil: Dil }) {
+  const { num } = ortakBicim(dil);
+  const m = asistanKartMetin(dil);
   return (
     <div className="min-w-0">
       <p className="mb-1 text-[13px] font-medium text-ink">{baslik}</p>
@@ -41,8 +37,8 @@ function KirilimTablosu({ baslik, kalemler, ad }: { baslik: string; kalemler: Ki
             <tr key={k.ad} className="border-t border-line first:border-t-0">
               <td className="truncate py-1 pr-2 text-ink">{ad(k)}</td>
               <td className="py-1 pr-2 text-right text-ink-mute">{num(k.gorusme)}</td>
-              <td className="py-1 pr-2 text-right text-ink-mute">{num(Math.round(k.kredi))} kr.</td>
-              <td className="py-1 text-right text-ink">{k.usd === null ? "–" : usdText(k.usd)}</td>
+              <td className="py-1 pr-2 text-right text-ink-mute">{m.kirilim.kredi(num(Math.round(k.kredi)))}</td>
+              <td className="py-1 text-right text-ink">{k.usd === null ? "–" : usdText(k.usd, dil)}</td>
             </tr>
           ))}
         </tbody>
@@ -57,8 +53,11 @@ function KirilimTablosu({ baslik, kalemler, ad }: { baslik: string; kalemler: Ki
  * yakınlık; yeni dış çağrı yok), ortam hazır mı (yalnız var / yok) ve kısa aydınlatma metni (KVKK). Yalnız yönetici
  * (Ayarlar sayfası yöneticinin). Görüşmeler ayrı ekranda (/panel/ayarlar/asistan-gorusmeleri).
  */
-export async function AsistanCard() {
+export async function AsistanCard({ dil = "tr" }: { dil?: Dil }) {
   const now = new Date();
+  const m = asistanKartMetin(dil);
+  const { num, pct, tarih } = ortakBicim(dil);
+  const kvkk = asistanKvkk(dil);
   const [ayar, ay, satirlar, subeler] = await Promise.all([
     loadAsistanSesAyari(),
     ayMaliyeti(getDb(), now).catch((e) => {
@@ -72,19 +71,20 @@ export async function AsistanCard() {
     listBranches(),
   ]);
   const ortam = asistanSesOrtamDurumu(process.env);
-  const eksik = ORTAM_ADLARI.filter(([k]) => !ortam[k]);
-  const kart = ay ? maliyetKarti(ay, ayar.binKrediUsd) : null;
-  const kirilim = satirlar ? maliyetKirilimi(satirlar, ayar.binKrediUsd, now) : null;
+  const eksik = ORTAM.filter((k) => !ortam[k]);
+  const kart = ay ? maliyetKarti(ay, ayar.binKrediUsd, undefined, dil) : null;
+  const kirilim = satirlar ? maliyetKirilimi(satirlar, ayar.binKrediUsd, now, undefined, dil) : null;
   const esik = kirilim?.esik;
   const denemeSubesi = ayar.denemeSubesi ? subeler.find((b) => b.id === ayar.denemeSubesi)?.name ?? null : null;
-  const summary = !ayar.enabled ? "Kapalı" : ayar.deneme ? `Açık · deneme${denemeSubesi ? `: ${denemeSubesi}` : ""}` : "Açık";
+  const summary = !ayar.enabled ? m.ozet.kapali : ayar.deneme ? m.ozet.deneme(denemeSubesi) : m.ozet.acik;
+  const uyariEsigi = num(AYLIK_UYARI_USD);
   return (
     <SectionCard
       id="asistan"
       icon={<AudioLines />}
-      title="Asistan (sesli ve yazılı)"
+      title={m.baslik}
       summary={summary}
-      description="Panelde sesli ya da yazılı soru sorulan asistan: rakamları okur, hiçbir şey yazmaz. Maaş, ödeme ve tedarikçi ayrıntısını görmez."
+      description={m.aciklama}
     >
       <CardContent className="space-y-4">
         <AsistanSettingsForm
@@ -93,20 +93,20 @@ export async function AsistanCard() {
         />
         <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="text-ink">
-            <span className="text-ink-mute">Bu ay:</span> {kart ? kart.satir : "okunamadı"}
-            {kart?.usd !== null && kart?.usd !== undefined ? ` · yaklaşık ${usdText(kart.usd)}${kart.kaynak === "elevenlabs" ? " (ses hizmetinin bildirdiği)" : ""}` : ""}
+            <span className="text-ink-mute">{m.maliyet.buAy}</span> {kart ? kart.satir : m.maliyet.okunamadi}
+            {kart?.usd !== null && kart?.usd !== undefined ? `${m.maliyet.yaklasik(usdText(kart.usd, dil))}${kart.kaynak === "elevenlabs" ? m.maliyet.bildirilen : ""}` : ""}
           </p>
-          {kart?.oranGerekli ? <p className="text-[13px] text-ink-mute">Dolar tahmini için yukarıda 1.000 kredinin USD karşılığını girin.</p> : null}
+          {kart?.oranGerekli ? <p className="text-[13px] text-ink-mute">{m.maliyet.oranGerekli}</p> : null}
           <p className="text-[13px] text-ink-mute">
-            Aylık uyarı eşiği: {num(AYLIK_UYARI_USD)} $
-            {esik?.oran !== null && esik?.oran !== undefined ? ` · eşiğe göre ${pct(esik.oran, 0)}` : ""}
-            {esik?.aySonu !== null && esik?.aySonu !== undefined ? ` · bu hızla ay sonunda yaklaşık ${usdText(esik.aySonu)}` : ""}.
+            {m.maliyet.esik(uyariEsigi)}
+            {esik?.oran !== null && esik?.oran !== undefined ? m.maliyet.esigeGore(pct(esik.oran, 0)) : ""}
+            {esik?.aySonu !== null && esik?.aySonu !== undefined ? m.maliyet.aySonu(usdText(esik.aySonu, dil)) : ""}.
           </p>
           {esik?.oran !== null && esik?.oran !== undefined && esik.durum ? (
             <div
               className="h-1.5 overflow-hidden rounded-full bg-panel-deep"
               role="progressbar"
-              aria-label="Aylık uyarı eşiğine yakınlık"
+              aria-label={m.maliyet.yakinlik}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.min(100, Math.round(esik.oran * 100))}
@@ -116,45 +116,45 @@ export async function AsistanCard() {
           ) : null}
         </div>
         {esik?.durum === "yakin" ? (
-          <Notice tone="neutral" size="sm" risk="para" title={`Bu ayki asistan maliyeti ${num(AYLIK_UYARI_USD)} $ eşiğine yaklaşıyor`} />
+          <Notice tone="neutral" size="sm" risk="para" title={m.maliyet.yaklasiyor(uyariEsigi)} />
         ) : null}
         {kirilim && kirilim.gunler.length ? (
           <details className="rounded-card px-4 py-3 text-sm ring-1 ring-line">
-            <summary className="cursor-pointer font-medium text-ink">Bu ayın ayrıntısı: gün, kişi ve kanal</summary>
+            <summary className="cursor-pointer font-medium text-ink">{m.kirilim.baslik}</summary>
             <div className="mt-3 grid gap-4 md:grid-cols-3">
-              <KirilimTablosu baslik="Kanal" kalemler={kirilim.kanallar} ad={(k) => KANAL_ADLARI[k.ad] ?? k.ad} />
-              <KirilimTablosu baslik="Kişi" kalemler={kirilim.kisiler} ad={(k) => k.ad} />
-              <KirilimTablosu baslik="Gün" kalemler={kirilim.gunler} ad={(k) => dateTR(k.ad)} />
+              <KirilimTablosu baslik={m.kirilim.kanal} kalemler={kirilim.kanallar} ad={(k) => (m.kirilim.kanallar as Record<string, string>)[k.ad] ?? k.ad} dil={dil} />
+              <KirilimTablosu baslik={m.kirilim.kisi} kalemler={kirilim.kisiler} ad={(k) => k.ad} dil={dil} />
+              <KirilimTablosu baslik={m.kirilim.gun} kalemler={kirilim.gunler} ad={(k) => tarih(k.ad)} dil={dil} />
             </div>
-            <p className="mt-2 text-[12px] text-ink-mute">Sütunlar: görüşme, kredi, dolar tahmini. Kaynak görüşme kayıtlarıdır; ses hizmetine ayrıca sorulmaz.</p>
+            <p className="mt-2 text-[12px] text-ink-mute">{m.kirilim.not}</p>
           </details>
         ) : null}
-        {kart?.uyari ? <Notice tone="warn" size="sm" risk="para" title={`Bu ayki asistan maliyeti ${num(AYLIK_UYARI_USD)} $ eşiğini geçti`} /> : null}
+        {kart?.uyari ? <Notice tone="warn" size="sm" risk="para" title={m.maliyet.gecti(uyariEsigi)} /> : null}
         {eksik.length ? (
           <Notice
             tone="neutral"
             size="sm"
-            title="Ortam hazır değil: asistan bu ortamda başlamaz"
-            tech={`Eksik ortam değişkenleri: ${eksik.map(([, ad]) => ad).join(", ")}. Canlıda Vercel'e girilir (docs/ASISTAN-SES.md › Kurulum).`}
+            title={m.ortamEksik}
+            tech={m.ortamEksikTeknik(eksik.map((k) => m.ortam[k]).join(", "), "docs/ASISTAN-SES.md")}
           />
         ) : (
-          <p className="text-[13px] text-ink-mute">Ortam hazır: anahtarlar ve ajan kimliği tanımlı.</p>
+          <p className="text-[13px] text-ink-mute">{m.ortamHazir}</p>
         )}
         <ul className="grid gap-x-4 gap-y-1 text-[13px] text-ink-mute sm:grid-cols-2">
-          {ORTAM_ADLARI.map(([k, ad]) => (
+          {ORTAM.map((k) => (
             <li key={k}>
-              {ad}: <span className={ortam[k] ? "text-good" : "text-bad"}>{ortam[k] ? "var" : "yok"}</span>
+              {m.ortam[k]}: <span className={ortam[k] ? "text-good" : "text-bad"}>{ortam[k] ? m.var : m.yok}</span>
             </li>
           ))}
         </ul>
         <Link href="/panel/ayarlar/asistan-gorusmeleri" className="inline-flex items-center gap-1 text-sm font-medium text-ink underline-offset-4 hover:underline">
-          Asistan görüşmeleri <ChevronRight className="size-4" />
+          {m.gorusmeler} <ChevronRight className="size-4" />
         </Link>
         <div className="space-y-1 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
-          <p className="text-[13px] font-medium text-ink">{ASISTAN_KVKK_BASLIGI}</p>
+          <p className="text-[13px] font-medium text-ink">{kvkk.baslik}</p>
           <ul className="list-disc space-y-0.5 pl-5 text-[13px] leading-5 text-pretty text-ink-mute">
-            {ASISTAN_KVKK_METNI.map((m) => (
-              <li key={m}>{m}</li>
+            {kvkk.maddeler.map((madde) => (
+              <li key={madde}>{madde}</li>
             ))}
           </ul>
         </div>

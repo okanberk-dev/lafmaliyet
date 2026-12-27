@@ -1,0 +1,2055 @@
+{
+ "asistanı aç": {
+  "gonderilen": [
+   {
+    "ad": "updateAsistanSes",
+    "arg": [
+     {
+      "enabled": true,
+      "deneme": true,
+      "denemeSubesi": null,
+      "roller": [
+       "admin"
+      ],
+      "gunlukSinir": 10,
+      "mikrofon": false,
+      "binKrediUsd": null,
+      "isletmeAdi": ""
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Asistan açık",
+    "aciklama": "Deneme modu: yalnız yönetici"
+   }
+  ],
+  "html": {
+   "ozet": "4dde51e491db47ed6d76803c57b47c2d4994e61d7a582d0c53dfc677a764d3bf",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistanı kapat": {
+  "gonderilen": [
+   {
+    "ad": "updateAsistanSes",
+    "arg": [
+     {
+      "enabled": false,
+      "deneme": false,
+      "denemeSubesi": null,
+      "roller": [
+       "admin",
+       "manager"
+      ],
+      "gunlukSinir": 25,
+      "mikrofon": true,
+      "binKrediUsd": 1250.5,
+      "isletmeAdi": "Example Ltd"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Asistan kapalı",
+    "aciklama": "Günde en çok 1 görüşme"
+   }
+  ],
+  "html": {
+   "ozet": "ea635a74648407a89863bbd7cf05c21e8b5a2646e021eddb33e87408b6b2eaa9",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistanı aç, ret": {
+  "gonderilen": [
+   {
+    "ad": "updateAsistanSes",
+    "arg": [
+     {
+      "enabled": true,
+      "deneme": true,
+      "denemeSubesi": null,
+      "roller": [
+       "admin"
+      ],
+      "gunlukSinir": 10,
+      "mikrofon": false,
+      "binKrediUsd": null,
+      "isletmeAdi": ""
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "9842187d05211497f17afc1c8b9f355d84a2ed0caf37ba6a6d7738cd0e26687d",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, deneme kapalı": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "08b01b741b84d0d7e5d8f222304e80284809442ad7cd1ddae68d864c1d93bd7a",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, deneme şubesi seçildi": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "338c791b3ac4b3f627c02b2821373fcf572e91208470d4f9a49555ecbc89c15a",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan kaydet": {
+  "gonderilen": [
+   {
+    "ad": "updateAsistanSes",
+    "arg": [
+     {
+      "enabled": true,
+      "deneme": false,
+      "denemeSubesi": null,
+      "roller": [
+       "admin"
+      ],
+      "gunlukSinir": 40,
+      "mikrofon": false,
+      "binKrediUsd": 1250.5,
+      "isletmeAdi": "Example"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Asistan açık",
+    "aciklama": "Günde en çok 40 görüşme"
+   }
+  ],
+  "html": {
+   "ozet": "90e983ad894d4188bd87093616b7a8241a1a28194d2491788d6f9ce943277403",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, dokunulmadan kaydet": {
+  "gonderilen": [
+   {
+    "ad": "updateAsistanSes",
+    "arg": [
+     {
+      "enabled": true,
+      "deneme": false,
+      "denemeSubesi": null,
+      "roller": [
+       "admin",
+       "manager"
+      ],
+      "gunlukSinir": 25,
+      "mikrofon": true,
+      "binKrediUsd": 1250.5,
+      "isletmeAdi": "Example Ltd"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Asistan açık",
+    "aciklama": "Günde en çok 25 görüşme"
+   }
+  ],
+  "html": {
+   "ozet": "7486884914fed491465be3b7695837ceb1c864b4c509ec704eeb5a750e64f4fd",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, küçük oranla kaydet": {
+  "gonderilen": [
+   {
+    "ad": "updateAsistanSes",
+    "arg": [
+     {
+      "enabled": false,
+      "deneme": true,
+      "denemeSubesi": "north",
+      "roller": [
+       "admin"
+      ],
+      "gunlukSinir": 10,
+      "mikrofon": false,
+      "binKrediUsd": 0.2215,
+      "isletmeAdi": ""
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Asistan açık",
+    "aciklama": "Deneme modu: yalnız yönetici"
+   }
+  ],
+  "html": {
+   "ozet": "ead0d18622415fcf3c1f8c3826188ba1ecf55ac08543d2a5e17f458719b93332",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, oransız kaydet": {
+  "gonderilen": [
+   {
+    "ad": "updateAsistanSes",
+    "arg": [
+     {
+      "enabled": false,
+      "deneme": true,
+      "denemeSubesi": "north",
+      "roller": [
+       "admin"
+      ],
+      "gunlukSinir": 10,
+      "mikrofon": false,
+      "binKrediUsd": null,
+      "isletmeAdi": ""
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Asistan kapalı",
+    "aciklama": "Deneme modu: yalnız yönetici"
+   }
+  ],
+  "html": {
+   "ozet": "4ea2581e74dd1f304b0da505185dff92fe8a274f388e46c06e9551b3b0fff6d2",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, sınır boş": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Günlük görüşme sınırı: 1 ile 100 arası bir tam sayı yazın"
+   }
+  ],
+  "html": {
+   "ozet": "d0e926321afdf6b15ae34b27bb4a871ff17a36f630bb48fba61d0dbe5adb4bd1",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, sınır çok": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Günlük görüşme sınırı: 1 ile 100 arası bir tam sayı yazın"
+   }
+  ],
+  "html": {
+   "ozet": "d168da7577547ac2d3bfa9030f25d2f4a5971594722a244994cf13f447feafcc",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, oran sıfır": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kredi oranı: sıfırdan büyük bir sayı yazın ya da boş bırakın"
+   }
+  ],
+  "html": {
+   "ozet": "1b16a0416375d57402eeb0430ad1d4358eccc3302ba64f4f925ce67da23a574a",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, oran sayı değil": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kredi oranı: sıfırdan büyük bir sayı yazın ya da boş bırakın"
+   }
+  ],
+  "html": {
+   "ozet": "8fbf17d5d56213443c8b88a874be4c7dfcdc338673a12198e94a13c4d028bea3",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "asistan, rol yok": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "En az bir rol seçin"
+   }
+  ],
+  "html": {
+   "ozet": "9d668f7314df861abb2625d1b677aeebb4b19e57dc82cba5042ab5201eb9bac6",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+  },
+  "pencere": null
+ },
+ "okumayı kapat": {
+  "gonderilen": [
+   {
+    "ad": "updatePhotoReading",
+    "arg": [
+     {
+      "enabled": false,
+      "dailyCap": 40
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Fotoğraftan okuma kapalı",
+    "aciklama": "Günde en çok 40 okuma"
+   }
+  ],
+  "html": {
+   "ozet": "c6a0aceaf101af08060b74635e9ff7b2b3a7e8bb69eeb280f509f44e64c4e0c1",
+   "metin": "Fotoğraftan okuma Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz. Günde en çok Kaydet Sınır dolunca o gün okuma durur."
+  },
+  "pencere": null
+ },
+ "okumayı aç": {
+  "gonderilen": [
+   {
+    "ad": "updatePhotoReading",
+    "arg": [
+     {
+      "enabled": true,
+      "dailyCap": 0
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Fotoğraftan okuma açık",
+    "aciklama": "Günde en çok 1 okuma"
+   }
+  ],
+  "html": {
+   "ozet": "21d777affb293d6b6ca5ff79148cf5f188036b4faefab5e5acdde500276fd26f",
+   "metin": "Fotoğraftan okuma Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz. Günde en çok Kaydet Sınır dolunca o gün okuma durur."
+  },
+  "pencere": null
+ },
+ "okumayı kapat, ret": {
+  "gonderilen": [
+   {
+    "ad": "updatePhotoReading",
+    "arg": [
+     {
+      "enabled": false,
+      "dailyCap": 40
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "1aaaf751b1a2f74f658485a1e4d20e58de6419b1a424144926834175a2012884",
+   "metin": "Fotoğraftan okuma Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz. Günde en çok Kaydet Sınır dolunca o gün okuma durur."
+  },
+  "pencere": null
+ },
+ "okuma sınırı": {
+  "gonderilen": [
+   {
+    "ad": "updatePhotoReading",
+    "arg": [
+     {
+      "enabled": true,
+      "dailyCap": 50
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Fotoğraftan okuma açık",
+    "aciklama": "Günde en çok 50 okuma"
+   }
+  ],
+  "html": {
+   "ozet": "189e54892cb6b69da6990782a82fadc17525a2418aaf625dcd13cd91d3ffa472",
+   "metin": "Fotoğraftan okuma Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz. Günde en çok Kaydet Sınır dolunca o gün okuma durur."
+  },
+  "pencere": null
+ },
+ "okuma sınırı çok": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Günde en çok: 0 ile 500 arası bir tam sayı yazın"
+   }
+  ],
+  "html": {
+   "ozet": "cf129e927ce0b8dbcb4732b5ed77e0c4d053986de0836f4fa3e0f13cae6d7110",
+   "metin": "Fotoğraftan okuma Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz. Günde en çok Kaydet Sınır dolunca o gün okuma durur."
+  },
+  "pencere": null
+ },
+ "kalem önerisini aç": {
+  "gonderilen": [
+   {
+    "ad": "updateInvoiceLineAi",
+    "arg": [
+     true
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Fatura kalemi önerisi açık"
+   }
+  ],
+  "html": {
+   "ozet": "f34e725fb5df540b3dc739d1ef0289b5d51bcc9aeb1fe493b9b1a129328c2c1e",
+   "metin": "Fatura kalemi önerisi Bağlanmamış fatura kalemine hammadde, paket çarpanı ve birim fiyat önerir (Claude). Siz Uygula demedikçe hiçbir şey yazılmaz."
+  },
+  "pencere": null
+ },
+ "kalem önerisini aç, ret": {
+  "gonderilen": [
+   {
+    "ad": "updateInvoiceLineAi",
+    "arg": [
+     true
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "9bfe14c43f1d66b07773304f130f704da4697d0658868e437051384454c91446",
+   "metin": "Fatura kalemi önerisi Bağlanmamış fatura kalemine hammadde, paket çarpanı ve birim fiyat önerir (Claude). Siz Uygula demedikçe hiçbir şey yazılmaz."
+  },
+  "pencere": null
+ },
+ "içgörü özetini kapat": {
+  "gonderilen": [
+   {
+    "ad": "updateInsightSummary",
+    "arg": [
+     false
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "İçgörü özeti kapalı"
+   }
+  ],
+  "html": {
+   "ozet": "49e9a38e32b746da5c84d1986d244377c362fa97df721c2c20c0325a489f21f3",
+   "metin": "İçgörü özeti İçgörülerden günde bir kez kısa sabah özeti yazar (Claude Haiku; ayda en çok 1 $). Kişi adı ve maaş gitmez."
+  },
+  "pencere": null
+ },
+ "içgörü özetini kapat, ret": {
+  "gonderilen": [
+   {
+    "ad": "updateInsightSummary",
+    "arg": [
+     false
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "e9841c1932c4f792367bf9f6ee2a7b748c19beb297c8293a961d9c4ce665d920",
+   "metin": "İçgörü özeti İçgörülerden günde bir kez kısa sabah özeti yazar (Claude Haiku; ayda en çok 1 $). Kişi adı ve maaş gitmez."
+  },
+  "pencere": null
+ },
+ "paket, başka ay": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "612c0686b2c2a18f2f62f175cab3303fdff964447839398a825afb862053d095",
+   "metin": "Ay October 2026 September 2026 Paketi indir · Kadıköy Şubesi (.xlsx) Bütün şubeler (.xlsx)"
+  },
+  "pencere": null
+ },
+ "bağlantılar çalışıyor": {
+  "gonderilen": [
+   {
+    "ad": "testSiteLinks",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Dört bağlantı da çalışıyor"
+   }
+  ],
+  "html": {
+   "ozet": "da42939a2444e8ffc5b34b906a2f37ef2e94311cc94f11bf352c712cbab38f7e",
+   "metin": "Bağlantıları sına"
+  },
+  "pencere": null
+ },
+ "bir bağlantı hatalı": {
+  "gonderilen": [
+   {
+    "ad": "testSiteLinks",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "1 bağlantıda hata",
+    "aciklama": "Menü: Failed A"
+   }
+  ],
+  "html": {
+   "ozet": "da42939a2444e8ffc5b34b906a2f37ef2e94311cc94f11bf352c712cbab38f7e",
+   "metin": "Bağlantıları sına"
+  },
+  "pencere": null
+ },
+ "dört bağlantı hatalı": {
+  "gonderilen": [
+   {
+    "ad": "testSiteLinks",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "4 bağlantıda hata",
+    "aciklama": "Karaoke: Failed A · Menü: Failed B · Siparişler: Failed (HTTP 404) · Online satışlar: Failed C"
+   }
+  ],
+  "html": {
+   "ozet": "da42939a2444e8ffc5b34b906a2f37ef2e94311cc94f11bf352c712cbab38f7e",
+   "metin": "Bağlantıları sına"
+  },
+  "pencere": null
+ },
+ "bağlantı sınama, ret": {
+  "gonderilen": [
+   {
+    "ad": "testSiteLinks",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "da42939a2444e8ffc5b34b906a2f37ef2e94311cc94f11bf352c712cbab38f7e",
+   "metin": "Bağlantıları sına"
+  },
+  "pencere": null
+ },
+ "kategori: ad değişti": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "f591542f710c4946008fb73113f184fae6456f75f8e83df339ef897602eb91b0",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveIngredientList",
+    "arg": [
+     "kategori",
+     [
+      {
+       "key": "Kahve",
+       "name": "New name",
+       "active": true
+      },
+      {
+       "key": "Süt",
+       "name": "Milk products",
+       "active": true
+      },
+      {
+       "key": "Şurup",
+       "name": "Şurup",
+       "active": true
+      },
+      {
+       "key": "Püre",
+       "name": "Püre",
+       "active": false
+      },
+      {
+       "key": "Ambalaj",
+       "name": "Ambalaj",
+       "active": true
+      },
+      {
+       "key": "Baharat çeşitleri",
+       "name": "Baharat çeşitleri",
+       "active": true
+      },
+      {
+       "key": "Diğer",
+       "name": "Diğer",
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "Kahve",
+       "name": "Kahve",
+       "active": true
+      },
+      {
+       "key": "Süt",
+       "name": "Milk products",
+       "active": true
+      },
+      {
+       "key": "Şurup",
+       "name": "Şurup",
+       "active": true
+      },
+      {
+       "key": "Püre",
+       "name": "Püre",
+       "active": false
+      },
+      {
+       "key": "Ambalaj",
+       "name": "Ambalaj",
+       "active": true
+      },
+      {
+       "key": "Baharat çeşitleri",
+       "name": "Baharat çeşitleri",
+       "active": true
+      },
+      {
+       "key": "Diğer",
+       "name": "Diğer",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Hammadde kategorileri kaydedildi",
+    "aciklama": "Malzemeleriniz değişmedi; ekranlar yeni adları ve sırayı kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "dbbf5c78382cf75a271ed86aea391f9feb61d70a9116bd4f9706ffb740af2de9",
+   "metin": "Hammadde kategorileri 0 kategori Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 0 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 0 kategori Ekle Kaydet"
+  },
+  "pencere": null
+ },
+ "kategori: kaydet, ret": {
+  "gonderilen": [
+   {
+    "ad": "saveIngredientList",
+    "arg": [
+     "kategori",
+     [
+      {
+       "key": "Kahve",
+       "name": "New name",
+       "active": true
+      },
+      {
+       "key": "Süt",
+       "name": "Milk products",
+       "active": true
+      },
+      {
+       "key": "Şurup",
+       "name": "Şurup",
+       "active": true
+      },
+      {
+       "key": "Püre",
+       "name": "Püre",
+       "active": false
+      },
+      {
+       "key": "Ambalaj",
+       "name": "Ambalaj",
+       "active": true
+      },
+      {
+       "key": "Baharat çeşitleri",
+       "name": "Baharat çeşitleri",
+       "active": true
+      },
+      {
+       "key": "Diğer",
+       "name": "Diğer",
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "Kahve",
+       "name": "Kahve",
+       "active": true
+      },
+      {
+       "key": "Süt",
+       "name": "Milk products",
+       "active": true
+      },
+      {
+       "key": "Şurup",
+       "name": "Şurup",
+       "active": true
+      },
+      {
+       "key": "Püre",
+       "name": "Püre",
+       "active": false
+      },
+      {
+       "key": "Ambalaj",
+       "name": "Ambalaj",
+       "active": true
+      },
+      {
+       "key": "Baharat çeşitleri",
+       "name": "Baharat çeşitleri",
+       "active": true
+      },
+      {
+       "key": "Diğer",
+       "name": "Diğer",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "f591542f710c4946008fb73113f184fae6456f75f8e83df339ef897602eb91b0",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: ad boş": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adı gerekli"
+   }
+  ],
+  "html": {
+   "ozet": "8507c3081111a74ee80276afca99ec03747e31e241e112e72c24a5498d06a5d4",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: ad uzun": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adı en çok 60 karakter olabilir"
+   }
+  ],
+  "html": {
+   "ozet": "380b7c97040233faa1441a9c7a76690aa51da86eeea375fcdea8c9d95a3c1158",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: ad işaretle başlıyor": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adı harf ya da rakamla başlamalı"
+   }
+  ],
+  "html": {
+   "ozet": "dd370d328ba36aa5173b4b6714df5da48a59225022f5dd1999d40827fbe6224f",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: adda joker": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adında * ? ~ < > = \" kullanılamaz"
+   }
+  ],
+  "html": {
+   "ozet": "1b9c37a5ec6b3ee67f3adc4c3270e7961a5401e5b8e57a5cbb07eda9364b2eeb",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: ayrılmış ad": {
+  "gonderilen": [
+   {
+    "ad": "saveIngredientList",
+    "arg": [
+     "kategori",
+     [
+      {
+       "key": "Kahve",
+       "name": "mal",
+       "active": true
+      },
+      {
+       "key": "Süt",
+       "name": "Milk products",
+       "active": true
+      },
+      {
+       "key": "Şurup",
+       "name": "Şurup",
+       "active": true
+      },
+      {
+       "key": "Püre",
+       "name": "Püre",
+       "active": false
+      },
+      {
+       "key": "Ambalaj",
+       "name": "Ambalaj",
+       "active": true
+      },
+      {
+       "key": "Baharat çeşitleri",
+       "name": "Baharat çeşitleri",
+       "active": true
+      },
+      {
+       "key": "Diğer",
+       "name": "Diğer",
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "Kahve",
+       "name": "Kahve",
+       "active": true
+      },
+      {
+       "key": "Süt",
+       "name": "Milk products",
+       "active": true
+      },
+      {
+       "key": "Şurup",
+       "name": "Şurup",
+       "active": true
+      },
+      {
+       "key": "Püre",
+       "name": "Püre",
+       "active": false
+      },
+      {
+       "key": "Ambalaj",
+       "name": "Ambalaj",
+       "active": true
+      },
+      {
+       "key": "Baharat çeşitleri",
+       "name": "Baharat çeşitleri",
+       "active": true
+      },
+      {
+       "key": "Diğer",
+       "name": "Diğer",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Hammadde kategorileri kaydedildi",
+    "aciklama": "Malzemeleriniz değişmedi; ekranlar yeni adları ve sırayı kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "dbbf5c78382cf75a271ed86aea391f9feb61d70a9116bd4f9706ffb740af2de9",
+   "metin": "Hammadde kategorileri 0 kategori Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 0 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 0 kategori Ekle Kaydet"
+  },
+  "pencere": null
+ },
+ "kategori: satır ekle": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "67c7cf97c635a1fe8ca40741d70a023b7e5c9b41cefb35503ac41031e9ea88ef",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 8 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 8 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif 8 Yeni kategori Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: eklenen satırı kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveIngredientList",
+    "arg": [
+     "kategori",
+     [
+      {
+       "key": "Kahve",
+       "name": "Kahve",
+       "active": true
+      },
+      {
+       "key": "Süt",
+       "name": "Milk products",
+       "active": true
+      },
+      {
+       "key": "Şurup",
+       "name": "Şurup",
+       "active": true
+      },
+      {
+       "key": "Püre",
+       "name": "Püre",
+       "active": false
+      },
+      {
+       "key": "Ambalaj",
+       "name": "Ambalaj",
+       "active": true
+      },
+      {
+       "key": "Baharat çeşitleri",
+       "name": "Baharat çeşitleri",
+       "active": true
+      },
+      {
+       "key": "Diğer",
+       "name": "Diğer",
+       "active": true
+      },
+      {
+       "key": null,
+       "name": "Extra",
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "Kahve",
+       "name": "Kahve",
+       "active": true
+      },
+      {
+       "key": "Süt",
+       "name": "Milk products",
+       "active": true
+      },
+      {
+       "key": "Şurup",
+       "name": "Şurup",
+       "active": true
+      },
+      {
+       "key": "Püre",
+       "name": "Püre",
+       "active": false
+      },
+      {
+       "key": "Ambalaj",
+       "name": "Ambalaj",
+       "active": true
+      },
+      {
+       "key": "Baharat çeşitleri",
+       "name": "Baharat çeşitleri",
+       "active": true
+      },
+      {
+       "key": "Diğer",
+       "name": "Diğer",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Hammadde kategorileri kaydedildi",
+    "aciklama": "Malzemeleriniz değişmedi; ekranlar yeni adları ve sırayı kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "7d678862c513b1205da40855538416282f4e035e50a0e1cdadc54696eaa2aeb4",
+   "metin": "Hammadde kategorileri değişti 0 kategori Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 1 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 1 kategori Ekle Kaydet 1 Yeni kategori Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: aynı ad": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "“extra” iki kez yazılmış; her kategorinin adı farklı olmalı"
+   }
+  ],
+  "html": {
+   "ozet": "d634acf550e5645bb3446f2749ecdebea3617d886c661f0886e8c5494e50da29",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 9 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 9 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif 8 Yeni kategori Aktif 9 Yeni kategori Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: yeni satırı sil": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "61dc1735ccd215ae795db940fdec37584ab12b2d3bf009e874194dac8ff3ca77",
+   "metin": "Hammadde kategorileri 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif"
+  },
+  "pencere": null
+ },
+ "kategori: sıra ve aktiflik": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "fb186b7a8e22dc8ac022049186b1628b4bb724f038503a8de8b6e104c564189d",
+   "metin": "Hammadde kategorileri değişti 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Pasif 2 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 3 kullanılmıyor Pasif 4 3 hammadde Aktif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "kategori: silme sorusu": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e2104e49ef590b3251a38ac7b9f21ab67c22419712c9b04e3e4baf20a9b38634",
+   "metin": "Hammadde kategorileri 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif “Baharat çeşitleri” kategorisi silinsin mi? Kategori listeden silinir. Hiçbir hammaddede kullanılmıyor; aynı adla yeniden ekleyebilirsiniz. Vazgeç Kategoriyi sil"
+  },
+  "pencere": null
+ },
+ "kategori: sil": {
+  "gonderilen": [
+   {
+    "ad": "deleteIngredientListItem",
+    "arg": [
+     "kategori",
+     "Baharat çeşitleri"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "“Baharat çeşitleri” silindi"
+   }
+  ],
+  "html": {
+   "ozet": "8f285319634d4393f3e7604c31fbee2b64f540587320abcc6718af9ee086d64f",
+   "metin": "Hammadde kategorileri 5 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 6 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 6 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif"
+  },
+  "pencere": {
+   "ozet": "e2104e49ef590b3251a38ac7b9f21ab67c22419712c9b04e3e4baf20a9b38634",
+   "metin": "Hammadde kategorileri 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif “Baharat çeşitleri” kategorisi silinsin mi? Kategori listeden silinir. Hiçbir hammaddede kullanılmıyor; aynı adla yeniden ekleyebilirsiniz. Vazgeç Kategoriyi sil"
+  }
+ },
+ "kategori: sil, ret": {
+  "gonderilen": [
+   {
+    "ad": "deleteIngredientListItem",
+    "arg": [
+     "kategori",
+     "Baharat çeşitleri"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "e2104e49ef590b3251a38ac7b9f21ab67c22419712c9b04e3e4baf20a9b38634",
+   "metin": "Hammadde kategorileri 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif “Baharat çeşitleri” kategorisi silinsin mi? Kategori listeden silinir. Hiçbir hammaddede kullanılmıyor; aynı adla yeniden ekleyebilirsiniz. Vazgeç Kategoriyi sil"
+  },
+  "pencere": {
+   "ozet": "e2104e49ef590b3251a38ac7b9f21ab67c22419712c9b04e3e4baf20a9b38634",
+   "metin": "Hammadde kategorileri 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif “Baharat çeşitleri” kategorisi silinsin mi? Kategori listeden silinir. Hiçbir hammaddede kullanılmıyor; aynı adla yeniden ekleyebilirsiniz. Vazgeç Kategoriyi sil"
+  }
+ },
+ "sayim-grubu: ad değişti": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "db8dbd6e7c8e7e7f5b828c34157d635d5e19702cf8dcd1a0ae51e1ab5c0cab49",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveIngredientList",
+    "arg": [
+     "sayim-grubu",
+     [
+      {
+       "key": "AMBALAJ & SARF",
+       "name": "AMBALAJ & SARF",
+       "active": true
+      },
+      {
+       "key": "ÖN TEZGÂH",
+       "name": "FRONT COUNTER",
+       "active": true
+      },
+      {
+       "key": "BACK ROOM",
+       "name": "New name",
+       "active": false
+      },
+      {
+       "key": "OLD SHELF",
+       "name": "OLD SHELF",
+       "active": true
+      },
+      {
+       "key": "EMPTY SHELF",
+       "name": "EMPTY SHELF",
+       "active": true
+      },
+      {
+       "key": "DİĞER GIDA ÜRÜNLERİ",
+       "name": "DİĞER GIDA ÜRÜNLERİ",
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "AMBALAJ & SARF",
+       "name": "AMBALAJ & SARF",
+       "active": true
+      },
+      {
+       "key": "ÖN TEZGÂH",
+       "name": "FRONT COUNTER",
+       "active": true
+      },
+      {
+       "key": "BACK ROOM",
+       "name": "BACK ROOM",
+       "active": false
+      },
+      {
+       "key": "OLD SHELF",
+       "name": "OLD SHELF",
+       "active": true
+      },
+      {
+       "key": "EMPTY SHELF",
+       "name": "EMPTY SHELF",
+       "active": true
+      },
+      {
+       "key": "DİĞER GIDA ÜRÜNLERİ",
+       "name": "DİĞER GIDA ÜRÜNLERİ",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Sayım grupları kaydedildi",
+    "aciklama": "Malzemeleriniz ve sayımlarınız değişmedi; sayım ekranı yeni adları kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "a3104dd3728b99b25ca49e0edb9f6dc02e483ba9e273266040aa3179fb1cb609",
+   "metin": "Sayım grupları 0 grup Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 0 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 0 grup Ekle Kaydet"
+  },
+  "pencere": null
+ },
+ "sayim-grubu: kaydet, ret": {
+  "gonderilen": [
+   {
+    "ad": "saveIngredientList",
+    "arg": [
+     "sayim-grubu",
+     [
+      {
+       "key": "AMBALAJ & SARF",
+       "name": "AMBALAJ & SARF",
+       "active": true
+      },
+      {
+       "key": "ÖN TEZGÂH",
+       "name": "FRONT COUNTER",
+       "active": true
+      },
+      {
+       "key": "BACK ROOM",
+       "name": "New name",
+       "active": false
+      },
+      {
+       "key": "OLD SHELF",
+       "name": "OLD SHELF",
+       "active": true
+      },
+      {
+       "key": "EMPTY SHELF",
+       "name": "EMPTY SHELF",
+       "active": true
+      },
+      {
+       "key": "DİĞER GIDA ÜRÜNLERİ",
+       "name": "DİĞER GIDA ÜRÜNLERİ",
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "AMBALAJ & SARF",
+       "name": "AMBALAJ & SARF",
+       "active": true
+      },
+      {
+       "key": "ÖN TEZGÂH",
+       "name": "FRONT COUNTER",
+       "active": true
+      },
+      {
+       "key": "BACK ROOM",
+       "name": "BACK ROOM",
+       "active": false
+      },
+      {
+       "key": "OLD SHELF",
+       "name": "OLD SHELF",
+       "active": true
+      },
+      {
+       "key": "EMPTY SHELF",
+       "name": "EMPTY SHELF",
+       "active": true
+      },
+      {
+       "key": "DİĞER GIDA ÜRÜNLERİ",
+       "name": "DİĞER GIDA ÜRÜNLERİ",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "db8dbd6e7c8e7e7f5b828c34157d635d5e19702cf8dcd1a0ae51e1ab5c0cab49",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: ad boş": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Grup adı gerekli"
+   }
+  ],
+  "html": {
+   "ozet": "833488e621d2453ebcbc7b5130a761776a037bddf2ac72401cc640c718d8806f",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: ad uzun": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Grup adı en çok 60 karakter olabilir"
+   }
+  ],
+  "html": {
+   "ozet": "6589d6b1f847844bc66deb69567d2579d5d15aa50b50f4eb08c9b60f9efe86da",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: ad işaretle başlıyor": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Grup adı harf ya da rakamla başlamalı"
+   }
+  ],
+  "html": {
+   "ozet": "89d5fd572cb6c2b3e5d5698923f3ef06a23033b1a67f3c62bcddf1b89c69f8a4",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: adda joker": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Grup adında * ? ~ < > = \" kullanılamaz"
+   }
+  ],
+  "html": {
+   "ozet": "d4507a8fb3dcd9e834e9d6a60c881775ac27ae4e1b4a36f45f1f4ba777494f2a",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: ayrılmış ad": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "“DİĞER” sayımda grubu boş kalemlerin başlığı; başka bir ad yazın"
+   }
+  ],
+  "html": {
+   "ozet": "034bc4d73c04831a468b3e93f9e9832f3c353b14cba62324f1fdc8583c245bd2",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: satır ekle": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "c6b38e7e5a1aaedd6d06e42bf8edcac293e9dc0ba95fd91713a3347cf76fc7b8",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 7 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 7 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif 7 Yeni grup Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: eklenen satırı kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveIngredientList",
+    "arg": [
+     "sayim-grubu",
+     [
+      {
+       "key": "AMBALAJ & SARF",
+       "name": "AMBALAJ & SARF",
+       "active": true
+      },
+      {
+       "key": "ÖN TEZGÂH",
+       "name": "FRONT COUNTER",
+       "active": true
+      },
+      {
+       "key": "BACK ROOM",
+       "name": "BACK ROOM",
+       "active": false
+      },
+      {
+       "key": "OLD SHELF",
+       "name": "OLD SHELF",
+       "active": true
+      },
+      {
+       "key": "EMPTY SHELF",
+       "name": "EMPTY SHELF",
+       "active": true
+      },
+      {
+       "key": "DİĞER GIDA ÜRÜNLERİ",
+       "name": "DİĞER GIDA ÜRÜNLERİ",
+       "active": true
+      },
+      {
+       "key": null,
+       "name": "Extra",
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "AMBALAJ & SARF",
+       "name": "AMBALAJ & SARF",
+       "active": true
+      },
+      {
+       "key": "ÖN TEZGÂH",
+       "name": "FRONT COUNTER",
+       "active": true
+      },
+      {
+       "key": "BACK ROOM",
+       "name": "BACK ROOM",
+       "active": false
+      },
+      {
+       "key": "OLD SHELF",
+       "name": "OLD SHELF",
+       "active": true
+      },
+      {
+       "key": "EMPTY SHELF",
+       "name": "EMPTY SHELF",
+       "active": true
+      },
+      {
+       "key": "DİĞER GIDA ÜRÜNLERİ",
+       "name": "DİĞER GIDA ÜRÜNLERİ",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Sayım grupları kaydedildi",
+    "aciklama": "Malzemeleriniz ve sayımlarınız değişmedi; sayım ekranı yeni adları kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "3376f241e1952d2aca2a7e20cdca45159d5279c25b1122232929fa3e688f7f8f",
+   "metin": "Sayım grupları değişti 0 grup Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 1 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 1 grup Ekle Kaydet 1 Yeni grup Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: aynı ad": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "“extra” iki kez yazılmış; her grubun adı farklı olmalı"
+   }
+  ],
+  "html": {
+   "ozet": "7a918296ba941d74a58b302b13bb0d9ada4250a0ed5c81d07276a9010f541b8a",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 8 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 8 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif 7 Yeni grup Aktif 8 Yeni grup Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: yeni satırı sil": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "74ce5654f5b0531da85506bd5823fa16fd0fd4208035b774198d9bb331d4de27",
+   "metin": "Sayım grupları 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif"
+  },
+  "pencere": null
+ },
+ "sayim-grubu: sıra ve aktiflik": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "303f5ecb0dbd3a2beda12fe7882753e6031214c3476b29687ad4465d2d5918a0",
+   "metin": "Sayım grupları değişti 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Pasif 2 1 hammadde · Kahve Aktif 3 geçmiş stok dönemlerinde var Aktif 4 2 hammadde · Kahve Pasif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "sayim-grubu: silme sorusu": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "27828db0a2b6fe296001415add939f40e70dc8fdd324b2fe9a819ab92293d224",
+   "metin": "Sayım grupları 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif “EMPTY SHELF” grubu silinsin mi? Grup listeden silinir. Hiçbir hammaddede kullanılmıyor; aynı adla yeniden ekleyebilirsiniz. Vazgeç Grubu sil"
+  },
+  "pencere": null
+ },
+ "sayim-grubu: sil": {
+  "gonderilen": [
+   {
+    "ad": "deleteIngredientListItem",
+    "arg": [
+     "sayim-grubu",
+     "EMPTY SHELF"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "“EMPTY SHELF” silindi"
+   }
+  ],
+  "html": {
+   "ozet": "5f845eda6926338968e668fd9d517d12921da5a72cfa00ac30fca8e979dc1f98",
+   "metin": "Sayım grupları 4 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 5 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 5 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 1 hammadde · Kahve Aktif"
+  },
+  "pencere": {
+   "ozet": "27828db0a2b6fe296001415add939f40e70dc8fdd324b2fe9a819ab92293d224",
+   "metin": "Sayım grupları 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif “EMPTY SHELF” grubu silinsin mi? Grup listeden silinir. Hiçbir hammaddede kullanılmıyor; aynı adla yeniden ekleyebilirsiniz. Vazgeç Grubu sil"
+  }
+ },
+ "sayim-grubu: sil, ret": {
+  "gonderilen": [
+   {
+    "ad": "deleteIngredientListItem",
+    "arg": [
+     "sayim-grubu",
+     "EMPTY SHELF"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "27828db0a2b6fe296001415add939f40e70dc8fdd324b2fe9a819ab92293d224",
+   "metin": "Sayım grupları 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif “EMPTY SHELF” grubu silinsin mi? Grup listeden silinir. Hiçbir hammaddede kullanılmıyor; aynı adla yeniden ekleyebilirsiniz. Vazgeç Grubu sil"
+  },
+  "pencere": {
+   "ozet": "27828db0a2b6fe296001415add939f40e70dc8fdd324b2fe9a819ab92293d224",
+   "metin": "Sayım grupları 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif “EMPTY SHELF” grubu silinsin mi? Grup listeden silinir. Hiçbir hammaddede kullanılmıyor; aynı adla yeniden ekleyebilirsiniz. Vazgeç Grubu sil"
+  }
+ },
+ "fatura kategorileri: ad değişti": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "621097d84cf4a7af7893ef5a7445a37dd956c079faed162a6711d2ea5d56f0a8",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveInvoiceCategories",
+    "arg": [
+     [
+      {
+       "key": "Hammadde & İçecek",
+       "name": "Ingredients",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Reklam & Tabela",
+       "name": "New name",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Komisyon",
+       "name": "Komisyon",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Karaoke box",
+       "name": "Karaoke box",
+       "role": null,
+       "active": false
+      },
+      {
+       "key": "Partner account",
+       "name": "Partner account",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Kırtasiye gideri",
+       "name": "Kırtasiye gideri",
+       "role": null,
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "Hammadde & İçecek",
+       "name": "Ingredients",
+       "active": true
+      },
+      {
+       "key": "Reklam & Tabela",
+       "name": "Reklam & Tabela",
+       "active": true
+      },
+      {
+       "key": "Komisyon",
+       "name": "Komisyon",
+       "active": true
+      },
+      {
+       "key": "Karaoke box",
+       "name": "Karaoke box",
+       "active": false
+      },
+      {
+       "key": "Partner account",
+       "name": "Partner account",
+       "active": true
+      },
+      {
+       "key": "Kırtasiye gideri",
+       "name": "Kırtasiye gideri",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Fatura kategorileri kaydedildi",
+    "aciklama": "Faturalarınız değişmedi; seçim listeleri ve raporlar yeni adları ve sırayı kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "2c9bb2bc07c3d208ea6b081250cf42bc1b9efa4b5c4e637b6818f0d8caacdc31",
+   "metin": "Fatura kategorileri 0 kategori Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 0 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 0 kategori Ekle Kaydet"
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: kaydet, ret": {
+  "gonderilen": [
+   {
+    "ad": "saveInvoiceCategories",
+    "arg": [
+     [
+      {
+       "key": "Hammadde & İçecek",
+       "name": "Ingredients",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Reklam & Tabela",
+       "name": "New name",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Komisyon",
+       "name": "Komisyon",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Karaoke box",
+       "name": "Karaoke box",
+       "role": null,
+       "active": false
+      },
+      {
+       "key": "Partner account",
+       "name": "Partner account",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Kırtasiye gideri",
+       "name": "Kırtasiye gideri",
+       "role": null,
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "Hammadde & İçecek",
+       "name": "Ingredients",
+       "active": true
+      },
+      {
+       "key": "Reklam & Tabela",
+       "name": "Reklam & Tabela",
+       "active": true
+      },
+      {
+       "key": "Komisyon",
+       "name": "Komisyon",
+       "active": true
+      },
+      {
+       "key": "Karaoke box",
+       "name": "Karaoke box",
+       "active": false
+      },
+      {
+       "key": "Partner account",
+       "name": "Partner account",
+       "active": true
+      },
+      {
+       "key": "Kırtasiye gideri",
+       "name": "Kırtasiye gideri",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "621097d84cf4a7af7893ef5a7445a37dd956c079faed162a6711d2ea5d56f0a8",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: ad boş": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adı gerekli"
+   }
+  ],
+  "html": {
+   "ozet": "6cc905d13aba6b2d62b20d2cbe07700685c71a318fbcc1bc229da30af0e024dd",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: ad uzun": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adı en çok 60 karakter olabilir"
+   }
+  ],
+  "html": {
+   "ozet": "cb70e8e83dfdbe790ade6008d8a47eb4dbc894a822d55991f3fe801761969dfb",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: ad işaretle başlıyor": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adı harf ya da rakamla başlamalı"
+   }
+  ],
+  "html": {
+   "ozet": "17228814b0444add71dbb0f48e8dd802e5babe2cc42d781395c8f599126579f8",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: adda joker": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Kategori adında * ? ~ < > = \" kullanılamaz"
+   }
+  ],
+  "html": {
+   "ozet": "f00f50c10fc10916b19e383c60415adb50db243565c8283a2265827212622edc",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: ayrılmış ad": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "“mal” adı süzgeçte kullanılıyor; daha açık bir ad yazın"
+   }
+  ],
+  "html": {
+   "ozet": "9533c936fef255417230ea07e71564c8e6a2414b89c4bed11fe1b5645d5799d8",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: satır ekle": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "5c494b44da920013f4c82df0a8059cc107b322075f234f5bd22543fa28a44aaf",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 7 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 7 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif 7 Gider Mal alışı Kafe dışı Ortak hesabı Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: eklenen satırı kaydet": {
+  "gonderilen": [
+   {
+    "ad": "saveInvoiceCategories",
+    "arg": [
+     [
+      {
+       "key": "Hammadde & İçecek",
+       "name": "Ingredients",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Reklam & Tabela",
+       "name": "Reklam & Tabela",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Komisyon",
+       "name": "Komisyon",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Karaoke box",
+       "name": "Karaoke box",
+       "role": null,
+       "active": false
+      },
+      {
+       "key": "Partner account",
+       "name": "Partner account",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": "Kırtasiye gideri",
+       "name": "Kırtasiye gideri",
+       "role": null,
+       "active": true
+      },
+      {
+       "key": null,
+       "name": "Extra",
+       "role": "gider",
+       "active": true
+      }
+     ],
+     [
+      {
+       "key": "Hammadde & İçecek",
+       "name": "Ingredients",
+       "active": true
+      },
+      {
+       "key": "Reklam & Tabela",
+       "name": "Reklam & Tabela",
+       "active": true
+      },
+      {
+       "key": "Komisyon",
+       "name": "Komisyon",
+       "active": true
+      },
+      {
+       "key": "Karaoke box",
+       "name": "Karaoke box",
+       "active": false
+      },
+      {
+       "key": "Partner account",
+       "name": "Partner account",
+       "active": true
+      },
+      {
+       "key": "Kırtasiye gideri",
+       "name": "Kırtasiye gideri",
+       "active": true
+      }
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Fatura kategorileri kaydedildi",
+    "aciklama": "Faturalarınız değişmedi; seçim listeleri ve raporlar yeni adları ve sırayı kullanır."
+   }
+  ],
+  "html": {
+   "ozet": "f812ecb6346da1855711f004d8749c57e98235a0963c1da1cb8056ac62cd92f1",
+   "metin": "Fatura kategorileri değişti 0 kategori Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 1 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 1 kategori Ekle Kaydet 1 Gider Mal alışı Kafe dışı Ortak hesabı Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: aynı ad": {
+  "gonderilen": [],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "“extra” iki kez yazılmış; her kategorinin adı farklı olmalı"
+   }
+  ],
+  "html": {
+   "ozet": "0d2f79e651538e24a4003070498c8f5ea992e84b0131c49fd7a543277231527b",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 8 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 8 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif 7 Gider Mal alışı Kafe dışı Ortak hesabı Aktif 8 Gider Mal alışı Kafe dışı Ortak hesabı Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: yeni satırı sil": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "0cd12b4130dfc998862927ceea83dd964efde264715375cd14f9af6f3a76392c",
+   "metin": "Fatura kategorileri 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif"
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: sıra ve aktiflik": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e3bdccf696f486d7b2886cc50640fe5484cf0fdbc6959b9ebbfbffd48cada935",
+   "metin": "Fatura kategorileri değişti 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Pasif 2 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 3 Kafe dışı kullanılmıyor Pasif 4 Komisyon 12 Paraşüt kuralı Aktif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif Dikkat: Değişiklikler kaydedilmedi Kaydet&#x27;e ya da bir adın içindeyken Enter&#x27;a basın."
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: silme sorusu": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "47ec28a8df2856670abd380129aba0e94627e3e0eb7020656b85a39724134e14",
+   "metin": "Fatura kategorileri 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif “Kırtasiye gideri” kategorisi silinsin mi? Kategori listeden silinir. Hiçbir faturada kullanılmadığı için raporlar etkilenmez; aynı adla yeniden ekleyebilirsiniz. Vazgeç Kategoriyi sil"
+  },
+  "pencere": null
+ },
+ "fatura kategorileri: sil": {
+  "gonderilen": [
+   {
+    "ad": "deleteInvoiceCategory",
+    "arg": [
+     "Kırtasiye gideri"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "“Kırtasiye gideri” silindi"
+   }
+  ],
+  "html": {
+   "ozet": "4552441d2ebee369ddef2a82b57cd7fd941aeef4e945170b2c79a60b29e259d5",
+   "metin": "Fatura kategorileri 4 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 5 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 5 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif"
+  },
+  "pencere": {
+   "ozet": "47ec28a8df2856670abd380129aba0e94627e3e0eb7020656b85a39724134e14",
+   "metin": "Fatura kategorileri 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif “Kırtasiye gideri” kategorisi silinsin mi? Kategori listeden silinir. Hiçbir faturada kullanılmadığı için raporlar etkilenmez; aynı adla yeniden ekleyebilirsiniz. Vazgeç Kategoriyi sil"
+  }
+ },
+ "fatura kategorileri: sil, ret": {
+  "gonderilen": [
+   {
+    "ad": "deleteInvoiceCategory",
+    "arg": [
+     "Kırtasiye gideri"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "47ec28a8df2856670abd380129aba0e94627e3e0eb7020656b85a39724134e14",
+   "metin": "Fatura kategorileri 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif “Kırtasiye gideri” kategorisi silinsin mi? Kategori listeden silinir. Hiçbir faturada kullanılmadığı için raporlar etkilenmez; aynı adla yeniden ekleyebilirsiniz. Vazgeç Kategoriyi sil"
+  },
+  "pencere": {
+   "ozet": "47ec28a8df2856670abd380129aba0e94627e3e0eb7020656b85a39724134e14",
+   "metin": "Fatura kategorileri 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif “Kırtasiye gideri” kategorisi silinsin mi? Kategori listeden silinir. Hiçbir faturada kullanılmadığı için raporlar etkilenmez; aynı adla yeniden ekleyebilirsiniz. Vazgeç Kategoriyi sil"
+  }
+ }
+}

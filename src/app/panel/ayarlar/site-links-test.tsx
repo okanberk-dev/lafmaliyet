@@ -3,14 +3,16 @@
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { testSiteLinks } from "@/server/actions/site-links";
 
-const TITLES = { karaoke: "Karaoke", menu: "Menü", orders: "Siparişler", sales: "Online satışlar" } as const;
+import { siteSinamaMetin } from "./site-sinama-metin";
 
 /** Ayarlar › laffogato.net: dört bağlantıyı şimdi çeker, sonucu bildirir; kart yeni durumu gösterir */
 export function SiteLinksTest() {
+  const m = useMetin(siteSinamaMetin);
   const [pending, start] = useActionTransition();
   return (
     <Button
@@ -22,13 +24,13 @@ export function SiteLinksTest() {
           const res = await testSiteLinks();
           if (!res.ok) return void toast.error(res.error);
           const failed = res.data.filter((c) => !c.ok);
-          if (failed.length === 0) toast.success("Dört bağlantı da çalışıyor");
-          else toast.error(`${failed.length} bağlantıda hata`, { description: failed.map((c) => `${TITLES[c.key]}: ${c.error}`).join(" · ") });
+          if (failed.length === 0) toast.success(m.calisiyor);
+          else toast.error(m.hata(failed.length), { description: failed.map((c) => `${m.baglanti[c.key]}: ${c.error}`).join(" · ") });
         })
       }
     >
       <RefreshCw size={15} aria-hidden="true" className={pending ? "animate-spin" : undefined} />
-      {pending ? "Sınanıyor…" : "Bağlantıları sına"}
+      {pending ? m.sinaniyor : m.sina}
     </Button>
   );
 }

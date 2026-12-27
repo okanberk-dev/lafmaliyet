@@ -5,12 +5,14 @@ import { hasFeature, offFeatureLabels } from "@/lib/branch-features";
 import { CALENDAR_GROUP, CASH_REPORT_GROUP, COMMISSION_GROUP, PARASUT_GROUP } from "@/lib/branch-settings/groups";
 import { settingMode, type SettingMode } from "@/lib/branch-settings/rules";
 import { tillBranches } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { currentBranchScope } from "@/server/branch-scope";
 import { settingLinks } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { ayarBagiMetni } from "@/server/kapsam-kosulu";
 
+import { ayarlarMetin } from "./sayfa-metin";
 import { SectionCard } from "./section-card";
 
 /**
@@ -19,7 +21,8 @@ import { SectionCard } from "./section-card";
  * ekranı, "Tümü"de şube listesi açılır (her satırda "Kendi ayarı / Tuzla ile aynı"). Özet satırı karaokenin şubesini ve
  * kullanılmayan özellikleri de söyler. Telefonda öteki bölümlerle aynı satır, dokununca ekran açılır.
  */
-export async function BranchSettingsLinkCard() {
+export async function BranchSettingsLinkCard({ dil }: { dil: Dil }) {
+  const { subeAyarlari: m } = ayarlarMetin(dil);
   const [scope, branches, links, parasutLinks, commissionLinks, calendarLinks] = await Promise.all([
     currentBranchScope(),
     listBranches(),
@@ -33,19 +36,19 @@ export async function BranchSettingsLinkCard() {
   const href = selected ? `/panel/subeler/${encodeURIComponent(selected.id)}` : "/panel/subeler";
   // Şube özellikleri (docs/SUBE.md › Şube özellikleri): karaoke hangi şubede, hangi özellik kullanılmıyor
   const features = (b: (typeof tills)[number]) => {
-    const off = offFeatureLabels(b);
-    return [hasFeature(b, "karaoke") ? "karaoke" : null, off.length ? `kullanılmıyor: ${off.join(", ").toLocaleLowerCase("tr-TR")}` : null].filter(Boolean).join(", ");
+    const off = offFeatureLabels(b, dil);
+    return [hasFeature(b, "karaoke") ? m.karaoke : null, off.length ? m.kullanilmiyor(off) : null].filter(Boolean).join(", ");
   };
   // Bağlar şube adıyla, adın büyük harfi korunur: "rapor alıcıları Tuzla ile aynı, Paraşüt Tuzla ile aynı"
-  const linkText = (what: string, own: string, mode: SettingMode) => (mode.kind === "own" ? `${what} ${own}` : `${what} ${ayarBagiMetni(mode, branches)}`);
+  const linkText = (what: string, own: string, mode: SettingMode) => m.bag(what, mode.kind === "own" ? own : ayarBagiMetni(mode, branches, dil));
   const line = (b: (typeof tills)[number]) =>
     [
-      linkText("rapor alıcıları", "kendi", settingMode(CASH_REPORT_GROUP, b, links)),
+      linkText(m.raporAlicilari, m.kendi, settingMode(CASH_REPORT_GROUP, b, links)),
       // Paraşüt yalnız Türkiye şubesinde, komisyon yalnız Türkiye kafesinde (Şube ayarları'nın kartlarıyla aynı koşul)
-      ayarKartiTipteAcik("parasut", b) ? linkText("Paraşüt", "kendi hesabı", settingMode(PARASUT_GROUP, b, parasutLinks)) : null,
+      ayarKartiTipteAcik("parasut", b) ? linkText(m.parasut, m.kendiHesabi, settingMode(PARASUT_GROUP, b, parasutLinks)) : null,
       // Tek kasada "aynı" yok: komisyon ve takvim satırı yalnız birden çok kasada (yoksa her şey "kendi")
-      tills.length > 1 && ayarKartiTipteAcik("komisyon", b) ? linkText("komisyon", "kendi", settingMode(COMMISSION_GROUP, b, commissionLinks)) : null,
-      tills.length > 1 ? linkText("takvim", "kendi", settingMode(CALENDAR_GROUP, b, calendarLinks)) : null,
+      tills.length > 1 && ayarKartiTipteAcik("komisyon", b) ? linkText(m.komisyon, m.kendi, settingMode(COMMISSION_GROUP, b, commissionLinks)) : null,
+      tills.length > 1 ? linkText(m.takvim, m.kendi, settingMode(CALENDAR_GROUP, b, calendarLinks)) : null,
       features(b),
     ]
       .filter(Boolean)
@@ -56,12 +59,12 @@ export async function BranchSettingsLinkCard() {
       id="sube-ayarlari"
       href={href}
       icon={<Building2 />}
-      title="Şube ayarları"
+      title={m.baslik}
       summary={summary}
-      description="Şubede kullanılan özellikler ve şubeye göre değişen ayarlar (kasa raporu alıcıları, Paraşüt, AsilPOS, çalışma takvimi…). Bir şube öbürüyle aynı ayarı kullanabilir."
+      description={m.aciklama}
       actions={
         <ButtonLink href={href} variant="dark">
-          {selected ? `${selected.name} ayarları` : "Şubeleri aç"} <ChevronRight size={16} />
+          {selected ? m.ayarlari(selected.name) : m.subeleriAc} <ChevronRight size={16} />
         </ButtonLink>
       }
     />

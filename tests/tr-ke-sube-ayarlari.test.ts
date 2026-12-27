@@ -24,6 +24,7 @@ import { before, test } from "node:test";
 import { createElement, type FunctionComponent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { ayarlarMetin } from "../src/app/panel/ayarlar/sayfa-metin";
 import { CALENDAR_GROUP, CASH_REPORT_GROUP, COMMISSION_GROUP, PARASUT_GROUP } from "../src/lib/branch-settings/groups";
 import { settingLinkError, settingLinkTargets, settingMode, settingModeText, settingSource, TIPLI_GRUPLAR } from "../src/lib/branch-settings/rules";
 import { tillBranches, type BranchRow } from "../src/lib/branches";
@@ -306,8 +307,10 @@ function ozetParcalari(b: BranchRow, rows: BranchRow[]) {
 
 test("D1 (Ayarlar özeti): Şube ayarları kartında Paraşüt yalnız Türkiye şubesinde, komisyon yalnız Türkiye kafesinde", () => {
   const card = read("src/app/panel/ayarlar/branch-settings-card.tsx");
-  assert.ok(card.includes('ayarKartiTipteAcik("parasut", b) ? linkText("Paraşüt", "kendi hesabı", settingMode(PARASUT_GROUP, b, parasutLinks)) : null,'));
-  assert.ok(card.includes('tills.length > 1 && ayarKartiTipteAcik("komisyon", b) ? linkText("komisyon", "kendi", settingMode(COMMISSION_GROUP, b, commissionLinks)) : null,'));
+  assert.ok(card.includes('ayarKartiTipteAcik("parasut", b) ? linkText(m.parasut, m.kendiHesabi, settingMode(PARASUT_GROUP, b, parasutLinks)) : null,'));
+  assert.ok(card.includes('tills.length > 1 && ayarKartiTipteAcik("komisyon", b) ? linkText(m.komisyon, m.kendi, settingMode(COMMISSION_GROUP, b, commissionLinks)) : null,'));
+  const { parasut, kendiHesabi, komisyon, kendi } = ayarlarMetin.tr.subeAyarlari;
+  assert.deepEqual([parasut, kendiHesabi, komisyon, kendi], ["Paraşüt", "kendi hesabı", "komisyon", "kendi"]);
   // Kenya şubeleri: Paraşüt ve komisyon yok, rapor alıcıları ve takvim kalır
   for (const ke of [nairobi, mombasa]) {
     const s = ozetParcalari(ke, ALL);

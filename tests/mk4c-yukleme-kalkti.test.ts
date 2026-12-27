@@ -16,6 +16,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { ayarBolumuMetin } from "../src/app/panel/ayarlar/sayfa-metin";
 import { SETTINGS_SECTIONS } from "../src/app/panel/ayarlar/sections";
 import { SEMA_DOSYALARI, semaKaynagi } from "./helpers/bolunmus-kaynak";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
@@ -85,7 +86,7 @@ test("kalkan dosyalar yok; Ayarlar bölüm listesinde 'Eski kasa geçmişi' yok"
   ]) assert.ok(!existsSync(join(root, f)), `${f} kalkmalıydı`);
   const ids: string[] = SETTINGS_SECTIONS.map((x) => x.id);
   assert.ok(!ids.includes("modpos-gecmis"));
-  assert.ok(!SETTINGS_SECTIONS.some((x) => /Eski kasa geçmişi/.test(x.label)));
+  assert.ok(!Object.values(ayarBolumuMetin.tr).some((x) => /Eski kasa geçmişi/.test(x)));
   assert.doesNotMatch(read("src/app/panel/ayarlar/page.tsx"), /modpos-gecmis|ModposHistory/);
   assert.doesNotMatch(read("src/app/panel/urunler/site/page.tsx"), /SiteNames|site-names|planRenames/);
   assert.doesNotMatch(read("src/app/panel/satislar/page.tsx"), /ImportCard/);

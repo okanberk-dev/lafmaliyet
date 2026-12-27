@@ -1,0 +1,241 @@
+{
+ "ret": {
+  "kategori: ad yok": "Kategori adı gerekli",
+  "kategori: ad uzun": "Kategori adı en çok 60 karakter olabilir",
+  "kategori: ad işaretle": "Kategori adı harf ya da rakamla başlamalı",
+  "kategori: ad yasak işaretli": "Kategori adında * ? ~ < > = \" kullanılamaz",
+  "kategori: ad metin değil": "Ad gerekli",
+  "kategori: iki kez": "“tea” iki kez yazılmış; her kategorinin adı farklı olmalı",
+  "kategori: pasif olmaz": "“Diğer” pasife alınamaz. Kategorisi belli olmayan malzeme buraya yazılır",
+  "kategori: bayat": "Kategori listesi siz düzenlerken değişti. Güncel liste yükleniyor, yazdıklarınız duruyor; kontrol edip yeniden kaydedin",
+  "kategori: eski sayfa": "Liste siz düzenlerken değişti; sayfayı yenileyip yeniden deneyin",
+  "kategori: yok": "Kategori bulunamadı; sayfayı yenileyin",
+  "kategori: yerleşik": "“Ambalaj” silinemez. Ambalaj fireden ayrı tutulur ve reçetede ambalaj sayılır; kullanmıyorsanız pasif yapın",
+  "kategori: yerleşik, pasif de olmaz": "“Diğer” silinemez. Kategorisi belli olmayan malzeme buraya yazılır",
+  "kategori: kullanılıyor": "“Tatlı” kategorisinde 14 hammadde var; silmek yerine pasif yapın",
+  "kategori: ilk ad": "“Tea”, “Leaf tea” kategorisinin ilk adı; başka bir ad yazın",
+  "sayim-grubu: ad yok": "Grup adı gerekli",
+  "sayim-grubu: ad uzun": "Grup adı en çok 60 karakter olabilir",
+  "sayim-grubu: ad işaretle": "Grup adı harf ya da rakamla başlamalı",
+  "sayim-grubu: ad yasak işaretli": "Grup adında * ? ~ < > = \" kullanılamaz",
+  "sayim-grubu: ad metin değil": "Ad gerekli",
+  "sayim-grubu: iki kez": "“tea” iki kez yazılmış; her grubun adı farklı olmalı",
+  "sayim-grubu: pasif olmaz": "“DİĞER GIDA ÜRÜNLERİ” pasife alınamaz. Grubu belli olmayan malzemeye bu grup önerilir",
+  "sayim-grubu: bayat": "Sayım grubu listesi siz düzenlerken değişti. Güncel liste yükleniyor, yazdıklarınız duruyor; kontrol edip yeniden kaydedin",
+  "sayim-grubu: eski sayfa": "Liste siz düzenlerken değişti; sayfayı yenileyip yeniden deneyin",
+  "sayim-grubu: yok": "Sayım grubu bulunamadı; sayfayı yenileyin",
+  "sayim-grubu: yerleşik": "“AMBALAJ MALZEMELERİ” silinemez. Alış KDV'si ambalaj oranıyla önerilir; kullanmıyorsanız pasif yapın",
+  "sayim-grubu: yerleşik, pasif de olmaz": "“DİĞER GIDA ÜRÜNLERİ” silinemez. Grubu belli olmayan malzemeye bu grup önerilir",
+  "sayim-grubu: kullanılıyor": "“SOS / ŞURUP / PÜRE” grubunda 27 hammadde var; silmek yerine pasif yapın",
+  "sayim-grubu: ilk ad": "“Tea”, “Leaf tea” grubunun ilk adı; başka bir ad yazın",
+  "sayim-grubu: ayrılmış ad": "“DİĞER” sayımda grubu boş kalemlerin başlığı; başka bir ad yazın",
+  "fatura: ad yok": "Kategori adı gerekli",
+  "fatura: ad metin değil": "Kategori adı gerekli",
+  "fatura: süzgeç adı": "“mal” adı süzgeçte kullanılıyor; daha açık bir ad yazın",
+  "fatura: yer yok": "Kategorinin gelir-giderdeki yerini seçin",
+  "fatura: yer geçersiz": "Kategorinin gelir-giderdeki yerini seçin",
+  "fatura: iki kez": "“stationery” iki kez yazılmış; her kategorinin adı farklı olmalı",
+  "fatura: pasif olmaz": "“Diğer” pasife alınamaz: yeni faturalar buraya yazılır",
+  "fatura: bayat": "Kategori listesi siz düzenlerken değişti. Güncel liste yükleniyor, yazdıklarınız duruyor; kontrol edip yeniden kaydedin",
+  "fatura: eski sayfa": "Kategori listesi siz düzenlerken değişti; sayfayı yenileyip yeniden deneyin",
+  "fatura: yok": "Kategori bulunamadı; sayfayı yenileyin",
+  "fatura: yerleşik": "“Hizmet” yerleşik bir kategori, silinemez; kullanmıyorsanız pasif yapın",
+  "fatura: yerleşik, pasif de olmaz": "“Diğer” yerleşik bir kategori, silinemez",
+  "fatura: ilk ad": "“Stationery”, “Office supplies” kategorisinin ilk adı; başka bir ad yazın",
+  "fatura: kullanılıyor": "“Side project” kategorisinde 2 Paraşüt kuralı var; silmek yerine pasif yapın (geçmiş aylar korunur)",
+  "asistan: rol yok": "En az bir rol seçin",
+  "asistan: sınır": "1 ile 100 arası",
+  "asistan: sınır sayı değil": "Sayı girin",
+  "asistan: sınır buçuklu": "Tam sayı girin",
+  "asistan: oran sıfır": "Sıfırdan büyük olmalı",
+  "asistan: oran büyük": "Çok büyük",
+  "asistan: ad uzun": "En çok 80 harf",
+  "asistan: şube yazımı": "Şube seçin",
+  "asistan: şube yok": "Deneme şubesi bulunamadı ya da kapalı",
+  "asistan: şube seçilmedi": "Deneme modunda asistanı açmak için deneme şubesini seçin",
+  "site: kurulmamış": "laffogato.net bağlantısı kurulmamış (iki projede de aynı KARAOKE_SYNC_SECRET)"
+ },
+ "saglam": [
+  {
+   "key": "karaoke",
+   "ok": true,
+   "error": null
+  },
+  {
+   "key": "menu",
+   "ok": true,
+   "error": null
+  },
+  {
+   "key": "orders",
+   "ok": true,
+   "error": null
+  },
+  {
+   "key": "sales",
+   "ok": true,
+   "error": null
+  }
+ ],
+ "bozuk": [
+  {
+   "key": "karaoke",
+   "ok": false,
+   "error": "Site yanıt vermedi (HTTP 502)"
+  },
+  {
+   "key": "menu",
+   "ok": false,
+   "error": "Site 8 saniyede yanıt vermedi"
+  },
+  {
+   "key": "orders",
+   "ok": false,
+   "error": "Bilinmeyen hata"
+  },
+  {
+   "key": "sales",
+   "ok": false,
+   "error": "Sitenin satış yanıtı okunamadı"
+  }
+ ],
+ "saklanan": {
+  "enabled": true,
+  "deneme": false,
+  "denemeSubesi": null,
+  "roller": [
+   "admin",
+   "manager"
+  ],
+  "gunlukSinir": 12,
+  "mikrofon": true,
+  "binKrediUsd": 0.22,
+  "isletmeAdi": "Example Ltd"
+ },
+ "kayit": [
+  {
+   "kim": "Alex Full",
+   "islem": "Hammadde kategorisi eklendi",
+   "ayrinti": "Tea",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Hammadde kategorileri güncellendi",
+   "ayrinti": "“Tea” → “Leaf tea” · “Leaf tea” pasif · sıra değişti · eklendi: Spices",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Hammadde kategorileri güncellendi",
+   "ayrinti": "“Leaf tea” yeniden aktif",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Hammadde kategorisi silindi",
+   "ayrinti": "Spices",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Sayım grubu eklendi",
+   "ayrinti": "Tea",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Sayım grupları güncellendi",
+   "ayrinti": "“Tea” → “Leaf tea” · “Leaf tea” pasif · sıra değişti · eklendi: Spices",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Sayım grupları güncellendi",
+   "ayrinti": "“Leaf tea” yeniden aktif",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Sayım grubu silindi",
+   "ayrinti": "Spices",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Fatura kategorisi eklendi",
+   "ayrinti": "Stationery (Gider), Side project (Kafe dışı)",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Fatura kategorileri güncellendi",
+   "ayrinti": "“Stationery” → “Office supplies” · “Office supplies” pasif · sıra değişti · eklendi: Beans (Mal alışı)",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Fatura kategorisi silindi",
+   "ayrinti": "Side project",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Asistan ayarı",
+   "ayrinti": "açık · roller: yönetici, müdür · günde 12 görüşme · mikrofon açık",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "Asistan ayarı",
+   "ayrinti": "açık · deneme: yalnız yönetici, North · günde 12 görüşme · mikrofon kapalı",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "laffogato.net bağlantıları sınandı",
+   "ayrinti": "4/4 bağlı",
+   "sube": null
+  },
+  {
+   "kim": "Alex Full",
+   "islem": "laffogato.net bağlantıları sınandı",
+   "ayrinti": "0/4 bağlı",
+   "sube": null
+  }
+ ],
+ "eklenen": {
+  "kategori": [
+   {
+    "sira": 1,
+    "key": "Tea",
+    "name": "Leaf tea",
+    "active": true
+   }
+  ],
+  "grup": [
+   {
+    "sira": 1,
+    "key": "Tea",
+    "name": "Leaf tea",
+    "active": true
+   }
+  ],
+  "fatura": [
+   {
+    "sira": 14,
+    "key": "Stationery",
+    "name": "Office supplies",
+    "role": "gider",
+    "active": false
+   },
+   {
+    "sira": 15,
+    "key": "Beans",
+    "name": "Beans",
+    "role": "mal",
+    "active": true
+   }
+  ]
+ }
+}
