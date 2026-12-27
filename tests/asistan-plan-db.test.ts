@@ -449,6 +449,40 @@ describe("asistanın çok adımlı planı: veritabanında", { skip: !SERVER_URL 
     assert.deepEqual([(await inv(i1.id)).unpaid, (await inv(i1.id)).allocated, (await inv(i2.id)).unpaid], [true, 0, true]);
   });
 
+  test("plan açıkken hesaptaki para başka faturaya sayılınca hiçbir adım yazılmaz; ayrıca ödendi adımı sonraki adımın tahminini bayatlatmaz", async () => {
+    const { saveSupplierPayment } = await import("../src/server/actions/cari");
+    const { setInvoicePayment } = await import("../src/server/actions/invoices");
+    const milk = await ingredient("Hesap Sütü", 40);
+    const [sup] = await db.insert(s.suppliers).values({ name: "Plan Peynircisi", key: "plan-peynircisi" }).returning();
+    const pay = async () => {
+      const r = await saveSupplierPayment({ target: { cardId: sup.id }, id: null, date: addDays(todayTR(), -5), amount: 400, method: "elden", cashOut: null, allocation: { mode: "none", lines: [] }, note: null, photoId: null });
+      assert.equal(r.ok, true, JSON.stringify(r));
+    };
+    await pay();
+    const bills = await db
+      .insert(s.invoices)
+      .values(["PPEY1", "PPEY2", "PPEY3"].map((invoiceNo) => ({ date: addDays(todayTR(), -3), supplier: "Plan Peynircisi", invoiceNo, category: GOODS_CATEGORIES[0], amount: 400, payable: 400, unpaid: true })))
+      .returning();
+    const paid = (faturaNo: string, extra: Record<string, unknown> = {}): Step => ({ islem: "fatura_odendi", girdi: { tedarikci: "Plan Peynircisi", faturaNo, durum: "odendi", ...extra } });
+    const inv = async (i: number) => (await db.select().from(s.invoices).where(eq(s.invoices.id, bills[i].id)))[0];
+
+    const card = await openPlan(steps(price("Hesap Sütü", 45), paid("PPEY1")));
+    const used = await setInvoicePayment([bills[1].id], { status: "paid", date: todayTR() }, { onlyOpen: true });
+    assert.equal(used.ok, true, JSON.stringify(used));
+    const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+    assert.equal(out.status, "failed", out.message);
+    assert.equal(out.message, "Değer değişti, yeniden bakın (2. adım): Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin. Hiçbir şey yazılmadı.");
+    assert.deepEqual((await stepRows(card.id)).map((r) => r.status), ["cancelled", "failed"]);
+    assert.equal(await priceOf(milk.id), 40);
+    assert.equal((await inv(0)).unpaid, true);
+
+    await pay();
+    const both = await openPlan(steps(paid("PPEY3", { ayricaOdendi: true, odemeSekli: "havale" }), paid("PPEY1")));
+    const done = await confirm.confirmOp(users.ali, both.id, undefined, retype(both));
+    assert.equal(done.status, "done", done.message);
+    assert.deepEqual([(await inv(2)).paidByLedger, (await inv(0)).paidByLedger], [false, true]);
+  });
+
   test("ürünün fiyatı ve reçetesindeki hammaddenin fiyatı aynı planda: plan açılır, ürün adımının kartı maliyetin şimdiki fiyatla hesaplandığını uyarır; satırları ve para etkisi tek kartınki", async () => {
     const milk = await ingredient("Reçete Sütü", 40);
     await ingredient("Reçetesiz Kakao", 200);

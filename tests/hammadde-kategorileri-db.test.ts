@@ -123,7 +123,7 @@ describe("hammadde kategorileri ve sayım grupları: veritabanında", { skip: !S
     const i = await ing(name);
     return i && [i.category, i.countGroup];
   };
-  const countItem = (name: string, group: string) => count.addCountItem({ month: currentMonthTR(), name, group, countUnit: "ADET", packageSize: 1 });
+  const countItem = (name: string, group: string) => count.addCountItem({ month: currentMonthTR(), name, group, countUnit: "ADET", packageSize: 1, branchId: "tuzla" });
   const drop = (name: string) => db.delete(s.ingredients).where(eq(s.ingredients.name, name));
   /** `conn`un veritabanında bu kadar oturum kilit bekliyor ya da `done` bitti (öbür veritabanlarının kilitleri sayılmaz) */
   const waitingOn = async (conn: postgres.Sql, n: number, done: () => boolean) => {

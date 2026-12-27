@@ -283,8 +283,8 @@ Denetim `wrong_branch`'tan sonra, yazımdan önce yapılır (`src/server/asilpos
    `409 {"error":"currency_mismatch","currency":"TRY","expected":"KES"}`. Alansız (TRY sayılan) gövde KES şubesinde de 409
    alır (P12'den önce kapı önce geldiği için 503'tü); TRY şubesine KES gönderen kasa da 409 alır.
 3. **Kesirsiz para biriminde küsurat.** Şubenin para birimi kesirsizse (KES; `ULKELER[…].kesir` 0) günün para alanları
-   (Z'nin tutarları, ödemeler, satış satırlarının cirosu, kasa hareketleri, yazarkasadan geçmeyen; KDV dökümü hariç,
-   `posDayTutarlari`) tam sayı olmalıdır; değilse `400 {"error":"invalid","field":"lines.6.revenue"}` (ilk alanın yolu;
+   (Z'nin tutarları, ödemeler, satış satırlarının cirosu, kasa hareketleri, şirket kartı harcamaları, yazarkasadan geçmeyen,
+   ödeme iptalleri, önceki gün iadelerinin toplamı, nakdi ve yolları; KDV dökümü ve iadenin belgeleri hariç, `posDayTutarlari`) tam sayı olmalıdır; değilse `400 {"error":"invalid","field":"lines.6.revenue"}` (ilk alanın yolu;
    hepsi günlüğe, değer yazılmaz). Otomatik kasa raporu kasa formundan geçmeden yazılır: küsurat sessizce yuvarlanmaz.
    Türk lirasında bu denetim hiçbir şey reddetmez. Kasaya giden gövde sözleşmenin öteki 400'leriyle aynıdır (ayrı neden
    kodu yok); panel retin durum kaydına nedeni (`reason: "kesir"`) ve şubenin para birimini (`expected`) ayrıca yazar
@@ -648,7 +648,7 @@ Pencerede menüde olmayan satır için üç seçenek (yalnız eşleşmemiş ya d
   `SalesLine.legacy` diye işaretler, motor satırı **eşleşmeyen sayısına koymaz** (`MonthSales.unmatched` dışı, `MonthSales.legacy`), maliyeti
   eşleşmeyen satır gibi net ciro × ortalama oran, tabloda "eski ürün · tahmini". Satırlara ve günlük satırlara dokunulmaz; aynı ad
   sonraki aylarda da böyle gelir. "Eşleşmeyi kaldır" kaydı siler (geri alma), ürün ya da HİZMET seçmek işareti kaldırır. Eski okuyucular ve
-  gün sonu bu kaydı ürün saymaz (`productId` boş). Ayarlar › AsilPOS'un "ürüne bağlanamayan POS adları" sayısı (`loadAsilposCard`), asistanın günlük satış okuması ve Genel bakış net satış dökümü eski ürün adlarını eşleşmeyen saymaz (`legacyPosKeys`, `src/server/data/daily-sales.ts`; döküm ayrı "Eski ürünler" bölümü, `?durum=eski`).
+  gün sonu bu kaydı ürün saymaz (`productId` boş). Ayarlar › AsilPOS'un "ürüne bağlanamayan POS adları" sayısı (`loadAsilposCard`), asistanın günlük satış okuması ve Genel bakış net satış dökümü eski ürün adlarını eşleşmeyen saymaz (`legacyPosKeys`, `src/server/data/daily-sales.ts`; döküm ayrı "Eski ürünler" bölümü, `?durum=eski`). İşaret Türkiye'nin ad hafızasındandır: para birimi başka olan şubenin aynı adlı satırında okunmaz, satır eşleşmemiş kalır.
 
 (Tarihçe: satış tahmini de geçiş gününden itibaren AsilPOS'un Z'sini okuyordu; tahmin 4 Kasım 2026'da kalktı.) **Ürün silme** (`productHistoryCounts`,
 denetim E-34): ürüne bağlı AsilPOS günlük satırı varsa (deneme günleri dahil) ürün silinmez, "Menüde aktif" kapatılır;
@@ -1516,7 +1516,7 @@ kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
 - **Biçim:** `{ count, total, cash, payments[{ name, zField, kind, channel, count, amount }], vat[{ rate, code?, base, vat }],
   docs[{ no, at, originalDate, originalZNo, reason, late, total, lines[{ name, qty, amount, restock }] }] }`; tutarlar
   pozitif, gövdenin para biriminde; `docs` en çok 2000. Kişi ve alıcı gelmez.
-- **Okuma (yumuşak):** bozuk ya da kendi içinde tutmayan blok yalnız kendisi düşer, gün reddedilmez; günlüğe alan ve
+- **Okuma (yumuşak):** bozuk ya da kendi içinde tutmayan blok yalnız kendisi düşer, gün reddedilmez (istisna: kendi içinde tutan ama küsuratlı blok kesirsiz para biriminde günü 400 `invalid` ile reddettirir, Para birimi madde 3); günlüğe alan ve
   tutmayan denklem yazılır, değer yazılmaz ("iadeler (cash: custom)"). Denklemler kuruşla (`iadeTutarsizligi`):
   Σ `payments.amount` = `total`, `cash` = nakit yolların (`zField: cash`) toplamı, belge sayısı = `count` ve Σ `docs.total`
   = `total`. Belge listesi sayıdan uzun olamaz; kasa listeyi kestiyse (liste sayıdan kısa: bugün 2000'de, ileride bayt

@@ -67,9 +67,9 @@ export async function addCountItem(input: z.input<typeof addSchema>) {
  * kayıtlı satırın yalnızca miktarı değişir, yeni satırın fiyatı aynı kalemin son fiyatından gelir (yoksa 0),
  * fiyatlı satır personelce silinemez. Liste sayım gibi şube başına (docs/SUBE.md): formun gösterdiği şubenin listesi
  * okunur ve yazılır (`branchId`, formCountBranch: gönderim anındaki seçim değil; şubesine kilitli personelde yalnız kendi
- * şubesi). Göndermeyen eski sekmede seçili fiziksel şube ("Tümü" ya da online kanal seçiliyken Tuzla). Öbür şubenin
- * kalemi eşlenmez, ezilmez, silinmez (21 Kasım denetimi #19/#24). Stok sayımı kapalı olan şubeye yazılmaz (saveStockCounts
- * gibi); fiyat geçmişi yalnız aynı işletmenin aynı para birimli şubelerinden okunur.
+ * şubesi). Göndermeyen eski sekmede seçili fiziksel şube ("Tümü" ya da online kanal seçiliyken birden çok kasa açıksa
+ * ret). Öbür şubenin kalemi eşlenmez, ezilmez, silinmez (21 Kasım denetimi #19/#24). Stok sayımı kapalı olan şubeye
+ * yazılmaz (saveStockCounts gibi); fiyat geçmişi yalnız aynı işletmenin aynı para birimli şubelerinden okunur.
  */
 export async function saveStaffStockExtras(month: string, extras: { name: string; unit: string; qty: number }[], base?: string, branchId?: string | null) {
   return attempt(async () => {

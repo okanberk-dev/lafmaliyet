@@ -16,8 +16,8 @@ import { EffectiveChoice, useEffectiveChoice } from "./effective-choice";
 
 import { priceText } from "../price-text";
 
-/** "205 ₺ / 225 ₺"; tek boyda yalnız M */
-export const pricePair = (p: SlotPrices) => `${money(p.M)}${p.L > 0 ? ` / ${money(p.L)}` : ""}`;
+/** "205 ₺ / 225 ₺"; tek boyda yalnız M. `yaz`: başka para birimli şubenin biçimi (paraBicimi › money) */
+export const pricePair = (p: SlotPrices, yaz = money) => `${yaz(p.M)}${p.L > 0 ? ` / ${yaz(p.L)}` : ""}`;
 
 /** Bağsız kalemin bir şubedeki fiyat penceresinin kalemi: tabanı (panelin fiyatı, TL) ve şubedeki satırları */
 export interface PanelPriceItem {

@@ -11,6 +11,7 @@
 // Çalıştırma: npx tsx --test tests/form-sube.test.ts
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -74,7 +75,7 @@ test("form-sube pickFormBranch: form şubeyi gönderdiyse seçim ne olursa olsun
   assert.deepEqual(pick({ raw: "marina", kind: "waste", lock: "tuzla" }), { error: "Hesabınız Tuzla şubesinde; Marina zayisine yazamazsınız" });
 });
 
-test("form-sube pickFormBranch: şubeyi göndermeyen eski sekme bugünkü kuralla; requireExplicit Tümü'de sorar", () => {
+test("form-sube pickFormBranch: şubesi gelmeyen yazım seçimden; requireExplicit Tümü'de sorar", () => {
   // Kasa / sayım / zayi: seçili fiziksel şube, "Tümü" ve kanalda Tuzla
   for (const kind of ["till", "count", "waste"] as const) {
     assert.deepEqual(pick({ kind, scope: "marina" }), { id: "marina" }, kind);
@@ -82,6 +83,7 @@ test("form-sube pickFormBranch: şubeyi göndermeyen eski sekme bugünkü kurall
     assert.deepEqual(pick({ kind, scope: "online" }), { id: DEFAULT_BRANCH_ID }, kind);
     assert.deepEqual(pick({ kind, scope: ALL_BRANCHES, requireExplicit: true }), { error: BRANCH_REQUIRED }, kind);
     assert.deepEqual(pick({ kind, scope: "online", requireExplicit: true }), { error: BRANCH_REQUIRED }, kind);
+    assert.deepEqual(pickFormBranch({ raw: null, kind, scope: ALL_BRANCHES, known: BRANCHES, lock: null, requireExplicit: true }, "en"), { error: "Which branch should this go to? Choose the branch" }, kind);
     // Tek kasa açıkken "Tümü" o kasadır
     assert.deepEqual(pick({ kind, scope: ALL_BRANCHES, known: ONLY_TUZLA, requireExplicit: true }), { id: DEFAULT_BRANCH_ID }, kind);
     assert.deepEqual(pick({ kind, scope: "marina", requireExplicit: true }), { id: "marina" }, kind);
@@ -116,13 +118,22 @@ test("kapsam shownScopeError: formun kapsamı seçimle tutmalı", () => {
 
 test("form-sube ortak kapı: kasa ve sayım formBranch'ten geçer; zFormBranch tek yerde", () => {
   const scope = read("src/server/branch-scope.ts");
-  assert.match(scope, /export async function formTillBranch\(raw: string \| null \| undefined\): Promise<string> \{\n\s*return formBranch\(raw, "till"\);/);
-  assert.match(scope, /export async function formCountBranch\(raw: string \| null \| undefined\): Promise<string> \{\n\s*return formBranch\(raw, "count"\);/);
+  assert.match(scope, /export async function formTillBranch\(raw: string \| null \| undefined, opts: \{ satirVar\?: boolean \} = \{\}\): Promise<string> \{\n\s*return formBranch\(raw, "till", \{ requireExplicit: !opts\.satirVar \}\);/);
+  assert.match(scope, /export async function formCountBranch\(raw: string \| null \| undefined\): Promise<string> \{\n\s*return formBranch\(raw, "count", \{ requireExplicit: true \}\);/);
   assert.match(scope, /const secim = \{ raw, kind, scope, known, lock, requireExplicit: opts\?\.requireExplicit, \.\.\.\(kume \? \{ varsayilan: [^\n]*\} : \{\}\) \};\n\s*const picked = pickFormBranch\(secim\);/);
   for (const f of ["src/server/actions/stock.ts", "src/app/panel/sayim/actions.ts"]) {
     assert.match(read(f), /import \{ zFormBranch \} from "@\/lib\/branches";/, f);
     assert.doesNotMatch(read(f), /const zFormBranch =/, f);
   }
+});
+
+test("form-sube şubeye özgü her yazım şubeyi ister; yalnız var olan kasadan çıkan satırın şubesi satırdan", () => {
+  const dosyalar = (readdirSync(join(root, "src"), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && f !== "server/branch-scope.ts").map((f) => [f, readFileSync(join(root, "src", f), "utf8")] as const);
+  // Gider kendi kuralıyla sorar (`costBranchDefault`); öbür türler `requireExplicit` ile
+  const cagrilar = dosyalar.flatMap(([f, k]) => (k.match(/(?:await|return|=>) formBranch\([^\n]*/g) ?? []).map((c) => [f, c] as const)).filter(([, c]) => !c.includes('"expense"'));
+  assert.ok(cagrilar.length >= 7, `${cagrilar.length} çağrı`);
+  for (const [f, c] of cagrilar) assert.match(c, /\{ requireExplicit: true \}/, `${f}: ${c}`);
+  assert.deepEqual(dosyalar.filter(([, k]) => k.includes("{ satirVar: ")).map(([f]) => f).sort(), ["server/actions/cash-out-requests.ts", "server/actions/cash-outs.ts"]);
 });
 
 test("karaoke kitlesi: yönetici, şubesiz personel ve karaoke şubesinin personeli; e-posta planı yoksa yalnız personel", () => {

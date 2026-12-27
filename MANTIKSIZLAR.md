@@ -72,6 +72,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Silinen şubeyi şube kütüğünden tümden çıkarmak (öneri "hiçbir yerde görünmesin") | Silinen şube kütükte "kapalı + silindi" kalır: kapalı şubenin bütün korumaları geçerli, seçici/listeler/kasa onu göstermez, "Tümü"nün para okuması onu da dışarıda bırakır. Kütükten çıksaydı yabancı para birimli silinmiş şubenin şilini "Tümü"nün lira toplamına girerdi | 17 Ara 2026 |
 | Silinenler'e taşımadan önce dışa aktarmayı sunucuda zorlamak | İndirmenin yapıldığı sunucudan kanıtlanamaz; ekran indirmeden taşıtmaz, her indirme işlem geçmişine yazılır, 30 gün geri alma pay bırakır | 17 Ara 2026 |
 | Asıl yöneticinin kurtarması için 2FA kurtarma kodlarını kullanmak | 2FA açık olmayan hesapta (bugün sahibinki) yol olmazdı; ayrı "parola kurtarma kodları" eklendi, 2FA açıksa yine uygulama kodu istenir | 17 Ara 2026 |
+| T03: "eski ürün" işareti (`pos_mappings.legacy`) şube başına okunsun | Yalnız para birimi başka olan şubede okunmaz oldu. Tuzla ve Marina ayrılmadı: ad hafızası işletme genelidir (docs/SUBE.md › Ad eşlemesi ve yabancı şube), aynı ad iki kafede aynı üründür; ayırmak Marina'da ikinci kez işaretletirdi ve göç isterdi | 27 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 

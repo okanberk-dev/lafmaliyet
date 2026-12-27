@@ -502,7 +502,21 @@ const invoiceArgs = z.object({
   via: z.enum(["havale", "nakit", "kart", "cek", "diger"]).nullable(),
   separately: z.boolean(),
 });
-const invoiceState = z.object({ unpaid: z.boolean(), paidAt: z.string().nullable(), paidVia: z.string().nullable(), paymentRequestedAt: z.string().nullable() });
+const creditState = z.object({ used: z.number(), closes: z.boolean(), last: z.object({ date: z.string(), method: z.string() }) });
+type CreditState = z.output<typeof creditState>;
+const invoiceState = z.object({
+  unpaid: z.boolean(),
+  paidAt: z.string().nullable(),
+  paidVia: z.string().nullable(),
+  paymentRequestedAt: z.string().nullable(),
+  /** Kartın gösterdiği Ödenecek; eski kartta yok (o zaman bakılmaz) */
+  payable: z.number().optional(),
+  /** Kartın gösterdiği hesap tahmini (null: sayılmamış ödeme yoktu); eski kartta ve hesaba bakmayan kartta (ayrıca ödendi, ödeme talebi) yok */
+  credit: creditState.nullable().optional(),
+});
+/** Tahmin aynı mı. Paranın hangi kartta durduğuna bakılmaz: iki tedarikçi kartı birleşince sonuç değişmez */
+const sameCredit = (a: CreditState | null, b: CreditState | null) =>
+  a?.used === b?.used && a?.closes === b?.closes && a?.last.date === b?.last.date && a?.last.method === b?.last.method;
 
 export async function invoicePaymentState(id: number) {
   const [r] = await db()
@@ -602,7 +616,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       { label: e.tutar, to: tl(inv.payable, 2) },
       { label: e.durum, from: inv.paymentRequestedAt ? m.fatura.istendi : m.fatura.odenmedi, to: status === "paid" ? m.fatura.odendi : m.fatura.istendi },
     ];
-    const credit = status === "paid" && !input.ayricaOdendi ? await creditEstimate(inv) : null;
+    const credit = status === "paid" && !input.ayricaOdendi ? await creditEstimate(inv) : undefined;
     if (credit) {
       lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(inv.payable - credit.used), 2)) });
     }
@@ -642,7 +656,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         confirmAmounts: [{ label: e.faturaTutari, amount: inv.payable }],
       },
       args: { invoiceId: inv.id, status, date, via: status === "paid" ? (input.odemeSekli ?? null) : null, separately: Boolean(input.ayricaOdendi) },
-      before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt },
+      before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt, payable: inv.payable, credit },
       branch: null,
       // Hesaptaki parayı harcar: aynı plandaki ikinci adımın kartı bu parayı yeniden sayardı (planda çakışma)
       ...(credit ? { keys: [`cari:${credit.cardId}`] } : {}),
@@ -650,10 +664,11 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
   },
   async stale(args, before, dil = "tr") {
     const { fatura: m } = onizlemeMetin(dil);
-    const now = await invoicePaymentState(args.invoiceId);
+    const [now] = await db().select().from(s.invoices).where(eq(s.invoices.id, args.invoiceId)).limit(1);
     if (!now) return m.yok;
     const same = now.unpaid === before.unpaid && now.paidAt === before.paidAt && now.paidVia === before.paidVia && now.paymentRequestedAt === before.paymentRequestedAt;
-    return same ? null : m.degisti;
+    if (!same || (before.payable !== undefined && now.payable !== before.payable)) return m.degisti;
+    return before.credit === undefined || sameCredit(before.credit, await creditEstimate(now)) ? null : m.hesapDegisti;
   },
 };
 

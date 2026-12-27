@@ -396,7 +396,10 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     fiyatı (`setBranchPrice`, `applyBranchPrices`, `setPanelBranchPrice`) ve sabitleme (`pinBranch`) ekranın para
     kapısından sonra aynı denetimden geçer: ekran sınıfı "hazir"a geçse de durur. Anı gelmemiş satırı iptal ve sabitlemeyi
     geri alma tutar yazmaz, serbest. Yeni ürün penceresi ve öneri onayı böyle şubeyi önermez; ürün kartının şube listeleri
-    (`urunKartiSubeleri`) onu yalnız kalem orada menüdeyse gösterir (çıkarılabilsin).
+    (`urunKartiSubeleri`) onu yalnız kalem orada menüdeyse gösterir (çıkarılabilsin). Kartta kalan böyle şubenin satırı
+    lira tabanını göstermez: şubenin yürürlükteki kendi fiyatı kendi para biriminde (`yabanciSubeFiyati`, kasanın menüsüyle aynı
+    kural), yoksa "fiyat girilmemiş"; "Şube fiyatı" düğmesi yok. Siteye bağlı kalemde sitenin satırı okunamadıysa "—". Toplu
+    değiştir'in Şube listesinde de böyle şube yok (önceden lira tabanıyla önizleniyor, kayıt reddediliyordu).
   - **Sabit gider ve yatırım:** `endFixedExpense`, `deleteFixedExpense`, `deleteInvestment` kaydın şubesiyle
     `ayniParaKaydi`'den geçer: kaydın para birimi seçiminkiyle aynı olmalı (Tuzla ya da "Tümü" seçiliyken Marina'nın ve
     işletme genelinin kaydı bugünkü gibi; kaydı olmayan kimlik bugünkü gibi). Silmede kapı işlemden önce: arada kalemin para birimi
@@ -428,14 +431,12 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     Kenya kasasının KDV'li harcaması silinip geri alınır); kilit `tests/sube-tipi-db.test.ts` (ömrü dolmuş taslak
     kilitlemez, 23 saatlik taslak kilitler).
   - **Bilerek kalanlar:** ülke kilidiyle yazım arasındaki pencere (kayıt yazan her yolun şube satırını kilitlemesi
-    gerekir); kurulu kasada iş türü kilidi (para kapısı değil); KP-51'in (b) bilgi kartı; ürün kartında yabancı şube
-    satırının taban fiyatı (P12'nin sızıntı taraması).
+    gerekir); kurulu kasada iş türü kilidi (para kapısı değil); KP-51'in (b) bilgi kartı.
 - **Kasanın günü (P12, 0.93.0).** Kabul kapısı (`GUN_KABUL_PARA_BIRIMLERI`, `src/lib/asilpos/day.ts`) şube açılabilen para
   birimlerinin kendisidir (`SUBE_ACILABILIR_PARA_BIRIMLERI`; aynı dizi, ayrı liste yok). Ana para birimi olmayan her şube
   aynı yoldan geçer; ayrım şubenin para biriminden ve ülkesinden, Kenya sabiti yok, para dönüşümü yok, göç yok.
   - **Alım:** tanınmayan kod (USD) 503 `currency_not_ready`, şubeyle uyuşmayan (alansız, yani TRY sayılan gövde dahil) 409
-    `currency_mismatch`, kesirsiz birimde küsuratlı tutar 400 `invalid` + alanın yolu (`posDayTutarlari`, `kesirAsar`; KDV
-    dökümü hariç). Ayrıntı [ASILPOS.md › Para birimi](ASILPOS.md#para-birimi-kp-8-9-aralık-2026).
+    `currency_mismatch`, kesirsiz birimde küsuratlı tutar 400 `invalid` + alanın yolu (`posDayTutarlari`, `kesirAsar`; ödeme iptalleri ve önceki gün iadeleri dahil, KDV dökümü hariç). Ayrıntı [ASILPOS.md › Para birimi](ASILPOS.md#para-birimi-kp-8-9-aralık-2026).
   - **Otomatik kasa raporu:** notun tutarları (açılış farkı, kasa zinciri, mobil paranın notu), düzeltmenin ve elle
     girilmiş rapora yazılan cihaz alanlarının işlem geçmişi günün şubesinin biçimiyle (`day.para`; Türkiye'de bugünkü
     Türk lirası işlevleri). Ülkesi TR olmayan şubede (`turkiyeCihaziOf`, Şube ayarları'nın cihaz listesiyle aynı ayrım)

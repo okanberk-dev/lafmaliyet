@@ -25,7 +25,6 @@ import {
   parseBranchScope,
   pickFormBranch,
   shownScopeError,
-  tillBranches,
   tumuMu,
   yabanciParaKapsami,
   tumuDisindakiSubeIdleri,
@@ -551,8 +550,9 @@ export async function currentTillBranch(): Promise<string> {
  * - kimlik türüne uymalı (kasa, sayım, zayi ve satışta etkin fiziksel şube; giderde etkin şube ya da "isletme"), şubesine
  *   kilitli personelde kendi şubesi, kilitsiz personelde görebildiği şube (mağaza ve yurt dışı şubesi değil: KP-56 kural b,
  *   `gorunurSubeler`); değilse UserError;
- * - kimliği göndermeyen eski sekme bugünkü gibi seçime göre yazar; online kanal seçiliyken satış reddedilir;
- * - `requireExplicit`: "Tümü"de birden çok kasa açıkken kimlik gelmediyse UserError ("Şubeyi seçin"), Tuzla'ya düşülmez.
+ * - kimliği göndermeyen eski sekme seçime göre yazar; online kanal seçiliyken satış reddedilir;
+ * - `requireExplicit` (gider dışında her yazım): "Tümü"de birden çok kasa açıkken kimlik gelmediyse UserError ("Şubeyi
+ *   seçin"), Tuzla'ya düşülmez.
  * Eylem yazımı `withBranchScope(şube, …)` içinde çalıştırır: kapı, kilit ve okumalar da aynı şubeye bakar. Giderde null
  * işletme genelidir.
  */
@@ -570,38 +570,37 @@ export async function formBranch(raw: string | null | undefined, kind: FormBranc
   if (kume && raw === EXPENSE_SHARED && !kume.kisi.anaIsletme) throw yazimRet();
   const secim = { raw, kind, scope, known, lock, requireExplicit: opts?.requireExplicit, ...(kume ? { varsayilan: kapsamVarsayilani(kume.kisi, known) } : {}) };
   const picked = pickFormBranch(secim);
-  if ("error" in picked)
+  if ("error" in picked) {
+    // Formlar şubeyi gönderir: buraya düşen ya çok eski sekme ya da şubeyi unutan yeni bir çağırandır, izi kalsın
+    if (!raw && kind !== "expense") console.warn("[şube] şube göndermeyen yazım reddedildi", { kind, scope: scope.replace(/[\r\n]/g, " ").slice(0, 40) });
     throw new UserError(
       ikiDilde((dil) => {
         const p = pickFormBranch(secim, dil);
         return "error" in p ? p.error : "";
       }),
     );
-  if (kume && !yoneticiSubeyiGorur(kume.kisi, picked.id)) throw yazimRet();
-  // Şube göndermeyen yazım (eski sekme) "Tümü"de birden çok kasa açıkken varsayılan şubeye iner: bugün izin verilir
-  // (kasa, sayım, kasadan çıkan; sayfalar artık şubeyi sorar), ama izi kalsın. Eski sekmeler bitince requireExplicit
-  // açılabilir (docs/SUBE.md › Yazarken hangi şube)
-  if (!raw && kind !== "expense" && !known.some((b) => b.id === scope && b.kind === "fiziksel") && tillBranches(known).length > 1) {
-    console.warn("[şube] yazım şube göndermedi; varsayılan şubeye yazıldı (eski sekme?)", { kind, scope: scope.replace(/[\r\n]/g, " ").slice(0, 40), to: picked.id });
   }
+  if (kume && !yoneticiSubeyiGorur(kume.kisi, picked.id)) throw yazimRet();
   return picked.id;
 }
 
 /**
  * Formun gösterdiği kasa (kasa raporu, geç rapor, düzeltme ve silme isteği, kasadan çıkan; docs/SUBE.md › Yazarken
  * hangi şube): `formBranch(raw, "till")`. Sayfa formu `currentTillBranch` ile çizer ve kasanın kimliğini forma koyar.
- * Kimliği göndermeyen eski sekme bugünkü gibi seçili kasaya yazar.
+ * Kimliği göndermeyen eski sekme seçili kasaya yazar, "Tümü"de birden çok kasa açıkken reddedilir. `satirVar`: var olan
+ * satırın düzeltmesi ya da silinmesi; satır kendi şubesinde kaldığı için kasa sorulmaz.
  */
-export async function formTillBranch(raw: string | null | undefined): Promise<string> {
-  return formBranch(raw, "till");
+export async function formTillBranch(raw: string | null | undefined, opts: { satirVar?: boolean } = {}): Promise<string> {
+  return formBranch(raw, "till", { requireExplicit: !opts.satirVar });
 }
 
 /**
  * Formun gösterdiği sayımın şubesi (stok sayımı, "Listede olmayanlar", "Listeye ekle"): `formBranch(raw, "count")`.
  * Sayfa formu `currentPhysicalBranch` ile çizer ve şubenin kimliğini forma koyar. Öbür şubenin kalemi eşlenmez, ezilmez.
+ * Kimliği göndermeyen eski sekme seçili fiziksel şubeye yazar, "Tümü"de birden çok kasa açıkken reddedilir.
  */
 export async function formCountBranch(raw: string | null | undefined): Promise<string> {
-  return formBranch(raw, "count");
+  return formBranch(raw, "count", { requireExplicit: true });
 }
 
 /**

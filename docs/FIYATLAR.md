@@ -344,7 +344,7 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
 
 ### Ekranlar
 
-- **Toplu değiştir › Şube** (Değişiklik kartının üstünde): "Tuzla (ana şube · taban)" ya da bir şube. Şube seçilince
+- **Toplu değiştir › Şube** (Değişiklik kartının üstünde): "Tuzla (ana şube · taban)" ya da Türk lirasıyla çalışan bir şube. Şube seçilince
   **Geçerlilik** alanı çıkar, önizlemenin bugünkü fiyatı şubenin o andaki fiyatıdır, yalnız siteye bağlı ürünler
   değişir (bağlı olmayan ve seçenek "engelli"). Uygulama kalem kalem siteye (devre kesici ve 40 sn sınırı tabanla
   aynı, `runSiteGroups`); sonuçta geri alma yok, "Şube fiyatı'nda gör (iptal)".

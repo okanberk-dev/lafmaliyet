@@ -1,6 +1,7 @@
 // Para kapıları (P10c; docs/PARA-BICIMI.md › P10c), veritabanısız kısım:
 // - menünün fiyatı ana para biriminde: para birimi ana para birimi olmayan şube kalemin menüsüne alınmaz, ona şube fiyatı
 //   yazılmaz, sabitlenmez (yabanciMenuSubesiHatasi); ürün kartı ve Yeni ürün böyle şubeyi önermez (urunKartiSubeleri);
+//   kartta kalan böyle şubenin fiyatı yalnız kendi fiyatıdır, lira tabanı değil (yabanciSubeFiyati);
 // - açılış öncesi kayıtların toplu ataması yabancı para birimli şubeye yazmaz (backfillForeignTargetText);
 // - metinler sade Türkçe, "₺" ya da " TL" yazmaz, para biriminin adını tablodan söyler (ülke ya da para birimi sabiti yok);
 // - eylemlerin kapıları yerinde (kaynağın sırası): fiyat eylemleri ekran kapısından sonra, sabit gider durdurma ve silme,
@@ -15,7 +16,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { backfillForeignTargetText } from "../src/lib/branch-backfill";
-import { urunKartiSubeleri, yabanciMenuSubesiHatasi } from "../src/lib/menu/branches";
+import { urunKartiSubeleri, yabanciMenuSubesiHatasi, yabanciSubeFiyati } from "../src/lib/menu/branches";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -60,6 +61,22 @@ test("ürün kartının şubeleri: yabancı para birimli şube yalnız kalem ora
   );
 });
 
+test("ürün kartında yabancı şubenin fiyatı: yalnız yürürlükteki kendi fiyatı; yoksa null, kendi L'si yoksa tek boy", () => {
+  const t = Date.parse("2026-12-01T10:00:00.000Z");
+  const satir = (priceMinor: number | null, priceMinorL: number, effectiveFrom: string) => ({ priceMinor, priceMinorL, effectiveFrom });
+  const dun = "2026-11-30T02:00:00.000Z";
+  const yarin = "2026-12-02T02:00:00.000Z";
+  // Kendi fiyatı yok: satır yok, anı gelmemiş, "tabana dön" yürürlükte (taban orada satılmaz)
+  assert.equal(yabanciSubeFiyati(true, [], t), null);
+  assert.equal(yabanciSubeFiyati(true, [satir(45_000, 52_000, yarin)], t), null);
+  assert.equal(yabanciSubeFiyati(true, [satir(45_000, 52_000, "2026-11-29T02:00:00.000Z"), satir(null, 0, dun)], t), null);
+  // Yürürlükteki satır, dönüşümsüz
+  assert.deepEqual(yabanciSubeFiyati(true, [satir(45_000, 52_000, dun), satir(60_000, 70_000, yarin)], t), { M: 450, L: 520, from: dun });
+  // Kendi L'si yok (0): lira tabanına düşmez; tek boylu kalemde L yok
+  assert.deepEqual(yabanciSubeFiyati(true, [satir(45_000, 0, dun)], t), { M: 450, L: 0, from: dun });
+  assert.deepEqual(yabanciSubeFiyati(false, [satir(45_000, 52_000, dun)], t), { M: 450, L: 0, from: dun });
+});
+
 test("toplu atama: metin para biriminin adını söyler, Türk lirası işareti yazmaz", () => {
   const t = backfillForeignTargetText("Mombasa", "KES");
   assert.equal(t, "Mombasa şubesi Kenya şilini ile çalışıyor; işletme geneli kayıtlar Türk lirasıyla tutulur, o şubeye atanmaz. Türk lirasıyla çalışan bir şube seçin.");
@@ -68,7 +85,7 @@ test("toplu atama: metin para biriminin adını söyler, Türk lirası işareti 
 });
 
 test("kaynak: kodda ülke ya da para birimi sabiti yok; ayrım şubenin para biriminden", () => {
-  for (const p of ["src/lib/menu/branches.ts", "src/server/menu/sale-items.ts", "src/server/actions/prices.ts", "src/server/actions/sale-item-branches.ts", "src/server/branch-backfill.ts", "src/lib/branch-backfill.ts"]) {
+  for (const p of ["src/lib/menu/branches.ts", "src/server/menu/sale-items.ts", "src/server/actions/prices.ts", "src/server/actions/sale-item-branches.ts", "src/server/branch-backfill.ts", "src/lib/branch-backfill.ts", "src/server/data/branch-prices.ts", "src/app/panel/urunler/[id]/page.tsx", "src/app/panel/urunler/[id]/branches-card.tsx"]) {
     const src = read(p)
       .split("\n")
       .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))

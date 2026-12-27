@@ -146,3 +146,31 @@ test("kesirsiz birimde küsurat (P12): posDayTutarlari günün para alanlarını
   const kes = yollar.filter(([, v]) => kesirAsar(v, paraBicimi("KES"))).map(([y]) => y);
   assert.ok(kes.length >= 2 && kes.every((y) => y.startsWith("lines.") && y.endsWith(".revenue")), kes.join(","));
 });
+
+test("kesirsiz birimde küsurat: ödeme iptalleri ve önceki gün iadeleri de denetlenir, listenin sonunda; iadenin KDV dökümü ve belgeleri hariç", () => {
+  // Mağaza kasasının gövdesi (KP-17a): iade toplamı 250, nakdi 112,3, yolları 112,3 ve 137,7; ödeme iptalleri 195 ve 60
+  const p = parse(readFileSync(join(root, "tests/fixtures/asilpos-gun-iade.json"), "utf8"));
+  assert.ok(p.ok && p.data.iadeler && p.data.refunds, JSON.stringify(p));
+  const yollar = posDayTutarlari(p.data);
+  // Yeni alanlar sonda: kasaya dönen `field` (ilk küsuratlı alan) öbür alanlarda bugünkü gibi
+  const iadesiz = posDayTutarlari({ ...p.data, refunds: undefined, iadeler: undefined });
+  assert.deepEqual(yollar.slice(0, iadesiz.length), iadesiz);
+  assert.deepEqual(yollar.slice(iadesiz.length), [
+    ["refunds.0.amount", 195],
+    ["refunds.1.amount", 60],
+    ["iadeler.total", 250],
+    ["iadeler.cash", 112.3],
+    ["iadeler.payments.0.amount", 112.3],
+    ["iadeler.payments.1.amount", 137.7],
+  ]);
+  const kes = (day: Parameters<typeof posDayTutarlari>[0]) =>
+    posDayTutarlari(day)
+      .filter(([y, v]) => /^(refunds|iadeler)\./.test(y) && kesirAsar(v, paraBicimi("KES")))
+      .map(([y]) => y);
+  assert.deepEqual(kes(p.data), ["iadeler.cash", "iadeler.payments.0.amount", "iadeler.payments.1.amount"]);
+  assert.deepEqual(kes({ ...p.data, iadeler: undefined, refunds: p.data.refunds.map((r, i) => (i === 0 ? { ...r, amount: 60.5 } : r)) }), ["refunds.0.amount"]);
+  // Tam şilinli iadenin iki ondalıklı KDV'si (matrah 862,07) geçerli bir Kenya günüdür: hiçbir alan takılmaz
+  const tam = { ...p.data.iadeler, total: 1_000, cash: 400, payments: p.data.iadeler.payments.map((y, i) => ({ ...y, amount: [400, 600][i] })), vat: [{ rate: 16, base: 862.07, vat: 137.93 }] };
+  assert.deepEqual(kes({ ...p.data, iadeler: tam }), []);
+  assert.deepEqual(yollar.filter(([, v]) => kesirAsar(v, paraBicimi(ANA_PARA_BIRIMI))), [], "Türk lirasında kuruşlu iade serbest");
+});

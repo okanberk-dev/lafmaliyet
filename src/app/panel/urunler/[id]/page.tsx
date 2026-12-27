@@ -10,12 +10,13 @@ import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
-import { ALL_BRANCHES, tillBranches, tumuMu } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, tillBranches, tumuMu } from "@/lib/branches";
 import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
 import { datasetIngredientCategories } from "@/lib/ingredient-lists";
-import { urunKartiSubeleri } from "@/lib/menu/branches";
+import { urunKartiSubeleri, yabanciSubeFiyati } from "@/lib/menu/branches";
 import { gorselKaynagi, kasaGorseli, siteGorselAdresi, siteKoku } from "@/lib/menu/urun-gorseli";
+import { subeParaBirimi } from "@/lib/para";
 import { branchPriceAt, defaultEffectiveFrom, HOME_BRANCH_ID } from "@/lib/prices/branch";
 import { productBranchPrice } from "@/lib/prices/branch-view";
 import { productDeleteBlocker } from "@/lib/product-delete";
@@ -365,18 +366,22 @@ async function productBranchesInfo(
     now: now.toISOString(),
     branches: selling.map((b) => {
       const row = item.branches.find((r) => r.branchId === b.id) ?? null;
+      // Yabancı para birimli şubede lira tabanı fiyat değildir; alan yalnız orada eklenir
+      let para = anaParaSubesi(b) ? undefined : subeParaBirimi(b);
       let price: ProductBranchesInfo["branches"][number]["price"] = null;
       let rows: ProductBranchesInfo["branches"][number]["rows"] = [];
       if (item.bound) {
         if (b.id === HOME_BRANCH_ID) price = { ...base, from: null };
         else {
           const site = siteRows.find((r) => r?.branch?.id === b.id)?.items.find((i) => i.id === siteMenuId);
-          price = site ? { M: site.current.M, L: site.current.L, from: site.current.from } : null;
+          // Sitenin satırı okunamadı: fiyat bilinmiyor, "girilmemiş" denmez
+          if (!site) para = undefined;
+          else price = para ? yabanciSubeFiyati(site.base.L > 0, site.rows, t) : { M: site.current.M, L: site.current.L, from: site.current.from };
         }
       } else {
         rows = item.prices.filter((p) => p.branchId === b.id).map((p) => ({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom }));
         const p = branchPriceAt(item.base!, rows, t);
-        price = row ? { M: fromMinor(p.priceMinor), L: fromMinor(p.priceMinorL), from: p.from } : null;
+        price = !row ? null : para ? yabanciSubeFiyati(base.L > 0, rows, t) : { M: fromMinor(p.priceMinor), L: fromMinor(p.priceMinorL), from: p.from };
       }
       const switchable = customer !== null && b.id !== customer.home && hasFeature(b, "site");
       return {
@@ -389,6 +394,7 @@ async function productBranchesInfo(
         customerListed: switchable ? customer.branches.includes(b.id) : null,
         price,
         rows,
+        ...(para ? { para } : {}),
       };
     }),
   };

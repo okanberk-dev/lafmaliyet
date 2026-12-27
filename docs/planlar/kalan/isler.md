@@ -37,20 +37,6 @@ T21 → T22. Only one task at a time takes the next migration number in a reposi
 
 ## 1. Tasks
 
-### T03 `para-ve-sube-korumalari` (PANEL, large, risk high)
-**Goal.** A write never lands in the wrong branch, and stale cards cannot mark an invoice paid.
-**Files.** `src/server/assistant-ops/preview.ts:504,544` and `apply.ts:175-177`; `src/server/branch-scope.ts:582-587`; `src/lib/asilpos/day.ts` ~622-645; `src/server/data/daily-sales.ts:82-85`; `src/server/data/dataset.ts:361`; `src/app/panel/urunler/[id]/page.tsx` ~348-356 [verify].
-**Behaviour.**
-1. The invoice-paid card also stores the supplier account estimate it showed; if it changed, confirmation asks to open the card again.
-2. Till, count, cash-out and goods-entry writes require an explicit branch. First list every caller and confirm that none omits it and that the server warning has stopped; otherwise fix the caller first.
-3. `posDayTutarlari` includes refunds in the whole-unit check of a currency without decimals.
-4. `pos_mappings.legacy` is read per branch.
-5. The product card's foreign-currency row does not show the lira base price as that branch's own price.
-**Tests first.** One per point, including two branches with the same legacy key and an old tab that sends no branch.
-**Byte-identical.** Turkish day totals, month results and profit of existing data (compare a full month before and after).
-**Docs.** docs/SUBE.md, docs/ASISTAN-ISLEMLER.md section 6.
-**Risk and migration.** Point 2 can refuse a write that passes today: refuse with a sentence that says what to do. No migration.
-
 ### T16 `telefon-bildirimleri` (PANEL, medium, risk medium)
 **Goal.** Late checklists and new requests reach the right phone.
 **Files.** `src/server/notify/checklist-alerts.ts:109`, `src/server/staff-requests/push.ts`, `src/server/notify/reachable.ts:66`, `src/server/push/send.ts`, `vercel.json`, `.github/workflows/kontrol-hatirlatma.yml`.

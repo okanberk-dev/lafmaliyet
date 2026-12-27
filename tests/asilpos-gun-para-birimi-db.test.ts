@@ -6,6 +6,8 @@
 // - kabul kapısı (P12'den beri şube açılabilen birimler): KES şubesine kesirsiz KES yükü 200 ve yazılır; alansız ya da
 //   TRY yük 409 currency_mismatch (P12'den önce 503); tanınmayan kod (USD) her şubede 503 currency_not_ready
 //   (Retry-After 3600); kesirsiz birimde küsuratlı tutar 400 `{ error: "invalid", field }` (alanın yolu);
+// - önceki gün iadelerinin (mağaza kasası) küsuratlı nakdi de KES şubesinde 400; tam şilinli iade iki ondalıklı KDV'siyle
+//   geçer; TRY şubesinin kuruşlu iadesi bugünkü gibi 200;
 // - TRY şubesine KES yükü 409 currency_mismatch;
 // - biçimi bozuk kod ("try", "TRYX") 400 `{ error: "invalid", field: "currency" }`;
 // - retlerde hiçbir tabloya satır yazılmaz (gün, sürüm geçmişi, satış satırı, stok, Kasadan çıkanlar, denetim kaydı,
@@ -266,6 +268,38 @@ describe("gün yükünde para birimi, veritabanında", { skip: !SERVER_URL && "P
     assert.equal((await receive("marina", JSON.stringify(sade))).status, 200);
     assert.equal(dayHash(await reportOf("marina")), mobilHash, "cins özete girmez");
     // Altın gövdeye dönüş: Türkiye'nin özeti
+    assert.equal((await receive("marina", GOLDEN)).status, 200);
+    assert.equal(dayHash(await reportOf("marina")), STORED_HASH);
+  });
+
+  test("önceki gün iadeleri: KES şubesinde küsuratlı nakit iade 400 (alan iadeler.cash), hiçbir şey yazılmaz; tam şilinli iade iki ondalıklı KDV'siyle 200; TRY şubesinin kuruşlu iadesi 200", async () => {
+    const g = JSON.parse(GOLDEN) as { lines: { revenue: number }[] };
+    const lines = g.lines.map((l) => ({ ...l, revenue: Math.round(l.revenue) }));
+    // Kendi içinde tutan blok (Σ yol = toplam, nakit = nakit yol, Σ belge = toplam): tutarsız blok zaten yalnız kendisi düşerdi
+    const iade = (nakit: number, kart: number) => ({
+      count: 1,
+      total: nakit + kart,
+      cash: nakit,
+      payments: [
+        { name: "Nakit", zField: "cash", kind: "nakit", channel: null, count: 1, amount: nakit },
+        { name: "Kart", zField: "card", kind: "kart", channel: null, count: 1, amount: kart },
+      ],
+      vat: [{ rate: 16, base: 862.07, vat: 137.93 }],
+      docs: [{ no: "R-000001", at: "2026-10-26T10:15:00.000Z", originalDate: "2026-10-23", originalZNo: 41, reason: "beden", late: false, total: nakit + kart, lines: [{ name: "Yastık", qty: 1, amount: nakit + kart, restock: true }] }],
+    });
+    const once = await counts();
+    const onceki = await reportOf("nairobi");
+    assert.deepEqual(await receive("nairobi", kb({ currency: "KES", lines, iadeler: iade(400.5, 599.5) })), { status: 400, body: { error: "invalid", field: "iadeler.cash" }, kayit: { reason: KESIR_NEDENI, expected: "KES" } });
+    assert.deepEqual(await counts(), once, "hiçbir tabloya yazılmadı");
+    assert.deepEqual(await reportOf("nairobi"), onceki);
+    const tam = await receive("nairobi", kb({ currency: "KES", lines, iadeler: iade(400, 600) }));
+    assert.equal(tam.status, 200, JSON.stringify(tam.body));
+    const { cash, vat } = (await reportOf("nairobi")).iadeler as { cash: number; vat: { base: number }[] };
+    assert.deepEqual([cash, vat[0].base], [400, 862.07]);
+    const tr = await receive("marina", body({ iadeler: iade(112.3, 137.7) }));
+    assert.equal(tr.status, 200, JSON.stringify(tr.body));
+    assert.equal(((await reportOf("marina")).iadeler as { cash: number }).cash, 112.3);
+    // Marina'nın günü altın gövdeye döner (sonraki testler onu okur)
     assert.equal((await receive("marina", GOLDEN)).status, 200);
     assert.equal(dayHash(await reportOf("marina")), STORED_HASH);
   });

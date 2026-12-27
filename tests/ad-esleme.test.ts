@@ -6,6 +6,7 @@
 //     satırını dışarıda bırakan koşul, eylemin reddi ya da şubenin para birimine göre çözüm); liste bilinçlidir: yeni bir
 //     yazan dosya ya kapıyı kullanır ya da bu listeye gerekçesiyle eklenir.
 // (c) Satırı okuma anında ürüne bağlayan her sunucu dosyası (resolvePosLine) şubenin para birimine bakar.
+// (d) "Eski ürün" işaretini (pos_mappings.legacy) okuyan her sunucu dosyası da.
 //
 // Veritabanındaki sınama: tests/ad-esleme-yabanci-db.test.ts (Kenya şubesi var) ve tests/ad-esleme-db.test.ts (Tuzla ve
 // Marina'nın bugünkü davranışı). Çalıştırma: npx tsx --test tests/ad-esleme.test.ts
@@ -137,4 +138,12 @@ test("(c) satırı okuma anında ürüne bağlayan her sunucu dosyası şubenin 
   const files = walk("src/server").filter((f) => read(f).split("\n").some((l) => !isComment(l) && /\bresolvePosLine\(/.test(l)));
   assert.deepEqual(files.sort(), ["src/server/asilpos/ingest.ts", "src/server/data/asilpos-ikram.ts", "src/server/data/stok-defteri.ts"]);
   for (const f of files) assert.match(read(f), /\burunBaglanir\(/, `${f}: şubenin para birimine bakmıyor`);
+});
+
+// ---------------------------------------------------------------- (d) "eski ürün" işaretini okuyanlar
+
+test("(d) 'eski ürün' işaretini okuyan her sunucu dosyası şubenin para birimine bakar", () => {
+  const files = walk("src/server").filter((f) => read(f).split("\n").some((l) => !isComment(l) && /\b(?:posMappings|m)\.legacy\b/.test(l)));
+  assert.deepEqual(files.sort(), ["src/server/data/daily-sales.ts", "src/server/data/dataset.ts", "src/server/data/stok-defteri.ts"]);
+  for (const f of files) assert.match(read(f), /\b(?:urunBaglanir|yabanciParaKapsami)\(/, `${f}: şubenin para birimine bakmıyor`);
 });

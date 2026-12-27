@@ -155,10 +155,11 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   zTotals: (dates, branchId) => loadAsilposZTotals(dates, branchId),
   dailySales: async (from, to, branchId) => {
     const db = getDb();
+    const sube = (await currentBranches()).find((b) => b.id === branchId);
     const [rows, products, legacy] = await Promise.all([
       dailyBranchSalesFrom(db, from, to, branchId),
       db.select({ id: s.products.id, name: s.products.name, size: s.products.size }).from(s.products),
-      legacyPosKeys(db),
+      legacyPosKeys(db, sube),
     ]);
     const byId = new Map(products.map((p) => [p.id, p]));
     return rows.map((r) => {

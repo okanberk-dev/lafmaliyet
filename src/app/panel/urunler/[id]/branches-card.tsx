@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
+import { paraBicimi } from "@/lib/format";
 import { BOUND_BRANCHES_TEXT, boundBranchesListedText } from "@/lib/menu/branches";
 import { effectiveFromText, effectiveText, type BranchPriceRule, type SlotPrices } from "@/lib/prices/branch";
 import { pinnedOnAddText as pinnedText } from "@/lib/prices/pin";
@@ -61,6 +62,11 @@ export interface ProductBranchesInfo {
     price: (SlotPrices & { from: string | null }) | null;
     /** Bağsız kalemde panelin bu şubedeki satırları (pencere ve planlananlar); bağlı kalemde boş */
     rows: BranchPriceRule[];
+    /**
+     * Yalnız Türk lirasıyla çalışmayan şubede: para biriminin kodu. `price` ve `rows` o birimde, taban orada geçmez (`price`
+     * null: fiyat girilmemiş). Sitedeki fiyatı okunamadıysa alan yok
+     */
+    para?: string;
   }[];
 }
 
@@ -155,7 +161,10 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
         <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
           {info.branches.map((b) => {
             const planned = b.rows.filter((r) => Date.parse(r.effectiveFrom) > nowMs);
-            const canPrice = !info.bound && b.member;
+            // Yabancı para birimli şubeye şube fiyatı yazılmaz (yabanciMenuSubesiHatasi)
+            const canPrice = !info.bound && b.member && !b.para;
+            const yaz = b.para ? paraBicimi(b.para).money : undefined;
+            const tabanL = b.para ? 0 : Math.round(info.base.L * 100);
             return (
               <li key={b.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
                 <div className="min-w-0 flex-1 basis-40">
@@ -171,11 +180,11 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
                 <div className="min-w-0 basis-36 text-sm">
                   {b.price ? (
                     <>
-                      <span className="font-semibold text-ink tabular">{pricePair(b.price)}</span>
+                      <span className="font-semibold text-ink tabular">{pricePair(b.price, yaz)}</span>
                       <span className="block text-xs text-ink-mute">{b.price.from ? effectiveFromText(b.price.from) : "taban"}</span>
                     </>
                   ) : (
-                    <span className="text-xs text-ink-mute">—</span>
+                    <span className="text-xs text-ink-mute">{b.para ? "fiyat girilmemiş" : "—"}</span>
                   )}
                   {planned.length ? (
                     <ul className="mt-1 space-y-1">
@@ -183,7 +192,7 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
                         <li key={r.effectiveFrom} className="flex flex-wrap items-center gap-2">
                           <Badge tone="blue">{effectiveText(r.effectiveFrom)}</Badge>
                           <span className="tabular">
-                            {r.priceMinor === null ? "tabana döner" : `${pricePair({ M: fromMinor(r.priceMinor), L: info.base.L > 0 ? fromMinor(r.priceMinorL || Math.round(info.base.L * 100)) : 0 })}`}
+                            {r.priceMinor === null ? (b.para ? "kendi fiyatı biter" : "tabana döner") : pricePair({ M: fromMinor(r.priceMinor), L: info.base.L > 0 ? fromMinor(r.priceMinorL || tabanL) : 0 }, yaz)}
                           </span>
                           {!info.bound ? (
                             <Button size="sm" variant="ghost" onClick={() => cancel(b, r)} disabled={pending} aria-label={`${b.name} ${effectiveText(r.effectiveFrom)} fiyatını iptal et`}>

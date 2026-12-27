@@ -307,7 +307,7 @@ export function CashOutDialog({
   function askDelete() {
     if (!line) return;
     start(async () => {
-      const res = await requestCashOutChange({ op: "sil", date: null, cashOutId: line.id, line: null, message: note, clientKey });
+      const res = await requestCashOutChange({ op: "sil", date: null, cashOutId: line.id, line: null, message: note, branchId, clientKey });
       if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
       toast.success(m.cashOutDialog.silmeIstegiGonderildi(cashOutShortLabel(line, dil), money(line.amount)), { description: m.cashOutDialog.yoneticiSileneKadarSatir });
       onClose();

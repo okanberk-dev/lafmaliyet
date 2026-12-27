@@ -3,7 +3,8 @@
 // sayim-sube    Stok sayımı, "Listede olmayanlar" ve "Listeye ekle" formun gösterdiği şubeyi gönderir; sunucu onu
 //               doğrular (etkin fiziksel şube; şubesine kilitli personelde kendi şubesi) ve yazımı o şubenin kapsamında
 //               çalıştırır. Gönderim anındaki çerez (başka sekmede değişmiş olabilir) yazımın şubesini seçmez; şubeyi
-//               göndermeyen eski sekme bugünkü gibi seçili fiziksel şubeye yazar. Kasa formlarının (#12) karşılığı.
+//               göndermeyen eski sekme seçili fiziksel şubeye yazar, "Tümü"de birden çok kasa açıkken reddedilir. Kasa
+//               formlarının (#12) karşılığı.
 // secici-uyari  Kaydedilmemiş sayım varken kenar çubuğunun şube seçicisi önce sorar (ortak çıkış koruması); "Kaydetmeden
 //               geç" `?sube=` bağlantısıyla geçer, seçici onu çereze benimsetir.
 // z-boyut       Yazarkasa Z'sinin büyüklük denetimi (son 28 günün ortancası) kasanın şubesinin toplamlarıyla.
@@ -44,10 +45,10 @@ test("sayim-sube formCountError: sayım etkin fiziksel şubeye; kilitli personel
   assert.equal(formTillError("marina", BRANCHES, "tuzla"), "Hesabınız Tuzla şubesinde; Marina kasasına yazamazsınız");
 });
 
-test("sayim-sube formCountBranch: kimlik yoksa seçili fiziksel şube, varsa doğrulanır (kilit dahil)", () => {
+test("sayim-sube formCountBranch: kimlik yoksa seçili fiziksel şube (\"Tümü\"de ret), varsa doğrulanır (kilit dahil)", () => {
   const fn = fnBody(read("src/server/branch-scope.ts"), "formCountBranch");
   // Ortak kapı (formBranch; kural tablosu tests/form-sube.test.ts): kimlik yoksa seçili fiziksel şube, kilit dahil
-  assert.match(fn, /return formBranch\(raw, "count"\);/);
+  assert.match(fn, /return formBranch\(raw, "count", \{ requireExplicit: true \}\);/);
 });
 
 test("sayim-sube kayıtlar formun şubesinin kapsamında: sayım, ek kalemler (yönetici, personel), Listeye ekle", () => {

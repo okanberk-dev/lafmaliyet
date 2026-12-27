@@ -127,6 +127,21 @@ describe("mal girişi ve düzeltme", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_D
     assert.equal(stored.enteredUnit, "KG");
   });
 
+  test("\"Tümü\"de şubesi gelmeyen mal girişi reddedilir, hiçbir şubeye yazılmaz; seçili şubede o şubeye", async () => {
+    const satirlar = () => db.select({ id: s.stockEntries.id, branchId: s.stockEntries.branchId }).from(s.stockEntries).orderBy(s.stockEntries.id);
+    const once = await satirlar();
+    const giris = { kind: "giris" as const, date: TODAY, lines: [line(0.1)], note: null, supplier: null };
+    for (const branchId of [undefined, null]) {
+      assert.deepEqual(await actions.addStockEntries({ ...giris, clientKey: crypto.randomUUID(), branchId }), { ok: false, error: "Hangi şubeye yazılsın? Şubeyi seçin" });
+    }
+    assert.deepEqual(await satirlar(), once);
+    const { withBranchScope } = await import("../src/server/branch-scope");
+    assert.deepEqual(await withBranchScope("marina", () => actions.addStockEntries({ ...giris, clientKey: crypto.randomUUID() })), { ok: true, data: { count: 1, repeated: false } });
+    const yeni = (await satirlar()).slice(once.length);
+    assert.deepEqual(yeni.map((r) => r.branchId), ["marina"]);
+    await db.delete(s.stockEntries).where(eq(s.stockEntries.id, yeni[0].id));
+  });
+
   test("yönetici: tutarlı geçmiş gün girişi, düzeltme (nedenle), tekrar güvenli, iptal; Gelir-gider değişmez", async () => {
     const model0 = await dataset.loadModel();
     const cogs0 = model0.pnlMonth("2026-12").cogs;

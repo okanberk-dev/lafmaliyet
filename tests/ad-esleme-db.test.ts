@@ -207,6 +207,24 @@ describe("ad eşlemesi: Tuzla ve Marina'nın bugünkü davranışı", { skip: !U
     assert.equal(await hafiza(o.db, "BASKA AD"), undefined);
   });
 
+  test("eski ürün işareti işletme geneli: iki şubede de ürünsüz geçen ada Marina'da denince Tuzla'da da geçer, Tuzla'da geri alınınca ikisinde de kalkar", async () => {
+    // Ad hafızası şubesizdir (docs/SUBE.md › Ad eşlemesi ve yabancı şube): Tuzla ile Marina ayrılmaz
+    const [tuzla] = await listeYaz(o.db, "tuzla", "2026-12", [{ posName: "KEKS" }]);
+    await gunYaz(o.db, "marina", "2026-12-05", [{ posName: "KEKS" }]);
+    const { loadAsilposCard } = await import("../src/server/asilpos/status");
+    const isaret = async () => ({
+      tuzla: (await o.withBranchScope("tuzla", () => o.dataset.loadDataset())).salesLines.map((l) => l.legacy ?? false),
+      marina: (await o.withBranchScope("marina", () => o.dataset.loadDataset())).salesLines.map((l) => l.legacy ?? false),
+      marinaKarti: (await loadAsilposCard(o.db, "marina", new Date(SIMDI))).unmatchedCount,
+    });
+    assert.deepEqual(await isaret(), { tuzla: [false], marina: [false], marinaKarti: 1 });
+    assert.deepEqual(await o.withBranchScope("marina", () => o.sales.setLegacyMatch({ month: "2026-12", posName: "KEKS", lineId: null })), { ok: true, data: null });
+    assert.deepEqual(await isaret(), { tuzla: [true], marina: [true], marinaKarti: 0 });
+    assert.equal((await o.sales.setLineMatch(tuzla.id, null, false)).ok, true);
+    assert.deepEqual(await isaret(), { tuzla: [false], marina: [false], marinaKarti: 1 });
+    assert.equal(await hafiza(o.db, "KEKS"), undefined);
+  });
+
   test("Panelde ürün aç (siteden), Tümü'de: kalemle gelen iki şubenin satırları, ad hafızası ve ayın iki şubedeki eski kasa satırları", async () => {
     await gunYaz(o.db, "marina", "2026-12-01", [{ posName: "HİNDİ SANDVİÇ", siteMenuId: "mnu-0500", slot: "M" }]);
     await gunYaz(o.db, "tuzla", "2026-12-02", [{ posName: "HINDI (ESKI AD)", siteMenuId: "mnu-0500", slot: "M" }]);

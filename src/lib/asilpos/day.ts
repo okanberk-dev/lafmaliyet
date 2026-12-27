@@ -558,7 +558,8 @@ const iadeDocSchema = z.object({
  * düşer (src/lib/asilpos/prefill.ts). Kişi ve alıcı gelmez.
  *
  * Kendi içinde tutarlı olmalı (iadeTutarsizligi): Σ yol = toplam, nakit = nakit yolların toplamı, Σ belge = toplam (belge
- * listesi kesildiyse ≤). Bozuk ya da tutarsız blok yalnız kendisi düşer (soft; günlükte nedeniyle), gün reddedilmez
+ * listesi kesildiyse ≤). Bozuk ya da tutarsız blok yalnız kendisi düşer (soft; günlükte nedeniyle), gün reddedilmez.
+ * İstisna: tutan ama küsuratlı blok kesirsiz para biriminde günü reddettirir (posDayTutarlari)
  */
 const iadelerObject = z.object({
   count: count,
@@ -621,13 +622,15 @@ const Z_TUTAR_ALANLARI = ["zTotal", "cash", "card", "mealCard", "online", "other
 /**
  * Günün kasa raporuna, satışlara, kasadan çıkanlara ve Aylık harcamalar'a yazılan tutarları, alan yoluyla ("z.zTotal",
  * "lines.3.revenue"): Z'nin tutar alanları, ödemeler, satış satırlarının cirosu, kasa hareketleri, şirket kartı harcamaları
- * (Aylık harcamalar'a yazılır; küsuratlı kayıt sonra düzenlenemezdi) ve yazarkasadan geçmeyen. Türkiye'nin cihaz alanları
- * (`bankPos`, `okc`) yok: ülkesi TR olmayan şubede gelmez, kasa da kesirsiz birimde tam sayıya zorlar. KDV dökümü
- * (`z.vat`) yok: kasanın hesap sözleşmesinde KDV iki ondalıklıdır. Kesirsiz para biriminde (KES) alım bunların tam
- * sayı olduğunu denetler (src/server/asilpos/ingest.ts, kesirAsar): otomatik kasa raporu kasa formundan geçmeden yazılır,
- * küsuratlı tutar yazılsaydı personelin sonraki düzeltmesi KESIRSIZ_TUTAR ile takılırdı. Boş alan (null, gelmeyen) yok
+ * (Aylık harcamalar'a yazılır; küsuratlı kayıt sonra düzenlenemezdi), yazarkasadan geçmeyen, ödeme iptalleri ve önceki gün
+ * iadelerinin toplamı, nakdi ve yolları (iadenin nakdi otomatik raporda "Gün içinde çıkan"a girer). Türkiye'nin cihaz
+ * alanları (`bankPos`, `okc`) yok: ülkesi TR olmayan şubede gelmez, kasa da kesirsiz birimde tam sayıya zorlar. KDV dökümü
+ * (`z.vat`, `iadeler.vat`) yok: kasanın hesap sözleşmesinde KDV iki ondalıklıdır; iadenin belgeleri de yok, yalnız gösterilir.
+ * Kesirsiz para biriminde (KES) alım bunların tam sayı olduğunu denetler (src/server/asilpos/ingest.ts, kesirAsar): otomatik
+ * kasa raporu kasa formundan geçmeden yazılır, küsuratlı tutar yazılsaydı personelin sonraki düzeltmesi KESIRSIZ_TUTAR ile
+ * takılırdı. Boş alan (null, gelmeyen) yok
  */
-export function posDayTutarlari(day: Pick<PosDayPush, "z" | "payments" | "lines" | "cashMoves" | "offDevice" | "companyCardExpenses">): [string, number][] {
+export function posDayTutarlari(day: Pick<PosDayPush, "z" | "payments" | "lines" | "cashMoves" | "offDevice" | "companyCardExpenses" | "refunds" | "iadeler">): [string, number][] {
   const out: [string, number][] = [];
   const ekle = (yol: string, v: number | null | undefined) => {
     if (typeof v === "number") out.push([yol, v]);
@@ -638,6 +641,11 @@ export function posDayTutarlari(day: Pick<PosDayPush, "z" | "payments" | "lines"
   day.cashMoves?.forEach((m, i) => ekle(`cashMoves.${i}.amount`, m.amount));
   day.companyCardExpenses?.forEach((m, i) => ekle(`companyCardExpenses.${i}.amount`, m.amount));
   if (day.offDevice) for (const k of ["card", "cash", "cardTips"] as const) ekle(`offDevice.${k}`, day.offDevice[k]);
+  day.refunds?.forEach((r, i) => ekle(`refunds.${i}.amount`, r.amount));
+  if (day.iadeler) {
+    for (const k of ["total", "cash"] as const) ekle(`iadeler.${k}`, day.iadeler[k]);
+    day.iadeler.payments.forEach((p, i) => ekle(`iadeler.payments.${i}.amount`, p.amount));
+  }
   return out;
 }
 

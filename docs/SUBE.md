@@ -474,9 +474,9 @@ ve yalnız kendi şubesinin perakende kataloğuna bağlanır; o satır panelin �
 | Elle bağlama | Yabancı şubenin satırına ürün, "hizmet" ya da "eşleşmeyi kaldır" yazılmaz; yalnız o şubede geçen bir adı eşlemek, onu ürün açarak bağlamak, siteden ürün açmak, Kasada var'dan panele almak ya da yerel ürüne bağlamak da reddedilir. Ret metni: "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, kasanın gönderdiği kimlikle şubenin kataloğuna bağlanır." (rakamsız, "₺" ve "TL" yok). Aynı istekte Türkiye satırı da varsa istek bütün olarak reddedilir |
 | Satışlar'da elle girilen satır (P10a, 0.90.0) | Yabancı şubede yazılır (şubenin para biriminde, KES kuruşsuz) ama ad hafızası uygulanmaz: satır ürünsüz kalır. Ürün seçici ve "Yeni ürün aç" o şubede yok |
 | Ad hem Türkiye'de hem yabancı şubede geçiyorsa | Eşleme yazılır (hafıza işletme genelidir) ama yalnız Türkiye satırlarına uygulanır |
-| Okurken çözümleme | Kasa ikramı ve stok defteri saklanan bağı olmayan satırı okurken çözer: yabancı şubede çözmez. "Tümü"de iki kasa birlikte okunsa da Nairobi'nin satırı Tuzla'nın ürününe düşmez |
+| Okurken çözümleme | Kasa ikramı ve stok defteri saklanan bağı olmayan satırı okurken çözer: yabancı şubede çözmez. "Tümü"de iki kasa birlikte okunsa da Nairobi'nin satırı Tuzla'nın ürününe düşmez. "Eski ürün" işareti de yabancı şubenin satırında okunmaz: AsilPOS kartı, veri kümesi, asistan ve stok defteri o satırı eşleşmemiş sayar |
 | Kasada var | "Tümü"de listede ve sayaçta yalnız ana para birimindeki kasaların ürünleri (`kapsamKasalari`) |
-| Ad hafızası | `pos_mappings` işletme geneli kalır (şube sütunu yok, göç yok) |
+| Ad hafızası | `pos_mappings` işletme geneli kalır (şube sütunu yok, göç yok); "eski ürün" işareti de öyle: Marina'da denince Tuzla'da da geçer, geri alınınca ikisinde de kalkar |
 
 Kural tek yerde, şubenin para birimindedir: para birimi Türk lirası olan (ya da boş bırakılan) şubenin satırı bağlanır,
 başka para birimiyle çalışanınki bağlanmaz. Satırı ürüne bağlayan her yol aynı kapıdan geçer. Kural yalnız yabancı şubenin
@@ -504,7 +504,7 @@ Eklenen yalnız şube kütüğü okumalarıdır (`tests/ad-esleme-sorgu-db.test.
 Testler: `tests/ad-esleme-db.test.ts` bugünkü Tuzla ve Marina davranışını sabitler (taban dalda da geçer),
 `tests/ad-esleme-yabanci-db.test.ts` Kenya şubesiyle bütün yolları dener, `tests/ad-esleme-sorgu-db.test.ts` yukarıdaki
 okuma sayılarını denetler, `tests/ad-esleme.test.ts` kaynağı tarar: ürüne bağ yazan her dosya ve işlev kapıdan geçer, okurken
-çözen her dosya `urunBaglanir`'ı sorar, kaynakta `para-kapsamı: P7` işareti kalmadı.
+çözen her dosya `urunBaglanir`'ı sorar, "eski ürün" işaretini okuyan dosyalar bilinen listededir ve şubenin para birimine bakar, kaynakta `para-kapsamı: P7` işareti kalmadı.
 
 ### Telefonda üst çubuk
 
@@ -643,7 +643,7 @@ kullanmaz" uyarısı yok; FIFO havuzu şubenin ve işletme genelinin faturaları
 
 | Kayıt | Şube |
 |---|---|
-| Kasa raporu, kasadan çıkan para | Formun gösterdiği kasa: sayfa açılırken seçili şube (kasadan çıkanın harcaması da o şubenin). "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa form çizilmez, önce **"Hangi şubenin kasası?"** sorulur (şube kapsamı C; önceden sessizce Tuzla'nın formu açılıyordu); tek kasada o kasa. Form kasanın kimliğini gönderir; gönderim anındaki seçim değil o yazılır ([aşağıda](#kasa-raporu-tümüde-20-kasım-2026)). "Kasayı sayan" listesi o kasayı sayabilecekler: yönetici, şubesiz personel, şubenin personeli ve son 60 günde o kasayı saymış olan. Mağazanın ve yurt dışı şubesinin kasasında yalnız o şubenin hesapları ve şubelerinde o şube olan sınırlı yöneticiler (bütün şubeleri gören yöneticiler yalnız kendi aralarında listede); listede olmayan hesap kimlikle de yazılmaz ([ROLLER.md](ROLLER.md#mağaza-ile-kafelerin-ayrılığı)) |
+| Kasa raporu, kasadan çıkan para | Formun gösterdiği kasa: sayfa açılırken seçili şube (kasadan çıkanın harcaması da o şubenin). "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa form çizilmez, önce **"Hangi şubenin kasası?"** sorulur (şube kapsamı C; önceden sessizce Tuzla'nın formu açılıyordu); tek kasada o kasa. Form kasanın kimliğini gönderir; gönderim anındaki seçim değil o yazılır ([aşağıda](#kasa-raporu-tümüde-20-kasım-2026)). Şubeyi göndermeyen eski sekme seçili fiziksel şubeye yazar, "Tümü"de birden çok kasa açıkken reddedilir; var olan kasadan çıkan satırın düzeltmesi ve silme isteği satırın kendi şubesinde kalır. "Kasayı sayan" listesi o kasayı sayabilecekler: yönetici, şubesiz personel, şubenin personeli ve son 60 günde o kasayı saymış olan. Mağazanın ve yurt dışı şubesinin kasasında yalnız o şubenin hesapları ve şubelerinde o şube olan sınırlı yöneticiler (bütün şubeleri gören yöneticiler yalnız kendi aralarında listede); listede olmayan hesap kimlikle de yazılmaz ([ROLLER.md](ROLLER.md#mağaza-ile-kafelerin-ayrılığı)) |
 | Tedarikçiye kasadan ödeme (yeni Teslim satırı) | Pencerede seçilen kasa: varsayılanı seçili fiziksel şube (tek kasa açıksa o). "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa varsayılan yok, şube seçilmeden kaydedilmez; sunucu da seçimsiz kaydı reddeder (`chooseTill`, denetim 21 Kasım #31). Var olan satır listesinde her satır kasasının şubesini yazar |
 | Ay bilgisi (ciro, açık gün, indirim, ödenmez, ay notu; Satışlar ve Gelir-gider) | **Formun gösterdiği şubenin** ay satırı: form şubenin kimliğini gönderir, gönderim anındaki seçim değil o yazılır (`formBranch(…, "sales")`; 24 Kasım şube kapsamı). Etkin fiziksel şube olmalı: online kanal seçiliyken ay yazılmaz (kanalın kasa satışı yok; önceden ay "online" şubesine iniyordu), Satışlar'da İçe aktar ve ay formu yerine "kasa satışı yok" satırı çıkar, Gelir-gider'in ay hücreleri kilitlidir (`monthWriteLock`). Önceden Gelir-gider'in ciro, açık gün ve ay notu hücreleri şubesiz yazıyor, her şubede Tuzla'nın satırını eziyordu (denetim 21 Kasım #6). Birden çok kasa açıkken "Tümü"de Gelir-gider'in ciro, açık gün **ve ay notu** kilitlidir ("şubeyi seçin"; sunucu da reddeder): hücre şubelerin toplamını gösterir, yazılan Tuzla'nın ayına inip öteki şubenin cirosunu iki kez saydırırdı; ay notu da artık sessizce Tuzla'ya inmez. Tek kasa açıkken "Tümü" o kasadır, yazılır (`monthWriteBranch`). Satışlar'ın ay formu da birden çok kasa açıkken "Tümü"de çizilmez, yerinde "Hangi şubenin ay bilgisi?" sorusu çıkar (25 Kasım 2026; önceden form başlığında Tuzla yazıp Tuzla'nın ayına yazıyordu, Gelir-gider'le aynı kural değildi). Tek kasa açıkken form o kasanındır, liste ↔ POS kutusu çıkmaz (denetim 13 Kasım HM-02). Şubeyi göndermeyen eski sekme tek şube seçiliyken o şubeye yazar, "Tümü"de birden çok kasa açıkken reddedilir |
 | Satışlar › Satır ekle (eski kasa listesi dosya yüklemesi MK4-c'de kalktı) | Formun gösterdiği şubenin satırı (`formBranch(…, "sales")`). "Tümü"de birden çok kasa açıkken pencere şubeyi sorar, varsayılan yok; ayı AsilPOS'tan gelen şube listede yer almaz (bugün "Tümü"de yalnız Tuzla kalır). Düzeltilen satır kendi şubesinde kalır |
@@ -652,7 +652,7 @@ kullanmaz" uyarısı yok; FIFO havuzu şubenin ve işletme genelinin faturaları
 
 | Kayıt | Şube |
 |---|---|
-| Stok sayımı, zayi | Seçili **fiziksel** şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sayım formu çizilmez, önce **"Hangi şubeyi sayıyorsunuz?"** sorulur (şube kapsamı C), tek kasada o kasa. **Zayi ve ikram** formun şubesine (`formBranch(…, "waste")`, 24 Kasım şube kapsamı): kayıt ve geç kayıt isteği formun gösterdiği şubeyi gönderir; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa form şubeyi sorar (varsayılan yok, şubesiz kayıt reddedilir), başlık birden çok kasa açıkken şubeyi yazar ("Tuzla · Zayi & ikram"); sayfanın kilidi de formun şubesinin. Stok sayımı başlığı birden çok açık şube varken hangi şubenin sayıldığını yazar. Sayımın **"Listede olmayanlar"ı** (ek kalemler) da şubenin: okuma, eşleme, silme ve kayıt o şubenin listesiyle, "Tümü" bütün şubelerinkini toplar (`stock_extras.branch_id`, migration 0059; eski satırlar Tuzla'nın). Önceden liste şubesizdi: Marina'nın formu Tuzla'nın ek kalemlerini gösteriyor, aynı adlı kalemi ezip fiyatsız olanı siliyordu (denetim 21 Kasım #19/#24). Yalnız yeni kalemin fiyatını bulan geçmiş işletme genelidir (fiyat şubeye göre değişmez; iş türü ya da para birimi başka olan şubenin fiyatı okunmaz). Stok sayımı kapalı olan şubede (mağaza, yurt dışı) ek kalem de "Listeye ekle" de reddedilir. Kaydedilmemiş sayımın bu cihazdaki taslağı da şube başına (anahtar `laf:sayim-taslak:<şube>:<ay>`, taslak şubesini de yazar): bir şubenin taslağı öbür şubenin formunda önerilmez, oraya kaydedilmez (#8). Şubesiz eski anahtardaki taslak hangi şubenin olduğu bilinmediği için okunmaz. **Sayım formu şubesini taşır** (kasa formları gibi): sayım, ek kalemler ve "Listeye ekle" formun gösterdiği şubeyi gönderir, sunucu onu doğrular (etkin fiziksel şube; şubesine kilitli personelde yalnız kendi şubesi, `formCountBranch` › `formCountError`) ve yazımı o şubenin kapsamında çalıştırır. Önceden kayıt gönderim anındaki çereze iniyordu: başka sekmede seçici Marina'ya geçince açık kalan Tuzla sayımı Marina'ya yazılıyordu. Şubeyi göndermeyen eski sekme seçili fiziksel şubeye yazar |
+| Stok sayımı, zayi | Seçili **fiziksel** şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sayım formu çizilmez, önce **"Hangi şubeyi sayıyorsunuz?"** sorulur (şube kapsamı C), tek kasada o kasa. **Zayi ve ikram** formun şubesine (`formBranch(…, "waste")`, 24 Kasım şube kapsamı): kayıt ve geç kayıt isteği formun gösterdiği şubeyi gönderir; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa form şubeyi sorar (varsayılan yok, şubesiz kayıt reddedilir), başlık birden çok kasa açıkken şubeyi yazar ("Tuzla · Zayi & ikram"); sayfanın kilidi de formun şubesinin. Stok sayımı başlığı birden çok açık şube varken hangi şubenin sayıldığını yazar. Sayımın **"Listede olmayanlar"ı** (ek kalemler) da şubenin: okuma, eşleme, silme ve kayıt o şubenin listesiyle, "Tümü" bütün şubelerinkini toplar (`stock_extras.branch_id`, migration 0059; eski satırlar Tuzla'nın). Önceden liste şubesizdi: Marina'nın formu Tuzla'nın ek kalemlerini gösteriyor, aynı adlı kalemi ezip fiyatsız olanı siliyordu (denetim 21 Kasım #19/#24). Yalnız yeni kalemin fiyatını bulan geçmiş işletme genelidir (fiyat şubeye göre değişmez; iş türü ya da para birimi başka olan şubenin fiyatı okunmaz). Stok sayımı kapalı olan şubede (mağaza, yurt dışı) ek kalem de "Listeye ekle" de reddedilir. Kaydedilmemiş sayımın bu cihazdaki taslağı da şube başına (anahtar `laf:sayim-taslak:<şube>:<ay>`, taslak şubesini de yazar): bir şubenin taslağı öbür şubenin formunda önerilmez, oraya kaydedilmez (#8). Şubesiz eski anahtardaki taslak hangi şubenin olduğu bilinmediği için okunmaz. **Sayım formu şubesini taşır** (kasa formları gibi): sayım, ek kalemler ve "Listeye ekle" formun gösterdiği şubeyi gönderir, sunucu onu doğrular (etkin fiziksel şube; şubesine kilitli personelde yalnız kendi şubesi, `formCountBranch` › `formCountError`) ve yazımı o şubenin kapsamında çalıştırır. Önceden kayıt gönderim anındaki çereze iniyordu: başka sekmede seçici Marina'ya geçince açık kalan Tuzla sayımı Marina'ya yazılıyordu. Şubeyi göndermeyen eski sekme seçili fiziksel şubeye yazar; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa reddedilir (mal girişi de) |
 
 ### Yazarken hangi şube: gider, personel ve öteki kayıtlar
 
@@ -675,9 +675,11 @@ kullanmaz" uyarısı yok; FIFO havuzu şubenin ve işletme genelinin faturaları
 **Ortak kapı** (`formBranch(raw, tür)`, `src/server/branch-scope.ts`; kural saf `pickFormBranch`, `src/lib/branches.ts`;
 24 Kasım 2026 şube kapsamı): kasa, sayım, zayi, satış ve gider yazımları formun gönderdiği şubeyi aynı kapıdan geçirir.
 Kimlik türüne uymalı (kasa, sayım, zayi ve satışta etkin fiziksel şube; giderde etkin şube ya da `isletme`), şubesine
-kilitli personelde kendi şubesi; değilse yazım reddedilir. Kimliği göndermeyen eski sekme bugünkü kurala düşer;
-`requireExplicit` ile (satış, zayi) "Tümü"de birden çok kasa açıkken reddedilir ("Hangi şubeye yazılsın? Şubeyi seçin"),
-sessizce Tuzla'ya inmez. (Kapsamla silen yazım, Satışlar › Ayı temizle, MK4-c'de kalktı; `assertShownScope` kaldı, çağıranı yok.)
+kilitli personelde kendi şubesi; değilse yazım reddedilir. Kimliği göndermeyen eski sekme seçili fiziksel şubeye yazar;
+"Tümü"de birden çok kasa açıkken reddedilir ("Hangi şubeye yazılsın? Şubeyi seçin"), sessizce Tuzla'ya inmez
+(`requireExplicit`: satış, zayi, kasa raporu, sayım, kasadan çıkan, kapalı gün, mal girişi). Ret sunucu günlüğüne yazılır
+(`[şube] şube göndermeyen yazım reddedildi`). Var olan kasadan çıkan satırın düzeltmesi ve silme isteği şubeyi sormaz
+(`satirVar`): satır kendi şubesinde kalır. (Kapsamla silen yazım, Satışlar › Ayı temizle, MK4-c'de kalktı; `assertShownScope` kaldı, çağıranı yok.)
 Karaokenin şubesi şube özelliğinden okunur (`karaokeBranchOf`, sahibin varsayılanı Tuzla; aşağıda "Şube özellikleri");
 kitlesi yönetici, şubesiz personel ve o şubenin personeli (`featureAudience`).
 
@@ -1333,7 +1335,7 @@ Kasa raporu şube başınadır: günün raporu, devir zinciri, yazarkasa Z sıra
   şubesine kilitli personelde yalnız kendi şubesi, `formTillBranch` › `formTillError`) ve yazımı o kasanın kapsamında
   çalıştırır (`withBranchScope`: kapı, kilit ve okumalar da o şubenin). Çerez sekmeler arasında ortaktır: önceden başka
   sekmede seçici Marina'ya geçince açık kalan Tuzla formu Marina'ya yazıyordu. Kimliği göndermeyen eski sekme seçili
-  kasaya yazar. Form anahtarı kasayı da taşır: seçici değişince yarım form öbür kasada kalmaz.
+  kasaya yazar, "Tümü"de birden çok kasa açıkken reddedilir. Form anahtarı kasayı da taşır: seçici değişince yarım form öbür kasada kalmaz.
 - **Bugün'ün kasa satırları** ve **zil** aynı kasayı okur: "Tümü"de birden çok kasa açıkken her şube ayrı, değilse tek
   kasa (`currentTillBranch`). Online kanal seçiliyken 27 Kasım'dan beri kasa satırı yok, Bugün "Bu kanalın kasası ve
   stoğu yok" der ([Şube ayrımı › Ayarsız sızıntılar](#ayarsız-sızıntılar-parça-2); önceden Tuzla'nın kasası görünüyordu). Önceden Bugün online kanalda şubesiz okuyup `online`
@@ -1736,7 +1738,7 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
 - **Şubeye eklerken fiyat** (P5-Ş1, P5-Ş1-b, P5-Ş1-c): aşağıda, "Hangi şubede satılacak: şubeye eklerken fiyat".
 ### Hangi şubede satılacak: ürün kartı › Satıldığı şubeler
 
-- **Ürün kartı › Satıldığı şubeler:** şube şube menüde mi, müşteri menüsünde mi, şubedeki fiyat. **Bağsız** üründe
+- **Ürün kartı › Satıldığı şubeler:** şube şube menüde mi, müşteri menüsünde mi, şubedeki fiyat (Türk lirasıyla çalışmayan şubede yalnız şubenin kendi fiyatı, kendi para biriminde; yoksa "fiyat girilmemiş"). **Bağsız** üründe
   şubenin menüsüne alma ya da çıkarma (satır silinmez, `on_menu = false`: kasa "kaldırıldı"yı okur) ve **şube fiyatı**
   buradan, yalnız panelde (`sale_item_branch_prices`, `source = 'panel'`; Tuzla dahil her şube). **Bağlı** üründe salt
   okunur, nedeni yazılı: şubeleri sitenin durumunu izler (§8.1); şube fiyatı Fiyatlar › Şube fiyatı'ndan önce siteye.
@@ -2300,8 +2302,6 @@ süzülmesini ve şube görünümünde maliyeti kurdu. Şube başına eski kasa 
 - **Faturanın şubesi** kuruldu (25 Kasım 2026, aşağıda): şubenin faturası Gelir-gider'de şubenin harcama hücresinde.
   Mal maliyeti tek şubede yine reçeteden (mal faturası bilgi satırında); faturayı şubenin mal maliyetine katmak sayım ve
   devrin şube başına olmasını ister.
-- **Kasa, sayım, kasadan çıkan ve kapalı gün** şube göndermeyen yazımda (eski sekme) "Tümü"de hâlâ Tuzla'ya iner; her
-  biri sunucu günlüğüne uyarı yazar (`[şube] … şube göndermedi`). Eski sekmeler bitince `requireExplicit` açılabilir.
 - **Tükendi** sitenin sözleşmesinde şubesiz: şubeye kilitli personelin Tükendi'si bütün şubelerde kapanır. Bu, "kilitli
   hesap başka şubeye yazamaz" kuralının bilinen istisnasıdır; pencere önce onay ister, işlem geçmişi yeri
   ("laffogato.net, uygulama ve QR menü") yazar. Site şube başına durum tutunca kapanır.

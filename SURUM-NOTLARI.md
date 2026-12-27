@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.180.1 (27 Aralık 2026)
+
+- "Tümü" seçiliyken hangi şubeye ait olduğu bilinmeyen kasa raporu, sayım, kasadan çıkan, kapalı gün ve mal girişi artık sessizce Tuzla'ya yazılmaz: ekran şubeyi seçmenizi ister, hiçbir şey kaydedilmez.
+- Asistanın "fatura ödendi" kartı açıkken tedarikçinin hesabındaki ödeme ya da faturanın tutarı değişirse onay durur ve kartı yeniden istemenizi söyler; ödenmemiş fatura yanlışlıkla ödendi görünmez.
+- Ürün kartında, başka para birimiyle çalışan şubenin satırı artık Türk lirası fiyatı göstermez: şubenin kendi fiyatı varsa o, yoksa "fiyat girilmemiş" yazar. Toplu fiyat değiştirmede bu şubeler listeden çıktı.
+- Türkiye'de "eski ürün" diye bıraktığınız bir ad, başka para birimiyle çalışan şubede artık eşleşmiş sayılmaz. O şubede kasadan küsuratlı gelen iade de öbür tutarlar gibi geri çevrilir.
+
 ## 0.180.0 (27 Aralık 2026)
 
 - Bölümlere ayrılmış depoda tam sayım sürerken mal girip çıktıysa o mal artık iki kez sayılmaz. Rakamı tutmayan ürün sayımın dışında kalır, stoğu değişmez; onay ekranı hangileri olduğunu yazar.

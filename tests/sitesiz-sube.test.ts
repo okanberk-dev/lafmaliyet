@@ -209,6 +209,49 @@ test("tarama: ürün kartı › Satıldığı şubeler sitesiz şube seçiliyken
   assert.match(html(ProductBranchesCard, { info: info({ bound: false, customerSwitch: false }) }), /hayır \(siteye bağlı değil\)/);
 });
 
+/** "Satıldığı şubeler"in tek şubelik kartı; `satir` kartın yalnız şube satırının metni (fiyat, düğmeler, anahtar) */
+type KartSubesi = Parameters<typeof ProductBranchesCard>[0]["info"]["branches"][number];
+const kart = (sube: Partial<KartSubesi>, o: { bound?: boolean; L?: number } = {}) => ({
+  info: {
+    productId: 1,
+    saleItemId: 1,
+    name: "Latte",
+    bound: o.bound ?? false,
+    siteVisible: false,
+    base: { M: 190, L: o.L ?? 0 },
+    defaultEffective: "2026-12-02T02:00:00.000Z",
+    now: "2026-12-01T10:00:00.000Z",
+    branches: [{ id: "x", name: "X", member: true, onMenu: true, customerMenu: false, customerListed: null, price: null, rows: [], ...sube }],
+  },
+});
+const satir = (...a: Parameters<typeof kart>) => html(ProductBranchesCard, kart(...a)).replace(/^.*şubede menüde/, "").trim();
+const DUN = "2026-11-30T02:00:00.000Z";
+/** Anı gelmemiş satırlar: yarın M fiyatı (kendi L'si yok), öbür gün "tabana dön" */
+const planli = (priceMinor: number) => [
+  { priceMinor, priceMinorL: 0, effectiveFrom: "2026-12-02T02:00:00.000Z" },
+  { priceMinor: null, priceMinorL: 0, effectiveFrom: "2026-12-03T02:00:00.000Z" },
+];
+
+test("ürün kartı › Satıldığı şubeler: para birimi başka şubede lira tabanı ve fiyat düğmesi yok, kendi fiyatı kendi para biriminde", () => {
+  const mombasa = { id: "mombasa", name: "Mombasa", para: "KES" };
+  // Fiyatı yok; oradan çıkarma anahtarı açık
+  assert.equal(satir(mombasa), "Mombasa fiyat girilmemiş Menüde Latte Mombasa menüsünde Menüde");
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ProductBranchesCard, kart(mombasa))), /role="switch"[^>]* disabled=""/);
+  // Kendi fiyatı; tabanın L'si (220 ₺) ne fiyatta ne planlı satırda
+  const kendi = satir({ ...mombasa, price: { M: 450, L: 0, from: DUN }, rows: planli(48_000) }, { L: 220 });
+  assert.match(kendi, /^Mombasa 450 KES 30 Kasım 05:00'ten 2 Aralık 05:00 480 KES İptal 3 Aralık 05:00 kendi fiyatı biter İptal Menüde /);
+  assert.doesNotMatch(kendi, /₺|taban|220/);
+  assert.match(satir({ ...mombasa, price: { M: 450, L: 520, from: DUN } }, { L: 220 }), /^Mombasa 450 KES \/ 520 KES /);
+});
+
+test("ürün kartı › Satıldığı şubeler: Türk lirası şubelerinin satırı bugünkü gibi (taban, tabandan gelen L, okunamayan fiyat, düğme)", () => {
+  const tuzla = { id: "tuzla", name: "Tuzla", price: { M: 190, L: 220, from: null } };
+  assert.equal(satir(tuzla, { L: 220 }), "Tuzla 190 ₺ / 220 ₺ taban Şube fiyatı Menüde Latte Tuzla menüsünde Menüde");
+  const marina = satir({ name: "Marina", price: { M: 205, L: 220, from: DUN }, rows: planli(21_000) }, { L: 220 });
+  assert.match(marina, /^Marina 205 ₺ \/ 220 ₺ 30 Kasım 05:00'ten 2 Aralık 05:00 210 ₺ \/ 220 ₺ İptal 3 Aralık 05:00 tabana döner İptal Şube fiyatı Menüde /);
+  assert.equal(satir({ name: "Marina" }, { bound: true }), "Marina — Menüde Latte Marina menüsünde Menüde");
+});
+
 test("tarama: Siparişler'in 'bu şubede kullanılmıyor' ekranı site sözü taşımaz", () => {
   const on = BRANCHES.filter((b) => b.kind === "fiziksel" && b.id !== "kadikoy").map((b) => ({ id: b.id, name: b.name }));
   for (const admin of [true, false]) yasakYok(html(FeatureOff, { title: "Siparişler bu şubede kullanılmıyor", path: "/panel/siparisler", on, locked: false, admin }), `yönetici ${admin}`);

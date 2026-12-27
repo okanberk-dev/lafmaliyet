@@ -111,18 +111,18 @@ test("#12 formTillError: formun kasası etkin fiziksel şube; kilitli personel y
   assert.match(formTillError("marina", BRANCHES, "tuzla")!, /Hesabınız Tuzla şubesinde; Marina kasasına yazamazsınız/);
 });
 
-test("#12 formTillBranch: kimlik yoksa seçili kasa, varsa doğrulanır (kilit dahil)", () => {
+test("#12 formTillBranch: kimlik yoksa seçili kasa (\"Tümü\"de ret), varsa doğrulanır (kilit dahil)", () => {
   const scope = read("src/server/branch-scope.ts");
   const fn = scope.slice(scope.indexOf("export async function formTillBranch"));
   // Ortak kapı (formBranch; kural tablosu tests/form-sube.test.ts): kimlik yoksa seçili fiziksel şube
-  assert.match(fn, /return formBranch\(raw, "till"\);/);
+  assert.match(fn, /return formBranch\(raw, "till", \{ requireExplicit: !opts\.satirVar \}\);/);
   const gate = scope.slice(scope.indexOf("export async function formBranch(raw: string | null | undefined, kind: FormBranchKind"));
   // Kilit ve kişinin görebildiği şubeler tek okumadan (gorunurSubeler: kilit lockedBranch'ten; KP-56 kural b)
   assert.match(gate, /gorunurSubeler\(\)/);
   assert.match(gate, /const \{ subeler: known, kilit: lock \} = g;/);
   assert.match(scope, /const kilit = await lockedBranch\(kutuk\);/);
   assert.match(gate, /const secim = \{ raw, kind, scope, known, lock[^\n]*\n\s+const picked = pickFormBranch\(secim\);/);
-  assert.match(gate, /if \("error" in picked\)\s+throw new UserError\(/);
+  assert.match(gate, /if \("error" in picked\) \{\n[^\n]*\n[^\n]*\n\s+throw new UserError\(/);
 });
 
 test("#12 yazımlar formun kasasının kapsamında: rapor, istekler, geç rapor ve kasadan çıkan", () => {
@@ -137,8 +137,8 @@ test("#12 yazımlar formun kasasının kapsamında: rapor, istekler, geç rapor 
   assert.match(requests, /inFormTill\(branchId, async \(till\) => \(\{\s*out: await proposeLateReport\(/);
   const outs = read("src/server/actions/cash-outs.ts");
   // Kasa raporu hazır (P8a): kasadan çıkanın yazımında ve isteğinde para birimi kapısı yok
-  assert.match(outs, /const till = await formTillBranch\(branchId\);\n\s*return withBranchScope\(till, \(\) => persist\(asActor\(me, opsLevel\(me\.role\)\), d\)\);/);
-  assert.match(read("src/server/actions/cash-out-requests.ts"), /const till = await formTillBranch\(data\.branchId\);\n\s*const out = await withBranchScope\(till, \(\) => proposeCashOutChange\(/);
+  assert.match(outs, /const till = await formTillBranch\(branchId, \{ satirVar: Boolean\(d\.id\) \}\);\n\s*return withBranchScope\(till, \(\) => persist\(asActor\(me, opsLevel\(me\.role\)\), d\)\);/);
+  assert.match(read("src/server/actions/cash-out-requests.ts"), /const till = await formTillBranch\(data\.branchId, \{ satirVar: data\.op !== "ekle" \}\);\n\s*const out = await withBranchScope\(till, \(\) => proposeCashOutChange\(/);
 });
 
 test("#12 sayfa formlara kasayı koyar, formlar gönderir; form anahtarı kasayı da taşır", () => {
@@ -157,6 +157,7 @@ test("#12 sayfa formlara kasayı koyar, formlar gönderir; form anahtarı kasay�
   const dialog = read("src/app/panel/kasa/cash-out-dialog.tsx");
   assert.match(dialog, /saveCashOut\(\{[\s\S]*?photoId,\n\s*branchId,\n\s*\}\)/);
   assert.match(dialog, /requestCashOutChange\(\{ op: line \? "duzelt" : "ekle"[^}]*branchId,/);
+  assert.match(dialog, /requestCashOutChange\(\{ op: "sil"[^}]*branchId,/);
 });
 
 test("WhatsApp metni formun kasasının raporundan (24 Kasım şube kapsamı, plan A1.5): gönderim anındaki seçim değil", () => {

@@ -17,11 +17,11 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.180.0 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün; göç 0160'a kadar) |
+| Yayındaki panel | 0.180.1 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları; göç 0160'a kadar) |
 | Yayındaki kasa | 0.130.0 (#471, raporlarda karşılaştırma; göç 0045'e kadar) |
 | Açık PR, yarım iş | Yok. Yarım dal: T26'da yazılı. T09'un kasa testi sıradaki kasa işiyle gider (aşağıdaki not) |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
-| Sıradaki iş | aşağıdaki tablonun 1. satırı (T03) |
+| Sıradaki iş | aşağıdaki tablonun 1. satırı (P4) |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),
@@ -71,22 +71,21 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 1 | T03 | panel | Yazım yanlış şubeye gitmez; eskimiş kart faturayı ödendi saymaz (beş küçük koruma) | KALAN. Riskli: şube göndermeyen eski çağrılar önce listelenir |
-| 2 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
-| 3 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
-| 4 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
-| 5 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
-| 6 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 7 | T22 | panel | Dört yeni içgörü | KALAN |
-| 8 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
-| 9 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 10 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 11 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 12 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 13 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 14 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 1 | P4 | panel | Yönetim konsolu ve sihirbazlarının İngilizcesi | DİL P4. Kasa anahtarı, geçiş günü ve Silinenler kartları #647 ile iki dilli; kartın `DilKoku`'su sayfanınkine taşınır |
+| 2 | P5 | panel | Ayarlar'ın ve mağaza Yardım'ındaki işletme geneli yanıtların İngilizcesi | DİL P5 |
+| 3 | T16 | panel | Geciken kontrol listesi ve yeni talep doğru telefona gider | KALAN. `vercel.json`'daki saat değişikliği yayın ayarıdır: sahibe sorulur |
+| 4 | T17 | kasa | Uzaktan'ın geçmişi tamamlanır | KALAN |
+| 5 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
+| 6 | T22 | panel | Dört yeni içgörü | KALAN |
+| 7 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
+| 8 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 9 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 10 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
+| 11 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 12 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 13 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01, T02, T04–T13 (#469), T14 (#470), T15, T19 (#652), T21 (#653), T23, T27, T29 (#471) ve İngilizcenin P1–P3 dilimleri.
+Bitenler: T01–T13 (#469), T14 (#470), T15, T19 (#652), T21 (#653), T23, T27, T29 (#471) ve İngilizcenin P1–P3 dilimleri.
 
 T09'un kasa testi (`okanberk-dev/lafpos`, yalnız test, sıradaki kasa işiyle birlikte): boş kapsamlı (`kapsamUrunler: []`) `bolum` sayımı
 kabul edilir; adedi sıfır olan satır ve hedef adetli satır uygulanır; tek yanlış satır olan belgede hiçbir şey yazılmaz.
@@ -1341,7 +1340,7 @@ alma (tutar yazmaz); harcamanın KDV alanına yabancı şube kapısı ve KDV'nin
 ve muhasebe paketine girmez, `paraBranchWhere`; Kasa raporu'nun "Kasadan çıkan" penceresi KDV'yi şubenin para biriminde,
 küsuratıyla alır ve bağlı harcamaya yazar: kapı o harcamanın geri alınmasını reddederdi). **Bilerek kalanlar:** kilit penceresi (kayıt yazan her yol şube satırını kilitlemeli; büyük iş; PN14), kurulu
 kasada iş türü kilidi (para kapısı değil; PN02), KP-51'in (b) bilgi kartı (PN04), menü başlığı (S-12: aynı kalır), ürün kartında yabancı şube satırının
-taban fiyatı (P12 sızıntı taraması), toplu atamanın hedef listesi yabancı şubeyi hâlâ gösterir (uygulama reddeder; önizleme
+taban fiyatı (T03'te kapandı), toplu atamanın hedef listesi yabancı şubeyi hâlâ gösterir (uygulama reddeder; önizleme
 "Tümü" çıktısı aynı kalsın diye değişmedi). Tuzla, Marina, online ve "Tümü": P10b'nin aynılık betiği ürünler, ürün kartı,
 fiyatlar, şubeler sayfaları ve menü, fiyat, toplu atama, kasa bağlı geri alma eylemleriyle genişletildi (134 çizim, 52 eylem,
 üç durum): Kenya yokken 135 dosya bayt bayt aynı; Kenya şubesi varken eylem sonuçları ve tablolar aynı, fark yalnız
@@ -1718,7 +1717,7 @@ dosya ve işlev kapıdan geçer, okurken çözen her dosya `urunBaglanir`'ı sor
 artık yok (ModPOS geçmişi gün toplamı yazar, ürün bağlamaz); yapay zekâ ürün eşleştirmesi fatura kalemi içindir, satış
 satırına dokunmaz. docs/SUBE.md › Ad eşlemesi ve yabancı şube, docs/ASILPOS.md › Günlük satış. Bilerek bırakılan: Ayarlar › AsilPOS
 kartı "Tümü"de yabancı şubenin eşleşmemiş adlarını yine listeler (bağla düğmesi yalnız o şubede geçen adda reddeder); eski
-ürün (`legacy`) işaretinin okuyucuları şubeye ayrılmadı; yabancı satırın saklı `productId`'si okurken sıfırlanmaz (bugün
+ürün (`legacy`) işareti artık yabancı şubenin satırında okunmaz (Tuzla ve Marina'da ortak kalır); yabancı satırın saklı `productId`'si okurken sıfırlanmaz (bugün
 yazan yol yok); yeni satır yazımındaki kural (`saveLine`) P10a (0.90.0) ile işler: yabancı şubede ad hafızası uygulanmaz.
 
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)

@@ -14,9 +14,9 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, mock, test } from "node:test";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -292,6 +292,49 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
       assert.equal(await secim.formBranch("nairobi", "till"), "nairobi");
       return null;
     });
+  });
+
+  test("şubesi gelmeyen kasa ve sayım yazımı: birden çok kasa görülürken \"Tümü\"de ve kanalda ret; seçili, kilitli ve tek kasada o şube", async () => {
+    const SOR = "Hangi şubeye yazılsın? Şubeyi seçin";
+    const uyari = mock.method(console, "warn", () => {});
+    try {
+      for (const kapi of ["formTillBranch", "formCountBranch"] as const) {
+        const yaz = (k: Key, cerez: string | null, raw: string | null | undefined = null) => olarak(k, cerez, () => secim[kapi](raw));
+        const ret = async (k: Key, cerez: string | null) => {
+          uyari.mock.resetCalls();
+          await assert.rejects(yaz(k, cerez), metin(SOR), `${kapi} · ${k} · ${cerez}`);
+          assert.equal(uyari.mock.callCount(), 1, "ret günlüğe yazılır");
+          assert.match(String(uyari.mock.calls[0].arguments[0]), /şube göndermeyen yazım reddedildi/);
+        };
+        for (const cerez of [null, ALL_BRANCHES, "online"]) await ret("genel", cerez);
+        // Birden çok şubeli sınırlı yönetici: kümesinin ilk şubesine sessizce inmez
+        for (const k of ["n", "iki"] as const) await ret(k, null);
+        uyari.mock.resetCalls();
+        assert.equal(await yaz("genel", "marina"), "marina", "seçili fiziksel şube");
+        assert.equal(await yaz("iki", "marina"), "marina");
+        assert.equal(await yaz("mudur", ALL_BRANCHES), "tuzla", "kilitli hesap kendi şubesi");
+        assert.equal(await yaz("l", ALL_BRANCHES), "nairobi", "tek şubeli sınırlı yönetici");
+        assert.equal(await yaz("genel", ALL_BRANCHES, "marina"), "marina", "form şubeyi gönderdi");
+        await db.update(s.branches).set({ active: false }).where(inArray(s.branches.id, ["marina", "nairobi"]));
+        try {
+          for (const cerez of [null, "online"]) assert.equal(await yaz("genel", cerez), "tuzla", "tek kasa açık");
+        } finally {
+          await db.update(s.branches).set({ active: true }).where(inArray(s.branches.id, ["marina", "nairobi"]));
+        }
+        assert.equal(uyari.mock.callCount(), 0, "yazılan kayıt günlüğe düşmez");
+      }
+      // Var olan satırın düzeltmesi ve silinmesi: şube satırdan gelir, sorulmaz
+      assert.equal(await olarak("genel", ALL_BRANCHES, () => secim.formTillBranch(null, { satirVar: true })), "tuzla");
+      assert.equal(await olarak("iki", null, () => secim.formTillBranch(null, { satirVar: true })), "tuzla");
+      // Bozuk şube kimliği "şube gelmedi" değildir: kendi iletisi, günlük yok
+      uyari.mock.resetCalls();
+      await assert.rejects(olarak("genel", ALL_BRANCHES, () => secim.formTillBranch("online")), /kasası olmaz/);
+      // Gider kendi sorusunu sorar; günlüğü bu uyarı değil
+      await assert.rejects(olarak("genel", ALL_BRANCHES, () => secim.formBranch(null, "expense")), metin(SOR));
+      assert.equal(uyari.mock.callCount(), 0);
+    } finally {
+      uyari.mock.restore();
+    }
   });
 
   test("Z10: kütük ya da ikinci oturum okuması hata verirse kapsam kümenin dışına çıkmaz", async () => {
