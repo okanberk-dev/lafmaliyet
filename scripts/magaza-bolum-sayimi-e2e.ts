@@ -385,7 +385,16 @@ async function main() {
     await okut(a.s, kodOf(0), 4);
     await okut(a.s, kodOf(6));
     await okut(a.s, kodOf(2), 4);
-    await okut(a.s, kodOf(3), 3);
+    await okut(a.s, kodOf(3), 2);
+    // Adet düzeltilip kaydedilince imleç kutuya döner: yalnız kutuya yazan okuyucunun sıradaki okutması kaybolmaz
+    await a.s.click("button:has-text('Change quantity')");
+    await a.s.click("form[aria-label$='change quantity'] button[type='submit']");
+    await bekle(() => kutuda(a.s), 3_000, "adet kaydedilince imleç kutuya dönmedi");
+    const duzeltilince = await a.s.evaluate(() => window.__sayimCizim?.length ?? 0);
+    await a.s.keyboard.insertText(kodOf(3));
+    await a.s.keyboard.press("Enter");
+    await a.s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, duzeltilince, { timeout: 10_000 });
+    denetle(true, "adet düzeltilince sıradaki okutma kaybolmaz");
     await okut(a.s, kodOf(5), 2);
     await okut(a.s, BILINMEYEN);
     await bosKuyruk(a.s);
@@ -662,6 +671,14 @@ async function main() {
       if (acik) await m.s.keyboard.press("Escape");
     }
     await tasimaAc(m.s, `depo=${v.depo.id}&hedef=${rafC}`);
+    await m.s.focus("[data-tasima-yeri='nereden']");
+    for (let i = 0; i < 2; i++) {
+      await m.s.keyboard.press("ArrowDown");
+      await m.s.waitForSelector("[data-barkod-kutusu]", { timeout: 5_000 });
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    denetle((await odakta()) === "nereden", "Nereden klavyeyle seçilirken seçicide kalınır, okutma kutusu yeni açılınca da");
+    await tasimaAc(m.s, `depo=${v.depo.id}&hedef=${rafC}`);
     await m.s.selectOption("[data-tasima-yeri='nereden']", String(kafes));
     await m.s.waitForSelector(`[data-tasima-urunu='${v.tasinan}']`, { timeout: 15_000 });
     await m.s.fill(`[data-tasima-urunu='${v.tasinan}'] [data-tasima-adedi]`, "2");
@@ -853,6 +870,8 @@ async function main() {
     await bekle(async () => /yeniden kasaya gitti/.test(await metinOf(g.s, "body")), 15_000, "neden kasaya gittiği yazmadı");
     await ekran(g.s, "7-kasaya-dondu-tr-390");
     denetle(!(await varMi(g.s, "[data-onay-onay]")) && /Yeniden yükle/.test(await metinOf(g.s, "[role=dialog],dialog[open]")), "geri çekilen malda sayım kasaya döner, nedeni yazar, pencere yeniden yüklemeyi sunar");
+    // Geri çekmeyle aynı 5 saniyede gelen yanıt o belgeyi görmemiş sayılır (AYNI_ANDA): kasa daha geç yanıtlar
+    await new Promise((r) => setTimeout(r, 5_500));
     await kasaTr.sonuc(trBelge.belge);
     await trAc();
     await isaretle();

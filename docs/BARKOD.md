@@ -402,7 +402,9 @@ Ekrandaki "Barkod okut" kutusu iki iş görür:
 
 Kutu el terminalinde ekran klavyesini açmaz (okutmada klavye ekranı kapatmasın); yanındaki klavye düğmesi elle yazmak
 için klavyeyi açar, yeniden basınca kapatır. Kutu odakta tutulur: boş bir yere ya da bir düğmeye dokununca odak kutuya
-döner, düğmenin işi yine olur (başka bir yazı kutusu ve açık pencere hariç). Klavyeyle gezinen kullanıcı kutuya hapsolmaz:
+döner, düğmenin işi yine olur (başka bir yazı kutusu ve açık pencere hariç). Odağın nereden kaçtığına bakılmaz: adet
+düzeltilip kaydedilince, Vazgeç'e basılınca, onay kutusu işaretlenince ve pencere kapanınca da döner. Ekran klavyesi açıkken boş
+yere dokunmak klavyeyi de kapatır. Klavyeyle gezinen kullanıcı kutuya hapsolmaz:
 Tab kutudan klavye düğmesine ve sonraki düğmelere geçer, Shift+Tab geri döner; Tab ile varılan düğmeden odak geri
 alınmaz. Bölümler arası taşımada Nereden değişince ve taşıma bitince de odak kutuya döner; açılan seçici kapanmaz, klavyeyle
 seçen kişi seçicide kalır. Kutu 48 px, düğme 44 px; erişilebilir adı ve metinleri şubenin dilinde (Türkçe ya da İngilizce).
@@ -522,8 +524,9 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
 - `okutma.ts`: `OkutmaIsleyici.isle(ham, kaynak, zaman)` → okundu / okunamadi / susturuldu; `TEKRAR_SUSTURMA_MS = 1500`
   son kabulden sayılır; `tekrarSustur` kapatılabilir, `unut()` hafızayı siler.
 - `etkin.ts`: `okuyucuEtkin(sube)` ve `okuyucuKapsamdaEtkin(kapsam, subeler)`; `OKUYUCU_OZELLIKLERI`.
-- `odak.ts`: `odakGeriAlinsinMi(hedef, sonGiris)`: okutma kutusu odağı yalnız boşluktan (`bos`) ve işaretçiyle geçilen
-  düğmeden (`dugme` + `isaretci`) geri alır; kendi klavye düğmesi, pencere içi, başka kutu ve klavyeyle geçiş hariç.
+- `odak.ts`: `odakGeriAlinsinMi(hedef, sonGiris)`: okutma kutusu odağı yalnız boşluktan (`bos`), işaretçiyle dokunulan
+  sayfa zemininden (`zemin`) ve düğmeden (`dugme`; onay kutusu ve açılır başlık da) geri alır; kendi klavye düğmesi, pencere
+  içi, başka kutu ve klavyeyle geçiş hariç. `odakIstenince`: ekran isteyince (`odakAni`); `odakAcilista`: kutu açılınca.
 - `metin.ts`: iki dilli metin tablosu `BARKOD_METINLERI` (`tr`, `en`; düz cümleler), ad ya da sayı alan cümleler
   `BARKOD_KALIPLARI`'nda (`kameraSonuc`, `kameraBilinmeyenSayim`, `kameraBilinmeyenFis`, `kameraArsivFis`, …);
   `barkodMetinleri(dil)` ikisini birlikte verir; `okunamadiMetni`, `kameraHataMetni`.
@@ -573,8 +576,8 @@ React katmanı `src/components/barkod/` altında (istemci):
   (yalnız alan hâlâ odaktaysa).
 - `okutma-kutusu.tsx`: `<OkutmaKutusu dil onOkut onHata? tekrarSustur? ses? titresim? klavyesiz? odakta? autoFocus? />`.
   `beforeinput` `insertText` (iptal edilemezse `input`'ta geri alınır; kutudaki elle metin ve seçim kalır), Enter ile elle
-  giriş, `inputmode="none"`; klavye kipinde `siki`. Odak kaçınca `odakGeriAlinsinMi` (son girdi `pointerdown` mı
-  `keydown` mı, pencerede yakalama aşamasında izlenir).
+  giriş, `inputmode="none"`; klavye kipinde `siki`. Sayfada odak bir yerden kaçınca (`focusout`) ve parmak kalkınca
+  `odakGeriAlinsinMi` (son girdi `pointerdown` mı `keydown` mı, kutu açılmadan da sayfada yakalama aşamasında izlenir).
 - `kamera-dugmesi.tsx` (KP-47b): kamera düğmesi (`data-kamera-dugmesi`, 48 px; okutma kutusunun içinde ya da tek başına:
   Ürünler araması, ürün formu). Kamera penceresini `React.lazy` ile yalnız düğmeye basılınca yükler (parça inmezse
   "yüklenemedi" ve sonraki basışta yeniden dener); `kamera-okutma`'yı dinamik içe aktarabilen tek dosya. Sesi dokunuşta

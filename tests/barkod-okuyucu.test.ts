@@ -28,7 +28,7 @@ import {
 } from "../src/lib/barkod/algilayici";
 import { barkodCoz, gs1SaglamaHanesi, gs1Tutar, upcEGenislet, upcETutar } from "../src/lib/barkod/bicim";
 import { okuyucuEtkin, okuyucuKapsamdaEtkin } from "../src/lib/barkod/etkin";
-import { odakGeriAlinsinMi, odakIstenince } from "../src/lib/barkod/odak";
+import { odakAcilista, odakGeriAlinsinMi, odakIstenince } from "../src/lib/barkod/odak";
 import { barkodMetinleri, BARKOD_METINLERI, okunamadiMetni } from "../src/lib/barkod/metin";
 import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
 import { ALL_BRANCHES } from "../src/lib/branches";
@@ -647,6 +647,13 @@ test("ekran odağı isteyince: seçimini bitiren seçiciden ve düğmeden alın�
   for (const giris of ["isaretci", "klavye", null] as const) {
     assert.equal(odakIstenince("bos", giris), true);
     for (const hedef of ["diger", "pencerede", "kendi-dugmesi"] as const) assert.equal(odakIstenince(hedef, giris), false, hedef);
+  }
+});
+
+test("kutu açılınca odağı alır; yalnız seçimini klavyeyle yapanı seçiciden çıkarmaz", () => {
+  for (const giris of ["isaretci", "klavye", null] as const) {
+    for (const hedef of ["bos", "zemin", "dugme", "diger"] as const) assert.equal(odakAcilista(hedef, giris), true, `${hedef} ${giris}`);
+    assert.equal(odakAcilista("secici", giris), giris !== "klavye");
   }
 });
 
