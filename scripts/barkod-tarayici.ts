@@ -8,6 +8,7 @@
  * İngilizce metinler) koşar.
  *
  *   npx tsx scripts/barkod-tarayici.ts            # ya da: npm run barkod:tarayici
+ *   YALNIZ_ODAK=1 npx tsx scripts/barkod-tarayici.ts   # yalnız okutma kutusunun odağı
  *
  * Neden `npm test`'te değil: Playwright panelin bağımlılığı değil (CI'da Chromium yok) ve deneme gerçek zamanlıdır (tuş
  * aralıkları milisaniye); yük altındaki makinede birim testi gibi her koşuda kararlı olması beklenemez. Saf kuralların
@@ -32,6 +33,7 @@ interface Sayfa {
   evaluate<T, A = undefined>(f: (a: A) => T | Promise<T>, a?: A): Promise<T>;
   waitForFunction(f: string): Promise<unknown>;
   tap(secici: string): Promise<void>;
+  click(secici: string): Promise<void>;
   focus(secici: string): Promise<void>;
   touchscreen: { tap(x: number, y: number): Promise<void> };
   on(olay: "pageerror", f: (e: Error) => void): void;
@@ -58,8 +60,12 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
+import { AdetFormu } from "@/components/magaza/adet-formu";
+import { PanelSearch } from "@/components/panel/command-palette";
+import { Dialog } from "@/components/ui/dialog";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 
-const w = window as unknown as Record<string, unknown> & { __olay: Record<string, unknown>[]; __tus: number[]; __dil?: "tr" | "en" };
+const w = window as unknown as Record<string, unknown> & { __olay: Record<string, unknown>[]; __tus: number[]; __dil?: "tr" | "en"; __odak?: boolean };
 w.__olay = [];
 // Her keydown'un giriş gecikmesi (işlenme anı - damga): kancadan önce kurulur
 w.__tus = [];
@@ -105,7 +111,48 @@ function Sayfa() {
     </main>
   );
 }
-createRoot(document.getElementById("kok")!).render(<Sayfa />);
+
+// Kutunun odağı (src/lib/barkod/odak.ts): panelin sayfası gibi odaklanabilir <main>, gerçek adet formu ve gerçek pencere
+function IslemPenceresi({ onKapat }: { onKapat: () => void }) {
+  const [bekliyor, setBekliyor] = useState(false);
+  return (
+    <Dialog open onClose={onKapat} title="Taşı">
+      {/* Sunucuyu bekleyen işlem: düğme kapanır (odak boşluğa düşer), yanıt gelince pencere sökülür */}
+      <button id="tamam" type="button" disabled={bekliyor} onClick={() => { setBekliyor(true); setTimeout(onKapat, 150); }}>Tamam</button>
+    </Dialog>
+  );
+}
+function OdakSayfasi() {
+  const [duzelt, setDuzelt] = useState(false);
+  const [pencere, setPencere] = useState<"kalan" | "giden" | null>(null);
+  const [gitti, setGitti] = useState(false);
+  const [arama, setArama] = useState(false);
+  const [tumu, setTumu] = useState(false);
+  useBarkodOkuyucu({ etkin: true, tekrarSustur: false, ses: false, onOkut: kaydet("okut"), onHata: kaydet("hata") });
+  return (
+    <>
+      <main id="icerik" tabIndex={-1} style={{ padding: 16, display: "grid", gap: 12, maxWidth: 480, outline: "none" }}>
+        <OkutmaKutusu dil="tr" id="kutu" ses={false} tekrarSustur={false} onOkut={kaydet("kutu-okut")} onHata={kaydet("kutu-hata")} />
+        <button id="duzelt" type="button" onClick={() => setDuzelt(true)}>Adedi düzelt</button>
+        {duzelt ? <AdetFormu m={sayimMetinleri("tr")} adet={3} ad="Havlu" onKaydet={(n) => { w.__olay.push({ tur: "adet", n }); setDuzelt(false); }} onVazgec={() => setDuzelt(false)} /> : null}
+        <button id="tasi" type="button" onClick={() => { w.__olay.push({ tur: "acildi" }); setPencere("kalan"); }}>Başka bölüme al</button>
+        {gitti ? null : <button id="yaz" type="button" onClick={() => setPencere("giden")}>Yerini yaz</button>}
+        {pencere ? <IslemPenceresi onKapat={() => { if (pencere === "giden") setGitti(true); setPencere(null); }} /> : null}
+        <ul>{Array.from({ length: tumu ? 60 : 30 }, (_, i) => <li key={i} style={{ height: 40 }}><button type="button" id={"satir" + i}>Satır {i}</button></li>)}</ul>
+        {tumu ? null : <button id="fazla" type="button" onClick={() => setTumu(true)}>Daha fazla</button>}
+      </main>
+      {/* İçerik alanının dışı: üst çubuk ve bilgisayarda sayfanın yanında açık duran asistan */}
+      <div id="cubuk" style={{ position: "fixed", right: 0, bottom: 0, display: "grid", background: "#fff" }}>
+        <button id="ara" type="button" onClick={() => setArama(true)}>Panelde ara</button>
+        <input id="soru" aria-label="Soru" />
+        <button id="gonder" type="button" onClick={() => w.__olay.push({ tur: "soruldu" })}>Gönder</button>
+        <p id="yanit">Yanıt</p>
+      </div>
+      <PanelSearch pages={[]} index={[]} open={arama} onOpenChange={setArama} hideTrigger />
+    </>
+  );
+}
+createRoot(document.getElementById("kok")!).render(w.__odak ? <OdakSayfasi /> : <Sayfa />);
 `;
 
 async function derle(): Promise<string> {
@@ -120,6 +167,16 @@ async function derle(): Promise<string> {
     tsconfig: join(root, "tsconfig.json"),
     define: { "process.env.NODE_ENV": '"development"' },
     banner: { js: "globalThis.process ??= { env: {} };" },
+    // Panel araması seçilen ekrana gider; düzenekte gidilecek yer yok
+    plugins: [
+      {
+        name: "gezinme",
+        setup(b: { onResolve(o: object, f: () => object): void; onLoad(o: object, f: () => object): void }) {
+          b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "gezinme", namespace: "duzenek" }));
+          b.onLoad({ filter: /.*/, namespace: "duzenek" }, () => ({ contents: "const r = { push() {}, refresh() {} }; export const useRouter = () => r; export const usePathname = () => '/'; export const useSearchParams = () => new URLSearchParams();", loader: "js" }));
+        },
+      },
+    ],
     logLevel: "error",
   });
   return r.outputFiles[0].text;
@@ -132,10 +189,10 @@ function panelCss(): string | null {
   return css.length ? css.join("\n") : null;
 }
 
-function html(js: string, css: string | null, dil: "tr" | "en"): string {
+function html(js: string, css: string | null, dil: "tr" | "en", odak = false): string {
   return `<!doctype html><html lang="${dil}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>${css ?? ""}</style></head><body><div id="kok"></div>
-<script>window.__dil=${JSON.stringify(dil)};/* tsx, page.evaluate'e verilen işlevlere __name ekler */window.__name=(f)=>f;</script><script>${js.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
+<script>window.__dil=${JSON.stringify(dil)};window.__odak=${odak};/* tsx, page.evaluate'e verilen işlevlere __name ekler */window.__name=(f)=>f;</script><script>${js.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 }
 
 // ── Tuşlar ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -145,6 +202,8 @@ const uyu = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function tusTanimi(c: string): Record<string, unknown> {
   if (c === "Enter") return { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" };
   if (c === "Tab") return { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 };
+  if (c === "Escape") return { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+  if (c === "Backspace") return { key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 };
   if (/^[0-9]$/.test(c)) return { key: c, code: `Digit${c}`, windowsVirtualKeyCode: 48 + Number(c), text: c, unmodifiedText: c };
   if (/^[A-Z]$/.test(c)) return { key: c, code: `Key${c}`, windowsVirtualKeyCode: c.charCodeAt(0), text: c, unmodifiedText: c.toLowerCase(), modifiers: 8 };
   if (/^[a-z]$/.test(c)) return { key: c, code: `Key${c.toUpperCase()}`, windowsVirtualKeyCode: c.toUpperCase().charCodeAt(0), text: c, unmodifiedText: c };
@@ -1049,6 +1108,153 @@ async function android(tarayici: Tarayici, js: string, css: string | null): Prom
   await ctx.close();
 }
 
+/** Okutma kutusunun odağı (src/lib/barkod/odak.ts): iş bitince kutuya döner, açık pencereden ve klavyeyle gezenden almaz */
+async function odak(tarayici: Tarayici, js: string, css: string | null, dokunmatik: boolean): Promise<void> {
+  const ctx = await tarayici.newContext(dokunmatik ? { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 800 } });
+  const T = `Odak (${dokunmatik ? "dokunmatik" : "fare"})`;
+  const hatalar: string[] = [];
+  let p!: Sayfa;
+  let cdp!: Cdp;
+  const bas = (secici: string) => (dokunmatik ? p.tap(secici) : p.click(secici));
+  const neresi = () => p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || "");
+  const olaylar = () => p.evaluate(() => (window as unknown as { __olay: Record<string, unknown>[] }).__olay.splice(0));
+  const taze = async () => {
+    p = await ctx.newPage();
+    p.on("pageerror", (e) => hatalar.push(e.message));
+    p.on("console", (m) => m.type() === "error" && hatalar.push(m.text()));
+    await p.setContent(html(js, css, "tr", true), { waitUntil: "load" });
+    await p.waitForFunction("document.activeElement?.id === 'kutu'");
+    cdp = await ctx.newCDPSession(p);
+  };
+  /** Kutuya dize biçiminde okutma gelir: bir kez sayılır, son eki başka düğmeye basmaz */
+  const okunur = async (): Promise<string | null> => {
+    const yer = await neresi();
+    await olaylar();
+    await dize(cdp, EAN13);
+    await uyu(150);
+    const o = await olaylar();
+    return bekle(yer === "kutu" && o.length === 1 && o[0].tur === "kutu-okut" && o[0].kod === EAN13, JSON.stringify({ yer, o }));
+  };
+
+  await taze();
+  await adim(T, "adet kaydedilince ve Vazgeç'te odak kutuya döner, okutma sayılır", async () => {
+    await bas("#duzelt");
+    await uyu(80);
+    const acik = await neresi();
+    await bas("form button[type=submit]");
+    await uyu(80);
+    const kaydet = await okunur();
+    await bas("#duzelt");
+    await uyu(80);
+    await bas("form button[type=button]");
+    await uyu(80);
+    return bekle(acik === "INPUT", acik) ?? kaydet ?? (await okunur());
+  });
+
+  await adim(T, "adet geçersizse odak adet kutusunda kalır: yazılan sayı okutma olmaz", async () => {
+    await bas("#duzelt");
+    await uyu(80);
+    await olaylar();
+    for (let i = 0; i < 2; i++) await tus(cdp, "Backspace");
+    await bas("form button[type=submit]");
+    await uyu(80);
+    const yer = await neresi();
+    await yaz(cdp, "5", 60, "Enter");
+    await uyu(300);
+    const o = await olaylar();
+    // Enter'la kaydedince form kaybolur: odak yine kutuya döner
+    return bekle(yer === "INPUT" && o.length === 1 && o[0].tur === "adet" && o[0].n === 5, JSON.stringify({ yer, o })) ?? (await okunur());
+  });
+
+  await adim(T, "sunucuyu bekleyip kapanan pencereden sonra odak açan düğmede kalmaz: okutma sayılır, pencere yeniden açılmaz", async () => {
+    await bas("#tasi");
+    await uyu(120);
+    await bas("#tamam");
+    await uyu(400);
+    return okunur();
+  });
+
+  await adim(T, "pencereyi açan düğme iş bitince kaybolduysa da odak kutuya döner", async () => {
+    await bas("#yaz");
+    await uyu(120);
+    await bas("#tamam");
+    await uyu(400);
+    return okunur();
+  });
+
+  await adim(T, "panel araması açıkken kutu odağı almaz: aramaya yazılan okutma olmaz; arama kapanınca odak döner", async () => {
+    const palet = "[data-component=command-palette]";
+    const kapandi = () => p.waitForFunction(`!document.querySelector("${palet}")`);
+    await bas("#ara");
+    await uyu(400);
+    await yaz(cdp, "lat", 60);
+    await bas(`${palet} button[aria-label="Aramayı temizle"]`);
+    await uyu(80);
+    await olaylar();
+    await yaz(cdp, "say", 60, "Enter");
+    await uyu(300);
+    const o = await olaylar();
+    const aranan = await p.evaluate((s) => document.querySelector<HTMLInputElement>(`${s} input`)?.value, palet);
+    // Perdeye dokununca arama kapanır, odak kutuya döner
+    await bas("[data-scroll-lock]");
+    await kapandi();
+    await uyu(80);
+    return bekle(aranan === "say" && !o.length, JSON.stringify({ aranan, o })) ?? (await okunur());
+  });
+
+  await adim(T, "asistanda düğmeye ve yazıya dokununca kutu odağı almaz: soruya yazılan okutma olmaz", async () => {
+    await bas("#soru");
+    await uyu(80);
+    await bas("#gonder");
+    await uyu(80);
+    const dugme = await neresi();
+    await bas("#soru");
+    await uyu(80);
+    await bas("#yanit");
+    await uyu(80);
+    const yazi = await neresi();
+    await olaylar();
+    await yaz(cdp, "say", 60, "Enter");
+    await uyu(300);
+    const o = await olaylar();
+    // Sayfaya dokununca odak yine kutunun
+    await bas("#satir1");
+    await uyu(80);
+    return bekle(dugme !== "kutu" && yazi !== "kutu" && !o.length, JSON.stringify({ dugme, yazi, o })) ?? (await okunur());
+  });
+
+  if (!dokunmatik) {
+    await adim(T, "klavyeyle açılan panel araması Esc ile kapanınca odak onu açan düğmeye döner", async () => {
+      await p.focus("#ara");
+      await tus(cdp, "Enter");
+      await uyu(400);
+      const acik = await neresi();
+      await tus(cdp, "Escape");
+      await p.waitForFunction("!document.querySelector('[data-component=command-palette]')");
+      await uyu(80);
+      const yer = await neresi();
+      return bekle(acik === "INPUT" && yer === "ara", JSON.stringify({ acik, yer }));
+    });
+    await taze();
+    await adim(T, "klavyeyle basılıp kaybolan düğme (Daha fazla): sayfa başa dönmez, Shift+Tab yeni satırların sonuna gider", async () => {
+      await p.focus("#fazla");
+      const once = await p.evaluate(() => scrollY);
+      await tus(cdp, "Enter");
+      await uyu(80);
+      const yer = await neresi();
+      await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
+      await uyu(80);
+      const sonra = await neresi();
+      const y = await p.evaluate(() => scrollY);
+      return bekle(yer !== "kutu" && sonra === "satir59" && once > 0 && y >= once, JSON.stringify({ yer, sonra, once, y }));
+    });
+  }
+
+  sonuclar.push({ tur: T, ad: "konsolda hata yok", tamam: !hatalar.length, ayrinti: hatalar.join(" | ") });
+  await ctx.close();
+}
+
 async function main() {
   const js = await derle();
   const css = panelCss();
@@ -1062,8 +1268,10 @@ async function main() {
   const tarayici = await pw.chromium.launch();
   console.log(`Chromium ${tarayici.version()}, paket ${Math.round(js.length / 1024)} KB, CSS ${css ? "var" : "yok"}`);
   try {
-    await masaustu(tarayici, js, css);
-    await android(tarayici, js, css);
+    if (!process.env.YALNIZ_ODAK) await masaustu(tarayici, js, css);
+    if (!process.env.YALNIZ_ODAK) await android(tarayici, js, css);
+    await odak(tarayici, js, css, false);
+    await odak(tarayici, js, css, true);
   } finally {
     await tarayici.close();
   }

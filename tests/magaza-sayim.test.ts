@@ -487,7 +487,8 @@ test("sayım ekranına dönünce: ürününü bekleyen okutma varken hemen okunu
 
 test("sayım ekranı: bölüm ve adet kutusu okuyucunun dize biçimini okutma sayar (data-barkod-yok yok)", () => {
   const ekran = read("src/components/magaza/sayim-ekrani.tsx");
-  assert.doesNotMatch(ekran, /data-barkod-yok/, "sayım ekranında okutmanın dışında tutulan kutu yok");
+  const adetFormu = read("src/components/magaza/adet-formu.tsx");
+  assert.doesNotMatch(ekran + adetFormu, /data-barkod-yok/, "sayım ekranında okutmanın dışında tutulan kutu yok");
   // Bölüm kutusu (type=text, autocomplete=off): tek seferde gelen EAN-13 okutmadır, "Raf 3" gibi etiket değildir
   const bolum = { tur: "text", kip: null, tamamlama: "off", isaretli: false };
   assert.equal(kutudaMetinOkutmasi("insertText", "6290000009200", bolum), true);
@@ -497,7 +498,7 @@ test("sayım ekranı: bölüm ve adet kutusu okuyucunun dize biçimini okutma sa
   assert.equal(kutudaMetinOkutmasi("insertText", "6290000009125", adet), true);
   assert.equal(kutudaMetinOkutmasi("insertText", "4", adet), false);
   assert.match(ekran, /type="text"\s+value=\{bolum\}/);
-  assert.match(ekran, /inputMode="numeric"/);
+  assert.match(adetFormu, /inputMode="numeric"/);
 });
 
 test("sekme başlığı şubenin dilinde; Tuzla, Marina ve Tümü'de Türkçe", () => {

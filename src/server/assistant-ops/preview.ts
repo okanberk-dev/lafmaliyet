@@ -5,7 +5,8 @@ import "server-only";
 import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
-import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
+import { invoiceRoom } from "@/lib/cari/account";
+import { EPS, openBalance, paidViaOf, round2, trackingBase, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
 import { countFactor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
@@ -530,6 +531,13 @@ export async function invoicePaymentState(id: number) {
 }
 
 /**
+ * Hesaptaki paradan faturaya en çok sayılabilecek tutar: yazımın kuralı (creditFirst: invoiceRoom), takip bu ödemeyle
+ * başlayacaksa tabanı da onunki (startTracking: trackingBase). Kalan borçtan (openBalance) az olabilir: Paraşüt'ün kalanı
+ * Ödenecek'i aşarsa defter yine en çok Ödenecek'i sayar
+ */
+const creditRoom = (inv: BalanceInvoice) => invoiceRoom({ payable: inv.payable, ledgerBase: inv.ledgerBase ?? trackingBase(inv), allocated: inv.allocated });
+
+/**
  * Önce hesaptaki para (settle.ts creditFirst'ün salt okunur tahmini): faturanın kartının hesabında sayılmamış ödeme
  * varsa en eski ödemeden başlayarak faturanın kalanına kadar sayılır. Fatura tamamen karşılanırsa defterle kapanır:
  * ödeme günü ve şekli son sayılan ödemeninki olur (kartın gösterdiği bugün ve seçilen şekil değil). `cardId`: paranın
@@ -543,9 +551,7 @@ async function creditEstimate(
   if (cardId === null) return null;
   const credits = (await paymentCredits(db(), cardId)).filter((p) => p.credit > EPS);
   if (!credits.length) return null;
-  // Faturanın sayılabilecek kalanı: takipteyse Ödenecek − taban − sayılan; takip ödemeyle başlayacaksa tabanı Paraşüt'ün
-  // ödendi gösterdiği kısım olur, kalan yine bugünkü kalandır (openBalance ikisini de verir)
-  let room = round2(Math.max(0, openBalance(inv)));
+  let room = creditRoom(inv);
   let used = 0;
   let last: { date: string; method: CariMethod } | null = null;
   for (const p of credits) {
@@ -621,7 +627,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
     const credit = status === "paid" && !input.ayricaOdendi ? await creditEstimate(inv) : undefined;
     const kalan = status === "paid" ? round2(openBalance(inv)) : undefined;
     if (credit) {
-      lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(openBalance(inv) - credit.used), 2)) });
+      lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(creditRoom(inv) - credit.used), 2)) });
     }
     if (credit?.closes) {
       // Defter kapatır: gün ve şekil ödemenin kendisinden (kartın seçtiği gün ve şekil yazılmaz)
