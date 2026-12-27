@@ -321,8 +321,9 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
     gelmemiş Tuzla satırı varsa anı gelince yerine geçeceği söylenir.
   - **Açık işler (GEÇİŞ'ten önce):** Tuzla'nın zamanlı satırları kasa aynasına (`mirrorSiteBranchPrices`, ana şube
     hariç) girmez: panel kipindeki bir kasa, ör. kendi fiyatı olmayan Marina, yeni fiyatı site tabana işleyip panel
-    eşitleyince alır (bugün Marina siteden aldığı için etkisi yok). Kasanın Uzaktan ucu (P7-a) Tuzla'da ileri anı hâlâ
-    422 `home_timed` ile reddeder; panel kabul eder.
+    eşitleyince alır (fiyatını siteden alan kasada etkisi yok). Ürünün site bağı kaldırılınca Tuzla'nın planı öteki
+    şubelerinki gibi panele alınmaz. Uzaktan da Tuzla'ya ileri an yazar (0.60.0'dan beri); 422 `home_timed` yalnız site
+    `writes.homeBranchPrice` duyurmadıysa döner.
 - **Şubenin fiyatı** sitede eklenen, silinmeyen bir satırdır: "25 Kas 05:00'ten Marina'da latte 205 / 225 ₺". Satır
   sonraki satırın anına dek geçerlidir; "Taban fiyata dön" satırı (`priceMinor: null`) şubeyi yeniden tabana bağlar.
   Anı gelmemiş satır **İptal** ile geri alınır; yürürlükteki satır geri alınmaz, yerine yeni satır yazılır. Panel
