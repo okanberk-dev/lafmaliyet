@@ -212,7 +212,9 @@ export async function sayfaCizimi(ad: string, dil: Dil): Promise<{ html: string;
   for (const k of Object.keys(kartProplari)) delete kartProplari[k];
   const m = (await import("../../src/app/panel/ayarlar/page")) as unknown as { default: () => ReactNode; metadata?: { title: string }; generateMetadata?: () => Promise<{ title: string }> };
   // Çevresi Türkçe: dili sayfanın kendisi verir
-  const html = dildeCiz("tr", (await coz(m.default())) as ReactNode, { yol: YOL });
+  const cizim = dildeCiz("tr", (await coz(m.default())) as ReactNode, { yol: YOL });
+  // Sayfanın altında panelin sürümü yazar; sabit çıktı 0.181.0'da alındı, sürüm artınca değişmez
+  const html = cizim.replaceAll((await import("../../src/lib/version")).PANEL_VERSION, "0.181.0");
   return { html, baslik: (m.metadata ?? (await m.generateMetadata!())).title, proplar: { ...kartProplari } };
 }
 

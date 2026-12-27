@@ -32,7 +32,7 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37 (T26 also after P5);
+Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37;
 T21 → T22. Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
@@ -145,9 +145,6 @@ Remove time and order dependence from the tests that fail now and then, and spli
 **Goal.** Administrators limited to branches can use the assistant, voice and MCP for their own branches.
 **Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches; business-wide figures (tax, salaries of others, cash plan) are refused with a sentence. Until all readers are covered the feature stays closed as today.
 **Tests first.** A table test over all tools: no other branch in any answer; a new tool without a scope fails the test. Independent security review. No migration.
-
-### P5 (PANEL, İngilizce)
-Brief: [ingilizce.md](ingilizce.md).
 
 ## 2. Stale notes
 

@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.182.0 (27 Aralık 2026)
+
+- Ayarlar sayfası baştan sona İngilizce de kullanılır: oranlar, ayı kapatma, günlük işler, hata kaydı, yedek, işlem geçmişi, asistan, fatura fotoğrafı, muhasebe paketi ve listeler. Dili kişi menüsündeki TR | EN ile seçersiniz; Türkçesi değişmedi. İşlem geçmişinin satırları ve hataların kendisi kayıttaki gibi Türkçe kalır, sayfa bunu söyler.
+- Mağaza yöneticisinin Yardım sayfasında işletme geneli soruların cevapları da İngilizce açılır.
+- Yedek indirilemezse nedeni okuyanın dilinde yazılır.
+
 ## 0.181.0 (27 Aralık 2026)
 
 - Yönetim konsolu baştan sona İngilizce de kullanılır: Genel durum, Şubeler ve kasalar, şubenin sayfası, Yöneticiler, Lisans ve güncelleme ile bütün sihirbazlar. Dili kişi menüsündeki TR | EN ile seçersiniz; Türkçesi değişmedi.
