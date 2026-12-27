@@ -367,6 +367,9 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     return { ...d, belge, haber };
   };
   const geriCek = (belge: number) => b.belgeyiGeriCek(kisi.mudur, belge, "Yanlış fiş", db);
+  /** Belgenin haberi sayımın yanıtından `ms` önce yazılmış olur (yanıtla aynı anda yazılan haber 5 saniyelik payda kalır) */
+  const haberAni = async (belge: number, id: number, ms: number) =>
+    db.update(s.magazaStokBelgeleri).set({ updatedAt: new Date((await belgeOku(id)).sonucAt!.getTime() - ms) }).where(eq(s.magazaStokBelgeleri.id, belge));
 
   test("kasanın uyguladığı belge haberi gelmeden geri çekildi: haber gelince sayım yeniden sorulur, mal iki kez sayılmaz", async () => {
     for (const ne of ["yanıttan önce çekildi", "yanıttan sonra çekildi", "çekilince haberi de geldi"] as const) {
@@ -385,12 +388,133 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
         await haber();
         await red(onayla(id), H.hareketDegisti);
         await kasa.sonuc(id);
+        await haberAni(belge, id, 6_000);
       }
       assert.deepEqual(await satir(), [12, null], ne);
       await onayla(id);
       assert.equal(await kasa.uygula(id), "uygulandi");
       assert.equal(kasa.stok(depo.id, urun), 12, ne);
     }
+  });
+
+  test("belgenin haberi kasanın yanıtıyla aynı anda yazıldı: haberin anı yanıttan az önce olsa da sayım yeniden sorulur", async () => {
+    // Kasa geri çekilmiş belgeyi uygulamış
+    const x = await haberiYolda({}, geriCek);
+    assert.deepEqual([x.satir.beklenen, x.satir.fark], [7, 5], "yanıt belgeyi geri çekilmiş gördü");
+    await x.haber();
+    await haberAni(x.belge, x.id, 1_000);
+    await red(onayla(x.id), H.hareketDegisti);
+    await kasa.sonuc(x.id);
+    await haberAni(x.belge, x.id, 6_000);
+    await onayla(x.id);
+    assert.equal(await kasa.uygula(x.id), "uygulandi");
+    assert.equal(kasa.stok(x.depo.id, x.urun), 12, "mal iki kez sayılmaz");
+    // Kasa belgenin ürününü uygulamamış
+    const y = await haberiYolda({ uygulanmayan: [] });
+    assert.deepEqual([y.satir.beklenen, y.satir.fark], [12, null]);
+    await y.haber();
+    await haberAni(y.belge, y.id, 1_000);
+    await red(onayla(y.id), H.hareketDegisti);
+    await kasa.sonuc(y.id);
+    await onayla(y.id);
+    assert.equal(await kasa.uygula(y.id), "uygulandi");
+    assert.equal(kasa.stok(y.depo.id, y.urun), 12);
+  });
+
+  /** `ilk` son yazımında (işlem geçmişi) bekletilir, bitmeden `ikinci` başlar, sonra ikisi de sürer: iki yazım gerçekten çakışır */
+  const cakistir = async (ilk: () => Promise<unknown>, ikinci: () => Promise<unknown>) => {
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    const c = postgres(url.href, { max: 2, prepare: false, onnotice: () => {} });
+    let birak!: () => void;
+    const kapi = new Promise<void>((r) => (birak = r));
+    const kilitte = async (n: number) => {
+      for (const son = Date.now() + 15_000; ; await new Promise((r) => setTimeout(r, 20))) {
+        const [r] = await c<{ n: number }[]>`select count(*)::int n from pg_stat_activity where datname = ${DB_NAME} and wait_event_type = 'Lock'`;
+        if (r.n >= n) return;
+        assert.ok(Date.now() < son, `${n} yazım kilide gelmedi`);
+      }
+    };
+    let tutuldu!: () => void;
+    const hazir = new Promise<void>((r) => (tutuldu = r));
+    const tutan = c.begin(async (tx) => {
+      await tx`lock table activity_log in share mode`;
+      tutuldu();
+      await kapi;
+    });
+    const isler: Promise<unknown>[] = [];
+    try {
+      await hazir;
+      isler.push(ilk());
+      await kilitte(1);
+      isler.push(ikinci());
+      await kilitte(2);
+    } finally {
+      birak();
+      await tutan.catch(() => {});
+      await Promise.allSettled(isler);
+      await c.end();
+    }
+    await Promise.all(isler);
+  };
+
+  test("belgenin haberi ya da geri çekilmesi yazılırken gelen yanıt onu bekler: uzun süren yazım da atlanmaz", async () => {
+    for (const [ne, beklenen] of [["haber", [12, null]], ["geri çekme", [7, 5]]] as const) {
+      const depo = await depoAc();
+      const urun = await urunAc();
+      await baslangic(depo, urun, [3, 4, 0]);
+      const id = await sayimAc(depo);
+      await okut(id, depo, [[urun, A, 3, 10], [urun, B, 9, 15]]);
+      const belge = await belgesi(depo, [[urun, 5, B]], 12);
+      let ilk = () => geriCek(belge) as Promise<unknown>;
+      if (ne === "haber") {
+        ilk = (await kasa.uygula(belge, { bildir: false })) as unknown as typeof ilk;
+        await geriCek(belge);
+      }
+      await b.sayimiBitir(kisi.personel, id, db);
+      await cakistir(ilk, () => kasa.sonuc(id));
+      assert.deepEqual((await satirlarOku(id)).filter((x) => x.urunId === urun).map((x) => [x.beklenen, x.fark]), [beklenen], ne);
+      await haberAni(belge, id, 6_000);
+      await db.update(s.magazaStokBelgeleri).set({ geriCekildiAt: saat(16) }).where(eq(s.magazaStokBelgeleri.id, belge));
+      await onayla(id);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      assert.equal(kasa.stok(depo.id, urun), 12, ne);
+    }
+  });
+
+  test("bölümü olmayan depoda ve deneme kipinde ayrılan ürün yoktur: geç gelen haber sayımı kasaya döndürmez", async () => {
+    const { ayrilanlarEskidi } = await import("../src/server/perakende/tam-sayim");
+    for (const [ne, bolumSayisi, egitim] of [["bölümü olmayan depo", 0, false], ["deneme kipi", undefined, true]] as const) {
+      const depo = await depoAc(bolumSayisi);
+      const urun = await urunAc();
+      await baslangic(depo, urun, bolumSayisi === 0 ? [7] : [3, 4, 0]);
+      const raf = (r: Raf) => (bolumSayisi === 0 ? null : r);
+      const id = await sayimAc(depo);
+      await okut(id, depo, [[urun, raf(A), 3, 10], [urun, raf(B), 9, 15]]);
+      const belge = await belgesi(depo, [[urun, 5, raf(B)]], 12);
+      const haber = (await kasa.uygula(belge, { bildir: false })) as unknown as () => Promise<unknown>;
+      await geriCek(belge);
+      kasa.egitim = egitim;
+      await bitir(id);
+      kasa.egitim = false;
+      await haber();
+      const son = await belgeOku(id);
+      assert.deepEqual([son.durum, son.egitim ?? false], ["incelemede", egitim], ne);
+      assert.equal(await ayrilanlarEskidi(db, son), false, ne);
+      await b.belgeyiIptalEt(kisi.mudur, id, "Sınama bitti", db);
+    }
+  });
+
+  test("kasaya olduğu gibi giden ürünün ilk okutmadan önceki belgesi yanıttan sonra uygulandı: farkı kasa yeniden hesaplar, sayım panelde dönmez", async () => {
+    let belge = 0;
+    const { id, satir } = await oyna({ once: [5, 0, 0], okutma: [[A, 10, 10]], gezildi: [[B, 9]] }, {
+      belgeler: async (depo, urun) => {
+        belge = await belgesi(depo, [[urun, 5, A]], 9.5);
+      },
+    });
+    assert.notEqual(satir.fark, null, "satır kasaya gider");
+    assert.equal(await kasa.uygula(belge), "uygulandi");
+    await onayla(id);
   });
 
   test("haberi geç gelen geri çekilmiş belgenin ürünü kasada uygulanmamış: yanıt doğrudur, sayım yeniden sorulmaz", async () => {
