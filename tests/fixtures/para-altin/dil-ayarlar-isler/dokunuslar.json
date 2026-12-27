@@ -1,0 +1,805 @@
+{
+ "satır çözüldü": {
+  "gonderilen": [
+   {
+    "ad": "resolveErrorEntry",
+    "arg": [
+     7
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "8cce53b15c46cdfc6d1c8c3a2e065e3468b6473b8ff264e39a82e14bc6a07c9b",
+   "metin": "Çözüldü"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "satır çözüldü, ret": {
+  "gonderilen": [
+   {
+    "ad": "resolveErrorEntry",
+    "arg": [
+     7
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "8cce53b15c46cdfc6d1c8c3a2e065e3468b6473b8ff264e39a82e14bc6a07c9b",
+   "metin": "Çözüldü"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "hepsi çözüldü": {
+  "gonderilen": [
+   {
+    "ad": "resolveAllErrorEntries",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "1250 satır çözüldü işaretlendi"
+   }
+  ],
+  "html": {
+   "ozet": "70e554d714ce096f80e352a176ee553a3e328d4a8067c35ff0d4c69471648e5e",
+   "metin": "Hepsi çözüldü (1250)"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "biri çözüldü": {
+  "gonderilen": [
+   {
+    "ad": "resolveAllErrorEntries",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "1 satır çözüldü işaretlendi"
+   }
+  ],
+  "html": {
+   "ozet": "255451320f872022d95e34d42af4db2f4b7ab971e8e46ae0f4e8c1a601a98194",
+   "metin": "Hepsi çözüldü (1)"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "açık satır yok": {
+  "gonderilen": [
+   {
+    "ad": "resolveAllErrorEntries",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Açık satır yok"
+   }
+  ],
+  "html": {
+   "ozet": "255451320f872022d95e34d42af4db2f4b7ab971e8e46ae0f4e8c1a601a98194",
+   "metin": "Hepsi çözüldü (1)"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "hepsi çözüldü, ret": {
+  "gonderilen": [
+   {
+    "ad": "resolveAllErrorEntries",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "255451320f872022d95e34d42af4db2f4b7ab971e8e46ae0f4e8c1a601a98194",
+   "metin": "Hepsi çözüldü (1)"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, dolu": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "eff7f2201dc1fc74f848d8409033ba89df9fa0ffaeb4dacf4511e3cbd263a9d4",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 6 işlem Görünen listeyi CSV indir Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130 Hammadde silindi 09:10 Person One (asistan aracılığıyla) · Süt Kullanıcı eklendi 09:00 Asistan (adına: Person Two ) (person2@ornek.com) (sesli) Dün Fatura kategorisi değişti 09:30 Asistan (adına: Person One ) (yazılı) · South · A-12 Ayarlar kaydedildi 08:30 Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3 · KDV oranı 16 Kasım 2026 Pazartesi Sistem · Kapalı aydaki fatura korundu 09:30 Sistem · ACME · A-13"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, süzgeçle açılır": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": "urun",
+      "kisi": null,
+      "ara": "latte",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "9bcce404d222e6dd2d3f2b0561d0ec895a3c27c630db6c9ca0906db89bc6cbad",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 1 işlem Görünen listeyi CSV indir Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, daha var": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": "2026-11-20T10:00:00.000000Z~5"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "237125d92614ee9a4115a32c39b43d6bbceabe3d4885cddc1fb0d78fb85004a9",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 12 işlem (daha var) Görünen listeyi CSV indir Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130 Hammadde silindi 09:10 Person One (asistan aracılığıyla) · Süt Kullanıcı eklendi 09:00 Asistan (adına: Person Two ) (person2@ornek.com) (sesli) Dün Fatura kategorisi değişti 09:30 Asistan (adına: Person One ) (yazılı) · South · A-12 Ayarlar kaydedildi 08:30 Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3 · KDV oranı 16 Kasım 2026 Pazartesi Sistem · Kapalı aydaki fatura korundu 09:30 Sistem · ACME · A-13 Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130 Hammadde silindi 09:10 Person One (asistan aracılığıyla) · Süt Kullanıcı eklendi 09:00 Asistan (adına: Person Two ) (person2@ornek.com) (sesli) Dün Fatura kategorisi değişti 09:30 Asistan (adına: Person One ) (yazılı) · South · A-12 Ayarlar kaydedildi 08:30 Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3 · KDV oranı 16 Kasım 2026 Pazartesi Sistem · Kapalı aydaki fatura korundu 09:30 Sistem · ACME · A-13 Daha fazla"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, yükleniyor": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "fdcf8d7857fed7197c2f257a0361a8890e36bafccb41eb70050a68188586175b",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 6 işlem (daha var) Görünen listeyi CSV indir Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130 Hammadde silindi 09:10 Person One (asistan aracılığıyla) · Süt Kullanıcı eklendi 09:00 Asistan (adına: Person Two ) (person2@ornek.com) (sesli) Dün Fatura kategorisi değişti 09:30 Asistan (adına: Person One ) (yazılı) · South · A-12 Ayarlar kaydedildi 08:30 Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3 · KDV oranı 16 Kasım 2026 Pazartesi Sistem · Kapalı aydaki fatura korundu 09:30 Sistem · ACME · A-13 Yükleniyor…"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, boş": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e1e5d4dab237ccc7b33211e6697be13d9a6825f8cc6c4a70c23357e76dd43018",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 0 işlem Görünen listeyi CSV indir Bu aralıkta eşleşen işlem yok Aralığı genişletin ya da süzgeçleri değiştirin."
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, ret": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "8a040fa854aa7fedb3ad0862b212865f3b748e1f50ece2459fccd5a7bb73a2c8",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Ara Kayıtlar yüklenemedi Süzgeçleri kontrol edip yeniden deneyin. Yeniden dene"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, yeniden dene": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   },
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "8a040fa854aa7fedb3ad0862b212865f3b748e1f50ece2459fccd5a7bb73a2c8",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Ara Kayıtlar yüklenemedi Süzgeçleri kontrol edip yeniden deneyin. Yeniden dene"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, CSV": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "downloadCsv",
+    "arg": [
+     "islem-gecmisi-2026-11-01-2026-11-25.csv",
+     [
+      [
+       "Tarih",
+       "Kişi",
+       "Şube",
+       "İşlem",
+       "Ayrıntı"
+      ],
+      [
+       "25.11.2026 09:25",
+       "Person One",
+       "North",
+       "Satış fiyatı değişti",
+       "Latte · 120 → 130"
+      ],
+      [
+       "25.11.2026 09:10",
+       "Person One (asistan aracılığıyla)",
+       "İşletme geneli",
+       "Hammadde silindi",
+       "Süt"
+      ],
+      [
+       "25.11.2026 09:00",
+       "Asistan (adına: Person Two (person2@ornek.com)) (sesli)",
+       "İşletme geneli",
+       "Kullanıcı eklendi",
+       ""
+      ],
+      [
+       "24.11.2026 09:30",
+       "Asistan (adına: Person One) (yazılı)",
+       "South",
+       "Fatura kategorisi değişti",
+       "A-12"
+      ],
+      [
+       "24.11.2026 08:30",
+       "Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3",
+       "İşletme geneli",
+       "Ayarlar kaydedildi",
+       "KDV oranı"
+      ],
+      [
+       "16.11.2026 09:30",
+       "Sistem",
+       "İşletme geneli",
+       "Sistem · Kapalı aydaki fatura korundu",
+       "ACME · A-13"
+      ]
+     ]
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "eff7f2201dc1fc74f848d8409033ba89df9fa0ffaeb4dacf4511e3cbd263a9d4",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 6 işlem Görünen listeyi CSV indir Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130 Hammadde silindi 09:10 Person One (asistan aracılığıyla) · Süt Kullanıcı eklendi 09:00 Asistan (adına: Person Two ) (person2@ornek.com) (sesli) Dün Fatura kategorisi değişti 09:30 Asistan (adına: Person One ) (yazılı) · South · A-12 Ayarlar kaydedildi 08:30 Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3 · KDV oranı 16 Kasım 2026 Pazartesi Sistem · Kapalı aydaki fatura korundu 09:30 Sistem · ACME · A-13"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, özel aralık": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ozel",
+      "bas": "2026-11-01",
+      "bit": "2026-11-25",
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ozel",
+      "bas": "2026-10-03",
+      "bit": "2026-11-25",
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "91b3c904f24df232edca79af9c283ac95b0149dbe787f034fb333a19e4b98b7b",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 6 işlem Görünen listeyi CSV indir Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130 Hammadde silindi 09:10 Person One (asistan aracılığıyla) · Süt Kullanıcı eklendi 09:00 Asistan (adına: Person Two ) (person2@ornek.com) (sesli) Dün Fatura kategorisi değişti 09:30 Asistan (adına: Person One ) (yazılı) · South · A-12 Ayarlar kaydedildi 08:30 Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3 · KDV oranı 16 Kasım 2026 Pazartesi Sistem · Kapalı aydaki fatura korundu 09:30 Sistem · ACME · A-13"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, tür ve kişi": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": "fatura",
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": "fatura",
+      "kisi": "hesap:2",
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "4b883d1a7f9b54eb7e97f630f917db911aa7bfe9fdf9560abb17a8ec38083a2b",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 6 işlem Görünen listeyi CSV indir Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130 Hammadde silindi 09:10 Person One (asistan aracılığıyla) · Süt Kullanıcı eklendi 09:00 Asistan (adına: Person Two ) (person2@ornek.com) (sesli) Dün Fatura kategorisi değişti 09:30 Asistan (adına: Person One ) (yazılı) · South · A-12 Ayarlar kaydedildi 08:30 Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3 · KDV oranı 16 Kasım 2026 Pazartesi Sistem · Kapalı aydaki fatura korundu 09:30 Sistem · ACME · A-13"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "daha eski, arama": {
+  "gonderilen": [
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "latte",
+      "imlec": null
+     }
+    ]
+   },
+   {
+    "ad": "eskiIslemKayitlari",
+    "arg": [
+     {
+      "aralik": "ay",
+      "bas": null,
+      "bit": null,
+      "tur": null,
+      "kisi": null,
+      "ara": "",
+      "imlec": null
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "eff7f2201dc1fc74f848d8409033ba89df9fa0ffaeb4dacf4511e3cbd263a9d4",
+   "metin": "Bu hafta Bu ay Geçen ay Özel aralık Bütün işlemler Silinenler Karaoke Kullanıcı ve parola Ayarlar Paraşüt Ödeme ve hatırlatıcı Ürün ve reçete Fatura Hammadde Satış Stok sayımı Gider ve personel Diğer Herkes Person One Person Two (person2@ornek.com) Person Two (person3@ornek.com) Hesabı olmayan kayıtlar (Sistem, eski) Ara 01.11.2026 – 25.11.2026 · 6 işlem Görünen listeyi CSV indir Bugün Satış fiyatı değişti 09:25 Person One · North · Latte · 120 → 130 Hammadde silindi 09:10 Person One (asistan aracılığıyla) · Süt Kullanıcı eklendi 09:00 Asistan (adına: Person Two ) (person2@ornek.com) (sesli) Dün Fatura kategorisi değişti 09:30 Asistan (adına: Person One ) (yazılı) · South · A-12 Ayarlar kaydedildi 08:30 Person One (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3 · KDV oranı 16 Kasım 2026 Pazartesi Sistem · Kapalı aydaki fatura korundu 09:30 Sistem · ACME · A-13"
+  },
+  "pencere": null,
+  "hata": null
+ },
+ "yedek indi": {
+  "gonderilen": [
+   {
+    "ad": "prepareBackupDownload",
+    "arg": [
+     {
+      "password": "parola",
+      "documents": false
+     }
+    ]
+   },
+   {
+    "ad": "indir",
+    "arg": [
+     "/api/yedek?t=x",
+     "laffogato-yedek-2026-11-25-0930.json.gz"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Yedek iniyor",
+    "aciklama": "laffogato-yedek-2026-11-25-0930.json.gz"
+   }
+  ],
+  "html": {
+   "ozet": "97cd7960896d39d208b9846959d658a8557f5805c0652eb3ca8e95b8175d9d5a",
+   "metin": "Yedeği indir"
+  },
+  "pencere": {
+   "ozet": "e120e5ac6ebf80c7d331e0dd5bc7ea71194b668fe01d0128be045052ac99d151",
+   "metin": "Yedeği indir Yedeği indir Parolanızı girin: yedek paneldeki bütün veriyi taşır. Parolanız Vazgeç İndir"
+  },
+  "hata": null
+ },
+ "yedek, belgeyle": {
+  "gonderilen": [
+   {
+    "ad": "prepareBackupDownload",
+    "arg": [
+     {
+      "password": "parola",
+      "documents": true
+     }
+    ]
+   },
+   {
+    "ad": "indir",
+    "arg": [
+     "/api/yedek?t=x",
+     "laffogato-yedek-2026-11-25-0930.json.gz"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Yedek iniyor",
+    "aciklama": "laffogato-yedek-2026-11-25-0930.json.gz"
+   }
+  ],
+  "html": {
+   "ozet": "97cd7960896d39d208b9846959d658a8557f5805c0652eb3ca8e95b8175d9d5a",
+   "metin": "Yedeği indir"
+  },
+  "pencere": {
+   "ozet": "6d4752edd86a883657b46a1246c3c8c0c88d078eadbe564b090b5f0c3031fbd5",
+   "metin": "Yedeği indir Yedeği indir Parolanızı girin: yedek paneldeki bütün veriyi taşır. Yüklenen fatura belgelerini de ekle 3 dosya · 1,5 MB; dosya büyür, Wi-Fi&#x27;de indirin Parolanız Vazgeç İndir"
+  },
+  "hata": null
+ },
+ "yedek, tek belgeyle": {
+  "gonderilen": [
+   {
+    "ad": "prepareBackupDownload",
+    "arg": [
+     {
+      "password": "parola",
+      "documents": true
+     }
+    ]
+   },
+   {
+    "ad": "indir",
+    "arg": [
+     "/api/yedek?t=x",
+     "laffogato-yedek-2026-11-25-0930.json.gz"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Yedek iniyor",
+    "aciklama": "laffogato-yedek-2026-11-25-0930.json.gz"
+   }
+  ],
+  "html": {
+   "ozet": "97cd7960896d39d208b9846959d658a8557f5805c0652eb3ca8e95b8175d9d5a",
+   "metin": "Yedeği indir"
+  },
+  "pencere": {
+   "ozet": "55e88d625c189751112e8be211ede1f68a79de036e395daaf0ab8763c038ec5b",
+   "metin": "Yedeği indir Yedeği indir Parolanızı girin: yedek paneldeki bütün veriyi taşır. Yüklenen fatura belgelerini de ekle 1 dosya · 300 KB; dosya büyür, Wi-Fi&#x27;de indirin Parolanız Vazgeç İndir"
+  },
+  "hata": null
+ },
+ "yedek, belge sığmaz": {
+  "gonderilen": [
+   {
+    "ad": "prepareBackupDownload",
+    "arg": [
+     {
+      "password": "parola",
+      "documents": false
+     }
+    ]
+   },
+   {
+    "ad": "indir",
+    "arg": [
+     "/api/yedek?t=x",
+     "laffogato-yedek-2026-11-25-0930.json.gz"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Yedek iniyor",
+    "aciklama": "laffogato-yedek-2026-11-25-0930.json.gz"
+   }
+  ],
+  "html": {
+   "ozet": "97cd7960896d39d208b9846959d658a8557f5805c0652eb3ca8e95b8175d9d5a",
+   "metin": "Yedeği indir"
+  },
+  "pencere": {
+   "ozet": "53fc27805d47ce7c44f4b2590a4c7b0badb98d1ae6f1a5e532a3298d017dbb2d",
+   "metin": "Yedeği indir Yedeği indir Parolanızı girin: yedek paneldeki bütün veriyi taşır. Yüklenen fatura belgelerini de ekle Belgelerle yedek yaklaşık 14,8 MB olur, panelden en çok 4 MB iner; belgeli yedeği geliştiriciden isteyin Parolanız Vazgeç İndir"
+  },
+  "hata": null
+ },
+ "yedek, ret": {
+  "gonderilen": [
+   {
+    "ad": "prepareBackupDownload",
+    "arg": [
+     {
+      "password": "parola",
+      "documents": false
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "e120e5ac6ebf80c7d331e0dd5bc7ea71194b668fe01d0128be045052ac99d151",
+   "metin": "Yedeği indir Yedeği indir Parolanızı girin: yedek paneldeki bütün veriyi taşır. Parolanız Vazgeç İndir"
+  },
+  "pencere": {
+   "ozet": "e120e5ac6ebf80c7d331e0dd5bc7ea71194b668fe01d0128be045052ac99d151",
+   "metin": "Yedeği indir Yedeği indir Parolanızı girin: yedek paneldeki bütün veriyi taşır. Parolanız Vazgeç İndir"
+  },
+  "hata": "Refused"
+ },
+ "otomatik yedek indi": {
+  "gonderilen": [
+   {
+    "ad": "prepareStoredBackupDownload",
+    "arg": [
+     {
+      "password": "parola",
+      "name": "laffogato-yedek-oto-2026-11-24-0812-1a2b3c4d.json.gz"
+     }
+    ]
+   },
+   {
+    "ad": "indir",
+    "arg": [
+     "/api/yedek/kayitli?t=x",
+     "laffogato-yedek-oto-2026-11-24-0812-1a2b3c4d.json.gz"
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "Yedek iniyor",
+    "aciklama": "laffogato-yedek-oto-2026-11-24-0812-1a2b3c4d.json.gz"
+   }
+  ],
+  "html": {
+   "ozet": "37cd4da3c67baf90f0d4301f616087b94990ae5d664559faff03f532f8635e6d",
+   "metin": "25 Kasım 2026 Çarşamba 08:12 (en yeni) 1,2 MB İndir 24 Kasım 2026 Salı 08:12 1,2 MB İndir 4 Ekim 2026 Pazar 08:12 1,2 MB İndir"
+  },
+  "pencere": {
+   "ozet": "eb705da5f0070fb8b10831f8ae8a31a4c7b9e7514d9e183f3d7b9c22a36db4e7",
+   "metin": "25 Kasım 2026 Çarşamba 08:12 (en yeni) 1,2 MB İndir 24 Kasım 2026 Salı 08:12 1,2 MB İndir 4 Ekim 2026 Pazar 08:12 1,2 MB İndir Otomatik yedeği indir Parolanızı girin: 24 Kasım 2026 Salı 08:12 yedeği paneldeki bütün veriyi taşır. Parolanız Vazgeç İndir"
+  },
+  "hata": null
+ },
+ "otomatik yedek, ret": {
+  "gonderilen": [
+   {
+    "ad": "prepareStoredBackupDownload",
+    "arg": [
+     {
+      "password": "parola",
+      "name": "laffogato-yedek-oto-2026-11-25-0812-1a2b3c4d.json.gz"
+     }
+    ]
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "5f4421ab02fcdb7d3595492dd949e2f3b71d161358277253f542055ebca8ba17",
+   "metin": "25 Kasım 2026 Çarşamba 08:12 (en yeni) 1,2 MB İndir 24 Kasım 2026 Salı 08:12 1,2 MB İndir 4 Ekim 2026 Pazar 08:12 1,2 MB İndir Otomatik yedeği indir Parolanızı girin: 25 Kasım 2026 Çarşamba 08:12 yedeği paneldeki bütün veriyi taşır. Parolanız Vazgeç İndir"
+  },
+  "pencere": {
+   "ozet": "5f4421ab02fcdb7d3595492dd949e2f3b71d161358277253f542055ebca8ba17",
+   "metin": "25 Kasım 2026 Çarşamba 08:12 (en yeni) 1,2 MB İndir 24 Kasım 2026 Salı 08:12 1,2 MB İndir 4 Ekim 2026 Pazar 08:12 1,2 MB İndir Otomatik yedeği indir Parolanızı girin: 25 Kasım 2026 Çarşamba 08:12 yedeği paneldeki bütün veriyi taşır. Parolanız Vazgeç İndir"
+  },
+  "hata": "Refused"
+ }
+}

@@ -19,6 +19,8 @@ import {
 import { useDeferredValue, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
@@ -32,26 +34,28 @@ import { Notice } from "@/components/ui/notice";
 import { Pagination, usePaged } from "@/components/ui/pagination";
 import { Terim } from "@/components/ui/terim";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
+import { basabasMetin } from "@/lib/basabas-metin";
 import type { Settings } from "@/lib/calc/types";
-import type { LogEntry } from "@/lib/islem-gecmisi";
-import { monthLabel, num, pct, tl } from "@/lib/format";
+import type { Dil } from "@/lib/dil";
+import { bicim } from "@/lib/dil/bicim";
+import { islemTuruAdi, type LogEntry } from "@/lib/islem-gecmisi";
 import { isMonthSettingKey, sgkOffLegal, sgkOffLegalText, sgkRateMonths, unionClosedMonths } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategories } from "@/server/actions/products";
 import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
 
-import { ALL_FIELDS, isClean, MEASURE_FIELDS, parseField, PERSONNEL_FIELDS, problemOf, RATE_FIELDS, shown, textsOf, toText, type FieldDef, type NumericKey } from "./fields";
+import { alanSozu, ALL_FIELDS, isClean, MEASURE_FIELDS, parseField, PERSONNEL_FIELDS, problemOf, RATE_FIELDS, shown, textsOf, toText, yazimlariCevir, type FieldDef, type NumericKey } from "./fields";
 import { defaultEffective, EffectivePicker, type Effective, type EffectiveMonths } from "./effective-picker";
+import { ayarEtkisiMetin, ayarFormuMetin, islemGecmisiKartiMetin, urunKategorisiMetin } from "./form-metin";
 import { changed, impactModel, settingsImpact, type Change, type ImpactData, type SettingsImpact } from "./impact";
 import { groupByDay, kindOf, LOG_KINDS, LogDays, OTHER_KIND } from "./activity-days";
 import { OlderActivity } from "./older-activity";
+import { ayarBolumuMetin } from "./sayfa-metin";
 import { revealSettingsField, SectionCard } from "./section-card";
 import { categoriesSummary, logSummary, mealCardSummary, measuresSummary, ratesSummary } from "./summaries";
 
 /** Alanın bulunduğu bölüm (telefonda kapalı bölümdeki hatalı alana gitmek için) */
 const sectionOf = (key: NumericKey) => (RATE_FIELDS.some((f) => f.key === key) ? "oranlar" : PERSONNEL_FIELDS.some((f) => f.key === key) ? "personel" : "olculer");
-
 
 // ---------------------------------------------------------------- Hesap ayarları
 
@@ -105,6 +109,10 @@ export function SettingsForm({
     nowLegal: boolean;
   };
 }) {
+  const dil = useDil();
+  const m = useMetin(ayarFormuMetin);
+  const bolum = useMetin(ayarBolumuMetin);
+  const { monthLabel, num, pct } = useBicim();
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   // Seçilen ayın kayıtlı ayarları: ay bazlı anahtarlar o ayın değeri, öbürleri bugünkü (docs/AYARLAR.md)
   const saved = useMemo<Settings>(() => ({ ...settings, ...(monthValues[eff.month] ?? {}) }), [settings, monthValues, eff.month]);
@@ -117,21 +125,23 @@ export function SettingsForm({
     unionClosedMonths(payroll.settledMonths, effectiveMonths.closed),
     payroll.legalEmployer,
   );
-  const [vals, setVals] = useState<Record<NumericKey, string>>(() => textsOf(saved));
+  const [vals, setVals] = useState<Record<NumericKey, string>>(() => textsOf(saved, dil));
   const [fireEx, setFireEx] = useState(settings.fireExcludesPackaging);
   const [publicMenu, setPublicMenu] = useState(settings.publicMenu);
   const [busy, setBusy] = useState(false);
   const [details, setDetails] = useState(false);
+  const [synced, setSynced] = useState(saved);
+  // Dil form açıkken değişince kutular yeni dilde yazılır: el değmemiş alan kayıtlı değerle, yazılmakta olan okunan sayıyla
+  const cevriliyor = useYazimDili(dil, (yazildigi) => setVals((v) => yazimlariCevir(v, synced, yazildigi, dil)));
   // Kayıt, geri alma, başka bir sekmedeki değişiklik ya da başka bir ay seçilince kayıtlı değerler değişir: el değmemiş
   // alanlar yeni değeri alır, yazılmakta olanlar korunur
-  const [synced, setSynced] = useState(saved);
-  if (synced !== saved) {
+  if (!cevriliyor && synced !== saved) {
     const old = synced;
     setSynced(saved);
     setVals((v) => {
       const next = { ...v };
       for (const f of ALL_FIELDS) {
-        if (isClean(v[f.key], toText(Number(old[f.key]), f.kind), Number(old[f.key]), f.kind)) next[f.key] = toText(Number(saved[f.key]), f.kind);
+        if (isClean(v[f.key], toText(Number(old[f.key]), f.kind, dil), Number(old[f.key]), f.kind, dil)) next[f.key] = toText(Number(saved[f.key]), f.kind, dil);
       }
       return next;
     });
@@ -139,18 +149,18 @@ export function SettingsForm({
     if (publicMenu === old.publicMenu) setPublicMenu(saved.publicMenu);
   }
 
-  const base = textsOf(saved);
-  const changedFields = ALL_FIELDS.filter((f) => !isClean(vals[f.key], base[f.key], Number(saved[f.key]), f.kind));
+  const base = textsOf(saved, dil);
+  const changedFields = ALL_FIELDS.filter((f) => !isClean(vals[f.key], base[f.key], Number(saved[f.key]), f.kind, dil));
   const dirty = changedFields.length > 0 || fireEx !== settings.fireExcludesPackaging || publicMenu !== settings.publicMenu;
   // Ay bazlı alan değiştiyse (KDV, komisyon, kartlı oran, fire, yemek kartı, alış KDV'leri) "hangi aydan" sorulur
   const monthly = changedFields.some((f) => isMonthSettingKey(f.key));
   // Okunamayan ya da sınır dışı alan anında işaretlensin (kaydetmeyi beklemeden)
-  const problem = (f: FieldDef) => problemOf(f, vals[f.key]);
+  const problem = (f: FieldDef) => problemOf(f, vals[f.key], dil);
 
   // Önizleme: kaydedilmemiş (geçerli) değerlerle hesaplama motoru tarayıcıda yeniden çalışır
   const draft: Settings = { ...settings, fireExcludesPackaging: fireEx };
   for (const f of changedFields) {
-    const v = parseField(vals[f.key], f.kind);
+    const v = parseField(vals[f.key], f.kind, dil);
     if (v !== null && !problem(f)) draft[f.key] = v;
   }
   const draftKey = JSON.stringify(draft);
@@ -165,7 +175,7 @@ export function SettingsForm({
   const invalidCount = changedFields.filter((f) => problem(f)).length;
 
   function reset() {
-    setVals(textsOf(saved));
+    setVals(textsOf(saved, dil));
     setFireEx(settings.fireExcludesPackaging);
     setPublicMenu(settings.publicMenu);
     setDetails(false);
@@ -174,15 +184,15 @@ export function SettingsForm({
   /** Yalnızca değişen alanlar gönderilir: dokunulmayan oranlar ekrandaki yuvarlanmış metinden yeniden yazılmaz */
   async function save(e?: FormEvent) {
     e?.preventDefault();
-    if (!dirty) return void toast("Değişiklik yok", { description: "Kaydedilecek yeni bir değer girilmedi." });
+    if (!dirty) return void toast(m.degisiklikYok, { description: m.yeniDegerYok });
     const out: Out = {};
     for (const f of changedFields) {
       const err = problem(f);
       if (err) {
         revealSettingsField(sectionOf(f.key), `s-${f.key}`);
-        return void toast.error(`${f.label}: ${err}`);
+        return void toast.error(m.alanHatasi(alanSozu(f, dil).ad, err));
       }
-      out[f.key] = parseField(vals[f.key], f.kind);
+      out[f.key] = parseField(vals[f.key], f.kind, dil);
     }
     if (fireEx !== settings.fireExcludesPackaging) out.fireExcludesPackaging = fireEx;
     if (publicMenu !== settings.publicMenu) out.publicMenu = publicMenu;
@@ -197,12 +207,12 @@ export function SettingsForm({
     if (!res) return;
     if (!res.ok) return void toast.error(res.error);
     setDetails(false);
-    if (!res.data.changes.length) return void toast("Değişiklik yok", { description: "Değerler zaten kayıtlıydı." });
-    toast.success("Ayarlar kaydedildi; bütün hesaplar güncellendi", {
+    if (!res.data.changes.length) return void toast(m.degisiklikYok, { description: m.zatenKayitli });
+    toast.success(m.kaydedildi, {
       description: res.data.changes.join(" · "),
       duration: 15_000,
       action: {
-        label: "Geri al",
+        label: m.geriAl,
         onClick: async () => {
           const texts: string[] = [];
           const undo = res.data.undo;
@@ -214,13 +224,13 @@ export function SettingsForm({
           }
           if (Object.keys(previous).length) {
             // İkinci adım ayrı bir kayıt: düşerse ay bazlı ayarlar geri alınmış, öbürleri alınmamış kalır; kullanıcı bilsin
-            const half = undo.length ? "Ay bazlı ayarlar (oranlar, yemek kartı) geri alındı; öbür ayarlar geri alınamadı" : null;
+            const half = undo.length ? m.yarimGeriAlma : null;
             const back = await tryAction(() => saveSettings(previous as SettingsInput));
-            if (!back) return void (half && toast.error(half, { description: "Öbür ayarları elle eski değerine getirin." }));
+            if (!back) return void (half && toast.error(half, { description: m.elleGetirin }));
             if (!back.ok) return void toast.error(half ?? back.error, half ? { description: back.error } : undefined);
             texts.push(...back.data.changes);
           }
-          toast.success("Önceki değerler geri yüklendi", { description: texts.join(" · ") || undefined });
+          toast.success(m.geriYuklendi, { description: texts.join(" · ") || undefined });
         },
       },
     });
@@ -229,27 +239,28 @@ export function SettingsForm({
   const field = (f: FieldDef) => {
     const err = problem(f);
     const changed = changedFields.includes(f);
-    const v = parseField(vals[f.key], f.kind);
+    const v = parseField(vals[f.key], f.kind, dil);
+    const { ad, ipucu } = alanSozu(f, dil);
     return (
       <Field
         key={f.key}
-        label={`${f.label}${f.kind === "pct" ? " (%)" : ""}`}
-        tip={f.formula ? `Reçete formüllerinde ${f.formula} adıyla kullanılır; değiştirince ${f.formula} geçen bütün reçeteler güncellenir.` : undefined}
+        label={`${ad}${f.kind === "pct" ? " (%)" : ""}`}
+        tip={f.formula ? m.formulIpucu(f.formula) : undefined}
         hint={
           changed && v !== null ? (
             <span className="text-warn">
-              Yeni: <strong className="font-semibold tabular">{shown(v, f)}</strong> · kayıtlı {shown(Number(saved[f.key]), f)}
+              {m.yeni} <strong className="font-semibold tabular">{shown(v, f, dil)}</strong> {m.kayitli(shown(Number(saved[f.key]), f, dil))}
             </span>
           ) : f.assumption ? (
             // Ölçülmemiş, tahmini değer
             <span className="inline-flex flex-wrap items-center gap-1.5">
-              <Badge tone="amber" dot title="Tahmini değer: gerçek değeri ölçüp yazın">
-                Varsayım
+              <Badge tone="amber" dot title={m.varsayimIpucu}>
+                {m.varsayim}
               </Badge>
-              {f.hint.replace(/^Varsayım:\s*/, "")}
+              {ipucu}
             </span>
           ) : (
-            f.hint
+            ipucu
           )
         }
         error={err ?? undefined}
@@ -283,41 +294,41 @@ export function SettingsForm({
     );
   };
 
-  const summary = impact ? impactSummary(impact) : null;
+  const summary = impact ? impactSummary(impact, dil) : null;
   const dirtyIn = (fields: FieldDef[]) => fields.some((f) => changedFields.includes(f));
 
   return (
     <form id="settings-form" onSubmit={save} data-dirty={dirty || undefined} className="space-y-4 lg:space-y-6">
       {payroll.notices.map((n) => (
-        <Notice key={n} tone="warn" size="sm" title="Bordro kuralı eksik">
-          {n} Nakit planının maaş ve SGK satırı bu yıl için tahminidir; değer açıklanınca girilir.
+        <Notice key={n} tone="warn" size="sm" title={m.bordroEksik}>
+          {n} {m.bordroEksikMetni}
         </Notice>
       ))}
       {/* Ay bazlı değerlerin ayı: alanlar seçilen ayın kayıtlı değerini gösterir, kayıt seçime göre geçer (docs/AYARLAR.md) */}
       <div className="space-y-1.5 rounded-card bg-panel px-5 py-4">
-        <p className="text-sm font-medium">Oranların ve yemek kartının ayı</p>
+        <p className="text-sm font-medium">{m.ayBasligi}</p>
         <EffectivePicker value={eff} onChange={setEff} months={effectiveMonths} idPrefix="ayar-ay" />
         {eff.month !== effectiveMonths.current ? (
-          <p className="text-xs text-ink-mute">Alanlar {monthLabel(eff.month)} ayının kayıtlı değerini gösteriyor; değiştirilen değer bu seçimle kaydedilir.</p>
+          <p className="text-xs text-ink-mute">{m.baskaAy(monthLabel(eff.month))}</p>
         ) : null}
       </div>
       <SectionCard
         id="oranlar"
         icon={<Percent />}
-        title="Oranlar"
-        description="Menü fiyatları KDV dahil; maliyetler KDV hariç (alışta ödenen KDV indirilebildiği için). Önerilen fiyat hedef maliyet oranına göre hesaplanır. Yüzdeleri sayı olarak yazın: %10 için 10."
-        summary={ratesSummary(settings)}
+        title={bolum.oranlar}
+        description={m.oranlar}
+        summary={ratesSummary(settings, dil)}
         dirty={dirtyIn(RATE_FIELDS) || fireEx !== settings.fireExcludesPackaging}
       >
         <CardContent className="space-y-4">
           <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{RATE_FIELDS.map(field)}</div>
           <ToggleRow
-            title="Fireyi ambalaja (bardak, kapak, peçete) uygulama"
-            tip="Açıkken fire payı ambalaja (bardak, kapak, peçete) eklenmez, yalnız malzemelere eklenir. Ürün kartında ayrı zayi oranı olan üründe de aynı kural geçer."
-            description={fireEx ? "Fire yalnızca malzemelere eklenir." : "Fire ambalaj dahil bütün reçeteye eklenir."}
-            label="Fireyi ambalaja uygulama"
-            onText="Ambalaja uygulanmıyor"
-            offText="Ambalaja uygulanıyor"
+            title={m.fire.baslik}
+            tip={m.fire.ipucu}
+            description={fireEx ? m.fire.acik : m.fire.kapali}
+            label={m.fire.etiket}
+            onText={m.fire.acikDurum}
+            offText={m.fire.kapaliDurum}
             checked={fireEx}
             onChange={setFireEx}
           />
@@ -327,9 +338,9 @@ export function SettingsForm({
       <SectionCard
         id="olculer"
         icon={<Ruler />}
-        title="Reçete ölçüleri"
-        description="Reçetelerde formülle bağlı miktarlar (ShotTek, Pompa …); ayda açık gün şube başına, Şube ayarları › Çalışma takvimi'nde. Değiştirince bağlı bütün reçeteler ve hesaplar güncellenir. Varsayım işaretli değerleri ölçüp yazın."
-        summary={measuresSummary(settings)}
+        title={bolum.olculer}
+        description={m.olculer}
+        summary={measuresSummary(settings, dil)}
         dirty={dirtyIn(MEASURE_FIELDS)}
       >
         <CardContent className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">{MEASURE_FIELDS.map(field)}</CardContent>
@@ -338,22 +349,19 @@ export function SettingsForm({
       <SectionCard
         id="personel"
         icon={<Utensils />}
-        title="Personel yemek kartı"
-        description="Maaşlar'da yemek kartı işaretli kişinin işveren maliyetine günlük tutar × gün eklenir; brütleştirilmez, SGK'ya girmez. Gelir-gider'de kendi satırında (Personel yemek kartı). İşletme geneli Personel yemeği sabit gideri de duruyorsa aynı yemek iki kez sayılabilir: Genel bakış uyarır."
-        summary={mealCardSummary(settings)}
+        title={bolum.personel}
+        description={m.personel}
+        summary={mealCardSummary(settings, dil)}
         dirty={dirtyIn(PERSONNEL_FIELDS)}
       >
         <CardContent className="space-y-3">
           <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{PERSONNEL_FIELDS.map(field)}</div>
           {/* Sahibin kararı (30 Kasım 2026): teşvik yok, işveren SGK yasal oran; Maaşlar › SGK oranları'ndan açık en eski aydan girilir */}
           <p className="text-xs leading-5 text-ink-mute">
-            SGK oranları Maaşlar › SGK oranları&apos;nda, ay bazlı.{" "}
-            {payroll.nowLegal
-              ? "Bu ay hesap kuralı sürümü 3'te: Gelir-gider ve Maaşlar tam zamanlı personeli bu oranlarla değil, yılın bordro kuralıyla hesaplar; sürüm 1 ve 2 aylarını kendi oranıyla."
-              : `Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar${Object.values(payroll.legalMonths).some(Boolean) ? " (hesap kuralı sürümü 3 aylarında bu oranlar değil, bordro kuralından)" : ""}. İşveren SGK bu ay ${pct(settings.isverenSgk, 2)}.`}{" "}
-            {payroll.year} yasal oranı {pct(payroll.legalEmployer, 2)} ({pct(payroll.fullEmployer, 2)} − imalat dışı işyerinde 2 puan Hazine indirimi); ek
-            teşvik yok (sahibin kararı).
-            {sgkOff ? ` ${sgkOffLegalText(sgkOff, payroll.legalEmployer)}` : ""}
+            {m.sgk.yeri}{" "}
+            {payroll.nowLegal ? m.sgk.surum3 : m.sgk.kendiOrani(Object.values(payroll.legalMonths).some(Boolean) ? m.sgk.surum3Eki : "", pct(settings.isverenSgk, 2))}{" "}
+            {m.sgk.yasal(payroll.year, pct(payroll.legalEmployer, 2), pct(payroll.fullEmployer, 2))}
+            {sgkOff ? ` ${sgkOffLegalText(sgkOff, payroll.legalEmployer, dil)}` : ""}
           </p>
         </CardContent>
       </SectionCard>
@@ -361,40 +369,37 @@ export function SettingsForm({
       <SectionCard
         id="qr-menu"
         icon={<QrCode />}
-        title="QR menü"
+        title={bolum["qr-menu"]}
         description={bareUrl(menuUrls.panel)}
-        summary={settings.publicMenu ? `Yayında · ${bareUrl(menuUrls.panel)}` : `Yayında değil · ${bareUrl(menuUrls.site)} açılır`}
+        summary={settings.publicMenu ? m.qr.ozetYayinda(bareUrl(menuUrls.panel)) : m.qr.ozetKapali(bareUrl(menuUrls.site))}
         dirty={publicMenu !== settings.publicMenu}
         meta={
           <Badge dot tone={settings.publicMenu ? "green" : "gray"}>
-            {settings.publicMenu ? "Yayında" : "Yayında değil"}
+            {settings.publicMenu ? m.qr.yayinda : m.qr.yayindaDegil}
           </Badge>
         }
         actionsClassName="max-sm:w-full"
         actions={
           <ButtonLink href="/menu?onizleme=1" variant="secondary" target="_blank" prefetch={false} className="max-sm:w-full">
-            <ExternalLink size={16} /> Önizle
+            <ExternalLink size={16} /> {m.qr.onizle}
           </ButtonLink>
         }
       >
         <CardContent className="space-y-4">
+          <p className="text-[13px] leading-5 text-ink-mute">{m.qr.aciklama}</p>
           <p className="text-[13px] leading-5 text-ink-mute">
-            Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla
-            ürün bazında gizleyebilirsiniz.
-          </p>
-          <p className="text-[13px] leading-5 text-ink-mute">
-            Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle){" "}
+            {m.qr.tamMenu}{" "}
             <a href={menuUrls.site} target="_blank" rel="noopener noreferrer" className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">
               {bareUrl(menuUrls.site)}
             </a>
-            &apos;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir.
+            {m.qr.tamMenuSonu}
           </p>
           <ToggleRow
-            title="Menüyü yayınla"
-            description={publicMenu ? "Kaydedince menü herkese açık olur." : "Kaydedince menü sayfası kapanır."}
-            label="Menüyü yayınla"
-            onText="Yayında"
-            offText="Yayında değil"
+            title={m.qr.yayinla}
+            description={publicMenu ? m.qr.acilir : m.qr.kapanir}
+            label={m.qr.yayinla}
+            onText={m.qr.yayinda}
+            offText={m.qr.yayindaDegil}
             checked={publicMenu}
             onChange={setPublicMenu}
           />
@@ -407,11 +412,11 @@ export function SettingsForm({
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-[13px] text-ink-mute" aria-live="polite">
           <span className="size-2 shrink-0 rounded-full bg-warn" aria-hidden="true" />
           <span className="min-w-0">
-            <span className="font-medium text-ink-soft">Kaydedilmedi</span>
+            <span className="font-medium text-ink-soft">{m.cubuk.kaydedilmedi}</span>
             {invalidCount ? (
               <span className="text-bad max-sm:block">
                 <span className="max-sm:hidden"> · </span>
-                {num(invalidCount)} alan hatalı
+                {m.cubuk.hataliAlan(num(invalidCount))}
               </span>
             ) : null}
             {summary ? (
@@ -425,14 +430,14 @@ export function SettingsForm({
         <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
           {impact ? (
             <Button variant="secondary" onClick={() => setDetails((d) => !d)} aria-expanded={details}>
-              <Activity size={16} /> {details ? "Etkiyi gizle" : "Etkisi"}
+              <Activity size={16} /> {details ? m.cubuk.etkiyiGizle : m.cubuk.etkisi}
             </Button>
           ) : null}
           <Button variant="ghost" onClick={reset} disabled={busy}>
-            <Undo2 size={16} /> Geri al
+            <Undo2 size={16} /> {m.cubuk.vazgec}
           </Button>
           <Button type="submit" form="settings-form" disabled={busy}>
-            <Save size={16} /> {busy ? "Kaydediliyor…" : "Kaydet"}
+            <Save size={16} /> {busy ? m.cubuk.kaydediliyor : m.cubuk.kaydet}
           </Button>
         </div>
       </FloatingBar>
@@ -441,24 +446,27 @@ export function SettingsForm({
 }
 
 /** Çubuktaki tek satırlık özet: "3 ürünün durumu değişir · ort. maliyet %27,4 → %28,1" */
-function impactSummary(i: SettingsImpact): string {
-  if (!i.any) return "hesaplara etkisi yok";
+function impactSummary(i: SettingsImpact, dil: Dil): string {
+  const m = ayarEtkisiMetin(dil);
+  const { num, pct, tl } = bicim(dil);
+  if (!i.any) return m.etkiYok;
   const parts: string[] = [];
-  if (i.statusChanges.length) parts.push(`${num(i.statusChanges.length)} ürünün durumu değişir`);
-  else if (i.costChanged) parts.push(`${num(i.costChanged)} ürünün maliyeti değişir`);
-  if (changed(i.avgCostRatio)) parts.push(`ort. maliyet ${pct(i.avgCostRatio.before)} → ${pct(i.avgCostRatio.after)}`);
-  else if (changed(i.breakEvenDaily, 0.5)) parts.push(`başabaş ${tl(i.breakEvenDaily.before)} → ${tl(i.breakEvenDaily.after)} /gün`);
-  else if (!parts.length && i.suggestedChanged) parts.push(`${num(i.suggestedChanged)} ürünün önerilen fiyatı değişir`);
-  return parts.join(" · ") || "hesaplar değişir";
+  if (i.statusChanges.length) parts.push(m.durumDegisir(num(i.statusChanges.length)));
+  else if (i.costChanged) parts.push(m.maliyetDegisir(num(i.costChanged)));
+  if (changed(i.avgCostRatio)) parts.push(m.ortMaliyet(pct(i.avgCostRatio.before), pct(i.avgCostRatio.after)));
+  else if (changed(i.breakEvenDaily, 0.5)) parts.push(m.basabas(tl(i.breakEvenDaily.before), tl(i.breakEvenDaily.after)));
+  else if (!parts.length && i.suggestedChanged) parts.push(m.onerilenDegisir(num(i.suggestedChanged)));
+  return parts.join(" · ") || m.hesaplarDegisir;
 }
 
 function Delta({ c, format, goodWhenUp }: { c: Change; format: (v: number) => string; goodWhenUp?: boolean }) {
+  const m = useMetin(ayarEtkisiMetin);
   const up = c.after > c.before;
   // Ekranda aynı görünen fark (kuruş altı) "değişmez" sayılır
   if (format(c.before) === format(c.after))
     return (
       <span className="tabular whitespace-nowrap text-ink-mute">
-        {format(c.before)} <span className="text-ink-quiet">· değişmez</span>
+        {format(c.before)} <span className="text-ink-quiet">{m.degismez}</span>
       </span>
     );
   const tone = up === Boolean(goodWhenUp) ? "text-good" : "text-bad";
@@ -468,7 +476,7 @@ function Delta({ c, format, goodWhenUp }: { c: Change; format: (v: number) => st
       <span className="px-1 text-ink-quiet" aria-hidden="true">
         →
       </span>
-      <span className="sr-only"> yeni değer </span>
+      <span className="sr-only"> {m.yeniDeger} </span>
       <span className={cn("font-semibold", tone)}>{format(c.after)}</span>
     </span>
   );
@@ -478,44 +486,48 @@ const STATUS_CHIPS = 6;
 
 /** Kaydetmeden önceki etki: ürün durumları, maliyet oranı, son ay brüt kâr, başabaş, sabit gider, su */
 function ImpactDetails({ impact: i, invalidCount }: { impact: SettingsImpact; invalidCount: number }) {
+  const dil = useDil();
+  const m = useMetin(ayarEtkisiMetin);
+  const basabas = useMetin(basabasMetin);
+  const { monthLabel, num, pct, tl } = useBicim();
   const rows: { label: string; tip?: string; value: ReactNode }[] = [
     {
-      label: "Durumu değişen ürün",
+      label: m.durumuDegisen,
       value: (
         <span className="tabular">
           <strong className="font-semibold text-ink">{num(i.statusChanges.length)}</strong> / {num(i.products)}
         </span>
       ),
     },
-    { label: "Maliyeti değişen ürün", value: num(i.costChanged) },
-    { label: "Önerilen fiyatı değişen ürün", value: num(i.suggestedChanged) },
+    { label: m.maliyetiDegisen, value: num(i.costChanged) },
+    { label: m.onerilenFiyatiDegisen, value: num(i.suggestedChanged) },
     {
-      label: "Ortalama maliyet oranı",
-      tip: "Aktif, reçeteli ürünlerin maliyet ÷ KDV hariç fiyat ortalaması (Ürünler listesi).",
+      label: m.ortalamaOran,
+      tip: m.ortalamaOranIpucu,
       value: <Delta c={i.avgCostRatio} format={(v) => pct(v)} />,
     },
   ];
   if (i.grossProfit && i.month)
     rows.push({
-      label: `${monthLabel(i.month)} brüt kâr`,
-      tip: "O ayın ürün satış listesine göre: KDV hariç ciro − reçete maliyeti − POS komisyonu.",
+      label: m.brutKar(monthLabel(i.month)),
+      tip: m.brutKarIpucu,
       value: <Delta c={i.grossProfit} format={(v) => tl(v)} goodWhenUp />,
     });
   if (i.breakEvenDaily)
     rows.push({
-      label: BREAK_EVEN_STANDARD_LABEL,
-      tip: `Bu ayın standart sabit giderini karşılamak için gereken günlük KDV dahil ciro (son satış ayının brüt kâr oranıyla). ${BREAK_EVEN_STANDARD_NOTE}`,
+      label: basabas.olaganBirAydaGunluk,
+      tip: m.basabasIpucu(basabas.buStandartBirAyin),
       value: <Delta c={i.breakEvenDaily} format={(v) => tl(v)} />,
     });
   if (changed(i.fixedStandard, 0.5))
-    rows.push({ label: "Aylık standart sabit gider", tip: "Günlük tanımlı giderler açık gün sayısıyla çarpılır.", value: <Delta c={i.fixedStandard} format={(v) => tl(v)} /> });
+    rows.push({ label: m.sabitGider, tip: m.sabitGiderIpucu, value: <Delta c={i.fixedStandard} format={(v) => tl(v)} /> });
 
   return (
-    <div className="max-h-[45dvh] w-full min-w-0 basis-full overflow-x-hidden overflow-y-auto overscroll-contain border-b border-line pr-2 pb-3 scroll-thin" role="region" aria-label="Değişikliğin etkisi">
-      <p className="text-sm font-semibold text-ink">Kaydetmeden önce etkisi</p>
+    <div className="max-h-[45dvh] w-full min-w-0 basis-full overflow-x-hidden overflow-y-auto overscroll-contain border-b border-line pr-2 pb-3 scroll-thin" role="region" aria-label={m.bolge}>
+      <p className="text-sm font-semibold text-ink">{m.baslik}</p>
       <p className="text-xs text-ink-mute">
-        Kaydedince bütün ekranlara (ürün kârlılığı, panel, gelir-gider) yansır.
-        {invalidCount ? ` Hatalı ${num(invalidCount)} alan hesaba katılmadı.` : ""}
+        {m.yansir}
+        {invalidCount ? ` ${m.hataliKatilmadi(num(invalidCount))}` : ""}
       </p>
       <dl className="mt-2 grid gap-x-6 sm:grid-cols-2">
         {rows.map((r) => (
@@ -529,18 +541,18 @@ function ImpactDetails({ impact: i, invalidCount }: { impact: SettingsImpact; in
         ))}
       </dl>
       {i.statusChanges.length ? (
-        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Durumu değişen ürünler">
+        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={m.durumuDegisenler}>
           {i.statusChanges.slice(0, STATUS_CHIPS).map((c) => (
-            <li key={c.id} className="inline-flex items-center gap-1.5 rounded-full bg-panel py-1 pr-1.5 pl-2.5 text-xs text-ink-soft" title={`Maliyet oranı ${pct(c.costRatioBefore)} → ${pct(c.costRatioAfter)}`}>
+            <li key={c.id} className="inline-flex items-center gap-1.5 rounded-full bg-panel py-1 pr-1.5 pl-2.5 text-xs text-ink-soft" title={m.maliyetOrani(pct(c.costRatioBefore), pct(c.costRatioAfter))}>
               <span className="font-medium text-ink">{c.label}</span>
-              <StatusBadge status={c.before} />
+              <StatusBadge status={c.before} dil={dil} />
               <span aria-hidden="true">→</span>
-              <span className="sr-only">yeni durum</span>
-              <StatusBadge status={c.after} />
+              <span className="sr-only">{m.yeniDurum}</span>
+              <StatusBadge status={c.after} dil={dil} />
             </li>
           ))}
           {i.statusChanges.length > STATUS_CHIPS ? (
-            <li className="inline-flex items-center px-1 text-xs text-ink-mute">+{num(i.statusChanges.length - STATUS_CHIPS)} ürün daha</li>
+            <li className="inline-flex items-center px-1 text-xs text-ink-mute">{m.urunDaha(num(i.statusChanges.length - STATUS_CHIPS))}</li>
           ) : null}
         </ul>
       ) : null}
@@ -578,6 +590,9 @@ function mergeCategories(rows: CategoryRow[], cats: Category[]): CategoryRow[] {
 }
 
 export function CategoriesEditor({ categories }: { categories: Category[] }) {
+  const dil = useDil();
+  const m = useMetin(urunKategorisiMetin);
+  const bolum = useMetin(ayarBolumuMetin);
   const [rows, setRows] = useState<CategoryRow[]>(() => categories.map((c) => ({ ...c, key: c.id })));
   const [synced, setSynced] = useState(categories);
   const [busy, setBusy] = useState(false);
@@ -614,7 +629,7 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
     const empty = rows.find((r) => !r.name.trim());
     if (empty) {
       focusRow(empty.key);
-      return void toast.error("Kategori adı boş olamaz", { description: "Adı yazın ya da satırı silin." });
+      return void toast.error(m.bosAd, { description: m.bosAdNe });
     }
     // Ad veritabanında tekil; "Tatlılar" / "tatlilar" gibi ikinci yazımı kayıttan önce yakala
     const seen = new Set<string>();
@@ -629,13 +644,13 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
     }
     if (dup) {
       focusRow(dup.key);
-      return void toast.error(`"${dup.name.trim()}" iki kez yazılmış`, { description: "Her kategorinin adı farklı olmalı." });
+      return void toast.error(m.ikiKez(dup.name.trim()), { description: m.ikiKezNe });
     }
     setBusy(true);
     const res = await tryAction(() => saveCategories(rows.map((r) => ({ id: r.id || null, name: r.name }))));
     setBusy(false);
     if (!res) return;
-    if (res.ok) toast.success("Kategoriler kaydedildi", { description: "Sıra ürün listesinde ve QR menüde de güncellendi." });
+    if (res.ok) toast.success(m.kaydedildi, { description: m.kaydedildiNe });
     else toast.error(res.error);
   }
 
@@ -646,7 +661,7 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
       setDeleting(false);
       if (!res) return;
       if (!res.ok) return toast.error(res.error);
-      toast.success(`"${r.name}" silindi`);
+      toast.success(m.silindi(r.name));
     }
     setConfirmDel(null);
     setRows((x) => x.filter((y) => y.key !== r.key));
@@ -656,19 +671,19 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
     <SectionCard
       id="kategoriler"
       icon={<Tags />}
-      title="Ürün kategorileri"
-      description="Sıra; ürün listesi, panel ve QR menüde kullanılır. Adı yazıp Enter'a basınca kaydedilir."
-      summary={categoriesSummary(categories)}
+      title={bolum.kategoriler}
+      description={m.aciklama}
+      summary={categoriesSummary(categories, dil)}
       dirty={dirty}
-      meta={<span className="tabular">{rows.length} kategori</span>}
+      meta={<span className="tabular">{m.kategori(rows.length)}</span>}
       actionsClassName="max-sm:w-full max-sm:[&>*]:flex-1"
       actions={
         <>
           <Button variant="secondary" onClick={add}>
-            <Plus size={16} /> Ekle
+            <Plus size={16} /> {m.ekle}
           </Button>
           <Button variant={dirty ? "primary" : "secondary"} disabled={busy || !dirty} onClick={save}>
-            <Save size={16} /> {busy ? "Kaydediliyor…" : "Kaydet"}
+            <Save size={16} /> {busy ? m.kaydediliyor : m.kaydet}
           </Button>
         </>
       }
@@ -684,9 +699,9 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
                   <span className="w-5 shrink-0 text-right text-xs text-ink-quiet tabular">{i + 1}</span>
                   <Input
                     id={`cat-${r.key}`}
-                    aria-label={`${i + 1}. kategorinin adı`}
+                    aria-label={m.satirAdi(i + 1)}
                     value={r.name}
-                    placeholder="Kategori adı"
+                    placeholder={m.kategoriAdi}
                     maxLength={60}
                     enterKeyHint="done"
                     data-warn={changed || undefined}
@@ -703,17 +718,17 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
                     }}
                     className="min-w-0 flex-1 basis-[calc(100%-1.75rem)] sm:basis-0"
                   />
-                  <span className="ml-7 flex-1 text-xs text-ink-mute tabular sm:ml-0 sm:w-16 sm:flex-none">{r.id ? `${r.count} ürün` : "yeni"}</span>
+                  <span className="ml-7 flex-1 text-xs text-ink-mute tabular sm:ml-0 sm:w-16 sm:flex-none">{r.id ? m.urun(r.count) : m.yeni}</span>
                   <div className="flex gap-1.5">
-                    <IconButton label={`${r.name || "Kategori"}: yukarı taşı`} disabled={i === 0} onClick={() => move(i, -1)}>
+                    <IconButton label={m.yukari(r.name || m.kategoriSozu)} disabled={i === 0} onClick={() => move(i, -1)}>
                       <ArrowUp size={15} />
                     </IconButton>
-                    <IconButton label={`${r.name || "Kategori"}: aşağı taşı`} disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
+                    <IconButton label={m.asagi(r.name || m.kategoriSozu)} disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
                       <ArrowDown size={15} />
                     </IconButton>
-                    <span title={r.count > 0 ? `Kategoride ${r.count} ürün var; önce ürünleri başka kategoriye taşıyın` : undefined}>
+                    <span title={r.count > 0 ? m.urunVar(r.count) : undefined}>
                       <IconButton
-                        label={r.count > 0 ? "Kategoride ürün var, silinemez" : `${r.name || "Yeni kategori"}: sil`}
+                        label={r.count > 0 ? m.silinemez : m.sil(r.name || m.yeniKategori)}
                         tone="danger"
                         disabled={r.count > 0}
                         onClick={() => (r.id ? setConfirmDel(r) : remove(r))}
@@ -729,11 +744,11 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
         ) : (
           <EmptyState
             icon={<Tags />}
-            title="Kategori yok"
-            description="Ürünleri gruplamak için bir kategori ekleyin."
+            title={m.bos}
+            description={m.bosNe}
             action={
               <Button onClick={add}>
-                <Plus size={16} /> Kategori ekle
+                <Plus size={16} /> {m.kategoriEkle}
               </Button>
             }
           />
@@ -745,8 +760,8 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
             risk="veri"
             live="polite"
             className="mt-3"
-            title="Değişiklikler kaydedilmedi"
-            text="Kaydet'e ya da bir adın içindeyken Enter'a basın."
+            title={m.kaydedilmedi}
+            text={m.kaydedilmediNe}
           />
         ) : null}
       </CardContent>
@@ -755,9 +770,9 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
         onClose={() => setConfirmDel(null)}
         onConfirm={() => confirmDel && remove(confirmDel)}
         pending={deleting}
-        title={confirmDel ? `"${savedName.get(confirmDel.id) ?? confirmDel.name}" kategorisi silinsin mi?` : ""}
-        description="Kategori kalıcı olarak silinir; geri alınamaz. Kategoride ürün olmadığı için hiçbir ürün etkilenmez."
-        confirmLabel="Kategoriyi sil"
+        title={confirmDel ? m.silSorusu(savedName.get(confirmDel.id) ?? confirmDel.name) : ""}
+        description={m.silAciklama}
+        confirmLabel={m.kategoriyiSil}
       />
     </SectionCard>
   );
@@ -771,6 +786,9 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
  * (older-activity.tsx); kartın ilk açılışı ve bu süzgeçler ona dokunmaz.
  */
 export function ActivityLog({ entries }: { entries: LogEntry[] }) {
+  const dil = useDil();
+  const m = useMetin(islemGecmisiKartiMetin);
+  const bolum = useMetin(ayarBolumuMetin);
   const [q, setQ] = useQueryText("ara");
   const [kindRaw, setKind] = useQueryState<string>("tur", "");
   const [personRaw, setPerson] = useQueryState<string>("kisi", "");
@@ -787,7 +805,7 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
   const person = people.includes(personRaw) ? personRaw : "";
 
   const shown = withKind.filter(
-    (l) => (!kind || l.meta.kind === kind) && (!person || l.who === person) && matches(`${l.action} ${l.detail ?? ""} ${l.who}${l.viaAssistant ? " asistan" : ""}${l.via?.step ? ` ${l.via.step}` : ""}`, q),
+    (l) => (!kind || l.meta.kind === kind) && (!person || l.who === person) && matches(`${l.action} ${l.detail ?? ""} ${l.who}${l.viaAssistant ? ` ${m.aramaAsistan}` : ""}${l.via?.step ? ` ${l.via.step}` : ""}`, q),
   );
   const filterActive = Boolean(q.trim()) || Boolean(kind) || Boolean(person);
   const paged = usePaged(shown, 10, `${q}|${kind}|${person}`);
@@ -804,51 +822,51 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
     <SectionCard
       id="gecmis"
       icon={<History />}
-      title="İşlem geçmişi"
+      title={bolum.gecmis}
       description={
         older ? (
-          <>Kim, ne zaman, neyi değiştirdi. Seçilen aralıktaki bütün kayıtlar aranır; 50&apos;şer yüklenir.</>
+          <>{m.aciklamaEski}</>
         ) : (
           <>
-            Kim, ne zaman, neyi değiştirdi. Son 60 işlem listelenir; arama ve süzgeçler bunların içinde çalışır. Kişinin adının yanında <Terim ad="asistan aracılığıyla">asistan aracılığıyla</Terim> yazıyorsa işlemi panel asistanından yaptı.
+            {m.aciklama} {/* dil-sabit: sözlük anahtarı */ <Terim ad="asistan aracılığıyla">{m.aracilikla}</Terim>} {m.aciklamaSonu}
           </>
         )
       }
       actions={
         older ? (
           <Button variant="secondary" size="sm" onClick={() => setOlder(null)}>
-            <Undo2 size={15} aria-hidden="true" /> Son işlemler
+            <Undo2 size={15} aria-hidden="true" /> {m.sonIslemler}
           </Button>
         ) : (
           <Button variant="secondary" size="sm" onClick={openOlder}>
-            <History size={15} aria-hidden="true" /> Daha eski kayıtlar
+            <History size={15} aria-hidden="true" /> {m.dahaEski}
           </Button>
         )
       }
-      summary={logSummary(entries)}
+      summary={logSummary(entries, dil)}
     >
       {older ? (
         <OlderActivity initial={older} />
       ) : entries.length ? (
         <>
-          <FilterBar active={filterActive} onClear={clear} shown={shown.length} total={entries.length} unit="işlem" className="px-5 pb-3">
-            <SearchField value={q} onChange={setQ} placeholder="İşlem ya da kişi ara" label="İşlem geçmişinde ara" className="w-full @md:w-64" />
+          <FilterBar active={filterActive} onClear={clear} shown={shown.length} total={entries.length} unit={m.islem(entries.length)} className="px-5 pb-3">
+            <SearchField value={q} onChange={setQ} placeholder={m.ara} label={m.araEtiketi} className="w-full @md:w-64" />
             {kinds.length > 1 || people.length > 1 ? (
               <div className="flex w-full min-w-0 gap-2 @md:w-auto">
                 {kinds.length > 1 ? (
                   // Telefonda tür adları kişi adından uzun ("Bütün işlemler"): genişlik 3'e 2 paylaşılır, metin oka binmez
-                  <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="İşlem türü" className="min-w-0 flex-[3_1_0%] @md:w-auto">
-                    <option value="">Bütün işlemler</option>
+                  <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={m.tur} className="min-w-0 flex-[3_1_0%] @md:w-auto">
+                    <option value="">{m.butunIslemler}</option>
                     {kinds.map((k) => (
                       <option key={k.kind} value={k.kind}>
-                        {k.label} ({k.count})
+                        {islemTuruAdi(k.kind, dil)} ({k.count})
                       </option>
                     ))}
                   </Select>
                 ) : null}
                 {people.length > 1 ? (
-                  <Select value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Kişi" className="min-w-0 flex-[2_1_0%] @md:w-auto">
-                    <option value="">Herkes</option>
+                  <Select value={person} onChange={(e) => setPerson(e.target.value)} aria-label={m.kisi} className="min-w-0 flex-[2_1_0%] @md:w-auto">
+                    <option value="">{m.herkes}</option>
                     {people.map((p) => (
                       <option key={p} value={p}>
                         {p}
@@ -864,20 +882,20 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
               <CardContent className="space-y-3 pt-0 pb-2">
                 <LogDays days={days} />
               </CardContent>
-              <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} total={paged.total} unit="işlem" className="mt-auto border-t border-line" />
+              <Pagination page={paged.page} pageCount={paged.pageCount} onChange={paged.setPage} total={paged.total} unit={m.islem(paged.total)} className="mt-auto border-t border-line" />
             </>
           ) : (
             <EmptyState
               icon={<History />}
-              title="Eşleşen işlem yok"
-              description="Aramayı ya da süzgeçleri değiştirin. Daha eski işlemler bu listede yer almaz."
+              title={m.eslesenYok}
+              description={m.eslesenYokNe}
               action={
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button variant="secondary" onClick={clear}>
-                    Süzgeci temizle
+                    {m.suzgeciTemizle}
                   </Button>
                   <Button variant="secondary" onClick={openOlder}>
-                    <History size={16} aria-hidden="true" /> Daha eski kayıtlarda ara
+                    <History size={16} aria-hidden="true" /> {m.dahaEskideAra}
                   </Button>
                 </div>
               }
@@ -885,7 +903,7 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
           )}
         </>
       ) : (
-        <EmptyState icon={<History />} title="Henüz işlem yok" description="Ayar, fiyat ya da reçete değiştikçe burada listelenir." />
+        <EmptyState icon={<History />} title={m.bos} description={m.bosNe} />
       )}
     </SectionCard>
   );

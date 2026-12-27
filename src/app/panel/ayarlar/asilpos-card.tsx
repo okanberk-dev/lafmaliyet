@@ -1,7 +1,6 @@
 import { Store } from "lucide-react";
 import Link from "next/link";
 
-import { DilKoku } from "@/components/dil/dil-koku";
 import { KonsolNotu } from "@/components/panel/konsol-notu";
 import { Badge } from "@/components/ui/badge";
 import { CardContent } from "@/components/ui/card";
@@ -41,15 +40,10 @@ import { SectionCard } from "./section-card";
  * kasanın adıyla bir bölüm; kasası AsilPOS olmayan şube ya da online kanal seçiliyken kart "Bu şubede kullanılmıyor"
  * satırına iner (durum okunmaz). İmzası doğrulanamayan isteklerin sayacı şubeye bağlanamaz: her bölümde görünür.
  *
- * Ayarlar'ın kendisi henüz çevrilmedi; kart okuyanın dilindedir ve dilini kendi kurar (docs/DIL.md)
+ * İstemci parçaları dili sayfanın kökünden (page.tsx DilKoku) alır; kart okuyanın dilini kendi sorar (docs/DIL.md)
  */
 export async function AsilposCard(props: KartProps) {
-  const dil = await istekDili();
-  return (
-    <DilKoku dil={dil}>
-      <AsilposKarti {...props} dil={dil} />
-    </DilKoku>
-  );
+  return <AsilposKarti {...props} dil={await istekDili()} />;
 }
 
 interface KartProps {

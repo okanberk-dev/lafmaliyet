@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,11 +13,11 @@ import { CardContent } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/form";
 import { InfoTip } from "@/components/ui/misc";
 import { monthShift, valuationFor } from "@/lib/calc/fifo";
-import { monthLabel, pct, tl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { saveStockValuationStart } from "@/server/actions/settings";
 
 import { SectionCard } from "./section-card";
+import { stokDegerlemeMetin } from "./stok-degerleme-metin";
 
 /**
  * Sayımı olan bir ayın iki yöntemle değeri (engine.ts valuationPreview); `overridden`: Gelir-giderde elle girildi.
@@ -56,6 +57,8 @@ export function StockValuationCard({
    */
   branch?: string | null;
 }) {
+  const m = useMetin(stokDegerlemeMetin);
+  const { monthLabel, pct, tl } = useBicim();
   const router = useRouter();
   const [draft, setDraft] = useState(start ?? OFF);
   const [busy, setBusy] = useState(false);
@@ -67,7 +70,7 @@ export function StockValuationCard({
   const openOv = new Set(openingOverrides);
   const delta = (r: ValuationRow | undefined) => (r ? (valueWith(r, next) ?? 0) - (valueWith(r, start) ?? 0) : 0);
   // Ayın kâr etkisi: kendi kapanış farkı eksi açılışına geçen önceki ayın kapanış farkı (açılış elle girildiyse 0)
-  const carried = (m: string) => (openOv.has(m) ? 0 : delta(byMonth.get(monthShift(m, -1))));
+  const carried = (ay: string) => (openOv.has(ay) ? 0 : delta(byMonth.get(monthShift(ay, -1))));
   const profitOf = (r: ValuationRow) => delta(r) - carried(r.month);
   const shown = rows.filter((r) => r.old || Object.values(r.fifo).some((f) => f.value)).slice(-12);
   // Değişen aylar bütün sayımlı aylardan (tablo son 12'yi gösterir); sayımı olmayan sonraki ayın açılışı da değişir
@@ -83,7 +86,7 @@ export function StockValuationCard({
     setBusy(false);
     if (!res) return;
     if (!res.ok) return void toast.error(res.error);
-    toast.success(res.data.change ?? "Değişiklik yok");
+    toast.success(res.data.change ?? m.degisiklikYok);
     router.refresh();
   };
 
@@ -91,25 +94,23 @@ export function StockValuationCard({
     <SectionCard
       id="stok"
       icon={<Layers />}
-      title="Stok değerleme"
-      summary={start ? `FIFO · ${monthLabel(start)} ayından` : "Ay sonu fiyatı (FIFO kapalı)"}
+      title={m.baslik}
+      summary={start ? m.ozet(monthLabel(start)) : m.kapali}
       dirty={dirty}
       description={
         <>
-          {start
-            ? `Stok değerleme: İlk giren ilk çıkar (FIFO), ${monthLabel(start)} ayından itibaren. Önceki aylar ay sonu fiyatıyla kalır; başlangıcı geriye almak kapanmış ayların stok değerini ve kârını değiştirir.`
-            : "Stok değerleme: her ay ay sonu fiyatı (FIFO kapalı). Sayılan miktar ayın sonunda geçerli fiyatla değerlenir."}{" "}
-          <InfoTip text="FIFO'da rafta kalan mal en son alınandır: sayılan miktar en yeni Paraşüt faturasından geriye doğru, her parça kendi faturasının birim fiyatıyla (KDV hariç) değerlenir; faturası bulunamayan kısım ay sonu fiyatıyla. Reçete ve menü maliyeti değişmez: son alış fiyatıyla kalır (yenileme maliyeti). Vergi: VUK m.274 FIFO'yu ve ağırlıklı ortalamayı kabul eder; resmi defterler muhasebecinin yöntemini izler." />
+          {start ? m.aciklama(monthLabel(start)) : m.aciklamaKapali}{" "}
+          <InfoTip text={m.bilgi} />
         </>
       }
       actions={
         dirty ? (
           <>
             <Button variant="ghost" onClick={() => setDraft(start ?? OFF)} disabled={busy}>
-              Vazgeç
+              {m.vazgec}
             </Button>
             <Button onClick={save} disabled={busy}>
-              {busy ? "Kaydediliyor…" : "Kaydet"}
+              {busy ? m.kaydediliyor : m.kaydet}
             </Button>
           </>
         ) : null
@@ -117,16 +118,14 @@ export function StockValuationCard({
     >
       <CardContent className="space-y-4">
         {branch ? (
-          <p className="text-xs leading-5 text-ink-mute">
-            Önizleme {branch} görünümü: şubenin sayımları ve şubeye seçilmiş faturalarıyla (işletme geneli faturalar İşletme geneli kayıtlar alanına göre). Yöntem firmanın ayarıdır, bütün şubelere uygulanır.
-          </p>
+          <p className="text-xs leading-5 text-ink-mute">{m.subeNotu(branch)}</p>
         ) : null}
-        <Field label="Yöntem ve başlangıç ayı" htmlFor="s-fifo" hint="Seçince önce / sonra aşağıda hemen görünür; Kaydet'e basınca kâr-zarar, sayım ve dışa aktarım bu yöntemle hesaplanır.">
+        <Field label={m.alan} htmlFor="s-fifo" hint={m.ipucu}>
           <Select id="s-fifo" value={draft} onChange={(e) => setDraft(e.target.value)} className="max-w-sm">
-            <option value={OFF}>Ay sonu fiyatı (FIFO kapalı)</option>
-            {months.map((m) => (
-              <option key={m} value={m}>
-                İlk giren ilk çıkar (FIFO), {monthLabel(m)} ayından
+            <option value={OFF}>{m.kapali}</option>
+            {months.map((ay) => (
+              <option key={ay} value={ay}>
+                {m.secenek(monthLabel(ay))}
               </option>
             ))}
           </Select>
@@ -134,16 +133,16 @@ export function StockValuationCard({
         {shown.length ? (
           <div className="overflow-x-auto rounded-card ring-1 ring-line">
             <table className="w-full text-sm tabular sm:min-w-[34rem]">
-              <caption className="sr-only">Ay sonu stoğu: kayıtlı yöntem ve seçilen yöntem</caption>
+              <caption className="sr-only">{m.tablo}</caption>
               <thead className="bg-surface text-left text-xs text-ink-mute">
                 <tr>
-                  <th className="px-2 py-2 font-medium sm:px-3">Ay</th>
-                  <th className="px-2 py-2 text-right font-medium sm:px-3">Şimdi</th>
-                  <th className="px-2 py-2 text-right font-medium sm:px-3">Seçilenle</th>
+                  <th className="px-2 py-2 font-medium sm:px-3">{m.ay}</th>
+                  <th className="px-2 py-2 text-right font-medium sm:px-3">{m.simdi}</th>
+                  <th className="px-2 py-2 text-right font-medium sm:px-3">{m.secilenle}</th>
                   <th className="px-2 py-2 text-right font-medium sm:px-3">
-                    Kâr etkisi <InfoTip className="ml-1" text="Kapanış stoğu artarsa o ayın mal maliyeti düşer, kâr artar; sonraki ayın açılışı da aynı kadar artar ve o ayın kârı düşer." />
+                    {m.karEtkisi} <InfoTip className="ml-1" text={m.karEtkisiBilgi} />
                   </th>
-                  <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Faturadan</th>
+                  <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">{m.faturadan}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -158,13 +157,13 @@ export function StockValuationCard({
                       <td className="px-2 py-2 sm:px-3 sm:whitespace-nowrap">
                         {monthLabel(r.month)}{" "}
                         {r.overridden ? (
-                          <Badge tone="gray">Elle</Badge>
+                          <Badge tone="gray">{m.elle}</Badge>
                         ) : fifoNow ? (
-                          <Badge tone="green">FIFO</Badge>
+                          <Badge tone="green">{m.fifo}</Badge>
                         ) : null}
                       </td>
-                      <td className="px-2 py-2 text-right sm:px-3">{now === null ? "elle girildi" : tl(now)}</td>
-                      <td className="px-2 py-2 text-right font-medium text-ink sm:px-3">{after === null ? "elle girildi" : tl(after)}</td>
+                      <td className="px-2 py-2 text-right sm:px-3">{now === null ? m.elleGirildi : tl(now)}</td>
+                      <td className="px-2 py-2 text-right font-medium text-ink sm:px-3">{after === null ? m.elleGirildi : tl(after)}</td>
                       <td className={cn("px-2 py-2 text-right sm:px-3", profit > 0.5 ? "text-good" : profit < -0.5 ? "text-bad" : "text-ink-mute")}>
                         {Math.abs(profit) < 0.5 ? "–" : signed(profit)}
                       </td>
@@ -176,14 +175,14 @@ export function StockValuationCard({
             </table>
           </div>
         ) : (
-          <p className="rounded-card bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">Henüz sayım girilmiş ay yok; yöntem ilk sayımdan itibaren uygulanır.</p>
+          <p className="rounded-card bg-surface px-4 py-3 text-[13px] text-ink-mute ring-1 ring-line">{m.sayimYok}</p>
         )}
         {dirty && shown.length ? (
           <p className="text-xs text-ink-mute">
-            {changed.length ? `Değişen ay: ${changed.map((r) => monthLabel(r.month)).join(", ")}.` : "Sayımı olan aylarda değer değişmiyor."}{" "}
-            {openings.map((o) => `${monthLabel(o.month)} açılışı ${signed(o.delta)} (sayımı yok; o ayın kârı ${signed(-o.delta)}).`).join(" ")}
+            {changed.length ? m.degisenAy(changed.map((r) => monthLabel(r.month))) : m.degismiyor}{" "}
+            {openings.map((o) => m.acilis(monthLabel(o.month), signed(o.delta), signed(-o.delta))).join(" ")}
             {openings.length ? " " : ""}
-            <span className="max-sm:hidden">Faturadan: FIFO tutarının Paraşüt faturalarıyla karşılanan kısmı; kalan ay sonu fiyatıyla.</span>
+            <span className="max-sm:hidden">{m.faturadanNotu}</span>
           </p>
         ) : null}
       </CardContent>

@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import { KASA_YAZARI, OTOMATIK_YAZAR } from "@/lib/asilpos/eski-adlar";
 import type { BranchScope } from "@/lib/branches";
+import type { Dil } from "@/lib/dil";
 import { IMPORT_ACTIVITY_LABEL, OLD_IMPORT_ACTIVITY } from "@/lib/import-labels";
 import {
   ACTIVITY_KINDS,
@@ -12,6 +13,7 @@ import {
   ISLEM_SAAT_DILIMI,
   KATLA_HEDEF,
   KATLA_KAYNAK,
+  kayittakiSozler,
   likeDeseni,
   OTHER_ACTIVITY_KIND,
   TR_BUYUK,
@@ -37,6 +39,8 @@ export interface EskiSorgu {
   kisi: { hesap: number } | "hesapsiz" | null;
   /** Katlanmış sözcükler (aramaSozcukleri): her biri kayıtta geçmeli */
   sozcukler: readonly string[];
+  /** Okuyanın dili: İngilizcede "assistant" ve "System" kayıttaki karşılığını da arar (kayittakiSozler) */
+  dil?: Dil;
   imlec: { at: string; id: number } | null;
 }
 
@@ -106,7 +110,7 @@ export async function eskiIslemSatirlari(db: DB, scope: BranchScope, q: EskiSorg
     sql`${a.at} < ((${q.bit}::date + 1)::timestamp at time zone ${ISLEM_SAAT_DILIMI})`,
     q.tur ? sql`${turIfadesi()} = ${q.tur}` : undefined,
     q.kisi === "hesapsiz" ? isNull(a.userId) : q.kisi ? eq(a.userId, q.kisi.hesap) : undefined,
-    ...q.sozcukler.map((w) => icinde(samanlik, w)),
+    ...q.sozcukler.map((w) => or(...[w, ...(q.dil === "en" ? kayittakiSozler(w) : [])].map((x) => icinde(samanlik, x)))),
     q.imlec ? sql`(${a.at}, ${a.id}) < (${q.imlec.at}::timestamptz, ${q.imlec.id})` : undefined,
   ];
   const rows = await db

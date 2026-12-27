@@ -216,7 +216,7 @@ export const genelBakisMetin = katalog("genel bakış", {
     satilanHerUrunRecete: "Every product sold × recipe cost (laffogato.net included)",
     satilanHerUrunReceteMaliyeti: "Every product sold × recipe cost",
     kartPosKomisyonu: "Card / POS commission",
-    kartSubeninPosOrani: (x) => `Card × the branch’s POS rate (meal cards excluded)${x}`,
+    kartSubeninPosOrani: (x) => `Card × the branch’s card terminal rate (meal cards excluded)${x}`,
     listeninGunleri: ", days in the list",
     ciroBankaKartiPayi: (x, x2) => `Revenue × ${x}% × bank card share ${x2}% (meal cards excluded)`,
     ciroKartliOran: (x, x2) => `Revenue × ${x}% × card share ${x2}%`,

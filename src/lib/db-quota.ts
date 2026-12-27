@@ -86,8 +86,8 @@ export function quotaUsageText(bytes: number, mb: number, dil: Dil = "tr"): stri
   return `${num(used, used < 10 ? 1 : 0)} MB / ${quota}`;
 }
 
-/** Yüzde, aşağı yuvarlanır ("%70" yazıyorsa eşik gerçekten geçilmiştir) */
-export const quotaPctText = (pct: number) => `%${Math.floor(pct)}`;
+/** Yüzde ("%70" / "70%"), aşağı yuvarlanır (yazıyorsa eşik gerçekten geçilmiştir) */
+export const quotaPctText = (pct: number, dil: Dil = "tr") => (dil === "en" ? `${Math.floor(pct)}%` : `%${Math.floor(pct)}`);
 
 /** Çubuğun rengi: %90 ve üstü kırmızı, %70 ve üstü turuncu */
 export function quotaTone(pct: number): "ok" | "warn" | "bad" {
@@ -100,8 +100,7 @@ export const QUOTA_ADVICE = bugunOrtakMetin.tr.isler.kotaNe;
 /** Bildirimin başlığı ve gövdesi (zil ve e-posta aynı sözü kullanır) */
 export function quotaMessage(level: 70 | 90, bytes: number, mb: number, dil: Dil = "tr"): { title: string; body: string } {
   const m = bugunOrtakMetin(dil).isler;
-  const yuzde = quotaPct(bytes, mb);
-  const usage = `${quotaUsageText(bytes, mb, dil)} (${dil === "en" ? `${Math.floor(yuzde)}%` : quotaPctText(yuzde)})`;
+  const usage = `${quotaUsageText(bytes, mb, dil)} (${quotaPctText(quotaPct(bytes, mb), dil)})`;
   return { title: m.kota(level), body: `${usage}. ${level === 90 ? m.kota90 : m.kota70} ${m.kotaNe}` };
 }
 

@@ -45,6 +45,16 @@ export function karaokePullError(f: KaraokePullFailure): string {
   }
 }
 
+/** Sabit iletiler modül yüklenince kayıt defterine girer: saklanan hatayı okuyan ekran çekmeyi aynı süreçte çalıştırmamış olabilir */
+const SABIT_HATALAR: KaraokePullFailure[] = [
+  { kind: "timeout" },
+  { kind: "network" },
+  { kind: "format" },
+  ...[400, 401, 404, 503].map((status) => ({ kind: "http" as const, status })),
+  ...["not_configured", "unavailable"].map((code) => ({ kind: "http" as const, status: 503, code })),
+];
+SABIT_HATALAR.forEach(karaokePullError);
+
 /**
  * Saklanan hata metni (Türkçe) okuyanın dilinde: sabit iletiler kayıt defterinden, içinde kod ya da ay geçenler
  * kalıbından. Tanınmayan metin olduğu gibi

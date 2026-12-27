@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { useCalmMotion } from "@/components/ui/motion";
 import { BounceSidebarNav } from "@/components/akmanos/bounce-sidebar";
 import { SegmentedLinks } from "@/components/ui/segmented";
 
+import { ayarBolumuMetin, ayarlarMetin } from "./sayfa-metin";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "./sections";
 
 const ALL_IDS: readonly string[] = SETTINGS_SECTIONS.map((s) => s.id);
@@ -22,7 +24,9 @@ const isSection = (id: string): id is SettingsSectionId => ALL_IDS.includes(id);
  */
 export function SettingsNav({ hide = [], adlar = {} }: { hide?: readonly SettingsSectionId[]; adlar?: Partial<Record<SettingsSectionId, string>> }) {
   const reduce = useCalmMotion();
-  const sections = SETTINGS_SECTIONS.filter((s) => !hide.includes(s.id)).map((s) => ({ ...s, label: adlar[s.id] ?? s.label }));
+  const m = useMetin(ayarlarMetin).gezinme;
+  const ad = useMetin(ayarBolumuMetin);
+  const sections = SETTINGS_SECTIONS.filter((s) => !hide.includes(s.id)).map((s) => ({ ...s, label: adlar[s.id] ?? ad[s.id] }));
   // Gözlenen bölümler; dizi her çizimde yeni olduğundan etki metne bağlanır
   const idsKey = sections.map((s) => s.id).join(" ");
   const [active, setActive] = useState<SettingsSectionId>(SETTINGS_SECTIONS[0].id);
@@ -116,7 +120,7 @@ export function SettingsNav({ hide = [], adlar = {} }: { hide?: readonly Setting
         className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 mb-4 border-b border-line bg-background/90 px-4 py-2 backdrop-blur-md max-sm:hidden sm:-mx-6 sm:px-6 lg:-mr-8 lg:-ml-5 lg:pr-8 lg:pl-5 xl:hidden"
       >
         <SegmentedLinks
-          label="Ayar bölümleri"
+          label={m.etiket}
           value={active}
           options={sections.map((s) => ({
             value: s.id,
@@ -133,9 +137,9 @@ export function SettingsNav({ hide = [], adlar = {} }: { hide?: readonly Setting
 
       <aside onClickCapture={onClickCapture} className="no-print hidden xl:block">
         <div className="sticky top-8 rounded-card bg-panel p-3">
-          <p className="px-3 pt-1 pb-2.5 text-[13px] font-medium text-ink-mute">Bölümler</p>
+          <p className="px-3 pt-1 pb-2.5 text-[13px] font-medium text-ink-mute">{m.bolumler}</p>
           <BounceSidebarNav
-            ariaLabel="Ayar bölümleri"
+            ariaLabel={m.etiket}
             value={active}
             onValueChange={(v) => isSection(v) && setActive(v)}
             items={sections.map((s) => ({

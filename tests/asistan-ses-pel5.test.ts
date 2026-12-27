@@ -11,7 +11,7 @@ import { test } from "node:test";
 
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 
-import { ASISTAN_KVKK_BASLIGI, ASISTAN_KVKK_METNI } from "../src/lib/asistan-kvkk";
+import { ASISTAN_KVKK_BASLIGI, ASISTAN_KVKK_METNI, asistanKvkk } from "../src/lib/asistan-kvkk";
 import { AYLIK_UYARI_USD } from "../src/server/asistan-ses/bayrak";
 import { SAKLAMA_GUN, saklamaSiniri, type KirilimSatiri } from "../src/server/asistan-ses/kayit";
 import { TELEFON_AJANI, type Json } from "../src/server/asistan-ses/kurulum";
@@ -514,7 +514,7 @@ test("Ayarlar › Asistan kartı: kırılım (kanal, kişi, gün) ve eşiğe yak
   assert.match(kart, /ayKirilimSatirlari\(getDb\(\), now\)/);
   assert.match(kart, /maliyetKirilimi\(satirlar, ayar\.binKrediUsd, now\)/);
   for (const b of ['baslik="Kanal"', 'baslik="Kişi"', 'baslik="Gün"', "Bu ayın ayrıntısı: gün, kişi ve kanal", 'role="progressbar"', "eşiğine yaklaşıyor", "bu hızla ay sonunda"]) assert.ok(kart.includes(b), b);
-  assert.match(kart, /import \{ dateTR, num, pct \} from "@\/lib\/format";/);
+  assert.match(kart, /import \{ ortakBicim \} from "@\/lib\/dil\/ortak-bicim";/, "panelin biçimleri, okuyanın dilinde");
   assert.match(kart, /usdText/);
   assert.doesNotMatch(kart, /@elevenlabs|elevenlabs-istemci|telaffuz|fetch\(/, "kart ElevenLabs'e sormaz");
   const kayit = read("src/server/asistan-ses/kayit.ts");
@@ -550,15 +550,17 @@ test("aydınlatma metni: tek kaynak; Ayarlar › Asistan'da ve asistan sekmesind
   assert.match(metin, /tedarikçi faturaları/);
   assert.ok(Object.isFrozen(ASISTAN_KVKK_METNI));
   const kaynak = read("src/lib/asistan-kvkk.ts");
-  assert.deepEqual([...kaynak.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]), ["@/lib/asistan-ses/ses-metin"], "istemci güvenli: yalnız metin kataloğu");
+  assert.deepEqual([...kaynak.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]), ["@/lib/asistan-ses/ses-metin", "@/lib/dil"], "istemci güvenli: yalnız metin kataloğu ve dilin türü");
   assert.deepEqual([sesMetin.tr.kvkk.baslik, ...sesMetin.tr.kvkk.maddeler], [ASISTAN_KVKK_BASLIGI, ...ASISTAN_KVKK_METNI]);
   assert.equal(sesMetin.en.kvkk.maddeler.length, ASISTAN_KVKK_METNI.length, "İngilizcesi aynı maddelerle");
   // Ayarlar'ın kartı ve sekme aynı kaynaktan çizer (sekme kişinin dilinde)
   const kart = read("src/app/panel/ayarlar/asistan-card.tsx");
   const sekme = read("src/components/panel/assistant/sesli-asistan.tsx");
-  assert.match(kart, /import \{ ASISTAN_KVKK_BASLIGI, ASISTAN_KVKK_METNI \} from "@\/lib\/asistan-kvkk";/);
-  assert.match(kart, /\{ASISTAN_KVKK_BASLIGI\}/);
-  assert.match(kart, /ASISTAN_KVKK_METNI\.map\(/);
+  assert.match(kart, /import \{ asistanKvkk \} from "@\/lib\/asistan-kvkk";/);
+  assert.match(kart, /const kvkk = asistanKvkk\(\);/, "okuyanın dilinde (turkceKaynak dili düşürür)");
+  assert.match(kart, /\{kvkk\.baslik\}/);
+  assert.match(kart, /kvkk\.maddeler\.map\(/);
+  assert.deepEqual([asistanKvkk("tr").baslik, ...asistanKvkk("tr").maddeler], [ASISTAN_KVKK_BASLIGI, ...ASISTAN_KVKK_METNI]);
   assert.match(sekme, /Asistan ve kişisel veriler/);
   assert.match(sekme, /m\.kvkk\.maddeler\.map\(/);
   assert.match(sekme, /<details[^>]*data-kvkk="asistan"/, "sekmede katlanır not");

@@ -325,10 +325,15 @@ export function affectedText(a: { from: string; through: string | null }, dil: D
   return `${fromMonthText(a.from, dil)} – ${fromMonthText(a.through, dil)}`;
 }
 
+/** Değişen ayarın başındaki şube: "North POS oranı", İngilizcesi "North · Card terminal rate" */
+export const subeliAyarAdi = (key: VersionKey, branchName: string | null | undefined, dil: Dil = "tr"): string => {
+  const ad = cozHata(VERSION_KEY_INFO[key].label, dil);
+  return branchName ? `${branchName}${dil === "en" ? " · " : " "}${ad}` : ad;
+};
+
 /** İşlem geçmişinin satırı: "İşveren SGK %15,75 → %19,75 (Ocak 2027'den itibaren)" */
 export function changeLogText(key: VersionKey, before: number, after: number, affected: { from: string; through: string | null }, branchName?: string | null, dil: Dil = "tr"): string {
-  const who = branchName ? `${branchName} ` : "";
-  return `${who}${cozHata(VERSION_KEY_INFO[key].label, dil)} ${versionValueText(key, before, dil)} → ${versionValueText(key, after, dil)} (${affectedText(affected, dil)})`;
+  return `${subeliAyarAdi(key, branchName, dil)} ${versionValueText(key, before, dil)} → ${versionValueText(key, after, dil)} (${affectedText(affected, dil)})`;
 }
 
 /**

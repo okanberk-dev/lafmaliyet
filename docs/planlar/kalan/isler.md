@@ -14,8 +14,9 @@ them before writing, and drop the point if it is already done.
 - A user-facing PR raises the version in `package.json` and `package-lock.json` (feature: second digit; fix: third) and adds one plain
   Turkish line to `SURUM-NOTLARI.md` (panel) or `CHANGELOG.md` (kasa). In KASA every version bump also raises `DEMO_SURUM` in
   `api/_kontrol.ts` to the same value (`tests/kontrol-bulut.test.ts` requires it).
-- "iz denetimi" must pass: no co-author line, no "generated with" line, no session link, no tool or model name in commits and PR text.
-  `AGENTS.md` is not edited. Both repositories are public: no real names, addresses, prices or security details.
+- "iz denetimi" must pass: no co-author line, no "generated with" line, no session link, no tool or model name in commits and PR titles. The signature line that
+  the environment adds at the end of a PR description is allowed (owner, 27 December 2026).
+  `AGENTS.md` is edited only when the owner changes a rule. Both repositories are public: no real names, addresses, prices or security details.
 - Tests first, red before the fix. A reviewer who did not write the code reads the diff before the merge. Panel is not merged between 22:00
   and 03:00 (Istanbul).
 - KASA: money is integer minor units through `shared/order-calc.ts` and `shared/money.ts` only; rights are enforced on the server and
@@ -32,18 +33,10 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37 (T26 also after P5);
+Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37;
 T21 → T22. Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
-
-### T16 `telefon-bildirimleri` (PANEL, medium, risk medium)
-**Goal.** Late checklists and new requests reach the right phone.
-**Files.** `src/server/notify/checklist-alerts.ts:109`, `src/server/staff-requests/push.ts`, `src/server/notify/reachable.ts:66`, `src/server/push/send.ts`, `vercel.json`, `.github/workflows/kontrol-hatirlatma.yml`.
-**Behaviour.** A checklist reminder also goes as push to people who switched it on; branch managers get a push for a new request of their own branch only if they may decide it. The checklist trigger moves to Vercel cron at the same hours; the workflow stays as a fallback for one week, and a send is recorded so that two triggers never send twice.
-**Tests first.** Manager of another branch gets nothing; muted topic; both triggers in the same minute; closed day.
-**Docs.** The reminder document and KALANLAR.md lines on the free plan.
-**Migration.** Only if a new topic column is needed on the subscription table (additive).
 
 ### T17 `uzaktan-kucukler` (KASA cloud, small, risk medium)
 **Goal.** Uzaktan › Geçmiş is complete, and the set-up script asks before it renews something.
@@ -114,6 +107,9 @@ Small independent corrections in one PR:
 6. The weekly mail result shows a foreign branch's error (`src/server/weekly/send.ts:239-313`) [verify].
 7. `LARGE_RECEIPT` in `src/lib/photo-read/receipt.ts:64,177` is a lira figure: use a limit by currency.
 8. The scanner gives the low tone for an unknown barcode (`src/components/barkod/geri-bildirim.ts:64`): ask the screen before the tone. Try the scan screens with a simulated handheld (fast key presses ending in Enter) before and after.
+9. `src/lib/dil/taslak-sayi.ts` (`cevir`): a number that can be read two ways in English ("1.234") keeps its text when the reader switches to
+   Turkish with the form open, and is then read as 1234 without a question. In Settings the box empties (0.182.0). Decide per screen: a
+   count box must never lose what was typed, so there it should ask, not empty.
 **Tests first.** One per point. No migration.
 
 ### T32 `cevrimdisi-okutma-kabugu` (PANEL, large, risk medium)
@@ -145,9 +141,6 @@ Remove time and order dependence from the tests that fail now and then, and spli
 **Goal.** Administrators limited to branches can use the assistant, voice and MCP for their own branches.
 **Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches; business-wide figures (tax, salaries of others, cash plan) are refused with a sentence. Until all readers are covered the feature stays closed as today.
 **Tests first.** A table test over all tools: no other branch in any answer; a new tool without a scope fails the test. Independent security review. No migration.
-
-### P5 (PANEL, İngilizce)
-Brief: [ingilizce.md](ingilizce.md).
 
 ## 2. Stale notes
 

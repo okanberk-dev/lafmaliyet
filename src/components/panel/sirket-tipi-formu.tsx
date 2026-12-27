@@ -4,15 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction } from "@/components/ui/action-error";
 import { Field, Input } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import {
-  ILK_KURULUS_SORUSU,
   type IlkKurulus,
   kurumMu,
-  SECILMEDI,
-  SIRKET_TIPI_ADLARI,
   type SirketAyari,
   type SirketAyariInput,
   sirketAyariDegisiklikleri,
@@ -20,6 +18,7 @@ import {
   sirketAyariSorunu,
   type SirketTipi,
 } from "@/lib/vergi/sirket";
+import { sirketMetin } from "@/lib/vergi/sirket-metin";
 import { saveCompanyType } from "@/server/actions/sirket-tipi";
 
 /**
@@ -29,6 +28,8 @@ import { saveCompanyType } from "@/server/actions/sirket-tipi";
  * bölüm kartı, Vergi'nin kartı): bu kanca alanları, durumu ve kaydı verir, düğmeleri kart çizer.
  */
 export function useSirketTipiFormu(saved: SirketAyari, today: string) {
+  const dil = useDil();
+  const { ad, secilmedi, ilkKurulus, form: m } = useMetin(sirketMetin);
   const router = useRouter();
   const [tip, setTip] = useState<SirketTipi | "">(saved.companyType ?? "");
   const [ilk, setIlk] = useState<IlkKurulus | "">(saved.firstActivity ?? "");
@@ -42,8 +43,8 @@ export function useSirketTipiFormu(saved: SirketAyari, today: string) {
   // Şahısta ve seçilmediğinde soru ve yıl gönderilmez (kayıtlı hâli kalır); "devir" yanıtında yıl gönderilmez
   const input: SirketAyariInput = kurum ? { companyType, firstActivity: ilk === "" ? null : ilk, ...(ilk === "ilk" ? { foundedYear: yil } : {}) } : { companyType };
   const next = sirketAyariOf(input, saved);
-  const dirty = sirketAyariDegisiklikleri(saved, next).length > 0;
-  const problem = dirty ? sirketAyariSorunu(input, today, saved) : null;
+  const dirty = sirketAyariDegisiklikleri(saved, next, dil).length > 0;
+  const problem = dirty ? sirketAyariSorunu(input, today, saved, dil) : null;
 
   function reset() {
     setTip(saved.companyType ?? "");
@@ -58,43 +59,43 @@ export function useSirketTipiFormu(saved: SirketAyari, today: string) {
     setBusy(false);
     if (!res) return;
     if (!res.ok) return void toast.error(res.error);
-    toast.success(res.data.changes.length ? res.data.changes.join(", ") : "Değişiklik yok", { description: "Vergi ekranının kâr ve geçici vergi kartları yeni tiple hesaplanır." });
+    toast.success(res.data.changes.length ? res.data.changes.join(", ") : m.degisiklikYok, { description: m.kaydedildiNe });
     router.refresh();
   }
 
   const fields = (
     <div className="space-y-4">
       <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Şirket tipi</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{m.tip}</legend>
         <SecenekKartlari
           name="sirket-tipi"
           value={tip}
           onChange={setTip}
           options={[
-            { value: "sahis", label: SIRKET_TIPI_ADLARI.sahis, hint: "Kâr gelir vergisi tarifesiyle vergilenir; yıllık beyan Mart'ta. Tek sahip varsayılır." },
-            { value: "limited", label: SIRKET_TIPI_ADLARI.limited, hint: "Kâr kurumlar vergisiyle (%25) vergilenir; yıllık beyan Nisan'da." },
-            { value: "anonim", label: SIRKET_TIPI_ADLARI.anonim, hint: "Vergide limitedle aynı hesaplanır; ad yalnız metinde değişir." },
-            { value: "", label: SECILMEDI, hint: "Kâr vergisi ve geçici vergi kartları rakam göstermez." },
+            { value: "sahis", label: ad.sahis, hint: m.sahis },
+            { value: "limited", label: ad.limited, hint: m.limited },
+            { value: "anonim", label: ad.anonim, hint: m.anonim },
+            { value: "", label: secilmedi, hint: m.secilmedi },
           ]}
         />
       </fieldset>
       {kurum ? (
         <fieldset className="space-y-2">
-          <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{ILK_KURULUS_SORUSU}</legend>
+          <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">{ilkKurulus}</legend>
           <SecenekKartlari
             name="sirket-ilk"
             value={ilk}
             onChange={setIlk}
             options={[
-              { value: "ilk", label: "Evet, ilk kez kuruldu", hint: "Asgari kurumlar vergisinden kuruluş yılı dahil ilk 3 hesap dönemi muaf." },
-              { value: "devir", label: "Hayır: devir, birleşme ya da tür değişikliği", hint: "Asgari kurumlar vergisi muafiyeti yok." },
+              { value: "ilk", label: m.ilk, hint: m.ilkIpucu },
+              { value: "devir", label: m.devir, hint: m.devirIpucu },
             ]}
           />
-          {ilk === "" ? <p className="text-xs text-ink-mute">Yanıt yoksa kartta muafiyet “bilinmiyor” yazar.</p> : null}
+          {ilk === "" ? <p className="text-xs text-ink-mute">{m.yanitsiz}</p> : null}
         </fieldset>
       ) : null}
       {kurum && ilk === "ilk" ? (
-        <Field label="Kuruluş yılı" htmlFor="sirket-kurulus-yili" hint="Muaf üç hesap dönemi bu yıldan sayılır.">
+        <Field label={m.yil} htmlFor="sirket-kurulus-yili" hint={m.yilIpucu}>
           <Input
             id="sirket-kurulus-yili"
             inputMode="numeric"
@@ -104,7 +105,8 @@ export function useSirketTipiFormu(saved: SirketAyari, today: string) {
             value={yilText}
             onChange={(e) => setYilText(e.target.value)}
             className="max-w-32"
-            aria-invalid={problem && /yıl/i.test(problem) ? true : undefined}
+            // Seçenekler hep geçerli: "ilk" yanıtındaki tek sorun yılındır
+            aria-invalid={problem ? true : undefined}
           />
         </Field>
       ) : null}

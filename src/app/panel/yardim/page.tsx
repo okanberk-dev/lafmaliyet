@@ -71,6 +71,7 @@ import { buildFaq, type FaqItem, type PathText } from "./faq-build";
 import { HelpFaq, HelpFaqFallback, type FaqGroup } from "./faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, ModposNames, ModposOnly, type KasaHelp } from "./kasa-metni";
 import { yardimDili, yardimSekmeBasligi, YoneticiYardimBasligi } from "./baslik";
+import { genelIngilizce } from "./genel-ingilizce";
 import { MagazaYardim, magazadaAcik, magazaMenusu, yardimMagazasi } from "./magaza-yardim";
 import { pathOf, tabsOf } from "./nav-paths";
 import { RoutineSteps } from "./routine-steps";
@@ -1345,21 +1346,21 @@ function ekranlarKarti(agac: readonly NavNode[], acik: (href: string) => boolean
   );
 }
 
-/** Yöneticinin genel sorularından mağazada da geçerli olanlar: kafenin işini anlatmaz; ekranı mağazada kapalı olan çıkmaz */
+/** Yöneticinin genel sorularından mağazada da geçerli olanlar: kafenin işini anlatmaz; ekranı mağazada kapalı olan çıkmaz. İngilizcesi genel-ingilizce.tsx'te */
 const MAGAZADA_GENEL: readonly string[] = ["claude", "sube-ekleme", "hata-kaydi", "yedek"];
 
-const magazadaGenel = (k: KasaHelp, acik: (href: string) => boolean): FaqItem[] =>
+const magazadaGenel = (k: KasaHelp, acik: (href: string) => boolean, dil: Dil, menuDili: Dil): FaqItem[] =>
   FAQ_GROUPS.flatMap((g) => g.items)
     .filter((f) => MAGAZADA_GENEL.includes(f.id) && (f.links ?? []).every((l) => acik(l.href)))
-    .map((f) => ({ ...f, a: <span lang="tr">{forKasa(f.a, k)}</span> }));
+    .map((f) => (dil === "en" ? genelIngilizce(f, menuDili) : { ...f, a: <span lang="tr">{forKasa(f.a, k)}</span> }));
 
 /** Seçili şube mağazaysa yöneticinin Yardım'ı: mağazanın bölümü, işletme geneli sorular ve mağazanın ekranları */
 async function ShopHelpContent({ sube }: { sube: BranchRow }) {
   const me = await requireAdmin("isletme");
   const kisi = kapsamliMi(me) ? me : null;
   const acik = magazadaAcik("admin", sube, kisi);
-  const genel = magazadaGenel(await companyKasa(), acik);
-  const [dil, menuDili] = await Promise.all([magazaDili(sube), istekDili()]);
+  const [kasa, dil, menuDili] = await Promise.all([companyKasa(), magazaDili(sube), istekDili()]);
+  const genel = magazadaGenel(kasa, acik, dil, menuDili);
   return (
     <MagazaYardim
       rol="admin"

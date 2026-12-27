@@ -195,6 +195,8 @@ export async function acikSayimDurumu(sql: postgres.Sql, sube: string, durum: "s
 
 /** Derlenmiş panel (`next build`) verilen klasörden, verilen portta */
 export async function sunucuAc(klasor: string, port: number, dbUrl: string, secret: string): Promise<ChildProcess> {
+  // Yarıda kalmış denemenin sunucusu kapıda durabilir: yeni derleme yerine o gezilirdi
+  if (await fetch(`http://localhost:${port}/`, { redirect: "manual" }).then(() => true, () => false)) throw new Error(`${port} kapısı dolu: orada çalışan sunucuyu kapatın ya da E2E_PORT verin`);
   const p = spawn(process.execPath, [join(klasor, "node_modules/next/dist/bin/next"), "start", "-p", String(port)], {
     cwd: klasor,
     env: { ...process.env, DATABASE_URL: dbUrl, AUTH_SECRET: secret, ADMIN_2FA_OPTIONAL: "1", LADMIN_ANA_ADMIN: ASIL_EPOSTA, NODE_ENV: "production", PORT: String(port) },
@@ -204,7 +206,7 @@ export async function sunucuAc(klasor: string, port: number, dbUrl: string, secr
     if (/error/i.test(d.toString())) process.stderr.write(`  [sunucu ${port}] ${d.toString().slice(0, 300)}`);
   });
   const son = Date.now() + 90_000;
-  while (Date.now() < son) {
+  while (Date.now() < son && p.exitCode === null) {
     const durum = await fetch(`http://localhost:${port}/giris`, { redirect: "manual" }).then(
       (r) => r.status,
       () => 599,

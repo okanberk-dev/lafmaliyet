@@ -10,20 +10,18 @@
  * - Listede olmayan değer (eski kayıt) gider rolüyle ve kendi adıyla sayılır.
  */
 
+import { ayarListesiMetin } from "./ayar-listesi-metin";
 import { COMMISSION_CATEGORY } from "./constants";
+import type { Dil } from "./dil";
 import { cleanListName, foldListName, isListed, LIST_NAME_MAX, listIndex, listName, listNameIssue, type NamedItem } from "./named-list";
 
 /** Rollerin sırası formdaki sıradır; `komisyon` yalnız yerleşik Komisyon kategorisinindir */
 export const INVOICE_CATEGORY_ROLES = ["mal", "gider", "komisyon", "kafe_disi", "ortak_hesabi"] as const;
 export type InvoiceCategoryRole = (typeof INVOICE_CATEGORY_ROLES)[number];
 
-export const INVOICE_CATEGORY_ROLE_LABEL: Record<InvoiceCategoryRole, string> = {
-  mal: "Mal alışı",
-  gider: "Gider",
-  komisyon: "Komisyon",
-  kafe_disi: "Kafe dışı",
-  ortak_hesabi: "Ortak hesabı",
-};
+/** Kategorinin gelir-giderdeki yeri; işlem geçmişine Türkçesi yazılır, ekranda okuyanın diliyle (invoiceCategoryRoleLabel) */
+export const INVOICE_CATEGORY_ROLE_LABEL: Record<InvoiceCategoryRole, string> = ayarListesiMetin.tr.rol;
+export const invoiceCategoryRoleLabel = (role: InvoiceCategoryRole, dil: Dil = "tr"): string => ayarListesiMetin(dil).rol[role];
 
 export interface InvoiceCategory extends NamedItem {
   role: InvoiceCategoryRole;
@@ -32,17 +30,17 @@ export interface InvoiceCategory extends NamedItem {
 export type InvoiceCategories = readonly InvoiceCategory[];
 
 /** Yeni faturanın varsayılan kategorisi ve "Diğer": kod bu anahtarlara yazar, pasif olamaz */
-export const DEFAULT_INVOICE_CATEGORY = "Hammadde & İçecek";
-export const OTHER_INVOICE_CATEGORY = "Diğer";
+export const DEFAULT_INVOICE_CATEGORY = "Hammadde & İçecek"; // dil-sabit: kayıtlı değer
+export const OTHER_INVOICE_CATEGORY = "Diğer"; // dil-sabit: kayıtlı değer
 /** "Temizlik & Sarf": kuralsız ama sınıflanmış sarf ve temizlik malzemesi (src/lib/invoice-split.ts) */
-export const SUPPLIES_CATEGORY = "Temizlik & Sarf";
+export const SUPPLIES_CATEGORY = "Temizlik & Sarf"; // dil-sabit: kayıtlı değer
 
 const builtIn = (key: string, role: InvoiceCategoryRole): InvoiceCategory => ({ key, name: key, role, active: true });
 
 /**
  * Kodun anahtarıyla bildiği kategoriler (eşitlemenin tahminleri, "hammadde değil" nedenlerinin yerleri): silinemez,
  * pasife alınabilir. Aynı zamanda listesi verilmemiş veri kümesinin (motorun saf kullanımı) varsayılanı; canlıda liste hep
- * tablodan gelir. Ortak hesabının kategorisi burada yoktur: adı sahibin yazdığı addır, yalnız veritabanında durur
+ * tablodan gelir. Ortak hesabının kategorisi burada yoktur: adı sahibin yazdığı addır, yalnız veritabanında durur. dil-sabit-blok: kayıtlı değerler
  */
 export const BUILT_IN_INVOICE_CATEGORIES: InvoiceCategories = [
   builtIn(DEFAULT_INVOICE_CATEGORY, "mal"),
@@ -84,10 +82,10 @@ export const cleanCategoryName = cleanListName;
 export const foldCategoryName = foldListName;
 
 /** Adın sorunu (yoksa null): ortak ad kuralı (listNameIssue) ve süzgeçte kullanılan "mal" adı */
-export function categoryNameIssue(name: string): string | null {
-  const issue = listNameIssue(name, { label: "Kategori adı", inName: "Kategori adında" });
+export function categoryNameIssue(name: string, dil: Dil = "tr"): string | null {
+  const issue = listNameIssue(name, "kategori", dil);
   if (issue) return issue;
-  if (foldCategoryName(name) === GOODS_FILTER) return "“mal” adı süzgeçte kullanılıyor; daha açık bir ad yazın";
+  if (foldCategoryName(name) === GOODS_FILTER) return ayarListesiMetin(dil).ad.suzgec(GOODS_FILTER);
   return null;
 }
 

@@ -4,6 +4,8 @@ import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { ayarListesiMetin } from "@/lib/ayar-listesi-metin";
+import { dilli, hataKaydet, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { builtInReason, canDeactivateListItem, INGREDIENT_LIST_KINDS, ingredientListNameIssue, type IngredientListKind } from "@/lib/ingredient-lists";
 import { adoptedValue, cleanListName, firstNameOwner, foldListName, isWholeList, listIndex, orderChanged, repeatedName, sameList, type NamedItem } from "@/lib/named-list";
 import { requireAdmin } from "@/server/auth/dal";
@@ -19,42 +21,27 @@ import { attempt, UserError } from "./util";
  * kullanılmayanı silme. Hammaddedeki değer (`key`) hiçbir eylemde değişmez: ad değişince hammaddeler aynı satırda kalır.
  */
 
-const TEXT: Record<
-  IngredientListKind,
-  { list: string; each: string; missing: string; log: { changed: string; added: string; deleted: string }; inUse: (name: string, n: number) => string; oldRecords: (name: string) => string; firstName: (name: string, owner: string) => string }
-> = {
-  kategori: {
-    list: "Kategori listesi",
-    each: "her kategorinin adı farklı olmalı",
-    missing: "Kategori bulunamadı; sayfayı yenileyin",
-    log: { changed: "Hammadde kategorileri güncellendi", added: "Hammadde kategorisi eklendi", deleted: "Hammadde kategorisi silindi" },
-    inUse: (name, n) => `“${name}” kategorisinde ${n} hammadde var; silmek yerine pasif yapın`,
-    oldRecords: (name) => `“${name}” adıyla kayıtlı hammaddeler var; başka bir ad yazın`,
-    firstName: (name, owner) => `“${name}”, “${owner}” kategorisinin ilk adı; başka bir ad yazın`,
-  },
-  "sayim-grubu": {
-    list: "Sayım grubu listesi",
-    each: "her grubun adı farklı olmalı",
-    missing: "Sayım grubu bulunamadı; sayfayı yenileyin",
-    log: { changed: "Sayım grupları güncellendi", added: "Sayım grubu eklendi", deleted: "Sayım grubu silindi" },
-    inUse: (name, n) => `“${name}” grubunda ${n} hammadde var; silmek yerine pasif yapın`,
-    oldRecords: (name) => `“${name}” adıyla kayıtlı hammadde ya da eski sayım var; başka bir ad yazın`,
-    firstName: (name, owner) => `“${name}”, “${owner}” grubunun ilk adı; başka bir ad yazın`,
-  },
+/** Ekrana giden retler ayar-listesi-metin.ts'te. dil-sabit-blok: işlem geçmişi, kaydedenin dili ne olursa olsun Türkçe */
+const LOG: Record<IngredientListKind, { changed: string; added: string; deleted: string }> = {
+  kategori: { changed: "Hammadde kategorileri güncellendi", added: "Hammadde kategorisi eklendi", deleted: "Hammadde kategorisi silindi" },
+  "sayim-grubu": { changed: "Sayım grupları güncellendi", added: "Sayım grubu eklendi", deleted: "Sayım grubu silindi" },
 };
+/** Listenin katalogdaki adı */
+const TUR = { kategori: "kategori", "sayim-grubu": "grup" } as const satisfies Record<IngredientListKind, string>;
+const ret = (f: (m: (typeof ayarListesiMetin)["tr"]) => string) => new UserError(dilli(ayarListesiMetin, f));
 
 const zKind = z.enum(INGREDIENT_LIST_KINDS);
 /** Satır: `key` boşsa yeni; anahtarı yazılan addır */
-const rowSchema = z.object({ key: z.string().min(1).nullable(), name: z.string({ message: "Ad gerekli" }), active: z.boolean() });
+const rowSchema = z.object({ key: z.string().min(1).nullable(), name: z.string({ message: zMetin(ayarListesiMetin, (m) => m.ad.satirda) }), active: z.boolean() });
 export type IngredientListInput = z.input<typeof rowSchema>;
 
 /** Form bayat: sayfa kendiliğinden yenilenir, formda yazılanlar durur (list-rows.ts) */
 const staleList = (kind: IngredientListKind) => {
   refresh();
-  return new UserError(`${TEXT[kind].list} siz düzenlerken değişti. Güncel liste yükleniyor, yazdıklarınız duruyor; kontrol edip yeniden kaydedin`);
+  return ret((m) => m.bayat[TUR[kind]]);
 };
 /** Formun dayandığı liste: düzenlemeye başlarken (ya da sunucudan son gelen listede) sıra, ad ve aktiflik */
-const seenSchema = z.array(z.object({ key: z.string(), name: z.string(), active: z.boolean() }), { message: "Liste siz düzenlerken değişti; sayfayı yenileyip yeniden deneyin" });
+const seenSchema = z.array(z.object({ key: z.string(), name: z.string(), active: z.boolean() }), { message: zMetin(ayarListesiMetin, (m) => m.bayat.sayfa) });
 export type IngredientListSeen = z.input<typeof seenSchema>;
 
 /**
@@ -66,12 +53,12 @@ export async function saveIngredientList(kind: IngredientListKind, rows: Ingredi
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const k = zKind.parse(kind);
-    const text = TEXT[k];
+    const tur = TUR[k];
     const data = z
       .array(
         rowSchema.transform((r, ctx) => {
-          const issue = ingredientListNameIssue(k, r.name);
-          if (issue) ctx.addIssue({ code: "custom", message: issue });
+          const issue = ingredientListNameIssue(k, r.name, "tr");
+          if (issue) ctx.addIssue({ code: "custom", message: hataKaydet({ tr: issue, en: ingredientListNameIssue(k, r.name, "en") ?? issue }) });
           return { ...r, name: cleanListName(r.name) };
         }),
       )
@@ -85,7 +72,7 @@ export async function saveIngredientList(kind: IngredientListKind, rows: Ingredi
       if (!sameList(base, before)) throw staleList(k);
       if (!isWholeList(data.flatMap((r) => (r.key === null ? [] : [r.key])), before)) throw staleList(k);
       const twice = repeatedName(data.map((r) => r.name));
-      if (twice !== undefined) throw new UserError(`“${twice}” iki kez yazılmış; ${text.each}`);
+      if (twice !== undefined) throw ret((m) => m.ikiKez[tur](twice));
       // Listede olmayan eski değer ekranda kendi adıyla durur: başka satır onun adını almasın, yeni satır onu üstlensin
       const records = await unlistedRecordValues(tx, k, before);
 
@@ -95,18 +82,18 @@ export async function saveIngredientList(kind: IngredientListKind, rows: Ingredi
         const was = r.key === null ? null : byKey.get(r.key)!;
         const f = foldListName(r.name);
         const owner = firstNameOwner(before, was, r.name);
-        if (owner) throw new UserError(text.firstName(r.name, owner.name));
+        if (owner) throw ret((m) => m.ilkAdi[tur](r.name, owner.name));
         if (!was) {
           added.push(r.name);
           return { key: adoptedValue(records, r.name) ?? r.name, name: r.name, active: r.active, sortOrder: i + 1 };
         }
-        if (was.name !== r.name && foldListName(was.key) !== f && records.has(f)) throw new UserError(text.oldRecords(r.name));
-        if (!r.active && was.active && !canDeactivateListItem(k, was.key)) throw new UserError(`“${r.name}” pasife alınamaz. ${builtInReason(k, was.key)}`);
+        if (was.name !== r.name && foldListName(was.key) !== f && records.has(f)) throw ret((m) => m.eskiKayit[tur](r.name));
+        if (!r.active && was.active && !canDeactivateListItem(k, was.key)) throw new UserError(ikiDilde((dil) => ayarListesiMetin(dil).pasifOlmaz(r.name, `${builtInReason(k, was.key, dil)}`)));
         if (was.name !== r.name) changes.push(`“${was.name}” → “${r.name}”`);
-        if (was.active !== r.active) changes.push(`“${r.name}” ${r.active ? "yeniden aktif" : "pasif"}`);
+        if (was.active !== r.active) changes.push(`“${r.name}” ${r.active ? "yeniden aktif" : "pasif"}`); // dil-sabit: işlem geçmişi
         return { key: was.key, name: r.name, active: r.active, sortOrder: i + 1 };
       });
-      if (orderChanged(before, next)) changes.push("sıra değişti");
+      if (orderChanged(before, next)) changes.push("sıra değişti"); // dil-sabit: işlem geçmişi
       if (!changes.length && !added.length) return { list: before, log: null };
 
       const table = ingredientListTable(k);
@@ -114,8 +101,8 @@ export async function saveIngredientList(kind: IngredientListKind, rows: Ingredi
       return {
         list: next.map(({ key, name, active }) => ({ key, name, active })),
         log: changes.length
-          ? { action: text.log.changed, detail: [...changes, ...added.map((a) => `eklendi: ${a}`)].join(" · ") }
-          : { action: text.log.added, detail: added.join(", ") },
+          ? { action: LOG[k].changed, detail: [...changes, ...added.map((a) => `eklendi: ${a}`)].join(" · ") } // dil-sabit: işlem geçmişi
+          : { action: LOG[k].added, detail: added.join(", ") },
       };
     });
     if (log) {
@@ -135,20 +122,18 @@ export async function deleteIngredientListItem(kind: IngredientListKind, key: st
     const me = await requireAdmin("isletme");
     const k = zKind.parse(kind);
     const value = z.string().min(1).parse(key);
-    const text = TEXT[k];
     const name = await getDb().transaction(async (tx) => {
       const item = (await lockIngredientListForChange(tx, k)).find((c) => c.key === value);
-      if (!item) throw new UserError(text.missing);
-      const reason = builtInReason(k, value);
-      if (reason) throw new UserError(`“${item.name}” silinemez. ${reason}${canDeactivateListItem(k, value) ? "; kullanmıyorsanız pasif yapın" : ""}`);
+      if (!item) throw ret((m) => m.yok[TUR[k]]);
+      if (builtInReason(k, value, "tr")) throw new UserError(ikiDilde((dil) => ayarListesiMetin(dil).silinemez(item.name, `${builtInReason(k, value, dil)}`, canDeactivateListItem(k, value))));
       const [used] = await tx.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(s.ingredients).where(eq(ingredientListColumn(k), value));
-      if (used.n) throw new UserError(text.inUse(item.name, used.n));
-      if (k === "sayim-grubu" && (await ledgerGroups(tx)).includes(value)) throw new UserError(`“${item.name}” grubu geçmiş stok dönemlerinde duruyor; silmek yerine pasif yapın`);
+      if (used.n) throw ret((m) => m.kullaniliyor[TUR[k]](item.name, used.n));
+      if (k === "sayim-grubu" && (await ledgerGroups(tx)).includes(value)) throw ret((m) => m.kullaniliyor.donem(item.name));
       const table = ingredientListTable(k);
       await tx.delete(table).where(eq(table.key, value));
       return item.name;
     });
-    await logActivity(me, text.log.deleted, name, { branchId: null });
+    await logActivity(me, LOG[k].deleted, name, { branchId: null });
     refresh();
     return null;
   });

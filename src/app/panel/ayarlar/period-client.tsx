@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,12 +13,13 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
-import { dateTR, money } from "@/lib/format";
-import { KAPANIS_ACIKLAMASI, kapanisPenceresi, type KapanisPenceresi, type OnKontrolDurumu } from "@/lib/kapanis-oncesi";
+import { kapanisPenceresi, type KapanisPenceresi, type OnKontrolDurumu } from "@/lib/kapanis-oncesi";
+import { kapanisOncesiMetin } from "@/lib/kapanis-oncesi-metin";
 import { closePeriod, decideHeldRecord, reopenPeriod } from "@/server/actions/closed-period";
 import { periodPrecheck } from "@/server/actions/period-precheck";
 
-import { TASK_STYLE } from "../task-style";
+import { TASK_STYLE, taskLabel } from "../task-style";
+import { donemMetin } from "./donem-metin";
 
 export interface ClosedRow {
   month: string;
@@ -65,6 +67,7 @@ async function readPrecheck(month: string): Promise<OnKontrolDurumu> {
  * not. Sabit açıklamanın altında
  */
 function PrecheckView({ v, onLeave }: { v: KapanisPenceresi; onLeave: () => void }) {
+  const dil = useDil();
   return (
     <div className="mt-3 space-y-3">
       {v.durumSatiri ? (
@@ -81,13 +84,13 @@ function PrecheckView({ v, onLeave }: { v: KapanisPenceresi; onLeave: () => void
               <h3 className="font-semibold text-ink">{g.ad}</h3>
               <ul className="divide-y divide-line-strong/70">
                 {g.satirlar.map((s) => {
-                  const st = TASK_STYLE[s.sorun ? "warn" : "todo"];
+                  const durum = s.sorun ? "warn" : "todo";
                   return (
                     <li key={`${s.subeId ?? "genel"}-${s.key}`} className="flex flex-wrap items-center justify-between gap-x-3 py-1.5">
                       <div className="min-w-0 flex-1 py-1">
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-medium text-ink">{s.baslik}</span>
-                          <Badge tone={st.tone}>{st.label}</Badge>
+                          <Badge tone={TASK_STYLE[durum].tone}>{taskLabel(durum, dil)}</Badge>
                         </p>
                         <p className="mt-0.5 text-pretty">{s.aciklama}</p>
                       </div>
@@ -114,6 +117,10 @@ function PrecheckView({ v, onLeave }: { v: KapanisPenceresi; onLeave: () => void
  * yenilenir (refresh).
  */
 export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed: ClosedRow[]; closable: { month: string; title: string }[]; heldText: string | null; held: HeldRow[] }) {
+  const m = useMetin(donemMetin);
+  const { aciklama: KAPANIS_ACIKLAMASI, ayiKapat } = useMetin(kapanisOncesiMetin);
+  const dil = useDil();
+  const { tarih, money } = useBicim();
   const [pending, start] = useActionTransition();
   const [month, setMonth] = useState(closable[0]?.month ?? "");
   const [confirmClose, setConfirmClose] = useState(false);
@@ -124,7 +131,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
   const [reason, setReason] = useState("");
   const [accept, setAccept] = useState<HeldRow | null>(null);
   const picked = closable.find((c) => c.month === month) ?? null;
-  const view = kapanisPenceresi(check);
+  const view = kapanisPenceresi(check, dil);
   const extra = view.durumSatiri !== null || view.baslik !== null || view.okunamadi !== null;
 
   /** "Ayı kapat": pencere açılır, seçilen ayın açık işleri okunur */
@@ -150,7 +157,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
       checkId.current++;
       setConfirmClose(false);
       if (!r.ok) return void toast.error(r.error);
-      toast.success(`${picked.title} kapatıldı`, { description: `${r.data.invoices} fatura, ${r.data.expenses} harcama kapanışta kayıtlı` });
+      toast.success(m.kapatildi(picked.title), { description: m.kapanistaKayitli(r.data.invoices, r.data.expenses) });
     });
   }
 
@@ -162,7 +169,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
       if (!r.ok) return void toast.error(r.error);
       setReopen(null);
       setReason("");
-      toast.success(`${row.title} yeniden açıldı`, { description: "Bekleyen kayıtlar o aya girdi" });
+      toast.success(m.acildi(row.title), { description: m.bekleyenlerGirdi });
     });
   }
 
@@ -171,7 +178,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
       const r = await decideHeldRecord({ kind: row.kind, id: row.id, decision });
       setAccept(null);
       if (!r.ok) return void toast.error(r.error);
-      toast.success(decision === "move" ? `${dateTR(r.data.periodDate)} tarihinde sayılacak` : `${row.monthTitle} rakamına işlendi`);
+      toast.success(decision === "move" ? m.tarihindeSayilacak(tarih(r.data.periodDate)) : m.rakaminaIslendi(row.monthTitle));
     });
   }
 
@@ -179,26 +186,26 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
     <div className="space-y-4">
       {heldText ? (
         <div className="space-y-2">
-          <Notice tone="warn" title="Kapalı döneme düşenler" text={`${heldText} "Bu aya al": kayıt bugünün ayında sayılır, belgenin tarihi değişmez. "Kapalı aya işle": kapalı ayın rakamı bilerek değişir.`} />
+          <Notice tone="warn" title={m.dusenler} text={m.dusenlerMetni(heldText)} />
           <ul className="divide-y divide-line-strong/70 rounded-card bg-surface px-4 ring-1 ring-line">
             {held.map((h) => (
               <li key={`${h.kind}-${h.id}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink">
-                    <Badge tone={h.kind === "invoice" ? "coffee" : "gray"}>{h.kind === "invoice" ? "Fatura" : "Harcama"}</Badge>
+                    <Badge tone={h.kind === "invoice" ? "coffee" : "gray"}>{h.kind === "invoice" ? m.fatura : m.harcama}</Badge>
                     <span className="font-medium">{h.title}</span>
                     {h.detail ? <span className="text-ink-mute">{h.detail}</span> : null}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-mute tabular">
-                    {dateTR(h.date)} ({h.monthTitle} kapalı) · {money(h.amount)} · {h.source === "parasut" ? "Paraşüt'ten" : "eklendi"} {h.createdAt}
+                    {m.ayKapali(tarih(h.date), h.monthTitle)} · {money(h.amount)} · {h.source === "parasut" ? m.parasutten(h.createdAt) : m.eklendi(h.createdAt)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => decide(h, "move")} disabled={pending}>
-                    Bu aya al
+                    {m.buAyaAl}
                   </Button>
                   <Button size="sm" variant="secondary" onClick={() => setAccept(h)} disabled={pending}>
-                    Kapalı aya işle
+                    {m.kapaliAyaIsle}
                   </Button>
                 </div>
               </li>
@@ -208,7 +215,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
       ) : null}
 
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="Kapatılacak ay" htmlFor="donem-ay" className="w-48">
+        <Field label={m.kapatilacakAy} htmlFor="donem-ay" className="w-48">
           <Select id="donem-ay" value={month} onChange={(e) => setMonth(e.target.value)} disabled={!closable.length}>
             {closable.length ? (
               closable.map((c) => (
@@ -217,12 +224,12 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
                 </option>
               ))
             ) : (
-              <option value="">Kapatılacak ay yok</option>
+              <option value="">{m.kapatilacakAyYok}</option>
             )}
           </Select>
         </Field>
         <Button onClick={askClose} disabled={pending || !picked}>
-          Ayı kapat
+          {ayiKapat}
         </Button>
       </div>
 
@@ -234,23 +241,23 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
                 <p className="flex flex-wrap items-center gap-2 text-ink">
                   <span className="font-medium">{c.title}</span>
                   <Badge tone="gray" dot>
-                    Kapalı
+                    {m.kapali}
                   </Badge>
                   <span className="text-xs text-ink-mute">
                     {c.by} · {c.at}
                   </span>
                 </p>
                 <Button size="sm" variant="ghost" onClick={() => setReopen(c)} disabled={pending}>
-                  Yeniden aç
+                  {m.yenidenAc}
                 </Button>
               </div>
-              {c.check ? <p className="text-xs text-ink-mute tabular">Bugün: {c.check}</p> : null}
-              {c.drift ? <Notice tone="warn" size="sm" title={c.drift} text="Paraşüt'te sonradan değişen ya da silinen fatura olabilir; muhasebecinizle karşılaştırın." /> : null}
+              {c.check ? <p className="text-xs text-ink-mute tabular">{m.bugun(c.check)}</p> : null}
+              {c.drift ? <Notice tone="warn" size="sm" title={c.drift} text={m.farkNedeni} /> : null}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute">Henüz kapalı ay yok. Muhasebeci ayın beyannamesini verince o ayı buradan kapatın.</p>
+        <p className="rounded-card bg-surface px-4 py-3 text-sm text-ink-mute">{m.bos}</p>
       )}
 
       <ConfirmDialog
@@ -261,7 +268,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
         confirmDisabled={view.bekle}
         tone="primary"
         confirmLabel={view.onay}
-        title={picked ? `${picked.title} kapatılsın mı?` : "Ay kapatılsın mı?"}
+        title={picked ? m.kapatilsinMi(picked.title) : m.ayKapatilsinMi}
         description={
           extra ? (
             <>
@@ -279,30 +286,30 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
         onConfirm={() => accept && decide(accept, "accept")}
         pending={pending}
         tone="primary"
-        confirmLabel="Kapalı aya işle"
-        title={accept ? `${accept.monthTitle} rakamı değişsin mi?` : "Kapalı aya işlensin mi?"}
-        description={accept ? `${accept.title} (${money(accept.amount)}) ${accept.monthTitle} hesaplarına girer; beyan edilmiş rakam değişir. Muhasebecinize haber verin.` : undefined}
+        confirmLabel={m.kapaliAyaIsle}
+        title={accept ? m.rakamiDegissinMi(accept.monthTitle) : m.kapaliAyaIslensinMi}
+        description={accept ? m.islemeMetni(accept.title, money(accept.amount), accept.monthTitle) : undefined}
       />
       <Dialog
         open={reopen !== null}
         onClose={() => setReopen(null)}
-        title={reopen ? `${reopen.title} yeniden açılsın mı?` : "Dönem yeniden açılsın mı?"}
+        title={reopen ? m.acilsinMi(reopen.title) : m.donemAcilsinMi}
         size="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => setReopen(null)} disabled={pending}>
-              Vazgeç
+              {m.vazgec}
             </Button>
             <Button variant="danger" onClick={doReopen} disabled={pending || reason.trim().length < 3}>
-              {pending ? "Bekleyin…" : "Yeniden aç"}
+              {pending ? m.bekleyin : m.yenidenAc}
             </Button>
           </>
         }
       >
         <div className="space-y-3 text-sm text-ink-mute">
-          <p>Bekleyen kayıtlar o aya girer, kayıtlar yeniden düzeltilebilir. Gerekçe işlem geçmişine yazılır.</p>
-          <Field label="Gerekçe" htmlFor="donem-gerekce">
-            <Textarea id="donem-gerekce" rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="ör. muhasebeci düzeltme beyannamesi verecek" />
+          <p>{m.acmaMetni}</p>
+          <Field label={m.gerekce} htmlFor="donem-gerekce">
+            <Textarea id="donem-gerekce" rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={m.gerekceOrnegi} />
           </Field>
         </div>
       </Dialog>

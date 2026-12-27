@@ -15,6 +15,7 @@ import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import { DEFAULT_SETTINGS, settingsFromRows } from "../src/lib/constants";
 import { effectiveText } from "../src/app/panel/ayarlar/effective-picker";
+import { ayarBolumuMetin } from "../src/app/panel/ayarlar/sayfa-metin";
 import {
   BASE_MONTH,
   CALC_VERSION_KEY,
@@ -38,6 +39,7 @@ import {
 } from "../src/lib/month-settings";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { motorKaynagi } from "./helpers/bolunmus-kaynak";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -228,7 +230,7 @@ test("motor sürüme tek yerden bakar: okuyucu (calcVersionOf), kural bayrağı 
 
 test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, kart yalnız orada, eylem requireAdmin ile başlar", () => {
   const page = read("src/app/panel/ayarlar/page.tsx");
-  const content = page.slice(page.indexOf("async function SettingsContent()"));
+  const content = page.slice(page.indexOf("async function SettingsContent("));
   assert.match(content.split("\n")[1], /await requireAdmin\("sube"\)/, "sayfa içeriğinin ilk işi yönetici denetimi");
   assert.match(page, /<CalcVersionCard\b/);
   // Kart başka hiçbir ekrandan (Maaşlar, Şubeler, Gelir-gider, kasa, site, asistan) kullanılmaz
@@ -255,16 +257,17 @@ test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, 
   // Ayarlar'ı yalnız yönetici açabilir (rol tablosu)
   assert.match(read("src/lib/roles.ts"), /Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false \}/);
   // Bölüm listesinde var ve Ayarlar kartı "Hesap kuralı sürümü" adını taşır
-  assert.match(read("src/app/panel/ayarlar/sections.ts"), /id: "hesap-kurali", label: "Hesap kuralı sürümü"/);
-  const card = read("src/app/panel/ayarlar/calc-version-card.tsx");
+  assert.match(read("src/app/panel/ayarlar/sections.ts"), /id: "hesap-kurali", icon/);
+  assert.equal(ayarBolumuMetin.tr["hesap-kurali"], "Hesap kuralı sürümü");
+  const card = turkceKaynak("src/app/panel/ayarlar/calc-version-card.tsx");
   assert.match(card, /modes=\{FROM_ONLY\}/, "kart yalnız 'şu aydan itibaren' kipini sunar");
   // TERİM-1: "tek kuruş politikası" ve "yasal bordro" açıklama balonlu (src/lib/terimler.ts)
-  assert.match(card, /Sürüm 2 "\}\s*<Terim ad="tek kuruş">tek kuruş politikasıdır<\/Terim>/);
+  assert.match(card, /Sürüm 2 \s*<Terim ad="tek kuruş">tek kuruş politikasıdır<\/Terim>/);
   // Muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerini kullanır (EX1 PR 11c); eski "henüz geçmedi" cümlesi kalktı
   assert.match(card, /Muhasebe paketi ve çalışma kitabı da Gelir-gider'in bu yuvarlanmış tutarlarını kullanır/);
   assert.doesNotMatch(card, /henüz geçmedi/);
   // Sürüm 3: personel gideri yasal bordrodan (EX1 PR 10); kapanmış aylar değişmez
-  assert.match(card, /Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini "\}\s*<Terim ad="yasal bordro">yasal bordrodan<\/Terim>\s*\{" hesaplar/);
+  assert.match(card, /Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini \s*<Terim ad="yasal bordro">yasal bordrodan<\/Terim>\s*hesaplar/);
   assert.match(card, /kapanmış aylar değişmez/);
   assert.doesNotMatch(card, /şimdilik sürüm 2 gibi/);
   // Kullanıcıya görünen metinde eski adlar geçmez
@@ -276,7 +279,7 @@ test("geçmiş açık ay seçilince seçici genel 'rakam yeniden hesaplanır' ye
   // Varsayılan metin diğer ayarlar için aynen kalır
   assert.match(effectiveText(past, "2026-12"), /yeniden hesaplanır/);
   // Kartın verdiği not onun yerine geçer
-  const card = read("src/app/panel/ayarlar/calc-version-card.tsx");
+  const card = turkceKaynak("src/app/panel/ayarlar/calc-version-card.tsx");
   const note = /const PAST_NOTE = "([^"]+)"/.exec(card)?.[1] ?? "";
   assert.match(note, /sürüm 2 ve üstünde/);
   const text = effectiveText(past, "2026-12", note);

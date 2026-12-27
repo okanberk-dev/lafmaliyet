@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { ayarFormuMetin } from "../src/app/panel/ayarlar/form-metin";
 import { firstChangedMonth, legalLockMessage, legalMonthKey, type LegalBasis, type StaffState } from "../src/lib/calc/legal-lock";
 import { legalCumPrev, legalPayslip } from "../src/lib/bordro/payroll";
 import { createModel, legalStartAssumedText, type Model } from "../src/lib/calc/engine";
@@ -237,9 +238,11 @@ test("Ayarlar › Personel yemek kartı: SGK cümlesi sürüm 3 ayında bordro k
   // Uyarı Maaşlar'la aynı yardımcıdan (sgkRateMonths), ay listesi sayfadan
   assert.match(form, /sgkOffLegal\(\s*[^;]*sgkRateMonths\(effectiveMonths\.months, payroll\.legalMonths\)/);
   // Eski cümle ("o oranla hesaplar") kalmadı; sürüm 3 ayında bordro kuralı, sürüm 1/2'de her ay kendi oranı
-  assert.doesNotMatch(form, /Gelir-gider ve Maaşlar o oranla hesaplar/);
-  assert.match(form, /payroll\.nowLegal\s*\?\s*"Bu ay hesap kuralı sürümü 3'te: Gelir-gider ve Maaşlar tam zamanlı personeli bu oranlarla değil, yılın bordro kuralıyla hesaplar/);
-  assert.match(form, /Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar/);
+  const sgk = ayarFormuMetin.tr.sgk;
+  for (const s of [form, sgk.surum3, sgk.kendiOrani("", "%21,75")]) assert.doesNotMatch(s, /Gelir-gider ve Maaşlar o oranla hesaplar/);
+  assert.match(form, /payroll\.nowLegal \? m\.sgk\.surum3 : m\.sgk\.kendiOrani\(/);
+  assert.match(sgk.surum3, /^Bu ay hesap kuralı sürümü 3'te: Gelir-gider ve Maaşlar tam zamanlı personeli bu oranlarla değil, yılın bordro kuralıyla hesaplar/);
+  assert.match(sgk.kendiOrani("", "%21,75"), /^Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar\. /);
   // Sayfa sürüm 3 aylarını motordan alır (Maaşlar sayfasıyla aynı kaynak)
   const page = read("src/app/panel/ayarlar/page.tsx");
   assert.match(page, /legalMonths: Object\.fromEntries\(effectiveMonths\.months\.map\(\(m\) => \[m, model\.yasalBordroAt\(m\)\]\)\)/);

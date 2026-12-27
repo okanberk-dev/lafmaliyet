@@ -9,7 +9,9 @@
  * kayıtlar kendiliğinden o aya girer.
  */
 
+import { kapaliDonemMetin } from "./closed-period-metin";
 import type { Dil } from "./dil";
+import { bicim } from "./dil/bicim";
 import { ortakBicim } from "./dil/ortak-bicim";
 import { kurus, surum1Kurus } from "./money";
 import { subeMetin } from "./sube-metin";
@@ -72,7 +74,7 @@ export function parseClosedPeriods(v: unknown): ClosedPeriods {
     const c = x.check as Partial<PeriodCheck> | undefined;
     months[month] = {
       at: x.at,
-      by: typeof x.by === "string" && x.by.trim() ? x.by : "Yönetici",
+      by: typeof x.by === "string" && x.by.trim() ? x.by : "Yönetici", // dil-sabit: adı okunamayan kapanış; saklı kayda da böyle döner
       ...(c && typeof c === "object"
         ? {
             check: {
@@ -94,6 +96,7 @@ export function closedMonths(p: ClosedPeriods): string[] {
   return Object.keys(p.months).sort().reverse();
 }
 
+// dil-sabit: saklanan metnin ay adları; İngilizcesi monthTitle'ın bicim'inden
 export const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 /** "2026-10" → "Ekim 2026" */
 export function monthTitle(month: string, dil: Dil = "tr"): string {
@@ -118,10 +121,11 @@ export function monthLastDay(month: string): string {
  * Ay kapanabilir mi: yalnız bitmiş ay (bugünün ayı ve sonrası kapanmaz: içinde daha kayıt açılacak). Kapanamıyorsa
  * nedeni, kapanabiliyorsa null. `today`: iş günü (YYYY-MM-DD).
  */
-export function closeRefusal(month: string, today: string, p: ClosedPeriods): string | null {
-  if (!isMonthKey(month)) return "Ay seçin";
-  if (month >= today.slice(0, 7)) return `${monthTitle(month)} daha bitmedi; yalnız bitmiş ay kapanır`;
-  if (p.months[month]) return `${monthTitle(month)} zaten kapalı`;
+export function closeRefusal(month: string, today: string, p: ClosedPeriods, dil: Dil = "tr"): string | null {
+  const m = kapaliDonemMetin(dil);
+  if (!isMonthKey(month)) return m.aySecin;
+  if (month >= today.slice(0, 7)) return m.bitmedi(monthTitle(month, dil));
+  if (p.months[month]) return m.zatenKapali(monthTitle(month, dil));
   return null;
 }
 
@@ -186,20 +190,21 @@ export function lockRefusal(dates: readonly (string | null | undefined)[], p: Cl
   return null;
 }
 
-const tl = (v: number) => `${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
+const tl = (v: number, dil: Dil) => (dil === "en" ? bicim(dil).tl2(v) : `${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`);
 
 /**
  * Kapanıştaki sağlama bugünküyle tutmuyorsa ne değişti (tek cümle); tutuyorsa null. Kilidin yakalayamadığı yolları
  * (Paraşüt'te sonradan değişen ya da iptal edilen fatura, eski kayıtta tarih değişikliği) görünür kılar.
  */
-export function checkDrift(saved: PeriodCheck | undefined, now: PeriodCheck): string | null {
+export function checkDrift(saved: PeriodCheck | undefined, now: PeriodCheck, dil: Dil = "tr"): string | null {
   if (!saved) return null;
+  const m = kapaliDonemMetin(dil);
   const parts: string[] = [];
   if (saved.invoices !== now.invoices || Math.abs(saved.invoiceTotal - now.invoiceTotal) >= 0.01)
-    parts.push(`faturalar ${saved.invoices} adet ${tl(saved.invoiceTotal)} idi, şimdi ${now.invoices} adet ${tl(now.invoiceTotal)}`);
+    parts.push(m.faturalar(saved.invoices, tl(saved.invoiceTotal, dil), now.invoices, tl(now.invoiceTotal, dil)));
   if (saved.expenses !== now.expenses || Math.abs(saved.expenseTotal - now.expenseTotal) >= 0.01)
-    parts.push(`harcamalar ${saved.expenses} adet ${tl(saved.expenseTotal)} idi, şimdi ${now.expenses} adet ${tl(now.expenseTotal)}`);
-  return parts.length ? `Kapanıştan sonra değişti: ${parts.join("; ")}.` : null;
+    parts.push(m.harcamalar(saved.expenses, tl(saved.expenseTotal, dil), now.expenses, tl(now.expenseTotal, dil)));
+  return parts.length ? m.degisti(parts.join("; ")) : null;
 }
 
 /** Bekleyen kayıtların zildeki ve kutudaki tek satırı */

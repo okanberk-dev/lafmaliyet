@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction } from "@/components/ui/action-error";
 import { Button, IconButton } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -14,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { foldListName, LIST_NAME_MAX, type NamedItem } from "@/lib/named-list";
 import type { ActionResult } from "@/server/actions/util";
 
+import { ayarListeleriMetin } from "./liste-metin";
 import { nameChanged, rowsDirty, type ListFormOps, type ListRow } from "./list-rows";
 import { SectionCard } from "./section-card";
 import type { SettingsSectionId } from "./sections";
@@ -54,8 +56,8 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
   title: string;
   description: ReactNode;
   summary: (items: readonly T[]) => string;
-  /** Satırın türü: "8 kategori", "Yeni kategori" */
-  noun: string;
+  /** Satırın türü, tekil ve çoğul: "8 kategori", "Yeni kategori" */
+  noun: readonly [tek: string, cok: string];
   /** Ad alanının kimliği ("fatura-kat-…") */
   inputId: string;
   /** "3. <nameLabel>": "fatura kategorisinin adı" */
@@ -78,6 +80,8 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
   /** Listenin altındaki açıklama */
   note?: ReactNode;
 }) {
+  const dil = useDil();
+  const m = useMetin(ayarListeleriMetin);
   // `items` formun dayandığı liste: sayfayla gelir, kayıttan ve silmeden sonra sayfayı beklemeden yenilenir
   const [form, setForm] = useState(() => ops.formOf(listed));
   const [synced, setSynced] = useState(listed);
@@ -146,7 +150,7 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
       setDeleting(false);
       if (!res) return;
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`“${r.saved.name}” silindi`);
+      toast.success(m.silindi(r.saved.name));
       setForm((f) => ops.removedForm(f, key));
     } else setRows((x) => x.filter((y) => y.id !== r.id));
     setConfirmDel(null);
@@ -163,17 +167,17 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
       meta={
         <span className="tabular">
           {rows.length}
-          {` ${noun}`}
+          {` ${noun[rows.length === 1 ? 0 : 1]}`}
         </span>
       }
       actionsClassName="max-sm:w-full max-sm:[&>*]:flex-1"
       actions={
         <>
           <Button variant="secondary" onClick={add}>
-            <Plus size={16} /> Ekle
+            <Plus size={16} /> {m.ekle}
           </Button>
           <Button variant={dirty ? "primary" : "secondary"} disabled={busy || !dirty} onClick={save}>
-            <Save size={16} /> {busy ? "Kaydediliyor…" : "Kaydet"}
+            <Save size={16} /> {busy ? m.kaydediliyor : m.kaydet}
           </Button>
         </>
       }
@@ -181,7 +185,7 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
       <CardContent>
         <ol className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
           {rows.map((r, i) => {
-            const label = r.name.trim() || `Yeni ${noun}`;
+            const label = r.name.trim() || m.yeni(noun[0]);
             const block = r.saved ? blockOf(r.saved) : null;
             const keepActive = r.saved ? alwaysActive(r.saved) : null;
             return (
@@ -214,20 +218,21 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
                     <Switch
                       checked={r.active}
                       onChange={(active) => patch(r.id, { active } as Partial<R>)}
-                      label={`${label} aktif`}
+                      label={m.aktif(label)}
                       disabled={keepActive !== null}
                       showText
-                      className="w-20"
+                      // Açık ve kapalıyken aynı genişlik: İngilizcesi ("Inactive") daha uzun
+                      className={dil === "tr" ? "w-20" : "w-[6.25rem]"}
                     />
                   </span>
-                  <IconButton label={`${label}: yukarı taşı`} disabled={i === 0} onClick={() => move(i, -1)}>
+                  <IconButton label={m.yukari(label)} disabled={i === 0} onClick={() => move(i, -1)}>
                     <ArrowUp size={15} />
                   </IconButton>
-                  <IconButton label={`${label}: aşağı taşı`} disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
+                  <IconButton label={m.asagi(label)} disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
                     <ArrowDown size={15} />
                   </IconButton>
                   <span title={block ?? undefined}>
-                    <IconButton label={block ?? `${label}: sil`} tone="danger" disabled={block !== null || (busy && !r.saved)} onClick={() => (r.saved ? setConfirmDel(r) : void remove(r))}>
+                    <IconButton label={block ?? m.sil(label)} tone="danger" disabled={block !== null || (busy && !r.saved)} onClick={() => (r.saved ? setConfirmDel(r) : void remove(r))}>
                       <Trash2 size={15} />
                     </IconButton>
                   </span>
@@ -244,8 +249,8 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
             risk="veri"
             live="polite"
             className="mt-3"
-            title="Değişiklikler kaydedilmedi"
-            text="Kaydet'e ya da bir adın içindeyken Enter'a basın."
+            title={m.kaydedilmedi}
+            text={m.kaydedilmediNot}
           />
         ) : null}
       </CardContent>

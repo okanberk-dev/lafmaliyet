@@ -6,7 +6,9 @@ import { DEFAULT_POS_RATE } from "@/lib/branches";
 import { currentMonthTR } from "@/lib/calc/engine";
 import type { Settings } from "@/lib/calc/types";
 import { DEFAULT_SETTINGS, settingsFromRows } from "@/lib/constants";
-import { cozHata, dilli, ikiDilde } from "@/lib/dil/hata";
+import { ayarKaydiHata, ayarKaydiMetin } from "@/lib/ayar-kaydi-metin";
+import { cozHata, dilli, ikiDilde, type DilliMetin } from "@/lib/dil/hata";
+import { giderHata } from "@/lib/giderler-hata-metin";
 import {
   BASE_MONTH,
   CALC_VERSION_KEY,
@@ -20,6 +22,7 @@ import {
   POS_RATE_KEY,
   redundantMonths,
   removalEffect,
+  subeliAyarAdi,
   valueAt,
   versionsOf,
   versionChangeProblem,
@@ -124,8 +127,10 @@ export interface AppliedChange {
   before: number;
   after: number;
   affected: { from: string; through: string | null };
-  /** İşlem geçmişinin satırı */
+  /** İşlem geçmişinin satırı (Türkçe) */
   text: string;
+  /** Aynı satır iki dilde: kaydeden kişiye kendi dilindeki gösterilir */
+  soz: DilliMetin;
   undo: VersionSnapshot;
 }
 
@@ -175,13 +180,14 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
   };
   const base = await baseValue(tx, c.key, branchId);
   // Hesap kuralı sürümü: yalnız "şu aydan itibaren", geriye dönmez (kapalı aya dokunma aşağıda closedMonthIn ile)
-  const problem = versionChangeProblem(c.key, sorted, base, c.value, c.month, c.mode);
+  const problem = versionChangeProblem(c.key, sorted, base, c.value, c.month, c.mode, "tr");
   if (problem) throw new UserError(ikiDilde((dil) => versionChangeProblem(c.key, sorted, base, c.value, c.month, c.mode, dil) ?? problem));
   const plan = planChange(sorted, base, c.value, c.month, c.mode);
   if (!plan) return null;
   // Sürümü olmayan anahtarın (göçten sonra açılan şube, ayar satırı olmayan anahtar) ilk değişikliği tabanı da başlangıç
   // sürümü olarak yazar: taban (şubenin sütunu) sonradan değişse de önceki aylar bugünkü değerinde kalır
   if (!sorted.length && c.month > BASE_MONTH) {
+    // dil-sabit: sürümün saklanan notu
     await tx.insert(s.settingVersions).values({ key: c.key, branchId, fromMonth: BASE_MONTH, value: base, note: "Başlangıç değeri", createdBy: c.by }).onConflictDoNothing();
     sorted = [{ key: c.key, branchId, fromMonth: BASE_MONTH, value: base }];
   }
@@ -204,13 +210,15 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
       .where(and(eq(s.settingVersions.key, c.key), eq(s.settingVersions.branchId, branchId), inArray(s.settingVersions.fromMonth, plan.deletes)));
   }
   const afterList = listOf(await lockedVersions(tx, c.key, branchId));
+  const soz = ikiDilde((dil) => changeLogText(c.key, plan.before, c.value, plan.affected, branchName, dil));
   return {
     key: c.key,
     branchId,
     before: plan.before,
     after: c.value,
     affected: plan.affected,
-    text: changeLogText(c.key, plan.before, c.value, plan.affected, branchName),
+    text: soz.tr,
+    soz,
     undo: { key: c.key, branchId, before: beforeList, after: afterList, affected: plan.affected, authors: seal(JSON.stringify(authors), "settings-undo") },
   };
 }
@@ -220,9 +228,10 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
  * (liste değişiklikten sonraki hâli değil) ya da değeri değişecek aylardan biri kapalıysa reddedilir. Etkilenen aylar
  * istemcinin bildirdiğinden değil, sunucuda önceki ve sonraki listenin farkından hesaplanır. Yalnız eklenen, silinen ya
  * da değeri değişen sürüm yazılır: öbürlerinin kimin girdiği, notu ve tarihi korunur; değişikliğin sildiği ya da üzerine
- * yazdığı sürüm asıl giren, not ve tarihle (sunucunun mühründen) geri gelir. İşlemin içinde
+ * yazdığı sürüm asıl giren, not ve tarihle (sunucunun mühründen) geri gelir. İşlemin içinde. Dönüş işlem geçmişinin satırı,
+ * iki dilde
  */
-export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, by: string, branchName?: string | null): Promise<string> {
+export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, by: string, branchName?: string | null): Promise<DilliMetin> {
   const branchId = snap.key === POS_RATE_KEY ? snap.branchId : "";
   if (snap.key === POS_RATE_KEY && !branchId) throw new UserError(dilli(ayDegeriMetin, (m) => m.subeSecilmedi));
   for (const list of [snap.before, snap.after]) {
@@ -252,6 +261,7 @@ export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, 
   const restored = (fromMonth: string) => {
     const m = authorOf.get(fromMonth);
     const at = m ? new Date(m.createdAt) : null;
+    // dil-sabit: sürümün saklanan notu
     return m && at && !Number.isNaN(at.getTime()) ? { note: m.note, createdBy: m.createdBy, createdAt: at } : { note: "Geri alındı", createdBy: by, createdAt: new Date() };
   };
   for (const [fromMonth, value] of want) {
@@ -262,7 +272,7 @@ export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, 
   if (snap.key === POS_RATE_KEY) await syncBranchPosRate(tx, branchId);
   const range = diff ?? { from: snap.affected.from, through: snap.affected.through };
   const name = snap.key === POS_RATE_KEY ? (branchName ?? (await branchNameOf(tx, branchId))) : branchName;
-  return `Geri alındı: ${changeLogText(snap.key, valueAt(after, base, range.from), valueAt(before, base, range.from), range, name)}`;
+  return ikiDilde((dil) => ayarKaydiMetin(dil).geriAlindi(changeLogText(snap.key, valueAt(after, base, range.from), valueAt(before, base, range.from), range, name, dil)));
 }
 
 /**
@@ -304,22 +314,22 @@ export async function settingVersionState(db: Reader, key: VersionKey): Promise<
 
 /**
  * Sürümü kaldırır ("Geri al"): o aydan sonraki sürüme kadar önceki değer geçer. Başlangıç sürümü (ilk sürüm, göçün
- * yazdığı) kaldırılmaz; değiştirdiği aylardan biri kapalıysa UserError. Dönüş işlem geçmişinin satırı
+ * yazdığı) kaldırılmaz; değiştirdiği aylardan biri kapalıysa UserError. Dönüş işlem geçmişinin satırı, iki dilde
  */
-export async function removeSettingVersion(tx: Reader, id: number): Promise<{ key: VersionKey; branchId: string; text: string }> {
+export async function removeSettingVersion(tx: Reader, id: number): Promise<{ key: VersionKey; branchId: string; soz: DilliMetin }> {
   const [row] = await tx.select().from(s.settingVersions).where(eq(s.settingVersions.id, id)).for("update");
-  if (!row || !(row.key === POS_RATE_KEY || isMonthSettingKey(row.key))) throw new UserError("Değişiklik bulunamadı (sayfayı yenileyin)");
+  if (!row || !(row.key === POS_RATE_KEY || isMonthSettingKey(row.key))) throw new UserError(dilli(giderHata, (m) => m.degisiklikBulunamadiSayfayiYenileyin));
   const key = row.key as VersionKey;
   const rows = await tx
     .select()
     .from(s.settingVersions)
     .where(and(eq(s.settingVersions.key, key), eq(s.settingVersions.branchId, row.branchId)));
   const sorted = versionsOf(rows.map(toVersion), key, row.branchId);
-  if (row.fromMonth <= BASE_MONTH) throw new UserError("Başlangıç değeri kaldırılamaz; değiştirmek için yeni bir değer girin.");
+  if (row.fromMonth <= BASE_MONTH) throw new UserError(dilli(ayarKaydiHata, (m) => m.baslangicKaldirilamaz));
   const base = await baseValue(tx, key, row.branchId);
   const eff = removalEffect(sorted, base, row.fromMonth);
   const closed = closedMonthIn(eff, Object.keys((await loadClosedPeriods(tx)).months));
-  if (closed) throw new UserError(`${fromMonthText(closed)} kapalı: kaldırmak kapalı ayın rakamını değiştirirdi. Önce dönemi açın (Ayarlar › Dönem kapanışı).`);
+  if (closed) throw new UserError(ikiDilde((dil) => ayarKaydiHata(dil).kapaliAyKaldirma(fromMonthText(closed, dil))));
   await tx.delete(s.settingVersions).where(eq(s.settingVersions.id, row.id));
   // Kaldırınca önceki sürümle aynı kalan sonraki sürüm gereksizdir (değer değişmez): silinir
   const rest = new Map(sorted.filter((v) => v.id !== row.id).map((v) => [v.fromMonth, v.value]));
@@ -336,6 +346,13 @@ export async function removeSettingVersion(tx: Reader, id: number): Promise<{ ke
   return {
     key,
     branchId: row.branchId,
-    text: `${who ? `${who} ` : ""}${VERSION_KEY_INFO[key].label}: ${fromMonthText(row.fromMonth)} değişikliği (${versionValueText(key, row.value)}) kaldırıldı, ${versionValueText(key, eff.back)} geçerli`,
+    soz: ikiDilde((dil) =>
+      ayarKaydiMetin(dil).kaldirildi(
+        subeliAyarAdi(key, who, dil),
+        fromMonthText(row.fromMonth, dil),
+        versionValueText(key, row.value, dil),
+        versionValueText(key, eff.back, dil),
+      ),
+    ),
   };
 }

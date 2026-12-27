@@ -1,0 +1,70 @@
+{
+ "asistan formu": {
+  "ozet": "9842187d05211497f17afc1c8b9f355d84a2ed0caf37ba6a6d7738cd0e26687d",
+  "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+ },
+ "asistan formu, açık": {
+  "ozet": "7486884914fed491465be3b7695837ceb1c864b4c509ec704eeb5a750e64f4fd",
+  "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+ },
+ "asistan formu, küçük oran": {
+  "ozet": "3ee073956d2694d41b986207f2bce6202832467d444c44c7fd08e5f97868f661",
+  "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+ },
+ "okuma formu": {
+  "ozet": "1aaaf751b1a2f74f658485a1e4d20e58de6419b1a424144926834175a2012884",
+  "metin": "Fotoğraftan okuma Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz. Günde en çok Kaydet Sınır dolunca o gün okuma durur."
+ },
+ "okuma formu, kapalı": {
+  "ozet": "b67823f4bc64039f96981ec1e416b11acb91549dfd10284f870f4490c4ea6744",
+  "metin": "Fotoğraftan okuma Kapalıyken fotoğraf yine eklenir, rakamlar elle yazılır; fatura da okunmaz. Günde en çok Kaydet Sınır dolunca o gün okuma durur."
+ },
+ "kalem önerisi": {
+  "ozet": "9bfe14c43f1d66b07773304f130f704da4697d0658868e437051384454c91446",
+  "metin": "Fatura kalemi önerisi Bağlanmamış fatura kalemine hammadde, paket çarpanı ve birim fiyat önerir (Claude). Siz Uygula demedikçe hiçbir şey yazılmaz."
+ },
+ "kalem önerisi, kullanılamaz": {
+  "ozet": "ba14ca12f294cad6bd03d257325c30b167cc35ccae649a58c5eedfed1aa1fd67",
+  "metin": "Fatura kalemi önerisi Bağlanmamış fatura kalemine hammadde, paket çarpanı ve birim fiyat önerir (Claude). Siz Uygula demedikçe hiçbir şey yazılmaz."
+ },
+ "içgörü özeti": {
+  "ozet": "e9841c1932c4f792367bf9f6ee2a7b748c19beb297c8293a961d9c4ce665d920",
+  "metin": "İçgörü özeti İçgörülerden günde bir kez kısa sabah özeti yazar (Claude Haiku; ayda en çok 1 $). Kişi adı ve maaş gitmez."
+ },
+ "paket indirme": {
+  "ozet": "cefd0a54350a023390a5cb7a058e0b0d944af9405fd5d430e611c46bd6b48b6e",
+  "metin": "Ay October 2026 September 2026 Paketi indir (.xlsx)"
+ },
+ "paket indirme, şubeli": {
+  "ozet": "d1301125b26301216a6836ac1f33509b269fe03e27aeb1f203cfebdc0f3341b9",
+  "metin": "Ay October 2026 September 2026 Paketi indir · Kadıköy Şubesi (.xlsx) Bütün şubeler (.xlsx)"
+ },
+ "paket indirme, aysız": {
+  "ozet": "a727d94d0bac5ee8763c82d6088ef448b4548eba4a1939fba1278a7e3e9710a2",
+  "metin": "Ay Paketi indir · North (.xlsx)"
+ },
+ "bağlantı sınama": {
+  "ozet": "da42939a2444e8ffc5b34b906a2f37ef2e94311cc94f11bf352c712cbab38f7e",
+  "metin": "Bağlantıları sına"
+ },
+ "kategori": {
+  "ozet": "61dc1735ccd215ae795db940fdec37584ab12b2d3bf009e874194dac8ff3ca77",
+  "metin": "Hammadde kategorileri 6 kategori · 1 pasif Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 7 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif 2 1 hammadde · sayımda FRONT COUNTER · ilk adı Süt Aktif 3 3 hammadde Aktif 4 kullanılmıyor Pasif 5 kullanılmıyor Aktif 6 kullanılmıyor Aktif 7 kullanılmıyor Aktif"
+ },
+ "kategori, bir satır": {
+  "ozet": "d5a0fe75da0f18e5b24ae596bb6c218e1cb8dcdc39327cb23a63e9cc86edb147",
+  "metin": "Hammadde kategorileri 1 kategori Hammadde kategorileri Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 1 kategori Ekle Kaydet Malzemenin türü: Hammaddeler ve reçete ekranları bu sırayla dizilir. Adı değiştirince malzemeler yerinde kalır, her yerde yeni ad görünür. 1 kategori Ekle Kaydet 1 13 hammadde · sayımda FRONT COUNTER, BACK ROOM ve 2 grup daha Aktif"
+ },
+ "sayim-grubu": {
+  "ozet": "74ce5654f5b0531da85506bd5823fa16fd0fd4208035b774198d9bb331d4de27",
+  "metin": "Sayım grupları 5 grup · 1 pasif Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 6 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif 2 10 hammadde · Kahve, Milk products · ilk adı ÖN TEZGÂH Aktif 3 2 hammadde · Kahve Pasif 4 geçmiş stok dönemlerinde var Aktif 5 kullanılmıyor Aktif 6 1 hammadde · Kahve Aktif"
+ },
+ "sayim-grubu, bir satır": {
+  "ozet": "a6dd4b534c6bdada00374bf61906c8b9b8405f7729fe0f51baabca64fe9ca571",
+  "metin": "Sayım grupları 1 grup Sayım grupları Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 1 grup Ekle Kaydet Stok sayımında malzemelerin altında durduğu raflar. Adı değiştirince malzemeler ve eski sayımlar aynı grupta, yeni adla kalır. 1 grup Ekle Kaydet 1 1 hammadde · Kahve Aktif"
+ },
+ "fatura kategorileri": {
+  "ozet": "0cd12b4130dfc998862927ceea83dd964efde264715375cd14f9af6f3a76392c",
+  "metin": "Fatura kategorileri 5 kategori · 1 pasif Fatura kategorileri Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet Faturalar, Paraşüt kuralları ve raporlar bu listeyi bu sırayla kullanır. Adı değiştirince eski faturalar aynı satırda, yeni adla kalır. 6 kategori Ekle Kaydet 1 Mal alışı 1.250 fatura · ilk adı Hammadde &amp; İçecek Aktif 2 Gider 1 fatura · Aylık harcamalar: Büro giderleri · 1 Paraşüt kuralı Aktif 3 Komisyon 12 Paraşüt kuralı Aktif 4 Kafe dışı kullanılmıyor Pasif 5 Ortak hesabı 3 fatura Aktif 6 Gider kullanılmıyor Aktif"
+ }
+}

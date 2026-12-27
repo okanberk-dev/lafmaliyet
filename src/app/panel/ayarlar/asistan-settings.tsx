@@ -3,21 +3,23 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, NumberInput, Select } from "@/components/ui/form";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { num } from "@/lib/format";
+import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { updateAsistanSes } from "@/server/actions/asistan-ses";
 
-/** Ayardaki roller (personel seçenekte yok: asistan personele hiçbir koşulda açılmaz) */
-const ROLLER = [
-  { id: "admin", ad: "Yönetici" },
-  { id: "manager", ad: "Müdür (yalnız kendi şubesi)" },
-] as const;
+import { asistanKartMetin } from "./asistan-metin";
+import { yazimiCevir } from "./fields";
 
-type Rol = (typeof ROLLER)[number]["id"];
+/** Ayardaki roller (personel seçenekte yok: asistan personele hiçbir koşulda açılmaz) */
+const ROLLER = ["admin", "manager"] as const;
+
+type Rol = (typeof ROLLER)[number];
 
 export interface AsistanAyarFormu {
   enabled: boolean;
@@ -35,13 +37,19 @@ export interface AsistanAyarFormu {
  * asistanı yalnız yönetici ve yalnız deneme şubesinin kapsamında kullanır; deneme kapalıyken seçilen roller.
  */
 export function AsistanSettingsForm({ initial, subeler }: { initial: AsistanAyarFormu; subeler: { id: string; name: string }[] }) {
+  const m = useMetin(asistanKartMetin).form;
+  const dil = useDil();
+  const b = useBicim();
   const [saved, setSaved] = useState(initial);
   const [deneme, setDeneme] = useState(initial.deneme);
   const [sube, setSube] = useState(initial.denemeSubesi ?? "");
   const [roller, setRoller] = useState<Rol[]>(initial.roller);
   const [sinir, setSinir] = useState(String(initial.gunlukSinir));
   const [mikrofon, setMikrofon] = useState(initial.mikrofon);
-  const [kur, setKur] = useState(initial.binKrediUsd === null ? "" : num(initial.binKrediUsd, 4));
+  const fiyatYazimi = (v: number | null) => (v === null ? "" : dil === "en" ? b.miktarGirdisi(v, "", 4) : b.num(v, 4));
+  const [kur, setKur] = useState(() => fiyatYazimi(initial.binKrediUsd));
+  // İki türlü okunan yazım kayıtlı fiyata döner: burada boş kutu "fiyat yok" diye kaydedilirdi
+  useYazimDili(dil, (yazildigi) => setKur((t) => (t.trim() ? yazimiCevir(t, "num", yazildigi, dil) || fiyatYazimi(saved.binKrediUsd) : t)));
   const [ad, setAd] = useState(initial.isletmeAdi);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [pending, start] = useActionTransition();
@@ -56,23 +64,29 @@ export function AsistanSettingsForm({ initial, subeler }: { initial: AsistanAyar
       const d = res.data;
       setSaved({ ...d, roller: d.roller as Rol[] });
       setEnabled(d.enabled);
-      toast.success(`Asistan ${d.enabled ? "açık" : "kapalı"}`, { description: d.deneme ? "Deneme modu: yalnız yönetici" : `Günde en çok ${d.gunlukSinir} görüşme` });
+      toast.success(d.enabled ? m.acildi : m.kapandi, { description: d.deneme ? m.denemede : m.gunde(d.gunlukSinir) });
     });
   }
 
   function formDegeri(): AsistanAyarFormu | null {
     const gunlukSinir = Number(sinir.trim());
-    if (!sinir.trim() || !Number.isInteger(gunlukSinir) || gunlukSinir < 1 || gunlukSinir > 100) {
-      toast.error("Günlük görüşme sınırı: 1 ile 100 arası bir tam sayı yazın");
+    // Yalnız rakam: "1.000" Number'la bir okunurdu
+    if (!/^\d+$/.test(sinir.trim()) || gunlukSinir < 1 || gunlukSinir > 100) {
+      toast.error(m.sinir.hata);
       return null;
     }
-    const binKrediUsd = kur.trim() ? parseNumberTR(kur) : null;
+    const okunan = kur.trim() ? b.tutarOku(kur) : null;
+    if (belirsizMi(okunan)) {
+      toast.error(m.kur.belirsiz(belirsizSozu(kur, dil)));
+      return null;
+    }
+    const binKrediUsd = sayiYa(okunan);
     if (kur.trim() && (binKrediUsd === null || binKrediUsd <= 0)) {
-      toast.error("Kredi oranı: sıfırdan büyük bir sayı yazın ya da boş bırakın");
+      toast.error(m.kur.hata);
       return null;
     }
     if (!deneme && roller.length === 0) {
-      toast.error("En az bir rol seçin");
+      toast.error(m.roller.hata);
       return null;
     }
     return { enabled, deneme, denemeSubesi: sube || null, roller: roller.length ? roller : ["admin"], gunlukSinir, mikrofon, binKrediUsd, isletmeAdi: ad.trim() };
@@ -93,65 +107,68 @@ export function AsistanSettingsForm({ initial, subeler }: { initial: AsistanAyar
   return (
     <div className="space-y-4">
       <ToggleRow
-        title="Asistan"
-        description="Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez."
-        label="Asistan"
+        title={m.asistan.baslik}
+        description={m.asistan.aciklama}
+        label={m.asistan.baslik}
         checked={enabled}
         onChange={acKapa}
         disabled={pending}
       />
       <ToggleRow
-        title="Deneme modu"
-        description="Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur."
-        label="Deneme modu"
+        title={m.deneme.baslik}
+        description={m.deneme.aciklama}
+        label={m.deneme.baslik}
         checked={deneme}
         onChange={setDeneme}
         disabled={pending}
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Deneme şubesi" htmlFor="asistan-deneme-sube" hint={deneme && !sube ? "Deneme modunda asistan bu seçilmeden açılmaz." : undefined}>
+        <Field label={m.denemeSubesi.etiket} htmlFor="asistan-deneme-sube" hint={deneme && !sube ? m.denemeSubesi.ipucu : undefined}>
           <Select id="asistan-deneme-sube" value={sube} onChange={(e) => setSube(e.target.value)} disabled={pending}>
-            <option value="">Seçilmedi</option>
-            {subeler.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
+            <option value="">{m.denemeSubesi.secilmedi}</option>
+            {subeler.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Kişi başı günlük görüşme" htmlFor="asistan-sinir" hint="Sınır dolunca o gün yeni görüşme başlamaz.">
+        <Field label={m.sinir.etiket} htmlFor="asistan-sinir" hint={m.sinir.ipucu}>
           <NumberInput id="asistan-sinir" inputMode="numeric" value={sinir} onChange={(e) => setSinir(e.target.value)} />
         </Field>
       </div>
       <fieldset className="space-y-1" disabled={pending}>
-        <legend className="text-[13px] font-medium text-ink-soft">Deneme kapalıyken kullanabilecek roller</legend>
+        <legend className="text-[13px] font-medium text-ink-soft">{m.roller.etiket}</legend>
         <div className="flex flex-wrap gap-x-5">
           {ROLLER.map((r) => (
-            <Checkbox key={r.id} label={r.ad} checked={roller.includes(r.id)} onChange={(e) => rolDegistir(r.id, e.target.checked)} />
+            <Checkbox key={r} label={m.roller[r]} checked={roller.includes(r)} onChange={(e) => rolDegistir(r, e.target.checked)} />
           ))}
         </div>
-        <p className="text-xs text-ink-mute">Personel asistanı hiçbir koşulda kullanamaz.{deneme ? " Deneme modu açıkken bu seçim uygulanmaz." : ""}</p>
+        <p className="text-xs text-ink-mute">
+          {m.roller.personel}
+          {deneme ? m.roller.denemede : ""}
+        </p>
       </fieldset>
       <ToggleRow
-        title="Mikrofon"
-        description="Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz)."
-        label="Mikrofon"
+        title={m.mikrofon.baslik}
+        description={m.mikrofon.aciklama}
+        label={m.mikrofon.baslik}
         checked={mikrofon}
         onChange={setMikrofon}
         disabled={pending}
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="İşletmenin adı (asistan söyler)" htmlFor="asistan-isletme" hint='Boşsa asistan "işletmeniz" der.'>
+        <Field label={m.isletme.etiket} htmlFor="asistan-isletme" hint={m.isletme.ipucu}>
           <Input id="asistan-isletme" value={ad} maxLength={80} onChange={(e) => setAd(e.target.value)} />
         </Field>
-        <Field label="1.000 kredinin USD karşılığı" htmlFor="asistan-kur" hint="Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan).">
-          <NumberInput id="asistan-kur" inputMode="decimal" value={kur} placeholder="ör. 0,22" onChange={(e) => setKur(e.target.value)} />
+        <Field label={m.kur.etiket} htmlFor="asistan-kur" hint={m.kur.ipucu}>
+          <NumberInput id="asistan-kur" inputMode="decimal" value={kur} placeholder={m.kur.ornek} onChange={(e) => setKur(e.target.value)} />
         </Field>
       </div>
-      <p className="text-[13px] leading-5 text-ink-mute">Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez).</p>
+      <p className="text-[13px] leading-5 text-ink-mute">{m.sure}</p>
       <div>
         <Button onClick={kaydet} disabled={pending}>
-          {pending ? "Kaydediliyor…" : "Kaydet"}
+          {pending ? m.kaydediliyor : m.kaydet}
         </Button>
       </div>
     </div>

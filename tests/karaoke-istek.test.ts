@@ -228,7 +228,7 @@ test("bağlantılar: bar ekranı, canlı uç, geri çekme, zil, Bugün, Onaylar 
   // İşlem geçmişinde karaoke kendi türünde ("Karaoke oturumu …" hesabın oturumu sayılmaz; tür listesi kartın ve sunucunun
   // ortak modülünde, src/lib/islem-gecmisi.ts)
   const log = read("src/lib/islem-gecmisi.ts");
-  assert.ok(log.indexOf('{ kind: "karaoke", label: "Karaoke", keys: ["karaoke"]') > 0);
+  assert.ok(log.indexOf('{ kind: "karaoke", label: TUR.karaoke, keys: ["karaoke"]') > 0);
   assert.ok(log.indexOf('{ kind: "karaoke"') < log.indexOf('{ kind: "kullanici"'), "kullanıcıdan önce");
   // Personel Yardım'ı
   assert.match(read("src/app/panel/yardim/personel/content.tsx"), /Yanlış açılan sayacı ilk \{KARAOKE_DELETE_FREE_MINUTES\} dakikada/);

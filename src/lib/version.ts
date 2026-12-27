@@ -1,5 +1,8 @@
 import pkg from "../../package.json";
 
+import type { Dil } from "./dil";
+import { surumMetin } from "./surum-metin";
+
 /**
  * Asil yönetim panelinin sürümü: package.json'daki `version` (tek yer). Sürüm notları SURUM-NOTLARI.md'dedir;
  * kuralı AGENTS.md › Sürüm ve sürüm notları söyler. Yalnız Ayarlar sayfasının altında görünür.
@@ -16,6 +19,7 @@ export function panelCommit(env: Record<string, string | undefined> = process.en
 }
 
 /** "Asil yönetim paneli 0.2.0 (6540111)" ya da commit bilinmiyorsa "Asil yönetim paneli 0.2.0" */
-export function formatPanelVersion(version: string, commit: string): string {
-  return commit ? `Asil yönetim paneli ${version} (${commit})` : `Asil yönetim paneli ${version}`;
+export function formatPanelVersion(version: string, commit: string, dil: Dil = "tr"): string {
+  const { panel } = surumMetin(dil);
+  return commit ? `${panel} ${version} (${commit})` : `${panel} ${version}`;
 }

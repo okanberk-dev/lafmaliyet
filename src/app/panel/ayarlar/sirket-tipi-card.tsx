@@ -2,11 +2,14 @@
 
 import { Landmark } from "lucide-react";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { useSirketTipiFormu } from "@/components/panel/sirket-tipi-formu";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
-import { kurumMu, SECILMEDI, SIRKET_TIPI_ADLARI, type SirketAyari } from "@/lib/vergi/sirket";
+import { kurumMu, type SirketAyari } from "@/lib/vergi/sirket";
+import { sirketMetin } from "@/lib/vergi/sirket-metin";
 
+import { ayarBolumuMetin } from "./sayfa-metin";
 import { SectionCard } from "./section-card";
 
 /**
@@ -15,25 +18,27 @@ import { SectionCard } from "./section-card";
  * kartları buna göre hesaplanır; seçilmemişse rakam göstermez. Kayıt saveCompanyType (yalnız yönetici)
  */
 export function SirketTipiCard({ saved, today }: { saved: SirketAyari; today: string }) {
+  const { ad, secilmedi, kart: m } = useMetin(sirketMetin);
+  const bolum = useMetin(ayarBolumuMetin);
   const f = useSirketTipiFormu(saved, today);
-  const tip = saved.companyType ? SIRKET_TIPI_ADLARI[saved.companyType] : SECILMEDI;
-  const summary = kurumMu(saved.companyType) && saved.firstActivity === "ilk" && saved.foundedYear ? `${tip} · kuruluş ${saved.foundedYear}` : tip;
+  const tip = saved.companyType ? ad[saved.companyType] : secilmedi;
+  const summary = kurumMu(saved.companyType) && saved.firstActivity === "ilk" && saved.foundedYear ? m.ozet(tip, saved.foundedYear) : tip;
   return (
     <SectionCard
       id="sirket"
       icon={<Landmark />}
-      title="Şirket tipi"
+      title={bolum.sirket}
       summary={summary}
       dirty={f.dirty}
-      description="Vergi ekranının kâr vergisi ve geçici vergi kartları buna göre hesaplanır; firma geneli, bütün şubeler aynı."
+      description={m.aciklama}
       actions={
         f.dirty ? (
           <>
             <Button variant="ghost" onClick={f.reset} disabled={f.busy}>
-              Vazgeç
+              {m.vazgec}
             </Button>
             <Button onClick={f.save} disabled={f.busy || f.problem !== null}>
-              {f.busy ? "Kaydediliyor…" : "Kaydet"}
+              {f.busy ? m.kaydediliyor : m.kaydet}
             </Button>
           </>
         ) : null

@@ -1,0 +1,37 @@
+{
+ "boş": {
+  "baslik": "Asistan görüşmeleri",
+  "ozet": "14c8f12f5bbe08205f755a246e55901713214910b8188247716bbf8a11cc0d83",
+  "metin": "Ayarlar Asistan görüşmeleri Sesli ve yazılı asistanla yapılan görüşmeler; 90 gün saklanır. Görüşmeler Henüz görüşme yok. Asistan açılıp kullanıldıkça görüşmeler burada görünür (Ayarlar › Asistan)."
+ },
+ "liste": {
+  "baslik": "Asistan görüşmeleri",
+  "ozet": "8c6c7dbe7db03a11670a6684d98b6118d48d58bb94c43f80cb2b30740b4b2ef9",
+  "metin": "Ayarlar Asistan görüşmeleri Sesli ve yazılı asistanla yapılan görüşmeler; 90 gün saklanır. Görüşmeler Son 5 görüşme Tarih Kişi Kanal Süre Araç Kredi Durum 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Tamam 24.11.2026 18:00 Ayşe Örnek Yazılı 42 sn 0 – – 24.11.2026 18:05 – – – 3 1.251 processing 24.11.2026 18:00 Person One Sesli 1 dk 0 sn 3 1.251 Hata 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Hata"
+ },
+ "tek görüşme": {
+  "baslik": "Asistan görüşmeleri",
+  "ozet": "c555f1e3a8740fdd66ddb6fe960cef1e6d8c3e3b5e8050692801f87cf7ba1955",
+  "metin": "Ayarlar Asistan görüşmeleri Sesli ve yazılı asistanla yapılan görüşmeler; 90 gün saklanır. Görüşmeler Son 1 görüşme Tarih Kişi Kanal Süre Araç Kredi Durum 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Tamam"
+ },
+ "seçili, dökümlü": {
+  "baslik": "Asistan görüşmeleri",
+  "ozet": "3db24c18eea0631099da24948acc12d17d55c0579ec84d80fbc0e7cf01c07c20",
+  "metin": "Ayarlar Asistan görüşmeleri Sesli ve yazılı asistanla yapılan görüşmeler; 90 gün saklanır. Görüşme · 24.11.2026 18:00 Ayşe Örnek · Müdür · Yazılı · 42 sn Kapat Kişi Dünkü ciro ne kadar? Asistan Araç: ay_ozeti, gun_sonu Asistan 12,400 ₺ Görüşmeler Son 5 görüşme Tarih Kişi Kanal Süre Araç Kredi Durum 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Tamam 24.11.2026 18:00 Ayşe Örnek Yazılı 42 sn 0 – – 24.11.2026 18:05 – – – 3 1.251 processing 24.11.2026 18:00 Person One Sesli 1 dk 0 sn 3 1.251 Hata 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Hata"
+ },
+ "seçili, dökümsüz": {
+  "baslik": "Asistan görüşmeleri",
+  "ozet": "8ba0925891a996ef43241bc209826a2c2606c095320dc89afb5f1c8b25fcdc31",
+  "metin": "Ayarlar Asistan görüşmeleri Sesli ve yazılı asistanla yapılan görüşmeler; 90 gün saklanır. Görüşme · 24.11.2026 18:05 Kişi bilinmiyor · Personel · – Kapat Döküm yok. Görüşmeler Son 5 görüşme Tarih Kişi Kanal Süre Araç Kredi Durum 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Tamam 24.11.2026 18:00 Ayşe Örnek Yazılı 42 sn 0 – – 24.11.2026 18:05 – – – 3 1.251 processing 24.11.2026 18:00 Person One Sesli 1 dk 0 sn 3 1.251 Hata 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Hata"
+ },
+ "seçili, hatalı": {
+  "baslik": "Asistan görüşmeleri",
+  "ozet": "cee2a317a122fac65cabc33a8fc2203c53852346e60bc4911698f774a33873a4",
+  "metin": "Ayarlar Asistan görüşmeleri Sesli ve yazılı asistanla yapılan görüşmeler; 90 gün saklanır. Görüşme · 24.11.2026 18:00 Person One · Muhasebeci · Sesli · 1 dk 0 sn Kapat Hata: agent timeout Döküm yok. Görüşmeler Son 5 görüşme Tarih Kişi Kanal Süre Araç Kredi Durum 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Tamam 24.11.2026 18:00 Ayşe Örnek Yazılı 42 sn 0 – – 24.11.2026 18:05 – – – 3 1.251 processing 24.11.2026 18:00 Person One Sesli 1 dk 0 sn 3 1.251 Hata 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Hata"
+ },
+ "seçili, eski rol": {
+  "baslik": "Asistan görüşmeleri",
+  "ozet": "b9f0a69e6253a7bd0bf1755ed1012b8ef8f6d248431470b12d500231e428bb74",
+  "metin": "Ayarlar Asistan görüşmeleri Sesli ve yazılı asistanla yapılan görüşmeler; 90 gün saklanır. Görüşme · 24.11.2026 18:00 Person One · Yönetici · Sesli · 3 dk 12 sn Kapat Asistan Araç: ay_ozeti, gun_sonu Görüşmeler Son 5 görüşme Tarih Kişi Kanal Süre Araç Kredi Durum 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Tamam 24.11.2026 18:00 Ayşe Örnek Yazılı 42 sn 0 – – 24.11.2026 18:05 – – – 3 1.251 processing 24.11.2026 18:00 Person One Sesli 1 dk 0 sn 3 1.251 Hata 24.11.2026 18:00 Person One Sesli 3 dk 12 sn 3 1.251 Hata"
+ }
+}

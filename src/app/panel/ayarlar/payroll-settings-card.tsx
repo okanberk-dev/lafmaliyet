@@ -5,16 +5,21 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
+import { useYazimDili } from "@/components/dil/yazim-dili";
 import { tryAction } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { Field, Input, NumberInput } from "@/components/ui/form";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { payrollSettingsProblem, type PayrollSettingsInput } from "@/lib/bordro/settings";
-import { formatPercentInput, parsePercentInput } from "@/lib/calc/expr";
-import { dateTR, pct } from "@/lib/format";
+import { bordroAyariMetin } from "@/lib/bordro/ayar-metin";
+import { payrollSettingsProblem, SGK_EMPLOYER_OVERRIDE_MIN, type PayrollSettingsInput } from "@/lib/bordro/settings";
+import { belirsizMi, sayiYa } from "@/lib/dil/ortak-bicim";
+import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { savePayrollSettings } from "@/server/actions/payroll-settings";
 
+import { yazimiCevir } from "./fields";
+import { ayarBolumuMetin } from "./sayfa-metin";
 import { SectionCard } from "./section-card";
 
 /**
@@ -41,19 +46,27 @@ export function PayrollSettingsCard({
   effect: string;
 }) {
   const router = useRouter();
-  const savedRate = formatPercentInput(saved.sgkEmployer, 4);
+  const dil = useDil();
+  const { kart: m, sorun } = useMetin(bordroAyariMetin);
+  const bolum = useMetin(ayarBolumuMetin);
+  const { pct, tarih, yuzdeGirdisi, yuzdeOku } = useBicim();
+  const savedRate = yuzdeGirdisi(saved.sgkEmployer, 4);
   const [periodStart, setPeriodStart] = useState(saved.periodStart);
   const [minWageSupport, setMinWageSupport] = useState(saved.minWageSupport);
   const [rateText, setRateText] = useState(savedRate);
   const [busy, setBusy] = useState(false);
 
-  const rate = rateText.trim() === "" ? null : parsePercentInput(rateText);
+  // Dil kart açıkken değişince kutudaki oran yeni dilin yazımına çevrilir
+  useYazimDili(dil, (yazildigi) => setRateText((yazi) => yazimiCevir(yazi, "pct", yazildigi, dil)));
+
+  const okunan = rateText.trim() === "" ? null : yuzdeOku(rateText);
+  const rate = sayiYa(okunan);
   const rateBad = rateText.trim() !== "" && rate === null;
   const rateDirty = rateText.trim() !== savedRate;
   // Dokunulmamış SGK değeri gönderilmez (undefined): sunucu kayıtlı değeri birebir korur, sınırı yalnız değişen değere uygular
   const input: PayrollSettingsInput = { periodStart, minWageSupport, sgkEmployer: rateDirty ? rate : undefined };
   const dirty = periodStart !== saved.periodStart || minWageSupport !== saved.minWageSupport || rateDirty;
-  const problem = dirty ? (rateBad ? "SGK işveren payı bir oran olmalı (ör. 19,75)" : payrollSettingsProblem(input, today, saved.sgkEmployer ?? null)) : null;
+  const problem = dirty ? (rateBad ? (belirsizMi(okunan) ? belirsizSozu(rateText, dil) : sorun.oranOrnek) : payrollSettingsProblem(input, today, saved.sgkEmployer ?? null, dil)) : null;
 
   function reset() {
     setPeriodStart(saved.periodStart);
@@ -68,28 +81,28 @@ export function PayrollSettingsCard({
     setBusy(false);
     if (!res) return;
     if (!res.ok) return void toast.error(res.error);
-    toast.success(res.data.changes.length ? res.data.changes.join(", ") : "Değişiklik yok", { description: "Nakit planı ve hesap kuralı sürümü 3'teki açık aylar yeni ayarla hesaplanır." });
+    toast.success(res.data.changes.length ? res.data.changes.join(", ") : m.degisiklikYok, { description: m.kaydedildiNe });
     router.refresh();
   }
 
-  const summary = `Dönem başı ${dateTR(saved.periodStart)} · SGK işveren ${pct(saved.sgkEmployer ?? tableRate, 2)}${saved.minWageSupport ? " · asgari ücret desteği" : ""}`;
+  const summary = m.ozet(tarih(saved.periodStart), pct(saved.sgkEmployer ?? tableRate, 2), saved.minWageSupport);
 
   return (
     <SectionCard
       id="bordro"
       icon={<Calculator />}
-      title="Personel bordrosu"
+      title={bolum.bordro}
       summary={summary}
       dirty={dirty}
-      description="Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır."
+      description={m.aciklama}
       actions={
         dirty ? (
           <>
             <Button variant="ghost" onClick={reset} disabled={busy}>
-              Vazgeç
+              {m.vazgec}
             </Button>
             <Button onClick={save} disabled={busy || problem !== null}>
-              {busy ? "Kaydediliyor…" : "Kaydet"}
+              {busy ? m.kaydediliyor : m.kaydet}
             </Button>
           </>
         ) : null
@@ -98,21 +111,21 @@ export function PayrollSettingsCard({
       <CardContent className="space-y-4">
         <div className="grid gap-4 @lg:grid-cols-2">
           <Field
-            label="Hesap döneminin başı"
+            label={m.donem}
             htmlFor="s-bordro-donem"
-            hint="İşe başlama günü (vergi levhası). Bordro bu aydan önce hesaplanmaz; yıl içi birikimli matrah en erken bu aydan başlar."
+            hint={m.donemIpucu}
           >
             <Input id="s-bordro-donem" type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} className="max-w-56" />
           </Field>
           <Field
-            label="SGK işveren payı (%)"
+            label={m.sgk}
             htmlFor="s-bordro-sgk"
-            hint={`Boş bırakılırsa kural tablosundan: ${pct(tableRate, 2)}. Elle değer %10 ile ${pct(maxRate, 2)} (indirimsiz yasal oran) arasında.`}
+            hint={m.sgkIpucu(pct(tableRate, 2), pct(SGK_EMPLOYER_OVERRIDE_MIN, 0), pct(maxRate, 2))}
           >
             <NumberInput
               id="s-bordro-sgk"
               value={rateText}
-              placeholder={formatPercentInput(tableRate, 4)}
+              placeholder={yuzdeGirdisi(tableRate, 4)}
               onChange={(e) => setRateText(e.target.value)}
               className="max-w-40"
               aria-invalid={problem && rateText.trim() !== "" ? true : undefined}
@@ -120,11 +133,11 @@ export function PayrollSettingsCard({
           </Field>
         </div>
         <ToggleRow
-          title="Asgari ücret desteği"
-          description="Şartlı destek nakit planındaki SGK priminden düşülür (kişi başına günlük tutar × 30). Gelir-gider'i değiştirmez."
-          label="Asgari ücret desteği"
-          onText="Düşülür"
-          offText="Düşülmez"
+          title={m.destek}
+          description={m.destekAciklama}
+          label={m.destek}
+          onText={m.dusulur}
+          offText={m.dusulmez}
           checked={minWageSupport}
           onChange={setMinWageSupport}
         />

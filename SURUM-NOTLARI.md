@@ -4,6 +4,19 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.183.0 (27 Aralık 2026)
+
+- Yapılmamış kontrol listesi telefonunuza bildirim olarak da gelebilir: Hatırlatıcılarım › Bu cihazda uyarılar'dan "Kontrol listesi bildirimleri"ni açın. Kapalı başlar; e-postalar eskisi gibi gelir.
+- Personelin onaya gönderdiği istek, karar verebilen şube müdürünün telefonuna da gider. Müdür bunu aynı karttaki "Onay bildirimleri" anahtarından kapatabilir; kendi isteğinin sonucu yine gelir.
+- Çıkış yapıp aynı telefonda yeniden girince bildirim seçimleriniz korunur.
+
+## 0.182.0 (27 Aralık 2026)
+
+- Ayarlar sayfası baştan sona İngilizce de kullanılır: oranlar, ayı kapatma, günlük işler, hata kaydı, yedek, işlem geçmişi, asistan, fatura fotoğrafı, muhasebe paketi ve listeler. Dili kişi menüsündeki TR | EN ile seçersiniz; Türkçesi değişmedi. İşlem geçmişinin satırları kayıttaki gibi Türkçe kalır, sayfa bunu söyler.
+- Mağaza yöneticisinin Yardım sayfasında işletme geneli soruların cevapları da İngilizce açılır.
+- Yedek indirilemezse nedeni okuyanın dilinde yazılır.
+- Fotoğraftan okumanın ve asistanın günlük sınırına "1.000" yazılınca 1 olarak kaydedilmez, uyarı çıkar.
+
 ## 0.181.0 (27 Aralık 2026)
 
 - Yönetim konsolu baştan sona İngilizce de kullanılır: Genel durum, Şubeler ve kasalar, şubenin sayfası, Yöneticiler, Lisans ve güncelleme ile bütün sihirbazlar. Dili kişi menüsündeki TR | EN ile seçersiniz; Türkçesi değişmedi.

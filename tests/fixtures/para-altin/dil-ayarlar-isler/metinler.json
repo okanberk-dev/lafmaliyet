@@ -1,0 +1,256 @@
+{
+ "yedek, yok": [
+  "Henüz yedek indirilmedi",
+  null
+ ],
+ "yedek, yeni": [
+  "Son yedek 12 Kas · 1,2 MB",
+  "12 Kasım 2026 09:15 · Person One · 1,2 MB · belgeler hariç"
+ ],
+ "yedek, belgeli, büyük": [
+  "Son yedek 12 Kas · 13,5 MB",
+  "12 Kasım 2026 09:15 · Person One · 13,5 MB · 1.204 belge dahil"
+ ],
+ "yedek, eski": [
+  "Son yedek 44 gün önce",
+  "12 Ekim 2026 09:15 · 1,2 MB · belgeler hariç"
+ ],
+ "yedek, küçük": [
+  "Son yedek 12 Kas · 800 KB",
+  "12 Kasım 2026 09:15 · Person One · 800 KB · 1 belge dahil"
+ ],
+ "otomatik yedek, depo yok": {
+  "tone": "off",
+  "badge": "Depo yok",
+  "text": "Otomatik yedek kapalı: bu ortamda özel dosya deposu (Vercel Blob) bağlı değil."
+ },
+ "otomatik yedek, alınamadı": {
+  "tone": "bad",
+  "badge": "Alınamadı",
+  "text": "Son deneme (25 Kasım) başarısız: ECONNRESET. Sabah işi yarın yeniden dener."
+ },
+ "otomatik yedek, alınamadı, süre": {
+  "tone": "bad",
+  "badge": "Alınamadı",
+  "text": "Son deneme (25 Kasım) başarısız: süre yetmedi. Sabah işi yarın yeniden dener."
+ },
+ "otomatik yedek, alınamadı, yarım": {
+  "tone": "bad",
+  "badge": "Alınamadı",
+  "text": "Son deneme (25 Kasım) başarısız: yedek tamamlanmadı. Sabah işi yarın yeniden dener."
+ },
+ "otomatik yedek, hiç yok": {
+  "tone": "warn",
+  "badge": "Bekliyor",
+  "text": "Henüz otomatik yedek yok; ilk yedek bir sonraki sabah işinde alınır."
+ },
+ "otomatik yedek, gecikti": {
+  "tone": "warn",
+  "badge": "Gecikti",
+  "text": "Son otomatik yedek 6 gün önce alındı (19 Kasım). Ayarlar › Günlük işler'e bakın."
+ },
+ "otomatik yedek, çalışıyor": {
+  "tone": "ok",
+  "badge": "Çalışıyor",
+  "text": "Son otomatik yedek 25 Kasım · 1,2 MB. Her sabah alınır; son 14 yedek ve son 8 haftanın birer yedeği saklanır."
+ },
+ "yedek satırı": "23 Kasım 2026 Pazartesi 08:12",
+ "boyut": [
+  "0 B",
+  "900 B",
+  "12 KB",
+  "1,2 MB",
+  "4,0 MB"
+ ],
+ "belgeli yedek": "Belgelerle yedek yaklaşık 4,6 MB olur, panelden en çok 4 MB iner",
+ "yüzde": [
+  "%0",
+  "%70",
+  "%104"
+ ],
+ "gün": [
+  "Bugün",
+  "Dün",
+  "23 Kasım 2026 Pazartesi",
+  "21 Ekim 2025 Salı"
+ ],
+ "kayıt": [
+  {
+   "id": 100,
+   "at": "25.11.2026 09:25",
+   "iso": "2026-11-25T06:25:00.000Z",
+   "day": "2026-11-25",
+   "dayLabel": "Bugün",
+   "time": "09:25",
+   "userName": "Person One",
+   "person": {
+    "name": "Person One",
+    "email": null,
+    "label": "Person One"
+   },
+   "viaAssistant": false,
+   "via": null,
+   "action": "Satış fiyatı değişti",
+   "detail": "Latte · 120 → 130",
+   "branch": "North",
+   "subeAdi": "North"
+  },
+  {
+   "id": 99,
+   "at": "25.11.2026 09:10",
+   "iso": "2026-11-25T06:10:00.000Z",
+   "day": "2026-11-25",
+   "dayLabel": "Bugün",
+   "time": "09:10",
+   "userName": "Person One",
+   "person": {
+    "name": "Person One",
+    "email": null,
+    "label": "Person One"
+   },
+   "viaAssistant": true,
+   "via": {
+    "assistant": true,
+    "onBehalf": false,
+    "text": "asistan aracılığıyla"
+   },
+   "action": "Hammadde silindi",
+   "detail": "Süt",
+   "branch": null,
+   "subeAdi": "İşletme geneli"
+  },
+  {
+   "id": 98,
+   "at": "25.11.2026 09:00",
+   "iso": "2026-11-25T06:00:00.000Z",
+   "day": "2026-11-25",
+   "dayLabel": "Bugün",
+   "time": "09:00",
+   "userName": "Person Two",
+   "person": {
+    "name": "Person Two",
+    "email": "person2@ornek.com",
+    "label": "Person Two (person2@ornek.com)"
+   },
+   "viaAssistant": true,
+   "via": {
+    "assistant": true,
+    "onBehalf": true,
+    "text": "sesli"
+   },
+   "action": "Kullanıcı eklendi",
+   "detail": null,
+   "branch": null,
+   "subeAdi": "İşletme geneli"
+  },
+  {
+   "id": 97,
+   "at": "24.11.2026 09:30",
+   "iso": "2026-11-24T06:30:00.000Z",
+   "day": "2026-11-24",
+   "dayLabel": "Dün",
+   "time": "09:30",
+   "userName": "Person One",
+   "person": {
+    "name": "Person One",
+    "email": null,
+    "label": "Person One"
+   },
+   "viaAssistant": true,
+   "via": {
+    "assistant": true,
+    "onBehalf": true,
+    "text": "yazılı"
+   },
+   "action": "Fatura kategorisi değişti",
+   "detail": "A-12",
+   "branch": "South",
+   "subeAdi": "South"
+  },
+  {
+   "id": 96,
+   "at": "24.11.2026 08:30",
+   "iso": "2026-11-24T05:30:00.000Z",
+   "day": "2026-11-24",
+   "dayLabel": "Dün",
+   "time": "08:30",
+   "userName": "Person One",
+   "person": {
+    "name": "Person One",
+    "email": null,
+    "label": "Person One"
+   },
+   "viaAssistant": true,
+   "via": {
+    "assistant": true,
+    "onBehalf": false,
+    "text": "asistan aracılığıyla",
+    "step": "plan #3f2a9c1b · adım 2/3"
+   },
+   "action": "Ayarlar kaydedildi",
+   "detail": "KDV oranı",
+   "branch": null,
+   "subeAdi": "İşletme geneli"
+  },
+  {
+   "id": 95,
+   "at": "16.11.2026 09:30",
+   "iso": "2026-11-16T06:30:00.000Z",
+   "day": "2026-11-16",
+   "dayLabel": "16 Kasım 2026 Pazartesi",
+   "time": "09:30",
+   "userName": "Sistem",
+   "person": {
+    "name": "Sistem",
+    "email": null,
+    "label": "Sistem"
+   },
+   "viaAssistant": false,
+   "via": null,
+   "action": "Sistem · Kapalı aydaki fatura korundu",
+   "detail": "ACME · A-13",
+   "branch": null,
+   "subeAdi": "İşletme geneli"
+  }
+ ],
+ "kayıt, şubede": [
+  null,
+  "İşletme geneli",
+  "İşletme geneli",
+  null,
+  "İşletme geneli",
+  "İşletme geneli"
+ ],
+ "kişiler": [
+  {
+   "value": "hesap:1",
+   "label": "Person One"
+  },
+  {
+   "value": "hesap:2",
+   "label": "Person Two (person2@ornek.com)"
+  },
+  {
+   "value": "hesap:3",
+   "label": "Person Two (person3@ornek.com)"
+  },
+  {
+   "value": "hesapsiz",
+   "label": "Hesabı olmayan kayıtlar (Sistem, eski)"
+  }
+ ],
+ "aralık retleri": [
+  {
+   "hata": "Başlangıç ve bitiş gününü seçin"
+  },
+  {
+   "hata": "Geçersiz tarih"
+  },
+  {
+   "hata": "Başlangıç günü bitişten sonra olamaz"
+  },
+  {
+   "hata": "Aralık en çok 366 gün olabilir"
+  }
+ ]
+}

@@ -1,0 +1,574 @@
+{
+ "ay kapanmaz": [
+  "Ay seçin",
+  "Kasım 2026 daha bitmedi; yalnız bitmiş ay kapanır",
+  "Ekim 2026 zaten kapalı",
+  null
+ ],
+ "sağlama değişti": [
+  null,
+  null,
+  null,
+  "Kapanıştan sonra değişti: faturalar 12 adet 123.456,50 ₺ idi, şimdi 13 adet 130.000,00 ₺.",
+  "Kapanıştan sonra değişti: faturalar 1 adet 10,00 ₺ idi, şimdi 2 adet 20,00 ₺.",
+  "Kapanıştan sonra değişti: harcamalar 3 adet 4.500,00 ₺ idi, şimdi 1 adet 1.500,25 ₺.",
+  "Kapanıştan sonra değişti: faturalar 12 adet 123.456,50 ₺ idi, şimdi 11 adet 100,00 ₺; harcamalar 3 adet 4.500,00 ₺ idi, şimdi 4 adet 5.000,00 ₺.",
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "pencere": {
+  "okunuyor": {
+   "onay": "Ayı kapat",
+   "bekle": true,
+   "durumSatiri": "Kontrol ediliyor: bu ayın açık işleri okunuyor…",
+   "baslik": null,
+   "metin": null,
+   "okunamadi": null,
+   "okunamadiMetni": null,
+   "gruplar": []
+  },
+  "okunamadı": {
+   "onay": "Ayı kapat",
+   "bekle": false,
+   "durumSatiri": null,
+   "baslik": null,
+   "metin": null,
+   "okunamadi": "Açık işler okunamadı",
+   "okunamadiMetni": "Ayı yine kapatabilirsiniz; ayın işlerine Genel bakış'tan bakın.",
+   "gruplar": []
+  },
+  "açık iş yok": {
+   "onay": "Ayı kapat",
+   "bekle": false,
+   "durumSatiri": null,
+   "baslik": null,
+   "metin": null,
+   "okunamadi": null,
+   "okunamadiMetni": null,
+   "gruplar": []
+  },
+  "bir açık iş": {
+   "onay": "Yine de kapat",
+   "bekle": false,
+   "durumSatiri": null,
+   "baslik": "Kapatmadan önce: 1 açık iş",
+   "metin": "Ay kapanınca bu ayın kayıtları ve sayımı düzeltilemez; eksikleri bağlantılardan tamamlayıp sonra kapatın.",
+   "okunamadi": null,
+   "okunamadiMetni": null,
+   "gruplar": [
+    {
+     "ad": "North",
+     "satirlar": [
+      {
+       "subeId": "tuzla",
+       "subeAdi": "North",
+       "key": "sayim",
+       "baslik": "Sayım",
+       "aciklama": "Ay sonu sayımı girilmedi.",
+       "href": "/panel/stok?ay=2026-10&sube=tuzla",
+       "eylem": "Sayım gir",
+       "sorun": false
+      }
+     ]
+    }
+   ]
+  },
+  "iki şube, işletme geneli": {
+   "onay": "Yine de kapat",
+   "bekle": false,
+   "durumSatiri": null,
+   "baslik": "Kapatmadan önce: 6 açık iş",
+   "metin": "Ay kapanınca bu ayın kayıtları ve sayımı düzeltilemez; eksikleri bağlantılardan tamamlayıp sonra kapatın.",
+   "okunamadi": null,
+   "okunamadiMetni": null,
+   "gruplar": [
+    {
+     "ad": "North",
+     "satirlar": [
+      {
+       "subeId": "tuzla",
+       "subeAdi": "North",
+       "key": "sayim",
+       "baslik": "Sayım",
+       "aciklama": "Ay sonu sayımı girilmedi.",
+       "href": "/panel/stok?ay=2026-10&sube=tuzla",
+       "eylem": "Sayım gir",
+       "sorun": false
+      },
+      {
+       "subeId": "tuzla",
+       "subeAdi": "North",
+       "key": "fatura",
+       "baslik": "Sayım",
+       "aciklama": "Ay sonu sayımı girilmedi.",
+       "href": "/panel/stok?ay=2026-10&sube=tuzla",
+       "eylem": "Sayım gir",
+       "sorun": true
+      }
+     ]
+    },
+    {
+     "ad": "South",
+     "satirlar": [
+      {
+       "subeId": "marina",
+       "subeAdi": "South",
+       "key": "sayim",
+       "baslik": "Sayım",
+       "aciklama": "Ay sonu sayımı girilmedi.",
+       "href": "/panel/stok?ay=2026-10&sube=marina",
+       "eylem": "Sayım gir",
+       "sorun": false
+      },
+      {
+       "subeId": "marina",
+       "subeAdi": "South",
+       "key": "fatura",
+       "baslik": "Sayım",
+       "aciklama": "Ay sonu sayımı girilmedi.",
+       "href": "/panel/stok?ay=2026-10&sube=marina",
+       "eylem": "Sayım gir",
+       "sorun": true
+      }
+     ]
+    },
+    {
+     "ad": "İşletme geneli",
+     "satirlar": [
+      {
+       "subeId": null,
+       "subeAdi": "İşletme geneli",
+       "key": "fatura",
+       "baslik": "Faturalar",
+       "aciklama": "2 fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli); doğruysa tek dokunuşla onaylayın. 1.234 faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.",
+       "href": "/panel/faturalar?ay=2026-10&durum=kontrol&sube=hepsi",
+       "eylem": "Kontrol et",
+       "sorun": false
+      },
+      {
+       "subeId": null,
+       "subeAdi": "İşletme geneli",
+       "key": "su",
+       "baslik": "Sayım",
+       "aciklama": "Ay sonu sayımı girilmedi.",
+       "href": "/panel/gelir-gider?ay=2026-10&sube=hepsi#su",
+       "eylem": "Sayım gir",
+       "sorun": false
+      }
+     ]
+    }
+   ]
+  },
+  "bir faturanın şubesi yok": {
+   "onay": "Yine de kapat",
+   "bekle": false,
+   "durumSatiri": null,
+   "baslik": "Kapatmadan önce: 1 açık iş",
+   "metin": "Ay kapanınca bu ayın kayıtları ve sayımı düzeltilemez; eksikleri bağlantılardan tamamlayıp sonra kapatın.",
+   "okunamadi": null,
+   "okunamadiMetni": null,
+   "gruplar": [
+    {
+     "ad": "İşletme geneli",
+     "satirlar": [
+      {
+       "subeId": null,
+       "subeAdi": "İşletme geneli",
+       "key": "fatura",
+       "baslik": "Faturalar",
+       "aciklama": "1 faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.",
+       "href": "/panel/faturalar?ay=2026-10&durum=subesiz&sube=hepsi",
+       "eylem": "Şubesini seç",
+       "sorun": false
+      }
+     ]
+    }
+   ]
+  },
+  "bir fatura kontrol bekliyor": {
+   "onay": "Yine de kapat",
+   "bekle": false,
+   "durumSatiri": null,
+   "baslik": "Kapatmadan önce: 1 açık iş",
+   "metin": "Ay kapanınca bu ayın kayıtları ve sayımı düzeltilemez; eksikleri bağlantılardan tamamlayıp sonra kapatın.",
+   "okunamadi": null,
+   "okunamadiMetni": null,
+   "gruplar": [
+    {
+     "ad": "İşletme geneli",
+     "satirlar": [
+      {
+       "subeId": null,
+       "subeAdi": "İşletme geneli",
+       "key": "fatura",
+       "baslik": "Faturalar",
+       "aciklama": "1 fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli); doğruysa tek dokunuşla onaylayın.",
+       "href": "/panel/faturalar?ay=2026-10&durum=kontrol&sube=hepsi",
+       "eylem": "Kontrol et",
+       "sorun": false
+      }
+     ]
+    }
+   ]
+  },
+  "bir şube okunamadı": {
+   "onay": "Yine de kapat",
+   "bekle": false,
+   "durumSatiri": null,
+   "baslik": "Kapatmadan önce: 1 açık iş",
+   "metin": "Ay kapanınca bu ayın kayıtları ve sayımı düzeltilemez; eksikleri bağlantılardan tamamlayıp sonra kapatın.",
+   "okunamadi": "Açık işler okunamadı: South",
+   "okunamadiMetni": "Ayı yine kapatabilirsiniz; ayın işlerine Genel bakış'tan bakın.",
+   "gruplar": [
+    {
+     "ad": "North",
+     "satirlar": [
+      {
+       "subeId": "tuzla",
+       "subeAdi": "North",
+       "key": "gun",
+       "baslik": "Sayım",
+       "aciklama": "Ay sonu sayımı girilmedi.",
+       "href": "/panel/stok?ay=2026-10&sube=tuzla",
+       "eylem": "Sayım gir",
+       "sorun": false
+      }
+     ]
+    }
+   ]
+  },
+  "iki şube ve faturalar okunamadı": {
+   "onay": "Ayı kapat",
+   "bekle": false,
+   "durumSatiri": null,
+   "baslik": null,
+   "metin": null,
+   "okunamadi": "Açık işler okunamadı: North, South, İşletme geneli faturalar",
+   "okunamadiMetni": "Ayı yine kapatabilirsiniz; ayın işlerine Genel bakış'tan bakın.",
+   "gruplar": []
+  }
+ },
+ "işletme faturaları": [
+  {
+   "subeId": null,
+   "subeAdi": "İşletme geneli",
+   "key": "fatura",
+   "baslik": "Faturalar",
+   "aciklama": "1 fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli); doğruysa tek dokunuşla onaylayın.",
+   "href": "/panel/faturalar?ay=2026-10&durum=kontrol&sube=hepsi",
+   "eylem": "Kontrol et",
+   "sorun": false
+  },
+  {
+   "subeId": null,
+   "subeAdi": "İşletme geneli",
+   "key": "fatura",
+   "baslik": "Faturalar",
+   "aciklama": "1 faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.",
+   "href": "/panel/faturalar?ay=2026-10&durum=subesiz&sube=hepsi",
+   "eylem": "Şubesini seç",
+   "sorun": false
+  },
+  {
+   "subeId": null,
+   "subeAdi": "İşletme geneli",
+   "key": "fatura",
+   "baslik": "Faturalar",
+   "aciklama": "1.234 fatura kontrol bekliyor (şubesi seçilmemiş ya da işletme geneli); doğruysa tek dokunuşla onaylayın. 5.678 faturanın şubesi seçilmemiş: şube seçiliyken hiçbir şubede görünmüyor. Şubesini seçin.",
+   "href": "/panel/faturalar?ay=2026-10&durum=kontrol&sube=hepsi",
+   "eylem": "Kontrol et",
+   "sorun": false
+  },
+  null
+ ],
+ "dayanak": [
+  "Tek şube var: kayıtların hepsi zaten o şubenin, atanacak bir şey yok.",
+  "Sonradan açılan şubenin açılış günü yazılı değil. Şube ayarları'ndan açılış gününü yazın; araç o günden önceki kayıtları listeler.",
+  null
+ ],
+ "yabancı hedef": [
+  "South şubesi Kenya şilini ile çalışıyor; işletme geneli kayıtlar Türk lirasıyla tutulur, o şubeye atanmaz. Türk lirasıyla çalışan bir şube seçin.",
+  "South şubesi Türk lirası ile çalışıyor; işletme geneli kayıtlar Türk lirasıyla tutulur, o şubeye atanmaz. Türk lirasıyla çalışan bir şube seçin.",
+  "South şubesi XYZ ile çalışıyor; işletme geneli kayıtlar Türk lirasıyla tutulur, o şubeye atanmaz. Türk lirasıyla çalışan bir şube seçin.",
+  "South şubesi şubenin para birimi ile çalışıyor; işletme geneli kayıtlar Türk lirasıyla tutulur, o şubeye atanmaz. Türk lirasıyla çalışan bir şube seçin."
+ ],
+ "tür adları": [
+  "Sabit giderler",
+  "Tek seferlik yatırımlar",
+  "Aylık harcamalar",
+  "Ödeme hatırlatıcıları"
+ ],
+ "başlangıç": [
+  "Başlangıç Ekim 2026",
+  "Başından beri"
+ ],
+ "önizlemeler": {
+  "tek şube": {
+   "ok": false,
+   "reason": "Tek şube var: kayıtların hepsi zaten o şubenin, atanacak bir şey yok.",
+   "recent": []
+  },
+  "açılış günü yok": {
+   "ok": false,
+   "reason": "Sonradan açılan şubenin açılış günü yazılı değil. Şube ayarları'ndan açılış gününü yazın; araç o günden önceki kayıtları listeler.",
+   "recent": [
+    {
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+     "shortId": "0f8fad5b",
+     "at": "2026-11-24T20:30:00.000Z",
+     "by": "Person 1",
+     "targetName": "North",
+     "count": 12,
+     "undone": false
+    },
+    {
+     "id": "1f8fad5b-d9cb-469f-a165-70867728950e",
+     "shortId": "1f8fad5b",
+     "at": "2026-11-24T20:30:00.000Z",
+     "by": "Person 1",
+     "targetName": "North",
+     "count": 12,
+     "undone": true
+    },
+    {
+     "id": "2f8fad5b-d9cb-469f-a165-70867728950e",
+     "shortId": "2f8fad5b",
+     "at": "2026-11-24T20:30:00.000Z",
+     "by": "Person 1",
+     "targetName": "North",
+     "count": 1,
+     "undone": false
+    }
+   ]
+  },
+  "hedef yok": {
+   "ok": false,
+   "reason": "Türk lirasıyla çalışan etkin şube yok: işletme geneli kayıtlar Türk lirasıyla tutulur, yabancı para birimli şubeye atanmaz.",
+   "recent": []
+  },
+  "kayıt yok": {
+   "ok": true,
+   "target": {
+    "id": "tuzla",
+    "name": "North"
+   },
+   "targets": [
+    {
+     "id": "tuzla",
+     "name": "North"
+    },
+    {
+     "id": "marina",
+     "name": "South"
+    }
+   ],
+   "cutoff": "2026-11-13",
+   "laterName": "South",
+   "items": [],
+   "recent": []
+  },
+  "bir kayıt": {
+   "ok": true,
+   "target": {
+    "id": "tuzla",
+    "name": "North"
+   },
+   "targets": [
+    {
+     "id": "tuzla",
+     "name": "North"
+    },
+    {
+     "id": "marina",
+     "name": "South"
+    }
+   ],
+   "cutoff": "2026-11-13",
+   "laterName": "South",
+   "items": [
+    {
+     "title": "Item 1",
+     "detail": "12.000 ₺ · aylık",
+     "when": "Başlangıç Ekim 2026",
+     "skip": null,
+     "review": null,
+     "kind": "sabit",
+     "id": 1
+    }
+   ],
+   "recent": []
+  },
+  "her türden": {
+   "ok": true,
+   "target": {
+    "id": "tuzla",
+    "name": "North"
+   },
+   "targets": [
+    {
+     "id": "tuzla",
+     "name": "North"
+    },
+    {
+     "id": "marina",
+     "name": "South"
+    }
+   ],
+   "cutoff": "2026-11-13",
+   "laterName": "South",
+   "items": [
+    {
+     "title": "Item 1",
+     "detail": "12.000 ₺ · aylık",
+     "when": "Başlangıç Ekim 2026",
+     "skip": null,
+     "review": null,
+     "kind": "sabit",
+     "id": 1
+    },
+    {
+     "title": "Item 2",
+     "detail": "1.250 ₺ · yıllık",
+     "when": "Başından beri",
+     "skip": null,
+     "review": null,
+     "kind": "sabit",
+     "id": 2
+    },
+    {
+     "title": "Item 3",
+     "detail": "90 ₺ · haftalık",
+     "when": "Başlangıç Kasım 2026",
+     "skip": null,
+     "review": "Açılış ayında: açılıştan önce mi sonra mı girildiğine siz bakın",
+     "kind": "sabit",
+     "id": 3
+    },
+    {
+     "title": "Item 4",
+     "detail": "5 ₺ · günlük",
+     "when": "Başından beri",
+     "skip": null,
+     "review": null,
+     "kind": "sabit",
+     "id": 4
+    },
+    {
+     "title": "Item 5",
+     "detail": "1.234.567 ₺",
+     "when": "Tarihsiz",
+     "skip": null,
+     "review": "Tarihi yok: hangi şubenin olduğuna siz bakın",
+     "kind": "yatirim",
+     "id": 5
+    },
+    {
+     "title": "Item 6",
+     "detail": "12.000 ₺",
+     "when": "spring 2026",
+     "skip": null,
+     "review": "Tarihi okunamadı: hangi şubenin olduğuna siz bakın",
+     "kind": "yatirim",
+     "id": 6
+    },
+    {
+     "title": "Item 7",
+     "detail": "12.000 ₺",
+     "when": "2026-07",
+     "skip": null,
+     "review": null,
+     "kind": "yatirim",
+     "id": 7
+    },
+    {
+     "title": "Repairs · Water pump",
+     "detail": "1.250,50 ₺",
+     "when": "24.10.2026",
+     "skip": "Ekim 2026 dönemi kapalı; bu ayın kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı'ndan dönemi açın.",
+     "review": null,
+     "kind": "harcama",
+     "id": 8
+    },
+    {
+     "title": "Nakit malzeme alımı · Gelir-gider tablosundan aktarıldı",
+     "detail": "80,00 ₺",
+     "when": "24.10.2026",
+     "skip": null,
+     "review": null,
+     "kind": "harcama",
+     "id": 9
+    },
+    {
+     "title": "Bakım & onarım",
+     "detail": "80,00 ₺",
+     "when": "24.10.2026",
+     "skip": null,
+     "review": null,
+     "kind": "harcama",
+     "id": 10
+    },
+    {
+     "title": "Item 11",
+     "detail": "2.500 ₺ · tekrarlı",
+     "when": "01.09.2026",
+     "skip": null,
+     "review": null,
+     "kind": "hatirlatici",
+     "id": 11
+    },
+    {
+     "title": "Item 12",
+     "detail": "15.12.2026",
+     "when": "02.09.2026",
+     "skip": null,
+     "review": null,
+     "kind": "hatirlatici",
+     "id": 12
+    },
+    {
+     "title": "Item 13",
+     "detail": "2.500 ₺ · 15.12.2026",
+     "when": "02.09.2026",
+     "skip": null,
+     "review": null,
+     "kind": "hatirlatici",
+     "id": 13
+    },
+    {
+     "title": "Item 14",
+     "detail": "tekrarlı",
+     "when": "02.09.2026",
+     "skip": null,
+     "review": null,
+     "kind": "hatirlatici",
+     "id": 14
+    }
+   ],
+   "recent": [
+    {
+     "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+     "shortId": "0f8fad5b",
+     "at": "2026-11-24T20:30:00.000Z",
+     "by": "Person 1",
+     "targetName": "North",
+     "count": 12,
+     "undone": false
+    }
+   ]
+  }
+ }
+}

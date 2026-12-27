@@ -234,6 +234,8 @@ function dilBaglami(dil: Dil): Map<Context<unknown>, unknown> {
 
 export const adi = (el: El) => (typeof el.type === "string" ? el.type : ((el.type as { displayName?: string; name?: string }).displayName ?? (el.type as { name?: string }).name ?? ""));
 export interface Dokunus {
+  /** Sayfanın dili form açıkken değişir */
+  dilDegis(dil: Dil): void;
   /** Alanın kimliğiyle yazar */
   yaz(id: string, deger: string): void;
   /** `n`'inci anahtarı (ToggleRow) çevirir */
@@ -339,12 +341,19 @@ export function olaylariKur(p: Record<string, Parca>, liste: Record<string, Olay
         bildirimler.length = 0;
         yanit = () => y ?? TAMAM({});
         const { bilesen, props } = p[parca];
-        const s = sahne(bilesen as unknown as (props: object) => ReactNode, props(dil), { baglam: dilBaglami(dil).set(AppRouterContext as Context<unknown>, YONLENDIRICI) });
-        const ciz = () => dildeCiz(dil, s.agac, { yol: "/panel/subeler" });
+        const baglam = dilBaglami(dil).set(AppRouterContext as Context<unknown>, YONLENDIRICI);
+        let suan = dil;
+        const s = sahne(bilesen as unknown as (props: object) => ReactNode, props(dil), { baglam });
+        const ciz = () => dildeCiz(suan, s.agac, { yol: "/panel/subeler" });
         let pencere: string | null = null;
         const dokunus: Dokunus = {
           s,
           ciz,
+          dilDegis: (d) => {
+            suan = d;
+            for (const [k, v] of dilBaglami(d)) baglam.set(k, v);
+            s.ciz();
+          },
           yaz: (id, deger) => void (s.tek((e) => e.props.id === id && typeof e.props.onChange === "function", id).props.onChange as (e: object) => void)({ target: { value: deger }, currentTarget: { value: deger } }),
           cevir: (n, deger) => void (s.bul((e) => adi(e) === "ToggleRow")[n].props.onChange as (v: boolean) => void)(deger),
           bas: (n) => {

@@ -22,6 +22,7 @@ import {
   type StoredBackup,
 } from "@/lib/backup/auto";
 import { backupSummaryText } from "@/lib/backup/format";
+import type { Dil } from "@/lib/dil";
 import { logActivity } from "@/server/actions/log";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
@@ -131,11 +132,11 @@ export interface AutoBackupInfo {
 }
 
 /** Ayarlar › Yedek: depodaki otomatik yedekler (yeni önce) ve durum satırı */
-export async function loadAutoBackupInfo(now = new Date()): Promise<AutoBackupInfo> {
+export async function loadAutoBackupInfo(now = new Date(), dil: Dil = "tr"): Promise<AutoBackupInfo> {
   const store = backupStore();
   const [files, state] = await Promise.all([store ? store.list() : [], readAutoBackupState()]);
   const items = storedBackups(files);
-  return { available: store !== null, items, status: autoBackupStatus({ available: store !== null, state, items, now }) };
+  return { available: store !== null, items, status: autoBackupStatus({ available: store !== null, state, items, now }, dil) };
 }
 
 /** Parola onayından sonra verilen, saklanan bir yedeğin indirme bağlantısı: kişi, dosya adı, süre (iki dakika) */

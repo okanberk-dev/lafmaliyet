@@ -1,4 +1,7 @@
-import { dayTR, num } from "@/lib/format";
+import { asistanAyarMetin } from "@/lib/asistan-ses/ayar-metin";
+import type { Dil } from "@/lib/dil";
+import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { dayTR } from "@/lib/format";
 
 import { AYLIK_UYARI_USD } from "./bayrak";
 import type { AyMaliyeti, KirilimSatiri } from "./kayit";
@@ -24,8 +27,9 @@ export interface MaliyetKarti {
   oranGerekli: boolean;
 }
 
-export function maliyetKarti(m: AyMaliyeti, binKrediUsd: number | null, esik = AYLIK_UYARI_USD): MaliyetKarti {
-  const satir = `${num(m.gorusme)} görüşme · ${num(Math.round(m.kredi))} kredi`;
+export function maliyetKarti(m: AyMaliyeti, binKrediUsd: number | null, esik = AYLIK_UYARI_USD, dil: Dil = "tr"): MaliyetKarti {
+  const { num } = ortakBicim(dil);
+  const satir = asistanAyarMetin(dil).maliyet.satir(num(m.gorusme), num(Math.round(m.kredi)));
   let usd: number | null = null;
   let kaynak: MaliyetKarti["kaynak"] = null;
   if (binKrediUsd !== null && binKrediUsd > 0) {
@@ -104,9 +108,9 @@ const KANAL_SIRASI = ["sesli", "yazili", "bilinmiyor"];
  * Bu ayki maliyetin günlük, kişi ve kanal kırılımı ve 100 USD eşiğine yakınlık (Ayarlar › Asistan). Saf: satırlar
  * asistan_gorusmeleri'nden (kayit.ts › ayKirilimSatirlari), yeni dış çağrı yok
  */
-export function maliyetKirilimi(satirlar: readonly KirilimSatiri[], binKrediUsd: number | null, now: Date, esik = AYLIK_UYARI_USD): MaliyetKirilimi {
+export function maliyetKirilimi(satirlar: readonly KirilimSatiri[], binKrediUsd: number | null, now: Date, esik = AYLIK_UYARI_USD, dil: Dil = "tr"): MaliyetKirilimi {
   const gunler = kalemler(topla(satirlar, (s) => s.gun), binKrediUsd).sort((a, b) => (a.ad < b.ad ? 1 : a.ad > b.ad ? -1 : 0));
-  const kisiler = kalemler(topla(satirlar, (s) => s.kisi?.trim() || "Bilinmiyor"), binKrediUsd).sort((a, b) => b.kredi - a.kredi || (a.ad < b.ad ? -1 : 1));
+  const kisiler = kalemler(topla(satirlar, (s) => s.kisi?.trim() || asistanAyarMetin(dil).maliyet.kisiBilinmiyor), binKrediUsd).sort((a, b) => b.kredi - a.kredi || (a.ad < b.ad ? -1 : 1));
   const kanallar = kalemler(topla(satirlar, (s) => s.kanal ?? "bilinmiyor"), binKrediUsd).sort((a, b) => KANAL_SIRASI.indexOf(a.ad) - KANAL_SIRASI.indexOf(b.ad));
   const genel = [...topla(satirlar, () => "ay").values()][0] ?? { gorusme: 0, kredi: 0, usd: 0, usdsuz: 0 };
   const usd = usdTahmini(genel, binKrediUsd);

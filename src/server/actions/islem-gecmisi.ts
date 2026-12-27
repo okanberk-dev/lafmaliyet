@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 
+import type { Dil } from "@/lib/dil";
+import { ikiDilde, zMetin } from "@/lib/dil/hata";
 import {
   ACTIVITY_KIND_IDS,
   dayLabeler,
@@ -19,12 +21,14 @@ import {
   type EskiKayit,
   type EskiKisi,
 } from "@/lib/islem-gecmisi";
+import { islemGecmisiHata, islemGecmisiMetin } from "@/lib/islem-gecmisi-metin";
 import { todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { eskiIslemSatirlari, islemHesaplari } from "@/server/data/islem-gecmisi";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 import { attempt, UserError } from "./util";
@@ -53,25 +57,31 @@ export interface EskiIslemSonucu {
 }
 
 const girdi = z.object({
-  aralik: z.enum(ESKI_ARALIK_IDS, { message: "Geçersiz aralık" }),
+  aralik: z.enum(ESKI_ARALIK_IDS, { message: zMetin(islemGecmisiHata, (m) => m.aralik) }),
   bas: z.string().max(10).nullish(),
   bit: z.string().max(10).nullish(),
   tur: z
     .string()
     .nullish()
-    .refine((v) => !v || (ACTIVITY_KIND_IDS as readonly string[]).includes(v), "Geçersiz işlem türü"),
+    .refine((v) => !v || (ACTIVITY_KIND_IDS as readonly string[]).includes(v), zMetin(islemGecmisiHata, (m) => m.tur)),
   kisi: z
     .string()
     .max(30)
     .nullish()
-    .refine((v) => !v || eskiKisiCoz(v) !== null, "Geçersiz kişi"),
-  ara: z.string().max(ESKI_ARAMA_EN_COK, "Arama çok uzun").nullish(),
+    .refine((v) => !v || eskiKisiCoz(v) !== null, zMetin(islemGecmisiHata, (m) => m.kisi)),
+  ara: z.string().max(ESKI_ARAMA_EN_COK, zMetin(islemGecmisiHata, (m) => m.arama)).nullish(),
   imlec: z
     .string()
     .max(60)
     .nullish()
-    .refine((v) => !v || eskiImlecCoz(v) !== null, "Geçersiz sayfa"),
+    .refine((v) => !v || eskiImlecCoz(v) !== null, zMetin(islemGecmisiHata, (m) => m.sayfa)),
 });
+
+/** Özel aralığın reddi, istenen dilde */
+function aralikHatasi(g: z.output<typeof girdi>, bugun: string, dil: Dil): string | null {
+  const a = eskiAralikGunleri(g.aralik, bugun, g.bas, g.bit, dil);
+  return "hata" in a ? a.hata : null;
+}
 
 /**
  * Ayarlar › İşlem geçmişi › Daha eski kayıtlar (docs/AYARLAR.md § 11): kartın son 60 kaydının ötesi. Tarih aralığı (bu
@@ -86,8 +96,10 @@ export async function eskiIslemKayitlari(input: EskiIslemGirdisi) {
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/ayarlar");
     const g = girdi.parse(input);
-    const aralik = eskiAralikGunleri(g.aralik, todayTR(), g.bas, g.bit);
-    if ("hata" in aralik) throw new UserError(aralik.hata);
+    const dil = await istekDili();
+    const bugun = todayTR();
+    const aralik = eskiAralikGunleri(g.aralik, bugun, g.bas, g.bit, dil);
+    if ("hata" in aralik) throw new UserError(ikiDilde((d) => aralikHatasi(g, bugun, d) ?? aralik.hata));
     const scope = await currentBranchScope();
     const db = getDb();
     const imlec = eskiImlecCoz(g.imlec);
@@ -97,6 +109,7 @@ export async function eskiIslemKayitlari(input: EskiIslemGirdisi) {
         tur: (g.tur || null) as ActivityKindId | null,
         kisi: eskiKisiCoz(g.kisi),
         sozcukler: aramaSozcukleri(g.ara),
+        dil,
         imlec,
       }, me),
       islemHesaplari(db, scope, me),
@@ -104,8 +117,8 @@ export async function eskiIslemKayitlari(input: EskiIslemGirdisi) {
     ]);
     const accountById = new Map(accounts.map((x) => [x.id, x]));
     const branchNames = new Map(branches.map((b) => [b.id, b.name]));
-    const ctx = { accounts, accountById, dayLabel: dayLabeler(new Date()), branch: logBranchLabeler(branches, scope) };
-    const kayitlar = satirlar.map((l) => ({ ...logEntryOf(l, ctx), subeAdi: l.branchId ? (branchNames.get(l.branchId) ?? l.branchId) : "İşletme geneli" }));
-    return { aralik, kayitlar, sonraki, ...(imlec ? {} : { kisiler: eskiKisiSecenekleri(accounts) }) };
+    const ctx = { accounts, accountById, dayLabel: dayLabeler(new Date(), dil), branch: logBranchLabeler(branches, scope, dil), dil };
+    const kayitlar = satirlar.map((l) => ({ ...logEntryOf(l, ctx), subeAdi: l.branchId ? (branchNames.get(l.branchId) ?? l.branchId) : islemGecmisiMetin(dil).isletmeGeneli }));
+    return { aralik, kayitlar, sonraki, ...(imlec ? {} : { kisiler: eskiKisiSecenekleri(accounts, dil) }) };
   });
 }
