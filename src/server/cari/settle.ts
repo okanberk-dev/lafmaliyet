@@ -17,6 +17,7 @@ import {
 } from "@/lib/cari/account";
 import { arrivalBase, coveredByAllocations, EPS, paidViaOf, round2, takesCreditOnArrival, trackingBase, type CariMethod } from "@/lib/cari/balance";
 import { linkableInvoice } from "@/lib/cari/match";
+import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { bicim } from "@/lib/dil/bicim";
 import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { kararHata } from "@/lib/karar-hata-metin";
@@ -840,13 +841,23 @@ export async function applyCreditOnArrival(arrivals: readonly { id: number; card
  * Faturalar ödendiye geçerken hesaptaki para önce (applyPayment, saveInvoice): faturaların kartları bulunur, hesabında
  * para olan her kart için ayrı işlemde creditFirst. Hiçbir kartın hesabında para yoksa (cari kaydı yoksa hep) tek bir
  * okumadan sonra döner: davranış bugünküyle aynı.
+ *
+ * `beklenen` (asistanın "fatura ödendi" kartı): kartın hesaptan sayılacağını söylediği tutar. Sayılan bu değilse (para o
+ * anda başka faturaya gitti, ödeme değişti) reddedilir; kart kilidinin altında bakılır, dağıtımlar aynı işlemde geri alınır.
  */
-export async function creditFirstForInvoices(invoiceIds: readonly number[], by: string): Promise<CreditUse> {
+export async function creditFirstForInvoices(invoiceIds: readonly number[], by: string, beklenen?: number): Promise<CreditUse> {
   const out: CreditUse = { allocationIds: [], used: new Map(), closed: [] };
   if (!invoiceIds.length) return out;
+  const tutmali = (used: CreditUse["used"]) => {
+    const toplam = round2([...used.values()].reduce((a, b) => a + b, 0));
+    if (beklenen !== undefined && Math.abs(toplam - beklenen) > EPS) throw new UserError(dilli(onizlemeMetin, (m) => m.fatura.hesapDegisti));
+  };
   const db = getDb();
   const credit = await cardsWithCredit(db);
-  if (!credit.size) return out;
+  if (!credit.size) {
+    tutmali(out.used);
+    return out;
+  }
   const [resolve, rows] = await Promise.all([
     cardResolver(db),
     db.select({ id: s.invoices.id, supplier: s.invoices.supplier, tax: s.invoices.supplierTaxNumber }).from(s.invoices).where(inArray(s.invoices.id, uniq(invoiceIds))),
@@ -856,10 +867,13 @@ export async function creditFirstForInvoices(invoiceIds: readonly number[], by: 
     const c = resolve(r.supplier, r.tax);
     if (c !== null && credit.has(c)) byCard.set(c, [...(byCard.get(c) ?? []), r.id]);
   }
+  if (!byCard.size) tutmali(out.used);
   for (const [cardId, ids] of [...byCard].sort((a, b) => a[0] - b[0])) {
     const r = await db.transaction(async (tx) => {
       const card = await lockCard(tx, cardId);
-      return creditFirst(tx, cardId, ids, by, card.paymentTermDays ?? 30);
+      const use = await creditFirst(tx, cardId, ids, by, card.paymentTermDays ?? 30);
+      tutmali(use.used);
+      return use;
     });
     out.allocationIds.push(...r.allocationIds);
     for (const [k, v] of r.used) out.used.set(k, v);

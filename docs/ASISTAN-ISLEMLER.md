@@ -998,10 +998,11 @@ listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yin
 2. **Fatura.** `fatura_odendi` faturayı tedarikçi adı + numara / fatura tarihi / tutarla bulur (yalnız ödenmemişler).
    Birden çok fatura kalırsa "N ödenmemiş faturası var: …" adaylarla döner. Ödeme günü ileri olamaz.
    `setInvoicePayment([id], …, { onlyOpen: true, separately })`; geri al `restoreInvoicePayment(previous)`, fatura bu
-   arada değişmediyse. Kart gösterdiği Ödenecek'i, kalan borcu ve hesap tahminini (sayılacak tutar, faturayı kapatıp kapatmadığı, son
-   ödemenin günü ve şekli) saklar. Onayda Ödenecek ya da kalan değiştiyse "Faturanın tutarı, kalanı ya da ödeme durumu bu arada değişti", tahmin
-   değiştiyse "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin" der ve hiçbir şey
-   yazmaz. Ayrıca ödendi ve ödeme talebi kartı hesaba bakmaz. Bu alanları taşımayan eski kart önceki gibi onaylanır.
+   arada değişmediyse. Kart gösterdiği Ödenecek'i, kalan borcu ve hesap tahminini (sayılacak tutar, faturayı kapatıp
+   kapatmadığı, son ödemenin günü ve şekli) saklar. Onayda Ödenecek ya da kalan değiştiyse "Faturanın tutarı, kalanı ya da
+   ödeme durumu bu arada değişti", tahmin değiştiyse "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti;
+   kartı yeniden isteyin" der ve hiçbir şey yazmaz. Sayılacak tutara yazarken, tedarikçi kilitliyken bir kez daha bakılır
+   (`hesaptan`, `creditFirstForInvoices`): aynı paraya dayanan iki kart aynı anda onaylanırsa ikincisi yazmaz. Ayrıca ödendi ve ödeme talebi kartı hesaba bakmaz. Bu alanları taşımayan eski kart önceki gibi onaylanır.
 3. **Tedarikçi ödemesi.** Yalnız kartı olan tedarikçi (`{cardId}`), yöntem kasa değil, `cashOut: null`, `photoId: null`,
    dağıtım `auto` ya da `none`, `lines: []`. Kartta "nereye sayılır" kuralı yazılır; kalem kalem tahmin (`accountOf`
    defterinden) **henüz yok**. Aynı gün aynı tutarda ödeme varsa kart uyarır.

@@ -366,10 +366,14 @@ describe("Para kapıları (P10c), veritabanında", { skip: !SERVER_URL && "PARA_
       await siteMenusu([siteKalemi]);
       const b = await bilgi(urun.bagli, "tuzla");
       assert.equal(b.bound, true);
-      assert.equal(await satir(b, MOMBASA.id), "fiyat girilmemiş Menüde");
+      // Şube fiyatlarının kopyası henüz alınmadı: Mombasa'nın fiyatı bilinmiyor, "girilmemiş" denmez
+      assert.equal(await satir(b, MOMBASA.id), "— Menüde");
       const marina = b.branches.find((x) => x.id === "marina")!;
       assert.deepEqual([Object.keys(marina), marina.price], [TR_ALANLARI, { M: 200, L: 220, from: null }]);
       assert.equal(await satir(b, "marina"), "200 ₺ / 220 ₺ taban Menüde");
+      // Kopya alındı, şubenin satırı yok
+      await durumYaz("menu_site_branch_prices", { now: null, at: "2026-11-25T06:00:00.000Z", rows: [] });
+      assert.equal(await satir(await bilgi(urun.bagli, "tuzla"), MOMBASA.id), "fiyat girilmemiş Menüde");
       await durumYaz("menu_site_branch_prices", { now: null, at: "2026-11-25T06:00:00.000Z", rows: [{ id: SITE_KALEMI, branch: MOMBASA.id, priceMinor: 45_000, priceMinorL: 52_000, effectiveFrom: "2026-11-20T02:00:00.000Z", createdAt: "" }] });
       const fiyatli = async () => satir(await bilgi(urun.bagli, "tuzla"), MOMBASA.id);
       assert.equal(await fiyatli(), "450 KES / 520 KES 20 Kasım 05:00'ten Menüde");

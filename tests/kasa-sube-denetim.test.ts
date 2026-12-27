@@ -149,6 +149,13 @@ test("#12 sayfa formlara kasayı koyar, formlar gönderir; form anahtarı kasay�
   const form = read("src/app/panel/kasa/cash-form.tsx");
   assert.match(form, /submitCashReport\(\{\n\s+\.\.\.fields,\n(?:\s+[^\n]*\n){0,4}?\s+branchId,\n/);
   assert.match(form, /requestCashCorrection\(\{[^}]*branchId,/);
+  // Kör sayım (ilk sayım ve "Sayımı değiştir") ve kapalı gün de formun kasasını gönderir
+  const sayimlar = form.match(/lockCashCount\(\{[^}]*\}\)/g) ?? [];
+  assert.equal(sayimlar.length, 2);
+  for (const c of sayimlar) assert.match(c, /\bbranchId\b/);
+  const kapali = read("src/app/panel/kasa/closed-day.tsx");
+  assert.match(kapali, /requestClosedDay\(\{[^}]*branchId: p\.till\.id/);
+  assert.match(kapali, /markClosedDay\(\{[^}]*branchId: p\.till\.id/);
   assert.match(form, /requestLateCashReport\(\{[\s\S]*?branchId,\n\s*clientKey,/);
   assert.match(form, /<DeleteRequestButton [^>]*branchId=\{branchId\}/);
   assert.match(read("src/app/panel/kasa/cash-requests.tsx"), /requestCashDelete\(\{[^}]*branchId,/);

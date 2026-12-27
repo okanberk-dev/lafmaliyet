@@ -621,7 +621,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
     const credit = status === "paid" && !input.ayricaOdendi ? await creditEstimate(inv) : undefined;
     const kalan = status === "paid" ? round2(openBalance(inv)) : undefined;
     if (credit) {
-      lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(inv.payable - credit.used), 2)) });
+      lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(openBalance(inv) - credit.used), 2)) });
     }
     if (credit?.closes) {
       // Defter kapatır: gün ve şekil ödemenin kendisinden (kartın seçtiği gün ve şekil yazılmaz)
