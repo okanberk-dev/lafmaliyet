@@ -206,6 +206,8 @@ export interface SecimTaslagi {
   /** Hedef henüz seçilmediyse alan yok */
   hedef?: number | null;
   secim: [number, number][];
+  /** Seçimin başladığı listenin anı (`bolumTasiSemasi.okundu`) */
+  okundu?: string;
   /** Kaydedildiği an (ms) */
   an: number;
 }
@@ -219,6 +221,7 @@ const taslakSemasi = z.object({
   kaynak: zKimlik.nullable(),
   hedef: zKimlik.nullable().optional(),
   secim: z.array(z.tuple([zKimlik, z.number().int().min(1)])).min(1).max(TASIMA_SATIR_EN_COK),
+  okundu: z.iso.datetime().optional(),
   an: z.number(),
 });
 

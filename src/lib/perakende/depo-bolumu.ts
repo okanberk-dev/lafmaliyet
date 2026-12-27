@@ -46,6 +46,7 @@ export const BOLUM_AYNI = h.ayni;
 export const BOLUM_SAYIMDA = h.sayimda;
 /** Bölüm sayımı açıkken sayılan bir bölüme ya da Bölümsüz'e dokunan taşıma */
 export const BOLUM_SAYIMDA_BOLUM = h.bolumSayimda;
+export const BOLUM_SAYILDI = h.bolumSayildi;
 export const BOLUM_ISLEM_FARKLI = h.islemFarkli;
 export const BOLUM_DAGILIM_YOK = h.dagilimYok;
 export const bolumYetmiyor = h.yetmiyor;
@@ -475,7 +476,9 @@ const zTasimaAdedi = z.number({ message: h.adetGecersiz }).int({ message: h.adet
 /**
  * Bölümler arası taşıma: tek kaynak, tek hedef (null: Bölümsüz), her ürün bir kez. `islemId` istemcinin kimliğidir: yanıtı
  * gelmeyen istek aynı kimlik ve aynı listeyle yinelenir, ikinci kez yazılmaz. `duzeltme`: Bölümsüz'ü eksiye düşen ürünün
- * satırında eksiği kapatan adet; sunucu o anki eksik daha azsa reddeder (aynı eksik iki kez düzeltilmez)
+ * satırında eksiği kapatan adet; sunucu o anki eksik daha azsa reddeder (aynı eksik iki kez düzeltilmez). `okundu`: seçimin
+ * başladığı listenin anı (`Bolumdekiler.an`); iki yerden biri ondan sonra sayılıp uygulandıysa sayım malı yeni yerinde bulmuş
+ * olabilir, sunucu reddeder
  */
 export const bolumTasiSemasi = z
   .object(
@@ -492,6 +495,7 @@ export const bolumTasiSemasi = z
         .max(TASIMA_SATIR_EN_COK, { message: h.satirCok(TASIMA_SATIR_EN_COK) })
         .refine((l) => new Set(l.map((x) => x.urunId)).size === l.length, { message: magazaHata.tr.belge.bilgiGecersiz }),
       duzeltme: z.object({ urunId: zTasimaUrunu, adet: zTasimaAdedi }, { message: magazaHata.tr.belge.bilgiGecersiz }).strict().optional(),
+      okundu: z.iso.datetime({ message: magazaHata.tr.belge.bilgiGecersiz }).optional(),
     },
     { message: magazaHata.tr.belge.bilgiGecersiz },
   )
@@ -600,6 +604,8 @@ export interface BekleyenTasima {
   hedefAd: string | null;
   /** Seçimden ayrı gönderilen taşıma (başka bölümden buraya alma, birden çok yere yerleştirme): ekrandaki seçim durur */
   ek?: true;
+  /** Yapılmış taşımanın geri alınması */
+  geri?: true;
   /** Bunun ardından gönderilecekler (birden çok yere yerleştirme): sayfa yenilense de sıra sürer */
   kalan?: BekleyenTasima[];
 }
@@ -613,7 +619,7 @@ export function bekleyenTasimaOku(ham: string | null): BekleyenTasima | null {
     if (!p.success) return null;
     const ad = (x: unknown) => (typeof x === "string" ? x : null);
     const kalan = (Array.isArray(v?.kalan) ? v.kalan : []).flatMap((x) => bekleyenTasimaOku(JSON.stringify(x)) ?? []);
-    return { girdi: p.data, kaynakAd: ad(v?.kaynakAd), hedefAd: ad(v?.hedefAd), ...(v?.ek === true ? { ek: true as const } : {}), ...(kalan.length ? { kalan } : {}) };
+    return { girdi: p.data, kaynakAd: ad(v?.kaynakAd), hedefAd: ad(v?.hedefAd), ...(v?.ek === true ? { ek: true as const } : {}), ...(v?.geri === true ? { geri: true as const } : {}), ...(kalan.length ? { kalan } : {}) };
   } catch {
     return null;
   }
@@ -629,7 +635,7 @@ export function geriAlma(b: BekleyenTasima, depolar: readonly { id: number; arsi
   if (b.girdi.duzeltme) return null;
   const depo = depolar.find((d) => d.id === b.girdi.depoId);
   if (!depo || (kaynakBolumId !== null && (depo.arsiv || depo.bolumler.find((x) => x.id === kaynakBolumId)?.arsiv !== false))) return null;
-  return { girdi: { ...b.girdi, islemId, kaynakBolumId: hedefBolumId, hedefBolumId: kaynakBolumId }, kaynakAd: b.hedefAd, hedefAd: b.kaynakAd, ...(b.ek ? { ek: true as const } : {}) };
+  return { girdi: { ...b.girdi, islemId, kaynakBolumId: hedefBolumId, hedefBolumId: kaynakBolumId }, kaynakAd: b.hedefAd, hedefAd: b.kaynakAd, ...(b.ek ? { ek: true as const } : {}), geri: true };
 }
 
 export const tasimaToplami = (satirlar: readonly { adet: number }[]): number => satirlar.reduce((m, x) => m + x.adet, 0);

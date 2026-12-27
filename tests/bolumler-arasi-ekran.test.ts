@@ -67,6 +67,7 @@ const listeOf = (yer: number | null): Bolumdekiler => ({
   sayim: null,
   bekleyen: 0,
   dagilim,
+  an: "2026-12-27T09:00:00.000Z",
 });
 const tasi = async (_sube: string, g: BolumTasimaGirdisi) => {
   const durum = ag;

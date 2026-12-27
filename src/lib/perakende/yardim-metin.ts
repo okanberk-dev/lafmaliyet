@@ -486,7 +486,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bolum-tasi": {
         s: "Depoda malı bölümden bölüme almak",
-        c: "Depo transferi'ndeki **Bölümler arası taşı** ile ya da Ürün bul'dan açılır. **Nereden** ve **Nereye**'yi seçip ürünü okutun: Bölümsüz'den alırken ürünün hepsi seçilir, tek tek için **1 adet** deyin. **Süz** ile sayımda yazdığınız raftakiler seçili gelir. Yarım kalan seçim sonraki açılışta sorulur. Yapılanlar altta **Geçmiş taşımalar**'dadır. **Taşı** deyince yalnız bölümler değişir: deponun toplamı ve kasa etkilenmez. Yanıt gelmezse **Yeniden dene** deyin, taşıma ikinci kez yazılmaz. Tam sayımda, kategori sayımında ya da ürünün belgesi kasayı beklerken taşınmaz. Bölümler depodan fazla görünüyorsa aynı ekranda ürünü doğru bölümden **Bölümsüz**'e taşıyın.",
+        c: "Depo transferi'ndeki **Bölümler arası taşı** ile ya da Ürün bul'dan açılır. **Nereden** ve **Nereye**'yi seçip ürünü okutun: Bölümsüz'den alırken ürünün hepsi seçilir, tek tek için **1 adet** deyin. **Süz** ile sayımda yazdığınız raftakiler seçili gelir. Yarım kalan seçim sonraki açılışta sorulur. Yapılanlar altta **Geçmiş taşımalar**'dadır. **Taşı** deyince yalnız bölümler değişir: deponun toplamı ve kasa etkilenmez. Yanıt gelmezse **Yeniden dene** deyin, ikinci kez yazılmaz. Sayım sürerken ya da ürünün belgesi kasayı beklerken taşınmaz; bölüm sayımında yetkili, sayımda olmayan iki bölüm arasında taşıyabilir. Bölümler depodan fazla görünüyorsa aynı ekranda ürünü doğru bölümden **Bölümsüz**'e taşıyın.",
       },
       "bolum-sayimi": {
         s: "Deponun yalnız bazı bölümlerini saymak",
@@ -789,7 +789,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bolum-tasi": {
         s: "Moving stock from one section to another",
-        c: "Open it with **Move between sections** on the Stock transfer screen, or from Find product. Choose **From** and **To**, then scan: from No section one scan selects all of that product; for one by one, choose **1 piece**. **Filter** by a shelf typed in a count and what was counted there comes selected. An unfinished selection is offered next time. Finished moves are under **Past moves** below. **Move** changes only the sections: the stockroom total and the till stay the same. If there's no answer, press **Try again**; the move isn't saved twice. You can't move stock during a full or category count or while the product's document is waiting for the till. If the sections add up to more than the stockroom, move the product from the right section to **No section** on the same screen.",
+        c: "Open it with **Move between sections** on the Stock transfer screen, or from Find product. Choose **From** and **To**, then scan: from No section one scan selects all of it; for one by one, choose **1 piece**. **Filter** by a shelf typed in a count and what was counted there comes selected. A half-done selection is offered next time. Finished moves are under **Past moves**. **Move** changes the sections, not the stockroom total or till. If there's no answer, press **Try again**; it isn't saved twice. You can't move stock during a count or while the product's document is waiting for the till; in a section count, managers can use the sections that aren't in it. If the sections add up to more than the stockroom, move the product from the right section to **No section** on the same screen.",
       },
       "bolum-sayimi": {
         s: "Counting only some sections of a stockroom",

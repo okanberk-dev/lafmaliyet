@@ -21,6 +21,7 @@ import {
   BOLUM_DOLU,
   BOLUM_ISLEM_FARKLI,
   BOLUM_SAYIMDA,
+  BOLUM_SAYILDI,
   BOLUM_SAYIMDA_BOLUM,
   BOLUM_YAZDIRILAMAZ,
   BOLUM_YETKI_YOK,
@@ -45,6 +46,7 @@ export const DEPO_BOLUMU_HATA_KODLARI = [
   "ayni",
   "sayimda",
   "bolum_sayimda",
+  "bolum_sayildi",
   "islem_farkli",
   "dagilim_yok",
 ] as const;
@@ -65,6 +67,7 @@ const KOD_BY_METIN: ReadonlyMap<string, DepoBolumuHataKodu> = new Map<string, De
   [BOLUM_AYNI, "ayni"],
   [BOLUM_SAYIMDA, "sayimda"],
   [BOLUM_SAYIMDA_BOLUM, "bolum_sayimda"],
+  [BOLUM_SAYILDI, "bolum_sayildi"],
   [BOLUM_ISLEM_FARKLI, "islem_farkli"],
   [BOLUM_DAGILIM_YOK, "dagilim_yok"],
 ]);
@@ -256,8 +259,13 @@ export interface DepoBolumuMetinleri {
     /** Seçilemeyen bölümün yanında: "Raf A (sayımda)" */
     sayimda: string;
     acikSayimaGit: string;
-    /** Bölüm sayımı seçimin yerlerinden birini kapattı: sayımdan sonra gönderilseydi mal ikinci kez taşınırdı */
+    /** Şeritteki düğme: sayım bitti mi, yeniden sorulur */
+    sayimiYenile: string;
+    /** Bölüm sayımı seçimin yerlerinden birini kapattı: mal taşındıysa sayım onu yeni yerinde bulur, seçim gönderilirse iki kez taşınırdı */
     secimSilindi: string;
+    /** Aynısı, sayım uygulandıktan sonra */
+    secimSayildi: string;
+    geriAlinmadi: string;
     /** Geri bağlantısı: depo transferi listesi */
     transfer: string;
     eklendi: (adet: number) => string;
@@ -321,6 +329,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       ayni: BOLUM_AYNI,
       sayimda: BOLUM_SAYIMDA,
       bolum_sayimda: BOLUM_SAYIMDA_BOLUM,
+      bolum_sayildi: BOLUM_SAYILDI,
       islem_farkli: BOLUM_ISLEM_FARKLI,
       dagilim_yok: BOLUM_DAGILIM_YOK,
     },
@@ -465,7 +474,10 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       transferAc: "Depo transferi aç",
       sayimda: "sayımda",
       acikSayimaGit: "Açık sayıma git",
-      secimSilindi: "Seçim silindi: sayım bitince yeniden okutun",
+      sayimiYenile: "Yenile",
+      secimSilindi: "Seçim silindi. Mal hâlâ eski yerindeyse sayım bitince yeniden okutun",
+      secimSayildi: "Seçim silindi. Mal hâlâ eski yerindeyse yeniden okutun",
+      geriAlinmadi: "Taşıma geri alınmadı",
       transfer: "Depo transferi",
       eklendi: (n) => `Taşınacak: ${tr(n)}`,
       hepsiSecili: (urun, n) => `${urun}: buradaki ${tr(n)} adedin hepsi seçili`,
@@ -548,6 +560,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       ayni: magazaHata.en.depoBolumu.ayni,
       sayimda: magazaHata.en.depoBolumu.sayimda,
       bolum_sayimda: magazaHata.en.depoBolumu.bolumSayimda,
+      bolum_sayildi: magazaHata.en.depoBolumu.bolumSayildi,
       islem_farkli: magazaHata.en.depoBolumu.islemFarkli,
       dagilim_yok: magazaHata.en.depoBolumu.dagilimYok,
     },
@@ -692,7 +705,10 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       transferAc: "Open a stock transfer",
       sayimda: "in the count",
       acikSayimaGit: "Go to open count",
-      secimSilindi: "Selection cleared: scan again after the count",
+      sayimiYenile: "Refresh",
+      secimSilindi: "Selection cleared. If the goods are still in the old place, scan them again after the count",
+      secimSayildi: "Selection cleared. If the goods are still in the old place, scan them again",
+      geriAlinmadi: "The move was not undone",
       transfer: "Stock transfer",
       eklendi: (n) => `To move: ${en(n)}`,
       hepsiSecili: (urun, n) => `${urun}: all ${en(n)} here are already selected`,

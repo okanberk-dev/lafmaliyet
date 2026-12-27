@@ -1375,7 +1375,7 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
       await kasa.uygula(cikis);
       assert.equal(await kasa.uygula(id), "uygulandi");
       const son = await Promise.all([bir, iki].map((u) => durum(depo, u)));
-      return { giden, satirlar: e.satirlar.map((r) => [r.sonuc?.fark, r.sonuc?.yerlesen, r.sonuc?.bolumsuzSonra, r.sonuc?.sonra.map(([, n]) => n)]), son: son.map((r) => [r.bolumler[0], r.bolumler[1], r.bolumler[2] + r.bolumler[3], r.bolumsuz, r.toplam]) };
+      return { giden, satirlar: [...e.satirlar].sort((p, q) => p.urunId - q.urunId).map((r) => [r.sonuc?.fark, r.sonuc?.yerlesen, r.sonuc?.bolumsuzSonra, r.sonuc?.sonra.map(([, n]) => n)]), son: son.map((r) => [r.bolumler[0], r.bolumler[1], r.bolumler[2] + r.bolumler[3], r.bolumsuz, r.toplam]) };
     };
     assert.deepEqual(await calis(true), await calis(false));
   });
@@ -1684,6 +1684,73 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     assert.deepEqual(await sirayla("perakende_urunler", tasinan, [() => tasi(iki.id, iki.bolum[0], iki.bolum[1], [[tasinan, 2]]), bildir]), [null, null]);
     assert.equal((await belgeOku(id)).durum, "uygulandi");
     await bekle(iki, tasinan, [3, 2], 0, "taşındı");
+  });
+
+  test("taşınan ürünün yerini düzelten iptal ile aynı deponun taşıması birbirini kilitlemez", async () => {
+    const depo = await depoAc(4);
+    const [a, bb, c, d] = depo.bolum;
+    const [urun] = await urunAc();
+    await baslangic(depo.id, [{ urun, bolumler: [[bb, 4], [d, 2]], bolumsuz: 0 }]);
+    const id = await sayimAc(depo.id, [a]);
+    await tasi(depo.id, bb, c, [[urun, 1]]);
+    assert.deepEqual(await sirayla("perakende_urunler", urun, [() => iptal(id), () => tasi(depo.id, bb, c, [[urun, 1]])]), [null, null]);
+    assert.deepEqual(await yerSozu(depo.id, urun), ["bolum", ["Raf B", "Raf C", "Raf D"]]);
+    await bekle(depo, urun, [0, 2, 2, 2], 0, "iki kez taşındı");
+  });
+
+  test("seçildikten sonra sayılıp uygulanan bölümün taşıması reddedilir: mal ikinci kez taşınmaz; sayılmayan bölüm, iptal edilen sayım, yeni seçim ve düzeltme geçer", async () => {
+    const depo = await depoAc(4);
+    const [x, z, c, d] = depo.bolum;
+    const [urun, eksi] = await urunAc(2);
+    await baslangic(depo.id, [{ urun, bolumler: [[c, 6]], bolumsuz: 0 }, { urun: eksi, bolumler: [[x, 5]], bolumsuz: 0 }]);
+    const okundu = async () => (await y.bolumdekiler(kisi.personel, SUBE, depo.id, c, db)).an;
+    const gonder = (kaynak: number | null, hedef: number | null, an: string | undefined, islemId: string = randomUUID(), kim = kisi.personel) =>
+      y.bolumTasi(kim, SUBE, { islemId, depoId: depo.id, kaynakBolumId: kaynak, hedefBolumId: hedef, satirlar: [{ urunId: urun, adet: 3 }], ...(an ? { okundu: an } : {}) }, db);
+    const say = async (bolumler: number[], satirlar: [number, number, number][], bos: number[] = []) => {
+      const id = await sayimAc(depo.id, bolumler);
+      if (satirlar.length) await okut(id, satirlar);
+      if (bos.length) await bosDe(id, ...bos);
+      return id;
+    };
+    const uygula = async (id: number) => {
+      await bitir(id);
+      await kasa.sonuc(id);
+      await onayla(id);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+    };
+    const once = await okundu();
+    // Yazılmış ama yanıtı gelmemiş taşıma: sayımdan sonra yinelenince yine başarı, ikinci kez yazılmaz
+    const yazilan = randomUUID();
+    await gonder(c, d, once, yazilan);
+    await bekle(depo, urun, [0, 0, 3, 3], 0, "ilk taşıma");
+    // 1 daha elle D'ye taşındı ama yazılmadı; D sayıldı, 3 + 3 bulundu
+    const iptalli = await say([d], []);
+    await iptal(iptalli);
+    const atlanan = await say([x, z], [[eksi, 5, x]]);
+    await bs.sayimBolumleriniYaz(kisi.personel, atlanan, { durumlar: [{ id: z, durum: "sayilmadi" }] }, db);
+    await uygula(atlanan);
+    await gonder(d, z, once);
+    await gonder(z, d, once);
+    const sayilan = await say([d], [[urun, 6, d]]);
+    await uygula(sayilan);
+    // Kasanın saati geri: karar panelin yazdığı onay anıyla verilir
+    await db.update(s.magazaStokBelgeleri).set({ uygulandiAt: dk(-45) }).where(eq(s.magazaStokBelgeleri.id, sayilan));
+    const SAYILDI = magazaHata.tr.depoBolumu.bolumSayildi;
+    const son = await durum(depo, urun);
+    for (const [k, h] of [[c, d], [d, c], [null, d]] as const) await red(gonder(k, h, once), SAYILDI);
+    await red(gonder(c, d, once, randomUUID(), kisi.mudur), SAYILDI);
+    assert.deepEqual(await gonder(c, d, once, yazilan), { urun: 1, adet: 3, tekrar: true });
+    assert.deepEqual(await durum(depo, urun), son, "ret hiçbir şey yazmaz");
+    await red(y.bolumTasi(kisi.mudur, SUBE, { islemId: randomUUID(), depoId: depo.id, kaynakBolumId: c, hedefBolumId: d, satirlar: [{ urunId: urun, adet: 1 }], okundu: "dün" }, db), magazaHata.tr.belge.bilgiGecersiz);
+    // Sayımdan sonra okunan listeyle ve eski ekranın an taşımayan isteğiyle geçer
+    await gonder(d, c, await okundu());
+    await gonder(c, d, undefined);
+    // Eksiği kapatan düzeltmeyi sunucu o anki eksikle zaten denetler
+    kasa.oyna(depo.id, eksi, Date.now(), -2);
+    await kasa.ozet();
+    const eksik = (await y.urununBolumleri(kisi.mudur, SUBE, depo.id, eksi, db))?.eksik;
+    if (eksik) await y.bolumTasi(kisi.mudur, SUBE, { islemId: randomUUID(), depoId: depo.id, kaynakBolumId: x, hedefBolumId: null, satirlar: [{ urunId: eksi, adet: eksik }], duzeltme: { urunId: eksi, adet: eksik }, okundu: once }, db);
+    assert.equal(eksik, 2);
   });
 
   test("taşıma geçmişi: sayana yalnız sayım sürerken yapılan taşıma varsa liste boş ama sayım yüzünden gizli", async () => {
