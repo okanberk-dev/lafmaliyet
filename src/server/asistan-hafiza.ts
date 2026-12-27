@@ -37,9 +37,10 @@ export async function memoryBlockFor(userId: number): Promise<string | null> {
 }
 
 /**
- * Kaydı yazar; aynı ad (memoryKey: büyük küçük harf ve aksan ayırmaz) varsa yalnız değeri değişir, adı ilk yazıldığı gibi kalır.
- * Kişi başına en çok HAFIZA_MAX kayıt: doluysa yeni ad yazılmaz. `yeni` false ise yalnız var olan kayıt değişir. Okuma, sayım
- * ve yazma kişi başına danışma kilidiyle tek işlemde: aynı anda gelen yazımlar sınırı aşamaz, aynı adı iki kez açamaz
+ * Kaydı yazar; aynı ad (memoryKey: büyük küçük harf ve aksan ayırmaz) varsa yalnız sözü değişir, adı ilk yazıldığı gibi kalır.
+ * Aynı söz duruyorsa yazılmaz, duran kayıt döner. Kişi başına en çok HAFIZA_MAX kayıt: doluysa yeni ad yazılmaz. `yeni` false ise
+ * yalnız duran kayıt değişir. Okuma, sayım ve yazma kişi başına danışma kilidiyle tek işlemde: aynı anda gelen yazımlar sınırı
+ * aşamaz, aynı adı iki kez açamaz
  */
 export async function rememberMemory(userId: number, rawKey: string, rawValue: string, { yeni = true, now = new Date() }: { yeni?: boolean; now?: Date } = {}): Promise<RememberResult> {
   const key = cleanMemoryText(rawKey, HAFIZA_KEY_MAX);
@@ -47,19 +48,24 @@ export async function rememberMemory(userId: number, rawKey: string, rawValue: s
   if (!key || !value) return { ok: false, reason: "empty" };
   return getDb().transaction(async (tx): Promise<RememberResult> => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`assistant_prefs:${userId}`}))`);
-    const rows = await tx.select({ id: s.assistantPrefs.id, key: s.assistantPrefs.key }).from(s.assistantPrefs).where(eq(s.assistantPrefs.userId, userId));
+    const rows = await tx.select({ id: s.assistantPrefs.id, key: s.assistantPrefs.key, value: s.assistantPrefs.value }).from(s.assistantPrefs).where(eq(s.assistantPrefs.userId, userId));
+    // Sondaki nokta ayrı söz yapmaz
+    const yalin = (v: string) => memoryKey(v, HAFIZA_VALUE_MAX).replace(/[\s.!;]+$/, "");
+    const ayni = rows.find((r) => yalin(r.value) === yalin(value));
+    if (ayni) return { ok: true, key: ayni.key, value: ayni.value, ayni: true };
     const eski = rows.find((r) => memoryKey(r.key) === memoryKey(key));
     if (eski) {
-      await tx
+      const degisen = await tx
         .update(s.assistantPrefs)
         .set({ value, updatedAt: now })
-        .where(and(eq(s.assistantPrefs.userId, userId), eq(s.assistantPrefs.id, eski.id)));
-      return { ok: true, key: eski.key, value, updated: true };
-    }
-    if (!yeni) return { ok: false, reason: "key" };
-    if (rows.length >= HAFIZA_MAX) return { ok: false, reason: "full" };
+        .where(and(eq(s.assistantPrefs.userId, userId), eq(s.assistantPrefs.id, eski.id)))
+        .returning({ id: s.assistantPrefs.id });
+      if (degisen.length) return { ok: true, key: eski.key, value, onceki: eski.value };
+      // Satır o anda Ayarlar'dan silindi (silme kilidi beklemez): yerine yenisi eklenir
+    } else if (!yeni) return { ok: false, reason: "key" };
+    else if (rows.length >= HAFIZA_MAX) return { ok: false, reason: "full" };
     await tx.insert(s.assistantPrefs).values({ userId, key, value, createdAt: now, updatedAt: now });
-    return { ok: true, key, value, updated: false };
+    return { ok: true, key, value };
   });
 }
 

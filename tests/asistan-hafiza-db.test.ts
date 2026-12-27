@@ -1,5 +1,5 @@
 // Panel asistanının hafızası gerçek Postgres'te (docs/ASISTAN-ISLEMLER.md § 1.21): kişi başına anahtar-değer, aynı anahtar (yazımı
-// farklı olsa da) güncellenir, en çok 20 (aynı anda gelen yazımlarda da); kişi yalnız kendi kaydını görür ve siler (gerçek oturumla); müdür,
+// farklı olsa da) güncellenir, aynı söz ikinci kez yazılmaz, en çok 20 (aynı anda gelen yazımlarda da); kişi yalnız kendi kaydını görür ve siler (gerçek oturumla); müdür,
 // personel ve şubelerle sınırlı yönetici ne okur ne siler; rolü değişen kişinin hafızası isteğe girmez; kişi silinince kayıtları
 // da gider; sohbetin kurulumu yalnız hafızası olan yöneticide blok ekler; işlem geçmişine yazılmaz; tam yedeğe girer ve geri
 // yüklenir. Ağa istek gitmez (fetch her isteği reddeder).
@@ -144,14 +144,14 @@ describe("asistanın hafızası: veritabanında", { skip: !SERVER_URL && "ASISTA
 
   test("kişi başına anahtar-değer: aynı anahtar güncellenir, metin temizlenir, en çok 20", async () => {
     assert.equal(await hafiza.memoryBlockFor(ids.ali), null, "kayıt yoksa blok yok");
-    assert.deepEqual(await hafiza.rememberMemory(ids.ali, "Varsayılan Şube", "Tuzla"), { ok: true, key: "Varsayılan Şube", value: "Tuzla", updated: false });
-    assert.deepEqual(await hafiza.rememberMemory(ids.ali, "varsayılan  şube", "<b>Marina</b>\n"), { ok: true, key: "Varsayılan Şube", value: "bMarina/b", updated: true });
-    assert.deepEqual(await liste(ids.ali), [["Varsayılan Şube", "bMarina/b"]]);
-    assert.match((await hafiza.memoryBlockFor(ids.ali))!, /\n- "Varsayılan Şube": "bMarina\/b"\n/);
+    assert.deepEqual(await hafiza.rememberMemory(ids.ali, "Varsayılan Şube", "Tuzla"), { ok: true, key: "Varsayılan Şube", value: "Tuzla" });
+    assert.deepEqual(await hafiza.rememberMemory(ids.ali, "varsayılan  şube", " Marina\n olsun "), { ok: true, key: "Varsayılan Şube", value: "Marina olsun", onceki: "Tuzla" });
+    assert.deepEqual(await liste(ids.ali), [["Varsayılan Şube", "Marina olsun"]]);
+    assert.match((await hafiza.memoryBlockFor(ids.ali))!, /\n- "Varsayılan Şube": "Marina olsun"\n/);
     assert.equal(await hafiza.memoryBlockFor(ids.veli), null, "başkasının hafızası görünmez");
-    assert.deepEqual(await hafiza.rememberMemory(ids.ali, "<>", "x"), { ok: false, reason: "empty" });
+    assert.deepEqual(await hafiza.rememberMemory(ids.ali, " \u200b", "x"), { ok: false, reason: "empty" });
     assert.deepEqual(await hafiza.rememberMemory(ids.ali, "x", " \u200b "), { ok: false, reason: "empty" });
-    for (let i = 0; i < HAFIZA_MAX + 5; i++) await hafiza.rememberMemory(ids.ali, `k${i}`, "v");
+    for (let i = 0; i < HAFIZA_MAX + 5; i++) await hafiza.rememberMemory(ids.ali, `k${i}`, `v${i}`);
     assert.equal((await liste(ids.ali)).length, HAFIZA_MAX);
     assert.deepEqual(await hafiza.rememberMemory(ids.ali, "yeni", "x"), { ok: false, reason: "full" });
     // Doluyken var olan anahtar yine güncellenir; başkasının hafızası dolmaz
@@ -161,29 +161,63 @@ describe("asistanın hafızası: veritabanında", { skip: !SERVER_URL && "ASISTA
   });
 
   test("ad yazıldığı gibi durur, aynı ad başka yazımla (büyük harf, ı / i, aksansız) ikinci kayıt açmaz; yeni ad açması istenmeyen yazım yalnız var olanı değiştirir", async () => {
-    for (const [ilk, sonra] of [["Invoice format", "invoice format"], ["INSTAGRAM", "Instagram"], ["varsayılan şube", "Varsayilan sube"]]) {
-      assert.deepEqual(await hafiza.rememberMemory(ids.ali, ilk, "a"), { ok: true, key: ilk, value: "a", updated: false });
-      assert.deepEqual(await hafiza.rememberMemory(ids.ali, sonra, "b"), { ok: true, key: ilk, value: "b", updated: true }, sonra);
+    for (const [ilk, sonra] of [["Invoice format", "invoice format"], ["INSTAGRAM", "Instagram"], ["varsayılan şube", "Varsayilan sube"], ["müşteri", "müşteri".normalize("NFD")]]) {
+      assert.deepEqual(await hafiza.rememberMemory(ids.ali, ilk, `${ilk} a`), { ok: true, key: ilk, value: `${ilk} a` });
+      assert.deepEqual(await hafiza.rememberMemory(ids.ali, sonra, `${ilk} b`), { ok: true, key: ilk, value: `${ilk} b`, onceki: `${ilk} a` }, sonra);
     }
-    assert.equal(await say(), 3);
+    assert.equal(await say(), 4);
     assert.deepEqual(await hafiza.rememberMemory(ids.ali, "haftalık özet", "salı", { yeni: false }), { ok: false, reason: "key" });
-    assert.equal(await say(), 3);
-    assert.deepEqual(await hafiza.rememberMemory(ids.ali, "Invoice Format", "c", { yeni: false }), { ok: true, key: "Invoice format", value: "c", updated: true });
+    assert.equal(await say(), 4);
+    assert.deepEqual(await hafiza.rememberMemory(ids.ali, "Invoice Format", "c", { yeni: false }), { ok: true, key: "Invoice format", value: "c", onceki: "Invoice format b" });
     // Başkasının aynı adlı kaydına dokunmaz
     await hafiza.rememberMemory(ids.veli, "invoice format", "v");
     assert.deepEqual(await liste(ids.veli), [["invoice format", "v"]]);
     assert.equal((await liste(ids.ali)).find(([k]) => k === "Invoice format")![1], "c");
   });
 
+  test("aynı söz başka adla ikinci kez yazılmaz; yazımı farklı da olsa duran kayıt döner", async () => {
+    await hafiza.rememberMemory(ids.ali, "rapor", "Raporlar kısa olsun");
+    for (const [ad, soz, yeni] of [["uzunluk", "raporlar  KISA olsun", true], ["rapor", "Raporlar kısa olsun", true], ["rapor", "Raporlar kısa olsun.", true], ["uzunluk", "Raporlar kısa olsun!", true], ["başka", "Raporlar kısa olsun", false]] as const)
+      assert.deepEqual(await hafiza.rememberMemory(ids.ali, ad, soz, { yeni }), { ok: true, key: "rapor", value: "Raporlar kısa olsun", ayni: true }, ad);
+    assert.deepEqual(await liste(ids.ali), [["rapor", "Raporlar kısa olsun"]]);
+    // Başkasının aynı sözü sayılmaz
+    assert.deepEqual(await hafiza.rememberMemory(ids.veli, "rapor", "Raporlar kısa olsun"), { ok: true, key: "rapor", value: "Raporlar kısa olsun" });
+  });
+
+  test("değiştirilen kayıt o anda silindiyse 'değişti' denmez, yeniden eklenir; sınır yine aşılmaz", async () => {
+    for (let i = 1; i < HAFIZA_MAX; i++) await hafiza.rememberMemory(ids.ali, `k${i}`, `v${i}`);
+    await hafiza.rememberMemory(ids.ali, "şube", "Tuzla");
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    const oteki = postgres(url.href, { max: 1, onnotice: () => {} });
+    try {
+      let yazim!: ReturnType<typeof hafiza.rememberMemory>;
+      await oteki.begin(async (tx) => {
+        await tx`delete from assistant_prefs where user_id = ${ids.ali} and key = 'şube'`;
+        // Yazım satırı görür, silmenin bitmesini bekler
+        yazim = hafiza.rememberMemory(ids.ali, "şube", "Marina", { yeni: false });
+        const bekleyen = () => db.execute<{ n: number }>(sql`select count(*)::int as n from pg_locks l join pg_stat_activity a using (pid) where not l.granted and a.datname = current_database()`);
+        for (let i = 0; i < 200 && !(await bekleyen())[0].n; i++) await new Promise((r) => setTimeout(r, 10));
+        assert.equal((await bekleyen())[0].n, 1, "yazım silmeyi bekliyor");
+      });
+      assert.deepEqual(await yazim, { ok: true, key: "şube", value: "Marina" });
+      const son = await liste(ids.ali);
+      assert.equal(son.length, HAFIZA_MAX);
+      assert.deepEqual(son.find(([k]) => k === "şube"), ["şube", "Marina"]);
+    } finally {
+      await oteki.end();
+    }
+  });
+
   test("aynı anda gelen yazımlar sınırı aşmaz ve aynı anahtarda ikinci satır açmaz", async () => {
-    for (let i = 0; i < HAFIZA_MAX - 1; i++) await hafiza.rememberMemory(ids.ali, `k${i}`, "v");
-    const r = await Promise.all(Array.from({ length: 8 }, (_, i) => hafiza.rememberMemory(ids.ali, `yarış${i}`, "v")));
+    for (let i = 0; i < HAFIZA_MAX - 1; i++) await hafiza.rememberMemory(ids.ali, `k${i}`, `v${i}`);
+    const r = await Promise.all(Array.from({ length: 8 }, (_, i) => hafiza.rememberMemory(ids.ali, `yarış${i}`, `yarış v${i}`)));
     assert.equal(r.filter((x) => x.ok).length, 1);
     assert.equal(r.filter((x) => !x.ok && x.reason === "full").length, 7);
     assert.equal((await liste(ids.ali)).length, HAFIZA_MAX);
     await db.delete(s.assistantPrefs);
     const ayni = await Promise.all(Array.from({ length: 8 }, (_, i) => hafiza.rememberMemory(ids.ali, i % 2 ? "şube" : "Şube", `v${i}`)));
-    assert.equal(ayni.filter((x) => x.ok && !x.updated).length, 1);
+    assert.equal(ayni.filter((x) => x.ok && x.onceki === undefined).length, 1);
     assert.equal(ayni.every((x) => x.ok), true);
     assert.equal(await say(), 1);
   });
@@ -258,15 +292,20 @@ describe("asistanın hafızası: veritabanında", { skip: !SERVER_URL && "ASISTA
   test("gerçek araç: açık istekle kişinin kendi kaydına yazar; 'dolu' reddi kişinin dilinde; işlem geçmişine ve ağa bir şey gitmez", async () => {
     const tool = araclar.ASSISTANT_TOOLS.find((t) => t.name === "hafiza_ekle")!;
     const turns: AssistantTurn[] = [{ role: "user", text: "Hatırla: varsayılan şubem Tuzla" }];
-    const cagir = (id: number, dil: "tr" | "en" = "tr", args: unknown = { anahtar: "Varsayılan şube", deger: "Tuzla" }) => tool.run(args, { base: "", now: new Date(), user: { id, role: "admin" }, turns, dil } as never);
+    const cagir = (id: number, dil: "tr" | "en" = "tr", anahtar = "Varsayılan şube", metin?: string) =>
+      tool.run({ anahtar }, { base: "", now: new Date(), user: { id, role: "admin" }, turns: metin ? [{ role: "user", text: metin }] : turns, dil } as never) as Promise<Record<string, unknown>>;
     await cagir(ids.ali);
-    assert.deepEqual(await liste(ids.ali), [["Varsayılan şube", "Tuzla"]]);
-    // Karışık ad (kişinin söylemediği "haftalık") yeni kayıt açmaz
-    await assert.rejects(cagir(ids.ali, "tr", { anahtar: "haftalık şube", deger: "Tuzla" }), (e: Error) => e.message === NOT_OWN_KEY);
-    assert.equal((await liste(ids.ali)).length, 1);
+    assert.deepEqual(await liste(ids.ali), [["Varsayılan şube", "varsayılan şubem Tuzla"]]);
+    // Cümlede geçmeyen ad yeni kayıt açmaz
+    await assert.rejects(cagir(ids.ali, "tr", "haftalık özet", "Hatırla: artık Marina'dayım"), (e: Error) => e.message === NOT_OWN_KEY);
+    // Duran kaydın adıysa onu değiştirir; önceki cümle sonuçta
+    const degisen = await cagir(ids.ali, "tr", "varsayılan şube", "Hatırla: artık Marina'dayım");
+    assert.deepEqual([degisen.anahtar, degisen.cumle, degisen.onceki], ["Varsayılan şube", "artık Marina'dayım", "varsayılan şubem Tuzla"]);
+    assert.equal((await cagir(ids.ali, "tr", "Marina", "Hatırla: artık Marina'dayım")).durum, "zaten kayıtlı");
+    assert.deepEqual(await liste(ids.ali), [["Varsayılan şube", "artık Marina'dayım"]]);
     assert.deepEqual(await liste(ids.veli), []);
-    for (let i = 1; i < HAFIZA_MAX; i++) await hafiza.rememberMemory(ids.ali, `k${i}`, "v");
-    for (const dil of ["tr", "en"] as const) await assert.rejects(cagir(ids.ali, dil, { anahtar: "Tuzla", deger: "Tuzla" }), (e: Error) => e.message === hafizaMetin(dil).dolu(HAFIZA_MAX));
+    for (let i = 1; i < HAFIZA_MAX; i++) await hafiza.rememberMemory(ids.ali, `k${i}`, `v${i}`);
+    for (const dil of ["tr", "en"] as const) await assert.rejects(cagir(ids.ali, dil, "Tuzla"), (e: Error) => e.message === hafizaMetin(dil).dolu(HAFIZA_MAX));
     const log = await db.execute<{ n: number }>(sql`select count(*)::int as n from activity_log`);
     assert.equal(log[0].n, 0);
     assert.deepEqual(ag, []);

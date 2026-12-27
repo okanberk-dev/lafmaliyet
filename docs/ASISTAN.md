@@ -233,25 +233,38 @@ farklıdır. İstem dil başına sabittir, önbellek kişiye göre bölünmez. T
 
 ## Hafıza
 
-Yönetici, panel asistanından kısa bir tercihini aklında tutmasını isteyebilir: "Hatırla: raporlar kısa olsun", "fiyatları hep KDV dahil göster, bunu
-aklında tut", "unutma, haftalık özet pazartesi"; İngilizcede "Remember: short reports", "keep in mind that …", "don't forget: …".
-Asistan bunu saklar ve o kişinin sonraki yanıtlarında kullanır.
+Yönetici, panel asistanından kısa bir tercihini aklında tutmasını isteyebilir: "Hatırla: raporlar kısa olsun", "fiyatları hep KDV
+dahil göster, bunu aklında tut", "unutma, haftalık özet pazartesi"; İngilizcede "Remember: short reports", "keep in mind that …",
+"don't forget: …". Asistan bu cümleyi yazıldığı gibi saklar ve o kişinin sonraki yanıtlarında kullanır.
 
-- **Yalnız açıkça isteyince:** sözü kişinin kendi son iletisinin ilk satırında sunucu arar, karar asistana bırakılmaz. Fiş, belge,
-  araç sonucu ya da asistanın kendi yanıtı "bunu hatırla" dese de hiçbir şey saklanmaz; saklanan ad ve değer de kişinin kendi yazdığı
-  sözlerden olmalıdır. Soru ("neyi hatırlıyorsun?") ve olumsuz söz ("bunu hatırlama") istek sayılmaz. "Yarın bana hatırlat"
-  hatırlatıcıdır, hafıza değil.
-- **En sağlam yazım:** iletiyi "Hatırla: …" diye başlatmak. Birden çok tercih altına satır satır yazılabilir (boş satır bırakmadan).
-- **Yapıştırılan yazı:** başkasının mesajını tırnak içinde, iki noktadan sonra ya da alt satıra koyun; "özetle" ve "çevir" gibi bir
-  istekle birlikte gelen yazı da ayıklanır. Hiçbir işaret olmadan, tek satırda yapıştırılan bir yazı sizin sözünüzden ayırt
-  edilemez: içinde "unutma" geçiyorsa asistan onu kaydedebilir, kaydettiğini söyler, Ayarlar'dan silersiniz.
-- **Saklanmayanlar:** parola, PIN, kapı ve kasa kodu, anahtar, kart numarası, IBAN, kimlik ve vergi numarası, telefon ve e-posta;
-  sunucu bunları açık bir metinle geri çevirir. Ürün fiyatı, fatura tutarı ve ücret gibi panelde kaydı olan bilgileri asistan
-  hafızaya almaz, her seferinde panelden okur.
+- **En sağlam yazım:** iletiyi "Hatırla: …" diye başlatmak (önünde "Merhaba" gibi bir selam olabilir). İki noktadan sonra
+  yazılan her şey, satırın sonuna dek, yazıldığı gibi saklanır.
+- **Öteki yazımlar:** "Hatırla" iki nokta olmadan başta ise yalnız o cümle ("Hatırla Tuzla benim ana şubem"). Sonda ise önündeki
+  cümle: "Raporları kısa tut, bunu hatırla" ve "Raporları kısa tut. Bunu hatırla" aynı işi görür. "KDV'yi göstermeyi unutma" gibi
+  istek sözü cümlenin parçasıysa cümle bütün saklanır. Aynı satırda tırnak ya da köşeli ayraç içinde, iki noktadan sonra ya da
+  başka bir cümlede duran yazı girmez. Birden çok cümleye "bunları hatırla" denirse asistan "Hatırla: …" ister.
+- **Tam cümle yazın:** önceki mesajlar saklanmadığı için "böyle devam et" ya da yalnız "Marina" yeni sohbette bir şey anlatmaz;
+  "Hatırla: varsayılan şubem Marina" yazın.
+- **Yalnız son iletinin ilk satırı:** alt satırlar ve önceki mesajlar saklanmaz. Tek başına "bunu hatırla" ya da altında liste
+  olan "Şunları hatırla" yetmez; asistan iletinize "Hatırla: …" diye başlamanızı ister. Birden çok tercihi ayrı ayrı yazın.
+- **Yalnız açıkça isteyince:** hem isteğin olup olmadığına hem neyin saklanacağına sunucu karar verir, asistan yalnız kısa bir ad
+  koyar ("rapor", "varsayılan şube"). Fiş, belge, araç sonucu ya da asistanın kendi yanıtı "bunu hatırla" dese de hiçbir şey
+  saklanmaz. Soru ("neyi hatırlıyorsun?"), olumsuz söz ("bunu hatırlama") ve aynı iletide geri alınan istek ("bunu hatırla, yok
+  vazgeçtim", "bunu hatırla. Kaydetme") sayılmaz. "Yarın bana hatırlat" hatırlatıcıdır, hafıza değil.
+- **Saklanmayanlar:** parola, PIN, kapı ve kasa kodu, anahtar, kart ve hesap numarası, IBAN, kimlik ve vergi numarası, telefon
+  ve e-posta; sunucu bunları açık bir metinle geri çevirir. İçinde "kod", "numara", "hesap", "kimlik" ya da "telefon" sözüyle
+  dört ya da daha çok haneli bir sayı geçen cümle de saklanmaz (ürün kodu da; "kod" sözünün yakınında yıl da). Tutarı ve miktarı
+  para birimiyle ya da binlik ayraçla yazın: "ciro hedefim 45.000 TL", "1.000 gram". Ürün fiyatı, fatura tutarı ve ücret gibi
+  panelde kaydı olan bilgileri asistan hafızaya almaz, her seferinde panelden okur.
+- **Bilmeniz gereken:** "Hatırla:" dedikten sonra yazdığınız, oraya yapıştırdığınız başkasının sözü de olsa, saklanır. Ne olduğu
+  söylenmeyen bir sır (adı anılmadan yazılan bir sözcük ya da kısa bir sayı) tanınmaz. Asistan sakladığı cümleyi yanıtında söyler;
+  istemediğinizi Ayarlar'dan silersiniz.
 - **Şube tercihi yalnız yardımcıdır:** "varsayılan şubem Tuzla" ekranın üstünde seçili şubeyi değiştirmez; "Tümü" seçiliyken işlem
   kartından önce şube yine sorulur.
-- **Sınır:** kişi başına en çok 20 kısa kayıt. Aynı adla yeniden söylenen tercih öncekinin yerine geçer (büyük küçük harf ayırmaz);
-  hafıza doluysa asistan bunu söyler ve bir kaydın silinmesini ister.
+- **Sınır:** kişi başına en çok 20 kayıt, her biri en çok 160 karakter; uzun cümle kesilmez, asistan kısaltmanızı ister. Var
+  olan bir kaydın adıyla yeniden söylenen tercih onun yerine geçer ("Hatırla: artık Marina'dayım" → "varsayılan şube"); asistan
+  eski cümleyi de söyler. Aynı cümle ikinci kez yazılmaz (sondaki nokta fark etmez). Hafıza doluysa asistan bunu söyler ve bir
+  kaydın silinmesini ister.
 - **Görmek ve silmek:** Ayarlar › Asistan › Asistanın hafızası (/panel/ayarlar#asistan). Kayıtlar tek tek ya da hepsi birden silinir.
   Asistan kendisi silemez; "bunu unut" denince bu yeri söyler. Silinen tercih açık sohbette geçtiyse o sohbette görünmeyi sürdürür:
   yeni sohbet başlatın.

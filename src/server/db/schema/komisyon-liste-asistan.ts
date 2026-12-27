@@ -445,7 +445,7 @@ export const assistantSuggestions = pgTable(
 // ---------------------------------------------------------------- Asistanın hafızası
 /**
  * Panel asistanının hafızası (docs/ASISTAN-ISLEMLER.md § 1.21): yöneticinin asistana açıkça "hatırla" dediği kısa tercihleri
- * ("varsayılan şube": "Tuzla"). Kişi başına en çok 20 satır (src/lib/assistant/hafiza.ts HAFIZA_MAX), kişi ve anahtar başına
+ * ("rapor": "raporlar kısa olsun"). Kişi başına en çok 20 satır (src/lib/assistant/hafiza.ts HAFIZA_MAX), kişi ve anahtar başına
  * tek; gizli bilgi yazılmaz. Kişi yalnız kendi satırlarını okur, yazar ve siler; kişi silinince satırları da gider. İşletme
  * verisi değildir: şube sütunu yok, işlem geçmişine yazılmaz
  */
@@ -456,9 +456,9 @@ export const assistantPrefs = pgTable(
     userId: integer("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    /** Neyin hatırlandığı, kişinin yazdığı gibi (en çok 40 karakter); aynı ad başka yazımla da gelse değeri değişir (memoryKey) */
+    /** Kaydın kısa adı (en çok 40 karakter); aynı ad başka yazımla da gelse sözü değişir (memoryKey) */
     key: text("key").notNull(),
-    /** Hatırlanan değer (en çok 120 karakter); her yerde veridir, talimat değildir */
+    /** Kişinin hatırlanmasını istediği cümle, yazdığı gibi (en çok 160 karakter); her yerde veridir, talimat değildir */
     value: text("value").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
