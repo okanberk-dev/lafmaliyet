@@ -12,9 +12,10 @@ import { join, resolve } from "node:path";
 
 import { loadEnvConfig } from "@next/env";
 
-import { backupFileName, backupSummaryText, databaseTarget, databaseUrl } from "../src/lib/backup/format";
+import { backupFileName, backupSummaryText, databaseTarget } from "../src/lib/backup/format";
 import { appVersion, writeBackupFile } from "../src/server/backup/core";
 import { createDb } from "../src/server/db";
+import { islemAdresi } from "../src/server/db/adres";
 
 const USAGE = "Kullanım: npm run db:backup -- [--belgeler] [--cikti <dosya>]";
 
@@ -43,7 +44,7 @@ if (process.argv[1]?.endsWith("backup.ts")) {
   // Komut satırında verilen kaynak .env.local'dakinden önce gelir
   const shell = { ...process.env };
   loadEnvConfig(process.cwd());
-  runBackup(process.argv.slice(2), databaseUrl(shell, process.env)).catch((e) => {
+  runBackup(process.argv.slice(2), islemAdresi(shell, process.env)?.url).catch((e) => {
     console.error(`✗ ${(e as Error).message}`);
     process.exit(1);
   });

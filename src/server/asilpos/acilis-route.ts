@@ -3,8 +3,10 @@ import "server-only";
 import { connection, type NextRequest } from "next/server";
 
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
+import { tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { clientIp, createLimiter } from "@/server/auth/rate-limit";
 import { getDb } from "@/server/db";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 import { posRequestCaller } from "@/server/asilpos/branch";
 import { ACILIS_MAX_BYTES, acilisBagla, acilisGiris, acilisTeslim, type Yanit } from "@/server/asilpos/acilis";
 
@@ -37,6 +39,9 @@ async function signedBranch(request: NextRequest, body: string): Promise<string 
   return (await posRequestCaller(request, body)).branchId;
 }
 
+/** Panel taşınırken (docs/planlar/coolify-tasima.md): kasa cümleyi gösterir, personel teslimini sonra yineler */
+const tasiniyor = (e: unknown) => tasiniyorYaniti(e, { ok: false, error: "tasiniyor", mesaj: tasiniyorMetin.tr.ileti });
+
 const bozuk = () => json({ status: 400, body: { ok: false, error: "gecersiz", mesaj: "İstek anlaşılmadı" } });
 
 /** POST /api/asilpos/acilis/giris */
@@ -48,7 +53,7 @@ export async function girisPOST(request: NextRequest) {
     return json(await acilisGiris({ body: body.value, ip: clientIp(request.headers), imzaSubesi: await signedBranch(request, body.text) }));
   } catch (e) {
     console.error("[asilpos] kasa açılışı girişi:", e instanceof Error ? e.message : "hata");
-    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
+    return tasiniyor(e) ?? json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
   }
 }
 
@@ -63,7 +68,7 @@ export async function baglaPOST(request: NextRequest) {
     return json(await acilisBagla({ body: body.value, imzaSubesi: await signedBranch(request, body.text) }));
   } catch (e) {
     console.error("[asilpos] kasa açılışı bağlama:", e instanceof Error ? e.message : "hata");
-    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
+    return tasiniyor(e) ?? json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
   }
 }
 
@@ -82,6 +87,6 @@ export async function teslimPOST(request: NextRequest) {
     return json(await acilisTeslim(caller.branchId, getDb()));
   } catch (e) {
     console.error("[asilpos] ilk personel teslimi:", e instanceof Error ? e.message : "hata");
-    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
+    return tasiniyor(e) ?? json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
   }
 }

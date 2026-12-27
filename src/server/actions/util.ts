@@ -6,7 +6,9 @@ import { z } from "zod";
 import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { cozHata, hataKaydet, zMetin, type DilliMetin } from "@/lib/dil/hata";
 import { isCalendarDate } from "@/lib/reminders";
+import { tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
+import { tasiniyorMu } from "@/server/db/tasiniyor";
 import { reportActionError } from "@/server/errors/action";
 import { UserError, userErrorMetni } from "@/server/user-error";
 
@@ -31,6 +33,7 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>>
       return { ok: false, error: ileti === undefined ? eylemMetin(dil).gecersizVeri : cozHata(ileti, dil) };
     }
     if (e instanceof UserError) return { ok: false, error: userErrorMetni(e, await eylemDili()) };
+    if (tasiniyorMu(e)) return { ok: false, error: tasiniyorMetin(await eylemDili()).ileti };
     const code = (e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code;
     if (code === "23505") return { ok: false, error: eylemMetin(await eylemDili()).zatenVar };
     if (code === "23503") return { ok: false, error: eylemMetin(await eylemDili()).kullaniliyor };

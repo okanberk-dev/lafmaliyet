@@ -4,6 +4,7 @@ import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { getDb } from "@/server/db";
 import { servePosDevir } from "@/server/asilpos/devir";
 import { posRequestCaller } from "@/server/asilpos/ingest";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -27,6 +28,6 @@ export async function GET(request: NextRequest) {
     return Response.json(r.body, { status: r.status, headers: NO_STORE });
   } catch (e) {
     console.error("[asilpos] devir okunamadı:", e);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

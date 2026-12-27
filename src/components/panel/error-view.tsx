@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { kitMetin } from "@/components/ui/kit-metin";
 import { reportClientError } from "@/lib/client-error-report";
 import { AUTO_RETRY, takeAutoRetry } from "@/lib/error-retry";
+import { tasiniyorKoduMu, tasiniyorMetin } from "@/lib/tasiniyor-metin";
 
 /** Kendiliğinden yeniden denemelerin zamanları (sayfa açık kaldıkça; src/lib/error-retry.ts) */
 const autoRetries: number[] = [];
@@ -19,7 +20,8 @@ const autoRetries: number[] = [];
  * çizim hatası hata kaydına gider (docs/HATA-KAYDI.md); sunucuda oluşan (kodlu) hatayı sunucu kancası zaten yazdı.
  */
 export function ErrorView({ error, retry, auto = false }: { error: unknown; retry: () => void; auto?: boolean }) {
-  const m = kitMetin(useSayfaDili());
+  const dil = useSayfaDili();
+  const m = kitMetin(dil);
   const digest = error && typeof error === "object" && "digest" in error && typeof error.digest === "string" ? error.digest : null;
   const [waiting, setWaiting] = useState(false);
 
@@ -44,7 +46,7 @@ export function ErrorView({ error, retry, auto = false }: { error: unknown; retr
       </span>
       <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink">{m.hata.baslik}</h1>
       <p className="mt-2 text-sm text-pretty text-ink-mute">
-        {m.hata.metin}
+        {tasiniyorKoduMu(error) ? `${tasiniyorMetin(dil).ileti}.` : m.hata.metin}
         {waiting ? <span className="mt-1 block">{m.hata.otomatik}</span> : null}
         {digest ? <span className="mt-1 block font-mono text-xs text-ink-quiet">{m.hata.kod} {digest}</span> : null}
       </p>

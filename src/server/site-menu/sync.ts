@@ -25,6 +25,7 @@ import { logActivity } from "@/server/actions/log";
 import { isaretleriIslemdenSonraTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
+import { yazmaAcikOlmali } from "@/server/db/tasiniyor";
 import { mirrorSiteArchived, mirrorSiteBranches, mirrorSiteBranchPrices, mirrorSiteNames, sitePlansKeptOnUnlink, syncSaleItems, touchSiteCopy, type KeptSitePlan } from "@/server/menu/sale-items";
 import { recordPriceChange } from "@/server/prices/record";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
@@ -327,6 +328,9 @@ export class SiteRequestError extends Error {
  * değilse ya da okunamazsa json null.
  */
 export async function callSite(secret: string, path: string, init: { method?: "GET" | "POST"; body?: string } = {}): Promise<{ status: number; ok: boolean; json: unknown }> {
+  // Sitenin menüsüne yazılan her değişikliğin kaydı panele de yazılır: panel taşınırken (veritabanı salt okunur) siteye hiç
+  // gidilmez, yoksa fiyat sitede değişir, panelde eski kalırdı
+  if (init.method === "POST" && path.startsWith("/api/panel/menu")) await yazmaAcikOlmali(getDb());
   let res: Response;
   try {
     res = await signedSiteFetch(secret, new URL(path, siteUrl()), init);

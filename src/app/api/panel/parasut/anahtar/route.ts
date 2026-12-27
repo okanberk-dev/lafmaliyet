@@ -2,6 +2,7 @@ import { connection, type NextRequest } from "next/server";
 
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { araciLogLine } from "@/lib/parasut/araci";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 import { serveParasutAraci } from "@/server/parasut/araci";
 import { siteLinkSecret } from "@/server/site-link";
 
@@ -36,6 +37,6 @@ export async function POST(request: NextRequest) {
     return Response.json(r.body, { status: r.status, headers: r.headers });
   } catch (e) {
     console.error(`${araciLogLine({ status: 500, error: "server_error", matched: null, remainingMin: null })} tur=${e instanceof Error ? e.name : typeof e}`);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

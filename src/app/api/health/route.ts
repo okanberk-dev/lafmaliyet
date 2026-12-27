@@ -3,6 +3,7 @@ import { connection, type NextRequest } from "next/server";
 
 import { createTtlCache } from "@/lib/ttl-cache";
 import { getDb } from "@/server/db";
+import { veritabaniYeri } from "@/server/db/adres";
 
 /** Veritabanı yanıt verdiyse bu kadar süre yeniden sorulmaz (işlev örneği başına) */
 const DB_CHECK_TTL_MS = 5 * 60_000;
@@ -14,7 +15,8 @@ const dbCheck = createTtlCache<{ ms: number; ilkMs: number; at: number }>(DB_CHE
 const jobsCheck = createTtlCache<{ status: number; body: Record<string, unknown> }>(JOBS_CHECK_TTL_MS);
 
 /**
- * Vercel / izleme için basit sağlık kontrolü. `?isler=1`: günlük işlerin durumu da (yalnız durum adları, mesaj yok);
+ * Vercel / izleme için basit sağlık kontrolü. `yer`: panelin hangi veritabanında çalıştığı, "eski" ya da "yeni"
+ * (docs/planlar/coolify-tasima.md; adres yok). `?isler=1`: günlük işlerin durumu da (yalnız durum adları, mesaj yok);
  * ciddi bir sorun varsa (iş çalışmadı, hata verdi, CRON_SECRET yok) 503. İki iş birden durursa e-posta uyarısı da
  * gidemez; dışarıdan bir izleme servisi bu adresi yoklayarak haber verir (docs/BILDIRIMLER.md).
  *
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
   const hit = isler ? jobsCheck.get() : null;
   if (hit) return Response.json({ ...hit.body, cached: true }, { status: hit.status });
   const seen = dbCheck.get();
-  if (!isler && seen !== null) return Response.json({ ok: true, db: "up", ms: seen.ms, ilkMs: seen.ilkMs, cached: true, yasSn: Math.round((Date.now() - seen.at) / 1000) });
+  if (!isler && seen !== null) return Response.json({ ok: true, db: "up", yer: veritabaniYeri(), ms: seen.ms, ilkMs: seen.ilkMs, cached: true, yasSn: Math.round((Date.now() - seen.at) / 1000) });
 
   let ilkMs: number;
   let took: number;
@@ -51,12 +53,12 @@ export async function GET(request: NextRequest) {
     return Response.json({ ok: false, db: "down" }, { status: 503 });
   }
   dbCheck.set({ ms: took, ilkMs, at: Date.now() });
-  if (!isler) return Response.json({ ok: true, db: "up", ms: took, ilkMs });
+  if (!isler) return Response.json({ ok: true, db: "up", yer: veritabaniYeri(), ms: took, ilkMs });
   try {
     const { loadJobsOverview } = await import("@/server/jobs/alerts");
     const o = await loadJobsOverview();
     const danger = o.alerts.some((a) => a.level === "danger");
-    const body = { ok: !danger, db: "up", ms: took, isler: { cronSecret: o.cronSecret, gunluk: o.health.gunluk.state, parasut: o.health.parasut.state } };
+    const body = { ok: !danger, db: "up", yer: veritabaniYeri(), ms: took, isler: { cronSecret: o.cronSecret, gunluk: o.health.gunluk.state, parasut: o.health.parasut.state } };
     const status = danger ? 503 : 200;
     jobsCheck.set({ status, body });
     return Response.json(body, { status });

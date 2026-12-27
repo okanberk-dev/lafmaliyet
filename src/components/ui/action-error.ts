@@ -5,6 +5,7 @@ import { useCallback, useTransition } from "react";
 import { toast } from "sonner";
 
 import { sayfaDili } from "@/components/dil/dil-saglayici";
+import { tasiniyorKoduMu, tasiniyorMetin } from "@/lib/tasiniyor-metin";
 
 import { kitMetin } from "./kit-metin";
 
@@ -59,6 +60,7 @@ export function actionErrorText(e: unknown): string {
   const { guncellendi: STALE_TEXT } = m;
   if (unstable_isUnrecognizedActionError(e)) return STALE_TEXT;
   if (isNetworkError(e)) return m.baglantiYok;
+  if (tasiniyorKoduMu(e)) return tasiniyorMetin(sayfaDili()).ileti;
   console.error(e);
   return m.tamamlanamadi;
 }
@@ -119,6 +121,8 @@ export function toastUnreachable(e: unknown, options?: string | number | ActionT
     toast.warning(m.belkiKaydedildi, { id, duration: 30_000, action: reload });
   } else if (isNetworkError(e)) {
     toast.error(offline ? eylemMetni(offline) : m.kaydedilemedi, { id });
+  } else if (tasiniyorKoduMu(e)) {
+    toast.error(tasiniyorMetin(sayfaDili()).ileti, { id });
   } else {
     console.error(e);
     toast.error(m.tamamlanamadi, { id });

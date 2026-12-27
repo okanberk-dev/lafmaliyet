@@ -1,19 +1,22 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
+import { AdresHatasi, panelAdresi } from "./adres";
 import { canliTut } from "./canli-tut";
 import { withConnectionRetry } from "./retry";
 import * as schema from "./schema";
+import { tasiniyorIsaretli } from "./tasiniyor";
 
 export type DB = PostgresJsDatabase<typeof schema> & { $client: postgres.Sql };
 
 // Geliştirmede hot-reload sırasında bağlantı havuzunun çoğalmasını önlemek için global'de tutulur.
 const globalForDb = globalThis as unknown as { __lafDb?: DB };
 
+/** Panelin veritabanı: kararı ./adres.ts verir (yeni adres, yoksa DATABASE_URL) */
 export function connectionString(): string {
-  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  const url = panelAdresi()?.url;
   if (!url) {
-    throw new Error(
+    throw new AdresHatasi(
       "DATABASE_URL tanımlı değil. Yerelde .env.local dosyasına, Vercel'de proje ortam değişkenlerine ekleyin.",
     );
   }
@@ -70,7 +73,7 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
 
 /** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır). */
 export function getDb(): DB {
-  if (!globalForDb.__lafDb) globalForDb.__lafDb = createDb();
+  if (!globalForDb.__lafDb) globalForDb.__lafDb = tasiniyorIsaretli(createDb());
   return globalForDb.__lafDb;
 }
 

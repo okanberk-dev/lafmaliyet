@@ -19,6 +19,7 @@ import { createRequire } from "node:module";
 import { loadEnvConfig } from "@next/env";
 import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
 
+import { panelAdresi } from "../src/server/db/adres";
 import { isLocalDbUrl } from "./test-db";
 
 loadEnvConfig(process.cwd());
@@ -30,7 +31,8 @@ const JSON_FILE = jsonAt >= 0 ? args[jsonAt + 1] : null;
 const MARKER = "karsilastirma-ornek";
 
 async function main(): Promise<number> {
-  const url = process.env.DATABASE_URL;
+  // Denetlenen adres getDb()'nin bağlanacağı adresin kendisi (.env.local'da yeni veritabanının adresi varsa o)
+  const url = panelAdresi()?.url;
   if (!url || !isLocalDbUrl(url)) {
     console.error("DATABASE_URL bu bilgisayardaki bir Postgres olmalı (localhost). Gerçek veriyi denemek için yedeği yerel bir veritabanına geri yükleyin.");
     return 2;

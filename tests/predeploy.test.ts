@@ -140,8 +140,11 @@ test("betik kararı bu fonksiyonlara bırakır: önce dal, sonra atlama, sonra v
   // Havuzlu bağlantının denetimi de kararın arkasında ve migration'dan önce (açılmazsa şemaya dokunulmadan durulur)
   assert.match(
     src,
-    /const skip = predeploySkipReason\(process\.env\);\s*if \(skip\) \{[\s\S]*?return;\s*\}\s*const url = databaseUrl\(shell, process\.env\);\s*await checkRuntimeConnection\(url\);\s*await runMigrations\(url\);[^\n]*\n(\s*\/\/[^\n]*\n)*\s*const target = databaseTarget\(url \?\? ""\);\s*const seedOverride = emptySeedOverride\(process\.env, target\);\s*if \(seedOverride\) console\.warn\(`! \$\{seedOverride\}`\);\s*await runSeed\(\{ url, emptySkip: emptySeedSkipReason\(process\.env, target\) \}\);/,
+    /const skip = predeploySkipReason\(process\.env\);\s*if \(skip\) \{[\s\S]*?return;\s*\}\s*const \{ url, yer \} = islemAdresi\(shell, process\.env\) \?\? \{\};\s*console\.log\(`Veritabanı: \$\{yer\}`\);\s*if \(url && yer === "yeni" && \(await yeniVeritabaniKapisi\(url, process\.env\)\)[^\n]*\n\s*await checkRuntimeConnection\(url\);\s*await runMigrations\(url, \{ hedef: yer \}\);[^\n]*\n(\s*\/\/[^\n]*\n)*\s*const target = databaseTarget\(url \?\? ""\);\s*const seedOverride = emptySeedOverride\(process\.env, target\);\s*if \(seedOverride\) console\.warn\(`! \$\{seedOverride\}`\);\s*await runSeed\(\{ url, hedef: yer, emptySkip: emptySeedSkipReason\(process\.env, target\) \}\);/,
   );
+  // Taşıma görevinin satırları ve günlüğün süzgeci ilk bağlantıdan (ve atlama kararından) önce
+  assert.ok(src.indexOf("tasimaSatirlari(process.env)") < src.indexOf("gunluguSuz(gizliDegerler(shell, process.env));"));
+  assert.ok(src.indexOf("gunluguSuz(gizliDegerler(shell, process.env));") < src.indexOf("predeploySkipReason(process.env)"));
   // Hedef db:migrate gibi: kabuktaki adres .env.local'dakinden önce (kopya loadEnvConfig'ten önce alınır; denetim AL-02)
   assert.ok(src.indexOf("const shell = { ...process.env };") < src.indexOf("loadEnvConfig(process.cwd());"));
   assert.doesNotMatch(src, /DATABASE_URL_UNPOOLED \?\?/, "boş havuzsuz adres verilmemiş sayılır (AL-03)");

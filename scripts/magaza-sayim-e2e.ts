@@ -36,6 +36,8 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import postgres from "postgres";
+
+import { yalnizBuAdres } from "../src/server/db/adres";
 import { isLocalDbUrl } from "./test-db";
 
 const root = process.cwd();
@@ -338,7 +340,7 @@ async function main() {
   const imzala = (k: Kisi) => session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv });
 
   const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
-  const env = { DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" };
+  const env = { ...yalnizBuAdres(DB_URL), AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" };
   let sunucu: ChildProcess | null = null;
   const tarayici = await pw.chromium.launch();
   const olcum: Record<string, { p50: number; p95: number; enCok: number; n: number; uzunIs: number }> = {};

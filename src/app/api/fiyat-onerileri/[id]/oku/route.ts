@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
+import { tasiniyorHataYaniti } from "@/server/dil";
 import { readHold } from "@/server/invoice-reading/hold";
 import { sameOrigin } from "@/server/same-origin";
 
@@ -29,6 +30,6 @@ export const POST = kapsamliRota(async function POST(request: Request, { params 
     return Response.json({ status: out.status }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
     console.error("[fatura] kendiliğinden okuma", id, e instanceof Error ? e.message : e);
-    return Response.json({ error: "Fatura okunamadı" }, { status: 500 });
+    return (await tasiniyorHataYaniti(e)) ?? Response.json({ error: "Fatura okunamadı" }, { status: 500 });
   }
 });
