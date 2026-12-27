@@ -264,11 +264,11 @@ eksik yönetici, şube ve hazır listeler bir kez eklenir.
 
 **Kodla okuma (OCR):** AsilPOS gününün gün sonu fotoğrafı yapay zekâ yokken panelin içinde okunur (tesseract.js). Dil
 verisi (`@tesseract.js-data/tur`) ve çekirdek (`tesseract.js-core`, WebAssembly) paketle gelir: ortam değişkeni yok, ağ
-isteği yok. `next.config.ts` bunları fotoğrafı okuyan iki yola (`/api/foto`, `/api/foto/[id]/oku`) ekler
-(`outputFileTracingIncludes`, `serverExternalPackages`). Denetim: yerelde `npx next build`, sonra
-`.next/server/app/api/foto/route.js.nft.json` içinde `tur.traineddata.gz` ve `tesseract-core-*lstm.wasm` geçmeli; canlıda
-ilk kodla okumada sunucu günlüğünde "[foto] kodla okuma" hatası yoksa çalışıyor ([FOTOGRAF.md](FOTOGRAF.md) › AsilPOS
-gününün fotoğrafı).
+isteği yok. `next.config.ts` bunları fotoğrafı okuyan yollara (`OCR_ROUTES`) ekler (`outputFileTracingIncludes`,
+`serverExternalPackages`). Denetim: `tests/kodla-okuma-paketi.test.ts` yalnız bu dosyalarla okur; derlemede de bakmak için
+yerelde `npx next build`, sonra `.next/server/app/api/foto/route.js.nft.json` içinde `tur.traineddata.gz` ve
+`tesseract-core-relaxedsimd.wasm` geçmeli; canlıda kodla okuma düşerse sunucu günlüğü "[foto] kodla okuma" ve nedeni yazar
+([FOTOGRAF.md](FOTOGRAF.md) › AsilPOS gününün fotoğrafı).
 
 Önizleme derlemesinde bunların yerine `! Önizleme dağıtımı …: migration ve seed atlandı` yazar. Bekçiyi içeren bir
 commit'te `main` dışındaki bir dal Production'a derlenirse derleme `✗ Production derlemesi yalnız main dalından yapılır;
