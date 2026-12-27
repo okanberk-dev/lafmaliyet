@@ -37,7 +37,7 @@ const PANEL_PERMISSIONS = { key: "Permissions-Policy", value: "camera=(self), mi
 
 /**
  * Fotoğrafı okuyabilen yollar: yükleme ve yeniden okuma, kasanın gün sonu fotoğrafı, gün sonundan sonraki işi başlatan
- * uçlar (runAsilposDayEnd) ve gün sonu fotoğrafı eklenen ekranlar (sunucu eylemi ekranın kendi işlevinde çalışır)
+ * uçlar (runAsilposDayEnd) ve gün sonu fotoğrafı eklenen ekran (sunucu eylemi ekranın kendi işlevinde çalışır)
  */
 const OCR_ROUTES = [
   "/api/foto",
@@ -48,7 +48,6 @@ const OCR_ROUTES = [
   "/api/cron/gunluk",
   "/api/cron/kontrol",
   "/panel/kasa",
-  "/panel/onaylar",
 ];
 
 /**
@@ -65,7 +64,7 @@ const OCR_FILES = [
   "./node_modules/tesseract.js-core/tesseract-core-simd.{js,wasm}",
   "./node_modules/tesseract.js-core/tesseract-core-relaxedsimd.{js,wasm}",
   "./node_modules/@tesseract.js-data/tur/4.0.0_best_int/tur.traineddata.gz",
-  "./node_modules/{bmp-js,idb-keyval,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,regenerator-runtime,wasm-feature-detect,zlibjs}/**/*",
+  "./node_modules/{bmp-js,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,regenerator-runtime,wasm-feature-detect}/**/*",
 ];
 
 const nextConfig: NextConfig = {

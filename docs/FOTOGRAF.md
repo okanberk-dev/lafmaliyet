@@ -444,7 +444,7 @@ Tahmin (ölçülmedi): çoğu gün yalnız ucuz okuma; fark ya da tutarsızlıkt
 › `4.0.0_best_int/tur.traineddata.gz`, 2,1 MB), çekirdekten adı "-lstm" ile bitmeyen üç sürüm (~11 MB, işlemciye göre
 biri), ağ yok, diske yazmaz (`cacheMethod: "none"`). `next.config.ts`: `serverExternalPackages: ["tesseract.js",
 "tesseract.js-core"]` (işçisini kendi dosyasından açar) ve fotoğrafı okuyan yollara (`OCR_ROUTES`)
-`outputFileTracingIncludes`. node_modules'a ~55 MB eklenir (işleve giden ~13 MB).
+`outputFileTracingIncludes`. node_modules'a ~55 MB eklenir (işleve giden ~14 MB).
 
 tesseract.js 7 Node'da yalnız LSTM istense de tam çekirdeği yükler. 0.186.0'a dek pakete yalnız "-lstm" çekirdekler konmuştu:
 yerelde node_modules eksiksiz olduğu için testler geçti, canlıda kodla okuma hiç çalışmadı ("Cannot find module

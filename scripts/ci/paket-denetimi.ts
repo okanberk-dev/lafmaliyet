@@ -14,13 +14,14 @@ let missing = 0;
 for (const [key, patterns] of Object.entries(nextConfig.outputFileTracingIncludes ?? {})) {
   const route = key.replace(/\\/g, "");
   const trace = ["route", "page"].map((n) => join(root, ".next/server/app", route, `${n}.js.nft.json`)).find((f) => existsSync(f));
-  const wanted = paketDosyalari(patterns, root);
-  if (!trace || !wanted.length) {
-    console.error(`✗ ${route}: ${trace ? "kalıplara uyan dosya yok" : "derleme çıktısı yok"}`);
+  const empty = patterns.filter((p) => !paketDosyalari([p], root).length);
+  if (!trace || empty.length) {
+    console.error(`✗ ${route}: ${trace ? `kalıba uyan dosya yok: ${empty.join(", ")}` : "derleme çıktısı yok"}`);
     missing++;
     continue;
   }
   const traced = new Set((JSON.parse(readFileSync(trace, "utf8")) as { files: string[] }).files.map((f) => relative(root, resolve(dirname(trace), f))));
+  const wanted = paketDosyalari(patterns, root);
   const absent = wanted.map((f) => relative(root, join(root, f))).filter((f) => !traced.has(f));
   if (absent.length) {
     console.error(`✗ ${route}: pakette yok: ${absent.slice(0, 5).join(", ")}${absent.length > 5 ? ` (+${absent.length - 5})` : ""}`);

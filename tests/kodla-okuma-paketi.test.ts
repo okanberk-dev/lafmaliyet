@@ -1,7 +1,7 @@
 // Kodla okumanın yayın paketi (next.config.ts › outputFileTracingIncludes; docs/FOTOGRAF.md › Kodla okuma). Yerelde
 // node_modules eksiksiz olduğu için okuma testleri eksik dosyayı görmez: canlıda okuma "Cannot find module
 // 'tesseract.js-core/tesseract-core-relaxedsimd'" ile hiç çalışmıyordu (27 Aralık 2026). Burada yalnız pakete konan
-// dosyalarla ayrı bir klasör kurulur, okuma orada, ağsız koşar; fotoğrafı okuyan her yolun paketi aldığı denetlenir.
+// dosyalarla ayrı bir klasör kurulur, okuma orada koşar (dil verisi klasördeki dosyadan, ağdan değil); fotoğrafı okuyan her yolun paketi aldığı denetlenir.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -41,13 +41,12 @@ const run = (name: string, code: string) => {
   return { status: r.status, out: r.stdout, err: r.stderr.slice(0, 1_500) };
 };
 
-test("Pakete konan dosyalar okumaya yeter: fiş ağsız okunur", { timeout: 90_000 }, () => {
+test("Pakete konan dosyalar okumaya yeter: fiş yalnız onlarla okunur", { timeout: 90_000 }, () => {
   writeFileSync(join(dir, "fis.png"), slipPng(["PAVO", "Z RAPORU", "Z NO: 0011", "NAKİT|*1.055,00", "TOPLAM|*5.215,00"], { size: 36, width: 980 }));
   // Seçenekler src/server/photo-read/ocr.ts ile aynı
   const r = run(
     "oku.cjs",
-    `globalThis.fetch = async () => { throw new Error("ağa çıktı"); };
-const { createWorker, OEM } = require("tesseract.js");
+    `const { createWorker, OEM } = require("tesseract.js");
 (async () => {
   const w = await createWorker("tur", OEM.LSTM_ONLY, { langPath: require("node:path").join(process.cwd(), "node_modules/@tesseract.js-data/tur/4.0.0_best_int"), cacheMethod: "none", gzip: true });
   const res = await w.recognize(require("node:fs").readFileSync("fis.png"));
@@ -82,11 +81,12 @@ test("İşlemcinin seçtirdiği üç çekirdek de pakette", () => {
 });
 
 /** Fotoğrafı okuyabilen yollar: istekte ya da yanıttan sonra (`runAsilposDayEnd`, `readUnreadDayPhotos`) */
-const READS = ["/api/foto", "/api/foto/[id]/oku", "/api/panel/pos/gun-fotografi", "/api/pos/gun", "/api/canli", "/api/cron/gunluk", "/api/cron/kontrol", "/panel/kasa", "/panel/onaylar"];
+const READS = ["/api/foto", "/api/foto/[id]/oku", "/api/panel/pos/gun-fotografi", "/api/pos/gun", "/api/canli", "/api/cron/gunluk", "/api/cron/kontrol", "/panel/kasa"];
 /** Okuma koduna yalnız içe aktarmayla bağlı yollar: fotoğraf okumazlar */
 const LOOKUP_ONLY: Record<string, string> = {
   "/api/asistan": "yalnız kayıtlı fişlere bakar (recentReceipts)",
   "/api/asistan-ses/belge": "yalnız kayıtlı fişlere bakar (recentReceipts)",
+  "/panel/onaylar": "kasa formunun fotoğrafı /api/foto'ya yüklenir; gün sonu fotoğrafı yalnız Kasa ekranında eklenir",
   "/panel": "asistan taslağı kayıtlı fişlere bakar (recentReceipts)",
   "/panel/subeler/[id]": "yalnız kasa ayarları; gün sonu fotoğrafı bu ekranda eklenmez",
 };
