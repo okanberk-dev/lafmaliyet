@@ -102,7 +102,7 @@ describe("Ayarlar: Türkçesi aynı, İngilizcesi eksiksiz", () => {
   });
 
   test("İngilizcenin ana sözleri", () => {
-    const soz = (html: string) => okunanSozler(html).replaceAll("&amp;", "&").replaceAll("&#x27;", "'");
+    const soz = (html: string) => okunanSozler(html).replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
     const sayfa = sayfalar.en["bütün şubeler"];
     assert.equal(sayfa.baslik, "Settings");
     for (const x of [
