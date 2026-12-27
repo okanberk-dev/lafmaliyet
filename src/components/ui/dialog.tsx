@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { useKitMetni } from "@/components/ui/kit-dili";
+import { pencereKapandi } from "@/components/ui/pencere-kapandi";
 import { cn } from "@/lib/utils";
 
 /** Telefon genişliği (Tailwind sm altı): pencere alttan açılan sayfa (bottom sheet) olur */
@@ -123,7 +124,10 @@ export function Dialog({
       });
     }
     if (!open && el.open) el.close();
-    if (!open) shown.current = false;
+    if (!open && shown.current) {
+      shown.current = false;
+      pencereKapandi();
+    }
   }, [open]);
 
   // Sayfalar pencereyi çoğunlukla koşullu bağlar ({editing ? <XDialog/> : null}). Açık bir <dialog> DOM'dan
@@ -134,11 +138,12 @@ export function Dialog({
     return () => {
       if (dismissTimer.current) clearTimeout(dismissTimer.current);
       const back = opener.current;
-      if (!el || !back || !shown.current) return;
+      if (!el || !shown.current) return;
       queueMicrotask(() => {
-        if (el.isConnected || !back.isConnected) return;
+        if (el.isConnected) return;
         const active = document.activeElement;
-        if (!active || active === document.body) back.focus({ preventScroll: true });
+        if (back?.isConnected && (!active || active === document.body)) back.focus({ preventScroll: true });
+        pencereKapandi();
       });
     };
   }, []);

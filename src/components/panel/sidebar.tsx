@@ -11,6 +11,7 @@ import { AsilPosTile } from "@/components/brand";
 import { useDil } from "@/components/dil/dil-saglayici";
 import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { actionFailure } from "@/components/ui/action-error";
+import { PencereKapaninca } from "@/components/ui/pencere-kapandi";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsaminIsYeri, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
@@ -443,6 +444,7 @@ export function Sidebar({
               aria-modal="true"
               aria-label={metin.menu}
             >
+              <PencereKapaninca />
               {panel(true)}
             </motion.div>
           </>

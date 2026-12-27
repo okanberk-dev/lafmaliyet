@@ -4,6 +4,7 @@ import { Keyboard, KeyboardOff, ScanBarcode } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { fieldControl } from "@/components/ui/form";
+import { PENCERE_KAPANDI } from "@/components/ui/pencere-kapandi";
 import { metinSonekiMi, tekSeferdeMetinMi, type OlayAni } from "@/lib/barkod/algilayici";
 import type { KameraSonucu } from "@/lib/barkod/kamera";
 import { barkodMetinleri } from "@/lib/barkod/metin";
@@ -101,6 +102,9 @@ function odakHedefi(a: Element | null, kendi: Element | null): OdakHedefi {
   }
   return a instanceof HTMLSelectElement ? "secici" : "diger";
 }
+
+/** Yazı kutusu mu: Enter'la kaydedilip kaybolan adet kutusundan ve okutma kutusunun kendisinden kaçan odak kutuya döner */
+const yaziKutusuMu = (x: EventTarget | null) => x instanceof HTMLTextAreaElement || (x instanceof HTMLInputElement && x.type !== "checkbox" && x.type !== "radio");
 
 /**
  * Son kullanıcı girdisi: odak işaretçiyle mi klavyeyle mi geçti. Sayfada bir kez dinlenir: kutu açılmadan önceki girdi de
@@ -214,9 +218,13 @@ export function OkutmaKutusu({
       kutuyuBosalt(el);
       isle(deger, "elle", e.timeStamp);
     };
-    /** Odak bir yerden kaçtı ya da ekrana dokunuldu: odağın yeni yeri belli olunca bakılır */
-    const odagaBak = () => {
+    /** Odak bir yerden kaçtı, ekrana dokunuldu ya da pencere kapandı: odağın yeni yeri belli olunca bakılır */
+    const odagaBak = (e: Event) => {
+      // Sayfanın içerik alanının dışı (asistan, panel araması, telefon menüsü) kutunun değildir: oraya yazılan okutma olmasın
+      const alan = el.closest("main");
+      if (alan && e.target instanceof Element && !e.target.contains(alan) && !alan.contains(e.target)) return;
       const giris = sonGiris;
+      const yazidan = e.type === "focusout" && yaziKutusuMu(e.target);
       setTimeout(() => {
         const s = geriCagir.current;
         const simdiki = document.activeElement;
@@ -224,7 +232,7 @@ export function OkutmaKutusu({
         const hedef = odakHedefi(simdiki, dugme.current);
         // Fareyle yazı seçiliyor olabilir: parmak kalkınca yeniden bakılır, seçili yazı bozulmaz
         if (hedef === "zemin" && (basili || getSelection()?.toString())) return;
-        if (!odakGeriAlinsinMi(hedef, giris)) return;
+        if (!odakGeriAlinsinMi(hedef, giris, yazidan)) return;
         if (hedef === "zemin" && s.elle) {
           // Boş yere dokunan, ekran klavyesini kapatmak istedi: odak klavyesiz döner
           el.inputMode = "none";
@@ -236,16 +244,18 @@ export function OkutmaKutusu({
     const basildi = () => {
       basili = true;
     };
-    const birakildi = () => {
+    const birakildi = (e: Event) => {
       basili = false;
-      odagaBak();
+      odagaBak(e);
     };
 
     el.addEventListener("beforeinput", once);
     el.addEventListener("input", sonra);
     el.addEventListener("keydown", tus);
-    // Kutununki değil sayfanın odağı: adet formundan, seçiciden ve kapanan pencereden kaçan odak da kutuya döner
+    // Kutununki değil sayfanın odağı: adet formundan ve seçiciden kaçan odak da kutuya döner. Sunucuyu bekleyen pencere
+    // kapanınca odak zaten boşluktadır, focusout gelmez: pencerenin haberine bakılır (ui/pencere-kapandi.tsx)
     window.addEventListener("focusout", odagaBak, { capture: true });
+    window.addEventListener(PENCERE_KAPANDI, odagaBak);
     window.addEventListener("pointerdown", basildi, { capture: true });
     window.addEventListener("pointerup", birakildi, { capture: true });
     window.addEventListener("pointercancel", birakildi, { capture: true });
@@ -254,6 +264,7 @@ export function OkutmaKutusu({
       el.removeEventListener("input", sonra);
       el.removeEventListener("keydown", tus);
       window.removeEventListener("focusout", odagaBak, { capture: true });
+      window.removeEventListener(PENCERE_KAPANDI, odagaBak);
       window.removeEventListener("pointerdown", basildi, { capture: true });
       window.removeEventListener("pointerup", birakildi, { capture: true });
       window.removeEventListener("pointercancel", birakildi, { capture: true });

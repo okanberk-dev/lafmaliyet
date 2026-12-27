@@ -4,7 +4,11 @@
  * (klavye tuzağı, WCAG 2.1.2):
  *
  * - Odak nereden kaçtıysa kaçsın bakılır: kutudan, adet formundan, seçiciden ya da kapanan pencereden.
- * - Odak boşluğa düştüyse (boş yere dokunmak, odaktaki öğenin kaybolması: kaydedilen adet formu) kutuya döner.
+ * - Odak boşluğa düştüyse (boş yere dokunmak, odaktaki öğenin kaybolması: kaydedilen adet formu) kutuya döner. Klavyeyle
+ *   gezinenin bastığı düğme kaybolduysa ya da kapandıysa (Daha fazla, Geri al) dönmez: sayfadaki yerini yitirmesin.
+ * - Pencere kapanınca odak açan düğmeye geri verildiyse (ya da o düğme kalmadıysa) kutuya döner.
+ * - Sayfanın içerik alanının dışındaki işler (asistan, panel araması, telefon menüsü) kutuyu ilgilendirmez: orada düğmeye ya
+ *   da boş yere dokununca odak alınmaz, oraya yazılan belgeye okutma olarak yazılmaz.
  * - Sayfanın içerik alanı (`main`) odaklanabilir: boş yere dokununca odak ona geçer, kutuya döner (fareyle yazı
  *   seçilmediyse). "İçeriğe atla" ile varılandan geri alınmaz.
  * - Odak işaretçiyle (dokunma, fare) bir düğmeye, bağlantıya, onay kutusuna ya da açılır başlığa geçtiyse kutuya döner
@@ -23,8 +27,9 @@ export type OdakHedefi = "bos" | "zemin" | "kendi-dugmesi" | "dugme" | "pencered
 /** Son kullanıcı girdisinin türü (pointerdown ya da keydown) */
 export type SonGiris = "isaretci" | "klavye" | null;
 
-export function odakGeriAlinsinMi(hedef: OdakHedefi, sonGiris: SonGiris): boolean {
-  if (hedef === "bos") return true;
+/** `yazidan`: odağı yitiren öğe yazı kutusuydu (okutma kutusunun kendisi, adet kutusu) */
+export function odakGeriAlinsinMi(hedef: OdakHedefi, sonGiris: SonGiris, yazidan: boolean): boolean {
+  if (hedef === "bos") return yazidan || sonGiris !== "klavye";
   if (hedef === "dugme" || hedef === "zemin") return sonGiris === "isaretci";
   return false;
 }
