@@ -115,6 +115,9 @@ Small independent corrections in one PR:
 6. The weekly mail result shows a foreign branch's error (`src/server/weekly/send.ts:239-313`) [verify].
 7. `LARGE_RECEIPT` in `src/lib/photo-read/receipt.ts:64,177` is a lira figure: use a limit by currency.
 8. The scanner gives the low tone for an unknown barcode (`src/components/barkod/geri-bildirim.ts:64`): ask the screen before the tone. Try the scan screens with a simulated handheld (fast key presses ending in Enter) before and after.
+9. `src/lib/dil/taslak-sayi.ts` (`cevir`): a number that can be read two ways in English ("1.234") keeps its text when the reader switches to
+   Turkish with the form open, and is then read as 1234 without a question. In Settings the box empties (0.182.0). Decide per screen: a
+   count box must never lose what was typed, so there it should ask, not empty.
 **Tests first.** One per point. No migration.
 
 ### T32 `cevrimdisi-okutma-kabugu` (PANEL, large, risk medium)
