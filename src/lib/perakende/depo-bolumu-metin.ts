@@ -256,6 +256,7 @@ export interface DepoBolumuMetinleri {
     hepsiSecili: (urun: string, n: number) => string;
     /** Yanıtı gelmeyen taşıma */
     yanitYok: string;
+    okutulamadi: string;
     yanitYokAciklama: string;
     ozet: (kaynak: string, hedef: string, urun: number, adet: number) => string;
     yenidenDene: string;
@@ -457,6 +458,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       eklendi: (n) => `Taşınacak: ${tr(n)}`,
       hepsiSecili: (urun, n) => `${urun}: buradaki ${tr(n)} adedin hepsi seçili`,
       yanitYok: "Taşımanın yanıtı gelmedi",
+      okutulamadi: "Eklenmedi: ürünü yeniden okutun",
       yanitYokAciklama: "Yeniden deneyin: taşıma yazıldıysa ikinci kez yazılmaz",
       ozet: (a, b, u, n) => `${a} → ${b}: ${tr(u)} ürün, ${tr(n)} adet`,
       yenidenDene: "Yeniden dene",
@@ -679,6 +681,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       eklendi: (n) => `To move: ${en(n)}`,
       hepsiSecili: (urun, n) => `${urun}: all ${en(n)} here are already selected`,
       yanitYok: "No answer to the move",
+      okutulamadi: "Not added: scan the product again",
       yanitYokAciklama: "Try again: if the move was saved, it isn't saved twice",
       ozet: (a, b, u, n) => `${a} → ${b}: ${urunler(u)}, ${adetler(n)}`,
       yenidenDene: "Try again",

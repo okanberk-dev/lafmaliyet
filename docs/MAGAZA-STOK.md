@@ -1797,6 +1797,8 @@ yukarıdakilerdir; aşağıdakilerin hiçbiri belge, okutma, sayım ya da kasaya
   kez açmaz. Kilitler tek bölüm eklemeninkidir. Bölümün satırındaki **Ürün yerleştir** taşımayı Bölümsüz'den o bölüme açar.
 - **Her okutma:** "Ürünün hepsi" ya da "1 adet". Bölümsüz'den başlayınca hepsi, bölümden başlayınca bir adet; son seçim cihazda durur.
   Hepsi seçiliyken okutma, zaten seçili ya da elle yazılmış adedi değiştirmez ("zaten seçili", hata sesi yok). Adet kutusuna okutma düşmez.
+  Taşıma giderken, liste yenilenirken ya da bir soru yanıt beklerken okutulan ürün seçilmez: hata sesi çalar ve ekran "Eklenmedi: ürünü
+  yeniden okutun" (ya da o soruyu) yazar.
 - **Başka bölümde duran ürün** okutulunca kart, durduğu yerden seçili Nereye'ye almayı adediyle önerir (**Buraya al**). Bu ve birden çok
   yere yerleştirme kendi taşımalarıdır; ekrandaki seçim durur.
 - **Yer değişikliği:** seçim varken Nereye, Nereden ya da depo değişirse sorulur: eski hedefe taşınıp geçilir ya da seçim silinir.

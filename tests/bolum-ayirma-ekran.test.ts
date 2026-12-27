@@ -4,6 +4,8 @@
 // - seçim varken Nereye ya da Nereden değişince sorulur; seçim eski yere taşınır ya da silinir, yeni yere gitmez;
 // - gönderilmemiş seçim yeniden açılınca önerilir, o anki stoğa kısılır; karar verilmeden okutulan ürün seçilmez;
 // - başka bölümdeki ürünü buraya alma ve birden çok yere yerleştirme seçime dokunmaz, her biri kendi kimliğiyle;
+// - yazılamayan okutma (taşıma gönderilirken, liste yenilenirken, soru ya da yarım kalan seçim yanıt beklerken) hata sesi verir ve
+//   nedenini yazar; kabul edilip sonra düşmez;
 // - raf notu ve sayım süzgeci sayılanı seçer, kişinin seçimini değiştirmez; eşanlamlı arama.
 // Sunucunun kuralları: tests/bolum-yerlesim-db.test.ts. Çalıştırma: npx tsx --test tests/bolum-ayirma-ekran.test.ts
 
@@ -12,8 +14,9 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 
-import type { ComponentProps, ReactElement } from "react";
+import { createContext, type ComponentProps, type ReactElement } from "react";
 
+import type { BarkodOkuyucuSecenekleri } from "../src/components/barkod/use-barkod-okuyucu";
 import type { OkutmaYaniti } from "../src/lib/barkod/yanit";
 import type { UrunYerlesimi } from "../src/lib/perakende/bolum-yerlesim";
 import type { BolumTasimaGirdisi, TasimaAdresi } from "../src/lib/perakende/depo-bolumu";
@@ -25,6 +28,7 @@ const require = createRequire(import.meta.url);
 type Props = ComponentProps<typeof import("../src/components/magaza/bolumler-arasi").BolumlerArasi>;
 type Oge = ReactElement<Record<string, unknown>>;
 let Ekran: typeof import("../src/components/magaza/bolumler-arasi").BolumlerArasi;
+let sonucuBildir: typeof import("../src/components/barkod/geri-bildirim").sonucuBildir;
 let CokYerliUrun: typeof import("../src/components/magaza/cok-yerli-urun").CokYerliUrun;
 let TopluEkle: typeof import("../src/components/magaza/bolum-toplu-ekle").BolumTopluEkle;
 
@@ -39,6 +43,11 @@ let aranan: string[] = [];
 let toplu: { adlar: string[] }[] = [];
 let topluAg = false;
 let gizli = false;
+/** Sayfanın okuyucu dinleyicisi (USB, DataWedge), çalan sesler; taşımanın ve listenin yanıtını bekleten kapılar */
+let okuyucu: BarkodOkuyucuSecenekleri | null = null;
+let sesler: string[] = [];
+let tasimaKapisi: Promise<void> | null = null;
+let listeKapisi: Promise<void> | null = null;
 const cihaz = new Map<string, string>();
 
 const liste = (yer: number | null): Bolumdekiler => {
@@ -54,6 +63,7 @@ const liste = (yer: number | null): Bolumdekiler => {
   };
 };
 const tasi = async (_s: string, g: BolumTasimaGirdisi) => {
+  await tasimaKapisi;
   const durum = ag;
   ag = null;
   if (durum === "ret") return { ok: false, kesin: true, error: "Bu depoda açık sayım var" };
@@ -72,7 +82,7 @@ before(async () => {
   sahte(require.resolve("server-only"), {});
   sahte(require.resolve("next/navigation"), { useRouter: () => ({ refresh: () => {}, push: () => {} }) });
   sahte(src("server/actions/magaza-depo-bolumu.ts"), {
-    magazaBolumdekiler: async (_s: string, _d: number, yer: number | null) => ({ ok: true, data: liste(yer) }),
+    magazaBolumdekiler: async (_s: string, _d: number, yer: number | null) => (await listeKapisi, { ok: true, data: liste(yer) }),
     magazaBolumTasi: tasi,
     magazaTasimadaAra: async (_s: string, a: string) => (aranan.push(a), { ok: true, data: [2] }),
     magazaBolumTasimalari: async () => ({ ok: true, data: { tasimalar: [], gizli: false, sonraki: null } }),
@@ -91,11 +101,13 @@ before(async () => {
       return { ok: true, kart: { urun: { id, ad: `Product ${id}`, nitelikler: [] }, stok: { durum: "adet", miktar, an: "", dagilim: { magaza: 0, depolar: [{ id: 1, ad: "Back room", miktar, bolumler }] } }, cesitler: [] } };
     },
   });
-  sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null });
-  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: () => {} });
+  sahte(src("components/panel/live/sounds.ts"), { audioState: () => "ready", play: (ad: string) => void sesler.push(ad), unlockAudio: async () => true });
+  sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
+  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: BarkodOkuyucuSecenekleri) => void (okuyucu = o) });
   sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => cihaz.get(k) ?? null, setItem: (k: string, v: string) => void cihaz.set(k, v), removeItem: (k: string) => void cihaz.delete(k) } });
   ({ BolumlerArasi: Ekran } = await import("../src/components/magaza/bolumler-arasi"));
+  ({ sonucuBildir } = await import("../src/components/barkod/geri-bildirim"));
   ({ CokYerliUrun } = await import("../src/components/magaza/cok-yerli-urun"));
   ({ BolumTopluEkle: TopluEkle } = await import("../src/components/magaza/bolum-toplu-ekle"));
 });
@@ -107,6 +119,7 @@ beforeEach(() => {
   [stok, yerlesim, gonderilen, ag, aranan, toplu, topluAg] = [{ 1: { 0: 10 }, 2: { 0: 4 }, 3: { 0: 6 } }, {}, [], null, [], [], false];
   cihaz.clear();
   gizli = false;
+  [okuyucu, sesler, tasimaKapisi, listeKapisi] = [null, [], null, null];
 });
 
 const otur = async (ms = 1) => {
@@ -217,6 +230,85 @@ test("taşı ve geç: yanıt gelmezse yeniden denenince bir kez yazılır, sonra
   await bas(s, "data-tasi-ve-gec");
   assert.deepEqual([yerDegeri(s, "nereden"), yerDegeri(s, "nereye"), secili(s)], [1, 2, {}]);
   assert.deepEqual(s.bul((e) => "onAdet" in e.props).map((e) => (e.props.x as { id: number }).id), [1]);
+});
+
+/** El terminali ya da USB okuyucu: dinleyicinin yolu, çalan sesle */
+const oku = async (kod: string) => {
+  sesler = [];
+  assert.ok(okuyucu?.etkin, "okuyucu dinlenmiyor");
+  sonucuBildir({ tur: "okundu", okutma: { kod, bicim: "diger", kaynak: "okuyucu", zaman: 0 } }, okuyucu);
+  await otur();
+  return sesler.join("|");
+};
+const kapi = () => {
+  let ac = () => {};
+  const soz = new Promise<void>((r) => (ac = r));
+  return { soz, ac };
+};
+const ALINMADI = "Not added: scan the product again";
+
+test("taşıma gönderilirken ve liste yenilenirken okutulan ürün hata sesi verir, nedeni yazar; geri alma satırı kalır, sonra okutulunca eklenir", async () => {
+  const s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  assert.equal(await oku("kod-1"), "okut");
+  await yerSec(s, "nereye", 2);
+  assert.equal(await oku("kod-2"), "okut_hata", "seçim sorusu yanıt bekliyor");
+  const [t, l] = [kapi(), kapi()];
+  [tasimaKapisi, listeKapisi] = [t.soz, l.soz];
+  await bas(s, "data-tasi-ve-gec");
+  assert.equal(await oku("kod-2"), "okut_hata", "gönderiliyor");
+  assert.equal(metin(s, "data-tasima-hatasi"), ALINMADI);
+  t.ac();
+  await otur();
+  assert.match(metin(s, "data-tasima-bilgisi"), /10/);
+  for (const kod of ["kod-1", "kod-2"]) {
+    assert.equal(await oku(kod), "okut_hata", `liste yenileniyor: ${kod}`);
+    assert.equal(metin(s, "data-tasima-hatasi"), ALINMADI);
+    assert.deepEqual(secili(s), {});
+  }
+  assert.equal(isaretli(s, "data-tasimayi-geri-al").length, 1, "geri alma okutmayla kaybolmaz");
+  l.ac();
+  await otur();
+  assert.equal(metin(s, "data-tasima-hatasi"), ALINMADI, "liste gelince de yazar: ürün yeniden okutulacak");
+  assert.equal(await oku("kod-2"), "okut");
+  assert.deepEqual(secili(s), { 2: 4 });
+  assert.equal(metin(s, "data-tasima-hatasi"), "");
+  // Taşınan ürün artık kaynakta yok: nerede olduğu yazar, buraya alınabilir
+  await oku("kod-1");
+  assert.equal(isaretli(s, "data-burada-yok").length, 1);
+});
+
+test("Nereden değişip listesi gelirken okutulan ürün eklenmiş görünmez, hata sesi verir", async () => {
+  stok = { 1: { 0: 10 }, 2: { 1: 3 } };
+  const s = await ac({ depo: 1, kaynak: null, hedef: 2 });
+  const l = kapi();
+  listeKapisi = l.soz;
+  await yerSec(s, "nereden", 1);
+  assert.equal(await oku("kod-2"), "okut_hata");
+  assert.equal(metin(s, "data-tasima-hatasi"), ALINMADI);
+  l.ac();
+  await otur();
+  assert.deepEqual(secili(s), {});
+  assert.equal(await oku("kod-2"), "okut");
+  assert.deepEqual(secili(s), { 2: 1 });
+});
+
+test("yanıtı gelmeyen taşıma ve yarım kalan seçim ekrandayken okutulan ürün hata sesi verir, sessizce kaybolmaz", async () => {
+  const s = await ac({ depo: 1, kaynak: null, hedef: 1 });
+  await oku("kod-1");
+  ag = "yazilmadi";
+  await bas(s, "data-tasi");
+  assert.equal(isaretli(s, "data-bekleyen-tasima").length, 1);
+  assert.equal(await oku("kod-2"), "okut_hata");
+  await bas(s, "data-tasimayi-yinele");
+  await oku("kod-2");
+  await otur(300);
+  s.kaldir();
+  const y = await ac({ depo: 1, kaynak: null, hedef: undefined });
+  assert.equal(isaretli(y, "data-secim-taslagi").length, 1);
+  assert.equal(await oku("kod-3"), "okut_hata");
+  assert.match(metin(y, "data-tasima-hatasi"), /unfinished selection/);
+  await bas(y, "data-taslagi-surdur");
+  assert.deepEqual(secili(y), { 2: 4 });
 });
 
 test("60 okutmadan sonra sayfa yenilenince seçim kaynağı ve hedefiyle önerilir, artık burada olmayan ürün çıkar; önce karar verilir", async () => {

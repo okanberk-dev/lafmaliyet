@@ -201,6 +201,11 @@ async function main() {
         (SELECT md5(string_agg(x::text, '|' ORDER BY x.id)) FROM magaza_stok_okutmalari x JOIN magaza_stok_belgeleri b ON b.id = x.belge_id WHERE branch_id IN (${EN}, ${TR})) AS okutma`,
     );
   const urunQ = (id: number) => `[data-tasima-urunu='${id}']`;
+  /** Taşıma bitti ve liste yeni stokla geldi: o ana kadar okutulan ürün eklenmez, hata sesi verir */
+  const listeTaze = async (s: Sayfa) => {
+    await s.waitForSelector("[data-tasima-bilgisi]", { timeout: 15_000 });
+    await bekle(async () => !(await varMi(s, "[data-tasima-listesi][aria-busy]")), "liste yenilendi");
+  };
   const hazirDugme = (s: Sayfa) => s.waitForSelector("[data-tasi]:not([disabled])", { timeout: 15_000 });
 
   try {
@@ -271,8 +276,23 @@ async function main() {
     await p.s.waitForSelector("[data-gecis-sorusu]", { timeout: 5_000 });
     await ekran(p.s, "en-360-gecis");
     await duzen(p.s, "Yer değişikliği sorusu 360 px", "[data-gecis-sorusu]");
+    // Taşıma giderken okutulan ürün eklenmiş görünmez, nedeni yazar
+    let birakKapi = () => {};
+    const kapi = new Promise<void>((coz) => (birakKapi = coz));
+    await p.s.route("**/panel/magaza/**", async (r) => {
+      if (r.request().method() === "POST") await kapi;
+      await r.continue();
+    });
     await p.s.click("[data-tasi-ve-gec]");
-    await p.s.waitForSelector("[data-tasima-bilgisi]", { timeout: 15_000 });
+    await birak(p.s);
+    await okut(p.s, kodOf(24));
+    await bekle(async () => /Not added: scan the product again/.test(await metin(p.s, "[data-tasima-hatasi]")), "taşınırken okutma");
+    denetle(!(await varMi(p.s, "[data-tasima-bilgisi]")), "taşıma sürerken okutulan ürün eklenmez, yeniden okutulması istenir");
+    await ekran(p.s, "en-360-eklenmedi");
+    birakKapi();
+    await listeTaze(p.s);
+    await p.s.unroute("**/panel/magaza/**");
+    denetle(!(await varMi(p.s, "[data-secili]")) && (await varMi(p.s, "[data-tasima-hatasi]")), "liste gelince o ürün seçili değil, yazı durur");
     denetle((await defter(u20)) === `["Shelf A1 ${v.adet(20)}"]` && (await defter(u23)) === '["Shelf A1 2"]' && (await deger(p.s, "[data-tasima-yeri='nereye']")) === String(bolum["Shelf A2"]), "seçilenler eski yere taşındı, ekran yeni yerde");
     // Başka bölümdeki ürün
     await birak(p.s);
@@ -283,6 +303,7 @@ async function main() {
     await p.s.click("[data-kip-sec='hepsi']");
     await p.s.click("[data-buraya-tasi]");
     await bekle(async () => (await defter(u20)) === `["Shelf A2 ${v.adet(20)}"]`, "buraya al");
+    await listeTaze(p.s);
     denetle(true, "başka bölümde duran ürün oradan buraya alındı");
 
     console.log("\nYarım kalan seçim, iki dokunuş, kaybolan yanıt");
@@ -300,6 +321,7 @@ async function main() {
     await p.s.evaluate<void>("(() => { const d = document.querySelector('[data-tasi]'); d.click(); d.click(); })()");
     await p.s.waitForSelector("[data-tasima-bilgisi]", { timeout: 15_000 });
     denetle((await hareket(EN)) === nOnce + 1 && (await defter(u30)) === `["Shelf A2 ${v.adet(30)}"]`, "yarım kalan seçim sürdürüldü; Taşı'ya iki kez dokunmak bir kez taşır");
+    await listeTaze(p.s);
     await okut(p.s, kodOf(31));
     await hazirDugme(p.s);
     let dusen = 0;

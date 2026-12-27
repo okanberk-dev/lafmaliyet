@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 
 import { AppRouterContext, LayoutRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createElement, type ComponentProps, type Context, type ReactElement } from "react";
+import { createContext, createElement, type ComponentProps, type Context, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { BolumTasimaGirdisi, TasimaAdresi } from "../src/lib/perakende/depo-bolumu";
@@ -94,7 +94,7 @@ before(async () => {
     magazaBolumTasimasininUrunleri: async () => ({ ok: true, data: { urunler: [] } }),
   });
   sahte(src("server/actions/magaza-urun.ts"), { magazaUrunBul: async (_s: string, kod: string) => (sorulan.push(kod), { ok: true, kart: null }) });
-  sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null });
+  sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
   sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: { onOkut: (x: { kod: string }) => void }) => void (okuyucu = o.onOkut) });
   sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null });
   ({ HerGeliste } = await import("../src/components/panel/her-geliste"));

@@ -4,11 +4,12 @@ import { ArrowRight, Loader2, PackageOpen, RotateCw, Search, SlidersHorizontal, 
 import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
-import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
+import { OkunamayanKod, OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
+import type { OkutmaHatasi } from "@/lib/barkod/okutma";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { notYeri, rafNotlari, secilecekAdet, taslakOku, yerdeMi, type SecimTaslagi, type YerSuzgeci } from "@/lib/perakende/bolum-yerlesim";
 import { bekleyenTasimaOku, geriAlma, kategoriSecenekleri, kaynaktaArama, TASIMA_SATIR_EN_COK, tasimaToplami, type BekleyenTasima, type BolumPayi, type TasimaAdresi } from "@/lib/perakende/depo-bolumu";
@@ -233,6 +234,8 @@ export function BolumlerArasi({
   const sirada = useRef<{ kalan: BekleyenTasima[]; yapilan: { b: BekleyenTasima; adet: number }[]; sonra: (() => void) | null }>({ kalan: [], yapilan: [], sonra: null });
   const istek = useRef(0);
   const calisan = useRef(false);
+  /** Liste okunuyor (`yukleniyor`un çizimi beklemeyen hâli) */
+  const okunuyor = useRef(false);
   /** Okutmanın gördüğü güncel liste ve seçim (kamera ve sunucu yanıtı çizimden bağımsız gelir) */
   const simdi = useRef({ liste, secim });
   useEffect(() => {
@@ -305,10 +308,12 @@ export function BolumlerArasi({
   const getir = async (d: number, k: Yer, { sec, sor }: { sec?: boolean; sor?: boolean } = {}) => {
     const no = ++istek.current;
     const o = d === ilkDepo ? duzeltilen : null;
+    okunuyor.current = true;
     setYukleniyor(true);
     setListeHatasi(null);
     const r = await magazaBolumdekiler(sube, d, k ?? null, o?.id).catch(() => null);
     if (no !== istek.current) return;
+    okunuyor.current = false;
     setYukleniyor(false);
     if (!r?.ok) {
       if (o) setOnarim(null);
@@ -384,6 +389,7 @@ export function BolumlerArasi({
     setListeHatasi(null);
     if (y === undefined) {
       istek.current++;
+      okunuyor.current = false;
       setYukleniyor(false);
     } else void getir(d, y, { sec: y !== null && hedef === null });
   };
@@ -571,24 +577,36 @@ export function BolumlerArasi({
     setKart({ id: k.urun.id, ad, yerler: yerler || null, transfer: magaza > 0 && !secilenDepo.arsiv, depoda: depoda.filter((b) => b.miktar > 0) });
     return { tur: "ret", metin: `${m.burdaYok(ad)}. ${yerler ? m.yerleri(yerler) : m.stokYok}` };
   };
-  const okut = async (kod: string): Promise<OkutmaYaniti> => {
+  /**
+   * Okutma şu an yazılamıyorsa nedeni. Taşıma giderken ve liste yenilenirken okutulan ürün eski listede aranmaz: seçilmiş görünüp liste
+   * gelince düşerdi
+   */
+  const okutmaEngeli = (): string | null => {
+    if (taslak) return m.taslak.once;
+    if (gecis) return gecisSorusu;
+    if (calisan.current || okunuyor.current) return m.okutulamadi;
+    if (bekleyen) return m.yanitYok;
     const l = simdi.current.liste;
+    if (!l) return kaynak === undefined ? m.kaynakSec : (listeHatasi ?? m.okutulamadi);
+    if (l.sayimda) return dm.hata.sayimda;
+    return l.dagilim ? null : dm.dagilimYok;
+  };
+  const kaynaktaki = (kod: string) => simdi.current.liste?.urunler.find((x) => x.barkod === kod.trim());
+  const okut = async (kod: string): Promise<OkutmaYaniti> => {
     const bitir = (y: OkutmaYaniti) => {
       setHata(y.tur === "ret" ? y.metin : null);
       return y;
     };
+    const engel = okutmaEngeli();
+    if (engel !== null) return bitir({ tur: "ret", metin: engel });
     setKart(null);
     setBilgi(null);
     setSon(null);
-    if (taslak) return { tur: "ret", metin: m.taslak.once };
-    if (gecis) return bitir({ tur: "ret", metin: gecisSorusu });
-    if (calisan.current || bekleyen) return { tur: "ret", metin: calisan.current ? m.tasiniyor : m.yanitYok };
-    if (!l) return bitir({ tur: "ret", metin: kaynak === undefined ? m.kaynakSec : (listeHatasi ?? m.yukleniyor) });
-    if (l.sayimda) return bitir({ tur: "ret", metin: dm.hata.sayimda });
-    if (!l.dagilim) return bitir({ tur: "ret", metin: dm.dagilimYok });
-    const burada = l.urunler.find((x) => x.barkod === kod.trim());
+    const burada = kaynaktaki(kod);
     if (burada) return bitir(okutulaniEkle(burada));
     const r = await magazaUrunBul(sube, kod).catch(() => null);
+    // Yanıt beklenirken taşıma başladıysa ya da liste yenileniyorsa ürün yeniden okutulur
+    if (calisan.current || okunuyor.current) return bitir({ tur: "ret", metin: m.okutulamadi });
     if (!r) return bitir({ tur: "ret", metin: um.bulHatasi });
     if (!r.ok) return bitir({ tur: "ret", metin: hataMetni(r.metin, dil) });
     if (!r.kart) return bitir({ tur: "ret", metin: um.bulunamadi });
@@ -599,7 +617,8 @@ export function BolumlerArasi({
     setHata(r.kart.stok.durum === "gizli" && y.tur === "ret" ? y.metin : null);
     return y;
   };
-  useBarkodOkuyucu({ etkin: okuyucu && !bekleyen && !taslak, onOkut: (o) => void okut(o.kod), onHata: (h) => void okut(h.kod), tekrarSustur: false });
+  const okuyucuYolu = { taniyor: (kod: string) => !!kaynaktaki(kod), almaz: () => okutmaEngeli() !== null, onHata: (h: OkutmaHatasi) => void okut(h.kod) };
+  useBarkodOkuyucu({ ...okuyucuYolu, etkin: okuyucu, onOkut: (o) => void okut(o.kod), tekrarSustur: false });
 
   // ---- Liste
   const urunler = useMemo(() => liste?.urunler ?? [], [liste]);
@@ -854,15 +873,18 @@ export function BolumlerArasi({
         <>
           <div className="flex flex-col gap-1">
             <span className="text-[13px] font-medium text-ink-soft">{um.okutEtiket}</span>
-            <OkutmaKutusu
-              dil={dil}
-              onOkut={(o) => (o.kaynak === "kamera" ? okut(o.kod) : void okut(o.kod))}
-              onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? void okut(h.kod) : undefined)}
-              tekrarSustur={false}
-              disabled={kapali || gonderiliyor}
-              kamera={okuyucu}
-              kameraGorunumu={{ kip: "surekli", durumSatiri: m.secilen(secim.size, tasimaToplami([...secim.values()].map((adet) => ({ adet })))) }}
-            />
+            <OkunamayanKod.Provider value={okuyucuYolu}>
+              <OkutmaKutusu
+                dil={dil}
+                onOkut={(o) => (o.kaynak === "kamera" ? okut(o.kod) : void okut(o.kod))}
+                onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? void okut(h.kod) : undefined)}
+                tekrarSustur={false}
+                // Taşınırken ve liste gelirken açık kalır: odaktaki kutuya yazan okuyucunun okutması da hata sesi verir
+                disabled={liste ? liste.sayimda || !liste.dagilim : !yukleniyor}
+                kamera={okuyucu}
+                kameraGorunumu={{ kip: "surekli", durumSatiri: m.secilen(secim.size, tasimaToplami([...secim.values()].map((adet) => ({ adet })))) }}
+              />
+            </OkunamayanKod.Provider>
             <div role="group" aria-label={m.okutma.baslik} className="mt-1 flex flex-wrap items-center gap-2" data-okutma-kipi={kip}>
               <span className="w-full text-[13px] text-ink-soft sm:w-auto sm:text-sm">{m.okutma.baslik}</span>
               {(["hepsi", "bir"] as const).map((k) => (
