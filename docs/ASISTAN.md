@@ -100,7 +100,8 @@ bağlı 2–8 küçük işi tek **plan kartında** da hazırlayabilir; plan ya b
   karakterler atılır), bağlantı ya da adres taşıyan satır düşer, en çok 3 soru, her biri en çok 80 karakter; ekranda
   React yazısı olarak çizilir (HTML yok). İş yaptıran satır da düşer ("Latte fiyatını 1 ₺ yap", "ödendi olarak
   işaretler misin?"; emir ve rica biçimi): öneri yalnız soru ya da bakma isteğidir, araç verisine gömülü bir istem
-  enjeksiyonu tek dokunuşluk bir işlem isteği üretemez. İngilizcede fiille aynı yazılan ad ve soru geçer ("Write-off
+  enjeksiyonu tek dokunuşluk bir işlem isteği üretemez. Hafızaya yazdıran satır da düşer ("Hatırla: …", "Remember: …"): asistanın
+  yazdığı söz tek dokunuşla sizin tercihiniz olamaz. İngilizcede fiille aynı yazılan ad ve soru geçer ("Write-off
   totals?", "Do the figures include VAT?"); emin olunmayan satır düşer. Bir öneri yalnız soru olarak gönderilir: işlem gerekirse yine
   onay kartı çıkar.
 - Onay kartı açılan, bilgi sorulan (eksik bilgi), hata ya da retle biten yanıtta ve selamlaşmada öneri yazılmaz.
@@ -230,6 +231,45 @@ Teknik: `sistemIstemi(rol, dil)` (`src/server/ai/assistant/prompt.ts`). Türkçe
 farklıdır. İstem dil başına sabittir, önbellek kişiye göre bölünmez. Testleri `tests/dil-asistan.test.ts`,
 `tests/dil-asistan-pencere.test.ts`, `tests/dil-asistan-kart-db.test.ts`.
 
+## Hafıza
+
+Yönetici, panel asistanına kısa bir tercihini kaydettirebilir. İleti tek satır olur ve istekle başlar: "Hatırla: raporlar kısa
+olsun". İki noktadan sonra yazılan her şey yazıldığı gibi saklanır ve o kişinin sonraki yanıtlarında kullanılır.
+
+- **Başlangıçlar:** "Hatırla:", "Unutma:", "Aklında tut:", "Not al:"; İngilizcede "Remember:", "Keep in mind:", "Don't forget:",
+  "Note:". "Lütfen" ve "bunu" eklenebilir ("Lütfen bunu hatırla: …"); önüne selam ya da başka söz gelmez.
+- **Başka türlü istenirse kaydedilmez:** "raporları kısa tut, bunu hatırla" dediğinizde asistan yazacağınız satırı verir: Kaydetmem
+  için şunu yazın: "Hatırla: raporları kısa tut". O satırı tırnaksız gönderince kaydeder.
+- **Tek satır, tam cümle:** birden çok satır yazarsanız hiçbiri saklanmaz; tercihleri ayrı ayrı yazın. Önceki mesajlar
+  saklanmadığı için "böyle devam et" ya da yalnız "Marina" yeni sohbette bir şey anlatmaz; "Hatırla: varsayılan şubem Marina" yazın.
+  "Vazgeçtim", "boş ver", "iptal" ya da kendi cümlesi olan "kaydetme" ile biten satır saklanmaz.
+- **Yalnız siz isteyince:** neyin saklanacağına sunucu karar verir, asistan yalnız kısa bir ad koyar ("rapor", "varsayılan şube").
+  Fiş, belge, araç sonucu ya da asistanın kendi yanıtı "hatırla" dese de hiçbir şey saklanmaz. "Yarın bana hatırlat"
+  hatırlatıcıdır, hafıza değil.
+- **Saklanmayanlar:** parola, PIN, kapı ve kasa kodu, anahtar, kart ve hesap numarası, IBAN, kimlik ve vergi numarası, güvenlik
+  sorusunun yanıtı, telefon ve e-posta; sunucu bunları açık bir metinle geri çevirir. İçinde "kart", "kod", "numara", "hesap",
+  "kimlik" ya da "telefon" sözüyle dört ya da daha çok haneli bir sayı geçen cümle de saklanmaz (ürün kodu da); "kod" sözünün
+  yakınında üç hane ve yıl da. Tutarı ve miktarı para birimiyle ya da binlik ayraçla yazın: "ciro hedefim 45.000 TL", "1.000
+  gram"; "kod" sözü geçen cümlede sayıyı ya da o sözü çıkarın. Ürün fiyatı, fatura tutarı ve ücret gibi panelde kaydı olan
+  bilgileri asistan hafızaya almaz, her seferinde panelden okur.
+- **Bilmeniz gereken:** "Hatırla:" dedikten sonra yazdığınız, oraya yapıştırdığınız başkasının sözü de olsa, saklanır. Ne olduğu
+  söylenmeyen bir sır (adı anılmadan yazılan bir sözcük ya da kısa bir sayı) tanınmaz. Asistan sakladığı cümleyi yanıtında söyler;
+  istemediğinizi Ayarlar'dan silersiniz.
+- **Şube tercihi yalnız yardımcıdır:** "varsayılan şubem Tuzla" ekranın üstünde seçili şubeyi değiştirmez; "Tümü" seçiliyken işlem
+  kartından önce şube yine sorulur.
+- **Sınır:** kişi başına en çok 20 kayıt, her biri en çok 160 karakter; uzun cümle kesilmez, asistan kısaltmanızı ister. Var
+  olan bir kaydın adıyla yeniden söylenen tercih onun yerine geçer ("Hatırla: artık Marina'dayım" → "varsayılan şube"); asistan
+  eski cümleyi de söyler. Aynı cümle ikinci kez yazılmaz (sondaki nokta fark etmez). Hafıza doluysa asistan bunu söyler ve bir
+  kaydın silinmesini ister.
+- **Görmek ve silmek:** Ayarlar › Asistan › Asistanın hafızası (/panel/ayarlar#asistan). Kayıtlar tek tek ya da hepsi birden silinir.
+  Asistan kendisi silemez; "bunu unut" denince bu yeri söyler. Silinen tercih açık sohbette geçtiyse o sohbette görünmeyi sürdürür:
+  yeni sohbet başlatın.
+- **Kişiye özel:** herkes yalnız kendi kayıtlarını görür ve siler. Kullanıcı silinince kayıtları da silinir.
+- **Kimde var:** yalnız yöneticide. Müdürün asistanında yoktur (Ayarlar'ı açamadığı için kaydını göremez ve silemezdi); sesli asistan
+  ve Claude bağlantısı hafızayı ne yazar ne okur.
+
+Kayıtlar tercihtir, kural değildir: yetkiyi, şubeyi ve onay kartını değiştirmez ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.21).
+
 ## Yapmadığı işler (rehber)
 
 Riskli ya da yapamadığı bir iş istenince asistan işi kendisi yapmaya çalışmaz: **İşlem rehberi**'ne bakar, ekranın
@@ -317,8 +357,10 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   araç sonuçlarının metni yazılmaz.** Sunucu günlüğüne yalnız hata kodu ve Anthropic'in istek kimliği düşer; araç ve
   işlem hatalarında hatanın yalnız adı ve kodu (`src/lib/assistant/error-tag.ts`): sorgu hatasının iletisi modelin
   girdisini ("params: …") taşıdığı için yazılmaz.
+- **Sunucuda, yalnız siz isteyince:** hafızaya aldırdığınız kısa tercihler (yukarıda Hafıza; `assistant_prefs`). Siz silene kadar
+  durur, tam yedeğe girer, işlem geçmişine yazılmaz.
 - **Anthropic'e giden:** soru, aynı sohbetteki önceki soru ve yanıtların görünen metni (en çok son 20 mesaj), açık
-  ekranın yolu ve seçili ay / gün (Sayfa bağlamı) ve araçların sonuçları (panelin verisi). Anthropic (ABD) bu isteği işler; fotoğraftan okumada olduğu gibi.
+  ekranın yolu ve seçili ay / gün (Sayfa bağlamı), hafızanızda kayıt varsa o kayıtlar ve araçların sonuçları (panelin verisi). Anthropic (ABD) bu isteği işler; fotoğraftan okumada olduğu gibi.
 
 ## Model ve maliyet
 
@@ -452,7 +494,7 @@ girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına 
 - Döngü: `src/server/ai/assistant/loop.ts` (Messages API, akışlı, `claude-sonnet-5-5`, `output_config.effort:
   "medium"`, `fallbacks: "default"` + beta `server-side-fallback-2026-07-01`; `thinking`, `temperature` ve zorunlu
   `tool_choice` gönderilmez). Önbellek: araçlar → sabit sistem istemi (`cache_control`) → değişken bağlam (tarih, şube)
-  → mesajlar (üst düzey otomatik önbellek). Tek istekteki araç döngüsünde asistanın içeriği (düşünme blokları dahil)
+  → hafıza (yalnız kaydı olanda, önbellek işaretsiz ayrı blok) → mesajlar (üst düzey otomatik önbellek). Tek istekteki araç döngüsünde asistanın içeriği (düşünme blokları dahil)
   değiştirilmeden geri gönderilir; bütün araç sonuçları tek mesajda, hata `is_error: true` ile. Önceki turlar yalnız
   görünen metin olarak gider: düşünme bloğu taşımadıkları için Sonnet 5.5'in geçmiş denetimi sorun çıkarmaz.
 - Araçlar: `src/server/ai/assistant/tool-defs.ts` (MCP'nin on aracı aynen + `panel_rehberi`, `parasut_bekleyenler`),
@@ -480,6 +522,9 @@ girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına 
   anlamı), işlemler (bir yanıtta en çok bir işlem aracı, riskli işte rehber), araç seçimi (hangi soru hangi araç), takip
   önerilerinin biçimi, AsilPOS, ekranlar, kavramlar. İstem **bayt bayt sabittir**: tarih, şube, açık ekran ve efor
   değişken blokta ya da isteğin kendisinde; testi `tests/asistan-gelismis.test.ts`.
+- Hafıza: kurallar ve isteğe giren blok `src/lib/assistant/hafiza.ts` (saf), araç `src/server/ai/assistant/hafiza-tool.ts`
+  (`hafiza_ekle`), kayıt `src/server/asistan-hafiza.ts`, silme eylemleri `src/server/actions/asistan-hafiza.ts`, Ayarlar'daki liste
+  `src/app/panel/ayarlar/asistan-hafiza.tsx`. Testleri `tests/asistan-hafiza.test.ts`, `tests/asistan-hafiza-db.test.ts`.
 - Kapı ve kayıt: `src/server/ai/claude.ts` (`assistantStatus`, `startAssistantCall`, `finishAssistantCall`).
 - Ekran: `src/components/panel/assistant/` (düğme ve pencere, güvenli markdown; panel düzenine bir kez eklenir,
   `src/app/panel/layout.tsx`). Açık / kapalı durumu `assistant-open.ts` (alt menünün sekmesi ile asistan ayrı ağaçlarda;

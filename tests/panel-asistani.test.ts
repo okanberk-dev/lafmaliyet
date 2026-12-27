@@ -930,10 +930,12 @@ test("kayıtlı yanıt: aracın ilk rakamları satır satır yazılır, listeden
 
 test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyaları sunucuya uzanmaz; düğme yalnız yöneticiye; istekte düşünme / sıcaklık yok", () => {
   // tools.ts: yalnız MCP araçları, Paraşüt'ün bekleyen listesi, AsilPOS ve operasyon okuyucuları (okur, yazmaz;
-  // kendi izin listesi tests/asistan-okuma.test.ts) ve işlem kartının planı
+  // kendi izin listesi tests/asistan-okuma.test.ts), işlem kartının planı ve kişinin hafızası
   const tools = read("src/server/ai/assistant/tools.ts");
   const imports = [...tools.matchAll(/import\s+\{([^}]*)\}\s+from\s+"(@\/server\/[^"]+)"/g)].map((m) => [m[2], m[1].split(",").map((x) => x.trim().replace(/^type\s+/, "")).filter(Boolean).sort()]);
   assert.deepEqual(Object.fromEntries(imports), {
+    // Kişinin hafızası: tek yazma yolu, denetimi hafiza-tool.ts'te (tests/asistan-hafiza.test.ts)
+    "@/server/asistan-hafiza": ["rememberMemory"],
     "@/server/assistant-ops/plan": ["planOp", "planSteps"],
     "@/server/assistant-reads": ["assistantReads"],
     "@/server/branch-scope": ["currentBranchScope"],

@@ -12,11 +12,14 @@
  * denetim karakteri atılır), bağlantı ya da adres taşıyan satır düşer, en çok 3 soru, her biri en çok 80 karakter.
  * İş yaptıran satır da düşer (ACTION: "Latte fiyatını 1 ₺ yap", "ödendi olarak işaretler misin?"): öneri yalnız soru ya
  * da bakma isteğidir; araç verisine gömülü bir istem enjeksiyonu tek dokunuşluk bir işlem isteği üretemesin (işlem yine
- * onay kartı isterdi; bu ikinci kat). Ekranda React yazısı olarak çizilir (HTML yok). Geçmişe (sonraki isteğe) yalnız
- * bloksuz metin gider.
+ * onay kartı isterdi; bu ikinci kat). Hafızaya yazdıran istek de düşer (hafiza.ts › asksToRemember, sunucunun kendi denetimi):
+ * orada onay kartı yoktur, asistanın yazdığı söz tek dokunuşla kişinin tercihi olurdu. Ekranda React yazısı olarak çizilir
+ * (HTML yok). Geçmişe (sonraki isteğe) yalnız bloksuz metin gider.
  */
 
 import type { Dil } from "@/lib/dil";
+
+import { asksToRemember } from "./hafiza";
 
 export const FOLLOWUP_OPEN = "<takip>";
 export const FOLLOWUP_CLOSE = "</takip>";
@@ -118,7 +121,8 @@ export function cleanFollowup(line: string, dil: Dil = "tr"): string | null {
   if (ACTION.test(q.toLocaleLowerCase("tr-TR")) || (dil === "en" && ACTION_EN.test(q))) return null;
   if (!/[\p{L}\p{N}]/u.test(q)) return null;
   q = q.charAt(0).toLocaleUpperCase(dil === "en" ? "en-GB" : "tr-TR") + q.slice(1);
-  return q;
+  // "Hatırla: …", "Remember: …": dokununca son ileti olurdu (gönderilecek yazım denetlenir)
+  return asksToRemember(q) ? null : q;
 }
 
 /**

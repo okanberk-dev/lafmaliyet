@@ -17,10 +17,10 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Yayındaki panel | 0.184.0 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü; göç 0161'e kadar) |
-| **Yayın düşerse** | Önce `https://ladmin.laffogato.net/api/health`: `db: down` ise neden kod değildir, derleme veritabanına bağlanamıyordur (27 Aralık'ta #659 ve #660 böyle düştü). Veritabanı dönene kadar panel PR'ı birleştirilmez; kota ve plan sahibindir (docs/BILDIRIMLER.md › Panel kapalıyken dış izleme ve veritabanı kotası) |
+| Ana daldaki panel | 0.185.0 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar: 27 Aralık 14:00'te hâlâ 0.177.0'dı, çünkü veritabanı kapalıydı ve sonraki yayınlar düştü |
+| **Yayın düşerse** | Önce `https://ladmin.laffogato.net/api/health`: `db: down` ise neden kod değildir, derleme veritabanına bağlanamıyordur (27 Aralık'ta #659, #660 ve #662 böyle düştü; canlıda eski sürüm kalır, bozulmaz). Temiz iş yine ana dala gider (sahip, 27 Aralık 2026). Veritabanı dönünce yalnız **en son** yayın yenilenir: sıradaki birleştirme ya da Vercel'de "Redeploy"; hepsi birlikte çıkar. Kota ve plan sahibindir (docs/BILDIRIMLER.md › Panel kapalıyken dış izleme ve veritabanı kotası) |
 | Yayındaki kasa | 0.131.0 (#472, Uzaktan'da panel erişiminin geçmişi; göç 0045'e kadar) |
-| Açık PR, yarım iş | Yok. Yarım dal: T26'da yazılı |
+| Açık PR, yarım iş | Yok |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
 | Sıradaki iş | aşağıdaki tablonun 1. satırı (T18) |
 <!-- /durum -->
@@ -73,15 +73,14 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
 | 1 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 2 | T26 | panel | Asistan söyleneni hatırlar; kullanıcı görür ve siler | KALAN. Kodu yarım duruyor: `as1-8-kalici-izin-hafiza` dalı (21 Aralık, ana dala girmedi). Yalnız hafıza yarısı alınır, göç yeniden üretilir; "sormadan yapma" yarısı sahipte |
-| 3 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 4 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 5 | T20 | panel | Ana şubenin ileri tarihli fiyatı siteye gider | KALAN. Riskli; site bunu kabul etmiyorsa yapılmaz |
-| 6 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 7 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 8 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 2 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
+| 3 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
+| 4 | T20 | panel | Ana şubenin ileri tarihli fiyatı panel kipindeki kasaya da tam anında gider; ürünün site bağı kaldırılınca plan kaybolmaz | KALAN. Siteye gitme kısmı 3 Aralık'tan beri var. Kasalar panel kipine geçmeden önce yapılır |
+| 5 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 6 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 7 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T19 (#652), T21 (#653), T22, T23, T27, T29 (#471) ve İngilizcenin P1–P5 dilimleri.
+Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T19 (#652), T21 (#653), T22, T23, T26, T27, T29 (#471) ve İngilizcenin P1–P5 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası
@@ -96,6 +95,8 @@ bırakıyordu.
 
 ### Mağazada denenecekler (sahip)
 
+- Asistanın hafızası (panel 0.185.0): "Hatırla: raporlar kısa olsun" de, yeni sohbette rapor iste; "Hatırla: wifi parolası kahve"
+  geri çevrilmeli; "Bunu unut" deyince asistan Ayarlar › Asistan'ı göstermeli.
 - Etiket: bütün satırlar açıkken küçük yazılar okunuyor mu, barkod ilk okutmada geçiyor mu.
 - Etiketin kendi boyu (kasa 0.127.0): "Başka boy" ile ruloya uyan ölçü, kesiksiz ve ortalı çıkıyor mu; büyük etikette parçalar
   arasında çizgi var mı. Fiyatı değişen birkaç üründe listeden toplu basma (kasa 0.128.0).
@@ -123,7 +124,7 @@ bırakıyordu.
 Liste KALAN §3'te; küçük kümelerle, önerisiyle birlikte sorulur. Bekleyenler: kontrol listesi hatırlatmasının
 saatini Vercel'in zamanlayıcısı da başlatsın mı (`vercel.json`, yayın ayarı; bugün açık panel sekmesi, yedekte GitHub başlatır, GitHub
 saatlerce gecikebiliyor; kod üçüncü bir tetiğe hazır, hatırlatma yine bir kez gider),
-asistanın sormadan iş yapması (T26'nın öbür yarısı), iki deponun `AGENTS.md`'sine eklenecek cümleler.
+asistanın sormadan iş yapması (`as1-8-kalici-izin-hafiza` dalının öbür yarısı; hafıza yarısı 0.185.0'da), iki deponun `AGENTS.md`'sine eklenecek cümleler.
 
 ## 0. Nasıl devam edilir
 

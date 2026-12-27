@@ -149,7 +149,7 @@ sözleşmeye kalıcı izin verilmez.
 
 ### 4.10 Hafıza (G10)
 
-`assistant_prefs` kişi başına küçük anahtar-değer (varsayılan şube, "Mehmet = Mehmet Y."), sohbette "bunu hatırla" ile eklenir,
+`assistant_prefs` kişi başına küçük anahtar-değer (varsayılan şube, "Mehmet = Mehmet Y."), sohbette "Hatırla: …" satırıyla eklenir,
 Ayarlar › Asistan'da listelenir ve silinir; istem önbelleğini bozmamak için ayrı, kısa bir sistem bloğu olarak gider.
 
 ### 4.11 Model ve maliyet (G11)

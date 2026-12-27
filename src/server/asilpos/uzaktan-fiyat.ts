@@ -75,7 +75,7 @@ import { UserError } from "@/server/user-error";
  * - `fiyat`: bir kalemin şubedeki fiyatı, Hemen ya da bir andan (ör. Yarın 05:00). Yazım panelin bugünkü çekirdekleriyle:
  *   sitesiz (panel) kalemde her şubede (Tuzla dahil) panelin şube fiyatı satırı (`writePanelBranchPrice`, menü kilidi
  *   altında); siteli kalemde ana şube dışı şubede önce sitenin şube fiyatı (`writeBranchPrice`); ana şubede (Tuzla) siteli
- *   kalemin fiyatı tabandır: önce site, sonra panel (`writeSalePrice`, kaynak "Uzaktan'dan"), yalnız Hemen. Kim: panelin
+ *   kalemin fiyatı tabandır: önce site, sonra panel (`writeSalePrice`, kaynak "Uzaktan'dan"); ileri an aşağıda. Kim: panelin
  *   kullanıcısının adı + " (Uzaktan)". Çekirdekler menü işaretini oynatır; kasa fiyatı bugünkü yollarla alır.
  * - Yetki her istekte panelde yeniden denetlenir: `actor.email` etkin bir yönetici (`users.role = admin`) olmalı ve
  *   Uzaktan'daki rolü sahip ya da yönetici. Uzaktan'a güvenilmez.

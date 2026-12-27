@@ -1135,6 +1135,13 @@
       "when": 1798362004747,
       "tag": "0161_telefon_kontrol_bildirimi",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1798365438225,
+      "tag": "0162_asistan_hafizasi",
+      "breakpoints": true
     }
   ]
 }
