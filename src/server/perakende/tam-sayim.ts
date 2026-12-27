@@ -114,8 +114,9 @@ export const okunanFark = sql<number | null>`coalesce(${s.magazaStokBelgeSatirla
  * - yanıt yazılırken geri çekilmiş belgeyi kasa meğer uygulamış, haberi sonra geldi: kural o belgeyi görmedi, ürün ayrılmamış olabilir;
  * - denemede uygulanmış belge yanıttan sonra gerçek oldu (stok-devir.ts): kural onu da görmedi.
  * Yazımlar sıralıdır ve anları da o sırayla büyür (stok-belgesi.ts `bildirimSirasi`, `siradakiAn`): hangisinin önce yazıldığı kesindir.
- * Haberin geldiği an `updated_at`tır; `uygulandi_at` kasanın uyguladığı andır. Hiç ürün ayrılmayan sayımda (bölümü olmayan depo,
- * deneme kipi) yeni yanıt eskisinin aynısı olurdu: sorulmaz
+ * Hepsinde haberin yazıldığı ana (`updated_at`) bakılır; kasanın uyguladığı an (`uygulandi_at`) kasanın saatidir, sıra ondan
+ * okunmaz. Devrin andığı belge yanıtta görülmüş olabilir: o zaman bir kez boşuna sorulur. Hiç ürün ayrılmayan sayımda (bölümü
+ * olmayan depo, deneme kipi) yeni yanıt eskisinin aynısı olurdu: sorulmaz
  */
 export async function ayrilanlarEskidi(tx: Exec, b: Belge): Promise<boolean> {
   if (!bakilir(b) || !b.sonucAt || b.egitim) return false;
@@ -127,8 +128,9 @@ export async function ayrilanlarEskidi(tx: Exec, b: Belge): Promise<boolean> {
     join magaza_stok_belge_satirlari c on c.belge_id = ${b.id} and c.urun_id = r.urun_id and not c.sayilmadi and not c.kasada_yok and c.beklenen is not null
     where ${sayimSurerken(b)}
       and case when x.durum = 'geri_cekildi' then c.fark is null and x.geri_cekildi_at > ${an}
-        when x.geri_cekildi_at <= ${an} or x.gercek_oldu_at is not null and x.updated_at > ${an} then r.uygulanmadi is null and x.updated_at > ${an}
-        else c.fark is null and (r.uygulanmadi is not null and x.updated_at > ${an} or x.uygulandi_at > ${an} and x.an <= c.ilk_okutma) end
+        else x.updated_at > ${an} and case when x.geri_cekildi_at <= ${an} then r.uygulanmadi is null
+          when x.gercek_oldu_at is not null then r.uygulanmadi is null or c.fark is null
+          else c.fark is null and (r.uygulanmadi is not null or x.an <= c.ilk_okutma) end end
     limit 1`)) as unknown as unknown[];
   return rows.length > 0 && (await depolarinBolumleri(tx, b.branchId, [b.depoId], "tr")).length > 0;
 }
