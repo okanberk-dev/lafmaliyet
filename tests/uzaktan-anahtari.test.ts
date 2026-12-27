@@ -204,7 +204,7 @@ describe("panelin ekranları ve uyum raporu", () => {
     const uc = read("src/app/api/panel/pos/baglanti/route.ts");
     assert.ok(uc.includes("dagitilanBaglantilar(process.env, { site, sube: uzaktanSubesi })"));
     assert.ok(uc.includes("if (rapor.guncel && ortakAnahtarli) after("), "kendi anahtarlı kasa ortak değerlerin raporuna yazılmaz");
-    assert.ok(read("src/components/sube-ekleme/sube-ekleme-client.tsx").includes("UZAKTAN_BEKLENIYOR"), "Şubeler ve kasalar satırı");
+    assert.ok(read("src/components/sube-ekleme/sube-ekleme-client.tsx").includes("useMetin(uzaktanAnahtariMetin).bekleniyor"), "Şubeler ve kasalar satırı");
     for (const f of ["src/components/sube-ekleme/sube-ekleme-client.tsx", "src/components/konsol-sihirbaz/kasa-tasi.tsx"]) assert.ok(read(f).includes('<UzaktanAnahtariNotu uzaktan={sonuc.uzaktan} ekran="kurulum" />'), f);
     assert.ok(read("src/app/yonetim/(konsol)/sube/[id]/page.tsx").includes('<UzaktanAnahtariNotu uzaktan={v.uzaktan} ekran="sube" />'));
     assert.ok(read("src/app/panel/hesap/page.tsx").includes("uzaktanAnahtariBekliyor("));

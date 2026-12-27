@@ -604,7 +604,7 @@ export async function loadLedgerOutflows(a: {
   const bySite = new Map<string, number>();
   for (const p of ds.products) if (p.siteMenuId && p.siteMenuSlot) bySite.set(siteSlotKey(p.siteMenuId, p.siteMenuSlot), p.id);
   const index = createPosMappingIndex(mappings);
-  const legacyKeys = new Set(mappings.filter((m) => m.legacy).map((m) => posMatchKey(m.posName)));
+  const legacyKeys = new Set(baglanir ? mappings.filter((m) => m.legacy).map((m) => posMatchKey(m.posName)) : []);
   const isLegacy = (posName: string) => legacyKeys.has(posMatchKey(posName));
   const settingsBase = ds.settingsBase ?? ds.settings;
   const siteIndex = buildSiteLinkIndex(ds.products);

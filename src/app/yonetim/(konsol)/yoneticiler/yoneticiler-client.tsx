@@ -7,9 +7,12 @@ import { toast } from "sonner";
 import { generatePassword, linkReason, type AccessInfo } from "@/app/panel/kullanicilar/access";
 import { AccessSheet } from "@/app/panel/kullanicilar/access-sheet";
 import { CloseGuardFooter } from "@/app/panel/kullanicilar/close-guard";
+import { erisimMetin } from "@/app/panel/kullanicilar/erisim-metin";
+import { kullanicilarMetin } from "@/app/panel/kullanicilar/kullanicilar-metin";
 import { PasswordField } from "@/app/panel/kullanicilar/password-field";
-import { STEP_UP_CLOSING, stepUpText, type StepUpText } from "@/app/panel/kullanicilar/step-up-text";
+import { stepUpText, type StepUpText } from "@/app/panel/kullanicilar/step-up-text";
 import type { UserRow } from "@/app/panel/kullanicilar/users-client";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +21,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/icon-tile";
+import { useKitMetni } from "@/components/ui/kit-dili";
 import { EmptyState } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
@@ -25,16 +29,16 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { KapsamAlani } from "@/components/yonetici-kapsami/kapsam-alani";
 import { KapsamRozetleri } from "@/components/yonetici-kapsami/rozetler";
 import { twoFactorRequiredFor } from "@/lib/admin-security";
-import { ASIL_ADRES_KAYNAGI_METNI, ASIL_EPOSTA_SABIT, ASIL_HER_SUBE, ASIL_YONETICI } from "@/lib/asil-yonetici";
-import { ROLES, type Role } from "@/lib/constants";
+import { ASIL_EPOSTA_SABIT, type asilAdresKaynagi } from "@/lib/asil-yonetici";
+import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
+import { cozHata } from "@/lib/dil/hata";
+import { rolMetin } from "@/lib/rol-metin";
 import type { AssignableRole } from "@/lib/roles";
 import { passwordProblem } from "@/lib/password-rules";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
 import {
   BOS_KAPSAM_TASLAGI,
-  BUTUN_SUBELER,
-  KAPSAM_ALANI,
   kapanacakBaglanti,
   kapsamOnayi,
   kapsamParmakIzi,
@@ -47,9 +51,13 @@ import {
   type KapsamTaslagi,
   type KutukSatiri,
 } from "@/lib/yonetici-kapsami";
+import { kapsamAlaniMetin } from "@/lib/yonetici-kapsami-metin";
+import { yoneticiMetin } from "@/lib/yonetici-metin";
 import { createAccessLink } from "@/server/actions/invites";
 import { createUser, deleteUser, resetUserTwoFactor, saveUser, setUserActive, signOutUserEverywhere, unlockUser } from "@/server/actions/settings";
 import { yoneticiKapsaminiKaydet } from "@/server/actions/yonetici-kapsami";
+
+import { yoneticilerMetin } from "./yoneticiler-metin";
 
 /*
  * Yönetim konsolu › Yöneticiler (docs/ROLLER.md › Yönetici hesapları). Küçük bir liste: ladmin › Kullanıcılar'ın büyük
@@ -99,8 +107,6 @@ type Soru =
   | { tur: "duzenle"; u: UserRow; name: string; email: string }
   | { tur: "ekle"; name: string; email: string; mode: "password" | "invite"; password: string; active: boolean; kapsam: KapsamSecimi };
 
-const close = (...cumleler: string[]) => [...cumleler, STEP_UP_CLOSING].join(" ");
-
 export function Yoneticiler({
   meId,
   yoneticiler,
@@ -122,11 +128,17 @@ export function Yoneticiler({
   /** Yönetici olmayan hesapların bekleyen bağlantıları, şubesine göre sayı (daraltma onayı) */
   bekleyenBaglantilar: Record<string, number>;
   /** Asıl yöneticinin adresi nereden okunuyor */
-  asilAdres: keyof typeof ASIL_ADRES_KAYNAGI_METNI;
+  asilAdres: ReturnType<typeof asilAdresKaynagi>;
   emailConfigured: boolean;
   twoFactorRequired: boolean;
   hesabim: string;
 }) {
+  const dil = useDil();
+  const m = useMetin(yoneticilerMetin);
+  const k = useMetin(kullanicilarMetin);
+  const y = useMetin(yoneticiMetin);
+  const roller = useMetin(rolMetin);
+  const kendiParolaniz = useMetin(erisimMetin).onay.kendiParolaniz;
   const [secili, setSecili] = useState<number | null>(null);
   const [ekle, setEkle] = useState(false);
   const [ver, setVer] = useState(false);
@@ -140,60 +152,55 @@ export function Yoneticiler({
 
   /** Parola penceresinin metni (onay metinleri ladmin › Kullanıcılar'la aynı) */
   function metin(q: Soru): StepUpText {
+    const close = (cumle: string) => `${cumle} ${kendiParolaniz}`;
     switch (q.tur) {
       case "erisim":
-        return stepUpText({ kind: "toggle", name: q.u.name, active: q.active, invite: q.u.invite });
+        return stepUpText({ kind: "toggle", name: q.u.name, active: q.active, invite: q.u.invite }, dil);
       case "baglanti":
-        return stepUpText({ kind: "link", user: q.u });
+        return stepUpText({ kind: "link", user: q.u }, dil);
       case "ikiAdim":
-        return stepUpText({ kind: "2fa", required: twoFactorRequiredFor("admin", twoFactorRequired) });
+        return stepUpText({ kind: "2fa", required: twoFactorRequiredFor("admin", twoFactorRequired) }, dil);
       case "sil":
-        return stepUpText({ kind: "delete", name: q.u.name });
+        return stepUpText({ kind: "delete", name: q.u.name }, dil);
       case "kilit":
         return {
-          title: `${q.u.name}: hesap kilidi açılsın mı?`,
-          description: close("Hatalı denemelerle başlayan kilit ve cihazlardaki kilitler kalkar."),
-          confirmLabel: "Kilidi aç",
+          title: m.onay.kilit.baslik(q.u.name),
+          description: close(m.onay.kilit.metin),
+          confirmLabel: k.duzenle.kilidiAc,
           danger: false,
         };
       case "cikis":
         return {
-          title: `${q.u.name}: bütün oturumları kapatılsın mı?`,
-          description: close("Bütün cihazlarda çıkış yapar ve yeniden giriş yapması gerekir."),
-          confirmLabel: "Oturumları kapat",
+          title: m.onay.cikis.baslik(q.u.name),
+          description: close(m.onay.cikis.metin),
+          confirmLabel: k.duzenle.oturumDugme,
           danger: true,
         };
       case "ekle":
         return {
-          ...stepUpText({ kind: "create", name: q.name, mode: q.mode }),
-          description: close(
-            q.kapsam.tur === "tum"
-              ? `Yönetici maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. ${KAPSAM_ALANI.ETIKET}: ${BUTUN_SUBELER}.`
-              : `Yönetici ${yalnizSubeleri(q.kapsam, kapsamSubeleri)} görür; gördüğü şubelerde her şeyi görür ve değiştirir.`,
-          ),
+          ...stepUpText({ kind: "create", name: q.name, mode: q.mode }, dil),
+          description: close(q.kapsam.tur === "tum" ? m.onay.ekle.hepsi : m.onay.ekle.secili(yalnizSubeleri(q.kapsam, kapsamSubeleri, dil))),
         };
       case "al":
         return {
-          title: `${q.u.name} yöneticilikten alınsın mı?`,
-          description: close(`${q.u.name} artık yönetici olmayacak; rolü ${ROLES[q.role]} olur ve açık oturumları kapanır.`),
-          confirmLabel: "Yöneticiliği al",
+          title: m.onay.al.baslik(q.u.name),
+          description: close(m.onay.al.metin(q.u.name, roller[q.role])),
+          confirmLabel: m.onay.al.dugme,
           danger: true,
         };
       case "duzenle":
-        return stepUpText({ kind: "save", user: q.u, changes: ["email"], name: q.name, email: q.email });
+        return stepUpText({ kind: "save", user: q.u, changes: ["email"], name: q.name, email: q.email }, dil);
       case "ver":
         return {
-          title: `${q.a.name} yönetici yapılsın mı?`,
+          title: m.onay.ver.baslik(q.a.name),
           description: close(
-            q.kapsam.tur === "tum"
-              ? `${q.a.name} (${ROLES[q.a.role]}) yönetici olacak: bütün şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır.`
-              : `${q.a.name} (${ROLES[q.a.role]}) yönetici olacak ve ${yalnizSubeleri(q.kapsam, kapsamSubeleri)} görecek; gördüğü şubelerde her şeyi görür. Açık oturumları kapanır.`,
+            q.kapsam.tur === "tum" ? m.onay.ver.hepsi(q.a.name, roller[q.a.role]) : m.onay.ver.secili(q.a.name, roller[q.a.role], yalnizSubeleri(q.kapsam, kapsamSubeleri, dil)),
           ),
-          confirmLabel: "Yönetici yap",
+          confirmLabel: m.onay.ver.dugme,
           danger: false,
         };
       case "kapsam": {
-        const o = kapsamOnayi(q.u.name, q.kapsam, kapsamSubeleri, kapanacakBaglanti(bekleyenBaglantilar, q.once, q.kapsam, kapsamSubeleri));
+        const o = kapsamOnayi(q.u.name, q.kapsam, kapsamSubeleri, kapanacakBaglanti(bekleyenBaglantilar, q.once, q.kapsam, kapsamSubeleri), dil);
         return { title: o.baslik, description: close(o.govde), confirmLabel: o.dugme, danger: o.tehlike };
       }
     }
@@ -208,7 +215,7 @@ export function Yoneticiler({
     switch (q.tur) {
       case "erisim": {
         const r = await setUserActive(q.u.id, q.active, confirm);
-        if (r.ok) toast.success(q.active ? `${q.u.name} yeniden aktif` : `${q.u.name} pasif yapıldı`);
+        if (r.ok) toast.success(q.active ? k.liste.yenidenAktif(q.u.name) : k.liste.pasifYapildi(q.u.name));
         else hata = r.error;
         break;
       }
@@ -220,25 +227,25 @@ export function Yoneticiler({
       }
       case "ikiAdim": {
         const r = await resetUserTwoFactor(q.u.id, confirm);
-        if (r.ok) toast.success("İki adımlı doğrulama kapatıldı");
+        if (r.ok) toast.success(k.duzenle.ikiAdimKapandi);
         else hata = r.error;
         break;
       }
       case "sil": {
         const r = await deleteUser(q.u.id, confirm);
-        if (r.ok) toast.success(`${q.u.name} silindi`);
+        if (r.ok) toast.success(k.duzenle.silindi(q.u.name));
         else hata = r.error;
         break;
       }
       case "kilit": {
         const r = await unlockUser(q.u.id, confirm);
-        if (r.ok) toast.success("Hesap kilidi açıldı");
+        if (r.ok) toast.success(k.duzenle.kilitAcildi);
         else hata = r.error;
         break;
       }
       case "cikis": {
         const r = await signOutUserEverywhere(q.u.id, confirm);
-        if (r.ok) toast.success("Oturumları kapatıldı");
+        if (r.ok) toast.success(k.duzenle.oturumlarKapandi);
         else hata = r.error;
         break;
       }
@@ -246,7 +253,7 @@ export function Yoneticiler({
         const { u } = q;
         const seen = { name: u.name, email: u.email, role: u.role, active: u.active, branchId: null };
         const r = await saveUser({ id: u.id, name: u.name, email: u.email, role: q.role, active: u.active, branchId: q.branchId, seen }, confirm);
-        if (r.ok) toast.success(`${u.name} artık ${ROLES[q.role]}`);
+        if (r.ok) toast.success(m.bildirim.artikRolu(u.name, roller[q.role]));
         else hata = r.error;
         break;
       }
@@ -254,13 +261,13 @@ export function Yoneticiler({
         const { a } = q;
         const seen = { name: a.name, email: a.email, role: a.role, active: a.active, branchId: a.branchId };
         const r = await saveUser({ id: a.id, name: a.name, email: a.email, role: "admin", active: a.active, branchId: null, kapsam: q.kapsam, seen }, confirm);
-        if (r.ok) toast.success(`${a.name} yönetici yapıldı`);
+        if (r.ok) toast.success(m.bildirim.yoneticiYapildi(a.name));
         else hata = r.error;
         break;
       }
       case "kapsam": {
         const r = await yoneticiKapsaminiKaydet(q.u.id, q.kapsam, kapsamParmakIzi(q.once), confirm);
-        if (r.ok) toast.success(`Şubeler kaydedildi; ${q.u.name} yeniden giriş yapacak.`);
+        if (r.ok) toast.success(m.bildirim.subelerKaydedildi(q.u.name));
         else hata = r.error;
         break;
       }
@@ -297,7 +304,7 @@ export function Yoneticiler({
     const { u } = q;
     const seen = { name: u.name, email: u.email, role: u.role, active: u.active, branchId: null };
     const r = await saveUser({ id: u.id, name: q.name, email: q.email, role: "admin", active: u.active, branchId: null, seen }, confirm);
-    if (r.ok) toast.success(q.email === u.email ? "Ad kaydedildi" : "Ad ve e-posta kaydedildi", r.data.notice ? { description: r.data.notice } : undefined);
+    if (r.ok) toast.success(q.email === u.email ? m.bildirim.adKaydedildi : m.bildirim.adVeEpostaKaydedildi, r.data.notice ? { description: r.data.notice } : undefined);
     return r;
   }
 
@@ -316,22 +323,22 @@ export function Yoneticiler({
     <Card id="yoneticiler">
       <CardHeader
         icon={<Users />}
-        title="Yönetici hesapları"
-        description="Yönetici, gördüğü şubelerde her şeyi görür ve değiştirir. Bütün şubeleri gören yönetici işletmenin tamamını görür. Her işlem kendi parolanızı ister."
+        title={m.liste.baslik}
+        description={m.liste.aciklama}
         actions={
           <div className="flex flex-wrap gap-2 max-sm:w-full">
             <Button onClick={() => setEkle(true)} className="max-sm:flex-1">
-              <UserPlus size={16} /> Yönetici ekle
+              <UserPlus size={16} /> {m.liste.ekle}
             </Button>
             <Button variant="secondary" onClick={() => setVer(true)} className="max-sm:flex-1">
-              <KeyRound size={16} /> Yöneticilik ver
+              <KeyRound size={16} /> {m.liste.ver}
             </Button>
           </div>
         }
         actionsClassName="max-sm:w-full"
       />
       {yoneticiler.length ? (
-        <ul className="flex flex-col gap-2 px-3 pb-3" aria-label="Yöneticiler">
+        <ul className="flex flex-col gap-2 px-3 pb-3" aria-label={m.liste.ad}>
           {yoneticiler.map((u) => {
             const ben = u.id === meId;
             return (
@@ -340,25 +347,25 @@ export function Yoneticiler({
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="font-semibold break-words text-ink">
                     {u.name}
-                    {ben ? <span className="ml-1.5 text-xs font-normal text-ink-mute">(siz)</span> : null}
+                    {ben ? <span className="ml-1.5 text-xs font-normal text-ink-mute">{k.liste.siz}</span> : null}
                   </p>
                   <p className="text-[13px] wrap-anywhere text-ink-mute">{u.email}</p>
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                    {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
-                    <KapsamRozetleri kapsam={u.kapsam} />
+                    {u.anaAdmin ? <Badge tone="violet">{y.asilYonetici}</Badge> : null}
+                    <KapsamRozetleri kapsam={u.kapsam} dil={dil} />
                     <Durum u={u} />
                     {u.invite === "none" ? <IkiAdim on={u.twoFactor} /> : null}
-                    <span className="text-xs text-ink-mute tabular">{sonGiris(u)}</span>
+                    <span className="text-xs text-ink-mute tabular">{sonGiris(u, k.giris)}</span>
                   </p>
-                  {u.anaAdmin ? <p className="mt-1 text-xs text-ink-mute">{ASIL_HER_SUBE}</p> : null}
+                  {u.anaAdmin ? <p className="mt-1 text-xs text-ink-mute">{y.herSube}</p> : null}
                 </div>
                 {ben ? (
-                  <a href={hesabim} className={buttonClass("ghost", "sm", "max-sm:w-full")}>
-                    Kendi hesabınız: Asil yönetim paneli › Hesabım <ExternalLink className="size-3.5" aria-hidden />
+                  <a href={hesabim} className={buttonClass("ghost", "sm", "max-sm:h-auto max-sm:min-h-11 max-sm:w-full max-sm:py-2 max-sm:whitespace-normal")}>
+                    {m.liste.kendiHesabiniz} <ExternalLink className="size-3.5 shrink-0" aria-hidden />
                   </a>
                 ) : (
-                  <Button variant="secondary" size="sm" className={`${TAP} max-sm:w-full sm:pointer-fine:h-9`} onClick={() => setSecili(u.id)} aria-label={`${u.name}: işlemler`}>
-                    İşlemler
+                  <Button variant="secondary" size="sm" className={`${TAP} max-sm:w-full sm:pointer-fine:h-9`} onClick={() => setSecili(u.id)} aria-label={m.liste.islemleri(u.name)}>
+                    {m.liste.islemler}
                   </Button>
                 )}
               </li>
@@ -366,9 +373,9 @@ export function Yoneticiler({
           })}
         </ul>
       ) : (
-        <EmptyState icon={<Users />} title="Yönetici yok" description="Yönetici ekle ile ilk hesabı açın." />
+        <EmptyState icon={<Users />} title={m.liste.bos.baslik} description={m.liste.bos.metin} />
       )}
-      <p className="px-5 pb-4 text-xs leading-5 text-ink-mute">{ASIL_ADRES_KAYNAGI_METNI[asilAdres]}</p>
+      <p className="px-5 pb-4 text-xs leading-5 text-ink-mute">{y.adresKaynagi[asilAdres]}</p>
       {acik ? (
         <YoneticiPenceresi
           u={acik}
@@ -404,47 +411,49 @@ export function Yoneticiler({
   );
 }
 
-function sonGiris(u: UserRow) {
-  if (u.invite === "pending") return "Davet bekliyor";
-  if (u.invite === "expired") return "Davet süresi doldu";
-  return `Son giriş: ${u.lastLoginAt ?? "hiç girmedi"}`;
+function sonGiris(u: UserRow, m: typeof kullanicilarMetin.tr.giris) {
+  if (u.invite === "pending") return m.davetBekliyor;
+  if (u.invite === "expired") return m.davetDoldu;
+  return u.lastLoginAt ? m.son(u.lastLoginAt) : m.sonYok;
 }
 
 /** Hesabın durumu (kilitli, pasif, davet bekliyor, aktif); şubenin sayfası da aynısını gösterir */
 export function Durum({ u }: { u: UserRow }) {
+  const { rozet, giris } = useMetin(kullanicilarMetin);
   if (u.locked)
     return (
       <Badge dot tone="red">
-        {u.locked === "device" ? "Bir cihazda kilitli" : "Kilitli"}
+        {u.locked === "device" ? rozet.cihazdaKilitli : rozet.kilitli}
       </Badge>
     );
   if (!u.active)
     return (
       <Badge dot tone="gray">
-        Pasif
+        {rozet.pasif}
       </Badge>
     );
   if (u.invite !== "none")
     return (
       <Badge dot tone="amber">
-        {u.invite === "pending" ? "Davet bekliyor" : "Davet süresi doldu"}
+        {u.invite === "pending" ? giris.davetBekliyor : giris.davetDoldu}
       </Badge>
     );
   return (
     <Badge dot tone="green">
-      Aktif
+      {rozet.aktif}
     </Badge>
   );
 }
 
 function IkiAdim({ on }: { on: boolean }) {
+  const m = useMetin(yoneticilerMetin).liste;
   return on ? (
     <span className="inline-flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-good-ink">
-      <ShieldCheck size={15} aria-hidden /> İki adımlı açık
+      <ShieldCheck size={15} aria-hidden /> {m.ikiAdimAcik}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 text-[13px] whitespace-nowrap text-ink-mute">
-      <ShieldOff size={15} aria-hidden /> İki adımlı kapalı
+      <ShieldOff size={15} aria-hidden /> {m.ikiAdimKapali}
     </span>
   );
 }
@@ -474,13 +483,20 @@ function YoneticiPenceresi({
   onKilit: () => void;
   onCikis: () => void;
 }) {
+  const dil = useDil();
+  const m = useMetin(yoneticilerMetin);
+  const k = useMetin(kullanicilarMetin);
+  const y = useMetin(yoneticiMetin);
+  const alan = useMetin(kapsamAlaniMetin);
+  const roller = useMetin(rolMetin);
+  const kapat = useKitMetni().kapat;
   const [rol, setRol] = useState<YeniAltRol | null>(null);
   const [sube, setSube] = useState("");
   const [ad, setAd] = useState(u.name);
   const [eposta, setEposta] = useState(u.email);
   const adTemiz = ad.trim();
   const epostaTemiz = eposta.trim().toLowerCase();
-  const adEpostaHata = !adTemiz ? "Ad gerekli" : !EMAIL_RE.test(epostaTemiz) ? "Geçerli bir e-posta girin" : null;
+  const adEpostaHata = !adTemiz ? m.pencere.adGerekli : !EMAIL_RE.test(epostaTemiz) ? m.pencere.epostaYanlis : null;
   const adEpostaDegisti = adTemiz !== u.name || epostaTemiz !== u.email;
 
   function adEposta(e: FormEvent) {
@@ -495,7 +511,7 @@ function YoneticiPenceresi({
   function al(e: FormEvent) {
     e.preventDefault();
     if (!rol) return;
-    if (subeGerekli && !sube) return void toast.error("Müdürün şubesini seçin");
+    if (subeGerekli && !sube) return void toast.error(k.sube.mudurunkini);
     onSoru({ tur: "al", u, role: rol, branchId: sube || null });
   }
 
@@ -507,12 +523,12 @@ function YoneticiPenceresi({
       description={u.email}
       footerStart={
         <Button variant="ghost" className={`${TAP} text-bad hover:bg-bad-soft hover:text-bad sm:pointer-fine:h-9`} disabled={bekliyor} onClick={() => onSoru({ tur: "sil", u })}>
-          <Trash2 size={15} /> Sil
+          <Trash2 size={15} /> {k.duzenle.sil}
         </Button>
       }
       footer={
         <Button variant="ghost" onClick={onClose} className="max-sm:h-11">
-          Kapat
+          {kapat}
         </Button>
       }
     >
@@ -520,65 +536,65 @@ function YoneticiPenceresi({
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <Durum u={u} />
           {davetli ? null : <IkiAdim on={u.twoFactor} />}
-          <span className="text-xs text-ink-mute tabular">{sonGiris(u)}</span>
+          <span className="text-xs text-ink-mute tabular">{sonGiris(u, k.giris)}</span>
         </p>
         {u.liveLink ? (
           <p className="text-xs leading-5 text-ink-mute">
-            Geçerli bir {u.liveLink.kind === "invite" ? "davet" : "sıfırlama"} bağlantısı var (son geçerlilik {u.liveLink.until}); yenisi onu iptal eder.
+            {u.liveLink.kind === "invite" ? m.pencere.davetVar(u.liveLink.until) : m.pencere.sifirlamaVar(u.liveLink.until)}
           </p>
         ) : null}
         <div className="grid gap-2 sm:grid-cols-2">
           {u.active ? (
             <Button variant="secondary" className={btn} disabled={bekliyor} onClick={() => onSoru({ tur: "baglanti", u })}>
-              <Send size={15} /> {davetli ? "Davet bağlantısını yenile" : "Giriş bağlantısı oluştur"}
+              <Send size={15} /> {davetli ? m.pencere.davetiYenile : m.pencere.girisBaglantisi}
             </Button>
           ) : null}
           {u.locked ? (
             <Button variant="secondary" className={btn} disabled={bekliyor} onClick={onKilit}>
-              <LockOpen size={15} /> Kilidi aç
+              <LockOpen size={15} /> {k.duzenle.kilidiAc}
             </Button>
           ) : null}
           {u.twoFactor ? (
             <Button variant="secondary" className={btn} disabled={bekliyor} onClick={() => onSoru({ tur: "ikiAdim", u })}>
-              <ShieldOff size={15} /> İki adımlıyı sıfırla
+              <ShieldOff size={15} /> {k.duzenle.ikiAdimSifirla}
             </Button>
           ) : null}
           {davetli ? null : (
             <Button variant="secondary" className={btn} disabled={bekliyor} onClick={onCikis}>
-              <LogOut size={15} /> Oturumlarını kapat
+              <LogOut size={15} /> {m.pencere.oturumlariniKapat}
             </Button>
           )}
           <Button variant="secondary" className={btn} disabled={bekliyor} onClick={() => onSoru({ tur: "erisim", u, active: !u.active })}>
-            <Power size={15} /> {u.active ? "Pasif yap (kapat)" : "Yeniden aktif yap (aç)"}
+            <Power size={15} /> {u.active ? m.pencere.pasifYap : m.pencere.aktifYap}
           </Button>
         </div>
-        <section aria-label={KAPSAM_ALANI.ETIKET} className="space-y-3 rounded-card bg-panel p-3">
+        <section aria-label={alan.ETIKET} className="space-y-3 rounded-card bg-panel p-3">
           <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink-soft">
-            <Store size={15} aria-hidden /> {KAPSAM_ALANI.ETIKET}
+            <Store size={15} aria-hidden /> {alan.ETIKET}
           </p>
           {u.kapsam ? (
             <>
-              <p className="text-sm text-ink">{kapsamSecimiAdi(kapsamSecimiOf(u.kapsam), kapsamSubeleri)}</p>
+              <p className="text-sm text-ink">{kapsamSecimiAdi(kapsamSecimiOf(u.kapsam), kapsamSubeleri, dil)}</p>
               <Button variant="secondary" disabled={bekliyor} onClick={onKapsam} className="max-sm:h-11 max-sm:w-full">
-                {KAPSAM_ALANI.DEGISTIR}
+                {alan.DEGISTIR}
               </Button>
             </>
           ) : (
-            <p className="text-[13px] text-ink-mute">{ASIL_HER_SUBE}</p>
+            <p className="text-[13px] text-ink-mute">{y.herSube}</p>
           )}
         </section>
         <form onSubmit={adEposta} className="space-y-3 rounded-card bg-panel p-3">
           <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink-soft">
-            <Pencil size={15} aria-hidden /> Adı ve giriş e-postası
+            <Pencil size={15} aria-hidden /> {m.pencere.adVeEposta}
           </p>
-          <Field label="Ad" htmlFor="yk-ad">
+          <Field label={k.form.ad} htmlFor="yk-ad">
             <Input id="yk-ad" value={ad} maxLength={80} autoComplete="off" onChange={(e) => setAd(e.target.value)} />
           </Field>
           {/* Asıl yöneticinin adresi kilitli (yetki adrese bağlı; sunucu da reddeder): nedeni ve nasıl değiştiği altında */}
           <Field
-            label="Giriş e-postası"
+            label={k.form.girisEpostasi}
             htmlFor="yk-eposta"
-            hint={u.anaAdmin ? ASIL_EPOSTA_SABIT : "E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister."}
+            hint={u.anaAdmin ? cozHata(ASIL_EPOSTA_SABIT, dil) : m.pencere.epostaNot}
           >
             <Input
               id="yk-eposta"
@@ -592,31 +608,31 @@ function YoneticiPenceresi({
             />
           </Field>
           <Button type="submit" variant="secondary" disabled={!adEpostaDegisti || bekliyor} className="max-sm:w-full">
-            Kaydet
+            {k.duzenle.kaydet}
           </Button>
         </form>
         <form onSubmit={al} className="space-y-3 rounded-card bg-panel p-3">
           <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink-soft">
-            <UserMinus size={15} aria-hidden /> Yöneticiliği al
+            <UserMinus size={15} aria-hidden /> {m.onay.al.dugme}
           </p>
-          <Field label="Yeni rolü" htmlFor="yk-rol">
+          <Field label={m.pencere.yeniRolu} htmlFor="yk-rol">
             <Select id="yk-rol" value={rol ?? ""} onChange={(e) => setRol((e.target.value || null) as YeniAltRol | null)}>
-              <option value="">Rol seçin</option>
+              <option value="">{m.pencere.rolSecin}</option>
               {ALT_ROLLER.map((r) => (
                 <option key={r} value={r}>
-                  {ROLES[r]}
+                  {roller[r]}
                 </option>
               ))}
             </Select>
           </Field>
           {rol === "manager" || rol === "staff" ? (
             <Field
-              label="Şube"
+              label={k.sube.ad}
               htmlFor="yk-sube"
-              hint={subeGerekli ? "Müdür yalnız bu şubeyi görür ve yönetir. Zorunlu." : "Personel paneli bu şubede açar. Bütün şubeler: kişi şubeyi kendisi seçer."}
+              hint={subeGerekli ? m.pencere.mudurNot : m.pencere.personelNot}
             >
               <Select id="yk-sube" value={sube} onChange={(e) => setSube(e.target.value)} required={subeGerekli}>
-                <option value="">{subeGerekli ? "Şube seçin" : "Bütün şubeler"}</option>
+                <option value="">{subeGerekli ? k.sube.secin : k.sube.butun}</option>
                 {subeler.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -626,7 +642,7 @@ function YoneticiPenceresi({
             </Field>
           ) : null}
           <Button type="submit" variant="secondary" disabled={!rol || bekliyor} className="max-sm:w-full">
-            Yöneticiliği al
+            {m.onay.al.dugme}
           </Button>
         </form>
       </div>
@@ -636,6 +652,9 @@ function YoneticiPenceresi({
 
 /** Şubeleri değiştir: bugünkü seçimle açılır; kaydederken onay ve kendi parolanız sorulur */
 function KapsamPenceresi({ u, subeler, onClose, onSoru }: { u: UserRow; subeler: KutukSatiri[]; onClose: () => void; onSoru: (q: Soru) => void }) {
+  const m = useMetin(yoneticilerMetin).pencere;
+  const alan = useMetin(kapsamAlaniMetin);
+  const vazgec = useKitMetni().vazgec;
   // Pencerenin açıldığı andaki seçim: arada değiştiyse sunucu yazmaz
   const [once] = useState<KapsamSecimi>(() => kapsamSecimiOf(u.kapsam!));
   const [taslak, setTaslak] = useState<KapsamTaslagi>(() => kapsamTaslagi(u.kapsam));
@@ -645,15 +664,15 @@ function KapsamPenceresi({ u, subeler, onClose, onSoru }: { u: UserRow; subeler:
     <Dialog
       open
       onClose={onClose}
-      title={`${u.name}: ${KAPSAM_ALANI.ETIKET.toLocaleLowerCase("tr-TR")}`}
+      title={m.kapsam(u.name)}
       description={u.email}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} className="max-sm:h-11">
-            Vazgeç
+            {vazgec}
           </Button>
           <Button disabled={!degisti} onClick={() => secim && onSoru({ tur: "kapsam", u, kapsam: secim, once })} className="max-sm:h-11 max-sm:flex-1">
-            {KAPSAM_ALANI.KAYDET}
+            {alan.KAYDET}
           </Button>
         </>
       }
@@ -670,6 +689,10 @@ function KapsamPenceresi({ u, subeler, onClose, onSoru }: { u: UserRow; subeler:
  * gördüğü şubeler seçilmeden gönderilmez
  */
 function YoneticiEkle({ subeler, onClose, onSoru }: { subeler: KutukSatiri[]; onClose: () => void; onSoru: (q: Soru) => void }) {
+  const dil = useDil();
+  const m = useMetin(yoneticilerMetin);
+  const k = useMetin(kullanicilarMetin);
+  const vazgec = useKitMetni().vazgec;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [mode, setMode] = useState<"password" | "invite">("password");
@@ -684,9 +707,10 @@ function YoneticiEkle({ subeler, onClose, onSoru }: { subeler: KutukSatiri[]; on
   function gonder(e: FormEvent) {
     e.preventDefault();
     const h: typeof hata = {};
-    if (!name.trim()) h.name = "Adı yazın";
-    if (!EMAIL_RE.test(email.trim())) h.email = "Geçerli bir e-posta girin";
-    if (mode === "password") h.password = passwordProblem(password, email) ?? undefined;
+    if (!name.trim()) h.name = k.form.adYok;
+    if (!EMAIL_RE.test(email.trim())) h.email = m.pencere.epostaYanlis;
+    const parolaSorunu = mode === "password" ? passwordProblem(password, email) : null;
+    if (parolaSorunu) h.password = cozHata(parolaSorunu, dil);
     setHata(h);
     if (h.name || h.email || h.password || !secim) return;
     onSoru({ tur: "ekle", name: name.trim(), email: email.trim().toLowerCase(), mode, password, active: mode === "password" ? active : true, kapsam: secim });
@@ -696,55 +720,55 @@ function YoneticiEkle({ subeler, onClose, onSoru }: { subeler: KutukSatiri[]; on
     <Dialog
       open
       onClose={() => (kirli ? setSor(true) : onClose())}
-      title="Yönetici ekle"
-      description="Kişi, parola ya da davet bağlantısı. Eklerken kendi parolanız sorulur."
+      title={m.liste.ekle}
+      description={m.ekle.aciklama}
       footer={
         sor ? (
           <CloseGuardFooter
-            title="Form kapatılsın mı?"
-            description="Yazdığınız ad ve e-posta silinir; yönetici eklenmez."
-            confirmLabel="Kapat ve sil"
+            title={k.yeni.kapatilsinMi}
+            description={m.ekle.kapatNot}
+            confirmLabel={k.yeni.kapatVeSil}
             onStay={() => setSor(false)}
             onLeave={onClose}
           />
         ) : (
           <>
             <Button variant="ghost" onClick={() => (kirli ? setSor(true) : onClose())} className="max-sm:h-11">
-              Vazgeç
+              {vazgec}
             </Button>
             <Button type="submit" form="yonetici-ekle" disabled={!secim} className="max-sm:h-11 max-sm:flex-1">
-              {mode === "password" ? "Yöneticiyi ekle" : "Ekle ve bağlantı oluştur"}
+              {mode === "password" ? m.ekle.dugme : k.yeni.ekleBaglanti}
             </Button>
           </>
         )
       }
     >
       <form id="yonetici-ekle" onSubmit={gonder} noValidate className="space-y-4 pb-2">
-        <Field label="Ad" htmlFor="ye-ad" error={hata.name}>
+        <Field label={k.form.ad} htmlFor="ye-ad" error={hata.name}>
           <Input id="ye-ad" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={80} className={TAP} />
         </Field>
-        <Field label="Giriş e-postası" htmlFor="ye-eposta" error={hata.email} hint={hata.email ? undefined : "Kişi Asil yönetim paneline bu adresle girer."}>
+        <Field label={k.form.girisEpostasi} htmlFor="ye-eposta" error={hata.email} hint={hata.email ? undefined : m.ekle.epostaNot}>
           <Input id="ye-eposta" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" className={TAP} />
         </Field>
         <KapsamAlani deger={taslak} subeler={subeler} onDegis={setTaslak} />
         <Segmented<"password" | "invite">
           value={mode}
           onChange={setMode}
-          label="Parola"
+          label={k.form.parola}
           stretch
           options={[
-            { value: "password", label: "Parolayı ben belirleyeyim" },
-            { value: "invite", label: "Davet bağlantısı" },
+            { value: "password", label: k.yeni.parolaBen },
+            { value: "invite", label: k.yeni.davetBaglantisi },
           ]}
         />
         {mode === "password" ? (
           <>
-            <PasswordField id="ye-parola" label="Parola" error={hata.password} value={password} email={email} initiallyVisible onChange={setPassword} />
-            <ToggleRow title="Aktif (giriş yapabilir)" label="Aktif (giriş yapabilir)" checked={active} onChange={setActive} />
+            <PasswordField id="ye-parola" label={k.form.parola} error={hata.password} value={password} email={email} initiallyVisible onChange={setPassword} />
+            <ToggleRow title={k.form.aktifGirebilir} label={k.form.aktifGirebilir} checked={active} onChange={setActive} />
           </>
         ) : (
           <p className="rounded-card bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">
-            Eklediğinizde tek kullanımlık bağlantı oluşur (72 saat); kişi parolasını kendisi belirler. Bağlantıyı sonraki ekrandan iletirsiniz.
+            {m.ekle.davetNot}
           </p>
         )}
       </form>
@@ -766,6 +790,10 @@ function YoneticilikVer({
   onClose: () => void;
   onSoru: (q: Soru) => void;
 }) {
+  const m = useMetin(yoneticilerMetin);
+  const k = useMetin(kullanicilarMetin);
+  const roller = useMetin(rolMetin);
+  const vazgec = useKitMetni().vazgec;
   const [email, setEmail] = useState("");
   const [taslak, setTaslak] = useState<KapsamTaslagi>(BOS_KAPSAM_TASLAGI);
   const { secim } = taslakSecimi(taslak, subeler);
@@ -777,21 +805,21 @@ function YoneticilikVer({
     <Dialog
       open
       onClose={onClose}
-      title="Yöneticilik ver"
-      description="Hesabın giriş e-postasını yazın. Onaylarken kendi parolanız sorulur."
+      title={m.liste.ver}
+      description={m.ver.aciklama}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} className="max-sm:h-11">
-            Vazgeç
+            {vazgec}
           </Button>
           <Button disabled={!aday || !secim} onClick={() => aday && secim && onSoru({ tur: "ver", a: aday, kapsam: secim })} className="max-sm:h-11 max-sm:flex-1">
-            Yönetici yap
+            {m.onay.ver.dugme}
           </Button>
         </>
       }
     >
       <div className="space-y-3 pb-2">
-        <Field label="Giriş e-postası" htmlFor="yv-eposta">
+        <Field label={k.form.girisEpostasi} htmlFor="yv-eposta">
           <Input
             id="yv-eposta"
             type="email"
@@ -801,7 +829,7 @@ function YoneticilikVer({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="off"
-            placeholder="ayse@laffogato.net"
+            placeholder={k.form.epostaOrnek}
             className={TAP}
           />
         </Field>
@@ -810,13 +838,13 @@ function YoneticilikVer({
             <Notice
               tone="neutral"
               size="sm"
-              title={`${aday.name} · ${ROLES[aday.role]}${aday.active ? "" : " · pasif"}`}
-              text="Yönetici olunca bugünkü şube bağlantısı kalkar; gördüğü şubeleri aşağıda siz seçersiniz."
+              title={m.ver.aday(aday.name, roller[aday.role], aday.active)}
+              text={m.ver.adayNot}
             />
           ) : zaten ? (
-            <Notice tone="neutral" size="sm" title="Bu hesap zaten yönetici." />
+            <Notice tone="neutral" size="sm" title={m.ver.zaten} />
           ) : aranan && EMAIL_RE.test(aranan) ? (
-            <Notice tone="warn" size="sm" title="Bu e-postayla müdür ya da personel hesabı yok." text="Yeni bir hesap için Yönetici ekle'yi kullanın." />
+            <Notice tone="warn" size="sm" title={m.ver.yok.cumle} text={m.ver.yok.metin} />
           ) : null}
         </div>
         {aday ? <KapsamAlani deger={taslak} subeler={subeler} onDegis={setTaslak} /> : null}

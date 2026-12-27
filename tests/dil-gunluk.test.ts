@@ -335,10 +335,17 @@ test("karaoke: sitenin Türkçe reddi İngilizce okuyana panelin sözüyle, Tür
   const yanitsiz = deskReply("create", 500, null);
   assert.ok(!yanitsiz.ok);
   assert.doesNotMatch(deskMessageFor("admin", yanitsiz, "create", "en"), /[çğışöüİ]|vermedi/);
-  // Rozetler yalnız İngilizcede alta iner
+  // Uzun rozet iki dilde de alta iner: Türkçesi de 320 px'te satırı taşırır
   const pano = readFileSync("src/app/panel/karaoke/karaoke-board.tsx", "utf8");
-  assert.match(pano, /sarar = dil === "en" \? "whitespace-normal" : undefined/);
+  assert.match(pano, /sarar = "whitespace-normal /);
+  assert.match(pano, /<Badge tone=\{status\.tone\} dot className=\{sarar\}>/);
   assert.equal(pano.split("whitespace-normal").length, 2);
+});
+
+test("karaoke doluluğu: ay ay tablosunda oturumun yanındaki rezervasyon sayısı okuyanın dilinde", () => {
+  assert.deepEqual([dolulukMetin.tr.oturumRez(8, 6), dolulukMetin.en.oturumRez(8, 6)], ["8 (6 rez.)", "8 (6 booked)"]);
+  const tablo = readFileSync("src/app/panel/karaoke/doluluk/month-compare.tsx", "utf8");
+  assert.match(tablo, /m\.oturumRez\(sessions, s\.sessions\.site\)/);
 });
 
 test("İngilizce sayı ve ekran adları: tek kişi tekil, ayarın ve bölümün tek adı var, aylık belge mağazaya kafe demez", () => {

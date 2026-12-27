@@ -45,6 +45,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       gor: "Bu ürünleri gör",
       isaret: (n: number) => `${n === 1 ? "Bu ürün" : `Bu ${tr(n)} ürün`} olmadan onayla`,
     },
+    karisik: {
+      cumle: (n: number) => (n === 1 ? "1 ürün sayılırken mal geldi ya da çıktı, sayısı beklenenle tutmuyor. Bu ürün sayımın dışında kalacak, stoğu değişmez." : `${tr(n)} ürün sayılırken mal geldi ya da çıktı, sayıları beklenenle tutmuyor. Bu ürünler sayımın dışında kalacak, stokları değişmez.`),
+      oneri: (n: number) => `Onaydan sonra ${n === 1 ? "bu ürünü" : "bu ürünleri"} bölüm sayımıyla sayın. Burada yeniden okutmayın: yeni okutmalar eskisinin üstüne eklenir.`,
+      gor: "Bu ürünleri gör",
+      isaret: (n: number) => `${n === 1 ? "Bu ürün" : `Bu ${tr(n)} ürün`} olmadan onayla`,
+    },
     sifirla: {
       cumle: (n: number, silinen: number) => `“Sıfırla” ${tr(n)} ürünün stoğunu siler (${tr(silinen)} adet).`,
       /** Ardından sayımların bağlantıları */
@@ -106,6 +112,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     hesapsiz: {
       cumle: (n) => `The till gave no figure for ${urun(n)}: ${n === 1 ? "it" : "they"} will be left out.`,
       oneri: "The unit at the till may be metre or kilogram: such products can't be counted in pieces. Correct the unit there, then tap Reopen count and finish the count again.",
+      gor: "See these products",
+      isaret: (n) => `Approve without ${n === 1 ? "this product" : `these ${urun(n)}`}`,
+    },
+    karisik: {
+      cumle: (n) => (n === 1 ? "Stock came in or went out while 1 product was being counted, and its figure doesn't match. It will be left out of the count and its stock doesn't change." : `Stock came in or went out while ${urun(n)} were being counted, and the figures don't match. They will be left out of the count and their stock doesn't change.`),
+      oneri: (n) => `After approving, count ${n === 1 ? "this product" : "these products"} with a section count. Don't scan ${n === 1 ? "it" : "them"} again here: new scans are added to the old ones.`,
       gor: "See these products",
       isaret: (n) => `Approve without ${n === 1 ? "this product" : `these ${urun(n)}`}`,
     },

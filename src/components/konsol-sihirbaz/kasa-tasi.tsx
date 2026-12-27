@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import type { InstallAction, ReleaseAction, SerbestBilgisi } from "@/components/sube-ekleme/sube-ekleme-client";
 import { UzaktanAnahtariNotu } from "@/components/sube-islemleri/uzaktan-anahtari";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -15,17 +16,18 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Checkbox, Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { PasswordInput } from "@/components/ui/password-input";
-import { useWizard, WizardPanel, type WizardStep } from "@/components/ui/wizard";
+import { useWizard, WizardPanel } from "@/components/ui/wizard";
 import { canliBaslik } from "@/lib/asilpos/kasa-acilis";
 import { gunMetni, kasaDurumMetni, YENI_KURULUM_ONEKI, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { dayMonthYearTR } from "@/lib/asilpos/switch";
 import { epostaGecerli } from "@/lib/branches";
-import { dateTimeTR } from "@/lib/format";
 import { adOnayiTutar, izinliAdim, tasimaKasaDurumu, type Birakma } from "@/lib/konsol-sihirbazlari";
 import { isStepUpError } from "@/lib/step-up";
 import { KONSOL_LISANS_YOLU, konsolSubeYolu } from "@/lib/yonetim-host";
+import { konsolMetin } from "@/lib/yonetim-metin";
 import type { KurulumSonucu } from "@/server/actions/branches";
 
+import { sihirbazMetin } from "./metin";
 import { AdimBasi, BilgiListesi, SecimKartlari, SihirbazCercevesi } from "./ortak";
 
 /*
@@ -35,7 +37,7 @@ import { AdimBasi, BilgiListesi, SecimKartlari, SihirbazCercevesi } from "./orta
  * sendBranchInstall (asıl yönetici; kurulu kasa varken sunucu onay ister, confirmReplace). Güvenli sıra: eski
  * bilgisayarda gün kapatılır, sonra eski kasa serbest bırakılır (anahtarı yenilenir, panele yazamaz), sonra yeni
  * kurulum bağlantısı gider; iki kasa aynı anda şubenin anahtarını taşımaz. Kasası kurulu olmayan şubede durdurma adımı
- * geçilir.
+ * geçilir. Metinler okuyanın dilinde (metin.ts; docs/DIL.md).
  */
 
 export interface KasaBaglantisi {
@@ -49,14 +51,7 @@ export interface TasimaSubesi {
   name: string;
 }
 
-const ADIMLAR: readonly WizardStep[] = [
-  { id: "sube", title: "Şube" },
-  { id: "ne", title: "Ne olacak" },
-  { id: "eski", title: "Eski kasa" },
-  { id: "yeni", title: "Kurulum bağlantısı" },
-  { id: "kurulum", title: "Yeni bilgisayarda" },
-  { id: "durum", title: "Bağlantı" },
-];
+const ADIMLAR = ["sube", "ne", "eski", "yeni", "kurulum", "durum"] as const;
 
 export function KasaTasiSihirbazi({
   subeler,
@@ -75,13 +70,18 @@ export function KasaTasiSihirbazi({
   serbest: Record<string, SerbestBilgisi>;
   /** Şubenin güncel kasası AsilPOS Uzaktan'a göre; Uzaktan'a ulaşılamadıysa boş */
   baglanti: Record<string, KasaBaglantisi>;
+  /** Uzaktan'a ulaşılamadıysa nedeni, okuyanın dilinde */
   uzaktanHatasi: string | null;
   girisHesabi: string;
   releaseAction: ReleaseAction;
   installAction: InstallAction;
 }) {
   const router = useRouter();
-  const wizard = useWizard(ADIMLAR);
+  const dil = useDil();
+  const bicim = useBicim();
+  const { ortak, tasi: m } = useMetin(sihirbazMetin);
+  const adimlar = ADIMLAR.map((id) => ({ id, title: m.adim[id] }));
+  const wizard = useWizard(adimlar);
   const [secili, setSecili] = useState<string | null>(subeler.length === 1 ? subeler[0]!.id : null);
   const [anlasildi, setAnlasildi] = useState(false);
   /** Bu oturumda serbest bırakılan kasa (şube, bırakmadan önceki kaydın anı, etkisi görüldü mü): src/lib/konsol-sihirbazlari.ts tasimaKasaDurumu */
@@ -104,7 +104,7 @@ export function KasaTasiSihirbazi({
   const kurulu = d.durum === "kurulu" && !yeniKasa;
   const bilgi = (sube && serbest[sube.id]) || { canli: false, anahtarOrtamda: false };
   const adres = eposta ?? (sube ? (emails[sube.id] ?? "") : "");
-  const adresHatasi = !adres.trim() ? "Şubenin e-postasını yazın" : !epostaGecerli(adres) ? "E-posta adresi geçersiz" : null;
+  const adresHatasi = !adres.trim() ? m.yeni.epostaYazin : !epostaGecerli(adres) ? m.yeni.epostaGecersiz : null;
   const izinli = izinliAdim([sube !== null, anlasildi, !kurulu, sonuc !== null || d.durum === "bekliyor" || yeniKasa, true]);
 
   function subeSec(id: string) {
@@ -130,7 +130,7 @@ export function KasaTasiSihirbazi({
       }
       setParola("");
       setBirakma({ subeId: sube.id, kuruldu: sunucu.durum === "kurulu" ? (sunucu.kuruldu ?? null) : null, etkiGoruldu: false });
-      toast.success(`${sube.name}: eski kasa durduruldu`, { description: "Şimdi yeni bilgisayara kurulum bağlantısı gönderin." });
+      toast.success(m.eski.durduruldu(sube.name), { description: m.eski.simdiGonderin });
       router.refresh();
     });
   }
@@ -146,66 +146,60 @@ export function KasaTasiSihirbazi({
       }
       setOnay(null);
       setSonuc(r.data);
-      toast.success(r.data.mailError ? "Bağlantı hazır; e-posta gitmedi" : `Kurulum bağlantısı ${r.data.email} adresine gönderildi`);
+      toast.success(r.data.mailError ? m.yeni.hazir : m.yeni.gitti(r.data.email));
       router.refresh();
     });
   }
 
   const adim = wizard.step.id;
-  const ileriNotu =
-    adim === "sube"
-      ? "Bir şube seçin"
-      : adim === "ne"
-        ? "Okuduğunuzu işaretleyin"
-        : adim === "eski"
-          ? "Önce eski kasayı durdurun"
-          : adim === "yeni"
-            ? "Önce kurulum bağlantısını gönderin"
-            : null;
+  const ileriNotu = adim === "sube" ? ortak.subeSecin : adim === "ne" || adim === "eski" || adim === "yeni" ? m.not[adim] : null;
   const b = sube ? baglanti[sube.id] : undefined;
+  const durdurmaNotu = yeniKasa ? m.eski.yeniBaglandi : birakildi ? m.eski.birakildi : m.eski.kasaYok;
 
   return (
     <>
-      <SihirbazCercevesi wizard={wizard} adimlar={ADIMLAR} izinli={izinli} onIleri={wizard.next} kilitli={bekliyor} ileriNotu={ileriNotu}>
-        <WizardPanel id="sube" title="Şube" active={adim === "sube"} className="space-y-4">
-          <AdimBasi baslik="Hangi şubenin kasası taşınıyor?" aciklama="Yalnız açık fiziksel şubeler. Kasanın bugünkü durumu kartın altında." />
+      <SihirbazCercevesi wizard={wizard} adimlar={adimlar} izinli={izinli} onIleri={wizard.next} kilitli={bekliyor} ileriNotu={ileriNotu}>
+        <WizardPanel id="sube" title={m.adim.sube} active={adim === "sube"} className="space-y-4">
+          <AdimBasi baslik={m.hangi.baslik} aciklama={m.hangi.aciklama} />
           {subeler.length ? (
             <SecimKartlari
               name="kt-sube"
-              etiket="Şube"
+              etiket={ortak.sube}
               secili={secili}
               onSec={subeSec}
-              secenekler={subeler.map((s) => ({ id: s.id, baslik: s.name, alt: kasaDurumMetni(durum[s.id] ?? { durum: "yok" }) }))}
+              secenekler={subeler.map((s) => ({ id: s.id, baslik: s.name, alt: kasaDurumMetni(durum[s.id] ?? { durum: "yok" }, dil) }))}
             />
           ) : (
-            <Notice tone="neutral" size="sm" title="Açık fiziksel şube yok" text="Önce Şubeler ve kasalar'da bir şube açın ya da yeniden açın." />
+            <Notice tone="neutral" size="sm" title={m.subeYok.baslik} text={m.subeYok.metin} />
           )}
         </WizardPanel>
 
-        <WizardPanel id="ne" title="Ne olacak" active={adim === "ne"} className="space-y-4">
-          <AdimBasi baslik="Taşırken ne olacak" aciklama="Sıra önemli: eski kasa durmadan yeni kasa kurulmaz, iki kasa aynı anda şubeye yazmaz." />
-          {bilgi.canli && sube ? <Notice tone="bad" size="sm" title={canliBaslik(sube.name)} text="Bu kasa bugün kullanılıyor olabilir. Taşımayı gün kapandıktan sonra yapın." /> : null}
+        <WizardPanel id="ne" title={m.adim.ne} active={adim === "ne"} className="space-y-4">
+          <AdimBasi baslik={m.ne.baslik} aciklama={m.ne.aciklama} />
+          {bilgi.canli && sube ? <Notice tone="bad" size="sm" title={canliBaslik(sube.name, dil)} text={m.ne.canli} /> : null}
           <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-ink-soft">
-            <li>Eski bilgisayarda günü kapatın; gün sonu panele gelsin. {d.durum === "kurulu" ? `Son gelen gün: ${d.sonGun ? dayMonthYearTR(d.sonGun) : "henüz yok"}.` : null}</li>
-            <li>Eski kasa durdurulur: şubenin kasa anahtarı yenilenir, eski bilgisayar panele bir daha yazamaz. Geri alınmaz.</li>
-            <li>Yeni bilgisayara kurulum bağlantısı gider. Kasa kurulunca şubeye bağlanır; menü, fiyatlar ve personel panelden gelir.</li>
-            <li>Eski kasanın kendi kayıtları (geçmiş adisyonlar, raporlar) yeni bilgisayarda buluttan geri yüklenir: kasada patron, gün kapalıyken &ldquo;Buluttan geri yükle&rdquo;.</li>
+            <li>
+              {m.ne.gunuKapatin} {d.durum === "kurulu" ? m.ne.sonGun(d.sonGun ? dayMonthYearTR(d.sonGun, dil) : null) : null}
+            </li>
+            <li>{m.ne.eskiDurur}</li>
+            <li>{m.ne.yeniKurulur}</li>
+            <li>{m.ne.kayitlar}</li>
           </ol>
           {bilgi.anahtarOrtamda ? (
-            <Notice tone="warn" size="sm" title="Bu şubenin anahtarı sunucunun ortam değişkeninde (eski kurulum)" text="Yeni anahtar panelde saklanır ve ortamdakinin önüne geçer." />
+            <Notice tone="warn" size="sm" title={m.ne.ortamdaBaslik} text={m.ne.ortamdaMetin} />
           ) : null}
-          <Checkbox label="Eski bilgisayarda gün kapalı ya da eski bilgisayar artık çalışmıyor" checked={anlasildi} onChange={(e) => setAnlasildi(e.target.checked)} />
+          <Checkbox label={m.ne.anlasildi} checked={anlasildi} onChange={(e) => setAnlasildi(e.target.checked)} />
         </WizardPanel>
 
-        <WizardPanel id="eski" title="Eski kasa" active={adim === "eski"} className="space-y-4">
-          <AdimBasi baslik="Eski kasayı durdurun" aciklama="Şubenin adını yazın ve kendi parolanızla onaylayın. Bekleyen kurulum bağlantıları da iptal olur." />
+        <WizardPanel id="eski" title={m.adim.eski} active={adim === "eski"} className="space-y-4">
+          <AdimBasi baslik={m.eski.baslik} aciklama={m.eski.aciklama} />
           {sube && kurulu ? (
             <div className="space-y-4 rounded-card bg-surface p-4 ring-1 ring-line">
-              <p className="text-[13px] text-ink-mute">{kasaDurumMetni(d)}</p>
-              <Field label={`Onay için şubenin adını yazın: ${sube.name}`} htmlFor="kt-ad">
+              <p className="text-[13px] text-ink-mute">{kasaDurumMetni(d, dil)}</p>
+              <Field label={m.eski.ad(sube.name)} htmlFor="kt-ad">
                 <Input id="kt-ad" value={ad} autoComplete="off" onChange={(e) => setAd(e.target.value)} />
               </Field>
-              <Field label="Parolanız" htmlFor="kt-parola" error={parolaHatasi}>
+              <Field label={m.eski.parola} htmlFor="kt-parola" error={parolaHatasi}>
                 <PasswordInput
                   id="kt-parola"
                   autoComplete="current-password"
@@ -217,96 +211,88 @@ export function KasaTasiSihirbazi({
               </Field>
               <Button type="button" variant="danger" onClick={durdur} disabled={bekliyor || !adOnayiTutar(ad, sube.name) || !parola} className="max-sm:w-full">
                 <Unlink className="size-4" aria-hidden="true" />
-                {bekliyor ? "Bekleyin…" : "Eski kasayı durdur"}
+                {bekliyor ? m.eski.bekleyin : m.eski.durdur}
               </Button>
             </div>
           ) : (
-            <Notice
-              tone="good"
-              size="sm"
-              title={yeniKasa ? "Yeni kasa bağlandı" : birakildi ? "Eski kasa durduruldu" : "Bu şubede kurulu kasa yok"}
-              text={
-                yeniKasa
-                  ? "Eski kasa durduruldu, yeni kasa şubeye bağlandı. Bağlantı adımında durumuna bakın."
-                  : birakildi
-                    ? "Eski bilgisayar artık panele yazamaz. İleri ile yeni bilgisayara geçin."
-                    : "Durdurulacak bir şey yok; doğrudan yeni bilgisayara geçin."
-              }
-            />
+            <Notice tone="good" size="sm" title={durdurmaNotu.baslik} text={durdurmaNotu.metin} />
           )}
         </WizardPanel>
 
-        <WizardPanel id="yeni" title="Kurulum bağlantısı" active={adim === "yeni"} className="space-y-4">
-          <AdimBasi baslik="Yeni bilgisayara kurulum bağlantısı" aciklama="Bağlantı 14 gün geçerli ve tek kurulumluktur; yenisi eskisini iptal eder." />
+        <WizardPanel id="yeni" title={m.adim.yeni} active={adim === "yeni"} className="space-y-4">
+          <AdimBasi baslik={m.yeni.baslik} aciklama={m.yeni.aciklama} />
           {d.durum === "bekliyor" && !sonuc ? (
-            <Notice tone="neutral" size="sm" title={`Bekleyen bir bağlantı var: son geçerlilik ${gunMetni(d.sonGecerlilik)}`} text="Elinizde yoksa yenisini gönderin; ya da İleri ile devam edin." />
+            <Notice tone="neutral" size="sm" title={m.yeni.bekleyen(gunMetni(d.sonGecerlilik, dil))} text={m.yeni.bekleyenMetin} />
           ) : null}
-          <Field label="Şubenin e-postası" htmlFor="kt-eposta" error={adres.trim() ? adresHatasi : null} hint="Bağlantı buraya gider; şubenin panel hesabı yoksa bu adresle açılır.">
+          <Field label={ortak.subeEpostasi} htmlFor="kt-eposta" error={adres.trim() ? adresHatasi : null} hint={m.yeni.epostaIpucu}>
             <Input id="kt-eposta" type="email" inputMode="email" autoComplete="off" value={adres} onChange={(e) => setEposta(e.target.value)} />
           </Field>
           <Button type="button" variant={sonuc ? "secondary" : "primary"} onClick={() => gonder()} disabled={bekliyor || !!adresHatasi} className="max-sm:w-full">
             <Send className="size-4" aria-hidden="true" />
-            {bekliyor ? "Gönderiliyor…" : sonuc ? "Yeniden gönder" : "Bağlantıyı gönder"}
+            {bekliyor ? m.yeni.gonderiliyor : sonuc ? m.yeni.yenidenGonder : m.yeni.gonder}
           </Button>
           {sonuc ? <SonucKutusu sonuc={sonuc} /> : null}
         </WizardPanel>
 
-        <WizardPanel id="kurulum" title="Yeni bilgisayarda" active={adim === "kurulum"} className="space-y-4">
-          <AdimBasi baslik="Yeni bilgisayarda yapılacaklar" aciklama="Kasanın başındaki kişiye bu adımları iletin." />
+        <WizardPanel id="kurulum" title={m.adim.kurulum} active={adim === "kurulum"} className="space-y-4">
+          <AdimBasi baslik={m.kurulum.baslik} aciklama={m.kurulum.aciklama} />
           <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-ink-soft">
-            <li>Bağlantıyı yeni kasa bilgisayarında açın ve dosyayı indirin.</li>
-            <li>İnen dosyayı çalıştırın; AsilPOS kurulur, açılır ve bu şubeye kendiliğinden bağlanır.</li>
-            <li>Eski kayıtlar gerekiyorsa kasada patron, gün kapalıyken &ldquo;Buluttan geri yükle&rdquo; ile eski bilgisayarın son yedeğini seçer.</li>
-            <li>Kasa Asil yönetim paneli girişi isterse {girisHesabi} hesabıyla girin ve şubeyi seçin.</li>
+            <li>{m.kurulum.indir}</li>
+            <li>{m.kurulum.calistir}</li>
+            <li>{m.kurulum.geriYukle}</li>
+            <li>{m.kurulum.giris(girisHesabi)}</li>
           </ol>
-          <Notice tone="neutral" size="sm" title="İlk personel" text="Şubede ilk personel ayarlıysa yeni kasa ilk açılışta onları alır. Değiştirmek Şubeler ve kasalar'da." />
+          <Notice tone="neutral" size="sm" title={m.kurulum.personelBaslik} text={m.kurulum.personelMetin} />
         </WizardPanel>
 
-        <WizardPanel id="durum" title="Bağlantı" active={adim === "durum"} className="space-y-4">
-          <AdimBasi baslik="Kasanın bağlantısı" aciklama="Yeni kasa bağlanınca burada Kasa kurulu görünür. Durumu yenileyerek bakın." />
+        <WizardPanel id="durum" title={m.adim.durum} active={adim === "durum"} className="space-y-4">
+          <AdimBasi baslik={m.durum.baslik} aciklama={m.durum.aciklama} />
           {sube ? (
             <BilgiListesi
               satirlar={[
-                ["Şube", sube.name],
-                ["Kasa", yeniKasa ? `Yeni kasa bağlandı · ${kasaDurumMetni(d)}` : kasaDurumMetni(d)],
+                [ortak.sube, sube.name],
+                [m.durum.kasa, yeniKasa ? m.durum.yeniKasa(kasaDurumMetni(d, dil)) : kasaDurumMetni(d, dil)],
                 [
-                  "AsilPOS Uzaktan",
+                  m.durum.uzaktan,
                   b ? (
                     <span className="inline-flex flex-wrap items-center gap-2">
                       {b.online ? (
                         <Badge tone="green">
-                          <Wifi className="size-3.5" aria-hidden="true" /> Çevrimiçi
+                          <Wifi className="size-3.5" aria-hidden="true" /> {ortak.cevrimici}
                         </Badge>
                       ) : (
                         <Badge tone="gray">
-                          <WifiOff className="size-3.5" aria-hidden="true" /> Çevrimdışı
+                          <WifiOff className="size-3.5" aria-hidden="true" /> {ortak.cevrimdisi}
                         </Badge>
                       )}
                       <span className="font-normal text-ink-mute">
-                        {b.surum ? `sürüm ${b.surum}` : "sürüm bilinmiyor"}
-                        {b.lastSeen ? ` · son görülme ${dateTimeTR(new Date(b.lastSeen))}` : ""}
+                        {m.durum.surum(b.surum || null)}
+                        {b.lastSeen ? ` · ${m.durum.sonGorulme(bicim.tarihSaat(new Date(b.lastSeen)))}` : ""}
                       </span>
                     </span>
                   ) : uzaktanHatasi ? (
-                    `Bilgi alınamadı: ${uzaktanHatasi}`
+                    m.durum.alinamadi(uzaktanHatasi)
                   ) : (
-                    "Bu şubede kayıtlı kasa yok"
+                    m.durum.kayitYok
                   ),
                 ],
               ]}
             />
           ) : null}
           <p className="text-[13px] text-ink-mute">
-            Eski bilgisayar AsilPOS Merkez&apos;de eski kurulum olarak kalır; <Link href={KONSOL_LISANS_YOLU} className="font-medium text-accent-ink underline underline-offset-2">Lisans ve güncelleme</Link>
-            &apos;den bakabilirsiniz.
+            {m.durum.eskiKurulum.on}{" "}
+            <Link href={KONSOL_LISANS_YOLU} className="font-medium text-accent-ink underline underline-offset-2">
+              {konsolMetin(dil).sekme.lisans.ad}
+            </Link>
+            {m.durum.eskiKurulum.son}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" onClick={() => router.refresh()} className="max-sm:w-full">
-              <RefreshCw className="size-4" aria-hidden="true" /> Durumu yenile
+              <RefreshCw className="size-4" aria-hidden="true" /> {ortak.durumuYenile}
             </Button>
             {sube ? (
               <ButtonLink href={konsolSubeYolu(sube.id)} variant="secondary" className="max-sm:w-full">
-                <MonitorDown className="size-4" aria-hidden="true" /> Şube işlemleri
+                <MonitorDown className="size-4" aria-hidden="true" /> {ortak.subeIslemleri}
               </ButtonLink>
             ) : null}
           </div>
@@ -318,9 +304,9 @@ export function KasaTasiSihirbazi({
         onClose={() => setOnay(null)}
         onConfirm={() => gonder(true)}
         pending={bekliyor}
-        title={`${sube?.name ?? "Şube"}: yeni kurulum`}
+        title={m.pencere.baslik(sube?.name ?? ortak.sube)}
         description={onay ?? ""}
-        confirmLabel="Yine de kur"
+        confirmLabel={m.pencere.kur}
         tone="primary"
       />
     </>
@@ -329,12 +315,14 @@ export function KasaTasiSihirbazi({
 
 /** Gönderilen bağlantı: e-postanın gidip gitmediği, bağlantı ve son geçerliliği, kopyala */
 function SonucKutusu({ sonuc }: { sonuc: KurulumSonucu }) {
+  const dil = useDil();
+  const m = useMetin(sihirbazMetin).tasi.sonuc;
   return (
     <div className="space-y-3">
       {sonuc.mailError ? (
-        <Notice tone="warn" size="sm" title="E-posta gitmedi" text={`Bağlantıyı kopyalayıp kendiniz iletin. Neden: ${sonuc.mailError}`} />
+        <Notice tone="warn" size="sm" title={m.gitmedi} text={m.neden(sonuc.mailError)} />
       ) : (
-        <Notice tone="good" size="sm" title={`Bağlantı ${sonuc.email} adresine gönderildi`} text={`Son geçerlilik ${gunMetni(sonuc.expiresAt)}.`} />
+        <Notice tone="good" size="sm" title={m.gitti(sonuc.email)} text={m.gecerlilik(gunMetni(sonuc.expiresAt, dil))} />
       )}
       <UzaktanAnahtariNotu uzaktan={sonuc.uzaktan} ekran="kurulum" />
       <code className="block rounded-lg bg-sunken p-3 text-[12px] break-all text-ink">{sonuc.link}</code>
@@ -345,12 +333,12 @@ function SonucKutusu({ sonuc }: { sonuc: KurulumSonucu }) {
         className="max-sm:w-full"
         onClick={() => {
           void navigator.clipboard?.writeText(sonuc.link).then(
-            () => toast.success("Bağlantı kopyalandı"),
-            () => toast.error("Kopyalanamadı"),
+            () => toast.success(m.kopyalandi),
+            () => toast.error(m.kopyalanamadi),
           );
         }}
       >
-        <Copy className="size-4" aria-hidden="true" /> Bağlantıyı kopyala
+        <Copy className="size-4" aria-hidden="true" /> {m.kopyala}
       </Button>
     </div>
   );

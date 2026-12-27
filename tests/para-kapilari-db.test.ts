@@ -7,6 +7,8 @@
 // - açılış öncesi kayıtların toplu ataması yabancı para birimli şubeye yazmaz;
 // - menünün fiyatı ana para biriminde: Kenya kafesi kalemin menüsüne alınmaz (ürün kartı, Yeni ürün), oradan çıkarmak
 //   serbest; fiyat eylemleri ekran sınıfı "hazir" olsa da Kenya şubesine şube fiyatı yazmaz, sabitlemez;
+// - ürün kartının sayfası (sunucu çizimi): menüsünde kaldığı Kenya kafesinin fiyatı lira tabanı değil, varsa şubenin kendi
+//   fiyatı; Toplu değiştir'in Şube listesinde Kenya şubesi yok;
 // - Türkiye seçimlerinde aynı eylemler bugünkü gibi.
 //
 // PARA_KAPILARI_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
@@ -14,9 +16,11 @@
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/para-kapilari-db.test.ts
 
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { createElement, isValidElement } from "react";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { backfillForeignTargetText } from "../src/lib/branch-backfill";
@@ -26,6 +30,7 @@ import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI } from "../src/lib/yabanci-rap
 import * as s from "../src/server/db/schema";
 
 import { girisYap, KENYA, kur, type Ortam } from "./helpers/para-altin-db";
+import { ciz, coz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
 const SERVER_URL = process.env.PARA_KAPILARI_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_para_kapilari_${process.pid}`;
@@ -279,5 +284,121 @@ describe("Para kapıları (P10c), veritabanında", { skip: !SERVER_URL && "PARA_
     assert.equal((await o.db.select().from(s.saleItemBranchPrices).where(eq(s.saleItemBranchPrices.branchId, MOMBASA.id))).length, 0, "Mombasa'ya fiyat yazılmadı");
     // Türkiye bugünkü gibi: Marina'nın şube fiyatı
     tamam(await sib.setPanelBranchPrice({ saleItemId: p.saleItemId!, branchId: "marina", effectiveFrom: an, M: 125.5 }), "Marina'nın şube fiyatı");
+  });
+
+  describe("ürün kartı › Satıldığı şubeler, sayfanın çizimi", () => {
+    type Kart = typeof import("../src/app/panel/urunler/[id]/branches-card");
+    type Bilgi = Parameters<Kart["ProductBranchesCard"]>[0]["info"];
+    const SITE_KALEMI = "mnu-9901";
+    /** Bağsız ve siteye bağlı kalem: M 200 ₺, L 220 ₺; Tuzla, Marina ve (eskiden kalma) Mombasa'nın menüsünde */
+    const urun = { bagsiz: 0, bagsizKalem: 0, bagli: 0 };
+    let Sayfa: (p: unknown) => unknown;
+    let kart: Kart;
+
+    before(async () => {
+      istemciKancalari("/panel/urunler/1");
+      Sayfa = (await import("../src/app/panel/urunler/[id]/page")).default as never;
+      kart = await import("../src/app/panel/urunler/[id]/branches-card");
+      const kalem = async (name: string, siteMenuId: string | null) => {
+        const [yeni] = await o.db.insert(s.saleItems).values({ name, categoryId: k.urunKategori, siteMenuId, origin: "panel" }).returning({ id: s.saleItems.id });
+        const [m] = await o.db
+          .insert(s.products)
+          .values((["M", "L"] as const).map((size) => ({ name, size, categoryId: k.urunKategori, price: size === "M" ? 200 : 220, saleItemId: yeni.id, siteMenuId, siteMenuSlot: siteMenuId ? size : null })))
+          .returning({ id: s.products.id });
+        await o.db.insert(s.saleItemBranches).values(["tuzla", "marina", MOMBASA.id].map((branchId) => ({ saleItemId: yeni.id, branchId, onMenu: true, customerMenu: false, addedBy: "eski", addedAt: new Date(), updatedAt: new Date() })));
+        return { id: m.id, saleItemId: yeni.id };
+      };
+      ({ id: urun.bagsiz, saleItemId: urun.bagsizKalem } = await kalem("T03 Ayran", null));
+      ({ id: urun.bagli } = await kalem("T03 Şerbet", SITE_KALEMI));
+    });
+
+    const durumYaz = (key: string, value: unknown) =>
+      o.db.execute(sql`insert into integration_state (key, value) values (${key}, ${JSON.stringify(value)}::jsonb) on conflict (key) do update set value = excluded.value`);
+    const siteMenusu = (items: object[]) => durumYaz("menu_site_items", { now: "2026-11-25T06:00:00.000Z", at: "2026-11-25T06:00:00.000Z", items });
+    const siteKalemi = { id: SITE_KALEMI, name: "T03 Şerbet", categoryKey: "soguk", categoryLabel: "Soğuk", priceMinor: 20_000, priceMinorL: 22_000, isActive: true, sortOrder: 1, updatedAt: "2026-11-25T06:00:00.000Z" };
+
+    /** Sayfanın "Satıldığı şubeler" kartına verdiği veri */
+    const bilgi = async (id: number, secim: string): Promise<Bilgi> => {
+      await girisYap(o, o.users.admin, secim);
+      const bul = (n: unknown): Bilgi | null => {
+        if (Array.isArray(n)) return n.reduce<Bilgi | null>((r, x) => r ?? bul(x), null);
+        if (!isValidElement(n)) return null;
+        const p = n.props as { branches?: Bilgi; children?: unknown };
+        return p.branches?.branches ? p.branches : bul(p.children);
+      };
+      const b = bul(await coz(Sayfa({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve({}) })));
+      assert.ok(b, "Satıldığı şubeler kartının verisi");
+      return b;
+    };
+    /** Şubenin karttaki satırı, ekranda okunduğu gibi: fiyat, düğme ve anahtar ("Müşteri menüsünde: …" sözünden sonrası) */
+    const satir = async (b: Bilgi, id: string) => {
+      const yazi = metin(await ciz(createElement(kart.ProductBranchesCard, { info: { ...b, branches: b.branches.filter((x) => x.id === id) } })));
+      return yazi.replace(/\s+/g, " ").replace(/^.* Müşteri menüsünde: hayır( \(siteye bağlı değil\))?/, "").trim();
+    };
+    const TR_ALANLARI = ["id", "name", "member", "onMenu", "customerMenu", "customerListed", "price", "rows"];
+
+    test("bağsız kalem: Mombasa'da lira tabanı yok, 'fiyat girilmemiş'; Tuzla ve Marina bugünkü gibi", async () => {
+      for (const secim of ["tuzla", ALL_BRANCHES]) {
+        const b = await bilgi(urun.bagsiz, secim);
+        assert.deepEqual(b.branches.map((x) => x.id), ["tuzla", "marina", MOMBASA.id], secim);
+        assert.equal(await satir(b, MOMBASA.id), "fiyat girilmemiş Menüde", secim);
+        for (const id of ["tuzla", "marina"]) {
+          const sube = b.branches.find((x) => x.id === id)!;
+          assert.deepEqual([Object.keys(sube), sube.price], [TR_ALANLARI, { M: 200, L: 220, from: null }], `${secim}: ${id}, istemciye giden veri aynı`);
+          assert.equal(await satir(b, id), "200 ₺ / 220 ₺ taban Şube fiyatı Menüde", `${secim}: ${id}`);
+        }
+      }
+    });
+
+    test("bağsız kalem: Mombasa'nın kendi fiyatı kendi para biriminde; kendi L'si yoksa lira tabanının L'si yazılmaz", async () => {
+      const an = new Date("2026-11-20T02:00:00.000Z");
+      await o.db.insert(s.saleItemBranchPrices).values({ saleItemId: urun.bagsizKalem, branchId: MOMBASA.id, priceMinor: 45_000, priceMinorL: 0, effectiveFrom: an, source: "panel" });
+      const oku = async () => satir(await bilgi(urun.bagsiz, "tuzla"), MOMBASA.id);
+      assert.equal(await oku(), "450 KES 20 Kasım 05:00'ten Menüde");
+      await o.db.update(s.saleItemBranchPrices).set({ priceMinorL: 52_000 }).where(eq(s.saleItemBranchPrices.saleItemId, urun.bagsizKalem));
+      assert.equal(await oku(), "450 KES / 520 KES 20 Kasım 05:00'ten Menüde");
+      // L boyu silindi: şubenin satırında kalan L yazılmaz
+      await o.db.delete(s.products).where(and(eq(s.products.saleItemId, urun.bagsizKalem), eq(s.products.size, "L")));
+      assert.equal(await oku(), "450 KES 20 Kasım 05:00'ten Menüde");
+    });
+
+    test("siteye bağlı kalem: sitenin lira tabanı Mombasa'nın fiyatı değil; sitenin satırı okunamadıysa '—'", async () => {
+      await siteMenusu([siteKalemi]);
+      const b = await bilgi(urun.bagli, "tuzla");
+      assert.equal(b.bound, true);
+      // Şube fiyatlarının kopyası henüz alınmadı: Mombasa'nın fiyatı bilinmiyor, "girilmemiş" denmez
+      assert.equal(await satir(b, MOMBASA.id), "— Menüde");
+      const marina = b.branches.find((x) => x.id === "marina")!;
+      assert.deepEqual([Object.keys(marina), marina.price], [TR_ALANLARI, { M: 200, L: 220, from: null }]);
+      assert.equal(await satir(b, "marina"), "200 ₺ / 220 ₺ taban Menüde");
+      // Kopya alındı, şubenin satırı yok
+      await durumYaz("menu_site_branch_prices", { now: null, at: "2026-11-25T06:00:00.000Z", rows: [] });
+      assert.equal(await satir(await bilgi(urun.bagli, "tuzla"), MOMBASA.id), "fiyat girilmemiş Menüde");
+      await durumYaz("menu_site_branch_prices", { now: null, at: "2026-11-25T06:00:00.000Z", rows: [{ id: SITE_KALEMI, branch: MOMBASA.id, priceMinor: 45_000, priceMinorL: 52_000, effectiveFrom: "2026-11-20T02:00:00.000Z", createdAt: "" }] });
+      const fiyatli = async () => satir(await bilgi(urun.bagli, "tuzla"), MOMBASA.id);
+      assert.equal(await fiyatli(), "450 KES / 520 KES 20 Kasım 05:00'ten Menüde");
+      await siteMenusu([{ ...siteKalemi, priceMinorL: 0 }]);
+      assert.equal(await fiyatli(), "450 KES 20 Kasım 05:00'ten Menüde", "kalem sitede tek boy");
+      // Sitenin listesinde kalem yok: fiyat bilinmiyor, "girilmemiş" denmez
+      await siteMenusu([]);
+      const yok = await bilgi(urun.bagli, "tuzla");
+      for (const id of ["marina", MOMBASA.id]) {
+        assert.deepEqual(Object.keys(yok.branches.find((x) => x.id === id)!), TR_ALANLARI, id);
+        assert.equal(await satir(yok, id), "— Menüde", id);
+      }
+    });
+
+    test("Toplu değiştir'in Şube listesinde yabancı para birimli şube yok", async () => {
+      const { loadBranchBulk } = await import("../src/server/data/branch-prices");
+      const eski = process.env.KARAOKE_SYNC_SECRET;
+      process.env.KARAOKE_SYNC_SECRET = randomBytes(32).toString("hex");
+      try {
+        await durumYaz("menu_sync", { writesBranchPrice: true });
+        assert.deepEqual((await loadBranchBulk())?.branches, [{ id: "marina", name: "Marina" }]);
+      } finally {
+        if (eski === undefined) delete process.env.KARAOKE_SYNC_SECRET;
+        else process.env.KARAOKE_SYNC_SECRET = eski;
+      }
+    });
   });
 });

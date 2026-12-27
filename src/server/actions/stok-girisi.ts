@@ -65,7 +65,7 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
     if (entryDayIssue(date, today, "giris", "tr")) throw new UserError(ikiDilde((dil) => entryDayIssue(date, today, "giris", dil)!));
     // "kasa:" öneki kasanın anahtarlarına ayrılmıştır (kasa:<şube>:<anahtar>): panel onu taklit edemez
     if (d.clientKey?.startsWith("kasa:")) throw new UserError(dilli(stokHata, (m) => m.gecersizFormAnahtariSayfayiYenileyin));
-    const branchId = await formBranch(raw, "count");
+    const branchId = await formBranch(raw, "count", { requireExplicit: true });
     // Şubelerle sınırlı yönetici yalnız kendi şubesinin faturasına bağlar
     if (d.invoiceId && kapsamliKisiOf(me)) {
       const [fatura] = await getDb().select({ branchId: s.invoices.branchId }).from(s.invoices).where(eq(s.invoices.id, d.invoiceId)).limit(1);

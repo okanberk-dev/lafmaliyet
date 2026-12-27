@@ -67,7 +67,7 @@ export async function requestCashOutChange(input: z.input<typeof changeSchema>) 
     const me = await requireCan("kayit.yaz");
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
     const data = changeSchema.parse(input);
-    const till = await formTillBranch(data.branchId);
+    const till = await formTillBranch(data.branchId, { satirVar: data.op !== "ekle" });
     const out = await withBranchScope(till, () => proposeCashOutChange(getDb(), asActor(me, "staff"), data));
     pushNewRequest(out);
     if (out.created || out.row.version > 1) {

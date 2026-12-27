@@ -153,7 +153,7 @@ export interface StokOzetiEkranVerisi {
   sayfaSayisi: number;
   satirlar: StokOzetiSatiri[];
   /** Son onaylı ya da uygulanmış (deneme kipinde değil) sayım: bitiş anı, kapsamı */
-  sonSayim: { id: number; an: string; bolum: boolean } | null;
+  sonSayim: { id: number; an: string; bolum: boolean; /** Bölüm sayımı */ depoBolumu?: true } | null;
   acilisYapildi: boolean;
   /** Yalnız yöneticinin yanıtında anahtar var */
   deger?: StokDegeri;

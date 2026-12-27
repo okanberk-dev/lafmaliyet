@@ -1,5 +1,7 @@
 import type { Dil } from "./dil";
+import { hataKaydet, ikiDilde } from "./dil/hata";
 import { belgeOrtakMetin } from "./staff-docs-metin";
+import { subeTipiMetin } from "./sube-tipi-metin";
 
 /**
  * Şube tipi (KP-2, KP-43; kasa deposu docs/03-ENTEGRASYON.md §4i "Şube profili"): şubenin ülkesi, para birimi, iş türü,
@@ -151,17 +153,17 @@ export function subeAcilabilir(ulke: string | null | undefined): boolean {
   return isUlke(ulke) && SUBE_ACILABILIR_PARA_BIRIMLERI.includes(ULKELER[ulke].paraBirimi);
 }
 
-/** Kapalı ülkenin sihirbazdaki tek satırlık nedeni ("Yakında" rozetiyle) */
-export const ULKE_YAKINDA_NEDENI = "Panel bu ülkenin para birimine hazır olunca açılır.";
+/** Kapalı ülkenin sihirbazdaki tek satırlık nedeni ("Yakında" rozetiyle); Türkçesi, sihirbaz `subeTipiMetin(dil)`den okur */
+export const ULKE_YAKINDA_NEDENI = subeTipiMetin.tr.ulkeYakinda;
 
 /** Kapalı ülkede şube açma denemesinin reddi (sunucu ve sihirbaz aynı cümleyi gösterir) */
-export function subeAcilamazMetni(ulke: Ulke): string {
-  return `${ULKELER[ulke].ad.tr} şubesi henüz açılamıyor: panel bu ülkenin para birimine (${ULKELER[ulke].paraBirimi}) hazır olunca açılacak.`;
+export function subeAcilamazMetni(ulke: Ulke, dil: Dil = "tr"): string {
+  return subeTipiMetin(dil).subeAcilamaz(ULKELER[ulke].ad[dil], ULKELER[ulke].paraBirimi);
 }
 
 /** Var olan şubenin ülkesini kapalı ülkeye çevirme denemesinin reddi */
-export function ulkeCevrilemezMetni(ulke: Ulke): string {
-  return `Şubenin ülkesi henüz ${ULKELER[ulke].ad.tr} yapılamıyor: panel bu ülkenin para birimine (${ULKELER[ulke].paraBirimi}) hazır olunca yapılabilecek.`;
+export function ulkeCevrilemezMetni(ulke: Ulke, dil: Dil = "tr"): string {
+  return subeTipiMetin(dil).ulkeCevrilemez(ULKELER[ulke].ad[dil], ULKELER[ulke].paraBirimi);
 }
 
 // ---------------------------------------------------------------- İş türü ve sektör
@@ -179,11 +181,11 @@ export const IS_TURU_BILGISI: Readonly<Record<IsTuru, IsTuruBilgisi>> = {
   kafe: {
     id: "kafe",
     ad: { tr: "Kafe", en: "Café" },
-    aciklama: { tr: "Masa, adisyon, bar ve mutfak; bugünkü şubeler gibi.", en: "Tables, tabs, bar and kitchen, like today's branches." },
+    aciklama: { tr: "Masa, adisyon, bar ve mutfak; bugünkü şubeler gibi.", en: "Tables, bills, bar and kitchen; like today’s branches." },
   },
   perakende: {
     id: "perakende",
-    ad: { tr: "Perakende mağaza", en: "Retail store" },
+    ad: { tr: "Perakende mağaza", en: "Retail shop" },
     aciklama: { tr: "Barkodla satış, stok, iade ve değişim.", en: "Barcode sales, stock, returns and exchanges." },
   },
 };
@@ -219,9 +221,6 @@ export const SEKTOR_BILGISI: Readonly<Record<Sektor, SektorBilgisi>> = {
   giyim: { id: "giyim", isTuru: "perakende", ad: { tr: "Giyim", en: "Fashion" }, acik: false },
 };
 
-/** "Yakında" sektörlerin etiketi (sihirbaz) */
-export const YAKINDA = { tr: "Yakında", en: "Coming soon" } as const;
-
 export type Sahiplik = (typeof SAHIPLIKLER)[number];
 /** Kendi şubemiz ya da franchise (KP-44 ilk dilim: yalnız kayıt; rol ve davet yok). Kasaya gitmez */
 export const SAHIPLIKLER = ["kendi", "franchise"] as const;
@@ -256,11 +255,12 @@ export function acikSektorler(isTuru: IsTuru): Sektor[] {
  * İş türü ile sektörün kuralı; sorun yoksa null. Kafede sektör olmaz; perakendede seçilebilir bir sektör gerekir
  * ("yakında" olan seçilemez)
  */
-export function sektorHatasi(isTuru: IsTuru, sektor: string | null | undefined): string | null {
-  if (isTuru === "kafe") return sektor ? "Kafede sektör seçilmez" : null;
-  if (!sektor) return "Sektör seçin";
-  if (!isSektor(sektor) || SEKTOR_BILGISI[sektor].isTuru !== isTuru) return "Sektör tanınmadı";
-  if (!SEKTOR_BILGISI[sektor].acik) return `${SEKTOR_BILGISI[sektor].ad.tr} sektörü henüz açılmadı`;
+export function sektorHatasi(isTuru: IsTuru, sektor: string | null | undefined, dil: Dil = "tr"): string | null {
+  const m = subeTipiMetin(dil).sektor;
+  if (isTuru === "kafe") return sektor ? m.kafede : null;
+  if (!sektor) return m.secin;
+  if (!isSektor(sektor) || SEKTOR_BILGISI[sektor].isTuru !== isTuru) return m.yok;
+  if (!SEKTOR_BILGISI[sektor].acik) return m.kapali(SEKTOR_BILGISI[sektor].ad[dil]);
   return null;
 }
 
@@ -339,8 +339,8 @@ const EV = (ev_yasam: TipteDurum) => ({ ev_yasam }) as const;
 export const OZELLIK_KATALOGU: readonly OzellikBilgisi[] = [
   { id: "karaoke", ad: { tr: "Karaoke", en: "Karaoke" }, aciklama: "Karaoke odası: rezervasyonlar, oda sayacı, alarm ve personel e-postası. Yalnız bir şubede açık olabilir.", tipler: K("secimli"), durum: "var" },
   { id: "siparis", ad: { tr: "Uygulama siparişleri", en: "App orders" }, aciklama: "laffogato.net'ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi.", tipler: K("secimli"), durum: "var" },
-  { id: "garson", ad: { tr: "Garson çağır", en: "Call waiter" }, aciklama: "Masadaki QR'dan gelen masa çağrıları, zili ve bildirimi.", tipler: K("secimli"), durum: "var" },
-  { id: "yemek_karti", ad: { tr: "Yemek kartı ve platformlar", en: "Meal vouchers and platforms" }, aciklama: "Komisyon & hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü.", tipler: K("acik"), durum: "var", ulkeler: ["TR"] },
+  { id: "garson", ad: { tr: "Garson çağır", en: "Table calls" }, aciklama: "Masadaki QR'dan gelen masa çağrıları, zili ve bildirimi.", tipler: K("secimli"), durum: "var" },
+  { id: "yemek_karti", ad: { tr: "Yemek kartı ve platformlar", en: "Meal cards and delivery platforms" }, aciklama: "Komisyon & hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü.", tipler: K("acik"), durum: "var", ulkeler: ["TR"] },
   { id: "site", ad: { tr: "Site ve uygulama", en: "Website and app" }, aciklama: "laffogato.net ve mobil uygulama bağlantısı; yalnız göçle açılır.", tipler: K("secimli"), durum: "var", kilitli: true },
 
   { id: "barkod", ad: { tr: "Barkodla satış", en: "Barcode sales" }, aciklama: "Ürün barkod okutularak satılır.", tipler: EV("acik"), durum: "var", gorev: "KP-15" },
@@ -466,15 +466,39 @@ export function yeniSubeOzellikleri(isTuru: IsTuru, sektor: string | null | unde
  * Seçilen özelliklerin kuralı; sorun yoksa null. Her kimlik şubenin tipinin kataloğunda olmalı ve kilitli olmamalı
  * (site formdan açılmaz)
  */
-export function ozellikSecimiHatasi(sube: SubeTipi, secim: readonly string[]): string | null {
+export function ozellikSecimiHatasi(sube: SubeTipi, secim: readonly string[], dil: Dil = "tr"): string | null {
+  const m = subeTipiMetin(dil).ozellik;
   const katalog = new Map(subeninKatalogu(sube).map((o) => [o.id as string, o]));
   for (const id of secim) {
     const o = katalog.get(id);
-    if (!o) return `${ozellikBilgisi(id)?.ad.tr ?? id} bu şube tipinde yok`;
-    if (o.kilitli) return `${o.ad.tr} panelden açılamaz`;
+    if (!o) return m.tipteYok(ozellikBilgisi(id)?.ad[dil] ?? id);
+    if (o.kilitli) return m.acilamaz(o.ad[dil]);
   }
   return null;
 }
+
+/** Retleri Türkçe döndüren kod için her ülkenin, sektörün ve özelliğin cümlesi kayıt defterinde (docs/DIL.md › Hatalar) */
+const RET_TURKCESI = new Map<string, string>();
+function retKaydet(f: (dil: Dil) => string): void {
+  const ret = ikiDilde(f);
+  RET_TURKCESI.set(ret.en, hataKaydet(ret));
+}
+for (const u of ULKE_KODLARI) {
+  retKaydet((dil) => subeAcilamazMetni(u, dil));
+  retKaydet((dil) => ulkeCevrilemezMetni(u, dil));
+}
+for (const s of SEKTORLER) {
+  retKaydet((dil) => subeTipiMetin(dil).sektor.kapali(SEKTOR_BILGISI[s].ad[dil]));
+  retKaydet((dil) => subeTipiMetin(dil).tipKapali(SEKTOR_BILGISI[s].ad[dil]));
+}
+for (const ad of ["kafede", "secin", "yok"] as const) retKaydet((dil) => subeTipiMetin(dil).sektor[ad]);
+for (const o of OZELLIK_KATALOGU) {
+  retKaydet((dil) => subeTipiMetin(dil).ozellik.tipteYok(o.ad[dil]));
+  if (o.kilitli) retKaydet((dil) => subeTipiMetin(dil).ozellik.acilamaz(o.ad[dil]));
+}
+
+/** Ülke, sektör ve özellik reddinin İngilizcesinden Türkçesi; bu dosyanın cümlesi değilse null */
+export const tipRetiTurkcesi = (en: string): string | null => RET_TURKCESI.get(en) ?? null;
 
 /** Seçimi kataloğun sırasına dizer, tekrarı atar (kayıttaki dizinin biçimi) */
 export function siraliOzellikler(sube: SubeTipi, secim: readonly string[]): OzellikKimligi[] {

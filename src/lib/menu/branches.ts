@@ -1,5 +1,5 @@
 import { anaParaSubesi, tumuMu, type BranchRow, type BranchScope } from "@/lib/branches";
-import { branchPriceAt, BRANCH_PRICE_MAX_AHEAD_MS, BRANCH_PRICE_PAST_SLACK_MS, type BranchPriceRule, type BranchPriceSet, type SlotPrices } from "@/lib/prices/branch";
+import { branchPriceAt, BRANCH_PRICE_MAX_AHEAD_MS, BRANCH_PRICE_PAST_SLACK_MS, ownBranchPriceAt, type BranchPriceRule, type BranchPriceSet, type SlotPrices } from "@/lib/prices/branch";
 import { SITE_MONEY_MAX_MINOR } from "@/lib/site-menu/schema";
 import type { Dil } from "@/lib/dil";
 import { kararHata } from "@/lib/karar-hata-metin";
@@ -40,6 +40,16 @@ export function yabanciMenuSubesiHatasi(b: Pick<BranchRow, "name" | "currency">,
  */
 export function urunKartiSubeleri<T extends Pick<BranchRow, "id" | "currency">>(branches: readonly T[], uyelik: readonly { branchId: string; onMenu: boolean }[]): T[] {
   return branches.filter((b) => anaParaSubesi(b) || uyelik.some((r) => r.branchId === b.id && r.onMenu));
+}
+
+/**
+ * Ürün kartında yabancı para birimli şubenin fiyatı: yalnız yürürlükteki kendi fiyatı, şubenin para biriminde; yoksa null.
+ * Taban Türk lirasıdır, o şubede satılmaz: kendi L'si yoksa tek boy (kasanın menüsüyle aynı kural, src/lib/menu/sale-items.ts
+ * › branchMenu `ownPricesOnly`)
+ */
+export function yabanciSubeFiyati(ikiBoy: boolean, rows: readonly BranchPriceRule[], t: number): (SlotPrices & { from: string }) | null {
+  const own = ownBranchPriceAt(rows, t);
+  return own && { M: fromMinor(own.priceMinor), L: ikiBoy ? fromMinor(own.priceMinorL) : 0, from: own.from };
 }
 
 /** Kalemin şubedeki satırı (ekranların okuduğu kısmı) */

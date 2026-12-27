@@ -47,6 +47,7 @@ import {
 } from "../src/lib/perakende/katalog";
 import * as katalogModulu from "../src/lib/perakende/katalog";
 import { hataMetni } from "../src/lib/perakende/urun-metin";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -383,6 +384,14 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/panel/magaza/bolumler-arasi/page.tsx",
     "src/components/magaza/bolumler-arasi.tsx",
     "src/components/magaza/bolum-gecmisi.tsx",
+    // Bölüm sayımı: stok belgesinin kapısı ve işlem geçmişi; üründen kimlik, ad, nitelik, kod ve birim (fiyat ve maliyet yok).
+    // Eylemleri yalnız bu veri katmanını çağırır; onay ekranı yalnız türlerini okur, yalnız stok.onay'a çizilir
+    "src/server/perakende/bolum-sayimi.ts",
+    "src/server/actions/bolum-sayimi.ts",
+    // Tam depo sayımında hareketi okutmalara karışan ürün: yalnız stok-belgesi.ts ve kacak.ts çağırır; belge, satır ve okutmanın
+    // adedi, anı ve bölümü; üründen yalnız ortak kodlu kimlikler, bolum-sayimi.ts üzerinden (tests/tam-sayim-db.test.ts)
+    "src/server/perakende/tam-sayim.ts",
+    "src/components/magaza/bolum-onay-paneli.tsx",
     "src/components/magaza/cok-yerli-urun.tsx",
     // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri
     // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında magaza_stok_
@@ -502,6 +511,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
     "scripts/magaza-bolum-ayirma-e2e.ts",
+    "scripts/magaza-bolum-sayimi-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının ürünlerini yazar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",
@@ -627,7 +637,7 @@ test("şube profili kilidi kataloğu öbür kilitlerden sonra sorar (kataloğu o
   const para = src.indexOf("if (paraDegisir && (await paraKaydiVar(mevcut.id, db))) throw new UserError(PARA_KAYDI_KILIDI);");
   const katalog = src.indexOf("if (katalogKilidi && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);");
   assert.ok(para > 0 && katalog > para, "katalog kilidi para kaydı kilidinden sonra");
-  assert.match(src, /const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";/);
+  assert.match(turkceKaynak("src/server/actions/branches.ts"), /const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";/);
 });
 
 test("kategori yazımı: var olan seviyenin yazımı alınır; Türkiye'de Türkçe harf kuralı; çift yazımda birebir ya da çok ürünlü", async () => {

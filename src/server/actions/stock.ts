@@ -59,7 +59,7 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
       .max(1000)
       .parse(entries);
     // Sayım şube başına (docs/SUBE.md): formun gösterdiği şubeye yazılır (formCountBranch), gönderim anındaki seçime
-    // değil; şubeyi göndermeyen eski sekmede seçili fiziksel şube ("Tümü" ya da online kanal seçiliyken Tuzla). Yazım o
+    // değil; şubeyi göndermeyen eski sekmede seçili fiziksel şube ("Tümü" ya da online kanal seçiliyken birden çok kasa açıksa ret). Yazım o
     // şubenin kapsamında (ay satırının kasa denetimi de o şubenin). Anahtar (ay, şube, malzeme): şubesiz okuma ya da
     // silme başka şubenin sayımına dokunurdu
     const sube = await formCountBranch(zFormBranch.parse(branchId));

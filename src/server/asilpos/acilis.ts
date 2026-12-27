@@ -68,7 +68,7 @@ export interface Yanit {
 export const ACILIS_MAX_BYTES = 4096;
 
 const hata = (status: number, error: string, mesaj: string, extra: Record<string, unknown> = {}): Yanit => ({ status, body: { ok: false, error, mesaj, ...extra } });
-const GECERSIZ = (mesaj = "İstek anlaşılmadı") => hata(400, "gecersiz", mesaj);
+const GECERSIZ = (mesaj = "İstek anlaşılmadı") => hata(400, "gecersiz", mesaj); // dil-sabit: kasaya giden söz
 const EPOSTA_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -107,18 +107,18 @@ export async function acilisGiris(input: { body: unknown; ip: string; imzaSubesi
   const parola = typeof b?.parola === "string" ? b.parola : "";
   const kod = typeof b?.kod === "string" ? b.kod.trim().slice(0, 64) : "";
   const kasa = kasaBilgisi(b?.kasa);
-  if (!EPOSTA_RE.test(eposta) || eposta.length > 200) return GECERSIZ("Geçerli bir e-posta girin");
-  if (!parola || parola.length > 200) return GECERSIZ("Parola gerekli");
-  if (!kasa) return GECERSIZ("Kasanın kimliği eksik ya da bozuk");
+  if (!EPOSTA_RE.test(eposta) || eposta.length > 200) return GECERSIZ("Geçerli bir e-posta girin"); // dil-sabit: kasaya giden söz
+  if (!parola || parola.length > 200) return GECERSIZ("Parola gerekli"); // dil-sabit: kasaya giden söz
+  if (!kasa) return GECERSIZ("Kasanın kimliği eksik ya da bozuk"); // dil-sabit: kasaya giden söz
 
   const [user] = await db.select().from(s.users).where(eq(s.users.email, eposta)).limit(1);
   // Her deneme IP'nin payından düşer (panelin girişiyle aynı sayaç); doğru parola geri verir
-  if (!loginIp.hit(input.ip)) return fail(hata(429, "cok_deneme", TOO_MANY));
+  if (!loginIp.hit(input.ip)) return fail(hata(429, "cok_deneme", TOO_MANY)); // dil-sabit: kasaya giden söz
   // Kayıtsız ya da pasif: parola yine bir özetle denenir, kilit bellekte (kayıtlı hesapla aynı kural ve süre)
   if (!user || !user.active) {
     const g = await ghostAttempt(eposta, parola);
     if (g.undoIp) loginIp.undo(input.ip);
-    return fail(g.error === WRONG ? hata(401, "hatali", WRONG) : hata(429, "kilitli", g.error));
+    return fail(g.error === WRONG ? hata(401, "hatali", WRONG) : hata(429, "kilitli", g.error)); // dil-sabit: kasaya giden söz
   }
   // Bilinen cihaz yok (çerez yok): hesabın kilidi (5 hatada 15 dakika)
   const r = await charge(user.id, null, isAnaAdmin(user));
@@ -127,8 +127,8 @@ export async function acilisGiris(input: { body: unknown; ip: string; imzaSubesi
     return fail(hata(429, "kilitli", lockedMessage(r.until)));
   }
   if (!(await verifyPassword(parola, user.passwordHash))) {
-    if (r.locked) await logLock(user, "kasa açılışının parolası", null, r.seri);
-    return fail(r.locked ? hata(429, "kilitli", lockedMessage(r.locked)) : hata(401, "hatali", WRONG));
+    if (r.locked) await logLock(user, "kasa açılışının parolası", null, r.seri); // dil-sabit: işlem geçmişi
+    return fail(r.locked ? hata(429, "kilitli", lockedMessage(r.locked)) : hata(401, "hatali", WRONG)); // dil-sabit: kasaya giden söz
   }
   loginIp.undo(input.ip);
 
@@ -136,22 +136,22 @@ export async function acilisGiris(input: { body: unknown; ip: string; imzaSubesi
   if (!isAnaAdmin(user)) {
     await refund(user.id, null);
     await logActivity(user, "Kasa açılışı reddedildi", `${user.email}: asıl yönetici değil`, { branchId: null });
-    return fail(hata(403, "asil_yonetici_degil", YALNIZ_ASIL_ACAR));
+    return fail(hata(403, "asil_yonetici_degil", YALNIZ_ASIL_ACAR)); // dil-sabit: kasaya giden söz
   }
   if (user.totpEnabled && user.totpSecret) {
     // Parola doğru, kod bekleniyor: deneme geri verilir, kod kendi denemesini aynı paydan sayar (panelin kod adımı gibi)
     await refund(user.id, null);
-    if (!kod) return { status: 200, body: { ok: false, ikiAdim: true, error: "iki_adim", mesaj: IKI_ADIM_GEREKLI } };
+    if (!kod) return { status: 200, body: { ok: false, ikiAdim: true, error: "iki_adim", mesaj: IKI_ADIM_GEREKLI } }; // dil-sabit: kasaya giden söz
     const r2 = await charge(user.id, null, isAnaAdmin(user));
     if (!r2.ok) return fail(hata(429, "kilitli", lockedMessage(r2.until), { ikiAdim: true }));
-    if (!(await secondFactorOk(user, kod, "kasa açılışı"))) {
-      if (r2.locked) await logLock(user, "kasa açılışının iki adımlı kodu", null, r2.seri);
+    if (!(await secondFactorOk(user, kod, "kasa açılışı"))) { // dil-sabit: işlem geçmişi
+      if (r2.locked) await logLock(user, "kasa açılışının iki adımlı kodu", null, r2.seri); // dil-sabit: işlem geçmişi
       await slow();
       return r2.locked ? hata(429, "kilitli", lockedMessage(r2.locked), { ikiAdim: true }) : hata(401, "kod_hatali", wrongLoginCodeMessage(kod, false), { ikiAdim: true });
     }
   } else if (needsTwoFactorSetup(user)) {
     await refund(user.id, null);
-    return fail(hata(403, "iki_adim_kurulmali", IKI_ADIM_KURULMALI));
+    return fail(hata(403, "iki_adim_kurulmali", IKI_ADIM_KURULMALI)); // dil-sabit: kasaya giden söz
   }
 
   // Başarılı giriş: sayaç sıfırlanır (panelin girişi gibi); oturum açılmaz, son giriş zamanı değişmez
@@ -166,10 +166,10 @@ export async function acilisGiris(input: { body: unknown; ip: string; imzaSubesi
 async function belirtecKisisi(db: DB, belirtec: unknown, kasa: KasaBilgisi, now: Date): Promise<{ user: UserRow } | { yanit: Yanit }> {
   const t = typeof belirtec === "string" && belirtec.length <= 2000 ? await verifyKasaAcilis(belirtec, now) : null;
   const id = t ? Number(t.sub) : NaN;
-  if (!t || !Number.isSafeInteger(id) || t.kasa !== kasa.kimlik) return { yanit: hata(401, "oturum_doldu", OTURUM_DOLDU) };
+  if (!t || !Number.isSafeInteger(id) || t.kasa !== kasa.kimlik) return { yanit: hata(401, "oturum_doldu", OTURUM_DOLDU) }; // dil-sabit: kasaya giden söz
   const [user] = await db.select().from(s.users).where(eq(s.users.id, id)).limit(1);
-  if (!user || !user.active || user.sessionVersion !== t.sv) return { yanit: hata(401, "oturum_doldu", OTURUM_DOLDU) };
-  if (!isAnaAdmin(user)) return { yanit: hata(403, "asil_yonetici_degil", YALNIZ_ASIL_ACAR) };
+  if (!user || !user.active || user.sessionVersion !== t.sv) return { yanit: hata(401, "oturum_doldu", OTURUM_DOLDU) }; // dil-sabit: kasaya giden söz
+  if (!isAnaAdmin(user)) return { yanit: hata(403, "asil_yonetici_degil", YALNIZ_ASIL_ACAR) }; // dil-sabit: kasaya giden söz
   return { user };
 }
 
@@ -196,8 +196,8 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   const b = obj(input.body);
   const kasa = kasaBilgisi(b?.kasa);
   const subeId = typeof b?.sube === "string" ? b.sube.trim() : "";
-  if (!kasa) return GECERSIZ("Kasanın kimliği eksik ya da bozuk");
-  if (!BRANCH_ID_PATTERN.test(subeId)) return GECERSIZ("Şube anlaşılmadı");
+  if (!kasa) return GECERSIZ("Kasanın kimliği eksik ya da bozuk"); // dil-sabit: kasaya giden söz
+  if (!BRANCH_ID_PATTERN.test(subeId)) return GECERSIZ("Şube anlaşılmadı"); // dil-sabit: kasaya giden söz
   const who = await belirtecKisisi(db, b?.belirtec, kasa, now);
   if ("yanit" in who) return who.yanit;
   const { user } = who;
@@ -207,9 +207,9 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
     .from(s.branches)
     .where(eq(s.branches.id, subeId))
     .limit(1);
-  if (!branch) return hata(404, "sube_yok", "Şube bulunamadı");
-  if (!branch.active) return hata(409, "sube_kapali", `${branch.name} şubesi kapalı; kasa bağlanamaz`);
-  if (branch.kind !== "fiziksel") return hata(409, "sube_fiziksel_degil", `${branch.name} fiziksel bir şube değil; kasası olmaz`);
+  if (!branch) return hata(404, "sube_yok", "Şube bulunamadı"); // dil-sabit: kasaya giden söz
+  if (!branch.active) return hata(409, "sube_kapali", `${branch.name} şubesi kapalı; kasa bağlanamaz`); // dil-sabit: kasaya giden söz
+  if (branch.kind !== "fiziksel") return hata(409, "sube_fiziksel_degil", `${branch.name} fiziksel bir şube değil; kasası olmaz`); // dil-sabit: kasaya giden söz
   const hazir = (await readHazirlik([branch.id], db)).has(branch.id);
   if (!acilistaListelenir(branch, hazir)) {
     return hata(409, "sube_hazir_degil", hazirDegilMesaji(branch.name));
@@ -226,7 +226,7 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   // Anahtar işlemin içinden (grubun kilidinin altında okunan ya da üretilen; kurulum koduyla aynı yol): şubenin anahtarı
   // varsa aynen verilir, yoksa burada üretilir
   const { key, created } = await db.transaction(async (tx) => {
-    const k = await ensurePosKey(tx, branch.id, "kasa açılışı");
+    const k = await ensurePosKey(tx, branch.id, "kasa açılışı"); // dil-sabit: işlem geçmişi
     // Bekleyen kurulum kodları geçersiz olur (G2): kasa artık bu yolla bağlı; eski kodla ikinci bir bilgisayar anahtarı almasın
     await revokePendingInstalls(tx, branch.id, now);
     await writeKasaKaydi(tx, branch.id, { durum: "kurulu", kimlik: kasa.kimlik, surum: kasa.surum, at: yeni ? at : kayit!.at || at, by: user.name, yol: "acilis" });

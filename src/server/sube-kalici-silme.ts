@@ -101,7 +101,7 @@ function ebeveynSil(tablo: string, sutun: string, hedef: string, neden: string, 
 
 /**
  * Kendi şube sütunu olan çocuğun ebeveyn bağı: aynı şubenin satırını tablonun kendi kuralı siler; başka şubenin satırı bu
- * şubenin kaydına bağlıysa engel
+ * şubenin kaydına bağlıysa engel. dil-sabit-blok: `neden` ekrana çıkmaz
  */
 function caprazEngel(tablo: string, sutun: string, hedef: string, metin: EngelMetni, cocukSube: SQL = sql`c.branch_id`): KaliciSilmeKurali {
   return {
@@ -118,7 +118,7 @@ function caprazEngel(tablo: string, sutun: string, hedef: string, metin: EngelMe
   };
 }
 
-/** Şubenin kendi satırı olduğu hâlde silinemeyen tablo (veritabanı silmeyi reddeder): satırı varsa engel */
+/** Şubenin kendi satırı olduğu hâlde silinemeyen tablo (veritabanı silmeyi reddeder): satırı varsa engel. dil-sabit-blok: `neden` ekrana çıkmaz */
 function defterEngeli(tablo: string, metin: EngelMetni): KaliciSilmeKurali {
   return {
     tablo,
@@ -143,7 +143,8 @@ const gitmisAzHaberi = (id: string) => sql`starts_with(regexp_replace(key, ${`^$
 
 /**
  * Kalıcı silmenin kuralları; dizinin sırası uygulama sırasıdır (kısıtlı çocuk ebeveynden önce, şube satırı en sonda ayrıca).
- * Yeni şube tablosu ya da silinen tabloya yeni bağ: buraya bir satır ve tests/sube-kalici-silme-db.test.ts geçer
+ * Yeni şube tablosu ya da silinen tabloya yeni bağ: buraya bir satır ve tests/sube-kalici-silme-db.test.ts geçer.
+ * dil-sabit-blok: `neden` ekrana çıkmaz; ekrandaki engel metni kaliciSilmeEngelMetin'de
  */
 export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
   // --- Engeller: başka şubeye ya da işletme geneline dokunan kayıtlar
@@ -427,7 +428,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
 /**
  * Silinen tablolardan DIŞARI giden yabancı anahtarların hedefleri (kalan kayıtlar), gerekçesiyle: satır silinince hedefin
  * rakamı ya da durumu değişiyorsa kural ayrıca engel taşır. Yeni hedef bir karar ister
- * (tests/sube-kalici-silme-db.test.ts)
+ * (tests/sube-kalici-silme-db.test.ts). dil-sabit-blok: gerekçe ekrana çıkmaz
  */
 export const DISARIYA_BAGLAR: Readonly<Record<string, string>> = {
   expense_categories: "işletmenin gider kategorileri: harcama silinir, kategori kalır",

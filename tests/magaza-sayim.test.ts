@@ -385,7 +385,12 @@ test("kör sayım: yanıt türleri ve sözlük satırı beklenen, fark, stok, fi
   const ekrana = sayfa.slice(sayfa.indexOf("<SayimEkrani"), sayfa.indexOf("/>", sayfa.indexOf("<SayimEkrani")));
   for (const k of KOR_SAYIM_YASAK_ANAHTARLAR) assert.doesNotMatch(ekrana, new RegExp(`\\b${k}\\b`), `ekrana giden ${k}`);
   // KP-48b: sürüm (Bitir onunla gider) ve yetkili bayrağı da gider; ikisi de rakam taşımaz
-  assert.match(ekrana, /belge=\{\{ id: belge\.id, durum: belge\.durum, surum: belge\.surum, kapsam: belge\.kapsam, kategoriler: belge\.kategoriler, acilis: belge\.acilis, okutmayaAcik: belge\.okutmayaAcik \}\}/);
+  assert.match(ekrana, /belge=\{\{ id: belge\.id, durum: belge\.durum, surum: belge\.surum, kapsam: belge\.kapsam, kategoriler: belge\.kategoriler, acilis: belge\.acilis, okutmayaAcik: belge\.okutmayaAcik, \.\.\.\(belge\.bolumSayimi \? \{ bolumSayimi: belge\.bolumSayimi \} : \{\}\) \}\}/);
+  // Bölüm sayımında bölümlerin adı, durumu ve baştan sayılacak ürünlerin adı da gider; kayıtlı stok gitmez
+  const kurallar = read("src/lib/perakende/bolum-sayimi.ts");
+  const bolumlu = /export interface SayilanBolumler \{[\s\S]*?\n\}/.exec(kurallar)?.[0] ?? "";
+  assert.ok(bolumlu.length > 100, "bölümlerin yanıt türü bulundu");
+  for (const k of [...KOR_SAYIM_YASAK_ANAHTARLAR, "kayitli", "mal", "bolumHesabi"]) assert.doesNotMatch(bolumlu, new RegExp(`\\b${k}\\??:`), `bölümlerin yanıtında ${k}`);
 });
 
 // ---------------------------------------------------------------- İnceleme düzeltmeleri
@@ -482,7 +487,8 @@ test("sayım ekranına dönünce: ürününü bekleyen okutma varken hemen okunu
 
 test("sayım ekranı: bölüm ve adet kutusu okuyucunun dize biçimini okutma sayar (data-barkod-yok yok)", () => {
   const ekran = read("src/components/magaza/sayim-ekrani.tsx");
-  assert.doesNotMatch(ekran, /data-barkod-yok/, "sayım ekranında okutmanın dışında tutulan kutu yok");
+  const adetFormu = read("src/components/magaza/adet-formu.tsx");
+  assert.doesNotMatch(ekran + adetFormu, /data-barkod-yok/, "sayım ekranında okutmanın dışında tutulan kutu yok");
   // Bölüm kutusu (type=text, autocomplete=off): tek seferde gelen EAN-13 okutmadır, "Raf 3" gibi etiket değildir
   const bolum = { tur: "text", kip: null, tamamlama: "off", isaretli: false };
   assert.equal(kutudaMetinOkutmasi("insertText", "6290000009200", bolum), true);
@@ -492,7 +498,7 @@ test("sayım ekranı: bölüm ve adet kutusu okuyucunun dize biçimini okutma sa
   assert.equal(kutudaMetinOkutmasi("insertText", "6290000009125", adet), true);
   assert.equal(kutudaMetinOkutmasi("insertText", "4", adet), false);
   assert.match(ekran, /type="text"\s+value=\{bolum\}/);
-  assert.match(ekran, /inputMode="numeric"/);
+  assert.match(adetFormu, /inputMode="numeric"/);
 });
 
 test("sekme başlığı şubenin dilinde; Tuzla, Marina ve Tümü'de Türkçe", () => {
@@ -520,8 +526,8 @@ test("palet: komut paleti ve Yardım'ın ekran listesi mağaza ekranını taşı
 test("sayılan yer (İç depolar): seçim yalnız sunucunun verdiği depolarla; açılış sayımında Mağaza'ya kilitli; deposuz sayım alanı taşımaz", () => {
   const form = read("src/components/magaza/sayim-ac-formu.tsx");
   assert.match(form, /depolar = \[\]/);
-  assert.match(form, /\{depolar\.length \? \(/, "depo yoksa seçim hiç çizilmez");
-  assert.match(form, /const depo = depolar\.length && yer !== "" && !acilisMi \? \{ depo: Number\(yer\) \} : \{\};/, "yer yalnız seçilmiş depoyken ve açılış değilken gider");
+  assert.match(form, /const yerSecimi =\s*depolar\.length && !\(bolumDepolari && bolumluDepolar\.length < 2\) \? \(/, "depo yoksa seçim hiç çizilmez; bölüm sayımında tek depo sorulmaz");
+  assert.match(form, /const depo = depolar\.length && sayilanYer !== "" && !acilisMi \? \{ depo: Number\(sayilanYer\) \} : \{\};/, "yer yalnız seçilmiş depoyken ve açılış değilken gider");
   assert.match(form, /disabled=\{kapsam === "tam" && acilis\}/, "açılış sayımında seçim kilitli");
   assert.match(form, /data-barkod-yok=""/, "yer seçimi okutma saymaz");
   // Sayfa seçenekleri veri katmanından alır (özellik kapalı, kasa eski ya da depo yoksa boş); eylem alanı yalnız verilince geçirir

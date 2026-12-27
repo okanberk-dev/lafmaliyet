@@ -1,6 +1,6 @@
 /**
  * Hesap pencerelerinin ortak sözleri: "Giriş bilgileri", parola onayı, bağlantı sorusu, parola alanı. Panelin Kullanıcılar
- * ekranı ve Yönetim konsolu kullanır (konsolun sayfaları dil vermez, Türkçe kalır). Kişiye giden mesaj burada değildir:
+ * ekranı ve Yönetim konsolu kullanır, ikisi de okuyanın dilinde. Kişiye giden mesaj burada değildir:
  * o kişinin dilinde, src/lib/hesap-eposta-metin.ts
  */
 

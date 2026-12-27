@@ -28,7 +28,7 @@ import {
 } from "../src/lib/barkod/algilayici";
 import { barkodCoz, gs1SaglamaHanesi, gs1Tutar, upcEGenislet, upcETutar } from "../src/lib/barkod/bicim";
 import { okuyucuEtkin, okuyucuKapsamdaEtkin } from "../src/lib/barkod/etkin";
-import { odakGeriAlinsinMi } from "../src/lib/barkod/odak";
+import { odakAcilista, odakGeriAlinsinMi, odakIstenince, type OdakHedefi, type SonGiris } from "../src/lib/barkod/odak";
 import { barkodMetinleri, BARKOD_METINLERI, okunamadiMetni } from "../src/lib/barkod/metin";
 import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
 import { ALL_BRANCHES } from "../src/lib/branches";
@@ -629,15 +629,39 @@ test("dize biçiminde sayı kutusu (type=number, inputmode numeric / decimal): e
 });
 
 test("okutma kutusu odağı yalnız boşluktan ve dokunarak geçilen düğmeden geri alır: Tab ile kutudan çıkılır (klavye tuzağı yok)", () => {
-  assert.equal(odakGeriAlinsinMi("bos", null), true);
-  assert.equal(odakGeriAlinsinMi("bos", "klavye"), true);
-  assert.equal(odakGeriAlinsinMi("dugme", "isaretci"), true, "dokunulan düğmenin işi olur, odak kutuya döner");
-  assert.equal(odakGeriAlinsinMi("dugme", "klavye"), false, "Tab ile gelinen düğme (ör. Bitir) odakta kalır");
-  assert.equal(odakGeriAlinsinMi("dugme", null), false);
-  assert.equal(odakGeriAlinsinMi("kendi-dugmesi", "klavye"), false, "kutunun klavye düğmesi");
-  assert.equal(odakGeriAlinsinMi("kendi-dugmesi", "isaretci"), false);
-  assert.equal(odakGeriAlinsinMi("pencerede", "isaretci"), false);
-  assert.equal(odakGeriAlinsinMi("diger", "isaretci"), false, "başka yazı kutusu");
+  for (const giris of ["isaretci", null] as const) assert.equal(odakGeriAlinsinMi("bos", giris, false), true, `boşluk ${giris}`);
+  assert.equal(odakGeriAlinsinMi("bos", "klavye", true), true, "Enter'la kaydedilen adet kutusu kayboldu");
+  assert.equal(odakGeriAlinsinMi("bos", "klavye", false), false, "klavyeyle basılan düğme kayboldu (Daha fazla): kişi yerini yitirmez");
+  /** Odağın nereden kaçtığı yalnız boşlukta sorulur */
+  const geriAlinir = (hedef: OdakHedefi, giris: SonGiris) => {
+    const sonuc = odakGeriAlinsinMi(hedef, giris, false);
+    assert.equal(odakGeriAlinsinMi(hedef, giris, true), sonuc, hedef);
+    return sonuc;
+  };
+  assert.equal(geriAlinir("dugme", "isaretci"), true, "dokunulan düğmenin işi olur, odak kutuya döner");
+  assert.equal(geriAlinir("dugme", "klavye"), false, "Tab ile gelinen düğme (ör. Bitir) odakta kalır");
+  assert.equal(geriAlinir("dugme", null), false);
+  assert.equal(geriAlinir("kendi-dugmesi", "klavye"), false, "kutunun klavye düğmesi");
+  assert.equal(geriAlinir("kendi-dugmesi", "isaretci"), false);
+  assert.equal(geriAlinir("pencerede", "isaretci"), false);
+  assert.equal(geriAlinir("diger", "isaretci"), false, "başka yazı kutusu");
+  assert.equal(geriAlinir("secici", "isaretci"), false, "açılan seçici");
+  assert.deepEqual([geriAlinir("zemin", "isaretci"), geriAlinir("zemin", "klavye")], [true, false], "sayfada boş yere dokunuldu; İçeriğe atla bağlantısı");
+});
+
+test("ekran odağı isteyince: seçimini bitiren seçiciden ve düğmeden alınır; klavyeyle gezinenden, yazı kutusundan ve pencereden alınmaz", () => {
+  for (const hedef of ["secici", "dugme", "zemin"] as const) assert.deepEqual([odakIstenince(hedef, "isaretci"), odakIstenince(hedef, null), odakIstenince(hedef, "klavye")], [true, true, false], hedef);
+  for (const giris of ["isaretci", "klavye", null] as const) {
+    assert.equal(odakIstenince("bos", giris), true);
+    for (const hedef of ["diger", "pencerede", "kendi-dugmesi"] as const) assert.equal(odakIstenince(hedef, giris), false, hedef);
+  }
+});
+
+test("kutu açılınca odağı alır; yalnız seçimini klavyeyle yapanı seçiciden çıkarmaz", () => {
+  for (const giris of ["isaretci", "klavye", null] as const) {
+    for (const hedef of ["bos", "zemin", "dugme", "diger"] as const) assert.equal(odakAcilista(hedef, giris), true, `${hedef} ${giris}`);
+    assert.equal(odakAcilista("secici", giris), giris !== "klavye");
+  }
 });
 
 // ── Biçim ve sağlama hanesi ───────────────────────────────────────────────────────────────────────────────────

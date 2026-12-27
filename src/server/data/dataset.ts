@@ -360,7 +360,8 @@ async function readDataset(): Promise<Dataset> {
     // işaretlenir, eşleşmeyen sayısından düşer
     db.select({ posName: s.posMappings.posName }).from(s.posMappings).where(eq(s.posMappings.legacy, true)),
   ]);
-  const legacyKeys = new Set(legacyNames.map((m) => posMatchKey(m.posName)));
+  // İşaret Türkiye'nin ad hafızasındandır: yabancı para birimli şubenin satırında okunmaz (P7: src/lib/ad-esleme.ts)
+  const legacyKeys = new Set(yabanci ? [] : legacyNames.map((m) => posMatchKey(m.posName)));
   // Satış listesinin son gününe kadarki kasa raporları (aynı ilk rapor günüyle: ay ortasında başlayan ilk ay aynı tanınır).
   // Eksik gün, ay bilgisindeki gibi ilk kasa raporundan (ya da AsilPOS gün sonundan) aranır: raporlar başlamadan önceki
   // ModPOS föy günleri eksik değildir (docs/arsiv/MODPOS-API.md › Ay rakamına yedek); ModPOS satırı yokken ikisi aynı gün

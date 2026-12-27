@@ -276,8 +276,8 @@ function setFmt(row: ExcelJS.Row, keys: string[], fmt: string) {
 
 /**
  * Hücrenin ekranda kapladığı yaklaşık karakter sayısı (sütun genişliği için). Sayı biçimiyle: binlik ayraç, ondalık,
- * "₺" ve "%" dahil; tarih 10 karakter. 40 karakterden uzun metin sayılmaz (açıklama, bölüm başlığı: sarılır ya da yan
- * hücreye taşar); sarılan başlık iki satıra bölünür.
+ * para biriminin yazısı ("₺", "KES") ve "%" dahil; tarih 10 karakter. 40 karakterden uzun metin sayılmaz (açıklama,
+ * bölüm başlığı: sarılır ya da yan hücreye taşar); sarılan başlık iki satıra bölünür.
  */
 export function cellWidth(cell: ExcelJS.Cell): number {
   let v = cell.value as unknown;
@@ -288,7 +288,9 @@ export function cellWidth(cell: ExcelJS.Cell): number {
     const pct = fmt.includes("%");
     const int = Math.floor(Math.abs(pct ? v * 100 : v)).toString().length;
     const decimals = (fmt.match(/\.(0+)/)?.[1].length ?? 0) + (fmt.match(/\.(#+)/)?.[1].length ?? 0);
-    return int + Math.floor((int - 1) / 3) + (decimals ? decimals + 1 : 0) + (v < 0 ? 1 : 0) + (fmt.includes("₺") ? 2 : 0) + (pct ? 1 : 0);
+    // Para birimi sayıdan bir boşluk ötede, tırnak içinde: #,##0 "KES"
+    const birim = fmt.match(/ "([^"]+)"/)?.[1];
+    return int + Math.floor((int - 1) / 3) + (decimals ? decimals + 1 : 0) + (v < 0 ? 1 : 0) + (birim ? birim.length + 1 : 0) + (pct ? 1 : 0);
   }
   if (v instanceof Date) return fmt.includes("mmmm") ? 14 : 10;
   if (typeof v !== "string") return 0;

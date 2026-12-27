@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 
 import { AppRouterContext, LayoutRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createElement, type ComponentProps, type Context, type ReactElement } from "react";
+import { createContext, createElement, type ComponentProps, type Context, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { BolumTasimaGirdisi, TasimaAdresi } from "../src/lib/perakende/depo-bolumu";
@@ -62,10 +62,12 @@ const listeOf = (yer: number | null): Bolumdekiler => ({
     .map(Number)
     .filter((u) => (stok[u][yer ?? 0] ?? 0) > 0)
     .map((id) => ({ id, ad: `Product ${id}`, nitelikler: [], sku: null, barkod: null, kategoriYolu: kategori[id] ?? null, adet: stok[id][yer ?? 0] })),
-  gizli: 0,
+  gizli: false,
   sayimda: false,
+  sayim: null,
   bekleyen: 0,
   dagilim,
+  an: "2026-12-27T09:00:00.000Z",
 });
 const tasi = async (_sube: string, g: BolumTasimaGirdisi) => {
   const durum = ag;
@@ -90,11 +92,11 @@ before(async () => {
     magazaBolumdekiler: async (_s: string, _d: number, yer: number | null, urunId?: number) => listeYok ? Promise.reject(new TypeError("Failed to fetch")) : ({ ok: true, data: { ...listeOf(yer), ...(urunId === undefined ? {} : { urun: urunOf(urunId) }) } }),
     magazaBolumTasi: tasi,
     magazaTasimadaAra: async (_s: string, arama: string) => (aranan.push(arama), { ok: true, data: esanlamli }),
-    magazaBolumTasimalari: async () => ({ ok: true, data: { tasimalar: [], sonraki: null } }),
-    magazaBolumTasimasininUrunleri: async () => ({ ok: true, data: { urunler: [], gizli: 0 } }),
+    magazaBolumTasimalari: async () => ({ ok: true, data: { tasimalar: [], gizli: false, sonraki: null } }),
+    magazaBolumTasimasininUrunleri: async () => ({ ok: true, data: { urunler: [] } }),
   });
   sahte(src("server/actions/magaza-urun.ts"), { magazaUrunBul: async (_s: string, kod: string) => (sorulan.push(kod), { ok: true, kart: null }) });
-  sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null });
+  sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
   sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: { onOkut: (x: { kod: string }) => void }) => void (okuyucu = o.onOkut) });
   sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null });
   ({ HerGeliste } = await import("../src/components/panel/her-geliste"));
@@ -104,8 +106,11 @@ before(async () => {
   });
   ({ BolumlerArasi } = await import("../src/components/magaza/bolumler-arasi"));
   ({ DepoBolumleri } = await import("../src/components/magaza/depo-bolumleri"));
+  // Ekran odaktaki öğeye bakar; react-dom yüklenirken belge görmesin diye içe aktarmalardan sonra
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { body: null, activeElement: null } });
 });
 after(() => {
+  Reflect.deleteProperty(globalThis, "document");
   if (eskiDepolama) Object.defineProperty(globalThis, "localStorage", eskiDepolama);
   else Reflect.deleteProperty(globalThis, "localStorage");
 });

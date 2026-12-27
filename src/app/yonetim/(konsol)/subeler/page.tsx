@@ -7,18 +7,23 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
+import { subeEklemeMetin } from "@/components/sube-ekleme/metin";
 import { SubeEkleme } from "@/components/sube-ekleme/sube-ekleme-client";
 import { silinenlerMetin } from "@/components/sube-islemleri/metin";
 import { GeriAlDugmesi, KaliciSilDugmesi } from "@/components/sube-islemleri/silinenler";
 import { dilYereli, type Dil } from "@/lib/dil";
 import { SILINENLER_GUN, silinenSureMetni, silinenSuresiDoldu } from "@/lib/sube-silme";
 import { KONSOL_YENI_SUBE_YOLU, konsolSubeYolu } from "@/lib/yonetim-host";
+import { konsolSihirbazAdlari } from "@/lib/konsol-sihirbaz-adlari-metin";
+import { konsolMetin } from "@/lib/yonetim-metin";
 import { createBranch, releaseBranchTill, saveBranchStaff, sendBranchInstall } from "@/server/actions/branches";
 import { requireYonetim } from "@/server/auth/dal";
-import { istekDili } from "@/server/dil";
+import { istekDili, sayfaBasligi } from "@/server/dil";
 import { subeEklemeVerisi, subeSilinenler, type SilinenSube } from "@/server/sube-ekleme";
 
-export const metadata: Metadata = { title: "Şubeler ve kasalar" };
+import { subelerMetin } from "./metin";
+
+export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => konsolMetin(dil).sekme.subeler.ad, "konsol");
 
 /**
  * Konsol › Şubeler ve kasalar (/yonetim/subeler; docs/planlar/yonetim-konsolu.md › K-A, K-C, › 10 Aralık 2026): yeni
@@ -27,21 +32,31 @@ export const metadata: Metadata = { title: "Şubeler ve kasalar" };
  * silme, tür, kasa programı, geçiş günü, kasa anahtarı). Online kanallar ayrı listede (kasaları yok). ladmin'deki eski
  * Şube ekleme adresi (/panel/sube-ekleme) asıl yöneticiyi konsolun girişine (Genel durum, /yonetim) yönlendirir. Eylemler
  * asıl yöneticinin işini yalnız konsol oturumuyla kabul eder (requireAnaAdmin, src/server/auth/dal.ts); sayfa ayrıca
- * requireYonetim ister
+ * requireYonetim ister. Dile bağlı metin istek anında çizilen bölümde (docs/DIL.md)
  */
 export default function SubelerVeKasalarPage() {
+  return (
+    <Suspense fallback={<PageSkeleton rows={3} />}>
+      <DilKoku>
+        <DilliSayfa />
+      </DilKoku>
+    </Suspense>
+  );
+}
+
+/** Başlık ve "Yeni şube" kişinin dilinde, şubeler okunurken de görünür */
+async function DilliSayfa() {
+  const dil = await istekDili();
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Şubeler ve kasalar</h1>
-          <p className="mt-1 max-w-[64ch] text-sm leading-6 text-ink-mute">
-            Kasayı bilgisayara kurun, ilk personeli ayarlayın ya da kasayı serbest bırakın. Kapatma, silme, kasa programı, geçiş günü ve kasa anahtarı şubenin Şube işlemleri sayfasında.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{konsolMetin(dil).sekme.subeler.ad}</h1>
+          <p className="mt-1 max-w-[64ch] text-sm leading-6 text-ink-mute">{subelerMetin(dil).aciklama}</p>
         </div>
         {/* Ana eylem: şube açma sihirbazı (tip, ülke, özellikler, sahiplik); kısa form aşağıda "Hızlı ekle" */}
         <ButtonLink href={KONSOL_YENI_SUBE_YOLU} variant="primary" className="max-sm:w-full">
-          <Plus className="size-4" aria-hidden="true" /> Yeni şube
+          <Plus className="size-4" aria-hidden="true" /> {konsolSihirbazAdlari(dil)["yeni-sube"].baslik}
         </ButtonLink>
       </div>
       <Suspense fallback={<PageSkeleton rows={3} />}>
@@ -58,6 +73,8 @@ async function Icerik() {
   const veri = await subeEklemeVerisi();
   const silinenler = await silinenlerP;
   const kanallar = veri.rows.filter((b) => b.kind === "online");
+  const m = subelerMetin(dil).kanallar;
+  const satir = subeEklemeMetin(dil).liste;
   return (
     <>
     <SubeEkleme
@@ -65,17 +82,17 @@ async function Icerik() {
       kanallar={
         kanallar.length ? (
           <Card>
-            <CardHeader icon={<Globe />} title="Online kanallar" description="Kasası olmayan satış kanalları. Kapatma ve silme Şube işlemleri sayfasında." />
+            <CardHeader icon={<Globe />} title={m.baslik} description={m.aciklama} />
             <ul className="flex flex-col gap-2 px-3 pb-3">
               {kanallar.map((b) => (
                 <li key={b.id} id={`sube-${b.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-panel px-4 py-3 text-sm target:ring-2 target:ring-accent/50">
                   <p className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-semibold break-words text-ink">{b.name}</span>
                     <code className="text-[12px] text-ink-mute">{b.id}</code>
-                    {b.active ? null : <Badge tone="amber">Kapalı</Badge>}
+                    {b.active ? null : <Badge tone="amber">{satir.kapali}</Badge>}
                   </p>
-                  <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="secondary" className="max-sm:w-full" aria-label={`${b.name}: şube işlemleri`}>
-                    <Settings2 className="size-4" aria-hidden="true" /> Şube işlemleri
+                  <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="secondary" className="max-sm:w-full" aria-label={satir.islemlerEtiketi(b.name)}>
+                    <Settings2 className="size-4" aria-hidden="true" /> {satir.islemler}
                   </ButtonLink>
                 </li>
               ))}
@@ -88,18 +105,14 @@ async function Icerik() {
       staffAction={saveBranchStaff}
       releaseAction={releaseBranchTill}
     />
-    {silinenler.length ? (
-      <DilKoku dil={dil}>
-        <Silinenler rows={silinenler} now={new Date()} dil={dil} />
-      </DilKoku>
-    ) : null}
+    {silinenler.length ? <Silinenler rows={silinenler} now={new Date()} dil={dil} /> : null}
     </>
   );
 }
 
 /**
  * Silinenler (docs/SUBE.md › Şube işlemleri › Silme): ana listede olmayan, kayıtları duran şubeler; katlanır bölüm, en son
- * silinen önce. Okuyanın dilinde (sayfanın gerisi henüz Türkçe; docs/DIL.md). Satırda ad, silinme tarihi, kalan gün (süre dolunca "Kalıcı silinebilir"), Geri al, Kalıcı sil ve şubenin
+ * silinen önce. Okuyanın dilinde (docs/DIL.md). Satırda ad, silinme tarihi, kalan gün (süre dolunca "Kalıcı silinebilir"), Geri al, Kalıcı sil ve şubenin
  * sayfası
  */
 function Silinenler({ rows, now, dil }: { rows: SilinenSube[]; now: Date; dil: Dil }) {

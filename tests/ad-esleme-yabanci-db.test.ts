@@ -7,6 +7,8 @@
 //   aç", "Panelde ürün aç (siteden)" (kalemin kimliği ve ad), Kasada var, ikram ve stok defterinin okuma anı bağı;
 // - Nairobi'nin satırını elle bağlayan eylem doğal bir metinle reddeder, hiçbir şey yazmaz (ad hafızası da);
 // - Türkiye reçetesiyle Nairobi'nin satırından stok düşmez;
+// - Türkiye'de "eski ürün" denen ad Nairobi'nin satırında okunmaz: satır eşleşmemiş kalır (AsilPOS kartı, veri kümesi,
+//   asistanın günlük satışı, stok defterinin bekleyenleri);
 // - Tuzla ve Marina'nın satırları aynı yollarda bugünkü gibi bağlanır (Nairobi varken de).
 //
 // Nairobi yokken bugünkü davranış tests/ad-esleme-db.test.ts'te (P7'de değişmedi).
@@ -19,6 +21,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 
 import type { YerelUrun } from "../src/lib/asilpos/yerel-urunler";
+import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { singleTill } from "../src/lib/pos/tills";
 import * as s from "../src/server/db/schema";
@@ -354,5 +357,70 @@ describe("ad eşlemesi ve yabancı para birimli şube (P7): Nairobi'nin satırı
     const satis = (tr.moves.get(t.sut) ?? []).filter((m) => m.kind === "satis").reduce((a, m) => a + m.qty, 0);
     assert.equal(satis, -(3 * 30 + 200));
     assert.deepEqual(tr.pending, []);
+  });
+
+  // ---------------------------------------------------------------- "Eski ürün" işareti (pos_mappings.legacy)
+
+  /**
+   * "KEKS" (satış) ve "TADIM" (Nairobi'de yalnız ikram) iki şubede ürünsüz, Marina'da ikisine de "eski ürün" denir. Ad
+   * Marina'da da geçtiği için eylem kabul eder: hafıza işletme genelidir
+   */
+  const eskiKeks = async () => {
+    const ikram = [{ posName: "TADIM", qty: 2, menuValue: 90, reason: "Personel" }];
+    await gunYaz(o.db, "marina", "2026-12-05", [{ posName: "KEKS", qty: 3 }, { posName: "TADIM" }], ikram);
+    await gunYaz(o.db, NAIROBI.id, "2026-12-05", [{ posName: "KEKS", qty: 3 }], ikram);
+    for (const posName of ["KEKS", "TADIM"]) {
+      assert.deepEqual(await o.withBranchScope("marina", () => o.sales.setLegacyMatch({ month: "2026-12", posName, lineId: null })), { ok: true, data: null });
+      assert.equal((await hafiza(o.db, posName))?.legacy, true);
+    }
+  };
+
+  test("eski ürün işareti, Ayarlar › AsilPOS kartı: Marina'da ad eşleşmeyen sayılmaz, Nairobi'de satışı ve ikramı eşleşmeyen kalır", async () => {
+    await eskiKeks();
+    const { loadAsilposCard } = await import("../src/server/asilpos/status");
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const gecis = (switchDay: string | null) => o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, NAIROBI.id, { switchDay }, "eski ürün testi"));
+    const kart = async (branchId: string) => {
+      const k = await loadAsilposCard(o.db, branchId, new Date(SIMDI));
+      return { satis: k.unmatched.map((u) => u.posName), satisSayisi: k.unmatchedCount, ikram: k.unmatchedIkram.map((u) => u.posName), ikramSayisi: k.unmatchedIkramCount };
+    };
+    await gecis(GECIS);
+    try {
+      assert.deepEqual(await kart("marina"), { satis: [], satisSayisi: 0, ikram: [], ikramSayisi: 0 });
+      assert.deepEqual(await kart(NAIROBI.id), { satis: ["KEKS"], satisSayisi: 1, ikram: ["TADIM"], ikramSayisi: 1 });
+    } finally {
+      await gecis(null);
+    }
+  });
+
+  test("eski ürün işareti, veri kümesi: Tuzla'nın ve Tümü'nün satırı işaretlenir, Nairobi'ninki işaretten önceki gibi (alan hiç yok)", async () => {
+    const [tr] = await listeYaz(o.db, "tuzla", "2026-10", [{ posName: "KEKS" }]);
+    await listeYaz(o.db, NAIROBI.id, "2026-10", [{ posName: "KEKS" }]);
+    const oku = (scope: string) => o.withBranchScope(scope, async () => (await o.dataset.loadDataset()).salesLines);
+    const once = await oku(NAIROBI.id);
+    assert.deepEqual(once.map((l) => [l.posName, "legacy" in l]), [["KEKS", false]]);
+    assert.deepEqual(await o.sales.setLegacyMatch({ month: "2026-10", posName: "KEKS", lineId: tr.id }), { ok: true, data: null });
+    for (const scope of ["tuzla", ALL_BRANCHES]) assert.deepEqual((await oku(scope)).map((l) => [l.posName, l.legacy]), [["KEKS", true]], scope);
+    assert.deepEqual(await oku(NAIROBI.id), once);
+  });
+
+  test("eski ürün işareti, asistanın günlük satışı: Marina'nın satırı bağlı sayılır, Nairobi'ninki sayılmaz", async () => {
+    await eskiKeks();
+    const { assistantReads } = await import("../src/server/assistant-reads");
+    const oku = async (branchId: string) => (await assistantReads.dailySales("2026-12-05", "2026-12-05", branchId)).map((x) => [x.name, x.matched]);
+    assert.deepEqual(await oku("marina"), [["KEKS", true], ["TADIM", true]]);
+    assert.deepEqual(await oku(NAIROBI.id), [["KEKS", false]]);
+  });
+
+  test("eski ürün işareti, stok defteri: Marina'nın adedi atlanır, Nairobi'ninki eşleşmeyen olarak bekler", async () => {
+    await eskiKeks();
+    const cikis = async (branchId: string, currency: string | null) => {
+      const ds = await o.withBranchScope(branchId, () => o.dataset.loadDataset());
+      const sube = { id: branchId, kind: "fiziksel" as const, active: true, features: [] as string[], currency };
+      const out = await o.stokDefteri.loadLedgerOutflows({ branch: sube, branchId, startsOn: "2026-12-05", to: "2026-12-05", switchDay: GECIS, model: { ds } });
+      return { bekleyen: out.pending.map((p) => [p.kind, p.name, p.qty]), eski: out.skipped.legacy };
+    };
+    assert.deepEqual(await cikis("marina", null), { bekleyen: [], eski: 3 + 1 + 2 });
+    assert.deepEqual(await cikis(NAIROBI.id, "KES"), { bekleyen: [["eslesmedi", "KEKS", 3], ["eslesmedi", "TADIM", 2]], eski: 0 });
   });
 });

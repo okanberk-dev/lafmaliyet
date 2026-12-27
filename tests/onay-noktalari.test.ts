@@ -35,6 +35,7 @@ const HEPSI: OnayNoktalari = {
   bilinmeyen: { kod: 26, adet: 31 },
   kasadaYok: { urun: 4 },
   hesapsiz: { urun: 2 },
+  karisik: { urun: 3 },
   sifirla: { urun: 76, adet: 1512, sayimlar: [{ id: 5, urun: 46 }, { id: 4, urun: 30, yer: "Loft" }] },
   telefon: [{ cihaz: "telefon-test-0002", cihazAdi: "TC21", kisi: "Ayşe", kuyrukta: 3, sonTemas: AN }],
   yolda: { sayi: 1, belgeler: [{ id: 9, tur: "transfer" }] },
@@ -66,9 +67,16 @@ test("bilinmeyen: yalnız geri almadan ibaret kod stoğa girmeyen mal değildir"
 
 test("hesapsız: kasanın iki listesinde de olmayan sayılan ürün yazılır; reddedilen, sayılmayan ve kasada olmayan girmez", () => {
   const satirlar = [satir(1, null, { beklenen: null }), satir(2, null, { kasadaYok: true }), satir(3, null, { karar: "ret" }), satir(4, null, { sayilmadi: true, beklenen: 0 }), satir(5, 0)];
-  const { noktalar, hesapsizlar } = onayBulgulari(veri({ satirlar }));
-  assert.deepEqual([noktalar, hesapsizlar], [{ kasadaYok: { urun: 1 }, hesapsiz: { urun: 1 } }, [1]]);
+  const { noktalar, hesapsizlar, karisiklar } = onayBulgulari(veri({ satirlar }));
+  assert.deepEqual([noktalar, hesapsizlar, karisiklar], [{ kasadaYok: { urun: 1 }, hesapsiz: { urun: 1 } }, [1], []]);
   assert.deepEqual(gerekenIsaretler(noktalar, "degistirme"), ["kasada_yok:1", "hesapsiz:1"]);
+});
+
+test("sayılırken hareket olmuş: farkı boş, beklenen adedi olan sayılmış ürün; kasanın hesaplamadığıyla karışmaz", () => {
+  const satirlar = [satir(1, null, { beklenen: null }), satir(2, null), satir(3, null), satir(4, null, { karar: "ret" }), satir(5, null, { sayilmadi: true, beklenen: 0 }), satir(6, null, { kasadaYok: true }), satir(7, 0)];
+  const { noktalar, hesapsizlar, karisiklar } = onayBulgulari(veri({ satirlar }));
+  assert.deepEqual([noktalar, hesapsizlar, karisiklar], [{ kasadaYok: { urun: 1 }, hesapsiz: { urun: 1 }, karisik: { urun: 2 } }, [1], [2, 3]]);
+  assert.deepEqual(gerekenIsaretler(noktalar, "sifirla"), ["kasada_yok:1", "hesapsiz:1", "karisik:2"]);
 });
 
 test("Sıfırla: stoğu sıfırın altındaki tek başına nokta olmaz; sayımlar çok ürünlüden aza, en çok birkaçı", () => {
@@ -85,8 +93,8 @@ test("Sıfırla: stoğu sıfırın altındaki tek başına nokta olmaz; sayımla
 
 test("işaret: karara göre istenir, görülen sayıyı taşır; istemciden gelen bozuk değer geçmez", () => {
   const keep = gerekenIsaretler(HEPSI, "degistirme");
-  assert.deepEqual(keep, ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "hesapsiz:2", "telefon:1:3"]);
-  assert.deepEqual(gerekenIsaretler(HEPSI, "sifirla"), ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "hesapsiz:2", "sifirla:76:1512", "telefon:1:3"]);
+  assert.deepEqual(keep, ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "hesapsiz:2", "karisik:3", "telefon:1:3"]);
+  assert.deepEqual(gerekenIsaretler(HEPSI, "sifirla"), ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "hesapsiz:2", "karisik:3", "sifirla:76:1512", "telefon:1:3"]);
   assert.deepEqual(gerekenIsaretler(HEPSI, null), keep);
   assert.equal(isaretlerTamam(keep, [...keep, "baska"]), true);
   assert.equal(isaretlerTamam(keep, gerekenIsaretler({ ...HEPSI, azalan: { urun: 3, adet: 15 } }, "degistirme")), false, "sayı değişti");
@@ -95,7 +103,7 @@ test("işaret: karara göre istenir, görülen sayıyı taşır; istemciden gele
 
 test("işlem geçmişi: yalnız işaret isteyen noktalar yazar; bilgi noktaları yazmaz", () => {
   assert.equal(isaretKaydi({ artan: { urun: 3 }, yolda: HEPSI.yolda }, "degistirme"), "");
-  assert.equal(isaretKaydi(HEPSI, "degistirme"), "; bakıldı: stoğu azalan 2 ürün (15 adet), 26 bilinmeyen barkod (31 adet), kasada olmayan 4 ürün, kasanın farkını göndermediği 2 ürün, telefonda bekleyen 3 okutma");
+  assert.equal(isaretKaydi(HEPSI, "degistirme"), "; bakıldı: stoğu azalan 2 ürün (15 adet), 26 bilinmeyen barkod (31 adet), kasada olmayan 4 ürün, kasanın farkını göndermediği 2 ürün, sayılırken hareketi olup sayımın dışında kalan 3 ürün, telefonda bekleyen 3 okutma");
   assert.match(isaretKaydi(HEPSI, "sifirla"), /sıfırlanacak 76 ürün \(1512 adet\)/);
 });
 
@@ -138,9 +146,9 @@ test("onay kartı: her nokta cümlesi, önerisi ve işaretiyle; hiçbiri işaret
     const m = onayNoktalariMetni[dil];
     const html = await kart(dil, HEPSI);
     const yazi = yaziOf(html);
-    for (const x of [m.baslik, m.azalan.cumle(2, 15), m.azalan.isaret(2), m.artan.cumle(1), m.bilinmeyen.cumle(26, 31), m.bilinmeyen.oneri, m.kasadaYok.cumle(4), m.hesapsiz.cumle(2), m.hesapsiz.isaret(2), m.telefon.cumle(1), m.telefon.isaret(3), m.yolda.cumle(1), m.isaretleyin]) assert.ok(yazi.includes(x), `${dil}: ${x} yok: ${yazi}`);
+    for (const x of [m.baslik, m.azalan.cumle(2, 15), m.azalan.isaret(2), m.artan.cumle(1), m.bilinmeyen.cumle(26, 31), m.bilinmeyen.oneri, m.kasadaYok.cumle(4), m.hesapsiz.cumle(2), m.hesapsiz.isaret(2), m.karisik.cumle(3), m.karisik.oneri(3), m.karisik.isaret(3), m.telefon.cumle(1), m.telefon.isaret(3), m.yolda.cumle(1), m.isaretleyin]) assert.ok(yazi.includes(x), `${dil}: ${x} yok: ${yazi}`);
     assert.equal(yazi.includes(m.sifirla.cumle(76, 1512)), false, "Sıfırla seçilmedi");
-    assert.deepEqual([...html.matchAll(/data-onay-isareti="([a-z_]+)"/g)].map((x) => x[1]), ["azalan", "bilinmeyen", "kasada_yok", "hesapsiz", "telefon"]);
+    assert.deepEqual([...html.matchAll(/data-onay-isareti="([a-z_]+)"/g)].map((x) => x[1]), ["azalan", "bilinmeyen", "kasada_yok", "hesapsiz", "karisik", "telefon"]);
     assert.doesNotMatch(html, /checked=""/);
     assert.match(onayla(html), /disabled=""/);
     // Kutular ve bağlantılar parmakla dokunulacak boyda
@@ -159,7 +167,9 @@ test("metinler: adet ve ürün sayısı binlik ayracıyla; Sıfırla hiçbir cü
   assert.equal(onayNoktalariMetni.tr.sifirla.cumle(76, 1512), "“Sıfırla” 76 ürünün stoğunu siler (1.512 adet).");
   assert.equal(onayNoktalariMetni.en.sifirla.cumle(1, 1512), "“Set to zero” wipes the stock of 1 product (1,512 pcs).");
   assert.equal(onayNoktalariMetni.en.azalan.cumle(1, 1), "Stock goes down for 1 product (1 pc). It was counted before or came in with a document.");
-  const { azalan, bilinmeyen, kasadaYok, hesapsiz, sifirla, telefon } = onayNoktalariMetni.en;
+  const { azalan, bilinmeyen, kasadaYok, hesapsiz, karisik, sifirla, telefon } = onayNoktalariMetni.en;
+  assert.doesNotMatch(karisik.oneri(1) + karisik.oneri(2), /set to zero/i);
+  assert.deepEqual([karisik.isaret(1), onayNoktalariMetni.tr.karisik.isaret(1), karisik.isaret(1200), onayNoktalariMetni.tr.karisik.isaret(1200)], ["Approve without this product", "Bu ürün olmadan onayla", "Approve without these 1,200 products", "Bu 1.200 ürün olmadan onayla"]);
   for (const x of [azalan, bilinmeyen, kasadaYok, hesapsiz, sifirla, telefon]) assert.doesNotMatch(x.oneri, /set to zero/i);
   assert.match(sifirla.oneri, /choose Keep/);
 });

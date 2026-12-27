@@ -30,7 +30,8 @@ async function stogaGirmeyenler(db: Exec, subeId: string): Promise<number[]> {
 
 /**
  * Ürünlerin stoğa daha önce girdiği uygulanmış belge, ürün başına bir tane: önce sayım (bu yerdeki, yoksa başka yerdeki), sayım
- * yoksa mal kabul ya da buraya gelen transfer; aynı sıradakilerin yenisi. Kasanın yazmadığı satır sayılmaz
+ * yoksa mal kabul ya da buraya gelen transfer; aynı sıradakilerin yenisi. Kasanın yazmadığı satır sayılmaz. Bölüm sayımının
+ * adedi deponun o sayımla yazılan toplamıdır, yalnız sayılan bölümlerinki değil
  */
 async function oncekiKayitlar(db: Exec, b: Belge, urunler: readonly number[]): Promise<Map<number, OncekiKayit>> {
   if (!urunler.length) return new Map();
@@ -42,7 +43,7 @@ async function oncekiKayitlar(db: Exec, b: Belge, urunler: readonly number[]): P
   const burada = sql<boolean>`(${t.tur} = 'transfer' or ${t.depoId} is not distinct from ${b.depoId}::int)`;
   const sayim = sql`(${t.tur} = 'sayim')`;
   const rows = await db
-    .selectDistinctOn([sr.urunId], { urunId: sr.urunId, id: t.id, tur: t.tur, adet: sr.sayilan, an: sql<Date>`coalesce(${t.bittiAt}, ${t.onaylandiAt}, ${t.uygulandiAt})`.mapWith(t.uygulandiAt), burada, yer: d.ad })
+    .selectDistinctOn([sr.urunId], { urunId: sr.urunId, id: t.id, tur: t.tur, adet: sql<number>`coalesce(coalesce(${sr.bolumHesabi}->>'duzeltilen', ${sr.bolumHesabi}->>'beklenen')::int + ${sr.fark}, ${sr.sayilan})`, an: sql<Date>`coalesce(${t.bittiAt}, ${t.onaylandiAt}, ${t.uygulandiAt})`.mapWith(t.uygulandiAt), burada, yer: d.ad })
     .from(sr)
     .innerJoin(t, eq(t.id, sr.belgeId))
     .leftJoin(d, eq(d.id, t.depoId))
@@ -52,6 +53,8 @@ async function oncekiKayitlar(db: Exec, b: Belge, urunler: readonly number[]): P
         eq(sr.sayilmadi, false),
         eq(sr.kasadaYok, false),
         isNull(sr.uygulanmadi),
+        // Sayımın dışında kalan ürün o sayımla stoğa girmedi (./tam-sayim.ts)
+        sql`not (${sayim} and ${sr.fark} is null and coalesce(${sr.beklenen} <> ${sr.sayilan}, false))`,
         sql`${sr.karar} is distinct from 'ret'`,
         eq(t.branchId, b.branchId),
         eq(t.durum, "uygulandi"),
@@ -103,6 +106,12 @@ export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (O
   const telefon = await belgeninTelefonlari(db, b.id);
   const yolda = await yoldakiBelgeler(db, b);
   return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar: telefon.bekleyen, yolda }), onceki, telefonla: telefon.telefonla };
+}
+
+/** Bölüm sayımının onay ekranı: gösterilen ürünlerin önceki belgeleri, bekleyen telefonlar ve yoldaki belgeler; noktaları istemci hesaplar */
+export async function onayBaglamiOku(db: Exec, b: Belge, urunler: readonly number[]): Promise<{ onceki: [number, OncekiKayit][]; telefonlar: BekleyenTelefon[]; telefonlaSayildi: boolean; yolda: YoldakiBelgeler }> {
+  const [onceki, telefon, yolda] = await Promise.all([oncekiKayitlar(db, b, urunler), belgeninTelefonlari(db, b.id), yoldakiBelgeler(db, b)]);
+  return { onceki: [...onceki], telefonlar: telefon.bekleyen, telefonlaSayildi: telefon.telefonla, yolda };
 }
 
 /** Süren sayımın Bitir penceresinde onaylayana gösterilenler (yalnız `beklenenGorur`); söylenecek nokta yoksa null */

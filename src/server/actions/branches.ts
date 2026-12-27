@@ -26,12 +26,15 @@ import {
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
 import type { Dil } from "@/lib/dil";
-import { dilli, ikiDilde } from "@/lib/dil/hata";
+import { cozHata, dilli, ikiDilde, zMetin, type DilliMetin } from "@/lib/dil/hata";
+import { epostaNedeni } from "@/lib/staff-errors";
 import { kasaHata } from "@/lib/kasa-hata-metin";
+import { subeAcmaRet } from "@/lib/sube-acma-metin";
 import { subeAyarHata } from "@/lib/sube-ayar-hata-metin";
+import { subeIslemHata } from "@/lib/sube-islem-hata-metin";
 import { subeKuralHata } from "@/lib/sube-liste-metin";
-import { AD_TUTMUYOR, adOnayiTutar, FATURA_ENGELI, geriAlmaHatasi, KAPALI_AY_ENGELI, kaliciSilmeHatasi, SILINENLERDE_CAKISMA, silmeYolu, tasimaHatasi } from "@/lib/sube-silme";
-import { subeSilmeMetin } from "@/lib/sube-silme-metin";
+import { adOnayiTutar, geriAlmaHatasi, KAPALI_AY_ENGELI, kaliciSilmeHatasi, SILINENLERDE_CAKISMA, silmeYolu, tasimaHatasi } from "@/lib/sube-silme";
+import { kaliciSilmeEngelMetin, subeSilmeMetin } from "@/lib/sube-silme-metin";
 import { kurulumHesabiBaglanir, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { KAPSAM_METINLERI, kapsamliMi, OBUR_SUBE } from "@/lib/yonetici-kapsami";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
@@ -58,12 +61,13 @@ import {
   type Ulke,
 } from "@/lib/sube-tipi";
 import { ESKI_KASA_KAYNAGI } from "@/lib/asilpos/eski-adlar";
+import { ilkPersonelRet } from "@/lib/asilpos/ilk-personel-metin";
 import { ILK_PERSONEL_ROLLERI, ilkPersonelHatasi, rolEtiketi, type IlkPersonel, type IlkPersonelRolu } from "@/lib/asilpos/kasa-acilis";
 import { YENI_KURULUM_ONEKI, yeniKurulumOnayi } from "@/lib/asilpos/kasa-durumu";
 import { uzaktanDurumu, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { POS_RATE_KEY } from "@/lib/month-settings";
-import { posOffConfirmText } from "@/lib/pos/tills";
+import { POS_OFF_CONFIRM_PREFIX } from "@/lib/pos/tills";
 import type { StepUpConfirm } from "@/lib/step-up";
 import { getYonetimUser, requireAdmin, requireAnaAdmin, requireUser } from "@/server/auth/dal";
 import { requireStepUp } from "@/server/auth/step-up";
@@ -85,14 +89,14 @@ import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { dropStaffDocFiles } from "@/server/staff-docs";
 import { subeninKapaliAylari } from "@/server/sube-kapali-ay";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
-import { ikiDilliEngeller, kaliciSilmeEngelleri, kaliciSilmeOnizleme, kaliciSilmeUygula, type KaliciSilmeOnizleme } from "@/server/sube-kalici-silme";
+import { ikiDilliEngeller, kaliciSilmeOnizleme, kaliciSilmeUygula, type KaliciSilmeOnizleme } from "@/server/sube-kalici-silme";
 import { canliTaslakKosulu } from "@/server/perakende/ice-aktarma";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
 import { rafOzelligiIsareti } from "@/server/perakende/raf-yeri";
 import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
 import { bekleyenTutarliIstek } from "@/server/staff-requests/branch";
 
-import "./canli-hata-metin";
+import { canliHata } from "./canli-hata-metin";
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
 
@@ -103,12 +107,12 @@ import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
 // tests/subeler.test.ts onları doğrudan çalıştırır; buradaki eylemler yalnız yetki, doğrulama, yazma ve işlem geçmişi.
 // "use server" dosyasındaki her dışa açık işlev bir uçtur.
 
-const kind = z.enum(BRANCH_KINDS as unknown as [BranchKind, ...BranchKind[]], { message: "Tür seçin" });
+const kind = z.enum(BRANCH_KINDS as unknown as [BranchKind, ...BranchKind[]], { message: zMetin(subeAcmaRet, (m) => m.secin.tur) });
 const posSource = z.preprocess(
   // Eski sekmenin formu eski değeri gönderebilir (ad değişikliği; ESKI_KASA_KAYNAGI): yenisine çevrilir
   (v) => (v === ESKI_KASA_KAYNAGI ? "asilpos" : v),
   z.enum(BRANCH_POS_SOURCES as unknown as [BranchPosSource, ...BranchPosSource[]], {
-    message: "Kasa kaynağı seçin",
+    message: zMetin(subeAcmaRet, (m) => m.secin.kasa),
   }),
 );
 const openedOn = zDate.nullish().transform((v) => v ?? null);
@@ -120,11 +124,11 @@ const posRate = z
   .number({ message: subeKuralHata.tr.oranYazin })
   .optional()
   .superRefine((v, ctx) => {
-    const hata = v === undefined ? null : posRateError(v);
+    const hata = v === undefined ? null : posRateError(v, "tr");
     if (hata) ctx.addIssue({ code: "custom", message: hata });
   });
 /** Alanın adı iki dilde ("Şube adı gerekli" / "Branch name is required") */
-const SUBE_ADI = { tr: "Şube adı", en: "Branch name" };
+const SUBE_ADI = { tr: "Şube adı", en: "Branch name" }; // dil-sabit: iki dilde yan yana
 const scopeInput = z.object({ scope: z.string().trim().max(24) });
 
 /** Şubenin e-postası (isteğe bağlı): verilirse şube hesabı açılır ve AsilPOS kurulum bağlantısı gider */
@@ -143,7 +147,7 @@ const branchEmail = z
 const personelInput = z
   .array(
     z.object({
-      rol: z.enum(ILK_PERSONEL_ROLLERI.map((r) => r.rol) as [IlkPersonelRolu, ...IlkPersonelRolu[]], { message: "Rol tanınmadı" }),
+      rol: z.enum(ILK_PERSONEL_ROLLERI.map((r) => r.rol) as [IlkPersonelRolu, ...IlkPersonelRolu[]], { message: zMetin(ilkPersonelRet, (m) => m.rolYok) }),
       ad: z.string().max(200),
       pin: z.string().max(20),
       // Kasadaki dili (isteğe bağlı; docs/ASILPOS.md › İlk personel)
@@ -162,14 +166,14 @@ function checkPersonel(list: IlkPersonel[]): IlkPersonel[] {
 }
 
 /** İşlem geçmişi satırı: yalnız roller ("Patron, Müdür, Barista"); ad ve PIN yazılmaz */
-const rollerMetni = (list: readonly IlkPersonel[]) => list.map((p) => rolEtiketi(p.rol)).join(", ");
+const rollerMetni = (list: readonly IlkPersonel[]) => list.map((p) => rolEtiketi(p.rol, "tr")).join(", ");
 
 // ---------------------------------------------------------------- Şube profili (KP-2, KP-43, KP-44; src/lib/sube-tipi.ts)
 
-const ulke = z.enum(ULKE_KODLARI as unknown as [Ulke, ...Ulke[]], { message: "Ülke seçin" });
-const isTuru = z.enum(IS_TURLERI as unknown as [IsTuru, ...IsTuru[]], { message: "İş türü seçin" });
-const subeDili = z.enum(SUBE_DILLERI as unknown as [SubeDili, ...SubeDili[]], { message: "Dil seçin" });
-const sahiplik = z.enum(SAHIPLIKLER as unknown as [Sahiplik, ...Sahiplik[]], { message: "Sahiplik seçin" });
+const ulke = z.enum(ULKE_KODLARI as unknown as [Ulke, ...Ulke[]], { message: zMetin(subeAcmaRet, (m) => m.secin.ulke) });
+const isTuru = z.enum(IS_TURLERI as unknown as [IsTuru, ...IsTuru[]], { message: zMetin(subeAcmaRet, (m) => m.secin.isTuru) });
+const subeDili = z.enum(SUBE_DILLERI as unknown as [SubeDili, ...SubeDili[]], { message: zMetin(subeAcmaRet, (m) => m.secin.dil) });
+const sahiplik = z.enum(SAHIPLIKLER as unknown as [Sahiplik, ...Sahiplik[]], { message: zMetin(subeAcmaRet, (m) => m.secin.sahiplik) });
 /** Sektör: liste kodda (sektorHatasi); boş metin "sektör yok" */
 const sektor = z
   .string()
@@ -181,7 +185,7 @@ const sektor = z
 const ownerName = z
   .string()
   .trim()
-  .max(120, { message: "Sahibin adı en çok 120 karakter" })
+  .max(120, { message: zMetin(subeAcmaRet, (m) => m.sahip.adUzun) })
   .nullish()
   .transform((v) => v || null);
 /** Franchise sahibinin e-postası (yalnız bilgi; hesap açılmaz, davet gitmez) */
@@ -191,7 +195,7 @@ const ownerEmail = z
   .toLowerCase()
   .nullish()
   .transform((v) => v || null)
-  .refine((v) => v === null || epostaGecerli(v), { message: "Sahibin e-posta adresi geçersiz" });
+  .refine((v) => v === null || epostaGecerli(v), { message: zMetin(subeAcmaRet, (m) => m.sahip.eposta) });
 /** Kasanın fişindeki kimlik (şube ayarı sube.kimlik): işletme adı, fiş başlığı (fiş üstü), adres */
 const kimlikInput = z.object({
   isletme: z.string().max(BRANCH_IDENTITY_MAX.isletme * 2).nullish(),
@@ -260,18 +264,18 @@ function yeniSubeProfili(d: z.output<typeof createInput>, id: string, mevcut: Aw
   const ownership = d.sahiplik ?? "kendi";
   const tip = { country, businessType, sector: d.sektor, locale, currency: paraBirimiOf(country) };
   if (d.kind !== "fiziksel" && (!varsayilanProfilde(tip) || d.sektor || d.ozellikler?.length || ownership !== "kendi")) {
-    throw new UserError("Ülke, iş türü, dil, özellik ve sahiplik yalnız fiziksel şubede");
+    throw new UserError(dilli(subeAcmaRet, (m) => m.yalnizFiziksel.profil));
   }
-  const sektorHata = sektorHatasi(businessType, d.sektor);
+  const sektorHata = sektorHatasi(businessType, d.sektor, "tr");
   if (sektorHata) throw new UserError(sektorHata);
-  if (ownership === "franchise" && !d.sahipAdi) throw new UserError("Franchise sahibinin adını yazın");
-  if (ownership === "kendi" && (d.sahipAdi || d.sahipEposta)) throw new UserError("Sahip bilgisi yalnız franchise şubede");
+  if (ownership === "franchise" && !d.sahipAdi) throw new UserError(dilli(subeAcmaRet, (m) => m.sahip.adGerekli));
+  if (ownership === "kendi" && (d.sahipAdi || d.sahipEposta)) throw new UserError(dilli(subeAcmaRet, (m) => m.sahip.yalnizFranchise));
   let features: string[] | null = null;
   if (d.kind === "fiziksel") {
     const secim = d.ozellikler ?? yeniSubeOzellikleri(businessType, d.sektor, country);
     const yeni = { id, name: d.name.trim(), kind: d.kind, active: true, businessType, sector: d.sektor, country };
     for (const f of secim) {
-      const hata = isBranchFeature(f) ? featureChangeError(yeni, f, true, mevcut) : "Özellik tanınmadı";
+      const hata = isBranchFeature(f) ? featureChangeError(yeni, f, true, mevcut) : subeAcmaRet.tr.ozellikYok;
       if (hata) throw new UserError(hata);
     }
     features = siraliOzellikler(tip, secim);
@@ -279,7 +283,7 @@ function yeniSubeProfili(d: z.output<typeof createInput>, id: string, mevcut: Aw
   const kimlik = d.kimlik
     ? { isletme: identityText("isletme", d.kimlik.isletme), fisUst: identityText("fisUst", d.kimlik.fisUst), adres: identityText("adres", d.kimlik.adres) }
     : null;
-  if (kimlikZorunlu(tip) && (!kimlik?.isletme || !kimlik.fisUst)) throw new UserError("Bu şube işletme adı ve fiş başlığı girilmeden açılamaz");
+  if (kimlikZorunlu(tip) && (!kimlik?.isletme || !kimlik.fisUst)) throw new UserError(dilli(subeAcmaRet, (m) => m.fis.ikisiDe));
   const varsayilan = varsayilanProfilde(tip) && ownership === "kendi";
   const sutunlar: YeniSubeProfili["sutunlar"] = varsayilan
     ? {}
@@ -311,7 +315,7 @@ export async function createBranch(input: z.input<typeof createInput>) {
     const d = createInput.parse(input);
     // Para birimi kapısı (src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI; TRY ve KES açık): para birimi açılabilir
     // listede olmayan ülkede şube açılmaz; hiçbir şey okunmadan ve yazılmadan döner
-    if (d.ulke && !subeAcilabilir(d.ulke)) throw new UserError(subeAcilamazMetni(d.ulke));
+    if (d.ulke && !subeAcilabilir(d.ulke)) throw new UserError(subeAcilamazMetni(d.ulke, "tr"));
     const idHata = branchIdError(d.id);
     if (idHata) throw new UserError(idHata);
     const uyumsuz = branchSourceError(d.kind, d.posSource);
@@ -320,13 +324,13 @@ export async function createBranch(input: z.input<typeof createInput>) {
     const mevcut = await listBranches(db);
     // Silinenler'deki şube kütükte durur: kimliği ve adı yeni şubeye verilmez (geri alınır ya da kalıcı silinir)
     const ayniKimlik = mevcut.find((b) => b.id === d.id);
-    if (ayniKimlik) throw new UserError(ayniKimlik.deletedAt ? SILINENLERDE_CAKISMA("kimlik") : "Bu kimlikte bir şube zaten var");
+    if (ayniKimlik) throw new UserError(ayniKimlik.deletedAt ? SILINENLERDE_CAKISMA("kimlik") : subeAcmaRet.tr.kimlik.var);
     // Çok şube (27 Kasım 2026): her fiziksel şubenin kendi AsilPOS kasası olabilir; kasanın anahtarı kurulum kodunda üretilir
     const ayniAd = mevcut.find((b) => b.name.localeCompare(d.name, "tr", { sensitivity: "base" }) === 0);
     if (ayniAd) throw new UserError(ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : subeAyarHata.tr.sube.adVar);
-    if (d.email && d.kind !== "fiziksel") throw new UserError("E-posta ve AsilPOS kurulumu yalnız fiziksel şubede");
+    if (d.email && d.kind !== "fiziksel") throw new UserError(dilli(subeAcmaRet, (m) => m.yalnizFiziksel.eposta));
     const personel = checkPersonel(d.personel ?? []);
-    if (personel.length && d.kind !== "fiziksel") throw new UserError("İlk personel yalnız fiziksel şubede");
+    if (personel.length && d.kind !== "fiziksel") throw new UserError(dilli(subeAcmaRet, (m) => m.yalnizFiziksel.personel));
     // Adres reddedilirse şube kaydı da yazılmaz: denetim eklemeden önce
     if (d.email) await assertBranchEmailFree(db, d.email, d.id.trim());
     const sortOrder = Math.max(0, ...mevcut.map((b) => b.sortOrder)) + 1;
@@ -372,7 +376,7 @@ export async function createBranch(input: z.input<typeof createInput>) {
     const kurulum = email ? await onboard(me, { id, name: d.name.trim(), email }) : null;
     if (kurulum) await logActivity(me, "AsilPOS kurulumu gönderildi", `${d.name} · ${email}${kurulum.mailError ? ` (e-posta gitmedi: ${kurulum.mailError})` : ""}`);
     refresh();
-    return { id, kurulum };
+    return { id, kurulum: kurulum && (await ekrandaki(kurulum)) };
   });
 }
 
@@ -445,13 +449,18 @@ async function onboard(me: { id: number; name: string }, b: { id: string; name: 
   return {
     link: code.link,
     expiresAt: code.expiresAt.toISOString(),
-    mailError: mail.ok ? null : (mail.error ?? "gönderilemedi"),
+    mailError: mail.ok ? null : (mail.error ?? subeIslemHata.tr.kasa.gonderilemedi),
     account: existing ? "vardi" : "acildi",
     branch: { id: b.id, name: b.name },
     email: b.email,
     girisHesabi: anaAdminEmail(),
     uzaktan: uzaktanDurumu(sube),
   };
+}
+
+/** Kurulumun ekrana dönen hâli: gitmeyen e-postanın nedeni kişinin dilinde (işlem geçmişine Türkçesi yazıldı) */
+async function ekrandaki(k: KurulumSonucu): Promise<KurulumSonucu> {
+  return { ...k, mailError: k.mailError && epostaNedeni(k.mailError, await istekDili()) };
 }
 
 const installInput = z.object({
@@ -473,19 +482,20 @@ export async function sendBranchInstall(input: z.input<typeof installInput>) {
     const db = getDb();
     const [b] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, email: s.branches.email }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1);
     if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    if (b.kind !== "fiziksel" || !b.active) throw new UserError("AsilPOS kurulumu yalnız açık fiziksel şubede");
+    if (b.kind !== "fiziksel" || !b.active) throw new UserError(dilli(subeIslemHata, (m) => m.kasa.kurulumYeri));
     const email = d.email ?? b.email;
-    if (!email) throw new UserError("Şubenin e-postasını yazın");
+    if (!email) throw new UserError(dilli(subeIslemHata, (m) => m.kasa.epostaGerekli));
     // Kurulu kasa varken yeni kurulum eskisinin yerine geçer: önce sorulur (bağlantı üretilmeden, adres yazılmadan)
-    const onay = d.confirmReplace ? null : yeniKurulumOnayi(await loadKasaDurumu(b.id, db));
-    if (onay) throw new UserError(`${YENI_KURULUM_ONEKI} ${onay}`);
+    // Önek her dilde aynı: ekran cümlenin başına bakıp onay sorar
+    const kasa = d.confirmReplace ? null : await loadKasaDurumu(b.id, db);
+    if (kasa && yeniKurulumOnayi(kasa, "tr")) throw new UserError(ikiDilde((dil) => `${YENI_KURULUM_ONEKI} ${yeniKurulumOnayi(kasa, dil)}`));
     // Şubeye yazılmadan ve bağlantı üretilmeden önce (kayıtlı adres de: eskiden kabul edilmiş olabilir)
     await assertBranchEmailFree(db, email, b.id);
     if (email !== b.email) await db.update(s.branches).set({ email }).where(eq(s.branches.id, b.id));
     const kurulum = await onboard(me, { id: b.id, name: b.name, email });
     await logActivity(me, "AsilPOS kurulumu gönderildi", `${b.name} · ${email}${kurulum.mailError ? ` (e-posta gitmedi: ${kurulum.mailError})` : ""}`);
     refresh();
-    return kurulum;
+    return ekrandaki(kurulum);
   });
 }
 
@@ -504,7 +514,7 @@ export async function saveBranchStaff(input: z.input<typeof staffInput>) {
     const db = getDb();
     const [b] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1);
     if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    if (b.kind !== "fiziksel" || !b.active) throw new UserError("İlk personel yalnız açık fiziksel şubede ayarlanır");
+    if (b.kind !== "fiziksel" || !b.active) throw new UserError(dilli(subeIslemHata, (m) => m.kasa.personelYeri));
     await saveIlkPersonel(db, b.id, personel, me.name);
     await logActivity(me, personel.length ? "İlk personel ayarlandı" : "İlk personel silindi", personel.length ? `${b.name} · ${rollerMetni(personel)}` : b.name, { branchId: b.id });
     refresh();
@@ -532,10 +542,10 @@ export async function releaseBranchTill(input: z.input<typeof releaseInput>, con
     const db = getDb();
     const [b] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1);
     if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    if (b.kind !== "fiziksel") throw new UserError("Kasa yalnız fiziksel şubede olur");
-    if ((await loadKasaDurumu(b.id, db)).durum !== "kurulu") throw new UserError("Bu şubede kurulu kasa yok; serbest bırakılacak bir şey yok");
-    if (d.ad.trim().toLocaleLowerCase("tr-TR") !== b.name.trim().toLocaleLowerCase("tr-TR")) throw new UserError("Onay için şubenin adını tam yazın");
-    await requireStepUp(me, confirm, `Kasayı serbest bırak: ${b.name}`, "AsilPOS");
+    if (b.kind !== "fiziksel") throw new UserError(dilli(subeIslemHata, (m) => m.kasa.yalnizFiziksel));
+    if ((await loadKasaDurumu(b.id, db)).durum !== "kurulu") throw new UserError(dilli(subeIslemHata, (m) => m.kasa.kuruluDegil));
+    if (d.ad.trim().toLocaleLowerCase("tr-TR") !== b.name.trim().toLocaleLowerCase("tr-TR")) throw new UserError(dilli(subeIslemHata, (m) => m.kasa.adTam));
+    await requireStepUp(me, confirm, `Kasayı serbest bırak: ${b.name}`, "AsilPOS"); // dil-sabit: işlem geçmişi
     const { iptal } = await releaseTill(db, { branchId: b.id, by: me.name });
     await logActivity(me, "Kasa serbest bırakıldı", `${b.name} · kasa anahtarı yenilendi${iptal ? ` · ${iptal} bekleyen kurulum bağlantısı iptal edildi` : ""}`, { branchId: b.id });
     await mailReleased(me.email, b.name, me.email);
@@ -582,14 +592,14 @@ const updateInput = z.object({
   dil: subeDili.optional(),
   sahiplik: sahiplik.optional(),
   /** Franchise sahibinin adı ve e-postası: verilmezse eskisi; boş metin ya da null siler */
-  sahipAdi: z.string().trim().max(120, { message: "Sahibin adı en çok 120 karakter" }).nullable().optional(),
+  sahipAdi: z.string().trim().max(120, { message: zMetin(subeAcmaRet, (m) => m.sahip.adUzun) }).nullable().optional(),
   sahipEposta: z
     .string()
     .trim()
     .toLowerCase()
     .nullable()
     .optional()
-    .refine((v) => !v || epostaGecerli(v), { message: "Sahibin e-posta adresi geçersiz" }),
+    .refine((v) => !v || epostaGecerli(v), { message: zMetin(subeAcmaRet, (m) => m.sahip.eposta) }),
 });
 
 /** Düzenleme profil alanı taşıyor mu (taşımıyorsa bugünkü düzenleme: ek okuma yok) */
@@ -614,7 +624,7 @@ function profilOf(b: MevcutSube) {
 }
 
 /** Online kanalın profili kuralı (createBranch'teki gibi): yalnız varsayılan profil (TR, kafe, tr), sektörsüz ve kendi şubemiz */
-const PROFIL_YALNIZ_FIZIKSEL = "Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede";
+const PROFIL_YALNIZ_FIZIKSEL = dilli(subeIslemHata, (m) => m.profil.yalnizFiziksel);
 function profilOnlineUygun(p: ReturnType<typeof profilOf>): boolean {
   return varsayilanProfilde(p) && !p.sector && p.ownership === "kendi";
 }
@@ -643,11 +653,11 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   // Para birimi kapısı (createBranch'teki gibi): ülke, para birimi açılabilir listede olmayan bir ülkeye çevrilmez. Ülkesi
   // değişmeyen düzenleme (zaten o ülkedeki şubenin dili, sahipliği) engellenmez. Açık ülkeye çevirmeyi aşağıdaki kilitler
   // sınırlar: siteye bağlı Tuzla ve Marina'nın, kasası kurulu ya da para kaydı olan şubenin ülkesi değişmez
-  if (d.ulke !== undefined && d.ulke !== eski.country && !subeAcilabilir(d.ulke)) throw new UserError(ulkeCevrilemezMetni(d.ulke));
+  if (d.ulke !== undefined && d.ulke !== eski.country && !subeAcilabilir(d.ulke)) throw new UserError(ulkeCevrilemezMetni(d.ulke, "tr"));
   if (kind !== "fiziksel" && !profilOnlineUygun(yeni)) throw new UserError(PROFIL_YALNIZ_FIZIKSEL);
   const kilitli = country !== eski.country || yeni.currency !== eski.currency || businessType !== eski.businessType;
-  if (kilitli && siteBagli(mevcut)) throw new UserError("Siteye bağlı şubenin ülkesi ve iş türü değişmez");
-  if (kilitli && (await asilposInUse(mevcut.id, db))) throw new UserError("Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez");
+  if (kilitli && siteBagli(mevcut)) throw new UserError(dilli(subeIslemHata, (m) => m.profil.siteli));
+  if (kilitli && (await asilposInUse(mevcut.id, db))) throw new UserError(dilli(subeIslemHata, (m) => m.profil.kasaKullanimda));
   // Para birimi kilidi (KP-8): şubede para kaydı varken ülke ve para birimi değişmez (tutarlar şubenin para biriminde saklanır)
   const paraDegisir = country !== eski.country || yeni.currency !== eski.currency;
   if (paraDegisir && (await paraKaydiVar(mevcut.id, db))) throw new UserError(PARA_KAYDI_KILIDI);
@@ -667,12 +677,12 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   // şubenin günleri para birimi uyuşmazlığıyla beklerdi. Önce kasa serbest bırakılır (Şube işlemleri). Öbür kilitlerden
   // sonra: kurulu kasası olmayan şubenin yanıtı ve sorguları aynı
   if (paraDegisir && (await loadKasaDurumu(mevcut.id, db)).durum === "kurulu") throw new UserError(KASA_KURULU_KILIDI);
-  const sektorHata = sektorHatasi(businessType, sector);
+  const sektorHata = sektorHatasi(businessType, sector, "tr");
   if (sektorHata) throw new UserError(sektorHata);
-  if (ownership === "franchise" && !ownerName) throw new UserError("Franchise sahibinin adını yazın");
+  if (ownership === "franchise" && !ownerName) throw new UserError(dilli(subeAcmaRet, (m) => m.sahip.adGerekli));
   if (kimlikZorunlu(yeni) && !kimlikZorunlu(eski)) {
     const k = (await resolveBranchSetting(BRANCH_IDENTITY_GROUP, mevcut.id, db)).value;
-    if (!k.isletme || !k.fisUst) throw new UserError("Önce şubenin işletme adını ve fiş başlığını yazın (Şube ayarları › İşletme adı ve fiş)");
+    if (!k.isletme || !k.fisUst) throw new UserError(dilli(subeIslemHata, (m) => m.profil.kimlikGerekli));
   }
   // Kurulu kasa kilidi iş türünde de (K-04): kasa iş türünü kurulumda alır (kafe ya da mağaza ekranları, menünün kaynağı).
   // Kullanım kilidi (asilposInUse) yalnız gün gelmiş kasayı tutar; kurulu ama henüz gün göndermemiş kasada da önce kasa
@@ -689,16 +699,16 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
         : null;
   const metin = degisen
     .filter((k) => k !== "currency" && k !== "ownerName" && k !== "ownerEmail")
-    .map((k) => `${PROFIL_ALAN_ADI[k]}: ${eski[k] ?? "yok"} → ${yeni[k] ?? "yok"}`);
-  if (degisen.includes("ownerName") || degisen.includes("ownerEmail")) metin.push("sahip bilgisi değişti");
+    .map((k) => `${PROFIL_ALAN_ADI[k]}: ${eski[k] ?? "yok"} → ${yeni[k] ?? "yok"}`); // dil-sabit: işlem geçmişi
+  if (degisen.includes("ownerName") || degisen.includes("ownerEmail")) metin.push("sahip bilgisi değişti"); // dil-sabit: işlem geçmişi
   return { sutunlar: yeni, features, metin, katalogKilidi, paraDegisir };
 }
 
-const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
-const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";
-const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";
-const KASA_KURULU_KILIDI = "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest bırakın)";
-const KASA_KURULU_TIP_KILIDI = "Şubede kurulu kasa var: iş türü değişmez (önce kasayı serbest bırakın)";
+const PARA_KAYDI_KILIDI = dilli(subeIslemHata, (m) => m.profil.paraKaydi);
+const KATALOG_KILIDI = dilli(subeIslemHata, (m) => m.profil.katalog);
+const STOK_BELGESI_KILIDI = dilli(subeIslemHata, (m) => m.profil.stokBelgesi);
+const KASA_KURULU_KILIDI = dilli(subeIslemHata, (m) => m.profil.kasaKurulu);
+const KASA_KURULU_TIP_KILIDI = dilli(subeIslemHata, (m) => m.profil.kasaKuruluTip);
 
 /**
  * Şubede para kaydı var mı (KP-8): tutar taşıyan, şubeye bağlı her kayıt. Liste, silme engelinin tablolarından
@@ -756,6 +766,7 @@ async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>,
   return row?.var === true;
 }
 
+/** Alanın işlem geçmişindeki adı. dil-sabit-blok: işlem geçmişi */
 const PROFIL_ALAN_ADI: Record<keyof ReturnType<typeof profilOf>, string> = {
   country: "ülke",
   currency: "para birimi",
@@ -819,14 +830,15 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     if (hata) throw new UserError(hata);
     // AsilPOS'tan çıkış: şube AsilPOS'u kullanıyorsa onay; onaylanınca geçiş günü silinir (günleri deneme olur)
     const posOff = mevcut.posSource === "asilpos" && yeni.posSource !== "asilpos" && (await asilposInUse(d.id, db));
-    if (posOff && !d.confirmPosOff) throw new UserError(posOffConfirmText(mevcut.name));
+    // Önek her dilde aynı: ekran cümlenin başına bakıp onay sorar (Türkçesi posOffConfirmText)
+    if (posOff && !d.confirmPosOff) throw new UserError(ikiDilde((dil) => `${POS_OFF_CONFIRM_PREFIX} ${subeIslemHata(dil).kasa.asilpostanCikis(mevcut.name)}`));
     // Başka şube bu şubenin ayarını kullanıyorsa ("Marina ile aynı") kapatılmaz: bağ tek adımlı, bağlı şube değersiz kalırdı
     if (mevcut.active && !yeni.active) {
       const bagli = await branchSettingsCloseError(db, mevcut, BRANCH_SETTING_GROUPS);
       if (bagli) throw new UserError(bagli);
     }
     const ayniAd = hepsi.find((b) => b.id !== d.id && b.name.localeCompare(yeni.name, "tr", { sensitivity: "base" }) === 0);
-    if (ayniAd && gorunenSubeAdi(ayniAd.id, hepsi) === OBUR_SUBE) throw new UserError(dilli(subeAyarHata, (m) => m.sube.adKullanilamaz));
+    if (ayniAd && gorunenSubeAdi(ayniAd.id, hepsi, "tr") === OBUR_SUBE) throw new UserError(dilli(subeAyarHata, (m) => m.sube.adKullanilamaz));
     if (ayniAd) throw new UserError(ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : subeAyarHata.tr.sube.adVar);
     // Şubenin e-postası şube hesabı olabilecek bir adres olmalı (personel olmayan hesabın değil)
     const [onceki] = emailChange ? await db.select({ email: s.branches.email }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1) : [];
@@ -857,7 +869,7 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
       // arasında gelen kayıt ya da kasa günü şubenin para birimini değiştirtmesin
       if (profilYeni?.paraDegisir) {
         if (await paraKaydiVar(d.id, tx)) throw new UserError(PARA_KAYDI_KILIDI);
-        if (await asilposInUse(d.id, tx)) throw new UserError("Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez");
+        if (await asilposInUse(d.id, tx)) throw new UserError(dilli(subeIslemHata, (m) => m.profil.kasaKullanimda));
       }
       if (posOff) await putBranchSetting(tx, ASILPOS_GROUP, d.id, { switchDay: null }, me.name);
       // POS oranı ay bazlı (sütun ilk sürümden önceki aylar için taban kalır): seçilen aydan itibaren sürüm yazılır
@@ -896,16 +908,16 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     // yeniden çizimin çerez kabını Next zaten yeniler, o kütüğü baştan okur)
     await kutukDegisti();
     const degisen = [
-      mevcut.name === yeni.name ? null : `ad: ${mevcut.name} → ${yeni.name}`,
-      mevcut.kind === yeni.kind ? null : `tür: ${mevcut.kind} → ${yeni.kind}`,
-      mevcut.posSource === yeni.posSource ? null : `kasa: ${mevcut.posSource} → ${yeni.posSource}`,
+      mevcut.name === yeni.name ? null : `ad: ${mevcut.name} → ${yeni.name}`, // dil-sabit: işlem geçmişi
+      mevcut.kind === yeni.kind ? null : `tür: ${mevcut.kind} → ${yeni.kind}`, // dil-sabit: işlem geçmişi
+      mevcut.posSource === yeni.posSource ? null : `kasa: ${mevcut.posSource} → ${yeni.posSource}`, // dil-sabit: işlem geçmişi
       posChange ? posChange.text : null,
-      mevcut.active === yeni.active ? null : yeni.active ? "açıldı" : "kapatıldı",
-      posOff ? "AsilPOS geçiş günü silindi" : null,
-      yeniEposta === undefined ? null : yeniEposta ? `e-posta: ${yeniEposta}` : "e-posta silindi",
-      iptal ? `${iptal} bekleyen kurulum bağlantısı iptal edildi` : null,
+      mevcut.active === yeni.active ? null : yeni.active ? "açıldı" : "kapatıldı", // dil-sabit: işlem geçmişi
+      posOff ? "AsilPOS geçiş günü silindi" : null, // dil-sabit: işlem geçmişi
+      yeniEposta === undefined ? null : yeniEposta ? `e-posta: ${yeniEposta}` : "e-posta silindi", // dil-sabit: işlem geçmişi
+      iptal ? `${iptal} bekleyen kurulum bağlantısı iptal edildi` : null, // dil-sabit: işlem geçmişi
       ...(profilYeni?.metin ?? []),
-      profilYeni?.features ? "özellikler şube tipine göre yenilendi" : null,
+      profilYeni?.features ? "özellikler şube tipine göre yenilendi" : null, // dil-sabit: işlem geçmişi
     ].filter(Boolean);
     await logActivity(me, "Şube güncellendi", [yeni.name, ...degisen].join(" · "));
     refresh();
@@ -920,13 +932,22 @@ const deleteInput = z.object({ id: z.string().trim().min(1) });
  * şubenin cirosu düşer: kâr yanlış çıkardı) ve kapanmış ayda para kaydı olan şube (kapanmış ay değişmez) taşınmaz.
  * İşlemde şube satırı kilitliyken sorulur (şubeye eşzamanlı yazılan fatura kilitte bekler); kapalı aylar çağırandan
  */
-async function tasimaEngeli(db: Parameters<typeof closedMonthsLocked>[0], id: string, kapaliAylar: readonly string[]): Promise<string | null> {
+async function tasimaEngeli(db: Parameters<typeof closedMonthsLocked>[0], id: string, kapaliAylar: readonly string[]): Promise<DilliMetin | null> {
   const aylar = await subeninKapaliAylari(db, id, kapaliAylar);
   const say = async (kosul: SQL) => Number((await db.select({ n: sql<number>`count(*)::int` }).from(s.invoices).where(kosul))[0]?.n ?? 0);
   const kendi = await say(eq(s.invoices.branchId, id));
   const hesap = await say(and(eq(s.invoices.parasutAccount, id), sql`${s.invoices.branchId} is distinct from ${id}`)!);
-  const hatalar = [kendi ? FATURA_ENGELI.sube(kendi) : null, hesap ? FATURA_ENGELI.parasut(hesap) : null, aylar.length ? KAPALI_AY_ENGELI(aylar) : null].filter(Boolean);
-  return hatalar.length ? hatalar.join("; ") : null;
+  const hatalar = (dil: Dil) => {
+    const m = kaliciSilmeEngelMetin(dil);
+    return [kendi ? m.fatura(kendi) : null, hesap ? m.parasut(hesap) : null, aylar.length ? KAPALI_AY_ENGELI(aylar, "tasima", dil) : null].filter(Boolean);
+  };
+  return hatalar("tr").length ? ikiDilde((dil) => hatalar(dil).join("; ")) : null;
+}
+
+/** Taşımanın reddi iki dilde (tasimaHatasi Türkçesini verir; öbür ikisinin İngilizcesi kayıt defterinde: subeIslemHata.silme) */
+function tasimaReddi(branch: Parameters<typeof tasimaHatasi>[0]): string | DilliMetin | null {
+  const hata = tasimaHatasi(branch);
+  return hata === subeSilmeMetin.tr.silinemez(branch.name) ? dilli(subeSilmeMetin, (m) => m.silinemez(branch.name)) : hata;
 }
 
 /** deleteBranch'in sonucu: hemen silindi ya da şubenin kaydı var, Silinenler'e taşınmalı (ekran ikinci adıma geçer) */
@@ -945,12 +966,12 @@ export async function deleteBranch(input: z.input<typeof deleteInput>) {
     const db = getDb();
     const mevcut = await getBranch(db, id);
     if (!mevcut) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    if (mevcut.deletedAt) throw new UserError(`${mevcut.name} zaten Silinenler'de`);
+    if (mevcut.deletedAt) throw new UserError(dilli(subeIslemHata, (m) => m.silme.zatenSilinenlerde(mevcut.name)));
     // Şube sütunu taşıyan her tabloda bağlı kayıt aranır (src/server/branches.ts): bir kuruş bile yazılmışsa şube hemen
     // silinmez, Silinenler'e taşınır — yoksa ciro kütükten düşerdi
     const kayit = await branchUsageCount(db, id);
     const yol = silmeYolu(mevcut, kayit);
-    if (yol === "sabit") throw new UserError(`${mevcut.name} silinemez`);
+    if (yol === "sabit") throw new UserError(dilli(subeSilmeMetin, (m) => m.silinemez(mevcut.name)));
     const bagli = await branchSettingsCloseError(db, mevcut, BRANCH_SETTING_GROUPS);
     if (bagli) throw new UserError(bagli);
     if (yol === "tasima") {
@@ -969,8 +990,8 @@ export async function deleteBranch(input: z.input<typeof deleteInput>) {
       if (bag) throw new UserError(bag);
       // Kalıcı silmenin kurallarıyla: sayıma girmeyen satırlar da gider (POS oranının sürümü, bildirim alıcısının listesi, yarım
       // kurulmuş Paraşüt hesabı, kasa kaydı …), aynı kimlikle açılan şube devralmasın. Kapalı ay sorulmaz: kaydı yok
-      const engeller = await kaliciSilmeEngelleri(tx, id, []);
-      if (engeller.length) throw new UserError(`${mevcut.name} silinemez: ${engeller.map((e) => e.metin).join("; ")}`);
+      const engeller = await ikiDilliEngeller(tx, id, []);
+      if (engeller.length) throw new UserError(ikiDilde((dil) => `${subeSilmeMetin(dil).silinemez(mevcut.name)}: ${engeller.map((e) => e.metin[dil]).join("; ")}`));
       await kaliciSilmeUygula(tx, id);
       return 0;
     });
@@ -1004,9 +1025,9 @@ export async function moveBranchToTrash(input: z.input<typeof trashInput>) {
     const db = getDb();
     const once = await getBranch(db, d.id);
     if (!once) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    const hata = tasimaHatasi(once);
+    const hata = tasimaReddi(once);
     if (hata) throw new UserError(hata);
-    if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(AD_TUTMUYOR);
+    if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(dilli(subeSilmeMetin, (m) => m.adTutmuyor));
     const bagli = await branchSettingsCloseError(db, once, BRANCH_SETTING_GROUPS);
     if (bagli) throw new UserError(bagli);
     const { ad, iptal } = await db.transaction(async (tx) => {
@@ -1019,9 +1040,9 @@ export async function moveBranchToTrash(input: z.input<typeof trashInput>) {
         .where(eq(s.branches.id, d.id))
         .for("update");
       if (!row) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-      const yeniden = tasimaHatasi(row);
+      const yeniden = tasimaReddi(row);
       if (yeniden) throw new UserError(yeniden);
-      if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(AD_TUTMUYOR);
+      if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(dilli(subeSilmeMetin, (m) => m.adTutmuyor));
       // Arada başka şube bu şubenin ayarına bağlanmış olabilir (same_as yabancı anahtarı kilitte bekler)
       const bag = await branchSettingsCloseError(tx, once, BRANCH_SETTING_GROUPS);
       if (bag) throw new UserError(bag);
@@ -1080,7 +1101,7 @@ export async function purgePreview(input: z.input<typeof deleteInput>) {
     const db = getDb();
     const b = await getBranch(db, id);
     if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    if (kaliciSilmeHatasi(b)) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(b, dil)!));
+    if (kaliciSilmeHatasi(b, "tr")) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(b, dil)!));
     return { id, name: b.name, ...(await kaliciSilmeOnizleme(db, id, await closedMonthsLocked(db), await istekDili())) };
   });
 }
@@ -1103,7 +1124,7 @@ export async function purgeBranch(input: z.input<typeof purgeInput>) {
     const db = getDb();
     const once = await getBranch(db, d.id);
     if (!once) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-    if (kaliciSilmeHatasi(once)) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(once, dil)!));
+    if (kaliciSilmeHatasi(once, "tr")) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(once, dil)!));
     if (!adOnayiTutar(d.confirmName, once.name)) throw new UserError(dilli(subeSilmeMetin, (m) => m.adTutmuyor));
     const { ad, sonuc } = await db.transaction(async (tx) => {
       // Kilit sırası taşımadaki gibi: önce şube satırı, sonra dönem (ay arada kapanamaz). O anda yazılan para kaydı ya
@@ -1114,7 +1135,7 @@ export async function purgeBranch(input: z.input<typeof purgeInput>) {
         .where(eq(s.branches.id, d.id))
         .for("update");
       if (!row) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
-      if (kaliciSilmeHatasi(row)) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(row, dil)!));
+      if (kaliciSilmeHatasi(row, "tr")) throw new UserError(ikiDilde((dil) => kaliciSilmeHatasi(row, dil)!));
       if (!adOnayiTutar(d.confirmName, row.name)) throw new UserError(dilli(subeSilmeMetin, (m) => m.adTutmuyor));
       // Engeller kilidin altında: önizlemeden sonra yazılmış fatura ya da bağ silmeyi durdurur
       const engeller = await ikiDilliEngeller(tx, d.id, await closedMonthsLocked(tx));
@@ -1164,7 +1185,7 @@ export async function chooseBranchScope(input: unknown) {
     // yönetici-kapsamı: sube "Tümü" ya da kişinin açık şubesi; başka kimlik reddedilir
     if (g && scope !== ALL_BRANCHES && !g.subeler.some((b) => b.id === scope)) throw new UserError(KAPSAM_METINLERI[g.kapsamli!.dil].SECIM);
     const secim = parseBranchScope(scope, seciciSubeleri(await listBranches(), me, kilit));
-    if (!g && kilit && secim !== kilit) throw new UserError("Şubeniz yönetici tarafından belirlendi; başka şubeye geçemezsiniz");
+    if (!g && kilit && secim !== kilit) throw new UserError(dilli(canliHata, (m) => m.subeKilitli));
     (await cookies()).set(BRANCH_COOKIE, secim, {
       httpOnly: true,
       sameSite: "lax",

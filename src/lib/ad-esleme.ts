@@ -11,7 +11,8 @@ import { VARSAYILAN_DIL, type Dil } from "./dil";
  * Kasada var, ikram ve stok defterinin okuma anı bağı), ne satış kalemi ya da sitenin kalemiyle (kalemler de Türkiye
  * ürünlerine çıkar), ne elle (sunucu eylemi reddeder). Kimliksiz satır ürünsüz kalır; perakende kimliği taşıyan mağaza
  * satırı (KP-20b) yalnız kendi şubesinin perakende kataloğuna bağlanır (src/lib/asilpos/day.ts perakendePosLine). Kasanın
- * kendi hizmet işareti (karaoke gibi) ürün bağı değildir, korunur.
+ * kendi hizmet işareti (karaoke gibi) ürün bağı değildir, korunur. Hafızadaki "eski ürün" işareti (`pos_mappings.legacy`) de
+ * yabancı şubenin satırında okunmaz: satır eşleşmemiş kalır.
  *
  * Türk lirası şubesinin (Tuzla, Marina; para birimi boş olan da) davranışı aynıdır. Yabancı para birimli şube yokken hiçbir
  * sorguya koşul eklenmez (src/server/asilpos/ad-esleme.ts yabanciHaric).

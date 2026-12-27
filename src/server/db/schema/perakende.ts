@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 // Yalnız tip (derlemede silinir): drizzle-kit'in okuduğu şemaya uygulama kodu girmez
+import type { BolumHesabi, SayimBolumleri } from "../../../lib/perakende/bolum-sayimi";
 import type { UrunNiteligi } from "../../../lib/perakende/katalog";
 import type { UrunGecmisDegisimi } from "../../../lib/perakende/urun-ekrani";
 import type { IceGirdi, IceRapor, IceSayilar } from "../../../lib/perakende/ice-aktarma";
@@ -310,8 +311,8 @@ export interface DevirOncesi {
   onaylayanId: number | null;
   onaylayanAdi: string | null;
   onaylandiAt: string | null;
-  /** `[ürün, sayılan, ilk okutma, son okutma, kapsam dışı, sayılmadı, kasada yok, beklenen, fark, hareket gördü, karar]` */
-  satirlar: [number, number, string | null, string | null, boolean, boolean, boolean, number | null, number | null, boolean | null, string | null][];
+  /** `[ürün, sayılan, ilk okutma, son okutma, kapsam dışı, sayılmadı, kasada yok, beklenen, fark, hareket gördü, karar]`, bölüm sayımında hesabın girdileri de */
+  satirlar: [number, number, string | null, string | null, boolean, boolean, boolean, number | null, number | null, boolean | null, string | null, bolumHesabi?: BolumHesabi][];
 }
 
 /**
@@ -385,6 +386,11 @@ export const magazaStokBelgeleri = pgTable(
     kapsamKategoriler: jsonb("kapsam_kategoriler").$type<string[]>(),
     /** Kategori sayımının bitiş anındaki ürünleri (perakende ürün kimlikleri; kasaya `kapsamUrunler`) */
     kapsamUrunler: jsonb("kapsam_urunler").$type<number[]>(),
+    /**
+     * Bölüm sayımının bölümleri ve durumları (docs/MAGAZA-STOK.md › Bölüm sayımı); boş: belge bölüm sayımı değil. Dolu belgenin
+     * `kapsam`'ı `bolum`, kategorileri boştur: kapsamı okuyan yer önce buna bakar
+     */
+    sayimBolumleri: jsonb("sayim_bolumleri").$type<SayimBolumleri>(),
     /** Açılış sayımı (kasada hareket türü `acilis`) */
     acilis: boolean("acilis").notNull().default(false),
     /** Mal kabulün kaynağı: `ithalat`, `tedarikci`, `duzeltme`; numarası ve serbest tedarikçi adı */
@@ -459,6 +465,7 @@ export const magazaStokBelgeleri = pgTable(
       sql`(${t.tur} = 'sayim' and ${t.kapsam} in ('tam', 'bolum')) or (${t.tur} <> 'sayim' and ${t.kapsam} is null)`,
     ),
     check("magaza_stok_belgeleri_kategoriler_ck", sql`${t.kapsamKategoriler} is null or jsonb_typeof(${t.kapsamKategoriler}) = 'array'`),
+    check("magaza_stok_belgeleri_sayim_bolumleri_ck", sql`${t.sayimBolumleri} is null or (jsonb_typeof(${t.sayimBolumleri}) = 'object' and ${t.tur} = 'sayim' and ${t.kapsam} = 'bolum' and ${t.depoId} is not null)`),
     check("magaza_stok_belgeleri_kapsam_urunler_ck", sql`${t.kapsamUrunler} is null or jsonb_typeof(${t.kapsamUrunler}) = 'array'`),
     check("magaza_stok_belgeleri_kaynak_ck", sql`${t.kaynakTur} is null or (${t.tur} = 'mal_kabul' and ${t.kaynakTur} in ('ithalat', 'tedarikci', 'duzeltme'))`),
     check("magaza_stok_belgeleri_neden_ck", sql`${t.neden} is null or (${t.tur} = 'cikis' and ${t.neden} in ('hasar', 'kayip', 'tedarikciye_iade', 'ic_kullanim', 'numune', 'diger'))`),
@@ -602,6 +609,11 @@ export const magazaStokBelgeSatirlari = pgTable(
     karar: text("karar"),
     /** Kasanın uygulamadığı satır: `urun_yok` ya da `hizmet` */
     uygulanmadi: text("uygulanmadi"),
+    /**
+     * Bölüm sayımının girdileri (docs/MAGAZA-STOK.md › Bölüm sayımı): hesabın anı, kasanın o andaki beklediği, bölüm başına
+     * okutulan ve kayıtlı. Miktar taşır: `stok.onay`'ı olmayana gitmez, okuyan sütunları adıyla seçer
+     */
+    bolumHesabi: jsonb("bolum_hesabi").$type<BolumHesabi>(),
   },
   (t) => [
     primaryKey({ columns: [t.belgeId, t.urunId] }),

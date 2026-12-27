@@ -8,21 +8,33 @@
  * kullanır). Kurallar sunucunun kurallarıdır (src/lib/branches.ts, src/lib/sube-tipi.ts, src/lib/branch-features.ts,
  * src/lib/asilpos/kasa-acilis.ts); sunucu aynısını yeniden denetler.
  *
+ * Dil (docs/DIL.md): adların Türkçesi sabitlerde (SIHIRBAZ_ADIMLARI, TIP_KARTLARI), okuyanın dilindekiler işlevlerde. Hatalar
+ * Türkçe döner; ekran `cozHata` ile kişinin dilinde yazar, dil form açıkken değişse de doğru kalır. `dil` alan hesap POS
+ * oranını kişinin yazımıyla okur ("1,5" / "1.5"). Gönderilen girdi dile bağlı değildir.
+ *
  * Saf: veritabanına ve Next'e bağlı değil; `tests/sube-sihirbazi.test.ts` doğrudan çalıştırır.
  */
 
+import { ilkPersonelRolu } from "./asilpos/ilk-personel-metin";
 import { doluSatirlar, ILK_PERSONEL_ROLLERI, ilkPersonelHatasi, type IlkPersonel, type IlkPersonelRolu } from "./asilpos/kasa-acilis";
 import { featureChangeError, featureListFor, isBranchFeature } from "./branch-features";
 import { BRANCH_IDENTITY_MAX } from "./branch-settings/groups";
 import { BRANCH_NAME_MAX, branchIdError, DEFAULT_POS_RATE, epostaGecerli, posRateError, type BranchPosSource, type BranchRow } from "./branches";
-import { parseNumberTR } from "./calc/expr";
+import type { Dil } from "./dil";
+import { hataTablosu, type HataTablosu } from "./dil/hata-kalip";
+import { ortakBicim, sayiYa } from "./dil/ortak-bicim";
+import { ozellikRet } from "./ozellik-metin";
+import { subeAcmaRet } from "./sube-acma-metin";
+import { subeAyarHata } from "./sube-ayar-hata-metin";
+import { subeKuralHata } from "./sube-liste-metin";
 import { SILINENLERDE_CAKISMA } from "./sube-silme";
-import { num } from "./format";
+import { sihirbazOrtakMetin } from "./sube-sihirbazi-metin";
 import {
   ozellikBilgisi,
   ozellikSecimiHatasi,
   subeAcilabilir,
   subeAcilamazMetni,
+  tipRetiTurkcesi,
   ulkeOf,
   VARSAYILAN_DIL,
   VARSAYILAN_ULKE,
@@ -34,19 +46,22 @@ import {
   type SubeDili,
   type Ulke,
 } from "./sube-tipi";
+import { subeTipiMetin } from "./sube-tipi-metin";
 
 // ---------------------------------------------------------------- Adımlar
 
-export const SIHIRBAZ_ADIMLARI = [
-  { id: "tip", title: "Tip" },
-  { id: "ulke", title: "Ülke ve dil" },
-  { id: "kimlik", title: "Kimlik" },
-  { id: "ozellik", title: "Özellikler" },
-  { id: "sahiplik", title: "Sahiplik" },
-  { id: "kasa", title: "Kasa ve personel" },
-  { id: "ozet", title: "Gözden geçir" },
-] as const;
-export type AdimKimligi = (typeof SIHIRBAZ_ADIMLARI)[number]["id"];
+const ADIM_KIMLIKLERI = ["tip", "ulke", "kimlik", "ozellik", "sahiplik", "kasa", "ozet"] as const;
+export type AdimKimligi = (typeof ADIM_KIMLIKLERI)[number];
+export interface SihirbazAdimi {
+  id: AdimKimligi;
+  title: string;
+}
+const adimlari = (dil: Dil): readonly SihirbazAdimi[] => ADIM_KIMLIKLERI.map((id) => ({ id, title: sihirbazOrtakMetin(dil).adim[id] }));
+
+export const SIHIRBAZ_ADIMLARI: readonly SihirbazAdimi[] = adimlari("tr");
+const ADIMLAR_EN = adimlari("en");
+/** Adımlar okuyanın dilinde; dilin dizisi her çağrıda aynı (sihirbaz kancasının bağımlılığı) */
+export const sihirbazAdimlari = (dil: Dil): readonly SihirbazAdimi[] => (dil === "en" ? ADIMLAR_EN : SIHIRBAZ_ADIMLARI);
 
 /** Alanların kimlikleri (eksik alan `reveal` ile kendi adımında odaklanır) */
 export const ALAN = {
@@ -86,53 +101,27 @@ export interface TipKarti {
   acik: boolean;
 }
 
-export const TIP_KARTLARI: readonly TipKarti[] = [
-  {
-    id: "kafe",
-    isTuru: "kafe",
-    sektor: null,
-    ad: "Kafe",
-    aciklama: "Masada servis, adisyon, bar ve mutfak; bugünkü şubeler gibi.",
-    oneCikanlar: ["Masa ve adisyon", "Mutfak ve bar ekranı", "Yemek kartı ve platformlar", "Garson çağır"],
-    acik: true,
-  },
-  {
-    id: "ev_yasam",
-    isTuru: "perakende",
-    sektor: "ev_yasam",
-    ust: "Perakende",
-    ad: "Ev ve yaşam",
-    aciklama: "Ev tekstili, mutfak ve dekorasyon ürünleri satan mağaza.",
-    oneCikanlar: ["Barkodla satış", "Renk ve ebat", "Stok ve sayım", "İade"],
-    acik: true,
-  },
-  {
-    id: "market",
-    isTuru: "perakende",
-    sektor: "market",
-    ust: "Perakende",
-    ad: "Market",
-    aciklama: "Gıda ve günlük ihtiyaç satan market.",
-    oneCikanlar: ["Barkodla satış", "Tartılı ürün", "Son kullanma tarihi", "Stok ve sayım"],
-    acik: false,
-  },
-  {
-    id: "giyim",
-    isTuru: "perakende",
-    sektor: "giyim",
-    ust: "Perakende",
-    ad: "Giyim",
-    aciklama: "Giyim ve ayakkabı satan mağaza.",
-    oneCikanlar: ["Renk ve beden", "Deneme kabini", "İade ve değişim", "Stok ve sayım"],
-    acik: false,
-  },
+const TIPLER: readonly Pick<TipKarti, "id" | "isTuru" | "sektor" | "acik">[] = [
+  { id: "kafe", isTuru: "kafe", sektor: null, acik: true },
+  { id: "ev_yasam", isTuru: "perakende", sektor: "ev_yasam", acik: true },
+  { id: "market", isTuru: "perakende", sektor: "market", acik: false },
+  { id: "giyim", isTuru: "perakende", sektor: "giyim", acik: false },
 ];
 
-/** Para biriminin ekrandaki adı (sihirbazın ülke adımı; salt okunur) */
-export const PARA_BIRIMI_ADI: Record<ParaBirimi, string> = { TRY: "Türk lirası (TRY)", KES: "Kenya şilini (KES)" };
+/** Tip kartları okuyanın dilinde */
+export function tipKartlari(dil: Dil): readonly TipKarti[] {
+  const m = sihirbazOrtakMetin(dil);
+  return TIPLER.map((t) => ({ ...t, ...(t.sektor ? { ust: m.perakende } : {}), ...m.tip[t.id] }));
+}
 
-export function tipKarti(id: TipSecimi | null): TipKarti | null {
-  return TIP_KARTLARI.find((t) => t.id === id) ?? null;
+export const TIP_KARTLARI: readonly TipKarti[] = tipKartlari("tr");
+
+/** Para biriminin ekrandaki adı (sihirbazın ülke adımı; salt okunur) */
+export const PARA_BIRIMI_ADI: Record<ParaBirimi, string> = sihirbazOrtakMetin.tr.para;
+export const paraBirimiAdi = (para: ParaBirimi, dil: Dil): string => sihirbazOrtakMetin(dil).para[para];
+
+export function tipKarti(id: TipSecimi | null, dil: Dil = "tr"): TipKarti | null {
+  return (dil === "tr" ? TIP_KARTLARI : tipKartlari(dil)).find((t) => t.id === id) ?? null;
 }
 
 // ---------------------------------------------------------------- Taslak
@@ -141,7 +130,7 @@ export function tipKarti(id: TipSecimi | null): TipKarti | null {
 export type PersonelSatiri = IlkPersonel;
 export const BOS_PERSONEL: readonly PersonelSatiri[] = ILK_PERSONEL_ROLLERI.map((r) => ({ rol: r.rol, ad: "", pin: "" }));
 
-/** Sihirbazın taslağı (yalnız istemcide). `posRate` yüzde metni ("2", "1,5") */
+/** Sihirbazın taslağı (yalnız istemcide). `posRate` kişinin dilinde yüzde metni ("2", "1,5" / "1.5") */
 export interface Taslak {
   tip: TipSecimi | null;
   ulke: Ulke;
@@ -161,11 +150,17 @@ export interface Taslak {
   personel: PersonelSatiri[];
 }
 
-export const oranMetni = (rate: number) => num(rate * 100, 2);
-/** Yüzde metninden oran ("2" → 0,02); okunamazsa NaN */
-export const oranOf = (text: string) => {
-  const v = parseNumberTR(text.replace(/%/g, ""));
+/** Orandan yüzde metni (0,015 → "1,5", İngilizcede "1.5") */
+export const oranMetni = (rate: number, dil: Dil = "tr") => ortakBicim(dil).num(rate * 100, 2);
+/** Yüzde metninden oran ("2" → 0,02); okunamazsa ya da iki türlü okunuyorsa NaN */
+export const oranOf = (text: string, dil: Dil = "tr") => {
+  const v = sayiYa(ortakBicim(dil).sayiOku(text.replace(/%/g, "")));
   return v === null ? Number.NaN : Math.round(v * 100) / 10_000;
+};
+/** Yüzde metni öbür dilin yazımıyla; okunamayan yazım olduğu gibi (dil form açıkken değişince) */
+export const oranCevir = (text: string, yazildigi: Dil, dil: Dil): string => {
+  const oran = oranOf(text, yazildigi);
+  return Number.isNaN(oran) ? text : oranMetni(oran, dil);
 };
 
 export const BOS_TASLAK: Taslak = {
@@ -260,9 +255,9 @@ export function kimlikGerekli(t: Pick<Taslak, "tip" | "ulke">): boolean {
 }
 
 /** İlk personelin ekrandaki adı: perakendede "Barista" yerine "Kasiyer" (saklanan rol aynı: kasiyer) */
-export function personelEtiketi(tip: TipSecimi | null, rol: IlkPersonelRolu): string {
-  const r = ILK_PERSONEL_ROLLERI.find((x) => x.rol === rol)!;
-  return rol === "kasiyer" && taslakTipi({ tip, ulke: VARSAYILAN_ULKE }).businessType !== "kafe" ? "Kasiyer" : r.etiket;
+export function personelEtiketi(tip: TipSecimi | null, rol: IlkPersonelRolu, dil: Dil = "tr"): string {
+  const m = ilkPersonelRolu(dil);
+  return rol === "kasiyer" && taslakTipi({ tip, ulke: VARSAYILAN_ULKE }).businessType !== "kafe" ? m.magazaKasiyeri : m[rol];
 }
 
 // ---------------------------------------------------------------- Doğrulama
@@ -277,16 +272,18 @@ export function doluPersonel(t: Pick<Taslak, "personel">): IlkPersonel[] {
 }
 
 /**
- * Bir adımın hataları (alan → metin); boş nesne: adım geçer. `rows` var olan şubeler (kimlik ve ad tekil mi, tek
- * şubelik karaoke başka şubede açık mı); sunucu aynısını yeniden denetler
+ * Bir adımın hataları (alan → Türkçe metin; ekran `cozHata` ile yazar); boş nesne: adım geçer. `rows` var olan şubeler
+ * (kimlik ve ad tekil mi, tek şubelik karaoke başka şubede açık mı); `dil`: POS oranının yazıldığı dil. Sunucu aynısını
+ * yeniden denetler
  */
-export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly BranchRow[]): Hatalar {
+export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly BranchRow[], dil: Dil = "tr"): Hatalar {
+  const m = subeAcmaRet.tr;
   const h: Hatalar = {};
   switch (adim) {
     case "tip": {
       const k = tipKarti(t.tip);
-      if (!k) h.tip = "Şubenin tipini seçin";
-      else if (!k.acik) h.tip = `${k.ad} henüz açılmadı`;
+      if (!k) h.tip = m.secin.tip;
+      else if (!k.acik) h.tip = subeTipiMetin.tr.tipKapali(k.ad);
       break;
     }
     case "ulke":
@@ -295,23 +292,23 @@ export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly Branch
       break;
     case "kimlik": {
       const ad = t.name.trim();
-      if (!ad) h.ad = "Şube adı gerekli";
-      else if (ad.length > BRANCH_NAME_MAX) h.ad = `Şube adı en çok ${BRANCH_NAME_MAX} karakter`;
+      if (!ad) h.ad = m.ad.gerekli;
+      else if (ad.length > BRANCH_NAME_MAX) h.ad = m.ad.uzun;
       else {
         // Silinenler'deki şube de adı ve kimliği tutar (createBranch'in metniyle aynı)
         const ayniAd = rows.find((b) => b.name.localeCompare(ad, "tr", { sensitivity: "base" }) === 0);
-        if (ayniAd) h.ad = ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : "Bu adda bir şube zaten var";
+        if (ayniAd) h.ad = ayniAd.deletedAt ? SILINENLERDE_CAKISMA("ad") : subeAyarHata.tr.sube.adVar;
       }
       const idHata = branchIdError(t.id);
       const ayniKimlik = idHata ? undefined : rows.find((b) => b.id === t.id.trim());
       if (idHata) h.kimlik = idHata;
-      else if (ayniKimlik) h.kimlik = ayniKimlik.deletedAt ? SILINENLERDE_CAKISMA("kimlik") : "Bu kimlikte bir şube zaten var";
+      else if (ayniKimlik) h.kimlik = ayniKimlik.deletedAt ? SILINENLERDE_CAKISMA("kimlik") : m.kimlik.var;
       const gerekli = kimlikGerekli(t);
-      if (gerekli && !t.isletme.trim()) h.isletme = "Bu şubede işletme adı gerekli";
-      else if (t.isletme.trim().length > MAKS.isletme) h.isletme = `İşletme adı en çok ${MAKS.isletme} karakter`;
-      if (gerekli && !t.fisUst.trim()) h.fisUst = "Bu şubede fiş başlığı gerekli";
-      else if (t.fisUst.trim().length > MAKS.fisUst) h.fisUst = `Fiş başlığı en çok ${MAKS.fisUst} karakter`;
-      if (t.adres.trim().length > MAKS.adres) h.adres = `Adres en çok ${MAKS.adres} karakter`;
+      if (gerekli && !t.isletme.trim()) h.isletme = m.fis.isletmeGerekli;
+      else if (t.isletme.trim().length > MAKS.isletme) h.isletme = subeAyarHata.tr.kimlik.isletme(String(MAKS.isletme));
+      if (gerekli && !t.fisUst.trim()) h.fisUst = m.fis.baslikGerekli;
+      else if (t.fisUst.trim().length > MAKS.fisUst) h.fisUst = m.fis.baslikUzun;
+      if (t.adres.trim().length > MAKS.adres) h.adres = subeAyarHata.tr.kimlik.adres(String(MAKS.adres));
       break;
     }
     case "ozellik": {
@@ -323,7 +320,7 @@ export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly Branch
       }
       const yeni = { id: t.id.trim() || "yeni", name: t.name.trim() || "Yeni şube", kind: "fiziksel" as const, active: true, ...tip };
       for (const f of t.ozellikler) {
-        const e = isBranchFeature(f) ? featureChangeError(yeni, f, true, rows) : "Özellik tanınmadı";
+        const e = isBranchFeature(f) ? featureChangeError(yeni, f, true, rows) : m.ozellikYok;
         if (e) {
           h.ozellik = e;
           break;
@@ -333,15 +330,15 @@ export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly Branch
     }
     case "sahiplik":
       if (t.sahiplik === "franchise") {
-        if (!t.sahipAdi.trim()) h.sahipAdi = "Franchise sahibinin adını yazın";
-        else if (t.sahipAdi.trim().length > 120) h.sahipAdi = "Sahibin adı en çok 120 karakter";
-        if (t.sahipEposta.trim() && !epostaGecerli(t.sahipEposta)) h.sahipEposta = "E-posta adresi geçersiz";
+        if (!t.sahipAdi.trim()) h.sahipAdi = m.sahip.adGerekli;
+        else if (t.sahipAdi.trim().length > 120) h.sahipAdi = m.sahip.adUzun;
+        if (t.sahipEposta.trim() && !epostaGecerli(t.sahipEposta)) h.sahipEposta = subeAyarHata.tr.sube.epostaGecersiz;
       }
       break;
     case "kasa": {
-      const oran = posRateError(oranOf(t.posRate));
+      const oran = posRateError(oranOf(t.posRate, dil));
       if (oran) h.oran = oran;
-      if (t.email.trim() && !epostaGecerli(t.email)) h.eposta = "E-posta adresi geçersiz";
+      if (t.email.trim() && !epostaGecerli(t.email)) h.eposta = subeAyarHata.tr.sube.epostaGecersiz;
       const dolu = doluPersonel(t);
       const p = dolu.length ? ilkPersonelHatasi(dolu) : null;
       if (p) h.personel = personelHatasiMetni(t.tip, p);
@@ -355,25 +352,42 @@ export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly Branch
 
 /** Perakendede ilk personel hatasındaki "Barista" adı "Kasiyer" okunur (saklanan rol aynı) */
 function personelHatasiMetni(tip: TipSecimi | null, hata: string): string {
-  return personelEtiketi(tip, "kasiyer") === "Barista" ? hata : hata.replace(/^Barista\b/, "Kasiyer");
+  const barista = ilkPersonelRolu.tr.kasiyer;
+  return hata.startsWith(barista) ? personelEtiketi(tip, "kasiyer") + hata.slice(barista.length) : hata;
 }
 
-/** Bütün adımların ilk hatası: hangi adımda, hangi alanda (bitirmede eksik alanın adımına gidilir) */
-export function ilkHata(t: Taslak, rows: readonly BranchRow[]): { adim: AdimKimligi; alan: AlanAdi; metin: string } | null {
-  for (const a of SIHIRBAZ_ADIMLARI) {
-    const h = adimHatalari(a.id, t, rows);
+/** Bütün adımların ilk hatası: hangi adımda, hangi alanda (bitirmede eksik alanın adımına gidilir); `dil`: adimHatalari'ndaki gibi */
+export function ilkHata(t: Taslak, rows: readonly BranchRow[], dil: Dil = "tr"): { adim: AdimKimligi; alan: AlanAdi; metin: string } | null {
+  for (const adim of ADIM_KIMLIKLERI) {
+    const h = adimHatalari(adim, t, rows, dil);
     const alan = (Object.keys(h) as AlanAdi[])[0];
-    if (alan) return { adim: a.id, alan, metin: h[alan]! };
+    if (alan) return { adim, alan, metin: h[alan]! };
   }
   return null;
+}
+
+/** createBranch'in retlerinin katalogları: İngilizce gelen ret Türkçesine çevrilir (ilk İngilizce rette kurulur) */
+let retTablolari: HataTablosu[] | null = null;
+/** Sunucunun reddinin Türkçesi (eylem isteğin dilinde döndürür); kataloglarda yoksa geldiği gibi */
+export function retTurkcesi(error: string): string {
+  const tip = tipRetiTurkcesi(error);
+  if (tip !== null) return tip;
+  retTablolari ??= [subeAcmaRet, subeAyarHata, subeKuralHata, ozellikRet].map((k) => hataTablosu(k));
+  for (const tablo of retTablolari) {
+    const tr = tablo.tr(error);
+    if (tr !== null) return tr;
+  }
+  return error;
 }
 
 /**
  * Sunucunun reddi hangi alanın (ülke, aynı ad, aynı kimlik, kimlik bilgisi, sahip, e-posta, özellik); bilinmiyorsa null (yalnız
  * bildirim). Sahibin e-postasının reddi ("Sahibin e-posta adresi geçersiz") sahibin e-postasına, sahibin adı ve
- * "Franchise sahibinin adını yazın" sahibin adına, şubenin e-postası (biçim, kullanılan adres) kasa adımındaki e-postaya
+ * "Franchise sahibinin adını yazın" sahibin adına, şubenin e-postası (biçim, kullanılan adres) kasa adımındaki e-postaya.
+ * Karar Türkçe cümleden verilir; İngilizce gelen ret önce Türkçesine çevrilir (`retTurkcesi`)
  */
-export function sunucuHatasiAlani(error: string): AlanAdi | null {
+export function sunucuHatasiAlani(ret: string): AlanAdi | null {
+  const error = retTurkcesi(ret);
   if (/henüz açılamıyor|henüz .+ yapılamıyor/.test(error)) return "ulke";
   if (/^Bu kimlikte|Şube kimliği/.test(error)) return "kimlik";
   if (/^Bu adda/.test(error)) return "ad";
@@ -434,9 +448,9 @@ export interface TemelAlanlar {
 
 /**
  * Kısa formun ("Hızlı ekle") girdisi: bugünkü alanlar, boşlar gönderilmez. Sihirbazın girdisi bunun üstüne yalnız
- * varsayılan dışı profil alanlarını ekler
+ * varsayılan dışı profil alanlarını ekler. `dil`: POS oranının yazıldığı dil
  */
-export function subeGirdisi(a: TemelAlanlar): SubeGirdisi {
+export function subeGirdisi(a: TemelAlanlar, dil: Dil = "tr"): SubeGirdisi {
   const fiziksel = a.kind === "fiziksel";
   const email = fiziksel ? a.email.trim() : "";
   const personel = fiziksel ? doluSatirlar(a.personel) : [];
@@ -446,7 +460,7 @@ export function subeGirdisi(a: TemelAlanlar): SubeGirdisi {
     kind: a.kind,
     posSource: a.posSource,
     openedOn: a.openedOn || null,
-    ...(fiziksel ? { posRate: oranOf(a.posRate) } : {}),
+    ...(fiziksel ? { posRate: oranOf(a.posRate, dil) } : {}),
     ...(email ? { email } : {}),
     ...(personel.length ? { personel } : {}),
   };
@@ -455,10 +469,11 @@ export function subeGirdisi(a: TemelAlanlar): SubeGirdisi {
 /**
  * Sihirbazın createBranch girdisi: fiziksel şube, kasa programı AsilPOS (bugünkü formun tek seçeneği). Ülke, iş türü,
  * sektör, dil, özellikler ve sahiplik yalnız varsayılandan farklıysa; kimlik yalnız bir alanı doluysa gider. Türkiye'de,
- * kendi şubemiz olan, varsayılan özellikli ve kimliksiz kafe şubesinde girdi kısa formunkiyle aynıdır
+ * kendi şubemiz olan, varsayılan özellikli ve kimliksiz kafe şubesinde girdi kısa formunkiyle aynıdır. `dil` yalnız POS
+ * oranının okunuşudur: şubenin varsayılanları (dili, özellikleri, kimliği) açanın dilini izlemez
  */
-export function sihirbazGirdisi(t: Taslak): SubeGirdisi {
-  const temel = subeGirdisi({ ...t, kind: "fiziksel", posSource: "asilpos" });
+export function sihirbazGirdisi(t: Taslak, dil: Dil = "tr"): SubeGirdisi {
+  const temel = subeGirdisi({ ...t, kind: "fiziksel", posSource: "asilpos" }, dil);
   const tip = taslakTipi(t);
   const varsayilanOz = varsayilanOzellikler(t.tip, t.ulke);
   const ozellikler = sirala(t, t.ozellikler);

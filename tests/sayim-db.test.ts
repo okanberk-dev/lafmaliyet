@@ -106,22 +106,22 @@ describe("stok sayımı eylemleri: veritabanında", { skip: !SERVER_URL && "SAYI
   test("25 Kasım: personel Ekim sayımını değiştiremez, boşaltamaz; ek kalemleri de; yönetici yazar", async () => {
     at("2026-11-25T09:00:00Z");
     who.role = "staff";
-    const changed = await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 4, base: 40 }]);
+    const changed = await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 4, base: 40 }], "tuzla");
     assert.deepEqual(changed, { ok: false, error: STAFF_LATE_FIX_MESSAGE });
-    const cleared = await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: null, base: 40 }]);
+    const cleared = await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: null, base: 40 }], "tuzla");
     assert.equal(cleared.ok, false);
     assert.equal(await milkQty(), 40, "sayım yerinde");
-    const ex = await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 0 }]);
+    const ex = await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 0 }], undefined, "tuzla");
     assert.deepEqual(ex, { ok: false, error: STAFF_LATE_FIX_MESSAGE });
     assert.equal((await db.select().from(s.stockExtras).where(eq(s.stockExtras.month, "2026-10")))[0]?.qty, 3);
     // "Listeye ekle" de aynı kapıdan
-    const added = await extras.addCountItem({ month: "2026-10", name: "Yulaf sütü", group: "SÜT", countUnit: "LT", packageSize: 1 });
+    const added = await extras.addCountItem({ month: "2026-10", name: "Yulaf sütü", group: "SÜT", countUnit: "LT", packageSize: 1, branchId: "tuzla" });
     assert.deepEqual(added, { ok: false, error: STAFF_LATE_FIX_MESSAGE });
     // Bu ay serbest
-    assert.equal((await stock.saveStockCounts("2026-11", [{ ingredientId: milk, qty: 12, base: null }])).ok, true);
+    assert.equal((await stock.saveStockCounts("2026-11", [{ ingredientId: milk, qty: 12, base: null }], "tuzla")).ok, true);
     // Yönetici geçen ayı her zaman düzeltir
     who.role = "admin";
-    assert.deepEqual(await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 38, base: 40 }]), { ok: true, data: { saved: 1, removed: 0 } });
+    assert.deepEqual(await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 38, base: 40 }], "tuzla"), { ok: true, data: { saved: 1, removed: 0 } });
     assert.equal(await milkQty(), 38);
   });
 
@@ -132,10 +132,10 @@ describe("stok sayımı eylemleri: veritabanında", { skip: !SERVER_URL && "SAYI
     const adminSaw = extrasBase(await rows());
     who.role = "staff";
     const staffSaw = extrasBase(await rows());
-    assert.equal((await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 3 }, { name: "DENETIM yulaf sütü", unit: "LT", qty: 2 }], staffSaw)).ok, true);
+    assert.equal((await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 3 }, { name: "DENETIM yulaf sütü", unit: "LT", qty: 2 }], staffSaw, "tuzla")).ok, true);
     // Yönetici eski listeyle Peçete'ye fiyat yazar: yazılmaz, personelin kalemi durur
     who.role = "admin";
-    const stale = await stock.saveStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 3, unitPrice: 14 }], adminSaw);
+    const stale = await stock.saveStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 3, unitPrice: 14 }], adminSaw, "tuzla");
     assert.deepEqual(stale, { ok: false, error: EXTRAS_CHANGED_MESSAGE });
     assert.deepEqual((await rows()).map((r) => [r.name, r.qty, r.unitPrice]), [
       ["Peçete", 3, 12.5],
@@ -150,6 +150,7 @@ describe("stok sayımı eylemleri: veritabanında", { skip: !SERVER_URL && "SAYI
         { name: "DENETIM yulaf sütü", unit: "LT", qty: 2, unitPrice: 55 },
       ],
       extrasBase(before),
+      "tuzla",
     );
     assert.equal(fresh.ok, true);
     const after = await rows();
@@ -157,11 +158,11 @@ describe("stok sayımı eylemleri: veritabanında", { skip: !SERVER_URL && "SAYI
     assert.deepEqual(after.map((r) => r.unitPrice), [14, 55]);
     // Personel de eski listeyle kaydedemez (yönetici arada değiştirdi)
     who.role = "staff";
-    const old = await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 1 }], staffSaw);
+    const old = await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 1 }], staffSaw, "tuzla");
     assert.deepEqual(old, { ok: false, error: EXTRAS_CHANGED_MESSAGE });
     // Yalnız yöneticinin kaldırdığı satır silinir
     who.role = "admin";
-    assert.equal((await stock.saveStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 3, unitPrice: 14 }], extrasBase(after))).ok, true);
+    assert.equal((await stock.saveStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 3, unitPrice: 14 }], extrasBase(after), "tuzla")).ok, true);
     assert.deepEqual((await rows()).map((r) => r.id), [after[0].id]);
   });
 
@@ -199,7 +200,7 @@ describe("stok sayımı eylemleri: veritabanında", { skip: !SERVER_URL && "SAYI
     // Tuzla'nın imzası Marina'nın kaydıyla değişmez: Tuzla'nın eski formu yine kaydeder
     who.role = "admin";
     const tuzlaBase = extrasBase(await db.select().from(s.stockExtras).where(and(eq(s.stockExtras.month, "2026-10"), eq(s.stockExtras.branchId, "tuzla"))));
-    assert.equal((await stock.saveStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 4, unitPrice: 12.5 }], tuzlaBase)).ok, true);
+    assert.equal((await stock.saveStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 4, unitPrice: 12.5 }], tuzlaBase, "tuzla")).ok, true);
     assert.deepEqual(await list("tuzla"), [["Peçete", 4, 12.5]]);
     assert.deepEqual(await list("marina"), [["Peçete", 2, 0]], "yöneticinin Tuzla kaydı Marina'nın aynı adlı kalemine dokunmaz");
     // Fiyatsız ek kalem uyarısı işletme geneli ama şube başına satır: Marina'nın satırı adıyla, o şubenin sayımına
@@ -255,7 +256,7 @@ describe("stok sayımı eylemleri: veritabanında", { skip: !SERVER_URL && "SAYI
     assert.ok(staffSaved.ok, staffSaved.ok ? "" : staffSaved.error);
     assert.deepEqual(await list("marina"), [["Çöp torbası", 1, 0]]);
     assert.deepEqual(await list("tuzla"), [["Peçete", 3, 14]]);
-    // Şubeyi göndermeyen eski sekme bugünkü gibi seçili fiziksel şubeye yazar
+    // Şubeyi göndermeyen eski sekme seçili fiziksel şubeye yazar
     assert.equal((await withBranchScope("marina", () => stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 3, base: null }]))).ok, true);
     assert.equal(await qty("marina"), 3);
     assert.equal(await qty("tuzla"), 7);
@@ -290,13 +291,45 @@ describe("stok sayımı eylemleri: veritabanında", { skip: !SERVER_URL && "SAYI
     assert.deepEqual(added.data.extraTwin, { name: "Peçete", qty: 3, unit: "PAKET" });
   });
 
+  // İstek dışında seçim "Tümü"dür: Tuzla ve Marina açıkken şubesi gelmeyen kayıt Tuzla'nın sayımını eziyordu
+  test("\"Tümü\"de şubesiz sayım, ek kalem ve Listeye ekle reddedilir, hiçbir şey yazılmaz; tek kasada o kasaya yazılır", async () => {
+    at("2026-10-31T19:00:00Z");
+    const SOR = { ok: false, error: "Hangi şubeye yazılsın? Şubeyi seçin" };
+    const kalem = { month: "2026-10", name: "Kamış", group: "SÜT", countUnit: "ADET" as const, packageSize: 1 };
+    const tum = async () => [
+      await db.select().from(s.stockCounts),
+      await db.select().from(s.stockExtras),
+      await db.select().from(s.ingredients).where(eq(s.ingredients.name, "Kamış")),
+    ];
+    const once = await tum();
+    for (const branchId of [undefined, null, ""]) {
+      assert.deepEqual(await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 5, base: 40 }], branchId), SOR);
+      assert.deepEqual(await stock.saveStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 9, unitPrice: 1 }], undefined, branchId), SOR);
+      assert.deepEqual(await extras.addCountItem({ ...kalem, branchId }), SOR);
+      who.role = "staff";
+      assert.deepEqual(await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 9 }], undefined, branchId), SOR);
+      who.role = "admin";
+    }
+    assert.deepEqual(await tum(), once, "Tuzla'nın sayımı ve listesi yerinde");
+    await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, "marina"));
+    try {
+      assert.equal((await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 5, base: 40 }])).ok, true);
+      assert.equal(await milkQty(), 5);
+      assert.equal((await stock.saveStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 9, unitPrice: 1 }])).ok, true);
+      assert.deepEqual((await db.select().from(s.stockExtras)).map((r) => [r.branchId, r.qty]), [["tuzla", 9]]);
+      assert.equal((await extras.addCountItem(kalem)).ok, true);
+    } finally {
+      await db.update(s.branches).set({ active: true }).where(eq(s.branches.id, "marina"));
+    }
+  });
+
   test("Listeye ekle: aynı adlı ek kalem varsa söylenir (stok iki kez sayılmasın)", async () => {
     at("2026-10-31T19:00:00Z");
     await db.insert(s.stockExtras).values({ month: "2026-10", name: "Klips kapak", unit: "KOLİ", qty: 2, unitPrice: 0 });
-    const res = await extras.addCountItem({ month: "2026-10", name: "klips  KAPAK", group: "SÜT", countUnit: "ADET", packageSize: 1 });
+    const res = await extras.addCountItem({ month: "2026-10", name: "klips  KAPAK", group: "SÜT", countUnit: "ADET", packageSize: 1, branchId: "tuzla" });
     assert.ok(res.ok, res.ok ? "" : res.error);
     assert.deepEqual(res.data.extraTwin, { name: "Klips kapak", qty: 2, unit: "KOLİ" });
-    const other = await extras.addCountItem({ month: "2026-10", name: "Pipet", group: "SÜT", countUnit: "ADET", packageSize: 1 });
+    const other = await extras.addCountItem({ month: "2026-10", name: "Pipet", group: "SÜT", countUnit: "ADET", packageSize: 1, branchId: "tuzla" });
     assert.ok(other.ok && other.data.extraTwin === null);
   });
 
@@ -381,9 +414,9 @@ describe("stok sayımı eylemleri: veritabanında", { skip: !SERVER_URL && "SAYI
   test("3 Kasım: personel Ekim sayımını düzeltebilir (ilk 10 gün)", async () => {
     at("2026-11-03T09:00:00Z");
     who.role = "staff";
-    assert.deepEqual(await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 36, base: 40 }]), { ok: true, data: { saved: 1, removed: 0 } });
+    assert.deepEqual(await stock.saveStockCounts("2026-10", [{ ingredientId: milk, qty: 36, base: 40 }], "tuzla"), { ok: true, data: { saved: 1, removed: 0 } });
     assert.equal(await milkQty(), 36);
-    const ex = await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 2 }]);
+    const ex = await extras.saveStaffStockExtras("2026-10", [{ name: "Peçete", unit: "PAKET", qty: 2 }], undefined, "tuzla");
     assert.equal(ex.ok, true);
   });
 

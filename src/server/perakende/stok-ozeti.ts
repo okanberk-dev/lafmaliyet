@@ -104,7 +104,7 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
     azVarsayilaniOku(db, sube.id),
     sayimlar
       ? db
-          .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam })
+          .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam, bolumlu: sql<boolean>`${b.sayimBolumleri} is not null` })
           .from(b)
           .where(sayimSonu)
           .orderBy(desc(sql`coalesce(${b.bittiAt}, ${b.onaylandiAt}, ${b.acildiAt})`), desc(b.id))
@@ -159,7 +159,7 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
           return bolumler.length ? { ...x, bolumler } : x;
         })
       : sayfa.satirlar,
-    sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" } : null,
+    sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" && !son.bolumlu, ...(son.bolumlu ? { depoBolumu: true as const } : {}) } : null,
     acilisYapildi,
     yer: yer.yer,
     yerler: yer.yerler,

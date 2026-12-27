@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import type { SyncState } from "@/server/karaoke/sync";
 import { syncKaraokeNow } from "@/server/actions/karaoke";
 
+import { GuestCount } from "./guest-count";
 import { karaokeMetin } from "./karaoke-metin";
 
 export type { MonthStats } from "@/lib/karaoke/month";
@@ -104,9 +105,10 @@ export function KaraokeAdmin({
                   <span className="w-[8.5rem] shrink-0 text-ink-mute tabular">
                     {dayLabel(s.date, now, dil)} {timeRange(sessionStart(s), sessionEnd(s))}
                   </span>
-                  <span className={cn("min-w-0 flex-1 break-words text-ink", s.status === "cancelled" && "line-through")}>
+                  {/* Ad en az 7rem (bar ekranındaki satır gibi): dar telefonda rozet alta iner, ad harf harf kırılmaz */}
+                  <span className={cn("min-w-0 grow basis-28 break-words text-ink", s.status === "cancelled" && "line-through")}>
                     {s.customerName || (s.source === "panel" ? m.rezervasyonsuz : m.isimsiz)}
-                    {s.guests ? <span className="text-ink-mute"> {m.kisi4(s.guests)}</span> : null}
+                    {s.guests ? <GuestCount guests={s.guests} /> : null}
                   </span>
                   <Badge tone={s.source === "panel" ? "gray" : s.status === "cancelled" ? "red" : isHold(s) ? "gray" : isNoShow(s) ? "amber" : "green"}>
                     {s.source === "panel" ? m.panelden2 : s.status === "cancelled" ? m.iptal : isHold(s) ? m.odenmedi : isNoShow(s) ? m.gelmedi : m.rezervasyon2}

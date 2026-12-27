@@ -86,6 +86,58 @@ test("sayı sayı kalır: para, birim fiyat, oran ve adet biçimiyle; satırın 
   assert.match(kes.satirlar[0][1].numFmt, /^#,##0 "KES"/, "şilin kesirsiz");
 });
 
+test("sütun tutarın yazısına açılır: üç harfli para biriminde altı ve yedi haneli tutar '###' olmaz", async () => {
+  const sutunlar: RaporDosyasi["sayfalar"][number]["tablolar"][number]["sutunlar"] = [{ ad: "Ad", tur: "metin" }, { ad: "Tutar", tur: "para" }, { ad: "Birim", tur: "birimFiyat" }];
+  for (const [birim, tutar, birimFiyat] of [["TRY", "-1.250.000,00 ₺", "125.000,00 ₺"], ["KES", "-1,250,000 KES", "125,000.00 KES"]]) {
+    const wb = await kur({ baslik: "Deneme", ustSatirlar: [], sayfalar: [{ ad: "Satırlar", tablolar: [{ sutunlar, satirlar: [{ hucreler: ["a", -1_250_000, 125_000] }] }] }] }, birim);
+    const [ws] = wb.worksheets;
+    for (const [sutun, yazi] of [[2, tutar], [3, birimFiyat]] as const) assert.equal(ws.getColumn(sutun).width, yazi.length + 2, `${birim} ${yazi}`);
+  }
+});
+
+test("yazdırma: her sayfa A4 yatay, sütunlar bir sayfa enine sığar", async () => {
+  const tablo = { sutunlar: [{ ad: "Ad", tur: "metin" as const }], satirlar: [{ hucreler: ["a"] }] };
+  const wb = await kur({ baslik: "Deneme", ustSatirlar: [], sayfalar: [{ ad: "Bir", tablolar: [tablo] }, { ad: "İki", tablolar: [tablo] }] });
+  assert.deepEqual(
+    wb.worksheets.map(({ pageSetup: p }) => [p.paperSize, p.orientation, p.fitToPage, p.fitToWidth, p.fitToHeight]),
+    [[9, "landscape", true, 1, 0], [9, "landscape", true, 1, 0]],
+  );
+});
+
+test("yazdırma: sayfanın eninden uzun açıklama ve not alta iner, sayfa onun yüzünden küçülmez; kısa satır ve tablo aynı", async () => {
+  const uzun = "Bu cümle dosyada uzun bir açıklamanın yerini tutar. ".repeat(9).trim();
+  const tablo = { sutunlar: [{ ad: "Ad", tur: "metin" as const }, { ad: "Tutar", tur: "para" as const }], satirlar: [{ hucreler: ["a", 1] }], notlar: [uzun, "Kısa not"] };
+  const [ws] = (await kur({ baslik: "Deneme", ustSatirlar: [uzun, "Kısa satır"], sayfalar: [{ ad: "Bir", tablolar: [tablo] }] })).worksheets;
+  const birlesik: number[] = [];
+  ws.eachRow((r, n) => {
+    const c = r.getCell(1);
+    if (c.value !== uzun) return assert.ok(!c.isMerged && !c.alignment?.wrapText, `${n}. satır aynı kalır`);
+    birlesik.push(n);
+    assert.equal(c.alignment?.wrapText, true);
+    // Birleşen sütunlar kâğıdın enini doldurur ama aşmaz; satır bütün metni gösterecek yükseklikte
+    let en = 0;
+    for (let k = 1; r.getCell(k).isMerged; k++) en += ws.getColumn(k).width ?? 9;
+    assert.ok(en >= 120 && en < 140, `en ${en}`);
+    assert.ok(r.height >= Math.ceil(uzun.length / en) * 15, `yükseklik ${r.height}`);
+  });
+  assert.equal(birlesik.length, 2, "üst satır ve not");
+});
+
+test("yazdırma: adı uzun olan ürünün satırı birleşmez, tutarı yerinde kalır", async () => {
+  const uzunAd = "Çift kişilik nevresim takımı ".repeat(6).trim();
+  assert.ok(uzunAd.length > 120);
+  const tablo = { sutunlar: [{ ad: "Ürün", tur: "metin" as const }, { ad: "Tutar", tur: "para" as const }], satirlar: [{ hucreler: [uzunAd, 1_250] }] };
+  const [ws] = (await kur({ baslik: "Deneme", ustSatirlar: [], sayfalar: [{ ad: "Bir", tablolar: [tablo] }] })).worksheets;
+  let bulundu = 0;
+  ws.eachRow((r) => {
+    if (r.getCell(1).value !== uzunAd) return;
+    bulundu++;
+    assert.ok(!r.getCell(1).isMerged);
+    assert.equal(r.getCell(2).value, 1_250);
+  });
+  assert.equal(bulundu, 1);
+});
+
 test("satırı olmayan tablo cümlesini yazar, başlık satırı çizmez; sayfa adı biçimin sınırında", async () => {
   const wb = await kur({ baslik: "Deneme", ustSatirlar: [], sayfalar: [{ ad: "İşçilik / ciro: çok uzun bir sayfa adı [deneme]", tablolar: [{ baslik: "Boş", sutunlar: [{ ad: "Kişi", tur: "metin" }], satirlar: [], bos: "Kayıt yok." }] }] });
   assert.equal(dosyaTablolari(wb).length, 0);

@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowRight, Check, CircleCheck, CircleDashed, Clock3, Hand, Info, Lock, type LucideIcon } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 
+import { useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { isNextSubmit, WizardLayout, type Wizard, type WizardStep } from "@/components/ui/wizard";
@@ -10,11 +11,14 @@ import type { GecisMaddesiDurumu } from "@/lib/konsol-sihirbazlari";
 import { cn } from "@/lib/utils";
 import { YONETIM_YOLU } from "@/lib/yonetim-host";
 
+import { sihirbazMetin } from "./metin";
+
 /*
  * Konsol sihirbazlarının ortak parçaları (sihirbazlar: bu klasör; kurallar src/lib/konsol-sihirbazlari.ts): çerçeve
  * (adım şeridi, adımın gövdesi, altta Geri / İleri), adım başlığı, şube seçim kartları ve kontrol listesinin satırı.
  * Görünüş şube açma sihirbazıyla aynı (src/components/sube-sihirbazi): hairline çerçeveli kart, mürekkep ana düğme,
- * turuncu yalnız "şimdi" (geçilen adım, sıradaki iş), durum hapları yumuşak zeminde simge ve metinle.
+ * turuncu yalnız "şimdi" (geçilen adım, sıradaki iş), durum hapları yumuşak zeminde simge ve metinle. Metinler okuyanın
+ * dilinde (metin.ts; docs/DIL.md); dil sağlayıcısı olmayan sayfada Türkçe.
  */
 
 /**
@@ -47,6 +51,7 @@ export function SihirbazCercevesi({
   ileriNotu?: string | null;
   children: ReactNode;
 }) {
+  const m = useMetin(sihirbazMetin).ortak;
   const sinirli: Wizard = { ...wizard, go: (n) => wizard.go(Math.min(n, izinli)), next: () => wizard.go(Math.min(wizard.index + 1, izinli)) };
   const ileriKapali = kilitli || wizard.index >= izinli;
 
@@ -70,11 +75,11 @@ export function SihirbazCercevesi({
       <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
         {wizard.first ? (
           <ButtonLink href={YONETIM_YOLU} variant="ghost" className="max-sm:h-11">
-            Vazgeç
+            {m.vazgec}
           </ButtonLink>
         ) : (
           <Button type="button" variant="ghost" onClick={wizard.back} disabled={kilitli} className="max-sm:h-11">
-            <ArrowLeft className="size-4" aria-hidden="true" /> Geri
+            <ArrowLeft className="size-4" aria-hidden="true" /> {m.geri}
           </Button>
         )}
         {wizard.last ? (
@@ -83,7 +88,7 @@ export function SihirbazCercevesi({
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 max-sm:flex-1">
             {ileriKapali && ileriNotu ? <p className="text-[13px] text-ink-mute max-sm:order-last max-sm:w-full max-sm:text-right">{ileriNotu}</p> : null}
             <Button type="submit" value="next" disabled={ileriKapali} className="max-sm:h-11 max-sm:flex-1">
-              İleri <ArrowRight className="size-4" aria-hidden="true" />
+              {m.ileri} <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
           </div>
         )}
@@ -168,19 +173,20 @@ export function SecimKartlari({ name, secenekler, secili, onSec, etiket, sutun =
   );
 }
 
-const DURUM: Record<GecisMaddesiDurumu, { simge: LucideIcon; etiket: string; kuyu: string; rozet: "green" | "orange" | "blue" | "gray" | "amber" }> = {
-  tamam: { simge: CircleCheck, etiket: "Tamam", kuyu: "bg-good-soft text-good-ink", rozet: "green" },
-  sirada: { simge: ArrowRight, etiket: "Sırada", kuyu: "bg-accent-soft text-accent-ink", rozet: "orange" },
-  bekliyor: { simge: Clock3, etiket: "Bekleniyor", kuyu: "bg-info-soft text-info", rozet: "blue" },
-  kapali: { simge: Lock, etiket: "Önceki adım bekleniyor", kuyu: "bg-sunken text-ink-mute", rozet: "gray" },
-  "istege-bagli": { simge: CircleDashed, etiket: "İsteğe bağlı", kuyu: "bg-sunken text-ink-mute", rozet: "gray" },
-  elle: { simge: Hand, etiket: "Elle", kuyu: "bg-warn-soft text-warn-ink", rozet: "amber" },
-  bilgi: { simge: Info, etiket: "Kendiliğinden", kuyu: "bg-info-soft text-info", rozet: "blue" },
+const DURUM: Record<GecisMaddesiDurumu, { simge: LucideIcon; kuyu: string; rozet: "green" | "orange" | "blue" | "gray" | "amber" }> = {
+  tamam: { simge: CircleCheck, kuyu: "bg-good-soft text-good-ink", rozet: "green" },
+  sirada: { simge: ArrowRight, kuyu: "bg-accent-soft text-accent-ink", rozet: "orange" },
+  bekliyor: { simge: Clock3, kuyu: "bg-info-soft text-info", rozet: "blue" },
+  kapali: { simge: Lock, kuyu: "bg-sunken text-ink-mute", rozet: "gray" },
+  "istege-bagli": { simge: CircleDashed, kuyu: "bg-sunken text-ink-mute", rozet: "gray" },
+  elle: { simge: Hand, kuyu: "bg-warn-soft text-warn-ink", rozet: "amber" },
+  bilgi: { simge: Info, kuyu: "bg-info-soft text-info", rozet: "blue" },
 };
 
 /** Kontrol listesinin satırı: durum simgesi ve hapı (renk tek başına anlam taşımaz), başlık, tek cümle, altında eylem */
 export function KontrolSatiri({ durum, baslik, metin, children }: { durum: GecisMaddesiDurumu; baslik: string; metin: ReactNode; children?: ReactNode }) {
   const d = DURUM[durum];
+  const m = useMetin(sihirbazMetin).ortak;
   return (
     <li className="flex gap-3 rounded-card bg-surface px-4 py-3.5 ring-1 ring-line">
       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", d.kuyu)}>
@@ -190,7 +196,7 @@ export function KontrolSatiri({ durum, baslik, metin, children }: { durum: Gecis
         <div>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-sm font-semibold text-ink">{baslik}</span>
-            <Badge tone={d.rozet}>{d.etiket}</Badge>
+            <Badge tone={d.rozet}>{m.durum[durum]}</Badge>
           </p>
           <p className="mt-0.5 text-[13px] leading-5 text-ink-mute">{metin}</p>
         </div>

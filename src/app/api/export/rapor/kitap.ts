@@ -43,6 +43,8 @@ const MUTED: Partial<ExcelJS.Font> = { color: { argb: "FF71717A" } };
 /** Sütun genişliğinin sınırları */
 const EN_AZ = 10;
 const EN_COK = 48;
+/** Yatay A4'e küçülmeden sığan sütun eni; bundan uzun açıklama ve not alta iner */
+const SAYFA_ENI = 120;
 
 /** Kesirli miktar (kg, L). Tam sayıda kullanılmaz: ondalık ayracı sonda kalır ("5,") */
 const KESIRLI_MIKTAR = "#,##0.###";
@@ -71,13 +73,16 @@ export function raporKitabi(d: RaporDosyasi, o: { para: ParaBicimi; marka: Epost
   wb.created = o.now;
   const bicim = bicimler(o.para);
   d.sayfalar.forEach((sayfa, i) => {
-    const ws = wb.addWorksheet(sayfaAdi(sayfa.ad));
+    const ws = wb.addWorksheet(sayfaAdi(sayfa.ad), {
+      pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    });
     ws.addRow([d.baslik]).font = { bold: true, size: 14, color: { argb: HEADER_ARGB } };
     if (i === 0) {
       ws.addRow([raporDosyaMetin(o.dil).hazirlandi(ortakBicim(o.dil).tarihSaat(o.now))]).font = MUTED;
       for (const x of d.ustSatirlar) ws.addRow([x]).font = MUTED;
     }
     for (const t of sayfa.tablolar) tabloYaz(ws, t, bicim);
+    uzunlariSar(ws);
   });
   return wb;
 }
@@ -126,4 +131,20 @@ function tabloYaz(ws: ExcelJS.Worksheet, t: RaporTablosu, bicim: Record<HucreTur
 function genislet(ws: ExcelJS.Worksheet, c: ExcelJS.Cell): void {
   const sutun = ws.getColumn(c.col);
   sutun.width = Math.min(Math.max(sutun.width ?? EN_AZ, cellWidth(c) + 2), EN_COK);
+}
+
+/**
+ * Tek hücreli uzun satır (açıklama, not) sayfanın eninde sarılır: yana taşsaydı yazdırırken bütün sayfa onun enine
+ * küçülürdü. Birleşik satırın yüksekliği kendiliğinden artmaz, burada verilir. Sütunların eni belli olunca çağrılır
+ */
+function uzunlariSar(ws: ExcelJS.Worksheet): void {
+  let son = 0;
+  for (let en = 0; en < SAYFA_ENI; son++) en += ws.columns?.[son]?.width ?? 9;
+  ws.eachRow((r, n) => {
+    const uzunluk = String(r.getCell(1).value ?? "").length;
+    if (r.cellCount > 1 || uzunluk <= SAYFA_ENI) return;
+    ws.mergeCells(n, 1, n, son);
+    r.getCell(1).alignment = { wrapText: true, vertical: "top" };
+    r.height = Math.ceil(uzunluk / SAYFA_ENI) * 15;
+  });
 }

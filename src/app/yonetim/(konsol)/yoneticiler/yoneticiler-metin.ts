@@ -1,0 +1,236 @@
+/**
+ * Yönetim konsolu › Yöneticiler: liste, bir yöneticinin penceresi, Yönetici ekle, Yöneticilik ver, onaylar ve asıl
+ * yöneticinin kendi kartları. Kullanıcılar'la ortak sözler src/app/panel/kullanicilar/kullanicilar-metin.ts ve
+ * erisim-metin.ts'te, "Gördüğü şubeler" src/lib/yonetici-kapsami-metin.ts'te, e-posta kartının adımları
+ * src/lib/konsol-hesap-metin.ts'te
+ */
+
+import { cogul } from "@/lib/dil/cogul";
+import { katalog } from "@/lib/dil/katalog";
+
+export const yoneticilerMetin = katalog("konsol yöneticileri", {
+  tr: {
+    aciklama: "Yönetici hesaplarını yalnız asıl yönetici açar ve yönetir. Müdür ve personel hesapları Asil yönetim paneli › Kullanıcılar'da kalır.",
+    liste: {
+      baslik: "Yönetici hesapları",
+      aciklama: "Yönetici, gördüğü şubelerde her şeyi görür ve değiştirir. Bütün şubeleri gören yönetici işletmenin tamamını görür. Her işlem kendi parolanızı ister.",
+      ad: "Yöneticiler",
+      ekle: "Yönetici ekle",
+      ver: "Yöneticilik ver",
+      kendiHesabiniz: "Kendi hesabınız: Asil yönetim paneli › Hesabım",
+      islemler: "İşlemler",
+      islemleri: (ad: string) => `${ad}: işlemler`,
+      bos: { baslik: "Yönetici yok", metin: "Yönetici ekle ile ilk hesabı açın." },
+      ikiAdimAcik: "İki adımlı açık",
+      ikiAdimKapali: "İki adımlı kapalı",
+    },
+    onay: {
+      kilit: { baslik: (ad: string) => `${ad}: hesap kilidi açılsın mı?`, metin: "Hatalı denemelerle başlayan kilit ve cihazlardaki kilitler kalkar." },
+      cikis: { baslik: (ad: string) => `${ad}: bütün oturumları kapatılsın mı?`, metin: "Bütün cihazlarda çıkış yapar ve yeniden giriş yapması gerekir." },
+      ekle: {
+        hepsi: "Yönetici maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür ve değiştirir. Gördüğü şubeler: Bütün şubeler.",
+        secili: (subeleri: string) => `Yönetici ${subeleri} görür; gördüğü şubelerde her şeyi görür ve değiştirir.`,
+      },
+      al: {
+        baslik: (ad: string) => `${ad} yöneticilikten alınsın mı?`,
+        metin: (ad: string, rol: string) => `${ad} artık yönetici olmayacak; rolü ${rol} olur ve açık oturumları kapanır.`,
+        dugme: "Yöneticiliği al",
+      },
+      ver: {
+        baslik: (ad: string) => `${ad} yönetici yapılsın mı?`,
+        hepsi: (ad: string, rol: string) => `${ad} (${rol}) yönetici olacak: bütün şubelerde maliyet, kâr, ayarlar ve kullanıcılar dahil her şeyi görür. Açık oturumları kapanır.`,
+        secili: (ad: string, rol: string, subeleri: string) => `${ad} (${rol}) yönetici olacak ve ${subeleri} görecek; gördüğü şubelerde her şeyi görür. Açık oturumları kapanır.`,
+        dugme: "Yönetici yap",
+      },
+    },
+    bildirim: {
+      artikRolu: (ad: string, rol: string) => `${ad} artık ${rol}`,
+      yoneticiYapildi: (ad: string) => `${ad} yönetici yapıldı`,
+      subelerKaydedildi: (ad: string) => `Şubeler kaydedildi; ${ad} yeniden giriş yapacak.`,
+      adKaydedildi: "Ad kaydedildi",
+      adVeEpostaKaydedildi: "Ad ve e-posta kaydedildi",
+    },
+    pencere: {
+      davetVar: (son: string) => `Geçerli bir davet bağlantısı var (son geçerlilik ${son}); yenisi onu iptal eder.`,
+      sifirlamaVar: (son: string) => `Geçerli bir sıfırlama bağlantısı var (son geçerlilik ${son}); yenisi onu iptal eder.`,
+      davetiYenile: "Davet bağlantısını yenile",
+      girisBaglantisi: "Giriş bağlantısı oluştur",
+      oturumlariniKapat: "Oturumlarını kapat",
+      pasifYap: "Pasif yap (kapat)",
+      aktifYap: "Yeniden aktif yap (aç)",
+      adVeEposta: "Adı ve giriş e-postası",
+      adGerekli: "Ad gerekli",
+      epostaYanlis: "Geçerli bir e-posta girin",
+      epostaNot: "E-posta değişince bekleyen davet ve sıfırlama bağlantıları iptal olur; kendi parolanızı ister.",
+      yeniRolu: "Yeni rolü",
+      rolSecin: "Rol seçin",
+      mudurNot: "Müdür yalnız bu şubeyi görür ve yönetir. Zorunlu.",
+      personelNot: "Personel paneli bu şubede açar. Bütün şubeler: kişi şubeyi kendisi seçer.",
+      kapsam: (ad: string) => `${ad}: gördüğü şubeler`,
+    },
+    ekle: {
+      aciklama: "Kişi, parola ya da davet bağlantısı. Eklerken kendi parolanız sorulur.",
+      kapatNot: "Yazdığınız ad ve e-posta silinir; yönetici eklenmez.",
+      dugme: "Yöneticiyi ekle",
+      epostaNot: "Kişi Asil yönetim paneline bu adresle girer.",
+      davetNot: "Eklediğinizde tek kullanımlık bağlantı oluşur (72 saat); kişi parolasını kendisi belirler. Bağlantıyı sonraki ekrandan iletirsiniz.",
+    },
+    ver: {
+      aciklama: "Hesabın giriş e-postasını yazın. Onaylarken kendi parolanız sorulur.",
+      aday: (ad: string, rol: string, aktif: boolean) => `${ad} · ${rol}${aktif ? "" : " · pasif"}`,
+      adayNot: "Yönetici olunca bugünkü şube bağlantısı kalkar; gördüğü şubeleri aşağıda siz seçersiniz.",
+      zaten: "Bu hesap zaten yönetici.",
+      yok: { cumle: "Bu e-postayla müdür ya da personel hesabı yok.", metin: "Yeni bir hesap için Yönetici ekle'yi kullanın." },
+    },
+    /** Asıl yöneticinin kendi hesabı */
+    hesabiniz: {
+      baslik: "Hesabınız",
+      oturumNotu: "Asil yönetim panelindeki ve öteki cihazlardaki oturumlarınız kapanır; bu konsol açık kalır.",
+      aciklama: (oturumNotu: string) => `Parolanızı buradan değiştirebilirsiniz. ${oturumNotu}`,
+      parolamiDegistir: "Parolamı değiştir",
+      oturumlarVeUygulamalar: "Oturumlarınız ve bağlı uygulamalar Asil yönetim paneli › Hesabım'da.",
+      oturumlar: "Oturumlarınız Asil yönetim paneli › Hesabım'da.",
+    },
+    kodlar: {
+      baslik: "Parola kurtarma kodları",
+      aciklama:
+        "Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir.",
+      kaldi: (n: number) => `${n} kod kaldı`,
+      kodYok: "Kod yok",
+      henuzYok: { baslik: "Henüz parola kurtarma kodunuz yok", metin: "Oluşturup güvenli bir yerde (kasada, parola yöneticisinde) saklayın." },
+      azaldi: { baslik: "Parola kurtarma kodunuz azaldı", metin: "Yenilerini oluşturun; eskiler geçersiz olur." },
+      olustur: "Kod oluştur",
+      yenile: "Kodları yenile",
+      soru: {
+        olustur: "Parola kurtarma kodları oluştur",
+        olusturNot: "Onaylamak için mevcut parolanızı girin. Sekiz kod bir kez gösterilir.",
+        yenile: "Parola kurtarma kodlarını yenile",
+        yenileNot: "Eski kodların hepsi geçersiz olur. Onaylamak için mevcut parolanızı girin; sekiz yeni kod bir kez gösterilir.",
+        dugme: "Oluştur",
+      },
+      olusturuldu: "Parola kurtarma kodları oluşturuldu",
+      pencere: {
+        baslik: "Parola kurtarma kodlarınız",
+        aciklama: "Parolanızı unutursanız konsolun “Parolamı unuttum” sayfasında bu kodlardan birini kullanın. Her kod bir kez çalışır ve bir daha gösterilmez.",
+      },
+      /** İndirilen dosyanın adı */
+      dosya: "asil-yonetim-parola-kurtarma-kodlari.txt",
+    },
+    eposta: {
+      baslik: "E-posta gönderimi",
+      yenileme: "Anahtarı yenilemek ya da yeniden kurmak için adımlar",
+      nasil: "Nasıl açılır",
+    },
+  },
+  en: {
+    aciklama: "Only the primary admin opens and manages admin accounts. Manager and staff accounts stay in the Asil admin panel › Users.",
+    liste: {
+      baslik: "Admin accounts",
+      aciklama: "An admin sees and changes everything in the branches they can see. An admin who sees all branches sees the whole business. Every action asks for your own password.",
+      ad: "Admins",
+      ekle: "Add an admin",
+      ver: "Make someone an admin",
+      kendiHesabiniz: "Your own account: Asil admin panel › My account",
+      islemler: "Actions",
+      islemleri: (ad) => `${ad}: actions`,
+      bos: { baslik: "No admins", metin: "Open the first account with “Add an admin”." },
+      ikiAdimAcik: "2-step on",
+      ikiAdimKapali: "2-step off",
+    },
+    onay: {
+      kilit: { baslik: (ad) => `Unlock ${ad}’s account?`, metin: "This removes the lock caused by wrong attempts and the locks on devices." },
+      cikis: { baslik: (ad) => `End all of ${ad}’s sessions?`, metin: "They are signed out on every device and need to sign in again." },
+      ekle: {
+        hepsi: "An admin sees and changes everything, including costs, profit, settings and users. Branch access: all branches.",
+        secili: (subeleri) => `The admin sees ${subeleri}, and can see and change everything there.`,
+      },
+      al: {
+        baslik: (ad) => `Remove ${ad}’s admin role?`,
+        metin: (ad, rol) => `${ad} will no longer be an admin; their role becomes ${rol} and their open sessions end.`,
+        dugme: "Remove admin role",
+      },
+      ver: {
+        baslik: (ad) => `Make ${ad} an admin?`,
+        hepsi: (ad, rol) => `${ad} (${rol}) will become an admin: they see everything in all branches, including costs, profit, settings and users. Their open sessions end.`,
+        secili: (ad, rol, subeleri) => `${ad} (${rol}) will become an admin and see ${subeleri}; they see everything there. Their open sessions end.`,
+        dugme: "Make admin",
+      },
+    },
+    bildirim: {
+      artikRolu: (ad, rol) => `${ad}’s role is now ${rol}`,
+      yoneticiYapildi: (ad) => `${ad} is now an admin`,
+      subelerKaydedildi: (ad) => `Branches saved; ${ad} will need to sign in again.`,
+      adKaydedildi: "Name saved",
+      adVeEpostaKaydedildi: "Name and email saved",
+    },
+    pencere: {
+      davetVar: (son) => `There is a valid invitation link (until ${son}); a new one cancels it.`,
+      sifirlamaVar: (son) => `There is a valid reset link (until ${son}); a new one cancels it.`,
+      davetiYenile: "Renew the invitation link",
+      girisBaglantisi: "Create a sign-in link",
+      oturumlariniKapat: "End their sessions",
+      pasifYap: "Make inactive (turn off)",
+      aktifYap: "Make active (turn on)",
+      adVeEposta: "Name and sign-in email",
+      adGerekli: "Name is required",
+      epostaYanlis: "Enter a valid email",
+      epostaNot: "When the email changes, waiting invitation and reset links are cancelled; you are asked for your own password.",
+      yeniRolu: "New role",
+      rolSecin: "Choose a role",
+      mudurNot: "The manager sees and runs only this branch. Required.",
+      personelNot: "The panel opens at this branch for staff. All branches: they choose the branch themselves.",
+      kapsam: (ad) => `${ad}: branch access`,
+    },
+    ekle: {
+      aciklama: "Person, password or invitation link. You are asked for your own password when you add them.",
+      kapatNot: "The name and email you entered will be lost; no admin is added.",
+      dugme: "Add admin",
+      epostaNot: "They sign in to the Asil admin panel with this address.",
+      davetNot: "When you add them, a one-time link is created (72 hours); they choose their own password. You send the link from the next screen.",
+    },
+    ver: {
+      aciklama: "Enter the account’s sign-in email. You are asked for your own password when you confirm.",
+      aday: (ad, rol, aktif) => `${ad} · ${rol}${aktif ? "" : " · inactive"}`,
+      adayNot: "When they become an admin, their current link to a branch is removed; you choose the branches they see below.",
+      zaten: "This account is already an admin.",
+      yok: { cumle: "No manager or staff account uses this email.", metin: "For a new account, use “Add an admin”." },
+    },
+    hesabiniz: {
+      baslik: "Your account",
+      oturumNotu: "Your sessions in the Asil admin panel and on other devices end; this console stays open.",
+      aciklama: (oturumNotu) => `You can change your password here. ${oturumNotu}`,
+      parolamiDegistir: "Change my password",
+      oturumlarVeUygulamalar: "Your sessions and connected apps are in the Asil admin panel › My account.",
+      oturumlar: "Your sessions are in the Asil admin panel › My account.",
+    },
+    kodlar: {
+      baslik: "Password recovery codes",
+      aciklama:
+        "If you forget your password, choose “I forgot my password” on the console’s sign-in page and set a new one with one of these codes. It also works when email sending is off. If your 2-step verification is on, you are also asked for the code from the app.",
+      kaldi: (n) => `${cogul(n, "code", "codes")} left`,
+      kodYok: "No codes",
+      henuzYok: { baslik: "You have no password recovery codes yet", metin: "Create them and keep them somewhere safe (in a safe or a password app)." },
+      azaldi: { baslik: "You’re running out of password recovery codes", metin: "Create new ones; the old ones stop working." },
+      olustur: "Create codes",
+      yenile: "Renew codes",
+      soru: {
+        olustur: "Create password recovery codes",
+        olusturNot: "Enter your current password to confirm. Eight codes are shown once.",
+        yenile: "Renew password recovery codes",
+        yenileNot: "All the old codes stop working. Enter your current password to confirm; eight new codes are shown once.",
+        dugme: "Create",
+      },
+      olusturuldu: "Password recovery codes created",
+      pencere: {
+        baslik: "Your password recovery codes",
+        aciklama: "If you forget your password, use one of these codes on the console’s “I forgot my password” page. Each code works once and is not shown again.",
+      },
+      dosya: "asil-password-recovery-codes.txt",
+    },
+    eposta: {
+      baslik: "Email sending",
+      yenileme: "Steps to renew the key or set it up again",
+      nasil: "How to turn it on",
+    },
+  },
+});

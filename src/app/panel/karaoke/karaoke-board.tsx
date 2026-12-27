@@ -65,12 +65,16 @@ import {
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 
 import { DeskDialog, type RoomHoursProp } from "./desk-dialog";
+import { GuestCount } from "./guest-count";
 import { karaokeMetin } from "./karaoke-metin";
 
 const PRESETS = [30, 60, 90, 120] as const;
 
 // Adsız sayaç "Rezervasyonsuz oturum": "… bitirildi", "… şimdi bitirilsin mi?" cümlelerinin öznesi (UI-07)
 const nameOf = sessionName;
+
+// Ayraçtan önceki boşluk bölünmez: satır bölününce "·" önceki satırın sonunda kalır, yeni satır onunla başlamaz
+const bitisik = (metin: string) => metin.replace(/ ·/g, "\u00a0·");
 
 /**
  * Rezervasyonun durumu (sitedeki): renk tek başına anlam taşımasın diye metinle. Köşkte elle alınan rezervasyon kasada
@@ -200,13 +204,16 @@ export function KaraokeBoard({
                 <p className="text-lg font-semibold tracking-tight text-ink">{closedNow ? soz.odaKapali : soz.odaSuAnBos}</p>
                 {closedNow ? (
                   <p className="text-sm text-ink-mute">
-                    <span className="font-medium text-ink tabular">{timeRange(sessionStart(closedNow), sessionEnd(closedNow))}</span> {soz.kapatildi(blockReason(closedNow.note) ? ` · ${blockReason(closedNow.note)}` : "")}
+                    <span className="font-medium text-ink tabular">{timeRange(sessionStart(closedNow), sessionEnd(closedNow))}</span> {bitisik(soz.kapatildi(blockReason(closedNow.note) ? ` · ${blockReason(closedNow.note)}` : ""))}
                   </p>
                 ) : null}
                 {next ? (
                   <p className="text-sm text-ink-mute">
-                    {soz.siradaki} <span className="font-medium text-ink">{dayLabel(next.date, now, dil)} {timeRange(sessionStart(next), sessionEnd(next))}</span> · {nameOf(next)}
-                    {next.guests ? soz.kisi(next.guests) : ""} · <span className="tabular">{soz.sonra(durationLabel(Math.round((sessionStart(next) - now) / 60_000), dil))}</span>
+                    {soz.siradaki} <span className="font-medium text-ink">{dayLabel(next.date, now, dil)} {timeRange(sessionStart(next), sessionEnd(next))}</span>{"\u00a0· "}
+                    {nameOf(next)}
+                    {next.guests ? bitisik(soz.kisi(next.guests)) : ""}
+                    {"\u00a0· "}
+                    <span className="tabular">{soz.sonra(durationLabel(Math.round((sessionStart(next) - now) / 60_000), dil))}</span>
                   </p>
                 ) : (
                   <p className="text-sm text-ink-mute">{soz.yaklasanRezervasyonYokRezervasyonsuz}</p>
@@ -280,8 +287,10 @@ function RunningCard({ session: s, now, warnMinutes }: { session: KaraokeSession
             <Badge tone={p === "overtime" ? "red" : soon ? "amber" : "blue"} dot>
               {p === "overtime" ? soz.sureDoldu : soon ? soz.azKaldi : soz.suruyor}
             </Badge>
-            <span className="tabular">{timeRange(start, end)}</span>
-            {s.extraMinutes ? <span>{soz.dkUzatildi(s.extraMinutes)}</span> : null}
+            <span>
+              <span className="tabular">{timeRange(start, end)}</span>
+              {s.extraMinutes ? `\u00a0${soz.dkUzatildi(s.extraMinutes)}` : null}
+            </span>
             {s.desk === "booking" ? <Badge tone="gray">{soz.elle}</Badge> : null}
           </p>
           <h2 className="mt-1.5 text-xl font-semibold tracking-tight break-words text-ink">
@@ -468,8 +477,9 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
 function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: KaraokeSessionDTO; now: number; siteAdminBase: string | null; showDay?: boolean; env: RowEnv }) {
   const dil = useDil();
   const soz = useMetin(karaokeMetin);
-  // İngilizce rozet uzun (hesap adıyla birlikte): dar ekranda satırı taşırmaz, etiketin içinde alta iner. Türkçesi tek satır
-  const sarar = dil === "en" ? "whitespace-normal" : undefined;
+  // Uzun rozet ("Onaylı · kasada ödenecek", hesap adıyla silme isteği): dar ekranda satırı taşırmaz, etiketin içinde alta iner;
+  // durum noktası ezilmez
+  const sarar = "whitespace-normal [&>span]:shrink-0";
   const { pending: rowPending, run } = useSessionActions();
   const [deletePending, startAction] = useActionTransition();
   const pending = rowPending || deletePending;
@@ -562,6 +572,15 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   const canUndoNoShow = p === "noshow" && noShowUndoRefusal(s, adminLevel(env.role), now) === null;
   // Ters çakışma: sitedeki rezervasyon şu an süren rezervasyonsuz sayaçla kesişiyor (oda o saate kadar dolu; ad yok)
   const busyUntil = roomBusyUntil(s, env.running, now);
+  // Rozetlerin yanındaki söz
+  const ekler = [
+    p === "upcoming" && isLive(s) && start - now < 6 * 3_600_000 ? soz.sonra2(durationLabel(Math.round((start - now) / 60_000), dil)) : null,
+    // Tutar yalnız yöneticiye (sunucu personele göndermez; savunma: depoda başka oturumun verisi kalsa da çizilmez)
+    admin && s.totalMinor ? `${ortakBicim(dil).num(s.totalMinor / 100, 2)}\u00a0₺` : null,
+    p === "done" ? s.endedBy : null,
+    // Gelmedi: kim ve ne zaman
+    ...(p === "noshow" && s.noShowAt ? [trClock(Date.parse(s.noShowAt)).time, s.noShowBy] : []),
+  ].filter(Boolean);
   return (
     <li className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 px-5 py-3", (p === "cancelled" || p === "held") && "opacity-60")}>
       <div className="w-[7.5rem] shrink-0 pt-0.5 text-sm font-semibold text-ink tabular">
@@ -579,12 +598,12 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
         ) : (
           <p className={cn("font-medium break-words text-ink", p === "cancelled" && "line-through")}>
             {nameOf(s)}
-            {s.guests ? <span className="ml-1.5 text-[13px] font-normal text-ink-mute">{soz.kisi4(s.guests)}</span> : null}
+            {s.guests ? <GuestCount guests={s.guests} className="text-[13px] font-normal" /> : null}
           </p>
         )}
         <p className="mt-1 flex flex-wrap items-center gap-1.5">
           <Badge tone={status.tone} dot className={sarar}>
-            {status.text}
+            {bitisik(status.text)}
           </Badge>
           {/* Köşkte elle alınan rezervasyon: telefonla ya da kasada (ödemesi köşkte) */}
           {s.desk === "booking" ? <Badge tone="gray">{soz.elle}</Badge> : null}
@@ -592,20 +611,11 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
           {/* Misafire bir gün kala gidecek / gitmiş hatırlatma e-postası (elle eklenirken e-posta yazıldıysa) */}
           {s.reminder && p !== "cancelled" ? (
             <Badge tone="gray" className={sarar}>
-              <Mail size={12} aria-hidden="true" /> {reminderBadge(s.reminder, now, dil)}
+              <Mail size={12} className="shrink-0" aria-hidden="true" /> {bitisik(reminderBadge(s.reminder, now, dil))}
             </Badge>
           ) : null}
-          {p === "upcoming" && isLive(s) && start - now < 6 * 3_600_000 ? <span className="text-xs text-ink-mute tabular">{soz.sonra2(durationLabel(Math.round((start - now) / 60_000), dil))}</span> : null}
-          {/* Tutar yalnız yöneticiye (sunucu personele göndermez; savunma: depoda başka oturumun verisi kalsa da çizilmez) */}
-          {admin && s.totalMinor ? <span className="text-xs text-ink-mute tabular">· {ortakBicim(dil).num(s.totalMinor / 100, 2)} ₺</span> : null}
-          {s.endedBy && p === "done" ? <span className="text-xs text-ink-mute">· {s.endedBy}</span> : null}
-          {/* Gelmedi: kim ve ne zaman */}
-          {p === "noshow" && s.noShowAt ? (
-            <span className="text-xs text-ink-mute tabular">
-              · {trClock(Date.parse(s.noShowAt)).time}
-              {s.noShowBy ? ` · ${s.noShowBy}` : null}
-            </span>
-          ) : null}
+          {/* Satır bölününce ayraç önceki satırın sonunda kalır, yeni satır "·" ile başlamaz */}
+          {ekler.length ? <span className="text-xs text-ink-mute tabular">{ekler.join("\u00a0· ")}</span> : null}
           {asks.map((a) =>
             admin ? (
               <Link key={a.requestId} href={`/panel/onaylar#istek-${a.requestId}`} className="rounded-full pointer-coarse:py-2" title={soz.onaylarDaKararVerin}>

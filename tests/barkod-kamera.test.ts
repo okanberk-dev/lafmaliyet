@@ -784,7 +784,7 @@ test("kamera görünümü: liste kamerayı yeniden başlatmaz; bant kesilir; ekr
 test("sayım ve fiş ekranı: kamera sürekli ve listeli; katalogda olmayan uyarı; adet düz olaylarla tek kuyruk yazımında", () => {
   const ekran = read("src/components/magaza/sayim-ekrani.tsx");
   // Okutma kutusu pencereye ekranın görünümünü ve cihaz seçeneğini verir; görünüm hafızalı (liste her çizimde değişmez)
-  assert.match(ekran, /<OkutmaKutusu dil=\{dil\} onOkut=\{okut\} tekrarSustur=\{false\} disabled=\{!acik\} kamera=\{okuyucu\} kameraOtomatik kameraGorunumu=\{kameraGorunumu\} \/>/);
+  assert.match(ekran, /<OkutmaKutusu dil=\{dil\} onOkut=\{okut\} tekrarSustur=\{false\} disabled=\{!acik\} kamera=\{okuyucu\} kameraBekler=\{bolumSorulur\} kameraOtomatik kameraGorunumu=\{kameraGorunumu\} \/>/);
   assert.match(ekran, /const kameraGorunumu = useMemo\(\s*\(\): KameraGorunumu => \(\{\s*kip: "surekli",\s*satirlar: kameraSatirlari,/);
   assert.match(ekran, /onAdet: adetAyarla,\s*adetEnCok: OLAY_ADET_EN_COK,/);
   // Yanıt: iki ret bugünkü cümle; katalogda olmayan ve fişte arşivdeki ürün yazılır ama uyarıdır; sözlük yoksa barkodla kabul

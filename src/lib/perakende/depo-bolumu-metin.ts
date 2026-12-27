@@ -21,6 +21,8 @@ import {
   BOLUM_DOLU,
   BOLUM_ISLEM_FARKLI,
   BOLUM_SAYIMDA,
+  BOLUM_SAYILDI,
+  BOLUM_SAYIMDA_BOLUM,
   BOLUM_YAZDIRILAMAZ,
   BOLUM_YETKI_YOK,
   BOLUM_YOK,
@@ -43,6 +45,8 @@ export const DEPO_BOLUMU_HATA_KODLARI = [
   "yetki_yok",
   "ayni",
   "sayimda",
+  "bolum_sayimda",
+  "bolum_sayildi",
   "islem_farkli",
   "dagilim_yok",
 ] as const;
@@ -62,6 +66,8 @@ const KOD_BY_METIN: ReadonlyMap<string, DepoBolumuHataKodu> = new Map<string, De
   [BOLUM_YETKI_YOK, "yetki_yok"],
   [BOLUM_AYNI, "ayni"],
   [BOLUM_SAYIMDA, "sayimda"],
+  [BOLUM_SAYIMDA_BOLUM, "bolum_sayimda"],
+  [BOLUM_SAYILDI, "bolum_sayildi"],
   [BOLUM_ISLEM_FARKLI, "islem_farkli"],
   [BOLUM_DAGILIM_YOK, "dagilim_yok"],
 ]);
@@ -232,7 +238,7 @@ export interface DepoBolumuMetinleri {
     bolumluYok: string;
     yukleniyor: string;
     listeHatasi: string;
-    gizli: (n: number) => string;
+    gizli: string;
     bekleyen: (n: number) => string;
     bekliyor: string;
     /** Bölümsüz'ü eksiye düşen ürün */
@@ -250,12 +256,23 @@ export interface DepoBolumuMetinleri {
     yerleri: (yerler: string) => string;
     stokYok: string;
     transferAc: string;
+    /** Seçilemeyen bölümün yanında: "Raf A (sayımda)" */
+    sayimda: string;
+    acikSayimaGit: string;
+    /** Şeritteki düğme: sayım bitti mi, yeniden sorulur */
+    sayimiYenile: string;
+    /** Bölüm sayımı seçimin yerlerinden birini kapattı: mal taşındıysa sayım onu yeni yerinde bulur, seçim gönderilirse iki kez taşınırdı */
+    secimSilindi: string;
+    /** Aynısı, sayım uygulandıktan sonra */
+    secimSayildi: string;
+    geriAlinmadi: string;
     /** Geri bağlantısı: depo transferi listesi */
     transfer: string;
     eklendi: (adet: number) => string;
     hepsiSecili: (urun: string, n: number) => string;
     /** Yanıtı gelmeyen taşıma */
     yanitYok: string;
+    okutulamadi: string;
     yanitYokAciklama: string;
     ozet: (kaynak: string, hedef: string, urun: number, adet: number) => string;
     yenidenDene: string;
@@ -291,7 +308,7 @@ export interface DepoBolumuMetinleri {
       yerAdedi: (urun: string, yer: string) => string;
       fazla: (n: number) => string;
     };
-    gecmis: { baslik: string; aciklama: string; bos: string; hata: string; dahaEski: string; urunler: string; gizli: (n: number) => string; satir: (kaynak: string, hedef: string) => string; toplam: (urun: number, adet: number) => string };
+    gecmis: { baslik: string; aciklama: string; bos: string; hata: string; dahaEski: string; urunler: string; satir: (kaynak: string, hedef: string) => string; toplam: (urun: number, adet: number) => string };
   };
 }
 
@@ -311,6 +328,8 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yetki_yok: BOLUM_YETKI_YOK,
       ayni: BOLUM_AYNI,
       sayimda: BOLUM_SAYIMDA,
+      bolum_sayimda: BOLUM_SAYIMDA_BOLUM,
+      bolum_sayildi: BOLUM_SAYILDI,
       islem_farkli: BOLUM_ISLEM_FARKLI,
       dagilim_yok: BOLUM_DAGILIM_YOK,
     },
@@ -439,7 +458,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       bolumluYok: "Bölümü olan depo yok: önce Depolar'da deponun bölümlerini ekleyin",
       yukleniyor: "Yükleniyor…",
       listeHatasi: "Liste yüklenemedi. Yeniden deneyin",
-      gizli: (n) => `Sayım sürdüğü için ${tr(n)} ürün gösterilmiyor`,
+      gizli: "Sayım sürüyor: sayılan ürünler burada görünmez",
       bekleyen: (n) => `${tr(n)} belge kasayı bekliyor: kasa açıksa en çok 10 dakika, kapalıysa açılınca`,
       bekliyor: "Belgesi kasayı bekliyor",
       onarim: (urun, n) => `${urun}: bölümlerde depodakinden ${tr(n)} adet fazla görünüyor. Hangi bölümden alındı?`,
@@ -453,10 +472,17 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yerleri: (yerler) => `Bulunduğu yer: ${yerler}`,
       stokYok: "Hiçbir yerde stoğu görünmüyor",
       transferAc: "Depo transferi aç",
+      sayimda: "sayımda",
+      acikSayimaGit: "Açık sayıma git",
+      sayimiYenile: "Yenile",
+      secimSilindi: "Seçim silindi. Mal hâlâ eski yerindeyse sayım bitince yeniden okutun",
+      secimSayildi: "Seçim silindi. Mal hâlâ eski yerindeyse yeniden okutun",
+      geriAlinmadi: "Taşıma geri alınmadı",
       transfer: "Depo transferi",
       eklendi: (n) => `Taşınacak: ${tr(n)}`,
       hepsiSecili: (urun, n) => `${urun}: buradaki ${tr(n)} adedin hepsi seçili`,
       yanitYok: "Taşımanın yanıtı gelmedi",
+      okutulamadi: "Eklenmedi: ürünü yeniden okutun",
       yanitYokAciklama: "Yeniden deneyin: taşıma yazıldıysa ikinci kez yazılmaz",
       ozet: (a, b, u, n) => `${a} → ${b}: ${tr(u)} ürün, ${tr(n)} adet`,
       yenidenDene: "Yeniden dene",
@@ -513,7 +539,6 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
         hata: "Geçmiş yüklenemedi. Yeniden deneyin",
         dahaEski: "Daha eskiler",
         urunler: "Ürünler",
-        gizli: (n) => `Sayım sürdüğü için ${tr(n)} ürün gösterilmiyor`,
         satir: (a, b) => `${a} → ${b}`,
         toplam: (u, n) => `${tr(u)} ürün, ${tr(n)} adet`,
       },
@@ -534,6 +559,8 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yetki_yok: magazaHata.en.depoBolumu.yetkiYok,
       ayni: magazaHata.en.depoBolumu.ayni,
       sayimda: magazaHata.en.depoBolumu.sayimda,
+      bolum_sayimda: magazaHata.en.depoBolumu.bolumSayimda,
+      bolum_sayildi: magazaHata.en.depoBolumu.bolumSayildi,
       islem_farkli: magazaHata.en.depoBolumu.islemFarkli,
       dagilim_yok: magazaHata.en.depoBolumu.dagilimYok,
     },
@@ -662,7 +689,7 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       bolumluYok: "No stockroom has sections: first add them under Stockrooms",
       yukleniyor: "Loading…",
       listeHatasi: "Couldn't load the list. Try again",
-      gizli: (n) => `${urunler(n)} ${n === 1 ? "isn't" : "aren't"} shown because a count is open`,
+      gizli: "A count is open: products being counted aren't shown here",
       bekleyen: (n) => `${en(n)} ${n === 1 ? "document is" : "documents are"} waiting for the till: 10 minutes at most while it is on, otherwise when it is switched on`,
       bekliyor: "Its document is waiting for the till",
       onarim: (urun, n) => `${urun}: the sections show ${en(n)} more than the stockroom has. Which section was it taken from?`,
@@ -676,10 +703,17 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       yerleri: (yerler) => `Where it is: ${yerler}`,
       stokYok: "No stock shown anywhere",
       transferAc: "Open a stock transfer",
+      sayimda: "in the count",
+      acikSayimaGit: "Go to open count",
+      sayimiYenile: "Refresh",
+      secimSilindi: "Selection cleared. If the goods are still in the old place, scan them again after the count",
+      secimSayildi: "Selection cleared. If the goods are still in the old place, scan them again",
+      geriAlinmadi: "The move was not undone",
       transfer: "Stock transfer",
       eklendi: (n) => `To move: ${en(n)}`,
       hepsiSecili: (urun, n) => `${urun}: all ${en(n)} here are already selected`,
       yanitYok: "No answer to the move",
+      okutulamadi: "Not added: scan the product again",
       yanitYokAciklama: "Try again: if the move was saved, it isn't saved twice",
       ozet: (a, b, u, n) => `${a} → ${b}: ${urunler(u)}, ${adetler(n)}`,
       yenidenDene: "Try again",
@@ -736,7 +770,6 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
         hata: "Couldn't load the past moves. Try again",
         dahaEski: "Older moves",
         urunler: "Products",
-        gizli: (n) => `${urunler(n)} ${n === 1 ? "isn't" : "aren't"} shown because a count is open`,
         satir: (a, b) => `${a} → ${b}`,
         toplam: (u, n) => `${urunler(u)}, ${adetler(n)}`,
       },

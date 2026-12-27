@@ -229,7 +229,7 @@ test("uyarı motoru ve karaoke panosu: depo kabuğun kullanıcısına bağlı, h
   assert.doesNotMatch(corner, /live\.data\??\.reminders/, "köşe kartı süzülmemiş listeyi okumaz");
   assert.match(read("src/components/panel/sidebar.tsx"), /<AlertCenter role=\{user\.role\} userId=\{user\.id\} branchScope=\{branch\?\.scope \?\? null\} \/>/);
   assert.match(read("src/app/panel/layout.tsx"), /user=\{\{ id: user\.id,/);
-  assert.match(read("src/app/panel/karaoke/karaoke-board.tsx"), /\{admin && s\.totalMinor \?/);
+  assert.match(read("src/app/panel/karaoke/karaoke-board.tsx"), /^\s*admin && s\.totalMinor \?/m);
   // Canlı ucun ETag'i kişiyi de taşır: başka hesabın yanıtı 304 ile onaylanmaz
   assert.match(read("src/app/api/canli/route.ts"), /\$\{today\}\.u\$\{me\.id\}\.\$\{me\.role\}"`;/);
 });

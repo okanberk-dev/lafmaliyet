@@ -93,6 +93,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let sd: typeof import("../src/server/perakende/sayim-dosya");
   let d: typeof import("../src/server/perakende/ic-depo");
   let bl: typeof import("../src/server/perakende/depo-bolumu");
+  let bs: typeof import("../src/server/perakende/bolum-sayimi");
   let et: typeof import("../src/server/perakende/etiket");
   let YETKI_CUMLELERI: readonly string[] = [];
   let jar = new Jar();
@@ -175,6 +176,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     sd = await import("../src/server/perakende/sayim-dosya");
     d = await import("../src/server/perakende/ic-depo");
     bl = await import("../src/server/perakende/depo-bolumu");
+    bs = await import("../src/server/perakende/bolum-sayimi");
     et = await import("../src/server/perakende/etiket");
     YETKI_CUMLELERI = [DEPO_YETKI_YOK, b.STOK_YETKI_YOK, b.STOK_ONAY_YOK, b.STOK_SUBESIZ, b.STOK_BASKA_SUBE, b.BELGE_YOK, b.ACILIS_YETKI_YOK, magazaHata.tr.belge.acilis.isaretYetki, k.KATALOG_YETKI_YOK, k.KATALOG_SUBESIZ, k.URUN_BULMA_YETKI_YOK, BASKA_KATALOG];
     const yeni = async (sube: string, girdi: Parameters<typeof k.urunOlustur>[2]) => (await k.urunOlustur(kisi.ana, sube, girdi)).urun.id;
@@ -299,6 +301,20 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     return id;
   };
   const nairobiUrunu = async () => (await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "nairobi")).orderBy(s.perakendeUrunler.id).limit(1))[0].id;
+  /** Yöneticinin "Yetki deposu"nun yeni bölümünde açtığı taze bölüm sayımı; `incelemede`: bir okutmayla bitmiş, kasanın sonucu gelmiş */
+  const tazeBolumSayimi = async (o: { incelemede?: boolean } = {}) => {
+    await kapat();
+    const bolumId = await tazeBolum();
+    const { id } = await b.belgeAc(kisi.ana, "nairobi", { tur: "sayim", kapsam: "bolum", depo: yetkiDeposu, bolumler: [bolumId] });
+    if (o.incelemede) {
+      const g = gonderim();
+      await b.okutmalariYaz(kisi.ana, id, { ...g, olaylar: g.olaylar.map((x) => ({ ...x, bolumId })) });
+      await b.sayimiBitir(kisi.ana, id);
+      await db.update(s.magazaStokBelgeleri).set({ durum: "incelemede", sonucAt: new Date() }).where(eq(s.magazaStokBelgeleri.id, id));
+    }
+    const [{ surum }] = await db.select({ surum: s.magazaStokBelgeleri.surum }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, id));
+    return { id, bolumId, surum };
+  };
   /** "Yetki deposu"nun yeni bölümündeki 1 adedi Bölümsüz'e taşır */
   const bolumTasiOrnegi = async (x: Kisi) => {
     const kaynakBolumId = await tazeBolum();
@@ -460,6 +476,38 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "bolumTasimasininUrunleri", yap: (x) => depoyla(() => bl.bolumTasimasininUrunleri(x, "nairobi", 1)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
     ],
     "bolum-tasi": [{ ad: "bolumTasi", yap: (x) => depoyla(() => bolumTasiOrnegi(x)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } }],
+    "bolum-sayimi": [
+      {
+        ad: "sayimBolumleriniYaz",
+        yap: (x) =>
+          depoyla(async () => {
+            const { id, bolumId } = await tazeBolumSayimi();
+            return bs.sayimBolumleriniYaz(x, id, { durumlar: [{ id: bolumId, durum: "bos" }] });
+          }),
+        ret: { ...STOK(), baska: b.BELGE_YOK },
+      },
+      { ad: "yenidenYokYaz", yap: (x) => depoyla(async () => bs.yenidenYokYaz(x, (await tazeBolumSayimi()).id, urun.bej, true)), ret: { ...STOK(), baska: b.BELGE_YOK } },
+    ],
+    "bolum-sayimi-onay": [
+      {
+        ad: "urunleriBastanSay",
+        yap: (x) =>
+          depoyla(async () => {
+            const { id, surum } = await tazeBolumSayimi({ incelemede: true });
+            return bs.urunleriBastanSay(x, id, { surum, urunler: [urun.bej] });
+          }),
+        ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK },
+      },
+      {
+        ad: "urunleriSayimdanCikar",
+        yap: (x) =>
+          depoyla(async () => {
+            const { id, surum } = await tazeBolumSayimi({ incelemede: true });
+            return bs.urunleriSayimdanCikar(x, id, { surum, urunler: [urun.bej], cikar: true });
+          }),
+        ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK },
+      },
+    ],
     "bolum-yonet": [
       { ad: "bolumKaydet", yap: (x) => depoyla(() => bl.bolumKaydet(x, "nairobi", yetkiDeposu, { ad: `Yetki bölümü ${++depoSayac}` })), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumleriEkle", yap: (x) => depoyla(() => bl.bolumleriEkle(x, "nairobi", yetkiDeposu, { adlar: [`Yetki bölümü ${++depoSayac}`, `Yetki bölümü ${++depoSayac}`] })), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
@@ -1067,6 +1115,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "depo-bolumleri": ["depoBolumleriniListele"],
       "bolumler-arasi": ["tasimaDepolari", "bolumdekiler", "esanlamliUrunler", "bolumTasimalari", "bolumTasimasininUrunleri"],
       "bolum-tasi": ["bolumTasi"],
+      "bolum-sayimi": ["sayimBolumleriniYaz", "yenidenYokYaz"],
+      "bolum-sayimi-onay": ["urunleriBastanSay", "urunleriSayimdanCikar"],
       "bolum-yonet": ["bolumKaydet", "bolumleriEkle", "bolumArsivle", "bolumGeriAl"],
       "bolum-sec": ["okutmalariYaz (bölümle)", "okutmaBolumuDegistir"],
       "transfer-yaz": ["belgeAc (transfer)", "okutmalariYaz (transfer)", "belgeyiTamamla (transfer)", "tamamlamaOnizlemesi (transfer)"],

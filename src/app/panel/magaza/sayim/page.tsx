@@ -15,6 +15,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
+import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayimEylemleriOf } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -111,7 +112,7 @@ async function Icerik() {
                       ) : null}
                     </div>
                     <p className="mt-1 text-sm text-ink-mute">
-                      {b.kapsam === "bolum" ? m.bolum : m.tam}
+                      {b.sayilanBolumler ? bolumSayimiMetinleri(k.dil).adli(b.sayilanBolumler.join(", ")) : b.kapsam === "bolum" ? m.bolum : m.tam}
                       {b.acilis ? ` · ${m.acilis}` : ""}
                       {b.acan ? ` · ${m.acan(b.acan)}` : ""}
                     </p>

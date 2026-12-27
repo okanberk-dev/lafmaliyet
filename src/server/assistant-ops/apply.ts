@@ -172,6 +172,8 @@ const reminderPaid: OpApplier<{ reminderId: number; title: string }, { dueDate: 
 
 type InvoiceArgs = { invoiceId: number; status: "paid" | "requested"; date: string; via: "havale" | "nakit" | "kart" | "cek" | "diger" | null; separately: boolean };
 type InvoiceState = { unpaid: boolean; paidAt: string | null; paidVia: string | null; paymentRequestedAt: string | null };
+/** Kartın hesap tahmini (preview.ts creditEstimate; null: hesapta para yoktu); hesaba bakmayan ve eski kartta yok */
+type InvoiceBefore = InvoiceState & { credit?: { used: number } | null };
 const invoiceStateSchema = z.object({ unpaid: z.boolean(), paidAt: z.string().nullable(), paidVia: z.string().nullable(), paymentRequestedAt: z.string().nullable() });
 /** previous: eylemin geri yazacağı önceki durum; after: yazımdan hemen sonra okunan durum ("bizim mi" denetimi) */
 const invoiceUndo = z.object({ previous: z.array(z.record(z.string(), z.unknown())).min(1).max(1), after: invoiceStateSchema.nullable().optional() });
@@ -179,11 +181,11 @@ const invoiceUndo = z.object({ previous: z.array(z.record(z.string(), z.unknown(
 const sameInvoiceState = (a: InvoiceState, b: InvoiceState) =>
   a.unpaid === b.unpaid && a.paidAt === b.paidAt && a.paidVia === b.paidVia && a.paymentRequestedAt === b.paymentRequestedAt;
 
-const invoicePaid: OpApplier<InvoiceArgs, InvoiceState> = {
-  async apply(args, _before, ctx) {
+const invoicePaid: OpApplier<InvoiceArgs, InvoiceBefore> = {
+  async apply(args, before, ctx) {
     const { m: { fatura: m }, dil, tl, tarih } = yazi(ctx.dil);
     const change = args.status === "paid" ? { status: "paid" as const, date: args.date, via: args.via } : { status: "requested" as const, date: args.date };
-    const r = await setInvoicePayment([args.invoiceId], change, { onlyOpen: true, separately: args.separately });
+    const r = await setInvoicePayment([args.invoiceId], change, { onlyOpen: true, separately: args.separately, hesaptan: before.credit === undefined ? undefined : (before.credit?.used ?? 0) });
     if (notOk(r)) return r;
     if (!r.data.changed) return fail(m.zatenOdenmis);
     // Gerçek durum: hesaptaki para faturayı tamamen kapattıysa gün ve şekil ödemeninkidir (kartınki değil)

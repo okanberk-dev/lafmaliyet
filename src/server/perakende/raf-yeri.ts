@@ -58,12 +58,12 @@ async function sozleriOku(db: Okuyan, subeId: string, g: SozSuzgeci): Promise<{ 
   const yer = (sutun: SQL) => sql`${icdepo ? sql`` : sql`and ${sutun} is null`} ${g.depoId === undefined ? sql`` : sql`and ${sutun} is not distinct from ${g.depoId}::int`}`;
   const transferin = (alan: SQL) => sql`(select ${alan} from magaza_stok_belgeleri t where t.id = ${g.transfer!})`;
   const tamamlandi = transferin(sql`coalesce(t.onaylandi_at, t.uygulandi_at)`);
-  // Her yerde son notlu okutması en yeni sayım (sira = 1); yazım farkları ve arşivdeki bölüm saf kuralda
+  // Bölüm sayımının okutmaları ürünün bütün yerini söylemez: yeri kayda yazılır (bolum-sayimi.ts). Her yerde son notlu okutması en yeni sayım (sira = 1); yazım farkları ve arşivdeki bölüm saf kuralda
   const sayimlar = (await db.execute(sql`
     with n as (
       select b.depo_id, o.belge_id, o.urun_id, o.bolum_id, case when o.bolum_id is null then o.bolum end raf, max(o.zaman) an
       from magaza_stok_okutmalari o join magaza_stok_belgeleri b on b.id = o.belge_id
-      where b.branch_id = ${subeId} and b.tur = 'sayim' and b.durum = 'uygulandi' and ${notluOkutma}
+      where b.branch_id = ${subeId} and b.tur = 'sayim' and b.sayim_bolumleri is null and b.durum = 'uygulandi' and ${notluOkutma}
         ${urun(sql`o.urun_id`)}
         ${yer(sql`b.depo_id`)}
         ${g.transfer === undefined ? sql`` : sql`and b.uygulandi_at <= ${transferin(sql`t.uygulandi_at`)}`}

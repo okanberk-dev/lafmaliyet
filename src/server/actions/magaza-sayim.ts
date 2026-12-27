@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 
+import { BOLUM_SAYISI_EN_COK } from "@/lib/perakende/depo-bolumu";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { depoHataKodu, type DepoHataKodu } from "@/lib/perakende/ic-depo-metin";
 import { KAPSAMLAR } from "@/lib/perakende/stok-belgesi";
@@ -23,6 +24,8 @@ const zGirdi = z
     kategoriler: z.array(z.string()).max(50).optional(),
     acilis: z.boolean().optional(),
     depo: z.number().int().min(1).max(2_147_483_647).nullish(),
+    /** Bölüm sayımı: deponun sayılacak bölümleri (`kapsam` "bolum", kategorisiz) */
+    bolumler: z.array(z.number().int().min(1).max(2_147_483_647)).min(1).max(BOLUM_SAYISI_EN_COK).optional(),
   })
   .strict();
 
@@ -35,9 +38,9 @@ export async function magazaSayimiAc(subeId: string, girdi: unknown): Promise<Sa
     if (!p.success || typeof subeId !== "string") return { ok: false, kod: "genel", metin: magazaHata.tr.belge.kapsamKisa };
     const db = getDb();
     try {
-      const { kapsam, kategoriler, acilis, depo } = p.data;
+      const { kapsam, kategoriler, acilis, depo, bolumler } = p.data;
       const yer = depo != null ? { depo } : {};
-      const b = await belgeAc(me, subeId, kapsam === "bolum" ? { tur: "sayim", kapsam, kategoriler, acilis, ...yer } : { tur: "sayim", kapsam, acilis, ...yer }, db);
+      const b = await belgeAc(me, subeId, kapsam === "bolum" ? { tur: "sayim", kapsam, ...(bolumler ? { bolumler } : { kategoriler, acilis }), ...yer } : { tur: "sayim", kapsam, acilis, ...yer }, db);
       return { ok: true, id: b.id };
     } catch (e) {
       if (!(e instanceof UserError)) throw e;

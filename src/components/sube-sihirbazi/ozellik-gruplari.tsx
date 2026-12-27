@@ -11,8 +11,7 @@ import { cn } from "@/lib/utils";
 /*
  * Perakende özelliklerinin konu grubu (src/lib/sube-tipi.ts OZELLIK_GRUPLARI): şube açma sihirbazının Özellikler adımı ve
  * Şube ayarları › Özellikler kartı aynı bölümü kullanır. Küçük başlık, gruptaki açık sayısı, altında anahtarlar. Kafe
- * şubesi gruplanmaz (iki ekran da bugünkü düz listeyi gösterir). Metin okuyanın dilinde (docs/DIL.md); Yönetim konsolunda
- * (dil sağlayıcısı yok) Türkçe.
+ * şubesi gruplanmaz (iki ekran da bugünkü düz listeyi gösterir). Metin okuyanın dilinde (docs/DIL.md).
  */
 
 /** Bir grubun bölümü: başlık ve açık sayısı, altında grubun anahtarları (`listClassName` ızgarayı ya da sütunu kurar) */

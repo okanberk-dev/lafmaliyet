@@ -8,6 +8,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { gezinmeHedefi, type SesliSekme } from "@/lib/asistan-ses/istemci";
+import { pencereKapandi } from "@/components/ui/pencere-kapandi";
 import { SegmentedHighlight, segmentedItem, segmentedTrack } from "@/components/ui/segmented";
 import { useMediaQuery } from "@/components/ui/use-media";
 import type { OpCardState } from "@/lib/assistant/ops";
@@ -275,9 +276,9 @@ export function PanelAssistant({
       wasOpen.current = false;
       const t = requestAnimationFrame(() => {
         const active = document.activeElement;
-        if (active && active !== document.body) return;
-        const back = openerRef.current?.isConnected ? openerRef.current : triggerRef.current;
-        back?.focus();
+        if (!active || active === document.body) (openerRef.current?.isConnected ? openerRef.current : triggerRef.current)?.focus();
+        // Odak geri verildikten sonra: önce söylenirse okutma kutusu, asistana gelinen yazı kutusunun odağını alırdı
+        pencereKapandi();
       });
       return () => cancelAnimationFrame(t);
     }

@@ -1,0 +1,624 @@
+{
+ "sakin": {
+  "kasalar": {
+   "cevrimici": 1,
+   "toplam": 1
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 1,
+   "toplam": 1
+  },
+  "yoneticiSayisi": 1,
+  "dikkat": [],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimiçi",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": 1795588140000,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "dolu": {
+  "kasalar": {
+   "cevrimici": 2,
+   "toplam": 3
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 4,
+  "acikSube": 9,
+  "kapaliSube": 1,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 1,
+   "toplam": 3
+  },
+  "yoneticiSayisi": 3,
+  "dikkat": [
+   {
+    "tur": "kasa-sessiz",
+    "ton": "bad",
+    "baslik": "South kasası 24 saattir görülmedi",
+    "metin": "Kasa bilgisayarı kapalı ya da internete bağlı değil olabilir. Gün sonları ve güncellemeler kasa bağlanınca gelir.",
+    "href": "/yonetim/sube/south",
+    "eylem": "Şubeye git"
+   },
+   {
+    "tur": "kasa-lisans",
+    "ton": "bad",
+    "baslik": "East kasasının lisansı etkin değil",
+    "metin": "Lisans AsilPOS Merkez'de yönetilir.",
+    "href": "/yonetim/lisans",
+    "eylem": "Lisansa bak"
+   },
+   {
+    "tur": "kasa-eski-surum",
+    "ton": "warn",
+    "baslik": "South kasası eski sürümde",
+    "metin": "Kasada 0.50.0 var, son sürüm 0.60.0. Kasa yeni sürümü gün kapalıyken kurar.",
+    "href": "/yonetim/lisans",
+    "eylem": "Güncellemeye git"
+   },
+   {
+    "tur": "kasa-eski-surum",
+    "ton": "warn",
+    "baslik": "East kasası eski sürümde",
+    "metin": "Kasada eski bir sürüm var, son sürüm 0.60.0. Kasa yeni sürümü gün kapalıyken kurar.",
+    "href": "/yonetim/lisans",
+    "eylem": "Güncellemeye git"
+   },
+   {
+    "tur": "sube-gecis-yok",
+    "ton": "warn",
+    "baslik": "West şubesinin geçiş günü girilmedi",
+    "metin": "Girilene kadar gelen günler deneme sayılır; satışlar ve raporlar boş görünür. İlk gerçek satış gününü seçin.",
+    "href": "/yonetim/sube/west",
+    "eylem": "Günü gir"
+   },
+   {
+    "tur": "sube-personel-yok",
+    "ton": "warn",
+    "baslik": "Hill şubesinde ilk personel ayarlanmadı",
+    "metin": "Kasa ilk açılışta bu kişilerle gelir. Şubeler ve kasalar'da İlk personeli ayarla.",
+    "href": "/yonetim/subeler#sube-hill",
+    "eylem": "Personeli ayarla"
+   },
+   {
+    "tur": "sube-kasa-yok",
+    "ton": "warn",
+    "baslik": "Lake şubesinde kasa kurulmadı",
+    "metin": "Kurulum bağlantısını Şubeler ve kasalar'da Bilgisayara kur ile gönderin.",
+    "href": "/yonetim/subeler#sube-lake",
+    "eylem": "Kasayı kur"
+   },
+   {
+    "tur": "sube-personel-yok",
+    "ton": "warn",
+    "baslik": "Lake şubesinde ilk personel ayarlanmadı",
+    "metin": "Kasa ilk açılışta bu kişilerle gelir. Şubeler ve kasalar'da İlk personeli ayarla.",
+    "href": "/yonetim/subeler#sube-lake",
+    "eylem": "Personeli ayarla"
+   },
+   {
+    "tur": "iki-adim-ben",
+    "ton": "warn",
+    "baslik": "Hesabınızda iki adımlı doğrulama kapalı",
+    "metin": "Yönetici hesaplarını yalnız siz yönettiğiniz için açmanız önerilir. İsteğe bağlıdır; Yöneticiler'deki karttan açılır.",
+    "href": "/yonetim/yoneticiler#iki-adim",
+    "eylem": "İki adımlıyı aç"
+   },
+   {
+    "tur": "parola-kodu",
+    "ton": "warn",
+    "baslik": "Parola kurtarma kodunuz yok",
+    "metin": "Parolanızı unutursanız bu kodlarla yenilersiniz. Yöneticiler'deki Parola kurtarma kodları kartından oluşturup güvenli bir yerde saklayın.",
+    "href": "/yonetim/yoneticiler#parola-kurtarma",
+    "eylem": "Kod oluştur"
+   },
+   {
+    "tur": "iki-adim-yonetici",
+    "ton": "warn",
+    "baslik": "1 yöneticide iki adımlı doğrulama kapalı",
+    "metin": "Her yönetici kendi hesabında açar. Yöneticiler'de kimde kapalı olduğu görünür.",
+    "href": "/yonetim/yoneticiler",
+    "eylem": "Yöneticilere git"
+   },
+   {
+    "tur": "sube-kurulum-bekliyor",
+    "ton": "info",
+    "baslik": "Hill şubesinde kurulum bekliyor",
+    "metin": "Kurulum bağlantısı gönderildi, kasa henüz bağlanmadı.",
+    "href": "/yonetim/subeler#sube-hill",
+    "eylem": "Şubeye git"
+   },
+   {
+    "tur": "eposta-kapali",
+    "ton": "info",
+    "baslik": "E-posta gönderimi kapalı",
+    "metin": "Parola sıfırlama e-postası, güvenlik uyarıları, sabah e-postası ve raporlar gitmiyor. Yöneticiler'deki E-posta gönderimi kartı nasıl açılacağını adım adım söyler.",
+    "href": "/yonetim/yoneticiler#eposta",
+    "eylem": "Nasıl açılır"
+   }
+  ],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimiçi",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": 1795588140000,
+    "sonGun": "2026-11-23"
+   },
+   {
+    "id": "south",
+    "ad": "South",
+    "href": "/yonetim/sube/south",
+    "durum": "Çevrimdışı",
+    "ton": "amber",
+    "posSource": "asilpos",
+    "surum": "0.50.0",
+    "sonGorulme": 1795415400000,
+    "sonGun": null
+   },
+   {
+    "id": "east",
+    "ad": "East",
+    "href": "/yonetim/sube/east",
+    "durum": "Lisans etkin değil",
+    "ton": "red",
+    "posSource": "asilpos",
+    "surum": null,
+    "sonGorulme": 1795588140000,
+    "sonGun": "2026-11-23"
+   },
+   {
+    "id": "west",
+    "ad": "West",
+    "href": "/yonetim/sube/west",
+    "durum": "Kasa kurulu",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": null
+   },
+   {
+    "id": "hill",
+    "ad": "Hill",
+    "href": "/yonetim/sube/hill",
+    "durum": "Kurulum bekliyor",
+    "ton": "blue",
+    "posSource": "asilpos",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": null
+   },
+   {
+    "id": "lake",
+    "ad": "Lake",
+    "href": "/yonetim/sube/lake",
+    "durum": "Kasa kurulmadı",
+    "ton": "gray",
+    "posSource": "asilpos",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": null
+   },
+   {
+    "id": "port",
+    "ad": "Port",
+    "href": "/yonetim/sube/port",
+    "durum": "Eski kasa",
+    "ton": "gray",
+    "posSource": "modpos",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": null
+   },
+   {
+    "id": "park",
+    "ad": "Park",
+    "href": "/yonetim/sube/park",
+    "durum": "Kasa yok",
+    "ton": "gray",
+    "posSource": "yok",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": null
+   }
+  ]
+ },
+ "bir kod": {
+  "kasalar": {
+   "cevrimici": 1,
+   "toplam": 1
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 1,
+   "toplam": 1
+  },
+  "yoneticiSayisi": 1,
+  "dikkat": [
+   {
+    "tur": "kurtarma-kodu",
+    "ton": "warn",
+    "baslik": "1 kurtarma kodu kaldı",
+    "metin": "Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler'deki iki adımlı kartından yeni kodlar alın.",
+    "href": "/yonetim/yoneticiler#iki-adim",
+    "eylem": "Yeni kod al"
+   }
+  ],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimiçi",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": 1795588140000,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "iki kod": {
+  "kasalar": {
+   "cevrimici": 1,
+   "toplam": 1
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 1,
+   "toplam": 1
+  },
+  "yoneticiSayisi": 1,
+  "dikkat": [
+   {
+    "tur": "kurtarma-kodu",
+    "ton": "warn",
+    "baslik": "2 kurtarma kodu kaldı",
+    "metin": "Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler'deki iki adımlı kartından yeni kodlar alın.",
+    "href": "/yonetim/yoneticiler#iki-adim",
+    "eylem": "Yeni kod al"
+   }
+  ],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimiçi",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": 1795588140000,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "kod yok": {
+  "kasalar": {
+   "cevrimici": 1,
+   "toplam": 1
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 1,
+   "toplam": 1
+  },
+  "yoneticiSayisi": 1,
+  "dikkat": [
+   {
+    "tur": "kurtarma-kodu",
+    "ton": "warn",
+    "baslik": "0 kurtarma kodu kaldı",
+    "metin": "Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler'deki iki adımlı kartından yeni kodlar alın.",
+    "href": "/yonetim/yoneticiler#iki-adim",
+    "eylem": "Yeni kod al"
+   }
+  ],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimiçi",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": 1795588140000,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "üç yöneticide iki adımlı yok": {
+  "kasalar": {
+   "cevrimici": 1,
+   "toplam": 1
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 1,
+   "toplam": 1
+  },
+  "yoneticiSayisi": 4,
+  "dikkat": [
+   {
+    "tur": "iki-adim-yonetici",
+    "ton": "warn",
+    "baslik": "3 yöneticide iki adımlı doğrulama kapalı",
+    "metin": "Her yönetici kendi hesabında açar. Yöneticiler'de kimde kapalı olduğu görünür.",
+    "href": "/yonetim/yoneticiler",
+    "eylem": "Yöneticilere git"
+   }
+  ],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimiçi",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": 1795588140000,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "gerçek gün geliyor": {
+  "kasalar": {
+   "cevrimici": 0,
+   "toplam": 0
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 0,
+   "toplam": 0
+  },
+  "yoneticiSayisi": 1,
+  "dikkat": [
+   {
+    "tur": "sube-gecis-yok",
+    "ton": "bad",
+    "baslik": "West şubesinin geçiş günü girilmedi",
+    "metin": "Kasadan gerçek günler geliyor ama sayılmıyor. İlk gerçek satış gününü seçin.",
+    "href": "/yonetim/sube/west",
+    "eylem": "Günü gir"
+   }
+  ],
+  "subeKartlari": [
+   {
+    "id": "west",
+    "ad": "West",
+    "href": "/yonetim/sube/west",
+    "durum": "Kasa kurulu",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "kısa kesinti": {
+  "kasalar": {
+   "cevrimici": 0,
+   "toplam": 1
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 1,
+   "toplam": 1
+  },
+  "yoneticiSayisi": 1,
+  "dikkat": [],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimdışı",
+    "ton": "gray",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": 1795584600000,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "hiç görülmedi": {
+  "kasalar": {
+   "cevrimici": 0,
+   "toplam": 1
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": null,
+  "yoneticiSayisi": 1,
+  "dikkat": [
+   {
+    "tur": "kasa-sessiz",
+    "ton": "bad",
+    "baslik": "North kasası 24 saattir görülmedi",
+    "metin": "Kasa bilgisayarı kapalı ya da internete bağlı değil olabilir. Gün sonları ve güncellemeler kasa bağlanınca gelir.",
+    "href": "/yonetim/sube/north",
+    "eylem": "Şubeye git"
+   }
+  ],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimdışı",
+    "ton": "amber",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": null,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "kasa bağlı değil": {
+  "kasalar": {
+   "cevrimici": 0,
+   "toplam": 0
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 0,
+   "toplam": 0
+  },
+  "yoneticiSayisi": 1,
+  "dikkat": [],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Kasa kurulu",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "Uzaktan kapalı": {
+  "kasalar": null,
+  "uzaktanHatasi": "AsilPOS Uzaktan'a bağlanılamadı.",
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": null,
+  "yoneticiSayisi": 1,
+  "dikkat": [],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Kasa kurulu",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "Uzaktan'ın kendi cümlesi": {
+  "kasalar": null,
+  "uzaktanHatasi": "Bugün bakım var",
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 0,
+  "surum": null,
+  "yoneticiSayisi": 1,
+  "dikkat": [],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Kasa kurulu",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": null,
+    "sonGorulme": null,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ },
+ "şube yok": {
+  "kasalar": {
+   "cevrimici": 0,
+   "toplam": 0
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 0,
+  "acikSube": 0,
+  "kapaliSube": 0,
+  "surum": null,
+  "yoneticiSayisi": 1,
+  "dikkat": [],
+  "subeKartlari": []
+ },
+ "bir kapalı şube": {
+  "kasalar": {
+   "cevrimici": 1,
+   "toplam": 1
+  },
+  "uzaktanHatasi": null,
+  "kuruluKasa": 1,
+  "acikSube": 1,
+  "kapaliSube": 1,
+  "surum": {
+   "surum": "0.60.0",
+   "kasa": 1,
+   "toplam": 1
+  },
+  "yoneticiSayisi": 1,
+  "dikkat": [],
+  "subeKartlari": [
+   {
+    "id": "north",
+    "ad": "North",
+    "href": "/yonetim/sube/north",
+    "durum": "Çevrimiçi",
+    "ton": "green",
+    "posSource": "asilpos",
+    "surum": "0.60.0",
+    "sonGorulme": 1795588140000,
+    "sonGun": "2026-11-23"
+   }
+  ]
+ }
+}

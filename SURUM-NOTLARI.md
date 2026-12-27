@@ -4,6 +4,38 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.181.0 (27 Aralık 2026)
+
+- Yönetim konsolu baştan sona İngilizce de kullanılır: Genel durum, Şubeler ve kasalar, şubenin sayfası, Yöneticiler, Lisans ve güncelleme ile bütün sihirbazlar. Dili kişi menüsündeki TR | EN ile seçersiniz; Türkçesi değişmedi.
+- Kasa ve lisans satırlarının İngilizcesinde AsilPOS Uzaktan artık her yerde kendi adıyla yazılır.
+
+## 0.180.1 (27 Aralık 2026)
+
+- "Tümü" seçiliyken hangi şubeye ait olduğu bilinmeyen kasa raporu, sayım, kasadan çıkan, kapalı gün ve mal girişi artık sessizce Tuzla'ya yazılmaz: ekran şubeyi seçmenizi ister, hiçbir şey kaydedilmez.
+- Asistanın "fatura ödendi" kartı açıkken tedarikçinin hesabındaki ödeme ya da faturanın tutarı ve kalanı değişirse onay durur ve kartı yeniden istemenizi söyler; ödenmemiş fatura yanlışlıkla ödendi görünmez.
+- Ürün kartında, başka para birimiyle çalışan şubenin satırı artık Türk lirası fiyatı göstermez: şubenin kendi fiyatı varsa o, yoksa "fiyat girilmemiş" yazar. Toplu fiyat değiştirmede bu şubeler listeden çıktı.
+- Türkiye'de "eski ürün" diye bıraktığınız bir ad, başka para birimiyle çalışan şubede artık eşleşmiş sayılmaz. O şubede kasadan küsuratlı gelen iade de öbür tutarlar gibi geri çevrilir.
+
+## 0.180.0 (27 Aralık 2026)
+
+- Bölümlere ayrılmış depoda tam sayım sürerken mal girip çıktıysa o mal artık iki kez sayılmaz. Rakamı tutmayan ürün sayımın dışında kalır, stoğu değişmez; onay ekranı hangileri olduğunu yazar.
+
+## 0.179.0 (27 Aralık 2026)
+
+- Bölüm sayımı sürerken yetkililer, sayımda olmayan bölümler arasında ürün taşıyabilir. Sayılan bölümler ve bölümü yazılmamış ürünler sayım bitene kadar kapalıdır, ekran hangilerinin sayımda olduğunu yazar.
+- Bölümler arası taşımada, taşıma gönderilirken ya da liste yenilenirken okutulan ürün artık sessizce kaybolmaz: hata sesi çalar ve yeniden okutmanız istenir.
+- Taşımak için seçtiğiniz bölüm siz beklerken sayıldıysa seçim silinir ve ekran bunu yazar: aynı mal ikinci kez taşınmaz. Sayım bitince açık duran ekran "Yenile" ile güncellenir.
+- Okutma kutusu olan ekranlarda boş bir yere dokununca, adet düzeltip kaydedince ya da pencere kapanınca imleç kutuya geri döner: sonraki okutma kaybolmaz. Asistana ve panel aramasına yazdığınız metin sayıma karışmaz; geçersiz adet yazınca imleç adet kutusunda kalır.
+
+## 0.178.0 (27 Aralık 2026)
+
+- Artık deponun yalnız seçtiğiniz bölümlerini sayabilirsiniz. Öteki bölümler değişmez. Bölümü yazılmamış ürün sayıldığı bölüme yerleşir, toplamı iki kez artmaz. Yerleşmeyen ürünler onayda ayrı görünür. Tam sayım ve kategori sayımı aynen duruyor.
+
+## 0.177.1 (27 Aralık 2026)
+
+- Kenya mağazasının rapor dosyalarında 100.000 KES ve üstü tutarlar artık "###" değil, rakam olarak görünür; Raporlar'dan inen dosyalar yazdırılınca kâğıdın enine sığar.
+- Karaoke listesindeki uzun rozet küçük telefonda ekrandan taşmaz, alt satıra inen yazı noktayla başlamaz; İngilizce doluluk tablosunda rezervasyon sayısı da İngilizce yazar.
+
 ## 0.177.0 (26 Aralık 2026)
 
 - Raporlar'ın dört ekranında (Şube karşılaştırma, İşçilik / ciro, Kaçak raporu, Kayıp önleme) Dışa aktar düğmesi var: ekrandaki rapor aynı ay ve şubeyle .xlsx dosyası olarak iner. Muhasebe paketinin Faturalar sekmesine tevkifat sütunu geldi; Kaçak raporu da Tümü seçiliyken toplama girmeyen şubeyi yazar.

@@ -99,7 +99,7 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   ([ZAYI-IKRAM.md](ZAYI-IKRAM.md)). Hammadde olarak girilen zayi girildiği birimin çarpanıyla.
 - **Online sipariş:** yalnız siteye bağlı şubede, kasadan geçmeyen siparişler; ayın kaydı kapsadığı günlere eşit bölünür.
   Kasada ödenen ve elle girilen online sipariş zaten gün sonundadır, ayrıca düşmez.
-- **Düşmeyenler:** hizmet satırları (karaoke) ve Satışlar'da "eski ürün" denmiş satırlar. **Bekleyen satışlar:** ürüne
+- **Düşmeyenler:** hizmet satırları (karaoke) ve Satışlar'da "eski ürün" denmiş satırlar (yabancı para birimli şubede bu işaret okunmaz, satır bekler). **Bekleyen satışlar:** ürüne
   bağlanmamış ya da o günkü reçetesi boş satırlar ekranda listelenir; Satışlar'da ürüne bağlanınca ya da reçete yazılınca
   geçmiş günleriyle birlikte kendiliğinden düşer (hareketler her açılışta kaynaktan yeniden hesaplanır, hiçbir yere yazılmaz).
 - **Gün sonu gelmeyen gün:** o günün satışı bilinmez; ekran günleri sayar ("stok olduğundan fazla görünür"), gün sonu gelince

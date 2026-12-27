@@ -32,33 +32,10 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T09 → T10; T13 → T14; T24 → T25 → T26 → T34 → T37 (T26 also after P5);
+Tasks that share files go one after the other: T24 → T25 → T26 → T34 → T37 (T26 also after P5);
 T21 → T22. Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
-
-### T03 `para-ve-sube-korumalari` (PANEL, large, risk high)
-**Goal.** A write never lands in the wrong branch, and stale cards cannot mark an invoice paid.
-**Files.** `src/server/assistant-ops/preview.ts:504,544` and `apply.ts:175-177`; `src/server/branch-scope.ts:582-587`; `src/lib/asilpos/day.ts` ~622-645; `src/server/data/daily-sales.ts:82-85`; `src/server/data/dataset.ts:361`; `src/app/panel/urunler/[id]/page.tsx` ~348-356 [verify].
-**Behaviour.**
-1. The invoice-paid card also stores the supplier account estimate it showed; if it changed, confirmation asks to open the card again.
-2. Till, count, cash-out and goods-entry writes require an explicit branch. First list every caller and confirm that none omits it and that the server warning has stopped; otherwise fix the caller first.
-3. `posDayTutarlari` includes refunds in the whole-unit check of a currency without decimals.
-4. `pos_mappings.legacy` is read per branch.
-5. The product card's foreign-currency row does not show the lira base price as that branch's own price.
-**Tests first.** One per point, including two branches with the same legacy key and an old tab that sends no branch.
-**Byte-identical.** Turkish day totals, month results and profit of existing data (compare a full month before and after).
-**Docs.** docs/SUBE.md, docs/ASISTAN-ISLEMLER.md section 6.
-**Risk and migration.** Point 2 can refuse a write that passes today: refuse with a sentence that says what to do. No migration.
-
-### T09 `bolum-sayimi` (PANEL, very large, risk high)
-Brief: [bolum-sayimi.md](bolum-sayimi.md) section 4 and slice 2. First prove the rule with the real code and database (the 1,000 random sequences against known stock), then write the screens. Additive migration on two tables. **Do not roll the panel back while a section count is open or approved but not applied.** Byte-identical: full count, category count, wire format, cafes. One test in KASA only: it travels with the next till job, because every commit on the till's main reaches the live tills.
-
-### T10 `bolum-sayimi-son` (PANEL, medium, risk high; after T09)
-Brief: same file, slice 3 and "Found on the way, separate fix": a full stockroom count uses one moment per product and can end wrong (example 16: 17 instead of 12). The fix changes an existing count, so it gets its own commit and its own review. No migration.
-
-### T13 `fiyati-degisen-etiketler` (KASA, large, risk medium)
-Brief: [etiket.md](etiket.md), K5. Additive migration `label_prints`. Includes one line for the PANEL hint text of T31 (the list's final name).
 
 ### T16 `telefon-bildirimleri` (PANEL, medium, risk medium)
 **Goal.** Late checklists and new requests reach the right phone.
@@ -169,7 +146,7 @@ Remove time and order dependence from the tests that fail now and then, and spli
 **Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches; business-wide figures (tax, salaries of others, cash plan) are refused with a sentence. Until all readers are covered the feature stays closed as today.
 **Tests first.** A table test over all tools: no other branch in any answer; a new tool without a scope fails the test. Independent security review. No migration.
 
-### P4, P5 (PANEL, İngilizce)
+### P5 (PANEL, İngilizce)
 Brief: [ingilizce.md](ingilizce.md).
 
 ## 2. Stale notes

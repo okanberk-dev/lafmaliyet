@@ -110,6 +110,8 @@ export interface SayimCihazi {
  * biçimi alamaz (okutma şeması); kişisi dosyayı yükleyen, adı dosyanın adı
  */
 export const DOSYA_CIHAZ_ONEKI = "dosya:";
+/** Baştan sayılacak ürünün eski okutmalarını geri alan olayların "cihazı" (`yeniden:<belge>`): telefon değildir, listede görünmez */
+export const YENIDEN_CIHAZ_ONEKI = "yeniden:";
 
 /** Cihaz bir dosya mı: Bitir'in "geride kalan cihaz" uyarısına girmez, listede dosya adıyla görünür */
 export function dosyaCihaziMi(cihaz: string | null | undefined): boolean {
@@ -209,11 +211,11 @@ export function bilinmeyenKodOzeti(kodlar: readonly string[]): BilinmeyenKodlar 
 
 // ---------------------------------------------------------------- Fark listesi
 
-/** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, önce sayılıp artan, kasanın farkını göndermediği, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
-export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "artan", "hesapsiz", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
+/** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, önce sayılıp artan, kasanın farkını göndermediği, sayılırken hareketi olup tutmayan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
+export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "artan", "hesapsiz", "karisik", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
 export type FarkSuzgeci = (typeof FARK_SUZGECLERI)[number];
 /** Yalnız onay bekleyen sayımda, satırı varken gösterilen süzgeçler (./onay-noktalari.ts); yoksa sayıda anahtarları da yok */
-export const NOKTA_SUZGECLERI = ["azalan", "artan", "hesapsiz"] as const satisfies readonly FarkSuzgeci[];
+export const NOKTA_SUZGECLERI = ["azalan", "artan", "hesapsiz", "karisik"] as const satisfies readonly FarkSuzgeci[];
 export type NoktaSuzgeci = (typeof NOKTA_SUZGECLERI)[number];
 export type SuzgecSayilari = Record<Exclude<FarkSuzgeci, NoktaSuzgeci>, number> & Partial<Record<NoktaSuzgeci, number>>;
 
@@ -453,6 +455,7 @@ export type SayimEylemHatasi =
   | { kod: "karar_yok" }
   | { kod: "sifirla_olmaz" }
   | { kod: "bakilmadi" }
+  | { kod: "hareket_degisti" }
   | { kod: "zaten_bitti" }
   | { kod: "zaten_onaylandi" }
   | { kod: "kasada_hesaplaniyor" }
@@ -473,6 +476,7 @@ export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   if (m === BELGE_DEGISTI) return { kod: "belge_degisti" };
   if (m === ACILIS_DUZE_DONDU) return { kod: "acilis_duze_dondu" };
   if (m === magazaHata.tr.belge.onay.bakilmadi) return { kod: "bakilmadi" };
+  if (m === magazaHata.tr.belge.onay.hareketDegisti) return { kod: "hareket_degisti" };
   // Açılış sayımına çevirmenin retleri (acilisaCevirmeHatasi, ACILIS_UYGULANMIS)
   if (/açılış sayımı|^Açılış sayımı (yalnız Mağaza|tam)/.test(m)) return { kod: "acilis_olmaz" };
   if (/okutulmuş ürün yok/.test(m)) return { kod: "okutma_yok" };

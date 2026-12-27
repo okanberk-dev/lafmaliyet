@@ -9,7 +9,7 @@
  * - Adımın kaç kayıt değiştirdiği (planın 50 kayıt sınırı) ve iki adımın aynı kayda dokunup dokunmadığı (dokunursa ikinci
  *   adımın önizlemesi birincinin yazımını görmez; onayda bayat düşerdi: plan hiç açılmaz). Paylaşılan kayıt da sayılır:
  *   aynı tedarikçinin hesabındaki sayılmamış ödemeye dayanan iki "fatura ödendi" adımı (ikincinin kartı birincinin
- *   harcayacağı parayı yeniden sayardı; bayatlık yalnız faturanın kendi durumuna bakar, yakalamazdı).
+ *   harcayacağı parayı yeniden sayardı; ikinci adım bayat düşer, birincisi geri alınırdı).
  * - Bir adımın kartının hesabına giren kaydı plandaki başka adım değiştiriyorsa (ürünün fiyatı ve reçetesindeki
  *   hammaddenin fiyatı) plan açılır, o adımın kartı uyarır: maliyet ve marj şimdiki fiyatla hesaplandı (planReads).
  * - Sonuç ve geri alma iletileri.

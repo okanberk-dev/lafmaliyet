@@ -10,7 +10,7 @@ import type { StepUpChange } from "@/lib/step-up";
 import { relinkText } from "./access";
 import { erisimMetin } from "./erisim-metin";
 
-/** Konsolun kendi onay metinlerinin son cümlesi (konsolun sayfaları Türkçe) */
+/** Onay metinlerinin son cümlesinin Türkçesi (tests/yonetici-onayi.test.ts); ekran kataloğun kendisini okur */
 export const STEP_UP_CLOSING = erisimMetin.tr.onay.kendiParolaniz;
 
 export type StepUpText = { title: string; description: string; confirmLabel: string; danger: boolean };

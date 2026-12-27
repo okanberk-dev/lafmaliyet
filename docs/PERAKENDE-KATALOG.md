@@ -429,7 +429,10 @@ okutması, belgesi, satırı ve stok hiç değişmez; satır silinmez, yenisi es
   kutu, hepsi dolu gelir; kaydedilen liste yerin tamamıdır, boş liste "yeri bilinmiyor" demektir ve daha eski not geri gelmez. Yetki
   `stok.say` (raf notunu yazabilen yeri de düzeltir), sayım sürerken de açık. Aynı liste yeniden yazılmaz. Pencere açıkken okutulan
   barkod kutuya yazılmaz, başka ürünü açmaz. Kartta deponun adlı bölümü yazıyorsa o yer burada değişmez, taşımayla değişir.
-- **Bölümler arası taşıma** ürünün taşımadan sonra durduğu adlı bölümleri yazar (hepsi Bölümsüz'e gittiyse boş). Bölümün adı değişince
+- **Bölümler arası taşıma** ürünün taşımadan sonra durduğu adlı bölümleri yazar (hepsi Bölümsüz'e gittiyse boş). Bölüm sayımı sürerken yapılan
+  taşımada yalnız iki bölümün adı değişir, öbür adlar durur: sayılan bölümü yazmak ya da silmek sayana orada kayıt olup olmadığını
+  söylerdi. Sayım kapanınca (uygulandı, iptal, geri çekildi) o sırada taşınan ürünlerin yeri bölümlerin son halinden yeniden yazılır; sonradan
+  elle yazılan yer kalır. Bölümün adı değişince
   yazılmış satırdaki adı da değişir (elle yazılmış aynı raf da: R1 = "r 1"; o depoda aynı sayılan iki bölüm varsa yalnız harfi
   harfine aynısı); arşivlenen bölümün adı okunurken düşer.
 - **Tarih:** elle yazılanınki o andır, taşınan ve toplu değiştirilen notunki notun kendi tarihidir: daha sonra uygulanan ya da okutulan söz

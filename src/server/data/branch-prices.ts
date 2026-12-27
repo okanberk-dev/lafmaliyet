@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, eq, gte, inArray, isNotNull } from "drizzle-orm";
 
+import { anaParaSubesi } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import {
   branchChangeReports,
@@ -97,7 +98,10 @@ export interface BranchPriceContext {
   rowsAt: string | null;
   /** Sekmelerin okuduğu şubeler: açık, fiziksel, Tuzla dahil ve başta (branchViewList) */
   branches: BranchTarget[];
-  /** Toplu değiştir'in Şube seçimindeki yazılabilen şubeler (Tuzla hariç: orada "Tuzla (ana şube · taban)" boş değerdir) */
+  /**
+   * Toplu değiştir'in Şube seçimindeki yazılabilen şubeler (Tuzla hariç: orada "Tuzla (ana şube · taban)" boş değerdir;
+   * yabancı para birimli şube hariç: önizleme lira tabanıyla, kayıt reddedilir)
+   */
   targets: BranchTarget[];
   /** "Başka an"ın ilk değeri ve "Yarın 05:00": sonraki iş günü 05:00 İstanbul (seçimin varsayılanı Hemen) */
   defaultEffective: string;
@@ -111,7 +115,7 @@ async function context(now: Date) {
     writesHome: state.writesBranchPrice === true && state.writesHomeBranchPrice === true,
     rowsAt: prices.at,
     branches: branchViewList(branches).map((b) => ({ id: b.id, name: b.name, home: b.id === HOME_BRANCH_ID })),
-    targets: branchPriceTargets(branches).map((b) => ({ id: b.id, name: b.name })),
+    targets: branchPriceTargets(branches.filter(anaParaSubesi)).map((b) => ({ id: b.id, name: b.name })),
     defaultEffective: defaultEffectiveFrom(now),
   };
   return { ctx, items: snapshot.items, rows: prices.rows, branchList: branches };

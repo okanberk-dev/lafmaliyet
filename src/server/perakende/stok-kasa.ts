@@ -177,7 +177,8 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
     const dp = s.magazaDepolari;
     const acik = (
       await tx
-        .select({ id: t.id, tur: t.tur, kapsam: t.kapsam, yer: dp.ad, acildi: t.acildiAt })
+        // Bölüm sayımının kapsamı söylenmez: kasa `bolum`'u kategori sayımı diye yazar
+        .select({ id: t.id, tur: t.tur, kapsam: sql<string | null>`case when ${t.sayimBolumleri} is null then ${t.kapsam} end`, yer: dp.ad, acildi: t.acildiAt })
         .from(t)
         .leftJoin(dp, eq(dp.id, t.depoId))
         .where(and(eq(t.branchId, subeId), or(and(eq(t.tur, "sayim"), eq(t.durum, "sayiliyor")), and(inArray(t.tur, ["mal_kabul", "cikis"]), eq(t.durum, "taslak")))))

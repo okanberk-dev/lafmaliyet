@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  creditRoom,
   accountOf,
   allocateFifo,
   allocationPreview,
@@ -442,4 +443,15 @@ test("rastgele hesaplar (tohumlu): ekstrenin son bakiyesi = açık − hesaptaki
   }
   // Örnekler bütün yolları dolaşsın: hesapta para, defterle kapanan, elle ✓ + dağıtım, bağlı borç, kısmi
   for (const [k, v] of Object.entries(seen)) assert.ok(v >= 10, `${k}: ${v}`);
+});
+
+test("hesaptan sayılacak yer: takipteyken tabanla, başlamadan önce Paraşüt'ün ödendi gösterdiği kısımla; hiçbir zaman Ödenecek'ten çok değil", () => {
+  const f = (x: Partial<Parameters<typeof creditRoom>[0]>) => creditRoom({ payable: 1000, unpaid: true, outstanding: null, allocated: 0, ledgerBase: null, ...x });
+  assert.equal(f({}), 1000);
+  assert.equal(f({ outstanding: 400 }), 400);
+  assert.equal(f({ outstanding: 1200 }), 1000);
+  assert.equal(f({ ledgerBase: 600, outstanding: 1200 }), 400);
+  assert.equal(f({ ledgerBase: 0, allocated: 250 }), 750);
+  assert.equal(f({ ledgerBase: 600, allocated: 500 }), 0);
+  assert.equal(f({ payable: -300 }), 0);
 });

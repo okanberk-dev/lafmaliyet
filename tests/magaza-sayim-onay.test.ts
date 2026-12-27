@@ -430,7 +430,7 @@ test("onay: sayılmayan varsa seçim zorunlu, varsayılan yok; yoksa sorulmaz ve
 });
 
 test("süzgeç, arama ve sayfa adresten güvenle okunur", () => {
-  assert.deepEqual([...FARK_SUZGECLERI], ["hepsi", "fark", "azalan", "artan", "hesapsiz", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"]);
+  assert.deepEqual([...FARK_SUZGECLERI], ["hepsi", "fark", "azalan", "artan", "hesapsiz", "karisik", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"]);
   assert.equal(farkSuzgeciOku("iki_kez"), "iki_kez");
   assert.equal(farkSuzgeciOku("drop table"), "hepsi");
   assert.equal(farkSuzgeciOku(undefined), "hepsi");
@@ -546,6 +546,7 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; baş
     { kod: "karar_yok" },
     { kod: "sifirla_olmaz" },
     { kod: "bakilmadi" },
+    { kod: "hareket_degisti" },
     { kod: "zaten_bitti" },
     { kod: "zaten_onaylandi" },
     { kod: "kasada_hesaplaniyor" },
@@ -562,6 +563,8 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; baş
     { kod: "genel", metin: "" },
   ];
   for (const h of kodlar) for (const d of [ONAY_METINLERI.tr, ONAY_METINLERI.en]) assert.ok(d.hata(h).length > 5, h.kod);
+  // Pencere bu kodda "Onayla" yerine "Yeniden yükle"yi gösterir
+  for (const dil of ["tr", "en"] as const) assert.equal(sayimEylemHatasi(magazaHata[dil].belge.onay.hareketDegisti).kod, "hareket_degisti", dil);
 });
 
 // ---------------------------------------------------------------- Açılış sayımı olmayan ilk sayım: uyarı ve çevirme
@@ -628,7 +631,8 @@ test("kör sayım: Bitir ve durum kartı sayana rakam taşımaz; fark listesi ve
   for (const k of ["beklenen", "fark", "bakiye", "sayilmadi", "egitim"]) assert.doesNotMatch(bitir, new RegExp(`\\.${k}\\b`), `Bitir ${k} okumaz`);
   // Sayfa: fark listesi ve onay paneli yalnız yetkili (sonra.yetkili) varken
   const sayfa = read("src/app/panel/magaza/sayim/[id]/page.tsx");
-  assert.match(sayfa, /y && sonra\.durum !== "kasada" \? await farkListesi\(/);
+  assert.match(sayfa, /y && !bolumOnayi && sonra\.durum !== "kasada" \? await farkListesi\(/, "bölüm sayımının onay ekranı kendi listesini taşır");
+  assert.match(sayfa, /const bolumOnayi = y && [^;]*await bolumOnayiOku\(/, "o da yalnız yetkiliye");
   assert.match(sayfa, /\{y && liste && sonra\.durum === "incelemede" \? \(\s*<SayimOnayPaneli/);
   // Sayana bitmiş sayımda tek cümle
   assert.equal(ONAY_METINLERI.tr.durumMetni.sayanBitti, "Sayım bitti, yetkili onaylayacak");

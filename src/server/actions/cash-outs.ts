@@ -102,7 +102,7 @@ export async function saveCashOut(input: z.input<typeof saveSchema>) {
     const { branchId, ...d } = saveSchema.parse(input);
     // Müdür "admin" düzeyinde yazar ama bütün kategorileri seçemez: kural yazım yolunda (writeCashOut, gerçek rol
     // `realRole`), isteğin onayı da aynı kuraldan geçer (docs/ROLLER.md › Kararlar)
-    const till = await formTillBranch(branchId);
+    const till = await formTillBranch(branchId, { satirVar: Boolean(d.id) });
     return withBranchScope(till, () => persist(asActor(me, opsLevel(me.role)), d));
   });
 }

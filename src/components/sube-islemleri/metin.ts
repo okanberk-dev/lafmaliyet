@@ -97,7 +97,7 @@ export const kasaAnahtariMetin = katalog("Kasa anahtarı", {
     eskiKasa: {
       sayiliyor: "Ends of day from AsilPOS are still saved to this branch; the old till record is only a backup and doesn’t count after the switch-over day.",
       ladmin: { baslik: "The till source in Branches is still the old till", deneme: `${DENEME_EN} Once the till source in Branches is AsilPOS, days count from the switch-over day.` },
-      konsol: { baslik: "The till program is still the old till", deneme: `${DENEME_EN} Once the till program is AsilPOS, days count from the switch-over day.` },
+      konsol: { baslik: "The till software is still the old till", deneme: `${DENEME_EN} Once the till software is AsilPOS, days count from the switch-over day.` },
     },
     okunamiyor: {
       baslik: "The key in the panel can’t be opened",
@@ -141,7 +141,7 @@ export const kasaAnahtariMetin = katalog("Kasa anahtarı", {
     eski: {
       baslik: "Old AsilPOS key",
       aciklama: "This branch’s till is no longer AsilPOS, but its AsilPOS key is still kept in the panel. It isn’t used; you can delete it.",
-      sil: "Delete the old AsilPOS key in the panel",
+      sil: "Delete the old key in the panel",
       konsolda: "To delete the old key",
       pencereBaslik: "Delete the old AsilPOS key?",
       pencere: "The key is deleted from this branch; the AsilPOS keys of the other branches don’t change. Confirm with your password.",
@@ -179,7 +179,7 @@ export const uzaktanAnahtariMetin = katalog("Uzaktan anahtarı", {
       baslik: "The till gets the branch’s own Remote key",
       metin: "On the till, Admin › Connection details › AsilPOS Uzaktan should say “Branch key in use”.",
       ayrinti:
-        "The till picks up the key within 10 minutes and saves it when the day is closed; if the till program is out of date, after the update. If the till was given the shared key of the other branches before, that copy stops working when the shared key changes: check the message above on the till first, then change it.",
+        "The till picks up the key within 10 minutes and saves it when the day is closed; if the till software is out of date, after the update. If the till was given the shared key of the other branches before, that copy stops working when the shared key changes: check the message above on the till first, then change it.",
     },
     bekleniyor: "Waiting for the branch key for remote management",
     kurulumda: "The till can still be set up, and sales and the end of day work; remote management and cloud backup don’t turn on without the key.",
@@ -193,7 +193,7 @@ export const uzaktanAnahtariMetin = katalog("Uzaktan anahtarı", {
     },
     kural:
       "The till of a shop or a branch abroad doesn’t get the shared Remote key; it gets the branch’s own key. Set the key before you set up the till: it goes with the setup. If the till was set up without remote management, enter the address and the branch key on the till under Admin › Connection details › AsilPOS Uzaktan.",
-    ortakDegistiyse: "If the shared key was changed and its previous value was deleted, this till can’t reach remote management: give it the branch key now. Sales and the end of day go on.",
+    ortakDegistiyse: "If the shared key was changed and its previous value was deleted, this till can’t reach AsilPOS Uzaktan: give it the branch key now. Sales and the end of day go on.",
   },
 });
 
@@ -271,13 +271,13 @@ export const silinenlerMetin = katalog("Silinen şubeler", {
     kart: {
       baslik: "In Deleted branches",
       tasindi: (an, kim, sure) => `Moved on ${an}${kim ? ` by ${kim}` : ""} · ${sure}`,
-      etkisi: (gun) => `The branch doesn’t appear in any list, chooser or till, and its amounts leave “All branches”. Its records are kept for ${cogul(gun, "day", "days")} and can be restored in that time. Deleting for good is done from Deleted branches.`,
+      etkisi: (gun) => `The branch doesn’t appear in any list, branch selector or till, and its amounts leave “All branches”. Its records are kept for ${cogul(gun, "day", "days")} and can be restored in that time. Deleting for good is done from Deleted branches.`,
       indir: "Download the records",
     },
     liste: {
       baslik: "Deleted branches",
       aciklama: (gun) =>
-        `They don’t appear in any list, chooser or till, and their amounts leave “All branches”. Their records are kept for ${cogul(gun, "day", "days")} and can be restored in that time. Deleting for good asks you to type the name and can’t be undone.`,
+        `They don’t appear in any list, branch selector or till, and their amounts leave “All branches”. Their records are kept for ${cogul(gun, "day", "days")} and can be restored in that time. Deleting for good asks you to type the name and can’t be undone.`,
       silindi: (gun, kim) => `Deleted ${gun}${kim ? ` by ${kim}` : ""} ·`,
       ayrinti: "Details",
       ayrintiEtiket: (sube) => `${sube}: page in Deleted branches`,

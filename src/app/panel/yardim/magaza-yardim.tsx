@@ -108,6 +108,8 @@ const SORU_IKONU: Readonly<Record<SoruKimligi, LucideIcon>> = {
   "depo-bolumleri": LayoutGrid,
   "bolum-sec": MapPin,
   "bolum-tasi": ArrowLeftRight,
+  "bolum-sayimi": ScanBarcode,
+  "bolum-sayimi-onay": ClipboardCheck,
   kacak: TrendingDown,
   urunler: Tag,
   cesitler: Palette,

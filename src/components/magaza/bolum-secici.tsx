@@ -33,6 +33,7 @@ export function BolumListesi({
   haric,
   koyu = false,
   disabled = false,
+  bolumsuzYok = false,
   onSec,
 }: {
   dil: SubeDili;
@@ -46,6 +47,8 @@ export function BolumListesi({
   /** Kamera penceresinin koyu zemini */
   koyu?: boolean;
   disabled?: boolean;
+  /** Bölüm sayımı: Bölümsüz seçilemez */
+  bolumsuzYok?: boolean;
   onSec: (id: number | null) => void;
 }) {
   const m = depoBolumuMetinleri(dil);
@@ -103,7 +106,7 @@ export function BolumListesi({
       {q && !oteki.length ? <p className={cn("text-sm", koyu ? "text-white/70" : "text-ink-mute")}>{m.secici.bulunamadi}</p> : null}
       <ul className={izgara}>
         {oteki.map((b) => dugme(b.id, b.ad))}
-        {q || haric === null ? null : dugme(null, m.bolumsuz)}
+        {q || haric === null || bolumsuzYok ? null : dugme(null, m.bolumsuz)}
       </ul>
     </div>
   );
@@ -117,6 +120,7 @@ export function BolumSecici({
   secili,
   ad,
   disabled,
+  bolumsuzYok,
   onSec,
 }: {
   dil: SubeDili;
@@ -126,6 +130,7 @@ export function BolumSecici({
   /** Seçili bölümün görünen adı (Bölümsüz dahil) */
   ad: string;
   disabled?: boolean;
+  bolumsuzYok?: boolean;
   onSec: (id: number | null) => void;
 }) {
   const m = depoBolumuMetinleri(dil);
@@ -154,6 +159,7 @@ export function BolumSecici({
             bolumler={bolumler}
             sonlar={sonlar}
             secili={secili}
+            bolumsuzYok={bolumsuzYok}
             onSec={(id) => {
               onSec(id);
               setAcik(false);
@@ -179,6 +185,7 @@ export function BolumTasi({
   bekliyor,
   hata,
   onay,
+  bolumsuzYok,
   onKapat,
   onSec,
 }: {
@@ -191,6 +198,7 @@ export function BolumTasi({
   bekliyor: boolean;
   hata: string | null;
   onay?: (hedef: string) => string;
+  bolumsuzYok?: boolean;
   onKapat: () => void;
   onSec: (id: number | null) => void;
 }) {
@@ -246,7 +254,7 @@ export function BolumTasi({
       }
     >
       <div lang={dil} data-bolum-tasi="">
-        <BolumListesi dil={dil} bolumler={bolumler} sonlar={sonlar} secili={onay || !hata ? hedef : undefined} haric={haric} disabled={bekliyor} onSec={sec} />
+        <BolumListesi dil={dil} bolumler={bolumler} sonlar={sonlar} secili={onay || !hata ? hedef : undefined} haric={haric} disabled={bekliyor} bolumsuzYok={bolumsuzYok} onSec={sec} />
       </div>
     </Dialog>
   );

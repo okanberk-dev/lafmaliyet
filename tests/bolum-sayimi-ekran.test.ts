@@ -1,0 +1,97 @@
+/**
+ * Bölüm sayımının ekranları çizilmiş haliyle ve okutma sesi (docs/MAGAZA-STOK.md › Bölüm sayımı). Akışın tamamı gerçek
+ * tarayıcıda: scripts/magaza-bolum-sayimi-e2e.ts.
+ */
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { mock, test } from "node:test";
+
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { OkutmaIsleyici } from "../src/lib/barkod/okutma";
+import type { SayilanBolumler } from "../src/lib/perakende/bolum-sayimi";
+import { bolumSayimiMetinleri } from "../src/lib/perakende/bolum-sayimi-metin";
+
+/** Ekran `server-only` taşıyan eylemleri de yükler: testte boş işaretle */
+const sunucuIsareti = createRequire(import.meta.url).resolve("server-only");
+createRequire(import.meta.url).cache[sunucuIsareti] = { id: sunucuIsareti, filename: sunucuIsareti, loaded: true, exports: {} } as unknown as NodeJS.Module;
+
+const ciz = (oge: ReactElement) => renderToStaticMarkup(oge);
+const veri: SayilanBolumler = {
+  bolumler: [
+    { id: 1, ad: "Raf A", durum: "sayiliyor", okutuldu: true },
+    { id: 2, ad: "Raf B", durum: "sayiliyor", okutuldu: false },
+    { id: 3, ad: "Raf C", durum: "bitti", okutuldu: true },
+    { id: 4, ad: "Raf D", durum: "sayilmadi", okutuldu: false },
+    { id: 5, ad: "Raf E", durum: "bos", okutuldu: false },
+  ],
+  eklenebilir: [{ id: 6, ad: "Raf F" }],
+  yeniden: [
+    { urunId: 11, ad: "Nevresim", tamam: false, yok: false },
+    { urunId: 12, ad: "Havlu", tamam: true, yok: false },
+    { urunId: 13, ad: "Runner", tamam: true, yok: true },
+  ],
+};
+
+test("bölüm seçilmeden okutulan kod hata tonu çalar, yine de ekrana gider: ekran nedenini yazar", async () => {
+  const { sonucuBildir } = await import("../src/components/barkod/geri-bildirim");
+  const titresim = mock.fn((_: unknown) => true);
+  const eski = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { value: { vibrate: titresim }, configurable: true });
+  try {
+    const isleyici = new OkutmaIsleyici();
+    const alinan: string[] = [];
+    let kapali = true;
+    const s = { onOkut: (o: { kod: string }) => void alinan.push(o.kod), almaz: () => kapali, ses: false, titresim: true };
+    sonucuBildir(isleyici.isle("4006381333931", "okuyucu", 0), s);
+    kapali = false;
+    sonucuBildir(isleyici.isle("4006381333931", "okuyucu", 5_000), s);
+    sonucuBildir(isleyici.isle("4006381333931", "okuyucu", 10_000), { ...s, almaz: undefined });
+    assert.equal(alinan.length, 3);
+    const [yazilmadi, yazildi, eskisi] = titresim.mock.calls.map((c) => c.arguments[0]);
+    assert.notDeepEqual(yazilmadi, yazildi);
+    assert.deepEqual(yazildi, eskisi, "almaz vermeyen ekranın sesi değişmez");
+  } finally {
+    if (eski) Object.defineProperty(globalThis, "navigator", eski);
+  }
+});
+
+test("Bitir yalnız okutma olmayan bölümleri sorar; önce verilen yanıt seçili gelir, kendiliğinden yanıt yok", async () => {
+  const { BosBolumSorusu, yanitlanacakBolumler } = await import("../src/components/magaza/bolum-sayimi-okut");
+  assert.deepEqual(yanitlanacakBolumler(veri), [
+    { id: 2, ad: "Raf B", yanit: null },
+    { id: 4, ad: "Raf D", yanit: "sayilmadi" },
+    { id: 5, ad: "Raf E", yanit: "bos" },
+  ]);
+  for (const dil of ["tr", "en"] as const) {
+    const m = bolumSayimiMetinleri(dil).bitir;
+    const html = ciz(createElement(BosBolumSorusu, { dil, bolumler: [{ id: 2, ad: "Raf B" }], yanitlar: new Map(), onYanit: () => {} }));
+    assert.ok(html.includes(m.bos) && html.includes(m.sayilmadi) && !html.includes("checked"), html);
+  }
+  assert.equal(ciz(createElement(BosBolumSorusu, { dil: "tr", bolumler: [], yanitlar: new Map(), onYanit: () => {} })), "");
+});
+
+test("bölüm sorusu yalnız sayılan bölümleri sunar; durum kartında bitirme okutulan, sürdürme biten bölümde", async () => {
+  const { BolumSorusu, SayilanBolumlerKarti, YenidenSayilacaklar } = await import("../src/components/magaza/bolum-sayimi-okut");
+  const soru = ciz(createElement(BolumSorusu, { dil: "tr", bolumler: veri.bolumler, sonlar: [], aradan: false, bekliyor: false, onSec: () => {} }));
+  assert.deepEqual([...soru.matchAll(/data-bolum-secenegi="([^"]+)"/g)].map((x) => x[1]).sort(), ["1", "2", "3", "4", "5"], "Bölümsüz seçenek değil");
+  assert.ok(!soru.includes("data-bolum-ekle"));
+  const kart = (acik: boolean) => ciz(createElement(SayilanBolumlerKarti, { dil: "en", veri, acik, bekliyor: false, onDurum: () => {}, onEkle: () => {} }));
+  assert.deepEqual([...kart(true).matchAll(/data-bolum-durumu="([^"]+)"/g)].map((x) => x[1]), ["sayiliyor", "baslanmadi", "bitti", "sayilmadi", "bos"]);
+  assert.deepEqual([...kart(true).matchAll(/data-bolum-(bitti|surdur)="(\d)"/g)].map((x) => `${x[1]} ${x[2]}`), ["bitti 1", "surdur 3"]);
+  assert.doesNotMatch(kart(false), /<button/, "bitmiş sayımda düğme yok");
+  const yeniden = ciz(createElement(YenidenSayilacaklar, { dil: "tr", liste: veri.yeniden, acik: true, bekliyor: false, onYok: () => {} }));
+  assert.deepEqual([...yeniden.matchAll(/data-yeniden-urun="(\d+)"( data-tamam)?/g)].map((x) => [x[1], !!x[2]]), [["11", false], ["12", true], ["13", true]]);
+});
+
+test("yeni metinler iki dilde: İngilizcede Türkçe harf yok, mağaza cümlesinin sonunda nokta yok", () => {
+  const topla = (v: unknown): string[] =>
+    typeof v === "string" ? [v] : typeof v === "function" ? [String((v as (...a: unknown[]) => unknown)(...Array.from({ length: Math.max(1, v.length) }, (_, i) => (i ? 2 : 3))))] : v && typeof v === "object" ? Object.values(v).flatMap(topla) : [];
+  const [tr, en] = [topla(bolumSayimiMetinleri("tr")), topla(bolumSayimiMetinleri("en"))];
+  assert.equal(tr.length, en.length);
+  assert.ok(tr.length > 60);
+  for (const x of en) assert.doesNotMatch(x, /[çğışöüÇĞİŞÖÜ]/, x);
+  for (const x of [...tr, ...en]) assert.doesNotMatch(x, /\.$|undefined/, x);
+});

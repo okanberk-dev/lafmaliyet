@@ -5,6 +5,7 @@ import "server-only";
 import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
+import { creditRoom } from "@/lib/cari/account";
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
 import { countFactor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
@@ -502,7 +503,23 @@ const invoiceArgs = z.object({
   via: z.enum(["havale", "nakit", "kart", "cek", "diger"]).nullable(),
   separately: z.boolean(),
 });
-const invoiceState = z.object({ unpaid: z.boolean(), paidAt: z.string().nullable(), paidVia: z.string().nullable(), paymentRequestedAt: z.string().nullable() });
+const creditState = z.object({ used: z.number(), closes: z.boolean(), last: z.object({ date: z.string(), method: z.string() }) });
+type CreditState = z.output<typeof creditState>;
+const invoiceState = z.object({
+  unpaid: z.boolean(),
+  paidAt: z.string().nullable(),
+  paidVia: z.string().nullable(),
+  paymentRequestedAt: z.string().nullable(),
+  /** Kartın gösterdiği Ödenecek; eski kartta yok (o zaman bakılmaz) */
+  payable: z.number().optional(),
+  /** Kartın "Ödenmemiş faturalar" satırındaki kalan; yalnız ödendi kartlarında (ayrıca ödendi dahil), eski kartta yok */
+  open: z.number().optional(),
+  /** Kartın gösterdiği hesap tahmini (null: sayılmamış ödeme yoktu); eski kartta ve hesaba bakmayan kartta (ayrıca ödendi, ödeme talebi) yok */
+  credit: creditState.nullable().optional(),
+});
+/** Tahmin aynı mı. Paranın hangi kartta durduğuna bakılmaz: iki tedarikçi kartı birleşince sonuç değişmez */
+const sameCredit = (a: CreditState | null, b: CreditState | null) =>
+  a?.used === b?.used && a?.closes === b?.closes && a?.last.date === b?.last.date && a?.last.method === b?.last.method;
 
 export async function invoicePaymentState(id: number) {
   const [r] = await db()
@@ -527,9 +544,7 @@ async function creditEstimate(
   if (cardId === null) return null;
   const credits = (await paymentCredits(db(), cardId)).filter((p) => p.credit > EPS);
   if (!credits.length) return null;
-  // Faturanın sayılabilecek kalanı: takipteyse Ödenecek − taban − sayılan; takip ödemeyle başlayacaksa tabanı Paraşüt'ün
-  // ödendi gösterdiği kısım olur, kalan yine bugünkü kalandır (openBalance ikisini de verir)
-  let room = round2(Math.max(0, openBalance(inv)));
+  let room = creditRoom(inv);
   let used = 0;
   let last: { date: string; method: CariMethod } | null = null;
   for (const p of credits) {
@@ -602,9 +617,10 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       { label: e.tutar, to: tl(inv.payable, 2) },
       { label: e.durum, from: inv.paymentRequestedAt ? m.fatura.istendi : m.fatura.odenmedi, to: status === "paid" ? m.fatura.odendi : m.fatura.istendi },
     ];
-    const credit = status === "paid" && !input.ayricaOdendi ? await creditEstimate(inv) : null;
+    const credit = status === "paid" && !input.ayricaOdendi ? await creditEstimate(inv) : undefined;
+    const kalan = status === "paid" ? round2(openBalance(inv)) : undefined;
     if (credit) {
-      lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(inv.payable - credit.used), 2)) });
+      lines.push({ label: e.hesaptan, to: credit.closes ? m.fatura.tamami(tl(credit.used, 2)) : m.fatura.kalani(tl(credit.used, 2), tl(round2(creditRoom(inv) - credit.used), 2)) });
     }
     if (credit?.closes) {
       // Defter kapatır: gün ve şekil ödemenin kendisinden (kartın seçtiği gün ve şekil yazılmaz)
@@ -634,7 +650,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         effects: ["nakit"],
         // Ödendi: faturanın KALANI ödenmemişlerden çıkar (Ödemeler'in toplamıyla aynı kural: openBalance; kısmen ödenmiş
         // ya da dağıtımla karşılanmış kısım zaten sayılmıyor). Ödeme talebi parayı değiştirmez
-        money: status === "paid" && round2(openBalance(inv)) > 0 ? [{ label: m.fatura.odenmemis, delta: -round2(openBalance(inv)) }] : [],
+        money: kalan && kalan > 0 ? [{ label: m.fatura.odenmemis, delta: -kalan }] : [],
         undo: m.fatura.geri,
         undoable: true,
         warnings,
@@ -642,7 +658,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         confirmAmounts: [{ label: e.faturaTutari, amount: inv.payable }],
       },
       args: { invoiceId: inv.id, status, date, via: status === "paid" ? (input.odemeSekli ?? null) : null, separately: Boolean(input.ayricaOdendi) },
-      before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt },
+      before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt, payable: inv.payable, open: kalan, credit },
       branch: null,
       // Hesaptaki parayı harcar: aynı plandaki ikinci adımın kartı bu parayı yeniden sayardı (planda çakışma)
       ...(credit ? { keys: [`cari:${credit.cardId}`] } : {}),
@@ -650,10 +666,13 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
   },
   async stale(args, before, dil = "tr") {
     const { fatura: m } = onizlemeMetin(dil);
-    const now = await invoicePaymentState(args.invoiceId);
+    const [now] = await db().select().from(s.invoices).where(eq(s.invoices.id, args.invoiceId)).limit(1);
     if (!now) return m.yok;
     const same = now.unpaid === before.unpaid && now.paidAt === before.paidAt && now.paidVia === before.paidVia && now.paymentRequestedAt === before.paymentRequestedAt;
-    return same ? null : m.degisti;
+    if (!same || (before.payable !== undefined && now.payable !== before.payable)) return m.degisti;
+    if (before.credit !== undefined && !sameCredit(before.credit, await creditEstimate(now))) return m.hesapDegisti;
+    // Kalan başka yoldan değişti (kısmi ödeme girildi ya da silindi, eşitleme): kartın kapatacağını söylediği borç bu değil
+    return before.open !== undefined && round2(openBalance(now)) !== before.open ? m.degisti : null;
   },
 };
 

@@ -60,14 +60,17 @@ export function taninanOkutma(sonuc: IslemSonucu, taniyor?: (kod: string) => boo
   return { tur: "okundu", okutma: { kod, bicim: bicim ?? "diger", kaynak, zaman } };
 }
 
-/** İşleyicinin sonucunu bildirir: okunduysa bip ve onOkut, okunamadıysa pes ton ve onHata; susturulduysa hiçbir şey */
+/**
+ * İşleyicinin sonucunu bildirir: okunduysa bip ve onOkut, okunamadıysa pes ton ve onHata; susturulduysa hiçbir şey. `almaz`:
+ * ekran şu an okutma yazmıyor (sayılan bölüm seçilmedi); okunan kodda pes ton çalar, onOkut nedenini ekrana yazar
+ */
 export function sonucuBildir(
   islem: IslemSonucu,
-  s: { onOkut: (okutma: Okutma) => void; onHata?: (hata: OkutmaHatasi) => void; taniyor?: (kod: string) => boolean; ses?: boolean; titresim?: boolean },
+  s: { onOkut: (okutma: Okutma) => void; onHata?: (hata: OkutmaHatasi) => void; taniyor?: (kod: string) => boolean; almaz?: () => boolean; ses?: boolean; titresim?: boolean },
 ): void {
   const sonuc = taninanOkutma(islem, s.taniyor);
   if (sonuc.tur === "susturuldu") return;
-  okutmaGeriBildirimi(sonuc.tur === "okundu" ? "basari" : "hata", s);
+  okutmaGeriBildirimi(sonuc.tur === "okundu" && !s.almaz?.() ? "basari" : "hata", s);
   if (sonuc.tur === "okundu") s.onOkut(sonuc.okutma);
   else s.onHata?.(sonuc.hata);
 }

@@ -758,7 +758,7 @@ type PaymentScope = "changing" | "open" | "all";
  * 30 gün geri alınır), ödendiden geri dönen oradan düşer. Önceki durumlar döner: "Geri al" restoreInvoicePayment ile
  * geri yazar.
  */
-async function applyPayment(ids: number[], change: PaymentChange, scope: PaymentScope, opts: { by: string; separately?: boolean }) {
+async function applyPayment(ids: number[], change: PaymentChange, scope: PaymentScope, opts: { by: string; separately?: boolean; hesaptan?: number }) {
   const db = getDb();
   const before = await db
     .select({
@@ -780,7 +780,7 @@ async function applyPayment(ids: number[], change: PaymentChange, scope: Payment
   if (!paid) await assertNotCovered(db, targets.map((r) => r.id));
   // Ödendi: önce kartın hesabındaki para (K6); tamamen karşılanan fatura defterle kapanır, kalanı bugünkü gibi
   // işaretlenir. "Ayrıca ödendi" seçilirse hesaptaki para kullanılmaz
-  const credit = paid && !opts.separately ? await creditFirstForInvoices(targets.filter((r) => r.unpaid).map((r) => r.id), opts.by) : none;
+  const credit = paid && !opts.separately ? await creditFirstForInvoices(targets.filter((r) => r.unpaid).map((r) => r.id), opts.by, opts.hesaptan) : none;
   const closed = new Set(credit.closed);
   const today = todayTR();
   // Ödeme alanlarını kullanıcı yazdı: fatura defterin kapattığı fatura sayılmaz
@@ -896,7 +896,7 @@ export async function setInvoicePaid(id: number | number[], paid: boolean) {
  * "Ödendi yap": ekranda ödenmemiş görünen faturalar) ödendi / talep edildi yalnız ödenmemişlere yazılır, başka bir
  * oturumda ödenmiş faturanın ödeme günü ezilmez. Önceki durumlar "Geri al" için döner.
  */
-export async function setInvoicePayment(ids: number[], change: z.input<typeof paymentChangeSchema>, opts: { onlyOpen?: boolean; separately?: boolean } = {}) {
+export async function setInvoicePayment(ids: number[], change: z.input<typeof paymentChangeSchema>, opts: { onlyOpen?: boolean; separately?: boolean; hesaptan?: number } = {}) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const list = zIds.parse(ids);
@@ -907,6 +907,8 @@ export async function setInvoicePayment(ids: number[], change: z.input<typeof pa
     const { rows, previous, missing, credit, unchanged } = await applyPayment(list, c, list.length > 1 || z.boolean().optional().parse(opts.onlyOpen) ? "open" : "all", {
       by: me.name,
       separately: z.boolean().optional().parse(opts.separately),
+      // Asistanın kartı tek faturanındır: kartın söylediği tutar sayılmazsa hiçbir şey yazılmaz (creditFirstForInvoices)
+      hesaptan: list.length === 1 ? z.number().min(0).optional().parse(opts.hesaptan) : undefined,
     });
     if (missing === list.length) throw new UserError(dilli(kararHata, (m) => m.faturalarGitmis));
     // Ödenmiş faturada aynı gün ve şekille Kaydet: yazılacak bir şey yok

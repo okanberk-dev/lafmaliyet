@@ -126,7 +126,7 @@ export function tillDayKey(branchId: string | null | undefined, date: string): s
 export const YAZILMIS_RAPOR_KALIR = "Yazılmış Kasa raporları kalır ve sayılır; denemeyse silin.";
 
 /** Kasası AsilPOS olan şube AsilPOS'tan çıkarken istenen onayın metninin başı (eylem bununla reddeder, ekran onay sorar) */
-export const POS_OFF_CONFIRM_PREFIX = "AsilPOS'tan çıkış:";
+export const POS_OFF_CONFIRM_PREFIX = "AsilPOS'tan çıkış:"; // dil-sabit: önek iki dilde aynı, ekran onu göstermez
 
 /**
  * Onayın metni: şubenin geçiş günü ya da kayıtlı AsilPOS günü var (asilposInUse). Onaylanınca şubenin geçiş günü silinir

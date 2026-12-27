@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -153,6 +153,47 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
   async function expenseCategory(name = "Temizlik") {
     const [c] = await db.insert(s.expenseCategories).values({ name, section: "genel" }).onConflictDoNothing().returning();
     return c ?? (await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.name, name)))[0];
+  }
+
+  /** Ekrandan yapılan iş: satırları işlem geçmişinden silinir (son test yalnız asistanın satırlarına bakar) */
+  async function byHand<T extends { ok: boolean }>(run: () => Promise<T>) {
+    const last = (await logs()).at(-1)?.id ?? 0;
+    const r = await run();
+    assert.equal(r.ok, true, JSON.stringify(r));
+    await db.delete(s.activityLog).where(gt(s.activityLog.id, last));
+  }
+  /** Kendi kartı olan tedarikçi: faturaları, hesabındaki ödemeleri ve "fatura ödendi" kartı */
+  async function supplier(name: string) {
+    const { saveSupplierPayment } = await import("../src/server/actions/cari");
+    const [{ id: cardId }] = await db.insert(s.suppliers).values({ name, key: name.toLowerCase() }).returning();
+    const invoice = async (id: number) => (await db.select().from(s.invoices).where(eq(s.invoices.id, id)))[0];
+    return {
+      invoice,
+      bill: async (invoiceNo: string, payable: number) =>
+        (await db.insert(s.invoices).values({ date: addDays(todayTR(), -2), supplier: name, invoiceNo, category: GOODS_CATEGORIES[0], amount: payable, payable, unpaid: true }).returning())[0].id,
+      /** `id`: var olan ödeme düzenlenir; `to`: para bu faturaya sayılır (yoksa hesapta bekler) */
+      pay: (amount: number, x: { id?: number; back?: number; method?: "elden" | "havale"; to?: number } = {}) =>
+        byHand(() =>
+          saveSupplierPayment({
+            target: { cardId },
+            id: x.id ?? null,
+            date: addDays(todayTR(), -(x.back ?? 5)),
+            amount,
+            method: x.method ?? "elden",
+            cashOut: null,
+            allocation: x.to ? { mode: "manual", lines: [{ kind: "invoice", id: x.to, amount }] } : { mode: "none", lines: [] },
+            note: null,
+            photoId: null,
+          }),
+        ),
+      paymentId: async () => (await db.select().from(s.supplierEntries).where(eq(s.supplierEntries.supplierId, cardId)))[0].id,
+      card: (faturaNo: string, extra: Record<string, unknown> = {}) => open("fatura_odendi", { tedarikci: name, faturaNo, durum: "odendi", odemeSekli: "havale", ...extra }),
+      /** Kart açıldığı gibi duruyor: ödenmemiş, hesaptan sayılan `allocated` */
+      untouched: async (id: number, allocated = 0) => {
+        const now = await invoice(id);
+        assert.deepEqual([now.unpaid, now.paidAt, now.paidVia, now.allocated ?? 0], [true, null, null, allocated]);
+      },
+    };
   }
 
   // ------------------------------------------------ Onayın kuralları
@@ -429,6 +470,279 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     const sep = await open("fatura_odendi", { tedarikci: "Sütçü", faturaNo: "SUT1", durum: "odendi", odemeSekli: "kart", ayricaOdendi: true });
     assert.equal(sep.lines.some((l) => l.label === "Hesaptan sayılacak"), false);
     await confirm.cancelOp(users.ali, sep.id);
+  });
+
+  const ACCOUNT_CHANGED = "Değer değişti, yeniden bakın: Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin. Hiçbir şey yazılmadı.";
+  const INVOICE_CHANGED = "Değer değişti, yeniden bakın: Faturanın tutarı, kalanı ya da ödeme durumu bu arada değişti; Faturalar ekranında bakın. Hiçbir şey yazılmadı.";
+
+  test("fatura ödendi: kart açıkken hesaptaki para başka faturaya sayılınca onay durur; yeniden istenen kart hesabın yeni hâlini gösterir", async () => {
+    const { setInvoicePayment } = await import("../src/server/actions/invoices");
+    const x = await supplier("Peynirci");
+    const [a, b, c] = [await x.bill("PEY1", 400), await x.bill("PEY2", 400), await x.bill("PEY3", 400)];
+    await x.pay(400);
+    // Aynı 400 ₺'yi gösteren iki kart (iki ayrı yanıtta); para ekrandan üçüncü faturaya sayılır
+    const cards = [await x.card("PEY1"), await x.card("PEY2")];
+    for (const card of cards) assert.ok(card.lines.some((l) => l.label === "Hesaptan sayılacak"), JSON.stringify(card.lines));
+    await byHand(() => setInvoicePayment([c], { status: "paid", date: todayTR() }, { onlyOpen: true }));
+    assert.equal((await x.invoice(c)).paidByLedger, true);
+    const out = await confirm.confirmOp(users.ali, cards[0].id, undefined, retype(cards[0]));
+    assert.deepEqual([out.status, out.message, out.undoUntil ?? null], ["failed", ACCOUNT_CHANGED, null]);
+    assert.equal((await opRow(cards[0].id)).status, "failed");
+    await x.untouched(a);
+    const again = await x.card("PEY1");
+    assert.equal(again.lines.some((l) => l.label === "Hesaptan sayılacak"), false);
+    assert.equal((await confirm.confirmOp(users.ali, again.id, undefined, retype(again))).status, "done");
+    assert.equal((await x.invoice(a)).paidVia, "havale");
+    assert.equal((await confirm.confirmOp(users.ali, cards[1].id, undefined, retype(cards[1]))).message, ACCOUNT_CHANGED);
+    await x.untouched(b);
+  });
+
+  test("fatura ödendi: aynı ödemeye dayanan iki karttan ilki onaylanınca ikincisi yazmaz", async () => {
+    const x = await supplier("Yumurtacı");
+    const [a, b] = [await x.bill("YUM1", 400), await x.bill("YUM2", 400)];
+    await x.pay(400);
+    const cards = [await x.card("YUM1"), await x.card("YUM2")];
+    assert.equal((await confirm.confirmOp(users.ali, cards[0].id, undefined, retype(cards[0]))).status, "done");
+    assert.equal((await x.invoice(a)).paidByLedger, true);
+    const second = await confirm.confirmOp(users.ali, cards[1].id, undefined, retype(cards[1]));
+    assert.deepEqual([second.status, second.message], ["failed", ACCOUNT_CHANGED]);
+    await x.untouched(b);
+  });
+
+  // Kartın gösterdiği tahminin her parçası tek başına değişir (faturanın dört ödeme alanı aynı kalır)
+  const changes: { name: string; what: string; payable: number; credit: number | null; change: (x: Awaited<ReturnType<typeof supplier>>, invoiceId: number) => Promise<unknown>; allocated?: number }[] = [
+    { name: "Zeytinci", what: "boş hesaba ödeme girildi", payable: 400, credit: null, change: (x) => x.pay(400) },
+    { name: "Baharatçı", what: "sayılacak tutar azaldı", payable: 1500, credit: 1000, change: async (x) => x.pay(800, { id: await x.paymentId() }) },
+    // Faturaya doğrudan sayılan ikinci ödeme: hesaptaki 1.000 ₺ aynı, ama artık faturanın tamamını kapatır
+    { name: "Kuruyemişçi", what: "aynı tutar artık faturanın tamamı", payable: 1500, credit: 1000, change: (x, id) => x.pay(500, { to: id }), allocated: 500 },
+    { name: "Turşucu", what: "ödemenin günü değişti", payable: 400, credit: 400, change: async (x) => x.pay(400, { id: await x.paymentId(), back: 4 }) },
+    { name: "Reçelci", what: "ödemenin şekli değişti", payable: 400, credit: 400, change: async (x) => x.pay(400, { id: await x.paymentId(), method: "havale" }) },
+  ];
+  for (const { name, what, payable, credit, change, allocated } of changes)
+    test(`fatura ödendi: kart açıkken ${what}: onay durur, fatura ödenmemiş kalır`, async () => {
+      const x = await supplier(name);
+      const id = await x.bill("HES1", payable);
+      if (credit !== null) await x.pay(credit);
+      const card = await x.card("HES1");
+      await change(x, id);
+      const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+      assert.deepEqual([out.status, out.message], ["failed", ACCOUNT_CHANGED]);
+      await x.untouched(id, allocated);
+    });
+
+  test("fatura: kart açıkken Ödenecek eşitlemeyle değişince ödendi, ayrıca ödendi ve ödeme talebi kartları yazmaz", async () => {
+    const x = await supplier("Ambarcı");
+    for (const [no, extra] of [["AMR1", {}], ["AMR2", { ayricaOdendi: true }], ["AMR3", { durum: "odeme_talep_edildi" }]] as const) {
+      const id = await x.bill(no, 400);
+      const card = await x.card(no, extra);
+      await db.update(s.invoices).set({ amount: 450, payable: 450 }).where(eq(s.invoices.id, id));
+      const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+      assert.deepEqual([out.status, out.message], ["failed", INVOICE_CHANGED], no);
+      await x.untouched(id);
+      assert.equal((await x.invoice(id)).paymentRequestedAt, null);
+    }
+  });
+
+  test("fatura ödendi: kart açıkken faturanın kalanı değişince (kısmi ödeme girildi, silindi, eşitleme) onay durur, ayrıca ödendi kartı da", async () => {
+    const { deleteSupplierEntry } = await import("../src/server/actions/cari");
+    const x = await supplier("Çırakçı");
+    for (const [no, extra] of [["CIR1", {}], ["CIR2", { ayricaOdendi: true }]] as const) {
+      const id = await x.bill(no, 1000);
+      const stops = async (card: Awaited<ReturnType<typeof x.card>>, allocated: number) => {
+        const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+        assert.deepEqual([out.status, out.message], ["failed", INVOICE_CHANGED], no);
+        await x.untouched(id, allocated);
+      };
+      // Kartın "Ödenmemiş faturalar" satırı −1.000 ₺ derken faturaya doğrudan 600 ₺ sayılır; sonraki kart −400 ₺ derken o ödeme silinir
+      const full = await x.card(no, extra);
+      await x.pay(600, { to: id });
+      await stops(full, 600);
+      const rest = await x.card(no, extra);
+      assert.deepEqual(rest.money?.map((k) => k.delta), [-400]);
+      await byHand(async () => deleteSupplierEntry({ id: await x.paymentId() }));
+      await stops(rest, 0);
+    }
+    // Takipte olmayan faturada Paraşüt'ün kalanı
+    const id = await x.bill("CIR3", 1000);
+    await db.update(s.invoices).set({ outstanding: 100 }).where(eq(s.invoices.id, id));
+    const card = await x.card("CIR3");
+    await db.update(s.invoices).set({ outstanding: 1000 }).where(eq(s.invoices.id, id));
+    assert.equal((await confirm.confirmOp(users.ali, card.id, undefined, retype(card))).message, INVOICE_CHANGED);
+  });
+
+  test("fatura ödendi: hesaptaki aynı paraya dayanan iki kart aynı anda onaylanınca yalnız biri yazar; öbürünün faturası ödenmemiş kalır", async () => {
+    const x = await supplier("Limoncu");
+    const ids = [await x.bill("LIM1", 400), await x.bill("LIM2", 400)];
+    await x.pay(400);
+    const cards = [await x.card("LIM1"), await x.card("LIM2")];
+    const [{ card: cardId }] = await db.select({ card: s.supplierEntries.supplierId }).from(s.supplierEntries).where(eq(s.supplierEntries.id, await x.paymentId()));
+    // Yarış rastlantıya bırakılmaz: tedarikçinin satırı kilitliyken ikisi de bayatlık denetimini geçip kilitte bekler
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    const kilit = postgres(url.href, { max: 2, prepare: false, onnotice: () => {} });
+    let birak!: () => void;
+    const kapi = new Promise<void>((r) => (birak = r));
+    const tutan = kilit.begin(async (tx) => {
+      await tx`select id from suppliers where id = ${cardId} for update`;
+      await kapi;
+    });
+    try {
+      const onaylar = cards.map((c) => confirm.confirmOp(users.ali, c.id, undefined, retype(c)));
+      for (const son = Date.now() + 15_000; ; await new Promise((r) => setTimeout(r, 20))) {
+        const [{ n }] = await kilit<{ n: number }[]>`select count(*)::int n from pg_stat_activity where datname = ${DB_NAME} and wait_event_type = 'Lock'`;
+        if (n >= 2) break;
+        assert.ok(Date.now() < son, "iki onay da kilide gelmedi");
+      }
+      birak();
+      const outs = await Promise.all(onaylar);
+      assert.deepEqual(outs.map((o) => o.status).sort(), ["done", "failed"], JSON.stringify(outs));
+      const kalan = outs.findIndex((o) => o.status === "failed");
+      assert.equal(outs[kalan].message, "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin.");
+      await x.untouched(ids[kalan]);
+      assert.equal((await x.invoice(ids[1 - kalan])).paidByLedger, true);
+    } finally {
+      birak();
+      await tutan.catch(() => {});
+      await kilit.end();
+    }
+  });
+
+  test("ödendi yazımı kartın beklediği hesap parasını bulamazsa hiçbir şey yazmaz: hesap boş, para eksik, para beklenmiyordu", async () => {
+    const { setInvoicePayment } = await import("../src/server/actions/invoices");
+    const { cardsWithCredit } = await import("../src/server/cari/settle");
+    const x = await supplier("Portakalcı");
+    const id = await x.bill("POR1", 400);
+    const yaz = (hesaptan?: number) => setInvoicePayment([id], { status: "paid", date: todayTR(), via: "havale" }, { onlyOpen: true, hesaptan });
+    const durur = async (hesaptan: number, ne: string) => {
+      const r = await yaz(hesaptan);
+      assert.deepEqual([r.ok, r.ok ? "" : r.error], [false, "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin."], ne);
+      await x.untouched(id);
+      assert.equal((await db.select().from(s.supplierAllocations).where(eq(s.supplierAllocations.invoiceId, id))).length, 0, ne);
+    };
+    // Öteki testlerin hesaplarda bıraktığı para: hiçbir kartın hesabında para olmayan hâl
+    await db.delete(s.supplierAllocations);
+    await db.delete(s.supplierEntries);
+    assert.equal((await cardsWithCredit()).size, 0);
+    await durur(400, "hiçbir hesapta para yok");
+    await (await supplier("Greyfurtçu")).pay(400);
+    await durur(400, "para başka tedarikçinin hesabında");
+    await x.pay(300);
+    await durur(400, "hesapta 300 ₺ var");
+    await durur(0, "kart hesabı boş gösteriyordu");
+    await byHand(() => yaz(300));
+    assert.deepEqual([(await x.invoice(id)).unpaid, (await x.invoice(id)).allocated], [false, 300]);
+  });
+
+  test("fatura ödendi: hesabı boş gösteren kartın yazımı hesapta para bulursa durur", async () => {
+    const { APPLIERS } = await import("../src/server/assistant-ops/apply");
+    const x = await supplier("Greyfurt Bahçesi");
+    const id = await x.bill("GRE1", 400);
+    await x.pay(400);
+    // Bayatlık denetiminden sonra girilen ödeme: kart boş hesapla hazırlanmıştı (credit: null)
+    const args = { invoiceId: id, status: "paid", date: todayTR(), via: "havale", separately: false };
+    const once = { unpaid: true, paidAt: null, paidVia: null, paymentRequestedAt: null };
+    const yaz = (before: object) => (APPLIERS.fatura_odendi.apply as (a: unknown, b: unknown, c: unknown) => Promise<{ ok: boolean; error?: string }>)(args, before, { dil: "tr" });
+    const r = await yaz({ ...once, credit: null });
+    assert.deepEqual([r.ok, r.error], [false, "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin."]);
+    await x.untouched(id);
+    // Eski kart (tahmini taşımaz) önceki gibi yazar
+    await byHand(() => yaz(once));
+    assert.equal((await x.invoice(id)).paidByLedger, true);
+  });
+
+  test("fatura ödendi: Paraşüt'ün kalanı Ödenecek'ten büyükse kart hesaptan en çok Ödenecek kadar sayar ve onaylanır", async () => {
+    for (const [ad, hesapta, kapatir] of [["Limoni", 1500, true], ["Bergamotçu", 600, false]] as const) {
+      const x = await supplier(ad);
+      await x.pay(hesapta);
+      // Ödemeden sonra gruba giren fatura: tabanı boş, eşitleme Paraşüt'ün kalanını Ödenecek'ten büyük yazmış
+      const id = await x.bill("BER1", 1000);
+      await db.update(s.invoices).set({ outstanding: 1200 }).where(eq(s.invoices.id, id));
+      const card = await x.card("BER1");
+      const satir = card.lines.find((l) => l.label === "Hesaptan sayılacak")?.to ?? "";
+      assert.match(satir, kapatir ? /^1\.000,00\s₺ \(/ : /^600,00\s₺ \(kalan 400,00\s₺ /, ad);
+      const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+      assert.equal(out.status, "done", out.message);
+      const son = await x.invoice(id);
+      assert.deepEqual([son.unpaid, son.allocated, son.paidByLedger], [false, kapatir ? 1000 : 600, kapatir], ad);
+    }
+  });
+
+  test("fatura ödendi: kısmen ödenmiş faturada kartın 'kalan'ı kalan borçtan çıkar, Ödenecek'ten değil", async () => {
+    const x = await supplier("Elmacı");
+    const id = await x.bill("ELM1", 1500);
+    await x.pay(500, { to: id });
+    await x.pay(300);
+    const card = await x.card("ELM1");
+    const satir = card.lines.find((l) => l.label === "Hesaptan sayılacak");
+    assert.match(satir?.to ?? "", /^300,00\s₺ \(kalan 700,00\s₺ /);
+    assert.deepEqual(card.money?.map((k) => k.delta), [-1000]);
+    await confirm.cancelOp(users.ali, card.id);
+  });
+
+  test("fatura: ödeme talebi kartı kalanı göstermez; kısmi ödeme onu bayatlatmaz", async () => {
+    const x = await supplier("Tartıcı");
+    const id = await x.bill("TAR1", 1000);
+    const card = await x.card("TAR1", { durum: "odeme_talep_edildi" });
+    await x.pay(600, { to: id });
+    const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+    assert.equal(out.status, "done", out.message);
+  });
+
+  test("fatura ödendi: kart açıkken fatura ekrandan ödendi ya da talep edildi işaretlenince, ya da silinince onay durur", async () => {
+    const { setInvoicePayment } = await import("../src/server/actions/invoices");
+    const x = await supplier("Tepsici");
+    const today = todayTR();
+    const elsewhere: [string, (id: number) => Promise<unknown>, string][] = [
+      ["TEP1", (id) => byHand(() => setInvoicePayment([id], { status: "paid", date: today }, { onlyOpen: true })), INVOICE_CHANGED],
+      ["TEP2", (id) => byHand(() => setInvoicePayment([id], { status: "requested", date: today }, { onlyOpen: true })), INVOICE_CHANGED],
+      ["TEP3", (id) => db.delete(s.invoices).where(eq(s.invoices.id, id)), "Değer değişti, yeniden bakın: Fatura bulunamadı; silinmiş olabilir. Hiçbir şey yazılmadı."],
+    ];
+    for (const [no, change, message] of elsewhere) {
+      const id = await x.bill(no, 400);
+      const card = await x.card(no);
+      await change(id);
+      const before = await x.invoice(id);
+      const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+      assert.deepEqual([out.status, out.message], ["failed", message], no);
+      assert.deepEqual(await x.invoice(id), before, no);
+    }
+  });
+
+  test("fatura: hesaba dayanmayan kart hesap değişince bayatlamaz (ayrıca ödendi, ödeme talebi, başka tedarikçinin hesabı)", async () => {
+    const [x, other] = [await supplier("Şurupçu"), await supplier("Bardakçı")];
+    const [apart, asked, own] = [await x.bill("SUR1", 400), await x.bill("SUR2", 400), await x.bill("SUR3", 400)];
+    await x.pay(400);
+    const cards = [await x.card("SUR1", { ayricaOdendi: true }), await x.card("SUR2", { durum: "odeme_talep_edildi" }), await x.card("SUR3")];
+    await other.pay(400);
+    // Kendi hesabının parasını sayan kart: başka hesaptaki ödeme onu durdurmaz
+    assert.equal((await confirm.confirmOp(users.ali, cards[2].id, undefined, retype(cards[2]))).status, "done");
+    assert.equal((await x.invoice(own)).paidByLedger, true);
+    // Hesaptaki 400 ₺ az önce SUR3'e sayıldı, şimdi 300 ₺ bekliyor: ötekiler hesaba dayanmıyordu
+    await x.pay(300);
+    for (const card of cards.slice(0, 2)) {
+      const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+      assert.equal(out.status, "done", out.message);
+    }
+    assert.deepEqual([(await x.invoice(apart)).paidVia, (await x.invoice(apart)).allocated ?? 0], ["havale", 0]);
+    assert.ok((await x.invoice(asked)).paymentRequestedAt);
+  });
+
+  test("fatura ödendi: tahmini ve Ödenecek'i saklamayan eski kart bugünkü gibi onaylanır, geri al çalışır", async () => {
+    const x = await supplier("Çaycı");
+    const id = await x.bill("CAY1", 400);
+    const card = await x.card("CAY1");
+    await db
+      .update(s.assistantOps)
+      .set({ preview: sql`${s.assistantOps.preview} #- '{before,credit}' #- '{before,payable}' #- '{before,open}'` })
+      .where(eq(s.assistantOps.id, card.id));
+    assert.deepEqual(Object.keys(((await opRow(card.id)).preview as { before: object }).before).sort(), ["paidAt", "paidVia", "paymentRequestedAt", "unpaid"]);
+    await x.pay(400);
+    await db.update(s.invoices).set({ amount: 450, payable: 450 }).where(eq(s.invoices.id, id));
+    const out = await confirm.confirmOp(users.ali, card.id, undefined, retype(card));
+    assert.equal(out.status, "done", out.message);
+    const undo = await confirm.undoOp(users.ali, card.id);
+    assert.equal(undo.status, "undone", undo.message);
+    await x.untouched(id);
   });
 
   test("tedarikçiye ödeme: kartı olan tedarikçiye, otomatik dağıtımla; kartı olmayana rehber", async () => {

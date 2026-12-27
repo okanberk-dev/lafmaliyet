@@ -30,7 +30,7 @@ export function OrdersSummary({ role, serverNow }: { role: Role; serverNow: numb
     calls.length ? m.masaCagrisi(num(calls.length)) : null,
     failing ? m.siparislerSuAnSiteden : null,
   ].filter(Boolean);
-  const text = parts.join(" · ");
+  const text = parts.join("\u00a0· ");
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line">
       <ShoppingBag size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />

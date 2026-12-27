@@ -1,0 +1,161 @@
+/**
+ * Yönetim konsolu › Lisans ve güncelleme'nin metinleri: sayfa (page.tsx) ve kasaların güncelleme satırları
+ * (kasa-guncelleme.tsx). Merkez'den Türkçe gelen sözler kasa-satiri-metin.ts'te, eylemlerin iletileri ayar-hata-metin.ts
+ * ve durum-metin.ts'te
+ */
+
+import { katalog } from "@/lib/dil/katalog";
+import { LISANS_ACIKLAMA } from "@/lib/yonetim-host";
+
+export const lisansMetin = katalog("konsol lisans ve güncelleme", {
+  tr: {
+    aciklama: LISANS_ACIKLAMA,
+    merkez: {
+      baslik: "AsilPOS Merkez",
+      aciklama: "Lisansı, dükkânları ve kasalara gönderilen güncellemeleri buradan yönetin.",
+      ac: "Merkez'i aç",
+    },
+    subeler: {
+      baslik: "Şubelerin kasası",
+      aciklama: "Salt okunur özet. Kurulum ve serbest bırakma Şubeler ve kasalar bölümünde.",
+      kapali: "(kapalı)",
+      durum: { kurulu: "Kurulu", bekliyor: "Bekliyor", yok: "Yok" },
+      yok: "Henüz fiziksel şube yok",
+      yokNot: "Şubeler ve kasalar bölümünde Yeni şube ile açın.",
+    },
+    kasalar: {
+      baslik: "Kasaların güncellemesi",
+      aciklama: "AsilPOS Merkez'deki kasalar. Şimdi güncelle: kasa yeni sürümü yalnız gün kapalıyken kurar. Sürümü sabitle: kasa seçilen sürümde kalır.",
+      alinamadi: "Kasaların listesi alınamadı",
+      sonSurum: (surum: string) => `Kanalın son sürümü: ${surum}`,
+      yok: "AsilPOS Merkez'de kayıtlı kasa yok",
+      yokNot: "Kasa ilk kez bağlanınca burada görünür; kurulum Şubeler ve kasalar bölümünden.",
+    },
+    satir: {
+      adsizKasa: "Adsız kasa",
+      derleme: (build: number) => `derleme ${build}`,
+      bilinmiyor: "bilinmiyor",
+      surum: (surum: string) => `Sürüm ${surum}`,
+      gunAcik: "gün açık",
+      gunKapali: "gün kapalı",
+      mod: { otomatik: "Otomatik", elle: "Ben gönderince" },
+      sonGorulme: (an: string) => `son görülme ${an}`,
+      cevrimici: "Çevrimiçi",
+      cevrimdisi: "Çevrimdışı",
+      sabit: (surum: string) => `Sabit: ${surum}`,
+      yeniSurum: (surum: string) => `Yeni sürüm: ${surum}`,
+      guncel: "Güncel",
+      istendi: "Güncelleme istendi",
+      /** `ileti`: Merkez'in sözü okuyanın dilinde (lisansIletisi); boşsa ya da tanınmazsa genel söz */
+      lisans: (ileti: string | null) => `Lisans ${ileti || "aktif değil"}`,
+      eslesmemis: "Eşleşmemiş kasa",
+      eskiKurulum: "Eski kurulum",
+      kasadaki: (durum: string) => `Kasadaki güncelleme: ${durum}`,
+      gonderildi: (surum: string) => `Sabitleme gönderildi (${surum}), kasa bekleniyor: kasa bir sonraki bağlantısında uygular.`,
+      sabitNotu: (kim: string, neden: string, bitti: boolean) =>
+        `${kim ? `${kim} sabitledi` : "Sabitlendi"}${neden ? ` (${neden})` : ""}${bitti ? "; kasa bu sürümde çalışıyor." : "; kasa bu sürüme gün kapalıyken geçer."}`,
+      eslesmiyor: "Şube kodu panelde bir şubeyle eşleşmiyor; işlem AsilPOS Merkez'den.",
+      eskiNotu: "Bu şubede daha yakın zamanda görülen bir kasa var; işlemler onun satırında. Bu kurulum artık kullanılmıyorsa AsilPOS Merkez'den kaldırın.",
+    },
+    dugme: { kaldir: "Sabitlemeyi kaldır", guncelle: "Şimdi güncelle", sabitle: "Sürümü sabitle…" },
+    pencere: {
+      onay: "Onaylamak için parolanızı girin.",
+      kimlik: (kasa: string | null | undefined, surum: string, gorulme: string | null) => `Kasa: ${kasa || "adsız"} · sürüm ${surum} · ${gorulme ? `son görülme ${gorulme}` : "hiç görülmedi"}`,
+      guncelle: {
+        baslik: (ad: string) => `${ad} kasası güncellensin mi?`,
+        once: (surum: string | null) => `Kasa bir sonraki bağlantısında (birkaç dakika) ${surum ? `${surum} sürümünü` : "kanalın son sürümünü"} alır ve `,
+        vurgu: "yalnız gün kapalıyken",
+        sonra: " kurar; gün açıksa gün kapanınca. Kurulum yaklaşık bir dakika sürer, açılmazsa kasa eski sürüme döner.",
+        iste: "Güncelleme iste",
+      },
+      kaldir: {
+        baslik: (ad: string) => `${ad} kasasının sabitlemesi kaldırılsın mı?`,
+        metin: "Kasa olağan güncellemeye döner: Merkez'in moduna göre kanalın son sürümünü gün kapalıyken kurar.",
+        onay: "Kaldır",
+      },
+      sabitle: {
+        baslik: (ad: string) => `${ad} kasasının sürümünü sabitle`,
+        aciklama: "Kasa bu sürümde kalır; Şimdi güncelle ve otomatik güncelleme ona yeni sürüm kurmaz. Kasa sürümü yeniden denetler (menü kipi ve veritabanı uyumu). Kasa bağlıyken yapılır.",
+        secin: "Sürüm seçin",
+        surum: "Sürüm",
+        ipucu: "Güncelleme kanalının son 10 sürümünden kasadaki ve daha yeni olanlar (eski sürüme sabitlemeyle inilmez; geri dönüş kasanın Sürüm kartında).",
+        kasadaSimdi: "(kasada şimdi)",
+        onay: "Sabitle",
+      },
+    },
+  },
+  en: {
+    aciklama: "Licences, shops and sending updates are in AsilPOS Merkez; you sign in with your AsilPOS Uzaktan member account, not with your Asil admin panel password.",
+    merkez: {
+      baslik: "AsilPOS Merkez",
+      aciklama: "Manage licences, shops and the updates sent to tills here.",
+      ac: "Open AsilPOS Merkez",
+    },
+    subeler: {
+      baslik: "Branch tills",
+      aciklama: "A read-only summary. You set up and release tills in Branches and tills.",
+      kapali: "(closed)",
+      durum: { kurulu: "Set up", bekliyor: "Waiting", yok: "None" },
+      yok: "No physical branch yet",
+      yokNot: "Open one with New branch in Branches and tills.",
+    },
+    kasalar: {
+      baslik: "Till updates",
+      aciklama: "The tills in AsilPOS Merkez. Update now: the till installs the new version only while the day is closed. Pin version: the till stays on the version you choose.",
+      alinamadi: "The list of tills couldn’t be loaded",
+      sonSurum: (surum) => `Latest version: ${surum}`,
+      yok: "No tills in AsilPOS Merkez",
+      yokNot: "A till shows here once it connects for the first time; you set it up in Branches and tills.",
+    },
+    satir: {
+      adsizKasa: "Unnamed till",
+      derleme: (build) => `build ${build}`,
+      bilinmiyor: "unknown",
+      surum: (surum) => `Version ${surum}`,
+      gunAcik: "day open",
+      gunKapali: "day closed",
+      mod: { otomatik: "Automatic", elle: "When I send it" },
+      sonGorulme: (an) => `last seen ${an}`,
+      cevrimici: "Online",
+      cevrimdisi: "Offline",
+      sabit: (surum) => `Pinned: ${surum}`,
+      yeniSurum: (surum) => `New version: ${surum}`,
+      guncel: "Up to date",
+      istendi: "Update requested",
+      lisans: (ileti) => ileti || "Licence not active",
+      eslesmemis: "Unmatched till",
+      eskiKurulum: "Old installation",
+      kasadaki: (durum) => `Update on the till: ${durum}`,
+      gonderildi: (surum) => `Version pin sent (${surum}), waiting for the till: it applies this the next time it connects.`,
+      sabitNotu: (kim, neden, bitti) => `${kim ? `Pinned by ${kim}` : "Pinned"}${neden ? ` (${neden})` : ""}${bitti ? "; the till is running this version." : "; the till moves to this version while the day is closed."}`,
+      eslesmiyor: "The branch code doesn’t match a branch in the panel; this till can only be managed from AsilPOS Merkez.",
+      eskiNotu: "A till of this branch was seen more recently; use the buttons on its row. If this installation is no longer used, remove it in AsilPOS Merkez.",
+    },
+    dugme: { kaldir: "Remove pin", guncelle: "Update now", sabitle: "Pin version…" },
+    pencere: {
+      onay: "Enter your password to confirm.",
+      kimlik: (kasa, surum, gorulme) => `Till: ${kasa || "unnamed"} · version ${surum} · ${gorulme ? `last seen ${gorulme}` : "never seen"}`,
+      guncelle: {
+        baslik: (ad) => `Update ${ad}’s till?`,
+        once: (surum) => `The next time it connects (within a few minutes), the till gets ${surum ? `version ${surum}` : "the latest version"} and installs it `,
+        vurgu: "only while the day is closed",
+        sonra: "; if the day is open, once it is closed. Installing takes about a minute; if the new version doesn’t open, the till goes back to the old one.",
+        iste: "Request update",
+      },
+      kaldir: {
+        baslik: (ad) => `Remove the version pin from ${ad}’s till?`,
+        metin: "The till goes back to normal updates: it installs the latest version while the day is closed, following its update mode in AsilPOS Merkez.",
+        onay: "Remove pin",
+      },
+      sabitle: {
+        baslik: (ad) => `Pin a version on ${ad}’s till`,
+        aciklama: "The till stays on this version; Update now and automatic updates don’t install a newer one. The till checks the version again (menu mode and database). The till must be connected.",
+        secin: "Choose a version",
+        surum: "Version",
+        ipucu: "The till’s own version and the newer ones, from the last 10 versions. Pinning doesn’t take the till back to an older version; you do that on the till’s Version and updates card.",
+        kasadaSimdi: "(on the till now)",
+        onay: "Pin version",
+      },
+    },
+  },
+});

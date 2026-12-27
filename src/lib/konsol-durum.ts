@@ -6,11 +6,15 @@
 //
 // Kasa maddeleri yalnız açık şubenin güncel kurulumundan (kapalı şubenin kasası kapalı olabilir; eski kurulum ve başka
 // işletmenin kasası Lisans ve güncelleme'deki eşlemeyle aynı kuralla dışarıda). Uzaktan'a ulaşılamazsa kasa sayısı ve
-// kasa maddeleri yok: tahmin edilmez, nedeni söylenir.
+// kasa maddeleri yok: tahmin edilmez, nedeni söylenir. Metinler okuyanın dilinde (konsol-durum-metin.ts); hangi maddenin
+// çıktığı, sırası ve rengi dile bakmaz.
 
-import { geride, kurulumlariEsle, lisansAktif, type KasaKurulumu, type KasaListesi } from "./asilpos/kasa-guncelleme";
+import { geride, kasaUcuIletisi, kurulumlariEsle, lisansAktif, type KasaKurulumu, type KasaListesi } from "./asilpos/kasa-guncelleme";
 import type { IlkPersonelDurumu } from "./asilpos/kasa-acilis";
 import type { KasaDurumu } from "./asilpos/kasa-durumu";
+import { VARSAYILAN_DIL, type Dil } from "./dil";
+import { konsolDurumMetin } from "./konsol-durum-metin";
+import { konsolSihirbazAdlari } from "./konsol-sihirbaz-adlari-metin";
 import { kimlikZorunlu } from "./sube-tipi";
 import {
   KONSOL_ASILPOS_GECIS_YOLU,
@@ -87,10 +91,14 @@ export interface DikkatMaddesi {
 
 export type KartTonu = "green" | "blue" | "gray" | "amber" | "red";
 
+/** Kartın durumu; ekrandaki adı katalogda (`kart`), simgesi genel-durum.tsx KART_SIMGESI */
+export type KartDurumu = keyof (typeof konsolDurumMetin.tr)["kart"];
+
 export interface SubeKarti {
   id: string;
   ad: string;
   href: string;
+  tur: KartDurumu;
   /** Durumun metni: renk tek başına anlam taşımaz */
   durum: string;
   ton: KartTonu;
@@ -123,7 +131,8 @@ const TON_SIRASI: Record<DikkatTonu, number> = { bad: 0, warn: 1, info: 2 };
 
 const subeCapasi = (id: string) => `${KONSOL_SUBELER_YOLU}#sube-${id}`;
 
-export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
+export function genelDurum(g: GenelDurumGirdisi, dil: Dil = VARSAYILAN_DIL): GenelDurum {
+  const t = konsolDurumMetin(dil);
   const acik = g.subeler.filter((b) => b.active);
   const fiziksel = g.subeler.filter((b) => b.kind === "fiziksel");
   const acikFiziksel = fiziksel.filter((b) => b.active);
@@ -147,30 +156,30 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
       dikkat.push({
         tur: "kasa-sessiz",
         ton: "bad",
-        baslik: `${b.name} kasası ${KASA_SESSIZ_SAAT} saattir görülmedi`,
-        metin: "Kasa bilgisayarı kapalı ya da internete bağlı değil olabilir. Gün sonları ve güncellemeler kasa bağlanınca gelir.",
+        baslik: t.madde.kasaSessiz.baslik(b.name, KASA_SESSIZ_SAAT),
+        metin: t.madde.kasaSessiz.metin,
         href: konsolSubeYolu(b.id),
-        eylem: "Şubeye git",
+        eylem: t.madde.kasaSessiz.eylem,
       });
     }
     if (k.lisans && !lisansAktif(k)) {
       dikkat.push({
         tur: "kasa-lisans",
         ton: "bad",
-        baslik: `${b.name} kasasının lisansı etkin değil`,
-        metin: "Lisans AsilPOS Merkez'de yönetilir.",
+        baslik: t.madde.kasaLisans.baslik(b.name),
+        metin: t.madde.kasaLisans.metin,
         href: KONSOL_LISANS_YOLU,
-        eylem: "Lisansa bak",
+        eylem: t.madde.kasaLisans.eylem,
       });
     }
     if (geride(k, enYeni)) {
       dikkat.push({
         tur: "kasa-eski-surum",
         ton: "warn",
-        baslik: `${b.name} kasası eski sürümde`,
-        metin: `Kasada ${k.surum ?? "eski bir sürüm"} var, son sürüm ${enYeni?.version}. Kasa yeni sürümü gün kapalıyken kurar.`,
+        baslik: t.madde.kasaEskiSurum.baslik(b.name),
+        metin: t.madde.kasaEskiSurum.metin(k.surum ?? null, enYeni?.version),
         href: KONSOL_LISANS_YOLU,
-        eylem: "Güncellemeye git",
+        eylem: t.madde.kasaEskiSurum.eylem,
       });
     }
   }
@@ -184,10 +193,10 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
     dikkat.push({
       tur: "sube-gecis-yok",
       ton: gercekGun ? "bad" : "warn",
-      baslik: `${b.name} şubesinin geçiş günü girilmedi`,
-      metin: `${gercekGun ? "Kasadan gerçek günler geliyor ama sayılmıyor." : "Girilene kadar gelen günler deneme sayılır; satışlar ve raporlar boş görünür."} İlk gerçek satış gününü seçin.`,
+      baslik: t.madde.gecisYok.baslik(b.name),
+      metin: t.madde.gecisYok.metin(gercekGun),
       href: konsolSubeYolu(b.id),
-      eylem: "Günü gir",
+      eylem: t.madde.gecisYok.eylem,
     });
   }
 
@@ -200,19 +209,19 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
       dikkat.push({
         tur: "sube-kasa-yok",
         ton: "warn",
-        baslik: `${b.name} şubesinde kasa kurulmadı`,
-        metin: "Kurulum bağlantısını Şubeler ve kasalar'da Bilgisayara kur ile gönderin.",
+        baslik: t.madde.kasaYok.baslik(b.name),
+        metin: t.madde.kasaYok.metin,
         href: subeCapasi(b.id),
-        eylem: "Kasayı kur",
+        eylem: t.madde.kasaYok.eylem,
       });
     } else {
       dikkat.push({
         tur: "sube-kurulum-bekliyor",
         ton: "info",
-        baslik: `${b.name} şubesinde kurulum bekliyor`,
-        metin: "Kurulum bağlantısı gönderildi, kasa henüz bağlanmadı.",
+        baslik: t.madde.kurulumBekliyor.baslik(b.name),
+        metin: t.madde.kurulumBekliyor.metin,
         href: subeCapasi(b.id),
-        eylem: "Şubeye git",
+        eylem: t.madde.kurulumBekliyor.eylem,
       });
     }
     if ((g.personel[b.id] ?? "yok") === "yok") {
@@ -220,10 +229,10 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
       dikkat.push({
         tur: "sube-personel-yok",
         ton: "warn",
-        baslik: `${b.name} şubesinde ilk personel ayarlanmadı`,
-        metin: "Kasa ilk açılışta bu kişilerle gelir. Şubeler ve kasalar'da İlk personeli ayarla.",
+        baslik: t.madde.personelYok.baslik(b.name),
+        metin: t.madde.personelYok.metin,
         href: subeCapasi(b.id),
-        eylem: "Personeli ayarla",
+        eylem: t.madde.personelYok.eylem,
       });
     }
   }
@@ -232,19 +241,19 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
     dikkat.push({
       tur: "iki-adim-ben",
       ton: "warn",
-      baslik: "Hesabınızda iki adımlı doğrulama kapalı",
-      metin: "Yönetici hesaplarını yalnız siz yönettiğiniz için açmanız önerilir. İsteğe bağlıdır; Yöneticiler'deki karttan açılır.",
+      baslik: t.madde.ikiAdimBen.baslik,
+      metin: t.madde.ikiAdimBen.metin,
       href: KONSOL_IKI_ADIM_YOLU,
-      eylem: "İki adımlıyı aç",
+      eylem: t.madde.ikiAdimBen.eylem,
     });
   } else if (g.benim.kalanKod <= KURTARMA_KODU_AZ) {
     dikkat.push({
       tur: "kurtarma-kodu",
       ton: "warn",
-      baslik: `${g.benim.kalanKod} kurtarma kodu kaldı`,
-      metin: "Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler'deki iki adımlı kartından yeni kodlar alın.",
+      baslik: t.madde.kurtarmaKodu.baslik(g.benim.kalanKod),
+      metin: t.madde.kurtarmaKodu.metin,
       href: KONSOL_IKI_ADIM_YOLU,
-      eylem: "Yeni kod al",
+      eylem: t.madde.kurtarmaKodu.eylem,
     });
   }
 
@@ -253,20 +262,20 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
     dikkat.push({
       tur: "parola-kodu",
       ton: "warn",
-      baslik: "Parola kurtarma kodunuz yok",
-      metin: "Parolanızı unutursanız bu kodlarla yenilersiniz. Yöneticiler'deki Parola kurtarma kodları kartından oluşturup güvenli bir yerde saklayın.",
+      baslik: t.madde.parolaKodu.baslik,
+      metin: t.madde.parolaKodu.metin,
       href: KONSOL_PAROLA_KODLARI_YOLU,
-      eylem: "Kod oluştur",
+      eylem: t.madde.parolaKodu.eylem,
     });
   }
   if (g.eposta === false) {
     dikkat.push({
       tur: "eposta-kapali",
       ton: "info",
-      baslik: "E-posta gönderimi kapalı",
-      metin: "Parola sıfırlama e-postası, güvenlik uyarıları, sabah e-postası ve raporlar gitmiyor. Yöneticiler'deki E-posta gönderimi kartı nasıl açılacağını adım adım söyler.",
+      baslik: t.madde.epostaKapali.baslik,
+      metin: t.madde.epostaKapali.metin,
       href: KONSOL_EPOSTA_YOLU,
-      eylem: "Nasıl açılır",
+      eylem: t.madde.epostaKapali.eylem,
     });
   }
 
@@ -276,10 +285,10 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
     dikkat.push({
       tur: "iki-adim-yonetici",
       ton: "warn",
-      baslik: `${ikiAdimsiz} yöneticide iki adımlı doğrulama kapalı`,
-      metin: "Her yönetici kendi hesabında açar. Yöneticiler'de kimde kapalı olduğu görünür.",
+      baslik: t.madde.ikiAdimYonetici.baslik(ikiAdimsiz),
+      metin: t.madde.ikiAdimYonetici.metin,
       href: KONSOL_YONETICILER_YOLU,
-      eylem: "Yöneticilere git",
+      eylem: t.madde.ikiAdimYonetici.eylem,
     });
   }
 
@@ -297,21 +306,21 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
       sonGorulme: k?.lastSeen ?? null,
       sonGun: d.durum === "kurulu" ? d.sonGun : null,
     };
+    const kart = (tur: KartDurumu, ton: KartTonu): SubeKarti => ({ ...temel, tur, durum: t.kart[tur], ton });
     if (k) {
-      if (k.lisans && !lisansAktif(k)) return { ...temel, durum: "Lisans etkin değil", ton: "red" as const };
-      if (k.online) return { ...temel, durum: "Çevrimiçi", ton: "green" as const };
-      return { ...temel, durum: "Çevrimdışı", ton: sessiz(k) ? ("amber" as const) : ("gray" as const) };
+      if (k.lisans && !lisansAktif(k)) return kart("lisans", "red");
+      if (k.online) return kart("cevrimici", "green");
+      return kart("cevrimdisi", sessiz(k) ? "amber" : "gray");
     }
-    if (d.durum === "kurulu") return { ...temel, durum: "Kasa kurulu", ton: "green" as const };
-    if (d.durum === "bekliyor") return { ...temel, durum: "Kurulum bekliyor", ton: "blue" as const };
-    const durum = b.posSource === "modpos" ? "Eski kasa" : b.posSource === "yok" ? "Kasa yok" : "Kasa kurulmadı";
-    return { ...temel, durum, ton: "gray" as const };
+    if (d.durum === "kurulu") return kart("kurulu", "green");
+    if (d.durum === "bekliyor") return kart("bekliyor", "blue");
+    return kart(b.posSource === "modpos" ? "eski-kasa" : b.posSource === "yok" ? "kasa-yok" : "kurulmadi", "gray");
   });
 
   const kurulumlar = [...guncel.values()];
   return {
     kasalar: g.uzaktan.ok ? { cevrimici: kurulumlar.filter((k) => k.online).length, toplam: kurulumlar.length } : null,
-    uzaktanHatasi: g.uzaktan.ok ? null : g.uzaktan.error,
+    uzaktanHatasi: g.uzaktan.ok ? null : kasaUcuIletisi(g.uzaktan.error)[dil],
     kuruluKasa: acikFiziksel.filter((b) => g.kasa[b.id]?.durum === "kurulu").length,
     acikSube: acik.length,
     kapaliSube: g.subeler.length - acik.length,
@@ -322,60 +331,25 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
   };
 }
 
-/**
- * Genel durum › Sihirbazlar: konsolun adım adım akışları tek listeden (yeni sihirbaz buraya bir satır ekler; simge
- * anahtarı sayfadaki eşlemede: src/app/yonetim/(konsol)/genel-durum.tsx SIHIRBAZ_SIMGESI)
- */
-export const KONSOL_SIHIRBAZLARI = [
-  {
-    id: "yeni-sube",
-    baslik: "Yeni şube",
-    aciklama: "Adım adım: tip, ülke, kimlik, özellikler, sahiplik, kasa ve ilk personel.",
-    href: KONSOL_YENI_SUBE_YOLU,
-    simge: "sube",
-  },
-  {
-    id: "hizli-ekle",
-    baslik: "Hızlı ekle",
-    aciklama: "Tek formda şube açın; ayrıntıları sonra Şube işlemleri'nde düzenleyin.",
-    href: `${KONSOL_SUBELER_YOLU}#hizli-ekle`,
-    simge: "hizli",
-  },
-  {
-    id: "kasa-tasi",
-    baslik: "Kasayı yeni bilgisayara taşı",
-    aciklama: "Eski kasayı durdurun, yeni bilgisayara kurulum bağlantısı gönderin.",
-    href: KONSOL_KASA_TASI_YOLU,
-    simge: "tasi",
-  },
-  {
-    id: "yonetici-ekle",
-    baslik: "Yönetici ekle",
-    aciklama: "Yeni hesap açın ya da var olan bir hesaba yöneticilik verin.",
-    href: KONSOL_YONETICI_EKLE_YOLU,
-    simge: "yonetici",
-  },
-  {
-    id: "sube-kapat",
-    baslik: "Şubeyi kapat",
-    aciklama: "Kasaya, siteye ve hesaplara etkisini görün, adını yazıp kapatın.",
-    href: KONSOL_SUBE_KAPAT_YOLU,
-    simge: "kapat",
-  },
-  {
-    id: "kasa-guncelle",
-    baslik: "Kasaları güncelle",
-    aciklama: "Kasaları seçin, sürümlerini görün, güncellemeyi gönderin.",
-    href: KONSOL_KASA_GUNCELLE_YOLU,
-    simge: "guncelle",
-  },
-  {
-    id: "asilpos-gecis",
-    baslik: "Şubeyi AsilPOS'a geçir",
-    aciklama: "Kontrol listesiyle güvenli sırada: kasa, deneme günü, kasa programı, geçiş günü.",
-    href: KONSOL_ASILPOS_GECIS_YOLU,
-    simge: "gecis",
-  },
-] as const satisfies readonly { id: string; baslik: string; aciklama: string; href: string; simge: string }[];
+/** Konsolun sihirbazları; adları ve açıklamaları katalogda, `id` ile (konsol-sihirbaz-adlari-metin.ts) */
+const SIHIRBAZLAR = [
+  { id: "yeni-sube", href: KONSOL_YENI_SUBE_YOLU, simge: "sube" },
+  { id: "hizli-ekle", href: `${KONSOL_SUBELER_YOLU}#hizli-ekle`, simge: "hizli" },
+  { id: "kasa-tasi", href: KONSOL_KASA_TASI_YOLU, simge: "tasi" },
+  { id: "yonetici-ekle", href: KONSOL_YONETICI_EKLE_YOLU, simge: "yonetici" },
+  { id: "sube-kapat", href: KONSOL_SUBE_KAPAT_YOLU, simge: "kapat" },
+  { id: "kasa-guncelle", href: KONSOL_KASA_GUNCELLE_YOLU, simge: "guncelle" },
+  { id: "asilpos-gecis", href: KONSOL_ASILPOS_GECIS_YOLU, simge: "gecis" },
+] as const satisfies readonly { id: keyof typeof konsolSihirbazAdlari.tr; href: string; simge: string }[];
 
-export type KonsolSihirbazi = (typeof KONSOL_SIHIRBAZLARI)[number];
+export type KonsolSihirbazi = (typeof SIHIRBAZLAR)[number] & { baslik: string; aciklama: string };
+
+/**
+ * Genel durum › Sihirbazlar: konsolun adım adım akışları tek listeden, okuyanın dilinde (yeni sihirbaz buraya bir satır,
+ * adıyla açıklamasını katalogda iki dile ekler; simge anahtarı sayfadaki eşlemede:
+ * src/app/yonetim/(konsol)/genel-durum.tsx SIHIRBAZ_SIMGESI)
+ */
+export const konsolSihirbazlari = (dil: Dil = VARSAYILAN_DIL): KonsolSihirbazi[] => SIHIRBAZLAR.map((s) => ({ ...s, ...konsolSihirbazAdlari(dil)[s.id] }));
+
+/** Listenin Türkçesi */
+export const KONSOL_SIHIRBAZLARI = konsolSihirbazlari("tr");

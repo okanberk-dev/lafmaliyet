@@ -12,10 +12,10 @@ export const indirMetin = katalog("kurulum bağlantısı", {
     alinamadi: { baslik: "Kurucu şu an alınamadı", not: "AsilPOS kurucusu indirilemedi. Birkaç dakika sonra bağlantıyı yeniden açın." },
   },
   en: {
-    gecersiz: { baslik: "The link isn’t valid", not: "The installation link is incomplete or broken. Open the link in the email again." },
+    gecersiz: { baslik: "The link isn’t valid", not: "The setup link is incomplete or broken. Open the link in the email again." },
     eski: {
       baslik: "The link is no longer valid",
-      not: "This installation link has been used, replaced with a new one or has expired. Use the current link on the My account page in the panel, or ask an admin for a new one.",
+      not: "This setup link has been used, replaced with a new one or has expired. Use the current link on the My account page in the panel, or ask an admin for a new one.",
     },
     alinamadi: { baslik: "Couldn’t get the installer just now", not: "The AsilPOS installer couldn’t be downloaded. Open the link again in a few minutes." },
   },

@@ -536,7 +536,7 @@ describe("kasadan faturalı alımlar: veritabanında", { skip: !SERVER_URL && "K
     const cat = await category();
     current = { ...staffUser, role: "staff" };
     const base = { date: today, receiptDate: today, receiptNo: null, vat: null, photoId: null, categoryId: cat.id, toExpenses: true, kind: "harcama" as const, amount: 300, store: "Bim", description: "buz" };
-    const a = ok(await cashOuts.saveCashOut({ ...base, id: null, docType: "e_arsiv" }));
+    const a = ok(await cashOuts.saveCashOut({ ...base, id: null, docType: "e_arsiv", branchId: "tuzla" }));
     assert.equal(a.expenseId, null);
     assert.deepEqual(await pendingIds(), [a.id]);
     const e = ok(await cashOuts.saveCashOut({ ...base, id: a.id, docType: "fis" }));
@@ -545,18 +545,49 @@ describe("kasadan faturalı alımlar: veritabanında", { skip: !SERVER_URL && "K
     const [entry] = await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.cashOutId, a.id));
     assert.deepEqual([entry.amount, entry.categoryId], [300, cat.id]);
     // Faturası gelmiş satır: fişe düzeltilse de yazılmaz (fatura sayılıyor)
-    const b = ok(await cashOuts.saveCashOut({ ...base, id: null, amount: 450, store: "Şok", docType: "fatura" }));
+    const b = ok(await cashOuts.saveCashOut({ ...base, id: null, amount: 450, store: "Şok", docType: "fatura", branchId: "tuzla" }));
     await invoice({ payable: 450, supplier: "Şok" });
     const eb = ok(await cashOuts.saveCashOut({ ...base, id: b.id, amount: 450, store: "Şok", docType: "fis" }));
     assert.equal(eb.expenseId, null);
     // Yöneticinin listeden çıkardığı satır da yazılmaz
-    const c = ok(await cashOuts.saveCashOut({ ...base, id: null, amount: 75, store: "A101", docType: "e_arsiv" }));
+    const c = ok(await cashOuts.saveCashOut({ ...base, id: null, amount: 75, store: "A101", docType: "e_arsiv", branchId: "tuzla" }));
     current = { ...adminUser, role: "admin" };
     ok(await actions.dismissCashOutInvoices({ ids: [c.id] }));
     current = { ...staffUser, role: "staff" };
     const ec = ok(await cashOuts.saveCashOut({ ...base, id: c.id, amount: 75, store: "A101", docType: "fis" }));
     assert.equal(ec.expenseId, null);
     assert.equal((await db.select().from(s.expenseEntries)).length, 1);
+  });
+
+  test("\"Tümü\"de iki kasa açıkken şubesiz yeni satır ve ekleme isteği reddedilir; var olan satırın düzeltmesi ve isteği satırın şubesinde", async () => {
+    const SOR = { ok: false, error: "Hangi şubeye yazılsın? Şubeyi seçin" };
+    const { requestCashOutChange } = await import("../src/server/actions/cash-out-requests");
+    const line = { kind: "harcama" as const, amount: 40, store: "Bim", description: "buz", receiptDate: null, receiptNo: null, vat: null, docType: "yok" as const, categoryId: null as number | null, photoId: null };
+    const kaydet = (o: { id: number | null; amount: number; branchId?: string | null }) => cashOuts.saveCashOut({ ...line, date: today, toExpenses: false, ...o });
+    const satirlar = async () => (await db.select().from(s.cashOuts)).map((r) => [r.branchId, r.amount]);
+    for (const branchId of [undefined, null]) assert.deepEqual(await kaydet({ id: null, amount: 30, branchId }), SOR);
+    assert.deepEqual(await satirlar(), []);
+    const m = ok(await kaydet({ id: null, amount: 30, branchId: "marina" }));
+    ok(await kaydet({ id: m.id, amount: 35 }));
+    assert.deepEqual(await satirlar(), [["marina", 35]], "düzeltilen satır kendi şubesinde");
+    // Yöneticinin kategorisindeki satır: personel düzeltmesini ve silinmesini ister
+    const [maas] = await db.insert(s.expenseCategories).values({ name: "Deneme maaş", section: "personel", panelGroup: "personel" }).returning();
+    await db.insert(s.expenseEntries).values({ date: today, categoryId: maas.id, amount: 35, branchId: "marina", cashOutId: m.id });
+    current = { ...staffUser, role: "staff" };
+    const iste = (o: Partial<Parameters<typeof requestCashOutChange>[0]>) => requestCashOutChange({ op: "ekle", date: null, cashOutId: null, line: null, message: null, clientKey: crypto.randomUUID(), ...o });
+    const istekler = async () => (await db.select().from(s.staffRequests)).map((r) => (r.payload as { op: string }).op);
+    try {
+      assert.deepEqual(await iste({ date: addDays(today, -3), line }), SOR);
+      assert.deepEqual(await istekler(), [], "ret istek açmaz");
+      ok(await iste({ op: "duzelt", cashOutId: m.id, line: { ...line, categoryId: maas.id } }));
+      assert.deepEqual(await istekler(), ["duzelt"]);
+      ok(await iste({ op: "sil", cashOutId: m.id }));
+      assert.deepEqual(await istekler(), ["sil"], "satırın tek bekleyen isteği");
+    } finally {
+      await db.delete(s.staffRequests);
+      await db.delete(s.expenseEntries);
+      await db.delete(s.expenseCategories).where(eq(s.expenseCategories.id, maas.id));
+    }
   });
 
   test("D6: kapatılmış satırlar sorguda dışarıda; eski bekleyen kaybolmaz; bir yıldan eskisine bakılmaz", async () => {

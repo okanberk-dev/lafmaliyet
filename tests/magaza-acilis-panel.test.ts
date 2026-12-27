@@ -16,6 +16,7 @@ import { NAV_ARAMA_EN, navMetin } from "../src/components/panel/nav-metin";
 import { ToplamdaYokSatiri } from "../src/components/panel/toplamda-yok-satiri";
 import { ROLE_PERMISSIONS } from "../src/lib/roles";
 import { ekranTipteAcik, type SubeTipi } from "../src/lib/sube-tipi";
+import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 /** Çizimin yazısı: etiketler arasında kalan parçalar */
 const yazi = (html: string) => html.split("<").map((x) => x.slice(x.indexOf(">") + 1)).join("");
@@ -64,7 +65,7 @@ test("menünün İngilizce adları sayfa başlıklarıyla aynı; eski adlar aram
 });
 
 test("kurulumun sonucu: davetin aynı e-postada olduğu yalnız e-posta gittiyse yazılır", () => {
-  const k = kaynak("src/components/sube-ekleme/sube-ekleme-client.tsx");
+  const k = turkceKaynak("src/components/sube-ekleme/sube-ekleme-client.tsx");
   assert.match(k, /sonuc\.mailError \? "Şubenin panel hesabı açıldı\. E-posta gönderilmedi: bağlantıyı siz iletin\." : "Şubenin panel hesabı açıldı; davet bağlantısı aynı e-postada\."/);
 });
 

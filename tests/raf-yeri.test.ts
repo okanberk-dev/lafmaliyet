@@ -19,6 +19,7 @@ import {
   raflariSinirla,
   rafTarihi,
   rafYeriSec,
+  sayimdaTasimaSozu,
   tasinanSoz,
   type RafKaydi,
   type RafSozu,
@@ -217,6 +218,18 @@ test("raf düğmeleri: en çok dört, aynı raf bir kez; okutulan raf düğmedey
   assert.deepEqual(rafDugmesiEkle(["R1", "R2"], "r2"), ["R1", "R2"]);
   assert.deepEqual(rafDugmesiEkle(["R1", "R2", "R3", "R4"], "R5"), ["R5", "R1", "R2", "R3"]);
   assert.deepEqual(rafDugmesiEkle([], "R5"), ["R5"]);
+});
+
+test("sayım sürerken taşıma: yalnız iki bölümün adı değişir, öbür adlar ve elle yazılan yer durur", () => {
+  const soz = (...adlar: string[]) => adlar.map((ad, an) => ({ ad, an }));
+  const iki = (kalan: boolean) => [{ ad: "Raf C", dolu: kalan }, { ad: "Raf D", dolu: true }];
+  assert.deepEqual(sayimdaTasimaSozu(soz("Raf A", "Raf C"), iki(false)).sort(), ["Raf A", "Raf D"]);
+  assert.deepEqual(sayimdaTasimaSozu(soz("Raf A", "raf c", "R7"), iki(true)).sort(), ["R7", "Raf A", "Raf C", "Raf D"]);
+  assert.deepEqual(sayimdaTasimaSozu([], iki(false)), ["Raf D"]);
+  // Hedef arşive girmişse yazılmaz; sınırda taşımanın iki bölümü kalır
+  assert.deepEqual(sayimdaTasimaSozu(soz("Raf C"), [{ ad: "Raf C", dolu: false }]), []);
+  const on = sayimdaTasimaSozu(soz(...Array.from({ length: 10 }, (_, i) => `N${i}`)), iki(true));
+  assert.deepEqual([on.length, on.includes("Raf C"), on.includes("Raf D")], [10, true, true]);
 });
 
 test("metinler iki dilde", () => {

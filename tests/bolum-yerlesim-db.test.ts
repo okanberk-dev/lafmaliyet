@@ -273,17 +273,22 @@ describe("depodaki malı bölümlere hızlı ayırma, veritabanında", { skip: !
     const islem = await tasi(null, a2, [[0, 2], [3, 1]]);
     const acik = await say([], { durum: "sayiliyor", uygulandiAt: null, onaylandiAt: null, depoId: null, kapsam: "bolum", kapsamKategoriler: ["Bedroom"] });
     const p = await oku(kisi.personel);
-    assert.deepEqual([p.gizli, p.urunler.map((x) => urunler.indexOf(x.id)), await notlar(kisi.personel)], [1, [3], ["B7 1"]]);
+    assert.deepEqual([p.gizli, p.urunler.map((x) => urunler.indexOf(x.id)), await notlar(kisi.personel)], [true, [3], ["B7 1"]]);
     assert.ok(!JSON.stringify(p).includes("A2"), "gizli ürünün rafı yanıtta yok");
     assert.deepEqual(await notlar(kisi.mudur), ["A2 1", "B7 1"]);
-    // Geçmiş taşımalar da: ürünün adı ve adedi yok, yalnız sayısı
+    // Geçmiş taşımalar da: ürünün adı, adedi ve kaç ürün olduğu yok; sayım sürdüğü bir kez yazar
     const g = await y.bolumTasimalari(kisi.personel, "nairobi", depo, null, db);
-    assert.deepEqual(g.tasimalar.map((t) => [t.urun, t.adet, t.gizli]), [[1, 1, 1]]);
+    assert.deepEqual([g.gizli, g.tasimalar.map((t) => [t.urun, t.adet]), Object.keys(g.tasimalar[0])], [true, [[1, 1]], ["sira", "an", "kisi", "kaynak", "hedef", "urun", "adet"]]);
     // Taşımanın istek kimliği gitmez: onunla yinelenen taşıma isteği gizli ürünün adedini tahmin ettirirdi
     assert.ok(!JSON.stringify(g).includes(islem));
     const sira = g.tasimalar[0].sira;
-    assert.deepEqual(await y.bolumTasimasininUrunleri(kisi.personel, "nairobi", sira, db), { urunler: [{ id: urunler[3], ad: "Cushion", adet: 1 }], gizli: 1 });
-    assert.deepEqual((await y.bolumTasimalari(kisi.mudur, "nairobi", depo, null, db)).tasimalar.map((t) => [t.urun, t.adet, t.gizli]), [[2, 3, 0]]);
+    assert.deepEqual(await y.bolumTasimasininUrunleri(kisi.personel, "nairobi", sira, db), { urunler: [{ id: urunler[3], ad: "Cushion", adet: 1 }] });
+    const yetkili = await y.bolumTasimalari(kisi.mudur, "nairobi", depo, null, db);
+    assert.deepEqual([yetkili.gizli, yetkili.tasimalar.map((t) => [t.urun, t.adet])], [false, [[2, 3]]]);
+    // Sayımın kapsamında bu depodan ürün yokken de aynı yazar: kaç ürünün gizlendiği hiçbir yerden anlaşılmaz
+    await db.update(s.magazaStokBelgeleri).set({ kapsamKategoriler: ["Boş kategori"] }).where(eq(s.magazaStokBelgeleri.id, acik));
+    const bos = await oku(kisi.personel);
+    assert.deepEqual([bos.gizli, bos.urunler.length, (await y.bolumTasimalari(kisi.personel, "nairobi", depo, null, db)).gizli], [true, 2, true]);
     await db.update(s.magazaStokBelgeleri).set({ depoId: depo }).where(eq(s.magazaStokBelgeleri.id, acik));
     const m = await oku(kisi.mudur);
     assert.deepEqual([m.sayimda, m.yerler, m.sayimlar], [true, undefined, undefined]);
@@ -304,14 +309,14 @@ describe("depodaki malı bölümlere hızlı ayırma, veritabanında", { skip: !
     const { tasimalar, sonraki } = await y.bolumTasimalari(kisi.personel, "nairobi", depo, null, db);
     const A = { ad: "Raf Ana", arsiv: false };
     const B = { ad: "Raf B", arsiv: true };
-    assert.deepEqual(tasimalar.map((t) => [t.kaynak, t.hedef, t.urun, t.adet, t.gizli, t.kisi]), [
-      [B, A, 1, 20, 0, "Otieno"],
-      [A, B, 1, 20, 0, "Wanjiru"],
-      [null, A, 2, 63, 0, "Otieno"],
+    assert.deepEqual(tasimalar.map((t) => [t.kaynak, t.hedef, t.urun, t.adet, t.kisi]), [
+      [B, A, 1, 20, "Otieno"],
+      [A, B, 1, 20, "Wanjiru"],
+      [null, A, 2, 63, "Otieno"],
     ]);
     assert.equal(sonraki, null);
     const { sira } = tasimalar[2];
-    assert.deepEqual(await y.bolumTasimasininUrunleri(kisi.personel, "nairobi", sira, db), { urunler: [{ id: urunler[0], ad: "Duvet Cover Beige", adet: 60 }, { id: urunler[1], ad: "Duvet Cover Grey", adet: 3 }], gizli: 0 });
+    assert.deepEqual(await y.bolumTasimasininUrunleri(kisi.personel, "nairobi", sira, db), { urunler: [{ id: urunler[0], ad: "Duvet Cover Beige", adet: 60 }, { id: urunler[1], ad: "Duvet Cover Grey", adet: 3 }] });
     for (let i = 0; i < y.GECMIS_TASIMA_ADIMI; i++) await tasi(null, a, [[0, 1]]);
     const s1 = await y.bolumTasimalari(kisi.personel, "nairobi", depo, null, db);
     const s2 = await y.bolumTasimalari(kisi.personel, "nairobi", depo, s1.sonraki, db);
@@ -321,7 +326,7 @@ describe("depodaki malı bölümlere hızlı ayırma, veritabanında", { skip: !
       await red(y.bolumTasimasininUrunleri(kim, "nairobi", sira, db), /./);
     }
     // Başka şubenin taşıması kendi şubesinden sorulunca yok
-    for (const no of [sira, 0, "x", null]) assert.deepEqual(await y.bolumTasimasininUrunleri(kisi.mombasaMuduru, "mombasa", no, db), { urunler: [], gizli: 0 });
+    for (const no of [sira, 0, "x", null]) assert.deepEqual(await y.bolumTasimasininUrunleri(kisi.mombasaMuduru, "mombasa", no, db), { urunler: [] });
     await red(y.bolumTasimalari(kisi.mombasaMuduru, "mombasa", depo, null, db), DEPO_YOK);
     await red(y.bolumTasimalari(kisi.ana, "kafe", depo, null, db), /./);
   });

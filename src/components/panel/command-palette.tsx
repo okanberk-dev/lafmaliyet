@@ -10,6 +10,7 @@ import { EASE_OUT, SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
 import { useMetin } from "@/components/dil/dil-saglayici";
 import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { fold } from "@/components/ui/filters";
+import { PencereKapaninca } from "@/components/ui/pencere-kapandi";
 import { cn } from "@/lib/utils";
 import { wordHit } from "@/lib/word-hit";
 import type { SearchEntry } from "@/server/data/search";
@@ -250,13 +251,17 @@ function PaletteDialog({ entries, magaza, onClose }: { entries: Entry[]; magaza:
     listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [sel]);
 
-  // Kapanınca odak paleti açan düğmeye döner
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    return () => {
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
-    };
-  }, []);
+  // Kapanınca odak paleti açarken odakta olan öğeye döner; o sırada başka yere geçtiyse (açılan ekranın kutusu, dokunulan
+  // alan) orada kalır. Çizimde okunur: etki çalıştığında odak aramanın kutusundadır
+  const kutu = useRef<HTMLInputElement>(null);
+  const [previous] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(
+    () => () => {
+      const simdiki = document.activeElement;
+      if (previous?.isConnected && (!simdiki || simdiki === document.body)) previous.focus({ preventScroll: true });
+    },
+    [previous],
+  );
 
   const go = useCallback(
     (e: Entry) => {
@@ -323,16 +328,20 @@ function PaletteDialog({ entries, magaza, onClose }: { entries: Entry[]; magaza:
           role="dialog"
           aria-modal="true"
           aria-label={m.arama.paneldeAra}
+          // Boş yerine dokununca odak pencerede kalır: Esc yine kapatır
+          tabIndex={-1}
           onKeyDown={onKeyDown}
           initial={reduce ? false : { opacity: 0, y: 8, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? undefined : { opacity: 0, y: 6, scale: 0.98, pointerEvents: "none" }}
           transition={transition}
-          className="pointer-events-auto flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-modal bg-chart-card-bg shadow-[0_24px_80px_rgba(0,0,0,0.12)] ring-1 ring-border sm:max-h-[min(38rem,calc(76dvh-var(--alarm-h)))]"
+          className="pointer-events-auto flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-modal bg-chart-card-bg outline-none shadow-[0_24px_80px_rgba(0,0,0,0.12)] ring-1 ring-border sm:max-h-[min(38rem,calc(76dvh-var(--alarm-h)))]"
         >
+          <PencereKapaninca />
           <div className="flex shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
             <Search className="size-[18px] shrink-0 text-chart-muted" strokeWidth={1.75} aria-hidden />
             <input
+              ref={kutu}
               type="search"
               role="combobox"
               aria-expanded="true"
@@ -358,6 +367,8 @@ function PaletteDialog({ entries, magaza, onClose }: { entries: Entry[]; magaza:
                 onClick={() => {
                   setQuery("");
                   setActive(0);
+                  // Düğme kaybolur: yazmaya aynı kutuda devam edilir
+                  kutu.current?.focus();
                 }}
                 aria-label={m.arama.temizle}
                 className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-chart-muted transition-colors hover:bg-chart-metric-bg hover:text-foreground pointer-coarse:size-11"

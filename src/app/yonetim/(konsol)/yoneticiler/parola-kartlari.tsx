@@ -7,6 +7,8 @@ import { toast } from "sonner";
 
 import { PasswordForm } from "@/app/panel/hesap/password-form";
 import { RecoveryCodesDialog } from "@/app/panel/hesap/two-factor";
+import { kullanicilarMetin } from "@/app/panel/kullanicilar/kullanicilar-metin";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ConfirmPasswordDialog } from "@/components/panel/confirm-password-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -15,6 +17,8 @@ import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { parolaKodlariMetni } from "@/lib/parola-kodlari-metni";
 import { konsolParolaKodlariniOlustur } from "@/server/actions/yonetim-hesap";
+
+import { yoneticilerMetin } from "./yoneticiler-metin";
 
 /*
  * Yönetim konsolu › Yöneticiler › asıl yöneticinin kendi hesabı (docs/ROLLER.md › Asıl yönetici; docs/DEPLOY.md › Asıl
@@ -25,28 +29,28 @@ import { konsolParolaKodlariniOlustur } from "@/server/actions/yonetim-hesap";
  *   indir, yazdır), yenileyince eskiler geçersiz. Parolayı unutunca konsolun "Parolamı unuttum" sayfasında kullanılır.
  */
 
-const OTURUM_NOTU = "Asil yönetim panelindeki ve öteki cihazlardaki oturumlarınız kapanır; bu konsol açık kalır.";
-
 export function HesabinizKarti({ email, epostaKilidi, hesabim }: { email: string; epostaKilidi: string; hesabim: string }) {
+  const m = useMetin(yoneticilerMetin).hesabiniz;
+  const k = useMetin(kullanicilarMetin);
   return (
     <Card id="hesabiniz" className="scroll-mt-24">
-      <CardHeader icon={<UserRound />} title="Hesabınız" description={`Parolanızı buradan değiştirebilirsiniz. ${OTURUM_NOTU}`} />
+      <CardHeader icon={<UserRound />} title={m.baslik} description={m.aciklama(m.oturumNotu)} />
       <CardContent className="space-y-5">
-        <Field label="Giriş e-postası" htmlFor="hk-eposta" hint={epostaKilidi}>
+        <Field label={k.form.girisEpostasi} htmlFor="hk-eposta" hint={epostaKilidi}>
           <div className="relative">
             <Input id="hk-eposta" type="email" value={email} readOnly aria-readonly className="bg-panel pr-10 text-ink-mute" />
             <Lock className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-mute" aria-hidden />
           </div>
         </Field>
         <div>
-          <p className="mb-3 text-sm font-semibold text-ink">Parolamı değiştir</p>
+          <p className="mb-3 text-sm font-semibold text-ink">{m.parolamiDegistir}</p>
           <PasswordForm email={email} konsol />
         </div>
       </CardContent>
       <CardFooter>
-        <span>Oturumlarınız ve bağlı uygulamalar Asil yönetim paneli › Hesabım&apos;da.</span>
+        <span>{m.oturumlarVeUygulamalar}</span>
         <a href={hesabim} className={buttonClass("ghost", "sm", "max-sm:w-full")}>
-          Hesabım <ExternalLink className="size-3.5" aria-hidden />
+          {k.yonetici.hesabim} <ExternalLink className="size-3.5" aria-hidden />
         </a>
       </CardFooter>
     </Card>
@@ -54,6 +58,8 @@ export function HesabinizKarti({ email, epostaKilidi, hesabim }: { email: string
 }
 
 export function ParolaKodlariKarti({ kalan, email }: { kalan: number; email: string }) {
+  const dil = useDil();
+  const m = useMetin(yoneticilerMetin).kodlar;
   const router = useRouter();
   const [soru, setSoru] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
@@ -61,44 +67,40 @@ export function ParolaKodlariKarti({ kalan, email }: { kalan: number; email: str
     <Card id="parola-kurtarma" className="scroll-mt-24">
       <CardHeader
         icon={<KeyRound />}
-        title="Parola kurtarma kodları"
-        description="Parolanızı unutursanız konsolun giriş sayfasındaki “Parolamı unuttum” ile bu kodlardan biriyle yeni parola belirlersiniz. E-posta gönderimi kapalıyken de çalışır. İki adımlı doğrulamanız açıksa uygulamanın kodu da istenir."
+        title={m.baslik}
+        description={m.aciklama}
         meta={
           kalan > 0 ? (
             <Badge dot tone="green">
-              {kalan} kod kaldı
+              {m.kaldi(kalan)}
             </Badge>
           ) : (
             <Badge dot tone="amber">
-              Kod yok
+              {m.kodYok}
             </Badge>
           )
         }
       />
       <CardContent className="space-y-3">
         {kalan === 0 ? (
-          <Notice tone="warn" size="sm" risk="veri" title="Henüz parola kurtarma kodunuz yok" text="Oluşturup güvenli bir yerde (kasada, parola yöneticisinde) saklayın." />
+          <Notice tone="warn" size="sm" risk="veri" title={m.henuzYok.baslik} text={m.henuzYok.metin} />
         ) : kalan <= 2 ? (
-          <Notice tone="warn" size="sm" risk="veri" title="Parola kurtarma kodunuz azaldı" text="Yenilerini oluşturun; eskiler geçersiz olur." />
+          <Notice tone="warn" size="sm" risk="veri" title={m.azaldi.baslik} text={m.azaldi.metin} />
         ) : null}
         <Button variant={kalan === 0 ? "dark" : "secondary"} onClick={() => setSoru(true)} className="w-full sm:w-auto">
-          <KeyRound size={16} /> {kalan === 0 ? "Kod oluştur" : "Kodları yenile"}
+          <KeyRound size={16} /> {kalan === 0 ? m.olustur : m.yenile}
         </Button>
       </CardContent>
       {soru ? (
         <ConfirmPasswordDialog
-          title={kalan === 0 ? "Parola kurtarma kodları oluştur" : "Parola kurtarma kodlarını yenile"}
-          description={
-            kalan === 0
-              ? "Onaylamak için mevcut parolanızı girin. Sekiz kod bir kez gösterilir."
-              : "Eski kodların hepsi geçersiz olur. Onaylamak için mevcut parolanızı girin; sekiz yeni kod bir kez gösterilir."
-          }
-          confirmLabel="Oluştur"
+          title={kalan === 0 ? m.soru.olustur : m.soru.yenile}
+          description={kalan === 0 ? m.soru.olusturNot : m.soru.yenileNot}
+          confirmLabel={m.soru.dugme}
           onClose={() => setSoru(false)}
           onConfirm={async (password) => {
             const res = await konsolParolaKodlariniOlustur(password);
             if (!res.ok) return res.error;
-            toast.success("Parola kurtarma kodları oluşturuldu");
+            toast.success(m.olusturuldu);
             setSoru(false);
             setCodes(res.data.codes);
             router.refresh();
@@ -110,10 +112,10 @@ export function ParolaKodlariKarti({ kalan, email }: { kalan: number; email: str
         <RecoveryCodesDialog
           codes={codes}
           onClose={() => setCodes(null)}
-          title="Parola kurtarma kodlarınız"
-          description="Parolanızı unutursanız konsolun “Parolamı unuttum” sayfasında bu kodlardan birini kullanın. Her kod bir kez çalışır ve bir daha gösterilmez."
-          text={parolaKodlariMetni(codes, email)}
-          filename="asil-yonetim-parola-kurtarma-kodlari.txt"
+          title={m.pencere.baslik}
+          description={m.pencere.aciklama}
+          text={parolaKodlariMetni(codes, email, dil)}
+          filename={m.dosya}
           printable
         />
       ) : null}

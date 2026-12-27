@@ -26,6 +26,7 @@ import type { WorkedStaffAnswer } from "@/lib/asilpos/personel";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { LEGACY_POS_BRANCH_ID, singleTill } from "@/lib/pos/tills";
 import { addDays } from "@/lib/reminders";
+import { currentBranches } from "@/server/branch-scope";
 import { closedDaysBetween } from "@/server/closed-days";
 import { loadAsilposIkram } from "@/server/data/asilpos-ikram";
 import { legacyPosKeys } from "@/server/data/daily-sales";
@@ -310,7 +311,7 @@ export async function loadAsilposCard(db: DB = getDb(), branchId: string, now: D
   // Şubelerle sınırlı yönetici yalnız kendi şubesinin kasasını okur (docs/ROLLER.md)
   kapsamKaydiKapisi(branchId);
   const today = businessDate(now);
-  const [switchDay, secret] = await Promise.all([switchDayOf(branchId, db), posKeyState(branchId, db)]);
+  const [switchDay, secret, subeler] = await Promise.all([switchDayOf(branchId, db), posKeyState(branchId, db), currentBranches()]);
   const r = s.posDayReports;
   const d = s.posDailySales;
   // Bölüm yalnız bu kasanın şubesinin kaydını sayar: öteki şubenin günleri ve satırları karışmaz
@@ -334,7 +335,7 @@ export async function loadAsilposCard(db: DB = getDb(), branchId: string, now: D
       .where(unmatchedWhere)
       .groupBy(d.posName)
       .orderBy(desc(sum(d.qty)), asc(d.posName)),
-    legacyPosKeys(db),
+    legacyPosKeys(db, subeler.find((b) => b.id === branchId)),
     missingFrom ? db.select({ date: r.date }).from(r).where(and(gte(r.date, missingFrom), lt(r.date, today), ofR)) : Promise.resolve([]),
     // Gün sonu gelmeyen gün AsilPOS'un şubesinin kapalı günüyse eksik değil (öteki şubenin kapalı günü sayılmaz)
     missingFrom ? closedDaysBetween(missingFrom, addDays(today, -1), db, branchId) : Promise.resolve([]),

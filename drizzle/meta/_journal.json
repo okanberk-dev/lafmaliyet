@@ -1121,6 +1121,13 @@
       "when": 1798311013155,
       "tag": "0159_karaoke_gelmedi",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1798320604918,
+      "tag": "0160_bolum_sayimi",
+      "breakpoints": true
     }
   ]
 }

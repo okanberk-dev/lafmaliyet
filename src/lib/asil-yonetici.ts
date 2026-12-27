@@ -11,6 +11,7 @@
 // Kodda eski ad ("ana yönetici": isAnaAdmin, LADMIN_ANA_ADMIN) kalır; arayüzde ve belgede tek ad "Asıl yönetici".
 
 import { anaAdminEmail, isAnaAdmin } from "./asilpos/kurulum";
+import { authMetin } from "./auth-metin";
 import { yoneticiHataMetin, yoneticiMetin } from "./yonetici-metin";
 
 export { ANA_ADMIN_EMAIL, anaAdminEmail, isAnaAdmin } from "./asilpos/kurulum";
@@ -61,17 +62,13 @@ export function asilAdresKaynagi(env: Env = process.env): "ortam" | "varsayilan"
 }
 
 /** Konsol › Yöneticiler'in altındaki satır: adres nereden okunuyor (değeri yazılmaz) */
-export const ASIL_ADRES_KAYNAGI_METNI = {
-  ortam: "Asıl yönetici adresi Vercel ayarından okunuyor (LADMIN_ANA_ADMIN).",
-  varsayilan:
-    "Asıl yönetici adresi kodun varsayılanından okunuyor. Asıl yöneticiyi başka bir hesaba devretmeden önce Vercel'de LADMIN_ANA_ADMIN'i bugünkü adrese sabitleyin (docs/DEPLOY.md › Asıl yöneticiyi başka hesaba devretmek).",
-} as const;
+export const ASIL_ADRES_KAYNAGI_METNI = yoneticiMetin.tr.adresKaynagi;
 
 /** Asıl yöneticinin satırında şube seçimi yerine */
-export const ASIL_HER_SUBE = "Asıl yönetici her şubeyi görür; sınırlanmaz.";
+export const ASIL_HER_SUBE = yoneticiMetin.tr.herSube;
 
 /** Hiçbir hesabın adresi asıl yöneticinin adresine çevrilemez; o adresle yeni hesap açılamaz */
-export const ASIL_ADRES_ALINAMAZ = "Bu adres asıl yöneticinin; başka bir hesaba verilemez";
+export const ASIL_ADRES_ALINAMAZ = authMetin.tr.hesap.asilEpostaVerilemez;
 
 /**
  * Yeni adres asıl yöneticinin adresi mi ve verilebilir mi:
@@ -92,8 +89,7 @@ export function asilAdresRet(o: { next: string; before: string | null }, env: En
  * değişirse yetki giderdi. Metin nedeni ve yolu söyler; yol docs/DEPLOY.md › Asıl yöneticinin e-postasını değiştirmek
  * (önce hesabın adresi komut satırından, sonra LADMIN_ANA_ADMIN ve yeniden yayın)
  */
-export const ASIL_EPOSTA_SABIT =
-  "Asıl yöneticinin e-postası buradan değişmez: asıl yönetici yetkisi bu adrese bağlıdır. Değiştirmek için yazılımcınız önce hesabın adresini komut satırından değiştirir, sonra Vercel'de LADMIN_ANA_ADMIN yeni adrese çevrilip panel yeniden yayınlanır; arada asıl yönetici işleri kapalı kalır.";
+export const ASIL_EPOSTA_SABIT = authMetin.tr.hesap.asilEpostaSabit;
 
 /**
  * İş bir yönetici hesabına dokunuyor mu: işlemden önceki ya da sonraki rol yönetici (docs/ROLLER.md › Yönetici

@@ -378,6 +378,30 @@ describe("onaylamadan önce bakılacaklar, veritabanında", { skip: !SERVER_URL 
     assert.deepEqual([kasa.stok(kupa.id), kasa.stok(kumas.id)], [3, 0]);
   });
 
+  test("sayılırken hareketi olup tutmayan ürün: iki dilde söylenir, satırı süzgeçte ve farksız; hareketiyle tutan satır 0 okunur; işaretsiz onaylanmaz, ikisi de kasaya gitmez", async () => {
+    // Kararı tests/tam-sayim-db.test.ts sınar; burada yazılmış satırın ekranı ve onayı
+    const [kupa, tabak, bardak] = await urunler("Item", 3);
+    const id = await ac();
+    await okut(id, [[kupa.barkod, 3], [tabak.barkod, 9], [bardak.barkod, 12]]);
+    await bitir(id);
+    const r = s.magazaStokBelgeSatirlari;
+    for (const [urun, beklenen] of [[tabak.id, 7], [bardak.id, 12]]) await o.db.update(r).set({ fark: null, beklenen }).where(and(eq(r.belgeId, id), eq(r.urunId, urun)));
+    assert.deepEqual(await noktalar(id), { karisik: { urun: 1 } });
+    const l = await b.farkListesi(kim.mudur, id, N, { suzgec: "karisik" }, o.db);
+    assert.deepEqual([l.suzgec, l.sayilar.karisik, l.sayilar.hesapsiz, l.satirlar.map((x) => [x.urunId, x.sayilan, x.beklenen, x.fark])], ["karisik", 1, undefined, [[tabak.id, 9, 7, null]]]);
+    const hepsi = await b.farkListesi(kim.mudur, id, N, {}, o.db);
+    assert.deepEqual([hepsi.ozet.farkOlan, hepsi.satirlar.find((x) => x.urunId === bardak.id)?.fark], [1, 0], "farkı olan yalnız kupa");
+    const { html, yazi } = await ekran(id, "en", kim.mudur, { suzgec: "karisik" });
+    for (const x of ["Stock came in or went out while 1 product was being counted", "Approve without this product", "Moved while counting"]) assert.ok(yazi.includes(x), `${x} yok: ${yazi}`);
+    assert.deepEqual(noktaAdlari(html), ["karisik"]);
+    assert.ok((await ekran(id, "tr")).yazi.includes("1 ürün sayılırken mal geldi ya da çıktı, sayısı beklenenle tutmuyor."));
+    await assert.rejects(onayla(id, "degistirme"), { message: BAKILMADI });
+    await onayla(id, "degistirme", ["karisik:1"]);
+    assert.match((await sonIslem()).detail!, /; bakıldı: sayılırken hareketi olup sayımın dışında kalan 1 ürün$/);
+    const giden = (await o.db.transaction(async (tx) => cikti.belgeCikti(tx, await belge(id), 4))) as { satirlar: number[][] };
+    assert.deepEqual(giden.satirlar.map((x) => x[0]), [kupa.id]);
+  });
+
   // ---------------------------------------------------------------- 6. Telefonda bekleyen okutma
 
   test("telefonda bekleyen okutma: son bildiriminde bekleyeni olan telefon işaret ister; hepsini gönderen, bildirmeyen istemez", async () => {

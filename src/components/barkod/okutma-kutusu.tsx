@@ -4,10 +4,11 @@ import { Keyboard, KeyboardOff, ScanBarcode } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { fieldControl } from "@/components/ui/form";
+import { PENCERE_KAPANDI } from "@/components/ui/pencere-kapandi";
 import { metinSonekiMi, tekSeferdeMetinMi, type OlayAni } from "@/lib/barkod/algilayici";
 import type { KameraSonucu } from "@/lib/barkod/kamera";
 import { barkodMetinleri } from "@/lib/barkod/metin";
-import { odakGeriAlinsinMi, type OdakHedefi, type SonGiris } from "@/lib/barkod/odak";
+import { odakAcilista, odakGeriAlinsinMi, odakIstenince, type OdakHedefi, type SonGiris } from "@/lib/barkod/odak";
 import { OkutmaIsleyici, type IslemSonucu, type Okutma, type OkutmaHatasi, type OkutmaKaynagi } from "@/lib/barkod/okutma";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -46,9 +47,10 @@ import { kutuyuBosalt } from "./kutu-deger";
 
 /**
  * Okunamayan koda ekranın tutumu (altındaki okutma kutuları için): `taniyor` kataloğun bildiği kodu okutma saydırır
- * (geri-bildirim.ts › taninanOkutma), `onHata` öbürlerinin nedenini ekrana yazdırır. Verilmeyen ekranda kutu eskisi gibi
+ * (geri-bildirim.ts › taninanOkutma), `onHata` öbürlerinin nedenini ekrana yazdırır, `almaz` ekran okutma yazmazken hata sesi
+ * çaldırır. Verilmeyen ekranda kutu eskisi gibi
  */
-export const OkunamayanKod = createContext<{ taniyor: (kod: string) => boolean; onHata: (hata: OkutmaHatasi) => void } | null>(null);
+export const OkunamayanKod = createContext<{ taniyor: (kod: string) => boolean; onHata: (hata: OkutmaHatasi) => void; almaz?: () => boolean } | null>(null);
 
 export interface OkutmaKutusuProps {
   /** Metinlerin dili (şubenin dili) */
@@ -72,8 +74,12 @@ export interface OkutmaKutusuProps {
   odakta?: boolean;
   /** Açılışta odaklan (varsayılan true) */
   autoFocus?: boolean;
+  /** Değişince kutu odağı geri alır (kişi başka bir kutuya yazmıyor ve klavyeyle gezinmiyorsa): açık kalan kutuda dize biçimindeki okutma kaybolmasın */
+  odakAni?: number;
   /** "Kamerayla okut" düğmesi (KP-47b; varsayılan false): yalnız okuyucunun etkin olduğu mağaza ekranlarında */
   kamera?: boolean;
+  /** Kamera şimdilik beklesin: yalnız düğmesi (ve penceresi) kalkar, kutu aynı öğe kalır; dinleyicileri ve odağı kaybolmaz */
+  kameraBekler?: boolean;
   /**
    * Kamera penceresinin görünümü (sürekli ya da tek seferlik; liste, adetler ve durum satırı ekrandan). Verilmezse bugünkü
    * gibi sürekli ve listesiz
@@ -89,11 +95,34 @@ export interface OkutmaKutusuProps {
 /** Odağın geçtiği öğenin türü (odakGeriAlinsinMi için) */
 function odakHedefi(a: Element | null, kendi: Element | null): OdakHedefi {
   if (!a || a === document.body || a === document.documentElement) return "bos";
+  if (a.tagName === "MAIN") return "zemin";
   if (a === kendi) return "kendi-dugmesi";
-  if (a instanceof HTMLButtonElement || a instanceof HTMLAnchorElement) {
+  if (a instanceof HTMLButtonElement || a instanceof HTMLAnchorElement || a.tagName === "SUMMARY" || (a instanceof HTMLInputElement && (a.type === "checkbox" || a.type === "radio"))) {
     return a.closest("dialog,[role=dialog],[role=alertdialog]") ? "pencerede" : "dugme";
   }
-  return "diger";
+  return a instanceof HTMLSelectElement ? "secici" : "diger";
+}
+
+/** Yazı kutusu mu: Enter'la kaydedilip kaybolan adet kutusundan ve okutma kutusunun kendisinden kaçan odak kutuya döner */
+const yaziKutusuMu = (x: EventTarget | null) => x instanceof HTMLTextAreaElement || (x instanceof HTMLInputElement && x.type !== "checkbox" && x.type !== "radio");
+
+/**
+ * Son kullanıcı girdisi: odak işaretçiyle mi klavyeyle mi geçti. Sayfada bir kez dinlenir: kutu açılmadan önceki girdi de
+ * bilinsin (seçim yapılınca açılan kutu, klavyeyle seçeni seçiciden çıkarmasın)
+ */
+let sonGiris: SonGiris = null;
+/**
+ * Açık pencerenin dışındaki son girdi: pencereyi açan. Pencere sunucuyu beklerken okutulan barkodun tuşları boşluğa düşer;
+ * onlar da pencerenin kutusuna yazılan da "klavyeyle geziniyor" sayılmaz
+ */
+let pencereyiAcan: SonGiris = null;
+if (typeof window !== "undefined") {
+  const girdi = (tur: SonGiris) => (e: Event) => {
+    sonGiris = tur;
+    if (e.target instanceof Element && e.target !== document.body && !e.target.closest("dialog, [role=dialog]")) pencereyiAcan = tur;
+  };
+  window.addEventListener("pointerdown", girdi("isaretci"), { capture: true });
+  window.addEventListener("keydown", girdi("klavye"), { capture: true });
 }
 
 export function OkutmaKutusu({
@@ -106,7 +135,9 @@ export function OkutmaKutusu({
   klavyesiz = true,
   odakta = true,
   autoFocus = true,
+  odakAni = 0,
   kamera = false,
+  kameraBekler = false,
   kameraGorunumu,
   kameraOtomatik = false,
   disabled = false,
@@ -120,9 +151,10 @@ export function OkutmaKutusu({
   const okunamayan = useContext(OkunamayanKod);
   const onHata = kutununHatasi ?? okunamayan?.onHata;
   const taniyor = okunamayan?.taniyor;
-  const geriCagir = useRef({ onOkut, onHata, taniyor, ses, titresim, tekrarSustur, elle, odakta, disabled, dil });
+  const almaz = okunamayan?.almaz;
+  const geriCagir = useRef({ onOkut, onHata, taniyor, almaz, ses, titresim, tekrarSustur, elle, odakta, disabled, dil });
   useEffect(() => {
-    geriCagir.current = { onOkut, onHata, taniyor, ses, titresim, tekrarSustur, elle, odakta, disabled, dil };
+    geriCagir.current = { onOkut, onHata, taniyor, almaz, ses, titresim, tekrarSustur, elle, odakta, disabled, dil };
   });
   /** Kutunun işleyicisi: elle, dize biçimi ve kamera aynı susturma hafızasını paylaşır */
   const isleyiciRef = useRef<OkutmaIsleyici | null>(null);
@@ -149,8 +181,7 @@ export function OkutmaKutusu({
     let sonMetin: OlayAni | null = null;
     /** İptal edilemeyen beforeinput: metin düştükten sonra input olayında geri alınır */
     let bekleyen: { onceki: string; bas: number | null; son: number | null; data: string } | null = null;
-    /** Son kullanıcı girdisi: odak işaretçiyle mi klavyeyle mi kaçtı */
-    let sonGiris: SonGiris = null;
+    let basili = false;
 
     const once = (e: InputEvent) => {
       // Klavye kipinde (ekran klavyesi açık) yalnız barkoda benzeyen sayı: sözcük önerisi okutma değildir
@@ -196,44 +227,69 @@ export function OkutmaKutusu({
       kutuyuBosalt(el);
       isle(deger, "elle", e.timeStamp);
     };
-    const odakKacti = () => {
-      const s = geriCagir.current;
-      if (!s.odakta || s.disabled) return;
-      const giris = sonGiris;
+    /** Odak bir yerden kaçtı, ekrana dokunuldu ya da pencere kapandı: odağın yeni yeri belli olunca bakılır */
+    const odagaBak = (e: Event) => {
+      // Sayfanın içerik alanının dışı (asistan, panel araması, telefon menüsü) kutunun değildir: oraya yazılan okutma olmasın
+      const alan = el.closest("main");
+      if (alan && e.target instanceof Element && !e.target.contains(alan) && !alan.contains(e.target)) return;
+      const giris = e.type === PENCERE_KAPANDI && pencereyiAcan === "isaretci" ? pencereyiAcan : sonGiris;
+      const yazidan = e.type === "focusout" && yaziKutusuMu(e.target);
       setTimeout(() => {
-        if (!el.isConnected || document.visibilityState !== "visible" || !document.hasFocus()) return;
-        if (odakGeriAlinsinMi(odakHedefi(document.activeElement, dugme.current), giris)) el.focus({ preventScroll: true });
+        const s = geriCagir.current;
+        const simdiki = document.activeElement;
+        if (!s.odakta || s.disabled || simdiki === el || !el.isConnected || document.visibilityState !== "visible" || !document.hasFocus()) return;
+        const hedef = odakHedefi(simdiki, dugme.current);
+        // Fareyle yazı seçiliyor olabilir: parmak kalkınca yeniden bakılır, seçili yazı bozulmaz
+        if (hedef === "zemin" && (basili || getSelection()?.toString())) return;
+        if (!odakGeriAlinsinMi(hedef, giris, yazidan)) return;
+        if (hedef === "zemin" && s.elle) {
+          // Boş yere dokunan, ekran klavyesini kapatmak istedi: odak klavyesiz döner
+          el.inputMode = "none";
+          setElle(false);
+        }
+        el.focus({ preventScroll: true });
       }, 0);
     };
-    const isaretci = () => {
-      sonGiris = "isaretci";
+    const basildi = () => {
+      basili = true;
     };
-    const klavye = () => {
-      sonGiris = "klavye";
+    const birakildi = (e: Event) => {
+      basili = false;
+      odagaBak(e);
     };
 
     el.addEventListener("beforeinput", once);
     el.addEventListener("input", sonra);
     el.addEventListener("keydown", tus);
-    el.addEventListener("blur", odakKacti);
-    window.addEventListener("pointerdown", isaretci, { capture: true });
-    window.addEventListener("keydown", klavye, { capture: true });
+    // Kutununki değil sayfanın odağı: adet formundan ve seçiciden kaçan odak da kutuya döner. Sunucuyu bekleyen pencere
+    // kapanınca odak zaten boşluktadır, focusout gelmez: pencerenin haberine bakılır (ui/pencere-kapandi.tsx)
+    window.addEventListener("focusout", odagaBak, { capture: true });
+    window.addEventListener(PENCERE_KAPANDI, odagaBak);
+    window.addEventListener("pointerdown", basildi, { capture: true });
+    window.addEventListener("pointerup", birakildi, { capture: true });
+    window.addEventListener("pointercancel", birakildi, { capture: true });
     return () => {
       el.removeEventListener("beforeinput", once);
       el.removeEventListener("input", sonra);
       el.removeEventListener("keydown", tus);
-      el.removeEventListener("blur", odakKacti);
-      window.removeEventListener("pointerdown", isaretci, { capture: true });
-      window.removeEventListener("keydown", klavye, { capture: true });
+      window.removeEventListener("focusout", odagaBak, { capture: true });
+      window.removeEventListener(PENCERE_KAPANDI, odagaBak);
+      window.removeEventListener("pointerdown", basildi, { capture: true });
+      window.removeEventListener("pointerup", birakildi, { capture: true });
+      window.removeEventListener("pointercancel", birakildi, { capture: true });
     };
-  }, [isle]);
+    // `kamera` değişince kutu yeni bir öğedir: dinleyiciler ona da bağlanır
+  }, [isle, kamera]);
 
   /** Kamera penceresi kapandı: odak okutma kutusuna döner (DataWedge'in dize biçimi kutuya gelsin) */
   const kameraKapandi = useCallback(() => kutu.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
-    if (autoFocus && !disabled) kutu.current?.focus({ preventScroll: true });
+    if (autoFocus && !disabled && odakAcilista(odakHedefi(document.activeElement, dugme.current), sonGiris)) kutu.current?.focus({ preventScroll: true });
   }, [autoFocus, disabled]);
+  useEffect(() => {
+    if (odakAni && odakIstenince(odakHedefi(document.activeElement, dugme.current), sonGiris)) kutu.current?.focus({ preventScroll: true });
+  }, [odakAni]);
 
   const klavyeDegistir = () => {
     const el = kutu.current;
@@ -285,7 +341,7 @@ export function OkutmaKutusu({
   return (
     <div className={cn("flex items-center gap-2", className)}>
       {kutuOgesi}
-      <KameraDugmesi dil={dil} onKod={kameradan} gorunum={kameraGorunumu} otomatik={kameraOtomatik} disabled={disabled} onKapandi={kameraKapandi} etiketli />
+      {kameraBekler ? null : <KameraDugmesi dil={dil} onKod={kameradan} gorunum={kameraGorunumu} otomatik={kameraOtomatik} disabled={disabled} onKapandi={kameraKapandi} etiketli />}
     </div>
   );
 }

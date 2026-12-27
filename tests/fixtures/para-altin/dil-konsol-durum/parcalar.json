@@ -1,0 +1,386 @@
+{
+ "sihirbazlar": {
+  "ozet": "00eb740da4a5017035d9d9442bb92cd2b018064bc2340823ea498687f95a8ba0",
+  "metin": "Sihirbazlar Adım adım işler. Yeni şube Adım adım: tip, ülke, kimlik, özellikler, sahiplik, kasa ve ilk personel. Hızlı ekle Tek formda şube açın; ayrıntıları sonra Şube işlemleri&#x27;nde düzenleyin. Kasayı yeni bilgisayara taşı Eski kasayı durdurun, yeni bilgisayara kurulum bağlantısı gönderin. Yönetici ekle Yeni hesap açın ya da var olan bir hesaba yöneticilik verin. Şubeyi kapat Kasaya, siteye ve hesaplara etkisini görün, adını yazıp kapatın. Kasaları güncelle Kasaları seçin, sürümlerini görün, güncellemeyi gönderin. Şubeyi AsilPOS&#x27;a geçir Kontrol listesiyle güvenli sırada: kasa, deneme günü, kasa programı, geçiş günü."
+ },
+ "iskelet, özet": {
+  "ozet": "e1e84505026d8855d44d256bb7fda98a38eeb16dbf722618a214dccc172767bc",
+  "metin": ""
+ },
+ "iskelet, liste": {
+  "ozet": "42f4548cc1342eb46834c2e69e8e4d210e793e27fe74fb9bc8d46928059bd6a3",
+  "metin": ""
+ },
+ "iskelet, iki satır": {
+  "ozet": "ee1a66413a63b3689ec20d3a96b6d56db837f6465dc05022b4399789db0d3a8d",
+  "metin": ""
+ },
+ "kasalar, hepsi": {
+  "ozet": "059bba1e31836ffd9fd5a54f70a6fa4365b2d3186c29f6e97af65e1d89692914",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün kapalı · Ben gönderince · son görülme 24.11.2026 03:30 Çevrimdışı Güncel Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle… North Sürüm derleme 500 Çevrimiçi Yeni sürüm: 0.60.0 Şimdi güncelle Sürümü sabitle… North Sürüm bilinmiyor · gün açık · baska · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.58.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: 0.58.0 Asil yönetim paneli sabitledi; kasa bu sürüme gün kapalıyken geçer. Sabitlemeyi kaldır Sürümü sabitle… North · Counter Sürüm 0.58.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: 0.58.0 Person Two sabitledi (printer trouble); kasa bu sürümde çalışıyor. Sabitlemeyi kaldır Sürümü sabitle… North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: derleme 580 Sabitlendi; kasa bu sürüme gün kapalıyken geçer. Sabitlemeyi kaldır Sürümü sabitle… Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Eşleşmemiş kasa Şube kodu panelde bir şubeyle eşleşmiyor; işlem AsilPOS Merkez&#x27;den. Adsız kasa Sürüm 0.60.0 · gün açık · Otomatik Çevrimiçi Güncel Eşleşmemiş kasa Şube kodu panelde bir şubeyle eşleşmiyor; işlem AsilPOS Merkez&#x27;den. North · Old computer Sürüm 0.60.0 · gün açık · Otomatik · son görülme 18.10.2026 21:30 Çevrimdışı Güncel Eski kurulum Bu şubede daha yakın zamanda görülen bir kasa var; işlemler onun satırında. Bu kurulum artık kullanılmıyorsa AsilPOS Merkez&#x27;den kaldırın. North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans aktif değil North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans aktif değil North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans etkin North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans 12 Aralık 2026 tarihinde bitiyor: 3 gün kaldı North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans 1 Mayıs 2027 tarihinde bitiyor: 1 gün kaldı North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans 30 Haziran 2027 tarihine kadar etkin North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Deneme süresi: 9 gün kaldı North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Deneme süresi: 1 gün kaldı North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisansın süresi doldu: 5 gün sonra yeni satış kapanacak North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans pasif: 1 gün sonra yeni satış kapanacak North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Deneme süresi bitti: kasa Merkez&#x27;e ulaşamıyor, satış sürüyor. İnternet gelince lisans denetlenir North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisansın süresi doldu: yeni satış kapalı. Kayıtlar ve raporlar açık North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans pasif: yeni satış kapalı. Kayıtlar ve raporlar açık North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans askıda North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Son sürüm 0.60.0 menünün Asil yönetim panelinden alınmasını bilmiyor; bu dükkânın menüsü bozulmasın diye o sürüm gönderilmez. Daha yeni bir sürüm çıkınca gönderilebilir Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Son sürüm 0.60.0 bu kasanın menü kaynağını (karma, yeni) bilmiyor; bu dükkânın menüsü bozulmasın diye o sürüm gönderilmez. Daha yeni bir sürüm çıkınca gönderilebilir Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Son sürüm 0.60.0 bu dükkânın şube profilini (ülke, para birimi, vergi) bilmiyor; tutarlar ve vergi yanlış görünmesin diye o sürüm gönderilmez. Daha yeni bir sürüm çıkınca gönderilebilir Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Bu sürüm bugün gönderilmez Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Güncel Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Gün sonunda kurulacak Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Şimdi kuruluyor Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Kasada seçim bekliyor Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Kuruldu Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: İndiriliyor Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Gün kapanınca kurulacak Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Kuruluyor Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Yeni sürüm deneniyor Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Sorun çıktı, eski sürüme döndü Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Sorun çıktı Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Güncelleme kapalı Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Durum bilinmiyor Şimdi güncelle Sürümü sabitle… North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Kasa bugün meşgul Şimdi güncelle Sürümü sabitle…"
+ },
+ "özet, sakin": {
+  "ozet": "fcb03e0528f890302e466b17d2eea8f15e7f4da330aa10f33123c22b28433f70",
+  "metin": "Çevrimiçi kasa 1 / 1 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 1 Kapalı şube yok Son sürüm 0.60.0 1 / 1 kasa bu sürümde Yönetici 1 Etkin hesap"
+ },
+ "dikkat, sakin": {
+  "ozet": "52ac2fda680b19d93cbcc798f7cf5e4ce9dc0e55d9dc427c591ac0155c5647ea",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. Her şey yolunda Bir kasa susarsa ya da bir kurulum yarım kalırsa burada görünür."
+ },
+ "kartlar, sakin": {
+  "ozet": "803773294b09a625e63e63108b82316fef8f3379b68b5bbab301132c5f29c2a6",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimiçi Kasa sürümü 0.60.0 Son görülme 25.11.2026 09:29 Son gün sonu 23 Kasım 2026"
+ },
+ "özet, dolu": {
+  "ozet": "ae4bab814b29f41d53c7221a8230f6618c77c22738b25e75abece60ae928e4f9",
+  "metin": "Çevrimiçi kasa 2 / 3 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 9 1 kapalı şube Son sürüm 0.60.0 1 / 3 kasa bu sürümde Yönetici 3 Etkin hesap"
+ },
+ "dikkat, dolu": {
+  "ozet": "5d784bedafd5298bbb2106321c5676378bc8f90922cc9755be110b3502993fd3",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. 13 madde South kasası 24 saattir görülmedi Önemli Kasa bilgisayarı kapalı ya da internete bağlı değil olabilir. Gün sonları ve güncellemeler kasa bağlanınca gelir. Şubeye git East kasasının lisansı etkin değil Önemli Lisans AsilPOS Merkez&#x27;de yönetilir. Lisansa bak South kasası eski sürümde Dikkat Kasada 0.50.0 var, son sürüm 0.60.0. Kasa yeni sürümü gün kapalıyken kurar. Güncellemeye git East kasası eski sürümde Dikkat Kasada eski bir sürüm var, son sürüm 0.60.0. Kasa yeni sürümü gün kapalıyken kurar. Güncellemeye git West şubesinin geçiş günü girilmedi Dikkat Girilene kadar gelen günler deneme sayılır; satışlar ve raporlar boş görünür. İlk gerçek satış gününü seçin. Günü gir Hill şubesinde ilk personel ayarlanmadı Dikkat Kasa ilk açılışta bu kişilerle gelir. Şubeler ve kasalar&#x27;da İlk personeli ayarla. Personeli ayarla Lake şubesinde kasa kurulmadı Dikkat Kurulum bağlantısını Şubeler ve kasalar&#x27;da Bilgisayara kur ile gönderin. Kasayı kur Lake şubesinde ilk personel ayarlanmadı Dikkat Kasa ilk açılışta bu kişilerle gelir. Şubeler ve kasalar&#x27;da İlk personeli ayarla. Personeli ayarla Hesabınızda iki adımlı doğrulama kapalı Dikkat Yönetici hesaplarını yalnız siz yönettiğiniz için açmanız önerilir. İsteğe bağlıdır; Yöneticiler&#x27;deki karttan açılır. İki adımlıyı aç Parola kurtarma kodunuz yok Dikkat Parolanızı unutursanız bu kodlarla yenilersiniz. Yöneticiler&#x27;deki Parola kurtarma kodları kartından oluşturup güvenli bir yerde saklayın. Kod oluştur 1 yöneticide iki adımlı doğrulama kapalı Dikkat Her yönetici kendi hesabında açar. Yöneticiler&#x27;de kimde kapalı olduğu görünür. Yöneticilere git Hill şubesinde kurulum bekliyor Bilgi Kurulum bağlantısı gönderildi, kasa henüz bağlanmadı. Şubeye git E-posta gönderimi kapalı Bilgi Parola sıfırlama e-postası, güvenlik uyarıları, sabah e-postası ve raporlar gitmiyor. Yöneticiler&#x27;deki E-posta gönderimi kartı nasıl açılacağını adım adım söyler. Nasıl açılır"
+ },
+ "kartlar, dolu": {
+  "ozet": "954d3027c3043b6e2748de70650b931e04b7a0364bb3e5b1cd2e15e0a86faf66",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimiçi Kasa sürümü 0.60.0 Son görülme 25.11.2026 09:29 Son gün sonu 23 Kasım 2026 South Çevrimdışı Kasa sürümü 0.50.0 Son görülme 23.11.2026 09:30 Son gün sonu Henüz gelmedi East Lisans etkin değil Kasa sürümü Bilinmiyor Son görülme 25.11.2026 09:29 Son gün sonu 23 Kasım 2026 West Kasa kurulu Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu Henüz gelmedi Hill Kurulum bekliyor Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu Henüz gelmedi Lake Kasa kurulmadı Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu Henüz gelmedi Port Eski kasa Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu Henüz gelmedi Park Kasa yok Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu Henüz gelmedi"
+ },
+ "özet, bir kod": {
+  "ozet": "fcb03e0528f890302e466b17d2eea8f15e7f4da330aa10f33123c22b28433f70",
+  "metin": "Çevrimiçi kasa 1 / 1 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 1 Kapalı şube yok Son sürüm 0.60.0 1 / 1 kasa bu sürümde Yönetici 1 Etkin hesap"
+ },
+ "dikkat, bir kod": {
+  "ozet": "66853693f088738f2d84510e8dd62a3c549d8693970f4155a88d15b1a5fac458",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. 1 madde 1 kurtarma kodu kaldı Dikkat Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler&#x27;deki iki adımlı kartından yeni kodlar alın. Yeni kod al"
+ },
+ "kartlar, bir kod": {
+  "ozet": "803773294b09a625e63e63108b82316fef8f3379b68b5bbab301132c5f29c2a6",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimiçi Kasa sürümü 0.60.0 Son görülme 25.11.2026 09:29 Son gün sonu 23 Kasım 2026"
+ },
+ "özet, iki kod": {
+  "ozet": "fcb03e0528f890302e466b17d2eea8f15e7f4da330aa10f33123c22b28433f70",
+  "metin": "Çevrimiçi kasa 1 / 1 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 1 Kapalı şube yok Son sürüm 0.60.0 1 / 1 kasa bu sürümde Yönetici 1 Etkin hesap"
+ },
+ "dikkat, iki kod": {
+  "ozet": "cf75bb5c967ab67290c92c6b63c7d81d759dfff194dd61910265cce84804ee3e",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. 1 madde 2 kurtarma kodu kaldı Dikkat Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler&#x27;deki iki adımlı kartından yeni kodlar alın. Yeni kod al"
+ },
+ "kartlar, iki kod": {
+  "ozet": "803773294b09a625e63e63108b82316fef8f3379b68b5bbab301132c5f29c2a6",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimiçi Kasa sürümü 0.60.0 Son görülme 25.11.2026 09:29 Son gün sonu 23 Kasım 2026"
+ },
+ "özet, kod yok": {
+  "ozet": "fcb03e0528f890302e466b17d2eea8f15e7f4da330aa10f33123c22b28433f70",
+  "metin": "Çevrimiçi kasa 1 / 1 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 1 Kapalı şube yok Son sürüm 0.60.0 1 / 1 kasa bu sürümde Yönetici 1 Etkin hesap"
+ },
+ "dikkat, kod yok": {
+  "ozet": "94dff9d9c6eb441cdd42cea3dac7421dcbeb81f55f4c5d0d3af3c7a97bbf5ff8",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. 1 madde 0 kurtarma kodu kaldı Dikkat Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler&#x27;deki iki adımlı kartından yeni kodlar alın. Yeni kod al"
+ },
+ "kartlar, kod yok": {
+  "ozet": "803773294b09a625e63e63108b82316fef8f3379b68b5bbab301132c5f29c2a6",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimiçi Kasa sürümü 0.60.0 Son görülme 25.11.2026 09:29 Son gün sonu 23 Kasım 2026"
+ },
+ "özet, üç yöneticide iki adımlı yok": {
+  "ozet": "b0e117511e6474fc9d81f8d98605d4806d2f4f1ad7782f202690fad0be992993",
+  "metin": "Çevrimiçi kasa 1 / 1 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 1 Kapalı şube yok Son sürüm 0.60.0 1 / 1 kasa bu sürümde Yönetici 4 Etkin hesap"
+ },
+ "dikkat, üç yöneticide iki adımlı yok": {
+  "ozet": "dad2f8480b6d0e92b9e1869ca16bb8fb1a9026c76963551dcb3c732a39f31cce",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. 1 madde 3 yöneticide iki adımlı doğrulama kapalı Dikkat Her yönetici kendi hesabında açar. Yöneticiler&#x27;de kimde kapalı olduğu görünür. Yöneticilere git"
+ },
+ "kartlar, üç yöneticide iki adımlı yok": {
+  "ozet": "803773294b09a625e63e63108b82316fef8f3379b68b5bbab301132c5f29c2a6",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimiçi Kasa sürümü 0.60.0 Son görülme 25.11.2026 09:29 Son gün sonu 23 Kasım 2026"
+ },
+ "özet, gerçek gün geliyor": {
+  "ozet": "103bda80948ba92da64c520a737b49beff483f0b5c73a7304064201dc0170dbc",
+  "metin": "Çevrimiçi kasa 0 / 0 kasa çevrimiçi AsilPOS Uzaktan&#x27;da bu şubelere bağlı kasa yok. Açık şube 1 Kapalı şube yok Son sürüm 0.60.0 Bağlı kasa yok Yönetici 1 Etkin hesap"
+ },
+ "dikkat, gerçek gün geliyor": {
+  "ozet": "22ac4c96c031bddd8d1566544b7919be2214fce24e1030ae87b5ec6db89aed7e",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. 1 madde West şubesinin geçiş günü girilmedi Önemli Kasadan gerçek günler geliyor ama sayılmıyor. İlk gerçek satış gününü seçin. Günü gir"
+ },
+ "kartlar, gerçek gün geliyor": {
+  "ozet": "47008b6a89491c23b03a48154a7fba965826ef1d06d718a3abe627c1cb84b63e",
+  "metin": "Şubeler Şubeler ve kasalar West Kasa kurulu Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu 23 Kasım 2026"
+ },
+ "özet, kısa kesinti": {
+  "ozet": "dad0a5112782197c648265b775467ed271d2c3ad0e0452757166b177581954cb",
+  "metin": "Çevrimiçi kasa 0 / 1 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 1 Kapalı şube yok Son sürüm 0.60.0 1 / 1 kasa bu sürümde Yönetici 1 Etkin hesap"
+ },
+ "dikkat, kısa kesinti": {
+  "ozet": "52ac2fda680b19d93cbcc798f7cf5e4ce9dc0e55d9dc427c591ac0155c5647ea",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. Her şey yolunda Bir kasa susarsa ya da bir kurulum yarım kalırsa burada görünür."
+ },
+ "kartlar, kısa kesinti": {
+  "ozet": "c65f7532aca59c18423e35168ba7e61c050f262046195c4f1c37b09de98ec03e",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimdışı Kasa sürümü 0.60.0 Son görülme 25.11.2026 08:30 Son gün sonu 23 Kasım 2026"
+ },
+ "özet, hiç görülmedi": {
+  "ozet": "d7fd20202473e8d72bcee17bcccb51746ba4e2a0ed153f3ac2e496168ea4e357",
+  "metin": "Çevrimiçi kasa 0 / 1 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 1 Kapalı şube yok Son sürüm Bilinmiyor Kanal bilgisi alınamadı Yönetici 1 Etkin hesap"
+ },
+ "dikkat, hiç görülmedi": {
+  "ozet": "e4560274f6076f953b5cf5aa1622448ddad4391f409c176dfc9929d059cb5dac",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. 1 madde North kasası 24 saattir görülmedi Önemli Kasa bilgisayarı kapalı ya da internete bağlı değil olabilir. Gün sonları ve güncellemeler kasa bağlanınca gelir. Şubeye git"
+ },
+ "kartlar, hiç görülmedi": {
+  "ozet": "4a9a89721548e04f5c9d5545a0d19677cef2e1d6d21841b4b3787a95c404b765",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimdışı Kasa sürümü 0.60.0 Son görülme Bilinmiyor Son gün sonu 23 Kasım 2026"
+ },
+ "özet, kasa bağlı değil": {
+  "ozet": "103bda80948ba92da64c520a737b49beff483f0b5c73a7304064201dc0170dbc",
+  "metin": "Çevrimiçi kasa 0 / 0 kasa çevrimiçi AsilPOS Uzaktan&#x27;da bu şubelere bağlı kasa yok. Açık şube 1 Kapalı şube yok Son sürüm 0.60.0 Bağlı kasa yok Yönetici 1 Etkin hesap"
+ },
+ "dikkat, kasa bağlı değil": {
+  "ozet": "52ac2fda680b19d93cbcc798f7cf5e4ce9dc0e55d9dc427c591ac0155c5647ea",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. Her şey yolunda Bir kasa susarsa ya da bir kurulum yarım kalırsa burada görünür."
+ },
+ "kartlar, kasa bağlı değil": {
+  "ozet": "a20fa30d7b592ac07775327188aa932e9d3f6dfa65506e3c4cfc642e87a71cc2",
+  "metin": "Şubeler Şubeler ve kasalar North Kasa kurulu Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu 23 Kasım 2026"
+ },
+ "özet, Uzaktan kapalı": {
+  "ozet": "f2acf8304f54cabcb20e1825d4b6954e9d63f8901c82515f33709aff0602009f",
+  "metin": "Kurulu kasa 1 Dikkat: Kasaların çevrimiçi bilgisi alınamadı Lisans ve güncelleme AsilPOS Uzaktan&#x27;a bağlanılamadı. Açık şube 1 Kapalı şube yok Son sürüm Bilinmiyor Kanal bilgisi alınamadı Yönetici 1 Etkin hesap"
+ },
+ "dikkat, Uzaktan kapalı": {
+  "ozet": "52ac2fda680b19d93cbcc798f7cf5e4ce9dc0e55d9dc427c591ac0155c5647ea",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. Her şey yolunda Bir kasa susarsa ya da bir kurulum yarım kalırsa burada görünür."
+ },
+ "kartlar, Uzaktan kapalı": {
+  "ozet": "a20fa30d7b592ac07775327188aa932e9d3f6dfa65506e3c4cfc642e87a71cc2",
+  "metin": "Şubeler Şubeler ve kasalar North Kasa kurulu Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu 23 Kasım 2026"
+ },
+ "özet, Uzaktan'ın kendi cümlesi": {
+  "ozet": "0bfb5c912333dd3ca9d28615dd06786f9b1e793c1c3e2b4cc785dd8df7a42106",
+  "metin": "Kurulu kasa 1 Dikkat: Kasaların çevrimiçi bilgisi alınamadı Lisans ve güncelleme Bugün bakım var Açık şube 1 Kapalı şube yok Son sürüm Bilinmiyor Kanal bilgisi alınamadı Yönetici 1 Etkin hesap"
+ },
+ "dikkat, Uzaktan'ın kendi cümlesi": {
+  "ozet": "52ac2fda680b19d93cbcc798f7cf5e4ce9dc0e55d9dc427c591ac0155c5647ea",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. Her şey yolunda Bir kasa susarsa ya da bir kurulum yarım kalırsa burada görünür."
+ },
+ "kartlar, Uzaktan'ın kendi cümlesi": {
+  "ozet": "a20fa30d7b592ac07775327188aa932e9d3f6dfa65506e3c4cfc642e87a71cc2",
+  "metin": "Şubeler Şubeler ve kasalar North Kasa kurulu Kasa sürümü Bilinmiyor Son görülme Bilinmiyor Son gün sonu 23 Kasım 2026"
+ },
+ "özet, şube yok": {
+  "ozet": "0610995538ecad6f1895b08816ff74cd70b6533f1dbea4a16edfa31fcd0e05d3",
+  "metin": "Çevrimiçi kasa 0 / 0 kasa çevrimiçi AsilPOS Uzaktan&#x27;da bu şubelere bağlı kasa yok. Açık şube 0 Kapalı şube yok Son sürüm Bilinmiyor Kanal bilgisi alınamadı Yönetici 1 Etkin hesap"
+ },
+ "dikkat, şube yok": {
+  "ozet": "52ac2fda680b19d93cbcc798f7cf5e4ce9dc0e55d9dc427c591ac0155c5647ea",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. Her şey yolunda Bir kasa susarsa ya da bir kurulum yarım kalırsa burada görünür."
+ },
+ "kartlar, şube yok": {
+  "ozet": "6038861b9319dff01a7c3304e31a54c2411bd2ad48c686ae9d3cc753cd7fc121",
+  "metin": "Şubeler Şubeler ve kasalar Henüz açık fiziksel şube yok Yeni şube ile ilk şubeyi açın; kasası burada görünür."
+ },
+ "özet, bir kapalı şube": {
+  "ozet": "cd8272ecb094bd437a1236378424494cbb134b045ed9586cfa1f82ae374af1ad",
+  "metin": "Çevrimiçi kasa 1 / 1 kasa çevrimiçi Açık şubelerin kasaları, AsilPOS Uzaktan&#x27;a göre. Açık şube 1 1 kapalı şube Son sürüm 0.60.0 1 / 1 kasa bu sürümde Yönetici 1 Etkin hesap"
+ },
+ "dikkat, bir kapalı şube": {
+  "ozet": "52ac2fda680b19d93cbcc798f7cf5e4ce9dc0e55d9dc427c591ac0155c5647ea",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. Her şey yolunda Bir kasa susarsa ya da bir kurulum yarım kalırsa burada görünür."
+ },
+ "kartlar, bir kapalı şube": {
+  "ozet": "803773294b09a625e63e63108b82316fef8f3379b68b5bbab301132c5f29c2a6",
+  "metin": "Şubeler Şubeler ve kasalar North Çevrimiçi Kasa sürümü 0.60.0 Son görülme 25.11.2026 09:29 Son gün sonu 23 Kasım 2026"
+ },
+ "dikkat, panele giden": {
+  "ozet": "6f1e20f3907f30fe7342eaa45ca3ef24c5310e372b334a8d1094055a1325f1cf",
+  "metin": "Dikkat isteyenler Kasalar, şube kurulumu ve yönetici hesapları. Her maddede düzeltileceği yere bağlantı var. 1 madde South kasası 24 saattir görülmedi Önemli Kasa bilgisayarı kapalı ya da internete bağlı değil olabilir. Gün sonları ve güncellemeler kasa bağlanınca gelir. Şubeye git"
+ },
+ "kasa, güncel": {
+  "ozet": "f3407d58335ea16843624d998127fb818f8185f2672cc9fff3cfdfe9534e4747",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, gün kapalı, çevrimdışı": {
+  "ozet": "cfc2a30abf8ed61c439bcc7193c8af148ca1a21576e06dcf077c46c9846c5860",
+  "metin": "North · Counter Sürüm 0.60.0 · gün kapalı · Ben gönderince · son görülme 24.11.2026 03:30 Çevrimdışı Güncel Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, geride": {
+  "ozet": "0491ce00d8a7dbf863893c4dd6a5c932225d113591ecb03475d99ef13da9c6b0",
+  "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, sürümü yazılmamış": {
+  "ozet": "a129c498215262f7f9d92f375e12e96eed218af341fc5d2bce86b1881ab25d96",
+  "metin": "North Sürüm derleme 500 Çevrimiçi Yeni sürüm: 0.60.0 Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, sürümü bilinmiyor": {
+  "ozet": "49bea0997d8d32e1e5ae0b18e60949e8242eb079b25f733d73f3982be64bb500",
+  "metin": "North Sürüm bilinmiyor · gün açık · baska · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, sabit, panelden": {
+  "ozet": "c93737e0a18a811160f49d0f6485ab7a97e516ca93db1d4e13937af53ae0cde7",
+  "metin": "North · Counter Sürüm 0.58.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: 0.58.0 Asil yönetim paneli sabitledi; kasa bu sürüme gün kapalıyken geçer. Sabitlemeyi kaldır Sürümü sabitle…"
+ },
+ "kasa, sabit, kişiden": {
+  "ozet": "2a604b1ed4f4a6b2d076083aa655ab7651c49a9ce907cde5b4c4c4d9d8c48331",
+  "metin": "North · Counter Sürüm 0.58.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: 0.58.0 Person Two sabitledi (printer trouble); kasa bu sürümde çalışıyor. Sabitlemeyi kaldır Sürümü sabitle…"
+ },
+ "kasa, sabit, adsız": {
+  "ozet": "e63e0d8bbc8d1b7c6053b59b7b56f203585ff524e1cc63ff05490f0af5b24fea",
+  "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: derleme 580 Sabitlendi; kasa bu sürüme gün kapalıyken geçer. Sabitlemeyi kaldır Sürümü sabitle…"
+ },
+ "kasa, eşleşmeyen": {
+  "ozet": "eda09eb043f374bac2c375c3bdf4c67bf80f79fa7f08dbb9dd80c47a61199942",
+  "metin": "Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Eşleşmemiş kasa Şube kodu panelde bir şubeyle eşleşmiyor; işlem AsilPOS Merkez&#x27;den."
+ },
+ "kasa, eşleşmeyen, adsız": {
+  "ozet": "2c8ecfbbe1aa76d78574924b85b6bc41da186e2221d5bcfcbe053566bcc4a90b",
+  "metin": "Adsız kasa Sürüm 0.60.0 · gün açık · Otomatik Çevrimiçi Güncel Eşleşmemiş kasa Şube kodu panelde bir şubeyle eşleşmiyor; işlem AsilPOS Merkez&#x27;den."
+ },
+ "kasa, eski kurulum": {
+  "ozet": "0e3fb06bf908453adc2bbbc2782fc5b7b9348cf60e959166588ef56bd22c01fa",
+  "metin": "North · Old computer Sürüm 0.60.0 · gün açık · Otomatik · son görülme 18.10.2026 21:30 Çevrimdışı Güncel Eski kurulum Bu şubede daha yakın zamanda görülen bir kasa var; işlemler onun satırında. Bu kurulum artık kullanılmıyorsa AsilPOS Merkez&#x27;den kaldırın."
+ },
+ "kasa, lisans bilgisi yok": {
+  "ozet": "04c7a7702dde131ce728805b4fb539610a89dd2717b59362795a1ac334feb8a7",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans aktif değil"
+ },
+ "kasa, lisans iletisiz": {
+  "ozet": "04c7a7702dde131ce728805b4fb539610a89dd2717b59362795a1ac334feb8a7",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans aktif değil"
+ },
+ "kasa, lisans, etkin": {
+  "ozet": "6f1db1d36eb5bfca3952e2e475ae206966f25e82df687d3fa3e67e3d26fed539",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans etkin"
+ },
+ "kasa, lisans, bitiyor": {
+  "ozet": "d6be8ac68f8fd0c3134a4daa063220ee41342ea5ea97bd871db71fe744cd447c",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans 12 Aralık 2026 tarihinde bitiyor: 3 gün kaldı"
+ },
+ "kasa, lisans, bir gün": {
+  "ozet": "f1ac8d32a981bee064ce76cb03399c87e76a7f7814a38cfdd93b9d260f8f9d0f",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans 1 Mayıs 2027 tarihinde bitiyor: 1 gün kaldı"
+ },
+ "kasa, lisans, tarihli": {
+  "ozet": "e1f810fc06586ea940c90f0a5d767585c3d30c0c179b6c2c18ec337fce03cae9",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans 30 Haziran 2027 tarihine kadar etkin"
+ },
+ "kasa, lisans, deneme": {
+  "ozet": "887d22341b39623de90c7888094cd5aa21713d9eeb7d5316ef24713c1a14668a",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Deneme süresi: 9 gün kaldı"
+ },
+ "kasa, lisans, deneme, bir gün": {
+  "ozet": "56863cf673e676492e26e8009fcbb834441a627b3461140c6acb65d569cb1eea",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Deneme süresi: 1 gün kaldı"
+ },
+ "kasa, lisans, süre, uyarı": {
+  "ozet": "a43ed7e755a7f39b69b575582a1d39d3434638028a027e463cad4eaba3725682",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisansın süresi doldu: 5 gün sonra yeni satış kapanacak"
+ },
+ "kasa, lisans, pasif, uyarı": {
+  "ozet": "7f77a6c7033e96bd61d3961c0fdb3e7fd0f6fa10f8c970f1936180120c9283f7",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans pasif: 1 gün sonra yeni satış kapanacak"
+ },
+ "kasa, lisans, deneme, çevrimdışı": {
+  "ozet": "51887c68891ea2563ef0abcf4605275b03cc29c491ca7f7ddd78ea6d99f3a38e",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Deneme süresi bitti: kasa Merkez&#x27;e ulaşamıyor, satış sürüyor. İnternet gelince lisans denetlenir"
+ },
+ "kasa, lisans, süre, kapalı": {
+  "ozet": "d99a0257120fd423943c8b8d619c2bf4ce398a09d520f29d316c239195010a7e",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisansın süresi doldu: yeni satış kapalı. Kayıtlar ve raporlar açık"
+ },
+ "kasa, lisans, pasif, kapalı": {
+  "ozet": "a3febcd6a8962ce75d86adaaa33f0d1ea87571a0359131fdcd2d357b05bf85c9",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans pasif: yeni satış kapalı. Kayıtlar ve raporlar açık"
+ },
+ "kasa, lisans, tanınmayan": {
+  "ozet": "f52a2a3462f96b6fe73b7c840f365dd97ff34cb9430c899f5016baa3d6b89bee",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Lisans Lisans askıda"
+ },
+ "kasa, engel, panel": {
+  "ozet": "b0c034b375616c05e45e5970099947cd491b201d762b8d2dec71ae93c5cb967b",
+  "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Son sürüm 0.60.0 menünün Asil yönetim panelinden alınmasını bilmiyor; bu dükkânın menüsü bozulmasın diye o sürüm gönderilmez. Daha yeni bir sürüm çıkınca gönderilebilir Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, engel, kip": {
+  "ozet": "2b2a1efdd5ca0c97aab97e4f5d570ad9ffef5683dfce3de48386d9c7351f6425",
+  "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Son sürüm 0.60.0 bu kasanın menü kaynağını (karma, yeni) bilmiyor; bu dükkânın menüsü bozulmasın diye o sürüm gönderilmez. Daha yeni bir sürüm çıkınca gönderilebilir Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, engel, profil": {
+  "ozet": "bcd06a1ec6e3a5f33d06813188bcb11e39991544eca0b30f5de36c116482dc35",
+  "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Son sürüm 0.60.0 bu dükkânın şube profilini (ülke, para birimi, vergi) bilmiyor; tutarlar ve vergi yanlış görünmesin diye o sürüm gönderilmez. Daha yeni bir sürüm çıkınca gönderilebilir Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, engel, tanınmayan": {
+  "ozet": "18f9cac50e8810effade6b069d636143575f1d1a63825ec73bc5fe2e4340af61",
+  "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Bu sürüm bugün gönderilmez Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Güncel": {
+  "ozet": "56e6a84525ad6200a0c19e8c2918a3d47ff979919089eca874cfcd5285e5a89f",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Güncel Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Gün sonunda kurulacak": {
+  "ozet": "d90d327de0a8365941e46d33d55f4afbbccc95b10c18a7c7d220ddc2c14488d3",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Gün sonunda kurulacak Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Şimdi kuruluyor": {
+  "ozet": "71e250daff1638292cb848a358fd874e2582386ab321acd527092fb9c4960e1f",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Şimdi kuruluyor Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Kasada seçim bekliyor": {
+  "ozet": "16e69e481e593a302f635e63c006bc629d3e0b59df5929d7d4b991181bc9b1b1",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Kasada seçim bekliyor Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Kuruldu": {
+  "ozet": "44f873044598d8199633bc94cd21f94954ac1d59e213467f7acbed1e9db82845",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Kuruldu Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, İndiriliyor": {
+  "ozet": "95d2e2aab5dd0aa099fe51cd07b6c31325c4b2b91d73780f0617c9dae3611164",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: İndiriliyor Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Gün kapanınca kurulacak": {
+  "ozet": "8c090579166c757be9cd93180917b22e15666830d62418ff64039ed42ed87403",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Gün kapanınca kurulacak Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Kuruluyor": {
+  "ozet": "3bcb18b28d86691c3d568c44fd7ed7581dcc1a92e453279153277c9dc1be60a5",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Kuruluyor Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Yeni sürüm deneniyor": {
+  "ozet": "6bc1896c93426823843886f988526fe75a2ac7301c8472b053b2677e0b9e302c",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Yeni sürüm deneniyor Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Sorun çıktı, eski sürüme döndü": {
+  "ozet": "c5c8d907d6657983c5144241a557719282db17823455afe4f5ae65d1c5bcc1f6",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Sorun çıktı, eski sürüme döndü Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Sorun çıktı": {
+  "ozet": "67bad998260c029fc10c7f9daf2d02e243885d097f4fb9e7dd00961559e16858",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Sorun çıktı Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Güncelleme kapalı": {
+  "ozet": "4ec242e6d8ed2751381506834f30e63dd0c334e7ee2a1697f68affb6145ac2b3",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Güncelleme kapalı Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Durum bilinmiyor": {
+  "ozet": "3733e7b7a69461f9089d13e6b44b4ba72c47281316fafaf938f8691ff227d4f7",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Durum bilinmiyor Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, güncelleme, Kasa bugün meşgul": {
+  "ozet": "348b6831fa3e511e87d354554145645824484847faee15ab3e8b4d3f21046a69",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Kasadaki güncelleme: Kasa bugün meşgul Şimdi güncelle Sürümü sabitle…"
+ },
+ "kasa, kanal okunmadı": {
+  "ozet": "5c6a7554bac9a56733eaaff9f9d43ddf889118102285e889aba8bbbd0845e00c",
+  "metin": "North · Counter Sürüm 0.60.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Şimdi güncelle"
+ },
+ "satır, geride": {
+  "ozet": "b9d5be2d18f478e9e48f5530156f7f0c9967a184328734cac82b2acb33376b8f",
+  "metin": "North · Counter Sürüm 0.50.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Yeni sürüm: 0.60.0 Güncelleme istendi Şimdi güncelle Sürümü sabitle…"
+ },
+ "satır, kanal okunmadı": {
+  "ozet": "9bfbd70a81ba94ed8254ed1688796e838eb306c1ee851b55a4e46bd1ef2abbb2",
+  "metin": "North Sürüm derleme 500 Çevrimiçi Şimdi güncelle Sürümü sabitle…"
+ },
+ "satır, sabit": {
+  "ozet": "a3ace08920d9542241f5b263be1d0df4d97b3958d85fb7cba40d564375435659",
+  "metin": "North · Counter Sürüm 0.58.0 · gün açık · Otomatik · son görülme 25.11.2026 09:29 Çevrimiçi Sabit: 0.58.0 Asil yönetim paneli sabitledi; kasa bu sürüme gün kapalıyken geçer. Sabitlemeyi kaldır Sürümü sabitle…"
+ },
+ "satır, adsız": {
+  "ozet": "a52dbd349fc1afd2be1051b4d1eb476d8f33c7cc3b291a0c9bf26a19972432ab",
+  "metin": "North Sürüm bilinmiyor · gün açık · baska · son görülme 25.11.2026 09:29 Çevrimiçi Güncel Şimdi güncelle Sürümü sabitle…"
+ }
+}

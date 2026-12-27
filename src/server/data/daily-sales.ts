@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 
+import { urunBaglanir } from "@/lib/ad-esleme";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import { getDb, schema as s, type DB } from "@/server/db";
 
@@ -77,9 +78,12 @@ export async function dailyBranchSalesFrom(db: Pick<DB, "select">, from: string,
 
 /**
  * "Eski ürün: tahmini maliyetle bırak" denmiş POS adlarının anahtarları (pos_mappings.legacy, anahtar posMatchKey; yalnız okur).
- * Bu adlar ürüne bağlı değildir ama "eşleşmeyen" sayılmaz (Satışlar'daki gibi): Ayarlar › AsilPOS kartı ve asistan sayımı süzer
+ * Bu adlar ürüne bağlı değildir ama "eşleşmeyen" sayılmaz (Satışlar'daki gibi): Ayarlar › AsilPOS kartı ve asistan sayımı süzer.
+ * `sube`: satırları okunan şube; işaret Türkiye'nin ad hafızasındandır, yabancı para birimli şubede boş küme (P7:
+ * src/lib/ad-esleme.ts)
  */
-export async function legacyPosKeys(db: Pick<DB, "select">): Promise<Set<string>> {
+export async function legacyPosKeys(db: Pick<DB, "select">, sube: { currency?: string | null } | null | undefined): Promise<Set<string>> {
+  if (!urunBaglanir(sube)) return new Set();
   const rows = await db.select({ posName: s.posMappings.posName }).from(s.posMappings).where(eq(s.posMappings.legacy, true));
   return new Set(rows.map((r) => posMatchKey(r.posName)));
 }

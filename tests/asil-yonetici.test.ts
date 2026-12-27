@@ -280,7 +280,7 @@ test("ekranlar (K-C): ladmin'de asıl yönetici işleri salt okunur, yerinde tek
   assert.match(not, /\{href \? \(/);
   assert.doesNotMatch(not, /onClick=/, "sunucu ve istemci bileşenleri birlikte kullanır (işlev prop'u yok)");
   assert.ok(existsSync(join(ROOT, "src/components/sube-ekleme/sube-ekleme-client.tsx")));
-  const client = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
+  const client = turkceKaynak("src/components/sube-ekleme/sube-ekleme-client.tsx");
   // Kurulu kasada önce onay (ekranın ve sunucunun sorusu), sonuç penceresi istenen bilgilerle
   assert.match(client, /yeniKurulumOnayi\(d\)/);
   assert.match(client, /r\.error\.startsWith\(YENI_KURULUM_ONEKI\)/);

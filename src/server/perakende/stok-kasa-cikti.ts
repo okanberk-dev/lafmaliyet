@@ -39,6 +39,8 @@ export interface CiktiSatiri {
   karar: string | null;
   fark: number | null;
   beklenen: number | null;
+  /** Bölüm sayımında kasanın sayım anında deponun tamamında beklediği adet; öbür belgelerde boş */
+  kasaBekledi: number | null;
   uygulanmadi: string | null;
 }
 
@@ -62,6 +64,7 @@ export async function ciktiSatirlari(tx: Pick<Tx, "select">, belgeler: readonly 
       karar: sr.karar,
       fark: sr.fark,
       beklenen: sr.beklenen,
+      kasaBekledi: sql<number | null>`coalesce(${sr.bolumHesabi}->>'duzeltilen', ${sr.bolumHesabi}->>'beklenen')::int`,
       uygulanmadi: sr.uygulanmadi,
     })
     .from(sr)
@@ -84,8 +87,9 @@ function satirlari(b: Belge, rows: readonly CiktiSatiri[]): { satirlar: unknown[
       satirlar: rows.filter((r) => !r.sayilmadi && (r.ilk ?? r.son)).map((r) => [r.urunId, r.barkod, r.sku, r.sayilan, ms(r.ilk ?? r.son), ms(r.son ?? r.ilk)]),
     };
   }
-  // Onaylı sayım: yalnız onaylanan satırlar (sayılan, kasada karşılığı olan, reddedilmemiş, farkı gelmiş); sıfırlanacaklar ayrı
-  const satirlar = rows.filter((r) => !r.sayilmadi && !r.kasadaYok && r.karar !== "ret" && r.fark !== null).map((r) => [r.urunId, r.barkod, r.sku, r.sayilan, ms(r.ilk ?? r.son), r.fark]);
+  // Onaylı sayım: yalnız onaylanan satırlar (sayılan, kasada karşılığı olan, reddedilmemiş, farkı gelmiş); sıfırlanacaklar ayrı.
+  // Bölüm sayımının adedi yalnız bölümlerinkidir: kasaya deponun yeni toplamı (beklenen + fark) gider
+  const satirlar = rows.filter((r) => !r.sayilmadi && !r.kasadaYok && r.karar !== "ret" && r.fark !== null).map((r) => [r.urunId, r.barkod, r.sku, r.kasaBekledi === null ? r.sayilan : r.kasaBekledi + r.fark!, ms(r.ilk ?? r.son), r.fark]);
   if (b.sayilmayanlar !== "sifirla") return { satirlar };
   return { satirlar, sifirla: rows.filter((r) => r.sayilmadi && r.karar !== "ret" && r.beklenen !== null).map((r) => [r.urunId, r.barkod, r.sku, r.beklenen]) };
 }

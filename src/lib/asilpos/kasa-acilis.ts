@@ -3,12 +3,14 @@
 // (POST /api/asilpos/acilis/bagla) ve ilk personelin PIN'lerini aldığını onaylar (POST /api/asilpos/acilis/teslim).
 // Kasası kurulu şube seçilemez; bilgisayar değişikliği yalnız asıl yöneticinin "Kasayı serbest bırak"ıyla (Yönetim
 // konsolu › Şubeler ve kasalar; ladmin'de yok). Kasaya giden metinler adres yazmaz, "Yönetim konsolu" der
-// (docs/planlar/yonetim-konsolu.md). Kurallar ve metinler burada; bu dosya saf (tests/kasa-acilis.test.ts). Sunucu
-// tarafı src/server/asilpos/acilis.ts.
+// (docs/planlar/yonetim-konsolu.md) ve Türkçe kalır; konsolun gösterdiği sözler okuyanın dilinde (kasa-acilis-metin.ts).
+// Kurallar burada; bu dosya saf (tests/kasa-acilis.test.ts). Sunucu tarafı src/server/asilpos/acilis.ts.
 
 import { VARSAYILAN_DIL, type Dil } from "../dil";
 import { kasaAcilisEpostaMetin } from "../hesap-eposta-metin";
 import { asilposDurumMetin } from "./durum-metin";
+import { ilkPersonelRet, ilkPersonelRolu } from "./ilk-personel-metin";
+import { kasaAcilisMetin } from "./kasa-acilis-metin";
 import type { KasaDurumu } from "./kasa-durumu";
 
 /** Belirtecin amacı (imzalı kısa ömürlü belirteç; src/server/auth/session.ts) ve ömrü */
@@ -23,14 +25,12 @@ export const ACILIS_YOLLARI = {
 } as const;
 
 /** Ret ve not cümleleri (kasa ekranda `mesaj`ı gösterir) */
-export const YALNIZ_ASIL_ACAR = "Kasayı yalnız asıl yönetici açar";
-export const KURULU_NEDEN = "Kurulu: değiştirmek için Yönetim konsolu";
-export const OTURUM_DOLDU = "Giriş süresi doldu ya da hesap değişti; yeniden giriş yapın";
-export const IKI_ADIM_GEREKLI = "İki adımlı doğrulama kodunu girin";
-export const IKI_ADIM_KURULMALI = "Bu hesapta iki adımlı doğrulama zorunlu: önce Asil yönetim paneli › Hesabım'dan kurun";
+export const YALNIZ_ASIL_ACAR = "Kasayı yalnız asıl yönetici açar"; // dil-sabit: kasaya giden söz
+export const KURULU_NEDEN = "Kurulu: değiştirmek için Yönetim konsolu"; // dil-sabit: kasaya giden söz
+export const OTURUM_DOLDU = "Giriş süresi doldu ya da hesap değişti; yeniden giriş yapın"; // dil-sabit: kasaya giden söz
+export const IKI_ADIM_GEREKLI = "İki adımlı doğrulama kodunu girin"; // dil-sabit: kasaya giden söz
+export const IKI_ADIM_KURULMALI = "Bu hesapta iki adımlı doğrulama zorunlu: önce Asil yönetim paneli › Hesabım'dan kurun"; // dil-sabit: kasaya giden söz
 
-/** "Kasayı serbest bırak" penceresinin onay cümlesi */
-export const SERBEST_ONAY = "Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir.";
 /**
  * Son bu kadar günde gün sonu gelen şube canlı sayılır: serbest bırakma ve Yönetim konsolunun yıkıcı şube işlemleri
  * (kapatma, silme, kasa programı, kasa anahtarı) uyarıyı belirgin gösterir
@@ -144,10 +144,13 @@ export function buKasaMi(o: { kayit: KasaKaydi | null; kimlik: string; imzaSubes
 }
 
 /** 409 `zaten_kurulu`'nun cümlesi */
-export const zatenKuruluMesaji = (ad: string) => `${ad} şubesinde kurulu bir kasa var. Bilgisayar değişecekse Yönetim konsolu › Şubeler ve kasalar › Kasayı serbest bırak.`;
+export const zatenKuruluMesaji = (ad: string) =>
+  // dil-sabit: kasaya giden söz
+  `${ad} şubesinde kurulu bir kasa var. Bilgisayar değişecekse Yönetim konsolu › Şubeler ve kasalar › Kasayı serbest bırak.`;
 
 /** 409 `sube_hazir_degil`'in cümlesi: ModPOS şubesi kasa kurulumu için hazırlanmadı */
 export const hazirDegilMesaji = (ad: string) =>
+  // dil-sabit: kasaya giden söz
   `${ad} şubesinin kasa programı eski kasa ve şube kasa kurulumu için hazırlanmadı: Yönetim konsolu › Şubeler ve kasalar › Bilgisayara kur`;
 
 /** Asıl yöneticiye giden e-postanın konusu */
@@ -157,9 +160,9 @@ export const baglandiKonusu = (ad: string) => kasaAcilisEpostaMetin.tr.baglandiK
 
 /** Kasadaki roller: Patron, Müdür, Barista (kasada `kasiyer`, "Kasiyer / Barista"); AsilPOS shared/permissions.ts */
 export const ILK_PERSONEL_ROLLERI = [
-  { rol: "patron", etiket: "Patron" },
-  { rol: "mudur", etiket: "Müdür" },
-  { rol: "kasiyer", etiket: "Barista" },
+  { rol: "patron", etiket: ilkPersonelRolu.tr.patron },
+  { rol: "mudur", etiket: ilkPersonelRolu.tr.mudur },
+  { rol: "kasiyer", etiket: ilkPersonelRolu.tr.kasiyer },
 ] as const;
 
 export type IlkPersonelRolu = (typeof ILK_PERSONEL_ROLLERI)[number]["rol"];
@@ -171,7 +174,8 @@ export interface IlkPersonel {
   dil?: Dil;
 }
 
-export const rolEtiketi = (rol: IlkPersonelRolu) => ILK_PERSONEL_ROLLERI.find((r) => r.rol === rol)!.etiket;
+/** Rolün adı okuyanın dilinde (işlem geçmişine dil verilmeden, Türkçe yazılır) */
+export const rolEtiketi = (rol: IlkPersonelRolu, dil: Dil = VARSAYILAN_DIL) => ilkPersonelRolu(dil)[rol];
 
 /**
  * Kasanın deneme dönemindeki örnek PIN'leri (AsilPOS server/db/seed.ts DEMO_USERS): giriş ekranında herkese görünür,
@@ -180,33 +184,34 @@ export const rolEtiketi = (rol: IlkPersonelRolu) => ILK_PERSONEL_ROLLERI.find((r
 export const ORNEK_PINLER: readonly string[] = ["1897", "2468", "1111", "2222", "3333"];
 export const ILK_PERSONEL_AD_MAX = 40;
 
-/** PIN'in hatası: 4-6 rakam, örnek PIN ya da tek rakamın tekrarı olamaz. Hata metni PIN'i içermez */
-export function pinHatasi(pin: string): string | null {
-  if (!/^\d{4,6}$/.test(pin)) return "PIN 4-6 rakam olmalı";
-  if (ORNEK_PINLER.includes(pin)) return "Bu PIN kasanın deneme dönemindeki örnek PIN'i, herkes biliyor: başka bir PIN seçin";
-  if (/^(\d)\1+$/.test(pin)) return "Tek rakamın tekrarı olan PIN kolay tahmin edilir: başka bir PIN seçin";
+/** PIN'in kırdığı kural (cümlesi ilkPersonelRet'te): 4-6 rakam, örnek PIN ya da tek rakamın tekrarı olamaz */
+export function pinHatasi(pin: string): "pinBicimi" | "pinOrnek" | "pinTekrar" | null {
+  if (!/^\d{4,6}$/.test(pin)) return "pinBicimi";
+  if (ORNEK_PINLER.includes(pin)) return "pinOrnek";
+  if (/^(\d)\1+$/.test(pin)) return "pinTekrar";
   return null;
 }
 
 /**
- * İlk personel listesinin hatası (null: geçerli). Her satır ya boş ya da ad + PIN; en az bir satır dolu; her rol bir
- * kez; PIN'ler birbirinden farklı (kasada PIN tekil). Metin PIN'i içermez
+ * İlk personel listesinin hatası (null: geçerli). Her satır ya boş ya da ad + PIN; en az bir satır dolu; her rol bir kez;
+ * PIN'ler birbirinden farklı (kasada PIN tekil). Metin PIN'i içermez. Türkçe döner, ekran `cozHata` ile yazar
  */
 export function ilkPersonelHatasi(list: readonly { rol: string; ad: string; pin: string }[]): string | null {
-  if (!list.length) return "En az bir kişinin adını ve PIN'ini yazın";
+  const m = ilkPersonelRet.tr;
+  if (!list.length) return m.bos;
   const seen = new Set<string>();
   const pins = new Set<string>();
   for (const p of list) {
     const r = ILK_PERSONEL_ROLLERI.find((x) => x.rol === p.rol);
-    if (!r) return "Rol tanınmadı";
-    if (seen.has(p.rol)) return `${r.etiket} iki kez yazılmış`;
+    if (!r) return m.rolYok;
+    if (seen.has(p.rol)) return m.ikiKez(r.etiket);
     seen.add(p.rol);
     const ad = p.ad.trim();
-    if (!ad) return `${r.etiket}: ad gerekli`;
-    if (ad.length > ILK_PERSONEL_AD_MAX) return `${r.etiket}: ad en çok ${ILK_PERSONEL_AD_MAX} karakter`;
+    if (!ad) return m.adGerekli(r.etiket);
+    if (ad.length > ILK_PERSONEL_AD_MAX) return m.adUzun(r.etiket);
     const h = pinHatasi(p.pin);
-    if (h) return `${r.etiket}: ${h}`;
-    if (pins.has(p.pin)) return "Üç PIN birbirinden farklı olmalı";
+    if (h) return m[h](r.etiket);
+    if (pins.has(p.pin)) return m.pinAyni;
     pins.add(p.pin);
   }
   return null;
@@ -279,9 +284,5 @@ export function ilkPersonelDurumu(k: IlkPersonelKaydi | null): IlkPersonelDurumu
   return k.gonderildi ? "gonderildi" : "yok";
 }
 
-export const ILK_PERSONEL_ETIKET: Record<IlkPersonelDurumu, string> = {
-  yok: "İlk personel ayarlı değil",
-  ayarli: "İlk personel ayarlı",
-  gonderildi: "İlk personel kasaya gönderildi",
-  teslim: "İlk personel teslim edildi",
-};
+/** Durumun adı okuyanın dilinde */
+export const ilkPersonelEtiketi = (durum: IlkPersonelDurumu, dil: Dil = VARSAYILAN_DIL) => kasaAcilisMetin(dil).personel[durum];

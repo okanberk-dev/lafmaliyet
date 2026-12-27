@@ -1,0 +1,167 @@
+{
+ "seçimin adı, hepsi": "Bütün şubeler",
+ "yalnız şubeleri, hepsi": "bütün şubeleri",
+ "onay, hepsi, 0 bağlantı": {
+  "baslik": "Bütün şubeleri görsün mü?",
+  "govde": "Person 2 bütün şubeleri ve işletme geneli ekranları görecek; başka işletmelerin şubeleri de buna dahil. Açık oturumları kapanır.",
+  "dugme": "Bütün şubeleri ver",
+  "tehlike": true
+ },
+ "onay, hepsi, 1 bağlantı": {
+  "baslik": "Bütün şubeleri görsün mü?",
+  "govde": "Person 2 bütün şubeleri ve işletme geneli ekranları görecek; başka işletmelerin şubeleri de buna dahil. Açık oturumları kapanır.",
+  "dugme": "Bütün şubeleri ver",
+  "tehlike": true
+ },
+ "onay, hepsi, 3 bağlantı": {
+  "baslik": "Bütün şubeleri görsün mü?",
+  "govde": "Person 2 bütün şubeleri ve işletme geneli ekranları görecek; başka işletmelerin şubeleri de buna dahil. Açık oturumları kapanır.",
+  "dugme": "Bütün şubeleri ver",
+  "tehlike": true
+ },
+ "seçimin adı, yok": "hiçbir şube",
+ "yalnız şubeleri, yok": "yalnız hiçbir şube şubelerini",
+ "işletme geneli, yok": "İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil.",
+ "onay, yok, 0 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız hiçbir şube şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, yok, 1 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız hiçbir şube şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, yok, 3 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız hiçbir şube şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "seçimin adı, bir": "North",
+ "yalnız şubeleri, bir": "yalnız North şubesini",
+ "işletme geneli, bir": "İşletme geneli ekranlar kapalı kalır: South ve West seçili değil.",
+ "onay, bir, 0 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North şubesini görecek. Açık oturumları kapanır, yeniden giriş yapar.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, bir, 1 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North şubesini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, bir, 3 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North şubesini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "seçimin adı, iki": "North ve South",
+ "yalnız şubeleri, iki": "yalnız North ve South şubelerini",
+ "işletme geneli, iki": "İşletme geneli ekranlar kapalı kalır: West seçili değil.",
+ "onay, iki, 0 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North ve South şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, iki, 1 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North ve South şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, iki, 3 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North ve South şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "seçimin adı, üç": "North, South ve West",
+ "yalnız şubeleri, üç": "yalnız North, South ve West şubelerini",
+ "işletme geneli, üç": "İşletme geneli ekranlar (ürün kataloğu, tedarikçiler, cari, vergi, nakit planı) açık: Türk lirası şubelerinin hepsi seçili.",
+ "onay, üç, 0 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North, South ve West şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, üç, 1 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North, South ve West şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, üç, 3 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız North, South ve West şubelerini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "seçimin adı, yurt dışı": "Abroad",
+ "yalnız şubeleri, yurt dışı": "yalnız Abroad şubesini",
+ "işletme geneli, yurt dışı": "İşletme geneli ekranlar kapalı kalır: North, South ve West seçili değil.",
+ "onay, yurt dışı, 0 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız Abroad şubesini görecek. Açık oturumları kapanır, yeniden giriş yapar.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, yurt dışı, 1 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız Abroad şubesini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "onay, yurt dışı, 3 bağlantı": {
+  "baslik": "Person 2: şubeleri değişsin mi?",
+  "govde": "Person 2 yalnız Abroad şubesini görecek. Açık oturumları kapanır, yeniden giriş yapar. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+  "dugme": "Şubeleri kaydet",
+  "tehlike": false
+ },
+ "kapanan bağlantı 0": "",
+ "şubeden çıkar 0": "Person 2 artık North şubesini görmeyecek; öbür şubesi (South) kalır. Açık oturumları kapanır.",
+ "şubeden çıkar, iki şubesi kalır 0": "Person 2 artık North şubesini görmeyecek; öbür şubeleri (South, West) kalır. Açık oturumları kapanır.",
+ "şubeyle sınırla 0": "Person 3 şu an bütün şubeleri görüyor. Onaylarsanız yalnız North şubesini görecek; öbür şubeler ve işletme geneli ekranlar ona kapanır. Açık oturumları kapanır.",
+ "kapanan bağlantı 1": "Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+ "şubeden çıkar 1": "Person 2 artık North şubesini görmeyecek; öbür şubesi (South) kalır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+ "şubeden çıkar, iki şubesi kalır 1": "Person 2 artık North şubesini görmeyecek; öbür şubeleri (South, West) kalır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+ "şubeyle sınırla 1": "Person 3 şu an bütün şubeleri görüyor. Onaylarsanız yalnız North şubesini görecek; öbür şubeler ve işletme geneli ekranlar ona kapanır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 1 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+ "kapanan bağlantı 3": "Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+ "şubeden çıkar 3": "Person 2 artık North şubesini görmeyecek; öbür şubesi (South) kalır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+ "şubeden çıkar, iki şubesi kalır 3": "Person 2 artık North şubesini görmeyecek; öbür şubeleri (South, West) kalır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+ "şubeyle sınırla 3": "Person 3 şu an bütün şubeleri görüyor. Onaylarsanız yalnız North şubesini görecek; öbür şubeler ve işletme geneli ekranlar ona kapanır. Açık oturumları kapanır. Artık görmeyeceği şubelerin hesaplarına açılmış 3 davet ya da parola bağlantısı da kapanır; gerekirse yenisini gönderin.",
+ "kapanan şube 0": null,
+ "kapanan şube 1": "Bu şube Person 2 adlı yöneticinin tek açık şubesi: şube kapanınca bu yönetici giriş yapamaz.",
+ "kapanan şube 2": "Bu şube Person 2 ve Person 4 adlı yöneticilerin tek açık şubesi: şube kapanınca bu yöneticiler giriş yapamaz.",
+ "e-posta true true": {
+  "acik": true,
+  "etiket": "Açık",
+  "ozet": "Panel e-posta gönderebiliyor: parola sıfırlama, güvenlik uyarıları, sabah e-postası ve raporlar gidiyor.",
+  "gonderen": "Gönderen adresi ortamda tanımlı (EMAIL_FROM)."
+ },
+ "e-posta true false": {
+  "acik": true,
+  "etiket": "Açık",
+  "ozet": "Panel e-posta gönderebiliyor: parola sıfırlama, güvenlik uyarıları, sabah e-postası ve raporlar gidiyor.",
+  "gonderen": "Gönderen adresi ortamda tanımlı değil (EMAIL_FROM): Ödemeler & hatırlatıcılar › Gönderim ayarları'ndaki adres, o da yoksa bildirim@laffogato.net kullanılır."
+ },
+ "e-posta false true": {
+  "acik": false,
+  "etiket": "Kapalı",
+  "ozet": "Panel e-posta gönderemiyor (RESEND_API_KEY tanımlı değil). Şunlar çalışmaz:",
+  "gonderen": "Gönderen adresi ortamda tanımlı (EMAIL_FROM)."
+ },
+ "e-posta false false": {
+  "acik": false,
+  "etiket": "Kapalı",
+  "ozet": "Panel e-posta gönderemiyor (RESEND_API_KEY tanımlı değil). Şunlar çalışmaz:",
+  "gonderen": "Gönderen adresi ortamda tanımlı değil (EMAIL_FROM): Ödemeler & hatırlatıcılar › Gönderim ayarları'ndaki adres, o da yoksa bildirim@laffogato.net kullanılır."
+ },
+ "parola kodları": "Asil yönetim paneli: parola kurtarma kodları\nHesap: person1@ornek.com\n\nParolanızı unutursanız Yönetim konsolunun giriş sayfasındaki \"Parolamı unuttum\" ile bu kodlardan biriyle yeni parola belirleyin.\nHer kod bir kez çalışır. Yeni kodlar oluşturulunca bunlar geçersiz olur. Güvenli bir yerde saklayın.\n\nabcde-fghjk\nmnpqr-stuvw\n"
+}

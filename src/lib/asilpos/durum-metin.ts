@@ -188,7 +188,7 @@ export const asilposDurumMetin = katalog("AsilPOS bağlantısının durumu", {
         `${cogul(n, "day", "days")} without an end of day: ${gunler}${dahasi > 0 ? ` and ${dahasi} more` : ""}. In AsilPOS, look at the outbox under Admin › Website and Asil panel (Admin › Asil panel on a till with no website); a rejected day is sent again with Till › Past days › Z report › Send.`,
     },
     uc: {
-      uzaktan: "Remote console",
+      uzaktan: "AsilPOS Uzaktan",
       sinanmadi: "not tested yet",
       kabul: "accepts the key",
       oncekiOlarak: "accepts the panel’s key only as the previous value",
@@ -218,10 +218,10 @@ export const asilposDurumMetin = katalog("AsilPOS bağlantısının durumu", {
       istendi: (surum) => `Update requested${parantez(surum)}: the till installs it while the day is closed; if the day is open, once it is closed.`,
       guncel: "The till is already on the latest version.",
       kip: "The latest version doesn’t support this till’s menu mode; the update wasn’t sent.",
-      sabit: "The till is pinned to a version; to update it, unpin it first.",
-      gonderilmedi: "The remote console didn’t send the update.",
+      sabit: "The till is pinned to a version; to update it, remove the pin first.",
+      gonderilmedi: "AsilPOS Uzaktan didn’t send the update.",
       sabitlendi: (surum) => `Version pinned${parantez(surum)}, waiting for the till: it applies this the next time it connects; if it isn’t on that version, it installs it while the day is closed.`,
-      sabitKalkti: "Version unpinned: the till goes back to normal updates.",
+      sabitKalkti: "Pin removed: the till goes back to normal updates.",
     },
   },
 });

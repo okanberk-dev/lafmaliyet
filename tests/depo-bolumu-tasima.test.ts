@@ -38,6 +38,8 @@ import {
   TASIMA_SATIR_EN_COK,
   tasimaToplami,
   tasinabilir,
+  yerSayimda,
+  type TasimaSayimi,
 } from "../src/lib/perakende/depo-bolumu";
 import { depoBolumuHatasi, depoBolumuMetinleri } from "../src/lib/perakende/depo-bolumu-metin";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
@@ -129,7 +131,7 @@ test("metinler: iki dilde; adet ve tekil çoğul; ret cümlesi ekranın dilinde"
   assert.deepEqual([tr.tasima.baslik, en.tasima.baslik], ["Bölümler arası taşıma", "Move between sections"]);
   assert.deepEqual([tr.tasima.tasindi(12), en.tasima.tasindi(12)], ["12 adet taşındı", "12 moved"]);
   assert.equal(en.tasima.bekleyen(1), "1 document is waiting for the till: 10 minutes at most while it is on, otherwise when it is switched on");
-  assert.equal(en.tasima.gizli(2), "2 products aren't shown because a count is open");
+  assert.deepEqual([tr.tasima.gizli, en.tasima.gizli], ["Sayım sürüyor: sayılan ürünler burada görünmez", "A count is open: products being counted aren't shown here"]);
   assert.equal(tr.tasima.bekleyen(1), "1 belge kasayı bekliyor: kasa açıksa en çok 10 dakika, kapalıysa açılınca");
   // Ürün adı ve adet taşıyan retler kodla değil kalıpla çevrilir
   for (const [t, e] of [
@@ -217,8 +219,11 @@ test("geri alma: aynı liste yeni kimlikle ters yönde; arşivdeki bölüme ya d
   const b = (kaynakBolumId: number | null, hedefBolumId: number | null, depoId = 1) => ({ girdi: bolumTasiSemasi.parse(istek({ depoId, kaynakBolumId, hedefBolumId })), kaynakAd: kaynakBolumId && `K${kaynakBolumId}`, hedefAd: hedefBolumId && `H${hedefBolumId}` }) as Parameters<typeof geriAlma>[0];
   const ilk = b(null, 2);
   const geri = geriAlma(ilk, DEPOLAR, YENI);
-  assert.deepEqual(geri, { girdi: { ...ilk.girdi, islemId: YENI, kaynakBolumId: 2, hedefBolumId: null }, kaynakAd: "H2", hedefAd: null });
-  assert.deepEqual(geriAlma(geri!, DEPOLAR, KIMLIK), ilk);
+  assert.deepEqual(geri, { girdi: { ...ilk.girdi, islemId: YENI, kaynakBolumId: 2, hedefBolumId: null }, kaynakAd: "H2", hedefAd: null, geri: true });
+  assert.deepEqual(geriAlma(geri!, DEPOLAR, KIMLIK), { ...ilk, geri: true });
+  assert.deepEqual(bekleyenTasimaOku(JSON.stringify(geri)), geri, "sayfa yenilenince de geri alma olduğu bilinir");
+  const okundu = "2026-12-27T09:00:00.000Z";
+  assert.equal(geriAlma({ ...ilk, girdi: { ...ilk.girdi, okundu } }, DEPOLAR, YENI)!.girdi.okundu, okundu);
   assert.ok(geriAlma(b(2, null), DEPOLAR, YENI));
   assert.equal(geriAlma(b(4, 2), DEPOLAR, YENI), null, "arşivdeki bölüm hedef olmaz");
   assert.equal(geriAlma(b(6, null, 3), DEPOLAR, YENI), null, "arşivdeki deponun bölümü hedef olmaz");
@@ -226,4 +231,13 @@ test("geri alma: aynı liste yeni kimlikle ters yönde; arşivdeki bölüme ya d
   const duzeltme = b(2, null);
   duzeltme.girdi.duzeltme = { urunId: 7, adet: 3 };
   assert.equal(geriAlma(duzeltme, DEPOLAR, YENI), null, "düzeltmenin taşıdığı adet eksiği kapattı, Bölümsüz'de geri alınacak mal yok");
+});
+
+test("açık sayım hangi yerleri kapatır: bölüm sayımı kendi bölümlerini ve Bölümsüz'ü, tam sayım ve sayan kişi hepsini", () => {
+  const yerler = [null, 1, 2, 3];
+  const kapali = (s: TasimaSayimi | null | undefined) => yerler.filter((x) => yerSayimda(s, x));
+  assert.deepEqual([kapali(null), kapali(undefined)], [[], []]);
+  assert.deepEqual(kapali({ id: 7, bolumler: [1, 3] }), [null, 1, 3]);
+  assert.deepEqual(kapali({ id: 7, bolumler: [] }), [null]);
+  assert.deepEqual(kapali({ id: 7, bolumler: null }), yerler);
 });
