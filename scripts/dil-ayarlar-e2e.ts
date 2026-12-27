@@ -6,6 +6,8 @@
  *    sayı yok; 1280, 768 ve 320 px'te yatay taşma ve kırpılan düğme yok.
  * 2. Türkçe: aynı gezinti. `E2E_ONCEKI` verilirse önceki derlemeyle satır satır aynı.
  * Düğmelere basılırken sunucuya giden yazımlar tarayıcıda durdurulur: gezinti kayıt değiştirmez, iki derleme aynı kaydı görür.
+ * Girişler geçmişe yazılır: her turda önce bütün oturumlar açılır, sonra örnek kayıtlar yeniden yazılır. Düğmeler üç oturuma bölünür,
+ * iki derleme yan yana gezilir; süre kısalır, basılan düğmeler aynıdır.
  *
  *   dropdb --if-exists lm_ayarlar_e2e && createdb lm_ayarlar_e2e
  *   DATABASE_URL=postgres://localhost/lm_ayarlar_e2e npx tsx scripts/predeploy.ts
@@ -36,6 +38,8 @@ const PORT = Number(process.env.E2E_PORT ?? 3971);
 const EKRAN = process.env.E2E_EKRAN?.trim() || null;
 const ONCEKI = process.env.E2E_ONCEKI?.trim() || null;
 const YOL = "/panel/ayarlar";
+/** Düğmeli sayfanın düğmeleri bu kadar oturuma bölünür (0, 3, 6 … · 1, 4, 7 … · 2, 5, 8 …) */
+const SERIT = 3;
 
 let adim = 0;
 const hatalar: string[] = [];
@@ -93,12 +97,17 @@ interface Gezi {
   dugmeler?: boolean;
 }
 
-async function gez(b: Baglam, base: string, dil: "tr" | "en", g: Gezi, parola: string, bak: Bak, gorulen: Gorulen): Promise<void> {
+async function oturumAc(b: Baglam, base: string, dil: "tr" | "en", g: Gezi, parola: string): Promise<Sayfa> {
   await b.addCookies([{ name: BRANCH_COOKIE, value: g.kapsam, url: base }]);
   const s = await b.newPage();
   s.on("pageerror", (e: Error) => denetle(false, `${dil} ${g.ad} sayfa hatası: ${e.message}`));
   await s.goto(`${base}/giris`, { waitUntil: "networkidle" });
   await girisYap(s, g.eposta, parola);
+  return s;
+}
+
+/** `serit`: düğmelerden bu oturuma düşenler; sayfanın kendisini ilk oturum okur */
+async function gez(b: Baglam, s: Sayfa, base: string, dil: "tr" | "en", g: Gezi, serit: number, bak: Bak, gorulen: Gorulen): Promise<void> {
   let durdur = false;
   await (b as unknown as Yonlendirme).route("**/*", async (r) => (durdur && r.request().method() === "POST" ? r.abort() : r.continue()));
   const oku = async (ad: string) => {
@@ -115,12 +124,13 @@ async function gez(b: Baglam, base: string, dil: "tr" | "en", g: Gezi, parola: s
   };
   await ac(1280);
   denetle((await s.evaluate<string>("document.documentElement.lang")) === dil, `${dil} ${g.ad}: html[lang]`);
-  await oku(g.ad);
+  const once = new Set(await s.evaluate<string[]>(OKU));
+  if (serit === 0) await oku(g.ad);
   if (!g.dugmeler) return;
-  const once = new Set(gorulen.get(g.ad));
+  if (serit === 0) await ac(1280);
   const adlar = await s.evaluate<string[]>(`${DUGMELER}.map((e) => (e.innerText || e.getAttribute("aria-label") || "").trim())`);
   durdur = true;
-  for (let i = 0; i < adlar.length; i++) {
+  for (let i = serit; i < adlar.length; i += SERIT) {
     await ac(1280);
     await s.evaluate(`${DUGMELER}[${i}]?.click()`);
     await new Promise((r) => setTimeout(r, 450));
@@ -176,7 +186,6 @@ async function main() {
   const parola = randomBytes(18).toString("base64url");
   const k = await hazirla(sql, parola);
   await magazaHazirla(sql, parola);
-  await kayitlar(sql, k.asil);
 
   const GEZILER: Gezi[] = [
     { ad: "Tümü", eposta: k.asil.eposta, kapsam: ALL_BRANCHES, yol: YOL, dugmeler: true },
@@ -200,15 +209,30 @@ async function main() {
   const gizli = randomBytes(32).toString("hex");
   try {
     sunucular.push(await sunucuAc(process.cwd(), PORT, DB_URL, gizli));
-    const gezinti = async (port: number, dil: "tr" | "en", bak: Bak) => {
+    /** Verilen derlemeler aynı dilde yan yana gezilir: önce bütün oturumlar açılır, sonra kayıtlar yazılır */
+    const gezinti = async (dil: "tr" | "en", turlar: { port: number; bak: Bak }[]): Promise<Gorulen[]> => {
       await sql`UPDATE users SET locale = ${dil} WHERE id = ${k.asil.id}`;
-      const g: Gorulen = new Map();
-      for (const x of GEZILER) {
-        const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
-        await gez(b, `http://localhost:${port}`, dil, x, parola, bak, g);
-        await b.close();
-      }
-      return g;
+      const oturumlar: { n: number; g: Gezi; serit: number; b: Baglam; base: string; s: Sayfa }[] = [];
+      for (const [n, { port }] of turlar.entries())
+        for (const g of GEZILER)
+          for (let serit = 0; serit < (g.dugmeler ? SERIT : 1); serit++) {
+            const b = await tarayici.newContext({ viewport: { width: 1280, height: 900 }, locale: "tr-TR" });
+            const base = `http://localhost:${port}`;
+            oturumlar.push({ n, g, serit, b, base, s: await oturumAc(b, base, dil, g, parola) });
+          }
+      await kayitlar(sql, k.asil);
+      const gorulen = turlar.map((): Gorulen => new Map());
+      await Promise.all(
+        turlar.flatMap((_, n) =>
+          Array.from({ length: SERIT }, async (_x, serit) => {
+            for (const o of oturumlar.filter((x) => x.n === n && x.serit === serit)) {
+              await gez(o.b, o.s, o.base, dil, o.g, serit, turlar[n].bak, gorulen[n]);
+              await o.b.close();
+            }
+          }),
+        ),
+      );
+      return gorulen;
     };
     const taskinlar = new Set<string>();
     const sigar = async (dil: string, ad: string, s: Sayfa) => {
@@ -227,7 +251,7 @@ async function main() {
     console.log("1. İngilizce");
     // Her düğmede sayfanın geri kalanı da okunur: aynı satır bir kez söylenir
     const bakilan = new Set<string>();
-    const en = await gezinti(PORT, "en", async (ad, satirlar, s) => {
+    const [en] = await gezinti("en", [{ port: PORT, bak: async (ad, satirlar, s) => {
       for (const satir of satirlar) {
         if (bakilan.has(satir)) continue;
         bakilan.add(satir);
@@ -235,18 +259,18 @@ async function main() {
         denetle(!kalan.length, `en ${ad}: "${satir.slice(0, 140)}" (${kalan.join(", ")})`);
       }
       await sigar("en", ad, s);
-    });
+    } }]);
     console.log(`  ${en.size} ekran`);
 
     console.log("2. Türkçe");
-    const tr = await gezinti(PORT, "tr", (ad, _satirlar, s) => sigar("tr", ad, s));
+    if (ONCEKI) sunucular.push(await sunucuAc(ONCEKI, PORT + 1, DB_URL, gizli));
+    const [tr, eski] = await gezinti("tr", [{ port: PORT, bak: (ad, _satirlar, s) => sigar("tr", ad, s) }, ...(ONCEKI ? [{ port: PORT + 1, bak: async () => {} }] : [])]);
     console.log(`  ${tr.size} ekran`);
     denetle(tr.size === en.size, `iki dilde aynı sayıda ekran (${tr.size} / ${en.size}): ${[...tr.keys()].filter((x) => !en.has(x)).concat([...en.keys()].filter((x) => !tr.has(x))).join(", ")}`);
 
-    if (ONCEKI) {
+    if (eski) {
       console.log("3. Türkçesi önceki sürümle aynı");
-      sunucular.push(await sunucuAc(ONCEKI, PORT + 1, DB_URL, gizli));
-      const eski = await gezinti(PORT + 1, "tr", async () => {});
+      denetle(eski.size === tr.size, `iki sürümde aynı sayıda ekran (${tr.size} / ${eski.size}): ${[...eski.keys()].filter((x) => !tr.has(x)).join(", ")}`);
       const sade = (x: string) => x.replace(/\d+\.\d+\.\d+(?: \([\da-f]+\))?/g, "<sürüm>").replace(/localhost:\d+/g, "localhost").replace(/\b\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\b/g, "<saat>").replace(/\b\d+ (sn|dk|saniye|dakika) önce\b/g, "<süre>").replace(/[\d.,]+ (MB|KB)/g, "<boy>");
       for (const [ad, satirlar] of tr) {
         const [y, e] = [satirlar.map(sade), (eski.get(ad) ?? ["(ekran yok)"]).map(sade)];
