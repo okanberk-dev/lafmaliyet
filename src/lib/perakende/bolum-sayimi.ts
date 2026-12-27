@@ -6,8 +6,12 @@
  * her bölümün `T` anındaki malı kayıtlısıyla karşılaştırılır; farkı önce Bölümsüz karşılar, kalanı deponun gerçek farkıdır.
  * Saklanan yalnız girdilerdir (`BolumHesabi`); onaylayanın her yanıtının sonucunu `bolumSonucu` verir.
  *
+ * Mağaza'da satış ve gelen mal bölüm söylemez: satırında `yer` durur ve sonucu ./yer-toplami.ts hesaplar.
+ *
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır. Veri katmanı src/server/perakende/bolum-sayimi.ts
  */
+
+import { yerSonucu, type YerGirdisi } from "./yer-toplami";
 
 // ---------------------------------------------------------------- Belgenin bölümleri
 
@@ -107,6 +111,8 @@ export interface BolumHesabi {
   /** Sayıma girmeyen bölümlerde T'de kayıtlı stok */
   oteki: [bolumId: number, kayitli: number][];
   disarida?: HesapDisi;
+  /** Yalnız Mağaza'da: ürünün önceki sayımlardan kalan durumu ve o günden bu yana belgeleri; sonuç bunlarla hesaplanır */
+  yer?: YerGirdisi;
   /** Kasanın sonradan düzelttiği beklenen (stok-devir.ts): kasaya giden toplam bununla kurulur, hesap onaylandığı gibi kalır */
   duzeltilen?: number;
   /** Onaylayanın yanıtı; onaydan önce yok */
@@ -260,6 +266,7 @@ export function bolumSonucu(h: BolumHesabi, cevap: HesapCevabi = {}): BolumSonuc
   const bulunamayan = bulunamayanAdet(h);
   if (h.disarida) return bosSonuc("disarida", bulunamayan);
   if (h.beklenen === null) return bosSonuc("kasa", bulunamayan);
+  if (h.yer) return yerSonucu({ ...h, yer: h.yer }, cevap, bosSonuc);
   if (bulunamayan > 0 && !cevap.bulunamayan) return bosSonuc("yanit", bulunamayan);
 
   const E = h.beklenen;

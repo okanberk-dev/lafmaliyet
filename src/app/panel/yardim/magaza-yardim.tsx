@@ -91,6 +91,8 @@ const SORU_IKONU: Readonly<Record<SoruKimligi, LucideIcon>> = {
   "urun-bul": ScanSearch,
   "urun-yeri": MapPin,
   sayim: ClipboardList,
+  "magaza-bolumleri": LayoutGrid,
+  "magaza-bolum-adlari": LayoutGrid,
   "sayim-bitir": ClipboardCheck,
   "mal-kabul": PackageCheck,
   "mal-kabul-dosya": FileUp,

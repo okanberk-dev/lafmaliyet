@@ -10,11 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, fieldControl } from "@/components/ui/form";
 import { bolumOnayBulgulari, onayEngeli, onayiHesapla, type BolumOnayCevaplari, type HesaplananSatir } from "@/lib/perakende/bolum-onayi";
-import { bolumSonucu, bolumToplamlari, bulunamayanAdet, BULUNAMAYAN_CEVAPLARI, KALAN_CEVAPLARI, type BulunamayanCevabi, type HesapBolumu, type KalanCevabi } from "@/lib/perakende/bolum-sayimi";
-import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
+import { bolumSonucu, bolumToplamlari, BULUNAMAYAN_CEVAPLARI, KALAN_CEVAPLARI, type BulunamayanCevabi, type HesapBolumu, type KalanCevabi } from "@/lib/perakende/bolum-sayimi";
+import type { BolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uyarisi";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { skuGosterimi } from "@/lib/perakende/katalog";
+import { bolumSayimiMetni } from "@/lib/perakende/magaza-bolum-sayimi-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { isaretlerTamam, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
@@ -51,6 +52,9 @@ type Yanitlar = { surumler: number[]; genel: BulunamayanCevabi | null; urunler: 
 
 const yanitsiz = (surum: number): Yanitlar => ({ surumler: [surum], genel: null, urunler: new Map(), kalan: null });
 
+/** Mağaza'da yeniden sayılan bölümün adedi esastır: "Eksik say" önce */
+const MAGAZA_CEVAPLARI: readonly BulunamayanCevabi[] = ["sifirla", "bolumsuz", "birak"];
+
 export function BolumOnayPaneli({
   belgeId,
   surum,
@@ -74,7 +78,9 @@ export function BolumOnayPaneli({
   bilgi?: ReactNode;
   urunEkle?: boolean;
 }) {
-  const sm = bolumSayimiMetinleri(dil);
+  const magaza = onay.magaza === true;
+  const cevaplar = magaza ? MAGAZA_CEVAPLARI : BULUNAMAYAN_CEVAPLARI;
+  const sm = bolumSayimiMetni(dil, magaza);
   const m = sm.onay;
   const om = onayMetinleri(dil);
   const router = useRouter();
@@ -109,7 +115,7 @@ export function BolumOnayPaneli({
   const adOf = (id: number) => adlar.get(id) ?? String(id);
 
   const yeniden = satirlar.filter((x) => x.sonuc?.durum === "yeniden");
-  const bulunamayan = satirlar.filter((x) => x.sonuc && bulunamayanAdet(x.hesap) > 0);
+  const bulunamayan = satirlar.filter((x) => x.sonuc && x.sonuc.bulunamayan > 0);
   const baska = satirlar.filter((x) => x.sonuc?.baskaYerde.length);
   const cikarilan = satirlar.filter((x) => x.cikarildi);
   const kalanSorulan = onay.tamami ? satirlar.filter((x) => x.sonuc?.eksikSorulur) : [];
@@ -123,11 +129,20 @@ export function BolumOnayPaneli({
 
   /** Seçeneğin deponun toplamına etkisi: yalnız bulunamayan malı olan ürünler */
   const etki = useMemo(() => {
-    const l = onay.satirlar.filter((x) => !x.cikarildi && !x.kasadaYok && bulunamayanAdet(x.hesap) > 0);
+    const l = onay.satirlar.filter((x) => !x.cikarildi && !x.kasadaYok && bolumSonucu(x.hesap).bulunamayan > 0);
     return Object.fromEntries(BULUNAMAYAN_CEVAPLARI.map((c) => [c, l.reduce((n, x) => n + bolumSonucu(x.hesap, { bulunamayan: c }).fark, 0)])) as Record<BulunamayanCevabi, number>;
   }, [onay.satirlar]);
   /** Kalanın sayısı "eksik say" seçilince de yazılı kalsın diye yanıtsız hesaplanır */
-  const kalanAdet = kalanSorulan.reduce((n, x) => n + bolumSonucu(x.hesap, { bulunamayan: x.cevap.bulunamayan }).bolumsuzSonra, 0);
+  const kalanAdet = kalanSorulan.reduce((n, x) => {
+    const r = bolumSonucu(x.hesap, { bulunamayan: x.cevap.bulunamayan });
+    return n + (magaza ? r.toplam - bolumSonucu(x.hesap, { bulunamayan: x.cevap.bulunamayan, kalan: "eksik" }).toplam : r.bolumsuzSonra);
+  }, 0);
+  /** Mağaza'da eksi kalan, hangi bölümden çıktığı bilinmeyen maldır: artıyla toplanmaz */
+  const kalanOf = (isaret: 1 | -1) => {
+    const l = satirlar.flatMap((x) => (x.sonuc?.durum === "tamam" && Math.sign(x.sonuc.bolumsuzSonra) === isaret ? [Math.abs(x.sonuc.bolumsuzSonra)] : []));
+    return { urun: l.length, adet: l.reduce((a, n) => a + n, 0) };
+  };
+  const [sayilmayan, cikis] = magaza ? [kalanOf(1), kalanOf(-1)] : [toplam.kalan, null];
 
   const goster = (s: Suzgec) => {
     setSuzgec(s);
@@ -255,10 +270,11 @@ export function BolumOnayPaneli({
       {bilgi}
 
       <dl className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 lg:grid-cols-4" data-bolum-toplamlari="">
-        <Toplam ad={m.toplam.yerlesen} veri="yerlesen" t={toplam.yerlesen} deger={m.toplam.deger} yok={m.toplam.yok} />
+        {cikis ? null : <Toplam ad={m.toplam.yerlesen} veri="yerlesen" t={toplam.yerlesen} deger={m.toplam.deger} yok={m.toplam.yok} />}
         <Toplam ad={m.toplam.fazla} veri="fazla" t={toplam.fazla} deger={m.toplam.deger} yok={m.toplam.yok} />
         <Toplam ad={m.toplam.eksik} veri="eksik" t={toplam.eksik} deger={m.toplam.deger} yok={m.toplam.yok} />
-        <Toplam ad={m.toplam.kalan} veri="kalan" t={toplam.kalan} deger={m.toplam.deger} yok={m.toplam.yok}>
+        {cikis ? <Toplam ad={m.toplam.cikis} veri="cikis" t={cikis} deger={m.toplam.deger} yok={m.toplam.yok} /> : null}
+        <Toplam ad={m.toplam.kalan} veri="kalan" t={sayilmayan} deger={m.toplam.deger} yok={m.toplam.yok}>
           {toplam.kalan.urun ? (
             <>
               {onay.tamami ? null : <span className="block text-xs text-ink-mute">{m.toplam.otekiler}</span>}
@@ -314,21 +330,21 @@ export function BolumOnayPaneli({
           ton={bulunamayan.some((x) => x.sonuc?.durum === "yanit") ? "warn" : "duz"}
           baslik={m.bulunamayan.baslik(
             bulunamayan.length,
-            bulunamayan.reduce((n, x) => n + bulunamayanAdet(x.hesap), 0),
+            bulunamayan.reduce((n, x) => n + x.sonuc!.bulunamayan, 0),
           )}
           aciklama={m.bulunamayan.aciklama}
           veri="bulunamayan"
         >
           <fieldset className="flex flex-col gap-2">
             <legend className="sr-only">{m.bulunamayan.aciklama}</legend>
-            {BULUNAMAYAN_CEVAPLARI.map((c) => (
+            {cevaplar.map((c) => (
               <Secenek
                 key={c}
                 ad={`bulunamayan-${belgeId}`}
                 deger={c}
                 secili={yanitlar.genel === c}
                 baslik={m.bulunamayan.cevap[c]}
-                rozet={c === "bolumsuz" ? m.bulunamayan.oneri : undefined}
+                rozet={c === "bolumsuz" && !magaza ? m.bulunamayan.oneri : undefined}
                 aciklama={etki[c] === 0 ? m.bulunamayan.etkisiz : m.bulunamayan.etki(etki[c])}
                 onSec={() => yanitla({ genel: c })}
               />
@@ -363,7 +379,7 @@ export function BolumOnayPaneli({
                     data-urun-yaniti={x.urunId}
                   >
                     <option value="">{m.bulunamayan.genel}</option>
-                    {BULUNAMAYAN_CEVAPLARI.map((c) => (
+                    {cevaplar.map((c) => (
                       <option key={c} value={c}>
                         {m.bulunamayan.cevap[c]}
                       </option>
@@ -462,7 +478,7 @@ export function BolumOnayPaneli({
           </ul>
         ) : suzulen.length ? (
           <ParcaliListe key={suzgec ?? ""} dil={dil} liste={suzulen} aranir>
-            {(x) => <UrunSatiri key={x.urunId} x={x} dil={dil} yerel={yerel} adOf={adOf} onceki={onceki.get(x.urunId)} />}
+            {(x) => <UrunSatiri key={x.urunId} x={x} m={m} dil={dil} yerel={yerel} adOf={adOf} onceki={onceki.get(x.urunId)} />}
           </ParcaliListe>
         ) : (
           <p className="rounded-card bg-sunken px-4 py-4 text-center text-sm text-ink-mute">{m.satirlar.gorunenYok}</p>
@@ -521,7 +537,12 @@ export function BolumOnayPaneli({
           <ul className="flex flex-col gap-1.5 text-sm text-ink">
             {toplam.yerlesen.urun ? <li>{m.pencere.yerlesen(toplam.yerlesen.urun, toplam.yerlesen.adet)}</li> : null}
             <li data-pencere-fark={toplam.fazla.adet - toplam.eksik.adet}>{toplam.eksik.adet || toplam.fazla.adet ? m.pencere.fark(toplam.eksik.adet, toplam.fazla.adet) : m.bulunamayan.etkisiz}</li>
-            {toplam.kalan.urun ? <li>{m.pencere.kalan(toplam.kalan.urun, toplam.kalan.adet)}</li> : null}
+            {cikis?.urun ? (
+              <li>
+                {m.toplam.cikis}: {m.toplam.deger(cikis.urun, cikis.adet)}
+              </li>
+            ) : null}
+            {sayilmayan.urun ? <li>{m.pencere.kalan(sayilmayan.urun, sayilmayan.adet)}</li> : null}
             <li className="text-ink-mute">{m.pencere.oteki}</li>
           </ul>
           {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
@@ -601,7 +622,7 @@ function Secenek({ ad, deger, secili, baslik, rozet, aciklama, onSec }: { ad: st
 /** Uzun liste telefonda parça parça açılır; çok ürünlü listede arama */
 function ParcaliListe({ dil, liste, aranir = false, children }: { dil: SubeDili; liste: readonly Satir[]; aranir?: boolean; children: (x: Satir) => ReactNode }) {
   const om = onayMetinleri(dil);
-  const m = bolumSayimiMetinleri(dil).onay.satirlar;
+  const m = bolumSayimiMetni(dil, false).onay.satirlar;
   const [boy, setBoy] = useState(SATIR_BOYU);
   const [ara, setAra] = useState("");
   const q = ara.trim().toLocaleLowerCase(dil);
@@ -634,8 +655,7 @@ function UrunAdi({ x }: { x: Satir }) {
   );
 }
 
-function UrunSatiri({ x, dil, yerel, adOf, onceki }: { x: Satir; dil: SubeDili; yerel: string; adOf: (id: number) => string; onceki?: OncekiKayit }) {
-  const m = bolumSayimiMetinleri(dil).onay;
+function UrunSatiri({ x, m, dil, yerel, adOf, onceki }: { x: Satir; m: BolumSayimiMetinleri["onay"]; dil: SubeDili; yerel: string; adOf: (id: number) => string; onceki?: OncekiKayit }) {
   const r = x.sonuc;
   const neden = x.kasadaYok ? m.kasadaYok : x.hesap.disarida ? m.disarida[x.hesap.disarida] : r ? null : m.kasaYanitsiz;
   const birak = x.cevap.bulunamayan === "birak";
@@ -648,7 +668,7 @@ function UrunSatiri({ x, dil, yerel, adOf, onceki }: { x: Satir; dil: SubeDili; 
       <ul className="flex flex-col text-ink-soft tabular-nums [overflow-wrap:anywhere]">
         {x.hesap.bolumler.map((b) => (
           <li key={b.id} data-satir-bolumu={b.id}>
-            {adOf(b.id)}: {bolumCumlesi(b, dil, birak)}
+            {adOf(b.id)}: {bolumCumlesi(b, m, birak)}
           </li>
         ))}
         {r?.durum === "tamam" ? (
@@ -656,6 +676,7 @@ function UrunSatiri({ x, dil, yerel, adOf, onceki }: { x: Satir; dil: SubeDili; 
             {r.yerlesen > 0 ? <li>{m.satirlar.bolumsuzden(r.yerlesen)}</li> : r.yerlesen < 0 ? <li>{m.satirlar.bolumsuzEksi(-r.yerlesen)}</li> : null}
             <li className={cn("font-medium", r.fark === 0 ? "text-ink" : r.fark < 0 ? "text-bad" : "text-good")}>{r.fark === 0 ? m.satirlar.degismez : m.satirlar.degisir(r.toplam - r.fark, r.toplam, r.fark)}</li>
             {r.bolumsuzSonra !== 0 ? <li>{m.satirlar.bolumsuzKalan(r.bolumsuzSonra)}</li> : null}
+            {x.hesap.yer?.hareket && r.bolumsuzSonra > 0 ? <li data-sayarken-satildi="">{m.satirlar.hareket}</li> : null}
           </>
         ) : null}
       </ul>
@@ -665,8 +686,7 @@ function UrunSatiri({ x, dil, yerel, adOf, onceki }: { x: Satir; dil: SubeDili; 
   );
 }
 
-function bolumCumlesi(b: HesapBolumu, dil: SubeDili, birak: boolean): string {
-  const m = bolumSayimiMetinleri(dil).onay;
+function bolumCumlesi(b: HesapBolumu, m: BolumSayimiMetinleri["onay"], birak: boolean): string {
   if (b.sayilan !== null) return [m.satirlar.bolum(b.kayitli, b.sayilan), b.mal === b.sayilan ? null : m.satirlar.simdi(b.mal)].filter(Boolean).join(" · ");
   const eksik = b.kayitli > b.mal;
   const ilk = eksik ? (birak ? m.satirlar.birakildi(b.kayitli) : m.satirlar.bulunamadi(b.kayitli)) : null;

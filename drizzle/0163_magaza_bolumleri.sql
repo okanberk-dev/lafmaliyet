@@ -1,0 +1,4 @@
+ALTER TABLE "magaza_stok_belgeleri" DROP CONSTRAINT "magaza_stok_belgeleri_sayim_bolumleri_ck";--> statement-breakpoint
+ALTER TABLE "magaza_depo_bolumleri" ALTER COLUMN "depo_id" DROP NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "magaza_depo_bolumleri_magaza_ad_uq" ON "magaza_depo_bolumleri" USING btree ("branch_id",lower("ad")) WHERE depo_id is null;--> statement-breakpoint
+ALTER TABLE "magaza_stok_belgeleri" ADD CONSTRAINT "magaza_stok_belgeleri_sayim_bolumleri_ck" CHECK ("magaza_stok_belgeleri"."sayim_bolumleri" is null or (jsonb_typeof("magaza_stok_belgeleri"."sayim_bolumleri") = 'object' and "magaza_stok_belgeleri"."tur" = 'sayim' and "magaza_stok_belgeleri"."kapsam" = 'bolum'));

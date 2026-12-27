@@ -376,7 +376,7 @@ const sayimBolumleriSemasi = z
   .transform((l) => [...new Set(l)]);
 
 /**
- * Yeni belge: sayım (tam, kategori ya da bir deponun bölümleri), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
+ * Yeni belge: sayım (tam, kategori ya da bir yerin bölümleri), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
  * `depo`: mal kabulde giriş yeri, çıkışta çıkış yeri, sayımda sayılan yer, transferde kaynak; `hedefDepo` yalnız transferde.
  * Yoksa Mağaza. Deponun şubesi, arşivi ve kasanın seviyesi veri katmanında (src/server/perakende/stok-belgesi.ts belgeAc)
  */
@@ -388,7 +388,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         tur: z.literal("sayim"),
         kapsam: z.enum(KAPSAMLAR, { message: magazaHata.tr.belge.kapsam }),
         kategoriler: kategorilerSemasi.optional(),
-        /** Deponun sayılacak bölümleri (`kapsam` "bolum"; `kategoriler`'le birlikte verilmez) */
+        /** Yerin sayılacak bölümleri (`kapsam` "bolum"; `kategoriler`'le birlikte verilmez) */
         bolumler: sayimBolumleriSemasi.optional(),
         acilis: z.boolean({ message: magazaHata.tr.belge.acilis.evetHayir }).optional(),
         depo: depoAlani,
@@ -397,7 +397,6 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
       .strict()
       .superRefine((v, ctx) => {
         if (v.bolumler && (v.kapsam !== "bolum" || v.kategoriler)) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.bolumSayimi.kapsam });
-        if (v.bolumler && v.depo === null) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.bolumSayimi.depoSec });
         if (v.kapsam === "bolum" && !v.bolumler && !v.kategoriler?.length) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.kategoriEnAz });
         if (v.kapsam === "tam" && v.kategoriler?.length) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.tamdaKategori });
         if (v.acilis && v.kapsam !== "tam") ctx.addIssue({ code: "custom", message: ACILIS_TAM });
@@ -515,7 +514,10 @@ export const okutmaSemasi = z
       .refine((v) => v !== 0, { message: magazaHata.tr.belge.okutma.adetSifir }),
     geriAlinan: olayKimligi.nullable().optional().transform((v) => v ?? null),
     bolum: istegeBagliMetin("bolum", BOLUM_EN_COK),
-    /** Deponun bölümü: sayı seçilen bölüm, null bölümsüz (seçildi), yok: belgenin varsayılanı. Tanınmayan bölüm okutmayı düşürmez */
+    /**
+     * Yerin bölümü: sayı seçilen bölüm, null bölümsüz (seçildi), yok: belgenin varsayılanı. Tanınmayan bölüm okutmayı düşürmez. Sayımda
+     * null ile gelen `bolum` telefonda yeni yazılmış bölüm adıdır, numarası henüz yok: sunucu adıyla bulur ya da ekler
+     */
     bolumId: z.custom<number>(bolumKimligiMi, { message: BOLUM_YOK }).nullable().optional(),
     not: istegeBagliMetin("not", 200),
     zaman: isoAn("okutma"),

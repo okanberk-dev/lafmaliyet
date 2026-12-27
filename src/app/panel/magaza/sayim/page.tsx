@@ -1,4 +1,4 @@
-import { ChevronRight, ScanBarcode } from "lucide-react";
+import { ChevronRight, LayoutGrid, ScanBarcode } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -13,7 +13,8 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
-import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
+import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
 import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
@@ -22,6 +23,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { ACIK_SAYIM_DURUMLARI, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
+import { magazaBolumuVar } from "@/server/perakende/yer-bolumleri";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
@@ -67,15 +69,16 @@ async function Icerik() {
         <MagazaKapali dil={k.dil} neden={k.neden} />
       </>
     );
-  const { belgeler } = await belgeleriListele(stokKisisiOf(k.me), k.sube.id, { tur: "sayim", sayfaBoyu: 50 });
+  const kisi = stokKisisiOf(k.me);
+  const yetkili = beklenenGorur(k.me.role);
+  const [{ belgeler }, bolumlu] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id)]);
   const acik = belgeler.find((b) => (ACIK_SAYIM_DURUMLARI as readonly string[]).includes(b.durum));
   const om = onayMetinleri(k.dil);
-  const yetkili = beklenenGorur(k.me.role);
   const durumRozeti = (b: BelgeOzeti) => {
     const d = sayimDurumSozu(k.dil, b.durum, { yetkili, egitim: b.egitim });
     return <Badge tone={d.egitimde ? "amber" : DURUM_TONU[b.durum]}>{d.metin}</Badge>;
   };
-  const eylem = acik ? (
+  const acEylemi = acik ? (
     <ButtonLink href={`${MAGAZA_SAYIM_YOLU}/${acik.id}`} variant="primary" size="lg">
       <ScanBarcode size={18} aria-hidden="true" />
       {acik.durum === "sayiliyor" ? m.sayimaDevam : om.acikSayimaGit}
@@ -85,6 +88,17 @@ async function Icerik() {
       <ScanBarcode size={18} aria-hidden="true" />
       {m.sayimAc}
     </ButtonLink>
+  );
+  const eylem = bolumlu ? (
+    <>
+      <ButtonLink href={MAGAZA_BOLUMLER_YOLU} variant="secondary" size="lg" data-magaza-bolumleri="">
+        <LayoutGrid size={18} aria-hidden="true" />
+        {magazaBolumleriMetinleri(k.dil).bolumler}
+      </ButtonLink>
+      {acEylemi}
+    </>
+  ) : (
+    acEylemi
   );
   return (
     <DilKoku dil={k.dil}>

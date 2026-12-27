@@ -1,7 +1,8 @@
 // Kasanın stok defterinin zamanlı benzetimi: her hareket etkin anıyla durur, sayımın beklediği adet satırın anındaki (t*)
 // defterdir. Belgeyi panelin kasaya verdiği biçimden (belgeCikti) okur; onaylı sayımda farkı yeniden hesaplar, bir satır
 // tutmuyorsa hiçbir şey yazmaz ve "yeniden_hesap" bildirir (sözleşme › Bildirimler; kasadaki eşi server/services/stok-belgesi.ts).
-// Kullanan: tests/bolum-sayimi-db.test.ts.
+// Mağaza'nın sayımında "hareket gördü" kasanın gerçek kuralıdır (server/services/stok-belge-hesap.ts `hareketGordu`).
+// Kullanan: tests/bolum-sayimi-db.test.ts, tests/magaza-bolum-sayimi-db.test.ts.
 
 import assert from "node:assert/strict";
 
@@ -75,9 +76,12 @@ export class ZamanliKasa {
         kasa: this.kimlik,
         anahtar: this.anahtar("sonuc"),
         egitim: this.egitim,
-        satirlar: bilinen.map(([urun, , , adet, ilk]) => {
+        satirlar: bilinen.map(([urun, , , adet, ilk, son]) => {
           const beklenen = this.stok(c.depo ?? null, urun, ilk);
-          return [urun, beklenen, adet - beklenen, this.hareketler.some((x) => x.urun === urun && x.an > ilk) ? 1 : 0];
+          const hareket = c.depo === undefined
+            ? this.hareketler.some((x) => x.yer === null && x.urun === urun && x.adet !== 0 && x.an >= ilk - 2 * 60_000 && x.an <= Math.max(ilk + 2 * 60_000, son))
+            : this.hareketler.some((x) => x.urun === urun && x.an > ilk);
+          return [urun, beklenen, adet - beklenen, hareket ? 1 : 0];
         }),
         sayilmayanlar: yerdekiler.flatMap((u): [number, number][] => (sayilan.has(u) || (kapsam && !kapsam.has(u)) || !this.stok(c.depo ?? null, u) ? [] : [[u, this.stok(c.depo ?? null, u)]])),
         kasadaYok: c.satirlar.filter((x) => this.bilinmeyen.has(x[0])).map((x) => x[0]),

@@ -90,6 +90,8 @@ export interface BolumSayimiMetinleri {
       fazla: string;
       eksik: string;
       kalan: string;
+      /** Yalnız Mağaza'da: hangi bölümden çıktığı bilinmeyen mal */
+      cikis: string;
       deger: (urun: number, adet: number) => string;
       yok: string;
       kalanGor: string;
@@ -149,6 +151,8 @@ export interface BolumSayimiMetinleri {
       degismez: string;
       degisir: (once: number, sonra: number, fark: number) => string;
       bolumsuzKalan: (n: number) => string;
+      /** Yalnız Mağaza'da: birkaç bölüm sayılırken kasada hareket gördü */
+      hareket: string;
       degismeyen: (n: number) => string;
       sigmayan: (n: number) => string;
       daha: (n: number) => string;
@@ -240,6 +244,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         fazla: "Fazla çıkan",
         eksik: "Eksik çıkan",
         kalan: "Bölümsüz'de kalan",
+        cikis: "Bölümü bilinmeyen çıkış",
         deger: (u, n) => `${tr(u)} ürün, ${trE(n)} adet`,
         yok: "Yok",
         kalanGor: "Bölümsüz'de kalan ürünler",
@@ -296,6 +301,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         degismez: "depo toplamı değişmez",
         degisir: (o, s, f) => `depo toplamı ${tr(o)} → ${tr(s)} (${trF(f)})`,
         bolumsuzKalan: (n) => `Bölümsüz'de ${trE(n)} adet kalır`,
+        hareket: "Sayılırken satıldı: eksik şimdi düşülmedi, sıradaki sayım kesinleştirir",
         degismeyen: (n) => `${tr(n)} ürün kayıtlı olduğu gibi çıktı`,
         sigmayan: (n) => `${tr(n)} ürün belge sınırına sığmadığı için bu sayıma girmedi; kayıtları değişmez`,
         daha: (n) => `${tr(n)} ürün daha göster`,
@@ -391,6 +397,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         fazla: "Extra",
         eksik: "Missing",
         kalan: "Left in No section",
+        cikis: "Left, section not known",
         deger: (u, n) => `${urunler(u)}, ${enE(n)} ${Math.abs(n) === 1 ? "piece" : "pieces"}`,
         yok: "None",
         kalanGor: "Products left in No section",
@@ -447,6 +454,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         degismez: "stockroom total doesn't change",
         degisir: (o, s, f) => `stockroom total ${en(o)} → ${en(s)} (${enF(f)})`,
         bolumsuzKalan: (n) => `${enE(n)} left in No section`,
+        hareket: "Sold while being counted: what is missing isn't deducted now, the next count settles it",
         degismeyen: (n) => `${urunler(n)} matched the record`,
         sigmayan: (n) => `${urunler(n)} didn't fit in this count; the record doesn't change`,
         daha: (n) => `Show ${en(n)} more`,

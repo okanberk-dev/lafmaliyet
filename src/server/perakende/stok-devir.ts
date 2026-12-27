@@ -172,7 +172,7 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
       if (yeni && b.durum !== "uygulandi") for (const [u, neden] of l.uygulanmayan) uygulanmayanlar.push([b.id, u, neden]);
       if (yeni && b.durum !== "uygulandi" && b.tur === "sayim") uygulananSayimlar.push(b.id);
       if (yeni) sonuc.gercek++;
-      if (yeni || (b.durum === "uygulandi" && b.gercekOlduAt?.getTime() === g.an.getTime())) devrin.push({ id: b.id, depoId: b.depoId, hedefDepoId: b.hedefDepoId, yeni });
+      if (yeni || (b.durum === "uygulandi" && b.gercekOlduAt?.getTime() === g.an.getTime())) devrin.push({ id: b.id, tur: b.tur, depoId: b.depoId, hedefDepoId: b.hedefDepoId, yeni });
       const eskiAn = kayit?.an ? Date.parse(kayit.an) : -Infinity;
       await tx
         .update(t)

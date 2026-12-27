@@ -435,6 +435,30 @@ describe("iç depolar ve depo transferi, kasa uçlarında (seviye 3)", { skip: !
     assert.deepEqual([gec.durum, gec.govde], [409, { error: "belge_kapali" }]);
   });
 
+  test("Mağaza'nın bölüm sayımı kasa uçlarında kategori sayımıdır: bölüm hatta yok, alanlar aynı", async () => {
+    const bl = await import("../src/server/perakende/depo-bolumu");
+    const koridor = (await bl.bolumKaydet(ana, "nairobi", null, { ad: "Koridor 7" }, db)).id;
+    for (const x of await db.select().from(s.magazaStokBelgeleri).where(and(eq(s.magazaStokBelgeleri.branchId, "nairobi"), eq(s.magazaStokBelgeleri.tur, "sayim")))) if (!["uygulandi", "iptal"].includes(x.durum)) await b.belgeyiIptalEt(ana, x.id, "Sınama", db);
+    const { id } = await b.belgeAc(ana, "nairobi", { tur: "sayim", kapsam: "bolum", bolumler: [koridor] }, db);
+    const zaman = new Date().toISOString();
+    const olay = (ek: object) => ({ id: randomUUID(), zaman, adet: 2, urunId: urun.bej, ...ek });
+    await b.okutmalariYaz(ana, id, { cihaz: "telefon-test-01", cihazAdi: "Zebra", gonderim: zaman, olaylar: [olay({ bolum: "Koridor 7", bolumId: koridor }), olay({ bolum: "Koridor 8", bolumId: null })] }, db);
+    await b.sayimiBitir(ana, id, db);
+    const okuma = async () => {
+      const l = (await liste("3")).govde as { belgeler: { id: number }[] };
+      return [JSON.stringify(l.belgeler.filter((x) => x.id === id)), JSON.stringify((await baglanti("nairobi", "3")).govde.stok), JSON.stringify((await liste("2")).govde.belgeler)];
+    };
+    await okuma();
+    const once = await okuma();
+    assert.match(once[0], /"kapsam":"bolum","kapsamUrunler":\[\],.*"satirlar":\[\[\d+,"2000000000017","PIL-WHT-5070",4,/);
+    assert.ok(!/Koridor/.test(once.join()) && !/bolum/i.test(once.join().replaceAll('"kapsam":"bolum"', "")), once[0]);
+    const sakli = await belgeOku(id);
+    await db.update(s.magazaStokBelgeleri).set({ sayimBolumleri: null, updatedAt: sakli.updatedAt }).where(eq(s.magazaStokBelgeleri.id, id));
+    assert.deepEqual(await okuma(), once, "eski sürümün kategori sayımıyla aynı alanlar");
+    await db.update(s.magazaStokBelgeleri).set({ sayimBolumleri: sakli.sayimBolumleri, updatedAt: sakli.updatedAt }).where(eq(s.magazaStokBelgeleri.id, id));
+    await b.belgeyiIptalEt(ana, id, "Sınama bitti", db);
+  });
+
   test("depo bölümleri kasa uçlarında görünmez: bölümlü ve bölümsüz aynı belgenin listesi, bağlantısı ve bildirim yanıtı bayt bayt aynı", async () => {
     const bl = await import("../src/server/perakende/depo-bolumu");
     const raf = (await bl.bolumKaydet(ana, "nairobi", depo.arka, { ad: "Raf A1" }, db)).id;

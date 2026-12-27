@@ -231,9 +231,9 @@ export async function iptalOzeti(kisi: StokKisisi, belgeId: unknown, db: DB = ge
 
 const pgSayilar = (l: readonly number[]) => `{${l.join(",")}}`;
 
-/** Deponun yalnız bir kısmını sayan bölüm sayımları, saydıkları bölümlerle: öbür bölümdeki okutma onlarla sayılmış olmaz */
+/** Yerin yalnız bir kısmını sayan bölüm sayımları, saydıkları bölümlerle: öbür bölümdeki okutma onlarla sayılmış olmaz */
 async function kismiSayimlar(db: DB, b: Belge, sayimlar: readonly number[]): Promise<{ belge_id: number; bolumler: number[] }[]> {
-  if (b.depoId === null || !sayimlar.length) return [];
+  if (!sayimlar.length) return [];
   const t = s.magazaStokBelgeleri;
   const rows = await db.select({ id: t.id, sb: t.sayimBolumleri }).from(t).where(and(inArray(t.id, [...sayimlar]), isNotNull(t.sayimBolumleri)));
   if (!rows.length) return [];

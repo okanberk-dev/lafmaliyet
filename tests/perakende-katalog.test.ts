@@ -388,6 +388,12 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Eylemleri yalnız bu veri katmanını çağırır; onay ekranı yalnız türlerini okur, yalnız stok.onay'a çizilir
     "src/server/perakende/bolum-sayimi.ts",
     "src/server/actions/bolum-sayimi.ts",
+    // Mağaza'nın bölümleri ve bölüm adları (docs/MAGAZA-STOK.md › Mağaza'nın bölümleri): bölüm adları, son sayım günü ve bölüm
+    // başına adet (fiyat ve maliyet yok); hepsi kişi ve şube kapısından geçer (tests/magaza-bolumu-db.test.ts, magaza-yetkileri-db)
+    "src/server/perakende/yer.ts",
+    "src/server/perakende/yer-toplami.ts",
+    "src/server/perakende/yer-bolumleri.ts",
+    "src/app/panel/magaza/bolumler/page.tsx",
     // Tam depo sayımında hareketi okutmalara karışan ürün: yalnız stok-belgesi.ts ve kacak.ts çağırır; belge, satır ve okutmanın
     // adedi, anı ve bölümü; üründen yalnız ortak kodlu kimlikler, bolum-sayimi.ts üzerinden (tests/tam-sayim-db.test.ts)
     "src/server/perakende/tam-sayim.ts",
@@ -512,6 +518,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "scripts/magaza-depo-bolumu-e2e.ts",
     "scripts/magaza-bolum-ayirma-e2e.ts",
     "scripts/magaza-bolum-sayimi-e2e.ts",
+    "scripts/magaza-bolumleri-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının ürünlerini yazar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",

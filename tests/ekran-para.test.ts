@@ -240,6 +240,7 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
     // Mal kabul ve stok çıkışı (KP-49): yalnız okutulan adet
     // İç depolar ve depo transferi: depo adları ve okutulan adet
     // Bölümler arası taşıma: yalnız ürün ve adet
+    "/panel/magaza/bolumler",
     "/panel/magaza/bolumler-arasi",
     "/panel/magaza/depo-transferi",
     "/panel/magaza/depo-transferi/[id]",

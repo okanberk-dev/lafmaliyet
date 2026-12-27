@@ -94,6 +94,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let d: typeof import("../src/server/perakende/ic-depo");
   let bl: typeof import("../src/server/perakende/depo-bolumu");
   let bs: typeof import("../src/server/perakende/bolum-sayimi");
+  let yb: typeof import("../src/server/perakende/yer-bolumleri");
   let et: typeof import("../src/server/perakende/etiket");
   let YETKI_CUMLELERI: readonly string[] = [];
   let jar = new Jar();
@@ -176,6 +177,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     sd = await import("../src/server/perakende/sayim-dosya");
     d = await import("../src/server/perakende/ic-depo");
     bl = await import("../src/server/perakende/depo-bolumu");
+    yb = await import("../src/server/perakende/yer-bolumleri");
     bs = await import("../src/server/perakende/bolum-sayimi");
     et = await import("../src/server/perakende/etiket");
     YETKI_CUMLELERI = [DEPO_YETKI_YOK, b.STOK_YETKI_YOK, b.STOK_ONAY_YOK, b.STOK_SUBESIZ, b.STOK_BASKA_SUBE, b.BELGE_YOK, b.ACILIS_YETKI_YOK, magazaHata.tr.belge.acilis.isaretYetki, k.KATALOG_YETKI_YOK, k.KATALOG_SUBESIZ, k.URUN_BULMA_YETKI_YOK, BASKA_KATALOG];
@@ -508,7 +510,17 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
         ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK },
       },
     ],
+    "magaza-bolumleri": [{ ad: "magazaBolumleriniListele", yap: (x) => yb.magazaBolumleriniListele(x, "nairobi", { yerel: "tr-TR", saatDilimi: "Africa/Nairobi", dil: "tr" }), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.STOK_BASKA_SUBE } }],
+    "bolum-adi-ekle": [
+      { ad: "yeniBolumEkle", yap: (x) => yb.yeniBolumEkle(x, "nairobi", null, `Yetki koridoru ${++depoSayac}`), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
+      {
+        ad: "yeniBolumEkle (sayarken)",
+        yap: async (x) => yb.yeniBolumEkle(x, "nairobi", null, `Yetki koridoru ${++depoSayac}`, await tazeSayim()),
+        ret: { ...STOK(), baska: b.BELGE_YOK },
+      },
+    ],
     "bolum-yonet": [
+      { ad: "bolumKaydet (Mağaza)", yap: (x) => bl.bolumKaydet(x, "nairobi", null, { ad: `Yetki koridoru ${++depoSayac}` }), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumKaydet", yap: (x) => depoyla(() => bl.bolumKaydet(x, "nairobi", yetkiDeposu, { ad: `Yetki bölümü ${++depoSayac}` })), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumleriEkle", yap: (x) => depoyla(() => bl.bolumleriEkle(x, "nairobi", yetkiDeposu, { adlar: [`Yetki bölümü ${++depoSayac}`, `Yetki bölümü ${++depoSayac}`] })), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumArsivle", yap: (x) => depoyla(async () => bl.bolumArsivle(x, "nairobi", yetkiDeposu, await tazeBolum())), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
@@ -659,8 +671,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     // Mağaza ekranları (Bugün'ün mağaza kartı ayrı testte: sayfası herkese açık, kartı çizilir ya da çizilmez)
     const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && x.yol !== BUGUN_YOLU);
     // Stok özeti (KP-24a) sekizinci ekran: stok.onay; İç depolar: Depo transferi (stok.say) ve Depolar (stok.onay),
-    // deponun bölümleri Depolar'ın altında, bölümler arası taşıma (stok.say) menüsüz
-    assert.equal(ekranlar.length, 12);
+    // deponun bölümleri Depolar'ın altında, bölümler arası taşıma (stok.say) ve Mağaza'nın bölümleri (stok.onay) menüsüz
+    assert.equal(ekranlar.length, 13);
     for (const satir of ekranlar) {
       const yetenek = satir.yetenek![0] as Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet">;
       const urunSayfasi = /\/urunler|\/urun-bul/.test(satir.yol!);
@@ -1117,7 +1129,9 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "bolum-tasi": ["bolumTasi"],
       "bolum-sayimi": ["sayimBolumleriniYaz", "yenidenYokYaz"],
       "bolum-sayimi-onay": ["urunleriBastanSay", "urunleriSayimdanCikar"],
-      "bolum-yonet": ["bolumKaydet", "bolumleriEkle", "bolumArsivle", "bolumGeriAl"],
+      "magaza-bolumleri": ["magazaBolumleriniListele"],
+      "bolum-adi-ekle": ["yeniBolumEkle", "yeniBolumEkle (sayarken)"],
+      "bolum-yonet": ["bolumKaydet (Mağaza)", "bolumKaydet", "bolumleriEkle", "bolumArsivle", "bolumGeriAl"],
       "bolum-sec": ["okutmalariYaz (bölümle)", "okutmaBolumuDegistir"],
       "transfer-yaz": ["belgeAc (transfer)", "okutmalariYaz (transfer)", "belgeyiTamamla (transfer)", "tamamlamaOnizlemesi (transfer)"],
       "yer-sec": ["belgeAc (mal kabul, depo)", "belgeAc (sayım, depo)"],

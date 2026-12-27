@@ -37,6 +37,7 @@ import { denemeNotuOku, denemeUyarisiOku } from "@/server/perakende/deneme-uyari
 import { sayimYeri } from "@/server/perakende/ic-depo";
 import { rafNotuOnerileri, sayimRafNotuVar } from "@/server/perakende/raf-notlari";
 import { sayilmayanNotlari, unutulanOkutmalar } from "@/server/perakende/sayilmayan-satir";
+import { sayimBolumAdlari } from "@/server/perakende/yer-bolumleri";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
@@ -141,10 +142,11 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
     </>
   );
   if (belge.durum === "sayiliyor" || belge.durum === "taslak") {
-    // Bölüm yalnız depoda: Mağaza'daki sayımda sorgu yok
-    const [bolumler, yazilmayan] = await Promise.all([
-      yer ? belgeninBolumleri(kisi, belge.id, k.sube.id, ["sayim"]) : null,
+    const depoId = yer?.id ?? null;
+    const [bolumler, yazilmayan, adlar] = await Promise.all([
+      belgeninBolumleri(kisi, belge.id, k.sube.id, ["sayim"]),
       beklenenGorur(k.me.role) ? yazilmayanOkutmalar(kisi, belge.id, k.sube.id) : null,
+      sayimBolumAdlari(kisi, k.sube.id, depoId, k.dil),
     ]);
     // Raf düğmeleri yalnız kolaylık: okunamazsa ekran düğmesiz açılır
     const raflar = bolumler ? [] : await rafNotuOnerileri(kisi, belge.id).catch(() => []);
@@ -170,6 +172,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
             dosyadan={belge.acilis && belge.durum === "sayiliyor" && beklenenGorur(k.me.role)}
             {...(bolumler ? { bolumler } : {})}
             {...(raflar.length ? { raflar } : {})}
+            yer={{ depoId, ...adlar }}
           />
         </div>
       </DilKoku>

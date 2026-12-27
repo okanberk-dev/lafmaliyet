@@ -8,11 +8,13 @@ import { useRef, useState } from "react";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, iconButtonClass } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import { BOLUM_AD_EN_COK, BOLUM_SAYISI_EN_COK, eklenemeyenlerdenCikar, tasimaAdresi, type EklenemeyenBolum } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
+import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import { bolumSayimiYolu, MAGAZA_BOLUMLER_ARASI_YOLU, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { stokOzetiAdresi } from "@/lib/perakende/stok-ozeti";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -24,7 +26,11 @@ import { BolumTopluEkle } from "./bolum-toplu-ekle";
  * Deponun bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri): üstte tek alanlı "Bölüm ekle" (Enter ekler, kutu boşalır ve odak kalır:
  * raflar art arda yazılır; kayıt sürerken yazılan ad sıraya girer, eklenemeyen adlar eklenene ya da çıkarılana kadar listede durur), altında bölümler ürün ve adediyle, Bölümsüz satırı, kapalı "Arşivdekiler". Bölümün "Taşı"sı bölümler arası taşımayı o bölümden açar; içinde
  * stok olduğu için arşivlenemeyen bölümün reddi de. "Bu bölümü say" o bölüm işaretli sayım formunu açar. Yalnız `stok.onay` açar;
- * kural sunucuda, cümle şubenin dilinde
+ * kural sunucuda, cümle şubenin dilinde.
+ *
+ * Mağaza'nın bölümleri (`depo.id` null; docs/MAGAZA-STOK.md › Mağaza'nın bölümleri): taşıma ve Bölümsüz satırı yok (satış bölüm
+ * söylemez), satırda son sayım günü var, arşivlemeden önce sorulur. Bölümü bilinmeyen çıkış ve henüz bir bölümde sayılmayan mal
+ * sıfır değilse altta birer satırdır
  */
 
 interface Satir {
@@ -33,15 +39,29 @@ interface Satir {
   arsiv: boolean;
   urun: number;
   adet: number;
+  /** Mağaza'da son sayım günü; hiç sayılmadıysa null */
+  gun?: string | null;
+}
+
+export interface DepoBolumleriVerisi {
+  depo: { id: number | null; arsiv: boolean };
+  bolumler: Satir[];
+  bolumsuz: { urun: number; adet: number; eksi: number } | null;
+  /** Mağaza: kasanın özetinden; özet yoksa null */
+  acik?: { bilinmeyen: { urun: number; adet: number }; sayilmayan: { urun: number; adet: number } } | null;
 }
 
 type Hata = { yer: number; metin: string } | null;
 
-export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili; veri: { depo: { id: number; arsiv: boolean }; bolumler: Satir[]; bolumsuz: { urun: number; adet: number; eksi: number } | null } }) {
+export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili; veri: DepoBolumleriVerisi }) {
   const m = depoBolumuMetinleri(dil);
   const sm = bolumSayimiMetinleri(dil);
+  const mb = magazaBolumleriMetinleri(dil);
   const router = useRouter();
   const depo = veri.depo.id;
+  const magaza = depo === null;
+  /** Mağaza'da arşivlenmeden önce sorulan bölüm */
+  const [arsivlenecek, setArsivlenecek] = useState<Satir | null>(null);
   const [ad, setAd] = useState("");
   const [duzenlenen, setDuzenlenen] = useState<{ id: number; ad: string } | null>(null);
   const [hata, setHata] = useState<Hata>(null);
@@ -120,7 +140,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
     hata && hata.yer === yer ? (
       <div role="alert" className="w-full text-sm text-bad" data-bolum-hatasi="">
         <p>{hata.metin}</p>
-        {hata.metin === m.hata.dolu ? (
+        {hata.metin === m.hata.dolu && !magaza ? (
           <Link href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo, kaynak: yer })} className="inline-flex min-h-11 items-center font-medium underline" data-hepsini-tasi="">
             {m.tasima.hepsini}
           </Link>
@@ -130,14 +150,29 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
 
   /** Bölümler arası taşımayı bu yerden (null: Bölümsüz) açar */
   const tasiDugmesi = (kaynak: number | null, yerAdi: string) => (
-    <ButtonLink href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo, kaynak })} variant="secondary" size="sm" aria-label={`${yerAdi}: ${m.tasima.satirdan}`} data-bolumden-tasi={kaynak ?? "yok"}>
+    <ButtonLink href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo: depo ?? undefined, kaynak })} variant="secondary" size="sm" aria-label={`${yerAdi}: ${m.tasima.satirdan}`} data-bolumden-tasi={kaynak ?? "yok"}>
       <ArrowLeftRight size={14} aria-hidden="true" />
       {m.tasima.satirdan}
     </ButtonLink>
   );
 
   /** Bölümsüz'de bölüme alınabilecek mal var */
-  const yerlestirilir = !veri.depo.arsiv && !!veri.bolumsuz && veri.bolumsuz.urun > veri.bolumsuz.eksi;
+  const yerlestirilir = !magaza && !veri.depo.arsiv && !!veri.bolumsuz && veri.bolumsuz.urun > veri.bolumsuz.eksi;
+
+  const arsivle = (b: Satir) => calistir(b.id, () => magazaDepoBolumuArsivle(sube, depo, b.id), m.arsivlendi);
+
+  /** Mağaza'nın bölüme yazılmayan malı: ürünleri Stok özeti'nde */
+  const acikSatiri = (metin: string, suzgec: "sayilmayan" | "bilinmeyen") => (
+    <li className="px-4 py-1" data-magaza-acigi={suzgec}>
+      {suzgec === "sayilmayan" ? (
+        <Link href={stokOzetiAdresi(MAGAZA_STOK_YOLU, { yer: null, bolum: null })} className="inline-flex min-h-11 items-center text-sm text-ink underline underline-offset-2">
+          {metin}
+        </Link>
+      ) : (
+        <span className="flex min-h-11 items-center text-sm text-ink">{metin}</span>
+      )}
+    </li>
+  );
 
   const satir = (b: Satir) => (
     <li key={b.id} data-depo-bolumu={b.id} data-arsiv={b.arsiv ? "" : undefined}>
@@ -186,7 +221,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
               {b.arsiv ? <Badge tone="gray">{m.arsivde}</Badge> : null}
             </div>
             <p className="mt-0.5 text-xs text-ink-mute tabular-nums" data-bolum-stogu={b.adet}>
-              {b.urun ? m.urunAdet(b.urun, b.adet) : m.stokYok}
+              {magaza ? `${b.gun ? mb.sonSayim(b.gun) : mb.hicSayilmadi}${b.urun ? ` · ${m.urunAdet(b.urun, b.adet)}` : ""}` : b.urun ? m.urunAdet(b.urun, b.adet) : m.stokYok}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
@@ -202,7 +237,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
                 {sm.ac.buBolumuSay}
               </ButtonLink>
             )}
-            {b.urun ? tasiDugmesi(b.id, b.ad) : null}
+            {b.urun && !magaza ? tasiDugmesi(b.id, b.ad) : null}
             {b.arsiv ? null : (
               <Button
                 type="button"
@@ -225,7 +260,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
               variant="secondary"
               size="sm"
               disabled={bekliyor}
-              onClick={() => (b.arsiv ? calistir(b.id, () => magazaDepoBolumuGeriAl(sube, depo, b.id), m.geriAlindi) : calistir(b.id, () => magazaDepoBolumuArsivle(sube, depo, b.id), m.arsivlendi))}
+              onClick={() => (b.arsiv ? calistir(b.id, () => magazaDepoBolumuGeriAl(sube, depo, b.id), m.geriAlindi) : magaza ? setArsivlenecek(b) : arsivle(b))}
               data-bolum-arsiv={b.arsiv ? "geri" : "arsivle"}
             >
               {b.arsiv ? <ArchiveRestore size={14} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
@@ -259,7 +294,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
               value={ad}
               onChange={(e) => setAd(e.target.value)}
               maxLength={BOLUM_AD_EN_COK}
-              placeholder={m.adYerTutucu}
+              placeholder={magaza ? mb.ornek : m.adYerTutucu}
               autoComplete="off"
               enterKeyHint="done"
               disabled={dolu}
@@ -309,38 +344,61 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
       {etkin.length ? (
         <>
           <p className="text-sm text-ink-mute" data-ilk-adimlar="">
-            {m.ilkAdimlar}
+            {magaza ? mb.kural : m.ilkAdimlar}
           </p>
           <ul className={listeSinifi} data-bolum-satirlari="">
             {etkin.map(satir)}
-            <li className="flex flex-wrap items-center gap-3 bg-sunken px-4 py-3" data-bolumsuz={veri.bolumsuz?.adet ?? ""}>
-              <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
-                <span className="font-medium text-ink">{m.bolumsuz}</span>
-                <span className={cn("text-xs tabular-nums", veri.bolumsuz?.eksi ? "text-bad" : "text-ink-mute")}>
-                  {veri.bolumsuz === null ? m.dagilimYok : veri.bolumsuz.urun ? m.urunAdet(veri.bolumsuz.urun, veri.bolumsuz.adet) : m.stokYok}
-                </span>
-                {veri.bolumsuz?.eksi ? (
-                  <>
-                    <span className="text-xs text-bad">{m.eksi}</span>
-                    <Link href={stokOzetiAdresi(MAGAZA_STOK_YOLU, { yer: depo, bolum: null, suzgec: "eksi" })} className="inline-flex min-h-11 items-center text-sm text-bad underline" data-eksi-urunler="">
-                      {m.tasima.duzelt}
-                    </Link>
-                  </>
-                ) : null}
-              </div>
-              {/* Arşivdeki deponun bölümüne taşınmaz: Bölümsüz'ünden taşınacak yer yok */}
-              {yerlestirilir ? tasiDugmesi(null, m.bolumsuz) : null}
-            </li>
+            {magaza ? null : (
+              <li className="flex flex-wrap items-center gap-3 bg-sunken px-4 py-3" data-bolumsuz={veri.bolumsuz?.adet ?? ""}>
+                <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+                  <span className="font-medium text-ink">{m.bolumsuz}</span>
+                  <span className={cn("text-xs tabular-nums", veri.bolumsuz?.eksi ? "text-bad" : "text-ink-mute")}>
+                    {veri.bolumsuz === null ? m.dagilimYok : veri.bolumsuz.urun ? m.urunAdet(veri.bolumsuz.urun, veri.bolumsuz.adet) : m.stokYok}
+                  </span>
+                  {veri.bolumsuz?.eksi ? (
+                    <>
+                      <span className="text-xs text-bad">{m.eksi}</span>
+                      <Link href={stokOzetiAdresi(MAGAZA_STOK_YOLU, { yer: depo, bolum: null, suzgec: "eksi" })} className="inline-flex min-h-11 items-center text-sm text-bad underline" data-eksi-urunler="">
+                        {m.tasima.duzelt}
+                      </Link>
+                    </>
+                  ) : null}
+                </div>
+                {/* Arşivdeki deponun bölümüne taşınmaz: Bölümsüz'ünden taşınacak yer yok */}
+                {yerlestirilir ? tasiDugmesi(null, m.bolumsuz) : null}
+              </li>
+            )}
           </ul>
+          {magaza && veri.acik && (veri.acik.bilinmeyen.adet || veri.acik.sayilmayan.adet) ? (
+            <ul className={listeSinifi} data-magaza-aciklari="">
+              {veri.acik.bilinmeyen.adet ? acikSatiri(mb.bilinmeyenCikis(veri.acik.bilinmeyen.urun, veri.acik.bilinmeyen.adet), "bilinmeyen") : null}
+              {veri.acik.sayilmayan.adet ? acikSatiri(mb.sayilmayanlar(veri.acik.sayilmayan.urun, veri.acik.sayilmayan.adet), "sayilmayan") : null}
+            </ul>
+          ) : null}
+          {magaza && !veri.acik ? <p className="text-sm text-ink-mute">{mb.ozetYok}</p> : null}
         </>
       ) : (
-        <EmptyState icon={<LayoutGrid size={22} aria-hidden="true" />} title={m.bos} description={m.ilkAdimlar} />
+        <EmptyState icon={<LayoutGrid size={22} aria-hidden="true" />} title={m.bos} description={magaza ? mb.bos : m.ilkAdimlar} />
       )}
       {arsiv.length ? (
         <details data-bolum-arsivi="">
           <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink-soft">{m.arsivdekiler(arsiv.length)}</summary>
           <ul className={cn(listeSinifi, "mt-2")}>{arsiv.map(satir)}</ul>
         </details>
+      ) : null}
+      {magaza ? (
+        <ConfirmDialog
+          open={arsivlenecek !== null}
+          onClose={() => setArsivlenecek(null)}
+          onConfirm={() => {
+            if (arsivlenecek) arsivle(arsivlenecek);
+            setArsivlenecek(null);
+          }}
+          title={m.arsivle}
+          description={arsivlenecek ? mb.arsivOnayi(arsivlenecek.ad, arsivlenecek.adet) : null}
+          confirmLabel={m.arsivle}
+          tone="primary"
+        />
       ) : null}
     </div>
   );

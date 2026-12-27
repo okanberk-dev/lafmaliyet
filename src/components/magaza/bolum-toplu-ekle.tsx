@@ -9,6 +9,7 @@ import { fieldControl } from "@/components/ui/form";
 import { numaraliAdlar, yazilanAdlar } from "@/lib/perakende/bolum-yerlesim";
 import { BOLUM_AD_EN_COK, BOLUM_SAYISI_EN_COK, tasimaAdresi } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuHatasi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import { MAGAZA_BOLUMLER_ARASI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -17,13 +18,13 @@ import { magazaDepoBolumleriniEkle } from "@/server/actions/magaza-depo-bolumu";
 /*
  * Birden çok bölümü tek seferde açma (docs/MAGAZA-STOK.md › Hızlı ayırma): kutuya her satıra bir ad yazılır ya da yapıştırılır,
  * numaralı adlar ("Raf A" 1–10) üretilip listeye eklenir. Depoda olan ad atlanır ve yazar; kurala uymayan ad varken açılmaz. Hepsi
- * tek istekte açılır ya da hiçbiri: yanıt gelmezse yazılanlar kutuda kalır, yeniden göndermek ikinci kez açmaz. Kural sunucuda
+ * tek istekte açılır (`depo` null: Mağaza, malı yerleştirme bağlantısı yok) ya da hiçbiri: yanıt gelmezse yazılanlar kutuda kalır, yeniden göndermek ikinci kez açmaz. Kural sunucuda
  */
 
 /** Sayı kutusuna yazılan en çok hane */
 const SAYI_HANESI = 4;
 
-export function BolumTopluEkle({ sube, depo, dil, mevcut }: { sube: string; depo: number; dil: SubeDili; mevcut: readonly { ad: string }[] }) {
+export function BolumTopluEkle({ sube, depo, dil, mevcut }: { sube: string; depo: number | null; dil: SubeDili; mevcut: readonly { ad: string }[] }) {
   const dm = depoBolumuMetinleri(dil);
   const m = dm.toplu;
   const router = useRouter();
@@ -87,10 +88,12 @@ export function BolumTopluEkle({ sube, depo, dil, mevcut }: { sube: string; depo
       {acilan ? (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-good-soft px-4 py-3 text-sm font-medium text-ink" data-toplu-acilan={acilan.n}>
           <span className="min-w-0">{m.eklendi(acilan.n)}</span>
-          <ButtonLink href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo, kaynak: null, hedef: acilan.ilk })} variant="secondary" size="lg" data-toplu-yerlestir="">
-            <ArrowLeftRight size={16} aria-hidden="true" />
-            {m.yerlestir}
-          </ButtonLink>
+          {depo === null ? null : (
+            <ButtonLink href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo, kaynak: null, hedef: acilan.ilk })} variant="secondary" size="lg" data-toplu-yerlestir="">
+              <ArrowLeftRight size={16} aria-hidden="true" />
+              {m.yerlestir}
+            </ButtonLink>
+          )}
         </div>
       ) : null}
       {!acik ? (
@@ -127,7 +130,7 @@ export function BolumTopluEkle({ sube, depo, dil, mevcut }: { sube: string; depo
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
                 <span className="text-[13px] font-medium text-ink-soft">{m.bas}</span>
-                <input value={bas} onChange={(e) => setBas(e.target.value)} maxLength={BOLUM_AD_EN_COK} placeholder={dm.adYerTutucu} autoComplete="off" className={cn(fieldControl, "h-11")} data-numara="bas" />
+                <input value={bas} onChange={(e) => setBas(e.target.value)} maxLength={BOLUM_AD_EN_COK} placeholder={depo === null ? magazaBolumleriMetinleri(dil).ornek : dm.adYerTutucu} autoComplete="off" className={cn(fieldControl, "h-11")} data-numara="bas" />
               </label>
               {sayi(m.ilk, ilk, setIlk, "ilk")}
               {sayi(m.son, son, setSon, "son")}

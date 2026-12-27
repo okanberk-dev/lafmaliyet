@@ -26,6 +26,7 @@ import { kimlikZorunlu, type SubeTipi } from "../sube-tipi";
 
 import {
   MAGAZA_BOLUMLER_ARASI_YOLU,
+  MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_ICE_AKTAR_YOLU,
@@ -170,6 +171,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { yonetici: "değerle", mudur: "değersiz" },
   },
   { id: "depolar", tur: "ekran", ad: "Depolar: liste, yeni depo, arşiv", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepolariListele"] },
+  { id: "magaza-bolumleri", tur: "ekran", ad: "Mağazanın bölümleri: liste, son sayım, ürün ve adet", yol: MAGAZA_BOLUMLER_YOLU, yetenek: ["stok.onay"] },
   { id: "depo-bolumleri", tur: "ekran", ad: "Deponun bölümleri: liste, ürün ve adet", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumleriListele"] },
   {
     // Karar 5: mağazanın Bugün'ü (src/app/panel/bugun/today-magaza.tsx; yabancı para birimli mağazada da açık, parasız)
@@ -239,7 +241,8 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   { id: "bolum-tasi", tur: "eylem", ad: "Stoğu deponun bölümleri arasında taşımak", yetenek: ["stok.say"], eylemler: ["magazaBolumTasi"], not: { personel: "açık sayımın kapsamındaki ürünü taşıyamaz" } },
   { id: "bolum-sayimi", tur: "eylem", ad: "Bölüm sayımına bölüm eklemek, bölümün bittiğini, boş olduğunu ya da sayılmadığını yazmak", yetenek: ["stok.say"], eylemler: ["bolumSayimiBolumleri", "bolumSayimiHicbirindeYok"], not: { personel: "kayıtlı adedi görmez" } },
   { id: "bolum-sayimi-onay", tur: "eylem", ad: "Bölüm sayımında ürünü baştan saydırmak, sayımdan çıkarmak", yetenek: ["stok.onay"], eylemler: ["bolumSayimiBastanSay", "bolumSayimindanCikar"] },
-  { id: "bolum-yonet", tur: "eylem", ad: "Depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumuKaydet", "magazaDepoBolumleriniEkle", "magazaDepoBolumuArsivle", "magazaDepoBolumuGeriAl"] },
+  { id: "bolum-adi-ekle", tur: "eylem", ad: "Sayım açarken ve sayarken yeni bölüm adı eklemek", yetenek: ["stok.say"], eylemler: ["magazaBolumuEkle"], not: { personel: "adını değiştiremez, arşivleyemez" } },
+  { id: "bolum-yonet", tur: "eylem", ad: "Mağaza ya da depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumuKaydet", "magazaDepoBolumleriniEkle", "magazaDepoBolumuArsivle", "magazaDepoBolumuGeriAl"] },
   {
     id: "urun-yaz",
     tur: "eylem",

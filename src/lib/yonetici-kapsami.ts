@@ -240,6 +240,7 @@ export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/vergi": "isletme",
   "/panel/yardim": "isletme",
   // Mağaza: ortak kapı (magazaKapisi, urunKapisi) seçili mağazayla; seçim zaten yalnız kişinin şubeleri
+  "/panel/magaza/bolumler": "sube",
   "/panel/magaza/bolumler-arasi": "sube",
   "/panel/magaza/depo-transferi/[id]": "sube",
   "/panel/magaza/depo-transferi": "sube",
@@ -291,6 +292,7 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/bolum-sayimi.ts#bolumSayimiBastanSay": "sube",
   "src/server/actions/bolum-sayimi.ts#bolumSayimindanCikar": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumdekiler": "sube",
+  "src/server/actions/magaza-depo-bolumu.ts#magazaBolumuEkle": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumTasi": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumTasimalari": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumTasimasininUrunleri": "sube",
