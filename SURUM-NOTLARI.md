@@ -13,7 +13,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Bölüm sayımı sürerken yetkililer, sayımda olmayan bölümler arasında ürün taşıyabilir. Sayılan bölümler ve bölümü yazılmamış ürünler sayım bitene kadar kapalıdır, ekran hangilerinin sayımda olduğunu yazar.
 - Bölümler arası taşımada, taşıma gönderilirken ya da liste yenilenirken okutulan ürün artık sessizce kaybolmaz: hata sesi çalar ve yeniden okutmanız istenir.
 - Taşımak için seçtiğiniz bölüm siz beklerken sayıldıysa seçim silinir ve ekran bunu yazar: aynı mal ikinci kez taşınmaz. Sayım bitince açık duran ekran "Yenile" ile güncellenir.
-- Okutma kutusu olan ekranlarda boş bir yere dokununca, adet düzeltip kaydedince ya da pencere kapanınca imleç kutuya geri döner: sonraki okutma kaybolmaz.
+- Okutma kutusu olan ekranlarda boş bir yere dokununca, adet düzeltip kaydedince ya da pencere kapanınca imleç kutuya geri döner: sonraki okutma kaybolmaz. Asistana ve panel aramasına yazdığınız metin sayıma karışmaz; geçersiz adet yazınca imleç adet kutusunda kalır.
 
 ## 0.178.0 (27 Aralık 2026)
 

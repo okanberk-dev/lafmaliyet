@@ -59,6 +59,7 @@ import { cn } from "@/lib/utils";
 import { bolumSayimiBolumleri, bolumSayimiHicbirindeYok } from "@/server/actions/bolum-sayimi";
 import { magazaOkutmaBolumuDegistir } from "@/server/actions/magaza-depo-bolumu";
 
+import { AdetFormu } from "./adet-formu";
 import { BolumEklePenceresi, BolumSorusu, SayilanBolumlerKarti, YenidenSayilacaklar } from "./bolum-sayimi-okut";
 import { BolumListesi, BolumSecici, BolumTasi, sonBolumleriOku, sonBolumuYaz } from "./bolum-secici";
 import { FisEylemleri } from "./fis-eylemleri";
@@ -1472,39 +1473,6 @@ function duzeltmeOgesi(x: Satir, yeniAdet: number): Extract<KuyrukOgesi, { tur: 
 
 function satirOf(o: SayimOlayi, durum: SatirDurumu): Satir {
   return { id: o.id, barkod: o.barkod, adet: o.adet, bolum: o.bolum, ...(o.bolumId === undefined ? {} : { bolumId: o.bolumId }), geriAlindi: false, durum };
-}
-
-/** Elle adet: geri al + yeni olay (0: yalnız geri alınır) */
-function AdetFormu({ m, adet, ad, onKaydet, onVazgec }: { m: SayimMetinleri; adet: number; ad: string; onKaydet: (n: number) => void; onVazgec: () => void }) {
-  const [deger, setDeger] = useState(String(adet));
-  const [hata, setHata] = useState<string | null>(null);
-  return (
-    <form
-      className="mt-2 flex flex-wrap items-end gap-2"
-      aria-label={m.adetDuzeltBaslik(ad)}
-      onSubmit={(e) => {
-        e.preventDefault();
-        const n = Number(deger.trim());
-        if (!/^\d+$/.test(deger.trim()) || !Number.isInteger(n) || n < 0 || n > 100_000) {
-          setHata(m.adetGecersiz);
-          return;
-        }
-        onKaydet(n);
-      }}
-    >
-      <label className="flex w-28 flex-col gap-1">
-        <span className="text-[13px] font-medium text-ink-soft">{m.yeniAdet}</span>
-        <input type="text" inputMode="numeric" pattern="[0-9]*" autoFocus value={deger} onChange={(e) => setDeger(e.target.value)} className={cn(fieldControl, "h-11 tabular-nums")} />
-      </label>
-      <Button type="submit" size="lg">
-        {m.kaydet}
-      </Button>
-      <Button variant="ghost" size="lg" onClick={onVazgec}>
-        {m.vazgec}
-      </Button>
-      <p className={cn("basis-full text-xs", hata ? "text-bad" : "text-ink-mute")}>{hata ?? m.adetSifirNotu}</p>
-    </form>
-  );
 }
 
 interface SayilanSatir {
