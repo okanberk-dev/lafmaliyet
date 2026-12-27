@@ -15,6 +15,7 @@ import {
   BOLUM_DOLU,
   BOLUM_ISLEM_FARKLI,
   BOLUM_SAYIMDA,
+  BOLUM_SAYILDI,
   BOLUM_SAYIMDA_BOLUM,
   BOLUM_SAYISI_EN_COK,
   BOLUM_YETKI_YOK,
@@ -48,6 +49,7 @@ import { DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK, depoAdlariAyni, depoBakiyeleriOku 
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import { ACIK_SAYIM_DURUMLARI, belgeSemaHatasi, type SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
+import { hesabaGiren } from "@/lib/perakende/bolum-sayimi";
 import { raflariSinirla, sayimdaTasimaSozu } from "@/lib/perakende/raf-yeri";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
 import { anMetni, KOR_SAYIM_DURUMLARI, saatDilimiOf, stokGizli, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
@@ -517,6 +519,8 @@ export interface Bolumdekiler {
   bekleyen: number;
   /** Kasa depo dağılımını bildirdi mi; bildirmediyse taşınmaz */
   dagilim: boolean;
+  /** Okunduğu an (ISO); bu listede başlayan seçim taşınırken gönderilir (`okundu`) */
+  an: string;
   /** Yalnız Bölümsüz'de ve listedeki bir ürün uygulanmış sayımda okutulduysa: süzgecin rafları ve sayımları */
   yerler?: OkutulanYer[];
   sayimlar?: SuzgecSayimi[];
@@ -562,6 +566,19 @@ async function depoSayimi(db: Exec, kisi: StokKisisi, subeId: string, depoId: nu
     .where(and(eq(b.branchId, subeId), eq(b.tur, "sayim"), eq(b.depoId, depoId), inArray(b.durum, [...ACIK_SAYIM_DURUMLARI])))
     .limit(1);
   return r ? { id: r.id, bolumler: r.sb && beklenenGorur(kisi.role) ? r.sb.bolumler.map((x) => x.id) : null } : null;
+}
+
+/**
+ * Yerlerden biri (Bölümsüz sayılmaz) `an`dan sonra sayılıp uygulandı mı; "sayılmadı" denen bölüm sayılmaz. An onayla karşılaştırılır:
+ * o da listenin anı gibi panelin saatiyle, uygulandığı an kasanınkiyle yazılır (geri çekildikten sonra uygulananda onay anı yok). Arada okunan listede sayılan yer zaten kapalıdır
+ */
+async function sonraSayildi(db: Exec, subeId: string, depoId: number, an: string, yerler: readonly (number | null)[]): Promise<boolean> {
+  const b = s.magazaStokBelgeleri;
+  const sayimlar = await db
+    .select({ sb: b.sayimBolumleri })
+    .from(b)
+    .where(and(eq(b.branchId, subeId), eq(b.tur, "sayim"), eq(b.depoId, depoId), eq(b.durum, "uygulandi"), isNotNull(b.sayimBolumleri), sql`coalesce(${b.onaylandiAt}, ${b.uygulandiAt}) > ${an}::timestamptz`));
+  return sayimlar.some(({ sb }) => hesabaGiren(sb!).some((id) => yerler.includes(id)));
 }
 
 /**
@@ -669,6 +686,7 @@ export async function bolumdekiler(kisi: StokKisisi, subeId: string, depoId: unk
     if (!bolumKimligiMi(kaynakBolumId)) throw new UserError(BOLUM_YOK);
     if (!(await depolarinBolumleri(db, sube.id, [depo.id], "tr")).some((b) => b.id === kaynakBolumId)) throw new UserError(BOLUM_YOK);
   }
+  const an = new Date().toISOString();
   const [stoklar, miktarlar, bekleyen, sayim, sayimlar] = await Promise.all([
     bolumBakiyeleri(db, sube.id, { depoIds: [depo.id] }),
     depoMiktarlari(db, sube.id, depo.id),
@@ -703,6 +721,7 @@ export async function bolumdekiler(kisi: StokKisisi, subeId: string, depoId: unk
     sayim,
     bekleyen: bekleyen.belge,
     dagilim: miktarlar !== null,
+    an,
     ...(yerlesim ? { yerler: yerlesim.yerler, sayimlar: yerlesim.sayimlar } : {}),
   };
 }
@@ -861,7 +880,7 @@ export async function urununBolumleri(kisi: StokKisisi, subeId: string, depoId: 
  * Stoğu aynı deponun bölümleri arasında taşır (`stok.say`): tek kaynak, tek hedef, hepsi ya da hiçbiri. Yalnız bölüm defterine,
  * toplamı değiştirmeyen satırlar yazılır: deponun miktarı, belgeler ve kasa etkilenmez.
  *
- * Sıra: kilitler (şube, depo, kasanın gerçek özeti); aynı `islemId` daha önce yazıldıysa listeler karşılaştırılır (aynıysa başarı,
+ * Sıra: kilitler (şube, depo, ürünün yeri, kasanın gerçek özeti); aynı `islemId` daha önce yazıldıysa listeler karşılaştırılır (aynıysa başarı,
  * değilse `BOLUM_ISLEM_FARKLI`); kaynak, hedef, ürünler, dağılım; açık sayım ve kör sayım (miktardan önce: yanıt sayana adet
  * söylemez); kasayı bekleyen belge; düzeltmede o anki eksik; yeten miktar. Arşivdeki depodan yalnız Bölümsüz'e taşınır (fazla görüneni düzeltmek)
  */
@@ -908,6 +927,8 @@ export async function bolumTasi(kisi: StokKisisi, subeId: string, girdi: unknown
 
     const sayim = await depoSayimi(tx, kisi, sube.id, depo.id);
     if (yerSayimda(sayim, g.kaynakBolumId) || yerSayimda(sayim, g.hedefBolumId)) throw new UserError(sayim!.bolumler ? BOLUM_SAYIMDA_BOLUM : BOLUM_SAYIMDA);
+    // Yalnız eksiği kapatan düzeltme sayımdan sonra da geçer: eksik aşağıda o anki stoktan denetlenir
+    if (g.okundu && !(g.duzeltme && ids.length === 1) && (await sonraSayildi(tx, sube.id, depo.id, g.okundu, [g.kaynakBolumId, g.hedefBolumId]))) throw new UserError(BOLUM_SAYILDI);
     const sayimlar = await gizleyenSayimlar(tx, kisi, sube.id);
     if (ids.some((id) => stokGizli(false, sayimlar, urunler.get(id)!))) throw new UserError(BOLUM_SAYIMDA);
 

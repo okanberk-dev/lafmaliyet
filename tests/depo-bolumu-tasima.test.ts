@@ -219,8 +219,11 @@ test("geri alma: aynı liste yeni kimlikle ters yönde; arşivdeki bölüme ya d
   const b = (kaynakBolumId: number | null, hedefBolumId: number | null, depoId = 1) => ({ girdi: bolumTasiSemasi.parse(istek({ depoId, kaynakBolumId, hedefBolumId })), kaynakAd: kaynakBolumId && `K${kaynakBolumId}`, hedefAd: hedefBolumId && `H${hedefBolumId}` }) as Parameters<typeof geriAlma>[0];
   const ilk = b(null, 2);
   const geri = geriAlma(ilk, DEPOLAR, YENI);
-  assert.deepEqual(geri, { girdi: { ...ilk.girdi, islemId: YENI, kaynakBolumId: 2, hedefBolumId: null }, kaynakAd: "H2", hedefAd: null });
-  assert.deepEqual(geriAlma(geri!, DEPOLAR, KIMLIK), ilk);
+  assert.deepEqual(geri, { girdi: { ...ilk.girdi, islemId: YENI, kaynakBolumId: 2, hedefBolumId: null }, kaynakAd: "H2", hedefAd: null, geri: true });
+  assert.deepEqual(geriAlma(geri!, DEPOLAR, KIMLIK), { ...ilk, geri: true });
+  assert.deepEqual(bekleyenTasimaOku(JSON.stringify(geri)), geri, "sayfa yenilenince de geri alma olduğu bilinir");
+  const okundu = "2026-12-27T09:00:00.000Z";
+  assert.equal(geriAlma({ ...ilk, girdi: { ...ilk.girdi, okundu } }, DEPOLAR, YENI)!.girdi.okundu, okundu);
   assert.ok(geriAlma(b(2, null), DEPOLAR, YENI));
   assert.equal(geriAlma(b(4, 2), DEPOLAR, YENI), null, "arşivdeki bölüm hedef olmaz");
   assert.equal(geriAlma(b(6, null, 3), DEPOLAR, YENI), null, "arşivdeki deponun bölümü hedef olmaz");

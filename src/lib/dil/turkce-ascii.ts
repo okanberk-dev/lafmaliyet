@@ -252,13 +252,13 @@ yazmamak yazmaya yazmayla yazmaz ye yedek yedekle yedekler yedekleri yedekte yed
 yeniden yenile yenileme yenilemeniz yenilemeyi yenilendi yenilenecek yenilenemedi yenilenen yenilenince
 yenilenir yenileniyor yenilenmeli yeniler yenileri yenilerini yenileyebilirsiniz yenileyin yenileyince
 yenileyip yenisi yenisini yenisiyle yer yerde yerdeki yerden yere yerel yerelde yerelse yeri yerin yerinde
-yerinden yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler yetkileri yetkilerini
-yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkinizi yetkisi yetkisinden yetkisiz yetkiye
-yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa yoktu yoktur yol
-yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam
-zaman zamana zamanda zamandan zamdan zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi
-zayisine zayisini zayiyi zayiyse zeminli zeynep zil zilde zili zilin zinciri zincirinin ziyaret ziyarette
-zorunlu zorunludur zorunluluk zorunluyken
+yerinden yerindeyse yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler yetkileri
+yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkinizi yetkisi yetkisinden
+yetkisiz yetkiye yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yle yok yokken yoklar yoksa
+yoktu yoktur yol yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada
+yuvarlamayla zam zaman zamana zamanda zamandan zamdan zamla zamlar zarar zarara zararla zaten zayi zayide
+zayiden zayinin zayisi zayisine zayisini zayiyi zayiyse zeminli zeynep zil zilde zili zilin zinciri zincirinin
+ziyaret ziyarette zorunlu zorunludur zorunluluk zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),

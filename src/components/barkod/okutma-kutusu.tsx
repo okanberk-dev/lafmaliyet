@@ -73,6 +73,8 @@ export interface OkutmaKutusuProps {
   odakta?: boolean;
   /** Açılışta odaklan (varsayılan true) */
   autoFocus?: boolean;
+  /** Değişince kutu odağı geri alır (kişi başka bir kutuya yazmıyorsa): açık kalan kutuda dize biçimindeki okutma kaybolmasın */
+  odakAni?: number;
   /** "Kamerayla okut" düğmesi (KP-47b; varsayılan false): yalnız okuyucunun etkin olduğu mağaza ekranlarında */
   kamera?: boolean;
   /** Kamera şimdilik beklesin: yalnız düğmesi (ve penceresi) kalkar, kutu aynı öğe kalır; dinleyicileri ve odağı kaybolmaz */
@@ -109,6 +111,7 @@ export function OkutmaKutusu({
   klavyesiz = true,
   odakta = true,
   autoFocus = true,
+  odakAni = 0,
   kamera = false,
   kameraBekler = false,
   kameraGorunumu,
@@ -240,6 +243,11 @@ export function OkutmaKutusu({
   useEffect(() => {
     if (autoFocus && !disabled) kutu.current?.focus({ preventScroll: true });
   }, [autoFocus, disabled]);
+  useEffect(() => {
+    const a = document.activeElement;
+    const yaziyor = a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && a !== kutu.current);
+    if (odakAni && !yaziyor) kutu.current?.focus({ preventScroll: true });
+  }, [odakAni]);
 
   const klavyeDegistir = () => {
     const el = kutu.current;

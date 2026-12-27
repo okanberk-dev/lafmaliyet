@@ -66,6 +66,8 @@ interface Sayfa {
   waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
   click(s: string, o?: Record<string, unknown>): Promise<void>;
   check(s: string): Promise<void>;
+  fill(s: string, v: string): Promise<void>;
+  selectOption(s: string, v: string): Promise<unknown>;
   isDisabled(s: string): Promise<boolean>;
   isChecked(s: string): Promise<boolean>;
   keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; insertText(t: string): Promise<void>; press(k: string): Promise<void> };
@@ -594,6 +596,31 @@ async function main() {
     await seciliAdet(m.s, v.ikisinde, 1);
     await tasi();
     denetle((await kayit(kasa, v.depo, v.tasinan)) === "0,0,2,3,0" && (await kayit(kasa, v.depo, v.ikisinde)) === "3,0,3,1,0", "geri alınan yeniden taşındı");
+    // Okumayı yalnız odaktaki kutuya yazan okuyucu: Nereden değişince ve adet elle yazılıp taşınınca imleç kutuya döner
+    const dize = async (kod: string) => {
+      await m.s.keyboard.insertText(kod);
+      await m.s.keyboard.press("Enter");
+    };
+    await tasimaAc(m.s, `depo=${v.depo.id}&hedef=${rafC}`);
+    await m.s.selectOption("[data-tasima-yeri='nereden']", String(kafes));
+    await m.s.waitForSelector(`[data-tasima-urunu='${v.tasinan}']`, { timeout: 15_000 });
+    await dize(kodOf(10));
+    await seciliAdet(m.s, v.tasinan, 1);
+    denetle(true, "Nereden değişince dize biçimindeki okutma kaybolmaz");
+    await m.s.fill(`[data-tasima-urunu='${v.tasinan}'] [data-tasima-adedi]`, "2");
+    await tasi();
+    await m.s.waitForSelector("[data-tasimayi-geri-al]:not([disabled])", { timeout: 15_000 });
+    await dize(kodOf(10));
+    await seciliAdet(m.s, v.tasinan, 1);
+    denetle((await kayit(kasa, v.depo, v.tasinan)) === "0,0,4,1,0", "adet elle yazılıp taşınınca da sıradaki okutma kaybolmaz");
+    await m.s.fill(`[data-tasima-urunu='${v.tasinan}'] [data-tasima-adedi]`, "0");
+    await tasimaAc(m.s, CK);
+    for (let i = 1; i <= 2; i++) {
+      await tara(m.s, kodOf(10));
+      await seciliAdet(m.s, v.tasinan, i);
+    }
+    await tasi();
+    denetle((await kayit(kasa, v.depo, v.tasinan)) === "0,0,2,3,0", "taşınanlar yerine döndü");
     // Sayan kişi: bugünkü cümle, hangi yerin sayıldığı yazmaz, yapılan taşıma da görünmez
     for (const width of [320, 390]) {
       const p = await oturumlu(v.p1, telefon(width));
@@ -611,10 +638,15 @@ async function main() {
       await tara(h.s, kodOf(10));
       await seciliAdet(h.s, v.tasinan, i);
     }
+    // Sayım boyunca açık duran, hiçbir şeye dokunulmayan ikinci sekme
+    const eski = await oturumlu(v.mudur, telefon(320));
+    await tasimaAc(eski.s, CK);
+    await tara(eski.s, kodOf(11));
+    await seciliAdet(eski.s, v.ikisinde, 1);
     await bs.sayimBolumleriniYaz(v.p1, acik, { ekle: [rafC] }, db);
     await h.s.click("[data-tasi]");
     await h.s.waitForSelector("[data-tasima-hatasi]", { timeout: 15_000 });
-    denetle(/Selection cleared: scan again after the count/.test(await metinOf(h.s, "[data-tasima-hatasi]")), "seçim silindi, nedeni yazar");
+    denetle(/Selection cleared. If the goods are still in the old place, scan them again after the count/.test(await metinOf(h.s, "[data-tasima-hatasi]")), "seçim silindi, nedeni yazar");
     await bekle(async () => (await kapaliYerler(h.s, "nereden")).includes("Shelf C (in the count)"), 15_000, "eklenen bölüm kapanmadı");
     denetle(!(await varMi(h.s, "[data-tasima-urunu][data-secili]")) && (await kayit(kasa, v.depo, v.tasinan)) === "0,0,2,3,0", "mal yerinde");
     await duzen(h.s, "Reddedilen taşıma 320 px", "[data-bolumler-arasi]");
@@ -650,12 +682,22 @@ async function main() {
     denetle(adlar(v.tasinan) === "Cage left wall by the loading door" && adlar(v.ikisinde) === "Cage left wall by the loading door|Shelf A|Shelf C", `ürünlerin yeri bölümlerin son hali (${adlar(v.tasinan)}; ${adlar(v.ikisinde)})`);
     await tasimaAc(m.s, CK);
     denetle(!(await varMi(m.s, "[data-acik-sayim]")) && (await kapaliYerler(m.s, "nereden")) === "", "sayım bitince bütün yerler açılır");
+    await eski.s.click("[data-tasi]");
+    await eski.s.waitForSelector("[data-tasima-hatasi]", { timeout: 15_000 });
+    denetle(/counted in the meantime. Selection cleared. If the goods are still in the old place, scan them again/.test(await metinOf(eski.s, "[data-tasima-hatasi]")), "sayımdan sonra gönderilen eski seçim reddedilir, nedeni yazar");
+    denetle(!(await varMi(eski.s, "[data-tasima-urunu][data-secili]")) && (await kayit(kasa, v.depo, v.ikisinde)) === "3,0,3,1,0", "sayılan mal ikinci kez taşınmadı");
+    await duzen(eski.s, "Sayımdan sonra reddedilen taşıma 320 px", "[data-bolumler-arasi]");
+    await ekran(eski.s, "6-tasima-sayildi-320");
+    await eski.baglam.close();
     const trAcik = (await b.belgeAc(v.tr, SUBE_TR, { tur: "sayim", kapsam: "bolum", depo: v.depoTr.id, bolumler: v.depoTr.bolum }, db)).id;
     await tasimaAc(d.s, `depo=${v.depoTr.id}`);
     denetle(/Bölüm sayımı sürüyor/.test(await metinOf(d.s, "[data-acik-sayim]")) && (await kapaliYerler(d.s, "nereye")) === "Bölümsüz|Giriş rafı (sayımda)", "Türkçe şerit ve kapalı yerler");
     await duzen(d.s, "Sayım sürerken taşıma (Türkçe) 320 px", "[data-bolumler-arasi]", true);
     await ekran(d.s, "6-tasima-tr-320");
     await b.belgeyiIptalEt(v.tr, trAcik, "e2e", db);
+    await d.s.click("[data-sayimi-yenile]");
+    await bekle(async () => !(await varMi(d.s, "[data-acik-sayim]")) && (await kapaliYerler(d.s, "nereye")) === "Bölümsüz", 15_000, "Yenile kapalı yerleri açmadı");
+    denetle(true, "sayım bitince Yenile yerleri açar");
   } catch (e) {
     hatalar.push(e instanceof Error ? e.message : String(e));
     console.error(e);
