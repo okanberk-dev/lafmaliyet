@@ -301,7 +301,7 @@ export const islemGecmisiKartiMetin = katalog("işlem geçmişi kartı", {
     kisi: "Person",
     herkes: "Everyone",
     eslesenYok: "No matching entries",
-    eslesenYokNe: "Change the search or the filters. Older entries aren’t in this list.",
+    eslesenYokNe: "Change the search or the filters. Older entries aren’t in this list. Entries are kept in Turkish, so search with Turkish words.",
     suzgeciTemizle: "Clear filters",
     dahaEskideAra: "Search older entries",
     bos: "No activity yet",

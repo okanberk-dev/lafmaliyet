@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { useMetin } from "@/components/dil/dil-saglayici";
+import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { tryAction } from "@/components/ui/action-error";
 import { Button, IconButton } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -80,6 +80,7 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
   /** Listenin altındaki açıklama */
   note?: ReactNode;
 }) {
+  const dil = useDil();
   const m = useMetin(ayarListeleriMetin);
   // `items` formun dayandığı liste: sayfayla gelir, kayıttan ve silmeden sonra sayfayı beklemeden yenilenir
   const [form, setForm] = useState(() => ops.formOf(listed));

@@ -9,6 +9,7 @@ import { InfoTip } from "@/components/ui/misc";
 import { ayarListesiMetin } from "@/lib/ayar-listesi-metin";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { categoryNameIssue, invoiceCategoryRoleLabel, NEW_CATEGORY_ROLES, type InvoiceCategoryRole } from "@/lib/invoice-categories";
 import { deleteInvoiceCategory, saveInvoiceCategories } from "@/server/actions/invoice-categories";
 
@@ -25,7 +26,7 @@ function usageText(c: InvoiceCategoryItem, dil: Dil): string {
   const { num } = ortakBicim(dil);
   const parts = [
     c.invoices ? m.fatura(num(c.invoices)) : null,
-    c.expenseName ? m.harcama(c.expenseName) : null,
+    c.expenseName ? m.harcama(kayitliKategori(c.expenseName, dil)) : null,
     c.rules ? m.kural(num(c.rules)) : null,
     c.name !== c.key ? m.ilkAdi(c.key) : null,
   ].filter(Boolean);

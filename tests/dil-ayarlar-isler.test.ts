@@ -1,7 +1,7 @@
 // Ayarlar › Günlük işler, Hata kaydı, Yedek, Veritabanı ve İşlem geçmişi iki dilde (docs/DIL.md): kartlar her durumuyla,
 // düğmeler, parola pencereleri, bildirimler, "Daha eski kayıtlar" ve sayfanın bu bölümler için çağırdığı saf işlevler.
 // Türkçesi çevrilmeden önceki gibi (tests/fixtures/para-altin/dil-ayarlar-isler), İngilizcesinde Türkçe söz kalmaz; kayıttaki
-// metin (işlem, ayrıntı, işin iletisi, hatanın kendisi) iki dilde de yazıldığı gibi.
+// metin (işlem, ayrıntı, hatanın kendisi, işin tanınmayan iletisi) iki dilde de yazıldığı gibi.
 //
 // Çalıştırma: npx tsx --test tests/dil-ayarlar-isler.test.ts
 
@@ -124,8 +124,8 @@ describe("Ayarlar › Günlük işler, Hata kaydı, Yedek, Veritabanı, İşlem 
     }
     const degismez = (html: string) => [...html.matchAll(/lucide-[a-z0-9-]+| (?:href|id|class|value|dateTime|datetime)="[^"]*"/g)].map((m) => m[0]);
     for (const [ad, html] of Object.entries(cizim.en)) {
-      // İşlem listesinin başındaki not yalnız İngilizcede
-      const not = /<p class="[^"]*">Activity entries are kept in Turkish<\/p>/;
+      // İşlem listesinin başındaki ve Günlük işler kartındaki not yalnız İngilizcede
+      const not = /<p class="[^"]*">(?:Activity entries are|A job’s own message is) kept in Turkish<\/p>/;
       assert.deepEqual(degismez(html.replace(not, "")), degismez(cizim.tr[ad]), ad);
     }
   });
@@ -155,17 +155,30 @@ describe("Ayarlar › Günlük işler, Hata kaydı, Yedek, Veritabanı, İşlem 
     varMi(kart("işler, ikisi de çalıştı"), "Paraşüt integration", "Sync now", "Payments", "Send today’s now");
   });
 
-  test("işin kayda yazdığı ileti çevrilmez, Türkçe olarak işaretlenir", () => {
-    const iletiler = { hata: IS_ILETILERI.hata, kısmen: IS_ILETILERI.hata, atlandı: IS_ILETILERI.atlandi, "notlu tamam": IS_ILETILERI.not, "kontrol, error": IS_ILETILERI.kontrol };
+  test("işin bilinen iletisi zildeki gibi İngilizce; tanınmayan ileti yazıldığı gibi, Türkçe olarak işaretli ve kartta notuyla", async () => {
+    const NOT = "A job’s own message is kept in Turkish";
+    const iletiler = { hata: IS_ILETILERI.hata, kısmen: IS_ILETILERI.hata, "notlu tamam": IS_ILETILERI.not, "kontrol, error": IS_ILETILERI.kontrol };
     for (const [ad, ileti] of Object.entries(iletiler)) {
       assert.ok(kart(`işler, ${ad}`).includes(ileti), ad);
       assert.ok(!isaretsizSoz(cizim.en[`işler, ${ad}`]).includes(ileti), `${ad}: lang="tr" yok`);
+      assert.equal(kart(`işler, ${ad}`).split(NOT).length, 2, `${ad}: not bir kez`);
     }
+    // Bilinen ileti: zil ve e-postadakiyle aynı söz, Türkçesi ekranda kalmaz, not gerekmez
+    const { calismaIletisi } = await import("../src/lib/calisma-iletisi");
+    const atlandi = kart("işler, atlandı");
+    varMi(atlandi, "Another sync was already running");
+    assert.equal(calismaIletisi(IS_ILETILERI.atlandi, "en"), "Another sync was already running");
+    assert.ok(!atlandi.includes(IS_ILETILERI.atlandi) && !atlandi.includes(NOT), atlandi);
+    // Gösterilmeyen ileti notu da getirmez (yalnız gösterilecek yok), Türkçede not hiç yazılmaz
+    assert.ok(!kart("işler, kontrol, skipped").includes(NOT));
+    for (const [ad, html] of Object.entries(cizim.tr)) assert.ok(!html.includes(NOT), ad);
   });
 
   test("Hata kaydı: kaynaklar, görülüş, karar ve sayılar; hatanın kendi metni olduğu gibi", () => {
     const k = kart("hatalar, her kaynaktan");
     varMi(k, "Error log", "Server", "Action", "Browser", "CSP", "× 1,250", "last seen today 09:20", "last seen yesterday 09:30", "last seen 16 Nov 09:30", "first seen 22 Nov 09:30", "error code ab12, cd34", "Details", "Name:", "Where:", "Cannot read properties of undefined", "page /panel/faturalar");
+    // Düğmenin söylediği söz, eylemin dönen iletisiyle aynı
+    varMi(k, "an error where a button said “Couldn’t complete this”");
     varMi(k, "Page error · Chrome · Android", "Error screen · Chrome · Android", "Blocked · source /panel/kasa", "Report-Only", "Mark as resolved", "Mark all as resolved (260)", "in the last 24 hours");
     varMi(k, "Showing the 8 open lines seen most recently (260 in total).", "12 resolved lines are hidden; a line opens again if the same error comes back.");
     varMi(kart("hatalar, boş"), "No open errors", "Security policy: collecting evidence (2/7 days)");

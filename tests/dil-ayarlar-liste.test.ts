@@ -180,6 +180,15 @@ describe("Ayarlar'ın listeleri ve asistan, fotoğraf, paket kartları: Türkçe
     for (const s of ["Goods purchase", "Outside the café", "Partner account", "1,250 invoices", `1 invoice · Monthly spending: ${YAZILAN.harcama} · 1 Paraşüt rule`, "12 Paraşüt rules", "Built-in category, it can’t be deleted"]) assert.ok(f.includes(s), `${s}\n${f}`);
   });
 
+  test("eski kategori ve grup notu tekil ve çoğul", async () => {
+    const { ayarListeleriMetin } = await import("../src/app/panel/ayarlar/liste-metin");
+    const e = ayarListeleriMetin("en").listesiz.eklenir;
+    assert.match(e.kategori("A", 1), /^Old category .* shows it under this name, at the end;/);
+    assert.match(e.kategori("A, B", 2), /^Old categories .* shows them under these names, at the end;/);
+    assert.match(e["sayim-grubu"]("A", 1), /^Old group .* shows it under this name, in the order of its ingredients;/);
+    assert.match(e["sayim-grubu"]("A, B", 2), /^Old groups .* shows them under these names, in the order of their ingredients;/);
+  });
+
   test("silme penceresi ve bildirimler ne yapılacağını söyler", () => {
     const pencere = (ad: string) => soz(olay.en[ad].pencere!);
     assert.match(pencere("kategori: sil"), /Delete the category “Baharat çeşitleri”\? .*The category is deleted from the list\..*Delete category/);
@@ -272,4 +281,17 @@ test("kaydın retleri okuyanın dilinde; işlem geçmişine yazılan yer Türkç
     [k.tr.yok.grup, k.en.yok.grup],
   ])
     assert.equal(cozHata(tr, "en"), en);
+});
+
+test("fatura kategorisinin beslediği aylık harcama kendi ekranındaki adıyla: panelin açtığı ad çevrilir, kişinin yazdığı olduğu gibi", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { DilSaglayici } = await import("../src/components/dil/dil-saglayici");
+  const { InvoiceCategoriesEditor } = await import("../src/app/panel/ayarlar/invoice-categories-editor");
+  const satir = (key: string, expenseName: string) => ({ key, name: key, role: "gider", active: true, invoices: 0, rules: 0, expenseName, builtIn: true, alwaysActive: false }) as never;
+  const html = (dil: Dil) => okunanSozler(renderToStaticMarkup(createElement(DilSaglayici, { dil, children: createElement(InvoiceCategoriesEditor, { categories: [satir("Temizlik & Sarf", "Temizlik & sarf malzemesi"), satir("Other", YAZILAN.harcama)] }) }))).replaceAll("&amp;", "&");
+  assert.ok(html("tr").includes("Aylık harcamalar: Temizlik & sarf malzemesi"), html("tr"));
+  assert.ok(html("en").includes("Monthly spending: Cleaning & consumables"), html("en"));
+  assert.ok(!html("en").includes("Temizlik & sarf malzemesi"));
+  assert.ok(html("en").includes(`Monthly spending: ${YAZILAN.harcama}`));
 });

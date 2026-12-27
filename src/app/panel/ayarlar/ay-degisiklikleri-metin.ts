@@ -24,10 +24,10 @@ export const ayDegisiklikleriMetin = katalog("ay bazlı değişiklikler", {
   en: {
     baslik: "Monthly changes",
     aciklama:
-      "Changes to the rates, the meal card, the social security (SGK) rates, the calculation rule version and the branches’ POS rate. When you remove a change, its months go back to the previous value; a change that affects a closed month can’t be removed.",
+      "Changes to the rates, the meal card, the social security (SGK) rates, the calculation rule version and the branches’ card terminal rate. When you remove a change, its months go back to the previous value; a change that affects a closed month can’t be removed.",
     ozet: (n) => cogul(n, "change", "changes"),
     ozetYok: "No changes",
-    subeSecili: (sube) => `${sube} is selected: for the POS rate, only this branch’s changes are listed. For the POS rate of the other branches, switch to All branches in the branch selector.`,
+    subeSecili: (sube) => `${sube} is selected: for the card terminal rate, only this branch’s changes are listed. For the card terminal rate of the other branches, switch to All branches in the branch selector.`,
     ileriTarihli: "Upcoming",
     kaldirilirsa: (deger) => `if removed: ${deger}`,
     kapaliAyaDokunuyor: (ad, ay) => `${ad} (${ay}): it affects a closed month, reopen the period first`,

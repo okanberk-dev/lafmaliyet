@@ -22,6 +22,7 @@ import {
   POS_RATE_KEY,
   redundantMonths,
   removalEffect,
+  subeliAyarAdi,
   valueAt,
   versionsOf,
   versionChangeProblem,
@@ -347,7 +348,7 @@ export async function removeSettingVersion(tx: Reader, id: number): Promise<{ ke
     branchId: row.branchId,
     soz: ikiDilde((dil) =>
       ayarKaydiMetin(dil).kaldirildi(
-        `${who ? `${who} ` : ""}${cozHata(VERSION_KEY_INFO[key].label, dil)}`,
+        subeliAyarAdi(key, who, dil),
         fromMonthText(row.fromMonth, dil),
         versionValueText(key, row.value, dil),
         versionValueText(key, eff.back, dil),

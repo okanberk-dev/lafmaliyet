@@ -160,8 +160,8 @@ export const ayarListeleriMetin = katalog("ayar listesi ekranları", {
     },
     listesiz: {
       eklenir: {
-        kategori: (adlar, n) => `${n === 1 ? "Old category" : "Old categories"} still on ingredients but not on this list: ${adlar}. Ingredients shows them under this name, at the end; if you add one with the same name, it joins the list.`,
-        "sayim-grubu": (adlar, n) => `${n === 1 ? "Old group" : "Old groups"} still on ingredients but not on this list: ${adlar}. The count shows them under this name, in the order of their ingredients; if you add one with the same name, it joins the list.`,
+        kategori: (adlar, n) => `${n === 1 ? "Old category" : "Old categories"} still on ingredients but not on this list: ${adlar}. Ingredients shows ${n === 1 ? "it under this name" : "them under these names"}, at the end; if you add one with the same name, it joins the list.`,
+        "sayim-grubu": (adlar, n) => `${n === 1 ? "Old group" : "Old groups"} still on ingredients but not on this list: ${adlar}. The count shows ${n === 1 ? "it under this name, in the order of its ingredients" : "them under these names, in the order of their ingredients"}; if you add one with the same name, it joins the list.`,
       },
       eklenmez: {
         kategori: (adlar, n) => `${n === 1 ? "Old category" : "Old categories"} that can’t be added to the list in this spelling: ${adlar}. Choose the name from the list on the ingredient’s card.`,

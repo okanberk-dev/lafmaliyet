@@ -57,7 +57,7 @@ export const bordroAyariMetin = katalog("bordro ayarı", {
   },
   en: {
     kart: {
-      aciklama: "Three settings of the legal payroll; they are business-wide, so every branch uses the same values.",
+      aciklama: "Three settings of the statutory payroll; they are business-wide, so every branch uses the same values.",
       ozet: (gun, oran, destek) => `Period starts ${gun} · employer social security ${oran}${destek ? " · minimum wage support" : ""}`,
       vazgec: "Cancel",
       kaydet: "Save",
@@ -99,7 +99,7 @@ export const bordroAyariMetin = katalog("bordro ayarı", {
       kapali: (ay) => `; a change that would alter the staff figure of a closed month on version 3 (latest: ${ay}) is refused.`,
     },
     kilit: (kisi, ay) =>
-      `${ay} is closed and that month’s staff cost was worked out from the legal payroll (calculation rule version 3, with the tax base added up over the year); ` +
+      `${ay} is closed and that month’s staff cost was worked out from the statutory payroll (calculation rule version 3, with the tax base added up over the year); ` +
       `this payroll setting would change the staff figure of a closed month (${kisi}). To change the start of the accounting period or employer social security, first reopen ` +
       `the period (Settings › Period closing); minimum wage support doesn’t touch closed months.`,
   },

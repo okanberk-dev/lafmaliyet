@@ -10,9 +10,11 @@ import { hataIngilizcesi } from "./dil/hata";
 
 const BILINEN = new Map(Object.entries(calismaIletisiMetin.tr.bilinen).map(([k, v]) => [v, k as keyof typeof calismaIletisiMetin.tr.bilinen]));
 
-export function calismaIletisi(ileti: string, dil: Dil): string {
+/** İletinin okuyanın dilindeki hâli; İngilizcesi bilinmeyen ileti null (Ayarlar › Günlük işler onu Türkçe olarak işaretleyip gösterir) */
+export function bilinenCalismaIletisi(ileti: string, dil: Dil): string | null {
   if (dil === "tr") return ileti;
-  const m = calismaIletisiMetin(dil);
   const k = BILINEN.get(ileti);
-  return k ? m.bilinen[k] : (hataIngilizcesi(ileti) ?? m.panelde);
+  return k ? calismaIletisiMetin(dil).bilinen[k] : hataIngilizcesi(ileti);
 }
+
+export const calismaIletisi = (ileti: string, dil: Dil): string => bilinenCalismaIletisi(ileti, dil) ?? calismaIletisiMetin(dil).panelde;

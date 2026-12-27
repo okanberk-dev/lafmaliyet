@@ -504,7 +504,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 | Zildeki satırlar, e-postalar, telefon bildirimleri | İki dilde (alıcının dilinde); kişinin yazdığı ad ve not yazıldığı gibi. E-posta günlüğü ve işlem geçmişi Türkçe |
 | Panel asistanı (yönetici ve müdür) | İki dilde: penceresi, önerileri, onay kartları, sesle soru ve sesli konuşma. Bilgi tabanı ve modelin okuduğu metinler Türkçe; dışarıdan Claude bağlantısının talimatı ve araç açıklamaları Türkçe |
 | İndirilen dosyalar | Yabancı şubenin dışa aktarımı ve uçların açıklamaları iki dilde; kafelerin dosyası, muhasebe paketi ve muhasebecinin aylık dosyası Türkçe |
-| Ayarlar | İki dilde: bölümler, formlar, kartlar, pencereler ve eylemlerin iletileri. İşlem geçmişinin satırları, günlük işin iletisi ve hatanın kendisi kayıttaki gibi Türkçe; İngilizcede bunu söyleyen bir satır durur |
+| Ayarlar | İki dilde: bölümler, formlar, kartlar, pencereler ve eylemlerin iletileri. İşlem geçmişinin satırları ve günlük işin tanınmayan iletisi Türkçe, İngilizcede bunu söyleyen bir satır durur; hatanın kendi iletisi kaydedildiği gibi |
 | Öteki ekranlar | Türkçe |
 
 ### Şube ayarlarında kurallar
@@ -540,9 +540,12 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 
 - Sayfanın dil kökü `page.tsx`'tedir: istemci kartları `useMetin` ile, sunucu kartları `dil` özelliğiyle çevrilir; kart kendi `DilKoku`'sunu kurmaz.
   Bölümün kimliği `sections.ts`'te, adı `ayarBolumuMetin`'dedir; adres çapası dile göre değişmez.
-- Kayıtta Türkçe duran metin (işlem geçmişinin işlemi ve ayrıntısı, günlük işin iletisi, hatanın kendisi) çevrilmez: İngilizce ekranda
-  `lang="tr"` ile işaretlenir (`TurkceKayit`), listenin başında bunu söyleyen bir satır durur. Çevresindeki gün, kişi, aracı ve rozet
-  okuyanın dilindedir.
+- Kayıtta Türkçe duran metin (işlem geçmişinin işlemi ve ayrıntısı, günlük işin tanınmayan iletisi) çevrilmez: İngilizce ekranda
+  `lang="tr"` ile işaretlenir (`TurkceKayit`), listede ya da kartta bunu söyleyen bir satır durur. Çevresindeki gün, kişi, aracı ve
+  rozet okuyanın dilindedir. İşin bilinen iletisi zildeki ve e-postadaki sözle çevrilir (`bilinenCalismaIletisi`). Hatanın kendi iletisi
+  çoğunlukla sistemin İngilizce metnidir: işaretsiz, kaydedildiği gibi yazılır.
+- "Daha eski kayıtlar"da arama kayıttaki Türkçe metne bakar; İngilizce ekranda görünen "assistant" ve "System" kayıttaki karşılığını da
+  arar (`kayittakiSozler`).
 - Tarih ve saat `src/lib/dil/an.ts` ile yazılır (`anBicimi(dil)`, `anSaati`): İstanbul saati, Türkçesi eski çıktıyla aynı.
 - Ayar kaydeden eylem değişiklik cümlesini iki dilde kurar (`ikiDilde`): işlem geçmişine `.tr`, ekrana okuyanın dilindeki gider. Ayı kapatma,
   yeniden açma ve bekleyen kaydın kararı da geçmişe Türkçe yazılır (`monthTitle(m, "tr")`).

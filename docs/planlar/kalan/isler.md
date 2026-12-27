@@ -14,7 +14,8 @@ them before writing, and drop the point if it is already done.
 - A user-facing PR raises the version in `package.json` and `package-lock.json` (feature: second digit; fix: third) and adds one plain
   Turkish line to `SURUM-NOTLARI.md` (panel) or `CHANGELOG.md` (kasa). In KASA every version bump also raises `DEMO_SURUM` in
   `api/_kontrol.ts` to the same value (`tests/kontrol-bulut.test.ts` requires it).
-- "iz denetimi" must pass: no co-author line, no "generated with" line, no session link, no tool or model name in commits and PR text.
+- "iz denetimi" must pass: no co-author line, no "generated with" line, no session link, no tool or model name in commits and PR titles. The signature line that
+  the environment adds at the end of a PR description is allowed (owner, 27 December 2026).
   `AGENTS.md` is not edited. Both repositories are public: no real names, addresses, prices or security details.
 - Tests first, red before the fix. A reviewer who did not write the code reads the diff before the merge. Panel is not merged between 22:00
   and 03:00 (Istanbul).

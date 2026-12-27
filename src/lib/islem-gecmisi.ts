@@ -274,6 +274,14 @@ export function aramaSozcukleri(q: string | null | undefined): string[] {
   return [...new Set(words)].slice(0, ESKI_SOZCUK_EN_COK);
 }
 
+/**
+ * İngilizce ekranda satırda görünen ama kayıtta Türkçe duran iki sözün karşılığı ("(via the assistant)", "System"): aranan sözcük
+ * görünenin parçasıysa kayıttaki de aranır. İki harflik parça karşılık getirmez. dil-sabit: sütunlardaki değerler
+ */
+const KAYITTAKI_SOZ = [["assistant", "asistan"], ["system", "sistem"]] as const;
+export const kayittakiSozler = (sozcuk: string): string[] =>
+  sozcuk.length < 3 ? [] : KAYITTAKI_SOZ.filter(([gorunen]) => gorunen.includes(sozcuk)).map(([, kayitta]) => kayitta);
+
 /** LIKE deseni: metin içinde geçer; % _ ve \ kaçırılır (sorgu `escape '\'` ile) */
 export function likeDeseni(s: string): string {
   return `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

@@ -70,7 +70,7 @@ describe("yabancı şubede Satışlar'ın kart komisyonu (PN06), veritabanında"
     const yazi = await nairobi();
     assert.equal(komisyonu(yazi), "–");
     assert.match(yazi, /No card total from the cash reports \(revenue or card share typed in, or no report yet\)/);
-    assert.match(yazi, /Card commission is the card total in the cash reports × the store's POS rate \(Branches\)/, "not komisyonun kuralını söyler");
+    assert.match(yazi, /Card commission is the card total in the cash reports × the store's card terminal rate \(Branches\)/, "not komisyonun kuralını söyler");
     assert.match(yazi, /It is not part of profit\./, "not komisyonun kâra girmediğini söyler");
   });
 
@@ -86,7 +86,7 @@ describe("yabancı şubede Satışlar'ın kart komisyonu (PN06), veritabanında"
 
     const yazi = await nairobi();
     assert.equal(komisyonu(yazi), "1,050 KES");
-    assert.match(yazi, /Card 70,000\s+KES × POS rate 1\.5% \(Branches\)/);
+    assert.match(yazi, /Card 70,000\s+KES × card terminal rate 1\.5% \(Branches\)/);
   });
 
   test("geçiş günü ve satış satırı yokken de komisyon ve ay bilgisi çizilir: ikisi kasa raporlarından", async () => {

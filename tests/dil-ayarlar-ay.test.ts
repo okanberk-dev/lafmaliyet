@@ -128,7 +128,7 @@ describe("Ayarlar'ın aya bağlı bölümleri: Türkçesi aynı, İngilizcesi ek
 
   test("sürüm kartının önizlemesi seçilen ayı ve sürümü söyler", () => {
     assert.match(olaySozu("sürüm 2 seç"), /From November 2026, version 2 will be used until the next saved change/);
-    assert.match(olaySozu("sürüm 3 seç"), /legal payroll/);
+    assert.match(olaySozu("sürüm 3 seç"), /statutory payroll/);
     assert.match(olaySozu("sürüm ileridekinden büyük"), /can’t/);
     assert.deepEqual(olaylar.en["sürüm kaydet, değişiklik yok"].bildirimler[0].metin, "No changes");
   });

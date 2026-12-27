@@ -50,28 +50,28 @@ export const hesapKuraliMetin = katalog("hesap kuralı sürümü bölümü", {
       tekKurusTerimi: "single rounding policy",
       surum2:
         ": in Income & expenses every amount is rounded to two decimals and the lines always add up to the total; the month’s profit changes by a few cents. The accounting package and the workbook use these rounded amounts too. Version 3 keeps the rules of version 2 and also works out staff costs from the ",
-      yasalBordroTerimi: "legal payroll",
+      yasalBordroTerimi: "statutory payroll",
       surum3:
         " (income tax, stamp duty and the year’s social security (SGK) rates; the social security rates in Payroll aren’t used), so staff costs go up for pay above the minimum wage. A new version only applies from the month you choose; closed months don’t change. Set a new version only when you are told about it and given its start month.",
     },
     gecmisNotu:
-      "Past open months are included: with version 2 and above, the amounts in these months are recalculated to two decimals, and with version 3 staff costs are also worked out from the legal payroll; version 1 is today’s calculation.",
+      "Past open months are included: with version 2 and above, the amounts in these months are recalculated to two decimals, and with version 3 staff costs are also worked out from the statutory payroll; version 1 is today’s calculation.",
     alan: "Version",
     ipucu: (surum) => `In the month you chose: version ${surum}. A version can only be set “from this month” and can’t go back to an older one; it can’t be set for a closed month. If you set a wrong version, remove it in Monthly changes.`,
     secenek: (surum) => `Version ${surum}`,
-    surumAdi: { 1: "today’s calculation", 2: "single rounding", 3: "single rounding and legal payroll" },
+    surumAdi: { 1: "today’s calculation", 2: "single rounding", 3: "single rounding and statutory payroll" },
     olur: (ay, surum) => `From ${ay}, version ${surum} will be used until the next saved change.`,
     onizleme: {
       bugunku: "The figures go back to today’s calculation.",
       kurus: "In open months, amounts change by a few cents; closed months don’t change.",
-      yasal: "In open months, staff costs change to match the legal payroll: by hundreds of lira a month per person, possibly more for pay above the minimum wage, and the difference grows during the year.",
+      yasal: "In open months, staff costs change to match the statutory payroll: by hundreds of lira a month per person, possibly more for pay above the minimum wage, and the difference grows during the year.",
       yasalSurum1den: "The other amounts change by a few cents; closed months don’t change.",
       yasalSurum2den: "The other amounts don’t change; closed months don’t change either.",
     },
     kaydedildi: {
       bugunku: "Version 1: today’s calculation, the figures went back to what they were.",
       kurus: "From the month you chose, Income & expenses amounts are rounded to two decimals; the figures of open months changed by a few cents.",
-      yasal: "From the month you chose, staff costs are worked out from the legal payroll and Income & expenses amounts are rounded to two decimals; the figures of open months changed.",
+      yasal: "From the month you chose, staff costs are worked out from the statutory payroll and Income & expenses amounts are rounded to two decimals; the figures of open months changed.",
     },
     degisiklikYok: "No changes",
     vazgec: "Cancel",

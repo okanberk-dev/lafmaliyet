@@ -115,8 +115,8 @@ hesaplara hesaplarda hesapta hesaptaki hesaptan hf hijyen hizmet hizmeti hizmeti
 iadede iadeler iadeleri iadelerinin iadenin iadesi iadesinde iadesini iadesinin idaresine idi idir ihlal
 ihlalden ihlalinden iki ikinci ikincisi ikisi ikisinde ikisini ikisinin ikiz ikram ikramdan ikramla ile ileri
 ileride ilerisi ileriye ilerledi ilerlemesi ilerlemez ilerlenir ilerler ilerletilmedi ilerletin ilerletme ileti
-iletilmedi iletin iletir iletirsiniz iletisiz iletiyi iletmeniz ilgileniyor ilgili ilk ilkesiyle imalat imi
-imza incelemede inceleyip inde indeki inden indi indir indirebilir indirebilirsiniz indirildi indirilecek
+iletilmedi iletin iletir iletirsiniz iletisi iletisiz iletiyi iletmeniz ilgileniyor ilgili ilk ilkesiyle imalat
+imi imza incelemede inceleyip inde indeki inden indi indir indirebilir indirebilirsiniz indirildi indirilecek
 indirilemedi indirilir indiriliyor indirilmedi indirilmesi indirim indirimden indirime indirimi indirimin
 indirimini indirimler indirimleri indirimli indirimsiz indirin indirip indirme indirmek indirmesi ine inen iner
 ini inilmez iniyor iniz inizi inizle inmeyen inse internete internetine internetinizi internetteki iptal

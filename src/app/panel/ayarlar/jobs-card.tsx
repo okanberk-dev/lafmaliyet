@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { CardContent } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { bilinenCalismaIletisi } from "@/lib/calisma-iletisi";
 import type { Dil } from "@/lib/dil";
 import { anBicimi, anSaati } from "@/lib/dil/an";
 import { JOB_KEYS, JOBS, jobsSummary, stepTexts, trClock, todaysKontrolRun, type JobHealth, type JobRunLite, type JobState } from "@/lib/job-health";
@@ -44,6 +45,18 @@ function runWhen(run: JobRunLite, state: JobState, now: Date, dil: Dil): string 
   return `${dayText} ${time}${took}`;
 }
 
+/** Satırda gösterilen ileti: hatanın ve atlananın nedeni, tamam biten işin adım notu; gösterilmeyecekse null */
+const gorunenIleti = (h: JobHealth): string | null => (["failed", "stuck", "partial", "skipped", "ok"].includes(h.state) && (h.run ?? h.last)?.message) || null;
+
+/** Personel e-postalarının gösterilen çalışması: bugün bir şey gönderen ya da gidemeyen (zilin uyarısıyla aynı), yoksa son çalışma ("Gönderilecek yok") */
+const kontrolCalismasi = (runs: JobRunLite[], now: Date): JobRunLite | null => todaysKontrolRun(runs, now) ?? runs.find((r) => r.job === "kontrol") ?? null;
+const kontrolIletisi = (run: JobRunLite | null): string | null => (run && (run.status === "error" || run.status === "partial") ? run.message : null);
+
+/** İşin kayda Türkçe yazdığı ileti: bilineni zildeki ve e-postadaki sözle okuyanın dilinde, tanınmayanı yazıldığı gibi */
+function IsIletisi({ ileti, dil }: { ileti: string; dil: Dil }) {
+  return bilinenCalismaIletisi(ileti, dil) ?? <TurkceKayit dil={dil}>{ileti}</TurkceKayit>;
+}
+
 function JobRow({ health: h, job, now, dil }: { health: JobHealth; job: (typeof JOB_KEYS)[number]; now: Date; dil: Dil }) {
   const m = islerMetin(dil);
   const meta = JOBS[job];
@@ -51,7 +64,7 @@ function JobRow({ health: h, job, now, dil }: { health: JobHealth; job: (typeof 
   // ("Çalışmadı"nın altında dünkü adımlar görünmesin)
   const run = h.run ?? h.last;
   const steps = stepTexts(h.run?.steps ?? null, dil);
-  const showError = run?.message && (h.state === "failed" || h.state === "stuck" || h.state === "partial");
+  const ileti = gorunenIleti(h);
   return (
     <li className="px-4 py-3 text-sm">
       <p className="flex flex-wrap items-center gap-2">
@@ -66,13 +79,14 @@ function JobRow({ health: h, job, now, dil }: { health: JobHealth; job: (typeof 
         {m.herSabah(meta.window, run ? m.sonCalisma(runWhen(run, h.state, now, dil)) : m.henuzCalismadi)}
       </p>
       {steps.length ? <p className="mt-0.5 text-[13px] text-pretty text-ink-mute">{steps.join(" · ")}</p> : null}
-      {showError ? <Notice tone="bad" size="sm" title={<TurkceKayit dil={dil}>{run.message}</TurkceKayit>} className="mt-1" /> : null}
-      {/* Atlanan işin nedeni; tamam biten işte adımların notu (ör. stok defteri: hangi şubede ne yapıldı, mühür neden bekliyor) */}
-      {run?.message && (h.state === "skipped" || h.state === "ok") ? (
+      {/* Atlanan işin nedeni ve tamam biten işte adımların notu (ör. stok defteri: hangi şubede ne yapıldı, mühür neden bekliyor) düz satır */}
+      {!ileti ? null : h.state === "skipped" || h.state === "ok" ? (
         <p className="mt-0.5 text-[13px] text-pretty text-ink-mute">
-          <TurkceKayit dil={dil}>{run.message}</TurkceKayit>
+          <IsIletisi ileti={ileti} dil={dil} />
         </p>
-      ) : null}
+      ) : (
+        <Notice tone="bad" size="sm" title={<IsIletisi ileti={ileti} dil={dil} />} className="mt-1" />
+      )}
     </li>
   );
 }
@@ -85,8 +99,8 @@ const KONTROL_TONE: Record<JobRunLite["status"], Tone> = { ok: "green", skipped:
  */
 function KontrolRow({ runs, now, dil }: { runs: JobRunLite[]; now: Date; dil: Dil }) {
   const m = islerMetin(dil);
-  // Bugün bir şey gönderen ya da gidemeyen çalışma (zilin uyarısıyla aynı); yoksa son çalışma ("Gönderilecek yok")
-  const run = todaysKontrolRun(runs, now) ?? runs.find((r) => r.job === "kontrol") ?? null;
+  const run = kontrolCalismasi(runs, now);
+  const ileti = kontrolIletisi(run);
   const steps = stepTexts(run?.steps ?? null, dil);
   return (
     <li className="px-4 py-3 text-sm">
@@ -102,7 +116,7 @@ function KontrolRow({ runs, now, dil }: { runs: JobRunLite[]; now: Date; dil: Di
         {m.kontrolVeKaraoke("10:00, 14:00, 18:00, 22:00", run ? m.sonCalisma(runWhen(run, run.status === "running" ? "running" : "ok", now, dil)) : m.kayitYok)}
       </p>
       {steps.length ? <p className="mt-0.5 text-[13px] text-pretty text-ink-mute">{steps.join(" · ")}</p> : null}
-      {run?.message && (run.status === "error" || run.status === "partial") ? <Notice tone="bad" size="sm" title={<TurkceKayit dil={dil}>{run.message}</TurkceKayit>} className="mt-1" /> : null}
+      {ileti ? <Notice tone="bad" size="sm" title={<IsIletisi ileti={ileti} dil={dil} />} className="mt-1" /> : null}
     </li>
   );
 }
@@ -119,6 +133,8 @@ export async function JobsCard({ dil = "tr" }: { dil?: Dil }) {
     return null;
   });
   const now = new Date();
+  // İngilizcede tanınmayan ileti Türkçe durur: kart bunu bir satırla söyler
+  const turkceKalan = o ? [...JOB_KEYS.map((job) => gorunenIleti(o.health[job])), kontrolIletisi(kontrolCalismasi(o.runs, now))].some((x) => x && bilinenCalismaIletisi(x, dil) === null) : false;
   return (
     <SectionCard
       id="isler"
@@ -150,6 +166,7 @@ export async function JobsCard({ dil = "tr" }: { dil?: Dil }) {
         ) : (
           <Notice tone="bad" size="sm" title={m.okunamadi} />
         )}
+        {turkceKalan ? <p className="text-[13px] text-pretty text-ink-mute">{m.iletiTurkce}</p> : null}
         <p className="text-[13px] leading-5 text-pretty text-ink-mute">
           {m.elle.bas}{" "}
           <Link href="/panel/parasut" className="font-medium text-ink underline underline-offset-2">

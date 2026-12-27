@@ -1,8 +1,8 @@
 import { katalog } from "@/lib/dil/katalog";
 
 /**
- * Ayarlar › Günlük işler (docs/DIL.md). İşlerin ve adımların adı src/lib/job-health-metin.ts'te; işin kayda yazdığı ileti
- * Türkçe durur ve öyle gösterilir
+ * Ayarlar › Günlük işler (docs/DIL.md). İşlerin ve adımların adı src/lib/job-health-metin.ts'te; işin kayda Türkçe yazdığı
+ * iletinin bilineni src/lib/calisma-iletisi.ts'ten okuyanın dilinde, tanınmayanı yazıldığı gibi gösterilir
  */
 export const islerMetin = katalog("Günlük işler kartı", {
   tr: {
@@ -36,6 +36,8 @@ export const islerMetin = katalog("Günlük işler kartı", {
     yalnizCanli: "Günlük işler yalnız canlı sitede çalışır",
     yalnizCanliTeknik: "Vercel Cron; yerelde uyarı verilmez.",
     okunamadi: "İşlerin durumu okunamadı; sayfayı yenileyin",
+    /** Yalnız İngilizce ekranda, tanınmayan ileti gösterilirken */
+    iletiTurkce: "İşin kendi iletisi Türkçe tutulur",
     /** Bağlantılar araya girer: Paraşüt entegrasyonu, Ödemeler */
     elle: {
       bas: "Elle çalıştırmak için: Vercel › Asil yönetim panelinin projesi › Settings › Cron Jobs › Run; uyarıyı bu kaldırır. Paraşüt'ü",
@@ -75,6 +77,7 @@ export const islerMetin = katalog("Günlük işler kartı", {
     yalnizCanli: "Daily jobs run only on the live site",
     yalnizCanliTeknik: "Vercel Cron; there are no warnings on a local copy.",
     okunamadi: "The status of the jobs couldn’t be read; refresh the page",
+    iletiTurkce: "A job’s own message is kept in Turkish",
     elle: {
       bas: "To run a job yourself: Vercel › the Asil admin panel’s project › Settings › Cron Jobs › Run; this clears the warning. You can also sync Paraşüt with",
       parasut: "Paraşüt integration",

@@ -120,6 +120,11 @@ describe("Ayarlar: Türkçesi aynı, İngilizcesi eksiksiz", () => {
     assert.deepEqual(olaylar.en["kategori iki kez"].bildirimler.map((b) => b.metin), ["“COFFEE” is there twice"]);
   });
 
+  test("işlem geçmişinde eşleşen yoksa kayıtların Türkçe olduğu söylenir", async () => {
+    const { islemGecmisiKartiMetin } = await import("../src/app/panel/ayarlar/form-metin");
+    assert.match(islemGecmisiKartiMetin("en").eslesenYokNe, /Entries are kept in Turkish, so search with Turkish words\.$/);
+  });
+
   test("veri yazıldığı gibi: kategori, kişi, şube adı ve kayıttaki işlem metni iki dilde aynı", () => {
     for (const dil of DILLER) {
       const gecmis = okunanSozler(cizimler[dil].geçmiş);

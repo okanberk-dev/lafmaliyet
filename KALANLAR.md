@@ -61,8 +61,8 @@ bilgisayarda açılabilir.
 - Panel Node 24 ister (`PATH=/opt/node24/bin:$PATH`), kasa Node 22 ile de çalışır. Postgres kurulu ama kapalıdır (`service postgresql
   start`); boş bir veritabanı açılıp `TEST_DATABASE_URL=... npm run test:db -- tests/<dosya>`. Ağır denetimleri GitHub koşar.
 - Birleştirme isteği geri çevrilirse kullanıcıya PR'ın adresi verilir; "Merge" düğmesine kendisi basar.
-- Bu ortam PR açıklamasının sonuna kendi imza satırını ekler. Sahip 27 Aralık 2026'da bu kuralı kaldırdı: "iz denetimi" açıklamaya bakmaz,
-  satırı silmek gerekmez. Commit iletisi, yazarı ve PR başlığı denetlenir.
+- Bu ortam PR açıklamasının sonuna kendi imza satırını ekler. Sahip 27 Aralık 2026'da bu kuralı kaldırdı: panelde "iz denetimi" açıklamaya bakmaz,
+  satırı silmek gerekmez; kasada aynı değişiklik ilk kasa PR'ıyla gelir. Commit iletisi, yazarı ve PR başlığı denetlenir.
 
 ### Kalan işler, sırasıyla
 

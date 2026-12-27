@@ -311,7 +311,7 @@ export const genelBakisHesapMetin = katalog("genel bakış hesabı", {
     karZararKayitliGiderlerle: "Profit / loss (with recorded expenses)",
     malStogununDegisimiVe: "Stock changes and payroll aren’t included; salaries count if they are entered under Monthly spending.",
     kartKomisyonuYeri: "Card commission is under Sales; it isn’t part of profit.",
-    kartKomisyonuNotu: "Card commission is the card total in the cash reports × the branch’s POS rate (Branches); it isn’t worked out when revenue or the card share was typed in, because then there is no card total from the cash reports. It isn’t part of profit / loss.",
+    kartKomisyonuNotu: "Card commission is the card total in the cash reports × the branch’s card terminal rate (Branches); it isn’t worked out when revenue or the card share was typed in, because then there is no card total from the cash reports. It isn’t part of profit / loss.",
     satirlarKdvDahil: (yer) => `${yer}, sales lines include VAT`,
     satislarKdvBilinen: (ad, gosterilmez, kart) =>
       `Lines are in ${ad}, incl. VAT; the month’s revenue excl. VAT is under Overview and Income & expenses. The product catalogue and recipes are priced in Turkish lira, so this branch’s lines aren’t linked to the products in Turkey: cost, profit and net revenue ${gosterilmez} ${kart}`,

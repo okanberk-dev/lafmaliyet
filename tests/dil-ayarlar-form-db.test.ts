@@ -172,12 +172,12 @@ describe("Ayarlar'ın eylemleri okuyanın dilinde, kaydı Türkçe", { skip: !UR
     assert.deepEqual(y["oranlar ve ölçüler"], ["VAT on sales 10% → 20% (from November 2026)", "Target cost ratio: 30% → 27.5%", "Single shot (g): 11 → 1,250.5", "QR menu published: no → yes"]);
     assert.deepEqual(y["geri al"], ["Undone: VAT on sales 20% → 10% (from November 2026)"]);
     assert.equal(y["stok, aç"], "Stock valuation: month-end price (FIFO off) → FIFO, starting August 2026");
-    assert.equal(y["kaldır, şubenin oranı"], "North POS rate: the change of November 2026 (3%) was removed; it is 2% again");
+    assert.equal(y["kaldır, şubenin oranı"], "North · Card terminal rate: the change of November 2026 (3%) was removed; it is 2% again");
     assert.equal(y["ret: binde bir"], "Target cost ratio can’t be 0.1%; enter it as a percentage (e.g. 10 for 10%)");
     assert.equal(y["ret: kaldırma, kapalı ay"], "September 2026 is closed: removing this would alter the figures of a closed month. Reopen the period first (Settings › Period closing).");
     assert.deepEqual(y.bordro, ["Start of the accounting period: 25.06.2026 → 01.07.2026", "Minimum wage support: no → yes", "Employer social security (payroll): from the rule table → 20%"]);
     assert.deepEqual(y.şirket, ["Company type: Not chosen → Limited company", "Newly founded company: no answer → yes", "Year founded: none → 2026"]);
-    assert.deepEqual(en.satirlar[3], ["POS rate · North", "from November 2026", "3%", "2%"]);
+    assert.deepEqual(en.satirlar[3], ["Card terminal rate · North", "from November 2026", "3%", "2%"]);
   });
 
   /** Sayfanın tamamı, bütün kartlarıyla; çevresi Türkçe (dili sayfanın kendisi verir). Çizilemeyen parça hatadır */

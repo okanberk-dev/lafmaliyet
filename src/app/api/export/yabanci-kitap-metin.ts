@@ -135,7 +135,7 @@ export const yabanciKitapMetin = katalog("yabancı şubenin dosyası", {
     asilposGun: (gun) => `AsilPOS · ${cogul(gun, "day", "days")}`,
     elle: "Typed in",
     kartKomisyonu: "Card commission",
-    komisyonHesabi: (kart, oran) => `Card ${kart} × ${oran === null ? "the branch’s POS rate" : `POS rate ${oran}`} (Branches)`,
+    komisyonHesabi: (kart, oran) => `Card ${kart} × ${oran === null ? "the branch’s card terminal rate" : `card terminal rate ${oran}`} (Branches)`,
     komisyonYok: "No card total from the cash reports (revenue or card share typed in, or no report yet)",
     bolum: "Section",
     donemi: "Period",

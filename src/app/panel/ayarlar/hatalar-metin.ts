@@ -33,7 +33,7 @@ export const hatalarMetin = katalog("Hata kaydı kartı", {
     okunamadi: "The error log couldn’t be read; refresh the page",
     aciklama: (gun) => `The panel’s errors are kept for ${cogul(gun, "day", "days")}; the same error stays on one line. For a server error, admins get at most one email a day. Mark an error as resolved once it’s fixed; if it comes back, its line opens again.`,
     ayrintili: (sunucu, tarayici) =>
-      `Server: page and connection errors. Action: an error where a button said “That didn’t work”. Browser: an error of the screen itself. CSP: a source blocked by the security policy. Personal data and passwords are never saved. Each day, up to ${sunucu} different server and action errors and ${tarayici} browser and CSP errors get their own line; the rest are only counted.`,
+      `Server: page and connection errors. Action: an error where a button said “Couldn’t complete this”. Browser: an error of the screen itself. CSP: a source blocked by the security policy. Personal data and passwords are never saved. Each day, up to ${sunucu} different server and action errors and ${tarayici} browser and CSP errors get their own line; the rest are only counted.`,
     acikYok: "No open errors",
     son: (an) => `last seen ${an}`,
     ilk: (an) => `first seen ${an}`,

@@ -109,6 +109,7 @@ export async function eskiIslemKayitlari(input: EskiIslemGirdisi) {
         tur: (g.tur || null) as ActivityKindId | null,
         kisi: eskiKisiCoz(g.kisi),
         sozcukler: aramaSozcukleri(g.ara),
+        dil,
         imlec,
       }, me),
       islemHesaplari(db, scope, me),

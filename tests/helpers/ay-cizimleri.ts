@@ -179,7 +179,7 @@ const degisiklikler = (dil: Dil) => {
   };
   return [
     satir(1, ["Hesap kuralı sürümü", "Ocak 2027'den itibaren", "sürüm 2", "sürüm 1"], ["Calculation rule version", "from January 2027", "version 2", "version 1"], { fromMonth: "2027-01" }),
-    satir(2, ["POS oranı · South", "Kasım 2026'dan itibaren", "%1,5", "%2"], ["POS rate · South", "from November 2026", "1.5%", "2%"], { by: null }),
+    satir(2, ["POS oranı · South", "Kasım 2026'dan itibaren", "%1,5", "%2"], ["Card terminal rate · South", "from November 2026", "1.5%", "2%"], { by: null }),
     satir(3, ["İşveren SGK", "Eylül 2026'dan itibaren", "%19,75", "%15,75"], ["Employer social security", "from September 2026", "19.75%", "15.75%"], { fromMonth: "2026-09", locked: true }),
   ];
 };

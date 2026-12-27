@@ -179,6 +179,6 @@ export const giderHata = katalog("gider ve maaş kayıt iletileri", {
     sirketKartiSilme: "This spending was entered in AsilPOS with the company card; it can’t be deleted (it would come back when the day is sent again)",
     turkiyeVergiAlanlari: "Landlord type, official rent, VAT on the invoice and withholding tax taken off the payment are Turkish tax rules; they aren’t written on this branch’s expense.",
     yasalBordroKilidi: (name, month, next) =>
-      `${name}: ${month} is closed and that month’s staff cost was worked out from the legal payroll (calculation rule version 3, with the tax base added up over the year); this change would alter the staff figure of a closed month. Enter the pay change from ${next} or later; to correct the start month, end month, branch, type of work or past pay, first reopen the period (Settings › Period closing).`,
+      `${name}: ${month} is closed and that month’s staff cost was worked out from the statutory payroll (calculation rule version 3, with the tax base added up over the year); this change would alter the staff figure of a closed month. Enter the pay change from ${next} or later; to correct the start month, end month, branch, type of work or past pay, first reopen the period (Settings › Period closing).`,
   },
 });
