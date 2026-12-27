@@ -179,7 +179,7 @@ describe("Ayarlar › Günlük işler, Hata kaydı, Yedek, Veritabanı, İşlem 
     varMi(k, "Error log", "Server", "Action", "Browser", "CSP", "× 1,250", "last seen today 09:20", "last seen yesterday 09:30", "last seen 16 Nov 09:30", "first seen 22 Nov 09:30", "error code ab12, cd34", "Details", "Name:", "Where:", "Cannot read properties of undefined", "page /panel/faturalar");
     // Düğmenin söylediği söz, eylemin dönen iletisiyle aynı
     varMi(k, "an error where a button said “Couldn’t complete this”");
-    varMi(k, "Page error · Chrome · Android", "Error screen · Chrome · Android", "Blocked · source /panel/kasa", "Report-Only", "Mark as resolved", "Mark all as resolved (260)", "in the last 24 hours");
+    varMi(k, "Page error · Chrome · Android", "Error screen · Chrome · Android", "Blocked · source /panel/kasa", "Report-Only", "Resolve", "Mark all as resolved (260)", "in the last 24 hours");
     varMi(k, "Showing the 8 open lines seen most recently (260 in total).", "12 resolved lines are hidden; a line opens again if the same error comes back.");
     varMi(kart("hatalar, boş"), "No open errors", "Security policy: collecting evidence (2/7 days)");
     varMi(kart("hatalar, boş, temiz yedi gün"), "The security policy can be turned on: no violations in the last 7 days");

@@ -43,7 +43,7 @@ export const hatalarMetin = katalog("Hata kaydı kartı", {
     yer: "Where:",
     sonGorulen: (n, toplam) => `Showing the ${cogul(n, "open line", "open lines")} seen most recently (${num(toplam)} in total).`,
     gizli: (n) => (bir(n) ? "1 resolved line is hidden; it opens again if the same error comes back." : `${num(n)} resolved lines are hidden; a line opens again if the same error comes back.`),
-    cozuldu: "Mark as resolved",
+    cozuldu: "Resolve",
     hepsiCozuldu: (n) => `Mark all as resolved (${num(n)})`,
     isaretlendi: (n) => (bir(n) ? "1 line marked as resolved" : `${num(n)} lines marked as resolved`),
     acikSatirYok: "No open lines",
