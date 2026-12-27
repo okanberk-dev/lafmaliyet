@@ -9,6 +9,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Ayarlar sayfası baştan sona İngilizce de kullanılır: oranlar, ayı kapatma, günlük işler, hata kaydı, yedek, işlem geçmişi, asistan, fatura fotoğrafı, muhasebe paketi ve listeler. Dili kişi menüsündeki TR | EN ile seçersiniz; Türkçesi değişmedi. İşlem geçmişinin satırları kayıttaki gibi Türkçe kalır, sayfa bunu söyler.
 - Mağaza yöneticisinin Yardım sayfasında işletme geneli soruların cevapları da İngilizce açılır.
 - Yedek indirilemezse nedeni okuyanın dilinde yazılır.
+- Fotoğraftan okumanın ve asistanın günlük sınırına "1.000" yazılınca 1 olarak kaydedilmez, uyarı çıkar.
 
 ## 0.181.0 (27 Aralık 2026)
 
