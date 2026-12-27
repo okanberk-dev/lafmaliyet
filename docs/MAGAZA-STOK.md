@@ -1714,9 +1714,9 @@ sayılır.
 
   Düzeltilmiş rakam hiçbir zaman gönderilmez. Kasanın yanıtından sonra böyle bir ürünün belgesi geri çekilir, kasada uygulanmaz ya
   da ilk okutmadan önceki belgesi kasada yeni uygulanırsa sayım onayda bir kez yeniden kasaya gider; geri çekilmiş belgeyi kasanın
-  uyguladığı sonradan öğrenilirse de. Kasanın bildirimleri ve geri çekme şube içinde sırayla ve
-  veritabanının saatiyle yazılır: hangisinin önce olduğu kesindir. Kural yalnız bölümlere ayrılmış deponun tam sayımındadır; Mağaza, kategori,
-  bölüm, açılış ve eğitim sayımları aynıdır. Kod: `src/lib/perakende/tam-sayim.ts` (saf), `src/server/perakende/tam-sayim.ts`; testler
+  uyguladığı ya da denemede uygulanmış belgenin gerçek olduğu sonradan öğrenilirse de. Kasanın bildirimleri, geri çekme ve onay şube
+  içinde sırayla yazılır, anları da o sırayla büyür (sunucuların saati farklı olsa da): hangisinin önce olduğu kesindir. Kural yalnız
+  bölümlere ayrılmış deponun tam sayımındadır; Mağaza, kategori, bölüm, açılış ve eğitim sayımları aynıdır. Kod: `src/lib/perakende/tam-sayim.ts` (saf), `src/server/perakende/tam-sayim.ts`; testler
   `tests/tam-sayim.test.ts`, `tests/tam-sayim-db.test.ts`, tarayıcıda `scripts/magaza-bolum-sayimi-e2e.ts` 7. adım.
 
   Sınırları: ürünün hiçbir okutmasında bölüm yazılmadıysa eski kural geçerlidir (örnek yine 17 olur). Sayım bittikten sonra tamamlanan

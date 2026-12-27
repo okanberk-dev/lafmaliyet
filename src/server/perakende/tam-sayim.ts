@@ -32,7 +32,7 @@ const sayimSurerken = (b: DepoSayimi) => sql`
 
 /** Belgenin deposuna mal getiren ya da oradan çıkaran, sayım olmayan gerçek belgeler; `an` kasanın hareketi yazdığı an */
 const malBelgeleri = (b: DepoSayimi, durumlar: ReturnType<typeof sql>) => sql`
-  select x.id, x.durum, x.onaylandi_at, x.uygulandi_at, x.geri_cekildi_at, x.updated_at, x.tur = 'mal_kabul' or (x.tur = 'transfer' and x.hedef_depo_id = ${b.depoId}) giris,
+  select x.id, x.durum, x.onaylandi_at, x.uygulandi_at, x.geri_cekildi_at, x.gercek_oldu_at, x.updated_at, x.tur = 'mal_kabul' or (x.tur = 'transfer' and x.hedef_depo_id = ${b.depoId}) giris,
     coalesce(x.onaylandi_at, x.uygulandi_at) an
   from magaza_stok_belgeleri x
   where x.branch_id = ${b.branchId} and x.tur <> 'sayim' and x.durum in (${durumlar}) and x.egitim is distinct from true
@@ -111,8 +111,9 @@ export const okunanFark = sql<number | null>`coalesce(${s.magazaStokBelgeSatirla
 /**
  * Kasanın yanıtından sonra bir ürünün hareketi değişti mi. Değiştiyse sayım kasaya yeniden sorulur; sonraki yanıt daha yenidir:
  * - ayrılmış ürünün belgesi geri çekildi, ürün kasada uygulanmadı ya da kasa belgeyi yanıttan sonra uyguladı (beklenen adette yoktu);
- * - yanıt yazılırken geri çekilmiş belgeyi kasa meğer uygulamış, haberi sonra geldi: kural o belgeyi görmedi, ürün ayrılmamış olabilir.
- * Yazımlar sıralıdır ve anları veritabanının saatidir (stok-belgesi.ts `bildirimSirasi`): hangisinin önce yazıldığı kesindir.
+ * - yanıt yazılırken geri çekilmiş belgeyi kasa meğer uygulamış, haberi sonra geldi: kural o belgeyi görmedi, ürün ayrılmamış olabilir;
+ * - denemede uygulanmış belge yanıttan sonra gerçek oldu (stok-devir.ts): kural onu da görmedi.
+ * Yazımlar sıralıdır ve anları da o sırayla büyür (stok-belgesi.ts `bildirimSirasi`, `siradakiAn`): hangisinin önce yazıldığı kesindir.
  * Haberin geldiği an `updated_at`tır; `uygulandi_at` kasanın uyguladığı andır. Hiç ürün ayrılmayan sayımda (bölümü olmayan depo,
  * deneme kipi) yeni yanıt eskisinin aynısı olurdu: sorulmaz
  */
@@ -126,7 +127,7 @@ export async function ayrilanlarEskidi(tx: Exec, b: Belge): Promise<boolean> {
     join magaza_stok_belge_satirlari c on c.belge_id = ${b.id} and c.urun_id = r.urun_id and not c.sayilmadi and not c.kasada_yok and c.beklenen is not null
     where ${sayimSurerken(b)}
       and case when x.durum = 'geri_cekildi' then c.fark is null and x.geri_cekildi_at > ${an}
-        when x.geri_cekildi_at <= ${an} then r.uygulanmadi is null and x.updated_at > ${an}
+        when x.geri_cekildi_at <= ${an} or x.gercek_oldu_at is not null and x.updated_at > ${an} then r.uygulanmadi is null and x.updated_at > ${an}
         else c.fark is null and (r.uygulanmadi is not null and x.updated_at > ${an} or x.uygulandi_at > ${an} and x.an <= c.ilk_okutma) end
     limit 1`)) as unknown as unknown[];
   return rows.length > 0 && (await depolarinBolumleri(tx, b.branchId, [b.depoId], "tr")).length > 0;
