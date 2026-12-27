@@ -54,9 +54,9 @@ import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { staffCountIssue } from "@/app/panel/sayim/logic";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
-import { addDays, longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
+import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
-import { entryDayIssue, entryUnits, invoiceLineKey, sameDayInvoiceWarning, STOCK_ENTRY_BACK_DAYS } from "@/lib/stok-defteri/mal-girisi";
+import { entryDayIssue, entryUnits, invoiceLineKey, sameDayInvoiceWarning } from "@/lib/stok-defteri/mal-girisi";
 import {
   dayLong,
   expandShiftAbbr,
@@ -88,7 +88,7 @@ import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek, vardiyaSubesi } from "@/server/vardiya/store";
 // Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
-import { entryInvoiceWarning, invoiceLineDays, periodsIssue } from "@/server/stok-girisi-denetim";
+import { entryInvoiceLineDays, entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { settingVersionState } from "@/server/setting-versions";
 import { sealedClosingsOf, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
@@ -1269,7 +1269,7 @@ const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
  * (`entryDayIssue`: ileri gün, 62 günden eski) ve dönem (`periodsIssue`: mühürlü dönem, açık dönemin başından önce) eylemin ve
  * yazım çekirdeğinin sorduğu işlevlerden (salt okur); onayda eylem (`addStockEntries`) yetkiyi, günü, dönemi ve mührü kilidin içinde yeniden denetler.
  * Formun "faturası gelen malı yazmayın" uyarısı kartta da (`entryInvoiceWarning`, okuma); o gün o malzemenin fatura kalemi
- * deftere girdiyse formun satır uyarısı da (`invoiceLineDays`, ST1-4c (6); engel değil)
+ * deftere girdiyse formun satır uyarısı da (`entryInvoiceLineDays`, ST1-4c (6); engel değil)
  */
 const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs>, z.output<typeof emptyBefore>> = {
   args: stockEntryArgs,
@@ -1298,9 +1298,8 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
     const period = await periodsIssue(db(), date, [{ id: b.id }]);
     if (period) throw new ToolInputError(`${sentence(period.message)} Kart açılmadı.`);
     const invoiced = await entryInvoiceWarning(db(), b.id, ctx.now);
-    // Panelin formuyla aynı pencere (yöneticinin yazabildiği 62 gün, bugüne dek); üst sınır kartın günü: o güne dek kabul edilen
-    // fatura o gün ya da önce girer
-    const sameDay = (await invoiceLineDays(db(), b.id, addDays(businessDate(ctx.now), -STOCK_ENTRY_BACK_DAYS), date)).includes(invoiceLineKey(date, ing.id));
+    // Panelin formu ve kasanın formuyla aynı okuma
+    const sameDay = (await entryInvoiceLineDays(db(), b.id, ctx.now)).includes(invoiceLineKey(date, ing.id));
     const supplier = plainText(input.tedarikci);
     const qtyText = miktar(input.miktar, unit.unit);
     const lines: OpCardLine[] = [

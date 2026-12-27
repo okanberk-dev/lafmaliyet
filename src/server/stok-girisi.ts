@@ -18,7 +18,7 @@ import { lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
 import { periodsIssue } from "@/server/stok-girisi-denetim";
 
 // Salt okur denetimler ayrı modülde (asistanın önizlemesi yazım çekirdeğini içe aktarmasın); eski içe aktarmalar bozulmasın
-export { entryInvoiceWarning, invoiceLineDays } from "@/server/stok-girisi-denetim";
+export { entryInvoiceLineDays, entryInvoiceWarning } from "@/server/stok-girisi-denetim";
 
 /**
  * Elle stok hareketinin yazım çekirdeği (ST1-4; docs/STOK-DEFTERI.md § Mal girişi): panelin eylemi

@@ -6,7 +6,8 @@
  */
 import { z } from "zod";
 
-import { STOCK_ENTRY_MAX_LINES } from "@/lib/stok-defteri/mal-girisi";
+import { addDays } from "@/lib/reminders";
+import { invoiceLineKey, STOCK_ENTRY_MAX_LINES } from "@/lib/stok-defteri/mal-girisi";
 
 /** Gövdenin üst sınırı */
 export const POS_STOK_GIRIS_MAX_BYTES = 16 * 1024;
@@ -60,4 +61,27 @@ export function parsePosStokGiris(body: string, branchId: string): ParseResult {
 /** Kasanın günü kabul edilir mi: iş günü ya da bir önceki gün (gün gece yarısını geçmiş olabilir); ileri tarih yok */
 export function posDayAccepted(day: string, businessDay: string, previousDay: string): boolean {
   return day === businessDay || day === previousDay;
+}
+
+/** Bir günde deftere fatura kalemi girmiş malzemeler (malzeme listesinin `faturaKalemleri` alanı) */
+export interface PosFaturaGunu {
+  gun: string;
+  malzemeler: number[];
+}
+
+/**
+ * Kasanın "bu gün bu malzemenin fatura kalemi deftere girdi" uyarısının verisi (docs/ASILPOS.md › Malzeme listesi): kasanın
+ * yazabildiği iki gün (iş günü ve bir önceki, `posDayAccepted`), yeniden eskiye; her günde listedeki malzemelerden o gün
+ * deftere fatura kalemi girmiş olanların kimliği, artan. Kural panelin formununkiyle aynı anahtardan (`invoiceLineKey`).
+ * Yalnız gün ve kimlik taşır: tedarikçi, numara, miktar, tutar ve kalem sayısı gitmez. Boş dizi "o gün kalem yok" demektir
+ */
+export function posFaturaKalemleri(anahtarlar: readonly string[], isGunu: string, malzemeler: readonly { id: number }[]): PosFaturaGunu[] {
+  const keys = new Set(anahtarlar);
+  return [isGunu, addDays(isGunu, -1)].map((gun) => ({
+    gun,
+    malzemeler: malzemeler
+      .filter((m) => keys.has(invoiceLineKey(gun, m.id)))
+      .map((m) => m.id)
+      .sort((a, b) => a - b),
+  }));
 }

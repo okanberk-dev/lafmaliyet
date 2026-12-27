@@ -98,7 +98,8 @@ gün sonu (ve düzeltme)
      ◀── 200 {ok, date, lines, matched, unmatched, counted, switchDay, nextOpening, staff?} · 400 {error, field} · 409 {error, date, zNo} · 409 {error: "wrong_branch", sube, expected} · 409 {error: "currency_mismatch", currency, expected} · 401 · 413 · 503 · 503 {error: "currency_not_ready", currency}
                                                     └─ sonuç integration_state › 'lafpos' satırına (Ayarlar › AsilPOS kartı)
 
-GET /api/panel/pos/urunler (imzalı)  ─────────▶  maliyet modelinden siteye bağlı ürünler
+GET /api/panel/pos/urunler (imzalı)  ─────────▶  maliyet modelinden siteye bağlı ürünler; v=2 diyen kafe
+                                                 kasasına bağlı olmayanlar da (siteMenuId yerine id)
      ◀── {version: 1, now, items: [{siteMenuId, slot, name, size, costMinor, active}]}
 
 GET /api/panel/pos/modpos-gunler?sube=marina  ─▶  geçiş gününden önceki eski kasa günleri (kasa raporu, föy) ve
@@ -879,16 +880,45 @@ Aynı anahtar ve imza (gövdesiz GET); yanıt `Cache-Control: no-store`:
 ] }
 ```
 
-- Yalnız laffogato.net menüsüne bağlı ürünler (`site_menu_id`), sitenin kimliğine ve boyuna göre sıralı.
+- Önce laffogato.net menüsüne bağlı ürünler (`site_menu_id`), sitenin kimliğine ve boyuna göre sıralı. Seviyesini söylemeyen
+  kasaya yalnız bunlar gider; siteye bağlı olmayanlar aşağıda.
 - `costMinor`: reçetenin birim maliyeti (malzeme + fire, KDV hariç; ürün kartındaki "Maliyet",
   `src/lib/calc/engine.ts`), kuruş. Reçetesi olmayan ürün 0.
 - `active`: ürün panelde "Menüde aktif" mi.
 - Başka alan gitmez: fiyat, kâr, marj, reçete ve hammadde yok (`src/lib/asilpos/costs.ts`). Makine ucudur: oturumla
   açılmaz, panel ekranlarında yoktur; AsilPOS bu rakamı yalnız `rapor.maliyet` yetkisi olanlara gösterir.
 - `id` (isteğe bağlı, 30 Kasım 2026): ürünün paneldeki satış kaleminin kimliği, metin (`"184"`; [menü ucunun](#kasanın-menü-ucu-30-kasım-2026)
-  `items[].id`'si). Kasa ürünü panelden aldığında maliyeti bu kimlikle de eşleştirir. Yalnız eklemedir: kurulu kasa
-  bilinmeyen alanı atar. Satış kalemi olmayan satırda alan yoktur. Bağlı olmayan ürün listeye bugün de girmez: satırı
-  `siteMenuId`siz olurdu ve kurulu kasaların ayrıştırıcısı listeyi bütünüyle reddederdi (kasanın yeni sözleşmesiyle eklenecek).
+  `items[].id`'si). Yalnız eklemedir: kasa bağlı satırı sitenin kimliğiyle eşleştirir, bu alanı okumaz. Satış kalemi olmayan
+  satırda alan yoktur.
+
+**Siteye bağlı olmayan ürünler: `?sube=<şube>&v=2`** (27 Aralık 2026). Kurulu kasaların ayrıştırıcısı `siteMenuId`siz tek satırda
+listeyi bütünüyle reddeder. Bu satırlar bu yüzden yalnız okuyabildiğini söyleyen kasaya gider; kasa bunu sorgudaki `v` ile
+söyler (sorgu imzanın içindedir):
+
+- `v` yanıtın **seviyesidir** (`kasaCevapSeviyesi`, `src/lib/asilpos/request.ts`): eksik ya da okunmayan `v` 1, panelin bildiğinden
+  yükseği 2 sayılır; `v` yüzünden istek hiç reddedilmez. Seviye 1'in yanıtı **bayt bayt eskisidir** ve panel fazladan sorgu koşmaz.
+  Gövdedeki `version` iki seviyede de 1'dir. Panel seviyeyi saklamaz: önceki sürümüne dönen kasa `v` göndermez ve bir sonraki
+  isteğinde eski listeyi alır. Malzeme listesinin `v`'si ([Kasadan mal girişi](#kasadan-mal-girişi-st1-4b)) ayrı söylenir.
+- Seviye 2'de bağlı satırlar aynen kalır, bağsız ürünler **ardına** eklenir:
+
+```json
+{ "id": "184", "slot": "M", "name": "Vişneli Soda", "size": "Tek", "costMinor": 1840, "active": true }
+```
+
+- `siteMenuId` anahtarı hiç yoktur. `id` satış kaleminin kimliğidir (menü ucunun `items[].id`'si). Sıra kalemin kimliği, sonra
+  `slot`; bir kalemin bir yuvasına en çok bir satır (veride iki ürün varsa kimliği küçük olan). Pasif ürün de gider (`active: false`):
+  kasa geçmiş satışın maliyetini gösterir. Satış kalemi olmayan ürün ve kalemi siteye bağlı ürün gitmez.
+- `slot` satırın **kendi boyudur**: L → `L`, M ve Tek → `M`. Menü ucu tek satırı L olan kalemin fiyatını M yuvasına koyar; gün sonu
+  eşlemesi ise M satışını L ürününe yazmaz. Maliyet gün sonunu izler, tek fiyatlı kalemde yuvayı kasa çözer (önce M, yoksa L).
+- Yeni satırlar yalnız **ana para birimindeki kafe şubesine** gider. Reçete maliyeti Türk lirasıdır; yurt dışındaki kafenin kasası
+  aynı kalem kimliklerini taşır ve lirayı kendi parası sayardı. Mağazanın ürünleri ayrı katalogdadır. Öbür şubelerde seviye 2'nin
+  yanıtı da eskisidir.
+- Liste en çok 10.000 satırdır (kasanın okuduğu sınır); sığmazsa bağsız ürünler sondan kesilir, bağlı satırlar hiç kesilmez.
+- Kasanın bu maliyetleri nasıl sakladığı ve eşleştirdiği AsilPOS deposunun `docs/03-ENTEGRASYON.md` §4.1'indedir. Raporlar son çekilen
+  maliyeti her döneme uygular: ilk çekimden sonra bu ürünlerin geçmiş satışları da "maliyet yok" yerine rakam gösterir.
+
+Kod: `src/lib/asilpos/costs.ts` (satırlar), `src/server/asilpos/products.ts` (okuma ve şube kapısı). Testler:
+`tests/kasa-cevap-seviyesi.test.ts`, `tests/kasa-bagsiz-maliyet-db.test.ts`.
 
 ### Eski kasa dönemi: `GET /api/panel/pos/modpos-gunler`
 
@@ -3508,6 +3538,28 @@ Yanıt `{ version: 1, now, faturali, items: [{ id, name, category, units: [{ uni
 seçilmediyse şubeye son 62 günde fatura geldiyse; ST1-4c, alanın adı ve türü değişmedi): kasa, panelin formu gibi
 "faturayla gelen mal burada yeniden girilmez (iki kez sayılır)" uyarısını gösterir. 503 anahtar yok, 401 imza, 409 `wrong_branch` (sorgudaki şube anahtarınki değil).
 
+**Aynı gün fatura kalemi: `?sube=<şube>&v=2`** (27 Aralık 2026). Panelin formu, seçili gün o malzemenin fatura kalemi deftere
+girdiyse satırda uyarır ([STOK-DEFTERI.md](STOK-DEFTERI.md) §10b). Seviye 2'yi söyleyen kasaya (`v`'nin kuralı
+[Ürün maliyetleri](#ürün-maliyetleri-get-apipanelposurunler)'ndekiyle aynı) aynı uyarının verisi yanıtın sonuna eklenir:
+
+```json
+"faturaKalemleri": [ { "gun": "2026-12-27", "malzemeler": [57] }, { "gun": "2026-12-26", "malzemeler": [] } ]
+```
+
+- Hep iki gün: panelin iş günü ve bir önceki gün, yeniden eskiye. Kasa yalnız bu günlere yazabilir. `malzemeler`: `items`'taki
+  malzemelerden o gün deftere fatura kalemi girmiş olanların kimliği, artan ve tekil.
+- **Boş dizi "o gün fatura kalemi yok", alanın hiç olmaması "bilinmiyor" demektir**; ikisinde de uyarı çıkmaz.
+- Gün ve kimlikten başka hiçbir şey gitmez: tedarikçi, fatura numarası, miktar, tutar ve kalem sayısı yok. Uyarıyı kasada mal
+  girişi yapabilen görür (kasanın `stok.yonet` yetkisi); panelin formunda da mal girişi yapabilen herkes görür.
+- Kaynak panelin formunun ve asistanın kartının okumasıdır (`entryInvoiceLineDays`, `src/server/stok-girisi-denetim.ts`). Bekleyen,
+  çarpanı şüpheli, şubesi seçilmemiş fatura ve iade sayılmaz; "Stoğa ekle" ile kabul edilen fatura kabul gününde uyarır.
+- **Uyarı listeyi hiç bozmaz:** fatura okuması öbür okumaların yanında koşar ve en çok 4 saniye beklenir. Düşerse ya da süre
+  dolarsa liste aynen gider, alan olmaz; günlüğe kimliksiz tek satır düşer. Süresi dolan sorguyu veritabanı da keser
+  (`statement_timeout`): yarım kalan okuma bağlantı tutmaz, öbür istekleri bekletmez.
+- Seviye söylemeyen kasada yanıt bayt bayt eskisidir ve faturalar okunmaz. Giriş ucunun gövdesi değişmedi: uyarı kayda, kuyruğa ve
+  panele yazılmaz, girişi engellemez.
+- Liste kasada en çok 5 dakika eskidir: o arada gelen fatura "Listeyi yenile"ye dek uyarı vermez.
+
 ### Giriş: `POST /api/panel/pos/stok/giris?sube=<şube>`
 
 Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
@@ -3521,8 +3573,8 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
   açıksa açık dönemin başından önceki gün de 400. Gün şubenin mühürlenmiş stok dönemindeyse (yönetici dönemi bugün mühürlediyse
   dünkü gün) 400 `field: "donem"`: o döneme kayıt yazılmaz; o dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı,
   çıkan mal sayımda yoktu), yeniden girilmez; hareket sayımdan sonra olduysa panelde bugünün tarihiyle girilir. Kasa her 400'ü
-  kalıcı ret sayar (yeniden denemez); bugün bu alana metni yok ("alan: donem" der), kasa işi
-  ([plan §18 madde 5](planlar/surekli-stok.md)).
+  kalıcı ret sayar (yeniden denemez) ve bu alana kendi metnini gösterir (sayılan mal yeniden girilmez, sonradan gelen panelden
+  bugünün tarihiyle girilir).
 - `kalemler` 1–40; `birim` ve `carpan` malzeme listesindeki çiftlerden biri olmalı (değilse 400 `field: "birim"`; malzeme listesi
   eskiyse kasa listeyi yeniler); bilinmeyen ya da kullanımdan kaldırılmış (pasif) malzeme 400 `field: "malzeme"`. **Tutar alınmaz:** giriş son alış fiyatıyla değerlenir.
 - `anahtar` tekrar güvencesidir: aynı kayıt yeniden gönderilirse 200 `{ ok: true, kayit, tekrar: true }` döner, ikinci kayıt açılmaz
@@ -3534,7 +3586,8 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
   şubesiyle. Panelde yönetici iptal edebilir. Gelir-gider ve sayım değişmez.
 
 Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/stok-girisi.ts`, ortak yazım çekirdeği
-`src/server/stok-girisi.ts` (panelin eylemiyle aynı denetimler); test `tests/stok-girisi-kasa-db.test.ts`.
+`src/server/stok-girisi.ts` (panelin eylemiyle aynı denetimler); testler `tests/stok-girisi-kasa-db.test.ts`, aynı gün uyarısı
+`tests/kasa-fatura-uyarisi-db.test.ts` ve `tests/fatura-uyarisi-tek-kaynak-db.test.ts` (form, kart ve kasa ucu aynı yanıtı verir).
 
 ## Güvenlik ve KVKK
 
@@ -3543,8 +3596,9 @@ Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/
   ±5 dakika, sabit süreli karşılaştırma. Yol ve sorgu imzanın içindedir: bir ucun imzası öteki uçta, bir şubenin imzası
   öteki şubede geçmez. Altı ucun vektörleri (`/api/pos/gun`, `/api/panel/pos/urunler`,
   `/api/panel/pos/modpos-gunler?sube=marina`, `/api/panel/pos/devir?date=2026-11-22`,
-  `/api/panel/pos/gider-kategorileri`, `/api/panel/pos/personel?sube=marina`) `tests/asilpos.test.ts`'te sabit; AsilPOS'un `tests/signature.test.ts`'i
-  aynılarını sabitler.
+  `/api/panel/pos/gider-kategorileri`, `/api/panel/pos/personel?sube=marina`) `tests/asilpos.test.ts`'te, seviyeli iki isteğin vektörleri
+  (`/api/panel/pos/urunler?sube=marina&v=2`, `/api/panel/pos/stok/malzemeler?sube=marina&v=2`) `tests/kasa-cevap-seviyesi.test.ts`'te
+  sabit; AsilPOS'un `tests/signature.test.ts`'i aynılarını sabitler.
 - Gövdede ad, kullanıcı ya da müşteri kimliği ve telefon yoktur. Tek istisna personel bağlantısı (LM-4b): ad gitmez;
   yalnız personel kimliği (`workedStaffRefs`, `s:<maaş satırı>`; o gün var olup olmadığı, saat yok). Ödenmezde yalnız
   kişinin türü gelir (`personKind`: personel, müşteri, patron); kim olduğu gelmez (KVKK). İadelerde `name` ödeme
@@ -3566,7 +3620,8 @@ Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/
   Günlüğe görsel, ad ve istek kimliği yazılmaz.
 - Kasadan mal girişi ucu (ST1-4b) yalnız imzayla açılır, şube anahtardan; kişi olarak yalnız girişi yapan personelin görünen adı
   (`kisi`, isteğe bağlı, en çok 60 karakter) gelir, kaydın yazanına ("Kasa · Ayşe") ve işlem geçmişine yazılır; günlüğe ad ve
-  kalem yazılmaz. Malzeme listesi fiyat ve tutar taşımaz.
+  kalem yazılmaz. Malzeme listesi fiyat ve tutar taşımaz; seviye 2'nin fatura kalemi alanı yalnız gün ve malzeme kimliğidir
+  (tedarikçi, numara, miktar, tutar ve kalem sayısı yok).
 - Yedeğe üç tablo (`pos_daily_sales`, `pos_day_reports`, `pos_day_revisions`) kendiliğinden girer (gizli sütun yok). `db:reset` ürünleri baştan yüklediği için günlük satırlar da
   silinir (ürün kimliklerine bağlı); gün sonu özetleri kalır.
 

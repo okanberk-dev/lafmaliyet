@@ -17,9 +17,9 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Ana daldaki panel | 0.185.0 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar: 27 Aralık 14:00'te hâlâ 0.177.0'dı, çünkü veritabanı kapalıydı ve sonraki yayınlar düştü |
+| Ana daldaki panel | 0.186.0 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası, kasada mal girişi uyarısı ve bağsız ürünlerin maliyeti; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar: 27 Aralık 14:00'te hâlâ 0.177.0'dı, çünkü veritabanı kapalıydı ve sonraki yayınlar düştü |
 | **Yayın düşerse** | Önce `https://ladmin.laffogato.net/api/health`: `db: down` ise neden kod değildir, derleme veritabanına bağlanamıyordur (27 Aralık'ta #659, #660 ve #662 böyle düştü; canlıda eski sürüm kalır, bozulmaz). Temiz iş yine ana dala gider (sahip, 27 Aralık 2026). Veritabanı dönünce yalnız **en son** yayın yenilenir: sıradaki birleştirme ya da Vercel'de "Redeploy"; hepsi birlikte çıkar. Kota ve plan sahibindir (docs/BILDIRIMLER.md › Panel kapalıyken dış izleme ve veritabanı kotası) |
-| Yayındaki kasa | 0.131.0 (#472, Uzaktan'da panel erişiminin geçmişi; göç 0045'e kadar) |
+| Yayındaki kasa | 0.132.0 (#473, mal girişinde fatura uyarısı ve bağsız ürünlerin maliyeti; göç 0045'e kadar) |
 | Açık PR, yarım iş | Yok |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
 | Sıradaki iş | aşağıdaki tablonun 1. satırı (T18) |
@@ -74,13 +74,12 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 | --- | --- | --- | --- | --- |
 | 1 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
 | 2 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 3 | T28 | ikisi | Kasada girilen mal faturasıyla ikinci kez sayılmaz | KALAN. İki PR, riskli |
-| 4 | T20 | panel | Ana şubenin ileri tarihli fiyatı panel kipindeki kasaya da tam anında gider; ürünün site bağı kaldırılınca plan kaybolmaz | KALAN. Siteye gitme kısmı 3 Aralık'tan beri var. Kasalar panel kipine geçmeden önce yapılır |
-| 5 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 6 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 7 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 3 | T20 | panel | Ana şubenin ileri tarihli fiyatı panel kipindeki kasaya da tam anında gider; ürünün site bağı kaldırılınca plan kaybolmaz | KALAN. Siteye gitme kısmı 3 Aralık'tan beri var. Kasalar panel kipine geçmeden önce yapılır |
+| 4 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
+| 5 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 6 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T19 (#652), T21 (#653), T22, T23, T26, T27, T29 (#471) ve İngilizcenin P1–P5 dilimleri.
+Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T19 (#652), T21 (#653), T22, T23, T26, T27, T28 (#473), T29 (#471) ve İngilizcenin P1–P5 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası
@@ -97,6 +96,9 @@ bırakıyordu.
 
 - Asistanın hafızası (panel 0.185.0): "Hatırla: raporlar kısa olsun" de, yeni sohbette rapor iste; "Hatırla: wifi parolası kahve"
   geri çevrilmeli; "Bunu unut" deyince asistan Ayarlar › Asistan'ı göstermeli.
+- Mal girişi (kasa 0.132.0 ve panel 0.186.0 birlikte): panelde bir malzemeye bugünün faturasını işle, kasada Yönetim › Mal girişi'nde
+  "Listeyi yenile"ye basıp o malzemeyi seç; uyarı yalnız onun altında çıkmalı. "Maliyetleri çek"ten sonra siteye bağlı olmayan bir ürünün
+  maliyeti raporda görünmeli.
 - Etiket: bütün satırlar açıkken küçük yazılar okunuyor mu, barkod ilk okutmada geçiyor mu.
 - Etiketin kendi boyu (kasa 0.127.0): "Başka boy" ile ruloya uyan ölçü, kesiksiz ve ortalı çıkıyor mu; büyük etikette parçalar
   arasında çizgi var mı. Fiyatı değişen birkaç üründe listeden toplu basma (kasa 0.128.0).

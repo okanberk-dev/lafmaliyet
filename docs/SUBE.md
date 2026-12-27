@@ -1782,8 +1782,9 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   önerisinin kilidini alır; şube üyeliği ve şube fiyatı da menü kilidi altında (`tests/hangi-subede-db.test.ts`
   eşzamanlı yazımlarla kilitlenme olmadığını gösterir).
 - **Kasaya:** şubenin kipi `karma` iken o şubeye üye bağsız kalem kasaya gider ([ASILPOS.md](ASILPOS.md) › Kip). Maliyet
-  ucu (`GET /api/panel/pos/urunler`) değişmedi: bağsız ürünün satırı `siteMenuId`siz olurdu ve kurulu kasaların
-  ayrıştırıcısı listeyi bütünüyle reddederdi (kasanın yeni sözleşmesiyle).
+  ucu (`GET /api/panel/pos/urunler`) bağsız ürünün reçete maliyetini 27 Aralık 2026'dan beri verir: yalnız ana para
+  birimindeki kafe şubesinde ve yalnız bu satırları okuyabildiğini söyleyen kasaya (`v=2`). Önceki sürümdeki kasa bu
+  ürünlerin maliyetini almaz ([ASILPOS.md](ASILPOS.md) › Ürün maliyetleri).
 - **Geri alma:** kip `site`; ekran değişikliği geri alınır (göç yalnız ekleme, eski sürüm sütunu okumaz).
 
 ### Hangi şubede satılacak: şubeye eklerken fiyat (P5-Ş1, 4 Aralık 2026)

@@ -241,6 +241,9 @@ export function entryDayIssue(date: string, today: string, what: "giris" | "tran
 /** Fatura kaleminin gün ve malzeme anahtarı: "2026-12-08|12" (mal girişi formunun aynı gün uyarısı, ST1-4c (6)) */
 export const invoiceLineKey = (date: string, ingredientId: number | string) => `${date}|${ingredientId}`;
 
+/** Anahtarlardan yalnız o günün olanları: personelin formuna yalnız yazabildiği gün (bugün) gider */
+export const invoiceLineKeysOn = (keys: readonly string[], date: string): string[] => keys.filter((k) => k.startsWith(`${date}|`));
+
 /** Satırın altındaki uyarının başlığı (sonuç, TASARIM.md §4: ≤ 10 sözcük, sonda nokta yok) ve ne yapılacağı */
 export const sameDayInvoiceTitle = (dil: Dil = "tr") => defterMetin(dil).malGirisi.buGunBuMalzemenin;
 export const SAME_DAY_INVOICE_TITLE = sameDayInvoiceTitle();
@@ -253,7 +256,7 @@ export const SAME_DAY_INVOICE_WARNING = sameDayInvoiceWarning();
 /**
  * Mal girişi formunun aynı gün uyarısı gösterilsin mi (ST1-4c (6), §8.4): yalnız mal girişinde (düzeltme ve transfer
  * faturaya bakmaz), satırda malzeme seçiliyken ve seçili gün + malzeme için deftere girmiş fatura kalemi varsa (`keys`:
- * `invoiceLineKey` anahtarları, sunucunun `invoiceLineDays` okuması). Engel değil, uyarı: kayıt yine yazılır.
+ * `invoiceLineKey` anahtarları, sunucunun `entryInvoiceLineDays` okuması). Engel değil, uyarı: kayıt yine yazılır.
  */
 export function sameDayInvoiceLine(keys: ReadonlySet<string>, kind: StockEntryKind, date: string, ingredientId: number | string | null | undefined): boolean {
   if (kind !== "giris" || ingredientId === null || ingredientId === undefined || ingredientId === "") return false;
