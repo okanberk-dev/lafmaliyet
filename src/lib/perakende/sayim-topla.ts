@@ -321,11 +321,11 @@ export function urunuTopla(
     if (r) taninmadi = r.kasadaYok ? taninmadi || x.tur === "toplama" : taninmadi && r.beklenen === null;
     if (x.secilen !== undefined) {
       const bolum = x.secilen;
+      const mallar = r?.once ? g.mallar.filter((m) => !r.once!.includes(m.belge)) : g.mallar;
       if (r && !r.sayilmadi) {
         if (r.ret || r.uygulanmadi === "hizmet" || (!r.kasadaYok && r.beklenen === null)) return { neden: "kasada_yok" };
         if (!r.kasadaYok && r.fark === null) return { neden: "karisti" };
         const an = r.ilk ?? x.bitti;
-        const mallar = r.once ? g.mallar.filter((m) => !r.once!.includes(m.belge)) : g.mallar;
         const sayimda = mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
         // Kasanın yanıtı, sayımdan önceki bu belgeyi henüz bilmiyordu
         const gec = mallar.some((m) => m.an <= an && m.uygulandi > (x.uygulandi ?? x.yanit));
@@ -349,7 +349,7 @@ export function urunuTopla(
       const eski = tutan.get(bolum);
       const kalir = eski !== undefined && !sifirlandi;
       if (kalir) ayniYer = { yeni: x.id, eski, bolum };
-      const sayimda = g.mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
+      const sayimda = mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
       if (sayimda) nedenler.add("sayimda_mal");
       const beklenen = r?.beklenen ?? 0;
       olaylar.push({ an: x.bitti, beklenen, fark: sifirlandi ? (r!.fark ?? 0 - beklenen) : 0, bulunan: kalir ? null : { sayilan: [[bolum, 0]] }, secili: true, ...(sayimda ? { supheli: true as const } : {}) });
@@ -414,6 +414,16 @@ export function urunuTopla(
     }
   }
   return { urunId, durum: h.durum, fark: h.fark, enCok: h.enCok, emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
+}
+
+/**
+ * Aynı sayım iki türlü hesaplandıysa (hangisinin doğru olduğu bilinmez) azı yazılır, çoğu en çoktur; ürün kesin değildir.
+ * `ikinci`: yazılacak olan ikinci hesap
+ */
+export function azOlani(x: ToplananUrun, y: ToplananUrun, neden: SupheNedeni): { r: ToplananUrun; ikinci: boolean } {
+  if (x.fark === y.fark && x.enCok === y.enCok) return { r: x, ikinci: false };
+  const ikinci = y.fark < x.fark;
+  return { r: { ...(ikinci ? y : x), enCok: Math.max(x.enCok, y.enCok), emin: false, nedenler: [...new Set([...x.nedenler, ...y.nedenler, neden])] }, ikinci };
 }
 
 // ---------------------------------------------------------------- Yazılacak satırlar

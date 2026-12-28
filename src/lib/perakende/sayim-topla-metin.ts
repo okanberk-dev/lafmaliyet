@@ -64,9 +64,10 @@ export interface SayimToplaMetinleri {
     ayni: (eski: number, yeni: number, urun: number) => string;
     ayniEvet: string;
     ayniHayir: string;
-    fis: (id: number, urun: number, adet: number) => string;
-    fisEvet: string;
-    fisHayir: string;
+    /** Sayımdan sonra girilen mal; `duzeltme`: eksik kalanın yerine girilmiş olabilen fiş */
+    fis: (tur: "duzeltme" | "mal_kabul" | "transfer", id: number, urun: number, adet: number) => string;
+    fisEvet: (duzeltme: boolean) => string;
+    fisHayir: (duzeltme: boolean) => string;
     secilmeyen: (id: number, urun: number) => string;
     gecerli: string;
     yoksay: string;
@@ -81,6 +82,8 @@ export interface SayimToplaMetinleri {
     yerAciklama: string;
     taninan: (barkod: number, adet: number) => string;
     taninanSatiri: (adet: number) => string;
+    /** Tamamlanmamış girişte de okutulmuş, sayımı stoğa hiç girmemiş mal */
+    acikMal: (transfer: boolean, id: number, urun: number, adet: number) => string;
     urun: (n: number) => string;
     artan: (n: number, adet: number) => string;
     azalan: (n: number, adet: number) => string;
@@ -200,9 +203,12 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       ayni: (eski, yeni, n) => `Sayım #${eski} ve #${yeni}: ${tr(n)} ürün ikisinde de var. Aynı yer iki kez mi sayıldı?`,
       ayniEvet: "Aynı yer: yenisi geçerli",
       ayniHayir: "Ayrı bölümler: topla",
-      fis: (id, u, a) => `Düzeltme girişi #${id}: ${tr(u)} ürün, ${tr(a)} adet. Sayımda eksik kalan mal mı girildi?`,
-      fisEvet: "Evet, eksik kalan girildi: bir daha toplanmaz",
-      fisHayir: "Hayır, yeni mal geldi",
+      fis: (tur, id, u, a) =>
+        tur === "duzeltme"
+          ? `Düzeltme girişi #${id}: ${tr(u)} ürün, ${tr(a)} adet. Sayımda eksik kalan mal mı girildi?`
+          : `${tur === "transfer" ? "Transfer" : "Mal kabul"} #${id}: sayılan ürünlerden ${tr(u)} ürün, ${tr(a)} adet sayımdan sonra girildi. Bu mal sayılırken burada mıydı?`,
+      fisEvet: (duzeltme) => (duzeltme ? "Evet, eksik kalan girildi: bir daha toplanmaz" : "Evet, sayılan adetlerin içinde: bir daha toplanmaz"),
+      fisHayir: (duzeltme) => (duzeltme ? "Hayır, yeni mal geldi" : "Hayır, sayımdan sonra geldi"),
       secilmeyen: (id, n) => `Sayım #${id} seçilmedi ama ${tr(n)} ürünün stoğunu sonradan değiştirdi`,
       gecerli: "Geçerli kalsın: ürünleri toplanmaz",
       yoksay: "Yanlıştı: yok say",
@@ -215,6 +221,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       yazilacakYer: (yer) => `Yazılacak yer: ${yer}`,
       yerAciklama: "Yalnız bu yerin stoğu değişir. Bu yere giren ve buradan çıkan mal, transferler dahil, hesaba bir kez katılır",
       taninan: (n, a) => `Ürünü sayımdan sonra eklenen ${tr(n)} barkod (${tr(a)} adet) bu toplama girdi`,
+      acikMal: (transfer, id, u, a) => `${transfer ? "Transfer" : "Mal kabul"} #${id} henüz tamamlanmadı ve toplanan ürünlerden ${tr(u)} ürün (${tr(a)} adet) orada da okutulmuş. Aynı malsa önce onu tamamlayın: burada sorulur, iki kez eklenmez`,
       taninanSatiri: (a) => `${tr(a)} adedi sonradan eklenen barkoddan`,
       urun: (n) => `${tr(n)} ürün`,
       artan: (n, a) => `${tr(n)} üründe stok artar (+${tr(a)})`,
@@ -363,9 +370,12 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       ayni: (eski, yeni, n) => `Counts #${eski} and #${yeni}: ${urunler(n)} ${n === 1 ? "is" : "are"} in both. Was the same place counted twice?`,
       ayniEvet: "Same place: use the later one",
       ayniHayir: "Different sections: add up",
-      fis: (id, u, a) => `Correction receipt #${id}: ${urunler(u)}, ${parca(a)}. Was this stock that the count had missed?`,
-      fisEvet: "Yes, it was missed: don't add it again",
-      fisHayir: "No, new stock arrived",
+      fis: (tur, id, u, a) =>
+        tur === "duzeltme"
+          ? `Correction receipt #${id}: ${urunler(u)}, ${parca(a)}. Was this stock that the count had missed?`
+          : `${tur === "transfer" ? "Transfer" : "Goods receipt"} #${id}: ${urunler(u)} of the counted ones, ${parca(a)}, entered after the count. Was this stock already here when it was counted?`,
+      fisEvet: (duzeltme) => (duzeltme ? "Yes, it was missed: don't add it again" : "Yes, it's in the counted quantities: don't add it again"),
+      fisHayir: (duzeltme) => (duzeltme ? "No, new stock arrived" : "No, it arrived after the count"),
       secilmeyen: (id, n) => `Count #${id} isn't chosen, but it changed the stock of ${urunler(n)} afterwards`,
       gecerli: "Keep it: don't add up its products",
       yoksay: "It was wrong: ignore it",
@@ -378,6 +388,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       yazilacakYer: (yer) => `Goes into: ${yer}`,
       yerAciklama: "Only this place's stock changes. Goods that came in or left here, transfers included, are counted once",
       taninan: (n, a) => `${cogul(n, "barcode", "barcodes")} (${parca(a)}) added to your products after the count ${n === 1 ? "is" : "are"} included`,
+      acikMal: (transfer, id, u, a) => `${transfer ? "Transfer" : "Goods receipt"} #${id} isn't complete yet, and ${urunler(u)} added up here (${parca(a)}) ${u === 1 ? "is" : "are"} scanned there too. If it's the same stock, complete it first: you'll be asked here and it won't be added twice`,
       taninanSatiri: (a) => `${parca(a)} from a barcode added later`,
       urun: (n) => urunler(n),
       artan: (n, a) => `stock goes up for ${en(n)} (+${en(a)})`,

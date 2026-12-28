@@ -77,7 +77,7 @@ const onizleme = (ek: Partial<ToplamaOnizlemesi> = {}): ToplamaOnizlemesi => ({
   ozetAn: "2026-11-09T09:00:00.000Z",
   yazilacak: 1,
   kalan: 0,
-  bekleyen: null,
+  bekleyen: null, acikMal: [],
   oz: "a".repeat(64),
   ...ek,
 });
@@ -176,7 +176,7 @@ test("kesin olmayan ürün en az ve en çoğuyla açık durur; tek bölümdeki k
   });
   const h = html({ ilk: v });
   const t = metin(h);
-  for (const x of ["en az 109, en çok 209", "Arada mal geldi · Arada satıldı", "gerçeği en çok 2 adet fazla olabilir", "1 ürün sayılırken satıldı ya da malı taşındı", "Örtü · Mavi Toplam 30 Sayılırken satıldı", "#5 içinde bulunmadı, #3 içindeki adet kaldı", "Toplanmayanlar: 3", "Kasada karşılığı yok", "9990001112223 · sayım #5 · 4 adet", "Mum · Beyaz · sayım #6"]) assert.ok(t.includes(x), `${x}\n${t}`);
+  for (const x of ["en az 109, en çok 209", "Arada mal geldi · Arada satıldı", "gerçeği en çok 2 adet fazla olabilir", "1 ürün sayılırken satılmış ya da malı taşınmış olabilir", "Örtü · Mavi Toplam 30 Sayılırken satılmış olabilir", "#5 içinde bulunmadı, #3 içindeki adet kaldı", "Toplanmayanlar: 3", "Kasada karşılığı yok", "9990001112223 · sayım #5 · 4 adet", "Mum · Beyaz · sayım #6"]) assert.ok(t.includes(x), `${x}\n${t}`);
   assert.match(h, /<div[^>]*data-suphe="cok"/);
   assert.match(h, /<details[^>]*data-suphe="tek"/);
   assert.match(h, /<details[^>]*data-suphe="sayarken"/);
@@ -261,7 +261,7 @@ test("önizleme gelmezse neden yazar, Yeniden dene bir daha sorar", async () => 
 // ---------------------------------------------------------------- Sorular
 
 test("soru yanıtlanmadan toplanmaz; aynı yer denince eskinin adı yenininkidir, soru yanıtıyla durur", () => {
-  const sorular = { ayni: [{ eski: 4, yeni: 5, ortak: 14 }], fisler: [{ belge: 90, an: "2026-11-06T09:00:00.000Z", urun: 1, adet: 2 }], secilmeyen: [{ belge: 6, urun: 3 }] };
+  const sorular = { ayni: [{ eski: 4, yeni: 5, ortak: 14 }], fisler: [{ belge: 90, an: "2026-11-06T09:00:00.000Z", urun: 1, adet: 2, tur: "duzeltme" as const }], secilmeyen: [{ belge: 6, urun: 3 }] };
   const h = html({ ilk: onizleme({ sorular, yanitsiz: 3 }) });
   assert.ok(!acik(h));
   const t = metin(h);
@@ -274,6 +274,25 @@ test("soru yanıtlanmadan toplanmaz; aynı yer denince eskinin adı yenininkidir
   assert.match(alan, /value="2\. bölüm"/);
   assert.match(metin(y), /Aynı yer: sayım #5 geçerli/);
   assert.ok(acik(y));
+});
+
+test("sayımdan sonra girilen malın sorusu türünü söyler; tamamlanmamış giriş toplamadan önce söylenir, düğmeyi kapatmaz", () => {
+  const an = "2026-11-06T09:00:00.000Z";
+  const v = onizleme({
+    sorular: { ayni: [], fisler: [{ belge: 91, an, urun: 2, adet: 9, tur: "mal_kabul" }, { belge: 92, an, urun: 1, adet: 3, tur: "transfer" }], secilmeyen: [] },
+    acikMal: [{ belge: 93, transfer: false, urun: 12, adet: 340 }],
+  });
+  const h = html({ ekran: { ...EKRAN, baslangic: { ayni: [], fisler: [[91, "yerine"], [92, "gelen"]], secilmeyen: [] } }, ilk: v });
+  const t = metin(h);
+  for (const x of [
+    "Mal kabul #91: sayılan ürünlerden 2 ürün, 9 adet sayımdan sonra girildi. Bu mal sayılırken burada mıydı?",
+    "Transfer #92: sayılan ürünlerden 1 ürün, 3 adet",
+    "Evet, sayılan adetlerin içinde: bir daha toplanmaz",
+    "Hayır, sayımdan sonra geldi",
+    "Mal kabul #93 henüz tamamlanmadı ve toplanan ürünlerden 12 ürün (340 adet) orada da okutulmuş",
+  ]) assert.ok(t.includes(x), `${x}\n${t}`);
+  assert.doesNotMatch(t, /eksik kalan/);
+  assert.ok(acik(h));
 });
 
 test("yanıt sunucuya gider", async () => {

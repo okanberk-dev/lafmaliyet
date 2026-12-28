@@ -331,11 +331,11 @@ function Sorular({ v, secim, m, yerel, yanit }: { v: ToplamaOnizlemesi; secim: E
           kim={`fis-${x.belge}`}
           soru={
             <>
-              <Zaman iso={x.an} yerel={yerel} /> · {m.soru.fis(x.belge, x.urun, x.adet)}
+              <Zaman iso={x.an} yerel={yerel} /> · {m.soru.fis(x.tur, x.belge, x.urun, x.adet)}
             </>
           }
           secili={secim.fisler.find((y) => y[0] === x.belge)?.[1]}
-          secenekler={[["yerine", m.soru.fisEvet], ["gelen", m.soru.fisHayir]]}
+          secenekler={[["yerine", m.soru.fisEvet(x.tur === "duzeltme")], ["gelen", m.soru.fisHayir(x.tur === "duzeltme")]]}
           onSec={(c) => yanit({ soru: "fis", belge: x.belge, yanit: c })}
         />
       ))}
@@ -396,6 +396,15 @@ function Onizleme({ v, yerAdi, m, dil, yerel }: { v: ToplamaOnizlemesi; yerAdi: 
         ) : null}
         <p className="text-ink-mute">{o.yerAciklama}</p>
       </div>
+      {v.acikMal.length ? (
+        <div className="flex flex-col gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm font-medium text-ink" data-acik-mal="">
+          {v.acikMal.map((x) => (
+            <p key={x.belge} className="[overflow-wrap:anywhere]">
+              {o.acikMal(x.transfer, x.belge, x.urun, x.adet)}
+            </p>
+          ))}
+        </div>
+      ) : null}
       {suphe.cok ? (
         <div className="flex flex-col gap-3 rounded-card bg-warn-soft px-4 py-3" data-suphe="cok">
           <p className="text-sm font-medium text-ink">{o.cok(suphe.cok)}</p>
