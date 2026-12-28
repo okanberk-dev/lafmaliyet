@@ -5,17 +5,19 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
-import { createElement as h, isValidElement, type ReactElement, type ReactNode } from "react";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import { createElement as h, isValidElement, type Context, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { toast, useSonner, type ToastT } from "sonner";
 
 import { AuthError } from "../src/app/giris/auth-ui";
 import { ErrorView } from "../src/components/panel/error-view";
 import { actionErrorText, adim, catchingFormAction, toastUnreachable, tryAction } from "../src/components/ui/action-error";
-import { UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
+import { DURUM_BITTI_MS, UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
 import { Field } from "../src/components/ui/form";
 import { KodluMetin } from "../src/components/ui/kodlu-metin";
 import { KopyaKutusu, KopyalaDugmesi, KOPYALANDI_MS } from "../src/components/ui/uyari-kopyala";
+import { buUyarininMetni, uyariBaglami } from "../src/lib/uyari/baglam";
 
 import { zamanla } from "./helpers/canli-sahnesi";
 import { htmlText } from "./helpers/html-metin";
@@ -56,9 +58,18 @@ function sayfa(lang: "tr" | "en", { cevrimici = true, yol = "/panel/kasa", pano 
 /** Kodlu cümlenin kendisi: eşlikçi onu kodu bölünmeyen satırla çizer (kodlu-metin.tsx) */
 const yazisi = <T,>(x: T) => (isValidElement(x) && x.type === KodluMetin ? (x.props as { metin: string }).metin : x);
 
-/** Açık bildirimler (yeni önce) ve eşlikçi: sonner'ın kendi deposuyla */
+/** Açık bildirimler (yeni önce) ve eşlikçi: sonner'ın kendi deposuyla. `gez`: açık sayfanın adresi değişir */
 function bildirimler() {
-  const kutu: { liste: ToastT[]; guncelleme: number } = { liste: [], guncelleme: 0 };
+  const adres = new Map<Context<unknown>, unknown>([[PathnameContext as Context<unknown>, ortam?.window.location && (ortam.window.location as { pathname: string }).pathname]]);
+  const kutu = {
+    liste: [] as ToastT[],
+    guncelleme: 0,
+    gez(yol: string) {
+      (ortam!.window.location as { pathname: string }).pathname = yol;
+      adres.set(PathnameContext as Context<unknown>, yol);
+      eslikci.ciz();
+    },
+  };
   const al = (liste: ToastT[]) => {
     kutu.liste = liste.map((t) => ({ ...t, title: yazisi(t.title), description: yazisi(t.description) }));
     kutu.guncelleme += 1;
@@ -67,7 +78,8 @@ function bildirimler() {
     al(useSonner().toasts);
     return null;
   };
-  acilanlar.push(sahne(Izle, {}), sahne(UyariEslikcisi, {}));
+  const eslikci = sahne(UyariEslikcisi, {}, { baglam: adres });
+  acilanlar.push(sahne(Izle, {}), eslikci);
   return kutu;
 }
 const dugmesi = (x: ToastT["action"]) => (isValidElement(x) && x.type === KopyalaDugmesi ? (x.props as Parameters<typeof KopyalaDugmesi>[0]) : null);
@@ -194,6 +206,140 @@ test("İngilizce sayfada Türkçe gelen kodlu cümle çevrilir, numarası deği�
   assert.equal(k.liste[0].title, "Couldn’t finish: something failed inside the panel. Reload and check whether it was saved. (P-900, record 483920)");
 });
 
+// ---------------------------------------------------------------- Kartın ömrü: durum biter, iş sonradan olur, sayfa ya da kişi değişir
+
+const P201 = "Kaydedilmedi: bu cihazda internet yok. Bağlanınca yeniden deneyin. (P-201)";
+/** Kişi ekrana dokundu ya da yazdı; `bildirimde`: dokunduğu yer bildirimin kendisi */
+const dokun = (tur = "pointerdown", bildirimde = false) => {
+  const e = new Event(tur);
+  Object.defineProperty(e, "target", { value: { closest: (s: string) => (bildirimde && s === "[data-toast-host]" ? {} : null) } });
+  (tur === "popstate" ? ortam!.window : ortam!.document).dispatchEvent(e);
+};
+
+test("internet gelince 'internet yok' uyarısı kapanır, yanıtı kayıp işin uyarısı durur; yeni çıkan önce okunur", async () => {
+  const nav = sayfa("tr", { cevrimici: false });
+  const kurulan: { ms: number; fn: () => void }[] = [];
+  Object.assign(ortam!.window, { setTimeout: (fn: () => void, ms: number) => kurulan.push({ fn, ms }), clearTimeout: () => {} });
+  const k = bildirimler();
+  const P202 = "Panelden yanıt gelmedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin. (P-202)";
+  toast.error(P202);
+  toast.error(P201);
+  await bekle();
+  assert.deepEqual([k.liste.length, kurulan.length], [2, 0]);
+
+  nav.onLine = true;
+  ortam!.window.dispatchEvent(new Event("online"));
+  await bekle();
+  assert.equal(k.liste.length, 2, "az önce çıktı: okunacak kadar durur");
+  const kapat = kurulan.at(-1)!;
+  assert.ok(kapat.ms > 0 && kapat.ms <= DURUM_BITTI_MS, String(kapat.ms));
+  // Beklerken bağlantı yeniden giderse durum sürüyordur
+  nav.onLine = false;
+  kapat.fn();
+  await bekle();
+  assert.equal(k.liste.length, 2);
+  nav.onLine = true;
+  ortam!.window.dispatchEvent(new Event("online"));
+  kurulan.at(-1)!.fn();
+  await bekle();
+  assert.deepEqual(k.liste.map((t) => t.title), [P202]);
+});
+
+test("aynı iş sonradan olunca eski uyarı kapanır: kişi yeniden denedi ve 'Kaydedildi' çıktı", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  toast.error(P101);
+  await bekle();
+  dokun();
+  toast.success("Kaydedildi");
+  await bekle();
+  assert.deepEqual(k.liste.map((t) => t.title), ["Kaydedildi"]);
+  // Aynı kimlikli 'Kaydedildi' yeniden çıkarsa o da yeni başarıdır; süren iş ("Kaydediliyor…") başarıya dönünce de
+  toast.success("Kaydedildi", { id: "kayit" });
+  toast.error(P101);
+  await bekle();
+  dokun("keydown");
+  toast.success("Kaydedildi", { id: "kayit" });
+  await bekle();
+  assert.ok(!k.liste.some((t) => t.title === P101));
+});
+
+test("aynı dokunuşun başarısı ve hatası birbirini silmez; bildirime dokunmak uyarıyı eskitmez", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  dokun();
+  toast.error(P101);
+  await bekle();
+  toast.success("Sayım kaydedildi"); // Aynı işin ilk adımı ya da arka plandaki iş
+  await bekle();
+  dokun("pointerdown", true);
+  dokun("keydown", true);
+  toast.success("Bağlantı kopyalandı");
+  await bekle();
+  assert.ok(k.liste.some((t) => t.title === P101));
+  // Hatadan sonra panelin kendisi sayfa değiştirirse uyarı yeni sayfada okunur
+  k.gez("/panel/bugun");
+  await bekle();
+  assert.ok(k.liste.some((t) => t.title === P101));
+  // Kişi başka sayfaya geçince (bağlantı ya da tarayıcının geri düğmesi) kapanır; kodsuz bildirim kendi süresinde
+  dokun("popstate");
+  k.gez("/panel/kasa");
+  await bekle();
+  assert.deepEqual(k.liste.map((t) => t.title), ["Bağlantı kopyalandı", "Sayım kaydedildi"]);
+});
+
+test("çıkışta önceki kişinin uyarıları kalmaz: panelin dışına geçen sayfada hepsi kapanır", async () => {
+  for (const [ic, dis] of [["/panel/kasa", "/giris"], ["/yonetim/lisans", "/yonetim/giris"], ["/panel", "/menu"]]) {
+    sayfa("tr", { yol: ic });
+    const k = bildirimler();
+    toast.error(P101);
+    toast.error("Fiş silinemedi: Örnek Gıda");
+    await bekle();
+    assert.equal(k.liste.length, 2);
+    k.gez(dis);
+    await bekle();
+    assert.deepEqual(k.liste, [], dis);
+    // Giriş ekranının kendi uyarısı durur
+    toast.error(P201);
+    await bekle();
+    assert.equal(k.liste.length, 1);
+    toast.dismiss();
+    await bekle();
+    acilanlar.forEach((s) => s.kaldir());
+    acilanlar = [];
+    ortam?.kaldir();
+  }
+});
+
+test("Kopyala uyarının çıktığı ekranı, rolü ve şubeyi yazar; sonradan gezilen yer değişmez", async () => {
+  sayfa("tr", { yol: "/panel/hatirlaticilarim" });
+  const k = bildirimler();
+  const cik = uyariBaglami("staff", "Merkez");
+  try {
+    toast.error(P101, { id: "a" });
+    await bekle();
+    const metin = () => {
+      const { kod, kayit, dogum } = dugmesi(k.liste[0].action)!;
+      return buUyarininMetni({ kod, kayit, ...dogum });
+    };
+    const once = metin();
+    assert.match(once, /\nEkran: \/panel\/hatirlaticilarim\n/);
+    cik();
+    const cik2 = uyariBaglami("admin", "Kadıköy");
+    k.gez("/panel/kasa");
+    await bekle();
+    assert.equal(metin(), once);
+    // Aynı kimlikle yeniden düşen iş yeni uyarıdır: yeni yeri ve anı
+    toast.error(P101, { id: "a", duration: 8000 });
+    await bekle();
+    assert.match(metin(), /\nEkran: \/panel\/kasa\n[^]*\nŞube: Kadıköy\n[^]*Kişi: yönetici$/);
+    assert.equal(k.liste[0].duration, Infinity);
+    cik2();
+  } finally {
+    cik();
+  }
+});
+
 // ---------------------------------------------------------------- Kopyala
 
 test("Kopyala: metni panoya alır, istek göndermez, 'Kopyalandı' 2 sn; alınamazsa seçili kutu", async () => {
@@ -208,7 +354,7 @@ test("Kopyala: metni panoya alır, istek göndermez, 'Kopyalandı' 2 sn; alınam
   }) as typeof fetch;
   try {
     assert.equal(KOPYALANDI_MS, 2000);
-    const s = sahne(KopyalaDugmesi, { kod: "P-900" as const, kayit: "483920", an: new Date("2026-12-28T11:32:00Z") });
+    const s = sahne(KopyalaDugmesi, { kod: "P-900" as const, kayit: "483920", dogum: { an: new Date("2026-12-28T11:32:00Z"), ekran: "/panel/tedarikciler/ornek-gida" } });
     acilanlar.push(s);
     const dugme = () => s.tek((e) => e.type === "button", "düğme");
     const yazisi = () => htmlText(renderToStaticMarkup(dugme()));

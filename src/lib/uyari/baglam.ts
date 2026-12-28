@@ -18,17 +18,25 @@ export function uyariBaglami(rol: Role, sube: string | null): () => void {
   };
 }
 
-/** Bu cihazda, bu ekranda çıkan uyarının metni. `an`: uyarının çıktığı an (düğmeye dokunulan değil) */
-export function buUyarininMetni(a: Pick<KopyaAlanlari, "kod" | "kayit" | "an">): string {
+/** Uyarının çıktığı an ve yer: saat, ekran, kişinin rolü, seçili şube */
+export type UyariDogumu = Pick<KopyaAlanlari, "an" | "ekran" | "rol" | "sube">;
+
+/**
+ * Şu an ve bu yer. Bildirim çıkarken alınır ve onunla kalır (uyari-eslikcisi.tsx): kişi başka sayfaya ya da şubeye geçtikten
+ * sonra dokunsa da metin uyarının çıktığı yeri söyler
+ */
+export const uyariDogumu = (): UyariDogumu => ({ an: new Date(), ekran: typeof window === "undefined" ? null : (window.location?.pathname ?? null), ...baglam });
+
+/** Bu cihazda çıkan uyarının metni; verilmeyen alan (sayfanın kendi uyarısında ekran, rol, şube) dokunulan anınkidir */
+export function buUyarininMetni(a: Pick<KopyaAlanlari, "kod" | "kayit"> & UyariDogumu): string {
   const tarayicida = typeof window !== "undefined" && typeof navigator !== "undefined";
   return kopyaMetni(
     {
+      ...uyariDogumu(),
       ...a,
-      ekran: tarayicida ? window.location?.pathname : null,
       surum: process.env.SEKME_SURUMU,
       commit: process.env.SEKME_COMMIT,
       tarayici: tarayicida ? navigator.userAgent : null,
-      ...baglam,
     },
     tarayicida ? navigator.maxTouchPoints : 0,
   );

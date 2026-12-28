@@ -7,7 +7,7 @@ import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { buttonClass } from "@/components/ui/button";
 import type { Dil } from "@/lib/dil";
 import { panoyaKopyala } from "@/lib/pano";
-import { buUyarininMetni } from "@/lib/uyari/baglam";
+import { buUyarininMetni, type UyariDogumu } from "@/lib/uyari/baglam";
 import { uyariMetin, type UyariKodu } from "@/lib/uyari/uyari-metin";
 import { cn } from "@/lib/utils";
 
@@ -44,14 +44,14 @@ export function KopyaKutusu({ metin, dil, ustunde }: { metin: string; dil?: Dil;
 
 /**
  * Uyarının "Kopyala" düğmesi (docs/UYARILAR.md): kodun sabit başlığı, kayıt numarası, ekran, saat, sürüm, şube, cihaz ve rol; ekrandaki
- * cümle, ad ve tutar kopyalanmaz (src/lib/uyari/kopya.ts). İstek göndermez. `an` verilmezse düğmenin çizildiği an;
- * `metin`: hazır metin (Hata kaydı satırı: o olayın ekranı ve saati). `kutu`: panoya alınamayan metni çağıran gösterir
+ * cümle, ad ve tutar kopyalanmaz (src/lib/uyari/kopya.ts). İstek göndermez. `dogum`: uyarının çıktığı an ve yer (bildirim
+ * sayfa değişse de açık kalabilir); verilmezse düğmenin çizildiği an ve bu ekran. `metin`: hazır metin (Hata kaydı satırı: o olayın ekranı ve saati). `kutu`: panoya alınamayan metni çağıran gösterir
  * (bildirim kartı); yoksa düğmenin altında çıkar. `dil`: sunucuda çizilen kartın dili; verilmezse sayfanınki.
  */
 export function KopyalaDugmesi({
   kod,
   kayit = null,
-  an,
+  dogum,
   metin,
   gorunum = "dugme",
   kutu,
@@ -60,7 +60,7 @@ export function KopyalaDugmesi({
 }: {
   kod: UyariKodu;
   kayit?: string | null;
-  an?: Date;
+  dogum?: UyariDogumu;
   metin?: string;
   gorunum?: "dugme" | "satir" | "bildirim";
   kutu?: (metin: string) => void;
@@ -76,7 +76,7 @@ export function KopyalaDugmesi({
   useEffect(() => () => window.clearTimeout(saat.current), []);
 
   const kopyala = async () => {
-    const yazi = metin ?? buUyarininMetni({ kod, kayit, an: an ?? cizildi });
+    const yazi = metin ?? buUyarininMetni({ kod, kayit, an: cizildi, ...dogum });
     if (!(await panoyaKopyala(yazi))) {
       if (kutu) kutu(yazi);
       else setKutuda(yazi);
