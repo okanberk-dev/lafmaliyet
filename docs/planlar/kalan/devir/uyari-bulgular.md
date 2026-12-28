@@ -217,3 +217,24 @@ Pictures: ekran-uyari-panel-insan/. Browser results come from `next dev` with fa
 **Server load:** from reading only, no new read per page or poll; the search reads up to 2000 rows, only with `?kod=`.
 **Not checked:** real iPhone/Safari, a real non-https address, a screen reader, branch-limited admin rights in the browser, whether that admin can follow the help text, full TR/EN wording comparison, QR menu in the same tab, whole suites, type check, production build.
 **Cleanup:** my server is stopped, databases and copy deleted, yayin3 is clean; only the pictures remain.
+
+## Panel builder: first review fixed; the second review (3 yuksek, 5 orta, 4 kucuk) is still open
+
+All five review findings and the CodeQL item are fixed in (work folder) uyari2, uncommitted. Two tests are still missing (see Open).
+
+**Fixed**
+1. **False "Kaydedilmedi" after a site write:** every POST to laffogato.net now marks the write trace. I put this in `signedSiteFetch` (`src/server/site-link.ts`), one level below `callSite`, so opening hours and karaoke are covered too. All four review cases failed first on the merged code and now pass. They are permanent in the new `tests/uyari-site-yazimi-db.test.ts`, which also checks that a site never contacted still gives "Kaydedilmedi".
+2. **504/502/413 blamed on "this screen":** I proved this in Chromium against a small production Next app behind a faulty proxy. Readable plain-text time-outs become P-203, all other foreign answers P-202. A 504 sent as HTML or as `text/plain; charset=utf-8` can only be P-202, because Next hides the status. The new `tests/uyari-yabanci-yanit.test.ts` runs Next's own code against a local server; it failed before.
+3. **What was already saved is now named:** the toast title says it, e.g. "Ödeme silindi, borç silinirken sorun çıktı", with cause and code below. This covers both debt undos, the unassigned-box loop, change-editor and the supplier rule. `parasut-client.tsx` also claimed the supplier rule was saved when it had failed; fixed.
+4. **Staff checklist:** uses `tryAction` with id `kontrol-kayit`, which calls `toastUnreachable` and also detects offline.
+5. **Small ones:** P-302 respects the write trace. The P-301 sentence now includes "fotoğraf"; its fixed title does not. P-901 toasts reach the error log with their number: the same error once, at most 5 reports per page view.
+6. **CodeQL** (`tests/uyari-ekran.test.ts`): uses the looping `htmlText` helper, and the dynamic regex is gone. I found neither pattern in the branch's other changed files.
+
+**Tests:** the touched unit files pass (last run 269 pass, 0 fail). The new database test, `sube-fiyat-db` and `site-urun-ekle-db` pass. ESLint is clean. Type check shows only the missing generated Next types (`PageProps` etc.). `docs/UYARILAR.md`, the knowledge data and the word list are regenerated; help texts are unchanged.
+
+**Open**
+- The step helper is tested, but no test clicks the real screens: `debt-dialog.tsx:264`, `unassigned-box.tsx:40`, `change-editor.tsx`, `supplier-client.tsx` (`IgnoreRuleRow`).
+- Not tested: a real Vercel 504, Safari.
+- Older gap, unchanged: if two people give two products the same name at once, one save is refused although its new price is already on the site.
+
+**Release note:** "'Kaydedilmedi' yalnız gerçekten hiçbir şey yazılmadıysa çıkıyor" now also holds for site prices. Suggested extra line: "Birkaç adımlı bir iş yarıda kalırsa uyarı, o ana kadar neyin yapıldığını da söylüyor."
