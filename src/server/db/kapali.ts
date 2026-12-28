@@ -120,11 +120,17 @@ function ozetSayisi(metin: string): number {
   return h;
 }
 
+/** Bu süreçte veritabanı bağlantısının düştüğü sorgu ve işlemlerin sayısı */
+let kesinti = 0;
+/** Sabah işi başında ve sonunda bakar: arada arttıysa veritabanı iş sürerken kesikti (düşen adım hatayı kendi içinde yutmuş olabilir) */
+export const kesintiSayisi = (): number => kesinti;
+
 /** Bağlantı hatasıysa kodunu (`digest`) yazar; kodu olan, sınıfı olmayan ya da yazılamayan hataya dokunmaz */
 export function kapaliIsaretle(e: unknown): void {
   if (!e || typeof e !== "object" || (e as { digest?: unknown }).digest) return;
   const sinif = baglantiSinifi(e);
   if (sinif === null) return;
+  kesinti++;
   const err = e as { digest?: string; message?: unknown; stack?: unknown };
   try {
     err.digest = `${sinif}-${ozetSayisi(`${String(err.message)}${String(err.stack ?? "")}`)}`;

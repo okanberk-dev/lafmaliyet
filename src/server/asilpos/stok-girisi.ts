@@ -1,15 +1,14 @@
 import "server-only";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import { checkAsilposRequest, kasaCevapSeviyesi, wrongBranchBody } from "@/lib/asilpos/request";
-import { parsePosStokGiris, posDayAccepted, posFaturaKalemleri, POS_STOK_GIRIS_MAX_BYTES, POS_STOK_GIRIS_RATE, POS_STOK_GIRIS_RETRY_AFTER_S } from "@/lib/asilpos/stok-girisi";
+import { gecGirisSozu, parsePosStokGiris, posDayAccepted, posFaturaKalemleri, posGecGun, POS_STOK_GIRIS_MAX_BYTES, POS_STOK_GIRIS_RATE, POS_STOK_GIRIS_RETRY_AFTER_S, type PosStokGiris } from "@/lib/asilpos/stok-girisi";
 import { businessDate } from "@/lib/cash-report";
 import { describeError, redactText } from "@/lib/error-log";
-import { addDays } from "@/lib/reminders";
 import { isTuruOf } from "@/lib/sube-tipi";
-import { entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
+import { baseQtyOf, entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
 import { logActivity } from "@/server/actions/log";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -119,11 +118,35 @@ export interface StokGirisResult extends EndpointResult {
 }
 
 /**
+ * Geç gelen girişin panelden de yazılmış görünen kalemleri (sıra numaraları): girişin gününden bugüne aynı şubede, aynı
+ * malzemenin iptal edilmemiş, kasadan gelmemiş mal girişi ve malzemenin kendi biriminde aynı miktar. Bugüne dek bakılır:
+ * personel kaçan girişi panele yalnız bugünün tarihiyle yazabilir
+ */
+async function paneldeAyni(db: DB, branchId: string, d: Pick<PosStokGiris, "gun" | "kalemler">, today: string): Promise<Set<number>> {
+  const e = s.stockEntries;
+  const rows = await db
+    .select({ ingredientId: e.ingredientId, qty: e.qty })
+    .from(e)
+    .where(and(eq(e.branchId, branchId), gte(e.date, d.gun), lte(e.date, today), eq(e.kind, "giris"), isNull(e.voidedAt), ne(e.source, "kasa"), inArray(e.ingredientId, d.kalemler.map((k) => k.malzeme))));
+  const ayni = new Set<number>();
+  d.kalemler.forEach((k, i) => {
+    const qty = baseQtyOf({ qty: k.miktar, factor: k.carpan });
+    if (rows.some((r) => r.ingredientId === k.malzeme && Math.abs(r.qty - qty) < 1e-6)) ayni.add(i);
+  });
+  return ayni;
+}
+
+/**
  * POST /api/panel/pos/stok/giris: denetim sırası anahtar yok 503, gövde 16 KB'tan büyük 413, imza 401, sorgudaki şube
  * anahtarınki değilse 409, mağaza (perakende) şubesinde 409 `perakende_sube`, şube başına dakikada 12'den çok 429 + Retry-After, gövde sözleşmeye uymazsa 400 `{ error:
- * "invalid", field }`, gövdedeki şube anahtarınki değilse 409, gün iş günü ya da dünkü değilse 400 `field: "gun"`, açık
+ * "invalid", field }`, gövdedeki şube anahtarınki değilse 409, gün ileri günse ya da 14 günden eskiyse 400 `field: "gun"`, açık
  * dönemden önce / bilinmeyen malzeme / birim tutmuyorsa 400 (alanıyla). Kabul: 200 `{ ok: true, kayit, tekrar }`; aynı
  * `anahtar`ın tekrarı `tekrar: true` ve ikinci kayıt yok. İşlem geçmişine "Mal girişi" satırı (kasa · kişi)
+ *
+ * Geç gelen giriş (28 Aralık 2026): panel kapalıyken kasada bekleyen giriş ait olduğu güne yazılır, en çok 14 gün geriye
+ * (posDayAccepted). Stoğa etkisi yöneticinin panelden aynı günle yazdığı girişinki gibidir: aynı yazım çekirdeği, aynı dönem
+ * denetimi; sayılmış güne yazılmaz. Aynı mal bu arada panelden de yazılmış görünüyorsa giriş yine yazılır (iki ayrı teslim
+ * olabilir, mal kaybolmasın), işlem geçmişinin satırı söyler (paneldeAyni); yönetici fazlasını iptal eder.
  *
  * Mühürlü dönem (ST1-6 dilim 2a): gün şubenin mühürlenmiş stok dönemindeyse (dünkü gün, yönetici dönemi bugün mühürlediyse)
  * yeni kayıt 400 `{ error: "invalid", field: "donem" }` alır. `gun` değil: kasa `gun`'a "giriş günü geçti, panelden girin" der,
@@ -158,7 +181,10 @@ export async function receivePosStockEntry(
   // Tekrar her denetimden önce: dünkü isteğin bugünkü yeniden denemesi de "tekrar" alır, gün kuralına takılmaz
   if (await stockEntryRepeated(db, clientKey)) return { status: 200, body: { ok: true, kayit: d.kalemler.length, tekrar: true }, headers: {}, branchId };
   const today = businessDate(now);
-  if (!posDayAccepted(d.gun, today, addDays(today, -1))) return fail(400, { error: "invalid", field: "gun" }, branchId);
+  if (!posDayAccepted(d.gun, today)) return fail(400, { error: "invalid", field: "gun" }, branchId);
+  // Yalnız geç gelen girişte ve yazımdan önce okunur: okuma düşerse kasa yeniden dener, yarım iş kalmaz
+  const gecGun = posGecGun(d.gun, today);
+  const ayni = gecGun ? await paneldeAyni(db, branchId, d, today) : new Set<number>();
   const who = d.kisi ? `Kasa · ${d.kisi}` : "Kasa";
   const out = await writeStockEntries({
     branchId,
@@ -174,6 +200,6 @@ export async function receivePosStockEntry(
     db,
   });
   if (!out.ok) return fail(400, { error: "invalid", field: out.field }, branchId);
-  if (!out.repeated) await logActivity({ name: who }, STOCK_ENTRY_LABEL.giris, entryLogText(d.gun, out.names, d.not ?? null), { branchId });
+  if (!out.repeated) await logActivity({ name: who }, STOCK_ENTRY_LABEL.giris, entryLogText(d.gun, out.names, d.not ?? null) + gecGirisSozu(gecGun, out.names.filter((_, i) => ayni.has(i))), { branchId });
   return { status: 200, body: { ok: true, kayit: out.count, tekrar: out.repeated }, headers: {}, branchId };
 }

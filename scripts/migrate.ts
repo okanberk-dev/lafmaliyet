@@ -31,6 +31,7 @@ import postgres from "postgres";
 
 import { databaseTarget, databaseUrl } from "../src/lib/backup/format";
 import { sslOption, type DB } from "../src/server/db";
+import { degersizHatalar } from "../src/server/db/degersiz-hata";
 import { adresHatasi, istemciKur } from "../src/server/db/kapali";
 import * as schema from "../src/server/db/schema";
 
@@ -122,7 +123,8 @@ function migrationDb(url: string): DB {
       onnotice: () => {},
     }),
   );
-  return drizzle(client, { schema });
+  // Veriye takılan migration'ın hatası derleme günlüğüne satırın değerlerini yazmasın
+  return degersizHatalar(drizzle(client, { schema }));
 }
 
 /**

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CATCH_UP, karaokeStaleLine, needsCatchUp, type KaraokeSyncMarks } from "../src/lib/karaoke/freshness";
+import { CATCH_UP, KARAOKE_GERI_GUN, karaokePenceresi, karaokeStaleLine, needsCatchUp, type KaraokeSyncMarks } from "../src/lib/karaoke/freshness";
 import { fetchFailure, karaokePullError, siteErrorCode } from "../src/lib/karaoke/sync-text";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
@@ -57,6 +57,30 @@ test("sunucu: her hata yolu metne çevrilir (ham mesaj ya da JSON yazılmaz); ge
   // Geçmişi siteden al: ağ hatası "Siteye ulaşılamadı (fetch failed)" diye değil, eşitlemenin sözüyle
   assert.match(history, /error = karaokePullError\(fetchFailure\(e\)\);/);
   assert.doesNotMatch(history, /Siteye ulaşılamadı \(\$\{/, "ham hata metni ekrana yazılmaz");
+});
+
+// ---------------------------------------------------------------- Çekilen günler
+
+test("çekilen günler: her günkü eşitlemede dünden 90 gün; uzun kesintiden sonra son başarılı eşitlemenin bir gün öncesinden", () => {
+  const simdi = new Date("2026-11-20T12:00:00+03:00");
+  const pencere = (lastOkAt: string | null, an = simdi) => karaokePenceresi(lastOkAt, an);
+  const OLAGAN = { from: "2026-11-19", to: "2027-02-17" };
+  assert.deepEqual(pencere(null), OLAGAN, "hiç eşitlenmediyse bugünkü gibi (geçmiş 'Geçmişi siteden al'ın işi)");
+  assert.deepEqual(pencere("2026-11-20T11:55:00+03:00"), OLAGAN);
+  assert.deepEqual(pencere("2026-11-20T00:01:00+03:00"), OLAGAN);
+  assert.deepEqual(pencere("bozuk"), OLAGAN);
+  // Panelin saati geri alındıysa da ileri güne kaymaz
+  assert.deepEqual(pencere("2026-11-25T12:00:00+03:00"), OLAGAN);
+  // Türkiye'nin günü: 15 Kasım 23:30 (UTC'de 20:30) ve 00:30 (UTC'de önceki gün)
+  assert.deepEqual(pencere("2026-11-15T23:30:00+03:00"), { ...OLAGAN, from: "2026-11-14" });
+  assert.deepEqual(pencere("2026-11-15T00:30:00+03:00"), { ...OLAGAN, from: "2026-11-14" });
+  // Gece yarısından sonraki ilk eşitleme: bir gün daha geriye bakar
+  assert.deepEqual(pencere("2026-11-19T23:59:00+03:00"), { ...OLAGAN, from: "2026-11-18" });
+  // Sınır: sitenin ucu istek başına en çok 400 gün verir
+  const uzun = pencere("2026-01-05T12:00:00+03:00");
+  assert.deepEqual(uzun, { ...OLAGAN, from: "2026-09-21" });
+  assert.equal(KARAOKE_GERI_GUN, 60);
+  assert.ok((Date.parse(uzun.to) - Date.parse(uzun.from)) / 86_400_000 < 400);
 });
 
 // ---------------------------------------------------------------- Kaçan pingin yakalanması

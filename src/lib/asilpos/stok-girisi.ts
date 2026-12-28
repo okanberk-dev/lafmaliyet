@@ -1,12 +1,13 @@
 /**
  * Kasadan mal girişi sözleşmesi (ST1-4b; docs/ASILPOS.md › Kasadan mal girişi; tasarım docs/planlar/surekli-stok.md §9.2):
  * AsilPOS (ve sonra Uzaktan) faturasız gelen malı şubenin stok defterine yazar. Saf: gövdenin ayrıştırılması ve sınırlar.
- * Kasa tutar göndermez (personel tutar görmez ve yazmaz); gün kasanın iş günü ya da bir önceki gün (gece yarısını geçen açık
- * gün); her satır malzemenin panelin verdiği birimlerinden biriyle. Eski kasa bu uçları çağırmaz; hiçbir eski alan değişmez.
+ * Kasa tutar göndermez (personel tutar görmez ve yazmaz); gün girişin ait olduğu iş günü (kasa bugüne ya da düne yazar, panele
+ * ulaşamadıysa günler sonra gelir: `posDayAccepted`); her satır malzemenin panelin verdiği birimlerinden biriyle. Eski kasa bu
+ * uçları çağırmaz; hiçbir eski alan değişmez.
  */
 import { z } from "zod";
 
-import { addDays } from "@/lib/reminders";
+import { addDays, daysBetween, isCalendarDate } from "@/lib/reminders";
 import { invoiceLineKey, STOCK_ENTRY_MAX_LINES } from "@/lib/stok-defteri/mal-girisi";
 
 /** Gövdenin üst sınırı */
@@ -58,9 +59,34 @@ export function parsePosStokGiris(body: string, branchId: string): ParseResult {
   return { ok: true, data: p.data };
 }
 
-/** Kasanın günü kabul edilir mi: iş günü ya da bir önceki gün (gün gece yarısını geçmiş olabilir); ileri tarih yok */
-export function posDayAccepted(day: string, businessDay: string, previousDay: string): boolean {
-  return day === businessDay || day === previousDay;
+/**
+ * Kasanın girişi en çok bu kadar gün geç gelebilir (28 Aralık 2026). Kasa yalnız bugüne ya da düne yazar; panel ya da internet
+ * kapalıyken giriş kasada bekler, açılınca ait olduğu günle gelir. Daha eskisi panelden girilir (yönetici, 62 gün geriye)
+ */
+export const POS_STOK_GIRIS_GERI_GUN = 14;
+
+/**
+ * Kasanın günü kabul edilir mi: iş gününden en çok POS_STOK_GIRIS_GERI_GUN gün geriye; ileri tarih ve takvimde olmayan gün yok.
+ * Sayılmış (mühürlü ya da açık dönemin başından önceki) günü yazım çekirdeği ayrıca reddeder: panelden eski tarihle yazılan
+ * girişle aynı denetim (periodsIssue)
+ */
+export function posDayAccepted(day: string, businessDay: string): boolean {
+  return isCalendarDate(day) && day <= businessDay && day >= addDays(businessDay, -POS_STOK_GIRIS_GERI_GUN);
+}
+
+/** Giriş geç mi geldi (kasa bugüne ve düne yazar, daha eskisi bekleyip gelmiştir): kaç gün; değilse 0 */
+export function posGecGun(day: string, businessDay: string): number {
+  const gun = daysBetween(day, businessDay);
+  return gun > 1 ? gun : 0;
+}
+
+/**
+ * Geç gelen girişin işlem geçmişi satırına eklenen söz: kaç gün geç geldiği ve bu arada panelden de yazılmış görünen kalemler
+ * (`ayni`, "Süt 2 LT"). Bugünün ve dünün girişinde boş: satır bugünkü gibi kalır
+ */
+export function gecGirisSozu(gecGun: number, ayni: readonly string[]): string {
+  if (!gecGun) return "";
+  return ` · kasadan ${gecGun} gün geç geldi${ayni.length ? ` · aynı miktar panelden de girilmiş, iki kez sayılmış olabilir: ${ayni.join(", ")}` : ""}`;
 }
 
 /** Bir günde deftere fatura kalemi girmiş malzemeler (malzeme listesinin `faturaKalemleri` alanı) */
@@ -70,8 +96,8 @@ export interface PosFaturaGunu {
 }
 
 /**
- * Kasanın "bu gün bu malzemenin fatura kalemi deftere girdi" uyarısının verisi (docs/ASILPOS.md › Malzeme listesi): kasanın
- * yazabildiği iki gün (iş günü ve bir önceki, `posDayAccepted`), yeniden eskiye; her günde listedeki malzemelerden o gün
+ * Kasanın "bu gün bu malzemenin fatura kalemi deftere girdi" uyarısının verisi (docs/ASILPOS.md › Malzeme listesi): kasada
+ * yeni girişin yazılabildiği iki gün (iş günü ve bir önceki; daha eski gün yalnız bekleyip gelen giriştir), yeniden eskiye; her günde listedeki malzemelerden o gün
  * deftere fatura kalemi girmiş olanların kimliği, artan. Kural panelin formununkiyle aynı anahtardan (`invoiceLineKey`).
  * Yalnız gün ve kimlik taşır: tedarikçi, numara, miktar, tutar ve kalem sayısı gitmez. Boş dizi "o gün kalem yok" demektir
  */

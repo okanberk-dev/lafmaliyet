@@ -554,7 +554,7 @@ test("giriş formu: veritabanı kapalıyken hata satırı nedeni söyler, kod du
   }
 });
 
-test("giriş (panel ve Yönetim konsolu): kod adımından dönünce kutu o adımın notunu gösterir, önceki denemenin kapalı bildirimini değil", async () => {
+test("giriş (panel ve Yönetim konsolu): kod adımından geri dönüp yeniden deneyen, veritabanı kapandıysa nedenini görür; kod adımının notu ondan sonra da kendi yerinde", async () => {
   let sonuc: () => Promise<unknown>;
   const giris = () => sonuc();
   const bos = async () => ({});
@@ -586,8 +586,18 @@ test("giriş (panel ve Yönetim konsolu): kod adımından dönünce kutu o adım
       await gonder();
       kodAdimi().onBack();
       assert.equal(kutu(), "", ad);
-      // Yeniden gönderdi, veritabanı kapandı (kod adımı durur); o adım süresinin dolduğunu söyleyip geri döndürdü
+      // Yeniden gönderdi, veritabanı kapandı: kod adımı iletisiz geri gelmez, parola formunda nedeni ve kodu yazar
       sonuc = async () => Promise.reject(kodlu("kota-7"));
+      await gonder();
+      assert.equal(s.bul((e) => turAdi(e) === "CodeStep").length, 0, `${ad}: kod adımı açılmaz`);
+      assert.ok(kutu().includes(renderToStaticMarkup(h(KapaliKutusu, { kod: "kota-7", sinif: "kota" }))), `${ad}: ${kutu()}`);
+      // Ağ kesilirse de aynı: satır görünür, kod adımı açılmaz
+      sonuc = async () => Promise.reject(new TypeError("Failed to fetch"));
+      await gonder();
+      assert.equal(s.bul((e) => turAdi(e) === "CodeStep").length, 0, `${ad}: ağ kesilince`);
+      assert.match(kutu(), new RegExp(kitMetin.tr.eylem.baglantiYok.slice(0, 20)), ad);
+      // Veritabanı açıldı, kod adımı geldi; o adım süresinin dolduğunu söyleyip geri döndürdü: kutuda yalnız onun notu
+      sonuc = async () => ({ step: "totp", email: "ayse@ornek.test" });
       await gonder();
       kodAdimi().onExpired("Kodun süresi doldu.");
       assert.match(kutu(), /<span>Kodun süresi doldu\.<\/span>/, ad);

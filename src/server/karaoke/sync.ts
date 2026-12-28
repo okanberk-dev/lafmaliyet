@@ -2,12 +2,11 @@ import "server-only";
 
 import { and, eq, gt, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 
-import { CATCH_UP, needsCatchUp } from "@/lib/karaoke/freshness";
+import { CATCH_UP, karaokePenceresi, needsCatchUp } from "@/lib/karaoke/freshness";
 import { roomBusyUntil, type OverlapSession } from "@/lib/karaoke/overlap";
 import { detectEvent, pushMessages, type KaraokeEvent, type SiteReservation } from "@/lib/karaoke/session";
 import { cancelledAtFor, goneSiteRows, parseSiteResponse, sessionChannel, siteTime, type SiteSnapshot } from "@/lib/karaoke/site";
 import { fetchFailure, karaokePullError, siteErrorCode } from "@/lib/karaoke/sync-text";
-import { addDays, todayTR } from "@/lib/reminders";
 import { featureAudienceIds } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { sendPush } from "@/server/push/send";
@@ -99,7 +98,8 @@ export async function errorCodeOf(res: Response): Promise<string | null> {
 }
 
 /**
- * Sitenin rezervasyonlarını çeker ve panelin kopyasına yazar. Pencere: dünden 90 gün sonrasına. Site her karaoke
+ * Sitenin rezervasyonlarını çeker ve panelin kopyasına yazar. Pencere: dünden 90 gün; günlerce çekilemediyse son başarılı
+ * eşitlemenin bir gün öncesinden (karaokePenceresi, src/lib/karaoke/freshness.ts). Site her karaoke
  * değişikliğinde ping atar (/api/karaoke/ping); sayfa açılışı en çok beş dakikada bir sorar (ping kaçtıysa). Çekme
  * imzalıdır (src/lib/karaoke/signature.ts), panele yalnız ad, saat, kişi sayısı, durum ve not gelir.
  *
@@ -113,8 +113,7 @@ export async function syncKaraoke(trigger: "ping" | "page" | "manual" | "cron" |
   const state = await readSyncState();
   if (trigger === "page" && state.lastOkAt && Date.now() - Date.parse(state.lastOkAt) < PAGE_SYNC_INTERVAL_MS) return { status: "fresh" };
 
-  const from = addDays(todayTR(), -1);
-  const to = addDays(from, 90);
+  const { from, to } = karaokePenceresi(state.lastOkAt);
   const url = new URL("/api/panel/karaoke", siteUrl());
   url.searchParams.set("from", from);
   url.searchParams.set("to", to);

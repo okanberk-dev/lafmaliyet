@@ -1,5 +1,6 @@
 import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
+import { addDays, todayTR } from "@/lib/reminders";
 
 import { karaokeOrtakMetin } from "./karaoke-ortak-metin";
 import { trClock } from "./session";
@@ -12,7 +13,7 @@ import { karaokeErrorText } from "./sync-text";
  *
  * - Açık bir panel sekmesi canlı ucu (/api/canli) her sorduğunda, yanıttan sonra bu kurala bakılır ve gerekiyorsa site
  *   yeniden sorulur. Kimse bakmıyorsa (arka planda yalnız bildirim gelmeyen zil cihazı 10 dakikada bir sorar) ne
- *   panelin ne sitenin veritabanı uyanır (Neon'un ücretsiz kotası).
+ *   panelin ne sitenin veritabanı uyanır (Neon uyanık kaldığı süreyi sayar).
  * - Hızlı sayaç ve uzatma, sitedeki rezervasyonla çakışmayı sormadan önce kopya birkaç dakikadan eskiyse tazeler.
  */
 export const CATCH_UP = {
@@ -26,6 +27,28 @@ export const CATCH_UP = {
   minGapMs: 20_000,
 } as const;
 
+const at = (iso: string | null) => (iso ? Date.parse(iso) : NaN);
+
+/** Eşitleme bugünden bu kadar gün sonrasına bakar (dünden 90 gün) */
+const ILERI_GUN = 89;
+/** Uzun kesintiden sonra en çok bu kadar gün geriye bakılır; ötesi Doluluk › Geçmişi siteden al'ın işi */
+export const KARAOKE_GERI_GUN = 60;
+
+/**
+ * Eşitlemenin siteden istediği günler (Türkiye takvimi): dünden 90 gün. Panel günlerce çekemediyse (kapalıydı, site
+ * ulaşılamadı) son başarılı eşitlemenin gününden bir gün öncesinden başlar, en çok KARAOKE_GERI_GUN gün geriden: kaçan
+ * günlerin rezervasyonları, iptalleri ve silinenleri de gelir. Sitenin ucu istek başına en çok 400 gün verir (docs/
+ * KARAOKE.md); bu aralık en çok 150 gündür. Hiç eşitlenmemiş panelde dünden: geçmiş ayrı alınır (history.ts)
+ */
+export function karaokePenceresi(lastOkAt: string | null, now: Date = new Date()): { from: string; to: string } {
+  const bugun = todayTR(now);
+  const dun = addDays(bugun, -1);
+  const son = at(lastOkAt);
+  const basla = Number.isFinite(son) ? addDays(todayTR(new Date(son)), -1) : dun;
+  const sinir = addDays(bugun, -KARAOKE_GERI_GUN);
+  return { from: basla >= dun ? dun : basla < sinir ? sinir : basla, to: addDays(bugun, ILERI_GUN) };
+}
+
 export type CatchUpRules = { [K in keyof typeof CATCH_UP]: number };
 
 export interface KaraokeSyncMarks {
@@ -34,8 +57,6 @@ export interface KaraokeSyncMarks {
   lastError: string | null;
   lastPingAt: string | null;
 }
-
-const at = (iso: string | null) => (iso ? Date.parse(iso) : NaN);
 
 /**
  * Kopya şimdi siteden yeniden çekilmeli mi. Sıra: az önce denendiyse hayır; son deneme hatalıysa yalnız yeniden deneme

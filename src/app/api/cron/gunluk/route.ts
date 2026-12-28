@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { backupStep, countStep, dailyOutcome, digestStep, gunSonuStep, photosStep, quotaStep, reminderStep, requestsStep, stokDefteriStep, vardiyaStep, type CoreStep, type JobOutcome, type OptionalStep, type StepResult } from "@/lib/job-health";
+import { KESINTI_ADIMI, KESINTI_KODU } from "@/lib/gunluk-telafi";
 import { todayTR } from "@/lib/reminders";
 import { weeklyStep, WEEKLY_DEADLINE_MS, type WeeklyRunResult } from "@/lib/weekly/core";
+import { birDaha } from "@/server/jobs/bir-daha";
 import { capped, JOB_SEND_DEADLINE_MS, JOB_TAIL_DEADLINE_MS, tailStepDeadline } from "@/server/jobs/capped";
 import { rejectUnlessCron } from "@/server/jobs/cron-auth";
 import type { AutoBackupResult } from "@/lib/backup/auto";
@@ -10,8 +12,9 @@ import type { QuotaCheckResult } from "@/lib/db-quota";
 import { runAutoBackup } from "@/server/backup/auto";
 import { runQuotaCheck } from "@/server/db-quota/check";
 import { getDb } from "@/server/db";
+import { kesintiSayisi } from "@/server/db/kapali";
 import { pruneErrorLog } from "@/server/errors/store";
-import { finishJobRun, parasutSyncedToday, startJobRun } from "@/server/jobs/runs";
+import { finishJobRun, parasutSyncedToday, recordJobRun, startJobRun } from "@/server/jobs/runs";
 import { dailyKaraoke } from "@/server/karaoke/history";
 import { sinaAnahtarlar } from "@/server/asilpos/anahtar-uyumu";
 import { asistanKayitlariniTemizle } from "@/server/asistan-ses/kayit";
@@ -54,6 +57,10 @@ import { runWeeklyStep } from "@/server/weekly/send";
 // Her çalışma ve adımlarının sonucu job_runs'a yazılır (Ayarlar › Günlük işler); e-posta gidemezse ya da iş hiç
 // çalışmazsa ertesi sabah Paraşüt işinin bekçisi söyler. Zaman bütçesi jobStart'tan: sabah e-postasının gönderimi en
 // geç 48 sn'de kesilir (takılan Resend işlevi bitirmesin), kuyruk en geç 55 sn'de biter (src/server/jobs/capped.ts).
+// Veritabanı bağlantısı yüzünden düşen adım süre kaldıysa bir kez daha denenir (src/server/jobs/bir-daha.ts); o gün hiç
+// yapılamayan iş ya da adım için uç gün içinde bir kez daha çağrılır (src/server/jobs/telafi.ts). Bu yüzden ikinci çalışma
+// hiçbir şeyi ikinci kez göndermemelidir: e-postalar ve bildirimler günlükteki anahtarlarıyla, sabah bildirimi ve sayım
+// bildirimi günde bir kez sahiplenilerek (docs/BILDIRIMLER.md › Sabah işi yarım kaldıysa).
 export const maxDuration = 60;
 
 
@@ -70,6 +77,11 @@ const BACKUP_CAP_MS = 50_000;
  * yetmedi, sonraki koşuda" notunu alır (hata değil); işi olmayan şube hiçbir şey yazmaz
  */
 const LEDGER_START_DEADLINE_MS = 40_000;
+/** Paraşüt eşitlemesi en çok bu kadar sürer; başlangıcı gecikmişse (hesaplar geç okundu) bitişi SYNC_END_MS'yi aşmaz */
+const SYNC_MS = 35_000;
+const SYNC_END_MS = 40_000;
+/** Düşen eşitleme (hesapların okunması dahil) en geç bu anda bir kez daha denenir */
+const SYNC_RETRY_MS = 20_000;
 
 /** Site eşitlemelerinin sonucu adım koduna (hata metniyle) */
 function siteStep(r: { status: string; error?: string; results?: { month: string; status: string; error?: string }[] }): StepResult {
@@ -83,6 +95,7 @@ export async function GET(request: NextRequest) {
   const jobStart = Date.now();
   const denied = await rejectUnlessCron(request);
   if (denied) return denied;
+  const kesintiBasi = kesintiSayisi();
   const runId = await startJobRun("gunluk");
   // Otomatik günlük yedek (bugünün dosyası depoda yoksa) ve veritabanı kotası: yalnız burada ve bir kez başlar
   // (extras() iki kez çalışabilir), öteki adımları bekletmez; ikisi de hata fırlatmaz
@@ -96,22 +109,25 @@ export async function GET(request: NextRequest) {
     BACKUP_CAP_MS,
     { status: "error", error: "süre doldu" },
   );
-  // Şube başına Paraşüt hesabı: bugün eşitlenmemiş her hesap yeniden denenir (aynı firma iki kez çekilmez)
-  const accounts = await configuredParasutAccounts();
-  const configured = accounts.length > 0;
+  // Şube başına Paraşüt hesabı: bugün eşitlenmemiş her hesap yeniden denenir (aynı firma iki kez çekilmez). Hesaplar
+  // okunamazsa yalnız bu adım düşer, sabah e-postası ve öteki adımlar çalışır
   let alreadySynced = false;
   let sync: { ok: boolean; summary?: string; error?: string } | null = null;
-  let syncStep: StepResult = { code: configured ? "today" : "off" };
-  try {
-    if (configured) {
-      alreadySynced = await parasutSyncedToday(accounts.map((a) => a.id));
-      if (!alreadySynced) {
-        const synced = new Set((await Promise.all(accounts.map(async (a) => ((await parasutSyncedToday([a.id])) ? a.id : null)))).filter(Boolean));
-        const r = await syncParasutAccounts("cron", { accounts, deadlineMs: 35_000, skip: (a) => synced.has(a) });
-        sync = r.ok ? { ok: true, summary: r.summary } : { ok: false, error: r.error };
-        syncStep = r.ok ? { code: "ok" } : "busy" in r && r.busy ? { code: "busy" } : { code: "error", error: r.error };
-      }
+  let syncStep: StepResult = { code: "off" };
+  const syncIfNeeded = async () => {
+    const accounts = await configuredParasutAccounts();
+    if (!accounts.length) return;
+    syncStep = { code: "today" };
+    alreadySynced = await parasutSyncedToday(accounts.map((a) => a.id));
+    if (!alreadySynced) {
+      const synced = new Set((await Promise.all(accounts.map(async (a) => ((await parasutSyncedToday([a.id])) ? a.id : null)))).filter(Boolean));
+      const r = await syncParasutAccounts("cron", { accounts, deadlineMs: Math.max(5_000, Math.min(SYNC_MS, jobStart + SYNC_END_MS - Date.now())), skip: (a) => synced.has(a) });
+      sync = r.ok ? { ok: true, summary: r.summary } : { ok: false, error: r.error };
+      syncStep = r.ok ? { code: "ok" } : "busy" in r && r.busy ? { code: "busy" } : { code: "error", error: r.error };
     }
+  };
+  try {
+    await birDaha(syncIfNeeded, { sonAn: jobStart + SYNC_RETRY_MS, hepsi: true });
   } catch (e) {
     sync = { ok: false, error: (e as Error).message };
     syncStep = { code: "error", error: sync.error };
@@ -130,13 +146,15 @@ export async function GET(request: NextRequest) {
     jobStart + JOB_TAIL_DEADLINE_MS - Date.now(),
     null,
   ).then((r) => r ?? ledgerRun);
+  // Kuyruktaki adım: veritabanı bağlantısı yüzünden düşerse kendi süresi içinde bir kez daha
+  const dene = <T,>(is: () => Promise<T>) => birDaha(is, { sonAn: tailStepDeadline(jobStart) - 1_000 });
   // Kişisel hatırlatıcı bildirimi, karaoke ve menü eşitlemesi, online satışlar sabah e-postasını bekletmez, bozamaz;
   // her biri kendi hatasını yakalar, biri bozulsa öteki çalışır
   // Süresi dolan fotoğraflar: en çok 100 adet, kendi sınırında (en çok 8 sn, kuyruğun 55 sn'sini aşmadan)
   const photosTask = () => {
     const deadlineAt = tailStepDeadline(jobStart);
     return capped(
-      cleanupPhotos({ limit: 100, deadlineAt }).catch((e: Error) => ({ error: e.message })),
+      dene(() => cleanupPhotos({ limit: 100, deadlineAt })).catch((e: Error) => ({ error: e.message })),
       deadlineAt - Date.now() + 500,
       { error: "süre doldu" },
     );
@@ -225,7 +243,7 @@ export async function GET(request: NextRequest) {
   // adım yalnız bildirim gönderilince yazılır
   const countTask = () =>
     capped(
-      pushMonthEndCount().catch((e: Error) => ({ error: e.message })),
+      dene(() => pushMonthEndCount()).catch((e: Error) => ({ error: e.message })),
       Math.min(8_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
     );
@@ -234,7 +252,7 @@ export async function GET(request: NextRequest) {
   // için kuyruğun sınırında (55 sn) bırakılır. Adım yalnız çalıştığı gün yazılır, sonucu yanıtta (body.weekly)
   const weeklyTask = () =>
     capped<WeeklyRunResult>(
-      runWeeklyStep(new Date(), { deadlineAt: jobStart + WEEKLY_DEADLINE_MS }).catch((e: Error): WeeklyRunResult => ({ status: "error", weekday: 0, error: e.message })),
+      dene(() => runWeeklyStep(new Date(), { deadlineAt: jobStart + WEEKLY_DEADLINE_MS })).catch((e: Error): WeeklyRunResult => ({ status: "error", weekday: 0, error: e.message })),
       jobStart + WEEKLY_DEADLINE_MS + 3_000 - Date.now(),
       { status: "error", weekday: 0, error: "süre doldu" },
     );
@@ -242,7 +260,7 @@ export async function GET(request: NextRequest) {
   // kuyruğun 55 sn'sini aşmadan. Adım yalnız bir istek kapanınca ya da hata verince yazılır
   const requestsTask = () =>
     capped(
-      expireStaffRequests(getDb(), new Date()).catch((e: Error) => ({ error: e.message })),
+      dene(() => expireStaffRequests(getDb(), new Date())).catch((e: Error) => ({ error: e.message })),
       Math.min(3_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
     );
@@ -253,7 +271,7 @@ export async function GET(request: NextRequest) {
   const gunSonuTask = () => {
     const deadlineAt = tailStepDeadline(jobStart);
     return capped(
-      catchUpAsilposDayEnds(getDb(), new Date(), { attempts: 1, deadlineAt }).catch((e: Error) => ({ error: e.message })),
+      dene(() => catchUpAsilposDayEnds(getDb(), new Date(), { attempts: 1, deadlineAt })).catch((e: Error) => ({ error: e.message })),
       deadlineAt - Date.now() + 500,
       { error: "süre doldu" },
     );
@@ -262,18 +280,18 @@ export async function GET(request: NextRequest) {
   // bildirim (şube ve gün başına bir kez); en çok 5 sn, kuyruğun 55 sn'sini aşmadan. Adım yalnız bildirim denenince yazılır
   const vardiyaTask = () =>
     capped(
-      pushPlanReminders(getDb(), new Date()).catch((e: Error) => ({ error: e.message })),
+      dene(() => pushPlanReminders(getDb(), new Date())).catch((e: Error) => ({ error: e.message })),
       Math.min(5_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
     );
   const extras = async () => {
     const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, ledger, mutabakat, hatalar, anahtar, telaffuz, asistan] = await Promise.all([
-      pushReminderSummaries().catch((e: Error) => ({ error: e.message })),
+      dene(() => pushReminderSummaries()).catch((e: Error) => ({ error: e.message })),
       // Karaoke eşitlemesi ve KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (docs/KARAOKE.md › KVKK); ardından
       // karaoke e-postaları (misafirin hatırlatması, personelin sabah listesi), kuyruğun 55 sn'sini aşmadan
       dailyKaraoke({ mailDeadlineAt: jobStart + JOB_TAIL_DEADLINE_MS - 1_000 }).catch((e: Error) => ({ status: "error" as const, error: e.message })),
-      syncSiteMenu("cron").catch((e: Error) => ({ status: "error" as const, error: e.message })),
-      syncSiteSales().catch((e: Error) => ({ status: "error" as const, error: e.message })),
+      dene(() => syncSiteMenu("cron")).catch((e: Error) => ({ status: "error" as const, error: e.message })),
+      dene(() => syncSiteSales()).catch((e: Error) => ({ status: "error" as const, error: e.message })),
       photosTask(),
       mcpTask(),
       countTask(),
@@ -318,7 +336,7 @@ export async function GET(request: NextRequest) {
   let outcome: JobOutcome = { status: "error", steps: {}, message: "İş yarıda kaldı" };
   try {
     // Sistem bölümü (bu sabahki Paraşüt işi) eşitlemenin bugün yapılıp yapılmadığını söyler
-    const result = await runReminderDigest("cron", { syncedToday: alreadySynced || Boolean(sync?.ok), sendDeadlineAt: jobStart + JOB_SEND_DEADLINE_MS });
+    const result = await birDaha(() => runReminderDigest("cron", { syncedToday: alreadySynced || Boolean(sync?.ok), sendDeadlineAt: jobStart + JOB_SEND_DEADLINE_MS }), { sonAn: jobStart + JOB_SEND_DEADLINE_MS - 10_000 });
     const ex = await extras();
     outcome = dailyOutcome({ sync: syncStep, digest: digestStep(result), ...ex.steps });
     return NextResponse.json({ ...result, sync, ...ex.body, weekly: ex.weekly }, { status: result.status === "error" ? 500 : 200 });
@@ -327,7 +345,11 @@ export async function GET(request: NextRequest) {
     outcome = dailyOutcome({ sync: syncStep, digest: { code: "error", error: (e as Error).message }, ...ex.steps });
     return NextResponse.json({ status: "error", error: (e as Error).message, sync, ...ex.body, weekly: ex.weekly }, { status: 500 });
   } finally {
-    await finishJobRun(runId, outcome);
+    // Bir adım düştü ve iş sürerken veritabanı kesikti: gün içinde yeniden denensin (src/lib/gunluk-telafi.ts)
+    if (outcome.status !== "ok" && kesintiSayisi() !== kesintiBasi) outcome.steps[KESINTI_ADIMI] = KESINTI_KODU;
+    // Kayıt açılamadıysa (veritabanı iş başlarken kapalıydı) sonuç tek satırda yazılır: iş yapıldıysa "çalışmadı" denmesin
+    if (runId === null) await recordJobRun("gunluk", new Date(jobStart), outcome);
+    else await finishJobRun(runId, outcome);
     // Başarıda da tek satır: Vercel günlüğünden işin çalıştığı görülür (job_runs'a bakmadan)
     console.info("[cron] gunluk", { status: outcome.status, ...outcome.steps, ms: Date.now() - jobStart });
   }

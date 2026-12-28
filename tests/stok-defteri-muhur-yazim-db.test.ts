@@ -335,9 +335,12 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     assert.deepEqual([again.status, again.body], [200, { ok: true, kayit: 1, tekrar: true }], "mühürden önce kabul edilmiş: hata değil, tekrar");
     const fresh = await kasaPost("tuzla", kasaEntry("tuzla", "2026-12-31", "kasa-muhur-0002"), now);
     assert.deepEqual([fresh.status, fresh.body], [400, { error: "invalid", field: "donem" }], "yeni kayıt: kasanın kalıcı ret saydığı yanıt (gün geçti değil)");
-    // Gün kuralı ayrı: dünden önceki gün yine `gun`
-    const old = await kasaPost("tuzla", kasaEntry("tuzla", "2026-12-30", "kasa-muhur-0006"), now);
-    assert.deepEqual([old.status, old.body], [400, { error: "invalid", field: "gun" }], "dünden önceki gün");
+    // Panel kapalıyken bekleyip geç gelen giriş: günü mühürlüyse yine `donem` (mal o dönemin sayımında sayıldı)
+    const late = await kasaPost("tuzla", kasaEntry("tuzla", "2026-12-20", "kasa-muhur-0007"), now);
+    assert.deepEqual([late.status, late.body], [400, { error: "invalid", field: "donem" }], "geç gelen, mühürlü gün");
+    // Gün kuralı ayrı: 14 günden eski gün `gun`
+    const old = await kasaPost("tuzla", kasaEntry("tuzla", "2026-12-17", "kasa-muhur-0006"), now);
+    assert.deepEqual([old.status, old.body], [400, { error: "invalid", field: "gun" }], "15 gün önce");
     assert.equal(await entryCount(), n, "hiçbir satır yazılmadı");
     const marina = await kasaPost("marina", kasaEntry("marina", "2026-12-31", "kasa-muhur-0003"), now);
     assert.deepEqual([marina.status, marina.body], [200, { ok: true, kayit: 1, tekrar: false }], "Marina mühürlenmedi: bugünkü gibi");
