@@ -1,4 +1,4 @@
-// Birkaç eylemden oluşan işler gerçek ekranlarıyla (docs/UYARILAR.md): borcu geri al, şubesi seçilmemiş faturalar, reçete önerisi,
+// Birkaç eylemden oluşan işler gerçek ekranlarıyla (docs/UYARILAR.md): borcu ve ödemesini geri al, şubesi seçilmemiş faturalar, reçete önerisi,
 // tedarikçinin "hep hammadde değil" kuralı. Bir adım düşünce bildirim önce yapılanı söyler, iş orada durur, ekran sonucu
 // yapılmış gibi göstermez. Sunucu eylemleri taklit; sonuçlarını `sunucu.cevap` verir.
 // Çalıştırma: npx tsx --test tests/uyari-adimli-ekranlar.test.ts
@@ -43,9 +43,10 @@ const P202 = /^Panelden yanıt gelmedi; kayıt yapılmış olabilir\. .+\(P-202\
 
 stub("server-only", {});
 stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ push() {}, replace() {}, refresh() {}, prefetch() {}, back() {} }), usePathname: () => "/panel", useSearchParams: () => new URLSearchParams() });
-stub("../src/server/actions/cari", eylemler("deleteSupplierEntry", "dismissCashOut", "removeAllocations", "saveSupplierDebt"));
+stub("../src/server/actions/cari", eylemler("deleteSupplierEntry", "dismissCashOut", "payDebt", "removeAllocations", "saveSupplierDebt"));
 stub("../src/server/actions/cari-options", { loadDebtOptions: async () => tamam({ expenses: [], digerMal: null }) });
 stub("../src/server/actions/invoices", eylemler("setInvoiceBranch"));
+stub("../src/server/actions/reminders", {});
 stub("../src/server/actions/recipe-requests", eylemler("proposeRecipeChanges", "withdrawRecipeChange"));
 stub("../src/server/actions/parasut", eylemler("setSupplierIgnoreRule"));
 stub("../src/server/actions/suppliers", {});
@@ -55,6 +56,7 @@ let m: {
   UnassignedBox: typeof import("../src/app/panel/faturalar/unassigned-box").UnassignedBox;
   ChangeEditor: typeof import("../src/app/panel/receteler/change-editor").ChangeEditor;
   IgnoreRuleRow: typeof import("../src/app/panel/tedarikciler/[cari]/supplier-client").IgnoreRuleRow;
+  usePaymentActions: typeof import("../src/app/panel/hatirlaticilar/payment-ui").usePaymentActions;
 };
 let ortam: SahteOrtam;
 const { requestAnimationFrame: rAF, cancelAnimationFrame: cAF } = globalThis;
@@ -64,7 +66,8 @@ before(async () => {
   const { UnassignedBox } = await import("../src/app/panel/faturalar/unassigned-box");
   const { ChangeEditor } = await import("../src/app/panel/receteler/change-editor");
   const { IgnoreRuleRow } = await import("../src/app/panel/tedarikciler/[cari]/supplier-client");
-  m = { DebtDialog, UnassignedBox, ChangeEditor, IgnoreRuleRow };
+  const { usePaymentActions } = await import("../src/app/panel/hatirlaticilar/payment-ui");
+  m = { DebtDialog, UnassignedBox, ChangeEditor, IgnoreRuleRow, usePaymentActions };
 });
 after(() => void Object.assign(globalThis, { requestAnimationFrame: rAF, cancelAnimationFrame: cAF }));
 
@@ -190,6 +193,66 @@ test("düzeltmeyi geri al: sayılan para hesaba döndü, borç eski hâline dön
   sunucu.cagrilar = [];
   await geriAl({ debt }, kayitSonucu({ created: false, creditAllocationIds: [3] }), tamam({ needs: "past", effects: [] }));
   hataBildirimi(once, "Geri almak geçmiş ayı değiştiriyor; kaydı Hesap hareketleri'nden düzeltin.");
+});
+
+// ---------------------------------------------------------------- Ödemeler: faturasız borcun ödemesini geri al
+
+/** Borcu Ödemeler'den öder, bildirimindeki "Geri al"a dokunur (ödeme kaydı 9, hesaptan sayılan `sayilan`) */
+async function odemeyiGeriAl(ek: { paymentId?: number | null; sayilan?: number[] } = {}): Promise<void> {
+  const { paymentId = 9, sayilan = [4] } = ek;
+  sunucu.cevap.payDebt = () => tamam({ paymentId, creditAllocationIds: sayilan, method: "havale", credited: sayilan.length ? 100 : 0, amount: 300 });
+  let api!: ReturnType<typeof m.usePaymentActions>;
+  const s = sahne(() => {
+    api = m.usePaymentActions(() => {});
+    return null;
+  }, {});
+  api.pay({ source: "cari", sourceId: 1, kind: "cari", title: "Örnek Gıda", amount: 300, dueDate: "2026-12-28", href: null } as unknown as Parameters<typeof api.pay>[0]);
+  await s.bekle();
+  const b = bildirimler().at(-1)!;
+  assert.deepEqual([b.type, b.action?.label], ["success", "Geri al"], JSON.stringify(b));
+  sunucu.cagrilar = [];
+  gecmis = toast.getHistory().length;
+  b.action!.onClick();
+  await s.bekle();
+  await new Promise((r) => setTimeout(r, 5));
+  s.kaldir();
+}
+
+test("ödemeyi geri al: ödeme silindi, hesaptan sayılan geri alınamadı → bildirim ödemenin silindiğini söyler", async () => {
+  sunucu.cevap.deleteSupplierEntry = () => tamam();
+  for (const [cevap, neden] of [[kapali, P101], [kopuk, P202]] as const) {
+    sunucu.cevap.removeAllocations = cevap;
+    await odemeyiGeriAl();
+    assert.deepEqual(adlar(), ["deleteSupplierEntry", "removeAllocations"]);
+    hataBildirimi("Ödeme silindi, hesaptan sayılan geri alınırken sorun çıktı", neden);
+    assert.equal(bildirimler().length, 1, "'Ödeme geri alındı' yazmaz");
+    toast.dismiss();
+    sunucu.cagrilar = [];
+    gecmis = toast.getHistory().length;
+  }
+});
+
+test("ödemeyi geri al: önce bir şey yapılmadıysa yalnız neden yazar; hepsi olunca 'Ödeme geri alındı'", async () => {
+  // İlk adım düştü: hesaptan sayılana dokunulmaz
+  sunucu.cevap.deleteSupplierEntry = kapali;
+  await odemeyiGeriAl();
+  assert.deepEqual(adlar(), ["deleteSupplierEntry"]);
+  hataBildirimi(null, P101);
+  // Borcun tamamı hesaptan sayılmış, ödeme kaydı yok: silinen bir şey de yok
+  sunucu.cagrilar = [];
+  gecmis = toast.getHistory().length;
+  sunucu.cevap.removeAllocations = kapali;
+  await odemeyiGeriAl({ paymentId: null });
+  assert.deepEqual(adlar(), ["removeAllocations"]);
+  hataBildirimi(null, P101);
+
+  sunucu.cagrilar = [];
+  gecmis = toast.getHistory().length;
+  sunucu.cevap.deleteSupplierEntry = () => tamam();
+  sunucu.cevap.removeAllocations = () => tamam();
+  await odemeyiGeriAl();
+  assert.deepEqual(sunucu.cagrilar.map(([ad, g]) => [ad, g.id ?? g.allocationIds]), [["deleteSupplierEntry", 9], ["removeAllocations", [4]]]);
+  assert.deepEqual(bildirimler().map((b) => [b.type, b.title]), [["success", "Ödeme geri alındı"]]);
 });
 
 // ---------------------------------------------------------------- Şubesi seçilmemiş faturalar
