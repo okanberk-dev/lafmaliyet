@@ -714,7 +714,8 @@ Kategori sayımının onayında yazılmaz (sayılmayanlar kategorinin dışında
 Σ fark × alış maliyeti ve net değer (fazla − eksik); satırlar `farkOzeti`'ninkiler (onaya giren, farkı sıfır olmayan:
 sayılmayan, kasada olmayan ve reddedilen satır girmez). Tabloda "Değer" sütunu, telefonda kartta bir satır (işaretli tutar,
 maliyeti girilmemiş üründe "Maliyet yok", değere girmeyen satırda "—"). Alış maliyeti girilmemiş ürün değere katılmaz ve
-sayılır: "N ürünün alış maliyeti yok, değere katılmadı". Kural ve yuvarlama Stok özeti'yle ortak
+sayılır: "N ürünün (M adet) alış maliyeti yok, değere katılmadı"; eksiğin, fazlanın ya da netin hiçbir ürününün alış maliyeti
+yoksa orada 0 yerine "hesaplanamadı" yazar (kutularda ve onay penceresinde; `farkDegerMetinleri`). Kural ve yuvarlama Stok özeti'yle ortak
 (`src/lib/perakende/maliyet-tutari.ts`): alt birimde, satırda `Math.round`, eksikte de artı miktarla; maliyeti 0 olan ürün
 girilmiş sayılır (tutarı 0). Kesirli adetin satırda yuvarlanması ortak kuraldandır ve Stok özeti içindir: sayım belgesine
 yalnız adetli birim girer (MAGAZA-STOK-SOZLESME.md › Birim; okutmada "adetle sayılmıyor"), fark tam sayıdır. Kasa uyguladıktan
