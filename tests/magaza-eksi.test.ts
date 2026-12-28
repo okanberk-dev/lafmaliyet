@@ -201,7 +201,7 @@ test("Stok özeti: uyarı ‘Tümü’ görünümünde de çıkar; listeye ve de
   const { StokOzetiEkrani } = await import("../src/components/magaza/stok-ozeti-ekrani");
   const ciz = (v: StokOzetiEkranVerisi, dil: "tr" | "en" = "tr", suzgec: "tumu" | "eksi" = "tumu", deneme = false) => {
     const b = { dil, yerel: dil === "en" ? "en-GB" : "tr-TR", saatDilimi: "Africa/Nairobi", currency: "KES" } as never;
-    const html = dildeCiz(dil, createElement(StokOzetiEkrani, { veri: v, b, q: "", suzgec, deneme, azYazar: false })).replaceAll("&amp;", "&").replaceAll("&#x27;", "'");
+    const html = dildeCiz(dil, createElement(StokOzetiEkrani, { veri: v, b, q: "", suzgec, deneme, azYazar: false })).replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
     return /<div[^>]*data-eksi-uyarisi="[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? "";
   };
   const metin = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
