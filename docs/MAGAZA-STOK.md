@@ -1507,8 +1507,13 @@ satışı durdurmaz. Toplam artı kaldığı için "Tümü" görünümünün "Ek
 **Kasayı bekleyen belge.** Kasanın özeti, tamamlanmış ama kasanın henüz uygulamadığı belgeyi içermez. Uyarı bu yüzden Mağaza'ya mal getirecek
 `onaylandi` belgeleri de okur (iç depodan transfer, mal kabul, onaylı sayımın farkı) ve "Transfer #12 tamamlandı, kasanın uygulaması bekleniyor" der,
 belgeyi açar. Belgenin tam karşıladığı üründe yeniden transfer istenmez; adedi yetmeyen ya da belgede olmayan ürün için çare yine yazılır. Ürün sayısı değişmez:
-liste kasanın özetidir. Bugün'ün satırı, eksiye düşenlerin hepsi düzelecekse listeyi değil belgeyi açar. Geçiş günü penceresi aynı belgeleri, ayrıca kasanın
-farkını hesapladığı (`kasada`) sayımı da söyler ([ASILPOS.md › Geçiş günü ve mağazanın stoğu](ASILPOS.md#geçiş-günü-ve-mağazanın-stoğu)). Kural ve cümle
+liste kasanın özetidir. Bugün'ün satırı, eksiye düşenlerin hepsi düzelecekse listeyi değil belgeyi açar.
+
+İç depolar açıkken iç depoya mal kabul ve iç deponun onaylı sayımı da okunur ve yeriyle yazılır: "Mal kabul #13 (Arka depo) tamamlandı, kasanın
+uygulaması bekleniyor. Kasa uygulayınca depo transferiyle Mağaza'ya taşıyın." Adetleri Mağaza'ya değil iç depoda olacağa sayılır; o ürün için yeniden mal
+kabul ya da sayım istenmez, belgede olmayan ürün için çare yine yazılır. Mal iç depoda şimdiden varsa uyarı bugünkü gibi hemen transfer ister.
+
+Geçiş günü penceresi aynı belgeleri, ayrıca kasanın farkını hesapladığı (`kasada`) sayımı da söyler ([ASILPOS.md › Geçiş günü ve mağazanın stoğu](ASILPOS.md#geçiş-günü-ve-mağazanın-stoğu)). Kural ve cümle
 `src/lib/perakende/bekleyen-belge.ts`, okuyan `src/server/perakende/bekleyen-belge.ts` (yalnız uyarı çıkacakken okunur). Transferi tamamlama penceresinin
 kaynak uyarısı bekleyen transferi düşmez.
 

@@ -26,8 +26,8 @@ export interface GecisStokDurumu {
   /** Onay bekleyen sayımlar (zilin ve Bugün'ün kuralı) */
   sayimlar: number[];
   /**
-   * Mağaza'nın stoğu 0'ken onu artıracak, kasayı bekleyen belgeler (../perakende/bekleyen-belge.ts); yoksa anahtar yok. `depoda`:
-   * uygulanınca iç depolarda kalacak adet. `adres`: belgenin (birden çoksa listenin) panel adresi; pencere konsolun alan adındadır
+   * Mağaza'nın stoğu 0'ken onu ya da iç depoları artıracak, kasayı bekleyen belgeler (../perakende/bekleyen-belge.ts); yoksa anahtar yok.
+   * `depoda`: uygulanınca iç depolarda olacak adet. `adres`: belgenin (birden çoksa listenin) panel adresi; pencere konsolun alan adındadır
    */
   bekleyen?: { belgeler: BekleyenBelge[]; depoda: number; adres: string };
   /** Kasa şimdi deneme kipindeyse (denemede kapanan günler panele gelmez) deneme bitince stoğun kalıp kalmayacağı; değilse null */
@@ -50,12 +50,19 @@ export function stokDurumuOf(satir: { an: Date; bakiyeler: unknown; depoBakiyele
   };
 }
 
-/** Mağaza'nın 0 stoğunu artıracak bekleyen belgeler ve sonra iç depolarda kalacak adet; yoksa null */
+/** Mağaza'nın 0 stoğunu ya da iç depoları artıracak bekleyen belgeler ve sonra iç depolarda olacak adet; yoksa null */
 export function bekleyenOf(depoAdet: number, girisler: readonly BekleyenGiris[]): Omit<NonNullable<GecisStokDurumu["bekleyen"]>, "adres"> | null {
   const x = girisler.filter((b) => b.hesapta || b.girenler.some(([, adet]) => adet > 0));
-  const cikan = x.flatMap((b) => (b.tur === "transfer" ? b.girenler : [])).reduce((n, [, adet]) => n + adet, 0);
-  return x.length ? { belgeler: x.map(bekleyenKimligi), depoda: Math.max(depoAdet - cikan, 0) } : null;
+  const toplam = (b: BekleyenGiris) => b.girenler.reduce((n, [, adet]) => n + adet, 0);
+  const depoda = girisler.reduce((n, b) => n + (b.depo ? toplam(b) : b.tur === "transfer" ? -toplam(b) : 0), depoAdet);
+  return x.length ? { belgeler: x.map(bekleyenKimligi), depoda: Math.max(depoda, 0) } : null;
 }
+
+/** Bekleyen belgelerin nereye mal getireceği (pencerenin sözü): `depoya` iç depoya giren; adedi belli olan onay bekleyecek sayımdan önce gelir */
+export const bekleyenYeri = (belgeler: readonly BekleyenBelge[]): { magazaya: boolean; depoya: "uygulaninca" | "onaylaninca" | null } => ({
+  magazaya: belgeler.some((b) => !b.depo),
+  depoya: belgeler.some((b) => b.depo && !b.hesapta) ? "uygulaninca" : belgeler.some((b) => b.depo) ? "onaylaninca" : null,
+});
 
 export function gecisStokUyarilari(d: GecisStokDurumu): GecisStokUyarisi[] {
   return [

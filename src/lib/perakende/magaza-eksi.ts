@@ -13,8 +13,11 @@ export interface MagazaEksi {
   urun: number;
   /** Bunlardan iç depolarda adedi olanlar: depo transferiyle düzelir. Bekleyen belgeler uygulanınca eksiden çıkacaklar sayılmaz */
   depoda: number;
-  /** Bu ürünlere mal getiren, kasanın uygulamasını bekleyen belgeler; `duzelen`: uygulanınca eksiden çıkacak ürün sayısı. Yoksa anahtar yok */
-  bekleyen?: { belgeler: BekleyenBelge[]; duzelen: number };
+  /**
+   * Bu ürünlere mal getiren, kasanın uygulamasını bekleyen belgeler; `duzelen`: uygulanınca eksiden çıkacak ürün sayısı, `depoyaGelen`:
+   * eksi kalıp malı bekleyen belgeyle iç depoya girecekler (sonra depo transferi ister; `depoda`ya katılmaz). Yoksa anahtar yok
+   */
+  bekleyen?: { belgeler: BekleyenBelge[]; duzelen: number; depoyaGelen?: number };
 }
 
 /** Özetin toplamlarından ve depo dağılımından; dağılım bilinmiyorsa toplam Mağaza'nındır. Eksiye düşen yoksa null */
@@ -24,25 +27,32 @@ export function magazaEksi(
   bekleyenler: readonly BekleyenGiris[] = [],
 ): MagazaEksi | null {
   const out: MagazaEksi = { urun: 0, depoda: 0 };
-  // Ürün → uygulanınca Mağaza'ya eklenecek ve bunun iç depolardan çıkacak kısmı
-  const girecek = new Map<number, { adet: number; depodan: number }>();
-  for (const { tur, girenler } of bekleyenler) {
+  // Ürün → uygulanınca Mağaza'ya eklenecek, bunun iç depolardan çıkacak kısmı ve iç depolara girecek
+  const girecek = new Map<number, { adet: number; depodan: number; depoya: number }>();
+  for (const { tur, depo, girenler } of bekleyenler) {
     for (const [urun, adet] of girenler) {
-      const x = girecek.get(urun) ?? { adet: 0, depodan: 0 };
-      girecek.set(urun, { adet: x.adet + adet, depodan: x.depodan + (tur === "transfer" ? adet : 0) });
+      const x = girecek.get(urun) ?? { adet: 0, depodan: 0, depoya: 0 };
+      if (depo) x.depoya += adet;
+      else x.adet += adet;
+      if (tur === "transfer") x.depodan += adet;
+      girecek.set(urun, x);
     }
   }
   const eksiler = new Set<number>();
+  const depoyaGelen = new Set<number>();
   let duzelen = 0;
   for (const [urun, { magaza, depolar }] of yerDagilimi(bakiyeler, depoBakiyeleri ?? [])!) {
     if (magaza >= 0) continue;
     eksiler.add(urun);
-    const g = girecek.get(urun);
-    if (g && magaza + g.adet >= 0) duzelen += 1;
-    else if ([...depolar.values()].reduce((n, q) => n + q, 0) - (g?.depodan ?? 0) > 0) out.depoda += 1;
+    const g = girecek.get(urun) ?? { adet: 0, depodan: 0, depoya: 0 };
+    const depoda = [...depolar.values()].reduce((n, q) => n + q, 0) - g.depodan;
+    if (magaza + g.adet >= 0) duzelen += 1;
+    else if (depoda + g.depoya <= 0) continue;
+    else if (depoda > 0) out.depoda += 1;
+    else depoyaGelen.add(urun);
   }
   out.urun = eksiler.size;
-  const belgeler = bekleyenler.filter((b) => b.girenler.some(([urun, adet]) => adet > 0 && eksiler.has(urun))).map(bekleyenKimligi);
-  if (belgeler.length) out.bekleyen = { belgeler, duzelen };
+  const belgeler = bekleyenler.filter((b) => b.girenler.some(([urun, adet]) => adet > 0 && (b.depo ? depoyaGelen : eksiler).has(urun))).map(bekleyenKimligi);
+  if (belgeler.length) out.bekleyen = { belgeler, duzelen, ...(depoyaGelen.size ? { depoyaGelen: depoyaGelen.size } : {}) };
   return out.urun ? out : null;
 }

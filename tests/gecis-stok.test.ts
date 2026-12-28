@@ -90,6 +90,9 @@ test("bekleyen belgeler: Mağaza 0'ken hangileri ve transferden sonra iç depoda
     depoda: 5,
   });
   assert.equal(bekleyenOf(18, []), null);
+  // İç depoya giren belge: adedi iç depoda kalacağa eklenir
+  assert.deepEqual(bekleyenOf(18, [T12, { id: 13, tur: "mal_kabul", depo: "Arka depo", girenler: [[2, 50]] }]), { belgeler: [{ id: 12, tur: "transfer" }, { id: 13, tur: "mal_kabul", depo: "Arka depo" }], depoda: 50 });
+  assert.deepEqual(bekleyenOf(0, [{ id: 15, tur: "sayim", depo: "Arka depo", hesapta: true, girenler: [] }]), { belgeler: [{ id: 15, tur: "sayim", depo: "Arka depo", hesapta: true }], depoda: 0 });
   // Yalnız azaltan ya da hiçbir şey eklemeyen onaylı belge çare değildir
   assert.equal(bekleyenOf(18, [{ id: 14, tur: "sayim", girenler: [[1, -2], [2, 0]] }]), null);
 });
@@ -114,6 +117,29 @@ test("Mağaza 0'ken bekleyen belge: yeniden transfer, sayım ya da mal kabul ist
     assert.match(en, /Stock transfer #12 is complete, waiting for the till to apply it/);
     assert.doesNotMatch(en, /[çğıöşüÇĞİÖŞÜ]|before selling/, en);
   }
+});
+
+test("Mağaza 0'ken iç depoya giren bekleyen belge: mal kabul yeniden istenmez, transfer kasadan sonra gelir", () => {
+  const adres = "https://panel.ornek.com/panel/magaza/mal-kabul/13?sube=ornek";
+  const M13 = { id: 13, tur: "mal_kabul" as const, depo: "Back room" };
+  const S15 = { id: 15, tur: "sayim" as const, depo: "Back room", hesapta: true as const };
+  const ISTEK = /açılış sayımını ya da mal kabulü tamamlayın/;
+  const kabul = uyari(sifir(0, { belgeler: [M13], depoda: 50, adres }));
+  assert.match(kabul, /özetine göre\. Mal kabul #13 \(Back room\) tamamlandı, kasanın uygulaması bekleniyor\. Kasa uygulayınca iç depoda 50 adet olacak: satıştan önce depo transferiyle Mağaza'ya taşıyın\./);
+  assert.doesNotMatch(kabul, ISTEK);
+  // Mağaza'ya da mal geliyorsa transfer şart değil
+  assert.match(uyari(sifir(18, { belgeler: [{ id: 12, tur: "transfer" }, M13], depoda: 50, adres })), /bekleniyor\. Kasa uygulayınca iç depoda 50 adet olacak: Mağaza'da satılacaksa depo transferiyle taşıyın\./);
+  // Bitmiş iç depo sayımı: adedi bilinmez
+  const sayim = uyari(sifir(0, { belgeler: [S15], depoda: 0, adres }));
+  assert.match(sayim, /Sayım #15 \(Back room\) bitirildi: kasa farkı hesaplayınca onay ister\. Onaylanınca ürünleri satıştan önce depo transferiyle Mağaza'ya taşıyın\./);
+  assert.doesNotMatch(sayim, ISTEK);
+  assert.match(uyari(sifir(18, { belgeler: [S15], depoda: 18, adres })), /onay ister\. Ürünler iç depoda \(18 adet\): satıştan önce depo transferiyle Mağaza'ya taşıyın\./);
+  const en = (x: Parameters<typeof sifir>) => uyari(sifir(...x), "en");
+  assert.match(en([0, { belgeler: [M13], depoda: 50, adres }]), /Goods receipt #13 \(Back room\) is complete, waiting for the till to apply it\. After that, the stockroom will have 50 units: move them to the Shop floor with a stock transfer before selling\./);
+  assert.match(en([0, { belgeler: [M13], depoda: 1, adres }]), /will have 1 unit: move it to the Shop floor/);
+  assert.match(en([18, { belgeler: [{ id: 12, tur: "transfer" }, M13], depoda: 50, adres }]), /After that, the stockroom will have 50 units: to sell them on the Shop floor, use a stock transfer\./);
+  assert.match(en([0, { belgeler: [S15], depoda: 0, adres }]), /Once it’s approved, move the products to the Shop floor with a stock transfer before selling\./);
+  for (const x of [[0, { belgeler: [M13], depoda: 50, adres }], [18, { belgeler: [S15], depoda: 18, adres }], [0, { belgeler: [S15], depoda: 0, adres }]] as Parameters<typeof sifir>[]) assert.doesNotMatch(en(x), /[çğıöşüÇĞİÖŞÜ]|Complete the opening count/);
 });
 
 type El = ReactElement<Record<string, unknown>>;

@@ -2,6 +2,7 @@ import { bir, cogul } from "../dil/cogul";
 import { katalog } from "../dil/katalog";
 import { YAZILMIS_RAPOR_KALIR } from "../pos/tills";
 import { asilposDurumMetin } from "./durum-metin";
+import type { bekleyenYeri } from "./gecis-stok";
 
 const RAPOR_KALIR_EN = asilposDurumMetin.en.raporKalir;
 
@@ -48,13 +49,22 @@ export const gecisGunuMetin = katalog("AsilPOS'a geçiş günü", {
     /** Mağazanın stok uyarıları (gecis-stok.ts) */
     stokUyari: {
       ozetYok: { title: "Kasa stok durumunu henüz bildirmedi", text: "Mağaza'da ne kadar ürün olduğu bilinmiyor. Kasa özetini gün kapanınca ve bir belgeyi uygulayınca gönderir." },
-      /** `bekleyen`: kasayı bekleyen belgelerin cümlesi (perakende/bekleyen-belge.ts); varken `depoda` onlardan sonra kalan adettir */
-      magazaBos: (an: string, depoda: string | null, bekleyen?: string) => ({
-        title: "Mağaza'nın stoğu 0",
-        text: bekleyen
-          ? `Kasanın ${an} özetine göre. ${bekleyen}.${depoda ? ` İç depoda ${depoda} adet daha var: Mağaza'da satılacaksa depo transferiyle taşıyın.` : ""}`
-          : `Kasanın ${an} özetine göre. ${depoda ? `Ürünler iç depoda (${depoda} adet): satıştan önce depo transferiyle Mağaza'ya taşıyın.` : "Satıştan önce açılış sayımını ya da mal kabulü tamamlayın."}`,
-      }),
+      /**
+       * `bekleyen`: kasayı bekleyen belgelerin cümlesi (perakende/bekleyen-belge.ts) ve nereye mal getirecekleri (gecis-stok.ts ›
+       * bekleyenYeri); varken `depoda` onlardan sonra iç depoda olacak adettir
+       */
+      magazaBos: (an: string, depoda: string | null, bekleyen?: { cumle: string } & ReturnType<typeof bekleyenYeri>) => {
+        const tasi = "satıştan önce depo transferiyle Mağaza'ya taşıyın.";
+        const depodakiler = `Ürünler iç depoda (${depoda} adet): ${tasi}`;
+        const sonra = () => {
+          if (!bekleyen) return depoda ? depodakiler : "Satıştan önce açılış sayımını ya da mal kabulü tamamlayın.";
+          const { magazaya, depoya } = bekleyen;
+          if (depoda && depoya === "uygulaninca") return `Kasa uygulayınca iç depoda ${depoda} adet olacak: ${magazaya ? "Mağaza'da satılacaksa depo transferiyle taşıyın." : tasi}`;
+          if (magazaya) return depoda && `İç depoda ${depoda} adet daha var: Mağaza'da satılacaksa depo transferiyle taşıyın.`;
+          return depoda ? depodakiler : `${depoya === "uygulaninca" ? "Kasa uygulayınca" : "Onaylanınca"} ürünleri ${tasi}`;
+        };
+        return { title: "Mağaza'nın stoğu 0", text: [`Kasanın ${an} özetine göre.`, bekleyen && `${bekleyen.cumle}.`, sonra()].filter(Boolean).join(" ") };
+      },
       sayim: (nolar: readonly number[]) => {
         const liste = nolar.map((n) => `#${n}`).join(", ");
         return nolar.length === 1
@@ -134,12 +144,20 @@ export const gecisGunuMetin = katalog("AsilPOS'a geçiş günü", {
     },
     stokUyari: {
       ozetYok: { title: "The till hasn’t reported its stock yet", text: "How much there is on the Shop floor isn’t known. The till sends its summary when the day is closed and when it applies a document." },
-      magazaBos: (an, depoda, bekleyen) => ({
-        title: "Shop floor stock is 0",
-        text: bekleyen
-          ? `As of the till’s summary of ${an}. ${bekleyen}.${depoda ? ` The stockroom has ${depoda} more ${bir(depoda) ? "unit" : "units"}: to sell ${bir(depoda) ? "it" : "them"} on the Shop floor, use a stock transfer.` : ""}`
-          : `As of the till’s summary of ${an}. ${depoda ? `The products are in the stockroom (${depoda} ${bir(depoda) ? "unit" : "units"}): move them to the Shop floor with a stock transfer before selling.` : "Complete the opening count or a goods receipt before selling."}`,
-      }),
+      magazaBos: (an, depoda, bekleyen) => {
+        const [birim, onu] = depoda && bir(depoda) ? ["unit", "it"] : ["units", "them"];
+        const tasi = "to the Shop floor with a stock transfer before selling.";
+        const satilacaksa = `to sell ${onu} on the Shop floor, use a stock transfer.`;
+        const depodakiler = `The products are in the stockroom (${depoda} ${birim}): move them ${tasi}`;
+        const sonra = () => {
+          if (!bekleyen) return depoda ? depodakiler : "Complete the opening count or a goods receipt before selling.";
+          const { magazaya, depoya } = bekleyen;
+          if (depoda && depoya === "uygulaninca") return `After that, the stockroom will have ${depoda} ${birim}: ${magazaya ? satilacaksa : `move ${onu} ${tasi}`}`;
+          if (magazaya) return depoda && `The stockroom has ${depoda} more ${birim}: ${satilacaksa}`;
+          return depoda ? depodakiler : `${depoya === "uygulaninca" ? "After that" : "Once it’s approved"}, move the products ${tasi}`;
+        };
+        return { title: "Shop floor stock is 0", text: [`As of the till’s summary of ${an}.`, bekleyen && `${bekleyen.cumle}.`, sonra()].filter(Boolean).join(" ") };
+      },
       sayim: (nolar) => {
         const liste = nolar.map((n) => `#${n}`).join(", ");
         return nolar.length === 1

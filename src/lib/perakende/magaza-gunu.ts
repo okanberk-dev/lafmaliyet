@@ -50,8 +50,8 @@ export interface MagazaGunuMetinleri {
   cikis: (n: number) => string;
   /** `an`: kasanın özetinin anı, şubenin saatiyle */
   azalan: (n: number, an: string) => string;
-  /** Mağaza'da eksiye düşen `n` ürün, `depoda` tanesi iç depoda; `bekleyen`: kasayı bekleyen belgelerin cümlesi (./bekleyen-belge.ts) */
-  eksi: (n: number, depoda: number, an: string, bekleyen?: string) => string;
+  /** Mağaza'da eksiye düşen `n` ürün, `depoda` tanesi iç depoda; `bekleyen`: kasayı bekleyen belgelerin cümlesi (./bekleyen-belge.ts), `depoyaGelen`: malı onlarla iç depoya girecek ürün */
+  eksi: (n: number, depoda: number, an: string, bekleyen?: string, depoyaGelen?: number) => string;
   bos: string;
   /** Yetkilinin bekleyen satırındaki noktanın ekran okuyucu etiketi (ActivityItem `dotLabel`) */
   onemli: string;
@@ -69,12 +69,13 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
     malKabul: (n) => `${sayiTr(n)} mal kabul taslakta`,
     cikis: (n) => `${sayiTr(n)} stok çıkışı tamamlanmayı bekliyor`,
     azalan: (n, an) => `${sayiTr(n)} ürün az kaldı (kasanın ${an} özetine göre)`,
-    eksi: (n, depoda, an, bekleyen) => {
+    eksi: (n, depoda, an, bekleyen, depoyaGelen) => {
       const hangisi = bekleyen ? `ondan sonra da eksi kalan ${sayiTr(depoda)} ürün ` : depoda < n ? `${sayiTr(depoda)} ürün ` : n > 1 ? "hepsi " : "";
       return [
         `Mağaza'da ${sayiTr(n)} ürün eksiye düştü (kasanın ${an} özetine göre)`,
         ...(bekleyen ? [bekleyen] : []),
         ...(depoda ? [`${hangisi}iç depoda var: depo transferiyle taşıyın`] : []),
+        ...(depoyaGelen ? [`kasa uygulayınca ${depoyaGelen === n ? "" : `iç depoya girecek ${sayiTr(depoyaGelen)} ürünü `}depo transferiyle taşıyın`] : []),
       ].join("; ");
     },
     bos: "Süren sayım ya da taslak belge yok",
@@ -88,7 +89,7 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
     malKabul: (n) => (n === 1 ? "1 goods receipt in draft" : `${sayiEn(n)} goods receipts in draft`),
     cikis: (n) => (n === 1 ? "1 stock removal waiting to be completed" : `${sayiEn(n)} stock removals waiting to be completed`),
     azalan: (n, an) => `${n === 1 ? "1 item is" : `${sayiEn(n)} items are`} running low (as of the till’s summary of ${an})`,
-    eksi: (n, depoda, an, bekleyen) => {
+    eksi: (n, depoda, an, bekleyen, depoyaGelen) => {
       const hangisi = bekleyen
         ? depoda === 1
           ? "1 item stays below zero after that and is"
@@ -102,6 +103,9 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
         `${n === 1 ? "1 item is" : `${sayiEn(n)} items are`} below zero on the Shop floor (as of the till’s summary of ${an})`,
         ...(bekleyen ? [bekleyen] : []),
         ...(depoda ? [`${hangisi} in the stockroom: move ${depoda === 1 ? "it" : "them"} with a stock transfer`] : []),
+        ...(depoyaGelen
+          ? [`after that, ${depoyaGelen === n ? "" : `${depoyaGelen === 1 ? "1 item" : `${sayiEn(depoyaGelen)} items`} will be in the stockroom: `}move ${depoyaGelen === 1 ? "it" : "them"} with a stock transfer`]
+          : []),
       ].join("; ");
     },
     bos: "No count in progress and no drafts",
@@ -131,7 +135,7 @@ export function magazaGunuSatirlari(g: MagazaGunu, dil: string | null | undefine
     const { urun, depoda, an, bekleyen } = g.eksi;
     out.push({
       key: "eksi",
-      metin: m.eksi(urun, depoda, anYaz(an), bekleyen && ilkHarfiKucuk(bekleyenCumlesi(bekleyen.belgeler, dil))),
+      metin: m.eksi(urun, depoda, anYaz(an), bekleyen && ilkHarfiKucuk(bekleyenCumlesi(bekleyen.belgeler, dil)), bekleyen?.depoyaGelen),
       href: bekleyen?.duzelen === urun ? bekleyenYolu(bekleyen.belgeler) : MAGAZA_EKSI_YOLU,
       ton: "onay",
     });
