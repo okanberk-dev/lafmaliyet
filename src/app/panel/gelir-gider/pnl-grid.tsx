@@ -851,7 +851,7 @@ export function PnlGrid({
             : await setPnlCell(month, rowKey, amount, plan.action === "save" ? plan.note : undefined);
       return res.ok ? null : res.error;
     } catch (e) {
-      return actionErrorText(e);
+      return actionErrorText(e, "kayit");
     }
   }
 
@@ -865,7 +865,7 @@ export function PnlGrid({
             ? await setMonthField(month, "openDays", v, writeBranch)
             : await setPnlCell(month, key, v);
     } catch (e) {
-      // Hücre eski değerine döner; yazılanın kaydedilmediği söylenir (E-51)
+      // Hücre eski değerine döner; kaydedilip kaydedilmediği bilinmiyorsa yenileyip bakması söylenir (E-51)
       return toastUnreachable(e, "pnl-cell");
     }
     if (!res.ok) {

@@ -895,12 +895,12 @@ test("hata ekranı: Tekrar dene sayfayı yeniden ister (retry); bar ekranında 1
     const cagri: string[] = [];
     const retry = () => void cagri.push("retry");
     const reset = () => void cagri.push("reset");
-    const hata = Object.assign(new Error("geçici"), { digest: "D-1" });
+    const hata = Object.assign(new Error("geçici"), { digest: "2871234567" });
     const elle = sahne(ErrorView, { error: hata, retry, reset } as Parameters<typeof ErrorView>[0]);
     assert.equal(z.acik().length, 0, "gözetimli ekranda kendiliğinden denemez");
     (elle.tek((e) => turAdi(e) === "Button", "Tekrar dene").props.onClick as () => void)();
     assert.deepEqual(cagri, ["retry"]);
-    assert.match(yazi(elle.agac), /Hata kodu: D-1/);
+    assert.match(yazi(elle.agac), /Kod P-900 · kayıt 2871234567/);
     elle.kaldir();
     const bar = sahne(ErrorView, { error: hata, retry, auto: true });
     const [goster, dene] = z.acik();

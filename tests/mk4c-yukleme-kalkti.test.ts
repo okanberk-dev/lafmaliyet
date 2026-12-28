@@ -138,12 +138,13 @@ test("Satışlar: yükleme yerine salt okunur eski kasa notu; yazma düğmesi yo
 
 // Not: eski Satışlar istemcisi dosya çözümlemeyi (parseSalesFile) çıplak try/catch ile çağırıyordu; o yolda eski sekme
 // "Dosya gönderilemedi. Bağlantıyı kontrol edip yeniden deneyin." der (500 dönmez, veri yazılmaz). tryAction ve
-// useActionTransition'dan geçen çağrılar "Panel güncellendi" der; bu test yalnız o yardımcının içeriğini sabitler.
-test("eylem bulunamadı hatası (eski sekme): yardımcı 'Panel güncellendi' diye söyler", () => {
+// useActionTransition'dan geçen çağrılar panelin güncellendiğini söyler; bu test yalnız o yardımcının içeriğini sabitler.
+test("eylem bulunamadı hatası (eski sekme): yardımcı panelin güncellendiğini söyler (P-204)", () => {
   const src = read("src/components/ui/action-error.ts");
   assert.match(src, /unstable_isUnrecognizedActionError/);
-  assert.match(src, /export const STALE_TEXT = "Panel güncellendi; sayfayı yenileyip yeniden deneyin\.";/);
-  assert.match(src, /if \(unstable_isUnrecognizedActionError\(e\)\) return STALE_TEXT;/);
+  assert.match(src, /export const STALE_TEXT = istekCumlesi\(\{ kod: "P-204", kayit: null, kapali: null \}, "kayit", "tr"\);/);
+  // Hatayı adıyla tanır (Next'in yardımcısı da öyle); metnin kendisi tests/saglamlik.test.ts'te
+  assert.match(read("src/lib/uyari/siniflandir.ts"), /UnrecognizedActionError/);
 });
 
 test("Site menüsü: ürün kartının tek kalemlik 'Sitedeki adı' yazımı yerinde; toplu araç ve saklanan toplu kayıt okuyucusu yok", () => {

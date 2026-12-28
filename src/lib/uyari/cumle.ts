@@ -1,0 +1,146 @@
+/**
+ * Uyarının cümlesi (docs/UYARILAR.md): sınıflandırılan hatadan iki dilde metin. Kod metnin sonunda ayraç içindedir
+ * ("… (P-900, kayıt 483920)"); eylemin sonucunu bildirime yazan ekranlar değişmeden kodu gösterir, bildirimin yanındaki
+ * bileşen (src/components/ui/uyari-eslikcisi.tsx) kodu buradan okuyup Kopyala'yı ekler.
+ *
+ * "Kaydedilmedi" yalnız hiçbir şeyin yazılmadığı kesinse yazılır; öteki her durumda "yapılmış olabilir". Tersi olursa kişi
+ * yapılmış kaydı ikinci kez girer.
+ */
+
+import { kitMetin } from "@/components/ui/kit-metin";
+
+import type { Dil } from "../dil";
+import { hataKalibiKaydet } from "../dil/hata";
+import type { KapaliSinifi } from "../veritabani-kapali";
+import type { EkranHatasi, SunucuHatasi, TarayiciHatasi } from "./siniflandir";
+import { uyariKoduMu, uyariMetin, type UyariKodu } from "./uyari-metin";
+
+/** Cümlenin sonuna kod ve (varsa) kayıt numarası */
+export const kodlu = (cumle: string, kod: UyariKodu, kayit: string | null, dil: Dil): string => `${cumle} (${kod}${kayit ? `, ${uyariMetin(dil).kopya.kayit(kayit)}` : ""})`;
+
+/** Hata ekranının kod satırı: "Kod P-900 · kayıt 2801426190" */
+export const kodSatiri = (kod: UyariKodu, kayit: string | null, dil: Dil): string => {
+  const m = uyariMetin(dil).kopya;
+  return m.kodSatiri(kayit ? `${kod} · ${m.kayit(kayit)}` : kod);
+};
+
+const SONDAKI_KOD = /^([\s\S]*\S) \((P-\d{3})(?:, (?:kayıt|record) (\d{1,12}))?\)$/;
+
+function ayir(metin: unknown): { govde: string; kod: UyariKodu; kayit: string | null } | null {
+  const m = typeof metin === "string" ? SONDAKI_KOD.exec(metin) : null;
+  return m && uyariKoduMu(m[2]) ? { govde: m[1], kod: m[2], kayit: m[3] ?? null } : null;
+}
+
+/** Metnin sonundaki kod ve kayıt numarası; kodsuz metinde null */
+export function uyariOku(metin: unknown): { kod: UyariKodu; kayit: string | null } | null {
+  const a = ayir(metin);
+  return a && { kod: a.kod, kayit: a.kayit };
+}
+
+/** Kod ayracı olmadan cümle (aynı uyarının iki olayını eşlemek için); kodsuz metin olduğu gibi */
+export const kodsuzCumle = (metin: string): string => ayir(metin)?.govde ?? metin;
+
+// ---------------------------------------------------------------- Eylem (src/server/actions/util.ts › attempt)
+
+/** Kayıt numarası yazılan kodlar hata kaydına girenlerdir; kapalı veritabanında ve kısıt redlerinde yazılmaz */
+export const kaydaGirer = (h: Pick<SunucuHatasi, "kod" | "kapali">): boolean => !h.kapali && h.kod !== "P-301" && h.kod !== "P-302" && h.kod !== "P-303";
+
+/** `yazildi`: eylem düşmeden önce başka bir şey yazmıştı (src/server/db/yazim-izi.ts) */
+export function islemCumlesi(h: SunucuHatasi & { kayit: string | null; yazildi: boolean }, dil: Dil): string {
+  return kodlu(islemGovdesi(h, dil), h.kod, kaydaGirer(h) ? h.kayit : null, dil);
+}
+
+function islemGovdesi(h: SunucuHatasi & { yazildi: boolean }, dil: Dil): string {
+  const m = uyariMetin(dil).cumle;
+  const kesin = h.kesinYazilmadi && !h.yazildi;
+  if (h.kapali) return kesin && h.kapali in m.kapaliKesin ? m.kapaliKesin[h.kapali as keyof typeof m.kapaliKesin] : m.kapaliBelki[h.kapali];
+  switch (h.kod) {
+    case "P-109":
+      return m.yerYok;
+    case "P-110":
+      return m.uzunSurdu;
+    case "P-111":
+      return m.eskiVeritabani;
+    case "P-301":
+      return kesin ? m.ayniKayit : m.ayniKayitBelki;
+    case "P-302":
+      return m.kullaniliyor;
+    case "P-303":
+      return kesin ? m.secilenSilinmis : m.secilenSilinmisBelki;
+    case "P-304":
+      return kesin ? m.cakisti : m.cakistiBelki;
+    default:
+      return m.taninmayan;
+  }
+}
+
+// ---------------------------------------------------------------- Yanıt yerine hata atan istek (tarayıcı)
+
+/** İşin türü: kaydeden, gönderen (e-posta, bildirim), yalnız okuyan ya da kayıt olmayan (yenile, giriş) */
+export type IstekTuru = "kayit" | "gonder" | "oku";
+
+export function istekCumlesi(h: TarayiciHatasi, tur: IstekTuru, dil: Dil): string {
+  return kodlu(istekGovdesi(h, tur, dil), h.kod, h.kapali ? null : h.kayit, dil);
+}
+
+function istekGovdesi(h: TarayiciHatasi, tur: IstekTuru, dil: Dil): string {
+  const m = uyariMetin(dil).cumle;
+  if (h.kapali) return { kayit: m.kapaliBelki, gonder: m.kapaliGonder, oku: m.kapaliOku }[tur][h.kapali];
+  const metinler: Partial<Record<UyariKodu, string>> = m[tur];
+  return metinler[h.kod] ?? (tur === "kayit" ? m.taninmayan : m[tur]["P-900"]);
+}
+
+// ---------------------------------------------------------------- Hata ekranı ve indirilen dosyalar
+
+export function ekranMetni(h: EkranHatasi, dil: Dil): { baslik: string; metin: string } {
+  const { kapali, baslik, metin } = kitMetin(dil).hata;
+  const m = uyariMetin(dil).ekran;
+  if (h.kapali) return { baslik: kapali.baslik, metin: `${kapali.neden[h.kapali]} ${kapali.veri}` };
+  if (h.kod === "P-204") return h.kesin ? m.eskiSekme : m.eskiOlabilir;
+  if (h.kod === "P-201") return m.internetYok;
+  if (h.kod === "P-202") return m.yanitYok;
+  if (h.kod === "P-203") return m.sureDoldu;
+  return { baslik, metin };
+}
+
+export type DosyaTuru = "disa" | "rapor" | "paket" | "aylik";
+type DosyaNedeni = KapaliSinifi | "yer" | "sure" | "surum" | "taninmayan";
+const DOSYA_NEDENI: Partial<Record<UyariKodu, DosyaNedeni>> = { "P-109": "yer", "P-110": "sure", "P-111": "surum" };
+
+/** İndirme ucunun 500 yanıtı (src/server/errors/dosya.ts): dosyanın adı, nedeni, kayıt numarası */
+export function dosyaCumlesi(tur: DosyaTuru, h: Pick<SunucuHatasi, "kod" | "kapali">, kayit: string, dil: Dil): string {
+  const m = uyariMetin(dil).dosya;
+  return kodlu(m.cumle(m.ad[tur], m.neden[h.kapali ?? DOSYA_NEDENI[h.kod] ?? "taninmayan"]), "P-401", kayit, dil);
+}
+
+// ---------------------------------------------------------------- Dilden dile
+
+/** Kodlu cümlelerin gövdeleri iki dilde: cümle bir dilde gelir, ekranın dilinde gösterilir (src/lib/dil/hata.ts) */
+let govdeler: { en: Map<string, string>; tr: Map<string, string> } | null = null;
+function govdeSozlugu() {
+  if (govdeler) return govdeler;
+  const g = { en: new Map<string, string>(), tr: new Map<string, string>() };
+  const gez = (tr: object, en: object) => {
+    for (const [a, v] of Object.entries(tr)) {
+      const e = (en as Record<string, unknown>)[a];
+      if (typeof v === "string" && typeof e === "string") {
+        g.en.set(v, e);
+        g.tr.set(e, v);
+      } else if (v && e && typeof v === "object") gez(v, e as object);
+    }
+  };
+  gez(uyariMetin.tr.cumle, uyariMetin.en.cumle);
+  return (govdeler = g);
+}
+
+/** Kodlu cümlenin öteki dildeki hâli; tanınmıyorsa null */
+function cevir(metin: string, dil: Dil): string | null {
+  const a = ayir(metin);
+  const govde = a && govdeSozlugu()[dil].get(a.govde);
+  return a && govde ? kodlu(govde, a.kod, a.kayit, dil) : null;
+}
+
+/** Kodlu cümle ekranın dilinde; zaten o dildeyse ya da tanınmıyorsa olduğu gibi */
+export const uyariCevir = (metin: string, dil: Dil): string => cevir(metin, dil) ?? metin;
+
+hataKalibiKaydet({ en: (metin) => cevir(metin, "en"), ingilizceMi: (metin) => cevir(metin, "tr") !== null });

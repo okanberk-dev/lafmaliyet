@@ -1,7 +1,7 @@
 // Panel veritabanına ulaşamayınca (docs/HATA-KAYDI.md § 2, docs/BILDIRIMLER.md › Panel kapalıyken dış izleme): düşen
 // bağlantının sınıfı (src/server/db/kapali.ts), sınıfın hata koduyla tarayıcıya gitmesi (Next kendi kodunu hesaplamadan),
 // hata ekranı ve giriş kutusu iki dilde, ekranın kendiliğinden yeniden denemesi, hata kaydının kapalı veritabanını
-// denememesi. Sıradan hatalarda ekran bugünkü gibi. Gerçek istemci, sağlık ucu ve betiklerle:
+// denememesi. Sıradan hatalarda kod ve kayıt numarası (docs/UYARILAR.md). Gerçek istemci, sağlık ucu ve betiklerle:
 // tests/veritabani-kapali-sunucu.test.ts.
 // Çalıştırma: npx tsx --test tests/veritabani-kapali.test.ts
 
@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { mock, test } from "node:test";
 
 import { DrizzleQueryError } from "drizzle-orm";
-import { AlertTriangle, RotateCcw } from "lucide-react";
 import { createReactServerErrorHandler } from "next/dist/server/app-render/create-error-handler";
 import { createElement as h, type Context, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -21,10 +20,9 @@ import MenuHatasi from "../src/app/menu/error";
 import { ErrorView } from "../src/components/panel/error-view";
 import { KapaliKutusu } from "../src/components/panel/kapali-metni";
 import { catchingFormAction } from "../src/components/ui/action-error";
-import { Button } from "../src/components/ui/button";
 import { kitMetin } from "../src/components/ui/kit-metin";
 import { createWriteGate, sanitizeEntry } from "../src/lib/error-log";
-import { AUTO_RETRY } from "../src/lib/error-retry";
+import { AUTO_RETRY, musteriYolu } from "../src/lib/error-retry";
 import { kapaliBekleme, kapaliSinifi, KAPALI_SINIFLARI, KAPALI_YOKLAMA, type KapaliSinifi } from "../src/lib/veritabani-kapali";
 import { baglantiSinifi, kapaliIsaretle } from "../src/server/db/kapali";
 
@@ -197,6 +195,8 @@ const BASLIK = { tr: "Panel veritabanına ulaşamıyor", en: "The panel can’t 
 const VERI = { tr: "Verileriniz duruyor, hiçbir şey silinmedi.", en: "Your data is safe; nothing was deleted." } as const;
 const YOL = "Vercel › Storage › Settings › Change Configuration";
 
+const KODU: Record<KapaliSinifi, string> = { kota: "P-101", dolu: "P-102", kimlik: "P-103", adres: "P-104", sertifika: "P-105", ayar: "P-106", yanit_yok: "P-107", baska: "P-108" };
+
 type EkranHatasi = Parameters<typeof ErrorView>[0]["error"];
 /** Hata ekranının çizimi (sayfanın dili `lang`); açık zamanlayıcıların aralıkları */
 function ciz(lang: "tr" | "en", error: EkranHatasi, { auto = false, bekliyor = false } = {}) {
@@ -228,7 +228,8 @@ test("hata ekranı: veritabanı kapalıyken gerçek neden, iki dilde; veri duruy
       assert.ok(html.includes(m.kapali.neden[sinif]) && m.kapali.neden[sinif].length > 20, `${ad}: neden`);
       assert.ok(html.includes(VERI[lang]), `${ad}: veri duruyor`);
       assert.ok(html.includes(m.kapali.kendiliginden), `${ad}: kendiliğinden dener`);
-      assert.ok(html.includes(`${m.kod} ${sinif}-314159</span>`), `${ad}: hata kodu`);
+      assert.ok(html.includes(`>${lang === "tr" ? "Kod" : "Code"} ${KODU[sinif]} · ${lang === "tr" ? "kayıt" : "record"} 314159</span>`), `${ad}: kodu ve numarası`);
+      assert.match(html, /data-kopyala=""/, `${ad}: Kopyala`);
       assert.ok(html.includes(m.tekrar) && html.includes('role="alert"'), `${ad}: düğme`);
       assert.ok(!html.includes(m.baslik) && !html.includes(m.metin), `${ad}: genel metin yok`);
       assert.equal(html.includes(YOL), sinif === "kota", `${ad}: sahibin yolu yalnız kotada`);
@@ -240,44 +241,35 @@ test("hata ekranı: veritabanı kapalıyken gerçek neden, iki dilde; veri duruy
   assert.match(ciz("en", kodlu("kota-1")).html, /used up its monthly allowance; it opens again when the plan is upgraded or the new period starts/);
 });
 
-/** Hata ekranının bu değişiklikten önceki çizimi */
-function eskiEkran(lang: "tr" | "en", digest: string | null, bekliyor: boolean): string {
-  const m = kitMetin[lang].hata;
-  return renderToStaticMarkup(
-    h(
-      "div",
-      { role: "alert", className: "mx-auto mt-10 max-w-lg rounded-card bg-panel p-6 text-center sm:mt-16 sm:p-8" },
-      h("span", { className: "mx-auto flex size-12 items-center justify-center rounded-2xl bg-bad-soft text-bad" }, h(AlertTriangle, { size: 22, "aria-hidden": "true" })),
-      h("h1", { className: "mt-4 text-xl font-semibold tracking-tight text-ink" }, m.baslik),
-      h(
-        "p",
-        { className: "mt-2 text-sm text-pretty text-ink-mute" },
-        m.metin,
-        bekliyor ? h("span", { className: "mt-1 block" }, m.otomatik) : null,
-        digest ? h("span", { className: "mt-1 block font-mono text-xs text-ink-quiet" }, m.kod, " ", digest) : null,
-      ),
-      h(Button, { className: "mt-5", children: [h(RotateCcw, { key: 1, size: 16, "aria-hidden": "true" }), " ", m.tekrar] }),
-    ),
-  );
-}
-
-test("hata ekranı: sıradan hatada bugünkü ekranın aynısı, kendiliğinden deneme yok", () => {
-  assert.equal(kitMetin.tr.hata.baslik, "Bir şeyler ters gitti");
-  assert.equal(kitMetin.tr.hata.metin, "Sayfa yüklenirken hata oluştu. Bağlantı çoğu zaman birkaç saniyede düzelir; tekrar deneyin.");
-  assert.equal(kitMetin.en.hata.baslik, "Something went wrong");
+test("hata ekranı: sıradan hatada nedeni bilinmediğini, kodu ve kayıt numarasını yazar; kendiliğinden deneme yok", () => {
+  assert.equal(kitMetin.tr.hata.baslik, "Bu ekran açılamadı");
+  assert.equal(kitMetin.en.hata.baslik, "This screen couldn’t open");
   for (const lang of ["tr", "en"] as const) {
-    for (const digest of ["1234567890", "D-1", "kota", "kota-x", null]) {
+    const m = kitMetin[lang].hata;
+    for (const [digest, satir] of [
+      ["1234567890", { tr: "Kod P-900 · kayıt 1234567890", en: "Code P-900 · record 1234567890" }],
+      ["P-900.483920", { tr: "Kod P-900 · kayıt 483920", en: "Code P-900 · record 483920" }],
+      // Bizim biçimimiz değil: numarası yazılmaz
+      ["D-1", { tr: "Kod P-900", en: "Code P-900" }],
+      ["kota", { tr: "Kod P-900", en: "Code P-900" }],
+      ["kota-x", { tr: "Kod P-900", en: "Code P-900" }],
+      [null, { tr: "Kod P-901", en: "Code P-901" }],
+    ] as const) {
       const { html, sureler } = ciz(lang, digest ? kodlu(digest) : new Error("tarayıcıda oluşan hata"));
-      assert.equal(html, eskiEkran(lang, digest, false), `${lang} ${digest}`);
+      const ad = `${lang} ${digest}`;
+      assert.ok(html.includes(`>${m.baslik}</h1>`) && html.includes(m.metin.replaceAll("'", "&#x27;")), ad);
+      assert.ok(html.includes(`>${satir[lang]}</span>`), `${ad}: ${html}`);
+      assert.match(html, /data-kopyala=""/, `${ad}: Kopyala`);
+      assert.ok(!html.includes(m.kapali.baslik) && !html.includes(m.kapali.kendiliginden) && !html.includes("tarayıcıda oluşan"), ad);
       assert.deepEqual(sureler, [], "zamanlayıcı kurulmaz");
     }
   }
   const bar = ciz("tr", kodlu("1234567890"), { auto: true, bekliyor: true });
-  assert.equal(bar.html, eskiEkran("tr", "1234567890", true), "bar ekranında da");
+  assert.ok(bar.html.includes(kitMetin.tr.hata.otomatik), "bar ekranında da");
   assert.deepEqual(bar.sureler, [AUTO_RETRY.delayMs]);
 });
 
-test("müşterinin QR menüsü (/menu): kapalı veritabanında neden, sahibin yolu, hata kodu ve panel sözü yok; sıradan hatada bugünkü ekran", () => {
+test("müşterinin QR menüsü (/menu): hangi hata olursa olsun neden, sahibin yolu, kod, kayıt numarası, Kopyala ve panel sözü yok", () => {
   const ekran = (lang: "tr" | "en", error: EkranHatasi) => {
     const ortam = sahteOrtam({ window: { ...zamanla().alanlar }, document: { documentElement: { lang } } });
     try {
@@ -294,19 +286,31 @@ test("müşterinin QR menüsü (/menu): kapalı veritabanında neden, sahibin yo
   };
   for (const lang of ["tr", "en"] as const) {
     const m = kitMetin[lang].hata;
+    const musteriEkrani = (html: string, ad: string) => {
+      assert.ok(html.includes(m.kapali.musteri.baslik) && html.includes(m.kapali.musteri.metin) && html.includes(m.tekrar), `${ad}: ${html}`);
+      assert.doesNotMatch(html.replace(/ class="[^"]*"/g, ""), /panel|veritaban|database|plan|kota|314159|\b[PK]-\d{3}|data-kopyala|kopyala|copy|güncellendi|updated/i, ad);
+    };
     for (const sinif of KAPALI_SINIFLARI) {
       const html = ekran(lang, kodlu(`${sinif}-314159`));
-      assert.ok(html.includes(m.kapali.musteri.baslik) && html.includes(m.kapali.musteri.metin), `${lang} ${sinif}: ${html}`);
-      assert.ok(html.includes(m.kapali.kendiliginden) && html.includes(m.tekrar), `${lang} ${sinif}: kendiliğinden ve düğmeyle dener`);
-      for (const gizli of [m.kapali.baslik, m.kapali.neden[sinif], m.kapali.veri, "Vercel", m.kod, sinif]) assert.ok(!html.includes(gizli), `${lang} ${sinif}: ${gizli}`);
-      assert.doesNotMatch(html.replace(/ class="[^"]*"/g, ""), /panel|veritaban|database|plan|kota/i, `${lang} ${sinif}`);
+      musteriEkrani(html, `${lang} ${sinif}`);
+      assert.ok(html.includes(m.kapali.kendiliginden), `${lang} ${sinif}: kendiliğinden dener`);
+      for (const gizli of [m.kapali.baslik, m.kapali.neden[sinif], m.kapali.veri, "Vercel", sinif]) assert.ok(!html.includes(gizli), `${lang} ${sinif}: ${gizli}`);
     }
-    assert.equal(ekran(lang, kodlu("1234567890")), eskiEkran(lang, "1234567890", false), `${lang}: sıradan hata`);
+    // Sıradan hata, eski sekme, kopan bağlantı, tarayıcı hatası
+    for (const e of [kodlu("1234567890"), kodlu("P-900.314159"), Object.assign(new Error("x"), { name: "UnrecognizedActionError" }), new TypeError("Failed to fetch"), new Error("x is not a function")]) {
+      const html = ekran(lang, e);
+      musteriEkrani(html, `${lang} ${e.name} ${(e as { digest?: string }).digest ?? e.message}`);
+      assert.ok(!html.includes(m.kapali.kendiliginden));
+    }
   }
   // Sayfanın çevresi uygulamanın hata ekranınınki
   const kap = (f: string) => /<main className="([^"]*)">/.exec(oku(f))?.[1];
   assert.equal(kap("src/app/menu/error.tsx"), kap("src/app/error.tsx"));
   assert.ok(kap("src/app/error.tsx"));
+  // Menünün düzeni ya da kök düzen düşerse ekranı yine müşteri görür
+  assert.deepEqual(["/menu", "/menu/x", "/menuler", "/panel/menu", "/giris"].map(musteriYolu), [true, true, false, false, false]);
+  assert.match(oku("src/app/error.tsx"), /musteri=\{musteriYolu\(pathname\)\}/);
+  assert.match(oku("src/app/global-error.tsx"), /musteriYolu\(window\.location\.pathname\)[\s\S]*musteri=\{musteri\}/);
 });
 
 // ---------------------------------------------------------------- Kendiliğinden deneme
@@ -506,7 +510,7 @@ test("giriş kutusu: aynı neden, iki dilde; sıradan hatada kutu bugünkü gibi
         const s = sahne(KapaliKutusu, { kod: `${sinif}-77`, sinif });
         const html = renderToStaticMarkup(s.agac as ReactElement);
         const m = kitMetin[lang].hata;
-        for (const metin of [BASLIK[lang], VERI[lang], m.kapali.neden[sinif], `${m.kod} ${sinif}-77`]) assert.ok(html.includes(metin), `${lang} ${sinif}: ${metin}`);
+        for (const metin of [BASLIK[lang], VERI[lang], m.kapali.neden[sinif], `${lang === "tr" ? "Kod" : "Code"} ${KODU[sinif]} · ${lang === "tr" ? "kayıt" : "record"} 77`, "data-kopyala"]) assert.ok(html.includes(metin), `${lang} ${sinif}: ${metin}`);
         assert.equal(html.includes(YOL), sinif === "kota", `${lang} ${sinif}`);
         s.kaldir();
       }
@@ -532,14 +536,15 @@ test("giriş formu: veritabanı kapalıyken hata satırı nedeni söyler, kod du
     );
     const fd = new FormData();
     fd.set("email", "ayse@ornek.test");
+    const SIRADAN = "İşlem tamamlanamadı: panelin içinde bir sorun oldu. Sayfayı yenileyip yeniden deneyin. (P-900, kayıt 1234567890)";
     const kapali = await giris({}, fd);
     assert.equal(kapali.kapali, "kota-5");
     assert.equal(kapali.email, "ayse@ornek.test", "yazılan e-posta kalır");
     assert.equal(kapali.error, `${BASLIK.tr}. ${kitMetin.tr.hata.kapali.neden.kota} ${VERI.tr}`);
-    // Sıradan hata: bugünkü satır, durumda fazladan alan yok; önceki kod da kalmaz
+    // Sıradan hata: nedeni, kodu ve kayıt numarası satırda; durumda fazladan alan yok, önceki kod da kalmaz
     sonuc = async () => Promise.reject(kodlu("1234567890"));
-    assert.deepEqual(await giris(kapali, fd), { email: "ayse@ornek.test", error: kitMetin.tr.eylem.tamamlanamadi });
-    assert.deepEqual(await giris({}, fd), { email: "ayse@ornek.test", error: kitMetin.tr.eylem.tamamlanamadi });
+    assert.deepEqual(await giris(kapali, fd), { email: "ayse@ornek.test", error: SIRADAN });
+    assert.deepEqual(await giris({}, fd), { email: "ayse@ornek.test", error: SIRADAN });
     sonuc = async () => ({ ...gelen.at(-1), error: "Parola yanlış." });
     assert.deepEqual(await giris(kapali, fd), { email: "ayse@ornek.test", error: "Parola yanlış." });
     assert.ok(gelen.every((d) => !("kapali" in d)), "kod sunucuya geri gitmez");

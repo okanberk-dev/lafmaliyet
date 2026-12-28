@@ -1,13 +1,9 @@
-/** Eylemlerin ortak iletileri (src/server/actions/util.ts): beklenmeyen hata ve ortak alan denetimleri */
+/** Eylemlerin ortak alan denetimlerinin iletileri (src/server/actions/util.ts). Yakalanan hataların metinleri: src/lib/uyari/uyari-metin.ts */
 
 import { katalog } from "@/lib/dil/katalog";
 
 export const eylemMetin = katalog("eylem", {
   tr: {
-    gecersizVeri: "Geçersiz veri",
-    zatenVar: "Bu kayıt zaten var (aynı isim kullanılıyor)",
-    kullaniliyor: "Bu kayıt başka yerlerde kullanıldığı için silinemez",
-    tamamlanamadi: "İşlem tamamlanamadı. Lütfen tekrar deneyin.",
     alan: {
       sayiGirin: "Sayı girin",
       gecersizSayi: "Geçersiz sayı",
@@ -25,10 +21,6 @@ export const eylemMetin = katalog("eylem", {
     },
   },
   en: {
-    gecersizVeri: "Invalid data",
-    zatenVar: "This record already exists (the name is taken)",
-    kullaniliyor: "This record can’t be deleted because it is used elsewhere",
-    tamamlanamadi: "Couldn’t complete this. Please try again.",
     alan: {
       sayiGirin: "Enter a number",
       gecersizSayi: "Invalid number",

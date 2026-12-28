@@ -49,17 +49,38 @@ const at = (e: unknown) => () => {
   throw e;
 };
 
-const GENEL: readonly [string, () => unknown, string, string][] = [
-  ["aynı ad", at(Object.assign(new Error("x"), { code: "23505" })), "Bu kayıt zaten var (aynı isim kullanılıyor)", "This record already exists (the name is taken)"],
-  ["sarmalanmış kod", at(new Error("x", { cause: { code: "23503" } })), "Bu kayıt başka yerlerde kullanıldığı için silinemez", "This record can’t be deleted because it is used elsewhere"],
-  ["beklenmeyen", at(new Error("bağlantı koptu")), "İşlem tamamlanamadı. Lütfen tekrar deneyin.", "Couldn’t complete this. Please try again."],
+const GENEL: readonly [ad: string, () => unknown, kod: string, tr: string, en: string][] = [
+  [
+    "aynı ad",
+    at(Object.assign(new Error("x"), { code: "23505" })),
+    "P-301",
+    "Kaydedilmedi: aynı ad, numara ya da günle bir kayıt zaten var. (P-301)",
+    "Not saved: a record with the same name, number or day already exists. (P-301)",
+  ],
+  [
+    "sarmalanmış kod",
+    at(new Error("x", { cause: { code: "23503", message: 'update or delete on table "a" violates foreign key constraint "b" on table "c"', detail: 'Key (id)=(1) is still referenced from table "c".' } })),
+    "P-302",
+    "Bu kayıt başka yerlerde kullanıldığı için silinemez (P-302)",
+    "This record can’t be deleted because it is used elsewhere (P-302)",
+  ],
+  [
+    "tanınmayan",
+    at(new Error("bağlantı koptu")),
+    "P-900",
+    "İşlem tamamlanamadı: panelin içinde bir sorun oldu. Sayfayı yenileyip kaydın yapılıp yapılmadığına bakın. (P-900, kayıt #)",
+    "Couldn’t finish: something failed inside the panel. Reload and check whether it was saved. (P-900, record #)",
+  ],
 ];
 
-test("ortak iletiler: Türkçesi bugünkü, İngilizcesi katalogdan; sonuçta yeni alan yok", async () => {
-  for (const [ad, fn, tr, en] of GENEL) {
-    assert.deepEqual(await dene("tr", fn), { ok: false, error: tr }, ad);
-    assert.deepEqual(await dene("en", fn), { ok: false, error: en }, ad);
-    assert.deepEqual(await dene("bozuk", fn), { ok: false, error: tr }, `${ad}: dil okunamazsa Türkçe`);
+test("ortak iletiler: Türkçesi bugünkü, İngilizcesi katalogdan; kod ve kayıt numarası metnin içinde, sonuçta ayrıca", async () => {
+  for (const [ad, fn, kod, tr, en] of GENEL) {
+    for (const [dil, metin] of [["tr", tr], ["en", en], ["bozuk", tr]] as const) {
+      const r = (await dene(dil, fn)) as { ok: false; error: string; kod?: string; kayit?: string };
+      if (metin.includes("#")) assert.match(r.kayit ?? "", /^\d{6}$/, ad);
+      const beklenen = { ok: false, error: metin.replace("#", r.kayit ?? "#"), kod, ...(r.kayit ? { kayit: r.kayit } : {}) };
+      assert.deepEqual(r, beklenen, `${ad}: ${dil === "bozuk" ? "dil okunamazsa Türkçe" : dil}`);
+    }
   }
 });
 

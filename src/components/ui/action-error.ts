@@ -5,6 +5,8 @@ import { useCallback, useTransition } from "react";
 import { toast } from "sonner";
 
 import { sayfaDili } from "@/components/dil/dil-saglayici";
+import { istekCumlesi, type IstekTuru } from "@/lib/uyari/cumle";
+import { agHatasi, cevrimdisi, istekHatasi, type TarayiciHatasi } from "@/lib/uyari/siniflandir";
 import { kapaliSinifi } from "@/lib/veritabani-kapali";
 
 import { kitMetin } from "./kit-metin";
@@ -14,13 +16,17 @@ import { kitMetin } from "./kit-metin";
  * eski): sayfa hata ekranına düşmez, formda yazılanlar yerinde kalır, bildirim çıkar. Eylemlerin kendi hataları
  * (attempt → { ok: false }) bundan geçmez; onlar zaten yanıt olarak gelir. Yönlendirme gibi Next'in kendi hataları
  * geri atılır. Kontrol listesi formu (src/app/panel/kontrol/[id]/run-form.tsx) aynı metinleri kullanır.
+ *
+ * Metinler uyarı kodlarından (docs/UYARILAR.md; src/lib/uyari/cumle.ts). "Kaydedilmedi" yalnız iki durumda yazılır: cihaz
+ * istek gitmeden çevrimdışıydı (P-201) ya da sunucu eylemi tanımadı (P-204). Yanıt gelmediyse (P-202) kayıt yapılmış
+ * olabilir; "kaydedilemedi" denirse kişi aynı kaydı ikinci kez girer.
  */
-export const OFFLINE_TEXT = kitMetin.tr.eylem.kaydedilemedi;
-export const STALE_TEXT = kitMetin.tr.eylem.guncellendi;
+const yanitsiz = (tur: IstekTuru) => istekCumlesi({ kod: "P-202", kayit: null, kapali: null }, tur, "tr");
+export const STALE_TEXT = istekCumlesi({ kod: "P-204", kayit: null, kapali: null }, "kayit", "tr");
 /** Formun kendi satırında (kayıt değil: giriş, parola onayı) ve kayıt olmayan okumalarda (yenile) */
-export const UNREACHABLE_TEXT = kitMetin.tr.eylem.baglantiYok;
+export const UNREACHABLE_TEXT = yanitsiz("oku");
 /** Gönderen eylemlerde (deneme bildirimi, kasa e-postası, erişim e-postası): ortada kaydedilemeyen bir şey yok */
-export const SEND_OFFLINE_TEXT = kitMetin.tr.eylem.gonderilemedi;
+export const SEND_OFFLINE_TEXT = yanitsiz("gonder");
 /**
  * Yeni kayıt açan ya da ekleyen eylemlerde (tekrarı ikinci bir kayıt yazar): istek sunucuya ulaşıp kaydedildikten
  * sonra yanıt yolda kaybolmuş olabilir. "Kaydedilemedi" denip form açık kalırsa ikinci dokunuş aynı kaydı iki kez yazar.
@@ -29,17 +35,16 @@ export const MAYBE_SAVED_TEXT = kitMetin.tr.eylem.belkiKaydedildi;
 
 /**
  * Bildirimin seçenekleri. `id`: art arda dokunuşlar üst üste yığılmaz. `maybeSaved`: eylem yeni kayıt açar ya da
- * ekler (yeni satır, ekleme kipinde içe aktarma); bağlantı koparsa "Kaydedilemedi" yerine MAYBE_SAVED_TEXT ve "Yenile"
- * çıkar. `offline`: kayıt olmayan eylemin (gönder, yenile) bağlantı metni.
+ * ekler (yeni satır, ekleme kipinde içe aktarma); bağlantı koparsa MAYBE_SAVED_TEXT ve "Yenile" çıkar. `offline`: kayıt
+ * olmayan eylemin türü, yukarıdaki sabitle söylenir (gönderen: SEND_OFFLINE_TEXT, okuyan: UNREACHABLE_TEXT).
  */
 export type ActionToastOptions = { id?: string | number; maybeSaved?: boolean; offline?: string };
 
 const optionsOf = (o?: string | number | ActionToastOptions): ActionToastOptions => (typeof o === "object" ? o : { id: o });
+const turu = (offline: string | undefined): IstekTuru => (offline === SEND_OFFLINE_TEXT ? "gonder" : offline === UNREACHABLE_TEXT ? "oku" : "kayit");
 
-/** Tarayıcının ağ hatası (Chrome "Failed to fetch", Firefox "NetworkError…", Safari "Load failed") */
-export function isNetworkError(e: unknown): boolean {
-  return e instanceof TypeError && /fetch|network|load failed/i.test(e.message);
-}
+/** Tarayıcının ağ hatası (src/lib/uyari/siniflandir.ts) */
+export const isNetworkError = agHatasi;
 
 /**
  * Atılan eylem hatasının türü, bildirim çıkarmadan kendi yerinde gösterenler için (zil, okuma pencereleri): panel
@@ -50,18 +55,20 @@ export function actionFailure(e: unknown): "stale" | "failed" {
   return unstable_isUnrecognizedActionError(e) ? "stale" : "failed";
 }
 
+/** Hatanın nedeni; tanınmayan hata tarayıcının günlüğüne de yazılır (sunucuda oluştuysa kaydı orada) */
+function nedeni(e: unknown, gitmedi: boolean): TarayiciHatasi {
+  const h = istekHatasi(e, { gitmedi });
+  if (h.kod === "P-900" || h.kod === "P-901") console.error(e);
+  return h;
+}
+
 /**
  * Atılan eylem hatasının metni, bildirim yerine formun kendi hata satırında gösterenler için (parola penceresi, giriş
- * formları). Next'in kendi hataları (yönlendirme) geri atılır.
+ * formları). `tur`: "kayit" ise yapılmış olabileceği de yazılır. Next'in kendi hataları (yönlendirme) geri atılır.
  */
-export function actionErrorText(e: unknown): string {
+export function actionErrorText(e: unknown, tur: IstekTuru = "oku", gitmedi = false): string {
   unstable_rethrow(e);
-  const m = kitMetin(sayfaDili()).eylem;
-  const { guncellendi: STALE_TEXT } = m;
-  if (unstable_isUnrecognizedActionError(e)) return STALE_TEXT;
-  if (isNetworkError(e)) return m.baglantiYok;
-  console.error(e);
-  return m.tamamlanamadi;
+  return istekCumlesi(nedeni(e, gitmedi), tur, sayfaDili());
 }
 
 /**
@@ -71,10 +78,11 @@ export function actionErrorText(e: unknown): string {
  * kendi hataları (yönlendirme) geri atılır.
  */
 export async function tryAction<T>(fn: () => Promise<T>, options?: string | number | ActionToastOptions): Promise<T | undefined> {
+  const oncesinde = cevrimdisi();
   try {
     return await fn();
   } catch (e) {
-    toastUnreachable(e, options);
+    toastUnreachable(e, options, oncesinde && cevrimdisi());
     return undefined;
   }
 }
@@ -102,6 +110,7 @@ export function catchingFormAction<S extends { error?: string }, P>(
   return async (state, payload) => {
     const onceki = { ...state };
     delete onceki.kapali;
+    const oncesinde = cevrimdisi();
     try {
       return await action(onceki, payload);
     } catch (e) {
@@ -111,35 +120,27 @@ export function catchingFormAction<S extends { error?: string }, P>(
         const m = kitMetin(sayfaDili()).hata.kapali;
         return { ...onceki, ...recover?.(payload), error: `${m.baslik}. ${m.neden[sinif]} ${m.veri}`, kapali: String(kod) };
       }
-      return { ...onceki, ...recover?.(payload), error: actionErrorText(e) };
+      return { ...onceki, ...recover?.(payload), error: actionErrorText(e, "oku", oncesinde && cevrimdisi()) };
     }
   };
 }
 
-/** Yukarıdaki sabitlerden biri (çağıran `offline` olarak verir) sayfanın dilinde; çağıranın kendi cümlesi olduğu gibi */
-function eylemMetni(metin: string): string {
-  const k = Object.entries(kitMetin.tr.eylem).find(([, v]) => v === metin)?.[0] as keyof typeof kitMetin.tr.eylem | undefined;
-  return k ? kitMetin(sayfaDili()).eylem[k] : metin;
-}
-
-/** Atılan eylem hatasının bildirimi; seçenekler ActionToastOptions'ta (yalnız `id` de verilebilir) */
-export function toastUnreachable(e: unknown, options?: string | number | ActionToastOptions): void {
+/**
+ * Atılan eylem hatasının bildirimi; seçenekler ActionToastOptions'ta (yalnız `id` de verilebilir). `gitmedi`: cihaz eylem
+ * çağrılmadan önce de, düştüğünde de çevrimdışıydı (tryAction, useActionTransition bakar); doğrudan çağıran bilemez
+ */
+export function toastUnreachable(e: unknown, options?: string | number | ActionToastOptions, gitmedi = false): void {
   unstable_rethrow(e);
   const { id, maybeSaved, offline } = optionsOf(options);
-  const kit = kitMetin(sayfaDili());
-  const m = kit.eylem;
+  const dil = sayfaDili();
+  const kit = kitMetin(dil);
   const reload = { label: kit.yenile, onClick: () => window.location.reload() };
-  if (unstable_isUnrecognizedActionError(e)) {
-    // Eski eylem kimliği: istek eyleme ulaşmadı, hiçbir şey yazılmadı
-    toast.error(m.guncellendi, { id, duration: 30_000, action: reload });
-  } else if (isNetworkError(e) && maybeSaved) {
-    toast.warning(m.belkiKaydedildi, { id, duration: 30_000, action: reload });
-  } else if (isNetworkError(e)) {
-    toast.error(offline ? eylemMetni(offline) : m.kaydedilemedi, { id });
-  } else {
-    console.error(e);
-    toast.error(m.tamamlanamadi, { id });
+  const h = nedeni(e, gitmedi);
+  if (h.kod === "P-202" && maybeSaved) {
+    toast.warning(kit.eylem.belkiKaydedildi, { id, duration: 30_000, action: reload });
+    return;
   }
+  toast.error(istekCumlesi(h, turu(offline), dil), h.kod === "P-204" ? { id, duration: 30_000, action: reload } : { id });
 }
 
 /**
@@ -152,10 +153,11 @@ export function useActionTransition(): [boolean, (fn: () => unknown, options?: A
   const run = useCallback(
     (fn: () => unknown, options?: ActionToastOptions) =>
       start(async () => {
+        const oncesinde = cevrimdisi();
         try {
           await fn();
         } catch (e) {
-          toastUnreachable(e, options);
+          toastUnreachable(e, options, oncesinde && cevrimdisi());
         }
       }),
     [start],

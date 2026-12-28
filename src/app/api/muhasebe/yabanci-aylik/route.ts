@@ -10,6 +10,7 @@ import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { istekDili } from "@/server/dil";
+import { dosyaHatasi } from "@/server/errors/dosya";
 import { YabanciAylikRet, yabanciAylikDosya } from "@/server/muhasebe/yabanci-aylik";
 
 /**
@@ -54,8 +55,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     });
   } catch (e) {
     if (e instanceof YabanciAylikRet) return metin(e.metin[dil], e.status);
-    console.error("[muhasebe] yabancı şubenin aylık dosyası hazırlanamadı", e);
-    return metin(m.aylikHazirlanamadi, 500);
+    return dosyaHatasi(e, "aylik", request, dil);
   }
 });
 

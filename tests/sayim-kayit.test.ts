@@ -139,11 +139,11 @@ test("taslak: temizlenen form bu açılışta yazılan taslağı siler; bant yal
 
 test("panel güncellemesi 'bağlantı yok' değil 'Yenile' diye bildirilir; yarım kayıtta sayımın kaydedildiği söylenir", () => {
   const form = read("src/app/panel/sayim/stock-form.tsx");
-  assert.match(form, /\} catch \(e\) \{\s+unstable_rethrow\(e\);[\s\S]{0,200}if \(unstable_isUnrecognizedActionError\(e\)\) \{\s+\/\/[^\n]*\n\s+toast\.error\("Panel güncellendi; sayfayı yenileyip yeniden deneyin\.",/);
+  assert.match(form, /\} catch \(e\) \{\s+unstable_rethrow\(e\);[\s\S]{0,200}if \(unstable_isUnrecognizedActionError\(e\)\) \{\s+\/\/[^\n]*\n\s+toast\.error\(actionErrorText\(e, step\.counts \? "oku" : "kayit"\),/);
   assert.match(form, /step\.counts \? "Sayım kaydedildi; ek kalemler kaydedilemedi" : "Kaydedilemedi: bağlantı yok gibi"/);
   assert.match(form, /if \(!res\.ok\) return void toast\.error\(res\.error, \{ duration: 12_000 \}\);\s+step\.counts = true;/);
   for (const f of ["src/app/panel/sayim/add-item.tsx", "src/app/panel/receteler/ingredient-picker.tsx"]) {
-    assert.match(read(f), /unstable_isUnrecognizedActionError|toastUnreachable/, f);
+    assert.match(read(f), /form\.setError\(actionErrorText\(e, "oku", oncesinde && cevrimdisi\(\)\)\);/, f);
   }
 });
 

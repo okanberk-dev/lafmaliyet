@@ -1,0 +1,293 @@
+// Uyarının ekrandaki hâli (docs/UYARILAR.md): atılan eylemin bildirimi, kodlu bildirimin eşlikçisi (kapatılana kadar durur,
+// Kopyala, yinelenen uyarı), Kopyala düğmesi, tarayıcı hatasının ekrandaki ve kayıttaki numarası.
+// Çalıştırma: npx tsx --test tests/uyari-ekran.test.ts
+
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+
+import { createElement as h, isValidElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { toast, useSonner, type ToastT } from "sonner";
+
+import { AuthError } from "../src/app/giris/auth-ui";
+import { ErrorView } from "../src/components/panel/error-view";
+import { actionErrorText, catchingFormAction, toastUnreachable, tryAction } from "../src/components/ui/action-error";
+import { UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
+import { KopyaKutusu, KopyalaDugmesi, KOPYALANDI_MS } from "../src/components/ui/uyari-kopyala";
+
+import { zamanla } from "./helpers/canli-sahnesi";
+import { sahne, sahteOrtam, type SahteOrtam } from "./helpers/kanca-sahnesi";
+
+const P101 = "Kaydedilmedi: panel veritabanına ulaşamıyor (aylık kullanım hakkı doldu). Önceki kayıtlarınız duruyor. (P-101)";
+const P900 = (no: string) => `İşlem tamamlanamadı: panelin içinde bir sorun oldu. Sayfayı yenileyip kaydın yapılıp yapılmadığına bakın. (P-900, kayıt ${no})`;
+
+// sonner bildirimi bir sonraki karede kapatır
+Object.assign(globalThis, { requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0), cancelAnimationFrame: clearTimeout });
+
+let ortam: SahteOrtam | null = null;
+let acilanlar: { kaldir(): void }[] = [];
+const eskiLog = console.error;
+beforeEach(() => {
+  console.error = () => {};
+});
+afterEach(async () => {
+  toast.dismiss();
+  await bekle();
+  acilanlar.forEach((s) => s.kaldir());
+  acilanlar = [];
+  ortam?.kaldir();
+  ortam = null;
+  console.error = eskiLog;
+});
+/** Bildirimin ve eşlikçinin zincirleme çizimleri bitsin: süre değil adım sayılır (yoğun makinede adımlar uzar) */
+const bekle = async (adim = 15) => {
+  for (let i = 0; i < adim; i++) await new Promise((r) => setTimeout(r, 1));
+};
+
+function sayfa(lang: "tr" | "en", { cevrimici = true, yol = "/panel/kasa", pano }: { cevrimici?: boolean; yol?: string; pano?: (s: string) => Promise<void> } = {}) {
+  const navigator = { onLine: cevrimici, userAgent: "", maxTouchPoints: 0, ...(pano ? { clipboard: { writeText: pano } } : {}) };
+  ortam = sahteOrtam({ window: { location: { pathname: yol, reload: () => {} }, setTimeout, clearTimeout }, document: { documentElement: { lang }, body: null }, navigator });
+  return navigator;
+}
+
+/** Açık bildirimler (yeni önce) ve eşlikçi: sonner'ın kendi deposuyla */
+function bildirimler() {
+  const kutu: { liste: ToastT[]; guncelleme: number } = { liste: [], guncelleme: 0 };
+  const al = (liste: ToastT[]) => {
+    kutu.liste = liste;
+    kutu.guncelleme += 1;
+  };
+  const Izle = () => {
+    al(useSonner().toasts);
+    return null;
+  };
+  acilanlar.push(sahne(Izle, {}), sahne(UyariEslikcisi, {}));
+  return kutu;
+}
+const dugmesi = (x: ToastT["action"]) => (isValidElement(x) && x.type === KopyalaDugmesi ? (x.props as Parameters<typeof KopyalaDugmesi>[0]) : null);
+
+// ---------------------------------------------------------------- Atılan eylem
+
+test("atılan eylem: 'Kaydedilmedi' yalnız istek gitmeden önce de çevrimdışıysa ya da sekme eskiyse", async () => {
+  const nav = sayfa("tr", { cevrimici: false });
+  const k = bildirimler();
+  const son = async () => (await bekle(), k.liste[0]?.title);
+
+  await tryAction(() => Promise.reject(new TypeError("Failed to fetch")));
+  assert.equal(await son(), "Kaydedilmedi: bu cihazda internet yok. Bağlanınca yeniden deneyin. (P-201)");
+  // Yeni kayıt açan eylemde de: istek hiç gitmedi, "kaydedilmiş olabilir" denmez
+  await tryAction(() => Promise.reject(new TypeError("Failed to fetch")), { maybeSaved: true, id: "a" });
+  assert.match(String(await son()), /^Kaydedilmedi: .*\(P-201\)$/);
+  toast.dismiss();
+  await bekle();
+
+  // İnternet istek sürerken gitti: istek ulaşmış olabilir
+  nav.onLine = true;
+  await tryAction(async () => {
+    nav.onLine = false;
+    throw new TypeError("Load failed");
+  });
+  assert.equal(await son(), "Panelden yanıt gelmedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin. (P-202)");
+  // Çağıran öncesini bilmiyorsa da kesin konuşulmaz
+  toastUnreachable(new TypeError("Failed to fetch"));
+  assert.match(String(await son()), /\(P-202\)$/);
+
+  nav.onLine = true;
+  await tryAction(() => Promise.reject(Object.assign(new Error("x"), { name: "UnrecognizedActionError" })));
+  assert.match(String(await son()), /^Kaydedilmedi: panel güncellendi.*\(P-204\)$/);
+  assert.equal((k.liste[0].action as { label?: string }).label, "Yenile");
+  assert.equal(dugmesi(k.liste[0].cancel)?.kod, "P-204", "Yenile yerinde, Kopyala yanında");
+
+  // Sunucuda oluşan hata: numarası bildirimde
+  await tryAction(() => Promise.reject(Object.assign(new Error("gizli ileti"), { digest: "2801426190" })));
+  assert.equal(await son(), P900("2801426190"));
+  await tryAction(() => Promise.reject(Object.assign(new Error("gizli ileti"), { digest: "kota-77" })));
+  assert.match(String(await son()), /aylık kullanım hakkı doldu\).*\(P-101\)$/);
+  assert.doesNotMatch(JSON.stringify(k.liste.map((t) => t.title)), /gizli/);
+});
+
+test("formun kendi satırı: kod metnin içinde, altında Kopyala; sıradan iletide yalnız metin", async () => {
+  sayfa("en");
+  assert.equal(actionErrorText(new TypeError("Failed to fetch")), "No answer from the panel. Check your internet and try again. (P-202)");
+  const form = catchingFormAction(async (d: { error?: string }, _p: FormData): Promise<{ error?: string }> => Promise.reject(d && _p && new TypeError("Failed to fetch")));
+  const { error } = await form({}, new FormData());
+  const html = renderToStaticMarkup(h(AuthError, null, error));
+  assert.ok(html.includes("(P-202)") && html.includes("data-kopyala"), html);
+  assert.doesNotMatch(renderToStaticMarkup(h(AuthError, null, "Parola yanlış.")), /data-kopyala/);
+});
+
+// ---------------------------------------------------------------- Kodlu bildirimin eşlikçisi
+
+test("kodlu bildirim kapatılana kadar durur ve Kopyala alır; kodsuz bildirim olduğu gibi", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  toast.error("Tutar girin");
+  toast.error(P101, { duration: 8000 });
+  await bekle();
+  const [kodlu, kodsuz] = k.liste;
+  assert.equal(kodlu.title, P101);
+  assert.equal(kodlu.type, "error");
+  assert.equal(kodlu.duration, Infinity);
+  assert.deepEqual([dugmesi(kodlu.action)?.kod, dugmesi(kodlu.action)?.kayit, dugmesi(kodlu.action)?.gorunum], ["P-101", null, "bildirim"]);
+  assert.deepEqual([kodsuz.title, kodsuz.duration, kodsuz.action], ["Tutar girin", undefined, undefined]);
+  // Eşlikçi kendi güncellemesine yeniden takılmaz
+  const once = k.guncelleme;
+  await bekle(40);
+  assert.equal(k.guncelleme, once);
+});
+
+test("eylemi olan bildirimde ikisi de durur; kod açıklamadaysa orası; türü değişmez", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  const yenile = { label: "Yenile", onClick: () => {} };
+  toast.warning(P900("483920"), { action: yenile });
+  toast.error("Fiş kaydedilemedi", { description: P900("114207") });
+  await bekle();
+  const [acikla, uyari] = k.liste;
+  assert.equal(uyari.type, "warning");
+  assert.equal(uyari.action, yenile);
+  assert.equal(dugmesi(uyari.cancel)?.kayit, "483920");
+  assert.deepEqual([acikla.title, acikla.description, acikla.duration, dugmesi(acikla.action)?.kayit], ["Fiş kaydedilemedi", P900("114207"), Infinity, "114207"]);
+});
+
+test("aynı uyarı yinelenirse yalnız sonuncusu kalır (numarası yeni); başka uyarı durur", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  toast.error(P900("111111"));
+  await bekle();
+  toast.error(P101);
+  await bekle();
+  toast.error(P900("222222"));
+  await bekle();
+  assert.deepEqual(k.liste.map((t) => t.title), [P900("222222"), P101]);
+});
+
+test("aynı kimlik sonradan 'Kaydedildi' derse bildirim sıradan süresine döner, Kopyala ona kalmaz", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  toast.error(P101, { id: "fiş" });
+  await bekle();
+  assert.equal(k.liste[0].duration, Infinity);
+  toast.success("Kaydedildi", { id: "fiş" });
+  await bekle();
+  assert.equal(k.liste.length, 1);
+  assert.deepEqual([k.liste[0].title, k.liste[0].type, k.liste[0].duration, k.liste[0].action], ["Kaydedildi", "success", undefined, undefined]);
+  // Yeniden düşerse yeniden kodlu
+  toast.error(P101, { id: "fiş" });
+  await bekle();
+  assert.equal(k.liste[0].duration, Infinity);
+  assert.equal(dugmesi(k.liste[0].action)?.kod, "P-101");
+});
+
+test("İngilizce sayfada Türkçe gelen kodlu cümle çevrilir, numarası değişmez", async () => {
+  sayfa("en");
+  const k = bildirimler();
+  toast.error(P900("483920"));
+  await bekle();
+  assert.equal(k.liste.length, 1);
+  assert.equal(k.liste[0].title, "Couldn’t finish: something failed inside the panel. Reload and check whether it was saved. (P-900, record 483920)");
+});
+
+// ---------------------------------------------------------------- Kopyala
+
+test("Kopyala: metni panoya alır, istek göndermez, 'Kopyalandı' 2 sn; alınamazsa seçili kutu", async () => {
+  const yazilan: string[] = [];
+  let izin = true;
+  const nav = sayfa("tr", { yol: "/panel/tedarikciler/ornek-gida", pano: async (s) => (izin ? void yazilan.push(s) : Promise.reject(new Error("izin yok"))) });
+  const eskiFetch = globalThis.fetch;
+  let istek = 0;
+  globalThis.fetch = (async () => {
+    istek += 1;
+    return new Response();
+  }) as typeof fetch;
+  try {
+    assert.equal(KOPYALANDI_MS, 2000);
+    const s = sahne(KopyalaDugmesi, { kod: "P-900" as const, kayit: "483920", an: new Date("2026-12-28T11:32:00Z") });
+    acilanlar.push(s);
+    const dugme = () => s.tek((e) => e.type === "button", "düğme");
+    const yazisi = () => renderToStaticMarkup(dugme()).replace(/<[^>]+>/g, "");
+    assert.equal(yazisi(), "Kopyala");
+    (dugme().props.onClick as () => void)();
+    await bekle();
+    assert.equal(yazisi(), "Kopyalandı");
+    assert.match(yazilan[0], /^Asil yönetim paneli uyarısı\nP-900 · Panelin içinde tanınmayan bir sorun oldu\nKayıt no: 483920\nEkran: \/panel\/tedarikciler\/…\nSaat: 28\.12\.2026 14:32/);
+    assert.doesNotMatch(yazilan[0], /ornek-gida/);
+
+    izin = false;
+    nav.onLine = true;
+    (dugme().props.onClick as () => void)();
+    await bekle();
+    const kutu = s.tek((e) => e.type === KopyaKutusu, "kutu");
+    assert.match(String(kutu.props.metin), /Kayıt no: 483920/);
+    assert.match(renderToStaticMarkup(kutu), /<textarea readOnly="" rows="\d+"/);
+    assert.equal(istek, 0, "istek gitmez");
+  } finally {
+    globalThis.fetch = eskiFetch;
+  }
+});
+
+test("bildirimde panoya alınamayan metin kartın içinde kutuda çıkar", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  toast.error(P101);
+  await bekle();
+  dugmesi(k.liste[0].action)!.kutu!("satır 1\nsatır 2");
+  await bekle();
+  const kutu = k.liste[0].description as ReactElement<{ metin: string }>;
+  assert.ok(isValidElement(kutu) && kutu.type === KopyaKutusu);
+  assert.equal(kutu.props.metin, "satır 1\nsatır 2");
+  assert.deepEqual([k.liste[0].title, k.liste[0].duration], [P101, Infinity]);
+});
+
+// ---------------------------------------------------------------- Tarayıcı hatasının numarası
+
+test("çizim hatası: ekrandaki numara kayda gidenle aynı; gönderilmeyen hatada numara yazmaz", async () => {
+  const govdeler: { digest?: string }[] = [];
+  const eskiFetch = globalThis.fetch;
+  globalThis.fetch = (async (_u: string, init?: RequestInit) => {
+    govdeler.push(JSON.parse(String(init?.body)));
+    return new Response();
+  }) as typeof fetch;
+  const ciz = async (error: Error, yol: string) => {
+    const z = zamanla();
+    ortam = sahteOrtam({ window: { ...z.alanlar, location: { pathname: yol, reload: () => {} } }, document: { documentElement: { lang: "tr" } } });
+    const s = sahne(ErrorView, { error, retry: () => {} });
+    for (const t of z.acik(0)) z.isle(t);
+    const html = renderToStaticMarkup(s.agac as ReactElement);
+    s.kaldir();
+    ortam.kaldir();
+    ortam = null;
+    return html;
+  };
+  try {
+    const hata = new TypeError("x is not a function");
+    const html = await ciz(hata, "/panel/kasa");
+    assert.equal(govdeler.length, 1);
+    const no = /^P-901\.(\d{6})$/.exec(govdeler[0].digest ?? "")?.[1];
+    assert.ok(no, JSON.stringify(govdeler[0]));
+    assert.ok(html.includes(`Kod P-901 · kayıt ${no}<`), html);
+    // Aynı hata yeniden düşerse yeniden gönderilmez, numarası aynı kalır
+    assert.ok((await ciz(hata, "/panel/kasa")).includes(`kayıt ${no}<`));
+    assert.equal(govdeler.length, 1);
+    // Panelin dışında (oturumsuz sayfa) kayda gitmez: olmayan numara yazılmaz
+    assert.match(await ciz(new TypeError("y is not a function"), "/giris"), /Kod P-901</);
+    // Sunucuda oluşan hatanın numarası kendisininkidir
+    assert.ok((await ciz(Object.assign(new Error("x"), { digest: "2801426190" }), "/panel/kasa")).includes("Kod P-900 · kayıt 2801426190<"));
+    assert.equal(govdeler.length, 1);
+  } finally {
+    globalThis.fetch = eskiFetch;
+  }
+});
+
+test("hata ekranı: eski sekmede 'Yenile', kopan bağlantıda bağlantı yazar", () => {
+  sayfa("tr");
+  const ciz = (e: Error) => {
+    const s = sahne(ErrorView, { error: e, retry: () => {} });
+    const html = renderToStaticMarkup(s.agac as ReactElement);
+    s.kaldir();
+    return html;
+  };
+  const eski = ciz(Object.assign(new Error("x"), { name: "UnrecognizedActionError" }));
+  assert.ok(eski.includes("Panel güncellendi</h1>") && eski.includes("Kod P-204<") && eski.includes("Yenile</button>"), eski);
+  assert.ok(ciz(new TypeError("Failed to fetch")).includes("Kod P-202<"));
+});

@@ -24,6 +24,7 @@ import { loadLossSummary } from "@/server/data/kayip-onleme";
 import { loadBranchCompare } from "@/server/data/sube-karsilastirma";
 import { istekDili, magazaDili } from "@/server/dil";
 import { paraKapaliHatasi, sayfaIsYeri, seciliSubeTipi } from "@/server/ekran-tipi";
+import { dosyaHatasi } from "@/server/errors/dosya";
 import { seciliPara } from "@/server/para";
 import { magazaKacakOku } from "@/server/perakende/kacak";
 
@@ -91,8 +92,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
       });
     });
   } catch (e) {
-    console.error(`[rapor dosyası] ${rapor} hazırlanamadı`, e);
-    return metin(m.raporHazirlanamadi, 500);
+    return dosyaHatasi(e, "rapor", request, dil);
   }
 });
 

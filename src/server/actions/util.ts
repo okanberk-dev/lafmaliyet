@@ -3,47 +3,75 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 
-import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
-import { cozHata, hataKaydet, zMetin, type DilliMetin } from "@/lib/dil/hata";
+import { gecerliDil, VARSAYILAN_DIL, type Dil } from "@/lib/dil";
+import { OTURUM_DILI_CEREZI } from "@/lib/dil/cerez";
+import { hataKaydet, zMetin, type DilliMetin } from "@/lib/dil/hata";
+import { zodIletisi } from "@/lib/dil/zod-iletisi";
 import { isCalendarDate } from "@/lib/reminders";
+import { islemCumlesi, kaydaGirer } from "@/lib/uyari/cumle";
+import { sunucuHatasi, uyariDigesti, yeniKayitNo } from "@/lib/uyari/siniflandir";
+import type { UyariKodu } from "@/lib/uyari/uyari-metin";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
+import { izleyerek, type YazimIzi } from "@/server/db/yazim-izi";
 import { reportActionError } from "@/server/errors/action";
 import { UserError, userErrorMetni } from "@/server/user-error";
 
 import { eylemMetin } from "./eylem-metin";
 
-export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
+/**
+ * `kod` ve `kayit`: uyarının kodu ve kayıt numarası (docs/UYARILAR.md). İkisi `error` metninin sonunda da yazar: sonucu
+ * bildirime yazan ekranın bunlara bakması gerekmez
+ */
+export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string; kod?: UyariKodu; kayit?: string };
 
 /**
- * Eylemi çalıştırır; yönlendirme hatalarını geçirir, diğer hataları kullanıcıya uygun mesaja çevirir. Beklenmeyen hata
- * (doğrulama, UserError ve bilinen veritabanı kısıtları dışında) günlüğe ve hata kaydına da yazılır (docs/HATA-KAYDI.md;
- * kayıt beklenmez). İleti kişinin dilindedir (docs/DIL.md); sonucun biçimi dilden bağımsız, Türkçe gören kişide metin aynı.
+ * Eylemi çalıştırır; yönlendirme hatalarını geçirir, diğer hataları kullanıcıya uygun mesaja çevirir. Doğrulama hatası ve
+ * UserError kişinin düzelteceği iştir, kod almaz. Öteki her hata sınıflandırılır (src/lib/uyari/siniflandir.ts): ileti ne
+ * olduğunu, nedenini, kaydın yapılıp yapılmadığını ve kodu söyler; bilinen kısıtlar (aynı ad, kullanılan kayıt) dışındakiler
+ * günlüğe ve hata kaydına aynı numarayla yazılır (docs/HATA-KAYDI.md; kayıt beklenmez). İleti kişinin dilindedir (docs/DIL.md).
  */
 export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
+  const iz: YazimIzi = { yazildi: false };
   try {
     // İsteğin tutucusu (src/server/auth/istek-tutucusu.ts): şubelerle sınırlı yöneticinin oturumu yalnız kurulmuş tutucuyla açılır
-    return { ok: true, data: await tutucuyla(fn) };
+    return { ok: true, data: await izleyerek(iz, () => tutucuyla(fn)) };
   } catch (e) {
     unstable_rethrow(e);
     if (e instanceof z.ZodError) {
-      const ileti = e.issues[0]?.message;
-      const dil = await eylemDili();
-      return { ok: false, error: ileti === undefined ? eylemMetin(dil).gecersizVeri : cozHata(ileti, dil) };
+      return { ok: false, error: zodIletisi(e.issues[0], await eylemDili()) };
     }
     if (e instanceof UserError) return { ok: false, error: userErrorMetni(e, await eylemDili()) };
-    const code = (e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code;
-    if (code === "23505") return { ok: false, error: eylemMetin(await eylemDili()).zatenVar };
-    if (code === "23503") return { ok: false, error: eylemMetin(await eylemDili()).kullaniliyor };
-    console.error(e);
-    reportActionError(e);
-    return { ok: false, error: eylemMetin(await eylemDili()).tamamlanamadi };
+    const hata = sunucuHatasi(e);
+    const kayit = kaydaGirer(hata) ? yeniKayitNo() : null;
+    // Kapalı veritabanı ekranda numarasızdır ama hatanın kendi kodu günlükte ve kayıtta durur
+    if (kayit || hata.kapali) {
+      const digest = kayit ? uyariDigesti(hata.kod, kayit) : undefined;
+      if (digest) console.error(`[uyarı] ${digest}`);
+      console.error(e);
+      reportActionError(e, digest);
+    }
+    const error = islemCumlesi({ ...hata, kayit, yazildi: iz.yazildi }, await eylemDili());
+    return { ok: false, error, kod: hata.kod, ...(kayit ? { kayit } : {}) };
   }
 }
 
-/** Düşen eylemin dili; dil okunamazsa (oturum da okunamıyordur) ileti Türkçe kalır, asıl hatanın yerine geçmez */
+/**
+ * Düşen eylemin dili. Hesap okunamıyorsa (veritabanı kapalı) oturum açılırken yazılan dil çerezine bakılır; o da yoksa
+ * ileti Türkçe kalır, asıl hatanın yerine geçmez
+ */
 async function eylemDili(): Promise<Dil> {
   try {
     return await tutucuyla(async () => (await import("@/server/dil")).istekDili());
+  } catch {
+    return cerezDili();
+  }
+}
+
+async function cerezDili(): Promise<Dil> {
+  try {
+    const { cookies } = await import("next/headers");
+    const v = (await cookies()).get(OTURUM_DILI_CEREZI)?.value;
+    return gecerliDil(v) ? v : VARSAYILAN_DIL;
   } catch {
     return VARSAYILAN_DIL;
   }

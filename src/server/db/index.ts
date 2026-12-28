@@ -5,6 +5,7 @@ import { canliTut } from "./canli-tut";
 import { adresHatasi, istemciKur, kapaliIsaretli } from "./kapali";
 import { withConnectionRetry } from "./retry";
 import * as schema from "./schema";
+import { yazimIzli } from "./yazim-izi";
 
 export type DB = PostgresJsDatabase<typeof schema> & { $client: postgres.Sql };
 
@@ -70,7 +71,8 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
     }),
     { schema },
   ) as unknown as DB;
-  return Object.assign(kapaliIsaretli(db), { $client: client });
+  // Yazım izi: düşen eylemin "Kaydedilmedi" diyebilmesi için (yazim-izi.ts)
+  return Object.assign(yazimIzli(kapaliIsaretli(db)), { $client: client });
 }
 
 /** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır). */

@@ -879,14 +879,17 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
       },
       {
         id: "hata-kaydi",
-        q: "Ekranda “Bir şeyler ters gitti” çıktı ya da hata e-postası geldi",
+        q: "Uyarının sonunda “(P-900, kayıt 483920)” gibi bir kod var ya da hata e-postası geldi",
         a: (
           <>
-            Panelde oluşan hatalar Ayarlar › Hata kaydı&apos;nda 30 gün durur: aynı hata tek satırda, kaç kez ve en son ne zaman görüldüğüyle. Hata
-            ekranındaki <strong className="font-semibold text-ink">Hata kodu</strong> satırda da yazar (son beş görülüşün kodu); sürüyorsa kodu ve ekranı
-            geliştiriciye iletin. Ekran “Panel veritabanına ulaşamıyor” diyorsa verileriniz duruyor; nedeni ekranda yazar, veritabanı açılınca sayfa
-            kendiliğinden gelir. Sunucuda hata olunca yöneticilere günde en çok bir e-posta gelir. Düzelen satırı Çözüldü işaretleyin; hata yeniden görülürse
-            satır geri gelir. Kartın üstü güvenlik politikasının (CSP) uygulanıp uygulanamayacağını da söyler.
+            Uyarı ne olduğunu, nedenini ve ne yapacağınızı yazar; sonundaki kod nedenini, kayıt numarası o olayı söyler. Kodlu uyarı siz kapatana kadar
+            ekranda kalır. “Kaydedilmedi” yazıyorsa hiçbir şey yazılmamıştır; “yapılmış olabilir” yazıyorsa sayfayı yenileyip kayda bakmadan yeniden girmeyin.
+            Çözemezseniz uyarının <strong className="font-semibold text-ink">Kopyala</strong> düğmesine dokunup metni geliştiriciye gönderin: içinde ad,
+            tutar ve parola yoktur. Yönetici kodu ya da numarayı Ayarlar › Hata kaydı&apos;ndaki arama kutusuna yazınca anlamını ve ayrıntısını görür. Hatalar
+            orada 30 gün durur: aynı hata tek satırda, kaç kez ve en son ne zaman görüldüğüyle (son beş görülüşün numarası). Ekran “Panel veritabanına
+            ulaşamıyor” diyorsa verileriniz duruyor; nedeni ekranda yazar, veritabanı açılınca sayfa kendiliğinden gelir. Sunucuda hata olunca yöneticilere
+            günde en çok bir e-posta gelir. Düzelen satırı Çözüldü işaretleyin; hata yeniden görülürse satır geri gelir. Kartın üstü güvenlik politikasının
+            (CSP) uygulanıp uygulanamayacağını da söyler.
           </>
         ),
         icon: Bug,

@@ -325,6 +325,7 @@ describe("hata kaydı: veritabanında", { skip: !SERVER_URL && "HATA_TEST_DATABA
   test("attempt(): yalnız beklenmeyen hata kayda girer (doğrulama, UserError, bilinen kısıt girmez); yanıt beklemez", async () => {
     const orig = console.error;
     console.error = () => {};
+    let no = "";
     try {
       assert.deepEqual(await util.attempt(async () => { throw new util.UserError("Tutar girin"); }), { ok: false, error: "Tutar girin" });
       assert.equal((await util.attempt(async () => util.zMoney.parse("x"))).ok, false);
@@ -333,7 +334,11 @@ describe("hata kaydı: veritabanında", { skip: !SERVER_URL && "HATA_TEST_DATABA
       const res = await util.attempt(async () => {
         throw new DrizzleQueryError("select * from yok where note = $1", ["Kapıda ödeme\nAdres: Moda Cad. 12 D:4\nKart son 4: 4421", "ayse@ornek.com"], cause);
       });
-      assert.deepEqual(res, { ok: false, error: "İşlem tamamlanamadı. Lütfen tekrar deneyin." });
+      // Ekrandaki cümle nedeni, kodu ve numarayı söyler; numara satırda da durur, aramayla bulunur
+      assert.ok(!res.ok);
+      assert.equal(res.kod, "P-111");
+      assert.match(res.error, new RegExp(`^Kaydedilmedi: [^()]*\\(P-111, kayıt ${res.kayit}\\)$`));
+      no = res.kayit!;
     } finally {
       console.error = orig;
     }
@@ -346,6 +351,30 @@ describe("hata kaydı: veritabanında", { skip: !SERVER_URL && "HATA_TEST_DATABA
     for (const leak of ["Moda", "4421", "ornek.com", "Kapıda"]) assert.ok(!JSON.stringify(r).includes(leak), `kayıtta yok: ${leak}`);
     assert.equal(r.path, "/panel/kasa");
     assert.equal(r.detail, "Sunucu eylemi");
+    assert.deepEqual(r.digests, [`P-111.${no}`]);
+    assert.deepEqual((await store.searchErrorLog({ kod: "P-111", kayit: no }, db)).satirlar.map((x) => x.id), [r.id]);
+  });
+
+  test("arama: koda ve numaraya göre, çözülmüş satır da; numarası düşen olayda aynı kodlu satırlar; CSP satırı çıkmaz", async () => {
+    const yaz = (source: "server" | "client" | "action" | "csp", message: string, digest: string | null, dk: number) =>
+      store.recordError({ source, message, digest }, { db, now: new Date(NOW.getTime() + dk * 60_000), gate: open(), alert: noAlert });
+    await yaz("server", "eski", "P-900.111111", 0);
+    await yaz("action", "çok uzun sürdü", "P-110.222222", 1);
+    await yaz("server", "Next'in numarası", "2871234567", 2);
+    await yaz("client", "çizilemedi", "P-901.333333", 3);
+    await yaz("csp", "img-src", null, 4);
+    const eski = (await rows()).find((x) => x.message === "eski")!;
+    assert.equal((await actions.resolveErrorEntry(eski.id)).ok, true);
+    const ara = async (kod: string | null, kayit: string | null) => {
+      const { satirlar, yakin } = await store.searchErrorLog({ kod, kayit }, db);
+      return [satirlar.map((x) => x.message), yakin];
+    };
+    assert.deepEqual(await ara("P-900", null), [["Next'in numarası", "eski"], false]);
+    assert.deepEqual(await ara("P-900", "111111"), [["eski"], false]);
+    assert.deepEqual(await ara(null, "222222"), [["çok uzun sürdü"], false]);
+    assert.deepEqual(await ara("P-900", "999999"), [["Next'in numarası", "eski"], true]);
+    assert.deepEqual(await ara("P-302", null), [[], false]);
+    assert.deepEqual(await ara(null, "444444"), [[], false]);
   });
 
   test("yönetici eylemleri: tek satır ve hepsi Çözüldü; işlem geçmişine düşer; personel yapamaz", async () => {

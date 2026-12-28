@@ -2,14 +2,20 @@
 
 import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { kitMetin } from "@/components/ui/kit-metin";
+import { KopyalaDugmesi } from "@/components/ui/uyari-kopyala";
+import { kodSatiri, uyariOku } from "@/lib/uyari/cumle";
+import { digestOku } from "@/lib/uyari/siniflandir";
 import type { KapaliSinifi } from "@/lib/veritabani-kapali";
 
 /**
  * Giriş formlarının hata kutusunun içi (src/app/giris/auth-ui.tsx › AuthError): panel veritabanına ulaşamayınca başlık,
- * nedeni, verinin durduğu, kotada sahibin yolu ve hata kodu. Hata ekranı (error-view.tsx) aynı metinleri gösterir.
+ * nedeni, verinin durduğu, kotada sahibin yolu, uyarının kodu ve Kopyala. Hata ekranı (error-view.tsx) aynı metinleri
+ * gösterir. `kod`: hatanın `digest`'i ("kota-2871234567").
  */
-export function KapaliKutusu({ kod, sinif }: { kod: string; sinif: KapaliSinifi }) {
-  const { kapali: m, kod: kodAdi } = kitMetin(useSayfaDili()).hata;
+export function KapaliKutusu({ kod: digest, sinif }: { kod: string; sinif: KapaliSinifi }) {
+  const dil = useSayfaDili();
+  const { kapali: m } = kitMetin(dil).hata;
+  const uyari = digestOku(digest);
   return (
     <span className="min-w-0">
       <span className="block font-semibold">{m.baslik}</span>
@@ -17,9 +23,27 @@ export function KapaliKutusu({ kod, sinif }: { kod: string; sinif: KapaliSinifi 
         {m.neden[sinif]} {m.veri}
       </span>
       {sinif === "kota" ? <span className="mt-1 block text-xs leading-5">{m.sahip}</span> : null}
-      <span className="mt-1 block font-mono text-xs leading-5 break-all">
-        {kodAdi} {kod}
-      </span>
+      {uyari ? (
+        <>
+          <span className="mt-1 block font-mono text-xs leading-5 break-all">{kodSatiri(uyari.kod, uyari.kayit, dil)}</span>
+          <KopyalaDugmesi {...uyari} gorunum="satir" className="mt-2" />
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** Formun kendi hata satırı: metnin sonunda uyarı kodu varsa ("… (P-202)") altında Kopyala, yoksa yalnız metin */
+export function KodluSatir({ metin }: { metin: string }) {
+  const uyari = uyariOku(metin);
+  return (
+    <span className="min-w-0">
+      {metin}
+      {uyari ? (
+        <span className="mt-2 block">
+          <KopyalaDugmesi key={metin} {...uyari} gorunum="satir" />
+        </span>
+      ) : null}
     </span>
   );
 }

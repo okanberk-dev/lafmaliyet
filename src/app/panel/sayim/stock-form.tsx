@@ -59,7 +59,7 @@ import type { BreakdownGroup } from "@/lib/breakdown";
 import { COUNT_UNITS, DEFAULT_SETTINGS } from "@/lib/constants";
 import { nameKey, type CountGroupOption } from "@/lib/count-item";
 import { cn } from "@/lib/utils";
-import { kitMetin } from "@/components/ui/kit-metin";
+import { actionErrorText } from "@/components/ui/action-error";
 import { saveStockCounts, saveStockExtras } from "@/server/actions/stock";
 
 import { saveStaffStockExtras } from "./actions";
@@ -1853,7 +1853,7 @@ export function StockCountForm({
       const partial = step.counts ? soz.form.kalemlerinSayimiKaydedildiEk : "";
       if (unstable_isUnrecognizedActionError(e)) {
         // Panel yeniden yayınlandı, sayfa eski: yeniden denemek hep düşer, yenilemek gerekir (taslak bu cihazda durur)
-        toast.error(kitMetin(dil).eylem.guncellendi, {
+        toast.error(actionErrorText(e, step.counts ? "oku" : "kayit"), {
           description: soz.form.yazdiklarinizBuCihazdaDuruyor(partial),
           duration: 30_000,
           action: { label: soz.form.yenile, onClick: () => window.location.reload() },

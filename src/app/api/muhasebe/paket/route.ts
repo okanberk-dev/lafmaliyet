@@ -12,6 +12,7 @@ import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { withBranchScope, adresKapsami } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { istekDili } from "@/server/dil";
+import { dosyaHatasi } from "@/server/errors/dosya";
 import { PaketKapali, packageFile } from "@/server/muhasebe/paket";
 
 /**
@@ -50,11 +51,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     });
   } catch (e) {
     if (e instanceof PaketKapali) return kapaliDosya(yabanciKapsamKapali("dosya:/api/muhasebe/paket", scope, await listBranches(), dil) ?? e.message);
-    console.error("[muhasebe] paket hazırlanamadı", e);
-    return new Response(ciktiHata(dil).paketHazirlanamadi, {
-      status: 500,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
+    return dosyaHatasi(e, "paket", request, dil);
   }
 });
 

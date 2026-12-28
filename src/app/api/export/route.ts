@@ -25,6 +25,7 @@ import { loadInvestments } from "@/server/data/investments";
 import { loadBranchPurchases } from "@/server/data/purchase-lots";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili } from "@/server/dil";
+import { dosyaHatasi } from "@/server/errors/dosya";
 
 import { DOSYA_ONEKI } from "./dosya-oneki";
 import { buildWorkbook, type ExportExtras } from "./workbook";
@@ -154,15 +155,12 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
       },
     });
   } catch (e) {
-    console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
-    return new Response(ciktiHata(dil).disaHazirlanamadi, {
-      status: 500,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
+    return dosyaHatasi(e, "disa", request, dil);
   }
 }
 
 async function exportWorkbook(request: NextRequest, scope: BranchScope, marka: EpostaMarkasi): Promise<Response> {
+  const dil = await istekDili();
   try {
     const db = getDb();
     const branches = await listBranches();
@@ -214,11 +212,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope, marka: E
       },
     });
   } catch (e) {
-    console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
-    return new Response(ciktiHata(await istekDili()).disaHazirlanamadi, {
-      status: 500,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
+    return dosyaHatasi(e, "disa", request, dil);
   }
 }
 

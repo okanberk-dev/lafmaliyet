@@ -111,7 +111,7 @@ test("panelin kendi metinleri: iki dilde kafenin adı yok; kafelerin metinleri d
     assert.ok(m.kodDosyasi("AAAA-BBBB").includes("\n\nAAAA-BBBB\n"));
   }
   assert.equal(kabukMetin.tr.anaSayfa, "L'Affogato, ana sayfa");
-  assert.equal(kitMetin.tr.adres.hataBasligi, "Bir şeyler ters gitti · L'Affogato");
+  assert.equal(kitMetin.tr.adres.hataBasligi, "Ekran açılamadı · L'Affogato");
   assert.equal(girisMetin.tr.davet.belirleyin, "L'Affogato paneli için parolanızı belirleyin");
   assert.equal(girisMetin.tr.kurulum.kodDosyasi("X"), "L'Affogato Panel kurtarma kodları\n(her kod bir kez kullanılır)\n\nX\n");
   assert.equal(hesapMetin.tr.kodlar.dosya("X"), girisMetin.tr.kurulum.kodDosyasi("X"));
@@ -178,6 +178,7 @@ test("kök hata sayfası markayı düşen sayfanın <html>'inden okur (kabuk yaz
   const GlobalError = (await import("../src/app/global-error")).default;
   const baslik = (marka?: string) => {
     const ortam = sahteOrtam(motorOrtami(zamanla()));
+    Object.assign(window, { location: { pathname: "/panel" } });
     Object.assign(document.documentElement, { lang: "en", dataset: marka ? { marka } : {} });
     try {
       const s = sahne(GlobalError, { error: new Error("x"), retry: () => {} });
@@ -186,7 +187,7 @@ test("kök hata sayfası markayı düşen sayfanın <html>'inden okur (kabuk yaz
       ortam.kaldir();
     }
   };
-  assert.deepEqual([baslik(), baslik("asil")], ["Something went wrong · L'Affogato", "Something went wrong · Asil admin panel"]);
+  assert.deepEqual([baslik(), baslik("asil")], ["Screen couldn’t open · L'Affogato", "Screen couldn’t open · Asil admin panel"]);
   assert.deepEqual([kabuk().isaret, kabuk({ ad: "Nairobi" }).isaret], [undefined, "asil"]);
 });
 

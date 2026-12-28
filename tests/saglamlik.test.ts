@@ -14,7 +14,6 @@ import {
   actionErrorText,
   catchingFormAction,
   MAYBE_SAVED_TEXT,
-  OFFLINE_TEXT,
   SEND_OFFLINE_TEXT,
   STALE_TEXT,
   tryAction,
@@ -24,6 +23,9 @@ import { dateTR, dayTR } from "../src/lib/format";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
 const read = turkceKaynak;
+
+/** Kaydeden eylemde yanıt gelmedi: kayıt yapılmış olabilir (docs/UYARILAR.md) */
+const YANITSIZ = "Panelden yanıt gelmedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin. (P-202)";
 
 test("dayTR: zaman damgasının günü İstanbul saatiyle; gece 00:40'taki değişiklik o güne yazılır (E-70)", () => {
   assert.equal(dayTR("2026-10-31T21:40:00.000Z"), "2026-11-01");
@@ -87,14 +89,15 @@ test("tryAction: atan eylem bildirim çıkarır ve undefined döner; yanıt oldu
   try {
     // Ağ kesildi: Chrome "Failed to fetch", Safari "Load failed"
     assert.equal(await tryAction(() => Promise.reject(new TypeError("Failed to fetch"))), undefined);
-    assert.equal(shown.at(-1)?.[0], OFFLINE_TEXT);
+    assert.equal(shown.at(-1)?.[0], YANITSIZ);
     // Eylemin kendi hatası yanıt olarak gelir: bildirimi çağıran gösterir
     assert.deepEqual(await tryAction(async () => ({ ok: false as const, error: "Reddedildi" })), { ok: false, error: "Reddedildi" });
     assert.equal(shown.length, 1);
     // Panel güncellendi (eski eylem kimliği): "Yenile" düğmeli bildirim
     assert.equal(await tryAction(() => Promise.reject(new UnrecognizedActionError("Server Action not found"))), undefined);
     assert.equal(shown.at(-1)?.[0], STALE_TEXT);
-    assert.equal(actionErrorText(new UnrecognizedActionError("x")), STALE_TEXT);
+    assert.equal(actionErrorText(new UnrecognizedActionError("x"), "kayit"), STALE_TEXT);
+    assert.equal(actionErrorText(new UnrecognizedActionError("x")), "Panel güncellendi, bu sekme eski. Sayfayı yenileyip yeniden deneyin. (P-204)");
     // Next'in yönlendirmesi yutulmaz
     await assert.rejects(
       tryAction(async () => redirect("/panel")),
@@ -104,10 +107,10 @@ test("tryAction: atan eylem bildirim çıkarır ve undefined döner; yanıt oldu
     t.error = realError;
     console.error = realLog;
   }
-  assert.equal(STALE_TEXT, "Panel güncellendi; sayfayı yenileyip yeniden deneyin.");
+  assert.equal(STALE_TEXT, "Kaydedilmedi: panel güncellendi, bu sekme eski. Sayfayı yenileyip yeniden deneyin. (P-204)");
 });
 
-test("tryAction: yeni kayıt açan eylemde kopan bağlantı 'Kaydedilemedi' demez; gönderen eylemde 'Gönderilemedi' (B20 inceleme)", async () => {
+test("tryAction: yeni kayıt açan eylemde kopan bağlantı 'Kaydedilmedi' demez; gönderen eylemde gönderilmiş olabileceği yazar (B20 inceleme)", async () => {
   const shown: { kind: string; args: unknown[] }[] = [];
   const t = toast as unknown as { error: (...a: unknown[]) => unknown; warning: (...a: unknown[]) => unknown };
   const real = { error: t.error, warning: t.warning };
@@ -120,19 +123,19 @@ test("tryAction: yeni kayıt açan eylemde kopan bağlantı 'Kaydedilemedi' deme
     assert.equal(last.kind, "warning");
     assert.equal(last.args[0], MAYBE_SAVED_TEXT);
     assert.equal((last.args[1] as { action?: { label: string } }).action?.label, "Yenile");
-    assert.doesNotMatch(MAYBE_SAVED_TEXT, /Kaydedilemedi/);
+    assert.doesNotMatch(MAYBE_SAVED_TEXT, /Kayded(?:ile|il)medi/);
     // Eski eylem kimliği: istek eyleme ulaşmadı, yine "Panel güncellendi"
     await tryAction(() => Promise.reject(new UnrecognizedActionError("x")), { maybeSaved: true });
     assert.equal(shown.at(-1)!.args[0], STALE_TEXT);
     // Gönderen eylem: kaydedilen bir şey yok
     await tryAction(() => Promise.reject(new TypeError("Load failed")), { offline: SEND_OFFLINE_TEXT });
     assert.deepEqual([shown.at(-1)!.kind, shown.at(-1)!.args[0]], ["error", SEND_OFFLINE_TEXT]);
-    assert.match(SEND_OFFLINE_TEXT, /^Gönderilemedi: /);
+    assert.equal(SEND_OFFLINE_TEXT, "Panelden yanıt gelmedi; gönderilmiş olabilir. Yeniden göndermeden önce gidip gitmediğine bakın. (P-202)");
     // Yalnız kimlik verilirse eskisi gibi; kimlik bildirime gider
     await tryAction(() => Promise.reject(new TypeError("Failed to fetch")), "kayit");
-    assert.deepEqual([shown.at(-1)!.args[0], (shown.at(-1)!.args[1] as { id?: string }).id], [OFFLINE_TEXT, "kayit"]);
+    assert.deepEqual([shown.at(-1)!.args[0], (shown.at(-1)!.args[1] as { id?: string }).id], [YANITSIZ, "kayit"]);
     await tryAction(() => Promise.reject(new TypeError("Failed to fetch")), { id: "x", maybeSaved: false });
-    assert.equal(shown.at(-1)!.args[0], OFFLINE_TEXT);
+    assert.equal(shown.at(-1)!.args[0], YANITSIZ);
   } finally {
     t.error = real.error;
     t.warning = real.warning;
@@ -167,7 +170,7 @@ test("tekrarı ikinci kayıt yazan eylemler maybeSaved ile, gönderen ve çeken 
   for (const f of ["src/app/panel/personel/staff-editor.tsx", "src/app/panel/giderler/expenses-client.tsx"]) {
     assert.match(read(f), /fallback: string, maybeSaved = false\)[^{]*\{\s+setPending\(true\);\s+const res = await tryAction\(\(\) => p, \{ maybeSaved \}\);/, f);
   }
-  assert.equal(UNREACHABLE_TEXT, "Bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.");
+  assert.equal(UNREACHABLE_TEXT, "Panelden yanıt gelmedi. İnternetinizi kontrol edip yeniden deneyin. (P-202)");
 });
 
 test("catchingFormAction / actionErrorText: form önceki durumunda kalır, neden formun hata satırında (E-51)", async () => {
@@ -179,7 +182,7 @@ test("catchingFormAction / actionErrorText: form önceki durumunda kalır, neden
       throw new TypeError(payload instanceof FormData && state ? "Load failed" : "x");
     };
     const failing = catchingFormAction(throwing);
-    assert.deepEqual(await failing({ step: "password" }, new FormData()), { step: "password", error: "Bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin." });
+    assert.deepEqual(await failing({ step: "password" }, new FormData()), { step: "password", error: "Panelden yanıt gelmedi. İnternetinizi kontrol edip yeniden deneyin. (P-202)" });
     const answering = async (state: State, size: number): Promise<State> => ({ ...state, error: size > 1 ? "Büyük" : undefined });
     assert.deepEqual(await catchingFormAction(answering)({ step: "password" }, 2), { step: "password", error: "Büyük" });
     // recover: React formu boşaltır; gönderilen e-posta duruma geri konur, alan ondan dolar (giriş formu)
@@ -193,7 +196,7 @@ test("catchingFormAction / actionErrorText: form önceki durumunda kalır, neden
     fd.set("password", "gizli");
     assert.deepEqual(await login({}, fd), { email: "ayse@laffogato.net", error: UNREACHABLE_TEXT });
     assert.match(read("src/app/giris/login-form.tsx"), /catchingFormAction\(loginAction, \(fd: FormData\) => \(\{ email: String\(fd\.get\("email"\) \?\? ""\) \}\)\)/);
-    assert.equal(actionErrorText(new Error("beklenmedik")), "İşlem tamamlanamadı; sayfayı yenileyip yeniden deneyin.");
+    assert.equal(actionErrorText(new Error("beklenmedik")), "İşlem tamamlanamadı: bu ekranda bir sorun oldu. Sayfayı yenileyip yeniden deneyin. (P-901)");
     assert.throws(() => actionErrorText((() => { try { redirect("/giris"); } catch (e) { return e; } })()));
   } finally {
     console.error = realLog;

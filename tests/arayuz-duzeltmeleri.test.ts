@@ -56,7 +56,8 @@ before(async () => {
 const bosalt = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
 };
-const OFFLINE = "Kaydedilemedi: bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.";
+/** Yanıtı gelmeyen eylem: istek ulaşmış olabilir, "kaydedilemedi" denmez */
+const OFFLINE = "Panelden yanıt gelmedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin. (P-202)";
 const agKesik = async () => {
   throw new TypeError("Failed to fetch");
 };
@@ -74,7 +75,7 @@ test("eylem çağıran istemci dosyaları geçişi useActionTransition ile açar
   const helper = read("src/components/ui/action-error.ts");
   assert.match(helper, /unstable_rethrow\(e\)/);
   assert.match(helper, /unstable_isUnrecognizedActionError\(e\)/);
-  assert.match(helper, /try \{\s+await fn\(\);\s+\} catch \(e\) \{\s+toastUnreachable\(e, options\);/);
+  assert.match(helper, /const oncesinde = cevrimdisi\(\);\s+try \{\s+await fn\(\);\s+\} catch \(e\) \{\s+toastUnreachable\(e, options, oncesinde && cevrimdisi\(\)\);/);
 });
 
 test("eylem hatası bekçisi (E-51): istemcideki her sunucu eylemi çağrısının reddi bir yerde yakalanır", () => {
@@ -106,7 +107,7 @@ test("eylem hatası bekçisinin kaçış yorumları sayılı ve nedenli", () => 
   // O pencere atılan eylemi yakalar: pencere ve yazılan parola kalır, nedeni alanın altında ayrı durum satırında; parola
   // alanı yalnız eylemin döndürdüğü hatada (yanlış parola) geçersiz işaretlenir
   const dialog = read("src/components/panel/confirm-password-dialog.tsx");
-  assert.match(dialog, /try \{\s+const problem = await onConfirm\(password\);\s+if \(problem\) setError\(problem\);\s+\} catch \(e\) \{\s+setNotice\(actionErrorText\(e\)\);\s+\}/);
+  assert.match(dialog, /try \{\s+const problem = await onConfirm\(password\);\s+if \(problem\) setError\(problem\);\s+\} catch \(e\) \{\s+setNotice\(actionErrorText\(e, "kayit"\)\);\s+\}/);
   assert.match(dialog, /setError\(null\);\s+setNotice\(null\);/);
   assert.match(dialog, /<Field label="Parolanız" htmlFor="confirm-pw" error=\{error\}>/);
   assert.match(dialog, /aria-invalid=\{error \? true : undefined\}/);

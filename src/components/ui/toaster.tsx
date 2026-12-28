@@ -9,6 +9,7 @@ import { kitMetin } from "@/components/ui/kit-metin";
 
 import { TOAST_ICONS } from "./toast-icon";
 import { toastLayout, type ToastLayout, type ToastScene } from "./toast-layout";
+import { UyariEslikcisi } from "./uyari-eslikcisi";
 
 type ToasterProps = Omit<ComponentProps<typeof Toaster>, "position" | "offset" | "mobileOffset" | "icons">;
 
@@ -39,6 +40,8 @@ function openModals(order: HTMLDialogElement[]): HTMLDialogElement[] {
  * - Kart (rare-ui toast'tan uyarlandı): solda hareketli ikon karosu (`TOAST_ICONS`, toast-icon.tsx), 21 px köşe, ince
  *   çizgi, panelin gölgesi; eylem düğmesi ("Geri al") karo köşesinde gri, kapatma düğmesi farede kartın üstüne
  *   gelince görünür (dokunmatikte hep görünür). Biçim globals.css › "Bildirim kartı". `toast.*` API'si aynı.
+ * - Metninin sonunda uyarı kodu olan bildirim ("… (P-101)"; docs/UYARILAR.md) kapatılana kadar kalır ve "Kopyala" alır
+ *   (uyari-eslikcisi.tsx).
  */
 export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
   const m = kitMetin(useSayfaDili());
@@ -136,16 +139,21 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
 
   if (!host) return null;
   const layout: ToastLayout = toastLayout(scene);
-  return createPortal(
-    <Toaster
-      {...props}
-      position={layout.position}
-      offset={layout.offset}
-      mobileOffset={layout.offset}
-      containerAriaLabel={m.bildirimler}
-      icons={TOAST_ICONS}
-      toastOptions={{ closeButtonAriaLabel: m.bildirimiKapat, ...toastOptions }}
-    />,
-    host,
+  return (
+    <>
+      <UyariEslikcisi />
+      {createPortal(
+        <Toaster
+          {...props}
+          position={layout.position}
+          offset={layout.offset}
+          mobileOffset={layout.offset}
+          containerAriaLabel={m.bildirimler}
+          icons={TOAST_ICONS}
+          toastOptions={{ closeButtonAriaLabel: m.bildirimiKapat, ...toastOptions }}
+        />,
+        host,
+      )}
+    </>
   );
 }

@@ -137,8 +137,8 @@ Maddeler bölümlere ayrılır (Bar, Salon, Karaoke odası…); maddenin açıkl
 - Aynı listeyi birden çok kişi aynı anda doldurabilir. Her dokunuş hemen yazılır; aynı maddede son yazan geçer, önceki
   hâli maddenin altında "Önce: 6 °C · 09:12 Ayşe" olarak kalır (en çok 10). Fotoğrafta yeniden çekme "Önce: Başka bir
   fotoğraf", not değişikliği "Önce: Aynı fotoğraf" ve o zamanki not olarak görünür.
-- Bağlantı yoksa işaret geri döner ve "Kaydedilemedi: bağlantı kurulamadı" bildirimi çıkar; yazılan not yerinde kalır,
-  yeniden denenir. Panel bu arada güncellendiyse bildirim "Yenile" önerir.
+- Bağlantı yoksa işaret geri döner; cihaz çevrimdışıysa "Kaydedilmedi: bu cihazda internet yok", yanıt gelmediyse "kayıt
+  yapılmış olabilir" bildirimi çıkar ([UYARILAR.md](UYARILAR.md)). Yazılan not yerinde kalır, yeniden denenir. Panel bu arada güncellendiyse bildirim "Yenile" önerir.
 - **Sonradan doldurma yok.** Yalnız bugünün listesi doldurulur (yönetici de geçmiş günü dolduramaz). Başlamış (yanıtı
   olan) bir liste yeni gün açıldıktan sonra 30 dakika daha, **05:30'a kadar** bitirilebilir: 05:01'de biten kapanış
   kaybolmaz. Sonra gelen yanıt "Bu günün listesi kapandı" der ve ekran yeni günün listesini açar.

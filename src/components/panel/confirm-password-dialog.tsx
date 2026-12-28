@@ -56,7 +56,7 @@ export function ConfirmPasswordDialog({
         const problem = await onConfirm(password);
         if (problem) setError(problem);
       } catch (e) {
-        setNotice(actionErrorText(e));
+        setNotice(actionErrorText(e, "kayit"));
       }
     });
   }
