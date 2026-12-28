@@ -358,8 +358,8 @@ describe("işin ortasında kopan ve sözsüz kapanan bağlantı", () => {
   test("birden çok sunuculu adres: açılan bağlantının ilk işi sürerken koparsa iş düşer, asılı kalmaz ve boş sonuçla geçmiş sayılmaz", async () => {
     await kur();
     pg.sessiz();
-    const { port } = new URL(pg.url);
-    const ikili = postgres(pg.url, { host: ["127.0.0.1", "127.0.0.1"], port: [Number(port), Number(port)], max: 1, fetch_types: false, onnotice: () => {} } as postgres.Options<Record<string, never>>);
+    const { host } = new URL(pg.url);
+    const ikili = postgres(pg.url.replace(host, `${host},${host}`), { max: 1, fetch_types: false });
     const is = hatasi("ilk iş", 3_000, ikili.unsafe("insert into t values ('iki-sunuculu')"));
     await olana(() => pg.yanitsiz() > 0);
     pg.kesReddet(KOTA);
