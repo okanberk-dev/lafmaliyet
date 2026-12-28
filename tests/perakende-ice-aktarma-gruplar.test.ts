@@ -14,6 +14,7 @@ import ExcelJS from "exceljs";
 import {
   basliklariTani,
   birlesenSatir,
+  dosyaBarkoduSorunu,
   girdiKur,
   girdiOku,
   girdiSutunlari,
@@ -28,7 +29,7 @@ import {
 import { dokumGirdisi } from "../src/lib/perakende/ice-aktarma-dokum";
 import type { HamHucre } from "../src/lib/perakende/ice-aktarma-dosya";
 import { kitapBaytlari, raporKitabi } from "../src/lib/perakende/ice-aktarma-kitap";
-import { iceSorunMetni } from "../src/lib/perakende/ice-aktarma-metin";
+import { iceAktarmaMetinleri, iceSorunMetni, onaySayilari } from "../src/lib/perakende/ice-aktarma-metin";
 import { degisiklikSatirlari, planKur, planla, type KatalogSatiri, type PlanVeIsaretler } from "../src/lib/perakende/ice-aktarma-plan";
 import { gs1SaglamaHanesi } from "../src/lib/perakende/katalog";
 
@@ -114,9 +115,14 @@ test("barkod: harfli kod, uzunluğu ve sağlaması tutmayan numara uyarı alır;
   assert.match(metin(2, "tr"), /son hanesi.*etiketle karşılaştırın/);
 });
 
-test("barkod: EAN-8, UPC-A, EAN-13 ve koli kodu (14 hane) uyarı almaz", () => {
-  const satirlar = [ean("4000001"), ean("40000000001"), ean("400000000102"), "14000000001010"].map((b, i) => [`9XTST${i}`, b, `Ürün ${i}`, "100", "Banyo"]);
+test("barkod: EAN-8, UPC-A, EAN-13 ve koli kodu (14 hane) uyarı almaz; koli kodunun da son hanesi denetlenir", () => {
+  const satirlar = [ean("4000001"), ean("40000000001"), ean("400000000102"), ean("1400000000101")].map((b, i) => [`9XTST${i}`, b, `Ürün ${i}`, "100", "Banyo"]);
+  assert.equal(satirlar[3][1], "14000000001017");
   assert.deepEqual(planKur(girdiPlani(girdisi(B, satirlar), [])).sorunlar, []);
+  // On son haneden yalnız biri tutar
+  const sonuclar = Array.from({ length: 10 }, (_, i) => dosyaBarkoduSorunu(`1400000000101${i}`));
+  assert.deepEqual(sonuclar.map((x) => x?.kod ?? null), Array.from({ length: 10 }, (_, i) => (i === 7 ? null : "barkod_saglama")));
+  assert.deepEqual(sonuclar[0]?.param, { bicim: "ITF-14" });
 });
 
 test("barkod: bilimsel gösterim satırı uygulatmaz; rakamların kaybolduğu ve ne yapılacağı yazılır", () => {
@@ -130,7 +136,102 @@ test("barkod: bilimsel gösterim satırı uygulatmaz; rakamların kaybolduğu ve
   assert.equal(r.isaretliler[0].barkod, "8.68E+12", "dosyada yazan gösterilir");
 });
 
+test("barkod: cümle satırın sonucuna uyar: yazılan, zaten kayıtlı olan ve uygulanmayan satır ayrı söylenir", () => {
+  const katalog = [urun({ id: 1, sku: "9XTSTA", barkod: "K0012345678", kategoriYolu: "Banyo" }), urun({ id: 2, sku: "9XTSTB", barkod: "12345", kategoriYolu: "Banyo" })];
+  const saglamasiz = ean("400000000101").replace(/.$/, (h) => String((Number(h) + 1) % 10));
+  const r = planla(
+    girdiPlani(
+      girdisi(B, [
+        ["9XTSTA", "K0012345678", null, null, null], // değişmeyen
+        ["9XTSTB", "12345", null, "900", null], // fiyatı değişiyor, barkodu aynı
+        ["9XTSTC", "K0012345679", "Yeni", "100", "Banyo"],
+        ["9XTSTD", "K0012345670", "Fiyatsız", null, "Banyo"], // yeni ürün, fiyatı yok: uygulanmaz
+        ["9XTSTE", "123456", "Kısa", null, "Banyo"],
+        ["9XTSTF", saglamasiz, "Sağlamasız", null, "Banyo"],
+        ["9XTSTG", saglamasiz.replace(/^./, "5"), "Sağlamasız 2", "100", "Banyo"],
+      ]),
+      katalog,
+    ),
+  );
+  const cumle = (satir: number, dil: "tr" | "en") => {
+    const x = r.isaretliler.find((s) => s.satir === satir)!.nedenler.find((n) => n.kod.startsWith("barkod_"))!;
+    return iceSorunMetni(x, dil, "KE");
+  };
+  assert.deepEqual(isaretleri(r).map(([satir, durum]) => [satir, durum]), [[2, "degismeyen"], [3, "degisen"], [4, "yeni"], [5, "uygulanmayan"], [6, "uygulanmayan"], [7, "uygulanmayan"], [8, "yeni"]]);
+  for (const n of [2, 3]) {
+    assert.match(cumle(n, "tr"), /kayıtlı barkodu da bu/, `${n}`);
+    assert.match(cumle(n, "en"), /already the saved barcode/, `${n}`);
+  }
+  for (const n of [2, 3, 5, 6, 7]) {
+    assert.doesNotMatch(cumle(n, "tr"), /yazılır|atlanmaz/, `${n}: yazılmayan koda yazılır denmez`);
+    assert.doesNotMatch(cumle(n, "en"), /is saved as|not skipped/, `${n}`);
+    assert.match(cumle(n, "tr"), /etiket/i, `${n}: ne yapılacağı yine yazar`);
+    assert.doesNotMatch(cumle(n, "tr") + cumle(n, "en"), /[{}]| $|undefined/, `${n}`);
+  }
+  assert.match(cumle(4, "tr"), /atlanmaz, kod olduğu gibi barkod olarak yazılır/);
+  assert.match(cumle(4, "en"), /not skipped for this and the code is saved as the barcode/);
+  assert.match(cumle(8, "tr"), /Satır bu yüzden atlanmaz/);
+  // Uyarı listesi yalnız yazılacak kodu taşır: cümlesi değişmez
+  assert.match(iceSorunMetni(r.plan.sorunlar.find((x) => x.satir === 4)!, "tr", "KE"), /yazılır/);
+});
+
+test("onay: pencere geçersiz görünen barkodların sayısını da söyler; yoksa cümle yok", () => {
+  const p = planKur(
+    girdiPlani(
+      girdisi(B, [
+        ["9XTST1", "K0012345678", "Harfli", "100", "Banyo"],
+        ["9XTST2", "12345", "Kısa", "100", "Banyo"],
+        ["9XTST3", "14000000001010", "Sağlamasız koli", "100", "Banyo"],
+        ["9XTST4", ean("400000000101"), "Geçerli", "0", "Banyo"],
+        ["9XTST5", "K0012345679", "Uygulanmaz", null, "Banyo"],
+      ]),
+      [],
+    ),
+  );
+  const sayilar = onaySayilari(p.sayilar, String);
+  assert.deepEqual(sayilar, { yeni: "4", guncel: "0", arsivden: "0", h: "1", sifir: "1", sicrama: "0", barkod: "0", supheli: "3" });
+  const [tr, en] = [iceAktarmaMetinleri("tr"), iceAktarmaMetinleri("en")];
+  assert.equal(
+    tr.onay(sayilar),
+    "4 ürün eklenecek, 0 ürün değişecek, 1 satır atlanacak. 1 ürünün fiyatı 0, 0 fiyat yarıdan fazla değişiyor, 0 barkod değişiyor. 3 barkod geçersiz görünüyor, olduğu gibi yazılacak. Devam edilsin mi?",
+  );
+  assert.equal(
+    en.onay(sayilar),
+    "This adds 4 products, changes 0 and skips 1 row. 1 product costs 0, 0 prices change by more than half, 0 barcodes change. 3 barcodes look invalid and are saved as they are. Continue?",
+  );
+  assert.match(en.onay({ ...sayilar, supheli: "1" }), / 1 barcode looks invalid and is saved as it is\. Continue\?$/);
+  assert.doesNotMatch(tr.onay({ ...sayilar, supheli: "0" }) + en.onay({ ...sayilar, supheli: "0" }), /geçersiz|invalid/);
+});
+
 // ---------------------------------------------------------------- İşaretler
+
+test("işaretler: ürünü belirlenemeyen ve uygulanmayan satır fiyatsız ve kategorisiz sayılmaz (kayıtlı ürün olduğu gibi kalır)", () => {
+  const katalog = [
+    urun({ id: 1, sku: "9XTSTA", kategoriYolu: "Banyo", fiyat: 500_00 }),
+    urun({ id: 2, sku: "9XTSTB", barkod: ean("400000000211"), kategoriYolu: "Banyo", fiyat: 500_00 }),
+    urun({ id: 3, sku: "9XTSTC", kategoriYolu: null, fiyat: 0 }),
+  ];
+  const isaret = (basliklar: string[], satirlar: HamHucre[][]) => {
+    const r = planla(girdiPlani(girdisi(basliklar, satirlar), katalog));
+    return Object.fromEntries(SATIR_ISARETLERI.map((i) => [i, r.isaretliler.filter((x) => x.isaretler.includes(i)).length]));
+  };
+  const K = ["Panel no", "SKU", "Barcode", "Name"];
+  const bos = { tekrar: 0, barkod: 0, fiyatsiz: 0, kategorisiz: 0 };
+  // Aynı dosya barkodsuz ve bozuk barkodla: fiyatsız ve kategorisiz aynı
+  for (const ilk of [["1", null], [null, "9XTSTA"]]) {
+    assert.deepEqual(isaret(K, [[...ilk, null, "Ad"]]), bos);
+    assert.deepEqual(isaret(K, [[...ilk, "4.00E+12", "Ad"]]), { ...bos, barkod: 1 });
+  }
+  // İki ayrı ürün, olmayan Panel no, okunamayan stok kodu: ürün belli değil
+  assert.deepEqual(isaret(K, [[null, "9XTSTA", ean("400000000211"), "Ad"]]), bos, "iki_urun");
+  assert.deepEqual(isaret(K, [["99", null, null, "Ad"]]), bos, "panel_no_yok");
+  assert.deepEqual(isaret(K, [[null, "4.00E+12", ean("400000000211"), "Ad"]]), bos, "okunamayan stok kodu");
+  // Başka hücresi yüzünden uygulanmayan satır: kayıtlı fiyat ve kategori kalır, dosyadaki 0 ve "-" yazılmaz
+  const U = ["SKU", "Name", "Price", "Category", "Unit"];
+  assert.deepEqual(isaret(U, [["9XTSTA", null, "0", "-", "kutucuk"]]), bos);
+  assert.deepEqual(isaret(U, [["9XTSTA", null, "0", "-", null]]), { ...bos, fiyatsiz: 1, kategorisiz: 1 }, "uygulanan satırda dosyadaki geçer");
+  assert.deepEqual(isaret(U, [["9XTSTC", null, "900", "Banyo", "kutucuk"]]), { ...bos, fiyatsiz: 1, kategorisiz: 1 }, "kayıtlı ürün fiyatsız kalıyor");
+});
 
 test("işaretler: her grup kendi satırını bulur; satır birden çok işaret taşır, sonucu tektir", () => {
   const katalog = [
@@ -249,7 +350,7 @@ test("denklik: her satır tam bir sonuçtadır, sayılar ve gruplar tutar (300 r
   }
 });
 
-test("denklik: tedarikçi dökümünde birleşen satırlar ayrı sayılır; toplam dosyanın satır sayısıdır", () => {
+test("denklik: tedarikçi dökümünde birleşen satırlar ayrı sayılır, kalan satır tekrar edendir ve numaralarını yazar; toplam dosyanın satır sayısıdır", () => {
   const D = ["Fatura Tarihi", "Madde Kodu", "Madde Açıklaması", "Renk Açıklaması", "Beden", "SKU", "BARKOD", "ETİKET", "KASA"];
   const satir = (tarih: string, kod: string, govde: string, kasa: number): HamHucre[] => [tarih, kod.slice(0, 9), `Deneme ${kod}`, "Mavi", ".", `${kod}.`, ean(govde), { n: 2000 }, { n: kasa }];
   const satirlar = [
@@ -258,14 +359,39 @@ test("denklik: tedarikçi dökümünde birleşen satırlar ayrı sayılır; topl
     satir("01.03.2026", "9XTST0007107", "400000000402", 500),
     satir("01.05.2026", "9XTST0007107", "400000000402", 700), // daha yeni fatura: yalnız fiyat farkı, birleşir
     satir("01.05.2026", "9XTST0007108", "400000000403", 300),
+    satir("02.05.2026", "9XTST0007106", "400000000401", 500), // birebir aynı: birleşir
+    satir("02.03.2026", "9XTST0007107", "400000000402", 500), // eski faturanın aynısı: o da kalan satırda yazar
   ];
   const d = dokumGirdisi({ basliklar: D, satirlar: satirlar.map((r, i) => [i + 2, r]), notlar: [] }, { dil: "en", currency: "KES" });
   assert.ok(d && !("hata" in d), "döküm tanınır");
   const { plan, isaretliler } = planla(girdiPlani(d.girdi, []));
   const s = plan.sayilar;
-  assert.equal(birlesenSatir(d.girdi), 2);
+  assert.equal(birlesenSatir(d.girdi), 4);
   assert.equal(s.yeni + s.guncel + s.arsivden + s.degismeyen + s.hatali + birlesenSatir(d.girdi), satirlar.length, "dosyanın bütün satırları");
-  assert.deepEqual(isaretliler.filter((x) => x.isaretler.includes("tekrar")).map((x) => [x.durum, x.nedenler[0].kod]), [["yeni", "dokum_eski_fatura"]]);
+  const tekrar = isaretliler.filter((x) => x.isaretler.includes("tekrar"));
+  assert.deepEqual(tekrar.map((x) => [x.satir, x.durum, x.nedenler.map((n) => n.kod)]), [
+    [2, "yeni", ["dokum_birlesen"]],
+    [5, "yeni", ["dokum_eski_fatura", "dokum_birlesen"]],
+  ]);
+  const metin = (n: number, i: number, dil: "tr" | "en") => iceSorunMetni(tekrar[n].nedenler[i], dil, "KE");
+  assert.equal(metin(0, 0, "tr"), "Aynı ürünün 2 satırı daha var, bununla birleştirildi: 3, 7");
+  assert.equal(metin(0, 0, "en"), "2 more rows of the same product were merged into this one: 3, 7");
+  assert.equal(metin(1, 1, "tr"), "Aynı ürünün 1 satırı daha var, bununla birleştirildi: 8", "eski faturanın 4. satırı kendi cümlesinde");
+  assert.equal(metin(1, 1, "en"), "1 more row of the same product was merged into this one: 8");
+  // Birleşme uyarı değildir: uyarı listesi ve sayacı yalnız fiyatı seçilen satırı taşır
+  assert.deepEqual([plan.sayilar.uyarili, plan.sorunlar.map((x) => x.kod)], [1, ["dokum_eski_fatura"]]);
+});
+
+test("tekrar: çok faturada geçen ürünün satır numaraları kısalır, sayısı tamdır; açıklama birleşmeyi ve faturayı doğru anlatır", () => {
+  const D = ["Fatura Tarihi", "Madde Kodu", "Madde Açıklaması", "Renk Açıklaması", "Beden", "SKU", "BARKOD", "ETİKET", "KASA"];
+  const s: HamHucre[] = ["01.03.2026", "9XTST0007", "Deneme", "Mavi", ".", "9XTST0007106.", ean("400000000401"), { n: 2000 }, { n: 500 }];
+  const d = dokumGirdisi({ basliklar: D, satirlar: Array.from({ length: 1200 }, (_, i) => [i + 2, s]), notlar: [] }, { dil: "tr", currency: "KES" });
+  assert.ok(d && !("hata" in d));
+  const x = planla(girdiPlani(d.girdi, [])).isaretliler.find((y) => y.isaretler.includes("tekrar"))!;
+  assert.match(iceSorunMetni(x.nedenler[0], "tr", "KE"), /^Aynı ürünün 1\.199 satırı daha var, bununla birleştirildi: 3, 4, 5, .*, 22, …$/);
+  // Fatura seçimi yalnız dökümde ve tarihler farklıysa (§10.16)
+  assert.match(iceAktarmaMetinleri("tr").isaretAciklama.tekrar, /Tedarikçi dökümünde .*birleşir.*fatura tarihleri farklıysa en yeni faturanın fiyatı alınır/);
+  assert.match(iceAktarmaMetinleri("en").isaretAciklama.tekrar, /In a supplier list, .*merged.*invoice dates differ, the newest invoice is used/);
 });
 
 // ---------------------------------------------------------------- Rapor

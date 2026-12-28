@@ -21,7 +21,7 @@ import type {
 } from "@/lib/perakende/ice-aktarma";
 import { TEDARIKCI_BICIMLERI } from "@/lib/perakende/ice-aktarma-dokum";
 import { ICE_DOSYA_EN_COK } from "@/lib/perakende/ice-aktarma-dosya";
-import { alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
+import { alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, onaySayilari, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
 import { MAGAZA_ICE_AKTAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { anMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -573,15 +573,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
           }
         >
           <p className="text-sm text-ink" lang={dil} data-ice-onay-metni="">
-            {m.onay({
-              yeni: sayi(s.yeni),
-              guncel: sayi(s.guncel),
-              arsivden: sayi(s.arsivden),
-              h: sayi(s.hatali),
-              sifir: sayi(s.uyariKodlari.fiyat_sifir ?? 0),
-              sicrama: sayi(s.uyariKodlari.fiyat_sicrama ?? 0),
-              barkod: sayi(s.uyariKodlari.barkod_degisti ?? 0),
-            })}
+            {m.onay(onaySayilari(s, sayi))}
           </p>
         </Dialog>
       ) : null}

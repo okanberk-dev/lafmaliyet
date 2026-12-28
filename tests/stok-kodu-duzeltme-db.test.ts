@@ -128,7 +128,7 @@ describe("sondaki nokta, veritabanında", { skip: !SERVER_URL && "STOK_KODU_TEST
       ["nokta_temizlendi", 1],
       ["nokta_kayitli", 2],
     ]);
-    assert.deepEqual(on.gruplar?.isaret, { tekrar: 0, barkod: 1, fiyatsiz: 0, kategorisiz: 3 });
+    assert.deepEqual(on.gruplar?.isaret, { tekrar: 0, barkod: 1, fiyatsiz: 0, kategorisiz: 2 }, "4. satırın ürünü belli değil: kategorisiz sayılmaz");
     // Yeniden açılan taslak aynı grupları gösterir (rapordan)
     assert.deepEqual((await ice.iceAktarmaGetir(kisi, "kisumu", on.aktarmaId, db))?.gruplar, on.gruplar);
     await ice.iceAktarmaUygula(kisi, "kisumu", on.aktarmaId, on.planOzeti, db);

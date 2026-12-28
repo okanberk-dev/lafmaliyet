@@ -28,7 +28,7 @@ import { dokumGirdisi } from "../src/lib/perakende/ice-aktarma-dokum";
 import type { HamHucre } from "../src/lib/perakende/ice-aktarma-dosya";
 import { katalogKitabi, kitapBaytlari } from "../src/lib/perakende/ice-aktarma-kitap";
 import { iceSorunMetni } from "../src/lib/perakende/ice-aktarma-metin";
-import { planKur, type KatalogSatiri, type Plan } from "../src/lib/perakende/ice-aktarma-plan";
+import { planla, type KatalogSatiri, type Plan } from "../src/lib/perakende/ice-aktarma-plan";
 import { gs1SaglamaHanesi } from "../src/lib/perakende/katalog";
 import { xlsxOku } from "../src/server/tablo/xlsx-oku";
 
@@ -59,23 +59,25 @@ function urun(o: Partial<KatalogSatiri> & { id: number }): KatalogSatiri {
   };
 }
 
-const planOf = (girdi: IceGirdi, katalog: KatalogSatiri[]): Plan =>
-  planKur({
+const isaretliPlan = (girdi: IceGirdi, katalog: KatalogSatiri[]) =>
+  planla({
     satirlar: girdiOku(girdi, girdiSutunlari(girdi.sutunlar, KE.country), { ...KE }),
     katalog,
     geriArsivlenen: new Set(),
     sube: { ...KE, vergiVarsayilani: null },
     maliyet: true,
   });
+const planOf = (girdi: IceGirdi, katalog: KatalogSatiri[]): Plan => isaretliPlan(girdi, katalog).plan;
 
-/** Şablon biçimli dosyanın planı (ilk veri satırı 2) */
-function plan(basliklar: string[], satirlar: HamHucre[][], katalog: KatalogSatiri[]): Plan {
+/** Şablon biçimli dosyanın girdisi (ilk veri satırı 2) */
+function girdisi(basliklar: string[], satirlar: HamHucre[][]): IceGirdi {
   const t = basliklariTani(basliklar, { ...KE, maliyet: true });
   assert.deepEqual(t.hatalar, [], "başlıkta dosya hatası yok");
   const g = girdiKur({ basliklar, satirlar: satirlar.map((r, i) => [i + 2, r]), notlar: [] }, t);
   assert.ok("girdi" in g, "girdi kurulur");
-  return planOf(g.girdi, katalog);
+  return g.girdi;
 }
+const plan = (basliklar: string[], satirlar: HamHucre[][], katalog: KatalogSatiri[]) => planOf(girdisi(basliklar, satirlar), katalog);
 
 const B = ["SKU", "Barcode", "Name", "Price", "Group code"];
 const kodlar = (p: Plan, satir?: number): IceSorunKodu[] => p.sorunlar.filter((s) => satir === undefined || s.satir === satir).map((s) => s.kod);
@@ -213,6 +215,17 @@ test("gidiş-dönüş: noktası atılınca bilimsel gösterime benzeyen kayıtl�
   assert.equal(oku("grupKodu", "9E0002"), "bilimsel_gosterim");
   assert.equal(oku("barkod", "9E0001015"), "bilimsel_gosterim", "barkod hiç kabul edilmez");
   assert.ok("hata" in hucreOku("sku", "9E0001015", { ...KE }), "katalog verilmezse bugünkü kural");
+});
+
+test("not: \"kayıtlı kod değişmez\" yalnız kodu dosyadakiyle aynı ürünü sayar; kodu bu dosyayla değişen ürün sayılmaz", () => {
+  const katalog = [urun({ id: 1, sku: "9XTST0001.", barkod: ean("400000000101") }), urun({ id: 2, sku: "9XTST0002.", barkod: ean("400000000102") }), urun({ id: 3, sku: "9XTST0003." })];
+  const say = (basliklar: string[], satirlar: HamHucre[][]) => {
+    const r = isaretliPlan(girdisi(basliklar, satirlar), katalog);
+    return [r.noktaliKayit, r.plan.islemler.filter((i) => "sku" in i.sonra).length];
+  };
+  assert.deepEqual(say(["Barcode", "SKU", "Price"], [[ean("400000000101"), "9XTST0001", "900"], [ean("400000000102"), "9XTSTYENI", "900"]]), [1, 1], "ikincinin kodu değişiyor");
+  assert.deepEqual(say(["Panel no", "SKU"], [["2", "9XTSTYENI"]]), [0, 1]);
+  assert.deepEqual(say(["SKU", "Price"], [["9XTST0003.", "1000"], ["9XTST0001", "900"]]), [2, 0], "değişmeyen satır da sayılır");
 });
 
 test("gidiş-dönüş: iki yazımın satırları yalnız her satır kendi ürününü söylüyorsa tekrar sayılmaz", () => {

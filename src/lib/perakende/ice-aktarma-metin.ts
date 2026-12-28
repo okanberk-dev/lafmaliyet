@@ -13,7 +13,7 @@
 import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 
-import { ARSIVDE_IZI, SUTUN, sutunBasligi, type IceAlan, type IceSayilar, type IceSorun, type IceSorunKodu, type SatirDurumu, type SatirIsareti } from "./ice-aktarma";
+import { ARSIVDE_IZI, BARKOD_SORUNLARI, SUTUN, sutunBasligi, type BarkodSonucu, type BarkodSorunu, type IceAlan, type IceSayilar, type IceSorun, type IceSorunKodu, type SatirDurumu, type SatirIsareti } from "./ice-aktarma";
 import { SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import { fiyatMetni, hataMetni } from "./urun-metin";
 import { kdvKoduGosterimi, magazaVergisi } from "./vergi";
@@ -28,6 +28,8 @@ export interface OnaySayilari {
   sifir: string;
   sicrama: string;
   barkod: string;
+  /** Yazılacak barkodlardan numarası geçersiz görünenler (harfli, hane sayısı ya da son hanesi tutmayan) */
+  supheli: string;
 }
 
 /** Önizlemenin satır dağılımının sayıları (biçimli); `toplam` = okunan satır + birleşen */
@@ -45,6 +47,8 @@ export interface IceAktarmaMetinleri {
   /** Sorun kodunun cümlesi; `{ad}` gibi yerler sorunun değişkenleriyle dolar */
   sorun: Record<IceSorunKodu, string>;
   /** İki ürünlü cümlede arşivdeki ürünün yanına yazılan sözcük (`ARSIVDE_IZI`) */
+  /** Barkod numarası olmayan kodun satırda ne olacağı: `sorun` cümlesindeki {sonuc} */
+  barkodSonucu: Record<BarkodSonucu, Record<BarkodSorunu, string>>;
   arsivdeSozu: string;
   // Sayfa ve ilk adım
   baslik: string;
@@ -183,17 +187,34 @@ const TR: IceAktarmaMetinleri = {
     ayni_urun: "{satirlar}. satırlar aynı ürün",
     dosyada_cift: "Aynı {alan} {satirlar}. satırda da var",
     yeni_urun_eksik: "Yeni ürünün adı ve fiyatı olmalı",
-    barkod_saglama: "Barkodun son hanesi (sağlama hanesi) öbür rakamlarla tutmuyor ({bicim}), bir rakam yanlış olabilir. Satır bu yüzden atlanmaz: etiketle karşılaştırın",
-    barkod_rakam_degil:
-      "Barkod numarası değil: barkod yalnız rakamdan oluşur, burada harf ya da işaret var (tedarikçinin iç kodu olabilir). Satır bu yüzden atlanmaz, kod olduğu gibi barkod olarak yazılır; ürün ancak etiketinde bu kod basılıysa okutulunca bulunur. Etikette rakamlı barkod varsa hücreye onu yazın",
-    barkod_hane:
-      "{hane} haneli: barkod numarası 8, 12, 13 ya da 14 hanelidir, rakam eksik ya da fazla olabilir (tablo programı baştaki sıfırı siler). Satır bu yüzden atlanmaz, kod olduğu gibi yazılır: etiketle karşılaştırın",
+    barkod_saglama: "Barkodun son hanesi (sağlama hanesi) öbür rakamlarla tutmuyor ({bicim}), bir rakam yanlış olabilir. {sonuc}",
+    barkod_rakam_degil: "Barkod numarası değil: barkod yalnız rakamdan oluşur, burada harf ya da işaret var (tedarikçinin iç kodu olabilir). {sonuc}",
+    barkod_hane: "{hane} haneli: barkod numarası 8, 12, 13 ya da 14 hanelidir, rakam eksik ya da fazla olabilir (tablo programı baştaki sıfırı siler). {sonuc}",
     sifir_farki: "Baştaki sıfırlar farklı: {saklanan} korundu",
     fiyat_sifir: "Fiyat 0",
     fiyat_sicrama: "Fiyat yarıdan fazla değişiyor: {eski} → {yeni}",
     barkod_degisti: "Barkod değişiyor: {eski} → {yeni}",
     barkod_devralindi: "Barkod {barkod} bu ürüne geçiyor: geri alınan içe aktarmadan kalan arşivdeki kopyadaydı. Kopya barkodsuz arşivde kalır",
     dokum_eski_fatura: "Fiyat faturadan faturaya farklı: en yeni faturanın ({yeniTarih}) fiyatı {yeniFiyat}, liste fiyatı {yeniListe} alındı; {eskiSatir}. satırdaki {eskiTarih} faturasında {eskiFiyat}, liste fiyatı {eskiListe}",
+    dokum_birlesen: "Aynı ürünün {sayi} satırı daha var, bununla birleştirildi: {satirlar}",
+  },
+  barkodSonucu: {
+    yazilir: {
+      barkod_saglama: "Satır bu yüzden atlanmaz: etiketle karşılaştırın",
+      barkod_rakam_degil:
+        "Satır bu yüzden atlanmaz, kod olduğu gibi barkod olarak yazılır; ürün ancak etiketinde bu kod basılıysa okutulunca bulunur. Etikette rakamlı barkod varsa hücreye onu yazın",
+      barkod_hane: "Satır bu yüzden atlanmaz, kod olduğu gibi yazılır: etiketle karşılaştırın",
+    },
+    kayitli: {
+      barkod_saglama: "Ürünün kayıtlı barkodu da bu: etiketle karşılaştırın",
+      barkod_rakam_degil: "Ürünün kayıtlı barkodu da bu. Etikette rakamlı barkod varsa hücreye onu yazın",
+      barkod_hane: "Ürünün kayıtlı barkodu da bu: etiketle karşılaştırın",
+    },
+    uygulanmaz: {
+      barkod_saglama: "Etiketle karşılaştırın",
+      barkod_rakam_degil: "Etikette rakamlı barkod varsa hücreye onu yazın",
+      barkod_hane: "Etiketle karşılaştırın",
+    },
   },
   arsivdeSozu: "arşivde",
   baslik: "Ürünleri içe aktar",
@@ -228,8 +249,8 @@ const TR: IceAktarmaMetinleri = {
   isaretKurali: "Tekrar eden, geçersiz barkod, fiyatsız ve kategorisiz ayrıca sayılır: aynı satır birden çoğunda olabilir, toplamları satır sayısını vermez.",
   isaret: { tekrar: "Tekrar eden", barkod: "Geçersiz barkod", fiyatsiz: "Fiyatsız", kategorisiz: "Kategorisiz" },
   isaretAciklama: {
-    tekrar: "Aynı barkod, stok kodu ya da ürün dosyanın birden çok satırında. Hangisinin doğru olduğu bilinmediği için bu satırlar uygulanmaz: birini bırakıp yeniden yükleyin. Satırlar yalnız fatura fiyatında ayrılıyorsa en yeni faturanın fiyatı alınır.",
-    barkod: "Barkod hücresi okunamadı ya da yazan kod barkod numarası değil.",
+    tekrar: "Aynı barkod, stok kodu ya da ürün dosyanın birden çok satırında. Hangisinin doğru olduğu bilinmiyorsa satırlar uygulanmaz: birini bırakıp yeniden yükleyin. Tedarikçi dökümünde birebir aynı satırlar tek satırda birleşir; yalnız fiyat ayrılıyor ve fatura tarihleri farklıysa en yeni faturanın fiyatı alınır.",
+    barkod: "Barkod hücresi okunamadı, yazan kod barkod numarası değil ya da son hanesi tutmuyor.",
     fiyatsiz: "Aktarmadan sonra fiyatı olmayacak ürünler: yeni üründe fiyat boş ya da okunamadı (ürün eklenmez) ya da fiyat 0. Kayıtlı ürünün boş fiyat hücresi eski fiyatını korur, burada sayılmaz.",
     kategorisiz: "Aktarmadan sonra kategorisi olmayacak ürünler. Satır bu yüzden atlanmaz: kategoriyi dosyaya ya da ürünün sayfasına yazın.",
   },
@@ -246,7 +267,7 @@ const TR: IceAktarmaMetinleri = {
   yenidenOnizle: "Yeniden önizle",
   onayBaslik: "İçe aktarma uygulansın mı",
   onay: (s) =>
-    `${s.yeni} ürün eklenecek, ${s.guncel} ürün değişecek${s.arsivden === "0" ? "" : `, ${s.arsivden} ürün arşivden dönecek`}, ${s.h} satır atlanacak. ${s.sifir} ürünün fiyatı 0, ${s.sicrama} fiyat yarıdan fazla değişiyor, ${s.barkod} barkod değişiyor. Devam edilsin mi?`,
+    `${s.yeni} ürün eklenecek, ${s.guncel} ürün değişecek${s.arsivden === "0" ? "" : `, ${s.arsivden} ürün arşivden dönecek`}, ${s.h} satır atlanacak. ${s.sifir} ürünün fiyatı 0, ${s.sicrama} fiyat yarıdan fazla değişiyor, ${s.barkod} barkod değişiyor.${s.supheli === "0" ? "" : ` ${s.supheli} barkod geçersiz görünüyor, olduğu gibi yazılacak.`} Devam edilsin mi?`,
   onayDugme: "Uygula",
   vazgec: "Vazgeç",
   kapat: "Kapat",
@@ -332,17 +353,34 @@ const EN: IceAktarmaMetinleri = {
     ayni_urun: "Rows {satirlar} are the same product",
     dosyada_cift: "The same {alan} is also on row(s) {satirlar}",
     yeni_urun_eksik: "A new product needs Name and Price",
-    barkod_saglama: "The last digit of the barcode (check digit) does not fit the others ({bicim}), so a digit may be wrong. The row is not skipped for this: compare with the label",
-    barkod_rakam_degil:
-      "Not a barcode number: a barcode has digits only, and this has letters or symbols (it may be the supplier's own item code). The row is not skipped for this and the code is saved as the barcode; scanning finds the product only if this code is printed on its label. If the label has a numeric barcode, type that instead",
-    barkod_hane:
-      "{hane|digit|digits} long: a barcode number has 8, 12, 13 or 14 digits, so one may be missing or extra (spreadsheet apps drop leading zeros). The row is not skipped for this and the code is saved as it is: compare with the label",
+    barkod_saglama: "The last digit of the barcode (check digit) does not fit the others ({bicim}), so a digit may be wrong. {sonuc}",
+    barkod_rakam_degil: "Not a barcode number: a barcode has digits only, and this has letters or symbols (it may be the supplier's own item code). {sonuc}",
+    barkod_hane: "{hane|digit|digits} long: a barcode number has 8, 12, 13 or 14 digits, so one may be missing or extra (spreadsheet apps drop leading zeros). {sonuc}",
     sifir_farki: "Leading zeros differ: kept {saklanan}",
     fiyat_sifir: "Price is 0",
     fiyat_sicrama: "Price changes by more than half: {eski} → {yeni}",
     barkod_degisti: "Barcode changes: {eski} → {yeni}",
     barkod_devralindi: "Barcode {barkod} moves to this product: it was on an archived copy left by an import that was undone. The copy stays archived without it",
     dokum_eski_fatura: "The price differs between invoices: the newest invoice ({yeniTarih}) was used, price {yeniFiyat}, list price {yeniListe}; the {eskiTarih} invoice on row {eskiSatir} had {eskiFiyat}, list price {eskiListe}",
+    dokum_birlesen: "{sayi|more row of the same product was|more rows of the same product were} merged into this one: {satirlar}",
+  },
+  barkodSonucu: {
+    yazilir: {
+      barkod_saglama: "The row is not skipped for this: compare with the label",
+      barkod_rakam_degil:
+        "The row is not skipped for this and the code is saved as the barcode; scanning finds the product only if this code is printed on its label. If the label has a numeric barcode, type that instead",
+      barkod_hane: "The row is not skipped for this and the code is saved as it is: compare with the label",
+    },
+    kayitli: {
+      barkod_saglama: "This is already the saved barcode of the product: compare with the label",
+      barkod_rakam_degil: "This is already the saved barcode of the product. If the label has a numeric barcode, type that instead",
+      barkod_hane: "This is already the saved barcode of the product: compare with the label",
+    },
+    uygulanmaz: {
+      barkod_saglama: "Compare with the label",
+      barkod_rakam_degil: "If the label has a numeric barcode, type that instead",
+      barkod_hane: "Compare with the label",
+    },
   },
   arsivdeSozu: "archived",
   baslik: "Import products",
@@ -377,8 +415,8 @@ const EN: IceAktarmaMetinleri = {
   isaretKurali: "Repeated, invalid barcode, no price and no category are counted on top of that: a row can be in more than one of them, so they do not add up to the number of rows.",
   isaret: { tekrar: "Repeated", barkod: "Invalid barcode", fiyatsiz: "No price", kategorisiz: "No category" },
   isaretAciklama: {
-    tekrar: "The same barcode, SKU or product is on more than one row. It is not known which row is right, so these rows are not applied: keep one and upload the file again. When rows differ only in the invoice price, the newest invoice is used.",
-    barkod: "The barcode cell could not be read, or the code in it is not a barcode number.",
+    tekrar: "The same barcode, SKU or product is on more than one row. When it is not known which row is right, the rows are not applied: keep one and upload the file again. In a supplier list, identical rows are merged into one; when only the price differs and the invoice dates differ, the newest invoice is used.",
+    barkod: "The barcode cell could not be read, the code in it is not a barcode number, or its last digit does not fit.",
     fiyatsiz: "Products that would have no price after the import: the price of a new product is empty or cannot be read (the product is not added), or the price is 0. An empty price cell keeps the price of a saved product and is not counted here.",
     kategorisiz: "Products that would have no category after the import. The row is not skipped for this: add the category in the file or on the product's page.",
   },
@@ -395,7 +433,7 @@ const EN: IceAktarmaMetinleri = {
   yenidenOnizle: "Preview again",
   onayBaslik: "Apply this import",
   onay: (s) =>
-    `This adds ${cogul(s.yeni, "product", "products")}, changes ${s.guncel}${s.arsivden === "0" ? "" : `, restores ${s.arsivden}`} and skips ${cogul(s.h, "row", "rows")}. ${cogul(s.sifir, "product costs", "products cost")} 0, ${cogul(s.sicrama, "price changes", "prices change")} by more than half, ${cogul(s.barkod, "barcode changes", "barcodes change")}. Continue?`,
+    `This adds ${cogul(s.yeni, "product", "products")}, changes ${s.guncel}${s.arsivden === "0" ? "" : `, restores ${s.arsivden}`} and skips ${cogul(s.h, "row", "rows")}. ${cogul(s.sifir, "product costs", "products cost")} 0, ${cogul(s.sicrama, "price changes", "prices change")} by more than half, ${cogul(s.barkod, "barcode changes", "barcodes change")}.${s.supheli === "0" ? "" : ` ${cogul(s.supheli, "barcode looks invalid and is saved as it is", "barcodes look invalid and are saved as they are")}.`} Continue?`,
   onayDugme: "Apply",
   vazgec: "Cancel",
   kapat: "Close",
@@ -452,6 +490,7 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
   return iceAktarmaMetinleri(dil).sorun[s.kod].replace(/\{(\w+)(?:\|([^|}]*)\|([^|}]*))?\}/g, (_, k: string, tek?: string, cok?: string) => {
     const v = p[k];
     if (k === "deger" && v === undefined) return s.deger ?? "";
+    if (k === "sonuc" && barkodKodu(s.kod)) return iceAktarmaMetinleri(dil).barkodSonucu[(v as BarkodSonucu | undefined) ?? "yazilir"][s.kod];
     if (s.kod === "dokum_tanindi" && k === "okunan") return dokumAciklamasi(p, dil);
     if (s.kod === "dokum_eski_fatura") {
       if (DOKUM_TUTARLARI.has(k)) return typeof v === "number" ? fiyatMetni(v, para, yerel) : iceAktarmaMetinleri(dil).bos;
@@ -466,6 +505,22 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
   });
 }
 
+/** Onay penceresinin sayıları (biçimli): uyarılar yalnız yazılacak satırlarınkidir */
+export function onaySayilari(s: IceSayilar, sayi: (n: number) => string): OnaySayilari {
+  const u = s.uyariKodlari;
+  return {
+    yeni: sayi(s.yeni),
+    guncel: sayi(s.guncel),
+    arsivden: sayi(s.arsivden),
+    h: sayi(s.hatali),
+    sifir: sayi(u.fiyat_sifir ?? 0),
+    sicrama: sayi(u.fiyat_sicrama ?? 0),
+    barkod: sayi(u.barkod_degisti ?? 0),
+    supheli: sayi(BARKOD_SORUNLARI.reduce((n, k) => n + (u[k] ?? 0), 0)),
+  };
+}
+
+const barkodKodu = (k: IceSorunKodu): k is BarkodSorunu => (BARKOD_SORUNLARI as readonly string[]).includes(k);
 const DOKUM_TUTARLARI = new Set(["eskiFiyat", "yeniFiyat", "eskiListe", "yeniListe"]);
 
 /** ISO günün dildeki yazımı: Türkçede 31.01.2026, İngilizcede 31/01/2026 (biçimi tutmazsa olduğu gibi) */

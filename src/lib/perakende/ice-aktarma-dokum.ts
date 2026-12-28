@@ -298,6 +298,8 @@ interface DokumSatiri {
   tarih: string | null;
   /** Liste fiyatı satış fiyatına eşitti: seçimden sonra hücreye temizleme işareti ("-") yazılır */
   esit: boolean;
+  /** Bu satırla birleşen birebir aynı satırların numaraları */
+  birlesen: number[];
 }
 
 /** Uyarının değişkenleri: boş tutar (liste fiyatı yok) anahtar olarak yazılmaz, metin onu "(boş)" diye yazar */
@@ -390,7 +392,7 @@ export function dokumGirdisi(
       }
     }
     if (hucreler.every((x) => x === null)) continue;
-    satirlar.push({ no, hucreler, tarih: tarihYeri === undefined ? null : dokumTarihi(h[tarihYeri] ?? null), esit });
+    satirlar.push({ no, hucreler, tarih: tarihYeri === undefined ? null : dokumTarihi(h[tarihYeri] ?? null), esit, birlesen: [] });
   }
 
   // 1. Okunan alanları birebir aynı satırlar birleşir (ilk satır kalır)
@@ -402,6 +404,7 @@ export function dokumGirdisi(
     if (!ilk) tekil.set(k, s);
     else {
       yinelenen++;
+      ilk.birlesen.push(s.no);
       // En yeni fatura tarihi kalır (sonraki seçim için)
       if (s.tarih && (!ilk.tarih || s.tarih > ilk.tarih)) ilk.tarih = s.tarih;
     }
@@ -447,6 +450,8 @@ export function dokumGirdisi(
     kalan.push(enYeni);
     for (const s of grup) {
       if (s === enYeni) continue;
+      // Eski faturanın kendisi uyarıda yazar, onunla aynı satırlar kalan satırda
+      enYeni.birlesen.push(...s.birlesen);
       uyarilar.push(
         iceSorun("dokum_eski_fatura", {
           satir: enYeni.no,
@@ -491,6 +496,7 @@ export function dokumGirdisi(
   if (gi >= 0) notlar.push(iceSorun("dokum_kategori", { param: { bulunan: yeniKategoriler.length, bulunmayan: kalan.length - yeniKategoriler.length } }));
   if (yokSayilan.length) notlar.push(iceSorun("yok_sayilan_sutunlar", { param: { adlar: yokSayilan.slice(0, 20).join(", ") + (yokSayilan.length > 20 ? ", …" : "") } }));
 
+  const birlesenler = kalan.filter((s) => s.birlesen.length).map((s): [number, number[]] => [s.no, s.birlesen.sort((a, b) => a - b)]);
   const girdi: IceGirdi = {
     basliklar: roller.map((r) => tablo.basliklar[yer.get(r)![0]] ?? ""),
     sutunlar: roller.map(sutunAdi),
@@ -499,6 +505,7 @@ export function dokumGirdisi(
     dokum: bicim.kod,
     ...(yeniKategoriler.length ? { yeniKategoriler } : {}),
     ...(uyarilar.length ? { uyarilar } : {}),
+    ...(birlesenler.length ? { birlesenler } : {}),
   };
   if (JSON.stringify(girdi).length > ICE_GIRDI_EN_COK) return { hata: iceSorun("acilmis_cok_buyuk") };
   return { bicim, girdi };

@@ -984,7 +984,11 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     );
     assert.deepEqual(on.dosyaNotlari.find((n) => n.kod === "nokta_kayitli")?.param, { sayi: 1 }, "yalnız havlunun kayıtlı kodu noktalı");
     assert.equal(on.gruplar?.birlesen, 3, "6 satır + 3 birleşen = dosyanın 9 satırı");
-    assert.deepEqual(on.gruplar?.isaret, { tekrar: 1, barkod: 0, fiyatsiz: 0, kategorisiz: 1 }, "en yeni faturası alınan saat; öneki tabloda olmayan royal");
+    assert.deepEqual(on.gruplar?.isaret, { tekrar: 2, barkod: 0, fiyatsiz: 0, kategorisiz: 1 }, "üç faturadaki tabak ve en yeni faturası alınan saat; öneki tabloda olmayan royal");
+    assert.deepEqual(on.gruplar?.isaretli.tekrar.map((x) => [x.satir, x.nedenler.map((n) => [n.kod, n.param?.satirlar])]), [
+      [3, [["dokum_birlesen", "4, 5"]]],
+      [8, [["dokum_eski_fatura", undefined]]],
+    ]);
     assert.deepEqual(on.dosyaNotlari.find((n) => n.kod === "dokum_yinelenen")?.param, { sayi: 2 });
     assert.deepEqual(
       on.uyarilar.map((u) => [u.satir, u.kod]),

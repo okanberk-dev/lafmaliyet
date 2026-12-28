@@ -32,6 +32,7 @@ import {
   dosyaBarkoduSorunu,
   iceSorun,
   rakamAnahtari,
+  type BarkodSonucu,
   type DegisiklikSatiri,
   type IceSayilar,
   type IceSorun,
@@ -671,7 +672,10 @@ export function planla(g: PlanGirdisi): PlanVeIsaretler {
   return {
     plan: { islemler, sorunlar, sayilar, hedef },
     isaretliler: durumlar.flatMap((d) => isaretliSatir(d) ?? []),
-    noktaliKayit: durumlar.filter((d) => typeof d.s.alanlar.sku === "string" && d.hedef?.sku && noktasizStokKodu(d.hedef.sku) !== d.hedef.sku).length,
+    noktaliKayit: durumlar.filter((d) => {
+      const kayitli = d.hedef?.sku;
+      return kayitli && noktasizStokKodu(kayitli) !== kayitli && noktasizStokKodu(kayitli) === d.s.alanlar.sku;
+    }).length,
   };
 }
 
@@ -680,10 +684,14 @@ export function planla(g: PlanGirdisi): PlanVeIsaretler {
 const TEKRAR_KODLARI: ReadonlySet<IceSorunKodu> = new Set(["dosyada_cift", "ayni_urun", "dokum_eski_fatura"]);
 const FIYAT_KODLARI: ReadonlySet<IceSorunKodu> = new Set(["yeni_urun_eksik", "fiyat_sifir"]);
 
+/** Birleşen satırların numaralarından cümlede yazılanlar (sayısı hep tam) */
+const BIRLESEN_NO_EN_COK = 20;
+
 /**
- * Satırın işaretleri ya da null (işaretsiz): dosyada tekrar eden, barkodu geçersiz, aktarmadan sonra fiyatı ya da kategorisi
- * olmayan satır. Fiyat ve kategori ürünün aktarmadan sonraki halidir: boş hücre var olan ürünün değerini değiştirmez, o yüzden
- * fiyatı olan ürünün boş fiyat hücresi fiyatsız sayılmaz. Bir satır birden çok işaret alabilir; `nedenler` işaretlerin
+ * Satırın işaretleri ya da null (işaretsiz): dosyada tekrar eden (tedarikçi dökümünde öbür satırları kendisiyle birleşen satır
+ * dahil), barkodu geçersiz, aktarmadan sonra fiyatı ya da kategorisi olmayan satır. Fiyat ve kategori ürünün aktarmadan sonraki
+ * halidir: boş hücre var olan ürünün değerini değiştirmez, o yüzden fiyatı olan ürünün boş fiyat hücresi fiyatsız sayılmaz;
+ * uygulanmayan satırda kayıtlı ürün olduğu gibi kalır; ürünü belirlenemeyen satır ikisinde de sayılmaz. Bir satır birden çok işaret alabilir; `nedenler` işaretlerin
  * cümleleri (kategorisizin nedeni işaretin kendisidir)
  */
 function isaretliSatir(d: Durum): IsaretliSatir | null {
@@ -692,8 +700,14 @@ function isaretliSatir(d: Durum): IsaretliSatir | null {
   const hepsi = [...d.hatalar, ...d.uyarilar];
   const isaretler: SatirIsareti[] = [];
   const nedenler: IceSorun[] = [];
+  const durum = satirDurumu(d);
 
   const tekrar = hepsi.filter((x) => TEKRAR_KODLARI.has(x.kod));
+  const birlesen = d.s.birlesen ?? [];
+  if (birlesen.length) {
+    const satirlar = birlesen.slice(0, BIRLESEN_NO_EN_COK).join(", ") + (birlesen.length > BIRLESEN_NO_EN_COK ? ", …" : "");
+    tekrar.push(iceSorun("dokum_birlesen", { satir: d.s.satir, param: { sayi: birlesen.length, satirlar } }));
+  }
   if (tekrar.length) {
     isaretler.push("tekrar");
     nedenler.push(...tekrar);
@@ -707,22 +721,25 @@ function isaretliSatir(d: Durum): IsaretliSatir | null {
   if (okunmayan.length || b) {
     isaretler.push("barkod");
     nedenler.push(...okunmayan);
-    if (b) nedenler.push(iceSorun(b.kod, { satir: d.s.satir, sutun: "barkod", param: b.param, deger: a.barkod! }));
+    // Kod yazılmıyorsa cümle "yazılır" demez: satır uygulanmıyor ya da ürünün kayıtlı barkodu zaten bu
+    const sonuc: BarkodSonucu = durum === "uygulanmayan" ? "uygulanmaz" : d.islem && "barkod" in d.islem.sonra ? "yazilir" : "kayitli";
+    if (b) nedenler.push(iceSorun(b.kod, { satir: d.s.satir, sutun: "barkod", param: { ...b.param, sonuc }, deger: a.barkod! }));
   }
 
-  const fiyat = a.fiyat ?? P?.fiyat ?? null;
-  if (!fiyat) {
+  const yazilmaz = durum === "uygulanmayan" && P !== null;
+  const fiyat = (yazilmaz ? null : a.fiyat) ?? P?.fiyat ?? null;
+  if (d.belirli && !fiyat) {
     isaretler.push("fiyatsiz");
     nedenler.push(...hepsi.filter((x) => FIYAT_KODLARI.has(x.kod) || (x.seviye === "hata" && x.sutun === "fiyat")));
   }
 
-  const kategori = a.kategoriYolu !== undefined ? a.kategoriYolu : P ? P.kategoriYolu : (d.s.yeniKategori ?? null);
-  if (!kategori) isaretler.push("kategorisiz");
+  const kategori = a.kategoriYolu !== undefined && !yazilmaz ? a.kategoriYolu : P ? P.kategoriYolu : (d.s.yeniKategori ?? null);
+  if (d.belirli && !kategori) isaretler.push("kategorisiz");
 
   if (!isaretler.length) return null;
   return {
     satir: d.s.satir,
-    durum: satirDurumu(d),
+    durum,
     isaretler,
     ad: a.ad ?? P?.ad ?? null,
     barkod: a.barkod ?? okunmayan[0]?.deger ?? P?.barkod ?? null,

@@ -15,6 +15,7 @@ import {
   BARKOD_BICIMI_ADI,
   barkodBicimi,
   denetimKarakteriVar,
+  gs1Tutar,
   kodYaz,
   metinYaz,
   NITELIK_ADI_EN_COK,
@@ -119,6 +120,8 @@ export const ICE_SORUNLARI = {
   barkod_degisti: { seviye: "uyari", dosya: false },
   barkod_devralindi: { seviye: "uyari", dosya: false },
   dokum_eski_fatura: { seviye: "uyari", dosya: false },
+  // satır notu: yalnız tekrar edenlerin nedeninde, uyarı sayılmaz
+  dokum_birlesen: { seviye: "not", dosya: false },
 } as const satisfies Record<string, { seviye: IceSeviye; dosya: boolean }>;
 
 export type IceSorunKodu = keyof typeof ICE_SORUNLARI;
@@ -473,6 +476,8 @@ export interface IceGirdi {
   yeniKategoriler?: [number, string][];
   /** Dökümün ön geçişinin satır uyarıları (en yeni fatura seçildi) */
   uyarilar?: IceSorun[];
+  /** Dökümde birleşen satırlar: [kalan satır no, ona katılan satırların numaraları]; bu alandan önceki taslakta yok */
+  birlesenler?: [number, number[]][];
 }
 
 /**
@@ -694,20 +699,28 @@ export function bilimselGosterimMi(kod: string): boolean {
 }
 const PANEL_NO_EN_COK = 2_147_483_647;
 
+/** Dosyadaki barkodun satırı durdurmayan sorunları (`dosyaBarkoduSorunu`) */
+export const BARKOD_SORUNLARI = ["barkod_saglama", "barkod_rakam_degil", "barkod_hane"] as const;
+export type BarkodSorunu = (typeof BARKOD_SORUNLARI)[number];
+/** Sorunlu kodun satırda ne olacağı: yazılır, ürünün kayıtlı barkodu zaten bu ya da satır uygulanmıyor (`param.sonuc`; yoksa yazılır) */
+export type BarkodSonucu = "yazilir" | "kayitli" | "uygulanmaz";
+
 /** Paketin üstündeki barkod numarasının hane sayıları: EAN-8, UPC-A, EAN-13 ve koli kodu (ITF-14) */
 const BARKOD_HANELERI: ReadonlySet<number> = new Set([8, 12, 13, 14]);
 
 /**
  * Dosyadaki barkodun sorunu (satırı durdurmaz) ya da null: harf ya da işaret taşıyan kod (tedarikçinin iç kodu barkod sütununa
  * girmiş olabilir), barkod uzunluğunda olmayan sayı, sağlama hanesi tutmayan numara. Üçü de reddedilmez: okuyucular ve kasa her
- * kodu olduğu gibi okur (Code 128), mağazanın kendi bastığı etiket harfli ya da kısa olabilir. Uyarı dosyaya özeldir; ürün
+ * kodu olduğu gibi okur (Code 128), mağazanın kendi bastığı etiket harfli ya da kısa olabilir. Koli kodunun (14 hane) sağlaması
+ * da burada denetlenir: telefonun kamerası sağlaması tutmayanı okumaz. Uyarı dosyaya özeldir; ürün
  * formu yalnız sağlamayı söyler (katalog.ts `barkodUyarisi`)
  */
-export function dosyaBarkoduSorunu(kod: string): { kod: "barkod_saglama" | "barkod_rakam_degil" | "barkod_hane"; param?: Record<string, string | number> } | null {
+export function dosyaBarkoduSorunu(kod: string): { kod: BarkodSorunu; param?: Record<string, string | number> } | null {
   if (!/^\d+$/.test(kod)) return { kod: "barkod_rakam_degil" };
   if (!BARKOD_HANELERI.has(kod.length)) return { kod: "barkod_hane", param: { hane: kod.length } };
+  // dil-sabit: sağlaması denetlenen kodun biçimi hep GS1 adıdır (EAN-13, UPC-A, EAN-8, ITF-14)
+  if (kod.length === 14) return gs1Tutar(kod) ? null : { kod: "barkod_saglama", param: { bicim: "ITF-14" } };
   const b = barkodBicimi(kod);
-  // dil-sabit: sağlaması denetlenen kodun biçimi hep GS1 adıdır (EAN-13, UPC-A, EAN-8)
   return b.saglama === false ? { kod: "barkod_saglama", param: { bicim: BARKOD_BICIMI_ADI[b.bicim] } } : null;
 }
 
@@ -829,6 +842,8 @@ export interface OkunanSatir {
   sorunlar: IceSorun[];
   /** Yalnız yeni ürüne yazılan kategori (tedarikçi dökümü; güncellemede okunmaz) */
   yeniKategori?: string;
+  /** Bu satırla birleşen öbür satırların numaraları (tedarikçi dökümü) */
+  birlesen?: number[];
 }
 
 /**
@@ -859,11 +874,12 @@ export function satirOku(ham: readonly [number, readonly HamHucre[]], sutunlar: 
 
 /**
  * Taslağın girdisinin okunan satırları (önizleme, yeniden önizleme ve uygulama aynı biçimde): her satır `satirOku`'dan geçer;
- * tedarikçi dökümünde satıra yeni ürünün kategorisi ve ön geçişin uyarıları eklenir. Dökümsüz girdide sonuç `satirOku`'nun
+ * tedarikçi dökümünde satıra yeni ürünün kategorisi, ön geçişin uyarıları ve onunla birleşen satırlar eklenir. Dökümsüz girdide sonuç `satirOku`'nun
  * kendisidir
  */
 export function girdiOku(girdi: IceGirdi, sutunlar: readonly (SutunTanimi | null)[], ctx: HucreBaglami): OkunanSatir[] {
   const kategori = new Map(girdi.yeniKategoriler ?? []);
+  const birlesen = new Map(girdi.birlesenler ?? []);
   const uyari = new Map<number, IceSorun[]>();
   for (const u of girdi.uyarilar ?? []) if (u.satir != null) uyari.set(u.satir, [...(uyari.get(u.satir) ?? []), u]);
   return girdi.satirlar.map((r) => {
@@ -872,6 +888,8 @@ export function girdiOku(girdi: IceGirdi, sutunlar: readonly (SutunTanimi | null
     if (k !== undefined) o.yeniKategori = k;
     const u = uyari.get(r[0]);
     if (u) o.sorunlar.push(...u);
+    const b = birlesen.get(r[0]);
+    if (b) o.birlesen = b;
     return o;
   });
 }
