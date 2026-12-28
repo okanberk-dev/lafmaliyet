@@ -657,7 +657,7 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
 - **O gün yapılamayan sabah işi gün içinde yeniden çalışır** (`src/server/jobs/telafi.ts`, kuralı `src/lib/gunluk-telafi.ts`).
   Yeni bir zamanlayıcı yoktur: zaten gelen bir istek yanıttan sonra bakar (kasaların 10 dakikalık bağlantı sorusu, açık panel
   sekmesi, kontrol listesi işi). 09:30–21:00 arasında, bugünkü sabah işi hiç çalışmadıysa, yarıda kesildiyse ya da
-  veritabanı kesikken bir adımı düştüyse panel kendi `/api/cron/gunluk` adresini çağırır (`APP_URL`, `CRON_SECRET`). Günde en çok
+  veritabanı kesikken bir adımı (günlük yedek dahil) düştüyse panel kendi `/api/cron/gunluk` adresini çağırır (`APP_URL`, `CRON_SECRET`). Günde en çok
   üç kez, en az yarım saat arayla (`integration_state` › `gunluk_telafi`). Paraşüt işinin ayrı telafisi yok: sabah işi o
   gün eşitlenmemiş hesabı kendisi eşitler. Bu denemeler Günlük işler'e ayrı çalışma olarak düşer; başarılı olunca "çalışmadı"
   uyarısı kalkar.

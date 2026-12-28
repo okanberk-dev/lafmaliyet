@@ -1,4 +1,4 @@
-// Panel günlerce kapalı kaldıktan sonra karaoke eşitlemesi (docs/KARAOKE.md › Eşitleme), gerçek Postgres'te ve sitenin
+// Panel günlerce kapalı kaldıktan sonra karaoke eşitlemesi (docs/KARAOKE.md › Çekilen günler), gerçek Postgres'te ve sitenin
 // sahte ucuyla: kaçan günlerin rezervasyonları gelir (geçmiştekiler zil çalmadan, gelecekteki her yeni rezervasyon gibi),
 // kesintide sitede silinen kalkar, iptal ve iade işlenir, "Gelmedi" işareti ve sayaç durur; pencerenin dışındaki satıra
 // dokunulmaz. Olağan günde siteye giden istek bugünkünün aynısıdır.

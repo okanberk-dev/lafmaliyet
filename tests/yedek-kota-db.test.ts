@@ -230,6 +230,18 @@ describe("Otomatik yedek ve veritabanı kotası (veritabanında)", { skip: !SERV
     }
   });
 
+  test("yedek alınırken veritabanı bağlantısı koparsa kesinti sayılır (sabah işi gün içinde yeniden çalışır); deponun hatası sayılmaz", async () => {
+    const { kesintiSayisi } = await import("../src/server/db/kapali");
+    const once = kesintiSayisi();
+    // Yedek veritabanını doğrudan istemciden okur: yalnız o kopar, öteki sorgular çalışır
+    const kopuk = Object.assign(Object.create(db) as DB, { $client: { reserve: async () => Promise.reject(Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" })) } });
+    assert.deepEqual(await auto.runAutoBackup(tr("2026-11-24 08:05"), { db: kopuk, store: memoryBackupStore() }), { status: "error", error: "write CONNECTION_CLOSED" });
+    assert.equal(kesintiSayisi(), once + 1);
+    const depo: BackupStore = { ...memoryBackupStore(), list: async () => Promise.reject(new Error("Blob: 503")) };
+    assert.equal((await auto.runAutoBackup(tr("2026-11-24 08:05"), { db, store: depo })).status, "error");
+    assert.equal(kesintiSayisi(), once + 1);
+  });
+
   // ------------------------------------------------------------------ Veritabanı kotası
 
   test("boyut pg_database_size'dan; kota DB_QUOTA_MB'den (varsayılan 512)", async () => {

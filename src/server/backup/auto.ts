@@ -25,6 +25,7 @@ import { backupSummaryText } from "@/lib/backup/format";
 import type { Dil } from "@/lib/dil";
 import { logActivity } from "@/server/actions/log";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { kapaliIsaretle } from "@/server/db/kapali";
 import { open, seal } from "@/server/secret-box";
 
 import { appVersion, backupLines, type BackupSummary } from "./core";
@@ -118,6 +119,9 @@ export async function runAutoBackup(now = new Date(), opts: { db?: DB; store?: B
     await logActivity(null, "Otomatik yedek alındı", `${backupSummaryText({ tables, rows: summary.rows, bytes: bytes.byteLength, documents: false, docCount: 0 })}${deleted ? ` · ${deleted} eski yedek silindi` : ""}`);
     return { status: "ok", name, bytes: bytes.byteLength, rows: summary.rows, tables, deleted };
   } catch (e) {
+    // Yedek veritabanını doğrudan istemciden okur (db/index.ts onu sarmaz): kopan bağlantı burada sayılır, sabah işi gün içinde
+    // yeniden çalışır (src/server/jobs/telafi.ts)
+    kapaliIsaretle(e);
     const error = (e as Error).message || "bilinmeyen hata";
     console.error("[yedek] otomatik yedek alınamadı", e);
     await saveAutoBackupState(db, { lastAttemptAt: now.toISOString(), lastError: error.slice(0, 300), lastOk: prev?.lastOk ?? (await readAutoBackupState(db).catch(() => null))?.lastOk ?? null }).catch(() => {});
