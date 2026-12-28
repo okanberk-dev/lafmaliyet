@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.187.2 (28 Aralık 2026)
+
+- Yabancı para birimli şubede, adıyla açılan tedarikçi sayfasındaki şube düğmeleri artık "Sayfa bulunamadı" yerine tedarikçiyi açar.
+- Bugün ekranında iş sayısı çok olunca sayfa telefonda yana taşmaz.
+- Yardım sayfası açılırken Hata kaydı'na yersiz hata yazılmaz; sayfa daha hafif açılır.
+
 ## 0.187.1 (28 Aralık 2026)
 
 - Panel veritabanına bağlanamadığında ekran artık nedenini söyler: aylık kullanım hakkı mı doldu, adrese mi ulaşılamıyor, çok mu bağlantı var. Giriş ekranı da söyler; kayıtlarınızın yerinde durduğunu yazar.

@@ -9,6 +9,10 @@ import { test } from "node:test";
 
 import { openFor, stepTo } from "../src/components/ui/faq-chat";
 
+import { istemciKancalari } from "./helpers/sunucu-cizimi";
+
+istemciKancalari("/panel/yardim");
+
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const CHAT = read("src/components/ui/faq-chat.tsx");
 const SEARCH = read("src/app/panel/yardim/faq-search.tsx");
@@ -92,29 +96,29 @@ test("panel uyarlaması: belirteçler, 44 px dokunma, sakin hareket; rare-ui'nin
   assert.doesNotMatch(CHAT, /#[0-9a-f]{3,8}\b/i);
 });
 
-test("Yardım: iki sayfanın listesi sohbet SSS'i; arama, grup başlığı, bağlantılar ve Suspense yedeği yerinde", () => {
+test("Yardım: iki sayfanın listesi sohbet SSS'i; arama, grup başlığı ve bağlantılar yerinde, liste sayfada bir kez", () => {
   assert.match(SEARCH, /import \{ FaqChat, openFor \} from "@\/components\/ui\/faq-chat"/);
   assert.doesNotMatch(SEARCH, /BouncyAccordion/);
   assert.match(SEARCH, /<h3 [^>]*>\{g\.title\}<\/h3>/);
   assert.match(SEARCH, /matches\(`\$\{g\.title\} \$\{f\.title\} \$\{f\.text\}`, q\)/);
-  assert.match(SEARCH, /export function HelpFaqFallback/);
   // Cevabın altındaki bağlantılar cevap balonunun içinde
   assert.match(BUILD, /<GoLinks links=\{f\.links\} \/>/);
-  for (const p of ["src/app/panel/yardim/page.tsx", "src/app/panel/yardim/personel/page.tsx"]) {
-    // Liste okuyanın kasasına göre istekte kurulur (src/app/panel/yardim/kasa-metni.tsx): yerel `faq`
-    assert.match(read(p), /<Suspense fallback=\{<HelpFaqFallback groups=\{faq\}(?: metin=\{ortak\?\.arama\})? \/>\}>\s*<HelpFaq groups=\{faq\}(?: metin=\{ortak\?\.arama\})? \/>/, p);
+  for (const p of ["src/app/panel/yardim/page.tsx", "src/app/panel/yardim/personel/page.tsx", "src/app/panel/yardim/magaza-yardim.tsx"]) {
+    // Liste okuyanın kasasına göre istekte kurulur (src/app/panel/yardim/kasa-metni.tsx): yerel `faq`. Kendi Suspense'i ve
+    // yedeği yok: sayfanın iskeleti bekler (tests/yukleme-yedegi.test.ts)
+    assert.match(read(p), /<CardContent>\s*<HelpFaq groups=\{faq\}(?: metin=\{(?:ortak\?|t)\.arama\})? \/>\s*<\/CardContent>/, p);
   }
 });
 
-test("personelin Yardım'ı: yedek liste (sunucu HTML'i) her soruyu yazar, açık cevap bağlantılarıyla balonda", async () => {
+test("personelin Yardım'ı: liste (sunucu HTML'i) her soruyu yazar, açık cevap bağlantılarıyla balonda", async () => {
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { createElement } = await import("react");
   const { buildFaq } = await import("../src/app/panel/yardim/faq-build");
-  const { HelpFaqFallback } = await import("../src/app/panel/yardim/faq-search");
+  const { HelpFaq } = await import("../src/app/panel/yardim/faq-search");
   const { STAFF_FAQ_GROUPS, staffPathText } = await import("../src/app/panel/yardim/personel/content");
   const groups = buildFaq(STAFF_FAQ_GROUPS, staffPathText);
   const unescape = (s: string) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-  const html = unescape(renderToStaticMarkup(createElement(HelpFaqFallback, { groups })));
+  const html = unescape(renderToStaticMarkup(createElement(HelpFaq, { groups })));
   for (const g of groups) {
     assert.ok(html.includes(g.title), g.title);
     for (const f of g.items) {

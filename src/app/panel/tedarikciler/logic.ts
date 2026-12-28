@@ -809,6 +809,18 @@ export function assignSlugs(keys: readonly string[]): Map<string, string> {
 export const supplierHref = (slug: string) => `/panel/tedarikciler/${slug}`;
 
 /**
+ * Adresteki tedarikçi (`adres`: çözülmüş parça, src/lib/adres-parcasi.ts). Önce listedeki parça; yoksa tedarikçinin adı
+ * ("marina süt aş"), sonra adlarından birinin parçası (eski adres: kartsız tedarikçinin parçası adlarının en küçüğünden
+ * gelir; vergi noyla başka bir ad katılınca ya da tedarikçi başkasında toplanınca değişir). Ad parçadan önce bakılır:
+ * "sütaş" ile "sutas" ayrı tedarikçiyse ad kendi tedarikçisini açar. Sayfa listedeki parçaya yönlendirir
+ */
+export function supplierAtAddress<G extends { slug: string; keys: readonly string[] }>(groups: readonly G[], adres: string): G | null {
+  const slug = adres.toLowerCase();
+  const key = supplierMatchKey(adres);
+  return groups.find((g) => g.slug === slug) ?? groups.find((g) => g.keys.includes(key)) ?? groups.find((g) => g.keys.some((k) => supplierSlug(k) === slug)) ?? null;
+}
+
+/**
  * Kartın diğer adı olabilecek kartsız adlar (aynı firmanın faturalarda farklı yazılmış adı). `same` iki adın aynı
  * firmayı gösterip göstermediğine karar verir (sunucuda Paraşüt eşleştirmesindeki sameSupplier).
  */

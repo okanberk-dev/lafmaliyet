@@ -9,6 +9,7 @@ import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
+import { adresParcasi } from "@/lib/adres-parcasi";
 import { costBranchFormDefault, defaultTill, sortBranches, tillBranches, tillRowsInScope } from "@/lib/branches";
 import { invoiceBranchOptions } from "@/lib/invoice-branch";
 import { ignoredSuppliers } from "@/server/parasut/sync";
@@ -28,7 +29,7 @@ import { anyParasutConfigured } from "@/server/parasut/accounts";
 import { sameSupplier } from "@/server/parasut/mapping";
 
 import { accountBreakdowns } from "../breakdowns";
-import { aliasCandidates, isHiddenSupplier, sharedTaxNotes, supplierHref, supplierSlug, taxNameIndex } from "../logic";
+import { aliasCandidates, isHiddenSupplier, sharedTaxNotes, supplierAtAddress, supplierHref, taxNameIndex } from "../logic";
 import { SharedCariNotice } from "../shared-cari";
 import { CountUp } from "../suppliers-client";
 import { SupplierClient } from "./supplier-client";
@@ -66,22 +67,13 @@ export default function SupplierPage({ params }: PageProps<"/panel/tedarikciler/
   );
 }
 
-/** Adresteki parça: tarayıcı Türkçe karakterli yazılmış parçayı kodlanmış gönderebilir */
-function slugOf(raw: string): string {
-  try {
-    return decodeURIComponent(raw).toLowerCase();
-  } catch {
-    return raw.toLowerCase();
-  }
-}
-
 async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikciler/[cari]">["params"] }) {
   await requireAdmin("isletme");
-  const { cari } = await params;
+  const adres = adresParcasi((await params).cari);
   // Cari işletme genelidir ve Türk lirasıyla tutulur (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kapalı
-  const kapali = await tipKapisi(`/panel/tedarikciler/${encodeURIComponent(cari)}`, { admin: true });
+  const kapali = await tipKapisi(`/panel/tedarikciler/${encodeURIComponent(adres)}`, { admin: true });
   if (kapali) {
-    return <KapaliEkran path={`/panel/tedarikciler/${encodeURIComponent(cari)}`} baslik={<PageHeader path="/panel/tedarikciler" title="Tedarikçi" />} kart={kapali} />;
+    return <KapaliEkran path={`/panel/tedarikciler/${encodeURIComponent(adres)}`} baslik={<PageHeader path="/panel/tedarikciler" title="Tedarikçi" />} kart={kapali} />;
   }
   // Tedarikçi bakiyeleri alanı (şube ayrımı parça 4): şube kipinde özet kartları ve fatura listesi şubenin ve işletme
   // genelinin faturalarıyla, faturasız borç ve hesaptaki para "İşletme geneli" satırında; cari hareketleri ve ekstre
@@ -89,15 +81,9 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
   // şube-ayrımı: alan.tedarikciler
   const area = await areaScope("tedarikciler");
   const { today, termDays: defaultTermDays, groups } = await loadSupplierLedger(area, { keepAll: true });
-  const slug = slugOf(cari);
-  const g = groups.find((x) => x.slug === slug);
-  if (!g) {
-    // Eski adres: kartsız tedarikçinin adresi anahtarından (adlarının en küçüğünden) gelir; vergi noyla başka bir ad
-    // katılınca ya da tedarikçi başka bir tedarikçide toplanınca değişir. Adlarından birinin adresiyse oraya gider
-    const moved = groups.find((x) => x.keys.some((k) => supplierSlug(k) === slug));
-    if (moved) redirect(supplierHref(moved.slug));
-    notFound();
-  }
+  const g = supplierAtAddress(groups, adres);
+  if (!g) notFound();
+  if (g.slug !== adres.toLowerCase()) redirect(supplierHref(g.slug));
   // İşletme geneli kayıtlar "Yalnız not" kipinde (şube ayrımı 2): sayfanın istemciye giden verisinde işletme geneli fatura,
   // faturasız borç ve onlara sayılan ödemeler yok; yalnız şubenin faturaları ve onlara bağlı kayıtlar (tutar ve ad gitmez)
   const noteOnly = g.shared?.hidden !== undefined;
