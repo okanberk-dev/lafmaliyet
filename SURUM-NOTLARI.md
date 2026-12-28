@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.187.1 (28 Aralık 2026)
+
+- Panel veritabanına bağlanamadığında ekran artık nedenini söyler: aylık kullanım hakkı mı doldu, adrese mi ulaşılamıyor, çok mu bağlantı var. Giriş ekranı da söyler; kayıtlarınızın yerinde durduğunu yazar.
+- Bu ekran açık kaldıkça veritabanını kendiliğinden yoklar ve açılınca sayfayı geri getirir; yazdığınız adres silinmez.
+- Veritabanı kapalıyken kasaya artık "anahtar tanımlı değil" denmez; kasa bunun geçici olduğunu anlar ve gönderecekleri kuyrukta bekler.
+- Veritabanı kapalıyken QR menüde müşteri yalnız "Menü şu an açılamıyor" yazısını görür.
+
 ## 0.187.0 (28 Aralık 2026)
 
 - Panel asistanı artık var olan hatırlatıcıyı da değiştirir, erteler ve kapatır; sabit giderden hatırlatıcı açar. "Kirayı 5'ine al" ya da "elektriği bir hafta ertele" demeniz yeter: eski ve yeni değeri yan yana gösterir, siz düğmeye basmadan hiçbir şey yazmaz.
