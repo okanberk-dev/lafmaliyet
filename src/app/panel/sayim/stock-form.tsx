@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import Link from "next/link";
-import { unstable_isUnrecognizedActionError, unstable_rethrow, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   memo,
   useCallback,
@@ -59,7 +59,7 @@ import type { BreakdownGroup } from "@/lib/breakdown";
 import { COUNT_UNITS, DEFAULT_SETTINGS } from "@/lib/constants";
 import { nameKey, type CountGroupOption } from "@/lib/count-item";
 import { cn } from "@/lib/utils";
-import { actionErrorText } from "@/components/ui/action-error";
+import { cevrimdisi } from "@/lib/uyari/siniflandir";
 import { saveStockCounts, saveStockExtras } from "@/server/actions/stock";
 
 import { saveStaffStockExtras } from "./actions";
@@ -113,6 +113,7 @@ import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { okunanMiktar } from "@/lib/dil/okunan-miktar";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { sayimFormMetin } from "./form-metin";
+import { sayimKayitHatasi, type KayitAdimi } from "./kayit-hatasi";
 
 export interface FormLine extends CountLineValue {
   name: string;
@@ -1844,28 +1845,12 @@ export function StockCountForm({
     if (!confirmed && (unchecked || unusual.length)) return setSaveCheck({ prefilled: unchecked, unusual });
     setSaveCheck(null);
     setBusy(true);
-    /** Hangi adım kaydoldu: sayımlar kaydedilip ek kalemler düşerse "Kaydedilemedi" denmez */
-    const step = { counts: false };
+    const adim: KayitAdimi = { sayim: false, gitmedi: false };
     try {
-      await persist(step);
+      await persist(adim);
     } catch (e) {
-      unstable_rethrow(e);
-      const partial = step.counts ? soz.form.kalemlerinSayimiKaydedildiEk : "";
-      if (unstable_isUnrecognizedActionError(e)) {
-        // Panel yeniden yayınlandı, sayfa eski: yeniden denemek hep düşer, yenilemek gerekir (taslak bu cihazda durur)
-        toast.error(actionErrorText(e, step.counts ? "oku" : "kayit"), {
-          description: soz.form.yazdiklarinizBuCihazdaDuruyor(partial),
-          duration: 30_000,
-          action: { label: soz.form.yenile, onClick: () => window.location.reload() },
-        });
-      } else {
-        // Ağ kesildi ya da sunucu o an yanıt vermedi: yazılanlar ekranda (ve taslakta) duruyor
-        toast.error(step.counts ? soz.form.sayimKaydedildiEkKalemler : soz.form.kaydedilemediBaglantiYokGibi, {
-          description: soz.form.yazdiklarinizBuCihazdaDuruyor2,
-          duration: 15_000,
-          action: { label: soz.form.tekrarDene, onClick: () => void saveRef.current(true) },
-        });
-      }
+      const { baslik, secenek } = sayimKayitHatasi(e, adim, soz.form, { yenile: () => window.location.reload(), yeniden: () => void saveRef.current(true) });
+      toast.error(baslik, secenek);
     } finally {
       setBusy(false);
     }
@@ -1873,22 +1858,24 @@ export function StockCountForm({
 
   // Kayıtlar formun gösterdiği şubeye iner (branchId; sunucu doğrular, formCountBranch): başka sekmede seçici değişse de
   // bu sayım öbür şubeye yazılmaz
-  async function persist(step: { counts: boolean }) {
+  async function persist(adim: KayitAdimi) {
     const lineCount = changedLines.length;
     if (lineCount) {
+      adim.gitmedi = cevrimdisi();
       const res = await saveStockCounts(
         month,
         changedLines.map((l) => ({ ingredientId: l.id, qty: qtyOf(l), base: l.qty })),
         branchId,
       );
       if (!res.ok) return void toast.error(res.error, { duration: 12_000 });
-      step.counts = true;
+      adim.sayim = true;
     }
     // Formun gördüğü ek kalem listesi: arada başkası kaydettiyse sunucu yazmaz (sayımlardaki base gibi)
     const base = extrasBase(initialExtras);
     if (extrasDirty) {
       const clean = filledExtras.map((e) => ({ name: e.name.trim(), unit: e.unit.trim().toLocaleUpperCase("tr-TR") || "ADET", qty: extraQty(e, dil) ?? 0 })); // dil-sabit: birimin kaydı
       const partial = lineCount ? soz.form.kalemlerinSayimiKaydedildiEk2 : undefined;
+      adim.gitmedi = cevrimdisi();
       if (isAdmin) {
         const prices = filledExtras.map((e) => extraPrice(e, dil) ?? 0);
         const ex = await saveStockExtras(
