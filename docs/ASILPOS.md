@@ -2939,8 +2939,8 @@ işlemde):
   **Boş liste koruması** (`aynaSilebilir`, bütün yollarda aynı kural): kapsamın satırı hiç yoksa hiçbir şey silinmez
   (tam çekmede liste boşsa; şube fiyatı yazımının yanıtında ve kalemin bağlanmasında kopyada o kalemin hiç satırı yoksa):
   sitenin veritabanı ya da kopya boş veya yanlış olabilir (ör. boş liste kopyayı boşalttıktan sonra yeniden bağlanan kalem
-  aynasını, geçmiş anlarıyla, kaybederdi). Bedeli: bir kalemin son satırının iptali aynadan yazımın yanıtıyla değil,
-  sonraki tam çekmeyle düşer. **Panelin satırı (`source = 'panel'`) hiçbir yolda ezilmez ve silinmez** (Fiyatlar ›
+  aynasını, geçmiş anlarıyla, kaybederdi). Tek istisna panelin kendi iptali: sitenin kabul
+  ettiği iptalin satırı, kalemin başka satırı kalmasa da silinir (yoksa iptal edilen fiyat satılırdı). **Panelin satırı (`source = 'panel'`) hiçbir yolda ezilmez ve silinmez** (Fiyatlar ›
   Geçmiş onu okur; yürürlüktekiler geçmişte kalır). Aynı anda panel satırı varsa (kalem bağsızken yazılmış; bağlı
   kalemde menü ucu okumaz) sitenin satırı bir milisaniye sonrasına yazılır (`AYNA_YAN_AN_MS`; birincil anahtar
   (kalem, şube, an) iki satıra izin vermez): bağlı kalemin okuyucusu (`loadBranchMenu`) yalnız sitenin satırlarını okuduğu
