@@ -116,6 +116,11 @@ test("atılan eylem: 'Kaydedilmedi' yalnız istek gitmeden önce de çevrimdış
   assert.equal((k.liste[0].action as { label?: string }).label, "Yenile");
   assert.equal(dugmesi(k.liste[0].cancel)?.kod, "P-204", "Yenile yerinde, Kopyala yanında");
 
+  // Yeni kayıt açan eylem: sonucu belirsizdir, metni aynı; kodu, Kopyala'sı ve "Yenile"si var, süresi dolunca kaybolmaz
+  await tryAction(() => Promise.reject(new TypeError("Failed to fetch")), { maybeSaved: true });
+  assert.equal(await son(), "Bağlantı koptu; kayıt yapılmış olabilir. Sayfayı yenileyip kontrol edin, sonra yeniden deneyin. (P-202)");
+  assert.deepEqual([k.liste[0].type, k.liste[0].duration, (k.liste[0].action as { label?: string }).label, dugmesi(k.liste[0].cancel)?.kod], ["warning", Infinity, "Yenile", "P-202"]);
+
   // Sunucuda oluşan hata: numarası bildirimde
   await tryAction(() => Promise.reject(Object.assign(new Error("gizli ileti"), { digest: "2801426190" })));
   assert.equal(await son(), P900("2801426190"));

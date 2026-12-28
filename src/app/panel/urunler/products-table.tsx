@@ -308,7 +308,7 @@ function PriceCell({ row, className, siteVisible = true }: { row: ProductRow; cl
     }
     const v = parseNumberTR(value);
     if (v === null || v < 0) {
-      toast.error("Geçerli bir fiyat girin (ör. 185 ya da 185,50)");
+      toast.error("Geçerli bir fiyat girin (ör. 185 ya da 185,50)"); // uyari-kodsuz: form
       setValue(priceText(last));
       return;
     }

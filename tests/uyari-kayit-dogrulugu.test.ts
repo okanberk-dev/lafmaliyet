@@ -6,11 +6,17 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { afterEach, before, test } from "node:test";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { toast } from "sonner";
 
 import type { RunForm as RunFormTuru } from "../src/app/panel/kontrol/[id]/run-form";
 import { sayimFormMetin } from "../src/app/panel/sayim/form-metin";
 import { sayimKayitHatasi } from "../src/app/panel/sayim/kayit-hatasi";
+import { eylemSonucu } from "../src/components/ui/action-error";
+import type { Uyari as UyariTuru } from "../src/components/magaza/sayim-bitir";
+import { depoBolumuHatasi } from "../src/lib/perakende/depo-bolumu-metin";
+import { hataGoster } from "../src/lib/perakende/urun-metin";
 import { uyariOku } from "../src/lib/uyari/cumle";
 import { sahne, sahteOrtam, type SahteOrtam } from "./helpers/kanca-sahnesi";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
@@ -25,9 +31,13 @@ const sunucu = { satir: 0, cevap: async (): Promise<unknown> => ({ ok: true, dat
 stub("server-only", {});
 stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ push() {}, replace() {}, refresh() {}, prefetch() {}, back() {} }) });
 stub("../src/server/actions/checklists", { answerChecklistItem: () => sunucu.cevap() });
+stub("../src/server/actions/bolum-sayimi", {});
+stub("../src/server/actions/stok-belgesi", {});
 let RunForm: typeof RunFormTuru;
+let Uyari: typeof UyariTuru;
 before(async () => {
   ({ RunForm } = await import("../src/app/panel/kontrol/[id]/run-form"));
+  ({ Uyari } = await import("../src/components/magaza/sayim-bitir"));
 });
 
 let ortam: SahteOrtam | null = null;
@@ -83,27 +93,27 @@ test("stok sayımı: atılan kaydın bildirimi neyin yazıldığını söyler; b
   const kopuk = new TypeError("Failed to fetch");
 
   const belirsiz = hata(kopuk, { sayim: false, gitmedi: false });
-  assert.match(belirsiz.baslik, /yapılmış olabilir.*\(P-202\)$/);
+  assert.match(belirsiz.error, /yapılmış olabilir.*\(P-202\)$/);
   assert.equal(belirsiz.secenek.description, soz.yazdiklarinizBuCihazdaDuruyor);
   belirsiz.secenek.action.onClick();
 
   nav.onLine = false;
   const gitmedi = hata(kopuk, { sayim: false, gitmedi: true });
-  assert.match(gitmedi.baslik, /^Kaydedilmedi: .*\(P-201\)$/);
+  assert.match(gitmedi.error, /^Kaydedilmedi: .*\(P-201\)$/);
   // Çevrimdışıyken başlayan istek, sonra internet geldi: gitmiş olabilir
   nav.onLine = true;
-  assert.match(hata(kopuk, { sayim: false, gitmedi: true }).baslik, /\(P-202\)$/);
+  assert.match(hata(kopuk, { sayim: false, gitmedi: true }).error, /\(P-202\)$/);
 
   // Sayım yazıldı, ek kalemlerin yanıtı gelmedi: başlık yazılanı, açıklama kalanı; kod açıklamanın sonunda (Kopyala oradan)
   const ek = hata(kopuk, { sayim: true, gitmedi: false });
-  assert.equal(ek.baslik, "Kalemlerin sayımı kaydedildi, ek kalemlerde sorun çıktı");
+  assert.equal(ek.error, "Kalemlerin sayımı kaydedildi, ek kalemlerde sorun çıktı");
   assert.ok(ek.secenek.description.startsWith(soz.yazdiklarinizBuCihazdaDuruyor));
   assert.match(ek.secenek.description, /Panelden yanıt gelmedi; kayıt yapılmış olabilir.*\(P-202\)$/);
   assert.equal(uyariOku(ek.secenek.description)?.kod, "P-202");
 
   // Sayfa eski: yeniden denemek hep düşer, düğme yeniler
   const eski = hata(Object.assign(new Error("x"), { name: "UnrecognizedActionError" }), { sayim: false, gitmedi: false });
-  assert.match(eski.baslik, /^Kaydedilmedi: panel güncellendi.*\(P-204\)$/);
+  assert.match(eski.error, /^Kaydedilmedi: panel güncellendi.*\(P-204\)$/);
   assert.equal(eski.secenek.action.label, "Yenile");
   eski.secenek.action.onClick();
   assert.deepEqual(cagri, ["yeniden", "yenile"]);
@@ -113,4 +123,38 @@ test("sayım formu bildirimini oradan kurar", () => {
   const form = yalinKaynak("src/app/panel/sayim/stock-form.tsx");
   assert.match(form, /sayimKayitHatasi\(e, adim, soz\.form, /);
   assert.doesNotMatch(yalinKaynak("src/app/panel/sayim/form-metin.ts"), /bağlantı yok gibi/);
+});
+
+test("hatasını kendi satırında gösteren ekran: atılan eylem de sonuç olur, 'yapılmış olabilir' der; mağazanın dilinde", async () => {
+  const nav = kur(true);
+  assert.deepEqual(await eylemSonucu(async () => ({ ok: true as const, data: 5 }), "kayit"), { ok: true, data: 5 });
+  assert.deepEqual(await eylemSonucu(async () => ({ ok: false as const, error: "Bu sayım kapandı" }), "kayit"), { ok: false, error: "Bu sayım kapandı" });
+  const kopan = () => Promise.reject<{ ok: true }>(new TypeError("Failed to fetch"));
+  const yazan = await eylemSonucu(kopan, "kayit");
+  assert.ok(!yazan.ok);
+  assert.match(yazan.error, /yapılmış olabilir.*\(P-202\)$/);
+  const okuyan = await eylemSonucu(kopan, "oku");
+  assert.ok(!okuyan.ok && /\(P-202\)$/.test(okuyan.error) && !/yapılmış olabilir/.test(okuyan.error));
+  // İngilizce mağaza, Türkçe sayfa: aynı uyarı İngilizce, kodu aynı
+  for (const en of [hataGoster(yazan.error, "en", "tr"), depoBolumuHatasi("en", yazan.error)]) assert.match(en, /^No answer from the panel; .*\(P-202\)$/);
+  nav.onLine = false;
+  const gitmeyen = await eylemSonucu(kopan, "kayit");
+  assert.ok(!gitmeyen.ok && /^Kaydedilmedi: .*\(P-201\)$/.test(gitmeyen.error));
+  // Satırın altında Kopyala; kodsuz satırda yok
+  const ciz = (metin: string) => renderToStaticMarkup(createElement(Uyari, { ton: "bad", alert: true, children: metin }));
+  assert.match(ciz(yazan.error), /role="alert"[^]*\(P-202\)[^]*data-kopyala/);
+  assert.doesNotMatch(ciz("Sayılacak bölüm seçin"), /data-kopyala/);
+});
+
+test("mağaza sayımı: yanıtı gelmeyen yazma 'toplanamadı' ya da 'değiştirilemedi' demez", () => {
+  for (const [f, eylemler] of [
+    ["sayim-topla.tsx", ["sayimToplamasiOnizle", "sayimlariTopla"]],
+    ["toplama-belgesi.tsx", ["stokSayiminiOnayla"]],
+    ["sayim-ac-formu.tsx", ["magazaBolumuEkle"]],
+    ["sayim-ekrani.tsx", ["magazaDepoBolumuKaydet"]],
+  ] as const) {
+    const kaynak = yalinKaynak(`src/components/magaza/${f}`);
+    for (const e of eylemler) assert.match(kaynak, new RegExp(`eylemSonucu\\(\\(\\) => ${e}\\(`), `${f}: ${e}`);
+  }
+  assert.match(yalinKaynak("src/components/magaza/sayim-ekrani.tsx"), /sayimYazimi\.current\.then\(\(\) => eylemSonucu\(is, "kayit"\)\)/);
 });

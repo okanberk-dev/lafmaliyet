@@ -231,13 +231,12 @@ export function Dialog({
         "m-auto w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-modal bg-surface p-0 text-ink shadow-float backdrop:bg-[rgb(13_16_18/0.4)] dark:backdrop:bg-black/60",
         width,
         // Telefonda alttan açılan sayfa. iOS'ta ekran klavyesi düzeni küçültmez: sayfa klavyenin üstüne çıkar
-        // (--keyboard-inset) ve görünür alana sığar (--vvh); ikisi de bottom-nav.tsx'te yazılır, yoksa 0 / 100dvh. Üstte
-        // kapatılmamış bir kodlu uyarı varsa onun altından başlar (--bildirim-payi: toaster.tsx).
-        "max-sm:mb-(--keyboard-inset,0px) max-sm:w-full max-sm:max-w-none max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-var(--bildirim-payi,0.5rem)))] max-sm:rounded-b-none max-sm:shadow-[0_-8px_40px_rgb(13_16_18/0.16)]",
+        // (--keyboard-inset) ve görünür alana sığar (--vvh); ikisi de bottom-nav.tsx'te yazılır, yoksa 0 / 100dvh.
+        "max-sm:mb-(--keyboard-inset,0px) max-sm:w-full max-sm:max-w-none max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-0.5rem))] max-sm:rounded-b-none max-sm:shadow-[0_-8px_40px_rgb(13_16_18/0.16)]",
       )}
     >
       {open ? (
-        <div className="flex max-h-[min(85dvh,calc(100dvh-2rem))] flex-col max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-var(--bildirim-payi,0.5rem)))]">
+        <div className="flex max-h-[min(85dvh,calc(100dvh-2rem))] flex-col max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-0.5rem))]">
           <div
             className="shrink-0 max-sm:touch-none"
             onPointerDown={onHandleDown}

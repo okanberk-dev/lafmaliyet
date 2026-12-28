@@ -480,17 +480,17 @@ export function RecipeEditor({
   async function save(override?: { active: boolean }) {
     if (saving) return;
     const activeValue = override?.active ?? active;
-    if (!name.trim()) return toast.error("Ürün adını girin");
+    if (!name.trim()) return toast.error("Ürün adını girin"); // uyari-kodsuz: form
     const badIdx = lines.findIndex((l) => l.error);
     if (badIdx >= 0) {
       const bad = lines[badIdx];
       document.getElementById(`${uid}-qty${badIdx}`)?.focus();
       return toast.error(`${badIdx + 1}. satır${bad.ing ? ` (${bad.ing.name})` : ""}: ${bad.error}`);
     }
-    if (lines.some((l) => !l.row.ingredientId)) return toast.error("Boş malzeme satırlarını doldurun ya da silin");
+    if (lines.some((l) => !l.row.ingredientId)) return toast.error("Boş malzeme satırlarını doldurun ya da silin"); // uyari-kodsuz: form
     if (parseNumberTR(price) === null || priceNum < 0) {
       document.getElementById("r-price")?.focus();
-      return toast.error("Satış fiyatını girin (ör. 185 ya da 185,50)");
+      return toast.error("Satış fiyatını girin (ör. 185 ya da 185,50)"); // uyari-kodsuz: form
     }
     if (fireInput.error) {
       document.getElementById("r-fire")?.focus();

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
@@ -132,8 +132,8 @@ export function SayimAcFormu({
     setHata(null);
   };
   const bolumEkle = async (ad: string): Promise<string | null> => {
-    const r = await magazaBolumuEkle(sube, yerId, ad).catch(() => null);
-    if (!r?.ok) return r?.error ? depoBolumuHatasi(dil, r.error) : m.acmaHatasi.genel;
+    const r = await eylemSonucu(() => magazaBolumuEkle(sube, yerId, ad), "kayit");
+    if (!r.ok) return depoBolumuHatasi(dil, r.error);
     const onceki = yerinHepsi.find((b) => b.id === r.data.id);
     setEklenen((l) => ({ ...l, [anahtar]: [...(l[anahtar] ?? []), { id: r.data.id, ad: r.data.ad, an: onceki?.an ?? null, gun: onceki?.gun ?? null }] }));
     sonBolumuYaz(sube, r.data.id);

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { useSaatDilimi } from "@/components/dil/dil-saglayici";
+import { KodluSatir } from "@/components/panel/kapali-metni";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -17,6 +18,7 @@ import { cihazEtiketi, geridekiCihazlar, sayimEylemHatasi, type BilinmeyenKodlar
 import { kuyrukMetni, onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { uyariOku } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { bolumSayimiBolumleri, bolumSayimiHicbirindeYok } from "@/server/actions/bolum-sayimi";
 import { stokSayimCihazlari, stokSayiminiBitir } from "@/server/actions/stok-belgesi";
@@ -302,8 +304,9 @@ export function genelMetin(dil: SubeDili): string {
   return onayMetinleri(dil).baglantiHatasi;
 }
 
-/** Pencerelerin ve durum kartının uyarı satırı */
-export function Uyari({ ton, alert, children }: { ton: "warn" | "bad"; alert?: boolean; children: ReactNode }) {
+/** Pencerelerin ve durum kartının uyarı satırı; metnin sonunda uyarı kodu varsa altında Kopyala (docs/UYARILAR.md) */
+export function Uyari({ ton, alert, children: icerik }: { ton: "warn" | "bad"; alert?: boolean; children: ReactNode }) {
+  const children = typeof icerik === "string" && uyariOku(icerik) ? <KodluSatir metin={icerik} /> : icerik;
   return (
     <p role={alert ? "alert" : "status"} className={cn("flex items-start gap-2 rounded-card px-4 py-3 text-sm text-ink", ton === "warn" ? "bg-warn-soft" : "bg-bad-soft")}>
       <AlertTriangle size={16} className={cn("mt-0.5 shrink-0", ton === "bad" && "text-bad")} aria-hidden="true" />

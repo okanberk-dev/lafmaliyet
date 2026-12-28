@@ -6,7 +6,8 @@ import { toast } from "sonner";
 
 import { sayfaDili } from "@/components/dil/dil-saglayici";
 import { reportClientError } from "@/lib/client-error-report";
-import { istekCumlesi, type IstekTuru } from "@/lib/uyari/cumle";
+import type { Dil } from "@/lib/dil";
+import { istekCumlesi, kodlu, type IstekTuru } from "@/lib/uyari/cumle";
 import { agHatasi, cevrimdisi, istekHatasi, type TarayiciHatasi } from "@/lib/uyari/siniflandir";
 import { kapaliSinifi } from "@/lib/veritabani-kapali";
 import type { ActionResult } from "@/server/actions/util";
@@ -33,7 +34,8 @@ export const SEND_OFFLINE_TEXT = yanitsiz("gonder");
  * Yeni kayıt açan ya da ekleyen eylemlerde (tekrarı ikinci bir kayıt yazar): istek sunucuya ulaşıp kaydedildikten
  * sonra yanıt yolda kaybolmuş olabilir. "Kaydedilemedi" denip form açık kalırsa ikinci dokunuş aynı kaydı iki kez yazar.
  */
-export const MAYBE_SAVED_TEXT = kitMetin.tr.eylem.belkiKaydedildi;
+const belkiKaydedildi = (dil: Dil) => kodlu(kitMetin(dil).eylem.belkiKaydedildi, "P-202", null, dil);
+export const MAYBE_SAVED_TEXT = belkiKaydedildi("tr");
 
 /**
  * Bildirimin seçenekleri. `id`: art arda dokunuşlar üst üste yığılmaz. `maybeSaved`: eylem yeni kayıt açar ya da
@@ -90,6 +92,19 @@ export async function tryAction<T>(fn: () => Promise<T>, options?: string | numb
   } catch (e) {
     toastUnreachable(e, options, oncesinde && cevrimdisi());
     return undefined;
+  }
+}
+
+/**
+ * Hatasını bildirim yerine kendi satırında gösteren ekranlar için: eylem atarsa (ağ kesildi, panel güncellendi) o da eylemin
+ * ret yanıtı gibi döner, metni nedenini ve kodu söyler (actionErrorText). Yanıtı gelmeyen kayıt "yapılmış olabilir" der.
+ */
+export async function eylemSonucu<T extends { ok: boolean }>(fn: () => Promise<T>, tur: IstekTuru): Promise<T | { ok: false; error: string }> {
+  const oncesinde = cevrimdisi();
+  try {
+    return await fn();
+  } catch (e) {
+    return { ok: false, error: actionErrorText(e, tur, oncesinde && cevrimdisi()) };
   }
 }
 
@@ -162,7 +177,7 @@ export function toastUnreachable(e: unknown, options?: string | number | ActionT
   const reload = { label: kit.yenile, onClick: () => window.location.reload() };
   const h = nedeni(e, gitmedi);
   if (h.kod === "P-202" && maybeSaved) {
-    toast.warning(kit.eylem.belkiKaydedildi, { id, duration: 30_000, action: reload });
+    toast.warning(belkiKaydedildi(dil), { id, action: reload });
     return;
   }
   const cumle = istekCumlesi(h, turu(offline), dil);

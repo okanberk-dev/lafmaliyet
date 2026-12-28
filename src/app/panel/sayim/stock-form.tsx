@@ -1836,9 +1836,9 @@ export function StockCountForm({
     const bad = invalidLines[0];
     if (bad) {
       document.getElementById(`count-${bad.id}`)?.focus();
-      return toast.error(soz.form.gecersizMiktar(bad.name), { description: soz.form.yalnizcaSayiYazinOndalik });
+      return toast.error(soz.form.gecersizMiktar(bad.name), { description: soz.form.yalnizcaSayiYazinOndalik }); // uyari-kodsuz: form
     }
-    if (extraProblem) return toast.error(!extraProblem.name.trim() ? soz.form.ekKaleminAdiniYazin : soz.form.gecersizMiktarYaDa(extraProblem.name));
+    if (extraProblem) return toast.error(!extraProblem.name.trim() ? soz.form.ekKaleminAdiniYazin : soz.form.gecersizMiktarYaDa(extraProblem.name)); // uyari-kodsuz: form
     // Kontrol edilmemiş doldurma ya da geçen aya göre çok farklı miktar (yazım hatası olabilir): önce sor
     const unchecked = changedLines.filter((l) => prefilled.has(l.id)).length;
     const unusual = changedLines.filter((l) => unusualOf(l)).map((l) => `${l.name} ${miktarBirimi(countText(qtyOf(l)), l.unitNow ?? l.countUnit, dil)}`);
@@ -1849,8 +1849,8 @@ export function StockCountForm({
     try {
       await persist(adim);
     } catch (e) {
-      const { baslik, secenek } = sayimKayitHatasi(e, adim, soz.form, { yenile: () => window.location.reload(), yeniden: () => void saveRef.current(true) });
-      toast.error(baslik, secenek);
+      const { error, secenek } = sayimKayitHatasi(e, adim, soz.form, { yenile: () => window.location.reload(), yeniden: () => void saveRef.current(true) });
+      toast.error(error, secenek);
     } finally {
       setBusy(false);
     }

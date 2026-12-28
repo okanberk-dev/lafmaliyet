@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox, fieldControl } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
@@ -53,7 +53,7 @@ export function SayimTopla({ sube, yer, dil, yerel, okuyucu, ekran, ilk }: { sub
   const anahtar = useMemo(() => JSON.stringify(ekranGirdisi(secim)), [secim]);
   const [hesap, setHesap] = useState<Hesap | null>(() => (ilk ? { anahtar, veri: ilk } : null));
   /** Önizlemenin hatası; o seçime aittir */
-  const [hata, setHata] = useState<{ anahtar: string; metin: string | null } | null>(null);
+  const [hata, setHata] = useState<{ anahtar: string; metin: string } | null>(null);
   const [onayHatasi, setOnayHatasi] = useState<string | null>(null);
   const [toplaniyor, basla] = useActionTransition();
   const gecikme = useRef(0);
@@ -67,10 +67,10 @@ export function SayimTopla({ sube, yer, dil, yerel, okuyucu, ekran, ilk }: { sub
     if (!bekliyor) return;
     let birak = false;
     const z = setTimeout(async () => {
-      const r = await sayimToplamasiOnizle(sube, yer, JSON.parse(anahtar)).catch(() => null);
+      const r = await eylemSonucu(() => sayimToplamasiOnizle(sube, yer, JSON.parse(anahtar)), "oku");
       if (birak) return;
-      if (r?.ok) setHesap({ anahtar, veri: r.data });
-      else setHata({ anahtar, metin: r?.error ?? null });
+      if (r.ok) setHesap({ anahtar, veri: r.data });
+      else setHata({ anahtar, metin: r.error });
     }, gecikme.current);
     return () => {
       birak = true;
@@ -89,12 +89,12 @@ export function SayimTopla({ sube, yer, dil, yerel, okuyucu, ekran, ilk }: { sub
     if (!hesap || !guncel || toplaniyor) return;
     setOnayHatasi(null);
     basla(async () => {
-      const r = await sayimlariTopla(sube, yer, JSON.parse(anahtar), hesap.veri.oz).catch(() => null);
-      if (r?.ok) {
+      const r = await eylemSonucu(() => sayimlariTopla(sube, yer, JSON.parse(anahtar), hesap.veri.oz), "kayit");
+      if (r.ok) {
         router.push(`${MAGAZA_SAYIM_YOLU}/${r.data.id}`);
         return;
       }
-      setOnayHatasi(r ? hataMetni(r.error, dil) : m.onay.hata);
+      setOnayHatasi(hataMetni(r.error, dil));
       // Önizleme eskimiş ya da başka biri sayım açmış olabilir
       gecikme.current = 0;
       setHesap(null);
@@ -127,7 +127,7 @@ export function SayimTopla({ sube, yer, dil, yerel, okuyucu, ekran, ilk }: { sub
           {hatali ? (
             <div className="flex flex-col items-start gap-2" data-onizleme-hatasi="">
               <Uyari ton="bad" alert>
-                {hata.metin ? hataMetni(hata.metin, dil) : m.onizleme.gelmedi}
+                {hataMetni(hata.metin, dil)}
               </Uyari>
               <Button variant="secondary" size="lg" onClick={() => setHata(null)}>
                 {m.onizleme.yenidenDene}

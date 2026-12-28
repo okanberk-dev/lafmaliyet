@@ -291,7 +291,7 @@ function EditableCell({
             const t = text.trim();
             const { deger: v, hata, belirsiz } = hucreSayisi(t, dil);
             if (hata) {
-              toast.error(belirsiz ? soz.kaydedilmedi(hata) : soz.gecersizKaydedilmedi);
+              toast.error(belirsiz ? soz.kaydedilmedi(hata) : soz.gecersizKaydedilmedi); // uyari-kodsuz: form
               setEditing(false);
               return;
             }
@@ -301,7 +301,7 @@ function EditableCell({
             }
             const problem = validate?.(v) ?? null;
             if (problem) {
-              toast.error(soz.kaydedilmedi(problem));
+              toast.error(soz.kaydedilmedi(problem)); // uyari-kodsuz: form
               setEditing(false);
               return;
             }
@@ -330,7 +330,7 @@ function EditableCell({
               // Kabul edilmeyen değerde hücrede kalınır, yazılan kaybolmaz (düzeltin ya da Esc)
               const problem = text.trim() === startText.trim() ? null : enterProblem(text, validate, dil);
               if (problem) {
-                toast.error(problem, { id: "pnl-cell-error" });
+                toast.error(problem, { id: "pnl-cell-error" }); // uyari-kodsuz: form
                 input.select();
                 return;
               }
@@ -507,7 +507,7 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
             disabled={busy}
             onClick={() => {
               const { deger: keep, hata: okunmadi, belirsiz: ikiTurlu } = hucreSayisi(acilis, dil);
-              if (ikiTurlu) return void toast.error(okunmadi);
+              if (ikiTurlu) return void toast.error(okunmadi); // uyari-kodsuz: form
               if (keep === null) return void run(null, undefined, soz.notSilindiBuyuk);
               void run(keep, null, soz.notSilindiBuyuk);
             }}

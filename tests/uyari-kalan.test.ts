@@ -17,7 +17,25 @@ test("tarama: her kural kendi örneğini yakalar, kodunu taşıyanı ve muaf ola
   const tek = (kaynak: string) => say(kaynak).bulgu;
   // Sabit metinli bildirim
   for (const x of ['toast.error("Kaydedilemedi")', "toast.error(`Kaydedilemedi: ${ad}`)", "toast.error(m.form.olmadi)", "toast.error(olur ? m.a : m.b(3), { id: 1 })"]) assert.deepEqual(tek(x), { bildirim: 1 }, x);
-  for (const x of ["toast.error(r.error)", "toast.error(r.error ?? m.genel)", "toast.error(actionErrorText(e))", "toast.success(m.oldu)", "toast(m.x)"]) assert.deepEqual(tek(x), {}, x);
+  for (const x of ["toast.error(r.error)", "toast.error(actionErrorText(e))", "toast.success(m.oldu)", "toast(m.x)", "toast.error(ceviri(r.error, dil))", "toast.error(`${m.ad} ${r.error}`)", "toast.error(r?.error ?? actionErrorText(e))", "toast.error(e instanceof X ? e.error : istekCumlesi(h, t, d))"]) assert.deepEqual(tek(x), {}, x);
+  // Uyarı da kodsuz kalmaz; yedek metin, değişkene alınan sabit metin, başka ada alınan toast.error, olmayan işi söyleyen sıradan bildirim
+  for (const x of [
+    'toast.warning("Site güncellenemedi")',
+    'toast.error(r.error ?? "Kaydedilemedi")',
+    "toast.error(r.error || m.genel)",
+    'toast.error(r ? r.error : "Kaydedilemedi")',
+    'const error = "Kaydedilemedi"; toast.error(error)',
+    "const error = m.olmadi; function f() { toast.error(error) }",
+    "const metin = r.error ?? m.genel; toast.error(metin)",
+    'const goster = toast.error; goster("Kaydedilemedi")',
+    'const { error: uyar } = toast; uyar("Kaydedilemedi")',
+    "toast.error(`${r.error} ve sonra`)",
+    'toast("Fiş kaydedilemedi")',
+    "toast.message(soz.kaydedilemediBaglantiYok)",
+  ])
+    assert.deepEqual(tek(x), { bildirim: 1 }, x);
+  for (const x of ["const { error } = await f(); toast.error(error)", "const goster = (error: string) => toast.error(error)", "const metin = r.error; toast.error(metin)", "const hata = actionErrorText(e); toast.warning(hata)", 'const { success } = toast; success("Kaydedildi")', 'toast.message("Değişiklikler geri alındı")'])
+    assert.deepEqual(tek(x), {}, x);
   assert.deepEqual(say('// uyari-kodsuz: form\ntoast.error("Tutar girin");\ntoast.error("Ad girin"); // uyari-kodsuz: form'), { bulgu: {}, muaf: 2 });
   // Yutulan hata
   for (const x of ["try { a() } catch {}", "try { a() } catch (e) { /* olur */ }", "p.catch(() => {})", "p.catch(() => undefined)", "p.catch(() => null)", "p.catch(() => void 0)", "p.catch(() => ({}))", "p.catch(function () {})"]) assert.deepEqual(tek(x), { sessiz: 1 }, x);
@@ -25,6 +43,7 @@ test("tarama: her kural kendi örneğini yakalar, kodunu taşıyanı ve muaf ola
   // Kodsuz yanıt
   assert.deepEqual(tek('Response.json({ error: "server_error" }, { status: 500 })'), { yanit: 1 });
   assert.deepEqual(tek('Response.json({ error: "server_error", kod }, { status: 500 })'), {});
+  assert.deepEqual(tek('Response.json({ error: "internal_error" }, { status: 500 })'), { yanit: 1 });
   assert.deepEqual(tek('Response.json({ error: "not_found" })'), {});
   // Hatasız hata ekranı
   assert.deepEqual(tek("<ErrorView retry={r} />"), { ekran: 1 });

@@ -71,6 +71,7 @@ import { importSupplierHistory, unhideSupplier } from "@/server/actions/supplier
 import type { CardDebt, CardPayment } from "@/server/data/cari-entries";
 import type { LedgerRow } from "@/server/data/suppliers";
 import type { DocumentMeta } from "@/server/documents";
+import type { ActionResult } from "@/server/actions/util";
 
 import { canHaveDocument, isParasutDocument } from "../../faturalar/document-rules";
 import { DocumentSheet } from "../../faturalar/document-sheet";
@@ -334,20 +335,20 @@ export function SupplierClient({
   };
 
   /** Bildirimdeki "Geri al" */
-  async function undo(fn: () => Promise<{ ok: boolean; error?: string }>, done: string) {
+  async function undo(fn: () => Promise<ActionResult<unknown>>, done: string) {
     try {
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "Geri alınamadı");
+      if (!r.ok) return void toast.error(r.error);
       toast.success(done);
     } catch (e) {
       toastUnreachable(e);
     }
   }
 
-  function cariAction(fn: () => Promise<{ ok: boolean; error?: string }>, onOk: () => void) {
+  function cariAction(fn: () => Promise<ActionResult<unknown>>, onOk: () => void) {
     runCari(async () => {
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "İşlem tamamlanamadı");
+      if (!r.ok) return void toast.error(r.error);
       onOk();
     });
   }

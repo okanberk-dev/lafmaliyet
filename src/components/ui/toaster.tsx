@@ -8,7 +8,7 @@ import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { kitMetin } from "@/components/ui/kit-metin";
 
 import { TOAST_ICONS } from "./toast-icon";
-import { kartinPayi, toastLayout, type ToastLayout, type ToastScene } from "./toast-layout";
+import { pencereAlani, toastLayout, type ToastLayout, type ToastScene } from "./toast-layout";
 import { UyariEslikcisi } from "./uyari-eslikcisi";
 
 type ToasterProps = Omit<ComponentProps<typeof Toaster>, "position" | "offset" | "mobileOffset" | "icons">;
@@ -44,7 +44,7 @@ function kartAlti(kap: HTMLElement): number {
  * - Yer (toast-layout.ts): telefonda panelde başparmağın yetiştiği altta, alt menünün üstünde ("Geri al"
  *   kolayca basılır); pencere açıkken, ekran klavyesi açıkken, altta yüzen bir çubuk varken ya da bildirimlerden biri uyarı
  *   kodu taşıyorken üstte. Pencere açıkken üstte ekranın kenarına yakın durur; kodlu uyarı kapatılana kadar durduğu için
- *   alttan açılan sayfa onun altından başlar, başlığı ve Kapat düğmesi örtülmez (`--bildirim-payi`).
+ *   alttan açılan sayfa onun altından başlar, başlığı ve Kapat düğmesi örtülmez (`--vvh`: pencereAlani).
  *   Tablette (lg altı) üst çubuğun altında, masaüstünde üstte.
  * Popover desteklemeyen tarayıcıda kap sıradan bir öğe gibi davranır (bildirimler z-index'le görünür).
  * - Kart (rare-ui toast'tan uyarlandı): solda hareketli ikon karosu (`TOAST_ICONS`, toast-icon.tsx), 21 px köşe, ince
@@ -71,6 +71,8 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
     const phone = window.matchMedia(PHONE);
     const belowLg = window.matchMedia(BELOW_LG);
     let order: HTMLDialogElement[] = [];
+    /** Kodlu kartın altından başlasın diye kısaltılan pencere */
+    let daralt: HTMLDialogElement | null = null;
     let raf = 0;
 
     const raise = () => {
@@ -103,9 +105,10 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
         bottomBar: [...document.querySelectorAll("[data-floating-bar], [data-bottom-bar]")].some((b) => b.getClientRects().length > 0),
         coded: el.querySelector("[data-kopyala]") !== null,
       };
-      const kok = document.documentElement.style;
-      if (next.phone && next.modal && next.coded) kok.setProperty("--bildirim-payi", `${kartinPayi(kartAlti(el), window.visualViewport?.height ?? window.innerHeight)}px`);
-      else kok.removeProperty("--bildirim-payi");
+      const daralan = next.phone && next.coded ? top : null;
+      if (daralt && daralt !== daralan) daralt.style.removeProperty("--vvh");
+      daralt = daralan;
+      daralan?.style.setProperty("--vvh", `${pencereAlani(kartAlti(el), window.visualViewport?.height ?? window.innerHeight)}px`);
       // Değişmediyse yeniden çizilmez (DOM her değiştiğinde denetlenir)
       setScene((prev) => ((Object.keys(next) as (keyof ToastScene)[]).every((k) => prev[k] === next[k]) ? prev : next));
     };
@@ -143,7 +146,7 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
       observer.disconnect();
       htmlObserver.disconnect();
       window.visualViewport?.removeEventListener("resize", schedule);
-      document.documentElement.style.removeProperty("--bildirim-payi");
+      daralt?.style.removeProperty("--vvh");
       phone.removeEventListener("change", schedule);
       belowLg.removeEventListener("change", schedule);
       try {

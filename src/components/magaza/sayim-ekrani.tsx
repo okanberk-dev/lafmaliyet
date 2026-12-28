@@ -9,7 +9,7 @@ import type { KameraGorunumu, KameraSatiri } from "@/components/barkod/kamera-ok
 import { OkunamayanKod, OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Badge } from "@/components/ui/badge";
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { barkodMetinleri, okunamadiMetni } from "@/lib/barkod/metin";
@@ -944,12 +944,12 @@ export function SayimEkrani({
   const bitenler = useRef<Set<number>>(new Set());
   const sayimEylemi = (is: () => Promise<{ ok: true } | { ok: false; error: string }>, sonra?: () => void) => {
     setSayimHatasi(null);
-    const sira = sayimYazimi.current.then(is).catch(() => null);
+    const sira = sayimYazimi.current.then(() => eylemSonucu(is, "kayit"));
     sayimYazimi.current = sira;
     sayimYaz(async () => {
       const r = await sira;
-      if (!r?.ok) {
-        setSayimHatasi(r?.error ? depoBolumuHatasi(dil, r.error) : dbm.belge.genelHata);
+      if (!r.ok) {
+        setSayimHatasi(depoBolumuHatasi(dil, r.error));
         return;
       }
       await yenile();
@@ -1041,8 +1041,8 @@ export function SayimEkrani({
   /** Bekleyen okutmalar eski adı taşıyabilir: önce onlar gider, yoksa eski ad yeniden açılırdı */
   const adDuzelt = async (id: number, ad: string): Promise<string | null> => {
     if (!(await hepsiniGonder().catch(() => false))) return dbm.belge.bekleyen;
-    const r = await magazaDepoBolumuKaydet(sube, yerId ?? null, { id, ad }).catch(() => null);
-    if (!r?.ok) return r?.error ? depoBolumuHatasi(dil, r.error) : dbm.belge.genelHata;
+    const r = await eylemSonucu(() => magazaDepoBolumuKaydet(sube, yerId ?? null, { id, ad }), "kayit");
+    if (!r.ok) return depoBolumuHatasi(dil, r.error);
     await yenile();
     return null;
   };

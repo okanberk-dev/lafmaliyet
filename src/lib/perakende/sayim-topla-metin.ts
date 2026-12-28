@@ -71,7 +71,6 @@ export interface SayimToplaMetinleri {
   onizleme: {
     baslik: string;
     hesaplaniyor: string;
-    gelmedi: string;
     yenidenDene: string;
     urun: (n: number) => string;
     artan: (n: number, adet: number) => string;
@@ -122,7 +121,6 @@ export interface SayimToplaMetinleri {
     kalan: (n: number) => string;
     acik: (x: AcikSayimSozu) => string;
     acigaGit: (id: number) => string;
-    hata: string;
   };
   belge: {
     tur: string;
@@ -200,7 +198,6 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
     onizleme: {
       baslik: "Önizleme",
       hesaplaniyor: "Hesaplanıyor",
-      gelmedi: "Önizleme gelmedi",
       yenidenDene: "Yeniden dene",
       urun: (n) => `${tr(n)} ürün`,
       artan: (n, a) => `${tr(n)} üründe stok artar (+${tr(a)})`,
@@ -274,7 +271,6 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         }[durum];
       },
       acigaGit: (id) => `Sayım #${id} ekranına git`,
-      hata: "Toplanamadı: bağlantıyı denetleyip yeniden deneyin",
     },
     belge: {
       tur: "Önceki sayımların toplamı",
@@ -357,7 +353,6 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
     onizleme: {
       baslik: "Preview",
       hesaplaniyor: "Working it out",
-      gelmedi: "The preview didn't load",
       yenidenDene: "Try again",
       urun: (n) => urunler(n),
       artan: (n, a) => `stock goes up for ${en(n)} (+${en(a)})`,
@@ -431,7 +426,6 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         }[durum];
       },
       acigaGit: (id) => `Go to count #${id}`,
-      hata: "Couldn't add up: check the connection and try again",
     },
     belge: {
       tur: "Total of earlier counts",

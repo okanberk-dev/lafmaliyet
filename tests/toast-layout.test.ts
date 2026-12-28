@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { ABOVE_NAV_OFFSET, BELOW_TOPBAR_OFFSET, kartinPayi, SCREEN_EDGE_OFFSET, toastLayout, type ToastScene } from "../src/components/ui/toast-layout";
+import { ABOVE_NAV_OFFSET, BELOW_TOPBAR_OFFSET, pencereAlani, SCREEN_EDGE_OFFSET, toastLayout, type ToastScene } from "../src/components/ui/toast-layout";
 
 import { altCubuklari } from "./helpers/alt-cubuk";
 
@@ -61,19 +61,18 @@ test("Telefonda altta duran her düğmeli çubuk işaretli: bildirim Kaydet'in �
 });
 
 test("Telefonda pencere açıkken kodlu kart: pencere kartın altından başlar, içinde yer kalır", () => {
-  // Kart 8-122 arasında: pencerenin üstünde kartın altı ve 8 px pay
-  assert.equal(kartinPayi(122, 844), 130);
+  // Kart 8-122 arasında: pencere 122'den 8 px sonra başlar (boyu --vvh - 0.5rem, ekranın altına yaslı)
+  assert.equal(pencereAlani(122, 844), 722);
   // Kopya kutusu açık (uzun kart) ya da klavye açık: pencereye en az 14rem kalır
-  assert.equal(kartinPayi(500, 640), 640 - 224);
-  assert.equal(kartinPayi(300, 260), 36);
-  // Çok kısa görünür alanda bugünkü pay
-  assert.equal(kartinPayi(120, 200), 8);
+  assert.equal(pencereAlani(500, 640), 232);
+  assert.equal(pencereAlani(300, 260), 232);
+  // Çok kısa görünür alanda bugünkü boyu
+  assert.equal(pencereAlani(120, 200), 200);
 });
 
-test("Pencereler kartın payını kullanır; değişken yokken ölçüleri bugünkü gibi", () => {
+test("Alttan açılan sayfaların boyu görünür alandan (--vvh): kodlu kart çıkınca yalnız o pencere kısalır", () => {
   const oku = (f: string) => readFileSync(f, "utf8");
-  const dialog = oku("src/components/ui/dialog.tsx");
-  assert.equal(dialog.match(/max-sm:max-h-\[min\(92dvh,calc\(var\(--vvh,100dvh\)-var\(--bildirim-payi,0\.5rem\)\)\)\]/g)?.length, 2);
-  assert.match(oku("src/app/panel/hatirlaticilar/sheet.tsx"), /max-h-\[min\(92dvh,calc\(var\(--vvh,100dvh\)-var\(--bildirim-payi,0\.5rem\)\)\)\]/);
-  assert.match(oku("src/app/panel/urunler/filter-sheet.tsx"), /max-h-\[calc\(100dvh-max\(2\.5rem,var\(--bildirim-payi,0px\)\)\)\]/);
+  assert.equal(oku("src/components/ui/dialog.tsx").match(/max-sm:max-h-\[min\(92dvh,calc\(var\(--vvh,100dvh\)-0\.5rem\)\)\]/g)?.length, 2);
+  assert.match(oku("src/app/panel/hatirlaticilar/sheet.tsx"), /max-h-\[min\(92dvh,calc\(var\(--vvh,100dvh\)-0\.5rem\)\)\]/);
+  assert.match(oku("src/app/panel/urunler/filter-sheet.tsx"), /max-h-\[calc\(var\(--vvh,100dvh\)-2\.5rem\)\]/);
 });

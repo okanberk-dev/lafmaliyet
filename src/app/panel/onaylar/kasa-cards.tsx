@@ -458,7 +458,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
           onReview={(fields) => {
             const { date: _d, ...rest } = fields;
             void _d;
-            if ((handover || fields.handedOver > 0) && !seen) return void toast.error(m.teslimiAldiginiziYaDa);
+            if ((handover || fields.handedOver > 0) && !seen) return void toast.error(m.teslimiAldiginiziYaDa); // uyari-kodsuz: form
             decide(
               "approve",
               (r) => {

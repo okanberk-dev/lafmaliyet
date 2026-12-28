@@ -22,7 +22,7 @@ export function sayimKayitHatasi(e: unknown, adim: KayitAdimi, soz: ReturnType<t
   // Panel yeniden yayınlandı, sayfa eski: yeniden denemek hep düşer, yenilemek gerekir (taslak bu cihazda durur)
   const eski = istekHatasi(e, { gitmedi: false }).kod === "P-204";
   return {
-    baslik: adim.sayim ? soz.sayimYazildiEkKalemlerde : cumle,
+    error: adim.sayim ? soz.sayimYazildiEkKalemlerde : cumle,
     secenek: {
       description: adim.sayim ? `${duruyor} ${cumle}` : duruyor,
       action: eski ? { label: soz.yenile, onClick: eylem.yenile } : { label: soz.tekrarDene, onClick: eylem.yeniden },

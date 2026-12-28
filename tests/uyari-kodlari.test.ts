@@ -12,6 +12,7 @@ import { uyariKaynaklari, uyarilarBelgesi } from "../scripts/uyari-belgesi";
 import { EMEKLI_KODLAR, KODLAR, uyariMetin, type UyariKodu } from "../src/lib/uyari/uyari-metin";
 
 import { metinleri, tsDosyalari } from "./helpers/dil-katalog";
+import { metindekiKodlar } from "./helpers/uyari-tarama";
 
 const KOK = join(__dirname, "..");
 const oku = (f: string) => readFileSync(join(KOK, f), "utf8");
@@ -94,4 +95,15 @@ test("listedeki her kod kaynakta geçer, kaynaktaki her kod listededir", () => {
   assert.ok(!(EGRI in KODLAR) && gecen.delete(EGRI));
   for (const kod of KODLARIN) assert.ok(gecen.has(kod), `${kod} hiçbir yerde kullanılmıyor`);
   for (const [kod, f] of gecen) assert.ok(kod in KODLAR, `${kod} listede yok: ${f[0]}`);
+});
+
+test("cümlenin ortasında ya da sonunda elle yazılmış kod da listededir", () => {
+  assert.deepEqual(metindekiKodlar("x.tsx", 'const a = "Olmadı (P-555)"; const b = `${x} (P-556, kayıt ${n})`; const c = <p>Bakın: P-557</p>; const d = "SKU-P-1234"; // P-558\n/* P-559 */'), ["P-555", "P-556", "P-557"]);
+  for (const f of tsDosyalari("src")) {
+    if (f.endsWith("knowledge-data.ts")) continue;
+    const kaynak = oku(f);
+    if (!/\b[PKU]-\d{3}\b/.test(kaynak)) continue;
+    // Kasanın ve Uzaktan'ın kodları kendi listelerindedir
+    for (const kod of metindekiKodlar(f, kaynak)) if (kod !== EGRI && kod.startsWith("P-")) assert.ok(kod in KODLAR, `${kod} listede yok: ${f}`);
+  }
 });

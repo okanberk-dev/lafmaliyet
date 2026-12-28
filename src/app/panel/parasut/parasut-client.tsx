@@ -903,8 +903,8 @@ function ProductLinks({
   const link = (u: Unlinked) => {
     const d = get(u.productKey);
     const factor = parseNumberTR(d.factor);
-    if (!d.ingredientId) return void toast.error("Önce hammadde seçin");
-    if (!factor || factor <= 0) return void toast.error("Çarpan sıfırdan büyük olmalı, ör. 1000 ya da 0,5");
+    if (!d.ingredientId) return void toast.error("Önce hammadde seçin"); // uyari-kodsuz: form
+    if (!factor || factor <= 0) return void toast.error("Çarpan sıfırdan büyük olmalı, ör. 1000 ya da 0,5"); // uyari-kodsuz: form
     const ing = byId.get(Number(d.ingredientId));
     start(async () => {
       hideUnlinked(u.productKey);

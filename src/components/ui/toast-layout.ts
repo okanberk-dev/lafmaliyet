@@ -5,7 +5,7 @@
  *   yetiştiği yerde durur.
  * - Bir modal pencere açıkken üstte, ekranın kenarına yakın: tek satırlık bildirim telefonda alttan açılan sayfanın
  *   üstünde kalan şeride sığar (pencere ekranın en çok %92'si). Kodlu uyarı şeritten uzundur ve kapatılana kadar durur:
- *   pencere onun altından başlar (kartinPayi), başlığı ve Kapat ✕ düğmesi görünür kalır.
+ *   pencere onun altından başlar (pencereAlani), başlığı ve Kapat ✕ düğmesi görünür kalır.
  * - Ekran klavyesi açıkken ya da altta yüzen bir çubuk (kaydetme çubuğu, sayım çubuğu) varken üstte, üst çubuğun
  *   altında: klavyenin arkasında kalmaz, çubuğun düğmelerini örtmez.
  * - Kodlu uyarı (docs/UYARILAR.md) telefonda da üstte: kapatılana kadar durduğu için altta dururken yüzen "Ekle" düğmesini,
@@ -58,10 +58,13 @@ export function toastLayout(s: ToastScene): ToastLayout {
 
 /** Pencereye en az bu kadar yükseklik kalır (başlığı, bir alanı ve düğmeleri: 14rem) */
 const PENCERE_EN_AZ = 224;
+/** Alttan açılan sayfanın üstünde bıraktığı pay (dialog.tsx: `calc(var(--vvh) - 0.5rem)`) */
+const UST_PAY = 8;
 
 /**
- * Telefonda pencere açıkken kodlu kartın payı, px: pencere görünür alanın bu kadarını yukarıda bırakır (`--bildirim-payi`;
- * dialog.tsx, sheet.tsx, filter-sheet.tsx). `kartAlti`: kartın alt kenarı; `gorunur`: görünür alanın yüksekliği (ekran klavyesi
- * açıkken küçülür). Kart çok uzunsa (kopya kutusu) pencere PENCERE_EN_AZ'ın altına inmez, kart üstüne biner
+ * Telefonda pencere açıkken kodlu kart: pencerenin görünür alan saydığı yükseklik (`--vvh`), px. Sayfa ekranın altına yaslıdır ve
+ * boyu bundan bulunur: kısalınca kartın altından başlar, başlığı ve Kapat ✕ görünür kalır. `kartAlti`: kartın alt kenarı;
+ * `gorunur`: görünür alanın yüksekliği (ekran klavyesi açıkken küçülür). Kart çok uzunsa (kopya kutusu) pencere
+ * PENCERE_EN_AZ'ın altına inmez, kart üstüne biner
  */
-export const kartinPayi = (kartAlti: number, gorunur: number): number => Math.round(Math.max(8, Math.min(kartAlti + 8, gorunur - PENCERE_EN_AZ)));
+export const pencereAlani = (kartAlti: number, gorunur: number): number => Math.round(Math.min(gorunur, Math.max(gorunur - kartAlti, PENCERE_EN_AZ + UST_PAY)));

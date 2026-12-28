@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
@@ -38,8 +38,8 @@ export function ToplamaBelgesi({ belgeId, surum, durum, dil, toplama, yer }: { b
   const onayla = () => {
     setHata(null);
     basla(async () => {
-      const r = await stokSayiminiOnayla(belgeId, { sayilmayanlar: "degistirme", surum }).catch(() => null);
-      if (!r?.ok) setHata(r ? hataMetni(r.error, dil) : sayimToplaMetinleri(dil).onay.hata);
+      const r = await eylemSonucu(() => stokSayiminiOnayla(belgeId, { sayilmayanlar: "degistirme", surum }), "kayit");
+      if (!r.ok) setHata(hataMetni(r.error, dil));
       else router.refresh();
     });
   };
