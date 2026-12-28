@@ -353,6 +353,28 @@ describe("bölümü sistem adlandırır, sayan seçer, veritabanında", { skip: 
     assert.equal(await hal(havlu, depo), "1. bölüm 6, Vitrin 4 = 10");
   });
 
+  test("geç gelip geri alınan ya da reddedilen okutma bölümünü bitmiş sayıma katmaz: kimlikle de adla da", async () => {
+    const [havlu, metrelik] = [await urunAc(), await urunAc()];
+    await db.update(s.perakendeUrunler).set({ satisBirimi: "MTR" }).where(eq(s.perakendeUrunler.id, metrelik));
+    const vitrin = (await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "Vitrin", null, db)).id;
+    const { id, bolumler: [bir] } = await yb.yeniBolumluSayimAc(kisi.personel, SUBE, { depo, bolumler: [], yeni: [1] }, db);
+    await erkenAc(id);
+    await okut(id, havlu, 5, 10, bir);
+    await saatle(12, () => b.sayimiBitir(kisi.personel, id, db));
+    const zaman = dk(11).toISOString();
+    for (const [bolum, ne] of [[{ bolum: "Vitrin", bolumId: vitrin, sayimaKat: true }, "kimlikle"], [{ bolum: "Raf 9", bolumId: null }, "adla"]] as const) {
+      const asil = { id: randomUUID(), zaman, adet: 1, urunId: havlu, ...bolum };
+      const gonder = (olaylar: object[]) => b.okutmalariYaz(kisi.personel, id, { cihaz: "telefon-amina-2", cihazAdi: "Zebra 2", gonderim: new Date().toISOString(), olaylar } as never, db);
+      assert.equal((await gonder([asil, { id: randomUUID(), zaman, adet: -1, urunId: havlu, geriAlinan: asil.id }])).yazilan, 2);
+      assert.equal((await gonder([{ id: randomUUID(), zaman, adet: 1, urunId: metrelik, ...bolum }])).reddedilen.length, 1);
+      const belge = await belgeOku(id);
+      assert.deepEqual([belge.durum, belge.sayimBolumleri!.bolumler.map((x) => x.id)], ["kasada", [bir]], ne);
+    }
+    await kasa.sonuc(id);
+    await onayla(id);
+    assert.equal(await hal(havlu, depo), "1. bölüm 5 = 5");
+  });
+
   test("sayımdan çıkarılan ürün bölümün adedine girmez: liste, onay ve stok özeti onaylananı gösterir", async () => {
     const [havlu, runner] = [await urunAc(), await urunAc()];
     const { id, bolumler: [bir] } = await yb.yeniBolumluSayimAc(kisi.personel, SUBE, { depo: null, bolumler: [], yeni: [1] }, db);

@@ -115,13 +115,13 @@ import {
   sayilanBolumleriOku,
   sayimBolumAdetleri,
   sayimBolumAdlari,
-  sayimaBolumKat,
+  okutulanlariSayimaKat,
   secilenBolumler,
   toplamaMi,
   type BolumOnayGirdisi,
 } from "./bolum-sayimi";
 import type { BolumAdedi, BolumHesabi, SayilanBolumler } from "@/lib/perakende/bolum-sayimi";
-import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumBulYaDaEkle, bolumlereAyir, bolumStoklari, depolarinBolumleri, okutmaBolumleri, sayilanAni, secilenBolum, secilenleriAl, type BelgeBolumleri } from "./depo-bolumu";
+import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumBulYaDaEkle, bolumlereAyir, bolumStoklari, depolarinBolumleri, okutmaBolumleri, sayilanAni, secilenBolum, type BelgeBolumleri } from "./depo-bolumu";
 import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
 import { maliyetGorur } from "./katalog";
@@ -1042,14 +1042,15 @@ async function olaylariYaz(
 
 /**
  * Sayarken ya da iç depoya mal kabulde kimliğini beklemeden okutulan bölüm adları (`bolumId` null, `bolum` dolu): ad bulunur, arşivdeyse
- * geri alınır, yoksa eklenir ve bölüm sayımına katılır; iki telefonun aynı adı tek bölümdür. Ad olamayan yazı ve sınıra takılan ad okutmanın
- * notunda kalır, okutma düşmez. `secilen`: sayımda listeden seçilip daha katılmamış kayıtlı bölümler, onlar da katılır. Şube ve belge
- * kilitli olmalı. Dönen: yazılan ad → bölüm
+ * geri alınır, yoksa eklenir; iki telefonun aynı adı tek bölümdür. Ad olamayan yazı ve sınıra takılan ad okutmanın notunda kalır, okutma
+ * düşmez. `secilen`: listeden seçilip sayıma daha katılmamış kayıtlı bölümler. Şube ve belge kilitli olmalı; yer burada, okutmalar
+ * yazılmadan kilitlenir (yazılan okutma bölüm satırını tutar, arşivleme önce yeri kilitler). Dönen: yazılan ad → bölüm ve okutmaları
+ * yazılınca sayıma katılacaklar (`okutulanlariSayimaKat`)
  */
-async function belgeyeAdlaEkle(tx: Tx, b: Belge, kim: { id: number | null; name: string }, adlar: readonly string[], secilen: readonly number[]): Promise<Map<string, { id: number; ad: string }>> {
+async function belgeyeAdlaEkle(tx: Tx, b: Belge, kim: { id: number | null; name: string }, adlar: readonly string[], secilen: readonly number[]): Promise<{ adlar: Map<string, { id: number; ad: string }>; katilacak: number[] }> {
   const out = new Map<string, { id: number; ad: string }>();
-  if (!yeniBolumAlirMi(b) || !(adlar.length || secilen.length)) return out;
-  if ((await yeriKilitle(tx, b.branchId, b.depoId)).arsivlendiAt) return out;
+  if (!yeniBolumAlirMi(b) || !(adlar.length || secilen.length)) return { adlar: out, katilacak: [] };
+  if ((await yeriKilitle(tx, b.branchId, b.depoId)).arsivlendiAt) return { adlar: out, katilacak: [] };
   for (const ad of new Set(adlar)) {
     try {
       out.set(ad, await bolumBulYaDaEkle(tx, kim, b.branchId, b.depoId, ad, { numarayla: true }));
@@ -1057,8 +1058,7 @@ async function belgeyeAdlaEkle(tx: Tx, b: Belge, kim: { id: number | null; name:
       if (!(e instanceof UserError)) throw e;
     }
   }
-  if (bolumSayimiMi(b)) await sayimaBolumKat(tx, b, kim, [...out.values(), ...(await secilenleriAl(tx, kim, b.branchId, b.depoId, secilen))]);
-  return out;
+  return { adlar: out, katilacak: bolumSayimiMi(b) ? [...[...out.values()].map((x) => x.id), ...secilen] : [] };
 }
 
 /** Olay yazımının seçenekleri (`olaylariYazIslemde`) */
@@ -1123,9 +1123,9 @@ export async function olaylariYazIslemde(
   // yazılır, okutma düşmez. Geri alma asılınınkini, elle düzeltmenin yeni olayı düzelttiği okutmanınkini taşır
   const varsayilanBolum = b.sayimBolumleri ? b.sayimBolumleri.varsayilan : b.bolumId;
   const bolumAdlari = await okutmaBolumleri(tx, b, [varsayilanBolum, ...yeni.map((o) => o.bolumId)]);
-  const yeniAdlar =
+  const { adlar: yeniAdlar, katilacak } =
     duzeltilen || secenek.dosya
-      ? new Map<string, { id: number; ad: string }>()
+      ? { adlar: new Map<string, { id: number; ad: string }>(), katilacak: [] }
       : await belgeyeAdlaEkle(
           tx,
           b,
@@ -1249,6 +1249,7 @@ export async function olaylariYazIslemde(
     for (const r of await tx.insert(t).values(satirlar.slice(i, i + 1000)).onConflictDoNothing().returning({ id: t.id })) yazilanIds.push(r.id);
   }
   const yazilan = yazilanIds.length;
+  if (yazilan && katilacak.length) await okutulanlariSayimaKat(tx, b, { id: yazar.kisiId, name: yazar.kisiAdi }, katilacak);
   const yinelenen = onceden.size + (satirlar.length - yazilan);
   // Kapalıyken yazılmayıp kayda geçen okutma şimdi belgeye girdi: kayıttan düşer. Yazılmamış okutmanın geri alması belgede
   // asılını bulamaz, kayıttakinden düşer

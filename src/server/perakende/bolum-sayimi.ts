@@ -38,7 +38,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { denemeUyarisiOku } from "./deneme-uyarisi";
-import { bolumStoklari, depolarinBolumleri, depoMiktarlari } from "./depo-bolumu";
+import { bolumStoklari, depolarinBolumleri, depoMiktarlari, secilenleriAl } from "./depo-bolumu";
 import { onayBaglamiOku, onayNoktalariOku } from "./onay-noktalari";
 import { rafKilidi, raflariYaz, type RafSatiri } from "./raf-kaydi";
 import { rafSozleri } from "./raf-yeri";
@@ -930,7 +930,19 @@ export async function sayimBolumleriniYaz(kisi: StokKisisi, belgeId: number, gir
   });
 }
 
-/** Okutmasıyla gelen bölümü sayıma katar (çevrimdışı yazılmış ad); belge ve yer kilitli olmalı */
+/**
+ * Okutmasıyla gelen bölümleri sayıma katar (çevrimdışı eklenmiş ya da listeden seçilmiş). Okutmalar yazıldıktan sonra çağrılır: yalnız
+ * okutması duran bölüm katılır, geri alınan ya da reddedilen okutma bitmiş sayıma boş bölüm sokmaz. Belge ve yer kilitli olmalı
+ */
+export async function okutulanlariSayimaKat(tx: Tx, belge: Belge, kim: { id: number | null; name: string }, ids: readonly number[]): Promise<void> {
+  const b = bolumlu(belge);
+  const disarida = ids.filter((id) => !b.sayimBolumleri.bolumler.some((y) => y.id === id));
+  if (toplamaMi(b) || !disarida.length) return;
+  const okutulan = await okutulanBolumler(tx, b.id);
+  await sayimaBolumKat(tx, b, kim, await secilenleriAl(tx, kim, b.branchId, b.depoId, disarida.filter((id) => okutulan.has(id))));
+}
+
+/** Bölümü sayıma katar; belge ve yer kilitli olmalı */
 export async function sayimaBolumKat(tx: Tx, belge: Belge, kim: { id: number | null; name: string }, l: readonly { id: number; ad: string }[]): Promise<void> {
   const b = bolumlu(belge);
   if (toplamaMi(b)) return;

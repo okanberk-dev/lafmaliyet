@@ -2021,7 +2021,8 @@ değiştirirsiniz, her yerde yenisi görünür. (Seçim 28 Aralık 2026'da geldi
   açtıysa sayım açılmaz, liste yenilenir ve bölüm yeniden seçilir: boş sanılan bölüm başkasının saydığı olabilir, sayılsaydı adedi değişirdi.
 - **Sayarken** (`bolum-secici.tsx`, `bolum-sayimi-okut.tsx`): şimdiki bölümün düğmesi listeyi açar, kamera penceresinde de. Seçilen yeni bölüm hemen
   şimdiki bölüm olur; kayıtlı olup sayımda olmayan bölüm de aynı listeden katılır ve okutması kimliğiyle gider: adı bu arada değişse de aynı bölümdür.
-  Okutma bölümünü sayıma da katar (`sayimaKat`; arşivlendiyse geri alınır): çevrimdışı telefonun okutması bitmiş sayımı yeniden açmaz. Bölüm
+  Okutma bölümünü sayıma da katar (`sayimaKat`; arşivlendiyse geri alınır): çevrimdışı telefonun okutması bitmiş sayımı yeniden açmaz; aynı
+  gönderimde geri alınan ya da reddedilen okutma bölümünü katmaz. Bölüm
   seçilmeden okutulan yazılmaz, hata sesi çalar; bölüm listesi açıkken de (sayfada, kamera penceresinde, Bölüm ekle'de).
 - **İç depoya mal kabulde** (`fis-ac-formu.tsx` ve aynı okutma ekranı): deponun hiç bölümü yokken de aynı seçim. Bölüm burada zorunlu değildir (Bölümsüz
   kalabilir) ve malın stoğa eklenmesi değişmez. Mağaza'ya mal kabulde, stok çıkışında ve transferde yeni bölüm açılmaz.
