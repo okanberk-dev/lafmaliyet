@@ -352,7 +352,8 @@ test("menü işareti: kasaya giden alanı yazan her yol işareti aynı işlemde 
   // oynamadan yenilenirse uç "kaçan yazım" sanır (uçtan uca: tests/kasa-menu-ucu-db.test.ts)
   const refresh = sale.slice(sale.indexOf("async function refreshItem"), sale.indexOf("export async function retireEmptySaleItems"));
   assert.match(refresh, /or\(sql`\$\{s\.saleItems\.categoryId\} is distinct from \$\{lead\.categoryId\}`, item\.siteMenuId \? undefined : ne\(s\.saleItems\.name, lead\.name\)\)/);
-  assert.equal([...sale.matchAll(/updatedAt: now/g)].length, 4, "satış kalemine updated_at yazan dört yer: değişen ad ya da kategori, arşiv, yeni bağ, yeni kalem");
+  assert.equal([...sale.matchAll(/updatedAt: now/g)].length, 5, "satış kalemine updated_at yazan dört yer: değişen ad ya da kategori, arşiv, yeni bağ, yeni kalem; beşincisi kalemin değil, bağdan kalan planın açtığı Tuzla şube satırı");
+  assert.match(sale, /\.insert\(s\.saleItemBranches\)\s*\.values\(\{ saleItemId: targetId, branchId: AYNA_ANA_SUBE, [^}]*updatedAt: now \}\)/);
   // Satış fiyatı: her yazım yolu recordPriceChange'ten geçer (tests/fiyatlar.test.ts); o da kalemi işaretler
   const record = read("src/server/prices/record.ts");
   assert.match(record, /if \(c\.before !== null\) await touchProductMenus\(tx, \[c\.productId\], at\);/);

@@ -71,7 +71,9 @@ bağlanan ürün sitenin fiyatını ve menü durumunu alır (pencere bunu önced
 Aynı işlemde bu kalem ve yuvayla gelmiş ürünsüz AsilPOS satırları (`pos_daily_sales`) ürüne bağlanır, AsilPOS günleri
 yeniden göndermeden ([ASILPOS.md](ASILPOS.md) › Gün sonu, "Sonradan bağlama"); bağlı satırların ürünü değişmez.
 Kartta kaydedilmemiş değişiklik varken bağlantı değiştirilmez. **Bağlantıyı kaldırmak** fiyatı ve durumu olduğu gibi
-bırakır; ürün bundan sonra yalnız panelde değişir. Bağlantı ürün açmaz, adı ya da kategoriyi değiştirmez.
+bırakır; ürün bundan sonra yalnız panelde değişir. Tek ayrıklık (28 Aralık 2026): Tuzla'nın anı gelmiş ama panele henüz
+işlenmemiş planı varsa ürün önce o fiyatı alır ("laffogato.net" kaynağıyla geçmişe düşer): bağ kalkınca fiyatı getirecek
+çekme kalmazdı. Anı gelmemiş plan panelde kalır ([SUBE.md](SUBE.md) › "Bağ kalkınca sitenin planı"). Bağlantı ürün açmaz, adı ya da kategoriyi değiştirmez.
 
 ### Yalnız sitede olan kalemi panelde açmak
 
@@ -191,7 +193,7 @@ Sahibin sözü (29 Kasım 2026): _"Asil yönetim panelinden … ürünü ekledim
   ve bağlandı"**. Yeni panel ürünü açılmaz; reçete, fiyat geçmişi ve satışlar yerinde kalır; panelin fiyatı sitedeki
   fiyatla aynı olur; ana şube dışındaki şubenin panelde kendi fiyatı varsa bağlamadan önce sitede o şubenin kendi satırı
   olur, yazılamazsa bağlanmaz ([SUBE.md](SUBE.md) › Hangi şubede satılacak: bağlanırken fiyat; "Siteye bağla" ve Öneriler de aynı çekirdekten).
-  Ana şubenin elle girilmiş fiyatı girilen fiyattan farklıysa siteye gitmeden reddedilir; pencere bunu ve kalkacak ileri
+  Ana şubenin paneldeki kendi fiyatı girilen fiyattan farklıysa siteye gitmeden reddedilir; pencere bunu ve kalkacak ileri
   tarihli şube fiyatlarını önceden söyler ([SUBE.md](SUBE.md) › Hangi şubede satılacak: bağlanırken ana şube, bölünme,
   ileri tarihli fiyat; Eşleştirme'deki toplu bağlama da kalkacak ileri tarihli satırları düğmenin üstünde söyler).
   Kalem sitede açılıp bağlanamazsa kalem sitede kalır: Tekrar dene siteye yeniden gitmeden bağlar,
@@ -551,7 +553,7 @@ hâli getirir (`src/lib/site-menu/plan.ts` › `staleItemIds`). Sitenin `now`'ı
 |---------|--------|
 | `menu_sync` | `lastPullAt` (son deneme), `lastOkAt` (son başarılı), `lastError`, `lastPingAt`, `lastSiteNow`, `changedRows`, `lastChangedAt` + `lastChanges` (son değişiklikler), `broken` (kopuk bağlantılar), `unlinked` (sitede silindiği için kaldırılanlar, son 20), `itemCount`, `pushed` (panelin son bir saatte yazdığı kalemler: kalem kimliği → sitedeki `updatedAt` ve yazım anı), `writesExpect` (site son çekmede `writes.expect` duyurdu: yazım `expect` taşır), `writesBranchPrice` (site `writes.branchPrice` duyurdu: Fiyatlar şube fiyatı yazımını önerir) |
 | `menu_site_items` | Son listenin kopyası (`now`, `at`, `items`): ekranlar siteye gitmeden kalemin adını, fiyatını ve durumunu gösterir |
-| `menu_site_branch_prices` | Sitenin şube fiyatı satırları (`now`, `at`, `rows`: `{id, branch, priceMinor\|null, priceMinorL, effectiveFrom, createdAt}`, eskiden yeniye; 24 Kasım 2026). Panelin okuması tabandır (Tuzla), satırlar okumanın `branchPrices`'ından; site göndermezse (eski site) kopya olduğu gibi kalır. Şube fiyatı yazımının yanıtı (ve 409 `stale`'i) kalemin o şubedeki satırlarını yeniler; yanıttaki `item` şubenin görünümüdür, `menu_site_items`'a yazılmaz. Ayrıntı [FIYATLAR.md](FIYATLAR.md) › Şube fiyatı |
+| `menu_site_branch_prices` | Sitenin şube fiyatı satırları (`now`, `at`, `rows`: `{id, branch, priceMinor\|null, priceMinorL, effectiveFrom, createdAt, appliedAt?}`, eskiden yeniye; 24 Kasım 2026; `home`: site ana şubenin zamanlı satırını işliyor, 28 Aralık 2026). Ana şubenin (Tuzla) satırında `appliedAt` kopyada "fiyatı panelin tabanında" demektir: yazımın, iptalin ve 409'un yanıtı onu değiştirmez; tabanı da getiren çekme koyar, kabul edilen fiyat yazımı kalemin anı gelmiş satırlarını kapatır ([ASILPOS.md](ASILPOS.md) › Ana şubenin planı). Panelin okuması tabandır (Tuzla), satırlar okumanın `branchPrices`'ından; site göndermezse (eski site) kopya olduğu gibi kalır. Şube fiyatı yazımının yanıtı (ve 409 `stale`'i) kalemin o şubedeki satırlarını yeniler; yanıttaki `item` şubenin görünümüdür, `menu_site_items`'a yazılmaz. Ayrıntı [FIYATLAR.md](FIYATLAR.md) › Şube fiyatı |
 | `menu_sold_out` | Tükenenler kartının kaydı: `items` (kalem → kim, ne zaman, sitenin damgası) ve `toggles` (kalemin son işlem anı); yukarıda "Personel: Tükendi / Satışa aç" |
 
 Site kaynaklı değişiklikler işlem geçmişine "laffogato.net" adıyla düşer ("Site menüsünden güncellendi", "Site

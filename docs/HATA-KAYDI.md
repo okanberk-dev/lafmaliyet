@@ -22,6 +22,14 @@ aynı ihlal (yönerge + engellenen kaynak) hangi ekranda olursa olsun tek satır
 sayısını, ilk ve son görülüşünü, son iletisini, yolunu ve son beş hata kodunu taşır. Yığın özete girmez: her yayında
 satır numaraları değişir, aynı hata yeni satır açmasın.
 
+**Yükleme yedeği (27 Aralık 2026):** "Cannot read properties of null (reading 'parentNode')", React'in sayfayı parça parça
+yerleştiren kendi betiğinden gelir: sayfa tamdır ama satır yazılır. Yedeğin (`<Suspense fallback>`) içinde, asıl içerikten
+sonra biten bir parça varsa (ör. içeriği yineleyen liste, verisini kendisi okuyan ya da kodu o an yüklenen bileşen) React onu
+içeriğin ardından gönderir; tarayıcı yedeği o arada kaldırdıysa betik parçanın yerini bulamaz. Zamanlamaya bağlıdır:
+açılışların bir kısmında, sunucu yoğunken daha sık görülür. Yardım'ın soru listesi böyleydi; listenin ayrı yedeği kalktı.
+Kayıt bu hatayı **elemez**: yeniden görülürse satırın yolundaki ekranın yedeğinde geç gelen parça aranır. Yedek yalnız başlık
+ve iskelet çizer; `tests/yukleme-yedegi.test.ts` içeriğin yedekte yinelenmesini yakalar, geç parçanın öteki nedenlerini değil.
+
 Veritabanı hatasında ileti **önce asıl nedeni**, sonra sorguyu taşır: `relation "x" does not exist` /
 `canceling statement due to statement timeout`, alt satırda `Failed query: select …`. Uzun SQL kısaltmada nedeni
 kesmez; e-postanın konusu nedendir; aynı sorgunun farklı nedenleri ayrı satırdır.

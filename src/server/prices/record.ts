@@ -9,7 +9,7 @@ import { toMinor } from "@/lib/site-menu/slot";
 import { asilposSwitchDaysOf } from "@/server/data/asilpos-ikram";
 import { branchTill } from "@/server/data/till-scope";
 import { getDb, schema as s } from "@/server/db";
-import { touchProductMenus } from "@/server/menu/sale-items";
+import { kalanPlaniYenile, touchProductMenus } from "@/server/menu/sale-items";
 
 /**
  * Satış fiyatı geçmişi ve kasanın (ModPOS) durumu (docs/FIYATLAR.md). Satış fiyatını yazan her yol bunu fiyatla aynı
@@ -79,6 +79,8 @@ export async function recordPriceChange(tx: Tx, c: PriceChange, at: Date, opts: 
     changedBy: c.changedBy,
     changedAt: at,
   });
+  // Bağsız üründe siteden kalan ve anı gelmiş Tuzla planı yeni fiyatı örtmez (docs/SUBE.md)
+  if (c.before !== null && row.siteMenuId === null) await kalanPlaniYenile(tx, c.productId, c.after, c.changedBy, at);
   // Kasanın menü işareti (docs/ASILPOS.md › Kasanın menü ucu): fiyatı değişen satırın satış kalemi ve şubeleri, aynı
   // işlemde. Yeni satırın ilk fiyatı (`before` yok) burada işaretlenmez: satırı açan yol kalemi eşitler (syncSaleItems),
   // işareti o oynatır

@@ -2710,13 +2710,13 @@ If-None-Match: "41.1796436000"
 | --- | --- |
 | `kaynak` | Şubenin kipi: `site`, `karma`, `panel`. **`site`'de `items` ve `categories` boştur**: kasa hiçbir ürünü yazmaz, kaldırmaz; yalnız kipi öğrenir |
 | `isaret` | Menünün işareti `"<n>.<p>"`; `ETag` aynı değerin tırnaklı hâlidir |
-| `nextPriceAt` | Şubenin sıradaki fiyat anı (yoksa `null`). O an gelince hiçbir şey yazılmaz; kasa o anda bir kez çeker |
+| `nextPriceAt` | Şubenin sıradaki fiyat anı (yoksa `null`). O an gelince hiçbir şey yazılmaz; kasa o anda bir kez çeker. Kip `panel` iken ana şubenin sitede planlanan fiyatının anı da ([Ana şubenin planı](#ana-şubenin-planı-28-aralık-2026)) |
 | `complete`, `nextAfter` | Liste tam mı. Sayfalama yok: tek yanıt. Emniyet sınırı 2.000 kalem; aşan şubede `complete: false` ve `nextAfter` (son kalemin kimliği) gelir, kasa `?after=<nextAfter>` ile sürdürür ve liste tamamlanmadan hiçbir ürünü kaldırmaz |
 | `imageBase`, `items[].image` | Görselin kökü ve adresi (0.61.0): kök sitenin kökü (`LAFFOGATO_URL`, `https://laffogato.net/`); `image` panelde elle verilen görsel (`sale_items.image_url`), yoksa siteye bağlı kalemde sitenin son listesinin kopyasındaki görsel, yoksa `null`; her adres kökte (src/lib/menu/urun-gorseli.ts). Kasa (AsilPOS 0.37.0) `image`'ı yalnız `imageBase` doluyken okur. Görsel deposu (R2) gelince yükleme eklenir |
 | `categories[]` | `key`, `name`, `sort`. Siteye bağlı kalemin kategorisi sitenin kategorisidir (`siteKey`; sitenin son listesinin kopyasından), öbür kalemde panelin kategorisi (`pc-<kimlik>`) |
 | `items[].id`, `rev` | Panelin satış kalemi kimliği (metin; bir daha verilmez) ve sürümü: kasaya giden bir alanı değişince artar |
 | `kdv` | Yüzde, tam sayı; kalemde boşsa 10 |
-| `priceMinor`, `priceMinorL` | Bu şubede **şu an** geçerli fiyat, kuruş, KDV dahil (şube fiyatı satırı, yoksa taban; `src/lib/prices/branch.ts` › `branchPriceAt`; Türk lirası olmayan şubede taban yok, aşağıda); L 0 = tek boy |
+| `priceMinor`, `priceMinorL` | Bu şubede **şu an** geçerli fiyat, kuruş, KDV dahil (şube fiyatı satırı, yoksa taban; `src/lib/prices/branch.ts` › `branchPriceAt`; Türk lirası olmayan şubede taban yok, aşağıda; kip `panel` iken taban ana şubenin anı gelmiş planıyla); L 0 = tek boy |
 | `onMenu` | Bu şubenin menüsünde mi (kalıcı; Tükendi değil). `false`: kaldırıldı; satır listede kalır |
 | `sort` | Şubedeki sıra; boşsa bağlı kalemde sitedeki sıra, o da yoksa 0 |
 | `siteMenuId` | laffogato.net kalemi; yoksa `null` |
@@ -2793,12 +2793,14 @@ menüyü buradan alır.
 
 - **İşaret** `"<n>.<p>"`: `n` şubenin yazım sayacı (`integration_state` › `pos_menu:<şube>`), `p` şubenin geçmiş son
   fiyat anı (saniye; hiç yoksa 0). Yazım olmadan gelen fiyat anı da işareti değiştirir. `If-None-Match` tutuyorsa 304,
-  gövde yok.
+  gövde yok. Kip `panel` iken ana şubenin henüz tabana işlenmemiş planının anı da `p`'ye girer; plan işlenince `p` geri
+  düşer, aynı işlemde `n` arttığı için eski bir işaret geri gelmez.
 - **Sayacı kim artırır** (`src/server/menu/sale-items.ts` › `touchBranchMenu`; hep yazımla **aynı işlemde**): satış fiyatı
   yazımı (`recordPriceChange`: her fiyat yazımı buradan geçer), satış kalemini değiştiren eşitleme (`syncSaleItems`: ad,
   kategori, site bağı, boylar, şube üyeliği, arşiv; **yalnız gerçekten değişen kalemde**), ürün silme, panelin
-  kategorisinin adı, sırası ve silinmesi (`touchCategoryMenus`: o kategorideki kalemlerin şubeleri), kip yazımı ve mağaza
-  şubesinde perakende kataloğunun her yazımı ([Mağaza kalemi](#mağaza-kalemi-kp-22-14-aralık-2026)).
+  kategorisinin adı, sırası ve silinmesi (`touchCategoryMenus`: o kategorideki kalemlerin şubeleri), kip yazımı, mağaza
+  şubesinde perakende kataloğunun her yazımı ([Mağaza kalemi](#mağaza-kalemi-kp-22-14-aralık-2026)) ve kip `panel` iken
+  ana şubenin planını değiştiren her yazım (`anaPlanIsaretle`; [Ana şubenin planı](#ana-şubenin-planı-28-aralık-2026)).
   Kalemin `rev`'i kalemin kendi alanı değişince aynı yerde artar (`touchSaleItems`): var olan kaleme boy eklenmesi (M'nin
   yanına L, ikinci yuvanın bağlanması) da böyledir; yalnız yeni açılan kalem `rev` 1 ile doğar, kategori adı `rev`'i
   artırmaz. Kalemi değiştirmeyen eşitleme (her reçete kaydı eşitler) kalemin hiçbir sütununu yazmaz: `updatedAt` da aynı
@@ -2945,7 +2947,7 @@ işlemde):
   için sitenin o andaki fiyatı geçerli olur ve kasanın geçiş raporunda fiyat farkı kalmaz. Kasaya yalnız o anki fiyat
   gider, fiyat anı saniyeye yuvarlanır: bir milisaniye görünmez. Bağ kalkarsa okuyucu iki satırı da okur; o anda
   sitenin satırı bir milisaniye sonra geldiği için bağlıyken satılan fiyat geçerli kalır. Yan an da doluysa sitenin satırı atlanır. Yalnız `site` özelliği açık, ana şube
-  dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz; sitesiz şubeye hiçbir şey yazılmaz. Değişen kalemin
+  dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz (planı aşağıda); sitesiz şubeye hiçbir şey yazılmaz. Değişen kalemin
   yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve işareti oynar: Marina'nın fiyatı Tuzla'nın işaretini oynatmaz.
   Eski site (`branchPrices` göndermeyen) aynaya dokunmaz. Şube fiyatı yazımının yanıtı (`replaceBranchRows`) da yalnız o
   kalemin o şubesini aynalar. Kalem siteye bağlanınca (`syncSaleItems`: Bağla, Panelde aç ve bağla, Sitede de satılsın)
@@ -2974,6 +2976,49 @@ işlemde):
   "Eski fiyattan satılanlar" bu tabloyu okumaz (kopya `integration_state` › `menu_site_branch_prices` olduğu gibi kalır).
 - Testler: `tests/site-aynasi.test.ts` (saf kurallar; ayna yazılınca kasanın raporundaki fiyat farkı engelinin kalktığı
   `panelKipiEngeli` ile) ve `tests/site-aynasi-db.test.ts` (gerçek Postgres'te çekmenin kendisiyle).
+
+### Ana şubenin planı (28 Aralık 2026)
+
+**Neden.** Tuzla'nın fiyatı kalemin tabanıdır. İleri tarihli Tuzla fiyatı sitede durur; anı gelince site onu tabana bir kez
+işler (`appliedAt`), panel yeni tabanı ancak sonraki çekmede öğrenir. Fiyatını siteden alan kasada (`site`, `karma`) sorun
+yok: site her kasaya o anki fiyatı kendisi verir. Menüsü yalnız panelden gelen kasa ise anı önceden bilmiyor, site ya da
+ping gecikirse eski fiyatı satıyordu. Tuzla'yı izleyen Marina da öyleydi.
+
+**Kural** (saf: `src/lib/menu/ana-sube-plani.ts`). Yalnız kipi `panel` olan, Türk lirasıyla satan kafe şubesinde, siteye bağlı
+kalemde. Satırlar sitenin son kopyasından **okuma anında** hesaba girer, `sale_item_branch_prices`'a aynalanmaz: aynadaki satır
+işlenmiş olduğunu bilmez, sonra yazılan "Hemen" fiyatının üstüne çıkardı.
+
+- **Canlı satır:** kopyada Tuzla'nın `appliedAt`'i olmayan, fiyatı dolu satırı; kopyanın `home` bayrağı açıksa (site
+  `writes.homeBranchPrice` duyuruyor). Eski sitede bayrak yoktur, plan kasaya gitmez.
+- **Taban** `t` anında: panelin tabanı, anı gelmiş canlı satırlar eskiden yeniye işlenmiş hâliyle. L yalnız satırın L'si doluysa
+  değişir. Şubenin fiyatı bu taban ve şubenin kendi satırlarıyla `branchPriceAt`'tir: sabitlenmiş şube planı görmez, L'si tabanı
+  izleyen şubenin yalnız L'si değişir, planı örten kendi fiyatı bitince yeni tabana döner.
+- **An:** canlı satırın, şubenin fiyatını gerçekten değiştirdiği anı. Yanıttaki fiyat, işaretin `p`'si ve `nextPriceAt` aynı
+  hesaptan gelir (`anaPlanDurumu`; `readMenuDurumu` kipi, sayacı, anları ve planı tek sorguda okur). An gelince panelde
+  hiçbir şey yazılmaz, siteye de gidilmez.
+
+**`appliedAt` kopyada** sitenin damgasından fazlasını söyler: "bu satırın fiyatı panelin tabanında". Bu yüzden:
+
+| Yazan | Tuzla satırına ne olur |
+| --- | --- |
+| Çekme (`applySiteList`) | Sitenin hâli tabanla birlikte yazılır. Listedeki taban işlenmiş satırı içermiyorsa satır açık saklanır (site kalemleri satırlardan önce okumuş): kalem, satır başladığından beri yazılmamış ve böyle satırlar sırayla işlenince başka fiyat çıkıyorsa. Damganın kalemin `updatedAt`'inden önce mi sonra mı olduğuna bakılmaz; panelin kendi yazımından önce okunmuş kalemin satırları kopyadaki hâliyle kalır |
+| Şube fiyatı yazımının, iptalinin, 409'un yanıtı (`replaceBranchRows`) | Kopyadaki satırın durumu korunur, yanıt "işlendi" dese de: yanıt taban getirmez. Yeni yazılan satır açık saklanır |
+| Kabul edilen fiyat yazımı ("Hemen", toplu değişiklik, ürün kartı; `applyPushed`) | Kalemin anı gelmiş satırları kapanır (`anaPlanKapat`; an sitenin yanıtındaki `updatedAt`): yazılan fiyat planın üstündedir. Yanıt okunamadıysa öbür boy önce planın fiyatına iner. Tükendi satır kapatmaz |
+
+**Sayaç** (`anaPlanIsaretle`, kopyayla aynı işlemde): kalemin şubede bugün ve ileride sattığı (`cizgiMetni`: fiyat, geçen an,
+sıradaki her an ve fiyatı) değiştiyse artar. Planı değiştirmeyen çekme, Tuzla'nın planının etkilemediği şube (sabit fiyat, kalemi
+satmayan şube) ve `panel` dışındaki kip hiç artırmaz. Kalemin `rev`'i artmaz.
+
+**Yayının ilk dakikaları.** Dağıtım hiçbir şey yazmaz: bayrak eski kopyada yoktur, yanıt bayt bayt aynıdır. İlk çekme bayrağı
+koyar; bekleyen plan varsa `panel` kipindeki şubenin işareti bir kez oynar (anı gelmemişse fiyat aynı, `nextPriceAt` dolu).
+Kasada güncelleme gerekmez: alanlar aynı.
+
+**Kalanlar** (bilerek yapılmadı): panele hiç ulaşılamazsa kasa anı bilir ama yeni fiyatı alamaz (liste yalnız o anki fiyatı
+taşır); sitenin, anı gelmiş ama işlenmemiş satır varken gelen taban yazımını nasıl sıraladığı sitenin kodunda denetlenmedi
+(sözleşme: sonra yazılan kazanır; tersi olursa sonraki çekme kasayı sitenin fiyatına getirir).
+
+Bağ kalkınca ya da site kalemi silinince plan panelde kalır: [SUBE.md](SUBE.md) › "Bağ kalkınca sitenin planı". Testler:
+`tests/ana-sube-plani.test.ts` (saf) ve `tests/ana-sube-plani-db.test.ts` (gerçek Postgres'te, eylemler ve uçlarla).
 
 ### Sürüm uyumu ve geri alma
 
