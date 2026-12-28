@@ -51,8 +51,9 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
 
 ## Sahibin yanıtları (28 Aralık) ve kalan tek soru
 
-1. **Sayımların yeri:** 4, 5 ve 6 numaralı sayımlar **Depo** için açıldı; mal depolarda duruyor. Yazıdan böyle anlaşıldı: sayım belgesinin yerinde "Mağaza"
-   yazıyorsa toplamadan önce sahibe söylenir. **Kalan soru:** 4 ve 5 "Değiştirme" ile mi "Sıfırla" ile mi onaylandı? Belgede yazar, önizleme de sorar; işi durdurmaz.
+1. **Sayımların yeri:** 4, 5 ve 6 numaralı sayımlar **Depo'nun içindeki üç ayrı bölümdür** (sahip doğruladı). Toplama ekranı adları sırayla hazır getirir
+   ("1. bölüm", "2. bölüm", "3. bölüm"); sahip gerçek adlarını sonra kendisi yazar. Sayım belgesinin yerinde "Depo" değil "Mağaza" yazıyorsa toplamadan önce
+   sahibe söylenir. **Kalan soru:** 4 ve 5 "Değiştirme" ile mi "Sıfırla" ile mi onaylandı? Belgede yazar, önizleme de sorar; işi durdurmaz.
 2. **Veritabanı kapanınca haberin adresi:** sahip verdi. Depo herkese açık olduğu için adres burada yazmaz: Vercel'de panelin `KESINTI_EPOSTA` değişkeninde
    (yalnız canlı). Onu okuyan kod henüz yok, T38'in panel payıyla gelir ([uyari-sozlesme.md](uyari-sozlesme.md) P2): günde en çok bir e-posta; değişken boşsa hiçbir şey gitmez.
 3. **Sunucu dışındaki yedek:** sahip öneriyi kabul etti: panelin bugün de kullandığı **özel Vercel Blob deposu**. Panelin otomatik günlük yedeği oraya zaten yazılır
