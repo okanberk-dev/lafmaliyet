@@ -216,7 +216,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       farkAraligi: (az, cok) => `stok değişimi en az ${az}, en çok ${cok}`,
       neden: { satis: "Arada satıldı", cikis: "Arada stok çıkışı ya da transfer oldu", mal: "Arada mal geldi", sayarken: "Sayılırken satıldı", sayimda_mal: "Sayım sürerken mal girdi ya da çıktı", ayni_yer: "Aynı yerin yeni sayımında bulunmadı" },
       gerisi: "Öbür ürünlerin toplamı belgelere göre tam",
-      kural: "Belgesi olmayan hareketleri (kaybolan, yer değiştiren, belgesi sonra girilen mal) bu hesap göremez; bölümü yeniden saymak düzeltir",
+      kural: "Belgesi olmayan hareketleri (kaybolan, yer değiştiren, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün hem satılıp hem iade edildiğini bu hesap göremez; bölümü yeniden saymak düzeltir. Aynı rafı iki kez saydıysanız iki sayıma da aynı adı verin",
       toplanmayan: (n) => `Toplanmayanlar: ${tr(n)}`,
       toplanmamaNedeni: {
         barkod: "Tanınmayan barkod: hangi ürün olduğu bilinmiyor",
@@ -373,7 +373,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       farkAraligi: (az, cok) => `stock changes by at least ${az}, at most ${cok}`,
       neden: { satis: "Sold in between", cikis: "Stock removed or transferred in between", mal: "Stock received in between", sayarken: "Sold while counting", sayimda_mal: "Stock moved in or out during the count", ayni_yer: "Not found in the later count of the same place" },
       gerisi: "The totals of the other products are complete according to the documents",
-      kural: "Movements without a document (lost, moved to another place, document entered later) can't be seen here; counting the section again corrects them",
+      kural: "Movements without a document (lost, moved to another place, document entered later), and a product both sold and returned between two counts, can't be seen here; counting the section again corrects them. If you counted the same shelf twice, give both counts the same name",
       toplanmayan: (n) => `Not added up: ${en(n)}`,
       toplanmamaNedeni: {
         barkod: "Unknown barcode: we don't know which product it is",

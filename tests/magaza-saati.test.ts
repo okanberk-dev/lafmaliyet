@@ -21,7 +21,9 @@ const dosyalar = (yol: string): string[] => readdirSync(join(kok, yol), { withFi
 
 const yaz = (saatDilimi: string | undefined, ek: Partial<ComponentProps<typeof Zaman>> = {}) => {
   const zaman = createElement(Zaman, { iso: "2026-12-26T21:36:00.000Z", yerel: "tr-TR", ...ek });
-  return renderToStaticMarkup(createElement(DilSaglayici, { dil: "tr", saatDilimi } as ComponentProps<typeof DilSaglayici>, zaman)).replace(/<[^>]+>/g, "");
+  const html = renderToStaticMarkup(createElement(DilSaglayici, { dil: "tr", saatDilimi } as ComponentProps<typeof DilSaglayici>, zaman));
+  // Etiketlerin arasındaki yazı
+  return (html.match(/>[^<]+/g) ?? []).map((x) => x.slice(1)).join("");
 };
 
 test("an, şubenin saat dilimiyle yazılır: UTC sunucuda gece yarısından sonraki sayım ertesi günündür", () => {

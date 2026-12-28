@@ -868,11 +868,23 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const orta = await say(iki([...u.slice(0, 15), ...u.slice(20)]), 100);
     const son = await say(iki(u.slice(0, 20)), 200);
     const l = [[bir, "1. bölüm"], [orta, "2. bölüm"], [son, "3. bölüm"]] as const;
-    assert.deepEqual((await onizle(l)).sorular.ayni.map((x) => [x.eski, x.yeni]), [[bir, son], [orta, son]]);
-    await topla(l, { ayni: [[bir, son, "ayni"], [orta, son, "ayri"]] });
+    assert.deepEqual((await onizle(l)).sorular.ayni.map((x) => [x.eski, x.yeni]), [[bir, son], [bir, orta], [orta, son]]);
+    await topla(l, { ayni: [[bir, son, "ayni"], [bir, orta, "ayri"], [orta, son, "ayri"]] });
     assert.equal(await hal(u[0]), "2. bölüm 2, 3. bölüm 2 = 4");
     assert.equal(await hal(u[17]), "3. bölüm 2 = 2");
     assert.equal(await hal(u[25]), "2. bölüm 2 = 2");
+  });
+
+  test("aynı yer iki kez sayıldıysa, arada başka bir yer daha çok benzese de sorulur ve bir kez toplanır", async () => {
+    const u = await urunAc(12);
+    const giris = await say(u.map((x) => [x, 5]), 10);
+    const vitrin = await say(u.map((x) => [x, 1]), 100);
+    const tekrar = await say(u.slice(1).map((x) => [x, 5]), 200);
+    const l = [[giris, "Giriş"], [vitrin, "Vitrin"], [tekrar, "3. bölüm"]] as const;
+    const o = await onizle(l);
+    assert.ok(o.sorular.ayni.some((x) => x.eski === giris && x.yeni === tekrar));
+    await topla(l, { ayni: [[giris, vitrin, "ayri"], [giris, tekrar, "ayni"], [vitrin, tekrar, "ayri"]] });
+    assert.equal(await hal(u[1]), "3. bölüm 5, Vitrin 1 = 6");
   });
 
   test("arşivlenen bölüm o andan sonra boştur: aynı sayımların ikinci toplaması malı iki kez saymaz", async () => {
