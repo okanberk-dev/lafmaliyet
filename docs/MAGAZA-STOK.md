@@ -821,8 +821,9 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   ayrıca düşer. Sıfırla bu yüzden o kadarını bırakır (`bitisteKalan`, `sifirlamaRakamlari`): satırın `fark`ı kalan − beklenen olur,
   kasaya ürün bitiş anında o adetle sayılmış gibi gider (`satirlar`), sonuç sıfırdır. "Sıfırlanacak adet", değeri ve kayıp raporu yalnız
   gerçekten silinecek olandır (`silinecekAdet`): depoya giden mal kayıp yazılmaz. Rakam kasanın uygulamadığı bir belgeye bağlıysa Sıfırla
-  da bekler, Değiştirme beklemez. "Sıfırlanacak ürün" sayısına stoğu zaten 0 kalacak ürün girmez. Bölümlü depoda kalan mal, belgelerin
-  bitişten sonra düştüğü bölümde bırakılır; bölümü yazılmamış çıkış Bölümsüz'den sayılır. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
+  da bekler, Değiştirme beklemez. "Sıfırlanacak ürün" sayısına stoğu zaten 0 kalacak ürün girmez. Bölümlü depoda kalan mal,
+  bitişte durduğu bölümde bırakılır: her bölümün payı kendi sonraki hareketlerinin sırasından çıkar (`BolumStogu.kalan`), bitişten sonra
+  girip çıkan mal sayılmaz; bölümü yazılmamış çıkış Bölümsüz'den sayılır. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
 - **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
   - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
     düzeltilince geçer.
@@ -2224,7 +2225,8 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   sayımda bulunan; uygulanmış sayımda kasanın yazmadığı) sayımdan sonra mal kabulle ya da transferle bu yere girdiyse, giren mal sayılan malın kendisi
   olabilir. "Evet, sayılan adetlerin içinde" denirse ikinci kez eklenmez, "Hayır, sayımdan sonra geldi" denirse sayılanın üstünedir. Yanıt, belgenin soruyu
   doğuran sayımda ve sonraki sayımlarda bulunan ürünlerine geçer; yalnız daha önceki sayımda bulunan ürünün malı sonra gelmiş olabilir, ona dokunulmaz ve sorunun
-  sayısına girmez. Sayımın onayında o belgeye verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz. **Sınır:** belge başına tek soru sorulur. Aynı belgenin
+  sayısına girmez. Sayımın onayında o belgeye verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: belgeye "sayılanın içinde değil" denmiş sayımda
+  bulunmak ürünü sorunun kapsamına sokmaz. **Sınır:** belge başına tek soru sorulur. Aynı belgenin
   malının bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa iki yanıt da bazı ürünlerde tutmaz; o rafları yeniden sayın.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
 

@@ -51,10 +51,11 @@ async function satirlariOku(db: Exec, b: Belge): Promise<Satir[]> {
   const sorulur = ayrilir
     ? sql`not (x.adet > 0 and not exists (select 1 ${urunun} and o.bolum_id is null) and x.adet = (
         select coalesce(sum(o.adet), 0) from magaza_stok_okutmalari o join magaza_depo_bolumleri d on d.id = o.bolum_id and d.depo_id = ${b.depoId}
-        where o.belge_id = x.id and o.urun_id = r.urun_id and ${canli} and o.bolum_id in (select o.bolum_id ${okutma} group by 1 having min(o.zaman) < x.an)
+        where o.belge_id = x.id and o.urun_id = r.urun_id and ${canli} and o.bolum_id in (select g.bolum_id from gezildi g where g.ilk < x.an)
           and o.bolum_id not in (select o.bolum_id ${urunun} and o.bolum_id is not null)))`
     : sql`true`;
   const rows = (await db.execute(sql`
+    with gezildi as materialized (select o.bolum_id, min(o.zaman) ilk ${okutma} and o.bolum_id is not null group by 1)
     select r.urun_id, u.ad, r.sayilan, coalesce((r.bolum_hesabi->>'beklenen')::int, r.beklenen) kasa, r.bolum_hesabi->'belgeler' yanitlar, x.id belge, x.tur, ${ms(sql`x.an`)} an, x.adet, x.bekliyor, ${sorulur} sorulur
     from magaza_stok_belge_satirlari r join perakende_urunler u on u.id = r.urun_id
       left join (${yerinMallari(b)}) x on x.urun_id = r.urun_id and x.an > coalesce(r.ilk_okutma, r.son_okutma)

@@ -118,7 +118,7 @@ const sayiya = (x: unknown): number | null => (x === null || x === undefined ? n
 async function sayimlariOku(db: Exec, subeId: string, yer: Yer): Promise<SayimKaydi[]> {
   const rows = (await db.execute(sql`
     select x.id, x.durum, x.kapsam, x.egitim, x.surum, x.acilis, x.kapsam_kategoriler kategoriler, x.kapsam_urunler, x.sayilmayanlar, x.sayim_bolumleri sb,
-      ${ms(sql`x.sonuc_at`)} sonuc, ${ms(sql`x.onaylandi_at`)} onay, ${ms(sql`x.uygulandi_at`)} uygulandi, ${ms(sql`x.acildi_at`)} acildi,
+      ${ms(sql`x.sonuc_at`)} sonuc, ${ms(sql`x.onaylandi_at`)} onay, ${ms(sql`x.uygulandi_at`)} uygulandi, ${ms(sql`x.acildi_at`)} acildi, ${ms(sql`coalesce(x.iptal_at, x.geri_cekildi_at)`)} kapandi,
       ${ms(sql`coalesce(x.bitti_at, x.onaylandi_at, x.uygulandi_at, x.acildi_at)`)} bitti, ${ms(sql`r.bas`)} bas, r.urun::int urun, r.adet::int adet,
       x.sayim_bolumleri is null and exists (select 1 from magaza_stok_okutmalari o where o.belge_id = x.id and o.bolum_id is not null and ${canli}) bolumlu
     from magaza_stok_belgeleri x left join lateral (
@@ -145,7 +145,7 @@ async function sayimlariOku(db: Exec, subeId: string, yer: Yer): Promise<SayimKa
       kapsamUrunler: r.kapsam_urunler as number[] | null,
       sifirla: r.sayilmayanlar === "sifirla",
       uygulandi,
-      onay: sayiya(r.onay),
+      onay: sayiya(r.onay) ?? sayiya(r.kapandi),
       yanitAn: sonuc ?? sayiya(r.onay) ?? uygulandi ?? Number(r.bitti),
       bas: sayiya(r.bas) ?? Number(r.acildi),
       bitti: Number(r.bitti),
@@ -375,6 +375,7 @@ async function planKur(
   // Onaylayan, geç tamamlanan belgenin malı sayılırken çoktan çıkmış ya da gelmiş dedi: belge o sayımdan öncedir, ikinci kez işlemez.
   // Uygulanan sayımınkini `etkiler` bilir; stoğa girmeden kapanan sayımın yanıtı da geçer. Belgenin sorulmayan ürünü de (sayımda
   // bulunmayan, kodu sonradan tanınan) aynı yanıtı alır: kasanın beklediğine belge de katılır, toplam değişmez
+  const yokIcinde = new Map<number, Set<number>>();
   for (const [b, l] of yanitlar) {
     const c = sayimlar.get(b)!;
     for (const [urunId, x] of mallar) {
@@ -387,7 +388,7 @@ async function planKur(
           if (r) {
             if (r.beklenen === null) {
               // Kasa satırı hiç yazmadı: mal sayımdan önceye alınır, ikinci kez eklenmez
-              if (r.kasada_yok) m.an = Math.min(m.an, an);
+              if (r.kasada_yok) yokIcinde.set(urunId, new Set([...(yokIcinde.get(urunId) ?? []), m.belge]));
               continue;
             }
             if (r.sayilmadi && c.sifirla) r.fark ??= 0 - r.beklenen;
@@ -469,7 +470,7 @@ async function planKur(
   // malı o sayımdan sonra gelmiş olabilir, yanıt ona geçmez. Sayımlar belge sırasıyla yapılır (yerde tek açık sayım)
   const kapsamda = (soran: Iterable<number>, urunId: number, m: Gelen) => {
     const bas = Math.min(...soran);
-    return [...bulunan].some(([b, l]) => b >= bas && l.has(urunId) && m.asil > (satirOf.get(urunId)?.get(b)?.ilk ?? sayimlar.get(b)!.bitti) && !yanitlar.get(b)?.has(m.belge));
+    return [...bulunan].some(([b, l]) => b >= bas && l.has(urunId) && yanitlar.get(b)?.get(m.belge) !== false);
   };
   const sorulanBelgeler = new Map<number, Set<number>>();
   for (const id of bulunanlar) for (const m of mallar.get(id) ?? []) if (sorulur(id, m)) sorulanBelgeler.set(m.belge, new Set([...(sorulanBelgeler.get(m.belge) ?? []), ...soranlar(id, m)]));
@@ -526,7 +527,7 @@ async function planKur(
       const onay = sayimlar.get(b)!.onay ?? Infinity;
       const cikanlar = l.filter((m) => m.n < 0 && r.once?.includes(m.belge) && m.asil > m.an);
       if (!y || !cikanlar.length || r.beklenen === null) continue;
-      const gelen = l.reduce((n, m) => (m.n > 0 && !(y.get(m.belge) ?? m.asil > onay) && m.an > (r.ilk ?? sayimlar.get(b)!.bitti) ? n + m.n : n), 0);
+      const gelen = l.reduce((n, m) => (m.n > 0 && !yerineOf(urunId).has(m.belge) && !(y.get(m.belge) ?? m.asil > onay) && m.an > (r.ilk ?? sayimlar.get(b)!.bitti) ? n + m.n : n), 0);
       let kalan = Math.min(gelen, 0 - cikanlar.reduce((n, m) => n + m.n, 0));
       if (kalan <= 0) continue;
       satirlar ??= new Map(satirOf.get(urunId)!);
@@ -545,7 +546,7 @@ async function planKur(
     return satirlar && { satirlar, mallar: l };
   };
   const [yoksaySet, sorulan] = [new Set(yoksay), new Set([...yerine, ...gelen])];
-  const yerineOf = (urunId: number): ReadonlySet<number> => new Set((mallar.get(urunId) ?? []).flatMap((m) => (yerine.includes(m.belge) && soruda(urunId, m) ? [m.belge] : [])));
+  const yerineOf = (urunId: number): ReadonlySet<number> => new Set([...(yokIcinde.get(urunId) ?? []), ...(mallar.get(urunId) ?? []).flatMap((m) => (yerine.includes(m.belge) && soruda(urunId, m) ? [m.belge] : []))]);
   const out: Pick<Plan, "urunler" | "toplanmayan"> = { urunler: [], toplanmayan: [] };
   for (const urunId of urunler) {
     const k = katalog.get(urunId);
