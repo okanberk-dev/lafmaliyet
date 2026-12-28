@@ -108,7 +108,11 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
       const daralan = next.phone && next.coded ? top : null;
       if (daralt && daralt !== daralan) daralt.style.removeProperty("--vvh");
       daralt = daralan;
-      daralan?.style.setProperty("--vvh", `${pencereAlani(kartAlti(el), window.visualViewport?.height ?? window.innerHeight)}px`);
+      if (daralan) {
+        const vv = window.visualViewport;
+        const alan = pencereAlani(kartAlti(el), vv?.height ?? window.innerHeight, vv?.scale);
+        if (alan !== null) daralan.style.setProperty("--vvh", `${alan}px`);
+      }
       // Değişmediyse yeniden çizilmez (DOM her değiştiğinde denetlenir)
       setScene((prev) => ((Object.keys(next) as (keyof ToastScene)[]).every((k) => prev[k] === next[k]) ? prev : next));
     };
@@ -138,7 +142,7 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "data-floating-bar", "data-bottom-bar", "data-type"] });
     const htmlObserver = new MutationObserver(schedule);
     htmlObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-keyboard"] });
-    // Ekran klavyesi ve döndürme: kartın boyu ve görünür alan değişir
+    // Ekran klavyesi, döndürme, yakınlaştırmanın bitişi: kartın boyu ve görünür alan değişir
     window.visualViewport?.addEventListener("resize", schedule);
     phone.addEventListener("change", schedule);
     belowLg.addEventListener("change", schedule);

@@ -78,6 +78,8 @@ const UST_PAY = 8;
  * Telefonda pencere açıkken kodlu kart: pencerenin görünür alan saydığı yükseklik (`--vvh`), px. Sayfa ekranın altına yaslıdır ve
  * boyu bundan bulunur: kısalınca kartın altından başlar, başlığı ve Kapat ✕ görünür kalır. `kartAlti`: kartın alt kenarı;
  * `gorunur`: görünür alanın yüksekliği (ekran klavyesi açıkken küçülür). Kart çok uzunsa (kopya kutusu) pencere
- * PENCERE_EN_AZ'ın altına inmez, kart üstüne biner
+ * PENCERE_EN_AZ'ın altına inmez, kart üstüne biner. İki parmakla yakınlaştırılmışken (`olcek`) görünür alan küçülür ama klavye
+ * değildir: null, pencere son ölçüsünde kalır (bottom-nav.tsx'in kuralı)
  */
-export const pencereAlani = (kartAlti: number, gorunur: number): number => Math.round(Math.min(gorunur, Math.max(gorunur - kartAlti, PENCERE_EN_AZ + UST_PAY)));
+export const pencereAlani = (kartAlti: number, gorunur: number, olcek = 1): number | null =>
+  olcek > 1.01 ? null : Math.round(Math.min(gorunur, Math.max(gorunur - kartAlti, PENCERE_EN_AZ + UST_PAY)));

@@ -70,6 +70,21 @@ test("Telefonda pencere açıkken kodlu kart: pencere kartın altından başlar,
   assert.equal(pencereAlani(120, 200), 200);
 });
 
+test("İki parmakla yakınlaştırılmışken pencere yeniden ölçülmez; ölçek 1'e dönünce ölçülür", () => {
+  // 390x844 telefon, kartın altı 101: yakınlaştırınca görünür alan küçülür ama ekranda yer daralmaz
+  assert.equal(pencereAlani(101, 844, 1), 743);
+  assert.equal(pencereAlani(101, 422, 2), null);
+  assert.equal(pencereAlani(101, 301, 2.8), null);
+  // Klavye açıkken ölçek 1'dir; kimi tarayıcı tam 1 vermez
+  assert.equal(pencereAlani(101, 844, 1.0001), 743);
+  assert.equal(pencereAlani(101, 500, 1), 399);
+  // bottom-nav.tsx kök --vvh'yi aynı sınırla bırakır
+  const kaynak = (f: string) => readFileSync(`src/components/${f}`, "utf8");
+  assert.match(kaynak("ui/toast-layout.ts"), /olcek > 1\.01 \? null/);
+  assert.match(kaynak("panel/bottom-nav.tsx"), /if \(vv\.scale > 1\.01\) return;/);
+  assert.match(kaynak("ui/toaster.tsx"), /const alan = pencereAlani\(kartAlti\(el\), vv\?\.height \?\? window\.innerHeight, vv\?\.scale\);\s*if \(alan !== null\) daralan\.style\.setProperty\("--vvh"/);
+});
+
 test("Alttan açılan sayfaların boyu görünür alandan (--vvh): kodlu kart çıkınca yalnız o pencere kısalır", () => {
   const oku = (f: string) => readFileSync(f, "utf8");
   assert.equal(oku("src/components/ui/dialog.tsx").match(/max-sm:max-h-\[min\(92dvh,calc\(var\(--vvh,100dvh\)-0\.5rem\)\)\]/g)?.length, 2);
