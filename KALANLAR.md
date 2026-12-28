@@ -1,14 +1,14 @@
-# Kalanlar (26 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (28 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse hemen aşağıdaki **"BURADAN DEVAM"** bölümünü oku ve
 oradan başla. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
 (§2). Tarihçe burada tutulmaz: git geçmişinde ve `SURUM-NOTLARI.md`'dedir. Aşağıdaki bir satır "BURADAN DEVAM" ile çelişirse
 **"BURADAN DEVAM" geçerlidir**.
 
-## BURADAN DEVAM (26 Aralık 2026)
+## BURADAN DEVAM (28 Aralık 2026)
 
 **Yeni oturum (kullanıcı "kalanlardan devam et" dediğinde): yalnız bu bölümü okuyup sıradaki işten başla.**
-Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır. İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
+Yarım işlerin her şeyi [docs/planlar/kalan/devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)'dedir: kullanıcıya sormadan oradan sürdür. Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır. İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
 yazılımcı değildir: kısa ve sade Türkçe yazılır. İşin sürmesi için gereken her şey bu iki depodadır; oturum bulutta ya da başka bir
 bilgisayarda açılabilir.
 
@@ -20,10 +20,10 @@ bilgisayarda açılabilir.
 | Ana daldaki panel | 0.189.0 (veritabanı taşımasının araçları: docs/planlar/coolify-tasima.md; öncesi: veritabanı bağlantısı işin ortasında koparsa istek asılı kalmaz, sürücü yaması, docs/DEPLOY.md; öncesi: iptal edilen Marina planı ve toplu fiyatın geri alınması; öncesi: ana şubenin ileri tarihli fiyatı panel kipindeki kasaya tam anında gider ve bağ kalkınca kaybolmaz; öncesi: tedarikçi sayfasının şube düğmeleri, Bugün şeridi, yardım sayfası; öncesi: veritabanı kapalıyken nedenini söyleyen ekran, asistanın hatırlatıcı, fatura vadesi, kategori ve kasadan alım kartları, yapay zekâ yokken fotoğrafı kodla okuma, bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası, kasada mal girişi uyarısı ve bağsız ürünlerin maliyeti; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar |
 | **Yayın düşerse** | Önce `https://ladmin.laffogato.net/api/health`: `db: down` ise neden kod değildir, derleme veritabanına bağlanamıyordur (27 Aralık'ta #659, #660 ve #662 böyle düştü; canlıda eski sürüm kalır, bozulmaz). Temiz iş yine ana dala gider (sahip, 27 Aralık 2026). Veritabanı dönünce yalnız **en son** yayın yenilenir: sıradaki birleştirme ya da Vercel'de "Redeploy"; hepsi birlikte çıkar. Kota ve plan sahibindir (docs/BILDIRIMLER.md › Panel kapalıyken dış izleme ve veritabanı kotası) |
 | Yayındaki kasa | 0.135.1 (#477, Windows kısayolu meşgulse kurulum yeniden dener; öncesi #476, platformun reddettiği paket aşaması kasadan yeniden denenir; #475, adresi değişen Pavo'yu kasa kendisi bulur; üçü de **mağazada denenecek**. Öncesi #474, işletme kendi logosunu yükler; göç 0045'e kadar) |
-| Açık PR, yarım iş | Dallarda süren: sayımları bölümlere toplama ve bölüm adları (`sayimlari-bolumlere-topla`), kesinti sonrası küçükler (`kesinti-sonrasi-panel`), uyarıların açık anlatılması (`uyarilar-ne-oldugunu-soylesin`; kasada `uyarilar-acik-anlatsin`), kasada panel dönünce bekleyen gün sonları (`kuyruk-panel-geri-gelince`) |
+| Açık PR, yarım iş | **[docs/planlar/kalan/devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)**: 27–28 Aralık oturumundan kalan yarım işler (T38–T43, T31, T24), dalları, bulguları, verilmiş kararlar ve sırası. Yeni oturum oradan başlar |
 | **Veritabanı** | 27 Aralık'ta Neon'un ücretsiz payı bitti, panel 10.40–18.56 arası kapalı kaldı; sahip Neon'u ücretli plana aldı. Veritabanı sahibin Coolify sunucusunda ayrı bir projeye taşınacak (sahip, 27 Aralık): araçları ana dalda, taşıma günü sırası docs/planlar/coolify-tasima.md; saati sahibe önceden söylenir. Panelin kendisi sonra oraya geçer. Eski veritabanı silinmez |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
-| Sıradaki iş | önce yukarıdaki yarım işler, sonra aşağıdaki tablo |
+| Sıradaki iş | önce [devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)'deki yarım işler (ilki T39, sayımların bölümlere toplanması), sonra aşağıdaki tablo |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),
@@ -56,7 +56,7 @@ bilgisayarda açılabilir.
 
 **Bulut oturumunda:**
 
-- `gh pr ...` komutları çalışmaz (GraphQL kapalı), `gh api repos/...` çalışır. PR taslak açılmaz, çünkü REST ile taslaktan çıkarılamaz:
+- `gh pr ...` komutları çalışmaz (GraphQL kapalı), `gh api repos/...` çalışır. Taslak PR `gh api -X POST repos/<depo>/pulls/<no>/ccr/ready_for_review` ile hazıra alınır:
   `gh api -X POST repos/okanberk-dev/lafmaliyet/pulls -f title="..." -f head=<dal> -f base=main -f body="..."`.
 - Kasa işine başlamadan `okanberk-dev/lafpos`'un oturuma ekli olduğuna bak. Ekli değilse okunabilir (herkese açık) ama gönderilemez:
   panel işlerinden devam et ve kullanıcıdan kasa deposunu da seçerek oturum açmasını iste.

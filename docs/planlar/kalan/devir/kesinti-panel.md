@@ -1,0 +1,125 @@
+# Panel points after an outage (T41)
+
+## Builder
+
+**Job `kesinti` (Asil yönetim paneli) is finished.** All edits are uncommitted in /home/user/wt/kesinti-panel (HEAD 9b29a574c, 41 changed and 11 new files). There is no migration. package.json, SURUM-NOTLARI, KALANLAR and AGENTS are untouched. No rule was left broken: the rule breaks ran in a separate copy, which I compared with the work tree and then deleted.
+
+**What is done** (failing test first in each part)
+1. **Late goods receipts** (`src/lib/asilpos/stok-girisi.ts`, `src/server/asilpos/stok-girisi.ts`)
+   - Accepted for their own business day, up to 14 days back. Future or older days still get 400 `gun`, counted (sealed) days 400 `donem`. Older tills need no update.
+   - Same write path and checks as a receipt entered in the panel. Cash report and mails do not read these entries.
+   - If the same item and amount was also entered in the panel meanwhile, the receipt is still written and the activity log says "iki kez sayılmış olabilir". They may be two real deliveries.
+2. **Morning jobs** (`cron/gunluk`, `cron/parasut`; new `src/server/jobs/bir-daha.ts`, `src/server/jobs/telafi.ts`, `src/lib/gunluk-telafi.ts`, `src/server/notify/gunde-bir.ts`)
+   - A failed account lookup now drops only the sync step.
+   - Most steps are retried once after 3 s if time is left, but only for connection errors. Lookup and sync are retried on any error. Backup, quota, karaoke and the 3-second steps have no retry in the same run.
+   - Catch-up: between 09:30 and 21:00 the till's 10-minute question, an open panel tab or the checklist job makes the panel call its own `/api/cron/gunluk`. It does so only if today's run is missing, was cut off, or lost a step to a database cut. At most 3 times a day, 30 minutes apart.
+   - Reminder and month-end count pushes are now claimed once a day. The other mails already had their own once-only records.
+   - I closed one gap: a cut that hit only the daily backup was not counted, so the backup was not made up that day (one line in `src/server/backup/auto.ts`).
+3. **Karaoke:** the window starts one day before the last good sync, at most 60 days back. A reservation counts as deleted only if the site answered for its day. "Gelmedi" marks stay.
+4. **Opening cash:** when the missing day arrives, the next report's note corrects itself. No second mail, and reports a person touched stay as they are. A lock per till keeps two days from being written at once.
+5. **Failed queries** (new `src/server/db/degersiz-hata.ts`): values are removed where the error arises, for the panel and for migrations. Statement, code, table, column and constraint names stay; the 0.187.1 error classes still work.
+6. **Sign-in "Geri" plus retry** now shows the reason. KARAOKE, YEDEK and DEPLOY say Launch plan since 27 December. ASILPOS, BILDIRIMLER, HATA-KAYDI and PARASUT are updated and the assistant knowledge regenerated.
+
+**On a normal day**
+- Unchanged: every morning step runs once with the same steps and results, and with the last good karaoke sync today the site request is identical. Tests pin both.
+- New: one small query per server instance per day, two small claim writes when those pushes go out, and the first karaoke sync after midnight asks for one more day.
+
+**Tests**
+- Type check clean; eslint 0 errors.
+- **Whole `npm test`** (lost helper, 02:15): 3 failures. Two were caused by this work and are fixed (KARAOKE.md section too long, a source check in `tests/saglamlik.test.ts`). The third is the known "KALAN-ISLER: başlıktaki main kaydı bu dalın geçmişinde".
+- **139 related unit test files** (mine): 1809 tests, 1807 pass, 1 skipped, 1 fail (KALAN-ISLER). After the backup fix I reran 9 files: again only KALAN-ISLER.
+- **Database tests:** part 1 of 6 ran green (56 files). Parts 2 to 6 never ran as a whole. I ran the 48 most closely related files instead, 47 green.
+- The 48th, `tests/migration-kilidi-db.test.ts`, failed with "bigint out of range" while three parts ran side by side; alone it passes. Its query overflows when any other session on the server holds a lock with a negative key (reproduced). It is an old weakness of the test, not this change, but it can go red if CI runs several parts on one Postgres.
+- **Rule breaks:** 23, spread over all six parts, each seen failing. One (a branch-limited manager starting the catch-up) first went unnoticed, so I added a test. The backup fix came later; its test was seen failing first.
+
+**Not checked**
+- **Production build:** the 05:23 attempt failed on the faked offline Google fonts, so it proves nothing either way. The two "pakette" ticks in that log are not proof.
+- Browser tests, and what a real Next server prints for an unhandled error.
+- The self-call on Vercel (tested only against a local address). It needs `APP_URL` and `CRON_SECRET` in production, and `APP_URL` must follow when the server moves.
+- Backup and restore read the database directly, so their errors do not pass the new cleaning; the scripts print only the message.
+
+**For you to know**
+- Receipts the till already marked as finally refused do not come back; enter them in the panel. The till's text "panel yalnız bugünü ve dünü kabul eder" is now wrong (till side).
+- `DB_QUOTA_MB` defaults to 512, the old free limit. Unless it is set, the size warning still tells the owner to move to a paid plan (`src/lib/bugun-ortak-metin.ts`, `src/lib/ozet-eposta-metin.ts`). I left those texts to the warning-text job.
+- Comments in `live-poll.ts`, `alert-center.tsx`, `database-card.tsx`, `db-quota.ts` and `ttl-cache.ts` still mention the free plan.
+- The branch `surucu-asili-kalmasin` may meet a small conflict in `src/server/backup/auto.ts`.
+
+**Proposed release notes**
+- Panel ya da internet kapalıyken kasada bekleyen mal girişleri artık 14 güne kadar kendi gününe yazılır; aynı mal panelden de girilmişse işlem geçmişi uyarır.
+- Veritabanı sabah kapalıysa sabah e-postası, günlük yedek ve öteki sabah işleri açılınca aynı gün kendiliğinden yapılır; hiçbir ileti iki kez gitmez.
+- Uzun bir kesintiden sonra karaoke rezervasyonlarının kaçan günleri de kendiliğinden gelir.
+- Eksik bir günün kasa raporu sonradan gelince ertesi günün "açılış tutmuyor" notu kendiliğinden düzelir.
+- Hata kayıtlarına artık ad, adres, tutar gibi bilgiler yazılmaz.
+- Girişte "Geri" deyip yeniden denerken Asil yönetim paneline ulaşılamıyorsa nedeni görünür.
+
+**To try in the store**
+- Take one till offline, enter a goods receipt, reconnect after two or more days (or with the next real backlog), and check the day in the panel and the activity log line.
+- The day after release: one morning mail, one reminder push, and Ayarlar › Günlük işler shows a single normal run.
+- Karaoke screen: "Şimdi eşitle" works and existing "Gelmedi" marks are still there.
+
+## Review: stock and money
+
+Independent review, stock and money: /home/user/wt/kesinti-panel against 9b29a574c.
+Verdict: no engel. One yuksek to fix before shipping: the new cash-chain lock can hang the panel. Late goods receipts gave the same stock and cost as receipts that arrived in time. A second morning-job run changed no money or stock.
+
+FINDINGS
+
+1. YUKSEK: the new branch lock can block the whole database pool (default 5 connections).
+- Where: src/server/asilpos/gun-sonu.ts:317 takes `kasa-zinciri:<branch>` inside the transaction. The lock holder then needs a second pool connection, because `kayitParasi` reads the branch list through `getDb()`: src/server/cash/report-store.ts:607, src/server/asilpos/foto.ts:153, src/server/closed-days.ts:504. With 4 other day-ends waiting on the lock, none is free.
+- I saw it only when the day carried the fiscal device's Z number and total (`okcZNo`, `okcTotal`). From the code, a report with photos (foto.ts:153) takes the same path; I did not run that.
+- Input: a later day already has its report, then the till sends 7 older days one after another. This is the case the change is for. Each older day now runs two transactions (`sonrakiDevriDuzelt`, l.1197).
+- Output: 4 connections waiting on the advisory lock, 1 "idle in transaction", nothing finished within 8 s.
+
+| Version | Database delay | Extra gap between days | Result |
+|---|---|---|---|
+| new | 3 ms | 0 | hung in round 1 |
+| new | 3 ms | 30 ms | hung in round 1 |
+| new | 3 ms | 80 ms | 5 of 5 rounds finished |
+| new | none | 0 | hung in round 2; in a repeat, round 1 |
+| old | 3 ms | 0 | 5 of 5 finished |
+| old | none | 0 | 8 of 8 finished |
+
+- The weakness is older: the old code also hangs when 5 days start at the same moment. The lock makes it much easier to reach. With 8 evenly spaced starts, the old code finished at 60 ms and hung at 40 ms; the new code hung at 90 ms in one run and 80 ms in another.
+- While hung, every other query in that process waits too. In the old-code hang a plain `select 1` got no answer in 3 s. src/server/db/index.ts sets no timeout for this; how long the live server would hold it is unknown.
+- Proposal: read the branch list before the transaction, so the holder needs no second connection. I tried this in my copy (`tekKutukle` around `writeAutoReport`, with `listBranches()` called first): 8 of 8 rounds finished in the same scenario. Add a test with 7 days plus a later report.
+
+2. ORTA (old behaviour, but the new text promises otherwise): the morning job still rewrites a report that a person corrected.
+- docs/ASILPOS.md now says a report saved, approved or corrected by hand is not touched. That holds only for the daytime path (`yalnizDevir`). `catchUpAsilposDayEnds` calls the normal `writeAutoReport`.
+- Input: the 22 Nov report is corrected by "Ali" (revision 2, counted 9300), then the missing 21 Nov arrives, then the 08:00 job runs.
+- Output: revision 3, submitted by "AsilPOS (otomatik)", note changed. The counted 9300 stays. The old code gives the same result.
+- Proposal: skip the rewrite when a person touched the report and the day's content is unchanged, or correct the text.
+
+3. ORTA (same answer as before the change): a receipt for a day before the first open stock period gets `gun` instead of `donem`, and the till's text then leads to double counting.
+- Where: src/server/stok-girisi-denetim.ts:43; text in /home/user/wt/kasa-kisayol/shared/stok-girisi.ts:90.
+- Input: the 31 Dec count is 2000 g and the ledger opens on 1 Jan. A 2 kg receipt of 31 Dec arrives on 5 Jan.
+- Output: 400 `gun`. The till says "enter it in the panel". The panel refuses 31 Dec, and entering it with today's date gives 4000 g, although the count already included it.
+- Proposal: answer `donem` when the day is before the open period's start; that text already warns about counted goods. The `gun` text also still says the panel accepts only today and yesterday.
+
+4. KUCUK: the "may be counted twice" warning is imprecise (`paneldeAyni`, src/server/asilpos/stok-girisi.ts).
+- One 2 kg panel receipt flagged three separate late 2 kg receipts.
+- If staff closed the gap with a +2 kg correction ("düzeltme") instead of a receipt, there is no warning, and stock showed 6000 g instead of 4000 g.
+- Proposal: match each panel entry once, and include positive corrections.
+
+5. KUCUK: cost depends on arrival order within one day. Same day, till receipt 1 kg without amount and panel receipt 1 kg for 900: 4000 g worth 2400 if the till's came first, 2800 if it came later. Quantity is the same. A panel entry typed with an old date should behave the same, since it uses the same code.
+
+SUSPECTED, THEN DISPROVED
+- Process dies after writing day D but before correcting the next day's note: re-sending D does not repair it, the next morning job does.
+- A stored but unprocessed correction of the later day is not lost, and its mail still says "düzeltildi".
+
+WHAT I RAN (real server code, real Postgres, my own simulations)
+- Cash chain: about 250 random weeks with days in any order, corrections, two days at once, hand edits, hand-entered days, crashes and morning jobs. After the morning job every untouched automatic report's note matched the real previous report, and no day got more mails than it had contents. I checked notes against the actual previous report, not against a second in-order run. For the crash cases I checked only the state after the morning job.
+- After a hand edit of the previous day, the next note stays wrong until the morning job (daytime behaviour for hand edits is not part of this change).
+- Stock: 56 random months with two branches, late receipts in random order, repeats and simultaneous repeats, panel receipts, cancellations, corrections and transfers. All 56 were identical in quantity and value to the on-time run; 316 late receipts, 165 repeat answers, no double entry. 19 of the months were also counted and sealed, with identical sealed rows. Control: dropping one receipt was detected every time.
+- 8 of those months had one branch in KES. The panel refuses its own goods receipts in that currency, so only till receipts were tested there.
+- Morning job: run once, again 3 hours later, and three at once. Cash reports, stock periods and stock moves were identical, and no mail was repeated.
+
+NOT CHECKED
+- Paraşüt invoices, site sales and karaoke in the double run (not configured or stubbed to fail), and invoice lines in the stock simulation.
+- Deleted reports in the random runs, hand saves at the same moment as a day-end, and real network timing between till and panel (finding 1 used simulated delays).
+- Section counts: from reading only, they exist for retail shops, where this endpoint answers 409.
+- 05:00 turn and time zones: read, not run. The business day is Istanbul time for every branch; I found no per-branch time zone.
+- Full test suites, type check and build (left to GitHub).
+
+NETWORK AND CLEANUP
+- Before the safety note, my runs had `ASILPOS_CLOUD_URL` unset, and my test stub would have let unknown addresses through. Afterwards I set the local address and blocked and logged every non-local request. Repeats of the chain, stock and morning-job runs logged no attempt. I did not log the earlier runs, so for those this is an inference.
+- My copy, script, logs and all `lm_kesinti_stok_para_*` databases are deleted. The work folder is unchanged.
