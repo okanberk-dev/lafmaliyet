@@ -18,7 +18,7 @@ import { cihazEtiketi, geridekiCihazlar, sayimEylemHatasi, type BilinmeyenKodlar
 import { kuyrukMetni, onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
-import { uyariOku } from "@/lib/uyari/cumle";
+import { denemeHatasi, denemeOldu, uyariOku, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { bolumSayimiBolumleri, bolumSayimiHicbirindeYok } from "@/server/actions/bolum-sayimi";
 import { stokSayimCihazlari, stokSayiminiBitir } from "@/server/actions/stok-belgesi";
@@ -75,8 +75,8 @@ export function SayimBitir({
   const [veri, setVeri] = useState<(CihazVerisi & { okutulmayanBolumler?: string[]; onayda?: BitirNoktalari; bolumSayimi?: SayilanBolumler }) | null>(null);
   const [yanitlar, setYanitlar] = useState<ReadonlyMap<number, BosYaniti>>(() => new Map());
   const [yukHatasi, setYukHatasi] = useState<SayimEylemHatasi | null>(null);
-  /** `once`: bu hatadan önce yazılan adım, hatanın önüne yazılır */
-  const [hata, setHata] = useState<(SayimEylemHatasi & { once?: string }) | null>(null);
+  /** `once`: bu hatadan önce yazılan adım, hatanın önüne yazılır; `yanit`: bitirmenin ilk adımı (bölüm yanıtları) düştü */
+  const [hata, setHata] = useState<(SayimEylemHatasi & { is?: string; once?: string; yanit?: true }) | null>(null);
   const [bekliyor, basla] = useActionTransition();
 
   const ac = async () => {
@@ -112,31 +112,34 @@ export function SayimBitir({
   const eksikYanit = yeniden.some((x) => !x.tamam) ? sm.yenidenBekliyor : bos.some((b) => !yanitlar.has(b.id)) ? sm.yanitlayin : null;
 
   const yokYaz = (urunId: number, yok: boolean) => {
-    setHata(null);
+    const is = `yok-${urunId}`;
+    setHata(yeniDeneme);
     basla(async () => {
       const r = await eylemSonucu(() => bolumSayimiHicbirindeYok(belgeId, urunId, yok), "kayit");
       if (!r.ok) {
-        setHata(sayimEylemHatasi(r.error));
+        setHata(denemeHatasi({ ...sayimEylemHatasi(r.error), is }));
         return;
       }
+      setHata(denemeOldu(is));
       setVeri((v) => (v?.bolumSayimi ? { ...v, bolumSayimi: { ...v.bolumSayimi, yeniden: v.bolumSayimi.yeniden.map((x) => (x.urunId === urunId ? { ...x, yok, tamam: yok } : x)) } } : v));
     });
   };
 
   const bitir = () => {
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
       const durumlar = bos.flatMap((b) => (yanitlar.get(b.id) !== b.yanit ? [{ id: b.id, durum: yanitlar.get(b.id)! }] : []));
       if (durumlar.length) {
         const y = await eylemSonucu(() => bolumSayimiBolumleri(belgeId, { durumlar }), "kayit");
         if (!y.ok) {
-          setHata(sayimEylemHatasi(y.error));
+          setHata(denemeHatasi({ ...sayimEylemHatasi(y.error), is: "bitir", yanit: true }));
           return;
         }
+        setHata((h) => (h?.yanit ? null : h));
       }
       const r = await eylemSonucu(() => stokSayiminiBitir(belgeId, surum), "kayit");
       if (!r.ok) {
-        setHata({ ...sayimEylemHatasi(r.error), ...(durumlar.length ? { once: sm.yanitlarYazildi } : {}) });
+        setHata(denemeHatasi({ ...sayimEylemHatasi(r.error), is: "bitir", ...(durumlar.length ? { once: sm.yanitlarYazildi } : {}) }));
         return;
       }
       setAcik(false);

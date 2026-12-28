@@ -69,7 +69,7 @@ export function sonucuKesin(metin: string): boolean {
  * durumudur, yazılır. Bildirimlerde kuralı uyari-eslikcisi.tsx aynı kimlikli kartlara uygular; hatasını kendi satırında
  * gösteren ekran durumunu bu üç işlevle yazar: `setHata(yeniDeneme)`, `setHata(denemeHatasi(h))`, `setHata(denemeOldu())`.
  */
-type HataSatiri = string | { readonly metin?: string; /** Satır birkaç işe ortaksa hangisinin */ readonly is?: string };
+type HataSatiri = string | { readonly kod?: string; readonly metin?: string; /** Satır birkaç işe ortaksa hangisinin */ readonly is?: string };
 const satirMetni = (s: HataSatiri) => (typeof s === "string" ? s : s.metin);
 const satirIsi = (s: HataSatiri) => (typeof s === "string" ? undefined : s.is);
 const belirsizSatir = (s: HataSatiri): boolean => {
@@ -79,13 +79,11 @@ const belirsizSatir = (s: HataSatiri): boolean => {
 
 /** Deneme başlıyor: sonucu belirsiz satır yerinde durur, öteki silinir */
 export const yeniDeneme = <T extends HataSatiri>(onceki: T | null): T | null => (onceki !== null && belirsizSatir(onceki) ? onceki : null);
-/** Deneme düştü: aynı işin belirsiz satırı kesin sonuca karşı durur */
+/** Deneme düştü: aynı işin belirsiz satırı kesin sonuca karşı durur. `kesin`: kodu olmayan cümleyi ekran istek göndermeden yazdı */
 export const denemeHatasi =
-  <T extends HataSatiri>(yeni: T) =>
-  (onceki: T | null): T => {
-    const metin = satirMetni(yeni);
-    return onceki !== null && satirIsi(onceki) === satirIsi(yeni) && belirsizSatir(onceki) && metin && sonucuKesin(metin) ? onceki : yeni;
-  };
+  <T extends HataSatiri>(yeni: T, kesin = sonucuKesin(satirMetni(yeni) ?? "")) =>
+  (onceki: T | null): T =>
+    kesin && onceki !== null && satirIsi(onceki) === satirIsi(yeni) && belirsizSatir(onceki) ? onceki : yeni;
 /** Deneme oldu: işin kendi satırı kalkar, başka işin belirsiz satırı durur */
 export const denemeOldu =
   (is?: string) =>

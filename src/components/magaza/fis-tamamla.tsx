@@ -19,6 +19,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { KASA_STOK_METNI } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cevrimdisi } from "@/lib/uyari/siniflandir";
+import { denemeHatasi, denemeOldu, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { magazaOkutmaBolumuDegistir } from "@/server/actions/magaza-depo-bolumu";
 import { stokBelgesiniTamamla, stokTamamlamaOnizlemesi } from "@/server/actions/stok-belgesi";
@@ -185,13 +186,13 @@ export function FisTamamla({
   };
 
   const tamamla = () => {
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
       const bilinmeyen = [...bolumYanitlari].filter(([, y]) => y.bolumId === null && !y.belirsiz).map(([urunId]) => urunId);
       const r = await eylemSonucu(() => stokBelgesiniTamamla(belgeId, surum, veri?.dosyaOlayi, ...(bilinmeyen.length ? [bilinmeyen] : [])), "kayit");
       if (!r.ok) {
         const h = fisEylemHatasi(r.error);
-        setHata(h);
+        setHata(denemeHatasi(h));
         // Pencere açıkken yeni soru çıktı (başka telefon okuttu, depo değişti): sorular yeniden okunur, verilen yanıtlar durur
         if (h.kod === "bolum_yanitsiz") await yukle();
         return;
@@ -381,7 +382,7 @@ function BolumSorulari({
   onBolum?: () => void;
 }) {
   const m = depoBolumuMetinleri(dil);
-  const [hata, setHata] = useState<{ urunId: number; metin: string } | null>(null);
+  const [hata, setHata] = useState<{ is: string; metin: string } | null>(null);
   const [bekliyor, basla] = useActionTransition();
   // Yanıtı belirsiz ürün toplu "Bilmiyorum"a girmez: okutmaları bir bölüme yazılmış olabilir, kendi düğmesi önce sunucuya bakar
   const yanitsiz = sorular.filter((x) => !yanitlar.has(x.urunId));
@@ -389,40 +390,48 @@ function BolumSorulari({
   const sec = (urunId: number, bolumId: number | null) => {
     const onceki = yanitlar.get(urunId);
     if (onceki && !onceki.belirsiz && onceki.bolumId === bolumId) return;
-    /** "Yapılmış olabilir" satırı: bu dokunuş da sunucuya ulaşamazsa yerinde kalır */
-    const belirsizdi = onceki?.belirsiz && hata?.urunId === urunId ? hata.metin : null;
-    setHata(null);
+    const is = String(urunId);
+    /** Yazılıp yazılmadığı okunamadı: "yapılmış olabilir" satırı varsa o durur */
+    const okunamadi = () => setHata(denemeHatasi({ is, metin: m.belge.genelHata }, true));
+    setHata(yeniDeneme);
     // Hiç bölüm seçilmediyse okutmalar zaten bölümsüz: "Bilmiyorum" yalnız yanıttır
     if (bolumId === null && !onceki) {
       yaz(urunId, { bolumId: null, okutmaIds: [] });
+      setHata(denemeOldu(is));
       return;
     }
     const ilkYanit = !onceki?.okutmaIds.length;
     basla(async () => {
       if (bolumId === null && ilkYanit) {
         const soruluyor = await onYenile(urunId);
+        if (soruluyor === null) return okunamadi();
         if (soruluyor) yaz(urunId, { bolumId: null, okutmaIds: [] });
-        else if (soruluyor === null) setHata({ urunId, metin: belirsizdi ?? m.belge.genelHata });
+        setHata(denemeOldu(is));
         return;
       }
       const oncesinde = cevrimdisi();
       const r = await magazaOkutmaBolumuDegistir(belgeId, onceki?.okutmaIds.length ? { okutmaIds: onceki.okutmaIds } : { kaynakBolumId: null, urunId }, bolumId).catch((e: unknown) => ({
-        yanitsiz: belirsizdi ?? depoBolumuHatasi(dil, actionErrorText(e, "kayit", oncesinde && cevrimdisi())),
+        yanitsiz: depoBolumuHatasi(dil, actionErrorText(e, "kayit", oncesinde && cevrimdisi())),
       }));
       const yanit = "yanitsiz" in r ? null : r;
       if (yanit && !yanit.ok) {
-        setHata({ urunId, metin: yanit.error ? depoBolumuHatasi(dil, yanit.error) : m.belge.genelHata });
+        setHata(denemeHatasi({ is, metin: yanit.error ? depoBolumuHatasi(dil, yanit.error) : m.belge.genelHata }));
         return;
       }
       // Düzeltmede ilk yanıtın okutmaları tutulur
       const okutmaIds = ilkYanit ? (yanit?.data.okutmaIds ?? []) : onceki!.okutmaIds;
-      if (yanit && okutmaIds.length) yaz(urunId, { bolumId, okutmaIds });
-      else {
+      if (yanit && okutmaIds.length) {
+        yaz(urunId, { bolumId, okutmaIds });
+        setHata(denemeOldu(is));
+      } else {
         // Yanıt gelmedi ya da bölümsüz okutma kalmamış (önceki istek yazılmış, başka telefon değiştirmiş)
         yaz(urunId, { bolumId: null, okutmaIds, belirsiz: true });
         const soruluyor = ilkYanit ? await onYenile(urunId) : null;
-        // Hâlâ soruluyorsa yazılmadı; sorular okunamadıysa ve düzeltmede yazılmış olabilir
-        if (soruluyor !== false) setHata({ urunId, metin: soruluyor || !("yanitsiz" in r) ? m.belge.genelHata : r.yanitsiz });
+        // Hâlâ soruluyorsa yazılmadı, artık sorulmuyorsa yazıldı; sorular okunamadıysa ve düzeltmede yazılmış olabilir
+        if (soruluyor) setHata({ is, metin: m.belge.genelHata });
+        else if (soruluyor === false) setHata(denemeOldu(is));
+        else if ("yanitsiz" in r) setHata(denemeHatasi({ is, metin: r.yanitsiz }));
+        else okunamadi();
       }
       onBolum?.();
     });
@@ -475,7 +484,7 @@ function BolumSorulari({
               {x.bolumler.map((b) => dugme(x.urunId, b.id, b.ad))}
               {dugme(x.urunId, null, m.belge.bilmiyorum)}
             </span>
-            {hata?.urunId === x.urunId ? (
+            {hata?.is === String(x.urunId) ? (
               <span role="alert" className="text-bad">
                 <KodluSatir metin={hata.metin} />
               </span>

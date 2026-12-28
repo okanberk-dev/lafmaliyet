@@ -231,7 +231,7 @@ test("yazılıp eklenmemiş ad sayım açılırken kaybolmaz: eklenir ve sayıl�
   acilan.length = 0;
   await gonder(soru);
   assert.deepEqual(acilan, []);
-  assert.equal(yazi(soru.tek((e) => e.props.role === "alert")), "“Aisle1” is not added yet, so the count was not opened: finish the section name above first");
+  assert.equal(yazi(soru.tek((e) => e.props.role === "alert")), "The count was not opened: finish the section name above first");
   kapsamSec(soru, "tam");
   adAlani(soru);
   await gonder(soru);

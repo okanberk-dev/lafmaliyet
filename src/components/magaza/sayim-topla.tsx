@@ -19,6 +19,7 @@ import { sayiYaz } from "@/lib/perakende/sayim-onay-metin";
 import { ayniYerinYenisi, ekranGirdisi, ilkSecim, yanitla, type EkranSecimi, type EkranYaniti, type SupheGrubu, type ToplanmamaNedeni } from "@/lib/perakende/sayim-topla";
 import { farkYaz, sayimToplaMetinleri, type SayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { sayimlariTopla, sayimToplamasiOnizle } from "@/server/actions/magaza-sayim-topla";
 import type { OnizlemeSatiri, ToplamaEkrani, ToplamaOnizlemesi, ToplamaSayimSatiri, Toplanmayan } from "@/server/perakende/sayim-topla";
@@ -87,14 +88,14 @@ export function SayimTopla({ sube, yer, dil, yerel, okuyucu, ekran, ilk }: { sub
   const yanit = (y: EkranYaniti) => degistir((s) => yanitla(s, y));
   const topla = () => {
     if (!hesap || !guncel || toplaniyor) return;
-    setOnayHatasi(null);
+    setOnayHatasi(yeniDeneme);
     basla(async () => {
       const r = await eylemSonucu(() => sayimlariTopla(sube, yer, JSON.parse(anahtar), hesap.veri.oz), "kayit");
       if (r.ok) {
         router.push(`${MAGAZA_SAYIM_YOLU}/${r.data.id}`);
         return;
       }
-      setOnayHatasi(hataMetni(r.error, dil));
+      setOnayHatasi(denemeHatasi(hataMetni(r.error, dil)));
       // Önizleme eskimiş ya da başka biri sayım açmış olabilir
       gecikme.current = 0;
       setHesap(null);

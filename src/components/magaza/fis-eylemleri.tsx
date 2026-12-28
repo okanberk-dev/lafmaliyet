@@ -13,6 +13,7 @@ import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { gecis, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { stokBelgesiniGeriCek, stokBelgesiniIptalEt } from "@/server/actions/stok-belgesi";
 
@@ -46,7 +47,7 @@ export function FisEylemleri({ tur, belgeId, surum, durum, dil, yer = "ekran" }:
   const yap = () => {
     if (!acik) return;
     const e = acik;
-    setHata(null);
+    setHata(yeniDeneme);
     if (neden.trim().length < 3) {
       setHata({ kod: "neden_kisa" });
       return;
@@ -54,7 +55,7 @@ export function FisEylemleri({ tur, belgeId, surum, durum, dil, yer = "ekran" }:
     basla(async () => {
       const r = await eylemSonucu(() => (e === "iptal" ? stokBelgesiniIptalEt : stokBelgesiniGeriCek)(belgeId, neden.trim(), surum), "kayit");
       if (!r.ok) {
-        setHata(fisEylemHatasi(r.error));
+        setHata(denemeHatasi(fisEylemHatasi(r.error)));
         return;
       }
       setAcik(null);

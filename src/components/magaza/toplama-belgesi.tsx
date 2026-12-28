@@ -11,6 +11,7 @@ import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 import type { ToplamaBilgisi } from "@/server/perakende/sayim-topla";
 
@@ -36,11 +37,12 @@ export function ToplamaBelgesi({ belgeId, surum, durum, dil, toplama, yer }: { b
   const [bekliyor, basla] = useActionTransition();
   const { engel, kapandi } = toplama;
   const onayla = () => {
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
       const r = await eylemSonucu(() => stokSayiminiOnayla(belgeId, { sayilmayanlar: "degistirme", surum }), "kayit");
-      if (!r.ok) setHata(hataMetni(r.error, dil));
-      else router.refresh();
+      if (!r.ok) return setHata(denemeHatasi(hataMetni(r.error, dil)));
+      setHata(null);
+      router.refresh();
     });
   };
   const yolda = durum === "kasada" || durum === "onaylandi";

@@ -15,6 +15,7 @@ import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { BOLUM_EN_COK } from "@/lib/perakende/stok-belgesi";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { magazaSayimRafNotlari, magazaSayimRafNotunuDegistir } from "@/server/actions/magaza-urun";
 import type { SayimRafNotlari } from "@/server/perakende/raf-notlari";
@@ -55,6 +56,7 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
   }, [veri]);
 
   const sec = (raf: string) => {
+    setHata(null);
     setEski(raf);
     setSecili(new Set((raftakiler.get(raf) ?? []).map((x) => x.urunId)));
   };
@@ -77,10 +79,10 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
     });
   };
   const degistir = () => {
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
       const r = await eylemSonucu(() => magazaSayimRafNotunuDegistir(belgeId, { eski, yeni, urunIds: [...secili] }), "kayit");
-      if (!r.ok) return setHata(hataMetni("metin" in r ? r.metin : r.error, dil));
+      if (!r.ok) return setHata(denemeHatasi(hataMetni("metin" in r ? r.metin : r.error, dil)));
       setBilgi(m.degisti(r.urun));
       setAcik(false);
       router.refresh();
@@ -155,7 +157,7 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
                       maxLength={BOLUM_EN_COK}
                       autoComplete="off"
                       enterKeyHint="done"
-                      onChange={(e) => setYeni(e.target.value)}
+                      onChange={(e) => (setYeni(e.target.value), setHata(null))}
                       onKeyDown={(e) => {
                         if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
                         e.preventDefault();
@@ -171,7 +173,7 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
                     key={eski}
                     urunler={raftakiler.get(eski) ?? []}
                     secili={secili}
-                    onSecim={setSecili}
+                    onSecim={(s) => (setSecili(s), setHata(null))}
                     dil={dil}
                     not={(x) => (x.raflar.length > RAF_EN_COK ? <span className="text-xs text-ink-mute">{um.rafListesi.fazla(RAF_EN_COK)}</span> : null)}
                   />

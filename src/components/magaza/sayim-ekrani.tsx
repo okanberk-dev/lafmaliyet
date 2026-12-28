@@ -59,6 +59,7 @@ import { SAYIM_BELGE_UCU, SAYIM_OLAY_UCU, SAYIM_SOZLESME_SURUMU, SAYIM_SOZLUK_UC
 import { BOLUM_EN_COK, OLAY_ADET_EN_COK, okutmaBarkodu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { olayBolumuOf, yeniAdKat, yeniAdlariCoz, yeniAdlariOku, yeniAdliMi, type YeniAd } from "@/lib/perakende/yeni-bolumler";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, denemeOldu, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { bolumSayimiBolumleri, bolumSayimiHicbirindeYok } from "@/server/actions/bolum-sayimi";
 import { magazaBolumuEkle, magazaDepoBolumuKaydet, magazaOkutmaBolumuDegistir } from "@/server/actions/magaza-depo-bolumu";
@@ -911,15 +912,15 @@ export function SayimEkrani({
   /** Okutmaların bölümü sunucuda değişir (`magazaOkutmaBolumuDegistir`): önce bekleyenler gider */
   const bolumuDegistir = (hedef: number | null) => {
     if (!tasinan) return;
-    setTasimaHatasi(null);
+    setTasimaHatasi(yeniDeneme);
     tasi(async () => {
       if (!(await hepsiniGonder().catch(() => false))) {
-        setTasimaHatasi(dbm.belge.bekleyen);
+        setTasimaHatasi(denemeHatasi(dbm.belge.bekleyen, true));
         return;
       }
       const r = await eylemSonucu(() => magazaOkutmaBolumuDegistir(ilkBelge.id, tasinan.okutmaId ? { okutmaId: tasinan.okutmaId } : { kaynakBolumId: tasinan.kaynak }, hedef), "kayit");
       if (!r.ok) {
-        setTasimaHatasi(depoBolumuHatasi(dil, r.error));
+        setTasimaHatasi(denemeHatasi(depoBolumuHatasi(dil, r.error)));
         return;
       }
       setTasinan(null);
@@ -931,7 +932,8 @@ export function SayimEkrani({
   // ---------------------------------------------------------------- Bölüm sayımı
 
   const [bolumEkleAcik, setBolumEkleAcik] = useState(false);
-  const [sayimHatasi, setSayimHatasi] = useState<string | null>(null);
+  /** `is`: hangi yazımın hatası; satır hepsine ortak */
+  const [sayimHatasi, setSayimHatasi] = useState<{ metin: string; is: string } | null>(null);
   const [sayimYaziliyor, sayimYaz] = useActionTransition();
   /** Sayıma eklenebilir: deponun sayımda olmayan bölümleri ve "sayılmadı" denenler */
   const eklenebilir = useMemo(
@@ -942,16 +944,17 @@ export function SayimEkrani({
   const sayimYazimi = useRef<Promise<unknown>>(Promise.resolve());
   /** Bu telefonun "Bitti" dediği, yanıtı daha ekrana gelmemiş bölümler */
   const bitenler = useRef<Set<number>>(new Set());
-  const sayimEylemi = (is: () => Promise<{ ok: true } | { ok: false; error: string }>, sonra?: () => void) => {
-    setSayimHatasi(null);
-    const sira = sayimYazimi.current.then(() => eylemSonucu(is, "kayit"));
+  const sayimEylemi = (is: string, yaz: () => Promise<{ ok: true } | { ok: false; error: string; gitmedi?: true }>, sonra?: () => void) => {
+    setSayimHatasi(yeniDeneme);
+    const sira = sayimYazimi.current.then(() => eylemSonucu(yaz, "kayit"));
     sayimYazimi.current = sira;
     sayimYaz(async () => {
       const r = await sira;
       if (!r.ok) {
-        setSayimHatasi(depoBolumuHatasi(dil, r.error));
+        setSayimHatasi(denemeHatasi({ metin: depoBolumuHatasi(dil, r.error), is }, "gitmedi" in r || undefined));
         return;
       }
+      setSayimHatasi(denemeOldu(is));
       await yenile();
       sonra?.();
     });
@@ -976,7 +979,7 @@ export function SayimEkrani({
           yeniAdlariYaz(yeniAdlarRef.current.filter((x) => x.id !== id));
           setBolumId((x) => (x === id ? null : x));
           setBolumNotu(null);
-          setSayimHatasi(depoBolumuHatasi(dil, r.error));
+          setSayimHatasi({ metin: depoBolumuHatasi(dil, r.error), is: "ad" });
         } else if (notAdi.current === ad) setBolumNotu(adm.sonraGider(ad));
       }
       if (yazildi) await yenile();
@@ -1002,7 +1005,7 @@ export function SayimEkrani({
       const { liste, id } = yeniAdKat(yeniAdlarRef.current, ad);
       yeniAdlariYaz(liste);
       bolumSec(id);
-      setSayimHatasi(null);
+      setSayimHatasi(yeniDeneme);
       setBolumNotu(navigator.onLine ? null : adm.sonraGider(ad));
       notAdi.current = ad;
     },
@@ -1019,6 +1022,7 @@ export function SayimEkrani({
   const sayimaEkle = (id: number) => {
     const secim = secimSirasi.current;
     sayimEylemi(
+      `ekle-${id}`,
       () => bolumSayimiBolumleri(ilkBelge.id, { ekle: [id] }),
       () => {
         setBolumEkleAcik(false);
@@ -1031,7 +1035,7 @@ export function SayimEkrani({
     bolumSec(id);
     if (id === null || !(bitenler.current.has(id) || sayim?.bolumler.some((b) => b.id === id && b.durum === "bitti"))) return;
     bitenler.current.delete(id);
-    sayimEylemi(() => bolumSayimiBolumleri(ilkBelge.id, { durumlar: [{ id, durum: "sayiliyor" }] }));
+    sayimEylemi(`durum-${id}`, () => bolumSayimiBolumleri(ilkBelge.id, { durumlar: [{ id, durum: "sayiliyor" }] }));
   };
   /** Kayıtlı bölüm: sayımda yoksa adıyla katılır (bağlantı beklemez) */
   const kayitliSec = (b: { id: number; ad: string }) => {
@@ -1085,8 +1089,8 @@ export function SayimEkrani({
     if (durum === "sayiliyor") return sayilacakBolumuSec(id);
     if (id === seciliBolum && cokBolum) secimiBirak();
     bitenler.current.add(id);
-    sayimEylemi(async () => {
-      if (!(await hepsiniGonder().catch(() => false))) return { ok: false, error: dbm.belge.bekleyen };
+    sayimEylemi(`durum-${id}`, async () => {
+      if (!(await hepsiniGonder().catch(() => false))) return { ok: false, error: dbm.belge.bekleyen, gitmedi: true };
       return bolumSayimiBolumleri(ilkBelge.id, { durumlar: [{ id, durum }] });
     });
   };
@@ -1295,13 +1299,13 @@ export function SayimEkrani({
           {bolumNotu}
         </p>
       ) : null}
-      {sayim && acik ? <YenidenSayilacaklar dil={dil} liste={sayim.yeniden} acik={acik} bekliyor={sayimYaziliyor} onYok={(urunId, yok) => sayimEylemi(() => bolumSayimiHicbirindeYok(ilkBelge.id, urunId, yok))} /> : null}
+      {sayim && acik ? <YenidenSayilacaklar dil={dil} liste={sayim.yeniden} acik={acik} bekliyor={sayimYaziliyor} onYok={(urunId, yok) => sayimEylemi(`yok-${urunId}`, () => bolumSayimiHicbirindeYok(ilkBelge.id, urunId, yok))} /> : null}
       {sayim && acik && bolumSorulur ? (
         <BolumSorusu dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} aradan={aradan} adlar={adYazilir ? bolumAdlari : undefined} eklenebilir={adYazilir ? eklenebilir : undefined} onSec={listedenSec} />
       ) : null}
       {sayimHatasi && !bolumEkleAcik ? (
         <Uyari ton="bad" alert>
-          {sayimHatasi}
+          {sayimHatasi.metin}
         </Uyari>
       ) : null}
 
@@ -1419,7 +1423,7 @@ export function SayimEkrani({
               <p className="[overflow-wrap:anywhere]">{sm.disOkutma(b.ad, b.adet)}</p>
               <div className="flex flex-wrap gap-2">
                 {b.arsiv ? null : (
-                  <Button variant="secondary" size="lg" disabled={sayimYaziliyor} onClick={() => sayimEylemi(() => bolumSayimiBolumleri(ilkBelge.id, { ekle: [b.id] }))}>
+                  <Button variant="secondary" size="lg" disabled={sayimYaziliyor} onClick={() => sayimEylemi(`ekle-${b.id}`, () => bolumSayimiBolumleri(ilkBelge.id, { ekle: [b.id] }))}>
                     {sm.sayimaEkle}
                   </Button>
                 )}
@@ -1505,7 +1509,7 @@ export function SayimEkrani({
       ) : null}
 
       {sayim ? <SayilanBolumlerKarti dil={dil} magaza={yer?.depoId === null} veri={sayim} acik={acik} bekliyor={sayimYaziliyor} onDurum={bolumDurumu} {...(eklenebilir.length ? { onEkle: () => setBolumEkleAcik(true) } : {})} /> : null}
-      {bolumEkleAcik ? <BolumEklePenceresi dil={dil} bolumler={eklenebilir} bekliyor={sayimYaziliyor} hata={sayimHatasi} onKapat={() => setBolumEkleAcik(false)} onSec={sayimaEkle} /> : null}
+      {bolumEkleAcik ? <BolumEklePenceresi dil={dil} bolumler={eklenebilir} bekliyor={sayimYaziliyor} hata={sayimHatasi?.metin ?? null} onKapat={() => setBolumEkleAcik(false)} onSec={sayimaEkle} /> : null}
 
       <section className="grid grid-cols-2 gap-3" aria-label={m.sayilanlar}>
         <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">

@@ -110,12 +110,28 @@ export function sahne<P extends object>(Bilesen: (props: P) => ReactNode, ilk: P
     useState<S>(baslangic: S | (() => S)) {
       const h = kanca(() => {
         const kutu: { v: S; set: (u: unknown) => void } = { v: typeof baslangic === "function" ? (baslangic as () => S)() : baslangic, set: () => {} };
-        kutu.set = (u: unknown) => {
-          if (gecisKuyrugu) return void gecisKuyrugu.push(() => kutu.set(u));
-          const yeni = typeof u === "function" ? (u as (s: S) => S)(kutu.v) : (u as S);
+        // Geçişte yazılan geçiş bitene kadar görünmez ama sırasını korur: sonra yazılanın üstüne geçmez (React'in güncelleme kuyruğu)
+        let taban = kutu.v;
+        let sirada: { u: unknown; bekler: boolean }[] = [];
+        const isle = () => {
+          let yeni = taban;
+          for (const x of sirada) if (!x.bekler) yeni = typeof x.u === "function" ? (x.u as (s: S) => S)(yeni) : (x.u as S);
+          if (!sirada.some((x) => x.bekler)) {
+            taban = yeni;
+            sirada = [];
+          }
           if (Object.is(yeni, kutu.v)) return;
           kutu.v = yeni;
           yenile();
+        };
+        kutu.set = (u: unknown) => {
+          const x = { u, bekler: gecisKuyrugu !== null };
+          sirada.push(x);
+          gecisKuyrugu?.push(() => {
+            x.bekler = false;
+            isle();
+          });
+          if (!x.bekler) isle();
         };
         return kutu;
       });

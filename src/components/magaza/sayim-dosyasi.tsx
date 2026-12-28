@@ -26,6 +26,7 @@ import { sayimDosyaMetinleri, sayimDosyaSorunMetni, sayimDosyaYereli } from "@/l
 import { anMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cevrimdisi } from "@/lib/uyari/siniflandir";
+import { denemeHatasi, denemeOldu, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { magazaMalKabulDosyalari, magazaMalKabulDosyasiniGeriAl, magazaMalKabulDosyasiOnizle, magazaMalKabulDosyasiYukle } from "@/server/actions/magaza-mal-kabul-dosya";
 import { magazaSayimDosyalari, magazaSayimDosyasiniGeriAl, magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle } from "@/server/actions/magaza-sayim-dosya";
@@ -88,8 +89,8 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
   const [secilen, setSecilen] = useState<File | null>(null);
   const [onizleme, setOnizleme] = useState<SayimDosyaOnizlemesi | null>(null);
   const [dosyaHatasi, setDosyaHatasi] = useState<{ dosyaAdi: string; hatalar: SayimDosyaSorunu[] } | null>(null);
-  /** `yenidenSec`: dosya okunamadı (diskte değişti): hatanın yanında dosya seçme düğmesi */
-  const [hata, setHata] = useState<{ metin: string; kod: SayimDosyaHataKodu; yenidenSec?: boolean } | null>(null);
+  /** `yenidenSec`: dosya okunamadı (diskte değişti): hatanın yanında dosya seçme düğmesi. `is`: "yukle" (seçili dosya) ya da geri alınan dosya */
+  const [hata, setHata] = useState<{ metin: string; kod: SayimDosyaHataKodu; yenidenSec?: boolean; is?: string } | null>(null);
   const [bekliyor, setBekliyor] = useState<Bekliyor>(null);
   const [atla, setAtla] = useState(false);
   const [gosterilen, setGosterilen] = useState(SAYIM_DOSYA_SAYFA);
@@ -129,31 +130,37 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
     kutu.focus({ preventScroll: true });
   }, [sonuc]);
 
+  /** Satır aynı kalsa da yeni nesne: hata kutusu her düşen denemede görünür alana gelir */
+  const hataYaz = (h: NonNullable<typeof hata>) => setHata((onceki) => ({ ...denemeHatasi(h)(onceki) }));
+
   /** Eylemin reddi: metin koddan, şubenin dilinde ("genel": veri katmanının cümlesi) */
-  const reddet = (r: EylemHatasi) => {
+  const reddet = (r: EylemHatasi, is: string) => {
     if (r.kod === "kapali") setAcik(false);
-    setHata({ kod: r.kod, metin: r.kod === "genel" ? hataMetni(r.metin, dil) : m.hata[r.kod] });
+    hataYaz({ kod: r.kod, metin: r.kod === "genel" ? hataMetni(r.metin, dil) : m.hata[r.kod], is });
   };
 
   /**
    * Eylemin atılan hatası (ağ kesildi, panel güncellendi): Next'in kendi hataları geri atılır. Yazan işin (yükleme, geri alma)
    * yanıtı gelmediyse iş yapılmış olabilir, cümle onu söyler; okuyan iş (önizleme) yalnız nedeni
    */
-  const atilan = (e: unknown, is: Exclude<Bekliyor, null>, gitmedi: boolean) => {
+  const atilan = (e: unknown, tur: Exclude<Bekliyor, null>, is: string, gitmedi: boolean) => {
     unstable_rethrow(e);
-    setHata({ kod: "genel", metin: hataMetni(actionErrorText(e, is === "yukle" || is === "geri" ? "kayit" : "oku", gitmedi), dil) });
+    hataYaz({ kod: "genel", metin: hataMetni(actionErrorText(e, tur === "yukle" || tur === "geri" ? "kayit" : "oku", gitmedi), dil), is });
   };
 
-  /** Tek iş: ikinci tıklama ve başka iş sürerken gelen çağrı yok sayılır */
-  const isle = async (is: Exclude<Bekliyor, null>, f: () => Promise<void>) => {
+  /**
+   * Tek iş: ikinci tıklama ve başka iş sürerken gelen çağrı yok sayılır. `is`: hatanın kaydı; önizleme de seçili dosyanındır, düşerse
+   * o dosyanın "yüklenmiş olabilir" satırını silmez
+   */
+  const isle = async (tur: Exclude<Bekliyor, null>, f: () => Promise<void>, is = "yukle") => {
     if (mesgul.current) return;
     mesgul.current = true;
-    setBekliyor(is);
+    setBekliyor(tur);
     const oncesinde = cevrimdisi();
     try {
       await f();
     } catch (e) {
-      atilan(e, is, oncesinde && cevrimdisi());
+      atilan(e, tur, is, oncesinde && cevrimdisi());
     } finally {
       mesgul.current = false;
       setBekliyor(null);
@@ -196,7 +203,7 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
     const r = malKabul ? await magazaMalKabulDosyasiOnizle(subeId, belgeId, fd) : await magazaSayimDosyasiOnizle(subeId, belgeId, fd);
     if (!r.ok) {
       setOnizleme(null);
-      reddet(r);
+      reddet(r, "yukle");
       return;
     }
     if (r.deger.tur === "dosya_hatasi") {
@@ -204,6 +211,7 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
       setDosyaHatasi({ dosyaAdi: r.deger.dosyaAdi, hatalar: r.deger.hatalar });
       return;
     }
+    setHata(denemeOldu("yukle"));
     setDosyaHatasi(null);
     setAtla(false);
     setGosterilen(SAYIM_DOSYA_SAYFA);
@@ -212,7 +220,7 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
 
   const dosyaSecildi = (f: File | undefined) => {
     if (!f || mesgul.current) return;
-    setHata(null);
+    setHata(denemeOldu("yukle"));
     setDuyuru(null);
     setSonuc(null);
     setOnizleme(null);
@@ -250,14 +258,14 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
 
   const yenidenOnizle = () => {
     if (!secilen) return;
-    setHata(null);
+    setHata(yeniDeneme);
     void isle("oku", () => onizle(secilen));
   };
 
   const yukle = () => {
     const o = onizleme;
     if (!o || !secilen || !acik) return;
-    setHata(null);
+    setHata(yeniDeneme);
     setDuyuru(null);
     void isle("yukle", async () => {
       const fd = new FormData();
@@ -266,9 +274,10 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
       if (atla) fd.set("atla", "1");
       const r = malKabul ? await magazaMalKabulDosyasiYukle(subeId, belgeId, fd) : await magazaSayimDosyasiYukle(subeId, belgeId, fd);
       if (!r.ok) {
-        reddet(r);
+        reddet(r, "yukle");
         return;
       }
+      setHata(denemeOldu("yukle"));
       setOnizleme(null);
       setSecilen(null);
       setSonuc(r.deger);
@@ -279,7 +288,8 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
   const geriAl = () => {
     const d = geri;
     if (!d) return;
-    setHata(null);
+    const is = `geri-${d.cihaz}`;
+    setHata(yeniDeneme);
     setDuyuru(null);
     void isle("geri", async () => {
       let r: Awaited<ReturnType<typeof magazaSayimDosyasiniGeriAl>>;
@@ -290,9 +300,10 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
         setGeri(null);
       }
       if (!r.ok) {
-        reddet(r);
+        reddet(r, is);
         return;
       }
+      setHata(denemeOldu(is));
       setSonuc(null);
       setDuyuru(m.geriAlindi(r.deger.dosyaAdi, sayi(r.deger.geriAlinan)));
       await listeyiYenile();
@@ -306,7 +317,7 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
           setOnizleme(null);
         }
       }
-    });
+    }, is);
   };
 
   const s = onizleme?.sayilar;

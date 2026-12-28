@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -12,10 +13,10 @@ import { depoBolumuHatasi, depoBolumuMetinleri, depoBolumuHataKodu, type DepoBol
 import { depoHataKodu, icDepoMetinleri, type DepoHataKodu } from "@/lib/perakende/ic-depo-metin";
 import { fisAcmaHatasi, fisFormEksigi, nedenNotuZorunlu, type FisAcmaHatasi, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
-import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
+import { belgeYolu, fisYolu } from "@/lib/perakende/magaza-ekranlari";
 import { CIKIS_NEDENLERI, KAYNAK_TURLERI, type CikisNedeni, type KaynakTuru } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili, Ulke } from "@/lib/sube-tipi";
-import { uyariOku } from "@/lib/uyari/cumle";
+import { denemeHatasi, uyariOku, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { stokAyniBelgeNo, stokBelgesiAc } from "@/server/actions/stok-belgesi";
 
@@ -49,8 +50,8 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const [tedarikci, setTedarikci] = useState("");
   const [not, setNot] = useState("");
   const [hata, setHata] = useState<Eksik | null>(null);
-  /** Eylemin kodlu uyarısı ("… (P-202)"): belge açılmış olabilir, neden kendi cümlesinde */
-  const [kodluHata, setKodluHata] = useState<string | null>(null);
+  /** Eylemin kodlu uyarısı ("… (P-202)"): belge açılmış olabilir, neden kendi cümlesinde. `is`: gönderilen girdi */
+  const [kodluHata, setKodluHata] = useState<{ metin: string; is: string } | null>(null);
   const [ayni, setAyni] = useState<{ no: string; belgeler: string } | null>(null);
   const [yer, setYer] = useState("");
   const [hedef, setHedef] = useState(ilkHedef !== undefined ? String(ilkHedef) : depolar[0] ? String(depolar[0].id) : "");
@@ -83,6 +84,12 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
     }
   };
 
+  // Form değiştiyse artık başka belgedir: önceki belgenin uyarısı görünmez
+  const is = JSON.stringify(girdi());
+  const kodlu = kodluHata?.is === is ? kodluHata : null;
+  /** Bu belge önceki denemede açılmış olabilir */
+  const belirsiz = yeniDeneme(kodlu);
+
   const ac = async (uyariGecildi: boolean) => {
     const eksik =
       tur === "mal_kabul" ? fisFormEksigi({ tur, kaynakTur: kaynak, kaynakNo: no, tedarikciAdi: tedarikci, not }) : tur === "cikis" ? fisFormEksigi({ tur, neden, not }) : null;
@@ -110,17 +117,17 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
         const bk = depoBolumuHataKodu(r.error);
         if (dk) setDepoHata(dk);
         else if (bk) setBolumHata(bk);
-        else if (uyariOku(r.error)) setKodluHata(depoBolumuHatasi(dil, r.error));
+        else if (uyariOku(r.error)) setKodluHata(denemeHatasi({ metin: depoBolumuHatasi(dil, r.error), is }));
         else setHata(fisAcmaHatasi(r.error));
       }
     } catch {
-      setHata("genel");
+      if (!belirsiz) setHata("genel");
     }
   };
 
   const gonder = (uyariGecildi = false) => {
     setHata(null);
-    setKodluHata(null);
+    setKodluHata(belirsiz);
     setDepoHata(null);
     setBolumHata(null);
     if (!uyariGecildi) setAyni(null);
@@ -157,7 +164,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const noHatasi = alanHatasi(["ithalat_no", "fatura_no"]);
   const tedarikciHatasi = alanHatasi(["tedarikci"]);
   const notHatasi = alanHatasi(["duzeltme_notu", "kayip_notu", "diger_notu"]);
-  const genelHata = depoHata ? dm.hata[depoHata] : bolumHata ? bm.hata[bolumHata] : hata && !noHatasi && !tedarikciHatasi && !notHatasi ? fm.formHatasi(hata) : kodluHata;
+  const genelHata = depoHata ? dm.hata[depoHata] : bolumHata ? bm.hata[bolumHata] : hata && !noHatasi && !tedarikciHatasi && !notHatasi ? fm.formHatasi(hata) : null;
 
   /** Yer seçimi (Mağaza ve etkin depolar) */
   const yerSecimi = (id: string, etiket: string, deger: string, sec: (v: string) => void) => (
@@ -316,8 +323,20 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
 
       {genelHata ? (
         <p role="alert" className="text-sm text-bad" data-form-hatasi="">
-          <KodluSatir metin={genelHata} />
+          {genelHata}
         </p>
+      ) : null}
+      {kodlu ? (
+        <div className="flex flex-col items-start gap-1">
+          <p role="alert" className="text-sm text-bad" data-form-hatasi="">
+            <KodluSatir metin={kodlu.metin} />
+          </p>
+          {belirsiz ? (
+            <Link href={fisYolu(tur)} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline underline-offset-2" data-listeye-bakin="">
+              {fm.listeyeBakin}
+            </Link>
+          ) : null}
+        </div>
       ) : null}
       {ayni ? null : (
         <div>

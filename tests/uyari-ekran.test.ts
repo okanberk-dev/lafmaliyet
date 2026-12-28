@@ -446,6 +446,9 @@ test("formun kendi satırında aynı kural: belirsiz satır hiç gitmeyen deneme
     assert.equal(denemeHatasi(P900("7"))(belirsiz), P900("7"));
     assert.equal(denemeHatasi("Sayım zaten bitmiş")(belirsiz), "Sayım zaten bitmiş");
     assert.equal(denemeHatasi(belirsiz)(P201), belirsiz);
+    // Ekranın istek göndermeden yazdığı kodsuz cümle de ilk isteğin sonucu değildir
+    assert.equal(denemeHatasi("Bekleyen okutma var", true)(belirsiz), belirsiz);
+    assert.equal(denemeHatasi("Bekleyen okutma var", true)(P201), "Bekleyen okutma var");
   }
   for (const oncesi of [null, P201, P101, "Tutar girin"]) {
     assert.equal(yeniDeneme(oncesi), null);

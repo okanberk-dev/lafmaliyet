@@ -3,6 +3,7 @@
 import { Check, Loader2, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { KodluSatir } from "@/components/panel/kapali-metni";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { bolumAdiKarari, kodsuzAd, type AdliBolum, type BolumAdiKarari } from "@/lib/perakende/bolum-adi";
@@ -10,6 +11,7 @@ import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { BOLUM_AD_EN_COK, BOLUM_ADI_HATASI } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 
 /*
@@ -81,7 +83,7 @@ export function YeniBolum({ dil, adlar, koyu = false, aciklama, kapanmaz = false
       adlar.onVar(k.bolum);
       onKapat();
       return true;
-    } else if (k.durum === "yeni") return kaydet(() => adlar.onYeni(k.ad), onKapat);
+    } else if (k.durum === "yeni") return kaydet(k.ad, () => adlar.onYeni(k.ad), onKapat);
     else {
       setHata(null);
       setSoru(k);
@@ -100,7 +102,7 @@ export function YeniBolum({ dil, adlar, koyu = false, aciklama, kapanmaz = false
     if (soru.durum === "benzer" && !soru.bolum.arsiv) {
       adlar.onVar(soru.bolum);
       onKapat();
-    } else void kaydet(() => adlar.onYeni(soru.bolum.ad), onKapat);
+    } else void kaydet(soru.bolum.ad, () => adlar.onYeni(soru.bolum.ad), onKapat);
   };
   const yumusak = koyu ? "text-white/70" : "text-ink-mute";
 
@@ -167,7 +169,7 @@ export function BolumAdiDuzelt({ dil, bolum, koyu = false, onAcik, okutma, onKay
     if (k.durum === "hata" && ad.trim() !== bolum.ad) {
       setHata(depoBolumuHatasi(dil, BOLUM_ADI_HATASI[k.neden]));
       if (k.neden === "barkod") setAd(kodsuzAd(ad));
-    } else void kaydet(() => onKaydet(bolum.id, ad), onKapat);
+    } else void kaydet(ad, () => onKaydet(bolum.id, ad), onKapat);
   };
   return (
     <div role="group" aria-label={m.adiDuzelt(bolum.ad)} className={cn("flex flex-col gap-3", !koyu && "rounded-card bg-sunken p-4 ring-1 ring-line ring-inset")} data-bolum-adi-duzelt={bolum.id}>
@@ -188,7 +190,8 @@ export function BolumAdiDuzelt({ dil, bolum, koyu = false, onAcik, okutma, onKay
 
 function useAdAlani(onAcik: ((acik: boolean) => void) | undefined, ilk = "") {
   const [ad, setAd] = useState(ilk);
-  const [hata, setHata] = useState<string | null>(null);
+  /** `is`: gönderilen ad; başka adın denemesi kendi sonucunu yazar */
+  const [hata, setHata] = useState<{ metin: string; is?: string } | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
   const kutu = useRef<HTMLInputElement>(null);
   const haber = useRef(onAcik);
@@ -201,11 +204,11 @@ function useAdAlani(onAcik: ((acik: boolean) => void) | undefined, ilk = "") {
     return () => h.current?.(false);
   }, []);
   /** Kaydedildi mi. Yanıt beklenmiyorsa alan aynı anda kapanır: sıradaki okutma yeni bölüme girer */
-  const kaydet = async (is: () => Promise<string | null> | string | null, bitti: () => void): Promise<boolean> => {
+  const kaydet = async (yazilan: string, is: () => Promise<string | null> | string | null, bitti: () => void): Promise<boolean> => {
     const r = is();
     let x = typeof r === "string" ? r : null;
     if (r instanceof Promise) {
-      setHata(null);
+      setHata(yeniDeneme);
       setBekliyor(true);
       x = await r;
       setBekliyor(false);
@@ -214,11 +217,11 @@ function useAdAlani(onAcik: ((acik: boolean) => void) | undefined, ilk = "") {
       bitti();
       return true;
     }
-    setHata(x);
+    setHata(denemeHatasi({ metin: x, is: yazilan }));
     kutu.current?.focus();
     return false;
   };
-  return { ad, setAd, hata, setHata, bekliyor, kaydet, kutu };
+  return { ad, setAd, hata: hata?.metin ?? null, setHata: (metin: string | null) => setHata(metin === null ? null : { metin }), bekliyor, kaydet, kutu };
 }
 
 function AdKutusu({ etiket, ornek, ad, koyu, kutu, bekliyor, onAd, onEnter }: { etiket: string; ornek: string; ad: string; koyu: boolean; kutu: React.RefObject<HTMLInputElement | null>; bekliyor: boolean; onAd: (v: string) => void; onEnter: () => void }) {
@@ -253,7 +256,7 @@ function AdKutusu({ etiket, ornek, ad, koyu, kutu, bekliyor, onAd, onEnter }: { 
 function Hata({ metin, koyu }: { metin: string; koyu: boolean }) {
   return (
     <p role="alert" className={cn("text-sm", koyu ? "font-medium text-[#ff9a8f]" : "text-bad")} data-bolum-adi-hatasi="">
-      {metin}
+      <KodluSatir metin={metin} dugme={koyu ? IKINCI_KOYU : undefined} />
     </p>
   );
 }

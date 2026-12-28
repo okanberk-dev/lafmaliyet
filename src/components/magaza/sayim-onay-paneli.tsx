@@ -20,6 +20,7 @@ import { degerYaz, onayMetinleri, type DegerParasi } from "@/lib/perakende/sayim
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 
 import { DenemeUyarisi } from "./deneme-uyarisi";
@@ -121,11 +122,11 @@ export function SayimOnayPaneli({
       setHata({ kod: "karar_yok" });
       return;
     }
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
       const r = await eylemSonucu(() => stokSayiminiOnayla(belgeId, { sayilmayanlar: gidecek, surum, ...(noktalar ? { bakilan: isaretli } : {}) }), "kayit");
       if (!r.ok) {
-        setHata(sayimEylemHatasi(r.error));
+        setHata(denemeHatasi(sayimEylemHatasi(r.error)));
         return;
       }
       setAcik(false);

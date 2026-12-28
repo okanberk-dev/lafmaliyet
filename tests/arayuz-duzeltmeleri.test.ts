@@ -107,8 +107,8 @@ test("eylem hatası bekçisinin kaçış yorumları sayılı ve nedenli", () => 
   // O pencere atılan eylemi yakalar: pencere ve yazılan parola kalır, nedeni alanın altında ayrı durum satırında; parola
   // alanı yalnız eylemin döndürdüğü hatada (yanlış parola) geçersiz işaretlenir
   const dialog = read("src/components/panel/confirm-password-dialog.tsx");
-  assert.match(dialog, /try \{\s+const problem = await onConfirm\(password\);\s+if \(problem\) setError\(problem\);\s+\} catch \(e\) \{\s+setNotice\(actionErrorText\(e, "kayit"\)\);\s+\}/);
-  assert.match(dialog, /setError\(null\);\s+setNotice\(null\);/);
+  assert.match(dialog, /try \{\s+const problem = await onConfirm\(password\);\s+if \(problem\) setError\(problem\);\s+\} catch \(e\) \{\s+setNotice\(denemeHatasi\(actionErrorText\(e, "kayit"\)\)\);\s+\}/);
+  assert.match(dialog, /setError\(null\);\s+setNotice\(yeniDeneme\);/);
   assert.match(dialog, /<Field label="Parolanız" htmlFor="confirm-pw" error=\{error\}>/);
   assert.match(dialog, /aria-invalid=\{error \? true : undefined\}/);
   // ux-sade Ek A 272: not ortak uyarı bileşeninde (role="status" → live="polite")
@@ -243,7 +243,7 @@ test("karaoke alarmı: bağlantısızken Haber verdim ve +15 dk düğmeleri kili
     await bosalt();
     m.ciz({});
     assert.equal(canli.data!.karaoke.sessions[0].endedAt, null, "bitirilemedi: geri alındı");
-    assert.deepEqual(cagrilar("toast.error"), [[OFFLINE, { id: "karaoke-alarm" }]]);
+    assert.deepEqual(cagrilar("toast.error"), [[OFFLINE, { id: "karaoke-bitir-1" }]]);
     assert.equal(dugme("Haber verdim").props.disabled, false, "düğme kilitli kalmaz");
     assert.equal(dugme("15 dk").props.disabled, false);
 
@@ -254,7 +254,7 @@ test("karaoke alarmı: bağlantısızken Haber verdim ve +15 dk düğmeleri kili
     assert.equal(dugme("15 dk").props.disabled, true, "eylem sürerken kilitli");
     await bosalt();
     m.ciz({});
-    assert.deepEqual(cagrilar("toast.error"), [[OFFLINE, { id: "karaoke-alarm" }]]);
+    assert.deepEqual(cagrilar("toast.error"), [[OFFLINE, { id: "karaoke-uzat-1" }]]);
     assert.deepEqual([...cagrilar("patchLive"), ...cagrilar("toast.success")], [], "uzatılmış sayılmaz");
     assert.equal(dugme("15 dk").props.disabled, false);
     assert.equal(dugme("Haber verdim").props.disabled, false);

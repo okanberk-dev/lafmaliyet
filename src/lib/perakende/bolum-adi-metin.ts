@@ -28,8 +28,10 @@ export interface BolumAdiMetinleri {
   okutulmadi: string;
   /** Okutma yapılmayan sayfada (sayım açma, bölümler, toplama) ad kutusunda okutuldu */
   kodAlinmadi: string;
-  /** "Sayımı aç" denirken yazılı ad eklenemedi */
-  adYarim: (ad: string) => string;
+  /** "Sayımı aç" denirken yazılı ad bitmedi; adın kendisi eklenmiş olabilir, nedeni ad kutusunun altındadır */
+  adYarim: string;
+  /** Yazılı ad eklendi, ardından sayım açılamadı; nedeni arkasına yazılır */
+  adEklendi: string;
   /** Bağlantı yok ya da yanıt gelmedi; ad okutmalarla gider */
   sonraGider: (ad: string) => string;
   /** Sayarken kalemle ad düzeltme */
@@ -56,7 +58,8 @@ export const bolumAdiMetinleri = katalog<BolumAdiMetinleri>("bölüm adı", {
     eklendi: (ad) => `“${ad}” eklendi ve seçildi`,
     okutulmadi: "Yazılmadı: önce bölümün adını kaydedin, sonra yeniden okutun",
     kodAlinmadi: "Okutulan barkod ada yazılmadı",
-    adYarim: (ad) => `“${ad}” daha eklenmedi, sayım açılmadı: önce yukarıdaki bölüm adını bitirin`,
+    adYarim: "Sayım açılmadı: önce yukarıdaki bölüm adını bitirin",
+    adEklendi: "Bölüm eklendi, sayım açılırken sorun çıktı",
     sonraGider: (ad) => `“${ad}” seçildi, bağlantı gelince kaydedilir; okutmaya devam edebilirsiniz`,
     adiDuzelt: (ad) => `${ad}: adını değiştir`,
     yeniAdi: "Yeni adı",
@@ -79,7 +82,8 @@ export const bolumAdiMetinleri = katalog<BolumAdiMetinleri>("bölüm adı", {
     eklendi: (ad) => `“${ad}” added and selected`,
     okutulmadi: "Not recorded: save the section name first, then scan again",
     kodAlinmadi: "The scanned barcode was not added to the name",
-    adYarim: (ad) => `“${ad}” is not added yet, so the count was not opened: finish the section name above first`,
+    adYarim: "The count was not opened: finish the section name above first",
+    adEklendi: "The section was added; something failed while opening the count",
     sonraGider: (ad) => `“${ad}” is selected and will be saved when the connection is back; you can keep scanning`,
     adiDuzelt: (ad) => `${ad}: rename`,
     yeniAdi: "New name",

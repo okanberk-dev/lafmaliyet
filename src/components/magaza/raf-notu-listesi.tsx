@@ -12,6 +12,7 @@ import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { RAF_EN_COK } from "@/lib/perakende/raf-yeri";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { magazaRafNotlari, magazaRafNotlariniTasi } from "@/server/actions/magaza-urun";
 import type { NotluUrun, TasinacakNot } from "@/server/perakende/raf-notlari";
 
@@ -103,10 +104,10 @@ export function RafNotlariniTasi({ belgeId, n, dil }: { belgeId: number; n: numb
     });
   };
   const tasi = () => {
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
       const r = await eylemSonucu(() => magazaRafNotlariniTasi(belgeId, [...secili]), "kayit");
-      if (!r.ok) return setHata(hataMetni("metin" in r ? r.metin : r.error, dil));
+      if (!r.ok) return setHata(denemeHatasi(hataMetni("metin" in r ? r.metin : r.error, dil)));
       // Yanıtı gelmemiş ilk denemede ya da başkasınca taşındıysa sunucu yeniden yazmaz: sonuç yine taşınmış nottur
       setBilgi(m.tasindi(r.urun || secili.size));
       setAcik(false);
@@ -158,7 +159,7 @@ export function RafNotlariniTasi({ belgeId, n, dil }: { belgeId: number; n: numb
               <RafNotuListesi
                 urunler={liste}
                 secili={secili}
-                onSecim={setSecili}
+                onSecim={(s) => (setSecili(s), setHata(null))}
                 dil={dil}
                 not={(x) => (
                   <>

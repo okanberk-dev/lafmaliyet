@@ -4,6 +4,7 @@ import { CheckCircle2, Loader2, Plus, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
+import { sayfaDili } from "@/components/dil/dil-saglayici";
 import { adimHatasi, eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -189,7 +190,9 @@ export function BolumOnayPaneli({
         if (!r.ok || soru.tur === "orada") return r;
         // Sayım açıldı, bu panel kalkıyor: bölüm eklenemediyse bildirimde kalır, okutma ekranından eklenir
         const e = await eylemSonucu(() => bolumSayimiBolumleri(belgeId, { ekle: [soru.bolum] }), "kayit");
-        if (!e.ok) adimHatasi(depoBolumuHatasi(dil, e.error), m.baska.acildiEklenemedi);
+        // Bildirim sayfanın dilindedir, mağazanınkinde değil: başlık da, sunucunun isteğin diliyle yazdığı neden de
+        const sayfa = sayfaDili();
+        if (!e.ok) adimHatasi(depoBolumuHatasi(sayfa, e.error), bolumSayimiMetni(sayfa, magaza).onay.baska.acildiEklenemedi);
         return r;
       });
   };

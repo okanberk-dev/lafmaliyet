@@ -296,5 +296,5 @@ test("mağaza sayımı: toplama, toplama onayı, yeni bölüm ve bölüm adı ey
     const kaynak = yalinKaynak(`src/components/magaza/${f}`);
     for (const e of eylemler) assert.match(kaynak, new RegExp(`eylemSonucu\\(\\(\\) => ${e}\\(`), `${f}: ${e}`);
   }
-  assert.match(yalinKaynak("src/components/magaza/sayim-ekrani.tsx"), /sayimYazimi\.current\.then\(\(\) => eylemSonucu\(is, "kayit"\)\)/);
+  assert.match(yalinKaynak("src/components/magaza/sayim-ekrani.tsx"), /sayimYazimi\.current\.then\(\(\) => eylemSonucu\(yaz, "kayit"\)\)/);
 });

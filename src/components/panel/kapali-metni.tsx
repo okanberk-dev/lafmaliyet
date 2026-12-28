@@ -34,15 +34,18 @@ export function KapaliKutusu({ kod: digest, sinif }: { kod: string; sinif: Kapal
   );
 }
 
-/** Formun kendi hata satırı: metnin sonunda uyarı kodu varsa ("… (P-202)") altında Kopyala, yoksa yalnız metin */
-export function KodluSatir({ metin }: { metin: string }) {
+/**
+ * Formun kendi hata satırı: metnin sonunda uyarı kodu varsa ("… (P-202)") altında Kopyala, yoksa yalnız metin. `dugme`: Kopyala'nın
+ * sınıfları, sayfanın zemininde durmayan satırda (siyah kamera penceresi)
+ */
+export function KodluSatir({ metin, dugme }: { metin: string; dugme?: string }) {
   const uyari = uyariOku(metin);
   return (
     <span className="min-w-0">
       <KodluMetin metin={metin} />
       {uyari ? (
         <span className="mt-2 block">
-          <KopyalaDugmesi key={metin} {...uyari} gorunum="satir" />
+          <KopyalaDugmesi key={metin} {...uyari} gorunum="satir" className={dugme} />
         </span>
       ) : null}
     </span>
