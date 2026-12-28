@@ -18,10 +18,10 @@ ayarlanabilir ayarlanacak ayarlanamayabilir ayarlar ayarlardaki ayarlarla ayda a
 aylara aylarda aylardaki aylardan az azalacak azalan azalt azaltmak azdan azsa bak bakabilir bakabilirsiniz
 bakacak bakar bakarken bakiye bakiyeleri bakiyenin bakiyenizi bakiyesi bakiyeye bakiyeyi bana banka bankada
 bankadaki bankadan bankalar bankaya banknot bara barda bardak bardan barkod barkoda barkodda barkodla barkodlar
-barkodlu barkodu barkodun barkodunda barkodunu barkodunun bas basan basana basar basarsa basit basma basmada
-basmadan basmaz bayram bedava beden bedeni bej bekleme beklemede beklemeden beklemek beklemez beklemiyor
-beklenecek beklenen beklenenden beklenene beklenenle beklenenler beklenir bekleniyor beklenmeyen bekler
-beklerken beklesin beklet bekletildi bekletilecek bekletilir bekletilmez bekletiyor bekletme bekletmek
+barkodlu barkodsuz barkodu barkodun barkodunda barkodunu barkodunun bas basan basana basar basarsa basit basma
+basmada basmadan basmaz bayram bedava beden bedeni bej bekleme beklemede beklemeden beklemek beklemez
+beklemiyor beklenecek beklenen beklenenden beklenene beklenenle beklenenler beklenir bekleniyor beklenmeyen
+bekler beklerken beklesin beklet bekletildi bekletilecek bekletilir bekletilmez bekletiyor bekletme bekletmek
 bekletmez bekleyen bekleyene bekleyenler bekleyin bekleyip bekliyor bekliyorsa belge belgede belgedeki belgeler
 belgelere belgeleri belgelerin belgelerini belgelerle belgeli belgenin belgesi belgesidir belgesinde belgesine
 belgesini belgesinin belgesiyle belgesiz belgeye belgeyi belgeyle belirgin belirle belirledikten belirleme
@@ -194,8 +194,8 @@ onaylarsa onaylayabilir onaylayacak onaylayamaz onaylayan oncesi ondan onlar onl
 onunkinin onunla operasyon orada oradaki oradan oradaysa oralarda oran orana oranda orandaki orandan oranla
 oranlanmaz oranlar oranlara oranlarla oraya orijinal ort orta ortada ortak ortalama ortalamalar ortalamaya
 ortalamayla ortam ortamda ortamdaki ortamdakinin ortanca otomatik oturum oturuma oturumda oturumlar
-oturumlardan oturumluk oturumu oturumun oturumunuz ozeti paket paketi paketin paketinin pakette paleti panelde
-paneldeki panelden panele paneli panelin panelinde panelindeki panelinden paneline panelini panelinin
+oturumlardan oturumluk oturumu oturumun oturumunuz oysa ozeti paket paketi paketin paketinin pakette paleti
+panelde paneldeki panelden panele paneli panelin panelinde panelindeki panelinden paneline panelini panelinin
 panelinize panelinizi panelinki paneliyle panelle panellerde panoya para parametre parasut paraya parayla
 parlama parola parolada parolalar parolayla parti partiden partiler partilerle partisinden pasif pasife pasta
 patron patrona patronun paya payla paz pazar pazara pazartesi pazartesiden pencere pencerede penceredeki
