@@ -1057,18 +1057,18 @@ interface DevirAyrimi {
   oncekiler: readonly number[];
 }
 
-/** Ürünlerin bölümlerdeki stoğu (Mağaza'da son sayımda bulunan): şimdi ve verilen anda (`an` ≤ t) */
+/** Ürünlerin bölümlerdeki stoğu (Mağaza'da son sayımda bulunan): şimdi, verilen anda (`an` ≤ t) ve o andan sonra belgeyle çıkan */
 export async function bolumStoklari(tx: Exec, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>): Promise<BolumStogu[]> {
   if (!anlar.size) return [];
   const h = s.magazaStokBolumHareketleri;
   const urunler = [...anlar.keys()];
   const rows = await tx
-    .select({ bolumId: h.bolumId, urunId: h.urunId, simdi: sql<string>`sum(${h.miktar})`, oAn: sql<string>`coalesce(sum(${h.miktar}) filter (where ${h.an} <= x.t), 0)` })
+    .select({ bolumId: h.bolumId, urunId: h.urunId, simdi: sql<string>`sum(${h.miktar})`, oAn: sql<string>`coalesce(sum(${h.miktar}) filter (where ${h.an} <= x.t), 0)`, cikan: sql<string>`coalesce(-sum(${h.miktar}) filter (where ${h.an} > x.t and ${h.miktar} < 0 and ${h.belgeId} is not null), 0)` })
     .from(h)
     .innerJoin(sql`unnest(${dizi(urunler)}::int[], ${anDizisi(urunler, anlar)}::timestamptz[]) as x(urun_id, t)`, sql`x.urun_id = ${h.urunId}`)
     .where(sql`${h.bolumId} = any(${dizi(bolumIds)}::int[])`)
     .groupBy(h.bolumId, h.urunId);
-  return rows.map((r) => ({ bolumId: r.bolumId, urunId: r.urunId, simdi: Number(r.simdi), oAn: Number(r.oAn) }));
+  return rows.map((r) => ({ bolumId: r.bolumId, urunId: r.urunId, simdi: Number(r.simdi), oAn: Number(r.oAn), cikan: Number(r.cikan) }));
 }
 
 /** Sayılan ürünün anı: satırın ilk okutması; sonraki hareketler korunur (onaydaki "sıfırlanacak" uyarısı da bununla hesaplar) */

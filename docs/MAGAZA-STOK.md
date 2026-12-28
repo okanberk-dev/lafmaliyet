@@ -810,18 +810,16 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   "Sayılırken hareket olmuş" noktasında listelenir, stoğu değişmez.
 - Yanıtlanan belge geri çekilir ya da kasaya hiç yazılmazsa onay durur, rakam kasanınkine döner ve "Belge değişti, yeniden yükleyin"
   denir. Kasa yeniden hesaplatırsa ya da sayım yeniden açılırsa yanıtlar silinir, yeniden sorulur.
-- **Bölümlere ayrılmış deponun tam sayımı:** ürünün son okutmasından sonraki belge sorulur. İki okutmasının arasındakine §16'nın kuralı bakar (malın
-  bölümü belliyse hesap bilir); yalnız ürünün hiçbir okutmasının bölümü yazılmamışsa o da sorulur. Gelen malın hepsi, belgeden önce gezilmiş ve
-  ürünün bulunmadığı bölümlere adıyla girdiyse sorulmaz: sayılmadığı bellidir.
-- Bölüm sayımında ve toplamada soru yoktur. Aynı barkodu paylaşan ürünler sorulmaz.
-- Önceki sayımları toplama ve sonraki bölüm sayımları, "sayımdan önce" denen belgeyi o sayımdan önce tamamlanmış sayar
-  (`src/server/perakende/yer-toplami.ts` `etkiler`): mal ikinci kez düşmez ya da eklenmez, eksik ya da fazla sorulmaz.
+- **Bölümlere ayrılmış deponun tam sayımı:** kural aynıdır; §16'nın sayımın dışında bıraktığı ürün sorulmaz. Sorulmayan tek belge: gelen
+  malın hepsi, ürünün bulunmadığı ve belgeden önce gezilmiş bölümlere yazılmışsa mal sayımdan sonra gelmiştir. Ürünün o sayımda bölümsüz
+  okutması varsa bu söylenemez (okutma o bölümde yapılmış olabilir), sorulur. Sorulmayan belge de kasada sayılanın üstüne işler: sorudaki
+  iki rakam onu da sayar ve söyler.
 - **Sayılmayan ürün ve Sıfırla.** Kasa sıfırlamayı sayımın bitiş anına yazar; bitişten sonra belgeyle çıkan mal o an buradaydı, belge onu
   ayrıca düşer. Sıfırla bu yüzden o kadarını bırakır (`bitisteKalan`, `sifirlamaRakamlari`): satırın `fark`ı kalan − beklenen olur,
   kasaya ürün bitiş anında o adetle sayılmış gibi gider (`satirlar`), sonuç sıfırdır. "Sıfırlanacak adet", değeri ve kayıp raporu yalnız
   gerçekten silinecek olandır (`silinecekAdet`): depoya giden mal kayıp yazılmaz. Rakam kasanın uygulamadığı bir belgeye bağlıysa Sıfırla
-  da bekler, Değiştirme beklemez. "Sıfırlanacak ürün" sayısına stoğu zaten 0 kalacak ürün girmez. Bölümlü depoda kalan mal, bitişte stoğu olan
-  tek bölümündür; birden çoksa hesap bölüştürmez. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
+  da bekler, Değiştirme beklemez. "Sıfırlanacak ürün" sayısına stoğu zaten 0 kalacak ürün girmez. Bölümlü depoda kalan mal, belgelerin
+  bitişten sonra düştüğü bölümde bırakılır; bölümü yazılmamış çıkış Bölümsüz'den sayılır. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
 - **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
   - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
     düzeltilince geçer.
@@ -1767,7 +1765,7 @@ sayılır.
   - fark hareketle açıklanıyorsa (örnekteki 12) kayıt doğrudur: fark 0 görünür, bir şey sorulmaz;
   - açıklanmıyorsa ya da malın hangi bölüme girdiği yazılmadığı için bilinemiyorsa ürün **sayımın dışında kalır**: onayda "Sayılırken
     hareket olmuş" diye yazılır ve işaret ister. Onaydan sonra o rafları bölüm sayımıyla sayın;
-  - hareketi okutmalara karışmayan ürün eskisi gibi yazılır.
+  - hareketi okutmalara karışmayan ürün eskisi gibi yazılır; ilk okutmasından sonra tamamlanan belgesi onayda sorulur (§11).
 
   Düzeltilmiş rakam hiçbir zaman gönderilmez. Kasanın yanıtından sonra böyle bir ürünün belgesi geri çekilir, kasada uygulanmaz ya
   da ilk okutmadan önceki belgesi kasada yeni uygulanırsa sayım onayda bir kez yeniden kasaya gider; geri çekilmiş belgeyi kasanın

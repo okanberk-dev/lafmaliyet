@@ -22,6 +22,13 @@ test("yanıtlı satır: fark hep sayılan − beklenen; kasaya eksi adet gidecek
 
 const satir = (urunId: number, belge: number, adet: number, ek: Partial<SonrakiSatir> = {}): SonrakiSatir => ({ urunId, ad: `Ürün ${urunId}`, sayilan: 30, yanitlar: [], belge, tur: "transfer", an: belge * 1000, adet, ...ek });
 
+test("sorulmayan belge iki rakama da katılır; sayımın dışında kalacak ürünler örneklere girmese de sayılır", () => {
+  const [x] = sonrakiBelgeler([satir(1, 8, -4, { sayilan: 5, sorulmayan: 10 })]);
+  assert.deepEqual([x.ornekler[0].icindeyse, x.ornekler[0].disindaysa, x.ornekler[0].sorulmayan, x.disarida], [11, 15, 10, undefined]);
+  const [y] = sonrakiBelgeler([1, 2, 3, 4, 5, 6, 7].map((u) => satir(u, 9, 10, { sayilan: u > 5 ? 3 : 30 })));
+  assert.deepEqual([y.ornekler.length, y.disarida], [5, { evet: 2, hayir: 0 }]);
+});
+
 test("belge başına bir soru, tamamlanma sırasıyla; örnekler çoktan aza, en çok beş", () => {
   const l = sonrakiBelgeler([satir(1, 9, 4, { tur: "mal_kabul" }), ...[1, 2, 3, 4, 5, 6].map((u) => satir(u, 8, -u))]);
   assert.deepEqual(l.map((x) => [x.id, x.tur, x.giris, x.urun, x.adet, x.icinde, x.an]), [

@@ -52,6 +52,8 @@ export interface SonrakiSatir {
   adet: number;
   /** Kasa belgeyi henüz uygulamadı */
   bekliyor?: boolean;
+  /** Ürünün ilk okutmasından sonra tamamlanan, sorulmayan belgelerinin toplamı (işaretli): kasada sayılanın üstüne işler */
+  sorulmayan?: number;
 }
 
 /** Onay ekranının sorusu: belge başına bir */
@@ -69,6 +71,8 @@ export interface SonrakiBelge {
   bekliyor?: true;
   /** En çok `SONRAKI_ORNEK_EN_COK`, adedi çok olandan aza */
   ornekler: SonrakiOrnek[];
+  /** Yanıta göre sayımın dışında kalacak ürün sayısı, örneklere girmeyenler dahil */
+  disarida?: { evet: number; hayir: number };
 }
 export interface SonrakiOrnek {
   ad: string;
@@ -79,6 +83,8 @@ export interface SonrakiOrnek {
   disindaysa: number | null;
   /** Ürünün yanıtlanmamış başka belgesi var: rakam onun yanıtıyla değişebilir */
   degisebilir?: true;
+  /** Ürünün sorulmayan belgelerinin toplamı (işaretli), iki rakamın da içinde */
+  sorulmayan?: number;
 }
 export const SONRAKI_ORNEK_EN_COK = 5;
 
@@ -104,7 +110,29 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
       const giris = l[0].adet > 0;
       const yanitlar = new Set(l.map(yanitOf));
       const [y] = yanitlar;
-      const sirali = [...l].sort((a, b) => Math.abs(b.adet) - Math.abs(a.adet) || a.urunId - b.urunId);
+      const ornek = (x: SonrakiSatir): SonrakiOrnek => {
+        const digerleri = urunler.get(x.urunId)!.filter((y) => y.belge !== x.belge);
+        const yanitli = digerleri.flatMap((y): BelgeYaniti[] => {
+          const icinde = yanitOf(y);
+          return icinde === null ? [] : [[y.belge, y.adet, icinde]];
+        });
+        const kalacak = (icinde: 0 | 1) => {
+          const n = kalacakAdet(x.sayilan, [...yanitli, [x.belge, x.adet, icinde]]);
+          return n === null ? null : n + (x.sorulmayan ?? 0);
+        };
+        return {
+          ad: x.ad,
+          sayilan: x.sayilan,
+          adet: Math.abs(x.adet),
+          icindeyse: kalacak(1),
+          disindaysa: kalacak(0),
+          ...(yanitli.length < digerleri.length ? { degisebilir: true as const } : {}),
+          ...(x.sorulmayan ? { sorulmayan: x.sorulmayan } : {}),
+        };
+      };
+      const ornekler = [...l].sort((a, b) => Math.abs(b.adet) - Math.abs(a.adet) || a.urunId - b.urunId).map(ornek);
+      const evet = ornekler.filter((x) => x.icindeyse === null).length;
+      const hayir = ornekler.filter((x) => x.disindaysa === null).length;
       return {
         id: l[0].belge,
         tur: l[0].tur,
@@ -114,15 +142,8 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
         adet: l.reduce((n, x) => n + Math.abs(x.adet), 0),
         icinde: yanitlar.size === 1 && y !== null ? y === 1 : null,
         ...(l.some((x) => x.bekliyor) ? { bekliyor: true as const } : {}),
-        ornekler: sirali.slice(0, SONRAKI_ORNEK_EN_COK).map((x) => {
-          const digerleri = urunler.get(x.urunId)!.filter((y) => y.belge !== x.belge);
-          const yanitli = digerleri.flatMap((y): BelgeYaniti[] => {
-            const icinde = yanitOf(y);
-            return icinde === null ? [] : [[y.belge, y.adet, icinde]];
-          });
-          const kalacak = (icinde: 0 | 1) => kalacakAdet(x.sayilan, [...yanitli, [x.belge, x.adet, icinde]]);
-          return { ad: x.ad, sayilan: x.sayilan, adet: Math.abs(x.adet), icindeyse: kalacak(1), disindaysa: kalacak(0), ...(yanitli.length < digerleri.length ? { degisebilir: true as const } : {}) };
-        }),
+        ornekler: ornekler.slice(0, SONRAKI_ORNEK_EN_COK),
+        ...(evet || hayir ? { disarida: { evet, hayir } } : {}),
       };
     });
 }

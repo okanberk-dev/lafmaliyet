@@ -194,6 +194,8 @@ export interface BolumStogu {
   urunId: number;
   simdi: number;
   oAn?: number;
+  /** Sayım anından sonra belgeyle bu bölümden çıkan */
+  cikan?: number;
 }
 
 export interface BolumHareketi {
@@ -344,9 +346,14 @@ export function belgeBolumHareketleri(e: BolumEtkisi): BolumHareketi[] {
     if (islenen.has(urunId)) continue;
     islenen.add(urunId);
     const stok = stoklar.get(urunId) ?? [];
-    // Bitişten sonra belgeyle çıkan mal bitişte ürünün tek bölümündeydi; birden çok bölümdeyse hangisinden çıktığı bilinmez, Bölümsüz'de kalır
-    const dolu = stok.filter((x) => (x.oAn ?? 0) > 0);
-    bitir(urunId, t, new Map(stok.map((x) => [x.bolumId, x])), new Map(stok.map((x) => [x.bolumId, sayimdanSonra(x, dolu.length === 1 && dolu[0] === x ? Math.min(kalan, x.oAn ?? 0) : 0)])));
+    // Bitişten sonra belgeyle çıkan mal bitişte, defterin düştüğü bölümdeydi; düştüğü bölüm yazılı değilse Bölümsüz'de kalır
+    let artan = kalan;
+    const bolumde = (x: BolumStogu) => {
+      const n = Math.max(0, Math.min(artan, x.oAn ?? 0, x.cikan ?? 0));
+      artan -= n;
+      return n;
+    };
+    bitir(urunId, t, new Map(stok.map((x) => [x.bolumId, x])), new Map(stok.map((x) => [x.bolumId, sayimdanSonra(x, bolumde(x))])));
   }
   return out;
 }
