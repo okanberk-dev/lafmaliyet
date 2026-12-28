@@ -536,6 +536,22 @@ describe("Neon'un kimlik doğrulama zaman aşımı: gerçek postgres.js, drizzle
     });
   }
 
+  test("yedeğin yazıldığı yer kopar (ECONNRESET), veritabanı bağlantısı sağlam: işlem geri alınır, bağlantı havuza döner", async () => {
+    const { backupLines } = await import("../src/server/backup/core");
+    const db = createDb(proxy.url, 1);
+    try {
+      const it = backupLines(db.$client, { documents: false, createdBy: "test", app: "test" });
+      await it.next();
+      // Akış okuyanın hatasını yedeğe böyle geçirir (Readable.from › generator.throw)
+      const kopan = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+      await assert.rejects(within(2_000, "yedek", it.throw(kopan)), (e: unknown) => e === kopan);
+      const rows = await within(2_000, "aynı bağlantı", db.execute<{ x: string }>(sql`select current_setting('transaction_isolation') as x`));
+      assert.deepEqual([...rows], [{ x: "read committed" }], "yedeğin işlemi açık kalmadı");
+    } finally {
+      await db.$client.end({ timeout: 0 });
+    }
+  });
+
   test("işlevin ömrü: ömür bitince boştaki bağlantılar kapanmış", async () => {
     // Canlıda 15–17 Aralık 2026: askıya alınan işlevde kalan bağlantı uyanışta CONNECT_TIMEOUT / AUTH_TIMEOUT / ETIMEDOUT
     // ile düşüyordu. Her sorgu isteğin waitUntil'ine idle_timeout + pay kadar eklenir: o bitince açık bağlantı yoktur

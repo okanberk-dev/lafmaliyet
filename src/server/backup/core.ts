@@ -145,13 +145,16 @@ export async function* backupLines(sql: postgres.Sql, opts: BackupOptions): Asyn
   const conn = await sql.reserve();
   let open = false;
   const hash = createHash("sha256");
+  let koptu = false;
+  /** Satır okuyanda: şimdi gelen hata okuyanındır (dosyanın gittiği yer koptu, generator.throw), veritabanı bağlantısının değil */
+  let okuyanda = false;
   const out = (line: string) => {
     hash.update(line, "utf8");
+    okuyanda = true;
     return line;
   };
   const counts: Record<string, number> = {};
   let rows = 0;
-  let koptu = false;
   try {
     await conn.unsafe("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     open = true;
@@ -167,15 +170,18 @@ export async function* backupLines(sql: postgres.Sql, opts: BackupOptions): Asyn
       excluded: excludedFor(tables, opts.documents),
     };
     yield out(encodeLine(header));
+    okuyanda = false;
     const skipped = new Set(header.excluded.tables);
     for (const table of tables) {
       if (skipped.has(table)) continue;
       const rule = TABLE_RULES[table];
       const cols = (await columnsOf(conn, table)).filter((c) => !rule?.dropColumns?.includes(c.name));
       yield out(encodeLine({ table, columns: cols.map((c) => c.name) }));
+      okuyanda = false;
       let n = 0;
       for await (const j of tableRows(conn, table, cols, rule)) {
         yield out(rowLine(j));
+        okuyanda = false;
         n++;
       }
       counts[table] = n;
@@ -184,12 +190,13 @@ export async function* backupLines(sql: postgres.Sql, opts: BackupOptions): Asyn
     await conn.unsafe("COMMIT");
     open = false;
   } catch (e) {
-    koptu = connectionErrorCode(e) !== null;
+    koptu = !okuyanda && connectionErrorCode(e) !== null;
     throw e;
   } finally {
-    // Kopan bağlantıya ROLLBACK gönderilmez: sunucu yalnız okuyan işlemi zaten bıraktı
+    // Kopan bağlantıya ROLLBACK gönderilmez (sunucu yalnız okuyan işlemi zaten bıraktı) ve bağlantı havuza verilmez: kapanışı
+    // bir tur sonra gelebilir (RST), o arada başka bir iş ona yazardı; yuvasını kapanınca sürücü geri alır
     if (open && !koptu) await geriAl(conn);
-    else conn.release();
+    else if (!koptu) conn.release();
   }
   const sha256 = hash.digest("hex");
   yield encodeLine({ end: { tables: counts, rows, sha256 } });

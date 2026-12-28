@@ -113,9 +113,11 @@ koduyla bitiyor, derleme bitmemiş migration'la sürebiliyordu. Sürücü artık
 - Bağlantısı kopan sorgu ve işlem hemen düşer; hiçbir yazım ikinci kez gönderilmez. Okuma ve hiç açılamayan işlem bir kez
   yeniden denenir (`retry.ts`); sunucu ret nedeni söylüyorsa (kota, parola) hata o nedeni taşır.
 - Sunucu tek söz söylemeden kapatıyorsa iş gönderilmemiştir: 0,1 saniyede bir yeniden bağlanılır, sunucu 5 saniye içinde
-  dönerse iş geçer. Dönmezse iş `CONNECTION_CLOSED` ile düşer; o kesintide sonraki işler yeniden beklemez.
-- Sunucu dinlemiyorsa (`ECONNREFUSED`) iş hemen düşer; art arda denemelerin arası en çok 5 saniyedir (sürücünün kendi
-  sınırı 20 saniye; `src/server/db/index.ts`).
+  dönerse iş geçer. Dönmezse iş `CONNECTION_CLOSED` ile düşer; o kesintide sonraki işler 5 saniyeyi baştan beklemez, ilk
+  denemede düşer.
+- Sunucu dinlemiyorsa (`ECONNREFUSED`) iş hemen düşer.
+- İki durumda da art arda denemelerin arası en çok 5 saniyedir (sürücünün kendi sınırı 20 saniye;
+  `src/server/db/index.ts`): uzun kesintide açılan sayfa kapalı ekranını birkaç saniye geç gösterebilir.
 - Yarıda kalan yedekte kopan bağlantıya ROLLBACK gönderilmez, yanıtsız ROLLBACK en çok 5 saniye beklenir
   (`src/server/backup/core.ts`); günlük iş hatayı öbür hatalar gibi yazar.
 
@@ -125,18 +127,19 @@ dolana kadar bekler. Testler: `tests/surucu-kopma.test.ts`, gerçek Postgres'le 
 **Sürücü düzeltmesi.** `scripts/surucu-yamasi.mjs`, `npm ci` ve `npm install`'ın sonunda kendiliğinden çalışır
 (`package.json` › `postinstall`; CI, Vercel ve geliştiricinin bilgisayarı) ve `node_modules/postgres`'in iki
 biçimindeki dört dosyayı düzeltir; her parçanın nedeni betikte yazılıdır. `postgres` bu yüzden tam sürümle (`3.4.9`)
-sabittir. Kurulum betikleri kapalıysa (`--ignore-scripts`) elle çalıştırılır: `node scripts/surucu-yamasi.mjs`;
-bağımlılıkları ayrı bir adımda kuran bir Dockerfile, `npm ci`'dan önce bu dosyayı da kopyalamalıdır. Düzeltilmemiş
-sürücü canlıya çıkamaz: `npm run build` en başta, veritabanına gitmeden `✗ Veritabanı sürücüsü düzeltilmemiş …` der ve
-durur; `next build`den sonra derlemenin içindeki sürücüye de bakılır (CI'da "Yayın paketi" adımı). `✗ Derlemede
-düzeltilmemiş veritabanı sürücüsü var …` çıkarsa saklanan derleme önbelleği eskidir: Vercel'de Redeploy penceresinde
-"Use existing Build Cache" kapatılır, yerelde `.next` silinir.
+sabittir. Kurulum betikleri kapalıysa (`--ignore-scripts`) ya da tek paket adıyla kurulduysa (`npm install <paket>`
+projenin kendi betiğini çalıştırmaz) elle çalıştırılır: `node scripts/surucu-yamasi.mjs`; bağımlılıkları ayrı bir
+adımda kuran bir Dockerfile, `npm ci`'dan önce bu dosyayı da kopyalamalıdır. Düzeltilmemiş sürücü canlıya çıkamaz:
+`npm run build` en başta, veritabanına gitmeden `✗ Veritabanı sürücüsü düzeltilmemiş …` der ve durur; `next build`den
+sonra derlemenin içindeki sürücüye de bakılır (CI'da "Yayın paketi" adımı).
+`✗ Derlemede düzeltilmemiş veritabanı sürücüsü var …` çıkarsa saklanan derleme önbelleği eskidir: Vercel'de Redeploy
+penceresinde "Use existing Build Cache" kapatılır, yerelde `.next` silinir.
 
-Sürücüyü bir gün güncellemek: `package.json`'da yeni tam sürüm yazılıp `npm install` çalıştırılınca kurulum
+Sürücüyü bir gün güncellemek: `package.json`'da yeni tam sürüm yazılıp düz `npm install` çalıştırılınca kurulum
 `✗ Veritabanı sürücüsünün düzeltmesi postgres 3.4.9 için yazıldı, kurulu olan …` diye durur; bu beklenir.
 
-1. Yeni sürüm kusuru kendisi düzeltmiş mi: `package.json`'dan `postinstall` geçici olarak çıkarılır, `npm install` ve
-   `npx tsx --test tests/surucu-kopma.test.ts` çalıştırılır. Geçerse düzeltmeye gerek kalmamıştır: betik,
+1. Yeni sürüm kusuru kendisi düzeltmiş mi: `package.json`'daki `postinstall` satırı bu deneme için silinir, `npm install`
+   ve `npx tsx --test tests/surucu-kopma.test.ts` çalıştırılır. Geçerse düzeltmeye gerek kalmamıştır: betik,
    `postinstall`, `build`'in sonundaki denetim, `scripts/predeploy.ts` ve `scripts/ci/paket-denetimi.ts`'teki çağrılar
    ve `tests/surucu-yamasi.test.ts` kaldırılır. (3.4.12'de kusur duruyor; 4.x baştan yazıldı, ayrıca denenmeli.)
 2. Düşerse betikteki parçalar yeni sürümün metnine göre gözden geçirilir, `SURUM` değiştirilir, `postinstall` geri konur.

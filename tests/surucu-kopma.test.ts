@@ -152,7 +152,8 @@ describe("işin ortasında kopan ve sözsüz kapanan bağlantı", () => {
     pg.sozsuz();
     pg.kes();
     await bekle(20);
-    const ikinci = db.execute(sql`insert into t values ('ikinci-kesinti')`);
+    const ikinci = db.execute(sql`insert into t values ('ikinci-kesinti')`).then((x) => x);
+    ikinci.catch(() => {});
     await bekle(300);
     pg.kabul();
     await sonucu("ikinci kesinti", 3_000, ikinci);
@@ -202,7 +203,8 @@ describe("işin ortasında kopan ve sözsüz kapanan bağlantı", () => {
     const conn2 = await sonucu("ikinci reserve", 2_000, db.$client.reserve());
     pg.sessiz();
     const once = pg.yanitsiz();
-    const ikisi = [conn2.unsafe("select 'a'"), conn2.unsafe("select 'b'")].map((q, i) => hatasi(`ayrılmış ${i}`, 2_000, q));
+    // Parametreli ilk sorgu tanımını beklerken ikincisi sahibinin kendi sırasındadır
+    const ikisi = [conn2.unsafe("select $1::text", ["a"]), conn2.unsafe("select 'b'")].map((q, i) => hatasi(`ayrılmış ${i}`, 2_000, q));
     await olana(() => pg.yanitsiz() > once);
     pg.kes();
     for (const r of await Promise.all(ikisi)) assert.equal(r.kod, "CONNECTION_CLOSED");
@@ -280,6 +282,20 @@ describe("işin ortasında kopan ve sözsüz kapanan bağlantı", () => {
       await tx.unsafe("insert into t values ('govde-2')").catch((e: unknown) => (govde = e));
     }));
     assert.equal((await islem).kod, "CONNECTION_CLOSED");
+    // Kopuş anında işlemin kendi sırasında bekleyen sorgu da sonuçlanır
+    let sirada: Promise<unknown> | undefined;
+    const ikinci = hatasi("sıralı begin", 2_000, db.$client.begin(async (tx) => {
+      pg.yanitlama(/sirali-1/);
+      const once = pg.yanitsiz();
+      const ilk = tx.unsafe("insert into t values ('sirali-1', $1::text)", ["a"]);
+      sirada = Promise.allSettled([ilk, tx.unsafe("insert into t values ('sirali-2')")]);
+      await olana(() => pg.yanitsiz() > once);
+      pg.kes();
+      await sirada;
+    }));
+    assert.equal((await ikinci).kod, "CONNECTION_CLOSED");
+    await sonucu("gövdenin sorguları", 1_000, sirada!);
+    assert.equal(ulasan("sirali-2"), 0);
     await bekle(100);
     assert.equal((govde as { code?: string }).code, "CONNECTION_CLOSED", "gövdenin sorgusu da sonuçlanır");
     assert.deepEqual([ulasan("govde-1"), ulasan("govde-2")], [1, 0]);
@@ -302,6 +318,15 @@ describe("işin ortasında kopan ve sözsüz kapanan bağlantı", () => {
     pg.kes();
     assert.equal((await kisa).kod, "CONNECTION_CLOSED");
     await sonucu("end()", 2_000, kapanis);
+    // Sorgusu kopmuş, yeni işi olmayan havuz
+    const db2 = havuz(1);
+    const once = pg.yanitsiz();
+    const kopan = hatasi("kopan iş", 2_000, db2.$client.unsafe("insert into t values ('kisa-is')"));
+    await olana(() => pg.yanitsiz() > once);
+    pg.kes();
+    await kopan;
+    await bekle(20);
+    await sonucu("kopuştan sonra end()", 2_000, db2.$client.end());
   });
 
   test("dinlemeyen sunucu (ECONNREFUSED) uzun sürerse bir iş dakikalarca sıra beklemez: denemeler arası en çok 5 saniye", async () => {
@@ -422,6 +447,14 @@ test("yedek: bağlantı ortada koparsa ROLLBACK gönderilmez ve yedek hemen dü�
   const secenek = { documents: false, createdBy: "test", app: "test" };
   const geriAlma = () => pg.sorgular().filter((q) => /^rollback/i.test(q)).length;
   try {
+    // Yedeğin kendi kuralı, sürücüden bağımsız: kopan bağlantıya hiçbir şey gönderilmez, bağlantı havuza verilmez
+    const giden: string[] = [];
+    const kopuk = Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
+    const ayrilan = { unsafe: (q: string) => (giden.push(q), /^BEGIN/.test(q) ? Promise.resolve([]) : Promise.reject(kopuk)), release: () => giden.push("havuza") };
+    const sahte = { reserve: async () => ayrilan } as unknown as Parameters<typeof backupLines>[0];
+    assert.equal((await hatasi("yedek", 1_000, backupLines(sahte, secenek).next())).e, kopuk);
+    assert.deepEqual(giden.map((q) => q.trim().split(/\s/)[0]), ["BEGIN", "SELECT"]);
+
     // Sorgu uçuştayken kopar, sonra reddedilir
     pg.sessiz();
     const suren = hatasi("yedek", 3_000, backupLines(db.$client, secenek).next());
@@ -442,6 +475,18 @@ test("yedek: bağlantı ortada koparsa ROLLBACK gönderilmez ve yedek hemen dü�
     const r = await sonucu("günlük yedek", 5_000, gunluk);
     assert.equal(r.status, "error");
     assert.match((r as { error: string }).error, /CONNECTION_CLOSED/);
+
+    // Yalnız yedeğin bağlantısı RST ile kopar, veritabanı açık: hatanın hemen ardından gelen yazım ölü bağlantıya düşmez
+    const tek = createDb(pg.url, 1);
+    pg.kabul();
+    const bekleyen = pg.yanitsiz();
+    const rstli = backupLines(tek.$client, secenek).next().then(() => assert.fail("yedek düşmeliydi"), () => tek.$client.unsafe("insert into t values ('yedekten-sonra')"));
+    await olana(() => pg.yanitsiz() > bekleyen);
+    pg.kesReddet(KOTA, true);
+    pg.kabul();
+    await sonucu("RST'den sonraki yazım", 2_000, rstli);
+    assert.equal(pg.sorgular().filter((q) => q.includes("yedekten-sonra")).length, 1);
+    await sonucu("tek bağlantılı havuz kapanır", 2_000, tek.$client.end());
 
     // Yedek başka bir nedenle düştü, sunucu ROLLBACK'e yanıt vermiyor: yedeğin kendi hatası sınırlı sürede gelir
     pg.kabul();
