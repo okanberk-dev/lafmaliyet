@@ -653,6 +653,28 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     }
   });
 
+  test("Marina'nın kalemdeki tek planı iptal edilince o fiyat satılmaz (sitede kalemin başka satırı kalmasa da); boş liste öbür satırları silmez", async () => {
+    // Kek'in yürürlükteki Marina fiyatı: iptalden ve boş listeden etkilenmez
+    rows.push({ id: KEK, branch: "marina", priceMinor: 8_800, priceMinorL: 0, effectiveFrom: iso("08:00"), createdAt: iso("08:00") });
+    saat("08:45");
+    await cek();
+    n0 = await sayaclar();
+    saat("09:00");
+    tamam(await planla("marina", "10:00", { M: 215 }));
+    await gor("marina", "09:01", { n: 1, p: "08:00", next: "10:00", fiyat: [200, 230] });
+    saat("09:10");
+    tamam(await iptal("marina", "10:00"));
+    await gor("marina", "09:11", { n: 2, p: "08:00", fiyat: [200, 230] }, "iptal");
+    assert.deepEqual((await sayaclar()).tuzla, n0.tuzla, "Tuzla'nın işareti oynamaz");
+    // Site hiç satır göndermezse (veritabanı boş olabilir) kalan satırlara dokunulmaz
+    rows = [];
+    saat("09:20");
+    await cek();
+    const r = await gor("marina", "10:01", { n: 2, p: "08:00", fiyat: [200, 230] }, "an geçti");
+    assert.deepEqual(satilan(r, KEK), [88, 0]);
+    assert.deepEqual(warns, []);
+  });
+
   test("panelin yazımından önce okunmuş liste: kalemin tabanı da ana şube satırı da yazımın hâlinde kalır", async () => {
     saat("09:00");
     tamam(await planla("tuzla", "10:00", { M: 220, L: 250 }));
@@ -1019,6 +1041,80 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     saat("10:25");
     tamam(await prices.applyBulkPrices({ items: [{ productId: ids.M, from: 245, to: 270 }, { productId: ids.L, from: 255, to: 290 }], note: "deneme" }));
     assert.deepEqual(await satis("tuzla", item), [270, 290]);
+  });
+
+  test("toplu değişikliğin geri alınması bağdan kalan planı da geri getirir; toplu değişiklikten sonra başlayan plana ve elle yazılan Tuzla fiyatına dokunmaz", async () => {
+    const topluYaz = async (listeden: { productId: number; from: number; to: number }[]) => {
+      return tamam(await prices.applyBulkPrices({ items: listeden, note: "deneme" })).data.batchId;
+    };
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 100 }, KEK));
+    await link.unlinkProduct(me, ids.kek);
+    const item = await kalemi(ids.kek);
+    await ac(ids.kek, "tuzla");
+    // Plan toplu değişiklikten sonra başladı: geri almada plan yerinde
+    saat("09:30");
+    const erken = await topluYaz([{ productId: ids.kek, from: 90, to: 95 }]);
+    saat("10:05");
+    assert.deepEqual(await satis("tuzla", item), [100, 0], "plan");
+    tamam(await prices.undoPriceBatch(erken));
+    assert.deepEqual(await satis("tuzla", item), [100, 0], "plan geri almayla bitmez");
+    // Toplu değişiklik planın üstüne yazdı: geri alınca plan yine geçerli, işaret oynar
+    saat("10:10");
+    const sonra = await topluYaz([{ productId: ids.kek, from: 90, to: 95 }]);
+    assert.deepEqual(await satis("tuzla", item), [95, 0]);
+    const once = await sor("tuzla");
+    saat("10:20");
+    tamam(await prices.undoPriceBatch(sonra));
+    assert.deepEqual(await satis("tuzla", item), [100, 0], "bağdan kalan plan geri geldi");
+    assert.equal((await sor("tuzla", once.etag)).status, 200, "işaret oynar");
+    // Geri gelen plan yine plan: sonra yazılan fiyat onu izler
+    saat("10:30");
+    tamam(await products.updateProductPrice(ids.kek, 92, true));
+    assert.deepEqual(await satis("tuzla", item), [92, 0]);
+    // Araya elle Tuzla fiyatı girdiyse geri alma ona dokunmaz
+    saat("10:40");
+    const elleOnce = await topluYaz([{ productId: ids.kek, from: 92, to: 97 }]);
+    saat("10:50");
+    tamam(await subeler.setPanelBranchPrice({ saleItemId: item, branchId: "tuzla", effectiveFrom: iso("10:50"), M: 105 }));
+    saat("11:00");
+    tamam(await prices.undoPriceBatch(elleOnce));
+    assert.deepEqual(await satis("tuzla", item), [105, 0], "elle yazılan şube fiyatı kalır");
+  });
+
+  test("iki boylu üründe toplu değişikliğin geri alınması: planın iki boyu da döner; yalnız geri alınan boy döner", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 220, L: 250 }));
+    items = items.filter((i) => i.id !== LATTE);
+    rows = [];
+    await cek();
+    const item = await kalemi(ids.M);
+    await ac(ids.M, "tuzla");
+    saat("10:05");
+    assert.deepEqual(await satis("tuzla", item), [220, 250]);
+    const yaz = async (listeden: { productId: number; from: number; to: number }[]) => {
+      return tamam(await prices.applyBulkPrices({ items: listeden, note: "deneme" })).data.batchId;
+    };
+    saat("10:10");
+    const yalnizM = await yaz([{ productId: ids.M, from: 200, to: 245 }]);
+    assert.deepEqual(await satis("tuzla", item), [245, 250]);
+    saat("10:15");
+    tamam(await prices.undoPriceBatch(yalnizM));
+    assert.deepEqual(await satis("tuzla", item), [220, 250], "yalnız M geri alındı");
+    saat("10:20");
+    const ikisi = await yaz([{ productId: ids.M, from: 200, to: 260 }, { productId: ids.L, from: 230, to: 290 }]);
+    assert.deepEqual(await satis("tuzla", item), [260, 290]);
+    saat("10:25");
+    tamam(await prices.undoPriceBatch(ikisi));
+    assert.deepEqual(await satis("tuzla", item), [220, 250], "iki boy birden");
+    // M bu arada elle değişti: geri alma ona dokunmaz, yalnız L planın fiyatına döner
+    saat("10:30");
+    const yarim = await yaz([{ productId: ids.M, from: 200, to: 260 }, { productId: ids.L, from: 230, to: 290 }]);
+    saat("10:35");
+    tamam(await products.updateProductPrice(ids.M, 270, true));
+    saat("10:40");
+    tamam(await prices.undoPriceBatch(yarim));
+    assert.deepEqual(await satis("tuzla", item), [270, 250], "M elle yazılan, L plan");
   });
 
   test("Tuzla'nın plandan önce de kendi panel fiyatı varsa ürünün fiyatı onu değiştirmez (şubenin kendi fiyatı kuralı)", async () => {

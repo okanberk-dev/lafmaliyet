@@ -88,12 +88,12 @@ async function post(secret: string, body: BranchPriceBody, consequence: string, 
 
 /**
  * Yanıtın satırlarını kopyaya ve aynaya yazar (kalemin o şubedeki satırları); yanıt okunamadıysa `fallback` (site saati
- * ilerlemez: panelin tahmini sitenin zamanı değildir)
+ * ilerlemez: panelin tahmini sitenin zamanı değildir). `iptal`: kabul edilen iptalin anı
  */
-async function storeRows(id: string, branch: string, rows: SiteBranchPrice[] | null, fallback: () => SiteBranchPrice[]): Promise<void> {
+async function storeRows(id: string, branch: string, rows: SiteBranchPrice[] | null, fallback: () => SiteBranchPrice[], iptal?: string): Promise<void> {
   await getDb().transaction(async (tx) => {
     await lockMenu(tx);
-    await replaceBranchRows(tx, id, branch, rows ?? fallback(), rows !== null);
+    await replaceBranchRows(tx, id, branch, rows ?? fallback(), rows !== null, iptal);
   });
 }
 
@@ -237,6 +237,7 @@ export async function cancelBranchPrice(user: { name: string }, input: { siteMen
   if (!res.ok) await refuse(res, input.siteMenuId, input.branch, consequence, true);
   await storeRows(input.siteMenuId, input.branch, parseBranchPriceAnswer(res.json).branchPrices, () =>
     storedRowsOf(prices.rows, input.siteMenuId, input.branch).filter((r) => Date.parse(r.effectiveFrom) !== Date.parse(held.effectiveFrom)),
+    held.effectiveFrom,
   );
   return { name: snapshot.items.find((i) => i.id === input.siteMenuId)?.name ?? input.siteMenuId };
 }

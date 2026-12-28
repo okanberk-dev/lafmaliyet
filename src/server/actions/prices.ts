@@ -103,7 +103,7 @@ export async function undoPriceBatch(batchId: string) {
     const note = `Geri alındı: ${rows.find((r) => r.note)?.note ?? "toplu değişiklik"}`.slice(0, 200);
     const result = await applyPriceBatch(
       me,
-      plan.revert.map((r) => ({ productId: r.productId, from: r.from, to: r.to })),
+      plan.revert.map((r) => ({ productId: r.productId, from: r.from, to: r.to, undoneAt: rows.findLast((x) => x.productId === r.productId)?.changedAt })),
       { source: "undo", note, batchId: crypto.randomUUID() },
     );
     await logActivity(me, "Toplu fiyat geri alındı", batchLog(note, result));

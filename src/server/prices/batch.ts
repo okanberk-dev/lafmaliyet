@@ -29,6 +29,8 @@ export interface BatchItem {
   /** Önizlemedeki (bugünkü) fiyat */
   from: number;
   to: number;
+  /** Geri almada: bu ürünün geri alınan yazımının anı */
+  undoneAt?: Date;
 }
 
 export interface BatchResult {
@@ -60,7 +62,7 @@ export async function applyPriceBatch(
   const started = Date.now();
   const db = getDb();
   const result: BatchResult = { batchId: opts.batchId, applied: [], failed: [], siteDown: false };
-  const fail = (item: BatchItem, label: string, reason: string) => result.failed.push({ ...item, label, reason });
+  const fail = ({ productId, from, to }: BatchItem, label: string, reason: string) => result.failed.push({ productId, from, to, label, reason });
   const ids = [...new Set(items.map((i) => i.productId))];
   const rows = new Map((ids.length ? await db.select().from(s.products).where(inArray(s.products.id, ids)) : []).map((r) => [r.id, r]));
 
@@ -97,7 +99,7 @@ export async function applyPriceBatch(
         }
         const pos = await recordPriceChange(
           tx,
-          { productId: item.productId, before: item.from, after: item.to, source: opts.source, changedBy: user.name, batchId: opts.batchId, note: opts.note },
+          { productId: item.productId, before: item.from, after: item.to, source: opts.source, changedBy: user.name, batchId: opts.batchId, note: opts.note, undoneAt: item.undoneAt },
           now,
         );
         out.push({ item, row, reason: null, posPending: pos.posPending });
@@ -106,7 +108,7 @@ export async function applyPriceBatch(
     });
     for (const o of outcome) {
       if (o.reason) fail(o.item, labelOf(o.row), o.reason);
-      else result.applied.push({ ...o.item, label: labelOf(o.row), site: false, posPending: o.posPending });
+      else result.applied.push({ productId: o.item.productId, from: o.item.from, to: o.item.to, label: labelOf(o.row), site: false, posPending: o.posPending });
     }
   }
 
@@ -117,7 +119,7 @@ export async function applyPriceBatch(
       const [row] = await db.select().from(s.products).where(eq(s.products.id, item.productId));
       if (!row) return { ok: false, reason: "Ürün bulunamadı", failure: null };
       const w = await writeSalePrice(user, row, item.to, { source: opts.source, batchId: opts.batchId, note: opts.note, consequence: "fiyat değişmedi", expectFrom: item.from });
-      result.applied.push({ ...item, to: w.price, label: labelOf(loaded), site: w.site, posPending: w.posPending });
+      result.applied.push({ productId: item.productId, from: item.from, to: w.price, label: labelOf(loaded), site: w.site, posPending: w.posPending });
       return { ok: true };
     } catch (e) {
       // Sitenin hatası UserError'dır, nedeni cause'ta (devre kesici okur)
