@@ -1202,6 +1202,56 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     assert.equal(sonra[5].barkod, b(6));
   });
 
+  test("26. mağazanın kendi indirdiği katalog: kodların çoğu nokta ile biter, her satırda Panel no var; olduğu gibi de noktaları silinmiş de yüklenince 0 yeni, 0 değişen", async () => {
+    await db.insert(s.branches).values({ id: "meru", name: "Meru", sortOrder: 16, ...MAGAZA });
+    // 100 ürünün 97'sinin kodu noktalı; barkodların arasında tedarikçinin harfli kodu, kısa numara ve boş olan var
+    const N = 100;
+    const kodu = (i: number) => (i % 33 === 0 ? `9XTST${dort(i)}` : `9XTST${dort(i)}.`);
+    const barkodu = (i: number) => (i % 20 === 7 ? null : i % 20 === 8 ? `K00${alti(i)}` : i === 9 ? "12345" : ean(`400001${alti(i)}`));
+    await db.insert(U).values(
+      Array.from({ length: N }, (_, j) => j + 1).map((i) => ({
+        branchId: "meru",
+        ad: `Deneme Havlu ${Math.ceil(i / 2)}`,
+        sku: kodu(i),
+        barkod: barkodu(i),
+        grupKodu: i % 3 ? `9XTST${dort(Math.ceil(i / 2))}` : null,
+        nitelikler: i % 4 ? [{ name: "Colour", value: i % 2 ? "Blue" : "White" }] : [],
+        kategoriYolu: i % 10 ? "Bath > Towels" : null,
+        fiyat: (500 + i) * 100,
+        listeFiyati: i % 5 ? null : (900 + i) * 100,
+        alisMaliyeti: i % 6 ? null : 250_00,
+        olusturanId: kisi.ana.id,
+      })),
+    );
+    // Aynı kodun noktasız yazımı ayrı bir üründe: iki satır da kendi ürününde kalır. Arşivdeki ürün dosyaya girmez
+    await db.insert(U).values([
+      { branchId: "meru", ad: "Deneme ikiz", sku: "9XTST0001", fiyat: 100_00, olusturanId: kisi.ana.id },
+      { branchId: "meru", ad: "Deneme arşiv", sku: "9XTST9999.", fiyat: 100_00, olusturanId: kisi.ana.id, arsivlendiAt: new Date() },
+    ]);
+    const once = await revler("meru");
+    const bekle = async (kim: Kisi, bayt: Uint8Array, ne: string) => {
+      const on = await onizle(kim, "meru", bayt);
+      assert.deepEqual(
+        [on.sayilar.satir, on.sayilar.degismeyen, on.sayilar.yeni, on.sayilar.guncel, on.sayilar.arsivden, on.sayilar.hatali, on.sayilar.dosyadaOlmayan],
+        [N + 1, N + 1, 0, 0, 0, 0, 0],
+        ne,
+      );
+      assert.deepEqual(on.hatalar, [], ne);
+      assert.equal(on.dosyaNotlari.find((n) => n.kod === "nokta_kayitli")?.param?.sayi, 97, `${ne}: kayıtlı kodu noktalı ürün sayısı`);
+    };
+    const { bayt } = await ice.iceAktarmaDosyasi(kisi.ana, "meru", "katalog", null, db);
+    const t = await xlsxOku(bayt);
+    assert.ok(!("hata" in t), "dosya okunur");
+    const [no, sku] = [t.basliklar.indexOf("Panel ID"), t.basliklar.findIndex((x) => x.startsWith("SKU"))];
+    assert.ok(no >= 0 && sku >= 0);
+    assert.ok(t.satirlar.every(([, h]) => h[no]), "her satırda Panel no");
+    assert.equal(t.satirlar.filter(([, h]) => String(h[sku]).endsWith(".")).length, 97, "indirilen dosya kodu kayıtlı yazımıyla taşır");
+    await bekle(kisi.ana, bayt, "olduğu gibi");
+    const noktasiz = t.satirlar.map(([, h]) => h.map((x, i) => (i === sku ? String(x).replace(/\.$/, "") : x && typeof x === "object" && "n" in x ? x.n : x)));
+    await bekle(kisi.ana, await kitap(t.basliklar, noktasiz), "noktaları silinmiş");
+    assert.deepEqual(await revler("meru"), once, "önizleme yazmaz");
+  });
+
   test("18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile kasaya giden menüleri aynı", async () => {
     const o = kafeOnce as Awaited<ReturnType<typeof kafe>>;
     assert.ok(o.tuzlaMenu.items.length > 0, "Tuzla'nın menüsünde kalem var (karşılaştırma boş değil)");
