@@ -76,7 +76,7 @@ export function SayimBitir({
   const [yanitlar, setYanitlar] = useState<ReadonlyMap<number, BosYaniti>>(() => new Map());
   const [yukHatasi, setYukHatasi] = useState<SayimEylemHatasi | null>(null);
   /** `once`: bu hatadan önce yazılan adım, hatanın önüne yazılır; `yanit`: bitirmenin ilk adımı (bölüm yanıtları) düştü */
-  const [hata, setHata] = useState<(SayimEylemHatasi & { is?: string; once?: string; yanit?: true }) | null>(null);
+  const [hata, setHata] = useState<(SayimEylemHatasi & { is?: string; once?: string; yanit?: boolean }) | null>(null);
   const [bekliyor, basla] = useActionTransition();
 
   const ac = async () => {

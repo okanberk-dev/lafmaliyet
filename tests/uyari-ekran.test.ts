@@ -421,7 +421,7 @@ test("aynı kaydın sonucu belirsizken hiç gitmeyen ya da kesin düşen deneme 
   toast.success("Kaydedildi", { id: "madde-1" });
   toast.error("Bu fiş zaten kapatılmış", { id: "fis" });
   await bekle();
-  assert.ok(!basliklar(k).some((x) => /\(P-202\)$/.test(x)));
+  assert.ok(!basliklar(k).some((x) => /\(P-202\)$/.test(String(x))));
   // Tersi: önceki kesin uyarı sonraki belirsiz sonucun yerine geçmez
   toast.dismiss();
   await bekle();

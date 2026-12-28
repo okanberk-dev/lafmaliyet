@@ -970,7 +970,7 @@ test("ekran: geri alma pencereyi atılan hatada da kapatır, yazan işin yanıt�
   // Pencere (showModal) açıkken dışı tepkisizdir: hata kutusu arkada kalır. İstek atsa da pencere kapanır
   assert.match(k, /try \{\s*r = malKabul \? await magazaMalKabulDosyasiniGeriAl\([^)]*\) : await magazaSayimDosyasiniGeriAl\([^)]*\);\s*\} finally \{[^}]*setGeri\(null\);\s*\}/, "pencere finally ile kapanır");
   // Yanıtı gelmeyen yükleme ve geri alma yapılmış olabilir, önizleme hiçbir şey yazmaz (ekrandaki cümleler: uyari-magaza-ekranlari.test.ts)
-  assert.match(k, /actionErrorText\(e, is === "yukle" \|\| is === "geri" \? "kayit" : "oku", gitmedi\)/, "atılan hata: yazan iş belirsiz, okuyan iş yalnız neden");
+  assert.match(k, /actionErrorText\(e, tur === "yukle" \|\| tur === "geri" \? "kayit" : "oku", gitmedi\)/, "atılan hata: yazan iş belirsiz, okuyan iş yalnız neden");
   // Liste yenilemesi kendi hatasını yutar: genel hata kurmaz, ikincil not kurar
   const liste = k.slice(k.indexOf("const listeyiYenile = async () => {"), k.indexOf("/** Şablon:"));
   assert.ok(liste.length > 50, "listeyiYenile bulundu");

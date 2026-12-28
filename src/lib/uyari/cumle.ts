@@ -82,7 +82,7 @@ export const yeniDeneme = <T extends HataSatiri>(onceki: T | null): T | null => 
 /** Deneme düştü: aynı işin belirsiz satırı kesin sonuca karşı durur. `kesin`: kodu olmayan cümleyi ekran istek göndermeden yazdı */
 export const denemeHatasi =
   <T extends HataSatiri>(yeni: T, kesin = sonucuKesin(satirMetni(yeni) ?? "")) =>
-  (onceki: T | null): T =>
+  <O extends HataSatiri>(onceki: O | null): O | T =>
     kesin && onceki !== null && satirIsi(onceki) === satirIsi(yeni) && belirsizSatir(onceki) ? onceki : yeni;
 /** Deneme oldu: işin kendi satırı kalkar, başka işin belirsiz satırı durur */
 export const denemeOldu =

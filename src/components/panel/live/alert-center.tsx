@@ -628,17 +628,18 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
   }, [m, overtimeKey]);
 
   async function acknowledge(s: KaraokeSessionDTO) {
+    const kart = `karaoke-bitir-${s.id}`;
     setBusy(s.id);
     patchLive((d) => ({ ...d, karaoke: { ...d.karaoke, sessions: d.karaoke.sessions.map((x) => (x.id === s.id ? { ...x, endedAt: new Date(liveNow()).toISOString() } : x)) } }));
     if (alarmRinging() && overtime.length <= 1) stopAlarm("karaoke");
     try {
       const res = await endKaraokeSession(s.id);
       if (!res.ok) toast.error(res.error);
-      else toast.dismiss(`karaoke-bitir-${s.id}`);
+      else toast.dismiss(kart);
     } catch (e) {
       // Bitirilemedi (bağlantı yok, panel güncellendi): iyimser bitiş geri alınır; alarm düğmeleri açık kalır
       patchLive((d) => ({ ...d, karaoke: { ...d.karaoke, sessions: d.karaoke.sessions.map((x) => (x.id === s.id ? { ...x, endedAt: s.endedAt } : x)) } }));
-      toastUnreachable(e, `karaoke-bitir-${s.id}`);
+      toastUnreachable(e, kart);
     } finally {
       setBusy(null);
     }
