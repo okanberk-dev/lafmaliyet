@@ -382,10 +382,11 @@ export function SayimEkrani({
     if (cokBolum && bolumId !== null && once.some((b) => b.id === bolumId) && !etkinBolumler.some((b) => b.id === bolumId)) secimiBirak();
   }, [cokBolum, bolumId, etkinBolumler, secimiBirak]);
   /** Yeni olayın bölümü: bölümü olmayan yerde serbest metin (raf notu) */
-  const olayBolumu = useRef<Pick<SayimOlayi, "bolum" | "bolumId"> | null>(null);
+  const olayBolumu = useRef<Pick<SayimOlayi, "bolum" | "bolumId" | "sayimaKat"> | null>(null);
   useEffect(() => {
-    const kimlik = seciliBolum !== null && seciliBolum < 0 ? (yeniAdlar.find((x) => x.id === seciliBolum)?.kayitli ?? null) : seciliBolum;
-    olayBolumu.current = bolumluk ? { bolum: seciliBolum === null ? null : bolumAdiOf(seciliBolum), bolumId: kimlik } : null;
+    const katilacak = seciliBolum !== null && seciliBolum < 0 ? yeniAdlar.find((x) => x.id === seciliBolum)?.kayitli : undefined;
+    const kimlik = seciliBolum !== null && seciliBolum < 0 ? (katilacak ?? null) : seciliBolum;
+    olayBolumu.current = bolumluk ? { bolum: seciliBolum === null ? null : bolumAdiOf(seciliBolum), bolumId: kimlik, ...(katilacak === undefined ? {} : { sayimaKat: true }) } : null;
   }, [bolumluk, yeniAdlar, seciliBolum, bolumAdiOf]);
   /** Okutmanın bölümü: söylenmediyse belgenin varsayılanı, yeni adla ya da sayıma daha katılmamış bölümde okutulduysa ekrandaki kimliği */
   const satirBolumu = useCallback(

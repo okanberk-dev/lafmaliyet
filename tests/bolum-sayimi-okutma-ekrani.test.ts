@@ -510,6 +510,8 @@ test("sayımda olmayan kayıtlı bölüm listeden seçilir ve sayıma katılır;
   // Kimliği biliniyor: adla gitseydi, adı bu arada değişen bölümün yerine eski adıyla ikinci bir bölüm açılırdı
   await okut("8690000000017");
   assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Shelf C", 3]]);
+  // Katma isteği gitmeden sayım başka telefondan bitirilebilir: bölümü okutmanın kendisi de sayıma katar
+  assert.equal((kuyruk()[0] as { sayimaKat?: true }).sayimaKat, true);
   assert.deepEqual([gonderilen, adlar], [[{ ekle: [3] }], []]);
   kapat();
 });

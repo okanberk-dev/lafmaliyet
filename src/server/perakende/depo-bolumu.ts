@@ -433,10 +433,9 @@ export async function bolumBulYaDaEkle(tx: Tx, kim: { id: number | null; name: s
   const k = (o.numarayla && numarasiylaBul(yazilan, mevcut)) || bolumAdiKarari(yazilan, mevcut, { ayri: true, taniyor: () => !!o.barkod });
   if (k.durum === "hata") throw new UserError(BOLUM_ADI_HATASI[k.neden]);
   if (k.durum === "var" || k.durum === "benzer") return { id: k.bolum.id, ad: k.bolum.ad, durum: "var" };
-  const yerAd = yer === null ? MAGAZA : (await tx.select({ ad: s.magazaDepolari.ad }).from(s.magazaDepolari).where(eq(s.magazaDepolari.id, yer)))[0].ad;
+  const yerAd = await yerAdiOku(tx, yer);
   if (k.durum === "arsiv") {
-    await tx.update(t).set({ arsivlendiAt: null, guncelleyenId: kim.id, updatedAt: new Date() }).where(eq(t.id, k.bolum.id));
-    await gecmiseYaz(tx, kim, subeId, bolumIsi(yer, "Depo bölümü arşivden çıkarıldı", "Bölüm arşivden geri alındı"), `${yerAd} › ${k.bolum.ad}`);
+    await arsivdenAl(tx, kim, subeId, yer, yerAd, k.bolum);
     return { id: k.bolum.id, ad: k.bolum.ad, durum: "geri_alindi" };
   }
   if (mevcut.length >= BOLUM_SAYISI_EN_COK) throw new UserError(yer === null ? BOLUM_COK_MAGAZA : BOLUM_COK);
@@ -449,6 +448,28 @@ export async function bolumBulYaDaEkle(tx: Tx, kim: { id: number | null; name: s
   }
   await gecmiseYaz(tx, kim, subeId, bolumIsi(yer, "Depo bölümü eklendi", "Bölüm eklendi"), `${yerAd} › ${r.ad}`);
   return { id: r.id, ad: r.ad, durum: "eklendi" };
+}
+
+const yerAdiOku = async (tx: Tx, yer: Yer): Promise<string> => (yer === null ? MAGAZA : (await tx.select({ ad: s.magazaDepolari.ad }).from(s.magazaDepolari).where(eq(s.magazaDepolari.id, yer)))[0].ad);
+
+/** Okutması gelen arşivdeki bölüm yeniden kullanılır (ad kilitli olmalı) */
+async function arsivdenAl(tx: Tx, kim: { id: number | null; name: string }, subeId: string, yer: Yer, yerAd: string, bolum: { id: number; ad: string }): Promise<void> {
+  const t = s.magazaDepoBolumleri;
+  await tx.update(t).set({ arsivlendiAt: null, guncelleyenId: kim.id, updatedAt: new Date() }).where(eq(t.id, bolum.id));
+  await gecmiseYaz(tx, kim, subeId, bolumIsi(yer, "Depo bölümü arşivden çıkarıldı", "Bölüm arşivden geri alındı"), `${yerAd} › ${bolum.ad}`);
+}
+
+/**
+ * Telefonda listeden seçilip okutulan kayıtlı bölümler, kimlikleriyle: adı bu arada değişse de aynı bölümdür, arşivlendiyse geri alınır.
+ * Bu yerin olmayan kimlik atlanır. Kapı çağıranın; şube, belge ve yer kilitli olmalı
+ */
+export async function secilenleriAl(tx: Tx, kim: { id: number | null; name: string }, subeId: string, yer: Yer, ids: readonly number[]): Promise<{ id: number; ad: string }[]> {
+  if (!ids.length) return [];
+  await adKilidi(tx, subeId);
+  const t = s.magazaDepoBolumleri;
+  const l = await tx.select({ id: t.id, ad: t.ad, arsivlendiAt: t.arsivlendiAt }).from(t).where(and(eq(t.branchId, subeId), yerde(t.depoId, yer), inArray(t.id, [...new Set(ids)]))).orderBy(t.id);
+  for (const x of l) if (x.arsivlendiAt) await arsivdenAl(tx, kim, subeId, yer, await yerAdiOku(tx, yer), x);
+  return l.map(({ id, ad }) => ({ id, ad }));
 }
 
 /** Tek seferde açılan bölümler: yeni açılanlar ve yerde zaten bu adla ya da numarayla olanlar (yeniden açılmaz, değişmez) */

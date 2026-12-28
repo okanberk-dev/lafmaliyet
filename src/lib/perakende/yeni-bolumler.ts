@@ -2,7 +2,8 @@
  * Sayarken yazılıp sunucunun numarası daha gelmemiş bölüm adları (docs/MAGAZA-STOK.md › Bölüm adları). Ad telefonda durur ve hemen
  * seçilir; okutma `bolum: "Koridor 1"`, `bolumId: null` ile gider, sunucu bölümü bulur ya da ekler. Bağlantı kesikken birden çok ad
  * birikebilir. Geçici kimlik eksidir: bölümlerinkiyle karışmaz ve sunucuya hiç gitmez. Listeden seçilen, sayıma daha katılmamış
- * kayıtlı bölüm de burada bekler (`kayitli`): kimliği bilindiği için okutması kimlikle gider, adı değişse de aynı bölümdür.
+ * kayıtlı bölüm de burada bekler (`kayitli`): kimliği bilindiği için okutması kimlikle gider, adı değişse de aynı bölümdür;
+ * okutma bölümünü sayıma da katar (`sayimaKat`).
  *
  * Saf: DOM'a, sunucuya ve Next'e bağlı değil
  */

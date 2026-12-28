@@ -121,7 +121,7 @@ import {
   type BolumOnayGirdisi,
 } from "./bolum-sayimi";
 import type { BolumAdedi, BolumHesabi, SayilanBolumler } from "@/lib/perakende/bolum-sayimi";
-import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumBulYaDaEkle, bolumlereAyir, bolumStoklari, depolarinBolumleri, okutmaBolumleri, sayilanAni, secilenBolum, type BelgeBolumleri } from "./depo-bolumu";
+import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumBulYaDaEkle, bolumlereAyir, bolumStoklari, depolarinBolumleri, okutmaBolumleri, sayilanAni, secilenBolum, secilenleriAl, type BelgeBolumleri } from "./depo-bolumu";
 import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
 import { maliyetGorur } from "./katalog";
@@ -1043,11 +1043,12 @@ async function olaylariYaz(
 /**
  * Sayarken ya da iç depoya mal kabulde kimliğini beklemeden okutulan bölüm adları (`bolumId` null, `bolum` dolu): ad bulunur, arşivdeyse
  * geri alınır, yoksa eklenir ve bölüm sayımına katılır; iki telefonun aynı adı tek bölümdür. Ad olamayan yazı ve sınıra takılan ad okutmanın
- * notunda kalır, okutma düşmez. Şube ve belge kilitli olmalı. Dönen: yazılan ad → bölüm
+ * notunda kalır, okutma düşmez. `secilen`: sayımda listeden seçilip daha katılmamış kayıtlı bölümler, onlar da katılır. Şube ve belge
+ * kilitli olmalı. Dönen: yazılan ad → bölüm
  */
-async function belgeyeAdlaEkle(tx: Tx, b: Belge, kim: { id: number | null; name: string }, adlar: readonly string[]): Promise<Map<string, { id: number; ad: string }>> {
+async function belgeyeAdlaEkle(tx: Tx, b: Belge, kim: { id: number | null; name: string }, adlar: readonly string[], secilen: readonly number[]): Promise<Map<string, { id: number; ad: string }>> {
   const out = new Map<string, { id: number; ad: string }>();
-  if (!yeniBolumAlirMi(b) || !adlar.length) return out;
+  if (!yeniBolumAlirMi(b) || !(adlar.length || secilen.length)) return out;
   if ((await yeriKilitle(tx, b.branchId, b.depoId)).arsivlendiAt) return out;
   for (const ad of new Set(adlar)) {
     try {
@@ -1056,7 +1057,7 @@ async function belgeyeAdlaEkle(tx: Tx, b: Belge, kim: { id: number | null; name:
       if (!(e instanceof UserError)) throw e;
     }
   }
-  if (bolumSayimiMi(b) && out.size) await sayimaBolumKat(tx, b, kim, [...out.values()]);
+  if (bolumSayimiMi(b)) await sayimaBolumKat(tx, b, kim, [...out.values(), ...(await secilenleriAl(tx, kim, b.branchId, b.depoId, secilen))]);
   return out;
 }
 
@@ -1122,7 +1123,16 @@ export async function olaylariYazIslemde(
   // yazılır, okutma düşmez. Geri alma asılınınkini, elle düzeltmenin yeni olayı düzelttiği okutmanınkini taşır
   const varsayilanBolum = b.sayimBolumleri ? b.sayimBolumleri.varsayilan : b.bolumId;
   const bolumAdlari = await okutmaBolumleri(tx, b, [varsayilanBolum, ...yeni.map((o) => o.bolumId)]);
-  const yeniAdlar = duzeltilen || secenek.dosya ? new Map<string, { id: number; ad: string }>() : await belgeyeAdlaEkle(tx, b, { id: yazar.kisiId, name: yazar.kisiAdi }, yeni.flatMap((o) => (o.bolumId === null && o.bolum && !o.geriAlinan ? [o.bolum] : [])));
+  const yeniAdlar =
+    duzeltilen || secenek.dosya
+      ? new Map<string, { id: number; ad: string }>()
+      : await belgeyeAdlaEkle(
+          tx,
+          b,
+          { id: yazar.kisiId, name: yazar.kisiAdi },
+          yeni.flatMap((o) => (o.bolumId === null && o.bolum && !o.geriAlinan ? [o.bolum] : [])),
+          yeni.flatMap((o) => (o.sayimaKat && o.bolumId && !o.geriAlinan ? [o.bolumId] : [])),
+        );
   const bolumuOf = (o: (typeof yeni)[number]): { bolum: string | null; bolumId: number | null } => {
     if (duzeltilen) return { bolum: duzeltilen.bolum, bolumId: duzeltilen.bolumId };
     const adla = o.bolumId === null && o.bolum ? yeniAdlar.get(o.bolum) : undefined;

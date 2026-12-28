@@ -99,7 +99,7 @@ test("onay paneli bölüm bölüm sayılan adedi ve toplamı yazar; boş ve say�
     const onay = { bolumler: bolumler.slice(0, kac), adlar: [], tamami: false, satirlar: [], degismeyen: 2, sigmayan: 0, eskiOkutma: 0, onceki: [], bilinmeyenler: [], hicbiriKasadaYok: false, telefonlar: [], yolda: { transferler: [], malKabuller: [] } };
     return ciz(createElement(AppRouterContext.Provider, { value: { refresh: () => {} } as never }, createElement(BolumOnayPaneli, { belgeId: 7, surum: 1, dil, yerel: "tr-TR", onay: onay as never, egitim: false, kasa: "destekliyor" })));
   };
-  const sozler = (html: string) => [...html.matchAll(/data-onay-bolumu="\d"[^>]*>(.*?)<\/li>/g)].map((x) => x[1].replace(/<[^>]+>/g, ""));
+  const sozler = (html: string) => [...html.matchAll(/data-onay-bolumu="\d"[^>]*(>.*?<)\/li>/g)].map((x) => [...x[1].matchAll(/>([^<]*)</g)].map((y) => y[1]).join(""));
   assert.deepEqual(sozler(panel("tr", 4)), ["1. bölüm: 5 adet", "2. bölüm: 4 adet", "3. bölüm: boş", "4. bölüm: sayılmadı, değişmez"]);
   assert.match(panel("tr", 4), /data-onay-toplami="">Toplam: 9 adet</);
   assert.match(panel("en", 2), /data-onay-toplami="">Total: 9 pieces</);

@@ -121,9 +121,9 @@ describe("bölümü sistem adlandırır, sayan seçer, veritabanında", { skip: 
   const urunAc = async () => (await db.insert(s.perakendeUrunler).values({ branchId: SUBE, ad: `Ürün ${++sira}`, barkod: `86${String(sira).padStart(11, "0")}`, fiyat: 1_000_00 }).returning({ id: s.perakendeUrunler.id }))[0].id;
   const erkenAc = (id: number) => db.update(s.magazaStokBelgeleri).set({ acildiAt: dk(-30) }).where(eq(s.magazaStokBelgeleri.id, id));
   /** `bolum`: kimlik ya da telefonda numarasını beklemeyen ad */
-  const okut = async (belge: number, urunId: number, adet: number, an: number, bolum?: number | string, cihaz = "telefon-otieno-1") => {
+  const okut = async (belge: number, urunId: number, adet: number, an: number, bolum?: number | string, cihaz = "telefon-otieno-1", ek: { sayimaKat?: true } = {}) => {
     const zaman = dk(an).toISOString();
-    const olay = { id: randomUUID(), zaman, adet, urunId, ...(bolum === undefined ? {} : typeof bolum === "number" ? { bolumId: bolum } : { bolum, bolumId: null }) };
+    const olay = { id: randomUUID(), zaman, adet, urunId, ...(bolum === undefined ? {} : typeof bolum === "number" ? { bolumId: bolum } : { bolum, bolumId: null }), ...ek };
     const govde = { cihaz, cihazAdi: "Zebra 1", gonderim: new Date().toISOString(), olaylar: [olay] };
     assert.ok(okutmaGonderimiSemasi.safeParse(govde).success, "gönderim geçerli");
     const r = await b.okutmalariYaz(kisi.personel, belge, govde, db);
@@ -327,6 +327,30 @@ describe("bölümü sistem adlandırır, sayan seçer, veritabanında", { skip: 
     await kasa.sonuc(id);
     await onayla(id);
     assert.equal(await hal(havlu, depo), "Koridor A 4 = 4");
+  });
+
+  test("çevrimdışı telefonun listeden kattığı bölüm okutmasıyla sayıma girer: bitmiş sayım yeniden açılmaz, arşivdeki bölüm geri alınır", async () => {
+    const havlu = await urunAc();
+    const vitrin = (await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "Vitrin", null, db)).id;
+    const kapi = (await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "Kapı yanı", null, db)).id;
+    const { id, bolumler: [bir] } = await yb.yeniBolumluSayimAc(kisi.personel, SUBE, { depo, bolumler: [], yeni: [1] }, db);
+    await erkenAc(id);
+    await okut(id, havlu, 5, 10, bir);
+    const sayilan = async () => (await belgeOku(id)).sayimBolumleri!.bolumler.map((x) => x.id);
+    // İşaretsiz okutma (eski sayfa) bugünkü gibi: bölüm sayıma kendiliğinden girmez
+    await okut(id, havlu, 1, 11, kapi);
+    assert.deepEqual(await sayilan(), [bir]);
+    await b.okutmaBolumuDegistir(kisi.personel, id, { kaynakBolumId: kapi }, bir, db);
+    await saatle(12, () => b.sayimiBitir(kisi.personel, id, db));
+    assert.equal((await belgeOku(id)).durum, "kasada");
+    // Öteki telefon çevrimdışıydı: listeden Vitrin'i seçip okutmuştu, bölüm bu arada arşivlendi
+    await y.bolumArsivle(kisi.mudur, SUBE, depo, vitrin, db);
+    await okut(id, havlu, 4, 11, vitrin, "telefon-amina-2", { sayimaKat: true });
+    assert.deepEqual([(await belgeOku(id)).durum, await sayilan()], ["kasada", [bir, vitrin]]);
+    assert.equal((await db.select().from(s.magazaDepoBolumleri).where(eq(s.magazaDepoBolumleri.id, vitrin)))[0].arsivlendiAt, null);
+    await kasa.sonuc(id);
+    await onayla(id);
+    assert.equal(await hal(havlu, depo), "1. bölüm 6, Vitrin 4 = 10");
   });
 
   test("sayımdan çıkarılan ürün bölümün adedine girmez: liste, onay ve stok özeti onaylananı gösterir", async () => {

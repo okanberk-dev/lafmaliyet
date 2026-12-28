@@ -380,7 +380,7 @@ async function main() {
     denetle(await p.s.isChecked("[data-kapsam-secenegi='bolum'] input"), "bölümü olmayan mağazada da bölüm sayımı seçili gelir");
     denetle(/no sections here yet/i.test(await metinOf(p.s, "[data-bolum-secimi]")), "bölüm seçileceği yazılı");
     denetle(/Different sections are added up/.test(await metinOf(p.s, "[data-bolum-kurali]")), "kural tek cümle");
-    denetle((await p.s.$$("[data-yeni-numara]")).length === 3 && (await p.s.$$("[data-yeni-numara]:checked")).length === 0 && /Section 1.*Section 2.*Section 3/s.test(await metinOf(p.s, "[data-sayilacak-bolumler]")), "üç hazır bölüm, hiçbiri seçili değil");
+    denetle((await p.s.$$("[data-yeni-numara]")).length === 3 && (await p.s.$$("[data-yeni-numara]:checked")).length === 0 && /Section 1[\s\S]*Section 2[\s\S]*Section 3/.test(await metinOf(p.s, "[data-sayilacak-bolumler]")), "üç hazır bölüm, hiçbiri seçili değil");
     denetle((await yaziKutusu(p.s, "main form")).length === 0, "sayım açarken ad yazılacak kutu yok");
     await duzen(p.s, "Bölümü olmayan mağaza 390 px", "main form");
     await ekran(p.s, "1-ilk-bolum-390-acik-en");
@@ -584,7 +584,7 @@ async function main() {
     const t = await oturumlu(v.tr, telefon(320, { colorScheme: "dark", locale: "tr-TR" }));
     await git(t.s, `${SAYIM}/yeni`);
     await t.s.waitForSelector("[data-yeni-numara='1']");
-    denetle(/1\. bölüm.*2\. bölüm.*3\. bölüm/s.test(await metinOf(t.s, "[data-sayilacak-bolumler]")) && (await yaziKutusu(t.s, "main form")).length === 0, "1., 2. ve 3. bölüm hazır, yazılacak kutu yok");
+    denetle(/1\. bölüm[\s\S]*2\. bölüm[\s\S]*3\. bölüm/.test(await metinOf(t.s, "[data-sayilacak-bolumler]")) && (await yaziKutusu(t.s, "main form")).length === 0, "1., 2. ve 3. bölüm hazır, yazılacak kutu yok");
     await duzen(t.s, "Bölümü olmayan mağaza (Türkçe) 320 px", "main form", true);
     await ulasilir(t.s, "Bölümü olmayan mağaza (Türkçe) 320 px", "main form");
     await ekran(t.s, "8-ilk-bolum-320-koyu-tr");
@@ -678,7 +678,7 @@ async function main() {
     await t.s.click("[data-fis-ac-formu] input[value='ithalat']");
     await t.s.fill("#fis-belge-no", "KNT-1");
     await t.s.selectOption("#fis-yer", String(arka));
-    denetle(/1\. bölüm.*2\. bölüm.*3\. bölüm/s.test(await metinOf(t.s, "#fis-bolum")), "mal kabulde de üç hazır bölüm");
+    denetle(/1\. bölüm[\s\S]*2\. bölüm[\s\S]*3\. bölüm/.test(await metinOf(t.s, "#fis-bolum")), "mal kabulde de üç hazır bölüm");
     await t.s.selectOption("#fis-bolum", "yeni-1");
     await duzen(t.s, "Mal kabul aç 320 px", "[data-fis-ac-formu]", true);
     await ekran(t.s, "10-mal-kabul-ac-320-koyu-tr");
