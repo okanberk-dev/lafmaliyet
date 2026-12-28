@@ -426,6 +426,18 @@ test("yanıtı gelmeyen iş çevrimdışı yeniden denenince 'yapılmış olabil
   kur("tr");
 });
 
+test("ürün dosyası uygulanırken yanıt gelmedi: ardından düşen dosya indirme satırı silmez", async () => {
+  kur("tr");
+  yanitsiz("magazaIceAktarmaUygula");
+  const s = iceAktarmaAc("tr", "taslak");
+  assert.match(await pencereli(s, "data-ice-uygula", "data-ice-onay"), /\(P-202\)$/);
+  for (const yanit of [kopuk, () => ({ ok: false, kod: "genel", metin: P101 }), () => ({ ok: false, kod: "yok", metin: "Dosya bulunamadı" })]) {
+    sunucu.cevap.magazaIceAktarmaDosyasi = yanit;
+    await bas(s, "data-ice-katalog-indir");
+    assert.match(hatasi(s), /kayıt yapılmış olabilir\. .+\(P-202\)$/);
+  }
+});
+
 // ---------------------------------------------------------------- Belge açma
 
 const fisAcForm = (dil: SubeDili, tur: "transfer" | "mal_kabul") => ac(m.fisAc.FisAcFormu, { tur, sube: "s", dil, ulke: "KE", numune: false, depolar: tur === "transfer" ? [{ id: 4, ad: "Depo" }] : [] });

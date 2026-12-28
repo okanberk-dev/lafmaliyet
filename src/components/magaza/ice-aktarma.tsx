@@ -184,7 +184,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
     try {
       const r = await magazaIceAktarmaDosyasi(subeId, tur, aktarmaId);
       if (!r.ok) {
-        setHata({ metin: hataMetni(r.metin, dil) });
+        hataYaz({ metin: hataMetni(r.metin, dil) }, true);
         return;
       }
       const ikili = atob(r.deger.base64);
