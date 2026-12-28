@@ -926,7 +926,8 @@ satışta), var olan ürünün bu alanları değişmez. Personel içe aktaramaz,
 
 **Yinelenen satırlar.** Döküm fatura satırlarından çıktığından aynı ürün birden çok kez geçer.
 
-- Okunan alanları birebir aynı satırlar tek satıra iner (ilk satır kalır); sayısı dosya notunda yazar.
+- Okunan alanları birebir aynı satırlar tek satıra iner (ilk satır kalır); sayısı dosya notunda yazar. Fiyat ve liste fiyatı okunan
+  tutarla karşılaştırılır: bir satırda 1250 sayısı, öbüründe "1,250.00" metni aynı fiyattır.
 - Aynı barkodun (barkodsuzda SKU'nun) satırları **yalnız fiyatta** ayrışıyor ve fatura tarihleri farklıysa en yeni faturanın
   satırı alınır; o satıra uyarı yazılır (eski ve yeni tutarlar, iki faturanın tarihi, eski satırın numarası). Tutarlar şubenin
   para biriminde, tarihler şubenin dilinde yazar.

@@ -317,9 +317,16 @@ const karsilastir = (h: HamHucre) => hucreMetni(h).trim();
 const KOD_ROLLERI: ReadonlySet<DokumRolu> = new Set(["barkod", "sku", "grupKodu"]);
 const METIN_ROLLERI: ReadonlySet<DokumRolu> = new Set(["ad", "renk", "beden"]);
 
-/** Hücrenin, alanın okunduğu biçimdeki karşılaştırma metni: okunan değeri aynı iki hücre aynı metni verir */
-function rolMetni(rol: DokumRolu, h: HamHucre): string {
+/**
+ * Hücrenin, alanın okunduğu biçimdeki karşılaştırma metni: okunan değeri aynı iki hücre aynı metni verir (1250 sayısı ile
+ * "1,250.00" metni aynı tutardır; okunamayan tutar yazısıyla karşılaştırılır)
+ */
+function rolMetni(rol: DokumRolu, h: HamHucre, currency: string | null | undefined): string {
   const m = karsilastir(h);
+  if (rol === "fiyat" || rol === "listeFiyati") {
+    const t = dosyaTutariOku(h, currency);
+    return "deger" in t ? `tutar:${t.deger}` : m;
+  }
   if (rol === "sku") return noktasizStokKodu(kodYaz(m) ?? "");
   if (KOD_ROLLERI.has(rol)) return kodYaz(m) ?? "";
   if (METIN_ROLLERI.has(rol)) return metinYaz(m);
@@ -399,7 +406,7 @@ export function dokumGirdisi(
   const tekil = new Map<string, DokumSatiri>();
   let yinelenen = 0;
   for (const s of satirlar) {
-    const k = JSON.stringify(s.hucreler.map((h, i) => rolMetni(roller[i], h)));
+    const k = JSON.stringify(s.hucreler.map((h, i) => rolMetni(roller[i], h, o.currency)));
     const ilk = tekil.get(k);
     if (!ilk) tekil.set(k, s);
     else {
@@ -418,8 +425,8 @@ export function dokumGirdisi(
   const kalan: DokumSatiri[] = [];
   for (const s of tekil.values()) {
     const k =
-      (anahtarYeri >= 0 ? rolMetni(roller[anahtarYeri], s.hucreler[anahtarYeri] ?? null) : "") ||
-      (skuYeri >= 0 ? rolMetni("sku", s.hucreler[skuYeri] ?? null) : "");
+      (anahtarYeri >= 0 ? rolMetni(roller[anahtarYeri], s.hucreler[anahtarYeri] ?? null, o.currency) : "") ||
+      (skuYeri >= 0 ? rolMetni("sku", s.hucreler[skuYeri] ?? null, o.currency) : "");
     if (!k) kalan.push(s);
     else gruplar.set(k, [...(gruplar.get(k) ?? []), s]);
   }
@@ -435,7 +442,7 @@ export function dokumGirdisi(
       kalan.push(...grup);
       continue;
     }
-    const oz = (s: DokumSatiri) => JSON.stringify(s.hucreler.map((h, i) => (fiyatRolleri.has(roller[i]) ? null : rolMetni(roller[i], h))));
+    const oz = (s: DokumSatiri) => JSON.stringify(s.hucreler.map((h, i) => (fiyatRolleri.has(roller[i]) ? null : rolMetni(roller[i], h, o.currency))));
     const tarihler = grup.map((s) => s.tarih);
     const enYeni = [...grup].sort((a, b) => (b.tarih ?? "").localeCompare(a.tarih ?? ""))[0];
     const secilebilir =

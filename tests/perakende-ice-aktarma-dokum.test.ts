@@ -367,6 +367,28 @@ test("yinelenen: aynı barkod yalnız fiyatta ayrışıyor ve tarihler farklı: 
   assert.equal(r.girdi!.notlar.find((n) => n.kod === "dokum_yinelenen")?.param?.sayi, 1, "birebir aynı satır notta; fiyat seçimi uyarıda");
 });
 
+test("yinelenen: aynı tutar bir satırda sayı, öbüründe metin olsa da satırlar birleşir; okunamayan ve gerçekten farklı tutar birleşmez", async () => {
+  /** Aynı ürünün iki satırı: ETİKET ve KASA verilen yazımlarıyla */
+  const iki = async (a: [number | string, number | string], b: [number | string, number | string], tarih: Date, sube?: typeof TR) => {
+    const satir = (g: Date, [etiket, kasa]: [number | string, number | string]) => [g, "1KVAZO0009", "Deneme Vazo", "300", "Yesil", ".", "616700000141", etiket, kasa] as unknown as DokumSatiri;
+    const r = yol(await tablo(await dokumKitabi([satir(gun(3, 11), a), satir(tarih, b)], { formul: false })), [], sube ? { sube } : {});
+    return [r.plan.sayilar.yeni, r.plan.sayilar.hatali, kodlar(r.plan), r.girdi.notlar.find((n) => n.kod === "dokum_yinelenen")?.param?.sayi ?? 0];
+  };
+  const bir = [1, 0, [], 1];
+  for (const metin of ["1,250.00", "1250", "1.250", "KES 1,250"]) {
+    assert.deepEqual(await iki([1990, 1250], [1990, metin], gun(4, 14)), bir, `${metin}: ayrı tarih, uyarı yok`);
+    assert.deepEqual(await iki([1990, 1250], [1990, metin], gun(3, 11)), bir, `${metin}: aynı tarih, satırlar uygulanır`);
+  }
+  assert.deepEqual(await iki(["1,990.00", "1,250"], [1990, 1250], gun(3, 11)), bir, "liste fiyatı da");
+  assert.deepEqual(await iki([1990, 1250.5], [1990, "1.250,50"], gun(3, 11), TR), bir, "kuruşlu tutar");
+  // Farklı tutar bugünkü gibi: ayrı tarihte en yeni fatura, aynı tarihte tekrar eden satır
+  assert.deepEqual(await iki([1990, 1250], [1990, "1,260"], gun(4, 14)), [1, 0, ["dokum_eski_fatura"], 0]);
+  assert.deepEqual((await iki([1990, 1250], [1990, "1,260"], gun(3, 11))).slice(0, 2), [0, 2]);
+  // Okunamayan tutar yazısıyla karşılaştırılır
+  assert.deepEqual((await iki([1990, "bin"], [1990, "bin"], gun(4, 14)))[3], 1);
+  assert.deepEqual((await iki([1990, "bin"], [1990, 1250], gun(4, 14)))[3], 0);
+});
+
 test("yinelenen: aynı tarihli fiyat farkı ve fiyat dışı fark seçilmez, iki satır da bugünkü kuralla hatalı", async () => {
   const t = await tablo(
     await dokumKitabi([
