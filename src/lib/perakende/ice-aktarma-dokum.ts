@@ -19,7 +19,7 @@
  * Saf: DOM'a, sunucuya ve veritabanına bağlı değil.
  */
 
-import { kodYaz, metinYaz } from "./katalog";
+import { kodYaz, metinYaz, noktasizStokKodu } from "./katalog";
 import { baslikAnahtari, dosyaTutariOku, ICE_DEGER_EN_COK, iceSorun, paraAyraciGecerli, SESSIZ_BASLIKLAR, type IceGirdi, type IceSorun } from "./ice-aktarma";
 import { hucreMetni, ICE_GIRDI_EN_COK, sutunHarfi, type HamHucre, type OkunanTablo } from "./ice-aktarma-dosya";
 
@@ -298,6 +298,8 @@ interface DokumSatiri {
   tarih: string | null;
   /** Liste fiyatı satış fiyatına eşitti: seçimden sonra hücreye temizleme işareti ("-") yazılır */
   esit: boolean;
+  /** Bu satırla birleşen birebir aynı satırların numaraları */
+  birlesen: number[];
 }
 
 /** Uyarının değişkenleri: boş tutar (liste fiyatı yok) anahtar olarak yazılmaz, metin onu "(boş)" diye yazar */
@@ -315,9 +317,17 @@ const karsilastir = (h: HamHucre) => hucreMetni(h).trim();
 const KOD_ROLLERI: ReadonlySet<DokumRolu> = new Set(["barkod", "sku", "grupKodu"]);
 const METIN_ROLLERI: ReadonlySet<DokumRolu> = new Set(["ad", "renk", "beden"]);
 
-/** Hücrenin, alanın okunduğu biçimdeki karşılaştırma metni: okunan değeri aynı iki hücre aynı metni verir */
-function rolMetni(rol: DokumRolu, h: HamHucre): string {
+/**
+ * Hücrenin, alanın okunduğu biçimdeki karşılaştırma metni: okunan değeri aynı iki hücre aynı metni verir (1250 sayısı ile
+ * "1,250.00" metni aynı tutardır; okunamayan tutar yazısıyla karşılaştırılır)
+ */
+function rolMetni(rol: DokumRolu, h: HamHucre, currency: string | null | undefined): string {
   const m = karsilastir(h);
+  if (rol === "fiyat" || rol === "listeFiyati") {
+    const t = dosyaTutariOku(h, currency);
+    return "deger" in t ? `tutar:${t.deger}` : m;
+  }
+  if (rol === "sku") return noktasizStokKodu(kodYaz(m) ?? "");
   if (KOD_ROLLERI.has(rol)) return kodYaz(m) ?? "";
   if (METIN_ROLLERI.has(rol)) return metinYaz(m);
   return m;
@@ -389,18 +399,19 @@ export function dokumGirdisi(
       }
     }
     if (hucreler.every((x) => x === null)) continue;
-    satirlar.push({ no, hucreler, tarih: tarihYeri === undefined ? null : dokumTarihi(h[tarihYeri] ?? null), esit });
+    satirlar.push({ no, hucreler, tarih: tarihYeri === undefined ? null : dokumTarihi(h[tarihYeri] ?? null), esit, birlesen: [] });
   }
 
   // 1. Okunan alanları birebir aynı satırlar birleşir (ilk satır kalır)
   const tekil = new Map<string, DokumSatiri>();
   let yinelenen = 0;
   for (const s of satirlar) {
-    const k = JSON.stringify(s.hucreler.map((h, i) => rolMetni(roller[i], h)));
+    const k = JSON.stringify(s.hucreler.map((h, i) => rolMetni(roller[i], h, o.currency)));
     const ilk = tekil.get(k);
     if (!ilk) tekil.set(k, s);
     else {
       yinelenen++;
+      ilk.birlesen.push(s.no);
       // En yeni fatura tarihi kalır (sonraki seçim için)
       if (s.tarih && (!ilk.tarih || s.tarih > ilk.tarih)) ilk.tarih = s.tarih;
     }
@@ -414,8 +425,8 @@ export function dokumGirdisi(
   const kalan: DokumSatiri[] = [];
   for (const s of tekil.values()) {
     const k =
-      (anahtarYeri >= 0 ? rolMetni(roller[anahtarYeri], s.hucreler[anahtarYeri] ?? null) : "") ||
-      (skuYeri >= 0 ? rolMetni("sku", s.hucreler[skuYeri] ?? null) : "");
+      (anahtarYeri >= 0 ? rolMetni(roller[anahtarYeri], s.hucreler[anahtarYeri] ?? null, o.currency) : "") ||
+      (skuYeri >= 0 ? rolMetni("sku", s.hucreler[skuYeri] ?? null, o.currency) : "");
     if (!k) kalan.push(s);
     else gruplar.set(k, [...(gruplar.get(k) ?? []), s]);
   }
@@ -431,7 +442,7 @@ export function dokumGirdisi(
       kalan.push(...grup);
       continue;
     }
-    const oz = (s: DokumSatiri) => JSON.stringify(s.hucreler.map((h, i) => (fiyatRolleri.has(roller[i]) ? null : rolMetni(roller[i], h))));
+    const oz = (s: DokumSatiri) => JSON.stringify(s.hucreler.map((h, i) => (fiyatRolleri.has(roller[i]) ? null : rolMetni(roller[i], h, o.currency))));
     const tarihler = grup.map((s) => s.tarih);
     const enYeni = [...grup].sort((a, b) => (b.tarih ?? "").localeCompare(a.tarih ?? ""))[0];
     const secilebilir =
@@ -446,6 +457,8 @@ export function dokumGirdisi(
     kalan.push(enYeni);
     for (const s of grup) {
       if (s === enYeni) continue;
+      // Eski faturanın kendisi uyarıda yazar, onunla aynı satırlar kalan satırda
+      enYeni.birlesen.push(...s.birlesen);
       uyarilar.push(
         iceSorun("dokum_eski_fatura", {
           satir: enYeni.no,
@@ -490,6 +503,7 @@ export function dokumGirdisi(
   if (gi >= 0) notlar.push(iceSorun("dokum_kategori", { param: { bulunan: yeniKategoriler.length, bulunmayan: kalan.length - yeniKategoriler.length } }));
   if (yokSayilan.length) notlar.push(iceSorun("yok_sayilan_sutunlar", { param: { adlar: yokSayilan.slice(0, 20).join(", ") + (yokSayilan.length > 20 ? ", …" : "") } }));
 
+  const birlesenler = kalan.filter((s) => s.birlesen.length).map((s): [number, number[]] => [s.no, s.birlesen.sort((a, b) => a - b)]);
   const girdi: IceGirdi = {
     basliklar: roller.map((r) => tablo.basliklar[yer.get(r)![0]] ?? ""),
     sutunlar: roller.map(sutunAdi),
@@ -498,6 +512,7 @@ export function dokumGirdisi(
     dokum: bicim.kod,
     ...(yeniKategoriler.length ? { yeniKategoriler } : {}),
     ...(uyarilar.length ? { uyarilar } : {}),
+    ...(birlesenler.length ? { birlesenler } : {}),
   };
   if (JSON.stringify(girdi).length > ICE_GIRDI_EN_COK) return { hata: iceSorun("acilmis_cok_buyuk") };
   return { bicim, girdi };

@@ -1673,6 +1673,35 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
 - "Tümü"nün geçiş günü yalnız ana para birimindeki kasalardan okunur: yabancı para birimli şubenin günü kafelerin ay ekranını
   oynatmaz (`src/server/data/dataset.ts`).
 
+### Geçiş günü ve mağazanın stoğu
+
+Geçiş günü stoğu değiştirmez ve satışı durdurmaz: satış Mağaza'dan düşer, orada yoksa eksiye iner ([MAGAZA-STOK.md › Mağaza'da
+eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)). Stoğu açık mağazada onay penceresi (Şube işlemleri ve "Şubeyi AsilPOS'a
+geçir" sihirbazı) gün seçilirken bu yüzden uyarır; gün kaldırılırken uyarı yoktur:
+
+| Uyarı | Ne zaman | Açık onay |
+|---|---|---|
+| Mağaza'nın stoğu 0 | Kasanın son özetinde Mağaza'da stoğu olan ürün yok; özetin anı ve iç depodaki adet yazılır. Kasayı bekleyen belge varsa o yazılır (aşağıda) | ister |
+| Kasa stok durumunu henüz bildirmedi | Hiç özet yok | ister |
+| Sayım onay bekliyor | `incelemede` sayım var (zilin kuralı); numarasıyla | ister |
+| Kasa hâlâ deneme kipinde | Kasanın son bildirimi denemeden ([MAGAZA-STOK.md › Deneme sürerken uyarı](MAGAZA-STOK.md#deneme-sürerken-uyarı)): denemede kapanan günler panele gelmez | istemez |
+
+Açık onay kutusu işaretlenmeden Kaydet kapalıdır; gün yasaklanmaz, sunucu ayrıca denetlemez.
+
+- **Okunan özet:** kasanın gerçek özeti. Deneme özeti yalnız şubenin kayıtlı kasası denemedeyken ya da gerçek özet hiç yokken okunur; şubedeki
+  ikinci bir kasanın denemesi canlı kasanın stoğunun yerine geçmez.
+- **İç depolar kapalıysa** sayı, Stok özeti'ndeki gibi toplamladır: iç depodaki adet ayrılmaz, açılamayacak bir transfer istenmez.
+- **Kasayı bekleyen belge:** Mağaza'nın stoğu 0'ken Mağaza'ya tamamlanmış depo transferi ya da mal kabul, bitmiş ya da onaylanmış Mağaza sayımı
+  varsa pencere işi yeniden istemez; "Transfer #12 tamamlandı, kasanın uygulaması bekleniyor" der ve belgeyi yeni sekmede açar. Transferden sonra iç
+  depoda kalacak adet ayrıca yazılır. İç depoya giren belge (mal kabul ya da iç deponun sayımı) yeriyle yazılır: "Mal kabul #13 (Arka depo)
+  tamamlandı, kasanın uygulaması bekleniyor. Kasa uygulayınca iç depoda 50 adet olacak: satıştan önce depo transferiyle Mağaza'ya taşıyın." Farkı
+  hesaplanan iç depo sayımının adedi bilinmez, onaydan sonra transfer istenir. Stok hâlâ 0 olduğu için açık onay yine istenir. Kural Bugün ve Stok özeti'yle ortaktır ([MAGAZA-STOK.md › Mağaza'da
+  eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)).
+
+Kafede ve stoğu kapalı mağazada uyarı da sorgu da yoktur. Kural `src/lib/asilpos/gecis-stok.ts`, okuyan
+`src/server/perakende/gecis-stok.ts`, çizen `src/components/sube-islemleri/gecis-stok.tsx`. Testler: `tests/gecis-stok.test.ts`,
+`tests/gecis-stok-db.test.ts` (`GECIS_STOK_TEST_DATABASE_URL`).
+
 ### Şubeler (çok şube, 27 Kasım 2026)
 
 Her fiziksel şubenin kendi AsilPOS kasası olabilir (sahibin kararı, 27 Kasım 2026). Kasa kütükten: Ayarlar › Şubeler'de

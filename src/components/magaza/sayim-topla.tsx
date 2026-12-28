@@ -45,7 +45,7 @@ const ONERI_EN_COK = 12;
 
 type Hesap = { anahtar: string; veri: ToplamaOnizlemesi };
 
-export function SayimTopla({ sube, yer, dil, yerel, okuyucu, ekran, ilk }: { sube: string; yer: number | null; dil: SubeDili; yerel: string; okuyucu: boolean; ekran: ToplamaEkrani; ilk: ToplamaOnizlemesi | null }) {
+export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk }: { sube: string; yer: number | null; yerAdi: string; dil: SubeDili; yerel: string; okuyucu: boolean; ekran: ToplamaEkrani; ilk: ToplamaOnizlemesi | null }) {
   const m = sayimToplaMetinleri(dil);
   const router = useRouter();
   const hataMetni = useHataMetni();
@@ -135,7 +135,7 @@ export function SayimTopla({ sube, yer, dil, yerel, okuyucu, ekran, ilk }: { sub
             </div>
           ) : v && !v.hatalar.length ? (
             <div className={cn("flex flex-col gap-3", bekliyor && "opacity-60")}>
-              <Onizleme v={v} m={m} dil={dil} yerel={yerel} />
+              <Onizleme v={v} yerAdi={yerAdi} m={m} dil={dil} yerel={yerel} />
             </div>
           ) : null}
         </section>
@@ -207,6 +207,8 @@ function Sayimlar({ ekran, secim, m, dil, yerel, hatalar, okutulan, degistir }: 
 
 function SayimBilgisi({ x, m, dil, yerel, isaretli, onDegis }: { x: ToplamaSayimSatiri; m: SayimToplaMetinleri; dil: SubeDili; yerel: string; isaretli: boolean; onDegis: (secildi: boolean) => void }) {
   const notlar = [
+    x.taninan ? m.secim.taninan(x.taninan.barkod, x.taninan.adet) : null,
+    x.bekleyen ? m.secim.bekleyen(x.bekleyen.barkod, x.bekleyen.adet) : null,
     x.acilis ? m.secim.acilis : null,
     x.kapsam === "kategori" ? m.secim.kategori(x.kategoriler.join(", ")) : null,
     x.secim.secilir ? (x.secim.stoksuz ? (x.durum === "iptal" ? m.secim.iptal : m.secim.geriCekildi) : null) : m.secim.neden[x.secim.neden],
@@ -329,11 +331,11 @@ function Sorular({ v, secim, m, yerel, yanit }: { v: ToplamaOnizlemesi; secim: E
           kim={`fis-${x.belge}`}
           soru={
             <>
-              <Zaman iso={x.an} yerel={yerel} /> · {m.soru.fis(x.belge, x.urun, x.adet)}
+              <Zaman iso={x.an} yerel={yerel} /> · {m.soru.fis(x.tur, x.belge, x.urun, x.adet)}
             </>
           }
           secili={secim.fisler.find((y) => y[0] === x.belge)?.[1]}
-          secenekler={[["yerine", m.soru.fisEvet], ["gelen", m.soru.fisHayir]]}
+          secenekler={[["yerine", m.soru.fisEvet(x.tur === "duzeltme")], ["gelen", m.soru.fisHayir(x.tur === "duzeltme")]]}
           onSec={(c) => yanit({ soru: "fis", belge: x.belge, yanit: c })}
         />
       ))}
@@ -372,7 +374,7 @@ function Soru<T extends string>({ kim, soru, secili, secenekler, onSec }: { kim:
 
 // ---------------------------------------------------------------- Önizleme
 
-function Onizleme({ v, m, dil, yerel }: { v: ToplamaOnizlemesi; m: SayimToplaMetinleri; dil: SubeDili; yerel: string }) {
+function Onizleme({ v, yerAdi, m, dil, yerel }: { v: ToplamaOnizlemesi; yerAdi: string; m: SayimToplaMetinleri; dil: SubeDili; yerel: string }) {
   const o = m.onizleme;
   const { sayilar: n, suphe } = v;
   const grup = (g: SupheGrubu) => v.satirlar.filter((x) => x.grup === g);
@@ -380,9 +382,29 @@ function Onizleme({ v, m, dil, yerel }: { v: ToplamaOnizlemesi; m: SayimToplaMet
   const ozet = [o.urun(n.urun), n.artan ? o.artan(n.artan, n.artanAdet) : null, n.azalan ? o.azalan(n.azalan, n.azalanAdet) : null, n.ayni ? o.ayni(n.ayni) : null].filter(Boolean);
   return (
     <>
-      <p className="rounded-card bg-surface px-4 py-3 text-sm font-medium text-ink ring-1 ring-line" data-toplama-ozeti="">
-        {ozet.join(" · ")}
-      </p>
+      <div className="flex flex-col gap-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
+        <p className="font-semibold text-ink [overflow-wrap:anywhere]" data-yazilacak-yer="">
+          {o.yazilacakYer(yerAdi)}
+        </p>
+        <p className="font-medium text-ink" data-toplama-ozeti="">
+          {ozet.join(" · ")}
+        </p>
+        {v.taninan ? (
+          <p className="text-ink" data-taninan-barkodlar="">
+            {o.taninan(v.taninan.barkod, v.taninan.adet)}
+          </p>
+        ) : null}
+        <p className="text-ink-mute">{o.yerAciklama}</p>
+      </div>
+      {v.acikMal.length ? (
+        <div className="flex flex-col gap-2 rounded-card bg-warn-soft px-4 py-3 text-sm font-medium text-ink" data-acik-mal="">
+          {v.acikMal.map((x) => (
+            <p key={x.belge} className="[overflow-wrap:anywhere]">
+              {o.acikMal(x.transfer, x.belge, x.urun, x.adet)}
+            </p>
+          ))}
+        </div>
+      ) : null}
       {suphe.cok ? (
         <div className="flex flex-col gap-3 rounded-card bg-warn-soft px-4 py-3" data-suphe="cok">
           <p className="text-sm font-medium text-ink">{o.cok(suphe.cok)}</p>
@@ -575,6 +597,14 @@ function UrunSatiri({ x, adlar, m, dil }: { x: OnizlemeSatiri; adlar: ReadonlyMa
       </span>
       <span className="min-w-0 text-ink [overflow-wrap:anywhere]" data-satirin-bolumleri="">
         {x.bolumler.map(([id, n]) => `${adlar.get(id) ?? id}: ${s(n)}`).join(" · ")}
+        {x.taninan ? (
+          <>
+            {" "}
+            <span className="block text-xs text-ink-mute" data-taninan-satiri="">
+              {o.taninanSatiri(x.taninan)}
+            </span>
+          </>
+        ) : null}
       </span>
       <span className="grid grid-cols-4 gap-2 md:contents">
         {rakam(o.sonra, x.sonra === null ? "—" : farkYaz(x.sonra, dil), "sonra")}

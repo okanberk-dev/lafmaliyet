@@ -163,7 +163,8 @@ test("imza: kütüğün her kaydı tutarlı (imza sütunları rol taşır, kodla
 /**
  * Altın değerler bu değişiklikten ÖNCEKİ kodla (origin/zincir-ucu, 20 Aralık 2026) aynı kitaplardan hesaplandı: xlsxOku →
  * basliklariTani → girdiKur → satirOku (girdiSutunlari ile) → planKur çıktısının JSON'unun sha256'sı. İmza tutmayan dosya (şablon ve imzanın bir
- * sütunu eksik döküm) bugün de bayt bayt aynı okunur ve aynı planı verir
+ * sütunu eksik döküm) bugün de bayt bayt aynı okunur ve aynı planı verir. Tek bilinçli fark: SKU'nun sondaki noktası artık
+ * atılır (§10.15); `noktali` onu geri koyar, karma o günkü değerin aynısıdır, yani başka hiçbir şey değişmemiştir
  */
 const ALTIN: Record<string, string> = {
   "sablon-KE": "4a3a6cc66ab85591d5e56c42b818fa02e9b0bc6ed29049c4a0ee88272528989e",
@@ -171,6 +172,8 @@ const ALTIN: Record<string, string> = {
   "yakin-KE": "990b6ef70a22b070edccd6672856f9ec9d2c33834960aee36ca7c7812ac093bf",
   "yakin-TR": "990b6ef70a22b070edccd6672856f9ec9d2c33834960aee36ca7c7812ac093bf",
 };
+
+const noktali = (json: string) => json.replace(/"(1KTABA9001204|1KHVLU0001106)"/g, '"$1."');
 
 async function basitKitap(basliklar: string[], satirlar: unknown[][]): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
@@ -213,14 +216,15 @@ test("imza tutmayan dosya: şablon ve bir imza sütunu eksik döküm bugünkü y
       assert.ok(!("dokum" in (r.girdi ?? {})), "dökümsüz girdi");
       // Eski yolun çıktısıyla aynı biçim: { tanima, girdi, satirlar, plan } (yeniKategori ve döküm alanları yok)
       const json = JSON.stringify({ tanima: r.tanima, girdi: r.girdi, satirlar: r.satirlar, plan: r.plan });
-      assert.equal(createHash("sha256").update(json).digest("hex"), ALTIN[`${ad}-${sube.country}`], `${ad}-${sube.country} altın karma`);
+      assert.equal(noktali(json) !== json, ad === "yakin", `${ad}: SKU noktasız okunur`);
+      assert.equal(createHash("sha256").update(noktali(json)).digest("hex"), ALTIN[`${ad}-${sube.country}`], `${ad}-${sube.country} altın karma`);
     }
   }
 });
 
 // ---------------------------------------------------------------- Eşleme
 
-test("eşleme: barkod, SKU (sondaki nokta dahil), grup kodu, ad, renk ve beden niteliği, KASA satış, ETİKET liste fiyatı", async () => {
+test("eşleme: barkod, SKU (sondaki nokta atılır), grup kodu, ad, renk ve beden niteliği, KASA satış, ETİKET liste fiyatı", async () => {
   const t = await tablo(
     await dokumKitabi([
       [gun(3, 11), "1KTABA9001", "Deneme Oval Tabak", "204", "Mavi", ".", "616700000011", 1170, 585],
@@ -235,7 +239,7 @@ test("eşleme: barkod, SKU (sondaki nokta dahil), grup kodu, ad, renk ve beden n
   assert.deepEqual(kodlar(r.plan), [], "hata ve uyarı yok");
   const a = ekle(r.plan, 2);
   assert.equal(a.barkod, ean("616700000011"));
-  assert.equal(a.sku, "1KTABA9001204.", "SKU olduğu gibi, sondaki nokta dahil");
+  assert.equal(a.sku, "1KTABA9001204", 'bedensiz ürünün SKU\'su "." ile biter: nokta kodun parçası değil');
   assert.equal(a.grupKodu, "1KTABA9001");
   assert.equal(a.ad, "Deneme Oval Tabak");
   assert.deepEqual(a.nitelikler, [{ name: "Colour", value: "Mavi" }], '"." beden yazılmaz');
@@ -327,7 +331,7 @@ test("yinelenen: satırlar alanın okunduğu biçimde karşılaştırılır (add
   assert.deepEqual(kodlar(r.plan), [], "dosyada_cift yok");
   const a = ekle(r.plan, 2);
   assert.equal(a.ad, "Deneme Oval Hali");
-  assert.equal(a.sku, "1KHALI0003100.");
+  assert.equal(a.sku, "1KHALI0003100");
   assert.deepEqual(r.girdi!.notlar.find((n) => n.kod === "dokum_yinelenen")?.param, { sayi: 2 });
 });
 
@@ -361,6 +365,28 @@ test("yinelenen: aynı barkod yalnız fiyatta ayrışıyor ve tarihler farklı: 
   );
   assert.match(iceSorunMetni(u, "tr", "KE"), /^Fiyat faturadan faturaya farklı: en yeni faturanın \(23\.09\.2026\) fiyatı /);
   assert.equal(r.girdi!.notlar.find((n) => n.kod === "dokum_yinelenen")?.param?.sayi, 1, "birebir aynı satır notta; fiyat seçimi uyarıda");
+});
+
+test("yinelenen: aynı tutar bir satırda sayı, öbüründe metin olsa da satırlar birleşir; okunamayan ve gerçekten farklı tutar birleşmez", async () => {
+  /** Aynı ürünün iki satırı: ETİKET ve KASA verilen yazımlarıyla */
+  const iki = async (a: [number | string, number | string], b: [number | string, number | string], tarih: Date, sube?: typeof TR) => {
+    const satir = (g: Date, [etiket, kasa]: [number | string, number | string]) => [g, "1KVAZO0009", "Deneme Vazo", "300", "Yesil", ".", "616700000141", etiket, kasa] as unknown as DokumSatiri;
+    const r = yol(await tablo(await dokumKitabi([satir(gun(3, 11), a), satir(tarih, b)], { formul: false })), [], sube ? { sube } : {});
+    return [r.plan.sayilar.yeni, r.plan.sayilar.hatali, kodlar(r.plan), r.girdi.notlar.find((n) => n.kod === "dokum_yinelenen")?.param?.sayi ?? 0];
+  };
+  const bir = [1, 0, [], 1];
+  for (const metin of ["1,250.00", "1250", "1.250", "KES 1,250"]) {
+    assert.deepEqual(await iki([1990, 1250], [1990, metin], gun(4, 14)), bir, `${metin}: ayrı tarih, uyarı yok`);
+    assert.deepEqual(await iki([1990, 1250], [1990, metin], gun(3, 11)), bir, `${metin}: aynı tarih, satırlar uygulanır`);
+  }
+  assert.deepEqual(await iki(["1,990.00", "1,250"], [1990, 1250], gun(3, 11)), bir, "liste fiyatı da");
+  assert.deepEqual(await iki([1990, 1250.5], [1990, "1.250,50"], gun(3, 11), TR), bir, "kuruşlu tutar");
+  // Farklı tutar bugünkü gibi: ayrı tarihte en yeni fatura, aynı tarihte tekrar eden satır
+  assert.deepEqual(await iki([1990, 1250], [1990, "1,260"], gun(4, 14)), [1, 0, ["dokum_eski_fatura"], 0]);
+  assert.deepEqual((await iki([1990, 1250], [1990, "1,260"], gun(3, 11))).slice(0, 2), [0, 2]);
+  // Okunamayan tutar yazısıyla karşılaştırılır
+  assert.deepEqual((await iki([1990, "bin"], [1990, "bin"], gun(4, 14)))[3], 1);
+  assert.deepEqual((await iki([1990, "bin"], [1990, 1250], gun(4, 14)))[3], 0);
 });
 
 test("yinelenen: aynı tarihli fiyat farkı ve fiyat dışı fark seçilmez, iki satır da bugünkü kuralla hatalı", async () => {
@@ -597,7 +623,7 @@ test("dosya: aynı role iki sütun dosya hatası; yalnız boş satırlar veri_yo
   const r = yol(c, []);
   assert.equal(r.girdi!.dokum, "madame-coco");
   assert.equal(ekle(r.plan, 2).fiyat, 200_00);
-  assert.equal(ekle(r.plan, 2).sku, "1KKUPA0001001.");
+  assert.equal(ekle(r.plan, 2).sku, "1KKUPA0001001");
 });
 
 test("hatalı satır dosyası: dökümün özgün başlıklarıyla iner, düzeltilip yüklenince yine döküm olarak tanınır; tam rapor yazılır", async () => {

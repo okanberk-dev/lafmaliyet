@@ -10,6 +10,10 @@
  * 4. Depo ayrı toplanır, Mağaza'nın stoğu değişmez.
  * 5. Türkçe mağaza (koyu, 320 px): aynı yer iki kez sayılmış; soru yanıtlanmadan düğme açılmaz. Toplayanın yetkisi arada alınınca
  *    belge nedenini yazar, başka yetkili "Onayla" der. Personel ekrana giremez.
+ * 6. Sayım sürerken depoya transfer olan mağaza: onaydan önce belge sorulur, yanıtlanmadan onaylanmaz, "sayılmadı" denince stok sayılan kalır.
+ *    Sayım bittikten sonra tamamlanan ikinci transferi kasa uygulayana kadar Onayla kapalıdır; Sıfırla ondan çıkan malı bir kez düşer.
+ *    Uygulanmış sayımda kalan barkodun ürünü eklenir: listede işaretlenir, toplamaya adedi girer, transfer ikinci kez eklenmez. Mal kabul
+ *    listesi bilinmeyen barkodu ve adedi detayıyla aynı yazar.
  * İptal edilen toplamanın adları geri gelir. Ad kutusunda okutulan kod ada girmez. Sunucu canlıdaki gibi UTC'de çalışır, sayımların saati
  * mağazanınkidir.
  * Her ekranda yatay taşma yok, düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok.
@@ -42,7 +46,8 @@ const GELISTIRME = process.env.E2E_GELISTIRME === "1";
 const SURE = GELISTIRME ? 180_000 : 20_000;
 const SUBE = "e2e-topla";
 const SUBE_TR = "e2e-topla-tr";
-const EPOSTALAR = ["e2e-topla-mudur@ornek.test", "e2e-topla-tr1@ornek.test", "e2e-topla-tr2@ornek.test", "e2e-topla-p@ornek.test"];
+const SUBE_SON = "e2e-topla-son";
+const EPOSTALAR = ["e2e-topla-mudur@ornek.test", "e2e-topla-tr1@ornek.test", "e2e-topla-tr2@ornek.test", "e2e-topla-p@ornek.test", "e2e-topla-son@ornek.test"];
 const SAYIM = "/panel/magaza/sayim";
 const TOPLA = `${SAYIM}/topla`;
 const BOLUMLER = "/panel/magaza/bolumler";
@@ -113,7 +118,7 @@ async function bekle(kosul: () => Promise<boolean>, ms: number, ad: string): Pro
 }
 
 async function hazirla(sql: postgres.Sql) {
-  for (const sube of [SUBE, SUBE_TR]) {
+  for (const sube of [SUBE, SUBE_TR, SUBE_SON]) {
     const belgeler = sql`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${sube}`;
     await sql`DELETE FROM magaza_stok_bolum_hareketleri WHERE branch_id = ${sube}`;
     await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (${belgeler})`;
@@ -133,6 +138,7 @@ async function hazirla(sql: postgres.Sql) {
   };
   for (const [id, ad, ulke, para, dil, sira, ozellikler] of [
     [SUBE, "Karen counts E2E", "KE", "KES", "en", 61, ["barkod", "varyant", "stok", "malkabul", "sayim", "icdepo"]],
+    [SUBE_SON, "Lavington counts E2E", "KE", "KES", "en", 63, ["barkod", "varyant", "stok", "malkabul", "sayim", "icdepo"]],
     [SUBE_TR, "Sayım toplama E2E", "TR", "TRY", "tr", 62, ["barkod", "varyant", "stok", "malkabul", "sayim"]],
   ] as const) {
     await sql`DELETE FROM branches WHERE id = ${id}`;
@@ -150,6 +156,9 @@ async function hazirla(sql: postgres.Sql) {
     tr1: await kisi("Deniz", EPOSTALAR[1], "manager", SUBE_TR),
     tr2: await kisi("Selin", EPOSTALAR[2], "manager", SUBE_TR),
     p: await kisi("Otieno", EPOSTALAR[3], "staff", SUBE),
+    son: await kisi("Achieng", EPOSTALAR[4], "manager", SUBE_SON),
+    urunSon: await urunler(SUBE_SON, EN_URUNLER),
+    depoSon: (await sql<{ id: number }[]>`INSERT INTO magaza_depolari (branch_id, ad) VALUES (${SUBE_SON}, 'Back room') RETURNING id`)[0].id,
     urun: await urunler(SUBE, EN_URUNLER),
     urunTr: await urunler(SUBE_TR, TR_URUNLER),
     depo: (await sql<{ id: number }[]>`INSERT INTO magaza_depolari (branch_id, ad) VALUES (${SUBE}, 'Back room') RETURNING id`)[0].id,
@@ -279,12 +288,13 @@ async function main() {
     ]);
 
   /** `saat` saat önce okutulup bitirilen, kasanın uyguladığı (ya da onay bekleyen) tam sayım */
-  const eskiSayim = async (kim: Kisi, kasa: InstanceType<typeof Kasa>, l: readonly (readonly [urun: number | string, adet: number])[], saat: number, o: { depo?: number; raf?: string; bekler?: true } = {}) => {
+  const eskiSayim = async (kim: Kisi, kasa: InstanceType<typeof Kasa>, l: readonly (readonly [urun: number | string, adet: number])[], saat: number, o: { depo?: number; raf?: string; bekler?: true; arada?: () => Promise<unknown> } = {}) => {
     const an = Date.now() - saat * 3_600_000;
     const { id } = await b.belgeAc(kim, kim.branchId, { tur: "sayim", kapsam: "tam", ...(o.depo ? { depo: o.depo } : {}) }, db);
     await sql`UPDATE magaza_stok_belgeleri SET acildi_at = ${new Date(an - 600_000)} WHERE id = ${id}`;
     const olaylar = l.map(([u, adet]) => ({ id: randomUUID(), zaman: new Date(an).toISOString(), adet, ...(typeof u === "string" ? { barkod: u } : { urunId: u }), ...(o.raf ? { bolum: o.raf } : {}) }));
     await b.okutmalariYaz(kim, id, { cihaz: "telefon-e2e-topla", gonderim: new Date().toISOString(), olaylar }, db);
+    await o.arada?.();
     const D = globalThis.Date;
     const simdi = Date.now;
     try {
@@ -326,6 +336,32 @@ async function main() {
     const t1 = await eskiSayim(v.tr1, kasaTr, v.urunTr.map((u) => [u, 4] as const), 50);
     const t2 = await eskiSayim(v.tr1, kasaTr, v.urunTr.slice(1).map((u) => [u, 5] as const), 20);
     await kasaTr.ozet();
+    // Okutmayla bitiş arasında depoya taşınan mal
+    const kasaSon = new Kasa(db, SUBE_SON, "KASA-e2e-topla-son", kasaModulleri);
+    const [havluSon, kavanozSon, runnerSon, mumSon] = v.urunSon;
+    kasaSon.oyna(null, runnerSon, once(45), 10);
+    const yeniKod = ean13("628000088888");
+    const n1 = await eskiSayim(v.son, kasaSon, [[havluSon, 18], [kavanozSon, 15], [yeniKod, 5], [yeniKod, 4]], 40);
+    let transfer = 0;
+    const n2 = await eskiSayim(v.son, kasaSon, [[havluSon, 30], [kavanozSon, 30], [mumSon, 4]], 5, {
+      bekler: true,
+      arada: async () => {
+        const an = new Date(Date.now() - 5 * 3_600_000 + 30_000);
+        ({ id: transfer } = await b.belgeAc(v.son, SUBE_SON, { tur: "transfer", hedefDepo: v.depoSon }, db));
+        await sql`UPDATE magaza_stok_belgeleri SET acildi_at = ${new Date(an.getTime() - 60_000)} WHERE id = ${transfer}`;
+        const olaylar = ([[havluSon, 18], [kavanozSon, 15]] as const).map(([urunId, adet]) => ({ id: randomUUID(), zaman: an.toISOString(), adet, urunId }));
+        await b.okutmalariYaz(v.son, transfer, { cihaz: "telefon-e2e-topla", gonderim: new Date().toISOString(), olaylar }, db);
+        await b.belgeyiTamamla(v.son, transfer, db, null, null, [havluSon, kavanozSon]);
+        await sql`UPDATE magaza_stok_belgeleri SET onaylandi_at = ${an} WHERE id = ${transfer}`;
+        if ((await kasaSon.uygula(transfer)) !== "uygulandi") throw new Error("transfer uygulanmadı");
+      },
+    });
+    // Sayım bittikten sonra tamamlanan transfer: biri sayılmış, biri okutulmamış iki ürün; kasa henüz uygulamadı
+    const { id: gecTransfer } = await b.belgeAc(v.son, SUBE_SON, { tur: "transfer", hedefDepo: v.depoSon }, db);
+    await b.okutmalariYaz(v.son, gecTransfer, { cihaz: "telefon-e2e-topla", gonderim: new Date().toISOString(), olaylar: ([[mumSon, 1], [runnerSon, 6]] as const).map(([urunId, adet]) => ({ id: randomUUID(), zaman: new Date().toISOString(), adet, urunId })) }, db);
+    await b.belgeyiTamamla(v.son, gecTransfer, db, null, null, [mumSon, runnerSon]);
+    const { id: mk } = await b.belgeAc(v.son, SUBE_SON, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-1", tedarikciAdi: "Sample Textiles" }, db);
+    await b.okutmalariYaz(v.son, mk, { cihaz: "telefon-e2e-topla", gonderim: new Date().toISOString(), olaylar: [[ean13("628000077777"), 6], [ean13("628000077777"), 4], [kodOf(1), 3]].map(([barkod, adet]) => ({ id: randomUUID(), zaman: new Date().toISOString(), adet: Number(adet), barkod: String(barkod) })) }, db);
 
     sunucu = sunucuyuAc({ ...yalnizBuAdres(DB_URL), AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1", TZ: "UTC" });
     await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, 240_000, "sunucu açılmadı");
@@ -515,6 +551,125 @@ async function main() {
     denetle(!(await varMi(p.s, "[data-sayim-topla]")), "personel ekrana giremez");
     await listeyiAc(p.s);
     denetle(!(await varMi(p.s, "[data-sayimlari-topla]")), "personelde düğme yok");
+
+    console.log("6. Sayım sürerken taşınan mal ve sonradan eklenen barkod");
+    const n = await oturumlu(v.son, BILGISAYAR);
+    const nt = await oturumlu(v.son, telefon(320, { colorScheme: "dark" }));
+    denetle(kasaSon.stok(null, havluSon) === 0 && kasaSon.stok(v.depoSon, havluSon) === 18, "transferden sonra mağaza 0, depo 18");
+    await git(n.s, `${SAYIM}/${n2}`);
+    await n.s.waitForSelector(`[data-sonraki-belge='${transfer}']`, { timeout: SURE });
+    for (const o of await n.s.$$("[data-onay-paneli] input[type=checkbox]")) await o.evaluate((e) => (e as HTMLInputElement).click());
+    denetle(await kapali(n.s, "[data-onayla]"), "taşınan malın sorusu yanıtlanmadan onaylanmaz");
+    await duzen(n.s, "Belge sorusu 1280 px", "main");
+    await ekran(n.s, "6-belge-sorusu-1280-acik-en");
+    await git(nt.s, `${SAYIM}/${n2}`);
+    await nt.s.waitForSelector(`[data-sonraki-belge='${transfer}']`, { timeout: SURE });
+    await duzen(nt.s, "Belge sorusu 320 px", "main");
+    await ekran(nt.s, "6-belge-sorusu-320-koyu-en");
+    await n.s.click(`[data-belge-yaniti='${transfer}:hayir']`);
+    await bekle(async () => (await n.s.isChecked(`[data-belge-yaniti='${transfer}:hayir']`)) && (await sql`SELECT 1 FROM magaza_stok_belge_satirlari WHERE belge_id = ${n2} AND beklenen = 0 AND urun_id IN (${havluSon}, ${kavanozSon})`).length === 2, 20_000, "yanıt yazılmadı");
+    const gec = `[data-belge-yaniti='${gecTransfer}:hayir']`;
+    await bekle(async () => !(await n.s.evaluate((q) => document.querySelector(q)?.getAttribute("aria-disabled") ?? null, gec)), 20_000, "ikinci soru açılmadı");
+    await n.s.click(gec);
+    await n.s.waitForSelector(`[data-belge-kasada='${gecTransfer}']`, { timeout: 20_000 });
+    denetle(await kapali(n.s, "[data-onayla]"), "yanıt yazılırken Onayla kapalı");
+    await n.s.click("[data-karar='sifirla']");
+    await n.s.waitForSelector("[data-onay-noktasi='sifirla_bekler']", { timeout: 20_000 });
+    // Yanıtın yeni sürümü gelince işaretler sıfırlanır: önce sayfanın yenilenmesi beklenir
+    await bekle(async () => /once the till has applied the document/.test(await metinOf(n.s, "[data-onay-paneli]")), 20_000, "kasanın beklendiği yazmadı");
+    for (const o of await n.s.$$("[data-onay-paneli] input[type=checkbox]")) await o.evaluate((e) => void ((e as HTMLInputElement).checked || (e as HTMLInputElement).click()));
+    denetle((await kapali(n.s, "[data-onayla]")) && /once the till has applied the document/.test(await metinOf(n.s, "[data-onay-paneli]")), "kasa belgeyi uygulamadan onaylanmaz, nedeni yazar");
+    await duzen(n.s, "Kasayı bekleyen belge 1280 px", "main");
+    await ekran(n.s, "6-kasayi-bekleyen-1280-acik-en");
+    await git(nt.s, `${SAYIM}/${n2}`);
+    await nt.s.waitForSelector(`[data-belge-kasada='${gecTransfer}']`, { timeout: SURE });
+    await nt.s.click("[data-karar='sifirla']");
+    await duzen(nt.s, "Kasayı bekleyen belge 320 px", "main");
+    await ekran(nt.s, "6-kasayi-bekleyen-320-koyu-en");
+    denetle((await kasaSon.uygula(gecTransfer)) === "uygulandi", "kasa ikinci transferi uyguladı");
+    await git(n.s, `${SAYIM}/${n2}`);
+    await n.s.waitForSelector("[data-karar='sifirla']", { timeout: SURE });
+    denetle(!(await varMi(n.s, "[data-belge-kasada]")), "kasa uygulayınca beklenmez");
+    await n.s.click("[data-karar='sifirla']");
+    denetle(/wipes the stock of 1 product \(4 pcs\)/.test(await metinOf(n.s, "[data-onay-noktasi='sifirla']")), `10 adetten 6'sı depoya gitti, 4'ü silinir: ${await metinOf(n.s, "[data-onay-noktasi='sifirla']")}`);
+    await bekle(async () => {
+      for (const o of await n.s.$$("[data-onay-paneli] input[type=checkbox]")) await o.evaluate((e) => void ((e as HTMLInputElement).checked || (e as HTMLInputElement).click()));
+      return !(await kapali(n.s, "[data-onayla]"));
+    }, 20_000, "yanıttan sonra onay düğmesi açılmadı");
+    await ekran(n.s, "6-yanitlanmis-1280-acik-en");
+    await n.s.click("[data-onayla]");
+    await n.s.click("[data-onay-onay]");
+    await bekle(async () => (await belgeOf(n2)).durum === "onaylandi", 20_000, "sayım onaylanmadı");
+    denetle((await kasaSon.uygula(n2)) === "uygulandi", "kasa sayımı uyguladı");
+    denetle([kasaSon.stok(null, havluSon), kasaSon.stok(null, kavanozSon), kasaSon.stok(v.depoSon, havluSon), kasaSon.stok(v.depoSon, kavanozSon)].join() === "30,30,18,15", `mağaza 30 ve 30, depo 18 ve 15 (${[kasaSon.stok(null, havluSon), kasaSon.stok(null, kavanozSon), kasaSon.stok(v.depoSon, havluSon), kasaSon.stok(v.depoSon, kavanozSon)].join()})`);
+    const gecStok = [kasaSon.stok(null, mumSon), kasaSon.stok(null, runnerSon), kasaSon.stok(v.depoSon, mumSon), kasaSon.stok(v.depoSon, runnerSon)].join();
+    denetle(gecStok === "4,0,1,6", `sayılan mum 4, okutulmayan örtü 0; depoda 1 ve 6 (${gecStok})`);
+    await kasaSon.ozet();
+
+    const bilinmeyenler = `${SAYIM}/${n1}?suzgec=bilinmeyen`;
+    await git(n.s, bilinmeyenler);
+    await n.s.waitForSelector("[data-bilinmeyenler]", { timeout: SURE });
+    denetle(/count is approved, so they didn't go into stock/.test(await metinOf(n.s, "[data-suzgec-aciklamasi]")) && !/matched automatically/.test(await metinOf(n.s, "main")), "uygulanmış sayım, ürünün kendiliğinden eşleşeceğini söylemez");
+    await n.s.click("[data-bilinmeyenler] [data-urun-ekle]");
+    await n.s.waitForSelector("input[name='ad']", { timeout: SURE });
+    await sql`INSERT INTO perakende_urunler (branch_id, ad, barkod, kategori_yolu, satis_birimi, fiyat) VALUES (${SUBE_SON}, 'Vase Blue', ${yeniKod}, 'Living', 'adet', 250000)`;
+    const [{ id: vazo }] = await sql<{ id: number }[]>`SELECT id FROM perakende_urunler WHERE branch_id = ${SUBE_SON} AND barkod = ${yeniKod}`;
+    for (const [s, ad] of [[n.s, "1280-acik"], [nt.s, "320-koyu"]] as const) {
+      await git(s, bilinmeyenler);
+      await s.waitForSelector("[data-artik-urunlerde]", { timeout: SURE });
+      denetle(/1 of 1 barcode is now in the catalogue/.test(await metinOf(s, "[data-taninan-barkodlar]")) && /Now in the catalogue: Vase Blue/.test(await metinOf(s, "[data-bilinmeyenler]")) && !(await varMi(s, "[data-bilinmeyenler] [data-urun-ekle]")), `eklenen barkod adıyla işaretli, Ürün ekle yok (${ad})`);
+      await duzen(s, `Bilinmeyen listesi ${ad}`, "main");
+      await ekran(s, `6-bilinmeyen-${ad}-en`);
+      await ac(s, TOPLA);
+      denetle((await metinOf(s, "[data-yazilacak-yer]")) === "Goes into: Shop floor", `yazılacak yer: ${await metinOf(s, "[data-yazilacak-yer]")}`);
+      denetle(/1 barcode \(9 pieces\)/.test(await metinOf(s, `[data-toplanacak='${n1}']`)) && /1 barcode \(9 pieces\)/.test(await metinOf(s, "[data-onizleme] [data-taninan-barkodlar]")), `sonradan eklenen barkod ve adedi yazar (${ad})`);
+      const r = await satirRakamlari(s, "Vase Blue");
+      denetle(JSON.stringify(r?.rakam) === JSON.stringify(["0", "9", "0", "+9"]) && /9 pieces from a barcode added later/.test(r?.bolumler ?? ""), `vazo 9 yazılacak (${JSON.stringify(r)})`);
+      denetle((await satirRakamlari(s, "Bath Towel Grey")) === null, "transferle taşınan ürünün stoğu değişmez, değişenlerde yok");
+      await duzen(s, `Sonradan eklenenle önizleme ${ad}`, "main");
+      await ekran(s, `6-onizleme-${ad}-en`);
+    }
+    // Sayılan vazonun 5'i, ürünü eklendikten sonra açılan mal kabulde de okutuldu
+    const { id: fis } = await b.belgeAc(v.son, SUBE_SON, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "GRN-7", tedarikciAdi: "Lamu Textiles" }, db);
+    await b.okutmalariYaz(v.son, fis, { cihaz: "telefon-e2e-topla", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: new Date().toISOString(), adet: 5, urunId: vazo }] }, db);
+    for (const [s, ad] of [[n.s, "1280-acik"], [nt.s, "320-koyu"]] as const) {
+      await ac(s, TOPLA);
+      denetle(new RegExp(`Goods receipt #${fis} isn't complete yet, and 1 product added up here \\(5 pieces\\) is scanned there too`).test(await metinOf(s, "[data-acik-mal]")), `tamamlanmamış mal kabul yazar (${ad})`);
+      await duzen(s, `Açık mal kabul notu ${ad}`, "main");
+      await ekran(s, `6-acik-mal-kabul-${ad}-en`);
+    }
+    await b.belgeyiTamamla(v.son, fis, db, null, null, [vazo]);
+    denetle((await kasaSon.uygula(fis)) === "uygulandi" && kasaSon.stok(null, vazo) === 5, "kasa mal kabulü uyguladı, vazo 5");
+    await kasaSon.ozet();
+    for (const [s, ad] of [[nt.s, "320-koyu"], [n.s, "1280-acik"]] as const) {
+      await ac(s, TOPLA);
+      denetle(!(await varMi(s, "[data-acik-mal]")) && new RegExp(`#${fis}`).test(await metinOf(s, "[data-sorular]")) && (await kapali(s, "[data-stogu-topla]")), `tamamlanınca soru olur, yanıtsız toplanmaz (${ad})`);
+      await duzen(s, `Mal kabul sorusu ${ad}`, "main");
+      await ekran(s, `6-mal-kabul-sorusu-${ad}-en`);
+    }
+    await n.s.click("[data-yanit-secenegi='yerine']");
+    await guncel(n.s);
+    const vazoSatiri = (await satirRakamlari(n.s, "Vase Blue"))?.rakam;
+    denetle(JSON.stringify(vazoSatiri) === JSON.stringify(["0", "9", "5", "+4"]), `sayılan 9'un 5'i girilmişti: +4 (${JSON.stringify(vazoSatiri)})`);
+    await bekle(async () => !(await kapali(n.s, "[data-stogu-topla]")), 20_000, "yanıttan sonra toplama düğmesi açılmadı");
+    await n.s.click("[data-stogu-topla]");
+    await n.s.waitForURL(/\/sayim\/\d+$/, { timeout: SURE });
+    const sonToplam = belgeNo(n.s);
+    await kasaSon.sonuc(sonToplam);
+    denetle((await kasaSon.uygula(sonToplam)) === "uygulandi", "kasa toplamayı uyguladı");
+    const stoklar = [kasaSon.stok(null, vazo), kasaSon.stok(null, havluSon), kasaSon.stok(null, kavanozSon), kasaSon.stok(v.depoSon, havluSon), kasaSon.stok(v.depoSon, kavanozSon)].join();
+    denetle([kasaSon.stok(null, mumSon), kasaSon.stok(null, runnerSon)].join() === "4,0", "toplama sıfırlanan ürünü geri getirmez");
+    denetle(stoklar === "9,30,30,18,15", `vazo 9, mağaza 30 ve 30, depo 18 ve 15 (${stoklar})`);
+
+    const MK = "/panel/magaza/mal-kabul";
+    for (const [s, ad] of [[n.s, "1280-acik"], [nt.s, "320-koyu"]] as const) {
+      await git(s, MK);
+      await bekle(async () => /unknown barcode/.test(await metinOf(s, "main")), SURE, "mal kabul listesi gelmedi");
+      const l = await metinOf(s, "main");
+      denetle(/1 product, 13 units/.test(l) && /1 unknown barcode \(10 units\)/.test(l), `mal kabul listesi: 1 ürün, 13 adet; 1 bilinmeyen barkod, 10 adet (${ad})`);
+      await duzen(s, `Mal kabul listesi ${ad}`, "main");
+      await ekran(s, `6-mal-kabul-listesi-${ad}-en`);
+    }
   } catch (e) {
     hatalar.push(e instanceof Error ? e.message : String(e));
     console.error(e);

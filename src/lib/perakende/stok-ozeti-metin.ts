@@ -41,6 +41,12 @@ export interface StokOzetiMetinleri {
   sonSayimiAc: string;
   acilisYapildi: string;
   acilisYok: string;
+  /** Mağaza'da eksiye düşen `n` ürün, `depoda` tanesi iç depoda; ne yapılacağıyla */
+  eksiUyarisi: (n: number, depoda: number) => string;
+  /** Aynı uyarı, kasayı bekleyen belge varken: `cumle` (./bekleyen-belge.ts), `kalan`: ondan sonra da eksi kalacak ürün, `depoda`: bunlardan iç depoda olanlar, `depoyaGelen`: malı bekleyen belgeyle iç depoya girecekler */
+  eksiBekleyen: (n: number, cumle: string, kalan: number, depoda: number, depoyaGelen?: number) => string;
+  eksiListesi: string;
+  depoTransferi: string;
   // Sayaçlar
   sayac: { urun: string; kalan: string; tukenen: string; eksi: string };
   bilinmeyenSayisi: (n: number) => string;
@@ -49,6 +55,9 @@ export interface StokOzetiMetinleri {
   degerBaslik: string;
   degerAciklama: string;
   maliyetsiz: (n: number) => string;
+  /** Tutarın yerine: stoktaki hiçbir ürünün alış maliyeti yok (`adet` null: metre ya da kg'lı ürün var, adetle toplanmaz) */
+  degerYok: string;
+  degerHesaplanamaz: (n: number, adet: number | null) => string;
   eksiDegerde: (n: number) => string;
   degerSutun: string;
   satirMaliyetsiz: string;
@@ -135,12 +144,33 @@ const TR: StokOzetiMetinleri = {
   sonSayimiAc: "Sayımı aç",
   acilisYapildi: "Açılış sayımı yapıldı",
   acilisYok: "Açılış sayımı henüz yapılmadı",
+  eksiUyarisi: (n, depoda) =>
+    depoda
+      ? `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü; ${depoda < n ? `${sayi(depoda, "tr-TR")} ürün ` : n > 1 ? "hepsi " : ""}iç depoda var. Satış hep Mağaza'nın stoğundan düşer ve durmaz: iç depodaki ürünleri depo transferiyle Mağaza'ya taşıyın.`
+      : `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü. Satış durmaz: gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.`,
+  eksiBekleyen: (n, cumle, kalan, depoda, depoyaGelen = 0) => {
+    const bas = `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü. ${cumle}.`;
+    const caresiz = kalan - depoda - depoyaGelen;
+    if (depoyaGelen)
+      return [
+        bas,
+        `Kasa uygulayınca ${depoyaGelen === n ? "" : `iç depoya girecek ${sayi(depoyaGelen, "tr-TR")} ürünü `}depo transferiyle Mağaza'ya taşıyın.`,
+        ...(depoda ? [`Şimdiden iç depoda olan ${sayi(depoda, "tr-TR")} ürünü de depo transferiyle taşıyın.`] : []),
+        ...(caresiz ? [`Kalan ${sayi(caresiz, "tr-TR")} ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.`] : []),
+      ].join(" ");
+    if (depoda) return `${bas} Ondan sonra da eksi kalan ${sayi(depoda, "tr-TR")} ürün iç depoda var: depo transferiyle Mağaza'ya taşıyın.`;
+    return kalan ? `${bas} Ondan sonra da eksi kalan ${sayi(kalan, "tr-TR")} ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.` : bas;
+  },
+  eksiListesi: "Eksiye düşenleri göster",
+  depoTransferi: "Depo transferi",
   sayac: { urun: "Ürün", kalan: "Stokta", tukenen: "Tükenen", eksi: "Eksiye düşen" },
   bilinmeyenSayisi: (n) => `${sayi(n, "tr-TR")} bilinmeyen ürün`,
   arsivSayisi: (n) => `${sayi(n, "tr-TR")} arşivdeki ürün`,
   degerBaslik: "Stoğun değeri",
   degerAciklama: "Alış maliyetiyle, stokta olan ürünler. Yalnız yönetici görür.",
   maliyetsiz: (n) => `Maliyeti girilmemiş ${sayi(n, "tr-TR")} ürün değere girmedi.`,
+  degerYok: "Hesaplanamadı",
+  degerHesaplanamaz: (n, adet) => `Stoktaki ${sayi(n, "tr-TR")} ürünün${adet === null ? "" : ` (${sayi(adet, "tr-TR")} adet)`} alış maliyeti girilmemiş. Alış maliyeti girilince değer hesaplanır.`,
   eksiDegerde: (n) => `Eksiye düşen ${sayi(n, "tr-TR")} ürün değere katılmadı.`,
   degerSutun: "Değer",
   satirMaliyetsiz: "Maliyet yok",
@@ -227,12 +257,35 @@ const EN: StokOzetiMetinleri = {
   sonSayimiAc: "Open the count",
   acilisYapildi: "Opening count done",
   acilisYok: "Opening count not done yet",
+  eksiUyarisi: (n, depoda) => {
+    const bas = cogul(n, "product is", "products are") + " below zero on the Shop floor";
+    if (!depoda) return `${bas}. Sales don't stop: complete the goods receipt for what arrived, or count ${n === 1 ? "it" : "them"}.`;
+    return `${bas}; ${depoda === n ? (n === 1 ? "it is" : "all of them are") : `${sayi(depoda, "en-GB")} of them ${depoda === 1 ? "is" : "are"}`} in the stockroom. Sales always come out of the Shop floor stock and don't stop: move the stockroom items to the Shop floor with a stock transfer.`;
+  },
+  eksiBekleyen: (n, cumle, kalan, depoda, depoyaGelen = 0) => {
+    const bas = `${cogul(n, "product is", "products are")} below zero on the Shop floor. ${cumle}.`;
+    const caresiz = kalan - depoda - depoyaGelen;
+    const onu = (x: number) => (x === 1 ? "it" : "them");
+    if (depoyaGelen)
+      return [
+        bas,
+        `After that, ${depoyaGelen === n ? "" : `${cogul(depoyaGelen, "product", "products")} will be in the stockroom: `}move ${onu(depoyaGelen)} to the Shop floor with a stock transfer.`,
+        ...(depoda ? [`${cogul(depoda, "product is", "products are")} already in the stockroom: move ${onu(depoda)} with a stock transfer too.`] : []),
+        ...(caresiz ? [`For the other ${caresiz === 1 ? "product" : cogul(caresiz, "product", "products")}, complete the goods receipt for what arrived, or count ${onu(caresiz)}.`] : []),
+      ].join(" ");
+    if (depoda) return `${bas} After that, ${cogul(depoda, "product is", "products are")} still below zero and in the stockroom: move ${depoda === 1 ? "it" : "them"} to the Shop floor with a stock transfer.`;
+    return kalan ? `${bas} After that, ${cogul(kalan, "product is", "products are")} still below zero: complete the goods receipt for what arrived, or count ${kalan === 1 ? "it" : "them"}.` : bas;
+  },
+  eksiListesi: "Show products below zero",
+  depoTransferi: "Stock transfers",
   sayac: { urun: "Products", kalan: "In stock", tukenen: "Sold out", eksi: "Below zero" },
   bilinmeyenSayisi: (n) => cogul(n, "unknown product", "unknown products"),
   arsivSayisi: (n) => cogul(n, "archived product", "archived products"),
   degerBaslik: "Stock value",
   degerAciklama: "At purchase cost, items in stock. Only administrators see this.",
   maliyetsiz: (n) => `${cogul(n, "product without a purchase cost is", "products without a purchase cost are")} not in the value.`,
+  degerYok: "Can't be worked out",
+  degerHesaplanamaz: (n, adet) => `${cogul(n, "product", "products")} in stock${adet === null ? "" : ` (${cogul(adet, "unit", "units")})`} ${n === 1 ? "has" : "have"} no purchase cost. The value is worked out once costs are entered.`,
   eksiDegerde: (n) => `${cogul(n, "product below zero is", "products below zero are")} left out of the value.`,
   degerSutun: "Value",
   satirMaliyetsiz: "No cost",

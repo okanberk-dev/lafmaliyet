@@ -2,17 +2,20 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, asc, desc, eq, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { subeDili, type Dil } from "@/lib/dil";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import {
   basliklariTani,
   baslikPuani,
+  birlesenSatir,
   girdiKur,
   girdiOku,
   girdiSutunlari,
+  gruplariKur,
   iceSorun,
+  kayitliKodlarOf,
   type AktarmaDetayi,
   type AktarmaDurumu,
   type AktarmaOzeti,
@@ -21,11 +24,14 @@ import {
   type GeriAlmaOnizleme,
   type GeriAlmaSonucu,
   type IceGirdi,
+  type IceGruplar,
   type IceOnizlemeSonucu,
   type IceRapor,
   type IceSayilar,
   type IceSorun,
+  type IceSorunKodu,
   type IceUygulama,
+  type IsaretliSatir,
 } from "@/lib/perakende/ice-aktarma";
 import {
   csvCoz,
@@ -47,12 +53,14 @@ import {
   urunBilgisiEkle,
   geriAlmaOzu,
   geriAlmaPlani,
-  planKur,
+  oburYazimSahipleri,
+  planla,
   planOzu,
   type AktarmaKaydi,
   type GeriAlmaPlani,
   type Islem,
   type KatalogSatiri,
+  type KodlariAyniKalan,
   type Plan,
   type UrunAlanlari,
 } from "@/lib/perakende/ice-aktarma-plan";
@@ -119,7 +127,8 @@ function sha256(v: string | Uint8Array): string {
 }
 
 /** Postgres'in kilit süresi doldu hatası (55P03), sürücü sarmalasa da (src/server/closed-period.ts'in kalıbı) */
-function kilitDoldu(e: unknown): boolean {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export function kilitDoldu(e: unknown): boolean {
   for (let cur: unknown = e, i = 0; cur && i < 4; cur = (cur as { cause?: unknown }).cause, i++) {
     if ((cur as { code?: unknown }).code === "55P03") return true;
   }
@@ -135,7 +144,8 @@ function yazimHatasi(e: unknown): never {
 }
 
 /** Şubenin danışma kilidi ve kilit süresi: aynı şubenin iki içe aktarma yazımı sıraya girer */
-async function aktarmaKilidi(tx: Tx, subeId: string): Promise<void> {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function aktarmaKilidi(tx: Tx, subeId: string): Promise<void> {
   await tx.execute(sql`set local lock_timeout = '${sql.raw(KILIT_SURESI)}'`);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`perakende-ice-aktarma:${subeId}`}))`);
 }
@@ -306,12 +316,18 @@ function gorunen(maliyet: boolean) {
   };
 }
 
+/** Raporun ekrana giden satır grupları (maliyetsiz kişide değişikliklerden alış maliyeti çıkar) */
+function gruplarOf(rapor: IceRapor, maliyet: boolean): IceGruplar | null {
+  return gruplariKur(maliyet ? rapor : { ...rapor, degisiklikler: rapor.degisiklikler.map(maliyetsizDegisiklik) }, ICE_EKRAN_DEGISIKLIK);
+}
+
 // ---------------------------------------------------------------- Önizleme
 
 interface PlanSonucu {
   plan: Plan;
   katalog: KatalogSatiri[];
   dosyaNotlari: IceSorun[];
+  isaretliler: IsaretliSatir[];
   ozet: string;
 }
 
@@ -322,19 +338,21 @@ interface PlanSonucu {
  */
 async function planHesapla(db: Exec, sube: Pick<KatalogSubesi, "id" | "country" | "currency">, maliyet: boolean, girdi: IceGirdi): Promise<PlanSonucu> {
   const sutunlar = girdiSutunlari(girdi.sutunlar, sube.country);
-  const sayac = { sayiKod: 0 };
-  const satirlar = girdiOku(girdi, sutunlar, { currency: sube.currency, country: sube.country, sayac });
+  const sayac = { sayiKod: 0, noktali: 0 };
   const katalog = await katalogOku(db, sube.id);
+  const satirlar = girdiOku(girdi, sutunlar, { currency: sube.currency, country: sube.country, sayac, kayitliKodlar: kayitliKodlarOf(katalog) });
   const geriArsivlenen = await geriArsivlenenOku(db, sube.id);
   const vergiVarsayilani = await kdvVarsayilaniOku(db, sube.id);
-  const plan = planKur({ satirlar, katalog, geriArsivlenen, sube: { country: sube.country, currency: sube.currency, vergiVarsayilani }, maliyet });
-  const dosyaNotlari = [...girdi.notlar, ...(sayac.sayiKod ? [iceSorun("sayi_hucresi_kod", { param: { sayi: sayac.sayiKod } })] : [])];
-  return { plan, katalog, dosyaNotlari, ozet: sha256(planOzu(plan)) };
+  const { plan, isaretliler, noktaliKayit } = planla({ satirlar, katalog, geriArsivlenen, sube: { country: sube.country, currency: sube.currency, vergiVarsayilani }, maliyet });
+  const sayili = (kod: IceSorunKodu, sayi: number) => (sayi ? [iceSorun(kod, { param: { sayi } })] : []);
+  const dosyaNotlari = [...girdi.notlar, ...sayili("sayi_hucresi_kod", sayac.sayiKod), ...sayili("nokta_temizlendi", sayac.noktali), ...sayili("nokta_kayitli", noktaliKayit)];
+  return { plan, katalog, dosyaNotlari, isaretliler, ozet: sha256(planOzu(plan)) };
 }
 
-/** Fark raporu (§13): bütün sorunlar, hatalı satırların görünen hücreleri ve bütün değişiklikler */
+/** Fark raporu (§13): bütün sorunlar, hatalı satırların görünen hücreleri, bütün değişiklikler ve işaretli satırlar */
 function raporKur(girdi: IceGirdi, sayfa: string | null, p: PlanSonucu, maliyet: boolean): IceRapor {
   const hatali = new Set(p.plan.sorunlar.filter((x) => x.seviye === "hata" && x.satir != null).map((x) => x.satir!));
+  const birlesen = birlesenSatir(girdi);
   return {
     sayfa,
     sutunlar: girdi.sutunlar,
@@ -342,7 +360,9 @@ function raporKur(girdi: IceGirdi, sayfa: string | null, p: PlanSonucu, maliyet:
     dosyaNotlari: p.dosyaNotlari,
     sorunlar: p.plan.sorunlar,
     hataliSatirlar: girdi.satirlar.filter(([n]) => hatali.has(n)).map(([n, h]) => [n, h.map(hucreMetni)]),
-    degisiklikler: urunBilgisiEkle(degisiklikSatirlari(p.plan, p.katalog, maliyet), p.plan, p.katalog, ICE_EKRAN_DEGISIKLIK),
+    degisiklikler: urunBilgisiEkle(degisiklikSatirlari(p.plan, p.katalog, maliyet), p.plan, p.katalog, ICE_EKRAN_DEGISIKLIK, ICE_EKRAN_DEGISIKLIK),
+    isaretliler: p.isaretliler,
+    ...(birlesen ? { birlesen } : {}),
   };
 }
 
@@ -382,6 +402,7 @@ function onizlemeYaniti(
     hatalar: sorunlar.filter((x) => x.seviye === "hata").slice(0, ICE_EKRAN_HATA),
     uyarilar: sorunlar.filter((x) => x.seviye === "uyari").slice(0, ICE_EKRAN_UYARI),
     degisiklikler: g.degisiklikler(rapor.degisiklikler.slice(0, ICE_EKRAN_DEGISIKLIK)),
+    gruplar: gruplarOf(rapor, maliyet),
     oncekiUygulama,
   };
 }
@@ -646,6 +667,16 @@ async function planiYaz(tx: Tx, kisi: KatalogKisisi, sube: KatalogSubesi, aktarm
     }
   });
 
+  // Geri alınan aktarmanın arşivdeki kopyası barkodunu bırakır (`KopyaDevri`); alan üründen ÖNCE: barkod şubede tekil
+  const veren = guncelle.flatMap((i) => (i.veren ? [{ satir: i.satir, u: byId.get(i.veren.id)! }] : []));
+  const verenRev = await urunleriYaz(
+    tx,
+    sube.id,
+    kisi.id,
+    at,
+    veren.map(({ u }) => ({ id: u.id, rev: u.rev, alanlar: { ...alanlariOf(u), barkod: null }, arsiv: "koru", yalnizEsik: false })),
+  );
+
   // Güncelleme ve arşivden alma: tam hal (katalog satırı + değişenler; müdürde maliyet katalogdaki değeriyle kalır)
   const yeniRev = await urunleriYaz(
     tx,
@@ -693,6 +724,11 @@ async function planiYaz(tx: Tx, kisi: KatalogKisisi, sube: KatalogSubesi, aktarm
     }
     kayitlar.push({ aktarmaId, urunId: i.id, satirNo: i.satir, islem: i.tur === "arsivden_al" ? "arsivden_alindi" : "guncellendi", once: i.once, sonra: i.sonra, revSonra: yeniRev.get(i.id)! });
   }
+  for (const { satir, u } of veren) {
+    gunluk.push({ action: "Perakende ürünü güncellendi", detail: `${urunEtiketi(u)}: ${alanAdiMetni("barkod", sube.country)} (içe aktarma)` });
+    gecmis.push(g(u.id, "guncellendi", { alanlar: ["barkod"] }));
+    kayitlar.push({ aktarmaId, urunId: u.id, satirNo: satir, islem: "guncellendi", once: { barkod: u.barkod }, sonra: { barkod: null }, revSonra: verenRev.get(u.id)! });
+  }
   const sy = p.plan.sayilar;
   gunluk.push({
     action: "Perakende içe aktarma",
@@ -731,6 +767,31 @@ async function geriUygunlugu(db: Exec, kisi: KatalogKisisi, subeId: string, t: A
 }
 
 /**
+ * Verilen ürünlerden stok kodu ya da barkodu aktarmadan önce de bugünkü gibi olanlar ve o zaman da satışta olanlar. Ürünün kendi
+ * geçmişinden: aktarmanın yazdığı ilk satırdan (o dahil) sonra eklenmemiş, arşivden alınmamış ve o alanı değişmemiş ürün.
+ * Aktarmanın geçmişi yoksa bilinmez: hiçbiri sayılmaz
+ */
+async function kodlariAyniKalan(db: Exec, aktarmaId: number, ids: readonly number[]): Promise<KodlariAyniKalan | undefined> {
+  if (!ids.length) return undefined;
+  const G = s.perakendeUrunGecmisi;
+  const [ilk] = await db
+    .select({ id: sql<number | null>`min(${G.id})` })
+    .from(G)
+    .where(and(inArray(G.urunId, db.select({ id: K.urunId }).from(K).where(eq(K.aktarmaId, aktarmaId))), sql`(${G.degisim}->>'aktarim')::int = ${aktarmaId}`));
+  if (ilk?.id == null) return undefined;
+  const out = { barkod: new Set(ids), sku: new Set(ids) };
+  for (let i = 0; i < ids.length; i += PARTI) {
+    const rows = await db
+      .select({ urunId: G.urunId, tur: G.tur, degisim: G.degisim })
+      .from(G)
+      .where(and(inArray(G.urunId, ids.slice(i, i + PARTI)), gte(G.id, ilk.id)));
+    for (const r of rows)
+      for (const alan of ["barkod", "sku"] as const) if (r.tur === "eklendi" || r.tur === "arsivden_alindi" || r.degisim.alanlar?.includes(alan)) out[alan].delete(r.urunId);
+  }
+  return out;
+}
+
+/**
  * Geri almanın planı: aktarmanın günlüğü, şubenin güncel kataloğu (anahtar sahipleri dahil) ve stok kullanımı. KRA alanları
  * yalnız şubenin bugünkü ülkesinde varsa geri yazılır (vergi.ts `kraAlanlariVar`)
  */
@@ -750,7 +811,7 @@ async function geriPlanHesapla(db: Exec, sube: { id: string; country: string | n
     db,
     kayitlar.filter((k) => k.islem !== "guncellendi").map((k) => k.urunId),
   );
-  const plan = geriAlmaPlani(kayitlar, katalog, katalog, stok, kraAlanlariVar(sube.country));
+  const plan = geriAlmaPlani(kayitlar, katalog, katalog, stok, kraAlanlariVar(sube.country), await kodlariAyniKalan(db, aktarmaId, oburYazimSahipleri(kayitlar, katalog)));
   return { plan, katalog, ozet: sha256(geriAlmaOzu(plan)) };
 }
 
@@ -767,7 +828,7 @@ export async function iceAktarmaGeriAlOnizle(kisi: KatalogKisisi, subeId: string
   const atlananlar: GeriAlmaOnizleme["atlananlar"] = [];
   for (const a of plan.adimlar) {
     const neden = ATLAMA[a.karar];
-    if (neden && atlananlar.length < 20) atlananlar.push({ ad: a.ad, neden });
+    if (neden && !a.veren && atlananlar.length < 20) atlananlar.push({ ad: a.ad, neden });
   }
   return { aktarmaId: t.id, planOzeti: ozet, geriDonen: plan.geriDonen, arsivlenen: plan.arsivlenen, atlanan: plan.atlanan, atlananlar };
 }
@@ -801,13 +862,16 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
       const byId = new Map(katalog.map((u) => [u.id, u]));
       const geriYalnizEsik = (a: (typeof plan.adimlar)[number]) => !a.arsivle && yalnizAzEsigi(Object.keys(a.once ?? {}));
       const yazilan = plan.adimlar.filter((a) => a.karar === "geri_alindi" || a.karar === "arsivlendi");
-      const yeniRev = await urunleriYaz(
-        tx,
-        guncel.id,
-        kisi.id,
-        at,
-        yazilan.map((a) => ({ id: a.urunId, rev: a.rev!, alanlar: { ...alanlariOf(byId.get(a.urunId)!), ...(a.once ?? {}) }, arsiv: a.arsivle ? "koy" : "koru", yalnizEsik: geriYalnizEsik(a) })),
-      );
+      const geriYaz = (adimlar: typeof yazilan) =>
+        urunleriYaz(
+          tx,
+          guncel.id,
+          kisi.id,
+          at,
+          adimlar.map((a) => ({ id: a.urunId, rev: a.rev!, alanlar: { ...alanlariOf(byId.get(a.urunId)!), ...(a.once ?? {}) }, arsiv: a.arsivle ? "koy" : "koru", yalnizEsik: geriYalnizEsik(a) })),
+        );
+      // Barkodunu bırakmış kopya en sonda: barkod önce satıştaki üründen kalkar (barkod şubede tekil)
+      const yeniRev = new Map([...(await geriYaz(yazilan.filter((a) => !a.veren))), ...(await geriYaz(yazilan.filter((a) => a.veren)))]);
       // Ürün yazıldıysa (hepsi atlanmadıysa) şubenin menü işareti aynı işlemde (KP-22); az kalan eşiği de kalemdedir
       if (yazilan.length) await touchBranchMenu(tx, [guncel.id], at);
       // Günlüğün geri alma kararı ve geri almadan sonraki rev (geri almayla arşivlenen ürünün sonraki aktarımda geri
@@ -1000,6 +1064,7 @@ export async function iceAktarmaGetir(kisi: KatalogKisisi, subeId: string, aktar
     hatalar: sorunlar.filter((x) => x.seviye === "hata").slice(0, ICE_EKRAN_HATA),
     uyarilar: sorunlar.filter((x) => x.seviye === "uyari").slice(0, ICE_EKRAN_UYARI),
     degisiklikler: g.degisiklikler((t.rapor?.degisiklikler ?? []).slice(0, ICE_EKRAN_DEGISIKLIK)),
+    gruplar: t.rapor ? gruplarOf(t.rapor, maliyet) : null,
     oncekiUygulama: onceki?.at ? { at: onceki.at.toISOString(), kisi: onceki.kisi } : null,
     geriAlan: t.geriAlindiAt ? { at: t.geriAlindiAt.toISOString(), kisi: t.geriAlanAdi ?? "" } : null,
   };

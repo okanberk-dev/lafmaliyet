@@ -562,7 +562,8 @@ export type OkutmaGonderimi = z.output<typeof okutmaGonderimiSemasi>;
  * Ürün tanıtılınca (yeni ürün, barkod ya da birim değişikliği, içe aktarma) bekleyen okutmaların sonucu: ürüne bağlanan okutma,
  * belge ve ürün sayısı; `kapali` kapanmış (onaylandı, uygulandı) belgede kalıp stoğa girmeyen kodlar (`kapaliFazla`: listeye
  * sığmayanlar); `adetsiz` ürünü adetle satılmadığı (metre, kilo) için eşleşmeyip açık belgede bekleyen kodlar (yoksa alan
- * yok). Adet, beklenen ve stok yoktur (kör sayım)
+ * yok); `bekleyen` daha önce eşleşmişken barkodu ürününden kalktığı için yeniden bekleyen okutma sayısı (yoksa alan yok).
+ * Adet, beklenen ve stok yoktur (kör sayım)
  */
 export interface EslesmeSonucu {
   okutma: number;
@@ -570,8 +571,11 @@ export interface EslesmeSonucu {
   urun: number;
   kapali: { barkod: string; belgeId: number; tur: BelgeTuru }[];
   kapaliFazla: number;
+  /** Kapanmış belgelerden en az biri önceki sayımların toplamasında seçilebilen sayım; değilse alan yok */
+  toplanir?: true;
   adetsiz?: string[];
   adetsizFazla?: number;
+  bekleyen?: number;
 }
 
 /** Okutmanın normalleştirilmiş barkodu (katalogla eşleşen hal; kasanın `barkodYaz`'ı) */

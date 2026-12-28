@@ -9,9 +9,11 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { gerekenIsaretler, gorunenNoktalar, isaretKaydi, isaretlerTamam, onayBulgulari, SIFIRLA_SAYIM_EN_COK, type BitirNoktalari, type OnayNoktalari, type OnayVerisi, type OncekiKayit } from "../src/lib/perakende/onay-noktalari";
+import { gerekenIsaretler, gorunenNoktalar, isaretKaydi, isaretlerTamam, kasaBekleniyor, onayBulgulari, SIFIRLA_SAYIM_EN_COK, type BitirNoktalari, type OnayNoktalari, type OnayVerisi, type OncekiKayit } from "../src/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "../src/lib/perakende/onay-noktalari-metin";
+import { BELGE_DEGISTI } from "../src/lib/perakende/sayim-onay";
 import { htmlText } from "./helpers/html-metin";
+import { sahne } from "./helpers/kanca-sahnesi";
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
@@ -19,9 +21,10 @@ const stub = (id: string, exports: unknown) => {
   require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
 };
 const yok = async () => ({ ok: false, error: "" });
+let yanit: { ok: boolean; error?: string } = { ok: true };
 stub("server-only", {});
 stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ push() {}, replace() {}, refresh() {}, prefetch() {}, back() {} }) });
-stub("../src/server/actions/stok-belgesi", { stokSayiminiOnayla: yok, stokSayimCihazlari: yok, stokSayiminiBitir: yok, stokSaymayaDevam: yok, stokBelgesiniIptalEt: yok, stokBelgesiniGeriCek: yok });
+stub("../src/server/actions/stok-belgesi", { stokSayiminiOnayla: yok, stokSayimCihazlari: yok, stokSayiminiBitir: yok, stokSaymayaDevam: yok, stokBelgesiniIptalEt: yok, stokBelgesiniGeriCek: yok, stokSayimBelgesiniYanitla: async () => yanit });
 
 /** Çizimin görünen metni, kesme işareti ve tırnaklar yazıldığı gibi */
 const yaziOf = (html: string) => htmlText(html).replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
@@ -91,6 +94,16 @@ test("Sıfırla: stoğu sıfırın altındaki tek başına nokta olmaz; sayımla
   assert.equal(n.sayimlar.some((x) => x.id === 99), false, "transfer sayım değildir");
 });
 
+test("Sıfırla: bitişten sonra belgeyle çıkan mal silinecek sayılmaz; kasayı bekleyen belge yalnız Sıfırla'yı bekletir", () => {
+  // Beklenen 10: 6'sı sonradan çıktı, 4 silinir; hepsi çıkanda silinecek yok; beklenenden fazla çıktıysa stok artar
+  const satirlar = [satir(1, -4, { sayilmadi: true }), satir(2, 0, { sayilmadi: true }), satir(3, 5, { sayilmadi: true }), satir(4, -10, { sayilmadi: true })];
+  const { noktalar } = onayBulgulari(veri({ satirlar, sifirlaBekler: true }));
+  assert.deepEqual([noktalar?.sifirla?.urun, noktalar?.sifirla?.adet, noktalar?.sifirlaBekler], [3, 14, true], "ürün sayısı stoğu değişecekler, adet silinecek olan");
+  assert.deepEqual([kasaBekleniyor(noktalar, "sifirla"), kasaBekleniyor(noktalar, "degistirme"), kasaBekleniyor(noktalar, null), kasaBekleniyor(null, "sifirla")], [true, false, false, false]);
+  assert.equal(gorunenNoktalar(noktalar!, "degistirme"), null);
+  assert.deepEqual(gorunenNoktalar(noktalar!, "sifirla"), noktalar);
+});
+
 test("işaret: karara göre istenir, görülen sayıyı taşır; istemciden gelen bozuk değer geçmez", () => {
   const keep = gerekenIsaretler(HEPSI, "degistirme");
   assert.deepEqual(keep, ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "hesapsiz:2", "karisik:3", "telefon:1:3"]);
@@ -109,7 +122,7 @@ test("işlem geçmişi: yalnız işaret isteyen noktalar yazar; bilgi noktaları
 
 const kart = async (dil: "tr" | "en", noktalar?: OnayNoktalari, ek: { telefonlaSayildi?: true } = {}) => {
   const { SayimOnayPaneli } = await import("../src/components/magaza/sayim-onay-paneli");
-  return renderToStaticMarkup(createElement(SayimOnayPaneli, { belgeId: 7, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0 }, egitim: false, kasa: "destekliyor", ...(noktalar ? { noktalar } : {}), ...ek }));
+  return renderToStaticMarkup(createElement(SayimOnayPaneli, { belgeId: 7, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0, sifirlaDegisen: 0 }, egitim: false, kasa: "destekliyor", ...(noktalar ? { noktalar } : {}), ...ek }));
 };
 const onayla = (html: string) => /<button[^>]*data-onayla=""[^>]*>/.exec(html)![0];
 
@@ -161,6 +174,80 @@ test("onay kartı: her nokta cümlesi, önerisi ve işaretiyle; hiçbiri işaret
     assert.match(blok(html), /bg-warn-soft/);
     assert.match(blok(bilgi), /bg-sunken/);
   }
+});
+
+test("onay kartı: sonradan tamamlanan belge kasayı beklerken Onayla nedenini söyleyerek kapalı; kasa uygulayınca açılır", async () => {
+  const belge = (ek: object) => ({ sonraki: [{ id: 8, tur: "transfer", giris: false, urun: 1, adet: 18, an: AN, icinde: false, ornekler: [{ ad: "Towel", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30 }], ...ek }] }) as OnayNoktalari;
+  for (const dil of ["tr", "en"] as const) {
+    const m = onayNoktalariMetni[dil];
+    const bekleyen = await kart(dil, belge({ bekliyor: true }));
+    assert.match(onayla(bekleyen), /disabled=""/);
+    assert.ok(yaziOf(bekleyen).includes(m.sonraki.bekliyor) && yaziOf(bekleyen).includes(m.kasayiBekleyin), dil);
+    // Kasanın bugünkü davranışını seçen yanıt ve kasanın uyguladığı belge beklemez
+    for (const ek of [{ bekliyor: true, icinde: true }, {}]) {
+      const html = await kart(dil, belge(ek));
+      assert.doesNotMatch(onayla(html), /disabled=""/);
+      assert.equal(yaziOf(html).includes(m.sonraki.bekliyor), false);
+    }
+    // Yanıtsız soru: önce yanıt istenir
+    const yanitsiz = yaziOf(await kart(dil, belge({ bekliyor: true, icinde: null })));
+    assert.ok(yanitsiz.includes(m.yanitlayin) && !yanitsiz.includes(m.sonraki.bekliyor) && !yanitsiz.includes(m.kasayiBekleyin));
+    if (dil === "en") assert.doesNotMatch(`${m.sonraki.bekliyor}${m.sifirlaBekler}${m.kasayiBekleyin}`, /[çğışöüÇĞİŞÖÜ]/);
+  }
+});
+
+test("onay kartı: yanıt yazılamazsa neden, basılan sorunun içinde yazar; soru kalkmışsa bloğun başında", async () => {
+  const { SayimOnayPaneli } = await import("../src/components/magaza/sayim-onay-paneli");
+  const { OnayNoktalariBlogu } = await import("../src/components/magaza/onay-noktalari");
+  const soru = (id: number) => ({ id, tur: "transfer" as const, giris: false, urun: 1, adet: 18, an: AN, icinde: null, ornekler: [{ ad: "Towel", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30 }] });
+  const s = sahne(SayimOnayPaneli, { belgeId: 7, surum: 3, dil: "tr", ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0, sifirlaDegisen: 0 }, egitim: false, kasa: "destekliyor", noktalar: { sonraki: [soru(8), soru(9)] } });
+  const blok = () => s.tek((e) => e.type === OnayNoktalariBlogu).props as Parameters<typeof OnayNoktalariBlogu>[0];
+  yanit = { ok: false, error: BELGE_DEGISTI };
+  blok().sorular!.yanitla(9, false);
+  await s.bekle();
+  yanit = { ok: true };
+  const p = blok();
+  assert.deepEqual([p.sorular!.hata?.belge, p.sorular!.yazilan], [9, null]);
+  const html = renderToStaticMarkup(createElement(OnayNoktalariBlogu, p));
+  const [once, sekiz, dokuz] = html.split(/(?=<li[^>]*data-sonraki-belge=)/);
+  assert.match(dokuz, /data-soru-hatasi="9"/);
+  assert.match(dokuz, /role="alert"/);
+  assert.doesNotMatch(once + sekiz, /data-soru-hatasi/);
+  // Yeni sürümde soru yok: neden yine yazar
+  assert.match(renderToStaticMarkup(createElement(OnayNoktalariBlogu, { ...p, noktalar: { azalan: { urun: 1, adet: 2 } } })).split("<ul")[0], /data-soru-hatasi="9"/);
+});
+
+test("onay kartı: boşalacak bölümlerin işareti görülen sürüme aittir, yanıt listeyi değiştirince yeniden istenir", async () => {
+  const { SayimOnayPaneli } = await import("../src/components/magaza/sayim-onay-paneli");
+  const prop = { belgeId: 7, dil: "tr" as const, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0, sifirlaDegisen: 0 }, egitim: false, kasa: "destekliyor" as const };
+  const s = sahne(SayimOnayPaneli, { ...prop, surum: 3, bosalacakBolumler: [{ ad: "Raf B", urun: 1, adet: 1 }] });
+  const kutu = () => s.tek((e) => "data-bolumler-bos" in e.props).props as { checked: boolean; onChange: (e: { target: { checked: boolean } }) => void };
+  const kapali = () => (s.tek((e) => "data-onayla" in e.props).props as { disabled: boolean }).disabled;
+  kutu().onChange({ target: { checked: true } });
+  assert.deepEqual([kutu().checked, kapali()], [true, false]);
+  s.ciz({ ...prop, surum: 4, bosalacakBolumler: [{ ad: "Raf B", urun: 2, adet: 3 }] });
+  assert.deepEqual([kutu().checked, kapali()], [false, true]);
+});
+
+test("sorunun satırı: sayımın dışında kalacak ürün rakam yerine bunu söyler, öbür belge yanıtsızsa rakamın değişebileceğini", () => {
+  const { satir: tr } = onayNoktalariMetni.tr.sonraki;
+  const { satir: en } = onayNoktalariMetni.en.sonraki;
+  const o = { sayilan: 2, adet: 10, icindeyse: null, disindaysa: 12 };
+  assert.equal(tr("Havlu", { ad: "", ...o }, true), "Havlu: sayılan 2, gelen 10. Evet derseniz bu ürün sayımın dışında kalır, sayım stoğunu değiştirmez. Hayır derseniz 12 kalır.");
+  assert.equal(en("Towel", { ad: "", ...o }, true), "Towel: counted 2, arrived 10. Yes leaves this product out of the count: the count doesn't change its stock. No leaves 12.");
+  assert.equal(tr("Havlu", { ad: "", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30, degisebilir: true }, false), "Havlu: sayılan 30, çıkan 18. Evet derseniz 12, Hayır derseniz 30 kalır. Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir.");
+  assert.equal(en("Towel", { ad: "", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30 }, false), "Towel: counted 30, left 18. Yes leaves 12, No leaves 30.");
+  const oteki = { ad: "", sayilan: 5, adet: 4, icindeyse: 11, disindaysa: 15, sorulmayan: 10 };
+  assert.equal(tr("Havlu", oteki, false), "Havlu: sayılan 5, çıkan 4. Evet derseniz 11, Hayır derseniz 15 kalır. Okutulduktan sonra başka belgeyle gelen 10 adet de bu hesabın içinde.");
+  assert.equal(en("Towel", { ...oteki, sorulmayan: -3 }, false), "Towel: counted 5, left 4. Yes leaves 11, No leaves 15. This includes 3 that left with another document after scanning.");
+});
+
+test("yanıtın açıklaması: o yanıtla sayımın dışında kalacak ürün varken 'sayılan adet olduğu gibi kalır' tek başına yazmaz", async () => {
+  const soru = (urun: number, evet: number) => ({ sonraki: [{ id: 8, tur: "mal_kabul", giris: true, urun, adet: 10, an: AN, icinde: null, disarida: { evet, hayir: 0 }, ornekler: [{ ad: "Towel", sayilan: 3, adet: 10, icindeyse: null, disindaysa: 13 }] }] }) as OnayNoktalari;
+  const tek = yaziOf(await kart("tr", soru(1, 1)));
+  assert.ok(tek.includes("Bu ürün sayımın dışında kalır, sayım stoğunu değiştirmez.") && !tek.includes("Sayılan adet olduğu gibi kalır."));
+  const cok = yaziOf(await kart("en", soru(3, 1)));
+  assert.ok(cok.includes("The counted figure stays as it is. 1 product will be left out of the count: the count doesn't change its stock."), cok);
 });
 
 test("metinler: adet ve ürün sayısı binlik ayracıyla; Sıfırla hiçbir cümlede önerilmez", () => {

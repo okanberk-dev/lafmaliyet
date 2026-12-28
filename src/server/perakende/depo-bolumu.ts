@@ -61,6 +61,7 @@ import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import { ACIK_SAYIM_DURUMLARI, belgeSemaHatasi, type SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import { hesabaGiren } from "@/lib/perakende/bolum-sayimi";
+import { bitisteKalan, sayimdanOnce, type BelgeYaniti } from "@/lib/perakende/sayim-belgeleri";
 import { raflariSinirla, sayimdaTasimaSozu } from "@/lib/perakende/raf-yeri";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
 import { bakiyeleriOku } from "@/lib/perakende/stok-ozeti";
@@ -1110,18 +1111,18 @@ interface DevirAyrimi {
   oncekiler: readonly number[];
 }
 
-/** Ürünlerin bölümlerdeki stoğu (Mağaza'da son sayımda bulunan): şimdi ve verilen anda (`an` ≤ t) */
+/** Ürünlerin bölümlerdeki stoğu (Mağaza'da son sayımda bulunan): şimdi, verilen anda (`an` ≤ t) ve sonraki hareketlerine göre o an en az kaç adet olduğu */
 export async function bolumStoklari(tx: Exec, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>): Promise<BolumStogu[]> {
   if (!anlar.size) return [];
   const h = s.magazaStokBolumHareketleri;
   const urunler = [...anlar.keys()];
   const rows = await tx
-    .select({ bolumId: h.bolumId, urunId: h.urunId, simdi: sql<string>`sum(${h.miktar})`, oAn: sql<string>`coalesce(sum(${h.miktar}) filter (where ${h.an} <= x.t), 0)` })
+    .select({ bolumId: h.bolumId, urunId: h.urunId, simdi: sql<string>`sum(${h.miktar})`, oAn: sql<string>`coalesce(sum(${h.miktar}) filter (where ${h.an} <= x.t), 0)`, sonra: sql<number[] | null>`array_agg(${h.miktar} order by ${h.an}, ${h.id}) filter (where ${h.an} > x.t)` })
     .from(h)
     .innerJoin(sql`unnest(${dizi(urunler)}::int[], ${anDizisi(urunler, anlar)}::timestamptz[]) as x(urun_id, t)`, sql`x.urun_id = ${h.urunId}`)
     .where(sql`${h.bolumId} = any(${dizi(bolumIds)}::int[])`)
     .groupBy(h.bolumId, h.urunId);
-  return rows.map((r) => ({ bolumId: r.bolumId, urunId: r.urunId, simdi: Number(r.simdi), oAn: Number(r.oAn) }));
+  return rows.map((r) => ({ bolumId: r.bolumId, urunId: r.urunId, simdi: Number(r.simdi), oAn: Number(r.oAn), kalan: bitisteKalan(r.sonra ?? []) }));
 }
 
 /** Sayılan ürünün anı: satırın ilk okutması; sonraki hareketler korunur (onaydaki "sıfırlanacak" uyarısı da bununla hesaplar) */
@@ -1163,11 +1164,21 @@ async function dusemeyenCikislar(tx: Exec, b: Belge, bolumIds: readonly number[]
   return new Map(rows.map((r) => [r.urunId, Number(r.n)]));
 }
 
+/** (ürün, belge) çiftlerinin bölüm defterindeki satırları */
+async function belgelerinBolumleri(tx: Exec, bolumIds: readonly number[], l: readonly (readonly [urunId: number, belge: number])[]) {
+  const h = s.magazaStokBolumHareketleri;
+  return tx
+    .select({ bolumId: h.bolumId, urunId: h.urunId, miktar: h.miktar, an: h.an })
+    .from(h)
+    .innerJoin(sql`unnest(${dizi(l.map((x) => x[0]))}::int[], ${dizi(l.map((x) => x[1]))}::int[]) as x(urun_id, belge_id)`, sql`x.urun_id = ${h.urunId} and x.belge_id = ${h.belgeId}`)
+    .where(sql`${h.bolumId} = any(${dizi(bolumIds)}::int[])`);
+}
+
 /** Sayımın bölümlere etkisi: sayılan satırlar ve "sıfırla" kararıyla sayılmayan ürünler (docs/MAGAZA-STOK.md › Depo bölümleri) */
 async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: readonly number[], bakiye: ReadonlyMap<number, number>, okutmalar: readonly BolumOkutmasi[], simdi: Date, oncekiler?: readonly number[]): Promise<BolumHareketi[]> {
   const sr = s.magazaStokBelgeSatirlari;
   const satirlar = await tx
-    .select({ urunId: sr.urunId, sayilan: sr.sayilan, ilkOkutma: sr.ilkOkutma, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, uygulanmadi: sr.uygulanmadi })
+    .select({ urunId: sr.urunId, sayilan: sr.sayilan, ilkOkutma: sr.ilkOkutma, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, uygulanmadi: sr.uygulanmadi, beklenen: sr.beklenen, fark: sr.fark, belgeler: sql<BelgeYaniti[] | null>`${sr.bolumHesabi}->'belgeler'` })
     .from(sr)
     .where(eq(sr.belgeId, b.id));
   const uygulanan = new Set(g.uygulanan.map(([id]) => id));
@@ -1175,17 +1186,24 @@ async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: r
   const disarida = (r: (typeof satirlar)[number]) => r.kasadaYok || r.karar === "ret" || r.uygulanmadi !== null || uygulanmayan.has(r.urunId);
   const bitti = b.bittiAt ?? b.onaylandiAt ?? simdi;
   const sayilan = satirlar.filter((r) => !r.sayilmadi && !disarida(r) && uygulanan.has(r.urunId)).map((r) => ({ urunId: r.urunId, adet: r.sayilan, t: sayilanAni(b, r.ilkOkutma, simdi) }));
-  let sifirlanan: { urunId: number; t: Date }[] = [];
+  let sifirlanan: { urunId: number; t: Date; kalan: number }[] = [];
   if ((b.sayilmayanlar as SayilmayanlarKarari | null) === "sifirla") {
     // Kapsamda olup sayılmayan ve bölümlerde kaydı olan her ürün; sayılan, reddedilen ve uygulanmayan satır girmez
     const dokunulmaz = new Set([...satirlar.filter((r) => !r.sayilmadi || disarida(r)).map((r) => r.urunId), ...uygulanmayan]);
     const kapsam = b.kapsam === "bolum" ? new Set(b.kapsamUrunler ?? []) : null;
     const h = s.magazaStokBolumHareketleri;
     const kayitli = await tx.selectDistinct({ urunId: h.urunId }).from(h).where(sql`${h.bolumId} = any(${dizi(bolumIds)}::int[])`);
-    sifirlanan = kayitli.filter((r) => !dokunulmaz.has(r.urunId) && (!kapsam || kapsam.has(r.urunId))).map((r) => ({ urunId: r.urunId, t: bitti }));
+    const kalan = new Map(satirlar.map((r) => [r.urunId, r.beklenen === null || r.fark === null ? 0 : Math.max(0, r.beklenen + r.fark)]));
+    sifirlanan = kayitli.filter((r) => !dokunulmaz.has(r.urunId) && (!kapsam || kapsam.has(r.urunId))).map((r) => ({ urunId: r.urunId, t: bitti, kalan: kalan.get(r.urunId) ?? 0 }));
   }
   const anlar = new Map([...sifirlanan, ...sayilan].map((x) => [x.urunId, x.t]));
   const stok = await bolumStoklari(tx, bolumIds, anlar);
+  // Malı sayımdan önce yer değiştirmiş denen belge: bölümlerin sayım anındaki stoğu o belgenin sonrasıdır
+  const oncekiBelgeler = satirlar.flatMap((r) => (anlar.has(r.urunId) ? (r.belgeler ?? []).filter(sayimdanOnce).map(([belge]) => [r.urunId, belge] as const) : []));
+  for (const x of oncekiBelgeler.length ? await belgelerinBolumleri(tx, bolumIds, oncekiBelgeler) : []) {
+    const y = stok.find((z) => z.bolumId === x.bolumId && z.urunId === x.urunId);
+    if (y && x.an > anlar.get(x.urunId)!) y.oAn = (y.oAn ?? 0) + x.miktar;
+  }
   const dusemeyen = await dusemeyenCikislar(tx, b, bolumIds, anlar, oncekiler);
   return belgeBolumHareketleri({ yon: "sayim", sayilan, sifirlanan, okutmalar, stok, bakiye, dusemeyen });
 }

@@ -760,6 +760,55 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     assert.equal(new Set(l.map((x) => x.id)).size, 1);
   });
 
+  test("sayımdan sonra tamamlanıp onayda yanıtlanan belge: sonraki bölüm sayımı belge sayımdan önce tamamlanmış gibi hesaplar", async () => {
+    const { sayimBelgesiniYanitla } = await import("../src/server/perakende/sayim-belgeleri");
+    let an = 0;
+    const olc = async (stok: number, sayilan: number, adet: number, icinde: boolean | null, bulunan: number, baskaBolum: boolean) => {
+      an += 100;
+      await temizle();
+      const [k1] = await bolumAc("Koridor", ...(baskaBolum ? ["Vitrin"] : []));
+      const [u] = await urunAc();
+      kasa.oyna(null, u, dk(an).getTime(), stok);
+      // Yanıtsız: belge sayımdan önce tamamlanmış
+      if (icinde === null) await mal([[u, adet]], an + 5);
+      const { id } = await b.belgeAc(kisi.mudur, SUBE, { tur: "sayim", kapsam: "tam" }, db);
+      await erkenAc(id);
+      await okut(id, [[u, sayilan, k1]], an + 10);
+      await bitir(id, an + 11);
+      await kasa.sonuc(id);
+      if (icinde !== null) {
+        const m = await malBelgesi([[u, adet]], an + 20);
+        assert.equal(await kasa.uygula(m), "uygulandi");
+        await sayimBelgesiniYanitla(kisi.mudur, id, { belge: m, icinde, surum: (await belgeOku(id)).surum }, db);
+      }
+      await b.sayimiOnayla(kisi.mudur, id, await bakilmisOnay(b, kisi.mudur, id, "degistirme", db), db);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      await bekle(u, [k1], [sayilan], sayilan, "sayımdan sonra");
+      const iki = await sayimAc([k1]);
+      await okut(iki, [[u, bulunan, k1]], an + 40);
+      await bitir(iki, an + 41);
+      await kasa.sonuc(iki);
+      const { satirlar } = await ekran(iki);
+      const x = satirlar.find((q) => q.urunId === u)!;
+      // Rakam soru sormadan aynı çıkar: belge ne eksiği açıklar ne fazlayı
+      await onayla(iki);
+      assert.equal(await kasa.uygula(iki), "uygulandi");
+      await bekle(u, [k1], [bulunan], bulunan, "bölüm sayımından sonra");
+      return [x.sonuc?.durum, x.sonuc?.fark, x.sonuc?.bolumsuzOnce, x.sonuc?.bolumsuzSonra, x.sonuc?.eksikSorulur];
+    };
+    for (const baska of [false, true])
+      for (const [stok, sayilan, adet, icinde] of [
+        [18, 30, -18, false],
+        [5, 20, 12, true],
+      ] as const)
+        for (const bulunan of [sayilan - 5, sayilan + 5]) {
+          const ad = `${adet}, ${bulunan} bulundu, ${baska ? "iki bölüm" : "tek bölüm"}`;
+          const once = await olc(stok, sayilan, adet, null, bulunan, baska);
+          assert.deepEqual(once.slice(0, 2), ["tamam", bulunan - sayilan], ad);
+          assert.deepEqual(await olc(stok, sayilan, adet, icinde, bulunan, baska), once, ad);
+        }
+  });
+
   test("bitirirken okutulmayan bölüm uyarısı: hiç bölüm seçilmeden yapılan tam sayımda yok", async () => {
     await temizle();
     const [k1, k2] = await bolumAc("Koridor", "Vitrin");

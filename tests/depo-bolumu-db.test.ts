@@ -33,6 +33,7 @@ import {
   BOLUM_SAYISI_EN_COK,
   BOLUM_YETKI_YOK,
   BOLUM_YOK,
+  belgeBolumHareketleri,
   type BolumSuzgeci,
 } from "../src/lib/perakende/depo-bolumu";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
@@ -493,6 +494,25 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     assert.deepEqual(await dagilim(depo.arka, urun.gri), {}, "kapsamda sayılmayan sıfırlandı");
     assert.equal(miktar(depo.arka, urun.gri), 0);
     assert.deepEqual(await dagilim(depo.arka, urun.havlu), { "Raf A1": 2 }, "kapsam dışındaki ürüne dokunulmaz");
+  });
+
+  test("sıfırla: bitişte malın durduğu bölüm, sonraki hareketlerin sırasından bulunur; sonra girip çıkan mal sayılmaz", async () => {
+    const t0 = new Date("2025-03-01T10:00:00Z");
+    // Bitişten sonra a2'ye 2 geldi, a1'den 1, a2'den 2 çıktı: bitişte kalan 1 adet a1'deydi
+    const satir = (bolumId: number, miktar: number, dk: number) => ({ branchId: "nairobi", bolumId, urunId: urun.mombasa, miktar, islemId: randomUUID(), an: new Date(t0.getTime() + dk * 60_000) });
+    await assert.rejects(
+      db.transaction(async (tx) => {
+        await tx.insert(s.magazaStokBolumHareketleri).values([satir(bolum.a2, -2, 30), satir(bolum.a2, 3, -10), satir(bolum.a1, 1, -10), satir(bolum.a2, 2, 10), satir(bolum.a1, -1, 20)]);
+        const stok = (await y.bolumStoklari(tx, [bolum.a1, bolum.a2], new Map([[urun.mombasa, t0]]))).sort((p) => (p.bolumId === bolum.a1 ? -1 : 1));
+        assert.deepEqual(stok.map((x) => [x.bolumId === bolum.a1 ? "a1" : "a2", x.simdi, x.oAn, x.kalan]), [["a1", 0, 1, 1], ["a2", 3, 3, 0]]);
+        for (const l of [stok, [...stok].reverse()]) {
+          const h = belgeBolumHareketleri({ yon: "sayim", sayilan: [], sifirlanan: [{ urunId: urun.mombasa, t: t0, kalan: 1 }], okutmalar: [], stok: l });
+          assert.deepEqual(h.map((x) => [x.bolumId, x.miktar]), [[bolum.a2, -3]]);
+        }
+        throw new Error("geri al");
+      }),
+      /geri al/,
+    );
   });
 
   test("deneme kipi: bölümlere hiçbir satır yazılmaz; deneme özetinde bölüm seçilmez", async () => {

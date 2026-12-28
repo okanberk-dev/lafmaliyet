@@ -7,12 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
+import { bekleyenBagi, bekleyenCumlesi, bekleyenYolu } from "@/lib/perakende/bekleyen-belge";
 import { bolumSorgusu, type BolumSuzgeci as BolumSecimi } from "@/lib/perakende/depo-bolumu";
 import { bolumPayiAdi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { yerSorgusu, type YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
-import { belgeYolu, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { belgeYolu, MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
 import { ozetYokDurumu, STOK_SUZGECLERI, stokOzetiAdresi, type StokDurumu, type StokOzetiEkranVerisi as Veri, type StokOzetiSatiri, type StokSuzgeci } from "@/lib/perakende/stok-ozeti";
 import { stokOzetiMetinleri } from "@/lib/perakende/stok-ozeti-metin";
@@ -157,6 +158,33 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
         ) : null}
       </section>
 
+      {veri.eksi ? (
+        <div className="flex flex-col gap-2" data-eksi-uyarisi={veri.eksi.urun}>
+          <Uyari ton="warn">
+            {veri.eksi.bekleyen
+              ? m.eksiBekleyen(veri.eksi.urun, bekleyenCumlesi(veri.eksi.bekleyen.belgeler, b.dil), veri.eksi.urun - veri.eksi.bekleyen.duzelen, veri.eksi.depoda, veri.eksi.bekleyen.depoyaGelen)
+              : m.eksiUyarisi(veri.eksi.urun, veri.eksi.depoda)}
+          </Uyari>
+          <div className="flex flex-wrap gap-2">
+            {suzgec === "eksi" && (veri.yer === null || !veri.yerler.length) ? null : (
+              <ButtonLink href={stokOzetiAdresi(MAGAZA_STOK_YOLU, { suzgec: "eksi", yer: null, deneme })} variant="secondary" size="lg">
+                {m.eksiListesi}
+              </ButtonLink>
+            )}
+            {veri.eksi.bekleyen ? (
+              <ButtonLink href={bekleyenYolu(veri.eksi.bekleyen.belgeler)} variant="secondary" size="lg">
+                {bekleyenBagi(veri.eksi.bekleyen.belgeler, b.dil)}
+              </ButtonLink>
+            ) : null}
+            {veri.eksi.depoda ? (
+              <ButtonLink href={MAGAZA_DEPO_TRANSFERI_YOLU} variant="secondary" size="lg">
+                {m.depoTransferi}
+              </ButtonLink>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {yerSecimi}
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" data-sayaclar="">
@@ -172,13 +200,13 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
       ) : null}
 
       {veri.deger ? (
-        <section className="flex flex-col gap-1 rounded-card bg-surface p-4 ring-1 ring-line" aria-label={m.degerBaslik} data-stok-degeri={veri.deger.toplam}>
+        <section className="flex flex-col gap-1 rounded-card bg-surface p-4 ring-1 ring-line" aria-label={m.degerBaslik} data-stok-degeri={veri.deger.hesaplanamaz ? "" : veri.deger.toplam}>
           <h2 className="text-sm font-semibold text-ink">{m.degerBaslik}</h2>
-          <p className="text-2xl font-semibold text-ink tabular [overflow-wrap:anywhere]">{fiyatMetni(veri.deger.toplam, b.currency, b.yerel)}</p>
+          <p className="text-2xl font-semibold text-ink tabular [overflow-wrap:anywhere]">{veri.deger.hesaplanamaz ? m.degerYok : fiyatMetni(veri.deger.toplam, b.currency, b.yerel)}</p>
           <p className="text-sm text-ink-mute">{m.degerAciklama}</p>
           {veri.deger.maliyetsiz > 0 ? (
             <p className="text-sm text-ink-soft" data-maliyetsiz={veri.deger.maliyetsiz}>
-              {m.maliyetsiz(veri.deger.maliyetsiz)}
+              {veri.deger.hesaplanamaz ? m.degerHesaplanamaz(veri.deger.hesaplanamaz.urun, veri.deger.hesaplanamaz.adet) : m.maliyetsiz(veri.deger.maliyetsiz)}
             </p>
           ) : null}
           {veri.deger.eksi > 0 ? (

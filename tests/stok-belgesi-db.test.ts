@@ -523,8 +523,8 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     // Liste: türe ve açıklığa göre, beklenen yok
     const liste = await b.belgeleriListele(kisi.nairobiPersoneli, "nairobi", { tur: "cikis" }, db);
     assert.deepEqual(
-      liste.belgeler.map((x) => [x.id, x.durum, x.neden, x.okutma, x.urun]),
-      [[ck.id, "onaylandi", "hasar", 1, 1]],
+      liste.belgeler.map((x) => [x.id, x.durum, x.neden, x.netUrun, x.adet, x.bilinmeyen]),
+      [[ck.id, "onaylandi", "hasar", 1, 2, 0]],
     );
     assert.equal(JSON.stringify(liste).includes("beklenen"), false);
     const acik = await b.belgeleriListele(kisi.nairobiMuduru, "nairobi", { acik: true }, db);

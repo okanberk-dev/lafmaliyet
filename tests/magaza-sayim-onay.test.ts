@@ -44,6 +44,7 @@ import {
   onayaGirer,
   onayDugmesiEtkin,
   penceredeMaliyetsiz,
+  penceredeMaliyetsizAdet,
   sifirlamaDahilNet,
   sifirlamayaGirer,
   sayfaOku,
@@ -53,7 +54,7 @@ import {
   type SayimCihazi,
   type SayimEylemHatasi,
 } from "../src/lib/perakende/sayim-onay";
-import { degerYaz, kuyrukMetni, ONAY_METINLERI, onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
+import { degerYaz, farkDegeriniYaz, kuyrukMetni, ONAY_METINLERI, onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { stokOzetiHesapla } from "../src/lib/perakende/stok-ozeti";
 import type { FarkListesi as FarkListesiVerisi } from "../src/server/perakende/stok-belgesi";
 import { KOR_SAYIM_YASAK_ANAHTARLAR, sayimZarfiSemasi } from "../src/lib/perakende/sayim-ucu";
@@ -218,10 +219,13 @@ const satir = (fark: number | null, o: Partial<{ sayilmadi: boolean; kasadaYok: 
 test("fark özeti: fark olan, eksik ve fazla adet; sayılmayan, kasada yok ve reddedilen onaya girmez; para yok", () => {
   const satirlar = [satir(-3), satir(2), satir(0), satir(null), satir(-1, { kasadaYok: true }), satir(4, { karar: "ret" }), satir(null, { sayilmadi: true, beklenen: 6 }), satir(null, { sayilmadi: true, beklenen: -2 })];
   const oz = farkOzeti(satirlar);
-  assert.deepEqual(oz, { farkOlan: 2, eksik: 3, fazla: 2, sayilmayan: 2, sayilmayanBeklenen: 6, kasadaYok: 1, degisecek: 2, sifirlanacak: 0 });
+  assert.deepEqual(oz, { farkOlan: 2, eksik: 3, fazla: 2, sayilmayan: 2, sayilmayanBeklenen: 6, sifirlaDegisen: 2, kasadaYok: 1, degisecek: 2, sifirlanacak: 0 });
   assert.deepEqual(farkOzeti(satirlar, "sifirla").degisecek, 4);
-  assert.deepEqual(kararlaDegisen({ farkOlan: 2, sayilmayan: 2 }, "sifirla"), { degisecek: 4, sifirlanacak: 2 });
-  assert.deepEqual(kararlaDegisen({ farkOlan: 2, sayilmayan: 2 }, "degistirme"), { degisecek: 2, sifirlanacak: 0 });
+  assert.deepEqual(kararlaDegisen({ farkOlan: 2, sifirlaDegisen: 2 }, "sifirla"), { degisecek: 4, sifirlanacak: 2 });
+  assert.deepEqual(kararlaDegisen({ farkOlan: 2, sifirlaDegisen: 2 }, "degistirme"), { degisecek: 2, sifirlanacak: 0 });
+  // Hepsi sonradan belgeyle çıkmış (fark 0) ve stoğu zaten 0 olan ürün değişmez; sıfırın altındaki sıfıra çıkar
+  const sifirla = farkOzeti([satir(0, { sayilmadi: true, beklenen: 10 }), satir(null, { sayilmadi: true, beklenen: 0 }), satir(null, { sayilmadi: true, beklenen: -2 }), satir(-6, { sayilmadi: true, beklenen: 10 })], "sifirla");
+  assert.deepEqual([sifirla.sayilmayan, sifirla.sayilmayanBeklenen, sifirla.degisecek, sifirla.sifirlanacak], [4, 6, 2, 2]);
   assert.equal(onayaGirer(satir(1, { karar: "ret" })), false);
   for (const k of Object.keys(oz)) assert.doesNotMatch(k, /tutar|maliyet|fiyat|deger|para/i, `özette para yok: ${k}`);
 });
@@ -262,16 +266,23 @@ test("farkın değeri: eksik, fazla ve net; sayılmayan, kasada yok ve reddedile
     dsatir(null, null, { sayilmadi: true, beklenen: 3 }), // sayılmayan, maliyetsiz
     dsatir(null, null, { sayilmadi: true, beklenen: 0 }), // beklenen 0: düşen yok, maliyet gerekmez
   ]);
-  assert.deepEqual(d, { eksik: 3 * 1_250_00, fazla: 2 * 400_00, net: 2 * 400_00 - 3 * 1_250_00, maliyetsiz: 2, sifirlanacak: 6 * 500_00, sifirlanacakMaliyetsiz: 1 });
+  assert.deepEqual(d, { eksik: 3 * 1_250_00, fazla: 2 * 400_00, net: 2 * 400_00 - 3 * 1_250_00, maliyetsiz: 2, sifirlanacak: 6 * 500_00, sifirlanacakMaliyetsiz: 1, yonler: {
+    eksik: { urun: 2, adet: 9, maliyetsizUrun: 1, maliyetsizAdet: 6 },
+    fazla: { urun: 2, adet: 3, maliyetsizUrun: 1, maliyetsizAdet: 1 },
+    sifirlanacak: { urun: 2, adet: 9, maliyetsizUrun: 1, maliyetsizAdet: 3 },
+  } });
   // Fark tarafı farkOzeti'nin satırlarıyla aynı: fark olan iki maliyetli ve iki maliyetsiz ürün
   const oz = farkOzeti([dsatir(-3, 1), dsatir(2, 1), dsatir(-6, null), dsatir(1, Number.NaN), dsatir(4, 1, { karar: "ret" }), dsatir(-1, 1, { kasadaYok: true })]);
   assert.equal(oz.farkOlan, 4);
   // Boş liste
-  assert.deepEqual(farkDegeri([]), { eksik: 0, fazla: 0, net: 0, maliyetsiz: 0, sifirlanacak: 0, sifirlanacakMaliyetsiz: 0 });
+  const bos = { urun: 0, adet: 0, maliyetsizUrun: 0, maliyetsizAdet: 0 };
+  assert.deepEqual(farkDegeri([]), { eksik: 0, fazla: 0, net: 0, maliyetsiz: 0, sifirlanacak: 0, sifirlanacakMaliyetsiz: 0, yonler: { eksik: bos, fazla: bos, sifirlanacak: bos } });
   // Pencerede maliyetsiz: Sıfırla seçilince sıfırlanacakların maliyetsizi de
   assert.equal(penceredeMaliyetsiz(d, "degistirme"), 2);
   assert.equal(penceredeMaliyetsiz(d, null), 2);
   assert.equal(penceredeMaliyetsiz(d, "sifirla"), 3);
+  // Maliyetsizlerin adedi de aynı satırlardan
+  assert.deepEqual([null, "degistirme", "sifirla"].map((k) => penceredeMaliyetsizAdet(d, k as never)), [7, 7, 10]);
   // Net yalnız farktır; Sıfırla'da pencere ayrıca sıfırlama dahil net'i yazar (işlem geçmişinin "net"iyle aynı anlam):
   // +1 fazla × 1.000 ve sayılmayan 10 × 500 → net +1.000, sıfırlama dahil −4.000
   const s = farkDegeri([dsatir(1, 1_000_00), dsatir(null, 500_00, { sayilmadi: true, beklenen: 10 })]);
@@ -305,7 +316,9 @@ test("farkın değeri: kesirli adet ve yuvarlama satırda (Stok özeti'yle aynı
   const sifir = farkSatirDegeri(dsatir(-3, 0), 0);
   assert.deepEqual(sifir, { tur: "tutar", tutar: 0 });
   assert.ok(sifir.tur === "tutar" && Object.is(sifir.tutar, 0), "−0 değil");
-  assert.deepEqual(farkDegeri([dsatir(-3, 0)]), { eksik: 0, fazla: 0, net: 0, maliyetsiz: 0, sifirlanacak: 0, sifirlanacakMaliyetsiz: 0 });
+  const sifirMaliyet = farkDegeri([dsatir(-3, 0)]);
+  assert.deepEqual([sifirMaliyet.eksik, sifirMaliyet.net, sifirMaliyet.maliyetsiz], [0, 0, 0]);
+  assert.deepEqual(farkDegeriniYaz(sifirMaliyet, { currency: "KES", yerel: "en-KE" }, onayMetinleri("en").deger).eksik, { metin: `0${NBSP}KES`, bilinmez: false }, "0 girilmiş maliyettir: değer 0 yazılır");
   assert.equal(stokOzetiHesapla([[1, 3]], [{ id: 1, ad: "A", sku: null, barkod: null, nitelikler: [], satisBirimi: "adet", arsiv: false, alisMaliyeti: 0 }], { deger: true }).deger?.maliyetsiz, 0);
   assert.equal(stokOzetiHesapla([[1, 3]], [{ id: 1, ad: "A", sku: null, barkod: null, nitelikler: [], satisBirimi: "adet", arsiv: false, alisMaliyeti: null }], { deger: true }).deger?.maliyetsiz, 1);
   // Sıfırlanacak da satırda yuvarlanır: 2,5 kg × 3 = 7,5 → 8
@@ -335,9 +348,14 @@ test("farkın değeri: tutar şubenin para birimiyle (Türk lirası ve KES), iş
   // Metinler iki dilde; İngilizcede Türkçe harf yok (genel metin testi de tarar)
   const tr = onayMetinleri("tr").deger;
   const en = onayMetinleri("en").deger;
-  assert.equal(tr.maliyetsiz(3), "3 ürünün alış maliyeti yok, değere katılmadı.");
-  assert.equal(en.maliyetsiz(1), "1 product has no purchase cost and isn't in the value.");
-  assert.equal(en.maliyetsiz(4), "4 products have no purchase cost and aren't in the value.");
+  assert.equal(tr.maliyetsiz(3, 1_027), "3 ürünün (1.027 adet) alış maliyeti yok, değere katılmadı.");
+  assert.equal(en.maliyetsiz(1, 1), "1 product (1 unit) has no purchase cost and isn't in the value.");
+  assert.equal(en.maliyetsiz(4, 50), "4 products (50 units) have no purchase cost and aren't in the value.");
+  // Hiçbir ürünün alış maliyeti yoksa tutar yerine hesaplanamadığı yazılır
+  assert.equal(tr.pencereEksikFazla("300 ₺", "500 ₺"), "Değeri: 300 ₺ eksik, 500 ₺ fazla");
+  assert.equal(tr.pencereEksikFazla("300 ₺", null), "Değeri: 300 ₺ eksik, fazla hesaplanamadı");
+  assert.equal(en.pencereEksikFazla(null, "5 KES"), "Value: shortage can't be worked out, 5 KES over");
+  assert.equal(tr.pencereNet(null), "Net değer hesaplanamadı");
   assert.match(tr.not, /bugünkü alış maliyetiyle/i);
   assert.match(en.not, /today's purchase cost/);
   assert.equal(en.pencereNet("+5 KES"), "Net value: +5 KES (at today's purchase cost)");
@@ -349,7 +367,7 @@ test("farkın değeri: tutar şubenin para birimiyle (Türk lirası ve KES), iş
 function listeVerisi(): FarkListesiVerisi {
   return {
     belge: { id: 7, durum: "incelemede", surum: 3, kapsam: "tam", egitim: false, sayilmayanlar: null, sonucVar: true },
-    ozet: { farkOlan: 2, eksik: 3, fazla: 1, sayilmayan: 1, sayilmayanBeklenen: 6, kasadaYok: 0, degisecek: 2, sifirlanacak: 0, ikiKez: 0, bilinmeyen: 0, uygulanmadi: 0, satir: 3 },
+    ozet: { farkOlan: 2, eksik: 3, fazla: 1, sayilmayan: 1, sayilmayanBeklenen: 6, sifirlaDegisen: 1, kasadaYok: 0, degisecek: 2, sifirlanacak: 0, ikiKez: 0, bilinmeyen: 0, uygulanmadi: 0, satir: 3 },
     sayilar: { hepsi: 3, fark: 2, sayilmayan: 1, iki_kez: 0, bilinmeyen: 0, kasada_yok: 0, uygulanmadi: 0 },
     suzgec: "hepsi",
     ara: "",
@@ -365,6 +383,33 @@ function listeVerisi(): FarkListesiVerisi {
   };
 }
 
+test("bilinmeyen barkod listesi: ürünü sonradan eklenen adıyla işaretlenir, ona Ürün ekle çıkmaz; açıklama sayımın durumuna göre", () => {
+  const v = listeVerisi();
+  const liste = (bilinmeyenHali: NonNullable<FarkListesiVerisi["bilinmeyenHali"]>): FarkListesiVerisi => ({
+    ...v,
+    satirlar: [],
+    suzgec: "bilinmeyen",
+    sayilar: { ...v.sayilar, bilinmeyen: 3 },
+    toplam: 3,
+    taninan: 2,
+    bilinmeyenHali,
+    bilinmeyenler: [
+      { barkod: "8690000000408", sayilan: 4, okutma: 1, urun: { ad: "Vase", arsiv: false } },
+      { barkod: "8690000000415", sayilan: 5, okutma: 2, urun: { ad: "Old Plate", arsiv: true } },
+      { barkod: "8690000000422", sayilan: 1, okutma: 1 },
+    ],
+  });
+  const ciz = (dil: "tr" | "en", hal: NonNullable<FarkListesiVerisi["bilinmeyenHali"]>) => renderToStaticMarkup(createElement(FarkListesi, { liste: liste(hal), dil, yol: "/panel/magaza/sayim/7", urunEkle: true }));
+  const tr = ciz("tr", "stoksuz");
+  for (const x of ["3 barkoddan 2 tanesi artık ürünlerde", "Artık ürünlerde: Vase", "Arşivdeki ürün: Old Plate", "Bu sayım stoğa yazılmadı"]) assert.ok(tr.includes(x), x);
+  assert.doesNotMatch(tr, /kendiliğinden eşleşir/);
+  assert.deepEqual(tr.match(/data-urun-ekle=""/g)?.length, 1);
+  assert.match(tr, /aria-label="[^"]*8690000000422"/);
+  assert.match(ciz("tr", "acik"), /Onaydan önce ürünü kataloğa ekleyin/);
+  assert.match(ciz("tr", "toplanir"), /Sayımları topla/);
+  assert.match(ciz("en", "toplanir"), /2 of 3 barcodes are now in the catalogue[^]*Now in the catalogue: Vase/);
+});
+
 test("fark listesi: müdürün verisinde değer çizilmez; yöneticininkinde özet, tablo sütunu ve kart satırı şubenin para birimiyle", () => {
   const ciz = (liste: FarkListesiVerisi, para?: { currency: string; yerel: string }) => renderToStaticMarkup(createElement(FarkListesi, { liste, dil: "en", yol: "/panel/magaza/sayim/7", para }));
   const mudur = ciz(listeVerisi());
@@ -372,7 +417,8 @@ test("fark listesi: müdürün verisinde değer çizilmez; yöneticininkinde öz
   // Para birimi verilse de değer yoksa çizilmez (veri katmanı müdüre koymaz); değer olup para yoksa da çizilmez
   assert.equal(ciz(listeVerisi(), { currency: "KES", yerel: "en-KE" }), mudur);
   const yon = listeVerisi();
-  yon.ozet.deger = { eksik: 3 * 2_100_00, fazla: 400_00, net: 400_00 - 3 * 2_100_00, maliyetsiz: 0, sifirlanacak: 6 * 500_00, sifirlanacakMaliyetsiz: 0 };
+  const yonu = (urun: number, adet: number, maliyetsiz = false) => ({ urun, adet, maliyetsizUrun: maliyetsiz ? urun : 0, maliyetsizAdet: maliyetsiz ? adet : 0 });
+  yon.ozet.deger = { eksik: 3 * 2_100_00, fazla: 400_00, net: 400_00 - 3 * 2_100_00, maliyetsiz: 0, sifirlanacak: 6 * 500_00, sifirlanacakMaliyetsiz: 0, yonler: { eksik: yonu(1, 3), fazla: yonu(1, 1), sifirlanacak: yonu(1, 6) } };
   yon.satirlar[0].deger = { tur: "tutar", tutar: -3 * 2_100_00 };
   yon.satirlar[1].deger = { tur: "maliyetsiz" };
   yon.satirlar[2].deger = { tur: "yok" };
@@ -390,7 +436,18 @@ test("fark listesi: müdürün verisinde değer çizilmez; yöneticininkinde öz
   assert.doesNotMatch(kes, /₺/);
   // Maliyetsiz ürün notu
   yon.ozet.deger.maliyetsiz = 2;
-  assert.match(ciz(yon, { currency: "KES", yerel: "en-KE" }), /data-fark-maliyetsiz="2"[^>]*>2 products have no purchase cost/);
+  yon.ozet.deger.yonler.fazla = { urun: 3, adet: 40, maliyetsizUrun: 2, maliyetsizAdet: 39 };
+  const karma = ciz(yon, { currency: "KES", yerel: "en-KE" });
+  assert.match(karma, /data-fark-maliyetsiz="2"[^>]*>2 products \(39 units\) have no purchase cost/);
+  assert.match(karma, /data-ozet="fazla-deger"[^]*?>400\sKES</, "bilinen değer yazılır");
+  // Fazlanın hiçbirinin alış maliyeti yok: 0 değil, hesaplanamadığı yazılır; adedi notta
+  const bilinmez = structuredClone(yon);
+  bilinmez.ozet.deger = { ...yon.ozet.deger, fazla: 0, net: -3 * 2_100_00, yonler: { ...yon.ozet.deger.yonler, fazla: yonu(2, 1_027, true) } };
+  const bos = ciz(bilinmez, { currency: "KES", yerel: "en-KE" });
+  assert.match(bos, /data-ozet="fazla-deger"[^]*?>can&#x27;t be worked out</);
+  assert.doesNotMatch(bos, />0\sKES</);
+  assert.match(bos, /2 products \(1,027 units\) have no purchase cost/);
+  assert.match(bos, /data-ozet="net-deger"[^]*?\u22126,300\sKES/, "eksiğin maliyeti var: net bilinen paydan");
   // Türk lirası mağaza Türkçe
   const tl = renderToStaticMarkup(createElement(FarkListesi, { liste: yon, dil: "tr", yol: "/panel/magaza/sayim/7", para: { currency: "TRY", yerel: "tr-TR" } }));
   assert.match(tl, /6\.300,00\s₺/);

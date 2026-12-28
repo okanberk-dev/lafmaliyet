@@ -263,7 +263,7 @@ describe("yazılan satır", () => {
 });
 
 describe("önizleme", () => {
-  const u = (x: Partial<ToplananUrun> = {}): ToplananUrun => ({ urunId: 1, durum: { kitap: 4, bolumler: [[1, 5, 100], [2, 4, 200]], acik: [] }, fark: 5, enCok: 5, emin: true, nedenler: [], son: 200, ...x });
+  const u = (x: Partial<ToplananUrun> = {}): ToplananUrun => ({ urunId: 1, durum: { kitap: 4, bolumler: [[1, 5, 100], [2, 4, 200]], acik: [] }, fark: 5, enCok: 5, emin: true, nedenler: [], son: 200, kaynak: [], ...x });
   test("satır toplanır: 5 · 4 · −1 · 8 · 3 · +5", () => {
     assert.deepEqual(onizlemeRakamlari(u(), 3), { bolumde: 9, sonra: -1, toplam: 8, enCok: 8 });
     assert.deepEqual(onizlemeRakamlari(u(), null), { bolumde: 9, sonra: null, toplam: null, enCok: null });

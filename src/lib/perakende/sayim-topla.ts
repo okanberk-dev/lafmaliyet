@@ -57,7 +57,7 @@ export type SecilmezNedeni = "sayiliyor" | "kasada" | "incelemede" | "onaylandi"
 export type SayimSecimi = { secilir: true; stoksuz: boolean; kategori: boolean } | { secilir: false; neden: SecilmezNedeni };
 
 /** Açık sayım önce kendi yolunda biter; kasanın yanıtı olmayan sayımın o anki stoğu bilinmez */
-export function sayimSecilir(x: AdaySayim): SayimSecimi {
+export function sayimSecilir(x: Omit<AdaySayim, "id">): SayimSecimi {
   if (x.durum === "sayiliyor" || x.durum === "kasada" || x.durum === "incelemede" || x.durum === "onaylandi") return { secilir: false, neden: x.durum };
   if (x.toplama) return { secilir: false, neden: "toplama" };
   if (x.bolumSayimi) return { secilir: false, neden: "bolum" };
@@ -219,6 +219,8 @@ export interface ToplamaSatiri {
   fark: number | null;
   hareket: boolean;
   hesap?: BolumHesabi | null;
+  /** Onaylayanın bu sayımdan önce saydığı, sayımdan sonra tamamlanmış belgeler: kasanın beklediğine katılmışlardır */
+  once?: readonly number[];
   /** Bölümlü okutmaları */
   adli?: readonly (readonly [bolumId: number, adet: number])[];
 }
@@ -247,6 +249,8 @@ export interface ToplananUrun {
   nedenler: SupheNedeni[];
   /** Son sayımın anı: ondan sonraki mal belgeleri satırın penceresidir */
   son: number;
+  /** Bölümlerdeki adedi veren seçilen sayımlar */
+  kaynak: number[];
   /** Aynı yerin yeni sayımında bulunmadı, eskisindeki adedi kaldı */
   ayniYer?: { yeni: number; eski: number };
 }
@@ -317,13 +321,14 @@ export function urunuTopla(
     if (r) taninmadi = r.kasadaYok ? taninmadi || x.tur === "toplama" : taninmadi && r.beklenen === null;
     if (x.secilen !== undefined) {
       const bolum = x.secilen;
+      const mallar = r?.once ? g.mallar.filter((m) => !r.once!.includes(m.belge)) : g.mallar;
       if (r && !r.sayilmadi) {
         if (r.ret || r.uygulanmadi === "hizmet" || (!r.kasadaYok && r.beklenen === null)) return { neden: "kasada_yok" };
         if (!r.kasadaYok && r.fark === null) return { neden: "karisti" };
         const an = r.ilk ?? x.bitti;
-        const sayimda = g.mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
+        const sayimda = mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
         // Kasanın yanıtı, sayımdan önceki bu belgeyi henüz bilmiyordu
-        const gec = g.mallar.some((m) => m.an <= an && m.uygulandi > (x.uygulandi ?? x.yanit));
+        const gec = mallar.some((m) => m.an <= an && m.uygulandi > (x.uygulandi ?? x.yanit));
         if (r.hareket) nedenler.add("sayarken");
         if (sayimda || gec) nedenler.add("sayimda_mal");
         olaylar.push({
@@ -344,10 +349,10 @@ export function urunuTopla(
       const eski = tutan.get(bolum);
       const kalir = eski !== undefined && !sifirlandi;
       if (kalir) ayniYer = { yeni: x.id, eski, bolum };
-      const sayimda = g.mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
+      const sayimda = mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
       if (sayimda) nedenler.add("sayimda_mal");
       const beklenen = r?.beklenen ?? 0;
-      olaylar.push({ an: x.bitti, beklenen, fark: sifirlandi ? -beklenen : 0, bulunan: kalir ? null : { sayilan: [[bolum, 0]] }, secili: true, ...(sayimda ? { supheli: true as const } : {}) });
+      olaylar.push({ an: x.bitti, beklenen, fark: sifirlandi ? (r!.fark ?? 0 - beklenen) : 0, bulunan: kalir ? null : { sayilan: [[bolum, 0]] }, secili: true, ...(sayimda ? { supheli: true as const } : {}) });
       if (!kalir) tutan.delete(bolum);
       continue;
     }
@@ -362,7 +367,7 @@ export function urunuTopla(
     if (x.tur === "bolumlu" && (r.sayilmadi ? x.sifirla : r.adli?.length)) tutan.clear();
     if (r.sayilmadi) {
       if (!x.sifirla || r.kasadaYok || r.ret || r.uygulanmadi !== null || r.beklenen === null) continue;
-      olaylar.push({ an: x.bitti, beklenen: r.beklenen, fark: -r.beklenen, bulunan: null, ...(x.tur === "bolumlu" ? { yerlesim: [] } : {}) });
+      olaylar.push({ an: x.bitti, beklenen: r.beklenen, fark: r.fark ?? 0 - r.beklenen, bulunan: null, ...(x.tur === "bolumlu" ? { yerlesim: [] } : {}) });
       continue;
     }
     if (!yazildi(r) || r.beklenen === null) continue;
@@ -408,7 +413,17 @@ export function urunuTopla(
       if (kasa > 0 || o.giris > 0) nedenler.add("mal");
     }
   }
-  return { urunId, durum: h.durum, fark: h.fark, enCok: h.enCok, emin, nedenler: emin ? [] : [...nedenler], son, ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
+  return { urunId, durum: h.durum, fark: h.fark, enCok: h.enCok, emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
+}
+
+/**
+ * Aynı sayım iki türlü hesaplandıysa (hangisinin doğru olduğu bilinmez) azı yazılır, çoğu en çoktur; ürün kesin değildir.
+ * `ikinci`: yazılacak olan ikinci hesap
+ */
+export function azOlani(x: ToplananUrun, y: ToplananUrun, neden: SupheNedeni): { r: ToplananUrun; ikinci: boolean } {
+  if (x.fark === y.fark && x.enCok === y.enCok) return { r: x, ikinci: false };
+  const ikinci = y.fark < x.fark;
+  return { r: { ...(ikinci ? y : x), enCok: Math.max(x.enCok, y.enCok), emin: false, nedenler: [...new Set([...x.nedenler, ...y.nedenler, neden])] }, ikinci };
 }
 
 // ---------------------------------------------------------------- Yazılacak satırlar

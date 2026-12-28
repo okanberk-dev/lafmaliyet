@@ -77,13 +77,13 @@ const onizleme = (ek: Partial<ToplamaOnizlemesi> = {}): ToplamaOnizlemesi => ({
   ozetAn: "2026-11-09T09:00:00.000Z",
   yazilacak: 1,
   kalan: 0,
-  bekleyen: null,
+  bekleyen: null, acikMal: [],
   oz: "a".repeat(64),
   ...ek,
 });
 
 type Prop = ComponentProps<typeof SayimTopla>;
-const PROP = { sube: "nairobi", yer: null, dil: "tr", yerel: "tr-TR", okuyucu: true, ekran: EKRAN, ilk: null } as const;
+const PROP = { sube: "nairobi", yer: null, yerAdi: "Mağaza", dil: "tr", yerel: "tr-TR", okuyucu: true, ekran: EKRAN, ilk: null } as const;
 const html = (ek: Partial<Prop> = {}) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: yonlendirici as never }, createElement(SayimTopla, { ...PROP, ilk: onizleme(), ...ek })));
 const metin = (h: string) => h.replace(/<(style|script)[^>]*>.*?<\/\1>/g, "").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
 const dugme = (h: string) => /<button[^>]*data-stogu-topla=""[^>]*>/.exec(h)![0];
@@ -115,9 +115,21 @@ test("sayımlar adlarıyla, ürün bölümleriyle, rakamlar toplanarak yazar; a�
   ac();
   assert.equal(giden.length, 0);
   assert.ok(t.includes("Kasa uyguladıktan sonra yanlış sayımı çıkarıp yeniden toplayın ya da o bölümü yeniden sayın"), "geri almanın yolu");
-  const e = metin(html({ dil: "en", yerel: "en-GB" }));
+  const e = metin(html({ dil: "en", yerel: "en-GB", yerAdi: "Shop floor" }));
   for (const x of ["Which counts should be added up?", "Add up stock", "1 product · stock goes up for 1 (+5)"]) assert.ok(e.includes(x), e);
   assert.doesNotMatch(e, /[ğışİ]|Sayım|ürün/);
+});
+
+test("adetlerin yazılacağı yer önizlemenin başında yazar; sonradan eklenen ve hâlâ bekleyen barkodlar sayımın altında ve üründe görünür", () => {
+  const ekran = { ...EKRAN, sayimlar: [sayim(4, { taninan: { barkod: 11, adet: 1548 } }), sayim(5, { bekleyen: { barkod: 1, adet: 1 } })] };
+  const ilk = onizleme({ taninan: { barkod: 11, adet: 1548 }, satirlar: [{ ...HAVLU, taninan: 3 }] });
+  const t = metin(html({ ekran, ilk }));
+  for (const x of ["Yazılacak yer: Mağaza", "Yalnız bu yerin stoğu değişir", "Ürünü sonradan eklenen 11 barkod (1.548 adet) da toplanır", "1 barkod (1 adet) hâlâ ürünlerde yok, toplanmaz", "Ürünü sayımdan sonra eklenen 11 barkod (1.548 adet) bu toplama girdi", "3 adedi sonradan eklenen barkoddan"]) assert.ok(t.includes(x), `${x}\n${t}`);
+  const e = metin(html({ ekran, ilk, dil: "en", yerel: "en-GB", yerAdi: "Back Store" }));
+  for (const x of ["Goes into: Back Store", "11 barcodes (1,548 pieces) added to your products later will be added up too", "1 barcode is still not in your products (1 piece) and won't be added up", "11 barcodes (1,548 pieces) added to your products after the count are included", "3 pieces from a barcode added later"]) assert.ok(e.includes(x), `${x}\n${e}`);
+  const yok = html();
+  assert.match(yok, /data-yazilacak-yer=""/);
+  assert.doesNotMatch(yok, /data-taninan/);
 });
 
 test("ad kutusunda okutulan ada girmez, o sayımın altında söylenir", () => {
@@ -164,7 +176,7 @@ test("kesin olmayan ürün en az ve en çoğuyla açık durur; tek bölümdeki k
   });
   const h = html({ ilk: v });
   const t = metin(h);
-  for (const x of ["en az 109, en çok 209", "Arada mal geldi · Arada satıldı", "gerçeği en çok 2 adet fazla olabilir", "1 ürün sayılırken satıldı ya da malı taşındı", "Örtü · Mavi Toplam 30 Sayılırken satıldı", "#5 içinde bulunmadı, #3 içindeki adet kaldı", "Toplanmayanlar: 3", "Kasada karşılığı yok", "9990001112223 · sayım #5 · 4 adet", "Mum · Beyaz · sayım #6"]) assert.ok(t.includes(x), `${x}\n${t}`);
+  for (const x of ["en az 109, en çok 209", "Arada mal geldi · Arada satıldı", "gerçeği en çok 2 adet fazla olabilir", "1 ürün sayılırken satılmış ya da malı taşınmış olabilir", "Örtü · Mavi Toplam 30 Sayılırken satılmış olabilir", "#5 içinde bulunmadı, #3 içindeki adet kaldı", "Toplanmayanlar: 3", "Kasada karşılığı yok", "9990001112223 · sayım #5 · 4 adet", "Mum · Beyaz · sayım #6"]) assert.ok(t.includes(x), `${x}\n${t}`);
   assert.match(h, /<div[^>]*data-suphe="cok"/);
   assert.match(h, /<details[^>]*data-suphe="tek"/);
   assert.match(h, /<details[^>]*data-suphe="sayarken"/);
@@ -249,7 +261,7 @@ test("önizleme gelmezse neden yazar, Yeniden dene bir daha sorar", async () => 
 // ---------------------------------------------------------------- Sorular
 
 test("soru yanıtlanmadan toplanmaz; aynı yer denince eskinin adı yenininkidir, soru yanıtıyla durur", () => {
-  const sorular = { ayni: [{ eski: 4, yeni: 5, ortak: 14 }], fisler: [{ belge: 90, an: "2026-11-06T09:00:00.000Z", urun: 1, adet: 2 }], secilmeyen: [{ belge: 6, urun: 3 }] };
+  const sorular = { ayni: [{ eski: 4, yeni: 5, ortak: 14 }], fisler: [{ belge: 90, an: "2026-11-06T09:00:00.000Z", urun: 1, adet: 2, tur: "duzeltme" as const }], secilmeyen: [{ belge: 6, urun: 3 }] };
   const h = html({ ilk: onizleme({ sorular, yanitsiz: 3 }) });
   assert.ok(!acik(h));
   const t = metin(h);
@@ -262,6 +274,25 @@ test("soru yanıtlanmadan toplanmaz; aynı yer denince eskinin adı yenininkidir
   assert.match(alan, /value="2\. bölüm"/);
   assert.match(metin(y), /Aynı yer: sayım #5 geçerli/);
   assert.ok(acik(y));
+});
+
+test("sayımdan sonra girilen malın sorusu türünü söyler; tamamlanmamış giriş toplamadan önce söylenir, düğmeyi kapatmaz", () => {
+  const an = "2026-11-06T09:00:00.000Z";
+  const v = onizleme({
+    sorular: { ayni: [], fisler: [{ belge: 91, an, urun: 2, adet: 9, tur: "mal_kabul" }, { belge: 92, an, urun: 1, adet: 3, tur: "transfer" }], secilmeyen: [] },
+    acikMal: [{ belge: 93, transfer: false, urun: 12, adet: 340 }],
+  });
+  const h = html({ ekran: { ...EKRAN, baslangic: { ayni: [], fisler: [[91, "yerine"], [92, "gelen"]], secilmeyen: [] } }, ilk: v });
+  const t = metin(h);
+  for (const x of [
+    "Mal kabul #91: sayılan ürünlerden 2 ürün, 9 adet sayımdan sonra girildi. Bu mal sayılırken burada mıydı?",
+    "Transfer #92: sayılan ürünlerden 1 ürün, 3 adet",
+    "Evet, sayılan adetlerin içinde: bir daha toplanmaz",
+    "Hayır, sayımdan sonra geldi",
+    "Mal kabul #93 henüz tamamlanmadı ve toplanan ürünlerden 12 ürün (340 adet) orada da okutulmuş",
+  ]) assert.ok(t.includes(x), `${x}\n${t}`);
+  assert.doesNotMatch(t, /eksik kalan/);
+  assert.ok(acik(h));
 });
 
 test("yanıt sunucuya gider", async () => {

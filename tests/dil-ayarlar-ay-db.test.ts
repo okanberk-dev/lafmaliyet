@@ -72,7 +72,8 @@ describe("Ayarlar'ın aya bağlı eylemleri okuyanın dilinde", { skip: !URL_ &&
   }
 
   /** Yanıttaki toplu kimlik her koşuda başkadır */
-  const kimliksiz = <T>(v: T): T => JSON.parse(JSON.stringify(v ?? null).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<kimlik>").replace(/(?<![0-9a-f])[0-9a-f]{8}(?![0-9a-f])/g, "<kısa>")) as T;
+  const KISA_NO = /(?<![0-9a-f])[0-9a-f]{8}(?![0-9a-f])/g;
+  const kimliksiz = <T>(v: T): T => JSON.parse(JSON.stringify(v ?? null).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<kimlik>").replace(KISA_NO, "<kısa>")) as T;
   const kart = async (yol: "period-card" | "backfill-card", dil: Dil) => {
     const mod = (await import(`../src/app/panel/ayarlar/${yol}`)) as Record<string, unknown>;
     const cizilen = await tutucuyla(() => coz(createElement(mod[yol === "period-card" ? "ClosedPeriodCard" : "BackfillCard"] as never, { dil } as never)));
@@ -171,7 +172,8 @@ describe("Ayarlar'ın aya bağlı eylemleri okuyanın dilinde", { skip: !URL_ &&
     const sozler = (v: unknown, k = ""): string[] => (typeof v === "string" ? (["key", "kind", "id", "subeId", "href", "target", "batchId", "shortId"].includes(k) ? [] : [v]) : v && typeof v === "object" ? Object.entries(v).flatMap(([a, x]) => sozler(x, Array.isArray(v) ? k : a)) : []);
     const kalan = en.yanitlar.flatMap(([ad, r]) => sozler(r).flatMap((soz) => turkceKalanlar(soz, TURKCE_ASCII).map((t) => `${ad}: "${t}" … ${soz}`)));
     for (const [ad, html] of Object.entries(en.cizimler)) {
-      const soz = okunanSozler(html);
+      // Atamanın kısa numarası rastgeledir: "4de71203" içindeki "de" Türkçe söz değildir
+      const soz = okunanSozler(html).replace(KISA_NO, "");
       kalan.push(...turkceKalanlar(soz, TURKCE_ASCII).map((t) => `${ad}: "${t}" … ${soz.slice(Math.max(0, soz.indexOf(t) - 60), soz.indexOf(t) + 60)}`));
     }
     assert.deepEqual([...new Set(kalan)], []);

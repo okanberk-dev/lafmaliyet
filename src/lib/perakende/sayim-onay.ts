@@ -8,7 +8,7 @@
  */
 
 import { magazaHata, turkceHata } from "./hata-metin";
-import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
+import { bosYon, maliyetGirilmis, maliyetTutari, yoneEkle, type DegerYonu } from "./maliyet-tutari";
 import type { KasaStokDurumu } from "./stok-kasa";
 import { gecis, type BelgeDurumu, type SayilmayanlarKarari } from "./stok-belgesi";
 
@@ -214,6 +214,12 @@ export function bilinmeyenKodOzeti(kodlar: readonly string[]): BilinmeyenKodlar 
 /** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, önce sayılıp artan, kasanın farkını göndermediği, sayılırken hareketi olup tutmayan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
 export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "artan", "hesapsiz", "karisik", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
 export type FarkSuzgeci = (typeof FARK_SUZGECLERI)[number];
+/**
+ * Bilinmeyen barkodun ürününü şimdi eklemek sayımda ne yapar. `acik`: okutma kendiliğinden eşleşir; `toplanir`: onaylanmış sayım
+ * değişmez, adedi önceki sayımların toplamasıyla stoğa alınır; `yazildi`: onaylanmış, toplamada da seçilmez; `stoksuz`: sayım
+ * stoğa yazılmadı (iptal, geri çekilmiş, deneme)
+ */
+export type BilinmeyenHali = "acik" | "toplanir" | "yazildi" | "stoksuz_toplanir" | "stoksuz";
 /** Yalnız onay bekleyen sayımda, satırı varken gösterilen süzgeçler (./onay-noktalari.ts); yoksa sayıda anahtarları da yok */
 export const NOKTA_SUZGECLERI = ["azalan", "artan", "hesapsiz", "karisik"] as const satisfies readonly FarkSuzgeci[];
 export type NoktaSuzgeci = (typeof NOKTA_SUZGECLERI)[number];
@@ -264,6 +270,20 @@ export function sifirlamayaGirer(x: Pick<OnaySatiri, "sayilmadi" | "karar">): bo
 }
 
 /**
+ * "Sıfırla"nın sayılmayan üründen sileceği adet. Bitişten sonra belgeyle çıkan mal silinmez, onu belge düşer: satırın `fark`ı onsuz
+ * yazılır (src/server/perakende/sayim-belgeleri.ts `sifirlamaRakamlari`)
+ */
+export function silinecekAdet(x: Pick<OnaySatiri, "fark" | "beklenen">): number {
+  const beklenen = Math.max(0, x.beklenen ?? 0);
+  return x.fark === null ? beklenen : Math.min(beklenen, Math.max(0, 0 - x.fark));
+}
+
+/** "Sıfırla" sayılmayan ürünün stoğunu değiştirir mi: sıfırın altındaki de sıfıra çıkar; hepsi belgeyle çıkmış ya da stoğu 0 olan değişmez */
+export function sifirlaDegistirir(x: OnaySatiri): boolean {
+  return sifirlamayaGirer(x) && (x.fark ?? 0 - (x.beklenen ?? 0)) !== 0;
+}
+
+/**
  * Sayılmış satır var ve HEPSİ "kasada yok": kasa ürünleri çekmeden bitirilen sayım (ilk gün açılmadan ya da yeni ürünler
  * gitmeden). Sayılan hiçbir adet yazılmaz; ilk sayımda açılış hakkı boşa gider, sonrakinde Sıfırla yalnız sayılmayanları
  * sıfırlardı: mağazanın her sayımında onaylanmaz (`onayDugmesiEtkin`, sunucuda `sayimiOnayla`), sayım yeniden açılır
@@ -285,13 +305,15 @@ export interface FarkOzeti {
   eksik: number;
   fazla: number;
   /**
-   * Sayılmayan ürün (kasanın sonucunda kapsamda olup sayılmamış, reddedilmemiş: `sifirlamayaGirer`) ve beklenenlerinin
-   * toplamı (artı olanlar)
+   * Sayılmayan ürün (kasanın sonucunda kapsamda olup sayılmamış, reddedilmemiş: `sifirlamayaGirer`) ve Sıfırla'nın onlardan
+   * sileceği adet (`silinecekAdet`)
    */
   sayilmayan: number;
   sayilmayanBeklenen: number;
+  /** Sıfırla seçilirse stoğu değişecek sayılmayan ürün (`sifirlaDegistirir`) */
+  sifirlaDegisen: number;
   kasadaYok: number;
-  /** Onaylanınca stoğu değişecek ürün: farkı olanlar ve (Sıfırla seçildiyse) sayılmayanlar */
+  /** Onaylanınca stoğu değişecek ürün: farkı olanlar ve (Sıfırla seçildiyse) `sifirlaDegisen` */
   degisecek: number;
   /** Sıfırla seçildiyse sıfırlanacak ürün */
   sifirlanacak: number;
@@ -307,13 +329,15 @@ export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: Sayilmayanlar
   let fazla = 0;
   let sayilmayan = 0;
   let sayilmayanBeklenen = 0;
+  let sifirlaDegisen = 0;
   let kasadaYok = 0;
   for (const x of satirlar) {
     if (x.kasadaYok) kasadaYok++;
     if (x.sayilmadi) {
       if (!sifirlamayaGirer(x)) continue;
       sayilmayan++;
-      sayilmayanBeklenen += Math.max(0, x.beklenen ?? 0);
+      sayilmayanBeklenen += silinecekAdet(x);
+      if (sifirlaDegistirir(x)) sifirlaDegisen++;
       continue;
     }
     if (!onayaGirer(x)) continue;
@@ -323,12 +347,12 @@ export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: Sayilmayanlar
     if (f < 0) eksik -= f;
     else fazla += f;
   }
-  return { farkOlan, eksik, fazla, sayilmayan, sayilmayanBeklenen, kasadaYok, ...kararlaDegisen({ farkOlan, sayilmayan }, karar) };
+  return { farkOlan, eksik, fazla, sayilmayan, sayilmayanBeklenen, sifirlaDegisen, kasadaYok, ...kararlaDegisen({ farkOlan, sifirlaDegisen }, karar) };
 }
 
 /** Onayın kararıyla değişecek ve sıfırlanacak ürün (onay penceresi özetten hesaplar; farkOzeti de bundan) */
-export function kararlaDegisen(oz: { farkOlan: number; sayilmayan: number }, karar?: SayilmayanlarKarari | null): { degisecek: number; sifirlanacak: number } {
-  const sifirlanacak = karar === "sifirla" ? oz.sayilmayan : 0;
+export function kararlaDegisen(oz: { farkOlan: number; sifirlaDegisen: number }, karar?: SayilmayanlarKarari | null): { degisecek: number; sifirlanacak: number } {
+  const sifirlanacak = karar === "sifirla" ? oz.sifirlaDegisen : 0;
   return { degisecek: oz.farkOlan + sifirlanacak, sifirlanacak };
 }
 
@@ -342,7 +366,7 @@ export type FarkSatirDegeri = { tur: "tutar"; tutar: number } | { tur: "maliyets
 
 /**
  * Farkın para değeri (alt birimde; bugünkü alış maliyetiyle). Fark tarafı `farkOzeti`'nin satırlarından (onaya giren, farkı
- * sıfır olmayan); sıfırlanacak tarafı reddedilmemiş sayılmayanlardan (`sifirlamayaGirer`; Sıfırla seçilirse düşen Σ max(0, beklenen); ekran kararı bilmeden
+ * sıfır olmayan); sıfırlanacak tarafı reddedilmemiş sayılmayanlardan (`sifirlamayaGirer`; Sıfırla seçilirse düşen Σ `silinecekAdet`; ekran kararı bilmeden
  * ikisini birden alır). Maliyetsiz sayıları AYRI: fark tarafında ve sıfırlanacaklarda (bir ürün ikisinde birden olmaz)
  */
 export interface FarkDegeri {
@@ -354,10 +378,12 @@ export interface FarkDegeri {
   net: number;
   /** Fark tarafında alış maliyeti girilmemiş ürün (değere katılmadı) */
   maliyetsiz: number;
-  /** Sıfırla seçilirse sıfırlanacakların değeri: Σ max(0, beklenen) × maliyet (kayıp; artı sayı) */
+  /** Sıfırla seçilirse sıfırlanacakların değeri: Σ `silinecekAdet` × maliyet (kayıp; artı sayı) */
   sifirlanacak: number;
-  /** Sıfırlanacaklarda (beklenen > 0) alış maliyeti girilmemiş ürün */
+  /** Sıfırlanacaklarda (silinecek adedi olan) alış maliyeti girilmemiş ürün */
   sifirlanacakMaliyetsiz: number;
+  /** Değerlerin arkasındaki ürün ve adet: hiçbirinin maliyeti yoksa değer 0 değil, hesaplanamaz (degerBilinmez) */
+  yonler: { eksik: DegerYonu; fazla: DegerYonu; sifirlanacak: DegerYonu };
 }
 
 /**
@@ -376,26 +402,25 @@ export function farkSatirDegeri(x: OnaySatiri, maliyet: number | null | undefine
 export function farkDegeri(satirlar: readonly (OnaySatiri & { maliyet?: number | null })[]): FarkDegeri {
   let eksik = 0;
   let fazla = 0;
-  let maliyetsiz = 0;
   let sifirlanacak = 0;
-  let sifirlanacakMaliyetsiz = 0;
+  const yonler: FarkDegeri["yonler"] = { eksik: bosYon(), fazla: bosYon(), sifirlanacak: bosYon() };
   for (const x of satirlar) {
     if (x.sayilmadi) {
       if (!sifirlamayaGirer(x)) continue;
-      const q = Math.max(0, x.beklenen ?? 0);
+      const q = silinecekAdet(x);
       if (!(q > 0)) continue;
       if (maliyetGirilmis(x.maliyet)) sifirlanacak += maliyetTutari(q, x.maliyet);
-      else sifirlanacakMaliyetsiz++;
+      yoneEkle(yonler.sifirlanacak, q, maliyetGirilmis(x.maliyet));
       continue;
     }
     const d = farkSatirDegeri(x, x.maliyet);
-    if (d.tur === "maliyetsiz") maliyetsiz++;
-    else if (d.tur === "tutar") {
-      if (d.tutar < 0) eksik -= d.tutar;
-      else fazla += d.tutar;
-    }
+    if (d.tur === "yok" || !x.fark) continue;
+    yoneEkle(x.fark < 0 ? yonler.eksik : yonler.fazla, x.fark, d.tur === "tutar");
+    if (d.tur === "maliyetsiz") continue;
+    if (d.tutar < 0) eksik -= d.tutar;
+    else fazla += d.tutar;
   }
-  return { eksik, fazla, net: fazla - eksik, maliyetsiz, sifirlanacak, sifirlanacakMaliyetsiz };
+  return { eksik, fazla, net: fazla - eksik, maliyetsiz: yonler.eksik.maliyetsizUrun + yonler.fazla.maliyetsizUrun, sifirlanacak, sifirlanacakMaliyetsiz: yonler.sifirlanacak.maliyetsizUrun, yonler };
 }
 
 /**
@@ -410,6 +435,12 @@ export function sifirlamaDahilNet(d: Pick<FarkDegeri, "net" | "sifirlanacak">): 
 /** Onay penceresinde maliyetsiz ürün: fark tarafındakiler ve (Sıfırla seçildiyse) sıfırlanacaklardakiler */
 export function penceredeMaliyetsiz(d: Pick<FarkDegeri, "maliyetsiz" | "sifirlanacakMaliyetsiz">, karar: SayilmayanlarKarari | null | undefined): number {
   return d.maliyetsiz + (karar === "sifirla" ? d.sifirlanacakMaliyetsiz : 0);
+}
+
+/** Aynı ürünlerin adedi */
+export function penceredeMaliyetsizAdet(d: Pick<FarkDegeri, "yonler">, karar: SayilmayanlarKarari | null | undefined): number {
+  const y = d.yonler;
+  return y.eksik.maliyetsizAdet + y.fazla.maliyetsizAdet + (karar === "sifirla" ? y.sifirlanacak.maliyetsizAdet : 0);
 }
 
 /**
@@ -455,6 +486,8 @@ export type SayimEylemHatasi =
   | { kod: "karar_yok" }
   | { kod: "sifirla_olmaz" }
   | { kod: "bakilmadi" }
+  | { kod: "belge_yaniti" }
+  | { kod: "belge_kasada" }
   | { kod: "hareket_degisti" }
   | { kod: "zaten_bitti" }
   | { kod: "zaten_onaylandi" }
@@ -476,6 +509,8 @@ export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   if (m === BELGE_DEGISTI) return { kod: "belge_degisti" };
   if (m === ACILIS_DUZE_DONDU) return { kod: "acilis_duze_dondu" };
   if (m === magazaHata.tr.belge.onay.bakilmadi) return { kod: "bakilmadi" };
+  if (m === magazaHata.tr.belge.onay.belgeYaniti) return { kod: "belge_yaniti" };
+  if (m === magazaHata.tr.belge.onay.belgeKasada) return { kod: "belge_kasada" };
   if (m === magazaHata.tr.belge.onay.hareketDegisti) return { kod: "hareket_degisti" };
   // Açılış sayımına çevirmenin retleri (acilisaCevirmeHatasi, ACILIS_UYGULANMIS)
   if (/açılış sayımı|^Açılış sayımı (yalnız Mağaza|tam)/.test(m)) return { kod: "acilis_olmaz" };

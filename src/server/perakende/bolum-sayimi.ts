@@ -31,6 +31,7 @@ import { niteliklerOzeti, urunKoduYaz } from "@/lib/perakende/katalog";
 import { isaretlerOf, onayEngeli, onayiHesapla, type OnaylanacakSatir } from "@/lib/perakende/bolum-onayi";
 import { isaretKaydi, isaretlerTamam, type BekleyenTelefon, type OncekiKayit, type YoldakiBelgeler } from "@/lib/perakende/onay-noktalari";
 import { raflariSinirla, raflarAyni } from "@/lib/perakende/raf-yeri";
+import { belgeHesabiMi } from "@/lib/perakende/sayim-belgeleri";
 import { farkOzeti, hicbiriKasadaYok, YENIDEN_CIHAZ_ONEKI } from "@/lib/perakende/sayim-onay";
 import { adetleSayilir, BELGE_SATIR_EN_COK, okutmaBarkodu, OKUTMAYA_ACIK_DURUMLAR, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
@@ -274,7 +275,7 @@ async function urunHareketleri(tx: Exec, b: BolumluBelge, urunler: readonly numb
   const adliOf = grupla(adli, (x) => x.belge);
   const defterOf = grupla(defter.filter((x) => x.belge !== null), (x) => x.belge!);
   const aranan = (x: { belge: number; urunId: number; sayilmadi: boolean; hesap: BolumHesabi | null }): UrunHareketi["sayilan"] => {
-    if (x.hesap) return arananBolumler(x.hesap, bolumSonucu(x.hesap, x.hesap.cevap), girenOf.get(x.belge) ?? []);
+    if (x.hesap && !belgeHesabiMi(x.hesap)) return arananBolumler(x.hesap, bolumSonucu(x.hesap, x.hesap.cevap), girenOf.get(x.belge) ?? []);
     const l = adliOf.get(`${x.belge}:${x.urunId}`) ?? [];
     return x.sayilmadi || l.length ? bolumIds.map((id): [number, number] => [id, l.find((o) => o.bolum_id === id)?.n ?? 0]) : [];
   };

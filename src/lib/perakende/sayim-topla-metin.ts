@@ -43,6 +43,9 @@ export interface SayimToplaMetinleri {
     onceki: (id: number) => string;
     oncekiYazilmadi: (id: number) => string;
     adet: (urun: number, adet: number) => string;
+    /** Ürünsüz okutulan barkodlar: ürünü sonradan eklenenler ve hâlâ bekleyenler */
+    taninan: (barkod: number, adet: number) => string;
+    bekleyen: (barkod: number, adet: number) => string;
     acilis: string;
     kategori: (adlar: string) => string;
     iptal: string;
@@ -62,9 +65,10 @@ export interface SayimToplaMetinleri {
     ayni: (eski: number, yeni: number, urun: number) => string;
     ayniEvet: string;
     ayniHayir: string;
-    fis: (id: number, urun: number, adet: number) => string;
-    fisEvet: string;
-    fisHayir: string;
+    /** Sayımdan sonra girilen mal; `duzeltme`: eksik kalanın yerine girilmiş olabilen fiş */
+    fis: (tur: "duzeltme" | "mal_kabul" | "transfer", id: number, urun: number, adet: number) => string;
+    fisEvet: (duzeltme: boolean) => string;
+    fisHayir: (duzeltme: boolean) => string;
     secilmeyen: (id: number, urun: number) => string;
     gecerli: string;
     yoksay: string;
@@ -74,6 +78,13 @@ export interface SayimToplaMetinleri {
     hesaplaniyor: string;
     gelmedi: string;
     yenidenDene: string;
+    /** Adetlerin yazılacağı yer */
+    yazilacakYer: (yer: string) => string;
+    yerAciklama: string;
+    taninan: (barkod: number, adet: number) => string;
+    taninanSatiri: (adet: number) => string;
+    /** Tamamlanmamış girişte de okutulmuş, sayımı stoğa hiç girmemiş mal */
+    acikMal: (transfer: boolean, id: number, urun: number, adet: number) => string;
     urun: (n: number) => string;
     artan: (n: number, adet: number) => string;
     azalan: (n: number, adet: number) => string;
@@ -163,6 +174,8 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       onceki: (id) => `Seçimler önceki toplamadan (#${id}) geldi. Yeniden toplayınca yalnız farkı yazılır`,
       oncekiYazilmadi: (id) => `Adlar ve seçimler #${id} numaralı toplamadan geldi. O toplama stoğa yazılmadı`,
       adet: (u, a) => `${tr(u)} ürün, ${tr(a)} adet`,
+      taninan: (n, a) => `Ürünü sonradan eklenen ${tr(n)} barkod (${tr(a)} adet) da toplanır`,
+      bekleyen: (n, a) => `${tr(n)} barkod (${tr(a)} adet) hâlâ ürünlerde yok, toplanmaz`,
       acilis: "Açılış sayımı",
       kategori: (adlar) => (adlar ? `Kategori sayımı: ${adlar}` : "Kategori sayımı"),
       iptal: "İptal edilmişti, stoğa hiç yazılmadı",
@@ -191,9 +204,12 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       ayni: (eski, yeni, n) => `Sayım #${eski} ve #${yeni}: ${tr(n)} ürün ikisinde de var. Aynı yer iki kez mi sayıldı?`,
       ayniEvet: "Aynı yer: yenisi geçerli",
       ayniHayir: "Ayrı bölümler: topla",
-      fis: (id, u, a) => `Düzeltme girişi #${id}: ${tr(u)} ürün, ${tr(a)} adet. Sayımda eksik kalan mal mı girildi?`,
-      fisEvet: "Evet, eksik kalan girildi: bir daha toplanmaz",
-      fisHayir: "Hayır, yeni mal geldi",
+      fis: (tur, id, u, a) =>
+        tur === "duzeltme"
+          ? `Düzeltme girişi #${id}: ${tr(u)} ürün, ${tr(a)} adet. Sayımda eksik kalan mal mı girildi?`
+          : `${tur === "transfer" ? "Transfer" : "Mal kabul"} #${id}: sayılan ürünlerden ${tr(u)} ürün, ${tr(a)} adet sayımdan sonra girildi. Bu mal sayılırken burada mıydı?`,
+      fisEvet: (duzeltme) => (duzeltme ? "Evet, eksik kalan girildi: bir daha toplanmaz" : "Evet, sayılan adetlerin içinde: bir daha toplanmaz"),
+      fisHayir: (duzeltme) => (duzeltme ? "Hayır, yeni mal geldi" : "Hayır, sayımdan sonra geldi"),
       secilmeyen: (id, n) => `Sayım #${id} seçilmedi ama ${tr(n)} ürünün stoğunu sonradan değiştirdi`,
       gecerli: "Geçerli kalsın: ürünleri toplanmaz",
       yoksay: "Yanlıştı: yok say",
@@ -203,24 +219,29 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       hesaplaniyor: "Hesaplanıyor",
       gelmedi: "Önizleme gelmedi",
       yenidenDene: "Yeniden dene",
+      yazilacakYer: (yer) => `Yazılacak yer: ${yer}`,
+      yerAciklama: "Yalnız bu yerin stoğu değişir. Bu yere giren ve buradan çıkan mal, transferler dahil, hesaba bir kez katılır",
+      taninan: (n, a) => `Ürünü sayımdan sonra eklenen ${tr(n)} barkod (${tr(a)} adet) bu toplama girdi`,
+      acikMal: (transfer, id, u, a) => `${transfer ? "Transfer" : "Mal kabul"} #${id} henüz tamamlanmadı ve toplanan ürünlerden ${tr(u)} ürün (${tr(a)} adet) orada da okutulmuş. Aynı malsa önce onu tamamlayın: burada sorulur, iki kez eklenmez`,
+      taninanSatiri: (a) => `${tr(a)} adedi sonradan eklenen barkoddan`,
       urun: (n) => `${tr(n)} ürün`,
       artan: (n, a) => `${tr(n)} üründe stok artar (+${tr(a)})`,
       azalan: (n, a) => `${tr(n)} üründe azalır (−${tr(a)})`,
       ayni: (n) => `${tr(n)} ürün aynı kalır`,
       cok: (n) => `${tr(n)} ürün birden çok bölümde bulundu ve arada satıldı ya da mal geldi: az olan yazılır. Kesin olsun isterseniz o bölümleri sonra yeniden sayın`,
       tek: (n, f) => `${tr(n)} ürün tek bölümde bulundu ve arada satıldı ya da mal geldi: yazılan büyük olasılıkla doğru, gerçeği en çok ${tr(f)} adet fazla olabilir`,
-      sayarken: (n) => `${tr(n)} ürün sayılırken satıldı ya da malı taşındı: yazılan birkaç adet şaşabilir. Kesin olsun isterseniz o bölümü sonra yeniden sayın`,
+      sayarken: (n) => `${tr(n)} ürün sayılırken satılmış ya da malı taşınmış olabilir: yazılan birkaç adet şaşabilir. Kesin olsun isterseniz o bölümü sonra yeniden sayın`,
       ayniYer: (n) => `${tr(n)} ürün aynı yerin yeni sayımında bulunmadı: eski sayımdaki adedi kaldı`,
       ayniYerSatiri: (yeni, eski) => `#${yeni} içinde bulunmadı, #${eski} içindeki adet kaldı`,
       gelenMal: "Arada gelen malın sonraki sayımda sayıldığı kabul edildi; ilk bölüme konduysa stok “en çok” yazan kadardır",
       aralik: (az, cok) => `en az ${az}, en çok ${cok}`,
       farkAraligi: (az, cok) => `stok değişimi en az ${az}, en çok ${cok}`,
-      neden: { satis: "Arada satıldı", cikis: "Arada stok çıkışı ya da transfer oldu", mal: "Arada mal geldi", sayarken: "Sayılırken satıldı", sayimda_mal: "Sayım sürerken mal girdi ya da çıktı", ayni_yer: "Aynı yerin yeni sayımında bulunmadı" },
+      neden: { satis: "Arada satıldı", cikis: "Arada stok çıkışı ya da transfer oldu", mal: "Arada mal geldi", sayarken: "Sayılırken satılmış olabilir", sayimda_mal: "Sayım sürerken mal girdi ya da çıktı", ayni_yer: "Aynı yerin yeni sayımında bulunmadı" },
       gerisi: "Öbür ürünlerin toplamı belgelere göre tam",
       kural: "Belgesi olmayan hareketleri (kaybolan, yer değiştiren, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün hem satılıp hem iade edildiğini bu hesap göremez; bölümü yeniden saymak düzeltir. Aynı rafı iki kez saydıysanız iki sayıma da aynı adı verin",
       toplanmayan: (n) => `Toplanmayanlar: ${tr(n)}`,
       toplanmamaNedeni: {
-        barkod: "Tanınmayan barkod: hangi ürün olduğu bilinmiyor",
+        barkod: "Tanınmayan barkod: ürünü kataloğa eklenince bu toplamaya kendiliğinden girer",
         kasada_yok: "Kasada karşılığı yok",
         karisti: "Kasa o sayımda farkını hesaplayamamış",
         adetsiz: "Metreyle ya da kiloyla satılıyor",
@@ -320,6 +341,8 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       onceki: (id) => `Your choices come from the last time you added up (#${id}). Adding up again only writes the difference`,
       oncekiYazilmadi: (id) => `The names and choices come from total #${id}. That total was never written to stock`,
       adet: (u, a) => `${urunler(u)}, ${parca(a)}`,
+      taninan: (n, a) => `${cogul(n, "barcode", "barcodes")} (${parca(a)}) added to your products later will be added up too`,
+      bekleyen: (n, a) => `${cogul(n, "barcode is", "barcodes are")} still not in your products (${parca(a)}) and won't be added up`,
       acilis: "Opening count",
       kategori: (adlar) => (adlar ? `Category count: ${adlar}` : "Category count"),
       iptal: "Was cancelled, never written to stock",
@@ -348,9 +371,12 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       ayni: (eski, yeni, n) => `Counts #${eski} and #${yeni}: ${urunler(n)} ${n === 1 ? "is" : "are"} in both. Was the same place counted twice?`,
       ayniEvet: "Same place: use the later one",
       ayniHayir: "Different sections: add up",
-      fis: (id, u, a) => `Correction receipt #${id}: ${urunler(u)}, ${parca(a)}. Was this stock that the count had missed?`,
-      fisEvet: "Yes, it was missed: don't add it again",
-      fisHayir: "No, new stock arrived",
+      fis: (tur, id, u, a) =>
+        tur === "duzeltme"
+          ? `Correction receipt #${id}: ${urunler(u)}, ${parca(a)}. Was this stock that the count had missed?`
+          : `${tur === "transfer" ? "Transfer" : "Goods receipt"} #${id}: ${urunler(u)} of the counted ones, ${parca(a)}, entered after the count. Was this stock already here when it was counted?`,
+      fisEvet: (duzeltme) => (duzeltme ? "Yes, it was missed: don't add it again" : "Yes, it's in the counted quantities: don't add it again"),
+      fisHayir: (duzeltme) => (duzeltme ? "No, new stock arrived" : "No, it arrived after the count"),
       secilmeyen: (id, n) => `Count #${id} isn't chosen, but it changed the stock of ${urunler(n)} afterwards`,
       gecerli: "Keep it: don't add up its products",
       yoksay: "It was wrong: ignore it",
@@ -360,24 +386,29 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       hesaplaniyor: "Working it out",
       gelmedi: "The preview didn't load",
       yenidenDene: "Try again",
+      yazilacakYer: (yer) => `Goes into: ${yer}`,
+      yerAciklama: "Only this place's stock changes. Goods that came in or left here, transfers included, are counted once",
+      taninan: (n, a) => `${cogul(n, "barcode", "barcodes")} (${parca(a)}) added to your products after the count ${n === 1 ? "is" : "are"} included`,
+      acikMal: (transfer, id, u, a) => `${transfer ? "Transfer" : "Goods receipt"} #${id} isn't complete yet, and ${urunler(u)} added up here (${parca(a)}) ${u === 1 ? "is" : "are"} scanned there too. If it's the same stock, complete it first: you'll be asked here and it won't be added twice`,
+      taninanSatiri: (a) => `${parca(a)} from a barcode added later`,
       urun: (n) => urunler(n),
       artan: (n, a) => `stock goes up for ${en(n)} (+${en(a)})`,
       azalan: (n, a) => `goes down for ${en(n)} (−${en(a)})`,
       ayni: (n) => `${en(n)} ${n === 1 ? "stays" : "stay"} the same`,
       cok: (n) => `${urunler(n)} ${n === 1 ? "was" : "were"} found in more than one section and sold or received in between: the lower figure is written. To be certain, count those sections again later`,
       tek: (n, f) => `${urunler(n)} ${n === 1 ? "was" : "were"} found in one section and sold or received in between: the figure is very likely right, the real one can be up to ${parca(f)} higher`,
-      sayarken: (n) => `${urunler(n)} ${n === 1 ? "was" : "were"} sold or moved while being counted: the figure can be a few pieces off. To be certain, count that section again later`,
+      sayarken: (n) => `${urunler(n)} may have been sold or moved while being counted: the figure can be a few pieces off. To be certain, count that section again later`,
       ayniYer: (n) => `${urunler(n)} ${n === 1 ? "wasn't" : "weren't"} found in the later count of the same place: the figure from the earlier count stays`,
       ayniYerSatiri: (yeni, eski) => `Not found in #${yeni}, the figure from #${eski} stays`,
       gelenMal: "Stock received in between is taken as counted in the later count; if it was put in the first section, stock is the “at most” figure",
       aralik: (az, cok) => `at least ${az}, at most ${cok}`,
       farkAraligi: (az, cok) => `stock changes by at least ${az}, at most ${cok}`,
-      neden: { satis: "Sold in between", cikis: "Stock removed or transferred in between", mal: "Stock received in between", sayarken: "Sold while counting", sayimda_mal: "Stock moved in or out during the count", ayni_yer: "Not found in the later count of the same place" },
+      neden: { satis: "Sold in between", cikis: "Stock removed or transferred in between", mal: "Stock received in between", sayarken: "May have been sold while counting", sayimda_mal: "Stock moved in or out during the count", ayni_yer: "Not found in the later count of the same place" },
       gerisi: "The totals of the other products are complete according to the documents",
       kural: "Movements without a document (lost, moved to another place, document entered later), and a product both sold and returned between two counts, can't be seen here; counting the section again corrects them. If you counted the same shelf twice, give both counts the same name",
       toplanmayan: (n) => `Not added up: ${en(n)}`,
       toplanmamaNedeni: {
-        barkod: "Unknown barcode: we don't know which product it is",
+        barkod: "Unknown barcode: once its product is in the catalogue, it is included here automatically",
         kasada_yok: "Not at the till",
         karisti: "The till couldn't work out the difference in that count",
         adetsiz: "Sold by the metre or by weight",

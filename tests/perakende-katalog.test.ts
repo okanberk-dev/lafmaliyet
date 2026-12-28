@@ -370,6 +370,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/sayilmayan-satir.ts",
     // Onaylamadan önce bakılacaklar: Bitir penceresinin örneklerinde yalnız ürünün adı, yalnız onaylayana (docs/MAGAZA-STOK.md § 11)
     "src/server/perakende/onay-noktalari.ts",
+    // Sayımdan sonra tamamlanan belgenin sorusu: yalnız ürünün adı, yalnız onaylayana (docs/MAGAZA-STOK.md § 11)
+    "src/server/perakende/sayim-belgeleri.ts",
     "src/server/actions/stok-belgesi.ts",
     // Mağazanın iç depoları: stok belgesinin kapısını ve işlem geçmişini kullanır; ürün ve katalog okumaz (yalnız depo adı,
     // kodu ve özetin depo dağılımının sayısı); Depolar sayfası ve eylemleri yalnız bu veri katmanını çağırır
@@ -507,6 +509,13 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağazanın Bugün kartı (KP-56): stok belgesinin veri katmanından yalnız süren sayım ve taslak belge sayıları (magazaGunu;
     // ürün, fiyat ve katalog okunmaz); kafede, "Tümü"de ve şubesiz kişide veri katmanına inmez (tests/magaza-yetkileri-db.test.ts)
     "src/app/panel/bugun/today-magaza.tsx",
+    // Geçiş günü penceresinin stok uyarısı (docs/ASILPOS.md › Geçiş günü ve mağazanın stoğu): kasanın son özeti, onay bekleyen sayımın
+    // kimliği ve denemenin sürüp sürmediği; ürün ve katalog okumaz. Kafede kapı tabloya inmez (tests/gecis-stok-db.test.ts sorgu günlüğüyle)
+    "src/server/perakende/gecis-stok.ts",
+    // Mağaza'da eksiye düşen ürünün uyarısı (Bugün'ün mağaza kartı ve Stok özeti), kasayı bekleyen belgeleriyle: ürünün kimliği ve adedi,
+    // adı ve fiyatı yok; çağıranlar stoğu açık mağazada okur (tests/gecis-stok-db.test.ts)
+    "src/server/perakende/magaza-eksi.ts",
+    "src/server/sube-islemleri.ts",
     // Zilin mağaza satırları: yalnız "belgede geri alınmamış okutma var" koşulu (okutmasiVar; Bugün'ün kartıyla aynı); ürün
     // okumaz, kapsamda mağaza yoksa mağaza tablosuna sorgu gitmez (tests/magaza-bildirim-db.test.ts)
     "src/server/bell/magaza.ts",
@@ -594,6 +603,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Veritabanı taşımasının provası: bu bilgisayardaki deneme veritabanının boş tablolarına uydurma satır yazar; panel, derleme ve CI
     // çalıştırmaz (scripts/tasima/deneme.mjs dışında çağıran yok)
     "scripts/tasima/deneme/doldur.mjs",
+    // Kayıtlı stok kodlarının noktasını temizleme (docs/PERAKENDE-KATALOG.md §10.17): üründen kimlik, ad, kodlar ve sürüm; kaçının
+    // kasaya gittiğini kasanın menü okumasından sayar (maliyet yok). Yalnız stok kodunu yazar. Yalnız elle çalışan betik çağırır
+    // (tests/stok-kodu-duzeltme.test.ts); kafe şubesi katalog okunmadan reddedilir (tests/stok-kodu-duzeltme-db.test.ts)
+    "src/server/perakende/stok-kodu-duzeltme.ts",
+    "scripts/stok-kodu-noktasi.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

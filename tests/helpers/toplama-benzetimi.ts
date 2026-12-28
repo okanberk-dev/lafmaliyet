@@ -390,7 +390,7 @@ export class Benzetim {
       g = this.girdi(
         o.sorular.ayni.map((x) => [x.eski, x.yeni, alanOf.get(x.eski) === alanOf.get(x.yeni) ? "ayni" : "ayri"]),
         o.sorular.secilmeyen.map((x) => [x.belge, this.sayimlar.some((q) => q.id === x.belge && q.yanlis) ? "yoksay" : "gecerli"]),
-        o.sorular.fisler.map((x) => [x.belge, this.fisler.get(x.belge)!]),
+        o.sorular.fisler.map((x) => [x.belge, this.fisler.get(x.belge) ?? "gelen"]),
       );
     }
     throw new Error("sorular bitmedi");

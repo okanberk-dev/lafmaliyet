@@ -8,11 +8,14 @@
  * - Satır onaya girmiyorsa (sayılmadı, kasada yok, reddedildi) ya da farkı bilinmiyorsa rapora girmez, sayısı yazılır.
  * - Sayılmayan ürün, yetkili onayda Sıfırla'yı seçtiyse ("rafta yoklar") kaçaktır: kasa stoğunu 0'a çeker, kayıp sonraki
  *   sayımlarda bir daha görünmez. Sayılan 0, fark −beklenen; kural onay penceresinin sıfırlanacaklarıyla aynı (farkDegeri:
- *   `sifirlamayaGirer`, yalnız beklenen > 0). Değiştirme'de stok olduğu gibi kalır, yalnız sayısı yazılır.
+ *   `sifirlamayaGirer`, yalnız silinen adet: `silinecekAdet`). Değiştirme'de stok olduğu gibi kalır, yalnız sayısı yazılır.
  * - Aynı ürün ayda birden çok sayımda geçerse beklenen, sayılan ve fark toplanır: önceki sayım stoğu düzelttiği için farklar
  *   ayrı ayrı bulunmuş kayıplardır.
  * - Değer, sayım ekranının farkın değeriyle (KP-24b) aynı kural: ürünün bugünkü alış maliyeti (alt birimde), satırda
- *   yuvarlanmış (src/lib/perakende/maliyet-tutari.ts). Maliyeti girilmemiş ürünün farkı adetle yazılır, değere girmez.
+ *   yuvarlanmış (src/lib/perakende/maliyet-tutari.ts). Maliyeti girilmemiş ürünün farkı adetle yazılır, değere girmez;
+ *   eksik ve fazla listelerinden düşmez (yönü fark söyler, değer değil), listede değerlilerin ardından adedine göre gelir.
+ *   Liste kesilirken iki payın yeri ayrıdır (en çok `top` değerli, en çok `top` maliyetsiz): değeri küçük on ürün, bin adetlik
+ *   maliyetsiz ürünü listeden atmaz.
  * - Ayın hareketleri (mal kabul, satış, stok çıkışı) yalnız bilgidir, beklenen kasanınkidir. Satış, gün alımında perakende
  *   kimliğiyle şubenin kataloğuna bağlanan satırlardan (KP-20b; `pos_daily_sales.perakende_urun_id`); kataloğa bağlanmamış satış
  *   satırı sayılır, satış sütununa girmez.
@@ -20,8 +23,8 @@
  * Tutarlar alt birimde (100 = 1 birim); ekran şubenin para biçimiyle yazar. Saf: veritabanına ve Next'e bağlı değil.
  */
 
-import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
-import { onayaGirer, sifirlamayaGirer, type OnaySatiri } from "./sayim-onay";
+import { bosYon, maliyetGirilmis, maliyetTutari, yoneEkle, type DegerYonu } from "./maliyet-tutari";
+import { onayaGirer, sifirlamayaGirer, silinecekAdet, type OnaySatiri } from "./sayim-onay";
 
 /** Ayın sayımlarının bir satırı (kasanın sonucuyla) */
 export interface MagazaSayimSatiri extends OnaySatiri {
@@ -73,11 +76,14 @@ export interface MagazaKacakRaporu {
   /** Rapora giren sayım (belge) sayısı */
   sayimSayisi: number;
   satirlar: MagazaKacakSatiri[];
-  /** Değeri en eksi ürünler (en çok `top`) */
+  /** Eksik çıkan ürünler: değeri en yüksek `top`, ardından alış maliyeti olmayanlardan adedi en çok `top` (kalanı `eksikYon` sayar) */
   kacaklar: MagazaKacakSatiri[];
-  /** Değeri en artı ürünler */
+  /** Fazla çıkan ürünler, aynı sırayla */
   fazlalar: MagazaKacakSatiri[];
-  /** Eksi değerlerin toplamı (eksi ya da 0), artıların toplamı ve net; alt birimde */
+  /** Bütün eksik ve fazla ürünlerin sayısı ve adedi, maliyeti olmayanlarınki ayrıca (listeler gibi `top` ile kesilmez) */
+  eksikYon: DegerYonu;
+  fazlaYon: DegerYonu;
+  /** Eksi değerlerin toplamı (eksi ya da 0), artıların toplamı ve net; alt birimde. Yalnız alış maliyeti olan ürünler */
   kacakToplam: number;
   fazlaToplam: number;
   net: number;
@@ -94,6 +100,9 @@ export interface MagazaKacakRaporu {
   bagsizAdSayisi: number;
 }
 
+/** Eksik ve fazla listelerinin iki payında (değeri bilinen, alış maliyeti olmayan) en çok kaç ürün yazılır */
+export const KACAK_LISTESI = 10;
+
 const SIFIR_HAREKET: MagazaHareketi = Object.freeze({ malKabul: 0, satis: 0, cikis: 0 });
 
 export function magazaKacakRaporu(
@@ -104,7 +113,7 @@ export function magazaKacakRaporu(
   bagsizSatis: { satir: number; adlar: readonly string[] } = { satir: 0, adlar: [] },
   opts: { top?: number } = {},
 ): MagazaKacakRaporu {
-  const top = opts.top ?? 10;
+  const top = opts.top ?? KACAK_LISTESI;
   const urunOf = new Map(urunler.map((u) => [u.id, u]));
   const belgeler = new Set<number>();
   const toplam = new Map<number, { sayim: number; beklenen: number; sayilan: number; fark: number; sifirlandi?: true }>();
@@ -115,7 +124,7 @@ export function magazaKacakRaporu(
   for (const x of sayimlar) {
     belgeler.add(x.belgeId);
     if (x.sayilmadi) {
-      const kayip = x.sifirla && sifirlamayaGirer(x) ? Math.max(0, x.beklenen ?? 0) : 0;
+      const kayip = x.sifirla && sifirlamayaGirer(x) ? silinecekAdet(x) : 0;
       if (!(kayip > 0)) {
         sayilmayan++;
         continue;
@@ -179,15 +188,25 @@ export function magazaKacakRaporu(
     });
   }
   const adla = (a: MagazaKacakSatiri, b: MagazaKacakSatiri) => a.ad.localeCompare(b.ad, "tr") || a.urunId - b.urunId;
-  const degerli = satirlar.filter((l) => l.deger !== null) as (MagazaKacakSatiri & { deger: number })[];
-  const kacakToplam = degerli.filter((l) => l.deger < 0).reduce((a, l) => a + l.deger, 0);
-  const fazlaToplam = degerli.filter((l) => l.deger > 0).reduce((a, l) => a + l.deger, 0);
+  // Yönü fark söyler: maliyeti olmayan (değeri bilinmeyen) ürün de eksik ya da fazladır
+  const eksikler = satirlar.filter((l) => l.fark < 0);
+  const fazlalar = satirlar.filter((l) => l.fark > 0);
+  const eksikYon = bosYon();
+  const fazlaYon = bosYon();
+  for (const l of eksikler) yoneEkle(eksikYon, l.fark, l.deger !== null);
+  for (const l of fazlalar) yoneEkle(fazlaYon, l.fark, l.deger !== null);
+  const buyukten = (a: MagazaKacakSatiri, b: MagazaKacakSatiri) => Math.abs(b.deger ?? 0) - Math.abs(a.deger ?? 0) || Math.abs(b.fark) - Math.abs(a.fark) || adla(a, b);
+  const enBuyukler = (liste: readonly MagazaKacakSatiri[]) => [true, false].flatMap((degerli) => liste.filter((l) => (l.deger !== null) === degerli).sort(buyukten).slice(0, top));
+  const kacakToplam = eksikler.reduce((a, l) => a + (l.deger ?? 0), 0);
+  const fazlaToplam = fazlalar.reduce((a, l) => a + (l.deger ?? 0), 0);
   return {
     ay,
     sayimSayisi: belgeler.size,
-    satirlar: [...satirlar].sort((a, b) => (a.deger ?? 0) - (b.deger ?? 0) || adla(a, b)),
-    kacaklar: degerli.filter((l) => l.deger < 0).sort((a, b) => a.deger - b.deger || adla(a, b)).slice(0, top),
-    fazlalar: degerli.filter((l) => l.deger > 0).sort((a, b) => b.deger - a.deger || adla(a, b)).slice(0, top),
+    satirlar: [...satirlar].sort((a, b) => (a.deger ?? 0) - (b.deger ?? 0) || a.fark - b.fark || adla(a, b)),
+    kacaklar: enBuyukler(eksikler),
+    fazlalar: enBuyukler(fazlalar),
+    eksikYon,
+    fazlaYon,
     kacakToplam,
     fazlaToplam,
     net: kacakToplam + fazlaToplam,

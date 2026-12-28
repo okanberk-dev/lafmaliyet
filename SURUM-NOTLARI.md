@@ -4,6 +4,18 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.193.0 (28 Aralık 2026)
+
+- Tam sayımda ve kategori sayımında, okutulduktan sonra tamamlanan transfer ya da mal kabul onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Yanıtınıza göre mal iki kez düşmez ya da iki kez eklenmez; her yanıtta kaç adet kalacağı yazar. Bölüm sayımında bu soru henüz yoktur: önce transferi ve mal kabulü tamamlayın, sonra sayın.
+- "Sayımları topla", ürünü sayımdan sonra eklenen barkodları da toplar. Sayılmış mal sonradan mal kabulle de girildiyse sorar ve ikinci kez eklemez; tamamlanmamış mal kabul varsa önceden söyler. Adetlerin hangi yere yazılacağı önizlemenin başında yazar.
+- Sayımın bilinmeyen barkod listesi, ürünü artık eklenmiş barkodları gösterir. Uygulanmış sayımda "kendiliğinden eşleşir" yazmaz.
+- Mal kabul ve sayım listelerindeki ürün, adet ve bilinmeyen barkod sayıları, belgenin içindekiyle aynıdır.
+- Ürün içe aktarmada stok kodunun sonundaki nokta artık ikinci ürün açmaz. Önizleme yeni, değişen, tekrar eden, geçersiz barkodlu, fiyatsız ve kategorisiz satırları ayrı gösterir; barkod yerine yazılmış kodu söyler.
+- Kaçak raporu ve sayım onayı, alış maliyeti girilmemiş ürünün fazlasını ve eksiğini adetle yazar, değerinin hesaplanamadığını söyler.
+- Geçiş günü seçilirken Mağaza'nın stoğu 0'sa, kasa stok bildirmediyse ya da onay bekleyen sayım varsa pencere uyarır ve onay ister.
+- Mağaza'da eksiye düşen ürünler Bugün'de ve Stok özeti'nde uyarı olarak görünür; iç depoda olanlar için depo transferi önerilir. Satış durmaz.
+- Stok özetinde stoktaki hiçbir ürünün alış maliyeti yoksa stoğun değeri 0 yerine "Hesaplanamadı" yazar.
+
 ## 0.192.0 (28 Aralık 2026)
 
 - Sayımda ve depoya mal kabulde bölüm artık yazılmaz, listeden seçilir. Hiç bölümü olmayan yerde "1. bölüm", "2. bölüm" ve "3. bölüm" hazır gelir; bölümü olan yerde sıradaki numara tek düğmeyle eklenir.

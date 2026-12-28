@@ -6,6 +6,7 @@ import type { AsilposBranchData } from "@/components/sube-islemleri/kasa-anahtar
 import { ASILPOS_GROUP, BRANCH_SETTING_GROUPS } from "@/lib/branch-settings/groups";
 import { branchDeleteError, type BranchRow } from "@/lib/branches";
 import { ASILPOS_SWITCH_MAX_AHEAD, ASILPOS_SWITCH_MIN, switchEffects } from "@/lib/asilpos/switch";
+import type { GecisStokDurumu } from "@/lib/asilpos/gecis-stok";
 import type { KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { uzaktanDurumu, type UzaktanDurumu } from "@/lib/asilpos/uzaktan-anahtari";
 import { businessDate } from "@/lib/cash-report";
@@ -17,6 +18,7 @@ import { loadKasaDurumu, loadSerbestBilgileri } from "@/server/asilpos/kasa-duru
 import { branchSettingsCloseError, resolveBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { gecisStokDurumu } from "@/server/perakende/gecis-stok";
 import { loadPosTillIds } from "@/server/pos/tills";
 
 /** Geçiş günü formunun verisi (src/components/sube-islemleri/gecis-gunu.tsx) */
@@ -28,6 +30,8 @@ export interface GecisGunuVerisi {
   max: string;
   /** Şubenin anahtarı kullanılabilir mi (değilse onay penceresi "bağlantı kurulmadı" der) */
   linked: boolean;
+  /** Mağazanın stoğu (Mağaza 0'ken ya da onay bekleyen sayım varken pencere uyarır); kafede ve stoğu kapalı mağazada yok */
+  stok?: GecisStokDurumu;
 }
 
 export interface SubeIslemVerisi {
@@ -109,6 +113,7 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
       }
     : null;
   const today = businessDate(now);
+  const stok = till && key ? await gecisStokDurumu(branch, db) : null;
   const gecis: GecisGunuVerisi | null =
     till && key
       ? {
@@ -124,6 +129,7 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
           min: ASILPOS_SWITCH_MIN,
           max: addDays(today, ASILPOS_SWITCH_MAX_AHEAD),
           linked: key.problem === null,
+          ...(stok ? { stok } : {}),
         }
       : null;
   return {
