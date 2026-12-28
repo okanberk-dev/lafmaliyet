@@ -18,6 +18,7 @@
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
+import type { BolumAdedi } from "./bolum-sayimi";
 import { azKalan, gecerliAzEsigi } from "./az-kalan";
 import { bolumSorgusu, type BolumPayi, type BolumSuzgeci } from "./depo-bolumu";
 import { yerSorgusu, type YerSecimi } from "./ic-depo";
@@ -156,7 +157,7 @@ export interface StokOzetiEkranVerisi {
   sayfaSayisi: number;
   satirlar: StokOzetiSatiri[];
   /** Son onaylı ya da uygulanmış (deneme kipinde değil) sayım: bitiş anı, kapsamı */
-  sonSayim: { id: number; an: string; bolum: boolean; /** Bölüm sayımı */ depoBolumu?: true } | null;
+  sonSayim: { id: number; an: string; bolum: boolean; /** Bölüm sayımında sayılan bölümler ve adetleri */ bolumler?: BolumAdedi[] } | null;
   acilisYapildi: boolean;
   /** Yalnız yöneticinin yanıtında anahtar var */
   deger?: StokDegeri;

@@ -21,6 +21,7 @@ import { birimAdi, fiyatMetni } from "@/lib/perakende/urun-metin";
 import { cn } from "@/lib/utils";
 
 import { AzVarsayilani } from "./az-varsayilani";
+import { BolumAdetleri } from "./bolum-adetleri";
 import { BolumPaylari, EksiBolumsuzNotu, MagazaAcikNotu, MagazaPaylari } from "./bolum-paylari";
 import { BolumSuzgeci } from "./bolum-suzgeci";
 import type { Bicim } from "./urun-parcalari";
@@ -66,10 +67,11 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
         <ClipboardCheck size={16} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
         {veri.sonSayim ? (
           <span className="min-w-0 [overflow-wrap:anywhere]" data-son-sayim={veri.sonSayim.id}>
-            {m.sonSayim(an(veri.sonSayim.an), veri.sonSayim.bolum, veri.sonSayim.depoBolumu)}{" "}
+            {m.sonSayim(an(veri.sonSayim.an), veri.sonSayim.bolum, !!veri.sonSayim.bolumler)}{" "}
             <Link href={belgeYolu("sayim", veri.sonSayim.id)} className="inline-flex min-h-11 items-center font-medium text-accent-ink underline-offset-2 hover:underline sm:min-h-0">
               {m.sonSayimiAc}
             </Link>
+            {veri.sonSayim.bolumler ? <BolumAdetleri dil={b.dil} bolumler={veri.sonSayim.bolumler} /> : null}
           </span>
         ) : (
           <span data-son-sayim="">{m.sonSayimYok}</span>

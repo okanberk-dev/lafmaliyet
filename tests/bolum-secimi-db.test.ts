@@ -4,6 +4,7 @@
 // - verilmiş numara (arşivdeki, adı değişen) yeniden önerilmez; ad değişince okutmalar eşleşmeye devam eder;
 // - iki telefon ve çevrimdışı iki kişi aynı numarayı eklerse tek bölüm olur, okutma kaybolmaz;
 // - iç depoya mal kabulde bölüm açarken ve okuturken aynı yoldan eklenir, stok üstüne eklenir;
+// - liste, onay, fark listesi ve stok özeti hangi bölümün sayıldığını, yetkiliye bölüm bölüm adedi de söyler; sayana adet gitmez;
 // - toplanmamış eski sayımların numaraları yeni sayıma önerilmez: eski sayımın adedi toplanır, değişmez.
 //
 // BOLUM_SECIMI_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi geçici
@@ -138,7 +139,7 @@ describe("bölümü sistem adlandırır, sayan seçer, veritabanında", { skip: 
   const onayla = async (id: number) => {
     const o = (await bs.bolumOnayiOku(kisi.mudur, id, SUBE, db))!;
     const c = { bulunamayan: "sifirla", kalan: "eksik" } as const;
-    const { isaretler } = bolumOnayBulgulari(onayiHesapla(o.satirlar, c, o.tamami), { onceki: new Map(o.onceki), telefonlar: o.telefonlar, yolda: o.yolda, bilinmeyenler: [] });
+    const { isaretler } = bolumOnayBulgulari(onayiHesapla(o.satirlar, c, o.tamami), { onceki: new Map(o.onceki), telefonlar: o.telefonlar, yolda: o.yolda, bilinmeyenler: o.bilinmeyenler });
     await b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar: "degistirme", surum: (await belgeOku(id)).surum, bakilan: isaretler, bolum: c }, db);
     assert.equal(await kasa.uygula(id), "uygulandi");
   };
@@ -277,6 +278,47 @@ describe("bölümü sistem adlandırır, sayan seçer, veritabanında", { skip: 
     } finally {
       await db.update(s.branches).set({ features: MAGAZA.features }).where(eq(s.branches.id, SUBE));
     }
+  });
+
+  // ---------------------------------------------------------------- Bölüm bölüm adet
+
+  test("sayılan bölümler adediyle: yetkilinin listesi, onayı ve fark listesi; sayana yalnız adlar, stok özetinde son sayımın bölümleri", async () => {
+    const [havlu, runner] = [await urunAc(), await urunAc()];
+    const ekle = async (ad: string) => (await yb.yeniBolumEkle(kisi.personel, SUBE, depo, ad, null, db)).id;
+    const [bir, iki, uc] = [await ekle("1. bölüm"), await ekle("2. bölüm"), await ekle("3. bölüm")];
+    const id = await sayimAc(depo, [bir, iki, uc]);
+    await okut(id, havlu, 5, 10, bir);
+    await okut(id, havlu, 4, 11, iki);
+    await okut(id, runner, 2, 12, iki);
+    const fazla = await okut(id, runner, 3, 13, bir);
+    await b.okutmalariYaz(kisi.personel, id, { cihaz: "telefon-otieno-1", cihazAdi: "Zebra 1", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: dk(14).toISOString(), adet: -3, urunId: runner, geriAlinan: fazla }] }, db);
+    // Tanınmayan barkod stoğa girmez, bölümün adedine de
+    await b.okutmalariYaz(kisi.personel, id, { cihaz: "telefon-otieno-1", cihazAdi: "Zebra 1", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: dk(15).toISOString(), adet: 1, barkod: "4006381333931", bolumId: iki }] }, db);
+    await bs.sayimBolumleriniYaz(kisi.personel, id, { durumlar: [{ id: uc, durum: "sayilmadi" }] }, db);
+    const SAYILAN = [{ ad: "1. bölüm", adet: 5 }, { ad: "2. bölüm", adet: 6 }, { ad: "3. bölüm", adet: null }];
+    const liste = async (k: Kisi) => (await b.belgeleriListele(k, SUBE, { tur: "sayim" }, db)).belgeler.find((x) => x.id === id)!;
+    assert.deepEqual((await liste(kisi.mudur)).bolumAdetleri, SAYILAN);
+    assert.equal("bolumAdetleri" in (await liste(kisi.personel)), false, "kör sayım");
+    assert.deepEqual((await liste(kisi.personel)).sayilanBolumler, ["1. bölüm", "2. bölüm", "3. bölüm"]);
+
+    await saatle(16, () => b.sayimiBitir(kisi.personel, id, db));
+    await kasa.sonuc(id);
+    assert.deepEqual((await bs.bolumOnayiOku(kisi.mudur, id, SUBE, db))!.bolumler.map(({ ad, adet }) => ({ ad, adet })), SAYILAN);
+    await onayla(id);
+    assert.deepEqual((await b.sayimSonrasi(kisi.mudur, id, SUBE, db)).yetkili!.bolumAdetleri, SAYILAN);
+    assert.doesNotMatch(JSON.stringify(await b.sayimSonrasi(kisi.personel, id, SUBE, db)), /adet/i);
+    assert.deepEqual((await b.farkListesi(kisi.mudur, id, SUBE, {}, db)).satirlar.map((x) => [x.urunId, x.bolumler]).sort((x, y) => Number(x[0]) - Number(y[0])), [[havlu, [["1. bölüm", 5], ["2. bölüm", 4]]], [runner, [["2. bölüm", 2]]]]);
+    const { stokOzetiEkrani } = await import("../src/server/perakende/stok-ozeti");
+    assert.deepEqual((await stokOzetiEkrani(kisi.mudur, SUBE, {}, db)).sonSayim?.bolumler, SAYILAN);
+  });
+
+  test("toplamanın ve bölümsüz sayımın listesi: toplama eski sayımların adedini bölüm bölüm yazar, tam sayımda bölüm yoktur", async () => {
+    const havlu = await urunAc();
+    const eski = [await tamSay(null, havlu, 5, 10), await tamSay(null, havlu, 4, 100)];
+    const t = await topla(null);
+    const l = (await b.belgeleriListele(kisi.mudur, SUBE, { tur: "sayim" }, db)).belgeler;
+    assert.deepEqual(l.find((x) => x.id === t)!.bolumAdetleri, [{ ad: "1. bölüm", adet: 5 }, { ad: "2. bölüm", adet: 4 }]);
+    for (const id of eski) assert.equal("bolumAdetleri" in l.find((x) => x.id === id)!, false);
   });
 
   // ---------------------------------------------------------------- Mal kabul

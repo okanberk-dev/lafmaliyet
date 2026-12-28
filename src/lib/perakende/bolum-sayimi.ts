@@ -19,6 +19,12 @@ import { eksikMal, yerSonucu, type YerGirdisi } from "./yer-toplami";
 export const SAYIM_BOLUM_DURUMLARI = ["sayiliyor", "bitti", "bos", "sayilmadi"] as const;
 export type SayimBolumDurumu = (typeof SAYIM_BOLUM_DURUMLARI)[number];
 
+/** Sayılan bölüm ve orada sayılan adet (yalnız yetkilide: kör sayım); null: bölüm sayılmadı */
+export interface BolumAdedi {
+  ad: string;
+  adet: number | null;
+}
+
 export interface SayimBolumu {
   id: number;
   durum: SayimBolumDurumu;

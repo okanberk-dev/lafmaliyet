@@ -113,13 +113,14 @@ import {
   eskiOkutmalariGeriAl,
   reddiKaydet,
   sayilanBolumleriOku,
+  sayimBolumAdetleri,
   sayimBolumAdlari,
   sayimaBolumKat,
   secilenBolumler,
   toplamaMi,
   type BolumOnayGirdisi,
 } from "./bolum-sayimi";
-import type { BolumHesabi, SayilanBolumler } from "@/lib/perakende/bolum-sayimi";
+import type { BolumAdedi, BolumHesabi, SayilanBolumler } from "@/lib/perakende/bolum-sayimi";
 import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumBulYaDaEkle, bolumlereAyir, bolumStoklari, depolarinBolumleri, okutmaBolumleri, sayilanAni, secilenBolum, type BelgeBolumleri } from "./depo-bolumu";
 import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
@@ -1845,6 +1846,8 @@ export interface BelgeOzeti extends BelgeBasligi {
   adet: number;
   /** Yalnız `stok.onay` sahibinin yanıtında: belge kapandıktan sonra gelip yazılmayan okutma var */
   yazilmayanVar?: boolean;
+  /** Yalnız bölüm sayımında ve `stok.onay` sahibinin yanıtında: bölüm bölüm sayılan adet */
+  bolumAdetleri?: BolumAdedi[];
 }
 
 export interface BelgeSatiri {
@@ -1937,6 +1940,12 @@ async function kisiAdlari(db: Exec, ids: (number | null)[]): Promise<Map<number,
   return new Map((await db.select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, liste))).map((r) => [r.id, r.name]));
 }
 
+/** Yanıta konacak hali: yalnız ad ve adet; bölüm sayımı değilse anahtar yok */
+function bolumAdetleriOf(adetler: ReadonlyMap<number, BolumAdedi[]>, id: number): { bolumAdetleri?: BolumAdedi[] } {
+  const l = adetler.get(id);
+  return l ? { bolumAdetleri: l.map(({ ad, adet }) => ({ ad, adet })) } : {};
+}
+
 export interface ListeSecenekleri {
   tur?: BelgeTuru;
   /** Yalnız açık olanlar (sayılıyor, taslak, kasada, incelemede, onaylandı) */
@@ -1999,7 +2008,8 @@ export async function belgeleriListele(kisi: StokKisisi, subeId: string, secenek
     netler.push(...(await db.select({ belgeId: sr.belgeId, netUrun: sql<number>`count(*) filter (where ${sr.sayilan} > 0)::int`, adet: sql<string>`coalesce(sum(${sr.sayilan}), 0)` }).from(sr).where(inArray(sr.belgeId, toplamalar)).groupBy(sr.belgeId)));
   }
   const byNet = new Map(netler.map((x) => [Number(x.belgeId), x]));
-  const [adlar, depolar, bolumler] = await Promise.all([kisiAdlari(db, rows.map((r) => r.acanId)), belgeDepoAdlari(db, sube.id, rows), sayimBolumAdlari(db, rows)]);
+  const gorur = beklenenGorur(kisi.role);
+  const [adlar, depolar, bolumler, bolumAdetleri] = await Promise.all([kisiAdlari(db, rows.map((r) => r.acanId)), belgeDepoAdlari(db, sube.id, rows), sayimBolumAdlari(db, rows), gorur ? sayimBolumAdetleri(db, rows) : new Map<number, never>()]);
   return {
     belgeler: rows.map((r) => ({
       ...baslik(r, adlar, depolar, bolumler),
@@ -2008,7 +2018,8 @@ export async function belgeleriListele(kisi: StokKisisi, subeId: string, secenek
       bilinmeyen: byBelge.get(r.id)?.bilinmeyen ?? 0,
       netUrun: Number(byNet.get(r.id)?.netUrun ?? 0),
       adet: Number(byNet.get(r.id)?.adet ?? 0),
-      ...(beklenenGorur(kisi.role) ? { yazilmayanVar: yazilmayanVar(r.kasaBildirimleri?.yazilmayan?.cihazlar) } : {}),
+      ...(gorur ? { yazilmayanVar: yazilmayanVar(r.kasaBildirimleri?.yazilmayan?.cihazlar) } : {}),
+      ...bolumAdetleriOf(bolumAdetleri, r.id),
     })),
     toplam: Number(n),
   };
@@ -2641,9 +2652,9 @@ export interface SayimSonrasi {
   /**
    * Yalnız `stok.onay` sahibinin yanıtında (kör sayım: sayanın yanıtında bu anahtar hiç yok): kasanın son "bekliyor" bildirimi,
    * eğitim kipi, denemede girildiyse gerçek stok olduğu an, kasanın stok desteği, uygulanmayan satır; önceki sayımların
-   * toplamasında toplanan sayımlar ve varsa onayın beklediği neden
+   * toplamasında toplanan sayımlar ve varsa onayın beklediği neden; bölüm sayımında bölüm bölüm sayılan adet
    */
-  yetkili?: { kasaBekliyor: { neden: string; sayi: number | null; an: string | null } | null; egitim: boolean | null; gercekOldu: string | null; kasa: KasaStokDurumu; uygulanmayan: number; toplama?: ToplamaBilgisi };
+  yetkili?: { kasaBekliyor: { neden: string; sayi: number | null; an: string | null } | null; egitim: boolean | null; gercekOldu: string | null; kasa: KasaStokDurumu; uygulanmayan: number; toplama?: ToplamaBilgisi; bolumAdetleri?: BolumAdedi[] };
 }
 
 /**
@@ -2665,10 +2676,11 @@ export async function sayimSonrasi(kisi: StokKisisi, belgeId: unknown, subeId: s
   };
   if (!beklenenGorur(kisi.role)) return sonuc;
   const sr = s.magazaStokBelgeSatirlari;
-  const [[{ n }], kasa, toplama] = await Promise.all([
+  const [[{ n }], kasa, toplama, bolumAdetleri] = await Promise.all([
     db.select({ n: count() }).from(sr).where(and(eq(sr.belgeId, b.id), sql`${sr.uygulanmadi} is not null`)),
     kasaStokDestegi(b.branchId, db),
     toplamaBilgisi(db, b),
+    sayimBolumAdetleri(db, [b]),
   ]);
   sonuc.yetkili = {
     kasaBekliyor: b.kasaDurumNeden ? { neden: b.kasaDurumNeden, sayi: b.kasaDurumSayi, an: iso(b.kasaDurumAt) } : null,
@@ -2677,6 +2689,7 @@ export async function sayimSonrasi(kisi: StokKisisi, belgeId: unknown, subeId: s
     kasa: kasa.durum,
     uygulanmayan: Number(n),
     ...(toplama ? { toplama } : {}),
+    ...bolumAdetleriOf(bolumAdetleri, b.id),
   };
   return sonuc;
 }
@@ -2948,6 +2961,8 @@ export interface FarkSatiri {
   onceki?: OncekiKayit;
   /** Yalnız önceki sayımların toplamasında: sayılan ve beklenen yerine bölümler, sonra çıkan ve gelen, toplam */
   toplama?: ToplamaSatirRakami;
+  /** Yalnız bölüm sayımında: ürünün okutulduğu bölümler ve adetleri */
+  bolumler?: [ad: string, adet: number][];
 }
 
 export interface FarkListesi {
@@ -3114,7 +3129,7 @@ export async function farkListesi(
         kapsamDisi: sr.kapsamDisi,
         uygulanmadi: sr.uygulanmadi,
         karar: sr.karar,
-        ...(toplama ? { hesap: sr.bolumHesabi } : {}),
+        ...(b.sayimBolumleri ? { hesap: sr.bolumHesabi } : {}),
       })
       .from(sr)
       .innerJoin(u, eq(u.id, sr.urunId))
@@ -3123,10 +3138,11 @@ export async function farkListesi(
       .limit(boy)
       .offset((sayfa - 1) * boy),
     db.select({ n: count() }).from(sr).innerJoin(u, eq(u.id, sr.urunId)).where(where),
-    toplama ? depolarinBolumleri(db, b.branchId, [b.depoId]) : [],
+    b.sayimBolumleri ? depolarinBolumleri(db, b.branchId, [b.depoId]) : [],
   ]);
   const adOf = new Map(bolumAdlari.map((x) => [x.id, x.ad]));
   const rakamlar = (h: BolumHesabi | null | undefined, x: Pick<FarkSatiri, "kasadaYok" | "karar">) => {
+    if (h && !toplama) return { bolumler: bolumAdlari.flatMap((y): [string, number][] => h.bolumler.flatMap((z) => (z.id === y.id && z.sayilan !== null ? [[y.ad, z.sayilan]] : []))) };
     if (!h?.yer) return {};
     const { fark, ...r } = toplamaSatirRakami(h, !x.kasadaYok && x.karar !== "ret", adOf);
     return { fark, toplama: r };

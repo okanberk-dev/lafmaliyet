@@ -82,6 +82,7 @@ export function BolumOnayPaneli({
   const cevaplar = magaza ? MAGAZA_CEVAPLARI : BULUNAMAYAN_CEVAPLARI;
   const sm = bolumSayimiMetni(dil, magaza);
   const m = sm.onay;
+  const sayilanlar = onay.bolumler.filter((b) => b.adet !== null);
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [saklanan, setYanitlar] = useState<Yanitlar>(() => yanitsiz(surum));
@@ -247,18 +248,23 @@ export function BolumOnayPaneli({
         <p className="text-sm text-ink-mute">{m.aciklama}</p>
         <ul className="flex flex-wrap gap-1.5" data-onay-bolumleri="">
           {onay.bolumler.map((b) => {
-            const d = b.durum === "bos" || b.durum === "sayilmadi" ? b.durum : "sayildi";
+            const d = b.durum === "bos" || b.durum === "sayilmadi" ? b.durum : null;
             return (
               <li key={b.id} data-onay-bolumu={b.id} className="max-w-full">
                 <Badge tone={d === "sayilmadi" ? "gray" : "green"} className="rounded-2xl whitespace-normal">
                   <span className="[overflow-wrap:anywhere]">
-                    {b.ad}: {m.bolumDurumu[d]}
+                    {d ? `${b.ad}: ${m.bolumDurumu[d]}` : sm.bolumAdedi(b.ad, b.adet)}
                   </span>
                 </Badge>
               </li>
             );
           })}
         </ul>
+        {sayilanlar.length > 1 ? (
+          <p className="text-sm font-semibold text-ink tabular-nums" data-onay-toplami="">
+            {sm.adetToplami(sayilanlar.reduce((t, b) => t + (b.adet ?? 0), 0))}
+          </p>
+        ) : null}
       </div>
       {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
       {denemeUyari ? <DenemeUyarisi tur={denemeUyari} dil={dil} /> : null}
