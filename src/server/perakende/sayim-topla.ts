@@ -387,8 +387,9 @@ async function planKur(
           if (m.asil <= an) continue;
           if (r) {
             if (r.beklenen === null) {
-              // Kasa satırı hiç yazmadı: mal sayımdan önceye alınır, ikinci kez eklenmez
-              if (r.kasada_yok) yokIcinde.set(urunId, new Set([...(yokIcinde.get(urunId) ?? []), m.belge]));
+              // Kasa satırı hiç yazmadı: seçilen sayımın yanıtı malı sayılanın içine alır; seçilmeyenin yanıtı seçilenlerin sorusunu cevaplamaz
+              if (r.kasada_yok && !bolumler.has(b)) m.an = Math.min(m.an, an);
+              else if (r.kasada_yok) yokIcinde.set(urunId, new Set([...(yokIcinde.get(urunId) ?? []), m.belge]));
               continue;
             }
             if (r.sayilmadi && c.sifirla) r.fark ??= 0 - r.beklenen;
