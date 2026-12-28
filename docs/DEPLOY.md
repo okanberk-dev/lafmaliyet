@@ -114,7 +114,8 @@ koduyla bitiyor, derleme bitmemiş migration'la sürebiliyordu. Sürücü artık
   yeniden denenir (`retry.ts`); sunucu ret nedeni söylüyorsa (kota, parola) hata o nedeni taşır.
 - Sunucu tek söz söylemeden kapatıyorsa iş gönderilmemiştir: 0,1 saniyede bir yeniden bağlanılır, sunucu 5 saniye içinde
   dönerse iş geçer. Dönmezse iş `CONNECTION_CLOSED` ile düşer; o kesintide sonraki işler 5 saniyeyi baştan beklemez, ilk
-  denemede düşer.
+  denemede düşer. Bir bağlantı açılınca ya da yarım dakika boyunca böyle bir kapanış olmayınca kesinti bitmiş sayılır,
+  sonraki kesintide 5 saniye baştan başlar.
 - Sunucu dinlemiyorsa (`ECONNREFUSED`) iş hemen düşer.
 - İki durumda da art arda denemelerin arası en çok 5 saniyedir (sürücünün kendi sınırı 20 saniye;
   `src/server/db/index.ts`): uzun kesintide açılan sayfa kapalı ekranını birkaç saniye geç gösterebilir.

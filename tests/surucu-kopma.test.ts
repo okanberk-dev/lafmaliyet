@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { after, afterEach, before, describe, test } from "node:test";
+import { after, afterEach, before, describe, mock, test } from "node:test";
 
 import { sql } from "drizzle-orm";
 
@@ -158,6 +158,31 @@ describe("işin ortasında kopan ve sözsüz kapanan bağlantı", () => {
     pg.kabul();
     await sonucu("ikinci kesinti", 3_000, ikinci);
     assert.equal(ulasan("ikinci-kesinti"), 1);
+  });
+
+  test("arada hiç bağlantı açılmadan biten kesinti sonrakine sayılmaz: yarım dakika sonraki kısa kesinti baştan 5 saniye beklenir", async () => {
+    await kur();
+    pg.sozsuz();
+    const db = havuz();
+    await hatasi("ilk kesinti", SOZSUZ_SINIR, db.execute(sql`insert into t values ('ilk')`));
+    // Kesinti sürerken seyrek gelen iş de baştan beklemez (saat ileri alınır: 20 saniye sonra)
+    const asil = performance.now.bind(performance);
+    let ileri = 20_000;
+    const saat = mock.method(performance, "now", () => asil() + ileri);
+    try {
+      const seyrek = asil();
+      await hatasi("aynı kesintide seyrek iş", 1_500, db.execute(sql`insert into t values ('seyrek')`));
+      assert.ok(asil() - seyrek < 1_000, "beklemeden düşer");
+      ileri += 31_000;
+      const is = db.execute(sql`insert into t values ('yeni-kesinti')`).then((x) => x);
+      is.catch(() => {});
+      await bekle(300);
+      pg.kabul();
+      await sonucu("yeni kısa kesinti", 3_000, is);
+      assert.equal(ulasan("yeni-kesinti"), 1);
+    } finally {
+      saat.mock.restore();
+    }
   });
 
   test("kısa sözsüz kesinti kullanıcıya hata olmaz: 0,8 saniyede dönen sunucuda bütün işler geçer, yazım bir kez gider", async () => {

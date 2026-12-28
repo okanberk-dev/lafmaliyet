@@ -66,8 +66,9 @@ export const PARCALAR = {
 `,
     ],
     // Sözsüz kapanan açılış (arkası kapalı geçit): iş gönderilmedi, kısa kesintide beklenir. Havuzun ilk sözsüz kapanışından
-    // 5 sn sonra beklenmez, iş düşer (sonsuz döngü yok); denemeler arası 0,1 sn. Birden çok sunuculu adres eskisi gibi sıradaki
-    // sunucuya geçer. Kopma anında ("error" ile "close" arası) yazılan iş de düşer; kapanışı bekleyen end() biter
+    // 5 sn sonra beklenmez, iş düşer (sonsuz döngü yok); denemeler arası 0,1 sn. Saymayı açılan bağlantı sıfırlar; arada iş
+    // olmadığı için bağlantı açılmadan biten kesintinin sayması da yarım dakika sözsüz kapanış olmayınca biter: sonraki kısa
+    // kesinti yeniden beklenir. Birden çok sunuculu adres eskisi gibi sıradaki sunucuya geçer. Kopma anında ("error" ile "close" arası) yazılan iş de düşer; kapanışı bekleyen end() biter
     [
       `    if (initial)
       return reconnect()
@@ -79,8 +80,13 @@ export const PARCALAR = {
       return reconnect()
 
     closedTime = performance.now()
-    if (initial && closedTime - (options.shared.sessiz = options.shared.sessiz || closedTime) < 5000)
-      return setTimeout(() => initial && connect(), 100)
+    if (initial) {
+      if (!options.shared.sessiz || closedTime - options.shared.sonSessiz > 30000)
+        options.shared.sessiz = closedTime
+      options.shared.sonSessiz = closedTime
+      if (closedTime - options.shared.sessiz < 5000)
+        return setTimeout(() => initial && connect(), 100)
+    }
 
     ;(query || sent.length || initial) && error(Errors.connection('CONNECTION_CLOSED', options, socket))
     query = null
