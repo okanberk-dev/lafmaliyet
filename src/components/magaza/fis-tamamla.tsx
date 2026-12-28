@@ -200,6 +200,7 @@ export function FisTamamla({
       // Kasa stok belgesini desteklemiyorsa (ya da bilinmiyorsa) belge yine kaydedildi: pencere bunu söyleyip kapanır
       const k = kasaUyarisiDurumu(r.data.kasaUyarisi, KASA_STOK_METNI);
       if (k !== "destekliyor") {
+        setHata(null);
         setKasaUyarisi(`${om.kasaStok[k]}. ${fm.kasaUyarisi}`);
         onBitti?.();
         router.refresh();

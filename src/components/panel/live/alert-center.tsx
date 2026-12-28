@@ -652,8 +652,8 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     try {
       res = await extendKaraokeSession(s.id, minutes, { force });
     } catch (e) {
-      // Süre eklenerek uzar: sonraki uzatmanın olması bunun yapıldığını göstermez, uyarıyı kişi kapatır
-      toastUnreachable(e, `karaoke-uzat-${s.id}`);
+      // Süre eklenerek uzar, her uzatma ayrı iştir: kart kimlik almaz, sonrakinin sonucu bunu ne kapatır ne de arkasında kalır
+      toastUnreachable(e);
       return;
     } finally {
       setBusy(null);

@@ -50,8 +50,8 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const [tedarikci, setTedarikci] = useState("");
   const [not, setNot] = useState("");
   const [hata, setHata] = useState<Eksik | null>(null);
-  /** Eylemin kodlu uyarısı ("… (P-202)"): belge açılmış olabilir, neden kendi cümlesinde. `is`: gönderilen girdi */
-  const [kodluHata, setKodluHata] = useState<{ metin: string; is: string } | null>(null);
+  /** Eylemin kodlu uyarısı ("… (P-202)"): belge açılmış olabilir, neden kendi cümlesinde */
+  const [kodluHata, setKodluHata] = useState<string | null>(null);
   const [ayni, setAyni] = useState<{ no: string; belgeler: string } | null>(null);
   const [yer, setYer] = useState("");
   const [hedef, setHedef] = useState(ilkHedef !== undefined ? String(ilkHedef) : depolar[0] ? String(depolar[0].id) : "");
@@ -84,11 +84,8 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
     }
   };
 
-  // Form değiştiyse artık başka belgedir: önceki belgenin uyarısı görünmez
-  const is = JSON.stringify(girdi());
-  const kodlu = kodluHata?.is === is ? kodluHata : null;
-  /** Bu belge önceki denemede açılmış olabilir */
-  const belirsiz = yeniDeneme(kodlu);
+  /** Önceki denemede belge açılmış olabilir. Form değişince de durur: silinseydi ikinci belge habersiz açılırdı */
+  const belirsiz = yeniDeneme(kodluHata);
 
   const ac = async (uyariGecildi: boolean) => {
     const eksik =
@@ -117,7 +114,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
         const bk = depoBolumuHataKodu(r.error);
         if (dk) setDepoHata(dk);
         else if (bk) setBolumHata(bk);
-        else if (uyariOku(r.error)) setKodluHata(denemeHatasi({ metin: depoBolumuHatasi(dil, r.error), is }));
+        else if (uyariOku(r.error)) setKodluHata(denemeHatasi(depoBolumuHatasi(dil, r.error)));
         else setHata(fisAcmaHatasi(r.error));
       }
     } catch {
@@ -326,10 +323,10 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
           {genelHata}
         </p>
       ) : null}
-      {kodlu ? (
+      {kodluHata ? (
         <div className="flex flex-col items-start gap-1">
           <p role="alert" className="text-sm text-bad" data-form-hatasi="">
-            <KodluSatir metin={kodlu.metin} />
+            <KodluSatir metin={kodluHata} />
           </p>
           {belirsiz ? (
             <Link href={fisYolu(tur)} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline underline-offset-2" data-listeye-bakin="">

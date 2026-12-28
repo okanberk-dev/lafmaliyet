@@ -254,7 +254,8 @@ test("karaoke alarmı: bağlantısızken Haber verdim ve +15 dk düğmeleri kili
     assert.equal(dugme("15 dk").props.disabled, true, "eylem sürerken kilitli");
     await bosalt();
     m.ciz({});
-    assert.deepEqual(cagrilar("toast.error"), [[OFFLINE, { id: "karaoke-uzat-1" }]]);
+    // Her uzatma ayrı eklemedir: ortak kimlik sonrakinin kesin reddini ilkinin belirsiz kartının ardında gizlerdi
+    assert.deepEqual(cagrilar("toast.error"), [[OFFLINE, { id: undefined }]]);
     assert.deepEqual([...cagrilar("patchLive"), ...cagrilar("toast.success")], [], "uzatılmış sayılmaz");
     assert.equal(dugme("15 dk").props.disabled, false);
     assert.equal(dugme("Haber verdim").props.disabled, false);

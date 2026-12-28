@@ -13,6 +13,7 @@ import { createContext, type Context, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { toast } from "sonner";
 
+import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
 import type { SubeDili } from "../src/lib/sube-tipi";
 
 import { sahne, sahteOrtam, turAdi, type Sahne, type SahteOrtam } from "./helpers/kanca-sahnesi";
@@ -443,7 +444,7 @@ test("ürün dosyası uygulanırken yanıt gelmedi: ardından düşen dosya indi
 const fisAcForm = (dil: SubeDili, tur: "transfer" | "mal_kabul") => ac(m.fisAc.FisAcFormu, { tur, sube: "s", dil, ulke: "KE", numune: false, depolar: tur === "transfer" ? [{ id: 4, ad: "Depo" }] : [] });
 const listeNotu = <P extends object>(s: Sahne<P>) => s.bul((e) => "data-listeye-bakin" in e.props);
 
-test("belge aç: sonuç belirsizken önce listeye bakması söylenir; form değişince satır yeni kaydın sayılmaz", async () => {
+test("belge aç: sonuç belirsizken önce listeye bakması söylenir; form değişse de uyarı ve liste bağlantısı durur", async () => {
   for (const [dil, not, yol] of [["tr", "Yeniden denemeden önce listeye bakın: belge açılmış olabilir", "/panel/magaza/depo-transferi"], ["en", "Check the list before you try again: the document may already be there", "/panel/magaza/depo-transferi"]] as const) {
     kur(dil);
     sunucu.cevap = {};
@@ -460,13 +461,14 @@ test("belge aç: sonuç belirsizken önce listeye bakması söylenir; form deği
     const [n] = listeNotu(s);
     assert.ok(renderToStaticMarkup(n).includes(not), renderToStaticMarkup(n));
     assert.ok(renderToStaticMarkup(n).includes(`href="${yol}"`));
-    // Not yazıldı: artık başka belge; hiç gitmeyen deneme onun kendi sonucudur
-    await cagir(s.bul((e) => "data-not" in e.props)[0], "not", "onChange", yazilan("Başka koli"));
-    assert.equal(s.bul((e) => e.props.role === "alert").length, 0);
-    assert.equal(listeNotu(s).length, 0);
+    // Not yazmak ilk belgeyi yok etmez: uyarı durmazsa aynı mal için ikinci belge habersiz açılır
+    await cagir(s.bul((e) => "data-not" in e.props)[0], "not", "onChange", yazilan("Koli 3"));
+    assert.match(hatasi(s), /\(P-202\)$/);
+    assert.equal(listeNotu(s).length, 1);
     cevrimdisiYap("stokBelgesiAc");
     await formuGonder(s);
-    assert.match(hatasi(s), /\(P-201\)$/);
+    assert.match(hatasi(s), /\(P-202\)$/, "hiç gitmeyen deneme ilk belgenin sonucu değildir");
+    assert.equal(listeNotu(s).length, 1);
     kapat();
   }
   kur("tr");
@@ -645,6 +647,19 @@ test("bölüm sayımının onayı: hiçbir şey yazılmadıysa düğme yerinde k
     kapat();
   }
   kur("tr");
+});
+
+test("belgeyi tamamla: ilk denemenin yanıtı gelmedi, ikincisi oldu ama kasa stok belgesini desteklemiyor → yalnız 'kaydedildi' kalır", async () => {
+  kur("tr");
+  yanitsiz("stokBelgesiniTamamla");
+  const s = await fisTamamlaAc("tr");
+  await bas(s, "data-tamamla-onay");
+  assert.match(hatasi(s), /\(P-202\)$/);
+  sunucu.cevap.stokBelgesiniTamamla = () => ({ ok: true, data: { kasaUyarisi: KASA_STOK_METNI.desteklemiyor } });
+  await bas(s, "data-tamamla-onay");
+  const satirlar = s.bul((e) => turAdi(e) === "Uyari").map(kopyalanir);
+  assert.equal(satirlar.length, 1, satirlar.join(" | "));
+  assert.match(satirlar[0], /kaydedildi/);
 });
 
 test("belgede bölüm sorusu: ilk dokunuş hiç gitmedi, ikincisi yazıldı ama yanıtı kayboldu → 'Kaydedilmedi' taşınmaz", async () => {

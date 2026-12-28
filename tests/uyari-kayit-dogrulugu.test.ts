@@ -14,6 +14,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { toast, useSonner, type ToastT } from "sonner";
 
 import type { RunForm as RunFormTuru } from "../src/app/panel/kontrol/[id]/run-form";
+import type { SoldOutCard as SoldOutCardTuru } from "../src/app/panel/siparisler/sold-out-card";
 import { hucreKarti } from "../src/app/panel/gelir-gider/cell-rules";
 import { sayimFormMetin } from "../src/app/panel/sayim/form-metin";
 import { sayimKayitHatasi } from "../src/app/panel/sayim/kayit-hatasi";
@@ -23,7 +24,7 @@ import { EN_AZ_OKUMA_MS, UyariEslikcisi } from "../src/components/ui/uyari-eslik
 import type { Uyari as UyariTuru } from "../src/components/magaza/sayim-bitir";
 import { depoBolumuHatasi } from "../src/lib/perakende/depo-bolumu-metin";
 import { hataGoster } from "../src/lib/perakende/urun-metin";
-import { uyariOku } from "../src/lib/uyari/cumle";
+import { islemCumlesi, uyariOku } from "../src/lib/uyari/cumle";
 import { sahne, sahteOrtam, type SahteOrtam } from "./helpers/kanca-sahnesi";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
@@ -40,12 +41,15 @@ const sunucu = { satir: 0, cevap: async (): Promise<unknown> => ({ ok: true, dat
 stub("server-only", {});
 stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ push() {}, replace() {}, refresh() {}, prefetch() {}, back() {} }) });
 stub("../src/server/actions/checklists", { answerChecklistItem: () => sunucu.cevap() });
+stub("../src/server/actions/menu-status", { setSoldOut: () => sunucu.cevap(), holdSoldOut: () => sunucu.cevap() });
 stub("../src/server/actions/bolum-sayimi", {});
 stub("../src/server/actions/stok-belgesi", {});
 let RunForm: typeof RunFormTuru;
+let SoldOutCard: typeof SoldOutCardTuru;
 let Uyari: typeof UyariTuru;
 before(async () => {
   ({ RunForm } = await import("../src/app/panel/kontrol/[id]/run-form"));
+  ({ SoldOutCard } = await import("../src/app/panel/siparisler/sold-out-card"));
   ({ Uyari } = await import("../src/components/magaza/sayim-bitir"));
 });
 
@@ -151,6 +155,7 @@ test("kontrol listesi: belirsiz işaretin kartını başka maddenin sonucu deği
     const yazi = (x: unknown) => String(isValidElement(x) && x.type === KodluMetin ? (x.props as { metin: string }).metin : x);
     return {
       nav,
+      ekle: <S extends { kaldir(): void }>(s: S): S => (sahneler.push(s), s),
       kodlar: () => liste.map((t) => /\((P-\d{3})\)$/.exec(yazi(t.title))?.[1]),
       /** Formun açtığı madde işaretlenir */
       form: (ek: object = {}) => {
@@ -205,6 +210,27 @@ test("kontrol listesi: belirsiz işaretin kartını başka maddenin sonucu deği
       ortam?.kaldir();
       ortam = null;
     }
+  });
+
+  test("tükenenler: 'Kapalı tut' belirsizken 'Satışa aç' kesin düşerse ikisi de yazar; ürünün durumu yazılınca ikisi de kapanır", async () => {
+    const e = eslik();
+    const urun = { id: "u1", name: "Latte", siteName: "Latte", category: "Kahve", sizes: [], state: "card", marker: null, reopenable: true };
+    const s = e.ekle(sahne(SoldOutCard, { role: "admin", entries: [urun], serverNow: Date.now() } as unknown as Parameters<typeof SoldOutCardTuru>[0]));
+    const bas = async (ad: string, cevap: () => Promise<unknown>) => {
+      sunucu.cevap = cevap;
+      const [d] = s.bul((x) => typeof x.props.onClick === "function" && [x.props.children].flat().includes(ad));
+      assert.ok(d && !d.props.disabled, ad);
+      (d.props.onClick as () => void)();
+      await s.bekle();
+      await otur();
+    };
+    const dustu = (kod: "P-107" | "P-304") => async () => ({ ok: false, error: islemCumlesi({ kod, kapali: null, kesinYazilmadi: kod === "P-304", yazildi: false, kayit: null }, "tr") });
+    await bas("Kapalı tut", dustu("P-107"));
+    assert.deepEqual(e.kodlar(), ["P-107"]);
+    await bas("Satışa aç", dustu("P-304"));
+    assert.deepEqual(e.kodlar().sort(), ["P-107", "P-304"]);
+    await bas("Satışa aç", async () => ({ ok: true, data: { changed: true, message: "Latte satışa açıldı" } }));
+    assert.deepEqual(e.kodlar().filter(Boolean), []);
   });
 }
 
