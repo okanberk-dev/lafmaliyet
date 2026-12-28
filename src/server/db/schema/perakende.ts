@@ -270,8 +270,9 @@ export const magazaDepolari = pgTable(
 );
 
 /**
- * Deponun bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri): raf, dolap gibi adlı yerler. Deponun toplamının tek kaynağı kasadır;
- * bölüm onu yalnız ayırır ve sözleşmede geçmez. Hiçbir bölümde olmayan miktar ("Bölümsüz") saklanmaz, hesaplanır. Ad depoda
+ * Yerin bölümleri (docs/MAGAZA-STOK.md › Depo bölümleri, Mağaza'nın bölümleri): raf, dolap, koridor gibi adlı yerler. Yerin
+ * toplamının tek kaynağı kasadır; bölüm onu yalnız ayırır ve sözleşmede geçmez. Depoda hiçbir bölümde olmayan miktar
+ * ("Bölümsüz") saklanmaz, hesaplanır; Mağaza'da satış bölüm yazmaz, bölümün miktarı son sayımda bulunandır. Ad yerinde
  * büyük-küçük harf ayrımsız tekildir (arşivdekiler dahil); satır silinmez, arşivlenir. Kurallar
  * src/lib/perakende/depo-bolumu.ts, yazan tek yer src/server/perakende/depo-bolumu.ts
  */
@@ -282,9 +283,8 @@ export const magazaDepoBolumleri = pgTable(
     branchId: text("branch_id")
       .notNull()
       .references(() => branches.id, { onDelete: "restrict" }),
-    depoId: integer("depo_id")
-      .notNull()
-      .references(() => magazaDepolari.id, { onDelete: "restrict" }),
+    /** NULL = Mağaza */
+    depoId: integer("depo_id").references(() => magazaDepolari.id, { onDelete: "restrict" }),
     ad: text("ad").notNull(),
     /** Arşiv anı: yeni okutmada seçilmez, geçmiş belgelerde adı görünür; boş: etkin */
     arsivlendiAt: timestamp("arsivlendi_at", { withTimezone: true }),
@@ -295,6 +295,7 @@ export const magazaDepoBolumleri = pgTable(
   },
   (t) => [
     uniqueIndex("magaza_depo_bolumleri_ad_uq").on(t.depoId, sql`lower(${t.ad})`),
+    uniqueIndex("magaza_depo_bolumleri_magaza_ad_uq").on(t.branchId, sql`lower(${t.ad})`).where(sql`depo_id is null`),
     index("magaza_depo_bolumleri_sube_idx").on(t.branchId),
     check("magaza_depo_bolumleri_ad_ck", sql`length(${t.ad}) between 1 and 40 and ${t.ad} = btrim(${t.ad})`),
   ],
@@ -465,7 +466,7 @@ export const magazaStokBelgeleri = pgTable(
       sql`(${t.tur} = 'sayim' and ${t.kapsam} in ('tam', 'bolum')) or (${t.tur} <> 'sayim' and ${t.kapsam} is null)`,
     ),
     check("magaza_stok_belgeleri_kategoriler_ck", sql`${t.kapsamKategoriler} is null or jsonb_typeof(${t.kapsamKategoriler}) = 'array'`),
-    check("magaza_stok_belgeleri_sayim_bolumleri_ck", sql`${t.sayimBolumleri} is null or (jsonb_typeof(${t.sayimBolumleri}) = 'object' and ${t.tur} = 'sayim' and ${t.kapsam} = 'bolum' and ${t.depoId} is not null)`),
+    check("magaza_stok_belgeleri_sayim_bolumleri_ck", sql`${t.sayimBolumleri} is null or (jsonb_typeof(${t.sayimBolumleri}) = 'object' and ${t.tur} = 'sayim' and ${t.kapsam} = 'bolum')`),
     check("magaza_stok_belgeleri_kapsam_urunler_ck", sql`${t.kapsamUrunler} is null or jsonb_typeof(${t.kapsamUrunler}) = 'array'`),
     check("magaza_stok_belgeleri_kaynak_ck", sql`${t.kaynakTur} is null or (${t.tur} = 'mal_kabul' and ${t.kaynakTur} in ('ithalat', 'tedarikci', 'duzeltme'))`),
     check("magaza_stok_belgeleri_neden_ck", sql`${t.neden} is null or (${t.tur} = 'cikis' and ${t.neden} in ('hasar', 'kayip', 'tedarikciye_iade', 'ic_kullanim', 'numune', 'diger'))`),

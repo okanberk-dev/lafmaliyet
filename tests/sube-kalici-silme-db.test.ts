@@ -279,6 +279,9 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
       // Mağazanın satırı: kataloğa bağlı (KP-20b)
       const [{ id: magazaUrunu }] = await rows<{ id: number }>(sql`insert into perakende_urunler (branch_id, ad, fiyat) values (${b}, 'Pil', 10000) returning id`);
       await ex(sql`insert into pos_daily_sales (date, branch_id, pos_name, qty, revenue, perakende_kimligi, perakende_urun_id) values (${gun}, ${b}, 'Pil', 1, 100, ${magazaUrunu}, ${magazaUrunu})`);
+      // Mağaza'nın kendi bölümü (deposuz) ve sayımda bulunan adedi
+      const [{ id: magazaBolumu }] = await rows<{ id: number }>(sql`insert into magaza_depo_bolumleri (branch_id, depo_id, ad) values (${b}, null, 'Koridor 1') returning id`);
+      await ex(sql`insert into magaza_stok_bolum_hareketleri (branch_id, bolum_id, urun_id, miktar, islem_id, an) values (${b}, ${magazaBolumu}, ${magazaUrunu}, 5, gen_random_uuid(), now())`);
       await ex(sql`insert into activity_log (action, detail, branch_id) values ('test', ${`işlem ${b}`}, ${b})`);
       await ex(sql`insert into notification_log (key, branch_id) values (${`test:${b}`}, ${b})`);
       // Azalan ürün haberinin gitmiş numaraları: firmanın e-postası, şubenin kendi e-postası, yarım kalmış gönderimin kalemi

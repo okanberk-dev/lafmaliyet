@@ -199,28 +199,28 @@ export function tasinanSoz(not: Pick<RafDurumu, "raflar" | "an">, hedef: Pick<Ra
 }
 
 /**
- * Karttaki yerler: stoğun dağılımında deponun adlı bir bölümü zaten yazıyorsa o deponun yeri tekrarlanmaz (bugünkü bölüm daha
+ * Karttaki yerler: stoğun dağılımında yerin adlı bir bölümü zaten yazıyorsa o yerin rafı tekrarlanmaz (bugünkü bölüm daha
  * doğrudur). Yalnız Bölümsüz yazıyorsa, stok gizliyse ya da deneme stoğuysa (bölümlere ayrılmaz) yer kalır
  */
 export function kartYerleri(yerler: readonly RafYeri[] | undefined, stok: StokGorunumu): RafYeri[] {
   const adli = adliBolumluler(stok);
-  return (yerler ?? []).filter((y) => y.depoId === null || !adli.has(y.depoId));
+  return (yerler ?? []).filter((y) => !adli.has(y.depoId));
 }
 
-/** Stoğun dağılımında adlı bir bölümü yazan depolar */
-function adliBolumluler(stok: StokGorunumu): Set<number> {
-  const depolar = stok.durum === "adet" ? (stok.dagilim?.depolar ?? []) : [];
-  return new Set(depolar.filter((d) => d.bolumler?.some((b) => b.id !== null)).map((d) => d.id));
+/** Stoğun dağılımında adlı bir bölümü yazan yerler (null: Mağaza) */
+function adliBolumluler(stok: StokGorunumu): Set<number | null> {
+  const d = stok.durum === "adet" ? stok.dagilim : undefined;
+  return new Set([...(d?.magazaBolumleri?.bolumler.length ? [null] : []), ...(d?.depolar ?? []).filter((x) => x.bolumler?.some((b) => b.id !== null)).map((x) => x.id)]);
 }
 
 /**
- * "Yer yaz"da seçilecek yerler: kartta yeri yazmayan Mağaza ve depolar, önce Mağaza. Adlı bölümü yazan depo listede yoktur: oradaki
- * yer bölümler arası taşımayla değişir
+ * "Yer yaz"da seçilecek yerler: kartta yeri yazmayan Mağaza ve depolar, önce Mağaza. Adlı bölümü yazan yer listede yoktur: depodaki
+ * bölümler arası taşımayla, Mağaza'daki sayımla değişir
  */
 export function yazilacakYerler(yerler: readonly RafYeri[] | undefined, stok: StokGorunumu, depolar: readonly { id: number; ad: string }[]): { depoId: number | null; depoAdi: string | null }[] {
   const yazili = new Set((yerler ?? []).map((y) => y.depoId));
   const adli = adliBolumluler(stok);
-  return [{ depoId: null, depoAdi: null }, ...depolar.map((d) => ({ depoId: d.id, depoAdi: d.ad }))].filter((y) => !yazili.has(y.depoId) && (y.depoId === null || !adli.has(y.depoId)));
+  return [{ depoId: null, depoAdi: null }, ...depolar.map((d) => ({ depoId: d.id, depoAdi: d.ad }))].filter((y) => !yazili.has(y.depoId) && !adli.has(y.depoId));
 }
 
 /** Bir yerin kartta yazılan rafları ve yazılmayanların sayısı */

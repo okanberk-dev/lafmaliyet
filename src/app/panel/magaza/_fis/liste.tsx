@@ -81,7 +81,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
     yeni
   );
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <PageHeader title={tm.baslik} path={yol} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${tm.listeAciklama}`} actions={eylem} />
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />

@@ -22,6 +22,8 @@
  * Her ekranda yatay taşma yok, düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok.
  *
  *   E2E_DATABASE_URL=postgres://localhost/lm_bolum_e2e npx tsx scripts/magaza-bolum-sayimi-e2e.ts
+ *
+ * `next build` yerine geliştirme sunucusuyla: E2E_GELISTIRME=1. Mağaza'nın kendi bölümleri ve bölüm adları: magaza-bolumleri-e2e.ts
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -42,6 +44,8 @@ const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
 const PORT = Number(process.env.E2E_PORT ?? 3932);
 const BASE = `http://localhost:${PORT}`;
 const EKRAN = process.env.E2E_EKRAN?.trim() || null;
+/** Derleme yerine `next dev`: sayfa ilk açılışta derlenir, süreler uzar */
+const GELISTIRME = process.env.E2E_GELISTIRME === "1";
 const SUBE = "e2e-bsayim";
 const SUBE_TR = "e2e-bsayim-tr";
 const EPOSTALAR = ["e2e-bsayim-mudur@ornek.test", "e2e-bsayim-p1@ornek.test", "e2e-bsayim-p2@ornek.test", "e2e-bsayim-tr@ornek.test"];
@@ -202,13 +206,26 @@ const bosKuyruk = (s: Sayfa) =>
     "kuyruk boşalmadı",
   );
 const birak = (s: Sayfa) => s.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+/**
+ * Sayfaya gelen son `n` tuşun ortalama ve en uzun aralığı (ms). Yüklü makinede tuşlar okuyucu hızının altına düşerse sayfa onları haklı
+ * olarak okutma saymaz (src/lib/barkod/algilayici.ts › ARALIK_UST_MS, KOPMA_MS): düşen denemede suçun kimde olduğu buradan okunur
+ */
+const tusAraligi = (s: Sayfa, n: number) =>
+  s.evaluate((k) => {
+    const l = ((window as unknown as { __tuslar?: number[] }).__tuslar ?? []).slice(-k);
+    const ara = l.slice(1).map((x, i) => x - l[i]);
+    return { ortalama: Math.round(ara.reduce((x, y) => x + y, 0) / Math.max(1, ara.length)), uzun: Math.round(Math.max(0, ...ara)) };
+  }, n);
 /** Okuyucu gibi: karakterler ve Enter; satır çizilene kadar */
 async function okut(s: Sayfa, kod: string, kez = 1): Promise<void> {
   for (let i = 0; i < kez; i++) {
     const once = await s.evaluate(() => window.__sayimCizim?.length ?? 0);
     await s.keyboard.type(kod, { delay: 4 });
     await s.keyboard.press("Enter");
-    await s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, once, { timeout: 10_000 });
+    const cizildi = await s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, once, { timeout: 10_000 }).then(() => true, () => false);
+    const { ortalama, uzun } = await tusAraligi(s, kod.length);
+    if (uzun >= 100 || ortalama > 35) console.log(`  ! tuşlar okuyucudan yavaş geldi (ortalama ${ortalama} ms, en uzun ${uzun} ms): makine yüklü, ${kod} bölünmüş ya da sayılmamış olabilir`);
+    if (!cizildi) throw new Error(`okutma çizilmedi: ${kod}, ${i + 1}. kez (tuş aralığı ortalama ${ortalama} ms, en uzun ${uzun} ms)`);
   }
 }
 async function duzen(s: Sayfa, ad: string, alan: string, turkce = false): Promise<void> {
@@ -228,7 +245,8 @@ async function duzen(s: Sayfa, ad: string, alan: string, turkce = false): Promis
 }
 
 function sunucuyuAc(env: Record<string, string>): ChildProcess {
-  const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT)], { cwd: root, env: { ...process.env, ...env, NODE_ENV: "production", PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), GELISTIRME ? "dev" : "start", "-p", String(PORT)], { cwd: root, env: { ...process.env, ...env, NODE_ENV: GELISTIRME ? "development" : "production", PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
+  p.stdout?.resume();
   p.stderr?.on("data", (d: Buffer) => {
     if (/error/i.test(d.toString())) process.stderr.write(`  [sunucu] ${d.toString().slice(0, 600)}`);
   });
@@ -266,7 +284,7 @@ async function main() {
 
   // Oturum imzası: sunucuyla aynı (rastgele, yazdırılmaz) anahtar
   const AUTH_SECRET = randomBytes(36).toString("base64url");
-  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: "production", DATABASE_URL: DB_URL });
+  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: GELISTIRME ? "development" : "production", DATABASE_URL: DB_URL });
   const req = createRequire(join(root, "scripts/x.js"));
   const sOnly = req.resolve("server-only");
   req.cache[sOnly] = { id: sOnly, filename: sOnly, loaded: true, exports: {} } as unknown as NodeJS.Module;
@@ -287,7 +305,7 @@ async function main() {
     await baglam.addCookies([{ name: session.SESSION_COOKIE, value: await session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv }), url: guvenli ? BASE.replace(/^http:/, "https:") : BASE, httpOnly: true, secure: guvenli, sameSite: "Lax" }]);
     const s = await baglam.newPage();
     s.on("pageerror", (e) => hatalar.push(`sayfa hatası (${k.name}): ${e.message}`));
-    await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; (${sahteKamera.toString()})();`);
+    await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; window.__tuslar = []; addEventListener("keydown", (e) => { if (e.key.length === 1) window.__tuslar.push(e.timeStamp); }, true); (${sahteKamera.toString()})();`);
     return { s, baglam };
   };
   const ekran = async (s: Sayfa, ad: string) => {
@@ -329,7 +347,13 @@ async function main() {
     await kasa.ozet();
     await kasaTr.ozet();
     sunucu = sunucuyuAc({ DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" });
-    await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, 60_000, "sunucu açılmadı");
+    await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, GELISTIRME ? 240_000 : 60_000, "sunucu açılmadı");
+    if (GELISTIRME) {
+      // Sayfalar baştan derlenir: denemenin süreleri derlemeyi beklemesin
+      const isin = await oturumlu(v.mudur, BILGISAYAR);
+      for (const yol of [`${DEPOLAR}/${v.depo.id}`, `${SAYIM}/yeni`, `${SAYIM}/1`, SAYIM, `${TASIMA}?depo=${v.depo.id}`]) await isin.s.goto(`${BASE}${yol}`, { waitUntil: "load", timeout: 240_000 });
+      await isin.baglam.close();
+    }
     console.log(`Sunucu ${BASE}, Chromium ${tarayici.version()}`);
 
     console.log("1. Aç (müdür, 1280 px)");
@@ -486,7 +510,8 @@ async function main() {
     await a.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
     await hazir(a.s);
     await a.s.waitForSelector(`[data-yeniden-urun='${v.urun[5]}']`, { timeout: 10_000 });
-    denetle((await varMi(a.s, "[data-bolum-sorusu]")) && !(await varMi(a.s, `[data-bolum-sorusu] [data-bolum-secenegi='${kafes}']`)), "sayılmadı denen bölüm seçili kalmaz ve sorulmaz");
+    denetle((await varMi(a.s, "[data-bolum-sorusu]")) && !(await varMi(a.s, `[data-bolum-sorusu] ul:not([data-eklenebilir-bolumler]) [data-bolum-secenegi='${kafes}']`)), "sayılmadı denen bölüm seçili kalmaz ve sorulmaz");
+    denetle(await varMi(a.s, `[data-bolum-sorusu] [data-eklenebilir-bolumler] [data-bolum-secenegi='${kafes}']`), "sayımda olmayan bölümler ayrı başlıkta");
     denetle(!/Shelf/.test(await metinOf(a.s, "[data-yeniden-sayilacaklar]")), "baştan sayılacak ürünün kayıtlı yeri yazılmaz");
     for (const [raf, n] of [[rafA, 2], [rafB, 3]]) {
       if (await varMi(a.s, "[data-bolum-sorusu]")) await a.s.click(`[data-bolum-sorusu] [data-bolum-secenegi='${raf}']`);

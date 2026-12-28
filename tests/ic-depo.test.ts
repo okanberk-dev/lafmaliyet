@@ -30,6 +30,7 @@ import {
   DEPO_YAZDIRILAMAZ,
   DEPO_YETKI_YOK,
   DEPO_YOK,
+  adAnahtari,
   depoAdlariAyni,
   depoBakiyeleriOku,
   depoKaydetSemasi,
@@ -81,17 +82,29 @@ test("ayrılmış ad: satış alanının iki dildeki adı depoya verilmez (büy�
   for (const ad of ["Mağaza arkası", "Depo", "Shop"]) assert.ok(!ayrilmisAdMi(ad), ad);
 });
 
-test("depo adlarının karşılaştırılması: büyük-küçük harf ve boşluk ayrımsız, Türkçe ve genel küçük harfle", () => {
+test("depo ve bölüm adlarının karşılaştırılması: büyük-küçük harf, I, İ, ı, i ve boşluk ayrımsız", () => {
   for (const [a, b] of [
     ["Üst raf", "ÜST RAF"],
     ["Arka  depo", " arka depo"],
     ["INDIGO", "indigo"],
     ["IŞIK", "ışık"],
     ["İç depo", "iç depo"],
-  ]) assert.ok(depoAdlariAyni(a, b), `${a} = ${b}`);
+    // I, İ, ı ve i ayrı harf sayılmaz: veritabanının dizini de (dili ne olursa olsun) saymayabilir
+    ["KAPI İÇİ", "kapi içi"],
+    ["Altı", "ALTI"],
+    ["Altı", "Alti"],
+    ["İndirim", "I\u0307ndirim"],
+    ["Straße", "STRASSE"],
+    ["ΟΔΟΣ", "οδος"],
+  ]) {
+    assert.ok(depoAdlariAyni(a, b), `${a} = ${b}`);
+    assert.equal(adAnahtari(a), adAnahtari(b));
+  }
   for (const [a, b] of [
     ["Raf 1", "Raf 2"],
     ["Arka depo", "Arkadepo"],
+    ["Uç", "Uc"],
+    ["Ön", "On"],
   ]) assert.ok(!depoAdlariAyni(a, b), `${a} ≠ ${b}`);
 });
 

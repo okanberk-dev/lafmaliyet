@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, isNull, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -181,13 +181,17 @@ describe("depodaki malı bölümlere hızlı ayırma, veritabanında", { skip: !
     await red(y.bolumleriEkle(kisi.mudur, "nairobi", depo, { adlar: Array.from({ length: BOLUM_SAYISI_EN_COK }, (_, i) => `Raf ${i + 1}`) }, db), BOLUM_COK);
     for (const adlar of [["İyi", "x".repeat(41)], ["İyi", "  "], [], "İyi", undefined, ["İyi", 5]]) await red(y.bolumleriEkle(kisi.mudur, "nairobi", depo, { adlar }, db), /./);
     await red(y.bolumleriEkle(kisi.mudur, "nairobi", depo, { adlar: ["İyi"], fazla: 1 }, db), /./);
-    for (const id of [mombasaDeposu, 999_999, "1", null]) await red(y.bolumleriEkle(kisi.mudur, "nairobi", id, { adlar: ["İyi"] }, db), DEPO_YOK);
+    for (const id of [mombasaDeposu, 999_999, "1", 0, undefined]) await red(y.bolumleriEkle(kisi.mudur, "nairobi", id, { adlar: ["İyi"] }, db), DEPO_YOK);
     for (const kim of [kisi.personel, kisi.subesiz, kisi.mombasaMuduru]) await red(y.bolumleriEkle(kim, "nairobi", depo, { adlar: ["İyi"] }, db), /./);
     await red(y.bolumleriEkle(kisi.ana, "kafe", depo, { adlar: ["İyi"] }, db), /./);
     await db.update(s.branches).set({ features: MAGAZA.features.filter((f) => f !== "icdepo") }).where(eq(s.branches.id, "nairobi"));
     await red(y.bolumleriEkle(kisi.mudur, "nairobi", depo, { adlar: ["İyi"] }, db), DEPO_KAPALI);
     await db.update(s.branches).set({ features: MAGAZA.features }).where(eq(s.branches.id, "nairobi"));
     assert.equal(await say2(), 1);
+    // Deposuz: Mağaza'nın kendi bölümleri, deponunkilere karışmaz
+    await y.bolumleriEkle(kisi.mudur, "nairobi", null, { adlar: ["Koridor 1"] }, db);
+    assert.equal(await say2(), 1);
+    assert.deepEqual((await db.select({ ad: s.magazaDepoBolumleri.ad }).from(s.magazaDepoBolumleri).where(isNull(s.magazaDepoBolumleri.depoId))).map((b) => b.ad), ["Koridor 1"]);
     await d.depoArsivle(kisi.mudur, "nairobi", depo, db);
     await red(y.bolumleriEkle(kisi.mudur, "nairobi", depo, { adlar: ["İyi"] }, db), DEPO_ARSIVDE);
   });

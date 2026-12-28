@@ -53,7 +53,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const barkod = typeof ham === "string" ? (barkodYaz(ham.slice(0, 80)) ?? "") : "";
   const [agac, azVarsayilan] = await Promise.all([katalogAgaci(k.kisi, k.sube.id, "hepsi"), magazaAzVarsayilani(k.kisi, k.sube.id)]);
   return (
-    <DilKoku dil={k.b.dil}>
+    <DilKoku dil={k.b.dil} saatDilimi={k.b.saatDilimi}>
       <div lang={k.b.dil}>
         <Link href={MAGAZA_URUNLER_YOLU} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-mute hover:text-ink">
           <ChevronLeft size={16} aria-hidden="true" />

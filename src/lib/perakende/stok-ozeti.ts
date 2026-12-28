@@ -22,6 +22,7 @@ import { azKalan, gecerliAzEsigi } from "./az-kalan";
 import { bolumSorgusu, type BolumPayi, type BolumSuzgeci } from "./depo-bolumu";
 import { yerSorgusu, type YerSecimi } from "./ic-depo";
 import type { UrunNiteligi } from "./katalog";
+import type { MagazaDagilimi } from "./magaza-bolumleri";
 import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
 
 /** Ekranın süzgeçleri: tümü, az kalan (./az-kalan.ts), tükenen (miktar sıfır), eksiye düşen */
@@ -101,6 +102,8 @@ export interface StokOzetiSatiri {
   deger?: SatirDegeri;
   /** Yalnız bölümü olan depo seçiliyken: miktarın bölümlere dağılımı (toplamı `miktar`) */
   bolumler?: BolumPayi[];
+  /** Yalnız Mağaza'nın bölümü varken ve Mağaza gösterilirken: miktarın bölümlerin son sayımıyla dağılımı */
+  magaza?: MagazaDagilimi;
 }
 
 export interface StokSayaclari {
@@ -164,10 +167,10 @@ export interface StokOzetiEkranVerisi {
   yer: "tumu" | YerSecimi;
   yerler: { id: number | null; ad: string; arsiv: boolean }[];
   /**
-   * Yalnız bölümü olan depo seçiliyken: gösterilen bölüm (hepsi, Bölümsüz `null`, bölüm) ve seçilebilecek bölümler. Deneme
+   * Yalnız bölümü olan yer gösterilirken: gösterilen bölüm (hepsi, Bölümsüz ya da henüz bir bölümde sayılmayan `null`, bölüm) ve seçilebilecek bölümler. Deneme
    * özetinde liste boş ve `deneme` (deneme stoğu bölümlere ayrılmaz)
    */
-  bolum?: { secili: BolumSuzgeci; bolumler: { id: number; ad: string; arsiv: boolean }[]; deneme?: true };
+  bolum?: { secili: BolumSuzgeci; bolumler: { id: number; ad: string; arsiv: boolean }[]; /** Mağaza'nın bölümleri */ magaza?: true; deneme?: true };
 }
 
 /**
@@ -254,8 +257,8 @@ export function stokOzetiAdresi(taban: string, p: { q?: string | null; suzgec?: 
   if (p.sayfa && p.sayfa > 1) u.set("sayfa", String(p.sayfa));
   const yer = p.yer === undefined ? null : yerSorgusu(p.yer);
   if (yer) u.set("yer", yer);
-  // Bölüm yalnız seçili deponun içindedir
-  const bolum = typeof p.yer === "number" && p.bolum !== undefined ? bolumSorgusu(p.bolum) : null;
+  // Bölüm gösterilen yerin içindedir; yer seçimi olmayan mağazada Mağaza'nın
+  const bolum = p.bolum !== undefined ? bolumSorgusu(p.bolum) : null;
   if (bolum) u.set("bolum", bolum);
   const s = u.toString();
   return s ? `${taban}?${s}` : taban;

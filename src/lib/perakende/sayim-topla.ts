@@ -1,0 +1,560 @@
+/**
+ * Önceki sayımların toplanması (docs/MAGAZA-STOK.md › Önceki sayımları toplama): aynı yerin seçilen eski sayımlarının her biri bir
+ * bölüm olur, stok bölümlerin toplamına getirilir. Hangi sayım seçilebilir, adlar hangi bölüme gider, kişiye ne sorulur, bir ürünün
+ * eski satırlarından hesabın olayları nasıl kurulur ve önizleme neyi listeler, hepsi burada; adedin hesabı ./yer-toplami.ts'te.
+ *
+ * Eski sayımlar yalnız okunur. Yazılan fark bugünkü stoktan bağımsızdır: yeni toplam = kasanın o anki stoğu + fark. Hareketin hangi
+ * bölümden olduğu bilinmiyorsa olabilecek en azı yazılır, ürün en çoğuyla listelenir.
+ *
+ * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır. Veri katmanı src/server/perakende/sayim-topla.ts
+ */
+
+import { z } from "zod";
+
+import { bolumAdiKarari, type AdliBolum } from "./bolum-adi";
+import { bolumSonucu, type BolumHesabi, type HesapBolumu, type ToplamaCevaplari } from "./bolum-sayimi";
+import { adAnahtari, depoAdlariAyni } from "./ic-depo";
+import { BELGE_SATIR_EN_COK } from "./stok-belgesi";
+import { satirinBulunani, toplamaHesabi, type ArsivOlayi, type Bulunan, type SayimOlayi, type YerDurumu } from "./yer-toplami";
+
+// ---------------------------------------------------------------- Kişinin seçimi
+
+const kimlik = z.number().int().positive().max(2_147_483_647);
+const LISTE_EN_COK = 200;
+export const toplamaSemasi = z
+  .object({
+    /** Toplanan sayımlar ve bölüm adları */
+    secilen: z.array(z.object({ belge: kimlik, ad: z.string().max(200) }).strict()).max(LISTE_EN_COK),
+    /** "Aynı yer iki kez mi sayıldı?" */
+    ayni: z.array(z.tuple([kimlik, kimlik, z.enum(["ayni", "ayri"])])).max(LISTE_EN_COK).default([]),
+    /** Sayımdan sonraki düzeltme fişleri: sayımda eksik kalanın yerine girilmiş ya da gelen mal */
+    fisler: z.array(z.tuple([kimlik, z.enum(["yerine", "gelen"])])).max(1000).default([]),
+    /** Seçilmeyen, sonraki sayımlar */
+    secilmeyen: z.array(z.tuple([kimlik, z.enum(["gecerli", "yoksay"])])).max(LISTE_EN_COK).default([]),
+  })
+  .strict();
+export type ToplamaGirdisi = z.output<typeof toplamaSemasi>;
+
+// ---------------------------------------------------------------- Hangi sayım seçilebilir
+
+export interface AdaySayim {
+  id: number;
+  durum: string;
+  kapsam: string | null;
+  egitim: boolean | null;
+  /** Kasa sayımın farkını yanıtladı ve yanıt duruyor */
+  yanit: boolean;
+  bolumSayimi: boolean;
+  /** Önceki bir toplama */
+  toplama: boolean;
+  /** Tam ya da kategori sayımı ama okutmaları bölümlü: bölümleri zaten var */
+  bolumlu: boolean;
+}
+
+export type SecilmezNedeni = "sayiliyor" | "kasada" | "incelemede" | "onaylandi" | "deneme" | "yanitsiz" | "bolum" | "toplama" | "bolumlu";
+export type SayimSecimi = { secilir: true; stoksuz: boolean; kategori: boolean } | { secilir: false; neden: SecilmezNedeni };
+
+/** Açık sayım önce kendi yolunda biter; kasanın yanıtı olmayan sayımın o anki stoğu bilinmez */
+export function sayimSecilir(x: AdaySayim): SayimSecimi {
+  if (x.durum === "sayiliyor" || x.durum === "kasada" || x.durum === "incelemede" || x.durum === "onaylandi") return { secilir: false, neden: x.durum };
+  if (x.toplama) return { secilir: false, neden: "toplama" };
+  if (x.bolumSayimi) return { secilir: false, neden: "bolum" };
+  if (x.egitim === true) return { secilir: false, neden: "deneme" };
+  if (!x.yanit) return { secilir: false, neden: "yanitsiz" };
+  if (x.bolumlu) return { secilir: false, neden: "bolumlu" };
+  return { secilir: true, stoksuz: x.durum !== "uygulandi", kategori: x.kapsam !== "tam" };
+}
+
+/** Başta işaretli gelen sayımın yaşı */
+export const ISARETLI_GUN = 60;
+export function bastaIsaretli(x: AdaySayim, an: number, simdi: number): boolean {
+  const s = sayimSecilir(x);
+  return s.secilir && !s.stoksuz && !s.kategori && simdi - an <= ISARETLI_GUN * 86_400_000;
+}
+
+// ---------------------------------------------------------------- Adlar
+
+/**
+ * Satırların başlangıç adları: önceki toplamada bölüm olan sayım o bölümün bugünkü adıyla, öbürleri sırasının adıyla ("1. bölüm").
+ * Kullanılan ad verilmez: iki sayım kendiliğinden aynı bölüme düşmez
+ */
+export function varsayilanAdlar(l: readonly number[], o: { once: ReadonlyMap<number, string>; dolu: readonly string[]; ad: (n: number) => string }): Map<number, string> {
+  const dolu = [...o.dolu, ...o.once.values()];
+  return new Map(
+    l.map((id, i) => {
+      const once = o.once.get(id);
+      if (once !== undefined) return [id, once];
+      let n = i + 1;
+      while (dolu.some((x) => depoAdlariAyni(x, o.ad(n)))) n++;
+      dolu.push(o.ad(n));
+      return [id, o.ad(n)];
+    }),
+  );
+}
+
+export type AdHatasi = "bos" | "uzun" | "ayrilmis" | "karakter" | "barkod";
+export interface CozulenAdlar {
+  /** Sayım → bölümü: kayıtlı bölümün kimliği ya da toplarken açılacak yeni bölümün eksi sırası */
+  bolumler: Map<number, number>;
+  yeni: { id: number; ad: string }[];
+  hatalar: Map<number, AdHatasi>;
+}
+
+/** Aynı ad aynı bölümdür; arşivdeki ad geri alınır. Benzer ad sorulmaz: ekranda yazan ad geçerlidir */
+export function adlariCoz(secilen: ToplamaGirdisi["secilen"], kayitli: readonly AdliBolum[]): CozulenAdlar {
+  const out: CozulenAdlar = { bolumler: new Map(), yeni: [], hatalar: new Map() };
+  for (const x of secilen) {
+    const k = bolumAdiKarari(x.ad, [...kayitli, ...out.yeni], { ayri: true });
+    if (k.durum === "hata") out.hatalar.set(x.belge, k.neden);
+    else if (k.durum === "yeni") {
+      const id = -1 - out.yeni.length;
+      out.yeni.push({ id, ad: k.ad });
+      out.bolumler.set(x.belge, id);
+    } else out.bolumler.set(x.belge, k.bolum.id);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Aynı yer iki kez mi sayıldı
+
+export const AYNI_YER_EN_AZ = 10;
+export const AYNI_YER_ORANI = 0.6;
+/** Küçük sayımlarda: küçüğünün neredeyse hepsi öbüründe; ortakların adetleri de aynıysa yarısı yeter */
+const AYNI_YER_KUCUK_ORANI = 0.75;
+const AYNI_ADET_ORANI = 0.5;
+
+export interface AyniYer {
+  eski: number;
+  yeni: number;
+  /** İkisinde de bulunan ürün */
+  ortak: number;
+}
+
+/**
+ * Ayrı adla seçilen ama büyük ölçüde aynı ürünleri bulan sayımlar: küçüğünün en az %60'ı ve en az 10 ürün; daha azında en az iki
+ * ortak üründe küçüğünün dörtte üçü ya da adetleri de aynıysa yarısı. Tek ortak ürün (havlu 5, sonra 4) sorulmaz: ürün iki bölümde
+ * durabilir. Sayım başına en çok bir soru, kendinden sonrakilerin en benzeriyle. `l` eskiden yeniye, `urunler`: ürün → adet
+ */
+export function ayniYerler(l: readonly { id: number; bolum: number | undefined; urunler: ReadonlyMap<number, number> }[]): AyniYer[] {
+  return l.flatMap((x, i) => {
+    const adaylar = l.slice(i + 1).flatMap((y) => {
+      if (x.bolum !== undefined && x.bolum === y.bolum) return [];
+      let [ortak, ayniAdet] = [0, 0];
+      for (const [u, n] of x.urunler) {
+        const m = y.urunler.get(u);
+        if (m === undefined) continue;
+        ortak++;
+        if (m === n) ayniAdet++;
+      }
+      const oran = ortak / Math.max(1, Math.min(x.urunler.size, y.urunler.size));
+      return ortak > 1 && oran >= (ayniAdet === ortak ? AYNI_ADET_ORANI : ortak >= AYNI_YER_EN_AZ ? AYNI_YER_ORANI : AYNI_YER_KUCUK_ORANI) ? [{ eski: x.id, yeni: y.id, ortak, oran }] : [];
+    });
+    adaylar.sort((a, b) => b.oran - a.oran || b.ortak - a.ortak || a.yeni - b.yeni);
+    return adaylar.slice(0, 1).map(({ oran: _oran, ...y }) => (void _oran, y));
+  });
+}
+
+/** "Aynı yer" denen eski sayım yenisinin bölümünü alır; üç sayım zincirlenirse hepsi en yenisininkini */
+export function ayniYerleriBirlestir(bolumler: ReadonlyMap<number, number>, sorular: readonly AyniYer[], ayni: ToplamaGirdisi["ayni"]): Map<number, number> {
+  const out = new Map(bolumler);
+  for (const x of [...sorular].sort((a, b) => b.eski - a.eski)) {
+    if (!ayni.some(([e, y, cevap]) => e === x.eski && y === x.yeni && cevap === "ayni")) continue;
+    const bolum = out.get(x.yeni);
+    if (bolum !== undefined) out.set(x.eski, bolum);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Bir ürünün hesabı
+
+/** Yerin bir sayımı, hesabın gözüyle */
+export interface ToplamaSayimi {
+  id: number;
+  tur: "duz" | "bolumlu" | "bolum" | "toplama";
+  kapsam: "tam" | "kategori";
+  /** Kategori sayımının ürünleri */
+  kapsamUrunler?: ReadonlySet<number>;
+  /** Sayılmayanlar sıfırlandı */
+  sifirla: boolean;
+  uygulandi: number | null;
+  /** Kasanın farkı yanıtladığı an */
+  yanit: number;
+  /** İlk okutma ve bitiş */
+  bas: number;
+  bitti: number;
+  /** Seçildi: bu bölüm oldu */
+  secilen?: number;
+  /** Bölüm sayımının hesaba giren bölümleri */
+  giren?: readonly number[];
+}
+
+/** Ürünün bir sayımdaki satırı */
+export interface ToplamaSatiri {
+  sayilan: number;
+  ilk: number | null;
+  sayilmadi: boolean;
+  kasadaYok: boolean;
+  ret: boolean;
+  uygulanmadi: string | null;
+  /** Kasanın o anda beklediği */
+  beklenen: number | null;
+  fark: number | null;
+  hareket: boolean;
+  hesap?: BolumHesabi | null;
+  /** Bölümlü okutmaları */
+  adli?: readonly (readonly [bolumId: number, adet: number])[];
+}
+
+/** Yere giren (artı) ya da yerden çıkan mal belgesi */
+export interface ToplamaMali {
+  belge: number;
+  an: number;
+  uygulandi: number;
+  n: number;
+  /** Düzeltme fişi: sayımda eksik kalanın yerine girilmiş olabilir, kişiye sorulur */
+  duzeltme: boolean;
+}
+
+export type ToplanmamaNedeni = "barkod" | "kasada_yok" | "karisti" | "adetsiz" | "ortak" | "gecerli" | "sira" | "depo_bolumu" | "eksi" | "onceki";
+export type SupheNedeni = "satis" | "cikis" | "mal" | "sayarken" | "sayimda_mal" | "ayni_yer";
+
+export interface ToplananUrun {
+  urunId: number;
+  durum: YerDurumu;
+  /** Stoğa yazılacak değişim ve olabilecek en çoğu */
+  fark: number;
+  enCok: number;
+  emin: boolean;
+  /** Emin değilse nedenleri */
+  nedenler: SupheNedeni[];
+  /** Son sayımın anı: ondan sonraki mal belgeleri satırın penceresidir */
+  son: number;
+  /** Aynı yerin yeni sayımında bulunmadı, eskisindeki adedi kaldı */
+  ayniYer?: { yeni: number; eski: number };
+}
+
+const yazildi = (r: ToplamaSatiri) => !r.kasadaYok && !r.ret && r.uygulanmadi === null && r.fark !== null;
+
+function bolumSayimininBuldugu(h: BolumHesabi): Bulunan | null {
+  if (h.yer) return satirinBulunani({ ...h, yer: h.yer });
+  const r = bolumSonucu(h, h.cevap ?? {});
+  return r.durum === "tamam" ? { sayilan: r.sonra } : null;
+}
+
+const YOK: ReadonlySet<number> = new Set();
+/** Verilen pencerede (bas, son] yere giren ve çıkan mal; `yerine`: sayımın yerine girildiği söylenen fişler, giriş sayılmaz */
+export function malPenceresi(mallar: readonly ToplamaMali[], bas: number, son: number, yerine: ReadonlySet<number>): { giris: number; cikis: number; duzeltme: number } {
+  const p = { giris: 0, cikis: 0, duzeltme: 0 };
+  for (const m of mallar) {
+    if (m.an <= bas || m.an > son) continue;
+    if (m.n < 0) p.cikis -= m.n;
+    else if (yerine.has(m.belge)) p.duzeltme += m.n;
+    else p.giris += m.n;
+  }
+  return p;
+}
+
+/** Seçilmeyen sayım bu ürünün toplamını yazdı: geçerli mi yoksa yanlış mıydı, kişi söyler. Bölümlerini kendi söyleyen sayım sorulmaz */
+export function secilmeyenTutar(x: ToplamaSayimi, r: ToplamaSatiri): boolean {
+  if (x.uygulandi === null || x.secilen !== undefined || (x.tur !== "duz" && x.tur !== "bolumlu") || r.beklenen === null) return false;
+  if (r.sayilmadi) return x.tur === "duz" && x.sifirla && !r.kasadaYok && !r.ret && r.uygulanmadi === null;
+  return yazildi(r) && !(x.tur === "bolumlu" && r.adli?.length);
+}
+
+/**
+ * Ürünün yerdeki bütün sayımlarından toplaması. `sayimlar` belge sırasıyla; `ilk`: seçilenlerin ilki. Hiçbir seçilen sayımda
+ * bulunmadıysa null: stoğu değişmez.
+ *
+ * Seçilen sayımın kapsamında olup okutulmayan ürünün o bölümdeki adedi 0'dır: yer gezildi, ürün orada yoktu. Kasa beklediği her
+ * okutulmayanı bildirir; satırı yoksa beklediği 0'dı
+ */
+export function urunuTopla(
+  urunId: number,
+  g: {
+    sayimlar: readonly ToplamaSayimi[];
+    satirlar: ReadonlyMap<number, ToplamaSatiri>;
+    mallar: readonly ToplamaMali[];
+    yerine: ReadonlySet<number>;
+    yoksay: ReadonlySet<number>;
+    ilk: number;
+    /** Ürünün malı varken arşivlenen bölümler, an sırasıyla */
+    arsivler?: readonly ArsivOlayi[];
+  },
+): ToplananUrun | { neden: ToplanmamaNedeni; belge?: number } | null {
+  type Olay = Pick<SayimOlayi, "an" | "beklenen" | "fark" | "bulunan" | "secili" | "supheli" | "yerlesim"> & { kasadaYok?: true };
+  const olaylar: Olay[] = [];
+  /** Seçilen sayımların bölümde bulduğu, hâlâ geçerli adet: bölüm → sayım */
+  const tutan = new Map<number, number>();
+  const nedenler = new Set<SupheNedeni>();
+  let ayniYer: (NonNullable<ToplananUrun["ayniYer"]> & { bolum: number }) | undefined;
+  /** Kasa önceki toplamada bu ürünü tanımadı ve sonra da tanıdığı görülmedi */
+  let taninmadi = false;
+  const arsivler = g.arsivler ?? [];
+  let arsiv = 0;
+
+  for (const x of g.sayimlar) {
+    const r = g.satirlar.get(x.id);
+    // Arşivlenen bölüm boşalmıştır; "aynı yer" kuşkusu yine de sürer
+    for (; arsivler[arsiv]?.[1] < ((!r?.sayilmadi && r?.ilk) || x.bitti); arsiv++) if (ayniYer?.bolum !== arsivler[arsiv][0]) tutan.delete(arsivler[arsiv][0]);
+    if (r) taninmadi = r.kasadaYok ? taninmadi || x.tur === "toplama" : taninmadi && r.beklenen === null;
+    if (x.secilen !== undefined) {
+      const bolum = x.secilen;
+      if (r && !r.sayilmadi) {
+        if (r.ret || r.uygulanmadi === "hizmet" || (!r.kasadaYok && r.beklenen === null)) return { neden: "kasada_yok" };
+        if (!r.kasadaYok && r.fark === null) return { neden: "karisti" };
+        const an = r.ilk ?? x.bitti;
+        const sayimda = g.mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
+        // Kasanın yanıtı, sayımdan önceki bu belgeyi henüz bilmiyordu
+        const gec = g.mallar.some((m) => m.an <= an && m.uygulandi > (x.uygulandi ?? x.yanit));
+        if (r.hareket) nedenler.add("sayarken");
+        if (sayimda || gec) nedenler.add("sayimda_mal");
+        olaylar.push({
+          an,
+          beklenen: r.kasadaYok ? 0 : r.beklenen!,
+          fark: x.uygulandi !== null && yazildi(r) ? r.fark! : 0,
+          bulunan: { sayilan: [[bolum, r.sayilan]] },
+          secili: true,
+          ...(r.hareket || sayimda || gec ? { supheli: true as const } : {}),
+          ...(r.kasadaYok ? { kasadaYok: true as const } : {}),
+        });
+        if (r.sayilan > 0) tutan.set(bolum, x.id);
+        else tutan.delete(bolum);
+        continue;
+      }
+      if (!r && x.kapsam === "kategori" && !x.kapsamUrunler?.has(urunId)) continue;
+      const sifirlandi = !!r && x.uygulandi !== null && x.sifirla && r.uygulanmadi === null && !r.kasadaYok && !r.ret;
+      const eski = tutan.get(bolum);
+      const kalir = eski !== undefined && !sifirlandi;
+      if (kalir) ayniYer = { yeni: x.id, eski, bolum };
+      const sayimda = g.mallar.some((m) => m.an > x.bas && m.an <= x.bitti);
+      if (sayimda) nedenler.add("sayimda_mal");
+      const beklenen = r?.beklenen ?? 0;
+      olaylar.push({ an: x.bitti, beklenen, fark: sifirlandi ? -beklenen : 0, bulunan: kalir ? null : { sayilan: [[bolum, 0]] }, secili: true, ...(sayimda ? { supheli: true as const } : {}) });
+      if (!kalir) tutan.delete(bolum);
+      continue;
+    }
+    if (x.uygulandi === null) continue;
+    if (x.tur === "bolum") {
+      // Aynı bölüm sonradan sayıldı, ürün orada bulunmadı; satırı ürünü o bölümde aramadı
+      const bolum = x.giren?.find((id) => tutan.has(id) && !r?.hesap?.bolumler.some((y) => y.id === id));
+      if (bolum !== undefined) ayniYer = { yeni: x.id, eski: tutan.get(bolum)!, bolum };
+    }
+    if (!r) continue;
+    if (x.id > g.ilk && !g.yoksay.has(x.id) && secilmeyenTutar(x, r)) return { neden: "gecerli", belge: x.id };
+    if (x.tur === "bolumlu" && (r.sayilmadi ? x.sifirla : r.adli?.length)) tutan.clear();
+    if (r.sayilmadi) {
+      if (!x.sifirla || r.kasadaYok || r.ret || r.uygulanmadi !== null || r.beklenen === null) continue;
+      olaylar.push({ an: x.bitti, beklenen: r.beklenen, fark: -r.beklenen, bulunan: null, ...(x.tur === "bolumlu" ? { yerlesim: [] } : {}) });
+      continue;
+    }
+    if (!yazildi(r) || r.beklenen === null) continue;
+    const an = r.ilk ?? x.bitti;
+    const olay = { an, beklenen: r.beklenen, fark: r.fark! };
+    if (x.tur === "toplama") olaylar.push({ ...olay, bulunan: null });
+    else if (x.tur === "bolum") {
+      const bulunan = r.hesap ? bolumSayimininBuldugu(r.hesap) : null;
+      olaylar.push({ ...olay, bulunan });
+      for (const [id] of bulunan?.sayilan ?? []) tutan.delete(id);
+    } else if (x.tur === "bolumlu" && r.adli?.length) olaylar.push({ ...olay, bulunan: null, yerlesim: r.adli.map(([id, n]) => [id, n]) });
+    else olaylar.push({ ...olay, bulunan: null });
+  }
+
+  if (!olaylar.some((o) => o.secili)) return null;
+  if (taninmadi) return { neden: "kasada_yok" };
+  if (olaylar.some((o, i) => i > 0 && o.an < olaylar[i - 1].an)) return olaylar.some((o) => o.bulunan?.sayilan.some((x) => x[1] > 0)) ? { neden: "sira" } : null;
+
+  const ilkSecili = olaylar.findIndex((o) => o.secili);
+  const tam = olaylar.map((o, i): SayimOlayi => {
+    const p = i ? malPenceresi(g.mallar, olaylar[i - 1].an, o.an, i > ilkSecili ? g.yerine : YOK) : { giris: 0, cikis: 0, duzeltme: 0 };
+    return { ...o, ...p };
+  });
+  for (const [i, o] of olaylar.entries()) {
+    if (!o.kasadaYok) continue;
+    const sonra = tam[i + 1];
+    // Ürün sonradan kasaya geldiyse o günkü stoğu 0'dı; arada başka hareketi varsa ya da hiç gelmediyse bilinmez
+    if (!sonra || (!olaylar[i + 1].kasadaYok && sonra.beklenen - sonra.duzeltme - sonra.giris + sonra.cikis !== 0)) return { neden: "kasada_yok" };
+  }
+  const son = olaylar.at(-1)!.an;
+  const h = toplamaHesabi(tam, malPenceresi(g.mallar, son, Infinity, g.yerine).duzeltme, arsivler);
+  if (!h) return null;
+  // O bölüm sonradan yeniden bulunduysa eski adet artık geçerli değildir
+  if (ayniYer && tutan.get(ayniYer.bolum) !== ayniYer.eski) ayniYer = undefined;
+  if (ayniYer) nedenler.add("ayni_yer");
+  const emin = h.emin && !ayniYer;
+  if (h.fark !== h.enCok) {
+    for (let i = ilkSecili + 1; i < tam.length; i++) {
+      const [once, o] = [tam[i - 1], tam[i]];
+      const kasa = o.beklenen - o.duzeltme - once.beklenen - once.fark - o.giris + o.cikis;
+      if (kasa < 0) nedenler.add("satis");
+      if (o.cikis > 0) nedenler.add("cikis");
+      if (kasa > 0 || o.giris > 0) nedenler.add("mal");
+    }
+  }
+  return { urunId, durum: h.durum, fark: h.fark, enCok: h.enCok, emin, nedenler: emin ? [] : [...nedenler], son, ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
+}
+
+// ---------------------------------------------------------------- Yazılacak satırlar
+
+/** Yazılacak bir şey var mı: stok ya da bölümlerin kaydı değişiyor */
+export function toplamaDegistirir(x: Pick<ToplananUrun, "fark" | "durum">, kayitli: ReadonlyMap<number, number>): boolean {
+  if (x.fark !== 0) return true;
+  const yeni = new Map(x.durum.bolumler.map(([id, n]) => [id, n]));
+  return [...new Set([...yeni.keys(), ...kayitli.keys()])].some((id) => (yeni.get(id) ?? 0) !== (kayitli.get(id) ?? 0));
+}
+
+/** Belge sınırına sığanlar: önce stoğu değişenler. `kalan` için bir kez daha toplanır */
+export function sigdir<T extends Pick<ToplananUrun, "urunId" | "fark">>(l: readonly T[], enCok = BELGE_SATIR_EN_COK): { giren: T[]; kalan: number } {
+  const sirali = [...l].sort((a, b) => Number(a.fark === 0) - Number(b.fark === 0) || a.urunId - b.urunId);
+  return { giren: sirali.slice(0, enCok), kalan: Math.max(0, sirali.length - enCok) };
+}
+
+/** O günden bu yana arşivlenen bölümlerin malı "henüz bir bölümde sayılmadı" olur; toplam değişmez */
+export function arsivdenCikar<T extends Pick<ToplananUrun, "durum">>(x: T, arsiv: ReadonlySet<number>, an: number): T {
+  const cikan = x.durum.bolumler.filter(([id]) => arsiv.has(id));
+  if (!cikan.length) return x;
+  return { ...x, durum: { ...x.durum, bolumler: x.durum.bolumler.filter(([id]) => !arsiv.has(id)), acik: [...x.durum.acik, ...cikan.map(([, n]): [number, number] => [an, n])] } };
+}
+
+/**
+ * Belgenin satırı: bölümlerin hepsi eski sayımlardan, kasanın T'de beklediği adet yanıtıyla gelir. `kayitli`: bölümlerin bugünkü
+ * kaydı; `kimlik`: yeni açılan bölümler
+ */
+export function belgeSatiri(
+  x: Pick<ToplananUrun, "urunId" | "durum" | "enCok">,
+  g: { an: number; kayitli: ReadonlyMap<number, number>; giris: number; cikis: number; kimlik: ReadonlyMap<number, number> },
+): { urunId: number; sayilan: number; hesap: BolumHesabi } {
+  const bolumler = x.durum.bolumler.map(([id, n, an]): [number, number, number] => [g.kimlik.get(id) ?? id, n, an]);
+  bolumler.sort((a, b) => a[0] - b[0]);
+  const yeni = new Map(bolumler.map(([id, n]) => [id, n]));
+  const hesapta: HesapBolumu[] = [...new Set([...yeni.keys(), ...g.kayitli.keys()])]
+    .sort((a, b) => a - b)
+    .flatMap((id) => {
+      const n = yeni.get(id);
+      const kayitli = Math.max(0, g.kayitli.get(id) ?? 0);
+      return n === undefined && !kayitli ? [] : [{ id, sayilan: n ?? null, ilk: g.an, kayitli, mal: n ?? 0 }];
+    });
+  return {
+    urunId: x.urunId,
+    sayilan: bolumler.reduce((a, y) => a + y[1], 0),
+    hesap: {
+      an: g.an,
+      beklenen: null,
+      adli: [...g.kayitli.values()].reduce((a, n) => a + n, 0),
+      adsiz: false,
+      adsizBastan: false,
+      belgeToplami: 0,
+      bolumler: hesapta,
+      oteki: [],
+      yer: { durum: { kitap: x.durum.kitap, bolumler, acik: x.durum.acik }, giris: g.giris, cikis: g.cikis, toplama: { enCok: x.enCok } },
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Önizleme
+
+export interface OnizlemeSayilari {
+  urun: number;
+  artan: number;
+  artanAdet: number;
+  azalan: number;
+  azalanAdet: number;
+  ayni: number;
+}
+export function onizlemeSayilari(l: readonly Pick<ToplananUrun, "fark">[]): OnizlemeSayilari {
+  const t: OnizlemeSayilari = { urun: l.length, artan: 0, artanAdet: 0, azalan: 0, azalanAdet: 0, ayni: 0 };
+  for (const { fark } of l) {
+    if (fark > 0) {
+      t.artan++;
+      t.artanAdet += fark;
+    } else if (fark < 0) {
+      t.azalan++;
+      t.azalanAdet -= fark;
+    } else t.ayni++;
+  }
+  return t;
+}
+
+export type SupheGrubu = "cok" | "tek" | "sayarken" | "ayni_yer";
+/**
+ * Emin olunmayan ürünün önizlemedeki grubu: birden çok bölümde bulunan açık durur, tek bölümdeki büyük olasılıkla doğrudur. Aralığı
+ * hesaplanamayan (sayılırken satılan ya da taşınan) ürünün en azı ve en çoğu yoktur
+ */
+export function supheGrubu(x: Pick<ToplananUrun, "emin" | "durum" | "ayniYer" | "fark" | "enCok">): SupheGrubu | null {
+  if (x.emin) return null;
+  if (x.ayniYer) return "ayni_yer";
+  if (x.fark === x.enCok) return "sayarken";
+  return x.durum.bolumler.length > 1 ? "cok" : "tek";
+}
+
+/** Ekrandaki bir ürünün satırı: bölümler + sonradan çıkan ve gelen = toplam; toplam = bugünkü stok + fark */
+export function onizlemeRakamlari(x: Pick<ToplananUrun, "fark" | "enCok" | "durum">, bugun: number | null): { bolumde: number; sonra: number | null; toplam: number | null; enCok: number | null } {
+  const bolumde = x.durum.bolumler.reduce((a, y) => a + y[1], 0);
+  const toplam = bugun === null ? null : bugun + x.fark;
+  return { bolumde, toplam, sonra: toplam === null ? null : toplam - bolumde, enCok: bugun === null ? null : bugun + x.enCok };
+}
+
+/**
+ * Önizlenen planın özü: seçimler, yanıtlar, okunan belgelerin sürümleri ve yazılacak her rakam. Onayda kilit altında yeniden kurulur;
+ * özet tutmazsa hiçbir şey yazılmaz. Bugünkü stok girmez: satış önizlemeyi eskitmez. Yeni bölüm adıyla, kayıtlısı kimliğiyle
+ */
+export function toplamaOzu(p: {
+  yer: number | null;
+  secilen: readonly (readonly [belge: number, bolum: number])[];
+  yeni: readonly { id: number; ad: string }[];
+  cevaplar: ToplamaCevaplari;
+  surumler: readonly (readonly [belge: number, surum: number])[];
+  urunler: readonly Pick<ToplananUrun, "urunId" | "fark" | "enCok" | "durum">[];
+}): string {
+  const ad = new Map(p.yeni.map((x) => [x.id, adAnahtari(x.ad)]));
+  const bolum = (id: number) => ad.get(id) ?? id;
+  const sayi = (l: readonly number[] | undefined) => [...(l ?? [])].sort((a, b) => a - b);
+  return JSON.stringify([
+    p.yer,
+    [...p.secilen].sort((a, b) => a[0] - b[0]).map(([b, x]) => [b, bolum(x)]),
+    [sayi(p.cevaplar.yerine), sayi(p.cevaplar.gelen), sayi(p.cevaplar.gecerli), sayi(p.cevaplar.yoksay)],
+    [...p.surumler].sort((a, b) => a[0] - b[0]),
+    [...p.urunler].sort((a, b) => a.urunId - b.urunId).map((x) => [x.urunId, x.fark, x.enCok, x.durum.bolumler.map(([id, n]) => [bolum(id), n]), x.durum.acik.map((y) => y[1])]),
+  ]);
+}
+
+// ---------------------------------------------------------------- Ekranın seçimi
+
+/** Ekranda seçili olan: işaretler, adlar ve verilmiş yanıtlar. İşareti kalkan sayımın adı ve yanıtı durur, yeniden işaretlenince geri gelir */
+export interface EkranSecimi {
+  secilen: readonly number[];
+  adlar: Readonly<Record<number, string>>;
+  ayni: ToplamaGirdisi["ayni"];
+  fisler: ToplamaGirdisi["fisler"];
+  secilmeyen: ToplamaGirdisi["secilmeyen"];
+}
+
+export const ilkSecim = (e: { sayimlar: readonly { id: number; isaretli: boolean; ad: string }[]; baslangic: Pick<ToplamaGirdisi, "ayni" | "fisler" | "secilmeyen"> }): EkranSecimi => ({
+  secilen: e.sayimlar.filter((x) => x.isaretli).map((x) => x.id),
+  adlar: Object.fromEntries(e.sayimlar.map((x) => [x.id, x.ad])),
+  ...e.baslangic,
+});
+
+export const ekranGirdisi = (s: EkranSecimi): ToplamaGirdisi => ({
+  secilen: [...s.secilen].sort((a, b) => a - b).map((belge) => ({ belge, ad: s.adlar[belge] ?? "" })),
+  ayni: s.ayni,
+  fisler: s.fisler,
+  secilmeyen: s.secilmeyen,
+});
+
+export type EkranYaniti = { soru: "ayni"; eski: number; yeni: number; yanit: "ayni" | "ayri" } | { soru: "fis"; belge: number; yanit: "yerine" | "gelen" } | { soru: "secilmeyen"; belge: number; yanit: "gecerli" | "yoksay" };
+
+export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
+  if (y.soru === "ayni") return { ...s, ayni: [...s.ayni.filter((x) => x[0] !== y.eski || x[1] !== y.yeni), [y.eski, y.yeni, y.yanit]] };
+  if (y.soru === "fis") return { ...s, fisler: [...s.fisler.filter((x) => x[0] !== y.belge), [y.belge, y.yanit]] };
+  return { ...s, secilmeyen: [...s.secilmeyen.filter((x) => x[0] !== y.belge), [y.belge, y.yanit]] };
+}
+
+/** "Aynı yer" denen eski sayımın bölümünü veren en yeni sayım; yoksa null, adı kendi alanındadır */
+export function ayniYerinYenisi(s: EkranSecimi, belge: number): number | null {
+  let son = belge;
+  for (;;) {
+    const x = s.ayni.find((y) => y[2] === "ayni" && y[0] === son && y[1] > son && s.secilen.includes(y[1]));
+    if (!x) return son === belge ? null : son;
+    son = x[1];
+  }
+}

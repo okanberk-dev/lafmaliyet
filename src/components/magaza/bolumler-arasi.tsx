@@ -7,6 +7,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { okutmaGeriBildirimi } from "@/components/barkod/geri-bildirim";
 import { OkunamayanKod, OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
+import { useSaatDilimi } from "@/components/dil/dil-saglayici";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
@@ -130,11 +131,11 @@ function kipOku(): KipSecimi {
 const taslakYap = (t: Omit<SecimTaslagi, "an">): SecimTaslagi => ({ ...t, an: Date.now() });
 
 /** Süzgecin sayımları: gün, sayan ve listedeki kaç ürünü okuttuğu */
-function sayimSecenekleri(liste: Bolumdekiler, dil: SubeDili, yerel: string): { id: number; ad: string }[] {
+function sayimSecenekleri(liste: Bolumdekiler, dil: SubeDili, yerel: string, timeZone: string | undefined): { id: number; ad: string }[] {
   const n = new Map<number, number>();
   for (const x of liste.urunler) for (const id of x.yerlesim?.sayimlar ?? []) n.set(id, (n.get(id) ?? 0) + 1);
   const m = depoBolumuMetinleri(dil).tasima.suz;
-  return (liste.sayimlar ?? []).map((x) => ({ id: x.id, ad: m.sayimAdi(new Date(x.an).toLocaleDateString(yerel, { day: "numeric", month: "long" }), x.kisi, n.get(x.id) ?? 0, x.id) }));
+  return (liste.sayimlar ?? []).map((x) => ({ id: x.id, ad: m.sayimAdi(new Date(x.an).toLocaleDateString(yerel, { day: "numeric", month: "long", timeZone }), x.kisi, n.get(x.id) ?? 0, x.id) }));
 }
 
 /** Süzülen yerde kendiliğinden seçilecekler; `once` seçili olanlar durur */
@@ -182,6 +183,7 @@ export function BolumlerArasi({
   const m = dm.tasima;
   const um = urunMetinleri(dil);
   const hataMetni = useHataMetni();
+  const saatDilimi = useSaatDilimi();
   const anahtar = `asilpos.bolum-tasima:${sube}:${kisiId}`;
   const taslakAnahtari = `asilpos.bolum-secim:${sube}:${kisiId}`;
   /** Düzeltilen ürün: hedefi Bölümsüz olan, eksik adetli bağlantı */
@@ -694,7 +696,7 @@ export function BolumlerArasi({
   const cokYerli = turde("cok");
   const kalanlar = turde("kalan");
   const notlar = useMemo(() => (liste ? rafNotlari(liste, dil) : []), [liste, dil]);
-  const sayimlar = useMemo(() => (liste ? sayimSecenekleri(liste, dil, yerel) : []), [liste, dil, yerel]);
+  const sayimlar = useMemo(() => (liste ? sayimSecenekleri(liste, dil, yerel, saatDilimi) : []), [liste, dil, yerel, saatDilimi]);
   const okutulanYer = (y: string): string => liste?.yerler?.find((x) => x.yer === y)?.ad ?? m.suz.notsuz(Number(y.slice(2)));
   const yerSuz = (y: { s: YerSuzgeci; ad: string } | null) => {
     temizle();
