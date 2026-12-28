@@ -1072,6 +1072,30 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     assert.deepEqual(await tuzlaSatirlari(), once);
   });
 
+  test("yeniden bağlanırken biten plan, altındaki eski elle fiyatı geri getirmez: bağ ikinci kez kalkınca yazılan Hemen Tuzla'ya da ulaşır", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 100 }, KEK));
+    await link.unlinkProduct(me, ids.kek);
+    const item = await kalemi(ids.kek);
+    await ac(ids.kek, "tuzla");
+    saat("09:20");
+    tamam(await subeler.setPanelBranchPrice({ saleItemId: item, branchId: "tuzla", effectiveFrom: iso("09:20"), M: 97 }));
+    saat("10:30");
+    await cek();
+    await bagla(ids.kek, KEK, "M");
+    await cek();
+    assert.deepEqual(satilan(await sor("tuzla"), KEK), [100, 0], "sitenin planı tabanda");
+    saat("11:00");
+    tamam(await planla("tuzla", "12:00", { M: 110 }, KEK));
+    saat("11:30");
+    await link.unlinkProduct(me, ids.kek);
+    await ac(ids.kek, "tuzla");
+    saat("12:05");
+    assert.deepEqual(await satis("tuzla", item), [110, 0], "kalan plan");
+    tamam(await products.updateProductPrice(ids.kek, 130, true));
+    assert.deepEqual(await satis("tuzla", item), [130, 0], "yazılan fiyat");
+  });
+
   test("iki planlı kalem yeniden bağlanınca L'yi taşıyan satır 'kalktı' denmez: site aynı fiyatı uygular", async () => {
     saat("09:00");
     tamam(await planla("tuzla", "11:00", { M: 240 }));

@@ -1142,7 +1142,8 @@ const SITE_KIM = "laffogato.net";
 
 /**
  * Ana şubenin bağsız kalemde `at` anında yürürlükteki satırı, bağdan kalan plansa (adoptSitePlans, restoreLoneLPrices);
- * değilse null. `kendi`: altında ana şubenin elle yazılmış (ya da sabitlenmiş) kendi fiyatı var
+ * değilse null. `kendi`: altında ana şubenin elle yazılmış (ya da sabitlenmiş) kendi fiyatı var. "Tabana dön" satırı
+ * (kalanPlaniKapat'ınki de) kendi fiyatı bitirir: onun altındaki daha eski fiyat sayılmaz
  */
 async function yururluktekiKalanPlan(tx: Tx, saleItemId: number, at: Date): Promise<{ priceMinor: number; priceMinorL: number; createdBy: string | null; kendi: boolean } | null> {
   const p = s.saleItemBranchPrices;
@@ -1154,7 +1155,7 @@ async function yururluktekiKalanPlan(tx: Tx, saleItemId: number, at: Date): Prom
   const kalan = (r: (typeof rows)[number]) => r.source === "panel" && (r.createdBy === SITE_KIM || r.createdBy === joinActor(SITE_KIM));
   const son = rows.at(0);
   if (!son || son.priceMinor === null || !kalan(son)) return null;
-  return { priceMinor: son.priceMinor, priceMinorL: son.priceMinorL, createdBy: son.createdBy, kendi: (rows.find((r) => !kalan(r))?.priceMinor ?? null) !== null };
+  return { priceMinor: son.priceMinor, priceMinorL: son.priceMinorL, createdBy: son.createdBy, kendi: (rows.find((r) => r.priceMinor === null || !kalan(r))?.priceMinor ?? null) !== null };
 }
 
 /** Ana şubenin panel satırı, `at` anından itibaren (geçmiş satırlar yerinde kalır); aynı işlemde aynı ana ikinci yazım üstüne yazar */
