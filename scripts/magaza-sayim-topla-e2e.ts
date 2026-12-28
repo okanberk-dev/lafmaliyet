@@ -629,6 +629,29 @@ async function main() {
       await duzen(s, `Sonradan eklenenle önizleme ${ad}`, "main");
       await ekran(s, `6-onizleme-${ad}-en`);
     }
+    // Sayılan vazonun 5'i, ürünü eklendikten sonra açılan mal kabulde de okutuldu
+    const { id: fis } = await b.belgeAc(v.son, SUBE_SON, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "GRN-7", tedarikciAdi: "Lamu Textiles" }, db);
+    await b.okutmalariYaz(v.son, fis, { cihaz: "telefon-e2e-topla", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: new Date().toISOString(), adet: 5, urunId: vazo }] }, db);
+    for (const [s, ad] of [[n.s, "1280-acik"], [nt.s, "320-koyu"]] as const) {
+      await ac(s, TOPLA);
+      denetle(new RegExp(`Goods receipt #${fis} isn't complete yet, and 1 product added up here \\(5 pieces\\) is scanned there too`).test(await metinOf(s, "[data-acik-mal]")), `tamamlanmamış mal kabul yazar (${ad})`);
+      await duzen(s, `Açık mal kabul notu ${ad}`, "main");
+      await ekran(s, `6-acik-mal-kabul-${ad}-en`);
+    }
+    await b.belgeyiTamamla(v.son, fis, db, null, null, [vazo]);
+    denetle((await kasaSon.uygula(fis)) === "uygulandi" && kasaSon.stok(null, vazo) === 5, "kasa mal kabulü uyguladı, vazo 5");
+    await kasaSon.ozet();
+    for (const [s, ad] of [[nt.s, "320-koyu"], [n.s, "1280-acik"]] as const) {
+      await ac(s, TOPLA);
+      denetle(!(await varMi(s, "[data-acik-mal]")) && new RegExp(`#${fis}`).test(await metinOf(s, "[data-sorular]")) && (await kapali(s, "[data-stogu-topla]")), `tamamlanınca soru olur, yanıtsız toplanmaz (${ad})`);
+      await duzen(s, `Mal kabul sorusu ${ad}`, "main");
+      await ekran(s, `6-mal-kabul-sorusu-${ad}-en`);
+    }
+    await n.s.click("[data-yanit-secenegi='yerine']");
+    await guncel(n.s);
+    const vazoSatiri = (await satirRakamlari(n.s, "Vase Blue"))?.rakam;
+    denetle(JSON.stringify(vazoSatiri) === JSON.stringify(["0", "9", "5", "+4"]), `sayılan 9'un 5'i girilmişti: +4 (${JSON.stringify(vazoSatiri)})`);
+    await bekle(async () => !(await kapali(n.s, "[data-stogu-topla]")), 20_000, "yanıttan sonra toplama düğmesi açılmadı");
     await n.s.click("[data-stogu-topla]");
     await n.s.waitForURL(/\/sayim\/\d+$/, { timeout: SURE });
     const sonToplam = belgeNo(n.s);
