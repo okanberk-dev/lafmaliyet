@@ -5,20 +5,12 @@ sahibin kendi hesabını ister. Biten satır silinir, bozuk çıkan şey düzelt
 
 ## A. Ajanın kendi yapacakları (yarım işlerden önce)
 
-1. **Yayın sağlam mı:** `https://ladmin.laffogato.net/api/health` yanıtında veritabanı açık. İki deponun ana dalında son commit'in bütün denetimleri yeşil.
-   Beklenen sürümler: panel 0.190.0, kasa 0.136.0.
-2. **Canlı hatalar:** Vercel'de panelin 28 Aralık 07:50'den (UTC) sonraki çalışma hataları okunur, 0.190.0 ile yeni gelen hata var mı bakılır. Yalnız okunur; canlı veriye
-   yazılmaz, gizli değer açılmaz.
-3. **Sabah işleri:** 29 Aralık sabahının günlük işleri ve otomatik yedeği hatasız bitti mi (Vercel günlükleri).
-4. **Sahibin sayımı, deneme verisiyle tarayıcıda:** Depo'da art arda üç tam sayım (4, 5 ve 6 gibi), aynı havlu birincide 5, ikincide 4. "Sayımları topla"da üçü de
-   işaretli ve "1. bölüm", "2. bölüm", "3. bölüm" adıyla gelmeli, toplam 9 yazmalı; ad sonradan değişmeli ve yeni sayımda listeden seçilebilmeli. Telefon ve bilgisayar
-   boyunda, Türkçe ve İngilizce.
-5. **Aynı deneme, sayımların yeri "Mağaza" yazıyorsa:** sahip deposunu saydı ama belgeler Mağaza yerinde açılmış olabilir. O durumda ne yapacağı ekrandan anlaşılıyor mu
-   bakılır; anlaşılmıyorsa yazı düzeltilir, sayımın yerini değiştirmek gerekiyorsa önce sahibe önerilir.
-6. **Sayım toplamanın küçük açıkları** ([sayim-bulgular.md](sayim-bulgular.md), en sondaki inceleme): sayım sürerken mal geldiyse "en çok" rakamı düşük kalabiliyor (üst sınır
+28 Aralık'ta A1, A2, A4, A5 ve A7 bakıldı, sorun çıkmadı (toplama ekranı artık "Yazılacak yer"i söyler). Kalanlar, eski numaralarıyla:
+
+- **A3.** **Sabah işleri:** 29 Aralık sabahının günlük işleri ve otomatik yedeği hatasız bitti mi (Vercel günlükleri).
+- **A6.** **Sayım toplamanın küçük açıkları** ([sayim-bulgular.md](sayim-bulgular.md), en sondaki inceleme): sayım sürerken mal geldiyse "en çok" rakamı düşük kalabiliyor (üst sınır
    gösterilmemeli); toplama iptal edilince geri getirilen bölüm arşive dönmüyor; bir yerde eskiden ayrı açılmış "Altı" ve "Alti" varsa ekran yanlış ad alanını gösterebiliyor.
-7. **Kesinti haberi:** Vercel'de `KESINTI_EPOSTA` adı duruyor mu (değeri açılmaz). Kodu T38 ile gelince adresi panelin kendi deneme düğmesi ya da testlerle denenir.
-8. Her yeni sürümden sonra 1 ve 2 yinelenir.
+- **A8.** Her yeni sürümden sonra yayın sağlığı (`/api/health`, son commit'in denetimleri) ve canlı hatalar yeniden okunur.
 
 ## B. Sahiple birlikte (ajan küçük parçalar hâlinde sorar, sonucu buraya yazar)
 

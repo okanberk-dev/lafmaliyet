@@ -24,7 +24,8 @@ bilgisayarda açılabilir.
 | **Veritabanı** | 27 Aralık'ta Neon'un ücretsiz payı bitti, panel 10.40–18.56 arası kapalı kaldı; sahip Neon'u ücretli plana aldı. Veritabanı sahibin Coolify sunucusunda ayrı bir projeye taşınacak (sahip, 27 Aralık): araçları ana dalda, taşıma günü sırası docs/planlar/coolify-tasima.md; saati sahibe önceden söylenir. Panelin kendisi sonra oraya geçer. Eski veritabanı silinmez |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
 | **0.190.0 öncesine dönüş** | Açık bir "Sayımları topla" belgesi ya da mağaza bölüm sayımı varken dönülmez: önce kasada uygulatılır ya da iptal edilir; göç geri alınmaz (docs/MAGAZA-STOK.md › Önceki sürüme dönüş) |
-| Sıradaki iş | **önce [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) A bölümü** (yayın ve sayım kontrolleri; ajan kendi yapar), sonra [devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)'deki yarım işler (ilki T38, uyarıların açık anlatılması), sonra aşağıdaki tablo |
+| Sıradaki iş | **önce [devir/magaza-bulgulari.md](docs/planlar/kalan/devir/magaza-bulgulari.md)** (dal `magaza-sayim-ve-katalog-duzeltmeleri`, kod bitti; **yayını sahibin onayını bekler**), sonra T38'in iki dalı ([devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)), [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) A bölümünden kalanlar (A3, A6), sonra aşağıdaki tablo |
+| Başka oturumda | Sayımda ve mal kabulde bölümün listeden seçilmesi (sahip ayrı oturuma verdi, 28 Aralık): sayım açma formuna, bölüm seçiciye, yeni bölüm alanına ve mal kabulün bölüm seçimine başka iş dokunmaz |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),

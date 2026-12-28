@@ -1,0 +1,46 @@
+# Kenya mağazasının yedi bulgusu (28 Aralık 2026)
+
+Dal: panel `magaza-sayim-ve-katalog-duzeltmeleri` (sürüm 0.191.0, göç yok). İçinde üç yerel dal birleşiktir (sayım, geçiş günü ve kaçak raporu, ürün içe
+aktarma). **Ana dala girmedi.** Sahibin bu iş için sözü: canlıda veri düzeltmesi, göç ya da yayın gerekiyorsa önce plan gösterilir, **onayı beklenir**
+(biten iş sorulmadan gider kuralı burada geçmez). Canlı sayımlara, mal kabule ve stoğa ajan dokunmaz.
+
+## Maddeler
+
+| No | Bulgu | Durum |
+| --- | --- | --- |
+| 1 | Sayımda beklenen stok tutarsız | Düzeltildi. Kasa sayılanı yazmaz, farkı ekler: fark = sayılan − ürünün ilk okutulduğu andaki stok. Transferden önce okutulan üründe eski stok beklenir, transfer onaydan sonra bir kez daha düşer. Onay ekranı artık belgeyi sorar (docs/MAGAZA-STOK.md §11). **Yayından önce o sayım onaylanmaz** |
+| 2 | Sonradan eklenen barkodlar | Açık sayım ve mal kabulde eşleşme zaten vardı. "Sayımları topla"ya eklendi; sayılmış mal sonradan mal kabulle girildiyse sorar, tamamlanmamış belgeyi önizlemede söyler (§16) |
+| 3 | Ürün içe aktarma | Noktalı stok kodu aynı ürünle eşleşir, önizleme grupları ayrı, barkod yerine kod uyarısı var. Kayıtlı kodların düzeltme betiği `scripts/stok-kodu-noktasi.ts` hazır, **canlıda çalıştırılmadı** (docs/PERAKENDE-KATALOG.md) |
+| 4 | Liste ile detayın sayıları farklı | Düzeltildi |
+| 5 | Kaçak raporu maliyetsiz fazlayı göstermiyor | Düzeltildi: adet yazar, değeri "hesaplanamadı" |
+| 6 | Geçiş günü ve stok | Geriye dönük seçilebilir ve ana yönetici sonradan değiştirebilir (kapanmış ay etkileniyorsa reddedilir); uyarılar ve eksiye düşen ürün uyarısı eklendi, satış durmaz |
+| 7 | Vardiya sayfası yavaş | Canlı günlükte ölçüldü: ortanca 0,15 sn, yavaş açılışların hepsi yeni sunucunun ilk isteğiydi. Sayfa artık öbürleriyle aynı sunucuyu paylaşır. **Yayından sonra yeniden ölçülür** |
+
+Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste istenmez.
+
+## Bitirmek için kalan
+
+1. Sayım düzeltmelerinin son turunun (dalda `6bd2f7b08`..`15ecb184d`) bağımsız incelemesi; çıkan bulgular önce düşen testle düzeltilir.
+2. PR'ın bütün denetimleri; tarayıcı denemeleri `scripts/magaza-sayim-topla-e2e.ts` ve `scripts/magaza-urun-e2e.ts` (son hâliyle).
+3. Sahibin yayın onayı. Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür.
+
+## Sahibe sorulacaklar
+
+- Betiğin yalnız okuyan denemesi canlı veride çalıştırılsın mı; listeyi gördükten sonra düzeltme ayrı onayla yapılır. İsteğe bağlıdır: içe aktarma noktasız da eşleştirir.
+- Dosyada barkod yerine kod ("K…") yazıyorsa, ürünün kayıtlı geçerli barkodu korunsun mu? Bugün dosyadaki yazılır, önizleme bunu söyler.
+- "Sayımları topla"dan önce açık mal kabul tamamlansın: önizleme de bunu yazar.
+
+## Bilinen sınırlar, ayrı işler
+
+- **Kasa işi K1:** kasadaki tek ürün, panelde iki ürünün barkoduyla stok kodunu taşıyorsa sayım her onayda yeniden hesaplanır. **Kasa işi K2:** belge ile sayımın
+  yanıtı arasında kasanın saati değişirse belgenin "sayımdan önce" bilgisi yanlış olabilir. İkisi de kasa sürümü ister (docs/MAGAZA-STOK.md §11 "Kalan sınırlar").
+- Kaynak stoğu (`src/server/perakende/stok-belgesi.ts` `kaynakMiktarlari`) kasayı bekleyen transferi düşmez.
+- Siparişler ve Hatırlatıcılar da `maxDuration` yüzünden kendi sunucusunda açılır; Vardiya ölçümü iyi çıkarsa aynı düzeltme.
+- Mal belgesi açarken yanıt kaybolursa kişi ikinci belgeyi açabilir (ekran uyarır); çözümü belgeye işlem numarası.
+- Sayım toplamanın üç küçük açığı: [kontrol-listesi.md](kontrol-listesi.md) A6.
+- Mağaza ekranlarından genel hata cümlesi kalanlar: bölüm notları, toplu bölüm ekleme, depo bölümleri, etiket penceresi, toplu işlem, ürün arşivi, ürün formu.
+
+## Başka oturumda: seçmeli bölüm
+
+Sayımda bölümün ("1. bölüm", "2. bölüm") listeden seçilmesi **ayrı bir oturuma verildi** (sahip, 28 Aralık). O oturumun ekranları: sayım açma formu, bölüm seçici, yeni
+bölüm alanı, mal kabuldeki bölüm seçimi. "Sayımları topla" ve depo bölümü hesabı bu daldadır. Hangisi sonra birleşirse ana dalı alır ve sürümü yeniden artırır.

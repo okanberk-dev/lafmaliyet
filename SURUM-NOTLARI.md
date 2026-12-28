@@ -4,6 +4,18 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.191.0 (28 Aralık 2026)
+
+- Sayımda okutulduktan sonra tamamlanan transfer ya da mal kabul onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Yanıtınıza göre mal iki kez düşmez ya da iki kez eklenmez; her yanıtta kaç adet kalacağı yazar.
+- "Sayımları topla", ürünü sayımdan sonra eklenen barkodları da toplar. Sayılmış mal sonradan mal kabulle de girildiyse sorar ve ikinci kez eklemez; tamamlanmamış mal kabul varsa önceden söyler. Adetlerin hangi yere yazılacağı önizlemenin başında yazar.
+- Sayımın bilinmeyen barkod listesi, ürünü artık eklenmiş barkodları gösterir. Uygulanmış sayımda "kendiliğinden eşleşir" yazmaz.
+- Mal kabul ve sayım listelerindeki ürün, adet ve bilinmeyen barkod sayıları, belgenin içindekiyle aynıdır.
+- Ürün içe aktarmada stok kodunun sonundaki nokta artık ikinci ürün açmaz. Önizleme yeni, değişen, tekrar eden, geçersiz barkodlu, fiyatsız ve kategorisiz satırları ayrı gösterir; barkod yerine yazılmış kodu söyler.
+- Kaçak raporu ve sayım onayı, alış maliyeti girilmemiş ürünün fazlasını ve eksiğini adetle yazar, değerinin hesaplanamadığını söyler.
+- Geçiş günü seçilirken Mağaza'nın stoğu 0'sa, kasa stok bildirmediyse ya da onay bekleyen sayım varsa pencere uyarır ve onay ister.
+- Mağaza'da eksiye düşen ürünler Bugün'de ve Stok özeti'nde uyarı olarak görünür; iç depoda olanlar için depo transferi önerilir. Satış durmaz.
+- Stok özetinde stoktaki hiçbir ürünün alış maliyeti yoksa stoğun değeri 0 yerine "Hesaplanamadı" yazar.
+
 ## 0.190.0 (28 Aralık 2026)
 
 - Mağazayı parça parça saydıysanız önceki sayımlar toplanabilir: Sayım ekranındaki "Sayımları topla", her sayımı adını sizin verdiğiniz bir bölüm yapar ve stoğu bölümlerin toplamına getirir (bir bölümde 5, öbüründe 4 sayılan ürün 9 olur). Önce önizleme gösterilir, siz onaylamadan hiçbir şey değişmez.
