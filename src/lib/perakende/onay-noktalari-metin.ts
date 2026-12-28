@@ -6,6 +6,7 @@
  */
 
 import { katalog } from "../dil/katalog";
+import type { SonrakiOrnek } from "./sayim-belgeleri";
 import { sayiYaz } from "./sayim-onay-metin";
 
 const tr = (n: number) => sayiYaz(n, "tr");
@@ -18,7 +19,7 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     /** Onayla kapalıyken yanında */
     isaretleyin: "Onaylamak için yukarıdaki kutuları işaretleyin",
     yanitlayin: "Onaylamak için yukarıdaki soruyu yanıtlayın",
-    kasayiBekleyin: "Kasa belgeyi uygulayınca onaylanır",
+    kasayiBekleyin: "Kasa belgeyi uygulayınca onaylayabilirsiniz: birkaç dakika sonra sayfayı yeniden yükleyin",
     /** Ürünler okutulduktan sonra tamamlanan belge (./sayim-belgeleri.ts); `belge`: "Transfer #8" */
     sonraki: {
       /** Ardından belgenin tamamlandığı an */
@@ -36,12 +37,16 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
         hayir: "Hayır, sayımdan sonra geldi",
         hayirAciklama: "Gelen adet sayılanın üstüne eklenir.",
       },
-      satir: (ad: string, x: { sayilan: number; adet: number; icindeyse: number; disindaysa: number }, giris: boolean) => `${ad}: sayılan ${tr(x.sayilan)}, ${giris ? "gelen" : "çıkan"} ${tr(x.adet)}. Evet derseniz ${tr(x.icindeyse)}, Hayır derseniz ${tr(x.disindaysa)} kalır.`,
+      satir: (ad: string, x: SonrakiOrnek, giris: boolean) => {
+        const kalir = (yanit: string, n: number | null) => `${yanit} derseniz ${n === null ? "bu ürün sayımın dışında kalır, sayım stoğunu değiştirmez" : `${tr(n)} kalır`}`;
+        const sonuc = x.icindeyse !== null && x.disindaysa !== null ? `Evet derseniz ${tr(x.icindeyse)}, ${kalir("Hayır", x.disindaysa)}` : `${kalir("Evet", x.icindeyse)}. ${kalir("Hayır", x.disindaysa)}`;
+        return `${ad}: sayılan ${tr(x.sayilan)}, ${giris ? "gelen" : "çıkan"} ${tr(x.adet)}. ${sonuc}.${x.degisebilir ? " Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir." : ""}`;
+      },
       fazla: (n: number) => `ve ${tr(n)} ürün daha`,
       /** Yanıt sayılan adedin doğru kalmasını belgenin kasada uygulanmasına bağlıyor */
-      bekliyor: "Kasa bu belgeyi henüz uygulamadı. Sayım, kasa uygulayınca onaylanır. Belge yanlışsa geri çekin, soru kalkar.",
+      bekliyor: "Kasa bu belgeyi henüz uygulamadı. Kasa uygulayınca sayımı onaylayabilirsiniz: birkaç dakika sonra sayfayı yeniden yükleyin. Belge yanlışsa geri çekin, soru kalkar.",
     },
-    sifirlaBekler: "Sayılmayan ürünlerden bazıları sayımdan sonra bir belgeyle çıktı ve kasa o belgeyi henüz uygulamadı. Sıfırla, kasa uygulayınca onaylanır. Belge yanlışsa geri çekin.",
+    sifirlaBekler: "Sayılmayan ürünlerden bazıları sayımdan sonra bir belgeyle çıktı ve kasa o belgeyi henüz uygulamadı. Kasa uygulayınca Sıfırla'yla onaylayabilirsiniz: birkaç dakika sonra sayfayı yeniden yükleyin. Belge yanlışsa geri çekin.",
     azalan: {
       cumle: (n: number, dusen: number) => `${tr(n)} ürünün stoğu azalacak (${tr(dusen)} adet). ${n === 1 ? "Daha önce sayılmış ya da belgeyle gelmişti." : "Bu ürünler daha önce sayılmış ya da belgeyle gelmişti."}`,
       oneri: "Malın bir kısmı başka raftaysa Saymaya devam'a dokunup onu da okutun. Gerçekten satıldıysa ya da kaybolduysa onaylayın.",
@@ -113,7 +118,7 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     baslik: "Check before you approve",
     isaretleyin: "Tick the boxes above to approve",
     yanitlayin: "Answer the question above to approve",
-    kasayiBekleyin: "You can approve once the till has applied the document",
+    kasayiBekleyin: "You can approve once the till has applied the document: reload the page in a few minutes",
     sonraki: {
       cumle: (belge, n, x, giris) => `${belge} ${giris ? "brought in" : "took out"} ${urun(n)} (${adet(x)}). It was completed after ${n === 1 ? "this product was" : "these products were"} scanned:`,
       soru: "Are these goods included in the counted figures?",
@@ -129,11 +134,15 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
         hayir: "No, they arrived after the count",
         hayirAciklama: "What arrived is added to the counted figure.",
       },
-      satir: (ad, x, giris) => `${ad}: counted ${sayiYaz(x.sayilan, "en")}, ${giris ? "arrived" : "left"} ${sayiYaz(x.adet, "en")}. Yes leaves ${sayiYaz(x.icindeyse, "en")}, No leaves ${sayiYaz(x.disindaysa, "en")}.`,
+      satir: (ad, x, giris) => {
+        const kalir = (yanit: string, n: number | null) => `${yanit} leaves ${n === null ? "this product out of the count: the count doesn't change its stock" : sayiYaz(n, "en")}`;
+        const ayrac = x.icindeyse === null ? ". " : ", ";
+        return `${ad}: counted ${sayiYaz(x.sayilan, "en")}, ${giris ? "arrived" : "left"} ${sayiYaz(x.adet, "en")}. ${kalir("Yes", x.icindeyse)}${ayrac}${kalir("No", x.disindaysa)}.${x.degisebilir ? " Answering this product's other document can change this figure." : ""}`;
+      },
       fazla: (n) => `and ${sayiYaz(n, "en")} more ${n === 1 ? "product" : "products"}`,
-      bekliyor: "The till hasn't applied this document yet. You can approve the count once it has. If the document is wrong, withdraw it and this question goes away.",
+      bekliyor: "The till hasn't applied this document yet. You can approve the count once it has: reload the page in a few minutes. If the document is wrong, withdraw it and this question goes away.",
     },
-    sifirlaBekler: "Some of the products that weren't counted left with a document after the count, and the till hasn't applied that document yet. You can approve with Set to zero once it has. If the document is wrong, withdraw it.",
+    sifirlaBekler: "Some of the products that weren't counted left with a document after the count, and the till hasn't applied that document yet. You can approve with Set to zero once it has: reload the page in a few minutes. If the document is wrong, withdraw it.",
     azalan: {
       cumle: (n, dusen) => `Stock goes down for ${urun(n)} (${adet(dusen)}). ${n === 1 ? "It was" : "They were"} counted before or came in with a document.`,
       oneri: "If more of the goods lie on another shelf, tap Reopen count and scan them too. If they were really sold or lost, approve.",

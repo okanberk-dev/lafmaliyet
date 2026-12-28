@@ -49,6 +49,7 @@ export interface OnayOzeti {
   fazla: number;
   sayilmayan: number;
   sayilmayanBeklenen: number;
+  sifirlaDegisen: number;
   /** Sayılanların hiçbiri kasada yok: onay kapalı, sayım yeniden açılır */
   hicbiriKasadaYok?: boolean;
   /** Yalnız yöneticinin özetinde */
@@ -100,7 +101,9 @@ export function SayimOnayPaneli({
   const [bekliyor, basla] = useActionTransition();
   // Kasada hiçbir karşılığı olmayan sayımda sorulacak karar da yok: yol sayımı yeniden açmak
   const sor = !ozet.hicbiriKasadaYok && kararGerekli(ozet.sayilmayan);
-  const [bolumlerBos, setBolumlerBos] = useState(false);
+  /** Belgenin sorusu yanıtlanınca bölümlerin listesi değişir: işaret, noktalarınki gibi görülen sürüme aittir */
+  const [bosSurum, setBosSurum] = useState<number | null>(null);
+  const bolumlerBos = bosSurum === surum;
   const bolumOnayi = bosalacakBolumler.length === 0 || bolumlerBos;
   const bm = depoBolumuMetinleri(dil);
   const [isaretler, setIsaretler] = useState<{ surum: number; liste: string[] }>({ surum, liste: [] });
@@ -143,7 +146,7 @@ export function SayimOnayPaneli({
 
   /** Yazılan yanıt, sayfa yeni sürümle gelene dek seçili görünür */
   const [yazilan, setYazilan] = useState<{ surum: number; belge: number; icinde: boolean } | null>(null);
-  const [soruHatasi, setSoruHatasi] = useState<SayimEylemHatasi | null>(null);
+  const [soruHatasi, setSoruHatasi] = useState<{ belge: number; hata: SayimEylemHatasi } | null>(null);
   const belgeyiYanitla = (belge: number, icinde: boolean) => {
     setSoruHatasi(null);
     setYazilan({ surum, belge, icinde });
@@ -154,9 +157,9 @@ export function SayimOnayPaneli({
           router.refresh();
           return;
         }
-        setSoruHatasi(sayimEylemHatasi(r.error));
+        setSoruHatasi({ belge, hata: sayimEylemHatasi(r.error) });
       } catch {
-        setSoruHatasi({ kod: "genel", metin: "" });
+        setSoruHatasi({ belge, hata: { kod: "genel", metin: "" } });
       }
       setYazilan(null);
     });
@@ -168,14 +171,19 @@ export function SayimOnayPaneli({
       {om.yenidenYukle}
     </Button>
   );
-  const soruUyarisi = soruHatasi ? (
-    <div className="flex flex-col items-start gap-2" data-soru-hatasi="">
-      <Uyari ton="bad" alert>
-        {hataMetni(soruHatasi)}
-      </Uyari>
-      {yenidenYukle}
-    </div>
-  ) : null;
+  const soruUyarisi = soruHatasi
+    ? {
+        belge: soruHatasi.belge,
+        uyari: (
+          <div className="flex flex-col items-start gap-2" data-soru-hatasi={soruHatasi.belge}>
+            <Uyari ton="bad" alert>
+              {hataMetni(soruHatasi.hata)}
+            </Uyari>
+            {yenidenYukle}
+          </div>
+        ),
+      }
+    : null;
 
   const secenek = (deger: SayilmayanlarKarari, ad: string, aciklama: string) => (
     <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
@@ -219,7 +227,7 @@ export function SayimOnayPaneli({
               </li>
             ))}
           </ul>
-          <Checkbox label={bm.sayim.onayKutusu} checked={bolumlerBos} onChange={(e) => setBolumlerBos(e.target.checked)} className="min-h-11" data-bolumler-bos="" />
+          <Checkbox label={bm.sayim.onayKutusu} checked={bolumlerBos} onChange={(e) => setBosSurum(e.target.checked ? surum : null)} className="min-h-11" data-bolumler-bos="" />
         </div>
       ) : null}
       {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yerel={yerel} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} sorular={{ yanitla: belgeyiYanitla, yazilan: yazilan?.surum === surum ? yazilan : null, kapali: bekliyor, hata: soruUyarisi }} /> : null}

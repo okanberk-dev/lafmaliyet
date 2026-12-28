@@ -278,6 +278,11 @@ export function silinecekAdet(x: Pick<OnaySatiri, "fark" | "beklenen">): number 
   return x.fark === null ? beklenen : Math.min(beklenen, Math.max(0, 0 - x.fark));
 }
 
+/** "Sıfırla" sayılmayan ürünün stoğunu değiştirir mi: sıfırın altındaki de sıfıra çıkar; hepsi belgeyle çıkmış ya da stoğu 0 olan değişmez */
+export function sifirlaDegistirir(x: OnaySatiri): boolean {
+  return sifirlamayaGirer(x) && (x.fark ?? 0 - (x.beklenen ?? 0)) !== 0;
+}
+
 /**
  * Sayılmış satır var ve HEPSİ "kasada yok": kasa ürünleri çekmeden bitirilen sayım (ilk gün açılmadan ya da yeni ürünler
  * gitmeden). Sayılan hiçbir adet yazılmaz; ilk sayımda açılış hakkı boşa gider, sonrakinde Sıfırla yalnız sayılmayanları
@@ -305,8 +310,10 @@ export interface FarkOzeti {
    */
   sayilmayan: number;
   sayilmayanBeklenen: number;
+  /** Sıfırla seçilirse stoğu değişecek sayılmayan ürün (`sifirlaDegistirir`) */
+  sifirlaDegisen: number;
   kasadaYok: number;
-  /** Onaylanınca stoğu değişecek ürün: farkı olanlar ve (Sıfırla seçildiyse) sayılmayanlar */
+  /** Onaylanınca stoğu değişecek ürün: farkı olanlar ve (Sıfırla seçildiyse) `sifirlaDegisen` */
   degisecek: number;
   /** Sıfırla seçildiyse sıfırlanacak ürün */
   sifirlanacak: number;
@@ -322,6 +329,7 @@ export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: Sayilmayanlar
   let fazla = 0;
   let sayilmayan = 0;
   let sayilmayanBeklenen = 0;
+  let sifirlaDegisen = 0;
   let kasadaYok = 0;
   for (const x of satirlar) {
     if (x.kasadaYok) kasadaYok++;
@@ -329,6 +337,7 @@ export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: Sayilmayanlar
       if (!sifirlamayaGirer(x)) continue;
       sayilmayan++;
       sayilmayanBeklenen += silinecekAdet(x);
+      if (sifirlaDegistirir(x)) sifirlaDegisen++;
       continue;
     }
     if (!onayaGirer(x)) continue;
@@ -338,12 +347,12 @@ export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: Sayilmayanlar
     if (f < 0) eksik -= f;
     else fazla += f;
   }
-  return { farkOlan, eksik, fazla, sayilmayan, sayilmayanBeklenen, kasadaYok, ...kararlaDegisen({ farkOlan, sayilmayan }, karar) };
+  return { farkOlan, eksik, fazla, sayilmayan, sayilmayanBeklenen, sifirlaDegisen, kasadaYok, ...kararlaDegisen({ farkOlan, sifirlaDegisen }, karar) };
 }
 
 /** Onayın kararıyla değişecek ve sıfırlanacak ürün (onay penceresi özetten hesaplar; farkOzeti de bundan) */
-export function kararlaDegisen(oz: { farkOlan: number; sayilmayan: number }, karar?: SayilmayanlarKarari | null): { degisecek: number; sifirlanacak: number } {
-  const sifirlanacak = karar === "sifirla" ? oz.sayilmayan : 0;
+export function kararlaDegisen(oz: { farkOlan: number; sifirlaDegisen: number }, karar?: SayilmayanlarKarari | null): { degisecek: number; sifirlanacak: number } {
+  const sifirlanacak = karar === "sifirla" ? oz.sifirlaDegisen : 0;
   return { degisecek: oz.farkOlan + sifirlanacak, sifirlanacak };
 }
 

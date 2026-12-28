@@ -788,8 +788,9 @@ belgesi ürünler okutulduktan sonra tamamlanmış transferde kasa bu yüzden es
 düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken doğruydu mu, yalnız sayan bilir; panel tahmin etmez, sorar.
 
 - **Soru:** "Bu mal sayılan adetlerin içinde mi?" Belge başına bir kez; mal kabul, stok çıkışı, transferin iki ucu; kasayı bekleyen
-  belge de sorulur. Cümlede ürün ve adet, altında en çok beş ürünün iki yanıttaki sonucu yazar. Seçili yanıt gelmez, yanıtsız soru
-  varken Onayla kapalıdır ve sunucu da reddeder (`belge_yaniti`).
+  belge de sorulur. Cümlede ürün ve adet, altında en çok beş ürünün iki yanıttaki sonucu yazar. Sonuç kasaya gidecek rakamla aynı kuraldandır:
+  ürünün yanıtlanmış öbür belgeleri katılır, yanıtsızı varsa rakamın değişebileceği, ürün sayımın dışında kalacaksa bu yazar. Seçili yanıt
+  gelmez, yanıtsız soru varken Onayla kapalıdır ve sunucu da reddeder (`belge_yaniti`). Yazılamayan yanıtın nedeni o sorunun içinde çıkar.
 - **Yanıt hemen yazılır** (`stokSayimBelgesiniYanitla`, `stok.onay`; belge yeni sürüm alır, işlem geçmişine bir satır): fark listesi,
   özet, değer ve öbür noktalar yanıtlı rakamı gösterir. Onaya kadar değiştirilebilir.
 - **Kasa belgeyi uygulamadan onaylanmaz:** yanıt kasaya giden adedi değiştiriyorsa ve kasa belgeyi henüz uygulamadıysa Onayla kapalı
@@ -809,15 +810,22 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   "Sayılırken hareket olmuş" noktasında listelenir, stoğu değişmez.
 - Yanıtlanan belge geri çekilir ya da kasaya hiç yazılmazsa onay durur, rakam kasanınkine döner ve "Belge değişti, yeniden yükleyin"
   denir. Kasa yeniden hesaplatırsa ya da sayım yeniden açılırsa yanıtlar silinir, yeniden sorulur.
-- Bölümlere ayrılmış deponun tam sayımında sayım **sürerken** tamamlanan belgeye §16'nın kuralı bakar (ürün ayrılır); burada yalnız bitişten sonraki
-  sorulur. Bölüm sayımında ve toplamada soru yoktur. Aynı barkodu paylaşan ürünler sorulmaz.
+- **Bölümlere ayrılmış deponun tam sayımı:** ürünün son okutmasından sonraki belge sorulur. İki okutmasının arasındakine §16'nın kuralı bakar (malın
+  bölümü belliyse hesap bilir); yalnız ürünün hiçbir okutmasının bölümü yazılmamışsa o da sorulur. Gelen malın hepsi, belgeden önce gezilmiş ve
+  ürünün bulunmadığı bölümlere adıyla girdiyse sorulmaz: sayılmadığı bellidir.
+- Bölüm sayımında ve toplamada soru yoktur. Aynı barkodu paylaşan ürünler sorulmaz.
 - Önceki sayımları toplama ve sonraki bölüm sayımları, "sayımdan önce" denen belgeyi o sayımdan önce tamamlanmış sayar
   (`src/server/perakende/yer-toplami.ts` `etkiler`): mal ikinci kez düşmez ya da eklenmez, eksik ya da fazla sorulmaz.
 - **Sayılmayan ürün ve Sıfırla.** Kasa sıfırlamayı sayımın bitiş anına yazar; bitişten sonra belgeyle çıkan mal o an buradaydı, belge onu
   ayrıca düşer. Sıfırla bu yüzden o kadarını bırakır (`bitisteKalan`, `sifirlamaRakamlari`): satırın `fark`ı kalan − beklenen olur,
   kasaya ürün bitiş anında o adetle sayılmış gibi gider (`satirlar`), sonuç sıfırdır. "Sıfırlanacak adet", değeri ve kayıp raporu yalnız
   gerçekten silinecek olandır (`silinecekAdet`): depoya giden mal kayıp yazılmaz. Rakam kasanın uygulamadığı bir belgeye bağlıysa Sıfırla
-  da bekler, Değiştirme beklemez. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
+  da bekler, Değiştirme beklemez. "Sıfırlanacak ürün" sayısına stoğu zaten 0 kalacak ürün girmez. Bölümlü depoda kalan mal, bitişte stoğu olan
+  tek bölümündür; birden çoksa hesap bölüştürmez. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
+- **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
+  - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
+    düzeltilince geçer.
+  - Kasanın saati belge ile sayımın yanıtı arasında geri ya da ileri alınırsa belgenin "sayımdan önce mi" bilgisi yanlış olabilir.
 - **Kalan sınır.** Sayım onaylandıktan sonra tamamlanan belge sorulmaz: kasa malı o anda girmiş ya da çıkmış sayar. Malı çoktan
   taşınmış belgeler sayım onaylanmadan tamamlanmalıdır.
 - Göç yok.
@@ -2184,6 +2192,9 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   söyler. "Aynı yer" denirse yenisi geçerlidir; yalnız eskisinde
   bulunan ürünün adedi kalır ve listelenir. Onayda, önizlemede sorulmamış yeni bir soru çıkmaz.
 - **Düzeltme girişi:** ilk seçilen sayımdan sonra seçilen ürünlere "Düzeltme" kaynağıyla mal kabul girildiyse eksik kalan mal mı, yeni gelen mal mı.
+- **Sayılmış mal sonradan girildiyse:** seçilen sayımlarda bulunup kasaya hiç yazılmamış ürün (barkodu sonradan eklenen; iptal edilen ya da geri çekilen
+  sayımda bulunan) sayımdan sonra mal kabulle ya da transferle bu yere girdiyse, giren mal sayılan malın kendisi olabilir. "Evet, sayılan adetlerin içinde" denirse
+  ikinci kez eklenmez, "Hayır, sayımdan sonra geldi" denirse sayılanın üstünedir. Sayımın onayında o belgeye verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
 
 **Sonradan eklenen barkod.** Sayımda ürünsüz okutulmuş barkodun ürünü sayımdan sonra kataloğa eklendiyse adedi, okutulduğu sayımın bölümüne katılır
@@ -2195,14 +2206,22 @@ satırında kaç barkodun gireceği ve kaçının hâlâ beklediği, önizlemede
 dışındaki ve aynı yerin eski sayımında kalan kod bu sayılara girmez.
 
 **Yazılacak yer** önizlemenin en üstünde adıyla yazar ("Yazılacak yer: Mağaza"): yalnız o yerin stoğu değişir. Arada başka yere giden ya da oradan gelen
-transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan sonra tamamlanan belgenin onaydaki yanıtı (§11) ne olursa olsun
-toplama aynı rakamı bulur.
+transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan sonra tamamlanan belgeye onayda verilen yanıt (§11) toplamada da geçer:
+"sayımdan önce" denen belge o sayımdan önce tamamlanmış gibi hesaplanır. Belge geri çekildiyse ya da kasa ürünü yazmadıysa yanıtı sayılmaz.
+
+**Tamamlanmamış mal kabul ya da transfer.** Bu yere mal getiren açık belgede, sayılıp kasaya hiç yazılmamış ürün de okutulduysa önizleme bunu yazar:
+önce o belgeyi tamamlayın. Tamamlanınca yukarıdaki soru çıkar; önce toplanırsa aynı mal ikinci kez girebilir. Uyarır, engellemez.
+
+**Hangisi olduğu bilinemeyen çıkış.** Bir ürünün iki sayımı arasında hem gelen hem çıkan mal "sayılanların dışında" denmişse çıkanın hangisinden
+olduğu bilinmez: rakam kesin denmez, en azı yazılır. Kasanın o sayımda yazdığı düzeltme değişmez.
 
 **Toplanmayanlar** nedeniyle listelenir, stokları değişmez: tanınmayan barkod, kasada olmayan ürün, metre ve kilo, barkodu başka ürünle aynı olan, stoğu
 sıfırın altına düşecek ya da bugün eksi olan, okutma saati sayımların sırasına uymayan, deponun bölümüne girişle ya da taşımayla yazılmış mal (sonradan
 çıkmış olsa da: bölümlere geri gelmez). Arşivdeki ürün toplanır.
 
-**Arşivlenen bölüm** o andan sonra boştur: aynı sayımlar yeniden toplanınca o bölüm 0 yazılır, malı başka bölümde sayılmışsa iki kez eklenmez.
+**Arşivlenen bölüm** o andan sonra boştur: aynı sayımlar yeniden toplanınca o bölüm 0 yazılır, malı başka bölümde sayılmışsa iki kez eklenmez. Barkodu
+arşivden sonra eklenen ürün için de böyledir. Sınır: iç deponun arşivlenip geri alınmış bölümünde arşivin anı kayıtlı değildir, o bölüm hiç
+kapanmamış gibi hesaplanır.
 
 **Bitmemiş sayım varken** önizleme çalışır, düğme çalışmaz; hiçbir sayım kendiliğinden bitirilmez, onaylanmaz, iptal edilmez. Ekran en kısa yolu yazar: sürüyorsa
 bitirip onaylayın, onay bekliyorsa **Değiştirme** ile onaylayın (stok kısa süre yalnız o sayımı gösterir, toplama düzeltir). Kasa denemedeyken ve son seçilen sayımdan

@@ -46,8 +46,8 @@ export function OnayNoktalariBlogu({
   onGor?: (suzgec: GorulenSatirlar) => void;
   /** Bölüm sayımının işaretleri ürünlere de bağlıdır (src/lib/perakende/bolum-onayi.ts) */
   isaretOf?: (ad: OnayIsareti) => string | null;
-  /** Sayımdan sonra tamamlanan belgelerin yanıtı; yazılırken seçim değişmez (`kapali`), odak yerinde kalır */
-  sorular?: { yanitla: (belge: number, icinde: boolean) => void; yazilan: { belge: number; icinde: boolean } | null; kapali: boolean; hata: ReactNode };
+  /** Sayımdan sonra tamamlanan belgelerin yanıtı; yazılırken seçim değişmez (`kapali`), odak yerinde kalır. Hata sorunun kendi içindedir: telefonda bloğun başı görünmez */
+  sorular?: { yanitla: (belge: number, icinde: boolean) => void; yazilan: { belge: number; icinde: boolean } | null; kapali: boolean; hata: { belge: number; uyari: ReactNode } | null };
 }) {
   const m = onayNoktalariMetni[dil];
   const om = onayMetinleri(dil);
@@ -65,9 +65,9 @@ export function OnayNoktalariBlogu({
         {uyari ? <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" /> : null}
         {m.baslik}
       </h3>
-      {sorular?.hata}
+      {sorular?.hata && !n.sonraki?.some((x) => x.id === sorular.hata?.belge) ? sorular.hata.uyari : null}
       <ul className="flex flex-col divide-y divide-line-strong">
-        {sorular ? n.sonraki?.map((x) => <BelgeSorusu key={x.id} x={x} dil={dil} yerel={yerel} yanit={sorular.yazilan?.belge === x.id ? sorular.yazilan.icinde : x.icinde} kapali={sorular.kapali} yanitla={(icinde) => sorular.yanitla(x.id, icinde)} />) : null}
+        {sorular ? n.sonraki?.map((x) => <BelgeSorusu key={x.id} x={x} dil={dil} yerel={yerel} yanit={sorular.yazilan?.belge === x.id ? sorular.yazilan.icinde : x.icinde} kapali={sorular.kapali} hata={sorular.hata?.belge === x.id ? sorular.hata.uyari : null} yanitla={(icinde) => sorular.yanitla(x.id, icinde)} />) : null}
         {n.azalan ? (
           <Nokta ad="azalan" cumle={m.azalan.cumle(n.azalan.urun, n.azalan.adet)} oneri={m.azalan.oneri}>
             <Satirlar yol={yol} onGor={onGor} suzgec="azalan">
@@ -163,7 +163,7 @@ export function OnayNoktalariBlogu({
 }
 
 /** Ürünler okutulduktan sonra tamamlanan belge: malın sayılan adetlerde olup olmadığını yalnız onaylayan bilir, seçili gelmez */
-function BelgeSorusu({ x, dil, yerel, yanit, kapali, yanitla }: { x: SonrakiBelge; dil: SubeDili; yerel: string; yanit: boolean | null; kapali: boolean; yanitla: (icinde: boolean) => void }) {
+function BelgeSorusu({ x, dil, yerel, yanit, kapali, hata, yanitla }: { x: SonrakiBelge; dil: SubeDili; yerel: string; yanit: boolean | null; kapali: boolean; hata: ReactNode; yanitla: (icinde: boolean) => void }) {
   const m = onayNoktalariMetni[dil].sonraki;
   const sm = m[x.giris ? "giris" : "cikis"];
   const fazla = x.urun - x.ornekler.length;
@@ -196,6 +196,7 @@ function BelgeSorusu({ x, dil, yerel, yanit, kapali, yanitla }: { x: SonrakiBelg
         {secenek(true, sm.evet, sm.evetAciklama)}
         {secenek(false, sm.hayir, sm.hayirAciklama)}
       </fieldset>
+      {hata}
       {kasada ? (
         <p className="text-ink" data-belge-kasada={x.id}>
           {m.bekliyor}

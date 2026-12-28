@@ -218,10 +218,13 @@ const satir = (fark: number | null, o: Partial<{ sayilmadi: boolean; kasadaYok: 
 test("fark özeti: fark olan, eksik ve fazla adet; sayılmayan, kasada yok ve reddedilen onaya girmez; para yok", () => {
   const satirlar = [satir(-3), satir(2), satir(0), satir(null), satir(-1, { kasadaYok: true }), satir(4, { karar: "ret" }), satir(null, { sayilmadi: true, beklenen: 6 }), satir(null, { sayilmadi: true, beklenen: -2 })];
   const oz = farkOzeti(satirlar);
-  assert.deepEqual(oz, { farkOlan: 2, eksik: 3, fazla: 2, sayilmayan: 2, sayilmayanBeklenen: 6, kasadaYok: 1, degisecek: 2, sifirlanacak: 0 });
+  assert.deepEqual(oz, { farkOlan: 2, eksik: 3, fazla: 2, sayilmayan: 2, sayilmayanBeklenen: 6, sifirlaDegisen: 2, kasadaYok: 1, degisecek: 2, sifirlanacak: 0 });
   assert.deepEqual(farkOzeti(satirlar, "sifirla").degisecek, 4);
-  assert.deepEqual(kararlaDegisen({ farkOlan: 2, sayilmayan: 2 }, "sifirla"), { degisecek: 4, sifirlanacak: 2 });
-  assert.deepEqual(kararlaDegisen({ farkOlan: 2, sayilmayan: 2 }, "degistirme"), { degisecek: 2, sifirlanacak: 0 });
+  assert.deepEqual(kararlaDegisen({ farkOlan: 2, sifirlaDegisen: 2 }, "sifirla"), { degisecek: 4, sifirlanacak: 2 });
+  assert.deepEqual(kararlaDegisen({ farkOlan: 2, sifirlaDegisen: 2 }, "degistirme"), { degisecek: 2, sifirlanacak: 0 });
+  // Hepsi sonradan belgeyle çıkmış (fark 0) ve stoğu zaten 0 olan ürün değişmez; sıfırın altındaki sıfıra çıkar
+  const sifirla = farkOzeti([satir(0, { sayilmadi: true, beklenen: 10 }), satir(null, { sayilmadi: true, beklenen: 0 }), satir(null, { sayilmadi: true, beklenen: -2 }), satir(-6, { sayilmadi: true, beklenen: 10 })], "sifirla");
+  assert.deepEqual([sifirla.sayilmayan, sifirla.sayilmayanBeklenen, sifirla.degisecek, sifirla.sifirlanacak], [4, 6, 2, 2]);
   assert.equal(onayaGirer(satir(1, { karar: "ret" })), false);
   for (const k of Object.keys(oz)) assert.doesNotMatch(k, /tutar|maliyet|fiyat|deger|para/i, `özette para yok: ${k}`);
 });
@@ -349,7 +352,7 @@ test("farkın değeri: tutar şubenin para birimiyle (Türk lirası ve KES), iş
 function listeVerisi(): FarkListesiVerisi {
   return {
     belge: { id: 7, durum: "incelemede", surum: 3, kapsam: "tam", egitim: false, sayilmayanlar: null, sonucVar: true },
-    ozet: { farkOlan: 2, eksik: 3, fazla: 1, sayilmayan: 1, sayilmayanBeklenen: 6, kasadaYok: 0, degisecek: 2, sifirlanacak: 0, ikiKez: 0, bilinmeyen: 0, uygulanmadi: 0, satir: 3 },
+    ozet: { farkOlan: 2, eksik: 3, fazla: 1, sayilmayan: 1, sayilmayanBeklenen: 6, sifirlaDegisen: 1, kasadaYok: 0, degisecek: 2, sifirlanacak: 0, ikiKez: 0, bilinmeyen: 0, uygulanmadi: 0, satir: 3 },
     sayilar: { hepsi: 3, fark: 2, sayilmayan: 1, iki_kez: 0, bilinmeyen: 0, kasada_yok: 0, uygulanmadi: 0 },
     suzgec: "hepsi",
     ara: "",

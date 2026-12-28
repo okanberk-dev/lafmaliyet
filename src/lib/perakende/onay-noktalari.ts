@@ -7,7 +7,7 @@
  */
 
 import { kasayiBekleyen, type SonrakiBelge } from "./sayim-belgeleri";
-import { onayaGirer, sifirlamayaGirer, silinecekAdet, type OnaySatiri, type SayimCihazi } from "./sayim-onay";
+import { onayaGirer, sifirlaDegistirir, sifirlamayaGirer, silinecekAdet, type OnaySatiri, type SayimCihazi } from "./sayim-onay";
 import type { BelgeTuru, SayilmayanlarKarari } from "./stok-belgesi";
 
 /** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
@@ -165,11 +165,11 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yol
     ...(kasadaYok ? { kasadaYok: { urun: kasadaYok } } : {}),
     ...(hesapsiz.length ? { hesapsiz: { urun: hesapsiz.length } } : {}),
     ...(karisik.length ? { karisik: { urun: karisik.length } } : {}),
-    // Ürün sayısı süzgecin ve onay penceresininkiyle aynı: stoğu sıfırın altındaki de sıfırlanır
+    // Ürün sayısı onay penceresininkiyle aynı: stoğu sıfırın altındaki de sıfırlanır, zaten değişmeyecek olan sayılmaz
     ...(silinecek.length
       ? {
           sifirla: {
-            urun: satirlar.filter(sifirlamayaGirer).length,
+            urun: satirlar.filter(sifirlaDegistirir).length,
             adet: silinecek.reduce((n, x) => n + silinecekAdet(x), 0),
             sayimlar: sayildiklariSayimlar(silinecek.map((x) => x.urunId), onceki),
           },

@@ -29,7 +29,22 @@ test("belge başına bir soru, tamamlanma sırasıyla; örnekler çoktan aza, en
     [9, "mal_kabul", true, 1, 4, null, new Date(9000).toISOString()],
   ]);
   assert.deepEqual(l[0].ornekler.map((x) => [x.ad, x.sayilan, x.adet, x.icindeyse, x.disindaysa]), [6, 5, 4, 3, 2].map((n) => [`Ürün ${n}`, 30, n, 30 - n, 30]));
-  assert.deepEqual(l[1].ornekler, [{ ad: "Ürün 1", sayilan: 30, adet: 4, icindeyse: 30, disindaysa: 34 }]);
+  assert.deepEqual(l[1].ornekler, [{ ad: "Ürün 1", sayilan: 30, adet: 4, icindeyse: 30, disindaysa: 34, degisebilir: true }], "ürünün öbür belgesi yanıtsız");
+});
+
+test("örneğin kalacak adedi kasaya gidecek rakamla aynı kuraldan: eksiye düşen yanıt ürünü sayımın dışında bırakır, öbür belgenin yanıtı katılır", () => {
+  const rakam = (...l: SonrakiSatir[]) => sonrakiBelgeler(l).map((x) => x.ornekler.map((o) => [o.icindeyse, o.disindaysa, o.degisebilir === true])[0]);
+  // 2 sayıldı, 10 geldi: malın hepsi sayılırken buradaysa kasa eksi adet alamaz
+  assert.deepEqual(rakam(satir(1, 9, 10, { sayilan: 2 })), [[null, 12, false]]);
+  assert.deepEqual(rakam(satir(1, 9, 10, { sayilan: 10 })), [[10, 20, false]]);
+  // 3 sayıldı, 10 geldi, 8 çıktı. Yanıtsızken rakam yalnız o belgeyle
+  const l = (y: SonrakiSatir["yanitlar"]) => [satir(1, 9, 10, { sayilan: 3, yanitlar: y }), satir(1, 10, -8, { sayilan: 3, yanitlar: y })];
+  assert.deepEqual(rakam(...l([])), [[null, 13, true], [-5, 3, true]]);
+  // Çıkan mal sayılırken yoktu: gelen buradaydıysa 3 kalır, ürün sayımdadır
+  assert.deepEqual(rakam(...l([[10, -8, 0]])), [[3, 13, false], [-5, 3, true]]);
+  assert.deepEqual(rakam(...l([[9, 10, 1], [10, -8, 0]])), [[3, 13, false], [null, 3, false]]);
+  // Adedi değişen yanıt yok sayılır
+  assert.deepEqual(rakam(...l([[10, -7, 0]])), [[null, 13, true], [-5, 3, true]]);
 });
 
 test("satırların hepsi aynı yanıtı taşıyorsa yanıtlıdır; yeni ürün ya da değişen adet yeniden sordurur", () => {

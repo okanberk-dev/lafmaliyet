@@ -32,7 +32,7 @@ const satir = (ek: Partial<FarkSatiri> = {}): FarkSatiri => ({
 });
 const liste = (belge: Partial<Liste["belge"]>, satirlar: FarkSatiri[]): Liste => ({
   belge: { id: 7, durum: "incelemede", surum: 3, kapsam: "tam", egitim: false, sayilmayanlar: null, sonucVar: true, ...belge },
-  ozet: { farkOlan: 0, eksik: 0, fazla: 0, sayilmayan: 1, sayilmayanBeklenen: 0, kasadaYok: 0, degisecek: 0, sifirlanacak: 0, ikiKez: 0, bilinmeyen: 0, uygulanmadi: 0, satir: satirlar.length },
+  ozet: { farkOlan: 0, eksik: 0, fazla: 0, sayilmayan: 1, sayilmayanBeklenen: 0, sifirlaDegisen: 0, kasadaYok: 0, degisecek: 0, sifirlanacak: 0, ikiKez: 0, bilinmeyen: 0, uygulanmadi: 0, satir: satirlar.length },
   sayilar: { hepsi: satirlar.length, fark: 0, sayilmayan: 1, iki_kez: 0, bilinmeyen: 0, kasada_yok: 0, uygulanmadi: 0 },
   suzgec: "hepsi", ara: "", sayfa: 1, boy: 50, toplam: satirlar.length, satirlar, bilinmeyenler: [],
 });
