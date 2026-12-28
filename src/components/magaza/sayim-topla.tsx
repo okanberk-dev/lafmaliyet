@@ -589,9 +589,12 @@ function UrunSatiri({ x, adlar, m, dil }: { x: OnizlemeSatiri; adlar: ReadonlyMa
       <span className="min-w-0 text-ink [overflow-wrap:anywhere]" data-satirin-bolumleri="">
         {x.bolumler.map(([id, n]) => `${adlar.get(id) ?? id}: ${s(n)}`).join(" · ")}
         {x.taninan ? (
-          <span className="block text-xs text-ink-mute" data-taninan-satiri="">
-            {o.taninanSatiri(x.taninan)}
-          </span>
+          <>
+            {" "}
+            <span className="block text-xs text-ink-mute" data-taninan-satiri="">
+              {o.taninanSatiri(x.taninan)}
+            </span>
+          </>
         ) : null}
       </span>
       <span className="grid grid-cols-4 gap-2 md:contents">
