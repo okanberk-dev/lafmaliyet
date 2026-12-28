@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { monthAmbiguity, SETTING_CHANGE, settingScopeQuestion } from "../src/lib/assistant/ambiguity";
 import { OP_META, opAllowed } from "../src/lib/assistant/op-contract";
-import { OP_NAMES, OP_SPECS, type OpName } from "../src/lib/assistant/op-specs";
+import { ARAC_ADLARI, OP_GRUPLARI, OP_NAMES, OP_SPECS, type OpName } from "../src/lib/assistant/op-specs";
 import type { OpCard } from "../src/lib/assistant/ops";
 import { DEFAULT_SUGGESTIONS, MANAGER_SUGGESTIONS, suggestionsFor } from "../src/lib/assistant/page-context";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
@@ -72,16 +72,18 @@ test("müdürün araç listesi: yalnız stok okumaları ve müdüre açık işle
   );
   assert.deepEqual(MANAGER_READS, ["stok_durumu", "stok_hareketleri"]);
   for (const hidden of ["ay_ozeti", "urun_karliligi", "odemeler", "kasa_raporlari", "panel_rehberi", "islem_rehberi", "stok_donemi", "vardiya", "cok_adimli_plan"]) assert.ok(!names.includes(hidden), hidden);
-  // Yöneticinin listesi değişmez: bütün işlem araçları katalog sırasıyla
+  // Yöneticinin listesi: bütün işlem araçları katalog sırasıyla (gruptaki kartlar tek araç, T24)
   assert.deepEqual(
     opTools({ plan: never }).map((t) => t.name),
-    OP_SPECS.map((s) => s.name),
+    ARAC_ADLARI,
   );
+  // Gruplu araç müdüre açılmaz: içindeki kartların hiçbiri müdürün değil
+  for (const g of Object.values(OP_GRUPLARI)) for (const n of Object.values(g.isler)) assert.equal(MANAGER_OPS.includes(n), false, n);
 });
 
 test("kart aracı: personel kart açamaz; müdür aracı planı müdürle (şubesiyle) çağırır", async () => {
-  const calls: { name: OpName; user: OpToolContext["user"] }[] = [];
-  const tools = opTools({ plan: async (name, _input, ctx) => (calls.push({ name, user: ctx.user }), fakeCard(name)) }, "manager");
+  const calls: { name: string; user: OpToolContext["user"] }[] = [];
+  const tools = opTools({ plan: async (name, _input, ctx) => (calls.push({ name, user: ctx.user }), fakeCard(name as OpName)) }, "manager");
   const sayim = tools.find((t) => t.name === "sayim_miktari")!;
   const staff: OpToolContext = { base: "", now: new Date(), user: { id: 9, role: "staff" }, cards: { count: 0 } };
   await assert.rejects(sayim.run({ hammadde: "Süt", miktar: 1 }, staff), /yalnız yönetici/);

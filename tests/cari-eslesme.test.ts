@@ -206,3 +206,23 @@ test("bağlı alım reddinin metni: fatura, alım, sebep, ne yapılacağı; bird
   assert.match(many, /^8 faturaya faturasız alım bağlı: F1 \(a\); .*F6 \(a\) ve 2 fatura daha\. /);
   assert.ok(!many.includes("F7"));
 });
+
+test("bağlı alım reddi İngilizce gören kişiye İngilizce (docs/DIL.md)", () => {
+  const cur = { payable: 600, category: "Hammadde & İçecek" };
+  const komisyon = linkedInvoiceProblem(SEED_CATEGORIES, cur, { payable: 600, category: "Komisyon" }, "en")!;
+  const iade = linkedInvoiceProblem(SEED_CATEGORIES, cur, { payable: 0, category: cur.category }, "en")!;
+  assert.deepEqual([komisyon, iade], ["An invoice in Komisyon isn’t part of the café’s goods purchases", "With an amount to pay of 0 or less, the invoice counts as a refund"]);
+  assert.equal(
+    linkedInvoiceRefusal({ blocked: [{ invoice: "Pruva PRV101", purchases: ["su", "buz"], reason: komisyon }], kept: "Not saved." }, "en"),
+    `Pruva PRV101: 2 purchases without an invoice are linked to it. ${komisyon}, so the linked purchases would drop out of income & expenses. Remove the link in the supplier’s account entries first. Not saved.`,
+  );
+  const blocked = Array.from({ length: 8 }, (_, i) => ({ invoice: `F${i + 1}`, purchases: i ? ["su"] : ["su", "buz"], reason: komisyon }));
+  assert.equal(
+    linkedInvoiceRefusal({ blocked, kept: "Not saved." }, "en"),
+    `Purchases without an invoice are linked to 8 invoices: F1 (2 purchases); F2 (su); F3 (su); F4 (su); F5 (su); F6 (su) and 2 more. ${komisyon}, so the linked purchases would drop out of income & expenses. Remove the links in the suppliers’ account entries first. Not saved.`,
+  );
+  assert.equal(
+    linkedInvoiceRefusal({ blocked: [blocked[1], { invoice: "B 2", purchases: ["buz"], reason: iade }], kept: "Not saved." }, "en"),
+    `Purchases without an invoice are linked to 2 invoices: F2 (su; ${komisyon}); B 2 (buz; ${iade}). The linked purchases would drop out of income & expenses. Remove the links in the suppliers’ account entries first. Not saved.`,
+  );
+});
