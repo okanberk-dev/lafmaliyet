@@ -5,9 +5,11 @@ import { useCallback, useTransition } from "react";
 import { toast } from "sonner";
 
 import { sayfaDili } from "@/components/dil/dil-saglayici";
+import { reportClientError } from "@/lib/client-error-report";
 import { istekCumlesi, type IstekTuru } from "@/lib/uyari/cumle";
 import { agHatasi, cevrimdisi, istekHatasi, type TarayiciHatasi } from "@/lib/uyari/siniflandir";
 import { kapaliSinifi } from "@/lib/veritabani-kapali";
+import type { ActionResult } from "@/server/actions/util";
 
 import { kitMetin } from "./kit-metin";
 
@@ -36,9 +38,10 @@ export const MAYBE_SAVED_TEXT = kitMetin.tr.eylem.belkiKaydedildi;
 /**
  * Bildirimin seçenekleri. `id`: art arda dokunuşlar üst üste yığılmaz. `maybeSaved`: eylem yeni kayıt açar ya da
  * ekler (yeni satır, ekleme kipinde içe aktarma); bağlantı koparsa MAYBE_SAVED_TEXT ve "Yenile" çıkar. `offline`: kayıt
- * olmayan eylemin türü, yukarıdaki sabitle söylenir (gönderen: SEND_OFFLINE_TEXT, okuyan: UNREACHABLE_TEXT).
+ * olmayan eylemin türü, yukarıdaki sabitle söylenir (gönderen: SEND_OFFLINE_TEXT, okuyan: UNREACHABLE_TEXT). `once`: işin
+ * önceki adımında yapılan (adim); bildirimin başlığı olur, düşen adımın cümlesi altına yazılır.
  */
-export type ActionToastOptions = { id?: string | number; maybeSaved?: boolean; offline?: string };
+export type ActionToastOptions = { id?: string | number; maybeSaved?: boolean; offline?: string; once?: string | null };
 
 const optionsOf = (o?: string | number | ActionToastOptions): ActionToastOptions => (typeof o === "object" ? o : { id: o });
 const turu = (offline: string | undefined): IstekTuru => (offline === SEND_OFFLINE_TEXT ? "gonder" : offline === UNREACHABLE_TEXT ? "oku" : "kayit");
@@ -55,11 +58,14 @@ export function actionFailure(e: unknown): "stale" | "failed" {
   return unstable_isUnrecognizedActionError(e) ? "stale" : "failed";
 }
 
-/** Hatanın nedeni; tanınmayan hata tarayıcının günlüğüne de yazılır (sunucuda oluştuysa kaydı orada) */
+/**
+ * Hatanın nedeni; tanınmayan hata tarayıcının günlüğüne de yazılır. Sunucuda oluştuysa kaydı oradadır; bu ekranda oluştuysa
+ * (P-901) hata kaydına gönderilir ve numarası bildirimde yazar (sayfa başına sınırlı, aynı hata bir kez: client-error-report)
+ */
 function nedeni(e: unknown, gitmedi: boolean): TarayiciHatasi {
   const h = istekHatasi(e, { gitmedi });
   if (h.kod === "P-900" || h.kod === "P-901") console.error(e);
-  return h;
+  return h.kod === "P-901" ? { ...h, kayit: reportClientError("rejection", e, "P-901") } : h;
 }
 
 /**
@@ -85,6 +91,25 @@ export async function tryAction<T>(fn: () => Promise<T>, options?: string | numb
     toastUnreachable(e, options, oncesinde && cevrimdisi());
     return undefined;
   }
+}
+
+/**
+ * Birkaç eylemden oluşan işin bir adımı (borcu geri al: önce ödeme, sonra borç): eylemin kendi hatası da atılan hata da
+ * bildirim olur, sonuç gelmezse `undefined` döner ve iş orada durur. `once`: bu adımdan önce ne yapıldı ("Ödeme silindi, borç
+ * silinirken sorun çıktı"); verilmezse yalnız son adımın "Kaydedilmedi"si okunur ve kişi hiçbir şey yapılmadı sanır.
+ */
+export async function adim<T>(fn: () => Promise<ActionResult<T>>, once?: string | null): Promise<{ data: T } | undefined> {
+  const r = await tryAction(fn, { once });
+  if (!r) return undefined;
+  if (r.ok) return { data: r.data };
+  adimHatasi(r.error, once);
+  return undefined;
+}
+
+/** Adımın kendi hata metni (`adim` kendisi gösterir; eylemin "olmadı" anlamına gelen yanıtı için ayrıca çağrılır) */
+export function adimHatasi(hata: string, once?: string | null): void {
+  const [error, ek] = once ? [once, { description: hata }] : [hata, undefined];
+  toast.error(error, ek);
 }
 
 /** Panel veritabanına ulaşamadığı için düşen form eyleminin hata kodu (src/lib/veritabani-kapali.ts) */
@@ -131,7 +156,7 @@ export function catchingFormAction<S extends { error?: string }, P>(
  */
 export function toastUnreachable(e: unknown, options?: string | number | ActionToastOptions, gitmedi = false): void {
   unstable_rethrow(e);
-  const { id, maybeSaved, offline } = optionsOf(options);
+  const { id, maybeSaved, offline, once } = optionsOf(options);
   const dil = sayfaDili();
   const kit = kitMetin(dil);
   const reload = { label: kit.yenile, onClick: () => window.location.reload() };
@@ -140,7 +165,9 @@ export function toastUnreachable(e: unknown, options?: string | number | ActionT
     toast.warning(kit.eylem.belkiKaydedildi, { id, duration: 30_000, action: reload });
     return;
   }
-  toast.error(istekCumlesi(h, turu(offline), dil), h.kod === "P-204" ? { id, duration: 30_000, action: reload } : { id });
+  const cumle = istekCumlesi(h, turu(offline), dil);
+  const [error, ek] = once ? [once, { description: cumle }] : [cumle, {}];
+  toast.error(error, { id, ...ek, ...(h.kod === "P-204" ? { duration: 30_000, action: reload } : {}) });
 }
 
 /**

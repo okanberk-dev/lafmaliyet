@@ -1,14 +1,14 @@
 "use client";
 
 import { Check, ChevronDown, CircleCheck, Clock, PenLine, Undo2 } from "lucide-react";
-import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useMemo, useOptimistic, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { kontrolMetin } from "@/app/panel/kontrol/kontrol-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { useYazimDili } from "@/components/dil/yazim-dili";
-import { useActionTransition } from "@/components/ui/action-error";
+import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { useClock } from "@/components/panel/live/clock";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -115,26 +115,15 @@ export function RunForm({
     if (refreshNeeded(error)) router.refresh();
   };
 
-  // Eylem atılırsa (ağ kesildi, panel güncellendi) hata geçişten taşıp sayfayı hata ekranına düşürmesin: iyimser
+  // Eylem atılırsa (ağ kesildi, panel güncellendi) hata geçişten taşıp sayfayı hata ekranına düşürmesin (tryAction): iyimser
   // işaret geçiş bitince kendiliğinden geri döner, açık not alanları ve bekleyen fotoğraf yerinde kalır. Bildirimler
   // tek kimlikle: art arda dokunuşlar üst üste yığılmaz.
-  const unreachable = (e: unknown) => {
-    if (unstable_isUnrecognizedActionError(e)) {
-      toast.error(soz.panelGuncellendiSayfayiYenileyip, { id: "kontrol-kayit", duration: 30_000, action: { label: soz.yenile, onClick: () => window.location.reload() } });
-    } else {
-      toast.error(soz.kaydedilemediBaglantiKurulamadiInternetinizi, { id: "kontrol-kayit" });
-    }
-  };
-
   const submit: Submit = (item, op, optimistic) =>
     new Promise((resolve) => {
       start(async () => {
         if (optimistic !== undefined) setShown({ itemId: item.id, answer: optimistic });
-        let res: Awaited<ReturnType<typeof answerChecklistItem>>;
-        try {
-          res = await answerChecklistItem({ templateId, date: day, itemId: item.id, branch, ...op });
-        } catch (e) {
-          unreachable(e);
+        const res = await tryAction(() => answerChecklistItem({ templateId, date: day, itemId: item.id, branch, ...op }), { id: "kontrol-kayit" });
+        if (!res) {
           resolve(false);
           return;
         }

@@ -11,7 +11,7 @@ import { toast, useSonner, type ToastT } from "sonner";
 
 import { AuthError } from "../src/app/giris/auth-ui";
 import { ErrorView } from "../src/components/panel/error-view";
-import { actionErrorText, catchingFormAction, toastUnreachable, tryAction } from "../src/components/ui/action-error";
+import { actionErrorText, adim, catchingFormAction, toastUnreachable, tryAction } from "../src/components/ui/action-error";
 import { UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
 import { Field } from "../src/components/ui/form";
 import { KodluMetin } from "../src/components/ui/kodlu-metin";
@@ -319,6 +319,54 @@ test("çizim hatası: ekrandaki numara kayda gidenle aynı; gönderilmeyen hatad
     assert.equal(govdeler.length, 1);
   } finally {
     globalThis.fetch = eskiFetch;
+  }
+});
+
+test("bildirime düşen ekran hatası da hata kaydına gider: aynı hata bir kez, numarası bildirimde", async () => {
+  const govdeler: { digest?: string }[] = [];
+  const eskiFetch = globalThis.fetch;
+  globalThis.fetch = (async (_u: string, init?: RequestInit) => {
+    govdeler.push(JSON.parse(String(init?.body)));
+    return new Response();
+  }) as typeof fetch;
+  try {
+    sayfa("tr");
+    const metinler = [1, 2].map(() => actionErrorText(new Error("bildirime düşen ekran hatası"), "kayit"));
+    assert.equal(govdeler.length, 1);
+    const no = govdeler[0].digest?.split(".")[1];
+    for (const m of metinler) assert.match(m, new RegExp(`\\(P-901, kayıt ${no}\\)$`));
+    // Kopan bağlantı ekranın hatası değildir, gönderilmez
+    actionErrorText(new TypeError("Failed to fetch"));
+    actionErrorText(new Error("An unexpected response was received from the server."));
+    assert.equal(govdeler.length, 1);
+  } finally {
+    globalThis.fetch = eskiFetch;
+  }
+});
+
+test("birkaç adımlı iş: sonraki adım düşerse başlık önce yapılanı, açıklama nedenini ve kodu yazar", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  const once = "Ödeme silindi, borç silinirken sorun çıktı";
+  assert.deepEqual(await adim(async () => ({ ok: true, data: 7 }), once), { data: 7 });
+  await bekle();
+  assert.equal(k.liste.length, 0);
+  for (const [is, neden] of [
+    [async () => ({ ok: false as const, error: P101 }), /^Kaydedilmedi: .+\(P-101\)$/],
+    [() => Promise.reject(new TypeError("Failed to fetch")), /yapılmış olabilir.+\(P-202\)$/],
+  ] as const) {
+    assert.equal(await adim<null>(is, once), undefined);
+    await bekle();
+    assert.equal(yazisi(k.liste[0].title), once);
+    assert.match(String(yazisi(k.liste[0].description)), neden);
+    toast.dismiss();
+    await bekle();
+    // İlk adım düştüyse yalnız nedeni
+    assert.equal(await adim<null>(is), undefined);
+    await bekle();
+    assert.match(String(yazisi(k.liste[0].title)), neden);
+    toast.dismiss();
+    await bekle();
   }
 });
 

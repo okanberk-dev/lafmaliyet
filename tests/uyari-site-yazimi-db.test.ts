@@ -50,7 +50,7 @@ describe("Önce siteye yazan eylemin uyarısı: veritabanında, sahte siteyle", 
     updatedAt: "2026-10-01T10:00:00.000Z",
     branches: ["tuzla", "marina"],
   };
-  let planlar: SiteBranchPrice[] = [];
+  const planlar: SiteBranchPrice[] = [];
   let yazimlar = 0;
   /** Site yazımı kabul ettikten hemen sonra, yanıtı panele varmadan */
   let kabulden: (() => void | Promise<void>) | null = null;
@@ -149,7 +149,7 @@ describe("Önce siteye yazan eylemin uyarısı: veritabanında, sahte siteyle", 
   };
   const paneldeki = async (id: number) => (await db.select({ f: s.products.price }).from(s.products).where(eq(s.products.id, id)))[0].f;
   /** Reçete kartının gönderdiği; kategori bu arada başka sekmede silinmiş */
-  const kart = async (id: number, ad: string, boy: string, fiyat: number) => {
+  const kart = async (id: number, ad: string, boy: "M" | "Tek", fiyat: number) => {
     const [silinen] = await db.insert(s.categories).values({ name: `Silinecek ${id}-${fiyat}`, sortOrder: 9 }).returning({ id: s.categories.id });
     await db.delete(s.categories).where(eq(s.categories.id, silinen.id));
     return { productId: id, name: ad, size: boy, categoryId: silinen.id, price: fiyat, fireOverride: null, note: null, active: true, showOnMenu: true, items: [] };

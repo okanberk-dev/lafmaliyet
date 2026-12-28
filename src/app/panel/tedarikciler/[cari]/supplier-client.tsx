@@ -27,7 +27,7 @@ import { toast } from "sonner";
 
 import type { ExpenseBranchChoice } from "@/components/panel/expense-branch-field";
 import { PageHeader } from "@/components/panel/page-header";
-import { toastUnreachable, tryAction, useActionTransition } from "@/components/ui/action-error";
+import { adim, toastUnreachable, tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, IconButton, IconLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -1473,13 +1473,9 @@ function IgnoreRuleRow({ rule }: { rule: { reason: NotIngredientReason | null; n
     start(async () => {
       const prev = value;
       setValue(next);
-      for (const name of rule.names) {
-        const r = await tryAction(() => setSupplierIgnoreRule({ supplier: name, reason: (next || null) as NotIngredientReason | null }));
-        if (!r || !r.ok) {
-          setValue(prev);
-          if (r) toast.error(r.error);
-          return;
-        }
+      for (const [i, name] of rule.names.entries()) {
+        const once = i ? `Kural ${rule.names.slice(0, i).join(", ")} için değişti, kalanında sorun çıktı` : null;
+        if (!(await adim(() => setSupplierIgnoreRule({ supplier: name, reason: (next || null) as NotIngredientReason | null }), once))) return setValue(prev);
       }
       toast.success(next ? `Kalemleri hep hammadde değil · ${REASON_LABEL[next as NotIngredientReason]}` : "Kural kapandı: kalemleri yeniden bekleyenlere düşer");
     });

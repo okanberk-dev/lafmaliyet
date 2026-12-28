@@ -54,8 +54,8 @@ const GENEL: readonly [ad: string, () => unknown, kod: string, tr: string, en: s
     "aynı ad",
     at(Object.assign(new Error("x"), { code: "23505" })),
     "P-301",
-    "Kaydedilmedi: aynı ad, numara ya da günle bir kayıt zaten var. (P-301)",
-    "Not saved: a record with the same name, number or day already exists. (P-301)",
+    "Kaydedilmedi: aynı ad, numara, gün ya da fotoğrafla bir kayıt zaten var. (P-301)",
+    "Not saved: a record with the same name, number, day or photo already exists. (P-301)",
   ],
   [
     "sarmalanmış kod",

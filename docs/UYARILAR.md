@@ -158,7 +158,7 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 - Kim çözer: uyarıyı gören kişi
 - Düzey: hata (iş yapılmadı ya da ekran açılamadı)
 - Hata kaydına yazılır mı: hayır
-- Teknik nedeni: İstek düştü (tarayıcının ağ hatası); sunucuya ulaşıp ulaşmadığı bilinmez
+- Teknik nedeni: İstek düştü (tarayıcının ağ hatası) ya da yanıtı panel değil aradaki sunucu verdi (502, 413, web sayfalı 504); işin yapılıp yapılmadığı bilinmez
 - Koddaki yeri: `src/components/ui/action-error.ts`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
 
 ### P-203 · Panel zamanında yanıt vermedi
@@ -169,7 +169,7 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 - Kim çözer: uyarıyı gören kişi
 - Düzey: hata (iş yapılmadı ya da ekran açılamadı)
 - Hata kaydına yazılır mı: hayır
-- Teknik nedeni: İsteğin süresi tarayıcıda doldu (TimeoutError, AbortError)
+- Teknik nedeni: İsteğin süresi doldu: barındırmanın süre sınırı (düz metinli 504) ya da tarayıcıda (TimeoutError, AbortError)
 - Koddaki yeri: `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
 
 ### P-204 · Açık sekme panelin eski sürümünde kaldı
@@ -188,8 +188,8 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 ### P-301 · Aynı ad, numara ya da günle bir kayıt zaten var
 
 - İngilizcesi: A record with the same name, number or day already exists
-- Anlamı: Panel aynı adın, numaranın ya da günün iki kez girilmesine izin vermiyor.
-- Ne yapmalı: Var olan kaydı bulup düzenleyin ya da başka bir ad verin.
+- Anlamı: Panel aynı adın, numaranın, günün ya da fotoğrafın iki kayda girilmesine izin vermiyor.
+- Ne yapmalı: Var olan kaydı bulup düzenleyin ya da başka bir ad veya fotoğraf kullanın.
 - Kim çözer: uyarıyı gören kişi
 - Düzey: hata (iş yapılmadı ya da ekran açılamadı)
 - Hata kaydına yazılır mı: hayır

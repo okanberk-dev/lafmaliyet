@@ -29,7 +29,7 @@ import { toast } from "sonner";
 
 import { LineAiSlot } from "@/components/panel/line-ai";
 import { PageHeader } from "@/components/panel/page-header";
-import { tryAction, useActionTransition } from "@/components/ui/action-error";
+import { adim, tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -927,8 +927,8 @@ function ProductLinks({
       const r = await ignoreProduct({ productKey: u.productKey, productName: u.productName, reason });
       if (!r.ok) return void toast.error(r.error);
       if (supplierRule) {
-        const s = await setSupplierIgnoreRule({ supplier: u.supplier, reason });
-        if (!s.ok) toast.error(s.error);
+        // Kural yazılmadıysa aşağıdaki "artık bekleyenlere düşmez" de yazılmaz
+        if (!(await adim(() => setSupplierIgnoreRule({ supplier: u.supplier, reason }), `${u.productName} hammadde değil sayıldı, ${u.supplier} kuralında sorun çıktı`))) return;
       }
       toast.success(`${u.productName}: hammadde değil · ${REASON_LABEL[reason]}`, {
         description: `${REASON_HINT[reason]}.${supplierRule ? ` ${u.supplier}: bağlanmamış kalemleri artık bekleyenlere düşmez.` : ""} Listenin altındaki “Hammadde değil” bölümünden geri alınabilir.`,

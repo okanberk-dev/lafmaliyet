@@ -64,7 +64,7 @@ function islemGovdesi(h: SunucuHatasi & { yazildi: boolean }, dil: Dil): string 
     case "P-301":
       return kesin ? m.ayniKayit : m.ayniKayitBelki;
     case "P-302":
-      return m.kullaniliyor;
+      return kesin ? m.kullaniliyor : m.kullaniliyorBelki;
     case "P-303":
       return kesin ? m.secilenSilinmis : m.secilenSilinmisBelki;
     case "P-304":

@@ -196,7 +196,7 @@ test("yakalanan yanıtsız yazımdan sonra düşen eylem de kesin konuşmaz", as
 
 test("veritabanının geri çevirdiği yazım: nedenleri ayrı, kısıt redleri numarasız ve kayda girmez", async () => {
   const olay: readonly [Ret, string, string][] = [
-    [{ kod: "23505", ileti: 'duplicate key value violates unique constraint "x"', onem: "ERROR", islev: "_bt_check_unique" }, "P-301", "Kaydedilmedi: aynı ad, numara ya da günle bir kayıt zaten var. (P-301)"],
+    [{ kod: "23505", ileti: 'duplicate key value violates unique constraint "x"', onem: "ERROR", islev: "_bt_check_unique" }, "P-301", "Kaydedilmedi: aynı ad, numara, gün ya da fotoğrafla bir kayıt zaten var. (P-301)"],
     [
       { kod: "23503", ileti: 'update or delete on table "suppliers" violates foreign key constraint "f" on table "invoices"', onem: "ERROR", islev: "ri_ReportViolation" },
       "P-302",
@@ -226,7 +226,7 @@ test("kısıt reddinden önce başka bir yazım yapılmışsa ileti yarım kalm�
     pg.sorguHatasi({ kod: "23505", ileti: "duplicate key", onem: "ERROR", islev: "_bt_check_unique" });
     await yaz();
   });
-  assert.equal(r.error, "Aynı ad, numara ya da günle bir kayıt zaten var; işin bir bölümü yapılmış olabilir. Sayfayı yenileyip bakın. (P-301)");
+  assert.equal(r.error, "Aynı ad, numara, gün ya da fotoğrafla bir kayıt zaten var; işin bir bölümü yapılmış olabilir. Sayfayı yenileyip bakın. (P-301)");
 });
 
 test("yer kalmadı, süre doldu, eski tablo, çakışma ve tanınmayan: kodu ve aynı numara ekranda, günlükte, hata kaydında", async () => {

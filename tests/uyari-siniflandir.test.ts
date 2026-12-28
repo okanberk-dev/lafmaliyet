@@ -106,8 +106,12 @@ test("cümleler: 'Kaydedilmedi' yalnız kesinse; yazılmış olabilecek her duru
   assert.equal(kesin(kodlu("kota-1"), false, "en"), "Not saved: the panel can’t reach its database (monthly quota used up). Your earlier records are safe. (P-101)");
   assert.equal(kesin(kodlu("yanit_yok-1"), false), "Veritabanı yanıt vermedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, yoksa yeniden deneyin. (P-107)");
   assert.equal(kesin(kodlu("yanit_yok-1"), false, "en"), "The database didn’t answer; it may have been saved. Reload and check, then try again if it’s missing. (P-107)");
-  assert.equal(kesin(pg("23505"), false), "Kaydedilmedi: aynı ad, numara ya da günle bir kayıt zaten var. (P-301)");
-  assert.equal(kesin(pg("23505"), false, "en"), "Not saved: a record with the same name, number or day already exists. (P-301)");
+  assert.equal(kesin(pg("23505"), false), "Kaydedilmedi: aynı ad, numara, gün ya da fotoğrafla bir kayıt zaten var. (P-301)");
+  // Kullanılan kayıt: eylem önce başka bir şey yazdıysa o da söylenir
+  const kullanilan = pg("23503", "x is still referenced from table y");
+  assert.equal(kesin(kullanilan, false), "Bu kayıt başka yerlerde kullanıldığı için silinemez (P-302)");
+  for (const dil of ["tr", "en"] as const) assert.match(kesin(kullanilan, true, dil), dil === "tr" ? /silinemedi; işin bir bölümü yapılmış olabilir\. .+\(P-302\)$/ : /part of it may have been saved\. .+\(P-302\)$/);
+  assert.equal(kesin(pg("23505"), false, "en"), "Not saved: a record with the same name, number, day or photo already exists. (P-301)");
   assert.equal(kesin(pg("40P01"), false), "Aynı kaydı o anda başkası da değiştiriyordu; hiçbir şey yazılmadı. Yeniden deneyin. (P-304, kayıt 483920)");
   assert.equal(kesin(new Error("x"), false), "İşlem tamamlanamadı: panelin içinde bir sorun oldu. Sayfayı yenileyip kaydın yapılıp yapılmadığına bakın. (P-900, kayıt 483920)");
   assert.equal(kesin(new Error("x"), false, "en"), "Couldn’t finish: something failed inside the panel. Reload and check whether it was saved. (P-900, record 483920)");

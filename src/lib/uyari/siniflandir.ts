@@ -128,6 +128,23 @@ export function agHatasi(e: unknown): boolean {
   return (e instanceof TypeError && AG_ILETISI.test(e.message)) || (e instanceof Error && YARIDA_KESILDI.test(e.message));
 }
 
+/**
+ * Eyleme panel değil aradaki sunucu yanıt verdi (barındırma, ağ geçidi: 502, 504, 413). Next yanıtı kendi biçiminde bulmazsa
+ * ilk cümleyi atar; yanıt düz metinse iletisi yanıtın kendisidir: barındırmanın sayfası (başlık, büyük harfli kodu, istek
+ * numarası) ya da durumun adı. Panelin işi bitirip bitirmediği bilinmez. Next'in kendisiyle: tests/uyari-yabanci-yanit.test.ts
+ */
+const BARINDIRMA_SAYFASI = /^[^\n]+\n\s*([A-Z]+(?:_[A-Z]+)+)\s*\n/;
+const GECIT_SOZU = /^(?:An unexpected response was received from the server\.|(?:bad gateway|service unavailable|request entity too large|payload too large)\b)/i;
+/** Süre sınırı yalnız düz metinli yanıttan okunur; web sayfası gelirse Next nedenini söylemez */
+const GECIT_SURESI = /^(?:gateway time-?out|upstream request timeout)\b/i;
+
+function yabanciYanit(e: unknown): UyariKodu | null {
+  if (!(e instanceof Error) || e.name !== "Error") return null;
+  const kod = BARINDIRMA_SAYFASI.exec(e.message)?.[1];
+  if (kod?.endsWith("_TIMEOUT") || GECIT_SURESI.test(e.message)) return "P-203";
+  return kod || GECIT_SOZU.test(e.message) ? "P-202" : null;
+}
+
 /** Ekranın dosyası (betik parçası) yüklenemedi: çoğu zaman sekme eski, dosya yeni sürümde yok; bağlantı da kesilmiş olabilir */
 function parcaHatasi(e: unknown): boolean {
   const { name, message } = (e ?? {}) as Alanlar;
@@ -163,7 +180,7 @@ export function istekHatasi(e: unknown, { gitmedi }: { gitmedi: boolean }): Tara
   if (sunucudan) return sunucudan;
   if (agHatasi(e)) return sade(gitmedi ? "P-201" : "P-202");
   if (sureDoldu((e ?? {}) as Alanlar)) return sade("P-203");
-  return sade("P-901");
+  return sade(yabanciYanit(e) ?? "P-901");
 }
 
 export interface EkranHatasi extends TarayiciHatasi {
