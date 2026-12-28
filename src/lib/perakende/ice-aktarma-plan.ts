@@ -129,7 +129,7 @@ export interface PlanVeIsaretler {
   plan: Plan;
   /** Tekrar eden, geçersiz barkodlu, fiyatsız ya da kategorisiz satırlar, satır sırasıyla */
   isaretliler: IsaretliSatir[];
-  /** Kataloğunda kodu nokta ile biten ürüne bağlanan satır sayısı (saklı kod değişmez) */
+  /** Kayıtlı kodu nokta ile biten ve dosyada aynı kodla geçen ürün sayısı (saklı kod değişmez) */
   noktaliKayit: number;
 }
 
@@ -685,16 +685,26 @@ export function planla(g: PlanGirdisi): PlanVeIsaretler {
       sayilar.temizlenen += d.temizlenen;
     }
   }
-  const bagli = new Set(durumlar.flatMap((d) => (d.hedef ? [d.hedef.id] : [])));
+  // Satırı uygulanmayan ürün de dosyadadır: hedefi belirlenemeyen satırın okunan Panel no, barkod ve SKU'sunun gösterdiği ürünler
+  const bagli = new Set(
+    durumlar.flatMap((d) => {
+      if (d.hedef) return [d.hedef.id];
+      const { panelNo, barkod, sku } = d.s.alanlar;
+      const bulunan = [...(typeof barkod === "string" ? bul("barkod", barkod) : []), ...(typeof sku === "string" ? bul("sku", sku) : [])];
+      return [...(typeof panelNo === "number" ? [panelNo] : []), ...bulunan.flatMap((u) => [u.id, ...(geriKopya(u) ? acikIkizler(u).map((x) => x.id) : [])])];
+    }),
+  );
   sayilar.dosyadaOlmayan = katalog.filter((u) => u.arsivlendiAt == null && !bagli.has(u.id)).length;
   const hedef = islemler.flatMap((i) => (i.tur === "ekle" ? [] : [i.id, ...(i.veren ? [i.veren.id] : [])])).sort((x, y) => x - y);
   return {
     plan: { islemler, sorunlar, sayilar, hedef },
     isaretliler: durumlar.flatMap((d) => isaretliSatir(d) ?? []),
-    noktaliKayit: durumlar.filter((d) => {
-      const kayitli = d.hedef?.sku;
-      return kayitli && noktasizStokKodu(kayitli) !== kayitli && noktasizStokKodu(kayitli) === d.s.alanlar.sku;
-    }).length,
+    noktaliKayit: new Set(
+      durumlar.flatMap((d) => {
+        const kayitli = d.hedef?.sku;
+        return kayitli && noktasizStokKodu(kayitli) !== kayitli && noktasizStokKodu(kayitli) === d.s.alanlar.sku ? [d.hedef!.id] : [];
+      }),
+    ).size,
   };
 }
 

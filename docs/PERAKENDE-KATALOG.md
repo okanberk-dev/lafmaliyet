@@ -728,8 +728,10 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
   işlenir.
 - **Uyarılar** satırı durdurmaz: barkod numarası değil, hane sayısı ya da son hanesi tutmuyor (§10.16), fiyat 0, fiyat yarıdan
   çok değişiyor, barkod değişti, barkod arşivdeki kopyadan geçiyor (§10.15), sıfır farkı, en yeni fatura seçildi (§10.14). Onay
-  penceresi fiyatı 0 olanların, yarıdan çok değişen fiyatların, değişen barkodların ve (varsa) geçersiz görünen barkodların
-  sayısını yazar; öbürleri uyarı listesindedir.
+  penceresi fiyatı 0 olanların, yarıdan çok değişen fiyatların, kayıtlı barkodu değişen ürünlerin, (varsa) ilk kez barkod alan
+  kayıtlı ürünlerin ve (varsa) geçersiz görünen barkodların sayısını yazar; öbürleri uyarı listesindedir.
+- "Dosyada olmayan" ürün sayısı satırı uygulanmayan ürünü saymaz: barkod hücresi okunamayan satırın ürünü stok kodundan ya da Panel
+  no'dan bellidir, dosyadadır.
 - **Önizleme = uygulama.** Önizleme veritabanına bir taslak yazar (okunan hücreler, hedef ürünler, planın karması). Uygulama
   aynı planı kilit altında güncel katalogla yeniden kurar; karma önizlenenle aynı değilse hiçbir şey yazılmaz ("The catalogue
   changed after the preview: preview again"; ekranda "Preview again" düğmesi dosyayı yeniden seçtirmeden önizler).

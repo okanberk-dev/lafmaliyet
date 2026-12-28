@@ -238,18 +238,65 @@ test("onay: pencere geçersiz görünen barkodların sayısını da söyler; yok
     ),
   );
   const sayilar = onaySayilari(p.sayilar, String);
-  assert.deepEqual(sayilar, { yeni: "4", guncel: "0", arsivden: "0", h: "1", sifir: "1", sicrama: "0", barkod: "0", supheli: "3" });
+  assert.deepEqual(sayilar, { yeni: "4", guncel: "0", arsivden: "0", h: "1", sifir: "1", sicrama: "0", barkod: "0", ilkBarkod: "0", supheli: "3" });
   const [tr, en] = [iceAktarmaMetinleri("tr"), iceAktarmaMetinleri("en")];
   assert.equal(
     tr.onay(sayilar),
-    "4 ürün eklenecek, 0 ürün değişecek, 1 satır atlanacak. 1 ürünün fiyatı 0, 0 fiyat yarıdan fazla değişiyor, 0 barkod değişiyor. 3 barkod geçersiz görünüyor, olduğu gibi yazılacak. Devam edilsin mi?",
+    "4 ürün eklenecek, 0 ürün değişecek, 1 satır atlanacak. 1 ürünün fiyatı 0, 0 fiyat yarıdan fazla değişiyor, 0 ürünün kayıtlı barkodu değişiyor. 3 barkod geçersiz görünüyor, olduğu gibi yazılacak. Devam edilsin mi?",
   );
   assert.equal(
     en.onay(sayilar),
-    "This adds 4 products, changes 0 and skips 1 row. 1 product costs 0, 0 prices change by more than half, 0 barcodes change. 3 barcodes look invalid and are saved as they are. Continue?",
+    "This adds 4 products, changes 0 and skips 1 row. 1 product costs 0, 0 prices change by more than half, 0 saved barcodes are replaced. 3 barcodes look invalid and are saved as they are. Continue?",
   );
   assert.match(en.onay({ ...sayilar, supheli: "1" }), / 1 barcode looks invalid and is saved as it is\. Continue\?$/);
   assert.doesNotMatch(tr.onay({ ...sayilar, supheli: "0" }) + en.onay({ ...sayilar, supheli: "0" }), /geçersiz|invalid/);
+});
+
+test("dosyada olmayan ürün sayısı: dosyadaki satırı uygulanmayan ürün dosyada sayılır; yalnız sayı, hiçbir şey yazılmaz", () => {
+  const [b1, b2] = [ean("400000000211"), ean("400000000212")];
+  const katalog = [urun({ id: 1, sku: "9XTSTA" }), urun({ id: 2, sku: "9XTSTB", barkod: b1 }), urun({ id: 3, sku: "9XTSTC.", barkod: b2 }), urun({ id: 4, sku: "9XTSTC" }), urun({ id: 5, sku: "9XTSTYOK" })];
+  const K = ["Panel no", "SKU", "Barcode", "Name", "Price"];
+  const olmayan = (...satirlar: HamHucre[][]) => {
+    const p = planKur(girdiPlani(girdisi(K, satirlar), katalog));
+    return [p.sayilar.dosyadaOlmayan, p.islemler.length];
+  };
+  assert.deepEqual(olmayan([null, "9XTSTA", null, null, null]), [4, 0]);
+  // Okunamayan barkod: ürün stok kodundan ya da Panel no'dan bellidir
+  assert.deepEqual(olmayan([null, "9XTSTA", "4.1E+12", null, "900"]), [4, 0]);
+  assert.deepEqual(olmayan(["1", null, "4.1E+12", null, "900"]), [4, 0]);
+  // Okunamayan stok kodu, okunan barkod
+  assert.deepEqual(olmayan([null, "4.1E+12", b1, null, "900"]), [4, 0]);
+  // İki ayrı ürünü gösteren satır: ikisi de dosyada
+  assert.deepEqual(olmayan([null, "9XTSTA", b1, null, "900"]), [3, 0]);
+  // Stok kodunun iki yazımı iki üründe: ikisi de
+  assert.deepEqual(olmayan([null, "9XTSTC", null, null, "900"]), [3, 0]);
+  // Panel no'su olmayan satırın barkodu
+  assert.deepEqual(olmayan(["99", null, b1, null, "900"]), [4, 0]);
+  assert.deepEqual(olmayan([null, "9XTSTHIC", "4.1E+12", null, "900"]), [5, 0], "hiçbir ürünü göstermeyen satır");
+  assert.deepEqual(olmayan([null, "9XTSTA", "4.1E+12", null, "900"], [null, "9XTSTA", null, null, "900"]), [4, 0], "ürün bir kez");
+});
+
+test("onay: ilk barkodunu alan ürünler ayrı sayılır, kayıtlı barkodu değişenlerle karışmaz", () => {
+  const katalog = [urun({ id: 1, sku: "9XTSTA" }), urun({ id: 2, sku: "9XTSTB" }), urun({ id: 3, sku: "9XTSTC", barkod: ean("400000000301") })];
+  const p = planKur(
+    girdiPlani(
+      girdisi(B, [
+        ["9XTSTA", ean("400000000311"), null, null, null],
+        ["9XTSTB", ean("400000000312"), null, null, null],
+        ["9XTSTC", ean("400000000313"), null, null, null],
+        ["9XTSTD", ean("400000000314"), "Yeni", "100", "Banyo"], // yeni ürün "eklenecek"te sayılır
+      ]),
+      katalog,
+    ),
+  );
+  assert.equal(p.sayilar.alanlar.barkod, 3, "Değişen alanlar: Barkod 3");
+  const sayilar = onaySayilari(p.sayilar, String);
+  assert.deepEqual([sayilar.barkod, sayilar.ilkBarkod], ["1", "2"]);
+  const [tr, en] = [iceAktarmaMetinleri("tr"), iceAktarmaMetinleri("en")];
+  assert.match(tr.onay(sayilar), /1 ürünün kayıtlı barkodu değişiyor, 2 ürüne ilk kez barkod yazılıyor\. Devam/);
+  assert.match(en.onay(sayilar), /1 saved barcode is replaced, 2 products get their first barcode\. Continue/);
+  assert.match(en.onay({ ...sayilar, barkod: "0", ilkBarkod: "1" }), /0 saved barcodes are replaced, 1 product gets its first barcode\. Continue/);
+  assert.doesNotMatch(tr.onay({ ...sayilar, ilkBarkod: "0" }) + en.onay({ ...sayilar, ilkBarkod: "0" }), /ilk kez|first barcode/);
 });
 
 // ---------------------------------------------------------------- İşaretler

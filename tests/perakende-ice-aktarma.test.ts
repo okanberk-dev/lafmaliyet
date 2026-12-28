@@ -1722,7 +1722,7 @@ test("metin: ekranın metinleri iki dilde aynı anahtarlarla; İngilizcede Türk
   const duz = (v: unknown): string[] =>
     typeof v === "string" ? [v] : typeof v === "function" ? [String((v as (...a: unknown[]) => unknown)("3", "4", "5"))] : v && typeof v === "object" ? Object.values(v).flatMap(duz) : [];
   for (const x of duz({ ...en, sorun: {} })) assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(x), `İngilizce ekran metninde Türkçe harf yok: ${x}`);
-  for (const x of duz(en.onay({ yeni: "1", guncel: "2", arsivden: "0", h: "3", sifir: "0", sicrama: "0", barkod: "0", supheli: "2" }))) assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(x), x);
+  for (const x of duz(en.onay({ yeni: "1", guncel: "2", arsivden: "0", h: "3", sifir: "0", sicrama: "0", barkod: "0", ilkBarkod: "0", supheli: "2" }))) assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(x), x);
   // Şartnamenin örnekleri
   assert.equal(en.baslik, "Import products");
   assert.equal(tr.baslik, "Ürünleri içe aktar");
@@ -1740,12 +1740,12 @@ test("metin: ekranın metinleri iki dilde aynı anahtarlarla; İngilizcede Türk
   assert.equal(en.temizlenen("2"), "2 values removed");
   assert.equal(en.dosyadaOlmayan("1"), "1 product that is not in the file stays as it is");
   assert.equal(
-    en.onay({ yeni: "1", guncel: "0", arsivden: "1", h: "1", sifir: "1", sicrama: "1", barkod: "1", supheli: "0" }),
-    "This adds 1 product, changes 0, restores 1 and skips 1 row. 1 product costs 0, 1 price changes by more than half, 1 barcode changes. Continue?",
+    en.onay({ yeni: "1", guncel: "0", arsivden: "1", h: "1", sifir: "1", sicrama: "1", barkod: "1", ilkBarkod: "0", supheli: "0" }),
+    "This adds 1 product, changes 0, restores 1 and skips 1 row. 1 product costs 0, 1 price changes by more than half, 1 saved barcode is replaced. Continue?",
   );
   assert.equal(
-    en.onay({ yeni: "2", guncel: "3", arsivden: "0", h: "0", sifir: "0", sicrama: "2", barkod: "1,200", supheli: "0" }),
-    "This adds 2 products, changes 3 and skips 0 rows. 0 products cost 0, 2 prices change by more than half, 1,200 barcodes change. Continue?",
+    en.onay({ yeni: "2", guncel: "3", arsivden: "0", h: "0", sifir: "0", sicrama: "2", barkod: "1,200", ilkBarkod: "0", supheli: "0" }),
+    "This adds 2 products, changes 3 and skips 0 rows. 0 products cost 0, 2 prices change by more than half, 1,200 saved barcodes are replaced. Continue?",
   );
   assert.deepEqual(en.durum, { taslak: "Previewed", uygulandi: "Applied", geri_alindi: "Undone" });
   // Değerin yazımı: boş, tutar şubenin para biriminde, Satışta, birim, nitelikler

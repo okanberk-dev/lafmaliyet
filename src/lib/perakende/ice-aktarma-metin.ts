@@ -27,7 +27,10 @@ export interface OnaySayilari {
   h: string;
   sifir: string;
   sicrama: string;
+  /** Kayıtlı barkodu başka kodla değişen ürünler */
   barkod: string;
+  /** Kayıtlı ürünlerden ilk barkodunu alanlar (yeni ürünler `yeni`de) */
+  ilkBarkod: string;
   /** Yazılacak barkodlardan numarası geçersiz görünenler (harfli, hane sayısı ya da son hanesi tutmayan) */
   supheli: string;
 }
@@ -276,7 +279,7 @@ const TR: IceAktarmaMetinleri = {
   yenidenOnizle: "Yeniden önizle",
   onayBaslik: "İçe aktarma uygulansın mı",
   onay: (s) =>
-    `${s.yeni} ürün eklenecek, ${s.guncel} ürün değişecek${s.arsivden === "0" ? "" : `, ${s.arsivden} ürün arşivden dönecek`}, ${s.h} satır atlanacak. ${s.sifir} ürünün fiyatı 0, ${s.sicrama} fiyat yarıdan fazla değişiyor, ${s.barkod} barkod değişiyor.${s.supheli === "0" ? "" : ` ${s.supheli} barkod geçersiz görünüyor, olduğu gibi yazılacak.`} Devam edilsin mi?`,
+    `${s.yeni} ürün eklenecek, ${s.guncel} ürün değişecek${s.arsivden === "0" ? "" : `, ${s.arsivden} ürün arşivden dönecek`}, ${s.h} satır atlanacak. ${s.sifir} ürünün fiyatı 0, ${s.sicrama} fiyat yarıdan fazla değişiyor, ${s.barkod} ürünün kayıtlı barkodu değişiyor${s.ilkBarkod === "0" ? "" : `, ${s.ilkBarkod} ürüne ilk kez barkod yazılıyor`}.${s.supheli === "0" ? "" : ` ${s.supheli} barkod geçersiz görünüyor, olduğu gibi yazılacak.`} Devam edilsin mi?`,
   onayDugme: "Uygula",
   vazgec: "Vazgeç",
   kapat: "Kapat",
@@ -451,7 +454,7 @@ const EN: IceAktarmaMetinleri = {
   yenidenOnizle: "Preview again",
   onayBaslik: "Apply this import",
   onay: (s) =>
-    `This adds ${cogul(s.yeni, "product", "products")}, changes ${s.guncel}${s.arsivden === "0" ? "" : `, restores ${s.arsivden}`} and skips ${cogul(s.h, "row", "rows")}. ${cogul(s.sifir, "product costs", "products cost")} 0, ${cogul(s.sicrama, "price changes", "prices change")} by more than half, ${cogul(s.barkod, "barcode changes", "barcodes change")}.${s.supheli === "0" ? "" : ` ${cogul(s.supheli, "barcode looks invalid and is saved as it is", "barcodes look invalid and are saved as they are")}.`} Continue?`,
+    `This adds ${cogul(s.yeni, "product", "products")}, changes ${s.guncel}${s.arsivden === "0" ? "" : `, restores ${s.arsivden}`} and skips ${cogul(s.h, "row", "rows")}. ${cogul(s.sifir, "product costs", "products cost")} 0, ${cogul(s.sicrama, "price changes", "prices change")} by more than half, ${cogul(s.barkod, "saved barcode is", "saved barcodes are")} replaced${s.ilkBarkod === "0" ? "" : `, ${cogul(s.ilkBarkod, "product gets its first barcode", "products get their first barcode")}`}.${s.supheli === "0" ? "" : ` ${cogul(s.supheli, "barcode looks invalid and is saved as it is", "barcodes look invalid and are saved as they are")}.`} Continue?`,
   onayDugme: "Apply",
   vazgec: "Cancel",
   kapat: "Close",
@@ -534,6 +537,8 @@ export function onaySayilari(s: IceSayilar, sayi: (n: number) => string): OnaySa
     sifir: sayi(u.fiyat_sifir ?? 0),
     sicrama: sayi(u.fiyat_sicrama ?? 0),
     barkod: sayi(u.barkod_degisti ?? 0),
+    // İçe aktarma barkodu silmez ve sıfır farkını yazmaz: barkodu yazılan kayıtlı ürün ya değiştirir ya da ilk kez alır
+    ilkBarkod: sayi(Math.max(0, (s.alanlar.barkod ?? 0) - (u.barkod_degisti ?? 0))),
     supheli: sayi(BARKOD_SORUNLARI.reduce((n, k) => n + (u[k] ?? 0), 0)),
   };
 }

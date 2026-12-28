@@ -226,6 +226,8 @@ test("not: \"kayıtlı kod değişmez\" yalnız kodu dosyadakiyle aynı ürünü
   assert.deepEqual(say(["Barcode", "SKU", "Price"], [[ean("400000000101"), "9XTST0001", "900"], [ean("400000000102"), "9XTSTYENI", "900"]]), [1, 1], "ikincinin kodu değişiyor");
   assert.deepEqual(say(["Panel no", "SKU"], [["2", "9XTSTYENI"]]), [0, 1]);
   assert.deepEqual(say(["SKU", "Price"], [["9XTST0003.", "1000"], ["9XTST0001", "900"]]), [2, 0], "değişmeyen satır da sayılır");
+  // Aynı ürün iki satırda: not ürün sayar, satır değil
+  assert.deepEqual(say(["SKU", "Price"], [["9XTST0001", "900"], ["9XTST0001.", "800"]]), [1, 0], "tekrar eden satırların ürünü bir kez");
 });
 
 test("gidiş-dönüş: iki yazımın satırları yalnız her satır kendi ürününü söylüyorsa tekrar sayılmaz", () => {
