@@ -1989,6 +1989,10 @@ olur ve aynı cümlede söylenir ("Tuzla: 3 Ocak 10:00 M 220 ₺, L 250 ₺"). K
   andan sonra ürünün fiyatıdır, öbür boy planın fiyatında kalır (`kalanPlaniYenile`; geçmiş satır silinmez, yeni satır
   yazılır). Anı gelmemiş plan yerinde durur. Tuzla'nın Fiyatlar › Şube fiyatı'ndan yazılan ya da sabitlenen kendi fiyatı
   bunun dışındadır, ürünün fiyatıyla değişmez.
+- Toplu değişiklik geri alınınca üstüne yazdığı kalan plan da geri gelir (`kalanPlaniGeriAl`): yalnız geri alınan boy.
+  Plan toplu değişiklikten sonra başladıysa ya da Tuzla'ya bu arada ayrı fiyat yazıldıysa geri alma ona dokunmaz. Araya
+  aynı kalemin başka bir fiyat yazımı girdiyse plan her zaman geri gelmez; o zaman Tuzla ürünün geri dönülen fiyatından
+  satar. Tuzla'ya bu arada elle ayrı fiyat yazıldıysa (bir boya yazılsa da kayıt iki boyu birden taşır) o kayıt kalır.
 - Ürün yeniden bağlanırsa yürürlükteki kalan plan biter (`kalanPlaniKapat`): bağ bir daha kalkınca eski fiyatı geri gelmez.
 - L'si boş satır sitede bir önceki planın L'sini tutar; panelde tabana dönmesin diye önceki planın L'sini taşır. Taşınan L
   o satırındır: önceki plan iptal edilse ya da L arada değişse de anı gelince uygulanır. Bir önceki satırla aynı fiyatı

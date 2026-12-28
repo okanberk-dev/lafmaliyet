@@ -10,6 +10,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Birkaç saniyelik kesintilerde sayfalar ve kayıtlar çoğunlukla hata vermeden tamamlanır.
 - Gece yedeği alınırken bağlantı koparsa yedek takılı kalmaz, hata olarak bildirilir.
 
+## 0.188.1 (28 Aralık 2026)
+
+- İptal ettiğiniz ileri tarihli Marina fiyatı, ürünün tek planı olsa da artık hemen silinir; önceden panel siteyi baştan okuyana kadar saati gelince kasada satılabiliyordu.
+- Son toplu fiyat değişikliğini "Geri al" deyince, site bağlantısı kaldırılmış üründe Tuzla'nın önceden planlanmış fiyatı da geri gelir; önceden eski ürün fiyatına düşüyordu.
+
 ## 0.188.0 (28 Aralık 2026)
 
 - Tuzla'ya ileri tarihli yazılan fiyat, menüsünü yalnız panelden alan kasaya önceden bildirilir ve tam saatinde geçer; o sırada siteye ulaşılamasa da kasa yeni fiyatla satar.
