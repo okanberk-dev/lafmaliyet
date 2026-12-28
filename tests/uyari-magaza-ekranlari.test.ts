@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import type { SubeDili } from "../src/lib/sube-tipi";
 
 import { sahne, sahteOrtam, turAdi, type Sahne, type SahteOrtam } from "./helpers/kanca-sahnesi";
-import { yazmaHatalari } from "./helpers/magaza-yazma-tarama";
+import { dosyaninHatalari, yazmaHatalari } from "./helpers/magaza-yazma-tarama";
 
 const require = createRequire(import.meta.url);
 const src = (p: string) => join(__dirname, "..", "src", p);
@@ -28,7 +28,7 @@ const sunucu = { yazilan: [] as string[], cevap: {} as Record<string, () => Sonu
 const eylemler = (...adlar: string[]) => Object.fromEntries(adlar.map((ad) => [ad, async () => (sunucu.cevap[ad] ?? (() => (sunucu.yazilan.push(ad), { ok: true, data: {} })))()]));
 const kopuk = () => Promise.reject<Sonuc>(new TypeError("Failed to fetch"));
 /** Ret cümlesini `error` yerine kodla ve `metin`le döndüren eylemler */
-const METINLI = /^magaza(SayimiAc|SayimRafNotu|RafNotlariniTasi|SayimDosyasi|MalKabulDosyasi)/;
+const METINLI = /^magaza(SayimiAc|SayimRafNotu|RafNotlariniTasi|SayimDosyasi|MalKabulDosyasi|IceAktarma)/;
 /** İş sunucuda yapıldı, yanıt yolda kayboldu */
 const yanitsiz = (ad: string) => (sunucu.cevap[ad] = () => (sunucu.yazilan.push(ad), kopuk()));
 const P101 = "Kaydedilmedi: panel veritabanına ulaşamıyor (aylık kullanım hakkı doldu). Önceki kayıtlarınız duruyor. (P-101)";
@@ -48,6 +48,7 @@ type M = {
   dosya: typeof import("../src/components/magaza/sayim-dosyasi");
   acilis: typeof import("../src/components/magaza/acilis-uyarisi");
   toplama: typeof import("../src/components/magaza/toplama-belgesi");
+  ice: typeof import("../src/components/magaza/ice-aktarma");
 };
 let m: M;
 let ortam: SahteOrtam;
@@ -70,6 +71,7 @@ before(async () => {
   sahte(src("server/actions/magaza-urun.ts"), eylemler("magazaSayimRafNotlari", "magazaSayimRafNotunuDegistir", "magazaRafNotlari", "magazaRafNotlariniTasi"));
   sahte(src("server/actions/magaza-sayim-dosya.ts"), eylemler("magazaSayimDosyalari", "magazaSayimDosyasiniGeriAl", "magazaSayimDosyasiOnizle", "magazaSayimDosyasiYukle"));
   sahte(src("server/actions/magaza-mal-kabul-dosya.ts"), eylemler("magazaMalKabulDosyalari", "magazaMalKabulDosyasiniGeriAl", "magazaMalKabulDosyasiOnizle", "magazaMalKabulDosyasiYukle"));
+  sahte(src("server/actions/magaza-ice-aktarma.ts"), eylemler("magazaIceAktarmaDosyasi", "magazaIceAktarmaOnizle", "magazaIceAktarmaYenidenOnizle", "magazaIceAktarmaUygula", "magazaIceAktarmaGeriAlOnizle", "magazaIceAktarmaGeriAl"));
   sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
   sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: () => {} });
   const depo = new Map<string, unknown>();
@@ -95,6 +97,7 @@ before(async () => {
     dosya: await import("../src/components/magaza/sayim-dosyasi"),
     acilis: await import("../src/components/magaza/acilis-uyarisi"),
     toplama: await import("../src/components/magaza/toplama-belgesi"),
+    ice: await import("../src/components/magaza/ice-aktarma"),
   };
 });
 after(() => void Object.assign(globalThis, eskiler));
@@ -102,7 +105,7 @@ const kur = (dil: SubeDili) => {
   navigator = { onLine: true, userAgent: "", maxTouchPoints: 0 };
   const depo = { getItem: () => null, setItem() {}, removeItem() {} };
   ortam = sahteOrtam({
-    window: { location: { pathname: "/panel/magaza/sayim/31", reload() {} }, setTimeout, clearTimeout, setInterval, clearInterval, localStorage: depo, sessionStorage: depo, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) },
+    window: { location: { pathname: "/panel/magaza/sayim/31", search: "", reload() {} }, history: { replaceState() {} }, setTimeout, clearTimeout, setInterval, clearInterval, localStorage: depo, sessionStorage: depo, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) },
     document: { documentElement: { lang: dil }, visibilityState: "visible", hidden: false },
     navigator,
   });
@@ -134,7 +137,7 @@ const otur = async () => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 1));
 };
 const ac = <P extends object>(Bilesen: (p: P) => React.ReactNode, props: P): Sahne<P> => {
-  const s = sahne<P>(Bilesen, props, { baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { refresh: () => void yenilendi++, push() {} }]]) });
+  const s = sahne<P>(Bilesen, props, { baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { refresh: () => void yenilendi++, push() {}, replace() {} }]]) });
   acilan.push(s);
   return s;
 };
@@ -217,19 +220,28 @@ const dosyaAc = (dil: SubeDili, tur: "sayim" | "mal_kabul") => {
 };
 const dosyaGeriAl = async (dil: SubeDili, tur: "sayim" | "mal_kabul") => {
   const s = dosyaAc(dil, tur);
-  // Pencere istek düşünce kapanır: yeni deneme de listeden başlar
-  const yap = async () => {
-    await bas(s, "data-dosya-geri-al");
-    await bas(s, "data-dosya-geri-onay");
-    son.yap = yap;
-  };
-  await yap();
-  return hatasi(s);
+  return pencereli(s, "data-dosya-geri-al", "data-dosya-geri-onay");
 };
 const dosyaYukle = async (dil: SubeDili, tur: "sayim" | "mal_kabul") => {
   const s = dosyaAc(dil, tur);
   await cagir(s.bul((e) => "data-dosya-input" in e.props)[0], "dosya", "onChange", { target: { files: [new File(["a;b"], "sayim.csv", { type: "text/csv" })] } });
   await bas(s, "data-dosya-yukle");
+  return hatasi(s);
+};
+const ICE_SAYILAR = { satir: 1, yeni: 1, guncel: 0, arsivden: 0, ayni: 0, hatali: 0, uyari: 0, uyarili: 0, alanlar: {}, guncelAlanlar: {}, uyariKodlari: {}, dosyadaOlmayan: 0, temizlenen: 0, degismeyen: 0, barkod: 0, maliyet: 0, atlanan: 0 };
+const iceAktarmaAc = (dil: SubeDili, durum: "taslak" | "uygulandi") =>
+  ac(m.ice.IceAktarma, {
+    subeId: "s", dil, yerel: "tr-TR", currency: "TRY", country: "TR", saatDilimi: "Europe/Istanbul", maliyet: false, gecmis: [],
+    secili: { id: 5, aktarmaId: 5, planOzeti: "k", durum, sayilar: ICE_SAYILAR, dosyaNotlari: [], hatalar: [], uyarilar: [], degisiklikler: [], gruplar: null, dosyaAdi: "urunler.xlsx", oncekiUygulama: null, geriAlinabilir: durum === "uygulandi", raporVar: false, geriAlan: null },
+  } as unknown as Parameters<typeof m.ice.IceAktarma>[0]);
+/** Uygula ve geri al penceresi istekten önce kapanır: her deneme yeniden sorulur */
+const pencereli = async <P extends object>(s: Sahne<P>, ac: string, onay: string) => {
+  const yap = async () => {
+    await bas(s, ac);
+    await bas(s, onay);
+    son.yap = yap;
+  };
+  await yap();
   return hatasi(s);
 };
 const fisTamamlaAc = async (dil: SubeDili, bolumSorulari: object[] = []) => {
@@ -343,6 +355,11 @@ const EKRANLAR: [ad: string, eylem: string, yap: (dil: SubeDili) => Promise<stri
     const soru = ic(s, "sorular");
     await bas(soru, "data-bolum-yanit-secenegi", 1);
     return hatasi(soru);
+  }],
+  ["ürün dosyasını uygula", "magazaIceAktarmaUygula", (dil) => pencereli(iceAktarmaAc(dil, "taslak"), "data-ice-uygula", "data-ice-onay")],
+  ["ürün aktarmasını geri al", "magazaIceAktarmaGeriAl", (dil) => {
+    sunucu.cevap.magazaIceAktarmaGeriAlOnizle = () => ({ ok: true, deger: { aktarmaId: 5, planOzeti: "g", geriDonen: 0, arsivlenen: 1, atlanan: { degisti: 0, cakisma: 0, stok: 0 }, atlananlar: [] } });
+    return pencereli(iceAktarmaAc(dil, "uygulandi"), "data-ice-geri-al", "data-ice-geri-onay");
   }],
   ...(["sayim", "mal_kabul"] as const).flatMap((tur): typeof EKRANLAR => {
     const b = tur === "sayim" ? "magazaSayimDosyasi" : "magazaMalKabulDosyasi";
@@ -694,10 +711,21 @@ const DUSEN: Record<string, "okuma" | "kendisi yeniden dener" | "kalan"> = {
   "etiket-penceresi.tsx magazaEtiketOzeti": "okuma",
   "etiket-penceresi.tsx magazaIciKodlariVer": "kalan",
   "fis-ac-formu.tsx stokAyniBelgeNo": "okuma",
+  // Bekleyen okutmaları gönderir; gidemeyen telefondaki kuyrukta kalır
+  "fis-tamamla.tsx onAcilis": "kendisi yeniden dener",
+  "fis-tamamla.tsx stokTamamlamaOnizlemesi": "okuma",
+  // Önizleme ve indirme katalogda bir şey değiştirmez
+  "ice-aktarma.tsx magazaIceAktarmaDosyasi": "okuma",
+  "ice-aktarma.tsx magazaIceAktarmaGeriAlOnizle": "okuma",
+  "ice-aktarma.tsx magazaIceAktarmaOnizle": "okuma",
+  "ice-aktarma.tsx magazaIceAktarmaYenidenOnizle": "okuma",
   "raf-notu-listesi.tsx magazaRafNotlari": "okuma",
+  "sayim-bitir.tsx onAcilis": "kendisi yeniden dener",
   "sayim-bitir.tsx stokSayimCihazlari": "okuma",
   "sayim-dosyasi.tsx magazaMalKabulDosyalari": "okuma",
+  "sayim-dosyasi.tsx magazaMalKabulDosyasiOnizle": "okuma",
   "sayim-dosyasi.tsx magazaSayimDosyalari": "okuma",
+  "sayim-dosyasi.tsx magazaSayimDosyasiOnizle": "okuma",
   // "Sonra gider" yazar, bağlantı gelince aynı ad yeniden gider
   "sayim-ekrani.tsx magazaBolumuEkle": "kendisi yeniden dener",
   "sayim-eylemleri.tsx stokIptalOzeti": "okuma",
@@ -711,6 +739,29 @@ const DUSEN: Record<string, "okuma" | "kendisi yeniden dener" | "kalan"> = {
   "urun-bul-ekrani.tsx magazaUrunAdlaBul": "okuma",
   "urun-formu.tsx magazaUrunuKaydet": "kalan",
 };
+
+test("tarama: hata cümle kuran işleve ulaşmadıysa okunmamıştır, eylem yardımcıyla ya da özellikle çağrılsa da görülür", () => {
+  const dusen = (govde: string) => dosyaninHatalari("a.tsx", `import { yaz } from "@/server/actions/x";\n${govde}`).map((x) => x.eylem);
+  for (const govde of [
+    "async function f() { try { await yaz(1); } catch { setHata(genel); } }",
+    "async function f() { try { await yaz(1); } catch (e) { console.error(e); setHata(genel); } }",
+    "const atilan = (e) => { unstable_rethrow(e); setHata(genel); }; async function f() { try { await yaz(1); } catch (e) { atilan(e); } }",
+    "const f = () => yaz(1).then((r) => r, () => null);",
+    "const kaydet = (x) => yaz(x); async function f() { try { await kaydet(1); } catch { setHata(genel); } }",
+    "const kaydet = useCallback(async (x) => { await yaz(x); }, []); const f = () => kaydet(1).catch(() => null);",
+  ])
+    assert.deepEqual(dusen(govde), ["yaz"], govde);
+  assert.deepEqual(dusen("function C({ onKaydet }) { return async () => { try { await onKaydet(1); } catch { setHata(genel); } }; }"), ["onKaydet"]);
+  for (const govde of [
+    'async function f() { try { await yaz(1); } catch (e) { setHata(actionErrorText(e, "kayit")); } }',
+    "async function f() { try { await yaz(1); } catch (e) { toastUnreachable(e); } }",
+    'const atilan = (e, g) => { unstable_rethrow(e); setHata(actionErrorText(e, "kayit", g)); }; async function f() { try { await yaz(1); } catch (e) { atilan(e, true); } }',
+    "async function f() { try { await yaz(1); } catch (e) { geriKoy(); throw e; } }",
+    'async function f() { try { const r = await eylemSonucu(() => yaz(1), "kayit"); onBitti(r); } catch { setHata(genel); } }',
+    'const kaydet = (x) => eylemSonucu(() => yaz(x), "kayit"); async function f() { try { await kaydet(1); } catch { setHata(genel); } }',
+  ])
+    assert.deepEqual(dusen(govde), [], govde);
+});
 
 test("mağaza ekranlarında yazan eylemin hatası okunmadan düşürülmez", () => {
   const l = yazmaHatalari();

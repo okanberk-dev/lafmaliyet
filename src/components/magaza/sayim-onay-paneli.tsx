@@ -15,12 +15,12 @@ import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { degerYaz, onayMetinleri, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
-import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 
 import { DenemeUyarisi } from "./deneme-uyarisi";
