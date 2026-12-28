@@ -10,7 +10,7 @@ import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { istekDili } from "@/server/dil";
-import { dosyaHatasi } from "@/server/errors/dosya";
+import { dosyaHatasi, dosyaUcu } from "@/server/errors/dosya";
 import { YabanciAylikRet, yabanciAylikDosya } from "@/server/muhasebe/yabanci-aylik";
 
 /**
@@ -21,7 +21,7 @@ import { YabanciAylikRet, yabanciAylikDosya } from "@/server/muhasebe/yabanci-ay
  * dosyası muhasebe paketidir (değişmez). `?ay=YYYY-MM`; verilmezse geçen ay (iş gününe göre), bozuksa 400. Hatalar düz
  * metin (muhasebe paketinin ucu gibi), isteğin dilinde; dosyanın kendisi her dilde aynıdır
  */
-export const GET = kapsamliRota(async function GET(request: NextRequest) {
+export const GET = kapsamliRota(dosyaUcu("aylik", async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   // yönetici-kapsamı: sube şube kişinin görebildiği kütükten seçilir (gorunurSubeler)
   const kapsamKapali = kapsamKapisi(user, "sube");
@@ -57,7 +57,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     if (e instanceof YabanciAylikRet) return metin(e.metin[dil], e.status);
     return dosyaHatasi(e, "aylik", request, dil);
   }
-});
+}));
 
 /** Düz metin yanıt (dosya yok) */
 function metin(text: string, status: number): Response {

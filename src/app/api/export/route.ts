@@ -25,7 +25,7 @@ import { loadInvestments } from "@/server/data/investments";
 import { loadBranchPurchases } from "@/server/data/purchase-lots";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili } from "@/server/dil";
-import { dosyaHatasi } from "@/server/errors/dosya";
+import { dosyaHatasi, dosyaUcu } from "@/server/errors/dosya";
 
 import { DOSYA_ONEKI } from "./dosya-oneki";
 import { buildWorkbook, type ExportExtras } from "./workbook";
@@ -45,7 +45,7 @@ import { yabanciKitapMetin } from "./yabanci-kitap-metin";
  * geneli giderlerin tutarı (İşletme geneli giderler). Bulgular ve Alım Miktarları firma geneli (şube sütunu yok). Verilmezse bütün şubeler. Dosyanın ilk sayfası
  * kapsamı yazar.
  */
-export const GET = kapsamliRota(async function GET(request: NextRequest) {
+export const GET = kapsamliRota(dosyaUcu("disa", async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   // yönetici-kapsamı: sube kişinin şubeleri: adresKapsami, veri kümesi kıskaçla; ortak sekmeler yalnız işletme geneli onunsa
   const kapsamKapali = kapsamKapisi(user, "sube");
@@ -70,7 +70,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const sube = tumuMu(scope) ? undefined : branches.find((b) => b.id === scope);
   if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches));
   return withBranchScope(scope, () => exportWorkbook(request, scope, epostaMarkasi(sube)));
-});
+}));
 
 /**
  * Yabancı para birimli şubenin dosyası (PN10; ./yabanci-kitap.ts): ekranların okuduğu yoldan (veri kümesi şubenin kendi
