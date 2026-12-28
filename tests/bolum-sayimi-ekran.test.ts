@@ -86,6 +86,26 @@ test("bölüm sorusu yalnız sayılan bölümleri sunar; durum kartında bitirme
   assert.deepEqual([...yeniden.matchAll(/data-yeniden-urun="(\d+)"( data-tamam)?/g)].map((x) => [x[1], !!x[2]]), [["11", false], ["12", true], ["13", true]]);
 });
 
+test("onay paneli bölüm bölüm sayılan adedi ve toplamı yazar; boş ve sayılmayan bölüm kendi sözüyle", async () => {
+  const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+  const { BolumOnayPaneli } = await import("../src/components/magaza/bolum-onay-paneli");
+  const bolumler = [
+    { id: 1, ad: "1. bölüm", durum: "bitti", adet: 5 },
+    { id: 2, ad: "2. bölüm", durum: "bitti", adet: 4 },
+    { id: 3, ad: "3. bölüm", durum: "bos", adet: 0 },
+    { id: 4, ad: "4. bölüm", durum: "sayilmadi", adet: null },
+  ] as const;
+  const panel = (dil: "tr" | "en", kac: number) => {
+    const onay = { bolumler: bolumler.slice(0, kac), adlar: [], tamami: false, satirlar: [], degismeyen: 2, sigmayan: 0, eskiOkutma: 0, onceki: [], bilinmeyenler: [], hicbiriKasadaYok: false, telefonlar: [], yolda: { transferler: [], malKabuller: [] } };
+    return ciz(createElement(AppRouterContext.Provider, { value: { refresh: () => {} } as never }, createElement(BolumOnayPaneli, { belgeId: 7, surum: 1, dil, yerel: "tr-TR", onay: onay as never, egitim: false, kasa: "destekliyor" })));
+  };
+  const sozler = (html: string) => [...html.matchAll(/data-onay-bolumu="\d"[^>]*(>.*?<)\/li>/g)].map((x) => [...x[1].matchAll(/>([^<]*)</g)].map((y) => y[1]).join(""));
+  assert.deepEqual(sozler(panel("tr", 4)), ["1. bölüm: 5 adet", "2. bölüm: 4 adet", "3. bölüm: boş", "4. bölüm: sayılmadı, değişmez"]);
+  assert.match(panel("tr", 4), /data-onay-toplami="">Toplam: 9 adet</);
+  assert.match(panel("en", 2), /data-onay-toplami="">Total: 9 pieces</);
+  assert.doesNotMatch(panel("tr", 1), /data-onay-toplami/, "tek bölümde toplam yinelenmez");
+});
+
 test("yeni metinler iki dilde: İngilizcede Türkçe harf yok, mağaza cümlesinin sonunda nokta yok", () => {
   const topla = (v: unknown): string[] =>
     typeof v === "string" ? [v] : typeof v === "function" ? [String((v as (...a: unknown[]) => unknown)(...Array.from({ length: Math.max(1, v.length) }, (_, i) => (i ? 2 : 3))))] : v && typeof v === "object" ? Object.values(v).flatMap(topla) : [];

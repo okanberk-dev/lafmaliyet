@@ -21,9 +21,11 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { hasFeature } from "@/lib/branch-features";
 import type { DenemeNotu } from "@/lib/perakende/deneme-uyarisi";
+import { yeniBolumAlirMi } from "@/lib/perakende/depo-bolumu";
 import { fisDurumu, fisEylemleriOf, fisUygulandi, tamamlayamaz, type FisDurumu, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
+import { yerAnahtari } from "@/lib/perakende/sayim-acma";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
 import { can } from "@/lib/roles";
@@ -31,6 +33,7 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { denemeNotuOku } from "@/server/perakende/deneme-uyarisi";
 import { tasinacakRafNotuSayisi } from "@/server/perakende/raf-notlari";
 import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, belgeninBolumleri, fisBasligi, kasaStokDestegi, yazilmayanOkutmalar, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
+import { bolumNumaralari } from "@/server/perakende/yer-bolumleri";
 import { UserError } from "@/server/user-error";
 
 import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
@@ -134,6 +137,8 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   if (belge.durum === "taslak") {
     // Bölüm yalnız depoda: Mağaza'daki belgede sorgu yok
     const bolumler = belge.depo || belge.hedefDepo ? await belgeninBolumleri(kisi, belge.id, k.sube.id, [tur]) : null;
+    // Depoya mal kabulde sayımdaki bölüm seçici: bölümü olmayan depoda da hazır bölümler
+    const numaralar = belge.depo && belge.okutmayaAcik && yeniBolumAlirMi({ tur, depoId: belge.depo.id }) ? (await bolumNumaralari(kisi, k.sube.id, [belge.depo.id]))[yerAnahtari(belge.depo.id)] : undefined;
     return (
       <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
         <div lang={k.dil} className="flex flex-col gap-3">
@@ -151,6 +156,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
             tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
             belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
             {...(bolumler ? { bolumler } : {})}
+            {...(numaralar ? { yer: { depoId: belge.depo!.id, numaralar } } : {})}
           />
         </div>
       </DilKoku>

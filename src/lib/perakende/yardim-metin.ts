@@ -428,11 +428,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       sayim: {
         s: "Sayım yapmak",
-        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Kategori sayımı** seçtiğiniz kategorileri, **Bölüm sayımı** adını verdiğiniz yerleri sayar. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Raf notu** kutusuna rafın adını yazın, başka rafa geçince değiştirin: son raflar kutunun altında düğmedir, yarım saatten uzun aradan sonra kutu boş açılır. Aynı rafı iki kişi sayarsa belli olur, sayım onaylanıp kasada uygulanınca da ürünün yeri olarak Ürün bul'da görünür. Kasadan okutulan ürüne raf yazılmaz. Mağazanın bölümleri varsa kutunun yerinde bölüm düğmesi durur. Rafta duran her parçayı bir kez okutun.",
+        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**'a basın: **Tam sayım** bütün mağazayı, **Kategori sayımı** seçtiğiniz kategorileri, **Bölüm sayımı** seçtiğiniz bölümleri sayar ve seçili gelir. Açık sayım varsa **Sayıma devam** aynı sayıma götürür; birkaç kişi birlikte okutabilir. **Raf notu** kutusuna rafın adını yazın, başka rafa geçince değiştirin: son raflar kutunun altında düğmedir, yarım saatten uzun aradan sonra kutu boş açılır. Aynı rafı iki kişi sayarsa belli olur, sayım onaylanıp kasada uygulanınca da ürünün yeri olarak Ürün bul'da görünür. Kasadan okutulan ürüne raf yazılmaz. Mağazanın bölümleri varsa kutunun yerinde bölüm düğmesi durur. Rafta duran her parçayı bir kez okutun.",
       },
       "magaza-bolumleri": {
         s: "Mağazayı bölüm bölüm saymak",
-        c: "İki tam sayım toplanmaz, sonuncusu geçerlidir. Mağazayı parça parça sayacaksanız {yol:/panel/magaza/sayim} ekranında **Sayım aç**, sonra **Bölüm sayımı**. Saydığınız yere ad verin: **Yeni bölüm**'e basıp adı yazın (Koridor 1, Kasa arkası), **Ekle ve seç** deyin. Adlar saklanır, sonraki sayımda düğme olarak çıkar. Aynı adlı bölümü yeniden saymak yalnız o bölümün adedini değiştirir, yeni adlı bölüm toplama eklenir, saymadıklarınız olduğu gibi kalır. Okuturken seçili bölüm ekranda yazar; başka rafa geçince ona dokunup bölümü değiştirin, listede **Yeni bölüm** de vardır. Ad kutusu açıkken okutulan ürün yazılmaz: önce adı kaydedin. İnternet yokken de ad verebilirsiniz, bağlantı gelince kaydedilir.",
+        c: "İki tam sayım toplanmaz, sonuncusu geçerlidir. Mağazayı parça parça sayacaksanız {yol:/panel/magaza/sayim} ekranında **Sayım aç**, sonra **Bölüm sayımı**. Bölüm yazılmaz, listeden seçilir: hiç bölüm yoksa **1. bölüm**, **2. bölüm**, **3. bölüm** hazır gelir; varsa altlarında **Yeni bölüm ekle: 4. bölüm** gibi tek düğme durur. Bir numarayı hep aynı yer için kullanın. Farklı bölümler toplanır (5 ve 4, toplam 9); aynı bölümü yeniden saymak yalnız o bölümün adedini değiştirir, saymadıklarınız olduğu gibi kalır. Okuturken seçili bölüm ekranda yazar; başka rafa geçince ona dokunup değiştirin ya da yenisini ekleyin. Liste açıkken okutulan ürün yazılmaz. İnternet yokken de bölüm eklenir.",
       },
       "sayim-bitir": {
         s: "Sayımı bitirmek",
@@ -468,7 +468,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "magaza-bolum-adlari": {
         s: "Mağazanın bölümleri: adlar ve onay",
-        c: "Adı sayarken listedeki kalemle ya da {yol:/panel/magaza/sayim} ekranındaki **Bölümler**'den değiştirin: yeni ad her yerde görünür, işlem geçmişinde eskisi kalır. Kullanılmayan bölümü orada **Arşivle**; stok değişmez. Onayda yalnız sayılan bölümler değişir ve mağazanın toplamı bölümlerin toplamıdır: son sayımdan bu yana satılan ve gelen mal hesaba katılır. Satışın açıklamadığı eksik için **Eksik say**, **Başka yerde olabilir, toplam değişmesin** ya da **Bu bölümün eski adedi kalsın** deyin. Satış bölümünü söylemez: satılan üründe kaç adedin bölümünün bilinmediği yazar, bölüm yeniden sayılınca düzelir. Hiçbir bölümde bulunmayan ürünün kalan ya da eksiye düşmüş stoğu, bölümler tek tek sayılınca sıfırlanmaz: bütün bölümleri tek sayımda sayın ya da tam sayımın onayında **Sıfırla** deyin.",
+        c: "Adı {yol:/panel/magaza/sayim} ekranındaki **Bölümler**'den değiştirin (1. bölüm yerine Koridor 1): sayılanlar yerinde kalır, yeni ad her yerde görünür. Kullanılmayan bölümü orada **Arşivle**; stok değişmez. Onayda yalnız sayılan bölümler değişir ve mağazanın toplamı bölümlerin toplamıdır: son sayımdan bu yana satılan ve gelen mal hesaba katılır. Satışın açıklamadığı eksik için **Eksik say**, **Başka yerde olabilir, toplam değişmesin** ya da **Bu bölümün eski adedi kalsın** deyin. Satış bölümünü söylemez: satılan üründe kaç adedin bölümünün bilinmediği yazar, bölüm yeniden sayılınca düzelir. Hiçbir bölümde bulunmayan ürünün kalan ya da eksiye düşmüş stoğu, bölümler tek tek sayılınca sıfırlanmaz: bütün bölümleri tek sayımda sayın ya da tam sayımın onayında **Sıfırla** deyin.",
       },
       "sayim-topla": {
         s: "Ayrı ayrı yapılmış tam sayımları toplamak",
@@ -500,7 +500,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bolum-sec": {
         s: "Okuturken raf ya da bölüm seçmek",
-        c: "Depo bölümlere ayrıldıysa okutma ekranında ve kamera penceresinde **Bölüm** düğmesi görünür. Malı koyduğunuz ya da aldığınız bölümü seçip okutun; başka rafa geçince önce bölümü değiştirin. Yanlış bölümde okuttuysanız belge açıkken satırda **Bölümü değiştir**, hepsi için **Başka bölüme al**. Bölümü bilmiyorsanız **Bölümsüz** bırakın: adet yine doğru yazılır.",
+        c: "Depo bölümlere ayrıldıysa okutma ekranında ve kamera penceresinde **Bölüm** düğmesi görünür. Malı koyduğunuz ya da aldığınız bölümü seçip okutun; başka rafa geçince önce bölümü değiştirin. Yanlış bölümde okuttuysanız belge açıkken satırda **Bölümü değiştir**, hepsi için **Başka bölüme al**. Bölümü bilmiyorsanız **Bölümsüz** bırakın: adet yine doğru yazılır. Hiç bölümü olmayan depoya mal kabulde de **1. bölüm** gibi hazır bir bölüm seçebilirsiniz.",
       },
       "bolum-tasi": {
         s: "Depoda malı bölümden bölüme almak",
@@ -508,7 +508,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bolum-sayimi": {
         s: "Deponun yalnız bazı bölümlerini saymak",
-        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**, sonra **Bölüm sayımı**: bugün sayacağınız bölümleri işaretleyin, öteki bölümler değişmez. Açık transferleri önce tamamlayın. Okutmadan önce **Hangi bölümü sayıyorsunuz?** sorusunu yanıtlayın, başka rafa geçince bölümü değiştirin. Rafı bitince **Bitti**, unutulan raf için **Bölüm ekle**. Hiç okutma olmayan bölüm için bitirirken **Boş** ya da **Sayılmadı** deyin: sayılmayan bölüm olduğu gibi kalır. **Baştan sayılacak ürünler** çıkarsa onları bu sayımın bütün bölümlerinde yeniden okutun. Sayım sürerken giren ve çıkan malı hep bölümünü seçerek okutun. Yetkili bu sırada öteki bölümler arasında mal taşıyabilir.",
+        c: "{yol:/panel/magaza/sayim} ekranında **Sayım aç**, sonra **Bölüm sayımı**: bugün sayacağınız bölümleri işaretleyin, öteki bölümler değişmez. Deponun hiç bölümü yoksa ilk üçü hazır gelir. Açık transferleri önce tamamlayın. Okutmadan önce **Hangi bölümü sayıyorsunuz?** sorusunu yanıtlayın, başka rafa geçince bölümü değiştirin. Rafı bitince **Bitti**, unutulan raf için **Bölüm ekle**. Hiç okutma olmayan bölüm için bitirirken **Boş** ya da **Sayılmadı** deyin: sayılmayan bölüm olduğu gibi kalır. **Baştan sayılacak ürünler** çıkarsa onları bu sayımın bütün bölümlerinde yeniden okutun. Sayım sürerken giren ve çıkan malı hep bölümünü seçerek okutun. Yetkili bu sırada öteki bölümler arasında mal taşıyabilir.",
       },
       "bolum-sayimi-onay": {
         s: "Bölüm sayımını onaylamak",
@@ -743,11 +743,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       sayim: {
         s: "Doing a stock count",
-        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Category count** the categories you choose, a **Section count** the places you named. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Shelf note** and change it when you move to another shelf: recent shelves are buttons under the box, and after a break of over half an hour it opens empty. If two people count the same shelf, it shows; once the count is approved and applied at the till, Find product shows it as the product's location. Items scanned at the till get no shelf. If the shop has sections, a section button takes the place of this box. Scan every item on the shelf once.",
+        c: "Open **Stock count** and press **Start a count**: a **Full count** covers the whole store, a **Category count** the categories you choose, a **Section count** (already selected) the sections you choose. If a count is already open, **Continue counting** takes you to it; several people can scan at once. Type the shelf's name in **Shelf note** and change it when you move to another shelf: recent shelves are buttons under the box, and after a break of over half an hour it opens empty. If two people count the same shelf, it shows; once the count is approved and applied at the till, Find product shows it as the product's location. Items scanned at the till get no shelf. If the shop has sections, a section button takes the place of this box. Scan every item on the shelf once.",
       },
       "magaza-bolumleri": {
         s: "Counting the shop section by section",
-        c: "Two full counts are not added up: the last one counts. To count the shop in parts, open **Stock count**, press **Start a count**, then **Section count**. Name the place you are counting: press **New section**, type its name (Aisle 1, Behind the till) and press **Add and select**. Names are kept and show as buttons in the next count. Counting a section with the same name again only changes that section's amount, a section with a new name is added to the total, and what you do not count stays as it is. The chosen section stays on the screen while you scan; tap it when you move to another shelf, **New section** is in that list too. Nothing is recorded while the name box is open: save the name first. You can name a section without internet; it is saved when the connection is back.",
+        c: "Two full counts are not added up: the last one counts. To count the shop in parts, open **Stock count**, press **Start a count**, then **Section count**. You choose the section from a list, you never type it: with no sections yet, **Section 1**, **Section 2** and **Section 3** are ready; otherwise yours are listed, with one button below such as **Add new section: Section 4**. Keep one number for one place. Different sections are added up (5 and 4 make 9); counting the same section again only changes that section's amount, and what you do not count stays as it is. The chosen section stays on the screen while you scan; tap it when you move to another shelf and pick or add another. Nothing is recorded while the list is open. Adding works without internet too.",
       },
       "sayim-bitir": {
         s: "Finishing a count",
@@ -783,7 +783,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "magaza-bolum-adlari": {
         s: "Shop sections: names and approval",
-        c: "Rename a section with the pencil while counting, or under **Sections** in **Stock count**: the new name shows everywhere, the history keeps the old one. **Archive** unused sections there; stock does not change. Approval only changes the counted sections; the shop total is the sum of its sections, with sales and receipts since the last count taken into account. For a shortage sales don't explain choose **Count as missing**, **May be somewhere else, keep the total** or **Keep the old amount of this section**. A sale does not name a section, so a sold product shows how many pieces left from an unknown one until it is counted again. Leftover or negative stock of a product found in no section only clears when you count all sections in one count or choose **Set to zero** in a full count.",
+        c: "Rename a section under **Sections** in **Stock count** (Section 1 to Aisle 1): what was counted stays in it and the new name shows everywhere. **Archive** unused sections there; stock does not change. Approval only changes the counted sections; the shop total is the sum of its sections, with sales and receipts since the last count taken into account. For a shortage sales don't explain choose **Count as missing**, **May be somewhere else, keep the total** or **Keep the old amount of this section**. A sale does not name a section, so a sold product shows how many pieces left from an unknown one until it is counted again. Leftover or negative stock of a product found in no section only clears when you count all sections in one count or choose **Set to zero** in a full count.",
       },
       "sayim-topla": {
         s: "Adding up full counts that were made separately",
@@ -815,7 +815,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bolum-sec": {
         s: "Choosing a shelf or section while scanning",
-        c: "If the stockroom is split into sections, the scan screen and the camera window show a **Section** button. Choose the section you're putting goods into or taking them from, then scan; change the section before you move to another shelf. If you scanned into the wrong one, use **Change section** on the row while the document is open, or **Move to another section** for all of them. If you don't know the section, leave it at **No section**: the quantity is still right.",
+        c: "If the stockroom is split into sections, the scan screen and the camera window show a **Section** button. Choose the section you're putting goods into or taking them from, then scan; change the section before you move to another shelf. If you scanned into the wrong one, use **Change section** on the row while the document is open, or **Move to another section** for all of them. If you don't know the section, leave it at **No section**: the quantity is still right. When receiving into a stockroom with no sections yet, you can choose a ready one such as **Section 1**.",
       },
       "bolum-tasi": {
         s: "Moving stock from one section to another",
@@ -823,7 +823,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bolum-sayimi": {
         s: "Counting only some sections of a stockroom",
-        c: "In {yol:/panel/magaza/sayim} press **Start a count**, then **Section count**: tick the sections you'll count today, the others don't change. Complete open transfers first. Answer **Which section are you counting?** before you scan, and change the section when you move to another shelf. When a shelf is finished press **Done**; for a forgotten shelf use **Add a section**. When you finish, answer **Empty** or **Not counted** for every section without scans: a section that wasn't counted stays as it is. If **Products to count again from zero** appears, scan them again in all sections of this count. While counting, always choose the section for goods coming in or going out. Managers can still move stock between the other sections.",
+        c: "In {yol:/panel/magaza/sayim} press **Start a count**, then **Section count**: tick the sections you'll count today, the others don't change. A stockroom with no sections yet shows the first three ready. Complete open transfers first. Answer **Which section are you counting?** before you scan, and change the section when you move to another shelf. When a shelf is finished press **Done**; for a forgotten shelf use **Add a section**. When you finish, answer **Empty** or **Not counted** for every section without scans: a section that wasn't counted stays as it is. If **Products to count again from zero** appears, scan them again in all sections of this count. While counting, always choose the section for goods coming in or going out. Managers can still move stock between the other sections.",
       },
       "bolum-sayimi-onay": {
         s: "Approving a section count",

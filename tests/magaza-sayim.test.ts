@@ -219,6 +219,10 @@ test("olay: geçerli okutma sözleşmenin alanlarıyla geçer; tanınmayan alan 
   const r = olayDenetle({ id, barkod: "8680000000013", adet: 1, geriAlinan: null, bolum: "Raf 3", zaman, beklenen: 9, fiyat: 100 });
   assert.ok(r.ok);
   assert.deepEqual(r.olay, { id, barkod: "8680000000013", adet: 1, geriAlinan: null, bolum: "Raf 3", zaman });
+  const katilan = (sayimaKat: unknown) => olayDenetle({ id, barkod: "8680000000013", adet: 1, bolum: "Vitrin", bolumId: 7, sayimaKat, zaman });
+  const [evet, bozuk] = [katilan(true), katilan("evet")];
+  assert.ok(evet.ok && bozuk.ok, "bozuk işaret okutmayı düşürmez");
+  assert.deepEqual([evet.olay.sayimaKat, "sayimaKat" in bozuk.olay], [true, false]);
   const geri = olayDenetle({ id: uuid(), barkod: "8680000000013", adet: -1, geriAlinan: id, zaman });
   assert.ok(geri.ok, "geri alma: eksi adet, geri alınanla");
 });

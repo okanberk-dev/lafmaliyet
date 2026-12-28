@@ -93,6 +93,16 @@ test("yazılıp sunucuya ulaşmamış adlar: geçici kimlik eksi, aynı ad bir k
   ]);
   assert.deepEqual([coz.kalan, [...coz.numaralar]], [[{ id: -2, ad: "Vitrin" }], [[-1, 41]]]);
   assert.equal(yeniAdlariCoz(b.liste, []).kalan, b.liste, "değişmeyen liste aynı kalır");
+  // "4. bölüm" diye sorulan bölümün adı bu arada değişti: sunucunun yanıtındaki bölüm, ekrana gelince
+  const yanit = new Map([["Vitrin", 43]]);
+  assert.deepEqual([...yeniAdlariCoz(b.liste, [{ id: 43, ad: "Kapı yanı" }], yanit).numaralar], [[-2, 43]]);
+  assert.equal(yeniAdlariCoz(b.liste, [{ id: 42, ad: "Raf" }], yanit).numaralar.size, 0, "bölüm daha ekranda yoksa bekler");
+
+  // Sayıma katılan kayıtlı bölüm adıyla değil kimliğiyle bulunur
+  const k = yeniAdKat(b.liste, "Raf 3", 42);
+  assert.deepEqual([k.id, yeniAdKat(k.liste, "Raf üç", 42).id, k.liste.at(-1)], [-3, -3, { id: -3, ad: "Raf 3", kayitli: 42 }]);
+  assert.deepEqual(yeniAdlariOku(JSON.stringify(k.liste)), k.liste);
+  assert.deepEqual([...yeniAdlariCoz(k.liste, [{ id: 42, ad: "Dip raf" }, { id: 50, ad: "Raf 3" }]).numaralar], [[-3, 42]]);
 });
 
 test("satırdan artırma: yeni ad numarası gelince numarayla, gelmeden adıyla gider; eski raf notu bölüm adı yapılmaz", () => {
