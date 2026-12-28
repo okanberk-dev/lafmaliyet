@@ -52,6 +52,9 @@ export interface StokOzetiMetinleri {
   degerBaslik: string;
   degerAciklama: string;
   maliyetsiz: (n: number) => string;
+  /** Tutarın yerine: stoktaki hiçbir ürünün alış maliyeti yok (`adet` null: metre ya da kg'lı ürün var, adetle toplanmaz) */
+  degerYok: string;
+  degerHesaplanamaz: (n: number, adet: number | null) => string;
   eksiDegerde: (n: number) => string;
   degerSutun: string;
   satirMaliyetsiz: string;
@@ -150,6 +153,8 @@ const TR: StokOzetiMetinleri = {
   degerBaslik: "Stoğun değeri",
   degerAciklama: "Alış maliyetiyle, stokta olan ürünler. Yalnız yönetici görür.",
   maliyetsiz: (n) => `Maliyeti girilmemiş ${sayi(n, "tr-TR")} ürün değere girmedi.`,
+  degerYok: "Hesaplanamadı",
+  degerHesaplanamaz: (n, adet) => `Stoktaki ${sayi(n, "tr-TR")} ürünün${adet === null ? "" : ` (${sayi(adet, "tr-TR")} adet)`} alış maliyeti girilmemiş. Alış maliyeti girilince değer hesaplanır.`,
   eksiDegerde: (n) => `Eksiye düşen ${sayi(n, "tr-TR")} ürün değere katılmadı.`,
   degerSutun: "Değer",
   satirMaliyetsiz: "Maliyet yok",
@@ -249,6 +254,8 @@ const EN: StokOzetiMetinleri = {
   degerBaslik: "Stock value",
   degerAciklama: "At purchase cost, items in stock. Only administrators see this.",
   maliyetsiz: (n) => `${cogul(n, "product without a purchase cost is", "products without a purchase cost are")} not in the value.`,
+  degerYok: "Can't be worked out",
+  degerHesaplanamaz: (n, adet) => `${cogul(n, "product", "products")} in stock${adet === null ? "" : ` (${cogul(adet, "unit", "units")})`} ${n === 1 ? "has" : "have"} no purchase cost. The value is worked out once costs are entered.`,
   eksiDegerde: (n) => `${cogul(n, "product below zero is", "products below zero are")} left out of the value.`,
   degerSutun: "Value",
   satirMaliyetsiz: "No cost",

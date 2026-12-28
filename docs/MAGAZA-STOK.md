@@ -715,7 +715,7 @@ Kategori sayımının onayında yazılmaz (sayılmayanlar kategorinin dışında
 sayılmayan, kasada olmayan ve reddedilen satır girmez). Tabloda "Değer" sütunu, telefonda kartta bir satır (işaretli tutar,
 maliyeti girilmemiş üründe "Maliyet yok", değere girmeyen satırda "—"). Alış maliyeti girilmemiş ürün değere katılmaz ve
 sayılır: "N ürünün (M adet) alış maliyeti yok, değere katılmadı"; eksiğin, fazlanın ya da netin hiçbir ürününün alış maliyeti
-yoksa orada 0 yerine "hesaplanamadı" yazar (kutularda ve onay penceresinde; `farkDegerMetinleri`). Kural ve yuvarlama Stok özeti'yle ortak
+yoksa orada 0 yerine "hesaplanamadı" yazar (kutularda ve onay penceresinde; `farkDegeriniYaz`). Kural ve yuvarlama Stok özeti'yle ortak
 (`src/lib/perakende/maliyet-tutari.ts`): alt birimde, satırda `Math.round`, eksikte de artı miktarla; maliyeti 0 olan ürün
 girilmiş sayılır (tutarı 0). Kesirli adetin satırda yuvarlanması ortak kuraldandır ve Stok özeti içindir: sayım belgesine
 yalnız adetli birim girer (MAGAZA-STOK-SOZLESME.md › Birim; okutmada "adetle sayılmıyor"), fark tam sayıdır. Kasa uyguladıktan
@@ -1367,7 +1367,8 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
   seviye 4'teyken denemede uygulanan açılış sayımı da yapılmış sayılır, çünkü deneme bitince kalır).
 - **Stoğun değeri (yalnız yönetici):** Σ miktar × alış maliyeti, şubenin para birimiyle (`paraBicimi`; ekran sınıfı
   `hazir`, `src/lib/ekran-para.ts`). Tükenen ürün 0, eksi bakiye değere katılmaz (ayrıca sayılır), alış maliyeti girilmemiş ürün
-  değere katılmaz (ayrıca sayılır). Satırda da yalnız yöneticide tutar. Müdürün sorgusu `alis_maliyeti`'ni okumaz, yanıtında
+  değere katılmaz (ayrıca sayılır). Stokta ürün varken hiçbirinin alış maliyeti girilmemişse 0 yerine "Hesaplanamadı", altında
+  ürün sayısı ve adedi (metre ya da kg'lı ürün varsa yalnız ürün sayısı); 0 girilmiş maliyet bilinen değerdir. Satırda da yalnız yöneticide tutar. Müdürün sorgusu `alis_maliyeti`'ni okumaz, yanıtında
   değer anahtarı yoktur (`maliyetGorur`).
 - **Deneme özeti:** kasa eğitim kipindeyken gönderdiği özet ayrı sekmede (`?ozet=deneme`), gerçeğe karışmaz; sekme yalnız
   deneme özeti varken görünür, sarı uyarıyla. Gerçek özet gelince kasa deneme bakiyelerini siler; deneme sekmesinde kalan

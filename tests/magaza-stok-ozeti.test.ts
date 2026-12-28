@@ -130,6 +130,14 @@ test("değer: yalnız istenince; miktar × alış maliyeti, maliyetsiz ve eksi d
   assert.deepEqual(d(6), { tur: "tutar", tutar: Math.round(2.5 * 133) }, "kesirli miktar yuvarlanır (alt birim tam sayı)");
   assert.deepEqual(d(999), { tur: "maliyetsiz" }, "bilinmeyen ürünün maliyeti yok");
   assert.deepEqual(h.deger, { toplam: 12 * 2_100_00 + 5 * 300_00 + Math.round(2.5 * 133), maliyetsiz: 2, eksi: 1 });
+  // Stokta olan hiçbir ürünün alış maliyeti yoksa değer 0 değil, hesaplanamaz: ürün ve adet
+  const urun = (id: number, alisMaliyeti: number | null, satisBirimi = "adet") => ({ id, ad: `U${id}`, sku: null, barkod: null, nitelikler: [], satisBirimi, arsiv: false, alisMaliyeti });
+  const deger = (bakiye: [number, number][], ...katalog: ReturnType<typeof urun>[]) => stokOzetiHesapla(bakiye, katalog, { deger: true }).deger;
+  assert.deepEqual(deger([[1, 1_027], [2, 5], [3, 0], [4, -2]], urun(1, null), urun(2, null, "takim"), urun(3, 100), urun(4, 100)), { toplam: 0, maliyetsiz: 2, eksi: 1, hesaplanamaz: { urun: 2, adet: 1_032 } });
+  assert.deepEqual(deger([[1, 1.5], [2, 5]], urun(1, null, "metre"), urun(2, null))?.hesaplanamaz, { urun: 2, adet: null }, "metre ve kg adetle toplanmaz");
+  // Girilmiş 0 bilinen değerdir; stokta ürün yokken de değer 0'dır
+  assert.deepEqual(deger([[1, 7], [2, 5]], urun(1, null), urun(2, 0)), { toplam: 0, maliyetsiz: 1, eksi: 0 });
+  assert.deepEqual(deger([[1, 0], [2, -5]], urun(1, null), urun(2, null)), { toplam: 0, maliyetsiz: 0, eksi: 1 });
   // Değer istenmezse: sonuçta ve satırlarda değer anahtarı yok, maliyet kopyalanmaz
   const mudur = stokOzetiHesapla(BAKIYE, KATALOG);
   assert.equal("deger" in mudur, false);
@@ -245,6 +253,9 @@ test("metin: İngilizcede sayı 1 iken söz tekil (\"1 product\"), 1'den farklı
   assert.equal(en.arsivSayisi(2), "2 archived products");
   assert.equal(en.maliyetsiz(1), "1 product without a purchase cost is not in the value.");
   assert.equal(en.maliyetsiz(2), "2 products without a purchase cost are not in the value.");
+  assert.equal(en.degerHesaplanamaz(1, 1), "1 product in stock (1 unit) has no purchase cost. The value is worked out once costs are entered.");
+  assert.equal(en.degerHesaplanamaz(2, 1_032), "2 products in stock (1,032 units) have no purchase cost. The value is worked out once costs are entered.");
+  assert.equal(en.degerHesaplanamaz(2, null), "2 products in stock have no purchase cost. The value is worked out once costs are entered.");
   assert.equal(en.eksiDegerde(1), "1 product below zero is left out of the value.");
   assert.equal(en.ozetteOlmayan(1), "1 product is not in the till's latest summary (it may have been added after it).");
   assert.equal(en.ozetteOlmayan(3), "3 products are not in the till's latest summary (they may have been added after it).");
@@ -254,6 +265,7 @@ test("metin: İngilizcede sayı 1 iken söz tekil (\"1 product\"), 1'den farklı
   const tr = stokOzetiMetinleri("tr");
   assert.equal(tr.urunSayisi(1), "1 ürün");
   assert.equal(tr.maliyetsiz(2), "Maliyeti girilmemiş 2 ürün değere girmedi.");
+  assert.equal(tr.degerHesaplanamaz(2, 1_032), "Stoktaki 2 ürünün (1.032 adet) alış maliyeti girilmemiş. Alış maliyeti girilince değer hesaplanır.");
 });
 
 test("özet yok: deneme sekmesinde gerçek özet varken genel 'özet yok' değil, deneme kipinin boş durumu", () => {

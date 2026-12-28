@@ -188,13 +188,13 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
       ) : null}
 
       {veri.deger ? (
-        <section className="flex flex-col gap-1 rounded-card bg-surface p-4 ring-1 ring-line" aria-label={m.degerBaslik} data-stok-degeri={veri.deger.toplam}>
+        <section className="flex flex-col gap-1 rounded-card bg-surface p-4 ring-1 ring-line" aria-label={m.degerBaslik} data-stok-degeri={veri.deger.hesaplanamaz ? "" : veri.deger.toplam}>
           <h2 className="text-sm font-semibold text-ink">{m.degerBaslik}</h2>
-          <p className="text-2xl font-semibold text-ink tabular [overflow-wrap:anywhere]">{fiyatMetni(veri.deger.toplam, b.currency, b.yerel)}</p>
+          <p className="text-2xl font-semibold text-ink tabular [overflow-wrap:anywhere]">{veri.deger.hesaplanamaz ? m.degerYok : fiyatMetni(veri.deger.toplam, b.currency, b.yerel)}</p>
           <p className="text-sm text-ink-mute">{m.degerAciklama}</p>
           {veri.deger.maliyetsiz > 0 ? (
             <p className="text-sm text-ink-soft" data-maliyetsiz={veri.deger.maliyetsiz}>
-              {m.maliyetsiz(veri.deger.maliyetsiz)}
+              {veri.deger.hesaplanamaz ? m.degerHesaplanamaz(veri.deger.hesaplanamaz.urun, veri.deger.hesaplanamaz.adet) : m.maliyetsiz(veri.deger.maliyetsiz)}
             </p>
           ) : null}
           {veri.deger.eksi > 0 ? (
