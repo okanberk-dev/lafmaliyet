@@ -533,3 +533,34 @@ test("hata ekranı: eski sekmede 'Yenile', kopan bağlantıda bağlantı yazar",
   assert.ok(eski.includes("Panel güncellendi</h1>") && eski.includes("Kod P-204<") && eski.includes("Yenile</button>"), eski);
   assert.ok(ciz(new TypeError("Failed to fetch")).includes("Kod P-202<"));
 });
+
+test("hata ekranının son cümlesi role göre: yönetici Kopyala'yla geliştiriciye gönderir, öteki roller ve bilinmeyen rol yöneticiye gösterir", () => {
+  const yaz = (lang: "tr" | "en") => {
+    sayfa(lang);
+    const s = sahne(ErrorView, { error: Object.assign(new Error("x"), { digest: "2801426190" }), retry: () => {} });
+    const metin = () => htmlText(renderToStaticMarkup(s.agac as ReactElement));
+    acilanlar.push(s);
+    return metin;
+  };
+  const tr = yaz("tr");
+  const PERSONEL = /Yeniden deneyin\. Yine olursa bu ekranı yöneticinize gösterin\./;
+  const YONETICI = /Yeniden deneyin\. Yine olursa Kopyala'ya dokunup geliştiriciye gönderin\./;
+  const oku = (m: string) => m.replaceAll("&#x27;", "'").replaceAll("&#39;", "'");
+  assert.match(oku(tr()), PERSONEL, "rol bilinmiyor");
+  // Kenar çubuğu rolü ekrandan sonra yazar (ilk açılış): cümle o an düzelir, çıkınca geri döner
+  for (const [rol, kalip] of [
+    ["admin", YONETICI],
+    ["manager", PERSONEL],
+    ["staff", PERSONEL],
+    ["accountant", PERSONEL],
+  ] as const) {
+    const cik = uyariBaglami(rol, null);
+    assert.match(oku(tr()), kalip, rol);
+    cik();
+    assert.match(oku(tr()), PERSONEL, `${rol} çıktı`);
+  }
+  const cik = uyariBaglami("admin", null);
+  assert.match(yaz("en")(), /If it happens again, tap Copy and send it to the developer\./);
+  cik();
+  assert.match(yaz("en")(), /If it happens again, show this screen to your manager\./);
+});

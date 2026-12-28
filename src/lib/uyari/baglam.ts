@@ -9,12 +9,26 @@ import { kopyaMetni, type KopyaAlanlari } from "./kopya";
 
 const BOS: Pick<KopyaAlanlari, "rol" | "sube"> = { rol: null, sube: null };
 let baglam = BOS;
+const dinleyenler = new Set<() => void>();
+
+function yaz(yeni: typeof BOS): void {
+  baglam = yeni;
+  dinleyenler.forEach((haber) => haber());
+}
+
+/** Uyarıyı gören kişinin rolü (null: bilinmiyor) ve değişince haber: hata ekranı kenar çubuğundan önce çizilebilir */
+export const uyariRolu = (): Role | null => baglam.rol ?? null;
+export function uyariRolunuDinle(haber: () => void): () => void {
+  dinleyenler.add(haber);
+  return () => void dinleyenler.delete(haber);
+}
 
 /** Panel açılınca ve şube değişince; dönen işlev panelden çıkınca siler (giriş ekranında önceki kişinin rolü kalmasın) */
 export function uyariBaglami(rol: Role, sube: string | null): () => void {
-  const yeni = (baglam = { rol, sube });
+  const yeni = { rol, sube };
+  yaz(yeni);
   return () => {
-    if (baglam === yeni) baglam = BOS;
+    if (baglam === yeni) yaz(BOS);
   };
 }
 

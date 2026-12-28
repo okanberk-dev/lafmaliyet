@@ -9,6 +9,7 @@
 
 import { kitMetin } from "@/components/ui/kit-metin";
 
+import type { Role } from "../constants";
 import type { Dil } from "../dil";
 import { hataKalibiKaydet } from "../dil/hata";
 import type { KapaliSinifi } from "../veritabani-kapali";
@@ -96,8 +97,9 @@ function istekGovdesi(h: TarayiciHatasi, tur: IstekTuru, dil: Dil): string {
 
 // ---------------------------------------------------------------- Hata ekranı ve indirilen dosyalar
 
-export function ekranMetni(h: EkranHatasi, dil: Dil): { baslik: string; metin: string } {
-  const { kapali, baslik, metin } = kitMetin(dil).hata;
+/** Hata ekranının başlığı ve metni. Tanınmayan hatanın son cümlesi role göredir: yönetici geliştiriciye gönderir, ötekiler (rol bilinmiyorsa da) yöneticisine gösterir */
+export function ekranMetni(h: EkranHatasi, dil: Dil, rol: Role | null = null): { baslik: string; metin: string } {
+  const { kapali, baslik, metin, yineOlursa } = kitMetin(dil).hata;
   const m = uyariMetin(dil).ekran;
   if (h.kapali) return { baslik: kapali.baslik, metin: `${kapali.neden[h.kapali]} ${kapali.veri}` };
   if (h.kod === "P-112") return { baslik, metin: `${uyariMetin(dil).cumle.tasiniyor}.` };
@@ -105,7 +107,7 @@ export function ekranMetni(h: EkranHatasi, dil: Dil): { baslik: string; metin: s
   if (h.kod === "P-201") return m.internetYok;
   if (h.kod === "P-202") return m.yanitYok;
   if (h.kod === "P-203") return m.sureDoldu;
-  return { baslik, metin };
+  return { baslik, metin: `${metin} ${rol === "admin" ? yineOlursa.yonetici : yineOlursa.kisi}` };
 }
 
 export type DosyaTuru = "disa" | "rapor" | "paket" | "aylik";

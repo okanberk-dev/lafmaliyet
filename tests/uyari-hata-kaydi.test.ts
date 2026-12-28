@@ -36,6 +36,12 @@ test("arama: kod her yazılışıyla, numara, hatanın kendi kodu ve yapıştır
   for (const s of ["P-900", "p900", "P 900", " p-900 ", "900", "(P-900)"]) assert.deepEqual(aramaOku(s), { kod: "P-900", kayit: null }, s);
   for (const s of ["483920", " 483920 ", "kayıt 483920", "Kayıt no: 483920", "record 483920"]) assert.deepEqual(aramaOku(s), { kod: null, kayit: "483920" }, s);
   for (const s of ["P-900.483920", "P-900 483920", "P-900, 483920", "(P-900, kayıt 483920)", "Kod P-900 · kayıt 483920", "Code P-900 · record 483920"]) assert.deepEqual(aramaOku(s), { kod: "P-900", kayit: "483920" }, s);
+  // Telefonun ve yazışma uygulamasının tireyi değiştirmesi; okunurken bölünen numara
+  for (const s of ["P\u2013900", "P\u2014900", "P\u2011900", "P\u2212900", "P\u00a0900", "P - 900"]) assert.deepEqual(aramaOku(s), { kod: "P-900", kayit: null }, s);
+  for (const s of ["483 920", "483\u00a0920", "48 39 20", "4 8 3 9 2 0", "kayıt 483 920", "kayıt no: 483 920", "record 483 920"]) assert.deepEqual(aramaOku(s), { kod: null, kayit: "483920" }, s);
+  for (const s of ["P\u2013900 483 920", "(P\u2014900, kayıt 483 920)", "P 900 kayıt 483 920"]) assert.deepEqual(aramaOku(s), { kod: "P-900", kayit: "483920" }, s);
+  assert.deepEqual(aramaOku("28 71 23 45 67"), { kod: null, kayit: "2871234567" });
+  assert.deepEqual(aramaOku("kota\u20132871234567"), { kod: "P-101", kayit: "2871234567" });
   assert.deepEqual(aramaOku("kota-2871234567"), { kod: "P-101", kayit: "2871234567" });
   assert.deepEqual(aramaOku("2801426190"), { kod: null, kayit: "2801426190" });
   assert.deepEqual(aramaOku("K-301"), { kod: "K-301", kayit: null });

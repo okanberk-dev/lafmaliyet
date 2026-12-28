@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCcw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { kitMetin } from "@/components/ui/kit-metin";
 import { KopyalaDugmesi } from "@/components/ui/uyari-kopyala";
 import { reportClientError } from "@/lib/client-error-report";
 import { AUTO_RETRY, takeAutoRetry } from "@/lib/error-retry";
+import { uyariRolu, uyariRolunuDinle } from "@/lib/uyari/baglam";
 import { ekranMetni, kodSatiri } from "@/lib/uyari/cumle";
 import { cevrimdisi, ekranHatasi } from "@/lib/uyari/siniflandir";
 
@@ -37,9 +38,10 @@ export function ErrorView({ error, retry, auto = false, musteri = false }: { err
   const [hata] = useState(() => ekranHatasi(error, { cevrimici: !cevrimdisi() }));
   const [gonderilen, setGonderilen] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  const rol = useSyncExternalStore(uyariRolunuDinle, uyariRolu, () => null);
   const { kapali, kod } = hata;
   const kayit = hata.kayit ?? gonderilen;
-  const metin = musteri ? m.hata.kapali.musteri : ekranMetni(hata, dil);
+  const metin = musteri ? m.hata.kapali.musteri : ekranMetni(hata, dil, rol);
   const yenile = kod === "P-204" && !musteri;
   const kendiliginden = kapali !== null || kod === "P-112";
   useKapaliYoklama(kendiliginden, retry);

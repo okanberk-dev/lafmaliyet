@@ -51,19 +51,27 @@ export interface HataAramasi {
   kayit: string | null;
 }
 
-/** Aranan metinden kod ve kayıt numarası; ikisi de yoksa null */
+/** Bölünerek yazılmış numara: "483 920" */
+const bitisik = (no: string | undefined): string | undefined => no?.replaceAll(" ", "");
+
+/** Aranan metinden kod ve kayıt numarası; ikisi de yoksa null. Telefonun uzattığı tire ("P–900") ve bölünmüş numara da okunur */
 export function aramaOku(metin: unknown): HataAramasi | null {
-  const s = (typeof metin === "string" ? metin : "").trim().slice(0, 600);
+  const s = (typeof metin === "string" ? metin : "")
+    .slice(0, 600)
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .replace(/\s/g, " ")
+    .trim();
   if (!s) return null;
   // Hatanın kendi kodu ("kota-2871234567"); yalnız sayıysa hangi kodun numarası olduğu bilinmez
   const kendi = /^\d+$/.test(s) ? null : digestOku(s);
-  const k = /(?:^|[^A-Za-z0-9])([PKU])[ -]?(\d{3})(?!\d)/i.exec(s);
+  const k = /(?:^|[^A-Za-z0-9])([PKU])(?: ?- ?| )?(\d{3})(?!\d)/i.exec(s);
   let kod = k ? `${k[1].toUpperCase()}-${k[2]}` : null;
   // Numara: "kayıt 483920", "record 483920", "P-900.483920", "kota-2871234567"; yoksa metin yalnız koddan ve numaradan oluşuyorsa
   const kayit =
-    /(?:kay[ıi]t|record)(?: no\.?)?:?\s*(\d{4,12})/i.exec(s)?.[1] ??
+    /(?:kay[ıi]t|record)(?: no\.?)?:? *(\d{4,12})/i.exec(s)?.[1] ??
+    bitisik(/(?:kay[ıi]t|record)(?: no\.?)?:? *(\d(?: ?\d){3,11})(?!\d)/i.exec(s)?.[1]) ??
     kendi?.kayit ??
-    /^\D{0,2}(\d{4,12})(?:@E\d+)?$/.exec(k ? s.replace(k[0], "").replace(/^[\s.,·:()-]+|[\s.,)]+$/g, "") : s)?.[1] ??
+    bitisik(/^\D{0,2}(\d(?: ?\d){3,11})(?:@E\d+)?$/.exec(k ? s.replace(k[0], "").replace(/^[\s.,·:()-]+|[\s.,)]+$/g, "") : s)?.[1]) ??
     null;
   kod ??= kendi?.kod ?? null;
   // Yalnız "900" yazılırsa panelin kodu

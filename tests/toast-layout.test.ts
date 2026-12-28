@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { ABOVE_NAV_OFFSET, BELOW_TOPBAR_OFFSET, pencereAlani, SCREEN_EDGE_OFFSET, toastLayout, type ToastScene } from "../src/components/ui/toast-layout";
+import { ABOVE_NAV_OFFSET, BELOW_TOPBAR_OFFSET, hataRolleri, pencereAlani, SCREEN_EDGE_OFFSET, toastLayout, type ToastScene } from "../src/components/ui/toast-layout";
 
 import { altCubuklari } from "./helpers/alt-cubuk";
 
@@ -75,4 +75,20 @@ test("Alttan açılan sayfaların boyu görünür alandan (--vvh): kodlu kart ç
   assert.equal(oku("src/components/ui/dialog.tsx").match(/max-sm:max-h-\[min\(92dvh,calc\(var\(--vvh,100dvh\)-0\.5rem\)\)\]/g)?.length, 2);
   assert.match(oku("src/app/panel/hatirlaticilar/sheet.tsx"), /max-h-\[min\(92dvh,calc\(var\(--vvh,100dvh\)-0\.5rem\)\)\]/);
   assert.match(oku("src/app/panel/urunler/filter-sheet.tsx"), /max-h-\[calc\(var\(--vvh,100dvh\)-2\.5rem\)\]/);
+});
+
+test("Hata bildirimi ekran okuyucuda uyarıdır (role=alert); başarı, haber ve sarı uyarı değil, tür değişince düzelir", () => {
+  const kart = (tur: string) => {
+    const nitelik = new Map<string, string>();
+    const icerik = { getAttribute: (a: string) => nitelik.get(a) ?? null, setAttribute: (a: string, v: string) => void nitelik.set(a, v), removeAttribute: (a: string) => void nitelik.delete(a) };
+    return { dataset: { type: tur }, nitelik, querySelector: () => icerik };
+  };
+  const kartlar = ["error", "success", "warning", "info", "default"].map(kart);
+  const kap = { querySelectorAll: () => kartlar } as unknown as ParentNode;
+  hataRolleri(kap);
+  assert.deepEqual(kartlar.map((k) => k.nitelik.get("role")), ["alert", undefined, undefined, undefined, undefined]);
+  // Aynı id'li bildirim "Kaydedildi"ye döndü
+  kartlar[0].dataset.type = "success";
+  hataRolleri(kap);
+  assert.equal(kartlar[0].nitelik.has("role"), false);
 });

@@ -56,6 +56,19 @@ export function toastLayout(s: ToastScene): ToastLayout {
   return { position: "top-center", offset: { top: s.phone ? SIDE : "24px", left: SIDE, right: SIDE } };
 }
 
+/**
+ * Hata bildiriminin içeriği ekran okuyucuya hemen okunur (`role="alert"`); başarı, haber ve sarı uyarı bölgenin sırasını bekler
+ * (sonner'ın bölgesi `aria-live="polite"`). sonner rol vermez, türü karta `data-type` yazar; aynı id başka tür alabilir
+ */
+export function hataRolleri(kap: ParentNode): void {
+  for (const kart of kap.querySelectorAll<HTMLElement>("[data-sonner-toast]")) {
+    const icerik = kart.querySelector("[data-content]");
+    if (kart.dataset.type === "error") {
+      if (icerik?.getAttribute("role") !== "alert") icerik?.setAttribute("role", "alert");
+    } else icerik?.removeAttribute("role");
+  }
+}
+
 /** Pencereye en az bu kadar yükseklik kalır (başlığı, bir alanı ve düğmeleri: 14rem) */
 const PENCERE_EN_AZ = 224;
 /** Alttan açılan sayfanın üstünde bıraktığı pay (dialog.tsx: `calc(var(--vvh) - 0.5rem)`) */

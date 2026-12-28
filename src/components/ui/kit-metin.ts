@@ -88,7 +88,12 @@ export const kitMetin = katalog("kit", {
     hata: {
       /** Tanınmayan hata (P-900, P-901); öteki nedenler: src/lib/uyari/uyari-metin.ts › ekran */
       baslik: "Bu ekran açılamadı",
-      metin: "Panelin içinde bir sorun oldu; kayıtlı verileriniz duruyor. Yeniden deneyin. Yine olursa Kopyala'ya dokunup gönderin.",
+      metin: "Panelin içinde bir sorun oldu; kayıtlı verileriniz duruyor. Yeniden deneyin.",
+      /** Son cümle role göre (src/lib/uyari/cumle.ts › ekranMetni); rol bilinmiyorsa `kisi` */
+      yineOlursa: {
+        kisi: "Yine olursa bu ekranı yöneticinize gösterin.",
+        yonetici: "Yine olursa Kopyala'ya dokunup geliştiriciye gönderin.",
+      },
       otomatik: "Ekran 10 saniye sonra kendiliğinden yeniden deneyecek.",
       tekrar: "Tekrar dene",
       /** Panel veritabanına ulaşamayınca (hata ekranı ve giriş kutusu); nedenler: src/lib/veritabani-kapali.ts */
@@ -272,7 +277,11 @@ export const kitMetin = katalog("kit", {
     },
     hata: {
       baslik: "This screen couldn’t open",
-      metin: "Something failed inside the panel; your saved data is safe. Try again. If it happens again, tap Copy and send it.",
+      metin: "Something failed inside the panel; your saved data is safe. Try again.",
+      yineOlursa: {
+        kisi: "If it happens again, show this screen to your manager.",
+        yonetici: "If it happens again, tap Copy and send it to the developer.",
+      },
       otomatik: "The screen will try again by itself in 10 seconds.",
       tekrar: "Try again",
       kapali: {

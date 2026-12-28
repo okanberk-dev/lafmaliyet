@@ -8,7 +8,7 @@ import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { kitMetin } from "@/components/ui/kit-metin";
 
 import { TOAST_ICONS } from "./toast-icon";
-import { pencereAlani, toastLayout, type ToastLayout, type ToastScene } from "./toast-layout";
+import { hataRolleri, pencereAlani, toastLayout, type ToastLayout, type ToastScene } from "./toast-layout";
 import { UyariEslikcisi } from "./uyari-eslikcisi";
 
 type ToasterProps = Omit<ComponentProps<typeof Toaster>, "position" | "offset" | "mobileOffset" | "icons">;
@@ -122,6 +122,8 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
     schedule();
 
     const observer = new MutationObserver((records) => {
+      // Kart ekrana gelirken, sonraki kareyi beklemeden: ekran okuyucu rolü kartla birlikte görsün
+      hataRolleri(el);
       let now = false;
       for (const r of records) {
         if (r.type === "attributes" && r.target instanceof HTMLDialogElement) {
@@ -133,7 +135,7 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
       if (now || !el.isConnected) sync();
       else schedule();
     });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "data-floating-bar", "data-bottom-bar"] });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "data-floating-bar", "data-bottom-bar", "data-type"] });
     const htmlObserver = new MutationObserver(schedule);
     htmlObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-keyboard"] });
     // Ekran klavyesi ve döndürme: kartın boyu ve görünür alan değişir
