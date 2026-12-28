@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { hasFeature } from "@/lib/branch-features";
 import { depoBolumDagilimi } from "@/lib/perakende/depo-bolumu";
 import { depoBakiyeleriOku, urunDagilimi } from "@/lib/perakende/ic-depo";
+import { magazaDagilimi } from "@/lib/perakende/magaza-bolumleri";
 import { kartYerleri, type RafYeri } from "@/lib/perakende/raf-yeri";
 import { stokGizli, type StokGorunumu } from "@/lib/perakende/urun-ekrani";
 import { can, type Capability } from "@/lib/roles";
@@ -31,7 +32,8 @@ import { stokOzeti } from "./stok-kasa";
  * ("Mağaza 4 · Arka depo 12"); yalnız İç depolar açık, şubenin deposu var ve özet dağılımı biliyorken. Hiçbir depoda olmayan
  * ürünün hepsi Mağaza'dadır ("Mağaza 8"). Kör sayımın "gizli" yanıtında dağılım da yoktur. Ürünler listesi dağılım istemez. Deponun
  * bölümlerinde stok varsa miktarı bölümlere de ayrılır ("Arka depo 12 (Raf A1 8, Bölümsüz 4)"); özette olmayan ürünün bölümünde
- * stok görünüyorsa toplamı 0'dır. Deneme stoğu bölümlere ayrılmaz.
+ * stok görünüyorsa toplamı 0'dır. Mağaza'nın bölümü varsa (iç depo kullanmayan mağazada da) onun miktarı da bölümlerin son
+ * sayımıyla yazılır (docs/MAGAZA-STOK.md › Mağaza'nın bölümleri). Deneme stoğu bölümlere ayrılmaz.
  *
  * Son bilinen yer (`raflar`; ./raf-yeri.ts) stoğun yanında ayrı alandır ve miktar taşımaz: kör sayımda da görünür. Yalnız kartta;
  * ad aramasının listesinde yoktur.
@@ -79,9 +81,10 @@ export async function stokGorunumleri(
   const dagilim = secenek.dagilim && son ? depoBakiyeleriOku(son.depoBakiyeleri) : null;
   const depolar = dagilim ? await ozetDepolari(db, b, dagilim, { bolumsuz: !ozet.gercek }) : null;
   // Bölüm defteri gerçek stoktur: deneme stoğunun yanında okunmaz
-  const depoIds = ozet.gercek ? (depolar?.map((d) => d.id) ?? []) : [];
+  const depoIds = ozet.gercek && secenek.dagilim ? [null, ...(depolar?.map((d) => d.id) ?? [])] : [];
   const bolumler = await depolarinBolumleri(db, sube.id, depoIds);
   const bolumStogu = bolumler.length ? await bolumBakiyeleri(db, sube.id, { depoIds, urunIds: urunler.map((u) => u.id) }) : null;
+  const magazaninkiler = bolumler.filter((x) => x.depoId === null);
   for (const u of urunler) {
     if (stokGizli(stokOnay, sayimlar, u)) out.set(u.id, { durum: "gizli" });
     else if (!son) out.set(u.id, { durum: "bildirilmedi" });
@@ -90,7 +93,7 @@ export async function stokGorunumleri(
       // Özet sıfır miktarı saklamaz: bölümünde stok görünen ürün özette yoksa toplamı 0'dır
       const miktar = bakiye.get(u.id) ?? ([...(bolumStogu?.values() ?? [])].some((x) => x.has(u.id)) ? 0 : undefined);
       const an = son.an.toISOString();
-      const yerler = miktar !== undefined && depolar ? urunDagilimi(u.id, miktar, dagilim, depolar, bolumPaylari) : null;
+      const yerler = miktar !== undefined && (depolar || magazaninkiler.length) ? urunDagilimi(u.id, miktar, dagilim, depolar ?? [], bolumPaylari, magazaninkiler.length ? (q) => magazaDagilimi(q, magazaninkiler, bolumStogu?.get(null)?.get(u.id)) : undefined) : null;
       out.set(u.id, miktar === undefined ? { durum: "ozette_yok", an, ...deneme } : { durum: "adet", miktar, an, ...(yerler ? { dagilim: yerler } : {}), ...deneme });
     }
   }

@@ -19,6 +19,7 @@ import { MAGAZA_YERI, rafKilidi, raflariHazirla, raflariYaz, type RafSatiri } fr
 import { rafSozleri } from "./raf-yeri";
 import { BELGE_YOK, belgeEtiketi, belgeKapisi, gecmiseYaz, kisiKapisi, subeKilitle, type Belge, type Exec, type StokKisisi, type StokSubesi, type Tx } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
+import { yerde, type Yer } from "./yer";
 
 /**
  * Uygulanmış belgenin raf notlarıyla toplu iş (docs/MAGAZA-STOK.md › Raf notları; `stok.onay`): transferden sonra notları malla
@@ -217,7 +218,7 @@ async function sayiminSozleri(db: Exec, b: Belge): Promise<{ sozler: Map<number,
   const hepsi = await rafSozleri(db, b.branchId, b.depoId, satirlar.map((x) => x.urunId));
   const sozler = new Map([...hepsi].filter(([, x]) => x.belgeId === b.id && (x.kaynak === "sayim" || x.kaynak === "toplu") && x.raflar.length));
   const t = s.magazaDepoBolumleri;
-  const bolumler = b.depoId === null ? [] : await db.select({ ad: t.ad }).from(t).where(eq(t.depoId, b.depoId));
+  const bolumler = await db.select({ ad: t.ad }).from(t).where(and(eq(t.branchId, b.branchId), yerde(t.depoId, b.depoId)));
   const bolum = new Set(bolumler.map((x) => x.ad));
   // Aynı rafın yazımlarından en son yazılanı
   const raflar = new Map<string, string>();
@@ -277,27 +278,32 @@ export async function sayimRafNotunuDegistir(kisi: StokKisisi, belgeId: unknown,
 const ONERI_SAYIMI = 3;
 
 /**
- * Sayım ekranında raf düğmelerini tamamlayan adlar: önce bu sayımın, sonra aynı yerde uygulanmış son üç sayımın notları, en son
- * yazılan önce. Yalnız ad: ürün, miktar ve kimin yazdığı yoktur (kör sayım). Kilitsiz, tek okuma
+ * Yerde yazılmış raf notları: önce verilen sayımın, sonra o yerde uygulanmış son üç sayımın notları, en son yazılan önce. Yalnız ad:
+ * ürün, miktar ve kimin yazdığı yoktur (kör sayım). Kapısız, tek okuma
  */
-export async function rafNotuOnerileri(kisi: StokKisisi, belgeId: unknown, db: DB = getDb()): Promise<string[]> {
-  kisiKapisi(kisi, "stok.say");
-  const { belge } = await belgeKapisi(db, kisi, belgeId, false);
-  if (belge.tur !== "sayim") throw new UserError(BELGE_YOK);
+export async function rafNotuAdlari(db: Exec, subeId: string, yer: Yer, belgeId: number | null = null): Promise<string[]> {
   const rows = (await db.execute(sql`
-    select btrim(o.bolum) ad, bool_or(o.belge_id = ${belge.id}) bu, max(o.zaman) an
+    select btrim(o.bolum) ad, coalesce(bool_or(o.belge_id = ${belgeId}::int), false) bu, max(o.zaman) an
     from magaza_stok_okutmalari o
     where o.belge_id in (
-        select ${belge.id}::int union all
+        select ${belgeId}::int union all
         (select b.id from magaza_stok_belgeleri b
-          where b.branch_id = ${belge.branchId} and b.tur = 'sayim' and b.durum = 'uygulandi' and b.depo_id is not distinct from ${belge.depoId}::int
+          where b.branch_id = ${subeId} and b.tur = 'sayim' and b.durum = 'uygulandi' and b.depo_id is not distinct from ${yer}::int
           order by b.uygulandi_at desc limit ${ONERI_SAYIMI})
       )
       and o.bolum_id is null and btrim(o.bolum) <> '' and o.geri_alinan is null
       and not exists (select 1 from magaza_stok_okutmalari g where g.geri_alinan = o.id)
     group by 1 order by 2 desc, 3 desc limit 40
   `)) as unknown as { ad: string }[];
-  return rafDugmeleri(rows.map((r) => r.ad));
+  return rows.map((r) => r.ad);
+}
+
+/** Sayım ekranında raf düğmelerini tamamlayan adlar (`rafNotuAdlari`) */
+export async function rafNotuOnerileri(kisi: StokKisisi, belgeId: unknown, db: DB = getDb()): Promise<string[]> {
+  kisiKapisi(kisi, "stok.say");
+  const { belge } = await belgeKapisi(db, kisi, belgeId, false);
+  if (belge.tur !== "sayim") throw new UserError(BELGE_YOK);
+  return rafDugmeleri(await rafNotuAdlari(db, belge.branchId, belge.depoId, belge.id));
 }
 
 // ---------------------------------------------------------------- Ortak

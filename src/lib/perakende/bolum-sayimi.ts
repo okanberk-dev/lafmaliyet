@@ -6,8 +6,12 @@
  * her bölümün `T` anındaki malı kayıtlısıyla karşılaştırılır; farkı önce Bölümsüz karşılar, kalanı deponun gerçek farkıdır.
  * Saklanan yalnız girdilerdir (`BolumHesabi`); onaylayanın her yanıtının sonucunu `bolumSonucu` verir.
  *
+ * Mağaza'da satış ve gelen mal bölüm söylemez: satırında `yer` durur ve sonucu ./yer-toplami.ts hesaplar.
+ *
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır. Veri katmanı src/server/perakende/bolum-sayimi.ts
  */
+
+import { eksikMal, yerSonucu, type YerGirdisi } from "./yer-toplami";
 
 // ---------------------------------------------------------------- Belgenin bölümleri
 
@@ -44,6 +48,37 @@ export interface SayimBolumleri {
   reddedilen?: { imza: string; kez: number };
   /** Belge sınırına sığmadığı için satırı olmayan, okutulmamış ürün sayısı (yalnız onaylayana söylenir) */
   sigmayan?: number;
+  /** Önceki sayımların toplaması (docs/MAGAZA-STOK.md › Önceki sayımları toplama): hangi sayım hangi bölüm oldu. Belgede okutma yok */
+  toplanan?: { belge: number; bolum: number }[];
+  /** Toplayanın yanıtları */
+  cevaplar?: ToplamaCevaplari;
+  /** Toplayanın önizlemedeki onayı: kasanın yanıtı gelince onun adına geçer */
+  onay?: ToplamaOnayi;
+}
+
+export interface ToplamaCevaplari {
+  /** Benzer sayımlar ayrı bölümler */
+  ayri?: [eski: number, yeni: number][];
+  /** Sayımdan sonraki düzeltme fişleri: sayımda eksik kalanın yerine girilenler ve gelen mal */
+  yerine?: number[];
+  gelen?: number[];
+  /** Seçilmeyen sayımlar: ürünleri toplanmayan ve yok sayılan */
+  gecerli?: number[];
+  yoksay?: number[];
+}
+export const TOPLAMA_ENGELLERI = ["iki_kez", "kisi", "degisti", "deneme", "kasada_yok"] as const;
+export interface ToplamaOnayi {
+  kisi: number;
+  ad: string;
+  an: number;
+  /** Bu onayla kasaya kaç kez gitti */
+  kez: number;
+  /** Kendiliğinden onaylanmadı: "Onayla" bir kez daha istenir */
+  engel?: (typeof TOPLAMA_ENGELLERI)[number];
+  /** Yazılacak ürünü kalmayan toplama kendiliğinden iptal oldu; nedeni `engel` */
+  kapandi?: true;
+  /** Geri çekildikten sonra kasanın "uyguladım" dediği toplamada: o arada onaylanan, bunu bilmeyen yeni toplama */
+  gec?: number;
 }
 
 /** Hesaba giren bölümler: "sayılmadı" denmeyenler */
@@ -107,6 +142,8 @@ export interface BolumHesabi {
   /** Sayıma girmeyen bölümlerde T'de kayıtlı stok */
   oteki: [bolumId: number, kayitli: number][];
   disarida?: HesapDisi;
+  /** Yalnız Mağaza'da: ürünün önceki sayımlardan kalan durumu ve o günden bu yana belgeleri; sonuç bunlarla hesaplanır */
+  yer?: YerGirdisi;
   /** Kasanın sonradan düzelttiği beklenen (stok-devir.ts): kasaya giden toplam bununla kurulur, hesap onaylandığı gibi kalır */
   duzeltilen?: number;
   /** Onaylayanın yanıtı; onaydan önce yok */
@@ -251,15 +288,16 @@ const bosSonuc = (durum: BolumSonucu["durum"], bulunamayan = 0): BolumSonucu => 
   gonderilir: false,
 });
 
-/** Kayıtlı olup sayılan bölümde bulunmayan adet */
-const eksikMal = (x: HesapBolumu): number => (x.sayilan === null ? Math.max(0, x.kayitli - x.mal) : 0);
-export const bulunamayanAdet = (h: Pick<BolumHesabi, "bolumler">): number => h.bolumler.reduce((a, x) => a + eksikMal(x), 0);
+/** Kayıtlı olup bulunmayan malın bölümleri, adetleriyle (onay ekranının listesi) */
+export const bulunamayanBolumler = (h: Pick<BolumHesabi, "bolumler" | "yer">): (HesapBolumu & { eksik: number })[] => h.bolumler.map((x) => ({ ...x, eksik: eksikMal(x, h.yer) })).filter((x) => x.eksik > 0);
+export const bulunamayanAdet = (h: Pick<BolumHesabi, "bolumler" | "yer">): number => bulunamayanBolumler(h).reduce((a, x) => a + x.eksik, 0);
 
 /** Onaylayanın yanıtıyla satırın sonucu; `kalan` yalnız bütün bölümler sayıldıysa verilir */
 export function bolumSonucu(h: BolumHesabi, cevap: HesapCevabi = {}): BolumSonucu {
   const bulunamayan = bulunamayanAdet(h);
   if (h.disarida) return bosSonuc("disarida", bulunamayan);
   if (h.beklenen === null) return bosSonuc("kasa", bulunamayan);
+  if (h.yer) return yerSonucu({ ...h, yer: h.yer }, cevap, bosSonuc);
   if (bulunamayan > 0 && !cevap.bulunamayan) return bosSonuc("yanit", bulunamayan);
 
   const E = h.beklenen;

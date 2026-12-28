@@ -626,7 +626,7 @@ test("arama eşanlamlıları sunucuya sorar, yalnız kaynaktaki ürünü ekler; 
 });
 
 test("birden çok bölüm: numaralı adlar listeye eklenir, var olan atlanır; yanıt gelmezse yazılanlar kalır", async () => {
-  const s = sahne(TopluEkle, { sube: "nairobi", depo: 1, dil: "en", mevcut: [{ ad: "Shelf A2" }] });
+  const s = sahne(TopluEkle, { sube: "nairobi", depo: 1, dil: "en", mevcut: [{ ad: "Shelf A2" }], okutma: null });
   await bas(s, "data-toplu-ac");
   const yaz = (ad: string, v: string) => cagir(isaretli(s, "data-numara").find((e) => e.props["data-numara"] === ad), "onChange", { target: { value: v } });
   assert.equal(isaretli(s, "data-toplu-kaydet")[0].props.disabled, true);

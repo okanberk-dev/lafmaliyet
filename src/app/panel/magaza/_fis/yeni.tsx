@@ -60,7 +60,7 @@ async function Icerik({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<str
     const kasaEski = !depoSeviyede(kasa.seviye);
     const fm = fisMetinleri(k.dil);
     return (
-      <DilKoku dil={k.dil}>
+      <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
         <div lang={k.dil}>
           {baslik}
           <EmptyState
@@ -83,7 +83,7 @@ async function Icerik({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<str
     <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} ilkHedef={ilkHedef?.id} ilkBolum={ilkBolum?.id} />
   );
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         {baslik}
         {ilkHedef ? <HerGeliste>{form}</HerGeliste> : form}

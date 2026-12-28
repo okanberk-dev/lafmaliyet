@@ -110,6 +110,8 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Mağazanın sayımı (KP-48a): tutar göstermez (kör sayım; yalnız sayılan adet)
   "/panel/magaza/sayim": { ad: "Sayım", sinif: "parasiz" },
   "/panel/magaza/sayim/yeni": { ad: "Sayım aç", sinif: "parasiz" },
+  // Önceki sayımları toplama: yalnız ürün ve adet
+  "/panel/magaza/sayim/topla": { ad: "Önceki sayımları topla", sinif: "parasiz" },
   // Sayım ekranı (KP-24b): yöneticiye farkın para değeri şubenin para biriminde (degerYaz › fiyatMetni › paraBicimi; KES tam
   // şilin), tl ailesi yok. Sayan ve müdür tutar görmez. Yabancı para birimli mağazada da açık (sayım orada da yapılır)
   "/panel/magaza/sayim/[id]": { ad: "Sayım", sinif: "hazir" },
@@ -126,6 +128,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // İç depolar ve depo transferi: depo adları, okutulan adet ve (yetkiliye) depodaki ürün ve adet sayısı; para yok
   "/panel/magaza/depolar": { ad: "Depolar", sinif: "parasiz" },
   "/panel/magaza/depolar/[id]": { ad: "Deponun bölümleri", sinif: "parasiz" },
+  "/panel/magaza/bolumler": { ad: "Mağazanın bölümleri", sinif: "parasiz" },
   "/panel/magaza/bolumler-arasi": { ad: "Bölümler arası taşıma", sinif: "parasiz" },
   "/panel/magaza/depo-transferi": { ad: "Depo transferi", sinif: "parasiz" },
   "/panel/magaza/depo-transferi/yeni": { ad: "Transfer aç", sinif: "parasiz" },

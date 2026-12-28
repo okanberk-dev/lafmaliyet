@@ -14,7 +14,7 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 
 | No | İş | Depo ve dal | Durum | Dosya |
 | --- | --- | --- | --- | --- |
-| T39 | **En çok istenen.** Bugüne kadarki mağaza sayımları (#1–#6) bölüm olur, stok toplanır (bir yerde 5, öbüründe 4 sayılan ürün 9); bölüm adı eklenir, değişir, hatırlanır | panel `sayimlari-bolumlere-topla` | Yazıldı, üç ayrı inceleme yapıldı, bulgular düzeltiliyor. Kalan: ikinci bağımsız bakış, sürüm, PR. Göç yalnız `0163_magaza_bolumleri` | [sayim-sozlesme.md](sayim-sozlesme.md), [sayim-bulgular.md](sayim-bulgular.md) |
+| T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); ajan 6 numaralı sayıma ve canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
 | T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi | kasa `uyarilar-acik-anlatsin` (PR 478), panel `uyarilar-ne-oldugunu-soylesin` (PR 672) | İkisi de yazıldı ve incelendi, bulgular düzeltiliyor. **Kasanınki para bulgusu yüzünden düzelmeden birleşmez** (kablosuz ağ kopup gelince ikinci sepet gidebiliyordu) | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
 | T41 | Kesinti sonrası panel: kasaya doğru yanıt, geç gelen mal girişi, sabah işlerinin bir kez koşması | panel `kesinti-sonrasi-panel` | Yazıldı; stok ve para incelemesi bitti, bulguları düzeltiliyor; işler ve gizlilik incelemesi sürüyor | [kesinti-panel.md](kesinti-panel.md) |
 | T40 | Kasa: panel geri gelince bekleyen gün sonları hemen ve sırayla gider; uzun süre gidemezse patronun telefonuna haber | kasa `kuyruk-panel-geri-gelince` | Yazıldı, iki inceleme yapıldı, kural sadeleştirildi. Kalan: ikinci bağımsız benzetim, sürüm, PR | [kasa-kuyruk.md](kasa-kuyruk.md) |
@@ -35,6 +35,14 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
   verdi. Kaydın durduğu birkaç dakika sahibe **önceden** söylenir, sakin bir an seçilir. Neon silinmez; en erken bir ay sonra sahibin kararıyla kapanır.
   O sunucuda başka müşterilerin projeleri de vardır: onlara, ağlarına ve yedeklerine dokunulmaz.
 - **Uyarılar (T38):** "Çıkan uyarıdan ne olduğunu anlayalım, sana da söylemesi kolay olsun."
+
+## T39: sahibin mağazada yapacakları
+
+1. 6 numaralı sayım hâlâ açıksa bitirir ve onaylar; sayılmayanlar için "Değiştirme"yi seçer, kasanın uygulamasını bekler.
+2. Panel › Mağaza › Sayım › "Sayımları topla": toplanacak sayımları işaretler, adlarını yazar ("1. bölüm", "2. bölüm"); iki kez sayılan yere aynı adı verir.
+3. Soruları yanıtlar, önizlemedeki toplam ve farka bakar, "Stoğu topla"ya bir kez basar. Kasa açıksa en geç 20 dakikada uygulanır; hemen istenirse kasada
+   Yönetim › Stok › "Panelden belgeleri al" yarım dakika arayla iki kez.
+4. Birkaç ürünün rafını önizlemeyle karşılaştırır. Yanlış sayım varsa çıkarıp yeniden toplar; kasa uygulayana kadar iptal edebilir.
 
 ## Sahibe sorulacaklar (hiçbiri işi durdurmaz)
 
@@ -61,6 +69,6 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
 
 - Ağır denetimleri GitHub koşar: PR taslak açılır, yerelde yalnız değişen yere dokunan testler koşar. Taslak `gh api -X POST
   repos/<depo>/pulls/<no>/ccr/ready_for_review` ile hazıra alınır.
-- Yerelde açılan her kasa ve panel `ASILPOS_CLOUD_URL=http://127.0.0.1:9` ile açılır; yoksa canlı AsilPOS Uzaktan'a istek gidebilir.
+- Yerelde açılan her kasa ve panel `ASILPOS_CLOUD_URL` ile bu makineye bağlanır (kasada `http://127.0.0.1:9`; panel yalnız https kabul eder: `https://127.0.0.1:9`); yoksa canlı AsilPOS Uzaktan'a istek gidebilir.
 - Kasanın denetimleri İstanbul saatiyle 05.00'i geçerken topluca düşer: 04.20–05.05 arasında kasa PR'ı gönderilmez.
 - Yeni çalışma klasöründe `npx next typegen` bir kez, `node scripts/surucu-yamasi.mjs` bir kez koşar; `node_modules/postgres` bağlantı değil gerçek kopya olur.

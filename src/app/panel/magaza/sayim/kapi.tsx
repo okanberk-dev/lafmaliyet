@@ -12,6 +12,7 @@ import { magazadaSubesiz } from "@/lib/perakende/magaza-yetkileri";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
+import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { isTuruOf, type SubeDili } from "@/lib/sube-tipi";
 import type { Capability } from "@/lib/roles";
 import { requireCan, type CurrentUser } from "@/server/auth/dal";
@@ -31,7 +32,7 @@ import { magazaKisisiOf } from "@/server/perakende/kisi";
 export type MagazaKapaliNeden = "tumu" | "kafe" | "stok_kapali" | "subesiz" | "depo_kapali";
 
 export type MagazaKapisi =
-  | { acik: true; me: CurrentUser; sube: BranchRow; dil: SubeDili; yerel: string; okuyucu: boolean }
+  | { acik: true; me: CurrentUser; sube: BranchRow; dil: SubeDili; yerel: string; saatDilimi: string; okuyucu: boolean }
   | { acik: false; me: CurrentUser; dil: SubeDili; neden: MagazaKapaliNeden };
 
 export async function magazaKapisi(yetenek: Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet"> = "stok.say"): Promise<MagazaKapisi> {
@@ -42,7 +43,7 @@ export async function magazaKapisi(yetenek: Extract<Capability, "stok.say" | "st
   if (!sube) return { acik: false, me, dil, neden: "tumu" };
   if (isTuruOf(sube.businessType) !== "perakende") return { acik: false, me, dil, neden: "kafe" };
   if (!hasFeature(sube, "stok")) return { acik: false, me, dil, neden: "stok_kapali" };
-  return { acik: true, me, sube, dil, yerel: magazaYereli(dil, sube), okuyucu: okuyucuEtkin(sube) };
+  return { acik: true, me, sube, dil, yerel: magazaYereli(dil, sube), saatDilimi: saatDilimiOf(sube.country), okuyucu: okuyucuEtkin(sube) };
 }
 
 /**

@@ -1,20 +1,25 @@
 "use client";
 
-import { Check, ChevronDown, Loader2, MapPin } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Check, ChevronDown, Loader2, MapPin, Pencil, Plus } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, iconButtonClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { fieldControl } from "@/components/ui/form";
+import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { sonBolumEkle, sonBolumlerUste } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import { adAnahtari } from "@/lib/perakende/ic-depo";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
+import { BolumAdiDuzelt, YeniBolum, type BolumAdlari } from "./yeni-bolum";
+
 /*
- * Deponun bölümünü seçme (docs/MAGAZA-STOK.md › Depo bölümleri): okutma ekranında (sayfa penceresi), kamera penceresinde (koyu
+ * Yerin bölümünü seçme (docs/MAGAZA-STOK.md › Depo bölümleri): okutma ekranında (sayfa penceresi), kamera penceresinde (koyu
  * görünüm; kamera-okutma.tsx › bolum) ve okutmaların bölümü değişirken aynı liste. Son kullanılan üç bölüm üstte, sonra hepsi ada
- * göre, sonda Bölümsüz; düğmeler büyük (eldivenle basılır). Bölüm çoksa üstte arama
+ * göre, sonda Bölümsüz; düğmeler büyük (eldivenle basılır). Bölüm çoksa üstte arama. Sayımda (`adlar`) ilk seçenek "Yeni bölüm",
+ * yetkilide adların yanında kalem; ad yazılırken listenin yerinde yalnız ad alanı durur
  */
 
 export interface SecilecekBolum {
@@ -34,6 +39,8 @@ export function BolumListesi({
   koyu = false,
   disabled = false,
   bolumsuzYok = false,
+  adlar,
+  eklenebilir = [],
   onSec,
 }: {
   dil: SubeDili;
@@ -49,43 +56,95 @@ export function BolumListesi({
   disabled?: boolean;
   /** Bölüm sayımı: Bölümsüz seçilemez */
   bolumsuzYok?: boolean;
+  /** Sayımda: yeni bölüm ve ad düzeltme */
+  adlar?: BolumAdlari;
+  /** Yerin sayımda olmayan bölümleri: basınca sayıma girer ve seçilir */
+  eklenebilir?: readonly SecilecekBolum[];
   onSec: (id: number | null) => void;
 }) {
   const m = depoBolumuMetinleri(dil);
+  const am = bolumAdiMetinleri(dil);
   const [ara, setAra] = useState("");
+  const hicYok = !bolumler.length && !eklenebilir.length;
+  const [alan, setAlan] = useState<"yeni" | SecilecekBolum | null>(adlar && hicYok ? "yeni" : null);
   const gorunen = useMemo(() => bolumler.filter((b) => b.id !== haric), [bolumler, haric]);
-  const q = ara.trim().toLocaleLowerCase(dil);
+  const q = adAnahtari(ara);
   const { sonlar: ust, oteki } = useMemo(() => {
-    if (q) return { sonlar: [], oteki: gorunen.filter((b) => b.ad.toLocaleLowerCase(dil).includes(q)) };
+    if (q) return { sonlar: [], oteki: gorunen.filter((b) => adAnahtari(b.ad).includes(q)) };
     return gorunen.length > 3 ? sonBolumlerUste(gorunen, sonlar) : { sonlar: [], oteki: [...gorunen] };
-  }, [gorunen, sonlar, q, dil]);
+  }, [gorunen, sonlar, q]);
 
   const dugme = (id: number | null, ad: string) => (
-    <li key={id ?? "yok"}>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onSec(id)}
-        aria-pressed={secili === id}
-        data-bolum-secenegi={id ?? "yok"}
-        className={cn(
-          "flex min-h-14 w-full cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-card px-4 py-2.5 text-left text-base font-medium [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
-          koyu
-            ? cn("focus-visible:ring-white/70", secili === id ? "bg-[#c0f21e] text-black" : "bg-white/12 text-white hover:bg-white/20")
-            : cn("ring-1 ring-inset focus-visible:ring-accent", secili === id ? "bg-accent-soft text-ink ring-accent" : "bg-surface text-ink ring-line hover:bg-sunken"),
-        )}
-      >
-        <span className="min-w-0">{ad}</span>
-        {secili === id ? <Check size={18} className="shrink-0" aria-hidden="true" /> : null}
-      </button>
-    </li>
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onSec(id)}
+      aria-pressed={secili === id}
+      data-bolum-secenegi={id ?? "yok"}
+      className={cn(
+        "flex h-full min-h-14 w-full cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-card px-4 py-2.5 text-left text-base font-medium [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+        koyu
+          ? cn("focus-visible:ring-white/70", secili === id ? "bg-[#c0f21e] text-black" : "bg-white/12 text-white hover:bg-white/20")
+          : cn("ring-1 ring-inset focus-visible:ring-accent", secili === id ? "bg-accent-soft text-ink ring-accent" : "bg-surface text-ink ring-line hover:bg-sunken"),
+      )}
+    >
+      <span className="min-w-0">{ad}</span>
+      {secili === id ? <Check size={18} className="shrink-0" aria-hidden="true" /> : null}
+    </button>
   );
+  /** Yetkilide adın yanında kalem */
+  const satir = (b: SecilecekBolum) =>
+    adlar?.onDuzelt && b.id > 0 ? (
+      <li key={b.id} className="flex items-stretch gap-1">
+        <div className="min-w-0 flex-1">{dugme(b.id, b.ad)}</div>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setAlan(b)}
+          aria-label={am.adiDuzelt(b.ad)}
+          title={am.adiDuzelt(b.ad)}
+          data-bolum-kalemi={b.id}
+          className={cn(koyu ? "grid w-11 shrink-0 cursor-pointer place-items-center rounded-card text-white/80 hover:bg-white/12 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none" : cn(iconButtonClass(), "size-auto min-h-11 w-11 shrink-0"))}
+        >
+          <Pencil size={18} aria-hidden="true" />
+        </button>
+      </li>
+    ) : (
+      <li key={b.id}>{dugme(b.id, b.ad)}</li>
+    );
   const baslik = (metin: string) => <h3 className={cn("text-[13px] font-medium", koyu ? "text-white/70" : "text-ink-soft")}>{metin}</h3>;
   const izgara = "grid grid-cols-1 gap-2 min-[420px]:grid-cols-2";
 
+  // Ad alanı `data-barkod-yok`un dışında: el terminalinin okutması adın içine yazılmaz
+  if (adlar && alan)
+    return (
+      <div data-bolum-listesi="ad">
+        {alan === "yeni" ? (
+          <YeniBolum dil={dil} adlar={adlar} koyu={koyu} {...(hicYok && adlar.bos ? { aciklama: adlar.bos } : {})} kapanmaz={hicYok && bolumsuzYok} onKapat={() => setAlan(null)} />
+        ) : (
+          <BolumAdiDuzelt dil={dil} bolum={alan} koyu={koyu} onAcik={adlar.onAcik} okutma={adlar.okutma} onKaydet={adlar.onDuzelt!} onKapat={() => setAlan(null)} />
+        )}
+      </div>
+    );
+  const suzulmus = q ? eklenebilir.filter((b) => adAnahtari(b.ad).includes(q)) : eklenebilir;
   return (
     <div className="flex flex-col gap-3" data-bolum-listesi="" data-barkod-yok="">
-      {bolumler.length > ARAMA_ESIGI ? (
+      {adlar ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setAlan("yeni")}
+          data-yeni-bolum-ac=""
+          className={cn(
+            "flex min-h-14 w-full cursor-pointer touch-manipulation items-center gap-3 rounded-card border border-dashed px-4 py-2.5 text-left text-base font-medium focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60",
+            koyu ? "border-white/50 text-white hover:bg-white/12 focus-visible:ring-white/70" : "border-line-strong text-ink hover:bg-sunken focus-visible:ring-accent",
+          )}
+        >
+          <Plus size={18} className="shrink-0" aria-hidden="true" />
+          {am.yeni}
+        </button>
+      ) : null}
+      {bolumler.length + eklenebilir.length > ARAMA_ESIGI ? (
         <input
           type="search"
           value={ara}
@@ -99,17 +158,44 @@ export function BolumListesi({
       {ust.length ? (
         <>
           {baslik(m.secici.sonlar)}
-          <ul className={izgara}>{ust.map((b) => dugme(b.id, b.ad))}</ul>
+          <ul className={izgara}>{ust.map(satir)}</ul>
           {baslik(m.secici.hepsi)}
         </>
       ) : null}
-      {q && !oteki.length ? <p className={cn("text-sm", koyu ? "text-white/70" : "text-ink-mute")}>{m.secici.bulunamadi}</p> : null}
+      {q && !oteki.length && !suzulmus.length ? <p className={cn("text-sm", koyu ? "text-white/70" : "text-ink-mute")}>{m.secici.bulunamadi}</p> : null}
       <ul className={izgara}>
-        {oteki.map((b) => dugme(b.id, b.ad))}
-        {q || haric === null || bolumsuzYok ? null : dugme(null, m.bolumsuz)}
+        {oteki.map(satir)}
+        {q || haric === null || bolumsuzYok ? null : <li key="yok">{dugme(null, m.bolumsuz)}</li>}
       </ul>
+      {suzulmus.length ? (
+        <>
+          {baslik(m.secici.sayimdaOlmayan)}
+          <ul className={izgara} data-eklenebilir-bolumler="">
+            {suzulmus.map(satir)}
+          </ul>
+        </>
+      ) : null}
     </div>
   );
+}
+
+/** Ad seçilince listenin penceresi de kapanır (ad düzeltmede açık kalır) */
+export function kapatan(adlar: BolumAdlari, kapat: () => void): BolumAdlari {
+  return {
+    ...adlar,
+    onVar: (b) => {
+      adlar.onVar(b);
+      kapat();
+    },
+    onYeni: (ad) => {
+      const r = adlar.onYeni(ad);
+      const bak = (x: string | null) => {
+        if (x === null) kapat();
+        return x;
+      };
+      return r instanceof Promise ? r.then(bak) : bak(r);
+    },
+  };
 }
 
 /** Okutma ekranında şimdiki bölüm: her zaman görünen büyük düğme; basınca liste penceresi */
@@ -121,6 +207,8 @@ export function BolumSecici({
   ad,
   disabled,
   bolumsuzYok,
+  adlar,
+  eklenebilir,
   onSec,
 }: {
   dil: SubeDili;
@@ -131,10 +219,14 @@ export function BolumSecici({
   ad: string;
   disabled?: boolean;
   bolumsuzYok?: boolean;
+  adlar?: BolumAdlari;
+  eklenebilir?: readonly SecilecekBolum[];
   onSec: (id: number | null) => void;
 }) {
   const m = depoBolumuMetinleri(dil);
   const [acik, setAcik] = useState(false);
+  // Yeni ad seçilince pencere de kapanır
+  const kapanan = useMemo((): BolumAdlari | undefined => adlar && kapatan(adlar, () => setAcik(false)), [adlar]);
   return (
     <>
       <button
@@ -160,6 +252,8 @@ export function BolumSecici({
             sonlar={sonlar}
             secili={secili}
             bolumsuzYok={bolumsuzYok}
+            {...(kapanan ? { adlar: kapanan } : {})}
+            {...(eklenebilir ? { eklenebilir } : {})}
             onSec={(id) => {
               onSec(id);
               setAcik(false);
@@ -263,6 +357,26 @@ export function BolumTasi({
 // ---------------------------------------------------------------- Son kullanılanlar (cihazda, şube başına)
 
 const sonAnahtari = (sube: string) => `asilpos.bolum.son:${sube}`;
+
+const SON_YOK: number[] = [];
+const abonelik = () => () => {};
+let okunan: { ham: string | null; liste: number[] } = { ham: null, liste: SON_YOK };
+/** Sayfa açılırken son kullanılanlar; sunucuda boştur, tarayıcıda yerinden okunur */
+export function useSonBolumler(sube: string): number[] {
+  return useSyncExternalStore(
+    abonelik,
+    () => {
+      try {
+        const ham = localStorage.getItem(sonAnahtari(sube));
+        if (ham !== okunan.ham) okunan = { ham, liste: sonBolumleriOku(sube) };
+        return okunan.liste;
+      } catch {
+        return SON_YOK;
+      }
+    },
+    () => SON_YOK,
+  );
+}
 
 export function sonBolumleriOku(sube: string): number[] {
   try {

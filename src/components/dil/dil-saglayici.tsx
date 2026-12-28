@@ -13,6 +13,7 @@ import { girisDiliSeciminiUnut } from "./giris-secimi";
 interface DilBaglami {
   dil: Dil;
   istek: Dil;
+  saatDilimi?: string;
 }
 
 const Baglam = createContext<DilBaglami | null>(null);
@@ -28,8 +29,8 @@ const useBoyamadanOnce = typeof window === "undefined" ? useEffect : useLayoutEf
  *   kişinin çerezi eskimez. Giriş sayfasının düğmesinin bu girişte kullanıldığını unutturur (giris-secimi.ts).
  * - `kok="giris"`: girişten önceki sayfa
  */
-export function DilSaglayici({ dil, istek = dil, kok, children }: { dil: Dil; istek?: Dil; kok?: "oturum" | "giris"; children: ReactNode }) {
-  const deger = useMemo(() => ({ dil, istek }), [dil, istek]);
+export function DilSaglayici({ dil, istek = dil, kok, saatDilimi, children }: { dil: Dil; istek?: Dil; kok?: "oturum" | "giris"; saatDilimi?: string; children: ReactNode }) {
+  const deger = useMemo(() => ({ dil, istek, saatDilimi }), [dil, istek, saatDilimi]);
   useBoyamadanOnce(() => {
     if (!kok) return;
     const onceki = document.documentElement.lang;
@@ -64,6 +65,9 @@ export const useDil = (): Dil => useContext(Baglam)?.dil ?? VARSAYILAN_DIL;
 
 /** İsteğin dili: eylemlerin döndürdüğü iletiler bu dildedir (mağaza ekranı şubenin dilinde olsa da) */
 export const useIstekDili = (): Dil => useContext(Baglam)?.istek ?? VARSAYILAN_DIL;
+
+/** Mağaza sayfasında şubenin saat dilimi (anlar sunucunun ya da cihazın diliminde yazılmasın); dışında yok */
+export const useSaatDilimi = (): string | undefined => useContext(Baglam)?.saatDilimi;
 
 export const useMetin = <T,>(k: Katalog<T>): T => k(useDil());
 

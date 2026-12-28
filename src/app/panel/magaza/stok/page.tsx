@@ -84,7 +84,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const uyari = await denemeUyarisiOku(k.sube);
   const b = { dil: k.dil, yerel: k.yerel, currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, saatDilimi: saatDilimiOf(k.sube.country) };
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <PageHeader
           title={m.baslik}

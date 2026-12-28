@@ -3,6 +3,8 @@ import { Fragment } from "react";
 
 import { tasimaAdresi, type BolumPayi } from "@/lib/perakende/depo-bolumu";
 import { bolumPayiAdi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import type { MagazaDagilimi } from "@/lib/perakende/magaza-bolumleri";
+import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import { MAGAZA_BOLUMLER_ARASI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { miktarMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -25,6 +27,38 @@ export function BolumPaylari({ paylar, dil, yerel }: { paylar: readonly BolumPay
           </span>
         </Fragment>
       ))}
+    </span>
+  );
+}
+
+/**
+ * Mağaza'nın bölümleri son sayımıyla: "Koridor 1: 5, Kasa arkası: 3 (sayımda 5, sonra 2 adet çıktı)" (docs/MAGAZA-STOK.md › Mağaza'nın
+ * bölümleri)
+ */
+export function MagazaPaylari({ d, dil, yerel }: { d: MagazaDagilimi; dil: SubeDili; yerel: string }) {
+  const m = magazaBolumleriMetinleri(dil);
+  return (
+    <span data-magaza-paylari="">
+      {d.bolumler.map((p, i) => (
+        <Fragment key={p.id}>
+          {i ? ", " : ""}
+          <span data-bolum={p.id} data-miktar={p.miktar}>
+            {p.ad}: {miktarMetni(p.miktar, yerel)}
+            {p.sayimda === undefined ? null : ` (${m.sonraCikti(p.sayimda, p.sayimda - p.miktar)})`}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** Mağaza'nın miktarında hiçbir bölüme yazılamayan kısım, tek cümle; eksi sayı gösterilmez */
+export function MagazaAcikNotu({ d, dil }: { d: MagazaDagilimi; dil: SubeDili }) {
+  if (!d.acik) return null;
+  const m = magazaBolumleriMetinleri(dil);
+  return (
+    <span className="block text-xs text-ink-soft" data-magaza-acik={d.acik}>
+      {d.acik < 0 ? m.bilinmeyen(-d.acik) : m.sayilmadi(d.acik)}
     </span>
   );
 }

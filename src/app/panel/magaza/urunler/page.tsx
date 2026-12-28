@@ -106,7 +106,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   );
 
   return (
-    <DilKoku dil={b.dil}>
+    <DilKoku dil={b.dil} saatDilimi={b.saatDilimi}>
       <div lang={b.dil}>
         <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={k.b.dil} description={m.listeAciklama(k.sube.name, tam.toplam)} actions={eylem} />
         <div className="mb-4">

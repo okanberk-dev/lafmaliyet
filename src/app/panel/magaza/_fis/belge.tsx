@@ -76,7 +76,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <DilKoku dil={k.dil}>
+      <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
         <div lang={k.dil}>
           <Geri href={yol} metin={tm.baslik} />
           <EmptyState title={tm.belgeYok} />
@@ -135,7 +135,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
     // Bölüm yalnız depoda: Mağaza'daki belgede sorgu yok
     const bolumler = belge.depo || belge.hedefDepo ? await belgeninBolumleri(kisi, belge.id, k.sube.id, [tur]) : null;
     return (
-      <DilKoku dil={k.dil}>
+      <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
         <div lang={k.dil} className="flex flex-col gap-3">
           <div>{baslik}</div>
           {ust}
@@ -167,7 +167,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   ]);
   const eylemler = fisEylemleriOf(tur, belge.durum, k.me.role).filter((e) => e !== "tamamla");
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="flex flex-col gap-4" data-fis-belgesi={tur} data-durum={belge.durum}>
         <div>{baslik}</div>
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />

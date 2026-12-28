@@ -4,6 +4,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { useSaatDilimi } from "@/components/dil/dil-saglayici";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/form";
@@ -66,9 +67,9 @@ const kalanYanitlar = (yanitlar: BolumYanitlari, sorulur: (urunId: number) => bo
   new Map([...yanitlar].filter(([urunId, y]) => (y.belirsiz ? y.okutmaIds.length > 0 : y.bolumId === null || !sorulur(urunId))));
 
 /** Kasanın bildiriminin anı (pencerede kısa biçim; şubenin dilinde) */
-function anMetni(iso: string, dil: SubeDili): string {
+function anMetni(iso: string, dil: SubeDili, timeZone: string | undefined): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(dil === "en" ? "en-GB" : "tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(dil === "en" ? "en-GB" : "tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone });
 }
 
 export function FisTamamla({
@@ -99,6 +100,7 @@ export function FisTamamla({
   const fm = fisMetinleri(dil);
   const tm = fm.tur[tur];
   const om = onayMetinleri(dil);
+  const saatDilimi = useSaatDilimi();
   const router = useRouter();
   const [acik, setAcik] = useState(false);
   const [veri, setVeri] = useState<Veri | null>(null);
@@ -303,7 +305,7 @@ export function FisTamamla({
               {veri.kaynakUyarisi ? (
                 <div className="rounded-card bg-warn-soft px-4 pt-3 pb-1 text-sm text-ink" role="status" data-kaynak-uyarisi="">
                   <p className="font-medium" data-kaynak-uyarisi-cumlesi="">
-                    {fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil))}
+                    {fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil, saatDilimi))}
                   </p>
                   <details data-kaynak-urunleri="">
                     <summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-2">{fm.kaynakUrunleri(veri.kaynakUyarisi.toplam)}</summary>

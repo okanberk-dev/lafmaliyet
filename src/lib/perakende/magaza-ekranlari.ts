@@ -33,6 +33,8 @@ export const MAGAZA_DEPOLAR_YOLU = "/panel/magaza/depolar";
 export const MAGAZA_DEPO_TRANSFERI_YOLU = "/panel/magaza/depo-transferi";
 /** Bölümler arası taşıma (stok.say): menüde ve palette yok; depo transferi, Ürün bul, Stok özeti ve deponun bölümlerinden açılır */
 export const MAGAZA_BOLUMLER_ARASI_YOLU = "/panel/magaza/bolumler-arasi";
+/** Mağaza'nın bölümleri (stok.onay): menüde ve palette yok, sayım listesinden ve Sayım aç formundan açılır */
+export const MAGAZA_BOLUMLER_YOLU = "/panel/magaza/bolumler";
 
 /**
  * Dosyadan açılış sayımı (KP-48c; stok.onay): menüye, palete, Yardım'a ve asistana girmez; açılış sayımının ekranından
@@ -42,14 +44,19 @@ export function sayimDosyaYolu(belgeId: number): string {
   return `${MAGAZA_SAYIM_YOLU}/${belgeId}/dosya`;
 }
 
+/** Önceki sayımları toplama (stok.onay), yerin (null: Mağaza; verilmezse sayımı olan ilk yer); sayım listesinden açılır */
+export function sayimToplaYolu(yer?: number | null): string {
+  return `${MAGAZA_SAYIM_YOLU}/topla${yer === undefined ? "" : `?yer=${yer ?? "magaza"}`}`;
+}
+
 /** Mal kabule dosyadan ekleme ekranı: okutma ekranının "Dosyadan ekle" bağlantısıyla açılır (menüde ve palette yok) */
 export function malKabulDosyaYolu(belgeId: number): string {
   return `${MAGAZA_MAL_KABUL_YOLU}/${belgeId}/dosya`;
 }
 
-/** Sayım aç formu, deponun bu bölümü seçili ("Bu bölümü say") */
-export function bolumSayimiYolu(depo: number, bolum: number): string {
-  return `${MAGAZA_SAYIM_YOLU}/yeni?depo=${depo}&bolum=${bolum}`;
+/** Sayım aç formu, yerin (null: Mağaza) bu bölümü seçili ("Bu bölümü say") */
+export function bolumSayimiYolu(yer: number | null, bolum: number): string {
+  return `${MAGAZA_SAYIM_YOLU}/yeni?depo=${yer ?? "magaza"}&bolum=${bolum}`;
 }
 
 /** Açık sayım varken yenisi istendi: açık sayımın sayfası hangi adımın beklendiğini söyler */
@@ -60,6 +67,11 @@ export function acikSayimYolu(id: number): string {
 /** Deponun bölümleri (stok.onay): menüde ve palette yok, Depolar listesinden açılır */
 export function depoYolu(id: number): string {
   return `${MAGAZA_DEPOLAR_YOLU}/${id}`;
+}
+
+/** Yerin bölümlerini düzenleme sayfası; `yer` null: Mağaza */
+export function bolumlerYolu(yer: number | null): string {
+  return yer === null ? MAGAZA_BOLUMLER_YOLU : depoYolu(yer);
 }
 
 /** Hedefi (depo ve bölümü) dolu depo transferi formu: ürün satış alanındaysa bölümler arası taşımadan açılır */
