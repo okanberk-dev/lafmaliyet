@@ -48,9 +48,12 @@ export const gecisGunuMetin = katalog("AsilPOS'a geçiş günü", {
     /** Mağazanın stok uyarıları (gecis-stok.ts) */
     stokUyari: {
       ozetYok: { title: "Kasa stok durumunu henüz bildirmedi", text: "Mağaza'da ne kadar ürün olduğu bilinmiyor. Kasa özetini gün kapanınca ve bir belgeyi uygulayınca gönderir." },
-      magazaBos: (an: string, depoda: string | null) => ({
+      /** `bekleyen`: kasayı bekleyen belgelerin cümlesi (perakende/bekleyen-belge.ts); varken `depoda` onlardan sonra kalan adettir */
+      magazaBos: (an: string, depoda: string | null, bekleyen?: string) => ({
         title: "Mağaza'nın stoğu 0",
-        text: `Kasanın ${an} özetine göre. ${depoda ? `Ürünler iç depoda (${depoda} adet): satıştan önce depo transferiyle Mağaza'ya taşıyın.` : "Satıştan önce açılış sayımını ya da mal kabulü tamamlayın."}`,
+        text: bekleyen
+          ? `Kasanın ${an} özetine göre. ${bekleyen}.${depoda ? ` İç depoda ${depoda} adet daha var: Mağaza'da satılacaksa depo transferiyle taşıyın.` : ""}`
+          : `Kasanın ${an} özetine göre. ${depoda ? `Ürünler iç depoda (${depoda} adet): satıştan önce depo transferiyle Mağaza'ya taşıyın.` : "Satıştan önce açılış sayımını ya da mal kabulü tamamlayın."}`,
       }),
       sayim: (nolar: readonly number[]) => {
         const liste = nolar.map((n) => `#${n}`).join(", ");
@@ -131,9 +134,11 @@ export const gecisGunuMetin = katalog("AsilPOS'a geçiş günü", {
     },
     stokUyari: {
       ozetYok: { title: "The till hasn’t reported its stock yet", text: "How much there is on the Shop floor isn’t known. The till sends its summary when the day is closed and when it applies a document." },
-      magazaBos: (an, depoda) => ({
+      magazaBos: (an, depoda, bekleyen) => ({
         title: "Shop floor stock is 0",
-        text: `As of the till’s summary of ${an}. ${depoda ? `The products are in the stockroom (${depoda} ${bir(depoda) ? "unit" : "units"}): move them to the Shop floor with a stock transfer before selling.` : "Complete the opening count or a goods receipt before selling."}`,
+        text: bekleyen
+          ? `As of the till’s summary of ${an}. ${bekleyen}.${depoda ? ` The stockroom has ${depoda} more ${bir(depoda) ? "unit" : "units"}: to sell ${bir(depoda) ? "it" : "them"} on the Shop floor, use a stock transfer.` : ""}`
+          : `As of the till’s summary of ${an}. ${depoda ? `The products are in the stockroom (${depoda} ${bir(depoda) ? "unit" : "units"}): move them to the Shop floor with a stock transfer before selling.` : "Complete the opening count or a goods receipt before selling."}`,
       }),
       sayim: (nolar) => {
         const liste = nolar.map((n) => `#${n}`).join(", ");

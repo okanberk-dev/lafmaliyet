@@ -170,4 +170,129 @@ describe("geçiş günü ve mağazanın stoğu", { skip: !URL_ && "GECIS_STOK_TE
     assert.equal((await kart(mudur))?.gun.eksi, undefined);
     assert.equal((await ozetEkrani()).eksi, undefined);
   });
+
+  const icDepolar = (acik: boolean) =>
+    o.db
+      .update(s.branches)
+      .set({ features: ["stok", "sayim", "malkabul", ...(acik ? (["icdepo"] as const) : []), "barkod"] })
+      .where(eq(s.branches.id, N));
+
+  test("geçiş formu: İç depolar kapalıyken Stok özeti gibi toplamla (transfer açılamaz), açıkken Mağaza ile iç depo ayrı", async () => {
+    // Mağaza: 0, −1, 0; iç depoda 8 ve 5
+    kasa.oyna(null, urun[0], 5, -9);
+    await kasa.ozet();
+    await icDepolar(false);
+    const kapali = await stok();
+    assert.deepEqual([kapali.ozet?.magazaUrun, kapali.ozet?.depoAdet, "bekleyen" in kapali], [2, 0, false]);
+    await icDepolar(true);
+    const acik = await stok();
+    assert.deepEqual([acik.ozet?.magazaUrun, acik.ozet?.depoAdet, "bekleyen" in acik], [0, 13, false], "bekleyen belge yok");
+  });
+
+  test("geçiş formu: ikinci kasanın denemesi okunmaz; deneme özeti yalnız kayıtlı kasa denemedeyken ya da gerçek özet yokken", async () => {
+    await icDepolar(true);
+    const { writeKasaKaydi } = await import("../src/server/asilpos/kasa-durumu");
+    await writeKasaKaydi(o.db, N, { durum: "kurulu", kimlik: "KASA-ornek-0001", surum: null, at: new Date().toISOString(), by: "deneme", yol: "kod" });
+    const denemeOzeti = (kasaKimligi: string) =>
+      o.db.insert(s.magazaStokOzetleri).values({ branchId: N, egitim: true, an: new Date(), neden: "belge", bakiyeler: [[urun[0], 7]], depoBakiyeleri: [], kasaKimligi, anahtar: `deneme-${kasaKimligi}` });
+    const sil = () => o.db.delete(s.magazaStokOzetleri).where(eq(s.magazaStokOzetleri.egitim, true));
+
+    await denemeOzeti("KASA-yedek-0002");
+    const iki = await stok();
+    assert.deepEqual([iki.ozet?.magazaUrun, iki.ozet?.depoAdet, iki.denemede], [0, 13, null], "canlı kasanın stoğu; öteki kasanın denemesi değil");
+    await sil();
+    await denemeOzeti("KASA-ornek-0001");
+    const ayni = await stok();
+    assert.deepEqual([ayni.ozet?.magazaUrun, ayni.denemede], [1, "kalir"], "kasanın kendisi denemede");
+    await sil();
+  });
+
+  const okut = async (belge: number, barkod: string, adet: number) => {
+    const b = await import("../src/server/perakende/stok-belgesi");
+    const zaman = new Date().toISOString();
+    await b.okutmalariYaz(mudur, belge, { cihaz: "telefon-ornek-01", cihazAdi: "Örnek", gonderim: zaman, olaylar: [{ id: randomUUID(), barkod, urunId: null, adet, zaman, bolum: null }] }, o.db);
+    return b;
+  };
+  const ac = async (girdi: object) => (await (await import("../src/server/perakende/stok-belgesi")).belgeAc(mudur, N, girdi as never, o.db)).id;
+
+  test("transfer tamamlandı, kasa henüz uygulamadı: üç uyarı da yeniden transfer istemez, belgeyi söyler; kasa uygulayınca kalkar", async () => {
+    await icDepolar(true);
+    assert.deepEqual((await ozetEkrani()).eksi, { urun: 1, depoda: 1 });
+    const id = await ac({ tur: "transfer", depo, hedefDepo: null });
+    const b = await okut(id, "ORN-G1", 5);
+    assert.deepEqual((await ozetEkrani()).eksi, { urun: 1, depoda: 1 }, "taslak transfer kasayı beklemez");
+    assert.equal((await b.belgeyiTamamla(mudur, id, o.db)).durum, "onaylandi");
+
+    const beklenen = { urun: 1, depoda: 0, bekleyen: { belgeler: [{ id, tur: "transfer" }], duzelen: 1 } };
+    assert.deepEqual((await ozetEkrani()).eksi, beklenen);
+    const k = await kart(mudur);
+    const { an, ...eksi } = k!.gun.eksi!;
+    assert.ok(an);
+    assert.deepEqual(eksi, beklenen);
+    const { TodayStore } = await import("../src/app/panel/bugun/today-magaza");
+    const { createElement } = await import("react");
+    const html = await ciz(createElement(TodayStore, { kart: { ...k!, dil: "tr" }, vardiya: null }));
+    assert.match(duz(html), new RegExp(`özetine göre\\); transfer #${id} tamamlandı, kasanın uygulaması bekleniyor`));
+    assert.doesNotMatch(duz(html), /taşıyın/);
+    assert.ok(html.includes(`href="/panel/magaza/depo-transferi/${id}"`));
+
+    const g = await stok();
+    assert.deepEqual([g.ozet?.magazaUrun, g.bekleyen?.belgeler, g.bekleyen?.depoda], [0, [{ id, tur: "transfer" }], 8]);
+    const adres = new URL(g.bekleyen!.adres);
+    assert.deepEqual([adres.pathname, adres.search], [`/panel/magaza/depo-transferi/${id}`, `?sube=${N}`], "konsol başka alan adında: mutlak adres, şubesiyle");
+
+    // Transferin kasaya gitmesi iç depolar kapanınca da sürer ama yer ayrılmaz: toplam değişmez, haber değildir
+    await icDepolar(false);
+    assert.equal((await ozetEkrani()).eksi, undefined);
+    assert.equal("bekleyen" in (await stok()), false);
+    await icDepolar(true);
+
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    await kasa.ozet();
+    assert.equal((await ozetEkrani()).eksi, undefined);
+    assert.equal((await kart(mudur))?.gun.eksi, undefined);
+    const son = await stok();
+    assert.deepEqual([son.ozet?.magazaUrun, "bekleyen" in son], [1, false]);
+  });
+
+  test("Mağaza 0'ken tamamlanmış mal kabul ve bitmiş sayım: yeniden sayım ya da mal kabul istenmez; onay bekleyen sayım kendi uyarısında", async () => {
+    kasa.oyna(null, urun[1], 6, -4);
+    await kasa.ozet();
+    const bekleyen = async () => (await stok()).bekleyen?.belgeler;
+    assert.equal(await bekleyen(), undefined);
+
+    const kabul = await ac({ tur: "mal_kabul", kaynakTur: "duzeltme", not: "Deneme" });
+    const b = await okut(kabul, "ORN-G2", 3);
+    await b.belgeyiTamamla(mudur, kabul, o.db);
+    assert.deepEqual(await bekleyen(), [{ id: kabul, tur: "mal_kabul" }]);
+    assert.equal(await kasa.uygula(kabul), "uygulandi");
+    kasa.oyna(null, urun[2], 7, -3);
+    await kasa.ozet();
+    assert.equal(await bekleyen(), undefined);
+
+    const sayim = await ac({ tur: "sayim", kapsam: "tam", acilis: true });
+    await okut(sayim, "ORN-G0", 2);
+    assert.equal(await bekleyen(), undefined, "süren sayım kasayı beklemez");
+    await b.sayimiBitir(mudur, sayim, o.db);
+    assert.deepEqual(await bekleyen(), [{ id: sayim, tur: "sayim", hesapta: true }]);
+    await kasa.sonuc(sayim);
+    const onayda = await stok();
+    assert.deepEqual([onayda.sayimlar, "bekleyen" in onayda], [[sayim], false]);
+    await b.sayimiOnayla(mudur, sayim, { sayilmayanlar: "degistirme" }, o.db);
+    const onayli = await stok();
+    assert.deepEqual([onayli.sayimlar, onayli.bekleyen?.belgeler], [[], [{ id: sayim, tur: "sayim" }]]);
+    assert.equal(await kasa.uygula(sayim), "uygulandi");
+    await kasa.ozet();
+    assert.deepEqual([(await stok()).ozet?.magazaUrun, await bekleyen()], [1, undefined]);
+
+    // İç depodaki transfer Mağaza'ya girmez
+    await o.db.insert(s.magazaDepolari).values({ branchId: N, ad: "Üst depo" });
+    kasa.oyna(null, urun[0], Date.now() + 1, -2);
+    await kasa.ozet();
+    const [ust] = await o.db.select({ id: s.magazaDepolari.id }).from(s.magazaDepolari).where(eq(s.magazaDepolari.ad, "Üst depo"));
+    const arada = await ac({ tur: "transfer", depo, hedefDepo: ust.id });
+    await okut(arada, "ORN-G0", 1);
+    await b.belgeyiTamamla(mudur, arada, o.db);
+    assert.deepEqual([(await stok()).ozet?.magazaUrun, await bekleyen()], [0, undefined]);
+  });
 });

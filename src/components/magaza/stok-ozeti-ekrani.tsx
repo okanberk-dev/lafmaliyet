@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
+import { bekleyenBagi, bekleyenCumlesi, bekleyenYolu } from "@/lib/perakende/bekleyen-belge";
 import { bolumSorgusu, type BolumSuzgeci as BolumSecimi } from "@/lib/perakende/depo-bolumu";
 import { bolumPayiAdi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { yerSorgusu, type YerSecimi } from "@/lib/perakende/ic-depo";
@@ -157,13 +158,22 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
 
       {veri.eksi ? (
         <div className="flex flex-col gap-2" data-eksi-uyarisi={veri.eksi.urun}>
-          <Uyari ton="warn">{m.eksiUyarisi(veri.eksi.urun, veri.eksi.depoda)}</Uyari>
+          <Uyari ton="warn">
+            {veri.eksi.bekleyen
+              ? m.eksiBekleyen(veri.eksi.urun, bekleyenCumlesi(veri.eksi.bekleyen.belgeler, b.dil), veri.eksi.urun - veri.eksi.bekleyen.duzelen, veri.eksi.depoda)
+              : m.eksiUyarisi(veri.eksi.urun, veri.eksi.depoda)}
+          </Uyari>
           <div className="flex flex-wrap gap-2">
             {suzgec === "eksi" && (veri.yer === null || !veri.yerler.length) ? null : (
               <ButtonLink href={stokOzetiAdresi(MAGAZA_STOK_YOLU, { suzgec: "eksi", yer: null, deneme })} variant="secondary" size="lg">
                 {m.eksiListesi}
               </ButtonLink>
             )}
+            {veri.eksi.bekleyen ? (
+              <ButtonLink href={bekleyenYolu(veri.eksi.bekleyen.belgeler)} variant="secondary" size="lg">
+                {bekleyenBagi(veri.eksi.bekleyen.belgeler, b.dil)}
+              </ButtonLink>
+            ) : null}
             {veri.eksi.depoda ? (
               <ButtonLink href={MAGAZA_DEPO_TRANSFERI_YOLU} variant="secondary" size="lg">
                 {m.depoTransferi}

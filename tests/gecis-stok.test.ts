@@ -7,7 +7,7 @@ import { before, test } from "node:test";
 
 import { createElement, type ReactElement } from "react";
 
-import { gecisStokUyarilari, onayGerekir, stokDurumuOf, type GecisStokDurumu } from "../src/lib/asilpos/gecis-stok";
+import { bekleyenOf, gecisStokUyarilari, onayGerekir, stokDurumuOf, type GecisStokDurumu } from "../src/lib/asilpos/gecis-stok";
 import { sahne, turAdi } from "./helpers/kanca-sahnesi";
 import { dildeCiz } from "./helpers/kullanici-cizimleri";
 
@@ -38,6 +38,8 @@ test("özetten durum: Mağaza = toplam − depolar; stokta olan ürün sayılır
   // Depo dağılımını bilmeyen kasa: toplam Mağaza'nındır
   assert.deepEqual(stokDurumuOf({ ...satir, depoBakiyeleri: null }), { an: AN, magazaUrun: 3, depoAdet: 0 });
   assert.equal(stokDurumuOf(null), null);
+  // İç depolar kapalı mağaza: Stok özeti gibi toplamla (yer ayrılmaz, transfer açılamaz)
+  assert.deepEqual(stokDurumuOf({ ...satir, bakiyeler: [[1, 18]], depoBakiyeleri: [[7, 1, 18]] }, false), { an: AN, magazaUrun: 1, depoAdet: 0 });
 });
 
 test("uyarılar: özet yok, Mağaza boş, sayım bekliyor, kasa denemede; her şey yerindeyse hiçbiri", () => {
@@ -76,6 +78,42 @@ test("uyarının sözleri: özetin anı mağazanın saatiyle, depodaki adet ve n
     assert.doesNotMatch(en, /[çğıöşüÇĞİÖŞÜ]/, en);
   }
   assert.match(uyari(durum({ ozet: { an: AN, magazaUrun: 0, depoAdet: 1 } }), "en"), /1 unit\)/);
+});
+
+const T12 = { id: 12, tur: "transfer" as const, girenler: [[1, 18]] as [number, number][] };
+const sifir = (depoAdet: number, bekleyen: GecisStokDurumu["bekleyen"]) => durum({ ozet: { an: AN, magazaUrun: 0, depoAdet }, bekleyen });
+
+test("bekleyen belgeler: Mağaza 0'ken hangileri ve transferden sonra iç depoda kalan adet", () => {
+  assert.deepEqual(bekleyenOf(18, [T12]), { belgeler: [{ id: 12, tur: "transfer" }], depoda: 0 });
+  assert.deepEqual(bekleyenOf(23, [T12, { id: 13, tur: "mal_kabul", girenler: [[2, 4]] }, { id: 15, tur: "sayim", hesapta: true, girenler: [] }]), {
+    belgeler: [{ id: 12, tur: "transfer" }, { id: 13, tur: "mal_kabul" }, { id: 15, tur: "sayim", hesapta: true }],
+    depoda: 5,
+  });
+  assert.equal(bekleyenOf(18, []), null);
+  // Yalnız azaltan ya da hiçbir şey eklemeyen onaylı belge çare değildir
+  assert.equal(bekleyenOf(18, [{ id: 14, tur: "sayim", girenler: [[1, -2], [2, 0]] }]), null);
+});
+
+test("Mağaza 0'ken bekleyen belge: yeniden transfer, sayım ya da mal kabul istenmez; belgenin bağlantısı yeni sekmede; açık onay kalır", () => {
+  const adres = "https://panel.ornek.com/panel/magaza/depo-transferi/12?sube=ornek";
+  const t = sifir(18, { belgeler: [{ id: 12, tur: "transfer" }], depoda: 0, adres });
+  assert.match(uyari(t), /Mağaza'nın stoğu 0.*24 Ara 21:05 özetine göre\. Transfer #12 tamamlandı, kasanın uygulaması bekleniyor\./);
+  assert.doesNotMatch(uyari(t), /taşıyın|18 adet/);
+  const html = dildeCiz("tr", createElement(GecisStokUyarisi, { stok: t, onayli: false, onOnay: () => undefined }));
+  const bag = /<a [^>]*>/.exec(html)?.[0] ?? "";
+  assert.ok(bag.includes(`href="${adres}"`), bag);
+  assert.match(bag, /target="_blank"/, "seçilen gün kaybolmasın");
+  assert.deepEqual(gecisStokUyarilari(t), ["magazaBos"], "stok hâlâ 0");
+  assert.match(uyari(sifir(23, { belgeler: [{ id: 12, tur: "transfer" }], depoda: 5, adres })), /bekleniyor\. İç depoda 5 adet daha var: Mağaza'da satılacaksa depo transferiyle taşıyın\./);
+  const sayim = uyari(sifir(0, { belgeler: [{ id: 15, tur: "sayim", hesapta: true }], depoda: 0, adres }));
+  assert.match(sayim, /Sayım #15 bitirildi: kasa farkı hesaplayınca onay ister\./);
+  assert.doesNotMatch(sayim, /açılış sayımını ya da mal kabulü tamamlayın/);
+  assert.match(uyari(sifir(0, { belgeler: [{ id: 13, tur: "mal_kabul" }], depoda: 0, adres })), /Mal kabul #13 tamamlandı, kasanın uygulaması bekleniyor\./);
+  for (const d of [t, sifir(23, { belgeler: [{ id: 12, tur: "transfer" }, { id: 15, tur: "sayim", hesapta: true }], depoda: 1, adres })]) {
+    const en = uyari(d, "en");
+    assert.match(en, /Stock transfer #12 is complete, waiting for the till to apply it/);
+    assert.doesNotMatch(en, /[çğıöşüÇĞİÖŞÜ]|before selling/, en);
+  }
 });
 
 type El = ReactElement<Record<string, unknown>>;

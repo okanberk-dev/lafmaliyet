@@ -107,7 +107,8 @@ Mağaza (perakende) şubesi seçiliyken (KP-56, 14 Aralık 2026; [MAGAZA-STOK.md
   tamamlanmayı bekleyen stok çıkışı ("1 stok çıkışı tamamlanmayı bekliyor"; okutması olmayan taslak sayılmaz) ve
   az kalan ürünler ("4 ürün az kaldı (kasanın 14 Ara 21:05 özetine göre)", Stok özeti'nin az kalan listesini açar) ve Mağaza'da
   eksiye düşen ürünler ("Mağaza'da 3 ürün eksiye düştü (…); 2 ürün iç depoda var: depo transferiyle taşıyın", önemli işaretiyle;
-  [MAGAZA-STOK.md › Mağaza'da eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)). Tek belge varsa satır o belgeyi, birden çoksa
+  onları düzeltecek tamamlanmış transfer kasayı bekliyorsa onu söyler ve açar: [MAGAZA-STOK.md › Mağaza'da eksiye düşen
+  ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)). Tek belge varsa satır o belgeyi, birden çoksa
   listeyi açar; iş yoksa "Süren sayım ya da taslak belge yok". Sonda bugünün vardiyası (kafedeki "Vardiyada" satırının
   aynısı, şubenin dilinde). Para, beklenen miktar ve fark yazmaz; personel yalnız kendi işini (sayım ve mal kabul) görür.
 - Kart yalnız mağazanın stoğu açıkken ve kişi sayabiliyorken çizilir; hesabında şube olmayan personelde, "Tümü"de ve kafede

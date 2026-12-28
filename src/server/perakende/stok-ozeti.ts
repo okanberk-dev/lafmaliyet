@@ -6,10 +6,9 @@ import { hasFeature } from "@/lib/branch-features";
 import type { BolumSuzgeci } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { magazaHata } from "@/lib/perakende/hata-metin";
-import { depoBakiyeleriOku, type YerSecimi } from "@/lib/perakende/ic-depo";
+import type { YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
-import { magazaEksi } from "@/lib/perakende/magaza-eksi";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import {
   bakiyeleriOku,
@@ -35,6 +34,7 @@ import { azVarsayilaniOku } from "./az-kalan";
 import { toplamaDegil } from "./bolum-sayimi";
 import { ozetYeri } from "./ic-depo";
 import { kapi, maliyetGorur, type KatalogKisisi } from "./katalog";
+import { eksiVeBekleyenler } from "./magaza-eksi";
 import { denemedeUygulananKalir } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
 
@@ -170,7 +170,7 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     yerler: yer.yerler,
   };
   // Yer seçimi yoksa liste toplamı gösterir: sayı da
-  const eksi = gosterilen && magazaEksi(bakiyeleriOku(gosterilen.bakiyeler), yer.yerler.length ? depoBakiyeleriOku(gosterilen.depoBakiyeleri) : null);
+  const eksi = gosterilen && (await eksiVeBekleyenler(sube.id, gosterilen, yer.yerler.length > 0, db));
   if (eksi) out.eksi = eksi;
   if (yer.bolum) out.bolum = { secili: yer.bolum.secili, bolumler: yer.bolum.bolumler, ...(yer.bolum.magaza ? { magaza: true as const } : {}), ...(yer.bolum.deneme ? { deneme: true as const } : {}) };
   if (deger && hesap.deger) out.deger = hesap.deger;

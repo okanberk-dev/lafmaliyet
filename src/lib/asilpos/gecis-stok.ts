@@ -1,3 +1,4 @@
+import { bekleyenKimligi, type BekleyenBelge, type BekleyenGiris } from "../perakende/bekleyen-belge";
 import { bakiyeleriOku } from "../perakende/stok-ozeti";
 import type { DenemeUyarisi } from "../perakende/deneme-uyarisi";
 import { depoBakiyeleriOku, yerBakiyeleri } from "../perakende/ic-depo";
@@ -14,7 +15,7 @@ import { depoBakiyeleriOku, yerBakiyeleri } from "../perakende/ic-depo";
 export interface GecisStokDurumu {
   /** Mağazanın ülkesi (özetin anı mağazanın saatiyle yazılır) */
   ulke: string | null;
-  /** Kasanın son özeti (kasa denemedeyse denemeninki); hiç gelmediyse null */
+  /** Kasanın son özeti (kayıtlı kasa denemedeyse denemeninki); hiç gelmediyse null */
   ozet: {
     an: string;
     /** Mağaza'da stoğu 0'dan çok olan ürün sayısı */
@@ -24,21 +25,36 @@ export interface GecisStokDurumu {
   } | null;
   /** Onay bekleyen sayımlar (zilin ve Bugün'ün kuralı) */
   sayimlar: number[];
+  /**
+   * Mağaza'nın stoğu 0'ken onu artıracak, kasayı bekleyen belgeler (../perakende/bekleyen-belge.ts); yoksa anahtar yok. `depoda`:
+   * uygulanınca iç depolarda kalacak adet. `adres`: belgenin (birden çoksa listenin) panel adresi; pencere konsolun alan adındadır
+   */
+  bekleyen?: { belgeler: BekleyenBelge[]; depoda: number; adres: string };
   /** Kasa şimdi deneme kipindeyse (denemede kapanan günler panele gelmez) deneme bitince stoğun kalıp kalmayacağı; değilse null */
   denemede: DenemeUyarisi | null;
 }
 
 export type GecisStokUyarisi = "ozetYok" | "magazaBos" | "sayimBekliyor" | "denemede";
 
-/** Saklanan özet satırından Mağaza'nın ve iç depoların durumu; Mağaza = toplam − depolar */
-export function stokDurumuOf(satir: { an: Date; bakiyeler: unknown; depoBakiyeleri: unknown } | null): GecisStokDurumu["ozet"] {
+/**
+ * Saklanan özet satırından Mağaza'nın ve iç depoların durumu; Mağaza = toplam − depolar. `icdepo` false: İç depolar özelliği kapalı,
+ * Stok özeti gibi toplamla (transfer de açılamaz)
+ */
+export function stokDurumuOf(satir: { an: Date; bakiyeler: unknown; depoBakiyeleri: unknown } | null, icdepo = true): GecisStokDurumu["ozet"] {
   if (!satir) return null;
-  const depolar = depoBakiyeleriOku(satir.depoBakiyeleri);
+  const depolar = icdepo ? depoBakiyeleriOku(satir.depoBakiyeleri) : null;
   return {
     an: satir.an.toISOString(),
     magazaUrun: yerBakiyeleri(bakiyeleriOku(satir.bakiyeler), depolar, null).filter(([, q]) => q > 0).length,
     depoAdet: (depolar ?? []).reduce((n, [, , q]) => n + Math.max(q, 0), 0),
   };
+}
+
+/** Mağaza'nın 0 stoğunu artıracak bekleyen belgeler ve sonra iç depolarda kalacak adet; yoksa null */
+export function bekleyenOf(depoAdet: number, girisler: readonly BekleyenGiris[]): Omit<NonNullable<GecisStokDurumu["bekleyen"]>, "adres"> | null {
+  const x = girisler.filter((b) => b.hesapta || b.girenler.some(([, adet]) => adet > 0));
+  const cikan = x.flatMap((b) => (b.tur === "transfer" ? b.girenler : [])).reduce((n, [, adet]) => n + adet, 0);
+  return x.length ? { belgeler: x.map(bekleyenKimligi), depoda: Math.max(depoAdet - cikan, 0) } : null;
 }
 
 export function gecisStokUyarilari(d: GecisStokDurumu): GecisStokUyarisi[] {
