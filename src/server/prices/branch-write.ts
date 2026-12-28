@@ -88,7 +88,7 @@ async function post(secret: string, body: BranchPriceBody, consequence: string, 
 
 /**
  * Yanıtın satırlarını kopyaya ve aynaya yazar (kalemin o şubedeki satırları); yanıt okunamadıysa `fallback` (site saati
- * ilerlemez: panelin tahmini sitenin zamanı değildir). `iptal`: kabul edilen iptalin anı
+ * ilerlemez: panelin tahmini sitenin zamanı değildir). `iptal`: iptal edilen satırın anı; yanıtta yoksa aynadan da silinir
  */
 async function storeRows(id: string, branch: string, rows: SiteBranchPrice[] | null, fallback: () => SiteBranchPrice[], iptal?: string): Promise<void> {
   await getDb().transaction(async (tx) => {
@@ -97,14 +97,17 @@ async function storeRows(id: string, branch: string, rows: SiteBranchPrice[] | n
   });
 }
 
-/** Sitenin hata yanıtı: 409 `stale`'de kalemin satırları kopyaya yazılır; her durumda UserError */
-async function refuse(res: { status: number; json: unknown }, id: string, branch: string, consequence: string, cancel: boolean): Promise<never> {
+/**
+ * Sitenin hata yanıtı: 409 `stale`'de kalemin satırları kopyaya yazılır; her durumda UserError. `iptal`: iptali istenen
+ * satırın anı (ilk denemenin yanıtı yolda kaybolduysa site "böyle satır yok" der: satır aynada da kalmaz)
+ */
+async function refuse(res: { status: number; json: unknown }, id: string, branch: string, consequence: string, iptal?: string): Promise<never> {
   const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json), message: errorMessage(res.json) };
   if (res.status === 409 && failure.error === "stale") {
     const rows = parseBranchPriceAnswer(res.json).branchPrices;
-    if (rows) await storeRows(id, branch, rows, () => []);
+    if (rows) await storeRows(id, branch, rows, () => [], iptal);
   }
-  throw new UserError(branchFailureMessage(failure, consequence, cancel), { cause: failure });
+  throw new UserError(branchFailureMessage(failure, consequence, iptal !== undefined), { cause: failure });
 }
 
 /**
@@ -166,7 +169,7 @@ async function pushRow(
   });
   if (linkRefusal) throw new UserError(linkRefusal);
   const res = await post(secret, input.body, consequence, false);
-  if (!res.ok) await refuse(res, item.id, input.branch, consequence, false);
+  if (!res.ok) await refuse(res, item.id, input.branch, consequence);
   // Yedek kopyanın ham satırlarından (işlenmiş Tuzla satırları dahil; replaceBranchRows kalemin o şubedeki bütün satırlarını yeniler)
   // Tuzla'nın az önce yazılan satırı işlenmemiş saklanır (yazilanAnaSatiriAcik): panelin tabanı bu fiyatı henüz bilmiyor
   const saved = yazilanAnaSatiriAcik(parseBranchPriceAnswer(res.json).branchPrices, input.branch, sent.effectiveFrom);
@@ -234,7 +237,7 @@ export async function cancelBranchPrice(user: { name: string }, input: { siteMen
   const held = rows.find((r) => Date.parse(r.effectiveFrom) === Date.parse(input.effectiveFrom));
   if (!held) throw new UserError("Bu satır panelin kopyasında yok; sayfayı yenileyin.");
   const res = await post(secret, cancelBranchBody({ id: input.siteMenuId, branch: input.branch, effectiveFrom: held.effectiveFrom, actor: user.name }), consequence, true);
-  if (!res.ok) await refuse(res, input.siteMenuId, input.branch, consequence, true);
+  if (!res.ok) await refuse(res, input.siteMenuId, input.branch, consequence, held.effectiveFrom);
   await storeRows(input.siteMenuId, input.branch, parseBranchPriceAnswer(res.json).branchPrices, () =>
     storedRowsOf(prices.rows, input.siteMenuId, input.branch).filter((r) => Date.parse(r.effectiveFrom) !== Date.parse(held.effectiveFrom)),
     held.effectiveFrom,

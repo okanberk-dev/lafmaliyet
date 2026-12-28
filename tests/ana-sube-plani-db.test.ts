@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, mock, test } from "node:test";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -78,7 +78,7 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
    * `isler`: her istekte anı gelmiş ana şube satırları önce tabana işlenir; `bayat`: yazımda beklenen fiyata bakılmaz;
    * `damga`: `appliedAt` kalemin `updatedAt`'inden kaç ms sonra; `dokunur`: işlerken kalemin `updatedAt`'i de değişir
    */
-  const site = { isler: true, duyurur: true, satirlar: true, kapali: false, bozukYanit: false, bayat: false, arada: null as (() => void) | null, damga: 0, dokunur: true };
+  const site = { isler: true, duyurur: true, satirlar: true, kapali: false, bozukYanit: false, yanitKayip: false, bayat: false, arada: null as (() => void) | null, damga: 0, dokunur: true };
   /** Oturumdaki kişinin dili (sonuç iletisi onunla, İşlem geçmişi hep Türkçe) */
   let dil: "tr" | "en" = "tr";
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -144,6 +144,7 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
       else rows.push({ id: b.id, branch, priceMinor: b.branchPrice.priceMinor ?? null, priceMinorL: b.branchPrice.priceMinorL ?? 0, effectiveFrom: from, createdAt: simdi() });
       if (site.isler) uygula();
       if (site.bozukYanit) return json(200, {});
+      if (site.yanitKayip) throw new TypeError("fetch failed");
       return json(stale ? 409 : 200, { ...(stale ? { error: "stale" } : {}), item: gorunum(i), branchPrices: satirlari(b.id, branch) });
     }
     if (site.isler) uygula();
@@ -275,10 +276,10 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     });
 
   /** Her test: 08:30, Latte 200/230 ve Kek 90 bağlı; Tuzla ve Marina `panel` kipinde, site çekilmiş, plan yok */
-  beforeEach(async () => {
+  const sifirla = async () => {
     mock.timers.reset();
     mock.timers.enable({ apis: ["Date"], now: T("08:30") });
-    Object.assign(site, { isler: true, duyurur: true, satirlar: true, kapali: false, bozukYanit: false, bayat: false, arada: null, damga: 0, dokunur: true });
+    Object.assign(site, { isler: true, duyurur: true, satirlar: true, kapali: false, bozukYanit: false, yanitKayip: false, bayat: false, arada: null, damga: 0, dokunur: true });
     dil = "tr";
     const eski = "2026-12-01T09:00:00.000Z";
     items = [
@@ -300,7 +301,8 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     await cek();
     n0 = await sayaclar();
     warns.length = 0;
-  });
+  };
+  beforeEach(sifirla);
 
   // ---------------------------------------------------------------- (a) An gelince yeni fiyat
 
@@ -672,6 +674,20 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     await cek();
     const r = await gor("marina", "10:01", { n: 2, p: "08:00", fiyat: [200, 230] }, "an geçti");
     assert.deepEqual(satilan(r, KEK), [88, 0]);
+    assert.deepEqual(warns, []);
+  });
+
+  test("iptalin yanıtı yolda kaybolup yeniden denenince (site: böyle satır yok) iptal edilen fiyat yine satılmaz", async () => {
+    saat("09:00");
+    tamam(await planla("marina", "10:00", { M: 215 }));
+    saat("09:10");
+    site.yanitKayip = true;
+    assert.ok(!(await iptal("marina", "10:00")).ok, "yanıt gelmedi");
+    assert.equal(rows.length, 0, "site iptali yaptı");
+    site.yanitKayip = false;
+    saat("09:11");
+    assert.ok(!(await iptal("marina", "10:00")).ok, "409");
+    await gor("marina", "10:01", { n: 2, fiyat: [200, 230] }, "an geçti");
     assert.deepEqual(warns, []);
   });
 
@@ -1115,6 +1131,42 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     saat("10:40");
     tamam(await prices.undoPriceBatch(yarim));
     assert.deepEqual(await satis("tuzla", item), [270, 250], "M elle yazılan, L plan");
+  });
+
+  test("iki boylu üründe üst üste iki toplu değişiklik: hangi sırayla geri alınırsa alınsın Tuzla geri alınmış fiyattan satmaz", async () => {
+    // [boylar] toplu değişiklik (+7), sayı o sıradaki toplu değişikliğin geri alınması; `urun` M'nin son fiyatı
+    const DIZILER: { adimlar: (("M" | "L")[] | number)[]; urun: number; tuzla: [number, number] }[] = [
+      { adimlar: [["M"], ["M"], 1, 0], urun: 200, tuzla: [220, 250] },
+      { adimlar: [["M"], ["L"], 1, 0], urun: 200, tuzla: [220, 250] },
+      { adimlar: [["M"], ["M", "L"], 1, 0], urun: 200, tuzla: [220, 250] },
+      // Birinci geri alınırken M'yi ikincisi değiştirmiştir: yalnız L döner; sonra ikincisi geri alınır
+      { adimlar: [["M", "L"], ["M"], 0, 1], urun: 207, tuzla: [207, 250] },
+    ];
+    for (const { adimlar, urun, tuzla } of DIZILER) {
+      const ad = JSON.stringify(adimlar);
+      await sifirla();
+      saat("09:00");
+      tamam(await planla("tuzla", "10:00", { M: 220, L: 250 }));
+      items = items.filter((i) => i.id !== LATTE);
+      rows = [];
+      await cek();
+      const item = await kalemi(ids.M);
+      await ac(ids.M, "tuzla");
+      const fiyatlar = () => db.select({ id: s.products.id, price: s.products.price }).from(s.products).where(inArray(s.products.id, [ids.M, ids.L]));
+      const partiler: string[] = [];
+      for (const [n, a] of adimlar.entries()) {
+        saat(`10:${(n + 1) * 10}`);
+        if (typeof a === "number") {
+          tamam(await prices.undoPriceBatch(partiler[a]));
+          continue;
+        }
+        const satirlar = (await fiyatlar()).filter((r) => a.some((b) => ids[b] === r.id));
+        partiler.push(tamam(await prices.applyBulkPrices({ items: satirlar.map((r) => ({ productId: r.id, from: r.price, to: r.price + 7 })), note: "deneme" })).data.batchId);
+      }
+      saat("23:00");
+      assert.equal((await fiyatlar()).find((r) => r.id === ids.M)?.price, urun, `${ad}: ürün`);
+      assert.deepEqual(await satis("tuzla", item), tuzla, ad);
+    }
   });
 
   test("Tuzla'nın plandan önce de kendi panel fiyatı varsa ürünün fiyatı onu değiştirmez (şubenin kendi fiyatı kuralı)", async () => {

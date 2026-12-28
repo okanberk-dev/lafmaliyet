@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.188.1 (28 Aralık 2026)
 
 - İptal ettiğiniz ileri tarihli Marina fiyatı, ürünün tek planı olsa da artık hemen silinir; önceden panel siteyi baştan okuyana kadar saati gelince kasada satılabiliyordu.
-- Toplu fiyat değişikliğini "Geri al" deyince, site bağlantısı kaldırılmış üründe Tuzla'nın önceden planlanmış fiyatı da geri gelir; önceden eski ürün fiyatına düşüyordu.
+- Son toplu fiyat değişikliğini "Geri al" deyince, site bağlantısı kaldırılmış üründe Tuzla'nın önceden planlanmış fiyatı da geri gelir; önceden eski ürün fiyatına düşüyordu.
 
 ## 0.188.0 (28 Aralık 2026)
 

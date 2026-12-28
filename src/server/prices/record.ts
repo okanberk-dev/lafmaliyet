@@ -82,7 +82,7 @@ export async function recordPriceChange(tx: Tx, c: PriceChange, at: Date, opts: 
   // Bağsız üründe siteden kalan ve anı gelmiş Tuzla planı yeni fiyatı örtmez (docs/SUBE.md)
   if (c.before !== null && row.siteMenuId === null) {
     if (c.source !== "undo") await kalanPlaniYenile(tx, c.productId, c.after, c.changedBy, at);
-    else if (c.undoneAt) await kalanPlaniGeriAl(tx, c.productId, c.undoneAt, at);
+    else if (c.undoneAt) await kalanPlaniGeriAl(tx, c.productId, c.undoneAt, at, { before: c.before, after: c.after, by: c.changedBy });
   }
   // Kasanın menü işareti (docs/ASILPOS.md › Kasanın menü ucu): fiyatı değişen satırın satış kalemi ve şubeleri, aynı
   // işlemde. Yeni satırın ilk fiyatı (`before` yok) burada işaretlenmez: satırı açan yol kalemi eşitler (syncSaleItems),

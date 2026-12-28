@@ -1196,27 +1196,38 @@ export async function kalanPlaniYenile(tx: Tx, productId: number, after: number,
 /**
  * Toplu değişiklik geri alındı (recordPriceChange, `source: "undo"`): `toplu` anındaki yazım bağdan kalan planın üstüne
  * yazdıysa (kalanPlaniYenile'nin o andaki satırı hâlâ yürürlükte) geri alınan boy planın fiyatına döner, öbür boy olduğu
- * gibi kalır. Başka her durumda satıra dokunulmaz: plan toplu değişiklikten sonra başladıysa ya da Tuzla'ya bu arada
- * ayrı fiyat yazıldıysa o geçerlidir. İki boy birlikte geri alınırken ikincisi, ilkinin `at` anındaki satırını tamamlar
+ * gibi kalır. Yürürlükteki satır ürünün geri alınan fiyatını (`c.before`) açıkça taşıyorsa (daha sonraki bir toplu
+ * değişikliğin geri alınması yazdı) o fiyat da kalmaz: plan bulunursa plana, bulunmazsa ürünün fiyatına döner. Başka her
+ * durumda satıra dokunulmaz: plan toplu değişiklikten sonra başladıysa ya da Tuzla'ya bu arada ayrı fiyat yazıldıysa o
+ * geçerlidir. İki boy birlikte geri alınırken ikincisi, ilkinin `at` anındaki satırını tamamlar
  */
-export async function kalanPlaniGeriAl(tx: Tx, productId: number, toplu: Date, at: Date): Promise<void> {
+export async function kalanPlaniGeriAl(tx: Tx, productId: number, toplu: Date, at: Date, c: { before: number; after: number; by: string }): Promise<void> {
   const [urun] = await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, productId)).limit(1);
   if (!urun || urun.saleItemId === null) return;
   const p = s.saleItemBranchPrices;
   const rows = await tx
-    .select({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom, source: p.source, createdBy: p.createdBy })
+    .select({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom, source: p.source, createdBy: p.createdBy, createdAt: p.createdAt })
     .from(p)
     .where(and(eq(p.saleItemId, urun.saleItemId), eq(p.branchId, AYNA_ANA_SUBE), sql`${p.effectiveFrom} <= ${at.toISOString()}::timestamptz`))
     .orderBy(desc(p.effectiveFrom));
   const son = rows.at(0);
-  const onceki = rows.find((r) => r.effectiveFrom < toplu);
-  const topluSatiri = rows.find((r) => r.effectiveFrom.getTime() === toplu.getTime());
-  if (!son || !topluSatiri || (son !== topluSatiri && (son.effectiveFrom.getTime() !== at.getTime() || rows[1] !== topluSatiri))) return;
-  if (!onceki || onceki.priceMinor === null || !bagdanKalan(onceki)) return;
+  if (!son) return;
   const { M, L } = slotRows(
     await tx.select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, price: s.products.price }).from(s.products).where(eq(s.products.saleItemId, urun.saleItemId)),
   );
   if (!M || (M.id !== productId && L?.id !== productId)) return;
+  const onceki = rows.find((r) => r.effectiveFrom < toplu);
+  const topluSatiri = rows.find((r) => r.effectiveFrom.getTime() === toplu.getTime());
+  const planDoner = !!topluSatiri && !!onceki && onceki.priceMinor !== null && bagdanKalan(onceki);
+  // Panelin yazdığı satır (anaPanelSatiri: yazıldığı an yürürlüğe girer) geri alınan fiyatı taşıyor mu; siteden gelen plan sayılmaz
+  const tasiyan =
+    son.priceMinor !== null &&
+    bagdanKalan(son) &&
+    son.createdAt.getTime() === son.effectiveFrom.getTime() &&
+    (M.id === productId ? son.priceMinor : son.priceMinorL) === toMinor(c.before);
+  if (tasiyan && !planDoner) return kalanPlaniYenile(tx, productId, c.after, c.by, at);
+  const topluYururlukte = son === topluSatiri || (son.effectiveFrom.getTime() === at.getTime() && rows[1] === topluSatiri);
+  if (!planDoner || (!tasiyan && !topluYururlukte)) return;
   // Satırın boş bıraktığı değer tabandır ("tabana dön"); geri alınmayan boy bugünkü fiyatında kalsın diye açıkça yazılır
   const m = M.id === productId ? onceki.priceMinor : (son.priceMinor ?? toMinor(M.price));
   const l = !L ? 0 : L.id === productId ? onceki.priceMinorL : son.priceMinor === null ? 0 : son.priceMinorL;
