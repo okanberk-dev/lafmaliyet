@@ -9,6 +9,7 @@ import type { Dil } from "../dil";
 import { bicim } from "../dil/bicim";
 import { genelBakisHesapMetin } from "../genel-bakis-hesap-metin";
 import { categoryName, isSeparateCategory, type InvoiceCategories } from "../invoice-categories";
+import { kararHata } from "../karar-hata-metin";
 import { addDays, daysBetween } from "../reminders";
 import { EPS, openBalance, round2, type BalanceInvoice } from "./balance";
 import type { CariDebt, CostMode } from "./account";
@@ -50,10 +51,11 @@ export const linkableInvoice = (cats: InvoiceCategories, i: { payable: number; c
  * bağlı alım gelir-giderden ve mal maliyetinden sessizce düşerdi. Yalnız değişen alan sorulur: eski
  * bir bağın faturası bugünkü kuralı tutmasa da notu ya da vadesi düzeltilebilsin.
  */
-export function linkedInvoiceProblem(cats: InvoiceCategories, cur: { payable: number; category: string }, next: { payable: number; category: string }): string | null {
+export function linkedInvoiceProblem(cats: InvoiceCategories, cur: { payable: number; category: string }, next: { payable: number; category: string }, dil: Dil = "tr"): string | null {
   if (linkableInvoice(cats, next)) return null;
-  if (next.category !== cur.category && !linkableInvoice(cats, { payable: 1, category: next.category })) return `${categoryName(cats, next.category)} faturası kafenin mal alışına girmez`;
-  if (next.payable !== cur.payable && !(next.payable > 0)) return "Ödenecek 0 ya da eksi olursa fatura iade sayılır";
+  const { bagliAlim } = kararHata(dil);
+  if (next.category !== cur.category && !linkableInvoice(cats, { payable: 1, category: next.category })) return bagliAlim.malAlisiOlmaz(categoryName(cats, next.category));
+  if (next.payable !== cur.payable && !(next.payable > 0)) return bagliAlim.iadeSayilir;
   return null;
 }
 
@@ -72,21 +74,15 @@ export const LINKED_REFUSAL_NAMED = 6;
  * LINKED_REFUSAL_NAMED), ne bağlı, neden olmaz, ne yapılmalı. Toplu değişiklikte yönetici hangilerini ayıracağını
  * görsün (inceleme U2).
  */
-export function linkedInvoiceRefusal(o: { blocked: readonly LinkedRefusalItem[]; kept: string }): string {
-  const fix = "Önce Tedarikçiler'de, Hesap hareketleri'nde";
+export function linkedInvoiceRefusal(o: { blocked: readonly LinkedRefusalItem[]; kept: string }, dil: Dil = "tr"): string {
+  const { bagliAlim } = kararHata(dil);
   if (o.blocked.length === 1) {
     const [b] = o.blocked;
-    const what = b.purchases.length === 1 ? `faturasız alım bağlı (${b.purchases[0]})` : `${b.purchases.length} faturasız alım bağlı`;
-    return `${b.invoice}: ${what}. ${b.reason}; bağlı alım gelir-giderden düşerdi. ${fix} alımın Bağı kaldır'ına dokunun. ${o.kept}`;
+    return bagliAlim.tekFatura(b.invoice, b.purchases, b.reason, o.kept);
   }
   const reasons = [...new Set(o.blocked.map((b) => b.reason))];
-  const named = o.blocked.slice(0, LINKED_REFUSAL_NAMED).map((b) => {
-    const what = b.purchases.length === 1 ? b.purchases[0] : `${b.purchases.length} alım`;
-    return `${b.invoice} (${what}${reasons.length > 1 ? `; ${b.reason}` : ""})`;
-  });
-  const more = o.blocked.length > LINKED_REFUSAL_NAMED ? ` ve ${o.blocked.length - LINKED_REFUSAL_NAMED} fatura daha` : "";
-  const why = reasons.length === 1 ? `${reasons[0]}; bağlı alımlar` : "Bağlı alımlar";
-  return `${o.blocked.length} faturaya faturasız alım bağlı: ${named.join("; ")}${more}. ${why} gelir-giderden düşerdi. ${fix} alımların Bağı kaldır'ına dokunun. ${o.kept}`;
+  const named = o.blocked.slice(0, LINKED_REFUSAL_NAMED).map((b) => bagliAlim.adi(b.invoice, b.purchases, reasons.length > 1 ? b.reason : null));
+  return bagliAlim.cokFatura(o.blocked.length, named, reasons.length === 1 ? reasons[0] : null, o.kept);
 }
 
 /** Faturanın aday alanları (kalanı varsa açık) */

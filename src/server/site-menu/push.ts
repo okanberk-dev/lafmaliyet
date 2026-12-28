@@ -13,6 +13,8 @@ import { siteLinkSecret } from "@/server/site-link";
 
 import {
   advanceSiteClock,
+  anaPlanKapat,
+  anaPlanTabana,
   applyPlan,
   asLinkedRow,
   callSite,
@@ -199,7 +201,8 @@ export async function pushSaleChange(
  * Site kabul ettikten sonra (çağıranın işleminde): düzenlenen satırın son değerleri sitenin yanıtından (fiyat
  * yuvadan; "Tükendi" QR menüden kaldırır, "Satışta" ikisini de açar), aynı kaleme bağlı öteki satırlar da aynı
  * kurala göre güncellenir (M ile L aynı menü durumunu paylaşır), son listenin kopyası ve site saati ilerler (bu
- * yazımdan önce alınmış bir liste artık uygulanmaz). Düzenlenen satırın yazılacak satış değerlerini döndürür.
+ * yazımdan önce alınmış bir liste artık uygulanmaz). Fiyat yazıldıysa ana şubenin anı gelmiş planı kopyada kapanır
+ * (anaPlanKapat): elle yazılan fiyatı örtmesin. Düzenlenen satırın yazılacak satış değerlerini döndürür.
  */
 export async function applyPushed(tx: Tx, outcome: Extract<PushOutcome, { kind: "pushed" }>, row: SaleRow, desired: SaleValues, at: Date): Promise<SaleValues> {
   await lockMenu(tx);
@@ -207,6 +210,12 @@ export async function applyPushed(tx: Tx, outcome: Extract<PushOutcome, { kind: 
   if (!item) {
     // Site yazdı ama yanıtı okunamadı: gönderilen değerler (sitenin pingi sonraki çekmeyi zaten getirir)
     const sent = body.priceMinor ?? body.priceMinorL;
+    if (outcome.price) {
+      // Öbür boy planın fiyatını andan beri satıyor: satır kapanınca kaybolmasın, önce tabana
+      const others = await tx.select({ id: s.products.id }).from(s.products).where(and(eq(s.products.siteMenuId, outcome.siteMenuId), ne(s.products.id, row.id)));
+      await anaPlanTabana(tx, outcome.siteMenuId, others.map((o) => o.id), at);
+      await anaPlanKapat(tx, outcome.siteMenuId, at.toISOString());
+    }
     return {
       price: sent !== undefined ? fromMinor(sent) : desired.price,
       ...(body.isActive !== undefined ? visibilityFromSite(body.isActive, desired) : { active: desired.active, showOnMenu: desired.showOnMenu }),
@@ -227,6 +236,7 @@ export async function applyPushed(tx: Tx, outcome: Extract<PushOutcome, { kind: 
     await carrySoldOutMarker(tx, prev, item);
   }
   await replaceSnapshotItem(tx, item);
+  if (outcome.price) await anaPlanKapat(tx, item.id, item.updatedAt);
   // Site saati ve kalemin zamanı ilerler: bu yazımdan önce alınmış liste artık uygulanmaz
   await advanceSiteClock(tx, item.updatedAt, item);
   return final;

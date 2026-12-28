@@ -1,14 +1,14 @@
-# Kalanlar (26 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (28 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse hemen aşağıdaki **"BURADAN DEVAM"** bölümünü oku ve
 oradan başla. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
 (§2). Tarihçe burada tutulmaz: git geçmişinde ve `SURUM-NOTLARI.md`'dedir. Aşağıdaki bir satır "BURADAN DEVAM" ile çelişirse
 **"BURADAN DEVAM" geçerlidir**.
 
-## BURADAN DEVAM (26 Aralık 2026)
+## BURADAN DEVAM (28 Aralık 2026)
 
 **Yeni oturum (kullanıcı "kalanlardan devam et" dediğinde): yalnız bu bölümü okuyup sıradaki işten başla.**
-Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır. İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
+Yarım işlerin her şeyi [docs/planlar/kalan/devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)'dedir: kullanıcıya sormadan oradan sürdür. Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır. İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
 yazılımcı değildir: kısa ve sade Türkçe yazılır. İşin sürmesi için gereken her şey bu iki depodadır; oturum bulutta ya da başka bir
 bilgisayarda açılabilir.
 
@@ -17,12 +17,13 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Ana daldaki panel | 0.186.0 (bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası, kasada mal girişi uyarısı ve bağsız ürünlerin maliyeti; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar: 27 Aralık 14:00'te hâlâ 0.177.0'dı, çünkü veritabanı kapalıydı ve sonraki yayınlar düştü |
+| Ana daldaki panel | 0.189.0 (veritabanı taşımasının araçları: docs/planlar/coolify-tasima.md; öncesi: veritabanı bağlantısı işin ortasında koparsa istek asılı kalmaz, sürücü yaması, docs/DEPLOY.md; öncesi: iptal edilen Marina planı ve toplu fiyatın geri alınması; öncesi: ana şubenin ileri tarihli fiyatı panel kipindeki kasaya tam anında gider ve bağ kalkınca kaybolmaz; öncesi: tedarikçi sayfasının şube düğmeleri, Bugün şeridi, yardım sayfası; öncesi: veritabanı kapalıyken nedenini söyleyen ekran, asistanın hatırlatıcı, fatura vadesi, kategori ve kasadan alım kartları, yapay zekâ yokken fotoğrafı kodla okuma, bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası, kasada mal girişi uyarısı ve bağsız ürünlerin maliyeti; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar |
 | **Yayın düşerse** | Önce `https://ladmin.laffogato.net/api/health`: `db: down` ise neden kod değildir, derleme veritabanına bağlanamıyordur (27 Aralık'ta #659, #660 ve #662 böyle düştü; canlıda eski sürüm kalır, bozulmaz). Temiz iş yine ana dala gider (sahip, 27 Aralık 2026). Veritabanı dönünce yalnız **en son** yayın yenilenir: sıradaki birleştirme ya da Vercel'de "Redeploy"; hepsi birlikte çıkar. Kota ve plan sahibindir (docs/BILDIRIMLER.md › Panel kapalıyken dış izleme ve veritabanı kotası) |
-| Yayındaki kasa | 0.132.0 (#473, mal girişinde fatura uyarısı ve bağsız ürünlerin maliyeti; göç 0045'e kadar) |
-| Açık PR, yarım iş | Yok |
+| Yayındaki kasa | 0.135.1 (#477, Windows kısayolu meşgulse kurulum yeniden dener; öncesi #476, platformun reddettiği paket aşaması kasadan yeniden denenir; #475, adresi değişen Pavo'yu kasa kendisi bulur; üçü de **mağazada denenecek**. Öncesi #474, işletme kendi logosunu yükler; göç 0045'e kadar) |
+| Açık PR, yarım iş | **[docs/planlar/kalan/devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)**: 27–28 Aralık oturumundan kalan yarım işler (T38–T43, T31, T24), dalları, bulguları, verilmiş kararlar ve sırası. Yeni oturum oradan başlar |
+| **Veritabanı** | 27 Aralık'ta Neon'un ücretsiz payı bitti, panel 10.40–18.56 arası kapalı kaldı; sahip Neon'u ücretli plana aldı. Veritabanı sahibin Coolify sunucusunda ayrı bir projeye taşınacak (sahip, 27 Aralık): araçları ana dalda, taşıma günü sırası docs/planlar/coolify-tasima.md; saati sahibe önceden söylenir. Panelin kendisi sonra oraya geçer. Eski veritabanı silinmez |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
-| Sıradaki iş | aşağıdaki tablonun 1. satırı (T18) |
+| Sıradaki iş | önce [devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)'deki yarım işler (ilki T39, sayımların bölümlere toplanması), sonra aşağıdaki tablo |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),
@@ -55,7 +56,7 @@ bilgisayarda açılabilir.
 
 **Bulut oturumunda:**
 
-- `gh pr ...` komutları çalışmaz (GraphQL kapalı), `gh api repos/...` çalışır. PR taslak açılmaz, çünkü REST ile taslaktan çıkarılamaz:
+- `gh pr ...` komutları çalışmaz (GraphQL kapalı), `gh api repos/...` çalışır. Taslak PR `gh api -X POST repos/<depo>/pulls/<no>/ccr/ready_for_review` ile hazıra alınır:
   `gh api -X POST repos/okanberk-dev/lafmaliyet/pulls -f title="..." -f head=<dal> -f base=main -f body="..."`.
 - Kasa işine başlamadan `okanberk-dev/lafpos`'un oturuma ekli olduğuna bak. Ekli değilse okunabilir (herkese açık) ama gönderilemez:
   panel işlerinden devam et ve kullanıcıdan kasa deposunu da seçerek oturum açmasını iste.
@@ -72,14 +73,11 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 1 | T18 | kasa | İşletme kendi logosunu yükler | KALAN |
-| 2 | T24, T25 | panel | Asistanın eksik ödeme, cari ve ürün kartları | KALAN. Para kartı iki kez sorar |
-| 3 | T20 | panel | Ana şubenin ileri tarihli fiyatı panel kipindeki kasaya da tam anında gider; ürünün site bağı kaldırılınca plan kaybolmaz | KALAN. Siteye gitme kısmı 3 Aralık'tan beri var. Kasalar panel kipine geçmeden önce yapılır |
-| 4 | T30 | kasa | Reddedilen paket aşaması kasadan yeniden denenir | KALAN |
-| 5 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
-| 6 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 1 | T24 (2. bölüm), T25 | panel | Asistanın eksik tedarikçi hesabı ve ürün kartları (ödeme ve fatura kartları 0.187.0'da) | KALAN. Para kartı iki kez sorar |
+| 2 | T32 | panel | Telefonla okutma sayfası bağlantı yokken de açılır | KALAN |
+| 3 | T31, T33–T37 | panel | Küçük metinler, eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
 
-Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T19 (#652), T21 (#653), T22, T23, T26, T27, T28 (#473), T29 (#471) ve İngilizcenin P1–P5 dilimleri.
+Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T18 (kasa #474), T19 (#652), T20 (0.188.0), T21 (#653), T22, T23, T26, T27, T28 (#473), T29 (#471), T30 (kasa #476) ve İngilizcenin P1–P5 dilimleri.
 
 Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski; yeni açılan mağazanın AsilPOS kartında "eski kasa kullanılıyor" yazar (eski kasası
@@ -94,6 +92,10 @@ bırakıyordu.
 
 ### Mağazada denenecekler (sahip)
 
+- Tuzla'nın ileri tarihli fiyatı (panel 0.188.0): yalnız Kasa menüsü kaynağı "panel" olan şubede görünür; bugün öyle şube yoksa denenecek bir şey yok.
+  Site bağlantısı kaldırılırken onay penceresi, Tuzla'nın planlı fiyatı varsa onu da saymalı.
+- Asistanın yeni kartları (panel 0.187.0): bir hatırlatıcıyı "yarına al" deyip onayla, sonra Geri al; Ödemeler'de eski güne dönmeli. Bir
+  faturanın kategorisini değiştirip geri al, gelir-gider aynı kalmalı. Cuma günü "cumaya ertele" deyince hangi cuma olduğunu sormalı.
 - Asistanın hafızası (panel 0.185.0): "Hatırla: raporlar kısa olsun" de, yeni sohbette rapor iste; "Hatırla: wifi parolası kahve"
   geri çevrilmeli; "Bunu unut" deyince asistan Ayarlar › Asistan'ı göstermeli.
 - Mal girişi (kasa 0.132.0 ve panel 0.186.0 birlikte): panelde bir malzemeye bugünün faturasını işle, kasada Yönetim › Mal girişi'nde

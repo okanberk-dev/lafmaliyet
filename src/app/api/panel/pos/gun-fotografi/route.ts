@@ -5,6 +5,7 @@ import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { afterPosDayPhoto, posDayPhotoStatus, servePosDayPhoto, type PosFotoResult } from "@/server/asilpos/gun-fotografi";
 import { posKeysConfigured, posRequestCaller } from "@/server/asilpos/ingest";
 import { getDb } from "@/server/db";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -25,13 +26,15 @@ export const maxDuration = 60;
 export async function POST(request: NextRequest) {
   const start = Date.now();
   await connection();
-  if (!(await posKeysConfigured())) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (!Number.isFinite(length) || length > POS_FOTO_MAX_BYTES) return tooLarge();
-  const body = await readBounded(request, POS_FOTO_MAX_BYTES);
-  if (body === null) return tooLarge();
-  const caller = await posRequestCaller(request, body);
+  // Anahtarlar da buranın içinde okunur: veritabanı kapalıysa yanıt 500 (kasa sonra yeniden dener), "anahtar yok"
+  // (503 not_configured) değil. Panel taşınırken yazma düşerse 503 tasiniyor ve Retry-After
   try {
+    if (!(await posKeysConfigured())) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
+    const length = Number(request.headers.get("content-length") ?? 0);
+    if (!Number.isFinite(length) || length > POS_FOTO_MAX_BYTES) return tooLarge();
+    const body = await readBounded(request, POS_FOTO_MAX_BYTES);
+    if (body === null) return tooLarge();
+    const caller = await posRequestCaller(request, body);
     const r = await servePosDayPhoto({
       ...caller,
       url: new URL(request.url),
@@ -48,7 +51,7 @@ export async function POST(request: NextRequest) {
     return Response.json(r.body, { status: r.status, headers: { ...NO_STORE, ...r.headers } });
   } catch (e) {
     console.error("[asilpos foto] kaydedilemedi:", e instanceof Error ? e.message : e);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }
 
@@ -66,7 +69,7 @@ export async function GET(request: NextRequest) {
     return Response.json(r.body, { status: r.status, headers: { ...NO_STORE, ...r.headers } });
   } catch (e) {
     console.error("[asilpos foto] durum okunamadı:", e instanceof Error ? e.message : e);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }
 

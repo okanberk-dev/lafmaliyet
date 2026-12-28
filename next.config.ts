@@ -35,14 +35,36 @@ const SECURITY_HEADERS = [
  */
 const PANEL_PERMISSIONS = { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" };
 
-/** Kodla okumanın çalışma anında diskten okuduğu dosyalar (outputFileTracingIncludes) */
+/**
+ * Fotoğrafı okuyabilen yollar: yükleme ve yeniden okuma, kasanın gün sonu fotoğrafı, gün sonundan sonraki işi başlatan
+ * uçlar (runAsilposDayEnd) ve gün sonu fotoğrafı eklenen ekran (sunucu eylemi ekranın kendi işlevinde çalışır)
+ */
+const OCR_ROUTES = [
+  "/api/foto",
+  "/api/foto/\\[id\\]/oku",
+  "/api/panel/pos/gun-fotografi",
+  "/api/pos/gun",
+  "/api/canli",
+  "/api/cron/gunluk",
+  "/api/cron/kontrol",
+  "/panel/kasa",
+];
+
+/**
+ * Kodla okumanın çalışma anında diskten okuduğu dosyalar (outputFileTracingIncludes). Çekirdek: tesseract.js 7 Node'da
+ * yalnız LSTM istense de adı "-lstm" ile bitmeyen tam çekirdeği yükler, işlemciye göre üçünden birini
+ * (worker-script/node/getCore.js). Yalnız "-lstm" olanlar konunca canlıda okuma hiç çalışmadı;
+ * tests/kodla-okuma-paketi.test.ts yalnız bu dosyalarla okur
+ */
 const OCR_FILES = [
   "./node_modules/tesseract.js/package.json",
   "./node_modules/tesseract.js/src/**/*",
   "./node_modules/tesseract.js-core/package.json",
-  "./node_modules/tesseract.js-core/tesseract-core-*lstm.{js,wasm}",
+  "./node_modules/tesseract.js-core/tesseract-core.{js,wasm}",
+  "./node_modules/tesseract.js-core/tesseract-core-simd.{js,wasm}",
+  "./node_modules/tesseract.js-core/tesseract-core-relaxedsimd.{js,wasm}",
   "./node_modules/@tesseract.js-data/tur/4.0.0_best_int/tur.traineddata.gz",
-  "./node_modules/{bmp-js,idb-keyval,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,regenerator-runtime,wasm-feature-detect,zlibjs}/**/*",
+  "./node_modules/{bmp-js,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,regenerator-runtime,wasm-feature-detect}/**/*",
 ];
 
 const nextConfig: NextConfig = {
@@ -68,9 +90,9 @@ const nextConfig: NextConfig = {
     // Mağazanın raf ve ürün etiketi aynı yazı tipiyle basılır (src/server/perakende/etiket-pdf.ts)
     "/api/magaza/etiket": ["./src/server/vardiya/fonts/*.ttf"],
     // Kodla okuma (OCR, src/server/photo-read/ocr.ts): tesseract.js işçisini kendi dosyasından açar, çekirdeği (WebAssembly)
-    // ve Türkçe dil verisini diskten okur; iz sürme bunları kendiliğinden bulamayabilir. Yalnız fotoğrafı okuyan iki yol;
-    // çekirdekten yalnız LSTM'li üç sürüm (işlemciye göre biri seçilir), dil verisinden yalnız LSTM'li tur (docs/FOTOGRAF.md)
-    ...Object.fromEntries(["/api/foto", "/api/foto/\\[id\\]/oku"].map((route) => [route, OCR_FILES])),
+    // ve Türkçe dil verisini diskten okur; iz sürme bunları kendiliğinden bulamayabilir. Yalnız fotoğrafı okuyan yollar
+    // (docs/FOTOGRAF.md)
+    ...Object.fromEntries(OCR_ROUTES.map((route) => [route, OCR_FILES])),
   },
   // tesseract.js worker_threads ile kendi işçi dosyasını açar: paketlenmez, Node'un require'ıyla yüklenir. drizzle-orm da
   // paketlenmez (node_modules'tan tek kopya; iz sürme onu tesseract.js gibi işleve ekler): yerel üretim ölçümünde Genel

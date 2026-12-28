@@ -28,7 +28,6 @@ import {
   backupSummaryText,
   BEFORE_MIGRATION_SQL,
   databaseTarget,
-  databaseUrl,
   documentsDownloadBytes,
   documentsTooBigText,
   encodeLine,
@@ -51,6 +50,7 @@ import { DEFAULT_BRANCH_ID } from "../src/lib/branches";
 import { jobHealth, systemAlerts, type JobKey } from "../src/lib/job-health";
 import { backupStream, type BackupSummary } from "../src/server/backup/core";
 import { beforeMigrationSql, loadMigrations, parseBackupLines } from "../src/server/backup/restore";
+import { islemAdresi } from "../src/server/db/adres";
 import * as schema from "../src/server/db/schema";
 
 const tr = (s: string) => new Date(`${s.replace(" ", "T")}:00+03:00`);
@@ -651,9 +651,9 @@ test("kart: telefondaki özet ve son yedek satırı", () => {
 test("komut satırı: elle verilen adres .env.local'dakinden önce; hedef adı parolasız", () => {
   const shell = { DATABASE_URL: "postgres://postgres:postgres@localhost/laffogato_prova" };
   const file = { DATABASE_URL_UNPOOLED: "postgres://u:p@ep-x.neon.tech/neondb", DATABASE_URL: "postgres://u:p@ep-x-pooler.neon.tech/neondb" };
-  assert.equal(databaseUrl(shell, file), shell.DATABASE_URL);
-  assert.equal(databaseUrl({}, file), file.DATABASE_URL_UNPOOLED);
-  assert.equal(databaseUrl({ DATABASE_URL: "" }, {}), undefined);
+  assert.equal(islemAdresi(shell, file)?.url, shell.DATABASE_URL);
+  assert.equal(islemAdresi({}, file)?.url, file.DATABASE_URL_UNPOOLED);
+  assert.equal(islemAdresi({ DATABASE_URL: "" }, {}), null);
   assert.deepEqual(databaseTarget("postgres://u:gizli@ep-cool-1.eu-central-1.aws.neon.tech/neondb?sslmode=require"), {
     host: "ep-cool-1.eu-central-1.aws.neon.tech",
     database: "neondb",

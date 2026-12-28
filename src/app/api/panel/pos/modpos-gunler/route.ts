@@ -5,6 +5,7 @@ import { posRequestCaller } from "@/server/asilpos/ingest";
 import { modposHataGunlugu, serveModposDays } from "@/server/asilpos/modpos-gunler";
 import { noteModposKasa } from "@/server/asilpos/modpos-isaret";
 import { getDb } from "@/server/db";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -35,6 +36,6 @@ export async function GET(request: NextRequest) {
     // Anahtarlar okunamadıysa serveModposDays hiç çağrılmadı: günlük satırı (durum=500) burada; yazdıysa yinelenmez
     modposHataGunlugu(url, e);
     console.error("[asilpos] eski kasa dönemi okunamadı:", e);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

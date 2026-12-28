@@ -7,6 +7,7 @@ import { can } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi, type CurrentUser } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { getDb, schema as s } from "@/server/db";
+import { tasiniyorHataYaniti } from "@/server/dil";
 import { DocumentError, getInvoiceDocument, storeUpload } from "@/server/documents";
 import { kapsamliKisiOf, satirGorunur } from "@/server/kapsam-kosulu";
 import { ParasutError } from "@/server/parasut/client";
@@ -104,6 +105,8 @@ export const POST = kapsamliRota(async function POST(request: NextRequest, { par
     return Response.json({ ok: true, document: doc });
   } catch (e) {
     if (e instanceof DocumentError) return Response.json({ error: e.message }, { status: e.status });
+    const tasiniyor = await tasiniyorHataYaniti(e);
+    if (tasiniyor) return tasiniyor;
     console.error("Fatura belgesi yükleme", e);
     return Response.json({ error: "Dosya kaydedilemedi; yeniden deneyin." }, { status: 500 });
   }

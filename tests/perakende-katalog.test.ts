@@ -591,6 +591,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Özelliğin yazımı: mağazada stok ya da iç depolar açılıp kapanınca kasaya giden son bilinen yerler için menü işareti
     // (rafOzelligiIsareti; kataloğu okumaz, kafede ek sorgu ve yazım yok: tests/raf-yeri-db.test.ts)
     "src/server/branch-features.ts",
+    // Veritabanı taşımasının provası: bu bilgisayardaki deneme veritabanının boş tablolarına uydurma satır yazar; panel, derleme ve CI
+    // çalıştırmaz (scripts/tasima/deneme.mjs dışında çağıran yok)
+    "scripts/tasima/deneme/doldur.mjs",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

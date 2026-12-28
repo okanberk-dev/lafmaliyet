@@ -115,6 +115,11 @@ jobs:
       - name: Derleme (next build)
         run: npx next build
 
+      # Yayın paketi (27 Aralık 2026): çalışma anında diskten okunan dosyalar (kodla okumanın çekirdeği ve dil verisi, PDF
+      # yazı tipleri) derlenen işlevlerin paketinde mi. Yerelde ve testte node_modules eksiksizdir, eksik ancak canlıda görünürdü
+      - name: Yayın paketi
+        run: npx tsx scripts/ci/paket-denetimi.ts
+
       # Personel sızıntı taraması (L6-b, 4 Aralık 2026): az önceki derleme geçici bir veritabanıyla (aynı Postgres'te
       # "sizinti"; silinip yeniden açılır, migration'lar ve başlangıç verisi) `next start` ile ayrı kapıda açılır,
       # personel çereziyle her personel ekranının HTML'i ve RSC yükü maliyet / tutar anahtarlarına karşı taranır,

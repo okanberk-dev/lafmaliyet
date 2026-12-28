@@ -582,11 +582,16 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     const kilit = postgres(url.href, { max: 2, prepare: false, onnotice: () => {} });
     let birak!: () => void;
     const kapi = new Promise<void>((r) => (birak = r));
+    let kilitlendi!: () => void;
+    const kilitli = new Promise<void>((r) => (kilitlendi = r));
     const tutan = kilit.begin(async (tx) => {
       await tx`select id from suppliers where id = ${cardId} for update`;
+      kilitlendi();
       await kapi;
     });
     try {
+      // Onaylar satır kilitlenmeden başlarsa biri kilidi önce alıp biter, ikincisi hiç beklemez
+      await Promise.race([kilitli, tutan]);
       const onaylar = cards.map((c) => confirm.confirmOp(users.ali, c.id, undefined, retype(c)));
       for (const son = Date.now() + 15_000; ; await new Promise((r) => setTimeout(r, 20))) {
         const [{ n }] = await kilit<{ n: number }[]>`select count(*)::int n from pg_stat_activity where datname = ${DB_NAME} and wait_event_type = 'Lock'`;

@@ -156,7 +156,9 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   düşer (400 AsilPOS'ta kalıcıdır; saklanan jsonb aynı şemayla yeniden okunduğu için zorunlu alan eski günleri sessizce
   düşürürdü). Ortak örnekler: altın gövde `tests/fixtures/asilpos-gun.golden.json` ve kabul günü
   `tests/fixtures/kabul-gunu-2026-11-22.json` (ikisi de AsilPOS'taki aynı adlı / karşılığı dosyanın bayt bayt kopyası).
-- **Denetim sırası:** anahtar yoksa `503 {"error":"not_configured"}`; gövde 256 KB'tan büyükse
+- **Denetim sırası:** anahtar yoksa `503 {"error":"not_configured"}` (veritabanı kapalı, anahtarlar okunamıyorsa
+  `500 {"error":"server_error"}`; panel yeni sunucusuna taşınırken yazılamıyorsa `503 {"error":"tasiniyor"}` ve
+  `Retry-After`: kasa ikisinde de günü saklar, yeniden gönderir); gövde 256 KB'tan büyükse
   `413 {"error":"too_large"}`; imza yok, yanlış ya da 5 dakikadan eski / ileriyse `401 {"error":"unauthorized"}`
   (ayrıntı verilmez); gövde sözleşmeye uymazsa `400 {"error":"invalid","field":"lines.3.qty"}` (ilk sorunlu alanın
   yolu; gövde okunamazsa `body`); kasa başka şubeye ayarlıysa `409 wrong_branch` (aşağıda "Şubeler"); para birimi
@@ -1646,8 +1648,13 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   yalnız ön süzgeçtir. İmza önbellekteki bir anahtarla tutarsa anahtarlar kabulden önce veritabanından yeniden okunur;
   başka bir örnekte döndürüldüyse eski anahtarla imzalı istek 401 alır. İmzasız ya da yanlış imzalı istek veritabanını
   okutmaz, yalnız önbellek `POS_KEYS_RELOAD_MS`'tan (10 sn) eskiyse bir kez yeniden okunur. Anahtarı kaydeden örnekte
-  önbellek hemen düşer; veritabanı okunamazsa uç 503 döner. Deneme: `tests/sube-ayarlari-2-db.test.ts` (iki örnek, aynı
-  anahtarın reddi), `tests/asilpos-sube-db.test.ts` (her anahtar kendi şubesi).
+  önbellek hemen düşer; anahtarlar okunamazsa (veritabanı kapalı) uç `500 server_error` döner, `503 not_configured` yalnız
+  gerçekten anahtar yokken: kasa ikisinde de isteği saklayıp yeniden dener, ama 503'ü "bağlantı panelde kapalı / anahtar
+  tanımlı değil" diye gösterir. Panel taşınırken eski veritabanı salt okunurdur, yazan uç `503 tasiniyor` ve `Retry-After`
+  döner ([planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 3); kasa isteği saklar, sonra yeniden dener. Deneme:
+  `tests/veritabani-kapali-sunucu.test.ts` (bütün imzalı uçlar),
+  `tests/sube-ayarlari-2-db.test.ts` (iki örnek, aynı anahtarın reddi), `tests/asilpos-sube-db.test.ts` (her anahtar
+  kendi şubesi).
 - **Hiçbir veri yazılmaz ya da silinmez:** ayar yalnız okuyanları değiştirir; geri almak günü değiştirmek ya da
   boşaltmaktır. Tercihen ayın 1'i (eski kasanın o ayki ürün listesi bölünmez).
 - **AsilPOS kendi tarihini tutmaz:** bütün gerçek günleri gönderir; neyin sayıldığına panel karar verir ve yanıtta söyler
@@ -2706,13 +2713,13 @@ If-None-Match: "41.1796436000"
 | --- | --- |
 | `kaynak` | Şubenin kipi: `site`, `karma`, `panel`. **`site`'de `items` ve `categories` boştur**: kasa hiçbir ürünü yazmaz, kaldırmaz; yalnız kipi öğrenir |
 | `isaret` | Menünün işareti `"<n>.<p>"`; `ETag` aynı değerin tırnaklı hâlidir |
-| `nextPriceAt` | Şubenin sıradaki fiyat anı (yoksa `null`). O an gelince hiçbir şey yazılmaz; kasa o anda bir kez çeker |
+| `nextPriceAt` | Şubenin sıradaki fiyat anı (yoksa `null`). O an gelince hiçbir şey yazılmaz; kasa o anda bir kez çeker. Kip `panel` iken ana şubenin sitede planlanan fiyatının anı da ([Ana şubenin planı](#ana-şubenin-planı-28-aralık-2026)) |
 | `complete`, `nextAfter` | Liste tam mı. Sayfalama yok: tek yanıt. Emniyet sınırı 2.000 kalem; aşan şubede `complete: false` ve `nextAfter` (son kalemin kimliği) gelir, kasa `?after=<nextAfter>` ile sürdürür ve liste tamamlanmadan hiçbir ürünü kaldırmaz |
 | `imageBase`, `items[].image` | Görselin kökü ve adresi (0.61.0): kök sitenin kökü (`LAFFOGATO_URL`, `https://laffogato.net/`); `image` panelde elle verilen görsel (`sale_items.image_url`), yoksa siteye bağlı kalemde sitenin son listesinin kopyasındaki görsel, yoksa `null`; her adres kökte (src/lib/menu/urun-gorseli.ts). Kasa (AsilPOS 0.37.0) `image`'ı yalnız `imageBase` doluyken okur. Görsel deposu (R2) gelince yükleme eklenir |
 | `categories[]` | `key`, `name`, `sort`. Siteye bağlı kalemin kategorisi sitenin kategorisidir (`siteKey`; sitenin son listesinin kopyasından), öbür kalemde panelin kategorisi (`pc-<kimlik>`) |
 | `items[].id`, `rev` | Panelin satış kalemi kimliği (metin; bir daha verilmez) ve sürümü: kasaya giden bir alanı değişince artar |
 | `kdv` | Yüzde, tam sayı; kalemde boşsa 10 |
-| `priceMinor`, `priceMinorL` | Bu şubede **şu an** geçerli fiyat, kuruş, KDV dahil (şube fiyatı satırı, yoksa taban; `src/lib/prices/branch.ts` › `branchPriceAt`; Türk lirası olmayan şubede taban yok, aşağıda); L 0 = tek boy |
+| `priceMinor`, `priceMinorL` | Bu şubede **şu an** geçerli fiyat, kuruş, KDV dahil (şube fiyatı satırı, yoksa taban; `src/lib/prices/branch.ts` › `branchPriceAt`; Türk lirası olmayan şubede taban yok, aşağıda; kip `panel` iken taban ana şubenin anı gelmiş planıyla); L 0 = tek boy |
 | `onMenu` | Bu şubenin menüsünde mi (kalıcı; Tükendi değil). `false`: kaldırıldı; satır listede kalır |
 | `sort` | Şubedeki sıra; boşsa bağlı kalemde sitedeki sıra, o da yoksa 0 |
 | `siteMenuId` | laffogato.net kalemi; yoksa `null` |
@@ -2789,12 +2796,14 @@ menüyü buradan alır.
 
 - **İşaret** `"<n>.<p>"`: `n` şubenin yazım sayacı (`integration_state` › `pos_menu:<şube>`), `p` şubenin geçmiş son
   fiyat anı (saniye; hiç yoksa 0). Yazım olmadan gelen fiyat anı da işareti değiştirir. `If-None-Match` tutuyorsa 304,
-  gövde yok.
+  gövde yok. Kip `panel` iken ana şubenin henüz tabana işlenmemiş planının anı da `p`'ye girer; plan işlenince `p` geri
+  düşer, aynı işlemde `n` arttığı için eski bir işaret geri gelmez.
 - **Sayacı kim artırır** (`src/server/menu/sale-items.ts` › `touchBranchMenu`; hep yazımla **aynı işlemde**): satış fiyatı
   yazımı (`recordPriceChange`: her fiyat yazımı buradan geçer), satış kalemini değiştiren eşitleme (`syncSaleItems`: ad,
   kategori, site bağı, boylar, şube üyeliği, arşiv; **yalnız gerçekten değişen kalemde**), ürün silme, panelin
-  kategorisinin adı, sırası ve silinmesi (`touchCategoryMenus`: o kategorideki kalemlerin şubeleri), kip yazımı ve mağaza
-  şubesinde perakende kataloğunun her yazımı ([Mağaza kalemi](#mağaza-kalemi-kp-22-14-aralık-2026)).
+  kategorisinin adı, sırası ve silinmesi (`touchCategoryMenus`: o kategorideki kalemlerin şubeleri), kip yazımı, mağaza
+  şubesinde perakende kataloğunun her yazımı ([Mağaza kalemi](#mağaza-kalemi-kp-22-14-aralık-2026)) ve kip `panel` iken
+  ana şubenin planını değiştiren her yazım (`anaPlanIsaretle`; [Ana şubenin planı](#ana-şubenin-planı-28-aralık-2026)).
   Kalemin `rev`'i kalemin kendi alanı değişince aynı yerde artar (`touchSaleItems`): var olan kaleme boy eklenmesi (M'nin
   yanına L, ikinci yuvanın bağlanması) da böyledir; yalnız yeni açılan kalem `rev` 1 ile doğar, kategori adı `rev`'i
   artırmaz. Kalemi değiştirmeyen eşitleme (her reçete kaydı eşitler) kalemin hiçbir sütununu yazmaz: `updatedAt` da aynı
@@ -2933,15 +2942,15 @@ işlemde):
   **Boş liste koruması** (`aynaSilebilir`, bütün yollarda aynı kural): kapsamın satırı hiç yoksa hiçbir şey silinmez
   (tam çekmede liste boşsa; şube fiyatı yazımının yanıtında ve kalemin bağlanmasında kopyada o kalemin hiç satırı yoksa):
   sitenin veritabanı ya da kopya boş veya yanlış olabilir (ör. boş liste kopyayı boşalttıktan sonra yeniden bağlanan kalem
-  aynasını, geçmiş anlarıyla, kaybederdi). Bedeli: bir kalemin son satırının iptali aynadan yazımın yanıtıyla değil,
-  sonraki tam çekmeyle düşer. **Panelin satırı (`source = 'panel'`) hiçbir yolda ezilmez ve silinmez** (Fiyatlar ›
+  aynasını, geçmiş anlarıyla, kaybederdi). Tek istisna panelin kendi iptali: sitenin kabul
+  ettiği iptalin satırı, kalemin başka satırı kalmasa da silinir (yoksa iptal edilen fiyat satılırdı). **Panelin satırı (`source = 'panel'`) hiçbir yolda ezilmez ve silinmez** (Fiyatlar ›
   Geçmiş onu okur; yürürlüktekiler geçmişte kalır). Aynı anda panel satırı varsa (kalem bağsızken yazılmış; bağlı
   kalemde menü ucu okumaz) sitenin satırı bir milisaniye sonrasına yazılır (`AYNA_YAN_AN_MS`; birincil anahtar
   (kalem, şube, an) iki satıra izin vermez): bağlı kalemin okuyucusu (`loadBranchMenu`) yalnız sitenin satırlarını okuduğu
   için sitenin o andaki fiyatı geçerli olur ve kasanın geçiş raporunda fiyat farkı kalmaz. Kasaya yalnız o anki fiyat
   gider, fiyat anı saniyeye yuvarlanır: bir milisaniye görünmez. Bağ kalkarsa okuyucu iki satırı da okur; o anda
   sitenin satırı bir milisaniye sonra geldiği için bağlıyken satılan fiyat geçerli kalır. Yan an da doluysa sitenin satırı atlanır. Yalnız `site` özelliği açık, ana şube
-  dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz; sitesiz şubeye hiçbir şey yazılmaz. Değişen kalemin
+  dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz (planı aşağıda); sitesiz şubeye hiçbir şey yazılmaz. Değişen kalemin
   yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve işareti oynar: Marina'nın fiyatı Tuzla'nın işaretini oynatmaz.
   Eski site (`branchPrices` göndermeyen) aynaya dokunmaz. Şube fiyatı yazımının yanıtı (`replaceBranchRows`) da yalnız o
   kalemin o şubesini aynalar. Kalem siteye bağlanınca (`syncSaleItems`: Bağla, Panelde aç ve bağla, Sitede de satılsın)
@@ -2970,6 +2979,49 @@ işlemde):
   "Eski fiyattan satılanlar" bu tabloyu okumaz (kopya `integration_state` › `menu_site_branch_prices` olduğu gibi kalır).
 - Testler: `tests/site-aynasi.test.ts` (saf kurallar; ayna yazılınca kasanın raporundaki fiyat farkı engelinin kalktığı
   `panelKipiEngeli` ile) ve `tests/site-aynasi-db.test.ts` (gerçek Postgres'te çekmenin kendisiyle).
+
+### Ana şubenin planı (28 Aralık 2026)
+
+**Neden.** Tuzla'nın fiyatı kalemin tabanıdır. İleri tarihli Tuzla fiyatı sitede durur; anı gelince site onu tabana bir kez
+işler (`appliedAt`), panel yeni tabanı ancak sonraki çekmede öğrenir. Fiyatını siteden alan kasada (`site`, `karma`) sorun
+yok: site her kasaya o anki fiyatı kendisi verir. Menüsü yalnız panelden gelen kasa ise anı önceden bilmiyor, site ya da
+ping gecikirse eski fiyatı satıyordu. Tuzla'yı izleyen Marina da öyleydi.
+
+**Kural** (saf: `src/lib/menu/ana-sube-plani.ts`). Yalnız kipi `panel` olan, Türk lirasıyla satan kafe şubesinde, siteye bağlı
+kalemde. Satırlar sitenin son kopyasından **okuma anında** hesaba girer, `sale_item_branch_prices`'a aynalanmaz: aynadaki satır
+işlenmiş olduğunu bilmez, sonra yazılan "Hemen" fiyatının üstüne çıkardı.
+
+- **Canlı satır:** kopyada Tuzla'nın `appliedAt`'i olmayan, fiyatı dolu satırı; kopyanın `home` bayrağı açıksa (site
+  `writes.homeBranchPrice` duyuruyor). Eski sitede bayrak yoktur, plan kasaya gitmez.
+- **Taban** `t` anında: panelin tabanı, anı gelmiş canlı satırlar eskiden yeniye işlenmiş hâliyle. L yalnız satırın L'si doluysa
+  değişir. Şubenin fiyatı bu taban ve şubenin kendi satırlarıyla `branchPriceAt`'tir: sabitlenmiş şube planı görmez, L'si tabanı
+  izleyen şubenin yalnız L'si değişir, planı örten kendi fiyatı bitince yeni tabana döner.
+- **An:** canlı satırın, şubenin fiyatını gerçekten değiştirdiği anı. Yanıttaki fiyat, işaretin `p`'si ve `nextPriceAt` aynı
+  hesaptan gelir (`anaPlanDurumu`; `readMenuDurumu` kipi, sayacı, anları ve planı tek sorguda okur). An gelince panelde
+  hiçbir şey yazılmaz, siteye de gidilmez.
+
+**`appliedAt` kopyada** sitenin damgasından fazlasını söyler: "bu satırın fiyatı panelin tabanında". Bu yüzden:
+
+| Yazan | Tuzla satırına ne olur |
+| --- | --- |
+| Çekme (`applySiteList`) | Sitenin hâli tabanla birlikte yazılır. Listedeki taban işlenmiş satırı içermiyorsa satır açık saklanır (site kalemleri satırlardan önce okumuş): kalem, satır başladığından beri yazılmamış ve böyle satırlar sırayla işlenince başka fiyat çıkıyorsa. Damganın kalemin `updatedAt`'inden önce mi sonra mı olduğuna bakılmaz; panelin kendi yazımından önce okunmuş kalemin satırları kopyadaki hâliyle kalır |
+| Şube fiyatı yazımının, iptalinin, 409'un yanıtı (`replaceBranchRows`) | Kopyadaki satırın durumu korunur, yanıt "işlendi" dese de: yanıt taban getirmez. Yeni yazılan satır açık saklanır |
+| Kabul edilen fiyat yazımı ("Hemen", toplu değişiklik, ürün kartı; `applyPushed`) | Kalemin anı gelmiş satırları kapanır (`anaPlanKapat`; an sitenin yanıtındaki `updatedAt`): yazılan fiyat planın üstündedir. Yanıt okunamadıysa öbür boy önce planın fiyatına iner. Tükendi satır kapatmaz |
+
+**Sayaç** (`anaPlanIsaretle`, kopyayla aynı işlemde): kalemin şubede bugün ve ileride sattığı (`cizgiMetni`: fiyat, geçen an,
+sıradaki her an ve fiyatı) değiştiyse artar. Planı değiştirmeyen çekme, Tuzla'nın planının etkilemediği şube (sabit fiyat, kalemi
+satmayan şube) ve `panel` dışındaki kip hiç artırmaz. Kalemin `rev`'i artmaz.
+
+**Yayının ilk dakikaları.** Dağıtım hiçbir şey yazmaz: bayrak eski kopyada yoktur, yanıt bayt bayt aynıdır. İlk çekme bayrağı
+koyar; bekleyen plan varsa `panel` kipindeki şubenin işareti bir kez oynar (anı gelmemişse fiyat aynı, `nextPriceAt` dolu).
+Kasada güncelleme gerekmez: alanlar aynı.
+
+**Kalanlar** (bilerek yapılmadı): panele hiç ulaşılamazsa kasa anı bilir ama yeni fiyatı alamaz (liste yalnız o anki fiyatı
+taşır); sitenin, anı gelmiş ama işlenmemiş satır varken gelen taban yazımını nasıl sıraladığı sitenin kodunda denetlenmedi
+(sözleşme: sonra yazılan kazanır; tersi olursa sonraki çekme kasayı sitenin fiyatına getirir).
+
+Bağ kalkınca ya da site kalemi silinince plan panelde kalır: [SUBE.md](SUBE.md) › "Bağ kalkınca sitenin planı". Testler:
+`tests/ana-sube-plani.test.ts` (saf) ve `tests/ana-sube-plani-db.test.ts` (gerçek Postgres'te, eylemler ve uçlarla).
 
 ### Sürüm uyumu ve geri alma
 
@@ -3635,6 +3687,7 @@ Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/
 | `400 invalid` + `field` | Gövde sözleşmeye uymuyor; `field` ilk sorunlu alanın yolu (`date`: ileri ya da bozuk gün, `lines.5.posName`: aynı ad iki kez). AsilPOS kendisi yeniden denemez: düzeltilince AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder. Kart o günün reddini alanıyla, gün yeniden gelene kadar gösterir |
 | `409 z_conflict` + `date`, `zNo` | O güne panelde başka bir Z no ile (`zNo`) yazılmış gün sonu var; hiçbir şey yazılmadı, yeniden deneme de 409 alır. Bir tarihte bir Z olur: paneldeki doğruysa AsilPOS'taki fazla günü düzeltin; AsilPOS'taki doğruysa yönetici Ayarlar › AsilPOS (kasa)'da **Bu günün AsilPOS kaydını sil**'e basar (parolayla; o günün özeti ve satırları tek işlemde silinir), **sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basılır** (AsilPOS reddedilen günü kendisi yeniden denemez). Kart reddi gününe göre iki Z'siyle, silindikten sonra "AsilPOS'tan Gönder bekleniyor" diye gösterir |
 | `500 server_error` | Panel yazamadı (veritabanı); AsilPOS yeniden dener. Sürüyorsa Vercel günlüğünde `[asilpos]` |
+| `503 tasiniyor` | Panel yeni sunucusuna taşınıyor, birkaç dakika kayıt almaz; AsilPOS yeniden dener, bir şey yapılmaz |
 | Günlükte `[asilpos] okunamayan alanlar yazılmadı: <gün> okc (provider: invalid_type)` | Gün yazıldı ama `okc` alanı sözleşmeye uymadığı için yazılmadı (satır alan adını ve zod hata yolu ile kodunu söyler, DEĞER yazmaz). `okc` yoksa raporda yazarkasa rakamları ve Z no eksik görünür; AsilPOS düzeltilince günü yeniden gönderin |
 | Günlükte `[asilpos] okc.provider tanınmıyor, diger sayıldı` | AsilPOS panelin tanımadığı bir yazarkasa adı gönderdi: gün ve `okc` yazıldı, sağlayıcı `diger`, ham ad `providerRaw`'da. Ayrı mali Z basan cihazsa (`zReport: true`) Z fotoğrafı istenir; ada özel metin için sağlayıcı `OKC_PROVIDERS`'a eklenir |
 | Tuzla'nın geçmiş günlerinde yazarkasa alanı ve "Yazarkasa: AsilPOS'ta cihaz belgesi yok" notu | TK1 düzeltmesinden önce gelen Tuzla günlerinde `provider: "tokenkablo"` panelce tanınmıyor, `okc` yazılmadı ve sürüm geçmişine de girmedi. Panel bunu kendiliğinden geri getiremez: o günler için **kasadan yeniden gönderim gerekir** (AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder). Bundan sonraki günler kendiliğinden tam gelir |

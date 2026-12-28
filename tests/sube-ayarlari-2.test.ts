@@ -233,9 +233,9 @@ test("kaynak: AsilPOS'un imzalı uçları anahtarı şube ayarından okur (panel
   assert.ok(save.indexOf("await requireStepUp(me, confirm,") > save.indexOf("KARAOKE_SYNC_SECRET"));
   assert.ok(save.indexOf("await requireStepUp(me, confirm,") < save.indexOf("db.transaction("));
   assert.ok(save.indexOf("forgetPosKeys();") > save.indexOf("db.transaction("), "kayıttan sonra önbellek düşer");
-  // İmzalı uçların okuması önbellekli ve veritabanı hatasında null (503)
+  // İmzalı uçların okuması önbellekli; veritabanı okunamazsa atar (uç 500, "anahtar yok" değil; tests/veritabani-kapali-sunucu.test.ts)
   assert.match(branch, /if \(hit && now - hit\.at < POS_KEYS_CACHE_MS\) return \{ \.\.\.hit, fresh: false \};/);
-  assert.match(branch, /console\.error\("\[asilpos\] anahtarlar okunamadı", e\);\s*return null;/);
+  assert.match(branch, /console\.error\("\[asilpos\] anahtarlar okunamadı", e\);\s*throw e;/);
   assert.match(branch, /export function forgetPosBranches\(\): void \{\s*forgetPosTills\(\);\s*forgetPosKeys\(\);/);
   assert.match(save, /d\.secret === process\.env\.KARAOKE_SYNC_SECRET\?\.trim\(\)/);
   assert.doesNotMatch(save.slice(save.indexOf("logSetting")), /\$\{d\.secret\}/, "anahtar işlem geçmişine yazılmaz");

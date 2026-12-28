@@ -40,6 +40,8 @@ export interface OpCardLine {
   danger?: boolean;
   /** Kişiye bağlı tutar (maaş, günlük ücret; AS1-5): yalnız kartta, modele giden özette değeri yazılmaz */
   personal?: true;
+  /** Tutar olmayan ama modele gitmeyen değer (kasadan alımın yapıldığı yer): yalnız kartta görünür */
+  yalnizKart?: true;
 }
 
 /**
@@ -301,6 +303,8 @@ export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "messag
 /** Kişiye bağlı satırın modele giden metni (değer yok) */
 // dil-sabit: model okur
 export const PERSONAL_LINE_TEXT = "(tutar yalnız kartta)";
+/** `yalnizKart` satırının modele giden özetteki yeri. dil-sabit: model okur */
+export const CARD_ONLY_LINE_TEXT = "(yalnız kartta)";
 
 /** Kartın satırının metni: "85 ₺ → 90 ₺" ya da yeni kayıtta yalnız "90 ₺" */
 export function lineText(l: OpCardLine): string {

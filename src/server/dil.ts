@@ -13,10 +13,12 @@ import { evDiliCoz, gecerliDil, iletiDiliCoz, istekDiliCoz, magazaDiliCoz, VARSA
 import { DIL_CEREZI } from "@/lib/dil/cerez";
 import { cozHata } from "@/lib/dil/hata";
 import { BRANCH_ROLES } from "@/lib/roles";
+import { tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { isYonetimHost } from "@/lib/yonetim-host";
 import { getYonetimUser, oturumDilKisisi } from "@/server/auth/dal";
 import { requestUser } from "@/server/auth/istek-kullanicisi";
 import { getDb, schema as s } from "@/server/db";
+import { tasiniyorMu, tasiniyorYaniti } from "@/server/db/tasiniyor";
 import { istekAni } from "@/server/istek-ani";
 
 /**
@@ -65,6 +67,11 @@ export async function iletiCevir<T extends { error?: string }>(sonuc: T): Promis
 /** Yolun (route) hata yanıtı kişinin dilinde: metin Türkçesiyle verilir, defterdeki karşılığı yazılır */
 export async function hataYaniti(metin: string, status: number): Promise<Response> {
   return Response.json({ error: cozHata(metin, await istekDili()) }, { status });
+}
+
+/** Panel taşınırken yazan yolların yanıtı kişinin dilinde (src/server/db/tasiniyor.ts); hata taşınmadan değilse null */
+export async function tasiniyorHataYaniti(e: unknown): Promise<Response | null> {
+  return tasiniyorMu(e) ? tasiniyorYaniti(e, { error: tasiniyorMetin(await istekDili()).ileti }) : null;
 }
 
 /** Girişten önceki formun dili: sayfanın gösterildiği dil formdadır (`dil`), yoksa isteğin dili */

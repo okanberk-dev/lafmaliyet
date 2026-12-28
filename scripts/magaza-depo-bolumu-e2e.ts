@@ -48,6 +48,7 @@ import { join } from "node:path";
 
 import postgres from "postgres";
 
+import { yalnizBuAdres } from "../src/server/db/adres";
 import { sahteKamera } from "./sahte-kamera";
 import { isLocalDbUrl } from "./test-db";
 
@@ -317,7 +318,7 @@ async function main() {
 
   // Oturum imzası: sunucuyla aynı (rastgele, yazdırılmaz) anahtar
   const AUTH_SECRET = randomBytes(36).toString("base64url");
-  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: "production", DATABASE_URL: DB_URL });
+  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: "production", ...yalnizBuAdres(DB_URL) });
   const req = createRequire(join(root, "scripts/x.js"));
   const sOnly = req.resolve("server-only");
   req.cache[sOnly] = { id: sOnly, filename: sOnly, loaded: true, exports: {} } as unknown as NodeJS.Module;
@@ -376,7 +377,7 @@ async function main() {
 
   try {
     const v = await hazirla(sql);
-    sunucu = sunucuyuAc({ DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" });
+    sunucu = sunucuyuAc({ ...yalnizBuAdres(DB_URL), AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" });
     await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, 60_000, "sunucu açılmadı");
     console.log(`Sunucu ${BASE}, Chromium ${tarayici.version()}`);
 

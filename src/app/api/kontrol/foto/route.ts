@@ -9,7 +9,7 @@ import { can, READ_ONLY_TEXT } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { ChecklistError, checkPhotoTarget, logAnswerActivity, writeChecklistAnswer, type WriteResult } from "@/server/data/checklists";
-import { istekDili } from "@/server/dil";
+import { istekDili, tasiniyorHataYaniti } from "@/server/dil";
 import { sameOrigin } from "@/server/same-origin";
 import { deletePhoto, PhotoError, recentUploads, savePhoto } from "@/server/storage/photos";
 import { userErrorMetni } from "@/server/user-error";
@@ -69,7 +69,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   } catch (e) {
     if (e instanceof ChecklistError) return Response.json({ error: userErrorMetni(e, dil) }, { status: e.status });
     console.error("[kontrol] fotoğrafın maddesi okunamadı", e);
-    return Response.json({ error: m.fotografKaydedilemediTekrarDeneyin }, { status: 500 });
+    return (await tasiniyorHataYaniti(e)) ?? Response.json({ error: m.fotografKaydedilemediTekrarDeneyin }, { status: 500 });
   }
   if ((await recentUploads(me.id)) >= UPLOADS_PER_HOUR) {
     return Response.json({ error: m.kisaSuredeCokFotograf }, { status: 429 });
@@ -84,7 +84,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   } catch (e) {
     if (e instanceof PhotoError) return Response.json({ error: cozHata(e.message, dil) }, { status: e.status });
     console.error("[kontrol] fotoğraf kaydedilemedi", e);
-    return Response.json({ error: m.fotografKaydedilemediTekrarDeneyin }, { status: 500 });
+    return (await tasiniyorHataYaniti(e)) ?? Response.json({ error: m.fotografKaydedilemediTekrarDeneyin }, { status: 500 });
   }
 
   let r: WriteResult;
@@ -94,7 +94,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
     await deletePhoto(photoId).catch(log("yazılamayan yanıtın fotoğrafı silinemedi", photoId)); // dil-sabit: sunucu günlüğü
     if (e instanceof ChecklistError) return Response.json({ error: userErrorMetni(e, dil) }, { status: e.status });
     console.error("[kontrol] yanıt yazılamadı", e);
-    return Response.json({ error: m.fotografKaydedilemediTekrarDeneyin }, { status: 500 });
+    return (await tasiniyorHataYaniti(e)) ?? Response.json({ error: m.fotografKaydedilemediTekrarDeneyin }, { status: 500 });
   }
   // Yeniden çekilen fotoğrafın eskisi yanıttan sonra
   const old = r.previousPhotoId;

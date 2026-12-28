@@ -4,6 +4,7 @@ import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { posRequestCaller } from "@/server/asilpos/ingest";
 import { noteMenuRaporu, servePosMenu } from "@/server/asilpos/menu";
 import { getDb } from "@/server/db";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -33,6 +34,6 @@ export async function GET(request: NextRequest) {
     return r.body === null ? new Response(null, { status: r.status, headers }) : Response.json(r.body, { status: r.status, headers });
   } catch (e) {
     console.error("[asilpos] menü okunamadı:", e instanceof Error ? e.message : e);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

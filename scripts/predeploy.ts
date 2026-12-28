@@ -23,18 +23,33 @@
 // migration'lar, ilk yönetici, şube kütüğü ve hazır kontrol listeleri yine yazılır, derleme uyarıyla sürer; veri yedekten
 // (npm run db:restore) gelir. Bilerek yüklemek için o derlemeye SEED_ON_EMPTY=1. Yerelde (bu bilgisayardaki Postgres)
 // boş veritabanı bugünkü gibi dolar.
+//
+// Hangi veritabanı: karar src/server/db/adres.ts'te. Yeni veritabanına (PANEL_DATABASE_URL…) yalnız taşıma eksiksiz bittiyse
+// yayın yapılır, taşıma görevine iki satır yazılır (predeploy-tasima.ts). Günlüğe veritabanının yeri "yeni" ya da "eski" diye
+// girer; adres, kullanıcı ve parola hiçbir satırda görünmez (gunluk-suzgeci.ts).
+//
+// Veritabanı sürücüsü düzeltilmemişse (scripts/surucu-yamasi.mjs; kurulum betikleri çalışmamış) derleme en başta durur.
+//
+// Veritabanına ulaşılamıyorsa (kota doldu, parola değişti, adres yanlış) derleme durur, yayındaki sürüm değişmez; son
+// satır nedeni ve yapılacağı söyler (baglanti-hatasi.ts).
 
 import { loadEnvConfig } from "@next/env";
 import { sql } from "drizzle-orm";
 
-import { databaseTarget, databaseUrl } from "../src/lib/backup/format";
+import { databaseTarget } from "../src/lib/backup/format";
 import { createDb } from "../src/server/db";
+import { gizliDegerler, islemAdresi, islemYeri, panelAdresi } from "../src/server/db/adres";
+import { tasiniyorMu } from "../src/server/db/tasiniyor";
 import { markErrorsSince } from "../src/server/errors/store";
 import { restartWatchOnDeploy } from "../src/server/jobs/watch";
 
+import { baglantiHatasiSatiri } from "./baglanti-hatasi";
+import { gunluguSuz } from "./gunluk-suzgeci";
 import { runMigrations } from "./migrate";
 import { emptySeedOverride, emptySeedSkipReason, predeploySkipReason, productionBranchOverride, productionBranchRefusal } from "./predeploy-guard";
+import { SALT_OKUNUR_SATIRI, tasimaSatirlari, yeniVeritabaniKapisi } from "./predeploy-tasima";
 import { runSeed } from "./seed";
+import { surucuHatasi } from "./surucu-yamasi.mjs";
 
 /**
  * Günlük işlerin izlenmesi canlıya ilk çıkışta başlar (src/server/jobs/watch.ts): işler bu andan sonra hiç çalışmazsa
@@ -64,7 +79,7 @@ async function markJobsWatched(url: string | undefined) {
  * Boş veritabanında da çalışır ("select 1").
  */
 async function checkRuntimeConnection(migrated: string | undefined) {
-  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const url = panelAdresi(process.env)?.url;
   if (!url || url === migrated) return;
   const db = createDb(url, 1);
   try {
@@ -75,10 +90,17 @@ async function checkRuntimeConnection(migrated: string | undefined) {
   }
 }
 
+// Hedef db:migrate'teki gibi: kabukta verilen adres .env.local'dakinden önce, boş değer verilmemiş sayılır (denetim
+// AL-02, AL-03; src/server/db/adres.ts › islemAdresi). Vercel'de .env.local yok, sonuç değişmez
+const shell = { ...process.env };
+
 async function main() {
-  // Hedef db:migrate'teki gibi: kabukta verilen adres .env.local'dakinden önce, boş değer verilmemiş sayılır (denetim
-  // AL-02, AL-03; src/lib/backup/format.ts › databaseUrl). Vercel'de .env.local yok, sonuç değişmez
-  const shell = { ...process.env };
+  // Her şeyden önce derlenecek sürücü: düzeltilmemişse kopan bağlantıda istek asılı kalırdı (önizleme de derlenmez)
+  const surucu = surucuHatasi();
+  if (surucu) {
+    console.error(`✗ ${surucu}`);
+    process.exit(1);
+  }
   loadEnvConfig(process.cwd());
   // Önce dal: reddedilen derleme veritabanına hiç bağlanmaz (ne migration ne seed ne izleme kaydı)
   const refusal = productionBranchRefusal(process.env);
@@ -88,23 +110,34 @@ async function main() {
   }
   const override = productionBranchOverride(process.env);
   if (override) console.warn(`! ${override}`);
+  // Veritabanına hiç bağlanmadan (eskisi kapalı olabilir) ve süzgeçten önce: kutu tek harfi değişse açılmaz
+  for (const satir of tasimaSatirlari(process.env)) console.log(satir);
+  gunluguSuz(gizliDegerler(shell, process.env));
   const skip = predeploySkipReason(process.env);
   if (skip) {
     console.log(`! ${skip}: migration ve seed atlandı`);
     return;
   }
-  const url = databaseUrl(shell, process.env);
+  const { url, yer } = islemAdresi(shell, process.env) ?? {};
+  console.log(`Veritabanı: ${yer}`);
+  // Taşımayı yürüten kişi "son"dan önce bu satırı arar: havuzdan bağlanan panel dondurmayı atlayabilirdi (adres.ts › panelAdresi)
+  if (yer === "eski" && process.env.TASIMA_ALICI?.trim() && panelAdresi(process.env)?.url === url) console.log("✓ Taşıma günü: panel de havuzsuz adresle bağlanıyor, dondurma onu da durdurur");
+  const gecis = url && yer === "yeni" ? await yeniVeritabaniKapisi(url, process.env) : null;
+  if (gecis === "basladi") console.log("✓ Panel bu yayınla yeni veritabanına geçiyor");
   await checkRuntimeConnection(url);
-  await runMigrations(url);
+  await runMigrations(url, { hedef: yer });
   // Boş veritabanına başlangıç verisi yalnız yerelde; canlıda ve uzak veritabanında yalnız SEED_ON_EMPTY=1 ile
   const target = databaseTarget(url ?? "");
   const seedOverride = emptySeedOverride(process.env, target);
   if (seedOverride) console.warn(`! ${seedOverride}`);
-  await runSeed({ url, emptySkip: emptySeedSkipReason(process.env, target) });
-  if (process.env.VERCEL_ENV === "production") await markJobsWatched(url);
+  await runSeed({ url, hedef: yer, emptySkip: emptySeedSkipReason(process.env, target) });
+  // Geçiş derlemesi yeni veritabanına kendisi bir şey yazmaz: yazsaydı derlemenin kalanı düşünce ya da hemen dönülmek istenince
+  // görevin "geri" adımı "orada bir şeyler değişti" deyip dururdu. İzlemenin başlangıcı eskisinden zaten kopyalandı
+  if (process.env.VERCEL_ENV === "production" && gecis !== "basladi") await markJobsWatched(url);
 }
 
 main().catch((e) => {
-  console.error("Veritabanı hazırlığı başarısız:", e);
+  if (tasiniyorMu(e)) console.error(`✗ ${SALT_OKUNUR_SATIRI}`);
+  console.error("Veritabanı hazırlığı başarısız:", baglantiHatasiSatiri(e, islemYeri(shell, process.env)) ?? e);
   process.exit(1);
 });

@@ -1,8 +1,10 @@
 import { CircleAlert } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { KapaliKutusu } from "@/components/panel/kapali-metni";
 import { PasswordInput, type PasswordInputProps } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
+import { kapaliSinifi } from "@/lib/veritabani-kapali";
 
 /*
  * Giriş, parola sıfırlama ve davet ekranlarının ortak parçaları (29 Kasım 2026, AsilPOS'un renkleri; sahibin isteği: "daha
@@ -70,12 +72,13 @@ export function FloatingPasswordField({ id, label, className, ...props }: Omit<P
   );
 }
 
-/** Hata kutusu */
-export function AuthError({ children }: { children: ReactNode }) {
+/** Hata kutusu. `kapali`: eylem veritabanına ulaşamadıysa hatanın kodu (catchingFormAction); kutu o zaman nedeni söyler */
+export function AuthError({ children, kapali }: { children: ReactNode; kapali?: string }) {
+  const sinif = kapaliSinifi(kapali);
   return (
     <p role="alert" className="flex items-start gap-2.5 rounded-lg bg-[#fdf3f2] dark:bg-bad-soft px-4 py-3 text-sm leading-6 text-[#c82014] dark:text-bad">
       <CircleAlert className="mt-1 size-4 shrink-0" aria-hidden="true" />
-      <span>{children}</span>
+      {kapali && sinif ? <KapaliKutusu kod={kapali} sinif={sinif} /> : <span>{children}</span>}
     </p>
   );
 }

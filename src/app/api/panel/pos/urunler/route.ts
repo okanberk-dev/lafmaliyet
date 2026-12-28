@@ -3,6 +3,7 @@ import { connection, type NextRequest } from "next/server";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { posRequestCaller } from "@/server/asilpos/ingest";
 import { servePosProducts } from "@/server/asilpos/products";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -25,6 +26,6 @@ export async function GET(request: NextRequest) {
     return Response.json(r.body, { status: r.status, headers: NO_STORE });
   } catch (e) {
     console.error("[asilpos] ürün maliyetleri okunamadı:", e);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

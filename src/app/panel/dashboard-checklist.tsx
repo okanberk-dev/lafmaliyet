@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 import { ChecklistTasks } from "./dashboard-checklist-tasks";
 import { taskSummary, type MonthTask } from "./dashboard-tasks";
-import { TASK_BAR } from "./task-style";
+import { TaskStrip } from "./task-style";
 
 /**
  * Genel bakış · "{Ay Yıl} işleri": seçili ay için her ay yapılan işlerin (satış raporu, ay bilgileri, faturalar, su
@@ -61,11 +61,7 @@ export function DashboardChecklist({ month, state, tasks, className, dil = "tr" 
           </span>
           <span className="flex items-center gap-3">
             <span className="flex items-center gap-2 text-[13px] text-ink-mute max-sm:hidden">
-              <span aria-hidden="true" className="flex gap-1">
-                {tasks.map((t) => (
-                  <span key={t.key} className={cn("h-1.5 w-3.5 rounded-full", TASK_BAR[t.status])} />
-                ))}
-              </span>
+              <TaskStrip tasks={tasks} />
               {progress}
             </span>
             <span className="flex size-8 items-center justify-center rounded-full text-ink-mute transition-colors group-hover/cl:bg-sunken group-hover/cl:text-ink">

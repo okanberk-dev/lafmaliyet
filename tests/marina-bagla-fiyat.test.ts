@@ -109,10 +109,10 @@ const plain = (t: string) => t.replace(/\s/g, " ");
 
 test("metin (a): ana şubenin elle fiyatı sitedekinden farklı; şube, iki fiyat, kasada sürdüğü ve yapılacak iş (iki boyda boy)", () => {
   const t = plain(carryHomeText("Tuzla", 9_000, 9_500));
-  assert.match(t, /^Bağlantı kurulmadı: ürünün Tuzla şubesinde panelde elle girilmiş fiyatı \(90 ₺\) sitedeki fiyattan \(95 ₺\) farklı\./);
+  assert.match(t, /^Bağlantı kurulmadı: ürünün Tuzla şubesindeki kendi fiyatı \(90 ₺\) sitedeki fiyattan \(95 ₺\) farklı\./);
   assert.match(t, /Kasada 90 ₺ fiyatıyla satmaya devam ediyor/);
   assert.match(t, /tabana döndürün ya da sitedeki fiyatı 90 ₺ yapın/);
-  assert.match(plain(carryHomeText("Tuzla", 10_000, 11_500, "L")), /elle girilmiş L fiyatı \(100 ₺\)/);
+  assert.match(plain(carryHomeText("Tuzla", 10_000, 11_500, "L")), /Tuzla şubesindeki kendi L fiyatı \(100 ₺\)/);
 });
 
 test("metin (c): kalkan ileri tarihli satırlar sayısı, şubesi, anı ve fiyatıyla; satır yoksa null", () => {
@@ -226,7 +226,23 @@ test("sitenin kendi planı (KALANLAR §4 11b N2): hedef kalemde aynı anda aynı
   assert.deepEqual(siteKeepers(side, "marina", when, null).sort(), ["x:L", "x:M"], "'tabana dön' planı iki boyda da tutar");
   assert.deepEqual(siteKeepers(side, "marina", when, 13_000), ["t:M"], "aynanın yan anı (1 ms) aynı an sayılır");
   assert.deepEqual(siteKeepers(side, "marina", when, 12_500), [], "fiyat farklı: tutmaz");
-  assert.deepEqual(siteKeepers(side, "tuzla", when, 13_000), [], "ana şubenin satırı sitenin kopyasında aynalanmaz: tutmaz");
+  assert.deepEqual(siteKeepers(side, "tuzla", when, 13_000), ["t:M"], "ana şubenin planı kopyadan uygulanır: tutar (T20)");
+  // Ana şubenin L'si boş satırı önceki planın L'sini tutar (site tabana sırayla işler); işlenmiş satırınki zaten tabandadır
+  const once = new Date(Date.parse(when) - 3_600_000).toISOString();
+  const iki = (L: number, appliedAt?: string) => ({
+    items: side.items,
+    rows: [
+      { id: "x", branch: "tuzla", priceMinor: 12_000, priceMinorL: L, effectiveFrom: once, ...(appliedAt ? { appliedAt } : {}) },
+      { id: "x", branch: "tuzla", priceMinor: 12_500, priceMinorL: 0, effectiveFrom: when },
+      { id: "x", branch: "marina", priceMinor: 12_000, priceMinorL: 14_000, effectiveFrom: once },
+      { id: "x", branch: "marina", priceMinor: 12_500, priceMinorL: 0, effectiveFrom: when },
+    ],
+  });
+  assert.deepEqual(siteKeepers(iki(14_000), "tuzla", when, 14_000), ["x:L"]);
+  assert.deepEqual(siteKeepers(iki(14_000), "tuzla", when, 11_000), [], "L o anda 140, taban 110 değil");
+  assert.deepEqual(siteKeepers(iki(14_000, once), "tuzla", when, 14_000), []);
+  assert.deepEqual(siteKeepers(iki(0), "tuzla", when, 11_000), ["x:L"], "önceki planın L'si de boş: taban");
+  assert.deepEqual(siteKeepers(iki(14_000), "marina", when, 14_000), [], "öbür şubede L'si boş satır tabana döner");
   assert.equal(linkTarget({ siteMenuId: "x", slot: "M" }), "x:M");
   assert.equal(linkTarget({ siteMenuId: "x" }), null);
   const plan = { branchName: "Marina", effectiveFrom: when, priceMinor: 9_500, priceMinorL: 0, slot: "M" as const, keptOn: { 1: ["x:M"] } };

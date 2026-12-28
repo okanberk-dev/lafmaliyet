@@ -1,24 +1,36 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
+import { AdresHatasi, panelAdresi } from "./adres";
 import { canliTut } from "./canli-tut";
+import { istemciKur, kapaliIsaretli } from "./kapali";
 import { withConnectionRetry } from "./retry";
 import * as schema from "./schema";
+import { tasiniyorIsaretli } from "./tasiniyor";
 
 export type DB = PostgresJsDatabase<typeof schema> & { $client: postgres.Sql };
 
 // Geliştirmede hot-reload sırasında bağlantı havuzunun çoğalmasını önlemek için global'de tutulur.
 const globalForDb = globalThis as unknown as { __lafDb?: DB };
 
+/** Panelin veritabanı: kararı ./adres.ts verir (yeni adres, yoksa DATABASE_URL) */
 export function connectionString(): string {
-  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  const url = panelAdresi()?.url;
   if (!url) {
-    throw new Error(
+    throw new AdresHatasi(
       "DATABASE_URL tanımlı değil. Yerelde .env.local dosyasına, Vercel'de proje ortam değişkenlerine ekleyin.",
     );
   }
   return url;
 }
+
+/**
+ * Açılamayan sunucuda (ECONNREFUSED, CONNECT_TIMEOUT) bir sonraki bağlantıdan önce beklenen süre, saniye: postgres.js'in
+ * kendi formülü, üst sınırı 20 yerine 5. Kapalı sunucuda sıradaki iş her denemede daha çok bekliyordu: 30 iş 67 sn sürüyordu,
+ * şimdi 17 sn; sunucu dönünce de en çok bu kadar beklenir. 3 saniyeye kadar kesintide geçen iş sayısı aynı (daha küçük
+ * sınırda azalıyor). Açık sunucuda (hata yok, n = 0) bekleyiş değişmez
+ */
+const yenidenBekleme = (n: number) => (0.5 + Math.random() / 2) * Math.min(3 ** n / 100, 5);
 
 /** Bu bilgisayardaki veritabanı (TLS yok) */
 const isLocal = (url: string) => /localhost|127\.0\.0\.1|\/tmp|host=\//.test(url);
@@ -37,23 +49,28 @@ export function sslOption(url: string, env: Record<string, string | undefined> =
 }
 
 export function createDb(url = connectionString(), max = Number(process.env.DB_POOL_MAX ?? 5)): DB {
-  const client = postgres(url, {
-    // Neon/PgBouncer havuzlu bağlantılarda hazırlanmış sorgular desteklenmez
-    prepare: false,
-    max,
-    // Boşta kalan bağlantı 5 sn'de kapanır, hiçbir bağlantı 5 dakikadan uzun yaşamaz. Her sorgu isteğin ömründe
-    // idle_timeout + pay kadar tutulduğu için (izle → canli-tut.ts; BOSTA_KAPANIS_MS bu değere bağlıdır) boştaki
-    // bağlantılar işlev askıya alınmadan kapanır: uyanışta askıdan kalma soket ya da yarım el sıkışması kalmaz (son
-    // sorgusu maxDuration'a çok yakın biten istek ve $client işi hariç; canli-tut.ts). Yeniden deneme (retry.ts) artık
-    // yedektir; bağlantı en çok 10 sn bekler, ikinci deneme de işlevin süresine sığsın
-    idle_timeout: 5,
-    max_lifetime: 5 * 60,
-    connect_timeout: 10,
-    ssl: sslOption(url),
-    onnotice: () => {},
-  });
-  // Drizzle'ın sorguları uyuyan bağlantıda bir kez yeniden denenir; komut satırının doğrudan kullandığı istemci
-  // ($client: yedek, geri yükleme, kapatma) sarılmaz
+  // Çözülemeyen adresin hatası parolayı taşımasın (kapali.ts)
+  const client = istemciKur(() =>
+    postgres(url, {
+      // Neon/PgBouncer havuzlu bağlantılarda hazırlanmış sorgular desteklenmez
+      prepare: false,
+      max,
+      // Boşta kalan bağlantı 5 sn'de kapanır, hiçbir bağlantı 5 dakikadan uzun yaşamaz. Her sorgu isteğin ömründe
+      // idle_timeout + pay kadar tutulduğu için (izle → canli-tut.ts; BOSTA_KAPANIS_MS bu değere bağlıdır) boştaki
+      // bağlantılar işlev askıya alınmadan kapanır: uyanışta askıdan kalma soket ya da yarım el sıkışması kalmaz (son
+      // sorgusu maxDuration'a çok yakın biten istek ve $client işi hariç; canli-tut.ts). Yeniden deneme (retry.ts) artık
+      // yedektir; bağlantı en çok 10 sn bekler, ikinci deneme de işlevin süresine sığsın
+      idle_timeout: 5,
+      max_lifetime: 5 * 60,
+      connect_timeout: 10,
+      backoff: yenidenBekleme,
+      ssl: sslOption(url),
+      onnotice: () => {},
+    }),
+  );
+  // Drizzle'ın sorguları uyuyan bağlantıda bir kez yeniden denenir; yine de kurulamayan bağlantının hatası nedenini hata
+  // kodunda taşır (kapaliIsaretli). Komut satırının doğrudan kullandığı istemci ($client: yedek, geri yükleme, kapatma)
+  // sarılmaz
   const db = drizzle(
     withConnectionRetry(client, {
       onRetry: (code, query, sure) => {
@@ -65,12 +82,12 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
     }),
     { schema },
   ) as unknown as DB;
-  return Object.assign(db, { $client: client });
+  return Object.assign(kapaliIsaretli(db), { $client: client });
 }
 
 /** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır). */
 export function getDb(): DB {
-  if (!globalForDb.__lafDb) globalForDb.__lafDb = createDb();
+  if (!globalForDb.__lafDb) globalForDb.__lafDb = tasiniyorIsaretli(createDb());
   return globalForDb.__lafDb;
 }
 

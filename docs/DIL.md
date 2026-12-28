@@ -403,7 +403,7 @@ işlevlere son parametre olarak girer (`aySonuHeader`, `aySonuBlocks`, `aySonuNo
 - `tests/dil-ileti-hesap.test.ts`, `-kasa`, `-ozet`, `-haftalik`, `-personel`: her iletinin iki dilde kurulmuş örneği; Türkçesi eskisiyle aynı,
   İngilizcesinde konu, ön izleme, gövde, düğme ve düz metin aynı dilde. `tests/dil-ileti-db.test.ts`, `tests/dil-ileti-zil-db.test.ts`:
   gerçek gönderim yolu ve zil; dil yüzünden kimseye iki kez gitmez, kimse atlanmaz. `tests/dil-asistan.test.ts`: asistanın istemi.
-- `tests/dil-asistan-kart-db.test.ts`: 21 kart iki dilde hazırlanır; kayda giden, sayılar, uyarı sayısı ve bayraklar aynı, bir
+- `tests/dil-asistan-kart-db.test.ts`: 21 kart (ödeme, hatırlatıcı ve kasadan alım kartları `tests/asistan-odeme-kartlari-db.test.ts`) iki dilde hazırlanır; kayda giden, sayılar, uyarı sayısı ve bayraklar aynı, bir
   dilde hazırlanan kart öteki dilde bir kez onaylanır. `tests/dil-asistan-pencere.test.ts`: öneriler, geçmiş, sesle yazma, kartın düğmeleri.
 - Kaynağı metin olarak sınayan test, çevrilmiş dosyayı `turkceKaynak(yol)` ile okur (`tests/helpers/turkce-kaynak.ts`):
   katalogdaki Türkçe metin kullanıldığı yere geri yazılır, testin savı değişmez. Dil parametresi de alan dosyada

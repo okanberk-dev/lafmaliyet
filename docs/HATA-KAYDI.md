@@ -22,6 +22,14 @@ aynı ihlal (yönerge + engellenen kaynak) hangi ekranda olursa olsun tek satır
 sayısını, ilk ve son görülüşünü, son iletisini, yolunu ve son beş hata kodunu taşır. Yığın özete girmez: her yayında
 satır numaraları değişir, aynı hata yeni satır açmasın.
 
+**Yükleme yedeği (27 Aralık 2026):** "Cannot read properties of null (reading 'parentNode')", React'in sayfayı parça parça
+yerleştiren kendi betiğinden gelir: sayfa tamdır ama satır yazılır. Yedeğin (`<Suspense fallback>`) içinde, asıl içerikten
+sonra biten bir parça varsa (ör. içeriği yineleyen liste, verisini kendisi okuyan ya da kodu o an yüklenen bileşen) React onu
+içeriğin ardından gönderir; tarayıcı yedeği o arada kaldırdıysa betik parçanın yerini bulamaz. Zamanlamaya bağlıdır:
+açılışların bir kısmında, sunucu yoğunken daha sık görülür. Yardım'ın soru listesi böyleydi; listenin ayrı yedeği kalktı.
+Kayıt bu hatayı **elemez**: yeniden görülürse satırın yolundaki ekranın yedeğinde geç gelen parça aranır. Yedek yalnız başlık
+ve iskelet çizer; `tests/yukleme-yedegi.test.ts` içeriğin yedekte yinelenmesini yakalar, geç parçanın öteki nedenlerini değil.
+
 Veritabanı hatasında ileti **önce asıl nedeni**, sonra sorguyu taşır: `relation "x" does not exist` /
 `canceling statement due to statement timeout`, alt satırda `Failed query: select …`. Uzun SQL kısaltmada nedeni
 kesmez; e-postanın konusu nedendir; aynı sorgunun farklı nedenleri ayrı satırdır.
@@ -36,6 +44,21 @@ kesmez; e-postanın konusu nedendir; aynı sorgunun farklı nedenleri ayrı sat�
   iletiden ve yığından üretir: aynı satırın kodu her yayında ve iletideki sayı değişince değişir. Bu yüzden satır
   **son beş görülüşün kodunu** tutar (yeni önce) ve açıkta gösterir: biri yakın zamanda gördüğü kodu söyleyince satır
   sayfada aranarak bulunur. Daha eski bir kod bulunmazsa satır ileti ve saatle aranır.
+- **"Panel veritabanına ulaşamıyor" ekranı.** Hata veritabanı bağlantısındansa kod `<sınıf>-<sayı>` biçimindedir (ör.
+  `kota-3120459876`): bağlantıyı açan katman (`src/server/db/kapali.ts` › `kapaliIsaretle`) `digest`'i Next'ten önce yazar,
+  Next var olan `digest`'i olduğu gibi tarayıcıya geçirir. Canlıda tarayıcıya hatadan yalnız bu kod gider; ekran nedeni
+  ondan okur (`src/lib/veritabani-kapali.ts`), sunucunun iletisi ve adresi gitmez. Sınıflar `/api/health`'in `neden`iyle
+  aynıdır ([BILDIRIMLER.md](BILDIRIMLER.md) › Panel kapalıyken dış izleme). Ekran nedeni, verilerin durduğunu ve kotada
+  sahibin gideceği yeri yazar; giriş formu aynı bilgiyi kendi kutusunda gösterir. Müşterinin QR menüsünde (`/menu`)
+  bunların hiçbiri yazmaz, yalnız "Menü şu an açılamıyor" (`src/app/menu/error.tsx`). Sıradan sorgu hatasında ekran
+  eskisi gibidir.
+- **Kendiliğinden gelir.** Bu ekran yalnız öndeyken (arka planda hiç) ilk 30 saniye sonra, sonra dakikada bir
+  sağlık ucunu sorar (`/api/health?taze=1`: 20 saniyeden eski önbellek yanıtı verilmez); veritabanı açıldıysa sayfayı bir
+  kez yeniden ister. Sayfanın kendisi kapalı veritabanına karşı yeniden çizilmez (uç Yönetim konsolunun adresinde yoktur,
+  orada sayfa denenir). "Tekrar dene" düğmesi beklemeden dener.
+- **Panel taşınırken** (kod `tasiniyor-25006`) veritabanı kapalı değil, salt okunurdur: ekran "Panel şu an yeni sunucusuna
+  taşınıyor; birkaç dakika sonra yeniden deneyin" der, kota ya da kapalı demez, yukarıdaki gibi kendiliğinden de dener
+  (`src/server/db/tasiniyor.ts`; [planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 3).
 - **Çözüldü** satırı açık listeden çıkarır; **Hepsi çözüldü** bütün açık satırları. Hata yeniden görülürse satır
   kendiliğinden yeniden açılır, sayısı sürer. İşlem geçmişine "Hata kaydı" olarak düşer.
 - Telefonda kapalı satırın özeti: "Açık hata yok", "Son 24 saatte N farklı sunucu / işlem hatası" (kırmızı; satır
@@ -81,8 +104,11 @@ tanı için geçici satırlar).
 - **Sunucu örneği başına kapı, kaynak başına** (`createWriteGate`, `GATE_PER_MINUTE`): aynı hata 10 saniyede bir
   yazılır, aradakiler sayılır ve sonraki yazıma eklenir; örnek başına dakikada en çok 30 sunucu, 30 işlem, 10 tarayıcı
   ve 10 CSP yazımı. Kapılar ayrı olduğu için oturumsuz CSP raporları ya da tarayıcı hataları sunucu ve işlem
-  hatalarının payını tüketemez: bir CSP yağmurunda da gerçek sunucu hatası yazılır ve e-postası gider. Bağlantı düşünce
-  (veritabanı yok, zaman aşımı) o kaynağın kapısı bir dakika hiç denemez; satırın kendisi yazılamıyorsa (Postgres veri
+  hatalarının payını tüketemez: bir CSP yağmurunda da gerçek sunucu hatası yazılır ve e-postası gider. Kayıt sürerken
+  bağlantı düşünce (veritabanı yok, zaman aşımı) dört kaynağın kapısı da bir dakika hiç denemez. Hatanın kendisi "veritabanı
+  kapalı" diyorsa (sunucu ya da işlem hatası; sınıfı `kota`, `kimlik`, `sertifika`, `ayar`) kayıt hiç denenmez,
+  kapılar yine bir dakika kapanır: kapalı veritabanına her hata için bir bağlantı daha açılmaz. Hata Vercel günlüğündedir;
+  kapı açılınca görülen aynı hata aradaki sayıyla yazılır. Satırın kendisi yazılamıyorsa (Postgres veri
   ya da kısıt hatası, SQLSTATE 22xxx / 23xxx) kapı açık kalır, öteki hatalar yazılmaya devam eder. Sayı yaklaşıktır:
   yazılmadan kapanan örneğin bekleyen sayısı kaybolur.
 - **Günlük yeni satır sınırı** (İstanbul günü, kaynak başına; `DAILY_NEW_CAP`): sunucu 50, işlem 50, tarayıcı 30, CSP 30

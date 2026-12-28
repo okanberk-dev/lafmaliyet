@@ -4,8 +4,10 @@ import { connection, type NextRequest } from "next/server";
 
 import { kodKasaBilgisi } from "@/lib/asilpos/kasa-acilis";
 import { KOD_RE } from "@/lib/asilpos/kurulum";
+import { tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { clientIp, createLimiter } from "@/server/auth/rate-limit";
 import { getDb } from "@/server/db";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 import { redeemInstallCode } from "@/server/asilpos/kurulum";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -32,7 +34,14 @@ export async function POST(request: NextRequest) {
   const kod = typeof body?.kod === "string" ? body.kod : "";
   if (!KOD_RE.test(kod)) return Response.json({ ok: false, error: "Kurulum kodu anlaşılamadı" }, { status: 400, headers: NO_STORE });
   // Yeni kasanın isteğe bağlı alanları (kimlik, surum, acikAnahtar; docs/ASILPOS.md › Kasa açılışı); bozuksa yok sayılır
-  const res = await redeemInstallCode(kod, getDb(), new Date(), kodKasaBilgisi(body));
-  if (res.status === 200) ipLimit.undo(ip);
-  return Response.json(res.body, { status: res.status, headers: NO_STORE });
+  try {
+    const res = await redeemInstallCode(kod, getDb(), new Date(), kodKasaBilgisi(body));
+    if (res.status === 200) ipLimit.undo(ip);
+    return Response.json(res.body, { status: res.status, headers: NO_STORE });
+  } catch (e) {
+    // Panel taşınıyor: kod tüketilmedi, kasa sonra yeniden dener (yalnız 404 ve 410'da koddan vazgeçer)
+    const yanit = tasiniyorYaniti(e, { ok: false, error: tasiniyorMetin.tr.ileti });
+    if (!yanit) throw e;
+    return yanit;
+  }
 }

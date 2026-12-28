@@ -33,10 +33,11 @@ import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 
 import { accessLink } from "../src/app/panel/kullanicilar/access";
 import { anaAdminEmail } from "../src/lib/asilpos/kurulum";
-import { databaseTarget, databaseUrl } from "../src/lib/backup/format";
+import { databaseTarget } from "../src/lib/backup/format";
 import { iletiDiliCoz } from "../src/lib/dil";
 import { appUrl, generateToken, hashToken, TOKEN_HOURS, tokenExpiry } from "../src/server/auth/tokens";
 import { createDb, type DB } from "../src/server/db";
+import { islemAdresi } from "../src/server/db/adres";
 import * as s from "../src/server/db/schema";
 
 const USAGE = "Kullanım: DATABASE_URL=postgres://… npx tsx scripts/asil-yonetici-kurtar.ts [--sifirlama-baglantisi | --eposta <yeni adres>] [--uygula]";
@@ -265,7 +266,7 @@ if (process.argv[1]?.endsWith("asil-yonetici-kurtar.ts")) {
   // Hedef yalnız komut satırından (.env.local okunmaz: yerel ayar canlıya ya da tersi karışmasın)
   const main = async () => {
     const { uygula, sifirlamaBaglantisi, eposta } = parseKurtarArgs(process.argv.slice(2));
-    const url = databaseUrl(process.env);
+    const url = islemAdresi(process.env)?.url;
     if (!url) throw new KurtarmaHatasi(`DATABASE_URL tanımlı değil. ${USAGE}`);
     const target = databaseTarget(url);
     const is = sifirlamaBaglantisi ? "sıfırlama bağlantısı" : eposta ? "e-posta değişikliği" : "hesap kurtarma";

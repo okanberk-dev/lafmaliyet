@@ -4,7 +4,9 @@
 // bir kez yeniden gönderilir ve yazım bir kez yazılır; BEGIN'i açılamayan işlem bir kez daha açılır (gövdesi bir kez
 // çalışır); başka mesajlı 08P01 yeniden denenmez; günlük işin çalışma kaydı (startJobRun) Neon uyanırken de yazılır,
 // ertesi sabah sahte "çalışmadı" uyarısı çıkmaz; sorgular isteğin ömrüne eklenince (canli-tut.ts) ömür bittiğinde havuzun
-// boştaki bağlantıları kapanmıştır.
+// boştaki bağlantıları kapanmıştır. Vekil bağlantıyı alıp sözsüz kapatırken (arkasındaki veritabanı kapalı) kısa kesintide
+// hiçbir iş düşmez, hiçbir satır iki kez yazılmaz ya da kaybolmaz; ortada kopan yedek hemen düşer (sürücünün düzeltmesi:
+// scripts/surucu-yamasi.mjs, tests/surucu-kopma.test.ts).
 // Kendi geçici veritabanını açar (migration'larla), sonunda siler.
 //
 // BAGLANTI_TEST_DATABASE_URL verilmezse atlanır (veritabanı oluşturabilen bir kullanıcıyla herhangi bir veritabanı).
@@ -24,6 +26,7 @@ import { AUTH_TIMEOUT, connectionErrorCode } from "../src/server/db/retry";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.BAGLANTI_TEST_DATABASE_URL;
+const CLOSED = new Set(["CONNECTION_CLOSED", "ECONNRESET"]);
 const DB_NAME = `laffogato_neon_test_${process.pid}`;
 
 /** Postgres'in ErrorResponse iletisi ('E'): FATAL, kod ve mesaj (Neon'un vekili açılışta böyle cevap verir) */
@@ -50,13 +53,16 @@ type CloseMode = "end" | "reset";
  * Sahte Neon: `fail(n, mesaj)` sonraki n bağlantının açılış iletisine (StartupMessage) 08P01 ile cevap verip soketi
  * kapatır; öteki bağlantılar gerçek sunucuya olduğu gibi geçer. `closeOn(işaret, kip)` istemcinin metni işarete uyan ilk
  * iletisini sunucuya geçirmez ve o soketi bir sonraki turda kapatır (işlem gövdesinin sorgusu uçuştayken havuz
- * bağlantıyı kapattı); `closeAll(kip)` açık bütün istemci soketlerini kapatır. Sunucu tarafı da kapanır: Postgres
+ * bağlantıyı kapattı); `closeAll(kip)` açık bütün istemci soketlerini kapatır; `kapali(true)` gelen bağlantıyı alıp tek söz
+ * söylemeden kapatır (arkasındaki veritabanı kapalı geçit). Sunucu tarafı da kapanır: Postgres
  * kopan bağlantının işlemini geri alır.
  */
 async function neonProxy(target: URL) {
   const stats = { connections: 0, refused: 0 };
   let pending: string[] = [];
   let closeOn: { match: string; mode: CloseMode } | null = null;
+  let sozsuz = false;
+  let akan = { sinir: Infinity, soyle: () => {} };
   const sockets = new Set<net.Socket>();
   const pairs = new Set<{ client: net.Socket; upstream: net.Socket }>();
   const track = (sock: net.Socket) => {
@@ -72,6 +78,12 @@ async function neonProxy(target: URL) {
   const server = net.createServer((client) => {
     track(client);
     stats.connections++;
+    if (sozsuz) {
+      client.on("error", () => {});
+      client.resume();
+      client.end();
+      return;
+    }
     const message = pending.shift();
     if (message !== undefined) {
       let buf = Buffer.alloc(0);
@@ -103,6 +115,10 @@ async function neonProxy(target: URL) {
       upstream.write(d);
     });
     client.on("end", () => upstream.end());
+    upstream.on("data", (d: Buffer) => {
+      akan.sinir -= d.length;
+      if (akan.sinir <= 0) akan.soyle();
+    });
     upstream.pipe(client);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -123,6 +139,21 @@ async function neonProxy(target: URL) {
     },
     closeAll(mode: CloseMode) {
       for (const pair of [...pairs]) shut(pair, mode);
+    },
+    /** Sunucudan istemciye bu kadar bayt daha geçince sonuçlanır */
+    akinca(bayt: number) {
+      return new Promise<void>((resolve) => {
+        akan = {
+          sinir: bayt,
+          soyle() {
+            akan = { sinir: Infinity, soyle: () => {} };
+            resolve();
+          },
+        };
+      });
+    },
+    kapali(v: boolean) {
+      sozsuz = v;
     },
     /** Açık istemci–sunucu çiftleri (havuzun açık bağlantıları) */
     acik: () => pairs.size,
@@ -415,6 +446,111 @@ describe("Neon'un kimlik doğrulama zaman aşımı: gerçek postgres.js, drizzle
       assert.equal((await direct.select().from(s.jobRuns).where(eq(s.jobRuns.message, label))).length, 0, "sunucu işlemi geri aldı");
     });
   }
+
+  test("veritabanı 0,8 saniye yok (geçit sözsüz kapatır): hiçbir iş düşmez, her satır bir kez yazılır", async () => {
+    const db = createDb(proxy.url, 5);
+    try {
+      await Promise.all(Array.from({ length: 5 }, () => db.execute(sql`select 1`)));
+      proxy.kapali(true);
+      proxy.closeAll("end");
+      await pause(20);
+      const once = proxy.stats.connections;
+      const isler = Array.from({ length: 12 }, (_, i) => [
+        db.select({ n: count() }).from(s.jobRuns).then(() => {}),
+        db.insert(s.jobRuns).values({ job: "gunluk", message: `kesinti-yazim-${i}` }).then(() => {}),
+        db.transaction(async (tx) => {
+          await tx.insert(s.jobRuns).values({ job: "gunluk", message: `kesinti-islem-${i}` });
+        }),
+      ]).flat();
+      const hepsi = Promise.all(isler);
+      hepsi.catch(() => {});
+      await pause(800);
+      const deneme = proxy.stats.connections - once;
+      assert.ok(deneme <= 5 * 10, `${deneme} bağlantı: denemeler arasında beklenir`);
+      proxy.kapali(false);
+      await within(5_000, "bütün işler", hepsi);
+      const satirlar = await direct.select({ m: s.jobRuns.message }).from(s.jobRuns).where(sql`${s.jobRuns.message} like 'kesinti-%'`);
+      const beklenen = Array.from({ length: 12 }, (_, i) => [`kesinti-yazim-${i}`, `kesinti-islem-${i}`]).flat();
+      assert.deepEqual(satirlar.map((x) => x.m).sort(), beklenen.sort());
+    } finally {
+      proxy.kapali(false);
+      await db.$client.end({ timeout: 5 });
+    }
+  });
+
+  test("satırlar akarken kopan sorgunun yarım sonucu sonraki sorguya karışmaz", async () => {
+    const db = createDb(proxy.url, 1);
+    try {
+      for (const kip of ["end", "reset"] as const) {
+        await db.execute(sql`select 1`);
+        const uzun = db.$client.unsafe("select i as n, repeat('x', 200) as y from generate_series(1, 200000) i, pg_sleep(0)").then(() => "bitti", (e: unknown) => connectionErrorCode(e));
+        await proxy.akinca(200_000);
+        proxy.closeAll(kip);
+        assert.ok(CLOSED.has((await within(3_000, `kopan okuma (${kip})`, uzun)) ?? ""), kip);
+        const rows = await within(3_000, `sonraki okuma (${kip})`, db.execute<{ x: number }>(sql`select 1 as x`));
+        assert.deepEqual([...rows], [{ x: 1 }]);
+      }
+    } finally {
+      await db.$client.end({ timeout: 5 });
+    }
+  });
+
+  for (const kip of ["end", "reset"] as const) {
+    test(`yedek ortada kopar (${kip === "end" ? "FIN" : "RST"}) ve veritabanı bir süre yok: yedek hemen düşer, sunucuda açık işlem kalmaz, sonraki yedek tamamlanır`, async () => {
+      const { backupLines } = await import("../src/server/backup/core");
+      const uncaught = catchUncaught();
+      const db = createDb(proxy.url, 1);
+      const secenek = { documents: false, createdBy: "test", app: "test" };
+      try {
+        const it = backupLines(db.$client, secenek);
+        assert.match((await it.next()).value as string, /"format"/);
+        await it.next();
+        proxy.kapali(true);
+        proxy.closeAll(kip);
+        const t0 = Date.now();
+        await assert.rejects(
+          within(2_000, "kopan yedek", (async () => {
+            while (!(await it.next()).done);
+          })()),
+          (e: unknown) => connectionErrorCode(e) !== null,
+        );
+        assert.ok(Date.now() - t0 < 1_000);
+        proxy.kapali(false);
+        await pause(100);
+        const [{ n }] = await direct.execute<{ n: number }>(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and state like 'idle in transaction%'`);
+        assert.equal(n, 0);
+        const yeni = backupLines(db.$client, secenek);
+        const oku = async () => {
+          for (;;) {
+            const r = await yeni.next();
+            if (r.done) return r.value;
+          }
+        };
+        assert.ok((await within(10_000, "sonraki yedek", oku())).rows > 0);
+        assert.deepEqual(uncaught.seen.map(String), [], "yakalanmamış hata yok");
+      } finally {
+        proxy.kapali(false);
+        uncaught.stop();
+        await db.$client.end({ timeout: 5 });
+      }
+    });
+  }
+
+  test("yedeğin yazıldığı yer kopar (ECONNRESET), veritabanı bağlantısı sağlam: işlem geri alınır, bağlantı havuza döner", async () => {
+    const { backupLines } = await import("../src/server/backup/core");
+    const db = createDb(proxy.url, 1);
+    try {
+      const it = backupLines(db.$client, { documents: false, createdBy: "test", app: "test" });
+      await it.next();
+      // Akış okuyanın hatasını yedeğe böyle geçirir (Readable.from › generator.throw)
+      const kopan = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+      await assert.rejects(within(2_000, "yedek", it.throw(kopan)), (e: unknown) => e === kopan);
+      const rows = await within(2_000, "aynı bağlantı", db.execute<{ x: string }>(sql`select current_setting('transaction_isolation') as x`));
+      assert.deepEqual([...rows], [{ x: "read committed" }], "yedeğin işlemi açık kalmadı");
+    } finally {
+      await db.$client.end({ timeout: 0 });
+    }
+  });
 
   test("işlevin ömrü: ömür bitince boştaki bağlantılar kapanmış", async () => {
     // Canlıda 15–17 Aralık 2026: askıya alınan işlevde kalan bağlantı uyanışta CONNECT_TIMEOUT / AUTH_TIMEOUT / ETIMEDOUT

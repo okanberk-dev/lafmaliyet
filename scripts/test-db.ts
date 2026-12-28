@@ -24,6 +24,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
+import { yalnizBuAdres } from "../src/server/db/adres";
+
 /** Testlerin okuduğu değişken adları: `ASILPOS_TEST_DATABASE_URL`, `KASA_GEC_TEST_DATABASE_URL`… */
 const ENV_NAME = /\b[A-Z][A-Z0-9_]*_TEST_DATABASE_URL\b/g;
 
@@ -138,9 +140,7 @@ async function main(): Promise<number> {
     return 1;
   }
   // Canlının adresi ortamda kalmasın: betik ve testler yalnız test veritabanını görür
-  delete process.env.DATABASE_URL_UNPOOLED;
-  delete process.env.POSTGRES_URL;
-  process.env.DATABASE_URL = url;
+  Object.assign(process.env, yalnizBuAdres(url));
   // Paylaşılan veritabanı hazırlanır: migration'lar uygulanır, boşsa başlangıç verisi (tests/fixtures/baslangic) ve
   // şube kütüğü yüklenir (canlı derlemenin aksine her zaman: runSeed'e emptySkip verilmez). Bir kısım test "dolu"
   // veritabanı ister (sayım kalemleri migration'ı boş veritabanında hiçbir şey eklemez); kendi geçici veritabanını açan

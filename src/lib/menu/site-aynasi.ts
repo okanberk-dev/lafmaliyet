@@ -19,8 +19,9 @@ import type { SiteBranchPrice, SiteCategory, SiteMenuItem } from "../site-menu/s
  *   fiyatı): listede artık olmayan sitenin satırı, anı geçmiş olsa da, iptal edilmiş satırdır ve silinir (anı arada geçmiş
  *   iptal de). **Boş liste koruması** (`aynaSilebilir`, bütün yollarda aynı): kapsamın satırı hiç yoksa (tam çekimde liste
  *   boş; yazımın yanıtında ve kalemin bağlanmasında o kalemin kopyadaki satırı yok) hiçbir şey silinmez: sitenin
- *   veritabanı ya da kopya boş veya yanlış olabilir (çekmenin boş kalem listesi koruması gibi). Bedeli: bir kalemin son
- *   satırının iptali aynadan yazımın yanıtıyla değil, sonraki tam çekmeyle düşer.
+ *   veritabanı ya da kopya boş veya yanlış olabilir (çekmenin boş kalem listesi koruması gibi). Tek istisna panelin kendi
+ *   iptali (`scope.iptal`): sitenin kabul ettiği iptalin satırı, kalemin başka satırı kalmasa da silinir; yoksa iptal
+ *   edilen fiyat anı gelince kasada satılırdı.
  *   Yalnız `site` özelliği açık, ana şube (Tuzla) dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz; sitesiz
  *   şubeye hiçbir şey yazılmaz. Şubeler ayrıdır: Marina'nın satırı yalnız Marina'yı işaretler.
  * - **Kopyanın kasaya giden alanları** (`siteKopyaFarki`): bağlı kalemin sitedeki kategorisi (`categoryKey`), sırası
@@ -96,7 +97,7 @@ export function aynaSilebilir(siteRows: readonly Pick<SiteBranchPrice, "id">[], 
  * `branches`: `site` özelliği açık şubeler (ana şube kendiliğinden çıkarılır); `existing`: bu kalemlerin bu şubelerdeki
  * bütün satırları (iki kaynak). `scope` verilirse yalnız o kalem (`branch` verilirse yalnız o şubesi; şube fiyatı yazımının
  * yanıtı ya da kalemin bağlanması): öbür satırlar ne eklenir ne silinir; kapsamın satırları için liste yetkilidir
- * (kalemin kopyada hiç satırı yoksa silmez: aynaSilebilir). Aynı kalem, şube ve an için sitenin son satırı geçerlidir.
+ * (kalemin kopyada hiç satırı yoksa silmez: aynaSilebilir; `iptal` anındaki satır dışında: sitenin kabul ettiği iptal). Aynı kalem, şube ve an için sitenin son satırı geçerlidir.
  * Panelin satırı hiçbir zaman ezilmez ya da silinmez: aynı andaysa sitenin satırı yan ana yazılır
  */
 export function planSiteFiyatAynasi(input: {
@@ -104,7 +105,7 @@ export function planSiteFiyatAynasi(input: {
   bound: readonly { saleItemId: number; siteMenuId: string }[];
   branches: readonly string[];
   existing: readonly MevcutSubeFiyati[];
-  scope?: { siteMenuId: string; branch?: string };
+  scope?: { siteMenuId: string; branch?: string; iptal?: string };
 }): SiteFiyatAynasiPlani {
   const { scope } = input;
   const branches = new Set(input.branches.filter((b) => b !== AYNA_ANA_SUBE && (!scope?.branch || b === scope.branch)));
@@ -157,12 +158,12 @@ export function planSiteFiyatAynasi(input: {
       mark(w.saleItemId, w.branchId);
     }
   }
-  if (aynaSilebilir(input.siteRows, scope)) {
-    for (const [k, h] of have) {
-      if (h.source !== "site" || placed.has(k)) continue;
-      plan.sil.push({ saleItemId: h.saleItemId, branchId: h.branchId, effectiveFrom: new Date(ms(h.effectiveFrom)).toISOString() });
-      mark(h.saleItemId, h.branchId);
-    }
+  const silebilir = aynaSilebilir(input.siteRows, scope);
+  const iptal = scope?.iptal === undefined ? [] : [ms(scope.iptal), ms(scope.iptal) + AYNA_YAN_AN_MS];
+  for (const [k, h] of have) {
+    if (h.source !== "site" || placed.has(k) || !(silebilir || iptal.includes(ms(h.effectiveFrom)))) continue;
+    plan.sil.push({ saleItemId: h.saleItemId, branchId: h.branchId, effectiveFrom: new Date(ms(h.effectiveFrom)).toISOString() });
+    mark(h.saleItemId, h.branchId);
   }
   const order = (a: { saleItemId: number; branchId: string; effectiveFrom: string }, b: typeof a) =>
     a.saleItemId - b.saleItemId || a.branchId.localeCompare(b.branchId) || ms(a.effectiveFrom) - ms(b.effectiveFrom);
