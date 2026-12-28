@@ -840,6 +840,40 @@ describe("Marina gün sonu otomasyonu: veritabanında", { skip: !SERVER_URL && "
     assert.deepEqual(await marinaReport(), duzeltilmis);
   });
 
+  test("sabah işi kişinin düzelttiği raporu yeniden yazmaz: gönderen, sürüm ve rakamlar kalır, yalnız notta önceki günün cümlesi yenilenir", async () => {
+    const once = await sirasiKarisik();
+    assert.equal((await kisiKaydi(once, { countedCash: 9_300 })).kind, "saved");
+    const duzeltilmis = (await marinaReport())!;
+    assert.deepEqual([duzeltilmis.submittedByName, duzeltilmis.revision, duzeltilmis.countedCash], ["Ali", 2, 9_300]);
+    assert.ok((await yirmiBir()).ok);
+    await gun.runAsilposDayEnd(db, "2026-11-21", "marina", sabah);
+    const surumler = () => db.select().from(s.cashReportRevisions).where(eq(s.cashReportRevisions.reportId, duzeltilmis.id));
+    assert.equal((await surumler()).length, 1);
+    const isler = await gun.catchUpAsilposDayEnds(db, sabah);
+    assert.ok(isler.days.every((d) => d.report === "unchanged" && d.email === "same"), JSON.stringify(isler.days));
+    const rep = (await marinaReport())!;
+    assert.doesNotMatch(rep.note ?? "", /devrinden/, "21'in devri tutuyor");
+    assert.deepEqual({ ...rep, note: duzeltilmis.note }, duzeltilmis, "gönderen, sürüm, gönderim anı ve rakamlar Ali'nin bıraktığı gibi");
+    assert.equal((await surumler()).length, 1, "Değişiklikler'e Ali'nin yapmadığı bir sürüm düşmez");
+    const izler = () => db.select().from(s.activityLog).where(sql`${s.activityLog.detail} like '%raporun notu yenilendi%'`);
+    assert.deepEqual((await izler()).map((l) => [l.userName, l.detail]), [[ASILPOS_AUTO_BY, "22 Kasım 2026: önceki günün raporu değişti, raporun notu yenilendi"]]);
+    // Ertesi sabah: hiçbir şey yazılmaz
+    await gun.catchUpAsilposDayEnds(db, sabah);
+    assert.deepEqual(await marinaReport(), rep);
+    assert.equal((await izler()).length, 1);
+    assert.equal(sent.length, 3);
+  });
+
+  test("sabah işi kişinin yazdığı nota ve elle girilen rapora dokunmaz", async () => {
+    const once = await sirasiKarisik();
+    assert.equal((await kisiKaydi(once, { note: "Bozuk para Ali'de" })).kind, "saved");
+    const duzeltilmis = await marinaReport();
+    assert.ok((await yirmiBir()).ok);
+    await gun.runAsilposDayEnd(db, "2026-11-21", "marina", sabah);
+    await gun.catchUpAsilposDayEnds(db, sabah);
+    assert.deepEqual(await marinaReport(), duzeltilmis);
+  });
+
   test("eksik gün sonradan gelince: yalnız hemen sonraki rapor; elle girilen eksik gün de sayılır", async () => {
     await setSwitch("2026-11-19");
     assert.ok((await push("2026-11-19", 11, { handedOver: 0 })).ok);

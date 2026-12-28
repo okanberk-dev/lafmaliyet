@@ -302,6 +302,25 @@ async function ensureState(tx: CashTx, date: string, branchId: string) {
   return row;
 }
 
+/** Bu sunucu sürecinde kasa (şube) başına sıranın sonu */
+const kasaSirasi = new Map<string, Promise<unknown>>();
+
+/**
+ * Kasanın günlerini bu süreçte birer birer yazar: sırası gelmeyen gün işlem açmaz, yani havuzdan bağlantı almaz. Yoksa art
+ * arda gelen günler `kasa-zinciri` kilidini bağlantılarını tutarak beklerdi; 5 bağlantılı havuz dolar, o sunucudaki her istek
+ * dururdu. Başka sunucuların günleriyle sırayı veritabanındaki kilit tutar (süreç başına en çok bir bağlantı bekler). Düşen
+ * gün sonrakini durdurmaz
+ */
+function kasaSirasinda<T>(branchId: string, is: () => Promise<T>): Promise<T> {
+  const benim = (kasaSirasi.get(branchId) ?? Promise.resolve()).then(is, is);
+  kasaSirasi.set(branchId, benim);
+  const bitti = () => {
+    if (kasaSirasi.get(branchId) === benim) kasaSirasi.delete(branchId);
+  };
+  benim.then(bitti, bitti);
+  return benim;
+}
+
 /**
  * Kasa raporunu AsilPOS'un gün sonundan yazar ya da günceller (tek işlem; geç raporun ve raporun kilidi altında).
  * Rapor yoksa ve AsilPOS'ta sayım varsa yeni rapor (gönderen "AsilPOS (otomatik)", ASILPOS_AUTO_BY); rapor bu otomasyonunsa elle
@@ -311,6 +330,11 @@ async function ensureState(tx: CashTx, date: string, branchId: string) {
  */
 export async function writeAutoReport(db: DB, date: string, branchId: string, now = new Date(), opts: { yalnizDevir?: boolean } = {}): Promise<AutoReportResult> {
   if (!(await isCountedAsilposDay(db, date, branchId))) return "skipped";
+  return kasaSirasinda(branchId, () => raporuYaz(db, date, branchId, now, opts));
+}
+
+/** writeAutoReport'un işlemi. İçindeki her okuma `tx` ile: kilidi tutan işlem havuzdan ikinci bağlantı istemez (tests/gun-sonu-havuz-db.test.ts) */
+function raporuYaz(db: DB, date: string, branchId: string, now: Date, opts: { yalnizDevir?: boolean }): Promise<AutoReportResult> {
   return db.transaction(async (tx) => {
     // Kasanın zinciri: aynı kasanın iki günü sırayla yazılır. Panel açılınca kasa bekleyen günleri art arda gönderir; aynı anda
     // yazılan iki gün birbirini görmez, sonrakinin notu yanlış güne bakardı
