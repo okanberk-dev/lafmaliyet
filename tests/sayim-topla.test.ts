@@ -109,6 +109,13 @@ describe("aynı yer iki kez mi sayıldı", () => {
     assert.deepEqual(ayniYerler(l).map((x) => [x.eski, x.yeni]), [[1, 2], [1, 3], [2, 3]]);
     assert.deepEqual([...ayniYerleriBirlestir(new Map(l.map((x) => [x.id, x.bolum])), ayniYerler(l), [[1, 2, "ayri"], [1, 3, "ayni"], [2, 3, "ayri"]])], [[1, -3], [2, -2], [3, -3]]);
   });
+  test("aynı adlı sayımlar zaten aynı yerdir: biri başka bir sayımla aynı yerse öbürü de öyledir", () => {
+    const bolumler = new Map([[1, -1], [2, -1], [3, -2], [4, -3]]);
+    assert.deepEqual([...ayniYerleriBirlestir(bolumler, [{ eski: 1, yeni: 3, ortak: 9 }], [[1, 3, "ayni"]])], [[1, -2], [2, -2], [3, -2], [4, -3]]);
+    const s = { secilen: [1, 2, 3, 4], adlar: { 1: "Raf", 2: "RAF", 3: "C", 4: "D" }, ayni: [[1, 3, "ayni"]] as [number, number, "ayni"][], fisler: [], secilmeyen: [] };
+    assert.deepEqual([1, 2, 3, 4].map((x) => ayniYerinYenisi(s, x)), [3, 3, null, null]);
+    assert.deepEqual([1, 2].map((x) => ayniYerinYenisi({ ...s, ayni: [] }, x)), [null, null], "yalnız adı aynı: kendi ad alanı kalır");
+  });
   test("benzeyen her çift sorulur; birbirine bağlananların hepsi en yenisinin bölümünü alır", () => {
     const l = [{ id: 1, bolum: -1, urunler: urunler(0, 20) }, { id: 2, bolum: -2, urunler: urunler(2, 20) }, { id: 3, bolum: -3, urunler: urunler(1, 22) }];
     const sorular = ayniYerler(l);

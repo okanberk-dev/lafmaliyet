@@ -21,12 +21,14 @@ import { satirinBulunani, toplamaHesabi, type ArsivOlayi, type Bulunan, type Say
 
 const kimlik = z.number().int().positive().max(2_147_483_647);
 const LISTE_EN_COK = 200;
+/** Benzeyen her çift sorulur: 20'den çok sayımda çift sayısı sayımları çok aşar */
+const CIFT_EN_COK = 5000;
 export const toplamaSemasi = z
   .object({
     /** Toplanan sayımlar ve bölüm adları */
     secilen: z.array(z.object({ belge: kimlik, ad: z.string().max(200) }).strict()).max(LISTE_EN_COK),
     /** "Aynı yer iki kez mi sayıldı?" */
-    ayni: z.array(z.tuple([kimlik, kimlik, z.enum(["ayni", "ayri"])])).max(LISTE_EN_COK).default([]),
+    ayni: z.array(z.tuple([kimlik, kimlik, z.enum(["ayni", "ayri"])])).max(CIFT_EN_COK).default([]),
     /** Sayımdan sonraki düzeltme fişleri: sayımda eksik kalanın yerine girilmiş ya da gelen mal */
     fisler: z.array(z.tuple([kimlik, z.enum(["yerine", "gelen"])])).max(1000).default([]),
     /** Seçilmeyen, sonraki sayımlar */
@@ -164,10 +166,21 @@ function ayniYerinSonu(belge: number, ciftler: readonly (readonly [number, numbe
   return Math.max(...kume);
 }
 
+/** Aynı adı (bölümü) taşıyan sayımlar sorulmadan aynı yerdir: birine verilen "aynı yer" yanıtı öbürlerini de bağlar */
+function adiAyniCiftler(l: readonly (readonly [number, unknown])[]): [number, number][] {
+  const ilk = new Map<unknown, number>();
+  return l.flatMap(([id, ad]): [number, number][] => {
+    if (ilk.has(ad)) return [[ilk.get(ad)!, id]];
+    ilk.set(ad, id);
+    return [];
+  });
+}
+
 /** "Aynı yer" denen sayımlar en yenisinin bölümünü alır; üç sayım zincirlenirse hepsi */
 export function ayniYerleriBirlestir(bolumler: ReadonlyMap<number, number>, sorular: readonly AyniYer[], ayni: ToplamaGirdisi["ayni"]): Map<number, number> {
   const ciftler = sorular.filter((x) => bolumler.has(x.yeni) && ayni.some(([e, y, cevap]) => e === x.eski && y === x.yeni && cevap === "ayni")).map((x) => [x.eski, x.yeni] as const);
-  return new Map([...bolumler].map(([id, bolum]) => [id, bolumler.get(ayniYerinSonu(id, ciftler)) ?? bolum]));
+  const hepsi = [...ciftler, ...adiAyniCiftler([...bolumler])];
+  return new Map([...bolumler].map(([id, bolum]) => [id, bolumler.get(ayniYerinSonu(id, hepsi)) ?? bolum]));
 }
 
 // ---------------------------------------------------------------- Bir ürünün hesabı
@@ -556,6 +569,8 @@ export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
 
 /** "Aynı yer" denen eski sayımın bölümünü veren en yeni sayım; yoksa null, adı kendi alanındadır */
 export function ayniYerinYenisi(s: EkranSecimi, belge: number): number | null {
-  const son = ayniYerinSonu(belge, s.ayni.flatMap(([a, b, yanit]) => (yanit === "ayni" && s.secilen.includes(a) && s.secilen.includes(b) ? [[a, b] as const] : [])));
-  return son === belge ? null : son;
+  const ad = (id: number) => adAnahtari(s.adlar[id] ?? "");
+  const ciftler = s.ayni.flatMap(([a, b, yanit]) => (yanit === "ayni" && s.secilen.includes(a) && s.secilen.includes(b) ? [[a, b] as const] : []));
+  const son = ayniYerinSonu(belge, [...ciftler, ...adiAyniCiftler(s.secilen.map((id) => [id, ad(id) || id] as const))]);
+  return ad(son) === ad(belge) ? null : son;
 }
