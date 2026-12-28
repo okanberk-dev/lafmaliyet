@@ -139,8 +139,9 @@ interface SonrakiMal {
 
 /**
  * Bölümlü depoda bitişten sonra hem gelen hem çıkan ürünün bitişte bölümlerinde en az kaç adet olduğu. Bir belgenin adedi bölümlere
- * tam yazılmamışsa (Bölümsüz) ya da ürün bitişten sonra bölümler arasında taşınmış veya sayılmışsa çıkan mal yeni gelen de olabilir:
- * bütün depo birlikte hesaplanır, fazlası bırakılmaz. Bölümü olmayan yerde ve Mağaza'da boştur
+ * tam yazılmamışsa (Bölümsüz), yazılan bölüm okutulan değil tahminse (`belgeBolumHareketleri`: kasa belgeleri başka sırayla uygulamış
+ * olabilir) ya da ürün bitişten sonra bölümler arasında taşınmış veya sayılmışsa çıkan mal yeni gelen de olabilir: bütün depo
+ * birlikte hesaplanır, fazlası bırakılmaz. Bölümü olmayan yerde ve Mağaza'da boştur
  */
 async function bolumdeKalanlar(db: Exec, b: Belge, mallar: ReadonlyMap<number, readonly SonrakiMal[]>): Promise<Map<number, number>> {
   if (!mallar.size || b.depoId === null) return new Map();
@@ -149,14 +150,16 @@ async function bolumdeKalanlar(db: Exec, b: Belge, mallar: ReadonlyMap<number, r
   if (!bolumler.length) return new Map();
   const belgeler = [...new Set([...mallar.values()].flatMap((l) => l.map((x) => x.belge)))];
   const satirlar = (await db.execute(sql`
-    select h.urun_id u, h.belge_id belge, h.bolum_id bolum, h.miktar n from magaza_stok_bolum_hareketleri h
+    select h.urun_id u, h.belge_id belge, h.bolum_id bolum, h.miktar n,
+      (select coalesce(sum(o.adet), 0)::int from magaza_stok_okutmalari o where o.belge_id = h.belge_id and o.urun_id = h.urun_id and o.bolum_id = h.bolum_id and ${canli}) okutulan
+    from magaza_stok_bolum_hareketleri h
     where h.bolum_id = any(${dizi(bolumler)}::int[]) and h.urun_id = any(${dizi([...mallar.keys()])}::int[])
-      and (h.belge_id = any(${dizi(belgeler)}::int[]) or h.an > ${b.bittiAt!.toISOString()}::timestamptz)`)) as unknown as { u: number; belge: number | null; bolum: number; n: number }[];
+      and (h.belge_id = any(${dizi(belgeler)}::int[]) or h.an > ${b.bittiAt!.toISOString()}::timestamptz)`)) as unknown as { u: number; belge: number | null; bolum: number; n: number; okutulan: number }[];
   return new Map(
     [...mallar].map(([urunId, l]) => {
       const kendi = satirlar.filter((x) => x.u === urunId);
       const belgesi = (id: number) => kendi.filter((x) => x.belge === id);
-      const tam = l.every((x) => x.bekliyor || belgesi(x.belge).reduce((t, y) => t + y.n, 0) === x.n) && kendi.every((x) => l.some((y) => y.belge === x.belge));
+      const tam = l.every((x) => x.bekliyor || belgesi(x.belge).reduce((t, y) => t + y.n, 0) === x.n) && kendi.every((x) => Math.abs(x.n) === x.okutulan && l.some((y) => y.belge === x.belge));
       const sirayla = l.flatMap((x) => belgesi(x.belge));
       const parcalar = tam ? [...new Set(sirayla.map((x) => x.bolum))].map((id) => sirayla.filter((x) => x.bolum === id).map((x) => x.n)) : [l.map((x) => x.n)];
       return [urunId, parcalar.reduce((t, x) => t + bitisteKalan(x), 0)];

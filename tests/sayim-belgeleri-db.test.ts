@@ -494,6 +494,31 @@ describe("sayımda okutulduktan sonra tamamlanan belge, veritabanında", { skip:
     }
   });
 
+  test("Sıfırla, çıkanın bölümü tahminse bölüm bölüm hesaplamaz: çıkış kasaya girişten önce uygulandıysa olmayan mal bırakılmaz", async () => {
+    // Bitişte 1. bölümde 4 bekleniyor, bulunamadı; sonra 2. bölüme gelen 3 adet yine çıktı. Kasa önce çıkışı uygular: 2. bölüm o an boştur
+    for (const soylenen of [true, false]) {
+      kasa.hareketler = [];
+      const depo = await depoAc();
+      const [bir, iki] = (await db.insert(s.magazaDepoBolumleri).values(["1. bölüm", "2. bölüm"].map((ad) => ({ branchId: SUBE, depoId: depo, ad }))).returning({ id: s.magazaDepoBolumleri.id })).map((x) => x.id);
+      const [sayilan, urun] = [await urunAc(), await urunAc()];
+      kasa.oyna(depo, sayilan, saat(1).getTime(), 3);
+      kasa.oyna(depo, urun, saat(1).getTime(), 4);
+      await db.insert(s.magazaStokBolumHareketleri).values({ branchId: SUBE, bolumId: bir, urunId: urun, islemId: randomUUID(), miktar: 4, an: saat(1) });
+      await kasa.ozet();
+      const id = await sayimAc(depo);
+      await okut(id, [[sayilan, 3, 3, bir]]);
+      await b.sayimiBitir(kisi.personel, id, db);
+      await db.update(s.magazaStokBelgeleri).set({ bittiAt: saat(4) }).where(eq(s.magazaStokBelgeleri.id, id));
+      await kasa.sonuc(id);
+      const giris = await belgesi(malKabul(depo), [[urun, 3, iki]], 5);
+      await uygulanan(transfer(depo, null), [soylenen ? [urun, 3, iki] : [urun, 3]], 6);
+      assert.equal(await kasa.uygula(giris), "uygulandi");
+      await onayla(id, "sifirla");
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      assert.equal(kasa.stok(depo, urun), 0, `bölümü söylenen çıkış: ${soylenen}`);
+    }
+  });
+
   test("bölümlü depoda, bitişten sonra tamamlanan ama sayılırken çoktan çıkmış mal: bölümler de sayılan adette kalır", async () => {
     const depo = await depoAc();
     const [raf] = await db.insert(s.magazaDepoBolumleri).values({ branchId: SUBE, depoId: depo, ad: "Raf A" }).returning({ id: s.magazaDepoBolumleri.id });
