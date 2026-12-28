@@ -41,6 +41,8 @@ export interface PriceChange {
   onSite?: boolean;
   batchId?: string | null;
   note?: string | null;
+  /** Geri almada (`undo`): geri alınan toplu değişikliğin anı. Bağdan kalan Tuzla planı bununla geri gelir (kalanPlaniGeriAl) */
+  undoneAt?: Date;
 }
 
 /**

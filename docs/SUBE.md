@@ -1750,7 +1750,9 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   (`on_menu` ve `customer_menu` false; satır silinmez), geri doldurmanın bağsız ürün kuralındaki gibi. Kendiliğinden
   kasaya gitmez (karma kasası onu yeni panel ürünü olarak açar, siteden gelenin ikizi ya da silinen ürünün geri gelmesi
   olurdu); yönetici şubesini kartından seçer. **Bağsız ürün siteye bağlanınca** panelin anı gelmemiş şube fiyatı
-  satırları silinir; yürürlüktekiler geçmiş olarak kalır, bağlı ürünün menü ucundaki fiyatına karışmaz.
+  satırları silinir; yürürlüktekiler geçmiş olarak kalır, bağlı ürünün menü ucundaki fiyatına karışmaz. Bağ kalkınca
+  sitenin anı gelmemiş şube fiyatları, Tuzla'nınki dahil, panelde kalır (aşağıda "Bağ kalkınca sitenin planı"; iki boylu
+  üründe önce M kaldırılırsa kalmaz).
   **P10'dan beri** (2 Ara 2026) ürün kartında **"Menüde"** kartı: "Menüden kaldır / Menüye geri koy" her şubede (bağlıda
   önce sitede, bağsızda panelde; şube satırları yerinde kalır; bağlıda geri koyunca site kalemi bütün şubelerinde
   yeniden satışa açar), müşteriye görünen ad ve
@@ -1885,7 +1887,7 @@ günkü fiyatında sabitlenir. Geçerli karar "Panelde girilen şube fiyatı ezi
 
 **Ana şubenin elle girilmiş fiyatı:** bağlı kalemde ana şubenin (Tuzla) fiyatı sitedeki fiyatın kendisidir; sitede ayrı
 satırı olmaz ("Tuzla'nın fiyatı tabanın kendisidir"), panelin satırı bağlı kalemde okunmaz ve panelden değiştirilemez.
-Ana şubenin panelde **elle girilmiş yürürlükteki** fiyatı (o boyda kendi satırı) sitedeki fiyattan farklıysa bağlansaydı o
+Ana şubenin panelde **yürürlükteki kendi** fiyatı (o boyda kendi satırı; elle girilmiş ya da bağdan kalan planın) sitedeki fiyattan farklıysa bağlansaydı o
 fiyat ezilirdi (örnek: Tuzla 90 ₺, site 95 ₺ → Tuzla 95 ₺). Bu yüzden o kalem **bağlanmaz**: ürün bağsız kalır, kasa 90
 ₺'den satmaya devam eder; ileti şubeyi, iki fiyatı ve yapılacak işi söyler (Fiyatlar › Şube fiyatı'ndan fiyatı tabana
 döndürün ya da sitedeki fiyatı 90 ₺ yapın). "Sitede aç ve bağla" girilen fiyatla siteye gitmeden reddeder (kalem sitede
@@ -1973,6 +1975,34 @@ bunları yazımla aynı hesapla önceden listeler (`sitePlansKeptOnUnlink`; "Sit
 panelde kalır ve günü gelince uygulanır (Marina: 7 Aralık 05:00 M 130 ₺); istemezseniz Fiyatlar › Şube fiyatı'ndan iptal
 edin."); sonuç iletisi ve İşlem geçmişi de (site kalemi silinince "Kalem sitede silinmiş" kaydı) yazar. Öbür satır bağlı
 kalıyorsa kalem bağlı kalır, plan sitenindir: söylenmez. Kalem sonra bağlanınca bu satırlar kalkar (`dropFuturePrices`).
+
+### Bağ kalkınca ana şubenin planı (28 Aralık 2026)
+
+Üstteki bölümün devamı: Tuzla'nın ileri tarihli fiyatı da panelde kalır. Tuzla'nın sitedeki planı satış kaleminin tablosunda durmaz (tabana işlenir,
+[ASILPOS.md](ASILPOS.md) › Ana şubenin planı); bağ kalkarken sitenin son kopyasından okunup Tuzla'nın kendi panel satırı
+olur ve aynı cümlede söylenir ("Tuzla: 3 Ocak 10:00 M 220 ₺, L 250 ₺"). Kurallar:
+
+- Panelin satırı tabana işlenmez, anı gelince Tuzla'nın fiyatını kendisi verir. Bu yüzden Tuzla'yı izleyen şube
+  (Marina) bağ kalktıktan sonra bu planı izlemez, kendi fiyatı yoksa ürünün fiyatında kalır; ürünün kartı da eski
+  fiyatı gösterir.
+- Anı geldikten sonra ürüne yazılan fiyat (Hemen, toplu değişiklik, reçete kaydı) planı örter: yazılan boy Tuzla'da o
+  andan sonra ürünün fiyatıdır, öbür boy planın fiyatında kalır (`kalanPlaniYenile`; geçmiş satır silinmez, yeni satır
+  yazılır). Anı gelmemiş plan yerinde durur. Tuzla'nın Fiyatlar › Şube fiyatı'ndan yazılan ya da sabitlenen kendi fiyatı
+  bunun dışındadır, ürünün fiyatıyla değişmez.
+- Toplu değişiklik geri alınınca üstüne yazdığı kalan plan da geri gelir (`kalanPlaniGeriAl`): yalnız geri alınan boy.
+  Plan toplu değişiklikten sonra başladıysa ya da Tuzla'ya bu arada ayrı fiyat yazıldıysa geri alma ona dokunmaz. Araya
+  aynı kalemin başka bir fiyat yazımı girdiyse plan her zaman geri gelmez; o zaman Tuzla ürünün geri dönülen fiyatından
+  satar. Tuzla'ya bu arada elle ayrı fiyat yazıldıysa (bir boya yazılsa da kayıt iki boyu birden taşır) o kayıt kalır.
+- Ürün yeniden bağlanırsa yürürlükteki kalan plan biter (`kalanPlaniKapat`): bağ bir daha kalkınca eski fiyatı geri gelmez.
+- L'si boş satır sitede bir önceki planın L'sini tutar; panelde tabana dönmesin diye önceki planın L'sini taşır. Taşınan L
+  o satırındır: önceki plan iptal edilse ya da L arada değişse de anı gelince uygulanır. Bir önceki satırla aynı fiyatı
+  veren satır yazılmaz.
+- Anı gelmiş ama panele işlenmemiş plan söz değil, fiyattır: bağ kalkmadan önce ürünün fiyatı olur (yalnız bağı kalkan
+  boyda; `anaPlanTabana`).
+- Kalemin Tuzla'da şube satırı yoksa plan kalmaz ve söylenmez: Fiyatlar › Şube fiyatı'nda görünmez, iptal edilemezdi.
+- İki boylu ürünün bağı ekranda boy boy kalkar. Önce L, sonra M kaldırılınca M'nin planı kalır (katıldığı kaleme Tuzla'nın
+  satırı da açılır, menüde değil). **Önce M, sonra L** kaldırılınca hiçbir şubenin sitedeki planı kalmaz ve söylenmez:
+  gerekiyorsa Fiyatlar'dan yeniden yazılır.
 
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 

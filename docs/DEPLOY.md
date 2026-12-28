@@ -98,23 +98,62 @@ görünmemelidir. Geri dönüş Vercel'in anında geri alması ya da değişikli
 bağlantıya ROLLBACK ya da COMMIT yazmayı sürdürür: hemen ardından günlüğe yakalanmamış
 `TypeError: Cannot read properties of null (reading 'write')` düşer ve o havuz yuvası işlev ölene kadar bozulur
 (sonraki istekler `connect_timeout`'u, 10 sn, bekleyip `CONNECT_TIMEOUT` alır; RST'de sonraki işlem hiç bitmez).
-Yükseltilecek sürüm yok: 3.4.9 son sürüm, ana dalda da düzeltme yok. `src/server/db/retry.ts` bu yüzden işlem
-gövdesine korumalı bir istemci verir: bağlantı kapandıktan ya da işlemin bir sorgusu bağlantı hatasıyla düştükten
-sonra gövdenin sorguları gönderilmez, aynı hatayla reddedilir; gövde bittiğinde ROLLBACK da COMMIT de yazılmaz.
-İşlem yeniden denenmez (gövde çalıştı, dışarıya yazmış olabilir: Paraşüt belirtecinin yenilenmesi işlemin içindedir):
-eylem bir kez hata verir. Kayıt yazılmamıştır (COMMIT gönderilmeden kopan bağlantının işlemini Postgres geri alır);
-bağlantı tam COMMIT yoldayken koptuysa yazılmış olabilir, yeniden denemeden önce sayfa yenilenip bakılır. Günlükte
-yalnız `write CONNECTION_CLOSED` satırı kalır; `reading 'write'` TypeError'ı yeniden görünürse bu koruma aşılmış
-demektir (testler: `tests/veritabani-baglanti.test.ts`, sahte Neon'la `tests/veritabani-baglanti-db.test.ts`).
-Korumanın kapatamadığı dar bir pencere kalır: soketin kapanışı postgres.js'in henüz göndermediği bir yazımla aynı olay
-döngüsü turuna denk gelirse (işlemde ya da işlemsiz bir sorguda; işlemde bağlantı listede olmayan bir soket hatasıyla,
-ör. TLS'in `EPROTO`'su, koptuğunda da) postgres.js bekleyen yazımı iptal eder ama işaretini sıfırlamaz; o yuvanın
-sonraki açılışları yine `connect_timeout`'u bekler. Günlükte TypeError olmadan art arda `CONNECT_TIMEOUT` görünür.
-Bu postgres.js'in içindedir, dışarıdan düzeltilemez; canlıda görülmedi.
+`src/server/db/retry.ts` bu yüzden işlem gövdesine korumalı bir istemci verir: bağlantı kapandıktan ya da işlemin bir
+sorgusu bağlantı hatasıyla düştükten sonra gövdenin sorguları gönderilmez, aynı hatayla reddedilir; gövde bittiğinde
+ROLLBACK da COMMIT de yazılmaz. İşlem yeniden denenmez (gövde çalıştı, dışarıya yazmış olabilir: Paraşüt belirtecinin
+yenilenmesi işlemin içindedir): eylem bir kez hata verir. Kayıt yazılmamıştır (COMMIT gönderilmeden kopan bağlantının
+işlemini Postgres geri alır); bağlantı tam COMMIT yoldayken koptuysa yazılmış olabilir, yeniden denemeden önce sayfa
+yenilenip bakılır. Günlükte yalnız `write CONNECTION_CLOSED` satırı kalır; `reading 'write'` TypeError'ı yeniden
+görünürse bu koruma aşılmış demektir (testler: `tests/veritabani-baglanti.test.ts`, sahte Neon'la
+`tests/veritabani-baglanti-db.test.ts`). 28 Ara 2026'dan beri kusur sürücünün kendisinde de düzeltilir (aşağıda);
+koruma ikinci kat olarak kalır, yedeğin ve geri yüklemenin doğrudan kullandığı istemciyi (`$client`) sürücü düzeltmesi
+korur.
 
-**Açık kalan: işin ortasında kapanan veritabanı (27 Ara 2026).** Veritabanı sorgular sürerken kapanır ya da bağlantıyı
-tek söz söylemeden kapatırsa istek, eskiden olduğu gibi, "Panel veritabanına ulaşamıyor" demek yerine yanıtsız asılı
-kalabilir; kusur postgres.js 3.4.9'un içindedir, ayrı bir değişiklikle düzeltilecek.
+**İşin ortasında kapanan veritabanı (28 Ara 2026).** Bağlantı sorgu sürerken koparsa ya da sunucu bağlantıyı tek söz
+söylemeden kapatırsa (arkasındaki veritabanı kapalı bir geçit) postgres.js 3.4.9 işi hiç sonuçlandırmıyor, saniyede
+yüzlerce kez yeniden bağlanıyordu: istek işlevin süresi dolana kadar asılı kalıyordu; aynı anda kopan migration ise 0 çıkış
+koduyla bitiyor, derleme bitmemiş migration'la sürebiliyordu. Sürücü artık kurulumda düzeltilir (aşağıda):
+
+- Bağlantısı kopan sorgu ve işlem hemen düşer; hiçbir yazım ikinci kez gönderilmez. Okuma ve hiç açılamayan işlem bir kez
+  yeniden denenir (`retry.ts`); sunucu ret nedeni söylüyorsa (kota, parola) hata o nedeni taşır.
+- Sunucu tek söz söylemeden kapatıyorsa iş gönderilmemiştir: 0,1 saniyede bir yeniden bağlanılır, sunucu 5 saniye içinde
+  dönerse iş geçer. Dönmezse iş `CONNECTION_CLOSED` ile düşer; o kesintide sonraki işler 5 saniyeyi baştan beklemez, ilk
+  denemede düşer. Bir bağlantı açılınca ya da yarım dakika boyunca böyle bir kapanış olmayınca kesinti bitmiş sayılır,
+  sonraki kesintide 5 saniye baştan başlar.
+- Sunucu dinlemiyorsa (`ECONNREFUSED`) iş hemen düşer.
+- İki durumda da art arda denemelerin arası en çok 5 saniyedir (sürücünün kendi sınırı 20 saniye;
+  `src/server/db/index.ts`): uzun kesintide açılan sayfa kapalı ekranını birkaç saniye geç gösterebilir.
+- Yarıda kalan yedekte kopan bağlantıya ROLLBACK gönderilmez, yanıtsız ROLLBACK en çok 5 saniye beklenir
+  (`src/server/backup/core.ts`); günlük iş hatayı öbür hatalar gibi yazar.
+
+Bağlantı sessizce yok olursa (ağ kesildi, kapanış iletisi hiç gelmedi) sürücü bunu bilemez: süren sorgu işlevin süresi
+dolana kadar bekler. Testler: `tests/surucu-kopma.test.ts`, gerçek Postgres'le `tests/veritabani-baglanti-db.test.ts`.
+
+**Sürücü düzeltmesi.** `scripts/surucu-yamasi.mjs`, `npm ci` ve `npm install`'ın sonunda kendiliğinden çalışır
+(`package.json` › `postinstall`; CI, Vercel ve geliştiricinin bilgisayarı) ve `node_modules/postgres`'in iki
+biçimindeki dört dosyayı düzeltir; her parçanın nedeni betikte yazılıdır. `postgres` bu yüzden tam sürümle (`3.4.9`)
+sabittir. Kurulum betikleri kapalıysa (`--ignore-scripts`) ya da tek paket adıyla kurulduysa (`npm install <paket>`
+projenin kendi betiğini çalıştırmaz) elle çalıştırılır: `node scripts/surucu-yamasi.mjs`; bağımlılıkları ayrı bir
+adımda kuran bir Dockerfile, `npm ci`'dan önce bu dosyayı da kopyalamalıdır. Düzeltilmemiş sürücü canlıya çıkamaz:
+`npm run build` en başta, veritabanına gitmeden `✗ Veritabanı sürücüsü düzeltilmemiş …` der ve durur; `next build`den
+sonra derlemenin içindeki sürücüye de bakılır (CI'da "Yayın paketi" adımı).
+`✗ Derlemede düzeltilmemiş veritabanı sürücüsü var …` çıkarsa saklanan derleme önbelleği eskidir: Vercel'de Redeploy
+penceresinde "Use existing Build Cache" kapatılır, yerelde `.next` silinir.
+
+Düzeltmeyi geri alan PR tek başına yetmez: saklanan `node_modules`'te düzeltilmiş dosyalar kalır (npm "up to date" der).
+Birleştikten sonra Vercel'de önbelleksiz yeniden yayınlanır (Redeploy, "Use existing Build Cache" kapalı), yerelde
+`npm ci` çalıştırılır. Instant Rollback eski derlemeyi olduğu gibi açtığı için bundan etkilenmez.
+
+Sürücüyü bir gün güncellemek: `package.json`'da yeni tam sürüm yazılıp düz `npm install` çalıştırılınca kurulum
+`✗ Veritabanı sürücüsünün düzeltmesi postgres 3.4.9 için yazıldı, kurulu olan …` diye durur; bu beklenir.
+
+1. Yeni sürüm kusuru kendisi düzeltmiş mi: `package.json`'daki `postinstall` satırı ve `scripts/predeploy.ts`'teki
+   `surucuHatasi()` denetimi (kalırsa testlerden biri yalnız sürüm numarası yüzünden düşer) bu deneme için silinir, `npm install`
+   ve `npx tsx --test tests/surucu-kopma.test.ts` çalıştırılır. Geçerse düzeltmeye gerek kalmamıştır: betik,
+   `postinstall`, `build`'in sonundaki denetim, `scripts/predeploy.ts` ve `scripts/ci/paket-denetimi.ts`'teki çağrılar
+   ve `tests/surucu-yamasi.test.ts` kaldırılır. (3.4.12'de kusur duruyor; 4.x baştan yazıldı, ayrıca denenmeli.)
+2. Düşerse betikteki parçalar yeni sürümün metnine göre gözden geçirilir, `SURUM` değiştirilir, silinen iki satır geri konur.
+3. İki durumda da `npm test` ve veritabanı testleri (`npm run test:db`) geçmeden birleştirilmez.
 
 **Önizlemeler ve migration.** `DATABASE_URL` hem Production hem Preview ortamında aynı veritabanını gösteriyor:
 önizleme (PR) dağıtımları canlının verisini kullanır. Bu yüzden derleme öncesi hazırlık (`scripts/predeploy.ts`)
@@ -773,7 +812,7 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
   derlemenin dalı: …` diye durur, yayındaki sürüm ve şema değişmez. Değişiklik canlıya PR'la main'e birleşerek gider.
   - Dalı bilinmeyen derleme (yerel `npm run build`, Git'siz CLI dağıtımı) denetlenmez; Instant Rollback yeniden
     derlemediği için etkilenmez.
-  - **Bekçi yalnız onu içeren commit'te çalışır.** Derleme komutu (`tsx scripts/predeploy.ts && next build`) derlenen
+  - **Bekçi yalnız onu içeren commit'te çalışır.** Derleme komutu (`tsx scripts/predeploy.ts && next build && …`) derlenen
     commit'in kendi dosyalarını çalıştırır; bekçi main'e 27 Eki 2026'da (Denetim B05) geldi. Ondan önce açılmış ve
     main'le birleştirilmemiş dallar (eski `claude/*` dalları; 26 Ekim'in `claude/lafpos-baglantisi` dağıtımı
     `dpl_4pdszt…`, commit `593c536` dahil) Production'a yeniden derlenir ya da terfi ettirilirse **durmaz**:

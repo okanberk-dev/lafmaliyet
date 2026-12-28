@@ -3,7 +3,9 @@ import "server-only";
 import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
 
+import { anaSatirlariKapat, boyTabani, canliAnaSatirlar, cekmeSatirlari, yanitAnaSatirlari } from "@/lib/menu/ana-sube-plani";
 import { siteKopyaFarki } from "@/lib/menu/site-aynasi";
+import { HOME_BRANCH_ID } from "@/lib/prices/branch";
 import { sitePriceRecord } from "@/lib/prices/history";
 import {
   changeText,
@@ -20,13 +22,13 @@ import {
 import { keptPlansText } from "@/lib/site-menu/link-prices";
 import { pullFailureMessage, type PushFailure } from "@/lib/site-menu/push";
 import { parseSiteMenuList, SiteMenuFormatError, type SiteBranchPrice, type SiteCategory, type SiteMenuItem, type SiteMenuList } from "@/lib/site-menu/schema";
-import type { SiteMenuSlot } from "@/lib/site-menu/slot";
+import { toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { logActivity } from "@/server/actions/log";
 import { isaretleriIslemdenSonraTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
 import { yazmaAcikOlmali } from "@/server/db/tasiniyor";
-import { mirrorSiteArchived, mirrorSiteBranches, mirrorSiteBranchPrices, mirrorSiteNames, sitePlansKeptOnUnlink, syncSaleItems, touchSiteCopy, type KeptSitePlan } from "@/server/menu/sale-items";
+import { anaPlanIsaretle, mirrorSiteArchived, mirrorSiteBranches, mirrorSiteBranchPrices, mirrorSiteNames, sitePlansKeptOnUnlink, syncSaleItems, touchSiteCopy, type KeptSitePlan } from "@/server/menu/sale-items";
 import { recordPriceChange } from "@/server/prices/record";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
@@ -183,13 +185,23 @@ export interface SiteItemsSnapshot {
   items: SiteMenuItem[];
 }
 
-/** Sitenin şube fiyatı satırlarının kopyası (bütün şubeler, eskiden yeniye) */
+/**
+ * Sitenin şube fiyatı satırlarının kopyası (bütün şubeler, eskiden yeniye). Ana şubenin satırında `appliedAt` burada
+ * "fiyatı panelin tabanında" demektir: yalnız tabanla birlikte gelen çekme ya da kabul edilen fiyat yazımı (kapatma) koyar;
+ * şube fiyatı yazımının ve iptalin yanıtı taban getirmediği için koymaz (src/lib/menu/ana-sube-plani.ts)
+ */
 export interface BranchPricesSnapshot {
   /** Satırların alındığı listenin site saati */
   now: string | null;
   /** Panelin satırları aldığı an; hiç alınmadıysa null (eski site ya da henüz çekilmedi) */
   at: string | null;
   rows: SiteBranchPrice[];
+  /**
+   * Site ana şubenin (Tuzla) zamanlı satırını işliyor: son liste satırları `writes.homeBranchPrice` ile getirdi ya da site az
+   * önce Tuzla satırını kabul etti. Kapalıysa (eski ya da geri alınmış site, bu alandan önceki kopya) plan kasaya
+   * gitmez. Bayrak satırların yanında: aynı kilit altında yazılır (`menu_sync` bayrakları kilitsiz de yazılıyor)
+   */
+  home: boolean;
 }
 
 async function readKey<T>(key: string, db: Pick<ReturnType<typeof getDb>, "select"> = getDb()): Promise<Partial<T> | undefined> {
@@ -215,7 +227,7 @@ export const readSiteSnapshotOnce = cache((): Promise<SiteItemsSnapshot> => read
 
 export async function readBranchPrices(db?: Pick<ReturnType<typeof getDb>, "select">): Promise<BranchPricesSnapshot> {
   const v = await readKey<BranchPricesSnapshot>(BRANCH_PRICES_KEY, db);
-  return { now: v?.now ?? null, at: v?.at ?? null, rows: Array.isArray(v?.rows) ? v.rows : [] };
+  return { now: v?.now ?? null, at: v?.at ?? null, rows: Array.isArray(v?.rows) ? v.rows : [], home: v?.home === true };
 }
 
 async function writeBranchPrices(snapshot: BranchPricesSnapshot, db: Exec): Promise<void> {
@@ -228,19 +240,57 @@ async function writeBranchPrices(snapshot: BranchPricesSnapshot, db: Exec): Prom
  * Şube fiyatı yazımından sonra (yanıtın ya da 409 `stale`'in `branchPrices`'ı) kopyada bir kalemin bir şubedeki
  * satırlarını yeniler; sıra eskiden yeniye. `fromSite`: satırlar sitenin yanıtından (yanıt okunamadıysa panelin tahmini
  * değil): site saati yanıtın en yeni satırının `createdAt`'ine ilerler (advanceSiteClock), yazımdan önce alınmış liste
- * aynadan yeni satırı silmez. Kilit altında (lockMenu) çağrılır.
+ * aynadan yeni satırı silmez. Ana şubenin kopyadaki satırının durumu (`appliedAt`) yanıtla değişmez (yanitAnaSatirlari);
+ * planı değiştiyse menüsü yalnız panelden gelen şubelerin işareti oynar. `iptal`: sitenin kabul ettiği iptalin anı; o satır
+ * kalemin son satırı olsa da aynadan silinir. Kilit altında (lockMenu) çağrılır.
  */
-export async function replaceBranchRows(tx: Tx, id: string, branch: string, rows: readonly SiteBranchPrice[], fromSite = true): Promise<void> {
+export async function replaceBranchRows(tx: Tx, id: string, branch: string, rows: readonly SiteBranchPrice[], fromSite = true, iptal?: string): Promise<void> {
   const cur = await readBranchPrices(tx);
   const kept = cur.rows.filter((r) => !(r.id === id && r.branch === branch));
-  const next = [...kept, ...rows.filter((r) => r.id === id && r.branch === branch)].sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom));
-  await writeBranchPrices({ now: cur.now, at: cur.at ?? new Date().toISOString(), rows: next }, tx);
+  const own = rows.filter((r) => r.id === id && r.branch === branch);
+  const gelen = branch === HOME_BRANCH_ID ? yanitAnaSatirlari(cur.rows.filter((r) => r.id === id && r.branch === branch), own) : own;
+  const next = [...kept, ...gelen].sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom));
+  const yeni: BranchPricesSnapshot = { now: cur.now, at: cur.at ?? new Date().toISOString(), rows: next, home: cur.home || (branch === HOME_BRANCH_ID && fromSite) };
+  await writeBranchPrices(yeni, tx);
   // Aynası da (GEÇ-Marina-b): yalnız bu kalemin bu şubesi; değiştiyse o şubenin işareti oynar
-  await mirrorSiteBranchPrices(tx, next, new Date(), { siteMenuId: id, branch });
+  await mirrorSiteBranchPrices(tx, next, new Date(), { siteMenuId: id, branch, iptal });
   if (fromSite) {
     const newest = Math.max(...rows.filter((r) => r.id === id && r.branch === branch).map((r) => (r.createdAt ? Date.parse(r.createdAt) : NaN)).filter(Number.isFinite));
     if (Number.isFinite(newest)) await advanceSiteClock(tx, new Date(newest).toISOString());
   }
+  if (branch === HOME_BRANCH_ID) await anaPlanIsaretle(tx, cur, yeni, new Date());
+}
+
+/**
+ * Ana şubenin anı gelmiş ama sitenin tabana henüz işlemediği planı ürün satırlarının tabanı olur (uygulanan `now` anıyla):
+ * kasa ve tabanı izleyen şubeler o fiyatı andan beri satıyor, satırın hesaptan çıktığı yerde (bağ kalkınca, yanıtı okunamayan
+ * fiyat yazımında öbür boy) kaybolmasın. Fiyat çekmenin yolundan yazılır (applyPlan: geçmişte Kim laffogato.net); yalnız
+ * fiyat, menü durumuna dokunulmaz. Kopyada kalem yoksa hiçbir şey yapmaz. Kilit altında, bağ boşaltılmadan önce
+ */
+export async function anaPlanTabana(tx: Tx, siteMenuId: string, productIds: readonly number[], now: Date): Promise<void> {
+  const satirlar = canliAnaSatirlar(await readBranchPrices(tx), siteMenuId);
+  if (!satirlar.some((r) => r.t <= now.getTime())) return;
+  const item = (await readSiteSnapshot(tx)).items.find((i) => i.id === siteMenuId);
+  if (!item) return;
+  const rows = (await loadLinkedRows(tx)).filter((r) => r.siteMenuId === siteMenuId && productIds.includes(r.id));
+  const minor = (slot: SiteMenuSlot) => {
+    const row = rows.find((r) => r.siteMenuSlot === slot);
+    return row ? boyTabani(toMinor(row.price), slot, satirlar, now.getTime()) : null;
+  };
+  const planli = { ...item, priceMinor: minor("M") ?? item.priceMinor, priceMinorL: minor("L") ?? item.priceMinorL };
+  const plan = planMenuSync([planli], rows, { partial: true });
+  await applyPlan(tx, { changes: plan.changes.flatMap((c) => (c.set.price === undefined ? [] : [{ ...c, set: { price: c.set.price } }])), broken: [], unlinked: [] }, now);
+}
+
+/**
+ * Site bir fiyat yazımını kabul etti (push.ts › applyPushed): kalemin `an`a dek anı gelmiş ana şube satırları kopyada
+ * kapanır ("fiyatı tabanda"): yazılan fiyatın üstüne çıkmasınlar. Sitenin gerçeğini sonraki çekme getirir. İşaret burada
+ * oynamaz: aynı işlem fiyatı değiştiren `recordPriceChange` ile biter. Kilit altında
+ */
+export async function anaPlanKapat(tx: Tx, siteMenuId: string, an: string): Promise<void> {
+  const cur = await readBranchPrices(tx);
+  const rows = cur.home ? anaSatirlariKapat(cur.rows, siteMenuId, an) : null;
+  if (rows) await writeBranchPrices({ ...cur, rows }, tx);
 }
 
 /**
@@ -405,6 +455,8 @@ export async function applyPlan(tx: Tx, plan: MenuSyncPlan, now: Date): Promise<
       if (record) await recordPriceChange(tx, record, now);
     }
   });
+  // Site kalemi silindi: ana şubenin anı gelmiş planı önce tabana (kopya hâlâ eski liste), sonra bağ kalkar
+  for (const id of new Set(plan.unlinked.map((u) => u.siteMenuId))) await anaPlanTabana(tx, id, plan.unlinked.filter((u) => u.siteMenuId === id).map((u) => u.productId), now);
   // Site kalemi silindi: eşitleme sitenin ileri tarihli planını panelin satırı yapar; önce, aynı anla, hangileri kalır
   // (sitePlansKeptOnUnlink; satırların bağı birlikte kalkar). Döner: İşlem geçmişinin cümlesi (logApplied)
   const kept = plan.unlinked.length ? await sitePlansKeptOnUnlink(tx, plan.unlinked.map((u) => u.productId), now.getTime(), { together: true }) : new Map<number, KeptSitePlan[]>();
@@ -457,10 +509,19 @@ export async function applySiteList(tx: Tx, list: SiteMenuList, at: Date, tryAt:
   await touchSiteCopy(tx, siteKopyaFarki({ items: previous.items, categories: cur.siteCategories }, { items, categories: list.categories }), at);
   // Şube fiyatı satırları: site gönderdiyse (eski site göndermez; kopya ve ayna olduğu gibi kalır). Aynası
   // sale_item_branch_prices'a `source = 'site'` ile (GEÇ-Marina-b; panelin satırı ezilmez)
+  // Ana şubenin satırı aynalanmaz: durumu (`appliedAt`) kopyada tabanla birlikte tutulur (cekmeSatirlari), plan kasaya
+  // okuma anında gider (src/server/asilpos/menu.ts). Satır göndermeyen liste `home`'u kapatır: site planı işlemiyor
+  const eskiKopya = await readBranchPrices(tx);
+  const kopya: BranchPricesSnapshot = list.branchPrices
+    ? { now: list.now, at: at.toISOString(), rows: cekmeSatirlari(list.branchPrices, list.items, stale, eskiKopya.rows), home: list.writesHomeBranchPrice }
+    : { ...eskiKopya, home: false };
   if (list.branchPrices) {
-    await writeBranchPrices({ now: list.now, at: at.toISOString(), rows: list.branchPrices }, tx);
+    await writeBranchPrices(kopya, tx);
     await mirrorSiteBranchPrices(tx, list.branchPrices, at);
+  } else if (eskiKopya.home) {
+    await writeBranchPrices(kopya, tx);
   }
+  await anaPlanIsaretle(tx, eskiKopya, kopya, at);
   const iso = at.toISOString();
   const key = (b: BrokenLink) => `${b.productId}:${b.siteMenuId}:${b.slot}`;
   const known = new Set(cur.broken.map(key));

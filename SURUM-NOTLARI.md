@@ -4,6 +4,29 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.188.2 (28 Aralık 2026)
+
+- Veritabanı bağlantısı işin ortasında koparsa panel artık yanıtsız beklemez; birkaç saniye içinde nedenini söyler, bağlantı gelince kendiliğinden sürer.
+- Birkaç saniyelik kesintilerde sayfalar ve kayıtlar çoğunlukla hata vermeden tamamlanır.
+- Gece yedeği alınırken bağlantı koparsa yedek takılı kalmaz, hata olarak bildirilir.
+
+## 0.188.1 (28 Aralık 2026)
+
+- İptal ettiğiniz ileri tarihli Marina fiyatı, ürünün tek planı olsa da artık hemen silinir; önceden panel siteyi baştan okuyana kadar saati gelince kasada satılabiliyordu.
+- Son toplu fiyat değişikliğini "Geri al" deyince, site bağlantısı kaldırılmış üründe Tuzla'nın önceden planlanmış fiyatı da geri gelir; önceden eski ürün fiyatına düşüyordu.
+
+## 0.188.0 (28 Aralık 2026)
+
+- Tuzla'ya ileri tarihli yazılan fiyat, menüsünü yalnız panelden alan kasaya önceden bildirilir ve tam saatinde geçer; o sırada siteye ulaşılamasa da kasa yeni fiyatla satar.
+- Bir ürünün site bağlantısı kaldırılınca ya da ürün sitede silinince Tuzla'nın ileri tarihli fiyatı artık kaybolmaz: panelde kalır, saati gelince uygulanır ve onay penceresinde yazar.
+- Bağlantısı kaldırılmış üründe, Tuzla'ya elle ayrı bir fiyat yazmadıysanız, sonradan yazdığınız fiyat eski planın yerine geçer. İki boylu üründe önce L'nin bağlantısını kaldırın: o zaman M'nin planı kalır, L'ninki kalmaz.
+
+## 0.187.2 (28 Aralık 2026)
+
+- Yabancı para birimli şubede, adıyla açılan tedarikçi sayfasındaki şube düğmeleri artık "Sayfa bulunamadı" yerine tedarikçiyi açar.
+- Bugün ekranında iş sayısı çok olunca sayfa telefonda yana taşmaz.
+- Yardım sayfası açılırken Hata kaydı'na yersiz hata yazılmaz; sayfa daha hafif açılır.
+
 ## 0.187.1 (28 Aralık 2026)
 
 - Panel veritabanına bağlanamadığında ekran artık nedenini söyler: aylık kullanım hakkı mı doldu, adrese mi ulaşılamıyor, çok mu bağlantı var. Giriş ekranı da söyler; kayıtlarınızın yerinde durduğunu yazar.

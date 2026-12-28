@@ -28,6 +28,8 @@
 // yayın yapılır, taşıma görevine iki satır yazılır (predeploy-tasima.ts). Günlüğe veritabanının yeri "yeni" ya da "eski" diye
 // girer; adres, kullanıcı ve parola hiçbir satırda görünmez (gunluk-suzgeci.ts).
 //
+// Veritabanı sürücüsü düzeltilmemişse (scripts/surucu-yamasi.mjs; kurulum betikleri çalışmamış) derleme en başta durur.
+//
 // Veritabanına ulaşılamıyorsa (kota doldu, parola değişti, adres yanlış) derleme durur, yayındaki sürüm değişmez; son
 // satır nedeni ve yapılacağı söyler (baglanti-hatasi.ts).
 
@@ -47,6 +49,7 @@ import { runMigrations } from "./migrate";
 import { emptySeedOverride, emptySeedSkipReason, predeploySkipReason, productionBranchOverride, productionBranchRefusal } from "./predeploy-guard";
 import { SALT_OKUNUR_SATIRI, tasimaSatirlari, yeniVeritabaniKapisi } from "./predeploy-tasima";
 import { runSeed } from "./seed";
+import { surucuHatasi } from "./surucu-yamasi.mjs";
 
 /**
  * Günlük işlerin izlenmesi canlıya ilk çıkışta başlar (src/server/jobs/watch.ts): işler bu andan sonra hiç çalışmazsa
@@ -92,6 +95,12 @@ async function checkRuntimeConnection(migrated: string | undefined) {
 const shell = { ...process.env };
 
 async function main() {
+  // Her şeyden önce derlenecek sürücü: düzeltilmemişse kopan bağlantıda istek asılı kalırdı (önizleme de derlenmez)
+  const surucu = surucuHatasi();
+  if (surucu) {
+    console.error(`✗ ${surucu}`);
+    process.exit(1);
+  }
   loadEnvConfig(process.cwd());
   // Önce dal: reddedilen derleme veritabanına hiç bağlanmaz (ne migration ne seed ne izleme kaydı)
   const refusal = productionBranchRefusal(process.env);

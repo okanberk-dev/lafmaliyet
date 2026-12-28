@@ -482,6 +482,27 @@ describe("geri yükleme provası (gerçek veritabanı)", { skip: ADMIN_URL ? fal
     assert.equal(await wholeFingerprint(sqlB), before);
   });
 
+  test("bağlantı koparsa: işlem sürerken geri alındı denir; COMMIT yanıtı gelmediyse sonuç bilinmiyor denir, değişmedi denmez", async () => {
+    const kopuk = Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
+    const yukle = (kopan: "ortada" | "sonda") =>
+      restoreBackup(
+        new Proxy(sqlB, {
+          get: (t, ad) =>
+            ad !== "begin"
+              ? Reflect.get(t, ad)
+              : (govde: (tx: postgres.TransactionSql) => Promise<unknown>) => (kopan === "ortada" ? Promise.reject(kopuk) : t.begin(govde).then(() => Promise.reject(kopuk))),
+        }),
+        dosya,
+        { wipe: true, safetyCopyPath: join(dir, `kopma-${kopan}.json.gz`) },
+      );
+    const dosya = await readBackupFile(fileA);
+    const once = await wholeFingerprint(sqlB);
+    await assert.rejects(yukle("ortada"), (e: Error) => e instanceof RestoreError && /^Geri yükleme geri alındı, hedef değişmedi: write CONNECTION_CLOSED$/.test(e.message));
+    assert.equal(await wholeFingerprint(sqlB), once);
+    await assert.rejects(yukle("sonda"), (e: Error) => e instanceof RestoreError && /^Bağlantı son onay \(COMMIT\) sırasında koptu, geri yüklemenin sonucu bilinmiyor: .*bu denemenin saatiyle "Yedekten geri yüklendi"/.test(e.message));
+    assert.notEqual(await wholeFingerprint(sqlB), once, "bu örnekte yazıldı");
+  });
+
   test("komut satırı: db:migrate ve db:seed kabuktaki adrese yazar, hedefi söyler; boş havuzsuz adres yok sayılır", async () => {
     // Ayrı bir klasörde çalışır: .env.local o klasörün (Neon entegrasyonu ve "vercel env pull" iki adresi de yazar)
     const ws = mkdtempSync(join(tmpdir(), "laf-komut-"));
