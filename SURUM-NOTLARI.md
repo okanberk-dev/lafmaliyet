@@ -7,9 +7,9 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.191.0 (28 Aralık 2026)
 
 - Bir iş yapılamayınca çıkan uyarıların çoğu artık ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapacağınızı yazar. Sonunda kısa bir kod (ör. P-101), gerekiyorsa bir kayıt numarası vardır; "Kopyala"ya dokununca geliştiriciye göndereceğiniz metin hazır olur. Metinde ad, tutar ve parola yoktur, uyarının çıktığı ekran ve saat vardır.
-- "Kaydedilmedi" yalnız gerçekten hiçbir şey yazılmadıysa çıkıyor. Sonuç belirsizse "yapılmış olabilir, sayfayı yenileyip bakın" yazar; stok sayımı, kontrol listesi, menü fiyatları ve mağazanın sayım, mal kabul, stok çıkışı ve transfer ekranları da buna uyar. Mağazanın ürün ve bölüm tanımlama ekranları daha değişmedi.
+- "Kaydedilmedi" yalnız gerçekten hiçbir şey yazılmadıysa çıkıyor. Sonuç belirsizse "yapılmış olabilir, sayfayı yenileyip bakın" yazar; stok sayımı, kontrol listesi, menü fiyatları ve mağazanın sayım, mal kabul, stok çıkışı, transfer ve içe aktarma ekranları da buna uyar. Mağazanın ürün ve bölüm tanımlama ekranları daha değişmedi.
 - Birkaç adımlı bir iş yarıda kalırsa uyarı, o ana kadar neyin yapıldığını da söylüyor (ör. "Ödeme silindi, borç silinirken sorun çıktı").
-- "Yapılmış olabilir" diyen uyarı siz kapatana kadar durur: başka bir iş kaydedilince ya da sayfa değişince kaybolmaz. "Kaydedilmedi" diyen uyarı okunacak kadar durur, siz çalışmaya devam edince kendiliğinden kapanır; "internet yok" uyarısı internet gelince, çıkış yapınca hepsi kapanır. Telefonda Kaydet düğmesinin ve pencerenin başlığının üstüne binmez.
+- "Yapılmış olabilir" diyen uyarı siz kapatana kadar durur: başka bir iş kaydedilince, sayfa değişince ya da aynı işin yeni denemesi internet olmadığı için gitmeyince kaybolmaz. Mağazada belge açarken çıkarsa önce listeye bakmanızı söyler. "Kaydedilmedi" diyen uyarı okunacak kadar durur, siz çalışmaya devam edince kendiliğinden kapanır; "internet yok" uyarısı internet gelince, çıkış yapınca hepsi kapanır. Telefonda Kaydet düğmesinin ve pencerenin başlığının üstüne binmez.
 - Ekran açılamazsa personele "yöneticinize gösterin", yöneticiye "Kopyala'ya dokunup geliştiriciye gönderin" yazar. Uyarının kodu ya da numarası Ayarlar › Hata kaydı'nda aranınca anlamı ve ayrıntısı çıkar.
 - Dosya indirilemezse boş bir sayfa yerine hangi dosyanın neden hazırlanamadığı yazar.
 
