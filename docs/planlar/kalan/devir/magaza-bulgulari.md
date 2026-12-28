@@ -20,8 +20,8 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 
 ## Bitirmek için kalan
 
-1. Bağımsız inceleme: onay sorusunun altı bulgusu (`53ff05d95`) ve depoya bekleyen mal kabul uyarısı (`1029345f2`) düzeltildi. "Sayımları topla" bölümünün
-   son turu (`6bd2f7b08`, `6fda6c725`) incelemede; bulgusu çıkarsa önce düşen testle düzeltilir.
+1. Bağımsız incelemenin onay sorusundaki altı, "Sayımları topla"daki üç ve depo uyarısındaki bir bulgusu düzeltildi (hepsi önce düşen testle). Kalan: bu
+   düzeltmelerin kendisinin (`53ff05d95` ve "Sayımları toplama: sayılmış malın sorusu…") incelemesi.
 2. PR 677'nin bütün denetimleri; tarayıcı denemeleri `scripts/magaza-sayim-topla-e2e.ts` ve `scripts/magaza-urun-e2e.ts` (son hâliyle).
 3. Sahibin yayın onayı. Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür.
 
@@ -35,6 +35,7 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 
 - **Kasa işi K1:** kasadaki tek ürün, panelde iki ürünün barkoduyla stok kodunu taşıyorsa sayım her onayda yeniden hesaplanır. **Kasa işi K2:** belge ile sayımın
   yanıtı arasında kasanın saati değişirse belgenin "sayımdan önce" bilgisi yanlış olabilir. İkisi de kasa sürümü ister (docs/MAGAZA-STOK.md §11 "Kalan sınırlar").
+- "Sayımları topla" belge başına tek soru sorar: aynı belgenin malı hem sayılmış hem sayılmamış rafa konduysa iki yanıt da bazı ürünlerde tutmaz (docs/MAGAZA-STOK.md §16).
 - Kaynak stoğu (`src/server/perakende/stok-belgesi.ts` `kaynakMiktarlari`) kasayı bekleyen transferi düşmez.
 - Siparişler ve Hatırlatıcılar da `maxDuration` yüzünden kendi sunucusunda açılır; Vardiya ölçümü iyi çıkarsa aynı düzeltme.
 - Mal belgesi açarken yanıt kaybolursa kişi ikinci belgeyi açabilir (ekran uyarır); çözümü belgeye işlem numarası.
