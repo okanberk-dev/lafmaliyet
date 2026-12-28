@@ -2128,12 +2128,14 @@ satışlar ne kaybolur ne iki kez düşülür. Seçilen sayımın okutulmayan ü
 her satış bir kez düşülür, arada gelen mal sonraki sayımda sayılmış kabul edilir. Böyle ürünler nedeniyle, en az ve en çok rakamıyla listelenir: birden çok
 bölümde bulunanlar açık, tek bölümde bulunanlar kapalı durur. Sayılırken satılan ya da taşınan ürünün aralığı hesaplanamaz: kendi grubunda, yazılacak
 rakamla ve "birkaç adet şaşabilir" uyarısıyla durur. O bölümü yeniden saymak rakamı düzeltir. Belgesi olmayan hareketi (kaybolan, bölümden bölüme
-taşınan, belgesi sonra girilen mal) hesap göremez; ekran bunu yazar.
+taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün hem satılıp hem iade edildiğini hesap göremez; ekran bunu yazar.
 
 **Sorular** yanıtlanmadan toplanmaz, hiçbirinin yanıtı hazır gelmez:
 
 - **Aynı yer iki kez mi sayıldı?** İki sayımın en az 10 ortak ürünü varsa ve bu, küçüğünün beşte üçüyse. Daha az ortak üründe: en az iki ortak ürün küçüğünün dörtte
-  üçüyse, ya da adetleri de aynı olup yarısıysa. Tek ortak ürün (havlu 5, sonra 4) sorulmaz. "Aynı yer" denirse yenisi geçerlidir; yalnız eskisinde
+  üçüyse, ya da adetleri de aynı olup yarısıysa. Tek ortak ürün (havlu 5, sonra 4) sorulmaz. Benzeyen her çift ayrı
+  sorulur; aynı yer denen sayımlar birbirine bağlanır. Eşiğin altındaki küçük tekrar sorulmaz: ekran, aynı raf iki kez sayıldıysa iki sayıma aynı adın verilmesini
+  söyler. "Aynı yer" denirse yenisi geçerlidir; yalnız eskisinde
   bulunan ürünün adedi kalır ve listelenir. Onayda, önizlemede sorulmamış yeni bir soru çıkmaz.
 - **Düzeltme girişi:** ilk seçilen sayımdan sonra seçilen ürünlere "Düzeltme" kaynağıyla mal kabul girildiyse eksik kalan mal mı, yeni gelen mal mı.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).

@@ -103,10 +103,19 @@ describe("aynı yer iki kez mi sayıldı", () => {
     assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1]], [[1, 4], [2, 2], [7, 5], [8, 1], [9, 1]]), [2], "yarısı, ortakların adetleri aynı");
     assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1], [5, 1]], [[1, 4], [2, 2], [7, 5], [8, 1], [9, 1]]), [], "yarıdan azı");
   });
-  test("sayım başına bir soru, en benzeriyle; zincirde hepsi en yenisinin bölümünü alır", () => {
+  test("aynı yerin tekrarı, başka bir sayıma daha çok benzese de sorulur", () => {
+    // "Giriş" 12 ürün, "Vitrin" aynı 12 ürün, sonra Giriş bir ürünü bitmişken yeniden ("3. bölüm" adıyla)
+    const l = [{ id: 1, bolum: -1, urunler: urunler(0, 12, 5) }, { id: 2, bolum: -2, urunler: urunler(0, 12) }, { id: 3, bolum: -3, urunler: urunler(1, 11, 5) }];
+    assert.deepEqual(ayniYerler(l).map((x) => [x.eski, x.yeni]), [[1, 2], [1, 3], [2, 3]]);
+    assert.deepEqual([...ayniYerleriBirlestir(new Map(l.map((x) => [x.id, x.bolum])), ayniYerler(l), [[1, 2, "ayri"], [1, 3, "ayni"], [2, 3, "ayri"]])], [[1, -3], [2, -2], [3, -3]]);
+  });
+  test("benzeyen her çift sorulur; birbirine bağlananların hepsi en yenisinin bölümünü alır", () => {
     const l = [{ id: 1, bolum: -1, urunler: urunler(0, 20) }, { id: 2, bolum: -2, urunler: urunler(2, 20) }, { id: 3, bolum: -3, urunler: urunler(1, 22) }];
     const sorular = ayniYerler(l);
-    assert.deepEqual(sorular.map((x) => [x.eski, x.yeni]), [[1, 3], [2, 3]]);
+    assert.deepEqual(sorular.map((x) => [x.eski, x.yeni]), [[1, 3], [1, 2], [2, 3]]);
+    // 1 hem 2 hem 3 ile aynı yer: 2 ile 3 de öyledir
+    const c = [{ id: 1, bolum: -1, urunler: new Map() }, { id: 2, bolum: -2, urunler: new Map() }, { id: 3, bolum: -3, urunler: new Map() }];
+    assert.deepEqual([...ayniYerleriBirlestir(new Map(c.map((x) => [x.id, x.bolum])), [{ eski: 1, yeni: 2, ortak: 9 }, { eski: 1, yeni: 3, ortak: 9 }], [[1, 2, "ayni"], [1, 3, "ayni"]])], [[1, -3], [2, -3], [3, -3]]);
     const adlar = new Map(l.map((x) => [x.id, x.bolum]));
     assert.deepEqual([...ayniYerleriBirlestir(adlar, sorular, [[1, 3, "ayni"], [2, 3, "ayri"]])], [[1, -3], [2, -2], [3, -3]]);
     assert.deepEqual([...ayniYerleriBirlestir(adlar, [{ eski: 1, yeni: 2, ortak: 9 }, { eski: 2, yeni: 3, ortak: 9 }], [[1, 2, "ayni"], [2, 3, "ayni"]])], [[1, -3], [2, -3], [3, -3]]);
@@ -303,6 +312,7 @@ describe("ekranın seçimi", () => {
     assert.deepEqual([ayniYerinYenisi(s, 4), ayniYerinYenisi(s, 5)], [5, null]);
     s = yanitla(s, { soru: "ayni", eski: 5, yeni: 6, yanit: "ayni" });
     assert.equal(ayniYerinYenisi(s, 4), 6);
+    assert.equal(ayniYerinYenisi({ ...s, ayni: [[4, 5, "ayni"], [4, 6, "ayni"]] }, 5), 6, "4 ikisiyle de aynı yer: 5 de 6'nın bölümünü alır");
     assert.equal(ayniYerinYenisi({ ...s, secilen: [4, 5] }, 4), 5);
     assert.equal(ayniYerinYenisi({ ...s, secilen: [4, 6] }, 4), null);
     assert.equal(s.adlar[4], "1. bölüm");

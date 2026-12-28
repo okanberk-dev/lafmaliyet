@@ -133,7 +133,7 @@ export interface AyniYer {
 /**
  * Ayrı adla seçilen ama büyük ölçüde aynı ürünleri bulan sayımlar: küçüğünün en az %60'ı ve en az 10 ürün; daha azında en az iki
  * ortak üründe küçüğünün dörtte üçü ya da adetleri de aynıysa yarısı. Tek ortak ürün (havlu 5, sonra 4) sorulmaz: ürün iki bölümde
- * durabilir. Sayım başına en çok bir soru, kendinden sonrakilerin en benzeriyle. `l` eskiden yeniye, `urunler`: ürün → adet
+ * durabilir. Benzeyen her çift sorulur (en benzeri önce): yalnız en benzeri sorulsaydı asıl tekrar gözden kaçabilirdi. `l` eskiden yeniye, `urunler`: ürün → adet
  */
 export function ayniYerler(l: readonly { id: number; bolum: number | undefined; urunler: ReadonlyMap<number, number> }[]): AyniYer[] {
   return l.flatMap((x, i) => {
@@ -150,19 +150,24 @@ export function ayniYerler(l: readonly { id: number; bolum: number | undefined; 
       return ortak > 1 && oran >= (ayniAdet === ortak ? AYNI_ADET_ORANI : ortak >= AYNI_YER_EN_AZ ? AYNI_YER_ORANI : AYNI_YER_KUCUK_ORANI) ? [{ eski: x.id, yeni: y.id, ortak, oran }] : [];
     });
     adaylar.sort((a, b) => b.oran - a.oran || b.ortak - a.ortak || a.yeni - b.yeni);
-    return adaylar.slice(0, 1).map(({ oran: _oran, ...y }) => (void _oran, y));
+    return adaylar.map(({ oran: _oran, ...y }) => (void _oran, y));
   });
 }
 
-/** "Aynı yer" denen eski sayım yenisinin bölümünü alır; üç sayım zincirlenirse hepsi en yenisininkini */
-export function ayniYerleriBirlestir(bolumler: ReadonlyMap<number, number>, sorular: readonly AyniYer[], ayni: ToplamaGirdisi["ayni"]): Map<number, number> {
-  const out = new Map(bolumler);
-  for (const x of [...sorular].sort((a, b) => b.eski - a.eski)) {
-    if (!ayni.some(([e, y, cevap]) => e === x.eski && y === x.yeni && cevap === "ayni")) continue;
-    const bolum = out.get(x.yeni);
-    if (bolum !== undefined) out.set(x.eski, bolum);
+/** "Aynı yer" yanıtlarıyla (doğrudan ya da başka bir sayım üzerinden) `belge`ye bağlananların en yenisi; yoksa kendisi */
+function ayniYerinSonu(belge: number, ciftler: readonly (readonly [number, number])[]): number {
+  const kume = new Set([belge]);
+  for (let once = 0; once !== kume.size; ) {
+    once = kume.size;
+    for (const [a, b] of ciftler) if (kume.has(a) || kume.has(b)) kume.add(a).add(b);
   }
-  return out;
+  return Math.max(...kume);
+}
+
+/** "Aynı yer" denen sayımlar en yenisinin bölümünü alır; üç sayım zincirlenirse hepsi */
+export function ayniYerleriBirlestir(bolumler: ReadonlyMap<number, number>, sorular: readonly AyniYer[], ayni: ToplamaGirdisi["ayni"]): Map<number, number> {
+  const ciftler = sorular.filter((x) => bolumler.has(x.yeni) && ayni.some(([e, y, cevap]) => e === x.eski && y === x.yeni && cevap === "ayni")).map((x) => [x.eski, x.yeni] as const);
+  return new Map([...bolumler].map(([id, bolum]) => [id, bolumler.get(ayniYerinSonu(id, ciftler)) ?? bolum]));
 }
 
 // ---------------------------------------------------------------- Bir ürünün hesabı
@@ -551,10 +556,6 @@ export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
 
 /** "Aynı yer" denen eski sayımın bölümünü veren en yeni sayım; yoksa null, adı kendi alanındadır */
 export function ayniYerinYenisi(s: EkranSecimi, belge: number): number | null {
-  let son = belge;
-  for (;;) {
-    const x = s.ayni.find((y) => y[2] === "ayni" && y[0] === son && y[1] > son && s.secilen.includes(y[1]));
-    if (!x) return son === belge ? null : son;
-    son = x[1];
-  }
+  const son = ayniYerinSonu(belge, s.ayni.flatMap(([a, b, yanit]) => (yanit === "ayni" && s.secilen.includes(a) && s.secilen.includes(b) ? [[a, b] as const] : [])));
+  return son === belge ? null : son;
 }
