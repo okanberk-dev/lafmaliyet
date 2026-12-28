@@ -423,7 +423,7 @@ async function main() {
     denetle((await kapali(m.s, "[data-stogu-topla]")) && /already added up/.test(await metinOf(m.s, "[data-toplama-eksigi]")), "aynı sayımlar ikinci kez yazılmaz");
     denetle((await m.s.inputValue(`[data-bolum-adi='${s6}']`)) === "Section 3" && !(await m.s.evaluate((x) => !!document.querySelector(x), `[data-toplanacak-isareti='${toplam}']`)), "önceki toplamanın seçimleri gelir, toplamanın kendisi seçilmez");
     await git(m.s, BOLUMLER);
-    await m.s.waitForFunction(() => document.querySelector("main")?.textContent?.includes("Section 3"), undefined, { timeout: SURE });
+    await bekle(async () => (await metinOf(m.s, "main")).includes("Section 3"), SURE, "bölümler sayfası gelmedi");
     denetle(/Section 1[^]*Section 2[^]*Section 3/.test(await metinOf(m.s, "main")), "bölümler sayfasında üç bölüm");
     await sql`UPDATE magaza_depo_bolumleri SET ad = 'Window' WHERE branch_id = ${SUBE} AND ad = 'Section 1'`;
     await ac(m.s, TOPLA);
@@ -482,7 +482,7 @@ async function main() {
     denetle(kasaTr.stok(null, v.urunTr[0]) === 4 && kasaTr.stok(null, v.urunTr[1]) === 5, `aynı yer toplanmadı: yenisi 5, yalnız eskisinde olan 4 (${kasaTr.stok(null, v.urunTr[0])}, ${kasaTr.stok(null, v.urunTr[1])})`);
     const p = await oturumlu(v.p, telefon(390));
     await git(p.s, TOPLA);
-    await p.s.waitForURL((u) => u.pathname !== TOPLA, { timeout: SURE });
+    await bekle(async () => !new URL(p.s.url()).pathname.endsWith("/topla"), SURE, "personel toplama ekranında kaldı");
     denetle(!(await varMi(p.s, "[data-sayim-topla]")), "personel ekrana giremez");
     await listeyiAc(p.s);
     denetle(!(await varMi(p.s, "[data-sayimlari-topla]")), "personelde düğme yok");
