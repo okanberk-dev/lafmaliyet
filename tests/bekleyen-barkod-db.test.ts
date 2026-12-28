@@ -535,6 +535,31 @@ describe("bekleyen barkod, veritabanında", { skip: !SERVER_URL && "BEKLEYEN_BAR
     assert.deepEqual((await b.tamamlamaOnizlemesi(ana, mk, sube, db)).engeller, [], "arşivdeki ürün engeli yok");
   });
 
+  test("satıştaki ürünün kendi barkodu yüzünden reddedilen satır: barkodu silinip dosya yeniden yüklenince bitmiş sayımın okutmaları da satıştaki ürüne bağlanır", async () => {
+    const sube = await magaza();
+    const asil = await urunEkle(sube, "8680000000099", { ad: "Deneme Havlu", sku: "9XTST0001015." });
+    const once = await iceri(sube, "Barcode;SKU;Name;Price (KES)\n8680000000013;9XGECICI;Deneme Havlu;1200\n");
+    const [kopya] = await db.update(s.perakendeUrunler).set({ sku: "9XTST0001015" }).where(and(eq(s.perakendeUrunler.branchId, sube), eq(s.perakendeUrunler.sku, "9XGECICI"))).returning({ id: s.perakendeUrunler.id });
+    await geriAl(sube, once.aktarmaId);
+    const sy = await sayim(sube);
+    await okut(sy, olay("8680000000013", 3), olay("8680000000099", 1));
+    await b.sayimiBitir(ana, sy, db);
+    assert.deepEqual(await satirlar(sy), [[asil.urun.id, 1]]);
+
+    const dosya = "Barcode;SKU;Name;Price (KES)\n8680000000013;9XTST0001015;Deneme Havlu;1200\n";
+    const on = await ice.iceAktarmaOnizle(ana, sube, { ad: "urunler.csv", bayt: new Uint8Array(Buffer.from(dosya, "utf8")) }, db);
+    assert.equal(on.tur, "onizleme");
+    if (on.tur !== "onizleme") return;
+    assert.deepEqual([on.sayilar.hatali, on.hatalar.map((x) => x.kod)], [1, ["arsiv_kopyasinda"]]);
+    // Cümlenin söylediği iki adım
+    await k.urunGuncelle(ana, sube, asil.urun.id, { barkod: null }, db);
+    const i = await iceri(sube, dosya);
+    assert.deepEqual([i.sayilar.guncel, i.sayilar.eslesme?.okutma], [1, 1]);
+    assert.ok((await okutmalar(sy)).every((x) => x.urunId === asil.urun.id), "iki okutma da satıştaki üründe");
+    assert.deepEqual(await satirlar(sy), [[asil.urun.id, 4]], "sayılan adet tek üründe");
+    assert.equal((await okutmalar(sy)).filter((x) => x.urunId === kopya.id).length, 0);
+  });
+
   test("bitmiş sayımda kullanılan ürün içe aktarma geri alınırken atlanır", async () => {
     const sube = await magaza();
     const sy = await sayim(sube);

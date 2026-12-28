@@ -156,7 +156,7 @@ klavye klavyede klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlarla kod
 koduna kodunda kodundaki kodundan kodunu kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli kolileri kombi
 komisyon komisyonlar komisyonu komisyonunu komut komutla konan kondu konduysa konsol konsolu konsolun konsoluna
 konsolunda konsolundaki konsolundan konsolunu konsolunun kontrol kontrolde kontrole kontroller kontrollerde
-kontrolleri konu konuda konunca konur kopar koparmaz koptu kopuk kopya kopyala kopyalama kopyalanacak
+kontrolleri konu konuda konunca konur kopar koparmaz koptu kopuk kopya kopyadan kopyala kopyalama kopyalanacak
 kopyalanan kopyalanmayan koridor korundu korunur korunuyor korur koruyan koruyucu koruyun kota kotaya koy koyar
 koyu koyun kozmetik kredi kredili kredinin kredisi kritik kruvasan kullan kullanabilecek kullanabilir
 kullanabilirsiniz kullanamaz kullanan kullanma kullanmak kullanmaya kullanmaz kupon kuponu kuponuyla kur

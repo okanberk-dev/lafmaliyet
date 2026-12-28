@@ -183,7 +183,7 @@ const TR: IceAktarmaMetinleri = {
     arsivde: "{urun} arşivde: ürün sayfasından geri alın ya da satırı silin",
     arsivde_ikiz: "{kopya} geri alınan içe aktarmadan kalan bir kopya; aynı stok kodlu ürün zaten var: {urun}. Kopya arşivden alınmaz: satıra doğru ürünün Panel no'sunu yazın",
     arsiv_kopyasinda:
-      "Barkod {kopya} kaydında: geri alınan içe aktarmadan kalan bir kopya. Aynı stok kodlu {urun} ürününün kendi barkodu var; doğrusu oysa hücreye onu yazın. Dosyadaki doğruysa kopyayı ürün sayfasından arşivden alın, barkodunu silin, yeniden arşivleyin ve dosyayı yeniden yükleyin",
+      "Barkod {kopya} kaydında: geri alınan içe aktarmadan kalan bir kopya. Aynı stok kodlu {urun} ürününün kendi barkodu var; doğrusu oysa hücreye onu yazın. Dosyadaki doğruysa {urun} ürününün barkodunu ürün sayfasından silin, sonra aynı dosyayı yeniden yükleyin: barkod kopyadan ona kendiliğinden geçer",
     ayni_urun: "{satirlar}. satırlar aynı ürün",
     dosyada_cift: "Aynı {alan} {satirlar}. satırda da var",
     yeni_urun_eksik: "Yeni ürünün adı ve fiyatı olmalı",
@@ -349,7 +349,7 @@ const EN: IceAktarmaMetinleri = {
     arsivde: "{urun} is archived: restore it on its page or delete the row",
     arsivde_ikiz: "{kopya} is a copy left by an import that was undone, and there is already a product with the same SKU: {urun}. The copy is not restored: write the Panel ID of the right product in the row",
     arsiv_kopyasinda:
-      "The barcode is on {kopya}, a copy left by an import that was undone. The product with the same SKU, {urun}, has its own barcode; if that one is right, type it in the cell. If the one in the file is right, restore the copy on its page, remove its barcode, archive it again and upload the file again",
+      "The barcode is on {kopya}, a copy left by an import that was undone. The product with the same SKU, {urun}, has its own barcode; if that one is right, type it in the cell. If the one in the file is right, remove the barcode of {urun} on its page, then upload the same file again: the barcode moves from the copy to it by itself",
     ayni_urun: "Rows {satirlar} are the same product",
     dosyada_cift: "The same {alan} is also on row(s) {satirlar}",
     yeni_urun_eksik: "A new product needs Name and Price",

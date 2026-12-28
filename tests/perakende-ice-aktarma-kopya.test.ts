@@ -132,8 +132,13 @@ test("ret: satıştaki ürünün kendi barkodu varsa barkod taşınmaz; cümle a
     assert.deepEqual(kodlar(p), ["arsiv_kopyasinda"], JSON.stringify(satir));
     const tr = metin(p, "tr");
     const en = metin(p, "en");
-    assert.ok(tr.includes("arşivde") && tr.includes(BASKA) && /hücreye onu yazın/.test(tr) && /barkodunu silin/.test(tr), tr);
-    assert.ok(en.includes("archived") && en.includes(BASKA) && /remove its barcode/.test(en), en);
+    assert.ok(tr.includes("arşivde") && tr.includes(BASKA) && /hücreye onu yazın/.test(tr), tr);
+    assert.ok(en.includes("archived") && en.includes(BASKA) && /type it in the cell/.test(en), en);
+    // İşleyen yol: barkod satıştaki üründen silinir, dosya yeniden yüklenir. Kopyayı arşivden aldırmaz: bekleyen okutmalar ona bağlanır,
+    // bitmiş sayımda da orada kalırdı
+    assert.match(tr, /Dosyadaki doğruysa Deneme Havlu \(\S+\) ürününün barkodunu ürün sayfasından silin, sonra aynı dosyayı yeniden yükleyin/);
+    assert.match(en, /If the one in the file is right, remove the barcode of Deneme Havlu \(\S+\) on its page, then upload the same file again/);
+    assert.ok(!/arşivden alın/.test(tr) && !/restore/.test(en), tr + en);
     assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(en), en);
   }
 });

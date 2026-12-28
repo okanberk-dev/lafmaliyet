@@ -986,6 +986,10 @@ değişmez, yalnız barkodu gelir; geri alma ikisini birlikte eski hâline dönd
 ürüne yazılmaz: satışta aynı kodlu iki ürün varsa ya da ürünün kendi barkodu varsa hata bunun geri alınan aktarmadan kalan kopya
 olduğunu ve ne yapılacağını söyler; kopya geri almadan sonra elle değiştiyse iki ürünün adını yazar, arşivdekini belirtir. Kopya stok kodunu korur: §10.17'nin listesinde o çift çakışma olarak kalır.
 
+Satıştaki ürünün kendi barkodu varken dosyadaki doğruysa: o ürünün barkodu ürün sayfasından silinir, aynı dosya yeniden yüklenir; barkod
+kopyadan ona geçer ve kopyanın koduyla bekleyen okutmalar (bitmiş sayımınkiler de) ona bağlanır. Kopya arşivden **alınmaz**: alınsaydı
+bekleyen okutmalar kopyaya bağlanır, bitmiş sayımda da onda kalırdı.
+
 Ürün formu değişmedi: elle yazılan kod olduğu gibi saklanır, "X" varken "X." ayrı ürün olarak girilebilir.
 
 Bu değişiklikten önce önizlenip uygulanmamış taslakta plan farklı çıkarsa uygulama "yeniden önizleyin" der; hiçbir şey yazılmaz.
