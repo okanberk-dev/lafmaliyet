@@ -68,7 +68,7 @@ import { istekDili, magazaDili } from "@/server/dil";
 import { onGetirmeBitti } from "@/server/istek-ani";
 
 import { buildFaq, type FaqItem, type PathText } from "./faq-build";
-import { HelpFaq, HelpFaqFallback, type FaqGroup } from "./faq-search";
+import { HelpFaq, type FaqGroup } from "./faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, ModposNames, ModposOnly, type KasaHelp } from "./kasa-metni";
 import { yardimDili, yardimSekmeBasligi, YoneticiYardimBasligi } from "./baslik";
 import { genelIngilizce } from "./genel-ingilizce";
@@ -1204,9 +1204,7 @@ async function HelpContent() {
           <Card>
             <CardHeader icon={<Info />} title="Nasıl yapılır?" description="Sık yapılan değişiklikler ve bilinmesi gerekenler" />
             <CardContent>
-              <Suspense fallback={<HelpFaqFallback groups={faq} />}>
-                <HelpFaq groups={faq} />
-              </Suspense>
+              <HelpFaq groups={faq} />
             </CardContent>
           </Card>
 

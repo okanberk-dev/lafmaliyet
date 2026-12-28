@@ -51,6 +51,7 @@ import {
   sameTaxNames,
   sharedTaxNotes,
   summarize,
+  supplierAtAddress,
   supplierHaystack,
   supplierPairKey,
   supplierResolver,
@@ -240,6 +241,34 @@ test("adres parçası: Türkçe harf ASCII'ye iner, aynı parçaya düşenler s�
   assert.equal(slugs.get("sütaş"), "sutas-3", "çakışan anahtar sırayla sonraki boş parçayı alır");
   // Sıra girdiden bağımsız: liste ve tedarikçi sayfası aynı parçayı bulur
   assert.deepEqual([...assignSlugs(["kaldi", "sutas 2", "sutas", "sütaş"])].sort(), [...slugs].sort());
+});
+
+test("adresteki tedarikçi: parçası, adı ya da eski parçası", () => {
+  const inv = (supplier: string) => ({ id: 1, supplier, date: TODAY, payable: 100, unpaid: true, outstanding: null }) as unknown as LedgerInvoice;
+  const groups = groupSuppliers([inv("Marina Süt Aş"), inv("SÜTAŞ"), inv("Sutas")], [], { today: TODAY, termDays: 30 });
+  const bul = (adres: string) => supplierAtAddress(groups, adres)?.name ?? null;
+  assert.equal(bul("marina-sut-as"), "Marina Süt Aş");
+  assert.equal(bul("Marina-Sut-As"), "Marina Süt Aş", "büyük harfle yazılan adres");
+  // Kapalı ekranın düğmesi gelen adresi taşır: adla yazılmış adres de açılmalı
+  assert.equal(bul("marina süt aş"), "Marina Süt Aş");
+  assert.equal(bul("MARINA SÜT AŞ"), "Marina Süt Aş");
+  // Aynı parçaya düşen iki ad: ad kendi tedarikçisini açar, parça sahibini
+  assert.equal(bul("sütaş"), "SÜTAŞ");
+  assert.equal(bul("sutas"), "Sutas");
+  assert.equal(bul("sutas-2"), "SÜTAŞ");
+  for (const yok of ["", " ", "—", "%E0%A4%A", "bilinmeyen firma"]) assert.equal(bul(yok), null, JSON.stringify(yok));
+  // Eski adres: ad başka tedarikçiye katıldıysa adının parçası onu açar
+  const kart = [{ id: 1, name: "Sütaş", aliases: ["Eski Süt Pazarı"], legalName: null, taxNumber: null } as unknown as SupplierCard];
+  const katilan = groupSuppliers([inv("Eski Süt Pazarı"), inv("Sütaş")], kart, { today: TODAY, termDays: 30 });
+  assert.equal(supplierAtAddress(katilan, "eski-sut-pazari")?.slug, "sutas");
+});
+
+test("tedarikçi sayfası: şube düğmeleri gelen adresi iki kez kodlamadan taşır; ad ve eski parça listedeki adrese yönlenir", () => {
+  const sayfa = readFileSync(join(root, "src/app/panel/tedarikciler/[cari]/page.tsx"), "utf8");
+  assert.match(sayfa, /const adres = adresParcasi\(\(await params\)\.cari\);/);
+  assert.match(sayfa, /await tipKapisi\(`\/panel\/tedarikciler\/\$\{encodeURIComponent\(adres\)\}`, \{ admin: true \}\)/);
+  assert.match(sayfa, /<KapaliEkran path=\{`\/panel\/tedarikciler\/\$\{encodeURIComponent\(adres\)\}`\}/);
+  assert.match(sayfa, /const g = supplierAtAddress\(groups, adres\);\s+if \(!g\) notFound\(\);\s+if \(g\.slug !== adres\.toLowerCase\(\)\) redirect\(supplierHref\(g\.slug\)\);/);
 });
 
 test("seed: başlangıç faturaları tedarikçi tedarikçi toplanır, fatura kaybolmaz", () => {

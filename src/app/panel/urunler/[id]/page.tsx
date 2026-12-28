@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { KapaliEkran, tipKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
+import { adresParcasi } from "@/lib/adres-parcasi";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
 import { ALL_BRANCHES, anaParaSubesi, tillBranches, tumuMu } from "@/lib/branches";
 import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
@@ -113,16 +114,17 @@ async function RecipeContent({
   searchParams: PageProps<"/panel/urunler/[id]">["searchParams"];
 }) {
   await requireAdmin("isletme");
+  const { id } = await params;
+  const adres = adresParcasi(id);
   // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kart kapalı (site eşitlemesi de
   // başlamaz)
-  const kapali = await tipKapisi(`/panel/urunler/${encodeURIComponent((await params).id)}`, { admin: true });
+  const kapali = await tipKapisi(`/panel/urunler/${encodeURIComponent(adres)}`, { admin: true });
   if (kapali) {
-    return <KapaliEkran path={`/panel/urunler/${encodeURIComponent((await params).id)}`} baslik={<PageHeader path="/panel/urunler" title="Reçete kartı" />} kart={kapali} />;
+    return <KapaliEkran path={`/panel/urunler/${encodeURIComponent(adres)}`} baslik={<PageHeader path="/panel/urunler" title="Reçete kartı" />} kart={kapali} />;
   }
   // laffogato.net menüsü en çok beş dakikada bir (Ürünler sayfasıyla aynı kural; sayfa beklemez, yalnız sitenin kalem
   // açma duyurusu panelin kopyasında yokken bekler: "Sitede aç ve bağla" ilk açılışta da görünür)
   await syncSiteMenuForPage(after);
-  const { id } = await params;
   const sp = await searchParams;
   // Şube listesi modele bağlı değil: modelle aynı anda okunur (G1-2; önceden ürünün okumalarından sonra sırayla bekleniyordu)
   const branchListP = listBranches();

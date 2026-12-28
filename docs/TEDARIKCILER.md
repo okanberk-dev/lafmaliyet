@@ -425,7 +425,8 @@ eşleşir. Ad karşılaştırmasında büyük / küçük harf, Türkçe ı/i, fa
   kuralı. Faturalar'daki toplamlar, dökümler, "N tedarikçi" sayısı ve Gelir-gider'in mal alışı satırları adla kalır.
 - Sayfa adresi grubun anahtarından üretilir (`sutas`, `cagdas-kahve`); çakışırsa sonuna sayı eklenir. Kartsız
   grubun anahtarı adlarının en küçüğüdür (tarihe bakılmaz, her ekran aynı adresi bulur); daha küçük anahtarlı bir ad
-  katılınca adres değişir, eski adres yenisine yönlenir.
+  katılınca adres değişir, eski adres yenisine yönlenir. Tedarikçinin adıyla yazılmış adres de (`marina süt aş`) kendi
+  sayfasına yönlenir.
 
 ## Dosyalar
 

@@ -21,7 +21,7 @@ import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 
 import { yardimSekmeBasligi } from "../baslik";
 import { buildFaq } from "../faq-build";
-import { HelpFaq, HelpFaqFallback } from "../faq-search";
+import { HelpFaq } from "../faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, type KasaHelp } from "../kasa-metni";
 import { MagazaYardim, magazadaAcik, yardimMagazasi } from "../magaza-yardim";
 import { RoutineSteps } from "../routine-steps";
@@ -164,9 +164,7 @@ async function StaffHelpContent() {
       <Card>
         <CardHeader icon={<Info />} title={m.nasil} description={m.nasilAciklama} />
         <CardContent>
-          <Suspense fallback={<HelpFaqFallback groups={faq} metin={ortak?.arama} />}>
-            <HelpFaq groups={faq} metin={ortak?.arama} />
-          </Suspense>
+          <HelpFaq groups={faq} metin={ortak?.arama} />
         </CardContent>
       </Card>
     </div>
