@@ -9,7 +9,9 @@ import { isReadOnlyStatement } from "./retry";
  * birkaç kez yazabilir; üçüncü sorguda düşerse ilk ikisi kalmıştır. Ortak istemcinin başarılı her yazımı (okuma dışındaki
  * sorgu, tamamlanan işlem) o eylemin izine geçer; iz boşsa ve düşen sorgu veritabanına ulaşmadıysa ya da geri çevrildiyse
  * hiçbir şeyin yazılmadığı kesindir. Kuşkuda "yazıldı" sayılır: ileti o zaman yalnız "yapılmış olabilir" der. İşlemin
- * içindeki sorgular ayrı ayrı sayılmaz (geri alınabilirler), işlemin tamamlanması sayılır. Test: tests/uyari-eylem.test.ts
+ * içindeki sorgular ayrı ayrı sayılmaz (geri alınabilirler), işlemin tamamlanması sayılır. Siteye giden yazım da ize geçer
+ * (src/server/site-link.ts › signedSiteFetch): fiyat önce sitede değişir, panelin kaydı ondan sonra düşebilir.
+ * Test: tests/uyari-eylem.test.ts, tests/uyari-site-yazimi-db.test.ts
  */
 export interface YazimIzi {
   yazildi: boolean;
@@ -27,7 +29,8 @@ export function izleyerek<T>(iz: YazimIzi, fn: () => T): T {
   return depo.run({ iz, ust: depo.getStore() }, fn);
 }
 
-function isaretle(): void {
+/** Eylem bir şey yazdı (ya da yazmış olabilir); veritabanı dışına yazan da bunu çağırır */
+export function isaretle(): void {
   for (let h = depo.getStore(); h; h = h.ust) h.iz.yazildi = true;
 }
 

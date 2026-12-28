@@ -18,6 +18,7 @@ import { KodluMetin } from "../src/components/ui/kodlu-metin";
 import { KopyaKutusu, KopyalaDugmesi, KOPYALANDI_MS } from "../src/components/ui/uyari-kopyala";
 
 import { zamanla } from "./helpers/canli-sahnesi";
+import { htmlText } from "./helpers/html-metin";
 import { sahne, sahteOrtam, type SahteOrtam } from "./helpers/kanca-sahnesi";
 
 const P101 = "Kaydedilmedi: panel veritabanına ulaşamıyor (aylık kullanım hakkı doldu). Önceki kayıtlarınız duruyor. (P-101)";
@@ -210,7 +211,7 @@ test("Kopyala: metni panoya alır, istek göndermez, 'Kopyalandı' 2 sn; alınam
     const s = sahne(KopyalaDugmesi, { kod: "P-900" as const, kayit: "483920", an: new Date("2026-12-28T11:32:00Z") });
     acilanlar.push(s);
     const dugme = () => s.tek((e) => e.type === "button", "düğme");
-    const yazisi = () => renderToStaticMarkup(dugme()).replace(/<[^>]+>/g, "");
+    const yazisi = () => htmlText(renderToStaticMarkup(dugme()));
     assert.equal(yazisi(), "Kopyala");
     (dugme().props.onClick as () => void)();
     await bekle();
@@ -254,7 +255,8 @@ test("bildirimde panoya alınamayan metin kartın içinde kutuda çıkar", async
     const t = k.liste[0];
     assert.equal(t.title, baslik);
     assert.ok(isValidElement(t.description) && t.description.type === KopyaKutusu, baslik);
-    assert.match(renderToStaticMarkup(t.description).replace(/<[^>]*>/g, " ").replace(/ +/g, " "), new RegExp(`^ *${aciklama.replace(/[()]/g, "\\$&")} .*satır 1`));
+    const gorunen = htmlText(renderToStaticMarkup(t.description));
+    assert.ok(gorunen.startsWith(aciklama) && gorunen.slice(aciklama.length).includes("satır 1"), gorunen);
     assert.deepEqual([t.duration, dugmesi(t.action)?.kod], [Infinity, "P-101"]);
     toast.dismiss();
     await bekle();
@@ -265,7 +267,7 @@ test("kod satır sonunda bölünmez, metin değişmez; kutuda uzun satır kesilm
   sayfa("tr");
   const ciz = (metin: string) => renderToStaticMarkup(h(KodluMetin, { metin }));
   assert.equal(ciz(P900("114207")), P900("114207").replace(/ (\(P-900, kayıt 114207\))$/, ' <span class="whitespace-nowrap">$1</span>'));
-  assert.equal(ciz(P900("114207")).replace(/<[^>]*>/g, ""), P900("114207"));
+  assert.equal(htmlText(ciz(P900("114207"))), P900("114207"));
   // Hata kaydının satırı ve arama ipucu: kod cümlenin başında ya da ortasında
   assert.equal(ciz("P-900 · kayıt 1, 2"), '<span class="whitespace-nowrap">P-900</span> · kayıt 1, 2');
   assert.equal(ciz("Sonunda yazar: (P-900, kayıt 483920). Yapıştırın."), 'Sonunda yazar: <span class="whitespace-nowrap">(P-900, kayıt 483920)</span>. Yapıştırın.');
