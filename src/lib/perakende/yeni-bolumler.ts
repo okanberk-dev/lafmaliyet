@@ -35,11 +35,14 @@ export function yeniAdKat(l: readonly YeniAd[], ad: string): { liste: readonly Y
   return { liste: [...l, { id, ad }], id };
 }
 
-/** Sunucunun artık bildiği adlar listeden çıkar: geçici kimlik → bölüm */
-export function yeniAdlariCoz(l: readonly YeniAd[], kayitli: readonly { id: number; ad: string }[]): { kalan: readonly YeniAd[]; numaralar: Map<number, number> } {
+/**
+ * Sunucunun artık bildiği adlar listeden çıkar: geçici kimlik → bölüm. `yanitlar`: sunucunun ada verdiği bölüm; numaralı bölümün adı
+ * bu arada değiştiyse adından bulunmaz
+ */
+export function yeniAdlariCoz(l: readonly YeniAd[], kayitli: readonly { id: number; ad: string }[], yanitlar: ReadonlyMap<number, number> = new Map()): { kalan: readonly YeniAd[]; numaralar: Map<number, number> } {
   const numaralar = new Map<number, number>();
   for (const x of l) {
-    const b = adiylaBul(kayitli, x.ad);
+    const b = adiylaBul(kayitli, x.ad) ?? kayitli.find((k) => k.id === yanitlar.get(x.id));
     if (b) numaralar.set(x.id, b.id);
   }
   return { kalan: numaralar.size ? l.filter((x) => !numaralar.has(x.id)) : l, numaralar };

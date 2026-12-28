@@ -22,10 +22,12 @@ import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { NUMARA_YOK } from "@/lib/perakende/bolum-numarasi";
 import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import type { DenemeNotu } from "@/lib/perakende/deneme-uyarisi";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
+import { yerAnahtari } from "@/lib/perakende/sayim-acma";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -39,7 +41,7 @@ import { denemeNotuOku, denemeUyarisiOku } from "@/server/perakende/deneme-uyari
 import { sayimYeri } from "@/server/perakende/ic-depo";
 import { rafNotuOnerileri, sayimRafNotuVar } from "@/server/perakende/raf-notlari";
 import { sayilmayanNotlari, unutulanOkutmalar } from "@/server/perakende/sayilmayan-satir";
-import { sayimBolumAdlari } from "@/server/perakende/yer-bolumleri";
+import { bolumNumaralari } from "@/server/perakende/yer-bolumleri";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
@@ -145,10 +147,10 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   );
   if (belge.durum === "sayiliyor" || belge.durum === "taslak") {
     const depoId = yer?.id ?? null;
-    const [bolumler, yazilmayan, adlar] = await Promise.all([
+    const [bolumler, yazilmayan, numaralar] = await Promise.all([
       belgeninBolumleri(kisi, belge.id, k.sube.id, ["sayim"]),
       beklenenGorur(k.me.role) ? yazilmayanOkutmalar(kisi, belge.id, k.sube.id) : null,
-      sayimBolumAdlari(kisi, k.sube.id, depoId, k.dil),
+      bolumNumaralari(kisi, k.sube.id, depoId === null ? [] : [depoId]),
     ]);
     // Raf düğmeleri yalnız kolaylık: okunamazsa ekran düğmesiz açılır
     const raflar = bolumler ? [] : await rafNotuOnerileri(kisi, belge.id).catch(() => []);
@@ -174,7 +176,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
             dosyadan={belge.acilis && belge.durum === "sayiliyor" && beklenenGorur(k.me.role)}
             {...(bolumler ? { bolumler } : {})}
             {...(raflar.length ? { raflar } : {})}
-            yer={{ depoId, ...adlar }}
+            yer={{ depoId, numaralar: numaralar[yerAnahtari(depoId)] ?? NUMARA_YOK }}
           />
         </div>
       </DilKoku>

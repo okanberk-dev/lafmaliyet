@@ -11,9 +11,8 @@ import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { bolumSayimiMetni } from "@/lib/perakende/magaza-bolum-sayimi-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 
-import { BolumListesi, type SecilecekBolum } from "./bolum-secici";
+import { BolumListesi, type SecilecekBolum, type YeniBolumler } from "./bolum-secici";
 import { Uyari } from "./sayim-bitir";
-import type { BolumAdlari } from "./yeni-bolum";
 
 /*
  * Bölüm sayımının okutma ve Bitir parçaları (docs/MAGAZA-STOK.md › Bölüm sayımı). Sayan yalnız bölüm adlarını, durumlarını ve kendi
@@ -34,7 +33,7 @@ export function BolumSorusu({
   bolumler,
   sonlar,
   aradan,
-  adlar,
+  yeni,
   eklenebilir,
   onSec,
 }: {
@@ -43,8 +42,7 @@ export function BolumSorusu({
   sonlar: readonly number[];
   /** Uzun aradan sonra yeniden soruluyor */
   aradan: boolean;
-  /** Yeni bölüm ve ad düzeltme */
-  adlar?: BolumAdlari;
+  yeni?: YeniBolumler;
   /** Yerin sayımda olmayan bölümleri */
   eklenebilir?: readonly SecilecekBolum[];
   onSec: (id: number) => void;
@@ -59,7 +57,7 @@ export function BolumSorusu({
         </h2>
         <p className="mt-1 text-sm text-ink-soft">{aradan ? m.aradan : m.soruAciklama}</p>
       </div>
-      <BolumListesi dil={dil} bolumler={bolumler} sonlar={sonlar} bolumsuzYok {...(adlar ? { adlar } : {})} {...(eklenebilir ? { eklenebilir } : {})} onSec={(id) => id !== null && onSec(id)} />
+      <BolumListesi dil={dil} bolumler={bolumler} sonlar={sonlar} bolumsuzYok {...(yeni ? { yeni } : {})} {...(eklenebilir ? { eklenebilir } : {})} onSec={(id) => id !== null && onSec(id)} />
     </section>
   );
 }

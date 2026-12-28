@@ -176,6 +176,11 @@ export function okutmaYeri(b: { tur: string; depoId: number | null; hedefDepoId:
   return sayimYeri(b) ?? (depo === null ? null : { yer: depo });
 }
 
+/** Okuturken yeni bölüm açılabilen belge: sayım (Mağaza da) ve iç depoya mal kabul */
+export function yeniBolumAlirMi(b: { tur: string; depoId: number | null }): boolean {
+  return b.tur === "sayim" || (b.tur === "mal_kabul" && b.depoId !== null);
+}
+
 /** Tamamla'da "Hangi bölümden aldınız?" sorulan belge: depodan stok çıkışı ve depodan Mağaza'ya transfer */
 export function bolumdenAliyorMu(b: { tur: string; depoId: number | null; hedefDepoId: number | null }): boolean {
   return b.depoId !== null && (b.tur === "cikis" || (b.tur === "transfer" && b.hedefDepoId === null));

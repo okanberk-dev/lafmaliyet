@@ -3,9 +3,8 @@ import "server-only";
 import { and, eq, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { rafNotuOnerileriSec, type AdliBolum } from "@/lib/perakende/bolum-adi";
 import type { BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
-import { depoUrunleri } from "@/lib/perakende/depo-bolumu";
+import { depoUrunleri, yeniBolumAlirMi } from "@/lib/perakende/depo-bolumu";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE } from "@/lib/perakende/ic-depo";
 import { magazaDagilimi } from "@/lib/perakende/magaza-bolumleri";
@@ -17,14 +16,13 @@ import { UserError } from "@/server/user-error";
 
 import { bolumSayimiMi, sayimaBolumKat } from "./bolum-sayimi";
 import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari, verilenNumaralar, type BulunanBolum } from "./depo-bolumu";
-import { rafNotuAdlari } from "./raf-notlari";
 import { ayrilanNumaralar } from "./sayim-topla";
 import { barkodlariEsle, belgeKapisi, belgeKilitle, kisiKapisi, subeKapisi, type Exec, type StokKisisi } from "./stok-belgesi";
 import { yeriKilitle, yerlerde, yerSubesiniKilitle, type Yer } from "./yer";
 
 /**
  * Yerin (Mağaza ya da iç depo) kayıtlı bölüm adları sayım açarken ve sayarken (docs/MAGAZA-STOK.md › Bölüm adları): son sayım
- * günleri, eski raf notlarından öneriler, sayarken yazılan yeni ad ve Mağaza'nın bölümler sayfası. Sayana (`stok.say`) giden hiçbir
+ * günleri, numaraları, eklenen yeni bölüm ve Mağaza'nın bölümler sayfası. Sayana (`stok.say`) giden hiçbir
  * yanıtta adet yoktur
  */
 
@@ -170,31 +168,9 @@ export async function magazaBolumuVar(kisi: StokKisisi, subeId: string, db: DB =
   return !!r;
 }
 
-/** Yerde daha önce yazılmış raf notlarından bölüm olabilecek adlar (`stok.say`), yer başına */
-export async function bolumOnerileri(kisi: StokKisisi, subeId: string, depoIds: readonly number[], db: DB = getDb()): Promise<Record<string, string[]>> {
-  kisiKapisi(kisi, "stok.say");
-  const sube = await subeKapisi(db, kisi, subeId, false);
-  const yerler = yerlerOf(sube, depoIds);
-  const bolumler = await depolarinBolumleri(db, sube.id, yerler);
-  const out: Record<string, string[]> = {};
-  for (const yer of yerler) {
-    const l = rafNotuOnerileriSec(await rafNotuAdlari(db, sube.id, yer), bolumler.filter((x) => x.depoId === yer));
-    if (l.length) out[yerAnahtari(yer)] = l;
-  }
-  return out;
-}
-
-/** Okutma ekranının adları (`stok.say`): yerin arşivdekiler dahil bölümleri ve bu sayımın notları dışında raf notlarından öneriler */
-export async function sayimBolumAdlari(kisi: StokKisisi, subeId: string, yer: Yer, dil: string, db: DB = getDb()): Promise<{ adlar: AdliBolum[]; oneriler: string[] }> {
-  kisiKapisi(kisi, "stok.say");
-  const sube = await subeKapisi(db, kisi, subeId, false);
-  const [adlar, notlar] = await Promise.all([depolarinBolumleri(db, sube.id, [yer], dil), rafNotuAdlari(db, sube.id, yer)]);
-  return { adlar: adlar.map((x) => ({ id: x.id, ad: x.ad, ...(x.arsiv ? { arsiv: true } : {}) })), oneriler: rafNotuOnerileriSec(notlar, adlar) };
-}
-
 /**
- * Yeni bölüm adı (`stok.say`): sayım açarken ve sayarken. Aynı ad varsa odur, arşivdeyse geri gelir, yoksa eklenir; kaç kez
- * gelirse gelsin tek bölümdür. `belgeId`: süren sayım; bölüm sayımına ad da katılır. Barkod olarak bilinen kod ad olmaz
+ * Yeni bölüm (`stok.say`): sayımda ve iç depoya mal kabulde, belge açarken ya da okuturken seçilen "4. bölüm". Aynı ad ya da numara
+ * varsa odur, arşivdeyse geri gelir, yoksa eklenir; kaç kez gelirse gelsin tek bölümdür. `belgeId`: süren belge; bölüm sayımına ad da katılır. Barkod olarak bilinen kod ad olmaz
  */
 export async function yeniBolumEkle(kisi: StokKisisi, subeId: string, yer: Yer, yazilan: string, belgeId: number | null = null, db: DB = getDb()): Promise<BulunanBolum> {
   kisiKapisi(kisi, "stok.say");
@@ -203,7 +179,7 @@ export async function yeniBolumEkle(kisi: StokKisisi, subeId: string, yer: Yer, 
   return db.transaction(async (tx) => {
     await yerSubesiniKilitle(tx, sube.id, yer);
     const belge = belgeId === null ? null : await belgeKilitle(tx, belgeId, sube.id);
-    if (belge && (belge.tur !== "sayim" || belge.depoId !== yer)) throw new UserError(magazaHata.tr.belge.yok);
+    if (belge && (!yeniBolumAlirMi(belge) || belge.depoId !== yer)) throw new UserError(magazaHata.tr.belge.yok);
     if (belge && !(OKUTMAYA_ACIK_DURUMLAR as readonly string[]).includes(belge.durum)) throw new UserError(magazaHata.tr.belge.kapali);
     if ((await yeriKilitle(tx, sube.id, yer)).arsivlendiAt) throw new UserError(DEPO_ARSIVDE);
     const kod = okutmaBarkodu(yazilan);

@@ -3,6 +3,7 @@
 // - bölümsüz depoda ve Mağaza'da hazır bölümler: 5 + 4 = 9, ikincisi yeniden sayılıp 3 çıkarsa 8; seçilmeyen öneri kaydedilmez;
 // - verilmiş numara (arşivdeki, adı değişen) yeniden önerilmez; ad değişince okutmalar eşleşmeye devam eder;
 // - iki telefon ve çevrimdışı iki kişi aynı numarayı eklerse tek bölüm olur, okutma kaybolmaz;
+// - iç depoya mal kabulde bölüm açarken ve okuturken aynı yoldan eklenir, stok üstüne eklenir;
 // - toplanmamış eski sayımların numaraları yeni sayıma önerilmez: eski sayımın adedi toplanır, değişmez.
 //
 // BOLUM_SECIMI_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi geçici
@@ -20,6 +21,7 @@ import postgres from "postgres";
 
 import { bolumOnayBulgulari, onayiHesapla } from "../src/lib/perakende/bolum-onayi";
 import { HAZIR_BOLUM, numaraliBolum, siradakiNumaralar } from "../src/lib/perakende/bolum-numarasi";
+import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { yerAnahtari } from "../src/lib/perakende/sayim-acma";
 import { okutmaGonderimiSemasi } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
@@ -275,6 +277,47 @@ describe("bölümü sistem adlandırır, sayan seçer, veritabanında", { skip: 
     } finally {
       await db.update(s.branches).set({ features: MAGAZA.features }).where(eq(s.branches.id, SUBE));
     }
+  });
+
+  // ---------------------------------------------------------------- Mal kabul
+
+  /** Deponun (null: Mağaza) mal belgesi; `giris` değilse stok çıkışı */
+  const malAc = async (yer: Yer, bolum?: number, giris = true) => {
+    const { id } = await b.belgeAc(kisi.mudur, SUBE, { ...(giris ? { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Raf" } : { tur: "cikis", neden: "hasar" }), ...(yer === null ? {} : { depo: yer }), ...(bolum === undefined ? {} : { bolum }) }, db);
+    await erkenAc(id);
+    return id;
+  };
+
+  test("bölümsüz iç depoya mal kabul: hazır bölüm açarken, sıradaki okuturken seçilir; stok üstüne eklenir, iki telefonun adı tek bölümdür", async () => {
+    const havlu = await urunAc();
+    assert.deepEqual(await oneriler(depo), ["1. bölüm", "2. bölüm", "3. bölüm"]);
+    const bir = await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "1. bölüm", null, db);
+    const id = await malAc(depo, bir.id);
+    await okut(id, havlu, 5, 10);
+    const iki = await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "2. bölüm", id, db);
+    await okut(id, havlu, 4, 11, iki.id);
+    // İnternet yokken seçilen bölüm adıyla gelir
+    await okut(id, havlu, 1, 12, "3. bölüm", "telefon-otieno-1");
+    await okut(id, havlu, 1, 13, "3. bölüm", "telefon-atieno-2");
+    await b.belgeyiTamamla(kisi.mudur, id, db, null, null, [havlu]);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    assert.equal(await hal(havlu, depo), "1. bölüm 5, 2. bölüm 4, 3. bölüm 2 = 11");
+    const ikinci = await malAc(depo, bir.id);
+    await okut(ikinci, havlu, 3, 20);
+    await b.belgeyiTamamla(kisi.mudur, ikinci, db, null, null, [havlu]);
+    assert.equal(await kasa.uygula(ikinci), "uygulandi");
+    assert.equal(await hal(havlu, depo), "1. bölüm 8, 2. bölüm 4, 3. bölüm 2 = 14", "mal kabul yerine geçmez, ekler");
+  });
+
+  test("Mağaza'ya mal kabul ve depodan çıkış bölüm eklemez: adla gelen okutma yazılır, bölüm açılmaz", async () => {
+    const havlu = await urunAc();
+    for (const id of [await malAc(null), await malAc(depo, undefined, false)]) {
+      const x = await okut(id, havlu, 1, 10, "1. bölüm");
+      assert.deepEqual(await okutma(x), { bolum: "1. bölüm", bolumId: null });
+      const yer = (await belgeOku(id)).depoId;
+      await assert.rejects(yb.yeniBolumEkle(kisi.personel, SUBE, yer, "1. bölüm", id, db), { message: magazaHata.tr.belge.yok });
+    }
+    assert.deepEqual([await bolumler(null), await bolumler(depo)], [[], []]);
   });
 
   // ---------------------------------------------------------------- Toplanmamış eski sayımlar

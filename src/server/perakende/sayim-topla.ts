@@ -188,7 +188,7 @@ export async function ayrilanNumaralar(db: Exec, subeId: string, yerler: readonl
   for (const yer of (await toplanabilirYerler(db, subeId)).filter((x) => yerler.includes(x))) {
     const [hepsi, bolumler, numaralar] = await Promise.all([sayimlariOku(db, subeId, yer), depolarinBolumleri(db, subeId, [yer]), verilenNumaralar(db, subeId, [yer])]);
     const { once, adlar, isaretli } = baslangicOf(hepsi, bolumler, numaralar.get(yer) ?? [], (n) => numaraliBolum("tr", n));
-    out.set(yer, hepsi.flatMap((x) => (isaretli(x) && !once.has(x.id) ? (bolumNumarasi(adlar.get(x.id) ?? "") ?? []) : [])));
+    out.set(yer, hepsi.flatMap((x) => (isaretli(x) && !once.has(x.id) ? (bolumNumarasi(adlar.get(x.id) ?? "") ?? []) : [])).sort((a, b) => a - b));
   }
   return out;
 }
