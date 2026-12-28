@@ -91,7 +91,7 @@ export interface FisMetinleri {
   uygulandi: string;
   urunAdet: (urun: number, adet: number) => string;
   okutmaYok: string;
-  bilinmeyenVar: Sayi;
+  bilinmeyenVar: (kod: number, adet: number) => string;
   urunler: string;
   urun: string;
   nitelik: string;
@@ -354,7 +354,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     uygulandi: "Kasa uyguladı",
     urunAdet: (u, a) => `${tr(u)} ürün, ${tr(a)} adet`,
     okutmaYok: "Henüz okutma yok",
-    bilinmeyenVar: (n) => `${tr(n)} bilinmeyen barkod`,
+    bilinmeyenVar: (n, a) => `${tr(n)} bilinmeyen barkod (${tr(a)} adet)`,
     urunler: "Ürünler",
     urun: "Ürün",
     nitelik: "Nitelik",
@@ -661,7 +661,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     uygulandi: "Applied by the till",
     urunAdet: (u, a) => `${cogul(u, "product", "products")}, ${cogul(a, "unit", "units")}`,
     okutmaYok: "No scans yet",
-    bilinmeyenVar: (n) => cogul(n, "unknown barcode", "unknown barcodes"),
+    bilinmeyenVar: (n, a) => `${cogul(n, "unknown barcode", "unknown barcodes")} (${cogul(a, "unit", "units")})`,
     urunler: "Products",
     urun: "Product",
     nitelik: "Details",

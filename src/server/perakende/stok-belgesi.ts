@@ -1845,12 +1845,12 @@ export interface BelgeBasligi {
 }
 
 export interface BelgeOzeti extends BelgeBasligi {
-  okutma: number;
-  urun: number;
-  bilinmeyen: number;
-  /** Toplamı sıfırın üstünde kalan ürün ve toplam adet (geri alınan düşülmüş; KP-49 listeleri: "3 ürün, 24 adet") */
+  /** Okutma ekranının özetiyle aynı tanım (`sayimToplamlariOf`): adedi sıfırın üstünde kalan ürün, bilinmeyenler dahil toplam adet, */
   netUrun: number;
   adet: number;
+  /** ürüne bağlanmamış farklı barkod ve onların adedi */
+  bilinmeyen: number;
+  bilinmeyenAdet: number;
   /** Yalnız `stok.onay` sahibinin yanıtında: belge kapandıktan sonra gelip yazılmayan okutma var */
   yazilmayanVar?: boolean;
 }
@@ -1978,27 +1978,14 @@ export async function belgeleriListele(kisi: StokKisisi, subeId: string, secenek
     db.select({ n: count() }).from(t).where(where),
   ]);
   const o = s.magazaStokOkutmalari;
-  const sayilar = rows.length
-    ? await db
-        .select({
-          belgeId: o.belgeId,
-          okutma: sql<number>`count(*)::int`,
-          urun: sql<number>`count(distinct ${o.urunId})::int`,
-          // bilinmeyenSayisi ile aynı koşul: geri alma olayı da geri alınmış asıl olay da sayılmaz. Seçimde sütun tablosuz
-          // yazılır; alt sorgudaki "id" g'ninki olmasın diye dıştaki tablo adıyla
-          bilinmeyen: sql<number>`count(*) filter (where ${o.urunId} is null and ${o.geriAlinan} is null and not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id))::int`,
-        })
-        .from(o)
-        .where(inArray(o.belgeId, rows.map((r) => r.id)))
-        .groupBy(o.belgeId)
-    : [];
-  const byBelge = new Map(sayilar.map((x) => [x.belgeId, x]));
-  // Ürün başına net toplam (okutma ve geri alma birlikte): sıfırın üstünde kalan ürün sayısı ve adetlerin toplamı
+  // Ürün ya da bilinmeyen barkod başına net toplam (okutma ve geri alma birlikte), sıfırın üstünde kalanlar
   const netler = rows.length
     ? ((await db.execute(sql`
-        select belge_id as "belgeId", count(*) filter (where n > 0)::int as "netUrun", coalesce(sum(n) filter (where n > 0), 0)::bigint as "adet"
-        from (select ${o.belgeId} as belge_id, ${o.urunId} as urun_id, sum(${o.adet}) as n from ${o} where ${inArray(o.belgeId, rows.map((r) => r.id))} and ${o.urunId} is not null group by 1, 2) x
-        group by belge_id`)) as unknown as { belgeId: number; netUrun: number; adet: string | number }[])
+        select belge_id as "belgeId", count(urun_id)::int as "netUrun", sum(n)::bigint as "adet", (count(*) - count(urun_id))::int as "bilinmeyen", coalesce(sum(n) filter (where urun_id is null), 0)::bigint as "bilinmeyenAdet"
+        from (
+          select ${o.belgeId} as belge_id, ${o.urunId} as urun_id, sum(${o.adet}) as n from ${o} where ${inArray(o.belgeId, rows.map((r) => r.id))}
+          group by 1, 2, case when ${o.urunId} is null then coalesce(${o.barkodNorm}, ${o.barkod}) end having sum(${o.adet}) > 0
+        ) x group by belge_id`)) as unknown as { belgeId: number; netUrun: number; adet: string | number; bilinmeyen?: number; bilinmeyenAdet?: string | number }[])
     : [];
   // Önceki sayımların toplamasında okutma yoktur: adetleri satırlarında
   const toplamalar = rows.filter(toplamaMi).map((r) => r.id);
@@ -2011,11 +1998,10 @@ export async function belgeleriListele(kisi: StokKisisi, subeId: string, secenek
   return {
     belgeler: rows.map((r) => ({
       ...baslik(r, adlar, depolar, bolumler),
-      okutma: byBelge.get(r.id)?.okutma ?? 0,
-      urun: byBelge.get(r.id)?.urun ?? 0,
-      bilinmeyen: byBelge.get(r.id)?.bilinmeyen ?? 0,
       netUrun: Number(byNet.get(r.id)?.netUrun ?? 0),
       adet: Number(byNet.get(r.id)?.adet ?? 0),
+      bilinmeyen: Number(byNet.get(r.id)?.bilinmeyen ?? 0),
+      bilinmeyenAdet: Number(byNet.get(r.id)?.bilinmeyenAdet ?? 0),
       ...(beklenenGorur(kisi.role) ? { yazilmayanVar: yazilmayanVar(r.kasaBildirimleri?.yazilmayan?.cihazlar) } : {}),
     })),
     toplam: Number(n),

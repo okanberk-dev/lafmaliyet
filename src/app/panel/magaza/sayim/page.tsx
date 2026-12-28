@@ -155,7 +155,7 @@ async function Icerik() {
                     </p>
                     <p className="mt-0.5 text-xs text-ink-mute">
                       <Zaman iso={b.acildi} yerel={k.yerel} />
-                      {b.toplanan ? null : ` · ${m.sayilanUrun(b.urun)}`}
+                      {b.toplanan ? null : ` · ${m.sayilanUrun(b.netUrun)}`}
                     </p>
                     {b.yazilmayanVar ? (
                       <p className="mt-0.5 text-xs text-warn" data-yazilmayan-var="">

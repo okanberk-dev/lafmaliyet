@@ -302,6 +302,25 @@ describe("mağaza stok belgesi, incelemenin bulguları, veritabanında", { skip:
     await b.belgeyiIptalEt(ana, t.id, "Test bitti", db);
   });
 
+  test("listenin sayıları detayınkidir: bilinmeyen barkod okutma değil kod sayar, adedi toplama girer; geri alınan ürün sayılmaz", async () => {
+    const sube = "malindi";
+    const okutmalar = () => {
+      const yanlis = olay({ barkod: "8680000000020" });
+      return [olay({ barkod: "8680000000013", adet: 4 }), olay({ barkod: "4444444444444", adet: 6 }), olay({ barkod: "4444444444444", adet: 1 }), olay({ barkod: "3333333333333", adet: 2 }), yanlis, olay({ barkod: "8680000000020", adet: -1, geriAlinan: yanlis.id })];
+    };
+    for (const [i, ac] of ([{ tur: "mal_kabul", kaynakTur: "duzeltme", not: "Deneme" }, { tur: "sayim", kapsam: "tam" }] as const).entries()) {
+      const m = await b.belgeAc(ana, sube, ac, db);
+      assert.deepEqual((await gonder(sube, m.id, okutmalar(), `telefon-liste-${i}`)).reddedilen, []);
+      const satir = (await b.belgeleriListele(ana, sube, {}, db)).belgeler.find((x) => x.id === m.id)!;
+      const { ozet } = await b.sayimDurumu(ana, m.id, sube, { turler: ["sayim", "mal_kabul"] }, db);
+      assert.deepEqual(ozet, { urun: 1, adet: 13, okutma: 4, bilinmeyen: 2 });
+      assert.deepEqual([satir.netUrun, satir.adet, satir.bilinmeyen, satir.bilinmeyenAdet], [ozet.urun, ozet.adet, ozet.bilinmeyen, 9], ac.tur);
+      await b.belgeyiIptalEt(ana, m.id, "Deneme bitti", db);
+      const iptal = (await b.belgeleriListele(ana, sube, {}, db)).belgeler.find((x) => x.id === m.id)!;
+      assert.deepEqual([iptal.netUrun, iptal.adet, iptal.bilinmeyen], [1, 13, 2], "iptal edilince de");
+    }
+  });
+
   test("kapalı belgeye aynı cihazın yinelenen gönderimi işlem geçmişine bir satır; başka cihaz ayrı satır", async () => {
     const a = await b.belgeAc(ana, "nairobi", { tur: "cikis", neden: "hasar" }, db);
     await gonder("nairobi", a.id, [olay({ barkod: "8680000000020" })]);

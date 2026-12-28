@@ -123,8 +123,8 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
           </div>
           <p className="mt-1 text-sm text-ink-mute [overflow-wrap:anywhere]">{fisAltSatiri(b, tur, dil)}</p>
           <p className="mt-0.5 text-xs text-ink-mute">
-            <Zaman iso={b.acildi} yerel={yerel} /> · {b.netUrun > 0 ? fm.urunAdet(b.netUrun, b.adet) : fm.okutmaYok}
-            {b.bilinmeyen > 0 ? ` · ${fm.bilinmeyenVar(b.bilinmeyen)}` : ""}
+            <Zaman iso={b.acildi} yerel={yerel} /> · {b.adet > 0 ? fm.urunAdet(b.netUrun, b.adet) : fm.okutmaYok}
+            {b.bilinmeyen > 0 ? ` · ${fm.bilinmeyenVar(b.bilinmeyen, b.bilinmeyenAdet)}` : ""}
           </p>
           {b.gercekOldu ? (
             <p className="mt-0.5 text-xs text-ink-mute">
