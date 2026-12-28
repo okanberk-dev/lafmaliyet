@@ -1,5 +1,6 @@
 // Kapının provasında internetteki yabancı (deneme.mjs `kapi`): tek adresten çok bağlantı açar, ilerletmeden tutar, kapananı yeniden açar.
 // kullanım: node saldirgan.mjs <tls|paket> <adet> <sn> <traefik>. `tls`: TLS kurar ve susar; `paket`: geçerli ilk paketi de gönderir, parolada susar
+// Kapının uydurma sertifikası NODE_EXTRA_CA_CERTS ile tanınır (deneme.mjs › kapta)
 import net from "node:net";
 import tls from "node:tls";
 
@@ -23,7 +24,7 @@ function ac() {
     setTimeout(ac, 100);
   });
   s.once("data", () => {
-    const c = tls.connect({ socket: s, servername: "veri.deneme.test", rejectUnauthorized: false }, () => kip === "paket" && c.write(Buffer.concat([uzunluk, govde])));
+    const c = tls.connect({ socket: s, servername: "veri.deneme.test" }, () => kip === "paket" && c.write(Buffer.concat([uzunluk, govde])));
     c.on("error", () => {});
   });
 }
