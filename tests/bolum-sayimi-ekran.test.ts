@@ -75,7 +75,7 @@ test("Bitir yalnız okutma olmayan bölümleri sorar; önce verilen yanıt seçi
 
 test("bölüm sorusu yalnız sayılan bölümleri sunar; durum kartında bitirme okutulan, sürdürme biten bölümde", async () => {
   const { BolumSorusu, SayilanBolumlerKarti, YenidenSayilacaklar } = await import("../src/components/magaza/bolum-sayimi-okut");
-  const soru = ciz(createElement(BolumSorusu, { dil: "tr", bolumler: veri.bolumler, sonlar: [], aradan: false, bekliyor: false, onSec: () => {} }));
+  const soru = ciz(createElement(BolumSorusu, { dil: "tr", bolumler: veri.bolumler, sonlar: [], aradan: false, onSec: () => {} }));
   assert.deepEqual([...soru.matchAll(/data-bolum-secenegi="([^"]+)"/g)].map((x) => x[1]).sort(), ["1", "2", "3", "4", "5"], "Bölümsüz seçenek değil");
   assert.ok(!soru.includes("data-bolum-ekle"));
   const kart = (acik: boolean) => ciz(createElement(SayilanBolumlerKarti, { dil: "en", veri, acik, bekliyor: false, onDurum: () => {}, onEkle: () => {} }));

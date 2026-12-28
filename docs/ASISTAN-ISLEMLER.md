@@ -987,7 +987,9 @@ bölümleri (24 Aralık 2026): bölüm ekranının magazaDepoBolumleriListele, m
 magazaDepoBolumuGeriAl'ı, okutma ekranında okutmanın bölümünü değiştiren magazaOkutmaBolumuDegistir, bölümler
 arası taşımanın magazaBolumdekiler ve magazaBolumTasi'sı; hızlı ayırmanın (26 Aralık 2026) magazaDepoBolumleriniEkle,
 magazaTasimadaAra, magazaBolumTasimalari ve magazaBolumTasimasininUrunleri'si. Bölüm sayımının (27 Aralık 2026)
-bolumSayimiBolumleri, bolumSayimiHicbirindeYok, bolumSayimiBastanSay ve bolumSayimindanCikar'ı. Asistan bunları da kullanmaz.
+bolumSayimiBolumleri, bolumSayimiHicbirindeYok, bolumSayimiBastanSay ve bolumSayimindanCikar'ı; sayım açarken ve sayarken
+yeni bölüm adının magazaBolumuEkle'si (Mağaza'da ve depoda); önceki sayımları toplamanın sayimToplamasiOnizle ve sayimlariTopla'sı.
+Asistan bunları da kullanmaz.
 
 **Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri
 magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul,

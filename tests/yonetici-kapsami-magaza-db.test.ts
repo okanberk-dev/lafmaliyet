@@ -425,6 +425,13 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     assert.deepEqual(raflar.ok && raflar.data.bolumler.map((x) => x.ad), ["Shelf 1"]);
     assert.ok((await bolum.magazaOkutmaBolumuDegistir(tr.data.id, { kaynakBolumId: null }, raf.data.id)).ok, "okutmaların bölümü");
     assert.ok((await bolum.magazaOkutmaBolumuDegistir(tr.data.id, { kaynakBolumId: raf.data.id }, null)).ok, "Bölümsüz'e");
+    // Mağaza'nın bölümleri: ekle, sayarken ad yaz, arşivle, geri al
+    const koridor = await bolum.magazaDepoBolumuKaydet(NAIROBI, null, { ad: "Aisle 1" });
+    assert.ok(koridor.ok, JSON.stringify(koridor));
+    const yazilan = await bolum.magazaBolumuEkle(NAIROBI, null, "AISLE 1");
+    assert.deepEqual(yazilan.ok && [yazilan.data.id, yazilan.data.durum], [koridor.data.id, "var"]);
+    assert.ok((await bolum.magazaDepoBolumuArsivle(NAIROBI, null, koridor.data.id)).ok);
+    assert.ok((await bolum.magazaDepoBolumuGeriAl(NAIROBI, null, koridor.data.id)).ok);
     // Bölümler arası taşıma: kendi deposunda; stoğu olmayan üründe ret kesindir (hiçbir şey yazılmadı)
     const icinde = await bolum.magazaBolumdekiler(NAIROBI, arka.data.id, null);
     assert.ok(icinde.ok, JSON.stringify(icinde));
@@ -467,11 +474,14 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
         ["bölüm geri al", await bolum.magazaDepoBolumuGeriAl(MOMBASA, oteki.data.id, otekiRaf.data.id)],
         ["bölümdekiler", await bolum.magazaBolumdekiler(MOMBASA, oteki.data.id, otekiRaf.data.id)],
         ["birden çok bölüm", await bolum.magazaDepoBolumleriniEkle(MOMBASA, oteki.data.id, { adlar: ["x", "y"] })],
+        ["mağazanın bölümü", await bolum.magazaDepoBolumuKaydet(MOMBASA, null, { ad: "x" })],
+        ["mağazaya birden çok bölüm", await bolum.magazaDepoBolumleriniEkle(MOMBASA, null, { adlar: ["x", "y"] })],
         ["taşımada ara", await bolum.magazaTasimadaAra(MOMBASA, "towel")],
         ["geçmiş taşımalar", await bolum.magazaBolumTasimalari(MOMBASA, oteki.data.id)],
         ["geçmiş taşımanın ürünleri", await bolum.magazaBolumTasimasininUrunleri(MOMBASA, 1)],
       ] as const)
         assert.deepEqual(r, { ok: false, error: veri.STOK_BASKA_SUBE }, `${k}: ${ad}`);
+      assert.deepEqual(await bolum.magazaBolumuEkle(MOMBASA, null, "x"), { ok: false, error: veri.STOK_BASKA_SUBE, kesin: true }, `${k}: sayarken ad`);
       assert.deepEqual(await bolum.magazaBolumTasi(MOMBASA, TASI(oteki.data.id, otekiRaf.data.id, urunler.mombasa)), { ok: false, error: veri.STOK_BASKA_SUBE, kesin: true }, `${k}: bölümler arası taşıma`);
       for (const r of [await urunEylemi.magazaRafNotlari(mombasaSayimi), await urunEylemi.magazaRafNotlariniTasi(mombasaSayimi, [urunler.mombasa]), await urunEylemi.magazaSayimRafNotlari(mombasaSayimi), await urunEylemi.magazaSayimRafNotunuDegistir(mombasaSayimi, { eski: "R1", yeni: "R2", urunIds: [urunler.mombasa] })]) assert.deepEqual([r.ok, "metin" in r && r.metin], [false, veri.BELGE_YOK], `${k}: raf notları`);
       assert.deepEqual(await belge.stokSayiminiAcilisaCevir(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılışa çevir`);

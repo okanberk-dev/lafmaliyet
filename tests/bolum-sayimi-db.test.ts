@@ -382,7 +382,7 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     await baslangic(depo.id, [{ urun, bolumler: [[x, 5], [z, 4], [w, 3]], bolumsuz: 0 }, { urun: obur, bolumler: [[z, 7]], bolumsuz: 0 }]);
     await red(b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "bolum", depo: depo.id, bolumler: [baska.bolum[0]] }, db), BOLUM_YOK);
     await red(b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "bolum", depo: depo.id }, db), magazaHata.tr.belge.kategoriEnAz);
-    await red(b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "bolum", bolumler: [x] }, db), M.depoSec);
+    await red(b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "bolum", bolumler: [x] }, db), BOLUM_YOK);
     await red(b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "tam", depo: depo.id, bolumler: [x] }, db), M.kapsam);
     await red(b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "bolum", depo: depo.id, bolumler: [x], kategoriler: ["Bath"] }, db), M.kapsam);
     const id = await sayimAc(depo.id, [x]);

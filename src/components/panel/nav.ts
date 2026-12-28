@@ -59,6 +59,7 @@ import {
   depoEkraniAcik,
   depoEkraniMi,
   MAGAZA_BOLUMLER_ARASI_YOLU,
+  MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_MAL_KABUL_YOLU,
@@ -448,7 +449,8 @@ export const NAV_TREE: NavNode[] = [
       { id: "tutarlilik", label: E.tutarlilik, href: "/panel/tutarlilik", roles: ["admin"] },
       // Mağazanın sayımı (KP-48a): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
       // "Tümü"de yok, Stok sekmelerine de girmez (treeTabs)
-      { id: "magaza-sayim", label: E.sayim, href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
+      // Mağaza'nın bölümleri menüde yok, sayım listesinden açılır: Sayım seçili görünür
+      { id: "magaza-sayim", label: E.sayim, href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"], match: [MAGAZA_BOLUMLER_YOLU] },
       // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bunlar ve Stok özeti
       { id: "magaza-mal-kabul", label: E.malKabul, href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
       { id: "magaza-stok-cikisi", label: E.stokCikisi, href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },

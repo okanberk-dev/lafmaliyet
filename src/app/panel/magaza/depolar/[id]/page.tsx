@@ -62,7 +62,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <DilKoku dil={k.dil}>
+      <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
         <div lang={k.dil}>
           {geri}
           <EmptyState icon={<Warehouse size={22} aria-hidden="true" />} title={icDepoMetinleri(k.dil).hata.yok} />
@@ -71,13 +71,13 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
     );
   }
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="flex flex-col gap-4">
         <div>
           {geri}
           <PageHeader title={`${veri.depo.ad}: ${m.baslik}`} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.aciklama}`} />
         </div>
-        <DepoBolumleri sube={k.sube.id} dil={k.dil} veri={veri} />
+        <DepoBolumleri sube={k.sube.id} dil={k.dil} okuyucu={k.okuyucu} veri={veri} />
         {!veri.depo.arsiv && veri.bolumsuz?.urun ? (
           <Suspense fallback={null}>
             <Notlar kisi={stokKisisiOf(k.me)} sube={k.sube.id} dil={k.dil} veri={veri} />

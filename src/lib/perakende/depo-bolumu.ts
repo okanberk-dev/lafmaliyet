@@ -20,7 +20,7 @@ import { aramaMetni, barkodYaz, denetimKarakteriVar, KATEGORI_AYRACI, metinYaz, 
 
 // ---------------------------------------------------------------- Sınırlar ve cümleler
 
-/** Bir depoda en çok bölüm (arşivdekiler dahil) */
+/** Bir yerde (iç depo ya da Mağaza) en çok bölüm (arşivdekiler dahil) */
 export const BOLUM_SAYISI_EN_COK = 200;
 export const BOLUM_AD_EN_COK = 40;
 /** Bölüme verilemeyen adlar: hiçbir bölümde olmayan stoğun iki dildeki adı */
@@ -34,11 +34,16 @@ const h = magazaHata.tr.depoBolumu;
 export const BOLUM_YOK = h.yok;
 export const BOLUM_ARSIVDE = h.arsivde;
 export const BOLUM_AD_VAR = h.adVar;
+export const BOLUM_AD_VAR_MAGAZA = h.adVarMagaza;
+export const BOLUM_AD_BARKOD = h.barkod;
 export const BOLUM_AD_AYRILMIS = h.adAyrilmis;
 export const BOLUM_AD_BOS = h.adBos;
 export const BOLUM_AD_UZUN = h.adUzun(BOLUM_AD_EN_COK);
 export const BOLUM_YAZDIRILAMAZ = h.yazdirilamaz;
 export const BOLUM_COK = h.cok(BOLUM_SAYISI_EN_COK);
+export const BOLUM_COK_MAGAZA = h.cokMagaza(BOLUM_SAYISI_EN_COK);
+/** `bolumAdiKarari`'nın (./bolum-adi.ts) nedeni → cümle */
+export const BOLUM_ADI_HATASI = { bos: BOLUM_AD_BOS, uzun: BOLUM_AD_UZUN, ayrilmis: BOLUM_AD_AYRILMIS, karakter: BOLUM_YAZDIRILAMAZ, barkod: BOLUM_AD_BARKOD } as const;
 export const BOLUM_DOLU = h.dolu;
 export const BOLUM_ACIK_BELGE = h.acikBelge;
 export const BOLUM_YETKI_YOK = h.yetkiYok;
@@ -154,10 +159,21 @@ export type OkutmaBolumuSecimi = z.input<typeof okutmaBolumuSemasi>;
 
 /**
  * Belgenin okutmalarının anlattığı depo: mal kabul, çıkış ve sayımda belgenin yeri; transferde hedef depo, hedef Mağaza ise
- * kaynak. Null: Mağaza (satış alanında bölüm yok)
+ * kaynak. Null: Mağaza (Mağaza'ya giren ve oradan çıkan mal bölüm söylemez; sayımı için `okutmaYeri`)
  */
 export function okutmaDeposu(b: { tur: string; depoId: number | null; hedefDepoId: number | null }): number | null {
   return b.tur === "transfer" ? (b.hedefDepoId ?? b.depoId) : b.depoId;
+}
+
+/** Sayımın yeri; `yer` boş: Mağaza. Sayım değilse null */
+export function sayimYeri(b: { tur: string; depoId: number | null }): { yer: number | null } | null {
+  return b.tur === "sayim" ? { yer: b.depoId } : null;
+}
+
+/** Okutmaları bölüm taşıyan belgenin yeri: sayımda sayılan yer (Mağaza da), öbür belgelerde `okutmaDeposu`. Null: bölüm sorulmaz */
+export function okutmaYeri(b: { tur: string; depoId: number | null; hedefDepoId: number | null }): { yer: number | null } | null {
+  const depo = okutmaDeposu(b);
+  return sayimYeri(b) ?? (depo === null ? null : { yer: depo });
 }
 
 /** Tamamla'da "Hangi bölümden aldınız?" sorulan belge: depodan stok çıkışı ve depodan Mağaza'ya transfer */
