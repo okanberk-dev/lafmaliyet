@@ -277,3 +277,10 @@ All money findings, both CI faults (403 and picture test) and the three GitHub f
 **Try in the store:** with the real device, cut Wi-Fi after sending, pay, reconnect, tap once.
 
 CHANGELOG 0.136.0 lines on K-301 and dropped connections are corrected; docs/UYARILAR.md is regenerated.
+
+## Last GitHub checks of both warning branches (open)
+
+GitHub checks on the last interim commits (28 Dec 2026, 07:12 UTC):
+
+- Panel branch, commit 9a75410f, "Tip · Lint · Test · Derleme": one failing test, "kodsuz uyarı listesi güncel: artmaz; azalınca liste de küçülür". The stored list of messages without a code does not match the code any more; if the number fell, regenerate the list, if it rose, give the new message a code.
+- Till branch, commit 980a4a07, "e2e (mağaza)": only "perakende · ekran dili · giriş" and "· kabuk" fail (locator.waitFor, 8 s). The 403 and the 500 of the earlier commit are gone. Cause not read yet.
