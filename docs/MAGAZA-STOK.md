@@ -823,7 +823,13 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   gerçekten silinecek olandır (`silinecekAdet`): depoya giden mal kayıp yazılmaz. Rakam kasanın uygulamadığı bir belgeye bağlıysa Sıfırla
   da bekler, Değiştirme beklemez. "Sıfırlanacak ürün" sayısına stoğu zaten 0 kalacak ürün girmez. Bölümlü depoda kalan mal,
   bitişte durduğu bölümde bırakılır: her bölümün payı kendi sonraki hareketlerinin sırasından çıkar (`BolumStogu.kalan`), bitişten sonra
-  girip çıkan mal sayılmaz; bölümü yazılmamış çıkış Bölümsüz'den sayılır. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
+  girip çıkan mal sayılmaz; bölümü yazılmamış çıkış Bölümsüz'den sayılır. Mal bitişten sonra hem geldi hem çıktıysa bölümlü depoda rakam da
+  bölüm bölüm çıkar (`bolumdeKalanlar`): 3. bölüme gelen, 2. bölümden çıkanın yerini tutmaz. Bir belgenin adedi bölümlere tam yazılmamışsa ya
+  da ürün bitişten sonra taşınmış veya sayılmışsa bütün depo birlikte hesaplanır; bekleyen belge varsa Sıfırla onu bekler. Bölüm sayımında
+  "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
+- **Bölüm sayımında bu soru yoktur** (`belgeSorulari` boş döner). Sayılmadan önce yer değiştirmiş ama belgesi sayımdan sonra tamamlanan mal
+  bir kez daha düşer ya da eklenir: kasa 48, 18'i depoya gitmiş, 30 sayılmış, transfer bitişten sonra tamamlanmışsa Mağaza 12 kalır. Doğru
+  sıra: önce transfer ve mal kabul tamamlanır, sonra sayılır.
 - **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
   - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
     düzeltilince geçer.

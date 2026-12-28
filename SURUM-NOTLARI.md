@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.193.0 (28 Aralık 2026)
 
-- Sayımda okutulduktan sonra tamamlanan transfer ya da mal kabul onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Yanıtınıza göre mal iki kez düşmez ya da iki kez eklenmez; her yanıtta kaç adet kalacağı yazar.
+- Tam sayımda ve kategori sayımında, okutulduktan sonra tamamlanan transfer ya da mal kabul onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Yanıtınıza göre mal iki kez düşmez ya da iki kez eklenmez; her yanıtta kaç adet kalacağı yazar. Bölüm sayımında bu soru henüz yoktur: önce transferi ve mal kabulü tamamlayın, sonra sayın.
 - "Sayımları topla", ürünü sayımdan sonra eklenen barkodları da toplar. Sayılmış mal sonradan mal kabulle de girildiyse sorar ve ikinci kez eklemez; tamamlanmamış mal kabul varsa önceden söyler. Adetlerin hangi yere yazılacağı önizlemenin başında yazar.
 - Sayımın bilinmeyen barkod listesi, ürünü artık eklenmiş barkodları gösterir. Uygulanmış sayımda "kendiliğinden eşleşir" yazmaz.
 - Mal kabul ve sayım listelerindeki ürün, adet ve bilinmeyen barkod sayıları, belgenin içindekiyle aynıdır.

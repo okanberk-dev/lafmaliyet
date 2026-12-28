@@ -130,26 +130,63 @@ async function surumAtlat(tx: Tx, b: Belge): Promise<number> {
   return ys.surum;
 }
 
+interface SonrakiMal {
+  belge: number;
+  u: number;
+  n: number;
+  bekliyor: boolean;
+}
+
+/**
+ * Bölümlü depoda bitişten sonra hem gelen hem çıkan ürünün bitişte bölümlerinde en az kaç adet olduğu. Bir belgenin adedi bölümlere
+ * tam yazılmamışsa (Bölümsüz) ya da ürün bitişten sonra bölümler arasında taşınmış veya sayılmışsa çıkan mal yeni gelen de olabilir:
+ * bütün depo birlikte hesaplanır, fazlası bırakılmaz. Bölümü olmayan yerde ve Mağaza'da boştur
+ */
+async function bolumdeKalanlar(db: Exec, b: Belge, mallar: ReadonlyMap<number, readonly SonrakiMal[]>): Promise<Map<number, number>> {
+  if (!mallar.size || b.depoId === null) return new Map();
+  const d = s.magazaDepoBolumleri;
+  const bolumler = (await db.select({ id: d.id }).from(d).where(eq(d.depoId, b.depoId))).map((x) => x.id);
+  if (!bolumler.length) return new Map();
+  const belgeler = [...new Set([...mallar.values()].flatMap((l) => l.map((x) => x.belge)))];
+  const satirlar = (await db.execute(sql`
+    select h.urun_id u, h.belge_id belge, h.bolum_id bolum, h.miktar n from magaza_stok_bolum_hareketleri h
+    where h.bolum_id = any(${dizi(bolumler)}::int[]) and h.urun_id = any(${dizi([...mallar.keys()])}::int[])
+      and (h.belge_id = any(${dizi(belgeler)}::int[]) or h.an > ${b.bittiAt!.toISOString()}::timestamptz)`)) as unknown as { u: number; belge: number | null; bolum: number; n: number }[];
+  return new Map(
+    [...mallar].map(([urunId, l]) => {
+      const kendi = satirlar.filter((x) => x.u === urunId);
+      const belgesi = (id: number) => kendi.filter((x) => x.belge === id);
+      const tam = l.every((x) => x.bekliyor || belgesi(x.belge).reduce((t, y) => t + y.n, 0) === x.n) && kendi.every((x) => l.some((y) => y.belge === x.belge));
+      const sirayla = l.flatMap((x) => belgesi(x.belge));
+      const parcalar = tam ? [...new Set(sirayla.map((x) => x.bolum))].map((id) => sirayla.filter((x) => x.bolum === id).map((x) => x.n)) : [l.map((x) => x.n)];
+      return [urunId, parcalar.reduce((t, x) => t + bitisteKalan(x), 0)];
+    }),
+  );
+}
+
 /**
  * "Sıfırla"nın rakamları: sayılmayan ürünün bitişten sonra belgeyle çıkan malı bitişte buradaydı (`bitisteKalan`), satırın `fark`ı onsuz
  * yazılır. Satırları yerinde değiştirir; `degisen`: farkı kasanın bildirdiğinden ayrılanlar. `bekler`: rakam kasanın henüz
- * uygulamadığı bir belgeye bağlı. Kodu ortak ürün değişmez: kasada hangisinin çıktığı bilinmez
+ * uygulamadığı bir belgeye bağlı. Kodu ortak ürün değişmez: kasada hangisinin çıktığı bilinmez. Bölümlü depoda mal hem gelip hem
+ * çıktıysa her bölüm kendi içinde hesaplanır (`bolumdeKalanlar`): başka bölüme gelen, çıkanın yerini tutmaz
  */
 export async function sifirlamaRakamlari(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[]): Promise<{ degisen: { urunId: number; fark: number }[]; bekler: boolean }> {
   const sayilmayan = new Map(satirlar.filter((x) => sifirlamayaGirer(x) && x.beklenen !== null).map((x) => [x.urunId, x]));
   if (!sayilmayan.size || !b.bittiAt || b.sayimBolumleri) return { degisen: [], bekler: false };
   const rows = (await db.execute(sql`
-    select m.urun_id u, m.adet n, m.bekliyor from (${yerinMallari(b)}) m
-    where m.an > ${b.bittiAt.toISOString()}::timestamptz and m.urun_id = any(${dizi([...sayilmayan.keys()])}::int[]) order by m.an, m.id`)) as unknown as { u: number; n: number; bekliyor: boolean }[];
+    select m.id belge, m.urun_id u, m.adet n, m.bekliyor from (${yerinMallari(b)}) m
+    where m.an > ${b.bittiAt.toISOString()}::timestamptz and m.urun_id = any(${dizi([...sayilmayan.keys()])}::int[]) order by m.an, m.id`)) as unknown as SonrakiMal[];
   const mallar = new Map<number, typeof rows>();
   for (const x of rows) mallar.set(x.u, [...(mallar.get(x.u) ?? []), x]);
   const ortak = mallar.size ? await subeninOrtakKodlulari(db, b.branchId) : new Set<number>();
+  const bolumde = await bolumdeKalanlar(db, b, new Map([...mallar].filter(([u, l]) => !ortak.has(u) && l.some((x) => x.n > 0) && l.some((x) => x.n < 0))));
   const degisen: { urunId: number; fark: number }[] = [];
   let bekler = false;
   for (const [urunId, l] of mallar) {
     if (ortak.has(urunId)) continue;
-    const kalan = bitisteKalan(l.map((x) => x.n));
-    if (kalan !== bitisteKalan(l.filter((x) => !x.bekliyor).map((x) => x.n))) bekler = true;
+    const kalan = bolumde.get(urunId) ?? bitisteKalan(l.map((x) => x.n));
+    // Bölümü kasa uygulayınca yazılır: karışık harekette bekleyen belge rakamı hep değiştirebilir
+    if (bolumde.has(urunId) ? l.some((x) => x.bekliyor) : kalan !== bitisteKalan(l.filter((x) => !x.bekliyor).map((x) => x.n))) bekler = true;
     if (!kalan) continue;
     const x = sayilmayan.get(urunId)!;
     x.fark = kalan - x.beklenen!;

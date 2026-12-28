@@ -461,6 +461,39 @@ describe("sayımda okutulduktan sonra tamamlanan belge, veritabanında", { skip:
     assert.deepEqual((await sorular(ikinci)).map((x) => x.id), [deneme]);
   });
 
+  test("Sıfırla bölümlü depoda sayımdan sonra başka bölüme gelen malı silmez: çıkan mal kendi bölümünden sayılır", async () => {
+    // [belgeler (bölüm sırası, işaretli adet), depoda kalan, bölümlerde kalan]; bitişte 1. bölümde 6 bekleniyor, bulunamadı
+    for (const [belgeler, kalan, bolumler] of [
+      [[[1, 4], [0, -5]], 4, [0, 4]],
+      [[[0, 4], [0, -5]], 0, [0, 0]],
+      [[[1, 4], [0, -5], [1, -3]], 1, [0, 1]],
+      // Bölümü söylenmeyen çıkış yeni gelenden de olabilir: bütün depoya bakılır
+      [[[1, 4], [null, -4]], 0, null],
+    ] as const) {
+      kasa.hareketler = [];
+      const depo = await depoAc();
+      const bol = await db.insert(s.magazaDepoBolumleri).values(["1. bölüm", "2. bölüm"].map((ad) => ({ branchId: SUBE, depoId: depo, ad }))).returning({ id: s.magazaDepoBolumleri.id });
+      const [sayilan, urun] = [await urunAc(), await urunAc()];
+      kasa.oyna(depo, sayilan, saat(1).getTime(), 3);
+      kasa.oyna(depo, urun, saat(1).getTime(), 6);
+      await db.insert(s.magazaStokBolumHareketleri).values({ branchId: SUBE, bolumId: bol[0].id, urunId: urun, islemId: randomUUID(), miktar: 6, an: saat(1) });
+      await kasa.ozet();
+      const id = await sayimAc(depo);
+      await okut(id, [[sayilan, 3, 3, bol[0].id]]);
+      await b.sayimiBitir(kisi.personel, id, db);
+      await db.update(s.magazaStokBelgeleri).set({ bittiAt: saat(4) }).where(eq(s.magazaStokBelgeleri.id, id));
+      await kasa.sonuc(id);
+      let an = 5;
+      for (const [bolum, adet] of belgeler) await uygulanan(adet < 0 ? transfer(depo, null) : malKabul(depo), [[urun, Math.abs(adet), ...(bolum === null ? [] : [bol[bolum].id])] as never], an++);
+      await onayla(id, "sifirla");
+      assert.equal(await kasa.uygula(id), "uygulandi", JSON.stringify(belgeler));
+      assert.equal(kasa.stok(depo, urun), kalan, JSON.stringify(belgeler));
+      if (!bolumler) continue;
+      const l = await db.select({ bolum: s.magazaStokBolumHareketleri.bolumId, n: sql<number>`sum(${s.magazaStokBolumHareketleri.miktar})::int` }).from(s.magazaStokBolumHareketleri).where(eq(s.magazaStokBolumHareketleri.urunId, urun)).groupBy(s.magazaStokBolumHareketleri.bolumId);
+      assert.deepEqual(bol.map((x) => l.find((y) => y.bolum === x.id)?.n ?? 0), bolumler, JSON.stringify(belgeler));
+    }
+  });
+
   test("bölümlü depoda, bitişten sonra tamamlanan ama sayılırken çoktan çıkmış mal: bölümler de sayılan adette kalır", async () => {
     const depo = await depoAc();
     const [raf] = await db.insert(s.magazaDepoBolumleri).values({ branchId: SUBE, depoId: depo, ad: "Raf A" }).returning({ id: s.magazaDepoBolumleri.id });
