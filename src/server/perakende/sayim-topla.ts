@@ -340,7 +340,7 @@ async function planKur(
   const anahtar = (belge: number, urunId: number) => `${belge}:${urunId}`;
   const satirBul = new Map(satirlar.map((x) => [anahtar(x.b, x.u), x]));
   const satirEkle = (x: Pick<(typeof satirlar)[number], "b" | "u" | "sayilan" | "ilk" | "son" | "sayilmadi" | "beklenen" | "fark" | "hareket">) => {
-    const r = { kasada_yok: false, ret: null, uygulanmadi: null, belgeler: null, hesap: null, ...x };
+    const r: (typeof satirlar)[number] = { kasada_yok: false, ret: null, uygulanmadi: null, belgeler: null, hesap: null, ...x };
     satirlar.push(r);
     satirBul.set(anahtar(x.b, x.u), r);
     return r;
