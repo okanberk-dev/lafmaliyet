@@ -171,8 +171,8 @@ değer = fark × ürünün bugünkü alış maliyeti (sayım ekranının farkın
   olduğu gibi kalır, ürün rapora girmez.
 - Rapora girmeyenler sayılır: sayılmayan (Sıfırla'nınkiler dışında), kasada karşılığı olmayan, onayda reddedilen, farkı bildirilmeyen satır.
 - Alış maliyeti girilmemiş ürünün değeri bilinmez ama farkı bilinir: "En çok kaçan ürünler" ve "Fazla çıkanlar" yönü farktan
-  okur, bu ürünler değerlilerin ardından adedine göre gelir ve değer sütununda "hesaplanamadı" yazar. Kutular bilinen değeri,
-  altında ürün ve adedi, değere girmeyen payı ("1 ürünün (2 adet) alış maliyeti yok, değeri eklenmedi") yazar; yöndeki hiçbir
+  okur, bu ürünler değerlilerin ardından adedine göre gelir; alış maliyeti sütununda "maliyet yok", değerinde "—" yazar (dosyada boş hücre).
+  Kutular bilinen değeri, altında ürün ve adedi, değere girmeyen payı ("1 ürünün (2 adet) alış maliyeti yok, değeri eklenmedi") yazar; yöndeki hiçbir
   ürünün alış maliyeti yoksa 0 yerine adet ve "alış maliyeti girilmediği için değeri hesaplanamadı". "Ürün yok" yalnız o yönde
   hiç fark yokken. Not, maliyetsiz ürünleri eksik ve fazla adediyle sayar. Dışa aktarılan dosyanın özetinde hesaplanamayan
   tutar boş hücredir, adedi ve nedeni açıklamasındadır. Alış maliyeti sonradan girilince değer de hesaplanır (bugünkü maliyet).

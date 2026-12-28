@@ -54,7 +54,6 @@ export const kacakMetin = katalog("mağazanın kaçak raporu", {
     sifirlandi: "sayılmadı, onayda sıfırlandı",
     hareket: (malKabul: string, satis: string, cikis: string) => `ay içinde mal kabul ${malKabul} · satış ${satis} · stok çıkışı ${cikis}`,
     maliyetYok: "maliyet yok",
-    degerHesaplanamadi: "hesaplanamadı",
   },
   en: {
     baslik: "Leakage report",
@@ -99,6 +98,5 @@ export const kacakMetin = katalog("mağazanın kaçak raporu", {
     sifirlandi: "not counted, set to zero at approval",
     hareket: (malKabul, satis, cikis) => `this month received ${malKabul} · sold ${satis} · removed ${cikis}`,
     maliyetYok: "no cost",
-    degerHesaplanamadi: "can't be worked out",
   },
 });

@@ -170,7 +170,7 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     // Maliyeti olmayan ürün eksik listesinde de var; kutu bilinen değeri, dışında kalan ürün ve adedi yazar
     assert.match(yazi, /3 ürün, 7 adet\. 1 ürünün \(2 adet\) alış maliyeti yok, değeri eklenmedi/);
     const eksikler = metin(/En çok kaçan ürünler[^]*?<\/table>/.exec(html)?.[0] ?? "");
-    assert.match(eksikler, /Towel[^]*Mug[^]*Pillow[^]*maliyet yok[^]*hesaplanamadı/);
+    assert.match(eksikler, /Towel[^]*Mug[^]*Pillow[^]*maliyet yok\s+—/);
     assert.match(yazi, /sayılmayan 1 ürün rapora girmedi/);
     assert.match(yazi, /satış satırı kataloğa bağlı değil \(.*LOOSE ITEM/);
     // Önceki ayın Rug'ı bu ayda yok (bu ayın sayımında sayılmadı: yalnız sayısı notta)

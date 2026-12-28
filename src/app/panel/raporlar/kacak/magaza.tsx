@@ -179,7 +179,7 @@ function MagazaSatirlari({ satirlar, y: { m, b, para } }: { satirlar: MagazaKaca
                 {l.maliyet === null ? m.maliyetYok : para.tl2(l.maliyet / ALT_BIRIM)}
               </TD>
               <TD numeric className={l.deger === null ? "text-ink-mute" : cn("font-semibold", l.deger < 0 && "text-bad")}>
-                {l.deger === null ? m.degerHesaplanamadi : tutar(para, l.deger)}
+                {l.deger === null ? "—" : tutar(para, l.deger)}
               </TD>
               <TD numeric className="text-ink-mute">
                 {l.oran === null ? "—" : b.pct(l.oran, 0)}
