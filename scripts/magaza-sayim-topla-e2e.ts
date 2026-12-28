@@ -252,6 +252,11 @@ async function main() {
     await git(s, yol);
     await s.waitForSelector("[data-sayim-topla]", { timeout: SURE });
   };
+  /** Sayım listesi satırlarıyla gelince: sayfa akıtılır, "yok" denetimi boş iskelete bakmasın */
+  const listeyiAc = async (s: Sayfa) => {
+    await git(s, SAYIM);
+    await s.waitForSelector("[data-sayim-listesi]", { timeout: SURE });
+  };
   /** Önizleme ekrandaki seçimin olunca */
   const guncel = (s: Sayfa) => s.waitForSelector("[data-sayim-topla][data-guncel]", { timeout: SURE });
   const belgeOf = async (id: number) => (await sql<{ durum: string; onaylayan_id: number | null }[]>`SELECT durum, onaylayan_id FROM magaza_stok_belgeleri WHERE id = ${id}`)[0];
@@ -330,7 +335,7 @@ async function main() {
 
     console.log("1. Aç ve önizle (yetkili, 1280, 390 ve 320 px)");
     const m = await oturumlu(v.mudur, BILGISAYAR);
-    await git(m.s, SAYIM);
+    await listeyiAc(m.s);
     await m.s.click("[data-sayimlari-topla]");
     await m.s.waitForSelector("[data-sayim-topla]", { timeout: SURE });
     denetle((await m.s.inputValue(`[data-bolum-adi='${s4}']`)) === "Section 1" && (await m.s.inputValue(`[data-bolum-adi='${s5}']`)) === "Section 2", "adlar hazır gelir: Section 1, Section 2");
@@ -356,7 +361,7 @@ async function main() {
     denetle((await sql`SELECT 1 FROM magaza_depo_bolumleri WHERE branch_id = ${SUBE}`).length === 0 && (await sql`SELECT 1 FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE} AND durum IN ('kasada', 'onaylandi')`).length === 0, "önizleme hiçbir şey yazmadı");
     for (const w of [390, 320]) {
       const t = await oturumlu(v.mudur, telefon(w));
-      await git(t.s, SAYIM);
+      await listeyiAc(t.s);
       await duzen(t.s, `Sayım listesi ${w} px`, "main");
       await ac(t.s, TOPLA);
       await duzen(t.s, `Önizleme ${w} px`, "main");
@@ -418,11 +423,12 @@ async function main() {
     denetle((await kapali(m.s, "[data-stogu-topla]")) && /already added up/.test(await metinOf(m.s, "[data-toplama-eksigi]")), "aynı sayımlar ikinci kez yazılmaz");
     denetle((await m.s.inputValue(`[data-bolum-adi='${s6}']`)) === "Section 3" && !(await m.s.evaluate((x) => !!document.querySelector(x), `[data-toplanacak-isareti='${toplam}']`)), "önceki toplamanın seçimleri gelir, toplamanın kendisi seçilmez");
     await git(m.s, BOLUMLER);
+    await m.s.waitForFunction(() => document.querySelector("main")?.textContent?.includes("Section 3"), undefined, { timeout: SURE });
     denetle(/Section 1[^]*Section 2[^]*Section 3/.test(await metinOf(m.s, "main")), "bölümler sayfasında üç bölüm");
     await sql`UPDATE magaza_depo_bolumleri SET ad = 'Window' WHERE branch_id = ${SUBE} AND ad = 'Section 1'`;
     await ac(m.s, TOPLA);
     denetle((await m.s.inputValue(`[data-bolum-adi='${s4}']`)) === "Window", "sonradan değişen ad toplama ekranında da yenidir");
-    await git(m.s, SAYIM);
+    await listeyiAc(m.s);
     denetle(new RegExp(`Total of earlier counts: #${s4}, #${s5}, #${s6}`).test(await metinOf(m.s, "main")), "listede toplama ve sayımları yazar");
     await ekran(m.s, "3-liste-1280-acik-en");
 
@@ -476,8 +482,9 @@ async function main() {
     denetle(kasaTr.stok(null, v.urunTr[0]) === 4 && kasaTr.stok(null, v.urunTr[1]) === 5, `aynı yer toplanmadı: yenisi 5, yalnız eskisinde olan 4 (${kasaTr.stok(null, v.urunTr[0])}, ${kasaTr.stok(null, v.urunTr[1])})`);
     const p = await oturumlu(v.p, telefon(390));
     await git(p.s, TOPLA);
+    await p.s.waitForURL((u) => u.pathname !== TOPLA, { timeout: SURE });
     denetle(!(await varMi(p.s, "[data-sayim-topla]")), "personel ekrana giremez");
-    await git(p.s, SAYIM);
+    await listeyiAc(p.s);
     denetle(!(await varMi(p.s, "[data-sayimlari-topla]")), "personelde düğme yok");
   } catch (e) {
     hatalar.push(e instanceof Error ? e.message : String(e));

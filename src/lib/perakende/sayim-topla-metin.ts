@@ -342,7 +342,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       urun: (n) => urunler(n),
       artan: (n, a) => `stock goes up for ${en(n)} (+${en(a)})`,
       azalan: (n, a) => `goes down for ${en(n)} (−${en(a)})`,
-      ayni: (n) => `${en(n)} stay the same`,
+      ayni: (n) => `${en(n)} ${n === 1 ? "stays" : "stay"} the same`,
       cok: (n) => `${urunler(n)} ${n === 1 ? "was" : "were"} found in more than one section and sold or received in between: the lower figure is written. To be certain, count those sections again later`,
       tek: (n, f) => `${urunler(n)} ${n === 1 ? "was" : "were"} found in one section and sold or received in between: the figure is very likely right, the real one can be up to ${parca(f)} higher`,
       sayarken: (n) => `${urunler(n)} ${n === 1 ? "was" : "were"} sold or moved while being counted: the figure can be a few pieces off. To be certain, count that section again later`,

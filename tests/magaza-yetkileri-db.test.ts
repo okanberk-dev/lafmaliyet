@@ -94,6 +94,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let d: typeof import("../src/server/perakende/ic-depo");
   let bl: typeof import("../src/server/perakende/depo-bolumu");
   let bs: typeof import("../src/server/perakende/bolum-sayimi");
+  let st: typeof import("../src/server/perakende/sayim-topla");
   let yb: typeof import("../src/server/perakende/yer-bolumleri");
   let et: typeof import("../src/server/perakende/etiket");
   let YETKI_CUMLELERI: readonly string[] = [];
@@ -179,6 +180,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     bl = await import("../src/server/perakende/depo-bolumu");
     yb = await import("../src/server/perakende/yer-bolumleri");
     bs = await import("../src/server/perakende/bolum-sayimi");
+    st = await import("../src/server/perakende/sayim-topla");
     et = await import("../src/server/perakende/etiket");
     YETKI_CUMLELERI = [DEPO_YETKI_YOK, b.STOK_YETKI_YOK, b.STOK_ONAY_YOK, b.STOK_SUBESIZ, b.STOK_BASKA_SUBE, b.BELGE_YOK, b.ACILIS_YETKI_YOK, magazaHata.tr.belge.acilis.isaretYetki, k.KATALOG_YETKI_YOK, k.KATALOG_SUBESIZ, k.URUN_BULMA_YETKI_YOK, BASKA_KATALOG];
     const yeni = async (sube: string, girdi: Parameters<typeof k.urunOlustur>[2]) => (await k.urunOlustur(kisi.ana, sube, girdi)).urun.id;
@@ -233,6 +235,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   const olay = (barkod = "8680000000013") => ({ id: randomUUID(), barkod, adet: 1, zaman: simdi() });
   const gonderim = (olaylar = [olay()]) => ({ cihaz: CIHAZ, gonderim: simdi(), olaylar });
   const IPTAL = "Yetki tablosu denemesi";
+  const TOPLAMA = { secilen: [{ belge: 987_654_321, ad: "1. bölüm" }], ayni: [], fisler: [], secilmeyen: [] };
 
   /** Nairobi'nin açık sayımı varsa yönetici iptal eder (mağazada aynı anda tek açık sayım) */
   const kapat = async () => {
@@ -478,6 +481,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "bolumTasimasininUrunleri", yap: (x) => depoyla(() => bl.bolumTasimasininUrunleri(x, "nairobi", 1)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
     ],
     "bolum-tasi": [{ ad: "bolumTasi", yap: (x) => depoyla(() => bolumTasiOrnegi(x)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } }],
+    // Yetkisi olan, bu yerde böyle bir sayım bulunmadığı için geri döner: hiçbir şey toplanmaz
+    "sayim-topla": [
+      { ad: "toplamaEkrani", yap: (x) => st.toplamaEkrani(x, "nairobi", null, { ad: (n) => `Bölüm ${n}`, dil: "tr" }), ret: { personel: b.STOK_ONAY_YOK, subesiz: b.STOK_ONAY_YOK, baska: b.STOK_BASKA_SUBE } },
+      { ad: "toplamaOnizle", yap: (x) => st.toplamaOnizle(x, "nairobi", null, TOPLAMA), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
+      { ad: "toplamayiYaz", yap: (x) => st.toplamayiYaz(x, "nairobi", null, TOPLAMA, ""), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
+    ],
     "bolum-sayimi": [
       {
         ad: "sayimBolumleriniYaz",
@@ -1128,6 +1137,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "depo-bolumleri": ["depoBolumleriniListele"],
       "bolumler-arasi": ["tasimaDepolari", "bolumdekiler", "esanlamliUrunler", "bolumTasimalari", "bolumTasimasininUrunleri"],
       "bolum-tasi": ["bolumTasi"],
+      "sayim-topla": ["toplamaEkrani", "toplamaOnizle", "toplamayiYaz"],
       "bolum-sayimi": ["sayimBolumleriniYaz", "yenidenYokYaz"],
       "bolum-sayimi-onay": ["urunleriBastanSay", "urunleriSayimdanCikar"],
       "magaza-bolumleri": ["magazaBolumleriniListele"],
