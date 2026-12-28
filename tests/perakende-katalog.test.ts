@@ -370,6 +370,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/sayilmayan-satir.ts",
     // Onaylamadan önce bakılacaklar: Bitir penceresinin örneklerinde yalnız ürünün adı, yalnız onaylayana (docs/MAGAZA-STOK.md § 11)
     "src/server/perakende/onay-noktalari.ts",
+    // Sayımdan sonra tamamlanan belgenin sorusu: yalnız ürünün adı, yalnız onaylayana (docs/MAGAZA-STOK.md § 11)
+    "src/server/perakende/sayim-belgeleri.ts",
     "src/server/actions/stok-belgesi.ts",
     // Mağazanın iç depoları: stok belgesinin kapısını ve işlem geçmişini kullanır; ürün ve katalog okumaz (yalnız depo adı,
     // kodu ve özetin depo dağılımının sayısı); Depolar sayfası ve eylemleri yalnız bu veri katmanını çağırır

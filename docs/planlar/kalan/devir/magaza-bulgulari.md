@@ -20,8 +20,9 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 
 ## Bitirmek için kalan
 
-1. Sayım düzeltmelerinin son turunun (dalda `6bd2f7b08`..`15ecb184d`) bağımsız incelemesi; çıkan bulgular önce düşen testle düzeltilir.
-2. PR'ın bütün denetimleri; tarayıcı denemeleri `scripts/magaza-sayim-topla-e2e.ts` ve `scripts/magaza-urun-e2e.ts` (son hâliyle).
+1. Bağımsız inceleme: onay sorusunun altı bulgusu (`53ff05d95`) ve depoya bekleyen mal kabul uyarısı (`1029345f2`) düzeltildi. "Sayımları topla" bölümünün
+   son turu (`6bd2f7b08`, `6fda6c725`) incelemede; bulgusu çıkarsa önce düşen testle düzeltilir.
+2. PR 677'nin bütün denetimleri; tarayıcı denemeleri `scripts/magaza-sayim-topla-e2e.ts` ve `scripts/magaza-urun-e2e.ts` (son hâliyle).
 3. Sahibin yayın onayı. Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür.
 
 ## Sahibe sorulacaklar
