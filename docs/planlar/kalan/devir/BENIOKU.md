@@ -5,7 +5,8 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 
 ## Önce
 
-1. Açık PR'lara ve dalların son commit'ine bak. Önceki oturum kapandı: dallar boştur, doğrudan sürdürülür.
+1. Açık PR'lara ve dalların son commit'ine bak. Önceki oturum kapandı: dallar boştur, doğrudan sürdürülür. Sonra [kontrol-listesi.md](kontrol-listesi.md) A bölümünü
+   baştan sona yap, B bölümünü sahibe küçük parçalar hâlinde sor; sorarken işler durmaz.
 2. Aşağıdaki sırayla git. Her işte: dalı al, ana dalı içine birleştir, farkı baştan sona oku, dosyadaki bulgulardan açık kalanları önce düşen testle düzelt,
    yazanı görmemiş ayrı bir ajana okut, PR aç, bütün denetimler yeşilken birleştir.
 3. Panelde sıradaki boş ikinci hane alınır (0.191.0, 0.192.0 …); kasada 0.137.0'dan başlar (uyarı dallarının içinde yazan 0.136.0 ve panel sürümü değiştirilir). Aynı sürümü iki iş alırsa sonra gelen artırır.
@@ -39,21 +40,26 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
 ## T39: sahibin mağazada yapacakları
 
 1. 6 numaralı sayım hâlâ açıksa bitirir ve onaylar; sayılmayanlar için "Değiştirme"yi seçer, kasanın uygulamasını bekler.
-2. Panel › Mağaza › Sayım › "Sayımları topla": toplanacak sayımları işaretler, adlarını yazar ("1. bölüm", "2. bölüm"); iki kez sayılan yere aynı adı verir.
+2. Panel › Mağaza › Sayım › "Sayımları topla" (yer: sayımların açıldığı yer, sahibin dediğine göre Depo): toplanacak sayımları işaretler, adlarını yazar ("1. bölüm", "2. bölüm"); iki kez sayılan yere aynı adı verir.
 3. Soruları yanıtlar, önizlemedeki toplam ve farka bakar, "Stoğu topla"ya bir kez basar. Kasa açıksa en geç 20 dakikada uygulanır; hemen istenirse kasada
    Yönetim › Stok › "Panelden belgeleri al" yarım dakika arayla iki kez.
 4. Birkaç ürünün rafını önizlemeyle karşılaştırır. Yanlış sayım varsa çıkarıp yeniden toplar; kasa uygulayana kadar iptal edebilir.
 
-## T40: kasa 0.136.0 (bitti), mağazada denenecek
+## T40: kasa 0.136.0 (bitti), mağazada denenecek (sırası: [kontrol-listesi.md](kontrol-listesi.md) B)
 
 Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikada, en eskiden başlayarak gider; uzun kesintide patronun telefonuna haber gelir;
 "Gönder" hemen ve tek günü yollar; telefonda "Reddedilenleri gördüm" ve gün sonu fotoğraf kartı.
 
-## Sahibe sorulacaklar (hiçbiri işi durdurmaz)
+## Sahibin yanıtları (28 Aralık) ve kalan tek soru
 
-1. Mağazanın 4, 5 ve 6 numaralı sayımları Mağaza için mi Depo için mi açıldı; 4 ve 5 "Değiştirme" ile mi "Sıfırla" ile mi onaylandı? (T39'un önizlemesi de sorar.)
-2. Veritabanı kapanınca haber hangi e-postaya gitsin? Öneri: kendi adresi, günde en çok bir.
-3. Taşımadan sonra yedeğin bir kopyası sunucunun dışında nerede dursun?
+1. **Sayımların yeri:** 4, 5 ve 6 numaralı sayımlar **Depo'nun içindeki üç ayrı bölümdür** (sahip doğruladı). Toplama ekranı adları sırayla hazır getirir
+   ("1. bölüm", "2. bölüm", "3. bölüm"); sahip gerçek adlarını sonra kendisi yazar. Sayım belgesinin yerinde "Depo" değil "Mağaza" yazıyorsa toplamadan önce
+   sahibe söylenir. **Kalan soru:** 4 ve 5 "Değiştirme" ile mi "Sıfırla" ile mi onaylandı? Belgede yazar, önizleme de sorar; işi durdurmaz.
+2. **Veritabanı kapanınca haberin adresi:** sahip verdi. Depo herkese açık olduğu için adres burada yazmaz: Vercel'de panelin `KESINTI_EPOSTA` değişkeninde
+   (yalnız canlı). Onu okuyan kod henüz yok, T38'in panel payıyla gelir ([uyari-sozlesme.md](uyari-sozlesme.md) P2): günde en çok bir e-posta; değişken boşsa hiçbir şey gitmez.
+3. **Sunucu dışındaki yedek:** sahip öneriyi kabul etti: panelin bugün de kullandığı **özel Vercel Blob deposu**. Panelin otomatik günlük yedeği oraya zaten yazılır
+   (docs/YEDEK.md § 13) ve Coolify sunucusunun dışındadır; yeni hizmet ve ek ücret gerekmez. Taşımadan sonraki sabah oraya yeni bir yedeğin düştüğü ve açıldığı
+   görülür. Coolify'ın kendi günlük yedeği sunucuda ayrıca durur. Panelin tamamı taşınınca da bu kopya Vercel Blob'da kalır; panel oradan silinmeden önce yeni yeri sahibe sorulur.
 
 ## Taşıma için hazır olanlar (T43)
 
