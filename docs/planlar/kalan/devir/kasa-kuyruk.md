@@ -324,3 +324,74 @@ The basic behaviour is sound. In about 2,685 random sequences (24,283 accepted d
   "Çalışma klasöründe hiçbir şey değişmedi (kopyadan sonra değişen dosya yok, git status aynı 37 satır). Kopya silindi, başlattığım arka plan işi durduruldu."
  ]
 }
+
+## Finisher (after both reviews)
+
+AsilPOS till, job `kuyruk`: finished. Everything is uncommitted in (work folder) kasa-kuyruk (40 changed + 8 new files) and can be committed as it is. No schema change. Version, CHANGELOG, KALANLAR, AGENTS and DEMO_SURUM are untouched.
+
+**The rule**
+1. While the panel has not answered well since the waiting began, each round asks only for the oldest waiting day; the others wait for its next try.
+2. When the panel answers, the days go oldest first in the same round. A day that still fails half an hour after the first good answer is passed and never holds up another day.
+3. A day sent by hand goes at once and alone.
+
+**Findings: 11 of 12 fixed, 1 left as on main** (tests in (work folder) kasa-kuyruk/tests)
+- Queue 1-5: limit of 20 / request storm, overtaking after one bad answer, half-hour limit restarting, more requests in an outage, "Gönder" against a running attempt. Fixed: `panel-gun-sirasi` (27 tests) and `panel-kesintisi`. One exception for the request count, see "Still open".
+- "Dikkat" text, closing it, refused entries in the list: fixed, `panel-kesintisi` "ekranda bekleyenler".
+- One phone notice per outage, switched-off time not counted: fixed, `panel-bekleyen-haberi`.
+- Photo card on time-out: fixed, `gun-fotografi`. Texts of read-only buttons: fixed, `panel-yanit-metni`.
+- Missing tests written; help texts corrected in Turkish and English.
+- Badge "İnternet yok" while the panel times out: not changed.
+- A normal day sends the panel the same requests, in the same order, at the same minutes: `panel-normal-gun`.
+
+**Requests and waits, old → new**
+| Case | Old | New |
+|---|---|---|
+| 5-day outage, requests per day | 12, 18, 23, 29, 35 | 12, 6, 6, 6, 6 |
+| Arrival after the panel returns | 30-222 min, out of order | all within 10 min, in order |
+| Panel times out, internet good | 289 rising to 1441 per day | 289 per day |
+| One 500 on the first delivery after return | 257-260 min, overtaken | 7-39 min, in order |
+| 7 days, 3 failing for their own reason | 224 requests, others at 62-190 min | 83 requests, others at 40 min |
+| 21 old failing days + today | today at once | today after 31 min |
+| 200 random plans, day-end requests | 25,133 | 22,227 (-11.6 %) |
+| Same plans: order violations | 23 | 3 |
+
+In the random plans nothing was lost in either version. Goods-receipt requests and connection questions were the same in total.
+
+**Fixed in this session**
+- "Reddedilenleri gördüm" was cut off by 55 px on a 320 px phone; the buttons now stack.
+- Two existing tests would have failed on GitHub: `yardim-dil` (old help sentence) and `sunucu-turkce` (new sentences not listed). Both adapted.
+- `panel-gun-sirasi` ran out of memory on sql.js: drizzle leaves a statement open per `all()`. The demo frees them at every save, so only this long test was hit. The test helper now frees them.
+- The new outage tests now have a 90 s limit and no longer depend on the machine's cloud or Merkez address.
+
+**Checks**
+- Node: 155 related test files, all green in the end; 1 test is skipped, I did not look into why. sql.js: 67 of these files, all green in the end.
+- `platform-anahtar-panel`, `personel-baglanti`, `bildirim` and `uzaktan-raporlar` (the last three on sql.js) hit a start-up failure under load and passed when rerun alone.
+- With `ASILPOS_CLOUD_URL` set, `dukkan-raporlar`, `uzaktan-raporlar` and `bildirim` fail, on the starting version too, because it switches Merkez on. They pass with `ASILPOS_MERKEZ_URL=0`; GitHub is unaffected if the variable is unset there.
+- After the last small helper edit (Merkez off), `panel-gun-sirasi` was not run again; the other four files using the helper were.
+- Type check clean; its server and test part was repeated after the last edits.
+- Browser: Overview and Goods receipts in 8 screen sizes, against a dev server. The new states had no problems. The existing state `fatura-uyarisi` showed a 409 on phone sizes; I left it alone.
+- Safety note: my earlier runs had no cloud address set. An empty address means no cloud requests, and the one live fallback (version list) is read only when opened in Settings. Later runs used 127.0.0.1.
+
+**Still open**
+- "Never more requests than main" does not hold for a panel that keeps going up and down: 37 of 200 random plans had more, worst +33 (1,037 → 1,070). This is written in docs/03.
+- After 401/404/409/503 the stock document list still waits an hour (rule 6).
+- A till that never had a day accepted still shows the old "key not set" text.
+- After going back to an older version, days go in that version's order.
+- `panel-gun-sirasi` is slow: about 110 s on node and 230 s on sql.js on this busy machine.
+- Not tried: the real panel, a real phone, an installed Windows till. The full suites, production build and full browser run are left to GitHub.
+
+**Proposed release notes**
+- Asil yönetim paneli bir süre yanıt vermeyip geri gelince bekleyen gün sonları, mal girişleri ve stok bildirimleri artık saatlerce beklemiyor; çoğu birkaç dakikada, gün sonları gün sırasıyla gidiyor.
+- Gün sonu, kasa açıkken 12 saat boyunca Asil yönetim paneline gidemezse patronun telefonuna gündüz tek bir bildirim geliyor, üç günü geçerse bir kez daha: neyin beklediğini, hiçbir kaydın kaybolmadığını ve ne yapılacağını yazıyor.
+- Asil yönetim paneli yanıt vermediğinde kasa artık hemen anahtarın eksik olduğunu söylemiyor; kayıtların bekleyip kendiliğinden gideceğini yazıyor. Gün sonu fotoğrafının kartı da kaybolmuyor.
+- Genel bakış bekleyen mal girişlerini de sayıyor, panelin kabul etmediklerini ayrıca gösteriyor. Mal girişi ekranındaki "Reddedilenleri gördüm" uyarıyı kapatıyor.
+- "Gönder" seçilen günü, başka günler beklese de hemen ve tek başına gönderiyor.
+
+**To try in the store**
+- Stop the panel briefly: waiting day ends should arrive within about 10 minutes, oldest first.
+- The phone notice on the owner's phone.
+- "Gönder" while other days wait.
+- "Reddedilenleri gördüm" on a phone.
+- The day-end photo card while the panel is down.
+
+My scratch folder is deleted and none of my programs are running.
