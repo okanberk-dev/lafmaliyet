@@ -1268,7 +1268,7 @@ Yöneticide asistan açıkken Asistan sekmesi eklenir, hücre sayısı aynı kal
 Perakende şubede Bugün'de "Bugün kafede" kartı ve Bar ekranı düğmesi yok; sağ sütunun başında **Bugün mağazada** kartı
 (şubenin dilinde) ve Sayım düğmesi: süren sayım (personelin işi), taslak mal kabul sayısı; yalnız `stok.onay` sahibine onay
 bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı sayısı (yalnız geri alınmamış en az bir okutması olan taslak; boş açılıp
-bırakılan çıkış sayılmaz: `okutmasiVar`, zille aynı koşul) ve az kalan ürün sayısı, kasanın son özetinin anıyla (§15 › Az kalan haberi). Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
+bırakılan çıkış sayılmaz: `okutmasiVar`, zille aynı koşul) ve az kalan (§15 › Az kalan haberi) ve Mağaza'da eksiye düşen (§15) ürün sayısı, kasanın son özetinin anıyla. Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
 götürür; iş yoksa "Süren sayım ya da taslak belge yok". Sonda bugünün vardiyası. Para, beklenen ve fark yok. Veri katmanının
 `magazaGunu`'su yalnız sayı ve kimlik döner (okutmanın yalnız varlığına bakar; fiyat yok); sayanın yanıtında yetkilinin alanları ve sorgusu
 yok. Şubesiz kişide, "Tümü"de, kafede ve stoğu kapalı mağazada kart yok ve mağaza tablosuna sorgu gitmez. Yabancı para birimli
@@ -1492,6 +1492,19 @@ Mağaza başına **bir** satır ("3 ürün az kaldı · Nairobi"), ürün başı
   ([STOK-DEFTERI.md](STOK-DEFTERI.md) › Azalan stok).
 - **Testler:** `tests/az-kalan-haberi.test.ts` (numara, sözler, kutu), `tests/az-kalan-haberi-db.test.ts`
   (`AZ_KALAN_TEST_DATABASE_URL`: kasanın özeti gerçek yolundan; Bugün, zil, e-posta, asistan, kafe, sorgu günlüğü).
+
+### Mağaza'da eksiye düşen ürün
+
+Satış hep Mağaza'dan düşer: kasa satış hareketine yer yazmaz. Stoğu yalnız iç depoda olan ürün satılınca Mağaza eksiye iner, kasa
+satışı durdurmaz. Toplam artı kaldığı için "Tümü" görünümünün "Eksiye düşen" sayacı ve az kalan haberi bunu göstermez. Söyleyen yerler:
+
+- **Bugün'ün mağaza kartı**, yalnız `stok.onay` sahibine: kaç ürün, kaçı iç depoda (`src/server/perakende/magaza-eksi.ts`), kasanın son
+  **gerçek** özetinin anıyla; Stok özeti'nin Mağaza ve "Eksiye düşen" listesini açar. Deneme özeti haber olmaz (deneme satışları silinir).
+- **Stok özeti**, hangi yer seçili olursa olsun sarı uyarı: aynı liste ve iç depoda adedi olan ürün varsa Depo transferi bağlantısı. Deneme
+  sekmesinde kendi özetinin sayısı.
+
+Kural tek yerde: `src/lib/perakende/magaza-eksi.ts` (Mağaza = toplam − iç depolar). İç depolar kapalıysa ya da dağılım bilinmiyorsa toplamla,
+listenin gösterdiği gibi. Kasadan yeni istek yok; zil satırı yok. Testler: `tests/magaza-eksi.test.ts`, `tests/gecis-stok-db.test.ts`.
 
 ### Listeyi indir
 

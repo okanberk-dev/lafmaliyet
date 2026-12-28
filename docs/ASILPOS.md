@@ -1673,6 +1673,24 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
 - "Tümü"nün geçiş günü yalnız ana para birimindeki kasalardan okunur: yabancı para birimli şubenin günü kafelerin ay ekranını
   oynatmaz (`src/server/data/dataset.ts`).
 
+### Geçiş günü ve mağazanın stoğu
+
+Geçiş günü stoğu değiştirmez ve satışı durdurmaz: satış Mağaza'dan düşer, orada yoksa eksiye iner ([MAGAZA-STOK.md › Mağaza'da
+eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)). Stoğu açık mağazada onay penceresi (Şube işlemleri ve "Şubeyi AsilPOS'a
+geçir" sihirbazı) gün seçilirken bu yüzden uyarır; gün kaldırılırken uyarı yoktur:
+
+| Uyarı | Ne zaman | Açık onay |
+|---|---|---|
+| Mağaza'nın stoğu 0 | Kasanın son özetinde Mağaza'da stoğu olan ürün yok; özetin anı ve iç depodaki adet yazılır | ister |
+| Kasa stok durumunu henüz bildirmedi | Hiç özet yok | ister |
+| Sayım onay bekliyor | `incelemede` sayım var (zilin kuralı); numarasıyla | ister |
+| Kasa hâlâ deneme kipinde | Kasanın son bildirimi denemeden ([MAGAZA-STOK.md › Deneme sürerken uyarı](MAGAZA-STOK.md#deneme-sürerken-uyarı)): denemede kapanan günler panele gelmez | istemez |
+
+Açık onay kutusu işaretlenmeden Kaydet kapalıdır; gün yasaklanmaz, sunucu ayrıca denetlemez. Okunan özet: deneme özeti varsa o (gerçek özet
+gelince silinir), yoksa gerçeği. Kafede ve stoğu kapalı mağazada uyarı da sorgu da yoktur. Kural `src/lib/asilpos/gecis-stok.ts`, okuyan
+`src/server/perakende/gecis-stok.ts`, çizen `src/components/sube-islemleri/gecis-stok.tsx`. Testler: `tests/gecis-stok.test.ts`,
+`tests/gecis-stok-db.test.ts` (`GECIS_STOK_TEST_DATABASE_URL`).
+
 ### Şubeler (çok şube, 27 Kasım 2026)
 
 Her fiziksel şubenin kendi AsilPOS kasası olabilir (sahibin kararı, 27 Kasım 2026). Kasa kütükten: Ayarlar › Şubeler'de
