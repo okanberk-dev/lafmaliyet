@@ -414,6 +414,7 @@ test("kaydedilen ileti veritabanının adresini, e-postayı ve anahtarı taşım
   assert.equal(jobMessage(olagan), olagan);
   assert.equal(jobMessage("x".repeat(900))?.length, 500);
   assert.equal(jobMessage(undefined), null);
+  assert.equal(jobMessage(null), null, "iletisiz biten iş");
   const runs = readFileSync(join(process.cwd(), "src/server/jobs/runs.ts"), "utf8");
   assert.equal(runs.split("message: jobMessage(outcome.message)").length, 3, "iki yazma yeri de süzer");
 });

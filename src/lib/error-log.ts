@@ -187,8 +187,8 @@ export function redactText(raw: string): string {
 }
 
 /** Günlük işin kaydedilen iletisi (Ayarlar › Günlük işler): ulaşılamayan sunucunun adresi, e-posta ve anahtar ekrana çıkmaz */
-export function jobMessage(message: string | undefined): string | null {
-  return message === undefined ? null : redactText(message).slice(0, 500);
+export function jobMessage(message: string | null | undefined): string | null {
+  return message == null ? null : redactText(message).slice(0, 500);
 }
 
 /** Tek satırlık kısa metin: temizlenir, boşluklar sadeleşir, kısaltılır */
