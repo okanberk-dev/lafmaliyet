@@ -1232,6 +1232,28 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual(ozetle(o, p), [4, 4, 7, null]);
   });
 
+  test("kasada olmayan ürünün malına seçilmeyen sayımda verilen yanıt, seçilen sayımların sorusunu cevaplamaz", async () => {
+    const [p, q, r] = await urunAc(3, { createdAt: dk(-100) });
+    kasa.oyna(null, q, dk(1).getTime(), 3);
+    kasa.oyna(null, r, dk(1).getTime(), 1);
+    kasa.bilinmeyen.add(p);
+    // Köşe'de 4 p; sonra gelen 5'i Raf'ta sayıldı, girişi onaydan önce tamamlandı
+    const bir = await say([[p, 4], [q, 3]], 10);
+    const iki = await saySirali([[p, 5, 60], [r, 2, 60.1]], 61);
+    kasa.bilinmeyen.clear();
+    const fis = await mal([[p, 5], [r, 1]], 70);
+    await yanitla(iki, fis, true);
+    await onayla(iki);
+    const uc = await say([[q, 3]], 100);
+    await kasa.ozet();
+    assert.equal(kasa.stok(null, p), 5);
+    const sonuc = async (l: Parameters<typeof onizle>[0], c: Cevap) => ozetle(await onizle(l, c), p);
+    const secili = [[bir, "Köşe"], [uc, "Vitrin"]] as const;
+    assert.deepEqual([await sonuc(secili, { fisler: [[fis, "gelen"]] }), await sonuc(secili, { fisler: [[fis, "yerine"]] })], [[4, 4, 9, null], [-1, -1, 4, null]]);
+    // O sayım da seçilirse yanıtı geçerlidir
+    assert.deepEqual(await sonuc([[bir, "Köşe"], [iki, "Raf"], [uc, "Vitrin"]], { ayni: [[bir, iki, "ayri"]], fisler: [[fis, "gelen"]] }), [4, 4, 9, null]);
+  });
+
   test("onayda 'çoktan çıkmıştı' denen belgenin o sayımda bulunmayan ürünü: sorulmamış gelen malla karışırsa en azı yazılır", async () => {
     const { id: depo } = await (await import("../src/server/perakende/ic-depo")).depoKaydet(kisi.mudur, SUBE, { ad: "Orta depo" }, db);
     const [p, q, r] = await urunAc(3, { createdAt: dk(-100) });
