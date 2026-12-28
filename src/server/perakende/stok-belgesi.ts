@@ -85,6 +85,7 @@ import {
   type SuzgecSayilari,
 } from "@/lib/perakende/sayim-onay";
 import { gerekenIsaretler, isaretKaydi, isaretlerTamam, type BitirNoktalari, type OnayNoktalari, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
+import { yanitBekleyen } from "@/lib/perakende/sayim-belgeleri";
 import { gorunenStokKodu, stokKoduAnahtari, StokKoduEslemesi, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_DURUMLARI, stokGizli, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
 import { BOLUM_YOK, bolumdenAliyorMu, bolumKimligiMi, bosalacakBolumler, okutmaBolumuSemasi, okutmaYeri, type OkutmaBolumuSecimi } from "@/lib/perakende/depo-bolumu";
@@ -126,6 +127,7 @@ import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
 import { maliyetGorur } from "./katalog";
 import { magazayiGorur, type MagazaKisisi } from "./kisi";
 import { bitirNoktalari, onayNoktalariOku } from "./onay-noktalari";
+import { yanitlariTazele } from "./sayim-belgeleri";
 import { rafIsaretiniOynat } from "./raf-yeri";
 import { gecUygulananiIsaretle, toplamaBilgisi, toplamaOnayiniHazirla, toplamaSatirRakami, toplamayiOnayla, type ToplamaBilgisi, type ToplamaSatirRakami } from "./sayim-topla";
 import { kasayaSigmaz } from "./stok-kasa-cikti";
@@ -1663,7 +1665,7 @@ export async function saymayaDevam(kisi: StokKisisi, belgeId: number, db: DB = g
  * Açılış sayımı mağazanın ilk sayımıdır: bu arada başka sayım uygulandıysa (geri çekilmiş sayımın geç "uygulandı"sı) onaylanmaz,
  * düz sayıma döner (yeni sürüm; okutmalar ve kasanın farkı kalır), yetkili bunu görüp yeniden onaylar (`ACILIS_DUZE_DONDU`).
  * Onaylamadan önce bakılacaklar (./onay-noktalari.ts) `bakilan` ile işaretlenmiş olmalı; işaret gördüğü sürümle birlikte geçer,
- * sürümsüz işaret sayılmaz. Onay nereden gelirse gelsin bu denetimden geçer. Bölüm sayımının denetimi ve satırlarının son hali
+ * sürümsüz işaret sayılmaz; sayımdan sonra tamamlanan belgelerin soruları yanıtlanmış olmalı (./sayim-belgeleri.ts). Onay nereden gelirse gelsin bu denetimden geçer. Bölüm sayımının denetimi ve satırlarının son hali
  * `bolumOnayiniHazirla`'da (./bolum-sayimi.ts); `bolum` onaylayanın yanıtları
  */
 export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null; bakilan?: unknown; bolum?: BolumOnayGirdisi }, db: DB = getDb()): Promise<EylemSonucu> {
@@ -1715,7 +1717,13 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
       await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı yeniden kasaya gitti", `${belgeEtiketi(b)}, sürüm ${b.surum}: sayım sürerken tamamlanan bir belge geri çekildi ya da kasada sonradan uygulandı, fark yeniden hesaplanacak`);
       return { hata: magazaHata.tr.belge.onay.hareketDegisti };
     }
-    const { noktalar } = await onayNoktalariOku(tx, b, satirlar, await bilinmeyenBarkodlar(tx, b.id));
+    const { noktalar, yanitEskidi } = await onayNoktalariOku(tx, b, satirlar, await bilinmeyenBarkodlar(tx, b.id));
+    if (yanitEskidi) {
+      await yanitlariTazele(tx, b);
+      await gecmiseYaz(tx, kisi, b.branchId, "Sayımda belge yanıtı düştü", `${belgeEtiketi(b)}: yanıtlanan belge geri çekildi ya da kasada uygulanmadı, beklenen kasanın bildirdiğine döndü; onay bekliyor`);
+      return { hata: BELGE_DEGISTI };
+    }
+    if (yanitBekleyen(noktalar?.sonraki)) throw new UserError(magazaHata.tr.belge.onay.belgeYaniti);
     if (!isaretlerTamam(gerekenIsaretler(noktalar, karar as SayilmayanlarKarari), typeof girdi.surum === "number" ? girdi.bakilan : null)) throw new UserError(magazaHata.tr.belge.onay.bakilmadi);
     // Onay penceresinin özetiyle aynı kural (farkOzeti): ekranın söylediği ile kaydın yazdığı aynı
     const oz = farkOzeti(satirlar, karar as SayilmayanlarKarari);
@@ -3486,7 +3494,8 @@ export async function sayimiKasayaDondur(tx: Tx, b: Belge, hedef: BelgeDurumu, k
   if (bolumSayimiMi(b)) await satirlariKur(tx, b);
   else {
     await tx.delete(sr).where(and(eq(sr.belgeId, b.id), eq(sr.sayilmadi, true)));
-    await tx.update(sr).set({ beklenen: null, fark: null, hareketGordu: null, kasadaYok: false }).where(eq(sr.belgeId, b.id));
+    // Düz sayımın belge yanıtları kasanın eski yanıtınındır; toplamanın hesabı kalır
+    await tx.update(sr).set({ beklenen: null, fark: null, hareketGordu: null, kasadaYok: false, ...(b.sayimBolumleri ? {} : { bolumHesabi: null }) }).where(eq(sr.belgeId, b.id));
   }
   const ys = await yeniSurumle(tx, b.branchId);
   await tx

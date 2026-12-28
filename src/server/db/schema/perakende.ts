@@ -612,7 +612,9 @@ export const magazaStokBelgeSatirlari = pgTable(
     uygulanmadi: text("uygulanmadi"),
     /**
      * Bölüm sayımının girdileri (docs/MAGAZA-STOK.md › Bölüm sayımı): hesabın anı, kasanın o andaki beklediği, bölüm başına
-     * okutulan ve kayıtlı. Miktar taşır: `stok.onay`'ı olmayana gitmez, okuyan sütunları adıyla seçer
+     * okutulan ve kayıtlı. Düz sayımda, sayımdan sonra tamamlanan belgelerin yanıtları (`BelgeHesabi`,
+     * src/lib/perakende/sayim-belgeleri.ts): ayıran `belgeler`. Miktar taşır: `stok.onay`'ı olmayana gitmez, okuyan sütunları
+     * adıyla seçer
      */
     bolumHesabi: jsonb("bolum_hesabi").$type<BolumHesabi>(),
   },

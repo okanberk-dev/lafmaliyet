@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/form";
 import { bekleyenOkutma, gerekenIsaretler, gorunenNoktalar, noktaIsareti, type BitirNoktalari, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
+import { yanitBekleyen, type SonrakiBelge } from "@/lib/perakende/sayim-belgeleri";
 import { cihazEtiketi, type NoktaSuzgeci } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
@@ -30,6 +31,7 @@ export function OnayNoktalariBlogu({
   yol,
   onGor,
   isaretOf,
+  sorular,
 }: {
   noktalar: OnayNoktalari;
   /** Sayılmayanlar için seçim; Sıfırla'nın noktası yalnız o seçiliyken */
@@ -44,13 +46,15 @@ export function OnayNoktalariBlogu({
   onGor?: (suzgec: GorulenSatirlar) => void;
   /** Bölüm sayımının işaretleri ürünlere de bağlıdır (src/lib/perakende/bolum-onayi.ts) */
   isaretOf?: (ad: OnayIsareti) => string | null;
+  /** Sayımdan sonra tamamlanan belgelerin yanıtı; yazılırken seçenekler kapalı */
+  sorular?: { yanitla: (belge: number, icinde: boolean) => void; yazilan: { belge: number; icinde: boolean } | null; kapali: boolean; hata: ReactNode };
 }) {
   const m = onayNoktalariMetni[dil];
   const om = onayMetinleri(dil);
   const n = gorunenNoktalar(noktalar, karar);
   if (!n) return null;
   /** İşaret isteyen nokta yoksa kart bilgidir: uyarı rengi de simgesi de yok */
-  const uyari = gerekenIsaretler(noktalar, karar).length > 0;
+  const uyari = gerekenIsaretler(noktalar, karar).length > 0 || yanitBekleyen(n.sonraki);
   const kutu = (ad: OnayIsareti, etiket: string) => {
     const isaret = isaretOf ? isaretOf(ad) : noktaIsareti(n, ad);
     return isaret ? <Checkbox label={etiket} checked={isaretli.includes(isaret)} onChange={(e) => isaretle(isaret, e.target.checked)} className="min-h-11 py-1 font-medium" data-onay-isareti={ad} /> : null;
@@ -61,7 +65,9 @@ export function OnayNoktalariBlogu({
         {uyari ? <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" /> : null}
         {m.baslik}
       </h3>
+      {sorular?.hata}
       <ul className="flex flex-col divide-y divide-line-strong">
+        {sorular ? n.sonraki?.map((x) => <BelgeSorusu key={x.id} x={x} dil={dil} yerel={yerel} yanit={sorular.yazilan?.belge === x.id ? sorular.yazilan.icinde : x.icinde} kapali={sorular.kapali} yanitla={(icinde) => sorular.yanitla(x.id, icinde)} />) : null}
         {n.azalan ? (
           <Nokta ad="azalan" cumle={m.azalan.cumle(n.azalan.urun, n.azalan.adet)} oneri={m.azalan.oneri}>
             <Satirlar yol={yol} onGor={onGor} suzgec="azalan">
@@ -152,6 +158,43 @@ export function OnayNoktalariBlogu({
         ) : null}
       </ul>
     </section>
+  );
+}
+
+/** Ürünler okutulduktan sonra tamamlanan belge: malın sayılan adetlerde olup olmadığını yalnız onaylayan bilir, seçili gelmez */
+function BelgeSorusu({ x, dil, yerel, yanit, kapali, yanitla }: { x: SonrakiBelge; dil: SubeDili; yerel: string; yanit: boolean | null; kapali: boolean; yanitla: (icinde: boolean) => void }) {
+  const m = onayNoktalariMetni[dil].sonraki;
+  const sm = m[x.giris ? "giris" : "cikis"];
+  const fazla = x.urun - x.ornekler.length;
+  const secenek = (icinde: boolean, ad: string, aciklama: string) => (
+    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:disabled]:cursor-default has-[:focus-visible]:ring-2">
+      <input type="radio" name={`sonraki-belge-${x.id}`} checked={yanit === icinde} disabled={kapali} onChange={() => yanitla(icinde)} className="mt-1 size-5 accent-[var(--color-accent)]" data-belge-yaniti={`${x.id}:${icinde ? "evet" : "hayir"}`} />
+      <span className="min-w-0">
+        <span className="block font-medium">{ad}</span>
+        <span className="block text-ink-soft">{aciklama}</span>
+      </span>
+    </label>
+  );
+  return (
+    <li className="flex flex-col gap-2 py-3 [overflow-wrap:anywhere] first:pt-1 last:pb-0" data-onay-noktasi="sonraki" data-sonraki-belge={x.id}>
+      <p className="font-medium">
+        {m.cumle(stokBelgesiAdi(x.tur, x.id, dil), x.urun, x.adet, x.giris)} <Zaman iso={x.an} yerel={yerel} />
+      </p>
+      <ul className="flex flex-col gap-1">
+        {x.ornekler.map((o, i) => (
+          <li key={i}>{m.satir(o.ad, o, x.giris)}</li>
+        ))}
+        {fazla > 0 ? <li>{m.fazla(fazla)}</li> : null}
+      </ul>
+      <Link href={belgeYolu(x.tur, x.id)} className={cn(BAGLANTI, "self-start")} data-nokta-belgesi={x.id}>
+        {stokBelgesiAdi(x.tur, x.id, dil)}
+      </Link>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 font-medium">{m.soru}</legend>
+        {secenek(true, sm.evet, sm.evetAciklama)}
+        {secenek(false, sm.hayir, sm.hayirAciklama)}
+      </fieldset>
+    </li>
   );
 }
 

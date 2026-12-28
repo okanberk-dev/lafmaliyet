@@ -8,6 +8,7 @@ import type { BelgeTuru } from "@/lib/perakende/stok-belgesi";
 import { schema as s, type DB } from "@/server/db";
 
 import { denemedeKalanlar } from "./deneme-uyarisi";
+import { belgeSorulari } from "./sayim-belgeleri";
 import { yerdekiStok } from "./sayilmayan-satir";
 import type { Belge, Exec } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
@@ -43,7 +44,7 @@ async function oncekiKayitlar(db: Exec, b: Belge, urunler: readonly number[]): P
   const burada = sql<boolean>`(${t.tur} = 'transfer' or ${t.depoId} is not distinct from ${b.depoId}::int)`;
   const sayim = sql`(${t.tur} = 'sayim')`;
   const rows = await db
-    .selectDistinctOn([sr.urunId], { urunId: sr.urunId, id: t.id, tur: t.tur, adet: sql<number>`coalesce(coalesce(${sr.bolumHesabi}->>'duzeltilen', ${sr.bolumHesabi}->>'beklenen')::int + ${sr.fark}, ${sr.sayilan})`, an: sql<Date>`coalesce(${t.bittiAt}, ${t.onaylandiAt}, ${t.uygulandiAt})`.mapWith(t.uygulandiAt), burada, yer: d.ad })
+    .selectDistinctOn([sr.urunId], { urunId: sr.urunId, id: t.id, tur: t.tur, adet: sql<number>`coalesce(case when ${sr.bolumHesabi}->'belgeler' is null then coalesce(${sr.bolumHesabi}->>'duzeltilen', ${sr.bolumHesabi}->>'beklenen')::int + ${sr.fark} end, ${sr.sayilan})`, an: sql<Date>`coalesce(${t.bittiAt}, ${t.onaylandiAt}, ${t.uygulandiAt})`.mapWith(t.uygulandiAt), burada, yer: d.ad })
     .from(sr)
     .innerJoin(t, eq(t.id, sr.belgeId))
     .leftJoin(d, eq(d.id, t.depoId))
@@ -98,6 +99,8 @@ export interface OkunanNoktalar extends OnayBulgulari {
   onceki: ReadonlyMap<number, OncekiKayit>;
   /** Telefonla sayıldı: kart çevrimdışı okutmayı tek satırla söyler (nokta değil) */
   telefonla: boolean;
+  /** Yanıtlanmış belge sonradan geri çekildi ya da uygulanmadı: satırlar onaydan önce tazelenir */
+  yanitEskidi: boolean;
 }
 
 /** Onay bekleyen sayımın noktaları; `satirlar` belgenin bütün satırları, `bilinmeyenler` ürüne bağlanmamış bütün barkodları */
@@ -105,7 +108,8 @@ export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (O
   const onceki = await oncekiKayitlar(db, b, oncekiKaydiGereken(satirlar));
   const telefon = await belgeninTelefonlari(db, b.id);
   const yolda = await yoldakiBelgeler(db, b);
-  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar: telefon.bekleyen, yolda }), onceki, telefonla: telefon.telefonla };
+  const { belgeler: sonraki, eskidi } = await belgeSorulari(db, b);
+  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar: telefon.bekleyen, yolda, sonraki }), onceki, telefonla: telefon.telefonla, yanitEskidi: eskidi };
 }
 
 /** Bölüm sayımının onay ekranı: gösterilen ürünlerin önceki belgeleri, bekleyen telefonlar ve yoldaki belgeler; noktaları istemci hesaplar */

@@ -418,6 +418,7 @@ export const magazaHata = katalog("mağaza hataları", {
       onay: {
         karar: "Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla",
         bakilmadi: "Onaylanmadı: önce bakılması gerekenler var. Sayfayı yeniden yükleyin, “Onaylamadan önce bakın” bölümündeki kutuları işaretleyip yeniden onaylayın",
+        belgeYaniti: "Onaylanmadı: ürünler okutulduktan sonra tamamlanan bir belge var. Sayfayı yeniden yükleyin, “Onaylamadan önce bakın” bölümündeki soruyu yanıtlayıp yeniden onaylayın",
         cok: (n: number) => `Sayım ${tr(n)} satırı aşıyor: saymaya devam edip bölüm bölüm sayın`,
         hicbiriKasadaYok: "Sayılan ürünler kasada henüz yok. Kasada günü açın, birkaç dakika bekleyin, sonra “Saymaya devam” ile sayımı açıp yeniden bitirin",
         hareketDegisti: "Sayım sürerken tamamlanan bir belge sonradan değişti: sayım yeniden kasaya gitti, kasanın yanıtı gelince onaylayın",
@@ -801,6 +802,7 @@ export const magazaHata = katalog("mağaza hataları", {
       onay: {
         karar: "Choose what happens to the products that weren't counted: Keep or Set to zero",
         bakilmadi: "Not approved: some points must be checked first. Reload the page, tick the boxes under “Check before you approve” and approve again",
+        belgeYaniti: "Not approved: a document was completed after products in it were scanned. Reload the page, answer the question under “Check before you approve” and approve again",
         cok: (n) => `The count has more than ${en(n)} lines: continue counting and count section by section`,
         hicbiriKasadaYok: "The counted products are not at the till yet. Open the day on the till, wait a few minutes, then reopen the count and finish it again",
         hareketDegisti: "A document completed during the count changed afterwards: the count went back to the till, approve it once the till answers",

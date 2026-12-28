@@ -25,6 +25,9 @@ type DepoSayimi = Belge & { depoId: number };
 /** Kuralın baktığı sayım: deponun tam sayımı. Kategori, bölüm, açılış ve Mağaza sayımı bugünkü gibi */
 const bakilir = (b: Belge): b is DepoSayimi => b.tur === "sayim" && b.kapsam === "tam" && b.depoId !== null && !b.sayimBolumleri && !b.acilis;
 
+/** Sayım sürerken gelen ve çıkan mala bu kural bakar mı; deneme kipinin yanıtında gerçek belgelerin hareketi yoktur (`kasaSonucuYaz`) */
+export const sayimdaAyrilir = async (db: Exec, b: Belge): Promise<boolean> => bakilir(b) && !b.egitim && (await depolarinBolumleri(db, b.branchId, [b.depoId], "tr")).length > 0;
+
 /** Belgenin anı sayımın ilk okutmasından sonra, bitişinden önce; `x` malBelgeleri'nin takma adı */
 const sayimSurerken = (b: DepoSayimi) => sql`
     x.an > (select min(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null)

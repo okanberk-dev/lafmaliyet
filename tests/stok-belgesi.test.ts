@@ -460,6 +460,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Onaylamadan önce bakılacaklar: onay bekleyen sayımın ürünlerinin önceki belgelerini okur (yalnız okur, kendi kapısı yok:
     // yalnız fark listesi ve onay çağırır, ikisi de stok.onay ister: tests/sayim-onay-uyarilari-db.test.ts)
     "src/server/perakende/onay-noktalari.ts",
+    // Sayımda okutulduktan sonra tamamlanan belgeler ve onaylayanın yanıtı: aynı yerin belgelerini okur, incelemedeki sayımın
+    // beklenen ve farkını yazar (kapı stok.onay ve belgenin kendisi: tests/sayim-belgeleri-db.test.ts)
+    "src/server/perakende/sayim-belgeleri.ts",
     // Dosyadan açılış sayımı (KP-48c): olayları mevcut çekirdekle yazar ve dosyanın olaylarını geri alır (yalnız stok.onay,
     // yalnız sayım sürerken; kafe şubesinde kapı belgeye inmez: tests/magaza-sayim-dosya-db.test.ts) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",

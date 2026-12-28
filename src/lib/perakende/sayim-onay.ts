@@ -455,6 +455,7 @@ export type SayimEylemHatasi =
   | { kod: "karar_yok" }
   | { kod: "sifirla_olmaz" }
   | { kod: "bakilmadi" }
+  | { kod: "belge_yaniti" }
   | { kod: "hareket_degisti" }
   | { kod: "zaten_bitti" }
   | { kod: "zaten_onaylandi" }
@@ -476,6 +477,7 @@ export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   if (m === BELGE_DEGISTI) return { kod: "belge_degisti" };
   if (m === ACILIS_DUZE_DONDU) return { kod: "acilis_duze_dondu" };
   if (m === magazaHata.tr.belge.onay.bakilmadi) return { kod: "bakilmadi" };
+  if (m === magazaHata.tr.belge.onay.belgeYaniti) return { kod: "belge_yaniti" };
   if (m === magazaHata.tr.belge.onay.hareketDegisti) return { kod: "hareket_degisti" };
   // Açılış sayımına çevirmenin retleri (acilisaCevirmeHatasi, ACILIS_UYGULANMIS)
   if (/açılış sayımı|^Açılış sayımı (yalnız Mağaza|tam)/.test(m)) return { kod: "acilis_olmaz" };

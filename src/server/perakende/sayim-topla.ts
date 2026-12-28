@@ -44,6 +44,7 @@ import {
   type ToplananUrun,
   type ToplanmamaNedeni,
 } from "@/lib/perakende/sayim-topla";
+import { sayimdanOnce, type BelgeYaniti } from "@/lib/perakende/sayim-belgeleri";
 import { ACIK_SAYIM_DURUMLARI, adetleSayilir, KISI_ADI_EN_COK, okutmaBarkodu } from "@/lib/perakende/stok-belgesi";
 import { DEPO_KASA_ESKI, depoSeviyede, gunlukHatasi } from "@/lib/perakende/stok-kasa";
 import { yerToplami, type ArsivOlayi } from "@/lib/perakende/yer-toplami";
@@ -228,12 +229,13 @@ async function planKur(
   const hesapli = ilgili.filter((x) => x.bolumSayimi && !x.toplama).map((x) => x.id);
 
   const satirlar = (await db.execute(sql`
-    select r.belge_id b, r.urun_id u, r.sayilan, ${ms(sql`r.ilk_okutma`)} ilk, r.sayilmadi, r.kasada_yok, r.karar = 'ret' ret, r.uygulanmadi, ${kasaBekledi()} beklenen, r.fark, r.hareket_gordu hareket,
+    select r.belge_id b, r.urun_id u, r.sayilan, ${ms(sql`r.ilk_okutma`)} ilk, r.sayilmadi, r.kasada_yok, r.karar = 'ret' ret, r.uygulanmadi,
+      case when r.bolum_hesabi->'belgeler' is null then ${kasaBekledi()} else r.beklenen end beklenen, r.fark, r.hareket_gordu hareket, r.bolum_hesabi->'belgeler' belgeler,
       case when r.belge_id = any(${dizi(hesapli)}::int[]) then r.bolum_hesabi end hesap
     from magaza_stok_belge_satirlari r
     where r.belge_id = any(${dizi(ilgili.map((x) => x.id))}::int[]) and r.urun_id in (
       select urun_id from magaza_stok_belge_satirlari where (belge_id = any(${dizi([...bolumler.keys()])}::int[]) and not sayilmadi) or belge_id = any(${dizi(toplamalar)}::int[]))
-    order by r.urun_id`)) as unknown as { b: number; u: number; sayilan: number; ilk: number | null; sayilmadi: boolean; kasada_yok: boolean; ret: boolean | null; uygulanmadi: string | null; beklenen: number | null; fark: number | null; hareket: boolean | null; hesap: BolumHesabi | null }[];
+    order by r.urun_id`)) as unknown as { b: number; u: number; sayilan: number; ilk: number | null; sayilmadi: boolean; kasada_yok: boolean; ret: boolean | null; uygulanmadi: string | null; beklenen: number | null; fark: number | null; hareket: boolean | null; belgeler: BelgeYaniti[] | null; hesap: BolumHesabi | null }[];
   const urunler = [...new Set(satirlar.map((x) => x.u))];
   const bolumluler = ilgili.filter((x) => x.bolumlu).map((x) => x.id);
   const u = s.perakendeUrunler;
@@ -284,6 +286,13 @@ async function planKur(
     const m = { belge: x.belge, an: Number(x.an), uygulandi: Number(x.uygulandi), n: x.n, duzeltme: x.duzeltme };
     if (l) l.push(m);
     else mallar.set(x.u, [m]);
+  }
+  // Onaylayan, geç tamamlanan belgenin malı sayılırken çoktan çıkmış ya da gelmiş dedi: belge o sayımdan öncedir, ikinci kez işlemez
+  for (const x of satirlar) {
+    for (const y of x.belgeler?.filter(sayimdanOnce) ?? []) {
+      const m = mallar.get(x.u)?.find((z) => z.belge === y[0]);
+      if (m && x.ilk !== null) m.an = Math.min(m.an, Number(x.ilk));
+    }
   }
 
   // Sorular: seçilen sayımların bulduğu ürünler üstünden

@@ -6,6 +6,7 @@
  * metinler ./onay-noktalari-metin.ts.
  */
 
+import type { SonrakiBelge } from "./sayim-belgeleri";
 import { onayaGirer, sifirlamayaGirer, type OnaySatiri, type SayimCihazi } from "./sayim-onay";
 import type { BelgeTuru, SayilmayanlarKarari } from "./stok-belgesi";
 
@@ -25,6 +26,8 @@ export interface OncekiKayit {
 }
 
 export interface OnayNoktalari {
+  /** Sayılan ürünler okutulduktan sonra tamamlanan mal belgeleri: "Bu mal sayılan adetlerin içinde mi?" (./sayim-belgeleri.ts). Yanıtlanmadan onaylanmaz */
+  sonraki?: SonrakiBelge[];
   /** Stoğu onayla azalacak, daha önce sayılmış ya da belgeyle gelmiş ürün; `adet`: düşecek adet */
   azalan?: { urun: number; adet: number };
   /** Bu yerde daha önce sayılmış, stoğu onayla artacak ürün (bilgi) */
@@ -136,10 +139,11 @@ export interface OnayVerisi {
   /** Belgeye okutma gönderen, son bildiriminde bekleyeni olan telefonlar */
   telefonlar: readonly BekleyenTelefon[];
   yolda: YoldakiBelgeler;
+  sonraki?: readonly SonrakiBelge[];
 }
 
 /** Belgenin satırlarından ve okunan kayıtlardan noktalar */
-export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda }: OnayVerisi): OnayBulgulari {
+export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda, sonraki = [] }: OnayVerisi): OnayBulgulari {
   const azalan = satirlar.filter((x) => stokAzalir(x) && onceki.has(x.urunId));
   const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && yerineGecer(onceki.get(x.urunId)));
   // Artı adedi olmayan barkodun (yalnız geri alma) stoğa girmeyen malı yok
@@ -151,6 +155,7 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yol
   const karisik = gitmeyen.filter((x) => x.beklenen !== null);
   const silinecek = satirlar.filter(sifirlaSiler);
   const noktalar: OnayNoktalari = {
+    ...(sonraki.length ? { sonraki: [...sonraki] } : {}),
     ...(azalan.length ? { azalan: { urun: azalan.length, adet: azalan.reduce((n, x) => n - (x.fark ?? 0), 0) } } : {}),
     ...(artan.length ? { artan: { urun: artan.length } } : {}),
     ...(girmeyen > 0 ? { bilinmeyen: { kod: bilinmeyenler.length, adet: girmeyen } } : {}),

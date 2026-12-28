@@ -1,0 +1,110 @@
+/**
+ * Üründen sonra tamamlanan belge (docs/MAGAZA-STOK.md › Sayımdan sonra tamamlanan belge): kasa, ürünün ilk okutma anındaki stoğu
+ * bekler ve sayımın farkını o ana yazar; sonraki mal belgesi sayılan adedin üstüne işler. Belge geç tamamlandıysa mal sayılırken
+ * çoktan çıkmış ya da gelmiş olabilir: bunu yalnız onaylayan bilir. "Bu mal sayılan adetlerin içinde mi?" sorusunun yanıtı satırın
+ * beklenen adedini değiştirir.
+ *
+ * Saf: veritabanına, sunucuya ve Next'e bağlı değil. Okuyan ve yazan src/server/perakende/sayim-belgeleri.ts.
+ */
+
+/** Satırın yanıtlanmış belgesi: işaretli adet (gelen artı, çıkan eksi) ve malın sayılan adetlerin içinde olup olmadığı */
+export type BelgeYaniti = readonly [belge: number, adet: number, icinde: 0 | 1];
+
+/** Düz sayımın satırındaki `bolum_hesabi`: kasanın bildirdiği beklenen ve belgelerin yanıtları. Satırın `beklenen` ve `fark`ı yanıtlıdır */
+export interface BelgeHesabi {
+  beklenen: number;
+  belgeler: BelgeYaniti[];
+  /** Kasanın sonradan düzelttiği beklenen (stok-devir.ts) */
+  duzeltilen?: number;
+}
+
+/** `bolum_hesabi` belge yanıtlarını mı taşıyor (düz sayım), yoksa bölüm sayımının hesabı mı */
+export const belgeHesabiMi = (h: object | null | undefined): h is BelgeHesabi => !!h && "belgeler" in h;
+
+/** Mal sayımdan önce yer değiştirmiş: çıkan sayılanlarda yok ya da gelen sayılanlarda var. Öbürünü kasa kendiliğinden doğru işler */
+export const sayimdanOnce = ([, adet, icinde]: BelgeYaniti): boolean => adet > 0 === (icinde === 1);
+
+/** Kasanın bugünkü davranışını değiştirmeyen yanıt */
+export const kasaninYaniti = (giris: boolean): boolean => !giris;
+
+/**
+ * Yanıtlı satır: sayımdan önce sayılan belgeler beklenen adede katılır. Kasaya giden adet (`sayılan − önceki belgeler`) sıfırın altına
+ * düşerse kasa belgeyi okuyamaz: fark boş kalır, ürün sayımın dışındadır ve stoğu değişmez (onay-noktalari.ts `karisik`)
+ */
+export function yanitliRakam(kasaBekledi: number, sayilan: number, yanitlar: readonly BelgeYaniti[]): { beklenen: number; fark: number | null } {
+  const once = yanitlar.filter(sayimdanOnce).reduce((n, x) => n + x[1], 0);
+  const beklenen = kasaBekledi + once;
+  return { beklenen, fark: sayilan - once < 0 ? null : sayilan - beklenen };
+}
+
+/** Sayımın bir ürününün ilk okutmasından sonra tamamlanmış belge satırı */
+export interface SonrakiSatir {
+  urunId: number;
+  ad: string;
+  sayilan: number;
+  /** Satırda yazılı yanıtlar */
+  yanitlar: readonly BelgeYaniti[];
+  belge: number;
+  tur: "mal_kabul" | "cikis" | "transfer";
+  /** Belgenin tamamlandığı an (ms) */
+  an: number;
+  /** İşaretli: bu yere giren artı, bu yerden çıkan eksi */
+  adet: number;
+}
+
+/** Onay ekranının sorusu: belge başına bir */
+export interface SonrakiBelge {
+  id: number;
+  tur: SonrakiSatir["tur"];
+  /** Mal bu yere geldi; değilse bu yerden çıktı */
+  giris: boolean;
+  an: string;
+  urun: number;
+  adet: number;
+  /** Mal sayılan adetlerin içinde mi; yanıtlanmadıysa null */
+  icinde: boolean | null;
+  /** En çok `SONRAKI_ORNEK_EN_COK`, adedi çok olandan aza; `icindeyse` ve `disindaysa`: yalnız bu belgeyle kalacak adet */
+  ornekler: { ad: string; sayilan: number; adet: number; icindeyse: number; disindaysa: number }[];
+}
+export const SONRAKI_ORNEK_EN_COK = 5;
+
+const yanitOf = (x: SonrakiSatir): 0 | 1 | null => x.yanitlar.find(([id, adet]) => id === x.belge && adet === x.adet)?.[2] ?? null;
+
+/** Belge başına soru, tamamlanma sırasıyla. Satırlarının hepsi aynı yanıtı taşımıyorsa (yeni ürün, değişen adet) yanıtlanmamıştır */
+export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge[] {
+  const m = new Map<number, SonrakiSatir[]>();
+  for (const x of satirlar) m.set(x.belge, [...(m.get(x.belge) ?? []), x]);
+  return [...m.values()]
+    .sort((a, b) => a[0].an - b[0].an || a[0].belge - b[0].belge)
+    .map((l) => {
+      const giris = l[0].adet > 0;
+      const yanitlar = new Set(l.map(yanitOf));
+      const [y] = yanitlar;
+      const sirali = [...l].sort((a, b) => Math.abs(b.adet) - Math.abs(a.adet) || a.urunId - b.urunId);
+      return {
+        id: l[0].belge,
+        tur: l[0].tur,
+        giris,
+        an: new Date(l[0].an).toISOString(),
+        urun: l.length,
+        adet: l.reduce((n, x) => n + Math.abs(x.adet), 0),
+        icinde: yanitlar.size === 1 && y !== null ? y === 1 : null,
+        ornekler: sirali.slice(0, SONRAKI_ORNEK_EN_COK).map((x) => {
+          const islenen = x.sayilan + x.adet;
+          return { ad: x.ad, sayilan: x.sayilan, adet: Math.abs(x.adet), icindeyse: giris ? x.sayilan : islenen, disindaysa: giris ? islenen : x.sayilan };
+        }),
+      };
+    });
+}
+
+/** Onay için yanıtı beklenen belge var mı */
+export const yanitBekleyen = (l: readonly SonrakiBelge[] | null | undefined): boolean => !!l?.some((x) => x.icinde === null);
+
+/** Satırın geçerli yanıtları: belgesi geri çekilmiş, kasada uygulanmamış ya da adedi değişmiş yanıt düşer; `yeni` verilen belgenin yanıtı */
+export function gecerliYanitlar(yazili: readonly BelgeYaniti[], bugunku: readonly Pick<SonrakiSatir, "belge" | "adet">[], yeni?: { belge: number; icinde: boolean }): BelgeYaniti[] {
+  return bugunku.flatMap((x): BelgeYaniti[] => {
+    if (yeni?.belge === x.belge) return [[x.belge, x.adet, yeni.icinde ? 1 : 0]];
+    const y = yazili.find(([id, adet]) => id === x.belge && adet === x.adet);
+    return y ? [y] : [];
+  });
+}

@@ -9,6 +9,7 @@ import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import type { BolumOnayGirdisi } from "@/server/perakende/bolum-sayimi";
+import { sayimBelgesiniYanitla } from "@/server/perakende/sayim-belgeleri";
 import { iptalOzeti } from "@/server/perakende/sayilmayan-satir";
 import {
   acilisaCevir,
@@ -41,6 +42,7 @@ import { attempt } from "./util";
 const zBelgeId = z.number({ message: magazaHata.tr.belge.sec }).int({ message: magazaHata.tr.belge.yok }).min(1, { message: magazaHata.tr.belge.yok }).max(2_147_483_647, { message: magazaHata.tr.belge.yok });
 /** Ekranın bildiği belge sürümü (KP-48b): tutmazsa "Belge değişti, yeniden yükleyin". Verilmezse denetlenmez (eski çağıran) */
 const zSurum = z.number({ message: magazaHata.tr.belge.degisti }).int({ message: magazaHata.tr.belge.degisti }).min(0, { message: magazaHata.tr.belge.degisti }).max(2_147_483_647, { message: magazaHata.tr.belge.degisti }).nullish();
+const zIcinde = z.boolean({ message: magazaHata.tr.belge.degisti });
 /** Tamamla penceresinin gördüğü dosya olayı sayısı (yalnız mal kabulde gelir); tutmazsa "Belge değişti, yeniden yükleyin" */
 const zDosyaOlayi = z.number({ message: magazaHata.tr.belge.degisti }).int({ message: magazaHata.tr.belge.degisti }).min(0, { message: magazaHata.tr.belge.degisti }).nullish();
 /** Tamamla penceresinde bölümü sorulup "Bilmiyorum" denen ürünler; eski sekme göndermez, yanıtsız soru varsa cümleyle reddedilir */
@@ -128,6 +130,14 @@ export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
     return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum), bakilan: girdi?.bakilan, ...(girdi?.bolum === undefined ? {} : { bolum: girdi.bolum }) }, getDb()));
+  });
+}
+
+/** Sayımdan sonra tamamlanan belgenin sorusu: mal sayılan adetlerin içinde mi. Beklenen ve fark yanıtla yeniden hesaplanır */
+export async function stokSayimBelgesiniYanitla(belgeId: number, girdi: { belge: number; icinde: boolean; surum?: number | null }) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => sayimBelgesiniYanitla(me, zBelgeId.parse(belgeId), { belge: zBelgeId.parse(girdi?.belge), icinde: zIcinde.parse(girdi?.icinde), surum: zSurum.parse(girdi?.surum) }, getDb()));
   });
 }
 

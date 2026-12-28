@@ -359,6 +359,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return "Sıfırla seçilemez: belge çok büyük; bölüm bölüm sayın ya da Değiştirme'yi seçin";
         case "bakilmadi":
           return magazaHata.tr.belge.onay.bakilmadi;
+        case "belge_yaniti":
+          return magazaHata.tr.belge.onay.belgeYaniti;
         case "hareket_degisti":
           return magazaHata.tr.belge.onay.hareketDegisti;
         case "zaten_bitti":
@@ -587,6 +589,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return "Set to zero isn't possible: the count is too large. Count section by section or choose Keep";
         case "bakilmadi":
           return magazaHata.en.belge.onay.bakilmadi;
+        case "belge_yaniti":
+          return magazaHata.en.belge.onay.belgeYaniti;
         case "hareket_degisti":
           return magazaHata.en.belge.onay.hareketDegisti;
         case "zaten_bitti":

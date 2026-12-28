@@ -744,6 +744,7 @@ süzgeçteki satır sayısıdır.
 
 | Nokta | Ne zaman | İşaret |
 | --- | --- | --- |
+| Sayımdan sonra tamamlanan belge | sayılan ürünler okutulduktan sonra aynı yere mal getiren ya da oradan mal çıkaran belge tamamlanmış (aşağıda) | yanıt ister |
 | Stoğu azalacak | sayılan üründe fark eksi, kasanın beklediği artı ve ürünün önceki kaydı var | ister |
 | Stoğu artacak | fark artı ve ürün aynı yerin önceki sayımında sayılmış: yeni sayı eskisinin yerine geçer | istemez |
 | Bilinmeyen barkod | ürünü olmayan, adedi artı kalan kod | ister |
@@ -775,6 +776,35 @@ süzgeçteki satır sayısıdır.
   ve Sıfırla ancak bitince bilinir. Okutulup geri alınan ürün burada da sayılmamıştır (`satirOzeti`'nin kuralı). Sayanın yanıtında bu
   alan yoktur (kör sayım).
 - Sayımı onaylayan başka bir yol eklenirse (bugün asistanda yok) aynı işlevden, aynı denetimden geçer. Göç yok.
+
+**Sayımdan sonra tamamlanan belge** (saf kural `src/lib/perakende/sayim-belgeleri.ts`, okuma ve yazım
+`src/server/perakende/sayim-belgeleri.ts`). Kasa sayılan adedi yazmaz, farkı ekler: fark = sayılan − ürünün **ilk okutulduğu andaki**
+stok; o andan sonraki hareket stokta kalır. Mal belgesinin anı tamamlandığı andır. Malı rafa ya da depoya çoktan taşınmış ama
+belgesi ürünler okutulduktan sonra tamamlanmış transferde kasa bu yüzden eski stoğu bekler ve onaydan sonra çıkanı bir kez daha
+düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken doğruydu mu, yalnız sayan bilir; panel tahmin etmez, sorar.
+
+- **Soru:** "Bu mal sayılan adetlerin içinde mi?" Belge başına bir kez; mal kabul, stok çıkışı, transferin iki ucu; kasayı bekleyen
+  belge de sorulur. Cümlede ürün ve adet, altında en çok beş ürünün iki yanıttaki sonucu yazar. Seçili yanıt gelmez, yanıtsız soru
+  varken Onayla kapalıdır ve sunucu da reddeder (`belge_yaniti`).
+- **Yanıt hemen yazılır** (`stokSayimBelgesiniYanitla`, `stok.onay`; belge yeni sürüm alır, işlem geçmişine bir satır): fark listesi,
+  özet, değer ve öbür noktalar yanıtlı rakamı gösterir. Onaya kadar değiştirilebilir.
+
+| Belge | Evet, içinde | Hayır, değil |
+| --- | --- | --- |
+| mal çıkmış | sayıldı, sonra çıktı: kasanın yaptığı, çıkan düşer | sayılırken yoktu: beklenen çıkan kadar azalır, sayılan kalır |
+| mal gelmiş | sayılırken buradaydı: beklenen gelen kadar artar, sayılan kalır | sonra geldi: kasanın yaptığı, gelen eklenir |
+
+- Yanıtlı satırda `beklenen` ve `fark` düzeltilmiş olandır (fark = sayılan − beklenen hep tutar); kasanın beklediği ve belgelerin
+  yanıtları `bolum_hesabi`'nda durur (`{ beklenen, belgeler: [belge, işaretli adet, 0 | 1][] }`). Kasaya giden sayı
+  kasanın beklediği + farktır, kasanın sözleşmesi ve sürümü değişmez.
+- Kasa eksi sayı kabul etmez: yanıtla kasaya gidecek sayı sıfırın altına düşen ürün (mal belgeden önce satılmış) sayımın dışında kalır,
+  "Sayılırken hareket olmuş" noktasında listelenir, stoğu değişmez.
+- Yanıtlanan belge geri çekilir ya da kasaya hiç yazılmazsa onay durur, rakam kasanınkine döner ve "Belge değişti, yeniden yükleyin"
+  denir. Kasa yeniden hesaplatırsa ya da sayım yeniden açılırsa yanıtlar silinir, yeniden sorulur.
+- Bölümlere ayrılmış deponun tam sayımında sayım **sürerken** tamamlanan belgeye §16'nın kuralı bakar (ürün ayrılır); burada yalnız bitişten sonraki
+  sorulur. Bölüm sayımında ve toplamada soru yoktur. Aynı barkodu paylaşan ürünler sorulmaz.
+- Önceki sayımları toplama, "sayımdan önce" denen belgeyi o sayımdan önce tamamlanmış sayar: mal ikinci kez düşmez ya da eklenmez.
+- Göç yok.
 
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
 kapalı (sunucu da reddeder). Değiştirme'nin cümlesi, mağaza birkaç sayımda sayılıyorsa güvenli seçimin o olduğunu söyler; Sıfırla hiçbir yerde önerilmez. Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
