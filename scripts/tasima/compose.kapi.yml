@@ -9,11 +9,15 @@
 # Neden nginx değil HAProxy:
 # - Veritabanı yeniden başlayınca ya da iç adresi değişince adı kendisi yeniden sorar; açık kaynak nginx'in `stream` bölümünde bunun için
 #   değişkenli `proxy_pass` gerekir, o da sıra ve sağlık denetimi bilmez.
-# - Bağlantı sayısının sınırı var ve sınır dolunca yeni gelen reddedilmez, 10 saniye sırada bekler.
+# - Veritabanına giden bağlantının sınırı var ve sınır dolunca yeni gelen reddedilmez, 10 saniye sırada bekler.
 # - Veritabanı kapalıyken Postgres dilinde hata verebilir (57P03). Bağlantı yalnız kapatılsaydı panelin kitaplığı (postgres.js) sonsuza
 #   dek yeniden denerdi: sayfa da kasa da yanıt alamadan beklerdi.
 # - İlk pakete bakabilir: içeri yalnız `panel` kullanıcısı `panel` veritabanı için girer. Süper kullanıcı `tasima` (taşıma bitene kadar
 #   durur) internetten denenemez bile.
+#
+# Tek adres kapıyı dolduramaz: Traefik aynı adresten en çok 100 bağlantı geçirir (`inflightconn`), fazlasını hemen kapatır. Panelin bir
+# örneği en çok 5 bağlantı açar (DB_POOL_MAX): panel tek adresten çıksa bile 20 örneğe yeter. Aşılırsa panelin o istekleri hata alabilir;
+# DB_POOL_MAX büyütülürse bu sayı da büyütülür. Çok sayıda adresten gelen saldırıyı bu sınır durdurmaz.
 #
 # Süreler: panelin havuzu boş bağlantıyı 5 saniyede, her bağlantıyı 5 dakikada kapatır; göç, yedek ve uzun bir sorgu ise dakikalarca sessiz
 # kalabilir. Sessizlik sınırı bu yüzden 1 saattir. Karşısı yok olmuş bağlantıyı boştayken TCP yoklaması (tcpka) 2
@@ -125,6 +129,8 @@ services:
       - traefik.tcp.routers.panel-veri.entrypoints=https
       - traefik.tcp.routers.panel-veri.tls=true
       - traefik.tcp.routers.panel-veri.tls.certresolver=letsencrypt
+      - traefik.tcp.routers.panel-veri.middlewares=panel-veri-sinir
+      - traefik.tcp.middlewares.panel-veri-sinir.inflightconn.amount=100
       - traefik.tcp.routers.panel-veri.service=panel-veri
       - traefik.tcp.services.panel-veri.loadbalancer.server.port=5432
     networks:

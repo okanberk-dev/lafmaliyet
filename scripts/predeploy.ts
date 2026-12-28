@@ -106,7 +106,10 @@ async function main() {
   }
   const { url, yer } = islemAdresi(shell, process.env) ?? {};
   console.log(`Veritabanı: ${yer}`);
-  if (url && yer === "yeni" && (await yeniVeritabaniKapisi(url, process.env)) === "basladi") console.log("✓ Panel bu yayınla yeni veritabanına geçiyor");
+  // Taşımayı yürüten kişi "son"dan önce bu satırı arar: havuzdan bağlanan panel dondurmayı atlayabilirdi (adres.ts › panelAdresi)
+  if (yer === "eski" && process.env.TASIMA_ALICI?.trim() && panelAdresi(process.env)?.url === url) console.log("✓ Taşıma günü: panel de havuzsuz adresle bağlanıyor, dondurma onu da durdurur");
+  const gecis = url && yer === "yeni" ? await yeniVeritabaniKapisi(url, process.env) : null;
+  if (gecis === "basladi") console.log("✓ Panel bu yayınla yeni veritabanına geçiyor");
   await checkRuntimeConnection(url);
   await runMigrations(url, { hedef: yer });
   // Boş veritabanına başlangıç verisi yalnız yerelde; canlıda ve uzak veritabanında yalnız SEED_ON_EMPTY=1 ile
@@ -114,7 +117,9 @@ async function main() {
   const seedOverride = emptySeedOverride(process.env, target);
   if (seedOverride) console.warn(`! ${seedOverride}`);
   await runSeed({ url, hedef: yer, emptySkip: emptySeedSkipReason(process.env, target) });
-  if (process.env.VERCEL_ENV === "production") await markJobsWatched(url);
+  // Geçiş derlemesi yeni veritabanına kendisi bir şey yazmaz: yazsaydı derlemenin kalanı düşünce ya da hemen dönülmek istenince
+  // görevin "geri" adımı "orada bir şeyler değişti" deyip dururdu. İzlemenin başlangıcı eskisinden zaten kopyalandı
+  if (process.env.VERCEL_ENV === "production" && gecis !== "basladi") await markJobsWatched(url);
 }
 
 main().catch((e) => {

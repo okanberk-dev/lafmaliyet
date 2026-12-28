@@ -190,17 +190,19 @@ adres geçer:
 | 3 | `DATABASE_URL`, yoksa `POSTGRES_URL` | Bugünkü (Neon) veritabanı. Göç ve betikler önce havuzsuz `DATABASE_URL_UNPOOLED`'a bakar |
 
 - Yeni adres (1 ya da 2) varken Neon'un üç adı **hiç okunmaz**. Yeni adres açılamıyorsa derleme ve panel açık hatayla durur,
-  eskisine dönülmez. `AUTH_SECRET` değişecekse önce mühürlü adres yenilenir.
+  eskisine dönülmez. `AUTH_SECRET` değişecekse önce mühürlü adres yenilenir (`scripts/adres-muhurle.ts`, [YEDEK.md](YEDEK.md) § 15).
 - Komut satırında verilen adres `.env.local`'dakinden önce gelir (`DATABASE_URL=… npm run db:migrate`), oradaki yeni adresten de.
 - İki yeni değişken Vercel'de yalnız **Production** ortamına girilir. Önizleme dağıtımları eski veritabanında kalır; orası taşındıktan
   sonra salt okunur olduğu için canlı veriye dokunamazlar.
 - **Taşındıktan sonra** bu belgede ve [YEDEK.md](YEDEK.md)'de `DATABASE_URL="<neon …>"` ile verilen komutlar
   `PANEL_DATABASE_URL_SIFRELI='v1.…' AUTH_SECRET='…'` ile çalıştırılır (ikisi de Vercel'deki değerler). Neon'un adresiyle çalıştırılan
   komut eski, donuk veritabanına gider: okur, yazamaz.
-- Derleme yeni adrese yalnız taşıma eksiksiz bittiyse çıkar; bitmediyse durur, yayındaki sürüm değişmez. Günlükte yalnız
+- Derleme yeni adrese yalnız taşıma eksiksiz bittiyse çıkar; bitmediyse, kopya boşsa ya da eski veritabanı o arada yeniden yazmaya
+  açıldıysa durur, yayındaki sürüm değişmez. Günlükte yalnız
   `Veritabanı: eski` ya da `Veritabanı: yeni` yazar; `/api/health` de aynısını söyler (`yer`).
-- `TASIMA_ALICI` (yalnız taşıma günlerinde): görevin açık anahtarı. Canlı derleme günlüğe `TAŞIMA` ile başlayan iki satır yazar;
-  iş bitince silinir.
+- `TASIMA_ALICI` (yalnız taşıma günlerinde): görevin açık anahtarı. Canlı derleme günlüğe `TAŞIMA` ile başlayan iki satır yazar
+  ve panel eski veritabanına havuzsuz adresle (`DATABASE_URL_UNPOOLED`) bağlanır: Neon'un havuzu dondurmayı atlayabilir. İş
+  bitince silinir.
 - Adres değişkenlerini `src/server/db/adres.ts` dışında bir dosya okuyamaz (`tests/veritabani-adresi.test.ts`). Kendi deneme
   veritabanını açan betik ortamını `yalnizBuAdres(url)` ile kurar: yalnız `DATABASE_URL` yazmak, yeni adres tanımlıyken canlıya
   bağlanırdı.

@@ -9,7 +9,7 @@ import { muhruAc, MuhurHatasi, panelAnahtari } from "../../lib/muhurlu-kutu";
  * 2. `PANEL_DATABASE_URL_SIFRELI`: yeni veritabanı, panelin açık anahtarına mühürlü (src/lib/muhurlu-kutu.ts): Vercel'e adresi
  *    yazan kişi parolayı görmez. AUTH_SECRET ile açılır.
  * 3. `DATABASE_URL` (yoksa `POSTGRES_URL`): Neon entegrasyonunun adresi, bugüne kadarki gibi. Göç ve betikler havuzsuz
- *    `DATABASE_URL_UNPOOLED`'ı öne alır.
+ *    `DATABASE_URL_UNPOOLED`'ı öne alır; taşıma günlerinde (`TASIMA_ALICI` tanımlı) panel de.
  *
  * - Yeni adres varken Neon'un hiçbir değişkeni okunmaz, havuzsuz adresi de: göç panelin okuduğu veritabanından başkasına gidemez.
  * - Boş değer verilmemiş sayılır.
@@ -69,7 +69,7 @@ function muhurluAdres(kutu: string, gizliler: (string | undefined)[]): string {
     if (!(e instanceof MuhurHatasi)) throw e;
     throw new AdresHatasi(
       `PANEL_DATABASE_URL_SIFRELI açılamadı (${e.message}). Eski veritabanına dönülmedi. AUTH_SECRET değiştiyse eski değerini geri koyun ya da ` +
-        "adresi yeni anahtara yeniden mühürletin (docs/planlar/coolify-tasima.md).",
+        "adresi yeni anahtara yeniden mühürleyin (scripts/adres-muhurle.ts, docs/YEDEK.md § 15).",
     );
   }
 }
@@ -82,11 +82,17 @@ function yeniAdres(ortam: Ortam, gizliler: (string | undefined)[]): string | und
   return kutu ? denetle("PANEL_DATABASE_URL_SIFRELI", muhurluAdres(kutu, gizliler)) : undefined;
 }
 
-/** Çalışan panelin veritabanı; hiçbir adres tanımlı değilse null */
+/**
+ * Çalışan panelin veritabanı; hiçbir adres tanımlı değilse null. Taşıma sürerken (`TASIMA_ALICI` tanımlı) eskisine havuzsuz
+ * adresle bağlanılır: PgBouncer 1.26'dan beri `default_transaction_read_only`'yi istemcide sakladığı eski değere ("off") geri
+ * kurar, yani havuzdan gelen panel dondurulmuş eski veritabanına yazmayı sürdürür ve o kayıtlar kopyaya girmezdi. Havuzsuz
+ * bağlantıda dondurma her yeni oturumda geçerlidir.
+ */
 export function panelAdresi(ortam: Ortam = process.env): VeritabaniAdresi | null {
   const yeni = yeniAdres(ortam, [ortam.AUTH_SECRET]);
   if (yeni) return { url: yeni, yer: "yeni" };
-  const eski = dolu(ortam.DATABASE_URL) ?? dolu(ortam.POSTGRES_URL);
+  const havuzsuz = dolu(ortam.TASIMA_ALICI) ? eskiHavuzsuzAdres(ortam) : undefined;
+  const eski = havuzsuz ?? dolu(ortam.DATABASE_URL) ?? dolu(ortam.POSTGRES_URL);
   return eski ? { url: eski, yer: "eski" } : null;
 }
 

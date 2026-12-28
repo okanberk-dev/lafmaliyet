@@ -75,10 +75,33 @@ async function tekIslem<T>(url: string, is: (tx: postgres.TransactionSql) => Pro
 }
 
 /**
+ * İlk geçişte eskisi hâlâ salt okunur olmalı: kopyadan sonra yeniden yazmaya açılmışsa oradaki yeni kayıtlar kopyada yoktur, geçen
+ * panel onları kimse fark etmeden kaybederdi. Bakılamıyorsa da geçilmez; eskisi temelli kapandıysa `TASIMA_ESKI_KAPALI=evet` yazılır.
+ */
+async function eskisiDonukOlmali(ortam: Ortam): Promise<void> {
+  if (ortam.TASIMA_ESKI_KAPALI?.trim() === "evet") return;
+  const url = eskiHavuzsuzAdres(ortam);
+  if (!url) throw new GecisReddi("Eski veritabanının hâlâ salt okunur olduğu görülemedi: DATABASE_URL_UNPOOLED tanımlı değil");
+  const sql = postgres(url, { prepare: false, max: 1, connect_timeout: 10, ssl: sslOption(url), onnotice: () => {} });
+  let donuk: string;
+  try {
+    [{ donuk }] = await sql<{ donuk: string }[]>`select current_setting('transaction_read_only') as donuk`;
+  } catch (e) {
+    console.error("Eski veritabanına bağlanılamadı:", (e as Error).message);
+    throw new GecisReddi("Eski veritabanının hâlâ salt okunur olduğu görülemedi: ona bağlanılamadı. Yeniden deneyin; temelli kapandıysa TASIMA_ESKI_KAPALI=evet ile geçilir");
+  } finally {
+    await sql.end({ timeout: 2 });
+  }
+  if (donuk !== "on") {
+    throw new GecisReddi("Eski veritabanı salt okunur değil: kopyadan sonra yeniden yazmaya açılmış, yenisinde olmayan kayıtlar taşıyor olabilir. Görevin \"geri\" ve \"son\" adımları yinelenmeli");
+  }
+}
+
+/**
  * Yeni veritabanının kapısı: panel oraya yalnız taşıma eksiksiz bittiyse (`tasima.kayit`'ta sonucu "tamam" olan `son` koşusu)
- * ya da zaten oradaysa (`tasima.kullanim` dolu) geçer. Boş ya da yarım taşınmış bir veritabanı böylece canlıya çıkamaz.
- * İlk geçiş işaretlenir (`basladi`), yalnız canlı derlemede: yerel bir derleme paneli geçmiş saydırmasın, görevin geri dönüş
- * yolu kapanmasın.
+ * ya da zaten oradaysa (`tasima.kullanim` dolu) geçer. Boş, yarım taşınmış ya da boş bir veritabanından kopyalanmış bir
+ * veritabanı böylece canlıya çıkamaz. İlk geçiş işaretlenir (`basladi`), yalnız canlı derlemede: yerel bir derleme paneli geçmiş
+ * saydırmasın, görevin geri dönüş yolu kapanmasın. Hepsi tek kilit altında: görev arada işareti kaldırıp eskisini açamaz.
  */
 export async function yeniVeritabaniKapisi(url: string, ortam: Ortam): Promise<"basladi" | "suruyor"> {
   return tekIslem(url, async (tx) => {
@@ -88,9 +111,13 @@ export async function yeniVeritabaniKapisi(url: string, ortam: Ortam): Promise<"
     await tx.unsafe(KILIT_SQL);
     const kullanim = await tx`select 1 from tasima.kullanim`;
     if (kullanim.length) return "suruyor";
-    const biten = var_.kayit ? await tx`select 1 from tasima.kayit where kip = 'son' and bitti is not null and sonuc = 'tamam'` : [];
+    const biten = var_.kayit ? await tx`select satir from tasima.kayit where kip = 'son' and bitti is not null and sonuc = 'tamam'` : [];
     if (!biten.length) throw new GecisReddi("Yeni veritabanında bitmiş bir taşıma yok: önce taşıma görevinin \"son\" adımı eksiksiz bitmeli");
+    const [{ tablo }] = await tx<{ tablo: boolean }[]>`select to_regclass('public.users') is not null as tablo`;
+    const dolu = tablo && biten.some((k) => Number(k.satir) > 0) && (await tx`select 1 from public.users limit 1`).length > 0;
+    if (!dolu) throw new GecisReddi("Yeni veritabanındaki kopya boş: içinde kullanıcı yok. Görev yanlış bir veritabanını kopyalamış olabilir");
     if (ortam.VERCEL_ENV !== "production") throw new GecisReddi("Yeni veritabanına ilk geçiş yalnız canlı derlemeyle yapılır");
+    await eskisiDonukOlmali(ortam);
     await tx`insert into tasima.kullanim (surum) values (${ortam.VERCEL_GIT_COMMIT_SHA?.trim() || null})`;
     return "basladi";
   });

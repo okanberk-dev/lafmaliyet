@@ -6,18 +6,25 @@
 // Kipler (KIP):
 //   anahtar  görevin anahtarını ve gizlisini üretir; açık anahtarı ve yeni veritabanının SCRAM doğrulayıcısını yazar
 //   kur      yeni sunucuyu hazırlar (roller, ayarlar, işaret tabloları); panelin yeni adresini mühürlü yazar
-//   bak      eski veritabanını yalnız okur: içinde ne var, kopya hepsini taşıyabilir mi
+//   bak      eski veritabanını yalnız okur: içinde ne var, kopyayı durduracak bir şey görünüyor mu. Kanıt değildir, kanıt prova
 //   prova    hiçbir şeyi durdurmadan tam kopya ve karşılaştırma
 //   son      eskiyi dondurur, kopyalar, karşılaştırır, bitiş işaretini koyar; başarılıysa eski donuk kalır
 //   geri     bitiş işaretini kaldırır, dondurmayı çözer; yalnız panel yeni veritabanını kullanmaya başlamadıysa
 //   kapat    panel yenisinde çalışırken görevin rolünü ve gizlilerini siler
-//   durum    nerede kalındığını yazar
+//   durum    nerede kalındığını yazar; `son`dan sonra eski veritabanına yazılıp yazılmadığını da söyler
+//
+// Olağan akışta boş kalan değerler:
+//   YEREL_FARKI=kabul       eskisinin sıralaması ya da harf çevirisi C.UTF-8'inkinden farklı, bilerek geçiliyor (bak söyler)
+//   DEGISEN_KOPYA=sil       yeni veritabanındaki deneme kopyası elle değiştirilmiş, yine de silinsin
+//   YENI_SUNUCU_KAYIP=evet  geri: yeni sunucu tamamen gitti, ona bakılmadan eskisi açılsın
 //
 // Güvenceler:
 //   - Aynı KOSU bir daha hiç çalışmaz: sunucu yeniden başlayıp görevi eski değerlerle yeniden açsa da.
+//   - Yalnız panelin dolu veritabanı kopyalanır: boş ya da başka bir veritabanının kusursuz kopyası da "eksiksiz" çıkardı.
 //   - Bitmiş bir `son` ya da panelin kullanım işareti varken yeni veritabanına hiçbir şey yazılmaz.
 //   - Kopya tek işlemde yüklenir; yarıda kalırsa yeni veritabanı boş kalır.
-//   - `son` yarıda kalırsa dondurma kendiliğinden çözülür; çözülemezse açıkça söylenir. Bitiş işareti konmuşken eskisi hiç açılmaz.
+//   - `son` yarıda kalırsa dondurma kendiliğinden çözülür; çözülemezse açıkça söylenir. Bitiş işareti konmuşken ve
+//     dondurmayı başka bir koşu devralmışken eskisi hiç açılmaz.
 //   - Yazılan her satır süzgeçten geçer: adres, kullanıcı ve gizliler görünmez. Parolalar alt süreçlere yalnız ortamla gider.
 
 import { spawn } from "node:child_process";
@@ -409,6 +416,10 @@ function kesmeDenetle() {
   if (kesme.neden) throw new GorevHatasi(kesme.neden);
 }
 
+/** Oturumlarımızın adı: ortak ön ek ve bu koşunun izi. Ağı kesilmiş kendi oturumumuzu başka bir görevinkinden ayırır */
+const UYGULAMA = "panel-tasima";
+let uygulamaAdi = UYGULAMA;
+
 const CANLI_TUT = "keepalives=1 keepalives_idle=30 keepalives_interval=10 keepalives_count=3 tcp_user_timeout=60000";
 
 function altSurec(komut, secenekler, bag, { kesilir = true, girdi = "pipe" } = {}) {
@@ -428,7 +439,7 @@ function eskiBaglanti(a) {
     ad: "eski", kullanici: a.kullanici,
     ortam: {
       PGHOST: a.sunucu, PGPORT: a.kapi, PGUSER: a.kullanici, PGPASSWORD: a.parola, PGDATABASE: a.veritabani, PGSSLMODE: "verify-full", PGSSLROOTCERT: "system",
-      PGCONNECT_TIMEOUT: "30", PGGSSENCMODE: "disable", PGAPPNAME: "panel-tasima", ...(a.secenek ? { PGOPTIONS: a.secenek } : {}), ...(a.kanal ? { PGCHANNELBINDING: a.kanal } : {}),
+      PGCONNECT_TIMEOUT: "30", PGGSSENCMODE: "disable", PGAPPNAME: uygulamaAdi, ...(a.secenek ? { PGOPTIONS: a.secenek } : {}), ...(a.kanal ? { PGCHANNELBINDING: a.kanal } : {}),
     },
   };
 }
@@ -436,7 +447,7 @@ function eskiBaglanti(a) {
 /** Yeni sunucu: yalnız iç ağdan, süper kullanıcı `tasima` ya da panelin kendi rolüyle */
 const yeniBaglanti = (yer, kullanici, parola, veritabani = "panel") => ({
   ad: "yeni", kullanici,
-  ortam: { PGHOST: yer.sunucu, PGPORT: yer.kapi, PGUSER: kullanici, PGPASSWORD: parola, PGDATABASE: veritabani, PGSSLMODE: "disable", PGCONNECT_TIMEOUT: "10", PGGSSENCMODE: "disable", PGAPPNAME: "panel-tasima" },
+  ortam: { PGHOST: yer.sunucu, PGPORT: yer.kapi, PGUSER: kullanici, PGPASSWORD: parola, PGDATABASE: veritabani, PGSSLMODE: "disable", PGCONNECT_TIMEOUT: "10", PGGSSENCMODE: "disable", PGAPPNAME: uygulamaAdi },
 });
 
 const SUNUCU_ADI = { eski: "Eski veritabanı", yeni: "Yeni veritabanı" };
@@ -512,6 +523,10 @@ export class Oturum {
       this.#kuruldu = true;
       b.tamam(satirlar);
     }
+  }
+
+  get acik() {
+    return !this.#bitti;
   }
 
   /** Beklenmedik kapanmayı dinler (denetim bağlantısı) */
@@ -854,7 +869,7 @@ export function farkBul(eski, yeni, { olcu } = {}) {
   });
   gez(eski.nesneler, yeni.nesneler, nesneAdi, (k, a, b) => {
     if (a === b) return;
-    if (olcu && olcu[k] === b) notlar.push(`${nesneAdi(k)}: tanımı yeni sürümde başka yazılıyor, anlamı aynı (eski yapı yeni sunucuda okununca birebir aynı çıktı)`);
+    if (olcu && olcu[k] === b) notlar.push(`${nesneAdi(k)}: tanımı yeni sürümde başka yazılıyor, anlamı aynı (eski yapı yeni sunucuda okununca birebir aynı çıktı). Eskisi: ${kisalt(a)}; yenisi: ${kisalt(b)}`);
     else farklar.push(`${nesneAdi(k)}: tanımı farklı (eskisi: ${kisalt(a)}; yenisi: ${kisalt(b)})`);
   });
   if (eski.buyukNesneler.satir !== yeni.buyukNesneler.satir) farklar.push(`büyük nesneler: eskisinde ${eski.buyukNesneler.satir}, yenisinde ${yeni.buyukNesneler.satir}`);
@@ -889,10 +904,37 @@ export function sonSatir({ farklar, ilerleyen }, resim) {
 
 const SURUM_SQL = "current_setting('server_version_num')::int / 10000";
 
+/** Tablo sahibinden başka bir role verilmiş her yetki, türüne göre; kopya hiçbirini taşımaz (--no-privileges) */
+const YETKI_SQL = `select ne, count(*)::int as adet from (
+    select case when c.relkind = 'S' then 'sayaç' else 'tablo' end || ' yetkisi' as ne, a.grantee, c.relowner as sahip from pg_class c join pg_namespace n on n.oid = c.relnamespace, aclexplode(c.relacl) a where ${SEMA("n")}
+    union all select 'sütun yetkisi', a.grantee, c.relowner from pg_attribute s join pg_class c on c.oid = s.attrelid join pg_namespace n on n.oid = c.relnamespace, aclexplode(s.attacl) a where not s.attisdropped and ${SEMA("n")}
+    union all select 'işlev yetkisi', a.grantee, p.proowner from pg_proc p join pg_namespace n on n.oid = p.pronamespace, aclexplode(p.proacl) a where ${SEMA("n")}
+    union all select 'tür yetkisi', a.grantee, y.typowner from pg_type y join pg_namespace n on n.oid = y.typnamespace, aclexplode(y.typacl) a where ${SEMA("n")}
+    union all select 'şema yetkisi', a.grantee, n.nspowner from pg_namespace n, aclexplode(n.nspacl) a where ${SEMA("n")}
+    union all select 'öntanımlı yetki', a.grantee, v.defaclrole from pg_default_acl v left join pg_namespace n on n.oid = v.defaclnamespace, aclexplode(v.defaclacl) a where n.oid is null or ${SEMA("n")}
+    union all select 'veritabanı yetkisi', a.grantee, d.datdba from pg_database d, aclexplode(d.datacl) a where d.datname = current_database()
+  ) y where grantee not in (0, sahip) group by ne order by ne`;
+
+/** Çalışan panelde boş olamayacak tablolar. `ingredients`: panelin "veritabanı boş" sayması da ona bakar (scripts/seed.ts) */
+const PANELIN_TABLOLARI = ["drizzle.__drizzle_migrations", "public.users", "public.branches", "public.ingredients"];
+
+/** Yanlış bir veritabanının (boş, başka uygulamanın) kusursuz kopyası da "eksiksiz" çıkar, panel boş açılırdı. Dönen: nedeni ya da null */
+async function panelinDegil(eski) {
+  if ((await eski.tek("select to_regclass('tasima.kayit') is not null as var")).var) return "Eski adres yeni veritabanını gösteriyor (içinde taşımanın kendi kayıtları var)";
+  const eksik = [];
+  for (const x of PANELIN_TABLOLARI) {
+    if (!(await eski.tek(`select to_regclass(${t(x)}) is not null as var`)).var) eksik.push(`${x} yok`);
+    else if (!(await eski.tek(`select exists (select 1 from ${x}) as dolu`)).dolu) eksik.push(`${x} boş`);
+  }
+  return eksik.length ? `Bu, panelin dolu veritabanı değil (${eksik.join(", ")}): adres yanlış ya da veritabanı boş` : null;
+}
+
 /** Kopyayı durduracak ya da raporda söylenecek her şey. `yeni` yoksa uzantılar ve yerel karşılaştırılmaz */
 async function engelleriBul(eski, yeni) {
   const engeller = [];
   const notlar = [];
+  const yabanci = await panelinDegil(eski);
+  if (yabanci) engeller.push(yabanci);
   const liste = async (sql) => (await eski.sor(`select x::text as x from (${sql}) q(x) order by 1`)).map((r) => r.x);
   const uzantiDisi = (sinif, oid) => `not exists (select 1 from pg_depend d where d.classid = '${sinif}'::regclass and d.objid = ${oid} and d.deptype = 'e')`;
   const engel = async (ne, sql) => {
@@ -934,8 +976,9 @@ async function engelleriBul(eski, yeni) {
       }
     }
     const [a, b] = [await eski.tek(YEREL_SQL), await yeni.tek(YEREL_SQL)];
-    if (a.harf !== b.harf) engeller.push("Büyük/küçük harf çevirisi iki sunucuda farklı: yeni veritabanı başka bir yerelle kurulmalı");
-    if (a.siralama !== b.siralama) engeller.push("Metin sıralaması iki sunucuda farklı: yeni veritabanı başka bir yerelle kurulmalı");
+    const farkli = [["büyük/küçük harf çevirisi", "harf"], ["metin sıralaması", "siralama"]].filter(([, k]) => a[k] !== b[k]).map(([ne]) => ne).join(" ve ");
+    if (farkli && process.env.YEREL_FARKI === "kabul") notlar.push(`İki sunucuda farklı: ${farkli}. YEREL_FARKI=kabul ile bilerek geçildi`);
+    else if (farkli) engeller.push(`İki sunucuda farklı: ${farkli}. Yeni veritabanı bilerek C.UTF-8 ile kuruludur; satırlar ve sayaçlar bundan etkilenmez, listelerin sırası ve harf araması değişebilir. Kabul ediliyorsa YEREL_FARKI=kabul ile yeniden başlatın`);
   }
   const neon = await eski.sor(`select c.oid::regclass::text as ad, has_schema_privilege(n.oid, 'usage') and has_table_privilege(c.oid, 'select') as okunur from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and n.nspname ~ '^neon' order by 1`);
   if (neon.length) {
@@ -943,10 +986,14 @@ async function engelleriBul(eski, yeni) {
     for (const x of neon) adet.push(`${x.ad} (${x.okunur ? `${(await eski.tek(`select count(*)::text as n from ${x.ad}`)).n} satır` : "okunamıyor"})`);
     notlar.push(`Neon'un kendi şemalarındaki tablolar kopyalanmaz: ${adet.join(", ")}`);
   }
-  const { yetki, baskasinin } = await eski.tek(`select (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace, aclexplode(c.relacl) a where ${SEMA("n")} and a.grantee not in (0, c.relowner)) as yetki,
-    (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where ${SEMA("n")} and c.relowner <> (select oid from pg_roles where rolname = current_user)) as baskasinin`);
-  if (yetki > 0) notlar.push(`Başka rollere verilmiş ${yetki} tablo yetkisi taşınmaz: yeni sunucuda yalnız panelin rolü var`);
+  const yetkiler = await eski.sor(YETKI_SQL);
+  if (yetkiler.length) notlar.push(`Başka rollere verilmiş yetkiler taşınmaz, yeni sunucuda yalnız panelin rolü var: ${yetkiler.map((x) => `${x.adet} ${x.ne}`).join(", ")}`);
+  const { baskasinin } = await eski.tek(`select count(*) as baskasinin from pg_class c join pg_namespace n on n.oid = c.relnamespace where ${SEMA("n")} and c.relowner <> (select oid from pg_roles where rolname = current_user)`);
   if (baskasinin > 0) notlar.push(`Sahibi başka rol olan ${baskasinin} tablo ya da dizin var: yenisinde hepsi panelin rolünün olur`);
+  const komsular = await eski.sor(`select datname as ad, case when has_database_privilege(oid, 'connect') or pg_has_role('pg_read_all_stats', 'usage') then pg_database_size(oid)::float8 end as boy
+    from pg_database where not datistemplate and datname not in (current_database(), 'postgres') order by 1`);
+  if (!komsular.length) notlar.push("Aynı sunucuda kopyalanmayan başka veritabanı yok");
+  else notlar.push(`Aynı sunucuda ${komsular.length} veritabanı daha var ve kopyalanmaz: ${komsular.map((x) => `${x.ad} (${x.boy === null ? "boyutu okunamıyor" : boyut(x.boy)})`).join(", ")}`);
   const islem = { ...(await saklananIslemNo(eski)), eskiSayac: await islemSayaci(eski), yeniSayac: yeni ? await islemSayaci(yeni) : 0n };
   islem.hedef = islemNoHedefi(islem);
   if (islem.hedef === null) engeller.push(`Satırlarda saklanan en yüksek işlem numarası (${islem.saklanan}) yeni sunucunun sayacından (${islem.yeniSayac}) çok uzak: sayaç en çok ${ISLEM_NO_SINIRI} ilerletilir`);
@@ -960,6 +1007,39 @@ const KILIT = "7340299101";
 async function kilitAl(o) {
   const { al } = await o.tek(`select pg_try_advisory_lock(${KILIT}) as al`);
   if (!al) throw new GorevHatasi("Yeni veritabanında şu an başka bir taşıma görevi çalışıyor: iki görev aynı anda çalışmaz, hiçbir şey yapılmadı. Çalışan görev yoksa ağı kesilmiş bir görevin bağlantısı kalmıştır: iki dakika içinde kendiliğinden kapanır, sonra KOSU'ya yeni bir değer yazıp yineleyin");
+}
+
+/**
+ * Temizliğin oturumu: denetim oturumu duruyorsa o, kopmuşsa yenisi; ikisinde de görevin kilidi bizdedir, başka görev başlayamaz. Kilit
+ * başka bir görevdeyse null; yeni sunucuya ulaşılamıyorsa hata (uzun beklemez: eskisi donukken çağrılır).
+ */
+async function kilitliOturum(is) {
+  if (is.kilitli && is.denetim?.acik) {
+    try {
+      await is.denetim.tek("select 1 as var", 5_000);
+      return is.denetim;
+    } catch (e) {
+      if (!hataMi(e)) throw e;
+    }
+  }
+  const o = await oturumAc(is.yeni("tasima"), { kesilir: false });
+  try {
+    // Ağı kesilmiş kendi eski oturumumuz, sunucu fark edene kadar kilidi tutar
+    await o.sor(`select pg_terminate_backend(a.pid) as x from pg_stat_activity a where a.application_name = ${t(uygulamaAdi)} and a.pid <> pg_backend_pid() and exists (select 1 from pg_locks l where l.pid = a.pid and l.locktype = 'advisory')`);
+    for (let i = 0; i < 10; i += 1) {
+      if ((await o.tek(`select pg_try_advisory_lock(${KILIT}) as al`)).al) {
+        is.denetim = o;
+        is.kilitli = true;
+        return o;
+      }
+      await bekle(200);
+    }
+  } catch (e) {
+    o.kapat();
+    throw e;
+  }
+  o.kapat();
+  return null;
 }
 
 /** Görevin süper kullanıcısıyla denetim oturumu. Kesilmez: temizlik de bununla yapılır */
@@ -1089,6 +1169,15 @@ async function oturumlariKapat(o, an) {
 }
 
 const YAZMA_SAYACI = "select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::text as n from pg_stat_all_tables where schemaname !~ '^(pg_|neon)' and schemaname <> 'information_schema'";
+/**
+ * Dondurmadan beri yazan oldu mu. İşlem numarası her yazmada hemen ilerler, okumada hiç; ama sunucunun kendi bakımı da onu ilerletir.
+ * İlerlediyse yazma sayacına bakılır; o ise bağlantısı açık duran birinin son yazmasını 10 saniyeye kadar geç sayar: beklenir.
+ */
+async function dondurmadanBeriYazildi(o, esas) {
+  if ((await islemSayaci(o)) === esas.islem) return false;
+  await bekle(11_000);
+  return (await o.tek(YAZMA_SAYACI)).n !== esas.yazma;
+}
 /** Yeni bir oturum açıp yazmayı dener. Yazılabilseydi bile geri alınır, veri değişmez */
 async function donukMu(bag) {
   const o = await oturumAc(bag, { kesilir: false });
@@ -1116,6 +1205,7 @@ async function dondur(is, o) {
   if (bekleyen) throw new GorevHatasi(`Eski veritabanında hazırlanmış, bitmemiş ${bekleyen} işlem var: dondurulamaz`);
   const { vt, rol } = await o.tek("select quote_ident(current_database()) as vt, quote_ident(current_user) as rol");
   durumYaz(is.klasor, "dondurma.json", { basladi: new Date().toISOString(), kosu: is.girdi.kosu });
+  is.donduran = is.girdi.kosu;
   is.dondurulmusOlabilir = true;
   let nasil = "veritabanı";
   // Yarıda ölmüş bir görev eskisini donuk bırakmış olabilir: o zaman bu oturum da salt okunur açılmıştır
@@ -1130,6 +1220,7 @@ async function dondur(is, o) {
   const { an } = await o.tek("select clock_timestamp()::text as an");
   const kalan = await oturumlariKapat(o, an);
   if (!(await donukMu(is.eskiBag))) throw new GorevHatasi("Eski veritabanı dondurulamadı: yeni oturum hâlâ yazabiliyor");
+  const islem = await islemSayaci(o);
   // Kapanan oturumların sayaçları çıkarken işlenir: iki okuma aynı olana kadar beklenir
   let sayac = (await o.tek(YAZMA_SAYACI)).n;
   for (let i = 0; ; i += 1) {
@@ -1140,7 +1231,31 @@ async function dondur(is, o) {
     sayac = n;
   }
   adim(`Eski veritabanı donduruldu (${nasil} düzeyinde): yeni oturum yazamıyor (25006), açık oturumlar kapatıldı${kalan ? `, sunucunun kendi ${kalan} oturumu duruyor` : ""}`);
-  return sayac;
+  return { islem, yazma: sayac };
+}
+
+/** Eskisini açmak bu koşunun işi olmaktan çıktı: dondurmayı başkası devraldı ya da kopya bitti */
+class DevredildiHatasi extends GorevHatasi {}
+
+/**
+ * Eskisi açılmadan hemen önce, her denemede. Ulaşılamayan eskisini dakikalarca deneyen bir koşu, o arada başka bir koşunun dondurup
+ * eksiksiz kopyaladığı veritabanını açabilirdi: yeni kayıtlar kopyada olmaz, kimse fark etmezdi. Kilit alınır ve çözme bitene kadar
+ * tutulur. Yeni sunucuya ulaşılamıyorsa yalnız /durum'daki kayda bakılır: eskisinin açılması yeni sunucuya bağlı kalmamalı.
+ */
+async function cozmeyeBak(is) {
+  const kayit = durumOku(is.klasor, "dondurma.json");
+  if (kayit && kayit.kosu !== is.donduran) throw new DevredildiHatasi("eski veritabanını o arada başka bir koşu dondurdu, açmak ona kaldı");
+  if (is.yeniyeBakma) return;
+  let o;
+  try {
+    o = await kilitliOturum(is);
+  } catch (e) {
+    if (!hataMi(e)) throw e;
+    return;
+  }
+  if (!o) throw new GorevHatasi("şu an başka bir taşıma görevi çalışıyor");
+  const bitmis = await o.tek(BITMIS_SON);
+  if (bitmis) throw new DevredildiHatasi(`o arada başka bir koşunun son kopyası bitti (${bitmis.bitti})`);
 }
 
 /** Dondurmayı çözer; olmazsa SABIR_SN boyunca yeniden dener. Çözüldüğünü yeni oturumla doğrular */
@@ -1149,6 +1264,7 @@ async function coz(is) {
   for (;;) {
     let o;
     try {
+      await cozmeyeBak(is);
       o = await oturumAc(is.eskiBag, { kesilir: false });
       await o.yap(`set ${SALT_OKUNUR} = off`);
       const { vt, rol } = await o.tek("select quote_ident(current_database()) as vt, quote_ident(current_user) as rol");
@@ -1169,7 +1285,7 @@ async function coz(is) {
       return;
     } catch (e) {
       if (!hataMi(e)) throw e;
-      if (e instanceof KapaliHatasi || Date.now() > sinir) throw e;
+      if (e instanceof KapaliHatasi || e instanceof DevredildiHatasi || Date.now() > sinir) throw e;
       adim(`Dondurma çözülemedi, yeniden denenecek: ${e.message}`);
       await bekle(5000);
     } finally {
@@ -1249,6 +1365,7 @@ async function kopyala(is) {
   is.denetim = denetim;
   denetim.kapaninca(() => kes("Yeni sunucudaki denetim bağlantısı koptu: kopya durduruldu"));
   await kilitAl(denetim);
+  is.kilitli = true;
   await isaretDenetle(denetim);
 
   const eski = await oturumAc(is.eskiBag);
@@ -1270,19 +1387,19 @@ async function kopyala(is) {
   await islemNosunuIlerlet(is, bilgi.islem.hedef);
   adim("Yeni veritabanı boş ve hazır");
 
-  let sayacEsas = null;
+  let donma = null;
   // Dondurma kısa sürmeli; prova kimseyi durdurmaz ama o da sonsuza dek asılı kalmaz
   const enCok = son ? 30 : 180;
   const sureSaati = setTimeout(() => kes(`Kopya ${enCok} dakikada bitmedi: durduruldu`), enCok * 60_000);
   sureSaati.unref();
-  if (son) sayacEsas = await dondur(is, eski);
+  if (son) donma = await dondur(is, eski);
   try {
     const { eskiResim, fark } = await kopyaVeKarsilastir(is, eski, denetim, { enDusuk, onceden: bilgi.onceden });
     if (son) {
-      const { n } = await eski.tek(YAZMA_SAYACI);
-      if (n !== sayacEsas) fark.farklar.push("kopya sürerken eski veritabanına yazıldı (yazma sayacı ilerledi)");
+      const yazildi = await dondurmadanBeriYazildi(eski, donma);
+      if (yazildi) fark.farklar.push("kopya sürerken eski veritabanına yazıldı (yazma sayacı ilerledi)");
       if (!(await donukMu(is.eskiBag))) fark.farklar.push("eski veritabanının dondurması kopya sürerken kaldırılmış");
-      adim("Eski veritabanına dondurmadan beri hiçbir şey yazılmadı");
+      if (!yazildi) adim("Eski veritabanına dondurmadan beri hiçbir şey yazılmadı");
     }
     for (const x of [...new Set(fark.notlar)]) yaz(`  not: ${x}`);
     if (fark.farklar.length) {
@@ -1291,6 +1408,7 @@ async function kopyala(is) {
       hata.eksik = true;
       throw hata;
     }
+    if (son) sonuHatirla(is, eskiResim);
     // Buradan sonra kesilse de iş geri alınmaz: tek cümlelik kayıt ya konmuştur ya konmamıştır
     clearTimeout(sureSaati);
     kesmeDenetle();
@@ -1302,6 +1420,26 @@ async function kopyala(is) {
   } finally {
     clearTimeout(sureSaati);
   }
+}
+
+/** Eskisinin `son` anındaki hâli: donukluğu atlayan bir yazma sonradan `durum` ile görülsün */
+function sonuHatirla(is, { tablolar, sayaclar }) {
+  try {
+    durumYaz(is.klasor, "dondurma.json", { ...durumOku(is.klasor, "dondurma.json"), tablolar, sayaclar });
+  } catch (e) {
+    yaz(`  not: Eskisinin son hâli kaydedilemedi (${e?.code ?? e?.message}): KIP=durum sonradan yazılanı bulamaz`);
+  }
+}
+
+/** Eski veritabanına `son`dan sonra yazılmış mı. Kısa yolu yok (sayaçlar geç işler, sunucu yeniden başlayınca sıfırlanabilir): bütün satırlar okunur */
+async function sondanSonraYazilan(o, kayit) {
+  if (!kayit?.tablolar || kayit.cozuldu) return null;
+  yaz("  Eski veritabanının bütün satırları `son`daki hâliyle karşılaştırılıyor");
+  const simdi = {};
+  for (const x of await o.sor(TABLO_SQL)) simdi[x.ad] = await o.tek(ozetSql(`only ${x.ad}`), UZUN);
+  const sayaclar = await sayaclariOku(o);
+  const farkli = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].sort().filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  return [...farkli(kayit.tablolar, simdi).map((k) => `tablo ${k} (son'da ${kayit.tablolar[k]?.satir ?? "yoktu"}, şimdi ${simdi[k]?.satir ?? "yok"} satır)`), ...farkli(kayit.sayaclar, sayaclar).map((k) => `sayaç ${k}`)];
 }
 
 /** Yeni veritabanını bu koşu için boşaltır ve koşuyu kaydeder. Yalnız boşsa ya da bu görevin eski, kullanılmamış kopyası duruyorsa */
@@ -1494,27 +1632,33 @@ async function isaretVarMi(is) {
 
 /** Kopya başarısız: yeni veritabanı boşaltılır, dondurma çözülür. Çözme yeni sunucuya bağlı değildir ve önce yapılır */
 async function kopyayiGeriAl(is, hata) {
-  is.denetim?.kapat();
-  if (hata.belirsiz) return;
+  try {
+    if (!hata.belirsiz) await temizle(is, hata);
+  } finally {
+    is.denetim?.kapat();
+  }
+}
+
+async function temizle(is, hata) {
   kes("Kopya durduruldu");
   if (is.dondurulmusOlabilir) {
     try {
       await coz(is);
     } catch (e) {
+      if (e instanceof DevredildiHatasi) {
+        yaz(`Eski veritabanı açılmadı: ${e.message}. Bu koşunun kopyası geçersiz; ötekinin durumunu KIP=durum söyler`);
+        return;
+      }
       yaz(`DİKKAT: Eski veritabanının dondurması KALDIRILAMADI (${e.message}). Panel kayıt yazamaz. Hemen KIP=geri ile, KOSU'ya yeni bir değer yazarak yeniden deneyin`);
       hata.kod = 3;
     }
   }
   if (!is.kayitVar) return;
-  let o;
   try {
-    o = await oturumAc(is.yeni("tasima"), { kesilir: false });
-    // Öldürülen istemcinin sunucudaki işlemi (ör. dizin kurarken) hemen fark etmeyebilir
-    await o.sor("select pg_terminate_backend(pid) as x from pg_stat_activity where application_name = 'panel-tasima' and pid <> pg_backend_pid()");
-    for (let i = 0; !(await o.tek(`select pg_try_advisory_lock(${KILIT}) as al`)).al; i += 1) {
-      if (i >= 30) throw new GorevHatasi("başka bir görev çalışıyor");
-      await bekle(1000);
-    }
+    const o = await kilitliOturum(is);
+    if (!o) throw new GorevHatasi("başka bir görev çalışıyor");
+    // Öldürülen istemcinin sunucudaki işlemi (ör. dizin kurarken) hemen fark etmeyebilir. Kilit bizde: başka çalışan görev yok
+    await o.sor(`select pg_terminate_backend(pid) as x from pg_stat_activity where application_name like '${UYGULAMA}%' and pid <> pg_backend_pid()`);
     await o.islem(async () => {
       await o.yap("set local lock_timeout = '60s'");
       await o.yap("lock table tasima.kullanim in share row exclusive mode");
@@ -1525,8 +1669,6 @@ async function kopyayiGeriAl(is, hata) {
     adim("Yeni veritabanı yeniden boşaltıldı");
   } catch (e) {
     yaz(`  not: Yeni veritabanı boşaltılamadı (${e.message}); işareti yok, panel onu kullanmaz, bir sonraki koşu boşaltır`);
-  } finally {
-    o?.kapat();
   }
 }
 
@@ -1548,7 +1690,7 @@ async function kipAnahtar(is) {
 const SUNUCU_AYARLARI = {
   max_connections: "200", shared_buffers: "256MB", max_locks_per_transaction: "128",
   effective_cache_size: "1GB", maintenance_work_mem: "128MB", random_page_cost: "1.1", max_parallel_workers_per_gather: "0", checkpoint_timeout: "15min", max_wal_size: "2GB",
-  idle_in_transaction_session_timeout: "10min", authentication_timeout: "20s", client_connection_check_interval: "10s", tcp_keepalives_idle: "60", tcp_keepalives_interval: "15", tcp_keepalives_count: "4",
+  idle_in_transaction_session_timeout: "10min", authentication_timeout: "10s", client_connection_check_interval: "10s", tcp_keepalives_idle: "60", tcp_keepalives_interval: "15", tcp_keepalives_count: "4",
   log_min_duration_statement: "2s", log_parameter_max_length: "0", log_parameter_max_length_on_error: "0", log_lock_waits: "on", timezone: "UTC",
 };
 
@@ -1636,7 +1778,7 @@ async function kipKur(is) {
 export function siralamaUyarisi({ saglayici, sirala, yerel }) {
   const gecerli = saglayici === "c" ? sirala : yerel;
   if ((saglayici === "c" || saglayici === "b") && /^(C|POSIX|C\.UTF-?8)$/i.test(gecerli ?? "")) return null;
-  return `eski veritabanının sıralaması C.UTF-8 ya da C değil (sağlayıcı ${saglayici}, sıralama ${sirala}, yerel ${yerel ?? "yok"}): yenisi aynı yerelle kurulmalı`;
+  return `eski veritabanının sıralaması C.UTF-8 ya da C değil (sağlayıcı ${saglayici}, sıralama ${sirala}, yerel ${yerel ?? "yok"}): yenisinde listelerin sırası değişebilir`;
 }
 
 async function kipBak(is) {
@@ -1700,46 +1842,93 @@ async function kipBak(is) {
     for (const x of e.engeller) yaz(`  engel: ${x}`);
     throw new GorevHatasi(`TAŞINAMAZ: ${e.engeller.length} engel: ${e.engeller.join("; ")}`);
   }
-  return `TAŞINABİLİR: kopya bu veritabanındaki her şeyi taşıyabilir (${tablolar.length} tablo)${yeni ? "" : "; yeni sunucuyla karşılaştırılmadı"}`;
+  return `ENGEL GÖRÜLMEDİ (${tablolar.length} tablo)${yeni ? "" : "; yeni sunucuyla karşılaştırılmadı"}. Bu bir kanıt değildir: her şeyin taşındığını KIP=prova gösterir`;
 }
 
 async function kipGeri(is) {
+  is.donduran = durumOku(is.klasor, "dondurma.json")?.kosu;
   if (process.env.YENI_SUNUCU_KAYIP === "evet") {
     yaz("DİKKAT: YENI_SUNUCU_KAYIP=evet: yeni veritabanına bakılmadan eskisi açılıyor. Yeni sunucu geri gelirse panel onunla açılmamalı (adresini kaldırın)");
+    is.yeniyeBakma = true;
     await coz(is);
     return "GERİ ALINDI: eski veritabanı yeniden yazılabilir; yeni veritabanındaki bitiş işaretine bakılamadı";
   }
   const o = await denetimAc(is);
   await kilitAl(o);
-  const bitmis = await o.tek(BITMIS_SON);
-  const kullanim = await o.tek("select basladi::text as basladi from tasima.kullanim");
-  if (kullanim) {
-    // Derleme yeni veritabanını açmış olabilir ama yazılmadıysa dönüş veri kaybettirmez. Yazıldıysa dönülmez
-    const { n } = await o.tek("select count(*)::int as n from pg_stat_activity where usename = 'panel' and backend_type = 'client backend'");
-    if (n) throw new GorevHatasi(`Panel yeni veritabanını kullanıyor (şu an ${n} bağlantısı açık): geri alınmadı. Önce panelin eski sürümüne dönülmeli; bağlantılar kapanınca yeniden deneyin`);
-    if (!bitmis || resimOzeti(await resimAl([o], 18)) !== bitmis.ozet) {
-      throw new GorevHatasi(`Panel yeni veritabanını kullanmaya başladı (${kullanim.basladi}) ve orada bir şeyler değişti: geri alınmadı, hiçbir şey değiştirilmedi. Dönüş ancak yeni veri eskiye kopyalanarak yapılır`);
-    }
-  }
-  // Sıra önemli: önce işaret kalkar, sonra eskisi açılır. Tersi olsaydı ikisi birden yazılabilir kalabilirdi
-  await o.islem(async () => {
-    await o.yap("set local lock_timeout = '60s'");
-    await o.yap("lock table tasima.kullanim in access exclusive mode");
-    if (!kullanim && (await o.tek("select 1 as var from tasima.kullanim"))) throw new GorevHatasi("Panel tam bu sırada yeni veritabanını kullanmaya başladı: geri alınmadı");
-    await o.yap("delete from tasima.kullanim");
-    await o.yap("update tasima.kayit set sonuc = 'geri alındı' where kip = 'son' and sonuc = 'tamam'");
-    // Yeni adresi bilen bir sürüm hâlâ yayında olabilir (o an bağlantısı yoktur): iki veritabanına birden yazılmasın. Yeni kopya bunu kaldırır
-    await o.yap(`alter role panel in database panel set ${SALT_OKUNUR} = on`);
-  });
-  await o.sor("select pg_terminate_backend(pid) as x from pg_stat_activity where usename = 'panel' and backend_type = 'client backend'");
-  adim(bitmis ? "Bitiş işareti kaldırıldı: panel yeni veritabanıyla açılmaz, oraya yazamaz da" : "Bitiş işareti zaten yoktu");
-  o.kapat();
+  Object.assign(is, { denetim: o, kilitli: true });
   try {
-    await coz(is);
-  } catch (e) {
-    throw new GorevHatasi(`Bitiş işareti kaldırıldı ama eski veritabanının dondurması KALDIRILAMADI (${e.message}). Panel kayıt yazamaz; KIP=geri'yi yeni bir KOSU ile yineleyin`, 3);
+    const bitmis = await o.tek(BITMIS_SON);
+    const kullanim = await o.tek("select basladi::text as basladi from tasima.kullanim");
+    if (kullanim) await yazilmamisOlmali(o, bitmis, kullanim);
+    // Sıra önemli: önce işaret kalkar, sonra eskisi açılır. Tersi olsaydı ikisi birden yazılabilir kalabilirdi
+    await o.islem(async () => {
+      await o.yap("set local lock_timeout = '60s'");
+      await o.yap("lock table tasima.kullanim in access exclusive mode");
+      if (!kullanim && (await o.tek("select 1 as var from tasima.kullanim"))) throw new GorevHatasi("Panel tam bu sırada yeni veritabanını kullanmaya başladı: geri alınmadı");
+      await o.yap("delete from tasima.kullanim");
+      await o.yap("update tasima.kayit set sonuc = 'geri alındı' where kip = 'son' and sonuc = 'tamam'");
+      // Yeni adresi bilen bir sürüm hâlâ yayında olabilir (o an bağlantısı yoktur): iki veritabanına birden yazılmasın. Yeni kopya bunu kaldırır
+      await o.yap(`alter role panel in database panel set ${SALT_OKUNUR} = on`);
+    });
+    await panelinOturumlariniKapat(o);
+    adim(bitmis ? "Bitiş işareti kaldırıldı: panel yeni veritabanıyla açılmaz, oraya yazamaz da" : "Bitiş işareti zaten yoktu");
+    try {
+      await coz(is);
+    } catch (e) {
+      if (e instanceof DevredildiHatasi) throw new GorevHatasi(`Bitiş işareti kaldırıldı, eski veritabanı açılmadı: ${e.message}. KIP=durum ile bakın`);
+      throw new GorevHatasi(`Bitiş işareti kaldırıldı ama eski veritabanının dondurması KALDIRILAMADI (${e.message}). Panel kayıt yazamaz; KIP=geri'yi yeni bir KOSU ile yineleyin`, 3);
+    }
+  } finally {
+    is.denetim.kapat();
   }
   return "GERİ ALINDI: eski veritabanı yeniden yazılabilir, panel eskisiyle çalışır";
+}
+
+/** Panelin rolünün yeni veritabanına yazması kapalı mı (geri kapatır) */
+const PANEL_KAPALI = `select exists (select 1 from pg_db_role_setting s, unnest(s.setconfig) k where s.setrole = 'panel'::regrole and k = '${SALT_OKUNUR}=on') as kapali`;
+
+/** Panelin rolüyle açık oturumlar kapanana kadar; sonrakiler rolün yeni ayarıyla başlar */
+async function panelinOturumlariniKapat(o) {
+  const { an } = await o.tek("select clock_timestamp()::text as an");
+  for (let i = 0; i < 60; i += 1) {
+    const kalan = await o.sor(`select pid, pg_terminate_backend(pid) as x from pg_stat_activity where usename = 'panel' and backend_type = 'client backend' and backend_start <= ${t(an)}::timestamptz`);
+    if (!kalan.length) return;
+    await bekle(250);
+  }
+  throw new GorevHatasi("Panelin yeni veritabanındaki oturumları kapatılamadı");
+}
+
+/**
+ * Panelin derlemesi yeni veritabanını açmış olabilir ama yazılmadıysa dönüş veri kaybettirmez; yazıldıysa dönülmez. İki kez
+ * bakılır: ilki çalışan panele dokunmadan (yanlışlıkla başlatılan bir geri paneli durdurmasın), ikincisi panelin yazması kapatıldıktan
+ * sonra, çünkü ilk karşılaştırma sürerken onaylanan bir kayıt geride kalırdı.
+ */
+async function yazilmamisOlmali(o, bitmis, kullanim) {
+  const ayniKalmisOlmali = async () => {
+    if (bitmis && resimOzeti(await resimAl([o], 18)) === bitmis.ozet) return;
+    throw new GorevHatasi(`Panel yeni veritabanını kullanmaya başladı (${kullanim.basladi}) ve orada bir şeyler değişti: geri alınmadı, hiçbir şey değiştirilmedi. Dönüş ancak yeni veri eskiye kopyalanarak yapılır`);
+  };
+  // Yarıda kesilmiş bir geri'den kapalı kalmış olabilir: reddeden yol onu da açar
+  let { kapali } = await o.tek(PANEL_KAPALI);
+  try {
+    const { n } = await o.tek("select count(*)::int as n from pg_stat_activity where usename = 'panel' and backend_type = 'client backend'");
+    if (n) throw new GorevHatasi(`Panel yeni veritabanını kullanıyor (şu an ${n} bağlantısı açık): geri alınmadı. Önce panelin eski sürümüne dönülmeli; bağlantılar kapanınca yeniden deneyin`);
+    await ayniKalmisOlmali();
+    kapali = true;
+    await o.yap(`alter role panel in database panel set ${SALT_OKUNUR} = on`);
+    await panelinOturumlariniKapat(o);
+    await ayniKalmisOlmali();
+  } catch (e) {
+    if (!kapali) throw e;
+    try {
+      await o.yap(`alter role panel in database panel reset ${SALT_OKUNUR}`);
+      // Arada açılanlar salt okunur başladı: panel onlarla yazamaz kalırdı
+      await panelinOturumlariniKapat(o);
+    } catch (h) {
+      throw new GorevHatasi(`${e.message}. DİKKAT: panelin yeni veritabanına yazması kapatılmıştı ve YENİDEN AÇILAMADI (${h.message}); KIP=geri'yi yeni bir KOSU ile yineleyin, reddederken yeniden açar`, 3);
+    }
+    throw e;
+  }
 }
 
 async function kipKapat(is) {
@@ -1771,7 +1960,7 @@ async function kipDurum(is) {
   for (const x of kosular.slice(-20)) yaz(`  ${x.basladi ?? "?"} ${x.kip} (${x.kosu}): ${x.sonuc ?? (x.kosu === is.girdi.kosu ? "bu koşu" : "bitmeden kesilmiş")}`);
   if (durumOku(is.klasor, "kapandi.json")) return "Taşıma kapatılmış: panel yeni veritabanında";
   const d = durumOku(is.klasor, "dondurma.json");
-  if (d) yaz(`Son dondurma: ${d.basladi}${d.cozuldu ? `, çözüldü: ${d.cozuldu}` : ", çözülmedi"}`);
+  if (d) yaz(`Son dondurma: ${d.basladi} (${d.kosu})${d.cozuldu ? `, çözüldü: ${d.cozuldu}` : ", çözülmedi"}`);
   if (!is.anahtar) return "Anahtar üretilmemiş: sıradaki adım KIP=anahtar";
   let yeniSoz = "yeni sunucu sorulmadı";
   if (is.girdi.yeniSunucu) {
@@ -1780,6 +1969,8 @@ async function kipDurum(is) {
       for (const x of await o.sor("select kip, basladi::text as basladi, sonuc, tablo, satir::text as satir from tasima.kayit order by basladi desc limit 10")) yaz(`  kayıt: ${x.basladi} ${x.kip}: ${x.sonuc ?? "bitmemiş"}${x.tablo ? `, ${x.tablo} tablo, ${x.satir} satır` : ""}`);
       const [bitmis, kullanim] = [await o.tek(BITMIS_SON), await o.tek("select basladi::text as basladi from tasima.kullanim")];
       yeniSoz = kullanim ? `panel yeni veritabanını kullanıyor (${kullanim.basladi})` : bitmis ? "son kopya bitti, panel henüz kullanmıyor" : "bitmiş son kopya yok";
+      const { kapali } = await o.tek(PANEL_KAPALI);
+      if (kapali && (kullanim || bitmis)) yeniSoz += ", panelin oraya yazması KAPALI (yarıda kalmış geri: KIP=geri'yi yineleyin)";
       o.kapat();
     } catch (e) {
       yeniSoz = `yeni sunucuya bakılamadı (${e.message})`;
@@ -1790,6 +1981,11 @@ async function kipDurum(is) {
     try {
       const o = await oturumAc(is.eskiBag);
       eskiSoz = (await o.tek(`select reset_val as d from pg_settings where name = '${SALT_OKUNUR}'`)).d === "on" ? "eski veritabanı DONUK (okunur, yazılamaz)" : "eski veritabanı yazılabilir";
+      const yazilan = await sondanSonraYazilan(o, d);
+      if (yazilan?.length) {
+        for (const x of yazilan) yaz(`  sonradan yazılmış: ${x}`);
+        eskiSoz += `, DİKKAT: ama \`son\`dan sonra ona YAZILMIŞ (${yazilan.length} yerde, yukarıda); o kayıtlar yenisinde yok`;
+      } else if (yazilan) eskiSoz += ", `son`dan beri hiçbir şey yazılmamış";
       o.kapat();
     } catch (e) {
       eskiSoz = e.message;
@@ -1807,6 +2003,7 @@ function hazirla(ortam) {
   const girdi = girdiOku(ortam);
   const klasor = ortam.DURUM_KLASORU || "/durum";
   const is = { girdi, klasor, dondurulmusOlabilir: false, kayitVar: false, isaretGonderildi: false };
+  uygulamaAdi = `${UYGULAMA}-${createHash("sha256").update(girdi.kosu).digest("hex").slice(0, 12)}`;
   suzgec.gizle(girdi.yeniSunucu?.sunucu);
   suzgec.gizle(girdi.kapi?.sunucu);
   is.anahtar = durumOku(klasor, "anahtar.json");

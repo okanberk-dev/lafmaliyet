@@ -263,7 +263,7 @@ yüklenir. Komut veritabanına yazmaz. Depo klasörüne yazılan yedek git'e gir
    komut satırında verin: kimsenin parolası korunmaz, sahip bu geçici parolayla girip Hesabım'dan değiştirir
    (`.env.local`'daki değerler canlı bir hedefte kullanılmaz).
 3. **Yeni, boş bir canlı veritabanına** yüklendiyse Vercel'de `AUTH_SECRET`'ı da yenileyin (`openssl rand -base64 48`)
-   ve yeniden yayınlayın: eski veritabanında açılmış oturum ve cihaz çerezleri yenisinde geçmesin (kimlikler yeniden
+   ve yeniden yayınlayın (adres mühürlüyse aynı anda yeni kutusu da girilir, § 15): eski veritabanında açılmış oturum ve cihaz çerezleri yenisinde geçmesin (kimlikler yeniden
    verilebilir, § 5). Dosyada bu anahtarla şifrelenmiş bir değer yok: Paraşüt hesabı panelden yeniden bağlanır, bildirim
    anahtarı yeniden kurulur, iki adımlı doğrulama yedekle gelmez (isteyen Hesabım'dan yeniden açar).
 
@@ -466,5 +466,11 @@ ayrı yedek vardır:
 - Panelin yedeği, taşımanın kayıtlarını (`tasima` şeması) içermez; geri yükleme de onlara dokunmaz.
 - **Yeni veritabanına `npm run db:restore`:** adres mühürlü durduğu için komuta `PANEL_DATABASE_URL_SIFRELI` ve `AUTH_SECRET` birlikte
   verilir. Başarılı yükleme panelin geçiş işaretini kendisi koyar; işaretsiz bir veritabanına yayın yapılamaz.
-- `AUTH_SECRET` yenilenirse (§ 8, 3. adım) mühürlü adres de yeni anahtarla yeniden hazırlanmalıdır: yoksa panel veritabanına
-  bağlanamaz ve derleme durur.
+- **`AUTH_SECRET` yenilenirse** (§ 8, 3. adım) mühürlü adres de yeni anahtarla yeniden hazırlanmalıdır: yoksa panel veritabanına
+  bağlanamaz ve derleme durur. Komut veritabanına bağlanmaz, adresi ve parolayı göstermez, yalnız yeni kutuyu yazar:
+  ```bash
+  PANEL_DATABASE_URL_SIFRELI='v1.…' ESKI_AUTH_SECRET='<bugünkü>' YENI_AUTH_SECRET='<yenisi>' npx tsx scripts/adres-muhurle.ts
+  ```
+  Çıkan `v1.…` değeri ve yeni `AUTH_SECRET` Vercel'e **birlikte** girilir, sonra yayınlanır. Bugünkü `AUTH_SECRET` Vercel'den
+  okunamıyorsa (Sensitive) kutu açılamaz; veritabanının kapsayıcısında panele yeni parola verilir
+  ([planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 7, 4. adım).

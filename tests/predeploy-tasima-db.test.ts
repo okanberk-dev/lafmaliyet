@@ -87,8 +87,12 @@ describe("yeni veritabanının kapısı", { skip: !SUNUCU && "TASIMA_KAPI_TEST_D
     return JSON.stringify([semalar.map((s) => s.ad), satirlar]);
   }
 
-  const kosu = (sql: postgres.Sql, k: { kosu: string; kip: string; sonuc?: string | null; bitti?: boolean }) =>
-    sql`insert into tasima.kayit (kosu, kip, sonuc, bitti) values (${k.kosu}, ${k.kip}, ${k.sonuc ?? null}, ${k.bitti === false ? null : new Date()})`;
+  const kosu = (sql: postgres.Sql, k: { kosu: string; kip: string; sonuc?: string | null; bitti?: boolean; satir?: number }) =>
+    sql`insert into tasima.kayit (kosu, kip, sonuc, bitti, satir) values (${k.kosu}, ${k.kip}, ${k.sonuc ?? null}, ${k.bitti === false ? null : new Date()}, ${k.satir ?? 12})`;
+  /** Eskisini görevin yaptığı gibi dondurur ya da çözer; yeni oturumlar etkilenir */
+  const dondur = (acik: boolean) => yonetici.unsafe(`ALTER DATABASE ${ON}_eski ${acik ? "SET default_transaction_read_only = on" : "RESET default_transaction_read_only"}`);
+  /** Kapının baktığı iki adres: eskisi canlıdaki gibi ortamdan gelir */
+  const kapi = (url: string, ek: Record<string, string | undefined> = {}) => yeniVeritabaniKapisi(url, { ...CANLI, DATABASE_URL_UNPOOLED: eski.url, ...ek });
 
   before(async () => {
     yonetici = postgres(SUNUCU!, { max: 1, onnotice: () => {} });
@@ -141,7 +145,7 @@ describe("yeni veritabanının kapısı", { skip: !SUNUCU && "TASIMA_KAPI_TEST_D
     ];
     for (const a of adimlar) {
       if (a) await kosu(yarim.sql, a);
-      await assert.rejects(yeniVeritabaniKapisi(yarim.url, CANLI), (e) => e instanceof GecisReddi && /bitmiş bir taşıma yok/.test(e.message), a?.kosu ?? "yalnız kurulmuş");
+      await assert.rejects(kapi(yarim.url), (e) => e instanceof GecisReddi && /bitmiş bir taşıma yok/.test(e.message), a?.kosu ?? "yalnız kurulmuş");
     }
     const yarimIzi = await izi(yarim.sql);
     const y = derle(yarim.url);
@@ -153,8 +157,13 @@ describe("yeni veritabanının kapısı", { skip: !SUNUCU && "TASIMA_KAPI_TEST_D
 
   test("bitmiş taşıma: ilk canlı derleme geçer ve kullanımı bir kez işaretler, sonrakiler sürer; yerel derleme ilk geçişi yapamaz", async () => {
     const yeni = await veritabani("yeni");
+    // Kopyanın yerine: aynı göçler ve ilk yönetici, izleme kayıtları olmadan
+    const kopya = derle(null, { ...CANLI, DATABASE_URL: yeni.url, DATABASE_URL_UNPOOLED: yeni.url, ADMIN_EMAIL: "sahip@ornek.test", ADMIN_PASSWORD: PAROLA });
+    assert.equal(kopya.kod, 0, kopya.cikti);
+    await yeni.sql`delete from integration_state where key in ('jobs.watchSince', 'errors.since')`;
     await yeni.sql.unsafe(kur);
     await kosu(yeni.sql, { kosu: "gercek-1", kip: "son", sonuc: "tamam" });
+    await dondur(true);
     const eskiIzi = await izi(eski.sql);
     const isaretler = () => yeni.sql<{ surum: string | null }[]>`select surum from tasima.kullanim`;
 
@@ -170,22 +179,69 @@ describe("yeni veritabanının kapısı", { skip: !SUNUCU && "TASIMA_KAPI_TEST_D
     assert.deepEqual((await isaretler()).map((x) => x.surum), [CANLI.VERCEL_GIT_COMMIT_SHA]);
     const [{ n }] = await yeni.sql<{ n: number }[]>`select count(*)::int as n from drizzle.__drizzle_migrations`;
     assert.equal(n, readJournal().length);
+    // Geçiş derlemesinin kendisi veriye dokunmaz: görevin "geri" adımı ancak hiçbir şey değişmediyse döner, derlemenin kalanı da düşebilir
+    const izlemeKayitlari = async () => (await yeni.sql`select 1 from integration_state where key in ('jobs.watchSince', 'errors.since')`).length;
+    assert.doesNotMatch(ilk.cikti, /izlenmesi bu yayından başlıyor/);
+    assert.equal(await izlemeKayitlari(), 0);
 
     const ikinci = derle(yeni.url, { ...CANLI, VERCEL_GIT_COMMIT_SHA: "ffffffffffffffffffffffffffffffffffffffff" });
     assert.equal(ikinci.kod, 0, ikinci.cikti);
     assert.doesNotMatch(ikinci.cikti, /geçiyor/);
+    assert.match(ikinci.cikti, /izlenmesi bu yayından başlıyor/);
+    assert.equal(await izlemeKayitlari(), 2);
     assert.deepEqual((await isaretler()).map((x) => x.surum), [CANLI.VERCEL_GIT_COMMIT_SHA]);
     assert.equal(await izi(eski.sql), eskiIzi, "eski veritabanı değişmedi");
+    await dondur(false);
+  });
+
+  test("boş bir kopyaya ya da eskisi yeniden yazmaya açılmışken geçilmez: işaret konmaz", async () => {
+    const s = await veritabani("supheli");
+    await s.sql.unsafe(kur);
+    const reddeder = async (kalip: RegExp, ek?: Record<string, string | undefined>) => {
+      await assert.rejects(kapi(s.url, ek), (e) => e instanceof GecisReddi && kalip.test(e.message), String(kalip));
+      assert.equal((await s.sql`select 1 from tasima.kullanim`).length, 0);
+    };
+    await dondur(true);
+    // Boş ya da başka bir veritabanından kopyalanmış: bitiş işareti var, panel yok
+    await kosu(s.sql, { kosu: "bos-1", kip: "son", sonuc: "tamam", satir: 0 });
+    await reddeder(/kopya boş/);
+    await s.sql`update tasima.kayit set satir = 50`;
+    await reddeder(/kopya boş/);
+    await s.sql`create table public.users (id int)`;
+    await s.sql.unsafe(`alter table public.users owner to ${rolAcildi ? PANEL_ROLU : "current_user"}`);
+    await reddeder(/kopya boş/);
+    await s.sql`insert into public.users values (1)`;
+
+    // Dolu kopya; eskisi o arada açılmış, adresi yok ya da kapalı
+    await dondur(false);
+    await reddeder(/salt okunur değil/);
+    await reddeder(/görülemedi: DATABASE_URL_UNPOOLED/, { DATABASE_URL_UNPOOLED: "" });
+    const kapaliAdres = new URL(eski.url);
+    kapaliAdres.port = "1";
+    await reddeder(/bağlanılamadı.*TASIMA_ESKI_KAPALI=evet/, { DATABASE_URL_UNPOOLED: kapaliAdres.href });
+    const d = derle(s.url);
+    assert.equal(d.kod, 1, d.cikti);
+    assert.match(d.cikti, /salt okunur değil.*Derleme durdu/);
+
+    await dondur(true);
+    assert.equal(await kapi(s.url), "basladi");
+    // Geçtikten sonra eskisine bakılmaz: bir gün kapatılacak
+    await dondur(false);
+    assert.equal(await kapi(s.url, { DATABASE_URL_UNPOOLED: "" }), "suruyor");
+    await s.sql`delete from tasima.kullanim`;
+    assert.equal(await kapi(s.url, { DATABASE_URL_UNPOOLED: kapaliAdres.href, TASIMA_ESKI_KAPALI: "evet" }), "basladi");
   });
 
   test("görevin geri dönüşüyle yarış: kilidi görev aldıysa derleme bekler, işaret geri alınınca reddedilir", async () => {
     const yaris = await veritabani("yaris");
     await yaris.sql.unsafe(kur);
     await kosu(yaris.sql, { kosu: "gercek-1", kip: "son", sonuc: "tamam" });
-    let kapi: Promise<unknown> | undefined;
+    await yaris.sql.unsafe(`create table public.users as select 1 as id; alter table public.users owner to ${rolAcildi ? PANEL_ROLU : "current_user"}`);
+    await dondur(true);
+    let bekleyen: Promise<unknown> | undefined;
     await yaris.sql.begin(async (tx) => {
       await tx.unsafe("lock table tasima.kullanim in share row exclusive mode");
-      kapi = yeniVeritabaniKapisi(yaris.url, CANLI).then(() => "geçti", (e: Error) => e);
+      bekleyen = kapi(yaris.url).then(() => "geçti", (e: Error) => e);
       // Derleme gerçekten kilidi bekliyor
       for (let i = 0; ; i++) {
         const [{ n }] = await yonetici<{ n: number }[]>`select count(*)::int as n from pg_stat_activity where datname = ${`${ON}_yaris`} and wait_event_type = 'Lock'`;
@@ -195,13 +251,14 @@ describe("yeni veritabanının kapısı", { skip: !SUNUCU && "TASIMA_KAPI_TEST_D
       }
       await tx`update tasima.kayit set sonuc = 'geri alındı' where kip = 'son'`;
     });
-    const sonuc = await kapi;
+    const sonuc = await bekleyen;
     assert.ok(sonuc instanceof GecisReddi, String(sonuc));
     assert.equal((await yaris.sql`select 1 from tasima.kullanim`).length, 0);
     // Öteki sıra: derleme önce davrandıysa görev kilidi alınca işareti görür
     await yaris.sql`update tasima.kayit set sonuc = 'tamam' where kip = 'son'`;
-    assert.equal(await yeniVeritabaniKapisi(yaris.url, CANLI), "basladi");
-    assert.equal(await yeniVeritabaniKapisi(yaris.url, CANLI), "suruyor");
+    assert.equal(await kapi(yaris.url), "basladi");
+    assert.equal(await kapi(yaris.url), "suruyor");
+    await dondur(false);
   });
 
   test("panelin yedeği taşıma şemasını taşımaz; yeni veritabanına yüklenen yedek paneli orada bırakır", async () => {
@@ -233,11 +290,11 @@ describe("yeni veritabanının kapısı", { skip: !SUNUCU && "TASIMA_KAPI_TEST_D
 
   test("eski veritabanı salt okunurken ona yayın yapılamaz: derleme nedenini düz yazıyla söyler", async () => {
     const eskiIzi = await izi(eski.sql);
-    await yonetici.unsafe(`ALTER DATABASE ${ON}_eski SET default_transaction_read_only = on`);
+    await dondur(true);
     const r = derle(null);
     assert.equal(r.kod, 1, r.cikti);
     assert.ok(r.cikti.includes(`✗ ${SALT_OKUNUR_SATIRI}`), r.cikti);
-    await yonetici.unsafe(`ALTER DATABASE ${ON}_eski RESET default_transaction_read_only`);
+    await dondur(false);
     assert.equal(await izi(eski.sql), eskiIzi);
     const a = derle(null);
     assert.equal(a.kod, 0, a.cikti);

@@ -74,6 +74,35 @@ async function kapaliyken() {
   }
 }
 
+/** Aynı anda `n` bağlantı, her birinde bir saniyelik sorgu */
+async function kalabalik(n: number): Promise<boolean | string> {
+  const cok = createDb(ADRES, n);
+  const r = await Promise.allSettled(Array.from({ length: n }, () => cok.execute(sql`select pg_sleep(1)`)));
+  await cok.$client.end({ timeout: 2 });
+  const dusen = r.filter((x) => x.status === "rejected");
+  return dusen.length === 0 || `${dusen.length} düştü: ${hata(dusen[0].reason)}`;
+}
+
+/** Dört adresten birden koşar (deneme.mjs): toplam, veritabanına giden sınırı aşar */
+const coklu = () => dene("45 bağlantı", () => kalabalik(45));
+
+/** Saldırı sürerken panel: her seferinde yeni bağlantı, en yavaşı yazılır */
+async function kusatma() {
+  let enYavas = 0;
+  await dene("panel", async () => {
+    for (let i = 0; i < 8; i += 1) {
+      const d = createDb(ADRES, 1);
+      const t = Date.now();
+      const r = await enCok(12_000, d.$client`select 1`);
+      void d.$client.end({ timeout: 1 });
+      if (r !== "girdi") return `${i + 1}. deneme: ${r}, ${Date.now() - t} ms`;
+      enYavas = Math.max(enYavas, Date.now() - t);
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return enYavas < 3000 || `${enYavas} ms`;
+  });
+}
+
 async function islevler() {
   const db = createDb(ADRES, 5);
   await dene("sorgu ve işlem", async () => {
@@ -99,11 +128,10 @@ async function islevler() {
     await cok.$client.end();
     return new Set(r.map(([x]) => x.p)).size === 90;
   });
-  await dene("sınırdan çok bağlantı (170): fazlası sırada bekler, hepsi yanıt alır", async () => {
-    const cok = createDb(ADRES, 170);
-    const r = await Promise.allSettled(Array.from({ length: 170 }, () => cok.execute(sql`select pg_sleep(1)`)));
-    await cok.$client.end();
-    return r.every((x) => x.status === "fulfilled") || `${r.filter((x) => x.status === "rejected").length} düştü: ${hata((r.find((x) => x.status === "rejected") as PromiseRejectedResult).reason)}`;
+  // Tek adresin sınırı 100: fazlası kapıda kapanır, kitaplık çoğunu yeniden dener, kalanı hata alır. Hiçbiri asılı kalmaz
+  await dene("tek adresin sınırından çok bağlantı (130): hepsi sonuçlanır, sonra kapı yine açık", async () => {
+    const r = await Promise.race([kalabalik(130), new Promise<null>((b) => setTimeout(() => b(null), 30_000))]);
+    return r !== null && (await db.execute<{ a: number }>(sql`select 1 as a`))[0].a === 1;
   });
   await Promise.all([
     dene("75 sn süren sorgu", async () => (await db.execute<{ a: string }>(sql`select 'x' as a, pg_sleep(75)`))[0].a === "x"),
@@ -199,5 +227,5 @@ async function kesinti() {
   await db.$client.end({ timeout: 2 }); // Süresiz end(), kesinti görmüş havuzda dönmeyebiliyor
 }
 
-const isler: Record<string, () => Promise<void>> = { islevler, guvenlik, kesinti, kapaliyken };
+const isler: Record<string, () => Promise<void>> = { islevler, guvenlik, kesinti, kapaliyken, coklu, kusatma };
 void isler[process.argv[2]]().then(() => process.exit(0));

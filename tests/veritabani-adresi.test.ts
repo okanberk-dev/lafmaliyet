@@ -52,6 +52,15 @@ test("yeni adres yoksa bugünkü gibi: panel havuzlu adresi, göç ve betikler h
   assert.equal(veritabaniYeri({}), "eski");
 });
 
+test("taşıma sürerken panel eskisine havuzsuz bağlanır: havuzlayıcı (PgBouncer 1.26+) dondurmayı istemciler için geri alıyor", () => {
+  const tasima = { ...ESKI_ORTAM, TASIMA_ALICI: "acik1.deneme" };
+  assert.deepEqual(panelAdresi(tasima), { url: DOGRUDAN, yer: "eski" });
+  assert.deepEqual(islemAdresi(tasima), { url: DOGRUDAN, yer: "eski" });
+  assert.deepEqual(panelAdresi({ ...tasima, TASIMA_ALICI: " " }), { url: HAVUZLU, yer: "eski" }, "boş değer verilmemiş sayılır");
+  assert.deepEqual(panelAdresi({ ...tasima, DATABASE_URL_UNPOOLED: "" }), { url: HAVUZLU, yer: "eski" }, "havuzsuz adres yoksa panel yine açılır");
+  assert.deepEqual(panelAdresi({ ...tasima, PANEL_DATABASE_URL: YENI }), { url: YENI, yer: "yeni" }, "yeni adres hep öne geçer");
+});
+
 test("yeni adres varsa panel de göçler de yalnız onu kullanır; Neon'un havuzsuz adresi yok sayılır", () => {
   for (const ortam of [
     { ...ESKI_ORTAM, PANEL_DATABASE_URL: YENI },

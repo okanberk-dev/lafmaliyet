@@ -7,7 +7,7 @@
 #   __SHA256__          o commit'teki gorev.mjs'in SHA-256 özeti (64 hane)
 #   __VERITABANI_AGI__  yeni veritabanının Docker ağı
 # Değerler servisin ortam değişkenlerine yazılır: KIP, KOSU, YENI_SUNUCU, KAPI, PANEL_ACIK_ANAHTAR, ESKI_ADRES_MUHURLU. Hiçbiri düz gizli
-# değildir. DEGISEN_KOPYA ve YENI_SUNUCU_KAYIP olağan akışta boş kalır (gorev.mjs'in başındaki açıklama).
+# değildir. YEREL_FARKI, DEGISEN_KOPYA ve YENI_SUNUCU_KAYIP olağan akışta boş kalır (gorev.mjs'in başındaki açıklama).
 services:
   gorev:
     image: postgres:18-alpine
@@ -24,6 +24,7 @@ services:
       KAPI: ${KAPI:-}
       PANEL_ACIK_ANAHTAR: ${PANEL_ACIK_ANAHTAR:-}
       ESKI_ADRES_MUHURLU: ${ESKI_ADRES_MUHURLU:-}
+      YEREL_FARKI: ${YEREL_FARKI:-}
       DEGISEN_KOPYA: ${DEGISEN_KOPYA:-}
       YENI_SUNUCU_KAYIP: ${YENI_SUNUCU_KAYIP:-}
       BITINCE: bekle

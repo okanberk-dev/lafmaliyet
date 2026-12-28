@@ -34,14 +34,17 @@ sorar; adres değişkenlerini başka bir dosyanın okuması testle yasaktır (`t
 
 1. `PANEL_DATABASE_URL`: yeni adres, açık yazılmış (panel de sunucuya taşındığında).
 2. `PANEL_DATABASE_URL_SIFRELI`: yeni adres, mühürlü (panel Vercel'deyken). Yalnız panelin `AUTH_SECRET`'ı açar.
-3. Bugünkü `DATABASE_URL` (yoksa `POSTGRES_URL`); göç ve betiklerde önce `DATABASE_URL_UNPOOLED`.
+3. Bugünkü `DATABASE_URL` (yoksa `POSTGRES_URL`); göç ve betiklerde önce `DATABASE_URL_UNPOOLED`. `TASIMA_ALICI` tanımlıyken
+   panelin kendisi de `DATABASE_URL_UNPOOLED` ile bağlanır: Neon'un önündeki havuz (PgBouncer) 1.26 sürümünden beri istemcinin eski
+   `default_transaction_read_only` değerini geri kurar, havuzdan gelen panel donmuş veritabanına yazmayı sürdürebilirdi.
 
 Boş değer verilmemiş sayılır. Yeni adres tanımlı ama açılamıyorsa (kutu bozuk, `AUTH_SECRET` başka) panel ve derleme açık bir
 hatayla durur; **sessizce eskisine dönülmez**, yoksa kayıtlar iki veritabanına bölünürdü.
 
 **Mühürlü kutu.** `src/lib/muhurlu-kutu.ts`: X25519, HKDF-SHA256, AES-256-GCM. Panelin anahtarı `AUTH_SECRET`'tan türer, ayrı
 bir gizli saklanmaz. Görevin kendi kopyası `scripts/tasima/gorev.mjs`'dedir; ikisinin birbirini okuduğunu
-`tests/muhurlu-kutu.test.ts` sınar. `AUTH_SECRET` değişirse mühürlü adres açılamaz: önce yeni kutu hazırlanır.
+`tests/muhurlu-kutu.test.ts` sınar. `AUTH_SECRET` değişirse mühürlü adres açılamaz: önce `scripts/adres-muhurle.ts` ile yeni kutu
+hazırlanır (komut: [YEDEK.md](../YEDEK.md) § 15).
 
 **Derleme** (`scripts/predeploy.ts`, `scripts/predeploy-tasima.ts`):
 
@@ -50,6 +53,10 @@ bir gizli saklanmaz. Görevin kendi kopyası `scripts/tasima/gorev.mjs`'dedir; i
 - Yeni adres tanımlıysa derleme önce bitmiş bir taşıma arar (yeni veritabanındaki `tasima.kayit`). Yoksa durur: yayındaki
   sürüm değişmez, hiçbir veritabanına yazılmaz. Varsa panelin geçişini bir kez işaretler (`tasima.kullanim`) ve göçü orada
   çalıştırır. O işaretten sonra taşıma görevi yeni veritabanına **bir daha yazamaz**.
+- İlk geçişte iki şeye daha bakar: kopyada en az bir kullanıcı var mı (boş ya da yanlış bir veritabanının kusursuz kopyası da
+  "eksiksiz" çıkar) ve eski veritabanı hâlâ salt okunur mu (kopyadan sonra yeniden açılmışsa oradaki yeni kayıtlar kopyada yoktur).
+  İkisinden biri tutmazsa ya da eskisine bakılamazsa derleme durur. Eskisi `son`dan sonra temelli kapandıysa Vercel'e
+  `TASIMA_ESKI_KAPALI=evet` yazılarak geçilir; o durumda eskisine kimsenin yazamadığından insan emin olmalıdır.
 - İlk geçişi yalnız canlı derleme yapabilir; bilgisayardaki bir derleme işaret koyamaz.
 - Günlükte yalnız `Veritabanı: eski` ya da `Veritabanı: yeni` görünür. Adres, kullanıcı ve parola, kütüphanelerin hata metinleri
   dahil, süzgeçten geçer (`scripts/gunluk-suzgeci.ts`).
@@ -63,6 +70,9 @@ bir gizli saklanmaz. Görevin kendi kopyası `scripts/tasima/gorev.mjs`'dedir; i
 - Kasaların, AsilPOS Uzaktan'ın ve sitenin yazdığı bütün uçlar `503` ve `Retry-After` döner; asla `4xx` ya da `200`. Kasa
   `503`'te kaydı saklar ve yeniden gönderir. Yeni eklenen uç bu kuralı atlayamaz (`tests/tasiniyor.test.ts`); gerçek salt okunur
   veritabanıyla denemesi `tests/tasiniyor-db.test.ts`.
+- Sitenin üç haber ucu (`/api/orders/ping`, `/api/menu/ping`, `/api/karaoke/ping`) bunun dışındadır: veri taşımaz, "bir şey
+  değişti" der ve veritabanına bakmadan `202` alır. Taşınırken gelen haberin işi düşer, site onu yinelemez. Kayıp olmaz: siparişler
+  ve menü sitededir, ilgili ekran açılınca yeniden çekilir (§ 5, 3. madde).
 - Önce dışarıya, sonra veritabanına yazan işler dışarıya hiç gitmez: sitenin menüsüne fiyat yazılmaz, Paraşüt'ün tek
   kullanımlık yenileme belirteci harcanmaz (harcanıp kaydedilemeseydi hesap yeniden bağlanmak zorunda kalırdı).
 
@@ -78,33 +88,59 @@ Görev her adımda `KIP` ve **yeni bir** `KOSU` değeriyle başlatılır; aynı 
 | --- | --- | --- |
 | 1 | Panelin yeni kodu, yeni adres **olmadan**, canlıya çıkar | `/api/health` `yer: eski` der |
 | 2 | Görev `anahtar` | Açık anahtar ve yeni veritabanının parola doğrulayıcısı yazıldı |
-| 3 | Yeni veritabanı o doğrulayıcıyla açılır | Coolify "healthy" der |
-| 4 | Vercel'e `TASIMA_ALICI` (görevin açık anahtarı) eklenir, canlı derleme başlatılır | Günlükte iki `TAŞIMA` satırı |
-| 5 | Görev `kur` (panelin açık anahtarıyla), kapı açılır | Mühürlü yeni adres yazıldı |
-| 6 | Görev `bak`, sonra `prova` | `prova` "EKSİKSİZ" der ve ne kadar sürdüğü bellidir |
+| 3 | Yeni veritabanı o doğrulayıcıyla açılır (aşağıdaki iki değişken **ilk açılıştan önce**) | Görev `kur` "tamam: yeni sunucu hazır" der; "healthy" tek başına kanıt değildir |
+| 4 | Vercel'e `TASIMA_ALICI` (görevin açık anahtarı) eklenir, canlı derleme başlatılır **ve yayına çıkar** | Günlükte iki `TAŞIMA` satırı ve `✓ Taşıma günü: panel de havuzsuz adresle bağlanıyor` |
+| 5 | Görev `kur` (panelin açık anahtarıyla), veritabanı bir kez yeniden başlatılır, `kur` bir kez daha, kapı açılır | Mühürlü yeni adres yazıldı; ikinci `kur` "Yeniden başlatma gerekmiyor" der |
+| 6 | Görev `bak`, sonra `prova` | `bak` "ENGEL GÖRÜLMEDİ" der (bir kanıt değildir) ve saydığı notlar okunur; `prova` "EKSİKSİZ" der ve ne kadar sürdüğü bellidir |
 | 7 | Mühürlü adres Vercel'e `PANEL_DATABASE_URL_SIFRELI` olarak, yalnız Production ortamına eklenir. **Yayın yapılmaz** | |
 | 8 | Sakin bir anda görev `son` | `EKSİKSİZ: … birebir aynı` |
 | 9 | Hemen canlı derleme | Günlükte `Veritabanı: yeni`; `/api/health` `yer: yeni` der |
-| 10 | § 5'teki denetimler | Hepsi tamam |
-| 11 | Görev `kapat`, Coolify'da günlük yedek açılır, `TASIMA_ALICI` silinir | |
+| 10 | Görev `durum`, sonra § 5'teki denetimler | `durum` "`son`dan beri hiçbir şey yazılmamış" der; hepsi tamam |
+| 11 | Ertesi sabah görev `durum` bir kez daha, sonra `kapat`; Coolify'da günlük yedek açılır, `TASIMA_ALICI` silinir | `durum` yine aynısını söyler |
 
 Dikkat edilecekler:
 
+- **3. adımda doğrulayıcı parola alanına yazılmaz.** Coolify oradaki `$` işaretlerini kabul etmez ya da değiştirir. Veritabanının ortam
+  değişkenlerine, ikisi de "literal" (olduğu gibi) işaretli iki satır eklenir ve veritabanı ancak ondan sonra ilk kez başlatılır:
+  `POSTGRES_PASSWORD` (doğrulayıcı) ve `POSTGRES_INITDB_ARGS=--locale-provider=builtin --locale=C.UTF-8`. Coolify'ın kendi "initdb"
+  alanı kapsayıcıya geçmez. İkisi de yalnız boş diskte, ilk açılışta okunur; yanlış açılan veritabanının yerine yenisi açılır.
+- **Eski veritabanı kapalıyken** 1. adım yapılamaz, sıra 2, 3, 4 (derleme düşer ama iki `TAŞIMA` satırını yazar), 5 olur. Eskisi
+  açılınca yeni kod `TASIMA_ALICI` ile ve yeni adres **olmadan** canlıya çıkar (1. ve 4. adım birlikte), sonra 6'dan sürülür.
 - **1. adım atlanmaz.** Taşınma cümlesi, kasalara `503` ve Paraşüt koruması yeni koddadır. Dondurma sırasında eski kod yayındaysa
   kasalar yine kayıt kaybetmez (`500` alıp saklarlar) ama panelde genel hata metni görünür ve Paraşüt bağlantısı kopabilir.
+- **`son`, 4. adımın derlemesi yayında değilken başlatılmaz.** `TASIMA_ALICI`'sız derlenmiş panel havuzlu adresle bağlanır; havuz
+  dondurmayı atlarsa `son` ile geçiş arasında yazılan kayıtlar eskisinde kalır, yenisinde olmaz.
+- **Eski sekmeler.** Vercel'in Skew Protection'ı açıksa, açık kalmış bir sekme kendi açıldığı eski dağıtıma istek göndermeyi sürdürür; o
+  dağıtım havuzlu adresle bağlanır ve dondurmayı atlayabilir. O gün kapatılır ya da 4. adımın yayınından sonra onun en uzun süresi
+  kadar beklenir. 4. ve 9. adımdan sonra herkes panelin sekmesini yeniler; 9. adımdan sonra yenilenmemiş sekme "taşınıyor" demeyi
+  sürdürür, kaydetmez. Yine de bir şey yazıldıysa `durum` bunu ve hangi tabloda olduğunu söyler: o kayıtlar yenisine elle girilir.
+- **`bak` ve `prova` yanlış veritabanını reddeder:** göç kaydı, kullanıcısı, şubesi ya da hammaddesi olmayan bir veritabanı panelin
+  sayılmaz. `bak` aynı sunucuda başka veritabanı varsa adını söyler; Neon'un öteki **dallarını** göremez, onlara Neon'un ekranından bakılır.
+- **Sıralama farkı.** Yeni veritabanı bilerek `C.UTF-8` ile kurulur. Eskisininki başkaysa `bak` durur: satırlar ve sayaçlar bundan
+  etkilenmez ama listelerin sırası ve harf araması değişebilir. Kabul ediliyorsa görev `YEREL_FARKI=kabul` ile yeniden başlatılır.
 - **7 ile 9. adım arasında başka yayın yapılmaz.** Yeni adres tanımlı, taşıma bitmemişken her canlı derleme bilerek durur.
 - **`son` sabah 07.15 ile 08.30 arasında başlatılmaz:** Paraşüt eşitlemesi 07.30'da, sabah işi 08.00'de çalışır; donmuş
   veritabanında ikisi de düşer ve o sabahın işi elle başlatılmak zorunda kalır. Gün sonlarının geldiği kapanış saatleri de uygun
   değildir.
-- Neon'un değişkenleri (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`) Vercel'de kalır. Önizleme dağıtımları onlarla donmuş eski
-  veritabanını yalnız okur; canlıya etkileri olmaz.
+- **Uzaklık baştan ölçülür.** Bir ekran veritabanına art arda çok kez sorar: panelin çalıştığı yer ile yeni sunucu arasındaki her 1 ms
+  gidiş dönüş, olağan bir ekrana yaklaşık 50 ms, Genel bakış'a yaklaşık 140 ms ekler (provada 5 ve 20 ms uzaklıkla ölçüldü). Kapının
+  kendisi ekran başına en çok 40 ms ekler. Panel de aynı sunucuya taşınınca bu bedel kalkar.
+- Neon'un değişkenleri (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`) Vercel'de kalır. Önizleme dağıtımları onlarla eski veritabanına
+  bağlanır; canlıya etkileri olmaz. Havuzlu adresle bağlandıkları için dondurmayı atlayıp eskisine yazabilirler: `kapat`a kadar önizleme
+  açılmaz, yoksa `durum` onların yazdığını da gösterir.
+- **Kapı** aynı adresten en çok 100 bağlantı geçirir: tek bir yabancı onu dolduramaz. Panelin bir örneği en çok 5 bağlantı açar; panel tek
+  adresten çıksa bile 20 örneğe yeter, aşan istek hata alabilir. `DB_POOL_MAX` büyütülürse `compose.kapi.yml`'deki sayı da büyütülür. Sınır ancak Traefik gerçek
+  istemci adresini görüyorsa işe yarar: komşu bir sitenin günlüğünde ziyaretçi adresleri birbirinden farklı olmalıdır (hepsi Docker'ın iç
+  adresiyse sınır bütün dünyayı tek adres sayar ve paneli de kapatabilir; o zaman iki etiket silinir). Çok sayıda adresten gelen bir
+  saldırıyı bu sınır durdurmaz; reddedilen her bağlantı kapının günlüğüne satır yazar, günlüğün döndüğünden emin olunur.
 
 ## 5. Geçişten sonraki denetim
 
 1. `/api/health`: `ok: true`, `yer: yeni`. `ms` yeni veritabanının gecikmesidir; Neon'dakiyle karşılaştırılır.
 2. Panelde giriş yapılır, bir deneme hatırlatıcısı eklenir ve silinir.
 3. Ayarlar › AsilPOS: her şube son bağlantısını yeniler; bekleyen gün sonları gelir. Kasa beklemesini katlayarak uzatır, uzun
-   süre kapalı kalan panele ilk gönderim birkaç saat sürebilir. Mağaza stoğu bildirimleri bir saate kadar gecikebilir.
+   süre kapalı kalan panele ilk gönderim birkaç saat sürebilir. Mağaza stoğu bildirimleri bir saate kadar gecikebilir. Siparişler, Karaoke
+   ve Site menüsü ekranları birer kez açılır: taşınırken gelen haberler yinelenmez, ekran açılınca sitedeki güncel hâl çekilir.
 4. Paraşüt ekranında elle eşitleme hata vermez.
 5. Ayarlar › Yedek: elle yedek iner. Ertesi sabah otomatik yedek ve Ayarlar › Günlük işler yeşildir.
 6. Coolify'da veritabanının ilk günlük yedeği alınmıştır.
@@ -117,14 +153,14 @@ kararıyla kapatılır.
 | An | Yapılacak | Kaybolan |
 | --- | --- | --- |
 | `son`'dan önce | Hiçbir şey; panel eski veritabanında çalışıyor. Yayın gerekiyorsa `PANEL_DATABASE_URL_SIFRELI` silinir | Yok |
-| `son` yarıda kaldı | Görev dondurmayı kendisi çözer ve söyler; `durum` ile bakılır, donuk kaldıysa `geri` | Yok |
+| `son` yarıda kaldı | Görev dondurmayı kendisi çözer ve söyler; `durum` ile bakılır, donuk kaldıysa `geri`. O arada başka bir koşu dondurduysa ya da bitirdiyse eskisini açmaz, bunu yazar | Yok |
 | `son` bitti, panel henüz geçmedi | Görev `geri`: işareti kaldırır, eskiyi yazmaya açar | Yok |
-| Panel geçti, ilk dakikalar, yeni veritabanına hiçbir şey yazılmadı | **Önce** Vercel'de önceki dağıtıma dönülür, **sonra** görev `geri`. Görev yeni veritabanının değişmediğini kendisi denetler, değiştiyse durur | Yok |
+| Panel geçti, ilk dakikalar, yeni veritabanına hiçbir şey yazılmadı | **Önce** Vercel'de önceki dağıtıma dönülür, **sonra** görev `geri`. Görev yeni veritabanının değişmediğini kendisi denetler, değiştiyse durur; son denetimden önce panelin oraya yazmasını kapatır ki arada bir kayıt kaybolmasın | Yok |
 | Yeni sunucu tamamen gitti, panel orada henüz kayıt tutmuyordu | Önceki dağıtıma dönülür, görev `YENI_SUNUCU_KAYIP=evet` ile `geri` | Yok |
 | Panel yeni veritabanına yazmaya başladı | Eskiye **dönülmez**: yeni kayıtlar orada yok. Sorun yeni yerde çözülür; gerekirse yedekten yüklenir ([YEDEK.md](../YEDEK.md) § 8) | Yedekten sonraki kayıtlar |
 
 Vercel'de önceki dağıtıma dönmek ortam değişkenlerini de o dağıtımın derlendiği hâline döndürür: eski dağıtım eski
-veritabanına bağlanır. Eski veritabanı donukken panel okunur, yazılamaz. `geri` önce, dağıtım sonra yapılırsa arada panel yeni
+veritabanına bağlanır. Dönülecek dağıtım 4. adımınkidir (`TASIMA_ALICI`'lı); daha eskisi havuzlu adresle bağlanır. Eski veritabanı donukken panel okunur, yazılamaz. `geri` önce, dağıtım sonra yapılırsa arada panel yeni
 veritabanına yazmayı sürdürür: sıra bu yüzden değişmez. Geri dönüldükten sonra `PANEL_DATABASE_URL_SIFRELI` de silinir, yoksa sonraki
 yayın durur.
 
@@ -153,11 +189,22 @@ veritabanında gerekmez ama zarar da vermez; gevşetmek ayrı bir iştir.
 
 **Sıra**
 
-1. Yukarıdaki eksikler tamamlanır; panel Coolify'da aynı projede, deneme alan adıyla ve **ayrı, boş** bir veritabanıyla açılır.
+1. Yukarıdaki eksikler tamamlanır; panel Coolify'da aynı projede, deneme alan adıyla ve **ayrı, boş** bir veritabanıyla açılır. Deneme
+   veritabanının adresi `DATABASE_URL`'e yazılır (sonunda `?sslmode=disable`), `PANEL_DATABASE_URL`'e **değil**: o ad yalnız taşınmış
+   veritabanı içindir, bitmiş bir taşıma bulamayan derleme durur.
 2. Değişkenler taşınır. `AUTH_SECRET` aynı kalır: değişirse Paraşüt bağlantısı, bildirim anahtarı ve iki adımlı doğrulama açılamaz.
 3. Blob'daki dosyalar kalıcı diske indirilir, sayıları karşılaştırılır.
-4. Sakin bir anda panel iç ağdan asıl veritabanına bağlanır: adres `PANEL_DATABASE_URL`'e açık yazılır,
-   `PANEL_DATABASE_URL_SIFRELI` girilmez. Alan adları (`ladmin`, `yonetim`) yeni sunucuya çevrilir. Aynı anda iki panel
+4. Sakin bir anda panel iç ağdan asıl veritabanına bağlanır. Parolayı kimsenin görmesi gerekmez: Vercel'deki kutu iç adrese çevrilir,
+   çıkan değer yeni sunucudaki panele `PANEL_DATABASE_URL_SIFRELI` olarak girilir (`AUTH_SECRET` aynı kalır, `DATABASE_URL` silinir):
+
+   ```bash
+   PANEL_DATABASE_URL_SIFRELI='v1.…' AUTH_SECRET='…' IC_SUNUCU='<veritabanının iç adı>:5432' npx tsx scripts/adres-muhurle.ts
+   ```
+
+   İç ağda veritabanı TLS konuşmaz; betik adrese `sslmode=disable` yazar, elle yazılan adreste de o bulunmalıdır, yoksa panel
+   bağlanamaz. `AUTH_SECRET` Vercel'den okunamıyorsa (Sensitive) kutu açılamaz: veritabanının kapsayıcısında `psql -U bakim -d panel` ile
+   panele yeni parola verilir (`\password panel`), adres `PANEL_DATABASE_URL`'e açık yazılır
+   (`postgres://panel:<parola>@<iç ad>:5432/panel?sslmode=disable`); Vercel'deki panel o anda bağlantısını kaybeder. Alan adları (`ladmin`, `yonetim`) yeni sunucuya çevrilir. Aynı anda iki panel
    çalışmasın diye Vercel'deki zamanlanmış işler kapatılır.
 5. Kasalar, AsilPOS Uzaktan ve site alan adıyla bağlanır; alan adı değişmezse onlarda ayar gerekmez.
 6. Denetim: § 5, ayrıca fotoğraf yükleme ve açma, sabah işi, telefon bildirimi.

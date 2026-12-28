@@ -150,7 +150,7 @@ const SECRET_KEYS = "password|passwd|parola|şifre|sifre|secret|token|api[_-]?ke
 /**
  * Metindeki kişisel veri ve anahtarlar: veritabanı hatasının parametreleri (drizzle'ın "params:" kısmı: kayda giden
  * ad, adres, tutar, e-posta), bağlantı adresindeki parola, Bearer / JWT / API anahtarı, `parola=…` gibi çiftler,
- * adreslerin sorgu dizgesi, e-posta, IBAN, telefon / kimlik / kart gibi uzun sayılar.
+ * adreslerin sorgu dizgesi, ulaşılamayan sunucu, e-posta, IBAN, telefon / kimlik / kart gibi uzun sayılar.
  */
 export function redactText(raw: string): string {
   let v = raw;
@@ -174,6 +174,9 @@ export function redactText(raw: string): string {
   v = v.replace(/\b(?:sk|pk|rk|re|whsec|vercel_blob_rw)[-_][A-Za-z0-9_-]{10,}/g, "[anahtar]");
   v = v.replace(new RegExp(`\\b(${SECRET_KEYS})(["']?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&)]+)`, "gi"), "$1$2[gizli]");
   v = v.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[e-posta]");
+  // Ulaşılamayan sunucunun adı ya da adresi ("getaddrinfo ENOTFOUND …", "write CONNECT_TIMEOUT …:443"): veritabanınınki olabilir.
+  // Derleme günlüğünün süzgeciyle aynı kalıp (scripts/gunluk-suzgeci.ts)
+  v = v.replace(/\b(ENOTFOUND|EAI_\w+|ECONN\w+|ETIMEDOUT|EHOST\w+|ENET\w+|CONNECT_TIMEOUT|CONNECTION_\w+)(\s+)[^\s,;)]*[.:][^\s,;)]*/g, "$1$2[sunucu]");
   v = v.replace(/\bTR\d{2}(?:\s?[0-9]{2,4}){5,7}\b/gi, "[IBAN]");
   // Geriye bakış yok: eski Safari'de (iOS < 16.4) düzenli ifade modülü hiç yükletmezdi
   // dil-sabit: kayda yazılır
