@@ -521,3 +521,40 @@ NOT CHECKED
 - Mağazayı parça parça saydıysanız önceki sayımlar artık toplanabilir: Sayım ekranındaki "Sayımları topla" her sayımı adını sizin verdiğiniz bir bölüm yapar ve stoğu bölümlerin toplamına getirir. Önce önizleme gösterilir, onaylamadan hiçbir şey değişmez.
 - Mağaza da depolar gibi bölümlere ayrılabilir; yalnız bir bölüm sayılınca öbür bölümlerin malı silinmez.
 - Sayarken yeni bölüm adı yazılabilir; iki telefonda yazılan aynı ad tek bölüm olur.
+
+## Second independent look: 1 fixed in 0.190.0, 2 and 3 answered by a sentence on the screen, 4 and 5 open
+
+**Verdict: do not ship yet.** There is one "yuksek" that writes wrong stock and calls it certain. A one-line fix worked in my copy; it also needs one test updated. I found nothing else that blocks shipping.
+
+**1. YUKSEK: the "same place counted twice?" question is lost when another count looks more similar.** `src/lib/perakende/sayim-topla.ts:153` (`ayniYerler`, `adaylar.slice(0, 1)`)
+- **Cause:** each count is asked about only one later count, the most similar one. If the person answers "no, separate", the real repeat is never asked about.
+- **Evidence:** 12 products. "Giriş" was counted (5 each), then "Vitrin" (1 each), then one product sold out at Giriş, then Giriş was counted again under the default name "3. bölüm". The screen asked only about 1–2 and 2–3, both truthfully "separate". The preview then showed 5+1+5 = 11 as certain, and the simulated till applied 11. The truth is 6. **11 of 12 products were wrong and called certain.** This is the owner's own story (same area counted twice, default names).
+- **Frequency:** in 70 random shops with repeats under a different name, 7 of 140 repeats were not asked about. 3 of those 7 had this cause.
+- **Why it was missed:** the builders' simulation quietly corrects the name when no question comes (`tests/helpers/toplama-benzetimi.ts`, `onizle`, "duzeldi").
+- **Proposal:** remove the `slice` so every similar pair is asked. In my copy the case above became right (6) and those 3 repeats were asked about. One unit test expects the old rule ("sayım başına bir soru, en benzeriyle…") and must change; add the case above as a test. I did not run the DB or screen tests with the fix.
+
+**2. ORTA: a sale and a return of the same product between two counts cancel out, and the result is still called certain.** `src/lib/perakende/yer-toplami.ts` (`acikHareketler`)
+- **Evidence:** A 5, B 4; one sold from A, one returned into B, then B counted. Preview 10 with no doubt mark; truth 9.
+- This limit is in `docs/MAGAZA-STOK.md`, but I did not see it in the sum screen's texts, which say "Öbür ürünlerin toplamı belgelere göre tam". The panel sees only a net number, so add one sentence there.
+
+**3. ORTA: small or heavily changed repeats are not asked about** (same file, lines 116–119: thresholds 60%, 75%, or one common product)
+- **Evidence:** the same shelf counted twice with 3 products each and 2 in common gave no question; one product was "certain" 8, truth 4.
+- A threshold cannot catch everything. Proposal: a non-blocking line for the remaining products found in several sections ("in 2 sections: if it was the same shelf, give both counts the same name").
+
+**4. KUCUK: "en çok N" can be too low when goods arrive during a count.** 1 product in 1 of 130 seeds (with and without returns): shown 6..9, truth 12. It was marked uncertain with the right reason. Proposal: show no upper limit when the reason is `sayimda_mal`.
+
+**5. KUCUK: cancelling a sum does not re-archive a section the sum brought back.** Stock and ledger are untouched.
+
+**What I ran** (real server functions, real Postgres, my own shelf model; the till was the repo's `ZamanliKasa`, not real till code)
+- **Owner's story:** six full counts, one of them open, a repeat, sales, a return, receipts before and after, and a wrong count removed later. Towel 9 after the sum; at the end all 6 products matched the truth, and a third sum had nothing to write. With the count open, the sum was refused and nothing changed.
+- **Random shops:** 260 with repeats under the same name, summed twice each. 4,790 "certain" rows, 0 wrong. What was written always equalled the preview, and the second sum changed no stock.
+- **Writing:** the preview changed no table (the stock summary was my own till report). Five presses at once by two managers wrote one document; the rest got clean refusals.
+- **Cancelling:** before the till answered and after approval, stock and ledger stayed unchanged. If the till had already applied it: 9, consistent. If a new sum also finished first: 14, a warning was recorded, and summing again gave 9.
+- **Migration 0163:** on a database filled at 0162, every table had the same checksum afterwards. Old counts, rows and scans were byte for byte the same after the sum. It adds one index and loosens two rules; no row is changed.
+- **Other cases:** second sum after archiving writes 0; negative stock listed as "eksi" and not written; one product in three sections right; six I/İ/ı/i spellings sent at once by manager and staff gave one section. For characters up to U+2FFF, names the database treats as equal are never separate in the panel.
+- **Rights:** manager of another branch, manager without a branch, staff, and a limited admin (other branch, or empty scope) were refused on screen, preview and write. Foreign count numbers were refused too.
+- **Builders' `sayim-topla-db`, unchanged code:** 45 of 45 pass.
+
+**Not checked:** the real till's code; the browser; the stockroom beyond the builders' tests; the previous panel version running on 0163 (I read only the SQL; an earlier review ran it); the server actions through a real login; and the full suite, types and build.
+
+My copy and databases are deleted, and the work folder is untouched.

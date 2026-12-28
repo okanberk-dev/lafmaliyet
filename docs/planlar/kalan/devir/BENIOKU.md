@@ -5,23 +5,23 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 
 ## Önce
 
-1. Açık PR'lara ve dalların son commit'ine bak. Son commit'i **bir saatten yeni** olan dalda önceki oturum hâlâ çalışıyor olabilir: başka işten başla.
+1. Açık PR'lara ve dalların son commit'ine bak. Önceki oturum kapandı: dallar boştur, doğrudan sürdürülür.
 2. Aşağıdaki sırayla git. Her işte: dalı al, ana dalı içine birleştir, farkı baştan sona oku, dosyadaki bulgulardan açık kalanları önce düşen testle düzelt,
    yazanı görmemiş ayrı bir ajana okut, PR aç, bütün denetimler yeşilken birleştir.
-3. Panelde sıradaki boş ikinci hane alınır (0.190.0, 0.191.0 …); kasada 0.136.0'dan başlar. Aynı sürümü iki iş alırsa sonra gelen artırır.
+3. Panelde sıradaki boş ikinci hane alınır (0.191.0, 0.192.0 …); kasada 0.137.0'dan başlar (uyarı dallarının içinde yazan 0.136.0 ve panel sürümü değiştirilir). Aynı sürümü iki iş alırsa sonra gelen artırır.
+4. Sahip %98 kullanımda durulmasını ve sınır yenilenince kendiliğinden sürülmesini istedi: yeni oturum bunun için kendi saatlik görevini kurar, işler bitince kapatır.
 
 ## Yarım işler, sırasıyla
 
 | No | İş | Depo ve dal | Durum | Dosya |
 | --- | --- | --- | --- | --- |
-| T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); ajan 6 numaralı sayıma ve canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
-| T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi | kasa `uyarilar-acik-anlatsin` (PR 478), panel `uyarilar-ne-oldugunu-soylesin` (PR 672) | İkisi de yazıldı ve incelendi, bulgular düzeltiliyor. **Kasanınki para bulgusu yüzünden düzelmeden birleşmez** (kablosuz ağ kopup gelince ikinci sepet gidebiliyordu) | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
-| T41 | Kesinti sonrası panel: kasaya doğru yanıt, geç gelen mal girişi, sabah işlerinin bir kez koşması | panel `kesinti-sonrasi-panel` | Yazıldı; stok ve para incelemesi bitti, bulguları düzeltiliyor; işler ve gizlilik incelemesi sürüyor | [kesinti-panel.md](kesinti-panel.md) |
-| T40 | Kasa: panel geri gelince bekleyen gün sonları hemen ve sırayla gider; uzun süre gidemezse patronun telefonuna haber | kasa `kuyruk-panel-geri-gelince` | Yazıldı, iki inceleme yapıldı, kural sadeleştirildi. Kalan: ikinci bağımsız benzetim, sürüm, PR | [kasa-kuyruk.md](kasa-kuyruk.md) |
+| T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi. **İlk iş bu** | kasa `uyarilar-acik-anlatsin` (PR 478), panel `uyarilar-ne-oldugunu-soylesin` (PR 672) | **Kasa:** para bulguları düzeltildi, düzeltmeyi yazanı görmemiş ajanın okuması **şart** (tahsilat, ikinci sepet); açık: asistanın cihaza numarasız göndermesi (`src/lib/kasa-asistan.ts:441`, önce bu), P8, İ7–İ17, düşen "ekran dili" taraması. **Panel:** ilk incelemenin bulguları düzeltildi; ikincinin 3 yüksek, 5 orta, 4 küçük bulgusu ve bir düşen test açık | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
+| T41 | Kesinti sonrası panel: kasaya doğru yanıt, geç gelen mal girişi, sabah işlerinin bir kez koşması | panel `kesinti-sonrasi-panel` | Yazıldı; stok ve para bulguları düzeltildi. **İkinci incelemenin 5 bulgusu açık; ilki düzelmeden birleşmez:** canlı derlemede kişisel bilgi (e-posta, parola özeti) hata günlüğüne geçebiliyor | [kesinti-panel.md](kesinti-panel.md) |
 | T42 | Kasa bilgisayarının adresi değişince kasa söyler, yeni karekodu gösterir, patronun telefonuna haber gider | kasa `adres-kendini-duzeltsin` | İlk dilim yazıldı, testleri ve ekranları tamam. Kalan: bağımsız inceleme, uyarı kodu (T38'den sonra), sürüm, PR. Sonraki dilimler dosyada (fiş yazıcısı, açık sayfanın kendini düzeltmesi) | [kasa-adres.md](kasa-adres.md) |
 | T43 | Veritabanının Neon'dan sahibin Coolify sunucusuna taşınması | araçlar panelde 0.189.0 ile | Araçlar ana dalda; **taşıma yapılmadı**. Günün sırası: [../../coolify-tasima.md](../../coolify-tasima.md), ayrıntısı | [tasima-gunu.md](tasima-gunu.md) |
-| T31 | Panelin küçük metinleri | panel `panel-kucuk-duzeltmeler` | Bir bölümü yazıldı, incelenmedi | [../isler.md](../isler.md) T31 |
+| T31 | Panelin küçük metinleri | panel `panel-kucuk-duzeltmeler` | 1. madde (kafe adı) yazıldı, 2. madde (bulunamadı imi) yarım ve testi düşüyor; hiçbiri incelenmedi | [../isler.md](../isler.md) T31 |
 | T24 | Asistanın tedarikçi hesabı kartları (2. bölüm) | dal yok | Sözleşmesi hazır, kod yok | [asistan-cari-sozlesme.md](asistan-cari-sozlesme.md) |
+| T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); ajan 6 numaralı sayıma ve canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
 
 Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasörüdür; artık yoktur, gerekmez.
 
@@ -43,6 +43,11 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
 3. Soruları yanıtlar, önizlemedeki toplam ve farka bakar, "Stoğu topla"ya bir kez basar. Kasa açıksa en geç 20 dakikada uygulanır; hemen istenirse kasada
    Yönetim › Stok › "Panelden belgeleri al" yarım dakika arayla iki kez.
 4. Birkaç ürünün rafını önizlemeyle karşılaştırır. Yanlış sayım varsa çıkarıp yeniden toplar; kasa uygulayana kadar iptal edebilir.
+
+## T40: kasa 0.136.0 (bitti), mağazada denenecek
+
+Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikada, en eskiden başlayarak gider; uzun kesintide patronun telefonuna haber gelir;
+"Gönder" hemen ve tek günü yollar; telefonda "Reddedilenleri gördüm" ve gün sonu fotoğraf kartı.
 
 ## Sahibe sorulacaklar (hiçbiri işi durdurmaz)
 
