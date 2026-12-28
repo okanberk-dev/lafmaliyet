@@ -1467,7 +1467,7 @@ function DeleteText({ confirming, cari }: { confirming: Extract<Confirming, { ki
  * hammaddeye bağlı olmayan Paraşüt kalemleri bekleyenlere düşmez, seçilen nedenin yerine yazılır (Sarf → sarf gideri).
  * Bağlı kalemler (çay, soda) mal alışı kalır. Paraşüt sayfasındaki listeyle aynı kural
  */
-function IgnoreRuleRow({ rule }: { rule: { reason: NotIngredientReason | null; names: string[] } }) {
+export function IgnoreRuleRow({ rule }: { rule: { reason: NotIngredientReason | null; names: string[] } }) {
   const [pending, start] = useActionTransition();
   const [value, setValue] = useState<string>(rule.reason ?? "");
   const change = (next: string) =>
