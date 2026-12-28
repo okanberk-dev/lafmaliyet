@@ -140,7 +140,8 @@ function yazimHatasi(e: unknown): never {
 }
 
 /** Şubenin danışma kilidi ve kilit süresi: aynı şubenin iki içe aktarma yazımı sıraya girer */
-async function aktarmaKilidi(tx: Tx, subeId: string): Promise<void> {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function aktarmaKilidi(tx: Tx, subeId: string): Promise<void> {
   await tx.execute(sql`set local lock_timeout = '${sql.raw(KILIT_SURESI)}'`);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`perakende-ice-aktarma:${subeId}`}))`);
 }

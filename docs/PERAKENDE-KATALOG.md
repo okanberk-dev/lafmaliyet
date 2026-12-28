@@ -326,7 +326,7 @@ denetlenir. Ret cümlesi Türkçe döner, ekran kendi dilinde yazar (`useHataMet
   aramadan bağımsızdır; düğüme tıklamak önek süzgecidir
   (seviyeyle: "Bedroom > Bed" "Bedroom > Bed Linen"i kapsamaz). Telefonda ağacın yerine açılır liste.
 - **Stok kodunun** sonunda kalan nokta (tedarikçi dosyasından) ekranda yazılmaz (`skuGosterimi`); saklanan kod, form, dosya
-  ve kasaya giden değer aynıdır.
+  ve kasaya giden değer aynıdır. İçe aktarma 28 Aralık 2026'dan beri yeni ürünü noktasız yazar (§10.15).
 - **Sayfa** sunucuda, 50'lik. Satırda ad, nitelikler, stok kodu, barkod, fiyat (liste fiyatı üstü çizili), vergi kodu
   (Türkiye'de "KDV %20"), satış dışı ve arşiv rozeti, son bilinen stok. Listenin üstünde mağazanın KDV'si (§7.1).
 
@@ -636,8 +636,8 @@ hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark
 | Alan | Şablon (EN / TR) | Kural |
 | --- | --- | --- |
 | Panel no | Panel ID / Panel no | Ürünün paneldeki numarası; ürün bu şubede olmalı. Yeni satırda boş bırakılır |
-| SKU | SKU / Stok kodu (SKU) | En çok 40; şubede tekil (arşiv dahil) |
-| Barkod | Barcode / Barkod | En çok 40; şubede tekil; son hane (GS1) tutmazsa uyarı |
+| SKU | SKU / Stok kodu (SKU) | En çok 40; şubede tekil (arşiv dahil); sondaki nokta alınmaz (§10.15) |
+| Barkod | Barcode / Barkod | En çok 40; şubede tekil; barkod numarasına benzemeyen kod uyarı alır, yazılır (§10.16) |
 | Ad | Name / Ürün adı | 1–200; yeni üründe zorunlu |
 | Fiyat | Price (KES) / Fiyat (KES) | Tutar; KES tam şilin; yeni üründe zorunlu |
 | Liste fiyatı | List price (KES) / Liste fiyatı (KES) | Fiyattan küçük olamaz |
@@ -695,6 +695,7 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 - Rakamdan oluşan barkod ve SKU'da tam eşleşme yoksa baştaki sıfırları atılmış hâline bakılır: tek ürün bulunursa eşleşir,
   saklı değer değişmez ve satıra "sıfır farkı" uyarısı yazılır (tablo programının düşürdüğü sıfır yeni ürün açtırmaz).
   Sıfır onarılmaz.
+- SKU'nun **sondaki noktası** eşlemede sayılmaz: "X" ile "X." aynı koddur, dosyanın içinde de (§10.15).
 - Barkod ya da SKU değiştirilebilir; yeni değer başka bir üründeyse satır hatalıdır (**takas yok**). Barkodun değişmesi
   uyarıdır.
 - Dosyada iki satır aynı ürünü ya da aynı anahtarı gösterirse ikisi de hatalıdır.
@@ -723,7 +724,7 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 - **Hatasız satırlar yazılır, hatalılar nedenleriyle listelenir.** Tek hatalı satır öbür 3.499 satırı bekletmez. "Hatalı
   satırları indir" dosyası (Error, Row ve özgün sütunlar) düzeltilip olduğu gibi yeniden yüklenir: yalnız düzeltilen satırlar
   işlenir.
-- **Uyarılar** satırı durdurmaz: barkodun son hanesi tutmuyor, fiyat 0, fiyat yarıdan çok değişiyor, barkod değişti, sıfır
+- **Uyarılar** satırı durdurmaz: barkod numarası değil, hane sayısı ya da son hanesi tutmuyor (§10.16), fiyat 0, fiyat yarıdan çok değişiyor, barkod değişti, sıfır
   farkı. Sayıları onay penceresinde yazar.
 - **Önizleme = uygulama.** Önizleme veritabanına bir taslak yazar (okunan hücreler, hedef ürünler, planın karması). Uygulama
   aynı planı kilit altında güncel katalogla yeniden kurar; karma önizlenenle aynı değilse hiçbir şey yazılmaz ("The catalogue
@@ -737,7 +738,8 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
   kilitler, döngü yoktur. Kilit 10 saniyede alınamazsa "Katalogda başka bir yazım sürüyor"; aynı anda başka ürüne aynı barkod
   yazılırsa bütün işlem geri sarılır.
 
-Önizlemenin ilk 50 satırında adın yanında varyant ve satış fiyatı da yazar.
+Önizlemenin ilk 50 satırında adın yanında varyant ve satış fiyatı, yeni üründe yazılacak stok kodu ve barkod da yazar.
+Satırların grup grup gösterimi §10.16'da.
 
 ### 10.7 Geri alma
 
@@ -883,14 +885,15 @@ aktar sayfasına **olduğu gibi** yüklenir, sütunları elle değiştirilmez. T
 **İmza.** Başlıklar §10.2'deki gibi normalleştirilir (büyük/küçük harf, Türkçe harf, boşluk, satır sonu, noktalama fark etmez).
 Madde Kodu, Madde Açıklaması, SKU, BARKOD, ETİKET ve KASA'nın **hepsi** varsa dosya Madame Coco dökümüdür. İmza tutmayan dosya
 bugünkü yoldan okunur ve **bayt bayt aynı** sonucu verir (şablon ve şablona yakın dosyaların taslak, plan ve karması değişmeden
-önceki koddaki gibi; testte sabit karmalarla).
+önceki koddaki gibi; testte sabit karmalarla). 28 Aralık 2026'dan beri tek fark SKU'nun sondaki noktasıdır (§10.15); test noktayı
+geri koyup aynı karmaları bulur.
 
 **Eşleme.**
 
 | Döküm sütunu | Alan | Kural |
 | --- | --- | --- |
 | BARKOD | Barkod | Olduğu gibi (§10.5'in kod kuralları) |
-| SKU | SKU | Olduğu gibi, sondaki "." dahil |
+| SKU | SKU | Sondaki "." alınmaz (§10.15): bedensiz ürünün beden işaretidir |
 | Madde Kodu | Grup kodu | Çeşitleri bir araya toplar; kategorinin de kaynağı |
 | Madde Açıklaması | Ad | |
 | Renk Açıklaması | Nitelik "Colour" (İngilizce şube) / "Renk" (Türkçe şube) | "Standart" yazılmaz |
@@ -945,3 +948,94 @@ kurar (uydurma barkodlar, sağlama haneleri geçerli).
 değişmeyen karmaları, eşleme, birleşme, en yeni fatura, kategori, notlar, hata dosyasının gidiş-dönüşü) ve
 `tests/perakende-ice-aktarma-db.test.ts`'in döküm senaryoları (Kenya ve Türkiye şubesi; uygula, ikinci yükleme 0 işlem, elle
 değişen kategori korunur, hata dosyası, rapor, geri alma). Ölçüm §10.11.
+
+### 10.15 Stok kodunun sondaki noktası (28 Aralık 2026)
+
+**Nereden geliyor.** Tedarikçi stok kodunu bir formülle birleştirir: madde kodu + renk kodu + beden. Bedensiz üründe beden
+hücresi "." olduğundan kod nokta ile biter ("9XTST0001015."). Nokta kodun parçası değildir. 20 Aralık'ta kod olduğu gibi
+alınmıştı; listeler noktayı göstermiyordu ama içe aktarma "X" ile "X."yi iki ayrı kod sayıyor, noktasız gelen satır **ikinci
+ürün** açıyordu.
+
+**Bugünkü kural** (`noktasizStokKodu`, `src/lib/perakende/katalog.ts`):
+
+- Yalnız sondaki nokta ve boşluk atılır. İç nokta, tire, eğik çizgi, virgül ve yalnız noktadan oluşan kod aynen kalır; barkod ve
+  grup koduna dokunulmaz (örneklerde ve dökümde yalnız sondaki noktanın kaynağı belli).
+- Yeni ürün noktasız kodla yazılır. Dosyadan kaç kodun noktası alınmadığı dosya notunda yazar.
+- Noktalı ve noktasız kod iki yönde de aynı ürünü bulur; dosyada iki satır yalnız noktayla ayrışıyorsa aynı koddur (tekrar).
+- **Kayıtlı ürünün kodu içe aktarmayla değişmez.** Fark yalnız noktaysa satır "değişen" sayılmaz; kayıtlı kodu hâlâ noktalı
+  olan ürün sayısı ayrı notta yazar. Kayıtlı kodların temizliği §10.17.
+- Katalogda "X" ve "X." **iki ayrı üründeyse** satır hiçbirine yazılmaz: "Bu stok kodu iki ayrı üründe…" hatası iki ürünün adını
+  yazar. Satırda doğru ürünün barkodu ya da Panel no'su varsa ona yazılır. Biri arşivdeyse satışta olan alınır. İndirilen katalog
+  bu durumda da olduğu gibi geri yüklenir (0 işlem).
+
+Ürün formu değişmedi: elle yazılan kod olduğu gibi saklanır, "X" varken "X." ayrı ürün olarak girilebilir.
+
+Bu değişiklikten önce önizlenip uygulanmamış taslakta plan farklı çıkarsa uygulama "yeniden önizleyin" der; hiçbir şey yazılmaz.
+
+### 10.16 Önizlemede satır grupları ve barkod uyarıları (28 Aralık 2026)
+
+Sayaçların altında dosyanın satır dağılımı bir cümleyle yazar, altında grup düğmeleri durur. "Hepsi" alışılmış listelerdir; bir
+grup seçilince yalnız onun ilk 50 satırı görünür, hepsi tam raporun "Gruplar" sayfasındadır (işaret başına bir sütun, süzülebilir).
+
+**Sonuç: her satır tam bir yerde.** Yeni + değişen + arşivden dönen + değişmeyen + uygulanmayan = okunan satır; tedarikçi
+dökümünde bunlara aynı ürünün satırıyla **birleşenler** eklenir. Toplam dosyanın dolu satır sayısıdır.
+
+**İşaret: ayrıca sayılır**, bir satır birden çoğunu taşıyabilir, toplamları satır sayısını vermez (kural ekranda da yazar):
+
+| İşaret | Hangi satır | Satıra ne olur |
+| --- | --- | --- |
+| Tekrar eden | Aynı barkod, stok kodu ya da ürün dosyada birden çok satırda (aynı barkod iki ayrı stok kodunda da) | Hiçbiri uygulanmaz; döküm yalnız fatura fiyatında ayrışıyorsa en yeni fatura alınır |
+| Geçersiz barkod | Barkod hücresi okunamadı ya da yazan kod barkod numarası değil | Aşağıda |
+| Fiyatsız | Aktarmadan **sonra** fiyatı olmayacak ya da 0 olacak ürün | Fiyatı boş yeni ürün eklenmez; fiyat 0 uyarıdır |
+| Kategorisiz | Aktarmadan **sonra** kategorisi olmayacak ürün | Yazılır; kategori sonra verilir |
+
+Kayıtlı ürünün boş fiyat ya da kategori hücresi eski değeri korur (§10.3), o yüzden işaretlenmez.
+
+**Barkod yerine gelen kod.** Üç uyarı da satırı durdurmaz; cümle ne bulunduğunu, satıra ne olacağını ve ne yapılacağını söyler:
+
+- Harf ya da işaret var ("K0012345678" gibi, tedarikçinin iç kodu olabilir): barkod numarası değil. Kod barkod olarak yazılır, ürün
+  ancak etiketinde bu kod basılıysa okutulunca bulunur; etikette rakamlı barkod varsa hücreye o yazılmalı.
+- Yalnız rakam ama 8, 12, 13 ya da 14 hane değil: rakam eksik ya da fazla olabilir.
+- Son hanesi (sağlama) tutmuyor: bir rakam yanlış olabilir.
+
+Reddedilmez, çünkü okuyucular, kamera ve kasa Code 128 etiketi okur ve mağazanın kendi bastığı kod harfli ya da kısa olabilir
+([BARKOD.md](BARKOD.md)). Ürün formunun uyarısı değişmedi. "8.68E+12" ve sayıya dönüp bozulmuş kod bugünkü gibi satır hatasıdır:
+rakamları kayıp olduğundan yazılamaz.
+
+Kural `src/lib/perakende/ice-aktarma-plan.ts` › `planla`, gruplar `ice-aktarma.ts` › `gruplariKur`, ekran
+`src/components/magaza/ice-aktarma-gruplar.tsx`. İşaretler plana, karmaya ve sayılara girmez; bundan önceki aktarmaların
+raporunda yoktur, onlarda düğmeler çizilmez. Denemeler: `tests/perakende-ice-aktarma-gruplar.test.ts` (denklik 300 rastgele
+dosyayla) ve `tests/perakende-ice-aktarma-nokta.test.ts`.
+
+### 10.17 Kayıtlı kodların noktasını temizleme planı (sahibin onayını bekliyor)
+
+Canlıda **çalıştırılmadı**. Panelde düğmesi yok, kendiliğinden çalışmaz; betik `scripts/stok-kodu-noktasi.ts`.
+
+1. **Önce bakılır:** kuru çalışma hiçbir şey yazmaz; kaç kodun temizleneceğini, kaçının kasaya giden ürün olduğunu, çakışanları ve
+   her satırın eski → yeni halini listeler. Onay bu listeyle istenir.
+2. **Çakışana dokunulmaz:** noktasız kod başka bir üründeyse (arşivde de olsa) ya da başka ürünün barkoduysa ikisi de olduğu gibi
+   kalır ve listelenir; hangisinin doğru olduğuna siz karar verirsiniz. Arşivdeki ürüne de dokunulmaz.
+3. **Sonra uygulanır:** yalnız onaylanan liste, tek seferde. Arada katalog değiştiyse hiçbir şey yazılmaz, 1. adıma dönülür.
+4. **Yazılan yalnız stok kodudur.** Ad, fiyat, barkod, kategori ve stok değişmez; ürünün geçmişine ve işlem geçmişine eski → yeni
+   yazılır.
+5. **Geri alınabilir:** eski kodların listesi yazımdan önce dosyaya konur; aynı betik noktaları geri koyar, sonradan elle değişen
+   ürünü atlar.
+6. **Kasada:** kasa ürünü panelin ürün numarasıyla tanır; ikinci ürün açılmaz, fiyat, stok ve satış geçmişi değişmez. Kasa listeyi
+   sıradaki eşitlemede bir kez yeniden alır ve kayıtlarında o kadar üründe "mağaza bilgisi" değişti diye görünür.
+
+**Riskler.** Kasada stok kodu elle yazılarak aranıyorsa bugün noktalı, temizlikten sonra noktasız yazılmalı (barkod okutma
+etkilenmez). Noktasız kod kasanın panelden gelmeyen bir ürünündeyse kasa bu ürünün stok kodunu boş bırakır ve uyarır; bunu kuru
+çalışma göremez. Son içe aktarma geri alınacaksa **önce** o yapılmalı: kodu temizlenen ürün "sonradan değişti" sayılıp atlanır.
+Önizlenmiş ama uygulanmamış içe aktarma yeniden önizleme ister. Gün içinde değil, kasa kapalıyken yapılması iyidir.
+
+**Şart değil:** içe aktarma, sayım ve okutma noktayı zaten saymaz; temizlik kasada elle arama, dışa aktarım ve düzen içindir. Sık
+gerekecekse doğal yeri Ürünler › Toplu işlem'dir (önizle ve uygula orada hazır); yapılmadı.
+
+```
+DATABASE_URL=… npx tsx scripts/stok-kodu-noktasi.ts --sube <kimlik>
+… --sube <kimlik> --uygula <kuru çalışmanın özeti> --liste <dosya.json>
+… --geri-al <dosya.json> [--uygula]
+```
+
+Denemeler: `tests/stok-kodu-duzeltme.test.ts` ve `tests/stok-kodu-duzeltme-db.test.ts` (betik kendi sürecinde, geçici
+veritabanında).
