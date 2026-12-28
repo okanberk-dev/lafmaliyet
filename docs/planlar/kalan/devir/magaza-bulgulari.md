@@ -20,8 +20,9 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 
 ## Bitirmek için kalan
 
-1. Bağımsız incelemenin onay sorusundaki altı, "Sayımları topla"daki üç ve depo uyarısındaki bir bulgusu düzeltildi (hepsi önce düşen testle). Kalan: bu
-   düzeltmelerin kendisinin (`53ff05d95` ve "Sayımları toplama: sayılmış malın sorusu…") incelemesi.
+1. Bağımsız inceleme üç kez yapıldı; onay sorusu, "Sayımları topla", depo bölümleri ve onay ekranının hızındaki bulguların hepsi önce düşen testle
+   düzeltildi. Son turun bulguları da düzeltildi (inceleyicinin denediği yollarla; yalnız "Sıfırla"nın bölüm payı benim çözümüm, okunmadı). Kalan iki
+   küçük sınır aşağıda.
 2. PR 677'nin bütün denetimleri; tarayıcı denemeleri `scripts/magaza-sayim-topla-e2e.ts` ve `scripts/magaza-urun-e2e.ts` (son hâliyle).
 3. Sahibin yayın onayı. Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür.
 
@@ -36,6 +37,9 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - **Kasa işi K1:** kasadaki tek ürün, panelde iki ürünün barkoduyla stok kodunu taşıyorsa sayım her onayda yeniden hesaplanır. **Kasa işi K2:** belge ile sayımın
   yanıtı arasında kasanın saati değişirse belgenin "sayımdan önce" bilgisi yanlış olabilir. İkisi de kasa sürümü ister (docs/MAGAZA-STOK.md §11 "Kalan sınırlar").
 - "Sayımları topla" belge başına tek soru sorar: aynı belgenin malı hem sayılmış hem sayılmamış rafa konduysa iki yanıt da bazı ürünlerde tutmaz (docs/MAGAZA-STOK.md §16).
+- "Sayımları topla": son seçilen sayımda kasanın tanımadığı ürüne haftalar sonra mal gelirse o belge de sorulur ve sorunun sayısına girer, oysa ürün
+  iki yanıtta da "Toplanmayanlar"da kalır. Yanlış stok yazmaz, gereksiz sorudur (`src/server/perakende/sayim-topla.ts` `girmemis`).
+- "Sayımları topla": geç tamamlanan çıkış belgesinin o sayımda bulunmayan ürünü sorulmaz, rakamı kesin görünüp yanlış olabilir (eski davranış, seyrek).
 - Kaynak stoğu (`src/server/perakende/stok-belgesi.ts` `kaynakMiktarlari`) kasayı bekleyen transferi düşmez.
 - Siparişler ve Hatırlatıcılar da `maxDuration` yüzünden kendi sunucusunda açılır; Vardiya ölçümü iyi çıkarsa aynı düzeltme.
 - Mal belgesi açarken yanıt kaybolursa kişi ikinci belgeyi açabilir (ekran uyarır); çözümü belgeye işlem numarası.
