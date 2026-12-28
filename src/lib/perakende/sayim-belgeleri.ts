@@ -50,6 +50,8 @@ export interface SonrakiSatir {
   an: number;
   /** İşaretli: bu yere giren artı, bu yerden çıkan eksi */
   adet: number;
+  /** Kasa belgeyi henüz uygulamadı */
+  bekliyor?: boolean;
 }
 
 /** Onay ekranının sorusu: belge başına bir */
@@ -63,6 +65,8 @@ export interface SonrakiBelge {
   adet: number;
   /** Mal sayılan adetlerin içinde mi; yanıtlanmadıysa null */
   icinde: boolean | null;
+  /** Kasa belgeyi henüz uygulamadı */
+  bekliyor?: true;
   /** En çok `SONRAKI_ORNEK_EN_COK`, adedi çok olandan aza; `icindeyse` ve `disindaysa`: yalnız bu belgeyle kalacak adet */
   ornekler: { ad: string; sayilan: number; adet: number; icindeyse: number; disindaysa: number }[];
 }
@@ -89,6 +93,7 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
         urun: l.length,
         adet: l.reduce((n, x) => n + Math.abs(x.adet), 0),
         icinde: yanitlar.size === 1 && y !== null ? y === 1 : null,
+        ...(l.some((x) => x.bekliyor) ? { bekliyor: true as const } : {}),
         ornekler: sirali.slice(0, SONRAKI_ORNEK_EN_COK).map((x) => {
           const islenen = x.sayilan + x.adet;
           return { ad: x.ad, sayilan: x.sayilan, adet: Math.abs(x.adet), icindeyse: giris ? x.sayilan : islenen, disindaysa: giris ? islenen : x.sayilan };
@@ -99,6 +104,23 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
 
 /** Onay için yanıtı beklenen belge var mı */
 export const yanitBekleyen = (l: readonly SonrakiBelge[] | null | undefined): boolean => !!l?.some((x) => x.icinde === null);
+
+/**
+ * Yanıtı kasaya giden adedi değiştiren, kasanın henüz uygulamadığı belge: belge geri çekilir ya da kasa satırını yazmazsa sayılan
+ * adet kasada tutmaz. Sayım, kasa belgeyi uygulayınca onaylanır; kasanın bugünkü davranışını seçen yanıt beklemez
+ */
+export const kasayiBekleyen = (l: readonly SonrakiBelge[] | null | undefined): SonrakiBelge | undefined => l?.find((x) => x.bekliyor && x.icinde !== null && x.icinde !== kasaninYaniti(x.giris));
+
+/**
+ * Sayılmayan ürünün bitişte bu yerde en az kaç adet olduğu: bitişten sonra belgeyle çıkan mal o an oradaydı. "Sıfırla" o kadarını
+ * bırakır, belge düşer; yoksa aynı mal iki kez düşerdi. `mallar`: bitişten sonraki belgelerin işaretli adetleri, an sırasıyla
+ */
+export function bitisteKalan(mallar: readonly number[]): number {
+  let toplam = 0;
+  let enAz = 0;
+  for (const n of mallar) enAz = Math.min(enAz, (toplam += n));
+  return 0 - enAz;
+}
 
 /** Satırın geçerli yanıtları: belgesi geri çekilmiş, kasada uygulanmamış ya da adedi değişmiş yanıt düşer; `yeni` verilen belgenin yanıtı */
 export function gecerliYanitlar(yazili: readonly BelgeYaniti[], bugunku: readonly Pick<SonrakiSatir, "belge" | "adet">[], yeni?: { belge: number; icinde: boolean }): BelgeYaniti[] {

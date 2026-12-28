@@ -118,7 +118,7 @@ Belge (`belgeler[]`); bozuk belge atlanır ve kasa durum bildirir, öbür belgel
 | Belge | Satır (dizi, konumlar sabit) |
 | --- | --- |
 | sayım, `kasada` | `[perakendeId, barkod, sku, sayilan, ilkOkutma, sonOkutma]` |
-| sayım, `onaylandi` | `[perakendeId, barkod, sku, sayilan, ilkOkutma, fark]`: yalnız onaylanan satırlar |
+| sayım, `onaylandi` | `[perakendeId, barkod, sku, sayilan, ilkOkutma, fark]`: yalnız onaylanan satırlar. `sifirla`'da, bitişten sonra belgeyle çıkmış sayılmayan ürün de burada, bitişteki adediyle gelir (`ilkOkutma` = `bitti`), `sifirla` listesinde olmaz: kasa ikisini aynı kuralla hesaplar |
 | mal kabul, çıkış ve transfer, `onaylandi` | `[perakendeId, barkod, sku, adet]`: `adet` > 0, çıkışta kasa eksi yazar; transferde kaynaktan düşer, hedefe ekler |
 
 - `perakendeId`: panelin perakende ürün kimliği (`perakende_urunler.id`; gün yükünde KP-20b'nin `perakendeId`'si, menüde

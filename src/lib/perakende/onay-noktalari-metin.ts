@@ -18,6 +18,7 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     /** Onayla kapalıyken yanında */
     isaretleyin: "Onaylamak için yukarıdaki kutuları işaretleyin",
     yanitlayin: "Onaylamak için yukarıdaki soruyu yanıtlayın",
+    kasayiBekleyin: "Kasa belgeyi uygulayınca onaylanır",
     /** Ürünler okutulduktan sonra tamamlanan belge (./sayim-belgeleri.ts); `belge`: "Transfer #8" */
     sonraki: {
       /** Ardından belgenin tamamlandığı an */
@@ -37,7 +38,10 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       },
       satir: (ad: string, x: { sayilan: number; adet: number; icindeyse: number; disindaysa: number }, giris: boolean) => `${ad}: sayılan ${tr(x.sayilan)}, ${giris ? "gelen" : "çıkan"} ${tr(x.adet)}. Evet derseniz ${tr(x.icindeyse)}, Hayır derseniz ${tr(x.disindaysa)} kalır.`,
       fazla: (n: number) => `ve ${tr(n)} ürün daha`,
+      /** Yanıt sayılan adedin doğru kalmasını belgenin kasada uygulanmasına bağlıyor */
+      bekliyor: "Kasa bu belgeyi henüz uygulamadı. Sayım, kasa uygulayınca onaylanır. Belge yanlışsa geri çekin, soru kalkar.",
     },
+    sifirlaBekler: "Sayılmayan ürünlerden bazıları sayımdan sonra bir belgeyle çıktı ve kasa o belgeyi henüz uygulamadı. Sıfırla, kasa uygulayınca onaylanır. Belge yanlışsa geri çekin.",
     azalan: {
       cumle: (n: number, dusen: number) => `${tr(n)} ürünün stoğu azalacak (${tr(dusen)} adet). ${n === 1 ? "Daha önce sayılmış ya da belgeyle gelmişti." : "Bu ürünler daha önce sayılmış ya da belgeyle gelmişti."}`,
       oneri: "Malın bir kısmı başka raftaysa Saymaya devam'a dokunup onu da okutun. Gerçekten satıldıysa ya da kaybolduysa onaylayın.",
@@ -109,6 +113,7 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     baslik: "Check before you approve",
     isaretleyin: "Tick the boxes above to approve",
     yanitlayin: "Answer the question above to approve",
+    kasayiBekleyin: "You can approve once the till has applied the document",
     sonraki: {
       cumle: (belge, n, x, giris) => `${belge} ${giris ? "brought in" : "took out"} ${urun(n)} (${adet(x)}). It was completed after ${n === 1 ? "this product was" : "these products were"} scanned:`,
       soru: "Are these goods included in the counted figures?",
@@ -126,7 +131,9 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       },
       satir: (ad, x, giris) => `${ad}: counted ${sayiYaz(x.sayilan, "en")}, ${giris ? "arrived" : "left"} ${sayiYaz(x.adet, "en")}. Yes leaves ${sayiYaz(x.icindeyse, "en")}, No leaves ${sayiYaz(x.disindaysa, "en")}.`,
       fazla: (n) => `and ${sayiYaz(n, "en")} more ${n === 1 ? "product" : "products"}`,
+      bekliyor: "The till hasn't applied this document yet. You can approve the count once it has. If the document is wrong, withdraw it and this question goes away.",
     },
+    sifirlaBekler: "Some of the products that weren't counted left with a document after the count, and the till hasn't applied that document yet. You can approve with Set to zero once it has. If the document is wrong, withdraw it.",
     azalan: {
       cumle: (n, dusen) => `Stock goes down for ${urun(n)} (${adet(dusen)}). ${n === 1 ? "It was" : "They were"} counted before or came in with a document.`,
       oneri: "If more of the goods lie on another shelf, tap Reopen count and scan them too. If they were really sold or lost, approve.",

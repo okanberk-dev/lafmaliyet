@@ -8,7 +8,7 @@
  * - Satır onaya girmiyorsa (sayılmadı, kasada yok, reddedildi) ya da farkı bilinmiyorsa rapora girmez, sayısı yazılır.
  * - Sayılmayan ürün, yetkili onayda Sıfırla'yı seçtiyse ("rafta yoklar") kaçaktır: kasa stoğunu 0'a çeker, kayıp sonraki
  *   sayımlarda bir daha görünmez. Sayılan 0, fark −beklenen; kural onay penceresinin sıfırlanacaklarıyla aynı (farkDegeri:
- *   `sifirlamayaGirer`, yalnız beklenen > 0). Değiştirme'de stok olduğu gibi kalır, yalnız sayısı yazılır.
+ *   `sifirlamayaGirer`, yalnız silinen adet: `silinecekAdet`). Değiştirme'de stok olduğu gibi kalır, yalnız sayısı yazılır.
  * - Aynı ürün ayda birden çok sayımda geçerse beklenen, sayılan ve fark toplanır: önceki sayım stoğu düzelttiği için farklar
  *   ayrı ayrı bulunmuş kayıplardır.
  * - Değer, sayım ekranının farkın değeriyle (KP-24b) aynı kural: ürünün bugünkü alış maliyeti (alt birimde), satırda
@@ -21,7 +21,7 @@
  */
 
 import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
-import { onayaGirer, sifirlamayaGirer, type OnaySatiri } from "./sayim-onay";
+import { onayaGirer, sifirlamayaGirer, silinecekAdet, type OnaySatiri } from "./sayim-onay";
 
 /** Ayın sayımlarının bir satırı (kasanın sonucuyla) */
 export interface MagazaSayimSatiri extends OnaySatiri {
@@ -115,7 +115,7 @@ export function magazaKacakRaporu(
   for (const x of sayimlar) {
     belgeler.add(x.belgeId);
     if (x.sayilmadi) {
-      const kayip = x.sifirla && sifirlamayaGirer(x) ? Math.max(0, x.beklenen ?? 0) : 0;
+      const kayip = x.sifirla && sifirlamayaGirer(x) ? silinecekAdet(x) : 0;
       if (!(kayip > 0)) {
         sayilmayan++;
         continue;

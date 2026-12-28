@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { belgeHesabiMi, gecerliYanitlar, kasaninYaniti, sayimdanOnce, sonrakiBelgeler, yanitBekleyen, yanitliRakam, type SonrakiSatir } from "../src/lib/perakende/sayim-belgeleri";
+import { belgeHesabiMi, bitisteKalan, gecerliYanitlar, kasaninYaniti, kasayiBekleyen, sayimdanOnce, sonrakiBelgeler, yanitBekleyen, yanitliRakam, type SonrakiSatir } from "../src/lib/perakende/sayim-belgeleri";
 
 test("çıkan mal sayılanlarda yoksa, gelen mal sayılanlardaysa belge sayımdan öncedir; kasanın yanıtı hiçbirini öne almaz", () => {
   assert.deepEqual([sayimdanOnce([1, -5, 0]), sayimdanOnce([1, -5, 1]), sayimdanOnce([1, 5, 1]), sayimdanOnce([1, 5, 0])], [true, false, true, false]);
@@ -42,6 +42,24 @@ test("satırların hepsi aynı yanıtı taşıyorsa yanıtlıdır; yeni ürün y
   assert.equal(yanitBekleyen(sonrakiBelgeler([satir(1, 8, -4, y(-4, 0))])), false);
   assert.equal(yanitBekleyen(sonrakiBelgeler([satir(1, 8, -4)])), true);
   assert.equal(yanitBekleyen(undefined), false);
+});
+
+test("kasanın uygulamadığı belge: yalnız kasaya giden adedi değiştiren yanıt bekletir", () => {
+  const soru = (adet: number, icinde: 0 | 1 | null, bekliyor?: boolean) => sonrakiBelgeler([satir(1, 8, adet, { ...(icinde === null ? {} : { yanitlar: [[8, adet, icinde]] }), ...(bekliyor === undefined ? {} : { bekliyor }) })]);
+  assert.equal("bekliyor" in soru(-4, null, false)[0], false);
+  assert.equal(soru(-4, null, true)[0].bekliyor, true);
+  for (const [adet, bekleten] of [[-4, 0], [4, 1]] as const) {
+    assert.equal(kasayiBekleyen(soru(adet, bekleten, true))?.id, 8);
+    assert.equal(kasayiBekleyen(soru(adet, bekleten, false)), undefined, "kasa uygulamış");
+    assert.equal(kasayiBekleyen(soru(adet, bekleten ? 0 : 1, true)), undefined, "kasanın bugünkü davranışı");
+    assert.equal(kasayiBekleyen(soru(adet, null, true)), undefined, "önce soru yanıtlanır");
+  }
+  assert.equal(kasayiBekleyen(null), undefined);
+});
+
+test("sayılmayan ürünün bitişteki adedi: sonradan çıkanı karşılayan en az adet", () => {
+  const ornekler: [number[], number][] = [[[], 0], [[-6], 6], [[5], 0], [[5, -6], 1], [[-6, 5], 6], [[-2, 5, -4, -3], 4], [[-1, -2], 3]];
+  for (const [l, n] of ornekler) assert.equal(bitisteKalan(l), n, JSON.stringify(l));
 });
 
 test("belgesi kalmayan yanıt düşer, verilen yanıt yalnız kendi belgesini değiştirir", () => {

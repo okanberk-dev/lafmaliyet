@@ -71,15 +71,12 @@ describe("toplama ve bölüm sayımı, rastgele yerlerde", { skip: !SERVER_URL &
       stok: (yer, urun) => kasa.stok(yer, urun),
       tur: async (tut) => {
         const t = s.magazaStokBelgeleri;
-        const bekleyen = await db.select({ id: t.id, durum: t.durum, bitti: t.bittiAt }).from(t).where(and(eq(t.branchId, SUBE), inArray(t.durum, ["kasada", "onaylandi"]))).orderBy(asc(t.id));
+        const bekleyen = await db.select({ id: t.id, durum: t.durum }).from(t).where(and(eq(t.branchId, SUBE), inArray(t.durum, ["kasada", "onaylandi"]))).orderBy(asc(t.id));
         const haberler: (() => Promise<unknown>)[] = [];
         for (const x of bekleyen) {
           if (x.durum === "kasada") await kasa.sonuc(x.id);
           else {
-            const { c } = await kasa.cikti(x.id);
             const r = await kasa.uygula(x.id, tut ? { bildir: false } : {});
-            // "Sıfırla" denen sayılmayanlar sayımın bitişinde kapanır
-            if (r !== "yeniden_hesap") for (const [u, , , beklenen] of c.sifirla ?? []) kasa.oyna(c.depo ?? null, u, x.bitti!.getTime(), -beklenen);
             if (typeof r === "function") haberler.push(r);
           }
         }

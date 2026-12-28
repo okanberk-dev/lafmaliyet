@@ -2,8 +2,8 @@ import "server-only";
 
 import { eq, sql } from "drizzle-orm";
 
-import { gecerliYanitlar, sayimdanOnce, sonrakiBelgeler, yanitliRakam, type BelgeYaniti, type SonrakiBelge, type SonrakiSatir } from "@/lib/perakende/sayim-belgeleri";
-import { BELGE_DEGISTI } from "@/lib/perakende/sayim-onay";
+import { bitisteKalan, gecerliYanitlar, sayimdanOnce, sonrakiBelgeler, yanitliRakam, type BelgeYaniti, type SonrakiBelge, type SonrakiSatir } from "@/lib/perakende/sayim-belgeleri";
+import { BELGE_DEGISTI, sifirlamayaGirer, type OnaySatiri } from "@/lib/perakende/sayim-onay";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
@@ -11,7 +11,7 @@ import { subeninOrtakKodlulari } from "./bolum-sayimi";
 import { belgeEtiketi, belgeKapisi, belgeKilitle, bildirimSirasi, gecisDenetle, gecmiseYaz, kisiKapisi, subeKilitle, yeniSurumle, type Belge, type EylemSonucu, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
 import { sayimdaAyrilir } from "./tam-sayim";
 import { yerde } from "./yer";
-import { ms } from "./yer-toplami";
+import { dizi, ms } from "./yer-toplami";
 
 /*
  * Ürünün ilk okutmasından sonra tamamlanan mal belgeleri (docs/MAGAZA-STOK.md › Sayımdan sonra tamamlanan belge; kurallar
@@ -28,24 +28,28 @@ interface Satir {
   bugunku: SonrakiSatir[];
 }
 
+/** Bu yere giren (artı) ve buradan çıkan (eksi) mal belgelerinin satırları; onaylanıp kasayı bekleyen belge de girer (`bekliyor`) */
+const yerinMallari = (b: Belge) => sql`
+  select y.id, y.tur, y.an, y.bekliyor, c.urun_id, case when y.giris then c.sayilan else -c.sayilan end adet
+  from (
+    select id, tur, coalesce(onaylandi_at, uygulandi_at) an, durum = 'onaylandi' bekliyor, tur = 'mal_kabul' or (tur = 'transfer' and ${yerde(sql`hedef_depo_id`, b.depoId)}) giris from magaza_stok_belgeleri
+    where branch_id = ${b.branchId} and tur <> 'sayim' and (durum = 'onaylandi' or (durum = 'uygulandi' and egitim is not distinct from ${b.egitim}::boolean))
+      and (${yerde(sql`depo_id`, b.depoId)} or (tur = 'transfer' and ${yerde(sql`hedef_depo_id`, b.depoId)}))
+  ) y join magaza_stok_belge_satirlari c on c.belge_id = y.id and c.sayilan > 0 and c.uygulanmadi is null`;
+
 /**
  * Onayla stoğa yazılacak satırlar, ilk okutmalarından sonra bu yere giren ya da buradan çıkan belgeleriyle; belgesi ve yanıtı olmayan
- * satır yoktur. Onaylanıp kasayı bekleyen belge de girer. Bölümlere ayrılmış deponun tam sayımında bitişe kadarki belgeler girmez:
+ * satır yoktur. Bölümlere ayrılmış deponun tam sayımında bitişe kadarki belgeler girmez:
  * onlara tam-sayim.ts bakmıştır. Kodu ortak üründe kasanın farkı iki ürünündür, satırı değiştirilmez
  */
 async function satirlariOku(db: Exec, b: Belge): Promise<Satir[]> {
   const ayrilir = await sayimdaAyrilir(db, b);
   const rows = (await db.execute(sql`
-    select r.urun_id, u.ad, r.sayilan, coalesce((r.bolum_hesabi->>'beklenen')::int, r.beklenen) kasa, r.bolum_hesabi->'belgeler' yanitlar, x.id belge, x.tur, ${ms(sql`x.an`)} an, x.adet
+    select r.urun_id, u.ad, r.sayilan, coalesce((r.bolum_hesabi->>'beklenen')::int, r.beklenen) kasa, r.bolum_hesabi->'belgeler' yanitlar, x.id belge, x.tur, ${ms(sql`x.an`)} an, x.adet, x.bekliyor
     from magaza_stok_belge_satirlari r join perakende_urunler u on u.id = r.urun_id
       left join (
-        select y.id, y.tur, y.an, c.urun_id, case when y.giris then c.sayilan else -c.sayilan end adet
-        from (
-          select id, tur, coalesce(onaylandi_at, uygulandi_at) an, tur = 'mal_kabul' or (tur = 'transfer' and ${yerde(sql`hedef_depo_id`, b.depoId)}) giris from magaza_stok_belgeleri
-          where branch_id = ${b.branchId} and tur <> 'sayim' and (durum = 'onaylandi' or (durum = 'uygulandi' and egitim is not distinct from ${b.egitim}::boolean))
-            and (${yerde(sql`depo_id`, b.depoId)} or (tur = 'transfer' and ${yerde(sql`hedef_depo_id`, b.depoId)}))
-        ) y join magaza_stok_belge_satirlari c on c.belge_id = y.id and c.sayilan > 0 and c.uygulanmadi is null
-        ${ayrilir ? sql`where y.an > greatest(${b.bittiAt?.toISOString() ?? null}::timestamptz, (select max(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null))` : sql``}
+        select * from (${yerinMallari(b)}) m
+        ${ayrilir ? sql`where m.an > greatest(${b.bittiAt?.toISOString() ?? null}::timestamptz, (select max(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null))` : sql``}
       ) x on x.urun_id = r.urun_id and x.an > coalesce(r.ilk_okutma, r.son_okutma)
     where r.belge_id = ${b.id} and not r.sayilmadi and not r.kasada_yok and r.karar is distinct from 'ret' and (r.fark is not null or r.bolum_hesabi is not null) and (x.id is not null or r.bolum_hesabi is not null)
     order by r.urun_id, x.an, x.id`)) as unknown as {
@@ -58,6 +62,7 @@ async function satirlariOku(db: Exec, b: Belge): Promise<Satir[]> {
     tur: SonrakiSatir["tur"];
     an: number;
     adet: number;
+    bekliyor: boolean | null;
   }[];
   if (!rows.length) return [];
   const ortak = await subeninOrtakKodlulari(db, b.branchId);
@@ -66,7 +71,7 @@ async function satirlariOku(db: Exec, b: Belge): Promise<Satir[]> {
     if (ortak.has(x.urun_id) && !x.yanitlar) continue;
     let r = out.get(x.urun_id);
     if (!r) out.set(x.urun_id, (r = { urunId: x.urun_id, sayilan: x.sayilan, kasa: x.kasa, yazili: x.yanitlar ?? [], bugunku: [] }));
-    if (x.belge !== null && !ortak.has(x.urun_id)) r.bugunku.push({ urunId: x.urun_id, ad: x.ad, sayilan: x.sayilan, yanitlar: r.yazili, belge: x.belge, tur: x.tur, an: Number(x.an), adet: x.adet });
+    if (x.belge !== null && !ortak.has(x.urun_id)) r.bugunku.push({ urunId: x.urun_id, ad: x.ad, sayilan: x.sayilan, yanitlar: r.yazili, belge: x.belge, tur: x.tur, an: Number(x.an), adet: x.adet, bekliyor: x.bekliyor === true });
   }
   return [...out.values()];
 }
@@ -110,6 +115,42 @@ async function surumAtlat(tx: Tx, b: Belge): Promise<number> {
   const ys = await yeniSurumle(tx, b.branchId);
   await tx.update(s.magazaStokBelgeleri).set({ ...ys, updatedAt: new Date() }).where(eq(s.magazaStokBelgeleri.id, b.id));
   return ys.surum;
+}
+
+/**
+ * "Sıfırla"nın rakamları: sayılmayan ürünün bitişten sonra belgeyle çıkan malı bitişte buradaydı (`bitisteKalan`), satırın `fark`ı onsuz
+ * yazılır. Satırları yerinde değiştirir; `degisen`: farkı kasanın bildirdiğinden ayrılanlar. `bekler`: rakam kasanın henüz
+ * uygulamadığı bir belgeye bağlı. Kodu ortak ürün değişmez: kasada hangisinin çıktığı bilinmez
+ */
+export async function sifirlamaRakamlari(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[]): Promise<{ degisen: { urunId: number; fark: number }[]; bekler: boolean }> {
+  const sayilmayan = new Map(satirlar.filter((x) => sifirlamayaGirer(x) && x.beklenen !== null).map((x) => [x.urunId, x]));
+  if (!sayilmayan.size || !b.bittiAt || b.sayimBolumleri) return { degisen: [], bekler: false };
+  const rows = (await db.execute(sql`
+    select m.urun_id u, m.adet n, m.bekliyor from (${yerinMallari(b)}) m
+    where m.an > ${b.bittiAt.toISOString()}::timestamptz and m.urun_id = any(${dizi([...sayilmayan.keys()])}::int[]) order by m.an, m.id`)) as unknown as { u: number; n: number; bekliyor: boolean }[];
+  const mallar = new Map<number, typeof rows>();
+  for (const x of rows) mallar.set(x.u, [...(mallar.get(x.u) ?? []), x]);
+  const ortak = mallar.size ? await subeninOrtakKodlulari(db, b.branchId) : new Set<number>();
+  const degisen: { urunId: number; fark: number }[] = [];
+  let bekler = false;
+  for (const [urunId, l] of mallar) {
+    if (ortak.has(urunId)) continue;
+    const kalan = bitisteKalan(l.map((x) => x.n));
+    if (kalan !== bitisteKalan(l.filter((x) => !x.bekliyor).map((x) => x.n))) bekler = true;
+    if (!kalan) continue;
+    const x = sayilmayan.get(urunId)!;
+    x.fark = kalan - x.beklenen!;
+    degisen.push({ urunId, fark: x.fark });
+  }
+  return { degisen, bekler };
+}
+
+/** Sıfırla'yla onaylanan satırların farkı; kasaya giden belge (stok-kasa-cikti.ts), kayıp raporu ve bölümlerin kaydı bundan okur */
+export async function sifirlamayiYaz(tx: Tx, belgeId: number, l: readonly { urunId: number; fark: number }[]): Promise<void> {
+  if (!l.length) return;
+  await tx.execute(sql`
+    update magaza_stok_belge_satirlari r set fark = x.f from unnest(${dizi(l.map((x) => x.urunId))}::int[], ${dizi(l.map((x) => x.fark))}::int[]) x(u, f)
+    where r.belge_id = ${belgeId} and r.urun_id = x.u and r.sayilmadi`);
 }
 
 /**

@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { gerekenIsaretler, gorunenNoktalar, isaretKaydi, isaretlerTamam, onayBulgulari, SIFIRLA_SAYIM_EN_COK, type BitirNoktalari, type OnayNoktalari, type OnayVerisi, type OncekiKayit } from "../src/lib/perakende/onay-noktalari";
+import { gerekenIsaretler, gorunenNoktalar, isaretKaydi, isaretlerTamam, kasaBekleniyor, onayBulgulari, SIFIRLA_SAYIM_EN_COK, type BitirNoktalari, type OnayNoktalari, type OnayVerisi, type OncekiKayit } from "../src/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "../src/lib/perakende/onay-noktalari-metin";
 import { htmlText } from "./helpers/html-metin";
 
@@ -91,6 +91,16 @@ test("Sıfırla: stoğu sıfırın altındaki tek başına nokta olmaz; sayımla
   assert.equal(n.sayimlar.some((x) => x.id === 99), false, "transfer sayım değildir");
 });
 
+test("Sıfırla: bitişten sonra belgeyle çıkan mal silinecek sayılmaz; kasayı bekleyen belge yalnız Sıfırla'yı bekletir", () => {
+  // Beklenen 10: 6'sı sonradan çıktı, 4 silinir; hepsi çıkanda silinecek yok; beklenenden fazla çıktıysa stok artar
+  const satirlar = [satir(1, -4, { sayilmadi: true }), satir(2, 0, { sayilmadi: true }), satir(3, 5, { sayilmadi: true }), satir(4, -10, { sayilmadi: true })];
+  const { noktalar } = onayBulgulari(veri({ satirlar, sifirlaBekler: true }));
+  assert.deepEqual([noktalar?.sifirla?.urun, noktalar?.sifirla?.adet, noktalar?.sifirlaBekler], [4, 14, true], "ürün sayısı sayılmayanların hepsi, adet silinecek olan");
+  assert.deepEqual([kasaBekleniyor(noktalar, "sifirla"), kasaBekleniyor(noktalar, "degistirme"), kasaBekleniyor(noktalar, null), kasaBekleniyor(null, "sifirla")], [true, false, false, false]);
+  assert.equal(gorunenNoktalar(noktalar!, "degistirme"), null);
+  assert.deepEqual(gorunenNoktalar(noktalar!, "sifirla"), noktalar);
+});
+
 test("işaret: karara göre istenir, görülen sayıyı taşır; istemciden gelen bozuk değer geçmez", () => {
   const keep = gerekenIsaretler(HEPSI, "degistirme");
   assert.deepEqual(keep, ["azalan:2:15", "bilinmeyen:26:31", "kasada_yok:4", "hesapsiz:2", "karisik:3", "telefon:1:3"]);
@@ -160,6 +170,26 @@ test("onay kartı: her nokta cümlesi, önerisi ve işaretiyle; hiçbiri işaret
     const blok = (x: string) => /<section[^>]*data-onay-noktalari=""/.exec(x)![0];
     assert.match(blok(html), /bg-warn-soft/);
     assert.match(blok(bilgi), /bg-sunken/);
+  }
+});
+
+test("onay kartı: sonradan tamamlanan belge kasayı beklerken Onayla nedenini söyleyerek kapalı; kasa uygulayınca açılır", async () => {
+  const belge = (ek: object) => ({ sonraki: [{ id: 8, tur: "transfer", giris: false, urun: 1, adet: 18, an: AN, icinde: false, ornekler: [{ ad: "Towel", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30 }], ...ek }] }) as OnayNoktalari;
+  for (const dil of ["tr", "en"] as const) {
+    const m = onayNoktalariMetni[dil];
+    const bekleyen = await kart(dil, belge({ bekliyor: true }));
+    assert.match(onayla(bekleyen), /disabled=""/);
+    assert.ok(yaziOf(bekleyen).includes(m.sonraki.bekliyor) && yaziOf(bekleyen).includes(m.kasayiBekleyin), dil);
+    // Kasanın bugünkü davranışını seçen yanıt ve kasanın uyguladığı belge beklemez
+    for (const ek of [{ bekliyor: true, icinde: true }, {}]) {
+      const html = await kart(dil, belge(ek));
+      assert.doesNotMatch(onayla(html), /disabled=""/);
+      assert.equal(yaziOf(html).includes(m.sonraki.bekliyor), false);
+    }
+    // Yanıtsız soru: önce yanıt istenir
+    const yanitsiz = yaziOf(await kart(dil, belge({ bekliyor: true, icinde: null })));
+    assert.ok(yanitsiz.includes(m.yanitlayin) && !yanitsiz.includes(m.sonraki.bekliyor) && !yanitsiz.includes(m.kasayiBekleyin));
+    if (dil === "en") assert.doesNotMatch(`${m.sonraki.bekliyor}${m.sifirlaBekler}${m.kasayiBekleyin}`, /[çğışöüÇĞİŞÖÜ]/);
   }
 });
 

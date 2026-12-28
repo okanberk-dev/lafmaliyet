@@ -458,6 +458,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "sifirla_olmaz":
         case "bakilmadi":
         case "belge_yaniti":
+        case "belge_kasada":
         case "hareket_degisti":
         case "acilis_olmaz":
         case "acilis_duze_dondu":
@@ -766,6 +767,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "sifirla_olmaz":
         case "bakilmadi":
         case "belge_yaniti":
+        case "belge_kasada":
         case "hareket_degisti":
         case "acilis_olmaz":
         case "acilis_duze_dondu":

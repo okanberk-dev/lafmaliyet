@@ -219,7 +219,7 @@ export type FarkSuzgeci = (typeof FARK_SUZGECLERI)[number];
  * değişmez, adedi önceki sayımların toplamasıyla stoğa alınır; `yazildi`: onaylanmış, toplamada da seçilmez; `stoksuz`: sayım
  * stoğa yazılmadı (iptal, geri çekilmiş, deneme)
  */
-export type BilinmeyenHali = "acik" | "toplanir" | "yazildi" | "stoksuz";
+export type BilinmeyenHali = "acik" | "toplanir" | "yazildi" | "stoksuz_toplanir" | "stoksuz";
 /** Yalnız onay bekleyen sayımda, satırı varken gösterilen süzgeçler (./onay-noktalari.ts); yoksa sayıda anahtarları da yok */
 export const NOKTA_SUZGECLERI = ["azalan", "artan", "hesapsiz", "karisik"] as const satisfies readonly FarkSuzgeci[];
 export type NoktaSuzgeci = (typeof NOKTA_SUZGECLERI)[number];
@@ -270,6 +270,15 @@ export function sifirlamayaGirer(x: Pick<OnaySatiri, "sayilmadi" | "karar">): bo
 }
 
 /**
+ * "Sıfırla"nın sayılmayan üründen sileceği adet. Bitişten sonra belgeyle çıkan mal silinmez, onu belge düşer: satırın `fark`ı onsuz
+ * yazılır (src/server/perakende/sayim-belgeleri.ts `sifirlamaRakamlari`)
+ */
+export function silinecekAdet(x: Pick<OnaySatiri, "fark" | "beklenen">): number {
+  const beklenen = Math.max(0, x.beklenen ?? 0);
+  return x.fark === null ? beklenen : Math.min(beklenen, Math.max(0, 0 - x.fark));
+}
+
+/**
  * Sayılmış satır var ve HEPSİ "kasada yok": kasa ürünleri çekmeden bitirilen sayım (ilk gün açılmadan ya da yeni ürünler
  * gitmeden). Sayılan hiçbir adet yazılmaz; ilk sayımda açılış hakkı boşa gider, sonrakinde Sıfırla yalnız sayılmayanları
  * sıfırlardı: mağazanın her sayımında onaylanmaz (`onayDugmesiEtkin`, sunucuda `sayimiOnayla`), sayım yeniden açılır
@@ -291,8 +300,8 @@ export interface FarkOzeti {
   eksik: number;
   fazla: number;
   /**
-   * Sayılmayan ürün (kasanın sonucunda kapsamda olup sayılmamış, reddedilmemiş: `sifirlamayaGirer`) ve beklenenlerinin
-   * toplamı (artı olanlar)
+   * Sayılmayan ürün (kasanın sonucunda kapsamda olup sayılmamış, reddedilmemiş: `sifirlamayaGirer`) ve Sıfırla'nın onlardan
+   * sileceği adet (`silinecekAdet`)
    */
   sayilmayan: number;
   sayilmayanBeklenen: number;
@@ -319,7 +328,7 @@ export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: Sayilmayanlar
     if (x.sayilmadi) {
       if (!sifirlamayaGirer(x)) continue;
       sayilmayan++;
-      sayilmayanBeklenen += Math.max(0, x.beklenen ?? 0);
+      sayilmayanBeklenen += silinecekAdet(x);
       continue;
     }
     if (!onayaGirer(x)) continue;
@@ -348,7 +357,7 @@ export type FarkSatirDegeri = { tur: "tutar"; tutar: number } | { tur: "maliyets
 
 /**
  * Farkın para değeri (alt birimde; bugünkü alış maliyetiyle). Fark tarafı `farkOzeti`'nin satırlarından (onaya giren, farkı
- * sıfır olmayan); sıfırlanacak tarafı reddedilmemiş sayılmayanlardan (`sifirlamayaGirer`; Sıfırla seçilirse düşen Σ max(0, beklenen); ekran kararı bilmeden
+ * sıfır olmayan); sıfırlanacak tarafı reddedilmemiş sayılmayanlardan (`sifirlamayaGirer`; Sıfırla seçilirse düşen Σ `silinecekAdet`; ekran kararı bilmeden
  * ikisini birden alır). Maliyetsiz sayıları AYRI: fark tarafında ve sıfırlanacaklarda (bir ürün ikisinde birden olmaz)
  */
 export interface FarkDegeri {
@@ -360,9 +369,9 @@ export interface FarkDegeri {
   net: number;
   /** Fark tarafında alış maliyeti girilmemiş ürün (değere katılmadı) */
   maliyetsiz: number;
-  /** Sıfırla seçilirse sıfırlanacakların değeri: Σ max(0, beklenen) × maliyet (kayıp; artı sayı) */
+  /** Sıfırla seçilirse sıfırlanacakların değeri: Σ `silinecekAdet` × maliyet (kayıp; artı sayı) */
   sifirlanacak: number;
-  /** Sıfırlanacaklarda (beklenen > 0) alış maliyeti girilmemiş ürün */
+  /** Sıfırlanacaklarda (silinecek adedi olan) alış maliyeti girilmemiş ürün */
   sifirlanacakMaliyetsiz: number;
 }
 
@@ -388,7 +397,7 @@ export function farkDegeri(satirlar: readonly (OnaySatiri & { maliyet?: number |
   for (const x of satirlar) {
     if (x.sayilmadi) {
       if (!sifirlamayaGirer(x)) continue;
-      const q = Math.max(0, x.beklenen ?? 0);
+      const q = silinecekAdet(x);
       if (!(q > 0)) continue;
       if (maliyetGirilmis(x.maliyet)) sifirlanacak += maliyetTutari(q, x.maliyet);
       else sifirlanacakMaliyetsiz++;
@@ -462,6 +471,7 @@ export type SayimEylemHatasi =
   | { kod: "sifirla_olmaz" }
   | { kod: "bakilmadi" }
   | { kod: "belge_yaniti" }
+  | { kod: "belge_kasada" }
   | { kod: "hareket_degisti" }
   | { kod: "zaten_bitti" }
   | { kod: "zaten_onaylandi" }
@@ -484,6 +494,7 @@ export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
   if (m === ACILIS_DUZE_DONDU) return { kod: "acilis_duze_dondu" };
   if (m === magazaHata.tr.belge.onay.bakilmadi) return { kod: "bakilmadi" };
   if (m === magazaHata.tr.belge.onay.belgeYaniti) return { kod: "belge_yaniti" };
+  if (m === magazaHata.tr.belge.onay.belgeKasada) return { kod: "belge_kasada" };
   if (m === magazaHata.tr.belge.onay.hareketDegisti) return { kod: "hareket_degisti" };
   // Açılış sayımına çevirmenin retleri (acilisaCevirmeHatasi, ACILIS_UYGULANMIS)
   if (/açılış sayımı|^Açılış sayımı (yalnız Mağaza|tam)/.test(m)) return { kod: "acilis_olmaz" };

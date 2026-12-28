@@ -320,7 +320,7 @@ function Bilinmeyenler({ liste, om, s, ekleDili }: { liste: FarkListesiVerisi; o
             <span className="block font-medium break-all text-ink">{x.barkod}</span>
             {x.urun ? (
               <span className="block text-[13px] text-ink-soft [overflow-wrap:anywhere]" data-artik-urunlerde="">
-                {om.bilinmeyenUrunu(x.urun.ad, x.urun.arsiv)}
+                {om.bilinmeyenUrunu(x.urun.ad, x.urun.arsiv, x.urun.adetsiz)}
               </span>
             ) : null}
           </span>

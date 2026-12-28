@@ -774,8 +774,6 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
           const { noktalar } = await onayNoktalariOku(db, await belgeOku(id), (await satirlarOku(id)) as Parameters<typeof onayNoktalariOku>[2], []);
           await b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar: "sifirla", surum: (await belgeOku(id)).surum, bakilan: gerekenIsaretler(noktalar, "sifirla") }, db);
         } else await onayla(id, { bulunamayan: "sifirla", kalan: "eksik" });
-        const { c } = await kasa.cikti(id);
-        for (const [u] of c.sifirla ?? []) kasa.oyna(depo.id, u, Date.parse(c.onaylandi!), -kasa.stok(depo.id, u));
         assert.equal(await kasa.uygula(id), "uygulandi");
         sonuclar.push(urunler.map((u) => kasa.stok(depo.id, u)));
         assert.deepEqual(sonuclar.at(-1), urunler.map((u) => l.filter((x) => x[0] === u).reduce((a, x) => a + x[1], 0)), `tohum ${tohum}: raflardaki adet`);

@@ -103,13 +103,13 @@ export interface OkunanNoktalar extends OnayBulgulari {
   yanitEskidi: boolean;
 }
 
-/** Onay bekleyen sayımın noktaları; `satirlar` belgenin bütün satırları, `bilinmeyenler` ürüne bağlanmamış bütün barkodları */
-export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[], bilinmeyenler: readonly { sayilan: number }[]): Promise<OkunanNoktalar> {
+/** Onay bekleyen sayımın noktaları; `satirlar` belgenin bütün satırları, `bilinmeyenler` ürüne bağlanmamış bütün barkodları, `sifirlaBekler` sayim-belgeleri.ts `sifirlamaRakamlari`'nın */
+export async function onayNoktalariOku(db: Exec, b: Belge, satirlar: readonly (OnaySatiri & { urunId: number })[], bilinmeyenler: readonly { sayilan: number }[], sifirlaBekler = false): Promise<OkunanNoktalar> {
   const onceki = await oncekiKayitlar(db, b, oncekiKaydiGereken(satirlar));
   const telefon = await belgeninTelefonlari(db, b.id);
   const yolda = await yoldakiBelgeler(db, b);
   const { belgeler: sonraki, eskidi } = await belgeSorulari(db, b);
-  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar: telefon.bekleyen, yolda, sonraki }), onceki, telefonla: telefon.telefonla, yanitEskidi: eskidi };
+  return { ...onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar: telefon.bekleyen, yolda, sonraki, sifirlaBekler }), onceki, telefonla: telefon.telefonla, yanitEskidi: eskidi };
 }
 
 /** Bölüm sayımının onay ekranı: gösterilen ürünlerin önceki belgeleri, bekleyen telefonlar ve yoldaki belgeler; noktaları istemci hesaplar */

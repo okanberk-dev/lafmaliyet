@@ -3,10 +3,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/form";
-import { bekleyenOkutma, gerekenIsaretler, gorunenNoktalar, noktaIsareti, type BitirNoktalari, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
+import { bekleyenOkutma, gerekenIsaretler, gorunenNoktalar, kasaBekleniyor, noktaIsareti, type BitirNoktalari, type OnayIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
-import { yanitBekleyen, type SonrakiBelge } from "@/lib/perakende/sayim-belgeleri";
+import { kasayiBekleyen, yanitBekleyen, type SonrakiBelge } from "@/lib/perakende/sayim-belgeleri";
 import { cihazEtiketi, type NoktaSuzgeci } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
@@ -46,7 +46,7 @@ export function OnayNoktalariBlogu({
   onGor?: (suzgec: GorulenSatirlar) => void;
   /** Bölüm sayımının işaretleri ürünlere de bağlıdır (src/lib/perakende/bolum-onayi.ts) */
   isaretOf?: (ad: OnayIsareti) => string | null;
-  /** Sayımdan sonra tamamlanan belgelerin yanıtı; yazılırken seçenekler kapalı */
+  /** Sayımdan sonra tamamlanan belgelerin yanıtı; yazılırken seçim değişmez (`kapali`), odak yerinde kalır */
   sorular?: { yanitla: (belge: number, icinde: boolean) => void; yazilan: { belge: number; icinde: boolean } | null; kapali: boolean; hata: ReactNode };
 }) {
   const m = onayNoktalariMetni[dil];
@@ -54,7 +54,7 @@ export function OnayNoktalariBlogu({
   const n = gorunenNoktalar(noktalar, karar);
   if (!n) return null;
   /** İşaret isteyen nokta yoksa kart bilgidir: uyarı rengi de simgesi de yok */
-  const uyari = gerekenIsaretler(noktalar, karar).length > 0 || yanitBekleyen(n.sonraki);
+  const uyari = gerekenIsaretler(noktalar, karar).length > 0 || yanitBekleyen(n.sonraki) || kasaBekleniyor(noktalar, karar);
   const kutu = (ad: OnayIsareti, etiket: string) => {
     const isaret = isaretOf ? isaretOf(ad) : noktaIsareti(n, ad);
     return isaret ? <Checkbox label={etiket} checked={isaretli.includes(isaret)} onChange={(e) => isaretle(isaret, e.target.checked)} className="min-h-11 py-1 font-medium" data-onay-isareti={ad} /> : null;
@@ -133,6 +133,7 @@ export function OnayNoktalariBlogu({
             {kutu("sifirla", m.sifirla.isaret(n.sifirla.urun))}
           </Nokta>
         ) : null}
+        {n.sifirlaBekler ? <Nokta ad="sifirla_bekler" cumle={m.sifirlaBekler} /> : null}
         {n.telefon ? (
           <Nokta ad="telefon" cumle={m.telefon.cumle(n.telefon.length)} oneri={m.telefon.oneri}>
             <ul className="flex flex-col gap-1">
@@ -166,9 +167,10 @@ function BelgeSorusu({ x, dil, yerel, yanit, kapali, yanitla }: { x: SonrakiBelg
   const m = onayNoktalariMetni[dil].sonraki;
   const sm = m[x.giris ? "giris" : "cikis"];
   const fazla = x.urun - x.ornekler.length;
+  const kasada = !!kasayiBekleyen([{ ...x, icinde: yanit }]);
   const secenek = (icinde: boolean, ad: string, aciklama: string) => (
-    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:disabled]:cursor-default has-[:focus-visible]:ring-2">
-      <input type="radio" name={`sonraki-belge-${x.id}`} checked={yanit === icinde} disabled={kapali} onChange={() => yanitla(icinde)} className="mt-1 size-5 accent-[var(--color-accent)]" data-belge-yaniti={`${x.id}:${icinde ? "evet" : "hayir"}`} />
+    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
+      <input type="radio" name={`sonraki-belge-${x.id}`} checked={yanit === icinde} aria-disabled={kapali || undefined} onChange={() => (kapali ? undefined : yanitla(icinde))} className="mt-1 size-5 accent-[var(--color-accent)]" data-belge-yaniti={`${x.id}:${icinde ? "evet" : "hayir"}`} />
       <span className="min-w-0">
         <span className="block font-medium">{ad}</span>
         <span className="block text-ink-soft">{aciklama}</span>
@@ -194,6 +196,11 @@ function BelgeSorusu({ x, dil, yerel, yanit, kapali, yanitla }: { x: SonrakiBelg
         {secenek(true, sm.evet, sm.evetAciklama)}
         {secenek(false, sm.hayir, sm.hayirAciklama)}
       </fieldset>
+      {kasada ? (
+        <p className="text-ink" data-belge-kasada={x.id}>
+          {m.bekliyor}
+        </p>
+      ) : null}
     </li>
   );
 }

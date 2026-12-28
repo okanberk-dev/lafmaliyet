@@ -103,7 +103,7 @@ export interface OnayMetinleri {
   bilinmeyenAciklama: Record<BilinmeyenHali, string>;
   /** Barkodun ürünü sayımdan sonra kataloğa eklenmiş */
   bilinmeyenTaninan: (n: number, hepsi: number) => string;
-  bilinmeyenUrunu: (ad: string, arsiv: boolean) => string;
+  bilinmeyenUrunu: (ad: string, arsiv: boolean, adetsiz?: boolean) => string;
   ara: string;
   araYerTutucu: string;
   araDugme: string;
@@ -293,10 +293,11 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
       acik: "Katalogda olmayan barkodlar: stoğa girmez. Onaydan önce ürünü kataloğa ekleyin ya da barkodunu tanıtın: okutma kendiliğinden eşleşir, sayım yeniden kasaya gider. Yeniden okutmak gerekmez.",
       toplanir: "Bu barkodlar okutulurken ürünlerde yoktu, sayım onaylandığı için stoğa girmedi. Ürünü şimdi eklemek bu sayımı değiştirmez. Adedi stoğa almak için önce ürünü ekleyin, sonra sayım listesinden “Sayımları topla”yı açın (en az iki sayım gerekir) ya da ürünü yeniden sayın.",
       yazildi: "Bu barkodlar okutulurken ürünlerde yoktu, sayım onaylandığı için stoğa girmedi. Ürünü şimdi eklemek bu sayımı değiştirmez: ekledikten sonra ürünü yeniden sayın.",
+      stoksuz_toplanir: "Bu barkodlar okutulurken ürünlerde yoktu ve bu sayım stoğa yazılmadı. Ürünü şimdi eklemek bunu değiştirmez. Adedi stoğa almak için önce ürünü ekleyin, sonra sayım listesinden “Sayımları topla”yı açıp bu sayımı da seçin (en az iki sayım gerekir) ya da ürünü yeniden sayın.",
       stoksuz: "Bu barkodlar okutulurken ürünlerde yoktu. Bu sayım stoğa yazılmadı; ürünü şimdi eklemek bunu değiştirmez.",
     },
     bilinmeyenTaninan: (n, hepsi) => `${hepsi.toLocaleString("tr-TR")} barkoddan ${n.toLocaleString("tr-TR")} tanesi artık ürünlerde`,
-    bilinmeyenUrunu: (ad, arsiv) => `${arsiv ? "Arşivdeki ürün" : "Artık ürünlerde"}: ${ad}`,
+    bilinmeyenUrunu: (ad, arsiv, adetsiz) => `${arsiv ? "Arşivdeki ürün" : "Artık ürünlerde"}: ${ad}${adetsiz ? ". Adetle satılmıyor, sayıma girmez" : ""}`,
     ara: "Ara",
     araYerTutucu: "Ürün adı ya da barkod",
     araDugme: "Ara",
@@ -373,6 +374,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return magazaHata.tr.belge.onay.bakilmadi;
         case "belge_yaniti":
           return magazaHata.tr.belge.onay.belgeYaniti;
+        case "belge_kasada":
+          return magazaHata.tr.belge.onay.belgeKasada;
         case "hareket_degisti":
           return magazaHata.tr.belge.onay.hareketDegisti;
         case "zaten_bitti":
@@ -530,10 +533,11 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
       acik: "Barcodes that aren't in the catalogue: they don't go into stock. Before approving, add the product to the catalogue or give it this barcode: the scan is matched automatically and the count goes back to the till. No need to scan again.",
       toplanir: "These barcodes weren't in the catalogue when they were scanned, and the count is approved, so they didn't go into stock. Adding the product now doesn't change this count. To get the units into stock, add the product first, then open “Add up counts” in the counts list (it needs at least two counts), or count the product again.",
       yazildi: "These barcodes weren't in the catalogue when they were scanned, and the count is approved, so they didn't go into stock. Adding the product now doesn't change this count: add it, then count it again.",
+      stoksuz_toplanir: "These barcodes weren't in the catalogue when they were scanned, and this count wasn't written to stock. Adding the product now doesn't change that. To get the units into stock, add the product first, then open “Add up counts” in the counts list and select this count too (it needs at least two counts), or count the product again.",
       stoksuz: "These barcodes weren't in the catalogue when they were scanned. This count wasn't written to stock, and adding the product now doesn't change that.",
     },
     bilinmeyenTaninan: (n, hepsi) => `${n.toLocaleString("en-GB")} of ${hepsi.toLocaleString("en-GB")} ${hepsi === 1 ? "barcode" : "barcodes"} ${n === 1 ? "is" : "are"} now in the catalogue`,
-    bilinmeyenUrunu: (ad, arsiv) => `${arsiv ? "Archived product" : "Now in the catalogue"}: ${ad}`,
+    bilinmeyenUrunu: (ad, arsiv, adetsiz) => `${arsiv ? "Archived product" : "Now in the catalogue"}: ${ad}${adetsiz ? ". Not sold by the piece, so it isn't counted" : ""}`,
     ara: "Search",
     araYerTutucu: "Product name or barcode",
     araDugme: "Search",
@@ -610,6 +614,8 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return magazaHata.en.belge.onay.bakilmadi;
         case "belge_yaniti":
           return magazaHata.en.belge.onay.belgeYaniti;
+        case "belge_kasada":
+          return magazaHata.en.belge.onay.belgeKasada;
         case "hareket_degisti":
           return magazaHata.en.belge.onay.hareketDegisti;
         case "zaten_bitti":

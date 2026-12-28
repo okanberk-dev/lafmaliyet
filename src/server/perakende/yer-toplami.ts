@@ -32,20 +32,34 @@ export const kasaBekledi = (r = "r") => {
   return sql`coalesce((${x}.bolum_hesabi->>'duzeltilen')::int, (${x}.bolum_hesabi->>'beklenen')::int, ${x}.beklenen)`;
 };
 
+/** Onaylayanın sayımdan önce saydığı belge yanıtları (`BelgeYaniti`; src/lib/perakende/sayim-belgeleri.ts `sayimdanOnce`) */
+const onceSayilan = (r: string) => sql`jsonb_array_elements(${sql.raw(r)}.bolum_hesabi->'belgeler') y where ((y->>1)::int > 0) = ((y->>2)::int = 1)`;
+
 /**
  * Uygulanmış belgelerin yerin toplamına etkisi, ürün başına (`uygulananDegisimler`'in SQL'i): `e.n` işaretli adet, `e.an` etkin
- * an (mal kabul, çıkış ve transferde onay, sayımda ilk okutma), `e.uygulandi`. Belgenin kendisi ve denemenin belgeleri yok
+ * an (mal kabul, çıkış ve transferde onay, sayımda ilk okutma), `e.uygulandi`; `e.kitap` sayımın bıraktığı adet. Belgenin kendisi ve
+ * denemenin belgeleri yok.
+ *
+ * Onaylayan, sayımdan sonra tamamlanan belgenin malı sayılırken çoktan çıkmış ya da gelmiş dediyse belge o sayımdan öncedir: anı
+ * sayımınkidir, sayım da o belgeden sonraki adedi (sayılanı) bırakmıştır
  */
 export const etkiler = (b: YerBelgesi, urunler: readonly number[]) => sql`
   select r.urun_id, x.id belge, x.tur,
     case when x.tur = 'sayim' then r.fark when x.giris then r.sayilan else -r.sayilan end n,
-    case when x.tur <> 'sayim' then coalesce(x.onaylandi_at, x.uygulandi_at) when r.sayilmadi then coalesce(x.bitti_at, x.onaylandi_at, x.uygulandi_at)
+    case when x.tur <> 'sayim' then least(coalesce(x.onaylandi_at, x.uygulandi_at), yanit.an) when r.sayilmadi then coalesce(x.bitti_at, x.onaylandi_at, x.uygulandi_at)
       else coalesce(r.ilk_okutma, x.bitti_at, x.onaylandi_at, x.uygulandi_at) end an,
-    x.uygulandi_at uygulandi, ${kasaBekledi()} + r.fark kitap, r.bolum_hesabi hesap
+    x.uygulandi_at uygulandi, ${kasaBekledi()} + r.fark + (select coalesce(sum((y->>1)::int), 0) from ${onceSayilan("r")})::int kitap, case when r.bolum_hesabi->'belgeler' is null then r.bolum_hesabi end hesap
   from (
     select *, tur = 'mal_kabul' or (tur = 'transfer' and ${yerde(sql`hedef_depo_id`, b.depoId)}) giris from magaza_stok_belgeleri
     where branch_id = ${b.branchId} and durum = 'uygulandi' and egitim is false and id <> ${b.id} and (${yerde(sql`depo_id`, b.depoId)} or (tur = 'transfer' and ${yerde(sql`hedef_depo_id`, b.depoId)}))
   ) x join magaza_stok_belge_satirlari r on r.belge_id = x.id
+    left join (
+      select q.urun_id, (y->>0)::int belge, min(coalesce(q.ilk_okutma, z.bitti_at)) an
+      from magaza_stok_belgeleri z join magaza_stok_belge_satirlari q on q.belge_id = z.id cross join lateral (select y from ${onceSayilan("q")}) y(y)
+      where z.branch_id = ${b.branchId} and z.tur = 'sayim' and z.durum = 'uygulandi' and z.egitim is false and z.id <> ${b.id} and ${yerde(sql`z.depo_id`, b.depoId)}
+        and q.urun_id = any(${dizi(urunler)}::int[]) and q.bolum_hesabi is not null and q.fark is not null and not q.kasada_yok and q.karar is distinct from 'ret' and q.uygulanmadi is null
+      group by 1, 2
+    ) yanit on yanit.urun_id = r.urun_id and yanit.belge = x.id and x.tur <> 'sayim'
   where r.urun_id = any(${dizi(urunler)}::int[]) and r.uygulanmadi is null
     and case when x.tur = 'sayim' then not r.kasada_yok and r.karar is distinct from 'ret' and r.fark is not null and (not r.sayilmadi or x.sayilmayanlar = 'sifirla') else r.sayilan > 0 end`;
 

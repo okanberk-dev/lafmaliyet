@@ -6,8 +6,8 @@
  * metinler ./onay-noktalari-metin.ts.
  */
 
-import type { SonrakiBelge } from "./sayim-belgeleri";
-import { onayaGirer, sifirlamayaGirer, type OnaySatiri, type SayimCihazi } from "./sayim-onay";
+import { kasayiBekleyen, type SonrakiBelge } from "./sayim-belgeleri";
+import { onayaGirer, sifirlamayaGirer, silinecekAdet, type OnaySatiri, type SayimCihazi } from "./sayim-onay";
 import type { BelgeTuru, SayilmayanlarKarari } from "./stok-belgesi";
 
 /** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
@@ -45,6 +45,8 @@ export interface OnayNoktalari {
    * çok `SIFIRLA_SAYIM_EN_COK`, çok ürünlüden aza). Bu nokta ve işareti yalnız Sıfırla'da
    */
   sifirla?: { urun: number; adet: number; sayimlar: { id: number; urun: number; yer?: string | null }[] };
+  /** Sayılmayan ürünün bitişten sonra çıktığı bir belgeyi kasa henüz uygulamadı: yalnız Sıfırla onu bekler */
+  sifirlaBekler?: true;
   /** Son bildiriminde gönderilmemiş okutması olan telefonlar. Panel yalnız telefonun son bildirdiğini bilir */
   telefon?: BekleyenTelefon[];
   /** Bu yerin kasayı bekleyen onaylı belgeleri: kasa uygulayınca beklenen sayılar değişebilir (bilgi). En çok `YOLDA_BELGE_EN_COK` bağlantı */
@@ -107,9 +109,9 @@ export function yerineGecer(k: OncekiKayit | undefined): boolean {
   return k?.tur === "sayim" && k.yer === undefined;
 }
 
-/** Sıfırla'nın stoğunu sileceği ürün: sayılmamış, stoğu sıfırın üstünde */
+/** Sıfırla'nın stoğunu sileceği ürün: sayılmamış, silinecek adedi olan */
 function sifirlaSiler(x: OnaySatiri): boolean {
-  return sifirlamayaGirer(x) && (x.beklenen ?? 0) > 0;
+  return sifirlamayaGirer(x) && silinecekAdet(x) > 0;
 }
 
 /** Önceki kaydına bakılacak ürünler: onayla stoğu değişenler, Sıfırla'nın sileceği dahil */
@@ -140,10 +142,11 @@ export interface OnayVerisi {
   telefonlar: readonly BekleyenTelefon[];
   yolda: YoldakiBelgeler;
   sonraki?: readonly SonrakiBelge[];
+  sifirlaBekler?: boolean;
 }
 
 /** Belgenin satırlarından ve okunan kayıtlardan noktalar */
-export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda, sonraki = [] }: OnayVerisi): OnayBulgulari {
+export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda, sonraki = [], sifirlaBekler = false }: OnayVerisi): OnayBulgulari {
   const azalan = satirlar.filter((x) => stokAzalir(x) && onceki.has(x.urunId));
   const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && yerineGecer(onceki.get(x.urunId)));
   // Artı adedi olmayan barkodun (yalnız geri alma) stoğa girmeyen malı yok
@@ -167,11 +170,12 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yol
       ? {
           sifirla: {
             urun: satirlar.filter(sifirlamayaGirer).length,
-            adet: silinecek.reduce((n, x) => n + (x.beklenen ?? 0), 0),
+            adet: silinecek.reduce((n, x) => n + silinecekAdet(x), 0),
             sayimlar: sayildiklariSayimlar(silinecek.map((x) => x.urunId), onceki),
           },
         }
       : {}),
+    ...(sifirlaBekler ? { sifirlaBekler: true as const } : {}),
     ...(telefonlar.length ? { telefon: [...telefonlar] } : {}),
     ...(yolda.sayi ? { yolda } : {}),
   };
@@ -180,9 +184,17 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yol
 
 /** Ekranda gösterilen noktalar; gösterilecek nokta yoksa null */
 export function gorunenNoktalar(n: OnayNoktalari, karar: SayilmayanlarKarari | null): OnayNoktalari | null {
-  const { sifirla, ...hep } = n;
-  const gorunen = sifirla && karar === "sifirla" ? n : hep;
+  const gorunen: OnayNoktalari = { ...n };
+  if (karar !== "sifirla") {
+    delete gorunen.sifirla;
+    delete gorunen.sifirlaBekler;
+  }
   return Object.keys(gorunen).length ? gorunen : null;
+}
+
+/** Onay kasanın bir belgeyi uygulamasını bekliyor: yanıtlanan belge ya da (Sıfırla'da) sayılmayan üründen sonradan çıkan */
+export function kasaBekleniyor(n: OnayNoktalari | null | undefined, karar: SayilmayanlarKarari | null): boolean {
+  return !!kasayiBekleyen(n?.sonraki) || (karar === "sifirla" && !!n?.sifirlaBekler);
 }
 
 /**
