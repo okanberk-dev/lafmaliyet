@@ -2,9 +2,10 @@
 // uygulandığını doğrular (scripts/migration-check.ts): atlanan varsa hata verir, canlı derleme durur.
 // Kullanım: npm run db:migrate  (başka bir veritabanına: DATABASE_URL=postgres://… npm run db:migrate)
 //
-// Hedef db:backup ve db:restore'daki gibi bulunur (src/lib/backup/format.ts › databaseUrl): kabukta verilen adres
+// Hedef db:backup ve db:restore'daki gibi bulunur (src/server/db/adres.ts › islemAdresi): kabukta verilen adres
 // .env.local'dakinden önce gelir (yoksa .env.local'daki canlının havuzsuz adresi öne geçer, dalın migration'ı canlıya
-// giderdi; denetim AL-02), boş değer verilmemiş sayılır (AL-03). Hedef "sunucu/veritabanı" olarak yazılır.
+// giderdi; denetim AL-02), boş değer verilmemiş sayılır (AL-03). Hedef "sunucu/veritabanı" olarak yazılır; derlemede
+// (scripts/predeploy.ts) yalnız "yeni" ya da "eski" yazılır, adres günlüğe girmez.
 //
 // Aynı anda tek migration (26 Kasım 2026). İki canlı derleme üst üste bindi: #151'in derlemesi 0087–0092'yi tek
 // işlemde uygularken (11:27:34–11:45:58 UTC) #152'ninki 11:43'te başladı, drizzle.__drizzle_migrations'ı ilk işlem
@@ -29,9 +30,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { databaseTarget, databaseUrl } from "../src/lib/backup/format";
+import { databaseTarget } from "../src/lib/backup/format";
 import { sslOption, type DB } from "../src/server/db";
-import { adresHatasi, istemciKur } from "../src/server/db/kapali";
+import { AdresHatasi, islemAdresi, islemYeri } from "../src/server/db/adres";
+import { istemciKur } from "../src/server/db/kapali";
 import * as schema from "../src/server/db/schema";
 
 import { baglantiHatasiSatiri, dusenSorgu } from "./baglanti-hatasi";
@@ -67,6 +69,8 @@ export const MIGRATION_LIMITS: MigrationLimits = { waitForOtherMs: 10 * 60_000, 
 export interface MigrateOptions extends Partial<MigrationLimits> {
   /** Migration klasörü (testler kendi küçük klasörünü verir) */
   folder?: string;
+  /** Hedefin ekrana yazılan adı; verilmezse "sunucu/veritabanı". Derleme günlüğüne sunucunun adı yazılmaz */
+  hedef?: string;
 }
 
 export interface MigrateResult {
@@ -81,13 +85,13 @@ const LOCK_NOT_AVAILABLE = "55P03";
 const DEADLOCK = "40P01";
 
 /** `url`: hedef; verilmezse ortamdan (komut satırı ve derleme kabuktakini öne alarak verir) */
-export async function runMigrations(url = databaseUrl(process.env), options: MigrateOptions = {}): Promise<MigrateResult> {
-  if (!url) throw adresHatasi("DATABASE_URL tanımlı değil");
+export async function runMigrations(url = islemAdresi(process.env)?.url, options: MigrateOptions = {}): Promise<MigrateResult> {
+  if (!url) throw new AdresHatasi("DATABASE_URL tanımlı değil");
   const target = databaseTarget(url);
-  console.log(`Hedef: ${target.label}${target.local ? " (bu bilgisayar)" : ""}`);
+  const { folder = "drizzle", hedef = `${target.label}${target.local ? " (bu bilgisayar)" : ""}`, ...given } = options;
+  console.log(`Hedef: ${hedef}`);
   const refusal = poolerRefusal(url);
   if (refusal) throw new Error(refusal);
-  const { folder = "drizzle", ...given } = options;
   const limits: MigrationLimits = { ...MIGRATION_LIMITS, ...given };
   const db = migrationDb(url);
   try {
@@ -128,7 +132,7 @@ function migrationDb(url: string): DB {
 /**
  * Havuzlu (PgBouncer, işlem kipi) adreste oturum kilidi tutulmaz: kilidi alan sorgu bir sunucu oturumuna, sonraki
  * sorgular başkalarına gider; kilit o oturumda asılı kalır, sonraki derlemeler onu bekler. Neon'un havuzlu sunucu adı
- * "-pooler" taşır. Derlemede migration DATABASE_URL_UNPOOLED'la yapılır (databaseUrl); bu ret yalnız o yoksa çıkar.
+ * "-pooler" taşır. Derlemede migration DATABASE_URL_UNPOOLED'la yapılır (islemAdresi); bu ret yalnız o yoksa çıkar.
  */
 export function poolerRefusal(url: string): string | null {
   const { host } = databaseTarget(url);
@@ -297,8 +301,9 @@ if (process.argv[1]?.endsWith("migrate.ts")) {
   // Komut satırında verilen hedef .env.local'dakinden önce gelir
   const shell = { ...process.env };
   loadEnvConfig(process.cwd());
-  runMigrations(databaseUrl(shell, process.env)).catch((e) => {
-    const satir = baglantiHatasiSatiri(e);
+  // `async`: açılamayan adresin hatası da aynı satırla biter
+  (async () => runMigrations(islemAdresi(shell, process.env)?.url))().catch((e) => {
+    const satir = baglantiHatasiSatiri(e, islemYeri(shell, process.env));
     console.error(satir ? `Migration uygulanamadı: ${satir}` : e);
     process.exit(1);
   });

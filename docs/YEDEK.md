@@ -5,13 +5,16 @@ bütün veriyi tek bir `.json.gz` dosyası olarak indirir. Dosya bilgisayardan b
 veritabanına ya da var olan bir veritabanının yerine yüklenir. Geri yükleme panelden yapılmaz: tek dokunuşla bütün
 veri değişmesin (Vercel 4,5 MB'tan büyük dosya yüklemesini zaten almaz).
 
+Veritabanı kendi sunucumuza taşınıyor ([planlar/coolify-tasima.md](planlar/coolify-tasima.md)); taşındıktan sonra aşağıdaki
+panel yedekleri aynı kalır, Neon'un kendi yedeğinin yerini sunucudaki günlük veritabanı yedeği alır (§ 15).
+
 Neon da veritabanını kendiliğinden yedekler (nokta-zaman geri yükleme), ama küçük planlarda yalnız birkaç saat ya da gün
 geriye gidilir. Bu dosya sizde kalan uzun süreli kopyadır. Aynı karttaki **Dışa aktar (.xlsx)** çalışma kitabı
 (`/api/export`) okumak ve muhasebeciye vermek içindir, geri yüklenmez (§ 12).
 
 Panel ayrıca her sabah aynı yedeği kendiliğinden alır ve özel dosya deposunda son 14 yedeği, son 8 haftanın da birer yedeğini saklar
 (**otomatik günlük yedek**, § 13); Ayarlar › Yedek'te listelenir, parolayla iner. Veritabanının boyutu da her sabah
-ölçülür: Neon kotasının %70'i ve %90'ı geçilince zil ve e-postayla uyarılır (**Ayarlar › Veritabanı**, § 14).
+ölçülür: kotanın %70'i ve %90'ı geçilince zil ve e-postayla uyarılır (**Ayarlar › Veritabanı**, § 14).
 
 ## 1. Yedek almak
 
@@ -120,7 +123,9 @@ UTF-8 JSON satırlarının (her satır bir JSON değeri, `\n` ile biter) gzip'i:
 Gerekenler: deponun güncel hâli (`git pull`; kod yedeği alan sürümden eski olmamalı), `npm install`, hedef
 veritabanının adresi. Hedef, komut satırında verilen `DATABASE_URL_UNPOOLED` / `DATABASE_URL`'dir; verilmezse
 `.env.local`'daki. Komut satırında verilen her zaman önce gelir: `.env.local`'da canlının adresi dursa da elle verilen
-yerel adres kullanılır. Neon'da havuzsuz (unpooled, adında `-pooler` olmayan) adresi verin.
+yerel adres kullanılır. Neon'da havuzsuz (unpooled, adında `-pooler` olmayan) adresi verin. Yeni veritabanının adresi
+(`PANEL_DATABASE_URL`, `PANEL_DATABASE_URL_SIFRELI`) aynı sıradadır ve aynı yerde ikisi de varsa öne geçer
+([DEPLOY.md](DEPLOY.md) › Veritabanının adresi).
 
 Safari indirilen `.gz` dosyasını kendiliğinden açıp yalnız `laffogato-yedek-….json` bırakabilir: o dosya da aynı komutla
 yüklenir, aynı özet ve son satırla denetlenir.
@@ -248,8 +253,8 @@ yüklenir. Komut veritabanına yazmaz. Depo klasörüne yazılan yedek git'e gir
 
 ## 8. Gerçek bir geri yüklemede sıra
 
-1. **Neon geri yüklemesi**, hata Neon planının geri gidebildiği süre içindeyse: Neon konsolu › Branches › Restore. Dosya
-   gerekmez, aradaki her şey korunur.
+1. **Neon geri yüklemesi** (veritabanı Neon'dayken; kendi sunucumuzdaysa § 15), hata Neon planının geri gidebildiği süre
+   içindeyse: Neon konsolu › Branches › Restore. Dosya gerekmez, aradaki her şey korunur.
 2. **Dosya**, `--sil` ile canlıya; 07:00–09:30 (günlük işler) dışında ve kafe kapalıyken (işlem sürerken panel bekler):
    ```bash
    DATABASE_URL="<neon unpooled adresi>" npm run db:restore -- <dosya.json.gz> --sil --onay=<sunucu>
@@ -259,7 +264,7 @@ yüklenir. Komut veritabanına yazmaz. Depo klasörüne yazılan yedek git'e gir
    komut satırında verin: kimsenin parolası korunmaz, sahip bu geçici parolayla girip Hesabım'dan değiştirir
    (`.env.local`'daki değerler canlı bir hedefte kullanılmaz).
 3. **Yeni, boş bir canlı veritabanına** yüklendiyse Vercel'de `AUTH_SECRET`'ı da yenileyin (`openssl rand -base64 48`)
-   ve yeniden yayınlayın: eski veritabanında açılmış oturum ve cihaz çerezleri yenisinde geçmesin (kimlikler yeniden
+   ve yeniden yayınlayın (adres mühürlüyse aynı anda yeni kutusu da girilir, § 15): eski veritabanında açılmış oturum ve cihaz çerezleri yenisinde geçmesin (kimlikler yeniden
    verilebilir, § 5). Dosyada bu anahtarla şifrelenmiş bir değer yok: Paraşüt hesabı panelden yeniden bağlanır, bildirim
    anahtarı yeniden kurulur, iki adımlı doğrulama yedekle gelmez (isteyen Hesabım'dan yeniden açar).
 
@@ -421,10 +426,11 @@ o günün (İstanbul günü) yedeği depoda yoksa tam yedeği alır; alınamazsa
 ## 14. Veritabanı kotası
 
 Panelin veritabanı Neon'un ücretsiz planında: kota 0,5 GB; dolunca yazma durur (laffogato.net'in veritabanı 24 Kasım
-2026'da böyle doldu). Ücretli plana geçilene kadar panel uyarır.
+2026'da böyle doldu). Kendi sunucumuza taşınınca sınır sunucunun diskidir, panel 10 GB sayar. İkisinde de panel uyarır.
 
 - **Ölçüm:** sabah işi her gün `pg_database_size(current_database())` ile boyuta bakar (tablolar, dizinler ve boş alan).
-  Kota `DB_QUOTA_MB` ortam değişkeninden (MB; yoksa ya da geçersizse 512, Neon ücretsiz planı).
+  Kota `DB_QUOTA_MB` ortam değişkeninden (MB); yoksa ya da geçersizse veritabanının yerine göre: Neon'da 512 (ücretsiz plan),
+  yeni adresle 10240 (`src/server/db-quota/state.ts` › `kotaMb`).
 - **Uyarı:** %70 ve %90 eşiği **ilk geçildiğinde** yöneticiye zil ve e-posta. Eşik başına bir kez; kullanım eşiğin
   altına inip yeniden geçerse yine. Seviye eşiğin 2 puan altına inmeden düşmez (%70 çevresinde gidip gelen boyut her gün
   e-posta atmasın). Bir günde %65'ten %93'e sıçrarsa yalnız "%90" gider.
@@ -442,6 +448,30 @@ Panelin veritabanı Neon'un ücretsiz planında: kota 0,5 GB; dolunca yazma duru
 - **İşlem geçmişi:** "Veritabanı kotası uyarısı" (yüzde, kullanım, geçilen eşik). **Günlük işler:** eşik geçildiği gün
   adım "Veritabanı kotası %70'i geçti" (iş "Çalıştı" kalır); ölçüm hata verirse "Veritabanı kotası ölçülemedi" (iş
   "Kısmen").
-- **Plan değişince:** Vercel'de `DB_QUOTA_MB`'yi yeni kotaya göre yazın (ör. 10 GB için `10240`) ve yeniden
+- **Yer büyüyünce** (Neon'da plan, kendi sunucumuzda disk): Vercel'de `DB_QUOTA_MB`'yi yeni kotaya göre yazın (ör. 10 GB için `10240`) ve yeniden
   yayınlayın. Yer açmak için eski kayıtların temizliği geliştiricinin işidir; önce yedek alınır (§ 1).
 - **Durum kaydı:** `integration_state` › `db.quota` (bildirilmiş seviye, geçiş anı, e-postası gitti mi, son ölçüm).
+
+## 15. Kendi sunucumuzdaki veritabanı
+
+Taşımanın kendisi, denetimleri ve geri dönüşü: [planlar/coolify-tasima.md](planlar/coolify-tasima.md). Taşındıktan sonra iki
+ayrı yedek vardır:
+
+| Yedek | Ne taşır | Ne zaman kullanılır |
+| --- | --- | --- |
+| Sunucunun günlük veritabanı yedeği (Coolify) | Her şey: parolalar, Paraşüt oturumu, bildirim anahtarları dahil | Veritabanı bozulduysa ya da dünkü hâline dönülecekse; Coolify'dan geri yüklenir |
+| Panelin yedeği (§ 1, § 13) | Panelin verisi; gizli değerler hariç (§ 2) | Sunucu tamamen gittiyse ya da başka bir yere yüklenecekse; bu belgedeki adımlar |
+
+- Sunucunun yedeği aynı sunucudadır: sunucu bozulursa o da gider. Panelin otomatik yedeği başka yerde (Vercel Blob) durduğu için
+  kapatılmaz.
+- Panelin yedeği, taşımanın kayıtlarını (`tasima` şeması) içermez; geri yükleme de onlara dokunmaz.
+- **Yeni veritabanına `npm run db:restore`:** adres mühürlü durduğu için komuta `PANEL_DATABASE_URL_SIFRELI` ve `AUTH_SECRET` birlikte
+  verilir. Başarılı yükleme panelin geçiş işaretini kendisi koyar; işaretsiz bir veritabanına yayın yapılamaz.
+- **`AUTH_SECRET` yenilenirse** (§ 8, 3. adım) mühürlü adres de yeni anahtarla yeniden hazırlanmalıdır: yoksa panel veritabanına
+  bağlanamaz ve derleme durur. Komut veritabanına bağlanmaz, adresi ve parolayı göstermez, yalnız yeni kutuyu yazar:
+  ```bash
+  PANEL_DATABASE_URL_SIFRELI='v1.…' ESKI_AUTH_SECRET='<bugünkü>' YENI_AUTH_SECRET='<yenisi>' npx tsx scripts/adres-muhurle.ts
+  ```
+  Çıkan `v1.…` değeri ve yeni `AUTH_SECRET` Vercel'e **birlikte** girilir, sonra yayınlanır. Bugünkü `AUTH_SECRET` Vercel'den
+  okunamıyorsa (Sensitive) kutu açılamaz; veritabanının kapsayıcısında panele yeni parola verilir
+  ([planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 7, 4. adım).

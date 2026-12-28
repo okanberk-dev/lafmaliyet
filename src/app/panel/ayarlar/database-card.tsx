@@ -17,8 +17,8 @@ const BAR_TONE = { ok: "bg-ink", warn: "bg-warn", bad: "bg-bad" } as const;
 
 /**
  * Ayarlar › Veritabanı (docs/YEDEK.md › Veritabanı kotası): veritabanının o anki boyutu, kotası (`DB_QUOTA_MB`,
- * varsayılan 512 MB, Neon ücretsiz planı) ve kullanım çubuğu; %70 ve %90 eşikleri çubukta işaretli. Eşik geçilince
- * sabah işi zil ve e-postayla uyarır (src/server/db-quota/check.ts); burada yalnız okunur. Sayfa yalnız yöneticiye açık.
+ * yoksa yerine göre: Neon ücretsiz planı 512 MB, kendi sunucumuz 10 GB) ve kullanım çubuğu; %70 ve %90 eşikleri çubukta
+ * işaretli. Eşik geçilince sabah işi zil ve e-postayla uyarır (src/server/db-quota/check.ts); burada yalnız okunur. Sayfa yalnız yöneticiye açık.
  */
 export async function DatabaseCard({ dil = "tr" }: { dil?: Dil }) {
   const m = veritabaniMetin(dil);

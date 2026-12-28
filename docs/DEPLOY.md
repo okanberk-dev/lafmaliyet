@@ -42,6 +42,10 @@ geçmişten de silinmeli (ör. `git filter-repo`) ve testler kişisel olmayan bi
    Türkiye'ye en yakın seçenek bu.
 3. Veritabanını projeye bağlayın. `DATABASE_URL` ve `DATABASE_URL_UNPOOLED` değişkenleri otomatik eklenir.
 
+Veritabanı kendi sunucumuzdaki Postgres'e taşınıyor: sıra, denetimler ve geri dönüş
+[planlar/coolify-tasima.md](planlar/coolify-tasima.md); hangi adresin geçerli olduğu § 4 › **Veritabanının adresi**. Aşağıdaki
+Neon'a özgü davranışlar taşınınca kalkar, kod ikisinde de çalışır.
+
 **Uyuyan bağlantı ve Neon'un uyanışı.** Neon boşta kalan veritabanını uyutur; Vercel işlevi de istekler arasında
 askıya alınır. Uyanıştaki ilk sorgu ölü sokete yazılabilir (`CONNECTION_CLOSED`, `ECONNRESET`), bağlantı hiç
 kurulamayabilir (`CONNECT_TIMEOUT`) ya da Neon kimlik doğrulamada zaman aşımı verir (`08P01` "Authentication timed out";
@@ -209,13 +213,42 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `ANTHROPIC_API_KEY` | (isteğe bağlı, **yalnız Production**) Fotoğraftan okuma (Claude): kasa raporunda Z raporu, banka POS fişi ve kasadan çıkan fişler. Yoksa fotoğraf yine eklenir, rakamlar elle yazılır; AsilPOS gününün gün sonu fotoğrafı (Pavo'nun detaylı Z'si) anahtarsız da kodla (OCR) okunur, öteki fotoğraflar okunmaz. Aynı anahtar Vardiya'daki **Yazarak doldur**u da çalıştırır ([VARDIYA.md](VARDIYA.md) › Yazarak doldurma); yoksa kutular elle doldurulur. Ayrıntı [FOTOGRAF.md](FOTOGRAF.md) |
 | `BLOB_READ_WRITE_TOKEN` | (isteğe bağlı, **yalnız Production**) Fotoğraf deposu: Vercel › Storage › Blob, erişim **Private**, bölge Frankfurt (fra1). Depoyu projeye bağlayınca kendiliğinden eklenir (yeni bağlantı anahtar yerine `BLOB_STORE_ID` verirse o da yeter). Yoksa fotoğraf düğmeleri görünmez ([FOTOGRAF.md](FOTOGRAF.md)) |
 | `PHOTO_DIR` | (yalnız yerel, isteğe bağlı) Fotoğrafların yerel klasörü; yoksa `.data/photos` |
-| `DB_QUOTA_MB` | (isteğe bağlı) Veritabanının kotası, MB: sabah işi boyutu buna göre ölçer, %70 ve %90'da zil ve e-postayla uyarır. Yoksa 512 (Neon ücretsiz planı); plan yükseltilince yeni kotayı yazın (ör. 10 GB için `10240`). [YEDEK.md](YEDEK.md) § 14 |
+| `DB_QUOTA_MB` | (isteğe bağlı) Veritabanının kotası, MB: sabah işi boyutu buna göre ölçer, %70 ve %90'da zil ve e-postayla uyarır. Yoksa Neon'da 512 (ücretsiz plan), yeni adresle (aşağıda) 10240; plan yükseltilince yeni kotayı yazın (ör. 10 GB için `10240`). [YEDEK.md](YEDEK.md) § 14 |
 | `BACKUP_DIR` | (yalnız yerel, isteğe bağlı) Otomatik günlük yedeklerin yerel klasörü; yoksa `.data/backups`. Canlıda yedekler fotoğraflarla aynı özel Blob deposunda (`yedek/haftalik/`); depo bağlı değilse otomatik yedek kapalı ([YEDEK.md](YEDEK.md) § 13) |
 | `MCP_DISABLED` | (isteğe bağlı) `1` ise Claude bağlantısı kapalı (bütün uçlar 404, verilmiş anahtarlar çalışmaz). Önizlemelerde zaten kapalı ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md)) |
 | `MCP_ALLOW_LOCALHOST` | (isteğe bağlı) `1` ise Claude Code / MCP Inspector'ın localhost dönüş adresine canlıda da izin verilir; varsayılan kapalı |
 | `CSP_ENFORCE` | (isteğe bağlı) `1`: Content-Security-Policy'nin kaynak politikası **uygulanır**; yoksa Report-Only (yalnız raporlar). Derlemede okunur: değiştirince yeniden deploy. Ne zaman açılacağını **Ayarlar › Hata kaydı** söyler (7 gün temiz kayıt; § 6 › Güvenlik başlıkları) |
 | `ERROR_LOG_DISABLED` | (isteğe bağlı, yalnız acil durumda) `1`: hata kaydı veritabanına yazılmaz, kritik hata e-postası gitmez; hatalar yalnız Vercel günlüğüne düşer. Yoksa açık ([HATA-KAYDI.md](HATA-KAYDI.md)) |
 | `DATABASE_SSL` | (isteğe bağlı, yalnız acil durumda) `require`: veritabanı sunucusunun sertifikası doğrulanmaz. Varsayılan doğrulamalı bağlantıdır (`verify-full`; Neon'un sertifikası Let's Encrypt'ten, Node tanır): şifreli ama sertifikası denetlenmeyen bağlantıda araya giren biri kendi sertifikasıyla bütün veriyi okuyabilirdi. Canlı derleme önce havuzlu adresi, sonra migration için doğrudan adresi doğrulamalı açar; biri açılmazsa derleme migration'dan önce durur, ne veritabanı ne yayındaki sürüm değişir. Neon sertifikasını değiştirdiği için derleme durursa geçici olarak `require` yazılır |
+
+### Veritabanının adresi
+
+Panel, göç (migration) ve bütün betikler hangi veritabanını kullanacağını tek yerden sorar: `src/server/db/adres.ts`. Dolu olan ilk
+adres geçer:
+
+| Sıra | Değişken | Ne zaman |
+|------|----------|----------|
+| 1 | `PANEL_DATABASE_URL` | Kendi sunucumuzdaki veritabanı, açık yazılmış adres: panel de o sunucuya taşındığında |
+| 2 | `PANEL_DATABASE_URL_SIFRELI` | Aynı veritabanı, mühürlü adres (`v1.…`): panel Vercel'deyken. Taşıma görevi yazar, yalnız bu projenin `AUTH_SECRET`'ı açar; değeri gizli değildir |
+| 3 | `DATABASE_URL`, yoksa `POSTGRES_URL` | Bugünkü (Neon) veritabanı. Göç ve betikler önce havuzsuz `DATABASE_URL_UNPOOLED`'a bakar |
+
+- Yeni adres (1 ya da 2) varken Neon'un üç adı **hiç okunmaz**. Yeni adres açılamıyorsa derleme ve panel açık hatayla durur,
+  eskisine dönülmez. `AUTH_SECRET` değişecekse önce mühürlü adres yenilenir (`scripts/adres-muhurle.ts`, [YEDEK.md](YEDEK.md) § 15).
+- Komut satırında verilen adres `.env.local`'dakinden önce gelir (`DATABASE_URL=… npm run db:migrate`), oradaki yeni adresten de.
+- İki yeni değişken Vercel'de yalnız **Production** ortamına girilir. Önizleme dağıtımları eski veritabanında kalır; orası taşındıktan
+  sonra salt okunur olduğu için canlı veriye dokunamazlar.
+- **Taşındıktan sonra** bu belgede ve [YEDEK.md](YEDEK.md)'de `DATABASE_URL="<neon …>"` ile verilen komutlar
+  `PANEL_DATABASE_URL_SIFRELI='v1.…' AUTH_SECRET='…'` ile çalıştırılır (ikisi de Vercel'deki değerler). Neon'un adresiyle çalıştırılan
+  komut eski, donuk veritabanına gider: okur, yazamaz.
+- Derleme yeni adrese yalnız taşıma eksiksiz bittiyse çıkar; bitmediyse, kopya boşsa ya da eski veritabanı o arada yeniden yazmaya
+  açıldıysa durur, yayındaki sürüm değişmez. Günlükte yalnız
+  `Veritabanı: eski` ya da `Veritabanı: yeni` yazar; `/api/health` de aynısını söyler (`yer`).
+- `TASIMA_ALICI` (yalnız taşıma günlerinde): görevin açık anahtarı. Canlı derleme günlüğe `TAŞIMA` ile başlayan iki satır yazar
+  ve panel eski veritabanına havuzsuz adresle (`DATABASE_URL_UNPOOLED`) bağlanır: Neon'un havuzu dondurmayı atlayabilir. İş
+  bitince silinir.
+- Adres değişkenlerini `src/server/db/adres.ts` dışında bir dosya okuyamaz (`tests/veritabani-adresi.test.ts`). Kendi deneme
+  veritabanını açan betik ortamını `yalnizBuAdres(url)` ile kurar: yalnız `DATABASE_URL` yazmak, yeni adres tanımlıyken canlıya
+  bağlanırdı.
 
 `DATABASE_URL` / `DATABASE_URL_UNPOOLED` Neon entegrasyonundan gelir. Paraşüt değişkenleri (`PARASUT_*`; istemci
 bilgileri ve firma numarası panelden de girilebilir) için [PARASUT.md](PARASUT.md) § 1.
@@ -893,8 +926,9 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
   tek satır yazar ve çıkış kodu 1 ile durur: `Veritabanı hazırlığı başarısız: veritabanına ulaşılamadı (<sınıf>:
   <neden>; kod <kod>); yayındaki sürüm değişmedi. <ne yapılacağı>` (`db:migrate`'te başı `Migration uygulanamadı:`;
   `scripts/baglanti-hatasi.ts`). Sınıflar `/api/health`'in `neden`iyle aynıdır ([BILDIRIMLER.md](BILDIRIMLER.md) › Panel
-  kapalıyken dış izleme). Satırda sunucunun iletisi, adresi ve kullanıcısı yoktur. `kota`da planı yükseltin (Vercel ›
-  Storage › Settings › Change Configuration) ya da yeni dönemi bekleyin; veritabanı açılınca son Production yayınını
+  kapalıyken dış izleme). Satırda sunucunun iletisi, adresi ve kullanıcısı yoktur; yapılacak iş, bağlanılan veritabanınındır:
+  yeni adres (§ 4) tanımlıyken `PANEL_DATABASE_URL_SIFRELI`'yi ve Coolify'daki kapıyı söyler, Neon'un değişkenlerini
+  değil. `kota`da planı yükseltin (Vercel › Storage › Settings › Change Configuration) ya da yeni dönemi bekleyin; veritabanı açılınca son Production yayınını
   yeniden derleyin (Deployments › ⋯ › Redeploy; yalnız `main`'den). Kapalıyken gönderilen her sürüm böyle düşer, eskisi
   yayında kalır; açılınca yalnız en sonuncusunu yayınlamak yeter, migration'lar sırayla uygulanır.
 - **"Migration uygulanmadı" hatası.** Canlı derleme (ve `npm run db:migrate`) migration'dan sonra günlükteki her
@@ -1055,8 +1089,9 @@ taşınırken yenisi üretilir (anahtar döndürme: `_ONCEKI` desteği olanlarda
 
 | Ad | Ne için (kodda nerede) | Vercel'de | Taşınırken |
 | --- | --- | --- | --- |
-| `DATABASE_URL` (yoksa `POSTGRES_URL`) | Postgres bağlantısı (`src/server/db/index.ts`) | Var (Neon entegrasyonu; Preview, Production) | Kendi Postgres'in adresi; `DATABASE_SSL`, `DB_POOL_MAX` (varsayılan 5) isteğe bağlı |
-| `DATABASE_URL_UNPOOLED` | Göç ve geri yükleme (`scripts/migrate.ts`, `scripts/restore.ts`) | Var (Neon) | Havuzsuz doğrudan adres; tek sunucuda `DATABASE_URL` ile aynı olabilir |
+| `PANEL_DATABASE_URL` ya da `PANEL_DATABASE_URL_SIFRELI` | Kendi sunucumuzdaki veritabanı (`src/server/db/adres.ts`; § 4 › Veritabanının adresi) | Taşınınca `PANEL_DATABASE_URL_SIFRELI` | Panel aynı sunucudaysa iç ağdaki adres `PANEL_DATABASE_URL`'e açık yazılır; `DB_POOL_MAX` (varsayılan 5) isteğe bağlı |
+| `DATABASE_URL` (yoksa `POSTGRES_URL`) | Bugünkü Postgres bağlantısı (aynı dosya) | Var (Neon entegrasyonu; Preview, Production) | Yeni adres varken okunmaz, gerekmez |
+| `DATABASE_URL_UNPOOLED` | Göç ve geri yüklemede havuzsuz adres (aynı dosya) | Var (Neon) | Yeni adres varken okunmaz, gerekmez |
 | `AUTH_SECRET` | Oturum imzası ve veritabanındaki şifreli değerler (`src/server/secret-box.ts`) | Var (Production) | **Aynı değer taşınmalı**: değişirse şifreli değerler (Paraşüt, VAPID, iki adımlı doğrulama) açılamaz |
 | `CRON_SECRET` | Zamanlanmış işlerin anahtarı (`src/server/jobs/cron-auth.ts`; GitHub'da da gizli değer) | Var (Production) | Aynı ya da yeni (GitHub gizlisi de güncellenir) |
 | `APP_URL` | E-posta, davet ve bağlantılardaki adres | Var (Production) | Yeni alan adı |
@@ -1097,7 +1132,7 @@ taşınırken yenisi üretilir (anahtar döndürme: `_ONCEKI` desteği olanlarda
 kendi verdiği: `VERCEL`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF`, `NODE_ENV` (§ 9.3).
 
 Kullanılmayan, Vercel'de durabilir: eski `MODPOS_*` (§ 4) ve Neon entegrasyonunun öteki `DATABASE_*` adları
-(`DATABASE_PGHOST` vb.; kod yalnız `DATABASE_URL` ve `DATABASE_URL_UNPOOLED`'ı okur). Kasa ayarı olan `TRENDYOL_*` ve
+(`DATABASE_PGHOST` vb.; kod onlardan yalnız `DATABASE_URL` ve `DATABASE_URL_UNPOOLED`'ı okur). Kasa ayarı olan `TRENDYOL_*` ve
 `YEMEKSEPETI_REMOTE_ID` ortam değişkeni değildir (veritabanında şube başına, `pos_platform_keys`).
 
 ### 9.2 Zamanlanmış işler
@@ -1124,7 +1159,10 @@ Dış izleme isteğe bağlı: `/api/health?isler=1`.
 | İstemci adresi | `x-forwarded-for`'un ilk değeri (`src/server/auth/rate-limit.ts`) | Ters vekil (nginx/Caddy) bu başlığı yazmalı ve dışarıdan geleni ezmeli |
 | Günlükler | Vercel Logs (1 saat), Observability | Sunucunun kendi günlüğü; panelin `error_log` kaydı zaten taşınabilir (§ 8) |
 | Önizleme dağıtımları | Dal başına önizleme (`claude/**` kapalı) | İsteğe bağlı; önizleme canlının veritabanını kullanmamalı (§ 3) |
-| Veritabanı | Neon (Vercel entegrasyonu) | Herhangi bir Postgres 16+; veri `npm run db:restore` ile yedekten ([YEDEK.md](YEDEK.md)) |
+| Veritabanı | Neon (Vercel entegrasyonu); kendi sunucumuzdaki Postgres 18'e taşınıyor | [planlar/coolify-tasima.md](planlar/coolify-tasima.md): eksiksizliği kanıtlanan tam kopya. Yedekten yükleme ([YEDEK.md](YEDEK.md)) parolaları, Paraşüt oturumunu ve bildirim anahtarlarını taşımaz |
+
+Panelin kendisi taşınırken kodda eksik olanlar (depodaki dosyaları indiren betik, `Dockerfile`, `VERCEL_ENV`'e bağlı yerler) ve
+sırası dosya adlarıyla: [planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 7.
 
 ### 9.4 Taşıma paketi (sahibin adımları; ajan anahtar girmez)
 
@@ -1133,7 +1171,7 @@ Dış izleme isteğe bağlı: `/api/health?isler=1`.
    taşıma paketi; dosyaya düz metin yazılmaz). Sensitive girilmiş olanların değeri Vercel'den okunamaz: ya önceden
    okunabilir türde yeniden girilir ya da taşırken yenisi üretilir (`AUTH_SECRET` hariç: o aynı kalmalı; bilinmiyorsa
    şifreli ayarlar panelden yeniden girilir).
-3. Yeni sunucuda değişkenler girilir, `npm run db:restore` ile veri yüklenir, § 9.2'deki zamanlayıcılar kurulur, alan
+3. Yeni sunucuda değişkenler girilir (veritabanı zaten taşındıysa yalnız adresi; yoksa `npm run db:restore` ile veri yüklenir), § 9.2'deki zamanlayıcılar kurulur, alan
    adları (`ladmin`, `yonetim`) yeni sunucuya çevrilir; Uzaktan'ın ve sitenin panel adresi (`ASILPOS_PANEL_URL` vb.)
    güncellenir.
 4. Denetim: `/api/health` 200, kasa bağlantısı (`/api/panel/pos/baglanti` imzasız 401), Ayarlar › Günlük işler'de ilk

@@ -26,6 +26,7 @@ import { join } from "node:path";
 
 import postgres from "postgres";
 
+import { yalnizBuAdres } from "../src/server/db/adres";
 import { ASIL_EPOSTA, sunucuAc, sunucuKapat, tarayiciAc, type Baglam, type Sayfa as OrtakSayfa } from "./dil-e2e-ortak";
 import { isLocalDbUrl } from "./test-db";
 
@@ -147,7 +148,7 @@ async function main() {
   if (EKRAN) mkdirSync(EKRAN, { recursive: true });
   // Oturum imzası: sunucuyla aynı (rastgele, yazdırılmaz) anahtar
   const AUTH_SECRET = randomBytes(36).toString("base64url");
-  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: "production", DATABASE_URL: DB_URL });
+  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: "production", ...yalnizBuAdres(DB_URL) });
   const req = createRequire(join(process.cwd(), "scripts/x.js"));
   const sOnly = req.resolve("server-only");
   req.cache[sOnly] = { id: sOnly, filename: sOnly, loaded: true, exports: {} } as unknown as NodeJS.Module;

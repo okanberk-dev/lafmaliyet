@@ -27,6 +27,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import ExcelJS from "exceljs";
 import postgres from "postgres";
+
+import { yalnizBuAdres } from "../src/server/db/adres";
 import { isLocalDbUrl } from "./test-db";
 
 const SUNUCU = process.env.OLCUM_SUNUCU_URL ?? "";
@@ -93,7 +95,7 @@ async function main() {
   await yonetici.unsafe(`CREATE DATABASE ${DB_NAME}`);
   const url = new URL(SUNUCU);
   url.pathname = `/${DB_NAME}`;
-  Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: "urun-olcumu-icin-en-az-otuz-iki-karakterlik-gizli-anahtar" });
+  Object.assign(process.env, { ...yalnizBuAdres(url.href), AUTH_SECRET: "urun-olcumu-icin-en-az-otuz-iki-karakterlik-gizli-anahtar" });
   const require = createRequire(import.meta.url);
   const stub = (id: string, exports: unknown) => {
     const p = require.resolve(id);

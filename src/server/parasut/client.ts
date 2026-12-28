@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { DEFAULT_PARASUT_ACCOUNT, parasutKey } from "@/lib/parasut/accounts";
 import { getDb, schema as s } from "@/server/db";
+import { yazmaAcikOlmali } from "@/server/db/tasiniyor";
 import { open, seal } from "@/server/secret-box";
 
 import { assertOidcSettings, readParasutConfig, type ParasutConfig } from "./config";
@@ -270,6 +271,9 @@ async function refreshUnderLock(cfg: ParasutConfig, fresh: (current: StoredToken
     if (current && fresh(current)) return { kind: "ok" as const, token: current };
     const refresh = current?.refresh ?? fallbackRefresh;
     if (!refresh) return { kind: "none" as const };
+    // Yenileme belirteci tek kullanımlıktır: yenisi yazılamayacaksa (panel taşınıyor, veritabanı salt okunur) harcanmaz,
+    // yoksa Paraşüt bağlantısı kopar ve hesabın yeniden bağlanması gerekirdi
+    await yazmaAcikOlmali(tx);
     try {
       const saved = await saveParasutToken(cfg, await postParasutToken(cfg, { grant_type: "refresh_token", refresh_token: refresh }), tx);
       return { kind: "ok" as const, token: saved };

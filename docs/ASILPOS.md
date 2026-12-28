@@ -157,7 +157,8 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   düşürürdü). Ortak örnekler: altın gövde `tests/fixtures/asilpos-gun.golden.json` ve kabul günü
   `tests/fixtures/kabul-gunu-2026-11-22.json` (ikisi de AsilPOS'taki aynı adlı / karşılığı dosyanın bayt bayt kopyası).
 - **Denetim sırası:** anahtar yoksa `503 {"error":"not_configured"}` (veritabanı kapalı, anahtarlar okunamıyorsa
-  `500 {"error":"server_error"}`: kasa günü saklar, yeniden gönderir); gövde 256 KB'tan büyükse
+  `500 {"error":"server_error"}`; panel yeni sunucusuna taşınırken yazılamıyorsa `503 {"error":"tasiniyor"}` ve
+  `Retry-After`: kasa ikisinde de günü saklar, yeniden gönderir); gövde 256 KB'tan büyükse
   `413 {"error":"too_large"}`; imza yok, yanlış ya da 5 dakikadan eski / ileriyse `401 {"error":"unauthorized"}`
   (ayrıntı verilmez); gövde sözleşmeye uymazsa `400 {"error":"invalid","field":"lines.3.qty"}` (ilk sorunlu alanın
   yolu; gövde okunamazsa `body`); kasa başka şubeye ayarlıysa `409 wrong_branch` (aşağıda "Şubeler"); para birimi
@@ -1649,7 +1650,9 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   okutmaz, yalnız önbellek `POS_KEYS_RELOAD_MS`'tan (10 sn) eskiyse bir kez yeniden okunur. Anahtarı kaydeden örnekte
   önbellek hemen düşer; anahtarlar okunamazsa (veritabanı kapalı) uç `500 server_error` döner, `503 not_configured` yalnız
   gerçekten anahtar yokken: kasa ikisinde de isteği saklayıp yeniden dener, ama 503'ü "bağlantı panelde kapalı / anahtar
-  tanımlı değil" diye gösterir. Deneme: `tests/veritabani-kapali-sunucu.test.ts` (bütün imzalı uçlar),
+  tanımlı değil" diye gösterir. Panel taşınırken eski veritabanı salt okunurdur, yazan uç `503 tasiniyor` ve `Retry-After`
+  döner ([planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 3); kasa isteği saklar, sonra yeniden dener. Deneme:
+  `tests/veritabani-kapali-sunucu.test.ts` (bütün imzalı uçlar),
   `tests/sube-ayarlari-2-db.test.ts` (iki örnek, aynı anahtarın reddi), `tests/asilpos-sube-db.test.ts` (her anahtar
   kendi şubesi).
 - **Hiçbir veri yazılmaz ya da silinmez:** ayar yalnız okuyanları değiştirir; geri almak günü değiştirmek ya da
@@ -3684,6 +3687,7 @@ Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/
 | `400 invalid` + `field` | Gövde sözleşmeye uymuyor; `field` ilk sorunlu alanın yolu (`date`: ileri ya da bozuk gün, `lines.5.posName`: aynı ad iki kez). AsilPOS kendisi yeniden denemez: düzeltilince AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder. Kart o günün reddini alanıyla, gün yeniden gelene kadar gösterir |
 | `409 z_conflict` + `date`, `zNo` | O güne panelde başka bir Z no ile (`zNo`) yazılmış gün sonu var; hiçbir şey yazılmadı, yeniden deneme de 409 alır. Bir tarihte bir Z olur: paneldeki doğruysa AsilPOS'taki fazla günü düzeltin; AsilPOS'taki doğruysa yönetici Ayarlar › AsilPOS (kasa)'da **Bu günün AsilPOS kaydını sil**'e basar (parolayla; o günün özeti ve satırları tek işlemde silinir), **sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basılır** (AsilPOS reddedilen günü kendisi yeniden denemez). Kart reddi gününe göre iki Z'siyle, silindikten sonra "AsilPOS'tan Gönder bekleniyor" diye gösterir |
 | `500 server_error` | Panel yazamadı (veritabanı); AsilPOS yeniden dener. Sürüyorsa Vercel günlüğünde `[asilpos]` |
+| `503 tasiniyor` | Panel yeni sunucusuna taşınıyor, birkaç dakika kayıt almaz; AsilPOS yeniden dener, bir şey yapılmaz |
 | Günlükte `[asilpos] okunamayan alanlar yazılmadı: <gün> okc (provider: invalid_type)` | Gün yazıldı ama `okc` alanı sözleşmeye uymadığı için yazılmadı (satır alan adını ve zod hata yolu ile kodunu söyler, DEĞER yazmaz). `okc` yoksa raporda yazarkasa rakamları ve Z no eksik görünür; AsilPOS düzeltilince günü yeniden gönderin |
 | Günlükte `[asilpos] okc.provider tanınmıyor, diger sayıldı` | AsilPOS panelin tanımadığı bir yazarkasa adı gönderdi: gün ve `okc` yazıldı, sağlayıcı `diger`, ham ad `providerRaw`'da. Ayrı mali Z basan cihazsa (`zReport: true`) Z fotoğrafı istenir; ada özel metin için sağlayıcı `OKC_PROVIDERS`'a eklenir |
 | Tuzla'nın geçmiş günlerinde yazarkasa alanı ve "Yazarkasa: AsilPOS'ta cihaz belgesi yok" notu | TK1 düzeltmesinden önce gelen Tuzla günlerinde `provider: "tokenkablo"` panelce tanınmıyor, `okc` yazılmadı ve sürüm geçmişine de girmedi. Panel bunu kendiliğinden geri getiremez: o günler için **kasadan yeniden gönderim gerekir** (AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder). Bundan sonraki günler kendiliğinden tam gelir |

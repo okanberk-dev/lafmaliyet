@@ -68,6 +68,11 @@ test("temizlik: adreslerin sorgu dizgesi, e-posta, IBAN, telefon / kimlik / kart
   assert.equal(redactText("E-posta ayse.yilmaz+kafe@ornek.com.tr kayıtlı"), "E-posta [e-posta] kayıtlı");
   assert.equal(redactText("IBAN TR33 0006 1005 1978 6457 8413 26 geçersiz"), "IBAN [IBAN] geçersiz");
   assert.equal(redactText("tel 0532 123 45 67, tc 12345678901, kart 4111-1111-1111-1111"), "tel [sayı], tc [sayı], kart [sayı]");
+  // Bağlanamayan kitaplığın hatası sunucunun adını taşır (postgres.js, Node)
+  assert.equal(redactText("write CONNECT_TIMEOUT veri.deneme.test:443"), "write CONNECT_TIMEOUT [sunucu]");
+  assert.equal(redactText("getaddrinfo ENOTFOUND veri.deneme.test"), "getaddrinfo ENOTFOUND [sunucu]");
+  assert.equal(redactText("connect ECONNREFUSED 192.0.2.7:443 (yeniden denenecek)"), "connect ECONNREFUSED [sunucu] (yeniden denenecek)");
+  assert.equal(redactText("read ECONNRESET"), "read ECONNRESET");
   // Kısa sayılar (tutar, kimlik, satır) kalır
   assert.equal(redactText("Fatura 1234 için tutar 15000 çok büyük"), "Fatura 1234 için tutar 15000 çok büyük");
 });

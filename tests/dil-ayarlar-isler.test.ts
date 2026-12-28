@@ -192,7 +192,7 @@ describe("Ayarlar › Günlük işler, Hata kaydı, Yedek, Veritabanı, İşlem 
   });
 
   test("Veritabanı: doluluk, eşikler ve uyarı", () => {
-    varMi(kart("veritabanı, yetmiş"), "Database", "70% full · 361 MB / 512 MB", "Usage: 361 MB / 512 MB", "Warnings at 70% and 90%; the morning job last measured it on 25 November at 08:12.", "The database is 70% full", "Move to a paid plan in Neon");
+    varMi(kart("veritabanı, yetmiş"), "Database", "70% full · 361 MB / 512 MB", "Usage: 361 MB / 512 MB", "Warnings at 70% and 90%; the morning job last measured it on 25 November at 08:12.", "The database is 70% full", "Give the database more space or ask the developer");
     varMi(kart("veritabanı, doksan"), "91% full · 471 MB / 512 MB", "The database is 90% full", "the morning job measures it every day");
     varMi(kart("veritabanı, az dolu"), "0% full · 3.4 MB / 512 MB");
     varMi(kart("veritabanı, büyük kota"), "97% full · 1,500 MB / 1.5 GB");

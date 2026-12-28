@@ -25,8 +25,10 @@ import { Button } from "../src/components/ui/button";
 import { kitMetin } from "../src/components/ui/kit-metin";
 import { createWriteGate, sanitizeEntry } from "../src/lib/error-log";
 import { AUTO_RETRY } from "../src/lib/error-retry";
+import { TASINIYOR_KODU, tasiniyorMetin } from "../src/lib/tasiniyor-metin";
 import { kapaliBekleme, kapaliSinifi, KAPALI_SINIFLARI, KAPALI_YOKLAMA, type KapaliSinifi } from "../src/lib/veritabani-kapali";
 import { baglantiSinifi, kapaliIsaretle } from "../src/server/db/kapali";
+import { TasiniyorHatasi } from "../src/server/db/tasiniyor";
 
 import { zamanla } from "./helpers/canli-sahnesi";
 import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
@@ -307,6 +309,59 @@ test("müşterinin QR menüsü (/menu): kapalı veritabanında neden, sahibin yo
   const kap = (f: string) => /<main className="([^"]*)">/.exec(oku(f))?.[1];
   assert.equal(kap("src/app/menu/error.tsx"), kap("src/app/error.tsx"));
   assert.ok(kap("src/app/error.tsx"));
+});
+
+// ---------------------------------------------------------------- Taşınırken (docs/planlar/coolify-tasima.md)
+
+test("taşınırken salt okunur veritabanı kapalı sayılmaz: hiçbir sınıfa girmez, kendi kodu durur", () => {
+  const donuk = [
+    sunucu("25006", "cannot execute INSERT in a read-only transaction"),
+    sunucu("25006", "cannot execute UPDATE in a read-only transaction", "FATAL"),
+    // İletisinde kota sözü geçse de
+    sunucu("25006", "exceeded the compute time quota"),
+    new TasiniyorHatasi(),
+  ];
+  for (const e of donuk) {
+    for (const x of [e, sarili(e)]) {
+      assert.equal(baglantiSinifi(x), null, e.message);
+      const kod = (x as { digest?: string }).digest;
+      kapaliIsaretle(x);
+      assert.equal((x as { digest?: string }).digest, kod, "koda dokunulmaz");
+    }
+  }
+  assert.equal(kapaliSinifi(TASINIYOR_KODU), null);
+});
+
+test("hata ekranı taşınırken: neden taşınma cümlesi, kapalı ya da kota sözü yok; ekran kendiliğinden de dener", () => {
+  for (const lang of ["tr", "en"] as const) {
+    const m = kitMetin[lang].hata;
+    const { html, sureler } = ciz(lang, kodlu(TASINIYOR_KODU));
+    assert.ok(html.includes(`${tasiniyorMetin[lang].ileti}.`), html);
+    assert.ok(html.includes(m.kapali.kendiliginden) && html.includes(m.tekrar) && html.includes(`${m.kod} ${TASINIYOR_KODU}</span>`), html);
+    for (const yanlis of [m.metin, m.kapali.baslik, m.kapali.veri, YOL, ...Object.values(m.kapali.neden)]) assert.ok(!html.includes(yanlis), `${lang}: ${yanlis}`);
+    assert.deepEqual(sureler, [KAPALI_YOKLAMA.ilkMs]);
+  }
+});
+
+test("müşterinin QR menüsü taşınırken: taşınma, panel ve hata kodu yazmaz", () => {
+  const ortam = sahteOrtam({ window: { ...zamanla().alanlar }, document: { documentElement: { lang: "tr" } } });
+  try {
+    const s = sahne(ErrorView, { error: kodlu(TASINIYOR_KODU), retry: () => {}, musteri: true });
+    const html = renderToStaticMarkup(s.agac as ReactElement);
+    s.kaldir();
+    const m = kitMetin.tr.hata;
+    assert.ok(html.includes(m.kapali.musteri.baslik) && html.includes(m.kapali.musteri.metin) && html.includes(m.kapali.kendiliginden), html);
+    assert.doesNotMatch(html.replace(/ class="[^"]*"/g, ""), /taşın|tasiniyor|panel|veritaban/i);
+  } finally {
+    ortam.kaldir();
+  }
+});
+
+test("giriş formu taşınırken: taşınma cümlesi, kapalı kutusu çizilmez", async () => {
+  const durum = await catchingFormAction(async (): Promise<{ error?: string }> => {
+    throw kodlu(TASINIYOR_KODU);
+  })({}, new FormData());
+  assert.deepEqual(durum, { error: tasiniyorMetin.tr.ileti });
 });
 
 // ---------------------------------------------------------------- Kendiliğinden deneme
