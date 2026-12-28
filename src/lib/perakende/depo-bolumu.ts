@@ -194,8 +194,8 @@ export interface BolumStogu {
   urunId: number;
   simdi: number;
   oAn?: number;
-  /** Sayım anından sonra belgeyle bu bölümden çıkan */
-  cikan?: number;
+  /** Bölümün sonraki hareketlerine göre sayım anında en az kaç adet olduğu (`bitisteKalan`): sonra girip çıkan mal sayılmaz */
+  kalan?: number;
 }
 
 export interface BolumHareketi {
@@ -349,7 +349,7 @@ export function belgeBolumHareketleri(e: BolumEtkisi): BolumHareketi[] {
     // Bitişten sonra belgeyle çıkan mal bitişte, defterin düştüğü bölümdeydi; düştüğü bölüm yazılı değilse Bölümsüz'de kalır
     let artan = kalan;
     const bolumde = (x: BolumStogu) => {
-      const n = Math.max(0, Math.min(artan, x.oAn ?? 0, x.cikan ?? 0));
+      const n = Math.max(0, Math.min(artan, x.oAn ?? 0, x.kalan ?? 0));
       artan -= n;
       return n;
     };

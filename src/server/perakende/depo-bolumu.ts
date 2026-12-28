@@ -59,7 +59,7 @@ import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import { ACIK_SAYIM_DURUMLARI, belgeSemaHatasi, type SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import { hesabaGiren } from "@/lib/perakende/bolum-sayimi";
-import { sayimdanOnce, type BelgeYaniti } from "@/lib/perakende/sayim-belgeleri";
+import { bitisteKalan, sayimdanOnce, type BelgeYaniti } from "@/lib/perakende/sayim-belgeleri";
 import { raflariSinirla, sayimdaTasimaSozu } from "@/lib/perakende/raf-yeri";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
 import { bakiyeleriOku } from "@/lib/perakende/stok-ozeti";
@@ -1057,18 +1057,18 @@ interface DevirAyrimi {
   oncekiler: readonly number[];
 }
 
-/** Ürünlerin bölümlerdeki stoğu (Mağaza'da son sayımda bulunan): şimdi, verilen anda (`an` ≤ t) ve o andan sonra belgeyle çıkan */
+/** Ürünlerin bölümlerdeki stoğu (Mağaza'da son sayımda bulunan): şimdi, verilen anda (`an` ≤ t) ve sonraki hareketlerine göre o an en az kaç adet olduğu */
 export async function bolumStoklari(tx: Exec, bolumIds: readonly number[], anlar: ReadonlyMap<number, Date>): Promise<BolumStogu[]> {
   if (!anlar.size) return [];
   const h = s.magazaStokBolumHareketleri;
   const urunler = [...anlar.keys()];
   const rows = await tx
-    .select({ bolumId: h.bolumId, urunId: h.urunId, simdi: sql<string>`sum(${h.miktar})`, oAn: sql<string>`coalesce(sum(${h.miktar}) filter (where ${h.an} <= x.t), 0)`, cikan: sql<string>`coalesce(-sum(${h.miktar}) filter (where ${h.an} > x.t and ${h.miktar} < 0 and ${h.belgeId} is not null), 0)` })
+    .select({ bolumId: h.bolumId, urunId: h.urunId, simdi: sql<string>`sum(${h.miktar})`, oAn: sql<string>`coalesce(sum(${h.miktar}) filter (where ${h.an} <= x.t), 0)`, sonra: sql<number[] | null>`array_agg(${h.miktar} order by ${h.an}, ${h.id}) filter (where ${h.an} > x.t)` })
     .from(h)
     .innerJoin(sql`unnest(${dizi(urunler)}::int[], ${anDizisi(urunler, anlar)}::timestamptz[]) as x(urun_id, t)`, sql`x.urun_id = ${h.urunId}`)
     .where(sql`${h.bolumId} = any(${dizi(bolumIds)}::int[])`)
     .groupBy(h.bolumId, h.urunId);
-  return rows.map((r) => ({ bolumId: r.bolumId, urunId: r.urunId, simdi: Number(r.simdi), oAn: Number(r.oAn), cikan: Number(r.cikan) }));
+  return rows.map((r) => ({ bolumId: r.bolumId, urunId: r.urunId, simdi: Number(r.simdi), oAn: Number(r.oAn), kalan: bitisteKalan(r.sonra ?? []) }));
 }
 
 /** Sayılan ürünün anı: satırın ilk okutması; sonraki hareketler korunur (onaydaki "sıfırlanacak" uyarısı da bununla hesaplar) */

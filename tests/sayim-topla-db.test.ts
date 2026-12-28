@@ -1225,12 +1225,11 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const fis = await mal([[p, 4], [q, 1]], 50);
     await yanitla(bir, fis, true);
     await onayla(bir);
-    const iki = await say([[q, 2]], 100);
+    const iki = await say([[p, 3], [q, 2]], 100);
     await kasa.ozet();
-    const o = await onizle([[bir, "Köşe"], [iki, "Vitrin"]]);
-    const x = satirOf(o, p);
-    assert.ok(!x || x.fark === 0, JSON.stringify(x));
-    assert.equal(kasa.stok(null, p), 4);
+    assert.equal(kasa.stok(null, p), 3);
+    const o = await onizle([[bir, "Köşe"], [iki, "Vitrin"]], { ayni: [[bir, iki, "ayri"]] });
+    assert.deepEqual(ozetle(o, p), [4, 4, 7, null]);
   });
 
   test("onayda 'çoktan çıkmıştı' denen belgenin o sayımda bulunmayan ürünü: sorulmamış gelen malla karışırsa en azı yazılır", async () => {
@@ -1250,6 +1249,37 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     await kasa.ozet();
     const o = await onizle([[bir, "Vitrin"], [iki, "Köşe"]]);
     assert.deepEqual([ozetle(o, p)?.slice(0, 3), ozetle(o, r)], [[0, 5, 3], [0, 0, 8, null]]);
+  });
+
+  test("iptal edilen sayımda 'çoktan çıkmıştı' denen belge, iptalden sonra gelen malı kuşkulu yapmaz", async () => {
+    const [p, q] = await urunAc(2, { createdAt: dk(-100) });
+    kasa.oyna(null, p, dk(1).getTime(), 14);
+    kasa.oyna(null, q, dk(1).getTime(), 3);
+    const bir = await saySirali([[p, 10, 10]], 11);
+    await yanitla(bir, await mal([[p, -4]], 50), false);
+    await b.belgeyiIptalEt(kisi.mudur, bir, "Bölüm olacak", db);
+    await db.update(s.magazaStokBelgeleri).set({ iptalAt: dk(80) }).where(eq(s.magazaStokBelgeleri.id, bir));
+    const iki = await say([[q, 3]], 100);
+    const fis = await mal([[p, 6]], 1500);
+    await kasa.ozet();
+    assert.equal(kasa.stok(null, p), 16);
+    const l = [[bir, "Köşe"], [iki, "Vitrin"]] as const;
+    const sonuc = async (c: "gelen" | "yerine") => ozetle(await onizle(l, { fisler: [[fis, c]] }), p);
+    assert.deepEqual([await sonuc("gelen"), await sonuc("yerine")], [[0, 0, 16, null], [-6, -6, 10, null]]);
+  });
+
+  test("sayılmış malın girişi: malın bir kısmı sonraki sayımda bulunduysa yanıt ona da geçer, bulunmayan adet geri yazılmaz", async () => {
+    const [p, q, dolgu] = await urunAc(3, { createdAt: dk(-100) });
+    kasa.oyna(null, dolgu, dk(1).getTime(), 3);
+    // Teslimat ilk sayımdan önce geldi: 4 p Köşe'ye, 3 q Vitrin'e. Belgesi iki sayım arasında tamamlandı, q'nun 2'si kayboldu
+    const bir = await say([[p, 4], [dolgu, 3]], 10, { son: "iptal" });
+    const fis = await mal([[p, 4], [q, 3]], 50);
+    const iki = await say([[q, 1]], 100);
+    await kasa.ozet();
+    assert.deepEqual([kasa.stok(null, p), kasa.stok(null, q)], [4, 1]);
+    const o = await onizle([[bir, "Köşe"], [iki, "Vitrin"]], { fisler: [[fis, "yerine"]] });
+    assert.deepEqual(o.sorular.fisler.map((x) => [x.belge, x.urun, x.adet]), [[fis, 2, 7]]);
+    assert.deepEqual([ozetle(o, p), ozetle(o, q)], [[0, 0, 4, null], [0, 0, 1, null]]);
   });
 
   test("yanıtlanan belge stoğa girmediyse yanıtı toplamaya geçmez; kasayı bekliyorsa toplanmaz", async () => {
