@@ -46,10 +46,11 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 **Tests first.** Plan added, changed, cancelled, reached; restart in between; a "Hemen" price after the moment; no plan and only applied rows.
 **Byte-identical.** Menu bytes, mark and ETag when there is no unapplied home plan. No migration.
 
-### T24 `asistan-odeme-ve-cari-kartlari` (PANEL, large, risk high)
-**Files.** docs/ASISTAN-ISLEMLER.md:675-699 (rows marked "henüz yok"), `src/lib/assistant/op-specs.ts`, `src/server/assistant-ops/*`.
-**Behaviour.** The missing payment, reminder and supplier-account cards, each with old and new value, a staleness check on confirmation and one-hour undo; the supplier payment card also lists the estimated items it closes (:617, :992). Money cards ask twice where the catalogue says high risk.
-**Tests first.** Per card: plan, stale confirmation, undo, other branch refused, delete branch unreachable.
+### T24 `asistan-odeme-ve-cari-kartlari`, part 2 (PANEL, large, risk high)
+**Already done (panel 0.187.0):** the reminder, due-date, invoice and till-purchase cards (`src/server/assistant-ops/odemeler.ts`, `src/lib/assistant/odeme-kart-metin.ts`, tests `asistan-odeme-kartlari*`). Copy their shape: what the card saw is checked under a row lock inside the write, undo compares the whole record, the tools of one family share one `is` field because the tool list has a size limit (docs/ASISTAN-ISLEMLER.md § 6).
+**Files.** docs/ASISTAN-ISLEMLER.md § 2.5 (rows marked "henüz yok"), `src/lib/assistant/op-specs.ts`, `src/server/assistant-ops/*`.
+**Behaviour.** The missing supplier-account cards: `tedarikci_borcu_ekle`, `faturasiz_alim_odendi`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `faturasiz_alim_bekle`, `aday_fatura_ayri_alim`, `kasa_satiri_ayri_tut`; each with old and new value, a staleness check on confirmation and one-hour undo. The supplier payment card also lists the open items it is expected to close. Money cards ask twice where the catalogue says high risk.
+**Tests first.** Per card: plan, stale confirmation, undo, other branch refused, delete branch unreachable, two people at once.
 **Risk and migration.** Money records; independent review. No migration.
 
 ### T25 `asistan-urun-kartlari` (PANEL, large, risk medium)

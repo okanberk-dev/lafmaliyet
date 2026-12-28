@@ -19,6 +19,7 @@ import type { Dil } from "@/lib/dil";
 
 import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
+import { odemeKartMetin } from "./odeme-kart-metin";
 import { onizlemeMetin } from "./onizleme-metin";
 import { isOpName, type OpName } from "./op-specs";
 import { CONFIRM_AMOUNTS_MAX, confirmAmountsOf, type OpCard, type OpEffect, type OpPlanStepCard, type OpVerify } from "./ops";
@@ -110,9 +111,22 @@ export function stepKeys(name: OpName, args: unknown): string[] {
     case "parasut_urun_bagla":
       return [`parasut:${String(a.productKey)}`, ...(a.updatePrice === true ? [`hammadde:${String(a.ingredientId)}`] : [])];
     case "hatirlatici_odendi":
+    case "hatirlatici_duzenle":
+    case "hatirlatici_ertele":
+    case "hatirlatici_kapat":
       return [`hatirlatici:${String(a.reminderId)}`];
+    // Yeni hatırlatıcı açar, ama aynı giderin ikinci hatırlatıcısı reddedilir: iki adım birbirini göremezdi
+    case "sabit_giderden_hatirlatici":
+      return [`sabit-gider:${String(a.fixedExpenseId)}`];
     case "fatura_odendi":
+    case "fatura_vadesi_ertele":
+    case "fatura_vadesi_ayarla":
+    case "fatura_kategorisi":
+    case "fatura_kontrol_edildi":
       return [`fatura:${String(a.invoiceId)}`];
+    case "kasadan_alim_gidere_yaz":
+    case "kasadan_alim_listeden_cikar":
+      return [`kasa-satiri:${String(a.cashOutId)}`];
     case "hammadde_fiyati_degistir":
       return [`hammadde:${String(a.ingredientId)}`];
     case "urun_fiyati_degistir":
@@ -198,7 +212,7 @@ export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, applie
 }
 
 /** Kartla geri alınmayan işlemlerin ekrandaki yolu (önizlemenin `undoable: false` kartında yazdığı; preview.ts) */
-const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr) => string>> = {
+const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr) => string>> = {
   parasut_urun_bagla: (m) => m.bagla.geriElle,
   tedarikci_odemesi_ekle: (m) => m.tedarikci.geri,
   kasadan_cikan_ekle: (m) => m.kasa.geri,
@@ -207,10 +221,14 @@ const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr) => string>>
   mal_girisi_ekle: (m) => m.giris.geri,
   personel_ise_giris: (m) => m.personel.giris.geri,
   sayim_miktari: (m) => m.sayim.geriElle,
+  // Yazılı vadesi olmayan faturada (yazılı vadede kartın Geri al'ı vardır)
+  fatura_vadesi_ertele: (_m, o) => o.vade.geriElle,
+  fatura_vadesi_ayarla: (_m, o) => o.vade.geriElle,
+  kasadan_alim_gidere_yaz: (_m, o) => o.kasa.geriYaz,
 };
 
 /** İşlemin elle geri alma yolu istenen dilde; bilinmiyorsa boş */
-export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil)) ?? "") : "");
+export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil)) ?? "") : "");
 
 /**
  * Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer. `dil`: basanın dili, `kartin`:

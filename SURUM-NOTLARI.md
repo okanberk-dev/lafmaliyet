@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.187.0 (28 Aralık 2026)
+
+- Panel asistanı artık var olan hatırlatıcıyı da değiştirir, erteler ve kapatır; sabit giderden hatırlatıcı açar. "Kirayı 5'ine al" ya da "elektriği bir hafta ertele" demeniz yeter: eski ve yeni değeri yan yana gösterir, siz düğmeye basmadan hiçbir şey yazmaz.
+- Asistan faturanın vadesini erteler ya da yazar, kategorisini değiştirir, faturayı kontrol edildi sayar. Kategori değişince gelir-giderde hangi tutarın nereye geçeceğini önceden söyler.
+- Faturası gelmeyen kasadan alımı asistanla Aylık harcamalar'a yazabilir ya da listeden çıkarabilirsiniz.
+- Bu kartların çoğu bir saat içinde "Geri al" ile döner; dönemeyenlerde nereden düzelteceğiniz kartın üstünde yazar. Kayıt bu arada değiştiyse kart yazmaz, yenisini ister.
+- "Ödendi" kartının Geri al'ı, ödemeden sonra düzelttiğiniz tutarı ve notu artık silmez.
+
 ## 0.186.1 (27 Aralık 2026)
 
 - Yapay zekâ yanıt vermediğinde gün sonu fotoğrafındaki rakamları panel kendisi okur. Bu yedek okuma yayında çalışmıyordu; düzeltildi.

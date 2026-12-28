@@ -92,6 +92,18 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   sayim_miktari: { risk: "orta", scope: "sube", roles: MANAGER, action: "stock.ts:saveStockCounts", undo: "kart", money: false },
   // AS1-6: ay bazlı genel ayar (işletme geneli); para etkisi ayın net kârı, motorun Gelir-gider hesabıyla. Geri al eski sürümleri yazar
   aylik_ayar_degistir: { risk: "orta", scope: "isletme", roles: ADMIN, action: "settings.ts:saveSettings", undo: "kart", money: true },
+  // T24: var olan hatırlatıcı, fatura ve faturası beklenen kasadan alım. Hiçbiri yüksek risk değil (para çıkışı yazmaz);
+  // gidere yazma yeni kayıt açar ve geri alması silmek olurdu: yalnız ekrandan
+  hatirlatici_duzenle: { risk: "orta", scope: "sube", roles: ADMIN, action: "reminders.ts:saveReminder", undo: "kart", money: true },
+  hatirlatici_ertele: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "reminders.ts:postponeReminder", undo: "kart", money: false },
+  hatirlatici_kapat: { risk: "orta", scope: "sube", roles: ADMIN, action: "reminders.ts:setReminderActive", undo: "kart", money: true },
+  sabit_giderden_hatirlatici: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "reminders.ts:addFixedExpenseReminder", undo: "kart", money: false },
+  fatura_vadesi_ertele: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "reminders.ts:postponeInvoice", undo: "kart", money: false },
+  fatura_vadesi_ayarla: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "reminders.ts:setInvoiceDueDate", undo: "kart", money: false },
+  fatura_kategorisi: { risk: "orta", scope: "isletme", roles: ADMIN, action: "invoices.ts:setInvoiceCategory", undo: "kart", money: false },
+  fatura_kontrol_edildi: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "invoices.ts:confirmInvoices", undo: "kart", money: false },
+  kasadan_alim_gidere_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "cash-out-invoices.ts:writeCashOutInvoiceExpense", undo: "ekran", money: true },
+  kasadan_alim_listeden_cikar: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "cash-out-invoices.ts:dismissCashOutInvoices", undo: "kart", money: false },
 };
 
 /** Rol bu işlemin kartını açıp onaylayabilir mi (sözleşmenin `roles`'u; personel ve tanınmayan rol hiçbirinde) */

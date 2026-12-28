@@ -5,7 +5,9 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { cashOutLabel } from "@/lib/cash-outs";
+import { dilli } from "@/lib/dil/hata";
 import { dateTR, money } from "@/lib/format";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { longDateTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { cashOutSchema, lockCashOut, writeCashOut } from "@/server/cash-outs/write";
@@ -25,10 +27,11 @@ import { attempt, UserError } from "./util";
 // alım" listeden çıkarır (faturası bu satırdan açılmışsa reddedilir).
 
 const zId = z.number().int().positive();
-const NOT_PENDING = "Bu alım artık beklemiyor: faturası geldi, Aylık harcamalar'a yazıldı ya da listeden çıkarıldı. Sayfayı yenileyin.";
+// Asistanın kartının çağırdığı iki eylemin ("Aylık harcamalar'a yaz", "Listeden çıkar") iletileri iki dilli
+const ROW_GONE = dilli(kararHata, (m) => m.alimSatiriYok);
+const NOT_PENDING = dilli(kararHata, (m) => m.alimBeklemiyor);
+const ADOPTED = dilli(kararHata, (m) => m.alimSatirdanFaturali);
 const NOT_DUPLICATE = "Bu alım artık iki kez sayılmıyor: gider kaydı ya da faturası değişti. Sayfayı yenileyin.";
-const ADOPTED =
-  "Bu alımın faturası bu satırdan açıldı (Faturalar'a ekle): başka bir alımın faturası olamaz, Ayrı alım denemez. Alım iki kez sayılmasın diye gider kaydını silin.";
 
 /**
  * Bekleyen satırı Aylık harcamalar'a yazar (nakit, kasanın notuyla; tarih fişin günü). Satır kilitlenir ve hâlâ
@@ -40,7 +43,7 @@ export async function writeCashOutInvoiceExpense(input: { id: number; categoryId
     const { id, categoryId } = z.object({ id: zId, categoryId: zId }).parse(input);
     const saved = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, id);
-      if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      if (!row) throw new UserError(ROW_GONE);
       kapsamKaydiKapisi(row.branchId, me);
       // Bu eylem Faturalar ekranının (para birimine bağlı, Türk lirasıyla çalışan ekran; src/lib/ekran-para.ts): satırın
       // kasası yabancı para birimli şubedeyse yazılmaz. P10b'ye kadar Aylık harcamalar'ın kapısına bakıyordu; o ekran artık
@@ -79,7 +82,7 @@ export async function undoCashOutInvoiceExpense(input: { id: number; expenseId: 
     const { id, expenseId } = z.object({ id: zId, expenseId: zId }).parse(input);
     const removed = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, id);
-      if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      if (!row) throw new UserError(ROW_GONE);
       kapsamKaydiKapisi(row.branchId, me);
       const [gone] = await tx
         .delete(s.expenseEntries)
@@ -145,7 +148,7 @@ export async function dropCashOutInvoiceExpense(input: { id: number; expenseId: 
     const { id, expenseId } = z.object({ id: zId, expenseId: zId }).parse(input);
     const done = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, id);
-      if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      if (!row) throw new UserError(ROW_GONE);
       kapsamKaydiKapisi(row.branchId, me);
       const dup = (await loadCashOutInvoiceState(tx, { ids: [id] })).duplicates.find((d) => d.expenseId === expenseId);
       if (!dup) throw new UserError(NOT_DUPLICATE);

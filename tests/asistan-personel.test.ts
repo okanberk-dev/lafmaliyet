@@ -9,7 +9,7 @@ import { test } from "node:test";
 
 import { monthAmbiguity, PAY_CHANGE, PAY_WORDS } from "../src/lib/assistant/ambiguity";
 import { OP_META, personalMoneyNote, typedAmountMatches } from "../src/lib/assistant/op-contract";
-import { OP_INPUTS, OP_NAMES, PLAN_SPEC } from "../src/lib/assistant/op-specs";
+import { OP_INPUTS, OP_NAMES, type OpName, PLAN_SPEC } from "../src/lib/assistant/op-specs";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "../src/lib/assistant/ops";
 import { planCardBody, planClash, readsWarning } from "../src/lib/assistant/plan-card";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
@@ -146,7 +146,7 @@ test("plan: aynı kişinin ücreti ve son ayı, aynı ürünün iki reçete öne
   assert.equal(planClash([{ name: "recete_degisikligi_oner", args: { productId: 3 } }, { name: "recete_degisikligi_oner", args: { productId: 3 } }])?.key, "recete-oneri:3");
   assert.equal(planClash([{ name: "personel_ise_giris", args: { name: "Ali" } }, { name: "personel_ise_giris", args: { name: "Ali" } }]), null);
   assert.equal(OP_META.personel_ise_giris.undo, "ekran");
-  assert.match(PLAN_SPEC.description, /tedarikci_odemesi_ekle, personel_ise_giris\) yalnız SON adım/);
+  assert.match(PLAN_SPEC.description, /tedarikci_odemesi_ekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz\) yalnız SON adım/);
   assert.match(readsWarning("recete_degisikligi_oner", [0]), /^Birim maliyet ve kâr farkı hammaddelerin şimdiki fiyatıyla/);
 });
 
@@ -245,11 +245,15 @@ test("gizlilik: personel kartının ücreti, bordro farkı ve çift onay tutarı
 
 // ---------------------------------------------------------------- Sözleşme ve kaynak
 
-test("sözleşme: dört yeni araç listenin sonunda; girdileri strict; dar eylemler, saveStaff ve saveRecipe yok", () => {
-  // AS1-5'in dört aracı, AS1-6'nın ikisinden önce (önceki araçların sırası değişmez)
-  assert.deepEqual(OP_NAMES.slice(-6, -2), ["personel_ise_giris", "personel_bitis_ayi", "personel_ucret_degistir", "recete_degisikligi_oner"]);
+/** AS1-5'in dört kartı */
+const YENI: readonly OpName[] = ["personel_ise_giris", "personel_bitis_ayi", "personel_ucret_degistir", "recete_degisikligi_oner"];
+
+test("sözleşme: dört yeni araç yan yana; girdileri strict; dar eylemler, saveStaff ve saveRecipe yok", () => {
+  // AS1-5'in dört aracı, AS1-6'nın ikisinden hemen önce (önceki araçların sırası değişmez; yeni kartlar sona eklenir)
+  const ilk = OP_NAMES.indexOf(YENI[0]);
+  assert.deepEqual(OP_NAMES.slice(ilk, ilk + 6), [...YENI, "sayim_miktari", "aylik_ayar_degistir"]);
   assert.deepEqual(
-    Object.fromEntries(OP_NAMES.slice(-6, -2).map((n) => [n, [OP_META[n].risk, OP_META[n].action, OP_META[n].undo]])),
+    Object.fromEntries(YENI.map((n) => [n, [OP_META[n].risk, OP_META[n].action, OP_META[n].undo]])),
     {
       personel_ise_giris: ["yuksek", "costs.ts:hireStaff", "ekran"],
       personel_bitis_ayi: ["orta", "costs.ts:endStaff", "kart"],
@@ -276,7 +280,7 @@ test("sözleşme: dört yeni araç listenin sonunda; girdileri strict; dar eylem
   assert.equal((narrow.match(/assertPayMonthsOpen\(tx, /g) ?? []).length, 3);
   assert.equal((narrow.match(/assertLegalClosedKept\(tx, lock, \[data\.id\]\)/g) ?? []).length, 2);
   // Ses kanalına yazma aracı eklenmez
-  for (const n of OP_NAMES.slice(-4)) {
+  for (const n of [...YENI, "sayim_miktari", "aylik_ayar_degistir"]) {
     assert.ok((ASLA_VERILMEYEN as readonly string[]).includes(n), n);
     assert.equal((SES_ARAC_ADLARI as readonly string[]).includes(n), false, n);
   }

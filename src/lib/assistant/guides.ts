@@ -132,6 +132,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Ödendi kaydını kalıcı siler.",
     path: "/panel/hatirlaticilar",
     steps: ["Ödemeler › kapalı hatırlatıcılar listesini açın.", "Satır › Aç'a basın; ödendi kaydının silineceğini kontrol edin."],
+    instead: "Açık bir hatırlatıcıyı asistan onay kartıyla düzenleyebilir (hatirlatici_duzenle), erteleyebilir ya da kapatabilir (hatirlatici_islemi).",
     actions: ["setReminderActive(true)"],
   },
   {
@@ -179,7 +180,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Borç, KDV, cari dağıtım ve aynı numara denetimi; Paraşüt'ten gelen faturanın kilitli alanları.",
     path: "/panel/faturalar",
     steps: ["Faturalar › Fatura ekle (ya da satır › Düzenle).", "Tedarikçi, tarih, tutar ve KDV'yi girin › Kaydet."],
-    instead: "Faturayı ödendi işaretlemeyi asistan onay kartıyla hazırlayabilir (fatura_odendi).",
+    instead: "Tek faturayı ödendi işaretlemeyi (fatura_odendi), vadesini, kategorisini ve kontrol edildi işaretini (fatura_islemi) asistan onay kartıyla hazırlayabilir.",
     actions: ["saveInvoice"],
   },
   // ---------------------------------------------------------------- Kasa
@@ -489,6 +490,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
       "Yeni kategori için Ekle › ad ve yerini (gider, mal alışı, kafe dışı, ortak hesabı) seçin › Kaydet. Yeri sonradan değişmez.",
       "Kullanılan kategori silinmez, pasif yapılır; eski faturalar yerinde kalır.",
     ],
+    instead: "Tek faturanın kategorisini asistan onay kartıyla değiştirebilir (fatura_islemi).",
     actions: ["saveInvoiceCategories", "deleteInvoiceCategory"],
   },
   {
