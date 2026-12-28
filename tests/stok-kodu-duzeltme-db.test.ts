@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -171,6 +171,11 @@ test("1. içe aktarma: noktasız kodlu dosya noktalı kayıtlı ürünü güncel
     const kafe = await betik("--sube", "tuzla");
     assert.equal(kafe.kod, 1);
     assert.match(kafe.cikti, /mağaza değil/);
+    const kafeListesi = join(dizin, "kafe.json");
+    writeFileSync(kafeListesi, JSON.stringify({ sube: "tuzla", satirlar: [{ id: 1, eski: "9XTST0001015.", yeni: "9XTST0001015" }] }));
+    const kafeGeri = await betik("--geri-al", kafeListesi, "--uygula");
+    assert.equal(kafeGeri.kod, 1, "geri alma da kafeyi reddeder");
+    assert.doesNotMatch(kafeGeri.cikti, /Geri kondu/);
   });
 
   test("4. betik: katalog kuru çalışmadan sonra değiştiyse yazmaz, liste dosyası da açmaz", async () => {

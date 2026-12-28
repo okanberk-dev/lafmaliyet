@@ -127,7 +127,6 @@ async function kilitle(tx: Tx, subeId: string, ids: readonly number[]): Promise<
 /** Kodları, ürünlerin kendi geçmişini, işlem geçmişini (ürün başına eski → yeni ve özet) ve menü işaretini aynı işlemde yazar */
 async function kodlariYaz(tx: Tx, subeId: string, satirlar: readonly { id: number; ad: string; barkod: string | null; once: string; sonra: string }[], kayit: string): Promise<void> {
   const at = new Date();
-  await touchBranchMenu(tx, [subeId], at);
   for (let i = 0; i < satirlar.length; i += PARTI) {
     const parti = satirlar.slice(i, i + PARTI);
     const yazilan = await tx.execute(sql`
@@ -143,4 +142,6 @@ async function kodlariYaz(tx: Tx, subeId: string, satirlar: readonly { id: numbe
     );
   }
   await tx.insert(s.activityLog).values({ userName: DUZELTEN, userId: null, action: kayit, detail: `${satirlar.length} ürün`, branchId: subeId, at });
+  // Sayaç en sonda (kilit sırası: şube satırı, ürün satırları, sayaç; tests/kasa-menu-ucu.test.ts)
+  await touchBranchMenu(tx, [subeId], at);
 }

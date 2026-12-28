@@ -293,7 +293,7 @@ const EN: IceAktarmaMetinleri = {
     gizli_satir: "{sayi|hidden row was|hidden rows were} read too (a filter does not remove rows)",
     okunan_sayfa: "Sheet read: {ad}",
     sayi_hucresi_kod: "{sayi|barcode or SKU was a number|barcodes or SKUs were numbers} in the file: check leading zeros",
-    nokta_temizlendi: "The dot at the end of {sayi|SKU was|SKUs were} left out: a code with and without the dot is the same product, and a new product is saved without it",
+    nokta_temizlendi: "The dot at the end of {sayi|SKU|SKUs} was left out: a code with and without the dot is the same product, and a new product is saved without it",
     nokta_kayitli: "{sayi|product has a saved SKU|products have a saved SKU} ending in a dot: matched as the same product, and this import does not change the saved code",
     dokum_tanindi: "The file was recognised as a {ad} product list: {okunan}",
     dokum_yinelenen: "{sayi|identical row was|identical rows were} merged (the same product on more than one invoice)",

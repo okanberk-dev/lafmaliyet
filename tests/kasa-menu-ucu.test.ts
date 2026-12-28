@@ -427,6 +427,9 @@ test("kilit sırası: işareti oynatan panel yazımı ürün satırına dokunmad
     // Ürünün son bilinen yeri: sayım uygulanınca ve deponun ya da bölümün adı, arşivi değişince yazımın işleminden sonra (elde
     // kilit yok); stok ya da iç depolar açılıp kapanınca şube satırından sonra, işlemin sonunda. Ürün satırına dokunmaz
     "src/server/perakende/raf-yeri.ts",
+    // Kayıtlı stok kodlarının noktasını temizleyen komut (docs/PERAKENDE-KATALOG.md §10.17): içe aktarmanın danışma kilidi, şube
+    // satırı, ürün satırları (kimlik sırasıyla), sayaç işlemin sonunda (sıra aşağıda denetlenir)
+    "src/server/perakende/stok-kodu-duzeltme.ts",
     "src/server/prices/batch.ts",
     "src/server/prices/record.ts",
     "src/server/prices/write.ts",
@@ -436,6 +439,15 @@ test("kilit sırası: işareti oynatan panel yazımı ürün satırına dokunmad
   for (const f of ["src/server/actions/products.ts", "src/server/prices/batch.ts", "src/server/prices/write.ts", "src/server/site-menu/link.ts", "src/server/site-menu/sync.ts"]) {
     assert.match(read(f), /await lockMenu\(tx\);/, f);
   }
+  const nokta = read("src/server/perakende/stok-kodu-duzeltme.ts");
+  for (const f of ["stokKoduDuzeltmeUygula", "stokKoduDuzeltmeGeriAl"]) {
+    const govde = nokta.slice(nokta.indexOf(`export async function ${f}(`));
+    before(govde, "await aktarmaKilidi(tx, subeId);", "await subeKilitle(tx, subeId);", `${f}: aktarma, şube`);
+    before(govde, "await subeKilitle(tx, subeId);", "await kilitle(tx, subeId, ", `${f}: şube, ürünler`);
+    before(govde, "await kilitle(tx, subeId, ", "await kodlariYaz(tx, subeId, ", `${f}: ürünler, yazım`);
+  }
+  const yazim = nokta.slice(nokta.indexOf("async function kodlariYaz("));
+  assert.match(yazim, /await touchBranchMenu\(tx, \[subeId\], at\);\n\}\n$/, "sayaç yazımın son işi");
 });
 
 test("bağlantı yanıtı: menu yalnız eklenir; özet (surum) yalnız bağlantı değerlerinden, menu ve platform girmez", () => {
