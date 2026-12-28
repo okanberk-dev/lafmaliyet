@@ -26,7 +26,7 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * sayımda okutulan ürün ve adet okunur ve stoğa girmeyecekleri yazılır; okunamazsa pencere onsuz çalışır
  */
 
-export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yalniz }: { belgeId: number; surum: number; durum: BelgeDurumu; dil: SubeDili; yer?: "ekran" | "liste"; /** Yalnız bu eylem (uyarının içinde) */ yalniz?: Eylem }) {
+export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yalniz, toplama = false }: { belgeId: number; surum: number; durum: BelgeDurumu; dil: SubeDili; yer?: "ekran" | "liste"; /** Yalnız bu eylem (uyarının içinde) */ yalniz?: Eylem; /** Önceki sayımların toplaması: saymaya devam edilmez */ toplama?: boolean }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [acik, setAcik] = useState<Eylem | null>(null);
@@ -35,7 +35,7 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
   /** İptal penceresinin sayıları; undefined: okunuyor */
   const [okutulan, setOkutulan] = useState<OkutmaOzeti | null | undefined>(null);
   const [bekliyor, basla] = useActionTransition();
-  const eylemler = sayimEylemleriOf(durum).filter((e) => !yalniz || e === yalniz);
+  const eylemler = sayimEylemleriOf(durum).filter((e) => (!yalniz || e === yalniz) && !(toplama && e === "devam"));
   if (!eylemler.length) return null;
 
   const ac = (e: Eylem) => {

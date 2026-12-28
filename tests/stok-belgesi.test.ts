@@ -399,6 +399,11 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/perakende/yer.ts",
     "src/server/perakende/yer-toplami.ts",
     "src/server/perakende/yer-bolumleri.ts",
+    // Önceki sayımları toplama: seçilen sayımların satırlarını okur (eski belgelere hiç yazmaz), toplamı yeni bir sayım belgesi
+    // olarak yazar; belgenin kapısı, kilit sırası ve geçişleriyle (tests/sayim-topla-db.test.ts)
+    "src/server/perakende/sayim-topla.ts",
+    // Toplama belgesinin kartı: yalnız stokSayiminiOnayla eylemini çağırır, yalnız stok.onay'a çizilir
+    "src/components/magaza/toplama-belgesi.tsx",
     // Tam depo sayımında hareketi okutmalara karışan ürün: yalnız stok-belgesi.ts ve kacak.ts çağırır; belge, satır ve okutmanın
     // adedi, anı ve bölümü (tests/tam-sayim-db.test.ts)
     "src/server/perakende/tam-sayim.ts",
@@ -407,6 +412,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Bölüm sayımının tarayıcı denemesi (npm test'te değil): kendi deneme şubesi, kendi yerel veritabanı (yalnız localhost)
     "scripts/magaza-bolum-sayimi-e2e.ts",
     "scripts/magaza-bolumleri-e2e.ts",
+    "scripts/magaza-sayim-topla-e2e.ts",
     // Azalan ürün haberi: yalnız kasanın gerçek özeti (stoğu açık mağaza, stok.onay; personelde ve kafede sorgu yok:
     // tests/az-kalan-haberi-db.test.ts); belgeye bakmaz
     "src/server/perakende/az-kalan-haberi.ts",

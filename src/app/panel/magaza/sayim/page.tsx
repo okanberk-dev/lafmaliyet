@@ -1,4 +1,4 @@
-import { ChevronRight, LayoutGrid, ScanBarcode } from "lucide-react";
+import { ChevronRight, LayoutGrid, ScanBarcode, Sigma } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -13,18 +13,22 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { hasFeature } from "@/lib/branch-features";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
-import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU, sayimToplaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
 import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayimEylemleriOf } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import { ACIK_SAYIM_DURUMLARI, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { toplanabilirYerler } from "@/server/perakende/sayim-topla";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
 import { magazaBolumuVar } from "@/server/perakende/yer-bolumleri";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { getDb } from "@/server/db";
 import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
@@ -71,7 +75,9 @@ async function Icerik() {
     );
   const kisi = stokKisisiOf(k.me);
   const yetkili = beklenenGorur(k.me.role);
-  const [{ belgeler }, bolumlu] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id)]);
+  const [{ belgeler }, bolumlu, yerler] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id), yetkili ? toplanabilirYerler(getDb(), k.sube.id) : []]);
+  const toplanir = yerler.some((y) => y === null || hasFeature(k.sube, "icdepo"));
+  const tm = sayimToplaMetinleri(k.dil);
   const acik = belgeler.find((b) => (ACIK_SAYIM_DURUMLARI as readonly string[]).includes(b.durum));
   const om = onayMetinleri(k.dil);
   const durumRozeti = (b: BelgeOzeti) => {
@@ -89,17 +95,26 @@ async function Icerik() {
       {m.sayimAc}
     </ButtonLink>
   );
-  const eylem = bolumlu ? (
-    <>
-      <ButtonLink href={MAGAZA_BOLUMLER_YOLU} variant="secondary" size="lg" data-magaza-bolumleri="">
-        <LayoutGrid size={18} aria-hidden="true" />
-        {magazaBolumleriMetinleri(k.dil).bolumler}
-      </ButtonLink>
-      {acEylemi}
-    </>
-  ) : (
-    acEylemi
-  );
+  const eylem =
+    bolumlu || toplanir ? (
+      <>
+        {toplanir ? (
+          <ButtonLink href={sayimToplaYolu()} variant="secondary" size="lg" data-sayimlari-topla="">
+            <Sigma size={18} aria-hidden="true" />
+            {tm.dugme}
+          </ButtonLink>
+        ) : null}
+        {bolumlu ? (
+          <ButtonLink href={MAGAZA_BOLUMLER_YOLU} variant="secondary" size="lg" data-magaza-bolumleri="">
+            <LayoutGrid size={18} aria-hidden="true" />
+            {magazaBolumleriMetinleri(k.dil).bolumler}
+          </ButtonLink>
+        ) : null}
+        {acEylemi}
+      </>
+    ) : (
+      acEylemi
+    );
   return (
     <DilKoku dil={k.dil}>
       <div lang={k.dil}>
@@ -126,12 +141,13 @@ async function Icerik() {
                       ) : null}
                     </div>
                     <p className="mt-1 text-sm text-ink-mute">
-                      {b.sayilanBolumler ? bolumSayimiMetinleri(k.dil).adli(b.sayilanBolumler.join(", ")) : b.kapsam === "bolum" ? m.bolum : m.tam}
+                      {b.toplanan ? `${tm.belge.tur}: ${b.toplanan.map((x) => `#${x}`).join(", ")}` : b.sayilanBolumler ? bolumSayimiMetinleri(k.dil).adli(b.sayilanBolumler.join(", ")) : b.kapsam === "bolum" ? m.bolum : m.tam}
                       {b.acilis ? ` · ${m.acilis}` : ""}
                       {b.acan ? ` · ${m.acan(b.acan)}` : ""}
                     </p>
                     <p className="mt-0.5 text-xs text-ink-mute">
-                      <Zaman iso={b.acildi} yerel={k.yerel} /> · {m.sayilanUrun(b.urun)}
+                      <Zaman iso={b.acildi} yerel={k.yerel} />
+                      {b.toplanan ? null : ` · ${m.sayilanUrun(b.urun)}`}
                     </p>
                     {b.yazilmayanVar ? (
                       <p className="mt-0.5 text-xs text-warn" data-yazilmayan-var="">
@@ -172,7 +188,7 @@ function SatirEylemleri({ b, yetkili, sube, kisiId, dil }: { b: BelgeOzeti; yetk
           {om.incele}
         </ButtonLink>
       ) : null}
-      {eylemler ? <SayimEylemleri belgeId={b.id} surum={b.surum} durum={b.durum} dil={dil} yer="liste" /> : null}
+      {eylemler ? <SayimEylemleri belgeId={b.id} surum={b.surum} durum={b.durum} dil={dil} yer="liste" toplama={!!b.toplanan} /> : null}
       {uygulandi ? <span className="text-xs text-ink-mute">{om.geriCekilemez}</span> : null}
     </div>
   );

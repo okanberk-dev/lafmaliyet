@@ -671,8 +671,9 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     // Mağaza ekranları (Bugün'ün mağaza kartı ayrı testte: sayfası herkese açık, kartı çizilir ya da çizilmez)
     const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && x.yol !== BUGUN_YOLU);
     // Stok özeti (KP-24a) sekizinci ekran: stok.onay; İç depolar: Depo transferi (stok.say) ve Depolar (stok.onay),
-    // deponun bölümleri Depolar'ın altında, bölümler arası taşıma (stok.say) ve Mağaza'nın bölümleri (stok.onay) menüsüz
-    assert.equal(ekranlar.length, 13);
+    // deponun bölümleri Depolar'ın altında, bölümler arası taşıma (stok.say), Mağaza'nın bölümleri ve önceki sayımları
+    // toplama (stok.onay) menüsüz
+    assert.equal(ekranlar.length, 14);
     for (const satir of ekranlar) {
       const yetenek = satir.yetenek![0] as Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet">;
       const urunSayfasi = /\/urunler|\/urun-bul/.test(satir.yol!);

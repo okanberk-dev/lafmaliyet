@@ -69,6 +69,7 @@ interface Sayfa {
   addInitScript(betik: string): Promise<void>;
   setDefaultTimeout(ms: number): void;
   on(olay: "pageerror", f: (e: Error) => void): void;
+  on(olay: "console", f: (k: { text(): string }) => void): void;
   $$(s: string): Promise<Oge[]>;
 }
 interface Baglam {
@@ -260,6 +261,11 @@ async function main() {
     if (GELISTIRME) s.setDefaultTimeout(SURE);
     s.on("pageerror", (e) => hatalar.push(`sayfa hatası (${k.name}): ${e.message}`));
     await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; (${sahteKamera.toString()})();`);
+    // Sunucunun çizdiğiyle tarayıcınınki ayrışırsa React yalnız geliştirme sunucusunda söyler. Ekran görüntüsü alınırken imleç
+    // gizlenir (caret-color): sayfa o sırada canlanıyorsa çıkan fark sayfanın değildir
+    s.on("console", (k) => {
+      if (/hydrat/i.test(k.text()) && !/caret-color/.test(k.text())) hatalar.push(`sunucu ve tarayıcı ayrıştı, ${s.url()}: ${k.text().slice(0, 4000)}`);
+    });
     return { s, baglam };
   };
   const ekran = async (s: Sayfa, ad: string, tam = true) => {
@@ -392,8 +398,12 @@ async function main() {
     denetle(JSON.stringify(await okutulan(id)) === JSON.stringify({ "Aisle 1": 5, "Behind the till": 6 }), `okutmalar kendi bölümünde (${JSON.stringify(await okutulan(id))})`);
     const kasaArkasi = await bolumNo(SUBE, "Behind the till");
     await bekle(async () => (await ozellikOf(p.s, "[data-bolum-secici]", "data-bolum-secici")) === String(kasaArkasi), 15_000, "seçim sunucunun numarasına geçmedi");
+    // Formdan gelinen sayfada kamera için sayfa bir kez yenilenir, pencere kendiliğinden açılıp dokunuş bekler
     await p.s.click("[data-kamera-dugmesi]");
+    await p.s.waitForSelector("[data-kamera-penceresi][data-durum='dokunus'], [data-kamera-penceresi][data-durum='canli']", { timeout: SURE });
+    if (await varMi(p.s, "[data-kamera-baslat]")) await p.s.click("[data-kamera-baslat]");
     await p.s.waitForSelector("[data-kamera-penceresi][data-durum='canli']", { timeout: SURE });
+    denetle(/Behind the till/.test(await metinOf(p.s, "[data-kamera-secim]")), "sayfa yenilenince yazılan bölüm seçili kalır");
     await p.s.click("[data-kamera-secim]");
     await p.s.click("[data-kamera-secim-listesi] [data-yeni-bolum-ac]");
     await duzen(p.s, "Kamerada ad alanı 390 px", "[data-kamera-secim-listesi]");

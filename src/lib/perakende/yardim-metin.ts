@@ -107,6 +107,7 @@ export type SoruKimligi =
   | "sayim-bitir"
   | "magaza-bolumleri"
   | "magaza-bolum-adlari"
+  | "sayim-topla"
   | "mal-kabul"
   | "mal-kabul-dosya"
   | "stok-cikisi"
@@ -191,6 +192,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "sayim-dosya", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-onay", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
       { id: "magaza-bolum-adlari", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "sayim-topla", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "raf-notlari", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "istek-onay", kime: "yetkili", ekran: "/panel/onaylar", bag: ["/panel/onaylar"] },
       { id: "cikis-tamamla", kime: "yetkili", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
@@ -467,6 +469,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "magaza-bolum-adlari": {
         s: "Mağazanın bölümleri: adlar ve onay",
         c: "Adı sayarken listedeki kalemle ya da {yol:/panel/magaza/sayim} ekranındaki **Bölümler**'den değiştirin: yeni ad her yerde görünür, işlem geçmişinde eskisi kalır. Kullanılmayan bölümü orada **Arşivle**; stok değişmez. Onayda yalnız sayılan bölümler değişir ve mağazanın toplamı bölümlerin toplamıdır: son sayımdan bu yana satılan ve gelen mal hesaba katılır. Satışın açıklamadığı eksik için **Eksik say**, **Başka yerde olabilir, toplam değişmesin** ya da **Bu bölümün eski adedi kalsın** deyin. Satış bölümünü söylemez: satılan üründe kaç adedin bölümünün bilinmediği yazar, bölüm yeniden sayılınca düzelir. Hiçbir bölümde kalmayan ürünü sıfırlamak için bütün bölümleri tek sayımda sayın ya da tam sayımın onayında **Sıfırla** deyin.",
+      },
+      "sayim-topla": {
+        s: "Ayrı ayrı yapılmış tam sayımları toplamak",
+        c: "Mağazayı iki tam sayımla parça parça saydıysanız kasa yalnız sonuncusunu bilir. {yol:/panel/magaza/sayim} ekranında **Sayımları topla**'ya basın: aynı yerin sayımları işaretli gelir, her biri bir bölüm olur. Adları orada ya da sonra değiştirebilirsiniz. Bir yeri iki kez saydıysanız **Aynı yer: yenisi geçerli** deyin. Önizlemede her ürünün bölümleri, toplamı ve farkı yazar; **Stoğu topla** deyince kasa bu toplamı uygular. Arada satılan ürün düşülmüştür, kesin olmayanlar ayrıca listelenir. Eski sayımlar olduğu gibi durur, aynı sayımları yeniden toplamak stoğu bir daha artırmaz. Kasa uygulayana dek **İptal et** ya da **Geri çek** açıktır; sonra yanlış sayımı çıkarıp yeniden toplayın ya da o bölümü yeniden sayın.",
       },
       "raf-notlari": {
         s: "Raf notlarını toplu düzeltmek ya da transferden sonra taşımak",
@@ -778,6 +784,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "magaza-bolum-adlari": {
         s: "Shop sections: names and approval",
         c: "Rename a section with the pencil while counting, or under **Sections** in **Stock count**: the new name shows everywhere, the history keeps the old one. **Archive** unused sections there; stock does not change. Approval only changes the counted sections, and the shop total is the sum of its sections: what was sold and received since the last count is taken into account. For anything missing that sales don't explain choose **Count as missing**, **May be somewhere else, keep the total** or **Keep the old amount of this section**. A sale does not name a section, so a sold product shows how many pieces left from an unknown one until it is counted again. To clear a product no longer in any section, count all sections in one count or choose **Set to zero** when you approve a full count.",
+      },
+      "sayim-topla": {
+        s: "Adding up full counts that were made separately",
+        c: "If you counted the shop in parts with two full counts, the till only knows the last one. Open **Stock count** and press **Add up counts**: the counts of the same place are already ticked and each becomes a section. You can change the names there or later. If you counted one place twice, choose **Same place: use the later one**. The preview shows every product's sections, total and difference; press **Add up stock** and the till applies that total. What was sold in between is taken off, and figures that aren't certain are listed. The earlier counts stay as they are, and adding up the same counts again doesn't raise stock again. **Cancel count** or **Withdraw** works until the till applies it; after that, leave out the wrong count and add up again, or count that section again.",
       },
       "raf-notlari": {
         s: "Correct shelf notes in bulk, or move them after a transfer",

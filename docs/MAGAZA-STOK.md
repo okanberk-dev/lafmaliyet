@@ -1212,6 +1212,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Stok özeti: kalan, tükenen, eksiye düşen, son sayım | ✓ değerle | ✓ değersiz | ✗ | ✗ |  |
 | E Depolar: liste, yeni depo, arşiv | ✓ | ✓ | ✗ | ✗ |  |
 | E Mağazanın bölümleri: liste, son sayım, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
+| E Önceki sayımları toplama: bölümler ve toplam, stoğu toplama getirmek | ✓ | ✓ | ✗ | ✗ |  |
 | E Deponun bölümleri: liste, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı, az kalan ürünler) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
 | A Sayım aç (tam, kategori, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
@@ -2020,7 +2021,8 @@ Testler: `tests/bolum-adi.test.ts`, `tests/yeni-bolum-ekran.test.ts`, `tests/say
 ### Mağaza'nın bölümleri (27 Aralık 2026)
 
 **Sahibe kısa özet.** Satış alanı da koridor, vitrin, kasa arkası diye bölümlere ayrılır ve parça parça sayılır; İç depolar kapalıyken de.
-**İki tam sayım toplanmaz, sonuncusu geçerlidir; bölüm bölüm saymak için Bölüm sayımı.** Mağazanın toplamı bölümlerin toplamıdır: son
+**İki tam sayım toplanmaz, sonuncusu geçerlidir; bölüm bölüm saymak için Bölüm sayımı.** Ayrı ayrı yapılmış eski tam sayımlar
+sonradan toplanabilir (aşağıda, Önceki sayımları toplama). Mağazanın toplamı bölümlerin toplamıdır: son
 sayımdan bu yana satılan, iade edilen ve gelen mal hesaba katılır. Satış hangi bölümden olduğunu söylemez; ekran bunu olduğu gibi yazar.
 
 **Model.** Mağaza'nın bölümü `magaza_depo_bolumleri`'nde `depo_id`'si boş satırdır (göç `drizzle/0163_magaza_bolumleri.sql`: sütunun boş bırakılabilmesi,
@@ -2078,6 +2080,69 @@ Kod: `src/lib/perakende/{yer-toplami,magaza-bolumleri,sayim-acma}.ts`, `src/serv
 `src/app/panel/magaza/bolumler/page.tsx`. Testler: `tests/yer-toplami.test.ts` (tarifteki örnekler; tohumlu rastgele mağazalar), `tests/magaza-bolumleri.test.ts`,
 `tests/magaza-bolum-sayimi-db.test.ts` (kasanın gerçek kuralıyla açılıştan uygulamaya), `tests/magaza-bolumleri-goc-db.test.ts`; tarayıcıda
 `scripts/magaza-bolumleri-e2e.ts` (İç depolar kapalı mağaza; 320, 390 ve 1280 piksel, iki dil, açık ve koyu).
+
+### Önceki sayımları toplama (27 Aralık 2026)
+
+**Sahibe kısa özet.** Mağazayı ayrı ayrı tam sayımlarla parça parça saydıysanız kasa yalnız sonuncusunu bilir: havlu #4'te 5, #5'te 4 çıktıysa
+stok 4 görünür. Sayım listesindeki **Sayımları topla** her eski sayımı bir bölüm yapar ("1. bölüm" 5, "2. bölüm" 4) ve stoğu toplama, 9'a getirir. Eski
+sayımlar olduğu gibi durur, ad sonra da değişir, aynı sayımları ikinci kez toplamak hiçbir şey eklemez. Kendiliğinden hiçbir şey olmaz.
+
+**Ekran** `/panel/magaza/sayim/topla?yer=magaza|<depo>` (`stok.onay`): tek sayfa, tek basış. Düğmesi bir yerde en az iki toplanabilir sayım olunca sayım
+listesinde çıkar. Üstte sayımlar ve bölüm adları (kayıtlı adlar ve raf notları önerilir), gerekiyorsa sorular, altta önizleme ve **Stoğu topla**.
+Yerler hiç karışmaz: her yerin kendi listesi vardır.
+
+| Sayım | Seçilir mi |
+| --- | --- |
+| Uygulanmış tam ve açılış sayımı | Evet; son 60 gündekiler işaretli gelir. Önceki toplama varsa onun seçimleri gelir |
+| Kategori sayımı | Evet, işaretsiz gelir; yalnız kapsamındaki ürüne "burada yok" der |
+| Kasa yanıtladıktan sonra iptal edilmiş ya da geri çekilmiş sayım | Evet, işaretsiz gelir: stoğa hiç yazılmamıştır |
+| Deneme sayımı, kasa yanıtlamadan kapanan sayım | Hayır: o anki gerçek stok bilinmez |
+| Bölüm sayımı, bölümleriyle sayılmış tam sayım, önceki toplama | Hayır: bölümleri zaten kayıtlı |
+| Süren, kasada bekleyen, onay bekleyen, onaylanıp uygulanmamış sayım | Kasa uygulayınca |
+
+**Hesap** (`src/lib/perakende/sayim-topla.ts` olayları kurar, `yer-toplami.ts` › `toplamaHesabi` hesaplar; ikisi de saf). Her sayımın satırında o an kasanın
+beklediği adet (`beklenen`) ve kasanın yaptığı düzeltme durur. Bir sayımın bulduğu ile sonrakinin beklediği arasındaki fark arada satılan ve gelen maldır;
+sayımların kendi düzeltmeleri birbirini götürür. Sonuç, kasanın elindekine eklenecek farktır (`D`): bugünkü stok hesaba girmez, bu yüzden sayımdan sonraki
+satışlar ne kaybolur ne iki kez düşülür. Seçilen sayımın okutulmayan ürünü o bölümde 0'dır; hiçbir seçilen sayımda bulunmayan ürünün stoğu değişmez.
+
+**Kesin olmayan rakam gizlenmez.** Birden çok bölümde sayılan ürün arada satıldıysa satışın hangi bölümden olduğu bilinmez. **Varsayılan az olandır:** aradaki
+her satış bir kez düşülür, arada gelen mal sonraki sayımda sayılmış kabul edilir. Böyle ürünler nedeniyle, en az ve en çok rakamıyla listelenir: birden çok
+bölümde bulunanlar açık, tek bölümde bulunanlar kapalı durur. Sayılırken satılan ya da taşınan ürünün aralığı hesaplanamaz: kendi grubunda, yazılacak
+rakamla ve "birkaç adet şaşabilir" uyarısıyla durur. O bölümü yeniden saymak rakamı düzeltir. Belgesi olmayan hareketi (kaybolan, bölümden bölüme
+taşınan, belgesi sonra girilen mal) hesap göremez; ekran bunu yazar.
+
+**Sorular** yanıtlanmadan toplanmaz, hiçbirinin yanıtı hazır gelmez:
+
+- **Aynı yer iki kez mi sayıldı?** İki sayımın en az 10 ortak ürünü varsa ve bu, küçüğünün beşte üçüyse. "Aynı yer" denirse yenisi geçerlidir; yalnız eskisinde
+  bulunan ürünün adedi kalır ve listelenir.
+- **Düzeltme girişi:** ilk seçilen sayımdan sonra seçilen ürünlere "Düzeltme" kaynağıyla mal kabul girildiyse eksik kalan mal mı, yeni gelen mal mı.
+- **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
+
+**Toplanmayanlar** nedeniyle listelenir, stokları değişmez: tanınmayan barkod, kasada olmayan ürün, metre ve kilo, barkodu başka ürünle aynı olan, stoğu
+sıfırın altına düşecek olan, okutma saati sayımların sırasına uymayan, deponun bölümüne girişle ya da taşımayla yazılmış mal. Arşivdeki ürün toplanır.
+
+**Bitmemiş sayım varken** önizleme çalışır, düğme çalışmaz; hiçbir sayım kendiliğinden bitirilmez, onaylanmaz, iptal edilmez. Ekran en kısa yolu yazar: sürüyorsa
+bitirip onaylayın, onay bekliyorsa **Değiştirme** ile onaylayın (stok kısa süre yalnız o sayımı gösterir, toplama düzeltir). Kasa denemedeyken ve son seçilen sayımdan
+önceki bir mal belgesi kasayı beklerken de toplanmaz.
+
+**Belge.** Toplama yeni bir sayım belgesidir (`kapsam` `bolum`, `sayim_bolumleri` içinde `toplanan`, yanıtlar ve `onay`): okutması yoktur, satırları bölümlerin
+toplamıdır. Doğrudan kasaya gider; kasanın yanıtı gelince önizlemede verilen onay o kişinin adıyla geçer (`toplamayiOnayla`), sonra kasa uygular. Kasa açıksa en geç 20
+dakika, "Panelden belgeleri al" ile hemen. Kasada değişen bir şey yoktur. Onay şu durumlarda geçmez ve belgenin ekranı nedenini yazar: kişinin yetkisi alındıysa,
+sayımlar ya da belgeler değiştiyse, kasa denemeye geçtiyse, kasa iki kez geri çevirdiyse. Saymaya devam, baştan say ve okutma bu belgede yoktur.
+
+- **Aynı anda iki kişi, ikinci basış, eskimiş önizleme:** basınca hesap kilitlerin altında yeniden yapılır, görülenden başkaysa hiçbir şey yazılmaz.
+- **12.000 satır:** stoğu değişenler önce yazılır, ekran kaç ürünün kaldığını yazar; kasa uygulayınca bir kez daha toplanır.
+- **Geri alma:** kasa uygulayana dek "İptal et" ya da "Geri çek", hiçbir şey yazılmamıştır (eklenen bölüm adları kalır). Sonra geri alma düğmesi yoktur: yanlış
+  sayım çıkarılıp yeniden toplanır, yalnız farkı yazılır, ya da o bölüm yeniden sayılır.
+- **Stok özeti'nin "son sayım"ı** toplama değil, gerçekten sayılan gündür; bölümün son sayım günü de toplanan sayımınkidir.
+- **Kaçak raporu:** eski sayımların yazdığı yalancı kayıp, toplama aynı aydaysa onunla kapanır; başka aydaysa eski ayın kaybı olduğu gibi kalır.
+
+**Önceki sürüme dönüş:** Mağaza'nın bölüm sayımıyla aynı kural: toplama kasada uygulanmadan panel önceki sürüme döndürülmez, önce uygulatın ya da iptal edin.
+Uygulanmış toplama, bölümler ve stok yerinde kalır. Göçü yoktur.
+
+Kod: `src/lib/perakende/sayim-topla.ts`, `sayim-topla-metin.ts`, veri katmanı `src/server/perakende/sayim-topla.ts`, eylemler `src/server/actions/magaza-sayim-topla.ts`,
+ekranlar `src/components/magaza/sayim-topla.tsx` ve `toplama-belgesi.tsx`. Testler: `tests/sayim-topla.test.ts`, `tests/sayim-topla-db.test.ts` (kasanın gerçek kuralıyla;
+eski belgelerin bayt bayt aynı kaldığı, rastgele mağaza), `tests/sayim-topla-ekran.test.ts`; tarayıcıda `scripts/magaza-sayim-topla-e2e.ts`.
 
 ### Raf notları (26 Aralık 2026)
 

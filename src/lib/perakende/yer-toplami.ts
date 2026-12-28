@@ -115,8 +115,9 @@ const eksikMal = (x: BolumHesabi["bolumler"][number]) => (x.sayilan === null ? M
 function hesapla(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi) {
   const { durum, giris, cikis, gezildi, hareket, toplama } = h.yer;
   const p: Pencere = { an: h.an, beklenen: h.beklenen!, giris, cikis };
-  if (toplama) return { soru: 0, giren: h.bolumler, kalan: 0, r: { bolumler: durum.bolumler, acik: acikHareketler(durum, p), yerlesen: 0, eksik: 0 } };
-  const adim = (l: BolumHesabi["bolumler"], ek: Partial<Bulunan> = {}) => yerAdimi(durum, p, { sayilan: l.map((x) => [x.id, x.mal]), hareket, ...ek });
+  if (toplama) return { soru: 0, giren: h.bolumler, kalan: 0, bulunan: null, r: { bolumler: durum.bolumler, acik: acikHareketler(durum, p), yerlesen: 0, eksik: 0 } };
+  const bulunanlar = (l: BolumHesabi["bolumler"], ek: Partial<Bulunan> = {}): Bulunan => ({ sayilan: l.map((x) => [x.id, x.mal]), hareket, ...ek });
+  const adim = (l: BolumHesabi["bolumler"], ek: Partial<Bulunan> = {}) => yerAdimi(durum, p, bulunanlar(l, ek));
   const hepsi = adim(h.bolumler);
   const soru = hareket && h.bolumler.length > 1 ? 0 : Math.min(hepsi.eksik, topla(h.bolumler.map(eksikMal)));
   const giren = soru && cevap.bulunamayan === "birak" ? h.bolumler.filter((x) => !eksikMal(x)) : h.bolumler;
@@ -126,8 +127,12 @@ function hesapla(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi) {
   const r = sayildi ? adim(giren, ek) : { bolumler: durum.bolumler, acik: acikHareketler(durum, p), yerlesen: 0, eksik: 0 };
   // Sayarken satılan ya da gelen ürünün bulunmayanı o hareket olabilir: sıradaki sayıma kalır
   const kalan = gezildi === undefined || hareket || h.adsizBastan || !sayildi ? 0 : bulunmayanGelen(r.acik, gezildi);
-  return { soru, giren, kalan, r: kalan && cevap.kalan === "eksik" ? adim(giren, { ...ek, eksikSay: gezildi }) : r };
+  const son: Partial<Bulunan> = kalan && cevap.kalan === "eksik" ? { ...ek, eksikSay: gezildi } : ek;
+  return { soru, giren, kalan, bulunan: sayildi ? bulunanlar(giren, son) : null, r: son === ek ? r : adim(giren, son) };
 }
+
+/** Uygulanan satırın bölümlerde bulduğu, onaylayanın yanıtlarıyla; toplama bir şey saymadığı için null */
+export const satirinBulunani = (h: BolumHesabi & { yer: YerGirdisi }): Bulunan | null => hesapla(h, h.cevap ?? {}).bulunan;
 
 /** `bolumSonucu`'nun `yer`'li satırı */
 export function yerSonucu(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi, bos: (durum: BolumSonucu["durum"], bulunamayan?: number) => BolumSonucu): BolumSonucu {

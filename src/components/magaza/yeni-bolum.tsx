@@ -44,6 +44,13 @@ export interface BolumAdlari {
 
 const CIP = "min-h-11 cursor-pointer touch-manipulation rounded-card px-3.5 py-2 text-left text-sm font-medium [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60";
 
+/** Kamera penceresi hep siyahtır: ana düğme pencerenin yeşili, ikincisi yarı saydam (kamera-okutma.tsx'teki gibi) */
+const ANA_KOYU = "bg-[#c0f21e] font-semibold text-black hover:bg-[#c0f21e]/90 focus-visible:ring-white/70 focus-visible:ring-offset-black dark:focus-visible:ring-offset-black";
+const IKINCI_KOYU = "bg-white/12 text-white hover:bg-white/20 focus-visible:ring-white/70 focus-visible:ring-offset-black dark:focus-visible:ring-offset-black";
+const SORU_DUGMESI = "h-auto min-h-11 py-2 whitespace-normal [overflow-wrap:anywhere]";
+const ana = (koyu: boolean, ek = "") => (koyu ? ({ variant: "dark", className: cn(ANA_KOYU, ek) } as const) : ({ variant: "primary", className: ek } as const));
+const ikinci = (koyu: boolean, acikta: "secondary" | "ghost", ek = "") => (koyu ? ({ variant: "neutral", className: cn(IKINCI_KOYU, ek) } as const) : ({ variant: acikta, className: ek } as const));
+
 export function YeniBolum({ dil, adlar, koyu = false, aciklama, kapanmaz = false, onKapat }: { dil: SubeDili; adlar: BolumAdlari; koyu?: boolean; aciklama?: string; kapanmaz?: boolean; onKapat: () => void }) {
   const m = bolumAdiMetinleri(dil);
   const [soru, setSoru] = useState<Extract<BolumAdiKarari, { durum: "arsiv" | "benzer" }> | null>(null);
@@ -85,22 +92,22 @@ export function YeniBolum({ dil, adlar, koyu = false, aciklama, kapanmaz = false
         <div role="alert" className={cn("flex flex-col gap-2 rounded-card px-4 py-3 text-sm", koyu ? "bg-white/12 text-white" : "bg-warn-soft text-ink")} data-bolum-adi-sorusu={soru.durum}>
           <p className="[overflow-wrap:anywhere]">{soru.durum === "arsiv" ? m.arsivde(soru.bolum.ad) : m.benzer(soru.bolum.ad)}</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="primary" size="lg" disabled={bekliyor} onClick={evet} className="h-auto min-h-11 py-2 whitespace-normal [overflow-wrap:anywhere]" data-ad-evet="">
+            <Button type="button" size="lg" disabled={bekliyor} onClick={evet} {...ana(koyu, SORU_DUGMESI)} data-ad-evet="">
               {soru.durum === "arsiv" ? m.geriAlSec : m.evet(soru.bolum.ad)}
             </Button>
-            <Button type="button" variant="secondary" size="lg" disabled={bekliyor} onClick={() => (soru.durum === "arsiv" ? setSoru(null) : gonder(soru.ad, true))} className="h-auto min-h-11 py-2 whitespace-normal [overflow-wrap:anywhere]" data-ad-hayir="">
+            <Button type="button" size="lg" disabled={bekliyor} onClick={() => (soru.durum === "arsiv" ? setSoru(null) : gonder(soru.ad, true))} {...ikinci(koyu, "secondary", SORU_DUGMESI)} data-ad-hayir="">
               {soru.durum === "arsiv" ? m.vazgec : m.ayri(soru.ad)}
             </Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="primary" size="lg" disabled={bekliyor} aria-busy={bekliyor || undefined} onClick={() => gonder(ad)} data-ekle-ve-sec="">
+          <Button type="button" size="lg" {...ana(koyu)} disabled={bekliyor} aria-busy={bekliyor || undefined} onClick={() => gonder(ad)} data-ekle-ve-sec="">
             {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
             {bekliyor ? m.ekleniyor : m.ekleVeSec}
           </Button>
           {kapanmaz ? null : (
-            <Button type="button" variant={koyu ? "secondary" : "ghost"} size="lg" disabled={bekliyor} onClick={onKapat} data-yeni-bolum-vazgec="">
+            <Button type="button" size="lg" {...ikinci(koyu, "ghost")} disabled={bekliyor} onClick={onKapat} data-yeni-bolum-vazgec="">
               {m.vazgec}
             </Button>
           )}
@@ -144,11 +151,11 @@ export function BolumAdiDuzelt({ dil, bolum, koyu = false, onAcik, okutma, onKay
       <AdKutusu etiket={`${bolum.ad}: ${m.yeniAdi}`} ornek={m.ornek} ad={ad} koyu={koyu} kutu={kutu} bekliyor={bekliyor} onAd={(v) => (setAd(v), setHata(null))} onEnter={gonder} />
       {hata || okutma ? <Hata metin={hata ?? okutma!} koyu={koyu} /> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="primary" size="lg" disabled={bekliyor} aria-busy={bekliyor || undefined} onClick={gonder} data-ad-kaydet="">
+        <Button type="button" size="lg" {...ana(koyu)} disabled={bekliyor} aria-busy={bekliyor || undefined} onClick={gonder} data-ad-kaydet="">
           {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
           {m.kaydet}
         </Button>
-        <Button type="button" variant={koyu ? "secondary" : "ghost"} size="lg" disabled={bekliyor} onClick={onKapat}>
+        <Button type="button" size="lg" {...ikinci(koyu, "ghost")} disabled={bekliyor} onClick={onKapat}>
           {m.vazgec}
         </Button>
       </div>

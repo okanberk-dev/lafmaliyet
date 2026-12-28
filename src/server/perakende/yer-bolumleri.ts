@@ -40,13 +40,13 @@ export interface Takvim {
   dil: string;
 }
 
-/** Bölümlerin son sayımı (bölüm → epoch ms): bölüm sayımında sayılan, öbür sayımlarda okutulan. Deneme sayımı sayılmaz */
+/** Bölümlerin son sayımı (bölüm → epoch ms): bölüm sayımında sayılan, öbür sayımlarda okutulan; toplamada eski sayımın günü. Deneme sayımı sayılmaz */
 async function sonSayimlar(db: Exec, subeId: string, bolumIds: readonly number[]): Promise<Map<number, number>> {
   if (!bolumIds.length) return new Map();
   const dizi = `{${bolumIds.join(",")}}`;
   const rows = (await db.execute(sql`
     select x.id, max(extract(epoch from x.an) * 1000)::float8 an from (
-      select (e->>'id')::int id, ${sayimAni} an
+      select (e->>'id')::int id, case when ${b.sayimBolumleri} ? 'toplanan' then to_timestamp((e->>'bakildi')::float8 / 1000) else ${sayimAni} end an
         from ${b} cross join lateral jsonb_array_elements(${b.sayimBolumleri}->'bolumler') e
         where ${sayilmis(subeId)} and ${b.sayimBolumleri} is not null and e->>'durum' <> 'sayilmadi'
       union all

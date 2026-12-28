@@ -48,6 +48,33 @@ export interface SayimBolumleri {
   reddedilen?: { imza: string; kez: number };
   /** Belge sınırına sığmadığı için satırı olmayan, okutulmamış ürün sayısı (yalnız onaylayana söylenir) */
   sigmayan?: number;
+  /** Önceki sayımların toplaması (docs/MAGAZA-STOK.md › Önceki sayımları toplama): hangi sayım hangi bölüm oldu. Belgede okutma yok */
+  toplanan?: { belge: number; bolum: number }[];
+  /** Toplayanın yanıtları */
+  cevaplar?: ToplamaCevaplari;
+  /** Toplayanın önizlemedeki onayı: kasanın yanıtı gelince onun adına geçer */
+  onay?: ToplamaOnayi;
+}
+
+export interface ToplamaCevaplari {
+  /** Benzer sayımlar ayrı bölümler */
+  ayri?: [eski: number, yeni: number][];
+  /** Sayımdan sonraki düzeltme fişleri: sayımda eksik kalanın yerine girilenler ve gelen mal */
+  yerine?: number[];
+  gelen?: number[];
+  /** Seçilmeyen sayımlar: ürünleri toplanmayan ve yok sayılan */
+  gecerli?: number[];
+  yoksay?: number[];
+}
+export const TOPLAMA_ENGELLERI = ["iki_kez", "kisi", "degisti", "deneme", "kasada_yok"] as const;
+export interface ToplamaOnayi {
+  kisi: number;
+  ad: string;
+  an: number;
+  /** Bu onayla kasaya kaç kez gitti */
+  kez: number;
+  /** Kendiliğinden onaylanmadı: "Onayla" bir kez daha istenir */
+  engel?: (typeof TOPLAMA_ENGELLERI)[number];
 }
 
 /** Hesaba giren bölümler: "sayılmadı" denmeyenler */

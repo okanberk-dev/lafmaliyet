@@ -31,6 +31,7 @@ import { magazaDili } from "@/server/dil";
 import { UserError } from "@/server/user-error";
 
 import { azVarsayilaniOku } from "./az-kalan";
+import { toplamaDegil } from "./bolum-sayimi";
 import { ozetYeri } from "./ic-depo";
 import { kapi, maliyetGorur, type KatalogKisisi } from "./katalog";
 import { denemedeUygulananKalir } from "./stok-belgesi";
@@ -107,7 +108,8 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
       ? db
           .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam, bolumlu: sql<boolean>`${b.sayimBolumleri} is not null` })
           .from(b)
-          .where(sayimSonu)
+          // Önceki sayımların toplaması o gün sayılmış değildir
+          .where(and(sayimSonu, toplamaDegil))
           .orderBy(desc(sql`coalesce(${b.bittiAt}, ${b.onaylandiAt}, ${b.acildiAt})`), desc(b.id))
           .limit(1)
       : [],

@@ -240,9 +240,10 @@ test("perakende: İç depolar açıkken Stok grubunda Depo transferi (herkes) ve
     assert.equal(screenFeatureOn(href, ["stok", "icdepo"], null), false, `${href}: Tümü`);
   }
   // Öbür mağaza ekranları icdepo'ya bağlı değil
-  for (const href of ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/urun-bul", "/panel/magaza/bolumler"]) assert.equal(screenFeatureOn(href, ["stok"], tip), true, href);
+  for (const href of ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/urun-bul", "/panel/magaza/bolumler", "/panel/magaza/sayim/topla"]) assert.equal(screenFeatureOn(href, ["stok"], tip), true, href);
   assert.equal(screenFeatureOn("/panel/magaza/bolumler", ["stok"], { businessType: "kafe", country: "TR" }), false, "Mağaza'nın bölümleri kafede yok");
   assert.equal(screenFeatureOn("/panel/magaza/bolumler", ["icdepo"], tip), false, "stok kapalı");
+  assert.equal(screenFeatureOn("/panel/magaza/sayim/topla", ["stok"], { businessType: "kafe", country: "TR" }), false, "önceki sayımları toplama kafede yok");
 });
 
 test("birleşim: kafe TR dışı yalnız Türkiye ekranlarını, perakende TR yalnız kafe ekranlarını kapatır", () => {

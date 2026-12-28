@@ -278,7 +278,7 @@ export function BolumOnayPaneli({
           {toplam.kalan.urun ? (
             <>
               {onay.tamami ? null : <span className="block text-xs text-ink-mute">{m.toplam.otekiler}</span>}
-              <button type="button" onClick={() => goster("kalan")} className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent-ink underline underline-offset-2" data-kalani-gor="">
+              <button type="button" onClick={() => goster("kalan")} className="inline-flex min-h-11 cursor-pointer items-center text-left text-sm font-medium text-accent-ink underline underline-offset-2" data-kalani-gor="">
                 {m.toplam.kalanGor}
               </button>
             </>

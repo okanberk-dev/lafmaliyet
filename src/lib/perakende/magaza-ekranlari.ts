@@ -44,6 +44,11 @@ export function sayimDosyaYolu(belgeId: number): string {
   return `${MAGAZA_SAYIM_YOLU}/${belgeId}/dosya`;
 }
 
+/** Önceki sayımları toplama (stok.onay), yerin (null: Mağaza; verilmezse sayımı olan ilk yer); sayım listesinden açılır */
+export function sayimToplaYolu(yer?: number | null): string {
+  return `${MAGAZA_SAYIM_YOLU}/topla${yer === undefined ? "" : `?yer=${yer ?? "magaza"}`}`;
+}
+
 /** Mal kabule dosyadan ekleme ekranı: okutma ekranının "Dosyadan ekle" bağlantısıyla açılır (menüde ve palette yok) */
 export function malKabulDosyaYolu(belgeId: number): string {
   return `${MAGAZA_MAL_KABUL_YOLU}/${belgeId}/dosya`;

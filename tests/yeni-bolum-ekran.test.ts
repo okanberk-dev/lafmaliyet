@@ -121,6 +121,18 @@ test("alan açıkken okutulan yazılmadıysa nedeni alanda: yeni adda da ad düz
   assert.equal(d.bul((e) => e.props.metin === neden).length, 1);
 });
 
+test("kamera penceresinin siyah zemininde ana düğme öne çıkar, vazgeç geride kalır", () => {
+  const sinif = (html: string, nitelik: string) => new RegExp(`<button[^>]*class="([^"]*)"[^>]*${nitelik}=`).exec(html)?.[1] ?? "";
+  const adlar: BolumAdlari = { hepsi: HEPSI, oneriler: [], onYeni: () => null, onVar: () => {} };
+  const ciz = (koyu: boolean) => renderToStaticMarkup(createElement(yb.YeniBolum, { dil: "tr", adlar, koyu, onKapat: () => {} }));
+  assert.match(sinif(ciz(true), "data-ekle-ve-sec"), /bg-\[#c0f21e\]/);
+  assert.doesNotMatch(sinif(ciz(true), "data-ekle-ve-sec"), /bg-primary/);
+  assert.doesNotMatch(sinif(ciz(true), "data-yeni-bolum-vazgec"), /bg-surface|bg-white(?!\/)/);
+  assert.match(sinif(ciz(false), "data-ekle-ve-sec"), /bg-primary/);
+  const duzelt = renderToStaticMarkup(createElement(yb.BolumAdiDuzelt, { dil: "tr", bolum: HEPSI[0], koyu: true, onKaydet: async () => null, onKapat: () => {} }));
+  assert.match(sinif(duzelt, "data-ad-kaydet"), /bg-\[#c0f21e\]/);
+});
+
 test("yanıt beklenirken ikinci basış gitmez, hata alanda kalır; raf notu önerisi basınca eklenir", async () => {
   let ver: (x: string | null) => void = () => {};
   const { s, olay, yaz, kutu } = ac({ oneriler: ["Üst raf"], onYeni: (ad) => (olay.push(`yeni ${ad}`), new Promise((r) => (ver = r))) });
