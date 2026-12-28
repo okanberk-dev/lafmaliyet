@@ -1170,7 +1170,7 @@ export function BolumlerArasi({
       <GecmisTasimalar key={depo} sube={sube} depo={depo} dil={dil} yerel={yerel} surum={surum} />
 
       {liste && urunler.length ? (
-        <div className="sticky bottom-(--mobile-nav-h,0px) z-10 flex items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 shadow-lg ring-1 ring-line" data-tasima-cubugu="">
+        <div data-bottom-bar className="sticky bottom-(--mobile-nav-h,0px) z-10 flex items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 shadow-lg ring-1 ring-line" data-tasima-cubugu="">
           <div className="min-w-0 flex-1" aria-live="polite">
             <p className="text-sm font-medium text-ink tabular" data-secilen={secim.size}>
               {m.secilen(secim.size, tasimaToplami([...secim.values()].map((adet) => ({ adet }))))}

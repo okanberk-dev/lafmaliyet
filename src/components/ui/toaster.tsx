@@ -8,7 +8,7 @@ import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { kitMetin } from "@/components/ui/kit-metin";
 
 import { TOAST_ICONS } from "./toast-icon";
-import { toastLayout, type ToastLayout, type ToastScene } from "./toast-layout";
+import { kartinPayi, toastLayout, type ToastLayout, type ToastScene } from "./toast-layout";
 import { UyariEslikcisi } from "./uyari-eslikcisi";
 
 type ToasterProps = Omit<ComponentProps<typeof Toaster>, "position" | "offset" | "mobileOffset" | "icons">;
@@ -25,6 +25,15 @@ function openModals(order: HTMLDialogElement[]): HTMLDialogElement[] {
   return live;
 }
 
+/** Üst üste duran kartların en öndekinin alt kenarı, px: öndeki kartın yüksekliği ve altından görünen kartlar (sonner: 14 px) */
+function kartAlti(kap: HTMLElement): number {
+  const yigin = kap.querySelector<HTMLElement>("[data-sonner-toaster]");
+  const on = kap.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]');
+  if (!yigin || !on) return 0;
+  // Kart kayarak girer: yeri yığından, boyu düzenden okunur (ekrandaki yeri hareket bitene kadar yanıltır)
+  return yigin.getBoundingClientRect().top + on.offsetHeight + 14 * Math.min(2, kap.querySelectorAll('[data-sonner-toast][data-visible="true"]').length - 1);
+}
+
 /**
  * Sonner bildirimleri tarayıcının üst katmanında (top layer).
  *
@@ -33,8 +42,9 @@ function openModals(order: HTMLDialogElement[]): HTMLDialogElement[] {
  *   ve dokunulabilir: modal pencerenin dışındaki her şey etkisizdir (inert), dışarıdaki bir bildirime dokunmak
  *   altındaki düğmeye (ör. pencerenin Kapat ✕'i) giderdi. Pencere kapanınca kap gövdeye döner.
  * - Yer (toast-layout.ts): telefonda panelde başparmağın yetiştiği altta, alt menünün üstünde ("Geri al"
- *   kolayca basılır); pencere açıkken, ekran klavyesi açıkken ya da altta yüzen bir çubuk varken üstte. Pencere
- *   açıkken üstte ekranın kenarına yakın durur, alttan açılan sayfanın başlığını ve Kapat düğmesini örtmez.
+ *   kolayca basılır); pencere açıkken, ekran klavyesi açıkken, altta yüzen bir çubuk varken ya da bildirimlerden biri uyarı
+ *   kodu taşıyorken üstte. Pencere açıkken üstte ekranın kenarına yakın durur; kodlu uyarı kapatılana kadar durduğu için
+ *   alttan açılan sayfa onun altından başlar, başlığı ve Kapat düğmesi örtülmez (`--bildirim-payi`).
  *   Tablette (lg altı) üst çubuğun altında, masaüstünde üstte.
  * Popover desteklemeyen tarayıcıda kap sıradan bir öğe gibi davranır (bildirimler z-index'le görünür).
  * - Kart (rare-ui toast'tan uyarlandı): solda hareketli ikon karosu (`TOAST_ICONS`, toast-icon.tsx), 21 px köşe, ince
@@ -46,7 +56,7 @@ function openModals(order: HTMLDialogElement[]): HTMLDialogElement[] {
 export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
   const m = kitMetin(useSayfaDili());
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const [scene, setScene] = useState<ToastScene>({ phone: false, belowLg: false, shell: false, modal: false, keyboard: false, bottomBar: false });
+  const [scene, setScene] = useState<ToastScene>({ phone: false, belowLg: false, shell: false, modal: false, keyboard: false, bottomBar: false, coded: false });
 
   useEffect(() => {
     const el = document.createElement("div");
@@ -89,8 +99,13 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
         shell: document.querySelector('[data-component="app-shell"]') !== null,
         modal: top !== null,
         keyboard: document.documentElement.dataset.keyboard === "open",
-        bottomBar: document.querySelector("[data-floating-bar], [data-bottom-bar]") !== null,
+        // Çizilen çubuk: önceki sayfa DOM'da gizli durabilir (Next'in sakladığı ekran), onun çubuğu sayılmaz
+        bottomBar: [...document.querySelectorAll("[data-floating-bar], [data-bottom-bar]")].some((b) => b.getClientRects().length > 0),
+        coded: el.querySelector("[data-kopyala]") !== null,
       };
+      const kok = document.documentElement.style;
+      if (next.phone && next.modal && next.coded) kok.setProperty("--bildirim-payi", `${kartinPayi(kartAlti(el), window.visualViewport?.height ?? window.innerHeight)}px`);
+      else kok.removeProperty("--bildirim-payi");
       // Değişmediyse yeniden çizilmez (DOM her değiştiğinde denetlenir)
       setScene((prev) => ((Object.keys(next) as (keyof ToastScene)[]).every((k) => prev[k] === next[k]) ? prev : next));
     };
@@ -118,6 +133,8 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "data-floating-bar", "data-bottom-bar"] });
     const htmlObserver = new MutationObserver(schedule);
     htmlObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-keyboard"] });
+    // Ekran klavyesi ve döndürme: kartın boyu ve görünür alan değişir
+    window.visualViewport?.addEventListener("resize", schedule);
     phone.addEventListener("change", schedule);
     belowLg.addEventListener("change", schedule);
 
@@ -125,6 +142,8 @@ export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
       cancelAnimationFrame(raf);
       observer.disconnect();
       htmlObserver.disconnect();
+      window.visualViewport?.removeEventListener("resize", schedule);
+      document.documentElement.style.removeProperty("--bildirim-payi");
       phone.removeEventListener("change", schedule);
       belowLg.removeEventListener("change", schedule);
       try {

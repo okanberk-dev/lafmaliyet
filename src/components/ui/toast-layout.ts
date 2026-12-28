@@ -3,10 +3,13 @@
  *
  * - Telefonda panelde (sm altı, alt menü varken) altta, alt menünün hemen üstünde: "Geri al" başparmağın
  *   yetiştiği yerde durur.
- * - Bir modal pencere açıkken üstte, ekranın kenarına yakın: telefonda alttan açılan sayfanın başlığını, tutamacını
- *   ve Kapat ✕ düğmesini örtmez (pencere ekranın en çok %92'si; üstte kalan şeride sığar).
+ * - Bir modal pencere açıkken üstte, ekranın kenarına yakın: tek satırlık bildirim telefonda alttan açılan sayfanın
+ *   üstünde kalan şeride sığar (pencere ekranın en çok %92'si). Kodlu uyarı şeritten uzundur ve kapatılana kadar durur:
+ *   pencere onun altından başlar (kartinPayi), başlığı ve Kapat ✕ düğmesi görünür kalır.
  * - Ekran klavyesi açıkken ya da altta yüzen bir çubuk (kaydetme çubuğu, sayım çubuğu) varken üstte, üst çubuğun
  *   altında: klavyenin arkasında kalmaz, çubuğun düğmelerini örtmez.
+ * - Kodlu uyarı (docs/UYARILAR.md) telefonda da üstte: kapatılana kadar durduğu için altta dururken yüzen "Ekle" düğmesini,
+ *   hatırlatmayı ya da işaretlenmemiş bir çubuğu da sürekli örterdi.
  * - Tablette (lg altı) üst çubuğun (56px) altında, masaüstünde üstte 24px.
  */
 
@@ -23,6 +26,8 @@ export interface ToastScene {
   keyboard: boolean;
   /** Altta yüzen çubuk ([data-floating-bar], [data-bottom-bar]) var mı */
   bottomBar: boolean;
+  /** Açık bildirimlerden biri uyarı kodu taşıyor mu (kapatılana kadar durur; uyari-eslikcisi.tsx) */
+  coded: boolean;
 }
 
 export interface ToastLayout {
@@ -42,7 +47,7 @@ export function toastLayout(s: ToastScene): ToastLayout {
   if (s.modal) {
     return { position: "top-center", offset: { top: s.phone ? SCREEN_EDGE_OFFSET : "16px", left: SIDE, right: SIDE } };
   }
-  if (s.shell && s.phone && !s.keyboard && !s.bottomBar) {
+  if (s.shell && s.phone && !s.keyboard && !s.bottomBar && !s.coded) {
     return { position: "bottom-center", offset: { bottom: ABOVE_NAV_OFFSET, left: SIDE, right: SIDE } };
   }
   if (s.shell && s.belowLg) {
@@ -50,3 +55,13 @@ export function toastLayout(s: ToastScene): ToastLayout {
   }
   return { position: "top-center", offset: { top: s.phone ? SIDE : "24px", left: SIDE, right: SIDE } };
 }
+
+/** Pencereye en az bu kadar yükseklik kalır (başlığı, bir alanı ve düğmeleri: 14rem) */
+const PENCERE_EN_AZ = 224;
+
+/**
+ * Telefonda pencere açıkken kodlu kartın payı, px: pencere görünür alanın bu kadarını yukarıda bırakır (`--bildirim-payi`;
+ * dialog.tsx, sheet.tsx, filter-sheet.tsx). `kartAlti`: kartın alt kenarı; `gorunur`: görünür alanın yüksekliği (ekran klavyesi
+ * açıkken küçülür). Kart çok uzunsa (kopya kutusu) pencere PENCERE_EN_AZ'ın altına inmez, kart üstüne biner
+ */
+export const kartinPayi = (kartAlti: number, gorunur: number): number => Math.round(Math.max(8, Math.min(kartAlti + 8, gorunur - PENCERE_EN_AZ)));
