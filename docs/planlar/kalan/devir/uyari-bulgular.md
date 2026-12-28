@@ -189,3 +189,31 @@ Within the panel's own database the "Kaydedilmedi" rule held in every case I ran
 **Not checked:** a real browser, real Vercel 504s, Safari, English wording in depth, voice assistant output, whole suites, type check and build.
 
 **Clean-up:** my copy, logs and `lm_uyari_dogruluk_*` databases are deleted. The work folder is unchanged.
+
+## Panel: people, screens and rules (all open, 3 yuksek)
+
+Review of uyarilar-ne-oldugunu-soylesin (a9bf5c950), people/interface/rules angle, stopped early on your request. No "engel" found. 3 yuksek, 5 orta, 4 kucuk.
+Pictures: ekran-uyari-panel-insan/. Browser results come from `next dev` with fallback fonts.
+
+**YUKSEK**
+1. **A coded card covers the save bar on phones and stays.** On /panel/sayim (phone), a forced P-900 on Kaydet puts the card (y 614-768) over the Kaydet button (y 702-746). elementFromPoint hits the card, and it is still there 12 s later. Cause: the bar at src/app/panel/sayim/stock-form.tsx:~2439 has no `data-bottom-bar`, so toast-layout.ts puts the card at the bottom. Fix: add the attribute, and check bulk-selection-bar.tsx:62 and bolumler-arasi.tsx:1171, which also lack it (not tried). Pictures 3-sayim-dolu, 3-sayim-uyari.
+2. **"Kaydedilmedi … (P-201)" stays after the record was saved.** Offline add gives P-201; online again, the same add succeeds (1 row in the database). The red card is still there 9 s later and after moving to /panel/kasa, which invites a second entry. The contract says a no-connection state warning ends with the state. Fix: close P-201 on the `online` event, and close older coded cards on a later success or page change. Pictures 1-basaridan-sonra-9sn, 2-gezinince.
+3. **The checklist says "not saved" when it was saved.** Server wrote the tick, reply was dropped: the screen says "Kaydedilemedi: bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.", rows 0 → 1. No code. Source: src/app/panel/kontrol/[id]/run-form.tsx:125. The text is old, but it breaks the contract's main accuracy rule and the builder's report does not name it. stock-form.tsx:1863 ("bağlantı yok gibi") has the same wording; the builder left that one for P4. Fix: use actionErrorText in both. Picture 6-kontrol-yanit-kayip.
+
+**ORTA**
+4. **Copied text names the wrong screen.** P-201 raised on /panel/hatirlaticilarim and copied after moving says "Ekran: /panel/kasa". src/lib/uyari/baglam.ts reads path, role and branch at the tap; only the time is fixed at creation. Fix: capture all of them when the card is made.
+5. **Cards survive logout.** Two coded cards were still on /giris after signing out, partly over the TR/EN switch, so the next person on a shared device sees them. Fix: dismiss on logout. Picture 5-cikis-sonrasi.
+6. **Phone dialogs: the card covers the title and Kapat ✕** until closed (card y 8-122, dialog starts at 68). Vazgeç and Kaydet stay free. The comment in toast-layout.ts promises the opposite. With the copy box open it also covers the first two fields. Picture 8-tel-pencere.
+7. **The source scan misses easy cases.** Each of these, added to a copy, passed uyari-kalan and uyari-kodlari: codeless `toast.warning(...)`, `toast(...)`, `toast.error(error)` from a variable, `toast.error(r.error ?? "sabit")`, an alias of toast.error, `catch { return null }`, `.catch(() => [])`, `{error:"internal_error"}`, and an unlisted code in mid-sentence ("Olmadı (P-555)"). Fix: cover at least toast.warning, the `??` fallback and mid-sentence codes.
+8. **"Never reused" protects only the Turkish title.** Changing P-109's meaning and action to "printer out of paper", or only its English title, passed once the document was regenerated. Fix: record the English title too, and ideally the meaning.
+
+**KUCUK**
+9. "Bağlantı koptu; kayıt yapılmış olabilir" (action-error.ts:140) has no code or Kopyala and leaves after 30 s, although its outcome is uncertain. The contract lists this text as deliberately unchanged, so this is a question for its owner.
+10. From reading: staff and admins get the same last sentence, though the contract separates them; error toasts have no `role="alert"` (the region is aria-live polite). Neither is in the builder's report.
+11. The exemption list `muaf` is empty, so plain form messages (e.g. in cash-form.tsx, 14 entries) count as "remaining". The list is stricter than reality, not dishonest, but its totals overstate the work.
+12. Search rejects "P–900" with a long dash and "483 920" with a space. Export with the database closed returns an empty 500 without P-401: it fails at the session check, which this change did not touch.
+
+**Worked:** rule breaks caught: changed TR title, removed code or record line, stale document, banned word, unlisted code at the start of a string, new fixed-text toast.error, empty catch, codeless server_error, unlisted exemption, padded count. Copy with both ways blocked shows a selected, focused box on phone, tablet and desktop, also over a dialog, without losing the form. Mouse selection, Alt+T/Tab/Enter, Kopyala 44 px high, five cards at once (closed in 5 taps), and search by number and code (TR phone, EN dark tablet) all work. A manager is redirected away from Ayarlar. 72 tests in 9 related files passed.
+**Server load:** from reading only, no new read per page or poll; the search reads up to 2000 rows, only with `?kod=`.
+**Not checked:** real iPhone/Safari, a real non-https address, a screen reader, branch-limited admin rights in the browser, whether that admin can follow the help text, full TR/EN wording comparison, QR menu in the same tab, whole suites, type check, production build.
+**Cleanup:** my server is stopped, databases and copy deleted, yayin3 is clean; only the pictures remain.
