@@ -142,6 +142,8 @@ export function AsilposSwitchDayForm({
         <div className="space-y-3 pb-2 text-sm text-ink-soft">
           {confirm ? (
             <>
+              {/* En üstte: Kaydet onay kutusunu bekler, kutu kaydırmadan görünsün */}
+              {stok ? <GecisStokUyarisi stok={stok} onayli={stokOnayi} onOnay={setStokOnayi} /> : null}
               <p>{m.pencere.buGunden}</p>
               <ul className="list-disc space-y-1 pl-5">
                 {effects.map((e) => (
@@ -149,7 +151,6 @@ export function AsilposSwitchDayForm({
                 ))}
               </ul>
               {!linked ? <Notice tone="warn" size="sm" title={m.pencere.baglantiYok} /> : null}
-              {stok ? <GecisStokUyarisi stok={stok} onayli={stokOnayi} onOnay={setStokOnayi} /> : null}
             </>
           ) : (
             <p>{m.pencere.kaldirinca}</p>
