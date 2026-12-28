@@ -768,6 +768,8 @@ Satırların grup grup gösterimi §10.16'da.
 - **Geri gelme:** geri almanın arşivlediği ürün, o günden beri hiç değişmediyse (sürümü geri almanın yazdığı sürümse) sonraki
   içe aktarmada dosyadaki satırıyla **arşivden alınır**; elle değiştirilmiş ya da elle arşivlenmişse satır "ürün arşivde"
   hatası alır. Aynı stok kodu (sondaki nokta sayılmadan) satıştaki bir üründeyse arşivden alınmaz: ikisi birden satışa çıkardı.
+  Aynı kodun iki yazımı da arşivdeyse ve dosya ikisini de gösteriyorsa **ikisi de döner**, satırları uyarı alır: hangisinin fazla
+  olduğu dosyadan bilinmez, fazlası ürün sayfasından arşivlenir.
 - Barkodu kopyadan satıştaki ürüne geçiren aktarma (§10.15) geri alınınca **ikisi birlikte** eski hâline döner; biri sonradan
   değiştiyse ikisi de olduğu gibi kalır.
 

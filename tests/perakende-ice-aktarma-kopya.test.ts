@@ -166,6 +166,28 @@ test("arşiv: aynı stok kodlu ürün satıştayken kopya arşivden geri gelmez;
   assert.deepEqual(r.islemler.map((i) => (i.tur === "ekle" ? null : [i.tur, i.id, i.sonra.sku])), [["arsivden_al", 2, "9XTSTYENI"]]);
 });
 
+test("arşiv: aynı dosya iki yazımı da arşivden alırsa ikisi de döner ama satırlar uyarı alır; öbür satırı hatalıysa ya da kodu değişiyorsa uyarı yok", () => {
+  const ikisi = [asil({ rev: 2, ad: "Deneme Bir", barkod: BASKA, arsivlendiAt: ARSIV }), kopya({ ad: "Deneme İki" })];
+  const p = plan([[null, null, BASKA, null, "1200"], [null, null, BARKOD, null, "1200"]], ikisi, [1, 2]);
+  assert.deepEqual([p.sayilar.arsivden, p.sayilar.hatali, p.sayilar.uyarili, p.sayilar.uyariKodlari], [2, 0, 2, { arsivden_ikiz: 2 }]);
+  const uyari = (dil: "tr" | "en") => p.sorunlar.map((x) => [x.satir, x.seviye, iceSorunMetni(x, dil, "KE")]);
+  assert.deepEqual(uyari("tr"), [
+    [2, "uyari", `Aynı stok kodlu başka bir ürün de bu dosyayla satışa dönüyor: Deneme İki (${KOD}). İki kod yalnız sondaki noktayla ayrılıyor; biri fazlaysa aktarmadan sonra onu ürün sayfasından arşivleyin`],
+    [3, "uyari", `Aynı stok kodlu başka bir ürün de bu dosyayla satışa dönüyor: Deneme Bir (${KOD}.). İki kod yalnız sondaki noktayla ayrılıyor; biri fazlaysa aktarmadan sonra onu ürün sayfasından arşivleyin`],
+  ]);
+  assert.equal(uyari("en")[1][2], `Another product with the same SKU also goes back on sale with this file: Deneme Bir (${KOD}.). The two SKUs differ only by a dot at the end; if one of them is extra, archive it on its page after the import`);
+  assert.ok(!/arşivden alınmaz/.test(metin(p, "tr")), "iki ürün de döner");
+  // Satırlardan biri uygulanmıyorsa satışa yalnız biri döner
+  const q = plan([[null, null, BASKA, null, "olmaz"], [null, null, BARKOD, null, "1200"]], ikisi, [1, 2]);
+  assert.deepEqual([q.sayilar.arsivden, q.sayilar.uyariKodlari], [1, {}]);
+  // Biri dosyada yeni kod alıyor
+  const r = plan([[null, "9XTSTYENI", BASKA, null, null], [null, null, BARKOD, null, "1200"]], ikisi, [1, 2]);
+  assert.deepEqual([r.sayilar.arsivden, r.sayilar.uyariKodlari], [2, {}]);
+  // Panel no'lu satır ile barkodlu satır
+  const t = plan([["1", null, null, null, "1200"], [null, null, BARKOD, null, "1200"]], ikisi, [1, 2]);
+  assert.deepEqual([t.sayilar.arsivden, t.sayilar.uyariKodlari], [2, { arsivden_ikiz: 2 }]);
+});
+
 test("arşiv: elle arşivlenen ürünün barkodu taşınmaz; iki ürünlü cümleler arşivdekini söyler", () => {
   const p = plan([[null, KOD, BARKOD, null, "1200"]], [asil(), kopya()], []);
   assert.deepEqual([p.islemler.length, kodlar(p)], [0, ["iki_urun"]]);

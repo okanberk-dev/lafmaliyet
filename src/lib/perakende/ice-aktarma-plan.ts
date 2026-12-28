@@ -628,6 +628,24 @@ export function planla(g: PlanGirdisi): PlanVeIsaretler {
     else if (eski > 0 && Math.abs(yeni - eski) > eski / 2) uyariEkle(d, "fiyat_sicrama", { sutun: "fiyat", param: { eski, yeni, para: sube.currency ?? "" } });
   }
 
+  // Aynı dosya bir stok kodunun iki yazımını da arşivden alıyor: ikisi de döner (hangisinin fazla olduğu bilinmez), satırları söyler
+  const donen = new Map<string, Durum[]>();
+  for (const d of durumlar) {
+    if (d.hatalar.length || d.islem?.tur !== "arsivden_al") continue;
+    const sku = d.islem.sonra.sku ?? d.hedef!.sku;
+    if (sku) donen.set(noktasizStokKodu(sku), [...(donen.get(noktasizStokKodu(sku)) ?? []), d]);
+  }
+  for (const grup of donen.values()) {
+    if (grup.length < 2) continue;
+    for (const d of grup) {
+      const oburleri = grup.filter((x) => x !== d).slice(0, 3).map((x) => {
+        const i = x.islem as Exclude<Islem, { tur: "ekle" }>;
+        return `${i.sonra.ad ?? x.hedef!.ad} (${i.sonra.sku ?? x.hedef!.sku})`;
+      });
+      uyariEkle(d, "arsivden_ikiz", { sutun: "sku", param: { urun: oburleri.join(" / ") } });
+    }
+  }
+
   // 11. Sonuç: hatası olan satır uygulanmaz
   const islemler: Islem[] = [];
   const sorunlar: IceSorun[] = [];
