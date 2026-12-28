@@ -5,7 +5,8 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 
 ## Önce
 
-1. Açık PR'lara ve dalların son commit'ine bak. Önceki oturum kapandı: dallar boştur, doğrudan sürdürülür.
+1. Açık PR'lara ve dalların son commit'ine bak. Önceki oturum kapandı: dallar boştur, doğrudan sürdürülür. Sonra [kontrol-listesi.md](kontrol-listesi.md) A bölümünü
+   baştan sona yap, B bölümünü sahibe küçük parçalar hâlinde sor; sorarken işler durmaz.
 2. Aşağıdaki sırayla git. Her işte: dalı al, ana dalı içine birleştir, farkı baştan sona oku, dosyadaki bulgulardan açık kalanları önce düşen testle düzelt,
    yazanı görmemiş ayrı bir ajana okut, PR aç, bütün denetimler yeşilken birleştir.
 3. Panelde sıradaki boş ikinci hane alınır (0.191.0, 0.192.0 …); kasada 0.137.0'dan başlar (uyarı dallarının içinde yazan 0.136.0 ve panel sürümü değiştirilir). Aynı sürümü iki iş alırsa sonra gelen artırır.
@@ -44,7 +45,7 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
    Yönetim › Stok › "Panelden belgeleri al" yarım dakika arayla iki kez.
 4. Birkaç ürünün rafını önizlemeyle karşılaştırır. Yanlış sayım varsa çıkarıp yeniden toplar; kasa uygulayana kadar iptal edebilir.
 
-## T40: kasa 0.136.0 (bitti), mağazada denenecek
+## T40: kasa 0.136.0 (bitti), mağazada denenecek (sırası: [kontrol-listesi.md](kontrol-listesi.md) B)
 
 Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikada, en eskiden başlayarak gider; uzun kesintide patronun telefonuna haber gelir;
 "Gönder" hemen ve tek günü yollar; telefonda "Reddedilenleri gördüm" ve gün sonu fotoğraf kartı.
