@@ -103,6 +103,20 @@ export const ASLA_VERILMEYEN = [
   // Sayım satırı ve ay bazlı ayar kartları (AS1-6): onay kartlı yazma; ses kanalına yazma aracı eklenmez
   "sayim_miktari",
   "aylik_ayar_degistir",
+  // Var olan hatırlatıcı, fatura ve kasadan alım kartları (T24): araç adları ve gruplu araçların işlemleri
+  "hatirlatici_duzenle",
+  "hatirlatici_islemi",
+  "hatirlatici_ertele",
+  "hatirlatici_kapat",
+  "sabit_giderden_hatirlatici",
+  "fatura_islemi",
+  "fatura_vadesi_ertele",
+  "fatura_vadesi_ayarla",
+  "fatura_kategorisi",
+  "fatura_kontrol_edildi",
+  "kasa_satiri_islemi",
+  "kasadan_alim_gidere_yaz",
+  "kasadan_alim_listeden_cikar",
   // Panel asistanının hafızası (docs/ASISTAN-ISLEMLER.md § 1.21): bu kanal hafızaya yazmaz ve hafızayı okumaz
   "hafiza_ekle",
   "islem_rehberi",

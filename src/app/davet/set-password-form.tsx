@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 
-import { catchingFormAction } from "@/components/ui/action-error";
+import { catchingFormAction, type KapaliDurum } from "@/components/ui/action-error";
 import { PasswordInput } from "@/components/ui/password-input";
 import "@/lib/auth-metin";
 import { cozHata } from "@/lib/dil/hata";
@@ -36,7 +36,7 @@ const input = authInput;
 export function SetPasswordForm({ token, name, email, kind, until }: { token: string; name: string; email: string; kind: "invite" | "reset"; until: string }) {
   const m = useMetin(girisMetin);
   const dil = useDil();
-  const [state, action, pending] = useActionState<SetPasswordState, FormData>(submitNewPassword, {});
+  const [state, action, pending] = useActionState<SetPasswordState & KapaliDurum, FormData>(submitNewPassword, {});
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [show, setShow] = useState(false);
@@ -146,7 +146,7 @@ export function SetPasswordForm({ token, name, email, kind, until }: { token: st
       </div>
 
       {state.error ? (
-        <AuthError>{state.error}</AuthError>
+        <AuthError kapali={state.kapali}>{state.error}</AuthError>
       ) : null}
 
       <button

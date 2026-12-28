@@ -4,6 +4,33 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.188.0 (28 Aralık 2026)
+
+- Tuzla'ya ileri tarihli yazılan fiyat, menüsünü yalnız panelden alan kasaya önceden bildirilir ve tam saatinde geçer; o sırada siteye ulaşılamasa da kasa yeni fiyatla satar.
+- Bir ürünün site bağlantısı kaldırılınca ya da ürün sitede silinince Tuzla'nın ileri tarihli fiyatı artık kaybolmaz: panelde kalır, saati gelince uygulanır ve onay penceresinde yazar.
+- Bağlantısı kaldırılmış üründe sonradan yazdığınız fiyat geçerli olur; eski plan onun üstüne çıkmaz. İki boylu üründe planın kalması için önce L'nin bağlantısını kaldırın.
+
+## 0.187.2 (28 Aralık 2026)
+
+- Yabancı para birimli şubede, adıyla açılan tedarikçi sayfasındaki şube düğmeleri artık "Sayfa bulunamadı" yerine tedarikçiyi açar.
+- Bugün ekranında iş sayısı çok olunca sayfa telefonda yana taşmaz.
+- Yardım sayfası açılırken Hata kaydı'na yersiz hata yazılmaz; sayfa daha hafif açılır.
+
+## 0.187.1 (28 Aralık 2026)
+
+- Panel veritabanına bağlanamadığında ekran artık nedenini söyler: aylık kullanım hakkı mı doldu, adrese mi ulaşılamıyor, çok mu bağlantı var. Giriş ekranı da söyler; kayıtlarınızın yerinde durduğunu yazar.
+- Bu ekran açık kaldıkça veritabanını kendiliğinden yoklar ve açılınca sayfayı geri getirir; yazdığınız adres silinmez.
+- Veritabanı kapalıyken kasaya artık "anahtar tanımlı değil" denmez; kasa bunun geçici olduğunu anlar ve gönderecekleri kuyrukta bekler.
+- Veritabanı kapalıyken QR menüde müşteri yalnız "Menü şu an açılamıyor" yazısını görür.
+
+## 0.187.0 (28 Aralık 2026)
+
+- Panel asistanı artık var olan hatırlatıcıyı da değiştirir, erteler ve kapatır; sabit giderden hatırlatıcı açar. "Kirayı 5'ine al" ya da "elektriği bir hafta ertele" demeniz yeter: eski ve yeni değeri yan yana gösterir, siz düğmeye basmadan hiçbir şey yazmaz.
+- Asistan faturanın vadesini erteler ya da yazar, kategorisini değiştirir, faturayı kontrol edildi sayar. Kategori değişince gelir-giderde hangi tutarın nereye geçeceğini önceden söyler.
+- Faturası gelmeyen kasadan alımı asistanla Aylık harcamalar'a yazabilir ya da listeden çıkarabilirsiniz.
+- Bu kartların çoğu bir saat içinde "Geri al" ile döner; dönemeyenlerde nereden düzelteceğiniz kartın üstünde yazar. Kayıt bu arada değiştiyse kart yazmaz, yenisini ister.
+- "Ödendi" kartının Geri al'ı, ödemeden sonra düzelttiğiniz tutarı ve notu artık silmez.
+
 ## 0.186.1 (27 Aralık 2026)
 
 - Yapay zekâ yanıt vermediğinde gün sonu fotoğrafındaki rakamları panel kendisi okur. Bu yedek okuma yayında çalışmıyordu; düzeltildi.

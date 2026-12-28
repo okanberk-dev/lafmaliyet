@@ -8,7 +8,7 @@ import { bugunMetin } from "@/lib/bugun-metin";
 import type { Dil } from "@/lib/dil";
 import { cn } from "@/lib/utils";
 
-import { TASK_BAR, TASK_STYLE, taskLabel } from "../task-style";
+import { TASK_STYLE, taskLabel, TaskStrip } from "../task-style";
 import { splitTasks, type DayTask } from "./logic";
 import { PhoneFoldBar, PhoneMore, type PhoneFold } from "./phone-more";
 
@@ -50,11 +50,7 @@ export function TodayTasks({ tasks, admin, dil = "tr" }: { tasks: DayTask[]; adm
         meta={
           tasks.length ? (
             <>
-              <span aria-hidden="true" className="flex gap-1">
-                {tasks.map((t) => (
-                  <span key={t.key} className={cn("h-1.5 w-3.5 rounded-full", TASK_BAR[t.status])} />
-                ))}
-              </span>
+              <TaskStrip tasks={tasks} />
               <span className="font-medium whitespace-nowrap text-ink tabular">
                 {m.tamam2(done.length, tasks.length)}
               </span>

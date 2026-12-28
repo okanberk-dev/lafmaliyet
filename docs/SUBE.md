@@ -1197,8 +1197,8 @@ verisi `branchSettingView`, `src/server/branch-settings-view.ts`, gizli alan de�
   iki şubenin anahtarı aynı olamaz, ortamdaki anahtar yalnız Marina'nın ve yalnız Marina'nın saklanan anahtarı yokken.
   Anahtarlar önbellekli (kayıtta düşer; önbellek ön süzgeç: imza tutunca anahtarlar veritabanından yeniden okunur,
   döndürülen eski anahtar başka sunucu örneğinde de hemen geçmez, [ASILPOS.md](ASILPOS.md); veritabanı okunamazsa uç
-  503), tarayıcıya, işlem geçmişine ve yedeğe gitmez. Kaydetme ve silme asıl yöneticinin parolasıyla, yalnız Yönetim
-  konsolunda (anahtar gün sonu yazımlarının güven kökü). Asil yönetim panelinde kart kasası AsilPOS olan ya da AsilPOS kurulumu
+  500 `server_error`, 503 `not_configured` yalnız anahtar yokken), tarayıcıya, işlem geçmişine ve yedeğe gitmez.
+  Kaydetme ve silme asıl yöneticinin parolasıyla, yalnız Yönetim konsolunda (anahtar gün sonu yazımlarının güven kökü). Asil yönetim panelinde kart kasası AsilPOS olan ya da AsilPOS kurulumu
   yapılmış şubede durumu ve geçiş gününü gösterir, alan ve düğme yerine "Bu iş Yönetim konsolunda yapılır". Ayarlar ›
   AsilPOS anahtarın nereden okunduğunu yazar, şube sayfasına bağlanır. Kasa kaynağı başka şubeye geçerse eski şubede
   kalan anahtar konsoldaki şube sayfasından silinir ("Eski AsilPOS anahtarı").

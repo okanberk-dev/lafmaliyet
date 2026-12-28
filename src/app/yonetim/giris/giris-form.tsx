@@ -9,7 +9,7 @@ import { girisMetin } from "@/app/giris/giris-metin";
 import { CodeStep } from "@/app/giris/login-form";
 import { useMetin } from "@/components/dil/dil-saglayici";
 import { DilAlanlari } from "@/components/dil/dil-secimi";
-import { catchingFormAction } from "@/components/ui/action-error";
+import { catchingFormAction, type KapaliDurum } from "@/components/ui/action-error";
 import { Notice } from "@/components/ui/notice";
 import { PAROLA_YENILENDI } from "@/lib/yonetim-host";
 import { yonetimGirisAction, yonetimKodAction, yonetimKodVazgecAction, type YonetimGirisState } from "@/server/actions/yonetim-giris";
@@ -29,7 +29,7 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
   const params = useSearchParams();
   const expired = params.get("oturum") === "bitti";
   const yenilendi = params.get("parola") === PAROLA_YENILENDI;
-  const [state, action, pending] = useActionState<YonetimGirisState, FormData>(giris, {});
+  const [state, action, pending] = useActionState<YonetimGirisState & KapaliDurum, FormData>(giris, {});
   // Kod adımından "Geri" denince aynı sonuç yeniden kod adımı açmasın
   const [left, setLeft] = useState<YonetimGirisState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
             />
             <FloatingPasswordField id="yonetim-password" label={m.parola} name="password" autoComplete="current-password" autoFocus={Boolean(state.email)} required />
             {error ? (
-              <AuthError>
+              <AuthError kapali={left === state ? undefined : state.kapali}>
                 {error}
                 {state.kurulum && left !== state ? (
                   <>
