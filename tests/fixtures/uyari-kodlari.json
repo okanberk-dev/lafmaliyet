@@ -1,25 +1,140 @@
 {
-  "P-101": "Panel veritabanına ulaşamıyor: aylık kullanım hakkı doldu",
-  "P-102": "Panelin veritabanı şu an çok yoğun",
-  "P-103": "Panel veritabanına ulaşamıyor: giriş bilgisi kabul edilmedi",
-  "P-104": "Panel veritabanına ulaşamıyor: adresinde yanıt veren yok",
-  "P-105": "Panel veritabanına ulaşamıyor: güvenli bağlantı kurulamadı",
-  "P-106": "Panel veritabanına ulaşamıyor: adresi tanımlı değil",
-  "P-107": "Panelin veritabanı zamanında yanıt vermedi",
-  "P-108": "Panelin veritabanı bağlantıyı kabul etmedi",
-  "P-109": "Panelin veritabanında yer kalmadı",
-  "P-110": "İşlem çok uzun sürdü ve durduruldu",
-  "P-111": "Panelin veritabanı henüz yeni sürüme geçmedi",
-  "P-112": "Panel yeni sunucusuna taşınıyor",
-  "P-201": "Bu cihazda internet yok",
-  "P-202": "Panelden yanıt gelmedi",
-  "P-203": "Panel zamanında yanıt vermedi",
-  "P-204": "Açık sekme panelin eski sürümünde kaldı",
-  "P-301": "Aynı ad, numara ya da günle bir kayıt zaten var",
-  "P-302": "Kayıt başka yerlerde kullanıldığı için silinemiyor",
-  "P-303": "Seçilen bir kayıt bu arada silinmiş",
-  "P-304": "Aynı kaydı o anda başka bir işlem de değiştiriyordu",
-  "P-401": "Dosya hazırlanamadı",
-  "P-900": "Panelin içinde tanınmayan bir sorun oldu",
-  "P-901": "Ekran çizilirken tanınmayan bir sorun oldu"
+  "P-101": {
+    "tr": "Panel veritabanına ulaşamıyor: aylık kullanım hakkı doldu",
+    "en": "The panel can’t reach its database: monthly quota used up",
+    "neden": "Veritabanı hizmetinin aylık kullanım hakkı bitti; hak yenilenene kadar panel kayıt okuyamaz ve yazamaz.",
+    "yap": "Panelin sahibi planı yükseltsin ya da yeni dönemi bekleyin; önceki kayıtlar duruyor."
+  },
+  "P-102": {
+    "tr": "Panelin veritabanı şu an çok yoğun",
+    "en": "The panel’s database is very busy right now",
+    "neden": "Aynı anda çok fazla bağlantı var; veritabanı yenisini kabul etmiyor.",
+    "yap": "Bir iki dakika bekleyip sayfayı yenileyin; sık oluyorsa panelin sahibine haber verin."
+  },
+  "P-103": {
+    "tr": "Panel veritabanına ulaşamıyor: giriş bilgisi kabul edilmedi",
+    "en": "The panel can’t reach its database: sign-in refused",
+    "neden": "Veritabanı panelin kullanıcı adını, parolasını ya da veritabanı adını kabul etmiyor.",
+    "yap": "Panelin sahibine haber verin; panelin veritabanı ayarı düzeltilmeli."
+  },
+  "P-104": {
+    "tr": "Panel veritabanına ulaşamıyor: adresinde yanıt veren yok",
+    "en": "The panel can’t reach its database: nothing answers there",
+    "neden": "Veritabanının kayıtlı adresi bulunamadı ya da orada çalışan bir sunucu yok.",
+    "yap": "Birkaç dakika bekleyin; açılmazsa panelin sahibine haber verin."
+  },
+  "P-105": {
+    "tr": "Panel veritabanına ulaşamıyor: güvenli bağlantı kurulamadı",
+    "en": "The panel can’t reach its database: no secure connection",
+    "neden": "Veritabanının sertifikası doğrulanamadı; panel güvenli olmayan bağlantıyı kullanmaz.",
+    "yap": "Panelin sahibine haber verin; bağlantı ayarı ya da sertifika düzeltilmeli."
+  },
+  "P-106": {
+    "tr": "Panel veritabanına ulaşamıyor: adresi tanımlı değil",
+    "en": "The panel can’t reach its database: no address set",
+    "neden": "Panelin ayarlarında veritabanının adresi yok ya da okunamıyor.",
+    "yap": "Panelin sahibine haber verin; panelin kurulum ayarı tamamlanmalı."
+  },
+  "P-107": {
+    "tr": "Panelin veritabanı zamanında yanıt vermedi",
+    "en": "The panel’s database didn’t answer in time",
+    "neden": "Bağlantı kuruldu ya da kurulmak üzereydi ama yanıt gelmedi; son işlem yapılmış da olabilir.",
+    "yap": "Sayfayı yenileyip kaydın yapılıp yapılmadığına bakın, yoksa yeniden deneyin."
+  },
+  "P-108": {
+    "tr": "Panelin veritabanı bağlantıyı kabul etmedi",
+    "en": "The panel’s database refused the connection",
+    "neden": "Veritabanı yeniden başlıyor ya da kısa süre bağlantı almıyor; son işlem yapılmış da olabilir.",
+    "yap": "Birkaç dakika sonra sayfayı yenileyip kaydın yapılıp yapılmadığına bakın."
+  },
+  "P-109": {
+    "tr": "Panelin veritabanında yer kalmadı",
+    "en": "The panel’s database is full",
+    "neden": "Veritabanının diski dolu; yeni kayıt girilemiyor, eski kayıtlar okunuyor.",
+    "yap": "Panelin sahibine haber verin; yer açılana kadar yeni kayıt girilemez."
+  },
+  "P-110": {
+    "tr": "İşlem çok uzun sürdü ve durduruldu",
+    "en": "This took too long and was stopped",
+    "neden": "İş kendisine tanınan süreyi aştı; bir bölümü yapılmış olabilir.",
+    "yap": "Sayfayı yenileyip bakın; daha küçük parçayla (daha kısa dönem, daha az satır) yeniden deneyin."
+  },
+  "P-111": {
+    "tr": "Panelin veritabanı henüz yeni sürüme geçmedi",
+    "en": "The panel’s database isn’t on the new version yet",
+    "neden": "Panel güncellendi ama veritabanındaki tablolar eski sürümde kaldı.",
+    "yap": "Birkaç dakika sonra yeniden deneyin; sürerse panelin sahibine haber verin."
+  },
+  "P-112": {
+    "tr": "Panel yeni sunucusuna taşınıyor",
+    "en": "The panel is moving to its new server",
+    "neden": "Taşınma bitene kadar kayıtlar yalnız okunur: ekranlar açılır, yeni kayıt yazılamaz.",
+    "yap": "Birkaç dakika sonra sayfayı yenileyip yeniden deneyin; bir saatten uzun sürerse panelin sahibine haber verin."
+  },
+  "P-201": {
+    "tr": "Bu cihazda internet yok",
+    "en": "This device is offline",
+    "neden": "İstek cihazdan hiç çıkmadı; panelde hiçbir şey değişmedi.",
+    "yap": "Cihazın internetini açıp aynı işi yeniden yapın."
+  },
+  "P-202": {
+    "tr": "Panelden yanıt gelmedi",
+    "en": "No answer from the panel",
+    "neden": "İstek yolda kaldı ya da yanıtı kayboldu; panel işi yapmış da olabilir.",
+    "yap": "Yeniden girmeden önce sayfayı yenileyip kaydın yapılıp yapılmadığına bakın."
+  },
+  "P-203": {
+    "tr": "Panel zamanında yanıt vermedi",
+    "en": "The panel didn’t answer in time",
+    "neden": "Panel yanıt veremeden süre doldu; iş yapılmış da olabilir.",
+    "yap": "Sayfayı yenileyip bakın, sonra yeniden deneyin; yavaşlık sürerse panelin sahibine haber verin."
+  },
+  "P-204": {
+    "tr": "Açık sekme panelin eski sürümünde kaldı",
+    "en": "This tab is on an old version of the panel",
+    "neden": "Panel güncellendi, bu sekme güncellemeden önce açılmıştı.",
+    "yap": "Sayfayı yenileyin, sonra aynı işi yeniden yapın."
+  },
+  "P-301": {
+    "tr": "Aynı ad, numara ya da günle bir kayıt zaten var",
+    "en": "A record with the same name, number or day already exists",
+    "neden": "Panel aynı adın, numaranın, günün ya da fotoğrafın iki kayda girilmesine izin vermiyor.",
+    "yap": "Var olan kaydı bulup düzenleyin ya da başka bir ad veya fotoğraf kullanın."
+  },
+  "P-302": {
+    "tr": "Kayıt başka yerlerde kullanıldığı için silinemiyor",
+    "en": "The record can’t be deleted because it is used elsewhere",
+    "neden": "Silmek istediğiniz kayda bağlı başka kayıtlar var.",
+    "yap": "Önce onu kullanan kayıtları değiştirin ya da silmek yerine pasif yapın."
+  },
+  "P-303": {
+    "tr": "Seçilen bir kayıt bu arada silinmiş",
+    "en": "Something you selected has been deleted since",
+    "neden": "Formda seçtiğiniz ürün, tedarikçi ya da kişi başka bir ekranda silinmiş.",
+    "yap": "Sayfayı yenileyip yeniden seçin."
+  },
+  "P-304": {
+    "tr": "Aynı kaydı o anda başka bir işlem de değiştiriyordu",
+    "en": "Something else was changing the same record",
+    "neden": "İki işlem aynı kayda aynı anda yazmak istedi, panel birini geri çevirdi.",
+    "yap": "Birkaç saniye sonra yeniden deneyin."
+  },
+  "P-401": {
+    "tr": "Dosya hazırlanamadı",
+    "en": "The file couldn’t be prepared",
+    "neden": "İndirilecek dosya hazırlanırken panel ya da veritabanı durdu; nedeni cümlede yazar.",
+    "yap": "Yeniden deneyin; yine olursa daha kısa dönem seçin ve kodu geliştiriciye gönderin."
+  },
+  "P-900": {
+    "tr": "Panelin içinde tanınmayan bir sorun oldu",
+    "en": "Something the panel doesn’t recognise failed",
+    "neden": "Panel bu hatanın nedenini tanımıyor; ayrıntısı kayıt numarasıyla Ayarlar › Hata kaydı'nda aranır.",
+    "yap": "Sayfayı yenileyip kaydın yapılıp yapılmadığına bakın; yine olursa Kopyala'ya dokunup geliştiriciye gönderin."
+  },
+  "P-901": {
+    "tr": "Ekran çizilirken tanınmayan bir sorun oldu",
+    "en": "Something unrecognised failed while drawing the screen",
+    "neden": "Hata panelin sunucusunda değil, bu cihazdaki ekranda oluştu.",
+    "yap": "Sayfayı yenileyin; yine olursa Kopyala'ya dokunup geliştiriciye gönderin."
+  }
 }

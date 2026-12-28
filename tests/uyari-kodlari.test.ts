@@ -67,15 +67,48 @@ test("bildirimin cümlesi kod hariç 160 harfi, iki cümleyi geçmez; kod en son
     }
 });
 
-test("verilmiş kod silinmez, başlığı değişmez (yeni kod kayda eklenir, kullanılmayan emekli olur)", () => {
-  const kayit = JSON.parse(oku("tests/fixtures/uyari-kodlari.json")) as Record<string, string>;
-  const simdi = { ...Object.fromEntries(KODLARIN.map((k) => [k, uyariMetin.tr.kod[k].baslik])), ...EMEKLI_KODLAR };
-  for (const [kod, baslik] of Object.entries(kayit)) {
-    assert.ok(kod in simdi, `${kod} listeden silinmiş: silmeyin, EMEKLI_KODLAR'a taşıyın`);
-    assert.equal((simdi as Record<string, string>)[kod], baslik, `${kod}: başlık değişmiş; kod başka anlama verilmez, yeni kod açın`);
+/** Verilmiş kodun kaydı: iki dilde başlığı, Türkçe anlamı ve ne yapılacağı */
+interface KodKaydi {
+  tr: string;
+  en: string;
+  neden: string;
+  yap: string;
+}
+const bugunku = (): Record<string, KodKaydi> =>
+  Object.fromEntries(KODLARIN.map((k) => [k, { tr: uyariMetin.tr.kod[k].baslik, en: uyariMetin.en.kod[k].baslik, neden: uyariMetin.tr.kod[k].neden, yap: uyariMetin.tr.kod[k].yap }]));
+
+/** Kayıtla bugünkü liste arasındaki izin verilmeyen farklar; emekli kodun yalnız Türkçe başlığı kalır */
+function kodFarklari(kayit: Record<string, KodKaydi>, simdi: Record<string, KodKaydi>, emekli: Record<string, string>): string[] {
+  const sorun: string[] = [];
+  for (const [kod, eski] of Object.entries(kayit)) {
+    if (kod in emekli) {
+      if (emekli[kod] !== eski.tr) sorun.push(`${kod}: emekli kodun başlığı değişmiş`);
+      if (kod in simdi) sorun.push(`${kod} hem listede hem emekli`);
+      continue;
+    }
+    const yeni = simdi[kod];
+    if (!yeni) {
+      sorun.push(`${kod} listeden silinmiş: silmeyin, EMEKLI_KODLAR'a taşıyın`);
+      continue;
+    }
+    for (const alan of ["tr", "en", "neden", "yap"] as const)
+      if (yeni[alan] !== eski[alan]) sorun.push(`${kod} ${alan} değişmiş: kod başka anlama verilmez, yeni anlam için yeni kod açın. Yalnız sözü düzelttiyseniz tests/fixtures/uyari-kodlari.json'daki kaydını da düzeltin`);
   }
-  for (const kod of Object.keys(simdi)) assert.ok(kod in kayit, `yeni kod ${kod}: tests/fixtures/uyari-kodlari.json'a başlığıyla ekleyin`);
-  for (const kod of KODLARIN) assert.ok(!(kod in EMEKLI_KODLAR), `${kod} hem listede hem emekli`);
+  for (const kod of [...Object.keys(simdi), ...Object.keys(emekli)]) if (!(kod in kayit)) sorun.push(`yeni kod ${kod}: tests/fixtures/uyari-kodlari.json'a başlığı ve anlamıyla ekleyin`);
+  return sorun;
+}
+
+test("verilmiş kod silinmez, başka anlama verilmez: iki dilde başlığı ve anlamı kayıtlı (yeni kod kayda eklenir, kullanılmayan emekli olur)", () => {
+  const kayit = JSON.parse(oku("tests/fixtures/uyari-kodlari.json")) as Record<string, KodKaydi>;
+  assert.deepEqual(kodFarklari(kayit, bugunku(), EMEKLI_KODLAR), []);
+  // Kaydın kendisi sınanır: anlamı, ne yapılacağı ya da yalnız İngilizce başlığı değişen, silinen ve eklenen kod yakalanır
+  const degisen = (alanlar: Partial<KodKaydi>) => ({ ...bugunku(), "P-109": { ...bugunku()["P-109"], ...alanlar } });
+  for (const alanlar of [{ neden: "Yazıcıda kâğıt bitti." }, { yap: "Kâğıt takın." }, { en: "The printer is out of paper" }, { tr: "Yazıcıda kâğıt bitti" }]) assert.equal(kodFarklari(kayit, degisen(alanlar), {}).length, 1, JSON.stringify(alanlar));
+  const eksik = bugunku();
+  delete eksik["P-109"];
+  assert.equal(kodFarklari(kayit, eksik, {}).length, 1);
+  assert.deepEqual(kodFarklari(kayit, eksik, { "P-109": kayit["P-109"].tr }), []);
+  assert.equal(kodFarklari(kayit, { ...bugunku(), "P-199": kayit["P-109"] }, {}).length, 1);
 });
 
 test("belge: docs/UYARILAR.md listeden üretilmiş ve güncel (npm run asistan:bilgi)", () => {
