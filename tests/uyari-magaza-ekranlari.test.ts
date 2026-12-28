@@ -15,7 +15,7 @@ import { toast } from "sonner";
 
 import type { SubeDili } from "../src/lib/sube-tipi";
 
-import { sahne, sahteOrtam, turAdi, yazi, type Sahne, type SahteOrtam } from "./helpers/kanca-sahnesi";
+import { sahne, sahteOrtam, turAdi, type Sahne, type SahteOrtam } from "./helpers/kanca-sahnesi";
 import { yazmaHatalari } from "./helpers/magaza-yazma-tarama";
 
 const require = createRequire(import.meta.url);
