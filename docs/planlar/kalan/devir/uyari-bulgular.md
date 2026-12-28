@@ -246,3 +246,34 @@ GitHub checks of the till branch at interim commit 9547be9d (all must be green b
 - **`GET /api/cash/open-orders` answers 500 (K-900)** on every device, so the day-end window (`/kasa?gunsonu=1`: harcama-ekle, hepsini-kapat, pencere) is broken. Live main has no such error: it comes from this branch.
 - `GET /api/okc/para-uyarilari` answers 403 in shop mode for till, manager and second till ("perakende · beklet"): the screen asks without the permission, or the permission is too narrow.
 - Type error in `src/components/ParaUyarisi.tsx:42` (`tutar: null` against `ParaUyarisiDTO`).
+
+## Till builder: money findings and the failing checks above fixed (needs a separate second look before merging)
+
+All money findings, both CI faults (403 and picture test) and the three GitHub faults are fixed in (work folder) kasa-yayin. İ7–İ17 and most of P8 stay open. The folder compiles; nothing is committed. Take the whole working tree, including the untracked server/lib/tek-islem.ts, server/okc/cihaz-metni.ts and tests/uyari-para-akis.test.ts.
+
+**Fixed**
+- **P1, İ5, İ6 (second basket):** unresolved sends (K-303) and payments (K-306) are kept per bill outside the payment window, in memory only. The id changes only once the result has been handled. A result missed offline is picked up from the receipt list. New e2e sequence, whole and part bill on till PC and phone: one basket each, "Ödeme alındı" / "Adisyon kapandı" shown.
+- **P7:** another payment type during K-303 first asks "Cihaz bu parayı almış olabilir".
+- **P2:** K-302 closes itself for good once the gap is paid.
+- **P3, P4, İ1–İ3 (K-301):** while open, payment, sending, discount, comp, void, cancel, merge and item transfer give 409 `okc_alindi`. "Anladım" asks once; then the amount can only be entered with "Başka yoldan aldım: ₺…". Closed bills and staff get their own sentences. I added 409 `okc_elle`: the bill cannot shrink before that amount is entered. Moving tables stays free.
+- **İ4:** K-301 comes first; "n para uyarısı daha" opens the list.
+- **P5, P6, P9:** done. "Kaydedilmedi" is sent only by routes whose whole write is one transaction (`tekIslem`); bulk close, device sends and platform routes never send it.
+- **GitHub 1 (open-orders 500):** the interim commit caught a half-written file (`elleToplami` used without its import). It now answers 200; test added.
+- **GitHub 2 (403):** the strip does not ask when the fiscal module is off, unless a warning is still open.
+- **GitHub 3 (type error):** gone. The picture test now waits for the start-up screen.
+
+**Test results**
+- Type check passes. Last runs of the touched tests: node 157 passed, sqljs 86 passed and 3 skipped.
+- An earlier run of 78 server test files had 9 failures; all 9 pass now, but I did not repeat the full set.
+- All 11 warning e2e steps passed at least once, on a dev server. `uyari-para-akis` had 15 failures before the fix; I did not run the new Wi-Fi e2e against the old code.
+- **Not run:** build, e2e `perakende` and `akis`, demo, whole suites. The 403 fix is proven only by a unit test of its rule, so check `perakende` on GitHub.
+
+**Open**
+- `src/lib/kasa-asistan.ts:441`: the assistant sends to the device without a request id, so a lost reply there is not protected like P1. Do this first.
+- P8, `src/lib/uyari-sinifi.ts:38`: K-201 after a write does not yet say the work may have been done.
+- İ7 `src/lib/toastStore.ts`; İ8, İ9 `src/pages/HelpPage.tsx`, `src/components/SonUyarilar.tsx`; İ10, İ17 `tests/uyari-tarama.ts`, `tests/uyari-kalan.ts`; İ11 `src/lib/son-uyarilar.ts`; İ12–İ16 `shared/uyari-kodlari.ts`, `shared/dil/tr.ts`, `shared/dil/en.ts`.
+- K-303 and K-306 have no "Anladım"; they end when "Yeniden dene" gets the result. docs/04-YAZARKASA.md and DESIGN.md are not updated.
+
+**Try in the store:** with the real device, cut Wi-Fi after sending, pay, reconnect, tap once.
+
+CHANGELOG 0.136.0 lines on K-301 and dropped connections are corrected; docs/UYARILAR.md is regenerated.
