@@ -1693,7 +1693,9 @@ Açık onay kutusu işaretlenmeden Kaydet kapalıdır; gün yasaklanmaz, sunucu 
 - **İç depolar kapalıysa** sayı, Stok özeti'ndeki gibi toplamladır: iç depodaki adet ayrılmaz, açılamayacak bir transfer istenmez.
 - **Kasayı bekleyen belge:** Mağaza'nın stoğu 0'ken Mağaza'ya tamamlanmış depo transferi ya da mal kabul, bitmiş ya da onaylanmış Mağaza sayımı
   varsa pencere işi yeniden istemez; "Transfer #12 tamamlandı, kasanın uygulaması bekleniyor" der ve belgeyi yeni sekmede açar. Transferden sonra iç
-  depoda kalacak adet ayrıca yazılır. Stok hâlâ 0 olduğu için açık onay yine istenir. Kural Bugün ve Stok özeti'yle ortaktır ([MAGAZA-STOK.md › Mağaza'da
+  depoda kalacak adet ayrıca yazılır. İç depoya giren belge (mal kabul ya da iç deponun sayımı) yeriyle yazılır: "Mal kabul #13 (Arka depo)
+  tamamlandı, kasanın uygulaması bekleniyor. Kasa uygulayınca iç depoda 50 adet olacak: satıştan önce depo transferiyle Mağaza'ya taşıyın." Farkı
+  hesaplanan iç depo sayımının adedi bilinmez, onaydan sonra transfer istenir. Stok hâlâ 0 olduğu için açık onay yine istenir. Kural Bugün ve Stok özeti'yle ortaktır ([MAGAZA-STOK.md › Mağaza'da
   eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)).
 
 Kafede ve stoğu kapalı mağazada uyarı da sorgu da yoktur. Kural `src/lib/asilpos/gecis-stok.ts`, okuyan

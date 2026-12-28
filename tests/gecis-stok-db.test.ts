@@ -295,4 +295,43 @@ describe("geçiş günü ve mağazanın stoğu", { skip: !URL_ && "GECIS_STOK_TE
     await b.belgeyiTamamla(mudur, arada, o.db);
     assert.deepEqual([(await stok()).ozet?.magazaUrun, await bekleyen()], [0, undefined]);
   });
+
+  test("iç depoya mal kabul ve iç deponun sayımı kasayı beklerken: üç uyarı da belgeyi yeriyle söyler, yeniden mal kabul istemez; İç depolar kapalıyken okunmaz", async () => {
+    // Mağaza'da tabak −3, iç depoda hiç yok
+    kasa.oyna(null, urun[2], Date.now() + 1, -3);
+    await kasa.ozet();
+    assert.deepEqual((await ozetEkrani()).eksi, { urun: 1, depoda: 0 });
+
+    const kabul = await ac({ tur: "mal_kabul", kaynakTur: "duzeltme", not: "Deneme", depo });
+    const b = await okut(kabul, "ORN-G2", 50);
+    await b.belgeyiTamamla(mudur, kabul, o.db);
+    const belge = { id: kabul, tur: "mal_kabul", depo: "Arka depo" };
+    const beklenen = { urun: 1, depoda: 0, bekleyen: { belgeler: [belge], duzelen: 0, depoyaGelen: 1 } };
+    assert.deepEqual((await ozetEkrani()).eksi, beklenen);
+    const { an, ...eksi } = (await kart(mudur))!.gun.eksi!;
+    assert.ok(an);
+    assert.deepEqual(eksi, beklenen);
+    const g = await stok();
+    assert.deepEqual([g.ozet?.magazaUrun, g.ozet?.depoAdet, g.bekleyen?.belgeler, g.bekleyen?.depoda], [0, 8, [belge], 58]);
+    assert.equal(new URL(g.bekleyen!.adres).pathname, `/panel/magaza/mal-kabul/${kabul}`);
+
+    await icDepolar(false);
+    assert.deepEqual((await ozetEkrani()).eksi, { urun: 1, depoda: 0 }, "yer ayrılmaz: bugünkü gibi");
+    await icDepolar(true);
+
+    assert.equal(await kasa.uygula(kabul), "uygulandi");
+    await kasa.ozet();
+    assert.deepEqual((await ozetEkrani()).eksi, { urun: 1, depoda: 1 }, "şimdi iç depoda: transfer");
+    assert.equal("bekleyen" in (await stok()), false);
+
+    const sayim = await ac({ tur: "sayim", kapsam: "tam", depo });
+    await okut(sayim, "ORN-G1", 2);
+    await b.sayimiBitir(mudur, sayim, o.db);
+    const hesapta = await stok();
+    assert.deepEqual([hesapta.bekleyen?.belgeler, hesapta.bekleyen?.depoda], [[{ id: sayim, tur: "sayim", depo: "Arka depo", hesapta: true }], 58]);
+    await kasa.sonuc(sayim);
+    await b.sayimiOnayla(mudur, sayim, { sayilmayanlar: "degistirme" }, o.db);
+    const onayli = await stok();
+    assert.deepEqual([onayli.bekleyen?.belgeler, onayli.bekleyen?.depoda], [[{ id: sayim, tur: "sayim", depo: "Arka depo" }], 60]);
+  });
 });

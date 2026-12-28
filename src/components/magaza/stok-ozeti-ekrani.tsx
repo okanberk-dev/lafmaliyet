@@ -160,7 +160,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
         <div className="flex flex-col gap-2" data-eksi-uyarisi={veri.eksi.urun}>
           <Uyari ton="warn">
             {veri.eksi.bekleyen
-              ? m.eksiBekleyen(veri.eksi.urun, bekleyenCumlesi(veri.eksi.bekleyen.belgeler, b.dil), veri.eksi.urun - veri.eksi.bekleyen.duzelen, veri.eksi.depoda)
+              ? m.eksiBekleyen(veri.eksi.urun, bekleyenCumlesi(veri.eksi.bekleyen.belgeler, b.dil), veri.eksi.urun - veri.eksi.bekleyen.duzelen, veri.eksi.depoda, veri.eksi.bekleyen.depoyaGelen)
               : m.eksiUyarisi(veri.eksi.urun, veri.eksi.depoda)}
           </Uyari>
           <div className="flex flex-wrap gap-2">

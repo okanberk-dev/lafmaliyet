@@ -9,7 +9,7 @@ import { createElement } from "react";
 
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
-import { bekleyenCumlesi, bekleyenYolu, type BekleyenGiris } from "../src/lib/perakende/bekleyen-belge";
+import { bekleyenCumlesi, bekleyenYolu, type BekleyenBelge, type BekleyenGiris } from "../src/lib/perakende/bekleyen-belge";
 import { magazaEksi, type MagazaEksi } from "../src/lib/perakende/magaza-eksi";
 import { MAGAZA_EKSI_YOLU, MAGAZA_STOK_YOLU } from "../src/lib/perakende/magaza-ekranlari";
 import { magazaGunuSatirlari, type MagazaGunu } from "../src/lib/perakende/magaza-gunu";
@@ -57,6 +57,42 @@ test("kasanın uygulamasını bekleyen belge: karşıladığı ürüne yeniden t
   // Stoğu azaltan fark ürünü düzeltmez
   assert.deepEqual(magazaEksi([[1, -1]], null, [{ id: 14, tur: "sayim", girenler: [[1, -2]] }]), { urun: 1, depoda: 0 });
   assert.equal(magazaEksi([[1, 5]], null, [T12]), null, "eksi yoksa bekleyen belge haber değildir");
+});
+
+const D13: BekleyenGiris = { id: 13, tur: "mal_kabul", depo: "Arka depo", girenler: [[1, 50]] };
+
+test("iç depoya giren bekleyen belge: Mağaza'yı düzeltmez, adedi iç depoya sayılır; ürün için yeniden mal kabul istenmez", () => {
+  const belge = { id: 13, tur: "mal_kabul" as const, depo: "Arka depo" };
+  // Mağaza −3, iç depo boş, iç depoya 50 geliyor: şimdi transfer edilecek mal yok (depoda 0)
+  assert.deepEqual(magazaEksi([[1, -3]], [], [D13]), { urun: 1, depoda: 0, bekleyen: { belgeler: [belge], duzelen: 0, depoyaGelen: 1 } });
+  // İki eksi üründen biri belgede
+  assert.deepEqual(magazaEksi([[1, -3], [2, -1]], [], [D13]), { urun: 2, depoda: 0, bekleyen: { belgeler: [belge], duzelen: 0, depoyaGelen: 1 } });
+  // İç depodan 10 çıkacak, 30 girecek; Mağaza ondan sonra da −4
+  assert.deepEqual(magazaEksi([[1, -14]], [], [{ ...T12, girenler: [[1, 10]] }, { ...D13, girenler: [[1, 30]] }]), {
+    urun: 1,
+    depoda: 0,
+    bekleyen: { belgeler: [{ id: 12, tur: "transfer" }, belge], duzelen: 0, depoyaGelen: 1 },
+  });
+  // Bekleyen transfer Mağaza'yı düzeltiyorsa iç depoya giren haber değildir
+  assert.deepEqual(magazaEksi([[1, 17]], [[7, 1, 18]], [T12, D13]), { urun: 1, depoda: 0, bekleyen: { belgeler: [{ id: 12, tur: "transfer" }], duzelen: 1 } });
+  // İç depoda şimdi de varsa çaresi bugünkü transferdir
+  assert.deepEqual(magazaEksi([[1, 1]], [[7, 1, 4]], [D13]), { urun: 1, depoda: 1 });
+  // İç deponun onaylı sayımı: fazlası girer; malın orada olmadığını söylüyorsa transfer önerilmez
+  assert.deepEqual(magazaEksi([[1, -3]], [], [{ id: 14, tur: "sayim", depo: "Arka depo", girenler: [[1, 40]] }]), {
+    urun: 1,
+    depoda: 0,
+    bekleyen: { belgeler: [{ id: 14, tur: "sayim", depo: "Arka depo" }], duzelen: 0, depoyaGelen: 1 },
+  });
+  assert.deepEqual(magazaEksi([[1, 1]], [[7, 1, 4]], [{ id: 14, tur: "sayim", depo: "Arka depo", girenler: [[1, -4]] }]), { urun: 1, depoda: 0 });
+  assert.deepEqual(magazaEksi([[1, -3]], [], [{ id: 15, tur: "sayim", depo: "Arka depo", hesapta: true, girenler: [] }]), { urun: 1, depoda: 0 }, "adedi bilinmeyen sayım ürünle eşleşmez");
+});
+
+test("bekleyen belgenin cümlesi: iç deponun adıyla", () => {
+  assert.equal(bekleyenCumlesi([D13], "tr"), "Mal kabul #13 (Arka depo) tamamlandı, kasanın uygulaması bekleniyor");
+  assert.equal(bekleyenCumlesi([D13, { id: 16, tur: "mal_kabul" }], "tr"), "Mal kabul #13 (Arka depo), #16 tamamlandı, kasanın uygulaması bekleniyor");
+  assert.equal(bekleyenCumlesi([{ id: 15, tur: "sayim", depo: "Arka depo", hesapta: true }], "tr"), "Sayım #15 (Arka depo) bitirildi: kasa farkı hesaplayınca onay ister");
+  assert.equal(bekleyenCumlesi([D13], "en"), "Goods receipt #13 (Arka depo) is complete, waiting for the till to apply it");
+  assert.equal(bekleyenYolu([D13]), "/panel/magaza/mal-kabul/13");
 });
 
 test("bekleyen belgenin cümlesi ve adresi: numarasıyla; çok belge sayıyla, listesine", () => {
@@ -127,6 +163,21 @@ test("Bugün'ün satırı: bekleyen transfer karşılıyorsa transfer istenmez, 
   assert.match(satirOf({ urun: 3, depoda: 1, bekleyen: bekleyen(1, 12) }, "en").metin, /apply it; 1 item stays below zero after that and is in the stockroom: move it with a stock transfer$/);
 });
 
+const depoya = (depoyaGelen: number, duzelen = 0, ...once: BekleyenBelge[]) => ({ belgeler: [...once, { id: 13, tur: "mal_kabul" as const, depo: "Back room" }], duzelen, depoyaGelen });
+
+test("Bugün'ün satırı: iç depoya giren belge bekliyorsa transfer kasadan sonra; bağlantı eksi listesi", () => {
+  const hepsi = satirOf({ urun: 1, depoda: 0, bekleyen: depoya(1) }, "tr");
+  assert.equal(
+    hepsi.metin,
+    "Mağaza'da 1 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); mal kabul #13 (Back room) tamamlandı, kasanın uygulaması bekleniyor; kasa uygulayınca depo transferiyle taşıyın",
+  );
+  assert.equal(hepsi.href, MAGAZA_EKSI_YOLU, "belge uygulanınca da eksi kalır");
+  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(1) }, "tr").metin, /bekleniyor; kasa uygulayınca iç depoya girecek 1 ürünü depo transferiyle taşıyın$/);
+  assert.match(satirOf({ urun: 1, depoda: 0, bekleyen: depoya(1) }, "en").metin, /; goods receipt #13 \(Back room\) is complete, waiting for the till to apply it; after that, move it with a stock transfer$/);
+  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(2) }, "en").metin, /; after that, 2 items will be in the stockroom: move them with a stock transfer$/);
+  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(1) }, "en").metin, /; after that, 1 item will be in the stockroom: move it with a stock transfer$/);
+});
+
 const veri = (x: Partial<StokOzetiEkranVerisi> = {}): StokOzetiEkranVerisi => ({
   sube: { id: "ornek", name: "Örnek", country: "KE", currency: "KES" },
   ozet: { deneme: false, an: "2026-12-24T18:05:00.000Z", neden: "gun_sonu", gun: null, disarida: 0 },
@@ -178,7 +229,20 @@ test("Stok özeti: uyarı ‘Tümü’ görünümünde de çıkar; listeye ve de
   assert.match(kalan, /href="\/panel\/magaza\/depo-transferi\/12"[\s\S]*href="\/panel\/magaza\/depo-transferi"/);
   assert.match(metin(ciz(veri({ eksi: { urun: 3, depoda: 0, bekleyen: bekleyen(1, 12) } }))), /Ondan sonra da eksi kalan 2 ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın\./);
 
+  // Mal iç depoya giriyor: yeniden mal kabul istenmez; transfer düğmesi yok, mal henüz iç depoda değil
+  const depoyaGiren = ciz(veri({ eksi: { urun: 1, depoda: 0, bekleyen: depoya(1) } }));
+  assert.match(metin(depoyaGiren), /eksiye düştü\. Mal kabul #13 \(Back room\) tamamlandı, kasanın uygulaması bekleniyor\. Kasa uygulayınca depo transferiyle Mağaza'ya taşıyın\./);
+  assert.doesNotMatch(metin(depoyaGiren), /tamamlayın|sayın/);
+  assert.match(depoyaGiren, /href="\/panel\/magaza\/mal-kabul\/13"/);
+  assert.doesNotMatch(depoyaGiren, /href="\/panel\/magaza\/depo-transferi"/);
+  // Belgede olmayan ürüne çare yine yazılır
+  assert.match(metin(ciz(veri({ eksi: { urun: 2, depoda: 0, bekleyen: depoya(1) } }))), /Kasa uygulayınca iç depoya girecek 1 ürünü depo transferiyle Mağaza'ya taşıyın\. Kalan 1 ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın\./);
+
   for (const x of [
+    { urun: 1, depoda: 0, bekleyen: depoya(1) },
+    { urun: 3, depoda: 0, bekleyen: depoya(1) },
+    { urun: 4, depoda: 0, bekleyen: depoya(2, 1, { id: 12, tur: "transfer" }) },
+    { urun: 3, depoda: 1, bekleyen: depoya(2) },
     { urun: 1, depoda: 1 },
     { urun: 3, depoda: 2 },
     { urun: 3, depoda: 3 },
