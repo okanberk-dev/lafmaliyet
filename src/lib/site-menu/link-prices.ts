@@ -1,6 +1,8 @@
 import { money } from "@/lib/format";
-import { AYNA_ANA_SUBE, AYNA_YAN_AN_MS } from "@/lib/menu/site-aynasi";
-import { branchPriceAt, branchSlotFacts, effectiveText, type BranchPriceRule } from "@/lib/prices/branch";
+import type { Dil } from "@/lib/dil";
+import { AYNA_YAN_AN_MS } from "@/lib/menu/site-aynasi";
+import { branchPriceAt, branchSlotFacts, effectiveFromText, effectiveText, type BranchPriceRule } from "@/lib/prices/branch";
+import { planMetin } from "@/lib/site-menu/plan-metin";
 import { fromMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 
 /**
@@ -97,10 +99,11 @@ export interface SiteSide {
  * aynı fiyatı veriyorsa, ürün o yuvaya bağlanınca plan sitenin satırıyla yine uygulanır (bağlı kalemin şube fiyatı
  * sitenin satırlarının aynasıdır): "kalkar" ya da "uygulanmaz" denmez. Örnek: bağ kalkınca sitenin "yarın tabana dön"
  * planı panelde birleşme satırı oldu, ürün aynı kaleme yeniden bağlanıyor. "Taban" bağlandıktan sonra sitenin tabanıdır.
- * Ana şube (Tuzla) satır almaz (aynası yok): hiçbir zaman tutmaz. Döner: hedefler (`kalem:yuva`)
+ * Ana şubenin (Tuzla) satırı aynalanmaz ama tutar: sitedeki planı anı gelince tabana işler ve kasaya kopyadan gider
+ * (src/lib/menu/ana-sube-plani.ts). Yalnız ileri tarihli an sorulur, işlenmiş satırın öyle bir anı yoktur. Döner: hedefler
+ * (`kalem:yuva`)
  */
 export function siteKeepers(side: SiteSide, branch: string, at: string, intent: number | null): string[] {
-  if (branch === AYNA_ANA_SUBE) return [];
   const t = Date.parse(at);
   const out = new Set<string>();
   for (const r of side.rows) {
@@ -129,11 +132,11 @@ export function keptBySite(p: DroppedPlan, links: readonly { productId: number; 
 /** Bağlantının hedefi (`kalem:yuva`); yuva bilinmiyorsa null */
 export const linkTarget = (l: { siteMenuId: string; slot?: SiteMenuSlot | null }) => (l.slot ? `${l.siteMenuId}:${l.slot}` : null);
 
-const planPrice = (p: Pick<DroppedPlan, "priceMinor" | "priceMinorL" | "slot">) =>
+const planPrice = (p: Pick<DroppedPlan, "priceMinor" | "priceMinorL" | "slot">, dil: Dil) =>
   p.slot
-    ? `${p.slot} ${p.priceMinor === null ? "taban fiyata dönüş" : money(fromMinor(p.priceMinor))}`
+    ? `${p.slot} ${p.priceMinor === null ? planMetin(dil).tabanaDonus : money(fromMinor(p.priceMinor))}`
     : p.priceMinor === null
-      ? "taban fiyata dönüş"
+      ? planMetin(dil).tabanaDonus
       : p.priceMinorL > 0
         ? `M ${money(fromMinor(p.priceMinor))}, L ${money(fromMinor(p.priceMinorL))}`
         : money(fromMinor(p.priceMinor));
@@ -185,18 +188,18 @@ export function droppedPlansText(plans: readonly DroppedPlan[]): string | null {
 /**
  * "Bağlantıyı kaldır"da panelde kalan sitenin planı (sunucu: src/server/menu/sale-items.ts › sitePlansKeptOnUnlink,
  * adoptSitePlans): bağ kalkınca sitenin planladığı ileri tarihli şube fiyatları panelin satırı olur, günü gelince
- * uygulanır ve Fiyatlar'dan iptal edilebilir. Onay penceresi önceden, sonuç iletisi ve İşlem geçmişi sonra söyler; yoksa null
+ * uygulanır ve Fiyatlar'dan iptal edilebilir. Onay penceresi önceden, sonuç iletisi ve İşlem geçmişi sonra söyler; yoksa
+ * null. `dil`: ekranda okuyanın dili; geçmişin kaydı Türkçe
  */
-export function keptPlansText(plans: readonly Pick<DroppedPlan, "branchName" | "effectiveFrom" | "priceMinor" | "priceMinorL" | "slot">[]): string | null {
-  if (!plans.length) return null;
-  return `Sitede planlanmış ${plans.length} ileri tarihli şube fiyatı panelde kalır ve günü gelince uygulanır (${plansList(plans)}); istemezseniz Fiyatlar › Şube fiyatı'ndan iptal edin.`;
+export function keptPlansText(plans: readonly Pick<DroppedPlan, "branchName" | "effectiveFrom" | "priceMinor" | "priceMinorL" | "slot">[], dil: Dil = "tr"): string | null {
+  return plans.length ? planMetin(dil).kalir(plans.length, plansList(plans, dil)) : null;
 }
 
 /** "Marina: 7 Aralık 05:00 130 ₺; Tuzla: …" (şube adına, sonra ana göre) */
-function plansList(plans: readonly Pick<DroppedPlan, "branchName" | "effectiveFrom" | "priceMinor" | "priceMinorL" | "slot">[]): string {
+function plansList(plans: readonly Pick<DroppedPlan, "branchName" | "effectiveFrom" | "priceMinor" | "priceMinorL" | "slot">[], dil: Dil = "tr"): string {
   return [...plans]
     .sort((a, b) => a.branchName.localeCompare(b.branchName, "tr") || Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom))
-    .map((p) => `${p.branchName}: ${effectiveText(p.effectiveFrom)} ${planPrice(p)}`)
+    .map((p) => `${p.branchName}: ${dil === "tr" ? effectiveText(p.effectiveFrom) : effectiveFromText(p.effectiveFrom, dil)} ${planPrice(p, dil)}`)
     .join("; ");
 }
 

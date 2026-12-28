@@ -297,7 +297,7 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   adıyla açılır, **Değiştir** Marina'yla aynı penceredir. **Hemen** tabanı yazar (sitenin düz taban yazımı; panelde bağlı
   ürünlerin fiyatı, toplu değişikliğin yolundan, geçmişte "Tuzla fiyatı" başlığıyla); ileri bir an Tuzla satırı olarak
   siteye yazılır, anı gelince site tabana bir kez işler (`appliedAt`; işlenmiş satır panelde hesaba girmez, sonradan
-  elle yazılan taban onu ezer). Tuzla'da "Taban fiyata dön" yoktur. Site duyurmadıysa (eski site) Tuzla'da yalnız Hemen
+  elle yazılan taban onu ezer; bu kural sitenin sözleşmesidir, sitenin kodunda ayrıca denetlenmedi). Tuzla'da "Taban fiyata dön" yoktur. Site duyurmadıysa (eski site) Tuzla'da yalnız Hemen
   seçilir; Tuzla satırı gönderilmez. Satırın L'si 0 ise site tabanın L'sini korur (sitenin `homePriceWrite`'ı ve
   testi "L 0: tabanın L'si kalır").
   - **Etkilenen şubeler onaylanır** (kasanın Uzaktan ucuyla aynı kural, `homeFollowers`): Tuzla'nın değişen boyunda o
@@ -319,11 +319,19 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   - **Uyarılar:** ileri anlı Tuzla satırında yalnız L değişiyorsa M satırda bugünkü değeriyle taşınır (satırın M'si boş
     olamaz): arada M Hemen ile değişirse satırın anında eski M geri yazılır; pencere bunu söyler. Hemen seçiliyken anı
     gelmemiş Tuzla satırı varsa anı gelince yerine geçeceği söylenir.
-  - **Açık işler (GEÇİŞ'ten önce):** Tuzla'nın zamanlı satırları kasa aynasına (`mirrorSiteBranchPrices`, ana şube
-    hariç) girmez: panel kipindeki bir kasa, ör. kendi fiyatı olmayan Marina, yeni fiyatı site tabana işleyip panel
-    eşitleyince alır (fiyatını siteden alan kasada etkisi yok). Ürünün site bağı kaldırılınca Tuzla'nın planı öteki
-    şubelerinki gibi panele alınmaz. Uzaktan da Tuzla'ya ileri an yazar (0.60.0'dan beri); 422 `home_timed` yalnız site
-    `writes.homeBranchPrice` duyurmadıysa döner.
+  - **Panel kipindeki kasada** (28 Aralık 2026): Tuzla'nın ileri tarihli fiyatı menüsü yalnız panelden gelen kasaya
+    öteki şubelerin planı gibi önceden bildirilir ve tam anında geçer, o sırada siteye ulaşılamasa da
+    ([ASILPOS.md › Ana şubenin planı](ASILPOS.md#ana-şubenin-planı-28-aralık-2026)). Fiyatını siteden alan kasada
+    (`site`, `karma`) hiçbir şey değişmez. Panelin kendi ekranlarında ürünün fiyatı yine site işleyip panel eşitleyince
+    değişir; o arada Tuzla'ya "Hemen" yazılırsa site "bu arada değişti" der ve hiçbir şey yazılmaz: eşitleyip yeniden
+    denenir.
+  - **Bağ kalkınca** (28 Aralık 2026): ürünün bağlantısı kaldırılınca ya da kalem sitede silinince Tuzla'nın anı gelmemiş
+    planı öteki şubelerinki gibi panelde kalır ve söylenir ([SUBE.md](SUBE.md) › "Bağ kalkınca sitenin planı").
+  - Uzaktan da Tuzla'ya ileri an yazar (0.60.0'dan beri); 422 `home_timed` yalnız site `writes.homeBranchPrice`
+    duyurmadıysa döner.
+
+### Şubenin satırı, geçerlilik ve siteye yazım
+
 - **Şubenin fiyatı** sitede eklenen, silinmeyen bir satırdır: "25 Kas 05:00'ten Marina'da latte 205 / 225 ₺". Satır
   sonraki satırın anına dek geçerlidir; "Taban fiyata dön" satırı (`priceMinor: null`) şubeyi yeniden tabana bağlar.
   Anı gelmemiş satır **İptal** ile geri alınır; yürürlükteki satır geri alınmaz, yerine yeni satır yazılır. Panel
@@ -464,7 +472,7 @@ yazılmaz. Bir şubenin kendi fiyatını asistan yazmaz; Şube fiyatı sekmesini
 | `pos_stale` | Kasanın durumu şube başına (yukarıda): `branch_id` (şubeyle silinir), `product_id` (ürünle silinir), `stale_price`, `stale_since`; birincil anahtar (şube, ürün). Hesaplama modeli okumaz; yedeğe girer |
 | `pos_marks.branch_id` | İşaretin kasası (şubeler öncesi işaretler Tuzla'nın); şube silme sayımına girer |
 | `products.pos_stale_price`, `pos_stale_since` | ESKİ (göç 0079'a kadar kasanın durumu); okunmaz, yazılmaz, sonraki göçle kalkar |
-| `integration_state.menu_site_branch_prices` | Sitenin şube fiyatı satırları (`now`, `at`, `rows`), menü çekmesinde ve şube fiyatı yazımının yanıtıyla ([SITE-MENU.md](SITE-MENU.md)) |
+| `integration_state.menu_site_branch_prices` | Sitenin şube fiyatı satırları (`now`, `at`, `rows`, `home`), menü çekmesinde ve şube fiyatı yazımının yanıtıyla ([SITE-MENU.md](SITE-MENU.md)). `home`: site ana şubenin zamanlı satırını işliyor (`writes.homeBranchPrice`; alan yoksa hayır). Ana şube satırında `appliedAt` kopyada **"fiyatı panelin tabanında"** demektir: yalnız tabanı da getiren çekme ya da kabul edilen fiyat yazımı koyar |
 | `pos_daily_sales.list_prices` | AsilPOS gün sonu satırının liste fiyatları (`[{price, qty}]`, eski AsilPOS'ta null); migration `0077_sube_fiyati` |
 | `sale_items`, `products.sale_item_id` | Satış kalemi (kasada tek ürün, M ve L birlikte; [kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) §2.2). Taban fiyat `products.price`'ta kalır; migration `0105_satis_kalemi`, geri doldurma `0106_satis_kalemi_veri`. P1'de hiçbir ekran okumaz |
 | `sale_item_branch_prices` | Kalemin şube fiyatı (kuruş; satır eklenir, silinmez; `branchPriceAt` kuralı). Bağlı kalemde sitenin satırlarının aynası (`source = 'site'`; göç `integration_state.menu_site_branch_prices`'ı kopyaladı, her çekmede ve yazımın yanıtıyla yenilenir, GEÇ-Marina-b; panelin satırı ezilmez, aynı anda ise sitenin satırı bir milisaniye sonrasına), bağlı olmayan kalemde ve sitesiz şubede panel (`source = 'panel'`, P3) |

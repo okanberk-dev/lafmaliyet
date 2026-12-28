@@ -226,7 +226,7 @@ test("sitenin kendi planı (KALANLAR §4 11b N2): hedef kalemde aynı anda aynı
   assert.deepEqual(siteKeepers(side, "marina", when, null).sort(), ["x:L", "x:M"], "'tabana dön' planı iki boyda da tutar");
   assert.deepEqual(siteKeepers(side, "marina", when, 13_000), ["t:M"], "aynanın yan anı (1 ms) aynı an sayılır");
   assert.deepEqual(siteKeepers(side, "marina", when, 12_500), [], "fiyat farklı: tutmaz");
-  assert.deepEqual(siteKeepers(side, "tuzla", when, 13_000), [], "ana şubenin satırı sitenin kopyasında aynalanmaz: tutmaz");
+  assert.deepEqual(siteKeepers(side, "tuzla", when, 13_000), ["t:M"], "ana şubenin planı kopyadan uygulanır: tutar (T20)");
   assert.equal(linkTarget({ siteMenuId: "x", slot: "M" }), "x:M");
   assert.equal(linkTarget({ siteMenuId: "x" }), null);
   const plan = { branchName: "Marina", effectiveFrom: when, priceMinor: 9_500, priceMinorL: 0, slot: "M" as const, keptOn: { 1: ["x:M"] } };

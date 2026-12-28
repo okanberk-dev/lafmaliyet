@@ -1750,7 +1750,8 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   (`on_menu` ve `customer_menu` false; satır silinmez), geri doldurmanın bağsız ürün kuralındaki gibi. Kendiliğinden
   kasaya gitmez (karma kasası onu yeni panel ürünü olarak açar, siteden gelenin ikizi ya da silinen ürünün geri gelmesi
   olurdu); yönetici şubesini kartından seçer. **Bağsız ürün siteye bağlanınca** panelin anı gelmemiş şube fiyatı
-  satırları silinir; yürürlüktekiler geçmiş olarak kalır, bağlı ürünün menü ucundaki fiyatına karışmaz.
+  satırları silinir; yürürlüktekiler geçmiş olarak kalır, bağlı ürünün menü ucundaki fiyatına karışmaz. Bağ kalkınca
+  sitenin anı gelmemiş şube fiyatları, Tuzla'nınki dahil, panelde kalır (aşağıda "Bağ kalkınca sitenin planı").
   **P10'dan beri** (2 Ara 2026) ürün kartında **"Menüde"** kartı: "Menüden kaldır / Menüye geri koy" her şubede (bağlıda
   önce sitede, bağsızda panelde; şube satırları yerinde kalır; bağlıda geri koyunca site kalemi bütün şubelerinde
   yeniden satışa açar), müşteriye görünen ad ve
@@ -1973,6 +1974,17 @@ bunları yazımla aynı hesapla önceden listeler (`sitePlansKeptOnUnlink`; "Sit
 panelde kalır ve günü gelince uygulanır (Marina: 7 Aralık 05:00 M 130 ₺); istemezseniz Fiyatlar › Şube fiyatı'ndan iptal
 edin."); sonuç iletisi ve İşlem geçmişi de (site kalemi silinince "Kalem sitede silinmiş" kaydı) yazar. Öbür satır bağlı
 kalıyorsa kalem bağlı kalır, plan sitenindir: söylenmez. Kalem sonra bağlanınca bu satırlar kalkar (`dropFuturePrices`).
+
+**Ana şubenin planı da kalır** (28 Aralık 2026): Tuzla'nın sitedeki planı satış kaleminin tablosunda durmaz (tabana işlenir,
+[ASILPOS.md](ASILPOS.md) › Ana şubenin planı); bağ kalkarken sitenin son kopyasından okunup Tuzla'nın kendi panel satırı
+olur ve aynı cümlede söylenir ("Tuzla: 3 Ocak 10:00 M 220 ₺, L 250 ₺"). Kurallar:
+
+- Panelin satırı tabana işlenmez, Tuzla'nın fiyatını o andan sonra kendisi verir. Bu yüzden Tuzla'yı izleyen şube
+  (Marina) bağ kalktıktan sonra bu planı izlemez, kendi fiyatı yoksa ürünün fiyatında kalır.
+- L'si boş satır sitede bir önceki planın L'sini tutar; panelde tabana dönmesin diye önceki planın L'sini taşır.
+- Anı gelmiş ama panele işlenmemiş plan söz değil, fiyattır: bağ kalkmadan önce ürünün fiyatı olur (yalnız bağı kalkan
+  boyda; `anaPlanTabana`).
+- Kalemin Tuzla'da şube satırı yoksa plan kalmaz ve söylenmez: Fiyatlar › Şube fiyatı'nda görünmez, iptal edilemezdi.
 
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 
