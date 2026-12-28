@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.191.0 (28 Aralık 2026)
+
+- Bir iş yapılamayınca çıkan uyarıların çoğu artık ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapacağınızı yazar. Sonunda kısa bir kod (ör. P-101), gerekiyorsa bir kayıt numarası vardır; "Kopyala"ya dokununca geliştiriciye göndereceğiniz metin hazır olur. Metinde ad, tutar ve parola yoktur, uyarının çıktığı ekran ve saat vardır.
+- "Kaydedilmedi" yalnız gerçekten hiçbir şey yazılmadıysa çıkıyor. Sonuç belirsizse "yapılmış olabilir, sayfayı yenileyip bakın" yazar; stok sayımı, kontrol listesi, mağaza sayımı ve menü fiyatları da buna uyar.
+- Birkaç adımlı bir iş yarıda kalırsa uyarı, o ana kadar neyin yapıldığını da söylüyor (ör. "Ödeme silindi, borç silinirken sorun çıktı").
+- Kodlu uyarı okunmadan kaybolmaz. İnternet gelince "internet yok" uyarısı, iş sonradan olunca ya da sayfa değişince eski uyarılar, çıkış yapınca hepsi kendiliğinden kapanır. Telefonda Kaydet düğmesinin ve pencerenin başlığının üstüne binmez.
+- Ekran açılamazsa personele "yöneticinize gösterin", yöneticiye "Kopyala'ya dokunup geliştiriciye gönderin" yazar. Uyarının kodu ya da numarası Ayarlar › Hata kaydı'nda aranınca anlamı ve ayrıntısı çıkar.
+- Dosya indirilemezse boş bir sayfa yerine hangi dosyanın neden hazırlanamadığı yazar.
+
 ## 0.190.0 (28 Aralık 2026)
 
 - Mağazayı parça parça saydıysanız önceki sayımlar toplanabilir: Sayım ekranındaki "Sayımları topla", her sayımı adını sizin verdiğiniz bir bölüm yapar ve stoğu bölümlerin toplamına getirir (bir bölümde 5, öbüründe 4 sayılan ürün 9 olur). Önce önizleme gösterilir, siz onaylamadan hiçbir şey değişmez.

@@ -44,7 +44,8 @@ kesmez; e-postanın konusu nedendir; aynı sorgunun farklı nedenleri ayrı sat�
   `digest`'ten okunur (`src/lib/uyari/hata-satiri.ts`): işlem hatasında panelin yazdığı `P-900.483920`, hata ekranında
   Next'in ürettiği sayı (P-900), kapalı veritabanında `<sınıf>-<sayı>` (P-101…P-108), tarayıcı hatasında `P-901.<sayı>`.
   CSP satırının kodu yoktur. Kayıt numarası her olayda yenidir; satır **son beş görülüşün numarasını** tutar (yeni önce).
-- **Arama** (`?kod=`): uyarıda yazan kod ("P-900", "p900", "P 900"), kayıt numarası ya da "Kopyala"nın yapıştırılan metni.
+- **Arama** (`?kod=`): uyarıda yazan kod ("P-900", "p900", "P 900", telefonun uzun tiresiyle "P–900"), kayıt numarası (bölünmüşü
+  de: "483 920") ya da "Kopyala"nın yapıştırılan metni.
   Kodun anlamı ve ne yapılacağı üstte, satırlar altta; **çözülmüş satırlar da** gelir. Numara satırdan düştüyse (beşten çok
   görülmüş) aynı kodlu satırlar gösterilir, saatine bakılır. Kasanın kodunda (K, U) kasanın kaydına yönlendirir. Tablo yalnız
   arama gönderilince baştan sona okunur (en çok 2.000 satır).

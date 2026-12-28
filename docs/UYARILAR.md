@@ -6,9 +6,9 @@ Kişinin kendi düzeltemediği ya da sonucu belirsiz kalan her uyarının sonund
 
 ## Uyarı çıkınca ne yapılır
 
-Kodlu bildirim siz kapatana kadar ekranda kalır. Önce uyarının kendisini okuyun: ne olduğunu, nedenini ve ne yapacağınızı söyler. "Kaydedilmedi" yazıyorsa hiçbir şey yazılmamıştır, yeniden girebilirsiniz. "Yapılmış olabilir" yazıyorsa sayfayı yenileyip kaydın orada olup olmadığına bakın; bakmadan yeniden girmeyin, aynı kayıt iki kez yazılabilir.
+Kodlu bildirim süresi dolunca kaybolmaz: siz kapatana kadar ekranda kalır. Söylediği artık geçerli değilse kendiliğinden kapanır: internet gelince "internet yok" uyarısı, siz ekranı kullanmaya devam edip aynı ya da başka bir işi başarınca veya başka sayfaya geçince eski uyarılar, çıkış yapınca hepsi. Önce uyarının kendisini okuyun: ne olduğunu, nedenini ve ne yapacağınızı söyler. "Kaydedilmedi" yazıyorsa hiçbir şey yazılmamıştır, yeniden girebilirsiniz. "Yapılmış olabilir" yazıyorsa sayfayı yenileyip kaydın orada olup olmadığına bakın; bakmadan yeniden girmeyin, aynı kayıt iki kez yazılabilir.
 
-Çözemediğiniz uyarıda **Kopyala**'ya dokunup metni geliştiriciye gönderin. Kopyalanan metinde yalnız kodun başlığı, kayıt numarası, ekranın yolu, saat, panelin sürümü, şubenin adı, cihazın türü ve kişinin rolü vardır; ad, tutar, telefon, adres ve parola yoktur. Metin panoya alınamazsa seçili bir kutuda gösterilir. Kopyalayamazsanız kodu ve kayıt numarasını söylemeniz ya da ekranın fotoğrafını göndermeniz yeter.
+Çözemediğiniz uyarıyı personel yöneticisine gösterir; yönetici **Kopyala**'ya dokunup metni geliştiriciye gönderir. Kopyalanan metinde yalnız kodun başlığı, kayıt numarası, uyarının çıktığı ekranın yolu, saat, panelin sürümü, şubenin adı, cihazın türü ve kişinin rolü vardır; ad, tutar, telefon, adres ve parola yoktur. Başka sayfaya geçip sonra kopyalasanız da metin uyarının çıktığı yeri yazar. Metin panoya alınamazsa seçili bir kutuda gösterilir. Kopyalayamazsanız kodu ve kayıt numarasını söylemeniz ya da ekranın fotoğrafını göndermeniz yeter.
 
 Yönetici aynı kodu ya da numarayı [Ayarlar › Hata kaydı](/panel/ayarlar#hatalar)'ndaki arama kutusuna yazar: kodun anlamı ve hatanın ayrıntısı çıkar, çözülmüş satırlar da bulunur. Bir satır son 5 numarasını tutar; numara bulunmazsa aynı kodlu satırlar gösterilir, saatine bakılır.
 
@@ -159,7 +159,7 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 - Düzey: hata (iş yapılmadı ya da ekran açılamadı)
 - Hata kaydına yazılır mı: hayır
 - Teknik nedeni: Tarayıcı istek gitmeden önce ve düştüğünde çevrimdışıydı (navigator.onLine)
-- Koddaki yeri: `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
+- Koddaki yeri: `src/components/ui/uyari-eslikcisi.tsx`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
 
 ### P-202 · Panelden yanıt gelmedi
 
@@ -192,7 +192,7 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 - Düzey: hata (iş yapılmadı ya da ekran açılamadı)
 - Hata kaydına yazılır mı: denenir, veritabanına ya da panele ulaşılamıyorsa yazılamaz; o zaman tek iz kopyalanan metin ve sunucu günlüğüdür
 - Teknik nedeni: Sunucu eylemi tanımadı (UnrecognizedActionError) ya da ekranın dosyası yüklenemedi (ChunkLoadError)
-- Koddaki yeri: `src/components/panel/error-view.tsx`, `src/components/ui/action-error.ts`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
+- Koddaki yeri: `src/app/panel/sayim/kayit-hatasi.ts`, `src/components/panel/error-view.tsx`, `src/components/ui/action-error.ts`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
 
 ## Kayıt kısıtı (P-3xx)
 

@@ -50,8 +50,8 @@ function kartAlti(kap: HTMLElement): number {
  * - Kart (rare-ui toast'tan uyarlandı): solda hareketli ikon karosu (`TOAST_ICONS`, toast-icon.tsx), 21 px köşe, ince
  *   çizgi, panelin gölgesi; eylem düğmesi ("Geri al") karo köşesinde gri, kapatma düğmesi farede kartın üstüne
  *   gelince görünür (dokunmatikte hep görünür). Biçim globals.css › "Bildirim kartı". `toast.*` API'si aynı.
- * - Metninin sonunda uyarı kodu olan bildirim ("… (P-101)"; docs/UYARILAR.md) kapatılana kadar kalır ve "Kopyala" alır
- *   (uyari-eslikcisi.tsx).
+ * - Metninin sonunda uyarı kodu olan bildirim ("… (P-101)"; docs/UYARILAR.md) süresi dolunca gitmez, kapatılana ya da söylediği
+ *   geçersiz kalana kadar durur ve "Kopyala" alır (uyari-eslikcisi.tsx).
  */
 export function TopLayerToaster({ toastOptions, ...props }: ToasterProps) {
   const m = kitMetin(useSayfaDili());
