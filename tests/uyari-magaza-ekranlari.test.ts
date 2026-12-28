@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
 import type { SubeDili } from "../src/lib/sube-tipi";
+import { htmlText } from "./helpers/html-metin";
 
 import { sahne, sahteOrtam, turAdi, type Sahne, type SahteOrtam } from "./helpers/kanca-sahnesi";
 import { dosyaninHatalari, yazmaHatalari } from "./helpers/magaza-yazma-tarama";
@@ -157,9 +158,7 @@ const formuGonder = <P extends object>(s: Sahne<P>) => cagir(() => s.bul((e) => 
 /** Öğenin ekrandaki yazısı; kodlu satırın altında Kopyala durur (metne girmez) */
 const kopyalanir = (u: Oge): string => {
   const html = renderToStaticMarkup(u);
-  const metin = html
-    .replace(/<button[\s\S]*?<\/button>/g, "")
-    .replace(/<[^>]+>/g, "")
+  const metin = htmlText(html.replace(/<button[\s\S]*?<\/button>/g, ""))
     .replace(/&#x27;/g, "'")
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, "&")
