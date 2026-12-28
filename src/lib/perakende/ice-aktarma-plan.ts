@@ -620,7 +620,7 @@ export function planla(g: PlanGirdisi): PlanVeIsaretler {
 
   function barkodUyarisi(d: Durum, b: string) {
     const x = dosyaBarkoduSorunu(b);
-    if (x) uyariEkle(d, x.kod, { sutun: "barkod", param: x.param, deger: b });
+    if (x) uyariEkle(d, x.kod, { sutun: "barkod", param: gecerliBarkoduDegistirir(d) ? { ...x.param, sonuc: "degistirir" satisfies BarkodSonucu } : x.param, deger: b });
   }
 
   function fiyatUyarisi(d: Durum, eski: number, yeni: number) {
@@ -741,8 +741,11 @@ function isaretliSatir(d: Durum): IsaretliSatir | null {
     isaretler.push("barkod");
     nedenler.push(...okunmayan);
     // Kod yazılmıyorsa cümle "yazılır" demez: satır uygulanmıyor ya da ürünün kayıtlı barkodu zaten bu
-    const sonuc: BarkodSonucu = durum === "uygulanmayan" ? "uygulanmaz" : d.islem && "barkod" in d.islem.sonra ? "yazilir" : "kayitli";
+    const yazilir = durum !== "uygulanmayan" && !!d.islem && "barkod" in d.islem.sonra;
+    const sonuc: BarkodSonucu = durum === "uygulanmayan" ? "uygulanmaz" : !yazilir ? "kayitli" : gecerliBarkoduDegistirir(d) ? "degistirir" : "yazilir";
     if (b) nedenler.push(iceSorun(b.kod, { satir: d.s.satir, sutun: "barkod", param: { ...b.param, sonuc }, deger: a.barkod! }));
+    // Kayıtlı barkod gidiyor: eskisi ve yenisi bu grupta da görünür
+    if (yazilir) nedenler.push(...d.uyarilar.filter((x) => x.kod === "barkod_degisti"));
   }
 
   const yazilmaz = durum === "uygulanmayan" && P !== null;
@@ -766,6 +769,9 @@ function isaretliSatir(d: Durum): IsaretliSatir | null {
     nedenler,
   };
 }
+
+/** Satırın ürününün kayıtlı barkodu geçerli bir barkod numarası mı: dosyadaki sorunlu kod yazılınca o yitirilir */
+const gecerliBarkoduDegistirir = (d: Durum): boolean => !!d.hedef?.barkod && dosyaBarkoduSorunu(d.hedef.barkod) === null;
 
 function satirDurumu(d: Durum): SatirDurumu {
   if (d.hatalar.length) return "uygulanmayan";

@@ -175,6 +175,55 @@ test("barkod: cümle satırın sonucuna uyar: yazılan, zaten kayıtlı olan ve 
   assert.match(iceSorunMetni(r.plan.sorunlar.find((x) => x.satir === 4)!, "tr", "KE"), /yazılır/);
 });
 
+test("barkod: geçersiz kod ürünün kayıtlı geçerli barkodunun yerine geçiyorsa cümle bunu söyler, grupta eski ve yeni barkod da yazar", () => {
+  const [eski, eski2, eski3] = [ean("400000000301"), ean("400000000302"), ean("400000000303")];
+  const saglamasiz = ean("400000000401").replace(/.$/, (h) => String((Number(h) + 1) % 10));
+  const katalog = [
+    urun({ id: 1, sku: "9XTSTA", barkod: eski, kategoriYolu: "Banyo" }),
+    urun({ id: 2, sku: "9XTSTB", barkod: eski2, kategoriYolu: "Banyo" }),
+    urun({ id: 3, sku: "9XTSTC", barkod: eski3, kategoriYolu: "Banyo" }),
+    urun({ id: 4, sku: "9XTSTD", barkod: "K0012345600", kategoriYolu: "Banyo" }),
+    urun({ id: 5, sku: "9XTSTE", barkod: ean("400000000305"), kategoriYolu: "Banyo" }),
+    urun({ id: 6, sku: "9XTSTF", kategoriYolu: "Banyo" }),
+  ];
+  const r = planla(
+    girdiPlani(
+      girdisi(B, [
+        ["9XTSTA", "K0012345678", null, null, null],
+        ["9XTSTB", "12345", null, null, null],
+        ["9XTSTC", saglamasiz, null, null, null],
+        ["9XTSTD", "K0012345679", null, null, null], // kayıtlı kod da barkod numarası değil
+        ["9XTSTE", "K0012345670", null, "olmaz", null], // uygulanmaz
+        ["9XTSTF", "K0012345671", null, null, null], // ilk barkodu
+      ]),
+      katalog,
+    ),
+  );
+  const satir = (n: number) => r.isaretliler.find((s) => s.satir === n)!;
+  const kodlari = (n: number) => satir(n).nedenler.map((x) => x.kod);
+  assert.deepEqual([2, 3, 4, 5, 6, 7].map(kodlari), [
+    ["barkod_rakam_degil", "barkod_degisti"],
+    ["barkod_hane", "barkod_degisti"],
+    ["barkod_saglama", "barkod_degisti"],
+    ["barkod_rakam_degil", "barkod_degisti"],
+    ["barkod_rakam_degil"],
+    ["barkod_rakam_degil"],
+  ]);
+  const cumle = (n: number, dil: "tr" | "en") => satir(n).nedenler.map((x) => iceSorunMetni(x, dil, "KE")).join("\n");
+  for (const [n, once, sonra] of [[2, eski, "K0012345678"], [3, eski2, "12345"], [4, eski3, saglamasiz]] as const) {
+    assert.match(cumle(n, "tr"), /ürünün kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz/, `${n}`);
+    assert.match(cumle(n, "tr"), /Kayıtlı barkod kalsın istiyorsanız hücreyi boşaltın/, `${n}`);
+    assert.match(cumle(n, "en"), /replaces the valid barcode saved on the product: scanning the old barcode no longer finds it/, `${n}`);
+    assert.match(cumle(n, "en"), /To keep the saved barcode, empty the cell/, `${n}`);
+    assert.ok(cumle(n, "tr").includes(`${once} → ${sonra}`) && cumle(n, "en").includes(`${once} → ${sonra}`), `${n}`);
+    assert.doesNotMatch(cumle(n, "en"), /[çğıöşüÇĞİÖŞÜ{}]/, `${n}`);
+  }
+  for (const n of [5, 6, 7]) assert.doesNotMatch(cumle(n, "tr") + cumle(n, "en"), /yerine geçer|replaces the valid/, `${n}`);
+  // Uyarı listesinin cümlesi grubunkiyle aynı
+  assert.match(iceSorunMetni(r.plan.sorunlar.find((x) => x.satir === 2 && x.kod === "barkod_rakam_degil")!, "tr", "KE"), /yerine geçer/);
+  assert.match(iceSorunMetni(r.plan.sorunlar.find((x) => x.satir === 7 && x.kod === "barkod_rakam_degil")!, "tr", "KE"), /barkod olarak yazılır/);
+});
+
 test("onay: pencere geçersiz görünen barkodların sayısını da söyler; yoksa cümle yok", () => {
   const p = planKur(
     girdiPlani(

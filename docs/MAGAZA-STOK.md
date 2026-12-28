@@ -210,7 +210,8 @@ birimi, arşivden alma, içe aktarma) okutma **aynı işlemde** ona bağlanır; 
 - **Son eşleme:** Bitir ve Tamamla kendi belgesinin bekleyenlerini denetimlerinden önce aynı kuralla bir kez daha eşler
   (Tamamla'nın önizlemesi de aynı sonucu gösterir).
 - **Sonuç:** ürünün sayfasında (kayıttan ve arşivden almadan sonra) ve içe aktarmanın sonucunda "Bekleyen 12 okutma 2 belgede bu
-  ürüne eşleşti" (şubenin dilinde).
+  ürüne eşleşti" (şubenin dilinde). Barkodu değiştiği ya da silindiği için ürününü yitiren okutmalar da sayısıyla: "Daha önce
+  eşleşmiş 3 okutma ürününü yitirdi ve yeniden beklemeye döndü".
   İşlem geçmişine belge başına bir satır: "Bekleyen okutmalar ürüne eşleşti" ya da "Eşleşen okutmalar yeniden bekliyor". Hiçbir
   cümlede beklenen, stok ve maliyet yoktur. Bekleyen yoksa yanıt ve ekran aynıdır.
 - **Ürün ekle:** belgenin bilinmeyen barkod satırında kataloğu yönetebilen kişiye barkodu dolu yeni ürün formu.

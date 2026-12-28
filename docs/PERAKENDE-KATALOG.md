@@ -1035,6 +1035,10 @@ kayıtlı barkodu zaten oysa cümle bunu yazar, satır başka nedenle uygulanmı
   ancak etiketinde bu kod basılıysa okutulunca bulunur; etikette rakamlı barkod varsa hücreye o yazılmalı.
 - Yalnız rakam ama 8, 12, 13 ya da 14 hane değil: rakam eksik ya da fazla olabilir.
 - Son hanesi (sağlama) tutmuyor: bir rakam yanlış olabilir. 14 haneli koli kodunda da bakılır.
+- Üçünde de kod, ürünün **kayıtlı geçerli barkodunun yerine geçiyorsa** cümle bunu açıkça söyler (eski barkod okutulunca ürün artık
+  bulunmaz; kalsın isteniyorsa hücre boşaltılır) ve grupta "Barkod değişiyor: eski → yeni" de yazar. Davranış aynıdır: dolu hücre
+  yazılır (§10.4). Bu yüzden ürününü yitirip yeniden bekleyen okutmaların sayısı içe aktarmanın sonucunda yazar
+  ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Bekleyen barkod).
 
 Reddedilmez, çünkü okuyucular, kamera ve kasa Code 128 etiketi okur ve mağazanın kendi bastığı kod harfli ya da kısa olabilir
 ([BARKOD.md](BARKOD.md)). Ürün formunun uyarısı değişmedi. "8.68E+12" ve sayıya dönüp bozulmuş kod bugünkü gibi satır hatasıdır:

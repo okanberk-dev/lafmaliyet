@@ -703,8 +703,11 @@ const PANEL_NO_EN_COK = 2_147_483_647;
 /** Dosyadaki barkodun satırı durdurmayan sorunları (`dosyaBarkoduSorunu`) */
 export const BARKOD_SORUNLARI = ["barkod_saglama", "barkod_rakam_degil", "barkod_hane"] as const;
 export type BarkodSorunu = (typeof BARKOD_SORUNLARI)[number];
-/** Sorunlu kodun satırda ne olacağı: yazılır, ürünün kayıtlı barkodu zaten bu ya da satır uygulanmıyor (`param.sonuc`; yoksa yazılır) */
-export type BarkodSonucu = "yazilir" | "kayitli" | "uygulanmaz";
+/**
+ * Sorunlu kodun satırda ne olacağı: yazılır, ürünün kayıtlı geçerli barkodunun yerine geçer, ürünün kayıtlı barkodu zaten bu ya
+ * da satır uygulanmıyor (`param.sonuc`; yoksa yazılır)
+ */
+export type BarkodSonucu = "yazilir" | "degistirir" | "kayitli" | "uygulanmaz";
 
 /** Paketin üstündeki barkod numarasının hane sayıları: EAN-8, UPC-A, EAN-13 ve koli kodu (ITF-14) */
 const BARKOD_HANELERI: ReadonlySet<number> = new Set([8, 12, 13, 14]);

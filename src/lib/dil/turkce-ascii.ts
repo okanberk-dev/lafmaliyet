@@ -42,12 +42,12 @@ bitirin bitirince bitirip bitirirseniz bitirmeden bitirmek bitirmesini bitirmeyi
 bitmeli bitmesini bitsin bitti bittikten bittiyse borca borcu borcumuz borcun borcundan bordro bordrodaki
 bordrodan bordronun bordrosu bordrosuyla bordroya bordroyla bordroyu boy boyda boylar boylarda boyluda boyu
 boyunca boyunu boyut boyutu bozar bozuk bozulan bozuldu bozulsa bozulursa bu budur bul buldu bulgu bulgular
-bulgularda bulguyu bulma bulmak bulun bulunamayan bulunamayanlar bulunan bulundu bulunmayan bulunsun bulunulan
-bulunur bulur bulut buluta bulutta buluttan buna bundan bunlar bunlara bunlardan bunlarla bunu bunun bununla
-burada buradaki buradakiler buradakinden buradan buraya buz cadde cift cihaz cihaza cihazda cihazdaki cihazdan
-cihazlar cihazlara cihazlarda cihazlardaki cins ciro ciroda cirodaki cirodan cironun cirosu cirosudur cirosuna
-cirosunda cirosundan cirosunu cirosunun cirosuyla ciroya ciroyla ciroyu cmt cum cuma cumartesi da daha dahil
-dahildir dahilse daire dairesi daki dakika dakikada dakikaya damga dan davet daveti davetlisiniz dayanak
+bulgularda bulguyu bulma bulmak bulun bulunamayan bulunamayanlar bulunan bulundu bulunmayan bulunmaz bulunsun
+bulunulan bulunur bulur bulut buluta bulutta buluttan buna bundan bunlar bunlara bunlardan bunlarla bunu bunun
+bununla burada buradaki buradakiler buradakinden buradan buraya buz cadde cift cihaz cihaza cihazda cihazdaki
+cihazdan cihazlar cihazlara cihazlarda cihazlardaki cins ciro ciroda cirodaki cirodan cironun cirosu cirosudur
+cirosuna cirosunda cirosundan cirosunu cirosunun cirosuyla ciroya ciroyla ciroyu cmt cum cuma cumartesi da daha
+dahil dahildir dahilse daire dairesi daki dakika dakikada dakikaya damga dan davet daveti davetlisiniz dayanak
 dayanan de dedi dediniz dedir defter defterde defterdeki defterdekinden deftere defteri defterin defterinde
 defterine defterini defterinin defterler deger dek deki dekontundaki dekorasyon demek demektir demeli demeniz
 demiyorsa demoda demosunun demoyu den dene deneme denemedeydi denemeleri denemelerle denemeniz denemesi
