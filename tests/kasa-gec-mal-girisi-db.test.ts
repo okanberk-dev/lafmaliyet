@@ -59,8 +59,8 @@ describe("kasadan geç gelen mal girişi", { skip: !SERVER_URL && "STOK_DEFTERI_
     await db.execute(sql`DELETE FROM recipe_items`);
     await db.execute(sql`DELETE FROM products`);
     await db.execute(sql`DELETE FROM ingredients`);
-    const malzeme = (name: string, unit: string, countUnit: string, sortOrder: number) =>
-      ({ name, category: "Kahve", unit, packagePrice: 500, packageSize: 1000, priceSource: "manual" as const, countUnit, countGroup: "KAHVE & ÇAY", sortOrder });
+    const malzeme = (name: string, unit: "gr" | "ml", countUnit: "KG" | "LT", sortOrder: number) =>
+      ({ name, category: "Kahve", unit, packagePrice: 500, packageSize: 1000, priceSource: "manual" as const, countUnit, countGroup: "KAHVE & ÇAY" as const, sortOrder });
     [{ id: kahve }, { id: sut }] = await db.insert(s.ingredients).values([malzeme("Espresso çekirdeği", "gr", "KG", 1), malzeme("Süt", "ml", "LT", 2)]).returning({ id: s.ingredients.id });
     await db.insert(s.months).values({ month: "2026-12", branchId: "marina" });
     await db.insert(s.stockCounts).values([

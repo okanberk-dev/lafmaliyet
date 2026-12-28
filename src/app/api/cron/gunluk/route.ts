@@ -146,7 +146,7 @@ export async function GET(request: NextRequest) {
     jobStart + JOB_TAIL_DEADLINE_MS - Date.now(),
     null,
   ).then((r) => r ?? ledgerRun);
-  // Kuyruktaki adım: veritabanı bağlantısı yüzünden düşerse kendi süresi içinde bir kez daha
+  // Kuyruktaki adım: veritabanı bağlantısı yüzünden düşerse kendi süresi içinde bir kez daha (3 sn'lik adımlarda süre yetmez)
   const dene = <T,>(is: () => Promise<T>) => birDaha(is, { sonAn: tailStepDeadline(jobStart) - 1_000 });
   // Kişisel hatırlatıcı bildirimi, karaoke ve menü eşitlemesi, online satışlar sabah e-postasını bekletmez, bozamaz;
   // her biri kendi hatasını yakalar, biri bozulsa öteki çalışır
@@ -260,7 +260,7 @@ export async function GET(request: NextRequest) {
   // kuyruğun 55 sn'sini aşmadan. Adım yalnız bir istek kapanınca ya da hata verince yazılır
   const requestsTask = () =>
     capped(
-      dene(() => expireStaffRequests(getDb(), new Date())).catch((e: Error) => ({ error: e.message })),
+      expireStaffRequests(getDb(), new Date()).catch((e: Error) => ({ error: e.message })),
       Math.min(3_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
     );

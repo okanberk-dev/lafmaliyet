@@ -1094,7 +1094,9 @@ o kararların ("Kalsın") yerini kalem kalem sayma aldı (`tests/fatura-stok-db.
   dakikada başlar; bir saatlik pencereler Hobby döneminden kaldı): `GET /api/cron/parasut` 07:00–08:00 (04:30 UTC)
   Paraşüt'ü eşitler;
   `GET /api/cron/gunluk` 08:00–09:00 (05:00 UTC) sabah e-postasını gönderir. Paraşüt işi o sabah başarıyla
-  çalışmadıysa e-posta işi önce bir kez daha eşitler; böylece e-postaya o sabahın faturaları girer.
+  çalışmadıysa e-posta işi önce bir kez daha eşitler; böylece e-postaya o sabahın faturaları girer. Hesapların listesi
+  veritabanından okunamazsa iki iş de bir kez daha dener; sabah işinde yine okunamazsa yalnız eşitleme düşer, e-posta ve
+  öteki adımlar çalışır, eşitleme gün içinde yeniden denenir ([BILDIRIMLER.md](BILDIRIMLER.md) › Sabah işi yarım kaldıysa).
 - Vercel → Asil yönetim panelinin projesi → Settings → Cron Jobs ekranında iki iş görünür; **Run** ile elle çalıştırılabilir,
   **View Logs** son çalışmaları gösterir. Panelde **Ayarlar › Günlük işler** iki işin son çalışmasını ve adımlarını
   gösterir; çalışmayan ya da hata veren iş zilde ("Sistem"), Genel bakış'ta ve e-postayla bildirilir. Paraşüt işi

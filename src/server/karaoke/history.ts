@@ -33,7 +33,7 @@ import { errorCodeOf, explain, karaokeSecret, siteUrl, syncKaraoke, type SyncRes
 /**
  * Karaoke geçmişi (sunucu; kurallar src/lib/karaoke/history.ts): laffogato.net'in geçmiş rezervasyonlarını ay ay alır
  * ("Geçmişi siteden al", Doluluk ekranı) ve KVKK saklama süresi dolan oturumların adını ve notunu siler (sabah işi).
- * Düzenli eşitleme (sync.ts) dünden sonrasına bakar; bu ondan önceki günlere. Ayrıntı: docs/KARAOKE.md › Doluluk haritası.
+ * Düzenli eşitleme (sync.ts) dünden (kesintiden sonra kaçan günlerden) sonrasına bakar; bu ondan önceki günlere. Ayrıntı: docs/KARAOKE.md › Doluluk haritası.
  */
 
 type Db = ReturnType<typeof getDb>;

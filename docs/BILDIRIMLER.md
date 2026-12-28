@@ -646,6 +646,29 @@ Pencere sonundan 30 dakika sonra (pencere Hobby döneminden kaldı; Pro'da iş p
   yöneticilere aynı yolla bildirim gider ("Tuzla: Aralık 2026 sayımı eksik, stok dönemi mühürlenmedi"), şube, dönem ve ay başına
   bir kez (ertesi sabahlar tekrarlanmaz).
 
+### Sabah işi yarım kaldıysa
+
+28 Aralık 2026. Bir gün önce veritabanı yaklaşık bir gün bağlantı kabul etmedi: sabah işleri hesapların listesini okurken
+düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kaldı. Artık:
+
+- **Tek adım bütün işi durdurmaz.** Paraşüt hesapları okunamazsa yalnız eşitleme adımı düşer.
+- **Düşen adım aynı çalışmada bir kez daha denenir** (`src/server/jobs/bir-daha.ts`): hata veritabanı bağlantısındansa, 3 saniye
+  sonra, adımın süresi kaldıysa. Hesapların okunması ve eşitleme her hatada bir kez daha denenir. İşin süre sınırları aynıdır.
+- **O gün yapılamayan sabah işi gün içinde yeniden çalışır** (`src/server/jobs/telafi.ts`, kuralı `src/lib/gunluk-telafi.ts`).
+  Yeni bir zamanlayıcı yoktur: zaten gelen bir istek yanıttan sonra bakar (kasaların 10 dakikalık bağlantı sorusu, açık panel
+  sekmesi, kontrol listesi işi). 09:30–21:00 arasında, bugünkü sabah işi hiç çalışmadıysa, yarıda kesildiyse ya da
+  veritabanı kesikken bir adımı düştüyse panel kendi `/api/cron/gunluk` adresini çağırır (`APP_URL`, `CRON_SECRET`). Günde en çok
+  üç kez, en az yarım saat arayla (`integration_state` › `gunluk_telafi`). Paraşüt işinin ayrı telafisi yok: sabah işi o
+  gün eşitlenmemiş hesabı kendisi eşitler. Bu denemeler Günlük işler'e ayrı çalışma olarak düşer; başarılı olunca "çalışmadı"
+  uyarısı kalkar.
+- **Kesintiden olmayan hata** (Resend reddetti, Paraşüt yanıt vermedi) yeniden çalıştırmaz: bugünkü gibi yalnız uyarı.
+- **Hiçbir ileti iki kez gitmez.** Sabah e-postası, haftalık özet, vardiya ve gün sonu iletileri kendi kayıtlarına bakar; sabahın
+  hatırlatıcı bildirimi kişi başına, ay sonu sayım bildirimi şube başına günde bir kez sahiplenilir (`src/server/notify/gunde-bir.ts`,
+  `integration_state` › `sabah_bildirimi:…`).
+- **Olağan günde** bir şey değişmez: iş tamam görülünce o gün bir daha bakılmaz (sunucu örneği başına günde bir küçük sorgu).
+
+Testler: `tests/gunluk-telafi.test.ts`, `tests/gunluk-telafi-db.test.ts`.
+
 ### Panel kapalıyken dış izleme ve veritabanı kotası
 
 **İki iş birden durursa** (Vercel Cron hiç tetiklemiyor) e-posta da gidemez; panel zil ve Genel bakış'ta yine söyler
@@ -653,7 +676,7 @@ ama panel açılmazsa kimse görmez. Bunun için isteğe bağlı dış izleme: �
 "HTTP(s)" monitörü, e-posta uyarısı) `https://ladmin.laffogato.net/api/health?isler=1` adresini **6 saatte bir**
 yoklayacak şekilde ekleyin (günde 4 kez yeter: işlerin durumu günde iki kez, sabah değişir). Daha sık yoklamayın:
 veritabanı Neon'dayken her yoklama onu uyandırır ve beş dakika açık tutar (saatte bir yoklama tek başına ayda ~15
-CU-saat; aylık kullanım hakkı dolunca veritabanı yeni döneme ya da plan yükseltilene kadar kapanır). Adres giriş istemez,
+CU-saat; Launch planında bu süre ücretlenir). Adres giriş istemez,
 yalnız durum adlarını döner (`{ ok, db, ms, isler: { cronSecret, gunluk, parasut } }`); ciddi bir sorun varsa (iş
 çalışmadı, hata verdi, günlük işlerin anahtarı (`CRON_SECRET`) tanımlı değil) **503** döner ve servis e-posta atar (yedek hatırlatması sayılmaz). Aynı
 sunucuya gelen yoklamalar 10 dakika aynı yanıtı alır (`cached: true`), veritabanı yeniden sorulmaz.
@@ -677,7 +700,8 @@ ve veritabanı adı yanıta girmez (`src/server/db/kapali.ts`):
 Açık ekranlar kapalı veritabanını boğmaz: hata ekranı yalnız öndeyken önce 30 saniye, sonra dakikada bir bu adresi sorar,
 yanıt düzelince sayfayı kendisi getirir ([HATA-KAYDI.md](HATA-KAYDI.md) § 2).
 
-**Neon kotası.** Açık panel sekmeleri de veritabanını uyandırır (src/lib/live-poll.ts). Öndeki sekme bildirim açıksa
+**Neon kullanımı.** Veritabanı 27 Aralık 2026'dan beri Neon'un ücretli Launch planında: aylık süre sınırı yoktur, uyanık
+kaldığı süre ücretlenir. Açık panel sekmeleri de veritabanını uyandırır (src/lib/live-poll.ts). Öndeki sekme bildirim açıksa
 30 dakikada bir, kapalıysa dakikada bir sorar (ekran 10 dakikadır kullanılmıyorsa ve yakında oturum ya da saatli
 hatırlatıcı yoksa 10 dakikada bir). Arka plandaki sekme sormaz; yalnız bildirimin ulaşmadığı zil cihazı (bar ekranı:
 ses açılmış, sipariş zili ya da karaoke alarmları açık) 10 dakikada bir sorar, yeni sipariş ve rezervasyon zili en geç
@@ -688,7 +712,7 @@ yönetici sekmesi sormaz, yeni rezervasyonu öne gelince duyar. Karaoke bağlant
 satır) öndeki her sekme, satır kalkana kadar dakikada bir sorar. Barın ekranında **bildirimlere izin verin** ve
 Sipariş / Karaoke bildirimlerini açık tutun: bildirim yokken öndeki ekran siparişler için 20 saniyede bir sorar ve
 veritabanı gün boyu uyumaz (ayda ~105 CU-saat), arka plandaki sekmede zil 10 dakikaya kadar gecikir. Aylık kullanımı
-Vercel › Storage › lafmaliyet-db › Usage'da (ya da Neon'da) izleyin; 100 CU-saate yaklaşıyorsa ücretli plana geçin.
+Vercel › Storage › lafmaliyet-db › Usage'da (ya da Neon'da) izleyin.
 
 ### Zil okunamayınca
 

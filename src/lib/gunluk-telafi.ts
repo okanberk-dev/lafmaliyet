@@ -25,10 +25,11 @@ export function telafiZamani(now: Date): boolean {
 
 /**
  * Bugünkü sabah işi telafi istiyor mu: hiç çalışmadı, yarıda kaldı ya da veritabanı kesikken bir adımı düştü. Kesintisiz hata
- * (e-posta servisi, Paraşüt) yeniden çalıştırmaz: bugünkü gibi yalnız uyarı. "bekle": şu anda sürüyor
+ * (e-posta servisi, Paraşüt) yeniden çalıştırmaz: bugünkü gibi yalnız uyarı. "bekle": şu anda sürüyor. İzlemenin
+ * başlangıcına bakılmaz: uzun kesintiden sonraki yayın onu yeniler, "çalışmadı" uyarısı bir gün susar, telafi susmaz
  */
-export function telafiDurumu(runs: JobRunLite[], watchSince: string | null, now: Date): "gerek" | "bekle" | "tamam" {
-  const { state, run } = jobHealth("gunluk", runs, now, { watchSince, day: trClock(now).day });
+export function telafiDurumu(runs: JobRunLite[], now: Date): "gerek" | "bekle" | "tamam" {
+  const { state, run } = jobHealth("gunluk", runs, now, { watchSince: new Date(0).toISOString(), day: trClock(now).day });
   if (state === "running") return "bekle";
   if (state === "late" || state === "stuck") return "gerek";
   return (state === "failed" || state === "partial") && run?.steps?.[KESINTI_ADIMI] === KESINTI_KODU ? "gerek" : "tamam";

@@ -15,6 +15,7 @@ import { pendingKaraokeAsks } from "@/server/data/karaoke-requests";
 import { getDb } from "@/server/db";
 import { loadDueReminders, remindersMarker } from "@/server/data/user-reminders";
 import { recordJobRun } from "@/server/jobs/runs";
+import { claimGunlukTelafi, gunlukTelafi } from "@/server/jobs/telafi";
 import { liveWindow, loadSessions } from "@/server/karaoke/board";
 import { claimAsilposWaitPoll, finishWaitingDayEnds } from "@/server/asilpos/gun-sonu";
 import { claimKaraokeMailPoll, runKaraokeMails } from "@/server/karaoke/staff-mail";
@@ -118,6 +119,9 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
       }
     });
   }
+  // Bugünkü sabah işi veritabanı kapalıyken çalışamadıysa yeniden çağrılır (docs/BILDIRIMLER.md › Sabah işi yarım kaldıysa)
+  // yönetici-kapsamı: kapali fırsatçı iş kapsamlı yöneticinin isteğinde çalışmaz
+  if (!kapsamli && claimGunlukTelafi()) after(() => gunlukTelafi());
   const version = karaoke.version;
   // Şube özellikleri (docs/SUBE.md › Şube özellikleri; şube kapsamı B6, C P1-8): karaoke, uygulama siparişi ve masa çağrısı
   // yalnız seçili kapsamda açıksa gelir (şubesine kilitli personelde hep kendi şubesi; "Tümü"de herhangi bir şubede açıksa).

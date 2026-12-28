@@ -7,11 +7,13 @@ import { reminderPushText } from "@/lib/user-reminders";
 import { getDb, schema as s } from "@/server/db";
 import { sendPush } from "@/server/push/send";
 
+import { gundeBirSahiplen } from "./gunde-bir";
 import { reachableUser } from "./reachable";
 
 /**
  * Sabah özeti (günlük iş, /api/cron/gunluk): bugün ya da önceden kalmış açık kişisel hatırlatıcısı olan her kişinin
- * "sabah özeti" açık cihazlarına tek bildirim. Kimsenin hatırlatıcısı başkasına gitmez.
+ * "sabah özeti" açık cihazlarına tek bildirim. Kimsenin hatırlatıcısı başkasına gitmez. İş aynı gün yeniden çalışırsa özetini
+ * almış kişiye ikinci kez gitmez (gunde-bir.ts); `users` bu çalışmada gönderilen kişiler.
  */
 export async function pushReminderSummaries(today = todayTR()): Promise<{ users: number; sent: number; failed: number }> {
   const rows = await getDb()
@@ -23,9 +25,12 @@ export async function pushReminderSummaries(today = todayTR()): Promise<{ users:
     .orderBy(asc(s.userReminders.dueDate), asc(s.userReminders.dueTime));
   const byUser = new Map<number, typeof rows>();
   for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
+  let users = 0;
   let sent = 0;
   let failed = 0;
   for (const [userId, list] of byUser) {
+    if (!(await gundeBirSahiplen("hatirlatici", today, userId))) continue;
+    users++;
     const res = await sendPush(
       "reminders",
       (dil) => ({
@@ -39,5 +44,5 @@ export async function pushReminderSummaries(today = todayTR()): Promise<{ users:
     sent += res.sent;
     failed += res.failed;
   }
-  return { users: byUser.size, sent, failed };
+  return { users, sent, failed };
 }

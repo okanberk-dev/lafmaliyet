@@ -1218,7 +1218,12 @@ gün adımda hata olur ("2026-11-22 süre yetmedi"; Ayarlar › Günlük işler)
 kalır. Davranış idempotenttir: ikinci çalışma rapor yazmaz, e-posta göndermez. Kasa zinciri bozulmaz: yeni gün eski
 günden önce yazıldığından devir denetimi (açılış ↔ önceki raporun devri, raporun notunda) eski günü görmemiş olabilir;
 aynı çalışmada bir gün yazıldıysa (ya da düzeltildiyse) ondan sonraki ve ondan önce işlenen günlerin (yalnız e-postası
-düşmüş dünkü gün de) raporu eskiden yeniye bir kez daha hesaplanır (devir değişmediyse hiçbir şey yazılmaz). Yöneticinin
+düşmüş dünkü gün de) raporu eskiden yeniye bir kez daha hesaplanır (devir değişmediyse hiçbir şey yazılmaz). Eksik gün gün
+içinde kasadan gelirse de (28 Aralık 2026) **ondan sonraki ilk raporun** açılışı ve notu yeni devirle kendiliğinden düzelir
+(`sonrakiDevriDuzelt`): günler sırasız gelince, aradaki gün yokken yazılan rapor daha eski bir günün devriyle karşılaştırılıp
+"açılış tutmuyor" diye not almış oluyordu. Yalnız hiç kimsenin dokunmadığı kendiliğinden rapor değişir (elle kaydedilen,
+onaylanan ya da düzeltilen rapora dokunulmaz), yeniden e-posta gitmez. Aynı şubenin günleri aynı anda gelse de sırayla
+işlenir (danışma kilidi). Yöneticinin
 sildiği otomatik raporun günü sonradan düzeltme gelince de işlenmiş sayılır (rapor yeniden yazılmaz, gün her sabah öne
 geçmez).
 
@@ -3550,7 +3555,8 @@ girdiyse satırda uyarır ([STOK-DEFTERI.md](STOK-DEFTERI.md) §10b). Seviye 2'y
 "faturaKalemleri": [ { "gun": "2026-12-27", "malzemeler": [57] }, { "gun": "2026-12-26", "malzemeler": [] } ]
 ```
 
-- Hep iki gün: panelin iş günü ve bir önceki gün, yeniden eskiye. Kasa yalnız bu günlere yazabilir. `malzemeler`: `items`'taki
+- Hep iki gün: panelin iş günü ve bir önceki gün, yeniden eskiye. Kasada yeni giriş yalnız bu günlere yazılır (daha eski gün
+  kasada bekleyip geç gelen giriştir; onun için uyarı yok). `malzemeler`: `items`'taki
   malzemelerden o gün deftere fatura kalemi girmiş olanların kimliği, artan ve tekil.
 - **Boş dizi "o gün fatura kalemi yok", alanın hiç olmaması "bilinmiyor" demektir**; ikisinde de uyarı çıkmaz.
 - Gün ve kimlikten başka hiçbir şey gitmez: tedarikçi, fatura numarası, miktar, tutar ve kalem sayısı yok. Uyarıyı kasada mal
@@ -3573,7 +3579,8 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
   "kalemler": [{ "malzeme": 12, "miktar": 2, "birim": "KG", "carpan": 1000 }], "tedarikci": "Toptancı", "not": "sabah teslim" }
 ```
 
-- `gun` kasanın iş günü ya da bir önceki gün (gece yarısını geçen açık gün); başkası 400 `field: "gun"`. Şubenin sürekli stoğu
+- `gun` girişin ait olduğu iş günü: bugünden en çok **14 gün** geriye; ileri tarih ve daha eskisi 400 `field: "gun"`
+  (`posDayAccepted`; aşağıda **Geç gelen giriş**). Şubenin sürekli stoğu
   açıksa açık dönemin başından önceki gün de 400. Gün şubenin mühürlenmiş stok dönemindeyse (yönetici dönemi bugün mühürlediyse
   dünkü gün) 400 `field: "donem"`: o döneme kayıt yazılmaz; o dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı,
   çıkan mal sayımda yoktu), yeniden girilmez; hareket sayımdan sonra olduysa panelde bugünün tarihiyle girilir. Kasa her 400'ü
@@ -3586,11 +3593,18 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
   ya da birim değiştikten sonra gelen yeniden denemesi de 200 `tekrar: true` alır, 400 değil. Boş `tedarikci`, `not`, `kisi` yok sayılır.
 - Sıra: 503 anahtar yok · 413 gövde büyük · 401 imza · 409 sorgudaki şube · 429 şube başına dakikada 12'den çok (`Retry-After: 60`) ·
   400 `{ error: "invalid", field }` · 409 gövdedeki `sube` anahtarınki değil · 200 `{ ok: true, kayit, tekrar }`.
+- **Geç gelen giriş** (28 Aralık 2026). Kasa bugüne ya da düne yazar; panel ya da internet kapalıyken giriş kasada bekler ve
+  kendi günüyle gelir. Önceden panel yalnız bugünü ve dünü alıyordu, iki günden uzun kesintide girişler kalıcı reddediliyordu.
+  Kasada değişiklik gerekmez. Geç giriş yöneticinin panelden aynı güne yazdığı giriş gibidir: aynı dönem denetimi (sayılmış,
+  mühürlü döneme yazılmaz), aynı değerleme (o günden önceki son alış fiyatı); defter, eldeki stok ve maliyet her okumada
+  yeniden hesaplandığı için kendiliğinden düzelir, kasa raporuna ve giden e-postalara girmez. İki günden geç gelen girişin işlem
+  geçmişi satırı kaç gün geciktiğini yazar; aynı malzeme aynı miktarla o günden bugüne **panelden de** girilmişse "iki kez
+  sayılmış olabilir" der. Giriş yine yazılır (iki ayrı teslim olabilir), fazlasını yönetici iptal eder.
 - Kabul edilen giriş `stock_entries`'e `source: "kasa"`, yazan "Kasa · <kişi>" ile düşer; işlem geçmişinde "Mal girişi" satırı
   şubesiyle. Panelde yönetici iptal edebilir. Gelir-gider ve sayım değişmez.
 
 Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/stok-girisi.ts`, ortak yazım çekirdeği
-`src/server/stok-girisi.ts` (panelin eylemiyle aynı denetimler); testler `tests/stok-girisi-kasa-db.test.ts`, aynı gün uyarısı
+`src/server/stok-girisi.ts` (panelin eylemiyle aynı denetimler); testler `tests/stok-girisi-kasa-db.test.ts`, geç gelen giriş `tests/kasa-gec-mal-girisi-db.test.ts`, aynı gün uyarısı
 `tests/kasa-fatura-uyarisi-db.test.ts` ve `tests/fatura-uyarisi-tek-kaynak-db.test.ts` (form, kart ve kasa ucu aynı yanıtı verir).
 
 ## Güvenlik ve KVKK

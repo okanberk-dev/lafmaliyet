@@ -2,6 +2,7 @@
 // öteki adımlar çalışır, düşen adım aynı koşuda bir kez daha denenir; o gün yapılamayan sabah işi gün içinde kendiliğinden yeniden
 // çalışır (kuralı burada, veritabanındaki tarafı tests/gunluk-telafi-db.test.ts'te). Uçların bağımlılıkları sahtedir.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { before, beforeEach, test } from "node:test";
 
@@ -41,14 +42,13 @@ test("bir kez daha: yalnız bağlantı hatasında, süre kaldıysa, en çok bir 
 const GUN = "2026-12-28";
 const an = (saat: string) => new Date(`${GUN}T${saat}:00+03:00`);
 const kosu = (o: Partial<JobRunLite>): JobRunLite => ({ id: 1, job: "gunluk", status: "ok", startedAt: an("08:12").toISOString(), finishedAt: an("08:13").toISOString(), steps: {}, message: null, ...o });
-const IZLEME = "2026-11-01T00:00:00.000Z";
 
 test("telafinin saati: pencere ve bekleme bitince (09:30) başlar, 21:00'de biter", () => {
   assert.deepEqual(["09:29", "09:30", "14:00", "20:59", "21:00", "23:50", "02:00"].map((x) => telafiZamani(an(x))), [false, true, true, true, false, false, false]);
 });
 
 test("telafi gerekir mi: çalışmadıysa, yarıda kaldıysa ya da veritabanı kesintisinde adımı düştüyse", () => {
-  const durum = (runs: JobRunLite[], watch: string | null = IZLEME) => telafiDurumu(runs, watch, an("11:00"));
+  const durum = (runs: JobRunLite[]) => telafiDurumu(runs, an("11:00"));
   assert.equal(durum([]), "gerek", "hiç çalışmadı");
   assert.equal(durum([kosu({ startedAt: "2026-12-27T05:10:00Z" })]), "gerek", "dünkü çalışma bugünü örtmez");
   assert.equal(durum([kosu({ job: "parasut" }), kosu({ job: "kontrol" })]), "gerek", "öteki işler sayılmaz");
@@ -63,10 +63,15 @@ test("telafi gerekir mi: çalışmadıysa, yarıda kaldıysa ya da veritabanı k
   assert.equal(durum([kosu({ status: "error", steps: { digest: "error" } })]), "tamam");
   // Telafi koşusu düzelttiyse biter
   assert.equal(durum([kosu({ status: "partial", steps: kesildi }), kosu({ id: 2, startedAt: an("10:00").toISOString() })]), "tamam");
-  // İzleme bugün başladıysa (ilk yayın) bilinmez: iş kayıt yazmadan çalışmış olabilir
-  assert.equal(durum([], an("10:00").toISOString()), "tamam");
-  assert.equal(durum([], null), "tamam");
   assert.deepEqual(stepTexts({ [KESINTI_ADIMI]: KESINTI_KODU }), [], "işaret Ayarlar › Günlük işler'de satır açmaz");
+});
+
+test("telafiyi zaten gelen istekler başlatır, yanıttan sonra; şubelerle sınırlı yöneticinin isteği başlatmaz", () => {
+  const oku = (yol: string) => readFileSync(`src/app/api/${yol}/route.ts`, "utf8");
+  assert.match(oku("canli"), /if \(!kapsamli && claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
+  // Kasanın sorusunda imza denetiminden sonra
+  assert.match(oku("panel/pos/baglanti"), /if \(!check\.ok[^\n]*return[\s\S]*if \(claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
+  assert.match(oku("cron/kontrol"), /if \(denied\) return denied;[\s\S]*if \(claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
 });
 
 // ---------------------------------------------------------------- Uçlar

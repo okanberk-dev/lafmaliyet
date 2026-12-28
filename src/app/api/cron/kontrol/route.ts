@@ -1,9 +1,10 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 
 import { kontrolOutcome } from "@/lib/job-health";
 import { getDb } from "@/server/db";
 import { rejectUnlessCron } from "@/server/jobs/cron-auth";
 import { finishJobRun, startJobRun } from "@/server/jobs/runs";
+import { claimGunlukTelafi, gunlukTelafi } from "@/server/jobs/telafi";
 import { runKaraokeMails } from "@/server/karaoke/staff-mail";
 import { finishWaitingDayEnds } from "@/server/asilpos/gun-sonu";
 import { runChecklistAlerts, type ChecklistAlertRun } from "@/server/notify/checklist-alerts";
@@ -49,6 +50,8 @@ export async function GET(request: NextRequest) {
       console.error("[asilpos] Pavo beklemesi", e);
     }
   }
+  // Bugünkü sabah işi veritabanı kapalıyken çalışamadıysa yeniden çağrılır (docs/BILDIRIMLER.md › Sabah işi yarım kaldıysa)
+  if (claimGunlukTelafi()) after(() => gunlukTelafi());
   const outcome = kontrolOutcome({ checklist, karaoke: [karaoke.guest, karaoke.staff] });
   await finishJobRun(runId, outcome);
   console.info("[cron] kontrol", { status: outcome.status, ...outcome.steps, ms: Date.now() - start });
