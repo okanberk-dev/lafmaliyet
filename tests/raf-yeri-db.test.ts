@@ -167,7 +167,7 @@ describe("ürünün son bilinen yeri, veritabanında", { skip: !SERVER_URL && "R
     for (const o of l) {
       const an = new Date().toISOString();
       const id = randomUUID();
-      const r = await b.okutmalariYaz(kisi.ana, belge, { cihaz: "telefon-test-01", cihazAdi: "Zebra", gonderim: an, olaylar: [{ id, zaman: an, adet: o.adet ?? 7, urunId: urun[o.u], bolum: o.raf ?? null, bolumId: o.bolum ?? null, ...(geriAlinan ? { geriAlinan } : {}) }] }, db);
+      const r = await b.okutmalariYaz(kisi.ana, belge, { cihaz: "telefon-test-01", cihazAdi: "Zebra", gonderim: an, olaylar: [{ id, zaman: an, adet: o.adet ?? 7, urunId: urun[o.u], bolum: o.raf ?? null, ...(o.raf ? {} : { bolumId: o.bolum ?? null }), ...(geriAlinan ? { geriAlinan } : {}) }] }, db);
       assert.equal(r.yazilan, 1, JSON.stringify(r));
       idler.push(id);
     }

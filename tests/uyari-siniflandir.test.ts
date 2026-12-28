@@ -14,6 +14,7 @@ import { cozHata, ingilizceIletiMi } from "../src/lib/dil/hata";
 import { digestOku, ekranHatasi, istekHatasi, KAPALI_KODLARI, sunucuHatasi, uyariDigesti, yeniKayitNo } from "../src/lib/uyari/siniflandir";
 import { dosyaCumlesi, ekranMetni, islemCumlesi, istekCumlesi, uyariOku } from "../src/lib/uyari/cumle";
 import { KODLAR, type UyariKodu } from "../src/lib/uyari/uyari-metin";
+import { TASINIYOR_KODU } from "../src/lib/tasiniyor-metin";
 import { KAPALI_SINIFLARI } from "../src/lib/veritabani-kapali";
 import { kapaliIsaretle } from "../src/server/db/kapali";
 
@@ -41,11 +42,13 @@ test("kapalı veritabanı: sekiz sınıfın her biri kendi kodunda, sınıf hata
 test("veritabanının kendi hataları: SQLSTATE'e göre", () => {
   const beklenen: [string, UyariKodu, Error][] = [
     ["yer kalmadı", "P-109", pg("53100", "could not extend file")],
+    ["panel taşınıyor (salt okunur)", "P-112", pg("25006", "cannot execute INSERT in a read-only transaction")],
     ["süre doldu", "P-110", pg("57014", "canceling statement due to statement timeout")],
     ["tablo yok", "P-111", pg("42P01", 'relation "x" does not exist')],
     ["sütun yok", "P-111", pg("42703", 'column "x" does not exist')],
     ["aynı kayıt", "P-301", pg("23505", "duplicate key value", { detail: "Key (name)=(Ayşe) already exists." })],
     ["silinen kayıt kullanılıyor", "P-302", pg("23503", 'update or delete on table "a" violates foreign key constraint "f" on table "b"', { detail: 'Key (id)=(1) is still referenced from table "b".' })],
+    ["silinen kayıt kullanılıyor, Postgres 18", "P-302", pg("23001", 'update or delete on table "a" violates RESTRICT setting of foreign key constraint "f" on table "b"')],
     ["seçilen kayıt silinmiş", "P-303", pg("23503", 'insert or update on table "b" violates foreign key constraint "f"', { detail: 'Key (a_id)=(9) is not present in table "a".' })],
     ["sıra çakıştı", "P-304", pg("40001", "could not serialize access")],
     ["kilitlenme", "P-304", pg("40P01", "deadlock detected")],
@@ -67,6 +70,7 @@ test("sayfa hatası: Next'in numarası kayıt numarası olur; tarayıcıdaki hat
   assert.deepEqual(digestOku("2801426190"), { kod: "P-900", kayit: "2801426190" });
   assert.deepEqual(digestOku("2801426190@E394"), { kod: "P-900", kayit: "2801426190" });
   assert.deepEqual(digestOku("P-900.483920"), { kod: "P-900", kayit: "483920" });
+  assert.deepEqual(digestOku(TASINIYOR_KODU), { kod: "P-112", kayit: null }, "sabittir: olayın numarası yok");
   for (const yabanci of ["NEXT_REDIRECT;x", "D-1", "kota", "kota-x", "P-777.5", "", null, undefined, 7]) assert.equal(digestOku(yabanci), null, String(yabanci));
   assert.deepEqual([ekranHatasi(kodlu("2801426190"), acik).kod, ekranHatasi(kodlu("2801426190"), acik).kayit], ["P-900", "2801426190"]);
   assert.equal(ekranHatasi(kodlu("D-1"), acik).kod, "P-900", "sunucudan gelen tanınmayan numara");
@@ -119,7 +123,7 @@ test("cümleler: 'Kaydedilmedi' yalnız kesinse; yazılmış olabilecek her duru
   const KESIN = /kaydedilmedi|gönderilmedi|hiçbir şey yazılmadı|not saved|not sent|nothing was saved/i;
   const BELKI = /olabilir|bakın|may have|check/i;
   // Eylem bu hatadan önce bir şey yazmışsa (işlemin dışında) hiçbir kod "Kaydedilmedi" demez
-  for (const e of [...KAPALI_SINIFLARI.map((x) => kodlu(`${x}-1`)), pg("23505"), pg("23503", 'insert or update on table "b" violates'), pg("40001"), pg("57014"), new Error("x")])
+  for (const e of [...KAPALI_SINIFLARI.map((x) => kodlu(`${x}-1`)), pg("23505"), pg("25006"), pg("23001"), pg("23503", 'insert or update on table "b" violates'), pg("40001"), pg("57014"), new Error("x")])
     for (const dil of ["tr", "en"] as const) {
       const metin = kesin(e, true, dil);
       assert.doesNotMatch(metin, KESIN, metin);
@@ -149,7 +153,7 @@ test("kod metnin kendisinde: iki dilde okunur, aynı kalır; İngilizce sayfada 
   for (const { kod, kapali } of ornekler)
     for (const yazildi of [true, false]) {
       const [tr, en] = (["tr", "en"] as const).map((dil) => islemCumlesi({ kod, kapali, kesinYazilmadi: true, kayit: "483920", yazildi }, dil));
-      const kayit = kapali || ["P-301", "P-302", "P-303"].includes(kod) ? null : "483920";
+      const kayit = kapali || ["P-112", "P-301", "P-302", "P-303"].includes(kod) ? null : "483920";
       assert.deepEqual(uyariOku(tr), { kod, kayit }, tr);
       assert.deepEqual(uyariOku(en), { kod, kayit }, en);
       assert.notEqual(tr, en);

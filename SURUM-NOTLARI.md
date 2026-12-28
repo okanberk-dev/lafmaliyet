@@ -4,6 +4,24 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.190.0 (28 Aralık 2026)
+
+- Mağazayı parça parça saydıysanız önceki sayımlar toplanabilir: Sayım ekranındaki "Sayımları topla", her sayımı adını sizin verdiğiniz bir bölüm yapar ve stoğu bölümlerin toplamına getirir (bir bölümde 5, öbüründe 4 sayılan ürün 9 olur). Önce önizleme gösterilir, siz onaylamadan hiçbir şey değişmez.
+- Mağaza da depolar gibi bölümlere ayrılır; yalnız bir bölüm sayılınca öbür bölümlerin malı silinmez.
+- Bölüm adı sayımı başlatırken ya da sayarken yazılır, saklanır, sonra listeden seçilir ve istediğiniz zaman değişir. İki telefonda yazılan aynı ad tek bölüm olur.
+
+## 0.189.0 (28 Aralık 2026)
+
+- Panelin veritabanı artık kendi sunucunuza taşınabilir. Taşınırken panel birkaç dakika yalnız okunur: ekranlar açılır, kaydetmeye çalışınca panelin taşındığı ve birkaç dakika sonra yeniden denemeniz yazılır. Kasalar satışa devam eder, bekleyenler sonra kendiliğinden gider.
+- Yeni veritabanına, bütün kayıtların eksiksiz kopyalandığı kanıtlanmadan geçilmez.
+- Ayarlar › Günlük işler'de yazan nedenlerde sunucu adresi, e-posta ve anahtar görünmez.
+
+## 0.188.2 (28 Aralık 2026)
+
+- Veritabanı bağlantısı işin ortasında koparsa panel artık yanıtsız beklemez; birkaç saniye içinde nedenini söyler, bağlantı gelince kendiliğinden sürer.
+- Birkaç saniyelik kesintilerde sayfalar ve kayıtlar çoğunlukla hata vermeden tamamlanır.
+- Gece yedeği alınırken bağlantı koparsa yedek takılı kalmaz, hata olarak bildirilir.
+
 ## 0.188.1 (28 Aralık 2026)
 
 - İptal ettiğiniz ileri tarihli Marina fiyatı, ürünün tek planı olsa da artık hemen silinir; önceden panel siteyi baştan okuyana kadar saati gelince kasada satılabiliyordu.

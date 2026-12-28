@@ -137,6 +137,17 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 - Teknik nedeni: Postgres 42P01, 42703 (tablo ya da sütun yok): göç uygulanmamış
 - Koddaki yeri: `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
 
+### P-112 · Panel yeni sunucusuna taşınıyor
+
+- İngilizcesi: The panel is moving to its new server
+- Anlamı: Taşınma bitene kadar kayıtlar yalnız okunur: ekranlar açılır, yeni kayıt yazılamaz.
+- Ne yapmalı: Birkaç dakika sonra sayfayı yenileyip yeniden deneyin; bir saatten uzun sürerse panelin sahibine haber verin.
+- Kim çözer: uyarıyı gören kişi
+- Düzey: hata (iş yapılmadı ya da ekran açılamadı)
+- Hata kaydına yazılır mı: hayır
+- Teknik nedeni: Postgres 25006 (salt okunur veritabanı): panel yeni sunucusuna taşınıyor, yazma geri çevrildi
+- Koddaki yeri: `src/components/panel/error-view.tsx`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
+
 ## Bağlantı ve sürüm (P-2xx)
 
 ### P-201 · Bu cihazda internet yok

@@ -28,6 +28,7 @@ import {
 } from "@/lib/assistant/ops";
 import type { Dil } from "@/lib/dil";
 import { photoUrl } from "@/lib/photo-rules";
+import { tasiniyorKoduMu, tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { cn } from "@/lib/utils";
 import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
 
@@ -130,9 +131,10 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     let out: OpOutcome;
     try {
       out = await (kind === "confirm" ? confirmAssistantOp(card.id, retype ?? []) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id, state.verify === "mismatch"));
-    } catch {
-      // Yanıt gelmedi: plan tek kullanımlık olduğu için yeniden denemek güvenli (yapıldıysa sunucu "zaten" der)
-      onChange({ ...state, status: kind === "undo" ? "done" : "pending", message: m.kart.yanitYok });
+    } catch (e) {
+      // Yanıt gelmedi: plan tek kullanımlık olduğu için yeniden denemek güvenli (yapıldıysa sunucu "zaten" der). Panel
+      // taşınırken plan tüketilemeden düşer, hiçbir şey yapılmamıştır
+      onChange({ ...state, status: kind === "undo" ? "done" : "pending", message: tasiniyorKoduMu(e) ? tasiniyorMetin(dil).ileti : m.kart.yanitYok });
       setBusy(null);
       return;
     }

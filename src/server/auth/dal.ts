@@ -157,7 +157,7 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
  * Kapsamlı yöneticinin oturum ve giriş sorgusu: kütüğün her şubesi ve bu hesabın kapsamında mı (src/lib/yonetici-kapsami.ts ›
  * oturumKapsami, kapsamliYoneticiSubesiz)
  */
-export async function kapsamSatirlari(userId: number, db = getDb()): Promise<(OturumKapsamSatiri & { locale: string })[]> {
+export async function kapsamSatirlari(userId: number, db: Pick<ReturnType<typeof getDb>, "select"> = getDb()): Promise<(OturumKapsamSatiri & { locale: string })[]> {
   return db
     .select({
       id: s.branches.id,

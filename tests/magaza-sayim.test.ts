@@ -526,9 +526,7 @@ test("palet: komut paleti ve Yardım'ın ekran listesi mağaza ekranını taşı
 test("sayılan yer (İç depolar): seçim yalnız sunucunun verdiği depolarla; açılış sayımında Mağaza'ya kilitli; deposuz sayım alanı taşımaz", () => {
   const form = read("src/components/magaza/sayim-ac-formu.tsx");
   assert.match(form, /depolar = \[\]/);
-  assert.match(form, /const yerSecimi =\s*depolar\.length && !\(bolumDepolari && bolumluDepolar\.length < 2\) \? \(/, "depo yoksa seçim hiç çizilmez; bölüm sayımında tek depo sorulmaz");
-  assert.match(form, /const depo = depolar\.length && sayilanYer !== "" && !acilisMi \? \{ depo: Number\(sayilanYer\) \} : \{\};/, "yer yalnız seçilmiş depoyken ve açılış değilken gider");
-  assert.match(form, /disabled=\{kapsam === "tam" && acilis\}/, "açılış sayımında seçim kilitli");
+  // Seçimin davranışı: tests/sayim-ac-formu.test.ts
   assert.match(form, /data-barkod-yok=""/, "yer seçimi okutma saymaz");
   // Sayfa seçenekleri veri katmanından alır (özellik kapalı, kasa eski ya da depo yoksa boş); eylem alanı yalnız verilince geçirir
   assert.match(read("src/app/panel/magaza/sayim/yeni/page.tsx"), /depoSecenekleri\(kisi, k\.sube\.id\)/);

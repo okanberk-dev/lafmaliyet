@@ -12,6 +12,7 @@ import { islemCumlesi, kaydaGirer } from "@/lib/uyari/cumle";
 import { sunucuHatasi, uyariDigesti, yeniKayitNo } from "@/lib/uyari/siniflandir";
 import type { UyariKodu } from "@/lib/uyari/uyari-metin";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
+import { tasiniyorMu } from "@/server/db/tasiniyor";
 import { izleyerek, type YazimIzi } from "@/server/db/yazim-izi";
 import { reportActionError } from "@/server/errors/action";
 import { UserError, userErrorMetni } from "@/server/user-error";
@@ -40,7 +41,8 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>>
     if (e instanceof z.ZodError) {
       return { ok: false, error: zodIletisi(e.issues[0], await eylemDili()) };
     }
-    if (e instanceof UserError) return { ok: false, error: userErrorMetni(e, await eylemDili()) };
+    // Panel taşınırken yazmanın reti (P-112) UserError olarak da gelir (yazmaAcikOlmali): o da kodunu alır
+    if (e instanceof UserError && !tasiniyorMu(e)) return { ok: false, error: userErrorMetni(e, await eylemDili()) };
     const hata = sunucuHatasi(e);
     const kayit = kaydaGirer(hata) ? yeniKayitNo() : null;
     // Kapalı veritabanı ekranda numarasızdır ama hatanın kendi kodu günlükte ve kayıtta durur

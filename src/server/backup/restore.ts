@@ -32,6 +32,7 @@ import {
 } from "@/lib/backup/format";
 import { hashPassword } from "@/server/auth/password";
 import { INVITE_PASSWORD_HASH } from "@/server/auth/tokens";
+import { connectionErrorCode } from "@/server/db/retry";
 import { WATCH_SINCE_KEY } from "@/server/jobs/watch";
 
 import { appVersion, columnsOf, ident, publicTables, writeBackupFile, type ColumnInfo } from "./core";
@@ -468,6 +469,8 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
   // Eski sürümde alınmış yedekte sonraki migration'lar dolu tablolarda çalışır: takılanlardan önce ek adım (ör. 0056'dan
   // önce varsayılan şube; BEFORE_MIGRATION_SQL)
   const before = beforeMigrationSql(migrations);
+  /** Gövde bitti, yalnız COMMIT kaldı: şimdi kopan bağlantıda onay sunucuya ulaşmış olabilir */
+  let onayda = false;
   const result = await sql.begin(async (tx) => {
     // --sil: sayaçların hedefteki yeri silmeden önce okunur; geri yüklemeden sonra hiçbiri bunun gerisine düşmez
     const floor = opts.wipe ? await wipeTarget(tx) : new Map<string, string>();
@@ -565,6 +568,7 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
     const adminUsed = u ? u.admin : newAdmin ? (admin?.email.trim().toLowerCase() ?? null) : null;
     // yönetici-kapsamı: muaf geri yükleme betiği, oturumu yok
     const adminLogin = adminCreated || Boolean(u?.rows.some((r) => r.role === "admin" && r.active !== false && r.password_hash !== INVITE_PASSWORD_HASH));
+    onayda = true;
     return {
       tables: names.length,
       rows,
@@ -578,6 +582,12 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
   }).catch((e: unknown) => {
     // Postgres'in kendi hatası (ör. yabancı anahtar) İngilizce ve ham gelir: işlem geri alındı, bunu Türkçe söyle
     if (e instanceof RestoreError) throw e;
+    if (onayda && connectionErrorCode(e) !== null) {
+      throw new RestoreError(
+        `Bağlantı son onay (COMMIT) sırasında koptu, geri yüklemenin sonucu bilinmiyor: hedefin işlem geçmişinde bu denemenin saatiyle "Yedekten geri yüklendi" yazıyorsa tamamlandı, yazmıyorsa hedef değişmedi (${(e as Error).message})`,
+        { cause: e },
+      );
+    }
     throw new RestoreError(`Geri yükleme geri alındı, hedef değişmedi: ${(e as Error).message}`, { cause: e });
   });
   return { ...result, fromTag: plan.fromTag, toTag: plan.toTag, later: plan.later, safetyCopy, replaced: !empty, warnings };

@@ -26,7 +26,8 @@ const autoRetries: number[] = [];
  * oluşan (numaralı) hatayı sunucu kancası zaten yazdı.
  *
  * Panel veritabanına ulaşamadıysa (hatanın `digest`'i nedeni taşır; src/lib/veritabani-kapali.ts) ekran nedeni ve verinin
- * durduğunu söyler, görünür kaldıkça kendiliğinden de dener (kapali-yoklama.ts). `musteri`: ekranı müşteri görüyor (QR
+ * durduğunu söyler, görünür kaldıkça kendiliğinden de dener (kapali-yoklama.ts). Panel yeni sunucusuna taşınırken düşen
+ * yazmada da (P-112) dener, neden taşınma cümlesidir (src/lib/tasiniyor-metin.ts). `musteri`: ekranı müşteri görüyor (QR
  * menü); hangi hata olursa olsun yalnız menünün şu an açılamadığı yazar: neden, sahibin yolu, kod ve Kopyala yok.
  */
 export function ErrorView({ error, retry, auto = false, musteri = false }: { error: unknown; retry: () => void; auto?: boolean; musteri?: boolean }) {
@@ -40,7 +41,8 @@ export function ErrorView({ error, retry, auto = false, musteri = false }: { err
   const kayit = hata.kayit ?? gonderilen;
   const metin = musteri ? m.hata.kapali.musteri : ekranMetni(hata, dil);
   const yenile = kod === "P-204" && !musteri;
-  useKapaliYoklama(kapali !== null, retry);
+  const kendiliginden = kapali !== null || kod === "P-112";
+  useKapaliYoklama(kendiliginden, retry);
 
   useEffect(() => {
     const no = reportClientError("boundary", error, kod);
@@ -70,7 +72,7 @@ export function ErrorView({ error, retry, auto = false, musteri = false }: { err
       <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink">{metin.baslik}</h1>
       <p className="mt-2 text-sm text-pretty text-ink-mute">
         {metin.metin}
-        {waiting ? <span className="mt-1 block">{m.hata.otomatik}</span> : kapali ? <span className="mt-1 block">{m.hata.kapali.kendiliginden}</span> : null}
+        {waiting ? <span className="mt-1 block">{m.hata.otomatik}</span> : kendiliginden ? <span className="mt-1 block">{m.hata.kapali.kendiliginden}</span> : null}
         {kapali === "kota" && !musteri ? <span className="mt-3 block text-xs text-ink-mute">{m.hata.kapali.sahip}</span> : null}
         {musteri ? null : <span className="mt-1 block font-mono text-xs text-ink-mute">{kodSatiri(kod, kayit, dil)}</span>}
       </p>

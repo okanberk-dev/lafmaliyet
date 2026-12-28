@@ -1,0 +1,924 @@
+import "server-only";
+
+import { createHash } from "node:crypto";
+
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+
+import { isAnaAdmin } from "@/lib/asil-yonetici";
+import { rafNotuOnerileriSec, type AdliBolum } from "@/lib/perakende/bolum-adi";
+import { bolumSonucu, hesabaGiren, type BolumHesabi, type SayimBolumleri, type ToplamaCevaplari, type ToplamaOnayi } from "@/lib/perakende/bolum-sayimi";
+import { magazaHata } from "@/lib/perakende/hata-metin";
+import { DEPO_ARSIVDE } from "@/lib/perakende/ic-depo";
+import { niteliklerOzeti } from "@/lib/perakende/katalog";
+import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
+import {
+  adlariCoz,
+  arsivdenCikar,
+  ayniYerler,
+  ayniYerleriBirlestir,
+  bastaIsaretli,
+  belgeSatiri,
+  malPenceresi,
+  onizlemeRakamlari,
+  onizlemeSayilari,
+  sayimSecilir,
+  secilmeyenTutar,
+  sigdir,
+  supheGrubu,
+  toplamaDegistirir,
+  toplamaOzu,
+  toplamaSemasi,
+  urunuTopla,
+  varsayilanAdlar,
+  type AdaySayim,
+  type AdHatasi,
+  type AyniYer,
+  type OnizlemeSayilari,
+  type SayimSecimi,
+  type SupheGrubu,
+  type SupheNedeni,
+  type ToplamaGirdisi,
+  type ToplamaMali,
+  type ToplamaSatiri,
+  type ToplamaSayimi,
+  type ToplananUrun,
+  type ToplanmamaNedeni,
+} from "@/lib/perakende/sayim-topla";
+import { ACIK_SAYIM_DURUMLARI, adetleSayilir, KISI_ADI_EN_COK, okutmaBarkodu } from "@/lib/perakende/stok-belgesi";
+import { DEPO_KASA_ESKI, depoSeviyede, gunlukHatasi } from "@/lib/perakende/stok-kasa";
+import { yerToplami, type ArsivOlayi } from "@/lib/perakende/yer-toplami";
+import { can, isRetiredRole, managerWithoutBranch } from "@/lib/roles";
+import { kapsamliHesapMi, kapsamliYoneticiSubesiz, oturumKapsami } from "@/lib/yonetici-kapsami";
+import { kapsamSatirlari } from "@/server/auth/dal";
+import { getDb, schema as s, type DB } from "@/server/db";
+import { UserError } from "@/server/user-error";
+
+import { bolumSayimiMi, bolumSayimininYerleri, ortakKodlular, toplamaMi } from "./bolum-sayimi";
+import { denemeUyarisiOku } from "./deneme-uyarisi";
+import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari } from "./depo-bolumu";
+import { magazayiGorur } from "./kisi";
+import { rafNotuAdlari } from "./raf-notlari";
+import {
+  barkodlariEsle,
+  belgeEtiketi,
+  bildirimSirasi,
+  bilinmeyenBarkodlar,
+  gecmiseYaz,
+  KASA,
+  kasaStokDestegi,
+  kisiKapisi,
+  onaylandiYaz,
+  siradakiAn,
+  subeKapisi,
+  tekilIhlali,
+  yeniSurumle,
+  type Belge,
+  type Exec,
+  type StokKisisi,
+  type Tx,
+} from "./stok-belgesi";
+import { kasayaSigmaz } from "./stok-kasa-cikti";
+import { yerde, yeriKilitle, yerSubesiniKilitle, yerYazimKapisi, type Yer } from "./yer";
+import { arsivOlaylari, canli, dizi, etkiler, kasaBekledi, ms } from "./yer-toplami";
+
+/*
+ * Önceki sayımların toplanması (docs/MAGAZA-STOK.md › Önceki sayımları toplama; kurallar src/lib/perakende/sayim-topla.ts). Eski
+ * sayımlar yalnız okunur. Yazılan tek şey yeni bir bölüm sayımı belgesidir: satırları eski sayımların bölümleridir, okutması yoktur
+ * ve doğrudan kasaya gider. Kasa T'de ne beklediğini söyler, toplayanın önizlemedeki onayı onun adına geçer (`toplamayiOnayla`),
+ * kasa farkı her sayımdaki gibi denetleyip uygular. Fark bugünkü stoktan bağımsızdır: arada satılan mal kasada kalır
+ */
+
+const T = magazaHata.tr.belge.toplama;
+const t = s.magazaStokBelgeleri;
+const sr = s.magazaStokBelgeSatirlari;
+
+// ---------------------------------------------------------------- Yerin sayımları
+
+interface SayimKaydi extends AdaySayim {
+  surum: number;
+  acilis: boolean;
+  kategoriler: string[] | null;
+  kapsamUrunler: number[] | null;
+  sifirla: boolean;
+  uygulandi: number | null;
+  /** Kasanın farkı yanıtladığı an */
+  yanitAn: number;
+  bas: number;
+  bitti: number;
+  urun: number;
+  adet: number;
+  sb: SayimBolumleri | null;
+}
+
+const sayiya = (x: unknown): number | null => (x === null || x === undefined ? null : Number(x));
+
+/** Yerin bütün sayımları, belge sırasıyla */
+async function sayimlariOku(db: Exec, subeId: string, yer: Yer): Promise<SayimKaydi[]> {
+  const rows = (await db.execute(sql`
+    select x.id, x.durum, x.kapsam, x.egitim, x.surum, x.acilis, x.kapsam_kategoriler kategoriler, x.kapsam_urunler, x.sayilmayanlar, x.sayim_bolumleri sb,
+      ${ms(sql`x.sonuc_at`)} sonuc, ${ms(sql`x.onaylandi_at`)} onay, ${ms(sql`x.uygulandi_at`)} uygulandi, ${ms(sql`x.acildi_at`)} acildi,
+      ${ms(sql`coalesce(x.bitti_at, x.onaylandi_at, x.uygulandi_at, x.acildi_at)`)} bitti, ${ms(sql`r.bas`)} bas, r.urun::int urun, r.adet::int adet,
+      x.sayim_bolumleri is null and exists (select 1 from magaza_stok_okutmalari o where o.belge_id = x.id and o.bolum_id is not null and ${canli}) bolumlu
+    from magaza_stok_belgeleri x left join lateral (
+      select min(ilk_okutma) bas, count(*) filter (where sayilan > 0) urun, coalesce(sum(sayilan), 0) adet from magaza_stok_belge_satirlari where belge_id = x.id and not sayilmadi
+    ) r on true
+    where x.branch_id = ${subeId} and x.tur = 'sayim' and ${yerde(sql`x.depo_id`, yer)} order by x.id`)) as unknown as Record<string, unknown>[];
+  return rows.map((r) => {
+    const durum = r.durum as string;
+    const sb = r.sb as SayimBolumleri | null;
+    const sonuc = sayiya(r.sonuc);
+    const uygulandi = durum === "uygulandi" ? sayiya(r.uygulandi) : null;
+    return {
+      id: r.id as number,
+      durum,
+      kapsam: r.kapsam as string | null,
+      egitim: r.egitim as boolean | null,
+      yanit: sonuc !== null || durum === "uygulandi",
+      bolumSayimi: sb !== null,
+      toplama: !!sb?.toplanan,
+      bolumlu: r.bolumlu as boolean,
+      surum: r.surum as number,
+      acilis: r.acilis as boolean,
+      kategoriler: r.kategoriler as string[] | null,
+      kapsamUrunler: r.kapsam_urunler as number[] | null,
+      sifirla: r.sayilmayanlar === "sifirla",
+      uygulandi,
+      yanitAn: sonuc ?? sayiya(r.onay) ?? uygulandi ?? Number(r.bitti),
+      bas: sayiya(r.bas) ?? Number(r.acildi),
+      bitti: Number(r.bitti),
+      urun: r.urun as number,
+      adet: r.adet as number,
+      sb,
+    };
+  });
+}
+
+/** Kasada gerçekten uygulanmış sayım */
+const gercek = (x: SayimKaydi) => x.durum === "uygulandi" && x.egitim === false;
+
+/** Toplanabilecek en az iki sayımı olan yerler (Mağaza ve depolar): sayım listesinin düğmesi. Kapı ve özellik çağıranın */
+export async function toplanabilirYerler(db: Exec, subeId: string): Promise<Yer[]> {
+  // Ucuz eleme: okutması bölümlü sayım seçilmez, tek tek yerin listesinde görünür
+  const rows = (await db.execute(sql`
+    select x.depo_id yer from magaza_stok_belgeleri x
+    where x.branch_id = ${subeId} and x.tur = 'sayim' and x.sayim_bolumleri is null and x.egitim is not true and x.durum in ('uygulandi', 'iptal', 'geri_cekildi') and (x.sonuc_at is not null or x.durum = 'uygulandi')
+      and not exists (select 1 from magaza_stok_okutmalari o where o.belge_id = x.id and o.bolum_id is not null and ${canli})
+    group by 1 having count(*) > 1 order by 1 nulls first`)) as unknown as { yer: number | null }[];
+  return rows.map((r) => r.yer);
+}
+
+// ---------------------------------------------------------------- Plan
+
+interface Katalog {
+  id: number;
+  ad: string;
+  barkod: string | null;
+  sku: string | null;
+  birim: string;
+  nitelikler: unknown;
+}
+
+export interface FisSorusu {
+  belge: number;
+  /** ISO */
+  an: string;
+  urun: number;
+  adet: number;
+}
+
+interface Plan {
+  secilen: [belge: number, bolum: number][];
+  cevaplar: ToplamaCevaplari;
+  /** Toplanan ürünler; stoğu değişmeyenler de */
+  urunler: ToplananUrun[];
+  toplanmayan: { urunId: number; neden: ToplanmamaNedeni; belge?: number }[];
+  sorular: { ayni: AyniYer[]; fisler: FisSorusu[]; secilmeyen: { belge: number; urun: number }[] };
+  yanitsiz: number;
+  surumler: [belge: number, surum: number][];
+  sayimlar: Map<number, SayimKaydi>;
+  mallar: Map<number, ToplamaMali[]>;
+  kayitli: Map<number, Map<number, number>>;
+  katalog: Map<number, Katalog>;
+}
+
+const BOS: ReadonlyMap<number, number> = new Map();
+
+/**
+ * Seçilen sayımların toplaması, kilitsiz de kurulur (önizleme). `bolumler`: sayım → bölüm (yeni bölüm eksi sırasıyla). `an`: mal
+ * belgeleri, bölümlerin kaydı ve arşivleri bu andaki haliyledir; toplama kasayı beklerken gelen mal rakamı değiştirmez. `haric`:
+ * onaylanan toplamanın kendisi. Onayda yeni soru çıkmaz: sorulmamış sayım ya da fiş yalnız kendi ürünlerini dışarıda bırakır
+ */
+async function planKur(
+  db: Exec,
+  subeId: string,
+  yer: Yer,
+  bolumler: ReadonlyMap<number, number>,
+  yanit: Pick<ToplamaGirdisi, "ayni" | "fisler" | "secilmeyen">,
+  o: { an: number; haric?: number },
+): Promise<Plan> {
+  const hepsi = (await sayimlariOku(db, subeId, yer)).filter((x) => x.id !== o.haric);
+  const sayimlar = new Map(hepsi.map((x) => [x.id, x]));
+  for (const id of bolumler.keys()) {
+    const x = sayimlar.get(id);
+    if (!x || !sayimSecilir(x).secilir) throw new UserError(T.secilmez(id));
+  }
+  const ilgili = hepsi.filter((x) => bolumler.has(x.id) || gercek(x));
+  const ilk = Math.min(...bolumler.keys());
+  const toplamalar = ilgili.filter((x) => x.toplama).map((x) => x.id);
+  const hesapli = ilgili.filter((x) => x.bolumSayimi && !x.toplama).map((x) => x.id);
+
+  const satirlar = (await db.execute(sql`
+    select r.belge_id b, r.urun_id u, r.sayilan, ${ms(sql`r.ilk_okutma`)} ilk, r.sayilmadi, r.kasada_yok, r.karar = 'ret' ret, r.uygulanmadi, ${kasaBekledi()} beklenen, r.fark, r.hareket_gordu hareket,
+      case when r.belge_id = any(${dizi(hesapli)}::int[]) then r.bolum_hesabi end hesap
+    from magaza_stok_belge_satirlari r
+    where r.belge_id = any(${dizi(ilgili.map((x) => x.id))}::int[]) and r.urun_id in (
+      select urun_id from magaza_stok_belge_satirlari where (belge_id = any(${dizi([...bolumler.keys()])}::int[]) and not sayilmadi) or belge_id = any(${dizi(toplamalar)}::int[]))
+    order by r.urun_id`)) as unknown as { b: number; u: number; sayilan: number; ilk: number | null; sayilmadi: boolean; kasada_yok: boolean; ret: boolean | null; uygulanmadi: string | null; beklenen: number | null; fark: number | null; hareket: boolean | null; hesap: BolumHesabi | null }[];
+  const urunler = [...new Set(satirlar.map((x) => x.u))];
+  const bolumluler = ilgili.filter((x) => x.bolumlu).map((x) => x.id);
+  const u = s.perakendeUrunler;
+  // Aynı işlemin sorguları art arda gider: önizlemede de tek bağlantı yeter
+  const adliRows = bolumluler.length
+    ? ((await db.execute(sql`
+        select o.belge_id b, o.urun_id u, o.bolum_id id, sum(o.adet)::int n from magaza_stok_okutmalari o
+        where o.belge_id = any(${dizi(bolumluler)}::int[]) and o.urun_id = any(${dizi(urunler)}::int[]) and o.bolum_id is not null and ${canli} group by 1, 2, 3 having sum(o.adet) > 0`)) as unknown as { b: number; u: number; id: number; n: number }[])
+    : [];
+  const malRows = urunler.length
+    ? ((await db.execute(sql`
+        select e.urun_id u, e.belge, e.n::int n, ${ms(sql`e.an`)} an, ${ms(sql`e.uygulandi`)} uygulandi, e.n > 0 and x.kaynak_tur is not distinct from 'duzeltme' duzeltme
+        from (${etkiler({ id: o.haric ?? 0, branchId: subeId, depoId: yer }, urunler)}) e join magaza_stok_belgeleri x on x.id = e.belge
+        where e.tur <> 'sayim' and e.an <= ${new Date(o.an).toISOString()}::timestamptz order by e.an, e.belge`)) as unknown as { u: number; belge: number; n: number; an: number; uygulandi: number; duzeltme: boolean }[])
+    : [];
+  const katalogRows = await db.select({ id: u.id, ad: u.ad, barkod: u.barkod, sku: u.sku, birim: u.satisBirimi, nitelikler: u.nitelikler }).from(u).where(eq(u.branchId, subeId));
+  const an = new Date(o.an);
+  const kayitli = (await bolumBakiyeleri(db, subeId, { depoIds: [yer], an })).get(yer) ?? new Map<number, Map<number, number>>();
+  const db_ = s.magazaDepoBolumleri;
+  const yerin = await db.select({ id: db_.id, arsiv: db_.arsivlendiAt }).from(db_).where(and(eq(db_.branchId, subeId), yerde(db_.depoId, yer)));
+  const arsivler = yer === null ? await arsivOlaylari(db, yerin.map((x) => x.id), an) : new Map<number, ArsivOlayi[]>();
+
+  const katalog = new Map(katalogRows.map((x) => [x.id, x]));
+  const ortak = ortakKodlular(katalogRows);
+  const adli = new Map<string, [number, number][]>();
+  for (const x of adliRows) adli.set(`${x.b}:${x.u}`, [...(adli.get(`${x.b}:${x.u}`) ?? []), [x.id, x.n]]);
+  const satirOf = new Map<number, Map<number, ToplamaSatiri>>();
+  for (const x of satirlar) {
+    let m = satirOf.get(x.u);
+    if (!m) satirOf.set(x.u, (m = new Map()));
+    m.set(x.b, {
+      sayilan: x.sayilan,
+      ilk: sayiya(x.ilk),
+      sayilmadi: x.sayilmadi,
+      kasadaYok: x.kasada_yok,
+      ret: x.ret === true,
+      uygulanmadi: x.uygulanmadi,
+      beklenen: x.beklenen,
+      fark: x.fark,
+      hareket: x.hareket === true,
+      hesap: x.hesap,
+      adli: adli.get(`${x.b}:${x.u}`),
+    });
+  }
+  const mallar = new Map<number, ToplamaMali[]>();
+  for (const x of malRows) {
+    const l = mallar.get(x.u);
+    const m = { belge: x.belge, an: Number(x.an), uygulandi: Number(x.uygulandi), n: x.n, duzeltme: x.duzeltme };
+    if (l) l.push(m);
+    else mallar.set(x.u, [m]);
+  }
+
+  // Sorular: seçilen sayımların bulduğu ürünler üstünden
+  const bulunan = new Map([...bolumler.keys()].sort((x, y) => x - y).map((id) => [id, new Map<number, number>()]));
+  for (const x of satirlar) if (!x.sayilmadi && x.sayilan > 0) bulunan.get(x.b)?.set(x.u, x.sayilan);
+  const bulunanlar = new Set([...bulunan.values()].flatMap((x) => [...x.keys()]));
+  const onayda = o.haric !== undefined;
+  const ayni = onayda ? [] : ayniYerler([...bulunan].map(([id, l]) => ({ id, bolum: bolumler.get(id), urunler: l })));
+  const secilen = ayniYerleriBirlestir(bolumler, ayni, yanit.ayni);
+  const hesapSayimlari = ilgili.map((x): ToplamaSayimi => ({
+    id: x.id,
+    tur: x.toplama ? "toplama" : x.bolumSayimi ? "bolum" : x.bolumlu ? "bolumlu" : "duz",
+    kapsam: x.kapsam === "tam" ? "tam" : "kategori",
+    ...(x.kapsam !== "tam" && !x.bolumSayimi ? { kapsamUrunler: new Set(x.kapsamUrunler) } : {}),
+    sifirla: x.sifirla,
+    uygulandi: x.uygulandi,
+    yanit: x.yanitAn,
+    bas: x.bas,
+    bitti: x.bitti,
+    ...(secilen.has(x.id) ? { secilen: secilen.get(x.id)! } : {}),
+    ...(x.bolumSayimi && !x.toplama ? { giren: hesabaGiren(x.sb!) } : {}),
+  }));
+  const secilmeyen = hesapSayimlari.flatMap((x) => {
+    if (x.secilen !== undefined || x.id < ilk) return [];
+    let urun = 0;
+    for (const id of bulunanlar) {
+      const r = satirOf.get(id)?.get(x.id);
+      if (r && secilmeyenTutar(x, r)) urun++;
+    }
+    return urun ? [{ belge: x.id, urun }] : [];
+  });
+  const ilkAn = sayimlar.get(ilk)?.bas ?? 0;
+  const fisOf = new Map<number, FisSorusu>();
+  for (const id of bulunanlar) {
+    for (const m of mallar.get(id) ?? []) {
+      if (!m.duzeltme || m.an <= ilkAn) continue;
+      const f = fisOf.get(m.belge) ?? { belge: m.belge, an: new Date(m.an).toISOString(), urun: 0, adet: 0 };
+      f.urun++;
+      f.adet += m.n;
+      fisOf.set(m.belge, f);
+    }
+  }
+  const fisler = [...fisOf.values()].sort((x, y) => x.belge - y.belge);
+
+  // Yalnız sorulanın yanıtı geçer
+  const ayri = ayni.flatMap((x) => (yanit.ayni.some(([e, y, c]) => e === x.eski && y === x.yeni && c === "ayri") ? [[x.eski, x.yeni] as [number, number]] : []));
+  const birlesen = ayni.filter((x) => yanit.ayni.some(([e, y, c]) => e === x.eski && y === x.yeni && c === "ayni")).length;
+  const fisYaniti = (c: "yerine" | "gelen") => fisler.flatMap((x) => (yanit.fisler.some(([id, y]) => id === x.belge && y === c) ? [x.belge] : []));
+  const sayimYaniti = (c: "gecerli" | "yoksay") => secilmeyen.flatMap((x) => (yanit.secilmeyen.some(([id, y]) => id === x.belge && y === c) ? [x.belge] : []));
+  const [yerine, gelen, gecerli, yoksay] = [fisYaniti("yerine"), fisYaniti("gelen"), sayimYaniti("gecerli"), sayimYaniti("yoksay")];
+  const cevaplar: ToplamaCevaplari = { ...(ayri.length ? { ayri } : {}), ...(yerine.length ? { yerine } : {}), ...(gelen.length ? { gelen } : {}), ...(gecerli.length ? { gecerli } : {}), ...(yoksay.length ? { yoksay } : {}) };
+  const yanitsiz = onayda ? 0 : ayni.length - ayri.length - birlesen + (fisler.length - new Set([...yerine, ...gelen]).size) + (secilmeyen.length - new Set([...gecerli, ...yoksay]).size);
+
+  const dagitik = yer === null ? new Set<number>() : await dagitilmisUrunler(db, yerin.map((x) => x.id), kayitli, new Date(ilkAn), an);
+  const etkinArsiv = new Set(yerin.filter((x) => x.arsiv && x.arsiv <= an && ![...secilen.values()].includes(x.id)).map((x) => x.id));
+  const [yerineSet, yoksaySet, sorulan] = [new Set(yerine), new Set(yoksay), new Set([...yerine, ...gelen])];
+  const out: Pick<Plan, "urunler" | "toplanmayan"> = { urunler: [], toplanmayan: [] };
+  for (const urunId of urunler) {
+    const k = katalog.get(urunId);
+    if (!k) continue;
+    if (onayda && mallar.get(urunId)?.some((m) => m.duzeltme && m.an > ilkAn && !sorulan.has(m.belge))) continue;
+    const r = urunuTopla(urunId, { sayimlar: hesapSayimlari, satirlar: satirOf.get(urunId)!, mallar: mallar.get(urunId) ?? [], yerine: yerineSet, yoksay: yoksaySet, ilk, arsivler: arsivler.get(urunId) });
+    if (!r) {
+      // Önceki toplamada vardı, seçilen sayımlarda yok; bölümleri hâlâ o toplamanınki
+      const son = hesapSayimlari.findLast((x) => satirOf.get(urunId)!.has(x.id) && x.uygulandi !== null);
+      if (son?.tur === "toplama" && kayitli.has(urunId)) out.toplanmayan.push({ urunId, neden: "onceki" });
+      continue;
+    }
+    const neden = !adetleSayilir(k.birim) ? "adetsiz" : ortak.has(urunId) ? "ortak" : "neden" in r ? r.neden : dagitik.has(urunId) ? "depo_bolumu" : null;
+    if (neden || "neden" in r) out.toplanmayan.push({ urunId, neden: neden!, ...("neden" in r && neden === r.neden && r.belge ? { belge: r.belge } : {}) });
+    else out.urunler.push(arsivdenCikar(r, etkinArsiv, o.an));
+  }
+  return { secilen: [...secilen].sort((x, y) => x[0] - y[0]), cevaplar, ...out, sorular: { ayni, fisler, secilmeyen }, yanitsiz, surumler: ilgili.map((x) => [x.id, x.surum]), sayimlar, mallar, kayitli, katalog };
+}
+
+/**
+ * Deponun, bölümlerine mal girişiyle ya da taşımayla mal konmuş ürünleri: toplama o malı bölümünden silerdi. İlk seçilen sayımdan
+ * sonra girip çıkan malın bölümleri de yeniden doldurulmaz; ondan önceki hareket yalnız bölümde hâlâ mal varsa korunur
+ */
+async function dagitilmisUrunler(db: Exec, bolumler: readonly number[], kayitli: ReadonlyMap<number, unknown>, bas: Date, an: Date): Promise<Set<number>> {
+  if (!bolumler.length) return new Set();
+  const rows = (await db.execute(sql`
+    select distinct h.urun_id u from magaza_stok_bolum_hareketleri h left join magaza_stok_belgeleri x on x.id = h.belge_id
+    where h.bolum_id = any(${dizi(bolumler)}::int[]) and h.an <= ${an.toISOString()}::timestamptz and (h.islem_id is not null or x.tur <> 'sayim')
+      and (h.an > ${bas.toISOString()}::timestamptz or h.urun_id = any(${dizi([...kayitli.keys()])}::int[]))`)) as unknown as { u: number }[];
+  return new Set(rows.map((r) => r.u));
+}
+
+/** Toplamı sıfırın altına düşen ürün yazılmaz; `bugun`: yerin son bilinen stoğu, yoksa bilinmez */
+const eksiyeDuser = (x: Pick<ToplananUrun, "urunId" | "fark">, bugun: ReadonlyMap<number, number> | null) => bugun !== null && (bugun.get(x.urunId) ?? 0) + x.fark < 0;
+const bugunkuStok = async (db: Exec, subeId: string, yer: Yer): Promise<Map<number, number> | null> => {
+  const l = await depoMiktarlari(db, subeId, yer);
+  return l && new Map(l);
+};
+const yazilacaklar = (p: Plan, bugun: ReadonlyMap<number, number> | null) => p.urunler.filter((x) => toplamaDegistirir(x, p.kayitli.get(x.urunId) ?? BOS) && !eksiyeDuser(x, bugun));
+/** Arşivdeki bölüm yalnız malı varsa geri gelir */
+const geriGelir = (p: Plan, id: number) => p.urunler.some((x) => x.durum.bolumler.some((y) => y[0] === id));
+const ozetOf = (yer: Yer, p: Plan, yeni: readonly { id: number; ad: string }[]) =>
+  createHash("sha256").update(toplamaOzu({ yer, secilen: p.secilen, yeni, cevaplar: p.cevaplar, surumler: p.surumler, urunler: p.urunler })).digest("hex");
+
+/** Kasayı bekleyen mal belgesi: ürünün son sayımından önce tamamlanmışsa toplamı değiştirir, düzeltme fişiyse sorulmamıştır */
+async function bekleyenMal(db: Exec, subeId: string, yer: Yer, p: Plan): Promise<{ id: number; urunId: number } | null> {
+  const rows = (await db.execute(sql`
+    select x.id, r.urun_id u, ${ms(sql`x.onaylandi_at`)} an, x.kaynak_tur is not distinct from 'duzeltme' duzeltme
+    from magaza_stok_belgeleri x join magaza_stok_belge_satirlari r on r.belge_id = x.id and r.sayilan > 0
+    where x.branch_id = ${subeId} and x.durum = 'onaylandi' and x.tur <> 'sayim' and (${yerde(sql`x.depo_id`, yer)} or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, yer)}))
+    order by x.id, r.urun_id`)) as unknown as { id: number; u: number; an: number; duzeltme: boolean }[];
+  const son = new Map(p.urunler.map((x) => [x.urunId, x.son]));
+  const r = rows.find((x) => son.has(x.u) && (x.duzeltme || Number(x.an) <= son.get(x.u)!));
+  return r ? { id: r.id, urunId: r.u } : null;
+}
+
+// ---------------------------------------------------------------- Seçim ekranı
+
+export interface ToplamaSayimSatiri {
+  id: number;
+  /** ISO; ilk okutma */
+  an: string;
+  durum: string;
+  kapsam: "tam" | "kategori" | "bolum" | "toplama";
+  kategoriler: string[];
+  acilis: boolean;
+  urun: number;
+  adet: number;
+  secim: SayimSecimi;
+  isaretli: boolean;
+  /** Önerilen bölüm adı; seçilemeyende boş */
+  ad: string;
+}
+
+export interface AcikSayim {
+  id: number;
+  durum: (typeof ACIK_SAYIM_DURUMLARI)[number];
+  tur: "sayim" | "bolum" | "toplama";
+  ayniYer: boolean;
+}
+
+export interface ToplamaEkrani {
+  /** Eskiden yeniye */
+  sayimlar: ToplamaSayimSatiri[];
+  adlar: AdliBolum[];
+  /** Eski raf notlarından bölüm olabilecek adlar */
+  oneriler: string[];
+  /** Son toplama ve yanıtları: ekran onunla başlar, iptal edilmiş olsa da (adları ikinci kez yazılmasın) */
+  onceki: number | null;
+  /** O toplama stoğa yazılmadı (iptal, geri çekme) */
+  oncekiYazilmadi?: true;
+  /** `gecUygulananToplamalar`: yerin iki kez düzeltilmiş olabilecek stoğu */
+  gec?: number;
+  baslangic: Pick<ToplamaGirdisi, "ayni" | "fisler" | "secilmeyen">;
+  acik: AcikSayim | null;
+  deneme: boolean;
+}
+
+async function acikSayimOku(db: Exec, subeId: string, yer: Yer): Promise<AcikSayim | null> {
+  const [b] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), inArray(t.durum, [...ACIK_SAYIM_DURUMLARI]))).limit(1);
+  return b ? { id: b.id, durum: b.durum as AcikSayim["durum"], tur: toplamaMi(b) ? "toplama" : bolumSayimiMi(b) ? "bolum" : "sayim", ayniYer: b.depoId === yer } : null;
+}
+
+/** Yerin sayımları ve başlangıç seçimi (`stok.onay`). `ad`: sıradaki bölümün adı, kişinin dilinde */
+export async function toplamaEkrani(kisi: StokKisisi, subeId: string, yer: Yer, o: { ad: (n: number) => string; dil: string }, db: DB = getDb()): Promise<ToplamaEkrani> {
+  kisiKapisi(kisi, "stok.onay");
+  const sube = await subeKapisi(db, kisi, subeId, false);
+  const [hepsi, bolumler, notlar, acik, deneme, gecler] = await Promise.all([sayimlariOku(db, sube.id, yer), depolarinBolumleri(db, sube.id, [yer], o.dil), rafNotuAdlari(db, sube.id, yer), acikSayimOku(db, sube.id, yer), denemeUyarisiOku(sube, db), gecUygulananToplamalar(db, sube.id)]);
+  const onceki = hepsi.findLast((x) => x.toplama) ?? null;
+  const gec = gecler.find((x) => x.yer === yer)?.id;
+  const adOf = new Map(bolumler.map((x) => [x.id, x.ad]));
+  const once = new Map((onceki?.sb?.toplanan ?? []).flatMap((x): [number, string][] => (adOf.has(x.bolum) ? [[x.belge, adOf.get(x.bolum)!]] : [])));
+  const secimler = new Map(hepsi.map((x) => [x.id, sayimSecilir(x)]));
+  const adlar = varsayilanAdlar(hepsi.filter((x) => secimler.get(x.id)!.secilir).map((x) => x.id), { once, dolu: bolumler.map((x) => x.ad), ad: o.ad });
+  const c = onceki?.sb?.cevaplar;
+  return {
+    sayimlar: hepsi.map((x) => ({
+      id: x.id,
+      an: new Date(x.bas).toISOString(),
+      durum: x.durum,
+      kapsam: x.toplama ? "toplama" : x.bolumSayimi ? "bolum" : x.kapsam === "tam" ? "tam" : "kategori",
+      kategoriler: x.bolumSayimi ? [] : (x.kategoriler ?? []),
+      acilis: x.acilis,
+      urun: x.urun,
+      adet: x.adet,
+      secim: secimler.get(x.id)!,
+      isaretli: onceki ? once.has(x.id) && secimler.get(x.id)!.secilir : bastaIsaretli(x, x.bas, Date.now()),
+      ad: adlar.get(x.id) ?? "",
+    })),
+    adlar: bolumler.map((x) => ({ id: x.id, ad: x.ad, ...(x.arsiv ? { arsiv: true } : {}) })),
+    oneriler: rafNotuOnerileriSec(notlar, bolumler),
+    onceki: onceki?.id ?? null,
+    ...(onceki && !gercek(onceki) && onceki.id !== acik?.id ? { oncekiYazilmadi: true as const } : {}),
+    ...(gec === undefined ? {} : { gec }),
+    baslangic: {
+      ayni: (c?.ayri ?? []).map(([x, y]) => [x, y, "ayri"]),
+      fisler: [...(c?.yerine ?? []).map((x): [number, "yerine"] => [x, "yerine"]), ...(c?.gelen ?? []).map((x): [number, "gelen"] => [x, "gelen"])],
+      secilmeyen: [...(c?.gecerli ?? []).map((x): [number, "gecerli"] => [x, "gecerli"]), ...(c?.yoksay ?? []).map((x): [number, "yoksay"] => [x, "yoksay"])],
+    },
+    acik,
+    deneme: deneme !== null,
+  };
+}
+
+// ---------------------------------------------------------------- Önizleme
+
+export interface OnizlemeSatiri {
+  urunId: number;
+  ad: string;
+  nitelik: string;
+  barkod: string | null;
+  bolumler: [bolum: number, adet: number][];
+  /** Sayımlardan sonra çıkan ve gelen; bugünkü stok bilinmiyorsa null */
+  sonra: number | null;
+  toplam: number | null;
+  bugun: number | null;
+  fark: number;
+  enCok: number | null;
+  enCokFark: number;
+  grup: SupheGrubu | null;
+  nedenler: SupheNedeni[];
+  ayniYer?: { yeni: number; eski: number };
+}
+export interface Toplanmayan {
+  neden: ToplanmamaNedeni;
+  urunId?: number;
+  ad?: string;
+  nitelik?: string;
+  /** `gecerli`: geçerli kalan sayım; `barkod`: okutulduğu sayım */
+  belge?: number;
+  barkod?: string | null;
+  adet?: number;
+}
+
+export interface ToplamaOnizlemesi {
+  hatalar: [belge: number, neden: AdHatasi][];
+  /** Arşivdeki, toplanınca geri alınacak adlar */
+  geriAlinan: string[];
+  /** Bölümlerin adları; yeni açılacaklar eksi kimlikle */
+  adlar: [id: number, ad: string][];
+  sorular: Plan["sorular"];
+  yanitsiz: number;
+  sayilar: OnizlemeSayilari;
+  suphe: Record<SupheGrubu, number>;
+  /** Tek bölümde bulunup arada satılan ürünlerde yazılanla olabilecek en çoğun en büyük ayrılığı */
+  tekFazla: number;
+  satirlar: OnizlemeSatiri[];
+  /** Ekrana gitmeyen satır */
+  kisaldi: number;
+  toplanmayan: Toplanmayan[];
+  toplanmayanSayisi: number;
+  /** Kasanın son özetinin anı (ISO); yoksa bugünkü stok bilinmiyor */
+  ozetAn: string | null;
+  yazilacak: number;
+  kalan: number;
+  bekleyen: { id: number; ad: string } | null;
+  /** Önizlenen planın özeti: onayda aynısı aranır */
+  oz: string;
+}
+
+const ONIZLEME_EN_COK = 2000;
+const TOPLANMAYAN_EN_COK = 500;
+
+type CozulenGirdi = { hatalar: [number, AdHatasi][]; bolumler: Map<number, number>; yeni: { id: number; ad: string }[] };
+
+/** Yazılan adlar yerin bölümlerine çözülür; katalogda ürün olan kod ad olmaz */
+async function girdiyiCoz(db: Exec, subeId: string, yer: Yer, girdi: unknown): Promise<{ g: ToplamaGirdisi; kayitli: Awaited<ReturnType<typeof depolarinBolumleri>> } & CozulenGirdi> {
+  const p = toplamaSemasi.safeParse(girdi);
+  if (!p.success) throw new UserError(magazaHata.tr.belge.bilgiGecersiz);
+  const g = p.data;
+  if (!g.secilen.length) throw new UserError(T.bos);
+  if (new Set(g.secilen.map((x) => x.belge)).size !== g.secilen.length) throw new UserError(magazaHata.tr.belge.bilgiGecersiz);
+  const kayitli = await depolarinBolumleri(db, subeId, [yer], "tr");
+  const c = adlariCoz(g.secilen, kayitli);
+  const kodlar = new Map(c.yeni.flatMap((x) => (okutmaBarkodu(x.ad) ? [[x.id, okutmaBarkodu(x.ad)!] as const] : [])));
+  const taninan = await barkodlariEsle(db, subeId, [...new Set(kodlar.values())]);
+  for (const x of g.secilen) {
+    const id = c.bolumler.get(x.belge);
+    if (id !== undefined && kodlar.has(id) && taninan.has(kodlar.get(id)!)) c.hatalar.set(x.belge, "barkod");
+  }
+  return { g, kayitli, bolumler: c.bolumler, yeni: c.yeni, hatalar: g.secilen.flatMap((x) => (c.hatalar.has(x.belge) ? [[x.belge, c.hatalar.get(x.belge)!] as [number, AdHatasi]] : [])) };
+}
+
+/** Seçilen sayımların toplamı (`stok.onay`): yalnız okur, açık sayım varken de çalışır */
+export async function toplamaOnizle(kisi: StokKisisi, subeId: string, yer: Yer, girdi: unknown, db: DB = getDb()): Promise<ToplamaOnizlemesi> {
+  const sube = await yerYazimKapisi(db, kisi, subeId, yer);
+  const c = await girdiyiCoz(db, sube.id, yer, girdi);
+  const bosOnizleme: ToplamaOnizlemesi = { hatalar: c.hatalar, geriAlinan: [], adlar: [], sorular: { ayni: [], fisler: [], secilmeyen: [] }, yanitsiz: 0, sayilar: onizlemeSayilari([]), suphe: { cok: 0, tek: 0, sayarken: 0, ayni_yer: 0 }, tekFazla: 0, satirlar: [], kisaldi: 0, toplanmayan: [], toplanmayanSayisi: 0, ozetAn: null, yazilacak: 0, kalan: 0, bekleyen: null, oz: "" };
+  if (c.hatalar.length) return bosOnizleme;
+  const p = await planKur(db, sube.id, yer, c.bolumler, c.g, { an: Date.now() });
+  const o = s.magazaStokOzetleri;
+  const [bugun, [ozet], bekleyen] = await Promise.all([bugunkuStok(db, sube.id, yer), db.select({ an: o.an }).from(o).where(and(eq(o.branchId, sube.id), eq(o.egitim, false))), bekleyenMal(db, sube.id, yer, p)]);
+  const kimlik = (id: number) => {
+    const k = p.katalog.get(id)!;
+    return { urunId: id, ad: k.ad, nitelik: niteliklerOzeti(Array.isArray(k.nitelikler) ? k.nitelikler : []) };
+  };
+  // Bölümler sayımların sırasıyla: önce ilk sayılan
+  const sirasi = new Map<number, number>();
+  for (const [, bolum] of p.secilen) if (!sirasi.has(bolum)) sirasi.set(bolum, sirasi.size);
+  const sira = (id: number) => sirasi.get(id) ?? Infinity;
+  const satirlar: OnizlemeSatiri[] = [];
+  const eksi: Toplanmayan[] = [];
+  const girenler: ToplananUrun[] = [];
+  for (const x of p.urunler) {
+    const stok = bugun ? (bugun.get(x.urunId) ?? 0) : null;
+    if (eksiyeDuser(x, bugun)) {
+      eksi.push({ ...kimlik(x.urunId), neden: "eksi" });
+      continue;
+    }
+    girenler.push(x);
+    const r = onizlemeRakamlari(x, stok);
+    satirlar.push({ ...kimlik(x.urunId), barkod: p.katalog.get(x.urunId)!.barkod, bolumler: x.durum.bolumler.map(([id, n]): [number, number] => [id, n]).sort((a, b) => sira(a[0]) - sira(b[0]) || a[0] - b[0]), sonra: r.sonra, toplam: r.toplam, bugun: stok, fark: x.fark, enCok: r.enCok, enCokFark: x.enCok, grup: supheGrubu(x), nedenler: x.nedenler, ...(x.ayniYer ? { ayniYer: x.ayniYer } : {}) });
+  }
+  // Kesin olmayanlar kesilen listede kalmasın
+  satirlar.sort((x, y) => Number(x.grup === null) - Number(y.grup === null) || Math.abs(y.fark) - Math.abs(x.fark) || x.ad.localeCompare(y.ad, "tr") || x.urunId - y.urunId);
+  const barkodlar = (await Promise.all(p.secilen.map(async ([belge]) => (await bilinmeyenBarkodlar(db, belge)).map((x): Toplanmayan => ({ neden: "barkod", belge, barkod: x.barkod, adet: x.sayilan }))))).flat();
+  const toplanmayan = [...p.toplanmayan.map((x): Toplanmayan => ({ ...kimlik(x.urunId), neden: x.neden, ...(x.belge ? { belge: x.belge } : {}) })), ...eksi, ...barkodlar];
+  const { giren, kalan } = sigdir(yazilacaklar(p, bugun));
+  const adOf = new Map([...c.kayitli.map((x): [number, string] => [x.id, x.ad]), ...c.yeni.map((x): [number, string] => [x.id, x.ad])]);
+  const gecen = new Set([...p.secilen.map((x) => x[1]), ...p.urunler.flatMap((x) => x.durum.bolumler.map((y) => y[0]))]);
+  const suphe = { cok: 0, tek: 0, sayarken: 0, ayni_yer: 0 };
+  for (const x of satirlar) if (x.grup) suphe[x.grup]++;
+  return {
+    ...bosOnizleme,
+    geriAlinan: c.kayitli.filter((x) => x.arsiv && p.secilen.some((y) => y[1] === x.id) && geriGelir(p, x.id)).map((x) => x.ad),
+    adlar: [...gecen].flatMap((id) => (adOf.has(id) ? [[id, adOf.get(id)!] as [number, string]] : [])),
+    sorular: p.sorular,
+    yanitsiz: p.yanitsiz,
+    sayilar: onizlemeSayilari(girenler),
+    suphe,
+    tekFazla: Math.max(0, ...satirlar.flatMap((x) => (x.grup === "tek" ? [x.enCokFark - x.fark] : []))),
+    satirlar: satirlar.slice(0, ONIZLEME_EN_COK),
+    kisaldi: Math.max(0, satirlar.length - ONIZLEME_EN_COK),
+    toplanmayan: toplanmayan.slice(0, TOPLANMAYAN_EN_COK),
+    toplanmayanSayisi: toplanmayan.length,
+    ozetAn: bugun && ozet ? ozet.an.toISOString() : null,
+    yazilacak: giren.length,
+    kalan,
+    bekleyen: bekleyen && { id: bekleyen.id, ad: p.katalog.get(bekleyen.urunId)?.ad ?? "" },
+    oz: ozetOf(yer, p, c.yeni),
+  };
+}
+
+// ---------------------------------------------------------------- Yazım
+
+/**
+ * "Stoğu topla" (`stok.onay`): plan kilit altında yeniden kurulur, önizlenenle aynı değilse hiçbir şey yazılmaz. Yeni bölümler
+ * açılır, toplama belgesi doğrudan kasaya gider; T o ana kadar yazılmış her şeyden sonradır. Eski belgelere dokunulmaz
+ */
+export async function toplamayiYaz(kisi: StokKisisi, subeId: string, yer: Yer, girdi: unknown, oz: unknown, db: DB = getDb()): Promise<{ id: number }> {
+  const sube = await yerYazimKapisi(db, kisi, subeId, yer);
+  if (yer !== null && !depoSeviyede((await kasaStokDestegi(sube.id, db)).seviye)) throw new UserError(DEPO_KASA_ESKI);
+  if (typeof oz !== "string" || (oz !== "" && !/^[0-9a-f]{64}$/.test(oz))) throw new UserError(T.degisti);
+  try {
+    return await db.transaction(async (tx) => {
+      await yerSubesiniKilitle(tx, sube.id, yer);
+      await bildirimSirasi(tx, sube.id);
+      if (await denemeUyarisiOku(sube, tx)) throw new UserError(T.deneme);
+      const acik = await acikSayimOku(tx, sube.id, yer);
+      if (acik) throw new UserError(T.acik(acik.id));
+      if ((await yeriKilitle(tx, sube.id, yer)).arsivlendiAt) throw new UserError(DEPO_ARSIVDE);
+      const c = await girdiyiCoz(tx, sube.id, yer, girdi);
+      if (c.hatalar.length) throw new UserError(T.ad);
+      const p = await planKur(tx, sube.id, yer, c.bolumler, c.g, { an: Date.now() });
+      if (ozetOf(yer, p, c.yeni) !== oz) throw new UserError(T.degisti);
+      if (p.yanitsiz) throw new UserError(T.yanitsiz);
+      const bekleyen = await bekleyenMal(tx, sube.id, yer, p);
+      if (bekleyen) throw new UserError(T.bekleyen(bekleyen.id));
+      const yazilacak = yazilacaklar(p, await bugunkuStok(tx, sube.id, yer));
+      if (!yazilacak.length) throw new UserError(T.degismez);
+
+      // Yeni adlar açılır, arşivdekiler geri gelir; "aynı yer" denen eski sayımın adı kullanılmadıysa açılmaz
+      const adOf = new Map([...c.kayitli.map((x): [number, string] => [x.id, x.ad]), ...c.yeni.map((x): [number, string] => [x.id, x.ad])]);
+      const gercekId = new Map<number, number>();
+      for (const id of new Set(p.secilen.map((x) => x[1]))) {
+        if (c.kayitli.some((x) => x.id === id && x.arsiv) && !geriGelir(p, id)) {
+          gercekId.set(id, id);
+          continue;
+        }
+        const r = await bolumBulYaDaEkle(tx, kisi, sube.id, yer, adOf.get(id)!);
+        gercekId.set(id, r.id);
+        adOf.set(r.id, r.ad);
+      }
+      const secilen = p.secilen.map(([belge, bolum]) => ({ belge, bolum: gercekId.get(bolum)! }));
+      const an = new Date(Math.max((await siradakiAn(tx, sube.id)).getTime(), ...p.urunler.map((x) => x.son + 1)));
+      const bakildi = new Map<number, number>();
+      for (const x of secilen) bakildi.set(x.bolum, Math.max(bakildi.get(x.bolum) ?? 0, p.sayimlar.get(x.belge)!.bas));
+      const { giren, kalan } = sigdir(yazilacak);
+      const yerineSet = new Set(p.cevaplar.yerine);
+      const satirlar = giren.map((x) => {
+        const m = malPenceresi(p.mallar.get(x.urunId) ?? [], x.son, an.getTime(), yerineSet);
+        return belgeSatiri(x, { an: an.getTime(), kayitli: p.kayitli.get(x.urunId) ?? BOS, giris: m.giris, cikis: m.cikis, kimlik: gercekId });
+      });
+      const sb: SayimBolumleri = {
+        bolumler: [...bakildi].sort((x, y) => x[0] - y[0]).map(([id, bas]) => ({ id, durum: "bitti", bakildi: bas })),
+        varsayilan: null,
+        yeniden: [],
+        toplanan: secilen,
+        cevaplar: p.cevaplar,
+        onay: { kisi: kisi.id, ad: kisi.name.slice(0, KISI_ADI_EN_COK), an: an.getTime(), kez: 0 },
+        ...(kalan ? { sigmayan: kalan } : {}),
+      };
+      const [b] = await tx
+        .insert(t)
+        .values({ branchId: sube.id, tur: "sayim", durum: "kasada", ...(await yeniSurumle(tx, sube.id)), kapsam: "bolum", kapsamKategoriler: null, kapsamUrunler: [], sayimBolumleri: sb, depoId: yer, acanId: kisi.id, acildiAt: an, bitirenId: kisi.id, bittiAt: an })
+        .returning();
+      for (let i = 0; i < satirlar.length; i += 1000) {
+        await tx.insert(sr).values(satirlar.slice(i, i + 1000).map((x) => ({ belgeId: b.id, urunId: x.urunId, sayilan: x.sayilan, ilkOkutma: an, sonOkutma: an, sayilmadi: false, bolumHesabi: x.hesap })));
+      }
+      // Uzun barkodlu büyük toplama belge boyunu aşabilir: sığana dek sondaki yarı ikinci toplamaya kalır
+      let n = satirlar.length;
+      while (n > 1 && (await kasayaSigmaz(tx, b))) {
+        const yeni = Math.floor(n / 2);
+        await tx.delete(sr).where(and(eq(sr.belgeId, b.id), sql`${sr.urunId} = any(${dizi(satirlar.slice(yeni, n).map((x) => x.urunId))}::int[])`));
+        n = yeni;
+        await tx.update(t).set({ sayimBolumleri: { ...sb, sigmayan: yazilacak.length - n } }).where(eq(t.id, b.id));
+      }
+      await gecmiseYaz(tx, kisi, sube.id, "Sayımlar bölümlere ayrılıp toplandı", `${belgeEtiketi(b)}: ${secilen.map((x) => `#${x.belge} → ${adOf.get(x.bolum)}`).join(", ")}; ${n} ürün`);
+      return { id: b.id };
+    });
+  } catch (e) {
+    // Yarışta ikinci basış şubenin tek açık sayımına takılır
+    if (!tekilIhlali(e)?.includes("acik_sayim")) throw e;
+    const acik = await acikSayimOku(db, sube.id, yer);
+    throw new UserError(acik ? T.acik(acik.id) : T.degisti);
+  }
+}
+
+// ---------------------------------------------------------------- Onay
+
+type Engel = NonNullable<ToplamaOnayi["engel"]>;
+/** Yazılacak ürün kalmadı: kasa hiçbirini tanımıyor ya da kalan ürünlerin rakamı önizlenen değil */
+type Bos = "kasada_yok" | "degisti";
+
+/** Toplayan hâlâ yetkili mi: oturumun kuralları (src/server/auth/dal.ts), çerez olmadan */
+async function yetkiliOku(db: Exec, id: number, subeId: string): Promise<StokKisisi | null> {
+  const u = s.users;
+  const [r] = await db
+    .select({ id: u.id, name: u.name, email: u.email, role: u.role, branchId: u.branchId, active: u.active, branchScoped: u.branchScoped, branchActive: s.branches.active, branchCountry: s.branches.country, branchBusinessType: s.branches.businessType })
+    .from(u)
+    .leftJoin(s.branches, eq(s.branches.id, u.branchId))
+    .where(eq(u.id, id));
+  if (!r || !r.active || managerWithoutBranch(r) || personelSubesiKapali(r) || isRetiredRole(r.role)) return null;
+  const hesap = { role: r.role, branchScoped: r.branchScoped, asil: isAnaAdmin(r) };
+  const satirlar = kapsamliHesapMi(hesap) ? await kapsamSatirlari(r.id, db) : [];
+  if (kapsamliHesapMi(hesap) && kapsamliYoneticiSubesiz(hesap, satirlar)) return null;
+  const kisi: StokKisisi = { id: r.id, name: r.name, role: r.role, branchId: r.branchId, ...(kapsamliHesapMi(hesap) ? oturumKapsami(hesap, satirlar)! : { subeKapsami: null, anaIsletme: false }) };
+  return can(kisi.role, "stok.onay") && magazayiGorur(kisi, subeId) ? kisi : null;
+}
+
+/** Bölümlerin adedi ve kasanın defteri: planın yazılanla aynı olması gereken kısmı */
+const rakamlar = (d: ToplananUrun["durum"]) => JSON.stringify([d.kitap, yerToplami(d), [...d.bolumler].sort((x, y) => x[0] - y[0]).map((x) => [x[0], x[1]])]);
+
+/**
+ * Kasanın yanıtından sonra satırların son hali. Plan toplandığı ana göre yeniden kurulur. Rakamı önizlenen olmayan ürün (eski bir
+ * sayımın geç "uygulandı"sı, sonradan görünen fiş), kasanın tanımadığı ve farkı yazılamayan ürün dışarıda kalır; öbürleri yazılır.
+ * Onaylanan rakamdan başkası hiç yazılmaz
+ */
+async function satirlariKesinlestir(tx: Tx, b: Belge): Promise<{ engel: Engel } | { bos: Bos } | { gecmis: string }> {
+  if (!toplamaMi(b) || !b.bittiAt) return { engel: "degisti" };
+  const { toplanan, cevaplar: c = {} } = b.sayimBolumleri;
+  if (b.egitim !== false) return { engel: "deneme" };
+  const an = b.bittiAt.getTime();
+  await yeriKilitle(tx, b.branchId, b.depoId);
+  const p = await planKur(
+    tx,
+    b.branchId,
+    b.depoId,
+    new Map(toplanan.map((x) => [x.belge, x.bolum])),
+    {
+      ayni: (c.ayri ?? []).map(([x, y]) => [x, y, "ayri"]),
+      fisler: [...(c.yerine ?? []).map((x): [number, "yerine"] => [x, "yerine"]), ...(c.gelen ?? []).map((x): [number, "gelen"] => [x, "gelen"])],
+      secilmeyen: [...(c.gecerli ?? []).map((x): [number, "gecerli"] => [x, "gecerli"]), ...(c.yoksay ?? []).map((x): [number, "yoksay"] => [x, "yoksay"])],
+    },
+    { an, haric: b.id },
+  );
+  const satirlar = await tx.select({ urunId: sr.urunId, kasadaYok: sr.kasadaYok, hesap: sr.bolumHesabi }).from(sr).where(eq(sr.belgeId, b.id));
+  const plan = new Map(p.urunler.map((x) => [x.urunId, x]));
+  const yerineSet = new Set(p.cevaplar.yerine);
+  let [giden, artan, azalan, girmeyen] = [0, 0, 0, 0];
+  const son = satirlar.map((r) => {
+    const x = plan.get(r.urunId);
+    if (!x || rakamlar(x.durum) !== rakamlar(r.hesap!.yer!.durum)) {
+      girmeyen++;
+      return { u: r.urunId, k: "ret", f: null, b: null, h: r.hesap! };
+    }
+    const m = malPenceresi(p.mallar.get(r.urunId) ?? [], x.son, an, yerineSet);
+    const y = belgeSatiri(x, { an, kayitli: p.kayitli.get(r.urunId) ?? BOS, giris: m.giris, cikis: m.cikis, kimlik: BOS });
+    const hesap: BolumHesabi = { ...y.hesap, beklenen: r.hesap!.beklenen };
+    const sonuc = r.kasadaYok || hesap.beklenen === null ? null : bolumSonucu(hesap);
+    if (!sonuc || sonuc.durum !== "tamam" || sonuc.fark !== x.fark || !sonuc.gonderilir) {
+      girmeyen++;
+      return { u: r.urunId, k: "ret", f: null, b: null, h: hesap };
+    }
+    giden++;
+    if (x.fark > 0) artan += x.fark;
+    else azalan -= x.fark;
+    return { u: r.urunId, k: null, f: x.fark, b: y.sayilan - x.fark, h: hesap };
+  });
+  if (!giden) return { bos: satirlar.every((r) => r.kasadaYok) ? "kasada_yok" : "degisti" };
+  for (let i = 0; i < son.length; i += 1000) {
+    await tx.execute(sql`
+      update magaza_stok_belge_satirlari r set karar = x.k, fark = x.f, beklenen = x.b, bolum_hesabi = x.h
+      from jsonb_to_recordset(${JSON.stringify(son.slice(i, i + 1000))}::jsonb) x(u int, k text, f int, b int, h jsonb) where r.belge_id = ${b.id} and r.urun_id = x.u`);
+  }
+  return { gecmis: `${toplanan.length} sayımın toplamı (${toplanan.map((x) => `#${x.belge}`).join(", ")}); ${giden} ürün (net +${artan}, ${0 - azalan})${girmeyen ? `; yazılamayan ${girmeyen} ürün` : ""}` };
+}
+
+const onayiYaz = (tx: Tx, b: Belge, onay: ToplamaOnayi) => {
+  b.sayimBolumleri = { ...b.sayimBolumleri!, onay };
+  return tx.update(t).set({ sayimBolumleri: b.sayimBolumleri }).where(eq(t.id, b.id));
+};
+
+/** Yazılacak ürünü kalmayan toplama kendiliğinden iptal olur: açık sayım olarak yeni sayımları durdurmaz. Stok değişmez */
+async function toplamayiKapat(tx: Tx, kim: { id: number | null; name: string }, b: Belge, bos: Bos): Promise<void> {
+  await bolumSayimininYerleri(tx, kim, b);
+  const an = new Date();
+  const sayimBolumleri = { ...b.sayimBolumleri!, onay: { ...b.sayimBolumleri!.onay!, engel: bos, kapandi: true as const } };
+  await tx.update(t).set({ durum: "iptal", ...(await yeniSurumle(tx, b.branchId)), iptalEdenId: kim.id, iptalAt: an, sayimBolumleri, updatedAt: an }).where(eq(t.id, b.id));
+  await gecmiseYaz(tx, kim, b.branchId, "Sayımların toplaması kapandı", `${belgeEtiketi(b)}: ${bos === "kasada_yok" ? "kasa ürünlerin hiçbirini tanımıyor" : "ürünlerin rakamları toplandıktan sonra değişti ya da yazılamıyor"}; stok değişmedi`);
+}
+
+/**
+ * Kasa toplamanın beklediği adetlerini bildirince (`kasaSonucuYaz`, aynı işlemde) toplayanın önizlemedeki onayı geçer. Geçmezse belge
+ * nedeniyle "Onay bekliyor"da kalır (`onay.engel`): kasanın yanıtı her durumda yazılır. Kasa onayı iki kez geri çevirdiyse kişi bakar.
+ * Yazılacak ürün kalmadıysa belge kapanır
+ */
+export async function toplamayiOnayla(tx: Tx, b: Belge): Promise<void> {
+  if (!toplamaMi(b)) return;
+  const { engel: _eski, ...onay } = b.sayimBolumleri.onay;
+  void _eski;
+  let engel: Engel | null = null;
+  let bos: Bos | null = null;
+  try {
+    await tx.transaction(async (ic) => {
+      const dur = (x: Engel): never => {
+        engel = x;
+        throw new UserError(x);
+      };
+      if (b.egitim !== false) return dur("deneme");
+      if (onay.kez >= 2) return dur("iki_kez");
+      const kisi = await yetkiliOku(ic, onay.kisi, b.branchId);
+      if (!kisi) return dur("kisi");
+      const r = await satirlariKesinlestir(ic, b);
+      if ("engel" in r) return dur(r.engel);
+      if ("bos" in r) return void (bos = r.bos);
+      await onayiYaz(ic, b, { ...onay, kez: onay.kez + 1 });
+      await onaylandiYaz(ic, kisi, b, "onaylandi", "degistirme", `${r.gecmis}; önizlemede verilen onayla`);
+    });
+  } catch (e) {
+    if (!engel) console.error(`[stok belgesi] toplama ${b.id} onaylanamadı:`, gunlukHatasi(e));
+    await onayiYaz(tx, b, { ...onay, engel: engel ?? "degisti" });
+  }
+  if (bos) await toplamayiKapat(tx, KASA, b, bos);
+}
+
+/**
+ * Kendiliğinden geçmeyen toplamanın elle onayı (`sayimiOnayla`; kilitler onda): aynı denetim, basan kişinin adına. Yazılacak ürün
+ * kalmadıysa belge kapanır, `hata` bunu söyler (yazım kalır)
+ */
+export async function toplamaOnayiniHazirla(tx: Tx, b: Belge, kisi: StokKisisi): Promise<{ gecmis: string } | { hata: string }> {
+  if (b.egitim) throw new UserError(magazaHata.tr.belge.bolumSayimi.denemeSonucu);
+  const r = await satirlariKesinlestir(tx, b);
+  if ("engel" in r) throw new UserError(r.engel === "deneme" ? magazaHata.tr.belge.bolumSayimi.denemeSonucu : T.onayDegisti);
+  if ("gecmis" in r) return r;
+  await toplamayiKapat(tx, kisi, b, r.bos);
+  return { hata: T.kapandi };
+}
+
+// ---------------------------------------------------------------- Geç gelen uygulama
+
+/**
+ * Geri çekilen toplamayı kasa önceden uygulamış (`kasaUygulandiYaz`, kilitleri onda). Arkasından, onu yazılmamış sayan yeni bir
+ * toplama onaylandıysa stok iki kez düzeltilmiştir: belgeye yazılır, ekranlar söyler. Dönen cümle geçmiş için
+ */
+export async function gecUygulananiIsaretle(tx: Tx, b: Belge): Promise<string> {
+  const [yeni] = await tx
+    .select({ id: t.id })
+    .from(t)
+    .where(and(eq(t.branchId, b.branchId), yerde(t.depoId, b.depoId), sql`${t.sayimBolumleri}->'toplanan' is not null`, sql`${t.id} > ${b.id}`, inArray(t.durum, ["onaylandi", "uygulandi"]), sql`${t.egitim} is not true`))
+    .orderBy(desc(t.id))
+    .limit(1);
+  if (!yeni) return "yeniden toplayın";
+  await onayiYaz(tx, b, { ...b.sayimBolumleri!.onay!, gec: yeni.id });
+  return `arada #${yeni.id} toplaması onaylandığı için stok iki kez düzeltilmiş olabilir, sayımları yeniden toplayın`;
+}
+
+/** Yerlerin, kasanın geç bildirdiği toplama yüzünden iki kez düzeltilmiş olabilecek stoğu; sonraki toplama ya da "Sıfırla" denen tam sayım kapatır */
+export async function gecUygulananToplamalar(db: Exec, subeId: string): Promise<{ id: number; yeni: number; yer: Yer }[]> {
+  const rows = (await db.execute(sql`
+    select g.id, g.depo_id yer, (g.sayim_bolumleri->'onay'->>'gec')::int yeni from magaza_stok_belgeleri g
+    where g.branch_id = ${subeId} and g.tur = 'sayim' and g.durum = 'uygulandi' and g.sayim_bolumleri->'onay'->'gec' is not null and not exists (
+      select 1 from magaza_stok_belgeleri m where m.branch_id = g.branch_id and m.depo_id is not distinct from g.depo_id and m.tur = 'sayim' and m.egitim is not true and m.id > (g.sayim_bolumleri->'onay'->>'gec')::int
+        and ((m.sayim_bolumleri->'toplanan' is not null and m.durum in ('kasada', 'incelemede', 'onaylandi', 'uygulandi')) or (m.sayim_bolumleri is null and m.kapsam = 'tam' and m.durum = 'uygulandi' and m.sayilmayanlar = 'sifirla'))
+    ) order by g.id`)) as unknown as { id: number; yer: number | null; yeni: number }[];
+  return rows.map((x) => ({ id: x.id, yeni: Number(x.yeni), yer: x.yer }));
+}
+
+// ---------------------------------------------------------------- Belgenin ekranı
+
+export interface ToplamaBilgisi {
+  /** Belge sırasıyla, bölümünün bugünkü adıyla */
+  sayimlar: { id: number; bolum: string }[];
+  engel?: Engel;
+  /** Yazılacak ürünü kalmadığı için kendiliğinden kapandı; nedeni `engel` */
+  kapandi?: true;
+  /** Onaylanırken dışarıda kalan ürün: listede "Yazılmadı" */
+  yazilmayan?: number;
+  /** Sığmayan ürün */
+  kalan?: number;
+  /** Bu ya da geri çekilen önceki toplama (numarası) kasada ikisi birden uygulandı: stok iki kez düzeltilmiş olabilir */
+  gec?: number;
+}
+
+/** Toplama belgesinin durum ekranı: toplanan sayımlar, varsa kendiliğinden onaylanmama nedeni */
+export async function toplamaBilgisi(db: Exec, b: Belge): Promise<ToplamaBilgisi | null> {
+  if (!toplamaMi(b)) return null;
+  const { toplanan, onay, sigmayan } = b.sayimBolumleri;
+  const adOf = new Map((await depolarinBolumleri(db, b.branchId, [b.depoId])).map((x) => [x.id, x.ad]));
+  const gec = b.durum === "uygulandi" || b.durum === "onaylandi" ? (await gecUygulananToplamalar(db, b.branchId)).find((x) => x.id === b.id || x.yeni === b.id)?.id : undefined;
+  const yazilmayan = b.durum === "onaylandi" || b.durum === "uygulandi" ? await db.$count(sr, and(eq(sr.belgeId, b.id), eq(sr.karar, "ret"))) : 0;
+  return {
+    sayimlar: toplanan.map((x) => ({ id: x.belge, bolum: adOf.get(x.bolum) ?? "" })),
+    ...(b.durum === "incelemede" ? { engel: onay.engel ?? "degisti" } : onay.kapandi && b.durum === "iptal" ? { engel: onay.engel, kapandi: true as const } : {}),
+    ...(yazilmayan ? { yazilmayan } : {}),
+    ...(sigmayan ? { kalan: sigmayan } : {}),
+    ...(gec === undefined ? {} : { gec }),
+  };
+}
+
+/** Toplama satırının listedeki rakamları: bölümler + sonra çıkan ve gelen = toplam; yazılmayan ya da yanıtı gelmemiş satırda null */
+export interface ToplamaSatirRakami {
+  bolumler: [ad: string, adet: number][];
+  sonra: number | null;
+  toplam: number | null;
+}
+export function toplamaSatirRakami(h: BolumHesabi, yazilir: boolean, adOf: ReadonlyMap<number, string>): ToplamaSatirRakami & { fark: number | null } {
+  const bolumler = h.yer!.durum.bolumler.map(([id, n]): [string, number] => [adOf.get(id) ?? "", n]);
+  const r = yazilir ? bolumSonucu(h) : null;
+  if (r?.durum !== "tamam") return { bolumler, sonra: null, toplam: null, fark: null };
+  return { bolumler, toplam: r.toplam, sonra: r.toplam - bolumler.reduce((a, x) => a + x[1], 0), fark: r.fark };
+}

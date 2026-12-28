@@ -14,6 +14,7 @@ import { markaliGonderen, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { kullaniciHata } from "@/lib/kullanici-hata-metin";
 import { epostaNedeni } from "@/lib/staff-errors";
 import { needsStepUp, stepUpWhat, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
+import { tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { openAccessMailHandle } from "@/server/auth/access-handle";
 import { getYonetimUser, requireAdmin, requireAnaAdmin } from "@/server/auth/dal";
 import { hashPassword, passwordProblem, verifyPassword } from "@/server/auth/password";
@@ -22,6 +23,7 @@ import { requireStepUp } from "@/server/auth/step-up";
 import { appUrl, isPendingInvite, TOKEN_HOURS, tokenStatus, type TokenKind, type TokenStatus } from "@/server/auth/tokens";
 import { consumeTokenAndSetPassword, countTokenAttempt, issueUserToken, loadToken, recentResetCount } from "@/server/auth/user-tokens";
 import { getDb, schema as s } from "@/server/db";
+import { tasiniyorMu, yazmaAcikOlmali } from "@/server/db/tasiniyor";
 import { formIletisi, iletiDiliOf } from "@/server/dil";
 import { hesapKapisi } from "@/server/kapsam-kosulu";
 import { hesapMarkasi } from "@/server/notify/hesap-markasi";
@@ -211,6 +213,9 @@ export async function requestPasswordReset(_prev: ForgotState, formData: FormDat
     await padTo(started, 800);
     return { error: ileti("Çok fazla istek yapıldı. Biraz sonra yeniden deneyin.") };
   }
+  // Panel taşınıyor (veritabanı salt okunur): bağlantı yazılamaz, "gönderildi" denmez. Hesaba bakılmadan söylenir
+  const kapali = await yazmaAcikOlmali(getDb()).then(() => null, (e: unknown) => (tasiniyorMu(e) ? tasiniyorMetin.tr.ileti : null));
+  if (kapali) return { error: ileti(kapali) };
   // Arama ve gönderim yanıttan sonra çalışır: yanıt süresi hesabın var olup olmadığını ele vermez
   // yönetici-kapsamı: kapali fırsatçı değil, oturumsuz: giriş sayfasından gelir, kişi kendi hesabına bağlantı ister
   after(async () => {

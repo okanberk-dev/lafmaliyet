@@ -1,5 +1,7 @@
 // Derleme öncesi veritabanı hazırlığının (scripts/predeploy.ts) bekçileri (saf; testler de kullanır).
 
+import { adresTanimli } from "../src/server/db/adres";
+
 /** Canlının dalı: Production derlemesi yalnız bundan yapılır */
 export const PRODUCTION_BRANCH = "main";
 
@@ -39,7 +41,7 @@ export function productionBranchOverride(env: Record<string, string | undefined>
  *   Önizlemelerin kendi veritabanı (Neon dalı) varsa `MIGRATE_ON_PREVIEW=1` ile açılır.
  */
 export function predeploySkipReason(env: Record<string, string | undefined>): string | null {
-  if (!env.DATABASE_URL && !env.POSTGRES_URL) return "DATABASE_URL yok";
+  if (!adresTanimli(env)) return "DATABASE_URL yok";
   if (env.VERCEL_ENV === "preview" && env.MIGRATE_ON_PREVIEW !== "1") {
     return "Önizleme dağıtımı (veritabanı canlıyla ortak; açmak için MIGRATE_ON_PREVIEW=1)";
   }

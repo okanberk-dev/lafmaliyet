@@ -12,6 +12,7 @@
  */
 
 import { katalog } from "../dil/katalog";
+import { tasiniyorMetin } from "../tasiniyor-metin";
 
 /** bilgi: iş oldu; uyari: iş sürüyor, bir şey eksik; hata: iş yapılmadı ya da ekran açılamadı; dur: para ya da kaydın sonucu belirsiz */
 export type UyariDuzeyi = "bilgi" | "uyari" | "hata" | "dur";
@@ -41,6 +42,7 @@ export const KODLAR = {
   "P-109": { duzey: "hata", kim: "sahip", teknik: "Postgres 53100 (disk dolu)", kayda: "denenir" },
   "P-110": { duzey: "hata", kim: "kisi", teknik: "Postgres 57014 (süre sınırı) ya da sunucudaki isteğin zaman aşımı (TimeoutError, AbortError)", kayda: "evet" },
   "P-111": { duzey: "hata", kim: "sahip", teknik: "Postgres 42P01, 42703 (tablo ya da sütun yok): göç uygulanmamış", kayda: "evet" },
+  "P-112": { duzey: "hata", kim: "kisi", teknik: "Postgres 25006 (salt okunur veritabanı): panel yeni sunucusuna taşınıyor, yazma geri çevrildi", kayda: "hayir" },
   "P-201": { duzey: "hata", kim: "kisi", teknik: "Tarayıcı istek gitmeden önce ve düştüğünde çevrimdışıydı (navigator.onLine)", kayda: "hayir" },
   "P-202": { duzey: "hata", kim: "kisi", teknik: "İstek düştü (tarayıcının ağ hatası) ya da yanıtı panel değil aradaki sunucu verdi (502, 413, web sayfalı 504); işin yapılıp yapılmadığı bilinmez", kayda: "hayir" },
   "P-203": { duzey: "hata", kim: "kisi", teknik: "İsteğin süresi doldu: barındırmanın süre sınırı (düz metinli 504) ya da tarayıcıda (TimeoutError, AbortError)", kayda: "hayir" },
@@ -139,6 +141,11 @@ export const uyariMetin = katalog("Uyarı kodları", {
         baslik: "Panelin veritabanı henüz yeni sürüme geçmedi",
         neden: "Panel güncellendi ama veritabanındaki tablolar eski sürümde kaldı.",
         yap: "Birkaç dakika sonra yeniden deneyin; sürerse panelin sahibine haber verin.",
+      },
+      "P-112": {
+        baslik: "Panel yeni sunucusuna taşınıyor",
+        neden: "Taşınma bitene kadar kayıtlar yalnız okunur: ekranlar açılır, yeni kayıt yazılamaz.",
+        yap: "Birkaç dakika sonra sayfayı yenileyip yeniden deneyin; bir saatten uzun sürerse panelin sahibine haber verin.",
       },
       "P-201": {
         baslik: "Bu cihazda internet yok",
@@ -239,6 +246,9 @@ export const uyariMetin = katalog("Uyarı kodları", {
       yerYok: "Panelin veritabanında yer kalmadı: yeni kayıt girilemiyor, eskiler duruyor. Panelin sahibine haber verin.",
       uzunSurdu: "İşlem çok uzun sürdü ve durduruldu. Sayfayı yenileyip bakın; daha küçük parçayla yeniden deneyin.",
       eskiVeritabani: "Panel yeni sürüme geçti, veritabanı henüz geçmedi. Birkaç dakika sonra deneyin; sürerse sahibine haber verin.",
+      /** Yazma geri çevrildi (salt okunur); cümle kasanın ve sitenin uçlarında da aynıdır */
+      tasiniyor: tasiniyorMetin.tr.ileti,
+      tasiniyorBelki: tr.bolum("Panel şu an yeni sunucusuna taşınıyor"),
       ayniKayit: "Kaydedilmedi: aynı ad, numara, gün ya da fotoğrafla bir kayıt zaten var.",
       ayniKayitBelki: tr.bolum("Aynı ad, numara, gün ya da fotoğrafla bir kayıt zaten var"),
       kullaniliyor: "Bu kayıt başka yerlerde kullanıldığı için silinemez",
@@ -367,6 +377,11 @@ export const uyariMetin = katalog("Uyarı kodları", {
         neden: "The panel was updated but the tables in the database are still on the old version.",
         yap: "Try again in a few minutes; if it continues, tell the panel’s owner.",
       },
+      "P-112": {
+        baslik: "The panel is moving to its new server",
+        neden: "Until the move is finished records can only be read: screens open, but nothing new can be saved.",
+        yap: "Reload the page in a few minutes and try again; if it takes more than an hour, tell the panel’s owner.",
+      },
       "P-201": {
         baslik: "This device is offline",
         neden: "The request never left the device; nothing changed in the panel.",
@@ -464,6 +479,8 @@ export const uyariMetin = katalog("Uyarı kodları", {
       yerYok: "The panel’s database is full: nothing new can be saved, existing records are safe. Tell the panel’s owner.",
       uzunSurdu: "This took too long and was stopped. Reload and check; try again with a smaller part.",
       eskiVeritabani: "The panel was updated but its database isn’t yet. Try in a few minutes; if it continues, tell the owner.",
+      tasiniyor: tasiniyorMetin.en.ileti,
+      tasiniyorBelki: en.bolum("The panel is moving to its new server right now"),
       ayniKayit: "Not saved: a record with the same name, number, day or photo already exists.",
       ayniKayitBelki: en.bolum("A record with the same name, number, day or photo already exists"),
       kullaniliyor: "This record can’t be deleted because it is used elsewhere",

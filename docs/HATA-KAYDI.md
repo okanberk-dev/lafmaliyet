@@ -62,6 +62,9 @@ kesmez; e-postanın konusu nedendir; aynı sorgunun farklı nedenleri ayrı sat�
   sağlık ucunu sorar (`/api/health?taze=1`: 20 saniyeden eski önbellek yanıtı verilmez); veritabanı açıldıysa sayfayı bir
   kez yeniden ister. Sayfanın kendisi kapalı veritabanına karşı yeniden çizilmez (uç Yönetim konsolunun adresinde yoktur,
   orada sayfa denenir). "Tekrar dene" düğmesi beklemeden dener.
+- **Panel taşınırken** (kod `tasiniyor-25006`, ekranda P-112) veritabanı kapalı değil, salt okunurdur: ekran "Panel şu an yeni
+  sunucusuna taşınıyor; birkaç dakika sonra yeniden deneyin" der, kota ya da kapalı demez, yukarıdaki gibi kendiliğinden de dener
+  (`src/server/db/tasiniyor.ts`; [planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 3).
 - **Çözüldü** satırı açık listeden çıkarır; **Hepsi çözüldü** bütün açık satırları. Hata yeniden görülürse satır
   kendiliğinden yeniden açılır, sayısı sürer. İşlem geçmişine "Hata kaydı" olarak düşer.
 - Telefonda kapalı satırın özeti: "Açık hata yok", "Son 24 saatte N farklı sunucu / işlem hatası" (kırmızı; satır

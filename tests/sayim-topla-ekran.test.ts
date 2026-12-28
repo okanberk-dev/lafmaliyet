@@ -1,0 +1,400 @@
+// Önceki sayımları toplama ekranı ve toplama belgesinin kartı (docs/MAGAZA-STOK.md › Önceki sayımları toplama;
+// src/components/magaza/sayim-topla.tsx, toplama-belgesi.tsx), kanca sahnesinde (tests/helpers/kanca-sahnesi.ts): tarayıcı yok.
+// Hesabın kuralları tests/sayim-topla.test.ts, gerçek belgelerle eşi tests/sayim-topla-db.test.ts.
+// - düğme yalnız ekrandaki seçimin önizlemesi gelince açılır, onun özetini gönderir; eski yanıt yenisinin üstüne yazmaz;
+// - soru yanıtlanmadan, bitmemiş sayım varken, kasa denemedeyken toplanmaz ve ne yapılacağı yazar;
+// - kesin olmayan ürün en az ve en çoğuyla yazar, toplanmayan nedeniyle;
+// - kendiliğinden onaylanmayan toplama nedenini söyler, saymaya devam edilmez.
+// Çalıştırma: npx tsx --test tests/sayim-topla-ekran.test.ts
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { afterEach, before, beforeEach, mock, test } from "node:test";
+
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { createElement, type ComponentProps, type Context } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import type { BarkodOkuyucuSecenekleri } from "../src/components/barkod/use-barkod-okuyucu";
+import type { EkranSecimi } from "../src/lib/perakende/sayim-topla";
+import type { OnizlemeSatiri, ToplamaEkrani, ToplamaOnizlemesi, ToplamaSayimSatiri } from "../src/server/perakende/sayim-topla";
+import { sahne } from "./helpers/kanca-sahnesi";
+
+const require = createRequire(import.meta.url);
+let SayimTopla: typeof import("../src/components/magaza/sayim-topla").SayimTopla;
+let ToplamaBelgesi: typeof import("../src/components/magaza/toplama-belgesi").ToplamaBelgesi;
+let SayimEylemleri: typeof import("../src/components/magaza/sayim-eylemleri").SayimEylemleri;
+
+type Yanit = { ok: true; data: unknown } | { ok: false; error: string };
+let okuyucu: BarkodOkuyucuSecenekleri;
+const giden: [ne: string, ...a: unknown[]][] = [];
+const yollar: string[] = [];
+let onizleYanit: (girdi: { secilen: { belge: number; ad: string }[] }) => Promise<Yanit>;
+let toplaYanit: () => Promise<Yanit>;
+
+before(async () => {
+  const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
+  sahte(require.resolve("server-only"), {});
+  sahte(join(__dirname, "../src/server/actions/magaza-sayim-topla.ts"), {
+    sayimToplamasiOnizle: async (...a: [string, number | null, Parameters<typeof onizleYanit>[0]]) => (giden.push(["onizle", ...a]), onizleYanit(a[2])),
+    sayimlariTopla: async (...a: unknown[]) => (giden.push(["topla", ...a]), toplaYanit()),
+  });
+  sahte(join(__dirname, "../src/components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: typeof okuyucu) => void (okuyucu = o) });
+  sahte(join(__dirname, "../src/server/actions/stok-belgesi.ts"), { stokSayiminiOnayla: async (...a: unknown[]) => (giden.push(["onayla", ...a]), { ok: true, data: null }) });
+  ({ SayimTopla } = await import("../src/components/magaza/sayim-topla"));
+  ({ ToplamaBelgesi } = await import("../src/components/magaza/toplama-belgesi"));
+  ({ SayimEylemleri } = await import("../src/components/magaza/sayim-eylemleri"));
+});
+beforeEach(() => {
+  giden.length = 0;
+  yollar.length = 0;
+  onizleYanit = async () => ({ ok: true, data: onizleme() });
+  toplaYanit = async () => ({ ok: true, data: { id: 7 } });
+  mock.timers.enable({ apis: ["setTimeout"] });
+});
+afterEach(() => mock.timers.reset());
+
+const yonlendirici = { push: (y: string) => yollar.push(y), refresh: () => yollar.push("yenile"), prefetch: () => {}, replace: () => {}, back: () => {}, forward: () => {} };
+const BAGLAM = new Map<Context<unknown>, unknown>([[AppRouterContext as unknown as Context<unknown>, yonlendirici]]);
+
+const sayim = (id: number, ek: Partial<ToplamaSayimSatiri> = {}): ToplamaSayimSatiri => ({ id, an: `2026-11-0${id}T09:00:00.000Z`, durum: "uygulandi", kapsam: "tam", kategoriler: [], acilis: false, urun: 312, adet: 1204, secim: { secilir: true, stoksuz: false, kategori: false }, isaretli: true, ad: `${id - 3}. bölüm`, ...ek });
+const EKRAN: ToplamaEkrani = { sayimlar: [sayim(4), sayim(5)], adlar: [{ id: 1, ad: "Koridor 1" }, { id: 2, ad: "Eski vitrin", arsiv: true }], oneriler: ["Kasa arkası"], onceki: null, baslangic: { ayni: [], fisler: [], secilmeyen: [] }, acik: null, deneme: false };
+const HAVLU: OnizlemeSatiri = { urunId: 11, ad: "Havlu", nitelik: "Mavi", barkod: "8690000000017", bolumler: [[-1, 5], [-2, 4]], sonra: -1, toplam: 8, bugun: 3, fark: 5, enCok: 8, enCokFark: 5, grup: null, nedenler: [] };
+const onizleme = (ek: Partial<ToplamaOnizlemesi> = {}): ToplamaOnizlemesi => ({
+  hatalar: [],
+  geriAlinan: [],
+  adlar: [[-1, "1. bölüm"], [-2, "2. bölüm"]],
+  sorular: { ayni: [], fisler: [], secilmeyen: [] },
+  yanitsiz: 0,
+  sayilar: { urun: 1, artan: 1, artanAdet: 5, azalan: 0, azalanAdet: 0, ayni: 0 },
+  suphe: { cok: 0, tek: 0, sayarken: 0, ayni_yer: 0 },
+  tekFazla: 0,
+  satirlar: [HAVLU],
+  kisaldi: 0,
+  toplanmayan: [],
+  toplanmayanSayisi: 0,
+  ozetAn: "2026-11-09T09:00:00.000Z",
+  yazilacak: 1,
+  kalan: 0,
+  bekleyen: null,
+  oz: "a".repeat(64),
+  ...ek,
+});
+
+type Prop = ComponentProps<typeof SayimTopla>;
+const PROP = { sube: "nairobi", yer: null, dil: "tr", yerel: "tr-TR", okuyucu: true, ekran: EKRAN, ilk: null } as const;
+const html = (ek: Partial<Prop> = {}) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: yonlendirici as never }, createElement(SayimTopla, { ...PROP, ilk: onizleme(), ...ek })));
+const metin = (h: string) => h.replace(/<(style|script)[^>]*>.*?<\/\1>/g, "").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
+const dugme = (h: string) => /<button[^>]*data-stogu-topla=""[^>]*>/.exec(h)![0];
+const acik = (h: string) => !/ disabled=""/.test(dugme(h));
+
+const ac = (ek: Partial<Prop> = {}) => {
+  const s = sahne(SayimTopla, { ...PROP, ilk: onizleme(), ...ek } as Prop, { baglam: BAGLAM });
+  const onay = () => s.tek((e) => "onTopla" in e.props).props as { v: ToplamaOnizlemesi | null; hata: string | null; toplaniyor: boolean; onTopla: () => void };
+  const liste = () => s.tek((e) => "degistir" in e.props).props as { secim: EkranSecimi; degistir: (f: (x: EkranSecimi) => EkranSecimi, ms?: number) => void };
+  const isaret = (id: number, var_: boolean) => liste().degistir((x) => ({ ...x, secilen: var_ ? [...x.secilen, id] : x.secilen.filter((y) => y !== id) }));
+  const gecsin = async (ms = 0) => {
+    mock.timers.tick(ms);
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+    await s.bekle();
+  };
+  return { s, onay, liste, isaret, gecsin };
+};
+const istenen = () => giden.filter((x) => x[0] === "onizle").map((x) => (x[3] as { secilen: { belge: number; ad: string }[] }).secilen.map((y) => `${y.belge}:${y.ad}`).join(" "));
+
+// ---------------------------------------------------------------- Ekranda yazanlar
+
+test("sayımlar adlarıyla, ürün bölümleriyle, rakamlar toplanarak yazar; açılışta sunucuya yeniden sorulmaz", () => {
+  const t = metin(html());
+  for (const x of ["Hangi sayımlar toplansın?", "Sayım #4", "312 ürün, 1.204 adet", "1 ürün · 1 üründe stok artar (+5)", "1. bölüm: 5 · 2. bölüm: 4", "Stok bu toplama göre yazılacak. Eski sayımlar olduğu gibi durur. Kasa uygulayana kadar iptal edebilirsiniz"]) assert.ok(t.includes(x), `${x}\n${t}`);
+  const h = html();
+  assert.deepEqual(["sonra", "toplam", "bugun", "fark"].map((x) => new RegExp(`data-rakam="${x}">([^<]*)<`).exec(h)![1]), ["−1", "8", "3", "+5"]);
+  assert.equal((h.match(/data-bolum-adi=/g) ?? []).length, 2);
+  assert.ok(acik(h));
+  ac();
+  assert.equal(giden.length, 0);
+  assert.ok(t.includes("Kasa uyguladıktan sonra yanlış sayımı çıkarıp yeniden toplayın ya da o bölümü yeniden sayın"), "geri almanın yolu");
+  const e = metin(html({ dil: "en", yerel: "en-GB" }));
+  for (const x of ["Which counts should be added up?", "Add up stock", "1 product · stock goes up for 1 (+5)"]) assert.ok(e.includes(x), e);
+  assert.doesNotMatch(e, /[ğışİ]|Sayım|ürün/);
+});
+
+test("ad kutusunda okutulan ada girmez, o sayımın altında söylenir", () => {
+  const { s } = ac();
+  assert.equal(okuyucu.etkin, true);
+  (globalThis as { document?: unknown }).document = { activeElement: { closest: () => ({ getAttribute: () => "4" }) } };
+  okuyucu.onOkut({ kod: "8690000000017" } as never);
+  delete (globalThis as { document?: unknown }).document;
+  assert.equal(s.tek((e) => "degistir" in e.props && "hatalar" in e.props).props.okutulan, 4);
+  assert.match(html({ okuyucu: false }), /data-ad-yeri="4"/);
+});
+
+test("seçilemeyen sayım nedenini söyler, işaret kutusu yoktur; stoğa yazılmamış sayım ve kategori ayrıca yazar", () => {
+  const h = html({
+    ekran: {
+      ...EKRAN,
+      sayimlar: [
+        sayim(1, { secim: { secilir: false, neden: "deneme" }, isaretli: false, ad: "" }),
+        sayim(2, { secim: { secilir: false, neden: "yanitsiz" }, isaretli: false, ad: "", durum: "iptal" }),
+        sayim(3, { secim: { secilir: true, stoksuz: true, kategori: false }, isaretli: false, durum: "iptal" }),
+        sayim(4, { kapsam: "kategori", kategoriler: ["Tekstil"], secim: { secilir: true, stoksuz: false, kategori: true } }),
+        sayim(5),
+      ],
+    },
+  });
+  const t = metin(h);
+  for (const x of ["Deneme kipinde sayıldı", "Kasa yanıtlamadan kapandı: o anki stok bilinmiyor", "İptal edilmişti, stoğa hiç yazılmadı", "Kategori sayımı: Tekstil"]) assert.ok(t.includes(x), x);
+  assert.deepEqual([...h.matchAll(/data-toplanacak-isareti="(\d)"/g)].map((m) => m[1]), ["3", "4", "5"]);
+  assert.equal((h.match(/data-bolum-adi=/g) ?? []).length, 2, "ad yalnız işaretlide");
+});
+
+test("kesin olmayan ürün en az ve en çoğuyla açık durur; tek bölümdeki kapalı grupta; toplanmayan nedeniyle", () => {
+  const v = onizleme({
+    suphe: { cok: 1, tek: 1, sayarken: 1, ayni_yer: 1 },
+    tekFazla: 2,
+    satirlar: [
+      { ...HAVLU, toplam: 109, enCok: 209, fark: 5, enCokFark: 105, grup: "cok", nedenler: ["mal", "satis"] },
+      { ...HAVLU, urunId: 12, ad: "Tepsi", grup: "tek", nedenler: ["satis"], enCok: 10 },
+      { ...HAVLU, urunId: 14, ad: "Örtü", grup: "sayarken", nedenler: ["sayarken"], toplam: 30, enCok: 30 },
+      { ...HAVLU, urunId: 13, ad: "Kupa", grup: "ayni_yer", nedenler: ["ayni_yer"], ayniYer: { yeni: 5, eski: 3 } },
+    ],
+    toplanmayan: [{ neden: "kasada_yok", urunId: 20, ad: "Vazo", nitelik: "" }, { neden: "barkod", barkod: "9990001112223", belge: 5, adet: 4 }, { neden: "gecerli", urunId: 21, ad: "Mum", nitelik: "Beyaz", belge: 6 }],
+    toplanmayanSayisi: 3,
+  });
+  const h = html({ ilk: v });
+  const t = metin(h);
+  for (const x of ["en az 109, en çok 209", "Arada mal geldi · Arada satıldı", "gerçeği en çok 2 adet fazla olabilir", "1 ürün sayılırken satıldı ya da malı taşındı", "Örtü · Mavi Toplam 30 Sayılırken satıldı", "#5 içinde bulunmadı, #3 içindeki adet kaldı", "Toplanmayanlar: 3", "Kasada karşılığı yok", "9990001112223 · sayım #5 · 4 adet", "Mum · Beyaz · sayım #6"]) assert.ok(t.includes(x), `${x}\n${t}`);
+  assert.match(h, /<div[^>]*data-suphe="cok"/);
+  assert.match(h, /<details[^>]*data-suphe="tek"/);
+  assert.match(h, /<details[^>]*data-suphe="sayarken"/);
+  assert.doesNotMatch(t, /en az 30/, "aralığı olmayan rakamın en azı ve en çoğu yazılmaz");
+  assert.doesNotMatch(h, /<details[^>]* open/);
+  assert.doesNotMatch(t, /kesin(?! olsun)/i);
+  assert.ok(acik(h), "belirsizlik düğmeyi kapatmaz");
+});
+
+test("kasa stoğunu hiç bildirmediyse toplam yazılmaz, fark ve aralığı yazar", () => {
+  const t = metin(html({ ilk: onizleme({ ozetAn: null, suphe: { cok: 1, tek: 0, sayarken: 0, ayni_yer: 0 }, satirlar: [{ ...HAVLU, sonra: null, toplam: null, bugun: null, enCok: null, enCokFark: 7, grup: "cok", nedenler: ["satis"] }] }) }));
+  for (const x of ["bugünkü stok ve toplam yazılmıyor", "stok değişimi en az +5, en çok +7", "Bugünkü stok —", "Fark +5"]) assert.ok(t.includes(x), `${x}\n${t}`);
+});
+
+// ---------------------------------------------------------------- Seçim ve önizleme
+
+test("işaret kalkınca kalanla yeniden sorulur; yanıt gelene dek düğmenin önizlemesi yoktur", async () => {
+  const { onay, isaret, gecsin } = ac();
+  assert.ok(onay().v);
+  isaret(5, false);
+  assert.equal(onay().v, null);
+  await gecsin();
+  assert.deepEqual(istenen(), ["4:1. bölüm"]);
+  assert.ok(onay().v);
+});
+
+test("geç gelen eski yanıt, yeni seçimin önizlemesi sayılmaz", async () => {
+  const bekleyen: ((r: Yanit) => void)[] = [];
+  onizleYanit = () => new Promise((r) => bekleyen.push(r));
+  const { onay, isaret, gecsin } = ac();
+  isaret(5, false);
+  mock.timers.tick(0);
+  isaret(4, false);
+  isaret(5, true);
+  mock.timers.tick(0);
+  assert.deepEqual(istenen(), ["4:1. bölüm", "5:2. bölüm"]);
+  bekleyen[1]({ ok: true, data: onizleme({ oz: "b".repeat(64) }) });
+  await gecsin();
+  bekleyen[0]({ ok: true, data: onizleme({ oz: "c".repeat(64) }) });
+  await gecsin();
+  assert.equal(onay().v!.oz, "b".repeat(64));
+});
+
+test("ad yazılırken her harfte sorulmaz; hatalı adda düğme kapalı durur", async () => {
+  onizleYanit = async () => ({ ok: true, data: onizleme({ hatalar: [[4, "bos"]], oz: "" }) });
+  const { s, liste, onay, gecsin } = ac();
+  for (const ad of ["V", "Vi", "Vitrin"]) {
+    liste().degistir((x) => ({ ...x, adlar: { ...x.adlar, 4: ad } }), 600);
+    mock.timers.tick(300);
+  }
+  assert.deepEqual(istenen(), []);
+  await gecsin(600);
+  assert.deepEqual(istenen(), ["4:Vitrin 5:2. bölüm"]);
+  assert.deepEqual(onay().v!.hatalar, [[4, "bos"]]);
+  s.kaldir();
+  const h = html({ ilk: onizleme({ hatalar: [[4, "bos"]], oz: "" }) });
+  assert.ok(!acik(h));
+  assert.match(h, /data-ad-hatasi="bos"/);
+  assert.match(metin(h), /Önce bölüm adlarını düzeltin/);
+});
+
+test("hiç sayım işaretli değilse sunucuya sorulmaz, düğme kapalıdır", async () => {
+  const { isaret, gecsin, onay } = ac();
+  isaret(4, false);
+  isaret(5, false);
+  await gecsin();
+  assert.deepEqual([istenen(), onay().v], [[], null]);
+});
+
+test("önizleme gelmezse neden yazar, Yeniden dene bir daha sorar", async () => {
+  onizleYanit = async () => ({ ok: false, error: "Sayım #5 toplanamaz: sayfayı yenileyin" });
+  const { s, gecsin, onay } = ac({ ilk: null });
+  await gecsin();
+  assert.equal(s.bul((e) => e.props.children === "Sayım #5 toplanamaz: sayfayı yenileyin").length, 1);
+  onizleYanit = async () => ({ ok: true, data: onizleme() });
+  (s.tek((e) => e.props.children === "Yeniden dene").props.onClick as () => void)();
+  await gecsin();
+  assert.ok(onay().v);
+  assert.equal(istenen().length, 2);
+});
+
+// ---------------------------------------------------------------- Sorular
+
+test("soru yanıtlanmadan toplanmaz; aynı yer denince eskinin adı yenininkidir, soru yanıtıyla durur", () => {
+  const sorular = { ayni: [{ eski: 4, yeni: 5, ortak: 14 }], fisler: [{ belge: 90, an: "2026-11-06T09:00:00.000Z", urun: 1, adet: 2 }], secilmeyen: [{ belge: 6, urun: 3 }] };
+  const h = html({ ilk: onizleme({ sorular, yanitsiz: 3 }) });
+  assert.ok(!acik(h));
+  const t = metin(h);
+  for (const x of ["Sayım #4 ve #5: 14 ürün ikisinde de var. Aynı yer iki kez mi sayıldı?", "Düzeltme girişi #90: 1 ürün, 2 adet. Sayımda eksik kalan mal mı girildi?", "Sayım #6 seçilmedi ama 3 ürünün stoğunu sonradan değiştirdi", "Önce yukarıdaki 3 soruyu yanıtlayın"]) assert.ok(t.includes(x), `${x}\n${t}`);
+  assert.doesNotMatch(h, /type="radio"[^>]*checked/, "hiçbir yanıt hazır gelmez");
+  const y = html({ ekran: { ...EKRAN, baslangic: { ayni: [[4, 5, "ayni"]], fisler: [[90, "gelen"]], secilmeyen: [[6, "yoksay"]] } }, ilk: onizleme({ sorular }) });
+  assert.equal((y.match(/type="radio"[^>]*checked=""/g) ?? []).length, 3);
+  const alan = /<input[^>]*data-bolum-adi="4"[^>]*>/.exec(y)![0];
+  assert.match(alan, /disabled=""/);
+  assert.match(alan, /value="2\. bölüm"/);
+  assert.match(metin(y), /Aynı yer: sayım #5 geçerli/);
+  assert.ok(acik(y));
+});
+
+test("yanıt sunucuya gider", async () => {
+  const { s, gecsin } = ac({ ilk: onizleme({ sorular: { ayni: [{ eski: 4, yeni: 5, ortak: 14 }], fisler: [], secilmeyen: [] }, yanitsiz: 1 }) });
+  (s.tek((e) => "yanit" in e.props).props.yanit as (y: unknown) => void)({ soru: "ayni", eski: 4, yeni: 5, yanit: "ayri" });
+  await gecsin();
+  assert.deepEqual((giden[0][3] as { ayni: unknown }).ayni, [[4, 5, "ayri"]]);
+});
+
+// ---------------------------------------------------------------- Onay
+
+test("düğme görülen önizlemenin seçimini ve özetini gönderir, belgenin ekranına gider; ikinci basış gitmez", async () => {
+  let ver: (r: Yanit) => void = () => {};
+  toplaYanit = () => new Promise((r) => (ver = r));
+  const { onay, gecsin } = ac();
+  const bas = onay().onTopla;
+  bas();
+  onay().onTopla();
+  assert.equal(giden.length, 1);
+  assert.deepEqual(giden[0], ["topla", "nairobi", null, { secilen: [{ belge: 4, ad: "1. bölüm" }, { belge: 5, ad: "2. bölüm" }], ayni: [], fisler: [], secilmeyen: [] }, "a".repeat(64)]);
+  ver({ ok: true, data: { id: 7 } });
+  await gecsin();
+  assert.deepEqual(yollar, ["/panel/magaza/sayim/7"]);
+});
+
+test("sayımlar arada değiştiyse neden yazar, önizleme ve sayfa yenilenir, yeniden basılabilir", async () => {
+  toplaYanit = async () => ({ ok: false, error: "Sayımlar ya da belgeler değişti: yeniden bakıp toplayın" });
+  onizleYanit = async () => ({ ok: true, data: onizleme({ oz: "d".repeat(64) }) });
+  const { onay, gecsin } = ac();
+  onay().onTopla();
+  await gecsin();
+  await gecsin();
+  assert.equal(onay().hata, "Sayımlar ya da belgeler değişti: yeniden bakıp toplayın");
+  assert.deepEqual(yollar, ["yenile"]);
+  assert.equal(onay().v!.oz, "d".repeat(64));
+});
+
+test("bitmemiş sayım varken önizleme durur, düğme kapanır, ne yapılacağı yazar", () => {
+  const yaz = (acikSayim: NonNullable<ToplamaEkrani["acik"]>, dil: "tr" | "en" = "tr") => {
+    const h = html({ dil, ekran: { ...EKRAN, acik: acikSayim } });
+    assert.ok(!acik(h));
+    assert.match(h, /data-toplama-ozeti/);
+    assert.match(h, new RegExp(`href="/panel/magaza/sayim/${acikSayim.id}"`));
+    return metin(h);
+  };
+  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "sayim", ayniYer: true }), /Sayım #6 sürüyor\. Onu bitirip “Değiştirme” ile onaylayın\. Kasa uygulayınca burada seçilir/);
+  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "sayim", ayniYer: true }, "en"), /Count #6 is still going\. Finish it and approve it with “Keep”\. You can choose it here/);
+  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "bolum", ayniYer: true }), /Onu bitirip onaylayın\. Kasa uygulayınca toplayın/);
+  assert.match(yaz({ id: 6, durum: "kasada", tur: "sayim", ayniYer: true }), /Kasa sayım #6 için yanıtını hazırlıyor/);
+  assert.match(yaz({ id: 6, durum: "incelemede", tur: "sayim", ayniYer: true }), /“Değiştirme” ile onaylayın: stok kısa süre yalnız o sayımı gösterir, toplama bunu düzeltir/);
+  assert.match(yaz({ id: 6, durum: "incelemede", tur: "sayim", ayniYer: true }, "en"), /Approve it with “Keep”/);
+  assert.match(yaz({ id: 6, durum: "onaylandi", tur: "sayim", ayniYer: true }), /kasa birazdan uygulayacak/);
+  const baska = yaz({ id: 6, durum: "incelemede", tur: "sayim", ayniYer: false });
+  assert.doesNotMatch(baska, /Değiştirme|burada seçilir/, "başka yerin sayımı burada seçilmez");
+  assert.match(yaz({ id: 9, durum: "incelemede", tur: "toplama", ayniYer: true }), /Önceki toplama \(#9\) onay bekliyor: açıp onaylayın ya da iptal edin/);
+});
+
+test("deneme, kasayı bekleyen belge, yazılacak bir şey olmaması düğmeyi kapatır; sığmayan söylenir ama kapatmaz", () => {
+  const h = html({ ekran: { ...EKRAN, deneme: true } });
+  assert.ok(!acik(h) && /Kasa deneme kipinde/.test(metin(h)));
+  const m = html({ ilk: onizleme({ bekleyen: { id: 12, ad: "Havlu" } }) });
+  assert.ok(!acik(m) && /12 numaralı belge \(Havlu\) kasayı bekliyor/.test(metin(m)));
+  const y = html({ ilk: onizleme({ yazilacak: 0 }) });
+  assert.ok(!acik(y) && /zaten toplanmış/.test(metin(y)));
+  const k = html({ ilk: onizleme({ kalan: 800 }) });
+  assert.ok(acik(k) && /800 ürün kalır: kasa uygulayınca bir kez daha toplayın/.test(metin(k)));
+});
+
+test("önceki toplamadan gelen seçim: yazılmışsa yalnız farkı yazılır, iptal edilmişse bunu söyler; açık olan için cümle yok", () => {
+  assert.match(metin(html({ ekran: { ...EKRAN, onceki: 9 } })), /Seçimler önceki toplamadan \(#9\) geldi\. Yeniden toplayınca yalnız farkı yazılır/);
+  const iptal = metin(html({ ekran: { ...EKRAN, onceki: 9, oncekiYazilmadi: true } }));
+  assert.match(iptal, /Adlar ve seçimler #9 numaralı toplamadan geldi\. O toplama stoğa yazılmadı/);
+  assert.doesNotMatch(iptal, /yalnız farkı yazılır/);
+  assert.match(metin(html({ dil: "en", ekran: { ...EKRAN, onceki: 9, oncekiYazilmadi: true } })), /come from total #9\. That total was never written to stock/);
+  const acikken = metin(html({ ekran: { ...EKRAN, onceki: 9, acik: { id: 9, durum: "kasada", tur: "toplama", ayniYer: true } } }));
+  assert.doesNotMatch(acikken, /yalnız farkı yazılır/, "henüz yazılmadı");
+});
+
+test("kasa geri çekilen toplamayı da uyguladıysa ekran ve belge stoğun iki kez düzeltilmiş olabileceğini söyler", () => {
+  assert.doesNotMatch(html(), /data-gec-toplama/);
+  const e = html({ ekran: { ...EKRAN, gec: 9 } });
+  assert.match(metin(e), /#9 numaralı toplama geri çekilmişti ama kasa onu önceden uygulamış\. Stok iki kez düzeltilmiş olabilir: sayımları yeniden toplayın, düzelir/);
+  assert.doesNotMatch(e, /data-gec-topla=/, "zaten o ekranda");
+  const k = kartHtml({ durum: "uygulandi", toplama: { sayimlar: kart().toplama.sayimlar, gec: 9 } });
+  assert.match(k, /data-gec-topla="[^"]*sayim\/topla\?yer=magaza"/);
+  assert.match(metin(kartHtml({ dil: "en", durum: "uygulandi", toplama: { sayimlar: kart().toplama.sayimlar, gec: 9 } })), /Stock may have been corrected twice/);
+});
+
+// ---------------------------------------------------------------- Belgenin kartı
+
+const kart = (ek: Partial<ComponentProps<typeof ToplamaBelgesi>> = {}): ComponentProps<typeof ToplamaBelgesi> => ({ belgeId: 7, surum: 41, durum: "incelemede", dil: "tr", yer: null, toplama: { sayimlar: [{ id: 4, bolum: "Vitrin" }, { id: 5, bolum: "Depo önü" }], engel: "kisi" }, ...ek });
+const kartHtml = (ek?: Partial<ComponentProps<typeof ToplamaBelgesi>>) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: yonlendirici as never }, createElement(ToplamaBelgesi, kart(ek))));
+
+test("kendiliğinden onaylanmayan toplama nedenini söyler; onaylamak işe yarayacaksa tek düğme", async () => {
+  assert.match(metin(kartHtml()), /Toplayan kişinin yetkisi bu arada değişti/);
+  for (const engel of ["deneme", "kasada_yok"] as const) assert.doesNotMatch(kartHtml({ toplama: { ...kart().toplama, engel } }), /data-toplamayi-onayla/, engel);
+  const s = sahne(ToplamaBelgesi, kart(), { baglam: BAGLAM });
+  (s.tek((e) => "data-toplamayi-onayla" in e.props).props.onClick as () => void)();
+  await s.bekle();
+  assert.deepEqual(giden, [["onayla", 7, { sayilmayanlar: "degistirme", surum: 41 }]]);
+  assert.deepEqual(yollar, ["yenile"]);
+});
+
+test("kasaya giderken ne kadar süreceği, sonra yalnız bölümleri yazar; saymaya devam yoktur", () => {
+  const yolda = kartHtml({ durum: "kasada", toplama: { sayimlar: kart().toplama.sayimlar } });
+  assert.match(metin(yolda), /en geç 20 dakikada biter/);
+  assert.doesNotMatch(yolda, /data-toplamayi-onayla/);
+  const son = metin(kartHtml({ durum: "uygulandi", toplama: { sayimlar: kart().toplama.sayimlar, kalan: 800 } }));
+  assert.match(son, /#4 · Vitrin .*#5 · Depo önü/);
+  assert.match(son, /Sığmayan 800 ürün kaldı/);
+  assert.doesNotMatch(son, /20 dakika/);
+  const eylem = (toplama: boolean) => [...renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: yonlendirici as never }, createElement(SayimEylemleri, { belgeId: 7, surum: 41, durum: "incelemede", dil: "tr", toplama }))).matchAll(/data-eylem="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual([eylem(false), eylem(true)], [["devam", "iptal"], ["iptal"]]);
+});
+
+test("kapanan toplama nedenini ve ne yapılacağını söyler; yazılmayan ürün onaylandıktan sonra da görünür", () => {
+  const kapanan = (engel: "kasada_yok" | "degisti", dil: "tr" | "en" = "tr") => kartHtml({ durum: "iptal", dil, toplama: { ...kart().toplama, engel, kapandi: true } });
+  assert.match(metin(kapanan("degisti")), /Toplama kapandı, stok değişmedi: .*yeniden toplayın/);
+  assert.match(metin(kapanan("kasada_yok")), /Toplama kapandı, stok değişmedi: ürünlerin hiçbiri kasada yok/);
+  assert.match(metin(kapanan("degisti", "en")), /closed, stock hasn't changed: .*Add up again/i);
+  assert.doesNotMatch(kapanan("degisti"), /data-toplamayi-onayla/);
+  assert.match(metin(kartHtml({ durum: "onaylandi", toplama: { sayimlar: kart().toplama.sayimlar, yazilmayan: 3 } })), /3 ürün yazılmadı, listede “Yazılmadı” yazar\. Kasa uygulayınca yeniden toplayın/);
+});
+
+test("toplamanın iptal ve geri çekme penceresi toplamayı anlatır, sayımı değil", () => {
+  const pencere = (durum: "incelemede" | "onaylandi", toplama: boolean, dil: "tr" | "en" = "tr") => {
+    const s = sahne(SayimEylemleri, { belgeId: 7, surum: 41, durum, dil, toplama }, { baglam: BAGLAM });
+    (s.tek((e) => e.props["data-eylem"] === (durum === "incelemede" ? "iptal" : "geri_cek")).props.onClick as () => void)();
+    const d = s.tek((e) => "closeLabel" in e.props).props as { title: string; description: string };
+    return `${d.title} | ${d.description}`;
+  };
+  assert.equal(pencere("incelemede", true), "Toplama iptal edilsin mi? | Stok değişmez, eski sayımlar olduğu gibi durur. İsterseniz yeniden toplarsınız");
+  assert.match(pencere("onaylandi", true), /^Onaylı toplama geri çekilsin mi\? \| .*eski sayımlar olduğu gibi durur/);
+  assert.match(pencere("incelemede", true, "en"), /^Cancel this total\? \| .*earlier counts stay as they are/);
+  assert.match(pencere("onaylandi", false), /^Onaylı sayım geri çekilsin mi\?/);
+});

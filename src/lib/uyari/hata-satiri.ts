@@ -32,7 +32,7 @@ export function satirKodYazisi(r: Satir, dil: Dil): string | null {
     const o = digestOku(d);
     if (!o) parcalar.push(d);
     else {
-      parcalar.push(o.kod === kod ? o.kayit : `${o.kod} · ${m.kayit(o.kayit)}`);
+      parcalar.push(!o.kayit ? o.kod : o.kod === kod ? o.kayit : `${o.kod} · ${m.kayit(o.kayit)}`);
       kod = o.kod;
     }
   }

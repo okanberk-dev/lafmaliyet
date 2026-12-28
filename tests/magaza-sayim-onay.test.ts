@@ -633,7 +633,8 @@ test("kör sayım: Bitir ve durum kartı sayana rakam taşımaz; fark listesi ve
   const sayfa = read("src/app/panel/magaza/sayim/[id]/page.tsx");
   assert.match(sayfa, /y && !bolumOnayi && sonra\.durum !== "kasada" \? await farkListesi\(/, "bölüm sayımının onay ekranı kendi listesini taşır");
   assert.match(sayfa, /const bolumOnayi = y && [^;]*await bolumOnayiOku\(/, "o da yalnız yetkiliye");
-  assert.match(sayfa, /\{y && liste && sonra\.durum === "incelemede" \? \(\s*<SayimOnayPaneli/);
+  assert.match(sayfa, /\{y && liste && sonra\.durum === "incelemede" && !y\.toplama \? \(\s*<SayimOnayPaneli/);
+  assert.match(sayfa, /\{y\?\.toplama \? <ToplamaBelgesi /, "önceki sayımların toplamasının kartı da yalnız yetkiliye");
   // Sayana bitmiş sayımda tek cümle
   assert.equal(ONAY_METINLERI.tr.durumMetni.sayanBitti, "Sayım bitti, yetkili onaylayacak");
 });

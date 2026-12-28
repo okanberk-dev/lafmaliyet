@@ -16,9 +16,12 @@ import { createInterface } from "node:readline/promises";
 
 import { loadEnvConfig } from "@next/env";
 
-import { backupFileName, databaseTarget, databaseUrl } from "../src/lib/backup/format";
+import { backupFileName, databaseTarget } from "../src/lib/backup/format";
 import { inspectTarget, planFor, readBackupFile, restoreBackup, RestoreError, targetIsEmpty, targetNotEmptyError } from "../src/server/backup/restore";
 import { createDb } from "../src/server/db";
+import { islemAdresi, type VeritabaniYeri } from "../src/server/db/adres";
+
+import { kullanimiIsaretle } from "./predeploy-tasima";
 
 const USAGE = "Kullanım: npm run db:restore -- <dosya.json.gz> [--sil] [--onay=<sunucu>]";
 
@@ -49,14 +52,14 @@ const trDateTime = (iso: string) =>
 const thousands = (n: number) => new Intl.NumberFormat("tr-TR").format(n);
 
 /**
- * `url`: hedef (verilmezse `env`'den); `env`: ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME. Hata Türkçe iletiyle atılır;
+ * `url`, `yer`: hedef (verilmezse `env`'den); `env`: ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME. Hata Türkçe iletiyle atılır;
  * hedefe dokunulmadan önceki her ret "hiçbir şey değişmedi" demektir.
  */
-export async function runRestore(argv: string[], io: RestoreIo, opts: { env: Record<string, string | undefined>; url?: string; now?: Date }): Promise<void> {
+export async function runRestore(argv: string[], io: RestoreIo, opts: { env: Record<string, string | undefined>; url?: string; yer?: VeritabaniYeri; now?: Date }): Promise<void> {
   const args = parseRestoreArgs(argv);
   const env = opts.env;
   const now = opts.now ?? new Date();
-  const url = opts.url ?? databaseUrl(env);
+  const { url, yer } = opts.url ? opts : (islemAdresi(env) ?? {});
   if (!url) throw new Error("DATABASE_URL tanımlı değil: hedef veritabanını verin (DATABASE_URL=postgres://… npm run db:restore -- …).");
 
   // 1. Dosya baştan sona okunup doğrulanır; hedefe dokunulmadan önce
@@ -103,6 +106,9 @@ export async function runRestore(argv: string[], io: RestoreIo, opts: { env: Rec
         : null;
     const r = await restoreBackup(db.$client, backup, { wipe: args.wipe, safetyCopyPath, admin, now });
 
+    // Yeni sunucudaki veritabanı artık panelindir: yayın durmasın, taşıma görevi üstüne yazmasın (docs/planlar/coolify-tasima.md)
+    if (yer === "yeni") await kullanimiIsaretle(url, "yedekten");
+
     io.log(`✓ Geri yükleme tamam. ${r.tables} tablo, ${thousands(r.rows)} satır. Şema: ${r.later ? `${r.fromTag} → ${r.toTag}` : r.toTag}.`);
     if (r.safetyCopy) io.log(`✓ Geri yükleme öncesi kopya: ${r.safetyCopy}`);
     if (r.admin) io.log(`✓ Yönetici parolası ADMIN_PASSWORD ile ayarlandı (${r.admin}${r.adminCreated ? "; yönetici olarak eklendi" : ""}).`);
@@ -135,14 +141,14 @@ if (process.argv[1]?.endsWith("restore.ts")) {
   // Komut satırında verilen hedef .env.local'dakinden önce gelir (yerel prova canlının adresine gitmesin)
   const shell = { ...process.env };
   loadEnvConfig(process.cwd());
-  const url = databaseUrl(shell, process.env);
+  const { url, yer } = islemAdresi(shell, process.env) ?? {};
   // Bu bilgisayarda olmayan hedefte (canlı) ADMIN_* yalnız komut satırından: .env.local'daki yerel yönetici canlıya geçmesin
   const remote = Boolean(url) && !databaseTarget(url!).local;
   if (remote && process.env.ADMIN_EMAIL && !shell.ADMIN_EMAIL) {
     console.log("· .env.local'daki ADMIN_EMAIL / ADMIN_PASSWORD bu bilgisayarda olmayan bir hedefte kullanılmaz; gerekirse komut satırında verin.");
   }
   const rl = process.stdin.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null;
-  runRestore(process.argv.slice(2), { log: (l) => console.log(l), ask: rl ? (q) => rl.question(q) : null }, { env: remote ? shell : process.env, url })
+  runRestore(process.argv.slice(2), { log: (l) => console.log(l), ask: rl ? (q) => rl.question(q) : null }, { env: remote ? shell : process.env, url, yer })
     .then(() => rl?.close())
     .catch((e) => {
       rl?.close();

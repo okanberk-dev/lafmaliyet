@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, gte, inArray, like, lt, max, ne } from "drizzle-orm";
 
 import { PUSH_KEY_PREFIX } from "@/lib/checklist-alerts";
+import { jobMessage } from "@/lib/error-log";
 import { CUT_OFF_MESSAGE, RUNS_KEEP_DAYS, STUCK_MS, type JobOutcome, type JobRunLite, type RunJobKey } from "@/lib/job-health";
 import { getDb, schema as s } from "@/server/db";
 import { configuredParasutAccounts } from "@/server/parasut/accounts";
@@ -43,7 +44,7 @@ export async function finishJobRun(id: number | null, outcome: JobOutcome): Prom
   try {
     await getDb()
       .update(s.jobRuns)
-      .set({ status: outcome.status, finishedAt: new Date(), steps: outcome.steps, message: outcome.message?.slice(0, 500) ?? null })
+      .set({ status: outcome.status, finishedAt: new Date(), steps: outcome.steps, message: jobMessage(outcome.message) })
       .where(eq(s.jobRuns.id, id));
   } catch (e) {
     console.error("[cron] çalışma sonucu yazılamadı", e);
@@ -58,7 +59,7 @@ export async function recordJobRun(job: RunJobKey, startedAt: Date, outcome: Job
   try {
     await getDb()
       .insert(s.jobRuns)
-      .values({ job, startedAt, finishedAt: new Date(), status: outcome.status, steps: outcome.steps, message: outcome.message?.slice(0, 500) ?? null });
+      .values({ job, startedAt, finishedAt: new Date(), status: outcome.status, steps: outcome.steps, message: jobMessage(outcome.message) });
   } catch (e) {
     console.error("[cron] çalışma sonucu yazılamadı", e);
   }

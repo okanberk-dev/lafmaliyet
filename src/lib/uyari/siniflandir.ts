@@ -4,6 +4,7 @@
  * taşınmaz (içinde müşteri bilgisi, adres, anahtar olabilir). Cümleler: cumle.ts. Testler: tests/uyari-siniflandir.test.ts
  */
 
+import { TASINIYOR_KODU } from "../tasiniyor-metin";
 import { kapaliSinifi, type KapaliSinifi } from "../veritabani-kapali";
 import { uyariKoduMu, type UyariKodu } from "./uyari-metin";
 
@@ -41,9 +42,13 @@ export interface KodVeKayit {
   kayit: string | null;
 }
 
-/** Hatanın `digest`'i: bizim biçimimiz, kapalı veritabanınınki ya da Next'in kendi sayısı; hiçbiri değilse null */
-export function digestOku(digest: unknown): { kod: UyariKodu; kayit: string } | null {
+/**
+ * Hatanın `digest`'i: bizim biçimimiz, kapalı veritabanınınki, taşınmanınki (sabittir, olayın numarası yoktur) ya da Next'in
+ * kendi sayısı; hiçbiri değilse null
+ */
+export function digestOku(digest: unknown): KodVeKayit | null {
   if (typeof digest !== "string") return null;
+  if (digest === TASINIYOR_KODU) return { kod: "P-112", kayit: null };
   const sinif = kapaliSinifi(digest);
   if (sinif) return { kod: KAPALI_KODLARI[sinif], kayit: digest.slice(digest.lastIndexOf("-") + 1) };
   const bizim = /^(P-\d{3})\.(\d{1,12})$/.exec(digest);
@@ -76,11 +81,16 @@ function pgHatasi(e: Alanlar): SunucuHatasi | null {
     case "42P01":
     case "42703":
       return belirsiz("P-111");
+    case "25006":
+      return kesin("P-112");
     case "40001":
     case "40P01":
       return kesin("P-304");
     case "23505":
       return kesin("P-301");
+    // ON DELETE RESTRICT'li bağda Postgres 18 ve sonrası 23001 verir, 17 ve öncesi 23503 (tests/kullanilan-kayit-db.test.ts)
+    case "23001":
+      return kesin("P-302");
     case "23503": {
       const metin = `${metni(e.message)} ${metni(e.detail)}`;
       if (/still referenced|on table .+ violates .+ on table/i.test(metin)) return kesin("P-302");

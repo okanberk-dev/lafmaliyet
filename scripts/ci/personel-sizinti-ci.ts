@@ -18,6 +18,7 @@ import { createRequire } from "node:module";
 
 import postgres from "postgres";
 
+import { yalnizBuAdres } from "../../src/server/db/adres";
 import { scanStaffLeaks } from "../personel-sizinti";
 import { isLocalDbUrl } from "../test-db";
 
@@ -62,10 +63,8 @@ async function staffCookie(url: string): Promise<string> {
 function startServer(url: string): ChildProcess {
   const require = createRequire(import.meta.url);
   const nextBin = require.resolve("next/dist/bin/next");
-  const env: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: url, NODE_ENV: "production", PORT: String(PORT) };
   // Canlının adresi ortamda kalmasın: sunucu yalnız geçici veritabanını görür
-  delete env.DATABASE_URL_UNPOOLED;
-  delete env.POSTGRES_URL;
+  const env: NodeJS.ProcessEnv = { ...process.env, ...yalnizBuAdres(url), NODE_ENV: "production", PORT: String(PORT) };
   const child = spawn(process.execPath, [nextBin, "start", "-p", String(PORT)], { env, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout?.on("data", (d: Buffer) => process.stdout.write(`[sunucu] ${d}`));
   child.stderr?.on("data", (d: Buffer) => process.stderr.write(`[sunucu] ${d}`));
@@ -98,9 +97,7 @@ async function main(): Promise<number> {
     return 2;
   }
   await resetDatabase(url);
-  process.env.DATABASE_URL = url;
-  delete process.env.DATABASE_URL_UNPOOLED;
-  delete process.env.POSTGRES_URL;
+  Object.assign(process.env, yalnizBuAdres(url));
   const { runMigrations } = await import("../migrate");
   await runMigrations(url);
   const { runSeed } = await import("../seed");

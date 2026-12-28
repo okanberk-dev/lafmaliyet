@@ -1,0 +1,327 @@
+// Önceki sayımların toplanması (docs/MAGAZA-STOK.md › Önceki sayımları toplama; src/lib/perakende/sayim-topla.ts), saf: hangi sayım
+// seçilir, adlar, sorular, ürünün eski satırlarından toplam, yazılacak satır, önizleme. Adedin kuralı tests/yer-toplami.test.ts'te,
+// gerçek belgelerle veritabanı eşi tests/sayim-topla-db.test.ts'te.
+
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import { bolumSonucu } from "../src/lib/perakende/bolum-sayimi";
+import {
+  adlariCoz,
+  arsivdenCikar,
+  ayniYerler,
+  ayniYerinYenisi,
+  ayniYerleriBirlestir,
+  bastaIsaretli,
+  belgeSatiri,
+  ekranGirdisi,
+  ilkSecim,
+  onizlemeRakamlari,
+  onizlemeSayilari,
+  sayimSecilir,
+  secilmeyenTutar,
+  sigdir,
+  supheGrubu,
+  toplamaDegistirir,
+  toplamaOzu,
+  toplamaSemasi,
+  urunuTopla,
+  varsayilanAdlar,
+  yanitla,
+  type AdaySayim,
+  type ToplamaMali,
+  type ToplamaSatiri,
+  type ToplamaSayimi,
+  type ToplananUrun,
+} from "../src/lib/perakende/sayim-topla";
+
+const HAVLU = 7;
+const ad = (n: number) => `${n}. bölüm`;
+
+describe("hangi sayım seçilir", () => {
+  const S: AdaySayim = { id: 4, durum: "uygulandi", kapsam: "tam", egitim: false, yanit: true, bolumSayimi: false, toplama: false, bolumlu: false };
+  const tablo: [string, Partial<AdaySayim>, string][] = [
+    ["uygulanan tam sayım", {}, "seçilir"],
+    ["kategori sayımı", { kapsam: "bolum" }, "seçilir, kategori"],
+    ["kasa yanıtladıktan sonra iptal", { durum: "iptal" }, "seçilir, stoksuz"],
+    ["geri çekilen", { durum: "geri_cekildi" }, "seçilir, stoksuz"],
+    ["kasa yanıtlamadan iptal", { durum: "iptal", yanit: false, egitim: null }, "yanitsiz"],
+    ["deneme kipinde", { egitim: true }, "deneme"],
+    ["bölüm sayımı", { kapsam: "bolum", bolumSayimi: true }, "bolum"],
+    ["önceki toplama", { kapsam: "bolum", bolumSayimi: true, toplama: true }, "toplama"],
+    ["okutmaları bölümlü tam sayım", { bolumlu: true }, "bolumlu"],
+    ["sayılıyor", { durum: "sayiliyor", yanit: false }, "sayiliyor"],
+    ["kasada", { durum: "kasada", yanit: false }, "kasada"],
+    ["onay bekliyor", { durum: "incelemede" }, "incelemede"],
+    ["onaylandı, kasada uygulanmadı", { durum: "onaylandi" }, "onaylandi"],
+  ];
+  for (const [baslik, x, bekle] of tablo) {
+    test(baslik, () => {
+      const r = sayimSecilir({ ...S, ...x });
+      assert.equal(r.secilir ? `seçilir${r.kategori ? ", kategori" : ""}${r.stoksuz ? ", stoksuz" : ""}` : r.neden, bekle);
+    });
+  }
+  test("başta işaretli: son altmış günün uygulanmış tam sayımları", () => {
+    const gun = 86_400_000;
+    assert.equal(bastaIsaretli(S, 0, 60 * gun), true);
+    assert.equal(bastaIsaretli(S, 0, 61 * gun), false);
+    assert.equal(bastaIsaretli({ ...S, kapsam: "bolum" }, 0, gun), false, "kategori");
+    assert.equal(bastaIsaretli({ ...S, durum: "iptal" }, 0, gun), false, "iptal");
+    assert.equal(bastaIsaretli({ ...S, egitim: true }, 0, gun), false, "deneme");
+  });
+});
+
+describe("adlar", () => {
+  test("başlangıç adı satırın sırasıdır; kullanılan ad ve önceki toplamanın adı atlanır", () => {
+    assert.deepEqual([...varsayilanAdlar([4, 5, 6], { once: new Map(), dolu: [], ad })], [[4, "1. bölüm"], [5, "2. bölüm"], [6, "3. bölüm"]]);
+    assert.deepEqual([...varsayilanAdlar([4, 5, 6], { once: new Map([[5, "Kasa arkası"]]), dolu: ["1. BÖLÜM", "Kasa arkası"], ad })], [[4, "2. bölüm"], [5, "Kasa arkası"], [6, "3. bölüm"]]);
+  });
+  test("aynı ad tek bölümdür; kayıtlı bölüm kimliğiyle, arşivdeki geri alınarak, yenisi eksi sırayla", () => {
+    const r = adlariCoz([{ belge: 1, ad: "KORİDOR 1" }, { belge: 2, ad: " Vitrin " }, { belge: 3, ad: "vitrin" }, { belge: 4, ad: "Eski raf" }, { belge: 5, ad: "" }, { belge: 6, ad: "8690000000012" }, { belge: 7, ad: "Bölümsüz" }], [{ id: 10, ad: "Koridor 1" }, { id: 11, ad: "Eski raf", arsiv: true }]);
+    assert.deepEqual([...r.bolumler], [[1, 10], [2, -1], [3, -1], [4, 11]]);
+    assert.deepEqual(r.yeni, [{ id: -1, ad: "Vitrin" }]);
+    assert.deepEqual([...r.hatalar], [[5, "bos"], [6, "barkod"], [7, "ayrilmis"]]);
+  });
+});
+
+describe("aynı yer iki kez mi sayıldı", () => {
+  /** `n` ürün, `bas`'tan başlayarak; adetleri sayımdan sayıma değişir (`adet`) */
+  const urunler = (bas: number, n: number, adet = 1) => new Map(Array.from({ length: n }, (_, i) => [bas + i, adet + ((bas + i) % 5)]));
+  test("küçüğünün en az %60'ı ve en az 10 ortak ürün; aynı adlılara sorulmaz", () => {
+    assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 20) }, { id: 5, bolum: -2, urunler: urunler(8, 100, 2) }]), [{ eski: 3, yeni: 5, ortak: 12 }]);
+    assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 20) }, { id: 5, bolum: -2, urunler: urunler(9, 100, 2) }]), [], "%55, adetler ayrı");
+    assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 20) }, { id: 5, bolum: -1, urunler: urunler(0, 20) }]), [], "aynı ad");
+  });
+  test("küçük sayımlar: neredeyse hepsi öbüründe ya da adetleri aynı olan sorulur; tek ortak ürün sorulmaz", () => {
+    const sor = (a: [number, number][], b: [number, number][]) => ayniYerler([{ id: 3, bolum: -1, urunler: new Map(a) }, { id: 5, bolum: -2, urunler: new Map(b) }]).map((x) => x.ortak);
+    assert.deepEqual(sor([[1, 5]], [[1, 4]]), [], "havlu 5, sonra 4");
+    assert.deepEqual(sor([[1, 5]], [[1, 5], [2, 3]]), [], "tek ortak ürün, adedi aynı olsa da");
+    assert.deepEqual(sor([[1, 4], [2, 2]], [[1, 4], [2, 2]]), [2], "aynı iki ürün");
+    assert.deepEqual(sor([[1, 4], [2, 2]], [[1, 9], [2, 7], [3, 1]]), [2], "küçüğün hepsi büyüğünde");
+    assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1]], [[1, 9], [2, 7], [3, 5], [8, 1], [9, 1]]), [3], "dörtte üçü");
+    assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1]], [[1, 9], [2, 7], [7, 5], [8, 1], [9, 1]]), [], "yarısı, adetler ayrı");
+    assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1]], [[1, 4], [2, 2], [7, 5], [8, 1], [9, 1]]), [2], "yarısı, ortakların adetleri aynı");
+    assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1], [5, 1]], [[1, 4], [2, 2], [7, 5], [8, 1], [9, 1]]), [], "yarıdan azı");
+  });
+  test("aynı yerin tekrarı, başka bir sayıma daha çok benzese de sorulur", () => {
+    // "Giriş" 12 ürün, "Vitrin" aynı 12 ürün, sonra Giriş bir ürünü bitmişken yeniden ("3. bölüm" adıyla)
+    const l = [{ id: 1, bolum: -1, urunler: urunler(0, 12, 5) }, { id: 2, bolum: -2, urunler: urunler(0, 12) }, { id: 3, bolum: -3, urunler: urunler(1, 11, 5) }];
+    assert.deepEqual(ayniYerler(l).map((x) => [x.eski, x.yeni]), [[1, 2], [1, 3], [2, 3]]);
+    assert.deepEqual([...ayniYerleriBirlestir(new Map(l.map((x) => [x.id, x.bolum])), ayniYerler(l), [[1, 2, "ayri"], [1, 3, "ayni"], [2, 3, "ayri"]])], [[1, -3], [2, -2], [3, -3]]);
+  });
+  test("aynı adlı sayımlar zaten aynı yerdir: biri başka bir sayımla aynı yerse öbürü de öyledir", () => {
+    const bolumler = new Map([[1, -1], [2, -1], [3, -2], [4, -3]]);
+    assert.deepEqual([...ayniYerleriBirlestir(bolumler, [{ eski: 1, yeni: 3, ortak: 9 }], [[1, 3, "ayni"]])], [[1, -2], [2, -2], [3, -2], [4, -3]]);
+    const s = { secilen: [1, 2, 3, 4], adlar: { 1: "Raf", 2: "RAF", 3: "C", 4: "D" }, ayni: [[1, 3, "ayni"]] as [number, number, "ayni"][], fisler: [], secilmeyen: [] };
+    assert.deepEqual([1, 2, 3, 4].map((x) => ayniYerinYenisi(s, x)), [3, 3, null, null]);
+    assert.deepEqual([1, 2].map((x) => ayniYerinYenisi({ ...s, ayni: [] }, x)), [null, null], "yalnız adı aynı: kendi ad alanı kalır");
+  });
+  test("benzeyen her çift sorulur; birbirine bağlananların hepsi en yenisinin bölümünü alır", () => {
+    const l = [{ id: 1, bolum: -1, urunler: urunler(0, 20) }, { id: 2, bolum: -2, urunler: urunler(2, 20) }, { id: 3, bolum: -3, urunler: urunler(1, 22) }];
+    const sorular = ayniYerler(l);
+    assert.deepEqual(sorular.map((x) => [x.eski, x.yeni]), [[1, 3], [1, 2], [2, 3]]);
+    // 1 hem 2 hem 3 ile aynı yer: 2 ile 3 de öyledir
+    const c = [{ id: 1, bolum: -1, urunler: new Map() }, { id: 2, bolum: -2, urunler: new Map() }, { id: 3, bolum: -3, urunler: new Map() }];
+    assert.deepEqual([...ayniYerleriBirlestir(new Map(c.map((x) => [x.id, x.bolum])), [{ eski: 1, yeni: 2, ortak: 9 }, { eski: 1, yeni: 3, ortak: 9 }], [[1, 2, "ayni"], [1, 3, "ayni"]])], [[1, -3], [2, -3], [3, -3]]);
+    const adlar = new Map(l.map((x) => [x.id, x.bolum]));
+    assert.deepEqual([...ayniYerleriBirlestir(adlar, sorular, [[1, 3, "ayni"], [2, 3, "ayri"]])], [[1, -3], [2, -2], [3, -3]]);
+    assert.deepEqual([...ayniYerleriBirlestir(adlar, [{ eski: 1, yeni: 2, ortak: 9 }, { eski: 2, yeni: 3, ortak: 9 }], [[1, 2, "ayni"], [2, 3, "ayni"]])], [[1, -3], [2, -3], [3, -3]]);
+    assert.deepEqual([...ayniYerleriBirlestir(adlar, sorular, [])], [...adlar], "yanıtsız soru bir şey değiştirmez");
+  });
+});
+
+// ---------------------------------------------------------------- Ürünün hesabı
+
+/** Sayım: ilk okutması `an`, bitişi 5 sonra, kasanın yanıtı 6, uygulaması 8 sonra */
+const sayim = (id: number, an: number, x: Partial<ToplamaSayimi> = {}): ToplamaSayimi => ({ id, tur: "duz", kapsam: "tam", sifirla: false, uygulandi: an + 8, yanit: an + 6, bas: an, bitti: an + 5, ...x });
+const okutulan = (an: number, beklenen: number, sayilan: number, x: Partial<ToplamaSatiri> = {}): ToplamaSatiri => ({ sayilan, ilk: an, sayilmadi: false, kasadaYok: false, ret: false, uygulanmadi: null, beklenen, fark: sayilan - beklenen, hareket: false, ...x });
+const okutulmayan = (beklenen: number, x: Partial<ToplamaSatiri> = {}): ToplamaSatiri => ({ ...okutulan(0, beklenen, 0), ilk: null, sayilmadi: true, fark: -beklenen, ...x });
+const fis = (an: number, n: number, x: Partial<ToplamaMali> = {}): ToplamaMali => ({ belge: 90, an, uygulandi: an + 1, n, duzeltme: false, ...x });
+const topla = (l: [ToplamaSayimi, ToplamaSatiri?][], o: { mallar?: ToplamaMali[]; yerine?: number[]; yoksay?: number[]; ilk?: number } = {}) =>
+  urunuTopla(HAVLU, { sayimlar: l.map((x) => x[0]), satirlar: new Map(l.flatMap(([s, r]) => (r ? [[s.id, r] as const] : []))), mallar: o.mallar ?? [], yerine: new Set(o.yerine), yoksay: new Set(o.yoksay), ilk: o.ilk ?? l.find((x) => x[0].secilen !== undefined)?.[0].id ?? 0 });
+/** "+5 (en çok +6: satis); 1:5 2:4" */
+function yazi(r: ReturnType<typeof topla>): string {
+  if (!r) return "yok";
+  if ("neden" in r) return `toplanmaz: ${r.neden}${r.belge ? ` #${r.belge}` : ""}`;
+  const n = (x: number) => (x > 0 ? `+${x}` : String(x));
+  return `${n(r.fark)}${r.emin ? "" : ` (en çok ${n(r.enCok)}: ${r.nedenler.join(", ")})`}; ${r.durum.bolumler.map((x) => `${x[0]}:${x[1]}`).join(" ") || "bölüm yok"}`;
+}
+const ILK = sayim(4, 100, { secilen: 1 });
+const IKINCI = sayim(5, 200, { secilen: 2 });
+
+describe("bir ürünün eski sayımlardan toplamı", () => {
+  const tablo: [string, ReturnType<typeof topla>, string][] = [
+    ["havlu: ilk sayımda 5, ikincide 4", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]]), "+5; 1:5 2:4"],
+    ["arada bir satış: hangi bölümden olduğu bilinmez, az olan yazılır", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 4, 4)]]), "+4 (en çok +5: satis); 1:5 2:4"],
+    ["yalnız ilk sayımda; ikincisinde satırı yok: kasanın beklediği 0'dı, hepsi satılmış", topla([[ILK, okutulan(100, 0, 7)], [IKINCI]]), "0 (en çok +7: satis); 1:7"],
+    ["yalnız ilk sayımda; ikincisinde okutulmadı, değiştirme", topla([[ILK, okutulan(100, 0, 7)], [IKINCI, okutulmayan(7)]]), "0; 1:7"],
+    ["aynısı, arada bir satış", topla([[ILK, okutulan(100, 0, 7)], [IKINCI, okutulmayan(6)]]), "0 (en çok +1: satis); 1:7"],
+    ["aynısı, ikincisinde Sıfırla denmiş", topla([[ILK, okutulan(100, 0, 7)], [{ ...IKINCI, sifirla: true }, okutulmayan(7)]]), "+7; 1:7"],
+    ["Sıfırla denmiş ama sayım hiç uygulanmamış: stok sıfırlanmadı", topla([[ILK, okutulan(100, 0, 7)], [{ ...IKINCI, sifirla: true, uygulandi: null }, okutulmayan(7)]]), "0; 1:7"],
+    ["iptal edilen sayım da bölüm olur, stoğa yazılmamıştı", topla([[ILK, okutulan(100, 0, 5)], [{ ...IKINCI, uygulandi: null }, okutulan(200, 5, 4)]]), "+4; 1:5 2:4"],
+    ["hiçbirinde bulunmadı", topla([[ILK, okutulmayan(3)], [IKINCI, okutulmayan(3)]]), "yok"],
+    ["seçilen sayımların hiçbirinde yok, seçilmeyende var", topla([[sayim(3, 50), okutulan(50, 0, 9)], [ILK, okutulmayan(9)]]), "yok"],
+    ["kategori sayımının kapsamında değil: o sayım bu ürün için susar", topla([[ILK, okutulan(100, 0, 5)], [{ ...IKINCI, kapsam: "kategori", kapsamUrunler: new Set([99]) }]]), "0; 1:5"],
+    ["kategori sayımının kapsamında, satırı yok: orada bulunmadı", topla([[ILK, okutulan(100, 0, 5)], [{ ...IKINCI, kapsam: "kategori", kapsamUrunler: new Set([HAVLU]) }]]), "0 (en çok +5: satis); 1:5"],
+    ["aynı ad iki kez: yenisi geçerli", topla([[ILK, okutulan(100, 0, 5)], [{ ...IKINCI, secilen: 1 }, okutulan(200, 5, 4)]]), "0; 1:4"],
+    ["aynı ad iki kez, yenisinde yok: eskisi kalır ve söylenir", topla([[ILK, okutulan(100, 0, 7)], [{ ...IKINCI, secilen: 1 }, okutulmayan(7)]]), "0 (en çok 0: ayni_yer); 1:7"],
+    ["aynı ad iki kez, yenisinde Sıfırla: bölüm boş", topla([[ILK, okutulan(100, 0, 7)], [{ ...IKINCI, secilen: 1, sifirla: true }, okutulmayan(7)]]), "0; bölüm yok"],
+    ["üçüncü kez bulundu: arada kalan eski adet geçmez", topla([[ILK, okutulan(100, 0, 7)], [{ ...IKINCI, secilen: 1 }, okutulmayan(7)], [sayim(6, 300, { secilen: 1 }), okutulan(300, 7, 6)]]), "0; 1:6"],
+    ["seçilmeyen, sonra uygulanan sayım geçerli kalır: ürün toplanmaz", topla([[ILK, okutulan(100, 0, 5)], [sayim(5, 200), okutulan(200, 5, 9)], [sayim(6, 300, { secilen: 2 }), okutulan(300, 9, 4)]]), "toplanmaz: gecerli #5"],
+    ["seçilmeyen sayımın sıfırladığı ürün de", topla([[ILK, okutulan(100, 0, 5)], [sayim(5, 200, { sifirla: true }), okutulmayan(5)]]), "toplanmaz: gecerli #5"],
+    ["seçilmeyen sayım yanlıştı: yazdığı fark geri alınır", topla([[ILK, okutulan(100, 0, 5)], [sayim(5, 200), okutulan(200, 5, 9)], [sayim(6, 300, { secilen: 2 }), okutulan(300, 9, 4)]], { yoksay: [5] }), "+5; 1:5 2:4"],
+    ["ilk seçilenden önceki, seçilmeyen sayım sorulmaz", topla([[sayim(3, 50), okutulan(50, 0, 30)], [ILK, okutulan(100, 30, 5)], [IKINCI, okutulan(200, 5, 4)]]), "+5; 1:5 2:4"],
+    ["seçilmeyen ama uygulanmamış sayım yoktur", topla([[ILK, okutulan(100, 0, 5)], [sayim(5, 200, { uygulandi: null }), okutulan(200, 5, 9)], [sayim(6, 300, { secilen: 2 }), okutulan(300, 5, 4)]]), "+5; 1:5 2:4"],
+    ["önceki toplama yalnız kasanın rakamıdır: ikinci kez 0", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)], [sayim(6, 300, { tur: "toplama" }), okutulan(300, 4, 9)]]), "0; 1:5 2:4"],
+    ["okutmaları bölümlü tam sayım: bölümler ondan sonra odur", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)], [sayim(6, 300, { tur: "bolumlu" }), okutulan(300, 4, 8, { adli: [[1, 6], [2, 2]] })]]), "0; 1:6 2:2"],
+    ["o sayımda bölümsüz okutulan ürünün toplamı odur", topla([[ILK, okutulan(100, 0, 5)], [sayim(6, 300, { tur: "bolumlu" }), okutulan(300, 5, 8)]]), "toplanmaz: gecerli #6"],
+    ["sayımların sırası belgelerinkiyle tutmuyor", topla([[ILK, okutulan(100, 0, 5)], [{ ...IKINCI, bas: 90 }, okutulan(90, 5, 4)]]), "toplanmaz: sira"],
+    ["kasada karşılığı hiç olmadı", topla([[ILK, okutulan(100, 0, 5, { kasadaYok: true, beklenen: null, fark: null })]]), "toplanmaz: kasada_yok"],
+    ["ilk sayımda kasada yoktu, sonra geldi: o günkü stoğu 0'dı", topla([[ILK, okutulan(100, 0, 5, { kasadaYok: true, beklenen: null, fark: null })], [IKINCI, okutulan(200, 0, 4)]]), "+5; 1:5 2:4"],
+    ["kasaya stoğuyla geldiyse eski sayımla bağı bilinmez", topla([[ILK, okutulan(100, 0, 5, { kasadaYok: true, beklenen: null, fark: null })], [IKINCI, okutulan(200, 12, 4)]]), "toplanmaz: kasada_yok"],
+    ["kasa önceki toplamada ürünü tanımadı: yeniden önerilmez", topla([[ILK, okutulan(100, 0, 5, { kasadaYok: true, beklenen: null, fark: null })], [IKINCI], [sayim(6, 300, { tur: "toplama" }), okutulan(300, 0, 5, { kasadaYok: true, beklenen: null, fark: null })]]), "toplanmaz: kasada_yok"],
+    ["sonra kasaya geldi ve sayıldı: toplanır", topla([[ILK, okutulan(100, 0, 5, { kasadaYok: true, beklenen: null, fark: null })], [sayim(5, 200, { tur: "toplama" }), okutulan(200, 0, 5, { kasadaYok: true, beklenen: null, fark: null })], [sayim(6, 300, { secilen: 2 }), okutulan(300, 0, 4)]]), "+5; 1:5 2:4"],
+    ["kasada hizmet ürünü", topla([[ILK, okutulan(100, 0, 5, { uygulanmadi: "hizmet" })]]), "toplanmaz: kasada_yok"],
+    ["sayılırken kasada satıldı", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4, { hareket: true })]]), "+5 (en çok +5: sayarken); 1:5 2:4"],
+    ["sayım sürerken mal belgesi", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(203, 6)] }), "+5 (en çok +5: sayimda_mal); 1:5 2:4"],
+    ["sayımdan önce tamamlanan mal belgesi kasada sayımdan sonra uygulandı", topla([[ILK, okutulan(100, 0, 5)], [{ ...IKINCI, uygulandi: null }, okutulan(200, 5, 4)]], { mallar: [fis(190, 6, { uygulandi: 240 })] }), "0 (en çok +10: sayimda_mal, satis, mal); 1:5 2:4"],
+    ["arada mal kabul", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 8, 4)]], { mallar: [fis(150, 3)] }), "+5 (en çok +8: mal); 1:5 2:4"],
+    ["arada başka yere transfer", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 3, 4)]], { mallar: [fis(150, -2)] }), "+3 (en çok +5: cikis); 1:5 2:4"],
+    ["sonradan elle girilen 5, sayımın yerine", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(300, 5, { duzeltme: true })], yerine: [90] }), "0; 1:5 2:4"],
+    ["aynısı, gelen maldı", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(300, 5, { duzeltme: true })] }), "+5; 1:5 2:4"],
+    ["fiş iki sayımın arasında, sayımın yerine: satış ya da giriş sayılmaz", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 7, 4)]], { mallar: [fis(150, 2, { duzeltme: true })], yerine: [90] }), "+5; 1:5 2:4"],
+    ["iki düzeltme fişi: biri sayımın yerine, öbürü gelen mal", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(300, 5, { duzeltme: true }), fis(310, 2, { belge: 91, duzeltme: true })], yerine: [90] }), "0; 1:5 2:4"],
+    ["sayım sürerken giren mal yüzünden sayımın dışında bırakılan satır", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 9, 4, { fark: null })]]), "toplanmaz: karisti"],
+    ["seçilen satır sayımdan çıkarılmıştı", topla([[ILK, okutulan(100, 0, 5, { ret: true })]]), "toplanmaz: kasada_yok"],
+  ];
+  for (const [baslik, r, bekle] of tablo) test(baslik, () => assert.equal(yazi(r), bekle));
+
+  test("seçilmeyen sayım yalnız ürünün toplamını yazdıysa sorulur", () => {
+    const x = sayim(5, 200);
+    const s = { ...x, sifirla: true };
+    const B = sayim(5, 200, { tur: "bolumlu", sifirla: true });
+    const tablo: [string, ToplamaSayimi, ToplamaSatiri, boolean][] = [
+      ["okutuldu, yazıldı", x, okutulan(200, 5, 9), true],
+      ["kasada uygulanmadı", x, okutulan(200, 5, 9, { uygulanmadi: "urun_yok" }), false],
+      ["okutulmadı, değiştirme", x, okutulmayan(5), false],
+      ["okutulmadı, sıfırlandı", s, okutulmayan(5), true],
+      ["bölümlü okutmalar: bölümleri kendi söyler", B, okutulan(200, 5, 8, { adli: [[1, 8]] }), false],
+      ["o sayımın bölümsüz okutması", B, okutulan(200, 5, 8), true],
+      ["o sayımın sıfırladığı: bölümleri de boşalttı", B, okutulmayan(5), false],
+      ["bölüm sayımı", { ...x, tur: "bolum" }, okutulan(200, 5, 9), false],
+      ["önceki toplama", { ...x, tur: "toplama" }, okutulan(200, 5, 9), false],
+      ["uygulanmamış", { ...x, uygulandi: null }, okutulan(200, 5, 9), false],
+    ];
+    for (const [ad, sayimi, satir, bekle] of tablo) assert.equal(secilmeyenTutar(sayimi, satir), bekle, ad);
+  });
+
+  test("sonradan sayılan bölüm kendi adediyle girer; o sayımda bulunmayan ürün söylenir", () => {
+    const hesap = { an: 300, beklenen: 4, adli: 0, adsiz: false, adsizBastan: false, belgeToplami: 0, bolumler: [{ id: 1, sayilan: 6, ilk: 300, kayitli: 0, mal: 6 }], oteki: [] as [number, number][], yer: { durum: { kitap: 4, bolumler: [], acik: [[200, 4]] as [number, number][] }, giris: 0, cikis: 0 }, cevap: {} };
+    const bolumSayimi = sayim(6, 300, { tur: "bolum", giren: [1] });
+    assert.equal(yazi(topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)], [bolumSayimi, okutulan(300, 4, 6, { hesap })]])), "+4; 1:6 2:4");
+    assert.equal(yazi(topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)], [bolumSayimi]])), "+5 (en çok +5: ayni_yer); 1:5 2:4");
+  });
+});
+
+describe("yazılan satır", () => {
+  const u = topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 4, 4)]]) as ToplananUrun;
+  test("kasanın T'de beklediği ne olursa olsun fark aynıdır; bölümler eski sayımlarınki, olabilecek en çoğu saklanır", () => {
+    const r = belgeSatiri({ ...u, durum: { ...u.durum, bolumler: [[-1, 5, 100], [2, 4, 200]] } }, { an: 900, kayitli: new Map([[2, 3], [8, 6]]), giris: 0, cikis: 0, kimlik: new Map([[-1, 31]]) });
+    assert.equal(r.sayilan, 9);
+    assert.deepEqual(r.hesap.bolumler.map((x) => [x.id, x.sayilan, x.kayitli, x.mal]), [[2, 4, 3, 4], [8, null, 6, 0], [31, 5, 0, 5]]);
+    assert.equal(r.hesap.yer?.toplama?.enCok, 5);
+    for (const beklenen of [4, 1, 30]) {
+      const s = bolumSonucu({ ...r.hesap, beklenen });
+      assert.deepEqual([s.durum, s.fark, s.toplam, s.gonderilir], ["tamam", 4, beklenen + 4, true]);
+      assert.deepEqual(s.sonra, [[2, 4], [8, 0], [31, 5]]);
+    }
+  });
+  test("toplam eksiye düşerse satır yazılmaz", () => {
+    const { hesap } = belgeSatiri(u, { an: 900, kayitli: new Map(), giris: 0, cikis: 0, kimlik: new Map() });
+    assert.equal(bolumSonucu({ ...hesap, beklenen: -5 }).durum, "yeniden");
+  });
+  test("bu arada arşivlenen bölümün malı henüz bir bölümde sayılmamış olur, toplam değişmez", () => {
+    const x = arsivdenCikar(u, new Set([2]), 900);
+    const { hesap, sayilan } = belgeSatiri(x, { an: 900, kayitli: new Map(), giris: 0, cikis: 0, kimlik: new Map() });
+    assert.equal(sayilan, 5);
+    const s = bolumSonucu({ ...hesap, beklenen: 4 });
+    assert.deepEqual([s.fark, s.sonra], [4, [[1, 5]]]);
+    assert.equal(arsivdenCikar(u, new Set([3]), 900), u, "arşivlenen yoksa olduğu gibi");
+    assert.equal(toplamaDegistirir({ ...x, fark: 0 }, new Map([[1, 5], [2, 0]])), false, "ikinci kez toplanınca yazılacak bir şey yok");
+  });
+  test("stoğu da bölümleri de değişmeyen ürün yazılmaz", () => {
+    assert.equal(toplamaDegistirir(u, new Map([[1, 5], [2, 4]])), true, "fark var");
+    assert.equal(toplamaDegistirir({ ...u, fark: 0 }, new Map([[1, 5], [2, 4]])), false);
+    assert.equal(toplamaDegistirir({ ...u, fark: 0 }, new Map([[1, 5]])), true, "bölümü yeni");
+    assert.equal(toplamaDegistirir({ ...u, fark: 0 }, new Map([[1, 5], [2, 4], [3, 1]])), true, "artık durmadığı bölüm");
+  });
+  test("sınıra sığmayanda önce stoğu değişenler", () => {
+    const l = [1, 2, 3, 4].map((urunId) => ({ urunId, fark: urunId % 2 ? 0 : 1 }));
+    assert.deepEqual(sigdir(l, 3), { giren: [l[1], l[3], l[0]], kalan: 1 });
+    assert.equal(sigdir(l).kalan, 0);
+  });
+});
+
+describe("önizleme", () => {
+  const u = (x: Partial<ToplananUrun> = {}): ToplananUrun => ({ urunId: 1, durum: { kitap: 4, bolumler: [[1, 5, 100], [2, 4, 200]], acik: [] }, fark: 5, enCok: 5, emin: true, nedenler: [], son: 200, ...x });
+  test("satır toplanır: 5 · 4 · −1 · 8 · 3 · +5", () => {
+    assert.deepEqual(onizlemeRakamlari(u(), 3), { bolumde: 9, sonra: -1, toplam: 8, enCok: 8 });
+    assert.deepEqual(onizlemeRakamlari(u(), null), { bolumde: 9, sonra: null, toplam: null, enCok: null });
+  });
+  test("sayılar ve gruplar", () => {
+    assert.deepEqual(onizlemeSayilari([u(), u({ fark: 2 }), u({ fark: -3 }), u({ fark: 0 })]), { urun: 4, artan: 2, artanAdet: 7, azalan: 1, azalanAdet: 3, ayni: 1 });
+    assert.equal(supheGrubu(u()), null);
+    assert.equal(supheGrubu(u({ emin: false, enCok: 7 })), "cok");
+    assert.equal(supheGrubu(u({ emin: false })), "sayarken", "aralığı yok: en az ve en çok aynı rakam, yalnız sayılırken hareketi var");
+    assert.equal(supheGrubu(u({ emin: false, enCok: 7, durum: { kitap: 4, bolumler: [[1, 5, 100]], acik: [] } })), "tek");
+    assert.equal(supheGrubu(u({ emin: false, ayniYer: { yeni: 5, eski: 4 } })), "ayni_yer");
+  });
+  test("özet seçime, yanıta, sürüme ve rakama bağlıdır; sıraya ve yeni bölümün harflerine değil", () => {
+    const p = { yer: null, secilen: [[4, -1], [5, 9]] as [number, number][], yeni: [{ id: -1, ad: "Vitrin" }], cevaplar: {}, surumler: [[4, 40], [5, 50]] as [number, number][], urunler: [u(), u({ urunId: 2 })] };
+    const oz = toplamaOzu(p);
+    assert.equal(toplamaOzu({ ...p, secilen: [...p.secilen].reverse(), urunler: [...p.urunler].reverse(), yeni: [{ id: -1, ad: "VİTRİN" }] }), oz);
+    for (const [ne, x] of Object.entries({
+      yer: { yer: 3 },
+      ad: { yeni: [{ id: -1, ad: "Vitrin 2" }] },
+      yanit: { cevaplar: { yoksay: [6] } },
+      surum: { surumler: [[4, 41], [5, 50]] as [number, number][] },
+      fark: { urunler: [u({ fark: 6 }), u({ urunId: 2 })] },
+      bolum: { urunler: [u({ durum: { kitap: 4, bolumler: [[1, 5, 100]], acik: [] } }), u({ urunId: 2 })] },
+    }))
+      assert.notEqual(toplamaOzu({ ...p, ...x }), oz, ne);
+  });
+  test("girdinin şeması: fazla alan ve bilinmeyen yanıt geçmez", () => {
+    assert.ok(toplamaSemasi.safeParse({ secilen: [{ belge: 4, ad: "1. bölüm" }] }).success);
+    for (const x of [{ secilen: [{ belge: 0, ad: "a" }] }, { secilen: [], fisler: [[90, "belki"]] }, { secilen: [], fazla: 1 }, { secilen: [{ belge: 4, ad: "a", bolum: 3 }] }]) assert.equal(toplamaSemasi.safeParse(x).success, false, JSON.stringify(x));
+  });
+});
+
+describe("ekranın seçimi", () => {
+  const ilk = ilkSecim({
+    sayimlar: [{ id: 6, isaretli: false, ad: "3. bölüm" }, { id: 5, isaretli: true, ad: "2. bölüm" }, { id: 4, isaretli: true, ad: "1. bölüm" }],
+    baslangic: { ayni: [], fisler: [], secilmeyen: [] },
+  });
+  test("girdi sayımların sırasıyladır; işareti olmayan gitmez", () => {
+    assert.deepEqual(ekranGirdisi(ilk).secilen, [{ belge: 4, ad: "1. bölüm" }, { belge: 5, ad: "2. bölüm" }]);
+  });
+  test("yanıt değişince eskisi kalmaz, öbür sorununki durur", () => {
+    let s = yanitla(ilk, { soru: "ayni", eski: 4, yeni: 5, yanit: "ayni" });
+    s = yanitla(s, { soru: "ayni", eski: 4, yeni: 6, yanit: "ayri" });
+    s = yanitla(s, { soru: "ayni", eski: 4, yeni: 5, yanit: "ayri" });
+    assert.deepEqual(s.ayni, [[4, 6, "ayri"], [4, 5, "ayri"]]);
+    s = yanitla(yanitla(s, { soru: "fis", belge: 90, yanit: "yerine" }), { soru: "fis", belge: 90, yanit: "gelen" });
+    s = yanitla(yanitla(s, { soru: "secilmeyen", belge: 6, yanit: "gecerli" }), { soru: "secilmeyen", belge: 6, yanit: "yoksay" });
+    assert.deepEqual([s.fisler, s.secilmeyen], [[[90, "gelen"]], [[6, "yoksay"]]]);
+    assert.ok(toplamaSemasi.safeParse(ekranGirdisi(s)).success);
+  });
+  test("aynı yer denen eski sayımın adı en yenisininkidir; yenisinin işareti kalkınca kendi adı geri gelir", () => {
+    let s = yanitla({ ...ilk, secilen: [4, 5, 6] }, { soru: "ayni", eski: 4, yeni: 5, yanit: "ayni" });
+    assert.deepEqual([ayniYerinYenisi(s, 4), ayniYerinYenisi(s, 5)], [5, null]);
+    s = yanitla(s, { soru: "ayni", eski: 5, yeni: 6, yanit: "ayni" });
+    assert.equal(ayniYerinYenisi(s, 4), 6);
+    assert.equal(ayniYerinYenisi({ ...s, ayni: [[4, 5, "ayni"], [4, 6, "ayni"]] }, 5), 6, "4 ikisiyle de aynı yer: 5 de 6'nın bölümünü alır");
+    assert.equal(ayniYerinYenisi({ ...s, secilen: [4, 5] }, 4), 5);
+    assert.equal(ayniYerinYenisi({ ...s, secilen: [4, 6] }, 4), null);
+    assert.equal(s.adlar[4], "1. bölüm");
+  });
+});

@@ -654,28 +654,32 @@ ama panel açılmazsa kimse görmez. Bunun için isteğe bağlı dış izleme: �
 yoklayacak şekilde ekleyin (günde 4 kez yeter: işlerin durumu günde iki kez, sabah değişir). Daha sık yoklamayın:
 veritabanı Neon'dayken her yoklama onu uyandırır ve beş dakika açık tutar (saatte bir yoklama tek başına ayda ~15
 CU-saat; aylık kullanım hakkı dolunca veritabanı yeni döneme ya da plan yükseltilene kadar kapanır). Adres giriş istemez,
-yalnız durum adlarını döner (`{ ok, db, ms, isler: { cronSecret, gunluk, parasut } }`); ciddi bir sorun varsa (iş
+yalnız durum adlarını döner (`{ ok, db, yer, ms, isler: { cronSecret, gunluk, parasut } }`); ciddi bir sorun varsa (iş
 çalışmadı, hata verdi, günlük işlerin anahtarı (`CRON_SECRET`) tanımlı değil) **503** döner ve servis e-posta atar (yedek hatırlatması sayılmaz). Aynı
 sunucuya gelen yoklamalar 10 dakika aynı yanıtı alır (`cached: true`), veritabanı yeniden sorulmaz.
 `?isler=1` olmadan `/api/health` yalnız veritabanına bakar (yanıt veren veritabanı 5 dakika yeniden sorulmaz).
 
 **Veritabanına ulaşılamazsa** iki adres de **503** döner, yanıtın `neden` alanı aşağıdaki sınıflardan biridir
-(`{ "ok": false, "db": "down", "neden": "<sınıf>" }`). Sınıf yalnız nedeni söyler; sunucunun iletisi, adresi, kullanıcı
-ve veritabanı adı yanıta girmez (`src/server/db/kapali.ts`):
+(`{ "ok": false, "db": "down", "yer": "eski", "neden": "<sınıf>" }`). `yer` hangi veritabanı olduğunu söyler: `eski` Neon,
+`yeni` kendi sunucumuzdaki ([DEPLOY.md](DEPLOY.md) § 4). Sınıf yalnız nedeni söyler; sunucunun iletisi, adresi, kullanıcı ve
+veritabanı adı yanıta girmez (`src/server/db/kapali.ts`):
 
 | `neden` | Anlamı | Ne yapılır |
 | --- | --- | --- |
 | **kota** | Aylık kullanım (işlem ya da aktarım) hakkı doldu | Planı yükseltin (Vercel › Storage › Settings › Change Configuration) ya da yeni dönemi bekleyin; veri silinmez |
 | **dolu** | Çok fazla bağlantı açık | Çoğu zaman birkaç dakikada geçer; sürerse veritabanının sunucusunda açık bağlantılara bakın |
-| **kimlik** | Kullanıcı, parola ya da veritabanı adı kabul edilmedi | Panelin ortam değişkenlerindeki adres (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`) bugünkü adres mi bakın, düzeltip yeniden yayınlayın |
-| **adres** | Sunucu adı bulunamadı ya da bağlantı reddedildi | Veritabanı silinmiş, taşınmış ya da kapatılmış olabilir; ortam değişkenlerindeki aynı adrese bakın |
-| **sertifika** | Güvenli bağlantı kurulamadı | Sertifika ayarına (`DATABASE_SSL`) bakın: [DEPLOY.md](DEPLOY.md) § 4 |
-| **ayar** | Adres tanımlı değil ya da okunamadı | Veritabanının adresini (`DATABASE_URL`) girip yeniden yayınlayın |
+| **kimlik** | Kullanıcı, parola ya da veritabanı adı kabul edilmedi | Panelin ortam değişkenlerindeki adres (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`; `yer: yeni` ise `PANEL_DATABASE_URL_SIFRELI`) bugünkü adres mi bakın, düzeltip yeniden yayınlayın |
+| **adres** | Sunucu adı bulunamadı ya da bağlantı reddedildi | Veritabanı silinmiş, taşınmış ya da kapatılmış olabilir; ortam değişkenlerindeki aynı adrese bakın. `yer: yeni` ise önce Coolify'da veritabanı ve önündeki kapı çalışıyor mu bakın |
+| **sertifika** | Güvenli bağlantı kurulamadı | Sertifika ayarına (`DATABASE_SSL`) bakın: [DEPLOY.md](DEPLOY.md) § 4. `yer: yeni` ise Coolify'da kapının sertifikasına bakın |
+| **ayar** | Adres tanımlı değil ya da okunamadı | Veritabanının adresini (`DATABASE_URL`) girip yeniden yayınlayın. `yer: yeni` ise mühürlü adres açılamıyordur (çoğu zaman `AUTH_SECRET` değişmiştir): [YEDEK.md](YEDEK.md) § 15 |
 | **yanit_yok** | Yanıt gelmedi ya da bağlantı koptu (bir kez yeniden denendikten sonra) | Çoğu zaman kendiliğinden geçer; sürerse veritabanı sağlayıcısının durum sayfasına bakın |
 | **baska** | Bunların dışında bir hata | O sırada açılan sayfanın hatası Vercel günlüğünde (Logs) |
 
 Açık ekranlar kapalı veritabanını boğmaz: hata ekranı yalnız öndeyken önce 30 saniye, sonra dakikada bir bu adresi sorar,
 yanıt düzelince sayfayı kendisi getirir ([HATA-KAYDI.md](HATA-KAYDI.md) § 2).
+
+Panel yeni sunucusuna **taşınırken** eski veritabanı kapalı değil, salt okunurdur: iki adres de 200 döner, `neden` yazmaz.
+Kaydetmeye çalışan "Panel şu an yeni sunucusuna taşınıyor" cümlesini görür ([planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 3).
 
 **Neon kotası.** Açık panel sekmeleri de veritabanını uyandırır (src/lib/live-poll.ts). Öndeki sekme bildirim açıksa
 30 dakikada bir, kapalıysa dakikada bir sorar (ekran 10 dakikadır kullanılmıyorsa ve yakında oturum ya da saatli

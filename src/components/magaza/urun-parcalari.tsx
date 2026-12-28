@@ -11,7 +11,7 @@ import { birimAdi, fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin"
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
-import { BolumPaylari, BolumTasiBaglantisi, EksiBolumsuzNotu } from "./bolum-paylari";
+import { BolumPaylari, BolumTasiBaglantisi, EksiBolumsuzNotu, MagazaAcikNotu, MagazaPaylari } from "./bolum-paylari";
 
 /*
  * Ürün ekranlarının ortak parçaları (KP-23): fiyat (liste fiyatı üstü çizili), durum rozetleri, nitelikler ve son bilinen
@@ -94,7 +94,14 @@ export function StokBilgisi({ stok, birim, b, kisa, tasi, className }: { stok: S
         {stok.dagilim ? (
           <span className={cn("text-ink-soft tabular [overflow-wrap:anywhere]", kisa ? "text-xs" : "text-sm")} data-dagilim="">
             <span className="sr-only">{icDepoMetinleri(b.dil).yer.dagilim}: </span>
-            {icDepoMetinleri(b.dil).yer.magaza} {miktarMetni(stok.dagilim.magaza, b.yerel)}
+            {stok.dagilim.magazaBolumleri && !stok.dagilim.depolar.length ? null : `${icDepoMetinleri(b.dil).yer.magaza} ${miktarMetni(stok.dagilim.magaza, b.yerel)}`}
+            {stok.dagilim.magazaBolumleri?.bolumler.length ? (
+              <>
+                {stok.dagilim.depolar.length ? " (" : ""}
+                <MagazaPaylari d={stok.dagilim.magazaBolumleri} dil={b.dil} yerel={b.yerel} />
+                {stok.dagilim.depolar.length ? ")" : ""}
+              </>
+            ) : null}
             {stok.dagilim.depolar.map((d) => (
               <Fragment key={d.id}>
                 {" · "}
@@ -108,6 +115,7 @@ export function StokBilgisi({ stok, birim, b, kisa, tasi, className }: { stok: S
                 ) : null}
               </Fragment>
             ))}
+            {stok.dagilim.magazaBolumleri ? <MagazaAcikNotu d={stok.dagilim.magazaBolumleri} dil={b.dil} /> : null}
             {tasi === undefined ? <EksiBolumsuzNotu paylar={stok.dagilim.depolar.flatMap((d) => d.bolumler ?? [])} dil={b.dil} /> : null}
           </span>
         ) : null}

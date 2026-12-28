@@ -829,12 +829,12 @@ test("sağlık ucu: yanıt veren veritabanı 5, işlerin durumu 10 dakika önbel
       const r = await GET({ nextUrl: new URL(`https://ladmin.laffogato.net/api/health${q}`) } as Parameters<typeof GET>[0]);
       return { status: r.status, body: (await r.json()) as Record<string, unknown> };
     };
-    assert.deepEqual(await iste(), { status: 200, body: { ok: true, db: "up", ms: 30, ilkMs: 1500 } }, "ms ısınmış sorgu, ilkMs bağlantı ve uyanma dahil");
+    assert.deepEqual(await iste(), { status: 200, body: { ok: true, db: "up", yer: "eski", ms: 30, ilkMs: 1500 } }, "ms ısınmış sorgu, ilkMs bağlantı ve uyanma dahil");
     assert.equal(sorgu, 2);
     assert.equal(require.cache[isler], undefined, "düz yoklama işlerin modülünü yüklemez");
     // Önbellekten: veritabanı sorulmaz, ölçümün yaşı söylenir
     mock.timers.tick(2 * 60_000);
-    assert.deepEqual(await iste(), { status: 200, body: { ok: true, db: "up", ms: 30, ilkMs: 1500, cached: true, yasSn: 120 } });
+    assert.deepEqual(await iste(), { status: 200, body: { ok: true, db: "up", yer: "eski", ms: 30, ilkMs: 1500, cached: true, yasSn: 120 } });
     mock.timers.tick(3 * 60_000 - 1);
     assert.equal((await iste()).body.cached, true, "5 dakikaya bir milisaniye kala önbellekte");
     assert.equal(sorgu, 2);
@@ -849,7 +849,7 @@ test("sağlık ucu: yanıt veren veritabanı 5, işlerin durumu 10 dakika önbel
         return { cronSecret: true, alerts: [], health: { gunluk: { state: "ok" }, parasut: { state: "ok" } } };
       },
     });
-    const islerYaniti = { ok: true, db: "up", ms: 30, isler: { cronSecret: true, gunluk: "ok", parasut: "ok" } };
+    const islerYaniti = { ok: true, db: "up", yer: "eski", ms: 30, isler: { cronSecret: true, gunluk: "ok", parasut: "ok" } };
     assert.deepEqual(await iste("?isler=1"), { status: 200, body: islerYaniti });
     assert.equal(sorgu, 6);
     mock.timers.tick(10 * 60_000 - 1);
@@ -862,12 +862,19 @@ test("sağlık ucu: yanıt veren veritabanı 5, işlerin durumu 10 dakika önbel
     mock.timers.tick(10 * 60_000);
     await iste(); // önbelleği doldurur
     dusuk = true;
-    assert.deepEqual(await iste("?isler=1"), { status: 503, body: { ok: false, db: "down", neden: "baska" } });
+    assert.deepEqual(await iste("?isler=1"), { status: 503, body: { ok: false, db: "down", yer: "eski", neden: "baska" } });
     const once = sorgu;
-    assert.deepEqual(await iste(), { status: 503, body: { ok: false, db: "down", neden: "baska" } }, "düşükken önbellekteki 'up' verilmez");
-    assert.deepEqual(await iste(), { status: 503, body: { ok: false, db: "down", neden: "baska" } });
+    assert.deepEqual(await iste(), { status: 503, body: { ok: false, db: "down", yer: "eski", neden: "baska" } }, "düşükken önbellekteki 'up' verilmez");
+    assert.deepEqual(await iste(), { status: 503, body: { ok: false, db: "down", yer: "eski", neden: "baska" } });
     assert.equal(sorgu, once + 2, "her yoklama veritabanını dener");
+    // Hangi veritabanı: yalnız "eski" ya da "yeni", adresin hiçbir parçası yok
+    dusuk = false;
+    process.env.PANEL_DATABASE_URL = "postgres://panel:uydurma-parola@veri.deneme.test/panel";
+    const yeni = await iste();
+    assert.equal(yeni.body.yer, "yeni");
+    assert.doesNotMatch(JSON.stringify(yeni.body), /uydurma|deneme|panel/);
   } finally {
+    delete process.env.PANEL_DATABASE_URL;
     mock.timers.reset();
   }
   // Belgeler sık yoklamayı önermez

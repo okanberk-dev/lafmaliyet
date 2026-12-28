@@ -11,6 +11,7 @@ import { bolumSorgusu, type BolumSuzgeci as BolumSecimi } from "@/lib/perakende/
 import { bolumPayiAdi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { yerSorgusu, type YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
+import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import { belgeYolu, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
 import { ozetYokDurumu, STOK_SUZGECLERI, stokOzetiAdresi, type StokDurumu, type StokOzetiEkranVerisi as Veri, type StokOzetiSatiri, type StokSuzgeci } from "@/lib/perakende/stok-ozeti";
@@ -20,7 +21,7 @@ import { birimAdi, fiyatMetni } from "@/lib/perakende/urun-metin";
 import { cn } from "@/lib/utils";
 
 import { AzVarsayilani } from "./az-varsayilani";
-import { BolumPaylari, EksiBolumsuzNotu } from "./bolum-paylari";
+import { BolumPaylari, EksiBolumsuzNotu, MagazaAcikNotu, MagazaPaylari } from "./bolum-paylari";
 import { BolumSuzgeci } from "./bolum-suzgeci";
 import type { Bicim } from "./urun-parcalari";
 
@@ -99,19 +100,21 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
   const bm = depoBolumuMetinleri(b.dil);
   const bolum = veri.bolum;
   const seciliYer = veri.yer === "tumu" ? null : veri.yerler.find((y) => y.id === veri.yer);
-  const yerSecimi = veri.yerler.length ? (
-    <div className="flex flex-col gap-2" data-yer-secimi="">
-      <nav aria-label={dm.etiket} className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-sm font-medium text-ink-soft" aria-hidden="true">
-          {dm.etiket}
-        </span>
-        {[{ id: "tumu" as const, ad: dm.tumu, arsiv: false }, ...veri.yerler].map((y) => (
-          <Link key={String(y.id)} href={adres({ yer: y.id, sayfa: 1 })} aria-current={y.id === veri.yer ? "page" : undefined} className={hapSinifi(y.id === veri.yer)} data-yer={yerSorgusu(y.id) ?? "tumu"}>
-            <span className="[overflow-wrap:anywhere]">{y.id === "tumu" ? y.ad : yerAdi(y.id, y.ad)}</span>
-            {y.arsiv ? <span className="text-xs opacity-80">({m.arsiv})</span> : null}
-          </Link>
-        ))}
-      </nav>
+  const yerSecimi = veri.yerler.length || bolum ? (
+    <div className="flex flex-col gap-2" data-yer-secimi={veri.yerler.length ? "" : undefined}>
+      {veri.yerler.length ? (
+        <nav aria-label={dm.etiket} className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-sm font-medium text-ink-soft" aria-hidden="true">
+            {dm.etiket}
+          </span>
+          {[{ id: "tumu" as const, ad: dm.tumu, arsiv: false }, ...veri.yerler].map((y) => (
+            <Link key={String(y.id)} href={adres({ yer: y.id, sayfa: 1 })} aria-current={y.id === veri.yer ? "page" : undefined} className={hapSinifi(y.id === veri.yer)} data-yer={yerSorgusu(y.id) ?? "tumu"}>
+              <span className="[overflow-wrap:anywhere]">{y.id === "tumu" ? y.ad : yerAdi(y.id, y.ad)}</span>
+              {y.arsiv ? <span className="text-xs opacity-80">({m.arsiv})</span> : null}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       {bolum && !bolum.deneme ? (
         <BolumSuzgeci
           etiket={bm.bolum}
@@ -119,7 +122,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
           secenekler={[
             { deger: "tumu", ad: bm.tumu, adres: adres({ bolum: "tumu", sayfa: 1 }) },
             ...bolum.bolumler.map((x) => ({ deger: String(x.id), ad: bolumPayiAdi(x, bm), adres: adres({ bolum: x.id, sayfa: 1 }) })),
-            { deger: "yok", ad: bm.bolumsuz, adres: adres({ bolum: null, sayfa: 1 }) },
+            { deger: "yok", ad: bolum.magaza ? magazaBolumleriMetinleri(b.dil).sayilmayan : bm.bolumsuz, adres: adres({ bolum: null, sayfa: 1 }) },
           ]}
         />
       ) : null}
@@ -232,7 +235,7 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-stok-listesi="">
           {veri.satirlar.map((x) => (
-            <Satir key={x.id} x={x} b={b} esik={suzgec === "az" || x.azEsigi !== veri.azVarsayilani.esik} bolumsuz={bolum?.secili === null} depo={typeof veri.yer === "number" ? veri.yer : undefined} />
+            <Satir key={x.id} x={x} b={b} esik={suzgec === "az" || x.azEsigi !== veri.azVarsayilani.esik} bolumsuz={bolum?.secili === null && !bolum.magaza} depo={typeof veri.yer === "number" ? veri.yer : undefined} />
           ))}
         </ul>
       )}
@@ -296,6 +299,11 @@ function Satir({ x, b, esik, bolumsuz, depo }: { x: StokOzetiSatiri; b: Bicim; e
           <span className="text-xs text-ink-soft tabular [overflow-wrap:anywhere]">
             <BolumPaylari paylar={x.bolumler} dil={b.dil} yerel={b.yerel} />
             <EksiBolumsuzNotu paylar={x.bolumler} dil={b.dil} yer={yer} />
+          </span>
+        ) : x.magaza ? (
+          <span className="text-xs text-ink-soft tabular [overflow-wrap:anywhere]">
+            <MagazaPaylari d={x.magaza} dil={b.dil} yerel={b.yerel} />
+            <MagazaAcikNotu d={x.magaza} dil={b.dil} />
           </span>
         ) : bolumsuz ? (
           <EksiBolumsuzNotu paylar={[{ id: null, ad: "", arsiv: false, miktar: x.miktar }]} dil={b.dil} yer={yer} />

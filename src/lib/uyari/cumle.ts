@@ -42,8 +42,9 @@ export const kodsuzCumle = (metin: string): string => ayir(metin)?.govde ?? meti
 
 // ---------------------------------------------------------------- Eylem (src/server/actions/util.ts › attempt)
 
-/** Kayıt numarası yazılan kodlar hata kaydına girenlerdir; kapalı veritabanında ve kısıt redlerinde yazılmaz */
-export const kaydaGirer = (h: Pick<SunucuHatasi, "kod" | "kapali">): boolean => !h.kapali && h.kod !== "P-301" && h.kod !== "P-302" && h.kod !== "P-303";
+/** Kayıt numarası yazılan kodlar hata kaydına girenlerdir; kapalı ya da taşınan veritabanında ve kısıt redlerinde yazılmaz */
+const NUMARASIZ: ReadonlySet<UyariKodu> = new Set(["P-112", "P-301", "P-302", "P-303"]);
+export const kaydaGirer = (h: Pick<SunucuHatasi, "kod" | "kapali">): boolean => !h.kapali && !NUMARASIZ.has(h.kod);
 
 /** `yazildi`: eylem düşmeden önce başka bir şey yazmıştı (src/server/db/yazim-izi.ts) */
 export function islemCumlesi(h: SunucuHatasi & { kayit: string | null; yazildi: boolean }, dil: Dil): string {
@@ -61,6 +62,8 @@ function islemGovdesi(h: SunucuHatasi & { yazildi: boolean }, dil: Dil): string 
       return m.uzunSurdu;
     case "P-111":
       return m.eskiVeritabani;
+    case "P-112":
+      return h.yazildi ? m.tasiniyorBelki : m.tasiniyor;
     case "P-301":
       return kesin ? m.ayniKayit : m.ayniKayitBelki;
     case "P-302":
@@ -86,6 +89,7 @@ export function istekCumlesi(h: TarayiciHatasi, tur: IstekTuru, dil: Dil): strin
 function istekGovdesi(h: TarayiciHatasi, tur: IstekTuru, dil: Dil): string {
   const m = uyariMetin(dil).cumle;
   if (h.kapali) return { kayit: m.kapaliBelki, gonder: m.kapaliGonder, oku: m.kapaliOku }[tur][h.kapali];
+  if (h.kod === "P-112") return m.tasiniyor;
   const metinler: Partial<Record<UyariKodu, string>> = m[tur];
   return metinler[h.kod] ?? (tur === "kayit" ? m.taninmayan : m[tur]["P-900"]);
 }
@@ -96,6 +100,7 @@ export function ekranMetni(h: EkranHatasi, dil: Dil): { baslik: string; metin: s
   const { kapali, baslik, metin } = kitMetin(dil).hata;
   const m = uyariMetin(dil).ekran;
   if (h.kapali) return { baslik: kapali.baslik, metin: `${kapali.neden[h.kapali]} ${kapali.veri}` };
+  if (h.kod === "P-112") return { baslik, metin: `${uyariMetin(dil).cumle.tasiniyor}.` };
   if (h.kod === "P-204") return h.kesin ? m.eskiSekme : m.eskiOlabilir;
   if (h.kod === "P-201") return m.internetYok;
   if (h.kod === "P-202") return m.yanitYok;

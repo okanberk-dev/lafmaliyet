@@ -14,6 +14,7 @@ import { eq } from "drizzle-orm";
 
 import { canonicalResource, MCP_SCOPE, OFFLINE_SCOPE } from "../src/lib/mcp/oauth";
 import { createDb } from "../src/server/db";
+import { panelAdresi } from "../src/server/db/adres";
 import * as s from "../src/server/db/schema";
 import { exchangeCode, issueCode, registerDcrClient } from "../src/server/mcp/store";
 import { pkceS256 } from "../src/server/mcp/tokens";
@@ -24,10 +25,11 @@ const REDIRECT = "http://127.0.0.1/callback";
 /** Yalnız yerel: canlının ya da Neon'un veritabanında anahtar açılmasın */
 export function devTokenRefusal(env: Record<string, string | undefined>): string | null {
   if (env.NODE_ENV === "production") return "NODE_ENV=production: bu betik yalnız geliştirmede çalışır";
-  const url = env.DATABASE_URL;
-  if (!url) return "DATABASE_URL tanımlı değil";
   let host = "";
   try {
+    // Panelin bağlanacağı adresin kendisi: ortamda yeni veritabanının adresi varsa o denetlenir
+    const url = panelAdresi(env)?.url;
+    if (!url) return "DATABASE_URL tanımlı değil";
     host = new URL(url).hostname;
   } catch {
     return "DATABASE_URL okunamadı";
@@ -77,7 +79,7 @@ if (process.argv[1]?.endsWith("mcp-dev-token.ts")) {
     console.error(`✗ ${refusal}`);
     process.exit(1);
   }
-  mintDevToken(email, base, process.env.DATABASE_URL!)
+  mintDevToken(email, base, panelAdresi()!.url)
     .then((token) => console.log(token))
     .catch((e) => {
       console.error(`✗ ${(e as Error).message}`);

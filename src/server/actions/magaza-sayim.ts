@@ -24,7 +24,7 @@ const zGirdi = z
     kategoriler: z.array(z.string()).max(50).optional(),
     acilis: z.boolean().optional(),
     depo: z.number().int().min(1).max(2_147_483_647).nullish(),
-    /** Bölüm sayımı: deponun sayılacak bölümleri (`kapsam` "bolum", kategorisiz) */
+    /** Bölüm sayımı: yerin sayılacak bölümleri (`kapsam` "bolum", kategorisiz) */
     bolumler: z.array(z.number().int().min(1).max(2_147_483_647)).min(1).max(BOLUM_SAYISI_EN_COK).optional(),
   })
   .strict();

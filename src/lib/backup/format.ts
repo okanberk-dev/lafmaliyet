@@ -208,19 +208,6 @@ export const END_PREFIX = '{"end":';
 const TR_OFFSET_MS = 3 * 3600_000;
 
 /**
- * Komut satırının veritabanı adresi: önce havuzsuz bağlantı (uzun işlem PgBouncer'dan geçmesin). Ortamlar sırayla
- * denenir: kabukta verilen (DATABASE_URL=… npm run …) .env.local'dakinden önce gelir; yoksa .env.local'daki canlının
- * havuzsuz adresi elle verilen yerel adresin önüne geçerdi.
- */
-export function databaseUrl(...envs: Record<string, string | undefined>[]): string | undefined {
-  for (const e of envs) {
-    const url = e.DATABASE_URL_UNPOOLED || e.DATABASE_URL || e.POSTGRES_URL;
-    if (url) return url;
-  }
-  return undefined;
-}
-
-/**
  * Komut satırının yazdığı hedef: "sunucu/veritabanı" (kullanıcı adı ve parola yazılmaz). `local`: bu bilgisayardaki
  * veritabanı; değilse (Neon) üzerine yazmak sunucu adıyla onay ister.
  */

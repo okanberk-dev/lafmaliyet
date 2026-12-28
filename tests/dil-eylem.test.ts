@@ -65,6 +65,20 @@ const GENEL: readonly [ad: string, () => unknown, kod: string, tr: string, en: s
     "This record can’t be deleted because it is used elsewhere (P-302)",
   ],
   [
+    "Postgres 18'in RESTRICT kodu",
+    at(new Error("x", { cause: { code: "23001", message: 'update or delete on table "a" violates RESTRICT setting of foreign key constraint "b" on table "c"' } })),
+    "P-302",
+    "Bu kayıt başka yerlerde kullanıldığı için silinemez (P-302)",
+    "This record can’t be deleted because it is used elsewhere (P-302)",
+  ],
+  [
+    "taşınma",
+    at(new Error("x", { cause: { code: "25006", message: "cannot execute INSERT in a read-only transaction" } })),
+    "P-112",
+    "Panel şu an yeni sunucusuna taşınıyor; birkaç dakika sonra yeniden deneyin (P-112)",
+    "The panel is moving to its new server right now; try again in a few minutes (P-112)",
+  ],
+  [
     "tanınmayan",
     at(new Error("bağlantı koptu")),
     "P-900",

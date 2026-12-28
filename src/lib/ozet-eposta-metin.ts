@@ -96,7 +96,7 @@ export const ozetEpostaMetin = katalog("sabah e-postası", {
       isler: "Ne yapmalı: Vercel › Asil yönetim panelinin projesi › Settings › Cron Jobs ekranında işi \"Run\" ile çalıştırın; sorun sürerse Vercel › Logs'a bakın. Paneldeki durum: Ayarlar › Günlük işler.",
       veritabani: "Veritabanı",
       veritabaniYardim:
-        "Ne yapmalı: Neon konsolunda (console.neon.tech) projenin planını yükseltin ya da geliştiriciden eski kayıtların temizlenmesini isteyin. Plan yükseltilince Vercel'de DB_QUOTA_MB'yi yeni kotaya göre güncelleyin. Paneldeki durum: Ayarlar › Veritabanı.",
+        "Ne yapmalı: veritabanının bulunduğu yerde yeri büyütün (Neon'da plan, kendi sunucunuzda disk) ya da geliştiriciden eski kayıtların temizlenmesini isteyin. Yer büyüyünce Vercel'de DB_QUOTA_MB'yi yeni kotaya göre güncelleyin. Paneldeki durum: Ayarlar › Veritabanı.",
       veritabaniAc: "Veritabanı kullanımını aç",
       hata: "Hata kaydı",
       hataYardim:
@@ -276,7 +276,7 @@ export const ozetEpostaMetin = katalog("sabah e-postası", {
       isler: "What to do: run the job with \"Run\" under Vercel › the admin panel’s project › Settings › Cron Jobs; if the problem goes on, check Vercel › Logs. Status in the panel: Settings › Daily jobs.",
       veritabani: "Database",
       veritabaniYardim:
-        "What to do: upgrade the project’s plan in the Neon console (console.neon.tech) or ask the developer to clear old records. Once the plan is upgraded, update DB_QUOTA_MB in Vercel to the new quota. Status in the panel: Settings › Database.",
+        "What to do: give the database more space where it lives (the plan in Neon, the disk on your own server) or ask the developer to clear old records. Once there is more space, update DB_QUOTA_MB in Vercel to the new quota. Status in the panel: Settings › Database.",
       veritabaniAc: "Open database usage",
       hata: "Error log",
       hataYardim:
