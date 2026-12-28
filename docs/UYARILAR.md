@@ -192,7 +192,7 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 - Düzey: hata (iş yapılmadı ya da ekran açılamadı)
 - Hata kaydına yazılır mı: denenir, veritabanına ya da panele ulaşılamıyorsa yazılamaz; o zaman tek iz kopyalanan metin ve sunucu günlüğüdür
 - Teknik nedeni: Sunucu eylemi tanımadı (UnrecognizedActionError) ya da ekranın dosyası yüklenemedi (ChunkLoadError)
-- Koddaki yeri: `src/app/panel/sayim/kayit-hatasi.ts`, `src/components/panel/error-view.tsx`, `src/components/ui/action-error.ts`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
+- Koddaki yeri: `src/app/panel/sayim/kayit-hatasi.ts`, `src/components/magaza/bolum-onay-paneli.tsx`, `src/components/panel/error-view.tsx`, `src/components/ui/action-error.ts`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
 
 ## Kayıt kısıtı (P-3xx)
 
