@@ -6,7 +6,7 @@
 // waitUntil'ine verilir), en çok WRITE_TIMEOUT_MS sürer, kendi hatasını yutar (yalnız günlüğe bir satır). Kritik
 // hatanın e-postası ayrıca en çok ALERT_TIMEOUT_MS açık tutulur. Kayıt kendini kaydetmez: yazma hatası yalnız
 // console.error'a gider (hata kancası çağrılmaz). Veritabanına bağlanılamadıysa bütün kaynakların kapısı bir dakika
-// kapanır; nedeni kendiliğinden geçmeyecek bir hatada (kota doldu, adres yanlış) kayıt hiç denenmez. Satırın kendisi
+// kapanır; nedeni kendiliğinden geçmeyecek bir hatada (kota doldu, parola yanlış) kayıt hiç denenmez. Satırın kendisi
 // yazılamıyorsa (veri hatası) kapı açık kalır, öteki hatalar yazılmaya devam eder.
 
 import { createHash } from "node:crypto";
@@ -60,9 +60,10 @@ const closeGates = (now: number, gate?: WriteGate) => (gate ? [gate] : Object.va
 
 /**
  * Kapalı veritabanının kendiliğinden bir dakikada açılmayacağı nedenler: hatası gelince yazım hiç denenmez. Ötekiler
- * (çok bağlantı, yanıtsız kalan bağlantı) hemen düzelebilir; bugünkü gibi bir kez denenir
+ * (çok bağlantı, yanıtsız kalan bağlantı, yeniden başlayan sunucunun bağlantıyı reddetmesi: `adres`) hemen düzelebilir;
+ * bugünkü gibi bir kez denenir
  */
-const KAPALI_KALIR: ReadonlySet<KapaliSinifi> = new Set(["kota", "kimlik", "adres", "sertifika", "ayar"]);
+const KAPALI_KALIR: ReadonlySet<KapaliSinifi> = new Set(["kota", "kimlik", "sertifika", "ayar"]);
 
 /** Hatanın kendisi veritabanının kapalı olduğunu söylüyor mu: yalnız sunucunun yazdığı kod (tarayıcının gönderdiği kod sayılmaz) */
 function veritabaniKapali(e: CleanEntry): boolean {

@@ -22,12 +22,14 @@ const autoRetries: number[] = [];
  * çizim hatası hata kaydına gider (docs/HATA-KAYDI.md); sunucuda oluşan (kodlu) hatayı sunucu kancası zaten yazdı.
  *
  * Panel veritabanına ulaşamadıysa (kodu nedeni taşır; src/lib/veritabani-kapali.ts) ekran nedeni ve verinin durduğunu
- * söyler, görünür kaldıkça kendiliğinden de dener (kapali-yoklama.ts).
+ * söyler, görünür kaldıkça kendiliğinden de dener (kapali-yoklama.ts). `musteri`: ekranı müşteri görüyor (QR menü); o
+ * zaman neden, sahibin yolu ve hata kodu yazılmaz.
  */
-export function ErrorView({ error, retry, auto = false }: { error: unknown; retry: () => void; auto?: boolean }) {
+export function ErrorView({ error, retry, auto = false, musteri = false }: { error: unknown; retry: () => void; auto?: boolean; musteri?: boolean }) {
   const m = kitMetin(useSayfaDili());
   const digest = error && typeof error === "object" && "digest" in error && typeof error.digest === "string" ? error.digest : null;
   const sinif = kapaliSinifi(digest);
+  const disari = musteri && sinif !== null;
   const [waiting, setWaiting] = useState(false);
   useKapaliYoklama(sinif !== null, retry);
 
@@ -53,16 +55,16 @@ export function ErrorView({ error, retry, auto = false }: { error: unknown; retr
       <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-bad-soft text-bad">
         <AlertTriangle size={22} aria-hidden="true" />
       </span>
-      <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink">{sinif ? m.hata.kapali.baslik : m.hata.baslik}</h1>
+      <h1 className="mt-4 text-xl font-semibold tracking-tight text-ink">{disari ? m.hata.kapali.musteri.baslik : sinif ? m.hata.kapali.baslik : m.hata.baslik}</h1>
       <p className="mt-2 text-sm text-pretty text-ink-mute">
-        {sinif ? `${m.hata.kapali.neden[sinif]} ${m.hata.kapali.veri}` : m.hata.metin}
+        {disari ? m.hata.kapali.musteri.metin : sinif ? `${m.hata.kapali.neden[sinif]} ${m.hata.kapali.veri}` : m.hata.metin}
         {waiting ? (
           <span className="mt-1 block">{m.hata.otomatik}</span>
         ) : sinif ? (
           <span className="mt-1 block">{m.hata.kapali.kendiliginden}</span>
         ) : null}
-        {sinif === "kota" ? <span className="mt-3 block text-xs text-ink-quiet">{m.hata.kapali.sahip}</span> : null}
-        {digest ? <span className="mt-1 block font-mono text-xs text-ink-quiet">{m.hata.kod} {digest}</span> : null}
+        {sinif === "kota" && !disari ? <span className="mt-3 block text-xs text-ink-quiet">{m.hata.kapali.sahip}</span> : null}
+        {digest && !disari ? <span className="mt-1 block font-mono text-xs text-ink-quiet">{m.hata.kod} {digest}</span> : null}
       </p>
       <Button
         className="mt-5"

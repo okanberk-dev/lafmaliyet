@@ -9,12 +9,12 @@ import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 
 import { DrizzleQueryError, eq, sql } from "drizzle-orm";
 
 import { signedHeaders } from "../src/lib/karaoke/signature";
-import { kapaliSinifi, type KapaliSinifi } from "../src/lib/veritabani-kapali";
+import { kapaliSinifi, KAPALI_YOKLAMA, type KapaliSinifi } from "../src/lib/veritabani-kapali";
 import { connectionString, createDb, type DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -137,6 +137,10 @@ test("gerçek istemci: sıradan sorgu hatası ve işlem gövdesinin kendi hatas�
       assert.equal(kodu(e), undefined);
       assert.ok(!("digest" in e), "alan hiç eklenmez: kodu Next hesaplar");
     }
+    // Postgres'in kendi 53000'i: bağlantı açık, aylık hakla ilgisi yok
+    pg.sorguHatasi({ kod: "53000", ileti: "exceeded maxAllocatedDescs (492) while trying to open file", onem: "ERROR", islev: "reserveAllocatedDesc" });
+    const kaynak = await yakala(() => db.execute(sql`select 1`));
+    assert.ok(kaynak instanceof DrizzleQueryError && !("digest" in kaynak), String(kodu(kaynak)));
     pg.kabul();
     // İşlemin içinde başka bir hizmete ulaşılamaması (Paraşüt gibi) panelin veritabanı değildir
     const dis = Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("getaddrinfo ENOTFOUND api.ornek.test"), { code: "ENOTFOUND", syscall: "getaddrinfo" }) });
@@ -155,44 +159,6 @@ test("gerçek istemci: sıradan sorgu hatası ve işlem gövdesinin kendi hatas�
     pg.reddet(KOTA);
     await db.$client.end({ timeout: 1 });
   }
-});
-
-const KAPANIS: Ret = { kod: "57P01", ileti: "terminating connection due to administrator command", islev: "ProcessInterrupts" };
-for (const [nasil, son] of [["bağlantı koptu", undefined], ["sunucu 57P01 deyip kapattı", KAPANIS]] as const) test(`veritabanı işin ortasında kapanınca (${nasil}): sorgu askıda kalmaz, gerçek nedenle düşer; bağlantı yağmuru yok; açılınca aynı istemci çalışır`, { timeout: 40_000 }, async () => {
-  const sessizlik = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  pg.sessiz();
-  const db = createDb(pg.url, 2);
-  const eskisi = pg.yanitsiz();
-  // İkisi sunucuda sürüyor, dördü sırada; aralarında yazım ve işlem de var
-  const isler = [
-    db.select().from(s.users),
-    db.execute(sql`select 1`),
-    db.select().from(s.settings),
-    db.insert(s.integrationState).values({ key: "k", value: "v" }),
-    db.transaction(async (tx) => tx.execute(sql`select 1`)),
-    db.select().from(s.users).where(eq(s.users.email, "ayse@ornek.test")),
-  ].map((is) => yakala(() => is));
-  while (pg.yanitsiz() - eskisi < 2) await sessizlik(10);
-
-  pg.reddet(KOTA);
-  pg.kes(son);
-  const t = performance.now();
-  const hatalar = await Promise.all(isler);
-  assert.ok(performance.now() - t < 5_000, `sorgular ${Math.round(performance.now() - t)} ms sonra düştü`);
-  // Sunucuya yazılmış olabilen iş yeniden gönderilmez (koptu: yanit_yok); ötekiler bugünkü nedeni taşır
-  for (const e of hatalar) assert.match(String(kodu(e)), /^(?:kota|yanit_yok)-/);
-  assert.ok(hatalar.filter((e) => kapaliSinifi(kodu(e)) === "kota").length >= 4, `kota: ${hatalar.map(kodu).join(", ")}`);
-
-  const durulan = pg.baglanti();
-  await sessizlik(700);
-  assert.ok(pg.baglanti() - durulan <= 2, `iş yokken ${pg.baglanti() - durulan} bağlantı denendi`);
-  for (let i = 0; i < 4; i++) assert.equal(kapaliSinifi(kodu(await yakala(() => db.select().from(s.users)))), "kota");
-  assert.ok(pg.baglanti() - durulan <= 6, `dört sorguya ${pg.baglanti() - durulan} bağlantı`);
-
-  pg.kabul();
-  assert.deepEqual(await db.select().from(s.users), []);
-  assert.equal(await db.transaction(async (tx) => (await tx.execute(sql`select 1`)).length), 0);
-  await db.$client.end({ timeout: 1 });
 });
 
 test("adres yok ya da çözülemiyor: sınıf ayar; çözülemeyen adresin parolası hataya girmez", async () => {
@@ -281,6 +247,41 @@ test("sağlık ucu: 503 ve neden; adres, kullanıcı ve sunucunun iletisi yok; a
     assert.match(acik.metin, /^\{"ok":true,"db":"up","ms":\d+,"ilkMs":\d+\}$/);
   });
   pg.reddet(KOTA);
+});
+
+test("sağlık ucu: hata ekranı önbellekteki eski 'açık' yanıtını almaz; uç yine sık sorulmaz", async () => {
+  sahteNext();
+  // Önceki testlerin ölçümünden sonraki bir an
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 3_600_000 });
+  try {
+    await panelde(async () => {
+      const { GET } = await import("../src/app/api/health/route");
+      const iste = async (yol: string) => {
+        const r = await GET({ nextUrl: new URL(`https://panel.ornek.test${yol}`) } as Parameters<typeof GET>[0]);
+        return { durum: r.status, govde: (await r.json()) as { ok: boolean; cached?: boolean; neden?: string } };
+      };
+      pg.kabul();
+      assert.deepEqual([(await iste("/api/health")).durum, (await iste("/api/health")).govde.cached], [200, true]);
+      // Kısa süre önce ölçüldüyse ekrana da önbellekten: adresi durmadan çağıran veritabanını yormaz
+      mock.timers.tick(KAPALI_YOKLAMA.tazeMs - 1);
+      assert.equal((await iste(KAPALI_YOKLAMA.adres)).govde.cached, true);
+      // Ekran en erken 30 saniye sonra sorar: açılmasından önceki ölçüm o sırada hep eskidir
+      assert.ok(KAPALI_YOKLAMA.tazeMs < KAPALI_YOKLAMA.ilkMs);
+      pg.reddet(KOTA);
+      pg.kes();
+      await new Promise((r) => setTimeout(r, 50)); // boştaki bağlantının kapanışı istemciye ulaşsın
+      mock.timers.tick(1);
+      assert.equal((await iste("/api/health")).govde.cached, true, "dış izleme bugünkü gibi 5 dakika önbellekten");
+      assert.deepEqual(await iste(KAPALI_YOKLAMA.adres), { durum: 503, govde: { ok: false, db: "down", neden: "kota" } });
+      assert.deepEqual(await iste("/api/health"), { durum: 503, govde: { ok: false, db: "down", neden: "kota" } }, "eski yanıt silindi");
+      pg.kabul();
+      const acik = await iste(KAPALI_YOKLAMA.adres);
+      assert.deepEqual([acik.durum, acik.govde.ok, acik.govde.cached], [200, true, undefined]);
+    });
+  } finally {
+    mock.timers.reset();
+    pg.reddet(KOTA);
+  }
 });
 
 test("giriş: veritabanı kapalıyken form hata ekranına düşmez, nedeni ve hata kodunu taşır", async () => {
@@ -428,6 +429,11 @@ test("betiğin satırı: her sınıfın nedeni ve yapılacağı; bağlantı hata
     const satir = baglantiHatasiSatiri(Object.assign(new Error("gizli ileti"), { code })) ?? "";
     assert.match(satir, new RegExp(`^veritabanına ulaşılamadı \\(${sinif}: [^\\n]+\\); yayındaki sürüm değişmedi\\. [^\\n]+\\.$`), satir);
     assert.doesNotMatch(satir, /gizli ileti/);
+    // Vercel'in plan sayfasını yalnız dolan aylık hak açar; ötekilerde sahibi yanlış yere gönderirdi
+    assert.equal(/Storage|Planı yükseltin/.test(satir), sinif === "kota", satir);
+    // Düşen sorgu yalnız işin ortasında kopmuş olabilen bağlantıda bir şey söyler
+    const sorgulu = baglantiHatasiSatiri(new DrizzleQueryError('alter table "urunler" add column x int', [], Object.assign(new Error("gizli ileti"), { code }))) ?? "";
+    assert.equal(sorgulu.includes('; düşen sorgu: alter table "urunler" add column x int)'), sinif === "yanit_yok" || sinif === "baska", sorgulu);
     return satir;
   });
   assert.equal(new Set(satirlar).size, 8, "her sınıfın kendi satırı");

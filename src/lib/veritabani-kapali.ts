@@ -25,9 +25,11 @@ export function kapaliSinifi(kod: unknown): KapaliSinifi | null {
 
 /**
  * Ekranın kendiliğinden yeniden denemesi (src/components/panel/kapali-yoklama.ts): ekran açıldıktan 30 sn sonra, sonra
- * dakikada bir. `sureMs`: yanıt vermeyen denemenin sınırı (sunucunun iki bağlantı denemesi en çok 20 sn sürer)
+ * dakikada bir. `sureMs`: yanıt vermeyen denemenin sınırı (sunucunun iki bağlantı denemesi en çok 20 sn sürer).
+ * `adres`: sağlık ucu, `tazeMs`'ten eski önbellek yanıtını vermeden (src/app/api/health/route.ts). İlk denemeden kısadır:
+ * veritabanı kapanmadan önceki "açık" yanıtı ekranı aldatmasın
  */
-export const KAPALI_YOKLAMA = { ilkMs: 30_000, araMs: 60_000, sureMs: 30_000 } as const;
+export const KAPALI_YOKLAMA = { adres: "/api/health?taze=1", ilkMs: 30_000, araMs: 60_000, sureMs: 30_000, tazeMs: 20_000 } as const;
 
 /** Sıradaki denemeye kalan süre. `acilis`: ekranın açıldığı an; `son`: son deneme (hiç yoksa null); geciktiyse 0 */
 export function kapaliBekleme(i: { acilis: number; son: number | null; simdi: number }): number {

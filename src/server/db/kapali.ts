@@ -7,7 +7,7 @@
 //
 // Hata kodu: Next hatanın `digest`'i hazırsa kendi kodunu hesaplamaz, olduğu gibi tarayıcıya ve hata kaydına verir
 // (node_modules/next/dist/docs › error.md, instrumentation.md; next/dist/server/app-render/create-error-handler.js). Yalnız
-// atılan nesnenin kendi alanına bakar, `cause`'a değil: kod drizzle'ın sardığı en dıştaki hataya yazılır (isaretli).
+// atılan nesnenin kendi alanına bakar, `cause`'a değil: kod drizzle'ın sardığı en dıştaki hataya yazılır (kapaliIsaretli).
 //
 // "server-only" yok: betikler (predeploy, migrate) ve testler de kullanır. Date okunmaz (retry.ts'teki nedenle).
 
@@ -22,8 +22,6 @@ const ADRES_YOK = "VERITABANI_ADRESI_YOK";
 
 /** Kodun tek başına belirledikleri (Postgres'in SQLSTATE'i, Node'un ağ hatası) */
 const KODLAR: Record<string, KapaliSinifi> = {
-  // Neon: plan sınırı doldu, bilgisayar yeni döneme ya da yükseltmeye kadar askıda
-  "53000": "kota",
   "53300": "dolu",
   "28P01": "kimlik",
   "28000": "kimlik",
@@ -87,6 +85,9 @@ function tekHatanin(e: PgAlanlari): KapaliSinifi | null {
     const sinif = ILETILER.find(([, re]) => re.test(message))?.[0];
     if (sinif) return sinif;
   }
+  // Plan sınırı doldu: Neon'un vekili bilgisayarı yeni döneme ya da yükseltmeye kadar askıda tutar ve 53000 der. Aynı kodu
+  // Postgres de açık bağlantıda verir (açacak dosyası ya da paylaşılan belleği kalmadı): o sıradan sorgu hatasıdır
+  if (code === "53000" && e.routine === undefined) return "kota";
   // Bağlantı kesildi ya da kabul edilmedi ama nedeni yukarıdakilerden değil: kapanış ve açılış (57P0x), bağlantı sınıfı
   // (08; kurulmuş bağlantının protokol hatası olan 08P01 hariç), vekilin ve havuzun kendi reti
   if (/^57P0\d$/.test(code)) return "baska";

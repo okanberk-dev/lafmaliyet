@@ -108,15 +108,9 @@ döngüsü turuna denk gelirse (işlemde ya da işlemsiz bir sorguda; işlemde b
 sonraki açılışları yine `connect_timeout`'u bekler. Günlükte TypeError olmadan art arda `CONNECT_TIMEOUT` görünür.
 Bu postgres.js'in içindedir, dışarıdan düzeltilemez; canlıda görülmedi.
 
-**Sorgu sürerken kapanan veritabanı (27 Ara 2026).** Veritabanı bir sorgunun ortasında kapanır ve yeni bağlantıları
-reddederse (kota doldu, parola değişti, sunucu kapanıyor) postgres.js 3.4.9 o bağlantının yerinde ölü sorguyu tutar: ret
-ona yazılır, sıradaki sorgu hiç düşmez, istemci de beklemeden yeniden bağlanır. Yerel denemede bir sunucu 25 saniyede
-12–50 bin bağlantı denedi, sayfa ve `/api/health` yanıtsız kaldı; veritabanı açılınca kendiliğinden düzeldi. Canlıda
-görülüp görülmediği bilinmiyor. `src/server/db/taze-istemci.ts` bir iş bağlantı hatasıyla düştükten sonra bekleyen işlerin
-hiçbiri 1 saniye boyunca sunucuya gönderilemezse istemciyi yeniler ve bu işleri yenisine verir: gerçek nedenle hemen
-düşerler ya da çalışırlar. Gönderilmiş iş yeniden verilmez, sunucuda süren bir iş varken istemciye dokunulmaz. Günlükte
-`[db] istemci yenilendi: … iş sunucuya hiç gönderilemeden bekliyordu` satırı bunu gösterir (testler:
-`tests/veritabani-kapali-sunucu.test.ts`, `tests/veritabani-baglanti-db.test.ts`).
+**Açık kalan: işin ortasında kapanan veritabanı (27 Ara 2026).** Veritabanı sorgular sürerken kapanır ya da bağlantıyı
+tek söz söylemeden kapatırsa istek, eskiden olduğu gibi, "Panel veritabanına ulaşamıyor" demek yerine yanıtsız asılı
+kalabilir; kusur postgres.js 3.4.9'un içindedir, ayrı bir değişiklikle düzeltilecek.
 
 **Önizlemeler ve migration.** `DATABASE_URL` hem Production hem Preview ortamında aynı veritabanını gösteriyor:
 önizleme (PR) dağıtımları canlının verisini kullanır. Bu yüzden derleme öncesi hazırlık (`scripts/predeploy.ts`)

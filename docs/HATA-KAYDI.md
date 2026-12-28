@@ -41,11 +41,13 @@ kesmez; e-postanın konusu nedendir; aynı sorgunun farklı nedenleri ayrı sat�
   Next var olan `digest`'i olduğu gibi tarayıcıya geçirir. Canlıda tarayıcıya hatadan yalnız bu kod gider; ekran nedeni
   ondan okur (`src/lib/veritabani-kapali.ts`), sunucunun iletisi ve adresi gitmez. Sınıflar `/api/health`'in `neden`iyle
   aynıdır ([BILDIRIMLER.md](BILDIRIMLER.md) › Panel kapalıyken dış izleme). Ekran nedeni, verilerin durduğunu ve kotada
-  sahibin gideceği yeri yazar; giriş formu aynı bilgiyi kendi kutusunda gösterir. Sıradan sorgu hatasında ekran
+  sahibin gideceği yeri yazar; giriş formu aynı bilgiyi kendi kutusunda gösterir. Müşterinin QR menüsünde (`/menu`)
+  bunların hiçbiri yazmaz, yalnız "Menü şu an açılamıyor" (`src/app/menu/error.tsx`). Sıradan sorgu hatasında ekran
   eskisi gibidir.
 - **Kendiliğinden gelir.** Bu ekran yalnız öndeyken (arka planda hiç) ilk 30 saniye sonra, sonra dakikada bir
-  `/api/health`'i sorar; veritabanı açıldıysa sayfayı bir kez yeniden ister. Sayfanın kendisi kapalı veritabanına karşı
-  yeniden çizilmez. "Tekrar dene" düğmesi beklemeden dener.
+  sağlık ucunu sorar (`/api/health?taze=1`: 20 saniyeden eski önbellek yanıtı verilmez); veritabanı açıldıysa sayfayı bir
+  kez yeniden ister. Sayfanın kendisi kapalı veritabanına karşı yeniden çizilmez (uç Yönetim konsolunun adresinde yoktur,
+  orada sayfa denenir). "Tekrar dene" düğmesi beklemeden dener.
 - **Çözüldü** satırı açık listeden çıkarır; **Hepsi çözüldü** bütün açık satırları. Hata yeniden görülürse satır
   kendiliğinden yeniden açılır, sayısı sürer. İşlem geçmişine "Hata kaydı" olarak düşer.
 - Telefonda kapalı satırın özeti: "Açık hata yok", "Son 24 saatte N farklı sunucu / işlem hatası" (kırmızı; satır
@@ -93,7 +95,7 @@ tanı için geçici satırlar).
   ve 10 CSP yazımı. Kapılar ayrı olduğu için oturumsuz CSP raporları ya da tarayıcı hataları sunucu ve işlem
   hatalarının payını tüketemez: bir CSP yağmurunda da gerçek sunucu hatası yazılır ve e-postası gider. Kayıt sürerken
   bağlantı düşünce (veritabanı yok, zaman aşımı) dört kaynağın kapısı da bir dakika hiç denemez. Hatanın kendisi "veritabanı
-  kapalı" diyorsa (sunucu ya da işlem hatası; sınıfı `kota`, `kimlik`, `adres`, `sertifika`, `ayar`) kayıt hiç denenmez,
+  kapalı" diyorsa (sunucu ya da işlem hatası; sınıfı `kota`, `kimlik`, `sertifika`, `ayar`) kayıt hiç denenmez,
   kapılar yine bir dakika kapanır: kapalı veritabanına her hata için bir bağlantı daha açılmaz. Hata Vercel günlüğündedir;
   kapı açılınca görülen aynı hata aradaki sayıyla yazılır. Satırın kendisi yazılamıyorsa (Postgres veri
   ya da kısıt hatası, SQLSTATE 22xxx / 23xxx) kapı açık kalır, öteki hatalar yazılmaya devam eder. Sayı yaklaşıktır:

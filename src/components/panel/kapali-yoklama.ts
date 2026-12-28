@@ -19,7 +19,7 @@ export function kapaliDenendi(): void {
  */
 async function acildi(): Promise<boolean> {
   try {
-    const r = await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(KAPALI_YOKLAMA.sureMs) });
+    const r = await fetch(KAPALI_YOKLAMA.adres, { cache: "no-store", signal: AbortSignal.timeout(KAPALI_YOKLAMA.sureMs) });
     return r.status === 404 || (r.ok && ((await r.json()) as { ok?: unknown }).ok === true);
   } catch {
     return false;

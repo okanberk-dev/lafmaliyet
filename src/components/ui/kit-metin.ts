@@ -102,7 +102,7 @@ export const kitMetin = katalog("kit", {
           kota: "Veritabanının aylık kullanım hakkı doldu; plan yükseltilince ya da yeni dönem başlayınca açılır.",
           dolu: "Veritabanına şu an çok fazla bağlantı var; çoğu zaman birazdan yer açılır.",
           kimlik: "Veritabanı panelin giriş bilgilerini kabul etmiyor; panelin sahibine haber verin.",
-          adres: "Veritabanına kayıtlı adresinden ulaşılamıyor; panelin sahibine haber verin.",
+          adres: "Veritabanına kayıtlı adresinden ulaşılamıyor; birkaç dakikada açılmazsa panelin sahibine haber verin.",
           sertifika: "Veritabanıyla güvenli bağlantı kurulamadı; panelin sahibine haber verin.",
           ayar: "Panelde veritabanının adresi tanımlı değil ya da okunamıyor; panelin sahibine haber verin.",
           yanit_yok: "Veritabanı zamanında yanıt vermedi; bağlantı çoğu zaman birkaç saniyede düzelir.",
@@ -111,6 +111,11 @@ export const kitMetin = katalog("kit", {
         veri: "Verileriniz duruyor, hiçbir şey silinmedi.",
         kendiliginden: "Bu ekran açık kaldıkça kendiliğinden yeniden dener.",
         sahip: "Panelin sahibi için: Vercel › Storage › Settings › Change Configuration",
+        /** Müşterinin QR menüsünde (src/app/menu/error.tsx): neden ve panel sözü yok */
+        musteri: {
+          baslik: "Menü şu an açılamıyor",
+          metin: "Birazdan yeniden deneyin.",
+        },
       },
     },
     ay: {
@@ -286,7 +291,7 @@ export const kitMetin = katalog("kit", {
           kota: "The database has used up its monthly allowance; it opens again when the plan is upgraded or the new period starts.",
           dolu: "The database has too many connections right now; room usually opens up shortly.",
           kimlik: "The database doesn’t accept the panel’s sign-in details; tell the panel’s owner.",
-          adres: "The database can’t be reached at its saved address; tell the panel’s owner.",
+          adres: "The database can’t be reached at its saved address; if it doesn’t open within a few minutes, tell the panel’s owner.",
           sertifika: "A secure connection to the database couldn’t be made; tell the panel’s owner.",
           ayar: "The database address is missing from the panel or can’t be read; tell the panel’s owner.",
           yanit_yok: "The database didn’t answer in time; the connection usually recovers within a few seconds.",
@@ -295,6 +300,10 @@ export const kitMetin = katalog("kit", {
         veri: "Your data is safe; nothing was deleted.",
         kendiliginden: "This screen keeps trying again by itself while it is open.",
         sahip: "For the panel’s owner: Vercel › Storage › Settings › Change Configuration",
+        musteri: {
+          baslik: "The menu can’t be opened right now",
+          metin: "Please try again shortly.",
+        },
       },
     },
     ay: {

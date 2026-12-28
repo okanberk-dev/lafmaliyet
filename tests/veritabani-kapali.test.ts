@@ -13,10 +13,11 @@ import { mock, test } from "node:test";
 import { DrizzleQueryError } from "drizzle-orm";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { createReactServerErrorHandler } from "next/dist/server/app-render/create-error-handler";
-import { createElement as h, type ReactElement } from "react";
+import { createElement as h, type Context, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { AuthError } from "../src/app/giris/auth-ui";
+import MenuHatasi from "../src/app/menu/error";
 import { ErrorView } from "../src/components/panel/error-view";
 import { KapaliKutusu } from "../src/components/panel/kapali-metni";
 import { catchingFormAction } from "../src/components/ui/action-error";
@@ -47,6 +48,7 @@ test("bağlantı hatasının sınıfı: kota, dolu, kimlik, adres, sertifika, ay
       pg("XX000", "Your account or project has exceeded the compute time quota. Upgrade your plan to increase limits.", { severity: "ERROR" }),
       pg("XX000", "Your project has exceeded the data transfer quota. Upgrade your plan to increase limits.", { severity: "ERROR" }),
       pg("08P01", "project exceeded the active time limit"),
+      sunucu("53000", "Your project has exceeded the compute time quota."),
     ],
     dolu: [
       pg("53300", "sorry, too many clients already", { severity: "FATAL", routine: "InitProcess" }),
@@ -87,6 +89,7 @@ test("bağlantı hatasının sınıfı: kota, dolu, kimlik, adres, sertifika, ay
       pg("08006", "connection failure"),
       pg("08P01", "server login has been failing", { severity: "FATAL" }),
       pg("XX000", "Control plane request failed", { severity: "ERROR" }),
+      sunucu("53000", "insufficient resources", "FATAL"),
     ],
   };
   assert.deepEqual(Object.keys(beklenen).sort(), [...KAPALI_SINIFLARI].sort(), "her sınıfın örneği var");
@@ -109,6 +112,9 @@ test("sıradan sorgu hatası hiçbir sınıfa girmez", () => {
     sunucu("55P03", "canceling statement due to lock timeout"),
     sunucu("57014", "canceling statement due to statement timeout"),
     sunucu("25P03", "terminating connection due to idle-in-transaction timeout", "FATAL"),
+    // Postgres'in kendi 53000'i (dosya, bellek parçası bitti): bağlantı açık, aylık hakla ilgisi yok
+    sunucu("53000", 'exceeded maxAllocatedDescs (492) while trying to open file "base/1/2"'),
+    sunucu("53000", "too many dynamic shared memory segments"),
     sunucu("53100", "could not extend file because project size limit (512 MB) has been exceeded"),
     sunucu("53200", "out of memory"),
     sunucu("XX000", "cache lookup failed for relation 1234"),
@@ -271,6 +277,38 @@ test("hata ekranı: sıradan hatada bugünkü ekranın aynısı, kendiliğinden 
   assert.deepEqual(bar.sureler, [AUTO_RETRY.delayMs]);
 });
 
+test("müşterinin QR menüsü (/menu): kapalı veritabanında neden, sahibin yolu, hata kodu ve panel sözü yok; sıradan hatada bugünkü ekran", () => {
+  const ekran = (lang: "tr" | "en", error: EkranHatasi) => {
+    const ortam = sahteOrtam({ window: { ...zamanla().alanlar }, document: { documentElement: { lang } } });
+    try {
+      const s = sahne(MenuHatasi, { error, retry: () => {} });
+      const { type, props } = s.tek((e) => turAdi(e) === "ErrorView", "ErrorView");
+      const ic = sahne(type as typeof ErrorView, props as Parameters<typeof ErrorView>[0]);
+      const html = renderToStaticMarkup(ic.agac as ReactElement);
+      ic.kaldir();
+      s.kaldir();
+      return html;
+    } finally {
+      ortam.kaldir();
+    }
+  };
+  for (const lang of ["tr", "en"] as const) {
+    const m = kitMetin[lang].hata;
+    for (const sinif of KAPALI_SINIFLARI) {
+      const html = ekran(lang, kodlu(`${sinif}-314159`));
+      assert.ok(html.includes(m.kapali.musteri.baslik) && html.includes(m.kapali.musteri.metin), `${lang} ${sinif}: ${html}`);
+      assert.ok(html.includes(m.kapali.kendiliginden) && html.includes(m.tekrar), `${lang} ${sinif}: kendiliğinden ve düğmeyle dener`);
+      for (const gizli of [m.kapali.baslik, m.kapali.neden[sinif], m.kapali.veri, "Vercel", m.kod, sinif]) assert.ok(!html.includes(gizli), `${lang} ${sinif}: ${gizli}`);
+      assert.doesNotMatch(html.replace(/ class="[^"]*"/g, ""), /panel|veritaban|database|plan|kota/i, `${lang} ${sinif}`);
+    }
+    assert.equal(ekran(lang, kodlu("1234567890")), eskiEkran(lang, "1234567890", false), `${lang}: sıradan hata`);
+  }
+  // Sayfanın çevresi uygulamanın hata ekranınınki
+  const kap = (f: string) => /<main className="([^"]*)">/.exec(oku(f))?.[1];
+  assert.equal(kap("src/app/menu/error.tsx"), kap("src/app/error.tsx"));
+  assert.ok(kap("src/app/error.tsx"));
+});
+
 // ---------------------------------------------------------------- Kendiliğinden deneme
 
 test("deneme aralığı: ilki 30 sn sonra, sonrakiler dakikada bir; geciken deneme hemen", () => {
@@ -338,7 +376,8 @@ test("kapalı ekran kendiliğinden dener: önce sağlık ucuna sorar, açılınc
     const s = k.ac();
     assert.equal(k.istekler.length, 0, "açılır açılmaz istek yok");
     assert.equal(await k.dene(), 30_000);
-    assert.equal(k.istekler[0].url, "/api/health");
+    assert.equal(k.istekler[0].url, KAPALI_YOKLAMA.adres);
+    assert.equal(KAPALI_YOKLAMA.adres, "/api/health?taze=1", "önbellekteki eski yanıtı istemez (tests/veritabani-kapali-sunucu.test.ts)");
     assert.equal(k.istekler[0].init?.cache, "no-store");
     assert.ok(k.istekler[0].init?.signal, "yanıtsız istek sonsuza dek beklemez");
     assert.deepEqual(k.cagri, [], "kapalıyken sayfa yeniden istenmez");
@@ -438,9 +477,14 @@ test("kapalı ekran: aynı anda tek istek; yanıt gelmeden kalkan ekran sayfayı
     k.z.isle(k.z.acik(0)[0]);
     assert.match(yazi(bar.agac), /10 saniye sonra kendiliğinden/);
     assert.doesNotMatch(renderToStaticMarkup(bar.agac as ReactElement), new RegExp(kitMetin.tr.hata.kapali.kendiliginden), "iki satır birden yazılmaz");
+    mock.timers.tick(AUTO_RETRY.delayMs);
     k.z.isle(k.z.acik(AUTO_RETRY.delayMs)[0]);
     assert.deepEqual(k.cagri, ["retry"]);
     bar.kaldir();
+    // Bar ekranının kendi denemesi de sayılır: sayfa yine düştüyse sıradaki yoklama bir dakika sonra
+    const yine = k.ac();
+    assert.deepEqual(k.z.acik().map((t) => t.ms), [KAPALI_YOKLAMA.araMs]);
+    yine.kaldir();
   } finally {
     k.kapat();
   }
@@ -510,6 +554,54 @@ test("giriş formu: veritabanı kapalıyken hata satırı nedeni söyler, kod du
   }
 });
 
+test("giriş (panel ve Yönetim konsolu): kod adımından dönünce kutu o adımın notunu gösterir, önceki denemenin kapalı bildirimini değil", async () => {
+  let sonuc: () => Promise<unknown>;
+  const giris = () => sonuc();
+  const bos = async () => ({});
+  const sahte: Record<string, unknown> = {
+    [require.resolve("server-only")]: {},
+    [join(__dirname, "..", "src/server/actions/auth.ts")]: { loginAction: giris, verifyLoginCodeAction: bos, cancelLoginCodeAction: bos },
+    [join(__dirname, "..", "src/server/actions/invites.ts")]: { requestPasswordReset: bos },
+    [join(__dirname, "..", "src/server/actions/yonetim-giris.ts")]: { yonetimGirisAction: giris, yonetimKodAction: bos, yonetimKodVazgecAction: bos },
+  };
+  const eskisi = Object.keys(sahte).map((yol) => [yol, require.cache[yol]] as const);
+  for (const [yol, exports] of Object.entries(sahte)) require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module;
+  const ortam = sahteOrtam({ window: {}, document: { documentElement: { lang: "tr" } } });
+  try {
+    const { LoginForm } = await import("../src/app/giris/login-form");
+    const { YonetimGirisForm } = await import("../src/app/yonetim/giris/giris-form");
+    const { SearchParamsContext } = await import("next/dist/shared/lib/hooks-client-context.shared-runtime");
+    const baglam = new Map<Context<unknown>, unknown>([[SearchParamsContext as Context<unknown>, new URLSearchParams()]]);
+    for (const [ad, s] of [
+      ["panel", sahne(LoginForm, {}, { baglam })],
+      ["konsol", sahne(YonetimGirisForm, { parolaUnuttum: "/a", ladminGiris: "/b" }, { baglam })],
+    ] as const) {
+      const gonder = async () => {
+        (s.tek((e) => e.type === "form", "form").props.action as (f: FormData) => void)(new FormData());
+        await s.bekle();
+      };
+      const kodAdimi = () => s.tek((e) => turAdi(e) === "CodeStep", "CodeStep").props as { onBack(): void; onExpired(m: string): void };
+      const kutu = () => s.bul((e) => turAdi(e) === "AuthError").map((e) => renderToStaticMarkup(e)).join();
+      sonuc = async () => ({ step: "totp", email: "ayse@ornek.test" });
+      await gonder();
+      kodAdimi().onBack();
+      assert.equal(kutu(), "", ad);
+      // Yeniden gönderdi, veritabanı kapandı (kod adımı durur); o adım süresinin dolduğunu söyleyip geri döndürdü
+      sonuc = async () => Promise.reject(kodlu("kota-7"));
+      await gonder();
+      kodAdimi().onExpired("Kodun süresi doldu.");
+      assert.match(kutu(), /<span>Kodun süresi doldu\.<\/span>/, ad);
+      s.kaldir();
+    }
+  } finally {
+    ortam.kaldir();
+    for (const [yol, m] of eskisi) {
+      if (m) require.cache[yol] = m;
+      else delete require.cache[yol];
+    }
+  }
+});
+
 // ---------------------------------------------------------------- Hata kaydı
 
 test("hata kaydı kapalı veritabanını denemez: bütün kaynakların kapısı bir dakika kapanır, sayı sonraki yazıma kalır", async () => {
@@ -546,6 +638,22 @@ test("hata kaydı kapalı veritabanını denemez: bütün kaynakların kapısı 
     for (const source of ["server", "action", "client", "csp"] as const) assert.equal(await recordError({ source, message: "b" }, { db: kapali, now: t(101), alert }), "throttled", source);
     assert.equal(deneme, 1);
     assert.equal(await recordError({ source: "action", message: "c" }, { db: acik, now: t(161), alert }), "updated");
+
+    // Adresinden ulaşılamayan sunucu yeniden başlıyor olabilir: hemen açıldıysa hatanın kendisi ve sonrakiler yazılır
+    resetErrorGates();
+    assert.equal(await recordError({ source: "server", message: "d", digest: "adres-1" }, { db: acik, now: t(200), alert }), "updated");
+    assert.equal(await recordError({ source: "server", message: "ilgisiz" }, { db: acik, now: t(201), alert }), "updated");
+    assert.equal(await recordError({ source: "client", message: "ilgisiz" }, { db: acik, now: t(202), alert }), "updated");
+    // Açılmadıysa tek deneme, sonra bir dakika hiç
+    assert.equal(await recordError({ source: "server", message: "e", digest: "adres-1" }, { db: kapali, now: t(203), alert }), "error");
+    for (let i = 0; i < 10; i++) assert.equal(await recordError({ source: "server", message: `f${"x".repeat(i)}`, digest: "adres-1" }, { db: kapali, now: t(204 + i), alert }), "throttled");
+    assert.equal(deneme, 2);
+    // Bir dakikada açılmayacağı belli olanlar hiç denenmez
+    for (const sinif of ["kota", "kimlik", "sertifika", "ayar"] as const) {
+      resetErrorGates();
+      assert.equal(await recordError({ source: "action", message: "g", digest: `${sinif}-1` }, { db: kapali, now: t(300), alert }), "throttled", sinif);
+    }
+    assert.equal(deneme, 2);
   } finally {
     console.error = eski;
     resetErrorGates();
@@ -570,7 +678,8 @@ test("metinler: başlık noktasız, cümleler noktayla biter; iki dilde aynı al
     assert.equal(m.baslik, BASLIK[lang]);
     assert.doesNotMatch(m.baslik, /\.$/);
     assert.deepEqual(Object.keys(m.neden).sort(), [...KAPALI_SINIFLARI].sort());
-    for (const c of [...Object.values(m.neden), m.veri, m.kendiliginden]) assert.match(c, /^[A-ZÇĞİÖŞÜ].*\.$/, c);
+    assert.doesNotMatch(m.musteri.baslik, /\.$/);
+    for (const c of [...Object.values(m.neden), m.veri, m.kendiliginden, m.musteri.metin]) assert.match(c, /^[A-ZÇĞİÖŞÜ].*\.$/, c);
     assert.ok(m.sahip.endsWith(YOL), m.sahip);
   }
 });

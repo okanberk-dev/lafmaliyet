@@ -5,7 +5,6 @@ import { canliTut } from "./canli-tut";
 import { adresHatasi, istemciKur, kapaliIsaretli } from "./kapali";
 import { withConnectionRetry } from "./retry";
 import * as schema from "./schema";
-import { tazeIstemci } from "./taze-istemci";
 
 export type DB = PostgresJsDatabase<typeof schema> & { $client: postgres.Sql };
 
@@ -40,7 +39,7 @@ export function sslOption(url: string, env: Record<string, string | undefined> =
 
 export function createDb(url = connectionString(), max = Number(process.env.DB_POOL_MAX ?? 5)): DB {
   // Çözülemeyen adresin hatası parolayı taşımasın (kapali.ts)
-  const kur = () =>
+  const client = istemciKur(() =>
     postgres(url, {
       // Neon/PgBouncer havuzlu bağlantılarda hazırlanmış sorgular desteklenmez
       prepare: false,
@@ -55,14 +54,13 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
       connect_timeout: 10,
       ssl: sslOption(url),
       onnotice: () => {},
-    });
-  // İşin ortasında kapanan veritabanında istemci takılı kalmasın (taze-istemci.ts)
-  const client = istemciKur(() => tazeIstemci(kur));
+    }),
+  );
   // Drizzle'ın sorguları uyuyan bağlantıda bir kez yeniden denenir; yine de kurulamayan bağlantının hatası nedenini hata
   // kodunda taşır (kapaliIsaretli). Komut satırının doğrudan kullandığı istemci ($client: yedek, geri yükleme, kapatma)
   // sarılmaz
   const db = drizzle(
-    withConnectionRetry(client.sql, {
+    withConnectionRetry(client, {
       onRetry: (code, query, sure) => {
         console.warn(`[db] bağlantı yenilendi (${code}), sorgu yeniden gönderildi: ${query.slice(0, 80)}`);
         // Süre ayrı bir bilgi satırında: uyarı satırı belgede ve testlerde birebir aranır (docs/DEPLOY.md § 3)
@@ -72,7 +70,7 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
     }),
     { schema },
   ) as unknown as DB;
-  return Object.defineProperty(kapaliIsaretli(db), "$client", { get: client.simdiki, configurable: true, enumerable: true });
+  return Object.assign(kapaliIsaretli(db), { $client: client });
 }
 
 /** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır). */
