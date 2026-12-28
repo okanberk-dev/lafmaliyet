@@ -40,6 +40,10 @@ export interface StokOzetiMetinleri {
   sonSayimiAc: string;
   acilisYapildi: string;
   acilisYok: string;
+  /** Mağaza'da eksiye düşen `n` ürün, `depoda` tanesi iç depoda; ne yapılacağıyla */
+  eksiUyarisi: (n: number, depoda: number) => string;
+  eksiListesi: string;
+  depoTransferi: string;
   // Sayaçlar
   sayac: { urun: string; kalan: string; tukenen: string; eksi: string };
   bilinmeyenSayisi: (n: number) => string;
@@ -134,6 +138,12 @@ const TR: StokOzetiMetinleri = {
   sonSayimiAc: "Sayımı aç",
   acilisYapildi: "Açılış sayımı yapıldı",
   acilisYok: "Açılış sayımı henüz yapılmadı",
+  eksiUyarisi: (n, depoda) =>
+    depoda
+      ? `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü; ${depoda < n ? `${sayi(depoda, "tr-TR")} ürün ` : n > 1 ? "hepsi " : ""}iç depoda var. Satış hep Mağaza'nın stoğundan düşer ve durmaz: iç depodaki ürünleri depo transferiyle Mağaza'ya taşıyın.`
+      : `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü. Satış durmaz: gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.`,
+  eksiListesi: "Eksiye düşenleri göster",
+  depoTransferi: "Depo transferi",
   sayac: { urun: "Ürün", kalan: "Stokta", tukenen: "Tükenen", eksi: "Eksiye düşen" },
   bilinmeyenSayisi: (n) => `${sayi(n, "tr-TR")} bilinmeyen ürün`,
   arsivSayisi: (n) => `${sayi(n, "tr-TR")} arşivdeki ürün`,
@@ -226,6 +236,13 @@ const EN: StokOzetiMetinleri = {
   sonSayimiAc: "Open the count",
   acilisYapildi: "Opening count done",
   acilisYok: "Opening count not done yet",
+  eksiUyarisi: (n, depoda) => {
+    const bas = cogul(n, "product is", "products are") + " below zero on the Shop floor";
+    if (!depoda) return `${bas}. Sales don't stop: complete the goods receipt for what arrived, or count ${n === 1 ? "it" : "them"}.`;
+    return `${bas}; ${depoda === n ? (n === 1 ? "it is" : "all of them are") : `${sayi(depoda, "en-GB")} of them ${depoda === 1 ? "is" : "are"}`} in the stockroom. Sales always come out of the Shop floor stock and don't stop: move the stockroom items to the Shop floor with a stock transfer.`;
+  },
+  eksiListesi: "Show products below zero",
+  depoTransferi: "Stock transfers",
   sayac: { urun: "Products", kalan: "In stock", tukenen: "Sold out", eksi: "Below zero" },
   bilinmeyenSayisi: (n) => cogul(n, "unknown product", "unknown products"),
   arsivSayisi: (n) => cogul(n, "archived product", "archived products"),

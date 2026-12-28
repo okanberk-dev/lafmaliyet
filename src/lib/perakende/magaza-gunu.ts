@@ -1,7 +1,7 @@
 /**
  * Bugün'ün mağaza kartı (KP-56; docs/BUGUN.md › Mağaza şubesinde): mağazanın süren işleri. Süren sayım ve taslak mal kabul
  * sayanın (`stok.say`) kendi işidir; onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı yalnız yetkilinin
- * (`stok.onay`): personel çıkışı tamamlayamaz, sayımı onaylayamaz. Az kalan ürünler de yalnız yetkilinin satırıdır, kasanın son
+ * (`stok.onay`): personel çıkışı tamamlayamaz, sayımı onaylayamaz. Az kalan ve Mağaza'da eksiye düşen ürünler de yalnız yetkilinin satırıdır, kasanın son
  * özetinin anıyla. Yalnız sayı ve bağlantı: para, beklenen, fark ve adet yok
  * (kör sayım; kart yabancı para birimli mağazada da çizilir, src/lib/ekran-para.ts › "/panel/bugun"). Metinler şubenin
  * dilinde (mağaza ekranlarının kuralı); Bugün'ün geri kalanı Türkçe.
@@ -10,7 +10,8 @@
  */
 
 import { katalog } from "../dil/katalog";
-import { MAGAZA_AZ_KALAN_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU } from "./magaza-ekranlari";
+import type { MagazaEksi } from "./magaza-eksi";
+import { MAGAZA_AZ_KALAN_YOLU, MAGAZA_EKSI_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU } from "./magaza-ekranlari";
 
 /** Mağazanın süren işleri (veri katmanının yanıtı) */
 export interface MagazaGunu {
@@ -24,9 +25,11 @@ export interface MagazaGunu {
   cikis: { sayi: number; id: number | null } | null;
   /** Az kalan ürünler: sayısı (Stok özeti'nin az kalan süzgecinin) ve kasanın özetinin anı (ISO). Yalnız yetkilide ve varsa */
   azKalan?: { sayi: number; an: string };
+  /** Mağaza'da eksiye düşen ürünler ve iç depoda adedi olanları, kasanın özetinin anıyla (./magaza-eksi.ts). Yalnız yetkilide ve varsa */
+  eksi?: MagazaEksi & { an: string };
 }
 
-export type MagazaGunuSatirKey = "sayim" | "onay" | "mal-kabul" | "cikis" | "az-kalan" | "bos";
+export type MagazaGunuSatirKey = "sayim" | "onay" | "mal-kabul" | "cikis" | "eksi" | "az-kalan" | "bos";
 
 export interface MagazaGunuSatiri {
   key: MagazaGunuSatirKey;
@@ -46,6 +49,8 @@ export interface MagazaGunuMetinleri {
   cikis: (n: number) => string;
   /** `an`: kasanın özetinin anı, şubenin saatiyle */
   azalan: (n: number, an: string) => string;
+  /** Mağaza'da eksiye düşen `n` ürün, `depoda` tanesi iç depoda */
+  eksi: (n: number, depoda: number, an: string) => string;
   bos: string;
   /** Yetkilinin bekleyen satırındaki noktanın ekran okuyucu etiketi (ActivityItem `dotLabel`) */
   onemli: string;
@@ -63,6 +68,8 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
     malKabul: (n) => `${sayiTr(n)} mal kabul taslakta`,
     cikis: (n) => `${sayiTr(n)} stok çıkışı tamamlanmayı bekliyor`,
     azalan: (n, an) => `${sayiTr(n)} ürün az kaldı (kasanın ${an} özetine göre)`,
+    eksi: (n, depoda, an) =>
+      `Mağaza'da ${sayiTr(n)} ürün eksiye düştü (kasanın ${an} özetine göre)${depoda ? `; ${depoda < n ? `${sayiTr(depoda)} ürün ` : n > 1 ? "hepsi " : ""}iç depoda var: depo transferiyle taşıyın` : ""}`,
     bos: "Süren sayım ya da taslak belge yok",
     onemli: "Önemli",
   },
@@ -74,6 +81,8 @@ export const MAGAZA_GUNU_METINLERI = katalog<MagazaGunuMetinleri>("mağaza gün�
     malKabul: (n) => (n === 1 ? "1 goods receipt in draft" : `${sayiEn(n)} goods receipts in draft`),
     cikis: (n) => (n === 1 ? "1 stock removal waiting to be completed" : `${sayiEn(n)} stock removals waiting to be completed`),
     azalan: (n, an) => `${n === 1 ? "1 item is" : `${sayiEn(n)} items are`} running low (as of the till’s summary of ${an})`,
+    eksi: (n, depoda, an) =>
+      `${n === 1 ? "1 item is" : `${sayiEn(n)} items are`} below zero on the Shop floor (as of the till’s summary of ${an})${depoda ? `; ${depoda === n ? (n === 1 ? "it is" : "all of them are") : `${sayiEn(depoda)} of them ${depoda === 1 ? "is" : "are"}`} in the stockroom: move ${depoda === 1 ? "it" : "them"} with a stock transfer` : ""}`,
     bos: "No count in progress and no drafts",
     onemli: "Important",
   },
@@ -85,7 +94,7 @@ export function magazaGunuMetinleri(dil: string | null | undefined): MagazaGunuM
 
 /**
  * Kartın satırları, bu sırayla: onay bekleyen sayım ya da süren sayım (şubede tek açık sayım), taslak mal kabul, tamamlanmayı
- * bekleyen stok çıkışı, az kalan ürünler. Hiçbiri yoksa tek "bos" satırı (Sayımlar'a götürür). Her satır belgeye (tekse) ya da listesine götürür. `anYaz`:
+ * bekleyen stok çıkışı, Mağaza'da eksiye düşen ürünler, az kalan ürünler. Hiçbiri yoksa tek "bos" satırı (Sayımlar'a götürür). Her satır belgeye (tekse) ya da listesine götürür. `anYaz`:
  * özetin anını şubenin saatiyle yazar
  */
 export function magazaGunuSatirlari(g: MagazaGunu, dil: string | null | undefined, anYaz: (iso: string) => string = (iso) => iso): MagazaGunuSatiri[] {
@@ -97,6 +106,7 @@ export function magazaGunuSatirlari(g: MagazaGunu, dil: string | null | undefine
     out.push({ key: "mal-kabul", metin: m.malKabul(g.malKabul.sayi), href: g.malKabul.id ? `${MAGAZA_MAL_KABUL_YOLU}/${g.malKabul.id}` : MAGAZA_MAL_KABUL_YOLU, ton: "is" });
   if (g.cikis && g.cikis.sayi > 0)
     out.push({ key: "cikis", metin: m.cikis(g.cikis.sayi), href: g.cikis.id ? `${MAGAZA_STOK_CIKISI_YOLU}/${g.cikis.id}` : MAGAZA_STOK_CIKISI_YOLU, ton: "onay" });
+  if (g.eksi) out.push({ key: "eksi", metin: m.eksi(g.eksi.urun, g.eksi.depoda, anYaz(g.eksi.an)), href: MAGAZA_EKSI_YOLU, ton: "onay" });
   if (g.azKalan) out.push({ key: "az-kalan", metin: m.azalan(g.azKalan.sayi, anYaz(g.azKalan.an)), href: MAGAZA_AZ_KALAN_YOLU, ton: "is" });
   if (!out.length) out.push({ key: "bos", metin: m.bos, href: MAGAZA_SAYIM_YOLU, ton: "bilgi" });
   return out;

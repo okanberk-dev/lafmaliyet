@@ -6,9 +6,10 @@ import { hasFeature } from "@/lib/branch-features";
 import type { BolumSuzgeci } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { magazaHata } from "@/lib/perakende/hata-metin";
-import type { YerSecimi } from "@/lib/perakende/ic-depo";
+import { depoBakiyeleriOku, type YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
+import { magazaEksi } from "@/lib/perakende/magaza-eksi";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import {
   bakiyeleriOku,
@@ -168,6 +169,9 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     yer: yer.yer,
     yerler: yer.yerler,
   };
+  // Yer seçimi yoksa liste toplamı gösterir: sayı da
+  const eksi = gosterilen && magazaEksi(bakiyeleriOku(gosterilen.bakiyeler), yer.yerler.length ? depoBakiyeleriOku(gosterilen.depoBakiyeleri) : null);
+  if (eksi) out.eksi = eksi;
   if (yer.bolum) out.bolum = { secili: yer.bolum.secili, bolumler: yer.bolum.bolumler, ...(yer.bolum.magaza ? { magaza: true as const } : {}), ...(yer.bolum.deneme ? { deneme: true as const } : {}) };
   if (deger && hesap.deger) out.deger = hesap.deger;
   return out;

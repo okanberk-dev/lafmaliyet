@@ -12,7 +12,7 @@ import { bolumPayiAdi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-m
 import { yerSorgusu, type YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
-import { belgeYolu, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { belgeYolu, MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti, skuGosterimi } from "@/lib/perakende/katalog";
 import { ozetYokDurumu, STOK_SUZGECLERI, stokOzetiAdresi, type StokDurumu, type StokOzetiEkranVerisi as Veri, type StokOzetiSatiri, type StokSuzgeci } from "@/lib/perakende/stok-ozeti";
 import { stokOzetiMetinleri } from "@/lib/perakende/stok-ozeti-metin";
@@ -154,6 +154,24 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme, azYazar }: { veri:
           </p>
         ) : null}
       </section>
+
+      {veri.eksi ? (
+        <div className="flex flex-col gap-2" data-eksi-uyarisi={veri.eksi.urun}>
+          <Uyari ton="warn">{m.eksiUyarisi(veri.eksi.urun, veri.eksi.depoda)}</Uyari>
+          <div className="flex flex-wrap gap-2">
+            {suzgec === "eksi" && (veri.yer === null || !veri.yerler.length) ? null : (
+              <ButtonLink href={stokOzetiAdresi(MAGAZA_STOK_YOLU, { suzgec: "eksi", yer: null, deneme })} variant="secondary" size="lg">
+                {m.eksiListesi}
+              </ButtonLink>
+            )}
+            {veri.eksi.depoda ? (
+              <ButtonLink href={MAGAZA_DEPO_TRANSFERI_YOLU} variant="secondary" size="lg">
+                {m.depoTransferi}
+              </ButtonLink>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {yerSecimi}
 

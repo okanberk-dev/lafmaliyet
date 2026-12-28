@@ -23,6 +23,7 @@ import { bolumSorgusu, type BolumPayi, type BolumSuzgeci } from "./depo-bolumu";
 import { yerSorgusu, type YerSecimi } from "./ic-depo";
 import type { UrunNiteligi } from "./katalog";
 import type { MagazaDagilimi } from "./magaza-bolumleri";
+import type { MagazaEksi } from "./magaza-eksi";
 import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
 
 /** Ekranın süzgeçleri: tümü, az kalan (./az-kalan.ts), tükenen (miktar sıfır), eksiye düşen */
@@ -158,6 +159,8 @@ export interface StokOzetiEkranVerisi {
   /** Son onaylı ya da uygulanmış (deneme kipinde değil) sayım: bitiş anı, kapsamı */
   sonSayim: { id: number; an: string; bolum: boolean; /** Bölüm sayımı */ depoBolumu?: true } | null;
   acilisYapildi: boolean;
+  /** Gösterilen özette Mağaza'da eksiye düşen ürünler, hangi yer seçili olursa olsun (./magaza-eksi.ts); yoksa anahtar yok */
+  eksi?: MagazaEksi;
   /** Yalnız yöneticinin yanıtında anahtar var */
   deger?: StokDegeri;
   /**
