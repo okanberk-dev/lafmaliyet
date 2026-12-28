@@ -568,6 +568,8 @@ export interface EslesmeSonucu {
   urun: number;
   kapali: { barkod: string; belgeId: number; tur: BelgeTuru }[];
   kapaliFazla: number;
+  /** Kapanmış belgelerden en az biri önceki sayımların toplamasında seçilebilen sayım; değilse alan yok */
+  toplanir?: true;
   adetsiz?: string[];
   adetsizFazla?: number;
 }

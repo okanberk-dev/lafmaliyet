@@ -214,6 +214,12 @@ export function bilinmeyenKodOzeti(kodlar: readonly string[]): BilinmeyenKodlar 
 /** Fark listesinin süzgeçleri: hepsi, fark olan, stoğu azalan, önce sayılıp artan, kasanın farkını göndermediği, sayılırken hareketi olup tutmayan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
 export const FARK_SUZGECLERI = ["hepsi", "fark", "azalan", "artan", "hesapsiz", "karisik", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
 export type FarkSuzgeci = (typeof FARK_SUZGECLERI)[number];
+/**
+ * Bilinmeyen barkodun ürününü şimdi eklemek sayımda ne yapar. `acik`: okutma kendiliğinden eşleşir; `toplanir`: onaylanmış sayım
+ * değişmez, adedi önceki sayımların toplamasıyla stoğa alınır; `yazildi`: onaylanmış, toplamada da seçilmez; `stoksuz`: sayım
+ * stoğa yazılmadı (iptal, geri çekilmiş, deneme)
+ */
+export type BilinmeyenHali = "acik" | "toplanir" | "yazildi" | "stoksuz";
 /** Yalnız onay bekleyen sayımda, satırı varken gösterilen süzgeçler (./onay-noktalari.ts); yoksa sayıda anahtarları da yok */
 export const NOKTA_SUZGECLERI = ["azalan", "artan", "hesapsiz", "karisik"] as const satisfies readonly FarkSuzgeci[];
 export type NoktaSuzgeci = (typeof NOKTA_SUZGECLERI)[number];

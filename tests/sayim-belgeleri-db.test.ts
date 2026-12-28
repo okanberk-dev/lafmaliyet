@@ -359,4 +359,31 @@ describe("sayımda okutulduktan sonra tamamlanan belge, veritabanında", { skip:
     // 30 + 4 adet, transferle çıkan 18 düşmeden; yalnız sayımda duranlar değişmez
     assert.deepEqual(plan.satirlar.map((x) => [x.urunId, x.bolumler.map((z) => z[1]), x.fark, x.enCokFark]).sort((x, z) => Number(x[0]) - Number(z[0])), [[urunler[0], [30, 4], 30, 30], [urunler[1], [30], 0, 0], [urunler[2], [12], 0, 0]]);
   });
+
+  test("önceki sayımda da bulunan ürün: toplama transferi bir kez düşer, deponun stoğuna dokunmaz; yanıt ne olursa olsun", async () => {
+    for (const icinde of [false, true]) {
+      const depo = await depoAc();
+      const [urun, dolgu] = [await urunAc(), await urunAc()];
+      const ilk = await sayimAc();
+      await okut(ilk, [[urun, 18, 2]]);
+      await bitir(ilk);
+      await uygulat(ilk);
+      const iki = await sayimAc();
+      await okut(iki, [[urun, 30, 3], [dolgu, 1, 3]]);
+      const belge = await uygulanan(transfer(null, depo), [[urun, 18]], 5);
+      await bitir(iki);
+      await yanitla(iki, belge, icinde);
+      await uygulat(iki);
+      assert.deepEqual([kasa.stok(null, urun), kasa.stok(depo, urun)], [icinde ? 12 : 30, 18]);
+      const girdi = { secilen: [{ belge: ilk, ad: `Köşe ${depo}` }, { belge: iki, ad: `Vitrin ${depo}` }] };
+      await kasa.ozet();
+      const o = await tp.toplamaOnizle(kisi.mudur, SUBE, null, girdi, db);
+      // 18 + 30 bulundu, 18'i depoya gitti
+      assert.deepEqual(o.satirlar.filter((x) => x.urunId === urun).map((x) => [x.bolumler.map((z) => z[1]), x.toplam, x.fark]), [[[18, 30], 30, icinde ? 18 : 0]], String(icinde));
+      const { id } = await tp.toplamayiYaz(kisi.mudur, SUBE, null, girdi, o.oz, db);
+      await kasa.sonuc(id);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      assert.deepEqual([kasa.stok(null, urun), kasa.stok(depo, urun)], [30, 18]);
+    }
+  });
 });

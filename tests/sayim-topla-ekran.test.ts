@@ -83,7 +83,7 @@ const onizleme = (ek: Partial<ToplamaOnizlemesi> = {}): ToplamaOnizlemesi => ({
 });
 
 type Prop = ComponentProps<typeof SayimTopla>;
-const PROP = { sube: "nairobi", yer: null, dil: "tr", yerel: "tr-TR", okuyucu: true, ekran: EKRAN, ilk: null } as const;
+const PROP = { sube: "nairobi", yer: null, yerAdi: "Mağaza", dil: "tr", yerel: "tr-TR", okuyucu: true, ekran: EKRAN, ilk: null } as const;
 const html = (ek: Partial<Prop> = {}) => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: yonlendirici as never }, createElement(SayimTopla, { ...PROP, ilk: onizleme(), ...ek })));
 const metin = (h: string) => h.replace(/<(style|script)[^>]*>.*?<\/\1>/g, "").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
 const dugme = (h: string) => /<button[^>]*data-stogu-topla=""[^>]*>/.exec(h)![0];
@@ -115,9 +115,21 @@ test("sayımlar adlarıyla, ürün bölümleriyle, rakamlar toplanarak yazar; a�
   ac();
   assert.equal(giden.length, 0);
   assert.ok(t.includes("Kasa uyguladıktan sonra yanlış sayımı çıkarıp yeniden toplayın ya da o bölümü yeniden sayın"), "geri almanın yolu");
-  const e = metin(html({ dil: "en", yerel: "en-GB" }));
+  const e = metin(html({ dil: "en", yerel: "en-GB", yerAdi: "Shop floor" }));
   for (const x of ["Which counts should be added up?", "Add up stock", "1 product · stock goes up for 1 (+5)"]) assert.ok(e.includes(x), e);
   assert.doesNotMatch(e, /[ğışİ]|Sayım|ürün/);
+});
+
+test("adetlerin yazılacağı yer önizlemenin başında yazar; sonradan eklenen ve hâlâ bekleyen barkodlar sayımın altında ve üründe görünür", () => {
+  const ekran = { ...EKRAN, sayimlar: [sayim(4, { taninan: { barkod: 11, adet: 1548 } }), sayim(5, { bekleyen: { barkod: 1, adet: 1 } })] };
+  const ilk = onizleme({ taninan: { barkod: 11, adet: 1548 }, satirlar: [{ ...HAVLU, taninan: 3 }] });
+  const t = metin(html({ ekran, ilk }));
+  for (const x of ["Yazılacak yer: Mağaza", "Yalnız bu yerin stoğu değişir", "Ürünü sonradan eklenen 11 barkod (1.548 adet) da toplanır", "1 barkod (1 adet) hâlâ ürünlerde yok, toplanmaz", "Ürünü sayımdan sonra eklenen 11 barkod (1.548 adet) bu toplama girdi", "3 adedi sonradan eklenen barkoddan"]) assert.ok(t.includes(x), `${x}\n${t}`);
+  const e = metin(html({ ekran, ilk, dil: "en", yerel: "en-GB", yerAdi: "Back Store" }));
+  for (const x of ["Goes into: Back Store", "11 barcodes (1,548 pieces) added to your products later will be added up too", "1 barcode is still not in your products (1 piece) and won't be added up", "11 barcodes (1,548 pieces) added to your products after the count are included", "3 pieces from a barcode added later"]) assert.ok(e.includes(x), `${x}\n${e}`);
+  const yok = html();
+  assert.match(yok, /data-yazilacak-yer=""/);
+  assert.doesNotMatch(yok, /data-taninan/);
 });
 
 test("ad kutusunda okutulan ada girmez, o sayımın altında söylenir", () => {

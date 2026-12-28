@@ -767,6 +767,118 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual([sonra.yazilacak, sonra.toplanmayan.find((x) => x.urunId === yok)?.neden], [0, "kasada_yok"], "kasanın tanımadığı ürün yeniden önerilmez");
   });
 
+  // ---------------------------------------------------------------- Sonradan kataloğa eklenen barkod
+
+  test("bilinmeyen barkod listesi: açıklaması sayımın durumuna göredir, ürünü sonradan eklenen barkod adıyla işaretlenir", async () => {
+    const { onayMetinleri } = await import("../src/lib/perakende/sayim-onay-metin");
+    const [havlu] = await urunAc();
+    const l = [["8690000000408", 4], ["8690000000415", 5], ["8690000000422", 1], [havlu, 1]] as const;
+    const liste = (id: number, x: { ara?: string } = {}) => b.farkListesi(kisi.mudur, id, SUBE, { suzgec: "bilinmeyen", ...x }, db);
+    const uygulanan = await say(l, 10);
+    const iptal = await say(l, 60, { son: "iptal" });
+    const acik = await say(l, 100, { son: "incelemede" });
+    assert.deepEqual([(await liste(uygulanan)).bilinmeyenHali, (await liste(iptal)).bilinmeyenHali, (await liste(acik)).bilinmeyenHali], ["toplanir", "stoksuz", "acik"]);
+    const once = await liste(iptal);
+    assert.deepEqual([once.taninan, once.bilinmeyenler.map((x) => x.urun)], [undefined, [undefined, undefined, undefined]]);
+
+    await urunAc(1, { barkod: "8690000000408", ad: "Vazo", nitelikler: [{ name: "Renk", value: "Mavi" }] });
+    await urunAc(1, { barkod: "8690000000415", ad: "Eski Tabak", arsivlendiAt: new Date() });
+    for (const id of [uygulanan, iptal]) {
+      const sonra = await liste(id);
+      assert.deepEqual([sonra.taninan, sonra.sayilar.bilinmeyen, sonra.bilinmeyenler.map((x) => [x.barkod, x.sayilan, x.urun])], [2, 3, [["8690000000408", 4, { ad: "Vazo · Mavi", arsiv: false }], ["8690000000415", 5, { ad: "Eski Tabak", arsiv: true }], ["8690000000422", 1, undefined]]]);
+    }
+    assert.deepEqual((await liste(iptal, { ara: "0422" })).bilinmeyenler.map((x) => [x.barkod, x.urun]), [["8690000000422", undefined]]);
+    assert.equal("bilinmeyenHali" in (await b.farkListesi(kisi.mudur, iptal, SUBE, {}, db)), false);
+
+    // Bölüme okutulmuş sayım toplanamaz: yeniden sayılır; deneme sayımı stoğa yazılmamıştır
+    const { id: bolum } = await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "Vitrin" }, db);
+    await b.belgeyiIptalEt(kisi.mudur, acik, "Bölümle sayılacak", db);
+    const bolumlu = await say([["8690000000422", 1], [havlu, 1]], 150, { adlar: bolum });
+    assert.equal((await liste(bolumlu)).bilinmeyenHali, "yazildi");
+    await db.update(s.magazaStokBelgeleri).set({ egitim: true }).where(eq(s.magazaStokBelgeleri.id, uygulanan));
+    assert.equal((await liste(uygulanan)).bilinmeyenHali, "stoksuz");
+
+    const [tr, en] = [onayMetinleri("tr"), onayMetinleri("en")];
+    for (const m of [tr, en]) for (const h of ["toplanir", "yazildi", "stoksuz"] as const) assert.doesNotMatch(m.bilinmeyenAciklama[h], /kendiliğinden|Onaydan önce|automatically|Before approving/, h);
+    assert.match(tr.bilinmeyenAciklama.acik, /Onaydan önce ürünü kataloğa ekleyin.*kendiliğinden eşleşir/);
+    assert.equal(tr.bilinmeyenTaninan(11, 23), "23 barkoddan 11 tanesi artık ürünlerde");
+    assert.equal(en.bilinmeyenTaninan(1, 3), "1 of 3 barcodes is now in the catalogue");
+  });
+
+  test("uygulanmış sayımda ürünsüz kalan barkod ürünü eklenince toplamaya girer; eklenmeyen listede kalır, ikinci toplama bir şey eklemez", async () => {
+    const [havlu] = await urunAc();
+    const [K1, K2, K3] = ["8690000000101", "8690000000118", "8690000000125"];
+    const ilk = await say([[havlu, 5], [K1, 20], [K1, 10], [K2, 3]], 10);
+    const iki = await say([[havlu, 4], [K1, 6], [K3, 7]], 100);
+    const l = [[ilk, "1. bölüm"], [iki, "2. bölüm"]] as const;
+    const bekleyen = (o: Awaited<ReturnType<typeof onizle>>) => o.toplanmayan.map((x) => [x.neden, x.belge, x.barkod, x.adet]);
+    const once = await onizle(l);
+    assert.deepEqual(bekleyen(once), [["barkod", ilk, K1, 30], ["barkod", ilk, K2, 3], ["barkod", iki, K1, 6], ["barkod", iki, K3, 7]]);
+    assert.equal(once.taninan, undefined);
+    const ekran = async () => (await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db)).sayimlar.map((x) => [x.id, x.taninan ?? null, x.bekleyen ?? null]);
+    assert.deepEqual(await ekran(), [[ilk, null, { barkod: 2, adet: 33 }], [iki, null, { barkod: 2, adet: 13 }]]);
+
+    const [vazo] = await urunAc(1, { barkod: K1 });
+    const [tabak] = await urunAc(1, { barkod: K2 });
+    await kasa.ozet();
+    assert.deepEqual(await ekran(), [[ilk, { barkod: 2, adet: 33 }, null], [iki, { barkod: 1, adet: 6 }, { barkod: 1, adet: 7 }]]);
+    const eski = await iz([ilk, iki]);
+    await red(st.toplamayiYaz(kisi.mudur, SUBE, null, girdiOf(l), once.oz, db), T.degisti);
+    // İki ürün artık iki sayımda da var: aynı yer mi diye sorulur
+    const c: Cevap = { ayni: [[ilk, iki, "ayri"]] };
+    assert.deepEqual((await onizle(l)).sorular.ayni, [{ eski: ilk, yeni: iki, ortak: 2 }]);
+    const o = await onizle(l, c);
+    assert.deepEqual(bekleyen(o), [["barkod", iki, K3, 7]]);
+    assert.deepEqual(o.taninan, { barkod: 2, adet: 39 });
+    assert.deepEqual([vazo, tabak, havlu].map((u) => satirOf(o, u)).map((x) => [x?.bolumler.map((y) => y[1]), x?.fark, x?.toplam, x?.grup, x?.taninan]), [[[30, 6], 36, 36, null, 36], [[3], 3, 3, null, 3], [[5, 4], 5, 9, null, undefined]]);
+    await topla(l, c);
+    assert.deepEqual([await hal(vazo), await hal(tabak), await hal(havlu)], ["1. bölüm 30, 2. bölüm 6 = 36", "1. bölüm 3 = 3", "1. bölüm 5, 2. bölüm 4 = 9"]);
+    assert.deepEqual(await iz([ilk, iki], eski.kayit), eski, "eski sayımlar bayt bayt aynı");
+    await red(yaz(l, c), T.degismez);
+
+    // Son barkodun ürünü de gelince yalnız onun farkı yazılır; arada satılan geri gelmez
+    kasa.oyna(null, vazo, Date.now() + 60_000, -2);
+    const [bardak] = await urunAc(1, { barkod: K3 });
+    const son = await onizle(l, c);
+    assert.deepEqual(son.satirlar.filter((x) => x.fark).map((x) => [x.urunId, x.fark]), [[bardak, 7]]);
+  });
+
+  test("barkodu sonradan yazılan ürün: öbür barkoduyla sayılanın üstüne eklenir, sayılmayanda kasanın beklediği düşülür", async () => {
+    const [K1, K2, K3] = ["8690000000200", "8690000000217", "8690000000224"];
+    const [sayilan, sayilmayan, sifirlanan] = await urunAc(3);
+    const [dolgu] = await urunAc();
+    kasa.oyna(null, sayilmayan, dk(1).getTime(), 6);
+    kasa.oyna(null, sifirlanan, dk(1).getTime(), 4);
+    const ilk = await say([[sayilan, 5], [K1, 3], [K2, 7], [dolgu, 1]], 10);
+    // Sayım bittikten sonra çıkan mal bir kez düşer
+    await mal([[sayilmayan, -2]], 50);
+    const iki = await say([[dolgu, 1], [K3, 9]], 100, { sifirla: true });
+    assert.deepEqual([sayilan, sayilmayan, sifirlanan].map((u) => kasa.stok(null, u)), [0, 0, 0], "ikinci sayım okutulmayanı sıfırladı");
+    for (const [u, barkod] of [[sayilan, K1], [sayilmayan, K2], [sifirlanan, K3]] as const) await db.update(s.perakendeUrunler).set({ barkod }).where(eq(s.perakendeUrunler.id, u));
+    await kasa.ozet();
+    await topla([[ilk, "Ön"], [iki, "Arka"]]);
+    assert.deepEqual([await hal(sayilan), await hal(sayilmayan), await hal(sifirlanan)], ["Ön 8 = 8", "Ön 7 = 5", "Arka 9 = 9"]);
+  });
+
+  test("sayım bitmeden çıkan mal sonradan tanınan barkoddan bir kez düşer; metreyle satılan ve kapsamı bilinmeyen eklenmez", async () => {
+    const [K1, K2, K3] = ["8690000000309", "8690000000316", "8690000000323"];
+    const [dolgu] = await urunAc(1, { kategoriYolu: "Mutfak" });
+    const [tasinan, dista] = await urunAc(2, { kategoriYolu: "Banyo", createdAt: dk(-100) });
+    kasa.oyna(null, tasinan, dk(1).getTime(), 10);
+    const ilk = await say([[dolgu, 1], [K1, 10], [K2, 4]], 10);
+    await mal([[tasinan, -3]], 10.5);
+    // Kasanın beklediği, bitiş anındadır: çıkan 3 düşülmüş
+    await db.update(s.magazaStokBelgeSatirlari).set({ beklenen: 7 }).where(and(eq(s.magazaStokBelgeSatirlari.belgeId, ilk), eq(s.magazaStokBelgeSatirlari.urunId, tasinan)));
+    const iki = await say([[dolgu, 1], [K3, 2]], 100, { kategoriler: ["Mutfak"] });
+    await db.update(s.perakendeUrunler).set({ barkod: K1 }).where(eq(s.perakendeUrunler.id, tasinan));
+    await db.update(s.perakendeUrunler).set({ barkod: K3 }).where(eq(s.perakendeUrunler.id, dista));
+    const [kumas] = await urunAc(1, { barkod: K2, satisBirimi: "metre" });
+    const o = await onizle([[ilk, "Ön"], [iki, "Arka"]]);
+    assert.deepEqual(o.toplanmayan.map((x) => [x.urunId, x.neden]).sort(), [[dista, "karisti"], [kumas, "adetsiz"]].sort());
+    await topla([[ilk, "Ön"], [iki, "Arka"]]);
+    assert.equal(kasa.stok(null, tasinan), 7);
+  });
+
   test("arşivdeki ad geri alınır, barkoda benzeyen ad kabul edilmez, ad başkasının bölümüyse o bölüm sayılmış olur", async () => {
     const [havlu] = await urunAc();
     const ilk = await say([[havlu, 5]], 10);

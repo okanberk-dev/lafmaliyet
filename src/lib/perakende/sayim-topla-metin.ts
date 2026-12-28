@@ -42,6 +42,9 @@ export interface SayimToplaMetinleri {
     onceki: (id: number) => string;
     oncekiYazilmadi: (id: number) => string;
     adet: (urun: number, adet: number) => string;
+    /** Ürünsüz okutulan barkodlar: ürünü sonradan eklenenler ve hâlâ bekleyenler */
+    taninan: (barkod: number, adet: number) => string;
+    bekleyen: (barkod: number, adet: number) => string;
     acilis: string;
     kategori: (adlar: string) => string;
     iptal: string;
@@ -73,6 +76,11 @@ export interface SayimToplaMetinleri {
     hesaplaniyor: string;
     gelmedi: string;
     yenidenDene: string;
+    /** Adetlerin yazılacağı yer */
+    yazilacakYer: (yer: string) => string;
+    yerAciklama: string;
+    taninan: (barkod: number, adet: number) => string;
+    taninanSatiri: (adet: number) => string;
     urun: (n: number) => string;
     artan: (n: number, adet: number) => string;
     azalan: (n: number, adet: number) => string;
@@ -162,6 +170,8 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       onceki: (id) => `Seçimler önceki toplamadan (#${id}) geldi. Yeniden toplayınca yalnız farkı yazılır`,
       oncekiYazilmadi: (id) => `Adlar ve seçimler #${id} numaralı toplamadan geldi. O toplama stoğa yazılmadı`,
       adet: (u, a) => `${tr(u)} ürün, ${tr(a)} adet`,
+      taninan: (n, a) => `Ürünü sonradan eklenen ${tr(n)} barkod (${tr(a)} adet) da toplanır`,
+      bekleyen: (n, a) => `${tr(n)} barkod (${tr(a)} adet) hâlâ ürünlerde yok, toplanmaz`,
       acilis: "Açılış sayımı",
       kategori: (adlar) => (adlar ? `Kategori sayımı: ${adlar}` : "Kategori sayımı"),
       iptal: "İptal edilmişti, stoğa hiç yazılmadı",
@@ -202,6 +212,10 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       hesaplaniyor: "Hesaplanıyor",
       gelmedi: "Önizleme gelmedi",
       yenidenDene: "Yeniden dene",
+      yazilacakYer: (yer) => `Yazılacak yer: ${yer}`,
+      yerAciklama: "Yalnız bu yerin stoğu değişir. Bu yere giren ve buradan çıkan mal, transferler dahil, hesaba bir kez katılır",
+      taninan: (n, a) => `Ürünü sayımdan sonra eklenen ${tr(n)} barkod (${tr(a)} adet) bu toplama girdi`,
+      taninanSatiri: (a) => `${tr(a)} adedi sonradan eklenen barkoddan`,
       urun: (n) => `${tr(n)} ürün`,
       artan: (n, a) => `${tr(n)} üründe stok artar (+${tr(a)})`,
       azalan: (n, a) => `${tr(n)} üründe azalır (−${tr(a)})`,
@@ -219,7 +233,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       kural: "Belgesi olmayan hareketleri (kaybolan, yer değiştiren, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün hem satılıp hem iade edildiğini bu hesap göremez; bölümü yeniden saymak düzeltir. Aynı rafı iki kez saydıysanız iki sayıma da aynı adı verin",
       toplanmayan: (n) => `Toplanmayanlar: ${tr(n)}`,
       toplanmamaNedeni: {
-        barkod: "Tanınmayan barkod: hangi ürün olduğu bilinmiyor",
+        barkod: "Tanınmayan barkod: ürünü kataloğa eklenince bu toplamaya kendiliğinden girer",
         kasada_yok: "Kasada karşılığı yok",
         karisti: "Kasa o sayımda farkını hesaplayamamış",
         adetsiz: "Metreyle ya da kiloyla satılıyor",
@@ -319,6 +333,8 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       onceki: (id) => `Your choices come from the last time you added up (#${id}). Adding up again only writes the difference`,
       oncekiYazilmadi: (id) => `The names and choices come from total #${id}. That total was never written to stock`,
       adet: (u, a) => `${urunler(u)}, ${parca(a)}`,
+      taninan: (n, a) => `${cogul(n, "barcode", "barcodes")} (${parca(a)}) added to your products later will be added up too`,
+      bekleyen: (n, a) => `${cogul(n, "barcode is", "barcodes are")} still not in your products (${parca(a)}) and won't be added up`,
       acilis: "Opening count",
       kategori: (adlar) => (adlar ? `Category count: ${adlar}` : "Category count"),
       iptal: "Was cancelled, never written to stock",
@@ -359,6 +375,10 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       hesaplaniyor: "Working it out",
       gelmedi: "The preview didn't load",
       yenidenDene: "Try again",
+      yazilacakYer: (yer) => `Goes into: ${yer}`,
+      yerAciklama: "Only this place's stock changes. Goods that came in or left here, transfers included, are counted once",
+      taninan: (n, a) => `${cogul(n, "barcode", "barcodes")} (${parca(a)}) added to your products after the count ${n === 1 ? "is" : "are"} included`,
+      taninanSatiri: (a) => `${parca(a)} from a barcode added later`,
       urun: (n) => urunler(n),
       artan: (n, a) => `stock goes up for ${en(n)} (+${en(a)})`,
       azalan: (n, a) => `goes down for ${en(n)} (−${en(a)})`,
@@ -376,7 +396,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       kural: "Movements without a document (lost, moved to another place, document entered later), and a product both sold and returned between two counts, can't be seen here; counting the section again corrects them. If you counted the same shelf twice, give both counts the same name",
       toplanmayan: (n) => `Not added up: ${en(n)}`,
       toplanmamaNedeni: {
-        barkod: "Unknown barcode: we don't know which product it is",
+        barkod: "Unknown barcode: once its product is in the catalogue, it is included here automatically",
         kasada_yok: "Not at the till",
         karisti: "The till couldn't work out the difference in that count",
         adetsiz: "Sold by the metre or by weight",

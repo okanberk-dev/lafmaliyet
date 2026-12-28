@@ -227,7 +227,7 @@ describe("bekleyen barkod, veritabanında", { skip: !SERVER_URL && "BEKLEYEN_BAR
     await b.sayimiOnayla(ana, sy, await bakilmisOnay(b, ana, sy, "degistirme", db), db);
     const once = await belgeOku(sy);
     const u = await urunEkle(sube, "8680000000020");
-    assert.deepEqual(u.eslesme, { okutma: 0, belge: 0, urun: 0, kapali: [{ barkod: "8680000000020", belgeId: sy, tur: "sayim" }], kapaliFazla: 0 });
+    assert.deepEqual(u.eslesme, { okutma: 0, belge: 0, urun: 0, kapali: [{ barkod: "8680000000020", belgeId: sy, tur: "sayim" }], kapaliFazla: 0, toplanir: true });
     assert.deepEqual(await belgeOku(sy), once);
     assert.equal((await okutmalar(sy)).filter((x) => x.urunId === null).length, 1);
 
@@ -380,7 +380,7 @@ describe("bekleyen barkod, veritabanında", { skip: !SERVER_URL && "BEKLEYEN_BAR
     const once = await belgeOku(kapali);
     const perde = await urunOku(sube2, "8680000000013");
     const r2 = await k.urunArsivle(ana, sube2, perde.id, false, db);
-    assert.deepEqual(r2.eslesme, { okutma: 0, belge: 0, urun: 0, kapali: [{ barkod: "8680000000013", belgeId: kapali, tur: "sayim" }], kapaliFazla: 0 });
+    assert.deepEqual(r2.eslesme, { okutma: 0, belge: 0, urun: 0, kapali: [{ barkod: "8680000000013", belgeId: kapali, tur: "sayim" }], kapaliFazla: 0, toplanir: true });
     assert.deepEqual(await belgeOku(kapali), once);
     assert.deepEqual(new Set(await urunleri(kapali)), new Set([p.urun.id, null]));
   });

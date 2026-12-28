@@ -32,6 +32,7 @@ export function eslesmeMetinleri(e: EslesmeSonucu | null | undefined, dil: SubeD
         : `${x.barkod} kodu #${x.belgeId} ${KAPALI_TR[x.tur]} okutulmuştu ama belge kapandığı için stoğa girmedi.`,
     );
   if (e.kapaliFazla) out.push(en ? `${cogul(e.kapaliFazla, "more code")} in closed documents didn't go into stock.` : `Kapanmış belgelerde kalan ${s(e.kapaliFazla)} kod daha stoğa girmedi.`);
+  if (e.toplanir) out.push(en ? "Units left in an approved count can be added to stock with “Add up counts” in the counts list." : "Onaylanmış sayımda kalan adetler, sayım listesindeki “Sayımları topla” ile stoğa alınabilir.");
   for (const kod of e.adetsiz ?? [])
     out.push(
       en

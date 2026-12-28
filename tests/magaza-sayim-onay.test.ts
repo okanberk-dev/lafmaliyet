@@ -365,6 +365,33 @@ function listeVerisi(): FarkListesiVerisi {
   };
 }
 
+test("bilinmeyen barkod listesi: ürünü sonradan eklenen adıyla işaretlenir, ona Ürün ekle çıkmaz; açıklama sayımın durumuna göre", () => {
+  const v = listeVerisi();
+  const liste = (bilinmeyenHali: NonNullable<FarkListesiVerisi["bilinmeyenHali"]>): FarkListesiVerisi => ({
+    ...v,
+    satirlar: [],
+    suzgec: "bilinmeyen",
+    sayilar: { ...v.sayilar, bilinmeyen: 3 },
+    toplam: 3,
+    taninan: 2,
+    bilinmeyenHali,
+    bilinmeyenler: [
+      { barkod: "8690000000408", sayilan: 4, okutma: 1, urun: { ad: "Vase", arsiv: false } },
+      { barkod: "8690000000415", sayilan: 5, okutma: 2, urun: { ad: "Old Plate", arsiv: true } },
+      { barkod: "8690000000422", sayilan: 1, okutma: 1 },
+    ],
+  });
+  const ciz = (dil: "tr" | "en", hal: NonNullable<FarkListesiVerisi["bilinmeyenHali"]>) => renderToStaticMarkup(createElement(FarkListesi, { liste: liste(hal), dil, yol: "/panel/magaza/sayim/7", urunEkle: true }));
+  const tr = ciz("tr", "stoksuz");
+  for (const x of ["3 barkoddan 2 tanesi artık ürünlerde", "Artık ürünlerde: Vase", "Arşivdeki ürün: Old Plate", "Bu sayım stoğa yazılmadı"]) assert.ok(tr.includes(x), x);
+  assert.doesNotMatch(tr, /kendiliğinden eşleşir/);
+  assert.deepEqual(tr.match(/data-urun-ekle=""/g)?.length, 1);
+  assert.match(tr, /aria-label="[^"]*8690000000422"/);
+  assert.match(ciz("tr", "acik"), /Onaydan önce ürünü kataloğa ekleyin/);
+  assert.match(ciz("tr", "toplanir"), /Sayımları topla/);
+  assert.match(ciz("en", "toplanir"), /2 of 3 barcodes are now in the catalogue[^]*Now in the catalogue: Vase/);
+});
+
 test("fark listesi: müdürün verisinde değer çizilmez; yöneticininkinde özet, tablo sütunu ve kart satırı şubenin para birimiyle", () => {
   const ciz = (liste: FarkListesiVerisi, para?: { currency: string; yerel: string }) => renderToStaticMarkup(createElement(FarkListesi, { liste, dil: "en", yol: "/panel/magaza/sayim/7", para }));
   const mudur = ciz(listeVerisi());

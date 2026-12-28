@@ -57,7 +57,7 @@ export type SecilmezNedeni = "sayiliyor" | "kasada" | "incelemede" | "onaylandi"
 export type SayimSecimi = { secilir: true; stoksuz: boolean; kategori: boolean } | { secilir: false; neden: SecilmezNedeni };
 
 /** Açık sayım önce kendi yolunda biter; kasanın yanıtı olmayan sayımın o anki stoğu bilinmez */
-export function sayimSecilir(x: AdaySayim): SayimSecimi {
+export function sayimSecilir(x: Omit<AdaySayim, "id">): SayimSecimi {
   if (x.durum === "sayiliyor" || x.durum === "kasada" || x.durum === "incelemede" || x.durum === "onaylandi") return { secilir: false, neden: x.durum };
   if (x.toplama) return { secilir: false, neden: "toplama" };
   if (x.bolumSayimi) return { secilir: false, neden: "bolum" };

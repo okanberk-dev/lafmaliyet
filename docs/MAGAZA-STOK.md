@@ -185,7 +185,7 @@ birimi, arşivden alma, içe aktarma) okutma **aynı işlemde** ona bağlanır; 
 | --- | --- |
 | sayılıyor, taslak | okutma ürüne bağlanır; mal kabulde ve çıkışta Tamamla'nın engeli kalkar |
 | kasada, incelemede | bağlanır; geç okutmanın yolu işler (`bitmisSayimiYenile`): satırlar yeniden kurulur, belge yeni sürümle kasaya döner, kasanın farkı silinir; sınır ya da birim engeli varsa sayım yeniden okutmaya açılır |
-| onaylandı, uygulandı | dokunulmaz; ürünü tanıtan kişiye kodun hangi belgede kaldığı ve stoğa girmediği yazılır |
+| onaylandı, uygulandı | dokunulmaz; ürünü tanıtan kişiye kodun hangi belgede kaldığı ve stoğa girmediği yazılır. Uygulanmış tam ya da kategori sayımındaysa adedi **Sayımları topla** ile stoğa alınır (aşağıda, Önceki sayımları toplama) |
 | iptal, geri çekildi | dokunulmaz, söylenmez |
 
 - Okutmanın yalnız ürünü ve `baglandi_at`'i değişir: adet, an, barkod, kişi, cihaz ve "geç gelen" işareti aynı kalır. Okutma ile
@@ -212,7 +212,11 @@ birimi, arşivden alma, içe aktarma) okutma **aynı işlemde** ona bağlanır; 
   ürüne eşleşti" (şubenin dilinde).
   İşlem geçmişine belge başına bir satır: "Bekleyen okutmalar ürüne eşleşti" ya da "Eşleşen okutmalar yeniden bekliyor". Hiçbir
   cümlede beklenen, stok ve maliyet yoktur. Bekleyen yoksa yanıt ve ekran aynıdır.
-- **Ürün ekle:** belgenin bilinmeyen barkod satırında kataloğu yönetebilen kişiye barkodu dolu yeni ürün formu.
+- **Bitmiş sayımın bilinmeyen barkod listesi** ürünü eklemenin o sayımda ne yapacağını durumuna göre söyler (`BilinmeyenHali`): onaydan önce
+  kendiliğinden eşleşir; onaylanmışsa sayım değişmez, adet Sayımları topla ile ya da yeniden sayarak alınır (toplamada seçilemeyen
+  sayımda yalnız yeniden sayarak); iptal, geri çekilmiş ve deneme sayımında stoğa hiç yazılmamıştır. Ürünü sonradan eklenen
+  barkodun altında "Artık ürünlerde: …" yazar, üstünde kaç barkodun ürünlerde olduğu.
+- **Ürün ekle:** belgenin bilinmeyen barkod satırında (ürünü hâlâ yoksa) kataloğu yönetebilen kişiye barkodu dolu yeni ürün formu.
 - **Kilit sırası** her yolda: şube (paylaşımlı) → (kasanın bildirimi ve geri çekme) bildirim sırası → açık belgeler (kimlik
   sırasıyla) → ürünler → sürümün danışma kilidi. Tanıtma,
   bekleyen olmasa da açık belgeleri ürün satırından önce kilitler: o anda yazılan okutma kaçmaz. Barkodu ve birimi değiştirmeyen
@@ -2169,6 +2173,16 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   bulunan ürünün adedi kalır ve listelenir. Onayda, önizlemede sorulmamış yeni bir soru çıkmaz.
 - **Düzeltme girişi:** ilk seçilen sayımdan sonra seçilen ürünlere "Düzeltme" kaynağıyla mal kabul girildiyse eksik kalan mal mı, yeni gelen mal mı.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
+
+**Sonradan eklenen barkod.** Sayımda ürünsüz okutulmuş barkodun ürünü sayımdan sonra kataloğa eklendiyse adedi, okutulduğu sayımın bölümüne katılır
+(`bekleyenKodlar`; eşleme okutmanınkidir). Eski sayımın satırı ve okutması değişmez. Ürün o sayımda başka barkoduyla da sayılmışsa üstüne eklenir;
+kasanın o sayımda beklediği adet düşülür, sayımda satırı olmayan yeni ürününki 0'dır. Kategori sayımının kapsamında olmayan eski üründe
+beklenen bilinmez: "Toplanmayanlar"da durur. Daha önce toplanmış sayımlar yeniden toplanınca yalnız yeni tanınanların farkı yazılır. Sayım
+satırında kaç barkodun gireceği ve kaçının hâlâ beklediği, önizlemede toplamı ve ürün satırındaki payı yazar.
+
+**Yazılacak yer** önizlemenin en üstünde adıyla yazar ("Yazılacak yer: Mağaza"): yalnız o yerin stoğu değişir. Arada başka yere giden ya da oradan gelen
+transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan sonra tamamlanan belgenin onaydaki yanıtı (§11) ne olursa olsun
+toplama aynı rakamı bulur.
 
 **Toplanmayanlar** nedeniyle listelenir, stokları değişmez: tanınmayan barkod, kasada olmayan ürün, metre ve kilo, barkodu başka ürünle aynı olan, stoğu
 sıfırın altına düşecek ya da bugün eksi olan, okutma saati sayımların sırasına uymayan, deponun bölümüne girişle ya da taşımayla yazılmış mal (sonradan

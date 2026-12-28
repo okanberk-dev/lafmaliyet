@@ -83,7 +83,9 @@ import {
   type OnaySatiri,
   type SayimCihazi,
   type SuzgecSayilari,
+  type BilinmeyenHali,
 } from "@/lib/perakende/sayim-onay";
+import { sayimSecilir } from "@/lib/perakende/sayim-topla";
 import { gerekenIsaretler, isaretKaydi, isaretlerTamam, type BitirNoktalari, type OnayNoktalari, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
 import { yanitBekleyen } from "@/lib/perakende/sayim-belgeleri";
 import { gorunenStokKodu, stokKoduAnahtari, StokKoduEslemesi, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
@@ -756,7 +758,7 @@ export async function tanitilanBarkodlariBagla(
   const b = s.magazaStokBelgeleri;
   const kalan = (
     await tx
-      .select({ belgeId: b.id, tur: b.tur, barkod: sql<string>`${t.barkodNorm}` })
+      .select({ belgeId: b.id, tur: b.tur, barkod: sql<string>`${t.barkodNorm}`, toplanir: sql<boolean>`${b.tur} = 'sayim' and ${b.sayimBolumleri} is null and ${b.egitim} is not true and not ${bolumeOkutulmus(b.id)}` })
       .from(t)
       .innerJoin(b, eq(b.id, t.belgeId))
       .where(and(eq(b.branchId, subeId), inArray(b.durum, [...KAPANAN_DURUMLAR]), isNull(t.urunId), isNotNull(t.barkodNorm)))
@@ -779,9 +781,12 @@ export async function tanitilanBarkodlariBagla(
   const urunler = kodlar.length ? await barkodlariEsle(tx, subeId, kodlar) : null;
   // Kod başına en son belge
   const kapali = new Map<string, EslesmeSonucu["kapali"][number]>();
+  let toplanir = false;
   for (const x of kalan) {
     const u = urunler!.get(x.barkod);
-    if (u && adetleSayilir(u.satisBirimi) && !kapali.has(x.barkod)) kapali.set(x.barkod, { barkod: x.barkod, belgeId: x.belgeId, tur: x.tur as BelgeTuru });
+    if (!u || !adetleSayilir(u.satisBirimi)) continue;
+    toplanir ||= x.toplanir;
+    if (!kapali.has(x.barkod)) kapali.set(x.barkod, { barkod: x.barkod, belgeId: x.belgeId, tur: x.tur as BelgeTuru });
   }
   const adetsiz = bekleyen.flatMap(({ barkod }) => {
     const u = urunler!.get(barkod);
@@ -792,6 +797,7 @@ export async function tanitilanBarkodlariBagla(
     ...r,
     kapali: [...kapali.values()].slice(0, KAPALI_KOD_EN_COK),
     kapaliFazla: Math.max(0, kapali.size - KAPALI_KOD_EN_COK),
+    ...(toplanir ? { toplanir: true as const } : {}),
     ...(adetsiz.length ? { adetsiz: adetsiz.slice(0, KAPALI_KOD_EN_COK), adetsizFazla: Math.max(0, adetsiz.length - KAPALI_KOD_EN_COK) } : {}),
   };
 }
@@ -1497,6 +1503,20 @@ async function bilinmeyenSayisi(tx: Exec, belgeId: number): Promise<number> {
     .from(t)
     .where(and(eq(t.belgeId, belgeId), isNull(t.urunId), isNull(t.geriAlinan), sql`not exists (select 1 from ${t} g where g.geri_alinan = ${t.id})`));
   return Number(r?.n ?? 0);
+}
+
+/** Okutması bölüme yazılmış sayım, önceki sayımların toplamasında seçilmez (`sayimSecilir`) */
+const bolumeOkutulmus = (belgeId: SQL | typeof s.magazaStokBelgeleri.id) =>
+  sql<boolean>`exists (select 1 from magaza_stok_okutmalari bo where bo.belge_id = ${belgeId} and bo.bolum_id is not null and bo.geri_alinan is null and not exists (select 1 from magaza_stok_okutmalari g where g.geri_alinan = bo.id))`;
+
+/** Bilinmeyen barkodun ürününü şimdi eklemek bu sayımda ne yapar */
+async function bilinmeyenHaliOku(db: Exec, b: Belge): Promise<BilinmeyenHali> {
+  const durum = b.durum as BelgeDurumu;
+  if (durum === "iptal" || durum === "geri_cekildi") return "stoksuz";
+  if (!(KAPANAN_DURUMLAR as readonly string[]).includes(durum)) return "acik";
+  if (b.egitim) return "stoksuz";
+  const [{ bolumlu }] = (await db.execute(sql`select ${bolumeOkutulmus(sql`${b.id}::int`)} as bolumlu`)) as unknown as { bolumlu: boolean }[];
+  return sayimSecilir({ durum: "uygulandi", kapsam: b.kapsam, egitim: false, yanit: true, bolumSayimi: !!b.sayimBolumleri, toplama: toplamaMi(b), bolumlu }).secilir ? "toplanir" : "yazildi";
 }
 
 /** Belgenin ürüne bağlanmamış barkodları, toplam adet ve okutmayla; geri alınıp sıfırlanan barkod listede yok */
@@ -2957,8 +2977,11 @@ export interface FarkListesi {
   /** Süzgeç ve aramayla eşleşen satır (sayfalamadan önce) */
   toplam: number;
   satirlar: FarkSatiri[];
-  /** Bilinmeyen barkod süzgecinin satırları: barkod, sayılan, okutma */
-  bilinmeyenler: { barkod: string; sayilan: number; okutma: number }[];
+  /** Bilinmeyen barkod süzgecinin satırları: barkod, sayılan, okutma; ürünü sonradan kataloğa eklendiyse o ürün */
+  bilinmeyenler: { barkod: string; sayilan: number; okutma: number; urun?: { ad: string; arsiv: boolean } }[];
+  /** O süzgeçte: ürünü eklemek bu sayımda ne yapar, kaç barkodun ürünü artık katalogda (aramadan bağımsız) */
+  bilinmeyenHali?: BilinmeyenHali;
+  taninan?: number;
   /** İncelemedeki sayımda onayla sıfırlanacak bölümler (süzgeçten bağımsız); yoksa anahtar yok */
   bosalacakBolumler?: { ad: string; urun: number; adet: number }[];
   /** İncelemedeki sayımda onaylamadan önce bakılacaklar (süzgeçten bağımsız); yoksa anahtar yok */
@@ -3070,7 +3093,22 @@ export async function farkListesi(
   if (suzgec === "bilinmeyen") {
     const aranan = ara.toLocaleLowerCase("en");
     const liste = aranan ? bilinmeyenler.filter((x) => x.barkod.toLocaleLowerCase("en").includes(aranan)) : bilinmeyenler;
-    return { ...ortak, toplam: liste.length, satirlar: [], bilinmeyenler: liste.slice((sayfa - 1) * boy, sayfa * boy) };
+    const eslesen = await barkodlariEsle(db, subeId, bilinmeyenler.map((x) => x.barkod));
+    const gorunen = liste.slice((sayfa - 1) * boy, sayfa * boy);
+    const idler = [...new Set(gorunen.flatMap((x) => eslesen.get(x.barkod)?.id ?? []))];
+    const adlar = new Map(idler.length ? (await db.select({ id: u.id, ad: u.ad, nitelikler: u.nitelikler }).from(u).where(inArray(u.id, idler))).map((x) => [x.id, [x.ad, niteliklerOzeti(x.nitelikler)].filter(Boolean).join(" · ")]) : []);
+    const taninan = bilinmeyenler.filter((x) => eslesen.has(x.barkod)).length;
+    return {
+      ...ortak,
+      toplam: liste.length,
+      satirlar: [],
+      bilinmeyenHali: await bilinmeyenHaliOku(db, b),
+      ...(taninan ? { taninan } : {}),
+      bilinmeyenler: gorunen.map((x) => {
+        const e = eslesen.get(x.barkod);
+        return { ...x, ...(e ? { urun: { ad: adlar.get(e.id) ?? "", arsiv: !!e.arsivlendiAt } } : {}) };
+      }),
+    };
   }
   const kosul: (SQL | undefined)[] = [eq(sr.belgeId, b.id)];
   if (suzgec === "fark" && farkliUrunler) kosul.push(sql`${sr.urunId} = any(${`{${farkliUrunler.join(",")}}`}::int[])`);

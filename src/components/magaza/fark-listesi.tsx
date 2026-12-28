@@ -57,7 +57,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
   const sayfaSayisi = Math.max(1, Math.ceil(liste.toplam / liste.boy));
   const bas = liste.toplam ? (liste.sayfa - 1) * liste.boy + 1 : 0;
   const son = Math.min(liste.toplam, liste.sayfa * liste.boy);
-  const aciklama = om.suzgecAciklama[liste.suzgec];
+  const aciklama = liste.bilinmeyenHali ? om.bilinmeyenAciklama[liste.bilinmeyenHali] : om.suzgecAciklama[liste.suzgec];
   const suzgecler = FARK_SUZGECLERI.filter((x) => x === "hepsi" || x === liste.suzgec || (liste.sayilar[x] ?? 0) > 0);
 
   return (
@@ -105,7 +105,16 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
           </Link>
         ))}
       </nav>
-      {aciklama ? <p className="text-sm text-ink-mute">{aciklama}</p> : null}
+      {aciklama ? (
+        <p className="text-sm text-ink-mute" data-suzgec-aciklamasi={liste.bilinmeyenHali}>
+          {aciklama}
+        </p>
+      ) : null}
+      {liste.taninan ? (
+        <p className="text-sm font-medium text-ink" data-taninan-barkodlar={liste.taninan}>
+          {om.bilinmeyenTaninan(liste.taninan, liste.sayilar.bilinmeyen ?? 0)}
+        </p>
+      ) : null}
 
       <form action={yol} method="get" className="flex flex-wrap items-end gap-2" role="search" data-fark-arama="">
         {liste.suzgec !== "hepsi" ? <input type="hidden" name="suzgec" value={liste.suzgec} /> : null}
@@ -307,11 +316,18 @@ function Bilinmeyenler({ liste, om, s, ekleDili }: { liste: FarkListesiVerisi; o
     <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-bilinmeyenler="">
       {liste.bilinmeyenler.map((x) => (
         <li key={x.barkod} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-          <span className="min-w-0 flex-1 font-medium break-all text-ink">{x.barkod}</span>
+          <span className="min-w-0 flex-1 basis-40">
+            <span className="block font-medium break-all text-ink">{x.barkod}</span>
+            {x.urun ? (
+              <span className="block text-[13px] text-ink-soft [overflow-wrap:anywhere]" data-artik-urunlerde="">
+                {om.bilinmeyenUrunu(x.urun.ad, x.urun.arsiv)}
+              </span>
+            ) : null}
+          </span>
           <span className="shrink-0 text-ink-mute tabular-nums">
             {om.sayilan}: {s(x.sayilan)} · {om.okutma}: {s(x.okutma)}
           </span>
-          {ekleDili ? <UrunEkleBaglantisi barkod={x.barkod} dil={ekleDili} /> : null}
+          {ekleDili && !x.urun ? <UrunEkleBaglantisi barkod={x.barkod} dil={ekleDili} /> : null}
         </li>
       ))}
     </ul>
