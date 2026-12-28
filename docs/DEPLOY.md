@@ -136,14 +136,19 @@ sonra derlemenin içindeki sürücüye de bakılır (CI'da "Yayın paketi" adım
 `✗ Derlemede düzeltilmemiş veritabanı sürücüsü var …` çıkarsa saklanan derleme önbelleği eskidir: Vercel'de Redeploy
 penceresinde "Use existing Build Cache" kapatılır, yerelde `.next` silinir.
 
+Düzeltmeyi geri alan PR tek başına yetmez: saklanan `node_modules`'te düzeltilmiş dosyalar kalır (npm "up to date" der).
+Birleştikten sonra Vercel'de önbelleksiz yeniden yayınlanır (Redeploy, "Use existing Build Cache" kapalı), yerelde
+`npm ci` çalıştırılır. Instant Rollback eski derlemeyi olduğu gibi açtığı için bundan etkilenmez.
+
 Sürücüyü bir gün güncellemek: `package.json`'da yeni tam sürüm yazılıp düz `npm install` çalıştırılınca kurulum
 `✗ Veritabanı sürücüsünün düzeltmesi postgres 3.4.9 için yazıldı, kurulu olan …` diye durur; bu beklenir.
 
-1. Yeni sürüm kusuru kendisi düzeltmiş mi: `package.json`'daki `postinstall` satırı bu deneme için silinir, `npm install`
+1. Yeni sürüm kusuru kendisi düzeltmiş mi: `package.json`'daki `postinstall` satırı ve `scripts/predeploy.ts`'teki
+   `surucuHatasi()` denetimi (kalırsa testlerden biri yalnız sürüm numarası yüzünden düşer) bu deneme için silinir, `npm install`
    ve `npx tsx --test tests/surucu-kopma.test.ts` çalıştırılır. Geçerse düzeltmeye gerek kalmamıştır: betik,
    `postinstall`, `build`'in sonundaki denetim, `scripts/predeploy.ts` ve `scripts/ci/paket-denetimi.ts`'teki çağrılar
    ve `tests/surucu-yamasi.test.ts` kaldırılır. (3.4.12'de kusur duruyor; 4.x baştan yazıldı, ayrıca denenmeli.)
-2. Düşerse betikteki parçalar yeni sürümün metnine göre gözden geçirilir, `SURUM` değiştirilir, `postinstall` geri konur.
+2. Düşerse betikteki parçalar yeni sürümün metnine göre gözden geçirilir, `SURUM` değiştirilir, silinen iki satır geri konur.
 3. İki durumda da `npm test` ve veritabanı testleri (`npm run test:db`) geçmeden birleştirilmez.
 
 **Önizlemeler ve migration.** `DATABASE_URL` hem Production hem Preview ortamında aynı veritabanını gösteriyor:

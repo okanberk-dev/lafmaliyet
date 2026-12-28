@@ -11,6 +11,7 @@ import { createRequire } from "node:module";
 import { after, afterEach, before, describe, mock, test } from "node:test";
 
 import { sql } from "drizzle-orm";
+import postgres from "postgres";
 
 import { createDb, type DB } from "../src/server/db";
 import { connectionErrorCode } from "../src/server/db/retry";
@@ -354,6 +355,21 @@ describe("işin ortasında kopan ve sözsüz kapanan bağlantı", () => {
     await sonucu("kopuştan sonra end()", 2_000, db2.$client.end());
   });
 
+  test("birden çok sunuculu adres: açılan bağlantının ilk işi sürerken koparsa iş düşer, asılı kalmaz ve boş sonuçla geçmiş sayılmaz", async () => {
+    await kur();
+    pg.sessiz();
+    const { port } = new URL(pg.url);
+    const ikili = postgres(pg.url, { host: ["127.0.0.1", "127.0.0.1"], port: [Number(port), Number(port)], max: 1, fetch_types: false, onnotice: () => {} } as postgres.Options<Record<string, never>>);
+    const is = hatasi("ilk iş", 3_000, ikili.unsafe("insert into t values ('iki-sunuculu')"));
+    await olana(() => pg.yanitsiz() > 0);
+    pg.kesReddet(KOTA);
+    assert.equal((await is).kod, "CONNECTION_CLOSED");
+    pg.kabul();
+    await sonucu("sonraki iş", 3_000, ikili.unsafe("select 1"));
+    assert.equal(ulasan("iki-sunuculu"), 1);
+    await ikili.end({ timeout: 0 });
+  });
+
   test("dinlemeyen sunucu (ECONNREFUSED) uzun sürerse bir iş dakikalarca sıra beklemez: denemeler arası en çok 5 saniye", async () => {
     await kur();
     const { backoff } = createDb(pg.url, 1).$client.options as unknown as { backoff: (n: number) => number };
@@ -479,6 +495,17 @@ test("yedek: bağlantı ortada koparsa ROLLBACK gönderilmez ve yedek hemen dü�
     const sahte = { reserve: async () => ayrilan } as unknown as Parameters<typeof backupLines>[0];
     assert.equal((await hatasi("yedek", 1_000, backupLines(sahte, secenek).next())).e, kopuk);
     assert.deepEqual(giden.map((q) => q.trim().split(/\s/)[0]), ["BEGIN", "SELECT"]);
+    // Başlık, tablo başlığı ya da bir satır okuyana verildikten sonraki sorguda kopsa da kural aynı
+    const sutun = { name: "ad", type: "text", nullable: "YES", def: null };
+    for (const [satir, verilen] of [[1, []], [2, [[sutun]]], [3, [[sutun], [{ j: "{}" }]]]] as [number, object[][]][]) {
+      const giden: string[] = [];
+      const yanitlar: object[][] = [[], [{ exists: false }], [{ name: "ornek" }, { name: "ornek2" }], ...verilen];
+      const yari = { unsafe: async (q: string) => (giden.push(q), yanitlar.shift() ?? Promise.reject(kopuk)), release: () => giden.push("havuza") };
+      const satirlar = backupLines({ reserve: async () => yari } as unknown as Parameters<typeof backupLines>[0], secenek);
+      for (let i = 0; i < satir; i++) assert.equal((await satirlar.next()).done, false);
+      assert.equal((await hatasi(`${satir}. satırdan sonra`, 1_000, satirlar.next())).e, kopuk);
+      assert.deepEqual(giden.filter((q) => /rollback|havuza/i.test(q)), [], `${satir}. satırdan sonra`);
+    }
 
     // Sorgu uçuştayken kopar, sonra reddedilir
     pg.sessiz();

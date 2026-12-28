@@ -70,7 +70,7 @@ test("package.json ve kilit dosyası tam bu sürümü ister; düzeltme kurulumun
   assert.equal(pkg.scripts.postinstall, "node scripts/surucu-yamasi.mjs");
   assert.equal(pkg.scripts.build, "tsx scripts/predeploy.ts && next build && node scripts/surucu-yamasi.mjs --derleme");
   // CI `next build`i predeploy'suz koşar: derlemenin denetimi "Yayın paketi" adımında
-  assert.match(oku("scripts/ci/paket-denetimi.ts"), /derlemeHatasi\(join\(root, "\.next"\)\)/);
+  assert.match(oku("scripts/ci/paket-denetimi.ts"), /const surucu = derlemeHatasi\(join\(root, "\.next"\)\);\n[^\n]+\nprocess\.exit\(missing \|\| surucu \? 1 : 0\);\n$/);
   // Yalnız Node'un kendi modülleri: --omit=dev kurulumda da çalışır
   for (const [, modul] of oku("scripts/surucu-yamasi.mjs").matchAll(/^import .* from "([^"]+)";$/gm)) assert.match(modul, /^node:/);
 });
@@ -115,6 +115,8 @@ test("saklanan node_modules (Vercel): eski bir düzeltmeyle kalan ya da yarım k
   assert.match(surucuHatasi(kok) ?? "", /düzeltilmemiş/);
   assert.deepEqual(surucuyuYamala(kok), { sorun: null, yazilan: 2, dosya: 4 });
   assert.deepEqual(icerik(paket), dogru);
+  // Yarıda kesilen kurulum düzeltilmiş dosyayı aslı saklanmadan bırakmaz: önce aslı yazılır
+  assert.match(oku("scripts/surucu-yamasi.mjs"), /yerineYaz\(`\$\{yol\}\.asil`, asil\);\s+yerineYaz\(yol, yeni\);/);
   // npm aynı klasöre paketi yeniden indirdi, `.asil` kaldı: yeni dosya aslın kendisidir
   copyFileSync(join(paket, `${DOSYALAR[2]}.asil`), join(paket, DOSYALAR[2]));
   assert.equal(surucuyuYamala(kok).yazilan, 1);
@@ -127,6 +129,9 @@ test("başka bir paketin altındaki ikinci sürücü de düzeltilir; bağlantıl
   const kopyalar = [join(nm, "postgres"), join(nm, "bir-paket", "node_modules", "postgres"), join(nm, "@kapsam", "paket", "node_modules", "postgres")];
   for (const k of kopyalar) asilPaket(k);
   symlinkSync(kok, join(nm, "kendisi"), "junction");
+  // Adı "postgres" ile biten kapsamlı paket (@vercel/postgres) sürücü değildir
+  mkdirSync(join(nm, "@kapsam", "postgres"), { recursive: true });
+  writeFileSync(join(nm, "@kapsam", "postgres", "package.json"), JSON.stringify({ name: "@kapsam/postgres", version: "0.10.0" }));
   assert.deepEqual(surucuKlasorleri(kok).sort(), [...kopyalar].sort());
   assert.match(surucuHatasi(kok) ?? "", /düzeltilmemiş/);
   assert.deepEqual(surucuyuYamala(kok), { sorun: null, yazilan: 12, dosya: 12 });

@@ -15,9 +15,13 @@
 // Kurulum betikleri kapalıysa (--ignore-scripts) düzeltme uygulanmaz: canlı derleme (scripts/predeploy.ts) ve testler bunu
 // söyleyip durur. `--derleme`: `next build`in çıktısındaki sürücünün düzeltilmiş olduğuna bakar (package.json › build);
 // derlemenin saklanan önbelleği eski sürücüyle doldurulmuş olabilir.
+//
+// Düzeltilmeyen iki kusur daha bilinir, panel ikisini de kullanmaz: bağlantı koparken süren COPY FROM STDIN (`final` yeni
+// bağlantıya kalır, sıradaki iş onu bitmiş gösterir) ve cursor (`PortalSuspended` yeni bağlantıya yazar, başka işlerin yanıtını
+// kaydırabilir). Biri kullanılacaksa önce burada düzeltilir.
 
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Düzeltmenin yazıldığı sürüm; package.json ve kilit dosyası da tam bunu ister */
@@ -63,6 +67,16 @@ export const PARCALAR = {
       if (!reserve)
         return
     }
+`,
+    ],
+    // Birden çok sunuculu adres: sıradaki sunucu yalnız bağlantı açılamadığında denenir. İşi gönderilmiş bağlantının kopması
+    // sayılmaz (iş düşmüyor, aşağıdaki `query = null` ile hiç sonuçlanmadan unutuluyordu)
+    [
+      `    if (connection.queue === queues.connecting && options.host[retries + 1])
+      return
+`,
+      `    if (initial && connection.queue === queues.connecting && options.host[retries + 1])
+      return
 `,
     ],
     // Sözsüz kapanan açılış (arkası kapalı geçit): iş gönderilmedi, kısa kesintide beklenir. Havuzun ilk sözsüz kapanışından
@@ -233,7 +247,7 @@ export function surucuKlasorleri(kok) {
     if (!existsSync(nm)) return;
     for (const e of readdirSync(nm, { withFileTypes: true })) {
       const yol = join(nm, e.name);
-      if (e.name === "postgres" && existsSync(join(yol, "package.json"))) bulunan.push(yol);
+      if (e.name === "postgres" && basename(nm) === "node_modules" && existsSync(join(yol, "package.json"))) bulunan.push(yol);
       // Bağlantı izlenmez: başka bir klasörü (belki bu klasörün kendisini) gösterir
       if (!e.isDirectory() || e.name.startsWith(".")) continue;
       if (e.name.startsWith("@")) gez(yol);
