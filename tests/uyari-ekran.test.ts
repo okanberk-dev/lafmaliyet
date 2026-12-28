@@ -562,5 +562,5 @@ test("hata ekranının son cümlesi role göre: yönetici Kopyala'yla geliştiri
   const cik = uyariBaglami("admin", null);
   assert.match(yaz("en")(), /If it happens again, tap Copy and send it to the developer\./);
   cik();
-  assert.match(yaz("en")(), /If it happens again, show this screen to your manager\./);
+  assert.match(yaz("en")(), /If it happens again, show this screen to your admin\./);
 });

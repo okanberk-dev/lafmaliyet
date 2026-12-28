@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { afterEach, before, test } from "node:test";
 
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { toast } from "sonner";
 
@@ -141,7 +140,7 @@ test("hatasını kendi satırında gösteren ekran: atılan eylem de sonuç olur
   const gitmeyen = await eylemSonucu(kopan, "kayit");
   assert.ok(!gitmeyen.ok && /^Kaydedilmedi: .*\(P-201\)$/.test(gitmeyen.error));
   // Satırın altında Kopyala; kodsuz satırda yok
-  const ciz = (metin: string) => renderToStaticMarkup(createElement(Uyari, { ton: "bad", alert: true, children: metin }));
+  const ciz = (metin: string) => renderToStaticMarkup(Uyari({ ton: "bad", alert: true, children: metin }));
   assert.match(ciz(yazan.error), /role="alert"[^]*\(P-202\)[^]*data-kopyala/);
   assert.doesNotMatch(ciz("Sayılacak bölüm seçin"), /data-kopyala/);
 });

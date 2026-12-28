@@ -279,7 +279,7 @@ export const kitMetin = katalog("kit", {
       baslik: "This screen couldn’t open",
       metin: "Something failed inside the panel; your saved data is safe. Try again.",
       yineOlursa: {
-        kisi: "If it happens again, show this screen to your manager.",
+        kisi: "If it happens again, show this screen to your admin.",
         yonetici: "If it happens again, tap Copy and send it to the developer.",
       },
       otomatik: "The screen will try again by itself in 10 seconds.",
