@@ -584,7 +584,7 @@ export async function restoreBackup(sql: postgres.Sql, backup: ParsedBackup, opt
     if (e instanceof RestoreError) throw e;
     if (onayda && connectionErrorCode(e) !== null) {
       throw new RestoreError(
-        `Bağlantı son onay (COMMIT) sırasında koptu, geri yüklemenin sonucu bilinmiyor: hedefin işlem geçmişinde "Yedekten geri yüklendi" yazıyorsa tamamlandı, yazmıyorsa hedef değişmedi (${(e as Error).message})`,
+        `Bağlantı son onay (COMMIT) sırasında koptu, geri yüklemenin sonucu bilinmiyor: hedefin işlem geçmişinde bu denemenin saatiyle "Yedekten geri yüklendi" yazıyorsa tamamlandı, yazmıyorsa hedef değişmedi (${(e as Error).message})`,
         { cause: e },
       );
     }

@@ -166,7 +166,7 @@ DATABASE_URL="<neon unpooled adresi>" npm run db:restore -- <dosya.json.gz> --si
    o andan başlatır, işlem geçmişine **Yedekten geri yüklendi** yazar. Herhangi bir adım hata verirse ya da bir sayı
    tutmazsa her şey geri alınır, hedef olduğu gibi kalır (`Geri yükleme geri alındı, hedef değişmedi: …`; ardından
    Postgres'in kendi iletisi). Bağlantı tam son onay sırasında koparsa sonuç bilinemez, betik bunu söyler: hedefin işlem
-   geçmişinde **Yedekten geri yüklendi** varsa geri yükleme tamamdır, yoksa hedef değişmemiştir.
+   geçmişinde bu denemenin saatiyle **Yedekten geri yüklendi** varsa geri yükleme tamamdır, yoksa hedef değişmemiştir.
 4. Özeti yazar:
 
 ```

@@ -499,7 +499,7 @@ describe("geri yükleme provası (gerçek veritabanı)", { skip: ADMIN_URL ? fal
     const once = await wholeFingerprint(sqlB);
     await assert.rejects(yukle("ortada"), (e: Error) => e instanceof RestoreError && /^Geri yükleme geri alındı, hedef değişmedi: write CONNECTION_CLOSED$/.test(e.message));
     assert.equal(await wholeFingerprint(sqlB), once);
-    await assert.rejects(yukle("sonda"), (e: Error) => e instanceof RestoreError && /^Bağlantı son onay \(COMMIT\) sırasında koptu, geri yüklemenin sonucu bilinmiyor: .*Yedekten geri yüklendi/.test(e.message));
+    await assert.rejects(yukle("sonda"), (e: Error) => e instanceof RestoreError && /^Bağlantı son onay \(COMMIT\) sırasında koptu, geri yüklemenin sonucu bilinmiyor: .*bu denemenin saatiyle "Yedekten geri yüklendi"/.test(e.message));
     assert.notEqual(await wholeFingerprint(sqlB), once, "bu örnekte yazıldı");
   });
 
