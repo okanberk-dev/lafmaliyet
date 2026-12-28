@@ -61,6 +61,7 @@ interface Sayfa {
   fill(s: string, v: string): Promise<void>;
   inputValue(s: string): Promise<string>;
   isChecked(s: string): Promise<boolean>;
+  keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; press(k: string): Promise<void> };
   setViewportSize(o: { width: number; height: number }): Promise<void>;
   screenshot(o: Record<string, unknown>): Promise<unknown>;
   addInitScript(betik: string): Promise<void>;

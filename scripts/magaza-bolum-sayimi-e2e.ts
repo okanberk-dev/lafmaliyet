@@ -206,13 +206,26 @@ const bosKuyruk = (s: Sayfa) =>
     "kuyruk boşalmadı",
   );
 const birak = (s: Sayfa) => s.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+/**
+ * Sayfaya gelen son `n` tuşun ortalama ve en uzun aralığı (ms). Yüklü makinede tuşlar okuyucu hızının altına düşerse sayfa onları haklı
+ * olarak okutma saymaz (src/lib/barkod/algilayici.ts › ARALIK_UST_MS, KOPMA_MS): düşen denemede suçun kimde olduğu buradan okunur
+ */
+const tusAraligi = (s: Sayfa, n: number) =>
+  s.evaluate((k) => {
+    const l = ((window as unknown as { __tuslar?: number[] }).__tuslar ?? []).slice(-k);
+    const ara = l.slice(1).map((x, i) => x - l[i]);
+    return { ortalama: Math.round(ara.reduce((x, y) => x + y, 0) / Math.max(1, ara.length)), uzun: Math.round(Math.max(0, ...ara)) };
+  }, n);
 /** Okuyucu gibi: karakterler ve Enter; satır çizilene kadar */
 async function okut(s: Sayfa, kod: string, kez = 1): Promise<void> {
   for (let i = 0; i < kez; i++) {
     const once = await s.evaluate(() => window.__sayimCizim?.length ?? 0);
     await s.keyboard.type(kod, { delay: 4 });
     await s.keyboard.press("Enter");
-    await s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, once, { timeout: 10_000 });
+    const cizildi = await s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, once, { timeout: 10_000 }).then(() => true, () => false);
+    const { ortalama, uzun } = await tusAraligi(s, kod.length);
+    if (uzun >= 100 || ortalama > 35) console.log(`  ! tuşlar okuyucudan yavaş geldi (ortalama ${ortalama} ms, en uzun ${uzun} ms): makine yüklü, ${kod} bölünmüş ya da sayılmamış olabilir`);
+    if (!cizildi) throw new Error(`okutma çizilmedi: ${kod}, ${i + 1}. kez (tuş aralığı ortalama ${ortalama} ms, en uzun ${uzun} ms)`);
   }
 }
 async function duzen(s: Sayfa, ad: string, alan: string, turkce = false): Promise<void> {
@@ -292,7 +305,7 @@ async function main() {
     await baglam.addCookies([{ name: session.SESSION_COOKIE, value: await session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv }), url: guvenli ? BASE.replace(/^http:/, "https:") : BASE, httpOnly: true, secure: guvenli, sameSite: "Lax" }]);
     const s = await baglam.newPage();
     s.on("pageerror", (e) => hatalar.push(`sayfa hatası (${k.name}): ${e.message}`));
-    await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; (${sahteKamera.toString()})();`);
+    await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; window.__tuslar = []; addEventListener("keydown", (e) => { if (e.key.length === 1) window.__tuslar.push(e.timeStamp); }, true); (${sahteKamera.toString()})();`);
     return { s, baglam };
   };
   const ekran = async (s: Sayfa, ad: string) => {

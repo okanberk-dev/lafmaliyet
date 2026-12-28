@@ -120,13 +120,15 @@ describe("toplama ve bölüm sayımı, rastgele yerlerde", { skip: !SERVER_URL &
     return say;
   }
 
+  // Tohumlar bilerek seçildi: bozulan kuralı yakalarlar. 1: arşivlenen bölüm, 2: geç gelen "uygulandı", 14: bölümsüz tam sayımdan eski
+  // adet; depoda 15: çıkan malın bölüme geri gelmesi
   test("mağaza: kesin denen tutar, doğru stok sorulmadan bozulmaz, hiçbir toplama asılı kalmaz", async () => {
-    const say = await hepsi([1, 2, 3, 4, 5, 6], { alan: 3 });
+    const say = await hepsi([1, 2, 3, 4, 5, 14], { alan: 3 });
     // Söz ancak bunlar yaşandıysa sınanmıştır
     for (const k of ["kesin", "kesin değil", "toplama", "geç uygulanan toplama", "arşivlenen bölüm", "bölümsüz tam sayım", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
   });
   test("depo: kesin denen tutar, doğru stok sorulmadan bozulmaz, hiçbir toplama asılı kalmaz", async () => {
-    const say = await hepsi([1, 2, 3, 4], { alan: 3, depo: true });
+    const say = await hepsi([1, 2, 3, 15], { alan: 3, depo: true });
     for (const k of ["kesin", "kesin değil", "toplama", "arşivlenen bölüm", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
   });
 });
