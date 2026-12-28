@@ -298,7 +298,7 @@ test("kaynak: çekme aynayı ve işareti kopyayla aynı işlemde, menü kilidi a
   assert.match(apply, /if \(list\.branchPrices\) \{\s*await writeBranchPrices\([^;]*\);\s*await mirrorSiteBranchPrices\(tx, list\.branchPrices, at\);\s*\}/);
   // Yazımın yanıtı: şube fiyatı yalnız kendi kalemini ve şubesini, kalem yanıtı adını ve kategorisini
   const replaceRows = sync.slice(sync.indexOf("export async function replaceBranchRows"), sync.indexOf("export async function patchMenuState"));
-  assert.match(replaceRows, /await mirrorSiteBranchPrices\(tx, next, new Date\(\), \{ siteMenuId: id, branch \}\);/);
+  assert.match(replaceRows, /await mirrorSiteBranchPrices\(tx, next, new Date\(\), \{ siteMenuId: id, branch, iptal \}\);/);
   const replaceItem = sync.slice(sync.indexOf("export async function replaceSnapshotItem"), sync.indexOf("export async function notePing"));
   assert.ok(replaceItem.indexOf("if (!snapshot.at) return;") < replaceItem.indexOf("await mirrorSiteNames(tx, [item], at);"));
   assert.match(replaceItem, /await touchSiteCopy\(tx, siteKopyaFarki\(/);
@@ -320,7 +320,7 @@ test("kaynak: çekme aynayı ve işareti kopyayla aynı işlemde, menü kilidi a
   assert.match(replaceRows, /await advanceSiteClock\(tx, new Date\(newest\)\.toISOString\(\)\);/);
   assert.match(read("src/server/site-menu/rename.ts"), /await replaceSnapshotItem\(tx, item\);\s*\/\/[^\n]*\n\s*await advanceSiteClock\(tx, item\.updatedAt, item\);/);
   assert.match(read("src/server/site-menu/push.ts"), /await advanceSiteClock\(tx, item\.updatedAt, item\);/);
-  assert.match(store, /await replaceBranchRows\(tx, id, branch, rows \?\? fallback\(\), rows !== null\);/);
+  assert.match(store, /await replaceBranchRows\(tx, id, branch, rows \?\? fallback\(\), rows !== null, iptal\);/);
   // Kalemin bağlanması (syncSaleItems) kopyadaki satırlarını aynı işlemde aynalar: hem bağ alan hem açılan bağlı kalem
   const syncItems = sale.slice(sale.indexOf("export async function syncSaleItems"));
   assert.equal(syncItems.split("await mirrorBoundItemPrices(tx, ").length - 1, 2);

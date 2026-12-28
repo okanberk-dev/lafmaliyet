@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.188.1 (28 Aralık 2026)
+
+- İptal ettiğiniz ileri tarihli Marina fiyatı, ürünün tek planı olsa da artık hemen silinir; önceden panel siteyi baştan okuyana kadar saati gelince kasada satılabiliyordu.
+- Son toplu fiyat değişikliğini "Geri al" deyince, site bağlantısı kaldırılmış üründe Tuzla'nın önceden planlanmış fiyatı da geri gelir; önceden eski ürün fiyatına düşüyordu.
+
 ## 0.188.0 (28 Aralık 2026)
 
 - Tuzla'ya ileri tarihli yazılan fiyat, menüsünü yalnız panelden alan kasaya önceden bildirilir ve tam saatinde geçer; o sırada siteye ulaşılamasa da kasa yeni fiyatla satar.

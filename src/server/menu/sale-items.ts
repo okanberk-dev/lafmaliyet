@@ -378,7 +378,8 @@ async function memberBranches(tx: Pick<Tx, "select">, saleItemIds: readonly numb
  * sitenin listesinde artık olmayan (iptal edilmiş) satır anı geçmiş olsa da silinir; aynı değer yazılmaz. Panelin satırı
  * (`source = 'panel'`) hiçbir yolda ezilmez ve silinmez: aynı anda panel satırı varsa sitenin satırı bir milisaniye
  * sonrasına yazılır (bağlı kalemin okuyucusu yalnız sitenin satırlarını okur; panel satırı Fiyatlar › Geçmiş'te kalır).
- * Kapsamın satırı hiç yoksa (boş liste koruması, aynaSilebilir) hiçbir şey silinmez.
+ * Kapsamın satırı hiç yoksa (boş liste koruması, aynaSilebilir) hiçbir şey silinmez; yalnız panelin iptal ettiği satır
+ * (`scope.iptal`, sitenin kabul ettiği iptalin anı) silinir.
  * Değişen kalemin yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve sayacı oynar (şubeye özgü yazım; Tuzla ile
  * Marina ayrı). `scope`: yalnız o kalem (`branch` ile yalnız o şubesi: şube fiyatı yazımının yanıtı; şubesiz: kalemin
  * bağlanması, syncSaleItems). Çağıranın işleminde, menü kilidi altında.
@@ -388,7 +389,7 @@ export async function mirrorSiteBranchPrices(
   tx: Tx,
   siteRows: readonly SiteBranchPrice[],
   at: Date = new Date(),
-  scope?: { siteMenuId: string; branch?: string },
+  scope?: { siteMenuId: string; branch?: string; iptal?: string },
 ): Promise<{ written: number; skipped: number }> {
   const bound = await boundSaleItems(tx, scope ? [scope.siteMenuId] : undefined);
   if (!bound.length) return { written: 0, skipped: 0 };
@@ -1140,6 +1141,9 @@ async function anaPlaniKalan(db: ReadDb, saleItemIds: number[], kopya: AnaKopya,
 /** Bağdan kalan planın "Kim"i: sitenin satırının ya da boylar birleşirken yazılanın */
 const SITE_KIM = "laffogato.net";
 
+/** Satır bağdan kalan ana şube planı mı (adoptSitePlans, restoreLoneLPrices) */
+const bagdanKalan = (r: { source: string; createdBy: string | null }) => r.source === "panel" && (r.createdBy === SITE_KIM || r.createdBy === joinActor(SITE_KIM));
+
 /**
  * Ana şubenin bağsız kalemde `at` anında yürürlükteki satırı, bağdan kalan plansa (adoptSitePlans, restoreLoneLPrices);
  * değilse null. `kendi`: altında ana şubenin elle yazılmış (ya da sabitlenmiş) kendi fiyatı var. "Tabana dön" satırı
@@ -1152,10 +1156,9 @@ async function yururluktekiKalanPlan(tx: Tx, saleItemId: number, at: Date): Prom
     .from(p)
     .where(and(eq(p.saleItemId, saleItemId), eq(p.branchId, AYNA_ANA_SUBE), sql`${p.effectiveFrom} <= ${at.toISOString()}::timestamptz`))
     .orderBy(desc(p.effectiveFrom));
-  const kalan = (r: (typeof rows)[number]) => r.source === "panel" && (r.createdBy === SITE_KIM || r.createdBy === joinActor(SITE_KIM));
   const son = rows.at(0);
-  if (!son || son.priceMinor === null || !kalan(son)) return null;
-  return { priceMinor: son.priceMinor, priceMinorL: son.priceMinorL, createdBy: son.createdBy, kendi: (rows.find((r) => r.priceMinor === null || !kalan(r))?.priceMinor ?? null) !== null };
+  if (!son || son.priceMinor === null || !bagdanKalan(son)) return null;
+  return { priceMinor: son.priceMinor, priceMinorL: son.priceMinorL, createdBy: son.createdBy, kendi: (rows.find((r) => r.priceMinor === null || !bagdanKalan(r))?.priceMinor ?? null) !== null };
 }
 
 /** Ana şubenin panel satırı, `at` anından itibaren (geçmiş satırlar yerinde kalır); aynı işlemde aynı ana ikinci yazım üstüne yazar */
@@ -1188,6 +1191,47 @@ export async function kalanPlaniYenile(tx: Tx, productId: number, after: number,
   const l = !L || L.id === productId ? 0 : plan.priceMinorL;
   const tabanda = m === taban(M) && (l === 0 || l === taban(L!));
   await anaPanelSatiri(tx, urun.saleItemId, at, tabanda ? { priceMinor: null, priceMinorL: 0, createdBy: by } : { priceMinor: m, priceMinorL: l, createdBy: plan.createdBy });
+}
+
+/**
+ * Toplu değişiklik geri alındı (recordPriceChange, `source: "undo"`): `toplu` anındaki yazım bağdan kalan planın üstüne
+ * yazdıysa (kalanPlaniYenile'nin o andaki satırı hâlâ yürürlükte) geri alınan boy planın fiyatına döner, öbür boy olduğu
+ * gibi kalır. Yürürlükteki satır ürünün geri alınan fiyatını (`c.before`) açıkça taşıyorsa (daha sonraki bir toplu
+ * değişikliğin geri alınması yazdı) o fiyat da kalmaz: plan bulunursa plana, bulunmazsa ürünün fiyatına döner. Başka her
+ * durumda satıra dokunulmaz: plan toplu değişiklikten sonra başladıysa ya da Tuzla'ya bu arada ayrı fiyat yazıldıysa o
+ * geçerlidir. İki boy birlikte geri alınırken ikincisi, ilkinin `at` anındaki satırını tamamlar
+ */
+export async function kalanPlaniGeriAl(tx: Tx, productId: number, toplu: Date, at: Date, c: { before: number; after: number; by: string }): Promise<void> {
+  const [urun] = await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, productId)).limit(1);
+  if (!urun || urun.saleItemId === null) return;
+  const p = s.saleItemBranchPrices;
+  const rows = await tx
+    .select({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom, source: p.source, createdBy: p.createdBy, createdAt: p.createdAt })
+    .from(p)
+    .where(and(eq(p.saleItemId, urun.saleItemId), eq(p.branchId, AYNA_ANA_SUBE), sql`${p.effectiveFrom} <= ${at.toISOString()}::timestamptz`))
+    .orderBy(desc(p.effectiveFrom));
+  const son = rows.at(0);
+  if (!son) return;
+  const { M, L } = slotRows(
+    await tx.select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, price: s.products.price }).from(s.products).where(eq(s.products.saleItemId, urun.saleItemId)),
+  );
+  if (!M || (M.id !== productId && L?.id !== productId)) return;
+  const onceki = rows.find((r) => r.effectiveFrom < toplu);
+  const topluSatiri = rows.find((r) => r.effectiveFrom.getTime() === toplu.getTime());
+  const planDoner = !!topluSatiri && !!onceki && onceki.priceMinor !== null && bagdanKalan(onceki);
+  // Panelin yazdığı satır (anaPanelSatiri: yazıldığı an yürürlüğe girer) geri alınan fiyatı taşıyor mu; siteden gelen plan sayılmaz
+  const tasiyan =
+    son.priceMinor !== null &&
+    bagdanKalan(son) &&
+    son.createdAt.getTime() === son.effectiveFrom.getTime() &&
+    (M.id === productId ? son.priceMinor : son.priceMinorL) === toMinor(c.before);
+  if (tasiyan && !planDoner) return kalanPlaniYenile(tx, productId, c.after, c.by, at);
+  const topluYururlukte = son === topluSatiri || (son.effectiveFrom.getTime() === at.getTime() && rows[1] === topluSatiri);
+  if (!planDoner || (!tasiyan && !topluYururlukte)) return;
+  // Satırın boş bıraktığı değer tabandır ("tabana dön"); geri alınmayan boy bugünkü fiyatında kalsın diye açıkça yazılır
+  const m = M.id === productId ? onceki.priceMinor : (son.priceMinor ?? toMinor(M.price));
+  const l = !L ? 0 : L.id === productId ? onceki.priceMinorL : son.priceMinor === null ? 0 : son.priceMinorL;
+  await anaPanelSatiri(tx, urun.saleItemId, at, { priceMinor: m, priceMinorL: l, createdBy: onceki.createdBy });
 }
 
 /**

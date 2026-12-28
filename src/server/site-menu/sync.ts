@@ -240,9 +240,10 @@ async function writeBranchPrices(snapshot: BranchPricesSnapshot, db: Exec): Prom
  * satırlarını yeniler; sıra eskiden yeniye. `fromSite`: satırlar sitenin yanıtından (yanıt okunamadıysa panelin tahmini
  * değil): site saati yanıtın en yeni satırının `createdAt`'ine ilerler (advanceSiteClock), yazımdan önce alınmış liste
  * aynadan yeni satırı silmez. Ana şubenin kopyadaki satırının durumu (`appliedAt`) yanıtla değişmez (yanitAnaSatirlari);
- * planı değiştiyse menüsü yalnız panelden gelen şubelerin işareti oynar. Kilit altında (lockMenu) çağrılır.
+ * planı değiştiyse menüsü yalnız panelden gelen şubelerin işareti oynar. `iptal`: sitenin kabul ettiği iptalin anı; o satır
+ * kalemin son satırı olsa da aynadan silinir. Kilit altında (lockMenu) çağrılır.
  */
-export async function replaceBranchRows(tx: Tx, id: string, branch: string, rows: readonly SiteBranchPrice[], fromSite = true): Promise<void> {
+export async function replaceBranchRows(tx: Tx, id: string, branch: string, rows: readonly SiteBranchPrice[], fromSite = true, iptal?: string): Promise<void> {
   const cur = await readBranchPrices(tx);
   const kept = cur.rows.filter((r) => !(r.id === id && r.branch === branch));
   const own = rows.filter((r) => r.id === id && r.branch === branch);
@@ -251,7 +252,7 @@ export async function replaceBranchRows(tx: Tx, id: string, branch: string, rows
   const yeni: BranchPricesSnapshot = { now: cur.now, at: cur.at ?? new Date().toISOString(), rows: next, home: cur.home || (branch === HOME_BRANCH_ID && fromSite) };
   await writeBranchPrices(yeni, tx);
   // Aynası da (GEÇ-Marina-b): yalnız bu kalemin bu şubesi; değiştiyse o şubenin işareti oynar
-  await mirrorSiteBranchPrices(tx, next, new Date(), { siteMenuId: id, branch });
+  await mirrorSiteBranchPrices(tx, next, new Date(), { siteMenuId: id, branch, iptal });
   if (fromSite) {
     const newest = Math.max(...rows.filter((r) => r.id === id && r.branch === branch).map((r) => (r.createdAt ? Date.parse(r.createdAt) : NaN)).filter(Number.isFinite));
     if (Number.isFinite(newest)) await advanceSiteClock(tx, new Date(newest).toISOString());
