@@ -1135,11 +1135,16 @@ export async function olaylariYazIslemde(
   const u = s.perakendeUrunler;
   const byId = new Map<number, EslesenUrun>((urunIdleri.length ? await tx.select(ESLESEN_ALANLAR).from(u).where(and(eq(u.branchId, subeId), inArray(u.id, urunIdleri))) : []).map((r) => [r.id, r]));
   // Kasanın ürün kimliğiyle gönderdiği okutma da barkodla gelenin kuralına uyar: geri alınan içe aktarmanın ürünü tanınmaz,
-  // okutma bekler. Kod ürünün barkodu değilse (stok kodu) ya da hiç yoksa ürününde kalır: barkodla yeniden bağlanamazdı
+  // okutma bekler. Kod ürünün barkodu değilse (stok kodu) ya da hiç yoksa ürününde kalır: barkodla yeniden bağlanamazdı.
+  // Kod artık başka bir ürünün barkoduysa (içe aktarma onu satıştaki ürüne geçirdi) okutma o ürünündür
   const arsivdekiler = duzeltilen ? [] : [...byId.values()].filter((r) => r.arsivlendiAt).map((r) => r.id);
   const geriAlinanlar = arsivdekiler.length ? await geriArsivlenenOku(tx, subeId, arsivdekiler) : null;
   const barkoduylaBekler = (r: EslesenUrun, norm: string | null) => !!geriAlinanlar?.has(r.id) && !!norm && !!r.barkod && (norm === r.barkod || barkodDenkleri(norm).includes(r.barkod));
   const byBarkod = await barkodlariEsle(tx, subeId, barkodlar);
+  const barkoduBaskasinda = (r: EslesenUrun, norm: string | null) => {
+    const sahip = geriAlinanlar?.has(r.id) && norm ? byBarkod.get(norm) : undefined;
+    return !!sahip && sahip.id !== r.id;
+  };
   // Barkoddan bulunan ürün toplamlara da girer
   for (const r of byBarkod.values()) byId.set(r.id, r);
   const urunler = [...byId.values()];
@@ -1209,7 +1214,7 @@ export async function olaylariYazIslemde(
     }
     const urunId = urunuOf(o);
     const secilen = urunId != null ? byId.get(urunId) : undefined;
-    const urun = (secilen && !barkoduylaBekler(secilen, norm) ? secilen : undefined) ?? (norm ? byBarkod.get(norm) : undefined) ?? null;
+    const urun = (secilen && !barkoduylaBekler(secilen, norm) && !barkoduBaskasinda(secilen, norm) ? secilen : undefined) ?? (norm ? byBarkod.get(norm) : undefined) ?? null;
     if (urun && !adetleSayilir(urun.satisBirimi)) {
       red(o.id, "adetle_sayilmiyor");
       continue;
