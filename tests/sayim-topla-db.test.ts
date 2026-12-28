@@ -860,6 +860,29 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual([await hal(sayilan), await hal(sayilmayan), await hal(sifirlanan)], ["Ön 8 = 8", "Ön 7 = 5", "Arka 9 = 9"]);
   });
 
+  test("iptal edilen sayımın sonradan tanınan barkodu da toplanır; aynı ürünün iki kodu birleşir, bir kısmı geri alınan okutma kalanıyla girer", async () => {
+    const [K1, K1b, K2] = ["0036000291452", "036000291452", "8690000000514"];
+    const [dolgu] = await urunAc();
+    const iptal = await say([[dolgu, 1], [K1, 4], [K1b, 3]], 10, { son: "iptal" });
+    const { id } = await b.belgeAc(kisi.mudur, SUBE, { tur: "sayim", kapsam: "tam" }, db);
+    await erkenAc(id);
+    await okut(id, [[dolgu, 1], [K2, 6], [K2, 2]], 100);
+    const o6 = (await db.select().from(s.magazaStokOkutmalari).where(and(eq(s.magazaStokOkutmalari.belgeId, id), eq(s.magazaStokOkutmalari.adet, 6))))[0];
+    const zaman = dk(100.5).toISOString();
+    await b.okutmalariYaz(kisi.personel, id, { cihaz: "telefon-otieno-1", cihazAdi: "Zebra 1", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman, adet: -6, barkod: K2, geriAlinan: o6.id }] }, db);
+    await saatle(101, () => b.sayimiBitir(kisi.personel, id, db));
+    await kasa.sonuc(id);
+    await b.sayimiOnayla(kisi.mudur, id, await bakilmisOnay(b, kisi.mudur, id, "degistirme", db), db);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    const [fincan] = await urunAc(1, { barkod: K1 });
+    const [sise] = await urunAc(1, { barkod: K2 });
+    await kasa.ozet();
+    const o = await onizle([[iptal, "Ön"], [id, "Arka"]]);
+    assert.deepEqual([fincan, sise].map((u) => [satirOf(o, u)?.fark, satirOf(o, u)?.taninan]), [[7, 7], [2, 2]]);
+    await topla([[iptal, "Ön"], [id, "Arka"]]);
+    assert.deepEqual([await hal(fincan), await hal(sise), await hal(dolgu)], ["Ön 7 = 7", "Arka 2 = 2", "Arka 1, Ön 1 = 2"]);
+  });
+
   test("sayım bitmeden çıkan mal sonradan tanınan barkoddan bir kez düşer; metreyle satılan ve kapsamı bilinmeyen eklenmez", async () => {
     const [K1, K2, K3] = ["8690000000309", "8690000000316", "8690000000323"];
     const [dolgu] = await urunAc(1, { kategoriYolu: "Mutfak" });
