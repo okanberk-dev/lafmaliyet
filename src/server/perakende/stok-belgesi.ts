@@ -127,7 +127,7 @@ import { maliyetGorur } from "./katalog";
 import { magazayiGorur, type MagazaKisisi } from "./kisi";
 import { bitirNoktalari, onayNoktalariOku } from "./onay-noktalari";
 import { rafIsaretiniOynat } from "./raf-yeri";
-import { toplamaBilgisi, toplamaOnayiniHazirla, toplamaSatirRakami, toplamayiOnayla, type ToplamaBilgisi, type ToplamaSatirRakami } from "./sayim-topla";
+import { gecUygulananiIsaretle, toplamaBilgisi, toplamaOnayiniHazirla, toplamaSatirRakami, toplamayiOnayla, type ToplamaBilgisi, type ToplamaSatirRakami } from "./sayim-topla";
 import { kasayaSigmaz } from "./stok-kasa-cikti";
 import { ayrilanlarEskidi, hareketliUrunleriAyir, okunanFark } from "./tam-sayim";
 import { adAramasi } from "./urun-arama";
@@ -1688,7 +1688,10 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
       return { hata: ACILIS_DUZE_DONDU };
     }
     await depoluBelgeKapisi(tx, sube, b);
-    if (toplamaMi(b)) return onaylandiYaz(tx, kisi, b, g.hedef, "degistirme", (await toplamaOnayiniHazirla(tx, b)).gecmis);
+    if (toplamaMi(b)) {
+      const r = await toplamaOnayiniHazirla(tx, b, kisi);
+      return "hata" in r ? r : onaylandiYaz(tx, kisi, b, g.hedef, "degistirme", r.gecmis);
+    }
     if (bolumSayimiMi(b)) {
       const r = await bolumOnayiniHazirla(tx, b, kisi, girdi, (x) => sayimiKasayaDondur(tx, x, "kasada", x.kasaBildirimleri, new Date()));
       return "hata" in r ? r : onaylandiYaz(tx, kisi, b, g.hedef, karar as SayilmayanlarKarari, r.gecmis);
@@ -3581,7 +3584,7 @@ export async function kasaUygulandiYaz(
     if (g.bakiyeler?.length) await ozeteBakiyeIsle(tx, subeId, g.egitim, g.bakiyeler, g.an);
     if (g.depoBakiyeleri?.length) await ozeteDepoBakiyeIsle(tx, subeId, g.egitim, g.depoBakiyeleri, g.an);
     await gecmiseYaz(tx, KASA, subeId, g.egitim ? "Kasa stok belgesini eğitimde uyguladı" : "Kasa stok belgesini uyguladı", `${belgeEtiketi(b)}, sürüm ${g.surum}: ${g.uygulanan.length} satır uygulandı, ${g.uygulanmayan.length} uygulanmadı`);
-    if (b.durum === "geri_cekildi") await gecmiseYaz(tx, KASA, subeId, "Geri çekme geç kaldı", `${belgeEtiketi(b)}: kasa geri çekmeden önce uygulamıştı; düzeltme ${b.tur === "transfer" ? "ters yönde depo transferiyle" : "yeni sayımla ya da stok çıkışıyla"} yapılır`);
+    if (b.durum === "geri_cekildi") await gecmiseYaz(tx, KASA, subeId, "Geri çekme geç kaldı", `${belgeEtiketi(b)}: kasa geri çekmeden önce uygulamıştı; ${toplamaMi(b) && !g.egitim ? await gecUygulananiIsaretle(tx, b) : `düzeltme ${b.tur === "transfer" ? "ters yönde depo transferiyle" : "yeni sayımla ya da stok çıkışıyla"} yapılır`}`);
     // Bölüm sayımının yeri okutmalarından değil, bölümlerin son halinden yazılır (`bolumSayimininYerleri`)
     if (b.tur === "sayim" && !b.sayimBolumleri) uygulananSayim.push(b.id);
     return { tekrar: false };

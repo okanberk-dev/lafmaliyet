@@ -3,13 +3,14 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
+import { adAnahtari } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { bolumSayimiMetni } from "@/lib/perakende/magaza-bolum-sayimi-metin";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { magazaBolumuEkle } from "@/server/actions/magaza-depo-bolumu";
 import { magazaSayimiAc } from "@/server/actions/magaza-sayim";
 
+import { useAdOkutmasi } from "./ad-okutmasi";
 import { sonBolumuYaz, useSonBolumler } from "./bolum-secici";
 import { Uyari } from "./sayim-bitir";
 import { YeniBolum } from "./yeni-bolum";
@@ -53,6 +55,7 @@ export function SayimAcFormu({
   oneriler = {},
   sonTam = {},
   duzenler = false,
+  okuyucu,
   secim,
 }: {
   sube: string;
@@ -69,6 +72,8 @@ export function SayimAcFormu({
   sonTam?: Readonly<Record<string, SonTamSayim>>;
   /** `stok.onay`: bölümler sayfasının bağlantısı */
   duzenler?: boolean;
+  /** Barkod okuyucu etkin (okuyucuEtkin(şube)): ad yazılırken okutulan kod ada girmesin */
+  okuyucu: boolean;
   /** `yer` null: Mağaza */
   secim?: { yer: number | null; bolum: number } | null;
 }) {
@@ -95,6 +100,9 @@ export function SayimAcFormu({
   /** Burada eklenen ve arşivden geri gelen adlar, yer başına */
   const [eklenen, setEklenen] = useState<Readonly<Record<string, readonly SayilacakBolum[]>>>({});
   const [adFormu, setAdFormu] = useState(false);
+  /** "Sayımı aç" denirken ad alanında yazılı kalanı bitirir (YeniBolum); onunla seçilen bölüm o çizimin seçiminde yoktur */
+  const yarimAd = useRef<(() => Promise<string | null>) | null>(null);
+  const yarimdan = useRef<number[]>([]);
   const [ara, setAra] = useState("");
   const sonlar = useSonBolumler(sube);
   const [hata, setHata] = useState<string | null>(null);
@@ -112,17 +120,24 @@ export function SayimAcFormu({
   /** Sayılan yerin bölümleri; başka yerin işaretleri sayılmaz */
   const yerinHepsi = [...new Map([...(bolumler[anahtar] ?? []), ...(eklenen[anahtar] ?? [])].map((b) => [b.id, b])).values()];
   const yerinBolumleri = sayilacakSira(yerinHepsi, sonlar);
+  const am = bolumAdiMetinleri(dil);
+  const adAcik = kapsam === "bolum" && (adFormu || !yerinBolumleri.length);
+  const { okutulan, temizle } = useAdOkutmasi(okuyucu && adAcik);
   const sayilacaklar = yerinBolumleri.filter((b) => seciliBolumler.has(b.id)).map((b) => b.id);
-  const q = ara.trim().toLocaleLowerCase(dil);
-  const gorunenBolumler = q ? yerinBolumleri.filter((b) => b.ad.toLocaleLowerCase(dil).includes(q)) : yerinBolumleri;
+  const q = adAnahtari(ara);
+  const gorunenBolumler = q ? yerinBolumleri.filter((b) => adAnahtari(b.ad).includes(q)) : yerinBolumleri;
+  const bolumSec = (id: number) => {
+    yarimdan.current.push(id);
+    setSeciliBolumler((l) => new Set([...l, id]));
+    setHata(null);
+  };
   const bolumEkle = async (ad: string): Promise<string | null> => {
     const r = await magazaBolumuEkle(sube, yerId, ad).catch(() => null);
     if (!r?.ok) return r?.error ? depoBolumuHatasi(dil, r.error) : m.acmaHatasi.genel;
     const onceki = yerinHepsi.find((b) => b.id === r.data.id);
     setEklenen((l) => ({ ...l, [anahtar]: [...(l[anahtar] ?? []), { id: r.data.id, ad: r.data.ad, an: onceki?.an ?? null, gun: onceki?.gun ?? null }] }));
     sonBolumuYaz(sube, r.data.id);
-    setSeciliBolumler((l) => new Set([...l, r.data.id]));
-    setHata(null);
+    bolumSec(r.data.id);
     return null;
   };
   const kapsamSec = (k: FormKapsami) => {
@@ -142,20 +157,24 @@ export function SayimAcFormu({
       setHata(m.kategoriSecin);
       return;
     }
-    if (kapsam === "bolum" && !sayilacaklar.length) {
-      setHata(bm.ac.secin);
-      return;
-    }
     basla(async () => {
+      let bolumIds = sayilacaklar;
+      if (kapsam === "bolum") {
+        yarimdan.current = [];
+        const eklenemeyen = await yarimAd.current?.();
+        if (eklenemeyen) return setHata(am.adYarim(eklenemeyen));
+        bolumIds = [...new Set([...sayilacaklar, ...yarimdan.current])];
+        if (!bolumIds.length) return setHata(bm.ac.secin);
+      }
       try {
         // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
         const depo = depolar.length && yerId !== null ? { depo: yerId } : {};
         const r = await magazaSayimiAc(
           sube,
-          kapsam === "bolum" ? { kapsam: "bolum", bolumler: sayilacaklar, ...depo } : kapsam === "kategori" ? { kapsam: "bolum", kategoriler: [...secili], ...depo } : { kapsam, acilis: acilisSecilebilir && acilis, ...depo },
+          kapsam === "bolum" ? { kapsam: "bolum", bolumler: bolumIds, ...depo } : kapsam === "kategori" ? { kapsam: "bolum", kategoriler: [...secili], ...depo } : { kapsam, acilis: acilisSecilebilir && acilis, ...depo },
         );
         if (r.ok) {
-          if (kapsam === "bolum") for (const id of [...sayilacaklar].reverse()) sonBolumuYaz(sube, id);
+          if (kapsam === "bolum") for (const id of [...bolumIds].reverse()) sonBolumuYaz(sube, id);
           router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
         } else if (r.kod === "acik_sayim_var" && r.acikId) router.push(acikSayimYolu(r.acikId));
         else if (r.depo) setHata(icDepoMetinleri(dil).hata[r.depo]);
@@ -219,6 +238,7 @@ export function SayimAcFormu({
   return (
     <form
       className="flex max-w-xl flex-col gap-5"
+      onChange={temizle}
       onSubmit={(e) => {
         e.preventDefault();
         gonder();
@@ -260,7 +280,7 @@ export function SayimAcFormu({
             </p>
             {yerinBolumleri.length ? <p className="text-sm text-ink-mute">{bm.ac.not}</p> : null}
             {depolar.length ? <p className="text-sm text-ink-mute">{bm.ac.transfer}</p> : null}
-            {adFormu || !yerinBolumleri.length ? (
+            {adAcik ? (
               <YeniBolum
                 key={anahtar}
                 dil={dil}
@@ -268,10 +288,12 @@ export function SayimAcFormu({
                   hepsi: yerinHepsi,
                   oneriler: oneriler[anahtar] ?? [],
                   onYeni: bolumEkle,
-                  onVar: (b) => setSeciliBolumler((l) => new Set([...l, b.id])),
+                  onVar: (b) => bolumSec(b.id),
+                  okutma: okutulan === null ? null : am.kodAlinmadi,
                 }}
                 aciklama={yerinBolumleri.length ? undefined : depoda ? mb.depoBos : mb.bos}
                 kapanmaz={!yerinBolumleri.length}
+                bitirRef={yarimAd}
                 onKapat={() => setAdFormu(false)}
               />
             ) : null}
@@ -303,7 +325,7 @@ export function SayimAcFormu({
                       className="flex h-full min-h-14 w-full cursor-pointer touch-manipulation items-center gap-3 rounded-card border border-dashed border-line-strong px-3 py-2.5 text-left font-medium text-ink hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                     >
                       <Plus size={18} className="shrink-0" aria-hidden="true" />
-                      {bolumAdiMetinleri(dil).yeni}
+                      {am.yeni}
                     </button>
                   </li>
                 )}

@@ -9,6 +9,7 @@ import { fieldControl } from "@/components/ui/form";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { sonBolumEkle, sonBolumlerUste } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import { adAnahtari } from "@/lib/perakende/ic-depo";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
@@ -67,11 +68,11 @@ export function BolumListesi({
   const hicYok = !bolumler.length && !eklenebilir.length;
   const [alan, setAlan] = useState<"yeni" | SecilecekBolum | null>(adlar && hicYok ? "yeni" : null);
   const gorunen = useMemo(() => bolumler.filter((b) => b.id !== haric), [bolumler, haric]);
-  const q = ara.trim().toLocaleLowerCase(dil);
+  const q = adAnahtari(ara);
   const { sonlar: ust, oteki } = useMemo(() => {
-    if (q) return { sonlar: [], oteki: gorunen.filter((b) => b.ad.toLocaleLowerCase(dil).includes(q)) };
+    if (q) return { sonlar: [], oteki: gorunen.filter((b) => adAnahtari(b.ad).includes(q)) };
     return gorunen.length > 3 ? sonBolumlerUste(gorunen, sonlar) : { sonlar: [], oteki: [...gorunen] };
-  }, [gorunen, sonlar, q, dil]);
+  }, [gorunen, sonlar, q]);
 
   const dugme = (id: number | null, ad: string) => (
     <button
@@ -125,7 +126,7 @@ export function BolumListesi({
         )}
       </div>
     );
-  const suzulmus = q ? eklenebilir.filter((b) => b.ad.toLocaleLowerCase(dil).includes(q)) : eklenebilir;
+  const suzulmus = q ? eklenebilir.filter((b) => adAnahtari(b.ad).includes(q)) : eklenebilir;
   return (
     <div className="flex flex-col gap-3" data-bolum-listesi="" data-barkod-yok="">
       {adlar ? (

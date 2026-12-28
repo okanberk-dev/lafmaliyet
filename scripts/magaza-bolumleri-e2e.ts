@@ -12,7 +12,9 @@
  * 5. Yalnız bir bölüm yeniden sayılır: öbürleri olduğu gibi kalır, satılan yeniden düşülmez.
  * 6. Mağazanın bölümleri sayfası (320 ve 1280 px): ekle, adını değiştir, arşivle, geri al, "Bu bölümü say".
  * 7. Yakında tam sayılmış mağazada tam sayım seçilince uyarı ve bölüm sayımına geçiş.
- * Her ekranda yatay taşma yok, düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok. Türkçe mağazada aynı ekranlar koyu görünümde.
+ * Ad yazılırken okutulan kod ada girmez, yazılan kalır (sayım açarken, sayarken, bölümler sayfasında); yazılıp eklenmemiş ad sayım açılırken
+ * eklenir. Sunucu canlıdaki gibi UTC'de çalışır, saatler mağazanınkidir.
+ * Her ekranda yatay taşma yok, bölüm listesinin her düğmesi 320 pikselde ulaşılır, düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok. Türkçe mağazada aynı ekranlar koyu görünümde.
  *
  *   E2E_DATABASE_URL=postgres://localhost/lm_bolum_e2e npx tsx scripts/magaza-bolumleri-e2e.ts
  *
@@ -199,6 +201,21 @@ async function duzen(s: Sayfa, ad: string, alan: string, turkce = false): Promis
   if (!turkce) denetle(metin.length > 0 && !/[çğışöüÇĞİŞÖÜ]/.test(metin), `${ad}: Türkçe harf yok`);
 }
 
+/** Alandaki her düğme ve bağlantı ekranın içinde ve üstü açık: kaydırınca orta noktasına basılır */
+async function ulasilir(s: Sayfa, ad: string, alan: string): Promise<void> {
+  const disarida = await s.evaluate((q) => {
+    const genislik = document.documentElement.clientWidth;
+    return [...document.querySelectorAll<HTMLElement>(q)].flatMap((e) => {
+      e.scrollIntoView({ block: "center" });
+      const k = e.getBoundingClientRect();
+      if (!k.width) return [];
+      const ust = document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2);
+      return k.left >= 0 && k.right <= genislik && ust && (e.contains(ust) || ust.contains(e)) ? [] : [`${e.getAttribute("aria-label") ?? e.textContent?.trim().slice(0, 24)} ${Math.round(k.left)}…${Math.round(k.right)}`];
+    });
+  }, `${alan} button, ${alan} a`);
+  denetle(!disarida.length, `${ad}: her düğmeye ulaşılır${disarida.length ? ` (${disarida.join(", ")})` : ""}`);
+}
+
 function sunucuyuAc(env: Record<string, string>): ChildProcess {
   const kip = GELISTIRME ? "development" : "production";
   const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), GELISTIRME ? "dev" : "start", "-p", String(PORT)], { cwd: root, env: { ...process.env, ...env, NODE_ENV: kip, PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
@@ -327,7 +344,7 @@ async function main() {
         VALUES (${sube}, 'sayim', 'uygulandi', 'tam', true, 1, ${kisi.id}, ${once}, ${once}, ${once}, ${once}) RETURNING id`;
       await sql`INSERT INTO magaza_stok_okutmalari (id, belge_id, urun_id, adet, zaman, istemci_zamani, cihaz, kisi_id, kisi_adi, bolum) VALUES (${randomUUID()}, ${id}, ${urun}, 1, ${once}, ${once}, 'telefon-eski-1', ${kisi.id}, ${kisi.name}, ${sube === SUBE ? "Shelf by the door" : "Kapı yanı raf"})`;
     }
-    sunucu = sunucuyuAc({ DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" });
+    sunucu = sunucuyuAc({ DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1", TZ: "UTC" });
     await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, 240_000, "sunucu açılmadı");
     console.log(`Sunucu ${BASE}${GELISTIRME ? " (next dev)" : ""}, Chromium ${tarayici.version()}`);
     if (GELISTIRME) {
@@ -348,6 +365,11 @@ async function main() {
     await duzen(p.s, "Bölümü olmayan mağaza 390 px", "main form");
     await ekran(p.s, "1-ilk-bolum-390-acik-en");
     await p.s.fill("[data-bolumun-adi]", "Aisle 1");
+    await p.s.keyboard.type(kodOf(1), { delay: 4 });
+    await p.s.keyboard.press("Enter");
+    await bekle(async () => /was not added to the name/.test(await metinOf(p.s, "[data-yeni-bolum-formu]")), 15_000, "ad yazılırken okutulan kod söylenmedi");
+    denetle((await p.s.inputValue("[data-bolumun-adi]")) === "Aisle 1" && (await p.s.$$("[data-sayilacak-bolum]")).length === 0, "ad yazılırken okutulan kod ada girmez, yazılan kalır");
+    await ekran(p.s, "1-okutma-ada-girmez-390-acik-en");
     await p.s.click("[data-ekle-ve-sec]");
     await p.s.waitForSelector("[data-sayilacak-bolum]:checked", { timeout: SURE });
     const koridor = await bolumNo(SUBE, "Aisle 1");
@@ -503,7 +525,22 @@ async function main() {
     const dar = await oturumlu(v.mudur, telefon(320));
     await git(dar.s, BOLUMLER);
     await duzen(dar.s, "Mağazanın bölümleri 320 px", "main");
+    await ulasilir(dar.s, "Mağazanın bölümleri 320 px", "main");
     await ekran(dar.s, "6-bolumler-320-acik-en");
+    // El terminali ad kutusuna yazar: kod çıkar, yazılan kalır, neden yazar
+    await dar.s.fill("[data-yeni-bolum]", "Shelf");
+    await dar.s.keyboard.type(kodOf(1), { delay: 4 });
+    await dar.s.keyboard.press("Enter");
+    await bekle(async () => /was not added to the name/.test(await metinOf(dar.s, "main")), 15_000, "bölümler sayfasında okutma söylenmedi");
+    denetle((await dar.s.inputValue("[data-yeni-bolum]")) === "Shelf" && (await sql`SELECT 1 FROM magaza_depo_bolumleri WHERE branch_id = ${SUBE} AND ad LIKE '%628%'`).length === 0, "bölümler sayfasında okutulan kod ada girmez, yazılan kalır");
+    await ekran(dar.s, "6-okutma-ada-girmez-320-acik-en");
+    for (const w of [360, 390]) {
+      const orta = await oturumlu(v.mudur, telefon(w));
+      await git(orta.s, BOLUMLER);
+      await ulasilir(orta.s, `Mağazanın bölümleri ${w} px`, "main");
+      await ekran(orta.s, `6-bolumler-${w}-acik-en`);
+      await orta.baglam.close();
+    }
     await git(dar.s, `${SAYIM}/${ikinci}`);
     await duzen(dar.s, "Uygulanan sayım 320 px", "main");
     await ekran(dar.s, "6-uygulanan-320-acik-en");
@@ -526,6 +563,14 @@ async function main() {
     await ekran(m.s, "7-tam-uyarisi-1280-acik-en");
     await m.s.click("[data-bolum-sayimina]");
     denetle(await m.s.isChecked("[data-kapsam-secenegi='bolum'] input"), "uyarının düğmesi bölüm sayımına geçirir");
+    // Yazılıp "Ekle ve seç"e basılmamış ad sayım açılırken kaybolmaz
+    await m.s.click("[data-yeni-bolum-ac]");
+    await m.s.fill("[data-bolumun-adi]", "Mirror wall");
+    await m.s.click("main form button[type='submit']");
+    await m.s.waitForURL(/\/sayim\/\d+$/, { timeout: SURE });
+    await hazir(m.s);
+    denetle(!!(await bolumNo(SUBE, "Mirror wall")) && /Mirror wall/.test(await simdikiBolum(m.s)), "yazılıp eklenmemiş ad sayım açılırken eklenir ve sayılır");
+    await b.belgeyiIptalEt(v.mudur, belgeNo(m.s), "Deneme", db);
 
     console.log("8. Türkçe mağaza, koyu görünüm (320 px ve 1280 px)");
     const t = await oturumlu(v.tr, telefon(320, { colorScheme: "dark", locale: "tr-TR" }));

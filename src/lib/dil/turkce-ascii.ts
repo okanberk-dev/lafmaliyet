@@ -247,27 +247,27 @@ telefondan telefonla telefonlar telefonu telefonum telefonun telefonuna telefonu
 telefonunuza telefonunuzda telefonunuzdaki telefonunuzu telefonuyla tem tema temaya temiz temizle temizlendi
 temizlenince temizlenmesini temizlensin temizler temizleyin temizleyince temizlik temkinli temposu tempoyla
 tercih tercihinizin terminaliyle termometreyi termostat ters teslim teslimat teslimde teslimden teslime teslimi
-teslimleri tipi tipinde tipini tiple tire tireden topla toplam toplama toplamadaki toplamadan toplamda
-toplamdaki toplamdan toplamla toplamlar toplamlara toplamlarda toplanabilecek toplanacak toplanamaz toplanan
-toplanmayanlar toplanmaz toplayan toplu topu transferde transferden transfere transferi transferin transferine
-transferiyle transferle transferleri tur turuncu tut tutacak tutar tutara tutarda tutardaki tutardan tutarla
-tutarlar tutarlarla tutarsa tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutturan tutulmadan tutulmaz tutulsun
-tutulur tutuluyor tutun tutup tutuyor ucu ucuz ucuza un una unda undan unki unun unutma unuttum unutulan
-unutulursa unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya
-uygulamayla uygulamaz uygulanabilir uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular
-uygulayacak uygulayana uygun uyku uykuya uymuyor uyumaz uyumlu uyumsuz uyumu uyumunu uyuyor uzak uzakta
-uzaktaki uzaktan uzar uzat uzatma uzun uzunsa vade vadeden vadeli vadesi vadesinde vadesinden vadesiz vadeyi
-vakti var vardiya vardiyadaki vardiyalar vardiyalardan vardiyaya varken varsa ve ver verdi verdim verdiyseniz
-verebilir verecek veren veresiye vergi vergide vergilenir vergiler vergileri vergisi vergisinden vergisiyle
-veri verildi verildiyse verilebilir verilecek verilecekse verilemez verilen veriler verilerinizi verilir
-veriliyor verilmedi verilmeyi verilmez verilmiyor verilsin verin verince verinin verip verir veririm verirken
-verirse verisi verisine verisini veriyi veriyle vermeden vermedi vermek vermesini vermezseniz vermiyor veya
-vitrin vitrinde vitrini webde webin wi ya yan yana yanda yandan yap yapabilecek yapabilir yapabilirsin
-yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken yaparsam yapay yapma yapmak yapmam yapmaz yapsa
-yasal yatak yatay yaz yazabilir yazabilirsiniz yazabiliyor yazamaz yazan yazanlar yazar yazarak yazarkasa
-yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmayla yazmaz ye yedek yedekle
-yedekler yedekleri yedeklerin yedekte yedekten yedektir yedi yemek yeni yeniden yenile yenileme yenilemek
-yenilemeniz yenilemeyi yenilendi yenilenecek yenilenemedi yenilenen yenilenince yenilenir yenileniyor
+teslimleri tipi tipinde tipini tiple tire tireden topla toplam toplama toplamada toplamadaki toplamadan
+toplamda toplamdaki toplamdan toplamla toplamlar toplamlara toplamlarda toplanabilecek toplanacak toplanamaz
+toplanan toplanmayanlar toplanmaz toplayabilirsiniz toplayan toplu topu transferde transferden transfere
+transferi transferin transferine transferiyle transferle transferleri tur turuncu tut tutacak tutar tutara
+tutarda tutardaki tutardan tutarla tutarlar tutarlarla tutarsa tutmayacak tutmaz tutmuyor tutmuyorsa tuttu
+tutturan tutulmadan tutulmaz tutulsun tutulur tutuluyor tutun tutup tutuyor ucu ucuz ucuza un una unda undan
+unki unun unutma unuttum unutulan unutulursa unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki
+uygulamadan uygulamalar uygulamaya uygulamayla uygulamaz uygulanabilir uygulanacak uygulananlar uygulanmayacak
+uygulanmayan uygulanmaz uygular uygulayacak uygulayana uygun uyku uykuya uymuyor uyumaz uyumlu uyumsuz uyumu
+uyumunu uyuyor uzak uzakta uzaktaki uzaktan uzar uzat uzatma uzun uzunsa vade vadeden vadeli vadesi vadesinde
+vadesinden vadesiz vadeyi vakti var vardiya vardiyadaki vardiyalar vardiyalardan vardiyaya varken varsa ve ver
+verdi verdim verdiyseniz verebilir verecek veren veresiye vergi vergide vergilenir vergiler vergileri vergisi
+vergisinden vergisiyle veri verildi verildiyse verilebilir verilecek verilecekse verilemez verilen veriler
+verilerinizi verilir veriliyor verilmedi verilmeyi verilmez verilmiyor verilsin verin verince verinin verip
+verir veririm verirken verirse verisi verisine verisini veriyi veriyle vermeden vermedi vermek vermesini
+vermezseniz vermiyor veya vitrin vitrinde vitrini webde webin wi ya yan yana yanda yandan yap yapabilecek
+yapabilir yapabilirsin yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken yaparsam yapay yapma yapmak
+yapmam yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazabiliyor yazamaz yazan yazanlar yazar
+yazarak yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmayla yazmaz ye
+yedek yedekle yedekler yedekleri yedeklerin yedekte yedekten yedektir yedi yemek yeni yeniden yenile yenileme
+yenilemek yenilemeniz yenilemeyi yenilendi yenilenecek yenilenemedi yenilenen yenilenince yenilenir yenileniyor
 yenileniyorsa yenilenmeli yeniler yenileri yenilerini yenilersiniz yenileyebilirsiniz yenileyerek yenileyin
 yenileyince yenileyip yenisi yenisine yenisini yenisiyle yer yerde yerdeki yerden yere yerel yerelde yerelse
 yeri yerin yerinde yerinden yerindeyse yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki

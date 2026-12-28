@@ -37,7 +37,7 @@ const metin = (html: string) => html.replace(/&#x27;/g, "'").replace(/&quot;/g, 
 test("Sayım aç: uygulanmış sayım yokken uyarı; yetkiliye nasıl işaretleneceği, sayana kimin açacağı; sonra form eskisi gibi", () => {
   for (const dil of ["tr", "en"] as const) {
     const m = sayimMetinleri(dil).acilisDegil;
-    const ciz = (p: { acilisSecilebilir: boolean; acilisBekleniyor?: boolean }) => metin(renderToStaticMarkup(createElement(SayimAcFormu, { sube: "nairobi", dil, kategoriler: [], ...p })));
+    const ciz = (p: { acilisSecilebilir: boolean; acilisBekleniyor?: boolean }) => metin(renderToStaticMarkup(createElement(SayimAcFormu, { sube: "nairobi", dil, kategoriler: [], okuyucu: false, ...p })));
     const yetkili = ciz({ acilisSecilebilir: true, acilisBekleniyor: true });
     assert.ok(yetkili.includes(m.uyari) && yetkili.includes(m.isaretle) && !yetkili.includes(m.yetkiliAcar), `${dil}: yetkili`);
     const sayan = ciz({ acilisSecilebilir: false, acilisBekleniyor: true });

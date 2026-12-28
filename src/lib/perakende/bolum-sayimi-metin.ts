@@ -118,6 +118,8 @@ export interface BolumSayimiMetinleri {
       etki: (fark: number) => string;
       etkisiz: string;
       satir: (ad: string, adet: number) => string;
+      /** Yalnız Mağaza'da: bölümün adedi bölümsüz bir sayımdan eski, orada daha az okutuldu */
+      azOkutuldu: (ad: string, kayitli: number, sayilan: number) => string;
       gelen: (n: number) => string;
       /** Ürün başına yanıt: genel yanıta uyar */
       genel: string;
@@ -270,6 +272,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         etki: (f) => `Deponun toplamı ${trF(f)} adet değişir`,
         etkisiz: "Deponun toplamı değişmez",
         satir: (ad, n) => `${ad}: ${tr(n)} adet kayıtlı, bulunamadı`,
+        azOkutuldu: (ad, k, n) => `${ad}: önceki bölüm sayımında ${tr(k)}, şimdi ${tr(n)}. Arada bölüm yazılmadan sayım yapıldı: eksik, o sayımdan önce çıkmış olabilir`,
         gelen: (n) => `sayım sürerken gelen: ${tr(n)}`,
         genel: "Yukarıdaki seçim",
         urunBasina: "Ürün ürün seç",
@@ -423,6 +426,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         etki: (f) => `The stockroom total changes by ${enF(f)}`,
         etkisiz: "The stockroom total doesn't change",
         satir: (ad, n) => `${ad}: ${adetler(n)} on record, not found`,
+        azOkutuldu: (ad, k, n) => `${ad}: ${en(k)} at the last section count, ${en(n)} now. A count without sections was made in between: the missing stock may have left before that count`,
         gelen: (n) => `arrived during the count: ${en(n)}`,
         genel: "Same as above",
         urunBasina: "Choose product by product",

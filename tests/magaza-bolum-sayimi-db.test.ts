@@ -181,6 +181,15 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     const bilinmeyenler = await b.bilinmeyenBarkodlar(db, id);
     return { o, satirlar, engel: onayEngeli(satirlar, c, o.tamami), ...bolumOnayBulgulari(satirlar, { onceki: new Map(o.onceki), telefonlar: o.telefonlar, yolda: o.yolda, bilinmeyenler }) };
   };
+  /** Onay ekranının ilk çizimi */
+  const ciz = async (id: number, dil: "tr" | "en") => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+    const { BolumOnayPaneli } = await import("../src/components/magaza/bolum-onay-paneli");
+    const { o } = await ekran(id);
+    return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh: () => {} } as never }, createElement(BolumOnayPaneli, { belgeId: id, surum: 1, dil, yerel: "tr-TR", onay: o, egitim: false, kasa: "destekliyor" as never })));
+  };
   const onayla = async (id: number, c: BolumOnayCevaplari = {}) => {
     const { surum } = await belgeOku(id);
     const e = await ekran(id, c);
@@ -500,6 +509,67 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     await bekle(u, [k1, k2], [7, 3], 10, "sonra yalnız k2");
   });
 
+  test("bölümsüz tam sayımdan sonra: bölümün eski adedi yalnız üst sınırdır, eksiği sessizce düşülmez, sorulur", async () => {
+    await temizle();
+    const [k1, k2] = await bolumAc("Kasa arkası", "Koridor");
+    const [u, satilan] = await urunAc(2);
+    await say([[k1, [[u, 5], [satilan, 5]]], [k2, [[u, 4], [satilan, 4]]]], 2300);
+    sat(u, 1, 2305);
+    await mal([[u, 3], [satilan, 3]], 2306);
+    await tamSay([[u, 11], [satilan, 12]], 2310);
+    await bekle(u, [k1, k2], [5, 4], 11, "tam sayım: satışla gelen mal birbirine karıştı");
+    sat(satilan, 1, 2315);
+    const id = await sayimAc([k1]);
+    await okut(id, [[u, 4, k1], [satilan, 4, k1]], 2320);
+    await bitir(id, 2321);
+    await kasa.sonuc(id);
+    const e = await ekran(id);
+    assert.deepEqual(e.engel, { ne: "bulunamayan", urun: 1 }, "tam sayımdan sonra satılan sorulmaz");
+    assert.deepEqual(e.satirlar.filter((x) => x.sonuc?.durum === "yanit").map((x) => [x.urunId, x.sonuc!.bulunamayan]), [[u, 1]]);
+    const html = await ciz(id, "tr");
+    assert.match(html, /1 adet bulunamadı ve satışlar bunu açıklamıyor \(1 ürün\)/);
+    assert.match(html, /önceki bölüm sayımında 5, şimdi 4\. Arada bölüm yazılmadan sayım yapıldı/);
+    assert.doesNotMatch(html, /eski adedi kalsın/, "okutulan bölümün eski adedi kalamaz");
+    assert.match(await ciz(id, "en"), /5 at the last section count, 4 now/);
+    await red(onayla(id), M.bulunamayan(1));
+    await onayla(id, { bulunamayan: "bolumsuz" });
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    await bekle(u, [k1, k2], [4, 4], 11, "toplam doğru kaldı");
+    await bekle(satilan, [k1, k2], [4, 4], 11, "satılan");
+    // Yeniden sayılan bölüm artık eski değildir
+    await say([[k1, [[u, 3], [satilan, 4]]]], 2330, {});
+    await bekle(u, [k1, k2], [3, 4], 10, "bir eksik artık sorulmadan düşülür");
+  });
+
+  test("bölümsüz tam sayımdan sonra arşivlenen bölümün malı başka bölümde bulununca toplam artmaz", async () => {
+    await temizle();
+    const [k1, k2, k3] = await bolumAc("Kasa arkası", "Koridor", "Vitrin");
+    const [u] = await urunAc();
+    await say([[k1, [[u, 3]]], [k2, [[u, 5]]]], 2350);
+    sat(u, 3, 2355);
+    await tamSay([[u, 5]], 2360);
+    // Koridordaki 4 vitrine taşındı, koridor arşivlendi
+    await arsivle(k2, 2365);
+    await say([[k3, [[u, 4]]]], 2370);
+    await bekle(u, [k1, k2, k3], [3, 0, 4], 5, "vitrinde bulunan, arşivlenen bölümün malıdır");
+    await say([[k1, [[u, 1]]]], 2380);
+    await bekle(u, [k1, k3], [1, 4], 5, "eski adet yeniden sayılınca toplam yine tutar");
+  });
+
+  // Yardımın söylediği sınır (yardim-metin.ts › magaza-bolum-adlari): kasada eksi görünen, hiçbir yerde bulunmayan ürün
+  test("eksi stoklu, hiçbir yerde olmayan ürün: bölümler tek tek sayılınca eksi kalır, hepsi birden sayılınca sıfırlanır", async () => {
+    await temizle();
+    const [k1, k2] = await bolumAc("Kasa arkası", "Koridor");
+    const [u, yok] = await urunAc(2);
+    sat(yok, 2, 2400);
+    await say([[k1, [[u, 3]]]], 2410);
+    await say([[k2, [[u, 1]]]], 2420);
+    await bekle(yok, [k1, k2], [0, 0], -2, "tek tek");
+    await kasa.ozet();
+    await say([[k1, [[u, 3]]], [k2, [[u, 1]]]], 2430);
+    await bekle(yok, [k1, k2], [0, 0], 0, "hepsi birden");
+  });
+
   // ---------------------------------------------------------------- Numarasını beklemeyen ad
 
   test("telefonda yazılan ad: iki telefon ve iki gönderim tek bölüm; sayıma katılır, arşivdeki geri gelir", async () => {
@@ -527,6 +597,40 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     await okut(iki, [[u, 4, null]], 2220, { ad: "dip köşe" });
     assert.equal((await y.depolarinBolumleri(db, SUBE, [null])).find((x) => x.id === l[0].id)!.arsiv, false);
     assert.equal((await belgeOku(iki)).sayimBolumleri!.bolumler.length, 2);
+  });
+
+  test("yalnız I, İ, ı, i farkıyla yazılmış ad: iki telefonun paketleri de yazılır, bölüm tektir", async () => {
+    await temizle();
+    const [k1] = await bolumAc("Koridor");
+    const [u] = await urunAc();
+    const id = await sayimAc([k1]);
+    await okut(id, [[u, 1, null]], 2230, { ad: "kapi içi", cihaz: "telefon-1" });
+    await Promise.all([okut(id, [[u, 2, null]], 2231, { ad: "KAPI İÇİ", cihaz: "telefon-2" }), okut(id, [[u, 4, null]], 2231, { ad: "Kapı İçi", cihaz: "telefon-3" })]);
+    const l = (await y.depolarinBolumleri(db, SUBE, [null])).filter((x) => /^kap/i.test(x.ad));
+    assert.deepEqual(l.map((x) => x.ad), ["kapi içi"]);
+    const o = s.magazaStokOkutmalari;
+    assert.deepEqual((await db.select({ adet: o.adet }).from(o).where(and(eq(o.belgeId, id), eq(o.bolumId, l[0].id))).orderBy(o.adet)).map((x) => x.adet), [1, 2, 4]);
+  });
+
+  test("veritabanı adı yine de reddederse okutma paketi düşmez, yazı raf notunda kalır", async () => {
+    await temizle();
+    const [k1] = await bolumAc("Koridor");
+    const [u] = await urunAc();
+    const id = await sayimAc([k1]);
+    await okut(id, [[u, 1, null]], 2240, { ad: "Ön raf" });
+    // Uygulamanın karşılaştırmasından kaba bir dizin: "On raf" ile "Ön raf" veritabanında aynı ad
+    const dizin = "magaza_depo_bolumleri_magaza_ad_uq";
+    const [{ tanim }] = await db.$client<{ tanim: string }[]>`select indexdef tanim from pg_indexes where indexname = ${dizin}`;
+    await db.$client.unsafe(`drop index ${dizin}; create unique index ${dizin} on magaza_depo_bolumleri (branch_id, translate(lower(ad), 'öÖ', 'oo')) where depo_id is null and not (ad ~ '^Koridor')`);
+    try {
+      const {
+        ids: [okutma],
+      } = await okut(id, [[u, 2, null]], 2241, { ad: "On raf" });
+      const o = s.magazaStokOkutmalari;
+      assert.deepEqual((await db.select({ bolum: o.bolum, bolumId: o.bolumId, adet: o.adet }).from(o).where(eq(o.id, okutma)))[0], { bolum: "On raf", bolumId: null, adet: 2 });
+    } finally {
+      await db.$client.unsafe(`drop index ${dizin}; ${tanim}`);
+    }
   });
 
   test("ad olamayan yazı okutmayı düşürmez; kimliksiz raf notu not kalır; kapalı sayım bölüm açmaz", async () => {
@@ -683,10 +787,6 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
 
   test("onay ekranı Mağaza'nın sözleriyle: satışın açıkladığı eksik sorulmaz, bilinmeyen çıkış ve sayılmayan ayrı yazılır", async () => {
     await temizle();
-    const { createElement } = await import("react");
-    const { renderToStaticMarkup } = await import("react-dom/server");
-    const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
-    const { BolumOnayPaneli } = await import("../src/components/magaza/bolum-onay-paneli");
     const [k1, k2] = await bolumAc("Koridor", "Vitrin");
     const [satilan, kayip, fazla] = await urunAc(3);
     await say([[k1, [[satilan, 5], [kayip, 4], [fazla, 1]]], [k2, [[satilan, 3]]]], 2800);
@@ -696,15 +796,13 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     await okut(id, [[satilan, 5, k1], [fazla, 2, k1]], 2810);
     await bitir(id, 2812);
     await kasa.sonuc(id);
-    const { o } = await ekran(id);
-    const ciz = (dil: "tr" | "en") => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh: () => {} } as never }, createElement(BolumOnayPaneli, { belgeId: id, surum: 1, dil, yerel: "tr-TR", onay: o, egitim: false, kasa: "destekliyor" as never })));
-    const tr = ciz("tr");
+    const tr = await ciz(id, "tr");
     assert.match(tr, /4 adet bulunamadı ve satışlar bunu açıklamıyor \(1 ürün\)/);
     assert.match(tr, /Eksik say[\s\S]*Başka yerde olabilir, toplam değişmesin[\s\S]*Bu bölümün eski adedi kalsın/, "Eksik say önce");
     assert.match(tr, /2 adet çıktı, hangi bölümden olduğu bilinmiyor/);
     assert.match(tr, /5 adet henüz bir bölümde sayılmadı/);
     assert.match(tr, /son sayımda 1, şimdi 2/);
-    for (const html of [tr, ciz("en")]) assert.doesNotMatch(html, /Bölümsüz|[Dd]epo(?!sit)|[Ss]tockroom|No section|undefined|NaN/);
+    for (const html of [tr, await ciz(id, "en")]) assert.doesNotMatch(html, /Bölümsüz|[Dd]epo(?!sit)|[Ss]tockroom|No section|undefined|NaN/);
     await b.belgeyiIptalEt(kisi.mudur, id, "Sınama bitti", db);
   });
 });

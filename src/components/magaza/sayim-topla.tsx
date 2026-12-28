@@ -9,8 +9,10 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox, fieldControl } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
+import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { BOLUM_AD_EN_COK, BOLUM_ADI_HATASI } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
+import { adAnahtari } from "@/lib/perakende/ic-depo";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayiYaz } from "@/lib/perakende/sayim-onay-metin";
@@ -21,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { sayimlariTopla, sayimToplamasiOnizle } from "@/server/actions/magaza-sayim-topla";
 import type { OnizlemeSatiri, ToplamaEkrani, ToplamaOnizlemesi, ToplamaSayimSatiri, Toplanmayan } from "@/server/perakende/sayim-topla";
 
+import { useAdOkutmasi } from "./ad-okutmasi";
+import { GecToplama } from "./gec-toplama";
 import { useHataMetni } from "./hata-metni";
 import { Uyari } from "./sayim-bitir";
 import { Zaman } from "./zaman";
@@ -41,7 +45,7 @@ const ONERI_EN_COK = 12;
 
 type Hesap = { anahtar: string; veri: ToplamaOnizlemesi };
 
-export function SayimTopla({ sube, yer, dil, yerel, ekran, ilk }: { sube: string; yer: number | null; dil: SubeDili; yerel: string; ekran: ToplamaEkrani; ilk: ToplamaOnizlemesi | null }) {
+export function SayimTopla({ sube, yer, dil, yerel, okuyucu, ekran, ilk }: { sube: string; yer: number | null; dil: SubeDili; yerel: string; okuyucu: boolean; ekran: ToplamaEkrani; ilk: ToplamaOnizlemesi | null }) {
   const m = sayimToplaMetinleri(dil);
   const router = useRouter();
   const hataMetni = useHataMetni();
@@ -53,6 +57,7 @@ export function SayimTopla({ sube, yer, dil, yerel, ekran, ilk }: { sube: string
   const [onayHatasi, setOnayHatasi] = useState<string | null>(null);
   const [toplaniyor, basla] = useActionTransition();
   const gecikme = useRef(0);
+  const { okutulan, temizle } = useAdOkutmasi(okuyucu);
 
   const secili = secim.secilen.length > 0;
   const guncel = secili && hesap?.anahtar === anahtar;
@@ -99,8 +104,9 @@ export function SayimTopla({ sube, yer, dil, yerel, ekran, ilk }: { sube: string
 
   const v = secili ? (hesap?.veri ?? null) : null;
   return (
-    <div className="flex flex-col gap-5" data-sayim-topla="" data-guncel={guncel || undefined}>
-      <Sayimlar ekran={ekran} secim={secim} m={m} dil={dil} yerel={yerel} hatalar={guncel ? hesap.veri.hatalar : []} degistir={degistir} />
+    <div className="flex flex-col gap-5" data-sayim-topla="" data-guncel={guncel || undefined} onChange={temizle}>
+      {ekran.gec ? <GecToplama id={ekran.gec} dil={dil} /> : null}
+      <Sayimlar ekran={ekran} secim={secim} m={m} dil={dil} yerel={yerel} hatalar={guncel ? hesap.veri.hatalar : []} okutulan={okutulan ? Number(okutulan) : null} degistir={degistir} />
       {guncel && hesap.veri.geriAlinan.length ? <p className="text-sm text-ink-mute" data-geri-alinan="">{m.secim.geriAlinan(hesap.veri.geriAlinan.join(", "))}</p> : null}
       {v ? <Sorular v={v} secim={secim} m={m} yerel={yerel} yanit={yanit} /> : null}
       {!secili ? (
@@ -143,7 +149,7 @@ export function SayimTopla({ sube, yer, dil, yerel, ekran, ilk }: { sube: string
 
 type Degistir = (yeni: (s: EkranSecimi) => EkranSecimi, ms?: number) => void;
 
-function Sayimlar({ ekran, secim, m, dil, yerel, hatalar, degistir }: { ekran: ToplamaEkrani; secim: EkranSecimi; m: SayimToplaMetinleri; dil: SubeDili; yerel: string; hatalar: ToplamaOnizlemesi["hatalar"]; degistir: Degistir }) {
+function Sayimlar({ ekran, secim, m, dil, yerel, hatalar, okutulan, degistir }: { ekran: ToplamaEkrani; secim: EkranSecimi; m: SayimToplaMetinleri; dil: SubeDili; yerel: string; hatalar: ToplamaOnizlemesi["hatalar"]; /** Ad kutusunda barkod okutulan sayım */ okutulan: number | null; degistir: Degistir }) {
   const baslik = useId();
   /** Adı yazılan sayım: öneriler yalnız onun altında */
   const [odak, setOdak] = useState<number | null>(null);
@@ -156,7 +162,7 @@ function Sayimlar({ ekran, secim, m, dil, yerel, hatalar, degistir }: { ekran: T
           {m.secim.baslik}
         </h2>
         <p className="text-sm text-ink-mute">{m.secim.aciklama}</p>
-        {ekran.onceki ? <p className="text-sm text-ink-mute">{m.secim.onceki(ekran.onceki)}</p> : null}
+        {ekran.onceki && ekran.onceki !== ekran.acik?.id ? <p className="text-sm text-ink-mute">{ekran.oncekiYazilmadi ? m.secim.oncekiYazilmadi(ekran.onceki) : m.secim.onceki(ekran.onceki)}</p> : null}
       </div>
       <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-toplanacaklar="">
         {ekran.sayimlar.map((x) => {
@@ -181,6 +187,7 @@ function Sayimlar({ ekran, secim, m, dil, yerel, hatalar, degistir }: { ekran: T
                   yenisi={yenisi}
                   hata={yenisi === null ? (hataOf.get(x.id) ?? null) : null}
                   acik={odak === x.id}
+                  okutuldu={okutulan === x.id}
                   ekran={ekran}
                   onOdak={() => setOdak(x.id)}
                   onAd={(ad) => adYaz(x.id, ad, YAZARKEN_MS)}
@@ -221,12 +228,12 @@ function SayimBilgisi({ x, m, dil, yerel, isaretli, onDegis }: { x: ToplamaSayim
   return <Checkbox label={govde} checked={isaretli} onChange={(e) => onDegis(e.target.checked)} className="min-h-11 items-start gap-3 [&>input]:mt-0.5 [&>input]:size-5" data-toplanacak-isareti={x.id} />;
 }
 
-function AdAlani({ m, dil, id, ad, yenisi, hata, acik, ekran, onOdak, onAd, onSec }: { m: SayimToplaMetinleri; dil: SubeDili; id: number; ad: string; yenisi: number | null; hata: keyof typeof BOLUM_ADI_HATASI | null; acik: boolean; ekran: ToplamaEkrani; onOdak: () => void; onAd: (ad: string) => void; onSec: (ad: string) => void }) {
+function AdAlani({ m, dil, id, ad, yenisi, hata, acik, okutuldu, ekran, onOdak, onAd, onSec }: { m: SayimToplaMetinleri; dil: SubeDili; id: number; ad: string; yenisi: number | null; hata: keyof typeof BOLUM_ADI_HATASI | null; acik: boolean; okutuldu: boolean; ekran: ToplamaEkrani; onOdak: () => void; onAd: (ad: string) => void; onSec: (ad: string) => void }) {
   const altlik = useId();
   /** Alan açılınca bütün adlar; yazılmaya başlayınca yazılanı içerenler */
   const [yazildi, setYazildi] = useState(false);
-  const ara = yazildi ? ad.trim().toLocaleLowerCase(dil) : "";
-  const uyan = (l: readonly string[]) => l.filter((x) => x !== ad && x.toLocaleLowerCase(dil).includes(ara)).slice(0, ONERI_EN_COK);
+  const ara = yazildi ? adAnahtari(ad) : "";
+  const uyan = (l: readonly string[]) => l.filter((x) => x !== ad && adAnahtari(x).includes(ara)).slice(0, ONERI_EN_COK);
   const kayitli = uyan(ekran.adlar.filter((x) => !x.arsiv).map((x) => x.ad));
   const raf = uyan(ekran.oneriler);
   const cipler = (baslik: string, l: readonly string[]) =>
@@ -245,7 +252,7 @@ function AdAlani({ m, dil, id, ad, yenisi, hata, acik, ekran, onOdak, onAd, onSe
       </div>
     ) : null;
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2" data-ad-yeri={id}>
       <label className="flex flex-col gap-1">
         <span className="text-[13px] font-medium text-ink-soft">{m.secim.ad}</span>
         <input
@@ -274,6 +281,11 @@ function AdAlani({ m, dil, id, ad, yenisi, hata, acik, ekran, onOdak, onAd, onSe
           data-bolum-adi={id}
         />
       </label>
+      {okutuldu ? (
+        <p role="alert" className="text-sm text-bad" data-kod-alinmadi="">
+          {bolumAdiMetinleri(dil).kodAlinmadi}
+        </p>
+      ) : null}
       {hata ? (
         <p id={altlik} role="alert" className="text-sm text-bad" data-ad-hatasi={hata}>
           {depoBolumuHatasi(dil, BOLUM_ADI_HATASI[hata])}

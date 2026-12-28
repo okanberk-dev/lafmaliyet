@@ -19,7 +19,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { BOLUM_ACIK_BELGE, BOLUM_AD_AYRILMIS, BOLUM_AD_BARKOD, BOLUM_AD_VAR_MAGAZA, BOLUM_ARSIVDE, BOLUM_COK_MAGAZA, BOLUM_SAYISI_EN_COK, BOLUM_YETKI_YOK, BOLUM_YOK } from "../src/lib/perakende/depo-bolumu";
-import { DEPO_KAPALI, DEPO_YOK } from "../src/lib/perakende/ic-depo";
+import { adAnahtari, DEPO_KAPALI, DEPO_YOK } from "../src/lib/perakende/ic-depo";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.MAGAZA_BOLUMU_TEST_DATABASE_URL;
@@ -103,6 +103,38 @@ describe("Mağaza'nın bölümleri, veritabanında", { skip: !SERVER_URL && "MAG
     await y.bolumKaydet(kisi.mudur, "nairobi", null, { id: k1.id, ad: "Koridor 1" }, db);
   });
 
+  // Ad karşılaştırması veritabanının dizininden ince olursa okutma paketi tekil dizine takılır. Dizin `lower(ad)`'dir, sonucu
+  // veritabanının diline bağlıdır (C, C.UTF-8, ICU, Türkçe): hepsinde küçülen harf aynı anahtara düşer
+  test("ad karşılaştırması veritabanının küçük harfinden ince değildir, veritabanının dili ne olursa olsun", async () => {
+    const diller = (await admin`select quote_ident(collname) ad from pg_collation where collencoding in (-1, pg_char_to_encoding('UTF8')) and collisdeterministic
+      and collname in ('C', 'POSIX', 'ucs_basic', 'C.utf8', 'C.UTF-8', 'pg_c_utf8', 'pg_unicode_fast', 'en_US.utf8', 'tr_TR.utf8', 'und-x-icu', 'en-x-icu', 'tr-x-icu', 'az-x-icu', 'lt-x-icu', 'el-x-icu', 'de-x-icu')`).map((r) => r.ad as string);
+    assert.ok(diller.length > 1, diller.join());
+    const harfler: string[] = [];
+    for (let n = 0x21; n <= 0x1ffff; n++) if ((n < 0xd800 || n > 0xf8ff) && /\p{L}|\p{M}|\p{N}|\p{S}/u.test(String.fromCodePoint(n))) harfler.push(String.fromCodePoint(n).normalize("NFC"));
+    const adlar = [...harfler.map((h) => `a${h}`), ...harfler.map((h) => `${h}a`), "ΟΔΟΣ", "KAPI İÇİ", "I\u0307ç", "Ì", "Į\u0301", "J\u0301"];
+    for (const dil of [null, ...diller]) {
+      const kucuk = await db.$client.unsafe(`select lower(x${dil ? ` collate ${dil}` : ""}) k from unnest($1::text[]) with ordinality t(x, n) order by n`, [adlar]);
+      const farkli = adlar.filter((ad, i) => adAnahtari(ad) !== adAnahtari(kucuk[i].k));
+      assert.deepEqual(farkli.slice(0, 5), [], `${dil ?? "veritabanının dili"}: ${farkli.length} ad`);
+    }
+  });
+
+  test("okutulan kod hiçbir yoldan ada karışmaz: ekleme, ad değiştirme, toplu ekleme, sayarken; kodlu eski ad olduğu gibi kalır", async () => {
+    const kodlu = "Koridor 8690000000017";
+    const [k1] = await bolumler();
+    await red(ekle(kodlu), BOLUM_AD_BARKOD);
+    await red(ekle("8690000000017"), BOLUM_AD_BARKOD);
+    await red(y.bolumKaydet(kisi.mudur, "nairobi", null, { id: k1.id, ad: kodlu }, db), BOLUM_AD_BARKOD);
+    await red(y.bolumleriEkle(kisi.mudur, "nairobi", null, { adlar: ["Raf 9", kodlu] }, db), BOLUM_AD_BARKOD);
+    await red(bulYaDaEkle(kodlu), BOLUM_AD_BARKOD);
+    assert.deepEqual((await bolumler()).map((x) => x.ad), ["Koridor 1"]);
+    const [eski] = await db.insert(s.magazaDepoBolumleri).values({ branchId: "nairobi", ad: kodlu }).returning();
+    assert.equal((await y.bolumKaydet(kisi.mudur, "nairobi", null, { id: eski.id, ad: kodlu }, db)).ad, kodlu);
+    assert.equal((await bulYaDaEkle(kodlu)).id, eski.id);
+    assert.deepEqual((await y.bolumleriEkle(kisi.mudur, "nairobi", null, { adlar: [kodlu] }, db)).var, [{ ad: kodlu, arsiv: false }]);
+    await db.delete(s.magazaDepoBolumleri).where(eq(s.magazaDepoBolumleri.id, eski.id));
+  });
+
   test("yetki: personel düzenlemez; başka mağazanın müdürü ve başka yerin kimliği görmez", async () => {
     await red(ekle("Vitrin", "nairobi", kisi.personel), BOLUM_YETKI_YOK);
     await assert.rejects(ekle("Vitrin", "nairobi", kisi.obur));
@@ -128,6 +160,23 @@ describe("Mağaza'nın bölümleri, veritabanında", { skip: !SERVER_URL && "MAG
     assert.equal((await gecmis()).action, "Depo bölümü eklendi", "deponun geçmişi eskisi gibi");
     assert.equal((await bulYaDaEkle("raf a", "kisumu", depo)).id, depoda.id);
     assert.equal((await bulYaDaEkle("raf a", "kisumu")).id, magazada.id);
+  });
+
+  test("kilidi almayan bir yazım aynı adı önce eklediyse o bölüm kullanılır, hata çıkmaz", async () => {
+    const t = s.magazaDepoBolumleri;
+    let birak = () => {};
+    const bekle = new Promise<void>((r) => (birak = r));
+    const once = db.transaction(async (tx) => {
+      await tx.insert(t).values({ branchId: "nairobi", depoId: null, ad: "Tente altı" });
+      await bekle;
+    });
+    await new Promise((r) => setTimeout(r, 150));
+    const iki = bulYaDaEkle("tente altı");
+    await new Promise((r) => setTimeout(r, 300));
+    birak();
+    await once;
+    const [kayitli] = await db.select({ id: t.id }).from(t).where(eq(t.ad, "Tente altı"));
+    assert.deepEqual(await iki, { id: kayitli.id, ad: "Tente altı", durum: "var" });
   });
 
   test("ad kuralı: arşivdeki aynı ad geri alınır, barkoda benzeyen ad bölüm olmaz, 200'den fazlası açılmaz", async () => {

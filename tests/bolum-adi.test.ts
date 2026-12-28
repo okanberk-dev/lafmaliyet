@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { barkodaBenziyor, bolumAdiKarari, rafNotuOnerileriSec } from "../src/lib/perakende/bolum-adi";
+import { barkodaBenziyor, bolumAdiKarari, kodsuzAd, rafNotuOnerileriSec } from "../src/lib/perakende/bolum-adi";
+import { adiylaBul } from "../src/lib/perakende/ic-depo";
 
 const KORIDOR = { id: 1, ad: "Koridor 1" };
 const RAF = { id: 2, ad: "R-1" };
@@ -19,6 +20,15 @@ describe("bölüm adının kararı", () => {
     for (const ad of ["iç oda", "İÇ ODA"]) assert.deepEqual(karar(ad), { durum: "var", bolum: ICERI }, ad);
     assert.deepEqual(karar("Koridor 2"), { durum: "yeni", ad: "Koridor 2" });
     assert.deepEqual(karar("  Yeni   raf "), { durum: "yeni", ad: "Yeni raf" }, "yazılan boşluklar düzelir");
+  });
+
+  test("I, İ, ı, i farkı ayrı bölüm yapmaz; eskiden ayrı açılmış iki bölümden yazılanı seçilir", () => {
+    for (const ad of ["kapi içi", "Kapı içi", "KAPI IÇI"]) assert.deepEqual(bolumAdiKarari("KAPI İÇİ", [{ id: 1, ad }]), { durum: "var", bolum: { id: 1, ad } }, ad);
+    const eski = [{ id: 1, ad: "Alti" }, { id: 2, ad: "Altı" }];
+    for (const b of eski) assert.deepEqual(bolumAdiKarari(b.ad, eski), { durum: "var", bolum: b }, b.ad);
+    assert.equal(adiylaBul(eski, "Altı")?.id, 2);
+    assert.equal(adiylaBul(eski, "ALTI")?.id, 1, "ikisi de değilse ilki");
+    assert.equal(adiylaBul(eski, "Üst"), undefined);
   });
 
   test("arşivdeki ad geri önerilir; aynı adın etkini varsa o seçilir", () => {
@@ -44,6 +54,24 @@ describe("bölüm adının kararı", () => {
     assert.deepEqual(karar("TB-204", { taniyor: (k) => k === "TB-204" }), { durum: "hata", neden: "barkod" }, "katalogdaki kod");
     const sayi = { id: 8, ad: "100200" };
     assert.deepEqual(bolumAdiKarari("100200", [sayi]), { durum: "var", bolum: sayi }, "önceden kayıtlı ad seçilir");
+  });
+
+  test("yazılan adın içine düşen kod da ad olmaz; kod çıkar, yazılan kalır", () => {
+    const taniyor = (k: string) => k === "1234567" || k === "TB-204" || k === "12";
+    for (const [ad, kalan] of [["Koridor 8690000000017", "Koridor"], ["Koridor8690000000017", "Koridor"], ["Koridor 1 86900017 ", "Koridor 1"], ["8690000000017 Vitrin", "Vitrin"], ["8690000000017", ""], ["86 9000-0000 017", ""]] as const) {
+      assert.deepEqual(karar(ad), { durum: "hata", neden: "barkod" }, ad);
+      assert.equal(kodsuzAd(ad), kalan, ad);
+    }
+    // Kısa ya da harfli kod yalnız katalogda varsa
+    for (const [ad, kalan] of [["Kat 2 raf 1234567", "Kat 2 raf"], ["Vitrin TB-204", "Vitrin"], ["TB-204", ""]] as const) {
+      assert.equal(karar(ad).durum, "yeni", ad);
+      assert.equal(kodsuzAd(ad), ad);
+      assert.deepEqual(karar(ad, { taniyor }), { durum: "hata", neden: "barkod" }, ad);
+      assert.equal(kodsuzAd(ad, taniyor), kalan, ad);
+    }
+    assert.equal(karar("Raf 12", { taniyor }).durum, "yeni", "kısa sayı bir ürünün kodu olsa da adın parçasıdır");
+    const eski = { id: 8, ad: "Raf 20261228" };
+    assert.deepEqual(bolumAdiKarari("raf 20261228", [eski]), { durum: "var", bolum: eski }, "önceden kayıtlı ad seçilir");
   });
 
   test("yazılamayan adlar", () => {

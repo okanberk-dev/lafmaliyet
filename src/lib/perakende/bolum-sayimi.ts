@@ -11,7 +11,7 @@
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır. Veri katmanı src/server/perakende/bolum-sayimi.ts
  */
 
-import { yerSonucu, type YerGirdisi } from "./yer-toplami";
+import { eksikMal, yerSonucu, type YerGirdisi } from "./yer-toplami";
 
 // ---------------------------------------------------------------- Belgenin bölümleri
 
@@ -75,6 +75,10 @@ export interface ToplamaOnayi {
   kez: number;
   /** Kendiliğinden onaylanmadı: "Onayla" bir kez daha istenir */
   engel?: (typeof TOPLAMA_ENGELLERI)[number];
+  /** Yazılacak ürünü kalmayan toplama kendiliğinden iptal oldu; nedeni `engel` */
+  kapandi?: true;
+  /** Geri çekildikten sonra kasanın "uyguladım" dediği toplamada: o arada onaylanan, bunu bilmeyen yeni toplama */
+  gec?: number;
 }
 
 /** Hesaba giren bölümler: "sayılmadı" denmeyenler */
@@ -284,9 +288,9 @@ const bosSonuc = (durum: BolumSonucu["durum"], bulunamayan = 0): BolumSonucu => 
   gonderilir: false,
 });
 
-/** Kayıtlı olup sayılan bölümde bulunmayan adet */
-const eksikMal = (x: HesapBolumu): number => (x.sayilan === null ? Math.max(0, x.kayitli - x.mal) : 0);
-export const bulunamayanAdet = (h: Pick<BolumHesabi, "bolumler">): number => h.bolumler.reduce((a, x) => a + eksikMal(x), 0);
+/** Kayıtlı olup bulunmayan malın bölümleri, adetleriyle (onay ekranının listesi) */
+export const bulunamayanBolumler = (h: Pick<BolumHesabi, "bolumler" | "yer">): (HesapBolumu & { eksik: number })[] => h.bolumler.map((x) => ({ ...x, eksik: eksikMal(x, h.yer) })).filter((x) => x.eksik > 0);
+export const bulunamayanAdet = (h: Pick<BolumHesabi, "bolumler" | "yer">): number => bulunamayanBolumler(h).reduce((a, x) => a + x.eksik, 0);
 
 /** Onaylayanın yanıtıyla satırın sonucu; `kalan` yalnız bütün bölümler sayıldıysa verilir */
 export function bolumSonucu(h: BolumHesabi, cevap: HesapCevabi = {}): BolumSonucu {

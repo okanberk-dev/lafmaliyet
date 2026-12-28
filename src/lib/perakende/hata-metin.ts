@@ -317,7 +317,7 @@ export const magazaHata = katalog("mağaza hataları", {
         bekleyen: (id: number) => `${id} numaralı belge kasayı bekliyor: kasa uygulayınca toplayın`,
         devamYok: "Bu belge önceki sayımların toplamı: okutma almaz. Yanlışsa iptal edip yeniden toplayın",
         onayDegisti: "Sayımlar ya da belgeler bu arada değişti: bu toplamayı iptal edip yeniden toplayın",
-        kasadaYok: "Bu ürünlerin hiçbiri kasada yok ya da hiçbirine yazılamıyor: toplamayı iptal edin",
+        kapandi: "Bu toplamada yazılacak ürün kalmamış, toplama kapandı. Stok değişmedi; sayımları yeniden toplayabilirsiniz",
       },
       acilis: {
         yetki: "Açılış sayımını yalnız yönetici ve müdür açar",
@@ -701,7 +701,7 @@ export const magazaHata = katalog("mağaza hataları", {
         bekleyen: (id) => `Document ${id} is waiting for the till: add up once the till has applied it`,
         devamYok: "This document is the total of earlier counts: it takes no scans. If it's wrong, cancel it and add up again",
         onayDegisti: "The counts or documents have changed in the meantime: cancel this total and add up again",
-        kasadaYok: "None of these products are in the till or none can be written: cancel the total",
+        kapandi: "There was nothing left to write in this total, so it was closed. Stock hasn't changed; you can add up the counts again",
       },
       acilis: {
         yetki: "Only admins and managers can start an opening count",

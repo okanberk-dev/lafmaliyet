@@ -26,6 +26,10 @@ export interface BolumAdiMetinleri {
   eklendi: (ad: string) => string;
   /** Ad alanı açıkken okutuldu */
   okutulmadi: string;
+  /** Okutma yapılmayan sayfada (sayım açma, bölümler, toplama) ad kutusunda okutuldu */
+  kodAlinmadi: string;
+  /** "Sayımı aç" denirken yazılı ad eklenemedi */
+  adYarim: (ad: string) => string;
   /** Bağlantı yok ya da yanıt gelmedi; ad okutmalarla gider */
   sonraGider: (ad: string) => string;
   /** Sayarken kalemle ad düzeltme */
@@ -51,6 +55,8 @@ export const bolumAdiMetinleri = katalog<BolumAdiMetinleri>("bölüm adı", {
     ayri: (ad) => `Hayır, “${ad}” ayrı bölüm`,
     eklendi: (ad) => `“${ad}” eklendi ve seçildi`,
     okutulmadi: "Yazılmadı: önce bölümün adını kaydedin, sonra yeniden okutun",
+    kodAlinmadi: "Okutulan barkod ada yazılmadı",
+    adYarim: (ad) => `“${ad}” daha eklenmedi, sayım açılmadı: önce yukarıdaki bölüm adını bitirin`,
     sonraGider: (ad) => `“${ad}” seçildi, bağlantı gelince kaydedilir; okutmaya devam edebilirsiniz`,
     adiDuzelt: (ad) => `${ad}: adını değiştir`,
     yeniAdi: "Yeni adı",
@@ -72,6 +78,8 @@ export const bolumAdiMetinleri = katalog<BolumAdiMetinleri>("bölüm adı", {
     ayri: (ad) => `No, “${ad}” is a separate section`,
     eklendi: (ad) => `“${ad}” added and selected`,
     okutulmadi: "Not recorded: save the section name first, then scan again",
+    kodAlinmadi: "The scanned barcode was not added to the name",
+    adYarim: (ad) => `“${ad}” is not added yet, so the count was not opened: finish the section name above first`,
     sonraGider: (ad) => `“${ad}” is selected and will be saved when the connection is back; you can keep scanning`,
     adiDuzelt: (ad) => `${ad}: rename`,
     yeniAdi: "New name",

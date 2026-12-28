@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
 import { GercekOlduNotu } from "@/components/magaza/deneme-uyarisi";
+import { GecToplama } from "@/components/magaza/gec-toplama";
 import { SayimBitir } from "@/components/magaza/sayim-bitir";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -24,7 +25,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import { ACIK_SAYIM_DURUMLARI, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
-import { toplanabilirYerler } from "@/server/perakende/sayim-topla";
+import { gecUygulananToplamalar, toplanabilirYerler } from "@/server/perakende/sayim-topla";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
 import { magazaBolumuVar } from "@/server/perakende/yer-bolumleri";
 import { selectedBranchRow } from "@/server/branch-scope";
@@ -75,7 +76,7 @@ async function Icerik() {
     );
   const kisi = stokKisisiOf(k.me);
   const yetkili = beklenenGorur(k.me.role);
-  const [{ belgeler }, bolumlu, yerler] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id), yetkili ? toplanabilirYerler(getDb(), k.sube.id) : []]);
+  const [{ belgeler }, bolumlu, yerler, gecler] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id), yetkili ? toplanabilirYerler(getDb(), k.sube.id) : [], yetkili ? gecUygulananToplamalar(getDb(), k.sube.id) : []]);
   const toplanir = yerler.some((y) => y === null || hasFeature(k.sube, "icdepo"));
   const tm = sayimToplaMetinleri(k.dil);
   const acik = belgeler.find((b) => (ACIK_SAYIM_DURUMLARI as readonly string[]).includes(b.durum));
@@ -116,10 +117,17 @@ async function Icerik() {
       acEylemi
     );
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.listeAciklama}`} actions={eylem} />
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
+        {gecler.length ? (
+          <div className="mb-4 flex flex-col gap-2">
+            {gecler.map((x) => (
+              <GecToplama key={x.id} id={x.id} yer={x.yer} dil={k.dil} />
+            ))}
+          </div>
+        ) : null}
         {belgeler.length === 0 ? (
           <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
         ) : (

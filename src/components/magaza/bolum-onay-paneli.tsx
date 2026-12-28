@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, fieldControl } from "@/components/ui/form";
 import { bolumOnayBulgulari, onayEngeli, onayiHesapla, type BolumOnayCevaplari, type HesaplananSatir } from "@/lib/perakende/bolum-onayi";
-import { bolumSonucu, bolumToplamlari, BULUNAMAYAN_CEVAPLARI, KALAN_CEVAPLARI, type BulunamayanCevabi, type HesapBolumu, type KalanCevabi } from "@/lib/perakende/bolum-sayimi";
+import { bolumSonucu, bolumToplamlari, BULUNAMAYAN_CEVAPLARI, bulunamayanBolumler, KALAN_CEVAPLARI, type BulunamayanCevabi, type HesapBolumu, type KalanCevabi } from "@/lib/perakende/bolum-sayimi";
 import type { BolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uyarisi";
 import { magazaHata } from "@/lib/perakende/hata-metin";
@@ -116,6 +116,8 @@ export function BolumOnayPaneli({
 
   const yeniden = satirlar.filter((x) => x.sonuc?.durum === "yeniden");
   const bulunamayan = satirlar.filter((x) => x.sonuc && x.sonuc.bulunamayan > 0);
+  // Eski adet yalnız okutulmayan bölümde kalabilir: okutulanın adedi okutulandır
+  const cevaplarOf = (l: readonly Satir[]) => cevaplar.filter((c) => c !== "birak" || l.some((x) => bulunamayanBolumler(x.hesap).some((y) => y.sayilan === null)));
   const baska = satirlar.filter((x) => x.sonuc?.baskaYerde.length);
   const cikarilan = satirlar.filter((x) => x.cikarildi);
   const kalanSorulan = onay.tamami ? satirlar.filter((x) => x.sonuc?.eksikSorulur) : [];
@@ -337,7 +339,7 @@ export function BolumOnayPaneli({
         >
           <fieldset className="flex flex-col gap-2">
             <legend className="sr-only">{m.bulunamayan.aciklama}</legend>
-            {cevaplar.map((c) => (
+            {cevaplarOf(bulunamayan).map((c) => (
               <Secenek
                 key={c}
                 ad={`bulunamayan-${belgeId}`}
@@ -357,14 +359,12 @@ export function BolumOnayPaneli({
                 <li key={x.urunId} className="flex flex-col gap-1.5 py-2 sm:flex-row sm:items-center sm:gap-3" data-bulunamayan-urun={x.urunId}>
                   <div className="min-w-0 flex-1">
                     <UrunAdi x={x} />
-                    {x.hesap.bolumler
-                      .filter((b) => b.sayilan === null && b.kayitli > b.mal)
-                      .map((b) => (
-                        <p key={b.id} className="text-sm text-ink-mute [overflow-wrap:anywhere]">
-                          {m.bulunamayan.satir(adOf(b.id), b.kayitli - b.mal)}
-                          {b.mal > 0 ? ` · ${m.bulunamayan.gelen(b.mal)}` : null}
-                        </p>
-                      ))}
+                    {bulunamayanBolumler(x.hesap).map((b) => (
+                      <p key={b.id} className="text-sm text-ink-mute [overflow-wrap:anywhere]">
+                        {b.sayilan === null ? m.bulunamayan.satir(adOf(b.id), b.eksik) : m.bulunamayan.azOkutuldu(adOf(b.id), b.kayitli, b.mal)}
+                        {b.sayilan === null && b.mal > 0 ? ` · ${m.bulunamayan.gelen(b.mal)}` : null}
+                      </p>
+                    ))}
                   </div>
                   <select
                     aria-label={m.bulunamayan.urunYaniti(x.ad)}
@@ -379,7 +379,7 @@ export function BolumOnayPaneli({
                     data-urun-yaniti={x.urunId}
                   >
                     <option value="">{m.bulunamayan.genel}</option>
-                    {cevaplar.map((c) => (
+                    {cevaplarOf([x]).map((c) => (
                       <option key={c} value={c}>
                         {m.bulunamayan.cevap[c]}
                       </option>

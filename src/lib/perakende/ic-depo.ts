@@ -64,14 +64,25 @@ export function ayrilmisAdMi(ad: string): boolean {
 }
 
 /**
- * İki depo adı aynı mı: büyük-küçük harf ayrımsız (Türkçe ve genel küçük harfle; "ÜST RAF" = "üst raf", "INDIGO" = "indigo").
- * Veritabanının tekil dizini `lower(ad)` ile durdurur ama sunucunun yerel ayarı C ise ASCII dışı harfleri küçültmez; asıl
- * denetim budur
+ * Adın anahtarı: anahtarı aynı olan iki ad aynı addır. Büyük-küçük harf, boşluk ve I, İ, ı, i farkı sayılmaz. Veritabanının tekil
+ * dizini `lower(ad)`'dir ve sonucu veritabanının diline bağlıdır ("KAPI İÇİ" C.UTF-8'de "kapi içi", Türkçe'de "kapı içi" olur);
+ * anahtar hiçbir dilde ondan ince değildir (tests/magaza-bolumu-db.test.ts): burada ayrı olan iki ad dizine takılmaz
  */
+export function adAnahtari(ad: string): string {
+  // Harf harf: bağlama göre küçülen harf (kelime sonundaki Σ) iki yazımda ayrılmasın
+  const harf = (h: string) => h.toLowerCase().toUpperCase().toLowerCase();
+  return Array.from(metinYaz(ad), harf).join("").normalize("NFC").replaceAll("\u0307", "").normalize("NFC");
+}
+
+/** İki depo ya da bölüm adı aynı mı (`adAnahtari`). Sunucu, telefon ve sayım toplama aynı kuralı kullanır */
 export function depoAdlariAyni(a: string, b: string): boolean {
-  const x = metinYaz(a);
-  const y = metinYaz(b);
-  return x.toLowerCase() === y.toLowerCase() || x.toLocaleLowerCase("tr") === y.toLocaleLowerCase("tr");
+  return adAnahtari(a) === adAnahtari(b);
+}
+
+/** Listede bu adla olan. Eskiden ayrı açılmış iki ad ("Alti", "Altı") bugün aynı sayılıyorsa tam yazılanı */
+export function adiylaBul<T extends { ad: string }>(liste: readonly T[], ad: string): T | undefined {
+  const yazilan = metinYaz(ad);
+  return liste.find((x) => metinYaz(x.ad) === yazilan) ?? liste.find((x) => depoAdlariAyni(x.ad, ad));
 }
 
 /** Kodun saklanan hali: kırpılır, büyük harf; boşsa null (geçerliliğini şema denetler) */

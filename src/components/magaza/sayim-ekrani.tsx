@@ -22,7 +22,7 @@ import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import type { SayilanBolumler } from "@/lib/perakende/bolum-sayimi";
 import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import { fisMetinleri, kuyrukRedMetni } from "@/lib/perakende/mal-kabul-metin";
-import { depoAdlariAyni } from "@/lib/perakende/ic-depo";
+import { adiylaBul } from "@/lib/perakende/ic-depo";
 import { bolumSayimiMetni } from "@/lib/perakende/magaza-bolum-sayimi-metin";
 import { malKabulDosyaYolu, sayimDosyaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
@@ -391,7 +391,7 @@ export function SayimEkrani({
   }, [bolumluk, seciliBolum, bolumAdiOf]);
   /** Okutmanın bölümü: söylenmediyse belgenin varsayılanı, yeni adla okutulduysa adın bugünkü kimliği */
   const satirBolumu = useCallback(
-    (x: Pick<Satir, "bolumId" | "bolum" | "yeniAd">) => (x.yeniAd ? (bolumluk?.bolumler.find((b) => depoAdlariAyni(b.ad, x.bolum ?? ""))?.id ?? null) : x.bolumId === undefined ? (bolumluk?.varsayilanBolum ?? null) : x.bolumId),
+    (x: Pick<Satir, "bolumId" | "bolum" | "yeniAd">) => (x.yeniAd ? (adiylaBul(bolumluk?.bolumler ?? [], x.bolum ?? "")?.id ?? null) : x.bolumId === undefined ? (bolumluk?.varsayilanBolum ?? null) : x.bolumId),
     [bolumluk],
   );
   const bolumAlani = useCallback((x: Satir) => olayBolumuOf(x, bolumluk?.bolumler.find((b) => b.id === satirBolumu(x)) ?? null, bolumluk?.varsayilanBolum ?? null), [bolumluk, satirBolumu]);
@@ -443,7 +443,7 @@ export function SayimEkrani({
       // Satırlar da numarayı alır: ad sonradan düzeltilirse eski adla olay yazılmaz
       setSon((s) =>
         s.map(({ yeniAd, ...x }) => {
-          const id = yeniAd && [...adlar].find(([, ad]) => depoAdlariAyni(ad, x.bolum ?? ""))?.[0];
+          const id = yeniAd && adiylaBul(Array.from(adlar, ([id, ad]) => ({ id, ad })), x.bolum ?? "")?.id;
           return id ? { ...x, bolumId: id } : { ...x, ...(yeniAd ? { yeniAd } : {}) };
         }),
       );

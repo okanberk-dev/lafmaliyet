@@ -13,10 +13,9 @@ import { z } from "zod";
 
 import { bolumAdiKarari, type AdliBolum } from "./bolum-adi";
 import { bolumSonucu, type BolumHesabi, type HesapBolumu, type ToplamaCevaplari } from "./bolum-sayimi";
-import { depoAdlariAyni } from "./ic-depo";
-import { metinYaz } from "./katalog";
+import { adAnahtari, depoAdlariAyni } from "./ic-depo";
 import { BELGE_SATIR_EN_COK } from "./stok-belgesi";
-import { satirinBulunani, toplamaHesabi, type Bulunan, type SayimOlayi, type YerDurumu } from "./yer-toplami";
+import { satirinBulunani, toplamaHesabi, type ArsivOlayi, type Bulunan, type SayimOlayi, type YerDurumu } from "./yer-toplami";
 
 // ---------------------------------------------------------------- Kişinin seçimi
 
@@ -120,6 +119,9 @@ export function adlariCoz(secilen: ToplamaGirdisi["secilen"], kayitli: readonly 
 
 export const AYNI_YER_EN_AZ = 10;
 export const AYNI_YER_ORANI = 0.6;
+/** Küçük sayımlarda: küçüğünün neredeyse hepsi öbüründe; ortakların adetleri de aynıysa yarısı yeter */
+const AYNI_YER_KUCUK_ORANI = 0.75;
+const AYNI_ADET_ORANI = 0.5;
 
 export interface AyniYer {
   eski: number;
@@ -129,17 +131,23 @@ export interface AyniYer {
 }
 
 /**
- * Ayrı adla seçilen ama büyük ölçüde aynı ürünleri bulan sayımlar: küçüğünün en az %60'ı ve en az 10 ürün. Sayım başına en çok bir
- * soru, kendinden sonrakilerin en benzeriyle. `l` eskiden yeniye
+ * Ayrı adla seçilen ama büyük ölçüde aynı ürünleri bulan sayımlar: küçüğünün en az %60'ı ve en az 10 ürün; daha azında en az iki
+ * ortak üründe küçüğünün dörtte üçü ya da adetleri de aynıysa yarısı. Tek ortak ürün (havlu 5, sonra 4) sorulmaz: ürün iki bölümde
+ * durabilir. Sayım başına en çok bir soru, kendinden sonrakilerin en benzeriyle. `l` eskiden yeniye, `urunler`: ürün → adet
  */
-export function ayniYerler(l: readonly { id: number; bolum: number | undefined; urunler: ReadonlySet<number> }[]): AyniYer[] {
+export function ayniYerler(l: readonly { id: number; bolum: number | undefined; urunler: ReadonlyMap<number, number> }[]): AyniYer[] {
   return l.flatMap((x, i) => {
     const adaylar = l.slice(i + 1).flatMap((y) => {
       if (x.bolum !== undefined && x.bolum === y.bolum) return [];
-      let ortak = 0;
-      for (const u of x.urunler) if (y.urunler.has(u)) ortak++;
+      let [ortak, ayniAdet] = [0, 0];
+      for (const [u, n] of x.urunler) {
+        const m = y.urunler.get(u);
+        if (m === undefined) continue;
+        ortak++;
+        if (m === n) ayniAdet++;
+      }
       const oran = ortak / Math.max(1, Math.min(x.urunler.size, y.urunler.size));
-      return ortak >= AYNI_YER_EN_AZ && oran >= AYNI_YER_ORANI ? [{ eski: x.id, yeni: y.id, ortak, oran }] : [];
+      return ortak > 1 && oran >= (ayniAdet === ortak ? AYNI_ADET_ORANI : ortak >= AYNI_YER_EN_AZ ? AYNI_YER_ORANI : AYNI_YER_KUCUK_ORANI) ? [{ eski: x.id, yeni: y.id, ortak, oran }] : [];
     });
     adaylar.sort((a, b) => b.oran - a.oran || b.ortak - a.ortak || a.yeni - b.yeni);
     return adaylar.slice(0, 1).map(({ oran: _oran, ...y }) => (void _oran, y));
@@ -269,6 +277,8 @@ export function urunuTopla(
     yerine: ReadonlySet<number>;
     yoksay: ReadonlySet<number>;
     ilk: number;
+    /** Ürünün malı varken arşivlenen bölümler, an sırasıyla */
+    arsivler?: readonly ArsivOlayi[];
   },
 ): ToplananUrun | { neden: ToplanmamaNedeni; belge?: number } | null {
   type Olay = Pick<SayimOlayi, "an" | "beklenen" | "fark" | "bulunan" | "secili" | "supheli" | "yerlesim"> & { kasadaYok?: true };
@@ -279,9 +289,13 @@ export function urunuTopla(
   let ayniYer: (NonNullable<ToplananUrun["ayniYer"]> & { bolum: number }) | undefined;
   /** Kasa önceki toplamada bu ürünü tanımadı ve sonra da tanıdığı görülmedi */
   let taninmadi = false;
+  const arsivler = g.arsivler ?? [];
+  let arsiv = 0;
 
   for (const x of g.sayimlar) {
     const r = g.satirlar.get(x.id);
+    // Arşivlenen bölüm boşalmıştır; "aynı yer" kuşkusu yine de sürer
+    for (; arsivler[arsiv]?.[1] < ((!r?.sayilmadi && r?.ilk) || x.bitti); arsiv++) if (ayniYer?.bolum !== arsivler[arsiv][0]) tutan.delete(arsivler[arsiv][0]);
     if (r) taninmadi = r.kasadaYok ? taninmadi || x.tur === "toplama" : taninmadi && r.beklenen === null;
     if (x.secilen !== undefined) {
       const bolum = x.secilen;
@@ -320,12 +334,12 @@ export function urunuTopla(
       continue;
     }
     if (x.uygulandi === null) continue;
-    if (!r) {
-      // Aynı bölüm sonradan sayıldı, ürün orada bulunmadı; kasanın o anki rakamı yok
-      const bolum = x.tur === "bolum" ? x.giren?.find((id) => tutan.has(id)) : undefined;
+    if (x.tur === "bolum") {
+      // Aynı bölüm sonradan sayıldı, ürün orada bulunmadı; satırı ürünü o bölümde aramadı
+      const bolum = x.giren?.find((id) => tutan.has(id) && !r?.hesap?.bolumler.some((y) => y.id === id));
       if (bolum !== undefined) ayniYer = { yeni: x.id, eski: tutan.get(bolum)!, bolum };
-      continue;
     }
+    if (!r) continue;
     if (x.id > g.ilk && !g.yoksay.has(x.id) && secilmeyenTutar(x, r)) return { neden: "gecerli", belge: x.id };
     if (x.tur === "bolumlu" && (r.sayilmadi ? x.sifirla : r.adli?.length)) tutan.clear();
     if (r.sayilmadi) {
@@ -361,7 +375,7 @@ export function urunuTopla(
     if (!sonra || (!olaylar[i + 1].kasadaYok && sonra.beklenen - sonra.duzeltme - sonra.giris + sonra.cikis !== 0)) return { neden: "kasada_yok" };
   }
   const son = olaylar.at(-1)!.an;
-  const h = toplamaHesabi(tam, malPenceresi(g.mallar, son, Infinity, g.yerine).duzeltme);
+  const h = toplamaHesabi(tam, malPenceresi(g.mallar, son, Infinity, g.yerine).duzeltme, arsivler);
   if (!h) return null;
   // O bölüm sonradan yeniden bulunduysa eski adet artık geçerli değildir
   if (ayniYer && tutan.get(ayniYer.bolum) !== ayniYer.eski) ayniYer = undefined;
@@ -491,7 +505,7 @@ export function toplamaOzu(p: {
   surumler: readonly (readonly [belge: number, surum: number])[];
   urunler: readonly Pick<ToplananUrun, "urunId" | "fark" | "enCok" | "durum">[];
 }): string {
-  const ad = new Map(p.yeni.map((x) => [x.id, metinYaz(x.ad).toLocaleLowerCase("tr")]));
+  const ad = new Map(p.yeni.map((x) => [x.id, adAnahtari(x.ad)]));
   const bolum = (id: number) => ad.get(id) ?? id;
   const sayi = (l: readonly number[] | undefined) => [...(l ?? [])].sort((a, b) => a - b);
   return JSON.stringify([

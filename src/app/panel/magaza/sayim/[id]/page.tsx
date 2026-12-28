@@ -93,7 +93,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <DilKoku dil={k.dil}>
+      <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
         <div lang={k.dil}>
           <Geri href={MAGAZA_SAYIM_YOLU} metin={m.sayimlar} />
           <EmptyState title={m.belgeYok} />
@@ -153,7 +153,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
     // Raf düğmeleri yalnız kolaylık: okunamazsa ekran düğmesiz açılır
     const raflar = bolumler ? [] : await rafNotuOnerileri(kisi, belge.id).catch(() => []);
     return (
-      <DilKoku dil={k.dil}>
+      <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
         <div lang={k.dil}>
           {baslikOf(null)}
           {acikVar}
@@ -200,7 +200,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   // Şubenin para birimi (yalnız yöneticinin değeri için; Stok özeti'nin kuralı: paraBicimi)
   const para = liste?.ozet.deger ? { currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, yerel: k.yerel } : undefined;
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="flex flex-col gap-4" data-sayim-durumu={sonra.durum}>
         <div>
           {baslikOf(y?.egitim)}
@@ -209,7 +209,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
         <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} denemeNotu={denemeNotu === "bekle" ? null : denemeNotu} />
         {uyari}
-        {y?.toplama ? <ToplamaBelgesi belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} toplama={y.toplama} magaza={yer === null} /> : null}
+        {y?.toplama ? <ToplamaBelgesi belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} toplama={y.toplama} yer={yer?.id ?? null} /> : null}
         {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} toplama={!!y.toplama} /> : null}
         {rafNotu ? <SayimRafNotu belgeId={belge.id} dil={k.dil} okuyucu={k.okuyucu} /> : null}
         {unutulan && sonra.durum !== "incelemede" ? <UnutulanOkutmalar veri={unutulan} dil={k.dil} burada /> : null}

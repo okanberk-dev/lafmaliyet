@@ -10,6 +10,7 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { fieldControl } from "@/components/ui/form";
 import { sayimEylemHatasi, sayimEylemleriOf, type SayimEylemHatasi, type YetkiliEylem as Eylem } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,8 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
     setAcik(e);
     setNeden("");
     setHata(null);
-    if (e !== "iptal") return;
+    // Toplama belgesinde okutma yoktur
+    if (e !== "iptal" || toplama) return;
     setOkutulan(undefined);
     stokIptalOzeti(belgeId).then(
       (r) => setOkutulan(r.ok ? r.data : null),
@@ -73,10 +75,11 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
   };
 
   const boy = yer === "ekran" ? "lg" : "sm";
-  const baslik = acik === "devam" ? om.saymayaDevamBaslik : acik === "iptal" ? om.iptalBaslik : om.geriCekBaslik;
-  const aciklama = acik === "devam" ? om.saymayaDevamAciklama : acik === "iptal" ? om.iptalAciklama : om.geriCekAciklama;
+  const tm = toplama && acik !== "devam" ? sayimToplaMetinleri(dil).belge[acik === "iptal" ? "iptal" : "geriCek"] : null;
+  const baslik = tm?.baslik ?? (acik === "devam" ? om.saymayaDevamBaslik : acik === "iptal" ? om.iptalBaslik : om.geriCekBaslik);
+  const aciklama = tm?.aciklama ?? (acik === "devam" ? om.saymayaDevamAciklama : acik === "iptal" ? om.iptalAciklama : om.geriCekAciklama);
   const dugme = acik === "devam" ? om.saymayaDevam : acik === "iptal" ? om.iptal : om.geriCek;
-  const hazir = acik === "iptal" ? om.hazirNedenler.iptal : acik === "geri_cek" ? om.hazirNedenler.geriCek : [];
+  const hazir = tm ? tm.nedenler : acik === "iptal" ? om.hazirNedenler.iptal : acik === "geri_cek" ? om.hazirNedenler.geriCek : [];
 
   return (
     <>

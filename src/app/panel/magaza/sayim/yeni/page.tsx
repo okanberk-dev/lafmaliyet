@@ -62,10 +62,10 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const [depo, bolum] = [kimlikOku(q.depo), kimlikOku(q.bolum)];
   const secim = bolum && (depo || q.depo === MAGAZA_ANAHTARI) ? { yer: depo, bolum } : null;
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={k.sube.name} />
-        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} bolumler={bolumler} sonTam={sonTam} oneriler={oneriler} duzenler={beklenenGorur(k.me.role)} secim={secim} />
+        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} bolumler={bolumler} sonTam={sonTam} oneriler={oneriler} duzenler={beklenenGorur(k.me.role)} okuyucu={k.okuyucu} secim={secim} />
       </div>
     </DilKoku>
   );

@@ -31,7 +31,7 @@ export const magazaBolumSayimiMetinleri = katalog<Kismi<BolumSayimiMetinleri>>("
       yeniden: { aciklama: "Sayım sürerken bu ürünlerin malı girdi ya da çıktı; doğru rakam çıkarılamıyor" },
       bulunamayan: {
         baslik: (u, n) => `${tr(n)} adet bulunamadı ve satışlar bunu açıklamıyor (${tr(u)} ürün)`,
-        aciklama: "Bu ürünler sayılan bölümde önceki sayımda vardı, bu sayımda orada okutulmadı",
+        aciklama: "Bu ürünler sayılan bölümde önceki sayımda vardı, bu sayımda orada bulunmadı ya da daha az bulundu",
         cevap: { sifirla: "Eksik say", bolumsuz: "Başka yerde olabilir, toplam değişmesin", birak: "Bu bölümün eski adedi kalsın" },
         etki: (f) => `Mağazanın toplamı ${trF(f)} adet değişir`,
         etkisiz: "Mağazanın toplamı değişmez",
@@ -73,7 +73,7 @@ export const magazaBolumSayimiMetinleri = katalog<Kismi<BolumSayimiMetinleri>>("
       yeniden: { aciklama: "Goods came in or went out while these products were being counted, so the right figure can't be worked out" },
       bulunamayan: {
         baslik: (u, n) => `${adetler(n)} not found, and sales don't explain ${n === 1 ? "it" : "them"} (${urunler(u)})`,
-        aciklama: "These products were in a counted section at the last count but weren't scanned there now",
+        aciklama: "These products were in a counted section at the last count but weren't found there now, or fewer were found",
         cevap: { sifirla: "Count as missing", bolumsuz: "May be somewhere else, keep the total", birak: "Keep the old amount of this section" },
         etki: (f) => `The shop total changes by ${enF(f)}`,
         etkisiz: "The shop total doesn't change",

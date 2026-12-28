@@ -7,7 +7,7 @@
  */
 
 import { BOLUM_AD_EN_COK } from "./depo-bolumu";
-import { depoAdlariAyni } from "./ic-depo";
+import { adiylaBul } from "./ic-depo";
 import type { SayimOlayi } from "./sayim-ucu";
 
 export interface YeniAd {
@@ -29,7 +29,7 @@ export function yeniAdlariOku(ham: string | null): YeniAd[] {
 
 /** Ad listede varsa onun kimliği, yoksa yenisi */
 export function yeniAdKat(l: readonly YeniAd[], ad: string): { liste: readonly YeniAd[]; id: number } {
-  const var_ = l.find((x) => depoAdlariAyni(x.ad, ad));
+  const var_ = adiylaBul(l, ad);
   if (var_) return { liste: l, id: var_.id };
   const id = Math.min(0, ...l.map((x) => x.id)) - 1;
   return { liste: [...l, { id, ad }], id };
@@ -39,7 +39,7 @@ export function yeniAdKat(l: readonly YeniAd[], ad: string): { liste: readonly Y
 export function yeniAdlariCoz(l: readonly YeniAd[], kayitli: readonly { id: number; ad: string }[]): { kalan: readonly YeniAd[]; numaralar: Map<number, number> } {
   const numaralar = new Map<number, number>();
   for (const x of l) {
-    const b = kayitli.find((y) => depoAdlariAyni(y.ad, x.ad));
+    const b = adiylaBul(kayitli, x.ad);
     if (b) numaralar.set(x.id, b.id);
   }
   return { kalan: numaralar.size ? l.filter((x) => !numaralar.has(x.id)) : l, numaralar };

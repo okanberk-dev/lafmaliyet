@@ -11,6 +11,7 @@ import { Button, ButtonLink, iconButtonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
+import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import { BOLUM_AD_EN_COK, BOLUM_SAYISI_EN_COK, eklenemeyenlerdenCikar, tasimaAdresi, type EklenemeyenBolum } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
@@ -20,6 +21,7 @@ import { stokOzetiAdresi } from "@/lib/perakende/stok-ozeti";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { magazaDepoBolumuArsivle, magazaDepoBolumuGeriAl, magazaDepoBolumuKaydet } from "@/server/actions/magaza-depo-bolumu";
+import { useAdOkutmasi } from "./ad-okutmasi";
 import { BolumTopluEkle } from "./bolum-toplu-ekle";
 
 /*
@@ -53,7 +55,7 @@ export interface DepoBolumleriVerisi {
 
 type Hata = { yer: number; metin: string } | null;
 
-export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili; veri: DepoBolumleriVerisi }) {
+export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil: SubeDili; okuyucu: boolean; veri: DepoBolumleriVerisi }) {
   const m = depoBolumuMetinleri(dil);
   const sm = bolumSayimiMetinleri(dil);
   const mb = magazaBolumleriMetinleri(dil);
@@ -75,6 +77,14 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
   const etkin = veri.bolumler.filter((b) => !b.arsiv);
   const arsiv = veri.bolumler.filter((b) => b.arsiv);
   const dolu = veri.bolumler.length >= BOLUM_SAYISI_EN_COK;
+  const { okutulan, temizle } = useAdOkutmasi(okuyucu);
+  const kodAlinmadi = bolumAdiMetinleri(dil).kodAlinmadi;
+  const kodSatiri = (yer: string) =>
+    okutulan === yer ? (
+      <p role="alert" className="w-full text-sm text-bad" data-kod-alinmadi={yer}>
+        {kodAlinmadi}
+      </p>
+    ) : null;
 
   const calistir = (yer: number, is: () => Promise<{ ok: true; data: { ad: string } } | { ok: false; error: string }>, basari: (ad: string) => string, sonra?: () => void) => {
     setHata(null);
@@ -179,7 +189,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
       {duzenlenen?.id === b.id ? (
         <form
           className="flex flex-wrap items-center gap-2 px-4 py-3"
-          data-barkod-yok=""
+          data-ad-yeri={b.id}
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -211,6 +221,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
           >
             {m.vazgec}
           </Button>
+          {kodSatiri(String(b.id))}
           {hataSatiri(b.id)}
         </form>
       ) : (
@@ -224,7 +235,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
               {magaza ? `${b.gun ? mb.sonSayim(b.gun) : mb.hicSayilmadi}${b.urun ? ` · ${m.urunAdet(b.urun, b.adet)}` : ""}` : b.urun ? m.urunAdet(b.urun, b.adet) : m.stokYok}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {yerlestirilir && !b.arsiv ? (
               <ButtonLink href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo, kaynak: null, hedef: b.id })} variant="secondary" size="sm" aria-label={`${b.ad}: ${m.buraya}`} data-bolume-yerlestir={b.id}>
                 <PackagePlus size={14} aria-hidden="true" />
@@ -275,12 +286,12 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
   const listeSinifi = "divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" onChange={temizle} data-bolumler-sayfasi="">
       {veri.depo.arsiv ? null : (
         <form
           className="flex flex-wrap items-end gap-2"
           data-bolum-ekle-formu=""
-          data-barkod-yok=""
+          data-ad-yeri="ekle"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -307,6 +318,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
             {m.ekle}
           </Button>
           <span className="pb-3 text-sm text-ink-mute tabular-nums">{m.sinir(veri.bolumler.length, BOLUM_SAYISI_EN_COK)}</span>
+          {kodSatiri("ekle")}
           {eklenemeyen.length ? (
             <div className="flex w-full flex-col items-start gap-1" data-eklenemeyenler={eklenemeyen.length}>
               <ul role="alert" className="flex w-full flex-col gap-1 text-sm text-bad" data-bolum-hatasi="">
@@ -339,7 +351,7 @@ export function DepoBolumleri({ sube, dil, veri }: { sube: string; dil: SubeDili
       <p role="status" className={cn("text-sm text-ink", !bilgi && "sr-only")} data-bolum-bilgi="">
         {bilgi}
       </p>
-      {veri.depo.arsiv ? null : <BolumTopluEkle sube={sube} depo={depo} dil={dil} mevcut={veri.bolumler} />}
+      {veri.depo.arsiv ? null : <BolumTopluEkle sube={sube} depo={depo} dil={dil} mevcut={veri.bolumler} okutma={okutulan === "toplu" ? kodAlinmadi : null} />}
       {dolu ? <p className="text-sm text-ink-mute">{m.hata.cok}</p> : null}
       {etkin.length ? (
         <>

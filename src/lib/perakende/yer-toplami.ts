@@ -39,6 +39,11 @@ export interface YerGirdisi extends Pick<Pencere, "giris" | "cikis"> {
   durum: YerDurumu;
   /** Yerin sayımda olmayan bütün etkin bölümlerinin son gezilmesi en erken bu anda başladı; hepsi bu sayımdaysa T; biri hiç gezilmediyse yok */
   gezildi?: number;
+  /**
+   * Adedi, bölümleri görmeden sayan bir sayımdan (bölümsüz tam sayım, kategori sayımı) eski bölümler: o sayım aradaki satışla geleni
+   * tek rakamda birleştirdi, bölümün adedi artık yalnız üst sınırdır. Eksiği sessizce düşülmez, sorulur
+   */
+  eski?: number[];
   /** Sayım sürerken ürün kasada satıldı, geldi ya da çıktı ve sayımda birden çok bölüm var: bulunamayan adet o hareket olabilir */
   hareket?: true;
   /** Önceki sayımların toplaması: bölümler o sayımlardan gelir, bu belge bir şey saymadı. `enCok`: olabilecek en çok fark */
@@ -110,7 +115,8 @@ export function yerAdimi(once: YerDurumu, p: Pencere, b: Bulunan, cok = false): 
 
 // ---------------------------------------------------------------- Bölüm sayımının satırı
 
-const eksikMal = (x: BolumHesabi["bolumler"][number]) => (x.sayilan === null ? Math.max(0, x.kayitli - x.mal) : 0);
+/** Bölümde kayıtlı olup bulunmayan adet: okutulmayan bölümünki, bir de adedi eski olan bölümde eksik okutulan */
+export const eksikMal = (x: BolumHesabi["bolumler"][number], yer?: Pick<YerGirdisi, "eski">) => (x.sayilan === null || yer?.eski?.includes(x.id) ? Math.max(0, x.kayitli - x.mal) : 0);
 
 function hesapla(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi) {
   const { durum, giris, cikis, gezildi, hareket, toplama } = h.yer;
@@ -119,9 +125,12 @@ function hesapla(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi) {
   const bulunanlar = (l: BolumHesabi["bolumler"], ek: Partial<Bulunan> = {}): Bulunan => ({ sayilan: l.map((x) => [x.id, x.mal]), hareket, ...ek });
   const adim = (l: BolumHesabi["bolumler"], ek: Partial<Bulunan> = {}) => yerAdimi(durum, p, bulunanlar(l, ek));
   const hepsi = adim(h.bolumler);
-  const soru = hareket && h.bolumler.length > 1 ? 0 : Math.min(hepsi.eksik, topla(h.bolumler.map(eksikMal)));
-  const giren = soru && cevap.bulunamayan === "birak" ? h.bolumler.filter((x) => !eksikMal(x)) : h.bolumler;
-  const ek: Partial<Bulunan> = soru && cevap.bulunamayan === "bolumsuz" ? { bolumsuze: soru } : {};
+  const soru = hareket && h.bolumler.length > 1 ? 0 : Math.min(hepsi.eksik, topla(h.bolumler.map((x) => eksikMal(x, h.yer))));
+  const birak = soru > 0 && cevap.bulunamayan === "birak";
+  const giren = birak ? h.bolumler.filter((x) => !eksikMal(x)) : h.bolumler;
+  // Okutulan bölümün adedi bırakılamaz, okutulandır: "birak"ta da eksiği yalnız toplamdan düşülmez
+  const bolumsuze = birak ? topla(giren.map((x) => eksikMal(x, h.yer))) : cevap.bulunamayan === "bolumsuz" ? soru : 0;
+  const ek: Partial<Bulunan> = bolumsuze ? { bolumsuze } : {};
   // Bölümü olmayan satır yalnız bütün bölümler sayılırken vardır: ürün hiçbirinde yoktur, bu da sayılmıştır
   const sayildi = giren.length > 0 || !h.bolumler.length;
   const r = sayildi ? adim(giren, ek) : { bolumler: durum.bolumler, acik: acikHareketler(durum, p), yerlesen: 0, eksik: 0 };
@@ -187,10 +196,20 @@ export interface SayimOlayi extends Pencere {
   yerlesim?: [bolumId: number, adet: number][];
 }
 
-function yurut(olaylar: readonly SayimOlayi[], cok: boolean): YerDurumu | null {
+/** Mağaza'nın arşivlenen bölümü (`an` sırasıyla): o andaki adedi artık hiçbir bölümde değildir, toplam değişmez. `adet`: defterdeki */
+export type ArsivOlayi = readonly [bolumId: number, an: number, adet?: number];
+
+function arsivle(d: YerDurumu, [bolum, an]: ArsivOlayi): YerDurumu {
+  const n = d.bolumler.find((x) => x[0] === bolum)?.[1];
+  return n ? { ...d, bolumler: d.bolumler.filter((x) => x[0] !== bolum), acik: [...d.acik, [an, n]] } : d;
+}
+
+function yurut(olaylar: readonly SayimOlayi[], cok: boolean, arsivler: readonly ArsivOlayi[]): YerDurumu | null {
   let d: YerDurumu | null = null;
   let secildi = false;
+  let arsiv = 0;
   for (const o of olaylar) {
+    for (; arsivler[arsiv]?.[1] < o.an; arsiv++) if (d) d = arsivle(d, arsivler[arsiv]);
     if (o.yerlesim) {
       const bolumler = o.yerlesim.filter((x) => x[1] > 0).map(([id, n]): [number, number, number] => [id, n, o.an]);
       const kitap = o.beklenen + o.fark;
@@ -209,7 +228,7 @@ function yurut(olaylar: readonly SayimOlayi[], cok: boolean): YerDurumu | null {
     const r = o.bulunan ? yerAdimi(once, p, o.bulunan, cok) : { bolumler: once.bolumler, acik: acikHareketler(once, p) };
     d = { kitap: o.beklenen + o.fark, bolumler: r.bolumler, acik: r.acik };
   }
-  return d;
+  return d && arsivler.slice(arsiv).reduce(arsivle, d);
 }
 
 /**
@@ -218,10 +237,10 @@ function yurut(olaylar: readonly SayimOlayi[], cok: boolean): YerDurumu | null {
  * Ürün seçilen hiçbir sayımda bulunmadıysa null: stoğu değişmez. `emin` değilse ürün onay ekranında listelenir.
  * `sonDuzeltme`: son sayımdan sonraki, sayımın yerine elle girilen düzeltme
  */
-export function toplamaHesabi(olaylar: readonly SayimOlayi[], sonDuzeltme = 0): { durum: YerDurumu; fark: number; enCok: number; emin: boolean } | null {
+export function toplamaHesabi(olaylar: readonly SayimOlayi[], sonDuzeltme = 0, arsivler: readonly ArsivOlayi[] = []): { durum: YerDurumu; fark: number; enCok: number; emin: boolean } | null {
   if (!olaylar.some((o) => o.yerlesim || o.bulunan?.sayilan.some((x) => x[1] > 0))) return null;
-  const az = yurut(olaylar, false);
-  const cok = yurut(olaylar, true);
+  const az = yurut(olaylar, false, arsivler);
+  const cok = yurut(olaylar, true, arsivler);
   if (!az || !cok) return null;
   const durum = { ...az, kitap: az.kitap! + sonDuzeltme };
   const fark = yerToplami(az) - durum.kitap;

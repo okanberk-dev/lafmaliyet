@@ -77,7 +77,7 @@ oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), ayn�
 2. İstemcide `useMetin(k)`, sunucuda `k(await istekDili())`; mağaza ekranında `k(await magazaDili(sube))`.
    Sunucuda çizilen parça (dosyasında `"use client"` yoksa ve bir sayfadan ulaşılıyorsa) kanca kullanamaz: dili `dil` olarak sayfadan
    alır (`tests/dil-kapsam.test.ts` yakalar).
-3. Sayfanın içeriği `<DilKoku>` ile sarılır (Suspense'in içinde; mağaza ekranı `dil={…}` verir). Kökü olmayan yerde
+3. Sayfanın içeriği `<DilKoku>` ile sarılır (Suspense'in içinde; mağaza ekranı `dil={…}` ve anları şubenin saatiyle yazmak için `saatDilimi={…}` verir). Kökü olmayan yerde
    `useMetin` Türkçedir: çevrilmemiş sayfa olduğu gibi kalır.
 4. Sayfanın adı `generateMetadata = () => sayfaBasligi((dil) => …)`, konsolda ikinci alan `"konsol"`.
 5. Yol `tests/helpers/dil-cevrilen.mjs`'teki listeye eklenir, `npx tsx scripts/turkce-ascii.ts` koşulur.

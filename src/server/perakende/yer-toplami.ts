@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 
 import type { BolumHesabi } from "@/lib/perakende/bolum-sayimi";
 import { hesabaGiren } from "@/lib/perakende/bolum-sayimi";
-import { yerSonrasi, type YerDurumu, type YerGirdisi } from "@/lib/perakende/yer-toplami";
+import { yerSonrasi, type AcikHareket, type ArsivOlayi, type YerDurumu, type YerGirdisi } from "@/lib/perakende/yer-toplami";
 import { schema as s } from "@/server/db";
 
 import { bolumStoklari, depolarinBolumleri } from "./depo-bolumu";
@@ -97,28 +97,44 @@ export async function bolumGezileri(tx: Exec, b: YerBelgesi): Promise<Map<number
   return out;
 }
 
+/** Mağaza'da ürünün malı varken arşivlenen bölümler, `an`'a kadar: bölümün kaydını kapatan satırlar yalnız arşivlemeden gelir */
+export async function arsivOlaylari(db: Exec, bolumler: readonly number[], an: Date): Promise<Map<number, ArsivOlayi[]>> {
+  const rows = (await db.execute(sql`
+    select h.urun_id u, h.bolum_id id, ${ms(sql`h.an`)} an, -h.miktar n from magaza_stok_bolum_hareketleri h
+    where h.bolum_id = any(${dizi(bolumler)}::int[]) and h.islem_id is not null and h.miktar < 0 and h.an <= ${an.toISOString()}::timestamptz order by h.an, h.id`)) as unknown as { u: number; id: number; an: number; n: number }[];
+  const out = new Map<number, ArsivOlayi[]>();
+  for (const x of rows) out.set(x.u, [...(out.get(x.u) ?? []), [x.id, Number(x.an), x.n]]);
+  return out;
+}
+
 /**
  * Ürünlerin yerdeki durumu ve son sayımlarından `anlar`'daki ana kadar giren çıkan mal: sıradaki sayımın `BolumHesabi.yer`'i
  * (`gezildi` ve `hareket` çağıranın). `anlar`: ürün → hesabın anı.
  *
  * Durum son uygulanmış gerçek sayımdan kurulur: bölüm sayımının satırı kendi sonucunu taşır; tam ve kategori sayımından sonra bölümler
- * defterdedir, gerisi tek açık kayıttır. Bölümlerin adedinde defter esastır: arşivlenen bölümün malı açık kayda döner
+ * defterdedir, gerisi tek açık kayıttır; o bölümlerin adedi yalnız üst sınırdır (`eski`). Bölümlerin adedinde defter esastır:
+ * o sayımdan sonra arşivlenen bölümün malı ayrı açık kayıttır, başka bölümde bulununca toplam artmaz
  */
-export async function yerGirdileri(tx: Exec, b: YerBelgesi, anlar: ReadonlyMap<number, number>): Promise<Map<number, Pick<YerGirdisi, "durum" | "giris" | "cikis">>> {
+export async function yerGirdileri(tx: Exec, b: YerBelgesi, anlar: ReadonlyMap<number, number>): Promise<Map<number, Pick<YerGirdisi, "durum" | "giris" | "cikis" | "eski">>> {
   const urunler = [...anlar.keys()];
   if (!urunler.length) return new Map();
   const bolumIds = (await depolarinBolumleri(tx, b.branchId, [b.depoId], "tr")).map((x) => x.id);
   const an = sql`unnest(${dizi(urunler)}::int[], ${msDizisi([...anlar.values()])}::timestamptz[])`;
-  const [sonlar, defter, stoklar] = await Promise.all([
+  const [sonlar, defter, stoklar, arsivler] = await Promise.all([
     tx.execute(sql`
-      select distinct on (e.urun_id) e.urun_id, ${ms(sql`e.an`)} an, e.kitap::int kitap, e.hesap,
-        exists (select 1 from magaza_stok_okutmalari o where o.belge_id = e.belge and o.urun_id = e.urun_id and o.bolum_id is not null and ${canli}) bolumlu
-      from (${etkiler(b, urunler)}) e join ${an} i(urun_id, t) on i.urun_id = e.urun_id and e.an <= i.t
-      where e.tur = 'sayim' order by e.urun_id, e.an desc, e.uygulandi desc, e.belge desc`) as unknown as Promise<{ urun_id: number; an: number; kitap: number; hesap: BolumHesabi | null; bolumlu: boolean }[]>,
+      select distinct on (e.urun_id) e.urun_id, ${ms(sql`e.an`)} an, e.kitap::int kitap, e.hesap, e.bolumlu,
+        ${ms(sql`max(e.an) filter (where not e.bolumlu and e.hesap->'yer' is null) over urun`)} bolumsuz, ${ms(sql`max(e.an) filter (where e.hesap->'yer'->'toplama' is not null) over urun`)} toplama
+      from (
+        select e.*, exists (select 1 from magaza_stok_okutmalari o where o.belge_id = e.belge and o.urun_id = e.urun_id and o.bolum_id is not null and ${canli}) bolumlu
+        from (${etkiler(b, urunler)}) e join ${an} i(urun_id, t) on i.urun_id = e.urun_id and e.an <= i.t where e.tur = 'sayim'
+      ) e window urun as (partition by e.urun_id) order by e.urun_id, e.an desc, e.uygulandi desc, e.belge desc`) as unknown as Promise<
+      { urun_id: number; an: number; kitap: number; hesap: BolumHesabi | null; bolumlu: boolean; bolumsuz: number | null; toplama: number | null }[]
+    >,
     tx.execute(sql`
       select h.urun_id, h.bolum_id, ${ms(sql`max(h.an)`)} an from ${s.magazaStokBolumHareketleri} h join ${an} i(urun_id, t) on i.urun_id = h.urun_id and h.an <= i.t
       where h.bolum_id = any(${dizi(bolumIds)}::int[]) group by 1, 2`) as unknown as Promise<{ urun_id: number; bolum_id: number; an: number }[]>,
     bolumStoklari(tx, bolumIds, new Map([...anlar].map(([id, t]) => [id, new Date(t)]))),
+    arsivOlaylari(tx, bolumIds, new Date(Math.max(...anlar.values()))),
   ]);
   const son = new Map(sonlar.map((x) => [x.urun_id, x]));
   const sonAn = new Map(defter.map((x) => [`${x.urun_id}:${x.bolum_id}`, Number(x.an)]));
@@ -132,19 +148,24 @@ export async function yerGirdileri(tx: Exec, b: YerBelgesi, anlar: ReadonlyMap<n
       const adli = adetler.get(urunId) ?? [];
       const oncesi = (id: number) => sonAn.get(`${urunId}:${id}`)!;
       let durum: YerDurumu;
+      let eski: number[] = [];
       if (!x) durum = { kitap: null, bolumler: adli.map(([id, n]) => [id, n, oncesi(id)]), acik: [] };
       else {
         const kendi = x.hesap?.yer ? yerSonrasi({ ...x.hesap, yer: x.hesap.yer }, x.kitap) : null;
         const kendiAn = new Map(kendi?.bolumler.map((y) => [y[0], y[2]]));
         // Bölümsüz sayan sayım bölümleri görmedi: bölümlerin sayımı ondan öncedir
         const bolumler = adli.map(([id, n]): [number, number, number] => [id, n, kendiAn.get(id) ?? (x.bolumlu ? Number(x.an) : Math.min(oncesi(id), Number(x.an) - 1))]);
-        const acik = kendi?.acik ?? [];
+        const arsivdeki = (arsivler.get(urunId) ?? []).flatMap(([, t, n]): AcikHareket[] => (t > Number(x.an) && t <= anlar.get(urunId)! ? [[t, n!]] : []));
+        const acik = [...(kendi?.acik ?? []), ...arsivdeki];
         const kalan = x.kitap - [...bolumler, ...acik].reduce((a, y) => a + y[1], 0);
         const degisti = Math.max(Number(x.an), ...bolumIds.flatMap((id) => sonAn.get(`${urunId}:${id}`) ?? []));
-        durum = { kitap: x.kitap, bolumler, acik: kalan ? [...acik, [kendi ? degisti : Number(x.an), kalan]] : acik };
+        durum = { kitap: x.kitap, bolumler, acik: !kalan ? acik : kendi ? [...acik, [degisti, kalan]] : [[Number(x.an), kalan], ...acik] };
+        // Toplama, bölümlerin adedini o bölümsüz sayımların kendisinden kurar: ondan sonra eski değildirler
+        const bolumsuz = Number(x.bolumsuz ?? -Infinity);
+        if (bolumsuz > Number(x.toplama ?? -Infinity)) eski = bolumler.filter((y) => y[2] < bolumsuz).map((y) => y[0]).sort((y, z) => y - z);
       }
       durum.bolumler.sort((y, z) => y[0] - z[0]);
-      return [urunId, { durum, giris: mallar.get(urunId)?.giris ?? 0, cikis: mallar.get(urunId)?.cikis ?? 0 }];
+      return [urunId, { durum, giris: mallar.get(urunId)?.giris ?? 0, cikis: mallar.get(urunId)?.cikis ?? 0, ...(eski.length ? { eski } : {}) }];
     }),
   );
 }

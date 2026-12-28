@@ -5,14 +5,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { adlariTekle, notunBolumu, notYeri, numaraliAdlar, rafNotlari, secilecekAdet, taslakOku, TASLAK_OMRU_MS, urunYerlesimleri, yazilanAdlar, yerdeMi, type SayimOkutmasi } from "../src/lib/perakende/bolum-yerlesim";
-import { tasimaAdresi, tasimaAdresiOku, tasimaBaslangici } from "../src/lib/perakende/depo-bolumu";
+import { BOLUM_AD_BARKOD, tasimaAdresi, tasimaAdresiOku, tasimaBaslangici } from "../src/lib/perakende/depo-bolumu";
 
 test("yazılan adlar: satır satır, virgül adın içinde kalır; boş, yinelenen, var olan ve kurala uymayan ad", () => {
   const x = yazilanAdlar(" Raf A1 \r\n\nraf a1\nRaf A2, üst\nRAF B\n" + "x".repeat(41) + "\nBölümsüz", ["Raf B"]);
   assert.deepEqual([x.yeni, x.var, x.hatali.map((h) => h.ad)], [["Raf A1", "Raf A2, üst"], ["RAF B"], ["x".repeat(41), "Bölümsüz"]]);
   assert.ok(x.hatali.every((h) => h.hata), "her hatanın cümlesi var");
-  assert.deepEqual(adlariTekle(["İç", "iç", "IÇ"]).length, 2, "Türkçe İ/i ve I/ı harf eşi");
+  assert.deepEqual(adlariTekle(["İç", "iç", "IÇ"]).length, 1, "I, İ, ı, i farkı ayrı ad değildir");
   assert.deepEqual(yazilanAdlar(" \n ", []), { yeni: [], var: [], hatali: [] });
+  // Listeye karışan barkod; önceden kayıtlı ad yine "var"
+  const k = yazilanAdlar("Raf A1\nRaf A2 8690000000017\n8690000000017\nGöz 20261228", ["Göz 20261228"]);
+  assert.deepEqual([k.yeni, k.var, k.hatali.map((h) => h.hata)], [["Raf A1"], ["Göz 20261228"], [BOLUM_AD_BARKOD, BOLUM_AD_BARKOD]]);
 });
 
 test("numaralı adlar: başı yazıldığı gibi; ters, sıfırdan küçük ve 200'den uzun aralık boş", () => {

@@ -12,7 +12,8 @@
 
 import { z } from "zod";
 
-import { BOLUM_SAYISI_EN_COK, bolumKaydetSemasi, bolumKimligiMi, bolumleriSirala, TASIMA_SATIR_EN_COK } from "./depo-bolumu";
+import { kodsuzAd } from "./bolum-adi";
+import { BOLUM_AD_BARKOD, BOLUM_SAYISI_EN_COK, bolumKaydetSemasi, bolumKimligiMi, bolumleriSirala, TASIMA_SATIR_EN_COK } from "./depo-bolumu";
 import { magazaHata } from "./hata-metin";
 import { depoAdlariAyni } from "./ic-depo";
 import { metinYaz } from "./katalog";
@@ -59,6 +60,7 @@ export function yazilanAdlar(metin: string, mevcut: readonly string[]): YazilanA
     const p = bolumKaydetSemasi.shape.ad.safeParse(ad);
     if (!p.success) out.hatali.push({ ad, hata: p.error.issues[0]?.message ?? "" });
     else if (mevcut.some((x) => depoAdlariAyni(x, p.data))) out.var.push(p.data);
+    else if (kodsuzAd(p.data) !== p.data) out.hatali.push({ ad, hata: BOLUM_AD_BARKOD });
     else out.yeni.push(p.data);
   }
   return out;

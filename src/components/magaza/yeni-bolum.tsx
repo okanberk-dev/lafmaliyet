@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
-import { bolumAdiKarari, type AdliBolum, type BolumAdiKarari } from "@/lib/perakende/bolum-adi";
+import { bolumAdiKarari, kodsuzAd, type AdliBolum, type BolumAdiKarari } from "@/lib/perakende/bolum-adi";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { BOLUM_AD_EN_COK, BOLUM_ADI_HATASI } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
@@ -51,42 +51,63 @@ const SORU_DUGMESI = "h-auto min-h-11 py-2 whitespace-normal [overflow-wrap:anyw
 const ana = (koyu: boolean, ek = "") => (koyu ? ({ variant: "dark", className: cn(ANA_KOYU, ek) } as const) : ({ variant: "primary", className: ek } as const));
 const ikinci = (koyu: boolean, acikta: "secondary" | "ghost", ek = "") => (koyu ? ({ variant: "neutral", className: cn(IKINCI_KOYU, ek) } as const) : ({ variant: acikta, className: ek } as const));
 
-export function YeniBolum({ dil, adlar, koyu = false, aciklama, kapanmaz = false, onKapat }: { dil: SubeDili; adlar: BolumAdlari; koyu?: boolean; aciklama?: string; kapanmaz?: boolean; onKapat: () => void }) {
+interface YeniBolumOzellikleri {
+  dil: SubeDili;
+  adlar: BolumAdlari;
+  koyu?: boolean;
+  aciklama?: string;
+  kapanmaz?: boolean;
+  /** Dıştaki form gönderilirken çağırır: yazılı ad "Ekle ve seç"e basılmış gibi eklenir. Dönen, eklenemeyen (sorusu ya da hatası olan) ad */
+  bitirRef?: React.RefObject<(() => Promise<string | null>) | null>;
+  onKapat: () => void;
+}
+
+export function YeniBolum({ dil, adlar, koyu = false, aciklama, kapanmaz = false, bitirRef, onKapat }: YeniBolumOzellikleri) {
   const m = bolumAdiMetinleri(dil);
   const [soru, setSoru] = useState<Extract<BolumAdiKarari, { durum: "arsiv" | "benzer" }> | null>(null);
   const { ad, setAd, hata, setHata, bekliyor, kaydet, kutu } = useAdAlani(adlar.onAcik);
 
-  const gonder = (yazilan: string, ayri = false) => {
-    if (bekliyor) return;
+  /** Bölüm seçildi mi: soru ya da hata çıktıysa false */
+  const gonder = async (yazilan: string, ayri = false): Promise<boolean> => {
+    if (bekliyor) return false;
     const k = bolumAdiKarari(yazilan, adlar.hepsi, { ayri, taniyor: adlar.taniyor });
     setSoru(null);
     if (k.durum === "hata") {
       setHata(depoBolumuHatasi(dil, BOLUM_ADI_HATASI[k.neden]));
-      // Okutulan kod kutuda kalmaz: ardından yazılan ad ona eklenmesin
-      if (k.neden === "barkod") setAd("");
+      // Okutulan kod kutuda kalmaz, yazılan kalır
+      if (k.neden === "barkod") setAd(kodsuzAd(yazilan, adlar.taniyor));
       kutu.current?.focus();
     } else if (k.durum === "var") {
       adlar.onVar(k.bolum);
       onKapat();
-    } else if (k.durum === "yeni") kaydet(() => adlar.onYeni(k.ad), onKapat);
+      return true;
+    } else if (k.durum === "yeni") return kaydet(() => adlar.onYeni(k.ad), onKapat);
     else {
       setHata(null);
       setSoru(k);
     }
+    return false;
   };
+  useEffect(() => {
+    if (!bitirRef) return;
+    bitirRef.current = async () => (!ad.trim() || (await gonder(ad)) ? null : ad.trim());
+    return () => {
+      bitirRef.current = null;
+    };
+  });
   const evet = () => {
     if (!soru) return;
     if (soru.durum === "benzer" && !soru.bolum.arsiv) {
       adlar.onVar(soru.bolum);
       onKapat();
-    } else kaydet(() => adlar.onYeni(soru.bolum.ad), onKapat);
+    } else void kaydet(() => adlar.onYeni(soru.bolum.ad), onKapat);
   };
   const yumusak = koyu ? "text-white/70" : "text-ink-mute";
 
   return (
     <div role="group" aria-label={m.yeni} className={cn("flex flex-col gap-3", !koyu && "rounded-card bg-sunken p-4 ring-1 ring-line ring-inset")} data-yeni-bolum-formu="">
       {aciklama ? <p className={cn("text-sm", koyu ? "text-white" : "text-ink")}>{aciklama}</p> : null}
-      <AdKutusu etiket={m.ad} ornek={m.ornek} ad={ad} koyu={koyu} kutu={kutu} bekliyor={bekliyor} onAd={(v) => (setAd(v), setSoru(null), setHata(null))} onEnter={() => gonder(ad)} />
+      <AdKutusu etiket={m.ad} ornek={m.ornek} ad={ad} koyu={koyu} kutu={kutu} bekliyor={bekliyor} onAd={(v) => (setAd(v), setSoru(null), setHata(null))} onEnter={() => void gonder(ad)} />
       {hata || adlar.okutma ? <Hata metin={hata ?? adlar.okutma!} koyu={koyu} /> : null}
       {soru ? (
         <div role="alert" className={cn("flex flex-col gap-2 rounded-card px-4 py-3 text-sm", koyu ? "bg-white/12 text-white" : "bg-warn-soft text-ink")} data-bolum-adi-sorusu={soru.durum}>
@@ -95,14 +116,14 @@ export function YeniBolum({ dil, adlar, koyu = false, aciklama, kapanmaz = false
             <Button type="button" size="lg" disabled={bekliyor} onClick={evet} {...ana(koyu, SORU_DUGMESI)} data-ad-evet="">
               {soru.durum === "arsiv" ? m.geriAlSec : m.evet(soru.bolum.ad)}
             </Button>
-            <Button type="button" size="lg" disabled={bekliyor} onClick={() => (soru.durum === "arsiv" ? setSoru(null) : gonder(soru.ad, true))} {...ikinci(koyu, "secondary", SORU_DUGMESI)} data-ad-hayir="">
+            <Button type="button" size="lg" disabled={bekliyor} onClick={() => (soru.durum === "arsiv" ? setSoru(null) : void gonder(soru.ad, true))} {...ikinci(koyu, "secondary", SORU_DUGMESI)} data-ad-hayir="">
               {soru.durum === "arsiv" ? m.vazgec : m.ayri(soru.ad)}
             </Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="lg" {...ana(koyu)} disabled={bekliyor} aria-busy={bekliyor || undefined} onClick={() => gonder(ad)} data-ekle-ve-sec="">
+          <Button type="button" size="lg" {...ana(koyu)} disabled={bekliyor} aria-busy={bekliyor || undefined} onClick={() => void gonder(ad)} data-ekle-ve-sec="">
             {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
             {bekliyor ? m.ekleniyor : m.ekleVeSec}
           </Button>
@@ -122,7 +143,7 @@ export function YeniBolum({ dil, adlar, koyu = false, aciklama, kapanmaz = false
                 <button
                   type="button"
                   disabled={bekliyor}
-                  onClick={() => gonder(x)}
+                  onClick={() => void gonder(x)}
                   className={cn(CIP, koyu ? "bg-white/12 text-white hover:bg-white/20 focus-visible:ring-white/70" : "bg-surface text-ink ring-1 ring-line ring-inset hover:bg-line/40 focus-visible:ring-accent")}
                 >
                   {x}
@@ -143,8 +164,10 @@ export function BolumAdiDuzelt({ dil, bolum, koyu = false, onAcik, okutma, onKay
   const gonder = () => {
     if (bekliyor) return;
     const k = bolumAdiKarari(ad, []);
-    if (k.durum === "hata") setHata(depoBolumuHatasi(dil, BOLUM_ADI_HATASI[k.neden]));
-    else kaydet(() => onKaydet(bolum.id, ad), onKapat);
+    if (k.durum === "hata" && ad.trim() !== bolum.ad) {
+      setHata(depoBolumuHatasi(dil, BOLUM_ADI_HATASI[k.neden]));
+      if (k.neden === "barkod") setAd(kodsuzAd(ad));
+    } else void kaydet(() => onKaydet(bolum.id, ad), onKapat);
   };
   return (
     <div role="group" aria-label={m.adiDuzelt(bolum.ad)} className={cn("flex flex-col gap-3", !koyu && "rounded-card bg-sunken p-4 ring-1 ring-line ring-inset")} data-bolum-adi-duzelt={bolum.id}>
@@ -177,21 +200,23 @@ function useAdAlani(onAcik: ((acik: boolean) => void) | undefined, ilk = "") {
     h.current?.(true);
     return () => h.current?.(false);
   }, []);
-  const kaydet = (is: () => Promise<string | null> | string | null, bitti: () => void) => {
+  /** Kaydedildi mi. Yanıt beklenmiyorsa alan aynı anda kapanır: sıradaki okutma yeni bölüme girer */
+  const kaydet = async (is: () => Promise<string | null> | string | null, bitti: () => void): Promise<boolean> => {
     const r = is();
-    // Yanıt beklenmiyorsa alan aynı anda kapanır: sıradaki okutma yeni bölüme girer
-    if (r === null) return bitti();
-    if (typeof r === "string") return setHata(r);
-    setHata(null);
-    setBekliyor(true);
-    void r.then((x) => {
+    let x = typeof r === "string" ? r : null;
+    if (r instanceof Promise) {
+      setHata(null);
+      setBekliyor(true);
+      x = await r;
       setBekliyor(false);
-      if (x === null) bitti();
-      else {
-        setHata(x);
-        kutu.current?.focus();
-      }
-    });
+    }
+    if (x === null) {
+      bitti();
+      return true;
+    }
+    setHata(x);
+    kutu.current?.focus();
+    return false;
   };
   return { ad, setAd, hata, setHata, bekliyor, kaydet, kutu };
 }

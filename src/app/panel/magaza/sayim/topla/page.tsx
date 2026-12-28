@@ -68,7 +68,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
       })
     : null;
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="flex flex-col gap-4">
         <div>
           <Link href={MAGAZA_SAYIM_YOLU} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-mute hover:text-ink" data-geri="">
@@ -94,7 +94,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
               ))}
           </nav>
         ) : null}
-        {yeter ? <SayimTopla key={yer ?? MAGAZA_ANAHTARI} sube={k.sube.id} yer={yer} dil={k.dil} yerel={k.yerel} ekran={ekran} ilk={onizleme} /> : <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.azSayim} />}
+        {yeter ? <SayimTopla key={yer ?? MAGAZA_ANAHTARI} sube={k.sube.id} yer={yer} dil={k.dil} yerel={k.yerel} okuyucu={k.okuyucu} ekran={ekran} ilk={onizleme} /> : <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.azSayim} />}
       </div>
     </DilKoku>
   );

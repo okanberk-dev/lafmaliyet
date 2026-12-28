@@ -85,12 +85,23 @@ describe("adlar", () => {
 });
 
 describe("aynı yer iki kez mi sayıldı", () => {
-  const urunler = (bas: number, n: number) => new Set(Array.from({ length: n }, (_, i) => bas + i));
+  /** `n` ürün, `bas`'tan başlayarak; adetleri sayımdan sayıma değişir (`adet`) */
+  const urunler = (bas: number, n: number, adet = 1) => new Map(Array.from({ length: n }, (_, i) => [bas + i, adet + ((bas + i) % 5)]));
   test("küçüğünün en az %60'ı ve en az 10 ortak ürün; aynı adlılara sorulmaz", () => {
-    assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 20) }, { id: 5, bolum: -2, urunler: urunler(8, 100) }]), [{ eski: 3, yeni: 5, ortak: 12 }]);
-    assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 20) }, { id: 5, bolum: -2, urunler: urunler(9, 100) }]), [], "%55");
-    assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 9) }, { id: 5, bolum: -2, urunler: urunler(0, 9) }]), [], "9 ürün");
+    assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 20) }, { id: 5, bolum: -2, urunler: urunler(8, 100, 2) }]), [{ eski: 3, yeni: 5, ortak: 12 }]);
+    assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 20) }, { id: 5, bolum: -2, urunler: urunler(9, 100, 2) }]), [], "%55, adetler ayrı");
     assert.deepEqual(ayniYerler([{ id: 3, bolum: -1, urunler: urunler(0, 20) }, { id: 5, bolum: -1, urunler: urunler(0, 20) }]), [], "aynı ad");
+  });
+  test("küçük sayımlar: neredeyse hepsi öbüründe ya da adetleri aynı olan sorulur; tek ortak ürün sorulmaz", () => {
+    const sor = (a: [number, number][], b: [number, number][]) => ayniYerler([{ id: 3, bolum: -1, urunler: new Map(a) }, { id: 5, bolum: -2, urunler: new Map(b) }]).map((x) => x.ortak);
+    assert.deepEqual(sor([[1, 5]], [[1, 4]]), [], "havlu 5, sonra 4");
+    assert.deepEqual(sor([[1, 5]], [[1, 5], [2, 3]]), [], "tek ortak ürün, adedi aynı olsa da");
+    assert.deepEqual(sor([[1, 4], [2, 2]], [[1, 4], [2, 2]]), [2], "aynı iki ürün");
+    assert.deepEqual(sor([[1, 4], [2, 2]], [[1, 9], [2, 7], [3, 1]]), [2], "küçüğün hepsi büyüğünde");
+    assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1]], [[1, 9], [2, 7], [3, 5], [8, 1], [9, 1]]), [3], "dörtte üçü");
+    assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1]], [[1, 9], [2, 7], [7, 5], [8, 1], [9, 1]]), [], "yarısı, adetler ayrı");
+    assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1]], [[1, 4], [2, 2], [7, 5], [8, 1], [9, 1]]), [2], "yarısı, ortakların adetleri aynı");
+    assert.deepEqual(sor([[1, 4], [2, 2], [3, 1], [4, 1], [5, 1]], [[1, 4], [2, 2], [7, 5], [8, 1], [9, 1]]), [], "yarıdan azı");
   });
   test("sayım başına bir soru, en benzeriyle; zincirde hepsi en yenisinin bölümünü alır", () => {
     const l = [{ id: 1, bolum: -1, urunler: urunler(0, 20) }, { id: 2, bolum: -2, urunler: urunler(2, 20) }, { id: 3, bolum: -3, urunler: urunler(1, 22) }];

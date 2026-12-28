@@ -10,6 +10,8 @@
  * 4. Depo ayrı toplanır, Mağaza'nın stoğu değişmez.
  * 5. Türkçe mağaza (koyu, 320 px): aynı yer iki kez sayılmış; soru yanıtlanmadan düğme açılmaz. Toplayanın yetkisi arada alınınca
  *    belge nedenini yazar, başka yetkili "Onayla" der. Personel ekrana giremez.
+ * İptal edilen toplamanın adları geri gelir. Ad kutusunda okutulan kod ada girmez. Sunucu canlıdaki gibi UTC'de çalışır, sayımların saati
+ * mağazanınkidir.
  * Her ekranda yatay taşma yok, düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok.
  *
  *   E2E_DATABASE_URL=postgres://localhost/lm_topla_e2e npx tsx scripts/magaza-sayim-topla-e2e.ts
@@ -323,7 +325,7 @@ async function main() {
     const t2 = await eskiSayim(v.tr1, kasaTr, v.urunTr.slice(1).map((u) => [u, 5] as const), 20);
     await kasaTr.ozet();
 
-    sunucu = sunucuyuAc({ DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" });
+    sunucu = sunucuyuAc({ DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1", TZ: "UTC" });
     await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, 240_000, "sunucu açılmadı");
     console.log(`Sunucu ${BASE}${GELISTIRME ? " (next dev)" : ""}, Chromium ${tarayici.version()}`);
     if (GELISTIRME) {
@@ -340,6 +342,11 @@ async function main() {
     await m.s.waitForSelector("[data-sayim-topla]", { timeout: SURE });
     denetle((await m.s.inputValue(`[data-bolum-adi='${s4}']`)) === "Section 1" && (await m.s.inputValue(`[data-bolum-adi='${s5}']`)) === "Section 2", "adlar hazır gelir: Section 1, Section 2");
     denetle(!(await varMi(m.s, `[data-toplanacak-isareti='${s6}']`)) && /Waiting for approval/.test(await metinOf(m.s, `[data-toplanacak='${s6}']`)), "onay bekleyen sayım seçilmez, nedeni yazar");
+    const saatOf = async (id: number, dil: string, timeZone: string) => {
+      const [r] = await sql<{ an: Date }[]>`SELECT coalesce((SELECT min(zaman) FROM magaza_stok_okutmalari WHERE belge_id = ${id}), acildi_at) an FROM magaza_stok_belgeleri WHERE id = ${id}`;
+      return r.an.toLocaleString(dil, { hour: "2-digit", minute: "2-digit", timeZone });
+    };
+    denetle((await metinOf(m.s, `[data-toplanacak='${s4}']`)).includes(await saatOf(s4, "en-GB", "Africa/Nairobi")), `sayımın saati mağazanın saatidir: ${await saatOf(s4, "en-GB", "Africa/Nairobi")}`);
     const satir = await satirRakamlari(m.s, "Bath Towel Grey");
     denetle(satir?.bolumler === "Section 1: 5 · Section 2: 4" && JSON.stringify(satir.rakam) === JSON.stringify(["−1", "8", "3", "+5"]), `havlu: 5 ve 4, sonra 1 satıldı: 8 (${JSON.stringify(satir)})`);
     denetle(/at least 7, at most 9/.test(await metinOf(m.s, "[data-suphe='cok']")), "arada satılan ve iki bölümde sayılan ürün en az ve en çoğuyla yazar");
@@ -353,6 +360,12 @@ async function main() {
     await m.s.click("[data-ad-onerisi]");
     await guncel(m.s);
     denetle(/Shelf by the door: 5/.test((await satirRakamlari(m.s, "Bath Towel Grey"))?.bolumler ?? ""), "seçilen ad ürünün satırında");
+    await m.s.fill(`[data-bolum-adi='${s5}']`, "Aisle");
+    await m.s.keyboard.type(kodOf(1), { delay: 4 });
+    await m.s.keyboard.press("Enter");
+    await bekle(async () => /was not added to the name/.test(await metinOf(m.s, `[data-toplanacak='${s5}']`)), 15_000, "ad kutusunda okutma söylenmedi");
+    denetle((await m.s.inputValue(`[data-bolum-adi='${s5}']`)) === "Aisle", "ad kutusunda okutulan kod ada girmez, yazılan kalır");
+    await ekran(m.s, "1-okutma-ada-girmez-1280-acik-en");
     await m.s.fill(`[data-bolum-adi='${s5}']`, "");
     await m.s.waitForSelector("[data-ad-hatasi]", { timeout: SURE });
     denetle(await kapali(m.s, "[data-stogu-topla]"), "adsız bölümle toplanmaz");
@@ -441,9 +454,23 @@ async function main() {
     denetle((await satirRakamlari(m.s, "Bath Towel Grey"))?.bolumler === "Section 1: 10 · Section 2: 20", "depodaki havlu 10 ve 20");
     await duzen(m.s, "Depo 1280 px", "main");
     await ekran(m.s, "4-depo-1280-acik-en");
+    // Adlarla toplanıp iptal edilen toplama: adlar geri gelir, ikinci bölüm takımı açılmaz
+    await m.s.fill(`[data-bolum-adi='${d1}']`, "Front rack");
+    await m.s.fill(`[data-bolum-adi='${d2}']`, "Back rack");
+    await guncel(m.s);
+    await m.s.click("[data-stogu-topla]");
+    await m.s.waitForURL(/\/sayim\/\d+$/, { timeout: SURE });
+    const iptal = belgeNo(m.s);
+    await b.belgeyiIptalEt(v.mudur, iptal, "Section names are wrong", db);
+    await ac(m.s, `${TOPLA}?yer=${v.depo}`);
+    await m.s.waitForSelector(`[data-toplanacak='${d1}']`, { timeout: SURE });
+    denetle((await m.s.inputValue(`[data-bolum-adi='${d1}']`)) === "Front rack" && (await m.s.inputValue(`[data-bolum-adi='${d2}']`)) === "Back rack", "iptal edilen toplamanın adları geri gelir");
+    denetle(new RegExp(`come from total #${iptal}`).test(await metinOf(m.s, "main")), "adların nereden geldiği yazar");
+    await ekran(m.s, "4-iptalden-sonra-1280-acik-en");
     await m.s.click("[data-stogu-topla]");
     await m.s.waitForURL(/\/sayim\/\d+$/, { timeout: SURE });
     const depoToplami = belgeNo(m.s);
+    denetle((await sql`SELECT 1 FROM magaza_depo_bolumleri WHERE depo_id = ${v.depo}`).length === 2, "ikinci bölüm takımı açılmadı");
     await kasa.sonuc(depoToplami);
     denetle((await kasa.uygula(depoToplami)) === "uygulandi" && kasa.stok(v.depo, havlu) === 30 && kasa.stok(null, havlu) === 7, "depo 30, mağaza yine 7");
 

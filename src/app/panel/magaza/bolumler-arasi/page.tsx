@@ -60,7 +60,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const ilk = depo && adres.kaynak !== undefined ? await bolumdekiler(kisi, k.sube.id, depo.id, adres.kaynak) : null;
   const geri = verilen && yetkili ? { yol: depoYolu(verilen.id), ad: `${verilen.ad}: ${m.baslik}` } : { yol: MAGAZA_DEPO_TRANSFERI_YOLU, ad: m.tasima.transfer };
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="max-w-3xl">
         <Link href={geri.yol} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-mute hover:text-ink" data-geri="">
           <ChevronLeft size={16} aria-hidden="true" />

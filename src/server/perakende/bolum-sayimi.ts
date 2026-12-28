@@ -594,7 +594,7 @@ async function sakliSatirlar(tx: Exec, belgeId: number): Promise<SakliSatir[]> {
 const kasaGirdisi = (x: { sayilan: number; hesap: BolumHesabi; son?: number }, toplamla: boolean) => JSON.stringify([x.sayilan, x.hesap.an, x.hesap.disarida ?? null, toplamla ? x.hesap.belgeToplami : null, x.hesap.disarida ? null : (x.son ?? null)]);
 /** Panelin bölüm kaydından gelen girdiler. Alanlar tek tek: `jsonb`den dönen nesnenin alan sırası yazılanınki değildir */
 const bolumGirdisi = ({ adli, adsiz, adsizBastan, bolumler, oteki, yer: y }: BolumHesabi) =>
-  JSON.stringify([adli, adsiz, adsizBastan, bolumler.map((x) => [x.id, x.sayilan, x.ilk, x.kayitli, x.mal]), oteki, ...(y ? [y.durum.kitap, y.durum.bolumler, y.durum.acik, y.giris, y.cikis, y.gezildi ?? null] : [])]);
+  JSON.stringify([adli, adsiz, adsizBastan, bolumler.map((x) => [x.id, x.sayilan, x.ilk, x.kayitli, x.mal]), oteki, ...(y ? [y.durum.kitap, y.durum.bolumler, y.durum.acik, y.giris, y.cikis, y.gezildi ?? null, y.eski ?? null] : [])]);
 /** Yeniden kurulan hesap, kasanın önceki yanıtıyla: beklediği adet ve (Mağaza'da) sayarken gördüğü hareket */
 const yanitli = (h: BolumHesabi, beklenen: number | null, hareket: boolean): BolumHesabi => ({ ...h, beklenen, ...(h.yer && hareket ? { yer: { ...h.yer, hareket: true as const } } : {}) });
 

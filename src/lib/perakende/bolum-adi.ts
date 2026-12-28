@@ -7,7 +7,7 @@
  */
 
 import { ayrilmisBolumAdiMi, BOLUM_AD_EN_COK } from "./depo-bolumu";
-import { depoAdlariAyni } from "./ic-depo";
+import { adiylaBul, depoAdlariAyni } from "./ic-depo";
 import { denetimKarakteriVar, metinYaz } from "./katalog";
 import { rafAnahtari } from "./raf-yeri";
 
@@ -34,6 +34,23 @@ export function barkodaBenziyor(ad: string): boolean {
   return rakamlar.length >= BARKOD_EN_AZ && /^\d+$/.test(rakamlar);
 }
 
+/** Adın içinde kendi başına kod sayılan rakam dizisi: EAN-8 ve uzunu */
+const KOD_HANESI = /\d{8,}/g;
+
+/**
+ * Yazılanın okutulan kod dışında kalanı: "Koridor 8690000000017" → "Koridor", yalnız kodsa boş. Kısa ya da harfli kod ancak `taniyor`
+ * (katalog) biliyorsa koddur, 6 karakterden kısası adın parçasıdır ("Raf 12"). Kod yoksa yazı değişmez
+ */
+export function kodsuzAd(yazilan: string, taniyor: (kod: string) => boolean = () => false): string {
+  const ad = metinYaz(yazilan);
+  if (barkodaBenziyor(ad) || taniyor(ad)) return "";
+  const kalan = ad
+    .split(" ")
+    .filter((x) => !(x.length >= BARKOD_EN_AZ && /\d/.test(x) && taniyor(x)))
+    .join(" ");
+  return metinYaz(kalan.replace(KOD_HANESI, " "));
+}
+
 /**
  * Karar tablosu, ilk uyan geçer. `taniyor`: katalogda bu barkod var mı (el terminali ad alanına okuttuysa); `ayri`: benzer ad
  * soruldu, kişi ayrı bölüm istedi
@@ -46,10 +63,10 @@ export function bolumAdiKarari<T extends AdliBolum>(yazilan: string, bolumler: r
   if (ayrilmisBolumAdiMi(ad)) return { durum: "hata", neden: "ayrilmis" };
   // Kayıtlı ad barkoda benzese de o bölümdür
   const ayni = bolumler.filter((x) => depoAdlariAyni(x.ad, ad));
-  const etkin = ayni.find((x) => !x.arsiv);
+  const etkin = adiylaBul(ayni.filter((x) => !x.arsiv), ad);
   if (etkin) return { durum: "var", bolum: etkin };
-  if (barkodaBenziyor(ad) || o.taniyor?.(ad)) return { durum: "hata", neden: "barkod" };
-  if (ayni.length) return { durum: "arsiv", bolum: ayni[0] };
+  if (kodsuzAd(ad, o.taniyor) !== ad) return { durum: "hata", neden: "barkod" };
+  if (ayni.length) return { durum: "arsiv", bolum: adiylaBul(ayni, ad)! };
   if (!o.ayri) {
     const anahtar = rafAnahtari(ad);
     const benzer = bolumler.filter((x) => rafAnahtari(x.ad) === anahtar).sort((a, b) => Number(!!a.arsiv) - Number(!!b.arsiv));

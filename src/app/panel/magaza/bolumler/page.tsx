@@ -47,7 +47,7 @@ async function Icerik() {
     );
   const veri = await magazaBolumleriniListele(stokKisisiOf(k.me), k.sube.id, { yerel: k.yerel, saatDilimi: saatDilimiOf(k.sube.country), dil: k.dil });
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="flex flex-col gap-4">
         <div>
           <Link href={MAGAZA_SAYIM_YOLU} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-mute hover:text-ink" data-geri="">
@@ -56,7 +56,7 @@ async function Icerik() {
           </Link>
           <PageHeader title={m.baslik} path={MAGAZA_BOLUMLER_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.aciklama}`} />
         </div>
-        <DepoBolumleri sube={k.sube.id} dil={k.dil} veri={{ depo: { id: null, arsiv: false }, bolumsuz: null, ...veri }} />
+        <DepoBolumleri sube={k.sube.id} dil={k.dil} okuyucu={k.okuyucu} veri={{ depo: { id: null, arsiv: false }, bolumsuz: null, ...veri }} />
       </div>
     </DilKoku>
   );

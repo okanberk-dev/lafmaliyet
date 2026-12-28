@@ -2,15 +2,16 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { bolumAdiKarari } from "@/lib/perakende/bolum-adi";
+import { bolumAdiKarari, kodsuzAd } from "@/lib/perakende/bolum-adi";
 import { adlariTekle, bolumleriEkleSemasi, urunYerlesimleri, type OkutulanYer, type SayimOkutmasi, type UrunYerlesimi } from "@/lib/perakende/bolum-yerlesim";
 import {
   belgeBolumHareketleri,
   BOLUM_ACIK_BELGE,
   BOLUM_ADI_HATASI,
+  BOLUM_AD_BARKOD,
   BOLUM_AD_VAR,
   BOLUM_AD_VAR_MAGAZA,
   BOLUM_ARSIVDE,
@@ -150,8 +151,8 @@ export async function depolarinBolumleri(db: Exec, subeId: string, yerler: reado
   );
 }
 
-/** Şubenin bölümlerindeki miktarlar (defterin toplamı), istenirse yalnız verilen yerler ve ürünler */
-export async function bolumBakiyeleri(db: Exec, subeId: string, secenek: { depoIds?: readonly Yer[]; urunIds?: readonly number[] } = {}): Promise<BolumMiktarlari> {
+/** Şubenin bölümlerindeki miktarlar (defterin toplamı), istenirse yalnız verilen yerler ve ürünler, istenirse `an`'daki */
+export async function bolumBakiyeleri(db: Exec, subeId: string, secenek: { depoIds?: readonly Yer[]; urunIds?: readonly number[]; an?: Date } = {}): Promise<BolumMiktarlari> {
   const h = s.magazaStokBolumHareketleri;
   const b = s.magazaDepoBolumleri;
   const rows = await db
@@ -163,6 +164,7 @@ export async function bolumBakiyeleri(db: Exec, subeId: string, secenek: { depoI
         eq(b.branchId, subeId),
         secenek.depoIds ? yerlerde(b.depoId, secenek.depoIds) : undefined,
         secenek.urunIds ? sql`${h.urunId} = any(${dizi(secenek.urunIds)}::int[])` : undefined,
+        secenek.an ? lte(h.an, secenek.an) : undefined,
       ),
     )
     .groupBy(b.depoId, h.bolumId, h.urunId)
@@ -354,14 +356,16 @@ export async function bolumKaydet(kisi: StokKisisi, subeId: string, yer: unknown
         if (depo.arsivlendiAt) throw new UserError(DEPO_ARSIVDE);
         if (mevcut.length >= BOLUM_SAYISI_EN_COK) throw new UserError(yer === null ? BOLUM_COK_MAGAZA : BOLUM_COK);
         if (mevcut.some((x) => depoAdlariAyni(x.ad, d.ad))) throw new UserError(yer === null ? BOLUM_AD_VAR_MAGAZA : BOLUM_AD_VAR);
+        if (kodsuzAd(d.ad) !== d.ad) throw new UserError(BOLUM_AD_BARKOD);
         const [r] = await tx.insert(t).values({ branchId: sube.id, depoId: depo.id, ad: d.ad, olusturanId: kisi.id, guncelleyenId: kisi.id }).returning();
         await gecmiseYaz(tx, kisi, sube.id, bolumIsi(depo.id, "Depo bölümü eklendi", "Bölüm eklendi"), `${depo.ad} › ${r.ad}`);
         return { id: r.id, ad: r.ad, arsiv: false };
       }
       const eski = mevcut.find((x) => x.id === d.id);
       if (!eski) throw new UserError(BOLUM_YOK);
-      if (mevcut.some((x) => x.id !== eski.id && depoAdlariAyni(x.ad, d.ad))) throw new UserError(yer === null ? BOLUM_AD_VAR_MAGAZA : BOLUM_AD_VAR);
       if (eski.ad === d.ad) return { id: eski.id, ad: eski.ad, arsiv: eski.arsivlendiAt !== null };
+      if (mevcut.some((x) => x.id !== eski.id && depoAdlariAyni(x.ad, d.ad))) throw new UserError(yer === null ? BOLUM_AD_VAR_MAGAZA : BOLUM_AD_VAR);
+      if (kodsuzAd(d.ad) !== d.ad) throw new UserError(BOLUM_AD_BARKOD);
       const [r] = await tx.update(t).set({ ad: d.ad, guncelleyenId: kisi.id, updatedAt: new Date() }).where(eq(t.id, eski.id)).returning();
       await bolumAdiniTasi(tx, sube.id, depo.id, eski.ad, r.ad, mevcut.filter((x) => x.id !== eski.id).map((x) => x.ad));
       await gecmiseYaz(tx, kisi, sube.id, bolumIsi(depo.id, "Depo bölümünün adı değişti", "Bölümün adı değişti"), `${depo.ad} › ${r.ad} (önceki adı ${eski.ad})`);
@@ -404,7 +408,13 @@ export async function bolumBulYaDaEkle(tx: Tx, kim: { id: number | null; name: s
     return { id: k.bolum.id, ad: k.bolum.ad, durum: "geri_alindi" };
   }
   if (mevcut.length >= BOLUM_SAYISI_EN_COK) throw new UserError(yer === null ? BOLUM_COK_MAGAZA : BOLUM_COK);
-  const [r] = await tx.insert(t).values({ branchId: subeId, depoId: yer, ad: k.ad, olusturanId: kim.id, guncelleyenId: kim.id }).returning({ id: t.id, ad: t.ad });
+  // Tekil dizine takılan ad işlemi (telefonun okutma paketini) durdurmaz: o adla duran bölüm kullanılır
+  const [r] = await tx.insert(t).values({ branchId: subeId, depoId: yer, ad: k.ad, olusturanId: kim.id, guncelleyenId: kim.id }).onConflictDoNothing().returning({ id: t.id, ad: t.ad });
+  if (!r) {
+    const [duran] = await tx.select({ id: t.id, ad: t.ad }).from(t).where(and(eq(t.branchId, subeId), yerde(t.depoId, yer), isNull(t.arsivlendiAt), sql`lower(${t.ad}) = lower(${k.ad})`));
+    if (!duran) throw new UserError(yer === null ? BOLUM_AD_VAR_MAGAZA : BOLUM_AD_VAR);
+    return { ...duran, durum: "var" };
+  }
   await gecmiseYaz(tx, kim, subeId, bolumIsi(yer, "Depo bölümü eklendi", "Bölüm eklendi"), `${yerAd} › ${r.ad}`);
   return { id: r.id, ad: r.ad, durum: "eklendi" };
 }
@@ -436,6 +446,7 @@ export async function bolumleriEkle(kisi: StokKisisi, subeId: string, yer: unkno
       const mevcut = await tx.select({ ad: t.ad, arsivlendiAt: t.arsivlendiAt }).from(t).where(and(eq(t.branchId, sube.id), yerde(t.depoId, depo.id)));
       const ayni = adlar.flatMap((ad) => mevcut.filter((x) => depoAdlariAyni(x.ad, ad)));
       const yeni = adlar.filter((ad) => !mevcut.some((x) => depoAdlariAyni(x.ad, ad)));
+      if (yeni.some((ad) => kodsuzAd(ad) !== ad)) throw new UserError(BOLUM_AD_BARKOD);
       if (mevcut.length + yeni.length > BOLUM_SAYISI_EN_COK) throw new UserError(yer === null ? BOLUM_COK_MAGAZA : BOLUM_COK);
       const rows = yeni.length
         ? await tx

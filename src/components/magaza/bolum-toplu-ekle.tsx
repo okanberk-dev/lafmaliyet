@@ -24,7 +24,7 @@ import { magazaDepoBolumleriniEkle } from "@/server/actions/magaza-depo-bolumu";
 /** Sayı kutusuna yazılan en çok hane */
 const SAYI_HANESI = 4;
 
-export function BolumTopluEkle({ sube, depo, dil, mevcut }: { sube: string; depo: number | null; dil: SubeDili; mevcut: readonly { ad: string }[] }) {
+export function BolumTopluEkle({ sube, depo, dil, mevcut, okutma }: { sube: string; depo: number | null; dil: SubeDili; mevcut: readonly { ad: string }[]; /** Kutuda barkod okutuldu, yazılmadı */ okutma: string | null }) {
   const dm = depoBolumuMetinleri(dil);
   const m = dm.toplu;
   const router = useRouter();
@@ -106,7 +106,7 @@ export function BolumTopluEkle({ sube, depo, dil, mevcut }: { sube: string; depo
       ) : (
         <form
           className="flex flex-col gap-3 rounded-card bg-surface p-4 ring-1 ring-line"
-          data-barkod-yok=""
+          data-ad-yeri="toplu"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -141,6 +141,11 @@ export function BolumTopluEkle({ sube, depo, dil, mevcut }: { sube: string; depo
             </div>
             {uretilen.length ? <p className="text-sm text-ink-mute [overflow-wrap:anywhere]">{m.onizleme(uretilen[0], uretilen[uretilen.length - 1], uretilen.length)}</p> : null}
           </fieldset>
+          {okutma ? (
+            <p role="alert" className="text-sm text-bad" data-kod-alinmadi="toplu">
+              {okutma}
+            </p>
+          ) : null}
           {yazilan.var.length ? (
             <p className="text-sm text-ink-mute [overflow-wrap:anywhere]" data-toplu-var={yazilan.var.length}>
               {m.var(yazilan.var.join(", "))}

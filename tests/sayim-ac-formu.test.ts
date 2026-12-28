@@ -14,6 +14,7 @@ import { before, beforeEach, test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import type { ComponentProps, Context, ReactElement } from "react";
 
+import type { BarkodOkuyucuSecenekleri } from "../src/components/barkod/use-barkod-okuyucu";
 import type { SayilacakBolum } from "../src/lib/perakende/sayim-acma";
 
 import { sahne, yazi, type Sahne } from "./helpers/kanca-sahnesi";
@@ -25,6 +26,7 @@ type Oge = ReactElement<Record<string, unknown>>;
 type S = Sahne<Props>;
 let SayimAcFormu: Form;
 
+let okuyucu: BarkodOkuyucuSecenekleri;
 const acilan: unknown[] = [];
 const eklenen: unknown[] = [];
 const gidilen: string[] = [];
@@ -45,6 +47,7 @@ before(async () => {
       return ekleSonucu.ok ? { ok: true, data: { id: ad === "Old corner" ? 4 : 9, ad, durum: "eklendi" } } : ekleSonucu;
     },
   });
+  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: typeof okuyucu) => void (okuyucu = o) });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => cihaz.get(k) ?? null, setItem: (k: string, v: string) => void cihaz.set(k, v), removeItem: (k: string) => void cihaz.delete(k) } });
   ({ SayimAcFormu } = await import("../src/components/magaza/sayim-ac-formu"));
 });
@@ -55,7 +58,7 @@ beforeEach(() => {
 });
 
 const ac = (p: Partial<Props> = {}): S =>
-  sahne<Props>(SayimAcFormu, { sube: "nairobi", dil: "en", kategoriler: [], acilisSecilebilir: false, acilisBekleniyor: false, ...p } as Props, {
+  sahne<Props>(SayimAcFormu, { sube: "nairobi", dil: "en", kategoriler: [], acilisSecilebilir: false, acilisBekleniyor: false, okuyucu: true, ...p } as Props, {
     baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { push: (y: string) => gidilen.push(y) }]]),
   });
 const isaretli = (s: S, ad: string): Oge[] => s.bul((e) => ad in e.props);
@@ -66,7 +69,7 @@ const kutular = (s: S) => isaretli(s, "data-sayilacak-bolum");
 const sira = (s: S) => kutular(s).map((e) => e.props["data-sayilacak-bolum"]);
 const seciliOlan = (s: S) => kutular(s).filter((e) => e.props.checked).map((e) => e.props["data-sayilacak-bolum"]);
 const isaretle = (s: S, id: number) => (kutular(s).find((e) => e.props["data-sayilacak-bolum"] === id)!.props.onChange as () => void)();
-const adAlani = (s: S) => s.bul((e) => "adlar" in e.props)[0]?.props as { aciklama?: string; kapanmaz: boolean; adlar: { hepsi: SayilacakBolum[]; oneriler: string[]; onYeni: (ad: string) => Promise<string | null>; onVar: (b: SayilacakBolum) => void }; onKapat: () => void } | undefined;
+const adAlani = (s: S) => s.bul((e) => "adlar" in e.props)[0]?.props as { aciklama?: string; kapanmaz: boolean; adlar: { hepsi: SayilacakBolum[]; oneriler: string[]; okutma: string | null; onYeni: (ad: string) => Promise<string | null>; onVar: (b: SayilacakBolum) => void }; onKapat: () => void; bitirRef: { current: (() => Promise<string | null>) | null } } | undefined;
 const yer = (s: S) => isaretli(s, "data-yer-secimi")[0]?.props as { value: string; disabled: boolean; onChange: (e: unknown) => void } | undefined;
 const yerSec = (s: S, v: string) => yer(s)!.onChange({ target: { value: v } });
 const gonder = async (s: S) => {
@@ -203,4 +206,47 @@ test("çok bölümde arama; bölümleri düzenle bağlantısı yalnız yetkilide
   assert.equal(isaretli(s, "data-bolumleri-duzenle")[0].props.href, "/panel/magaza/bolumler");
   assert.equal(var_(ac({ bolumler: { magaza: cok } }), "data-bolumleri-duzenle"), false);
   assert.equal(var_(ac({ bolumler: { magaza: MAGAZA } }), "data-bolum-arama"), false);
+});
+
+test("yazılıp eklenmemiş ad sayım açılırken kaybolmaz: eklenir ve sayılır; sorusu varsa sayım açılmaz, nedeni yazar", async () => {
+  const s = ac({ bolumler: { magaza: MAGAZA } });
+  isaretle(s, 1);
+  (isaretli(s, "data-yeni-bolum-ac")[0].props.onClick as () => void)();
+  // Alan sahnede çizilmez (sığ): düğmesinin yaptığı burada
+  adAlani(s)!.bitirRef.current = async () => ((await adAlani(s)!.adlar.onYeni("Till side")) === null ? null : "Till side");
+  await gonder(s);
+  assert.deepEqual(eklenen, [[null, "Till side"]]);
+  assert.deepEqual(acilan, [{ kapsam: "bolum", bolumler: [1, 9] }]);
+
+  const var__ = ac({ bolumler: { magaza: MAGAZA } });
+  (isaretli(var__, "data-yeni-bolum-ac")[0].props.onClick as () => void)();
+  adAlani(var__)!.bitirRef.current = async () => (adAlani(var__)!.adlar.onVar(MAGAZA[1]), null);
+  await gonder(var__);
+  assert.deepEqual(acilan.at(-1), { kapsam: "bolum", bolumler: [2] }, "hiçbiri işaretli değilken yazılan ad da sayılır");
+
+  const soru = ac({ bolumler: { magaza: MAGAZA } });
+  isaretle(soru, 1);
+  (isaretli(soru, "data-yeni-bolum-ac")[0].props.onClick as () => void)();
+  adAlani(soru)!.bitirRef.current = async () => "Aisle1";
+  acilan.length = 0;
+  await gonder(soru);
+  assert.deepEqual(acilan, []);
+  assert.equal(yazi(soru.tek((e) => e.props.role === "alert")), "“Aisle1” is not added yet, so the count was not opened: finish the section name above first");
+  kapsamSec(soru, "tam");
+  adAlani(soru);
+  await gonder(soru);
+  assert.deepEqual(acilan, [{ kapsam: "tam", acilis: false }], "bölüm sayımı değilse ad beklemez");
+});
+
+test("ad yazılırken okutulan ada girmez, alanın içinde söylenir; alan kapalıyken okuyucu dinlenmez", () => {
+  const s = ac({ bolumler: { magaza: MAGAZA } });
+  assert.equal(okuyucu.etkin, false);
+  (isaretli(s, "data-yeni-bolum-ac")[0].props.onClick as () => void)();
+  assert.deepEqual([okuyucu.etkin, okuyucu.almaz!()], [true, true]);
+  assert.equal(adAlani(s)!.adlar.okutma, null);
+  okuyucu.onOkut({ kod: "8690000000017" } as never);
+  assert.equal(adAlani(s)!.adlar.okutma, "The scanned barcode was not added to the name");
+  (s.tek((e) => e.type === "form").props.onChange as () => void)();
+  assert.equal(adAlani(s)!.adlar.okutma, null);
+  assert.equal((ac({ bolumler: { magaza: MAGAZA }, okuyucu: false }), okuyucu.etkin), false);
 });

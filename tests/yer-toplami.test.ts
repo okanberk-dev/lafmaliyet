@@ -27,7 +27,7 @@ interface OrnekSayim {
   cikis?: number;
   /** Bölümde bulunan; null: kayıtlıydı, bulunmadı */
   sayilan: Record<number, number | null>;
-  ek?: Pick<YerGirdisi, "hareket" | "gezildi">;
+  ek?: Pick<YerGirdisi, "hareket" | "gezildi" | "eski">;
   adsiz?: true;
   cevap?: HesapCevabi;
 }
@@ -68,6 +68,8 @@ function yazi(x: OrnekSayim): string {
 
 const HAREKETLI = { ek: { hareket: true as const } };
 const IKI = { once: { 1: 5, 2: 4 } };
+/** 5 + 4; arada 1 satıldı, 3 geldi, sonra bölümsüz tam sayım 11 buldu: satışla gelen birbirine karışmış, açık +2 */
+const TAMDAN_SONRA = { ...IKI, acik: [[50, 2]] as AcikHareket[], E: 11, ek: { eski: [1, 2] } };
 const SAYIMLAR: [ad: string, OrnekSayim, bekle: string][] = [
   ["A1 ilk bölüm, kasada 0", { E: 0, sayilan: { 1: 5 } }, "+5 → 5; bölümler 5"],
   ["A2 ikinci bölüm toplama eklenir", { once: { 1: 5 }, E: 5, sayilan: { 2: 4 } }, "+4 → 9; bölümler 5+4"],
@@ -102,6 +104,14 @@ const SAYIMLAR: [ad: string, OrnekSayim, bekle: string][] = [
   ["A22g aynısı, kasada eksi", { E: -2, ek: { gezildi: 100 }, sayilan: {} }, "+2 → 0; bölümler 0"],
   ["A23 iki bölüm sayılırken mal kabul", { ...IKI, E: 9, adsiz: true, sayilan: { 1: 5, 2: 10 } }, "yeniden"],
   ["A24 bölümsüz eski tam sayımdan sonra", { kitap: 4, acik: [[50, 4]], E: 4, sayilan: { 1: 5 } }, "+1 → 5; bölümler 5"],
+  ["A25 bölümü bölümsüz tam sayımdan eski, 1 eksik bulundu", { ...TAMDAN_SONRA, sayilan: { 1: 4 } }, "soru: 1 bulunamadı"],
+  ["A25b başka yerde olabilir, toplam değişmesin", { ...TAMDAN_SONRA, sayilan: { 1: 4 }, cevap: { bulunamayan: "bolumsuz" } }, "0 → 11; bölümler 4+4, açık 3"],
+  ["A25c eski adet kalsın: okutulan bölümün adedi yine okutulandır", { ...TAMDAN_SONRA, sayilan: { 1: 4 }, cevap: { bulunamayan: "birak" } }, "0 → 11; bölümler 4+4, açık 3"],
+  ["A25d eksik say", { ...TAMDAN_SONRA, sayilan: { 1: 4 }, cevap: { bulunamayan: "sifirla" } }, "−1 → 10; bölümler 4+4, açık 2"],
+  ["A25e tam sayımdan sonraki satış açıklar", { ...TAMDAN_SONRA, E: 10, sayilan: { 1: 4 } }, "0 → 10; bölümler 4+4, açık 2"],
+  ["A25f fazla bulundu", { ...TAMDAN_SONRA, sayilan: { 1: 7 } }, "0 → 11; bölümler 7+4"],
+  ["A25g sayılan bölüm tam sayımdan yeni", { ...TAMDAN_SONRA, ek: { eski: [2] }, sayilan: { 1: 4 } }, "−1 → 10; bölümler 4+4, açık 2"],
+  ["A25h biri okutuldu, biri hiç bulunmadı", { ...TAMDAN_SONRA, sayilan: { 1: 4, 2: null }, cevap: { bulunamayan: "birak" } }, "0 → 11; bölümler 4+4, açık 3"],
 ];
 
 // ---------------------------------------------------------------- Önceki sayımların toplamı
@@ -196,6 +206,20 @@ describe("önceki sayımların toplanması", () => {
       const iki = toplamaHesabi([...o, { an: 1_000, beklenen: bugun, fark: h.fark, giris: 0, cikis: 0, duzeltme: son ?? 0, bulunan: null }])!;
       assert.equal(iki.fark, 0);
     });
+
+  test("arşivlenen bölüm o andan sonra boştur, malı toplamda durur; sonra sayılan başka bölüm onu bulabilir", () => {
+    const o = olaylar([{ ...K1, s: 1 }, { ...K2, s: 2 }, { b: 4, f: 5 }]);
+    const h = (l: SayimOlayi[], arsivler: [number, number][]) => {
+      const r = toplamaHesabi(l, 0, arsivler)!;
+      return [r.fark, r.durum.bolumler.map((x) => [x[0], x[1]]), r.durum.acik.map((x) => x[1])];
+    };
+    assert.deepEqual(h(o, [[1, 35]]), [0, [[2, 4]], [5]], "toplamadan sonra arşivlendi");
+    // 5'i ikinci bölüme taşıdılar, sonra orası sayıldı: 9
+    const sonra: SayimOlayi = { an: 40, beklenen: 9, fark: 0, giris: 0, cikis: 0, duzeltme: 0, bulunan: { sayilan: [[2, 9]] } };
+    assert.deepEqual(h([...o, sonra], [[1, 35]]), [0, [[2, 9]], []]);
+    assert.deepEqual(h([...o, sonra], []), [5, [[1, 5], [2, 9]], []], "arşiv bilinmeseydi 5 iki kez sayılırdı");
+    assert.deepEqual(h(o, [[1, 5]]), [0, [[1, 5], [2, 4]], []], "sayımdan önceki arşiv sayımı silmez");
+  });
 
   test("hiçbir seçilen sayımda bulunmayan ürün toplanmaz", () => {
     assert.equal(toplamaHesabi(olaylar([{ b: 3, c: 0, f: 0 }, { b: 3, c: 0, f: 0 }])), null);

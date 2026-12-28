@@ -15,6 +15,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { createElement, type ComponentProps, type Context, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import type { BarkodOkuyucuSecenekleri } from "../src/components/barkod/use-barkod-okuyucu";
 import { sahne, yazi, type Sahne } from "./helpers/kanca-sahnesi";
 
 const require = createRequire(import.meta.url);
@@ -25,6 +26,7 @@ let yb: typeof import("../src/components/magaza/yeni-bolum");
 let secici: typeof import("../src/components/magaza/bolum-secici");
 let Bolumler: DepoBolumleri;
 const giden: unknown[] = [];
+let okuyucu: BarkodOkuyucuSecenekleri;
 
 before(async () => {
   const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
@@ -36,6 +38,7 @@ before(async () => {
     magazaDepoBolumuKaydet: eylem("kaydet"),
     magazaDepoBolumleriniEkle: eylem("ekle"),
   });
+  sahte(join(__dirname, "../src/components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: typeof okuyucu) => void (okuyucu = o) });
   yb = await import("../src/components/magaza/yeni-bolum");
   secici = await import("../src/components/magaza/bolum-secici");
   ({ DepoBolumleri: Bolumler } = await import("../src/components/magaza/depo-bolumleri"));
@@ -100,14 +103,42 @@ test("arşivdeki ad geri önerilir, benzeyen ad sorulur; kendiliğinden hiçbiri
   assert.deepEqual(c.olay.slice(1), ["yeni Aisle1", "kapat"]);
 });
 
-test("okutulan barkod ad olmaz: kutu boşalır, sonra yazılan ad ona eklenmez; katalogdaki kod da", () => {
+test("okutulan barkod ad olmaz: kutudan yalnız kod çıkar, yazılan kalır; katalogdaki kod da, ad düzeltirken de", () => {
   const { s, olay, yaz, kutu } = ac({ taniyor: (k) => k === "HVL-01" });
-  for (const kod of ["8690000000017", "HVL-01"]) {
+  for (const [kod, kalan] of [["8690000000017", ""], ["HVL-01", ""], ["Koridor 8690000000017", "Koridor"], ["Vitrin HVL-01", "Vitrin"]]) {
     yaz(kod);
     assert.match((s as unknown as Genel).bul((e) => "metin" in e.props).map((e) => e.props.metin).join(), /barkoda benziyor/);
-    assert.equal(kutu().ad, "");
+    assert.equal(kutu().ad, kalan);
   }
   assert.deepEqual(olay, ["açık"]);
+  const kaydedilen: string[] = [];
+  const d = sahne(yb.BolumAdiDuzelt, { dil: "tr", bolum: HEPSI[0], onKaydet: async (_id, ad) => (kaydedilen.push(ad), null), onKapat: () => {} });
+  const alan = () => d.tek((e) => "onEnter" in e.props).props as { ad: string; onAd: (v: string) => void; onEnter: () => void };
+  alan().onAd("Koridor 1 8690000000017");
+  alan().onEnter();
+  assert.deepEqual([alan().ad, kaydedilen], ["Koridor 1", []]);
+});
+
+test("sayım açılırken yarım kalan ad düğmesine basılmış gibi biter: seçilir, ya da sorusu alanda kalır", async () => {
+  const bitir: { current: (() => Promise<string | null>) | null } = { current: null };
+  const { olay, kutu, s } = ac({}, { bitirRef: bitir });
+  assert.equal(await bitir.current!(), null, "boş alan: yarım ad yok");
+  kutu().onAd("Aisle1");
+  assert.equal(await bitir.current!(), "Aisle1", "sorusu yanıtlanmadı");
+  assert.match(metin(s, "data-bolum-adi-sorusu"), /“Aisle 1”/);
+  kutu().onAd("8690000000017");
+  assert.equal(await bitir.current!(), "8690000000017");
+  assert.deepEqual(olay, ["açık"]);
+  kutu().onAd("Vitrin");
+  assert.equal(await bitir.current!(), null);
+  assert.deepEqual(olay, ["açık", "yeni Vitrin", "kapat"]);
+  s.kaldir();
+  assert.equal(bitir.current, null);
+  // Sunucu reddederse ad alanda durur
+  const red = ac({ onYeni: async () => "Bu mağazada bu adla bölüm var" }, { bitirRef: bitir });
+  red.kutu().onAd("Vitrin");
+  assert.equal(await bitir.current!(), "Vitrin");
+  assert.deepEqual([red.kutu().ad, red.olay], ["Vitrin", ["açık"]]);
 });
 
 test("alan açıkken okutulan yazılmadıysa nedeni alanda: yeni adda da ad düzeltmede de; adın kendi hatası önce gelir", () => {
@@ -199,7 +230,7 @@ const VERI = {
   acik: { bilinmeyen: { urun: 1, adet: 3 }, sayilmayan: { urun: 2, adet: 8 } },
 };
 const sayfa = (veri: ComponentProps<DepoBolumleri>["veri"] = VERI) =>
-  sahne(Bolumler, { sube: "nairobi", dil: "en", veri }, { baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { refresh: () => {} }]]) }) as unknown as Genel;
+  sahne(Bolumler, { sube: "nairobi", dil: "en", veri, okuyucu: true }, { baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { refresh: () => {} }]]) }) as unknown as Genel;
 
 test("Mağaza'nın bölümler sayfası: son sayım günü, taşıma ve Bölümsüz yok; bilinmeyen çıkış ve sayılmayan ayrı satır", () => {
   const s = sayfa();
@@ -224,4 +255,35 @@ test("Mağaza'da arşivlemeden önce sorulur, kaydı olan bölümde ne olacağı
   await s.bekle();
   assert.deepEqual(giden, [["arsivle", null, 1]]);
   assert.equal(pencere().open, false);
+});
+
+test("bölümler sayfasında okutulan ada yazılmaz ve söylenir: eklerken, düzeltirken, listeyle açarken", () => {
+  const s = sayfa();
+  const cumle = "The scanned barcode was not added to the name";
+  const okut = (yer: string | null) => {
+    (globalThis as { document?: unknown }).document = { activeElement: yer === null ? null : { closest: (x: string) => (x === "[data-ad-yeri]" ? { getAttribute: () => yer } : null) } };
+    okuyucu.onOkut({ kod: "8690000000017" } as never);
+    delete (globalThis as { document?: unknown }).document;
+  };
+  const nerede = () => s.bul((e) => "data-kod-alinmadi" in e.props && yazi(e) === cumle).map((e) => e.props["data-kod-alinmadi"]);
+  assert.deepEqual([okuyucu.etkin, okuyucu.almaz!()], [true, true]);
+  okut("ekle");
+  assert.deepEqual(nerede(), ["ekle"]);
+  (s.tek((e) => "data-bolumler-sayfasi" in e.props).props.onChange as () => void)();
+  assert.deepEqual(nerede(), [], "yazmaya devam edilince kalkar");
+  okut(null);
+  assert.deepEqual(nerede(), [], "ad kutusu odakta değilken okutma ada gitmiyordu");
+  okut("toplu");
+  assert.equal(s.tek((e) => "mevcut" in e.props).props.okutma, cumle);
+  bas(s as never, "data-bolum-duzenle");
+  okut("1");
+  assert.deepEqual(nerede(), ["1"]);
+  assert.equal(s.bul((e) => "data-barkod-yok" in e.props).length, 0, "dize biçimindeki okutma da yakalanır");
+});
+
+test("bölüm satırının düğmeleri dar ekranda alt satıra iner", () => {
+  const s = sayfa();
+  const grup = s.bul((e) => typeof e.props.className === "string" && s.bul((x) => "data-bolum-arsiv" in x.props).some((x) => (Array.isArray(e.props.children) ? e.props.children : []).includes(x)));
+  assert.ok(grup.length, "düğme grubu");
+  for (const g of grup) assert.doesNotMatch(g.props.className as string, /shrink-0/);
 });
