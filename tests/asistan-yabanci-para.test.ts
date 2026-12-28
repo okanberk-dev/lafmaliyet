@@ -481,6 +481,9 @@ test("kacak_kayip (sesli), mağaza (PN13): ürünlerin adet farkı ve tutar şub
   ]);
   assert.deepEqual(r.enCokFazla, [{ urun: "Bedsheet", fazlaMiktar: 2, birim: "adet", tutar: 5_000 }]);
   assert.deepEqual([r.sayilmayanKalem, r.rapordisiKalem, r.maliyetsizKalem], [1, 2, 1]);
+  // Alış maliyeti olmayan ürün tutara girmez, adedi ayrı söylenir
+  assert.deepEqual([r.eksikAdet, r.fazlaAdet, r.maliyetsizEksikAdet, r.maliyetsizFazlaAdet], [16, 2, 2, 0]);
+  assert.match(String(r.bilgi), /tutar boşsa hesaplanamamıştır/);
   assert.equal(r.durum, "Rapor var");
   assert.equal(r.panelAdresi, "/panel/raporlar/kacak");
   assert.equal(ekranParadaAcik(String(r.panelAdresi), "KES", { businessType: "perakende", sector: "ev_tekstili", country: "KE" }), true);
@@ -500,6 +503,25 @@ test("kacak_kayip (sesli), mağaza (PN13): ürünlerin adet farkı ve tutar şub
   assert.doesNotMatch(JSON.stringify(t), /"tutar"|Tutari/);
   assert.deepEqual((t.enCokKacan as object[])[0], { urun: "Rug", eksikMiktar: 9, birim: "adet", sifirlandi: true });
   assert.match(String(t.bilgi), /Tutar yalnız yöneticiye verilir/);
+  // Müdür adedi görür, hangi payın maliyetsiz olduğunu bu iki yeni alandan öğrenmez
+  assert.deepEqual([t.eksikAdet, t.fazlaAdet], [16, 2]);
+  assert.ok(!("maliyetsizEksikAdet" in t) && !("maliyetsizFazlaAdet" in t));
+
+  // Hiçbir fazlanın alış maliyeti yoksa tutar 0 değil boştur; adedi vardır ("fazla yok" denmesin)
+  const maliyetsiz: MagazaKacakOku = {
+    ...magazaRaporu,
+    kacakToplam: 0,
+    fazlaToplam: 0,
+    net: 0,
+    maliyetsiz: 2,
+    ...miktaraGoreKacak([
+      { malzeme: "Vase", fark: 1_000, birim: "adet", tutar: null },
+      { malzeme: "Rug", fark: 27, birim: "adet", tutar: null },
+    ]),
+  };
+  const f = await calistir(okuyucular({ kacak: { ...kacak, magazaRaporu: maliyetsiz } }), "kacak_kayip", {});
+  assert.deepEqual([f.kacakTutari, f.fazlaTutari, f.netTutar], [0, null, null]);
+  assert.deepEqual([f.eksikAdet, f.fazlaAdet, f.maliyetsizFazlaAdet], [0, 1_027, 1_027]);
 
   // Ayda onaylı sayım yok ve stok kapalı: kendi metinleri, rapor alanı yok
   const yok = await calistir(okuyucular({ kacak: { ay: M, durum: "sayim-yok", sube: "Nairobi", magaza: true, rapor: null, magazaRaporu: null } }), "kacak_kayip", {});

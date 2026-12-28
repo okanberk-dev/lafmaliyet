@@ -486,6 +486,10 @@ const MAGAZA_DURUM: Partial<Record<KacakOku["durum"], string>> = {
   "stok-kapali": KACAK_DURUM["stok-kapali"],
 };
 
+/** Yalnız tutar verilen okumada (yönetici): boş tutarın anlamı. Alan adları magazaKacakCiktisi'nde */
+const KACAK_MALIYETSIZ_BILGISI =
+  " Alış maliyeti girilmemiş payın adedi maliyetsizEksikAdet ve maliyetsizFazlaAdet'te; tutar boşsa hesaplanamamıştır: 0 ya da 'fark yok' denmez, adedi söylenir.";
+
 /** Mağaza şubesinde kacak_kayip'in bilgisi (PN13): kuralın kendisi src/lib/perakende/kacak.ts'te */
 const KACAK_MAGAZA_BILGISI =
   "Mağazada kaçak, onaylanan sayımların kasanın beklenen stoğuyla farkıdır (adet). Sayılmayıp Sıfırla ile onaylanan ürünün beklenen stoğu da kaçaktır (sifirlandi); Değiştirme seçildiyse yalnız sayısı yazılır. Tutar ürünün bugünkü alış maliyetiyle, şubenin para biriminde; alış maliyeti girilmemiş ürünün farkı tutara girmez. Kasa farkı, ikram ve indirim Kayıp önleme'de.";
@@ -563,9 +567,18 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
 function magazaKacakCiktisi(k: KacakOku) {
   const r = k.magazaRaporu ?? null;
   const tutarli = r !== null && r.kacakToplam !== null;
+  const miktar = (v: number) => r2(Math.abs(v) * 1000) / 1000;
+  // Yönün bütün ürünleri (listeler kesilmeden): adet, alış maliyeti olmayan adet ve değerin hesaplanıp hesaplanamadığı
+  const yon = (liste: readonly KacakKalemi[]) => {
+    const maliyetsiz = liste.filter((x) => x.tutar === null);
+    return { adet: miktar(liste.reduce((a, x) => a + x.fark, 0)), maliyetsizAdet: miktar(maliyetsiz.reduce((a, x) => a + x.fark, 0)), bilinmez: liste.length > 0 && maliyetsiz.length === liste.length };
+  };
+  const eksik = yon(r?.kacanlar ?? []);
+  const fazla = yon(r?.fazlalar ?? []);
+  const netBilinmez = yon([...(r?.kacanlar ?? []), ...(r?.fazlalar ?? [])]).bilinmez;
   const kalem = (x: KacakKalemi, alan: "eksikMiktar" | "fazlaMiktar") => ({
     urun: ad(x.malzeme),
-    [alan]: r2(Math.abs(x.fark) * 1000) / 1000,
+    [alan]: miktar(x.fark),
     birim: x.birim,
     ...(tutarli ? { tutar: x.tutar === null ? null : r2(Math.abs(x.tutar)) } : {}),
     ...(x.sifirlandi ? { sifirlandi: true } : {}),
@@ -577,7 +590,16 @@ function magazaKacakCiktisi(k: KacakOku) {
     durum: MAGAZA_DURUM[k.durum] ?? KACAK_DURUM[k.durum],
     ...(r
       ? {
-          ...(tutarli ? { kacakTutari: r2(Math.abs(r.kacakToplam ?? 0)), fazlaTutari: r2(r.fazlaToplam ?? 0), netTutar: r2(r.net ?? 0) } : {}),
+          ...(tutarli
+            ? {
+                kacakTutari: eksik.bilinmez ? null : r2(Math.abs(r.kacakToplam ?? 0)),
+                fazlaTutari: fazla.bilinmez ? null : r2(r.fazlaToplam ?? 0),
+                netTutar: netBilinmez ? null : r2(r.net ?? 0),
+              }
+            : {}),
+          eksikAdet: eksik.adet,
+          fazlaAdet: fazla.adet,
+          ...(tutarli ? { maliyetsizEksikAdet: eksik.maliyetsizAdet, maliyetsizFazlaAdet: fazla.maliyetsizAdet } : {}),
           sayimSayisi: r.sayimSayisi,
           enCokKacan: r.kacanlar.slice(0, 5).map((x) => kalem(x, "eksikMiktar")),
           enCokFazla: r.fazlalar.slice(0, 3).map((x) => kalem(x, "fazlaMiktar")),
@@ -586,7 +608,7 @@ function magazaKacakCiktisi(k: KacakOku) {
           maliyetsizKalem: r.maliyetsiz,
         }
       : {}),
-    bilgi: tutarli || !r ? KACAK_MAGAZA_BILGISI : `${KACAK_MAGAZA_BILGISI} Tutar yalnız yöneticiye verilir.`,
+    bilgi: tutarli ? `${KACAK_MAGAZA_BILGISI}${KACAK_MALIYETSIZ_BILGISI}` : !r ? KACAK_MAGAZA_BILGISI : `${KACAK_MAGAZA_BILGISI} Tutar yalnız yöneticiye verilir.`,
     panelAdresi: KACAK_EKRANI,
   };
 }

@@ -10,10 +10,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { magazaKacakDosyasi } from "../src/app/api/export/rapor/tablolar";
+import { magazaKacakNotu, magazaKacakOzeti } from "../src/app/panel/raporlar/kacak/magaza-notlari";
 import { sectionTabsFor } from "../src/components/panel/nav";
+import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { ekranParadaAcik, EKRAN_PARA_SINIFI } from "../src/lib/ekran-para";
 import { paraBicimi } from "../src/lib/format";
 import { magazaKacakRaporu, type MagazaSayimSatiri } from "../src/lib/perakende/kacak";
+import { kacakMetin } from "../src/lib/perakende/kacak-metin";
 import { farkDegeri, farkSatirDegeri, sifirlamaDahilNet } from "../src/lib/perakende/sayim-onay";
 import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
 import { bulguMetni, hazirEkranBulgulari } from "./helpers/para-agaci";
@@ -80,13 +84,78 @@ test("hesap: onaya giren satırların farkı ürün başına, bugünkü alış m
   assert.equal(r.kacakToplam, -480_000);
   assert.equal(r.fazlaToplam, 500_000);
   assert.equal(r.net, 20_000);
-  assert.deepEqual(r.kacaklar.map((l) => l.urunId), [1]);
+  assert.deepEqual(r.kacaklar.map((l) => l.urunId), [1, 4, 3], "maliyeti 0 olan ve maliyeti girilmemiş ürün de eksiktir");
   assert.deepEqual(r.fazlalar.map((l) => l.urunId), [2]);
-  // Sıra: değeri en eksi önce, değersiz (null) 0 sayılır, eşitlikte ad
-  assert.deepEqual(r.satirlar.map((l) => l.ad), ["Towel", "Lamp", "Mug", "Pillow", "Bedsheet"]);
+  // Sıra: değeri en eksi önce, değersiz (null) 0 sayılır, eşitlikte farkı en eksi, sonra ad
+  assert.deepEqual(r.satirlar.map((l) => l.ad), ["Towel", "Mug", "Pillow", "Lamp", "Bedsheet"]);
   assert.deepEqual(r.maliyetsiz, ["Pillow"]);
   assert.deepEqual([r.sayilmayan, r.kasadaYok, r.reddedilen, r.farkBilinmiyor], [1, 1, 1, 1]);
   assert.deepEqual(r.bagsizSatis, { satir: 7, adlar: ["A", "B", "C", "D", "E"] });
+});
+
+test("hesap: alış maliyeti girilmemiş ürün listelerden düşmez; adedi yazılır, değeri uydurulmaz (yalnız fazla, yalnız maliyetsiz)", () => {
+  // Hiçbir ürünün maliyeti yok: sayımda 1.000 + 27 adet fazla, 4 adet eksik
+  const maliyetsizler = [
+    { id: 11, ad: "Rug", sku: null, maliyet: null },
+    { id: 12, ad: "Vase", sku: null, maliyet: null },
+    { id: 13, ad: "Tray", sku: null, maliyet: null },
+  ];
+  const r = magazaKacakRaporu(
+    "2026-12",
+    [satir({ belgeId: 1, urunId: 11, sayilan: 27, fark: 27 }), satir({ belgeId: 1, urunId: 12, sayilan: 1_000, fark: 1_000 }), satir({ belgeId: 1, urunId: 13, sayilan: 2, fark: -4 })],
+    maliyetsizler,
+    new Map(),
+  );
+  assert.deepEqual(r.fazlalar.map((l) => [l.ad, l.fark, l.deger]), [["Vase", 1_000, null], ["Rug", 27, null]], "adedi en çok olan önce");
+  assert.deepEqual(r.kacaklar.map((l) => [l.ad, l.fark, l.deger]), [["Tray", -4, null]]);
+  assert.deepEqual(r.fazlaYon, { urun: 2, adet: 1_027, maliyetsizUrun: 2, maliyetsizAdet: 1_027 });
+  assert.deepEqual(r.eksikYon, { urun: 1, adet: 4, maliyetsizUrun: 1, maliyetsizAdet: 4 });
+  for (const dil of ["tr", "en"] as const) {
+    const m = kacakMetin(dil);
+    const b = ortakBicim(dil);
+    const oz = magazaKacakOzeti(r, m, b);
+    // Değer bilinmiyor: 0 yazılmaz, adet yazılır, hesaplanamadığı söylenir
+    assert.deepEqual([oz.kacak.deger, oz.fazla.deger, oz.net.deger], [null, null, null], dil);
+    assert.deepEqual([oz.kacak.adet, oz.fazla.adet, oz.net.adet], [4, 1_027, 1_023], dil);
+    const soz = dil === "tr" ? /hesaplanamadı/ : /can't be worked out/;
+    for (const x of [oz.kacak, oz.fazla, oz.net]) assert.match(x.alt, soz, `${dil}: ${x.alt}`);
+    assert.match(magazaKacakNotu(r, m, b)!.metin, dil === "tr" ? /3 ürünün farkı \(4 adet eksik, 1\.027 adet fazla\)/ : /3 products with no purchase cost \(4 units short, 1,027 units over\)/);
+  }
+  // Fark yoksa değer 0'dır, "hesaplanamadı" değil
+  const yok = magazaKacakOzeti(magazaKacakRaporu("2026-12", [satir({ belgeId: 1, urunId: 11, sayilan: 5, fark: 0 })], maliyetsizler, new Map()), kacakMetin.tr, ortakBicim("tr"));
+  assert.deepEqual([yok.kacak.deger, yok.fazla.deger, yok.net.deger], [0, 0, 0]);
+  assert.doesNotMatch([yok.kacak.alt, yok.fazla.alt, yok.net.alt].join(" "), /hesaplanamadı|maliyet/);
+});
+
+test("hesap: maliyetli ve maliyetsiz ürün birlikteyken bilinen değer ve dışında kalan ürün ve adet ayrı yazılır; maliyetsiz ürün listenin sonunda", () => {
+  const r = magazaKacakRaporu(
+    "2026-12",
+    [
+      satir({ belgeId: 1, urunId: 1, sayilan: 2, fark: -3 }), // 3 × 1.200
+      satir({ belgeId: 1, urunId: 3, sayilan: 1, fark: -50 }), // maliyetsiz
+      satir({ belgeId: 1, urunId: 4, sayilan: 1, fark: -5 }), // maliyeti 0 girilmiş
+      satir({ belgeId: 1, urunId: 2, sayilan: 9, fark: 2 }), // 2 × 2.500
+    ],
+    URUNLER,
+    new Map(),
+  );
+  assert.deepEqual(r.kacaklar.map((l) => l.ad), ["Towel", "Mug", "Pillow"], "değeri en yüksek önce, maliyetsiz sonda; maliyeti 0 olan da eksiktir");
+  assert.deepEqual(r.eksikYon, { urun: 3, adet: 58, maliyetsizUrun: 1, maliyetsizAdet: 50 });
+  const m = kacakMetin.tr;
+  const oz = magazaKacakOzeti(r, m, ortakBicim("tr"));
+  assert.equal(oz.kacak.deger, 360_000);
+  assert.match(oz.kacak.alt, /^3 ürün, 58 adet\. 1 ürünün \(50 adet\) alış maliyeti yok, değeri eklenmedi$/);
+  assert.equal(oz.fazla.deger, 500_000);
+  assert.doesNotMatch(oz.fazla.alt, /maliyet/);
+  assert.equal(oz.net.deger, 140_000);
+  assert.match(oz.net.alt, /alış maliyeti olmayan 1 ürün \(50 adet\) hariç/);
+  // Dosyanın özetinde değer boş kalır, açıklama adedi de söyler
+  const dosya = magazaKacakDosyasi(magazaKacakRaporu("2026-12", [satir({ belgeId: 1, urunId: 3, sayilan: 60, fark: 59 })], URUNLER, new Map()), "Örnek Mağaza", "tr");
+  const ozet = dosya.sayfalar[0].tablolar[0].satirlar.map((x) => x.hucreler);
+  assert.deepEqual(ozet[0], [m.kacak, 0, "0 ürün"]);
+  assert.equal(ozet[1][1], null, "bilinmeyen tutar 0 yazılmaz");
+  assert.match(String(ozet[1][2]), /^59 adet: 1 ürün, .*hesaplanamadı$/);
+  assert.equal(ozet[2][1], null);
 });
 
 test("hesap: sayılmayan ürün Sıfırla ile onaylandıysa kaçaktır (onay penceresinin değeriyle aynı); Değiştirme'de, reddedilende ve beklenen artı değilse değil", () => {

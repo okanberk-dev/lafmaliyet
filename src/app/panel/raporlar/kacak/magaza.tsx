@@ -23,7 +23,7 @@ import { magazaKacakOku, type MagazaKacakVerisi } from "@/server/perakende/kacak
 
 import { ReportHeader } from "../header";
 import { RaporIndir } from "../rapor-indir";
-import { magazaKacakNotu } from "./magaza-notlari";
+import { magazaKacakNotu, magazaKacakOzeti, type KacakOzetSatiri } from "./magaza-notlari";
 
 /**
  * Kaçak raporu mağazada (PN13, K-13; docs/RAPORLAR.md › Kaçak raporu › Mağazada): kafenin raporu reçete, hammadde ve genel
@@ -70,6 +70,9 @@ export async function MagazaKacak({ ay, tip }: { ay: string | string[] | undefin
 
 function MagazaRaporu({ rapor: r, subeAdi, y }: { rapor: MagazaKacakRaporu; subeAdi: string; y: Yazim }) {
   const { m, b, para } = y;
+  const oz = magazaKacakOzeti(r, m, b);
+  // Değer hesaplanamıyorsa (alış maliyeti yok) 0 değil adet yazılır, nedeni kutunun altında
+  const deger = (x: KacakOzetSatiri) => (x.deger === null ? x.adetMetni : tutar(para, x.deger));
   return (
     <>
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
@@ -77,9 +80,9 @@ function MagazaRaporu({ rapor: r, subeAdi, y }: { rapor: MagazaKacakRaporu; sube
       </p>
       <MagazaUyarilari rapor={r} y={y} />
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat icon={<TrendingDown />} label={m.kacak} value={tutar(para, -r.kacakToplam)} tone={r.kacakToplam < 0 ? "bad" : "default"} sub={m.kacakAlt(b.num(r.satirlar.filter((l) => (l.deger ?? 0) < 0).length))} />
-        <Stat icon={<TrendingUp />} label={m.fazla} value={tutar(para, r.fazlaToplam)} sub={m.fazlaAlt} />
-        <Stat icon={<PackageSearch />} label={m.net} value={tutar(para, r.net)} tone={r.net < 0 ? "bad" : "default"} sub={m.netAlt(b.num(r.satirlar.length))} />
+        <Stat icon={<TrendingDown />} label={m.kacak} value={deger(oz.kacak)} tone={r.eksikYon.urun ? "bad" : "default"} sub={oz.kacak.alt} />
+        <Stat icon={<TrendingUp />} label={m.fazla} value={deger(oz.fazla)} sub={oz.fazla.alt} />
+        <Stat icon={<PackageSearch />} label={m.net} value={deger(oz.net)} tone={(oz.net.deger ?? oz.net.adet) < 0 ? "bad" : "default"} sub={oz.net.alt} />
       </div>
       {r.satirlar.length ? (
         <div className="space-y-6">
@@ -175,8 +178,8 @@ function MagazaSatirlari({ satirlar, y: { m, b, para } }: { satirlar: MagazaKaca
               <TD numeric className="text-ink-mute">
                 {l.maliyet === null ? m.maliyetYok : para.tl2(l.maliyet / ALT_BIRIM)}
               </TD>
-              <TD numeric className={cn("font-semibold", (l.deger ?? 0) < 0 && "text-bad")}>
-                {l.deger === null ? "—" : tutar(para, l.deger)}
+              <TD numeric className={l.deger === null ? "text-ink-mute" : cn("font-semibold", l.deger < 0 && "text-bad")}>
+                {l.deger === null ? m.degerHesaplanamadi : tutar(para, l.deger)}
               </TD>
               <TD numeric className="text-ink-mute">
                 {l.oran === null ? "—" : b.pct(l.oran, 0)}

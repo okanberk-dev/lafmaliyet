@@ -12,7 +12,8 @@
  * - Aynı ürün ayda birden çok sayımda geçerse beklenen, sayılan ve fark toplanır: önceki sayım stoğu düzelttiği için farklar
  *   ayrı ayrı bulunmuş kayıplardır.
  * - Değer, sayım ekranının farkın değeriyle (KP-24b) aynı kural: ürünün bugünkü alış maliyeti (alt birimde), satırda
- *   yuvarlanmış (src/lib/perakende/maliyet-tutari.ts). Maliyeti girilmemiş ürünün farkı adetle yazılır, değere girmez.
+ *   yuvarlanmış (src/lib/perakende/maliyet-tutari.ts). Maliyeti girilmemiş ürünün farkı adetle yazılır, değere girmez;
+ *   eksik ve fazla listelerinden düşmez (yönü fark söyler, değer değil), listede değerlilerin ardından adedine göre gelir.
  * - Ayın hareketleri (mal kabul, satış, stok çıkışı) yalnız bilgidir, beklenen kasanınkidir. Satış, gün alımında perakende
  *   kimliğiyle şubenin kataloğuna bağlanan satırlardan (KP-20b; `pos_daily_sales.perakende_urun_id`); kataloğa bağlanmamış satış
  *   satırı sayılır, satış sütununa girmez.
@@ -20,7 +21,7 @@
  * Tutarlar alt birimde (100 = 1 birim); ekran şubenin para biçimiyle yazar. Saf: veritabanına ve Next'e bağlı değil.
  */
 
-import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
+import { bosYon, maliyetGirilmis, maliyetTutari, yoneEkle, type DegerYonu } from "./maliyet-tutari";
 import { onayaGirer, sifirlamayaGirer, type OnaySatiri } from "./sayim-onay";
 
 /** Ayın sayımlarının bir satırı (kasanın sonucuyla) */
@@ -73,11 +74,14 @@ export interface MagazaKacakRaporu {
   /** Rapora giren sayım (belge) sayısı */
   sayimSayisi: number;
   satirlar: MagazaKacakSatiri[];
-  /** Değeri en eksi ürünler (en çok `top`) */
+  /** Eksik çıkan ürünler (en çok `top`): değeri en yüksek önce, alış maliyeti olmayanlar sonda adedine göre */
   kacaklar: MagazaKacakSatiri[];
-  /** Değeri en artı ürünler */
+  /** Fazla çıkan ürünler, aynı sırayla */
   fazlalar: MagazaKacakSatiri[];
-  /** Eksi değerlerin toplamı (eksi ya da 0), artıların toplamı ve net; alt birimde */
+  /** Bütün eksik ve fazla ürünlerin sayısı ve adedi, maliyeti olmayanlarınki ayrıca (listeler gibi `top` ile kesilmez) */
+  eksikYon: DegerYonu;
+  fazlaYon: DegerYonu;
+  /** Eksi değerlerin toplamı (eksi ya da 0), artıların toplamı ve net; alt birimde. Yalnız alış maliyeti olan ürünler */
   kacakToplam: number;
   fazlaToplam: number;
   net: number;
@@ -179,15 +183,25 @@ export function magazaKacakRaporu(
     });
   }
   const adla = (a: MagazaKacakSatiri, b: MagazaKacakSatiri) => a.ad.localeCompare(b.ad, "tr") || a.urunId - b.urunId;
-  const degerli = satirlar.filter((l) => l.deger !== null) as (MagazaKacakSatiri & { deger: number })[];
-  const kacakToplam = degerli.filter((l) => l.deger < 0).reduce((a, l) => a + l.deger, 0);
-  const fazlaToplam = degerli.filter((l) => l.deger > 0).reduce((a, l) => a + l.deger, 0);
+  // Yönü fark söyler: maliyeti olmayan (değeri bilinmeyen) ürün de eksik ya da fazladır
+  const eksikler = satirlar.filter((l) => l.fark < 0);
+  const fazlalar = satirlar.filter((l) => l.fark > 0);
+  const eksikYon = bosYon();
+  const fazlaYon = bosYon();
+  for (const l of eksikler) yoneEkle(eksikYon, l.fark, l.deger !== null);
+  for (const l of fazlalar) yoneEkle(fazlaYon, l.fark, l.deger !== null);
+  const buyukten = (a: MagazaKacakSatiri, b: MagazaKacakSatiri) =>
+    Number(a.deger === null) - Number(b.deger === null) || Math.abs(b.deger ?? 0) - Math.abs(a.deger ?? 0) || Math.abs(b.fark) - Math.abs(a.fark) || adla(a, b);
+  const kacakToplam = eksikler.reduce((a, l) => a + (l.deger ?? 0), 0);
+  const fazlaToplam = fazlalar.reduce((a, l) => a + (l.deger ?? 0), 0);
   return {
     ay,
     sayimSayisi: belgeler.size,
-    satirlar: [...satirlar].sort((a, b) => (a.deger ?? 0) - (b.deger ?? 0) || adla(a, b)),
-    kacaklar: degerli.filter((l) => l.deger < 0).sort((a, b) => a.deger - b.deger || adla(a, b)).slice(0, top),
-    fazlalar: degerli.filter((l) => l.deger > 0).sort((a, b) => b.deger - a.deger || adla(a, b)).slice(0, top),
+    satirlar: [...satirlar].sort((a, b) => (a.deger ?? 0) - (b.deger ?? 0) || a.fark - b.fark || adla(a, b)),
+    kacaklar: eksikler.sort(buyukten).slice(0, top),
+    fazlalar: fazlalar.sort(buyukten).slice(0, top),
+    eksikYon,
+    fazlaYon,
     kacakToplam,
     fazlaToplam,
     net: kacakToplam + fazlaToplam,
