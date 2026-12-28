@@ -1,5 +1,5 @@
 // Birkaç eylemden oluşan işler gerçek ekranlarıyla (docs/UYARILAR.md): borcu ve ödemesini geri al, şubesi seçilmemiş faturalar, reçete önerisi,
-// tedarikçinin "hep hammadde değil" kuralı. Bir adım düşünce bildirim önce yapılanı söyler, iş orada durur, ekran sonucu
+// tedarikçinin "hep hammadde değil" kuralı, stok sayımı ve ek kalemleri. Bir adım düşünce bildirim önce yapılanı söyler, iş orada durur, ekran sonucu
 // yapılmış gibi göstermez. Sunucu eylemleri taklit; sonuçlarını `sunucu.cevap` verir.
 // Çalıştırma: npx tsx --test tests/uyari-adimli-ekranlar.test.ts
 
@@ -50,6 +50,8 @@ stub("../src/server/actions/reminders", {});
 stub("../src/server/actions/recipe-requests", eylemler("proposeRecipeChanges", "withdrawRecipeChange"));
 stub("../src/server/actions/parasut", eylemler("setSupplierIgnoreRule"));
 stub("../src/server/actions/suppliers", {});
+stub("../src/server/actions/stock", eylemler("saveStockCounts", "saveStockExtras"));
+stub("../src/app/panel/sayim/actions", eylemler("addCountItem", "saveStaffStockExtras"));
 
 let m: {
   DebtDialog: typeof import("../src/app/panel/tedarikciler/[cari]/debt-dialog").DebtDialog;
@@ -57,6 +59,7 @@ let m: {
   ChangeEditor: typeof import("../src/app/panel/receteler/change-editor").ChangeEditor;
   IgnoreRuleRow: typeof import("../src/app/panel/tedarikciler/[cari]/supplier-client").IgnoreRuleRow;
   usePaymentActions: typeof import("../src/app/panel/hatirlaticilar/payment-ui").usePaymentActions;
+  StockCountForm: typeof import("../src/app/panel/sayim/stock-form").StockCountForm;
 };
 let ortam: SahteOrtam;
 const { requestAnimationFrame: rAF, cancelAnimationFrame: cAF } = globalThis;
@@ -67,7 +70,8 @@ before(async () => {
   const { ChangeEditor } = await import("../src/app/panel/receteler/change-editor");
   const { IgnoreRuleRow } = await import("../src/app/panel/tedarikciler/[cari]/supplier-client");
   const { usePaymentActions } = await import("../src/app/panel/hatirlaticilar/payment-ui");
-  m = { DebtDialog, UnassignedBox, ChangeEditor, IgnoreRuleRow, usePaymentActions };
+  const { StockCountForm } = await import("../src/app/panel/sayim/stock-form");
+  m = { DebtDialog, UnassignedBox, ChangeEditor, IgnoreRuleRow, usePaymentActions, StockCountForm };
 });
 after(() => void Object.assign(globalThis, { requestAnimationFrame: rAF, cancelAnimationFrame: cAF }));
 
@@ -367,4 +371,49 @@ test("'hep hammadde değil' kuralı: ikinci ad düşerse ilkinin değiştiği ya
   assert.equal(secici().props.value, neden);
   assert.deepEqual(bildirimler().map((b) => b.type), ["success"]);
   s.kaldir();
+});
+
+// ---------------------------------------------------------------- Stok sayımı: önce kalemler, sonra listede olmayanlar
+
+type SayimProps = Parameters<typeof m.StockCountForm>[0];
+/** Bir kalemi ve bir ek kalemi olan sayım formu; `kalem`: listedeki kalem de sayılır. İkisini değiştirip Kaydet'e dokunur */
+async function sayimiKaydet({ isAdmin, kalem }: { isAdmin: boolean; kalem: boolean }) {
+  const depo = { getItem: () => null, setItem() {}, removeItem() {} };
+  Object.assign(ortam.window, { setInterval, clearInterval, localStorage: depo, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), scrollBy() {}, innerHeight: 800 });
+  Object.assign(ortam.document, { visibilityState: "visible", hidden: false, querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, activeElement: null });
+  const line = { id: 7, name: "Örnek kalem", packageDesc: null, countUnit: "KG", unitNow: "KG", archived: false, archivedReason: null, passiveInUse: false, unitChanged: false, prevQty: null, prevUnit: null, qty: null, factor: 1, unitPrice: 10, vatRate: 0.01, priceNow: 10, factorNow: 1 };
+  const s = sahne(m.StockCountForm, {
+    branchId: "tuzla", month: "2026-12", monthLabel: "Aralık 2026", prevMonthLabel: "Kasım 2026", isAdmin, groups: [{ key: "G", name: "G", rate: 0.01, mismatches: [], lines: [line] }],
+    extras: [{ name: "Ek", unit: "KG", qty: 1, unitPrice: 5 }], prevExtras: [], hasPrev: false, history: [], prevTotal: null, closingOverride: null, counter: null, addItem: { groups: [] },
+  } as unknown as SayimProps);
+  if (kalem) (s.bul((el) => turAdi(el) === "CountRow")[0].props.onChange as (id: number, v: string) => void)(7, "4");
+  (s.bul((el) => "data-extra-name" in el.props && turAdi(el) === "NumberInput")[0].props.onChange as (e: unknown) => void)({ target: { value: "2" } });
+  (s.bul((el) => turAdi(el) === "Button" && /Kaydet/.test(yazi(el)))[0].props.onClick as () => void)();
+  await s.bekle();
+  await s.bekle();
+  s.kaldir();
+}
+
+test("stok sayımı: kalemler yazıldı, ek kalemlerin sonucu belirsiz ya da kesin → başlık yazılanı, açıklama dönen nedeni söyler", async () => {
+  const P107 = "Veritabanı yanıt vermedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, yoksa yeniden deneyin. (P-107)";
+  sunucu.cevap.saveStockCounts = () => tamam(null);
+  for (const [isAdmin, ekEylem] of [[true, "saveStockExtras"], [false, "saveStaffStockExtras"]] as const) {
+    for (const neden of [P107, P101]) {
+      sunucu.cevap[ekEylem] = () => ({ ok: false, error: neden });
+      await sayimiKaydet({ isAdmin, kalem: true });
+      assert.deepEqual(adlar(), ["saveStockCounts", ekEylem]);
+      hataBildirimi("Kalemlerin sayımı kaydedildi, ek kalemlerde sorun çıktı", neden);
+      assert.doesNotMatch(JSON.stringify(bildirimler()), /ek kalemler kaydedilemedi/);
+      toast.dismiss();
+      sunucu.cagrilar = [];
+      gecmis = toast.getHistory().length;
+      // Listedeki kalemler değişmediyse yazılan bir şey yok: yalnız neden
+      await sayimiKaydet({ isAdmin, kalem: false });
+      assert.deepEqual(adlar(), [ekEylem]);
+      hataBildirimi(null, neden);
+      toast.dismiss();
+      sunucu.cagrilar = [];
+      gecmis = toast.getHistory().length;
+    }
+  }
 });

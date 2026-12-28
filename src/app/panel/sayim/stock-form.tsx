@@ -38,6 +38,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+import { adimHatasi } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { AnimatedNumber } from "@/components/akmanos/charts/animated-number";
 import { EASE_OUT, SPRING_PRESS, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
@@ -1874,7 +1875,8 @@ export function StockCountForm({
     const base = extrasBase(initialExtras);
     if (extrasDirty) {
       const clean = filledExtras.map((e) => ({ name: e.name.trim(), unit: e.unit.trim().toLocaleUpperCase("tr-TR") || "ADET", qty: extraQty(e, dil) ?? 0 })); // dil-sabit: birimin kaydı
-      const partial = lineCount ? soz.form.kalemlerinSayimiKaydedildiEk2 : undefined;
+      // Kalemlerin sayımı yazıldıysa başlık onu söyler; ek kalemlerin yazılıp yazılmadığını dönen cümle söyler (docs/UYARILAR.md)
+      const ekDustu = (hata: string) => adimHatasi(hata, lineCount ? soz.form.sayimYazildiEkKalemlerde : null);
       adim.gitmedi = cevrimdisi();
       if (isAdmin) {
         const prices = filledExtras.map((e) => extraPrice(e, dil) ?? 0);
@@ -1884,12 +1886,12 @@ export function StockCountForm({
           base,
           branchId,
         );
-        if (!ex.ok) return void toast.error(ex.error, { description: partial });
+        if (!ex.ok) return ekDustu(ex.error);
         // Sunucunun yazdığı biçime getir (boş satır düşer, "2,0" → "2"): kayıttan sonra çubuk açık kalmasın
         setExtras(clean.map((e, i) => ({ name: e.name, unit: e.unit, qty: miktarKutusu(e.qty, e.unit, dil), unitPrice: fiyatKutusu(prices[i], dil), priced: prices[i] > 0 })));
       } else {
         const ex = await saveStaffStockExtras(month, clean, base, branchId);
-        if (!ex.ok) return void toast.error(ex.error, { description: partial });
+        if (!ex.ok) return ekDustu(ex.error);
         setExtras(ex.data.map((e) => toExtra({ ...e, unitPrice: 0 }, false, dil)));
       }
     }
