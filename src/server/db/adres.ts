@@ -54,7 +54,7 @@ function eksiksizMi(adres: string): boolean {
 
 function denetle(ad: string, adres: string): string {
   if (eksiksizMi(adres)) return adres;
-  throw new AdresHatasi(`${ad} anlaşılmadı: postgres://kullanıcı:parola@sunucu/veritabanı biçiminde ve eksiksiz olmalı. Eski veritabanına dönülmedi.`);
+  throw new AdresHatasi(`${ad} anlaşılmadı: postgres:// ile başlamalı; kullanıcı, parola, sunucu ve veritabanı adı eksiksiz olmalı. Eski veritabanına dönülmedi.`);
 }
 
 /** Mühürlü adresi açar; `gizliler`: AUTH_SECRET'ın arandığı değerler, ilk dolu olan kullanılır */

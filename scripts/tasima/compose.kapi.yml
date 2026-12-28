@@ -10,7 +10,7 @@
 # - Veritabanı yeniden başlayınca ya da iç adresi değişince adı kendisi yeniden sorar; açık kaynak nginx'in `stream` bölümünde bunun için
 #   değişkenli `proxy_pass` gerekir, o da sıra ve sağlık denetimi bilmez.
 # - Veritabanına giden bağlantının sınırı var ve sınır dolunca yeni gelen reddedilmez, 10 saniye sırada bekler.
-# - Veritabanı kapalıyken Postgres dilinde hata verebilir (57P03). Bağlantı yalnız kapatılsaydı panelin kitaplığı (postgres.js) sonsuza
+# - Veritabanı kapalıyken (57P03) ve başka adla gelene (28000) Postgres dilinde hata verebilir. Bağlantı yalnız kapatılsaydı panelin kitaplığı (postgres.js) sonsuza
 #   dek yeniden denerdi: sayfa da kasa da yanıt alamadan beklerdi.
 # - İlk pakete bakabilir: içeri yalnız `panel` kullanıcısı `panel` veritabanı için girer. Süper kullanıcı `tasima` (taşıma bitene kadar
 #   durur) internetten denenemez bile.
@@ -42,11 +42,15 @@ services:
     command:
       - |
         cat > /tmp/kapali.lua <<'LUA'
-        core.register_service("kapali", "tcp", function(baglanti)
-          baglanti:receive(8)
-          local alanlar = "SFATAL\0VFATAL\0C57P03\0Mveritabanı şu an kapalı (kapı)\0\0"
-          baglanti:send("E" .. string.pack(">I4", #alanlar + 4) .. alanlar)
-        end)
+        local function yanit(kod, ileti)
+          return function(baglanti)
+            baglanti:receive(8)
+            local alanlar = "SFATAL\0VFATAL\0C" .. kod .. "\0M" .. ileti .. " (kapı)\0\0"
+            baglanti:send("E" .. string.pack(">I4", #alanlar + 4) .. alanlar)
+          end
+        end
+        core.register_service("kapali", "tcp", yanit("57P03", "veritabanı şu an kapalı"))
+        core.register_service("yabanci", "tcp", yanit("28000", "bu kullanıcı ya da veritabanı adıyla girilemez"))
         LUA
         cat > /tmp/haproxy.cfg <<'AYAR'
         global
@@ -88,7 +92,8 @@ services:
         frontend kapi
           bind :5432 tcp-ut 20s
           default_backend veritabani
-          # Postgres'in ilk paketi: uzunluk, sürüm 3.x, "user" "panel" "database" "panel". Uymayan bağlantı veritabanına hiç ulaşmaz
+          # Postgres'in ilk paketi: uzunluk, sürüm 3.x, "user" "panel" "database" "panel". Uymayan bağlantı veritabanına hiç ulaşmaz:
+          # başka ad yazan 28000 yanıtı alır, Postgres paketi olmayan yanıtsız kapanır
           tcp-request inspect-delay 10s
           acl sorgu_iptali req.payload(0,8),hex -m str 0000001004D2162E
           acl tam_paket req.payload_lv(0,4,0) -m found
@@ -100,6 +105,8 @@ services:
           tcp-request content reject if tam_paket ikinci_ad
           tcp-request content use-service lua.kapali if tam_paket panel { nbsrv(veritabani) eq 0 }
           tcp-request content accept if tam_paket panel
+          # Yanlış yazılmış adres nedenini öğrenir; yalnız kapatılsaydı panelin kitaplığı yeniden denemeyi sürdürürdü
+          tcp-request content use-service lua.yabanci if tam_paket
           tcp-request content reject
 
         backend veritabani

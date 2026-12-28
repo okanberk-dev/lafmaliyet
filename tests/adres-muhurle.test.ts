@@ -44,6 +44,8 @@ test("eksik ya da yanlış değerde kutu çıkmaz; neden yazılır, gizli yazıl
     ["kutu yok, Neon'un adresi var", { ...eski, ESKI_AUTH_SECRET: ESKI, YENI_AUTH_SECRET: YENI }, /PANEL_DATABASE_URL_SIFRELI verilmedi/],
     ["eski gizli yanlış", { PANEL_DATABASE_URL_SIFRELI: KUTU, ESKI_AUTH_SECRET: YENI, YENI_AUTH_SECRET: `${YENI}x` }, /açılamadı/],
     ["yeni gizli kısa", { PANEL_DATABASE_URL_SIFRELI: KUTU, ESKI_AUTH_SECRET: ESKI, YENI_AUTH_SECRET: "kisa" }, /32 karakterden kısa/],
+    ["kullanıcı başka", { PANEL_DATABASE_URL_SIFRELI: muhurle(panelAnahtari(ESKI).acik, "yeni-adres", ADRES.replace("//panel:", "//tasima:")), ESKI_AUTH_SECRET: ESKI, YENI_AUTH_SECRET: YENI }, /yalnız panel kullanıcısı ve panel veritabanı/],
+    ["veritabanı başka", { PANEL_DATABASE_URL_SIFRELI: muhurle(panelAnahtari(ESKI).acik, "yeni-adres", ADRES.replace("/panel?", "/baska?")), AUTH_SECRET: ESKI, IC_SUNUCU: "veri-ic:5432" }, /yalnız panel kullanıcısı ve panel veritabanı/],
     ["iç ad bozuk", { PANEL_DATABASE_URL_SIFRELI: KUTU, AUTH_SECRET: ESKI, IC_SUNUCU: "veri-ic" }, /IC_SUNUCU anlaşılmadı/],
     ["iç ada adres yazılmış", { PANEL_DATABASE_URL_SIFRELI: KUTU, AUTH_SECRET: ESKI, IC_SUNUCU: "x@veri-ic:5432" }, /IC_SUNUCU anlaşılmadı/],
   ] as const) {

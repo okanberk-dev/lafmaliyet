@@ -14,8 +14,9 @@ Belgede sunucu adresi, gerçek alan adı, kimlik, anahtar ya da parola yoktur; d
 - Taşıma sırasında panel birkaç dakika **yalnız okunur**: ekranlar açılır, kaydetmeye çalışan "Panel şu an yeni sunucusuna
   taşınıyor; birkaç dakika sonra yeniden deneyin" görür. Kasalar satışa devam eder; panele gönderecekleri her şey
   kendilerinde bekler ve sonra kendiliğinden gider.
-- Parola ve adres hiçbir günlüğe, ekrana ya da mesaja yazılmaz. Gerekenler, yalnız karşı tarafın açabildiği mühürlü
-  kutularla gider.
+- Parola hiçbir günlüğe, ekrana ya da mesaja yazılmaz. Adres de öyle; tek istisnası: veritabanına ulaşılamazsa sunucunun
+  adı ya da adresi Vercel'in yalnız sahibin açabildiği çalışma günlüğündeki hata iletisinde görünebilir (Neon'da da böyleydi).
+  Gerekenler, yalnız karşı tarafın açabildiği mühürlü kutularla gider.
 - Bir şey ters giderse eski veritabanı olduğu yerde durur (§ 6).
 
 ## 2. Parçalar

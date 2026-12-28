@@ -39,6 +39,7 @@ const YENIDE: Partial<Record<KapaliSinifi, string>> = {
   kimlik: `${YENI_ADRES} yeni veritabanının bugünkü adresi ve parolası olmalı (docs/YEDEK.md § 15); düzeltip ${YENIDEN}.`,
   adres: `Coolify'da veritabanı ve önündeki kapı çalışıyor mu bakın; çalışıyorsa ${YENI_ADRES} eski kalmış olabilir (docs/YEDEK.md § 15). Sonra ${YENIDEN}.`,
   sertifika: `Coolify'da veritabanının önündeki kapının sertifikasına bakın; yenilenince ${YENIDEN}.`,
+  yanit_yok: `Birkaç dakika sonra ${YENIDEN}; sürerse Coolify'da veritabanı ve önündeki kapı çalışıyor mu bakın.`,
   baska: `Birkaç dakika sonra ${YENIDEN}; sürerse Coolify'da veritabanının ve kapının günlüğüne bakın.`,
 };
 

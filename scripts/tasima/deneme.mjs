@@ -888,7 +888,7 @@ async function kapi(imajAdi) {
     const s = istemci(ne);
     await s.bitti;
     const r = s.satirlar();
-    dogru(`${ne}: ${r.length} deneme koştu`, r.length === (ne === "guvenlik" ? 16 : 7), s.hatalar);
+    dogru(`${ne}: ${r.length} deneme koştu`, r.length === (ne === "guvenlik" ? 17 : 7), s.hatalar);
     for (const x of r) dogru(x.ad, x.tamam, x.ayrinti);
   }
   // Panelin kendisi tek pakette: başka adresten gelmesi için kapsayıcıda koşar

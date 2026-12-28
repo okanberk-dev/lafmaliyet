@@ -33,7 +33,7 @@ async function dene(ad: string, is: () => Promise<boolean | string>) {
   }
 }
 
-/** Kitaplığı aşan istemci: TLS'i kurar, verilen ilk paketi gönderir; yanıtın ilk harfini, kapandıysa "kapandı"yı verir */
+/** Kitaplığı aşan istemci: TLS'i kurar, verilen ilk paketi gönderir; yanıtın ilk harfini (hatayı kapı verdiyse "kapıdan <kod>"), kapandıysa "kapandı"yı verir */
 function ilkPaket(paket: Buffer | null, sure = 15_000): Promise<{ yanit: string; ms: number }> {
   const t = Date.now();
   return new Promise((r) => {
@@ -47,7 +47,7 @@ function ilkPaket(paket: Buffer | null, sure = 15_000): Promise<{ yanit: string;
       const c = tls.connect({ socket: s, servername: "veri.deneme.test" }, () => paket && c.write(paket));
       c.on("error", () => bitir("kapandı"));
       c.on("close", () => bitir("kapandı"));
-      c.once("data", (x) => bitir(String.fromCharCode(x[0])));
+      c.once("data", (x) => bitir(x.toString().includes("(kapı)") ? `kapıdan ${/\0C(\w{5})\0/.exec(x.toString())?.[1]}` : String.fromCharCode(x[0])));
     });
   });
 }
@@ -162,16 +162,24 @@ async function guvenlik() {
     await d.$client.end();
     return Date.now() - t < 3000 || `${Date.now() - t} ms`;
   });
-  for (const [ad, paket] of [
-    ["süper kullanıcı adı", baslangic("user", "tasima", "database", "panel")], ["bakım rolü", baslangic("user", "bakim", "database", "panel")], ["başka veritabanı", baslangic("user", "panel", "database", "postgres")],
-    ["ikinci kez yazılmış kullanıcı", baslangic(...dogruKimlik, "user", "tasima")], ["ikinci kez yazılmış veritabanı", baslangic(...dogruKimlik, "database", "postgres")],
-    ["öne konmuş başka alan", baslangic("application_name", "x", "user", "tasima", "database", "panel")], ["çöp", Buffer.from("GET / HTTP/1.1\r\nHost: veri.deneme.test\r\n\r\n")], ["boş uzunluk", Buffer.alloc(8)],
+  const nedenli = "kapıdan 28000";
+  for (const [ad, paket, beklenen] of [
+    ["süper kullanıcı adı", baslangic("user", "tasima", "database", "panel"), nedenli], ["bakım rolü", baslangic("user", "bakim", "database", "panel"), nedenli], ["başka veritabanı", baslangic("user", "panel", "database", "postgres"), nedenli],
+    ["ikinci kez yazılmış kullanıcı", baslangic(...dogruKimlik, "user", "tasima"), "kapandı"], ["ikinci kez yazılmış veritabanı", baslangic(...dogruKimlik, "database", "postgres"), "kapandı"],
+    ["öne konmuş başka alan", baslangic("application_name", "x", "user", "tasima", "database", "panel"), nedenli], ["çöp", Buffer.from("GET / HTTP/1.1\r\nHost: veri.deneme.test\r\n\r\n"), "kapandı"], ["boş uzunluk", Buffer.alloc(8), "kapandı"],
   ] as const) {
     await dene(`kapıdan dönüyor: ${ad}`, async () => {
       const { yanit } = await ilkPaket(paket);
-      return yanit === "kapandı" || yanit;
+      return yanit === beklenen || yanit;
     });
   }
+  await dene("yanlış yazılmış veritabanı adı: panel nedenini hemen öğreniyor", async () => {
+    const d = createDb(ADRES.replace("/panel?", "/baska?"), 1);
+    const t = Date.now();
+    const r = await enCok(12_000, d.$client`select 1`);
+    void d.$client.end({ timeout: 1 });
+    return (r === "28000" && Date.now() - t < 3000) || `${r} ${Date.now() - t} ms`;
+  });
   await dene("bunlardan sonra da doğru paket ulaşıyor", async () => (await ilkPaket(baslangic(...dogruKimlik))).yanit === "R");
   await dene("ilk paketi göndermeyen bağlantı 10 saniyede kapanıyor", async () => {
     const { yanit, ms } = await ilkPaket(null, 20_000);

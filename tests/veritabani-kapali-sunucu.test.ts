@@ -529,7 +529,7 @@ test("betiğin satırı yeni veritabanında: her sınıf kapıyı ya da yeni de�
     assert.match(satir, /^veritabanına ulaşılamadı \([^\n]+\); yayındaki sürüm değişmedi\. [^\n]+\.$/);
     assert.doesNotMatch(satir, /gizli ileti|(?<!PANEL_)DATABASE_URL(?!_SIFRELI)|DATABASE_SSL|Storage|sağlayıcı/, satir);
   }
-  for (const code of ["ECONNREFUSED", "CERT_HAS_EXPIRED"]) assert.match(baglantiHatasiSatiri(Object.assign(new Error("x"), { code }), "yeni") ?? "", /kapı/);
+  for (const code of ["ECONNREFUSED", "CERT_HAS_EXPIRED", "CONNECT_TIMEOUT", "57P03"]) assert.match(baglantiHatasiSatiri(Object.assign(new Error("x"), { code }), "yeni") ?? "", /Coolify'da .*kapı/, code);
   // Taşınırken donuk veritabanı kapalı değildir: derleme onu kendi satırıyla söyler (scripts/predeploy-tasima.ts)
   assert.equal(baglantiHatasiSatiri(Object.assign(new Error("x"), { code: "25006" })), null);
 });

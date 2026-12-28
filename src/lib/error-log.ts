@@ -186,6 +186,11 @@ export function redactText(raw: string): string {
   return v;
 }
 
+/** Günlük işin kaydedilen iletisi (Ayarlar › Günlük işler): ulaşılamayan sunucunun adresi, e-posta ve anahtar ekrana çıkmaz */
+export function jobMessage(message: string | undefined): string | null {
+  return message === undefined ? null : redactText(message).slice(0, 500);
+}
+
 /** Tek satırlık kısa metin: temizlenir, boşluklar sadeleşir, kısaltılır */
 function cleanLine(raw: unknown, max: number): string | null {
   if (typeof raw !== "string") return null;

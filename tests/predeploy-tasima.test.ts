@@ -11,7 +11,7 @@ import { inspect } from "node:util";
 import { gunlukSuzgeci } from "../scripts/gunluk-suzgeci";
 import { tasimaSatirlari } from "../scripts/predeploy-tasima";
 import { anahtarCifti, muhruAc, muhurle, panelAnahtari } from "../src/lib/muhurlu-kutu";
-import { gizliDegerler } from "../src/server/db/adres";
+import { gizliDegerler, panelAdresi } from "../src/server/db/adres";
 
 const GIZLI = "uydurma-oturum-gizlisi-0123456789abcdef";
 const PAROLA = "Uydurma/Parola+7&";
@@ -92,6 +92,19 @@ test("derleme günlüğünün süzgeci: adresin hiçbir parçası geçmez, küt�
   assert.match(suz(metinler[6]), /password authentication failed for user "\[gizli\]"/);
   const olagan = '✓ 3 migration uygulandı (2 sn)\nrelation "invoices" does not exist (42P01)\nPanel boş açılır: npm run db:restore, 0.186.0, 14:05:33, src/server/db/index.ts:41:7';
   assert.equal(suz(olagan), olagan);
+});
+
+test("panelin kendi adres hatası süzgeçten bozulmadan geçer: ne yazılacağı okunur", () => {
+  for (const ortam of [{ PANEL_DATABASE_URL: "bozuk-uydurma-adres" }, { PANEL_DATABASE_URL_SIFRELI: muhurle(panelAnahtari(GIZLI).acik, "yeni-adres", "bozuk-uydurma-adres"), AUTH_SECRET: GIZLI }]) {
+    let ileti = "";
+    try {
+      panelAdresi(ortam);
+    } catch (e) {
+      ileti = (e as Error).message;
+    }
+    assert.match(ileti, /anlaşılmadı: .*parola.*veritabanı/);
+    assert.equal(gunlukSuzgeci(gizliDegerler(ortam))(ileti), ileti);
+  }
 });
 
 test("süzgeç kısa ve sıradan değerleri aramaz: geliştirmedeki postgres:postgres@localhost metni bozmaz", () => {

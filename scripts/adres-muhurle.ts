@@ -29,6 +29,9 @@ export function yenidenMuhurle(ortam: Ortam): string {
   if (yeni === eski && !sunucu) throw new MuhurHatasi("Değişecek bir şey yok: YENI_AUTH_SECRET ya da IC_SUNUCU verin");
   const bulunan = panelAdresi({ ...ortam, AUTH_SECRET: eski });
   if (bulunan?.yer !== "yeni") throw new MuhurHatasi("PANEL_DATABASE_URL_SIFRELI verilmedi");
+  // Kapı başka adı içeri almaz (scripts/tasima/compose.kapi.yml): yanlış yazılmış adres burada görülsün, yayında değil
+  const { username, pathname } = new URL(bulunan.url);
+  if (username !== "panel" || pathname !== "/panel") throw new MuhurHatasi("Yeni veritabanına yalnız panel kullanıcısı ve panel veritabanı adıyla bağlanılır");
   const adres = sunucu ? iceCevir(bulunan.url, sunucu) : bulunan.url;
   const kutu = muhurle(panelAnahtari(yeni).acik, "yeni-adres", adres);
   if (muhruAc(panelAnahtari(yeni).ozel, "yeni-adres", kutu) !== adres) throw new MuhurHatasi("Yeni kutu denetlenemedi");
