@@ -51,6 +51,7 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
   let db: DB;
   let b: typeof import("../src/server/perakende/stok-belgesi");
   let y: typeof import("../src/server/perakende/depo-bolumu");
+  let sb: typeof import("../src/server/perakende/sayim-belgeleri");
   let kasa: ZamanliKasa;
   const kisi = {} as Record<"mudur" | "personel", Kisi>;
 
@@ -82,6 +83,7 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     kisi.personel = await u("Otieno", "otieno@ornek.com", "staff");
     b = await import("../src/server/perakende/stok-belgesi");
     y = await import("../src/server/perakende/depo-bolumu");
+    sb = await import("../src/server/perakende/sayim-belgeleri");
     await db.execute(sql`insert into integration_state (key, value) values (${`pos_kasa_stok:${SUBE}`}, ${JSON.stringify({ seviye: 4, at: new Date().toISOString() })}::jsonb)`);
     kasa = new ZamanliKasa(db, SUBE, KASA, { belge: b, kasa: await import("../src/server/perakende/stok-kasa"), cikti: await import("../src/server/perakende/stok-kasa-cikti") });
   });
@@ -249,7 +251,6 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
     ["22: Bölümsüz'deki mal sayılırken A'dan çıktı", { once: [0, 0, 10], okutma: [[A, 6, 10], [B, 4, 12]], mal: [[11, -2, A]] }, 8],
     ["26: gezilmiş boş bölüme sonradan geldi", { once: [5, 0, 0], okutma: [[A, 5, 10]], mal: [[11, 5, B]], gezildi: [[B, 9]] }, 10],
     ["hareket yok, bir adet eksik", { once: [3, 4, 0], okutma: [[A, 3, 10], [B, 3, 15]] }, 6],
-    ["hiçbir okutmanın bölümü yazılmamış", { once: [0, 0, 7], okutma: [[null, 3, 10], [null, 9, 15]], mal: [[12, 5, null]] }, 17],
   ];
   for (const [ad, o, toplam] of BUGUNKU) {
     test(`bugünkü gibi yazılır: ${ad}`, async () => {
@@ -263,6 +264,73 @@ describe("bölümlere ayrılmış deponun tam sayımı, veritabanında", { skip:
       assert.equal(kasa.stok(depo.id, urun), toplam);
     });
   }
+
+  // ---------------------------------------------------------------- Sayımdan sonra tamamlanan belge (§11)
+
+  /** Sayım, ardından tamamlanan belge; belge sayımdan sonra biter, sorulursa mal gerçekte sayımdan önce yer değiştirmişti */
+  const sonradan = async (okutma: Okutma[], gelen: Mal[], once: Ornek["once"] = [48, 0, 0], gezildi: Ornek["gezildi"] = undefined) => {
+    const { id, depo, urun, satir } = await oyna({ once, okutma, mal: gelen, gezildi });
+    const sorular = await sb.belgeSorulari(db, await belgeOku(id));
+    for (const x of sorular.belgeler) await sb.sayimBelgesiniYanitla(kisi.mudur, id, { belge: x.id, icinde: x.giris, surum: (await belgeOku(id)).surum }, db);
+    await onayla(id);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    return { soru: sorular.belgeler.length, satir, kasa: kasa.stok(depo.id, urun), stok: await stok(depo, urun) };
+  };
+
+  test("son okutmadan sonra tamamlanan çıkış bölümlü depoda da sorulur: raftan önceden çıkmış mal ikinci kez düşülmez", async () => {
+    for (const [ad, okutma, gelen] of [
+      ["okutma ve belge bölümsüz", [[null, 30, 3]], [[5, -18, null]]],
+      ["okutma ve belge bölümlü", [[A, 30, 3]], [[5, -18, A]]],
+      ["okutma bölümsüz, belge bölümlü", [[null, 30, 3]], [[5, -18, A]]],
+      ["bölümsüz iki okutma arasında", [[null, 20, 3], [null, 10, 5.5]], [[5, -18, null]]],
+    ] as [string, Okutma[], Mal[]][]) {
+      const r = await sonradan(okutma, gelen);
+      assert.deepEqual([r.soru, r.kasa], [1, 30], ad);
+    }
+  });
+
+  test("hiçbir okutmanın bölümü yazılmamış: iki okutma arasında gelen mal sorulur; yanıt sayılanı ikiye katlamaz", async () => {
+    // Kasa 7 bekliyordu, 12 sayıldı, arada 5 geldi: "sonra geldi" bugünkü gibi yazılır, "buradaydı" sayılanı bırakır
+    for (const [icinde, toplam] of [[false, 17], [true, 12]] as const) {
+      const { id, depo, urun, satir } = await oyna({ once: [0, 0, 7], okutma: [[null, 3, 10], [null, 9, 15]], mal: [[12, 5, null]] });
+      assert.deepEqual([satir.beklenen, satir.fark], [7, 5]);
+      const { belgeler } = await sb.belgeSorulari(db, await belgeOku(id));
+      assert.deepEqual(belgeler.map((x) => [x.giris, x.adet, x.ornekler[0].icindeyse, x.ornekler[0].disindaysa]), [[true, 5, 12, 17]]);
+      await sb.sayimBelgesiniYanitla(kisi.mudur, id, { belge: belgeler[0].id, icinde, surum: (await belgeOku(id)).surum }, db);
+      await onayla(id);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      assert.equal(kasa.stok(depo.id, urun), toplam);
+    }
+  });
+
+  test("gezilmiş boş bölüme adıyla sonradan gelen mal sorulmaz; ürünün bulunduğu ya da gezilmemiş bölüme gelen sorulur", async () => {
+    // B gezildi, ürün orada yoktu: gelen mal sayımın dışındadır
+    assert.deepEqual(await sonradan([[A, 5, 10]], [[11, 5, B]], [5, 0, 0], [[B, 9]]).then((r) => [r.soru, r.stok]), [0, [5, 5, 0]]);
+    // Ürün A'da sayıldı, mal da A'ya yazıldı: sayılanın içinde olabilir
+    assert.deepEqual(await sonradan([[A, 8, 10]], [[11, 5, A]], [3, 0, 0]).then((r) => [r.soru, r.kasa]), [1, 8]);
+    // B hiç gezilmedi
+    assert.deepEqual(await sonradan([[A, 8, 10]], [[11, 5, B]], [3, 0, 0]).then((r) => [r.soru, r.kasa]), [1, 8]);
+    // Bölümü yazılmamış
+    assert.deepEqual(await sonradan([[A, 8, 10]], [[11, 5, null]], [3, 0, 0], [[B, 9]]).then((r) => [r.soru, r.kasa]), [1, 8]);
+  });
+
+  test("Sıfırla: bitişten sonra çıkan ve aynı bölüme gelen mal bölümün rakamını da doğru bırakır", async () => {
+    const depo = await depoAc();
+    const [sayilan, urun] = [await urunAc(), await urunAc()];
+    await baslangic(depo, sayilan, [5, 0, 0]);
+    await baslangic(depo, urun, [10, 0, 0]);
+    const id = await sayimAc(depo);
+    await okut(id, depo, [[sayilan, A, 5, 3]]);
+    await b.sayimiBitir(kisi.personel, id, db);
+    await db.update(s.magazaStokBelgeleri).set({ bittiAt: saat(4) }).where(eq(s.magazaStokBelgeleri.id, id));
+    await kasa.sonuc(id);
+    await mal(depo, [[urun, -4, A]], 5);
+    await mal(depo, [[urun, 6, A]], 6);
+    for (const x of (await sb.belgeSorulari(db, await belgeOku(id))).belgeler) await sb.sayimBelgesiniYanitla(kisi.mudur, id, { belge: x.id, icinde: x.giris, surum: (await belgeOku(id)).surum }, db);
+    await onayla(id, "sifirla");
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    assert.deepEqual([kasa.stok(depo.id, urun), await stok(depo, urun)], [6, [6, 0, 0]]);
+  });
 
   // ---------------------------------------------------------------- Belgenin durumu
 

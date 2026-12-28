@@ -11,7 +11,7 @@ import { subeninOrtakKodlulari } from "./bolum-sayimi";
 import { belgeEtiketi, belgeKapisi, belgeKilitle, bildirimSirasi, gecisDenetle, gecmiseYaz, kisiKapisi, subeKilitle, yeniSurumle, type Belge, type EylemSonucu, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
 import { sayimdaAyrilir } from "./tam-sayim";
 import { yerde } from "./yer";
-import { dizi, ms } from "./yer-toplami";
+import { canli, dizi, ms } from "./yer-toplami";
 
 /*
  * Ürünün ilk okutmasından sonra tamamlanan mal belgeleri (docs/MAGAZA-STOK.md › Sayımdan sonra tamamlanan belge; kurallar
@@ -39,18 +39,29 @@ const yerinMallari = (b: Belge) => sql`
 
 /**
  * Onayla stoğa yazılacak satırlar, ilk okutmalarından sonra bu yere giren ya da buradan çıkan belgeleriyle; belgesi ve yanıtı olmayan
- * satır yoktur. Bölümlere ayrılmış deponun tam sayımında bitişe kadarki belgeler girmez:
- * onlara tam-sayim.ts bakmıştır. Kodu ortak üründe kasanın farkı iki ürünündür, satırı değiştirilmez
+ * satır yoktur. Kodu ortak üründe kasanın farkı iki ürünündür, satırı değiştirilmez.
+ *
+ * Bölümlere ayrılmış deponun tam sayımında, okutmasında bölüm yazan ürünün son okutmasına kadarki belgelerine tam-sayim.ts bakmıştır:
+ * ondan sonrakiler sorulur. Gelen malın hepsi, ürünün bulunmadığı ve belgeden önce gezilmiş bölümlere yazılmışsa sorulmaz: o bölümde
+ * olsaydı okutulurdu, sayımdan sonra gelmiştir
  */
 async function satirlariOku(db: Exec, b: Belge): Promise<Satir[]> {
   const ayrilir = await sayimdaAyrilir(db, b);
+  const okutma = sql`from magaza_stok_okutmalari o where o.belge_id = ${b.id} and ${canli}`;
   const rows = (await db.execute(sql`
     select r.urun_id, u.ad, r.sayilan, coalesce((r.bolum_hesabi->>'beklenen')::int, r.beklenen) kasa, r.bolum_hesabi->'belgeler' yanitlar, x.id belge, x.tur, ${ms(sql`x.an`)} an, x.adet, x.bekliyor
     from magaza_stok_belge_satirlari r join perakende_urunler u on u.id = r.urun_id
-      left join (
-        select * from (${yerinMallari(b)}) m
-        ${ayrilir ? sql`where m.an > greatest(${b.bittiAt?.toISOString() ?? null}::timestamptz, (select max(o.zaman) from magaza_stok_okutmalari o where o.belge_id = ${b.id} and o.geri_alinan is null))` : sql``}
-      ) x on x.urun_id = r.urun_id and x.an > coalesce(r.ilk_okutma, r.son_okutma)
+      left join (${yerinMallari(b)}) x on x.urun_id = r.urun_id and x.an > coalesce(r.ilk_okutma, r.son_okutma)
+      ${
+        ayrilir
+          ? sql`and (x.an > r.son_okutma or not exists (select 1 ${okutma} and o.urun_id = r.urun_id and o.bolum_id is not null))
+        and not (x.adet > 0 and x.adet = (
+          select coalesce(sum(o.adet), 0) from magaza_stok_okutmalari o join magaza_depo_bolumleri d on d.id = o.bolum_id and d.depo_id = ${b.depoId}
+          where o.belge_id = x.id and o.urun_id = r.urun_id and ${canli} and o.bolum_id in (select o.bolum_id ${okutma} group by 1 having min(o.zaman) < x.an)
+            and o.bolum_id not in (select o.bolum_id ${okutma} and o.urun_id = r.urun_id and o.bolum_id is not null)
+        ))`
+          : sql``
+      }
     where r.belge_id = ${b.id} and not r.sayilmadi and not r.kasada_yok and r.karar is distinct from 'ret' and (r.fark is not null or r.bolum_hesabi is not null) and (x.id is not null or r.bolum_hesabi is not null)
     order by r.urun_id, x.an, x.id`)) as unknown as {
     urun_id: number;

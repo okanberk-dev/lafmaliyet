@@ -217,13 +217,14 @@ export type BolumEtkisi =
     }
   /**
    * Depo sayımı: sayılan ürünler (t: satırın ilk okutması) ve "sıfırla" kararıyla sayılmayanlar (t: bitiş anı). `bakiye`: kasanın
-   * bildirdiği yeni miktar (bildirmediyse ürün yok). `dusemeyen`: t'den sonra uygulandığı bildirilmiş çıkışların bu deponun
+   * bildirdiği yeni miktar (bildirmediyse ürün yok). `kalan`: sıfırlanan üründen bitişten sonra belgeyle çıktığı için kasanın düşmediği
+   * adet. `dusemeyen`: t'den sonra uygulandığı bildirilmiş çıkışların bu deponun
    * bölümlerinden düşemeyen adedi; bildirimi henüz gelmeyen çıkış girmez, kendi bildirimi düşer
    */
   | {
       yon: "sayim";
       sayilan: readonly { urunId: number; adet: number; t: Date }[];
-      sifirlanan: readonly { urunId: number; t: Date }[];
+      sifirlanan: readonly { urunId: number; t: Date; kalan?: number }[];
       okutmalar: readonly BolumOkutmasi[];
       stok: readonly BolumStogu[];
       bakiye?: ReadonlyMap<number, number>;
@@ -339,11 +340,13 @@ export function belgeBolumHareketleri(e: BolumEtkisi): BolumHareketi[] {
     if (eksik > 0 && dolu.length === 1) sonra.set(dolu[0].bolumId, Math.max(0, dolu[0].simdi - eksik));
     bitir(urunId, t, byId, sonra);
   }
-  for (const { urunId, t } of e.sifirlanan) {
+  for (const { urunId, t, kalan = 0 } of e.sifirlanan) {
     if (islenen.has(urunId)) continue;
     islenen.add(urunId);
     const stok = stoklar.get(urunId) ?? [];
-    bitir(urunId, t, new Map(stok.map((x) => [x.bolumId, x])), new Map(stok.map((x) => [x.bolumId, sayimdanSonra(x, 0)])));
+    // Bitişten sonra belgeyle çıkan mal bitişte ürünün tek bölümündeydi; birden çok bölümdeyse hangisinden çıktığı bilinmez, Bölümsüz'de kalır
+    const dolu = stok.filter((x) => (x.oAn ?? 0) > 0);
+    bitir(urunId, t, new Map(stok.map((x) => [x.bolumId, x])), new Map(stok.map((x) => [x.bolumId, sayimdanSonra(x, dolu.length === 1 && dolu[0] === x ? Math.min(kalan, x.oAn ?? 0) : 0)])));
   }
   return out;
 }

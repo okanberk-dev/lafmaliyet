@@ -1124,7 +1124,7 @@ async function belgelerinBolumleri(tx: Exec, bolumIds: readonly number[], l: rea
 async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: readonly number[], bakiye: ReadonlyMap<number, number>, okutmalar: readonly BolumOkutmasi[], simdi: Date, oncekiler?: readonly number[]): Promise<BolumHareketi[]> {
   const sr = s.magazaStokBelgeSatirlari;
   const satirlar = await tx
-    .select({ urunId: sr.urunId, sayilan: sr.sayilan, ilkOkutma: sr.ilkOkutma, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, uygulanmadi: sr.uygulanmadi, belgeler: sql<BelgeYaniti[] | null>`${sr.bolumHesabi}->'belgeler'` })
+    .select({ urunId: sr.urunId, sayilan: sr.sayilan, ilkOkutma: sr.ilkOkutma, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, uygulanmadi: sr.uygulanmadi, beklenen: sr.beklenen, fark: sr.fark, belgeler: sql<BelgeYaniti[] | null>`${sr.bolumHesabi}->'belgeler'` })
     .from(sr)
     .where(eq(sr.belgeId, b.id));
   const uygulanan = new Set(g.uygulanan.map(([id]) => id));
@@ -1132,14 +1132,15 @@ async function sayimHareketleri(tx: Tx, b: Belge, g: UygulananBelge, bolumIds: r
   const disarida = (r: (typeof satirlar)[number]) => r.kasadaYok || r.karar === "ret" || r.uygulanmadi !== null || uygulanmayan.has(r.urunId);
   const bitti = b.bittiAt ?? b.onaylandiAt ?? simdi;
   const sayilan = satirlar.filter((r) => !r.sayilmadi && !disarida(r) && uygulanan.has(r.urunId)).map((r) => ({ urunId: r.urunId, adet: r.sayilan, t: sayilanAni(b, r.ilkOkutma, simdi) }));
-  let sifirlanan: { urunId: number; t: Date }[] = [];
+  let sifirlanan: { urunId: number; t: Date; kalan: number }[] = [];
   if ((b.sayilmayanlar as SayilmayanlarKarari | null) === "sifirla") {
     // Kapsamda olup sayılmayan ve bölümlerde kaydı olan her ürün; sayılan, reddedilen ve uygulanmayan satır girmez
     const dokunulmaz = new Set([...satirlar.filter((r) => !r.sayilmadi || disarida(r)).map((r) => r.urunId), ...uygulanmayan]);
     const kapsam = b.kapsam === "bolum" ? new Set(b.kapsamUrunler ?? []) : null;
     const h = s.magazaStokBolumHareketleri;
     const kayitli = await tx.selectDistinct({ urunId: h.urunId }).from(h).where(sql`${h.bolumId} = any(${dizi(bolumIds)}::int[])`);
-    sifirlanan = kayitli.filter((r) => !dokunulmaz.has(r.urunId) && (!kapsam || kapsam.has(r.urunId))).map((r) => ({ urunId: r.urunId, t: bitti }));
+    const kalan = new Map(satirlar.map((r) => [r.urunId, r.beklenen === null || r.fark === null ? 0 : Math.max(0, r.beklenen + r.fark)]));
+    sifirlanan = kayitli.filter((r) => !dokunulmaz.has(r.urunId) && (!kapsam || kapsam.has(r.urunId))).map((r) => ({ urunId: r.urunId, t: bitti, kalan: kalan.get(r.urunId) ?? 0 }));
   }
   const anlar = new Map([...sifirlanan, ...sayilan].map((x) => [x.urunId, x.t]));
   const stok = await bolumStoklari(tx, bolumIds, anlar);

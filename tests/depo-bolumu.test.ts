@@ -183,6 +183,15 @@ test("sayım sürerken çıkan mal: bölümler kasanın bildirdiği miktarı aş
   assert.deepEqual(say(2, [], [st(10, 4, 0)], { sifir: true }), [[10, -2]]);
 });
 
+test("sayım: sıfırlanan üründen bitişten sonra belgeyle çıkan mal bitişteki tek bölümünden düşülür; birden çok bölümde Bölümsüz'de kalır", () => {
+  // 10 kayıtlıydı, bitişten sonra 4 çıktı, 6 geldi: rafta sonradan gelen 6
+  const kalanla = (kalan: number | undefined, stok: BolumStogu[]) => kisa(belgeBolumHareketleri({ yon: "sayim", sayilan: [], sifirlanan: [{ urunId: 1, t: an, kalan }], okutmalar: [], stok }));
+  assert.deepEqual(kalanla(4, [st(10, 12, 10)]), [[10, -6]]);
+  assert.deepEqual(kalanla(undefined, [st(10, 12, 10)]), [[10, -10]]);
+  assert.deepEqual(kalanla(4, [st(10, 12, 10), st(11, 3, 0)]), [[10, -6]], "sonradan mal gelen bölüm");
+  assert.deepEqual(kalanla(4, [st(10, 6, 6), st(11, 0, 4)]), [[10, -6]], "iki bölümdeydi");
+});
+
 test("sayım: sıfırlanan ürün bitiş anındaki stoğunu kaybeder, sonrası kalır; sayılan ürün ikinci kez işlenmez; tarih satırınki", () => {
   const bitti = new Date("2026-12-20T12:00:00Z");
   const e = belgeBolumHareketleri({
