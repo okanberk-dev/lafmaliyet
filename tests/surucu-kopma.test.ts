@@ -419,14 +419,14 @@ test("sağlık ucu: sözsüz kapanan sunucuda 503 ve neden, istek asılı kalmaz
       return { durum: r.status, govde: (await r.json()) as { neden?: string } };
     };
     pg.sozsuz();
-    assert.deepEqual(await sonucu("sağlık ucu", SOZSUZ_SINIR, iste()), { durum: 503, govde: { ok: false, db: "down", neden: "yanit_yok" } });
+    assert.deepEqual(await sonucu("sağlık ucu", SOZSUZ_SINIR, iste()), { durum: 503, govde: { ok: false, db: "down", yer: "eski", neden: "yanit_yok" } });
     assert.equal((await sonucu("ikinci yoklama", 1_500, iste())).durum, 503, "aynı kesintide beklemez");
     // İlk sorgu sürerken kopar, sunucu sonra kotayla reddeder: neden sunucunun kendi sözünden
     pg.sessiz();
     const suren = iste();
     await olana(() => pg.yanitsiz() > 0);
     pg.kesReddet(KOTA);
-    assert.deepEqual(await sonucu("sürerken kopan yoklama", 3_000, suren), { durum: 503, govde: { ok: false, db: "down", neden: "kota" } });
+    assert.deepEqual(await sonucu("sürerken kopan yoklama", 3_000, suren), { durum: 503, govde: { ok: false, db: "down", yer: "eski", neden: "kota" } });
     pg.kabul();
     assert.equal((await sonucu("açılınca", 3_000, iste())).durum, 200);
   } finally {
