@@ -202,15 +202,25 @@ export function yazilanAnaSatiriAcik(rows: SiteBranchPrice[] | null, branch: str
 /**
  * Çekilen listenin şube fiyatı satırları kopyaya. Ana şubenin satırı panelin tabanıyla birlikte anlamlıdır:
  * - panelin kendi yazımından önce okunmuş kalemin (`stale`; tabanı da uygulanmaz) ana şube satırları kopyadaki hâliyle kalır;
- * - "işlendi" (`appliedAt`) damgası kalemin aynı listedeki `updatedAt`'inden yeniyse satır işlenmemiş saklanır: site kalemleri
- *   satırlardan önce okumuş, listedeki taban bu satırı içermiyor. Bir sonraki çekme ikisini birlikte getirir.
+ * - "işlendi" (`appliedAt`) denen satır, listedeki taban onu içermiyorsa işlenmemiş saklanır: site kalemleri satırlardan önce
+ *   okumuş. Bir sonraki çekme ikisini birlikte getirir. Koşul iki parçalıdır: kalem satır başladığından (`effectiveFrom` ve
+ *   `createdAt`'in sonrakisi) beri yazılmamış VE böyle satırlar sırayla işlenince listedeki tabandan başka fiyat çıkıyor.
+ *   Damganın kendisine bakılmaz: site onu kalemin `updatedAt`'inden birkaç ms sonra basarsa, ya da `updatedAt`'e hiç
+ *   dokunmazsa, kapanmış satır yeniden açılır, sonra yazılan fiyatı örterdi. Karar kalemin böyle satırlarının hepsi için birlikte
  */
-export function cekmeSatirlari(rows: readonly SiteBranchPrice[], items: readonly Pick<SiteMenuItem, "id" | "updatedAt">[], stale: ReadonlySet<string>, eski: readonly SiteBranchPrice[]): SiteBranchPrice[] {
-  const zaman = new Map(items.map((i) => [i.id, Date.parse(i.updatedAt)]));
+export function cekmeSatirlari(
+  rows: readonly SiteBranchPrice[],
+  items: readonly Pick<SiteMenuItem, "id" | "updatedAt" | "priceMinor" | "priceMinorL">[],
+  stale: ReadonlySet<string>,
+  eski: readonly SiteBranchPrice[],
+): SiteBranchPrice[] {
   const ana = (r: SiteBranchPrice) => r.branch === HOME_BRANCH_ID;
-  const gelen = rows
-    .filter((r) => !(ana(r) && stale.has(r.id)))
-    .map((r) => (ana(r) && r.appliedAt && Date.parse(r.appliedAt) > (zaman.get(r.id) ?? Number.POSITIVE_INFINITY) ? acik(r) : r));
+  const geride = new Set<SiteBranchPrice>();
+  for (const i of items) {
+    const sonra = rows.filter((r) => ana(r) && r.id === i.id && r.appliedAt && Date.parse(i.updatedAt) < Math.max(Date.parse(r.effectiveFrom), Date.parse(r.createdAt ?? "") || 0));
+    if (sonra.length && !ayni(i, tabanAt(i, canliAnaSatirlar({ home: true, rows: sonra.map(acik) }, i.id), Number.POSITIVE_INFINITY))) for (const r of sonra) geride.add(r);
+  }
+  const gelen = rows.filter((r) => !(ana(r) && stale.has(r.id))).map((r) => (geride.has(r) ? acik(r) : r));
   return stale.size ? [...gelen, ...eski.filter((r) => ana(r) && stale.has(r.id))].sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom)) : gelen;
 }
 

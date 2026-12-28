@@ -64,6 +64,7 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
   let create: typeof import("../src/server/data/product-create");
   let prices: typeof import("../src/server/actions/prices");
   let products: typeof import("../src/server/actions/products");
+  let subeler: typeof import("../src/server/actions/sale-item-branches");
   const realFetch = globalThis.fetch;
   const me = { id: 0, name: "Ali", role: "admin" as const };
   const warns: string[] = [];
@@ -73,17 +74,22 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
   // ---------------------------------------------------------------- Sahte site
   let items: FakeItem[] = [];
   let rows: SiteBranchPrice[] = [];
-  /** `isler`: her istekte anı gelmiş ana şube satırları önce tabana işlenir; `bayat`: yazımda beklenen fiyata bakılmaz */
-  const site = { isler: true, duyurur: true, satirlar: true, kapali: false, bozukYanit: false, bayat: false, arada: null as (() => void) | null };
+  /**
+   * `isler`: her istekte anı gelmiş ana şube satırları önce tabana işlenir; `bayat`: yazımda beklenen fiyata bakılmaz;
+   * `damga`: `appliedAt` kalemin `updatedAt`'inden kaç ms sonra; `dokunur`: işlerken kalemin `updatedAt`'i de değişir
+   */
+  const site = { isler: true, duyurur: true, satirlar: true, kapali: false, bozukYanit: false, bayat: false, arada: null as (() => void) | null, damga: 0, dokunur: true };
+  /** Oturumdaki kişinin dili (sonuç iletisi onunla, İşlem geçmişi hep Türkçe) */
+  let dil: "tr" | "en" = "tr";
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const simdi = () => new Date().toISOString();
   /** Sitenin zamanlı işi: anı gelmiş satır tabana bir kez, eskiden yeniye */
   const uygula = () => {
     for (const r of [...rows].sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom))) {
       if (r.branch !== "tuzla" || r.appliedAt || r.priceMinor === null || Date.parse(r.effectiveFrom) > Date.now()) continue;
-      r.appliedAt = simdi();
+      r.appliedAt = new Date(Date.now() + site.damga).toISOString();
       const i = items.find((x) => x.id === r.id);
-      if (i) Object.assign(i, { M: r.priceMinor / 100, ...(i.L > 0 && r.priceMinorL > 0 ? { L: r.priceMinorL / 100 } : {}), updatedAt: simdi() });
+      if (i) Object.assign(i, { M: r.priceMinor / 100, ...(i.L > 0 && r.priceMinorL > 0 ? { L: r.priceMinorL / 100 } : {}), ...(site.dokunur ? { updatedAt: simdi() } : {}) });
     }
   };
   const gorunum = (i: FakeItem) => ({
@@ -236,7 +242,7 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     ]);
     const [a] = await db.insert(s.users).values({ email: "ali@ornek.test", name: me.name, passwordHash: "x", role: "admin" }).returning({ id: s.users.id });
     me.id = a.id;
-    stub(require.resolve("../src/server/auth/dal"), { requireUser: async () => me, requireAdmin: async () => me });
+    stub(require.resolve("../src/server/auth/dal"), { requireUser: async () => me, requireAdmin: async () => me, getCurrentUser: async () => ({ ...me, locale: dil }) });
     menu = await import("../src/server/asilpos/menu");
     sale = await import("../src/server/menu/sale-items");
     sync = await import("../src/server/site-menu/sync");
@@ -244,6 +250,7 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     create = await import("../src/server/data/product-create");
     prices = await import("../src/server/actions/prices");
     products = await import("../src/server/actions/products");
+    subeler = await import("../src/server/actions/sale-item-branches");
     const { putBranchSetting } = await import("../src/server/branch-settings");
     for (const id of ["tuzla", "marina"]) await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, id, { secret: `${KASA}-${id}` }, "test"));
     mock.method(console, "warn", (...x: unknown[]) => void warns.push(x.map(String).join(" ")));
@@ -271,7 +278,8 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
   beforeEach(async () => {
     mock.timers.reset();
     mock.timers.enable({ apis: ["Date"], now: T("08:30") });
-    Object.assign(site, { isler: true, duyurur: true, satirlar: true, kapali: false, bozukYanit: false, bayat: false, arada: null });
+    Object.assign(site, { isler: true, duyurur: true, satirlar: true, kapali: false, bozukYanit: false, bayat: false, arada: null, damga: 0, dokunur: true });
+    dil = "tr";
     const eski = "2026-12-01T09:00:00.000Z";
     items = [
       { id: LATTE, name: "Latte", M: 200, L: 230, isActive: true, updatedAt: eski },
@@ -617,6 +625,34 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     assert.deepEqual(warns, []);
   });
 
+  test("site damgaları hangi sırayla basarsa bassın çekmede işlenmiş satır kapanır; sonra yazılan fiyatı örtmez", async () => {
+    for (const [ad, damga, dokunur] of [["aynı an", 0, true], ["işlendi damgası 7 ms sonra", 7, true], ["7 ms önce", -7, true], ["kalemin zamanına dokunulmaz", 0, false]] as const) {
+      Object.assign(site, { damga, dokunur });
+      saat("09:00");
+      tamam(await planla("tuzla", "10:00", { L: 250 }));
+      saat("10:00:20");
+      await cek();
+      assert.ok((await anaSatirlar())[0].appliedAt, `${ad}: taban listede yeni, satır işlenmiş`);
+      tamam(await hemen("M", 210));
+      for (const hm of ["10:05", "18:00"]) {
+        saat(hm);
+        await cek();
+        assert.ok((await anaSatirlar())[0].appliedAt, `${ad} ${hm}`);
+        for (const b of ["tuzla", "marina"]) assert.deepEqual(satilan(await sor(b)), [210, 250], `${ad} ${b} ${hm}`);
+      }
+      // Sonraki tur için baştaki taban
+      rows = [];
+      Object.assign(items[0], { M: 200, L: 230, updatedAt: simdi() });
+      saat("18:01");
+      await cek();
+      mock.timers.reset();
+      mock.timers.enable({ apis: ["Date"], now: T("08:40") });
+      await db.execute(sql`DELETE FROM integration_state WHERE key = 'menu_sync'`);
+      Object.assign(items[0], { updatedAt: "2026-12-01T09:00:00.000Z" });
+      await cek();
+    }
+  });
+
   test("panelin yazımından önce okunmuş liste: kalemin tabanı da ana şube satırı da yazımın hâlinde kalır", async () => {
     saat("09:00");
     tamam(await planla("tuzla", "10:00", { M: 220, L: 250 }));
@@ -881,22 +917,217 @@ describe("ana şubenin planı: panel kipindeki kasada", { skip: !SERVER_URL && "
     assert.deepEqual((await tuzlaSatirlari()).map((r) => [r.M, r.L]), [[26_000, 0]]);
   });
 
-  test("bağsız L'nin kalemine katılan M: Tuzla'nın planı katıldığı kalemde kalır, önizleme aynı", async () => {
-    // L bağsız ve tek başına bir kalemde, M sitede bağlı
-    await link.unlinkProduct(me, ids.L);
+  /** Kasada satılan (panelin kalemi), şubenin yanıtından */
+  const satis = async (branch: string, item: number) => {
+    const i = (await sor(branch)).body!.items.find((x) => x.id === String(item));
+    return i ? [i.priceMinor / 100, i.priceMinorL / 100] : null;
+  };
+  /** Ürün kartı › Satıldığı şubeler: ürün şubenin menüsüne alınır */
+  const ac = async (productId: number, branchId: string) => tamam(await subeler.setProductBranch({ productId, branchId, onMenu: true }));
+
+  test("iki boylu ürünün bağı ekrandaki gibi tek tek kalkar (önce L, sonra M): iki şubenin planı da kalır, önizleme ve sonuç aynı, Fiyatlar'da görünür", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 220, L: 250 }));
+    tamam(await planla("marina", "10:00", { M: 300, L: 330 }));
+    assert.equal((await link.unlinkProduct(me, ids.L)).plansKept, null, "M hâlâ bağlı: plan sitenin");
     const lKalemi = await kalemi(ids.L);
     assert.notEqual(lKalemi, await kalemi(ids.M));
-    await db.insert(s.saleItemBranches).values({ saleItemId: lKalemi, branchId: "tuzla", onMenu: true, customerMenu: true }).onConflictDoNothing();
-    saat("09:00");
-    tamam(await planla("tuzla", "10:00", { M: 220 }));
     const on = keptPlansText((await sale.sitePlansKeptOnUnlink(db, [ids.M])).get(ids.M) ?? []);
     const { plansKept } = await link.unlinkProduct(me, ids.M);
     assert.equal(await kalemi(ids.M), lKalemi, "M, L'nin kalemine katıldı");
-    assert.match(duz(plansKept), /\(Tuzla: 3 Ocak 10:00 M 220 ₺\)/);
+    assert.match(duz(plansKept), /\(Marina: 3 Ocak 10:00 M 300 ₺; Tuzla: 3 Ocak 10:00 M 220 ₺\)/);
     assert.equal(plansKept, on);
+    // Cümle "Fiyatlar › Şube fiyatı'ndan iptal edin" der: satır orada, ürün menüde değil
+    const [satir] = await sale.loadPanelBranchItems("tuzla", db);
+    assert.deepEqual([satir.saleItemId, satir.onMenu, satir.rows.map((r) => [r.effectiveFrom, r.priceMinor])], [lKalemi, false, [[iso("10:00"), 22_000]]]);
+    await ac(ids.M, "tuzla");
+    assert.deepEqual(await satis("tuzla", lKalemi), [200, 230]);
     saat("10:01");
-    const i = (await sor("tuzla")).body!.items.find((x) => x.id === String(lKalemi))!;
-    assert.deepEqual([i.priceMinor, i.priceMinorL], [22_000, 23_000]);
+    assert.deepEqual(await satis("tuzla", lKalemi), [220, 230]);
+  });
+
+  test("yalnız bağı kalkan kalemin planı kalır: öbür ürünün Tuzla planı ne söylenir ne bu ürüne yazılır", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 95 }, KEK));
+    tamam(await planla("tuzla", "10:30", { M: 220, L: 250 }));
+    assert.equal((await sale.sitePlansKeptOnUnlink(db, [ids.kek])).get(ids.kek)!.length, 1);
+    const { plansKept } = await link.unlinkProduct(me, ids.kek);
+    assert.match(duz(plansKept), /planlanmış 1 ileri .*\(Tuzla: 3 Ocak 10:00 95 ₺\)/);
+    assert.ok((await gecmisMetni())[0].endsWith(plansKept!));
+    assert.deepEqual((await tuzlaSatirlari()).map((r) => [r.an, r.M, r.L]), [[iso("10:00"), 9_500, 0]]);
+    await gor("tuzla", "10:31", { n: 3, p: "10:30", fiyat: [220, 250] }, "Latte'nin planı sitenin");
+  });
+
+  test("bağdan kalan plan anı geldikten sonra yazılan fiyatı örtmez: Hemen ve toplu değişiklik Tuzla'ya da ulaşır, geçmiş yerinde kalır", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 100 }, KEK));
+    await link.unlinkProduct(me, ids.kek);
+    const item = await kalemi(ids.kek);
+    saat("09:10");
+    await ac(ids.kek, "tuzla");
+    saat("09:30");
+    tamam(await products.updateProductPrice(ids.kek, 92, true));
+    assert.deepEqual(await satis("tuzla", item), [92, 0], "andan önceki Hemen");
+    saat("10:01");
+    assert.deepEqual(await satis("tuzla", item), [100, 0], "plan yine anında geçer");
+    saat("11:00");
+    const once = await sor("tuzla");
+    tamam(await products.updateProductPrice(ids.kek, 95, true));
+    assert.deepEqual(await satis("tuzla", item), [95, 0], "Hemen");
+    assert.equal((await sor("tuzla", once.etag)).status, 200, "işaret oynar");
+    saat("11:30");
+    tamam(await prices.applyBulkPrices({ items: [{ productId: ids.kek, from: 95, to: 110 }], note: "deneme" }));
+    assert.deepEqual(await satis("tuzla", item), [110, 0], "toplu değişiklik");
+    assert.deepEqual((await tuzlaSatirlari()).map((r) => [r.an, r.M, r.kaynak, r.kim]), [
+      [iso("10:00"), 10_000, "panel", "laffogato.net"],
+      [iso("11:00"), null, "panel", "Ali"],
+    ]);
+    // Tuzla'nın Fiyatlar › Şube fiyatı'ndan yazılan kendi fiyatı ürünün fiyatıyla değişmez
+    saat("11:40");
+    tamam(await subeler.setPanelBranchPrice({ saleItemId: item, branchId: "tuzla", effectiveFrom: iso("11:40"), M: 105 }));
+    saat("11:50");
+    tamam(await products.updateProductPrice(ids.kek, 120, true));
+    assert.deepEqual(await satis("tuzla", item), [105, 0], "elle yazılan şube fiyatı kalır");
+    assert.deepEqual(warns, []);
+  });
+
+  test("iki boylu üründe bağdan kalan plan: yalnız yazılan boy ürünün fiyatına döner, öbür boy planda kalır", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 220, L: 250 }));
+    items = items.filter((i) => i.id !== LATTE);
+    rows = [];
+    await cek();
+    const item = await kalemi(ids.M);
+    saat("09:10");
+    await ac(ids.M, "tuzla");
+    saat("10:05");
+    assert.deepEqual(await satis("tuzla", item), [220, 250]);
+    tamam(await hemen("M", 240));
+    assert.deepEqual(await satis("tuzla", item), [240, 250]);
+    saat("10:10");
+    tamam(await hemen("M", 245));
+    assert.deepEqual(await satis("tuzla", item), [245, 250]);
+    saat("10:15");
+    tamam(await hemen("L", 260));
+    assert.deepEqual(await satis("tuzla", item), [245, 260]);
+    assert.equal((await tuzlaSatirlari()).at(-1)!.M, null, "iki boy da ürünün fiyatında: satır tabana döner");
+    // Önce L: M planda kalır; ikisi birden toplu yazılınca ikisi de ürünün fiyatı
+    await db.execute(sql`delete from sale_item_branch_prices where effective_from > ${iso("10:00")}::timestamptz`);
+    saat("10:20");
+    tamam(await hemen("L", 255));
+    assert.deepEqual(await satis("tuzla", item), [220, 255]);
+    saat("10:25");
+    tamam(await prices.applyBulkPrices({ items: [{ productId: ids.M, from: 245, to: 270 }, { productId: ids.L, from: 255, to: 290 }], note: "deneme" }));
+    assert.deepEqual(await satis("tuzla", item), [270, 290]);
+  });
+
+  test("Tuzla'nın plandan önce de kendi panel fiyatı varsa ürünün fiyatı onu değiştirmez (şubenin kendi fiyatı kuralı)", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 100 }, KEK));
+    await link.unlinkProduct(me, ids.kek);
+    const item = await kalemi(ids.kek);
+    await ac(ids.kek, "tuzla");
+    saat("09:20");
+    tamam(await subeler.setPanelBranchPrice({ saleItemId: item, branchId: "tuzla", effectiveFrom: iso("09:20"), M: 97 }));
+    saat("10:05");
+    assert.deepEqual(await satis("tuzla", item), [100, 0]);
+    tamam(await products.updateProductPrice(ids.kek, 130, true));
+    assert.deepEqual(await satis("tuzla", item), [100, 0]);
+  });
+
+  test("bağ kalkıp an geçtikten sonra yeniden bağlanan ürün: bağ ikinci kez kalkınca eski plan fiyatı geri gelmez", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 100 }, KEK));
+    await link.unlinkProduct(me, ids.kek);
+    const item = await kalemi(ids.kek);
+    saat("10:30");
+    await cek();
+    await bagla(ids.kek, KEK, "M");
+    await cek();
+    assert.deepEqual(satilan(await sor("tuzla"), KEK), [100, 0]);
+    saat("12:00");
+    tamam(await products.updateProductPrice(ids.kek, 130, true));
+    assert.deepEqual(satilan(await sor("tuzla"), KEK), [130, 0]);
+    saat("13:00");
+    assert.equal((await link.unlinkProduct(me, ids.kek)).plansKept, null);
+    await ac(ids.kek, "tuzla");
+    assert.deepEqual(await satis("tuzla", item), [130, 0], "ürünün fiyatı");
+  });
+
+  test("plandan kalmayan, elle yazılmış Tuzla satırına yeniden bağlanınca dokunulmaz (yalnız bağdan kalan plan biter)", async () => {
+    saat("09:00");
+    await link.unlinkProduct(me, ids.kek);
+    const item = await kalemi(ids.kek);
+    await ac(ids.kek, "tuzla");
+    saat("09:10");
+    tamam(await subeler.setPanelBranchPrice({ saleItemId: item, branchId: "tuzla", effectiveFrom: iso("09:10"), M: 100 }));
+    const once = await tuzlaSatirlari();
+    assert.deepEqual(once.map((r) => [r.an, r.M, r.kim]), [[iso("09:10"), 10_000, "Ali"]]);
+    saat("09:20");
+    // Sitenin fiyatı da aynı: bağlamaya engel değil
+    Object.assign(items.find((i) => i.id === KEK)!, { M: 100, updatedAt: simdi() });
+    await bagla(ids.kek, KEK, "M");
+    await cek();
+    assert.deepEqual(satilan(await sor("tuzla"), KEK), [100, 0]);
+    assert.deepEqual(await tuzlaSatirlari(), once);
+  });
+
+  test("iki planlı kalem yeniden bağlanınca L'yi taşıyan satır 'kalktı' denmez: site aynı fiyatı uygular", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "11:00", { M: 240 }));
+    tamam(await planla("tuzla", "10:00", { M: 220, L: 250 }));
+    const [kalem, satirlar] = [items[0], rows];
+    items = items.filter((i) => i.id !== LATTE);
+    rows = [];
+    await cek();
+    assert.equal((await tuzlaSatirlari()).length, 2);
+    items = [kalem, ...items];
+    rows = satirlar;
+    saat("09:10");
+    await cek();
+    const { futurePlanGroups } = await import("../src/server/site-menu/link-prices");
+    const { bulkDroppedPlans } = await import("../src/lib/site-menu/link-prices");
+    const baglar = [{ productId: ids.M, siteMenuId: LATTE, slot: "M" as const }, { productId: ids.L, siteMenuId: LATTE, slot: "L" as const }];
+    assert.deepEqual(bulkDroppedPlans(await futurePlanGroups(db), baglar), [], "önizleme");
+    const r = await link.linkProducts(me, baglar);
+    assert.deepEqual([r.linked.length, r.plansDropped], [2, null]);
+    await gor("tuzla", "11:01", { n: (await sayac("tuzla")) - n0.tuzla, p: "11:00", fiyat: [240, 250] });
+  });
+
+  test("tek L'si bağlı ürün: L'yi yeniden aynı fiyata getiren ikinci plan kalmaz ve sayılmaz", async () => {
+    await link.unlinkProduct(me, ids.M);
+    saat("09:00");
+    rows.push({ id: LATTE, branch: "tuzla", priceMinor: 22_000, priceMinorL: 26_000, effectiveFrom: iso("10:00"), createdAt: iso("08:50") }, { id: LATTE, branch: "tuzla", priceMinor: 24_000, priceMinorL: 0, effectiveFrom: iso("11:00"), createdAt: iso("08:51") });
+    await cek();
+    await db.delete(s.products).where(eq(s.products.id, ids.M));
+    const { plansKept } = await link.unlinkProduct(me, ids.L);
+    assert.match(duz(plansKept), /planlanmış 1 ileri .*\(Tuzla: 3 Ocak 10:00 L 260 ₺\)/);
+    assert.deepEqual((await tuzlaSatirlari()).map((r) => [r.an, r.M]), [[iso("10:00"), 26_000]]);
+  });
+
+  test("kalan satır sitede yazıldığı anı taşır; sonuç kişinin dilinde, İşlem geçmişi hep Türkçe", async () => {
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 95 }, KEK));
+    saat("09:30");
+    dil = "en";
+    const { plansKept } = await link.unlinkProduct(me, ids.kek);
+    assert.match(duz(plansKept), /^1 future branch price planned on the site stays in the panel/);
+    assert.match(duz((await gecmisMetni())[0]), /Sitede planlanmış 1 ileri tarihli şube fiyatı panelde kalır/);
+    const [satir] = await db.select({ at: s.saleItemBranchPrices.createdAt }).from(s.saleItemBranchPrices).where(eq(s.saleItemBranchPrices.branchId, "tuzla"));
+    assert.equal(satir.at.toISOString(), iso("09:00"), "Fiyatlar › Geçmiş planın yazıldığı anı söyler");
+  });
+
+  test("Tükendi kalemin anı gelmiş planı bağ kalkarken yalnız fiyatı yazar, menü durumuna dokunmaz", async () => {
+    site.isler = false;
+    saat("09:00");
+    tamam(await planla("tuzla", "10:00", { M: 95 }, KEK));
+    saat("10:00:30");
+    // Kopya "Tükendi" der, panelin satırı henüz menüde (yarıda kalmış eşitleme)
+    await db.execute(sql`update integration_state set value = jsonb_set(value, '{items}', (select jsonb_agg(case when e ->> 'id' = ${KEK} then e || '{"isActive": false}'::jsonb else e end) from jsonb_array_elements(value -> 'items') e)) where key = 'menu_site_items'`);
+    const oku = async () => (await db.select({ price: s.products.price, active: s.products.active, showOnMenu: s.products.showOnMenu }).from(s.products).where(eq(s.products.id, ids.kek)))[0];
+    assert.deepEqual(await oku(), { price: 90, active: true, showOnMenu: true });
+    await link.unlinkProduct(me, ids.kek);
+    assert.deepEqual(await oku(), { price: 95, active: true, showOnMenu: true });
   });
 
   test("Tuzla'nın menüsünde satırı olmayan kalem: plan kalmaz, söz de verilmez; yeniden bağlanınca panel satırı kalkar, plan yine sitenin", async () => {

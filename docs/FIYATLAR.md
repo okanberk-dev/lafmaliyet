@@ -326,7 +326,8 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
     değişir; o arada Tuzla'ya "Hemen" yazılırsa site "bu arada değişti" der ve hiçbir şey yazılmaz: eşitleyip yeniden
     denenir.
   - **Bağ kalkınca** (28 Aralık 2026): ürünün bağlantısı kaldırılınca ya da kalem sitede silinince Tuzla'nın anı gelmemiş
-    planı öteki şubelerinki gibi panelde kalır ve söylenir ([SUBE.md](SUBE.md) › "Bağ kalkınca sitenin planı").
+    planı öteki şubelerinki gibi panelde kalır ve söylenir; anından sonra ürüne yazılan fiyat Tuzla'da da geçerlidir. İki
+    boylu üründe önce M'nin bağı kaldırılırsa plan kalmaz ([SUBE.md](SUBE.md) › "Bağ kalkınca sitenin planı").
   - Uzaktan da Tuzla'ya ileri an yazar (0.60.0'dan beri); 422 `home_timed` yalnız site `writes.homeBranchPrice`
     duyurmadıysa döner.
 

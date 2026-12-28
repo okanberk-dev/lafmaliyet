@@ -4,6 +4,7 @@
 // kendisiyle: tests/ana-sube-plani-db.test.ts. Adlar ve tutarlar uydurmadır.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -175,14 +176,28 @@ test("yazımın yanıtı satırın kopyadaki durumunu değiştirmez; az önce ya
   assert.equal(yazilanAnaSatiriAcik(null, "tuzla", iso("10:00")), null);
 });
 
-test("çekmenin satırları: tabanı listede olmayan işlenmiş satır işlenmemiş saklanır; eski kalemin ana şube satırları kopyadan", () => {
-  const marina = { ...H("09:00", 210), branch: "marina" };
-  const islenmis = H("10:00", 220, 250, { appliedAt: iso("10:00:03") });
-  const kalem = (updatedAt: string) => [{ id: ID, updatedAt }];
-  // Site kalemi satırdan önce okumuş: listedeki taban eski
+test("çekme: site 'işlendi' dese de listedeki taban satırdan önceyse satır işlenmemiş saklanır; damganın sırasına bakılmaz", () => {
+  const kalem = (updatedAt: string, taban = TABAN) => [{ id: ID, updatedAt, ...taban }];
+  const islenmis = { ...PLAN, appliedAt: iso("10:00:03") };
+  const marina = { ...PLAN, branch: "marina" };
+  // Kalem satırdan önce okunmuş: taban eski
   assert.deepEqual(cekmeSatirlari([marina, islenmis], kalem(iso("09:00")), new Set(), []), [marina, PLAN]);
-  // Kalem işlemeyle birlikte ya da sonra değişmiş: taban yeni, satır işlenmiş
-  for (const an of ["10:00:03", "10:00:04"]) assert.deepEqual(cekmeSatirlari([marina, islenmis], kalem(iso(an)), new Set(), []), [marina, islenmis]);
+  // Kalem satırın anından beri yazılmış: taban yeni. Damga kalemin zamanından önce, aynı ya da sonra olabilir; fiyat o arada yeniden yazılmış da olabilir
+  for (const an of ["10:00", "10:00:02", "10:00:03", "10:00:04", "10:30"]) {
+    for (const taban of [B(220, 250), B(210, 250)]) assert.deepEqual(cekmeSatirlari([marina, islenmis], kalem(iso(an), taban), new Set(), []), [marina, islenmis], an);
+  }
+  // Site kalemin zamanına dokunmamış: taban satırı içeriyorsa sitenin damgası kalır
+  assert.deepEqual(cekmeSatirlari([islenmis], kalem(iso("09:00"), B(220, 250)), new Set(), []), [islenmis]);
+  assert.deepEqual(cekmeSatirlari([islenmis], kalem(iso("09:00"), B(220, 0)), new Set(), []), [islenmis], "tek boy: L sayılmaz");
+  // Geçmişe yazılan satır (an 5 dakikaya kadar geride): kalemin zamanı satırın yazıldığı anla karşılaştırılır
+  const gecmise = H("10:00", 220, 250, { createdAt: iso("10:04"), appliedAt: iso("10:04") });
+  assert.deepEqual(cekmeSatirlari([gecmise], kalem(iso("10:02")), new Set(), [])[0].appliedAt, undefined);
+  // İki satır birlikte: 210 sonra 200 işlenmiş, taban 200 → ikisi de kapalı kalır (yalnız 210 açılsaydı kasa 210 satardı)
+  const iki = [H("10:00", 210, 0, { appliedAt: iso("10:00:03") }), H("11:00", 200, 0, { appliedAt: iso("11:00:03") })];
+  assert.deepEqual(cekmeSatirlari(iki, kalem(iso("09:00")), new Set(), []), iki);
+  assert.deepEqual(cekmeSatirlari(iki, kalem(iso("09:00"), B(190, 230)), new Set(), []).map((r) => r.appliedAt), [undefined, undefined]);
+  // Taban ilk satırı içeriyor, ikincisini değil: yalnız ikincisi açılır
+  assert.deepEqual(cekmeSatirlari(iki, kalem(iso("10:00:03"), B(210, 230)), new Set(), []).map((r) => r.appliedAt ?? null), [iso("10:00:03"), null]);
   assert.deepEqual(cekmeSatirlari([islenmis], [], new Set(), []), [islenmis], "kalem listede yok");
   // Panelin yazımından önce okunmuş kalem: ana şubenin satırı kopyadaki hâliyle, öbür şubeninki listeden
   assert.deepEqual(cekmeSatirlari([marina, PLAN], kalem(iso("09:00")), new Set([ID]), [islenmis, { ...marina, priceMinor: 1 }]), [marina, islenmis]);
@@ -250,4 +265,13 @@ test("bağ kalkınca söylenen cümle: Türkçe ve İngilizce, bir ve iki plan",
   assert.match(en3, /10:00 back to the base price\)/);
   assert.match(en4, /10:00 L back to the base price\)/);
   assert.doesNotMatch(en1 + en2 + en3 + en4, /Ocak|taban|[ğşıİ]/, "İngilizcede Türkçe kalmaz");
+});
+
+test("iki ekranın onay penceresi ve sonuç iletisi isteğin dilinde, İşlem geçmişi Türkçe", () => {
+  const oku = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  assert.match(oku("src/app/panel/urunler/[id]/page.tsx"), /keptPlansText\(\(await sitePlansKeptOnUnlink\(.*\)\)\.get\(product\.id\) \?\? \[\], await istekDili\(\)\)/);
+  assert.match(oku("src/app/panel/urunler/site/page.tsx"), /const dil = await istekDili\(\);[\s\S]{0,200}keptPlansText\(plans, dil\)/);
+  const kaldir = oku("src/server/site-menu/link.ts");
+  assert.match(kaldir, /const not = keptPlansText\(kept\);/);
+  assert.match(kaldir, /return \{ plansKept: keptPlansText\(kept, await istekDili\(\)\) \};/);
 });

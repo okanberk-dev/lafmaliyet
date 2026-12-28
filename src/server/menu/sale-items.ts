@@ -816,7 +816,8 @@ async function restoreLoneLPrices(
   // kalem sonra başka bir site kalemine bağlanınca dropFuturePrices'tan önce silinmez, kasa eski planı satardı
   const source = "panel" as const;
   const createdBy = joinActor(current !== null && current.siteMenuId !== null ? "laffogato.net" : (by ?? "panel"));
-  for (const w of loneLRestoreWrites(inputs, now.getTime())) {
+  const yazilan = loneLRestoreWrites(inputs, now.getTime());
+  for (const w of yazilan) {
     const value = { priceMinor: w.priceMinor, priceMinorL: w.priceMinorL };
     if (!w.insert) {
       await tx.update(p).set(value).where(and(eq(p.saleItemId, targetId), eq(p.branchId, w.branchId), eq(p.effectiveFrom, w.effectiveFrom)));
@@ -826,6 +827,14 @@ async function restoreLoneLPrices(
         .values({ saleItemId: targetId, branchId: w.branchId, ...value, effectiveFrom: w.effectiveFrom, source, createdBy, createdAt: now })
         .onConflictDoNothing();
     }
+  }
+  // Boyların bağı ekranda tek tek kalkar: önce kalkan L'nin yeni kaleminin hiçbir şubede satırı yoktur. Ana şubenin kalan
+  // planı Fiyatlar › Şube fiyatı'nda görünsün ve iptal edilebilsin diye o şubenin satırı da açılır (menüde değil)
+  if (current && current.siteMenuId !== null && yazilan.some((w) => w.insert && w.branchId === AYNA_ANA_SUBE && w.effectiveFrom > now)) {
+    await tx
+      .insert(s.saleItemBranches)
+      .values({ saleItemId: targetId, branchId: AYNA_ANA_SUBE, onMenu: false, customerMenu: false, addedBy: by, addedAt: now, updatedAt: now })
+      .onConflictDoNothing();
   }
 }
 
@@ -869,7 +878,7 @@ async function loneLInputs(
   let mBase = toMinor(prod.price);
   if (current && current.siteMenuId !== null) {
     const kopya = await anaSubeKopyasi(tx, current.siteMenuId);
-    prev.push(...(await anaPlaniKalan(tx, targetId, kopya, slot === "L" ? "slotL" : "slotM", t)));
+    prev.push(...(await anaPlaniKalan(tx, [targetId, current.id], kopya, slot === "L" ? "slotL" : "slotM", t)));
     mBase = boyTabani(mBase, slot === "L" ? "L" : "M", canliAnaSatirlar(kopya, current.siteMenuId), t);
   }
   return { mBase, prev, rows };
@@ -1097,32 +1106,95 @@ async function adoptSitePlans(tx: Tx, saleItemId: number, now: Date, slots: Read
     .set({ source: "panel" })
     .where(and(eq(p.saleItemId, saleItemId), eq(p.source, "site"), sql`${p.effectiveFrom} > ${now.toISOString()}::timestamptz`));
   if (siteMenuId === null) return;
-  for (const r of await anaPlaniKalan(tx, saleItemId, await anaSubeKopyasi(tx, siteMenuId), shape, now.getTime())) {
+  for (const r of await anaPlaniKalan(tx, [saleItemId], await anaSubeKopyasi(tx, siteMenuId), shape, now.getTime())) {
     await tx
       .insert(p)
-      .values({ saleItemId, branchId: r.branchId, priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: r.effectiveFrom, source: "panel", createdBy: "laffogato.net", createdAt: r.createdAt ?? now })
+      .values({ saleItemId, branchId: r.branchId, priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: r.effectiveFrom, source: "panel", createdBy: SITE_KIM, createdAt: r.createdAt ?? now })
       .onConflictDoNothing();
   }
 }
 
 /**
- * Bağ kalkınca `saleItemId` kaleminde kalacak ana şube planı: kopyanın anı gelmemiş satırları (kalanAnaPlan), kalemin boyuna
- * çevrilmiş değerle; kalemin boyunu değiştirmeyen satır (tek L'de yalnız M'nin planı) girmez. Ana şubede kalemin satırı
- * yoksa boş: satır Fiyatlar › Şube fiyatı'nda görünmez, iptal edilemezdi. Yazım (adoptSitePlans, restoreLoneLPrices) ve
- * önizleme (sitePlansKeptOnUnlink) aynı hesabı okur. `kopya` tek kalemin satırlarıdır
+ * Bağ kalkınca panelde kalacak ana şube planı: kopyanın anı gelmemiş satırları (kalanAnaPlan), kalemin boyuna çevrilmiş
+ * değerle; kalemin boyunu değiştirmeyen satır (tek L'de yalnız M'nin planı, L'yi yeniden aynı fiyata getiren plan) girmez.
+ * `saleItemIds`: bağı kalkan kalem ve (boylar birleşirken) katıldığı kalem; ana şubede hiçbirinin satırı yoksa boş: satır
+ * Fiyatlar › Şube fiyatı'nda görünmez, iptal edilemezdi. Yazım (adoptSitePlans, restoreLoneLPrices) ve önizleme
+ * (sitePlansKeptOnUnlink) aynı hesabı okur. `kopya` tek kalemin satırlarıdır
  */
-async function anaPlaniKalan(db: ReadDb, saleItemId: number, kopya: AnaKopya, shape: ReturnType<typeof itemShape>, t: number): Promise<(PriceRow & { createdAt: Date | null })[]> {
-  const rows = kalanAnaPlan(kopya.rows, t).flatMap((r) => {
-    const value = adoptedValue(shape, r);
-    return value.priceMinor === null ? [] : [{ branchId: AYNA_ANA_SUBE, ...value, effectiveFrom: new Date(r.effectiveFrom), createdAt: r.createdAt ? new Date(r.createdAt) : null }];
-  });
+async function anaPlaniKalan(db: ReadDb, saleItemIds: number[], kopya: AnaKopya, shape: ReturnType<typeof itemShape>, t: number): Promise<(PriceRow & { createdAt: Date | null })[]> {
+  const rows = kalanAnaPlan(kopya.rows, t)
+    .flatMap((r) => {
+      const value = adoptedValue(shape, r);
+      return value.priceMinor === null ? [] : [{ branchId: AYNA_ANA_SUBE, ...value, effectiveFrom: new Date(r.effectiveFrom), createdAt: r.createdAt ? new Date(r.createdAt) : null }];
+    })
+    .filter((r, i, all) => i === 0 || r.priceMinor !== all[i - 1].priceMinor || r.priceMinorL !== all[i - 1].priceMinorL);
   if (!rows.length) return [];
   const uye = await db
     .select({ branchId: s.saleItemBranches.branchId })
     .from(s.saleItemBranches)
-    .where(and(eq(s.saleItemBranches.saleItemId, saleItemId), eq(s.saleItemBranches.branchId, AYNA_ANA_SUBE)))
+    .where(and(inArray(s.saleItemBranches.saleItemId, saleItemIds), eq(s.saleItemBranches.branchId, AYNA_ANA_SUBE)))
     .limit(1);
   return uye.length ? rows : [];
+}
+
+/** Bağdan kalan planın "Kim"i: sitenin satırının ya da boylar birleşirken yazılanın */
+const SITE_KIM = "laffogato.net";
+
+/**
+ * Ana şubenin bağsız kalemde `at` anında yürürlükteki satırı, bağdan kalan plansa (adoptSitePlans, restoreLoneLPrices);
+ * değilse null. `kendi`: altında ana şubenin elle yazılmış (ya da sabitlenmiş) kendi fiyatı var
+ */
+async function yururluktekiKalanPlan(tx: Tx, saleItemId: number, at: Date): Promise<{ priceMinor: number; priceMinorL: number; createdBy: string | null; kendi: boolean } | null> {
+  const p = s.saleItemBranchPrices;
+  const rows = await tx
+    .select({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, source: p.source, createdBy: p.createdBy })
+    .from(p)
+    .where(and(eq(p.saleItemId, saleItemId), eq(p.branchId, AYNA_ANA_SUBE), sql`${p.effectiveFrom} <= ${at.toISOString()}::timestamptz`))
+    .orderBy(desc(p.effectiveFrom));
+  const kalan = (r: (typeof rows)[number]) => r.source === "panel" && (r.createdBy === SITE_KIM || r.createdBy === joinActor(SITE_KIM));
+  const son = rows.at(0);
+  if (!son || son.priceMinor === null || !kalan(son)) return null;
+  return { priceMinor: son.priceMinor, priceMinorL: son.priceMinorL, createdBy: son.createdBy, kendi: (rows.find((r) => !kalan(r))?.priceMinor ?? null) !== null };
+}
+
+/** Ana şubenin panel satırı, `at` anından itibaren (geçmiş satırlar yerinde kalır); aynı işlemde aynı ana ikinci yazım üstüne yazar */
+async function anaPanelSatiri(tx: Tx, saleItemId: number, at: Date, value: { priceMinor: number | null; priceMinorL: number; createdBy: string | null }): Promise<void> {
+  const p = s.saleItemBranchPrices;
+  await tx
+    .insert(p)
+    .values({ saleItemId, branchId: AYNA_ANA_SUBE, ...value, effectiveFrom: at, source: "panel", createdAt: at })
+    .onConflictDoUpdate({ target: [p.saleItemId, p.branchId, p.effectiveFrom], set: { ...value, source: "panel", createdAt: at } });
+}
+
+/**
+ * Bağsız ürünün satış fiyatı yazıldı (recordPriceChange): bağdan kalan ve anı gelmiş Tuzla planı yeni fiyatı örtmesin.
+ * Bağlıyken plan tabana işlenirdi, sonra yazılan fiyat geçerli olurdu; bağdan kalan satır ise panelin şube fiyatıdır ve
+ * tabanın üstündedir. Yazılan boy bu andan sonra ürünün fiyatını izler, öbür boy planın fiyatında kalır; ikisi de
+ * tabandaysa satır "tabana dön"dür. Anı gelmemiş plan durur. Tuzla'nın kendi fiyatı (elle ya da sabitlemeyle yazılan)
+ * ürünün fiyatıyla değişmez: öyle bir satır yürürlükteyse ya da planın altındaysa dokunulmaz. İşareti çağıran oynatır
+ */
+export async function kalanPlaniYenile(tx: Tx, productId: number, after: number, by: string, at: Date): Promise<void> {
+  const [urun] = await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, productId)).limit(1);
+  if (!urun || urun.saleItemId === null) return;
+  const plan = await yururluktekiKalanPlan(tx, urun.saleItemId, at);
+  if (!plan || plan.kendi) return;
+  const { M, L } = slotRows(
+    await tx.select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, price: s.products.price }).from(s.products).where(eq(s.products.saleItemId, urun.saleItemId)),
+  );
+  if (!M || (M.id !== productId && L?.id !== productId)) return;
+  const taban = (r: { id: number; price: number }) => toMinor(r.id === productId ? after : r.price);
+  const m = M.id === productId ? taban(M) : plan.priceMinor;
+  const l = !L || L.id === productId ? 0 : plan.priceMinorL;
+  const tabanda = m === taban(M) && (l === 0 || l === taban(L!));
+  await anaPanelSatiri(tx, urun.saleItemId, at, tabanda ? { priceMinor: null, priceMinorL: 0, createdBy: by } : { priceMinor: m, priceMinorL: l, createdBy: plan.createdBy });
+}
+
+/**
+ * Bağsız kalem yeniden siteye bağlandı: Tuzla'nın fiyatı yine kalemin tabanıdır. Yürürlükteki bağdan kalan plan orada
+ * biter ("tabana dön"); yoksa bağ bir daha kalkınca eski plan fiyatı geri gelirdi (bağlı kalemde panel satırı okunmaz)
+ */
+async function kalanPlaniKapat(tx: Tx, saleItemId: number, by: string | null, at: Date): Promise<void> {
+  if (await yururluktekiKalanPlan(tx, saleItemId, at)) await anaPanelSatiri(tx, saleItemId, at, { priceMinor: null, priceMinorL: 0, createdBy: by ?? SITE_KIM });
 }
 
 /**
@@ -1204,7 +1276,7 @@ export async function sitePlansKeptOnUnlink(
         .select({ branchId: bp.branchId, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
         .from(bp)
         .where(and(eq(bp.saleItemId, current.id), eq(bp.source, "site"), gt(bp.effectiveFrom, new Date(t))));
-      const ana = await anaPlaniKalan(db, current.id, { rows: kopya.rows.filter((r) => r.id === current.siteMenuId) }, shape, t);
+      const ana = await anaPlaniKalan(db, [current.id], { rows: kopya.rows.filter((r) => r.id === current.siteMenuId) }, shape, t);
       plans = [...future.map((f) => ({ ...f, ...adoptedValue(shape, f) })), ...ana].map((f) => ({
         branchName: names.get(f.branchId) ?? f.branchId,
         effectiveFrom: iso(f.effectiveFrom),
@@ -1290,6 +1362,7 @@ export async function syncSaleItems(
         await addSiteBranches(tx, target, choice.siteMenuId, now);
         await mirrorArchivedOnLink(tx, target, choice.siteMenuId, now);
         await dropFuturePrices(tx, target, now);
+        await kalanPlaniKapat(tx, target, opts.by ?? null, now);
         await mirrorBoundItemPrices(tx, choice.siteMenuId, now);
       } else {
         await dropBranchesOnUnlink(tx, target, now);

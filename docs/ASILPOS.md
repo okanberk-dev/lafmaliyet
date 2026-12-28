@@ -2997,7 +2997,7 @@ işlenmiş olduğunu bilmez, sonra yazılan "Hemen" fiyatının üstüne çıkar
 
 | Yazan | Tuzla satırına ne olur |
 | --- | --- |
-| Çekme (`applySiteList`) | Sitenin hâli tabanla birlikte yazılır. Damgası kalemin aynı listedeki `updatedAt`'inden yeniyse satır açık saklanır (site kalemleri satırlardan önce okumuş, listedeki taban eski); panelin kendi yazımından önce okunmuş kalemin satırları kopyadaki hâliyle kalır |
+| Çekme (`applySiteList`) | Sitenin hâli tabanla birlikte yazılır. Listedeki taban işlenmiş satırı içermiyorsa satır açık saklanır (site kalemleri satırlardan önce okumuş): kalem, satır başladığından beri yazılmamış ve böyle satırlar sırayla işlenince başka fiyat çıkıyorsa. Damganın kalemin `updatedAt`'inden önce mi sonra mı olduğuna bakılmaz; panelin kendi yazımından önce okunmuş kalemin satırları kopyadaki hâliyle kalır |
 | Şube fiyatı yazımının, iptalinin, 409'un yanıtı (`replaceBranchRows`) | Kopyadaki satırın durumu korunur, yanıt "işlendi" dese de: yanıt taban getirmez. Yeni yazılan satır açık saklanır |
 | Kabul edilen fiyat yazımı ("Hemen", toplu değişiklik, ürün kartı; `applyPushed`) | Kalemin anı gelmiş satırları kapanır (`anaPlanKapat`; an sitenin yanıtındaki `updatedAt`): yazılan fiyat planın üstündedir. Yanıt okunamadıysa öbür boy önce planın fiyatına iner. Tükendi satır kapatmaz |
 
