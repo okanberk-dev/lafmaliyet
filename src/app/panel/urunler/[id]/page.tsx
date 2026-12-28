@@ -39,6 +39,7 @@ import { loadProductPriceHistory } from "@/server/data/prices";
 import { productHistoryCounts } from "@/server/data/product-history";
 import { loadRecipeVersions } from "@/server/data/recipe-versions";
 import { getDb } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { karmaSiteBlock, loadItemBranchesForProduct, sitePlansKeptOnUnlink } from "@/server/menu/sale-items";
 import { linkPricePreview } from "@/server/site-menu/link-prices";
 import { readBranchPrices, syncSiteMenuForPage } from "@/server/site-menu/sync";
@@ -226,7 +227,7 @@ async function RecipeContent({
   const linkPrices = !link && siteVisible && siteLinks.configured ? await linkPricePreview(getDb(), product.id, siteLinks.state.homeBranch).catch(() => null) : null;
   // Bağlıyken "Bağlantıyı kaldır"ın önizlemesi: panelde kalacak sitenin ileri tarihli şube fiyatları. Okunamazsa söz yok
   // (bağlantıyı kaldırmanın sonuç iletisi yine söyler)
-  const unlinkPlans = link && siteVisible ? keptPlansText((await sitePlansKeptOnUnlink(getDb(), [product.id]).catch(() => new Map())).get(product.id) ?? []) : null;
+  const unlinkPlans = link && siteVisible ? keptPlansText((await sitePlansKeptOnUnlink(getDb(), [product.id]).catch(() => new Map())).get(product.id) ?? [], await istekDili()) : null;
   const openOnSite =
     openOption && openOption.kind !== "hidden"
       ? { option: openOption, rows: openRows, items: siteItems.map((i) => ({ id: i.id, name: i.name })), karma: karma.length ? karma.join(" ve ") : null }

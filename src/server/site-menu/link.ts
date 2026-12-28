@@ -17,12 +17,13 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { karmaMemberBranches, sitePlansKeptOnUnlink, syncSaleItems } from "@/server/menu/sale-items";
 import { rematchPosSalesBySite } from "@/server/asilpos/rematch";
 import { siteLinkSecret } from "@/server/site-link";
 
 import { assertBranchCarries, futureItemPlans, logBranchCarries, planBranchCarries, slotLossByProduct, undoBranchCarries, writeBranchCarries } from "./link-prices";
-import { applySiteList, fetchSiteMenu, linkColumns, loadLinkedRows, lockMenu, logApplied, readSiteSnapshot, SiteRequestError, type AppliedList } from "./sync";
+import { anaPlanTabana, applySiteList, fetchSiteMenu, linkColumns, loadLinkedRows, lockMenu, logApplied, readSiteSnapshot, SiteRequestError, type AppliedList } from "./sync";
 
 /**
  * Ürünü sitedeki bir kalemin bir fiyatına bağlama ve bağlantıyı kaldırma. Bağlama anında sitedeki değer geçerli
@@ -490,8 +491,9 @@ export async function createLinkedProducts(
 }
 
 /**
- * Bağlantıyı kaldırır: ürünün fiyatı ve menü durumu olduğu gibi kalır, bundan sonra yalnız panelde değişir. Sitenin
- * planladığı ileri tarihli şube fiyatları panelde kalır ve iptal edilebilir olur (sale-items.ts › adoptSitePlans); onay
+ * Bağlantıyı kaldırır: ürünün fiyatı ve menü durumu olduğu gibi kalır (Tuzla'nın anı gelmiş ama panele henüz ulaşmamış
+ * planı fiyata işlenir: anaPlanTabana), bundan sonra yalnız panelde değişir. Sitenin planladığı ileri tarihli şube
+ * fiyatları, Tuzla'nınki dahil, panelde kalır ve iptal edilebilir olur (sale-items.ts › adoptSitePlans); onay
  * penceresi önceden söyler (sitePlansKeptOnUnlink), sonuç iletisi ve İşlem geçmişi de. Döner: kalan planın cümlesi (yoksa null)
  */
 export async function unlinkProduct(user: { name: string }, productId: number): Promise<{ plansKept: string | null }> {
@@ -505,13 +507,17 @@ export async function unlinkProduct(user: { name: string }, productId: number): 
     if (!p) throw new UserError("Ürün bulunamadı");
     if (!p.siteMenuId) throw new UserError("Bu ürün sitede bir kaleme bağlı değil");
     const now = new Date();
+    // Ana şubenin anı gelmiş ama tabana işlenmemiş planı önce ürünün fiyatı olur (kasa onu andan beri satıyor)
+    await anaPlanTabana(tx, p.siteMenuId, [p.id], now);
     // Eşitlemeden önce, aynı işlemde ve aynı anla: eşitleme bu satırları panelin satırı yapar
     const plans = (await sitePlansKeptOnUnlink(tx, [p.id], now.getTime())).get(p.id) ?? [];
     await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null, updatedAt: now }).where(eq(s.products.id, p.id));
     await syncSaleItems(tx, [p.id], { by: user.name, now, slots: new Map([[p.id, p.siteMenuSlot]]) });
-    return { removed: p, kept: keptPlansText(plans) };
+    return { removed: p, kept: plans };
   });
   const item = (await readSiteSnapshot()).items.find((i) => i.id === removed.siteMenuId);
-  await logActivity(user, "Site bağlantısı kaldırıldı", `${rowLabel(removed)}: ${item?.name ?? removed.siteMenuId} (${removed.siteMenuId}, ${removed.siteMenuSlot})${kept ? ` · ${kept}` : ""}`);
-  return { plansKept: kept };
+  // Geçmişin cümlesi hep Türkçe, sonuç iletisi isteğin dilinde
+  const not = keptPlansText(kept);
+  await logActivity(user, "Site bağlantısı kaldırıldı", `${rowLabel(removed)}: ${item?.name ?? removed.siteMenuId} (${removed.siteMenuId}, ${removed.siteMenuSlot})${not ? ` · ${not}` : ""}`);
+  return { plansKept: keptPlansText(kept, await istekDili()) };
 }

@@ -7,6 +7,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
 import { POS_MENU_GROUP } from "@/lib/branch-settings/groups";
+import { anaPlanDurumu, anaPlanSubesi, type PlanFiyati, type PlanKalemi } from "@/lib/menu/ana-sube-plani";
 import {
   etagTutuyor,
   menuEtag,
@@ -27,6 +28,7 @@ import {
   yeniSubeMenuKaynagi,
 } from "@/lib/menu/pos-menu";
 import { posMenuImageBase, siteGorselAdresi } from "@/lib/menu/urun-gorseli";
+import { HOME_BRANCH_ID } from "@/lib/prices/branch";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { lockGroup, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
@@ -49,6 +51,9 @@ import { siteUrl } from "@/server/site-link";
  *   farklıysa bir yazım yolu işareti unutmuştur: sayaç o anda artar, günlüğe uyarı düşer. Yazım özeti boşaltır, fiyat anı
  *   geçince özet yenilenir: ikisi de uyarı değildir. Sayaç içerikten ÖNCE okunur: yanıtın içeriği taşıdığı işaretten
  *   eski olamaz (yarışta kasa en kötü aynı içeriği bir kez daha çeker).
+ * - **Ana şubenin planı** (T20; src/lib/menu/ana-sube-plani.ts): kip `panel` iken bağlı kalemin Tuzla'da planlanmış ama
+ *   sitenin tabana henüz işlemediği fiyatı sitenin son kopyasından okunur; anı gelince site ulaşılamasa da yanıtta yeni
+ *   fiyat gider, `p` ve `nextPriceAt` da onu sayar. Öbür kiplerde, mağazada ve lirayla satmayan şubede hiç okunmaz.
  * - Maliyet, reçete, kâr ve Tükendi gitmez (maliyet ayrı uçta: `GET /api/panel/pos/urunler`).
  */
 
@@ -63,26 +68,64 @@ export interface MenuDurumu {
   p: number;
   /** Şubenin sıradaki fiyat anı (ISO); yoksa null */
   nextPriceAt: string | null;
+  /** Ana şubenin anı gelmiş, tabana işlenmemiş planı olan kalemler: kimlik → şu anki fiyat; öyle kalem yoksa alan yok */
+  ev?: ReadonlyMap<string, PlanFiyati>;
 }
 
-/** Kip, sayaç ve fiyat anları tek sorguda (bağlantı sorusu da bunu okur: yanıta küçük bir okuma eklenir) */
+/**
+ * Kip, sayaç, fiyat anları ve (kip `panel` ise) ana şubenin planı TEK sorguda: ayrı okunsaydı eski sayaç çekmeden sonraki
+ * kopyayla karşılaşır, geri düşen an eski işareti yeniden üretirdi. Bağlantı sorusu da bunu okur: yanıta küçük bir okuma
+ * eklenir. Planın hesabı src/lib/menu/ana-sube-plani.ts › anaPlanDurumu'nda (kural orada)
+ */
 export async function readMenuDurumu(db: Exec, branchId: string, now: Date = new Date()): Promise<MenuDurumu> {
   const at = now.toISOString();
   const rows = (await db.execute(sql`
+    with k as (select value ->> 'kaynak' as kaynak from branch_settings where branch_id = ${branchId} and grp = ${POS_MENU_GROUP.id} and same_as is null)
     select
-      (select value ->> 'kaynak' from branch_settings where branch_id = ${branchId} and grp = ${POS_MENU_GROUP.id} and same_as is null) as kaynak,
+      (select kaynak from k) as kaynak,
       (select value from integration_state where key = ${posMenuStateKey(branchId)}) as mark,
       (select extract(epoch from max(effective_from))::float8 from sale_item_branch_prices where branch_id = ${branchId} and effective_from <= ${at}::timestamptz) as last_s,
-      (select extract(epoch from min(effective_from))::float8 from sale_item_branch_prices where branch_id = ${branchId} and effective_from > ${at}::timestamptz) as next_s`)) as unknown as {
+      (select extract(epoch from min(effective_from))::float8 from sale_item_branch_prices where branch_id = ${branchId} and effective_from > ${at}::timestamptz) as next_s,
+      case when (select kaynak from k) = 'panel' then (
+        select jsonb_build_object('businessType', br.business_type, 'currency', br.currency, 'kalemler', (
+          select jsonb_agg(jsonb_build_object('id', i.id, 'site', h.site, 'rows', h.rows,
+            'urunler', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'size', p.size, 'siteMenuId', p.site_menu_id, 'siteMenuSlot', p.site_menu_slot, 'price', p.price))
+                        from products p where p.sale_item_id = i.id),
+            'kendi', (select coalesce(jsonb_agg(jsonb_build_object('priceMinor', x.price_minor, 'priceMinorL', x.price_minor_l, 'effectiveFrom', x.effective_from)), '[]'::jsonb)
+                      from sale_item_branch_prices x where x.sale_item_id = i.id and x.branch_id = ${branchId} and x.source = 'site')))
+          from (
+            select e ->> 'id' as site, jsonb_agg(e) as rows
+            from integration_state st
+              cross join lateral jsonb_array_elements(case when jsonb_typeof(st.value -> 'rows') = 'array' then st.value -> 'rows' else '[]'::jsonb end) e
+            where st.key = 'menu_site_branch_prices' and st.value -> 'home' = 'true'::jsonb and e ->> 'branch' = ${HOME_BRANCH_ID} and e ->> 'appliedAt' is null and e ->> 'priceMinor' is not null
+            group by 1) h
+          join sale_items i on i.site_menu_id = h.site and i.archived_at is null
+          join sale_item_branches b on b.sale_item_id = i.id and b.branch_id = ${branchId}))
+        from branches br where br.id = ${branchId}) end as plan`)) as unknown as {
     kaynak: string | null;
     mark: unknown;
     last_s: number | null;
     next_s: number | null;
+    plan: { businessType: string | null; currency: string | null; kalemler: PlanKalemi[] | null } | null;
   }[];
   const r = rows[0];
   const last = typeof r?.last_s === "number" ? new Date(r.last_s * 1000) : null;
   const next = typeof r?.next_s === "number" ? new Date(r.next_s * 1000) : null;
-  return { kaynak: menuKaynagiOku(r?.kaynak), mark: readPosMenuMark(r?.mark), p: priceEpoch(last), nextPriceAt: next ? next.toISOString() : null };
+  const plan = r?.plan?.kalemler && anaPlanSubesi({ ...r.plan, kaynak: r.kaynak }) ? anaPlanDurumu(r.plan.kalemler, now.getTime()) : null;
+  const sonraki = plan && plan.sonraki !== null && (!next || plan.sonraki < next.getTime()) ? new Date(plan.sonraki) : next;
+  return {
+    kaynak: menuKaynagiOku(r?.kaynak),
+    mark: readPosMenuMark(r?.mark),
+    p: Math.max(priceEpoch(last), plan?.p ?? 0),
+    nextPriceAt: sonraki ? sonraki.toISOString() : null,
+    ...(plan?.ev.size ? { ev: plan.ev } : {}),
+  };
+}
+
+/** Anı gelmiş ama tabana işlenmemiş planın fiyatı içeriğe (yalnız fiyat; `rev` ve `updatedAt` kalır: kalem değişmedi) */
+function planliIcerik(content: PosMenuContent, ev: MenuDurumu["ev"]): PosMenuContent {
+  if (!ev) return content;
+  return { ...content, items: content.items.map((i) => (ev.has(i.id) ? { ...i, ...ev.get(i.id)! } : i)) };
 }
 
 /**
@@ -268,7 +311,7 @@ export async function servePosMenu(
   const db = deps.db ?? getDb();
   // Önce sayaç, sonra içerik (yanıtın içeriği işaretinden eski olmasın)
   const durum = await readMenuDurumu(db, branchId, now);
-  const content: PosMenuContent = durum.kaynak === "site" ? { categories: [], items: [] } : await (deps.load ?? loadPosMenuContent)(db, branchId, now);
+  const content: PosMenuContent = durum.kaynak === "site" ? { categories: [], items: [] } : planliIcerik(await (deps.load ?? loadPosMenuContent)(db, branchId, now), durum.ev);
   const n = await reconcileMenuMark(db, branchId, durum, posMenuDigest(durum.kaynak, content), now);
   const isaret = menuIsaret(n, durum.p);
   const headers = { ETag: menuEtag(isaret) };

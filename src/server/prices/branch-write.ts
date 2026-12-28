@@ -2,6 +2,7 @@ import "server-only";
 
 import { inArray } from "drizzle-orm";
 
+import { yazilanAnaSatiriAcik } from "@/lib/menu/ana-sube-plani";
 import { pushFailureOf, runSiteGroups, type SiteWriteOutcome } from "@/lib/prices/bulk";
 import {
   branchFailureMessage,
@@ -167,7 +168,9 @@ async function pushRow(
   const res = await post(secret, input.body, consequence, false);
   if (!res.ok) await refuse(res, item.id, input.branch, consequence, false);
   // Yedek kopyanın ham satırlarından (işlenmiş Tuzla satırları dahil; replaceBranchRows kalemin o şubedeki bütün satırlarını yeniler)
-  await storeRows(item.id, input.branch, parseBranchPriceAnswer(res.json).branchPrices, () => [
+  // Tuzla'nın az önce yazılan satırı işlenmemiş saklanır (yazilanAnaSatiriAcik): panelin tabanı bu fiyatı henüz bilmiyor
+  const saved = yazilanAnaSatiriAcik(parseBranchPriceAnswer(res.json).branchPrices, input.branch, sent.effectiveFrom);
+  await storeRows(item.id, input.branch, saved, () => [
     ...storedRowsOf(input.allRows, item.id, input.branch).filter((r) => Date.parse(r.effectiveFrom) !== Date.parse(sent.effectiveFrom)),
     { id: item.id, branch: input.branch, ...sent, effectiveFrom: new Date(sent.effectiveFrom).toISOString(), createdAt: new Date().toISOString() },
   ]);

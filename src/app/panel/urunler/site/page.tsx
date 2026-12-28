@@ -19,6 +19,7 @@ import { loadTillScope } from "@/server/data/till-scope";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { istekDili } from "@/server/dil";
 import { sitePlansKeptOnUnlink } from "@/server/menu/sale-items";
 import { siteUrl } from "@/server/site-link";
 import { futurePlanGroups } from "@/server/site-menu/link-prices";
@@ -124,8 +125,9 @@ async function SiteMenuContent() {
     console.error("[menu] bağ kalkınca kalacak şube fiyatları okunamadı", e);
     return new Map<number, never[]>();
   });
+  const dil = await istekDili();
   const unlinkPlans = Object.fromEntries([...kept].flatMap(([id, plans]) => {
-    const text = keptPlansText(plans);
+    const text = keptPlansText(plans, dil);
     return text ? [[id, text] as const] : [];
   }));
   const products: MatchProduct[] = rows.map((r) => ({
