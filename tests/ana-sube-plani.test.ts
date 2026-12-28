@@ -240,5 +240,14 @@ test("bağ kalkınca söylenen cümle: Türkçe ve İngilizce, bir ve iki plan",
   const en2 = duz(keptPlansText(iki, "en"));
   assert.match(en1, /^1 future branch price planned on the site stays in the panel and applies on its date \(Tuzla: .*10:00.*220.*250.*\); if you do not want it, cancel it under Prices › Branch price\.$/);
   assert.match(en2, /^2 future branch prices planned on the site stay in the panel and apply on their dates \(Tuzla: .*10:00.*; Tuzla: .*11:00.*\); if you do not want them, cancel them under Prices › Branch price\.$/);
-  assert.doesNotMatch(en1 + en2, /Ocak|taban|[ğşıİ]/, "İngilizcede Türkçe kalmaz");
+  // Şubenin "tabana dön" planı (iki boylu ve tek boya yazılan)
+  const donus = [{ branchName: "Marina", effectiveFrom: iso("10:00"), priceMinor: null, priceMinorL: 0 }];
+  const donusL = [{ ...donus[0], slot: "L" as const }];
+  assert.match(duz(keptPlansText(donus)), /\(Marina: 3 Ocak 10:00 taban fiyata dönüş\)/);
+  assert.match(duz(keptPlansText(donusL)), /\(Marina: 3 Ocak 10:00 L taban fiyata dönüş\)/);
+  const en3 = duz(keptPlansText(donus, "en"));
+  const en4 = duz(keptPlansText(donusL, "en"));
+  assert.match(en3, /10:00 back to the base price\)/);
+  assert.match(en4, /10:00 L back to the base price\)/);
+  assert.doesNotMatch(en1 + en2 + en3 + en4, /Ocak|taban|[ğşıİ]/, "İngilizcede Türkçe kalmaz");
 });
