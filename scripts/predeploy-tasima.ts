@@ -8,6 +8,9 @@ import postgres from "postgres";
 import { muhurle, MuhurHatasi, panelAnahtari } from "../src/lib/muhurlu-kutu";
 import { sslOption } from "../src/server/db";
 import { eskiHavuzsuzAdres, type Ortam } from "../src/server/db/adres";
+import { istemciKur } from "../src/server/db/kapali";
+
+import { baglantiNedeni } from "./baglanti-hatasi";
 
 /** Taşımayı yürüten kişi bu iki satırı günlükten alır */
 export const TASIMA_SATIRI = { anahtar: "TAŞIMA panelin açık anahtarı: ", kutu: "TAŞIMA mühürlü eski adres: " } as const;
@@ -62,8 +65,11 @@ export class GecisReddi extends Error {
   }
 }
 
+/** Tek bağlantı; çözülemeyen adresin hatası parolayı taşımaz (kapali.ts › istemciKur) */
+const baglan = (url: string) => istemciKur(() => postgres(url, { prepare: false, max: 1, connect_timeout: 10, ssl: sslOption(url), onnotice: () => {} }));
+
 async function tekIslem<T>(url: string, is: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
-  const sql = postgres(url, { prepare: false, max: 1, connect_timeout: 10, ssl: sslOption(url), onnotice: () => {} });
+  const sql = baglan(url);
   try {
     return (await sql.begin(async (tx) => {
       await tx.unsafe(`set local lock_timeout = ${KILIT_BEKLEME_MS}`);
@@ -82,12 +88,12 @@ async function eskisiDonukOlmali(ortam: Ortam): Promise<void> {
   if (ortam.TASIMA_ESKI_KAPALI?.trim() === "evet") return;
   const url = eskiHavuzsuzAdres(ortam);
   if (!url) throw new GecisReddi("Eski veritabanının hâlâ salt okunur olduğu görülemedi: DATABASE_URL_UNPOOLED tanımlı değil");
-  const sql = postgres(url, { prepare: false, max: 1, connect_timeout: 10, ssl: sslOption(url), onnotice: () => {} });
+  const sql = baglan(url);
   let donuk: string;
   try {
     [{ donuk }] = await sql<{ donuk: string }[]>`select current_setting('transaction_read_only') as donuk`;
   } catch (e) {
-    console.error("Eski veritabanına bağlanılamadı:", (e as Error).message);
+    console.error("Eski veritabanına bağlanılamadı:", baglantiNedeni(e) ?? (e as Error).message);
     throw new GecisReddi("Eski veritabanının hâlâ salt okunur olduğu görülemedi: ona bağlanılamadı. Yeniden deneyin; temelli kapandıysa TASIMA_ESKI_KAPALI=evet ile geçilir");
   } finally {
     await sql.end({ timeout: 2 });

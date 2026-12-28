@@ -17,8 +17,8 @@ import { moneyLines, OP_META, opAllowed, personalMoneyNote, signedPara, type OpR
 import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
-import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, PLAN_INPUT, PLAN_SPEC, type OpName } from "@/lib/assistant/op-specs";
-import { kartDili, lineText, PERSONAL_LINE_TEXT, planStepsOf, type OpPlanStepCard } from "@/lib/assistant/ops";
+import { ARAC_ADLARI, isOpGrup, isOpName, OP_GRUPLARI, OP_INPUTS, OP_SPECS, OP_TAIL, PLAN_INPUT, PLAN_SPEC, type OpAracAdi, type OpGrubu, type OpName } from "@/lib/assistant/op-specs";
+import { CARD_ONLY_LINE_TEXT, kartDili, lineText, PERSONAL_LINE_TEXT, planStepsOf, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { BranchRow } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
@@ -46,7 +46,7 @@ export const CARDS_PER_REPLY = 1;
 
 export interface OpToolDeps {
   /** Önizle, planı sakla, kartı döndür (yalnız okur; plan satırı yazar). Kart açılamıyorsa ToolInputError, belirsizse QuestionError */
-  plan(name: OpName, input: unknown, ctx: OpToolContext): Promise<OpCard>;
+  plan(name: OpAracAdi, input: unknown, ctx: OpToolContext): Promise<OpCard>;
   /**
    * Çok adımlı plan (AS1-4): adımları önizle, planı ve adımlarını sakla, tek kartı döndür (yalnız okur). Bir adımda kart
    * açılamıyorsa ToolInputError, belirsizse QuestionError. Verilmezse araç listede yok
@@ -81,7 +81,7 @@ function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">, dil: Dil): Rec
   const personal = isOpName(card.tool) && OP_META[card.tool].moneyPersonal === true;
   return {
     // Kişiye bağlı satır (maaş, günlük ücret; AS1-5) değersiz: yalnız kartta
-    satirlar: card.lines.map((l) => `${l.label}: ${l.personal ? PERSONAL_LINE_TEXT : lineText(l)}`),
+    satirlar: card.lines.map((l) => `${l.label}: ${l.personal ? PERSONAL_LINE_TEXT : l.yalnizKart ? CARD_ONLY_LINE_TEXT : lineText(l)}`),
     // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
     ...(money.length ? { paraEtkisi: personal && isOpName(card.tool) ? [personalMoneyNote(card.tool)] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim, dil)}`) } : {}),
   };
@@ -152,24 +152,37 @@ export function planTool(deps: Required<Pick<OpToolDeps, "planSteps">>): Assista
   };
 }
 
+/** Aracın modelin gördüğü yüzü: kendi adıyla araç olan kart ya da kart grubu (op-specs.ts › OP_GRUPLARI) */
+function aracYuzu(name: OpAracAdi): { title: string; label: string; description: string; input: z.ZodType; kartlar: readonly OpName[] } {
+  if (isOpGrup(name)) {
+    const g: OpGrubu = OP_GRUPLARI[name];
+    return { ...g, kartlar: Object.values(g.isler) };
+  }
+  const spec = OP_SPECS.find((s) => s.name === name)!;
+  return { ...spec, input: OP_INPUTS[name], kartlar: [name] };
+}
+
 /**
  * İşlem araçları, katalog sırasıyla. `role` verilirse yalnız o rolün açabildikleri (müdürün listesi, AS1-6: sözleşmenin
- * `roles`'u; yöneticide bütün liste, bayt bayt aynı)
+ * `roles`'u; yöneticide bütün liste, bayt bayt aynı). Gruplu araç yalnız içindeki her kart role açıksa listelenir; hangi
+ * kart olduğunu plan işlevi `is`ten çözer (plan.ts › islemeCevir)
  */
 export function opTools(deps: OpToolDeps, role: OpRole = "admin"): AssistantTool[] {
-  return OP_SPECS.filter((spec) => opAllowed(spec.name, role)).map((spec) => ({
-    name: spec.name,
-    title: spec.title,
-    label: spec.label,
-    strictFirst: true,
-    description: spec.description + OP_TAIL,
-    inputSchema: OP_INPUTS[spec.name] as z.ZodType,
-    run: (args: unknown, ctx: ToolContext) => {
-      const c = ctx as OpToolContext;
-      // Paralel araç çağrılarında da tek kart; hak hata, süre sınırı ya da Durdur'da bir kez geri verilir (withCardSlot)
-      return withCardSlot(c, () => deps.plan(spec.name, args, c));
-    },
-  }));
+  return ARAC_ADLARI.map((name) => ({ name, ...aracYuzu(name) }))
+    .filter((a) => a.kartlar.every((k) => opAllowed(k, role)))
+    .map((a) => ({
+      name: a.name,
+      title: a.title,
+      label: a.label,
+      strictFirst: true,
+      description: a.description + OP_TAIL,
+      inputSchema: a.input,
+      run: (args: unknown, ctx: ToolContext) => {
+        const c = ctx as OpToolContext;
+        // Paralel araç çağrılarında da tek kart; hak hata, süre sınırı ya da Durdur'da bir kez geri verilir (withCardSlot)
+        return withCardSlot(c, () => deps.plan(a.name, args, c));
+      },
+    }));
 }
 
 export const islemRehberiInput = z

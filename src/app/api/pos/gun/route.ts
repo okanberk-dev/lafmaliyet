@@ -36,20 +36,22 @@ export async function POST(request: NextRequest) {
   // İşlevin süresi (maxDuration) isteğin başından sayılır: after()'ın son anı da buradan (Vercel 60. saniyede keser)
   const start = Date.now();
   await connection();
-  // Ön süzgeç (önbellekli): hiçbir kasanın anahtarı yoksa gövde okunmaz
-  if (!(await posKeysConfigured())) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > POS_DAY_MAX_BYTES) {
-    await noteUnverified(getDb(), 413);
-    return Response.json({ error: "too_large" }, { status: 413, headers: NO_STORE });
-  }
-  const body = await request.text();
-  // Kasanın şubesi anahtardan (çok şube): imza hangi şubenin anahtarıyla tutuyorsa gün o şubenin. İmza önbellekteki
-  // anahtarla tutarsa anahtarlar veritabanından yeniden okunur: döndürülen eski anahtar geçmez
-  const caller = await posRequestCaller(request, body);
-  if (!caller.secret) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
-  const branchId = caller.branchId;
+  // Anahtarlar da buranın içinde okunur: veritabanı kapalıysa yanıt 500 (kasa günü saklar, yeniden gönderir), "anahtar yok"
+  // (503 not_configured) değil. Panel taşınırken yazma düşerse 503 tasiniyor ve Retry-After
   try {
+    // Ön süzgeç (önbellekli): hiçbir kasanın anahtarı yoksa gövde okunmaz
+    if (!(await posKeysConfigured())) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
+    const length = Number(request.headers.get("content-length") ?? 0);
+    if (length > POS_DAY_MAX_BYTES) {
+      await noteUnverified(getDb(), 413);
+      return Response.json({ error: "too_large" }, { status: 413, headers: NO_STORE });
+    }
+    const body = await request.text();
+    // Kasanın şubesi anahtardan (çok şube): imza hangi şubenin anahtarıyla tutuyorsa gün o şubenin. İmza önbellekteki
+    // anahtarla tutarsa anahtarlar veritabanından yeniden okunur: döndürülen eski anahtar geçmez
+    const caller = await posRequestCaller(request, body);
+    if (!caller.secret) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
+    const branchId = caller.branchId;
     const r = await handlePosDay(getDb(), {
       ...caller,
       url: new URL(request.url),

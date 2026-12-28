@@ -27,17 +27,21 @@
 // Hangi veritabanı: karar src/server/db/adres.ts'te. Yeni veritabanına (PANEL_DATABASE_URL…) yalnız taşıma eksiksiz bittiyse
 // yayın yapılır, taşıma görevine iki satır yazılır (predeploy-tasima.ts). Günlüğe veritabanının yeri "yeni" ya da "eski" diye
 // girer; adres, kullanıcı ve parola hiçbir satırda görünmez (gunluk-suzgeci.ts).
+//
+// Veritabanına ulaşılamıyorsa (kota doldu, parola değişti, adres yanlış) derleme durur, yayındaki sürüm değişmez; son
+// satır nedeni ve yapılacağı söyler (baglanti-hatasi.ts).
 
 import { loadEnvConfig } from "@next/env";
 import { sql } from "drizzle-orm";
 
 import { databaseTarget } from "../src/lib/backup/format";
 import { createDb } from "../src/server/db";
-import { gizliDegerler, islemAdresi, panelAdresi } from "../src/server/db/adres";
+import { gizliDegerler, islemAdresi, islemYeri, panelAdresi } from "../src/server/db/adres";
 import { tasiniyorMu } from "../src/server/db/tasiniyor";
 import { markErrorsSince } from "../src/server/errors/store";
 import { restartWatchOnDeploy } from "../src/server/jobs/watch";
 
+import { baglantiHatasiSatiri } from "./baglanti-hatasi";
 import { gunluguSuz } from "./gunluk-suzgeci";
 import { runMigrations } from "./migrate";
 import { emptySeedOverride, emptySeedSkipReason, predeploySkipReason, productionBranchOverride, productionBranchRefusal } from "./predeploy-guard";
@@ -83,10 +87,11 @@ async function checkRuntimeConnection(migrated: string | undefined) {
   }
 }
 
+// Hedef db:migrate'teki gibi: kabukta verilen adres .env.local'dakinden önce, boş değer verilmemiş sayılır (denetim
+// AL-02, AL-03; src/server/db/adres.ts › islemAdresi). Vercel'de .env.local yok, sonuç değişmez
+const shell = { ...process.env };
+
 async function main() {
-  // Hedef db:migrate'teki gibi: kabukta verilen adres .env.local'dakinden önce, boş değer verilmemiş sayılır (denetim
-  // AL-02, AL-03; src/server/db/adres.ts › islemAdresi). Vercel'de .env.local yok, sonuç değişmez
-  const shell = { ...process.env };
   loadEnvConfig(process.cwd());
   // Önce dal: reddedilen derleme veritabanına hiç bağlanmaz (ne migration ne seed ne izleme kaydı)
   const refusal = productionBranchRefusal(process.env);
@@ -124,6 +129,6 @@ async function main() {
 
 main().catch((e) => {
   if (tasiniyorMu(e)) console.error(`✗ ${SALT_OKUNUR_SATIRI}`);
-  console.error("Veritabanı hazırlığı başarısız:", e);
+  console.error("Veritabanı hazırlığı başarısız:", baglantiHatasiSatiri(e, islemYeri(shell, process.env)) ?? e);
   process.exit(1);
 });

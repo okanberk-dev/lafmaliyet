@@ -429,6 +429,14 @@ export function foldName(text: string): string {
 }
 
 /**
+ * İki kayıt aynı ödeme mi (sabit giderin ikinci hatırlatıcısı açılmasın): adı aynı ve şubesi aynı, ya da biri işletme geneli.
+ * İki şubenin aynı adlı gideri (iki kira) ayrı ödemedir
+ */
+export const ayniOdeme = (a: { ad: string; branchId: string | null }, b: { ad: string; branchId: string | null }): boolean =>
+  // yönetici-kapsamı: muaf iki kaydın karşılaştırması; kapsamı kaydı okuyan sorar
+  foldName(a.ad) === foldName(b.ad) && (a.branchId === b.branchId || a.branchId === null || b.branchId === null);
+
+/**
  * Hatırlatıcının plan içindeki dönemleri. Geciken dönem bugüne yazılır (asıl vadesiyle); sonra bugünden itibaren
  * `end`'e kadarki bütün dönemler (aradaki kaçan dönemler sayılmaz: Ödemeler'deki kural).
  */

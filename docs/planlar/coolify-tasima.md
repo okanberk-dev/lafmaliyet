@@ -65,7 +65,8 @@ hazırlanır (komut: [YEDEK.md](../YEDEK.md) § 15).
 
 **Taşınırken** eski veritabanı salt okunurdur, her yazma Postgres'in `25006` koduyla düşer (`src/server/db/tasiniyor.ts`):
 
-- Panelde kaydeden kişi yukarıdaki cümleyi görür (iki dilde: `src/lib/tasiniyor-metin.ts`). Yazdığı form açık kalır.
+- Panelde kaydeden kişi yukarıdaki cümleyi görür (iki dilde: `src/lib/tasiniyor-metin.ts`). Yazdığı form açık kalır. Hata ekranına
+  düşen sayfa da bunu söyler ve kendiliğinden yeniden dener; "Panel veritabanına ulaşamıyor" ekranı ve kota sözü çıkmaz.
 - Dondurma anında açık bağlantılar kapatılır: tam o saniyede yüklenen bir ekran bir kez hata verebilir, yenileyince açılır.
 - Kasaların, AsilPOS Uzaktan'ın ve sitenin yazdığı bütün uçlar `503` ve `Retry-After` döner; asla `4xx` ya da `200`. Kasa
   `503`'te kaydı saklar ve yeniden gönderir. Yeni eklenen uç bu kuralı atlayamaz (`tests/tasiniyor.test.ts`); gerçek salt okunur
@@ -136,7 +137,8 @@ Dikkat edilecekler:
 
 ## 5. Geçişten sonraki denetim
 
-1. `/api/health`: `ok: true`, `yer: yeni`. `ms` yeni veritabanının gecikmesidir; Neon'dakiyle karşılaştırılır.
+1. `/api/health`: `ok: true`, `yer: yeni`. `ok: false` ise `neden` söyler: `ayar` mühürlü adres açılamadı, `kimlik` parola tutmadı,
+   `adres` ya da `sertifika` kapıya ulaşılamadı ([BILDIRIMLER.md](../BILDIRIMLER.md) › Panel kapalıyken dış izleme). `ms` yeni veritabanının gecikmesidir; Neon'dakiyle karşılaştırılır.
 2. Panelde giriş yapılır, bir deneme hatırlatıcısı eklenir ve silinir.
 3. Ayarlar › AsilPOS: her şube son bağlantısını yeniler; bekleyen gün sonları gelir. Kasa beklemesini katlayarak uzatır, uzun
    süre kapalı kalan panele ilk gönderim birkaç saat sürebilir. Mağaza stoğu bildirimleri bir saate kadar gecikebilir. Siparişler, Karaoke

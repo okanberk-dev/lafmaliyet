@@ -38,14 +38,6 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 
 ## 1. Tasks
 
-### T18 `isletme-logosu` (KASA, medium, risk low)
-**Goal.** A business uploads its own logo. Requested on 29 Nov 2026 (docs/KALANLAR.md, search "logo").
-**Files.** `src/components/IsletmeLogosu.tsx`, `shared/urun-karti.ts:18`, `CustomerDisplayView`, `ProductPanel`, `src/pages/admin/DisplayAdmin.tsx`, `server/lib/settings.ts:74,310`; pattern to copy: `server/lib/musteri-gorselleri.ts`, `server/routes/admin.ts:1712`, `server/routes/display.ts:98`.
-**Behaviour.** Upload, preview and remove under Yönetim › Müşteri ekranı. The logo replaces the centre mark of the welcome screen, the corner signature stays. Type and size checked on the server; SVG refused or cleaned. **Not included:** the wallpaper (its draft waits for the owner).
-**Tests first.** No logo = today's picture; bad file refused; removal returns to the default; demo works.
-**Byte-identical.** The two cafes' screens and all receipts.
-**Carries the stale notes of docs/04 and docs/ASISTAN-SES.** Migration: none if stored like the display images.
-
 ### T20 `ana-sube-zamanli-fiyat` (PANEL, medium, risk high)
 **Already done (3 Dec 2026, site #337 `writes.homeBranchPrice`; checked 27 Dec):** the planned price of the home branch reaches the site, the site changes the base at the moment, and tills in `site` or `karma` mode get it. Do not write that again.
 **Goal of what is left.** Before any till switches to `panel` mode: (a) the home branch's planned price reaches such a till at its moment, for the home branch and for the branches without their own price; today it waits until the panel pulls the site's list. (b) When a product is unlinked from the site or its site item is deleted, the home branch's plan is kept in the panel and mentioned to the user, like the other branches' plans.
@@ -54,10 +46,11 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 **Tests first.** Plan added, changed, cancelled, reached; restart in between; a "Hemen" price after the moment; no plan and only applied rows.
 **Byte-identical.** Menu bytes, mark and ETag when there is no unapplied home plan. No migration.
 
-### T24 `asistan-odeme-ve-cari-kartlari` (PANEL, large, risk high)
-**Files.** docs/ASISTAN-ISLEMLER.md:675-699 (rows marked "henüz yok"), `src/lib/assistant/op-specs.ts`, `src/server/assistant-ops/*`.
-**Behaviour.** The missing payment, reminder and supplier-account cards, each with old and new value, a staleness check on confirmation and one-hour undo; the supplier payment card also lists the estimated items it closes (:617, :992). Money cards ask twice where the catalogue says high risk.
-**Tests first.** Per card: plan, stale confirmation, undo, other branch refused, delete branch unreachable.
+### T24 `asistan-odeme-ve-cari-kartlari`, part 2 (PANEL, large, risk high)
+**Already done (panel 0.187.0):** the reminder, due-date, invoice and till-purchase cards (`src/server/assistant-ops/odemeler.ts`, `src/lib/assistant/odeme-kart-metin.ts`, tests `asistan-odeme-kartlari*`). Copy their shape: what the card saw is checked under a row lock inside the write, undo compares the whole record, the tools of one family share one `is` field because the tool list has a size limit (docs/ASISTAN-ISLEMLER.md § 6).
+**Files.** docs/ASISTAN-ISLEMLER.md § 2.5 (rows marked "henüz yok"), `src/lib/assistant/op-specs.ts`, `src/server/assistant-ops/*`.
+**Behaviour.** The missing supplier-account cards: `tedarikci_borcu_ekle`, `faturasiz_alim_odendi`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `faturasiz_alim_bekle`, `aday_fatura_ayri_alim`, `kasa_satiri_ayri_tut`; each with old and new value, a staleness check on confirmation and one-hour undo. The supplier payment card also lists the open items it is expected to close. Money cards ask twice where the catalogue says high risk.
+**Tests first.** Per card: plan, stale confirmation, undo, other branch refused, delete branch unreachable, two people at once.
 **Risk and migration.** Money records; independent review. No migration.
 
 ### T25 `asistan-urun-kartlari` (PANEL, large, risk medium)
@@ -121,7 +114,6 @@ Found by reading on 25 December; read the line and the code before changing it, 
 
 **KASA** (with the task in brackets, never alone)
 - [T30] docs/PAKET-PLATFORMLARI.md: 109-111, 318-319
-- [T18] docs/04-YAZARKASA.md: 885-886; docs/ASISTAN-SES.md: 144
 
 **PANEL** (T33)
 - README.md: 80; KALANLAR.md: every line below "BURADAN DEVAM" that says a finished job is open (read it once from top to bottom)

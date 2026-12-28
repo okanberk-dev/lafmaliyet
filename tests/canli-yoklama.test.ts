@@ -862,10 +862,10 @@ test("sağlık ucu: yanıt veren veritabanı 5, işlerin durumu 10 dakika önbel
     mock.timers.tick(10 * 60_000);
     await iste(); // önbelleği doldurur
     dusuk = true;
-    assert.deepEqual(await iste("?isler=1"), { status: 503, body: { ok: false, db: "down" } });
+    assert.deepEqual(await iste("?isler=1"), { status: 503, body: { ok: false, db: "down", yer: "eski", neden: "baska" } });
     const once = sorgu;
-    assert.deepEqual(await iste(), { status: 503, body: { ok: false, db: "down" } }, "düşükken önbellekteki 'up' verilmez");
-    assert.deepEqual(await iste(), { status: 503, body: { ok: false, db: "down" } });
+    assert.deepEqual(await iste(), { status: 503, body: { ok: false, db: "down", yer: "eski", neden: "baska" } }, "düşükken önbellekteki 'up' verilmez");
+    assert.deepEqual(await iste(), { status: 503, body: { ok: false, db: "down", yer: "eski", neden: "baska" } });
     assert.equal(sorgu, once + 2, "her yoklama veritabanını dener");
     // Hangi veritabanı: yalnız "eski" ya da "yeni", adresin hiçbir parçası yok
     dusuk = false;

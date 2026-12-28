@@ -14,7 +14,7 @@ import postgres from "postgres";
 import { BRANCH_COOKIE, DEFAULT_BRANCHES } from "../../src/lib/branches";
 import { businessDate } from "../../src/lib/cash-report";
 import { kasaStokKey } from "../../src/lib/perakende/stok-kasa";
-import { addDays } from "../../src/lib/reminders";
+import { addDays, todayTR } from "../../src/lib/reminders";
 import * as s from "../../src/server/db/schema";
 import { agacMetni, ciz as htmlCiz, coz, istemciKancalari } from "./sunucu-cizimi";
 
@@ -170,7 +170,8 @@ export async function supurmeKur(sunucu: string, ad: string) {
       await db.insert(s.staffRequests).values({ kind: "kapali-gun", subject: b === "tuzla" ? `gun:${date}` : `gun:${date}:${b}`, day: date, title: iz, payload: { date, reason: iz, branchId: b }, requestedByName: iz, status, ...(status === "rejected" ? { reviewedAt: new Date(), reviewedByName: iz } : {}) });
     }
     await db.insert(s.specialDays).values({ dateFrom: addDays(bugun, 20), dateTo: addDays(bugun, 20), kind: "kapali", title: `${iz} kapalı`, effect: -1, branchId: b, createdByName: iz });
-    await db.insert(s.shifts).values({ date: bugun, branchId: b, personRef: `n:${iz}`, personName: iz, kind: "work", startMin: 600, endMin: 900 });
+    // Bugün ekranı iş gününe, Vardiya sayfası takvim gününün haftasına bakar: pazartesi 05:00'ten önce ikisi ayrı haftadadır
+    for (const date of new Set([bugun, todayTR()])) await db.insert(s.shifts).values({ date, branchId: b, personRef: `n:${iz}`, personName: iz, kind: "work", startMin: 600, endMin: 900 });
     const l = await liste(`${iz} liste`, b);
     kaydet("/panel/kontrol/[id]", b, l.t);
     kaydet("/panel/kontrol/duzenle/[id]", b, l.t);

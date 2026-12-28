@@ -5,8 +5,9 @@
 // Kayıt hiçbir zaman isteği bozmaz ya da bekletmez: `reportError` beklenmez (işlev açık kalsın diye Next'in isteğe bağlı
 // waitUntil'ine verilir), en çok WRITE_TIMEOUT_MS sürer, kendi hatasını yutar (yalnız günlüğe bir satır). Kritik
 // hatanın e-postası ayrıca en çok ALERT_TIMEOUT_MS açık tutulur. Kayıt kendini kaydetmez: yazma hatası yalnız
-// console.error'a gider (hata kancası çağrılmaz). Bağlantı düşünce o kaynağın kapısı bir dakika kapanır; satırın
-// kendisi yazılamıyorsa (veri hatası) kapı açık kalır, öteki hatalar yazılmaya devam eder.
+// console.error'a gider (hata kancası çağrılmaz). Veritabanına bağlanılamadıysa bütün kaynakların kapısı bir dakika
+// kapanır; nedeni kendiliğinden geçmeyecek bir hatada (kota doldu, parola yanlış) kayıt hiç denenmez. Satırın kendisi
+// yazılamıyorsa (veri hatası) kapı açık kalır, öteki hatalar yazılmaya devam eder.
 
 import { createHash } from "node:crypto";
 
@@ -38,8 +39,10 @@ import {
   type ErrorSource,
   type WriteGate,
 } from "@/lib/error-log";
+import { kapaliSinifi, type KapaliSinifi } from "@/lib/veritabani-kapali";
 import { capped } from "@/server/jobs/capped";
 import { getDb, type DB } from "@/server/db";
+import { baglantiSinifi } from "@/server/db/kapali";
 import * as s from "@/server/db/schema";
 
 /** Kaydın başladığı an (CSP kararı: "en az 7 gündür kayıt var mı"); canlı derleme ve sabah işi yalnız yoksa yazar */
@@ -51,6 +54,22 @@ export type RecordOutcome = "inserted" | "updated" | "capped" | "throttled" | "s
 const globalGates = globalThis as unknown as { __lafErrorGates?: Record<ErrorSource, WriteGate> };
 const makeGates = () => Object.fromEntries(ERROR_SOURCES.map((source) => [source, createWriteGate({ perMinute: GATE_PER_MINUTE[source] })])) as Record<ErrorSource, WriteGate>;
 const sharedGate = (source: ErrorSource) => (globalGates.__lafErrorGates ??= makeGates())[source];
+
+/** Bütün kaynaklar aynı veritabanına yazar: kapalıysa hiçbiri bir süre denemez (testte verilen kapıda yalnız o) */
+const closeGates = (now: number, gate?: WriteGate) => (gate ? [gate] : Object.values((globalGates.__lafErrorGates ??= makeGates()))).forEach((g) => g.close(now));
+
+/**
+ * Kapalı veritabanının kendiliğinden bir dakikada açılmayacağı nedenler: hatası gelince yazım hiç denenmez. Ötekiler
+ * (çok bağlantı, yanıtsız kalan bağlantı, yeniden başlayan sunucunun bağlantıyı reddetmesi: `adres`) hemen düzelebilir;
+ * bugünkü gibi bir kez denenir
+ */
+const KAPALI_KALIR: ReadonlySet<KapaliSinifi> = new Set(["kota", "kimlik", "sertifika", "ayar"]);
+
+/** Hatanın kendisi veritabanının kapalı olduğunu söylüyor mu: yalnız sunucunun yazdığı kod (tarayıcının gönderdiği kod sayılmaz) */
+function veritabaniKapali(e: CleanEntry): boolean {
+  const sinif = e.source === "server" || e.source === "action" ? kapaliSinifi(e.digest) : null;
+  return sinif !== null && KAPALI_KALIR.has(sinif);
+}
 
 /** Testler için: sunucu örneğinin kapılarını siler */
 export function resetErrorGates() {
@@ -169,6 +188,7 @@ export async function recordError(raw: ErrorEntry, opts: RecordOptions = {}): Pr
   }
   const now = opts.now ?? new Date();
   const gate = opts.gate ?? sharedGate(e.source);
+  if (veritabaniKapali(e)) closeGates(now.getTime(), opts.gate);
   const increment = gate.take(fp, now.getTime());
   if (increment === null) return "throttled";
   let outcome: "inserted" | "updated" | "capped";
@@ -176,6 +196,7 @@ export async function recordError(raw: ErrorEntry, opts: RecordOptions = {}): Pr
     outcome = await writeError(opts.db ?? getDb(), e, fp, increment, now);
   } catch (err) {
     if (!isRowError(err)) gate.failed(fp, increment, now.getTime());
+    if (baglantiSinifi(err)) closeGates(now.getTime(), opts.gate);
     // Yalnız iletinin başı: drizzle'ın iletisi parametreleri (kişisel veri) taşıyabilir
     console.error("[hata kaydı] yazılamadı", (err as Error)?.message?.split("\n")[0]?.slice(0, 160));
     return "error";

@@ -1,4 +1,7 @@
 import { muhruAc, MuhurHatasi, panelAnahtari } from "../../lib/muhurlu-kutu";
+import { AdresHatasi } from "./kapali";
+
+export { AdresHatasi };
 
 /**
  * Hangi veritabanı? Kararın tek yeri: çalışan panel, göçler ve bütün betikler adresi buradan alır (docs/DEPLOY.md § 4 ›
@@ -30,25 +33,18 @@ export interface VeritabaniAdresi {
   yer: VeritabaniYeri;
 }
 
-/** Adres yok, açılamıyor ya da anlaşılmıyor. Ayar hatasıdır, yeniden denemek düzeltmez */
-export class AdresHatasi extends Error {
-  readonly code = "VERITABANI_ADRESI_YOK";
-  constructor(ileti: string) {
-    super(ileti);
-    this.name = "AdresHatasi";
-  }
-}
-
 const dolu = (deger: string | undefined): string | undefined => deger?.trim() || undefined;
 
 /**
  * Yeni adres eksiksiz olmalı: istemci (postgres.js) eksik sunucu, kullanıcı, parola ve veritabanını ortamdaki PG*
- * değişkenlerinden tamamlar; Vercel'de onlar Neon'undur ve iki veritabanının parçaları karışırdı.
+ * değişkenlerinden tamamlar; Vercel'de onlar Neon'undur ve iki veritabanının parçaları karışırdı. İstemcinin çözemeyeceği
+ * parola da (bozuk yüzde kodlaması) burada düşer: hata hangi değişken olduğunu söyleyebilsin.
  */
 function eksiksizMi(adres: string): boolean {
   let u: URL;
   try {
     u = new URL(adres);
+    [u.username, u.password, u.pathname].forEach(decodeURIComponent);
   } catch {
     return false;
   }
@@ -109,6 +105,11 @@ export function islemAdresi(...ortamlar: Ortam[]): VeritabaniAdresi | null {
     if (eski) return { url: eski, yer: "eski" };
   }
   return null;
+}
+
+/** `islemAdresi`'nin seçeceği veritabanının yeri; adres açılmaz, denetlenmez (bağlanamayan betiğin hata satırı) */
+export function islemYeri(...ortamlar: Ortam[]): VeritabaniYeri {
+  return veritabaniYeri(ortamlar.find((o) => adresTanimli(o) || eskiHavuzsuzAdres(o)) ?? {});
 }
 
 /** Neon'un havuzsuz adresi, yalnız taşıma görevine mühürlenmek için (scripts/predeploy-tasima.ts): yeni adres varken de okunur */

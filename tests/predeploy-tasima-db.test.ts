@@ -11,7 +11,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, mock, test } from "node:test";
 
 import postgres from "postgres";
 
@@ -218,7 +218,14 @@ describe("yeni veritabanının kapısı", { skip: !SUNUCU && "TASIMA_KAPI_TEST_D
     await reddeder(/görülemedi: DATABASE_URL_UNPOOLED/, { DATABASE_URL_UNPOOLED: "" });
     const kapaliAdres = new URL(eski.url);
     kapaliAdres.port = "1";
-    await reddeder(/bağlanılamadı.*TASIMA_ESKI_KAPALI=evet/, { DATABASE_URL_UNPOOLED: kapaliAdres.href });
+    const gunluk = mock.method(console, "error", () => {});
+    try {
+      await reddeder(/bağlanılamadı.*TASIMA_ESKI_KAPALI=evet/, { DATABASE_URL_UNPOOLED: kapaliAdres.href });
+      // Günlükte nedenin sınıfı ve kodu var, sürücünün iletisi (sunucu adı, kapı) yok
+      assert.deepEqual(gunluk.mock.calls.map((c) => c.arguments), [["Eski veritabanına bağlanılamadı:", "adres: sunucu adı bulunamadı ya da orada yanıt veren yok; kod ECONNREFUSED"]]);
+    } finally {
+      gunluk.mock.restore();
+    }
     const d = derle(s.url);
     assert.equal(d.kod, 1, d.cikti);
     assert.match(d.cikti, /salt okunur değil.*Derleme durdu/);

@@ -480,6 +480,8 @@ export interface WriteGate {
   take(key: string, now: number): number | null;
   /** Yazma düştü: artış bekleyene geri döner, kapı bir süre kapanır (veritabanı yoksa her istek denemesin) */
   failed(key: string, increment: number, now: number): void;
+  /** Veritabanı kapalı: bir süre hiç denenmez, gelenler bekleyene eklenir */
+  close(now: number): void;
 }
 
 /**
@@ -533,6 +535,9 @@ export function createWriteGate({ perKeyMs = 10_000, perMinute = 30, coolOffMs =
       const k = keys.get(key) ?? { last: now, pending: 0 };
       k.pending += increment;
       keys.set(key, k);
+    },
+    close(now) {
+      closedUntil = now + coolOffMs;
     },
   };
 }

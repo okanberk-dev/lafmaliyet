@@ -10,7 +10,7 @@ import { test } from "node:test";
 
 import { activityViaLine, activityViaView, assistantPlanVia, isActivityVia, isPanelAssistantVia } from "../src/lib/activity-via";
 import { QuestionError } from "../src/lib/assistant/ask";
-import { OP_NAMES, OP_TAIL, PLAN_INPUT, PLAN_SPEC, PLAN_TOOL } from "../src/lib/assistant/op-specs";
+import { ARAC_ADLARI, OP_NAMES, OP_TAIL, PLAN_INPUT, PLAN_KAYDI, PLAN_SPEC, PLAN_TOOL } from "../src/lib/assistant/op-specs";
 import { planStepsOf, restoreSteps, serverCard, type OpCard, type OpCardState, type OpPlanStepCard } from "../src/lib/assistant/ops";
 import {
   clashMessage,
@@ -72,6 +72,12 @@ test("aracın şeması: 2–8 adım, adımın işlemi katalogdan, girdisi JSON m
   assert.equal(PLAN_INPUT.safeParse({ adimlar: [{ islem: "urunu_sil", girdi: "{}" }, { islem: "urun_tukendi_yap", girdi: "{}" }] }).success, false);
   assert.equal(PLAN_INPUT.safeParse({ adimlar: [{ islem: "urun_tukendi_yap", girdi: "{}", fazla: 1 }, { islem: "urun_tukendi_yap", girdi: "{}" }] }).success, false);
   assert.equal(PLAN_MAX_STEPS, 8);
+  // Gruptaki kart (T24): model grubun adını görür; sunucu kartın kendi adını da okur (saklanan adım onu taşır)
+  const adim = (islem: string) => ({ adimlar: [{ islem, girdi: "{}" }, { islem: "urun_tukendi_yap", girdi: "{}" }] });
+  assert.equal(PLAN_INPUT.safeParse(adim("hatirlatici_islemi")).success, true);
+  assert.equal(PLAN_INPUT.safeParse(adim("hatirlatici_kapat")).success, false, "araç listesinde olmayan ad modele önerilmez");
+  for (const n of [...OP_NAMES, ...ARAC_ADLARI]) assert.equal(PLAN_KAYDI.safeParse(adim(n)).success, true, n);
+  assert.equal(PLAN_KAYDI.safeParse(adim("urunu_sil")).success, false);
   // Plan bir işlem değil: katalogda (OP_NAMES) yok, adı silme ya da toplu demiyor
   assert.equal((OP_NAMES as readonly string[]).includes(PLAN_TOOL), false);
   assert.doesNotMatch(PLAN_TOOL, /sil|kaldir|toplu|hepsi|delete|remove|bulk|parola|sifre/);
@@ -350,7 +356,7 @@ test("kaynak: plan sohbet ucunda yalnız önizler; onay her adımı tek kartın 
   // Bayatlık iki kez: önce bütün adımlar (hiçbiri yazılmadan), sonra her adımın hemen öncesinde
   assert.equal((body.match(/await staleOf\(st\)/g) ?? []).length, 2);
   const stepsOf = confirm.slice(confirm.indexOf("async function stepsOf("), confirm.indexOf("async function confirmSteps("));
-  for (const must of ["PLAN_INPUT.safeParse(row.input)", "partsOf(r)", "rows.length !== n", "checkPlan("]) assert.ok(stepsOf.includes(must), must);
+  for (const must of ["PLAN_KAYDI.safeParse(row.input)", "partsOf(r)", "rows.length !== n", "checkPlan("]) assert.ok(stepsOf.includes(must), must);
   // Adım satırı kendi başına tüketilmez, okunmaz, vazgeçilmez, geri alınmaz
   const store = code("src/server/assistant-ops/store.ts");
   for (const fn of ["consumePlan", "getPlan", "cancelPlan", "claimUndo", "settleStuck", "expirePlan", "finishPlan", "finishUndo"]) {

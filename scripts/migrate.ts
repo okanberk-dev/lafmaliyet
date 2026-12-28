@@ -32,9 +32,11 @@ import postgres from "postgres";
 
 import { databaseTarget } from "../src/lib/backup/format";
 import { sslOption, type DB } from "../src/server/db";
-import { islemAdresi } from "../src/server/db/adres";
+import { AdresHatasi, islemAdresi, islemYeri } from "../src/server/db/adres";
+import { istemciKur } from "../src/server/db/kapali";
 import * as schema from "../src/server/db/schema";
 
+import { baglantiHatasiSatiri, dusenSorgu } from "./baglanti-hatasi";
 import { migrationReport, readJournal } from "./migration-check";
 
 /**
@@ -84,7 +86,7 @@ const DEADLOCK = "40P01";
 
 /** `url`: hedef; verilmezse ortamdan (komut satırı ve derleme kabuktakini öne alarak verir) */
 export async function runMigrations(url = islemAdresi(process.env)?.url, options: MigrateOptions = {}): Promise<MigrateResult> {
-  if (!url) throw new Error("DATABASE_URL tanımlı değil");
+  if (!url) throw new AdresHatasi("DATABASE_URL tanımlı değil");
   const target = databaseTarget(url);
   const { folder = "drizzle", hedef = `${target.label}${target.local ? " (bu bilgisayar)" : ""}`, ...given } = options;
   console.log(`Hedef: ${hedef}`);
@@ -112,16 +114,18 @@ export async function runMigrations(url = islemAdresi(process.env)?.url, options
  * yeniden göndermez (src/server/db/retry.ts): yeni bağlantıda kilit olmazdı. Kopan bağlantı migration'ı düşürür.
  */
 function migrationDb(url: string): DB {
-  const client = postgres(url, {
-    prepare: false,
-    max: 1,
-    idle_timeout: 0,
-    max_lifetime: 0,
-    connect_timeout: 10,
-    ssl: sslOption(url),
-    connection: { application_name: MIGRATION_APP },
-    onnotice: () => {},
-  });
+  const client = istemciKur(() =>
+    postgres(url, {
+      prepare: false,
+      max: 1,
+      idle_timeout: 0,
+      max_lifetime: 0,
+      connect_timeout: 10,
+      ssl: sslOption(url),
+      connection: { application_name: MIGRATION_APP },
+      onnotice: () => {},
+    }),
+  );
   return drizzle(client, { schema });
 }
 
@@ -192,10 +196,10 @@ async function applyMigrations(db: DB, limits: MigrationLimits, folder: string):
       const code = errorCode(e);
       if (code !== LOCK_NOT_AVAILABLE && code !== DEADLOCK) throw e;
       const blockers = await openTransactions(db, limits.lockTimeoutMs);
-      if (attempt >= limits.attempts) throw new Error(tableLockMessage(limits, failedStatement(e), blockers), { cause: e });
+      if (attempt >= limits.attempts) throw new Error(tableLockMessage(limits, dusenSorgu(e), blockers), { cause: e });
       const why = code === DEADLOCK ? "kilitlenme (deadlock)" : `tablo kilidi ${duration(limits.lockTimeoutMs)} içinde alınamadı`;
       console.warn(
-        `! Migration denemesi ${attempt}/${limits.attempts}: ${why} (${failedStatement(e)}). İşlem geri alındı, hiçbir şey değişmedi; ${duration(limits.retryPauseMs)} sonra yeniden denenecek.${blockerLines(blockers)}`,
+        `! Migration denemesi ${attempt}/${limits.attempts}: ${why} (${dusenSorgu(e)}). İşlem geri alındı, hiçbir şey değişmedi; ${duration(limits.retryPauseMs)} sonra yeniden denenecek.${blockerLines(blockers)}`,
       );
       await new Promise((r) => setTimeout(r, limits.retryPauseMs));
     }
@@ -265,14 +269,6 @@ export function tableLockMessage(limits: MigrationLimits, statement: string, blo
   );
 }
 
-/** drizzle'ın düşen sorgusunun ilk satırı (DrizzleQueryError.query) */
-function failedStatement(e: unknown): string {
-  const q = (e as { query?: unknown })?.query;
-  if (typeof q !== "string") return "?";
-  const line = q.trim().split("\n")[0].replace(/\s+/g, " ");
-  return line.length > 100 ? `${line.slice(0, 100)}…` : line;
-}
-
 /** Postgres hata kodu (drizzle'ın sardığı hatada `cause`'ta) */
 function errorCode(e: unknown): string | null {
   for (let cur: unknown = e, depth = 0; cur && typeof cur === "object" && depth < 3; cur = (cur as { cause?: unknown }).cause, depth++) {
@@ -305,8 +301,10 @@ if (process.argv[1]?.endsWith("migrate.ts")) {
   // Komut satırında verilen hedef .env.local'dakinden önce gelir
   const shell = { ...process.env };
   loadEnvConfig(process.cwd());
-  runMigrations(islemAdresi(shell, process.env)?.url).catch((e) => {
-    console.error(e);
+  // `async`: açılamayan adresin hatası da aynı satırla biter
+  (async () => runMigrations(islemAdresi(shell, process.env)?.url))().catch((e) => {
+    const satir = baglantiHatasiSatiri(e, islemYeri(shell, process.env));
+    console.error(satir ? `Migration uygulanamadı: ${satir}` : e);
     process.exit(1);
   });
 }

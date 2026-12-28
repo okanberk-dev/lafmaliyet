@@ -11,7 +11,7 @@ import { stokSeviyesiCoz } from "@/lib/perakende/stok-kasa";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { siteBagli } from "@/lib/branch-features";
 import { noteBaglantiRaporu } from "@/server/asilpos/anahtar-uyumu";
-import { posRequestCaller } from "@/server/asilpos/ingest";
+import { posRequestCaller, type PosCaller } from "@/server/asilpos/ingest";
 import { baglantiMenu } from "@/server/asilpos/menu";
 import { baglantiModpos } from "@/server/asilpos/modpos-isaret";
 import { noteKasaSurum } from "@/server/asilpos/kasa-surum";
@@ -20,6 +20,7 @@ import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 import { baglantiStok, noteKasaStok, stokSubesi } from "@/server/perakende/stok-kasa";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -89,7 +90,13 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export async function GET(request: NextRequest) {
   await connection();
   const url = new URL(request.url);
-  const caller = await posRequestCaller(request);
+  let caller: PosCaller;
+  try {
+    caller = await posRequestCaller(request);
+  } catch (e) {
+    // Veritabanı okunamadı (nedenini posRequestCaller günlüğe yazdı): "anahtar yok" denmez, kasa elindekiyle sürer
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+  }
   const check = checkAsilposRequest({
     secret: caller.secret,
     method: "GET",

@@ -54,6 +54,28 @@ const zShiftText = z
 /** Toplu vardiya kartının sınırı: bir kartta en çok bu kadar hücre değişir (src/lib/assistant/plan-steps.ts PLAN_MAX_RECORDS ile aynı) */
 export const SHIFT_BATCH_MAX = 50;
 
+/** Ödeme kartlarının ortak alanları (T24): aynı alan hem kartın kendi şemasında hem modelin gördüğü gruplu araçta aynı kural */
+const zTutarBul = (metin: string) => zMoney("Tutar").positive("Tutar sıfırdan büyük olmalı").optional().describe(metin);
+const zHatirlatici = zName("Hatırlatıcının başlığı").describe("Açık hatırlatıcının başlığı");
+const zSure = z.enum(["hafta", "ay"]);
+/** Var olan faturayı bulan alanlar: kimlik yok; birden çok fatura uyarsa sunucu sorar */
+const FATURA_BUL = {
+  tedarikci: zName("Tedarikçi adı"),
+  faturaNo: z.string().trim().min(1).max(60).optional(),
+  faturaTarihi: zDay.optional(),
+  tutar: zTutarBul("Faturayı bulmak için ödenecek tutar (₺)"),
+};
+const zVade = zDay.describe("Yeni vade günü (YYYY-AA-GG)");
+const zFaturaKategorisi = zName("Kategori").describe("Fatura kategorisinin adı");
+/** Kasadan ödenmiş ve faturası beklenen alımı bulan alanlar */
+const KASA_SATIRI_BUL = {
+  gun: zDay.describe("Kasanın günü (YYYY-AA-GG)"),
+  yer: zName("Yer").optional().describe("Alışverişin yeri"),
+  tutar: zTutarBul("Satırı bulmak için tutarı"),
+  sube: zSube,
+};
+const zGiderKategorisi = zName("Kategori").describe("Aylık harcamalar kategorisinin adı");
+
 export const OP_INPUTS = {
   urun_tukendi_yap: z.object({ urun: zName("Ürün adı").describe("Menüdeki ürünün adı (boysuz, ör. 'Ice Latte'); bir kalemin M ve L boyu birlikte kapanır"), not: zNote }).strict(),
   urun_satisa_ac: z.object({ urun: zName("Ürün adı").describe("Tükendi görünen ürünün adı (boysuz)"), not: zNote }).strict(),
@@ -321,6 +343,37 @@ export const OP_INPUTS = {
       not: zNote,
     })
     .strict(),
+  // T24 (docs/ASISTAN-ISLEMLER.md § 2.4): var olan hatırlatıcı, fatura ve kasadan alım satırı. Tutarı, açıklamayı ya da
+  // vadeyi boşaltmak, şube değiştirmek ve silmek şemada yok (ekrandan)
+  hatirlatici_duzenle: z
+    .object({
+      hatirlatici: zHatirlatici,
+      yeniBaslik: z.string().trim().min(2, "Başlık en az 2 harf").max(120, "Başlık çok uzun").optional(),
+      tur: z.enum(["odeme", "vergi", "kira", "maas", "fatura", "diger"]).optional(),
+      tutar: zTutarBul("Yeni tutar (₺)"),
+      tarih: zDay.optional().describe("Sıradaki ödeme günü (YYYY-AA-GG); tekrarlı hatırlatıcının sonraki günleri de buna göre kayar"),
+      tekrar: z.enum(["none", "weekly", "monthly", "quarterly", "yearly"]).optional(),
+      kacGunOnce: z.number().int().min(0).max(60).optional(),
+      aciklama: z.string().trim().min(2, "Açıklama en az 2 harf").max(300, "Açıklama en çok 300 karakter").optional(),
+      not: zNote,
+    })
+    .strict(),
+  hatirlatici_ertele: z.object({ hatirlatici: zHatirlatici, sure: zSure, not: zNote }).strict(),
+  hatirlatici_kapat: z.object({ hatirlatici: zHatirlatici, not: zNote }).strict(),
+  sabit_giderden_hatirlatici: z
+    .object({
+      gider: zName("Sabit giderin adı").describe("Sabit giderlerdeki adı"),
+      ilkTarih: zDay.describe("İlk ödeme günü (YYYY-AA-GG); kullanıcı söylemediyse sor"),
+      sube: zSube,
+      not: zNote,
+    })
+    .strict(),
+  fatura_vadesi_ertele: z.object({ ...FATURA_BUL, sure: zSure, not: zNote }).strict(),
+  fatura_vadesi_ayarla: z.object({ ...FATURA_BUL, vade: zVade, not: zNote }).strict(),
+  fatura_kategorisi: z.object({ ...FATURA_BUL, kategori: zFaturaKategorisi, not: zNote }).strict(),
+  fatura_kontrol_edildi: z.object({ ...FATURA_BUL, not: zNote }).strict(),
+  kasadan_alim_gidere_yaz: z.object({ ...KASA_SATIRI_BUL, kategori: zGiderKategorisi, not: zNote }).strict(),
+  kasadan_alim_listeden_cikar: z.object({ ...KASA_SATIRI_BUL, not: zNote }).strict(),
 } as const;
 
 export type OpName = keyof typeof OP_INPUTS;
@@ -493,10 +546,141 @@ export const OP_SPECS: readonly OpSpec[] = [
     description:
       "Ayarlar'daki ay bazlı TEK bir genel ayarı (satış KDV'si, POS komisyonu, kartlı satış oranı, fire payı, yemek kartı, alış KDV'leri) bir aydan itibaren ya da yalnız o ay için değiştirmek için onay kartı hazırlar; önceki aylar değişmez. Kullanıcı 'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor (kapsam). Kart eski → yeni değeri, değeri değişen ayları ve o ayın net kârına etkisini gösterir. Kapalı ayı değiştiren değişiklik yazılmaz. Şubenin POS oranı, bordro oranları ve öteki ayarlar bu araçla olmaz (Ayarlar ekranından).",
   },
+  {
+    name: "hatirlatici_duzenle",
+    label: "Hatırlatıcı düzenleme kartı",
+    title: "Var olan bir hatırlatıcıyı düzenle",
+    description:
+      "Ödemeler'deki açık bir hatırlatıcının başlığını, türünü, tutarını, gününü, tekrarını, kaç gün önce haber vereceğini ya da açıklamasını değiştirir. Yalnız değişen alanları ver. Yalnız bu dönemi ileri almak için hatirlatici_islemi › ertele. Şubesini değiştirmek ve tutarı silmek ekrandan.",
+  },
+  { name: "hatirlatici_ertele", label: "Erteleme kartı", title: "Hatırlatıcının bu dönemini bir hafta ya da bir ay ertele", description: "Açık bir hatırlatıcının bu dönemini ileri alır; tekrarlı hatırlatıcıda dönem tek seferlik ayrı bir hatırlatıcıya taşınır, seri sürer." },
+  { name: "hatirlatici_kapat", label: "Hatırlatıcı kapatma kartı", title: "Hatırlatıcıyı kapat", description: "Açık bir hatırlatıcıyı kapatır (silmez, ödendi saymaz)." },
+  {
+    name: "sabit_giderden_hatirlatici",
+    label: "Sabit gider hatırlatıcısı kartı",
+    title: "Sabit gider için ödeme hatırlatıcısı aç",
+    description: "Sabit giderlerdeki bir kalem (kira, aidat, internet) için ödeme hatırlatıcısı açar: adı, tutarı, tekrarı ve şubesi kalemden gelir.",
+  },
+  { name: "fatura_vadesi_ertele", label: "Fatura vadesi kartı", title: "Faturanın vadesini bir hafta ya da bir ay ertele", description: "Ödenmemiş tek faturanın vadesini ileri alır." },
+  { name: "fatura_vadesi_ayarla", label: "Fatura vadesi kartı", title: "Faturanın vade gününü yaz", description: "Ödenmemiş tek faturanın vadesini söylenen güne yazar; vadeyi kaldırmaz." },
+  { name: "fatura_kategorisi", label: "Fatura kategorisi kartı", title: "Faturanın kategorisini değiştir", description: "Tek faturanın kategorisini değiştirir; kontrol bekliyorsa kontrol edilmiş sayılır." },
+  { name: "fatura_kontrol_edildi", label: "Fatura kontrol kartı", title: "Kontrol bekleyen faturayı kontrol edildi say", description: "Kategorisi doğru olan, kontrol bekleyen tek faturayı kontrol edildi yapar." },
+  { name: "kasadan_alim_gidere_yaz", label: "Kasadan alım kartı", title: "Faturası gelmeyecek kasadan alımı Aylık harcamalar'a yaz", description: "Kasadan ödenmiş, faturası beklenen tek alımı Aylık harcamalar'a gider yazar." },
+  { name: "kasadan_alim_listeden_cikar", label: "Kasadan alım kartı", title: "Kasadan alımı fatura bekleyenler listesinden çıkar", description: "Kasadan ödenmiş, faturası beklenen tek alımı listeden çıkarır; gelir-gidere hiçbir şey yazılmaz." },
 ];
 
 export const OP_NAMES = OP_SPECS.map((s) => s.name);
 export const isOpName = (v: string): v is OpName => (OP_NAMES as readonly string[]).includes(v);
+
+// ---------------------------------------------------------------- Gruplu araçlar (T24)
+
+/** Birkaç kartın tek araçta toplanmış hâli: `is` hangi kart olduğunu söyler, gerisi o kartın kendi girdisidir */
+export interface OpGrubu {
+  title: string;
+  label: string;
+  description: string;
+  input: z.ZodObject;
+  isler: Readonly<Record<string, OpName>>;
+}
+
+/**
+ * Modelin tek araç olarak gördüğü kart grupları (docs/ASISTAN-ISLEMLER.md § 1.22). Aynı kaydı aynı alanlarla bulan kartlar
+ * yalnız bir alanda ayrılır: her biri ayrı araç olsaydı o alanlar ve OP_TAIL araç listesinde yinelenir, her soruda modele
+ * giderdi. Grup yalnız araç listesindedir: kart, saklanan plan (`assistant_ops.tool`), sözleşme, önizleme, uygulama ve
+ * doğrulama kartın kendi adıyladır. Yüksek riskli (çift onaylı) kart gruba girmez.
+ */
+export const OP_GRUPLARI = {
+  hatirlatici_islemi: {
+    title: "Hatırlatıcıyı ertele ya da kapat",
+    label: "Hatırlatıcı kartı",
+    description:
+      "Ödemeler'deki açık bir hatırlatıcıyı erteler ya da kapatır (hatirlatici_ertele, hatirlatici_kapat). Ödendiyse bunu değil hatirlatici_odendi'yi kullan. Yeniden açmak ve silmek rehber.",
+    input: z
+      .object({
+        is: z.enum(["ertele", "kapat"]).describe("ertele: bu dönemi ileri almak (sure gerekir); kapat: artık hatırlatmamak (ödendi saymaz)"),
+        hatirlatici: zHatirlatici,
+        sure: zSure.optional().describe("Yalnız ertele"),
+        not: zNote,
+      })
+      .strict(),
+    isler: { ertele: "hatirlatici_ertele", kapat: "hatirlatici_kapat" },
+  },
+  fatura_islemi: {
+    title: "Faturanın vadesi, kategorisi ya da kontrolü",
+    label: "Fatura kartı",
+    description:
+      "Var olan tek faturanın vadesini erteler ya da yazar, kategorisini değiştirir ya da kontrol edildi yapar. Birden çok fatura uyarsa numarasını, gününü ya da tutarını ver. Ödendi için fatura_odendi; vadeyi kaldırmak ve toplu değişiklik ekrandan.",
+    input: z
+      .object({
+        is: z
+          .enum(["vade_ertele", "vade_ayarla", "kategori", "kontrol_edildi"])
+          .describe("vade_ertele: sure ile; vade_ayarla: vade ile (ikisi de yalnız ödenmemiş fatura); kategori: kategori ile; kontrol_edildi: kontrol bekleyen faturanın kategorisi doğru"),
+        ...FATURA_BUL,
+        sure: zSure.optional(),
+        vade: zVade.optional(),
+        kategori: zFaturaKategorisi.optional(),
+        not: zNote,
+      })
+      .strict(),
+    isler: { vade_ertele: "fatura_vadesi_ertele", vade_ayarla: "fatura_vadesi_ayarla", kategori: "fatura_kategorisi", kontrol_edildi: "fatura_kontrol_edildi" },
+  },
+  kasa_satiri_islemi: {
+    title: "Faturası beklenen kasadan alım",
+    label: "Kasadan alım kartı",
+    description: "Kasadan ödenmiş, belgesi fatura ya da e-Arşiv olan ve faturası panele gelmemiş alım (kasadan_cikanlar › faturasiGelmeyen sayısı). Yeni kasa satırı açmaz.",
+    input: z
+      .object({
+        is: z
+          .enum(["gidere_yaz", "listeden_cikar"])
+          .describe("gidere_yaz: faturası gelmeyecek, Aylık harcamalar'a yaz (kategori gerekir); listeden_cikar: faturası başka adla girildi ya da kafenin gideri değil"),
+        ...KASA_SATIRI_BUL,
+        kategori: zGiderKategorisi.optional().describe("Aylık harcamalar kategorisinin adı (yalnız gidere_yaz)"),
+        not: zNote,
+      })
+      .strict(),
+    isler: { gidere_yaz: "kasadan_alim_gidere_yaz", listeden_cikar: "kasadan_alim_listeden_cikar" },
+  },
+} as const satisfies Record<string, OpGrubu>;
+
+export type OpGrupAdi = keyof typeof OP_GRUPLARI;
+export const isOpGrup = (v: string): v is OpGrupAdi => Object.hasOwn(OP_GRUPLARI, v);
+
+/** Grubun içindeki kartlar: araç listesinde kendi adlarıyla yer almazlar */
+const GRUPTAKI: ReadonlySet<string> = new Set(Object.values(OP_GRUPLARI).flatMap((g) => Object.values(g.isler)));
+/** Kart kendi adıyla araç mı, yoksa bir grubun `is` değeri mi */
+export const tekArac = (name: OpName): boolean => !GRUPTAKI.has(name);
+
+/** Modelin gördüğü araç adı: gruptaki kartın yerine grubu */
+export type OpAracAdi = OpName | OpGrupAdi;
+
+/** Modelin gördüğü işlem araçları, listedeki sırayla: kendi adıyla araç olan kartlar, her grup kendi ilk kartının yerinde */
+export const ARAC_ADLARI: readonly OpAracAdi[] = [
+  ...new Set(OP_NAMES.map((n): OpAracAdi => (tekArac(n) ? n : (Object.keys(OP_GRUPLARI) as OpGrupAdi[]).find((g) => (Object.values(OP_GRUPLARI[g].isler) as OpName[]).includes(n))!))),
+];
+
+/** Gruplu aracın girdisi kartın girdisine çevrilemedi: metni model okur (plan.ts onu ToolInputError yapar). dil-sabit: model okur */
+export class IslemHatasi extends Error {}
+
+/**
+ * Modelin çağırdığı araç → kart ve kartın kendi girdisi. Grupta `is` karta çevrilir ve düşer; verilmeyen alanlar (undefined)
+ * da düşer. Seçilen kartın bilmediği alan yok sayılmaz, hata olur: model "kapat" deyip süre de verdiyse isteği yanlış
+ * anlamıştır. Kart adı (saklı plan, öneri, plan adımı) olduğu gibi geçer. dil-sabit: hataları model okur
+ */
+export function islemeCevir(name: string, raw: unknown): { name: OpName; input: unknown } {
+  if (!isOpGrup(name)) {
+    if (!isOpName(name)) throw new IslemHatasi(`Bilinmeyen işlem: ${name}`);
+    return { name, input: raw };
+  }
+  const isler = OP_GRUPLARI[name].isler as Readonly<Record<string, OpName>>;
+  const { is, ...gerisi } = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  if (typeof is !== "string" || !Object.hasOwn(isler, is)) throw new IslemHatasi(`“is” gerekli (${Object.keys(isler).join(", ")})`);
+  const op = isler[is];
+  const input = Object.fromEntries(Object.entries(gerisi).filter(([, v]) => v !== undefined));
+  const alanlar = Object.keys(OP_INPUTS[op].shape);
+  const fazla = Object.keys(input).find((k) => !alanlar.includes(k));
+  if (fazla) throw new IslemHatasi(`“${fazla.slice(0, 40)}” bu işte kullanılmaz (is=${is}: ${alanlar.join(", ")})`);
+  return { name: op, input };
+}
 
 // ---------------------------------------------------------------- Çok adımlı plan (AS1-4)
 
@@ -511,35 +695,42 @@ export const PLAN_TOOL = "cok_adimli_plan";
 /** Adımın girdisi JSON metnidir: araç şeması her işlemin şemasını tek tek taşımasın (istemin boyu, önbellek) */
 export const PLAN_STEP_INPUT_MAX = 6000;
 
-export const PLAN_INPUT = z
-  .object({
-    adimlar: z
-      .array(
-        z
-          .object({
-            islem: z.enum(Object.keys(OP_INPUTS) as [OpName, ...OpName[]]).describe("Adımın işlem aracının adı (ör. urun_fiyati_degistir)"),
-            girdi: z
-              .string()
-              .trim()
-              .min(2, "Adımın girdisi boş")
-              .max(PLAN_STEP_INPUT_MAX, "Adımın girdisi çok uzun")
-              .describe('O işlem aracının girdisi, aracın kendi şemasıyla tek bir JSON nesnesi metni (ör. {"urun":"Latte","boy":"M","fiyat":90})'),
-          })
-          .strict(),
-      )
-      .min(2, "Planda en az 2 adım olur; tek iş için o işin aracını çağır")
-      .max(PLAN_MAX_STEPS, `Bir planda en çok ${PLAN_MAX_STEPS} adım olur; isteği bölün`)
-      .describe("Adımlar, uygulanacakları sırayla"),
-    not: zNote,
-  })
-  .strict();
+const planGirdisi = <A extends string>(adlar: readonly [A, ...A[]]) =>
+  z
+    .object({
+      adimlar: z
+        .array(
+          z
+            .object({
+              islem: z.enum(adlar).describe("Adımın işlem aracının adı (ör. urun_fiyati_degistir)"),
+              girdi: z
+                .string()
+                .trim()
+                .min(2, "Adımın girdisi boş")
+                .max(PLAN_STEP_INPUT_MAX, "Adımın girdisi çok uzun")
+                .describe('O işlem aracının girdisi, aracın kendi şemasıyla tek bir JSON nesnesi metni (ör. {"urun":"Latte","boy":"M","fiyat":90})'),
+            })
+            .strict(),
+        )
+        .min(2, "Planda en az 2 adım olur; tek iş için o işin aracını çağır")
+        .max(PLAN_MAX_STEPS, `Bir planda en çok ${PLAN_MAX_STEPS} adım olur; isteği bölün`)
+        .describe("Adımlar, uygulanacakları sırayla"),
+      not: zNote,
+    })
+    .strict();
 
-export type PlanInput = z.output<typeof PLAN_INPUT>;
+/** Modelin gördüğü plan: adımın adı araç listesindeki ad (gruptaki kartlar grubun adıyla) */
+export const PLAN_INPUT = planGirdisi(ARAC_ADLARI as [OpAracAdi, ...OpAracAdi[]]);
+
+/** Sunucunun ayrıştırdığı plan: kartın kendi adı da geçer. Saklanan adım hep kartın adını taşır, onayda bu şemayla yeniden okunur */
+export const PLAN_KAYDI = planGirdisi([...new Set<OpAracAdi>([...OP_NAMES, ...ARAC_ADLARI])] as [OpAracAdi, ...OpAracAdi[]]);
+
+export type PlanInput = z.output<typeof PLAN_KAYDI>;
 
 export const PLAN_SPEC = {
   name: PLAN_TOOL,
   label: "Çok adımlı plan kartı",
   title: "Birden çok işlemi tek kartta sırayla yap",
   description:
-    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; tek Onayla adımları sırayla uygular, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, personel_ise_giris) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
+    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; tek Onayla adımları sırayla uygular, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
 } as const;

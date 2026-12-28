@@ -13,7 +13,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 
 import { NAV_FOOTER, NAV_GROUPS } from "../src/components/panel/nav";
 import { OP_GUIDES, searchGuides } from "../src/lib/assistant/guides";
-import { OP_INPUTS, OP_NAMES, OP_SPECS, OP_TAIL, type OpName } from "../src/lib/assistant/op-specs";
+import { ARAC_ADLARI, OP_INPUTS, OP_NAMES, OP_SPECS, OP_TAIL, type OpName } from "../src/lib/assistant/op-specs";
 import { cardExpired, cardHistoryLine, isOpCard, OP_EFFECTS, OP_TTL_MS, type OpCard } from "../src/lib/assistant/ops";
 import { eventReader, historyForRequest, replyText, RESTORED_RUNNING, restoreCards, type AssistantEvent, type ChatMessage } from "../src/lib/assistant/protocol";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
@@ -55,7 +55,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 23);
+  assert.equal(OP_SPECS.length, 33);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -138,19 +138,22 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   // Uygulayıcının eylemleri: tam liste (yeni bir eylem eklenince bilerek güncellenir)
   assert.deepEqual(importedActions("src/server/assistant-ops/apply.ts"), {
     cari: ["saveSupplierPayment"],
+    // Faturası beklenen kasadan alım (T24): yazılan gideri silen undoCashOutInvoiceExpense ve dropCashOutInvoiceExpense yok
+    "cash-out-invoices": ["dismissCashOutInvoices", "writeCashOutInvoiceExpense"],
     "cash-outs": ["saveCashOut"],
     // Personel kartları (AS1-5): dar eylemler; saveStaff değil
     costs: ["endStaff", "hireStaff", "restoreStaffPay", "setStaffPay"],
     expenses: ["saveExpenseEntry"],
     ingredients: ["setIngredientEstimate", "updateIngredientPrice"],
-    invoices: ["restoreInvoicePayment", "setInvoicePayment"],
+    invoices: ["confirmInvoices", "restoreInvoicePayment", "setInvoiceCategory", "setInvoicePayment"],
     log: ["logActivity"],
     "menu-status": ["setSoldOut"],
     parasut: ["saveProductLink"],
     products: ["updateProductPrice"],
     // Reçete satırı (AS1-5): öneri ve geri çekme; reçeteyi doğrudan yazan saveRecipe değil
     "recipe-requests": ["proposeRecipeChanges", "withdrawRecipeChange"],
-    reminders: ["markReminderDone", "restoreReminder", "saveReminder", "setReminderActive"],
+    // T24: erteleme, vade ve sabit gider; hatırlatıcı silen deleteReminder ve ödemeyi geri alan undoRecentPaid yok
+    reminders: ["addFixedExpenseReminder", "markReminderDone", "postponeInvoice", "postponeReminder", "restoreReminder", "saveReminder", "setInvoiceDueDate", "setReminderActive"],
     // Ay bazlı ayar (AS1-6): Ayarlar'ın kaydı tek alanla ve kendi Geri al'ı
     settings: ["restoreSettingChanges", "saveSettings"],
     // Sayım satırı (AS1-6): ekranın kaydı tek kalemle
@@ -173,7 +176,7 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   assert.match(apply, /allocation: \{ mode: args\.mode, lines: \[\] \}/);
   assert.match(apply, /lines: \[\{ ingredientId: args\.ingredientId, qty: args\.qty, unit: args\.unit, factor: args\.factor, amount: null \}\]/);
   // Hatırlatıcı: tek dönem (through yok); geri al hiçbir kaydı silmez (removeId yok)
-  assert.match(apply, /markReminderDone\(args\.reminderId\);/);
+  assert.match(apply, /markReminderDone\(args\.reminderId, undefined, before\);/);
   // Sayım tek kalem, şubesi açıkça ve kartın gördüğü miktarla (eylemin bayatlığı); miktarsız (silen) satır yok
   assert.match(apply, /saveStockCounts\(args\.month, \[\{ ingredientId: args\.ingredientId, qty: args\.qty, base: before\.qty \}\], args\.branchId\)/);
   assert.match(apply, /saveStockCounts\(args\.month, \[\{ ingredientId: args\.ingredientId, qty: before\.qty, base: written \}\], args\.branchId\)/);
@@ -244,17 +247,18 @@ function ctx(over: Partial<OpToolContext> = {}): OpToolContext & { emitted: OpCa
 }
 
 test("araç: kart açar, Claude'a 'henüz hiçbir şey değişmedi' döner; bir yanıtta tek kart; personel açamaz; hata sayacı geri alır", async () => {
-  const calls: { name: OpName; input: unknown }[] = [];
+  const calls: { name: string; input: unknown }[] = [];
   const tools = opTools({
     plan: async (name, input) => {
       calls.push({ name, input });
       if ((input as { urun?: string }).urun === "Yok") throw new ToolInputError("Ürün bulunamadı");
-      return card({ tool: name });
+      return card({ tool: name as OpName });
     },
   });
+  // Gruptaki kartlar tek araçtır (T24): modelin gördüğü adlar ARAC_ADLARI
   assert.deepEqual(
     tools.map((t) => t.name),
-    OP_NAMES,
+    ARAC_ADLARI,
   );
   for (const t of tools) assert.ok(t.description.endsWith(OP_TAIL), t.name);
   const price = tools.find((t) => t.name === "urun_fiyati_degistir")!;
@@ -480,7 +484,7 @@ test("rehber: konular gerçek ekranlara gider; silme, toplu ve şifreli işler b
 test("istem ve rehber: her işlem aracı istemin kart listesinde; reçete ve personel rehberi asistanın kartını güvenli yol diye söyler", async () => {
   // İstemin kart araçları listesi bütün işlem araçlarını sayar (AS1-5'in dördü dahil); reçetede yalnız doğrudan kayıt riskli
   const list = SYSTEM_PROMPT.split("\n").find((l) => l.startsWith("- Onay kartı hazırlayan işlem araçları:")) ?? "";
-  for (const n of [...OP_NAMES, "cok_adimli_plan"]) assert.match(list, new RegExp(`[:,;] ${n}\\b`), n);
+  for (const n of [...ARAC_ADLARI, "cok_adimli_plan"]) assert.match(list, new RegExp(`[:,;] ${n}\\b`), n);
   assert.match(list, /personel_ucret_degistir \([^)]*'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor, kendin seçme\)/);
   assert.match(list, /yalnız kartta görünür, sana gelmez: tutarı sohbette yineleme/);
   const risky = SYSTEM_PROMPT.split("\n").find((l) => l.startsWith("- Yapamadığın ya da riskli bir işlem istenirse")) ?? "";
