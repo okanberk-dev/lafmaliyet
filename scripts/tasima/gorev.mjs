@@ -1825,10 +1825,13 @@ async function kipBak(is) {
     yaz(`Uygulanmış göç: ${x.n}, sonuncusu ${x.son}`);
   } else yaz("Göç kaydı yok (drizzle.__drizzle_migrations bulunamadı)");
   const tablolar = await o.sor(TABLO_SQL);
-  const satirlar = tablolar.length ? await o.sor(tablolar.map((x) => `select ${t(x.ad)} as ad, count(*)::text as n from only ${x.ad}`).join(" union all "), UZUN) : [];
+  // Okuyamadığımız tablo saymayı düşürmesin: aşağıda engel olarak adıyla sayılır
+  const kapali = new Set((await o.sor(`select format('%I.%I', n.nspname, c.relname) as ad from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and not (has_schema_privilege(n.oid, 'usage') and has_table_privilege(c.oid, 'select'))`)).map((x) => x.ad));
+  const okunan = tablolar.filter((x) => !kapali.has(x.ad));
+  const satirlar = okunan.length ? await o.sor(okunan.map((x) => `select ${t(x.ad)} as ad, count(*)::text as n from only ${x.ad}`).join(" union all "), UZUN) : [];
   const say = new Map(satirlar.map((x) => [x.ad, x.n]));
-  yaz(`Toplam ${tablolar.length} tablo, ${satirlar.reduce((a, x) => a + BigInt(x.n), 0n)} satır; en büyükleri:`);
-  for (const x of tablolar.slice(0, 12)) yaz(`  ${x.ad}: ${say.get(x.ad)} satır, ${boyut(x.boy)}`);
+  yaz(`Toplam ${tablolar.length} tablo${okunan.length < tablolar.length ? ` (${tablolar.length - okunan.length} tanesi okunamıyor)` : ""}, ${satirlar.reduce((a, x) => a + BigInt(x.n), 0n)} satır; en büyükleri:`);
+  for (const x of tablolar.slice(0, 12)) yaz(`  ${x.ad}: ${say.get(x.ad) ?? "?"} satır, ${boyut(x.boy)}`);
   const e = await engelleriBul(o, yeni);
   const { islem } = e;
   const ilerleme = islem.hedef === null || islem.hedef <= islem.yeniSayac ? 0n : islem.hedef - islem.yeniSayac;

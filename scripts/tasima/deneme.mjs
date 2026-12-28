@@ -157,7 +157,13 @@ async function eskiVeri(kap, surum, vt = GIZLI.eskiVt) {
 }
 
 const dogrudan = (kap, vt = GIZLI.eskiVt) => `postgres://${GIZLI.eskiRol}:${encodeURIComponent(GIZLI.eskiParola)}@${ipsi(kap)}:5432/${vt}?sslmode=disable`;
-const eskiSql = (kap, vt) => postgres(dogrudan(kap, vt), { max: 1, onnotice: () => {}, idle_timeout: 2 });
+const eskiSql = (kap, vt, ek) => postgres(dogrudan(kap, vt), { max: 1, onnotice: () => {}, idle_timeout: 2, ...ek });
+/** Dondurmayı atlayan biri: ayarı kendi oturumunda açar, bağlantısı açık kalır */
+const atlayanAc = async (eski) => {
+  const s = eskiSql(eski, undefined, { idle_timeout: 0 });
+  await s.unsafe("set default_transaction_read_only = off");
+  return s;
+};
 
 /** Görevin kendisi, sunucudaki gibi ayrı kapsayıcıda; çıktısı saklanır */
 class Is {
@@ -401,15 +407,14 @@ async function tam(surum, imajAdi, eski, kablo) {
   const temizDurum = await is.calistir("durum");
   dogru("durum: son'dan beri eskisine yazılmadığını söylüyor", /DONUK.*`son`dan beri hiçbir şey yazılmamış/.test(temizDurum.son), temizDurum.cikti);
   // Dondurmayı atlayan bir yazma (havuzlu adresle bağlanan eski sürüm): sessiz kalmaz, yeri söylenir
-  const atlayan = eskiSql(eski);
-  await atlayan.unsafe("set default_transaction_read_only = off");
+  const atlayan = await atlayanAc(eski);
   await atlayan.unsafe(`insert into public."Panel Dışı Tablo" ("değer") values ('dondurmayı atladı')`);
   const kirliDurum = await is.calistir("durum");
   dogru("durum: son'dan sonra eskisine yazılanı tablosuyla söylüyor", /DİKKAT: ama `son`dan sonra ona YAZILMIŞ/.test(kirliDurum.son) && /sonradan yazılmış: tablo .*Panel Dışı Tablo/.test(kirliDurum.cikti), kirliDurum.cikti);
   await atlayan.unsafe(`delete from public."Panel Dışı Tablo" where "değer" = 'dondurmayı atladı'`);
   await atlayan.end();
   const silinmisDurum = await is.calistir("durum");
-  dogru("durum: o yazı silinince yine temiz", /`son`dan beri hiçbir şey yazılmamış/.test(silinmisDurum.son), silinmisDurum.cikti);
+  dogru("durum: o yazı silinse de alınmış numarası iz bırakır, yalnız o söylenir", /YAZILMIŞ \(1 yerde/.test(silinmisDurum.son) && /sonradan yazılmış: sayaç .*Panel Dışı Tablo/.test(silinmisDurum.cikti), silinmisDurum.cikti);
   dogru("işlem sayacı eskisinin ötesinde", BigInt(is.bakim("select pg_snapshot_xmax(pg_current_snapshot())")) > BigInt(icinden(eski, "bulut_yonetici", GIZLI.eskiVt, "select pg_snapshot_xmax(pg_current_snapshot())")));
   const ayar = docker("exec", is.yeni, "psql", "-h", "127.0.0.1", "-U", "panel", "-d", "panel", "-Atc", `select current_setting('TimeZone') || '|' || current_setting('DateStyle') || '|' || current_setting('search_path') || '|' || current_setting('panel.ornek') || '|' || shobj_description(oid, 'pg_database') from pg_database where datname = 'panel'`);
   dogru("veritabanı ve rol ayarları, açıklama taşındı", ayar === `GMT|ISO, DMY|"Ek Şema", "$user", public|değer 'tek' "çift" \\ ters|Panelin 'eski' veritabanı`, ayar);
@@ -727,20 +732,20 @@ async function sinirda(surum, imajAdi, eski, kablo) {
   donem(onceki);
 
   // Başka sıralamayla kurulmuş eski veritabanı
-  const komsuAdres = (ek) => ({ ESKI_ADRES_MUHURLU: gorev.muhurle(is.acik, "eski-adres", `postgresql://${GIZLI.eskiRol}:${encodeURIComponent(GIZLI.eskiParola)}@${ESKI_SUNUCU}:${kablo.port}/${GIZLI.eskiVt}${ek}?sslmode=require`) });
-  icinden(eski, "bulut_yonetici", "postgres", `create database "${GIZLI.eskiVt}_tr" owner "${GIZLI.eskiRol}" template template0 locale_provider icu icu_locale 'tr-TR'`);
-  const turkce = await is.calistir("bak", komsuAdres("_tr"));
+  const komsuAdres = (vt) => ({ ESKI_ADRES_MUHURLU: gorev.muhurle(is.acik, "eski-adres", `postgresql://${GIZLI.eskiRol}:${encodeURIComponent(GIZLI.eskiParola)}@${ESKI_SUNUCU}:${kablo.port}/${vt}?sslmode=require`) });
+  icinden(eski, "bulut_yonetici", "postgres", `create database "komsu_tr" owner "${GIZLI.eskiRol}" template template0 locale_provider icu icu_locale 'tr-TR'`);
+  const turkce = await is.calistir("bak", komsuAdres("komsu_tr"));
   dogru("bak: sıralaması C olmayan veritabanında uyarır ve engel sayar", turkce.kod === 1 && /UYARI.*tr-TR/.test(turkce.cikti) && /İki sunucuda farklı: .*metin sıralaması/.test(turkce.son), turkce.cikti);
-  const kabul = await is.calistir("bak", { ...komsuAdres("_tr"), YEREL_FARKI: "kabul" });
+  const kabul = await is.calistir("bak", { ...komsuAdres("komsu_tr"), YEREL_FARKI: "kabul" });
   dogru("YEREL_FARKI=kabul: sıralama engel değil, not", /not: İki sunucuda farklı: .*metin sıralaması\. YEREL_FARKI=kabul ile bilerek geçildi/.test(kabul.cikti) && !/İki sunucuda/.test(kabul.son), kabul.cikti);
 
   // Yanlış adres: boş ya da başka uygulamanın veritabanı kusursuz kopyalanır, panel boş açılırdı
-  icinden(eski, "bulut_yonetici", "postgres", `create database "${GIZLI.eskiVt}_baska" owner "${GIZLI.eskiRol}"`);
+  icinden(eski, "bulut_yonetici", "postgres", `create database "komsu_baska" owner "${GIZLI.eskiRol}"`);
   for (const [ne, sql] of [["boş", "select 1"], ["başka uygulamanın", "create table musteriler as select g as id from generate_series(1, 50) g"], ["panelin ama boş", "create schema drizzle; create table drizzle.__drizzle_migrations as select 1 as id, 1700000000000 as created_at; create table users as select 1 as id; create table branches as select 1 as id; create table ingredients (id int)"]]) {
-    icinden(eski, GIZLI.eskiRol, `${GIZLI.eskiVt}_baska`, sql, "-h", "127.0.0.1", "sahip");
+    icinden(eski, GIZLI.eskiRol, "komsu_baska", sql, "-h", "127.0.0.1", "sahip");
     for (const kip of ["bak", "prova", "son"]) {
-      const r = await is.calistir(kip, komsuAdres("_baska"));
-      const acik = icinden(eski, GIZLI.eskiRol, `${GIZLI.eskiVt}_baska`, "show default_transaction_read_only", "-h", "127.0.0.1", "sahip") === "off";
+      const r = await is.calistir(kip, komsuAdres("komsu_baska"));
+      const acik = icinden(eski, GIZLI.eskiRol, "komsu_baska", "show default_transaction_read_only", "-h", "127.0.0.1", "sahip") === "off";
       dogru(`${ne} veritabanı, ${kip}: panelin değil der, dondurmaz, işaret koymaz`, r.kod === 1 && /panelin dolu veritabanı değil/.test(r.son) && acik && is.bakim("select count(*) from tasima.kayit where kip = 'son' and sonuc = 'tamam'") === "0", r.cikti);
     }
   }
@@ -765,6 +770,15 @@ async function sinirda(surum, imajAdi, eski, kablo) {
   dogru("prova sürerken eskisine tablo eklendi: eksik der", p.kod === 1 && /arada_gelen/.test(p.son), p.cikti);
   await s.unsafe("drop table public.arada_gelen");
   await s.end();
+
+  // Dondurmayı atlayan tek yazma, bağlantısı açık kalıyor: sunucunun yazma sayacı onu 10 saniyeye kadar geç işler, son yine de görmeli
+  const a = is.baslat("son");
+  await a.gor(/donduruldu/);
+  const atlayan = await atlayanAc(eski);
+  await atlayan.unsafe(`insert into public."Panel Dışı Tablo" ("değer") values ('kopya sürerken')`);
+  await a.bitti;
+  dogru("son sürerken dondurmayı atlayan tek yazma: EKSİK der, işaret koymaz, eskisini açar", a.kod === 1 && /^EKSİK: /.test(a.son) && is.bakim("select count(*) from tasima.kayit where kip = 'son' and sonuc = 'tamam'") === "0" && (await eskiYazilir(eski)), a.cikti);
+  await atlayan.end();
   sizintiDenetle(is, { komsu: true });
 }
 
