@@ -183,13 +183,16 @@ test("sayım sürerken çıkan mal: bölümler kasanın bildirdiği miktarı aş
   assert.deepEqual(say(2, [], [st(10, 4, 0)], { sifir: true }), [[10, -2]]);
 });
 
-test("sayım: sıfırlanan üründen bitişten sonra belgeyle çıkan mal bitişteki tek bölümünden düşülür; birden çok bölümde Bölümsüz'de kalır", () => {
+test("sayım: sıfırlanan üründen bitişten sonra belgeyle çıkan mal çıktığı bölümde bırakılır; çıktığı bölüm yazılı değilse Bölümsüz'de kalır", () => {
   // 10 kayıtlıydı, bitişten sonra 4 çıktı, 6 geldi: rafta sonradan gelen 6
   const kalanla = (kalan: number | undefined, stok: BolumStogu[]) => kisa(belgeBolumHareketleri({ yon: "sayim", sayilan: [], sifirlanan: [{ urunId: 1, t: an, kalan }], okutmalar: [], stok }));
-  assert.deepEqual(kalanla(4, [st(10, 12, 10)]), [[10, -6]]);
-  assert.deepEqual(kalanla(undefined, [st(10, 12, 10)]), [[10, -10]]);
-  assert.deepEqual(kalanla(4, [st(10, 12, 10), st(11, 3, 0)]), [[10, -6]], "sonradan mal gelen bölüm");
-  assert.deepEqual(kalanla(4, [st(10, 6, 6), st(11, 0, 4)]), [[10, -6]], "iki bölümdeydi");
+  const cikti = (x: BolumStogu, cikan: number): BolumStogu => ({ ...x, cikan });
+  assert.deepEqual(kalanla(4, [cikti(st(10, 12, 10), 4)]), [[10, -6]]);
+  assert.deepEqual(kalanla(undefined, [cikti(st(10, 12, 10), 4)]), [[10, -10]]);
+  assert.deepEqual(kalanla(4, [cikti(st(10, 12, 10), 4), st(11, 3, 0)]), [[10, -6]], "sonradan mal gelen bölüm");
+  assert.deepEqual(kalanla(4, [st(10, 6, 6), cikti(st(11, 6, 4), 4)]), [[10, -6]], "iki bölümdeydi, ikincisinden çıktı");
+  assert.deepEqual(kalanla(4, [cikti(st(10, 12, 6), 4)]), [[10, -2]], "kalanı Bölümsüz'deydi, çıkan bölümden çıktı");
+  assert.deepEqual(kalanla(4, [st(10, 6, 6), st(11, 6, 0)]), [[10, -6]], "Bölümsüz'den çıktı: bölümde olmayan mal görünmez");
 });
 
 test("sayım: sıfırlanan ürün bitiş anındaki stoğunu kaybeder, sonrası kalır; sayılan ürün ikinci kez işlenmez; tarih satırınki", () => {

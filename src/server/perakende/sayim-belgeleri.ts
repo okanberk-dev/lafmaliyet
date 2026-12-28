@@ -41,27 +41,23 @@ const yerinMallari = (b: Belge) => sql`
  * Onayla stoğa yazılacak satırlar, ilk okutmalarından sonra bu yere giren ya da buradan çıkan belgeleriyle; belgesi ve yanıtı olmayan
  * satır yoktur. Kodu ortak üründe kasanın farkı iki ürünündür, satırı değiştirilmez.
  *
- * Bölümlere ayrılmış deponun tam sayımında, okutmasında bölüm yazan ürünün son okutmasına kadarki belgelerine tam-sayim.ts bakmıştır:
- * ondan sonrakiler sorulur. Gelen malın hepsi, ürünün bulunmadığı ve belgeden önce gezilmiş bölümlere yazılmışsa sorulmaz: o bölümde
- * olsaydı okutulurdu, sayımdan sonra gelmiştir
+ * Bölümlere ayrılmış deponun tam sayımında tam-sayim.ts'in sayımın dışında bıraktığı ürün sorulmaz. Gelen malın hepsi, ürünün bulunmadığı ve belgeden önce gezilmiş bölümlere yazılmışsa sorulmaz: o bölümde olsaydı okutulurdu, sayımdan sonra gelmiştir.
+ * Ürünün bölümsüz okutması varsa bu söylenemez, sorulur. Sorulmayan belge de kasada sayılanın üstüne işler (`sorulmayan`)
  */
 async function satirlariOku(db: Exec, b: Belge): Promise<Satir[]> {
   const ayrilir = await sayimdaAyrilir(db, b);
   const okutma = sql`from magaza_stok_okutmalari o where o.belge_id = ${b.id} and ${canli}`;
+  const urunun = sql`${okutma} and o.urun_id = r.urun_id`;
+  const sorulur = ayrilir
+    ? sql`not (x.adet > 0 and not exists (select 1 ${urunun} and o.bolum_id is null) and x.adet = (
+        select coalesce(sum(o.adet), 0) from magaza_stok_okutmalari o join magaza_depo_bolumleri d on d.id = o.bolum_id and d.depo_id = ${b.depoId}
+        where o.belge_id = x.id and o.urun_id = r.urun_id and ${canli} and o.bolum_id in (select o.bolum_id ${okutma} group by 1 having min(o.zaman) < x.an)
+          and o.bolum_id not in (select o.bolum_id ${urunun} and o.bolum_id is not null)))`
+    : sql`true`;
   const rows = (await db.execute(sql`
-    select r.urun_id, u.ad, r.sayilan, coalesce((r.bolum_hesabi->>'beklenen')::int, r.beklenen) kasa, r.bolum_hesabi->'belgeler' yanitlar, x.id belge, x.tur, ${ms(sql`x.an`)} an, x.adet, x.bekliyor
+    select r.urun_id, u.ad, r.sayilan, coalesce((r.bolum_hesabi->>'beklenen')::int, r.beklenen) kasa, r.bolum_hesabi->'belgeler' yanitlar, x.id belge, x.tur, ${ms(sql`x.an`)} an, x.adet, x.bekliyor, ${sorulur} sorulur
     from magaza_stok_belge_satirlari r join perakende_urunler u on u.id = r.urun_id
       left join (${yerinMallari(b)}) x on x.urun_id = r.urun_id and x.an > coalesce(r.ilk_okutma, r.son_okutma)
-      ${
-        ayrilir
-          ? sql`and (x.an > r.son_okutma or not exists (select 1 ${okutma} and o.urun_id = r.urun_id and o.bolum_id is not null))
-        and not (x.adet > 0 and x.adet = (
-          select coalesce(sum(o.adet), 0) from magaza_stok_okutmalari o join magaza_depo_bolumleri d on d.id = o.bolum_id and d.depo_id = ${b.depoId}
-          where o.belge_id = x.id and o.urun_id = r.urun_id and ${canli} and o.bolum_id in (select o.bolum_id ${okutma} group by 1 having min(o.zaman) < x.an)
-            and o.bolum_id not in (select o.bolum_id ${okutma} and o.urun_id = r.urun_id and o.bolum_id is not null)
-        ))`
-          : sql``
-      }
     where r.belge_id = ${b.id} and not r.sayilmadi and not r.kasada_yok and r.karar is distinct from 'ret' and (r.fark is not null or r.bolum_hesabi is not null) and (x.id is not null or r.bolum_hesabi is not null)
     order by r.urun_id, x.an, x.id`)) as unknown as {
     urun_id: number;
@@ -74,15 +70,20 @@ async function satirlariOku(db: Exec, b: Belge): Promise<Satir[]> {
     an: number;
     adet: number;
     bekliyor: boolean | null;
+    sorulur: boolean;
   }[];
   if (!rows.length) return [];
   const ortak = await subeninOrtakKodlulari(db, b.branchId);
   const out = new Map<number, Satir>();
+  const sorulmayan = new Map<number, number>();
+  for (const x of rows) if (x.belge !== null && !x.sorulur) sorulmayan.set(x.urun_id, (sorulmayan.get(x.urun_id) ?? 0) + x.adet);
   for (const x of rows) {
-    if (ortak.has(x.urun_id) && !x.yanitlar) continue;
+    if ((ortak.has(x.urun_id) || (x.belge !== null && !x.sorulur)) && !x.yanitlar) continue;
     let r = out.get(x.urun_id);
     if (!r) out.set(x.urun_id, (r = { urunId: x.urun_id, sayilan: x.sayilan, kasa: x.kasa, yazili: x.yanitlar ?? [], bugunku: [] }));
-    if (x.belge !== null && !ortak.has(x.urun_id)) r.bugunku.push({ urunId: x.urun_id, ad: x.ad, sayilan: x.sayilan, yanitlar: r.yazili, belge: x.belge, tur: x.tur, an: Number(x.an), adet: x.adet, bekliyor: x.bekliyor === true });
+    if (x.belge === null || !x.sorulur || ortak.has(x.urun_id)) continue;
+    const s0 = sorulmayan.get(x.urun_id);
+    r.bugunku.push({ urunId: x.urun_id, ad: x.ad, sayilan: x.sayilan, yanitlar: r.yazili, belge: x.belge, tur: x.tur, an: Number(x.an), adet: x.adet, bekliyor: x.bekliyor === true, ...(s0 ? { sorulmayan: s0 } : {}) });
   }
   return [...out.values()];
 }

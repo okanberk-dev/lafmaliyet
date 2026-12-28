@@ -237,6 +237,17 @@ test("sorunun satırı: sayımın dışında kalacak ürün rakam yerine bunu s�
   assert.equal(en("Towel", { ad: "", ...o }, true), "Towel: counted 2, arrived 10. Yes leaves this product out of the count: the count doesn't change its stock. No leaves 12.");
   assert.equal(tr("Havlu", { ad: "", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30, degisebilir: true }, false), "Havlu: sayılan 30, çıkan 18. Evet derseniz 12, Hayır derseniz 30 kalır. Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir.");
   assert.equal(en("Towel", { ad: "", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30 }, false), "Towel: counted 30, left 18. Yes leaves 12, No leaves 30.");
+  const oteki = { ad: "", sayilan: 5, adet: 4, icindeyse: 11, disindaysa: 15, sorulmayan: 10 };
+  assert.equal(tr("Havlu", oteki, false), "Havlu: sayılan 5, çıkan 4. Evet derseniz 11, Hayır derseniz 15 kalır. Okutulduktan sonra başka belgeyle gelen 10 adet de bu hesabın içinde.");
+  assert.equal(en("Towel", { ...oteki, sorulmayan: -3 }, false), "Towel: counted 5, left 4. Yes leaves 11, No leaves 15. This includes 3 that left with another document after scanning.");
+});
+
+test("yanıtın açıklaması: o yanıtla sayımın dışında kalacak ürün varken 'sayılan adet olduğu gibi kalır' tek başına yazmaz", async () => {
+  const soru = (urun: number, evet: number) => ({ sonraki: [{ id: 8, tur: "mal_kabul", giris: true, urun, adet: 10, an: AN, icinde: null, disarida: { evet, hayir: 0 }, ornekler: [{ ad: "Towel", sayilan: 3, adet: 10, icindeyse: null, disindaysa: 13 }] }] }) as OnayNoktalari;
+  const tek = yaziOf(await kart("tr", soru(1, 1)));
+  assert.ok(tek.includes("Bu ürün sayımın dışında kalır, sayım stoğunu değiştirmez.") && !tek.includes("Sayılan adet olduğu gibi kalır."));
+  const cok = yaziOf(await kart("en", soru(3, 1)));
+  assert.ok(cok.includes("The counted figure stays as it is. 1 product will be left out of the count: the count doesn't change its stock."), cok);
 });
 
 test("metinler: adet ve ürün sayısı binlik ayracıyla; Sıfırla hiçbir cümlede önerilmez", () => {

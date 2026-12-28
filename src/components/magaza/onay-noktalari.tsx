@@ -168,6 +168,7 @@ function BelgeSorusu({ x, dil, yerel, yanit, kapali, hata, yanitla }: { x: Sonra
   const sm = m[x.giris ? "giris" : "cikis"];
   const fazla = x.urun - x.ornekler.length;
   const kasada = !!kasayiBekleyen([{ ...x, icinde: yanit }]);
+  const aciklama = (genel: string, disarida = 0) => (disarida ? [...(disarida < x.urun ? [genel] : []), m.disarida(disarida, x.urun)].join(" ") : genel);
   const secenek = (icinde: boolean, ad: string, aciklama: string) => (
     <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
       <input type="radio" name={`sonraki-belge-${x.id}`} checked={yanit === icinde} aria-disabled={kapali || undefined} onChange={() => (kapali ? undefined : yanitla(icinde))} className="mt-1 size-5 accent-[var(--color-accent)]" data-belge-yaniti={`${x.id}:${icinde ? "evet" : "hayir"}`} />
@@ -193,8 +194,8 @@ function BelgeSorusu({ x, dil, yerel, yanit, kapali, hata, yanitla }: { x: Sonra
       </Link>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-medium">{m.soru}</legend>
-        {secenek(true, sm.evet, sm.evetAciklama)}
-        {secenek(false, sm.hayir, sm.hayirAciklama)}
+        {secenek(true, sm.evet, aciklama(sm.evetAciklama, x.disarida?.evet))}
+        {secenek(false, sm.hayir, aciklama(sm.hayirAciklama, x.disarida?.hayir))}
       </fieldset>
       {hata}
       {kasada ? (
