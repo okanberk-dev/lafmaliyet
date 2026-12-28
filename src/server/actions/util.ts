@@ -45,6 +45,20 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>>
   }
 }
 
+/** `kesin`: kural reddetti, hiçbir şey yazılmadı; değilse (bağlantı, sunucu hatası) sonuç bilinmiyor */
+export async function kesinSonuc<T>(is: () => Promise<T>): Promise<ActionResult<T> & { kesin?: boolean }> {
+  let kesin = false;
+  const r = await attempt(async () => {
+    try {
+      return await is();
+    } catch (e) {
+      kesin = e instanceof UserError;
+      throw e;
+    }
+  });
+  return r.ok ? r : { ...r, kesin };
+}
+
 /** Düşen eylemin dili; dil okunamazsa (oturum da okunamıyordur) ileti Türkçe kalır, asıl hatanın yerine geçmez */
 async function eylemDili(): Promise<Dil> {
   try {

@@ -1144,7 +1144,8 @@ export async function sayimBolumAdlari(db: Exec, belgeler: readonly BolumleriOla
 
 /**
  * Bölümlerde sayılan adet, belge başına. Yalnız yetkilinin yanıtına konur, kapısı çağırandadır (kör sayım). Adet okutmaların
- * netidir; önceki sayımların toplamasında okutma yoktur, satırların hesabından gelir. Katalogda olmayan barkod sayılmaz: stoğa girmez
+ * netidir; önceki sayımların toplamasında okutma yoktur, satırların hesabından gelir. Katalogda olmayan barkod ve sayımdan çıkarılan
+ * ürün girmez: stoğa yazılmazlar
  */
 export async function sayimBolumAdetleri(db: Exec, belgeler: readonly BolumleriOlan[]): Promise<Map<number, (BolumAdedi & { id: number })[]>> {
   const bolumler = await sayimBolumleriOf(db, belgeler);
@@ -1152,12 +1153,13 @@ export async function sayimBolumAdetleri(db: Exec, belgeler: readonly BolumleriO
   const toplama = new Set(belgeler.flatMap((b) => (b.sayimBolumleri?.toplanan ? [b.id] : [])));
   const rows = (await db.execute(sql`
     select belge, bolum, sum(n)::bigint adet from (
-      select o.belge_id belge, o.bolum_id bolum, sum(o.adet) n from magaza_stok_okutmalari o
+      select o.belge_id belge, o.bolum_id bolum, sum(o.adet) n from magaza_stok_okutmalari o join magaza_stok_belgeleri b on b.id = o.belge_id
       where o.belge_id = any(${dizi([...bolumler.keys()].filter((id) => !toplama.has(id)))}::int[]) and o.bolum_id is not null and o.urun_id is not null
+        and not coalesce(b.sayim_bolumleri->'cikarilan' @> to_jsonb(o.urun_id), false)
       group by o.belge_id, o.bolum_id, o.urun_id
       union all
       select r.belge_id, (x->>'id')::int, (x->>'sayilan')::numeric from magaza_stok_belge_satirlari r, jsonb_array_elements(r.bolum_hesabi->'bolumler') x
-      where r.belge_id = any(${dizi([...toplama])}::int[])
+      where r.belge_id = any(${dizi([...toplama])}::int[]) and r.karar is distinct from 'ret'
     ) t where n > 0 group by 1, 2`)) as unknown as { belge: number; bolum: number; adet: string | number }[];
   const adetler = new Map(rows.map((r) => [`${r.belge}:${r.bolum}`, Number(r.adet)]));
   return new Map([...bolumler].map(([belge, l]) => [belge, l.map(({ id, ad, durum }) => ({ id, ad, adet: durum === "sayilmadi" ? null : (adetler.get(`${belge}:${id}`) ?? 0) }))]));

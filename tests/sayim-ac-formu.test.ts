@@ -15,7 +15,7 @@ import { before, beforeEach, test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import type { ComponentProps, Context, ReactElement } from "react";
 
-import { BOLUM_COK } from "../src/lib/perakende/depo-bolumu";
+import { BOLUM_BU_ARADA, BOLUM_COK } from "../src/lib/perakende/depo-bolumu";
 import type { SayilacakBolum } from "../src/lib/perakende/sayim-acma";
 
 import { sahne, yazi, type Sahne } from "./helpers/kanca-sahnesi";
@@ -28,9 +28,9 @@ type S = Sahne<Props>;
 let SayimAcFormu: Form;
 
 const acilan: unknown[] = [];
-const eklenen: unknown[] = [];
 const gidilen: string[] = [];
-let ekleSonucu: { ok: true } | { ok: false; no: number; error: string } = { ok: true };
+let yenilenen = 0;
+let acmaSonucu: { ok: false; kod: string; metin: string } | null = null;
 const cihaz = new Map<string, string>();
 
 const bolum = (id: number, ad: string, an: number | null = null, arsiv?: true): SayilacakBolum => ({ id, ad, an, gun: an === null ? null : "24 Dec", ...(arsiv ? { arsiv } : {}) });
@@ -40,26 +40,24 @@ before(async () => {
   const src = (p: string) => join(__dirname, "..", "src", p);
   const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
   sahte(require.resolve("server-only"), {});
-  sahte(src("server/actions/magaza-sayim.ts"), { magazaSayimiAc: async (_s: string, g: unknown) => (acilan.push(g), { ok: true, id: 77 }) });
-  sahte(src("server/actions/magaza-depo-bolumu.ts"), {
-    magazaBolumuEkle: async (_s: string, yer: number | null, ad: string) => {
-      eklenen.push([yer, ad]);
-      const no = Number(/\d+/.exec(ad)?.[0] ?? 0);
-      return !ekleSonucu.ok && no === ekleSonucu.no ? { ok: false, error: ekleSonucu.error } : { ok: true, data: { id: 90 + no, ad, durum: "eklendi" } };
+  sahte(src("server/actions/magaza-sayim.ts"), {
+    magazaSayimiAc: async (_s: string, g: { bolumler?: number[]; yeni?: number[] }) => {
+      acilan.push(g);
+      return acmaSonucu ?? { ok: true, id: 77, ...(g.yeni ? { bolumler: [...(g.bolumler ?? []), ...g.yeni.map((n) => 90 + n)] } : {}) };
     },
   });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => cihaz.get(k) ?? null, setItem: (k: string, v: string) => void cihaz.set(k, v), removeItem: (k: string) => void cihaz.delete(k) } });
   ({ SayimAcFormu } = await import("../src/components/magaza/sayim-ac-formu"));
 });
 beforeEach(() => {
-  [acilan, eklenen, gidilen].forEach((l) => (l.length = 0));
-  ekleSonucu = { ok: true };
+  [acilan, gidilen].forEach((l) => (l.length = 0));
+  [acmaSonucu, yenilenen] = [null, 0];
   cihaz.clear();
 });
 
 const ac = (p: Partial<Props> = {}): S =>
   sahne<Props>(SayimAcFormu, { sube: "nairobi", dil: "en", kategoriler: [], acilisSecilebilir: false, acilisBekleniyor: false, ...p } as Props, {
-    baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { push: (y: string) => gidilen.push(y) }]]),
+    baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { push: (y: string) => gidilen.push(y), refresh: () => void yenilenen++ }]]),
   });
 const isaretli = (s: S, ad: string): Oge[] => s.bul((e) => ad in e.props);
 const var_ = (s: S, ad: string) => isaretli(s, ad).length > 0;
@@ -111,23 +109,19 @@ test("bölümü olmayan yerde bölüm sayımı seçili, ilk üç bölüm hazır:
   assert.equal(yazi(isaretli(s, "data-sayilacak-bolumler")[0]), "Section 1Section 2Section 3");
   assert.equal(yaziKutusu(s).length, 0, "ad yazılacak kutu yok");
   await gonder(s);
-  assert.deepEqual([acilan, eklenen], [[], []], "bölüm seçilmeden ne sayım açılır ne bölüm kaydedilir");
+  assert.deepEqual(acilan, [], "bölüm seçilmeden sayım açılmaz");
   assert.equal(hataYazisi(s), "Choose at least one section to count");
   numaraSec(s, 3);
   numaraSec(s, 2);
   numaraSec(s, 3);
   assert.deepEqual(hazirlar(s), [[1, false], [2, true], [3, false]]);
-  assert.deepEqual(eklenen, [], "seçmek kaydetmez");
+  assert.deepEqual(acilan, [], "seçmek kaydetmez");
   await gonder(s);
-  assert.deepEqual(eklenen, [[null, "Section 2"]]);
-  assert.deepEqual(acilan, [{ kapsam: "bolum", bolumler: [92] }]);
+  assert.deepEqual(acilan, [{ kapsam: "bolum", yeni: [2] }], "yalnız seçilen gider; adını sunucu verir");
   assert.deepEqual(JSON.parse(cihaz.get("asilpos.bolum.son:nairobi")!), [92]);
 
   const tr = ac({ dil: "tr" });
   assert.equal(yazi(isaretli(tr, "data-sayilacak-bolumler")[0]), "1. bölüm2. bölüm3. bölüm");
-  numaraSec(tr, 1);
-  await gonder(tr);
-  assert.deepEqual(eklenen.at(-1), [null, "1. bölüm"]);
 });
 
 test("hazır üçü de seçilince sıradaki numara eklenebilir; bölümü olan yerde tek düğme, her basışta bir sonraki numara", async () => {
@@ -138,7 +132,7 @@ test("hazır üçü de seçilince sıradaki numara eklenebilir; bölümü olan y
   yeniEkle(s);
   assert.deepEqual(hazirlar(s).at(-1), [4, true]);
   await gonder(s);
-  assert.deepEqual(acilan, [{ kapsam: "bolum", bolumler: [91, 92, 93, 94] }], "okutma ekranında numara sırası");
+  assert.deepEqual(acilan, [{ kapsam: "bolum", yeni: [1, 2, 3, 4] }], "okutma ekranında numara sırası");
 
   // Arşivdeki "2. bölüm" ve adı değişmiş üçüncü bölüm numarasını korur
   const v = ac({ dil: "tr", bolumler: { magaza: [bolum(1, "1. bölüm", 200), bolum(2, "2. bölüm", null, true), bolum(3, "Vitrin")] }, numaralar: { magaza: { dolu: [1, 2, 3], ayrilan: [] } } });
@@ -149,9 +143,8 @@ test("hazır üçü de seçilince sıradaki numara eklenebilir; bölümü olan y
   numaraSec(v, 5);
   isaretle(v, 1);
   assert.deepEqual([hazirlar(v), yazi(ekleDugmesi(v))], [[[4, true], [5, false]], "Yeni bölüm ekle: 6. bölüm"]);
-  eklenen.length = 0;
   await gonder(v);
-  assert.deepEqual([eklenen, acilan.at(-1)], [[[null, "4. bölüm"]], { kapsam: "bolum", bolumler: [1, 94] }]);
+  assert.deepEqual(acilan.at(-1), { kapsam: "bolum", bolumler: [1], yeni: [4] });
 });
 
 test("toplanmamış eski sayımlara ayrılan numara önerilmez, nedeni yazar; yetkiliye toplama ekranının bağlantısı", () => {
@@ -168,22 +161,31 @@ test("toplanmamış eski sayımlara ayrılan numara önerilmez, nedeni yazar; ye
   assert.equal(isaretli(y, "data-sayimlari-topla")[0].props.href, "/panel/magaza/sayim/topla?yer=magaza");
 });
 
-test("bölüm kaydedilemezse sayım açılmaz, nedeni yazar, seçim kalır; yeniden denenebilir", async () => {
+test("sayım açılamazsa nedeni yazar, seçim kalır; yeniden denenebilir", async () => {
   const s = ac({ bolumler: { magaza: MAGAZA } });
   isaretle(s, 1);
   yeniEkle(s);
-  ekleSonucu = { ok: false, no: 1, error: BOLUM_COK };
+  acmaSonucu = { ok: false, kod: "genel", metin: BOLUM_COK };
   await gonder(s);
-  assert.deepEqual(acilan, []);
+  assert.deepEqual(gidilen, []);
   assert.match(hataYazisi(s), /200/);
   assert.deepEqual([seciliOlan(s), hazirlar(s)], [[1], [[1, true]]]);
-  ekleSonucu = { ok: true };
+  acmaSonucu = null;
   await gonder(s);
-  assert.deepEqual(acilan, [{ kapsam: "bolum", bolumler: [1, 91] }]);
+  assert.deepEqual([acilan.at(-1), yenilenen], [{ kapsam: "bolum", bolumler: [1], yeni: [1] }, 0]);
   kapsamSec(s, "tam");
-  eklenen.length = 0;
   await gonder(s);
-  assert.deepEqual([eklenen, acilan.at(-1)], [[], { kapsam: "tam", acilis: false }], "bölüm sayımı değilse bölüm kaydedilmez");
+  assert.deepEqual(acilan.at(-1), { kapsam: "tam", acilis: false }, "bölüm sayımı değilse yeni bölüm gitmez");
+});
+
+test("seçilen yeni bölümü form açıkken başkası açtıysa: söylenir, liste yenilenir, bölüm yeniden seçilir", async () => {
+  const s = ac();
+  numaraSec(s, 1);
+  acmaSonucu = { ok: false, kod: "bolum_bu_arada", metin: BOLUM_BU_ARADA };
+  await gonder(s);
+  assert.deepEqual([hataYazisi(s), yenilenen, gidilen], ["The new section you chose has just been added: check the list and choose again", 1, []]);
+  s.ciz({ bolumler: { magaza: [bolum(91, "Section 1", 300)] }, numaralar: { magaza: { dolu: [1], ayrilan: [] } } });
+  assert.deepEqual([sira(s), seciliOlan(s), hazirlar(s), yazi(ekleDugmesi(s))], [[91], [], [], "Add new section: Section 2"], "başkasının saydığı bölüm kendiliğinden seçilmez");
 });
 
 test("yer: depo seçilince onun bölümleri, işaretler karışmaz; yer kendiliğinden değişmez", async () => {
@@ -208,7 +210,7 @@ test("yer: depo seçilince onun bölümleri, işaretler karışmaz; yer kendili�
   yerSec(s, "6");
   assert.deepEqual(hazirlar(s), [[1, true], [2, false], [3, false]]);
   await gonder(s);
-  assert.deepEqual([eklenen, acilan.at(-1)], [[[6, "Section 1"]], { kapsam: "bolum", bolumler: [91], depo: 6 }]);
+  assert.deepEqual(acilan.at(-1), { kapsam: "bolum", yeni: [1], depo: 6 });
 
   const yalnizDepo = ac({ depolar, bolumler: { 5: [bolum(21, "Shelf A")] } });
   assert.deepEqual([kapsam(yalnizDepo), yer(yalnizDepo)!.value, hazirlar(yalnizDepo).length], ["bolum", "", 3], "yer kendiliğinden depo olmaz");

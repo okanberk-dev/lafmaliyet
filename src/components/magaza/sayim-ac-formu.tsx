@@ -22,7 +22,6 @@ import type { KategoriDugumu } from "@/lib/perakende/sayim-sozluk";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
-import { magazaBolumuEkle } from "@/server/actions/magaza-depo-bolumu";
 import { magazaSayimiAc } from "@/server/actions/magaza-sayim";
 
 import { sonBolumuYaz, useSonBolumler } from "./bolum-secici";
@@ -149,24 +148,26 @@ export function SayimAcFormu({
     if (kapsam === "bolum" && !sayilacaklar.length && !yeni.secili.length) return setHata(bm.ac.secin);
     basla(async () => {
       try {
-        // Seçilen yeni bölümler: yanıtı kaybolup yeniden denenirse de tek bölümdür
-        const bolumIds = kapsam === "bolum" ? [...sayilacaklar] : [];
-        for (const n of kapsam === "bolum" ? artan(yeni.secili) : []) {
-          const r = await magazaBolumuEkle(sube, yerId, numaraliBolum(dil, n));
-          if (!r.ok) return setHata(depoBolumuHatasi(dil, r.error));
-          if (!bolumIds.includes(r.data.id)) bolumIds.push(r.data.id);
-        }
         // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
         const depo = depolar.length && yerId !== null ? { depo: yerId } : {};
         const r = await magazaSayimiAc(
           sube,
-          kapsam === "bolum" ? { kapsam: "bolum", bolumler: bolumIds, ...depo } : kapsam === "kategori" ? { kapsam: "bolum", kategoriler: [...secili], ...depo } : { kapsam, acilis: acilisSecilebilir && acilis, ...depo },
+          kapsam === "bolum"
+            ? { kapsam: "bolum", ...(sayilacaklar.length ? { bolumler: sayilacaklar } : {}), ...(yeni.secili.length ? { yeni: artan(yeni.secili) } : {}), ...depo }
+            : kapsam === "kategori"
+              ? { kapsam: "bolum", kategoriler: [...secili], ...depo }
+              : { kapsam, acilis: acilisSecilebilir && acilis, ...depo },
         );
         if (r.ok) {
-          if (kapsam === "bolum") for (const id of [...bolumIds].reverse()) sonBolumuYaz(sube, id);
+          if (kapsam === "bolum") for (const id of [...(r.bolumler ?? sayilacaklar)].reverse()) sonBolumuYaz(sube, id);
           router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
         } else if (r.kod === "acik_sayim_var" && r.acikId) router.push(acikSayimYolu(r.acikId));
-        else if (r.depo) setHata(icDepoMetinleri(dil).hata[r.depo]);
+        else if (r.kod === "bolum_bu_arada") {
+          // Seçilen numara artık başkasının saydığı bölüm olabilir: güncel listeden yeniden seçilir
+          yeniYaz(YENI_YOK);
+          setHata(depoBolumuHatasi(dil, r.metin));
+          router.refresh();
+        } else if (r.depo) setHata(icDepoMetinleri(dil).hata[r.depo]);
         else if (kapsam === "bolum" && r.kod === "genel") setHata(depoBolumuHatasi(dil, r.metin));
         else setHata(m.acmaHatasi[r.kod] ?? m.acmaHatasi.genel);
       } catch {

@@ -33,7 +33,7 @@ let varsayilan: number | null = null;
 let gonderilen: unknown[] = [];
 /** Bölüm yazımının yanıtı bu söz tutulunca gelir */
 let yanitSozu: Promise<unknown> = Promise.resolve();
-let yazimSonucu: { ok: boolean; error?: string } = { ok: true };
+let yazimSonucu: { ok: boolean; error?: string; kesin?: true } = { ok: true };
 /** Okutmalar sunucuya ulaşmıyor */
 let agYok = false;
 /** Yeni bölüm: sunucuya sorulanlar, yanıtın sözü ve yanıt ("yok": bağlantı kesik) */
@@ -410,6 +410,57 @@ test("bölüm listesi açıkken okutma eski bölüme yazılmaz: hata sesi, neden
   assert.deepEqual([almaz(), secili(s)], [false, 1]);
   await okut("8690000000017");
   assert.deepEqual([kuyruk().map((x) => x.bolumId), liste().uyari], [[1], null]);
+
+  // "Bölüm ekle" penceresi ve kamera penceresinin listesi de aynı kuralda; biri kapanınca öbürü hâlâ açıksa okutma yazılmaz
+  (kart(s) as unknown as { onEkle: () => void }).onEkle();
+  await otur();
+  const pencere = () => s.tek((e) => "onKapat" in e.props && "hata" in e.props && "onSec" in e.props).props as unknown as ReturnType<typeof liste>;
+  const kameraListesi = () => (kutu(s).kameraGorunumu as { secim: { liste: (kapat: () => void) => Oge } }).secim.liste(() => {}).props as unknown as ReturnType<typeof liste>;
+  for (const acilan of [pencere, kameraListesi]) {
+    liste().onAcik(true);
+    acilan().onAcik(true);
+    liste().onAcik(false);
+    await otur();
+    await okut("8690000000024");
+    assert.deepEqual([almaz(), kuyruk().length, acilan().uyari], [true, 1, "Not recorded: choose the section first, then scan again"]);
+    acilan().onAcik(false);
+    await otur();
+    assert.equal(almaz(), false);
+  }
+  kapat();
+});
+
+test("ardı ardına iki yeni bölüm: ilkinin geç gelen yanıtı ikincisini ilkine çevirmez", async (t) => {
+  let birak = () => {};
+  const beklet = () => (adSozu = new Promise<void>((r) => (birak = r)));
+  beklet();
+  const { s, kapat } = await ac(YER);
+  yeniOf(s).onSec("Section 3");
+  await otur();
+  // Okutma bölümü yanıttan önce açtı, ekran kimliğini sunucudan yeniden okuyunca öğrendi
+  AD[9] = "Section 3";
+  sunucu.set(9, "sayiliyor");
+  const simdi = Date.now;
+  t.after(() => void (Date.now = simdi));
+  let gecen = 0;
+  const yenidenOkunur = async () => {
+    Date.now = () => simdi() + (gecen += 60_000);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await otur();
+  };
+  await yenidenOkunur();
+  assert.equal(secili(s), 9);
+  birak();
+  await otur();
+  // İkinci bölümün yanıtı daha gelmeden ekran bir kez daha okunur
+  beklet();
+  yeniOf(s).onSec("Section 4");
+  await otur();
+  await yenidenOkunur();
+  assert.deepEqual([(secili(s) as number) < 0, secici(s)!.ad], [true, "Section 4"]);
+  agYok = true;
+  await okut("8690000000024");
+  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Section 4", null]]);
   kapat();
 });
 
@@ -456,9 +507,49 @@ test("sayımda olmayan kayıtlı bölüm listeden seçilir ve sayıma katılır;
   assert.equal(adYazilir(s), 0);
   assert.deepEqual((soru(s) as unknown as { eklenebilir: { id: number }[] }).eklenebilir.map((b) => b.id), [3]);
   soru(s)!.onSec(3);
+  // Kimliği biliniyor: adla gitseydi, adı bu arada değişen bölümün yerine eski adıyla ikinci bir bölüm açılırdı
   await okut("8690000000017");
-  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Shelf C", null]]);
+  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Shelf C", 3]]);
+  assert.deepEqual([gonderilen, adlar], [[{ ekle: [3] }], []]);
   kapat();
+});
+
+test("sayımda olmayan kayıtlı bölüm bağlantı yokken seçilir, bu arada adı değişir: aynı bölüm kalır", async () => {
+  yanitSozu = Promise.reject(new TypeError("Failed to fetch"));
+  yanitSozu.catch(() => {});
+  agYok = true;
+  const ilk = await ac(YER);
+  soru(ilk.s)!.onSec(3);
+  await okut("8690000000017");
+  assert.deepEqual([secici(ilk.s)!.ad, (secili(ilk.s) as number) < 0], ["Shelf C", true]);
+  assert.match(notu(ilk.s), /will be saved when the connection is back/);
+  ilk.kapat();
+
+  AD[3] = "Back wall";
+  try {
+    [yanitSozu, agYok] = [Promise.resolve(), false];
+    const { s, kapat } = await ac(YER);
+    await otur();
+    await otur();
+    assert.deepEqual([secili(s), secici(s)!.ad, adlar], [3, "Back wall", []], "adla yeni bölüm açılmaz");
+    assert.deepEqual(gonderilen.at(-1), { ekle: [3] });
+    kapat();
+  } finally {
+    AD[3] = "Shelf C";
+  }
+
+  // Bölüm artık sayıma alınamıyor (arşivlendi): seçim bırakılır, nedeni yazar, yeniden denenmez
+  sunucu.delete(3);
+  yazimSonucu = { ok: false, error: "Bu bölüm arşivde: başka bölüm seçin", kesin: true };
+  gonderilen = [];
+  const red = await ac(YER);
+  soru(red.s)!.onSec(3);
+  await otur();
+  await otur();
+  assert.equal(secili(red.s), "soruyor");
+  assert.equal(yerel.get("asilpos.sayim.yeni-bolum:31") ?? "[]", "[]");
+  assert.equal(gonderilen.length, 1);
+  red.kapat();
 });
 
 test("kamera penceresinin listesi sayfadakiyle aynı: yeni bölüm seçilince pencere kapanır, ad yazılmaz", async () => {

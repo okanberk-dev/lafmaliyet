@@ -27,7 +27,7 @@ import {
 import { okutmaBolumuDegistir } from "@/server/perakende/stok-belgesi";
 import { yeniBolumEkle } from "@/server/perakende/yer-bolumleri";
 
-import { attempt, UserError, type ActionResult } from "./util";
+import { attempt, kesinSonuc, type ActionResult } from "./util";
 
 /**
  * Bölümlerin sunucu eylemleri (docs/MAGAZA-STOK.md › Depo bölümleri, Mağaza'nın bölümleri): ince sarmalayıcı. Bölümleri düzenlemek
@@ -150,18 +150,4 @@ export async function magazaBolumTasi(subeId: string, girdi: BolumTasimaGirdisi)
     const me = await requireCan("stok.say", "sube");
     return kesinSonuc(() => bolumTasi(me, zSubeId.parse(subeId), girdi, getDb()));
   });
-}
-
-/** `kesin`: kural reddetti, hiçbir şey yazılmadı; değilse (bağlantı, sunucu hatası) sonuç bilinmiyor */
-async function kesinSonuc<T>(is: () => Promise<T>): Promise<ActionResult<T> & { kesin?: boolean }> {
-  let kesin = false;
-  const r = await attempt(async () => {
-    try {
-      return await is();
-    } catch (e) {
-      kesin = e instanceof UserError;
-      throw e;
-    }
-  });
-  return r.ok ? r : { ...r, kesin };
 }

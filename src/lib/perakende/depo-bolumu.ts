@@ -35,6 +35,10 @@ export const BOLUM_YOK = h.yok;
 export const BOLUM_ARSIVDE = h.arsivde;
 export const BOLUM_AD_VAR = h.adVar;
 export const BOLUM_AD_VAR_MAGAZA = h.adVarMagaza;
+/** Numara bir kez verilir: bölümün adı değişse de onundur (./bolum-numarasi.ts) */
+export const BOLUM_NUMARA_VAR = h.numaraVar;
+/** Sayım açarken seçilen yeni bölüm form açıkken eklendi */
+export const BOLUM_BU_ARADA = h.buArada;
 export const BOLUM_AD_BARKOD = h.barkod;
 export const BOLUM_AD_AYRILMIS = h.adAyrilmis;
 export const BOLUM_AD_BOS = h.adBos;

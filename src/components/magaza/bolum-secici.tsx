@@ -33,6 +33,15 @@ export interface YeniBolumler {
   onSec: (ad: string) => void;
 }
 
+/** Liste açıldı, kapandı ya da sayfadan kalktı: ekran açık listede okutma yazmaz */
+function useAcikBildir(acik: boolean, onAcik?: (acik: boolean) => void) {
+  useEffect(() => {
+    if (!acik || !onAcik) return;
+    onAcik(true);
+    return () => onAcik(false);
+  }, [acik, onAcik]);
+}
+
 /** Bu kadar bölümden fazlasında arama kutusu görünür */
 const ARAMA_ESIGI = 12;
 
@@ -47,6 +56,8 @@ export function BolumListesi({
   bolumsuzYok = false,
   yeni,
   eklenebilir = [],
+  uyari = null,
+  onAcik,
   onSec,
 }: {
   dil: SubeDili;
@@ -66,10 +77,15 @@ export function BolumListesi({
   yeni?: YeniBolumler;
   /** Yerin sayımda olmayan bölümleri: basınca sayıma girer ve seçilir */
   eklenebilir?: readonly SecilecekBolum[];
+  /** Ekranın okutma uyarısı: pencere açıkken arkada kalmasın */
+  uyari?: string | null;
+  /** Pencerede yalnız açıkken duran liste (Bölüm ekle, kamera): göründü ya da kalktı */
+  onAcik?: (acik: boolean) => void;
   onSec: (id: number | null) => void;
 }) {
   const m = depoBolumuMetinleri(dil);
   const am = bolumAdiMetinleri(dil);
+  useAcikBildir(true, onAcik);
   const [ara, setAra] = useState("");
   const hicYok = !bolumler.length && !eklenebilir.length;
   const gorunen = useMemo(() => bolumler.filter((b) => b.id !== haric), [bolumler, haric]);
@@ -106,6 +122,12 @@ export function BolumListesi({
   const suzulmus = q ? eklenebilir.filter((b) => adAnahtari(b.ad).includes(q)) : eklenebilir;
   return (
     <div className="flex flex-col gap-3" data-bolum-listesi="" data-barkod-yok="">
+      {uyari ? (
+        <p role="alert" className={cn("flex items-start gap-2 rounded-card px-3 py-2 text-sm", koyu ? "bg-white/12 text-white" : "bg-bad-soft text-ink")} data-liste-uyarisi="">
+          <AlertTriangle size={18} className={cn("mt-0.5 shrink-0", koyu ? "" : "text-bad")} aria-hidden="true" />
+          {uyari}
+        </p>
+      ) : null}
       {yeni && hicYok ? (
         <div className={cn(soluk, "flex flex-col gap-1")}>
           <p>{am.bolumYok}</p>
@@ -205,31 +227,21 @@ export function BolumSecici({
   kucuk?: boolean;
   /** Ekranın okutma uyarısı: pencere açıkken arkada kalmasın */
   uyari?: string | null;
-  /** Liste açıldı, kapandı ya da sayfadan kalktı: ekran açık listede okutma yazmaz */
   onAcik?: (acik: boolean) => void;
   onSec: (id: number | null) => void;
 }) {
   const m = depoBolumuMetinleri(dil);
   const [acik, setAcik] = useState(false);
-  useEffect(() => {
-    if (!acik) return;
-    onAcik?.(true);
-    return () => onAcik?.(false);
-  }, [acik, onAcik]);
+  useAcikBildir(acik, onAcik);
   const kapanan = kapatan(yeni, () => setAcik(false));
   const pencere = (dugme: ReactNode) => (
     <>
       {dugme}
       <Dialog open={acik} onClose={() => setAcik(false)} title={m.secici.sec} closeLabel={m.secici.kapat}>
-        <div lang={dil} className="flex flex-col gap-3">
-          {uyari ? (
-            <p role="alert" className="flex items-start gap-2 rounded-card bg-bad-soft px-3 py-2 text-sm text-ink" data-liste-uyarisi="">
-              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-bad" aria-hidden="true" />
-              {uyari}
-            </p>
-          ) : null}
+        <div lang={dil}>
           <BolumListesi
             dil={dil}
+            uyari={uyari}
             bolumler={bolumler}
             sonlar={sonlar}
             secili={secili}

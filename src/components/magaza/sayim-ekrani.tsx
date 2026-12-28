@@ -344,12 +344,12 @@ export function SayimEkrani({
     }
   }, [ilkBelge.id]);
   const bolumEskidi = useCallback(() => cokBolum && (bolumAni.current === null || Date.now() - bolumAni.current > RAF_NOTU_ARASI_MS), [cokBolum]);
-  /** Bölüm listesi açık: başka rafa geçiliyor, okutma eski bölüme yazılmasın (kamera penceresi kendi listesinde durur) */
-  const listeAcik = useRef(false);
+  /** Açık bölüm listesi sayısı (sayfada, kamera penceresinde, Bölüm ekle'de): başka rafa geçiliyor, okutma eski bölüme yazılmasın */
+  const acikListe = useRef(0);
   /** Ekran okutma yazmıyor: bölüm sorusu yanıtlanmadı ya da eskidi, liste açık */
-  const almaz = useCallback(() => listeAcik.current || bolumSorulur || bolumEskidi(), [bolumSorulur, bolumEskidi]);
+  const almaz = useCallback(() => acikListe.current > 0 || bolumSorulur || bolumEskidi(), [bolumSorulur, bolumEskidi]);
   const listeAcildi = useCallback((a: boolean) => {
-    listeAcik.current = a;
+    acikListe.current += a ? 1 : -1;
     setUyari(null);
   }, []);
   /** Seçilen bölümün altındaki kısa bilgi: eklendi, zaten vardı, bağlantı bekleniyor */
@@ -384,12 +384,13 @@ export function SayimEkrani({
   /** Yeni olayın bölümü: bölümü olmayan yerde serbest metin (raf notu) */
   const olayBolumu = useRef<Pick<SayimOlayi, "bolum" | "bolumId"> | null>(null);
   useEffect(() => {
-    olayBolumu.current = bolumluk ? { bolum: seciliBolum === null ? null : bolumAdiOf(seciliBolum), bolumId: seciliBolum !== null && seciliBolum > 0 ? seciliBolum : null } : null;
-  }, [bolumluk, seciliBolum, bolumAdiOf]);
-  /** Okutmanın bölümü: söylenmediyse belgenin varsayılanı, yeni adla okutulduysa adın bugünkü kimliği */
+    const kimlik = seciliBolum !== null && seciliBolum < 0 ? (yeniAdlar.find((x) => x.id === seciliBolum)?.kayitli ?? null) : seciliBolum;
+    olayBolumu.current = bolumluk ? { bolum: seciliBolum === null ? null : bolumAdiOf(seciliBolum), bolumId: kimlik } : null;
+  }, [bolumluk, yeniAdlar, seciliBolum, bolumAdiOf]);
+  /** Okutmanın bölümü: söylenmediyse belgenin varsayılanı, yeni adla ya da sayıma daha katılmamış bölümde okutulduysa ekrandaki kimliği */
   const satirBolumu = useCallback(
-    (x: Pick<Satir, "bolumId" | "bolum" | "yeniAd">) => (x.yeniAd ? (adiylaBul(bolumluk?.bolumler ?? [], x.bolum ?? "")?.id ?? null) : x.bolumId === undefined ? (bolumluk?.varsayilanBolum ?? null) : x.bolumId),
-    [bolumluk],
+    (x: Pick<Satir, "bolumId" | "bolum" | "yeniAd">) => (x.yeniAd ? (adiylaBul(bolumluk?.bolumler ?? [], x.bolum ?? "")?.id ?? null) : x.bolumId === undefined ? (bolumluk?.varsayilanBolum ?? null) : (yeniAdlar.find((y) => y.kayitli !== undefined && y.kayitli === x.bolumId)?.id ?? x.bolumId)),
+    [bolumluk, yeniAdlar],
   );
   const bolumAlani = useCallback((x: Satir) => olayBolumuOf(x, bolumluk?.bolumler.find((b) => b.id === satirBolumu(x)) ?? null, bolumluk?.varsayilanBolum ?? null), [bolumluk, satirBolumu]);
   const sayimMi = sayim !== null;
@@ -428,8 +429,8 @@ export function SayimEkrani({
     },
     [ilkBelge.id],
   );
-  /** Sunucunun bekleyen ada verdiği bölüm (geçici kimlik → bölüm) */
-  const adYanitlari = useRef<Map<number, number>>(new Map());
+  /** Sunucunun bekleyen ada verdiği bölüm (ad → bölüm) */
+  const adYanitlari = useRef<Map<string, number>>(new Map());
   /** Sunucunun kimliğini verdiği adlar: seçim aynı bölümde kalır */
   const adlariCoz = useCallback(
     (kayitli: readonly { id: number; ad: string }[]) => {
@@ -439,7 +440,6 @@ export function SayimEkrani({
       const adlar = new Map(yeniAdlarRef.current.flatMap((x) => (numaralar.has(x.id) ? [[numaralar.get(x.id)!, x.ad] as const] : [])));
       setBolumId((x) => (x === null ? null : (numaralar.get(x) ?? x)));
       yeniAdlariYaz(kalan);
-      for (const id of numaralar.keys()) adYanitlari.current.delete(id);
       if (secilen) {
         const ad = kayitli.find((b) => b.id === numaralar.get(secilen.id))!.ad;
         setBolumNotu(adAnahtari(ad) === adAnahtari(secilen.ad) ? adm.eklendi(ad) : adm.zatenVar(ad));
@@ -822,7 +822,7 @@ export function SayimEkrani({
         setUyari(m.okutmayaKapali);
         return m.okutmayaKapali;
       }
-      if (listeAcik.current) {
+      if (acikListe.current > 0) {
         setUyari(adm.onceSec);
         return adm.onceSec;
       }
@@ -970,12 +970,13 @@ export function SayimEkrani({
     adGidiyor.current = true;
     try {
       let yazildi = false;
-      for (const { id, ad } of yeniAdlarRef.current) {
-        const sira = sayimYazimi.current.then(() => magazaBolumuEkle(sube, yerId, ad, ilkBelge.id)).catch(() => null);
+      for (const { id, ad, kayitli } of yeniAdlarRef.current) {
+        const yaz = async () => (kayitli === undefined ? magazaBolumuEkle(sube, yerId, ad, ilkBelge.id) : bolumSayimiBolumleri(ilkBelge.id, { ekle: [kayitli] }));
+        const sira = sayimYazimi.current.then(yaz).catch(() => null);
         sayimYazimi.current = sira;
         const r = await sira;
         if (r?.ok) {
-          adYanitlari.current.set(id, r.data.id);
+          if (r.data) adYanitlari.current.set(ad, r.data.id);
           yazildi = true;
         } else if (r?.kesin) {
           yeniAdlariYaz(yeniAdlarRef.current.filter((x) => x.id !== id));
@@ -1001,10 +1002,10 @@ export function SayimEkrani({
       window.removeEventListener("online", dene);
     };
   }, [yeniAdlar, acik, adlariGonder]);
-  /** Ad hemen seçilir; ardından gelen okutma ona yazılır */
+  /** Bölüm (yeni ad ya da yerin sayımda olmayan kayıtlı bölümü) hemen seçilir; ardından gelen okutma ona yazılır */
   const adlaSec = useCallback(
-    (ad: string) => {
-      const { liste, id } = yeniAdKat(yeniAdlarRef.current, ad);
+    (ad: string, kayitli?: number) => {
+      const { liste, id } = yeniAdKat(yeniAdlarRef.current, ad, kayitli);
       yeniAdlariYaz(liste);
       bolumSec(id);
       setSayimHatasi(null);
@@ -1024,7 +1025,7 @@ export function SayimEkrani({
       ...(ayrilan.length ? { not: adm.ayrilan(...ayrilan) } : {}),
     };
   }, [yer, sayim, bolumluk, etkinBolumler, eklenebilir, dil, adm]);
-  const yeniBolumler = useMemo((): YeniBolumler | undefined => oneriler && { ...oneriler, onSec: adlaSec }, [oneriler, adlaSec]);
+  const yeniBolumler = useMemo((): YeniBolumler | undefined => oneriler && { ...oneriler, onSec: (ad) => adlaSec(ad) }, [oneriler, adlaSec]);
   /** Eklenen bölüm seçilir; yanıt gelene kadar başka bölüm seçildiyse o kalır */
   const sayimaEkle = (id: number) => {
     const secim = secimSirasi.current;
@@ -1043,10 +1044,10 @@ export function SayimEkrani({
     bitenler.current.delete(id);
     sayimEylemi(() => bolumSayimiBolumleri(ilkBelge.id, { durumlar: [{ id, durum: "sayiliyor" }] }));
   };
-  /** Listeden seçim: sayımda olmayan bölüm adıyla sayıma katılır */
+  /** Listeden seçim: sayımda olmayan kayıtlı bölüm kimliğiyle sayıma katılır */
   const listedenSec = (id: number | null) => {
     const b = id === null ? undefined : eklenebilir.find((x) => x.id === id);
-    if (b && !etkinBolumler.some((x) => x.id === id)) adlaSec(b.ad);
+    if (b && !etkinBolumler.some((x) => x.id === id)) adlaSec(b.ad, b.id);
     else if (sayimMi) sayilacakBolumuSec(id);
     else bolumSec(id);
   };
@@ -1061,7 +1062,7 @@ export function SayimEkrani({
     });
   };
   /** Sayımda olmayan bölümde okutulanlar (eski sayfadan, kasadan) */
-  const disBolumler = sayim ? (bolumluk?.bolumler ?? []).filter((b) => b.adet > 0 && !etkinBolumler.some((x) => x.id === b.id)) : [];
+  const disBolumler = sayim ? (bolumluk?.bolumler ?? []).filter((b) => b.adet > 0 && !etkinBolumler.some((x) => x.id === b.id) && !yeniAdlar.some((x) => x.kayitli === b.id)) : [];
 
   // ---------------------------------------------------------------- Görünüm
 
@@ -1229,6 +1230,8 @@ export function SayimEkrani({
                   secili={bolumSorulur ? undefined : seciliBolum}
                   koyu
                   bolumsuzYok={sayimMi}
+                  uyari={uyari}
+                  onAcik={listeAcildi}
                   {...(yeniBolumler ? { yeni: kapatan(yeniBolumler, kapat), eklenebilir } : {})}
                   onSec={(id) => {
                     listedenRef.current(id);
@@ -1240,7 +1243,7 @@ export function SayimEkrani({
           }
         : {}),
     }),
-    [kameraSatirlari, durumSatiri, uyariSatiri, adetAyarla, bolumVar, dbm, dil, bolumAdiOf, seciliBolum, etkinBolumler, sonBolumler, bolumSorulur, sayimMi, sm, oneriler, yeniBolumler, eklenebilir],
+    [kameraSatirlari, durumSatiri, uyariSatiri, adetAyarla, bolumVar, dbm, dil, bolumAdiOf, seciliBolum, etkinBolumler, sonBolumler, bolumSorulur, sayimMi, sm, oneriler, yeniBolumler, eklenebilir, uyari, listeAcildi],
   );
 
   return (
@@ -1470,7 +1473,7 @@ export function SayimEkrani({
       ) : null}
 
       {sayim ? <SayilanBolumlerKarti dil={dil} magaza={yer?.depoId === null} veri={sayim} acik={acik} bekliyor={sayimYaziliyor} onDurum={bolumDurumu} {...(eklenebilir.length ? { onEkle: () => setBolumEkleAcik(true) } : {})} /> : null}
-      {bolumEkleAcik ? <BolumEklePenceresi dil={dil} bolumler={eklenebilir} bekliyor={sayimYaziliyor} hata={sayimHatasi} onKapat={() => setBolumEkleAcik(false)} onSec={sayimaEkle} /> : null}
+      {bolumEkleAcik ? <BolumEklePenceresi dil={dil} bolumler={eklenebilir} bekliyor={sayimYaziliyor} hata={sayimHatasi} uyari={uyari} onAcik={listeAcildi} onKapat={() => setBolumEkleAcik(false)} onSec={sayimaEkle} /> : null}
 
       <section className="grid grid-cols-2 gap-3" aria-label={m.sayilanlar}>
         <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line">

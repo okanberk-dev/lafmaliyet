@@ -97,13 +97,21 @@ test("seçici listenin açık olduğunu ekrana bildirir, ekranın uyarısını l
   assert.equal(acik.includes(true), false);
   bas(s, "data-bolum-secici");
   assert.equal(acik.at(-1), true);
-  const uyari = () => s.bul((e) => "data-liste-uyarisi" in e.props).map((e) => [e.props.role, yazi(e)]);
-  assert.deepEqual(uyari(), []);
+  const uyari = () => s.tek((e) => "uyari" in e.props && "onSec" in e.props).props.uyari;
+  assert.equal(uyari(), null);
   s.ciz({ uyari: "Yazılmadı" });
-  assert.deepEqual(uyari(), [["alert", "Yazılmadı"]]);
+  assert.equal(uyari(), "Yazılmadı");
   (s.tek((e) => "closeLabel" in e.props).props.onClose as () => void)();
   assert.equal(acik.at(-1), false);
   bas(s, "data-bolum-secici");
+  s.kaldir();
+  assert.equal(acik.at(-1), false);
+});
+
+test("pencerede tek başına duran liste (Bölüm ekle, kamera) görünürken açıktır, uyarıyı kendi üstünde yazar", () => {
+  const acik: boolean[] = [];
+  const s = liste({ bolumler: HEPSI, uyari: "Yazılmadı", onAcik: (a: boolean) => void acik.push(a) } as never);
+  assert.deepEqual([acik.at(-1), s.bul((e) => "data-liste-uyarisi" in e.props).map((e) => [e.props.role, yazi(e)])], [true, [["alert", "Yazılmadı"]]]);
   s.kaldir();
   assert.equal(acik.at(-1), false);
 });

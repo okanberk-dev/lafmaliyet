@@ -583,7 +583,8 @@ async function main() {
     console.log("5. Türkçe mağaza (320 px)");
     const d = await oturumlu(v.tr, telefon(320));
     await d.s.goto(`${BASE}${SAYIM}/yeni`, { waitUntil: "networkidle" });
-    denetle(await d.s.isChecked("[data-kapsam-secenegi='bolum'] input"), "bölüm sayımı seçili gelir (Türkçe)");
+    denetle(await d.s.isChecked("[data-kapsam-secenegi='tam'] input"), "açılış sayımı bekleyen mağazada tam sayım seçili gelir");
+    await d.s.click("[data-kapsam-secenegi='bolum'] input");
     await d.s.selectOption("#sayim-yer", String(v.depoTr.id));
     await d.s.click(`[data-sayilacak-bolum='${v.depoTr.bolum[0]}']`);
     await duzen(d.s, "Sayım aç 320 px", "main form", true);

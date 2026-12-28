@@ -15,7 +15,8 @@
  *    Bölüm yanıtının yanıtı zayıf ağda kaybolursa soru yeniden okunur, yanıtlanmış ürün Tamamla'yı kapalı tutmaz (320 px).
  * 7. Depo sayımı: personel tek bölümde sayar; ekranda uyarı, bitişte okutulmayan bölümün yalnız adı. Kasanın farkından sonra müdür
  *    sıfırlanacak bölümü adediyle görür, kutuyu işaretlemeden onaylayamaz; uygulanınca dağılım sayılandır.
- * 8. Türkçe mağazada (320 px) aynı ekranlar Türkçe; bölümü olmayan depoda okutma ekranında ve kamerada bölüm düğmesi yok.
+ * 8. Türkçe mağazada (320 px) aynı ekranlar Türkçe; bölümü olmayan depoya mal kabulde de bölüm listesi
+ *    durur (1. bölüm, 2. bölüm, 3. bölüm hazır), okutma ekranında ve kamerada; seçim zorunlu değildir.
  * 9. Telefon düzeni (320, 390 ve 430 px; iki dil; 17 bölümlü depo, uzun adlar): Depolar listesinde ad okunur, düğme kesilmez;
  *    kayıt sürerken yazılan bölüm adı kaybolmaz; şimdiki bölüm kaydırınca da görünür; "Move to another section" cümlesi ve
  *    "Change section" hatası ekranda ve ekranın dilinde (belge başka cihazda tamamlanınca da); uzun bölüm adı kesilmez, "Which
@@ -390,13 +391,13 @@ async function main() {
     await m.s.waitForSelector("[data-yeni-bolum]");
     await m.s.click("[data-yeni-bolum]");
     for (const [i, ad] of ["Shelf A10", "Shelf A2", "Shelf B1"].entries()) {
-      await m.s.keyboard.type(ad);
+      await m.s.keyboard.type(ad, { delay: 90 });
       await m.s.keyboard.press("Enter");
       await m.s.waitForFunction((n) => document.querySelectorAll("[data-depo-bolumu]").length === n, i + 1, { timeout: 15_000 });
     }
     const adlar = await m.s.evaluate(() => [...document.querySelectorAll("[data-depo-bolumu] span:first-child")].map((x) => x.textContent));
     denetle(ayni(adlar, ["Shelf A2", "Shelf A10", "Shelf B1"]), `üç ad Enter ile art arda, sayıya göre sıralı (${adlar.join(", ")})`);
-    await m.s.keyboard.type("shelf a2");
+    await m.s.keyboard.type("shelf a2", { delay: 90 });
     await m.s.keyboard.press("Enter");
     await m.s.waitForSelector("[data-bolum-hatasi]");
     denetle((await m.s.evaluate(() => (document.querySelector("[data-yeni-bolum]") as HTMLInputElement).value)) === "shelf a2", "aynı ad reddedilir, yazılan kutuda kalır");
@@ -713,7 +714,7 @@ async function main() {
     await t.s.goto(`${BASE}${DEPOLAR}/${v.depoTr}`, { waitUntil: "networkidle" });
     denetle(/Henüz bölüm yok/.test(await metinOf(t.s, "main")), "boş ekran Türkçe");
     await t.s.click("[data-yeni-bolum]");
-    await t.s.keyboard.type("Raf Ş1");
+    await t.s.keyboard.type("Raf Ş1", { delay: 90 });
     await t.s.keyboard.press("Enter");
     await t.s.waitForSelector("[data-depo-bolumu]", { timeout: 15_000 });
     await duzen(t.s, "Bölümler (Türkçe) 320 px", "main", true);
@@ -725,10 +726,13 @@ async function main() {
     denetle(/Bölüm\s*Bölümsüz/.test(await metinOf(t.s, "[data-bolum-secici]")), "seçici Türkçe");
     await t.s.goto(`${BASE}${MK}/${await ac(v.bosDepoTr)}`, { waitUntil: "networkidle" });
     await hazir(t.s);
-    denetle(!(await varMi(t.s, "[data-bolum-secici]")), "bölümü olmayan depoda seçici yok");
+    denetle(await varMi(t.s, "[data-bolum-secici='yok']"), "bölümü olmayan depoda da seçici var, seçili bölüm yok");
     await t.s.click("[data-kamera-dugmesi]");
     await t.s.waitForSelector("[data-kamera-penceresi][data-durum='canli']", { timeout: 30_000 });
-    denetle(!(await varMi(t.s, "[data-kamera-secim]")), "bölümü olmayan depoda kamerada düğme yok");
+    await t.s.click("[data-kamera-secim]");
+    const hazirlar = await t.s.evaluate(() => [...document.querySelectorAll("[data-kamera-secim-listesi] [data-yeni-bolum]")].map((x) => x.getAttribute("data-yeni-bolum")));
+    denetle(ayni(hazirlar, ["1. bölüm", "2. bölüm", "3. bölüm"]), `kamerada hazır bölümler (${hazirlar.join(", ")})`);
+    denetle((await sql`SELECT 1 FROM magaza_depo_bolumleri WHERE depo_id = ${v.bosDepoTr}`).length === 0, "seçilmeyen bölüm kaydedilmez");
     // Başka mağazanın deposu yok sayılır
     await t.s.goto(`${BASE}${DEPOLAR}/${v.depo}`, { waitUntil: "networkidle" });
     denetle(!(await varMi(t.s, "[data-bolum-ekle-formu]")) && !/Shelf/.test(await metinOf(t.s, "main")), "başka mağazanın deposu açılmaz");
@@ -755,10 +759,10 @@ async function main() {
     await yavaslat(t.s, 900);
     await t.s.click("[data-yeni-bolum]");
     for (const ad of ["Raf 2", "raf ş1", "Raf 3"]) {
-      await t.s.keyboard.type(ad);
+      await t.s.keyboard.type(ad, { delay: 90 });
       await t.s.keyboard.press("Enter");
     }
-    await t.s.keyboard.type("Raf 4");
+    await t.s.keyboard.type("Raf 4", { delay: 90 });
     const adlarTr = async () => (await sql<{ ad: string }[]>`SELECT ad FROM magaza_depo_bolumleri WHERE depo_id = ${v.depoTr} ORDER BY id`).map((x) => x.ad);
     await bekle(async () => (await adlarTr()).length === 3, 10_000, "art arda adlar").catch(() => {});
     await t.s.waitForSelector("[data-bolum-hatasi]", { timeout: 5_000 }).catch(() => {});
@@ -771,13 +775,13 @@ async function main() {
     await t.baglam.setOffline(true);
     await t.s.click("[data-yeni-bolum]");
     for (const ad of ["Raf 5", "Raf 6", "Raf 7"]) {
-      await t.s.keyboard.type(ad);
+      await t.s.keyboard.type(ad, { delay: 90 });
       await t.s.keyboard.press("Enter");
       // İlk eklenemeyen ad boş kutuya döner: sonraki ad onun üstüne yazılır
       await bekle(async () => (await metinOf(t.s, "[data-bolum-hatasi]")).includes(ad), 10_000, `${ad} hata satırında`);
       await t.s.fill("[data-yeni-bolum]", "");
     }
-    await t.s.keyboard.type("Raf 5");
+    await t.s.keyboard.type("Raf 5", { delay: 90 });
     await duzen(t.s, "Eklenemeyen adlar 430 px", "main", true);
     await ekran(t.s, "eklenemeyen-adlar");
     await t.baglam.setOffline(false);

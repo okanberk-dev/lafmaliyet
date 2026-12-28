@@ -123,7 +123,7 @@ export function SayilanBolumlerKarti({
 }
 
 /** Sayıma eklenecek bölümün seçimi */
-export function BolumEklePenceresi({ dil, bolumler, bekliyor, hata, onKapat, onSec }: { dil: SubeDili; bolumler: readonly { id: number; ad: string }[]; bekliyor: boolean; hata: string | null; onKapat: () => void; onSec: (id: number) => void }) {
+export function BolumEklePenceresi({ dil, bolumler, bekliyor, hata, uyari, onAcik, onKapat, onSec }: { dil: SubeDili; bolumler: readonly { id: number; ad: string }[]; bekliyor: boolean; hata: string | null; uyari: string | null; onAcik: (acik: boolean) => void; onKapat: () => void; onSec: (id: number) => void }) {
   const m = bolumSayimiMetinleri(dil).okut;
   return (
     <Dialog open onClose={() => !bekliyor && onKapat()} title={m.bolumEkle} description={m.bolumEkleAciklama} closeLabel={depoBolumuMetinleri(dil).secici.kapat}>
@@ -134,7 +134,7 @@ export function BolumEklePenceresi({ dil, bolumler, bekliyor, hata, onKapat, onS
           </Uyari>
         ) : null}
         {bekliyor ? <Loader2 size={18} className="animate-spin text-ink-mute" aria-hidden="true" /> : null}
-        <BolumListesi dil={dil} bolumler={bolumler} bolumsuzYok disabled={bekliyor} onSec={(id) => id !== null && onSec(id)} />
+        <BolumListesi dil={dil} bolumler={bolumler} bolumsuzYok disabled={bekliyor} uyari={uyari} onAcik={onAcik} onSec={(id) => id !== null && onSec(id)} />
       </div>
     </Dialog>
   );

@@ -335,6 +335,10 @@ async function main() {
     for (const y of yanitlar) await mudur.click(y);
   };
   const uygula = async (mudur: Sayfa, kasa: InstanceType<typeof Kasa>, id: number) => {
+    if (await mudur.isDisabled("[data-onayla]")) {
+      await ekran(mudur, "onay-engeli", false);
+      throw new Error(`Onay kapalı: ${await ozellikOf(mudur, "[data-onay-engeli]", "data-onay-engeli")} · ${(await metinOf(mudur, "[data-bolum-onay-paneli]")).slice(0, 700)}`);
+    }
     await mudur.click("[data-onayla]");
     await mudur.click("[data-onay-onay]");
     await bekle(async () => (await durumOf(id)) === "onaylandi", 20_000, "onaylanmadı");
@@ -650,7 +654,10 @@ async function main() {
       await okut(t.s, kodOf(0), kez);
       await bosKuyruk(t.s);
       await bitirVeOnayla(t.s, tm.s, kasaTr, no, []);
-      if (await varMi(tm.s, "[data-onay-isareti='azalan']")) await tm.s.click("[data-onay-isareti='azalan']");
+      // Bulunamayan 1 adet: deponun toplamı ancak "Yalnız bu bölümlerde sıfırla" ile düşer
+      if (await varMi(tm.s, "[data-yanit='sifirla']")) await tm.s.click("[data-yanit='sifirla']");
+      // Ürün öteki bölümde de kayıtlı ve toplam artıyor: "Baktım" (eski kural)
+      for (const ad of ["baska", "azalan"]) if (await varMi(tm.s, `[data-onay-isareti='${ad}']`)) await tm.s.click(`[data-onay-isareti='${ad}']`);
       await uygula(tm.s, kasaTr, no);
       await kasaTr.ozet();
       denetle(kasaTr.stok(depo, v.urunTr) === toplam, `${bolum} ${kez} sayıldı: Main stok ${toplam} (${kasaTr.stok(depo, v.urunTr)})`);
@@ -662,7 +669,7 @@ async function main() {
     denetle((await sql`SELECT 1 FROM magaza_depo_bolumleri WHERE depo_id = ${depo}`).length === 2, "depoda iki bölüm, numara yinelenmedi");
     await git(tm.s, `${OZET}?yer=${depo}`);
     const depoSatiri = await tm.s.evaluate(() => document.querySelector("[data-stok-satiri]")?.textContent ?? "");
-    denetle(/1\. bölüm: 5/.test(depoSatiri) && /2\. bölüm: 3/.test(depoSatiri) && /8/.test(depoSatiri), `Stok özeti bölüm bölüm yazar (${depoSatiri})`);
+    denetle(/1\. bölüm 5, 2\. bölüm 3\s*8 adet/.test(depoSatiri), `Stok özeti bölüm bölüm yazar (${depoSatiri})`);
     await ekran(tm.s, "9-stok-ozeti-1280-koyu-tr");
 
     console.log("10. Bölümü olmayan iç depoya mal kabul (Türkçe, 320 px)");

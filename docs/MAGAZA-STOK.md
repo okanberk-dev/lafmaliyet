@@ -1941,7 +1941,7 @@ onaylanmaz: farkı olan ürünler sayımdan çıkarılır, tam depo sayımında 
 
 **Hangi bölümde kaç adet** (`src/components/magaza/bolum-adetleri.tsx`): "1. bölüm: 5 adet · 2. bölüm: 4 adet · Toplam: 9 adet". Sayım listesinde,
 sayımın ayrıntısında, onayda ve Stok özeti'nin "Son sayım"ında yazar; fark listesi de ürünün hangi bölümde kaç sayıldığını gösterir. Adet o bölümde
-okutulan tanınan ürünlerin toplamıdır; sayılmadı denen bölümde adet yazmaz. **Kör sayım:** adetleri yalnız yetkili (`stok.onay`) görür, sayan
+okutulan tanınan ürünlerin toplamıdır; sayımdan çıkarılan ürün girmez, sayılmadı denen bölümde adet yazmaz. **Kör sayım:** adetleri yalnız yetkili (`stok.onay`) görür, sayan
 yalnız bölümlerin adını; sayarken okutma ekranında bölümün adedi yetkiliye de yazılmaz.
 
 **Bilinen sınırlar:**
@@ -2002,7 +2002,8 @@ değiştirirsiniz, her yerde yenisi görünür. (Seçim 28 Aralık 2026'da geldi
 **Numara** (`src/lib/perakende/bolum-numarasi.ts`, saf; telefon ve sunucu aynı kuralı uygular):
 
 - Sıradaki numara, o yerin **bütün** bölümlerine bakar: etkin, arşivdeki, öteki dilde açılmış ("Section 2") ve adı sonradan değişmiş
-  olanlar. Verilmiş numara bir daha önerilmez. Ad değişince eski numarası `magaza_depo_bolumleri.eski_numaralar`'a yazılır (göç
+  olanlar. Verilmiş numara bir daha önerilmez ve bölümler sayfasında başka bölüme elle de yazılamaz (listeyle eklerken numaranın bölümü "zaten var"
+  sayılır): "1. bölüm" diye bekleyen okutma hep aynı bölüme gider. Ad değişince eski numarası `magaza_depo_bolumleri.eski_numaralar`'a yazılır (göç
   `drizzle/0164_bolum_numaralari.sql`: boş bırakılabilen tek sütun, hiçbir satır yazılmaz).
 - **Seçilmeyen öneri kaydedilmez:** hazır duran üç bölüm yalnız seçilince açılır.
 - **Aynı numara tek bölümdür:** iki telefon ya da çevrimdışı iki kişi "4. bölüm" eklerse sunucu ikincisinde ilkini bulur, okutmalar aynı
@@ -2016,8 +2017,11 @@ değiştirirsiniz, her yerde yenisi görünür. (Seçim 28 Aralık 2026'da geldi
 - **Sayım açarken** (`sayim-ac-formu.tsx`): form **Bölüm sayımı** seçili açılır; tam ve kategori sayımı da seçilebilir. Açılış sayımı bekleyen mağazada
   kural ve uyarı eskisi gibidir. Yerin bölümleri büyük düğmedir; önce bu cihazda son kullanılanlar, sonra hiç sayılmayanlar ve en eski sayılanlar.
   Yanında son sayımın günü yazar, adet yazmaz (kör sayım). 12'den çok bölümde arama kutusu çıkar. Bölüm seçilmeden sayım açılmaz.
+  Seçilen yeni bölümler sayımla tek işlemde açılır (`yeniBolumluSayimAc`): sayım açılamazsa bölüm de kalmaz. Form açıkken aynı numarayı başkası
+  açtıysa sayım açılmaz, liste yenilenir ve bölüm yeniden seçilir: boş sanılan bölüm başkasının saydığı olabilir, sayılsaydı adedi değişirdi.
 - **Sayarken** (`bolum-secici.tsx`, `bolum-sayimi-okut.tsx`): şimdiki bölümün düğmesi listeyi açar, kamera penceresinde de. Seçilen yeni bölüm hemen
-  şimdiki bölüm olur; kayıtlı olup sayımda olmayan bölüm de aynı listeden katılır. Bölüm seçilmeden okutulan yazılmaz, hata sesi çalar; liste açıkken de.
+  şimdiki bölüm olur; kayıtlı olup sayımda olmayan bölüm de aynı listeden katılır ve okutması kimliğiyle gider: adı bu arada değişse de aynı bölümdür. Bölüm
+  seçilmeden okutulan yazılmaz, hata sesi çalar; bölüm listesi açıkken de (sayfada, kamera penceresinde, Bölüm ekle'de).
 - **İç depoya mal kabulde** (`fis-ac-formu.tsx` ve aynı okutma ekranı): deponun hiç bölümü yokken de aynı seçim. Bölüm burada zorunlu değildir (Bölümsüz
   kalabilir) ve malın stoğa eklenmesi değişmez. Mağaza'ya mal kabulde, stok çıkışında ve transferde yeni bölüm açılmaz.
 - **Raf notu** kutusu bölümü olmayan tam ve kategori sayımında durur: ürünün yerini anlatan serbest nottur, bölüm açmaz.
@@ -2039,7 +2043,7 @@ değiştirirsiniz, her yerde yenisi görünür. (Seçim 28 Aralık 2026'da geldi
 - **Okutulan ürün ad olmaz:** ad yalnız bölümler sayfasında (tek tek, listeyle, ad değiştirirken) ve Sayımları topla ekranında yazılır. El terminalinin
   oradaki kutuya yazdığı kod kutudan çıkar, ondan önce yazılan kalır (`src/components/magaza/ad-okutmasi.ts`); sunucu da kodlu yeni adı almaz.
 - **İnternet yokken** seçilen yeni bölüm telefonda durur (`src/lib/perakende/yeni-bolumler.ts`) ve okutmalar adla gider: okutmada `bolum` dolu, `bolumId` boş
-  (`null`). Sunucu bölümü bulur, arşivdeyse geri alır, yoksa ekler ve sayıma katar (`sayimaAdlaEkle`); iki telefonun aynı adı tek bölümdür.
+  (`null`). Sunucu bölümü bulur, arşivdeyse geri alır, yoksa ekler ve sayıma katar (`belgeyeAdlaEkle`); iki telefonun aynı adı tek bölümdür.
   `bolumId` alanı hiç olmayan okutmanın metni bugünkü gibi raf notudur. Ad olamayan metin okutmanın notunda kalır, okutma düşmez.
 - **Adı değiştirme** (`stok.onay`): yalnız bölümler sayfasında. Okutmalar bölümü kimliğiyle tutar: açık ve kapanmış
   sayımlarda, Ürün bul'da ve Stok özeti'nde yeni ad görünür, işlem geçmişi eski ve yeni adı yazar.

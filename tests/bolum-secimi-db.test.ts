@@ -260,6 +260,95 @@ describe("bölümü sistem adlandırır, sayan seçer, veritabanında", { skip: 
     assert.equal(n, 6);
   });
 
+  test("verilmiş numara elle de başka bölüme yazılamaz: ne adı değişen bölümünki ne öteki dildeki; bölümün kendisi geri alabilir", async () => {
+    const [bir, iki] = [await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "1. bölüm", null, db), await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "2. bölüm", null, db)];
+    await y.bolumKaydet(kisi.mudur, SUBE, depo, { id: bir.id, ad: "Kasa yanı" }, db);
+    for (const ad of ["1. bölüm", "Section 1"]) {
+      await assert.rejects(y.bolumKaydet(kisi.mudur, SUBE, depo, { id: iki.id, ad }, db), { message: magazaHata.tr.depoBolumu.numaraVar });
+      await assert.rejects(y.bolumKaydet(kisi.mudur, SUBE, depo, { ad }, db), { message: magazaHata.tr.depoBolumu.numaraVar });
+    }
+    await assert.rejects(y.bolumKaydet(kisi.mudur, SUBE, depo, { ad: "Section 2" }, db), { message: magazaHata.tr.depoBolumu.numaraVar });
+    assert.deepEqual(await y.bolumleriEkle(kisi.mudur, SUBE, depo, { adlar: ["1. bölüm", "Kapı önü"] }, db).then((r) => [r.eklenen.map((x) => x.ad), r.var]), [["Kapı önü"], [{ ad: "Kasa yanı", arsiv: false }]]);
+    // Telefonda "1. bölüm" diye bekleyen okutma hâlâ o bölümündür
+    assert.equal((await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "1. bölüm", null, db)).id, bir.id);
+    assert.equal((await y.bolumKaydet(kisi.mudur, SUBE, depo, { id: bir.id, ad: "1. bölüm" }, db)).ad, "1. bölüm");
+    // Öteki yer kendi numaralarını tutar
+    assert.equal((await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "1. bölüm" }, db)).ad, "1. bölüm");
+  });
+
+  // ---------------------------------------------------------------- Sayım açarken seçilen yeni bölümler
+
+  test("sayım yeni bölümleriyle tek işlemde açılır: açılamazsa bölüm de kalmaz, numara harcanmaz", async () => {
+    const eski = (await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "Rampa", null, db)).id;
+    const ac = (yer: Yer, yeni: number[], bolumler: number[] = []) => yb.yeniBolumluSayimAc(kisi.personel, SUBE, { depo: yer, bolumler, yeni }, db);
+    const r = await ac(depo, [2, 1], [eski]);
+    const l = await db.select().from(s.magazaDepoBolumleri).where(eq(s.magazaDepoBolumleri.depoId, depo));
+    const idOf = (ad: string) => l.find((x) => x.ad === ad)?.id;
+    assert.deepEqual(r.bolumler, [eski, idOf("1. bölüm"), idOf("2. bölüm")]);
+    const belge = await belgeOku(r.id);
+    assert.deepEqual([belge.kapsam, belge.depoId, belge.sayimBolumleri!.bolumler.map((x) => x.id)], ["bolum", depo, r.bolumler]);
+    await assert.rejects(ac(null, [1]), { message: b.ACIK_SAYIM_VAR });
+    assert.deepEqual(await bolumler(null), []);
+    await b.belgeyiIptalEt(kisi.mudur, r.id, "Yanlış açıldı", db);
+    await assert.rejects(ac(999_999, [1]));
+    for (const yeni of [[], [0], [1, 1], [1.5], ["1"]]) await assert.rejects(ac(null, yeni as number[]), String(yeni));
+    assert.deepEqual(await bolumler(null), []);
+    assert.deepEqual((await ac(null, [1])).bolumler.length, 1);
+    assert.deepEqual(await bolumler(null), ["1. bölüm"]);
+  });
+
+  test("form açıkken başkası aynı numarayı açıp saydıysa yeni sayım açılmaz, adedi değişmez; adı değişmiş ve arşivdeki bölüm de", async () => {
+    const havlu = await urunAc();
+    await bolumSay(depo, "1. bölüm", havlu, 5, 10);
+    const ac = () => yb.yeniBolumluSayimAc(kisi.personel, SUBE, { depo, bolumler: [], yeni: [1, 2] }, db);
+    await assert.rejects(ac(), { message: magazaHata.tr.depoBolumu.buArada });
+    assert.deepEqual([await hal(havlu, depo), await bolumler(depo)], ["1. bölüm 5 = 5", ["1. bölüm"]]);
+    const [{ id }] = await db.select().from(s.magazaDepoBolumleri).where(eq(s.magazaDepoBolumleri.depoId, depo));
+    await y.bolumKaydet(kisi.mudur, SUBE, depo, { id, ad: "Kapı yanı" }, db);
+    await assert.rejects(ac(), { message: magazaHata.tr.depoBolumu.buArada });
+    const bos = await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "2. bölüm", null, db);
+    await y.bolumArsivle(kisi.mudur, SUBE, depo, bos.id, db);
+    await assert.rejects(yb.yeniBolumluSayimAc(kisi.personel, SUBE, { depo, bolumler: [], yeni: [2] }, db), { message: magazaHata.tr.depoBolumu.buArada });
+    assert.equal((await db.select().from(s.magazaDepoBolumleri).where(eq(s.magazaDepoBolumleri.id, bos.id)))[0].arsivlendiAt !== null, true, "arşivden çıkmaz");
+  });
+
+  test("sayımda olmayan bölüm kimliğiyle okutulur, sonra sayıma katılır: adı bu arada değişse de ikinci bölüm açılmaz", async () => {
+    const havlu = await urunAc();
+    const koridor = (await yb.yeniBolumEkle(kisi.personel, SUBE, depo, "Koridor 1", null, db)).id;
+    await bolumSay(depo, "Koridor 1", havlu, 5, 10);
+    const id = (await yb.yeniBolumluSayimAc(kisi.personel, SUBE, { depo, bolumler: [], yeni: [1] }, db)).id;
+    await erkenAc(id);
+    await y.bolumKaydet(kisi.mudur, SUBE, depo, { id: koridor, ad: "Koridor A" }, db);
+    await okut(id, havlu, 4, 30, koridor);
+    await bs.sayimBolumleriniYaz(kisi.personel, id, { ekle: [koridor] }, db);
+    assert.deepEqual(await bolumler(depo), ["1. bölüm", "Koridor A"]);
+    await bs.sayimBolumleriniYaz(kisi.personel, id, { durumlar: [{ id: (await belgeOku(id)).sayimBolumleri!.bolumler[0].id, durum: "sayilmadi" }] }, db);
+    await saatle(31, () => b.sayimiBitir(kisi.personel, id, db));
+    await kasa.sonuc(id);
+    await onayla(id);
+    assert.equal(await hal(havlu, depo), "Koridor A 4 = 4");
+  });
+
+  test("sayımdan çıkarılan ürün bölümün adedine girmez: liste, onay ve stok özeti onaylananı gösterir", async () => {
+    const [havlu, runner] = [await urunAc(), await urunAc()];
+    const { id, bolumler: [bir] } = await yb.yeniBolumluSayimAc(kisi.personel, SUBE, { depo: null, bolumler: [], yeni: [1] }, db);
+    await erkenAc(id);
+    await okut(id, havlu, 5, 10, bir);
+    await okut(id, runner, 50, 11, bir);
+    await saatle(12, () => b.sayimiBitir(kisi.personel, id, db));
+    await kasa.sonuc(id);
+    const liste = async () => (await b.belgeleriListele(kisi.mudur, SUBE, { tur: "sayim" }, db)).belgeler.find((x) => x.id === id)!.bolumAdetleri;
+    assert.deepEqual(await liste(), [{ ad: "1. bölüm", adet: 55 }]);
+    const cikar = async (cikar: boolean) => bs.urunleriSayimdanCikar(kisi.mudur, id, { surum: (await belgeOku(id)).surum, urunler: [runner], cikar }, db);
+    await cikar(true);
+    assert.deepEqual(await liste(), [{ ad: "1. bölüm", adet: 5 }]);
+    await cikar(false);
+    assert.deepEqual(await liste(), [{ ad: "1. bölüm", adet: 55 }]);
+    await cikar(true);
+    await onayla(id);
+    assert.deepEqual([await liste(), await hal(havlu, null)], [[{ ad: "1. bölüm", adet: 5 }], "1. bölüm 5 = 5"]);
+  });
+
   test("eski özel adlı bölümler durur: adla bulunur, numara almaz, hazır numaralar onların yanında gelir", async () => {
     const vitrin = await yb.yeniBolumEkle(kisi.personel, SUBE, null, "Vitrin", null, db);
     assert.equal((await yb.yeniBolumEkle(kisi.personel, SUBE, null, "VİTRİN", null, db)).id, vitrin.id);

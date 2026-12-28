@@ -3,8 +3,8 @@ import "server-only";
 import { and, eq, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import type { BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
-import { depoUrunleri, yeniBolumAlirMi } from "@/lib/perakende/depo-bolumu";
+import { bolumNumarasi, numaraliBolum, type BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
+import { BOLUM_BU_ARADA, BOLUM_YOK, depoUrunleri, yeniBolumAlirMi } from "@/lib/perakende/depo-bolumu";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE } from "@/lib/perakende/ic-depo";
 import { magazaDagilimi } from "@/lib/perakende/magaza-bolumleri";
@@ -15,9 +15,9 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { bolumSayimiMi, sayimaBolumKat } from "./bolum-sayimi";
-import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari, verilenNumaralar, type BulunanBolum } from "./depo-bolumu";
+import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari, subeDili, verilenNumaralar, type BulunanBolum } from "./depo-bolumu";
 import { ayrilanNumaralar } from "./sayim-topla";
-import { barkodlariEsle, belgeKapisi, belgeKilitle, kisiKapisi, subeKapisi, type Exec, type StokKisisi } from "./stok-belgesi";
+import { barkodlariEsle, belgeAc, belgeKapisi, belgeKilitle, kisiKapisi, subeKapisi, type Exec, type StokKisisi } from "./stok-belgesi";
 import { yeriKilitle, yerlerde, yerSubesiniKilitle, type Yer } from "./yer";
 
 /**
@@ -186,5 +186,30 @@ export async function yeniBolumEkle(kisi: StokKisisi, subeId: string, yer: Yer, 
     const r = await bolumBulYaDaEkle(tx, kisi, sube.id, yer, yazilan, { barkod: kod !== null && (await barkodlariEsle(tx, sube.id, [kod])).size > 0, numarayla: true });
     if (belge && bolumSayimiMi(belge)) await sayimaBolumKat(tx, belge, kisi, [r]);
     return r;
+  });
+}
+
+/**
+ * Bölüm sayımı, açarken seçilen yeni bölümleriyle (numara; adını sistem verir): hepsi tek işlemdedir, sayım açılamazsa bölüm de
+ * kalmaz. Numara bu arada verildiyse sayım açılmaz: form onu boş bir bölüm sanıyordu, sayılsaydı başkasının saydığı değişirdi.
+ * Dönen `bolumler`: kayıtlılar, sonra yeniler numara sırasıyla
+ */
+export async function yeniBolumluSayimAc(kisi: StokKisisi, subeId: string, girdi: { depo: Yer; bolumler: readonly number[]; yeni: readonly number[] }, db: DB = getDb()): Promise<{ id: number; bolumler: number[] }> {
+  kisiKapisi(kisi, "stok.say");
+  const sube = await subeKapisi(db, kisi, subeId, true);
+  const yeni = [...new Set(girdi.yeni)].sort((x, y) => x - y);
+  if (!yeni.length || yeni.length !== girdi.yeni.length || yeni.some((n) => bolumNumarasi(numaraliBolum("tr", n)) !== n)) throw new UserError(BOLUM_YOK);
+  return db.transaction(async (tx) => {
+    await yerSubesiniKilitle(tx, sube.id, girdi.depo);
+    if ((await yeriKilitle(tx, sube.id, girdi.depo)).arsivlendiAt) throw new UserError(DEPO_ARSIVDE);
+    const dil = await subeDili(tx, sube.id);
+    const bolumler = [...girdi.bolumler];
+    for (const n of yeni) {
+      const r = await bolumBulYaDaEkle(tx, kisi, sube.id, girdi.depo, numaraliBolum(dil, n), { numarayla: true });
+      if (r.durum !== "eklendi") throw new UserError(BOLUM_BU_ARADA);
+      bolumler.push(r.id);
+    }
+    const { id } = await belgeAc(kisi, sube.id, { tur: "sayim", kapsam: "bolum", bolumler, ...(girdi.depo === null ? {} : { depo: girdi.depo }) }, tx as unknown as DB);
+    return { id, bolumler };
   });
 }

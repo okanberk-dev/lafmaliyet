@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { before, beforeEach, test } from "node:test";
 
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import type { ComponentProps, Context, ReactElement } from "react";
+import type { ComponentProps, Context } from "react";
 
 import { BOLUM_COK } from "../src/lib/perakende/depo-bolumu";
 
