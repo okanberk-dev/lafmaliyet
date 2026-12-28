@@ -3,16 +3,23 @@
 // Çalıştırma: npx tsx --test tests/uyari-kayit-dogrulugu.test.ts
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { afterEach, before, test } from "node:test";
 
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import { isValidElement, type Context } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { toast } from "sonner";
+import { toast, useSonner, type ToastT } from "sonner";
 
 import type { RunForm as RunFormTuru } from "../src/app/panel/kontrol/[id]/run-form";
+import { hucreKarti } from "../src/app/panel/gelir-gider/cell-rules";
 import { sayimFormMetin } from "../src/app/panel/sayim/form-metin";
 import { sayimKayitHatasi } from "../src/app/panel/sayim/kayit-hatasi";
 import { eylemSonucu } from "../src/components/ui/action-error";
+import { KodluMetin } from "../src/components/ui/kodlu-metin";
+import { EN_AZ_OKUMA_MS, UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
 import type { Uyari as UyariTuru } from "../src/components/magaza/sayim-bitir";
 import { depoBolumuHatasi } from "../src/lib/perakende/depo-bolumu-metin";
 import { hataGoster } from "../src/lib/perakende/urun-metin";
@@ -123,6 +130,98 @@ test("kontrol listesi: belirsiz işaretin kartını başka maddenin sonucu deği
   sunucu.cevap = async () => ({ ok: true, data: { completedNow: false } });
   await isaretle(0);
   assert.ok(!acik().some((x) => /\(P-202\)$/.test(x)));
+});
+
+// Kontrol listesi bildirim eşlikçisiyle birlikte: kartların bir arada durması, aynı kartın sonraki denemesi, başka şube ve gün
+{
+  const MADDELER = [1, 2].map((id) => ({ id, label: `Madde ${id}`, type: "check", section: null, required: true, sort: id }));
+  const kopuk = () => Promise.reject(new TypeError("Failed to fetch"));
+  const oldu = async () => ({ ok: true, data: { completedNow: false } });
+  const otur = async () => {
+    for (let i = 0; i < 25; i++) await new Promise((r) => setTimeout(r, 1));
+  };
+  const eslik = () => {
+    const nav = kur(true);
+    Object.assign(ortam!.window, { setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms === EN_AZ_OKUMA_MS ? 5 : ms) });
+    let liste: ToastT[] = [];
+    const sahneler: { kaldir(): void }[] = [];
+    acilan = { kaldir: () => sahneler.forEach((s) => s.kaldir()) };
+    const Izle = () => ((liste = useSonner().toasts), null);
+    sahneler.push(sahne(Izle, {}), sahne(UyariEslikcisi, {}, { baglam: new Map<Context<unknown>, unknown>([[PathnameContext as Context<unknown>, "/panel/kontrol/1"]]) }));
+    const yazi = (x: unknown) => String(isValidElement(x) && x.type === KodluMetin ? (x.props as { metin: string }).metin : x);
+    return {
+      nav,
+      kodlar: () => liste.map((t) => /\((P-\d{3})\)$/.exec(yazi(t.title))?.[1]),
+      /** Formun açtığı madde işaretlenir */
+      form: (ek: object = {}) => {
+        const s = sahne(RunForm, { templateId: 1, day: "2026-12-28", title: "Açılış", items: MADDELER, answers: [], completedAt: null, renderedAt: "2026-12-28T09:00:00.000Z", photos: false, me: "Örnek", ...ek } as unknown as Parameters<typeof RunFormTuru>[0]);
+        sahneler.push(s);
+        return async (n: number, cevap: () => Promise<unknown>) => {
+          sunucu.cevap = cevap;
+          const [kap] = s.bul((el) => typeof el.props.submit === "function");
+          await (kap.props.submit as (i: unknown, op: unknown) => Promise<boolean>)(MADDELER[n], { op: "check" });
+          await s.bekle();
+          await otur();
+        };
+      },
+    };
+  };
+
+  test("kontrol listesi: iki madde de belirsizken biri olunca ötekinin uyarısı durur", async () => {
+    const e = eslik();
+    const isaretle = e.form();
+    await isaretle(0, kopuk);
+    await isaretle(1, kopuk);
+    assert.deepEqual(e.kodlar(), ["P-202", "P-202"]);
+    await isaretle(1, oldu);
+    assert.deepEqual(e.kodlar(), ["P-202"]);
+    await isaretle(0, oldu);
+    assert.deepEqual(e.kodlar(), []);
+  });
+
+  test("kontrol listesi: belirsiz işaret çevrimdışı yeniden denenince 'Kaydedilmedi'ye dönmez, internet gelince kapanmaz", async () => {
+    const e = eslik();
+    const isaretle = e.form();
+    await isaretle(0, kopuk);
+    e.nav.onLine = false;
+    await isaretle(0, kopuk);
+    assert.deepEqual(e.kodlar(), ["P-202"]);
+    e.nav.onLine = true;
+    ortam!.window.dispatchEvent(new Event("online"));
+    await otur();
+    assert.deepEqual(e.kodlar(), ["P-202"]);
+  });
+
+  test("kontrol listesi: başka şubede ya da başka günde aynı maddenin başarısı belirsiz uyarıyı kapatmaz", async () => {
+    for (const baska of [{ branch: "b" }, { branch: "a", day: "2026-12-29" }, { branch: "a", templateId: 2 }]) {
+      const e = eslik();
+      await e.form({ branch: "a" })(0, kopuk);
+      await e.form(baska)(0, oldu);
+      assert.deepEqual(e.kodlar(), ["P-202"], JSON.stringify(baska));
+      await e.form({ branch: "a" })(0, oldu);
+      assert.deepEqual(e.kodlar(), []);
+      acilan?.kaldir();
+      acilan = null;
+      ortam?.kaldir();
+      ortam = null;
+    }
+  });
+}
+
+test("gelir gider tablosu: hücrenin uyarısı ayın, satırın ve (ciro, açık gün) şubenindir", () => {
+  assert.notEqual(hucreKarti("2026-12", "revenue", "a"), hucreKarti("2026-12", "revenue", "b"));
+  assert.notEqual(hucreKarti("2026-12", "openDays", "a"), hucreKarti("2026-12", "openDays", null));
+  assert.notEqual(hucreKarti("2026-12", "kira", "a"), hucreKarti("2026-11", "kira", "a"));
+  // Öteki satırlar şubesiz yazılır: başka şube seçiliyken de aynı kayıt
+  assert.equal(hucreKarti("2026-12", "kira", "a"), hucreKarti("2026-12", "kira", "b"));
+});
+
+test("yanıtı gelmeyen kaydın bildirimi sabit kimlik almaz: bir kaydın belirsiz uyarısı ötekinin yerine geçmesin", () => {
+  const kok = join(__dirname, "..", "src");
+  const sabit = readdirSync(kok, { recursive: true, encoding: "utf8" })
+    .filter((f) => /\.tsx?$/.test(f))
+    .flatMap((f) => [...readFileSync(join(kok, f), "utf8").matchAll(/toastUnreachable\(\w+, ("[^"]+"|\{[^}]*\bid: "[^"]+")/g)].map((x) => `${f}: ${x[1]}`));
+  assert.deepEqual(sabit, []);
 });
 
 test("stok sayımı: atılan kaydın bildirimi neyin yazıldığını söyler; belirsizse 'kaydedilemedi' demez", () => {

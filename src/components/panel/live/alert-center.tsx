@@ -634,10 +634,11 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     try {
       const res = await endKaraokeSession(s.id);
       if (!res.ok) toast.error(res.error);
+      else toast.dismiss(`karaoke-bitir-${s.id}`);
     } catch (e) {
       // Bitirilemedi (bağlantı yok, panel güncellendi): iyimser bitiş geri alınır; alarm düğmeleri açık kalır
       patchLive((d) => ({ ...d, karaoke: { ...d.karaoke, sessions: d.karaoke.sessions.map((x) => (x.id === s.id ? { ...x, endedAt: s.endedAt } : x)) } }));
-      toastUnreachable(e, "karaoke-alarm");
+      toastUnreachable(e, `karaoke-bitir-${s.id}`);
     } finally {
       setBusy(null);
     }
@@ -650,7 +651,8 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     try {
       res = await extendKaraokeSession(s.id, minutes, { force });
     } catch (e) {
-      toastUnreachable(e, "karaoke-alarm");
+      // Süre eklenerek uzar: sonraki uzatmanın olması bunun yapıldığını göstermez, uyarıyı kişi kapatır
+      toastUnreachable(e, `karaoke-uzat-${s.id}`);
       return;
     } finally {
       setBusy(null);

@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { PasswordInput } from "@/components/ui/password-input";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 
 /**
  * Kendi parolanızı isteyen eylemlerin penceresi: Hesabım (iki adımlı doğrulamayı aç / kapat, kurtarma kodları, diğer
@@ -50,13 +51,13 @@ export function ConfirmPasswordDialog({
   function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setNotice(null);
+    setNotice(yeniDeneme);
     startTransition(async () => {
       try {
         const problem = await onConfirm(password);
         if (problem) setError(problem);
       } catch (e) {
-        setNotice(actionErrorText(e, "kayit"));
+        setNotice(denemeHatasi(actionErrorText(e, "kayit")));
       }
     });
   }

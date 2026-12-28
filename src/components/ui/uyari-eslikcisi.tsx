@@ -19,7 +19,8 @@ export const EN_AZ_OKUMA_MS = 4000;
 
 /**
  * Açık kodlu uyarı: gösterilen metni (ekranın dilinde), çıktığı an ve yer, çıktığı sırada kişinin kaçıncı dokunuşunda olunduğu.
- * `kalici`: bir şey yapılmış olabilir (cümle öyle diyor ya da kod açıklamada, başlıkta işin yapılan adımı): kişi kapatır
+ * `kalici`: bir şey yapılmış olabilir (cümle öyle diyor ya da kod açıklamada, başlıkta işin yapılan adımı): kişi kapatır.
+ * `yaz`: kartı çıktığı hâliyle yeniden yazar
  */
 interface Kart {
   metin: string;
@@ -27,6 +28,7 @@ interface Kart {
   dogum: UyariDogumu;
   dokunus: number;
   kalici: boolean;
+  yaz: () => void;
 }
 
 /** Eşlikçinin aklında tuttuğu: açık kodlu uyarılar, görülen başarı bildirimleri, kişinin ekrana dokunma sayısı ve okuma saatleri */
@@ -67,12 +69,14 @@ const oturumlu = (yol: string | null): boolean => /^\/(?:panel|yonetim(?!\/(?:gi
 /**
  * Kodlu bildirimin eşlikçisi: Toaster'ın yanında bir kez çizilir, `toast.error(sonuc.error)` yazan yüzlerce yere dokunmadan
  * metninin sonunda kod olan her bildirimi (docs/UYARILAR.md) süresinden bağımsız açık tutar ve "Kopyala" ekler. Eylem yuvası
- * doluysa ("Yenile") Kopyala ikinci yuvaya girer. Aynı uyarı yinelenirse yalnız sonuncusu kalır; aynı id sonradan kodsuz bir
- * metin alırsa ("Kaydedildi") bildirim sıradan süresine döner. İstek göndermez.
+ * doluysa ("Yenile") Kopyala ikinci yuvaya girer. Aynı uyarı yinelenirse yalnız sonuncusu kalır (kendi kimliğini taşıyan
+ * `kalici` kartlar ayrı kayıtlarındır, birbirinin yinelenmesi sayılmaz); aynı id sonradan kodsuz bir metin alırsa
+ * ("Kaydedildi") bildirim sıradan süresine döner. İstek göndermez.
  *
  * Uyarı kişi kapatınca kapanır. "Yapılmış olabilir" diyen ya da yarıda kalan işi anlatan uyarıyı (`kalici`) başka işin başarısı,
  * sayfanın değişmesi ve internetin gelmesi kapatmaz: kişi görmeden giderse aynı kaydı ikinci kez girer. Onu yalnız kişi ya da
- * aynı kimlikle çıkan yeni sonuç (aynı kaydın başarısı) kaldırır. "Kaydedilmedi" diyen ya da yalnız okuyan işin uyarısı ise
+ * aynı kimlikle çıkan yeni sonuç (aynı kaydın başarısı) kaldırır; aynı kaydın hiç gitmeyen ya da kesin düşen yeni denemesi
+ * ("Kaydedilmedi") kaldırmaz, kart eski hâline yazılır (cumle.ts › yeniDeneme). "Kaydedilmedi" diyen ya da yalnız okuyan işin uyarısı ise
  * kendiliğinden kapanır, çıktığından beri en az EN_AZ_OKUMA_MS durduktan sonra:
  * - internet gelince "internet yok" (P-201);
  * - kişi uyarıdan sonra ekrana dokunduysa ve ardından bir iş başarılı olduysa ya da sayfa değiştiyse. Dokunulmadıysa kapanmaz:
@@ -168,21 +172,25 @@ function esle(toasts: readonly ToastT[], b: Bellek, dil: Dil): void {
       continue;
     }
     const metin = uyariCevir(k.metin, dil);
-    // Kod açıklamadaysa başlık işin adıdır ("Fiş kaydedilemedi"): başka işin aynı nedenle düşmesi yinelenme değildir
-    const cumle = `${k.yer === "description" ? (metni(t.title) ?? "") : ""}\n${kodsuzCumle(metin)}`;
-    if (gorulen.has(cumle)) {
-      toast.dismiss(t.id);
+    const eski = kartlar.get(t.id);
+    const kalici = k.yer === "description" || !sonucuKesin(metin);
+    if (eski?.kalici && k.yeni && !kalici) {
+      eski.yaz();
       continue;
     }
-    gorulen.add(cumle);
-    const eski = kartlar.get(t.id);
+    // Kod açıklamadaysa başlık işin adıdır ("Fiş kaydedilemedi"): başka işin aynı nedenle düşmesi yinelenme değildir
+    const cumle = `${k.yer === "description" ? (metni(t.title) ?? "") : ""}\n${kodsuzCumle(metin)}`;
+    // Çağıranın kimliği yazıdır, sonner'ın verdiği sayı: kimlikli belirsiz kart kendi kaydınındır, tek karta inmez
+    if (!kalici || typeof t.id === "number") {
+      if (gorulen.has(cumle)) {
+        toast.dismiss(t.id);
+        continue;
+      }
+      gorulen.add(cumle);
+    }
     if (eski?.metin === metin && !k.yeni) continue;
     const { kod, kayit } = uyariOku(metin)!;
-    // Ekranın dili değişti: aynı uyarı (kaydın kendisi: okuma saati işliyor olabilir), aynı doğum
-    const kart: Kart =
-      eski && !k.yeni ? Object.assign(eski, { metin }) : { metin, kod, dogum: uyariDogumu(), dokunus: b.dokunus, kalici: k.yer === "description" || !sonucuKesin(metin) };
-    kartlar.set(t.id, kart);
-    if (kod === INTERNET_YOK && navigator.onLine !== false) okununcaKapat(b, t.id, kart);
+    const dogum = eski && !k.yeni ? eski.dogum : uyariDogumu();
     const kodluMetin = <KodluMetin metin={metin} />;
     const baslik = k.yer === "title" ? kodluMetin : t.title;
     const aciklama = k.yer === "description" ? kodluMetin : typeof t.description === "function" ? t.description() : t.description;
@@ -191,13 +199,18 @@ function esle(toasts: readonly ToastT[], b: Bellek, dil: Dil): void {
         key={metin}
         kod={kod}
         kayit={kayit}
-        dogum={kart.dogum}
+        dogum={dogum}
         gorunum="bildirim"
         kutu={(yazi) => guncelle(t, baslik, { description: <KopyaKutusu metin={yazi} ustunde={aciklama} /> })}
       />
     );
-    const yuva = t.action && !bizim(t.action) ? { cancel: dugme } : { action: dugme, ...(bizim(t.cancel) ? { cancel: undefined } : {}) };
-    guncelle(t, baslik, { duration: Infinity, ...(k.yer === "description" ? { description: kodluMetin } : {}), ...yuva });
+    const yuva = t.action && !bizim(t.action) ? { action: t.action, cancel: dugme } : { action: dugme, cancel: bizim(t.cancel) ? undefined : t.cancel };
+    const yaz = () => guncelle(t, baslik, { duration: Infinity, description: k.yer === "description" ? kodluMetin : t.description, ...yuva });
+    // Ekranın dili değiştiyse aynı uyarı (kaydın kendisi: okuma saati işliyor olabilir), aynı doğum
+    const kart: Kart = eski && !k.yeni ? Object.assign(eski, { metin, yaz }) : { metin, kod, dogum, dokunus: b.dokunus, kalici, yaz };
+    kartlar.set(t.id, kart);
+    if (kod === INTERNET_YOK && navigator.onLine !== false) okununcaKapat(b, t.id, kart);
+    yaz();
   }
   if (basardi) eskileriKapat(b);
 }

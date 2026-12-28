@@ -18,7 +18,7 @@ import { Field } from "../src/components/ui/form";
 import { KodluMetin } from "../src/components/ui/kodlu-metin";
 import { KopyaKutusu, KopyalaDugmesi, KOPYALANDI_MS } from "../src/components/ui/uyari-kopyala";
 import { buUyarininMetni, uyariBaglami } from "../src/lib/uyari/baglam";
-import { dosyaCumlesi, sonucuKesin } from "../src/lib/uyari/cumle";
+import { denemeHatasi, denemeOldu, dosyaCumlesi, sonucuKesin, yeniDeneme } from "../src/lib/uyari/cumle";
 import { uyariMetin } from "../src/lib/uyari/uyari-metin";
 
 import { zamanla } from "./helpers/canli-sahnesi";
@@ -215,6 +215,7 @@ test("İngilizce sayfada Türkçe gelen kodlu cümle çevrilir, numarası deği�
 
 // ---------------------------------------------------------------- Kartın ömrü: durum biter, iş sonradan olur, sayfa ya da kişi değişir
 
+const P202 = "Panelden yanıt gelmedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin. (P-202)";
 const P201 = "Kaydedilmedi: bu cihazda internet yok. Bağlanınca yeniden deneyin. (P-201)";
 /** Kişi ekrana dokundu ya da yazdı; `bildirimde`: dokunduğu yer bildirimin kendisi */
 const dokun = (tur = "pointerdown", bildirimde = false) => {
@@ -228,7 +229,6 @@ test("internet gelince 'internet yok' uyarısı kapanır, yanıtı kayıp işin 
   const kurulan: { ms: number; fn: () => void }[] = [];
   Object.assign(ortam!.window, { setTimeout: (fn: () => void, ms: number) => kurulan.push({ fn, ms }), clearTimeout: () => {} });
   const k = bildirimler();
-  const P202 = "Panelden yanıt gelmedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin. (P-202)";
   toast.error(P202);
   toast.error(P201);
   await bekle();
@@ -330,7 +330,6 @@ test("sonucu belirsiz uyarı ilgisiz işin başarısıyla da sayfa değişince d
   k.gez("/panel/zayi");
   await bekle();
   await saat.okundu();
-  const P202 = "Panelden yanıt gelmedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin. (P-202)";
   assert.deepEqual(basliklar(k), ["2. satır onaylandı", P202, "Başka kayıt eklendi", KOPTU]);
   // Kapat ✕ kartı bildirimin kimliğiyle kapatır
   toast.dismiss(k.liste.find((t) => t.title === P202)!.id);
@@ -349,6 +348,118 @@ test("sonucu belirsiz uyarı aynı işin (aynı kimlik) başarısıyla kapanır,
   toast.success("Fiyat kaydedildi", { id: "fiyat-2" });
   await bekle();
   assert.deepEqual([...basliklar(k)].sort(), [KOPTU, "Fiyat kaydedildi"].sort());
+});
+
+test("iki kaydın belirsiz uyarısı tek karta inmez: birinin başarısı ötekininkini kaldırmaz; kimliksiz yineleme tek kart", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  const idler = () => k.liste.map((t) => t.id);
+  for (const id of ["madde-1", "madde-2"]) {
+    await tryAction(kopan, { id });
+    await bekle();
+  }
+  assert.deepEqual(idler(), ["madde-2", "madde-1"]);
+  // Kimliksiz aynı uyarı iki kez çıktı: yalnız sonuncusu; kimlikli kartlar onun yinelenmesi sayılmaz
+  await tryAction(kopan);
+  await bekle();
+  await tryAction(kopan);
+  await bekle();
+  assert.equal(k.liste.length, 3);
+  assert.deepEqual(idler().slice(1), ["madde-2", "madde-1"]);
+  dokun();
+  toast.success("Kaydedildi", { id: "madde-2" });
+  await bekle();
+  assert.deepEqual(k.liste.find((t) => t.id === "madde-1")?.title, P202);
+  // Kesin uyarı kayda bağlı değildir ("internet yok"): on satırda on kart olmaz
+  toast.dismiss();
+  await bekle();
+  for (const id of ["madde-1", "madde-2"]) {
+    toast.error(P201, { id });
+    await bekle();
+  }
+  assert.deepEqual(idler(), ["madde-2"]);
+});
+
+test("aynı kaydın sonucu belirsizken hiç gitmeyen ya da kesin düşen deneme uyarıyı değiştirmez ve kapatmaz; tersi değiştirir", async () => {
+  const nav = sayfa("tr");
+  const saat = okumaSaati();
+  const k = bildirimler();
+  const kart = () => k.liste.map((t) => [t.title, t.type, t.duration, dugmesi(t.action)?.kod, dugmesi(t.cancel)?.kod, (t.action as { label?: string } | undefined)?.label]);
+  await tryAction(kopan, { id: "madde-1" });
+  await bekle();
+  const ilk = kart();
+  assert.deepEqual(ilk, [[P202, "error", Infinity, "P-202", undefined, undefined]]);
+  // Hiç gitmedi, sekme eski, sunucu kesin düştüğünü söyledi: ilk isteğin sonucu hâlâ belirsiz
+  nav.onLine = false;
+  await tryAction(kopan, { id: "madde-1" });
+  await bekle();
+  assert.deepEqual(kart(), ilk);
+  nav.onLine = true;
+  await tryAction(() => Promise.reject(Object.assign(new Error("x"), { name: "UnrecognizedActionError" })), { id: "madde-1" });
+  await bekle();
+  assert.deepEqual(kart(), ilk);
+  toast.error(P101, { id: "madde-1" });
+  await bekle();
+  assert.deepEqual(kart(), ilk);
+  ortam!.window.dispatchEvent(new Event("online"));
+  dokun();
+  toast.success("Başka kayıt eklendi", { id: "baska" });
+  await bekle();
+  k.gez("/panel/bugun");
+  await bekle();
+  await saat.okundu();
+  assert.ok(basliklar(k).includes(P202));
+  // Yeni kayıt açan işin uyarısı "Yenile"siyle ve türüyle kalır
+  await tryAction(kopan, { id: "fis", maybeSaved: true });
+  await bekle();
+  nav.onLine = false;
+  await tryAction(kopan, { id: "fis", maybeSaved: true });
+  await bekle();
+  const fis = k.liste.find((t) => t.id === "fis")!;
+  assert.deepEqual([fis.title, fis.type, fis.duration, (fis.action as { label?: string }).label, dugmesi(fis.cancel)?.kod], [KOPTU, "warning", Infinity, "Yenile", "P-202"]);
+  // Aynı kaydın başarısı kaldırır; sunucunun kodsuz yanıtı o kaydın bugünkü durumudur, yazar
+  toast.success("Kaydedildi", { id: "madde-1" });
+  toast.error("Bu fiş zaten kapatılmış", { id: "fis" });
+  await bekle();
+  assert.ok(!basliklar(k).some((x) => /\(P-202\)$/.test(x)));
+  // Tersi: önceki kesin uyarı sonraki belirsiz sonucun yerine geçmez
+  toast.dismiss();
+  await bekle();
+  await tryAction(kopan, { id: "madde-2" });
+  await bekle();
+  assert.deepEqual(basliklar(k), [P201]);
+  nav.onLine = true;
+  await tryAction(kopan, { id: "madde-2" });
+  await bekle();
+  assert.deepEqual(basliklar(k), [P202]);
+  ortam!.window.dispatchEvent(new Event("online"));
+  await saat.okundu();
+  assert.deepEqual(basliklar(k), [P202]);
+});
+
+test("formun kendi satırında aynı kural: belirsiz satır hiç gitmeyen denemede kalır, kesin satır yeni sonuca yer açar", () => {
+  const P202EN = "No answer from the panel; it may have been saved. Reload and check before trying again. (P-202)";
+  for (const belirsiz of [P202, P202EN, KOPTU]) {
+    assert.equal(yeniDeneme(belirsiz), belirsiz);
+    for (const kesin of [P201, P101]) assert.equal(denemeHatasi(kesin)(belirsiz), belirsiz);
+    // Yeni belirsiz sonuç ve sunucunun kodsuz yanıtı yazar
+    assert.equal(denemeHatasi(P900("7"))(belirsiz), P900("7"));
+    assert.equal(denemeHatasi("Sayım zaten bitmiş")(belirsiz), "Sayım zaten bitmiş");
+    assert.equal(denemeHatasi(belirsiz)(P201), belirsiz);
+  }
+  for (const oncesi of [null, P201, P101, "Tutar girin"]) {
+    assert.equal(yeniDeneme(oncesi), null);
+    assert.equal(denemeHatasi(P201)(oncesi), P201);
+  }
+  // Satır nesneyse (yazılan ilk adım, hatanın kodu) hepsi birlikte kalır; başka işin satırı bu işin uyarısı değildir
+  const bitir = { metin: P202, once: "Bölüm yanıtları kaydedildi", is: "bitir" };
+  assert.equal(yeniDeneme(bitir), bitir, "ilk çizimde null değil, aynı nesne");
+  assert.equal(denemeHatasi({ metin: P101, is: "bitir" })(bitir), bitir);
+  assert.deepEqual(denemeHatasi({ metin: P101, is: "yok" })(bitir), { metin: P101, is: "yok" });
+  // Başarı kendi işinin satırını kaldırır, başka işin belirsiz satırını kaldırmaz
+  assert.equal(denemeOldu("bitir")(bitir), null);
+  assert.equal(denemeOldu("yok")(bitir), bitir);
+  assert.equal(denemeOldu("yok")({ metin: P101, is: "bitir" }), null);
 });
 
 test("hangi uyarı kendiliğinden kapanabilir: yalnız hiçbir şeyin yazılmadığını söyleyen ve yalnız okuyan iş", async () => {

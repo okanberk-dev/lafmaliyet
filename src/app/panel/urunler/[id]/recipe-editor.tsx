@@ -529,12 +529,13 @@ export function RecipeEditor({
       });
     } catch (e) {
       // Ağ koptu ya da panel güncellendi: yazılanlar yerinde kalır, düğme kilitli kalmaz
-      toastUnreachable(e, "recete-kaydet");
+      toastUnreachable(e, `recete-kaydet-${product.id}`);
       return;
     } finally {
       setSaving(false);
     }
     if (!res.ok) return toast.error(res.error);
+    toast.dismiss(`recete-kaydet-${product.id}`);
     // Siteye bağlı üründe yazılan değerler sitenin yanıtından: fiyat kuruşa yuvarlı, "Tükendi" QR menüden kaldırır
     const saved = res.data;
     setSeen({ price: saved.price, active: saved.active, showOnMenu: saved.showOnMenu });
@@ -628,12 +629,13 @@ export function RecipeEditor({
     try {
       res = await deleteProduct(product.id);
     } catch (e) {
-      toastUnreachable(e, "recete-sil");
+      toastUnreachable(e, `recete-sil-${product.id}`);
       return;
     } finally {
       setDeleting(false);
     }
     if (!res.ok) return toast.error(res.error);
+    toast.dismiss(`recete-sil-${product.id}`);
     toast.success(`${product.name} · ${product.size} silindi`);
     router.push(listHref(readListQuery(), month));
   }

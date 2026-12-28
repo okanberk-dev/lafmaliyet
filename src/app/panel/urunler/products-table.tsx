@@ -328,6 +328,7 @@ function PriceCell({ row, className, siteVisible = true }: { row: ProductRow; cl
       setSaving(false);
     }
     if (res.ok) {
+      toast.dismiss(`fiyat-${row.id}`);
       // Siteye bağlı üründe yazılan fiyat sitenin kuruşudur; kasada (ModPOS) değişecekse Kasaya işle listesine girdi
       const written = res.data.price;
       setLast(written);

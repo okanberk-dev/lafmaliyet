@@ -37,6 +37,7 @@ import {
   cleanNote,
   defaultMonth,
   enterProblem,
+  hucreKarti,
   hucreSayisi,
   MONTH_NOTE_MAX,
   noteSaveEffect,
@@ -310,7 +311,7 @@ function EditableCell({
               await onSave(v);
             } catch (e) {
               // Ağ kesildi ya da panel güncellendi (E-51): kaydedilmediği söylenir, hücre eski değerine döner
-              toastUnreachable(e, "pnl-cell");
+              toastUnreachable(e);
             } finally {
               setBusy(false);
               setEditing(false);
@@ -467,16 +468,18 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
 
   async function run(nextAmount: number | null, nextNote: string | null | undefined, done: string) {
     setBusy(true);
+    const kart = `pnl-note-${target.month}-${target.rowKey}`;
     let res: Awaited<ReturnType<typeof setPnlCell>>;
     try {
       res = await setPnlCell(target.month, target.rowKey, nextAmount, nextNote);
     } catch (e) {
       // Pencere ve yazılanlar yerinde kalır, yeniden denenir (E-51)
-      return toastUnreachable(e, "pnl-note");
+      return toastUnreachable(e, kart);
     } finally {
       setBusy(false);
     }
     if (!res.ok) return toast.error(res.error);
+    toast.dismiss(kart);
     toast.success(done);
     onClose();
   }
@@ -602,15 +605,17 @@ function MonthNoteDialog({
 
   async function run(next: string | null) {
     setBusy(true);
+    const kart = `pnl-month-note-${branchId ?? ""}-${month}`;
     let res: Awaited<ReturnType<typeof setMonthNote>>;
     try {
       res = await setMonthNote(month, next, branchId);
     } catch (e) {
-      return toastUnreachable(e, "pnl-month-note");
+      return toastUnreachable(e, kart);
     } finally {
       setBusy(false);
     }
     if (!res.ok) return toast.error(res.error);
+    toast.dismiss(kart);
     toast.success(next ? soz.ayNotuKaydedildi : soz.ayNotuSilindi);
     onClose();
   }
@@ -857,8 +862,7 @@ export function PnlGrid({
 
   async function save(month: string, key: string, v: number | null, hadNote?: boolean, kasa?: boolean): Promise<void> {
     let res: Awaited<ReturnType<typeof setPnlCell>>;
-    // Hücrenin kendi uyarısı: başka hücrenin sonucu değiştirmez, aynı hücrenin başarısı kapatır
-    const kart = `pnl-cell-${month}-${key}`;
+    const kart = hucreKarti(month, key, writeBranch);
     try {
       res =
         key === "revenue"

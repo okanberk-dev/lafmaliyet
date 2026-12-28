@@ -62,6 +62,36 @@ export function sonucuKesin(metin: string): boolean {
   return a !== null && (a.kod === "P-401" || kesinGovdeler().has(a.govde));
 }
 
+/**
+ * Aynı kaydın art arda denemeleri: sonucu belirsiz kalan ("yapılmış olabilir") uyarıyı sonraki denemenin kesin "Kaydedilmedi"si
+ * değiştirmez. Hiç gitmeyen deneme ilk isteğin sonucunu belirlemez; değişseydi kişi yapılmış kaydı ikinci kez girerdi. Tersi
+ * olmaz: kesin uyarı sonraki belirsiz sonucun yerine geçmez. Kodsuz ret (sunucunun "Sayım zaten bitmiş"i) kaydın bugünkü
+ * durumudur, yazılır. Bildirimlerde kuralı uyari-eslikcisi.tsx aynı kimlikli kartlara uygular; hatasını kendi satırında
+ * gösteren ekran durumunu bu üç işlevle yazar: `setHata(yeniDeneme)`, `setHata(denemeHatasi(h))`, `setHata(denemeOldu())`.
+ */
+type HataSatiri = string | { readonly metin?: string; /** Satır birkaç işe ortaksa hangisinin */ readonly is?: string };
+const satirMetni = (s: HataSatiri) => (typeof s === "string" ? s : s.metin);
+const satirIsi = (s: HataSatiri) => (typeof s === "string" ? undefined : s.is);
+const belirsizSatir = (s: HataSatiri): boolean => {
+  const metin = satirMetni(s);
+  return uyariOku(metin) !== null && !sonucuKesin(metin!);
+};
+
+/** Deneme başlıyor: sonucu belirsiz satır yerinde durur, öteki silinir */
+export const yeniDeneme = <T extends HataSatiri>(onceki: T | null): T | null => (onceki !== null && belirsizSatir(onceki) ? onceki : null);
+/** Deneme düştü: aynı işin belirsiz satırı kesin sonuca karşı durur */
+export const denemeHatasi =
+  <T extends HataSatiri>(yeni: T) =>
+  (onceki: T | null): T => {
+    const metin = satirMetni(yeni);
+    return onceki !== null && satirIsi(onceki) === satirIsi(yeni) && belirsizSatir(onceki) && metin && sonucuKesin(metin) ? onceki : yeni;
+  };
+/** Deneme oldu: işin kendi satırı kalkar, başka işin belirsiz satırı durur */
+export const denemeOldu =
+  (is?: string) =>
+  <T extends HataSatiri>(onceki: T | null): T | null =>
+    onceki !== null && satirIsi(onceki) === is ? null : yeniDeneme(onceki);
+
 // ---------------------------------------------------------------- Eylem (src/server/actions/util.ts › attempt)
 
 /** Kayıt numarası yazılan kodlar hata kaydına girenlerdir; kapalı ya da taşınan veritabanında ve kısıt redlerinde yazılmaz */

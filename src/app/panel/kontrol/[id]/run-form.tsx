@@ -117,12 +117,13 @@ export function RunForm({
 
   // Eylem atılırsa (ağ kesildi, panel güncellendi) hata geçişten taşıp sayfayı hata ekranına düşürmesin (tryAction): iyimser
   // işaret geçiş bitince kendiliğinden geri döner, açık not alanları ve bekleyen fotoğraf yerinde kalır. Bildirimin kimliği
-  // maddenindir: "yapılmış olabilir" uyarısını başka maddenin sonucu değiştirmez, aynı maddenin başarısı kapatır.
+  // yazılan kaydındır (liste, şube, gün, madde): "yapılmış olabilir" uyarısını başka maddenin, şubenin ya da günün sonucu
+  // değiştirmez, aynı kaydın başarısı kapatır.
   const submit: Submit = (item, op, optimistic) =>
     new Promise((resolve) => {
       start(async () => {
         if (optimistic !== undefined) setShown({ itemId: item.id, answer: optimistic });
-        const kart = `kontrol-kayit-${item.id}`;
+        const kart = `kontrol-kayit-${templateId}-${branch ?? ""}-${day}-${item.id}`;
         const res = await tryAction(() => answerChecklistItem({ templateId, date: day, itemId: item.id, branch, ...op }), { id: kart });
         if (!res) {
           resolve(false);
