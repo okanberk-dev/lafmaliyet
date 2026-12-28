@@ -19,6 +19,8 @@ import {
   girdiKur,
   girdiOku,
   girdiSutunlari,
+  hucreOku,
+  kayitliKodlarOf,
   type IceGirdi,
   type IceSorunKodu,
 } from "../src/lib/perakende/ice-aktarma";
@@ -195,6 +197,22 @@ test("gidiş-dönüş: noktalı kodlu katalog indirilip yüklenince 0 işlem (ik
   assert.ok("girdi" in g, "girdi kurulur");
   const p = planOf(g.girdi, katalog);
   assert.deepEqual([p.sayilar.satir, p.sayilar.degismeyen, p.sayilar.hatali, p.islemler.length], [4, 4, 0, 0]);
+});
+
+test("gidiş-dönüş: noktası atılınca bilimsel gösterime benzeyen kayıtlı kod durdurulmaz; kayıtlı olmayanı durur", () => {
+  const katalog = [urun({ id: 1, sku: "9E0001015", grupKodu: "9E0001" }), urun({ id: 2, sku: "9E0001016." })];
+  const kayitliKodlar = kayitliKodlarOf(katalog);
+  const oku = (alan: "sku" | "grupKodu" | "barkod", kod: string) => {
+    const r = hucreOku(alan, kod, { ...KE, kayitliKodlar });
+    return "deger" in r ? r.deger : "hata" in r ? r.hata.kod : r;
+  };
+  assert.equal(oku("sku", "9E0001015"), "9E0001015");
+  assert.equal(oku("sku", "9e0001016 "), "9E0001016", "kayıtlı kod noktalı olsa da");
+  assert.equal(oku("grupKodu", "9E0001"), "9E0001", "grup kodu da indirilen dosyada");
+  assert.equal(oku("sku", "9E0001017"), "bilimsel_gosterim", "katalogda olmayan kod kısaltılmış olabilir");
+  assert.equal(oku("grupKodu", "9E0002"), "bilimsel_gosterim");
+  assert.equal(oku("barkod", "9E0001015"), "bilimsel_gosterim", "barkod hiç kabul edilmez");
+  assert.ok("hata" in hucreOku("sku", "9E0001015", { ...KE }), "katalog verilmezse bugünkü kural");
 });
 
 test("gidiş-dönüş: iki yazımın satırları yalnız her satır kendi ürününü söylüyorsa tekrar sayılmaz", () => {

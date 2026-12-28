@@ -104,6 +104,8 @@ export const ICE_SORUNLARI = {
   anahtar_baska_urunde: { seviye: "hata", dosya: false },
   stok_kodu_iki_urunde: { seviye: "hata", dosya: false },
   arsivde: { seviye: "hata", dosya: false },
+  arsivde_ikiz: { seviye: "hata", dosya: false },
+  arsiv_kopyasinda: { seviye: "hata", dosya: false },
   ayni_urun: { seviye: "hata", dosya: false },
   dosyada_cift: { seviye: "hata", dosya: false },
   yeni_urun_eksik: { seviye: "hata", dosya: false },
@@ -115,6 +117,7 @@ export const ICE_SORUNLARI = {
   fiyat_sifir: { seviye: "uyari", dosya: false },
   fiyat_sicrama: { seviye: "uyari", dosya: false },
   barkod_degisti: { seviye: "uyari", dosya: false },
+  barkod_devralindi: { seviye: "uyari", dosya: false },
   dokum_eski_fatura: { seviye: "uyari", dosya: false },
 } as const satisfies Record<string, { seviye: IceSeviye; dosya: boolean }>;
 
@@ -132,6 +135,9 @@ export interface IceSorun {
   /** Yalnız `sema` ve `kural`: veri katmanının Türkçe cümlesi (ekran `hataMetni` ile çevirir) */
   metin?: string;
 }
+
+/** Sorunun değişkeninde arşivdeki ürünün işareti: `iceSorunMetni` dile göre "arşivde" / "archived" yazar */
+export const ARSIVDE_IZI = "{arsivde}";
 
 /** Sorunun `deger`'inin en uzun hali */
 export const ICE_DEGER_EN_COK = 60;
@@ -536,6 +542,20 @@ export interface HucreBaglami {
    */
   country?: string | null;
   sayac?: { sayiKod: number; noktali?: number };
+  /** Kataloğun kayıtlı kodları (`kayitliKodlarOf`): birebir kayıtlı kod bilimsel gösterime benzese de kısaltılmış değildir */
+  kayitliKodlar?: KayitliKodlar;
+}
+
+export type KayitliKodlar = Readonly<Record<"sku" | "grupKodu", ReadonlySet<string>>>;
+
+/** Şubenin kayıtlı stok kodları (sondaki noktasız) ve grup kodları, arşivdekiler dahil */
+export function kayitliKodlarOf(katalog: readonly { sku: string | null; grupKodu: string | null }[]): KayitliKodlar {
+  const out = { sku: new Set<string>(), grupKodu: new Set<string>() };
+  for (const u of katalog) {
+    if (u.sku) out.sku.add(noktasizStokKodu(u.sku));
+    if (u.grupKodu) out.grupKodu.add(u.grupKodu);
+  }
+  return out;
 }
 
 const BOS: { bos: true } = { bos: true };
@@ -692,6 +712,15 @@ export function dosyaBarkoduSorunu(kod: string): { kod: "barkod_saglama" | "bark
 }
 
 /**
+ * Hücredeki kod kataloğun birebir kayıtlı kodu mu ("9E0001015": noktası atılmış stok kodu, panelin indirdiği dosyada böyle
+ * durur). Barkod sayılmaz: kısaltılmış barkod ürünü tek başına bulur, yanlış ürüne yazılırdı
+ */
+function kayitliKod(alan: IceAlan | "nitelik", kod: string, ctx: HucreBaglami): boolean {
+  if (alan === "sku") return !!ctx.kayitliKodlar?.sku.has(noktasizStokKodu(urunKoduYaz(kod) ?? ""));
+  return alan === "grupKodu" && !!ctx.kayitliKodlar?.grupKodu.has(urunKoduYaz(kod) ?? "");
+}
+
+/**
  * Hücreyi alanına göre yorumlar. Boş hücre `bos` (değişmez); "-" temizlenebilir alanda `temizle`, öbüründe `temizlenemez`;
  * tarih, hata değeri, sonucu olmayan formül ve kesilmiş uzun metin her alanda hata; doğru/yanlış yalnız Satışta'da. Değer
  * ardından alanın katalog şemasıyla normalleşir (`URUN_ALANLARI`); şema hatası `sema`
@@ -736,7 +765,7 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
       if ((alan === "barkod" || alan === "sku") && ctx.sayac) ctx.sayac.sayiKod++;
     } else {
       kod = metin!;
-      if (bilimselGosterimMi(kod)) return hata("bilimsel_gosterim", { deger: kod.trim() });
+      if (bilimselGosterimMi(kod) && !kayitliKod(alan, kod, ctx)) return hata("bilimsel_gosterim", { deger: kod.trim() });
     }
     if (alan === "panelNo") {
       const t = kod.trim();

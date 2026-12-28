@@ -1,0 +1,225 @@
+// Geri alınan içe aktarmanın arşivde bıraktığı kopya (docs/PERAKENDE-KATALOG.md §10.15), veritabanısız.
+//
+// Eski sürüm noktasız kodu yeni ürün sayardı: "X." satıştayken "X" ikinci ürün olarak açıldı, aktarma geri alınınca barkoduyla
+// arşive kalktı. Aynı dosya yeniden yüklenince barkod o kopyayı, stok kodu satıştaki ürünü gösterir.
+//
+// devir      Barkod satıştaki ürüne geçer, arşivdeki kopya barkodunu bırakır; geri alma ikisini de eski haline döndürür.
+// ret        Satıştaki ürünün kendi barkodu varsa ya da hangi ürün olduğu belli değilse satır uygulanmaz, ne yapılacağı yazılır.
+// arşiv      Aynı stok kodlu ürün satıştayken arşivdeki kopya geri gelmez; iki ürünlü cümleler arşivdekini söyler.
+//
+// Kodlar, barkodlar ve adlar uydurmadır.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { basliklariTani, girdiKur, girdiOku, girdiSutunlari, type IceSorunKodu } from "../src/lib/perakende/ice-aktarma";
+import type { HamHucre } from "../src/lib/perakende/ice-aktarma-dosya";
+import { iceSorunMetni } from "../src/lib/perakende/ice-aktarma-metin";
+import { degisiklikSatirlari, geriAlmaOzu, geriAlmaPlani, planKur, planOzu, type AktarmaKaydi, type KatalogSatiri, type Plan } from "../src/lib/perakende/ice-aktarma-plan";
+import { gs1SaglamaHanesi } from "../src/lib/perakende/katalog";
+
+const KE = { country: "KE", currency: "KES" } as const;
+const ean = (govde: string) => govde + gs1SaglamaHanesi(govde);
+const ARSIV = "2026-12-01T09:00:00.000Z";
+const KOD = "9XTST0001015";
+const BARKOD = ean("400000000901");
+const BASKA = ean("400000000902");
+
+function urun(o: Partial<KatalogSatiri> & { id: number }): KatalogSatiri {
+  return {
+    rev: 1,
+    arsivlendiAt: null,
+    ad: `Deneme ${o.id}`,
+    barkod: null,
+    sku: null,
+    grupKodu: null,
+    nitelikler: [],
+    kategoriYolu: null,
+    satisBirimi: "adet",
+    fiyat: 1_000_00,
+    listeFiyati: null,
+    vergiKodu: null,
+    alisMaliyeti: null,
+    menseUlke: null,
+    ambalajBirimi: null,
+    miktarBirimi: null,
+    siniflandirmaKodu: null,
+    aktif: true,
+    ...o,
+  };
+}
+
+const asil = (o: Partial<KatalogSatiri> = {}) => urun({ id: 1, ad: "Deneme Havlu", sku: `${KOD}.`, ...o });
+const kopya = (o: Partial<KatalogSatiri> = {}) => urun({ id: 2, rev: 2, ad: "Deneme Havlu", sku: KOD, barkod: BARKOD, arsivlendiAt: ARSIV, ...o });
+
+const B = ["Panel ID", "SKU", "Barcode", "Name", "Price"];
+/** Şablon biçimli dosyanın planı (ilk veri satırı 2); `geri`: geri almayla arşivlenmiş ürünler */
+function plan(satirlar: HamHucre[][], katalog: KatalogSatiri[], geri: number[] = [2]): Plan {
+  const g = girdiKur({ basliklar: B, satirlar: satirlar.map((r, i) => [i + 2, r]), notlar: [] }, basliklariTani(B, { ...KE, maliyet: true }));
+  assert.ok("girdi" in g, "girdi kurulur");
+  return planKur({
+    satirlar: girdiOku(g.girdi, girdiSutunlari(g.girdi.sutunlar, KE.country), { ...KE }),
+    katalog,
+    geriArsivlenen: new Set(geri),
+    sube: { ...KE, vergiVarsayilani: null },
+    maliyet: true,
+  });
+}
+const kodlar = (p: Plan): IceSorunKodu[] => p.sorunlar.map((x) => x.kod);
+const metin = (p: Plan, dil: "tr" | "en") => p.sorunlar.map((x) => iceSorunMetni(x, dil, "KE")).join("\n");
+
+test("devir: stok kodu satıştaki ürünü, barkod geri alınan aktarmanın kopyasını gösteriyor: barkod satıştaki ürüne geçer", () => {
+  const p = plan([[null, KOD, BARKOD, "Deneme Havlu", "1200"]], [asil(), kopya()]);
+  assert.deepEqual(p.islemler, [
+    { tur: "guncelle", satir: 2, id: 1, rev: 1, once: { barkod: null, fiyat: 1_000_00 }, sonra: { barkod: BARKOD, fiyat: 1_200_00 }, veren: { id: 2, rev: 2, barkod: BARKOD } },
+  ]);
+  assert.deepEqual([p.sayilar.guncel, p.sayilar.arsivden, p.sayilar.yeni, p.sayilar.hatali], [1, 0, 0, 0], "kopya ayrıca sayılmaz");
+  assert.deepEqual(p.hedef, [1, 2], "iki ürün de kilitlenir");
+  assert.deepEqual(kodlar(p), ["barkod_devralindi"]);
+  assert.match(metin(p, "tr"), /arşiv/);
+  assert.match(metin(p, "en"), /archive/);
+  assert.deepEqual(degisiklikSatirlari(p, [asil(), kopya()], true)[0].alanlar.barkod, [null, BARKOD], "önizleme barkodun geldiğini gösterir");
+});
+
+test("devir: yalnız barkodu olan satır ve Panel no'yla gelen satır da satıştaki ürüne gider", () => {
+  for (const satir of [
+    [null, null, BARKOD, null, "1200"],
+    ["1", null, BARKOD, null, "1200"],
+    ["1", `${KOD}.`, BARKOD, null, "1200"],
+  ]) {
+    const p = plan([satir], [asil(), kopya()]);
+    assert.deepEqual(
+      p.islemler.map((i) => (i.tur === "ekle" ? null : [i.tur, i.id, i.sonra.barkod, i.veren?.id])),
+      [["guncelle", 1, BARKOD, 2]],
+      JSON.stringify(satir),
+    );
+  }
+});
+
+test("devir: aktarmadan sonra aynı dosya 0 işlem; kopya barkodsuz kalınca satır yine satıştaki ürünü bulur", () => {
+  const p = plan([[null, KOD, BARKOD, "Deneme Havlu", "1200"]], [asil({ rev: 2, barkod: BARKOD, fiyat: 1_200_00 }), kopya({ rev: 3, barkod: null })]);
+  assert.deepEqual([p.islemler.length, p.sayilar.degismeyen, p.sayilar.hatali], [0, 1, 0]);
+});
+
+test("devir: karma veren ürünü de taşır (kopya önizlemeden sonra değişirse uygulama durur); devri olmayan planın karması aynı kalır", () => {
+  const satir: HamHucre[][] = [[null, KOD, BARKOD, null, null]];
+  const bir = planOzu(plan(satir, [asil(), kopya()]));
+  const iki = planOzu(plan(satir, [asil(), kopya({ rev: 3 })]));
+  assert.notEqual(bir, iki);
+  assert.equal(planOzu(plan([[null, KOD, null, null, "1200"]], [asil()], [])), `[["guncelle",2,1,1,{"fiyat":120000}]]`);
+});
+
+test("devir: aynı kopyaya giden iki satır birbirini durdurur", () => {
+  const p = plan(
+    [
+      [null, KOD, BARKOD, null, "1200"],
+      ["2", "9XTSTBASKA", null, null, null],
+    ],
+    [asil(), kopya()],
+  );
+  assert.equal(p.islemler.length, 0);
+  assert.deepEqual([...new Set(kodlar(p))], ["ayni_urun"]);
+});
+
+test("ret: satıştaki ürünün kendi barkodu varsa barkod taşınmaz; cümle arşivdeki kopyayı ve yapılacak işi söyler", () => {
+  for (const satir of [
+    [null, KOD, BARKOD, null, "1200"],
+    [null, null, BARKOD, null, "1200"],
+    ["1", KOD, BARKOD, null, "1200"],
+  ]) {
+    const p = plan([satir], [asil({ barkod: BASKA }), kopya()]);
+    assert.equal(p.islemler.length, 0, JSON.stringify(satir));
+    assert.deepEqual(kodlar(p), ["arsiv_kopyasinda"], JSON.stringify(satir));
+    const tr = metin(p, "tr");
+    const en = metin(p, "en");
+    assert.ok(tr.includes("arşivde") && tr.includes(BASKA) && /hücreye onu yazın/.test(tr) && /barkodunu silin/.test(tr), tr);
+    assert.ok(en.includes("archived") && en.includes(BASKA) && /remove its barcode/.test(en), en);
+    assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(en), en);
+  }
+});
+
+test("ret: aynı stok kodu satışta iki üründeyse hangisi olduğu sorulur; Panel no'su yazılan satır devri yapar", () => {
+  const ikinci = urun({ id: 3, ad: "Deneme Havlu İki", sku: `${KOD}`, barkod: null });
+  const arsivdeki = kopya({ sku: `${KOD}..` });
+  const p = plan([[null, KOD, BARKOD, null, "1200"]], [asil(), arsivdeki, ikinci]);
+  assert.deepEqual([p.islemler.length, kodlar(p)], [0, ["arsivde_ikiz"]]);
+  assert.match(metin(p, "tr"), /Panel no/);
+  const q = plan([["3", KOD, BARKOD, null, "1200"]], [asil(), arsivdeki, ikinci]);
+  assert.deepEqual(q.islemler.map((i) => (i.tur === "ekle" ? null : [i.id, i.veren?.id])), [[3, 2]]);
+});
+
+test("arşiv: aynı stok kodlu ürün satıştayken kopya arşivden geri gelmez; değilse bugünkü gibi döner", () => {
+  // Satır kopyayı Panel no'suyla gösteriyor
+  const p = plan([["2", KOD, null, null, "1200"]], [asil(), kopya()]);
+  assert.deepEqual([p.islemler.length, p.sayilar.arsivden, kodlar(p)], [0, 0, ["arsivde_ikiz"]]);
+  assert.match(metin(p, "tr"), /arşivde/);
+  // Satıştaki ikiz yok: geri alınmış aktarmanın ürünü arşivden döner
+  const q = plan([[null, KOD, BARKOD, null, "1200"]], [kopya()]);
+  assert.deepEqual(q.islemler.map((i) => i.tur), ["arsivden_al"]);
+  // Satır kopyaya kimsede olmayan yeni bir kod veriyor: iki ürün aynı kodda kalmaz, döner
+  const r = plan([[null, "9XTSTYENI", BARKOD, null, "1200"]], [asil(), kopya()]);
+  assert.deepEqual(r.islemler.map((i) => (i.tur === "ekle" ? null : [i.tur, i.id, i.sonra.sku])), [["arsivden_al", 2, "9XTSTYENI"]]);
+});
+
+test("arşiv: elle arşivlenen ürünün barkodu taşınmaz; iki ürünlü cümleler arşivdekini söyler", () => {
+  const p = plan([[null, KOD, BARKOD, null, "1200"]], [asil(), kopya()], []);
+  assert.deepEqual([p.islemler.length, kodlar(p)], [0, ["iki_urun"]]);
+  assert.equal(metin(p, "tr"), `Barkod Deneme Havlu (${BARKOD}, arşivde) ürününün, SKU Deneme Havlu (${KOD}.) ürününün`);
+  assert.equal(metin(p, "en"), `The barcode belongs to Deneme Havlu (${BARKOD}, archived), the SKU to Deneme Havlu (${KOD}.)`);
+  // İki yazım da arşivde
+  const q = plan([[null, KOD, null, null, "1200"]], [asil({ arsivlendiAt: ARSIV }), kopya({ barkod: null })], []);
+  assert.deepEqual(kodlar(q), ["stok_kodu_iki_urunde"]);
+  assert.ok(metin(q, "tr").includes(`Deneme Havlu (${KOD}., arşivde) / Deneme Havlu (${KOD}, arşivde)`), metin(q, "tr"));
+  // Panel no başka ürünü gösteriyor, barkod arşivdekinde
+  const r = plan([["3", null, BARKOD, null, null]], [urun({ id: 3, sku: "9XTSTUC" }), kopya()], []);
+  assert.deepEqual(kodlar(r), ["anahtar_baska_urunde"]);
+  assert.ok(metin(r, "tr").includes(`(${BARKOD}, arşivde)`), metin(r, "tr"));
+});
+
+// ---------------------------------------------------------------- Geri alma
+
+const kayitlar: AktarmaKaydi[] = [
+  { urunId: 1, satirNo: 2, islem: "guncellendi", once: { barkod: null, fiyat: 1_000_00 }, sonra: { barkod: BARKOD, fiyat: 1_200_00 }, revSonra: 2 },
+  { urunId: 2, satirNo: 2, islem: "guncellendi", once: { barkod: BARKOD }, sonra: { barkod: null }, revSonra: 3 },
+];
+const sonrasi = (o: { asil?: Partial<KatalogSatiri>; kopya?: Partial<KatalogSatiri> } = {}) => [
+  asil({ rev: 2, barkod: BARKOD, fiyat: 1_200_00, ...o.asil }),
+  kopya({ rev: 3, barkod: null, ...o.kopya }),
+];
+const geri = (guncel: KatalogSatiri[]) => geriAlmaPlani(kayitlar, guncel, guncel, new Set());
+
+test("geri alma: barkod arşivdeki kopyaya döner; kopya arşivde kalır, sayılarda satıştaki ürün bir kez geçer", () => {
+  const g = geri(sonrasi());
+  assert.deepEqual(
+    g.adimlar.map((a) => [a.urunId, a.karar, a.once, a.arsivle, a.veren === true]),
+    [
+      [1, "geri_alindi", { barkod: null, fiyat: 1_000_00 }, false, false],
+      [2, "geri_alindi", { barkod: BARKOD }, false, true],
+    ],
+  );
+  assert.deepEqual([g.geriDonen, g.arsivlenen, g.atlanan], [1, 0, { degisti: 0, cakisma: 0, stok: 0 }]);
+});
+
+test("geri alma: ikisinden biri sonradan değiştiyse ikisi de olduğu gibi kalır", () => {
+  for (const guncel of [sonrasi({ asil: { rev: 9 } }), sonrasi({ kopya: { rev: 9 } })]) {
+    const g = geri(guncel);
+    assert.deepEqual(g.adimlar.map((a) => a.karar), ["atlandi_degisti", "atlandi_degisti"]);
+    assert.deepEqual([g.geriDonen, g.atlanan.degisti], [0, 1], "bir ürün gibi sayılır");
+  }
+  // Satıştaki ürünün eski kodu başka üründe: kopya da barkodunu geri istemez
+  const kodlu: AktarmaKaydi[] = [{ ...kayitlar[0], once: { barkod: null, sku: "9XTSTESKI" }, sonra: { barkod: BARKOD, sku: `${KOD}.` } }, kayitlar[1]];
+  const guncel = [...sonrasi(), urun({ id: 3, sku: "9XTSTESKI" })];
+  const c = geriAlmaPlani(kodlu, guncel, guncel, new Set());
+  assert.deepEqual([c.adimlar.map((a) => a.karar), c.atlanan.cakisma], [["atlandi_cakisma", "atlandi_cakisma"], 1]);
+  assert.notEqual(geriAlmaOzu(geri(sonrasi())), geriAlmaOzu(geri(sonrasi({ kopya: { rev: 9 } }))));
+});
+
+test("geri alma: eski stok kodunun öbür yazımı başka ürüne verildiyse çakışmadır, iki yazım iki üründe kalmaz", () => {
+  const k: AktarmaKaydi[] = [{ urunId: 1, satirNo: 2, islem: "guncellendi", once: { sku: "9XTSTF." }, sonra: { sku: "9XTSTG" }, revSonra: 2 }];
+  const guncel = [asil({ rev: 2, sku: "9XTSTG" }), urun({ id: 5, sku: "9XTSTF" })];
+  const g = geriAlmaPlani(k, guncel, guncel, new Set());
+  assert.deepEqual([g.adimlar[0].karar, g.geriDonen, g.atlanan.cakisma], ["atlandi_cakisma", 0, 1]);
+  // Kod yalnız kendisindeyse döner
+  const bos = [asil({ rev: 2, sku: "9XTSTG" })];
+  assert.equal(geriAlmaPlani(k, bos, bos, new Set()).adimlar[0].karar, "geri_alindi");
+});

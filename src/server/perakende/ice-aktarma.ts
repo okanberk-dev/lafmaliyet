@@ -15,6 +15,7 @@ import {
   girdiSutunlari,
   gruplariKur,
   iceSorun,
+  kayitliKodlarOf,
   type AktarmaDetayi,
   type AktarmaDurumu,
   type AktarmaOzeti,
@@ -124,7 +125,8 @@ function sha256(v: string | Uint8Array): string {
 }
 
 /** Postgres'in kilit süresi doldu hatası (55P03), sürücü sarmalasa da (src/server/closed-period.ts'in kalıbı) */
-function kilitDoldu(e: unknown): boolean {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export function kilitDoldu(e: unknown): boolean {
   for (let cur: unknown = e, i = 0; cur && i < 4; cur = (cur as { cause?: unknown }).cause, i++) {
     if ((cur as { code?: unknown }).code === "55P03") return true;
   }
@@ -335,8 +337,8 @@ interface PlanSonucu {
 async function planHesapla(db: Exec, sube: Pick<KatalogSubesi, "id" | "country" | "currency">, maliyet: boolean, girdi: IceGirdi): Promise<PlanSonucu> {
   const sutunlar = girdiSutunlari(girdi.sutunlar, sube.country);
   const sayac = { sayiKod: 0, noktali: 0 };
-  const satirlar = girdiOku(girdi, sutunlar, { currency: sube.currency, country: sube.country, sayac });
   const katalog = await katalogOku(db, sube.id);
+  const satirlar = girdiOku(girdi, sutunlar, { currency: sube.currency, country: sube.country, sayac, kayitliKodlar: kayitliKodlarOf(katalog) });
   const geriArsivlenen = await geriArsivlenenOku(db, sube.id);
   const vergiVarsayilani = await kdvVarsayilaniOku(db, sube.id);
   const { plan, isaretliler, noktaliKayit } = planla({ satirlar, katalog, geriArsivlenen, sube: { country: sube.country, currency: sube.currency, vergiVarsayilani }, maliyet });
@@ -663,6 +665,16 @@ async function planiYaz(tx: Tx, kisi: KatalogKisisi, sube: KatalogSubesi, aktarm
     }
   });
 
+  // Geri alınan aktarmanın arşivdeki kopyası barkodunu bırakır (`KopyaDevri`); alan üründen ÖNCE: barkod şubede tekil
+  const veren = guncelle.flatMap((i) => (i.veren ? [{ satir: i.satir, u: byId.get(i.veren.id)! }] : []));
+  const verenRev = await urunleriYaz(
+    tx,
+    sube.id,
+    kisi.id,
+    at,
+    veren.map(({ u }) => ({ id: u.id, rev: u.rev, alanlar: { ...alanlariOf(u), barkod: null }, arsiv: "koru", yalnizEsik: false })),
+  );
+
   // Güncelleme ve arşivden alma: tam hal (katalog satırı + değişenler; müdürde maliyet katalogdaki değeriyle kalır)
   const yeniRev = await urunleriYaz(
     tx,
@@ -709,6 +721,11 @@ async function planiYaz(tx: Tx, kisi: KatalogKisisi, sube: KatalogSubesi, aktarm
       gecmis.push(g(i.id, "guncellendi", { alanlar: obur }));
     }
     kayitlar.push({ aktarmaId, urunId: i.id, satirNo: i.satir, islem: i.tur === "arsivden_al" ? "arsivden_alindi" : "guncellendi", once: i.once, sonra: i.sonra, revSonra: yeniRev.get(i.id)! });
+  }
+  for (const { satir, u } of veren) {
+    gunluk.push({ action: "Perakende ürünü güncellendi", detail: `${urunEtiketi(u)}: ${alanAdiMetni("barkod", sube.country)} (içe aktarma)` });
+    gecmis.push(g(u.id, "guncellendi", { alanlar: ["barkod"] }));
+    kayitlar.push({ aktarmaId, urunId: u.id, satirNo: satir, islem: "guncellendi", once: { barkod: u.barkod }, sonra: { barkod: null }, revSonra: verenRev.get(u.id)! });
   }
   const sy = p.plan.sayilar;
   gunluk.push({
@@ -784,7 +801,7 @@ export async function iceAktarmaGeriAlOnizle(kisi: KatalogKisisi, subeId: string
   const atlananlar: GeriAlmaOnizleme["atlananlar"] = [];
   for (const a of plan.adimlar) {
     const neden = ATLAMA[a.karar];
-    if (neden && atlananlar.length < 20) atlananlar.push({ ad: a.ad, neden });
+    if (neden && !a.veren && atlananlar.length < 20) atlananlar.push({ ad: a.ad, neden });
   }
   return { aktarmaId: t.id, planOzeti: ozet, geriDonen: plan.geriDonen, arsivlenen: plan.arsivlenen, atlanan: plan.atlanan, atlananlar };
 }
@@ -818,13 +835,16 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
       const byId = new Map(katalog.map((u) => [u.id, u]));
       const geriYalnizEsik = (a: (typeof plan.adimlar)[number]) => !a.arsivle && yalnizAzEsigi(Object.keys(a.once ?? {}));
       const yazilan = plan.adimlar.filter((a) => a.karar === "geri_alindi" || a.karar === "arsivlendi");
-      const yeniRev = await urunleriYaz(
-        tx,
-        guncel.id,
-        kisi.id,
-        at,
-        yazilan.map((a) => ({ id: a.urunId, rev: a.rev!, alanlar: { ...alanlariOf(byId.get(a.urunId)!), ...(a.once ?? {}) }, arsiv: a.arsivle ? "koy" : "koru", yalnizEsik: geriYalnizEsik(a) })),
-      );
+      const geriYaz = (adimlar: typeof yazilan) =>
+        urunleriYaz(
+          tx,
+          guncel.id,
+          kisi.id,
+          at,
+          adimlar.map((a) => ({ id: a.urunId, rev: a.rev!, alanlar: { ...alanlariOf(byId.get(a.urunId)!), ...(a.once ?? {}) }, arsiv: a.arsivle ? "koy" : "koru", yalnizEsik: geriYalnizEsik(a) })),
+        );
+      // Barkodunu bırakmış kopya en sonda: barkod önce satıştaki üründen kalkar (barkod şubede tekil)
+      const yeniRev = new Map([...(await geriYaz(yazilan.filter((a) => !a.veren))), ...(await geriYaz(yazilan.filter((a) => a.veren)))]);
       // Ürün yazıldıysa (hepsi atlanmadıysa) şubenin menü işareti aynı işlemde (KP-22); az kalan eşiği de kalemdedir
       if (yazilan.length) await touchBranchMenu(tx, [guncel.id], at);
       // Günlüğün geri alma kararı ve geri almadan sonraki rev (geri almayla arşivlenen ürünün sonraki aktarımda geri

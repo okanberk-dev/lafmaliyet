@@ -25,6 +25,9 @@
 //     yalnız hatalı satırları taşır; başkasının taslağı, saklanmayan rapor, başka şube; eylem base64 döner, kapısı aynı
 // 22. kataloğa yazılan adlar (nitelik, kategori) şubenin dilinde, aktaran kişinin dilinde değil; indirilen dosyanın yazıları
 //     kişinin dilinde
+// 23. geri alınan aktarmanın arşivde bıraktığı kopya barkodunu aynı stok kodlu satıştaki ürüne bırakır; geri alma ikisini de
+//     döndürür
+// 24. noktası atılmış stok kodu bilimsel gösterime benzese de panelin kendi kataloğu yüklenince 0 işlem
 // 18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile Tuzla'nın kasaya giden menüsü aynı kalır
 //
 // PERAKENDE_ICE_AKTARMA_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -1091,6 +1094,78 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
       kap = jar;
       jar.values.clear();
     }
+  });
+
+  test("23. geri alınan aktarmanın arşivdeki kopyası: aynı dosya barkodu satıştaki ürüne geçirir; geri alma ikisini de döndürür; kasaya kod tek üründe gider", async () => {
+    await db.insert(s.branches).values({ id: "narok", name: "Narok", sortOrder: 13, ...MAGAZA });
+    const barkod = ean("400000000901");
+    const [asil] = await db.insert(U).values({ branchId: "narok", ad: "Deneme Havlu", sku: "9XTST0001015.", fiyat: 1_000_00, olusturanId: kisi.ana.id }).returning({ id: U.id });
+    // Eski sürümün bıraktığı hal: noktasız kod ikinci ürün olarak açıldı, aktarma geri alınınca barkoduyla arşive kalktı
+    const eskiDosya = await onizle(kisi.ana, "narok", await kitap(["SKU", "Barcode", "Name", "Price (KES)"], [["9XGECICI", barkod, "Deneme Havlu", 1200]]), "eski.xlsx");
+    const eski = await uygula(kisi.ana, "narok", eskiDosya);
+    const kopyaId = (await skuIle("narok", "9XGECICI")).id;
+    await db.update(U).set({ sku: "9XTST0001015" }).where(eq(U.id, kopyaId));
+    await geriAl(kisi.ana, "narok", eski.aktarmaId);
+    const kopyaOnce = await urun(kopyaId);
+    assert.deepEqual([!!kopyaOnce.arsivlendiAt, kopyaOnce.barkod, kopyaOnce.sku], [true, barkod, "9XTST0001015"]);
+
+    const dosya = await kitap(["SKU", "Barcode", "Name", "Price (KES)"], [["9XTST0001015", barkod, "Deneme Havlu", 1200], ["9XTST0002015", ean("400000000903"), "Deneme Kupa", 300]]);
+    const on = await onizle(kisi.ana, "narok", dosya);
+    assert.deepEqual([on.sayilar.yeni, on.sayilar.guncel, on.sayilar.arsivden, on.sayilar.hatali], [1, 1, 0, 0]);
+    assert.deepEqual(on.uyarilar.map((x) => [x.satir, x.kod]), [[2, "barkod_devralindi"]]);
+    // Önizlemeden sonra kopya değişirse hiçbir şey yazılmaz
+    await db.update(U).set({ rev: sql`${U.rev} + 1` }).where(eq(U.id, kopyaId));
+    await red(uygula(kisi.ana, "narok", on), ice.ICE_DEGISTI);
+    await db.update(U).set({ rev: sql`${U.rev} - 1` }).where(eq(U.id, kopyaId));
+
+    const u = await uygula(kisi.ana, "narok", on);
+    assert.deepEqual([u.sayilar.yeni, u.sayilar.guncel], [1, 1]);
+    const [a1, k1] = [await urun(asil.id), await urun(kopyaId)];
+    assert.deepEqual([a1.barkod, a1.sku, a1.fiyat, a1.arsivlendiAt], [barkod, "9XTST0001015.", 1_200_00, null]);
+    assert.deepEqual({ ...k1, rev: 0, updatedAt: null, guncelleyenId: null }, { ...kopyaOnce, barkod: null, rev: 0, updatedAt: null, guncelleyenId: null }, "kopya yalnız barkodunu bırakır, arşivde kalır");
+    assert.equal(k1.rev, kopyaOnce.rev + 1);
+    const kayit = new Map((await db.select().from(K).where(eq(K.aktarmaId, u.aktarmaId))).map((r) => [r.urunId, r]));
+    assert.deepEqual([kayit.get(kopyaId)?.islem, kayit.get(kopyaId)?.once, kayit.get(kopyaId)?.sonra, kayit.get(kopyaId)?.revSonra], ["guncellendi", { barkod }, { barkod: null }, k1.rev]);
+    const gecmis = await db.select({ urunId: G.urunId, tur: G.tur }).from(G).where(sql`(${G.degisim}->>'aktarim')::int = ${u.aktarmaId}`);
+    assert.deepEqual(gecmis.filter((x) => x.urunId === kopyaId).map((x) => x.tur), ["guncellendi"], "kopyanın geçmişinde de");
+    const { geriArsivlenenOku } = await import("../src/server/perakende/geri-arsivlenen");
+    assert.deepEqual([...(await geriArsivlenenOku(db, "narok"))], [kopyaId], "barkodsuz kopyanın stok kodu da ürünü tanıtmaz");
+    // Kasaya: barkod yalnız satıştaki üründe
+    const kasa = (await menu.loadPosMenuContent(db, "narok", new Date())).items.filter((x) => JSON.stringify(x).includes(barkod));
+    assert.deepEqual(kasa.map((x) => x.name), ["Deneme Havlu"]);
+    assert.equal(kasa[0].onMenu, true);
+    // Aynı dosya: 0 işlem
+    const ikinci = await onizle(kisi.ana, "narok", dosya);
+    assert.deepEqual([ikinci.sayilar.degismeyen, ikinci.sayilar.guncel, ikinci.sayilar.hatali], [2, 0, 0]);
+
+    // Geri alma: ikisi de eski halinde, kopya arşivde; dosya yeniden yüklenince yine çalışır
+    const g = await geriAl(kisi.ana, "narok", u.aktarmaId);
+    assert.deepEqual([g.onizleme.geriDonen, g.onizleme.arsivlenen, g.onizleme.atlanan], [1, 1, { degisti: 0, cakisma: 0, stok: 0 }]);
+    const [a2, k2] = [await urun(asil.id), await urun(kopyaId)];
+    assert.deepEqual([a2.barkod, a2.fiyat, a2.arsivlendiAt], [null, 1_000_00, null]);
+    assert.deepEqual({ ...k2, rev: 0, updatedAt: null, guncelleyenId: null }, { ...kopyaOnce, rev: 0, updatedAt: null, guncelleyenId: null });
+    const ucuncu = await onizle(kisi.ana, "narok", dosya);
+    assert.deepEqual([ucuncu.sayilar.guncel, ucuncu.sayilar.arsivden, ucuncu.sayilar.hatali], [1, 1, 0], "kopya hâlâ geri alınan aktarmanın kopyası");
+
+    // Satıştaki ürün aktarmadan sonra elle değiştiyse barkod onda kalır, kopya da olduğu gibi
+    const u3 = await uygula(kisi.ana, "narok", ucuncu);
+    await k.urunGuncelle(kisi.ana, "narok", asil.id, { ad: "Deneme Havlu Elle" }, db);
+    const g3 = await geriAl(kisi.ana, "narok", u3.aktarmaId);
+    assert.deepEqual([g3.onizleme.geriDonen, g3.onizleme.atlanan.degisti, g3.onizleme.atlananlar], [0, 1, [{ ad: "Deneme Havlu Elle", neden: "degisti" }]]);
+    assert.deepEqual([(await urun(asil.id)).barkod, (await urun(kopyaId)).barkod], [barkod, null]);
+    assert.deepEqual([...(await geriArsivlenenOku(db, "narok"))].includes(kopyaId), true);
+  });
+
+  test("24. indirilen katalog: noktası atılınca bilimsel gösterime benzeyen stok kodu yeniden yüklenince 0 işlem", async () => {
+    await db.insert(s.branches).values({ id: "kericho", name: "Kericho", sortOrder: 14, ...MAGAZA });
+    await uygula(kisi.ana, "kericho", await onizle(kisi.ana, "kericho", await kitap(["SKU", "Barcode", "Name", "Price (KES)"], [["9E0001015.", ean("400000000911"), "Deneme Tabak", 300], ["9E0001016.", null, "Deneme Kase", 300]])));
+    assert.ok(await skuIle("kericho", "9E0001015"), "noktasız yazılır");
+    const indirilen = await ice.iceAktarmaDosyasi(kisi.ana, "kericho", "katalog", null, db);
+    const on = await onizle(kisi.ana, "kericho", indirilen.bayt);
+    assert.deepEqual([on.sayilar.satir, on.sayilar.degismeyen, on.sayilar.hatali, on.sayilar.guncel], [2, 2, 0, 0]);
+    // Katalogda olmayan kod hâlâ durur: tablo programı kısaltmış olabilir
+    const baska = await onizle(kisi.ana, "kericho", await kitap(["SKU", "Name", "Price (KES)"], [["9E0001017", "Deneme Kasik", 300]]));
+    assert.deepEqual(baska.hatalar.map((h) => h.kod), ["bilimsel_gosterim"]);
   });
 
   test("18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile kasaya giden menüleri aynı", async () => {

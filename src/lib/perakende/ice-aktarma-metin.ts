@@ -13,7 +13,7 @@
 import { katalog } from "../dil/katalog";
 import type { SubeDili } from "../sube-tipi";
 
-import { SUTUN, sutunBasligi, type IceAlan, type IceSayilar, type IceSorun, type IceSorunKodu, type SatirDurumu, type SatirIsareti } from "./ice-aktarma";
+import { ARSIVDE_IZI, SUTUN, sutunBasligi, type IceAlan, type IceSayilar, type IceSorun, type IceSorunKodu, type SatirDurumu, type SatirIsareti } from "./ice-aktarma";
 import { SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import { fiyatMetni, hataMetni } from "./urun-metin";
 import { kdvKoduGosterimi, magazaVergisi } from "./vergi";
@@ -44,6 +44,8 @@ export interface DagilimSayilari {
 export interface IceAktarmaMetinleri {
   /** Sorun kodunun cümlesi; `{ad}` gibi yerler sorunun değişkenleriyle dolar */
   sorun: Record<IceSorunKodu, string>;
+  /** İki ürünlü cümlede arşivdeki ürünün yanına yazılan sözcük (`ARSIVDE_IZI`) */
+  arsivdeSozu: string;
   // Sayfa ve ilk adım
   baslik: string;
   aciklama: (sube: string) => string;
@@ -175,6 +177,9 @@ const TR: IceAktarmaMetinleri = {
     anahtar_baska_urunde: "Bu {alan} {urun} ürününde (kodlar tek dosyada yer değiştiremez)",
     stok_kodu_iki_urunde: "Bu stok kodu iki ayrı üründe, yalnız sondaki noktası farklı: {urunler}. Doğru ürünü göstermek için satıra o ürünün barkodunu ya da Panel no'sunu yazın",
     arsivde: "{urun} arşivde: ürün sayfasından geri alın ya da satırı silin",
+    arsivde_ikiz: "{kopya} geri alınan içe aktarmadan kalan bir kopya; aynı stok kodlu ürün zaten var: {urun}. Kopya arşivden alınmaz: satıra doğru ürünün Panel no'sunu yazın",
+    arsiv_kopyasinda:
+      "Barkod {kopya} kaydında: geri alınan içe aktarmadan kalan bir kopya. Aynı stok kodlu {urun} ürününün kendi barkodu var; doğrusu oysa hücreye onu yazın. Dosyadaki doğruysa kopyayı ürün sayfasından arşivden alın, barkodunu silin, yeniden arşivleyin ve dosyayı yeniden yükleyin",
     ayni_urun: "{satirlar}. satırlar aynı ürün",
     dosyada_cift: "Aynı {alan} {satirlar}. satırda da var",
     yeni_urun_eksik: "Yeni ürünün adı ve fiyatı olmalı",
@@ -187,8 +192,10 @@ const TR: IceAktarmaMetinleri = {
     fiyat_sifir: "Fiyat 0",
     fiyat_sicrama: "Fiyat yarıdan fazla değişiyor: {eski} → {yeni}",
     barkod_degisti: "Barkod değişiyor: {eski} → {yeni}",
+    barkod_devralindi: "Barkod {barkod} bu ürüne geçiyor: geri alınan içe aktarmadan kalan arşivdeki kopyadaydı. Kopya barkodsuz arşivde kalır",
     dokum_eski_fatura: "Fiyat faturadan faturaya farklı: en yeni faturanın ({yeniTarih}) fiyatı {yeniFiyat}, liste fiyatı {yeniListe} alındı; {eskiSatir}. satırdaki {eskiTarih} faturasında {eskiFiyat}, liste fiyatı {eskiListe}",
   },
+  arsivdeSozu: "arşivde",
   baslik: "Ürünleri içe aktar",
   aciklama: (sube) => `${sube} kataloğuna tablo dosyasıyla (.xlsx ya da .csv) toplu ürün ekleyin ve güncelleyin`,
   katalogIndir: "Kataloğu indir (.xlsx)",
@@ -319,6 +326,9 @@ const EN: IceAktarmaMetinleri = {
     anahtar_baska_urunde: "This {alan} is already on {urun} (codes cannot be swapped in one file)",
     stok_kodu_iki_urunde: "This SKU is on two products that differ only by a dot at the end: {urunler}. Add the barcode or the Panel ID of the right product to the row",
     arsivde: "{urun} is archived: restore it on its page or delete the row",
+    arsivde_ikiz: "{kopya} is a copy left by an import that was undone, and there is already a product with the same SKU: {urun}. The copy is not restored: write the Panel ID of the right product in the row",
+    arsiv_kopyasinda:
+      "The barcode is on {kopya}, a copy left by an import that was undone. The product with the same SKU, {urun}, has its own barcode; if that one is right, type it in the cell. If the one in the file is right, restore the copy on its page, remove its barcode, archive it again and upload the file again",
     ayni_urun: "Rows {satirlar} are the same product",
     dosyada_cift: "The same {alan} is also on row(s) {satirlar}",
     yeni_urun_eksik: "A new product needs Name and Price",
@@ -331,8 +341,10 @@ const EN: IceAktarmaMetinleri = {
     fiyat_sifir: "Price is 0",
     fiyat_sicrama: "Price changes by more than half: {eski} → {yeni}",
     barkod_degisti: "Barcode changes: {eski} → {yeni}",
+    barkod_devralindi: "Barcode {barkod} moves to this product: it was on an archived copy left by an import that was undone. The copy stays archived without it",
     dokum_eski_fatura: "The price differs between invoices: the newest invoice ({yeniTarih}) was used, price {yeniFiyat}, list price {yeniListe}; the {eskiTarih} invoice on row {eskiSatir} had {eskiFiyat}, list price {eskiListe}",
   },
+  arsivdeSozu: "archived",
   baslik: "Import products",
   aciklama: (sube) => `Add and update ${sube} products in bulk from a spreadsheet file (.xlsx or .csv)`,
   katalogIndir: "Download catalogue (.xlsx)",
@@ -450,7 +462,7 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
     if (k === "alan") return sutunAdi(String(v), dil, country);
     if (s.kod === "fiyat_sicrama" && (k === "eski" || k === "yeni") && typeof v === "number") return fiyatMetni(v, typeof p.para === "string" ? p.para : null, yerel);
     if (k === "sayi" && typeof v === "number") return v.toLocaleString(yerel);
-    return String(v);
+    return String(v).replaceAll(ARSIVDE_IZI, iceAktarmaMetinleri(dil).arsivdeSozu);
   });
 }
 
