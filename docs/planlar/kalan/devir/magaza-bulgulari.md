@@ -20,9 +20,8 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 
 ## Bitirmek için kalan
 
-1. Bağımsız inceleme üç kez yapıldı; onay sorusu, "Sayımları topla", depo bölümleri ve onay ekranının hızındaki bulguların hepsi önce düşen testle
-   düzeltildi. Son turun bulguları da düzeltildi (inceleyicinin denediği yollarla; yalnız "Sıfırla"nın bölüm payı benim çözümüm, okunmadı). Kalan iki
-   küçük sınır aşağıda.
+1. ~~Bağımsız inceleme~~ bitti: kodun bütün parçaları yazmayan biri tarafından okundu; yanlış stok yazan bulguların hepsi önce düşen testle düzeltildi. Son
+   düzeltmeyi ("seçilmeyen sayımda verilen yanıt…") inceleyici kendi kopyasında denedi. Kalan küçük sınırlar aşağıda.
 2. PR 677'nin bütün denetimleri; tarayıcı denemeleri `scripts/magaza-sayim-topla-e2e.ts` ve `scripts/magaza-urun-e2e.ts` (son hâliyle).
 3. Sahibin yayın onayı. Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür.
 
@@ -40,6 +39,10 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - "Sayımları topla": son seçilen sayımda kasanın tanımadığı ürüne haftalar sonra mal gelirse o belge de sorulur ve sorunun sayısına girer, oysa ürün
   iki yanıtta da "Toplanmayanlar"da kalır. Yanlış stok yazmaz, gereksiz sorudur (`src/server/perakende/sayim-topla.ts` `girmemis`).
 - "Sayımları topla": geç tamamlanan çıkış belgesinin o sayımda bulunmayan ürünü sorulmaz, rakamı kesin görünüp yanlış olabilir (eski davranış, seyrek).
+- Sayımda elle yazılan stok kodu: ürün sonradan barkodsuz eklenirse, bitmiş sayımın okutması ona bağlanmaz (açık sayımda bağlanır). `src/server/perakende/ice-aktarma.ts`
+  `tanitilanBarkodlar` ve ürün formu: barkodsuz üründe stok kodu da (noktalı ve noktasız) `tanitilanBarkodlariBagla`'ya verilir. Eski davranış; okutma silinmez.
+- İçe aktarmayı geri alma, 21 Aralık'tan önce kaydedilmiş denk barkodlu bir çiftte yersiz "çakışma" diyebilir (`ice-aktarma-plan.ts` `cakisir`); ekranda yazar.
+- Mağaza eksiye düştü uyarısı: ürünlerin bir kısmı depoda, bir kısmı hiçbir yerde değilse ikincilere ne yapılacağını yazmaz (`stok-ozeti-metin.ts` `depoda` dalı, `magaza-gunu.ts`).
 - Kaynak stoğu (`src/server/perakende/stok-belgesi.ts` `kaynakMiktarlari`) kasayı bekleyen transferi düşmez.
 - Siparişler ve Hatırlatıcılar da `maxDuration` yüzünden kendi sunucusunda açılır; Vardiya ölçümü iyi çıkarsa aynı düzeltme.
 - Mal belgesi açarken yanıt kaybolursa kişi ikinci belgeyi açabilir (ekran uyarır); çözümü belgeye işlem numarası.
