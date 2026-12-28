@@ -97,6 +97,29 @@ export const kararHata = katalog("karar hataları", {
     hedefMaliyetOrani: "Hedef maliyet oranı",
     fiyatBaskaYerde: (tutar: string) => `Fiyat bu arada başka bir yerde ${tutar} oldu; yazılmadı. Liste güncellendi, istersen yeniden değiştir.`,
     yuzdeOlamaz: (ad: string, deger: string) => `${ad} ${deger} olamaz; yüzde olarak yazın (ör. %10 için 10)`,
+
+    // Faturası beklenen kasadan alım (actions/cash-out-invoices.ts)
+    alimSatiriYok: "Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.",
+    alimBeklemiyor: "Bu alım artık beklemiyor: faturası geldi, Aylık harcamalar'a yazıldı ya da listeden çıkarıldı. Sayfayı yenileyin.",
+    alimSatirdanFaturali:
+      "Bu alımın faturası bu satırdan açıldı (Faturalar'a ekle): başka bir alımın faturası olamaz, Ayrı alım denemez. Alım iki kez sayılmasın diye gider kaydını silin.",
+
+    // Faturasız alımı bağlı faturanın değişmeyen kategorisi ve tutarı (cari/match.ts linkedInvoiceRefusal)
+    bagliAlim: {
+      malAlisiOlmaz: (kategori: string) => `${kategori} faturası kafenin mal alışına girmez`,
+      iadeSayilir: "Ödenecek 0 ya da eksi olursa fatura iade sayılır",
+      tekFatura: (fatura: string, alimlar: readonly string[], neden: string, kalan: string) =>
+        `${fatura}: ${alimlar.length === 1 ? `faturasız alım bağlı (${alimlar[0]})` : `${alimlar.length} faturasız alım bağlı`}. ` +
+        `${neden}; bağlı alım gelir-giderden düşerdi. Önce Tedarikçiler'de, Hesap hareketleri'nde alımın Bağı kaldır'ına dokunun. ${kalan}`,
+      /** Çok faturalı retteki bir fatura; `neden` yalnız faturaların nedeni ayrıysa */
+      adi: (fatura: string, alimlar: readonly string[], neden: string | null) => `${fatura} (${alimlar.length === 1 ? alimlar[0] : `${alimlar.length} alım`}${neden ? `; ${neden}` : ""})`,
+      cokFatura: (adet: number, adlar: readonly string[], neden: string | null, kalan: string) =>
+        `${adet} faturaya faturasız alım bağlı: ${adlar.join("; ")}${adet > adlar.length ? ` ve ${adet - adlar.length} fatura daha` : ""}. ${neden ? `${neden}; bağlı alımlar` : "Bağlı alımlar"} gelir-giderden düşerdi. ` +
+        `Önce Tedarikçiler'de, Hesap hareketleri'nde alımların Bağı kaldır'ına dokunun. ${kalan}`,
+      kategoriKaldi: "Kategori değişmedi.",
+      kategorilerKaldi: (bagli: number) => `Faturaların hiçbirinin kategorisi değişmedi; ${bagli === 1 ? "bağlı faturayı" : "bağlı faturaları"} ayırıp kalanları yeniden değiştirin.`,
+      faturaKaldi: "Fatura kaydedilmedi.",
+    },
   },
   en: {
     subeBulunamadi: "Branch not found",
@@ -177,6 +200,26 @@ export const kararHata = katalog("karar hataları", {
     hedefMaliyetOrani: "Target cost ratio",
     fiyatBaskaYerde: (tutar) => `The price was changed to ${tutar} somewhere else in the meantime; nothing was saved. The list is up to date now, change it again if you want to.`,
     yuzdeOlamaz: (ad, deger) => `${ad} can’t be ${deger}; enter it as a percentage (e.g. 10 for 10%)`,
+
+    alimSatiriYok: "Line not found; it may have been deleted. Refresh the page.",
+    alimBeklemiyor: "This purchase is no longer waiting: its invoice arrived, it was written to Monthly spending or it left the list. Refresh the page.",
+    alimSatirdanFaturali:
+      "This purchase’s invoice was added from this line, so it can’t belong to another purchase and the purchase can’t be marked as a separate one. Delete its spending entry so that the purchase isn’t counted twice.",
+
+    bagliAlim: {
+      malAlisiOlmaz: (kategori) => `An invoice in ${kategori} isn’t part of the café’s goods purchases`,
+      iadeSayilir: "With an amount to pay of 0 or less, the invoice counts as a refund",
+      tekFatura: (fatura, alimlar, neden, kalan) =>
+        `${fatura}: ${alimlar.length === 1 ? `a purchase without an invoice is linked to it (${alimlar[0]})` : `${alimlar.length} purchases without an invoice are linked to it`}. ` +
+        `${neden}, so the linked ${alimlar.length === 1 ? "purchase" : "purchases"} would drop out of income & expenses. Remove the link in the supplier’s account entries first. ${kalan}`,
+      adi: (fatura, alimlar, neden) => `${fatura} (${alimlar.length === 1 ? alimlar[0] : `${alimlar.length} purchases`}${neden ? `; ${neden}` : ""})`,
+      cokFatura: (adet, adlar, neden, kalan) =>
+        `Purchases without an invoice are linked to ${adet} invoices: ${adlar.join("; ")}${adet > adlar.length ? ` and ${adet - adlar.length} more` : ""}. ${neden ? `${neden}, so the linked purchases` : "The linked purchases"} would drop out of income & expenses. ` +
+        `Remove the links in the suppliers’ account entries first. ${kalan}`,
+      kategoriKaldi: "The category wasn’t changed.",
+      kategorilerKaldi: (bagli) => `None of the categories were changed; leave out the linked ${bagli === 1 ? "invoice" : "invoices"} and change the rest again.`,
+      faturaKaldi: "The invoice wasn’t saved.",
+    },
   },
 });
 hatalariKaydet(kararHata);

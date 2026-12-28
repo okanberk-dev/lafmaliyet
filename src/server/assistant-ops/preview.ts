@@ -6,9 +6,9 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { creditRoom } from "@/lib/cari/account";
-import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
+import { EPS, isPartiallyPaid, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
 import { countFactor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
-import { PACKAGING_CATEGORY } from "@/lib/constants";
+import { COMMISSION_CATEGORY, PACKAGING_CATEGORY } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
 import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -28,6 +28,7 @@ import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, settingScopeQuestion, weekAmbiguity } from "@/lib/assistant/ambiguity";
 import { ask, KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
+import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
@@ -35,6 +36,8 @@ import type { OpInput, OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import { kayitliKategori } from "@/lib/harcama-kayit-metin";
 import { isCountable } from "@/lib/ingredient-usage";
+import { categoryName, isSeparateCategory } from "@/lib/invoice-categories";
+import { kararHata } from "@/lib/karar-hata-metin";
 import {
   affectedText,
   closedMonthIn,
@@ -49,13 +52,15 @@ import {
   type MonthSettingKey,
   type SettingVersion,
 } from "@/lib/month-settings";
+import { odemelerHata } from "@/lib/odemeler-hata-metin";
 import { adminLevel } from "@/lib/roles";
 import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { staffCountIssue } from "@/app/panel/sayim/logic";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
-import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
+import { addDays, isLastDayOfMonth, longDateTR, nextOccurrence, type PostponeBy, postponePlan, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
+import { hatirlaticiTuru, SABLON, type TakvimTuru } from "@/lib/vergi/takvim";
 import { entryDayIssue, entryUnits, invoiceLineKey, sameDayInvoiceWarning } from "@/lib/stok-defteri/mal-girisi";
 import {
   dayLong,
@@ -75,12 +80,16 @@ import {
 import { loadModel } from "@/server/data/dataset";
 import { currentSnapshot } from "@/server/data/recipe-snapshot";
 import { cardResolver, paymentCredits } from "@/server/cari/settle";
+import type { PendingCashOutInvoice } from "@/server/data/cash-out-invoices";
+import { loadFixedForReminders } from "@/server/data/fixed-reminders";
 import { activeProductsUsing } from "@/server/data/ingredient-usage";
 import { asilposSwitchDaysOf } from "@/server/data/asilpos-ikram";
 import { branchTill } from "@/server/data/till-scope";
 import { soldOutNoteFor } from "@/server/data/menu-status";
+import { acceptedStockOnly, stockOnlyIds } from "@/server/data/stock-only-invoices";
 import { getDb, schema as s } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
+import { readInvoiceCategories } from "@/server/invoice-categories";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { siteLinkSecret } from "@/server/site-link";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
@@ -93,11 +102,36 @@ import { loadClosedPeriods } from "@/server/closed-period";
 import { settingVersionState } from "@/server/setting-versions";
 import { sealedClosingsOf, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
+import {
+  ayniHatirlatici,
+  bagliAlimReddi,
+  bagliKalemi,
+  bekleyenAlim,
+  bekleyenAlimlar,
+  faturaHali,
+  fiyatYazabilir,
+  giderinHatirlaticilari,
+  faturaOku,
+  type HatirlaticiHali,
+  hatirlaticiHali,
+  hatirlaticiHaliOf,
+  hatirlaticiOku,
+  izlenenSabitGider,
+  kapaliFatura,
+  kategoriEtkisi,
+  notAyir,
+  planTahminEder,
+  type SabitGiderHali,
+  sabitGiderHali,
+  sabitGiderOku,
+  vadeErtelenince,
+  vadeTahmini,
+} from "./odemeler";
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
 import { expenseBranch, type NameQuestion, optionHits, optionTexts, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
 import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
-import type { OpPreview, PreviewCtx } from "./types";
+import type { OpPreview, Plan, PreviewCtx } from "./types";
 
 /*
  * İşlemlerin önizlemesi (SALT OKUR; docs/ASISTAN-ISLEMLER.md § 2). Sohbet ucu yalnız bunu çağırır: kartı sunucu yazar
@@ -440,26 +474,34 @@ export async function reminderState(id: number) {
   return r ?? null;
 }
 
+/** Hatırlatıcının şubesinin adı ("İşletme geneli": şubesiz) */
+const hatirlaticiSubesi = (x: { branchId: string | null }, ctx: PreviewCtx, dil: Dil) => (x.branchId ? (ctx.branches.find((b) => b.id === x.branchId)?.name ?? x.branchId) : onizlemeMetin(dil).isletmeGeneli);
+
+/** Açık hatırlatıcı başlığıyla; aynı adlı ikisi şubesi ve günüyle sorulur */
+async function acikHatirlatici(name: string, ctx: PreviewCtx) {
+  const dil = ctx.dil ?? "tr";
+  const rows = await db().select().from(s.reminders).where(eq(s.reminders.active, true));
+  rows.sort((a, b) => a.id - b.id);
+  return pickByName(rows, name, (x) => x.title, "Açık hatırlatıcı", "Ödemeler › Hatırlatıcılar'daki başlığıyla yazın.", {
+    field: "hatirlatici",
+    text: onizlemeMetin(dil).soru.hatirlatici,
+    // Aynı adlı iki hatırlatıcı şubesi ve günüyle ayrılır; tutarı yazılmaz (maaş hatırlatıcısının tutarı modele gitmez)
+    detail: (x, d) => `${hatirlaticiSubesi(x, ctx, d)} · ${yazi(d).dateTR(x.dueDate)}`,
+  }, dil);
+}
+
 const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaidArgs>, z.output<typeof reminderPaidBefore>> = {
   args: reminderPaidArgs,
   before: reminderPaidBefore,
   async preview(input, ctx) {
     const { m, e, dil, tl, dayText, monthLabel } = yazi(ctx.dil);
-    const rows = await db().select().from(s.reminders).where(eq(s.reminders.active, true));
-    const branchOf = (x: { branchId: string | null }, d: Dil = dil) => (x.branchId ? (ctx.branches.find((b) => b.id === x.branchId)?.name ?? x.branchId) : onizlemeMetin(d).isletmeGeneli);
-    rows.sort((a, b) => a.id - b.id);
-    const r = pickByName(rows, input.hatirlatici, (x) => x.title, "Açık hatırlatıcı", "Ödemeler › Hatırlatıcılar'daki başlığıyla yazın.", {
-      field: "hatirlatici",
-      text: m.soru.hatirlatici,
-      // Aynı adlı iki hatırlatıcı şubesi ve günüyle ayrılır; tutarı yazılmaz (maaş hatırlatıcısının tutarı modele gitmez)
-      detail: (x, d) => `${branchOf(x, d)} · ${yazi(d).dateTR(x.dueDate)}`,
-    }, dil);
+    const r = await acikHatirlatici(input.hatirlatici, ctx);
     // Hatırlatıcının şubesi yabancı para birimliyse kart kapalı (PN10): "Tümü"den ya da Tuzla'dan adıyla seçilen Nairobi
     // hatırlatıcısı Türk lirası işaretiyle gösterilmez (seçili kapsamın kapısı yalnız seçili şubeye bakar)
     paraKartiKapisi("islem:hatirlatici_odendi", r.branchId, ctx.branches);
     const next = nextOccurrence(r.dueDate, r.repeat as ReminderRepeat, r.anchorDate);
     const clear = next !== null && taxAmountTravels(r);
-    const branch = branchOf(r);
+    const branch = hatirlaticiSubesi(r, ctx, dil);
     const warnings = [m.odendi.uyari];
     if (clear) warnings.unshift(m.odendi.vergi);
     if (next && next < today(ctx)) warnings.unshift(m.odendi.gecmis);
@@ -557,6 +599,56 @@ async function creditEstimate(
   return used > EPS && last ? { used, closes: room <= EPS, last, cardId } : null;
 }
 
+/** Var olan faturayı bulan alanlar (fatura kartlarının ortak girdisi) */
+type FaturaBul = { tedarikci: string; faturaNo?: string; faturaTarihi?: string; tutar?: number };
+
+/** Her fatura kartının aradığı fatura ve ayrılamayan faturada kullanıcının ekranda yapacağı (`yapar`). dil-sabit-blok: model okur */
+const FATURA_SOZU = {
+  odendi: { ne: "ödenmemiş fatura", nesi: "ödenmemiş faturası", yapar: "işaretler" },
+  vade: { ne: "ödenmemiş fatura", nesi: "ödenmemiş faturası", yapar: "değiştirir" },
+  kategori: { ne: "fatura", nesi: "faturası", yapar: "değiştirir" },
+  kontrol: { ne: "kontrol bekleyen fatura", nesi: "kontrol bekleyen faturası", yapar: "onaylar" },
+} as const;
+
+/**
+ * Tek fatura: önce tedarikçi adı (birebir, sonra adında geçen), sonra numara, gün ve tutar. Birden çok uyarsa seçenekli soru;
+ * seçenekler `rows`un sırasıyla
+ */
+function tekFatura<T extends { date: string; supplier: string; invoiceNo: string | null; payable: number }>(rows: readonly T[], input: FaturaBul, dil: Dil, kart: keyof typeof FATURA_SOZU): T {
+  const { m, tl, dateTR } = yazi(dil);
+  const soz = FATURA_SOZU[kart];
+  const { hits, tedarikciler } = uyanFaturalar(rows, input);
+  if (!tedarikciler.length) throw new ToolInputError(`“${cleanName(input.tedarikci, 60)}” adına ${soz.ne} bulunamadı (tedarikci_ozeti ile adı ve faturaları kontrol edin).`);
+  if (tedarikciler.length > 1) {
+    throw new QuestionError(
+      `Birden çok tedarikçi eşleşti: ${tedarikciler.slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,
+      question("tedarikci", m.soru.tedarikci, tedarikciler.map((n) => option(n))),
+    );
+  }
+  if (!hits.length) throw new ToolInputError(`Verilen numara, tarih ya da tutarla ${soz.ne} bulunamadı; tedarikci_ozeti ile faturaları kontrol edin.`);
+  if (hits.length > 1) {
+    const texts = hits.map((r) => `${dateTR(r.date)} · ${r.invoiceNo ? cleanName(r.invoiceNo, 30) : m.fatura.numarasiz} · ${tl(r.payable, 2)}`);
+    // dil-sabit: model okur
+    const found = `Bu tedarikçinin ${hits.length} ${soz.nesi} var: ${texts.slice(0, 6).join("; ")}.`;
+    // Günü, numarası ve tutarı aynı faturalar soruyla ayrılmaz: kullanıcı seçse de aynı soru dönerdi
+    if (new Set(texts).size === 1) throw new ToolInputError(`${found} Gün, numara ve tutar aynı: asistan ayıramaz; kullanıcı Faturalar ekranından ${soz.yapar} (/panel/faturalar).`);
+    throw new QuestionError(`${found} Kullanıcıya hangisi olduğunu sor (numara, tarih ya da tutar).`, question("fatura", m.soru.fatura, texts.map((x) => option(x))));
+  }
+  return hits[0];
+}
+
+/** Tedarikçi adına uyan tedarikçiler ve (tek tedarikçiyse) numaraya, güne ve tutara da uyan faturalar */
+function uyanFaturalar<T extends { date: string; supplier: string; invoiceNo: string | null; payable: number }>(rows: readonly T[], input: FaturaBul): { hits: T[]; tedarikciler: string[] } {
+  const q = foldName(input.tedarikci);
+  const bySupplier = rows.filter((r) => foldName(r.supplier) === q);
+  let hits = bySupplier.length ? bySupplier : rows.filter((r) => foldName(r.supplier).includes(q));
+  const tedarikciler = [...new Map(hits.map((r) => [foldName(r.supplier), cleanName(r.supplier)])).values()];
+  if (input.faturaNo) hits = hits.filter((r) => r.invoiceNo && foldName(r.invoiceNo) === foldName(input.faturaNo!));
+  if (input.faturaTarihi) hits = hits.filter((r) => r.date === input.faturaTarihi);
+  if (input.tutar !== undefined) hits = hits.filter((r) => Math.abs(r.payable - input.tutar!) < 0.01);
+  return { hits, tedarikciler };
+}
+
 const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.output<typeof invoiceState>> = {
   args: invoiceArgs,
   before: invoiceState,
@@ -583,30 +675,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       .where(eq(s.invoices.unpaid, true))
       // Seçenekler eskiden yeniye: sekizden çoksa en eski ödenmemişler düğme olur
       .orderBy(asc(s.invoices.date), asc(s.invoices.id));
-    const q = foldName(input.tedarikci);
-    const bySupplier = rows.filter((r) => foldName(r.supplier) === q);
-    let hits = bySupplier.length ? bySupplier : rows.filter((r) => foldName(r.supplier).includes(q));
-    if (!hits.length) throw new ToolInputError(`“${cleanName(input.tedarikci, 60)}” adına ödenmemiş fatura bulunamadı (tedarikci_ozeti ile adı ve faturaları kontrol edin).`);
-    if (new Set(hits.map((r) => foldName(r.supplier))).size > 1) {
-      const names = [...new Map(hits.map((r) => [foldName(r.supplier), cleanName(r.supplier)])).values()];
-      throw new QuestionError(
-        `Birden çok tedarikçi eşleşti: ${names.slice(0, 6).join(", ")}. Kullanıcıya hangisi olduğunu sor.`,
-        question("tedarikci", m.soru.tedarikci, names.map((n) => option(n))),
-      );
-    }
-    if (input.faturaNo) hits = hits.filter((r) => r.invoiceNo && foldName(r.invoiceNo) === foldName(input.faturaNo!));
-    if (input.faturaTarihi) hits = hits.filter((r) => r.date === input.faturaTarihi);
-    if (input.tutar !== undefined) hits = hits.filter((r) => Math.abs(r.payable - input.tutar!) < 0.01);
-    if (!hits.length) throw new ToolInputError("Verilen numara, tarih ya da tutarla ödenmemiş fatura bulunamadı; tedarikci_ozeti ile faturaları kontrol edin.");
-    if (hits.length > 1) {
-      const texts = hits.map((r) => `${dateTR(r.date)} · ${r.invoiceNo ? cleanName(r.invoiceNo, 30) : m.fatura.numarasiz} · ${tl(r.payable, 2)}`);
-      // dil-sabit: model okur
-      const found = `Bu tedarikçinin ${hits.length} ödenmemiş faturası var: ${texts.slice(0, 6).join("; ")}.`;
-      // Günü, numarası ve tutarı aynı faturalar soruyla ayrılmaz: kullanıcı seçse de aynı soru dönerdi
-      if (new Set(texts).size === 1) throw new ToolInputError(`${found} Gün, numara ve tutar aynı: asistan ayıramaz; kullanıcı Faturalar ekranından işaretler (/panel/faturalar).`);
-      throw new QuestionError(`${found} Kullanıcıya hangisi olduğunu sor (numara, tarih ya da tutar).`, question("fatura", m.soru.fatura, texts.map((x) => option(x))));
-    }
-    const inv = hits[0];
+    const inv = tekFatura(rows, input, ctx.dil ?? "tr", "odendi");
     const status = input.durum === "odendi" ? "paid" : "requested";
     if (status === "requested" && inv.paymentRequestedAt) throw NO_CHANGE("Bu faturanın ödemesi zaten talep edilmiş");
     const date = input.odemeGunu ?? today(ctx);
@@ -2371,6 +2440,693 @@ const monthSetting: OpPreview<"aylik_ayar_degistir", z.output<typeof settingArgs
   },
 };
 
+// ---------------------------------------------------------------- Var olan hatırlatıcı (T24)
+
+const POSTPONE: Record<"hafta" | "ay", PostponeBy> = { hafta: "week", ay: "month" };
+
+/** Kartın hatırlatıcısı: yalnız açık olanlar; adı yalnız kapalı bir hatırlatıcıya uyuyorsa model rehbere yönlenir (asistan yeniden açmaz) */
+async function duzenlenenHatirlatici(name: string, ctx: PreviewCtx) {
+  try {
+    return await acikHatirlatici(name, ctx);
+  } catch (err) {
+    if (!(err instanceof ToolInputError) || err instanceof QuestionError) throw err;
+    const kapali = await db().select({ title: s.reminders.title }).from(s.reminders).where(eq(s.reminders.active, false));
+    const hit = kapali.find((r) => foldName(r.title) === foldName(name));
+    if (hit) throw new ToolInputError(`“${cleanName(hit.title, 60)}” kapalı bir hatırlatıcı: kapalı hatırlatıcı kartla değişmez. Yeniden açmak rehber: hatirlatici-yeniden-ac. Kart açılmadı.`);
+    throw err;
+  }
+}
+
+/** Hatırlatıcı hâlâ kartın okuduğu gibi mi: kartın göstermediği alan da sayılır (Geri al bütün satırı geri yazar) */
+async function hatirlaticiBayat(id: number, before: HatirlaticiHali, dil: Dil): Promise<string | null> {
+  const { hatirlatici: m } = odemeKartMetin(dil);
+  const now = await hatirlaticiOku(id);
+  if (!now) return m.yok;
+  return ayniHatirlatici(now, before) ? null : m.degisti;
+}
+
+/** Vergi takvimi bu hatırlatıcıyı bir satırı sayar mı (sayarsa kapatılınca o satır "Ödemeler'de yok" olur) */
+const takvimTanir = (h: Pick<HatirlaticiHali, "kind" | "title" | "muhtasarRolu">) => (Object.keys(SABLON) as TakvimTuru[]).some((tur) => hatirlaticiTuru(h, tur));
+
+/** Hatırlatıcının sıradaki gününden başlayarak `son`a kadar beklenen günleri */
+function donemler(h: Pick<HatirlaticiHali, "dueDate" | "repeat" | "anchorDate">, son: string): string[] {
+  const out: string[] = [];
+  for (let gun: string | null = h.dueDate; gun && gun <= son; gun = nextOccurrence(gun, h.repeat, h.anchorDate)) out.push(gun);
+  return out;
+}
+
+const reminderEditArgs = z.object({
+  reminderId: z.number().int().positive(),
+  title: z.string(),
+  values: hatirlaticiHali.pick({ title: true, kind: true, amount: true, dueDate: true, repeat: true, remindDaysBefore: true, note: true }),
+});
+
+/**
+ * Var olan hatırlatıcının alanları (saveReminder satırın hepsini yazar): kart yalnız değişenleri gösterir, değişmeyen alan
+ * okunan değeriyle gider ve onayda satır yeniden karşılaştırılır. Şube, muhtasar rolü ve "ayın son günü" gönderilmez: eylem
+ * onlara dokunmaz. Tutarı ya da açıklamayı boşaltmak şemada yok
+ */
+const reminderEdit: OpPreview<"hatirlatici_duzenle", z.output<typeof reminderEditArgs>, HatirlaticiHali> = {
+  args: reminderEditArgs,
+  before: hatirlaticiHali,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dateTR, dayText, monthLabel } = yazi(ctx.dil);
+    const { hatirlatici: h } = odemeKartMetin(dil);
+    if ([input.yeniBaslik, input.tur, input.tutar, input.tarih, input.tekrar, input.kacGunOnce, input.aciklama].every((v) => v === undefined)) {
+      throw new ToolInputError("Değişecek alan verilmedi (başlık, tür, tutar, gün, tekrar, kaç gün önce ya da açıklama). Kart açılmadı.");
+    }
+    if (input.tarih) askWeek(ctx, [input.tarih], false, [input.hatirlatici]);
+    const r = await duzenlenenHatirlatici(input.hatirlatici, ctx);
+    paraKartiKapisi("islem:hatirlatici_duzenle", r.branchId, ctx.branches);
+    const before = hatirlaticiHaliOf(r);
+    const not = notAyir(r.note);
+    const aciklama = plainText(input.aciklama);
+    const note = aciklama === null ? r.note : [not.bas, aciklama].filter(Boolean).join(" · ");
+    if (note && note.length > 500) throw new ToolInputError("Açıklama hatırlatıcının notuyla birlikte 500 karakteri geçiyor; kısaltın. Kart açılmadı.");
+    const values = {
+      title: plainText(input.yeniBaslik) ?? r.title,
+      kind: input.tur ?? r.kind,
+      amount: input.tutar === undefined ? r.amount : round2(input.tutar),
+      dueDate: input.tarih ?? r.dueDate,
+      repeat: input.tekrar ?? r.repeat,
+      remindDaysBefore: input.kacGunOnce ?? r.remindDaysBefore,
+      note,
+    };
+    const tutar = (n: number | null) => (n === null ? m.yok : tl(n, 2));
+    const once = (n: number) => (n ? m.hatirlatici.gunOnce(n) : m.hatirlatici.oGun);
+    const et = odemeKartMetin(dil).etiket;
+    const lines: OpCardLine[] = [];
+    if (values.title !== r.title) lines.push({ label: e.baslik, from: r.title, to: values.title });
+    if (values.kind !== r.kind) lines.push({ label: e.tur, from: m.hatirlatici.tur[r.kind], to: m.hatirlatici.tur[values.kind] });
+    if (values.amount !== r.amount) lines.push({ label: e.tutar, from: tutar(r.amount), to: tutar(values.amount) });
+    if (values.dueDate !== r.dueDate) lines.push({ label: et.siradakiGun, from: dayText(r.dueDate), to: dayText(values.dueDate) });
+    const tarihDegisti = values.dueDate !== r.dueDate;
+    // Gün elle değişince tekrar yeni güne bağlanır (eylemin kuralı); değişmezse bağlandığı gün kalır
+    const after: HatirlaticiHali = { ...before, ...values, anchorDate: tarihDegisti ? values.dueDate : r.anchorDate };
+    if (values.repeat !== r.repeat) {
+      lines.push({ label: e.tekrar, from: m.hatirlatici.tekrar[r.repeat], to: m.hatirlatici.tekrar[values.repeat] });
+      const sonraki = nextOccurrence(after.dueDate, after.repeat, after.anchorDate);
+      if (sonraki) lines.push({ label: et.sonraki, to: dayText(sonraki) });
+    }
+    if (values.remindDaysBefore !== r.remindDaysBefore) lines.push({ label: e.hatirlatma, from: once(r.remindDaysBefore), to: once(values.remindDaysBefore) });
+    // Kayıtlı açıklama kişinin serbest yazısı: modele gitmez
+    if (values.note !== r.note) lines.push({ label: e.aciklama, from: not.kisi || m.yok, to: aciklama ?? m.yok, yalnizKart: true });
+    if (!lines.length) throw NO_CHANGE(`“${cleanName(r.title, 60)}” hatırlatıcısı zaten böyle`);
+    const warnings: string[] = [];
+    if (tarihDegisti && values.repeat !== "none") warnings.push(h.seriKayar);
+    // Yeni gün sonraki dönemi de geçiyorsa aradaki dönemler ödenmeden atlanır
+    const atlanan = r.repeat !== "none" && values.repeat !== "none" && tarihDegisti ? donemler(before, values.dueDate).length - 1 : 0;
+    if (atlanan > 0) warnings.push(h.donemDuser(dateTR(r.dueDate), atlanan));
+    // 31'e bağlı tekrar zaten her ay son güne kırpılır; 28, 29 ve 30 ise o günde kalır
+    const capaGunu = after.anchorDate.slice(8, 10);
+    if ((tarihDegisti || values.repeat !== r.repeat) && (values.repeat === "monthly" || values.repeat === "quarterly") && isLastDayOfMonth(values.dueDate) && capaGunu === values.dueDate.slice(8, 10) && capaGunu !== "31") warnings.push(h.aySonu);
+    if (tarihDegisti && values.dueDate < today(ctx)) warnings.push(h.gecmis);
+    const gider = await izlenenSabitGider(before, ctx.branches);
+    if (gider && !gider.izlerMi(after)) warnings.push(h.izlemez(cleanName(gider.ad, 60)));
+    if (takvimTanir(before) && !takvimTanir(after)) warnings.push(h.vergiAdi);
+    // Bekleyen ödemelere etkisi: eski ve yeni günün ayında beklenen dönemlerin tutarı, önce ve sonra (aylık seri Ocak'tan
+    // Şubat'a taşınırsa yalnız Ocak'ınki düşer, Şubat'ınki zaten bekliyordu)
+    const aydaki = (x: HatirlaticiHali, ay: string) => donemler(x, `${ay}-31`).filter((g) => monthOf(g) === ay).length * (x.amount ?? 0);
+    const etki = [...new Set([monthOf(r.dueDate), monthOf(values.dueDate)])].map((ay) => ({ ay, delta: aydaki(after, ay) - aydaki(before, ay) }));
+    return {
+      card: {
+        title: h.duzenle(cleanName(r.title, 60)),
+        subject: cleanName(r.title, 60),
+        branch: hatirlaticiSubesi(r, ctx, dil),
+        day: dayText(values.dueDate),
+        lines,
+        effects: ["eposta", "nakit"],
+        money: etki.filter((x) => Math.abs(x.delta) >= 0.005).map((x) => ({ label: m.odendi.bekleyen(monthLabel(x.ay)), delta: round2(x.delta), month: x.ay })),
+        undo: h.geriDuzenle,
+        undoable: true,
+        warnings,
+      },
+      args: { reminderId: r.id, title: r.title, values },
+      before,
+      branch: r.branchId,
+    };
+  },
+  stale: (args, before, dil = "tr") => hatirlaticiBayat(args.reminderId, before, dil),
+};
+
+const reminderPostponeArgs = z.object({ reminderId: z.number().int().positive(), title: z.string(), by: z.enum(["week", "month"]), target: z.string(), next: z.string().nullable() });
+
+/** Bu dönemi ertelemek: hesap eylemin kendi işlevinden (postponePlan); tekrarlıda dönem ayrı bir hatırlatıcıya taşınır, seri sürer */
+const reminderPostpone: OpPreview<"hatirlatici_ertele", z.output<typeof reminderPostponeArgs>, HatirlaticiHali> = {
+  args: reminderPostponeArgs,
+  before: hatirlaticiHali,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dateTR, dayText } = yazi(ctx.dil);
+    const { hatirlatici: h, etiket: et } = odemeKartMetin(dil);
+    const r = await duzenlenenHatirlatici(input.hatirlatici, ctx);
+    paraKartiKapisi("islem:hatirlatici_ertele", r.branchId, ctx.branches);
+    const by = POSTPONE[input.sure];
+    const before = hatirlaticiHaliOf(r);
+    const { target, next, conflict } = postponePlan(r, by, latestDay(ctx));
+    if (conflict && next) throw new KartReddi(kararHata(dil).siradakiDoneme(dateTR(next), by));
+    const lines: OpCardLine[] = [
+      { label: e.tutar, to: r.amount === null ? m.yok : tl(r.amount, 2) },
+      { label: et.buDonem, from: dayText(r.dueDate), to: dayText(target) },
+    ];
+    const warnings: string[] = [];
+    if (next) lines.push({ label: et.seri, to: h.seriSurer(dayText(next)) }, { label: et.nasil, to: h.nasil });
+    if (r.dueDate < latestDay(ctx)) warnings.push(h.gecikmis);
+    const bosalir = next !== null && taxAmountTravels(r);
+    if (bosalir) warnings.push(h.tutarBosalir);
+    const gider = next ? await izlenenSabitGider(before, ctx.branches) : null;
+    if (next && gider && !gider.izlerMi({ ...before, dueDate: next, amount: bosalir ? null : before.amount })) warnings.push(h.izlemez(cleanName(gider.ad, 60)));
+    return {
+      card: {
+        title: h.ertele(cleanName(r.title, 60), input.sure),
+        subject: cleanName(r.title, 60),
+        branch: hatirlaticiSubesi(r, ctx, dil),
+        day: dayText(target),
+        lines,
+        effects: ["eposta", "nakit"],
+        undo: next ? h.geriErteleSeri : h.geriErtele,
+        undoable: true,
+        warnings,
+      },
+      args: { reminderId: r.id, title: r.title, by, target, next },
+      before,
+      branch: r.branchId,
+    };
+  },
+  async stale(args, before, dil = "tr") {
+    const bayat = await hatirlaticiBayat(args.reminderId, before, dil);
+    if (bayat) return bayat;
+    // Gecikmiş dönem bugünden sayılır: gece yarısını geçen kart başka bir güne ertelerdi
+    const now = postponePlan(before, args.by, todayTR());
+    return now.target === args.target && now.next === args.next ? null : odemeKartMetin(dil).hatirlatici.gunDegisti;
+  },
+};
+
+const reminderCloseArgs = z.object({ reminderId: z.number().int().positive(), title: z.string() });
+
+/** Hatırlatıcıyı kapatmak (silmez, ödendi saymaz) */
+const reminderClose: OpPreview<"hatirlatici_kapat", z.output<typeof reminderCloseArgs>, HatirlaticiHali> = {
+  args: reminderCloseArgs,
+  before: hatirlaticiHali,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dateTR, dayText, monthLabel } = yazi(ctx.dil);
+    const { hatirlatici: h, etiket: et } = odemeKartMetin(dil);
+    const r = await duzenlenenHatirlatici(input.hatirlatici, ctx);
+    paraKartiKapisi("islem:hatirlatici_kapat", r.branchId, ctx.branches);
+    const warnings = [h.odemekDegil];
+    if (await planTahminEder(r, monthOf(today(ctx)), ctx.branches)) warnings.push(h.tahminSurer);
+    if (r.dueDate <= addDays(today(ctx), 7)) warnings.unshift(h.bekliyor(dateTR(r.dueDate)));
+    if (takvimTanir(r)) warnings.push(h.vergiTakvimi);
+    const ay = monthOf(r.dueDate);
+    return {
+      card: {
+        title: h.kapat(cleanName(r.title, 60)),
+        subject: cleanName(r.title, 60),
+        branch: hatirlaticiSubesi(r, ctx, dil),
+        day: dayText(r.dueDate),
+        lines: [
+          { label: e.durum, from: h.etkin, to: h.kapali },
+          { label: e.tutar, to: r.amount === null ? m.yok : tl(r.amount, 2) },
+          { label: et.siradakiGun, to: dayText(r.dueDate) },
+          { label: e.tekrar, to: m.hatirlatici.tekrar[r.repeat] },
+        ],
+        effects: ["eposta", "nakit"],
+        // Kapanan hatırlatıcının sıradaki dönemi bekleyen ödemelerden düşer
+        money: r.amount ? [{ label: m.odendi.bekleyen(monthLabel(ay)), delta: -r.amount, month: ay }] : [],
+        undo: h.geriKapat,
+        undoable: true,
+        warnings,
+      },
+      args: { reminderId: r.id, title: r.title },
+      before: hatirlaticiHaliOf(r),
+      branch: r.branchId,
+    };
+  },
+  stale: (args, before, dil = "tr") => hatirlaticiBayat(args.reminderId, before, dil),
+};
+
+const fixedReminderArgs = z.object({ fixedExpenseId: z.number().int().positive(), title: z.string(), dueDate: z.string(), branchId: z.string().nullable() });
+const fixedReminderBefore = z.object({ gider: sabitGiderHali });
+
+/** Sabit giderden hatırlatıcı: alanları eylemin kendi işlevlerinden okunur. Aynı ödemenin ikinci hatırlatıcısına kart da eylem de bakar (`tek`); ekranın "yine ekle"si bakmaz */
+const fixedReminder: OpPreview<"sabit_giderden_hatirlatici", z.output<typeof fixedReminderArgs>, z.output<typeof fixedReminderBefore>> = {
+  args: fixedReminderArgs,
+  before: fixedReminderBefore,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dateTR, dayText, monthLabel } = yazi(ctx.dil);
+    const { sabit, etiket: et } = odemeKartMetin(dil);
+    if (input.ilkTarih < latestDay(ctx)) throw new ToolInputError("İlk ödeme günü geçmişte olamaz: sıradaki ödemenin günü gerekli. Kart açılmadı.");
+    // Şube verildiyse o şubenin (ya da işletme genelinin) kalemleri; verilmediyse seçili kapsamın ve işletme genelinin
+    const sube = input.sube ? expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:sabit_giderden_hatirlatici", dil) : null;
+    const { candidates } = await loadFixedForReminders(db(), monthOf(latestDay(ctx)), sube?.scope ?? ctx.scope, true, ctx.branches);
+    const adaylar = sube ? candidates.filter((x) => x.branchId === sube.branchId) : candidates;
+    const f = pickByName(adaylar, input.gider, (x) => x.name, "Sabit gider", "Giderler › Sabit giderler'deki adıyla yazın; bitmiş giderin hatırlatıcısı açılmaz.", {
+      field: "gider",
+      text: sabit.hangisi,
+      // Tutarı yazılmaz (maaş kaleminin tutarı modele gitmez)
+      detail: (x, d) => hatirlaticiSubesi(x, ctx, d),
+    }, dil);
+    paraKartiKapisi("islem:sabit_giderden_hatirlatici", f.branchId, ctx.branches);
+    const gider = (await sabitGiderOku(f.id, input.ilkTarih))!;
+    if (gider.endMonth && monthOf(input.ilkTarih) > gider.endMonth) throw new KartReddi(odemelerHata(dil).giderBitiyor(gider.name, monthLabel(gider.endMonth)));
+    if (!gider.repeat) throw new KartReddi(odemelerHata(dil).gunlukGider);
+    const { acik, kapali, baskaSubede } = await giderinHatirlaticilari(gider.name, gider.branchId);
+    if (acik) throw new KartReddi(odemelerHata(dil).acikHatirlaticiVar(cleanName(gider.name, 60), dateTR(acik.dueDate)));
+    const warnings = [m.hatirlatici.uyari];
+    if (gider.amount !== null && gider.changesFrom) warnings.push(sabit.izler(monthLabel(gider.changesFrom)));
+    if (gider.endMonth) warnings.push(sabit.biter(monthLabel(gider.endMonth)));
+    if (kapali) warnings.push(sabit.kapaliVar);
+    for (const x of baskaSubede) warnings.push(sabit.baskaSubede(hatirlaticiSubesi(x, ctx, dil), dateTR(x.dueDate)));
+    return {
+      card: {
+        title: sabit.baslik(cleanName(gider.name, 60)),
+        subject: cleanName(gider.name, 60),
+        branch: hatirlaticiSubesi(gider, ctx, dil),
+        day: dayText(input.ilkTarih),
+        lines: [
+          // Maaş kaleminin tutarı modele gitmez (personel ücretleri gibi)
+          { label: e.tutar, to: gider.amount === null ? sabit.tutarsiz : tl(gider.amount, 2), ...(gider.kind === "maas" ? { personal: true as const } : {}) },
+          { label: e.tekrar, to: m.hatirlatici.tekrar[gider.repeat] },
+          { label: et.ilkGun, to: dayText(input.ilkTarih) },
+          { label: e.tur, to: m.hatirlatici.tur[gider.kind] },
+          { label: e.sube, to: hatirlaticiSubesi(gider, ctx, dil) },
+        ],
+        effects: ["eposta", "nakit"],
+        undo: m.hatirlatici.geri,
+        undoable: true,
+        warnings,
+      },
+      args: { fixedExpenseId: f.id, title: gider.name, dueDate: input.ilkTarih, branchId: gider.branchId },
+      before: { gider },
+      branch: gider.branchId,
+    };
+  },
+  async stale(args, before, dil = "tr") {
+    const { sabit } = odemeKartMetin(dil);
+    const now = await sabitGiderOku(args.fixedExpenseId, args.dueDate);
+    if (!now) return sabit.yok;
+    if ((Object.keys(sabitGiderHali.shape) as (keyof SabitGiderHali)[]).some((k) => now[k] !== before.gider[k])) return sabit.degisti;
+    const { acik } = await giderinHatirlaticilari(args.title, args.branchId);
+    return acik ? odemelerHata(dil).acikHatirlaticiVar(cleanName(args.title, 60), bicim(dil).tarih(acik.dueDate)) : null;
+  },
+};
+
+// ---------------------------------------------------------------- Var olan fatura (T24)
+
+/** Fatura kartlarının okuduğu alanlar */
+const faturaSatirlari = () =>
+  db()
+    .select({
+      id: s.invoices.id,
+      date: s.invoices.date,
+      supplier: s.invoices.supplier,
+      supplierTaxNumber: s.invoices.supplierTaxNumber,
+      invoiceNo: s.invoices.invoiceNo,
+      amount: s.invoices.amount,
+      discount: s.invoices.discount,
+      payable: s.invoices.payable,
+      unpaid: s.invoices.unpaid,
+      outstanding: s.invoices.outstanding,
+      allocated: s.invoices.allocated,
+      ledgerBase: s.invoices.ledgerBase,
+      dueDate: s.invoices.dueDate,
+      category: s.invoices.category,
+      needsReview: s.invoices.needsReview,
+      source: s.invoices.source,
+      createdAt: s.invoices.createdAt,
+      periodDate: s.invoices.periodDate,
+    })
+    // para-kapsamı: faturanın şubesi yabancı para birimli şube olamaz (P3, src/lib/invoice-branch.ts); faturalar Türk lirasıdır
+    .from(s.invoices)
+    .$dynamic();
+type FaturaSatiri = Awaited<ReturnType<typeof faturaSatirlari>>[number];
+
+/** Kartın "Fatura" satırı: numarası (yoksa adı) ve günü */
+function faturaAdi(r: { invoiceNo: string | null; date: string }, dil: Dil): string {
+  const { m, dateTR } = yazi(dil);
+  return `${r.invoiceNo ? cleanName(r.invoiceNo, 40) : m.fatura.adsiz(dateTR(r.date))} (${dateTR(r.date)})`;
+}
+
+/** Vadesi değişecek fatura: yalnız ödenmemişler; verilen alanlar yalnız ödenmiş faturalara uyuyorsa öyle söylenir */
+async function vadeliFatura(input: FaturaBul, dil: Dil): Promise<FaturaSatiri> {
+  const rows = await faturaSatirlari().orderBy(asc(s.invoices.date), asc(s.invoices.id));
+  try {
+    return tekFatura(rows.filter((r) => r.unpaid), input, dil, "vade");
+  } catch (err) {
+    if (err instanceof QuestionError || !(err instanceof ToolInputError)) throw err;
+    const { hits, tedarikciler } = uyanFaturalar(rows, input);
+    if (tedarikciler.length === 1 && hits.length && hits.every((r) => !r.unpaid)) throw new KartReddi(odemeKartMetin(dil).vade.odenmis);
+    throw err;
+  }
+}
+
+const vadeBefore = faturaHali.pick({ supplier: true, invoiceNo: true, date: true, payable: true, dueDate: true, unpaid: true });
+type VadeBefore = z.output<typeof vadeBefore>;
+
+/** İki vade kartının ortak gövdesi: eski vade (yazılı ya da tahmini) → yeni vade. Yazılı vadesi olmayan faturada Geri al yok (yalnız boşaltmak eski hâli verirdi) */
+function vadeKarti(r: FaturaSatiri, simdiki: string, hedef: string, ctx: PreviewCtx): Plan<{ invoiceId: number }, VadeBefore>["card"] {
+  const dil = ctx.dil ?? "tr";
+  const { m, e, tl, dateTR, dayText } = yazi(dil);
+  const { vade, etiket: et } = odemeKartMetin(dil);
+  const warnings = [vade.yalnizPanel];
+  if (r.source === "parasut") warnings.push(vade.parasut);
+  if (hedef < today(ctx)) warnings.unshift(vade.gecmis);
+  const undoable = r.dueDate !== null;
+  return {
+    title: vade.baslik(cleanName(r.supplier)),
+    subject: cleanName(r.supplier),
+    branch: m.isletmeGeneli,
+    day: dayText(hedef),
+    lines: [
+      { label: e.fatura, to: faturaAdi(r, dil) },
+      { label: et.odenecek, to: isPartiallyPaid(r) ? vade.kalan(tl(openBalance(r), 2), tl(r.payable, 2)) : tl(r.payable, 2) },
+      { label: et.vade, from: r.dueDate === null ? vade.tahmini(dateTR(simdiki)) : dateTR(simdiki), to: dateTR(hedef) },
+    ],
+    effects: ["eposta", "nakit"],
+    undo: undoable ? vade.geri : vade.geriElle,
+    undoable,
+    warnings,
+  };
+}
+
+const vadeHali = (r: FaturaSatiri): VadeBefore => ({ supplier: r.supplier, invoiceNo: r.invoiceNo, date: r.date, payable: r.payable, dueDate: r.dueDate, unpaid: r.unpaid });
+
+async function vadeBayat(id: number, before: VadeBefore, dil: Dil): Promise<string | null> {
+  const now = await faturaOku(id);
+  if (!now) return onizlemeMetin(dil).fatura.yok;
+  return (Object.keys(vadeBefore.shape) as (keyof VadeBefore)[]).every((k) => now[k] === before[k]) ? null : odemeKartMetin(dil).vade.degisti;
+}
+
+const invoicePostponeArgs = z.object({ invoiceId: z.number().int().positive(), by: z.enum(["week", "month"]), dueDate: z.string() });
+
+/** Ödenmemiş faturanın vadesi bir hafta ya da bir ay ileri; vadesizse tahmini vadeden (eylemin hesabı: vadeErtelenince) */
+const invoicePostpone: OpPreview<"fatura_vadesi_ertele", z.output<typeof invoicePostponeArgs>, VadeBefore> = {
+  args: invoicePostponeArgs,
+  before: vadeBefore,
+  async preview(input, ctx) {
+    const r = await vadeliFatura(input, ctx.dil ?? "tr");
+    const by = POSTPONE[input.sure];
+    const { simdiki, hedef } = await vadeErtelenince(r, by, latestDay(ctx));
+    return { card: vadeKarti(r, simdiki, hedef, ctx), args: { invoiceId: r.id, by, dueDate: hedef }, before: vadeHali(r), branch: null };
+  },
+  async stale(args, before, dil = "tr") {
+    const bayat = await vadeBayat(args.invoiceId, before, dil);
+    if (bayat) return bayat;
+    const [r] = await db().select({ supplier: s.invoices.supplier, supplierTaxNumber: s.invoices.supplierTaxNumber, date: s.invoices.date, dueDate: s.invoices.dueDate }).from(s.invoices).where(eq(s.invoices.id, args.invoiceId)).limit(1);
+    // Gecikmiş vade bugünden, vadesiz fatura vade ayarından sayılır: ikisi de kart açıkken değişebilir
+    return r && (await vadeErtelenince(r, args.by, todayTR())).hedef === args.dueDate ? null : odemeKartMetin(dil).vade.gunDegisti;
+  },
+};
+
+const invoiceDueArgs = z.object({ invoiceId: z.number().int().positive(), dueDate: z.string() });
+
+/** Ödenmemiş faturanın vadesi söylenen güne. Eylem ödenmiş faturaya ve olmayan kimliğe bakmaz: kart bakar */
+const invoiceDue: OpPreview<"fatura_vadesi_ayarla", z.output<typeof invoiceDueArgs>, VadeBefore> = {
+  args: invoiceDueArgs,
+  before: vadeBefore,
+  async preview(input, ctx) {
+    askWeek(ctx, [input.vade], false, [input.tedarikci, "vade", "due date"]);
+    const r = await vadeliFatura(input, ctx.dil ?? "tr");
+    if (input.vade < r.date) throw new ToolInputError(`Vade faturanın gününden (${yazi("tr").dateTR(r.date)}) önce olamaz. Kart açılmadı.`);
+    const bugun = latestDay(ctx);
+    if (input.vade > `${Number(bugun.slice(0, 4)) + 2}${bugun.slice(4)}`) throw new ToolInputError("Vade en çok iki yıl sonrası olabilir. Kart açılmadı.");
+    if (input.vade === r.dueDate) throw NO_CHANGE("Bu faturanın vadesi zaten bu gün");
+    return { card: vadeKarti(r, await vadeTahmini(r), input.vade, ctx), args: { invoiceId: r.id, dueDate: input.vade }, before: vadeHali(r), branch: null };
+  },
+  stale: (args, before, dil = "tr") => vadeBayat(args.invoiceId, before, dil),
+};
+
+/** Tek tedarikçinin bütün faturalarında arayan kartın gösterdiği en çok seçenek; daha çoksa numarası ya da günü sorulur */
+const KATEGORI_SECENEK = 8;
+const invoiceCategoryArgs = z.object({ invoiceId: z.number().int().positive(), supplier: z.string(), category: z.string() });
+const kategoriAlanlari = faturaHali.pick({ supplier: true, invoiceNo: true, date: true, payable: true, category: true, needsReview: true });
+/** `fiyat`: kategori değişince hammadde fiyatı da yazılabilir; Geri al'ın iletisi bunu söyler */
+const kategoriBefore = kategoriAlanlari.extend({ fiyat: z.literal(true).optional() });
+type KategoriBefore = z.output<typeof kategoriBefore>;
+const kategoriHali = (r: FaturaSatiri): KategoriBefore => ({ supplier: r.supplier, invoiceNo: r.invoiceNo, date: r.date, payable: r.payable, category: r.category, needsReview: r.needsReview });
+
+async function kategoriBayat(id: number, before: KategoriBefore, dil: Dil): Promise<string | null> {
+  const now = await faturaOku(id);
+  if (!now) return onizlemeMetin(dil).fatura.yok;
+  return (Object.keys(kategoriAlanlari.shape) as (keyof typeof kategoriAlanlari.shape)[]).every((k) => now[k] === before[k]) ? null : odemeKartMetin(dil).kategori.degisti;
+}
+
+/**
+ * Tek faturanın kategorisi. Kapalı ay ve bağlı faturasız alım reddi eylemin kendi denetimiyle (salt okur) önceden söylenir;
+ * eylem ikisini de kilidin içinde yeniden denetler. Pasif kategori önerilmez (eylem onu "Geri al" için kabul eder)
+ */
+const invoiceCategory: OpPreview<"fatura_kategorisi", z.output<typeof invoiceCategoryArgs>, KategoriBefore> = {
+  args: invoiceCategoryArgs,
+  before: kategoriBefore,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dayText } = yazi(ctx.dil);
+    const { kategori: k, etiket: et } = odemeKartMetin(dil);
+    // Yeniden eskiye: sorulursa düğmeler son faturalar olsun
+    const rows = await faturaSatirlari().orderBy(desc(s.invoices.date), desc(s.invoices.id));
+    const { hits, tedarikciler } = uyanFaturalar(rows, input);
+    if (tedarikciler.length === 1 && hits.length > KATEGORI_SECENEK) {
+      throw new QuestionError(`${tedarikciler[0]} adına ${hits.length} fatura var. Kullanıcıya faturanın numarasını ya da gününü sor; kendin seçme.`, question("fatura", k.cok(tedarikciler[0], hits.length), []));
+    }
+    const r = tekFatura(rows, input, dil, "kategori");
+    const cats = await readInvoiceCategories(db());
+    const etkin = cats.filter((c) => c.active);
+    const hedef = pickByName(etkin, input.kategori, (c) => c.name, "Fatura kategorisi", `Kategoriler: ${etkin.map((c) => cleanName(c.name, 40)).join(", ")}.`, { field: "kategori", text: k.hangisi }, dil);
+    if (hedef.key === r.category) {
+      if (r.needsReview) throw new ToolInputError(`Faturanın kategorisi zaten ${cleanName(hedef.name)}; yalnız kontrol bekliyor (kullanıcı isterse fatura_islemi, is=kontrol_edildi). Kart açılmadı.`);
+      throw NO_CHANGE(`Faturanın kategorisi zaten ${cleanName(hedef.name)}`);
+    }
+    const kapali = await kapaliFatura(r, dil);
+    if (kapali) throw new KartReddi(kapali);
+    const bagli = await bagliAlimReddi(cats, r, hedef.key, dil);
+    if (bagli) throw new KartReddi(bagli);
+    // Gelir-gider KDV hariç sayar: kartın "Tutar"ından (ödenecek) farklıdır
+    const etki = await kategoriEtkisi(cats, r, hedef.key, dil);
+    const warnings: string[] = [];
+    if (etki.tasinan) warnings.push(k.yerDegisir(tl(etki.tasinan, 2), etki.eski, etki.yeni));
+    if (etki.cikan) warnings.push(k.cikar(tl(etki.cikan, 2), etki.eski, cleanName(hedef.name)));
+    if (etki.giren) warnings.push(k.girer(tl(etki.giren, 2), etki.yeni));
+    if (!etki.tasinan && !etki.cikan && !etki.giren) warnings.push(k.yerinde);
+    if (etki.bagliKalir) warnings.push(k.bagliKalir);
+    // Bağlı kalemli komisyon faturasını eylem kontrole alır ya da kontrolde tutar
+    const bekler = hedef.key === COMMISSION_CATEGORY && (await bagliKalemi(r.id));
+    if (bekler) warnings.push(k.kontrolBekler);
+    const [eskiAyri, yeniAyri] = [isSeparateCategory(cats, r.category), isSeparateCategory(cats, hedef.key)];
+    if (eskiAyri !== yeniAyri) warnings.push(k.stok);
+    const fiyat = eskiAyri && !yeniAyri && (await fiyatYazabilir(r));
+    if (fiyat) warnings.push(k.fiyat);
+    if ((await acceptedStockOnly(db())).has(r.id)) warnings.push(k.karar);
+    const lines: OpCardLine[] = [
+      { label: e.fatura, to: faturaAdi(r, dil) },
+      { label: e.tutar, to: tl(r.payable, 2) },
+      { label: e.kategori, from: cleanName(categoryName(cats, r.category)), to: cleanName(hedef.name) },
+    ];
+    if (bekler) lines.push({ label: et.kontrol, ...(r.needsReview ? {} : { from: k.edildi }), to: k.bekliyor });
+    else if (r.needsReview) lines.push({ label: et.kontrol, from: k.bekliyor, to: k.edildi });
+    return {
+      card: {
+        title: k.baslik(cleanName(r.supplier)),
+        subject: cleanName(r.supplier),
+        branch: m.isletmeGeneli,
+        day: dayText(r.date),
+        lines,
+        effects: ["gelirGider"],
+        undo: k.geri,
+        undoable: true,
+        warnings,
+      },
+      args: { invoiceId: r.id, supplier: cleanName(r.supplier), category: hedef.key },
+      before: { ...kategoriHali(r), ...(fiyat ? { fiyat } : {}) },
+      branch: null,
+    };
+  },
+  async stale(args, before, dil = "tr") {
+    const bayat = await kategoriBayat(args.invoiceId, before, dil);
+    if (bayat) return bayat;
+    return (await readInvoiceCategories(db())).some((c) => c.key === args.category && c.active) ? null : odemeKartMetin(dil).kategori.pasif;
+  },
+};
+
+const invoiceCheckArgs = z.object({ invoiceId: z.number().int().positive(), supplier: z.string() });
+
+/** Kontrol bekleyen tek fatura: kategorisi doğru denir. Kalemi hammaddeye bağlı ama kategorisi mal alışı olmayan fatura eylemde kontrolde kalır: kart açılmaz */
+const invoiceCheck: OpPreview<"fatura_kontrol_edildi", z.output<typeof invoiceCheckArgs>, KategoriBefore> = {
+  args: invoiceCheckArgs,
+  before: kategoriBefore,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dayText } = yazi(ctx.dil);
+    const { kategori: k, kontrol, etiket: et } = odemeKartMetin(dil);
+    const rows = await faturaSatirlari().where(eq(s.invoices.needsReview, true)).orderBy(desc(s.invoices.date), desc(s.invoices.id));
+    const r = tekFatura(rows, input, dil, "kontrol");
+    const kararli = (await acceptedStockOnly(db())).has(r.id);
+    if (!kararli && (await stockOnlyIds(db(), [r.id])).length) throw new KartReddi(kontrol.kalir);
+    return {
+      card: {
+        title: kontrol.baslik(cleanName(r.supplier)),
+        subject: cleanName(r.supplier),
+        branch: m.isletmeGeneli,
+        day: dayText(r.date),
+        lines: [
+          { label: e.fatura, to: faturaAdi(r, dil) },
+          { label: e.tutar, to: tl(r.payable, 2) },
+          { label: e.kategori, to: kontrol.tahmin(cleanName(categoryName(await readInvoiceCategories(db()), r.category))) },
+          { label: et.kontrol, from: k.bekliyor, to: k.edildi },
+        ],
+        effects: [],
+        undo: kontrol.geri,
+        undoable: true,
+        warnings: [kontrol.uyari, ...(kararli ? [kontrol.karar] : [])],
+      },
+      args: { invoiceId: r.id, supplier: cleanName(r.supplier) },
+      before: kategoriHali(r),
+      branch: null,
+    };
+  },
+  stale: (args, before, dil = "tr") => kategoriBayat(args.invoiceId, before, dil),
+};
+
+// ---------------------------------------------------------------- Faturası beklenen kasadan alım (T24)
+
+const alimBefore = z.object({ date: z.string(), amount: z.number(), store: z.string().nullable(), receiptDate: z.string().nullable(), branchId: z.string() });
+type AlimBefore = z.output<typeof alimBefore>;
+const alimHali = (r: PendingCashOutInvoice): AlimBefore => ({ date: r.date, amount: r.amount, store: r.store, receiptDate: r.receiptDate, branchId: r.branchId });
+
+/**
+ * Faturası beklenen tek kasadan alım: gün, sonra yer ve tutar. Alışverişin yeri modele gitmez (isletme-tools.ts ile aynı):
+ * modelin metni gün · tutar · şube, kişinin düğmeleri yeri de söyler
+ */
+async function bekleyenTekAlim(input: { gun: string; yer?: string; tutar?: number; sube?: string }, ctx: PreviewCtx, cikti: CiktiAdi): Promise<PendingCashOutInvoice> {
+  const dil = ctx.dil ?? "tr";
+  const { kasa } = odemeKartMetin(dil);
+  const { tl, dateTR } = yazi(dil);
+  const scope = input.sube ? physicalBranch(input.sube, ctx.scope, ctx.branches, cikti, dil).id : ctx.scope;
+  let hits = (await bekleyenAlimlar(scope, ctx.branches)).filter((r) => r.date === input.gun);
+  if (!hits.length) throw new ToolInputError(`${yazi("tr").dateTR(input.gun)} günü faturası beklenen kasadan alım yok (kasadan_cikanlar ile günü kontrol edin; liste Faturalar › Kontrol'de).`);
+  if (input.yer) hits = hits.filter((r) => foldName(r.store ?? "").includes(foldName(input.yer!)));
+  if (input.tutar !== undefined) hits = hits.filter((r) => Math.abs(r.amount - input.tutar!) < 0.01);
+  if (!hits.length) throw new ToolInputError("Verilen yer ya da tutarla o gün faturası beklenen kasadan alım bulunamadı (kasadan_cikanlar ile tutarı kontrol edin; yerleri Faturalar › Kontrol'de).");
+  if (hits.length > 1) {
+    const ad = (r: PendingCashOutInvoice) => ctx.branches.find((b) => b.id === r.branchId)?.name ?? r.branchId;
+    // dil-sabit: model okur
+    const found = `O gün faturası beklenen ${hits.length} kasadan alım var: ${hits.slice(0, 6).map((r) => `${dateTR(r.date)} · ${tl(r.amount, 2)} · ${ad(r)}`).join("; ")}.`;
+    const texts = hits.map((r) => `${dateTR(r.date)} · ${r.store ? cleanName(r.store, 40) : kasa.yersiz} · ${tl(r.amount, 2)} · ${ad(r)}`);
+    if (new Set(texts).size === 1) throw new ToolInputError(`${found} Gün, yer ve tutar aynı: asistan ayıramaz; kullanıcı Faturalar ekranından seçer (/panel/faturalar).`);
+    throw new QuestionError(`${found} Kullanıcıya hangisi olduğunu sor (yer ya da tutar).`, question("satir", kasa.hangisi, texts.map((x) => option(x))));
+  }
+  return hits[0];
+}
+
+/** Alım kartlarının ilk satırları: gün, yer (yalnız kartta), tutar, şube */
+function alimSatirlari(r: PendingCashOutInvoice, ctx: PreviewCtx): { lines: OpCardLine[]; sube: string } {
+  const dil = ctx.dil ?? "tr";
+  const { e, tl, dayText } = yazi(dil);
+  const { kasa, etiket: et } = odemeKartMetin(dil);
+  const sube = ctx.branches.find((b) => b.id === r.branchId)?.name ?? r.branchId;
+  return {
+    sube,
+    lines: [
+      { label: et.kasaGunu, to: dayText(r.date) },
+      { label: e.yer, to: r.store ? cleanName(r.store, 60) : kasa.yersiz, yalnizKart: true },
+      { label: e.tutar, to: tl(r.amount, 2) },
+      { label: e.sube, to: sube },
+    ],
+  };
+}
+
+async function alimBayat(id: number, before: AlimBefore, dil: Dil): Promise<string | null> {
+  const { kasa } = odemeKartMetin(dil);
+  const now = await bekleyenAlim(id);
+  if (!now) return kasa.beklemiyor;
+  const hal = alimHali(now);
+  return (Object.keys(alimBefore.shape) as (keyof AlimBefore)[]).every((k) => hal[k] === before[k]) ? null : kasa.degisti;
+}
+
+/**
+ * Giderin günü kapalı aydaysa neden yazılmaz (yoksa null). Eylem ve kasanın yazım yolu kapalı aya bakmaz: kayıt "bekleyen"
+ * olur, Ayarlar › Dönem kapanışı'nda karar verilene dek hiçbir hesaba girmez. Kart öyle bir kayıt açmaz; önizleme, bayatlık
+ * ve yazımdan hemen önce (apply.ts) sorulur
+ */
+export async function kapaliAyaGider(expenseDay: string, dil: Dil): Promise<string | null> {
+  const ay = monthOf(expenseDay);
+  return Object.hasOwn((await loadClosedPeriods(db())).months, ay) ? odemeKartMetin(dil).kasa.kapali(bicim(dil).monthLabel(ay)) : null;
+}
+
+const alimGiderArgs = z.object({ cashOutId: z.number().int().positive(), categoryId: z.number().int().positive(), amount: z.number(), expenseDay: z.string(), branchId: z.string() });
+
+/** Faturası gelmeyecek kasadan alımı Aylık harcamalar'a yazar. Geri alması silmek olurdu: kartta Geri al yok */
+const cashOutExpense: OpPreview<"kasadan_alim_gidere_yaz", z.output<typeof alimGiderArgs>, AlimBefore> = {
+  args: alimGiderArgs,
+  before: alimBefore,
+  async preview(input, ctx) {
+    const { e, dil, dayText, monthLabel } = yazi(ctx.dil);
+    const { kasa, etiket: et } = odemeKartMetin(dil);
+    const r = await bekleyenTekAlim(input, ctx, "islem:kasadan_alim_gidere_yaz");
+    paraKartiKapisi("islem:kasadan_alim_gidere_yaz", r.branchId, ctx.branches);
+    const cat = pickCategory(await activeCategories(), input.kategori, dil);
+    const expenseDay = expenseDateFor(r.date, r.receiptDate);
+    const kapali = await kapaliAyaGider(expenseDay, dil);
+    if (kapali) throw new KartReddi(kapali);
+    const { lines, sube } = alimSatirlari(r, ctx);
+    const ay = monthOf(expenseDay);
+    const warnings = [kasa.ikiKez];
+    if (r.date > addDays(today(ctx), -7)) warnings.push(kasa.yeni);
+    return {
+      card: {
+        title: kasa.baslikYaz,
+        subject: kasa.konu(yazi(dil).dateTR(r.date)),
+        branch: sube,
+        day: dayText(expenseDay),
+        lines: [...lines, { label: e.kategori, to: cleanName(kayitliKategori(cat.name, dil)) }, { label: et.harcamaGunu, to: dayText(expenseDay) }, { label: et.odeme, to: kasa.nakit }],
+        effects: ["gelirGider"],
+        money: [{ label: kasa.harcamalar(monthLabel(ay)), delta: r.amount, month: ay }],
+        undo: kasa.geriYaz,
+        undoable: false,
+        warnings,
+      },
+      args: { cashOutId: r.id, categoryId: cat.id, amount: r.amount, expenseDay, branchId: r.branchId },
+      before: alimHali(r),
+      branch: r.branchId,
+    };
+  },
+  async stale(args, before, dil = "tr") {
+    const bayat = await alimBayat(args.cashOutId, before, dil);
+    if (bayat) return bayat;
+    const [c] = await db().select({ active: s.expenseCategories.active }).from(s.expenseCategories).where(eq(s.expenseCategories.id, args.categoryId)).limit(1);
+    if (!c?.active) return onizlemeMetin(dil).harcama.kategoriYok;
+    return kapaliAyaGider(args.expenseDay, dil);
+  },
+};
+
+const alimCikarArgs = z.object({ cashOutId: z.number().int().positive() });
+
+/** Kasadan alımı fatura bekleyenler listesinden çıkarır; hiçbir hesaba yazılmaz. Yalnız bekleyen satırda açılır (eylem iki kez sayılanı da kabul eder) */
+const cashOutDismiss: OpPreview<"kasadan_alim_listeden_cikar", z.output<typeof alimCikarArgs>, AlimBefore> = {
+  args: alimCikarArgs,
+  before: alimBefore,
+  async preview(input, ctx) {
+    const { dil, dateTR, dayText } = yazi(ctx.dil);
+    const { kasa, etiket: et } = odemeKartMetin(dil);
+    const r = await bekleyenTekAlim(input, ctx, "islem:kasadan_alim_listeden_cikar");
+    paraKartiKapisi("islem:kasadan_alim_listeden_cikar", r.branchId, ctx.branches);
+    const { lines, sube } = alimSatirlari(r, ctx);
+    return {
+      card: {
+        title: kasa.baslikCikar,
+        subject: kasa.konu(dateTR(r.date)),
+        branch: sube,
+        day: dayText(r.date),
+        lines: [...lines, { label: et.liste, from: kasa.bekliyor, to: kasa.cikarildi }],
+        effects: [],
+        undo: kasa.geriCikar,
+        undoable: true,
+        warnings: [kasa.gorunmez, kasa.birSaat],
+      },
+      args: { cashOutId: r.id },
+      before: alimHali(r),
+      branch: r.branchId,
+    };
+  },
+  stale: (args, before, dil = "tr") => alimBayat(args.cashOutId, before, dil),
+};
+
 // ---------------------------------------------------------------- Liste
 
 /**
@@ -2412,6 +3168,16 @@ const ONIZLEMELER: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   recete_degisikligi_oner: recipeProposal as OpPreview<"recete_degisikligi_oner", unknown, unknown>,
   sayim_miktari: stockCount as OpPreview<"sayim_miktari", unknown, unknown>,
   aylik_ayar_degistir: monthSetting as OpPreview<"aylik_ayar_degistir", unknown, unknown>,
+  hatirlatici_duzenle: reminderEdit as OpPreview<"hatirlatici_duzenle", unknown, unknown>,
+  hatirlatici_ertele: reminderPostpone as OpPreview<"hatirlatici_ertele", unknown, unknown>,
+  hatirlatici_kapat: reminderClose as OpPreview<"hatirlatici_kapat", unknown, unknown>,
+  sabit_giderden_hatirlatici: fixedReminder as OpPreview<"sabit_giderden_hatirlatici", unknown, unknown>,
+  fatura_vadesi_ertele: invoicePostpone as OpPreview<"fatura_vadesi_ertele", unknown, unknown>,
+  fatura_vadesi_ayarla: invoiceDue as OpPreview<"fatura_vadesi_ayarla", unknown, unknown>,
+  fatura_kategorisi: invoiceCategory as OpPreview<"fatura_kategorisi", unknown, unknown>,
+  fatura_kontrol_edildi: invoiceCheck as OpPreview<"fatura_kontrol_edildi", unknown, unknown>,
+  kasadan_alim_gidere_yaz: cashOutExpense as OpPreview<"kasadan_alim_gidere_yaz", unknown, unknown>,
+  kasadan_alim_listeden_cikar: cashOutDismiss as OpPreview<"kasadan_alim_listeden_cikar", unknown, unknown>,
 };
 
 /** İşlem adı → önizleme (her işlem: kendi bağımsız değişken ve önceki değer şemasıyla), para kapısından geçerek */

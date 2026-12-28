@@ -150,6 +150,16 @@ export const CIKTI_PARA_SINIFI = {
   "islem:personel_ucret_degistir": para("ücret kartı", "islem", "Maaşlar ekranı yabancı şubede kapalı; yazım da reddeder (setStaffPay › paraAcikOlmali)"),
   "islem:recete_degisikligi_oner": para("reçete önerisi kartı", "islem", "Birim maliyet ve kâr: ürün ve hammadde kataloğu Türkiye'nin (Türk lirası reçete maliyeti)"),
   "islem:sayim_miktari": para("sayım kartı", "islem", "Tutar yok ama Stok sayımı ekranı yabancı şubede kapalı; yazım da reddeder (saveStockCounts › ekranAcikOlmali)"),
+  "islem:hatirlatici_duzenle": para("hatırlatıcı düzenleme kartı", "islem", "Ödemeler ekranı yabancı şubede kapalı; Türkiye kapsamından adıyla seçilen yabancı şube hatırlatıcısı da (hatırlatıcının şubesiyle kapı)"),
+  "islem:hatirlatici_ertele": para("hatırlatıcı erteleme kartı", "islem", "Tutar gösterir; hatırlatıcının şubesiyle kapı (postponeReminder para birimine bakmaz)"),
+  "islem:hatirlatici_kapat": para("hatırlatıcı kapatma kartı", "islem", "Tutar gösterir; hatırlatıcının şubesiyle kapı (setReminderActive para birimine bakmaz)"),
+  "islem:sabit_giderden_hatirlatici": para("sabit gider hatırlatıcısı kartı", "islem", "Ödemeler ekranı yabancı şubede kapalı; giderin şubesiyle kapı (yazım da reddeder: addFixedExpenseReminder)"),
+  "islem:fatura_vadesi_ertele": para("fatura vadesi kartı", "islem", "Fatura Türk lirasıdır", true),
+  "islem:fatura_vadesi_ayarla": para("fatura vadesi kartı", "islem", "Fatura Türk lirasıdır", true),
+  "islem:fatura_kategorisi": para("fatura kategorisi kartı", "islem", "Fatura Türk lirasıdır", true),
+  "islem:fatura_kontrol_edildi": para("fatura kontrol kartı", "islem", "Fatura Türk lirasıdır", true),
+  "islem:kasadan_alim_gidere_yaz": para("kasadan alımı gidere yazma kartı", "islem", "Faturası beklenen alım yalnız Türk lirası şubesinde izlenir; satırın şubesiyle kapı (yazım da reddeder)"),
+  "islem:kasadan_alim_listeden_cikar": para("kasadan alımı listeden çıkarma kartı", "islem", "Faturası beklenen alım yalnız Türk lirası şubesinde izlenir; satırın şubesiyle kapı"),
   "islem:aylik_ayar_degistir": para("ay bazlı ayar kartı", "islem", "Ayın net kârı (Türk lirası, Tümü); ayarlar işletme geneli", true),
 
   // ---- Belge döndüren uçlar (src/app/api)

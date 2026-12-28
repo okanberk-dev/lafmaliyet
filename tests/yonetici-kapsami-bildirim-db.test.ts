@@ -277,6 +277,27 @@ describe("Yöneticinin şube kapsamı: bildirimler, sabah özeti, zil, Ayarlar",
     await kapaliEylem(() => oneri.asistanOnerisiniKapat({}), "kapat");
   });
 
+  test("asistan sınırlı yöneticiye kapalı: sohbet açılmaz; hesabı sınırlanmadan önce açılmış kart da onaylanamaz, kayıt değişmez", async () => {
+    const { liveAssistantDeps } = await import("../src/server/ai/assistant/service");
+    const { planOp } = await import("../src/server/assistant-ops/plan");
+    const kartlar = await import("../src/server/actions/assistant-ops");
+    const [r] = await db.insert(s.reminders).values({ title: "Kart denemesi", amount: 60, dueDate: addDays(bugun, 20), anchorDate: addDays(bugun, 20), repeat: "none", branchId: "tuzla" }).returning();
+    const kart = await planOp({ id: ids.n, role: "admin", branchId: null }, "hatirlatici_kapat", { hatirlatici: "Kart denemesi" }, { scope: "tuzla" });
+    await signIn("n");
+    assert.equal(await liveAssistantDeps.user(), null);
+    await kapaliEylem(() => kartlar.confirmAssistantOp(kart.id), "onayla");
+    await kapaliEylem(() => kartlar.cancelAssistantOp(kart.id), "vazgeç");
+    await kapaliEylem(() => kartlar.readAssistantOp(kart.id), "oku");
+    await kapaliEylem(() => kartlar.undoAssistantOp(kart.id, true), "geri al");
+    assert.deepEqual((await db.select().from(s.reminders).where(eq(s.reminders.id, r.id)))[0], r);
+    assert.equal((await db.select().from(s.assistantOps).where(eq(s.assistantOps.id, kart.id)))[0].status, "pending");
+    // Kısıtsız yöneticiye açık
+    await signIn("genel");
+    assert.deepEqual(await liveAssistantDeps.user(), { id: ids.genel, role: "admin" });
+    await db.delete(s.assistantOps).where(eq(s.assistantOps.id, kart.id));
+    await db.delete(s.reminders).where(eq(s.reminders.id, r.id));
+  });
+
   test("özellik bildiriminin kitlesi: sınırlı yönetici yalnız özelliği açık şubesi varsa", async () => {
     const { featureAudienceIds } = await import("../src/server/branches");
     const yemek = await featureAudienceIds("yemek_karti");

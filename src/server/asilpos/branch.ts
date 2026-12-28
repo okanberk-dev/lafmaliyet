@@ -85,8 +85,11 @@ async function readKeys(db: Reader, env: Env): Promise<KeyRead> {
 
 let keyCache = new WeakMap<object, { at: number; read: KeyRead }>();
 
-/** Anahtarlar (önbellekli); `force`: veritabanından. Veritabanı okunamazsa null */
-async function keyEntry(db: Reader, env: Env, now: number, force = false): Promise<{ read: KeyRead; at: number; fresh: boolean } | null> {
+/**
+ * Anahtarlar (önbellekli); `force`: veritabanından. Veritabanı okunamazsa atar, uç 500 `server_error` döner: "anahtar yok"
+ * (503 `not_configured`) dense kasa bağlantıyı "panelde kapalı" sanıp kullanıcıya eksik anahtar söylüyordu
+ */
+async function keyEntry(db: Reader, env: Env, now: number, force = false): Promise<{ read: KeyRead; at: number; fresh: boolean }> {
   const hit = force ? undefined : keyCache.get(db);
   if (hit && now - hit.at < POS_KEYS_CACHE_MS) return { ...hit, fresh: false };
   try {
@@ -95,7 +98,7 @@ async function keyEntry(db: Reader, env: Env, now: number, force = false): Promi
     return { ...entry, fresh: true };
   } catch (e) {
     console.error("[asilpos] anahtarlar okunamadı", e);
-    return null;
+    throw e;
   }
 }
 
@@ -110,15 +113,15 @@ export function forgetPosBranches(): void {
   forgetPosKeys();
 }
 
-/** En az bir kasanın kullanılabilen anahtarı var mı (gün sonu ucunun ön süzgeci; önbellekli). Okunamazsa false */
+/** En az bir kasanın kullanılabilen anahtarı var mı (gün sonu ucunun ön süzgeci; önbellekli). Okunamazsa atar */
 export async function posKeysConfigured(db: Reader = getDb(), env: Env = process.env, now: number = Date.now()): Promise<boolean> {
-  return ((await keyEntry(db, env, now))?.read.keys.size ?? 0) > 0;
+  return (await keyEntry(db, env, now)).read.keys.size > 0;
 }
 
 /**
  * İmzalı isteği yapan kasa. `branchId`: imzanın tuttuğu anahtarın şubesi; `secret`: uç isteği bununla yeniden denetler
  * (checkAsilposRequest). Hiçbir anahtar tutmazsa `branchId` null, `secret` kasalardan birinin anahtarı (uç 401 döner);
- * hiçbir anahtar yoksa ya da okunamazsa ikisi de null (uç 503).
+ * hiçbir anahtar yoksa ikisi de null (uç 503).
  */
 export type PosCaller = { branchId: string; secret: string } | { branchId: null; secret: string | null };
 
@@ -131,6 +134,7 @@ export type PosCaller = { branchId: string; secret: string } | { branchId: null;
  * - İmza **tutmuyorsa** önbellek `POS_KEYS_RELOAD_MS`'tan eskiyse bir kez yeniden okunur (yeni anahtarla imzalanmış
  *   istek beklemeden geçsin); değilse veritabanı okunmaz.
  * - Anahtarlar bu çağrıda zaten veritabanından okunduysa yeniden okunmaz.
+ * - Anahtarlar **okunamazsa** atar (uç 500 `server_error`): kasa isteği saklar, sonra yeniden dener.
  *
  * Anahtarlar az (şube başına bir); her biri sabit süreli HMAC karşılaştırmasıyla denenir.
  */
@@ -145,13 +149,9 @@ export async function resolvePosCaller(
     return { branchId: null, secret: keys.values().next().value ?? null };
   };
   const first = await keyEntry(db, env, now);
-  if (!first) return { branchId: null, secret: null };
   const got = match(first.read.keys);
   if (first.fresh) return got;
-  if (got.branchId !== null || now - first.at >= POS_KEYS_RELOAD_MS) {
-    const again = await keyEntry(db, env, now, true);
-    return again ? match(again.read.keys) : { branchId: null, secret: null };
-  }
+  if (got.branchId !== null || now - first.at >= POS_KEYS_RELOAD_MS) return match((await keyEntry(db, env, now, true)).read.keys);
   return got;
 }
 

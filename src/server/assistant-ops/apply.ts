@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPENSE_SHARED } from "@/lib/branches";
+import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
 import { shiftMonth } from "@/lib/calc/engine";
@@ -15,26 +16,38 @@ import { valueAt, VERSION_KEY_INFO, versionValueText, type VersionKey } from "@/
 import type { OpName } from "@/lib/assistant/op-specs";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
 import { saveSupplierPayment } from "@/server/actions/cari";
+import { dismissCashOutInvoices, writeCashOutInvoiceExpense } from "@/server/actions/cash-out-invoices";
 import { saveCashOut } from "@/server/actions/cash-outs";
 import { endStaff, hireStaff, restoreStaffPay, setStaffPay } from "@/server/actions/costs";
 import { saveExpenseEntry } from "@/server/actions/expenses";
 import { setIngredientEstimate, updateIngredientPrice } from "@/server/actions/ingredients";
-import { restoreInvoicePayment, setInvoicePayment } from "@/server/actions/invoices";
+import { confirmInvoices, restoreInvoicePayment, setInvoiceCategory, setInvoicePayment } from "@/server/actions/invoices";
 import { logActivity } from "@/server/actions/log";
 import { setSoldOut } from "@/server/actions/menu-status";
 import { saveProductLink } from "@/server/actions/parasut";
 import { updateProductPrice } from "@/server/actions/products";
 import { proposeRecipeChanges, withdrawRecipeChange } from "@/server/actions/recipe-requests";
-import { markReminderDone, restoreReminder, saveReminder, setReminderActive } from "@/server/actions/reminders";
+import {
+  addFixedExpenseReminder,
+  markReminderDone,
+  postponeInvoice,
+  postponeReminder,
+  restoreReminder,
+  saveReminder,
+  setInvoiceDueDate,
+  setReminderActive,
+} from "@/server/actions/reminders";
 import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
 import { saveStockCounts } from "@/server/actions/stock";
 import type { ActionResult } from "@/server/actions/util";
 import { addStockEntries } from "@/server/actions/stok-girisi";
 import { saveShiftWeekAction } from "@/server/actions/vardiya";
 import { addWasteEntry } from "@/server/actions/waste";
+import { acceptedStockOnly } from "@/server/data/stock-only-invoices";
 import { getDb, schema as s } from "@/server/db";
 
-import { countedQty, createdRecipeRequestId, createdReminderId, ingredientPrice, invoicePaymentState, leaveRefusal, personCells, productPrice, recipeRequestState, reminderState } from "./preview";
+import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali, faturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHali, hatirlaticiOku, kasaSatiri, kategoriReddi } from "./odemeler";
+import { countedQty, createdRecipeRequestId, createdReminderId, ingredientPrice, invoicePaymentState, kapaliAyaGider, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import type { ApplyResult, OpApplier, UndoResult } from "./types";
@@ -145,22 +158,31 @@ const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
 
 // ---------------------------------------------------------------- Hatırlatıcı ödendi
 
-/** `now`: yalnız doğrulama tutmadığında, yazımdan sonra okunan dönem (verify.ts) */
-const reminderPaidUndo = z.object({ prev: z.record(z.string(), z.unknown()), next: z.string().nullable(), now: z.object({ dueDate: z.string(), active: z.boolean() }).optional() });
+/**
+ * `after`: yazımdan sonra okunan hâl; Geri al tutarı ve notu da geri yazdığından yalnız kayıt hâlâ öyleyse çalışır. Eski kartta
+ * ve okunamadığında yoktur: o zaman dönemine bakılır (`now`: doğrulama tutmadıysa okunan dönem, verify.ts)
+ */
+const reminderPaidUndo = z.object({
+  prev: z.record(z.string(), z.unknown()),
+  next: z.string().nullable(),
+  now: z.object({ dueDate: z.string(), active: z.boolean() }).optional(),
+  after: hatirlaticiHali.nullable().optional(),
+});
 
 const reminderPaid: OpApplier<{ reminderId: number; title: string }, { dueDate: string; active: boolean; amount: number | null }> = {
-  async apply(args, _before, ctx) {
+  async apply(args, before, ctx) {
     const { m, tarih } = yazi(ctx.dil);
-    // Tek dönem: `through` verilmez (çok dönemi kapatmak toplu işlem, rehber)
-    const r = await markReminderDone(args.reminderId);
+    // Tek dönem: `through` verilmez (çok dönemi kapatmak toplu işlem, rehber); kartın gördüğü dönem bu arada kapandıysa yazılmaz
+    const r = await markReminderDone(args.reminderId, undefined, before);
     if (notOk(r)) return r;
-    return { ok: true, message: r.data.next ? m.hatirlatici.odendi(tarih(r.data.next)) : m.hatirlatici.odendiKapandi, undo: { prev: r.data.prev, next: r.data.next } };
+    const after = await hatirlaticiOku(args.reminderId).catch(() => null);
+    return { ok: true, message: r.data.next ? m.hatirlatici.odendi(tarih(r.data.next)) : m.hatirlatici.odendiKapandi, undo: { prev: r.data.prev, next: r.data.next, after } };
   },
   async undo(args, before, data, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").hatirlatici;
-    const { prev, next, now: found } = reminderPaidUndo.parse(data);
-    const now = await reminderState(args.reminderId);
-    const ours = now && (found ? now.dueDate === found.dueDate && now.active === found.active : next ? now.dueDate === next && now.active : !now.active && now.dueDate === before.dueDate);
+    const { prev, next, now: found, after } = reminderPaidUndo.parse(data);
+    const now = await hatirlaticiOku(args.reminderId);
+    const ours = now && (after ? ayniHatirlatici(now, after) : found ? now.dueDate === found.dueDate && now.active === found.active : next ? now.dueDate === next && now.active : !now.active && now.dueDate === before.dueDate);
     if (!ours) return fail(m.degismis);
     // removeId verilmez: geri al hiçbir kaydı silmez
     const r = await restoreReminder(args.reminderId, prev as Parameters<typeof restoreReminder>[1]);
@@ -678,6 +700,273 @@ const monthSetting: OpApplier<SettingArgs, { versions: { fromMonth: string; valu
   },
 };
 
+// ---------------------------------------------------------------- Var olan hatırlatıcı (T24)
+
+/** `after`: yazımdan sonra okunan hâl. Geri al yalnız kayıt hâlâ öyleyse yazar; okunamadıysa kartın değerlerine bakılır */
+const hatirlaticiGeri = z.object({ after: hatirlaticiHali.nullable().optional() });
+
+/** saveReminder'ın alanları (kart ve geri alma aynı biçimde yazar); şube, muhtasar rolü ve ay sonu gönderilmez: değişmez */
+const kayitAlanlari = (h: HatirlaticiHali) => ({ title: h.title, kind: h.kind, amount: h.amount, dueDate: h.dueDate, repeat: h.repeat, remindDaysBefore: h.remindDaysBefore, note: h.note, active: h.active });
+/** restoreReminder'ın görüntüsü; üçüncü bağımsız değişken (silinecek kopya) hiç verilmez */
+const geriGoruntu = (h: HatirlaticiHali): Parameters<typeof restoreReminder>[1] => ({ dueDate: h.dueDate, anchorDate: h.anchorDate, active: h.active, lastDoneAt: h.lastDoneAt, amount: h.amount, note: h.note });
+
+type ReminderEditArgs = { reminderId: number; title: string; values: Pick<HatirlaticiHali, "title" | "kind" | "amount" | "dueDate" | "repeat" | "remindDaysBefore" | "note"> };
+
+const reminderEdit: OpApplier<ReminderEditArgs, HatirlaticiHali> = {
+  async apply(args, before, ctx) {
+    const r = await saveReminder({ id: args.reminderId, ...kayitAlanlari({ ...before, ...args.values, active: true }), gorulen: kayitAlanlari(before) });
+    if (notOk(r)) return r;
+    return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.duzenlendi, undo: { after: await hatirlaticiOku(args.reminderId).catch(() => null) } };
+  },
+  async undo(args, before, data, ctx) {
+    const m = odemeKartMetin(ctx.dil ?? "tr").sonuc;
+    const { after } = hatirlaticiGeri.parse(data);
+    const now = await hatirlaticiOku(args.reminderId);
+    if (!now || !(after ? ayniHatirlatici(now, after) : ayniHatirlatici(now, { ...before, ...args.values }, ["anchorDate"]))) return fail(m.hatirlaticiDegismis);
+    const r = await saveReminder({ id: args.reminderId, ...kayitAlanlari(before), gorulen: kayitAlanlari(now) });
+    if (notOk(r)) return r;
+    // Gün geri yazılınca tekrarın bağlandığı gün de o tarihe döner; eskisi başkaysa (her ayın son günü: 31) ayrıca yazılır
+    const geri = await hatirlaticiOku(args.reminderId).catch(() => null);
+    if (!geri || geri.anchorDate !== before.anchorDate) {
+      const a = await restoreReminder(args.reminderId, geriGoruntu(before));
+      if (notOk(a)) return { ok: true, message: m.duzenleGeriEksik(cozHata(a.error, ctx.dil ?? "tr")) };
+    }
+    return { ok: true, message: m.duzenleGeri };
+  },
+};
+
+type ReminderPostponeArgs = { reminderId: number; title: string; by: "week" | "month"; target: string; next: string | null };
+/** `kopya`: tekrarlıda ertelenen dönemin ayrı hatırlatıcısı ve yazımdan sonraki hâli */
+const ertelemeGeri = hatirlaticiGeri.extend({ createdId: z.number().int().positive().nullable(), kopya: hatirlaticiHali.nullable().optional() });
+
+const reminderPostpone: OpApplier<ReminderPostponeArgs, HatirlaticiHali> = {
+  async apply(args, before, ctx) {
+    const { tarih } = yazi(ctx.dil);
+    const m = odemeKartMetin(ctx.dil ?? "tr").sonuc;
+    const r = await postponeReminder(args.reminderId, args.by, kayitAlanlari(before));
+    if (notOk(r)) return r;
+    const { createdId, dueDate, next } = r.data;
+    const [after, kopya] = await Promise.all([hatirlaticiOku(args.reminderId).catch(() => null), createdId === null ? null : hatirlaticiOku(createdId).catch(() => null)]);
+    return { ok: true, message: next ? m.ertelendiSeri(tarih(dueDate), tarih(next)) : m.ertelendi(tarih(dueDate)), undo: { after, createdId, kopya } };
+  },
+  async undo(args, before, data, ctx) {
+    const { tarih } = yazi(ctx.dil);
+    const m = odemeKartMetin(ctx.dil ?? "tr").sonuc;
+    const { after, createdId, kopya } = ertelemeGeri.parse(data);
+    const [now, kopyaNow] = await Promise.all([hatirlaticiOku(args.reminderId), createdId === null ? null : hatirlaticiOku(createdId)]);
+    const bizim = now !== null && (after ? ayniHatirlatici(now, after) : now.active && now.dueDate === (args.next ?? args.target));
+    // Kopya ödendiyse, kapandıysa ya da değiştiyse dönem artık başka yerde: seri geri alınırsa aynı ödeme yeniden beklenirdi
+    const kopyaBizim = createdId === null || (kopyaNow !== null && kopyaNow.active && kopyaNow.lastDoneAt === null && (kopya ? ayniHatirlatici(kopyaNow, kopya) : kopyaNow.dueDate === args.target));
+    if (!bizim || !kopyaBizim) return fail(m.hatirlaticiDegismis);
+    // Önce seri, sonra kopya: ikincisi olmazsa ödeme iki kez görünür, hiç görünmemesi olmaz. Kopya silinmez, kapatılır
+    const r = await restoreReminder(args.reminderId, geriGoruntu(before));
+    if (notOk(r)) return r;
+    if (createdId === null) return { ok: true, message: m.erteleGeri };
+    const k = await setReminderActive(createdId, false);
+    if (notOk(k)) return { ok: true, message: m.erteleGeriEksik(tarih(args.target), cozHata(k.error, ctx.dil ?? "tr")) };
+    // setReminderActive işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
+    await logActivity(ctx.me, "Asistan: ertelenen kopya kapatıldı", `${args.title} · ${bicim("tr").tarih(args.target)}`);
+    return { ok: true, message: m.erteleGeriSeri };
+  },
+};
+
+const reminderClose: OpApplier<{ reminderId: number; title: string }, HatirlaticiHali> = {
+  async apply(args, _before, ctx) {
+    const r = await setReminderActive(args.reminderId, false);
+    if (notOk(r)) return r;
+    // setReminderActive işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
+    await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
+    return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.kapatildi, undo: { after: await hatirlaticiOku(args.reminderId).catch(() => null) } };
+  },
+  async undo(args, before, data, ctx) {
+    const m = odemeKartMetin(ctx.dil ?? "tr").sonuc;
+    const { after } = hatirlaticiGeri.parse(data);
+    const now = await hatirlaticiOku(args.reminderId);
+    if (!now || !ayniHatirlatici(now, after ?? { ...before, active: false })) return fail(m.hatirlaticiDegismis);
+    // setReminderActive(…, true) değil: o, gecikmiş dönemi bugünden sonraya atar ve ödenmemiş dönem kaybolurdu
+    const r = await restoreReminder(args.reminderId, geriGoruntu(before));
+    return notOk(r) ? r : { ok: true, message: m.kapatGeri };
+  },
+};
+
+type FixedReminderArgs = { fixedExpenseId: number; title: string; dueDate: string; branchId: string | null };
+const sabitGeri = hatirlaticiGeri.extend({ reminderId: z.number().int().positive() });
+
+const fixedReminder: OpApplier<FixedReminderArgs, unknown> = {
+  async apply(args, _before, ctx) {
+    // Son değişken: aynı ödemenin açık hatırlatıcısı bu arada açıldıysa ikincisi açılmaz
+    const r = await addFixedExpenseReminder(args.fixedExpenseId, args.dueDate, true);
+    if (notOk(r)) return r;
+    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.eklendi, undo: { reminderId: r.data.id, after: await hatirlaticiOku(r.data.id).catch(() => null) } };
+  },
+  async undo(args, _before, data, ctx) {
+    const { reminderId, after } = sabitGeri.parse(data);
+    const now = await hatirlaticiOku(reminderId);
+    // Ödenmiş (dönemi ilerlemiş) ya da değişmiş hatırlatıcı kapatılmaz
+    if (!now?.active || now.lastDoneAt !== null || !(after ? ayniHatirlatici(now, after) : now.title === args.title && now.dueDate === args.dueDate)) return fail(odemeKartMetin(ctx.dil ?? "tr").sonuc.hatirlaticiDegismis);
+    const r = await setReminderActive(reminderId, false);
+    if (notOk(r)) return r;
+    await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
+    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.kapatildi };
+  },
+};
+
+// ---------------------------------------------------------------- Var olan fatura (T24)
+
+type VadeBefore = Pick<FaturaHali, "date" | "payable" | "dueDate" | "unpaid">;
+/** `after`: yazımdan sonra okunan fatura (doğrulama yeniler) */
+const faturaGeri = z.object({ after: faturaHali.nullable().optional() });
+
+/**
+ * Vadenin geri alınması: fatura hâlâ ödenmemişse ve vadesi bizim yazdığımızsa eski vade. Yazılı vadesi olmayan faturada
+ * (yalnız tahmin vardı) geri almak vadeyi boşaltmak olurdu: kart o durumda Geri al göstermez, burada da yazılmaz
+ */
+async function vadeGeriAl(args: { invoiceId: number; dueDate: string }, before: VadeBefore, data: unknown, dil: Dil | undefined): Promise<UndoResult> {
+  const { tarih } = yazi(dil);
+  const { sonuc: m, vade } = odemeKartMetin(dil ?? "tr");
+  if (before.dueDate === null) return fail(vade.geriElle);
+  const { after } = faturaGeri.parse(data);
+  const now = await faturaOku(args.invoiceId);
+  if (!now?.unpaid || now.dueDate !== (after ? after.dueDate : args.dueDate)) return fail(m.vadeDegismis);
+  const r = await setInvoiceDueDate(args.invoiceId, before.dueDate);
+  return notOk(r) ? r : { ok: true, message: m.vadeGeri(tarih(before.dueDate)) };
+}
+
+/** Yazılı vadesi olmayan faturada geri al görüntüsü saklanmaz (düğme çıkmaz) */
+const vadeGoruntu = async (invoiceId: number, before: VadeBefore) => (before.dueDate === null ? null : { after: await faturaOku(invoiceId).catch(() => null) });
+
+const invoicePostpone: OpApplier<{ invoiceId: number; by: "week" | "month"; dueDate: string }, VadeBefore> = {
+  async apply(args, before, ctx) {
+    const { tarih } = yazi(ctx.dil);
+    const r = await postponeInvoice(args.invoiceId, args.by);
+    if (notOk(r)) return r;
+    return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(r.data.dueDate)), undo: await vadeGoruntu(args.invoiceId, before) };
+  },
+  async undo(args, before, data, ctx) {
+    return vadeGeriAl(args, before, data, ctx.dil);
+  },
+};
+
+const invoiceDue: OpApplier<{ invoiceId: number; dueDate: string }, VadeBefore> = {
+  async apply(args, before, ctx) {
+    const { tarih } = yazi(ctx.dil);
+    const r = await setInvoiceDueDate(args.invoiceId, args.dueDate);
+    if (notOk(r)) return r;
+    return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(args.dueDate)), undo: await vadeGoruntu(args.invoiceId, before) };
+  },
+  async undo(args, before, data, ctx) {
+    return vadeGeriAl(args, before, data, ctx.dil);
+  },
+};
+
+/** `fiyat`: kategori değişince hammadde fiyatı da yazılabilir (kart uyardı; Geri al fiyatı geri getirmez) */
+type KategoriBefore = Pick<FaturaHali, "category" | "needsReview"> & { fiyat?: true };
+
+const invoiceCategory: OpApplier<{ invoiceId: number; supplier: string; category: string }, KategoriBefore> = {
+  async apply(args, before, ctx) {
+    const m = odemeKartMetin(ctx.dil ?? "tr").sonuc;
+    const r = await setInvoiceCategory([{ id: args.invoiceId, category: args.category }]);
+    if (notOk(r)) {
+      // Bağlı faturasız alım reddinde eylem alımın açıklamasını da yazar: kartın iletisi onu günüyle anar (kategoriReddi)
+      const bagli = await kategoriReddi(args.invoiceId, args.category, ctx.dil ?? "tr").catch(() => null);
+      return bagli ? fail(bagli) : r;
+    }
+    if (!r.data.changed) return fail(m.kategoriOlmadi);
+    const kontrolde = before.needsReview ? m.kategoriKaldi : m.kategoriKontrolde;
+    return { ok: true, message: r.data.stockOnly.includes(args.invoiceId) ? kontrolde : m.kategoriDegisti, undo: { after: await faturaOku(args.invoiceId).catch(() => null) } };
+  },
+  async undo(args, before, data, ctx) {
+    const m = odemeKartMetin(ctx.dil ?? "tr").sonuc;
+    const { after } = faturaGeri.parse(data);
+    const now = await faturaOku(args.invoiceId);
+    // Kontrolü de geri alma yazar: karttan sonra "Kalsın" denmiş ya da yeniden kontrole alınmış faturaya dokunulmaz
+    if (!now || now.category !== (after ? after.category : args.category) || (after && now.needsReview !== after.needsReview)) return fail(m.kontrolDegismis);
+    const r = await setInvoiceCategory([{ id: args.invoiceId, category: before.category }]);
+    if (notOk(r)) return r;
+    // Kategori yazımı "kontrol bekliyor"u hep kaldırır: kart açılırken bekliyorduysa yeniden bekler
+    const k = before.needsReview ? await confirmInvoices([args.invoiceId], true) : null;
+    if (k && notOk(k)) return { ok: true, message: m.kategoriGeriEksik(cozHata(k.error, ctx.dil ?? "tr")) };
+    // "Mal alışı sayılmasın" kararı kategori değişirken düştü: eski kategorisine dönen fatura eylemde yeniden kontrole alınır
+    const ileti = !k && r.data.stockOnly.includes(args.invoiceId) ? m.kategoriGeriKararsiz : m.kategoriGeri;
+    return { ok: true, message: before.fiyat ? `${ileti} ${m.fiyatKaldi}` : ileti };
+  },
+};
+
+const invoiceCheck: OpApplier<{ invoiceId: number; supplier: string }, KategoriBefore> = {
+  async apply(args, _before, ctx) {
+    const { sonuc: m, kontrol } = odemeKartMetin(ctx.dil ?? "tr");
+    const r = await confirmInvoices([args.invoiceId]);
+    if (notOk(r)) return r;
+    if (r.data.kept.includes(args.invoiceId)) return fail(kontrol.kalir);
+    if (!r.data.changed) return fail(m.kontrolZaten);
+    return { ok: true, message: m.kontrolEdildi, undo: { after: await faturaOku(args.invoiceId).catch(() => null) } };
+  },
+  async undo(args, before, data, ctx) {
+    const m = odemeKartMetin(ctx.dil ?? "tr").sonuc;
+    const { after } = faturaGeri.parse(data);
+    const now = await faturaOku(args.invoiceId);
+    if (!now || now.needsReview !== (after?.needsReview ?? false) || now.category !== before.category) return fail(m.kontrolDegismis);
+    // Doğrulama "hâlâ bekliyor" okuduysa ve öyleyse geri yazılacak bir şey yok
+    if (now.needsReview) return { ok: true, message: m.kontrolGeri };
+    // Eylem faturayı yeniden kontrole alırken "mal alışı sayılmasın" kararını da kaldırır: ileti söyler
+    const kararli = await acceptedStockOnly(getDb()).then((x) => x.has(args.invoiceId), () => false);
+    const r = await confirmInvoices([args.invoiceId], true);
+    if (notOk(r)) return r;
+    if (!r.data.changed) return fail(m.kontrolDegismis);
+    // Eylemin geri alma dalı işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
+    await logActivity(ctx.me, "Asistan: fatura yeniden kontrol bekliyor", args.supplier);
+    return { ok: true, message: kararli ? m.kontrolGeriKararsiz : m.kontrolGeri };
+  },
+};
+
+// ---------------------------------------------------------------- Faturası beklenen kasadan alım (T24)
+
+const cashOutExpense: OpApplier<{ cashOutId: number; categoryId: number; expenseDay: string }, unknown> = {
+  async apply(args, _before, ctx) {
+    // Eylem kapalı aya bakmaz: ay kartla düğme arasında kapandıysa yazılan harcama hiçbir hesaba girmezdi
+    const kapali = await kapaliAyaGider(args.expenseDay, ctx.dil ?? "tr");
+    if (kapali) return fail(kapali);
+    const r = await writeCashOutInvoiceExpense({ id: args.cashOutId, categoryId: args.categoryId });
+    if (notOk(r)) return r;
+    return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.gidereYazildi, undo: null, made: { id: r.data.expenseId } };
+  },
+};
+
+type AlimBefore = NonNullable<Awaited<ReturnType<typeof kasaSatiri>>>;
+/** `isaret`: yalnız doğrulama tutmadığında, yazımdan sonra okunan işaret */
+const alimGeri = z.object({ isaret: z.enum(["yok", "cikarildi", "faturali"]).optional() });
+
+const cashOutDismiss: OpApplier<{ cashOutId: number }, AlimBefore> = {
+  async apply(args, _before, ctx) {
+    const m = odemeKartMetin(ctx.dil ?? "tr");
+    // Eylem iki kez sayılan satırı da kabul eder ("Ayrı alım"): kart yalnız bekleyen satırı çıkarır
+    if (!(await bekleyenAlim(args.cashOutId))) return fail(m.kasa.beklemiyor);
+    const r = await dismissCashOutInvoices({ ids: [args.cashOutId] });
+    if (notOk(r)) return r;
+    if (!r.data.ids.includes(args.cashOutId)) return fail(m.kasa.beklemiyor);
+    return { ok: true, message: m.sonuc.listedenCikti, undo: {} };
+  },
+  async undo(args, before, data, ctx) {
+    const m = odemeKartMetin(ctx.dil ?? "tr").sonuc;
+    const { isaret } = alimGeri.parse(data);
+    const now = await alimIsareti(args.cashOutId);
+    if (now === "yok" && isaret === "yok") return { ok: true, message: m.listeyeDondu };
+    // Faturasına bağlanmış satırın işareti kaldırılmaz: bağ kesilir, alım iki kez sayılırdı
+    if (now !== "cikarildi") return fail(m.listeDegismis);
+    // Satır silindiyse, düzeltildiyse ya da Aylık harcamalar'a yazıldıysa dönecek alım kartın gösterdiği değildir
+    const [satir, gider] = await Promise.all([kasaSatiri(args.cashOutId), alimGideri(args.cashOutId)]);
+    if (!satir || gider || (Object.keys(satir) as (keyof AlimBefore)[]).some((k) => satir[k] !== before[k])) return fail(m.listeDegismis);
+    const r = await dismissCashOutInvoices({ ids: [args.cashOutId], undo: true });
+    if (notOk(r)) return r;
+    // Faturası bu arada gelen alım listeye dönmez: ileti "yeniden bekliyor" demez
+    const bekliyor = await bekleyenAlim(args.cashOutId).then(Boolean, () => true);
+    // Eylemin geri alma dalı işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
+    const { tarih, tl } = bicim("tr");
+    await logActivity(ctx.me, bekliyor ? "Asistan: kasadan alım yeniden faturasını bekliyor" : "Asistan: kasadan alımın çıkarılması geri alındı", [tarih(before.date), before.store, tl(before.amount, 2)].filter(Boolean).join(" · "));
+    return { ok: true, message: bekliyor ? m.listeyeDondu : m.listeyeDonmedi };
+  },
+};
+
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   urun_tukendi_yap: soldOut as OpApplier<never, never>,
   urun_satisa_ac: soldOut as OpApplier<never, never>,
@@ -702,6 +991,16 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   recete_degisikligi_oner: recipeProposal as OpApplier<never, never>,
   sayim_miktari: stockCount as OpApplier<never, never>,
   aylik_ayar_degistir: monthSetting as OpApplier<never, never>,
+  hatirlatici_duzenle: reminderEdit as OpApplier<never, never>,
+  hatirlatici_ertele: reminderPostpone as OpApplier<never, never>,
+  hatirlatici_kapat: reminderClose as OpApplier<never, never>,
+  sabit_giderden_hatirlatici: fixedReminder as OpApplier<never, never>,
+  fatura_vadesi_ertele: invoicePostpone as OpApplier<never, never>,
+  fatura_vadesi_ayarla: invoiceDue as OpApplier<never, never>,
+  fatura_kategorisi: invoiceCategory as OpApplier<never, never>,
+  fatura_kontrol_edildi: invoiceCheck as OpApplier<never, never>,
+  kasadan_alim_gidere_yaz: cashOutExpense as OpApplier<never, never>,
+  kasadan_alim_listeden_cikar: cashOutDismiss as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

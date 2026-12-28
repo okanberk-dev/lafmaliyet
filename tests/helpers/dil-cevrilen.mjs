@@ -128,6 +128,7 @@ export const CEVRILEN = [
   "src/components/panel/error-view.tsx",
   "src/components/panel/expense-branch-field.tsx",
   "src/components/panel/feature-off.tsx",
+  "src/components/panel/kapali-metni.tsx",
   "src/components/panel/konsol-notu.tsx",
   "src/components/panel/line-ai.tsx",
   "src/components/panel/live",

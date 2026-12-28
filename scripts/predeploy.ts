@@ -23,6 +23,9 @@
 // migration'lar, ilk yönetici, şube kütüğü ve hazır kontrol listeleri yine yazılır, derleme uyarıyla sürer; veri yedekten
 // (npm run db:restore) gelir. Bilerek yüklemek için o derlemeye SEED_ON_EMPTY=1. Yerelde (bu bilgisayardaki Postgres)
 // boş veritabanı bugünkü gibi dolar.
+//
+// Veritabanına ulaşılamıyorsa (kota doldu, parola değişti, adres yanlış) derleme durur, yayındaki sürüm değişmez; son
+// satır nedeni ve yapılacağı söyler (baglanti-hatasi.ts).
 
 import { loadEnvConfig } from "@next/env";
 import { sql } from "drizzle-orm";
@@ -32,6 +35,7 @@ import { createDb } from "../src/server/db";
 import { markErrorsSince } from "../src/server/errors/store";
 import { restartWatchOnDeploy } from "../src/server/jobs/watch";
 
+import { baglantiHatasiSatiri } from "./baglanti-hatasi";
 import { runMigrations } from "./migrate";
 import { emptySeedOverride, emptySeedSkipReason, predeploySkipReason, productionBranchOverride, productionBranchRefusal } from "./predeploy-guard";
 import { runSeed } from "./seed";
@@ -105,6 +109,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error("Veritabanı hazırlığı başarısız:", e);
+  console.error("Veritabanı hazırlığı başarısız:", baglantiHatasiSatiri(e) ?? e);
   process.exit(1);
 });

@@ -22,7 +22,7 @@ import {
   type OpUndoState,
   type OpVerify,
 } from "@/lib/assistant/ops";
-import { isOpName, OP_INPUTS, PLAN_INPUT, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
+import { isOpName, OP_INPUTS, PLAN_KAYDI, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
 import { planDoneMessage, planRunMessage, planShortId, planUndoMessage, planVerify, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan, runPlan, undoPlan, type AppliedStep, type StepRunner } from "@/lib/assistant/plan-steps";
 import { kartMetin } from "@/lib/assistant/kart-metin";
@@ -371,7 +371,7 @@ async function withSteps(row: OpRow, out: OpOutcome, now: Date): Promise<OpOutco
 /** Planın adımları kendi şemalarıyla; biri bozuksa, eksikse ya da planın biçimi bozulduysa null */
 async function stepsOf(row: OpRow): Promise<Step[] | null> {
   // dil-sabit: girdinin şeması
-  if (!PLAN_INPUT.safeParse(row.input).success) return null;
+  if (!PLAN_KAYDI.safeParse(row.input).success) return null;
   const n = ((row.preview ?? {}) as { steps?: unknown }).steps;
   const rows = await getSteps(row.id);
   if (typeof n !== "number" || rows.length !== n || rows.some((r, i) => r.step !== i || r.userId !== row.userId)) return null;

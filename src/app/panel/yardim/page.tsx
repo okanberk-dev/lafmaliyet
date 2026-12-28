@@ -884,7 +884,8 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           <>
             Panelde oluşan hatalar Ayarlar › Hata kaydı&apos;nda 30 gün durur: aynı hata tek satırda, kaç kez ve en son ne zaman görüldüğüyle. Hata
             ekranındaki <strong className="font-semibold text-ink">Hata kodu</strong> satırda da yazar (son beş görülüşün kodu); sürüyorsa kodu ve ekranı
-            geliştiriciye iletin. Sunucuda hata olunca yöneticilere günde en çok bir e-posta gelir. Düzelen satırı Çözüldü işaretleyin; hata yeniden görülürse
+            geliştiriciye iletin. Ekran “Panel veritabanına ulaşamıyor” diyorsa verileriniz duruyor; nedeni ekranda yazar, veritabanı açılınca sayfa
+            kendiliğinden gelir. Sunucuda hata olunca yöneticilere günde en çok bir e-posta gelir. Düzelen satırı Çözüldü işaretleyin; hata yeniden görülürse
             satır geri gelir. Kartın üstü güvenlik politikasının (CSP) uygulanıp uygulanamayacağını da söyler.
           </>
         ),

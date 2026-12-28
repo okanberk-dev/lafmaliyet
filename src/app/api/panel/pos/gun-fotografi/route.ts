@@ -25,13 +25,14 @@ export const maxDuration = 60;
 export async function POST(request: NextRequest) {
   const start = Date.now();
   await connection();
-  if (!(await posKeysConfigured())) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (!Number.isFinite(length) || length > POS_FOTO_MAX_BYTES) return tooLarge();
-  const body = await readBounded(request, POS_FOTO_MAX_BYTES);
-  if (body === null) return tooLarge();
-  const caller = await posRequestCaller(request, body);
+  // Anahtarlar da buranın içinde okunur: veritabanı kapalıysa yanıt 500 (kasa sonra yeniden dener), 503 değil
   try {
+    if (!(await posKeysConfigured())) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
+    const length = Number(request.headers.get("content-length") ?? 0);
+    if (!Number.isFinite(length) || length > POS_FOTO_MAX_BYTES) return tooLarge();
+    const body = await readBounded(request, POS_FOTO_MAX_BYTES);
+    if (body === null) return tooLarge();
+    const caller = await posRequestCaller(request, body);
     const r = await servePosDayPhoto({
       ...caller,
       url: new URL(request.url),

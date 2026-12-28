@@ -7,7 +7,7 @@ import { AuthError, AuthHeading, authButton, authCard, authLink, FloatingField, 
 import { girisMetin } from "@/app/giris/giris-metin";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { DilAlanlari } from "@/components/dil/dil-secimi";
-import { catchingFormAction } from "@/components/ui/action-error";
+import { catchingFormAction, type KapaliDurum } from "@/components/ui/action-error";
 import "@/lib/auth-metin";
 import { cozHata } from "@/lib/dil/hata";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
@@ -25,7 +25,7 @@ const kurtar = catchingFormAction(yonetimParolaKurtarAction, (fd: FormData) => (
 export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epostaAcik: boolean; panelSifirlama: string; giris: string }) {
   const m = useMetin(girisMetin);
   const dil = useDil();
-  const [state, action, pending] = useActionState<ParolaKurtarState, FormData>(kurtar, {});
+  const [state, action, pending] = useActionState<ParolaKurtarState & KapaliDurum, FormData>(kurtar, {});
   const [email, setEmail] = useState(state.email ?? "");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -136,7 +136,7 @@ export function ParolaKurtarmaFormu({ epostaAcik, panelSifirlama, giris }: { epo
           />
           {mismatch ? <span className="text-sm font-semibold text-[#c82014] dark:text-bad">{m.davet.ayniDegil}</span> : null}
         </div>
-        {state.error ? <AuthError>{state.error}</AuthError> : null}
+        {state.error ? <AuthError kapali={state.kapali}>{state.error}</AuthError> : null}
         <div className="mt-1 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
           <a href={giris} className={`inline-flex min-h-11 items-center gap-1.5 self-start text-[15px] ${authLink}`}>
             <ArrowLeft className="size-4" aria-hidden /> {m.unuttum.giriseDon}

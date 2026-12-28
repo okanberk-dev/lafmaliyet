@@ -152,7 +152,11 @@ Asistanın onay kartıyla hazırlayabildiği işler:
 | Ürünü Tükendi yapmak ya da yeniden satışa açmak (siteye bağlı ürün; AsilPOS'a yansır) | "Ice Latte bitti, tükendi yap" |
 | Paraşüt'teki bir ürünü hammaddeye bağlamak (tek ürün, çarpanıyla) | "LAKTOZSUZ SÜT 1 LT'yi Süt Laktozsuz'a 1000 çarpanla bağla" |
 | Ödeme hatırlatıcısı eklemek; bir hatırlatıcının bu dönemini ödendi işaretlemek | "Her ayın 5'inde kira hatırlatıcısı ekle", "Kira ödendi" |
+| Var olan hatırlatıcıyı düzenlemek (başlık, tür, tutar, gün, tekrar, açıklama), bu dönemini bir hafta ya da bir ay ertelemek, kapatmak | "Aidat hatırlatıcısı 2.400 ₺ oldu", "Kirayı bir hafta ertele" |
+| Sabit gider için ödeme hatırlatıcısı açmak (tutarı ve tekrarı giderden) | "İnternet gideri için ayın 12'sine hatırlatıcı aç" |
 | Faturayı ödendi (ya da ödemesi talep edildi) işaretlemek | "Sütaş'ın 12 Kasım faturası havaleyle ödendi" |
+| Ödenmemiş faturanın vadesini ertelemek ya da yazmak; faturanın kategorisini değiştirmek; kontrol bekleyen faturayı kontrol edildi saymak | "Ambalajcı'nın faturasının vadesi 20 Ocak olsun", "Bu fatura demirbaş olacak" |
+| Faturası gelmeyecek kasadan alımı Aylık harcamalar'a yazmak ya da listeden çıkarmak | "3 Aralık'taki 480 ₺'lik kasadan alımın faturası gelmeyecek, Temizlik'e yaz" |
 | Tedarikçiye ödeme kaydı girmek (havale, elden, kart, çek; kasadan değil) | "Ambalajcı'ya bugün 3.000 ₺ havale yaptık" |
 | Hammaddenin paket fiyatını değiştirmek | "Süt paketi artık 48 ₺" |
 | Bir ürünün (tek boy) satış fiyatını (taban) değiştirmek; kart siteye ve AsilPOS'a etkisini, kendi fiyatı olan şubeyi gösterir | "Latte M 90 ₺ olsun" |
@@ -176,9 +180,11 @@ Asistanın onay kartıyla hazırlayabildiği işler:
 - **Bir kez:** kart tek kullanımlıktır; ikinci dokunuş, yenilenen sayfa ya da başka bir yöneticinin dokunuşu ikinci
   kayıt açmaz. Onaydan önce değer değiştiyse (ör. fiyat bu arada başka yerde değişti) işlem yapılmaz, kart "Değer
   değişti, yeniden bakın" der.
-- **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, Paraşüt bağlantısı değişikliği, vardiya, ücret değişikliği,
-  son çalıştığı ay, reçete önerisi, sayım miktarı ve ay bazlı ayarda sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı,
-  gider, zayi, ödeme kaydı ve işe giriş silinerek geri alınır: asistan silmez, kart ekranı gösterir.
+- **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, fatura vadesi ve kategorisi, kontrol edildi işareti, Paraşüt bağlantısı
+  değişikliği, vardiya, ücret değişikliği, son çalıştığı ay, reçete önerisi, sayım miktarı ve ay bazlı ayarda sonuç kartında **Geri al**
+  düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi, ödeme kaydı ve işe giriş silinerek geri alınır: asistan silmez, kart
+  ekranı gösterir. Yazılı vadesi olmayan faturanın vadesi de ekrandan geri alınır. Ertelenen dönemin ayrı hatırlatıcısı Geri al'da
+  silinmez, kapatılır.
 - **İşlem geçmişi:** onaylanan iş sizin adınıza yazılır ve Ayarlar › İşlem geçmişi'nde "… (asistan aracılığıyla)" diye
   görünür.
 - **Şube:** kasa, zayi ve vardiya tek şubeye yazılır; açık ekranda "Tümü" seçiliyken asistan şubeyi size sorar. Gider
@@ -201,7 +207,7 @@ Asistanın onay kartıyla hazırlayabildiği işler:
   geri alınabilen adımları sondan başa geri alır; elle silinmesi gereken (yeni kasa satırı, gider gibi) adımları ayrıca
   söyler. İşlem geçmişinde her adım "… (asistan aracılığıyla · plan #… · adım 2/3)" diye görünür.
 - **Yapmadıkları:** silme, toplu işlem (toplu fiyat, toplu bağlama, çok dönemi birden ödendi), faturayı ödenmedi yapma,
-  fatura ekleme / düzenleme, reçeteyi doğrudan kaydetme, kasa raporu, ay bazlı tek ayarın dışındaki ayarlar, kullanıcılar, yedek, parola ve iki adımlı doğrulama. Bunlarda
+  fatura ekleme ve tutarını düzenleme, hatırlatıcı silme ya da kapalı hatırlatıcıyı yeniden açma, reçeteyi doğrudan kaydetme, kasa raporu, ay bazlı tek ayarın dışındaki ayarlar, kullanıcılar, yedek, parola ve iki adımlı doğrulama. Bunlarda
   ekranın bağlantısını ve adımları verir; şifre isteyen işlerde parolayı sohbette istemez (aşağıda Yapmadığı işler).
 
 ### Müdürün asistanı
@@ -368,12 +374,12 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   yanıtlar kısa tutulur). Fiyat: milyon token başına girdi 2 $, çıktı 10 $, önbellekten okuma 0,10 $.
 - Sabit kısım (yönergeler, ekran listesi, kavramlar, araç tanımları) her istekte aynıdır ve önbellekten okunur; bir
   sorunun araç turları da önceki turu önbellekten okur.
-- Sabit önek (52 araç tanımı ve sistem istemi) yaklaşık 83 bin karakterdir (Türkçe ve JSON; sistem istemi ~25 bini).
+- Sabit önek (58 araç tanımı ve sistem istemi) yaklaşık 92 bin karakterdir (Türkçe ve JSON; sistem istemi ~25 bini).
   Token ve tutarlar bu karakter sayısından **tahmindir, ölçülmedi** (anahtarsız ortamda `count_tokens` çağrılamadı):
-  yaklaşık 25–30 bin token. 0.169.0'ın yedi okuma aracı öneki ~77 bin karakterden %9 büyüttü; ilk soruya tahminen
-  ≈ 0,007 $ ekler (öncesi ≈ 0,07–0,09 $). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre geçince
-  sıradaki soru öneki yeniden önbelleğe yazar (1,25×). Bu yüzden iki rakam: **ilk soru ≈ 0,08–0,10 $** (önbellek soğuk;
-  önekin yazımı tek başına ≈ 0,06–0,08 $), **5 dakika içindeki sonraki sorular ≈ 0,01–0,03 $** (bir iki araç turu,
+  yaklaşık 28–33 bin token. Var olan hatırlatıcı, fatura ve kasadan alım kartlarının beş aracı öneki ~86 bin karakterden %7
+  büyüttü; ilk soruya tahminen ≈ 0,005 $ ekler (öncesi ≈ 0,08–0,10 $). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre
+  geçince sıradaki soru öneki yeniden önbelleğe yazar (1,25×). Bu yüzden iki rakam: **ilk soru ≈ 0,09–0,11 $** (önbellek soğuk;
+  önekin yazımı tek başına ≈ 0,07–0,08 $), **5 dakika içindeki sonraki sorular ≈ 0,01–0,03 $** (bir iki araç turu,
   önek önbellekten okunur). Ayın toplamı Ayarlar › Fotoğraftan okuma kartındaki "Bu ay" tutarına girer (okumalar ve
   vardiya taslaklarıyla birlikte).
 - Efor neden **medium**: Sonnet 5.5'te `medium` çok adımlı araç kullanımı için, `low` sohbet için başlangıç noktasıdır.
@@ -446,9 +452,9 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   geçen ayla kalem kalem karşılaştır", "Kasa farklarında bir örüntü var mı?".
 - **Maliyet:** high eforda model daha uzun düşünür ve daha çok araç çağırır; çıktı tokeni (milyonu 10 $) birkaç
   katına çıkabilir. Üst düzey efor değişimi önbelleğin mesaj kısmını (bu modelde araç + sistem önekini de) geçersiz
-  kılar: derin soru öneki bir kez yeniden yazar (≈0,06–0,08 $); ardından gelen olağan soru, 5 dakika içinde yazılmış
-  medium önbelleğini okur. Karakter sayısından tahmin, ölçüm değil: **derin soru ≈ 0,09–0,19 $** (olağan ≈ 0,01–0,03 $,
-  önbellek soğukken ≈ 0,08–0,10 $).
+  kılar: derin soru öneki bir kez yeniden yazar (≈0,07–0,08 $); ardından gelen olağan soru, 5 dakika içinde yazılmış
+  medium önbelleğini okur. Karakter sayısından tahmin, ölçüm değil: **derin soru ≈ 0,10–0,20 $** (olağan ≈ 0,01–0,03 $,
+  önbellek soğukken ≈ 0,09–0,11 $).
 - **Günlük sınır:** derin analiz **2 soru sayılır** (satır `ai_calls`'a eforu `high` ile yazılır; sayım satırın
   eforundan ağırlıklı yapılır, sayım ve ekleme yine tek işlemde). Bugün 2'den az hak kaldıysa anahtar kapalıdır;
   sunucu da "Derin analiz 2 soru sayılır; bugün 1 soru hakkı kaldı" der (429, `deep_cap`), olağan soru sorulabilir.
