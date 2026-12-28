@@ -8,6 +8,8 @@
 import { katalog } from "../dil/katalog";
 
 export interface BolumAdiMetinleri {
+  /** Sistemin verdiği ad (./bolum-numarasi.ts) */
+  numarali: (n: number) => string;
   /** Listenin ilk seçeneği */
   yeni: string;
   ad: string;
@@ -40,6 +42,7 @@ export interface BolumAdiMetinleri {
 
 export const bolumAdiMetinleri = katalog<BolumAdiMetinleri>("bölüm adı", {
   tr: {
+    numarali: (n) => `${n}. bölüm`,
     yeni: "Yeni bölüm",
     ad: "Bölümün adı",
     ornek: "Koridor 1",
@@ -63,6 +66,7 @@ export const bolumAdiMetinleri = katalog<BolumAdiMetinleri>("bölüm adı", {
     kaydet: "Kaydet",
   },
   en: {
+    numarali: (n) => `Section ${n}`,
     yeni: "New section",
     ad: "Section name",
     ornek: "Aisle 1",

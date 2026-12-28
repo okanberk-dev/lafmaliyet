@@ -4,6 +4,7 @@ import { and, eq, gte, inArray, isNull, sql, type SQL } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
 import { rafNotuOnerileriSec, type AdliBolum } from "@/lib/perakende/bolum-adi";
+import type { BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
 import { depoUrunleri } from "@/lib/perakende/depo-bolumu";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE } from "@/lib/perakende/ic-depo";
@@ -15,8 +16,9 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { bolumSayimiMi, sayimaBolumKat } from "./bolum-sayimi";
-import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari, type BulunanBolum } from "./depo-bolumu";
+import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari, verilenNumaralar, type BulunanBolum } from "./depo-bolumu";
 import { rafNotuAdlari } from "./raf-notlari";
+import { ayrilanNumaralar } from "./sayim-topla";
 import { barkodlariEsle, belgeKapisi, belgeKilitle, kisiKapisi, subeKapisi, type Exec, type StokKisisi } from "./stok-belgesi";
 import { yeriKilitle, yerlerde, yerSubesiniKilitle, type Yer } from "./yer";
 
@@ -59,6 +61,19 @@ async function sonSayimlar(db: Exec, subeId: string, bolumIds: readonly number[]
   return new Map(rows.map((r) => [r.id, Number(r.an)]));
 }
 
+/**
+ * Stoğa yazılmadan kapanan toplamanın (iptal, geri çekme) bölümleri: eski sayımları hâlâ toplanabilir, hiç sayılmamış görünürlerse
+ * başka bir yer için seçilir ve o sayımın adedi ezilirdi. Gün eski sayımınkidir
+ */
+async function toplanmayiBekleyenler(db: Exec, subeId: string, bolumIds: readonly number[]): Promise<Map<number, number>> {
+  if (!bolumIds.length) return new Map();
+  const rows = (await db.execute(sql`
+    select (e->>'id')::int id, max((e->>'bakildi')::float8) an from ${b} cross join lateral jsonb_array_elements(${b.sayimBolumleri}->'bolumler') e
+      where ${b.branchId} = ${subeId} and ${b.tur} = 'sayim' and ${b.durum} in ('iptal', 'geri_cekildi') and ${b.sayimBolumleri} ? 'toplanan' and (e->>'id')::int = any(${`{${bolumIds.join(",")}}`}::int[]) group by 1
+  `)) as unknown as { id: number; an: number }[];
+  return new Map(rows.map((r) => [r.id, Number(r.an)]));
+}
+
 /** Kişinin sayabileceği yerler: Mağaza her zaman, depolar yalnız İç depolar açıkken */
 const yerlerOf = (sube: Parameters<typeof hasFeature>[0], depoIds: readonly number[]): Yer[] => [null, ...(hasFeature(sube, "icdepo") ? depoIds : [])];
 
@@ -71,12 +86,25 @@ export async function sayilacakBolumler(kisi: StokKisisi, subeId: string, depoId
   const sube = await subeKapisi(db, kisi, subeId, false);
   const l = await depolarinBolumleri(db, sube.id, yerlerOf(sube, depoIds), t.dil);
   const sonlar = await sonSayimlar(db, sube.id, l.map((x) => x.id));
+  const bekleyen = await toplanmayiBekleyenler(db, sube.id, l.flatMap((x) => (sonlar.has(x.id) ? [] : [x.id])));
   const out: Record<string, SayilacakBolum[]> = {};
   for (const x of l) {
-    const an = sonlar.get(x.id) ?? null;
+    const an = sonlar.get(x.id) ?? bekleyen.get(x.id) ?? null;
     (out[yerAnahtari(x.depoId)] ??= []).push({ id: x.id, ad: x.ad, ...(x.arsiv ? { arsiv: true } : {}), an, gun: an === null ? null : rafTarihi(new Date(an).toISOString(), t.yerel, t.saatDilimi) });
   }
   return out;
+}
+
+/**
+ * Yerlerin bölüm numaraları (`stok.say`): verilmiş olanlar (arşivdekiler ve adı değişenler dahil) ve toplanmamış eski sayımlara
+ * ayrılanlar. Ekran sıradakini bundan bulur (src/lib/perakende/bolum-numarasi.ts); her yer yanıttadır
+ */
+export async function bolumNumaralari(kisi: StokKisisi, subeId: string, depoIds: readonly number[], db: DB = getDb()): Promise<Record<string, BolumNumaralari>> {
+  kisiKapisi(kisi, "stok.say");
+  const sube = await subeKapisi(db, kisi, subeId, false);
+  const yerler = yerlerOf(sube, depoIds);
+  const [bolumler, ayrilan] = await Promise.all([verilenNumaralar(db, sube.id, yerler), ayrilanNumaralar(db, sube.id, yerler)]);
+  return Object.fromEntries(yerler.map((yer) => [yerAnahtari(yer), { dolu: bolumler.get(yer) ?? [], ayrilan: ayrilan.get(yer) ?? [] }]));
 }
 
 /** Yerlerin son iki haftadaki en yeni tam sayımı (`stok.say`): yeni tam sayım onun yerine geçer */
@@ -179,7 +207,7 @@ export async function yeniBolumEkle(kisi: StokKisisi, subeId: string, yer: Yer, 
     if (belge && !(OKUTMAYA_ACIK_DURUMLAR as readonly string[]).includes(belge.durum)) throw new UserError(magazaHata.tr.belge.kapali);
     if ((await yeriKilitle(tx, sube.id, yer)).arsivlendiAt) throw new UserError(DEPO_ARSIVDE);
     const kod = okutmaBarkodu(yazilan);
-    const r = await bolumBulYaDaEkle(tx, kisi, sube.id, yer, yazilan, kod !== null && (await barkodlariEsle(tx, sube.id, [kod])).size > 0);
+    const r = await bolumBulYaDaEkle(tx, kisi, sube.id, yer, yazilan, { barkod: kod !== null && (await barkodlariEsle(tx, sube.id, [kod])).size > 0, numarayla: true });
     if (belge && bolumSayimiMi(belge)) await sayimaBolumKat(tx, belge, kisi, [r]);
     return r;
   });

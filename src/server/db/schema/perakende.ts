@@ -286,6 +286,8 @@ export const magazaDepoBolumleri = pgTable(
     /** NULL = Mağaza */
     depoId: integer("depo_id").references(() => magazaDepolari.id, { onDelete: "restrict" }),
     ad: text("ad").notNull(),
+    /** Adı değişmeden önce taşıdığı sistem numaraları ("4. bölüm"): yeniden önerilmez, telefonda bekleyen "4. bölüm" okutması burayı bulur */
+    eskiNumaralar: integer("eski_numaralar").array(),
     /** Arşiv anı: yeni okutmada seçilmez, geçmiş belgelerde adı görünür; boş: etkin */
     arsivlendiAt: timestamp("arsivlendi_at", { withTimezone: true }),
     createdAt: createdAt(),

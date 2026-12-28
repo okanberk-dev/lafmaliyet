@@ -1050,7 +1050,7 @@ async function sayimaAdlaEkle(tx: Tx, b: Belge, kim: { id: number | null; name: 
   if ((await yeriKilitle(tx, b.branchId, b.depoId)).arsivlendiAt) return out;
   for (const ad of new Set(adlar)) {
     try {
-      out.set(ad, await bolumBulYaDaEkle(tx, kim, b.branchId, b.depoId, ad));
+      out.set(ad, await bolumBulYaDaEkle(tx, kim, b.branchId, b.depoId, ad, { numarayla: true }));
     } catch (e) {
       if (!(e instanceof UserError)) throw e;
     }
