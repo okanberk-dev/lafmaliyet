@@ -25,6 +25,12 @@ export function eslesmeMetinleri(e: EslesmeSonucu | null | undefined, dil: SubeD
         ? `${cogul(e.okutma, "waiting scan")} in ${cogul(e.belge, "document")} matched to ${buUrun ? "this product" : cogul(e.urun, "product")}.`
         : `Bekleyen ${s(e.okutma)} okutma ${s(e.belge)} belgede ${buUrun ? "bu ürüne" : `${s(e.urun)} ürüne`} eşleşti.`,
     );
+  if (e.bekleyen)
+    out.push(
+      en
+        ? `${cogul(e.bekleyen, "scan")} matched earlier lost ${e.bekleyen === 1 ? "its" : "their"} product and went back to waiting. If the old barcode is still in use, put it back on the product.`
+        : `Daha önce eşleşmiş ${s(e.bekleyen)} okutma ürününü yitirdi ve yeniden beklemeye döndü. Ürünün eski barkodu hâlâ kullanılıyorsa geri yazın.`,
+    );
   for (const x of e.kapali)
     out.push(
       en

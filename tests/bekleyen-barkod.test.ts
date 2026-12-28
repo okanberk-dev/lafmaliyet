@@ -28,6 +28,16 @@ test("içe aktarmanın sonucunda tek ürün de sayısıyla yazılır (ekranda ad
   assert.deepEqual(eslesmeMetinleri(bag, "en", "aktarma"), ["12 waiting scans in 2 documents matched to 1 product."]);
 });
 
+test("barkodu değişince ürününü yitiren okutmaların sayısı söylenir; başka eşleşme olmasa da", () => {
+  const e = { okutma: 0, belge: 0, urun: 0, kapali: [], kapaliFazla: 0, bekleyen: 1200 };
+  for (const yer of ["aktarma", "urun"] as const) {
+    assert.deepEqual(eslesmeMetinleri(e, "tr", yer), ["Daha önce eşleşmiş 1.200 okutma ürününü yitirdi ve yeniden beklemeye döndü. Ürünün eski barkodu hâlâ kullanılıyorsa geri yazın."]);
+    assert.deepEqual(eslesmeMetinleri({ ...e, bekleyen: 1 }, "en", yer), ["1 scan matched earlier lost its product and went back to waiting. If the old barcode is still in use, put it back on the product."]);
+    assert.deepEqual(eslesmeMetinleri(e, "en", yer), ["1,200 scans matched earlier lost their product and went back to waiting. If the old barcode is still in use, put it back on the product."]);
+  }
+  assert.equal(eslesmeMetinleri({ ...e, okutma: 2, belge: 1, urun: 1 }, "tr", "aktarma").length, 2);
+});
+
 test("adetle satılmayan ürünün okutması neden bekliyor", () => {
   const e = { okutma: 0, belge: 0, urun: 0, kapali: [], kapaliFazla: 0, adetsiz: ["8680000000013"], adetsizFazla: 2 };
   assert.deepEqual(eslesmeMetinleri(e, "tr", "urun"), ["8680000000013 kodunun okutmaları bekliyor: ürün adetle satılmadığı için (metre, kilo) eşleşmez. Okutmayı geri alın; satış birimi yanlışsa düzeltin.", "Aynı nedenle 2 kod daha bekliyor."]);

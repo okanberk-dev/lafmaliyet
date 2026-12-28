@@ -601,6 +601,11 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Veritabanı taşımasının provası: bu bilgisayardaki deneme veritabanının boş tablolarına uydurma satır yazar; panel, derleme ve CI
     // çalıştırmaz (scripts/tasima/deneme.mjs dışında çağıran yok)
     "scripts/tasima/deneme/doldur.mjs",
+    // Kayıtlı stok kodlarının noktasını temizleme (docs/PERAKENDE-KATALOG.md §10.17): üründen kimlik, ad, kodlar ve sürüm; kaçının
+    // kasaya gittiğini kasanın menü okumasından sayar (maliyet yok). Yalnız stok kodunu yazar. Yalnız elle çalışan betik çağırır
+    // (tests/stok-kodu-duzeltme.test.ts); kafe şubesi katalog okunmadan reddedilir (tests/stok-kodu-duzeltme-db.test.ts)
+    "src/server/perakende/stok-kodu-duzeltme.ts",
+    "scripts/stok-kodu-noktasi.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

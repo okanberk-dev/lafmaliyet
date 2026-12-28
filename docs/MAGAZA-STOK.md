@@ -204,12 +204,14 @@ birimi, arşivden alma, içe aktarma) okutma **aynı işlemde** ona bağlanır; 
   belgede arşivdeki ürünle bekleyen okutma arasında bölünmez ve ürün stoğa sessizce girmez. Telefonun sözlüğünde yoktur, dosyadan
   açılış sayımında satırı bilinmeyen sayılır. Ürün yeniden içe aktarılınca ya da elle arşivden alınınca bekleyenlerin hepsi
   birlikte bağlanır. Kasanın ürün kimliğiyle ama stok koduyla ya da barkodsuz gönderdiği okutma beklemez, arşivdeki ürününde
-  kalır (barkodla yeniden bağlanamazdı; mal kabulde "arşivde" engeli görünür). Elle arşivlenen ürünün okutması ürüne yazılır
-  (§4 › Arşivdeki ürün).
+  kalır (barkodla yeniden bağlanamazdı; mal kabulde "arşivde" engeli görünür). Okutulan kod artık başka bir ürünün barkoduysa
+  (içe aktarma arşivdeki kopyanın barkodunu satıştaki ürüne geçirdi: [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §10.15) okutma,
+  kasa hâlâ kopyanın kimliğini gönderse de o ürüne yazılır. Elle arşivlenen ürünün okutması ürüne yazılır (§4 › Arşivdeki ürün).
 - **Son eşleme:** Bitir ve Tamamla kendi belgesinin bekleyenlerini denetimlerinden önce aynı kuralla bir kez daha eşler
   (Tamamla'nın önizlemesi de aynı sonucu gösterir).
 - **Sonuç:** ürünün sayfasında (kayıttan ve arşivden almadan sonra) ve içe aktarmanın sonucunda "Bekleyen 12 okutma 2 belgede bu
-  ürüne eşleşti" (şubenin dilinde).
+  ürüne eşleşti" (şubenin dilinde). Barkodu değiştiği ya da silindiği için ürününü yitiren okutmalar da sayısıyla: "Daha önce
+  eşleşmiş 3 okutma ürününü yitirdi ve yeniden beklemeye döndü".
   İşlem geçmişine belge başına bir satır: "Bekleyen okutmalar ürüne eşleşti" ya da "Eşleşen okutmalar yeniden bekliyor". Hiçbir
   cümlede beklenen, stok ve maliyet yoktur. Bekleyen yoksa yanıt ve ekran aynıdır.
 - **Bitmiş sayımın bilinmeyen barkod listesi** ürünü eklemenin o sayımda ne yapacağını durumuna göre söyler (`BilinmeyenHali`): onaydan önce

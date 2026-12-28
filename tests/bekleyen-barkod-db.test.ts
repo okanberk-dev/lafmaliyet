@@ -484,6 +484,98 @@ describe("bekleyen barkod, veritabanında", { skip: !SERVER_URL && "BEKLEYEN_BAR
     assert.ok(rows.every((x) => x.urunId !== null), "bekleyen kalmadı");
   });
 
+  test("geri alınan aktarmanın kopyasındaki barkod satıştaki ürüne geçince bekleyen okutma ona bağlanır; barkodunu bırakan kopya hiçbir okutmada tanınmaz", async () => {
+    const sube = await magaza();
+    const asil = await urunEkle(sube, null, { ad: "Deneme Havlu", sku: "9XTST0001015." });
+    const once = await iceri(sube, "Barcode;SKU;Name;Price (KES)\n8680000000013;9XGECICI;Deneme Havlu;1200\n");
+    const [kopya] = await db.update(s.perakendeUrunler).set({ sku: "9XTST0001015" }).where(and(eq(s.perakendeUrunler.branchId, sube), eq(s.perakendeUrunler.sku, "9XGECICI"))).returning({ id: s.perakendeUrunler.id });
+    const g = await ice.iceAktarmaGeriAlOnizle(ana, sube, once.aktarmaId, db);
+    await ice.iceAktarmaGeriAl(ana, sube, once.aktarmaId, g.planOzeti, db);
+    const sy = await sayim(sube);
+    await okut(sy, olay("8680000000013", 3));
+    assert.deepEqual(await urunleri(sy), [null], "kopya tanınmaz");
+    const i = await iceri(sube, "Barcode;SKU;Name;Price (KES)\n8680000000013;9XTST0001015;Deneme Havlu;1200\n");
+    assert.deepEqual([i.sayilar.guncel, i.sayilar.eslesme?.okutma], [1, 1]);
+    assert.deepEqual(await urunleri(sy), [asil.urun.id], "okutma satıştaki ürüne bağlandı");
+    await okut(sy, olay("9XTST0001015", 1));
+    assert.equal((await okutmalar(sy)).filter((x) => x.urunId === kopya.id).length, 0, "kopyaya okutma gitmez");
+  });
+
+  /** Barkodu satıştaki ürüne geçmiş mağaza: `asil` satıştaki ürün, `kopya` barkodunu bırakmış arşivdeki kopya */
+  const devirliMagaza = async () => {
+    const sube = await magaza();
+    const asil = await urunEkle(sube, null, { ad: "Deneme Havlu", sku: "9XTST0001015." });
+    const once = await iceri(sube, "Barcode;SKU;Name;Price (KES)\n8680000000013;9XGECICI;Deneme Havlu;1200\n");
+    const [kopya] = await db.update(s.perakendeUrunler).set({ sku: "9XTST0001015" }).where(and(eq(s.perakendeUrunler.branchId, sube), eq(s.perakendeUrunler.sku, "9XGECICI"))).returning({ id: s.perakendeUrunler.id });
+    await geriAl(sube, once.aktarmaId);
+    assert.equal((await iceri(sube, "Barcode;SKU;Name;Price (KES)\n8680000000013;9XTST0001015;Deneme Havlu;1200\n")).sayilar.guncel, 1);
+    assert.equal((await urunOku(sube, "8680000000013")).id, asil.urun.id, "barkod satıştaki üründe");
+    return { sube, asil: asil.urun.id, kopya: kopya.id };
+  };
+  /** Kasanın okutması: menüsündeki eski ürün kimliğiyle */
+  const kasaOkutmasi = (urunId: number, barkod: string | null, adet: number) => ({ ...olay("x", adet), barkod, urunId }) as unknown as ReturnType<typeof olay>;
+
+  test("barkodu satıştaki ürüne geçen kopyayı kasa sayımda hâlâ adıyla gönderirse okutma barkodun ürününe yazılır", async () => {
+    const { sube, asil, kopya } = await devirliMagaza();
+    const sy = await sayim(sube);
+    const r = await okut(sy, kasaOkutmasi(kopya, "8680000000013", 3), olay("8680000000013", 2));
+    assert.deepEqual([r.reddedilen, r.sonuclar.map((x) => x.urunId)], [[], [asil, asil]]);
+    // Kodu barkod olarak başka üründe bulunmayan okutma bugünkü gibi okutulan ürününde kalır
+    const s2 = await okut(sy, kasaOkutmasi(kopya, "9XTST0001015", 1), kasaOkutmasi(kopya, null, 1));
+    assert.deepEqual(s2.sonuclar.map((x) => x.urunId), [kopya, kopya]);
+    await b.sayimiBitir(ana, sy, db);
+    assert.deepEqual(await satirlar(sy), [[asil, 5], [kopya, 2]], "sayılan adet satıştaki üründe toplanır");
+  });
+
+  test("barkodu satıştaki ürüne geçen kopyayı kasa mal kabulde hâlâ adıyla gönderirse gelen mal satıştaki ürüne yazılır", async () => {
+    const { sube, asil, kopya } = await devirliMagaza();
+    const mk = await malKabul(sube);
+    const r = await okut(mk, kasaOkutmasi(kopya, "8680000000013", 4));
+    assert.deepEqual([r.reddedilen, r.sonuclar.map((x) => x.urunId)], [[], [asil]]);
+    assert.deepEqual((await b.tamamlamaOnizlemesi(ana, mk, sube, db)).engeller, [], "arşivdeki ürün engeli yok");
+  });
+
+  test("içe aktarma geçerli barkodun yerine başka kod yazınca ürününü yitiren okutmaların sayısı sonuçta söylenir; ürün formunda da", async () => {
+    const sube = await magaza();
+    const sy = await sayim(sube);
+    await okut(sy, olay("8680000000013", 4), olay("8680000000013", 3), olay("8680000000020", 3), olay("8680000000037", 1));
+    const ilk = await iceri(sube, "Barcode;SKU;Name;Price (KES)\n8680000000013;S-1;Curtain;1200\n8680000000020;S-2;Towel;300\n8680000000037;S-3;Mug;100\n");
+    assert.deepEqual(ilk.sayilar.eslesme, { okutma: 4, belge: 1, urun: 3, kapali: [], kapaliFazla: 0 }, "yitiren yoksa alan da yok");
+    const i = await iceri(sube, "Barcode;SKU\nK0012345678;S-1\nK0012345679;S-2\n");
+    assert.deepEqual(i.sayilar.eslesme, { okutma: 0, belge: 0, urun: 0, kapali: [], kapaliFazla: 0, bekleyen: 3 });
+    assert.equal((await okutmalar(sy)).filter((x) => x.urunId === null).length, 3);
+    // Okutulurken eşleşen okutma üründe kalır: sayılmaz
+    const kupa = await urunOku(sube, "8680000000037");
+    await okut(sy, olay("8680000000037", 5));
+    const f = await k.urunGuncelle(ana, sube, kupa.id, { barkod: "8680000000044" }, db);
+    assert.deepEqual(f.eslesme, { okutma: 0, belge: 0, urun: 0, kapali: [], kapaliFazla: 0, bekleyen: 1 });
+  });
+
+  test("satıştaki ürünün kendi barkodu yüzünden reddedilen satır: barkodu silinip dosya yeniden yüklenince bitmiş sayımın okutmaları da satıştaki ürüne bağlanır", async () => {
+    const sube = await magaza();
+    const asil = await urunEkle(sube, "8680000000099", { ad: "Deneme Havlu", sku: "9XTST0001015." });
+    const once = await iceri(sube, "Barcode;SKU;Name;Price (KES)\n8680000000013;9XGECICI;Deneme Havlu;1200\n");
+    const [kopya] = await db.update(s.perakendeUrunler).set({ sku: "9XTST0001015" }).where(and(eq(s.perakendeUrunler.branchId, sube), eq(s.perakendeUrunler.sku, "9XGECICI"))).returning({ id: s.perakendeUrunler.id });
+    await geriAl(sube, once.aktarmaId);
+    const sy = await sayim(sube);
+    await okut(sy, olay("8680000000013", 3), olay("8680000000099", 1));
+    await b.sayimiBitir(ana, sy, db);
+    assert.deepEqual(await satirlar(sy), [[asil.urun.id, 1]]);
+
+    const dosya = "Barcode;SKU;Name;Price (KES)\n8680000000013;9XTST0001015;Deneme Havlu;1200\n";
+    const on = await ice.iceAktarmaOnizle(ana, sube, { ad: "urunler.csv", bayt: new Uint8Array(Buffer.from(dosya, "utf8")) }, db);
+    assert.equal(on.tur, "onizleme");
+    if (on.tur !== "onizleme") return;
+    assert.deepEqual([on.sayilar.hatali, on.hatalar.map((x) => x.kod)], [1, ["arsiv_kopyasinda"]]);
+    // Cümlenin söylediği iki adım
+    await k.urunGuncelle(ana, sube, asil.urun.id, { barkod: null }, db);
+    const i = await iceri(sube, dosya);
+    assert.deepEqual([i.sayilar.guncel, i.sayilar.eslesme?.okutma], [1, 1]);
+    assert.ok((await okutmalar(sy)).every((x) => x.urunId === asil.urun.id), "iki okutma da satıştaki üründe");
+    assert.deepEqual(await satirlar(sy), [[asil.urun.id, 4]], "sayılan adet tek üründe");
+    assert.equal((await okutmalar(sy)).filter((x) => x.urunId === kopya.id).length, 0);
+  });
+
   test("bitmiş sayımda kullanılan ürün içe aktarma geri alınırken atlanır", async () => {
     const sube = await magaza();
     const sy = await sayim(sube);

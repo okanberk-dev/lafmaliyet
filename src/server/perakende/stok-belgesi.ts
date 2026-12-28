@@ -691,7 +691,7 @@ async function eslemePlani(db: Exec, subeId: string, belgeler: readonly Pick<Bel
  * işareti değişir. Bitmiş sayım geç gelen okutmanın yolundan geçer (`bitmisSayimiYenile`); okutmaların hepsi geri alınmışsa
  * satırlar değişmez, belge yerinde kalır. İşlem geçmişine belge başına bir satır (adet, beklenen ve stok yazılmaz)
  */
-async function bekleyenOkutmalariBagla(tx: Tx, kim: { id: number | null; name: string }, subeId: string, belgeler: readonly Belge[], ilgili?: (kod: string) => boolean): Promise<{ okutma: number; belge: number; urun: number }> {
+async function bekleyenOkutmalariBagla(tx: Tx, kim: { id: number | null; name: string }, subeId: string, belgeler: readonly Belge[], ilgili?: (kod: string) => boolean): Promise<{ okutma: number; belge: number; urun: number; bekleyen: number }> {
   const plan = await eslemePlani(tx, subeId, belgeler, ilgili);
   const an = new Date();
   for (let i = 0; i < plan.length; i += 1000) {
@@ -703,7 +703,7 @@ async function bekleyenOkutmalariBagla(tx: Tx, kim: { id: number | null; name: s
        where o.belge_id = v.belge and o.barkod_norm = v.kod and o.urun_id is not distinct from v.eski
          and (v.eski is null or o.baglandi_at is not null)`);
   }
-  const out = { okutma: 0, belge: 0, urun: new Set<number>() };
+  const out = { okutma: 0, belge: 0, urun: new Set<number>(), bekleyen: 0 };
   for (const b of belgeler) {
     const canli = plan.filter((x) => x.belgeId === b.id && x.okutma > 0);
     if (!canli.length) continue;
@@ -719,6 +719,7 @@ async function bekleyenOkutmalariBagla(tx: Tx, kim: { id: number | null; name: s
       if (bolumSayimiMi(b)) await okutmalariEsitle(tx, b, kim, an);
       await gecmiseYaz(tx, kim, subeId, action, `${belgeEtiketi(b)}: ${neden}`);
     }
+    out.bekleyen += bekleyen;
     if (!okutma) continue;
     out.okutma += okutma;
     out.belge++;
@@ -740,7 +741,7 @@ const yenidenBekleyenMetni = (n: number) => `${n} okutma yeniden ürününü bek
  * Ürün tanıtıldı ya da barkodu, satış birimi değişti (yeni ürün, ürün düzenleme, arşivden alma, içe aktarma ve geri alması;
  * ürünün yazıldığı işlemde, `acikBelgeleriKilitle`'nin belgeleriyle): `barkodlar` eski ve yeni barkodlardır, yalnız onlara
  * denk kodlar eşlenir. Kapanmış belgede (onaylandı, uygulandı) kalan kod belgesiyle, ürünü adetle satılmadığı için açık belgede
- * bekleyen kod adıyla döner. Bağlanan, kalan ve bekleyen yoksa null
+ * bekleyen kod adıyla, barkodu değiştiği için ürününü yitirip yeniden bekleyen okutmalar sayısıyla döner. Söylenecek yoksa null
  */
 // dışa açık: yalnız src/server/perakende/* kullanır
 export async function tanitilanBarkodlariBagla(
@@ -754,7 +755,7 @@ export async function tanitilanBarkodlariBagla(
   if (!kume.size) return null;
   // Denklik iki yönlü: okutulan kodun denkleri arasında tanıtılan barkod varsa kod ilgilidir
   const ilgili = (kod: string) => kume.has(kod) || barkodDenkleri(kod).some((x) => kume.has(x));
-  const r = await bekleyenOkutmalariBagla(tx, kim, subeId, belgeler, ilgili);
+  const { bekleyen: yitiren, ...r } = await bekleyenOkutmalariBagla(tx, kim, subeId, belgeler, ilgili);
   const t = s.magazaStokOkutmalari;
   const b = s.magazaStokBelgeleri;
   const kalan = (
@@ -793,12 +794,13 @@ export async function tanitilanBarkodlariBagla(
     const u = urunler!.get(barkod);
     return u && !adetleSayilir(u.satisBirimi) ? [barkod] : [];
   });
-  if (!r.okutma && !kapali.size && !adetsiz.length) return null;
+  if (!r.okutma && !kapali.size && !adetsiz.length && !yitiren) return null;
   return {
     ...r,
     kapali: [...kapali.values()].slice(0, KAPALI_KOD_EN_COK),
     kapaliFazla: Math.max(0, kapali.size - KAPALI_KOD_EN_COK),
     ...(toplanir ? { toplanir: true as const } : {}),
+    ...(yitiren ? { bekleyen: yitiren } : {}),
     ...(adetsiz.length ? { adetsiz: adetsiz.slice(0, KAPALI_KOD_EN_COK), adetsizFazla: Math.max(0, adetsiz.length - KAPALI_KOD_EN_COK) } : {}),
   };
 }
@@ -1144,11 +1146,16 @@ export async function olaylariYazIslemde(
   const u = s.perakendeUrunler;
   const byId = new Map<number, EslesenUrun>((urunIdleri.length ? await tx.select(ESLESEN_ALANLAR).from(u).where(and(eq(u.branchId, subeId), inArray(u.id, urunIdleri))) : []).map((r) => [r.id, r]));
   // Kasanın ürün kimliğiyle gönderdiği okutma da barkodla gelenin kuralına uyar: geri alınan içe aktarmanın ürünü tanınmaz,
-  // okutma bekler. Kod ürünün barkodu değilse (stok kodu) ya da hiç yoksa ürününde kalır: barkodla yeniden bağlanamazdı
+  // okutma bekler. Kod ürünün barkodu değilse (stok kodu) ya da hiç yoksa ürününde kalır: barkodla yeniden bağlanamazdı.
+  // Kod artık başka bir ürünün barkoduysa (içe aktarma onu satıştaki ürüne geçirdi) okutma o ürünündür
   const arsivdekiler = duzeltilen ? [] : [...byId.values()].filter((r) => r.arsivlendiAt).map((r) => r.id);
   const geriAlinanlar = arsivdekiler.length ? await geriArsivlenenOku(tx, subeId, arsivdekiler) : null;
   const barkoduylaBekler = (r: EslesenUrun, norm: string | null) => !!geriAlinanlar?.has(r.id) && !!norm && !!r.barkod && (norm === r.barkod || barkodDenkleri(norm).includes(r.barkod));
   const byBarkod = await barkodlariEsle(tx, subeId, barkodlar);
+  const barkoduBaskasinda = (r: EslesenUrun, norm: string | null) => {
+    const sahip = geriAlinanlar?.has(r.id) && norm ? byBarkod.get(norm) : undefined;
+    return !!sahip && sahip.id !== r.id;
+  };
   // Barkoddan bulunan ürün toplamlara da girer
   for (const r of byBarkod.values()) byId.set(r.id, r);
   const urunler = [...byId.values()];
@@ -1218,7 +1225,7 @@ export async function olaylariYazIslemde(
     }
     const urunId = urunuOf(o);
     const secilen = urunId != null ? byId.get(urunId) : undefined;
-    const urun = (secilen && !barkoduylaBekler(secilen, norm) ? secilen : undefined) ?? (norm ? byBarkod.get(norm) : undefined) ?? null;
+    const urun = (secilen && !barkoduylaBekler(secilen, norm) && !barkoduBaskasinda(secilen, norm) ? secilen : undefined) ?? (norm ? byBarkod.get(norm) : undefined) ?? null;
     if (urun && !adetleSayilir(urun.satisBirimi)) {
       red(o.id, "adetle_sayilmiyor");
       continue;
