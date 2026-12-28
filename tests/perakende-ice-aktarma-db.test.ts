@@ -865,7 +865,7 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     await rwb.xlsx.load(Buffer.from(r.bayt) as unknown as ArrayBuffer);
     assert.deepEqual(
       rwb.worksheets.map((w) => w.name),
-      ["Summary", "Changes", "Not applied", "Warnings"],
+      ["Summary", "Changes", "Not applied", "Warnings", "Groups"],
     );
     assert.equal(rwb.getWorksheet("Changes")!.actualRowCount, 2, "bir değişiklik satırı");
     assert.equal(rwb.getWorksheet("Not applied")!.actualRowCount, 3, "iki uygulanmayan satır");
@@ -977,8 +977,11 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     );
     assert.deepEqual(
       on.dosyaNotlari.map((n) => n.kod),
-      ["formul_sonucu", "dokum_tanindi", "dokum_yinelenen", "dokum_kategori", "sayi_hucresi_kod"],
+      ["formul_sonucu", "dokum_tanindi", "dokum_yinelenen", "dokum_kategori", "sayi_hucresi_kod", "nokta_temizlendi", "nokta_kayitli"],
     );
+    assert.deepEqual(on.dosyaNotlari.find((n) => n.kod === "nokta_kayitli")?.param, { sayi: 1 }, "yalnız havlunun kayıtlı kodu noktalı");
+    assert.equal(on.gruplar?.birlesen, 3, "6 satır + 3 birleşen = dosyanın 9 satırı");
+    assert.deepEqual(on.gruplar?.isaret, { tekrar: 1, barkod: 0, fiyatsiz: 0, kategorisiz: 1 }, "en yeni faturası alınan saat; öneki tabloda olmayan royal");
     assert.deepEqual(on.dosyaNotlari.find((n) => n.kod === "dokum_yinelenen")?.param, { sayi: 2 });
     assert.deepEqual(
       on.uyarilar.map((u) => [u.satir, u.kod]),
@@ -992,14 +995,15 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     assert.deepEqual([u.sayilar.yeni, u.sayilar.guncel], [4, 1]);
     const havlu = await urun(var_.id);
     assert.deepEqual([havlu.fiyat, havlu.listeFiyati, havlu.kategoriYolu], [300_00, 600_00, "Elle > Secildi"], "var olan ürünün kategorisi değişmez");
-    const tabak = await skuIle("kisumu", "1KTABA0001106.");
+    assert.equal(havlu.sku, "1KHVLU0001015.", "kayıtlı kod içe aktarmayla değişmez");
+    const tabak = await skuIle("kisumu", "1KTABA0001106");
     assert.deepEqual([tabak.ad, tabak.grupKodu, tabak.fiyat, tabak.listeFiyati, tabak.kategoriYolu], ["Deneme Tabak", "1KTABA0001", 500_00, 1000_00, "Tableware > Plates"]);
     assert.deepEqual(tabak.nitelikler, [{ name: "Colour", value: "Mavi" }]);
     const terlik = await skuIle("kisumu", "1KTERL000100138");
     assert.ok(terlik, "beden SKU'nun sonunda");
     assert.deepEqual(terlik.nitelikler, [{ name: "Size", value: "38" }], '"Standart" renk yazılmaz');
-    assert.equal((await skuIle("kisumu", "1KSAAT0001200.")).fiyat, 1600_00, "en yeni faturanın fiyatı");
-    assert.equal((await skuIle("kisumu", "1KRYLS9001015.")).kategoriYolu, null, "tabloda olmayan önek kategorisiz");
+    assert.equal((await skuIle("kisumu", "1KSAAT0001200")).fiyat, 1600_00, "en yeni faturanın fiyatı");
+    assert.equal((await skuIle("kisumu", "1KRYLS9001015")).kategoriYolu, null, "tabloda olmayan önek kategorisiz");
     // Kasaya giden liste: mağaza kalemleri dökümün ürünleriyle
     const m = await menu.loadPosMenuContent(db, "kisumu", new Date());
     assert.equal(m.items.length, 5);

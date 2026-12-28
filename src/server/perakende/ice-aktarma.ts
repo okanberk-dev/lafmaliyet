@@ -9,9 +9,11 @@ import { magazaHata } from "@/lib/perakende/hata-metin";
 import {
   basliklariTani,
   baslikPuani,
+  birlesenSatir,
   girdiKur,
   girdiOku,
   girdiSutunlari,
+  gruplariKur,
   iceSorun,
   type AktarmaDetayi,
   type AktarmaDurumu,
@@ -21,11 +23,14 @@ import {
   type GeriAlmaOnizleme,
   type GeriAlmaSonucu,
   type IceGirdi,
+  type IceGruplar,
   type IceOnizlemeSonucu,
   type IceRapor,
   type IceSayilar,
   type IceSorun,
+  type IceSorunKodu,
   type IceUygulama,
+  type IsaretliSatir,
 } from "@/lib/perakende/ice-aktarma";
 import {
   csvCoz,
@@ -47,7 +52,7 @@ import {
   urunBilgisiEkle,
   geriAlmaOzu,
   geriAlmaPlani,
-  planKur,
+  planla,
   planOzu,
   type AktarmaKaydi,
   type GeriAlmaPlani,
@@ -306,12 +311,18 @@ function gorunen(maliyet: boolean) {
   };
 }
 
+/** Raporun ekrana giden satır grupları (maliyetsiz kişide değişikliklerden alış maliyeti çıkar) */
+function gruplarOf(rapor: IceRapor, maliyet: boolean): IceGruplar | null {
+  return gruplariKur(maliyet ? rapor : { ...rapor, degisiklikler: rapor.degisiklikler.map(maliyetsizDegisiklik) }, ICE_EKRAN_DEGISIKLIK);
+}
+
 // ---------------------------------------------------------------- Önizleme
 
 interface PlanSonucu {
   plan: Plan;
   katalog: KatalogSatiri[];
   dosyaNotlari: IceSorun[];
+  isaretliler: IsaretliSatir[];
   ozet: string;
 }
 
@@ -322,19 +333,21 @@ interface PlanSonucu {
  */
 async function planHesapla(db: Exec, sube: Pick<KatalogSubesi, "id" | "country" | "currency">, maliyet: boolean, girdi: IceGirdi): Promise<PlanSonucu> {
   const sutunlar = girdiSutunlari(girdi.sutunlar, sube.country);
-  const sayac = { sayiKod: 0 };
+  const sayac = { sayiKod: 0, noktali: 0 };
   const satirlar = girdiOku(girdi, sutunlar, { currency: sube.currency, country: sube.country, sayac });
   const katalog = await katalogOku(db, sube.id);
   const geriArsivlenen = await geriArsivlenenOku(db, sube.id);
   const vergiVarsayilani = await kdvVarsayilaniOku(db, sube.id);
-  const plan = planKur({ satirlar, katalog, geriArsivlenen, sube: { country: sube.country, currency: sube.currency, vergiVarsayilani }, maliyet });
-  const dosyaNotlari = [...girdi.notlar, ...(sayac.sayiKod ? [iceSorun("sayi_hucresi_kod", { param: { sayi: sayac.sayiKod } })] : [])];
-  return { plan, katalog, dosyaNotlari, ozet: sha256(planOzu(plan)) };
+  const { plan, isaretliler, noktaliKayit } = planla({ satirlar, katalog, geriArsivlenen, sube: { country: sube.country, currency: sube.currency, vergiVarsayilani }, maliyet });
+  const sayili = (kod: IceSorunKodu, sayi: number) => (sayi ? [iceSorun(kod, { param: { sayi } })] : []);
+  const dosyaNotlari = [...girdi.notlar, ...sayili("sayi_hucresi_kod", sayac.sayiKod), ...sayili("nokta_temizlendi", sayac.noktali), ...sayili("nokta_kayitli", noktaliKayit)];
+  return { plan, katalog, dosyaNotlari, isaretliler, ozet: sha256(planOzu(plan)) };
 }
 
-/** Fark raporu (§13): bütün sorunlar, hatalı satırların görünen hücreleri ve bütün değişiklikler */
+/** Fark raporu (§13): bütün sorunlar, hatalı satırların görünen hücreleri, bütün değişiklikler ve işaretli satırlar */
 function raporKur(girdi: IceGirdi, sayfa: string | null, p: PlanSonucu, maliyet: boolean): IceRapor {
   const hatali = new Set(p.plan.sorunlar.filter((x) => x.seviye === "hata" && x.satir != null).map((x) => x.satir!));
+  const birlesen = birlesenSatir(girdi);
   return {
     sayfa,
     sutunlar: girdi.sutunlar,
@@ -342,7 +355,9 @@ function raporKur(girdi: IceGirdi, sayfa: string | null, p: PlanSonucu, maliyet:
     dosyaNotlari: p.dosyaNotlari,
     sorunlar: p.plan.sorunlar,
     hataliSatirlar: girdi.satirlar.filter(([n]) => hatali.has(n)).map(([n, h]) => [n, h.map(hucreMetni)]),
-    degisiklikler: urunBilgisiEkle(degisiklikSatirlari(p.plan, p.katalog, maliyet), p.plan, p.katalog, ICE_EKRAN_DEGISIKLIK),
+    degisiklikler: urunBilgisiEkle(degisiklikSatirlari(p.plan, p.katalog, maliyet), p.plan, p.katalog, ICE_EKRAN_DEGISIKLIK, ICE_EKRAN_DEGISIKLIK),
+    isaretliler: p.isaretliler,
+    ...(birlesen ? { birlesen } : {}),
   };
 }
 
@@ -382,6 +397,7 @@ function onizlemeYaniti(
     hatalar: sorunlar.filter((x) => x.seviye === "hata").slice(0, ICE_EKRAN_HATA),
     uyarilar: sorunlar.filter((x) => x.seviye === "uyari").slice(0, ICE_EKRAN_UYARI),
     degisiklikler: g.degisiklikler(rapor.degisiklikler.slice(0, ICE_EKRAN_DEGISIKLIK)),
+    gruplar: gruplarOf(rapor, maliyet),
     oncekiUygulama,
   };
 }
@@ -1000,6 +1016,7 @@ export async function iceAktarmaGetir(kisi: KatalogKisisi, subeId: string, aktar
     hatalar: sorunlar.filter((x) => x.seviye === "hata").slice(0, ICE_EKRAN_HATA),
     uyarilar: sorunlar.filter((x) => x.seviye === "uyari").slice(0, ICE_EKRAN_UYARI),
     degisiklikler: g.degisiklikler((t.rapor?.degisiklikler ?? []).slice(0, ICE_EKRAN_DEGISIKLIK)),
+    gruplar: t.rapor ? gruplarOf(t.rapor, maliyet) : null,
     oncekiUygulama: onceki?.at ? { at: onceki.at.toISOString(), kisi: onceki.kisi } : null,
     geriAlan: t.geriAlindiAt ? { at: t.geriAlindiAt.toISOString(), kisi: t.geriAlanAdi ?? "" } : null,
   };

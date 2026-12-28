@@ -1769,7 +1769,7 @@ test("metin: sema ve kural hataMetni'nden geçer; yerler değişkenlerle ve süt
   assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "barkod" } }), "en", "KE"), "Columns B, C are both Barcode");
   assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "barkod" } }), "tr", "KE"), "B, C sütunlarının ikisi de Barkod");
   assert.equal(iceSorunMetni(iceSorun("temizlenemez", { param: { alan: "ad" } }), "en", "KE"), "Name cannot be removed here");
-  assert.equal(iceSorunMetni(iceSorun("bilimsel_gosterim", { param: { deger: "8.68E+12" } }), "en", "KE"), "The spreadsheet app shortened this code to 8.68E+12: format the column as Text and type it again");
+  assert.equal(iceSorunMetni(iceSorun("bilimsel_gosterim", { param: { deger: "8.68E+12" } }), "en", "KE"), "The spreadsheet app shortened this code to 8.68E+12 and its last digits are lost: format the column as Text and type the code again");
   assert.equal(iceSorunMetni(iceSorun("hata_hucresi", { deger: "#N/A" }), "tr", "KE"), "Hücrede hata var (#N/A)", "değer değişkende yoksa hücrenin metni");
   assert.equal(iceSorunMetni(iceSorun("gizli_satir", { param: { sayi: 1_234 } }), "en", "KE"), "1,234 hidden rows were read too (a filter does not remove rows)");
   const sayili = (kod: IceSorunKodu, param: Record<string, number>) => iceSorunMetni(iceSorun(kod, { param }), "en", "KE");

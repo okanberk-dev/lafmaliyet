@@ -12,16 +12,20 @@
  */
 
 import {
+  BARKOD_BICIMI_ADI,
+  barkodBicimi,
   denetimKarakteriVar,
   kodYaz,
   metinYaz,
   NITELIK_ADI_EN_COK,
   niteliklerHatasi,
   nitelikAnahtari,
+  noktasizStokKodu,
   SATIS_BIRIMI_ADLARI,
   SATIS_BIRIMLERI,
   semaHatasi,
   URUN_ALANLARI,
+  urunKoduYaz,
   vergiKoduHatasi,
   type SatisBirimi,
   type UrunNiteligi,
@@ -72,6 +76,8 @@ export const ICE_SORUNLARI = {
   gizli_satir: { seviye: "not", dosya: true },
   okunan_sayfa: { seviye: "not", dosya: true },
   sayi_hucresi_kod: { seviye: "not", dosya: true },
+  nokta_temizlendi: { seviye: "not", dosya: true },
+  nokta_kayitli: { seviye: "not", dosya: true },
   // tedarikçi dökümü (ice-aktarma-dokum.ts)
   dokum_tanindi: { seviye: "not", dosya: true },
   dokum_yinelenen: { seviye: "not", dosya: true },
@@ -96,12 +102,15 @@ export const ICE_SORUNLARI = {
   anahtar_yok: { seviye: "hata", dosya: false },
   iki_urun: { seviye: "hata", dosya: false },
   anahtar_baska_urunde: { seviye: "hata", dosya: false },
+  stok_kodu_iki_urunde: { seviye: "hata", dosya: false },
   arsivde: { seviye: "hata", dosya: false },
   ayni_urun: { seviye: "hata", dosya: false },
   dosyada_cift: { seviye: "hata", dosya: false },
   yeni_urun_eksik: { seviye: "hata", dosya: false },
   // satır uyarıları (satır yine uygulanır)
   barkod_saglama: { seviye: "uyari", dosya: false },
+  barkod_rakam_degil: { seviye: "uyari", dosya: false },
+  barkod_hane: { seviye: "uyari", dosya: false },
   sifir_farki: { seviye: "uyari", dosya: false },
   fiyat_sifir: { seviye: "uyari", dosya: false },
   fiyat_sicrama: { seviye: "uyari", dosya: false },
@@ -518,7 +527,7 @@ export interface HucreHatasi {
 /** Hücrenin yorumu: değer, boş (değişmez), temizle ("-") ya da hata */
 export type HucreSonucu<T = unknown> = { deger: T } | { bos: true } | { temizle: true } | { hata: HucreHatasi };
 
-/** Okuma bağlamı: şubenin para birimi, ülkesi ve sayaçlar (sayı hücresinden gelen barkod ya da SKU notu) */
+/** Okuma bağlamı: şubenin para birimi, ülkesi ve sayaçlar (sayı hücresinden gelen barkod ya da SKU, sondaki noktası atılan SKU) */
 export interface HucreBaglami {
   currency: string | null | undefined;
   /**
@@ -526,7 +535,7 @@ export interface HucreBaglami {
    * olarak okunur (`kdvOraniOku`); verilmezse vergi kodu yalnız katalog şemasıyla okunur
    */
   country?: string | null;
-  sayac?: { sayiKod: number };
+  sayac?: { sayiKod: number; noktali?: number };
 }
 
 const BOS: { bos: true } = { bos: true };
@@ -665,6 +674,23 @@ export function bilimselGosterimMi(kod: string): boolean {
 }
 const PANEL_NO_EN_COK = 2_147_483_647;
 
+/** Paketin üstündeki barkod numarasının hane sayıları: EAN-8, UPC-A, EAN-13 ve koli kodu (ITF-14) */
+const BARKOD_HANELERI: ReadonlySet<number> = new Set([8, 12, 13, 14]);
+
+/**
+ * Dosyadaki barkodun sorunu (satırı durdurmaz) ya da null: harf ya da işaret taşıyan kod (tedarikçinin iç kodu barkod sütununa
+ * girmiş olabilir), barkod uzunluğunda olmayan sayı, sağlama hanesi tutmayan numara. Üçü de reddedilmez: okuyucular ve kasa her
+ * kodu olduğu gibi okur (Code 128), mağazanın kendi bastığı etiket harfli ya da kısa olabilir. Uyarı dosyaya özeldir; ürün
+ * formu yalnız sağlamayı söyler (katalog.ts `barkodUyarisi`)
+ */
+export function dosyaBarkoduSorunu(kod: string): { kod: "barkod_saglama" | "barkod_rakam_degil" | "barkod_hane"; param?: Record<string, string | number> } | null {
+  if (!/^\d+$/.test(kod)) return { kod: "barkod_rakam_degil" };
+  if (!BARKOD_HANELERI.has(kod.length)) return { kod: "barkod_hane", param: { hane: kod.length } };
+  const b = barkodBicimi(kod);
+  // dil-sabit: sağlaması denetlenen kodun biçimi hep GS1 adıdır (EAN-13, UPC-A, EAN-8)
+  return b.saglama === false ? { kod: "barkod_saglama", param: { bicim: BARKOD_BICIMI_ADI[b.bicim] } } : null;
+}
+
 /**
  * Hücreyi alanına göre yorumlar. Boş hücre `bos` (değişmez); "-" temizlenebilir alanda `temizle`, öbüründe `temizlenemez`;
  * tarih, hata değeri, sonucu olmayan formül ve kesilmiş uzun metin her alanda hata; doğru/yanlış yalnız Satışta'da. Değer
@@ -719,6 +745,12 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
     }
     if (kdvOrani) return kdvOraniOku(kod, ctx.country ?? null);
     deger = kod;
+    if (alan === "sku") {
+      // Sondaki nokta kodun parçası değil (`noktasizStokKodu`): eşleme, dosya içi çift denetimi ve yeni ürün noktasız kodla
+      const yazilan = urunKoduYaz(kod) ?? "";
+      deger = noktasizStokKodu(yazilan);
+      if (deger !== yazilan && ctx.sayac) ctx.sayac.noktali = (ctx.sayac.noktali ?? 0) + 1;
+    }
   } else if (tur === "tutar") {
     const r = dosyaTutariOku(sayi ?? metin, ctx.currency);
     if ("hata" in r) return hata(r.hata, { deger: hucreMetni(sayi ?? metin) });
@@ -840,6 +872,59 @@ export interface IceSayilar {
   eslesme?: EslesmeSonucu;
 }
 
+/** Satırın aktarmadaki sonucu: her satır tam birindedir (toplamları okunan satır sayısını verir) */
+export type SatirDurumu = "yeni" | "degisen" | "arsivden" | "degismeyen" | "uygulanmayan";
+
+/** Satırın işaretleri: sonuçtan bağımsız, bir satır birden çoğunu taşıyabilir (toplamları satır sayısını vermez) */
+export const SATIR_ISARETLERI = ["tekrar", "barkod", "fiyatsiz", "kategorisiz"] as const;
+export type SatirIsareti = (typeof SATIR_ISARETLERI)[number];
+
+/** İşaretli satır (ekranda işaret başına ilk 50, raporda hepsi) */
+export interface IsaretliSatir {
+  satir: number;
+  durum: SatirDurumu;
+  isaretler: SatirIsareti[];
+  ad: string | null;
+  barkod: string | null;
+  sku: string | null;
+  /** İşaretlerin nedenleri (kategorisizin ayrı nedeni yok) */
+  nedenler: IceSorun[];
+}
+
+/** Önizlemenin satır grupları: işaret sayıları ve satırları, işlem türü başına ilk satırlar, birleştirilen satır sayısı */
+export interface IceGruplar {
+  isaret: Record<SatirIsareti, number>;
+  /** İşaret başına ilk 50 */
+  isaretli: Record<SatirIsareti, IsaretliSatir[]>;
+  /** İşlem türü başına ilk 50 */
+  degisiklik: Record<DegisiklikSatiri["islem"], DegisiklikSatiri[]>;
+  /** Dosyada okunup başka satırla birleşen satır (tedarikçi dökümü): okunan satırların dışında */
+  birlesen: number;
+}
+
+/**
+ * Raporun satır grupları; işaretleri tutmayan eski raporda null. Döküm birleştirmesi: birebir aynı satırlar ve daha eski
+ * faturanın satırları (`birlesen`)
+ */
+export function gruplariKur(rapor: Pick<IceRapor, "isaretliler" | "birlesen" | "degisiklikler">, enCok: number): IceGruplar | null {
+  if (!rapor.isaretliler) return null;
+  const isaretlisi = (i: SatirIsareti) => rapor.isaretliler!.filter((s) => s.isaretler.includes(i));
+  const islemi = (i: DegisiklikSatiri["islem"]) => rapor.degisiklikler.filter((d) => d.islem === i).slice(0, enCok);
+  const hepsi = Object.fromEntries(SATIR_ISARETLERI.map((i) => [i, isaretlisi(i)])) as Record<SatirIsareti, IsaretliSatir[]>;
+  return {
+    isaret: Object.fromEntries(SATIR_ISARETLERI.map((i) => [i, hepsi[i].length])) as Record<SatirIsareti, number>,
+    isaretli: Object.fromEntries(SATIR_ISARETLERI.map((i) => [i, hepsi[i].slice(0, enCok)])) as Record<SatirIsareti, IsaretliSatir[]>,
+    degisiklik: { ekle: islemi("ekle"), guncelle: islemi("guncelle"), arsivden_al: islemi("arsivden_al") },
+    birlesen: rapor.birlesen ?? 0,
+  };
+}
+
+/** Girdinin ön geçişte birleşen satırları: birebir aynı olanlar ve yerine en yeni faturası alınanlar */
+export function birlesenSatir(girdi: Pick<IceGirdi, "notlar" | "uyarilar">): number {
+  const ayni = girdi.notlar.find((n) => n.kod === "dokum_yinelenen")?.param?.sayi;
+  return (typeof ayni === "number" ? ayni : 0) + (girdi.uyarilar ?? []).filter((u) => u.kod === "dokum_eski_fatura").length;
+}
+
 /** Değişiklik satırı (ekranda ilk 50, raporda hepsi): ekle'de `alanlar` boş */
 export interface DegisiklikSatiri {
   satir: number;
@@ -866,6 +951,10 @@ export interface IceRapor {
   sorunlar: IceSorun[];
   hataliSatirlar: [number, string[]][];
   degisiklikler: DegisiklikSatiri[];
+  /** İşaretli satırların hepsi; bu alandan önce yazılmış raporda yok */
+  isaretliler?: IsaretliSatir[];
+  /** Ön geçişte birleşen satır sayısı (`birlesenSatir`); sıfırsa yok */
+  birlesen?: number;
 }
 
 /** Önizleme: dosya hatası ya da taslağın özeti */
@@ -886,6 +975,7 @@ export type IceOnizlemeSonucu =
       uyarilar: IceSorun[];
       /** İlk 50 */
       degisiklikler: DegisiklikSatiri[];
+      gruplar: IceGruplar | null;
       oncekiUygulama: { at: string; kisi: string } | null;
     };
 
@@ -943,6 +1033,8 @@ export interface AktarmaDetayi extends AktarmaOzeti {
   uyarilar: IceSorun[];
   /** İlk 50 */
   degisiklikler: DegisiklikSatiri[];
+  /** Satır grupları; raporu silinmiş ya da eski biçimli aktarmada null */
+  gruplar: IceGruplar | null;
   oncekiUygulama: { at: string; kisi: string } | null;
   geriAlan: { at: string; kisi: string } | null;
 }

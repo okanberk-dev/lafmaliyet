@@ -19,7 +19,7 @@
  * Saf: DOM'a, sunucuya ve veritabanına bağlı değil.
  */
 
-import { kodYaz, metinYaz } from "./katalog";
+import { kodYaz, metinYaz, noktasizStokKodu } from "./katalog";
 import { baslikAnahtari, dosyaTutariOku, ICE_DEGER_EN_COK, iceSorun, paraAyraciGecerli, SESSIZ_BASLIKLAR, type IceGirdi, type IceSorun } from "./ice-aktarma";
 import { hucreMetni, ICE_GIRDI_EN_COK, sutunHarfi, type HamHucre, type OkunanTablo } from "./ice-aktarma-dosya";
 
@@ -318,6 +318,7 @@ const METIN_ROLLERI: ReadonlySet<DokumRolu> = new Set(["ad", "renk", "beden"]);
 /** Hücrenin, alanın okunduğu biçimdeki karşılaştırma metni: okunan değeri aynı iki hücre aynı metni verir */
 function rolMetni(rol: DokumRolu, h: HamHucre): string {
   const m = karsilastir(h);
+  if (rol === "sku") return noktasizStokKodu(kodYaz(m) ?? "");
   if (KOD_ROLLERI.has(rol)) return kodYaz(m) ?? "";
   if (METIN_ROLLERI.has(rol)) return metinYaz(m);
   return m;
