@@ -172,9 +172,12 @@ değer = fark × ürünün bugünkü alış maliyeti (sayım ekranının farkın
 - Rapora girmeyenler sayılır: sayılmayan (Sıfırla'nınkiler dışında), kasada karşılığı olmayan, onayda reddedilen, farkı bildirilmeyen satır.
 - Alış maliyeti girilmemiş ürünün değeri bilinmez ama farkı bilinir: "En çok kaçan ürünler" ve "Fazla çıkanlar" yönü farktan
   okur, bu ürünler değerlilerin ardından adedine göre gelir; alış maliyeti sütununda "maliyet yok", değerinde "—" yazar (dosyada boş hücre).
+  İki payın yeri ayrıdır: değeri en yüksek 10 ürün, ardından alış maliyeti olmayanlardan adedi en çok 10 ürün (0 girilmiş maliyet
+  bilinen değerdir). Liste kesildiyse altında kaç ürünün daha olduğu ve hepsinin "Bütün ürünler" tablosunda olduğu yazar; dosya
+  her zaman bütün ürünleri yazar.
   Kutular bilinen değeri, altında ürün ve adedi, değere girmeyen payı ("1 ürünün (2 adet) alış maliyeti yok, değeri eklenmedi") yazar; yöndeki hiçbir
   ürünün alış maliyeti yoksa 0 yerine adet ve "alış maliyeti girilmediği için değeri hesaplanamadı". "Ürün yok" yalnız o yönde
-  hiç fark yokken. Not, maliyetsiz ürünleri eksik ve fazla adediyle sayar. Dışa aktarılan dosyanın özetinde hesaplanamayan
+  hiç fark yokken. Bu ürünler raporda olduğu için "Rapora girmeyenler"de değil, kendi notunda ("Alış maliyeti girilmemiş ürünler") eksik ve fazla adediyle sayılır. Dışa aktarılan dosyanın özetinde hesaplanamayan
   tutar boş hücredir, adedi ve nedeni açıklamasındadır. Alış maliyeti sonradan girilince değer de hesaplanır (bugünkü maliyet).
 - Her satırda beklenen, sayılan, fark, alış maliyeti, değer, beklenene oranı ve ayın hareketleri: mal kabul ve stok çıkışı
   (onaylanmış ya da uygulanmış, deneme kipinde olmayan ya da deneme bitince gerçek olmuş fişler) ile satış. Satış gün alımında kasanın perakende kimliğiyle
@@ -186,8 +189,8 @@ değer = fark × ürünün bugünkü alış maliyeti (sayım ekranının farkın
 - Stoğu kapalı mağazada "Bu mağazada stok kapalı". Ekranın para sınıfı kafede `para`, mağazada `hazir`
   (`src/lib/ekran-para.ts` `perakende`); rapor tipe bağlı değil (yabancı para birimli kafede kapalı kalır: Türk lirası reçete).
 - Sesli asistanın `kacak_kayip` aracı mağazada kafenin raporunu okumaz, bu raporu okur ([ASISTAN-SES.md](ASISTAN-SES.md)):
-  en çok eksik çıkan 5 ve fazla çıkan 3 ürün adetle (miktara göre; alış maliyeti olmayan ürün de), Sıfırla'dan gelen kaybı
-  işaretli; kaçak, fazla ve net tutar şubenin para biriminde (yalnız yönetici; araç da yalnız yöneticiye), hiçbir ürünün alış
+  en çok eksik çıkan 5 ve fazla çıkan 3 ürün adetle (miktara göre: alış maliyeti olmayan ürün maliyetlilerin arkasına düşmez),
+  kesildiyse kalan ürün sayısı ve tam tablonun yeri, Sıfırla'dan gelen kaybı işaretli; kaçak, fazla ve net tutar şubenin para biriminde (yalnız yönetici; araç da yalnız yöneticiye), hiçbir ürünün alış
   maliyeti yoksa tutar boş, yanında eksik, fazla ve maliyetsiz adet. Panel sohbet
   asistanında kaçak aracı yok (kafede de).
 

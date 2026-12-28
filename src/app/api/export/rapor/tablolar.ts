@@ -2,7 +2,7 @@
 // döndürdüğü verinin kendisidir: burada ikinci hesap yoktur. Ekranın "—" yazdığı yerde hücre boş, söz yazdığı yerde ("ciro
 // yok", "gelmiyor") o sözdür; notlar ekranın notlarıdır (src/app/panel/raporlar/ortak.ts). Saf.
 
-import { magazaKacakNotu, magazaKacakOzeti, type KacakOzetSatiri } from "@/app/panel/raporlar/kacak/magaza-notlari";
+import { magazaKacakNotlari, magazaKacakOzeti, type KacakOzetSatiri } from "@/app/panel/raporlar/kacak/magaza-notlari";
 import { kayipMetin } from "@/app/panel/raporlar/kayip/kayip-metin";
 import { asilposGelmeyenler, donemBasligi, eksikUcretNotu, iscilikFarkNotu, iscilikSatirNotu, kacakNotlari, kayipNotlari, kayipSubeAdi, zayiBolumuVar } from "@/app/panel/raporlar/ortak";
 import { raporlarMetin } from "@/app/panel/raporlar/raporlar-metin";
@@ -170,7 +170,7 @@ export function magazaKacakDosyasi(r: MagazaKacakRaporu, subeAdi: string, dil: D
   const ozetSatiri = (ad: string, x: KacakOzetSatiri) => ({ hucreler: [ad, x.deger === null ? null : tutar(x.deger), x.deger === null ? `${x.adetMetni}: ${x.alt}` : x.alt] });
   return {
     baslik: m.baslik,
-    ustSatirlar: dolu([m.dayanak(subeAdi, b.monthLabel(r.ay), b.num(r.sayimSayisi)), notu(magazaKacakNotu(r, m, b)), d.bosHucre]),
+    ustSatirlar: dolu([m.dayanak(subeAdi, b.monthLabel(r.ay), b.num(r.sayimSayisi)), ...magazaKacakNotlari(r, m, b).map(notu), d.bosHucre]),
     sayfalar: [
       {
         ad: d.sayfa.ozet,

@@ -14,6 +14,8 @@
  * - Değer, sayım ekranının farkın değeriyle (KP-24b) aynı kural: ürünün bugünkü alış maliyeti (alt birimde), satırda
  *   yuvarlanmış (src/lib/perakende/maliyet-tutari.ts). Maliyeti girilmemiş ürünün farkı adetle yazılır, değere girmez;
  *   eksik ve fazla listelerinden düşmez (yönü fark söyler, değer değil), listede değerlilerin ardından adedine göre gelir.
+ *   Liste kesilirken iki payın yeri ayrıdır (en çok `top` değerli, en çok `top` maliyetsiz): değeri küçük on ürün, bin adetlik
+ *   maliyetsiz ürünü listeden atmaz.
  * - Ayın hareketleri (mal kabul, satış, stok çıkışı) yalnız bilgidir, beklenen kasanınkidir. Satış, gün alımında perakende
  *   kimliğiyle şubenin kataloğuna bağlanan satırlardan (KP-20b; `pos_daily_sales.perakende_urun_id`); kataloğa bağlanmamış satış
  *   satırı sayılır, satış sütununa girmez.
@@ -74,7 +76,7 @@ export interface MagazaKacakRaporu {
   /** Rapora giren sayım (belge) sayısı */
   sayimSayisi: number;
   satirlar: MagazaKacakSatiri[];
-  /** Eksik çıkan ürünler (en çok `top`): değeri en yüksek önce, alış maliyeti olmayanlar sonda adedine göre */
+  /** Eksik çıkan ürünler: değeri en yüksek `top`, ardından alış maliyeti olmayanlardan adedi en çok `top` (kalanı `eksikYon` sayar) */
   kacaklar: MagazaKacakSatiri[];
   /** Fazla çıkan ürünler, aynı sırayla */
   fazlalar: MagazaKacakSatiri[];
@@ -98,6 +100,9 @@ export interface MagazaKacakRaporu {
   bagsizAdSayisi: number;
 }
 
+/** Eksik ve fazla listelerinin iki payında (değeri bilinen, alış maliyeti olmayan) en çok kaç ürün yazılır */
+export const KACAK_LISTESI = 10;
+
 const SIFIR_HAREKET: MagazaHareketi = Object.freeze({ malKabul: 0, satis: 0, cikis: 0 });
 
 export function magazaKacakRaporu(
@@ -108,7 +113,7 @@ export function magazaKacakRaporu(
   bagsizSatis: { satir: number; adlar: readonly string[] } = { satir: 0, adlar: [] },
   opts: { top?: number } = {},
 ): MagazaKacakRaporu {
-  const top = opts.top ?? 10;
+  const top = opts.top ?? KACAK_LISTESI;
   const urunOf = new Map(urunler.map((u) => [u.id, u]));
   const belgeler = new Set<number>();
   const toplam = new Map<number, { sayim: number; beklenen: number; sayilan: number; fark: number; sifirlandi?: true }>();
@@ -190,16 +195,16 @@ export function magazaKacakRaporu(
   const fazlaYon = bosYon();
   for (const l of eksikler) yoneEkle(eksikYon, l.fark, l.deger !== null);
   for (const l of fazlalar) yoneEkle(fazlaYon, l.fark, l.deger !== null);
-  const buyukten = (a: MagazaKacakSatiri, b: MagazaKacakSatiri) =>
-    Number(a.deger === null) - Number(b.deger === null) || Math.abs(b.deger ?? 0) - Math.abs(a.deger ?? 0) || Math.abs(b.fark) - Math.abs(a.fark) || adla(a, b);
+  const buyukten = (a: MagazaKacakSatiri, b: MagazaKacakSatiri) => Math.abs(b.deger ?? 0) - Math.abs(a.deger ?? 0) || Math.abs(b.fark) - Math.abs(a.fark) || adla(a, b);
+  const enBuyukler = (liste: readonly MagazaKacakSatiri[]) => [true, false].flatMap((degerli) => liste.filter((l) => (l.deger !== null) === degerli).sort(buyukten).slice(0, top));
   const kacakToplam = eksikler.reduce((a, l) => a + (l.deger ?? 0), 0);
   const fazlaToplam = fazlalar.reduce((a, l) => a + (l.deger ?? 0), 0);
   return {
     ay,
     sayimSayisi: belgeler.size,
     satirlar: [...satirlar].sort((a, b) => (a.deger ?? 0) - (b.deger ?? 0) || a.fark - b.fark || adla(a, b)),
-    kacaklar: eksikler.sort(buyukten).slice(0, top),
-    fazlalar: fazlalar.sort(buyukten).slice(0, top),
+    kacaklar: enBuyukler(eksikler),
+    fazlalar: enBuyukler(fazlalar),
     eksikYon,
     fazlaYon,
     kacakToplam,

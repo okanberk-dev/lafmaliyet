@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { magazaKacakDosyasi } from "../src/app/api/export/rapor/tablolar";
-import { magazaKacakNotu, magazaKacakOzeti } from "../src/app/panel/raporlar/kacak/magaza-notlari";
+import { magazaKacakGizlenen, magazaKacakNotlari, magazaKacakOzeti } from "../src/app/panel/raporlar/kacak/magaza-notlari";
 import { sectionTabsFor } from "../src/components/panel/nav";
 import { ortakBicim } from "../src/lib/dil/ortak-bicim";
 import { ekranParadaAcik, EKRAN_PARA_SINIFI } from "../src/lib/ekran-para";
@@ -119,7 +119,10 @@ test("hesap: alış maliyeti girilmemiş ürün listelerden düşmez; adedi yaz�
     assert.deepEqual([oz.kacak.adet, oz.fazla.adet, oz.net.adet], [4, 1_027, 1_023], dil);
     const soz = dil === "tr" ? /hesaplanamadı/ : /can't be worked out/;
     for (const x of [oz.kacak, oz.fazla, oz.net]) assert.match(x.alt, soz, `${dil}: ${x.alt}`);
-    assert.match(magazaKacakNotu(r, m, b)!.metin, dil === "tr" ? /3 ürünün farkı \(4 adet eksik, 1\.027 adet fazla\)/ : /3 products with no purchase cost \(4 units short, 1,027 units over\)/);
+    // Bu ürünler raporda: "Rapora girmeyenler" başlığının altında değil, kendi başlığında (başka not da yok)
+    const notlar = magazaKacakNotlari(r, m, b);
+    assert.deepEqual(notlar.map((x) => x.baslik), [dil === "tr" ? "Alış maliyeti girilmemiş ürünler" : "Products with no purchase cost"]);
+    assert.match(notlar[0].metin, dil === "tr" ? /3 ürünün farkı \(4 adet eksik, 1\.027 adet fazla\)/ : /3 products with no purchase cost \(4 units short, 1,027 units over\)/);
   }
   // Fark yoksa değer 0'dır, "hesaplanamadı" değil
   const yok = magazaKacakOzeti(magazaKacakRaporu("2026-12", [satir({ belgeId: 1, urunId: 11, sayilan: 5, fark: 0 })], maliyetsizler, new Map()), kacakMetin.tr, ortakBicim("tr"));
@@ -191,6 +194,62 @@ test("hesap: kasanın beklenen göndermediği satırda beklenen sayılan − far
   assert.equal(cok.kacaklar.length, 10);
   assert.equal(cok.kacaklar[0].urunId, 12, "en çok kaçan önce");
   assert.equal(cok.satirlar.length, 12);
+});
+
+test("hesap: listeler kesilince alış maliyeti olmayan ürün maliyetlilerin arkasında kaybolmaz; iki pay da onar, gösterilmeyen sayılır", () => {
+  // İki yönde de 10 maliyetli ürün (eksikte maliyet 0 girilmiş) ve çok adetli bir maliyetsiz
+  const on = Array.from({ length: 10 }, (_, i) => i + 1);
+  const urunler = [
+    ...on.map((i) => ({ id: i, ad: `Pin ${i}`, sku: null, maliyet: 100 })),
+    ...on.map((i) => ({ id: 20 + i, ad: `Hook ${i}`, sku: null, maliyet: 0 })),
+    { id: 40, ad: "Curtain", sku: null, maliyet: null },
+    { id: 41, ad: "Rug", sku: null, maliyet: null },
+  ];
+  const satirlar = [
+    ...on.map((i) => satir({ belgeId: 1, urunId: i, sayilan: 2, fark: 1 })),
+    ...on.map((i) => satir({ belgeId: 1, urunId: 20 + i, sayilan: 1, fark: -1 })),
+    satir({ belgeId: 1, urunId: 40, sayilan: 900, fark: 900 }),
+    satir({ belgeId: 1, urunId: 41, sayilan: 0, fark: -500 }),
+  ];
+  const r = magazaKacakRaporu("2026-12", satirlar, urunler, new Map());
+  assert.equal(r.fazlalar.length, 11);
+  assert.equal(r.fazlalar.at(-1)?.ad, "Curtain", "maliyetsiz ürün değerlilerin ardından");
+  assert.equal(r.kacaklar.length, 11);
+  assert.equal(r.kacaklar.at(-1)?.ad, "Rug", "maliyeti 0 girilmiş on ürün maliyetsizi düşürmez");
+  for (const dil of ["tr", "en"] as const) assert.deepEqual(magazaKacakGizlenen(r, kacakMetin(dil), ortakBicim(dil)), { kacak: null, fazla: null }, `${dil}: hepsi listede`);
+
+  // İki pay da 10'dan çoksa ayrı ayrı kesilir; gösterilmeyen ürün sayısı ve tam tablonun adı yazılır
+  const cok = Array.from({ length: 13 }, (_, i) => i + 1);
+  const k = magazaKacakRaporu(
+    "2026-12",
+    [...cok.map((i) => satir({ belgeId: 1, urunId: i, sayilan: 20, fark: i })), ...cok.slice(0, 12).map((i) => satir({ belgeId: 1, urunId: 50 + i, sayilan: 60, fark: 20 + i })), satir({ belgeId: 1, urunId: 90, sayilan: 1, fark: -1 })],
+    [...cok.map((i) => ({ id: i, ad: `Priced ${i}`, sku: null, maliyet: 100 })), ...cok.map((i) => ({ id: 50 + i, ad: `Unpriced ${i}`, sku: null, maliyet: null }))],
+    new Map(),
+  );
+  assert.deepEqual(k.fazlalar.map((l) => l.fark), [13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23], "önce en değerli on, ardından maliyetsizlerden adedi en çok on");
+  assert.deepEqual(magazaKacakGizlenen(k, kacakMetin.tr, ortakBicim("tr")), { kacak: null, fazla: "5 ürün daha var; hepsi alttaki “Bütün ürünler (26)” tablosunda." });
+  assert.deepEqual(magazaKacakGizlenen(k, kacakMetin.en, ortakBicim("en")), { kacak: null, fazla: "5 more products are not shown; they are all in the “All products (26)” table below." });
+  // Dosya listeleri değil bütün ürünleri yazar: kesinti yok
+  assert.equal(magazaKacakDosyasi(k, "Örnek Mağaza", "tr").sayfalar[1].tablolar[0].satirlar.length, 26);
+});
+
+test("not: maliyeti girilmemiş ürün raporda olduğu için kendi başlığında; rapora girmeyenler ayrı, ekranda ve dosyada", () => {
+  const r = magazaKacakRaporu(
+    "2026-12",
+    [satir({ belgeId: 1, urunId: 3, sayilan: 60, fark: 59 }), satir({ belgeId: 1, urunId: 6, sayilan: 0, fark: null, sayilmadi: true, beklenen: 4 })],
+    URUNLER,
+    new Map(),
+  );
+  for (const [dil, maliyetsiz, girmeyen] of [["tr", "Alış maliyeti girilmemiş ürünler", "Rapora girmeyenler"], ["en", "Products with no purchase cost", "Not in the report"]] as const) {
+    const notlar = magazaKacakNotlari(r, kacakMetin(dil), ortakBicim(dil));
+    assert.deepEqual(notlar.map((x) => x.baslik), [maliyetsiz, girmeyen], dil);
+    assert.match(notlar[0].metin, /Pillow/);
+    assert.doesNotMatch(notlar[1].metin, /Pillow|59/, `${dil}: rapordaki ürün rapora girmeyenlerde sayılmaz`);
+    const ust = magazaKacakDosyasi(r, "Örnek Mağaza", dil).ustSatirlar;
+    assert.ok(ust.some((x) => x.startsWith(`${maliyetsiz}: `) && x.includes("Pillow")), `${dil}: ${ust.join(" | ")}`);
+    assert.ok(ust.some((x) => x.startsWith(`${girmeyen}: `) && !x.includes("Pillow")), `${dil}: ${ust.join(" | ")}`);
+  }
+  assert.deepEqual(magazaKacakNotlari(magazaKacakRaporu("2026-12", [satir({ belgeId: 1, urunId: 1, sayilan: 5, fark: 0 })], URUNLER, new Map()), kacakMetin.tr, ortakBicim("tr")), []);
 });
 
 test("ekran: kafede para, mağazada hazır; tipe bağlı değil; sekmeler mağazanın tipini görür, Türkiye'de dört sekme", () => {

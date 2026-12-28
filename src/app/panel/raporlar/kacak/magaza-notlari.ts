@@ -1,4 +1,4 @@
-/** Mağazanın Kaçak raporunun özeti ve rapora girmeyenlerin notu: ekranda (./magaza.tsx) ve dışa aktarılan dosyada (src/app/api/export/rapor) aynı. Saf */
+/** Mağazanın Kaçak raporunun özeti ve notları (alış maliyeti olmayanlar, rapora girmeyenler): ekranda (./magaza.tsx) ve dışa aktarılan dosyada (src/app/api/export/rapor) aynı. Saf */
 
 import type { OrtakBicim } from "@/lib/dil/ortak-bicim";
 import type { MagazaKacakRaporu } from "@/lib/perakende/kacak";
@@ -36,18 +36,31 @@ export function magazaKacakOzeti(r: MagazaKacakRaporu, m: typeof kacakMetin.tr, 
   };
 }
 
-/** Hiçbiri yoksa null */
-export function magazaKacakNotu(r: MagazaKacakRaporu, m: typeof kacakMetin.tr, b: OrtakBicim): { baslik: string; metin: string } | null {
+/** Kesilen listede gösterilmeyen ürün sayısı ve tam tablonun adı; liste kesilmediyse null */
+export function magazaKacakGizlenen(r: MagazaKacakRaporu, m: typeof kacakMetin.tr, b: OrtakBicim): Record<"kacak" | "fazla", string | null> {
+  const tablo = m.hepsi(b.num(r.satirlar.length));
+  const soz = (urun: number, gosterilen: number) => (urun > gosterilen ? m.gizlenen(b.num(urun - gosterilen), tablo) : null);
+  return { kacak: soz(r.eksikYon.urun, r.kacaklar.length), fazla: soz(r.fazlaYon.urun, r.fazlalar.length) };
+}
+
+/**
+ * Raporun üstündeki notlar, her biri kendi başlığıyla; söylenecek bir şey yoksa boş. Alış maliyeti girilmemiş ürün rapordadır
+ * (adediyle, değersiz), o yüzden "Rapora girmeyenler"den ayrı not
+ */
+export function magazaKacakNotlari(r: MagazaKacakRaporu, m: typeof kacakMetin.tr, b: OrtakBicim): { baslik: string; metin: string }[] {
   const g = m.girmeyen;
   const notlar: string[] = [];
   if (r.sayilmayan) notlar.push(g.sayilmayan(b.num(r.sayilmayan)));
   if (r.kasadaYok) notlar.push(g.kasadaYok(b.num(r.kasadaYok)));
   if (r.reddedilen) notlar.push(g.reddedilen(b.num(r.reddedilen)));
   if (r.farkBilinmiyor) notlar.push(g.farkBilinmiyor(b.num(r.farkBilinmiyor)));
-  const adetOf = (y: DegerYonu) => (y.maliyetsizAdet ? b.num(y.maliyetsizAdet) : null);
-  if (r.maliyetsiz.length) notlar.push(g.maliyetsiz(b.num(r.maliyetsiz.length), adetOf(r.eksikYon), adetOf(r.fazlaYon), `${r.maliyetsiz.slice(0, 5).join(", ")}${r.maliyetsiz.length > 5 ? " …" : ""}`));
   if (r.bagsizSatis.satir) {
     notlar.push(g.bagsiz(b.num(r.bagsizSatis.satir), `${r.bagsizSatis.adlar.join(", ")}${r.bagsizAdSayisi > r.bagsizSatis.adlar.length ? " …" : ""}`));
   }
-  return notlar.length ? { baslik: g.baslik, metin: notlar.join(" ") } : null;
+  const adetOf = (y: DegerYonu) => (y.maliyetsizAdet ? b.num(y.maliyetsizAdet) : null);
+  const adlar = `${r.maliyetsiz.slice(0, 5).join(", ")}${r.maliyetsiz.length > 5 ? " …" : ""}`;
+  return [
+    ...(r.maliyetsiz.length ? [{ baslik: m.maliyetsiz.baslik, metin: m.maliyetsiz.metin(b.num(r.maliyetsiz.length), adetOf(r.eksikYon), adetOf(r.fazlaYon), adlar) }] : []),
+    ...(notlar.length ? [{ baslik: g.baslik, metin: notlar.join(" ") }] : []),
+  ];
 }

@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { ortakBicim, type OrtakBicim } from "@/lib/dil/ortak-bicim";
 import type { ParaBicimi } from "@/lib/format";
-import type { MagazaKacakRaporu, MagazaKacakSatiri } from "@/lib/perakende/kacak";
+import { KACAK_LISTESI, type MagazaKacakRaporu, type MagazaKacakSatiri } from "@/lib/perakende/kacak";
 import { kacakMetin } from "@/lib/perakende/kacak-metin";
 import { ALT_BIRIM, skuGosterimi } from "@/lib/perakende/katalog";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
@@ -23,7 +23,7 @@ import { magazaKacakOku, type MagazaKacakVerisi } from "@/server/perakende/kacak
 
 import { ReportHeader } from "../header";
 import { RaporIndir } from "../rapor-indir";
-import { magazaKacakNotu, magazaKacakOzeti, type KacakOzetSatiri } from "./magaza-notlari";
+import { magazaKacakGizlenen, magazaKacakNotlari, magazaKacakOzeti, type KacakOzetSatiri } from "./magaza-notlari";
 
 /**
  * Kaçak raporu mağazada (PN13, K-13; docs/RAPORLAR.md › Kaçak raporu › Mağazada): kafenin raporu reçete, hammadde ve genel
@@ -71,6 +71,7 @@ export async function MagazaKacak({ ay, tip }: { ay: string | string[] | undefin
 function MagazaRaporu({ rapor: r, subeAdi, y }: { rapor: MagazaKacakRaporu; subeAdi: string; y: Yazim }) {
   const { m, b, para } = y;
   const oz = magazaKacakOzeti(r, m, b);
+  const gizlenen = magazaKacakGizlenen(r, m, b);
   // Değer hesaplanamıyorsa (alış maliyeti yok) 0 değil adet yazılır, nedeni kutunun altında
   const deger = (x: KacakOzetSatiri) => (x.deger === null ? x.adetMetni : tutar(para, x.deger));
   return (
@@ -86,8 +87,8 @@ function MagazaRaporu({ rapor: r, subeAdi, y }: { rapor: MagazaKacakRaporu; sube
       </div>
       {r.satirlar.length ? (
         <div className="space-y-6">
-          <MagazaTablo metin={m.enCok} satirlar={r.kacaklar} y={y} />
-          <MagazaTablo metin={m.fazlalar} satirlar={r.fazlalar} y={y} />
+          <MagazaTablo metin={m.enCok} satirlar={r.kacaklar} gizlenen={gizlenen.kacak} y={y} />
+          <MagazaTablo metin={m.fazlalar} satirlar={r.fazlalar} gizlenen={gizlenen.fazla} y={y} />
           <details className="rounded-card bg-panel">
             <summary className="cursor-pointer rounded-card px-5 py-4 text-sm font-semibold text-ink">{m.hepsi(b.num(r.satirlar.length))}</summary>
             <MagazaSatirlari satirlar={r.satirlar} y={y} />
@@ -124,20 +125,19 @@ function MagazaKacakBos({ veri, y: { m, b } }: { veri: MagazaKacakVerisi; y: Yaz
 }
 
 function MagazaUyarilari({ rapor, y: { m, b } }: { rapor: MagazaKacakRaporu; y: Yazim }) {
-  const not = magazaKacakNotu(rapor, m, b);
-  if (!not) return null;
-  return (
-    <Notice tone="neutral" size="sm" className="mb-4" title={not.baslik}>
+  return magazaKacakNotlari(rapor, m, b).map((not) => (
+    <Notice key={not.baslik} tone="neutral" size="sm" className="mb-4" title={not.baslik}>
       {not.metin}
     </Notice>
-  );
+  ));
 }
 
-function MagazaTablo({ metin, satirlar, y }: { metin: Metin["enCok"]; satirlar: MagazaKacakSatiri[]; y: Yazim }) {
+function MagazaTablo({ metin, satirlar, gizlenen, y }: { metin: Metin["enCok"]; satirlar: MagazaKacakSatiri[]; gizlenen: string | null; y: Yazim }) {
   return (
     <Card>
-      <CardHeader title={metin.baslik} description={metin.aciklama} />
+      <CardHeader title={metin.baslik} description={metin.aciklama(y.b.num(KACAK_LISTESI))} />
       {satirlar.length ? <MagazaSatirlari satirlar={satirlar} y={y} /> : <p className="px-5 pb-5 text-sm text-ink-mute">{metin.bos}</p>}
+      {gizlenen ? <p className="px-5 pt-3 pb-5 text-sm text-pretty text-ink-mute">{gizlenen}</p> : null}
     </Card>
   );
 }

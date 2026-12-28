@@ -490,6 +490,13 @@ const MAGAZA_DURUM: Partial<Record<KacakOku["durum"], string>> = {
 const KACAK_MALIYETSIZ_BILGISI =
   " Alış maliyeti girilmemiş payın adedi maliyetsizEksikAdet ve maliyetsizFazlaAdet'te; tutar boşsa hesaplanamamıştır: 0 ya da 'fark yok' denmez, adedi söylenir.";
 
+/**
+ * Mağazada listeler kesilince: kaç ürünün verilmediği ve tam listenin yeri (ekranın kuralı: kacak-metin.ts `gizlenen`). Kendi
+ * alanında: sesli kanal metni 600 karakterde keser (bicim.ts METIN_EN_UZUN), `bilgi`ye eklenince sonu düşerdi
+ */
+const KACAK_LISTE_BILGISI =
+  "Listeler miktara göre en çok 5 eksik ve 3 fazla ürünü verir; gosterilmeyenEksikUrun ve gosterilmeyenFazlaUrun kalan ürünlerin sayısıdır, hepsi Kaçak raporu'nun “Bütün ürünler” tablosunda.";
+
 /** Mağaza şubesinde kacak_kayip'in bilgisi (PN13): kuralın kendisi src/lib/perakende/kacak.ts'te */
 const KACAK_MAGAZA_BILGISI =
   "Mağazada kaçak, onaylanan sayımların kasanın beklenen stoğuyla farkıdır (adet). Sayılmayıp Sıfırla ile onaylanan ürünün beklenen stoğu da kaçaktır (sifirlandi); Değiştirme seçildiyse yalnız sayısı yazılır. Tutar ürünün bugünkü alış maliyetiyle, şubenin para biriminde; alış maliyeti girilmemiş ürünün farkı tutara girmez. Kasa farkı, ikram ve indirim Kayıp önleme'de.";
@@ -573,6 +580,9 @@ function magazaKacakCiktisi(k: KacakOku) {
     const maliyetsiz = liste.filter((x) => x.tutar === null);
     return { adet: miktar(liste.reduce((a, x) => a + x.fark, 0)), maliyetsizAdet: miktar(maliyetsiz.reduce((a, x) => a + x.fark, 0)), bilinmez: liste.length > 0 && maliyetsiz.length === liste.length };
   };
+  const [eksikler, fazlalar] = [(r?.kacanlar ?? []).slice(0, 5), (r?.fazlalar ?? []).slice(0, 3)];
+  const gizliEksik = (r?.kacanlar.length ?? 0) - eksikler.length;
+  const gizliFazla = (r?.fazlalar.length ?? 0) - fazlalar.length;
   const eksik = yon(r?.kacanlar ?? []);
   const fazla = yon(r?.fazlalar ?? []);
   const netBilinmez = yon([...(r?.kacanlar ?? []), ...(r?.fazlalar ?? [])]).bilinmez;
@@ -601,8 +611,11 @@ function magazaKacakCiktisi(k: KacakOku) {
           fazlaAdet: fazla.adet,
           ...(tutarli ? { maliyetsizEksikAdet: eksik.maliyetsizAdet, maliyetsizFazlaAdet: fazla.maliyetsizAdet } : {}),
           sayimSayisi: r.sayimSayisi,
-          enCokKacan: r.kacanlar.slice(0, 5).map((x) => kalem(x, "eksikMiktar")),
-          enCokFazla: r.fazlalar.slice(0, 3).map((x) => kalem(x, "fazlaMiktar")),
+          enCokKacan: eksikler.map((x) => kalem(x, "eksikMiktar")),
+          enCokFazla: fazlalar.map((x) => kalem(x, "fazlaMiktar")),
+          ...(gizliEksik ? { gosterilmeyenEksikUrun: gizliEksik } : {}),
+          ...(gizliFazla ? { gosterilmeyenFazlaUrun: gizliFazla } : {}),
+          ...(gizliEksik || gizliFazla ? { listeBilgisi: KACAK_LISTE_BILGISI } : {}),
           sayilmayanKalem: r.sayilmayan,
           rapordisiKalem: r.rapordisi,
           maliyetsizKalem: r.maliyetsiz,
