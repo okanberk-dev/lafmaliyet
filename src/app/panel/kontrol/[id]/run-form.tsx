@@ -116,13 +116,14 @@ export function RunForm({
   };
 
   // Eylem atılırsa (ağ kesildi, panel güncellendi) hata geçişten taşıp sayfayı hata ekranına düşürmesin (tryAction): iyimser
-  // işaret geçiş bitince kendiliğinden geri döner, açık not alanları ve bekleyen fotoğraf yerinde kalır. Bildirimler
-  // tek kimlikle: art arda dokunuşlar üst üste yığılmaz.
+  // işaret geçiş bitince kendiliğinden geri döner, açık not alanları ve bekleyen fotoğraf yerinde kalır. Bildirimin kimliği
+  // maddenindir: "yapılmış olabilir" uyarısını başka maddenin sonucu değiştirmez, aynı maddenin başarısı kapatır.
   const submit: Submit = (item, op, optimistic) =>
     new Promise((resolve) => {
       start(async () => {
         if (optimistic !== undefined) setShown({ itemId: item.id, answer: optimistic });
-        const res = await tryAction(() => answerChecklistItem({ templateId, date: day, itemId: item.id, branch, ...op }), { id: "kontrol-kayit" });
+        const kart = `kontrol-kayit-${item.id}`;
+        const res = await tryAction(() => answerChecklistItem({ templateId, date: day, itemId: item.id, branch, ...op }), { id: kart });
         if (!res) {
           resolve(false);
           return;
@@ -132,6 +133,7 @@ export function RunForm({
           resolve(false);
           return;
         }
+        toast.dismiss(kart);
         if (res.data.completedNow) toast.success(soz.tamamTesekkurler(title));
         resolve(true);
       });

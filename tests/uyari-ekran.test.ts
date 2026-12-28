@@ -13,11 +13,13 @@ import { toast, useSonner, type ToastT } from "sonner";
 import { AuthError } from "../src/app/giris/auth-ui";
 import { ErrorView } from "../src/components/panel/error-view";
 import { actionErrorText, adim, catchingFormAction, toastUnreachable, tryAction } from "../src/components/ui/action-error";
-import { DURUM_BITTI_MS, UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
+import { EN_AZ_OKUMA_MS, UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
 import { Field } from "../src/components/ui/form";
 import { KodluMetin } from "../src/components/ui/kodlu-metin";
 import { KopyaKutusu, KopyalaDugmesi, KOPYALANDI_MS } from "../src/components/ui/uyari-kopyala";
 import { buUyarininMetni, uyariBaglami } from "../src/lib/uyari/baglam";
+import { dosyaCumlesi, sonucuKesin } from "../src/lib/uyari/cumle";
+import { uyariMetin } from "../src/lib/uyari/uyari-metin";
 
 import { zamanla } from "./helpers/canli-sahnesi";
 import { htmlText } from "./helpers/html-metin";
@@ -237,7 +239,7 @@ test("internet gelince 'internet yok' uyarısı kapanır, yanıtı kayıp işin 
   await bekle();
   assert.equal(k.liste.length, 2, "az önce çıktı: okunacak kadar durur");
   const kapat = kurulan.at(-1)!;
-  assert.ok(kapat.ms > 0 && kapat.ms <= DURUM_BITTI_MS, String(kapat.ms));
+  assert.ok(kapat.ms > 0 && kapat.ms <= EN_AZ_OKUMA_MS, String(kapat.ms));
   // Beklerken bağlantı yeniden giderse durum sürüyordur
   nav.onLine = false;
   kapat.fn();
@@ -250,15 +252,35 @@ test("internet gelince 'internet yok' uyarısı kapanır, yanıtı kayıp işin 
   assert.deepEqual(k.liste.map((t) => t.title), [P202]);
 });
 
-test("aynı iş sonradan olunca eski uyarı kapanır: kişi yeniden denedi ve 'Kaydedildi' çıktı", async () => {
+/** Pencerenin uzun saatleri elle işletilir: `okundu()` en az okuma süresi dolmuş gibi kurulanları çalıştırır */
+function okumaSaati() {
+  const kurulan: { ms: number; fn: () => void }[] = [];
+  Object.assign(ortam!.window, { setTimeout: (fn: () => void, ms: number) => kurulan.push({ fn, ms }), clearTimeout: () => {} });
+  return {
+    kurulan,
+    async okundu() {
+      kurulan.splice(0).forEach((z) => z.fn());
+      await bekle();
+    },
+  };
+}
+const KOPTU = "Bağlantı koptu; kayıt yapılmış olabilir. Sayfayı yenileyip kontrol edin, sonra yeniden deneyin. (P-202)";
+const kopan = () => Promise.reject(new TypeError("Failed to fetch"));
+const basliklar = (k: ReturnType<typeof bildirimler>) => k.liste.map((t) => t.title);
+
+test("'Kaydedilmedi' uyarısı kişi yeniden deneyip 'Kaydedildi' çıkınca kapanır; önce en az okuma süresi kadar durur", async () => {
   sayfa("tr");
+  const saat = okumaSaati();
   const k = bildirimler();
   toast.error(P101);
   await bekle();
   dokun();
   toast.success("Kaydedildi");
   await bekle();
-  assert.deepEqual(k.liste.map((t) => t.title), ["Kaydedildi"]);
+  assert.deepEqual(basliklar(k), ["Kaydedildi", P101], "az önce çıktı: okunacak kadar durur");
+  assert.ok(saat.kurulan.length === 1 && saat.kurulan[0].ms > 0 && saat.kurulan[0].ms <= EN_AZ_OKUMA_MS, JSON.stringify(saat.kurulan));
+  await saat.okundu();
+  assert.deepEqual(basliklar(k), ["Kaydedildi"]);
   // Aynı kimlikli 'Kaydedildi' yeniden çıkarsa o da yeni başarıdır; süren iş ("Kaydediliyor…") başarıya dönünce de
   toast.success("Kaydedildi", { id: "kayit" });
   toast.error(P101);
@@ -266,11 +288,114 @@ test("aynı iş sonradan olunca eski uyarı kapanır: kişi yeniden denedi ve 'K
   dokun("keydown");
   toast.success("Kaydedildi", { id: "kayit" });
   await bekle();
-  assert.ok(!k.liste.some((t) => t.title === P101));
+  await saat.okundu();
+  assert.ok(!basliklar(k).includes(P101));
+  // Süre dolmadan aynı kart başka bir uyarıya döndüyse o yeni uyarı kendi süresini bekler
+  toast.error(P101, { id: "fiş" });
+  await bekle();
+  dokun();
+  toast.success("Kaydedildi");
+  await bekle();
+  toast.error(P900("483920"), { id: "fiş" });
+  await bekle();
+  await saat.okundu();
+  assert.ok(basliklar(k).includes(P900("483920")));
+});
+
+test("sonucu belirsiz uyarı ilgisiz işin başarısıyla da sayfa değişince de kapanmaz; kişi kapatır ya da aynı iş olur", async () => {
+  // Kişi sonraki kaydı yazıyor (tek tuş), arada başka iş başarılı oluyor
+  sayfa("tr", { yol: "/panel/zayi" });
+  const saat = okumaSaati();
+  const k = bildirimler();
+  dokun();
+  await tryAction(kopan, { maybeSaved: true });
+  await bekle();
+  dokun("keydown");
+  toast.success("Başka kayıt eklendi");
+  await bekle();
+  await saat.okundu();
+  assert.deepEqual(basliklar(k), ["Başka kayıt eklendi", KOPTU]);
+
+  // Satır satır iş: 1. satır düştü, kişi 3. satıra dokundu, 2. satırın başarısı geldi
+  await tryAction(kopan);
+  await bekle();
+  dokun();
+  toast.success("2. satır onaylandı");
+  await bekle();
+  // Kişi ekrana dokunup başka sayfaya geçti, sonra geri geldi
+  dokun();
+  k.gez("/panel/bugun");
+  await bekle();
+  dokun("popstate");
+  k.gez("/panel/zayi");
+  await bekle();
+  await saat.okundu();
+  const P202 = "Panelden yanıt gelmedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin. (P-202)";
+  assert.deepEqual(basliklar(k), ["2. satır onaylandı", P202, "Başka kayıt eklendi", KOPTU]);
+  // Kapat ✕ kartı bildirimin kimliğiyle kapatır
+  toast.dismiss(k.liste.find((t) => t.title === P202)!.id);
+  await bekle();
+  assert.ok(!basliklar(k).includes(P202) && basliklar(k).includes(KOPTU));
+});
+
+test("sonucu belirsiz uyarı aynı işin (aynı kimlik) başarısıyla kapanır, başka kaydınkiyle kapanmaz", async () => {
+  sayfa("tr");
+  const k = bildirimler();
+  const P107 = "Veritabanı yanıt vermedi; kayıt yapılmış olabilir. Sayfayı yenileyip bakın, yoksa yeniden deneyin. (P-107)";
+  await tryAction(kopan, { id: "fiyat-1", maybeSaved: true });
+  toast.error(P107, { id: "fiyat-2" });
+  await bekle();
+  dokun();
+  toast.success("Fiyat kaydedildi", { id: "fiyat-2" });
+  await bekle();
+  assert.deepEqual([...basliklar(k)].sort(), [KOPTU, "Fiyat kaydedildi"].sort());
+});
+
+test("hangi uyarı kendiliğinden kapanabilir: yalnız hiçbir şeyin yazılmadığını söyleyen ve yalnız okuyan iş", async () => {
+  const belirsiz = (dil: "tr" | "en") => {
+    const m = uyariMetin(dil).cumle;
+    return [...Object.values(m.kapaliBelki), ...Object.values(m.kapaliGonder), m.yerYok, m.uzunSurdu, m.eskiVeritabani, m.tasiniyorBelki, m.ayniKayitBelki, m.kullaniliyorBelki, m.secilenSilinmisBelki, m.cakistiBelki, m.taninmayan, m.kayit["P-202"], m.kayit["P-203"], m.kayit["P-901"], m.gonder["P-202"], m.gonder["P-203"], m.gonder["P-900"], m.gonder["P-901"]];
+  };
+  const kesin = (dil: "tr" | "en") => {
+    const m = uyariMetin(dil).cumle;
+    return [...Object.values(m.kapaliKesin), ...Object.values(m.kapaliOku), ...Object.values(m.oku), m.tasiniyor, m.ayniKayit, m.kullaniliyor, m.secilenSilinmis, m.cakisti, m.kayit["P-201"], m.kayit["P-204"], m.gonder["P-201"], m.gonder["P-204"]];
+  };
+  for (const dil of ["tr", "en"] as const) {
+    for (const c of belirsiz(dil)) assert.equal(sonucuKesin(`${c} (P-107)`), false, c);
+    for (const c of kesin(dil)) assert.equal(sonucuKesin(`${c} (P-101)`), true, c);
+    // Kataloğun bütün cümleleri iki öbekten birinde: yeni cümle eklenince burada düşer
+    const hepsi: string[] = [];
+    const gez = (x: object) => Object.values(x).forEach((v) => (typeof v === "string" ? hepsi.push(v) : gez(v as object)));
+    gez(uyariMetin(dil).cumle);
+    assert.deepEqual(hepsi.filter((c) => !belirsiz(dil).includes(c) && !kesin(dil).includes(c)), []);
+  }
+  // Ekranın kendi cümlesiyle birleşen kod ("3 ürün önerildi; Kaydedilmedi…") ve kodsuz metin: yapılan bir şey olabilir
+  assert.equal(sonucuKesin(`3 ürün önerildi; ${P101}`), false);
+  assert.equal(sonucuKesin("Tutar girin"), false);
+  // İndirme bir şey yazmaz
+  assert.equal(sonucuKesin(dosyaCumlesi("rapor", { kod: "P-110", kapali: null }, "12", "tr")), true);
+});
+
+test("yarıda kalan işin uyarısı (kod açıklamada, başlıkta yapılan) kendiliğinden kapanmaz: internet gelse de", async () => {
+  const nav = sayfa("tr", { cevrimici: false });
+  const saat = okumaSaati();
+  const k = bildirimler();
+  toast.error("Ödeme silindi, borç silinirken sorun çıktı", { description: P201 });
+  await bekle();
+  nav.onLine = true;
+  ortam!.window.dispatchEvent(new Event("online"));
+  dokun();
+  toast.success("Kaydedildi");
+  await bekle();
+  k.gez("/panel/bugun");
+  await bekle();
+  await saat.okundu();
+  assert.deepEqual(basliklar(k), ["Kaydedildi", "Ödeme silindi, borç silinirken sorun çıktı"]);
 });
 
 test("aynı dokunuşun başarısı ve hatası birbirini silmez; bildirime dokunmak uyarıyı eskitmez", async () => {
   sayfa("tr");
+  const saat = okumaSaati();
   const k = bildirimler();
   dokun();
   toast.error(P101);
@@ -281,16 +406,20 @@ test("aynı dokunuşun başarısı ve hatası birbirini silmez; bildirime dokunm
   dokun("keydown", true);
   toast.success("Bağlantı kopyalandı");
   await bekle();
-  assert.ok(k.liste.some((t) => t.title === P101));
+  await saat.okundu();
+  assert.ok(basliklar(k).includes(P101));
   // Hatadan sonra panelin kendisi sayfa değiştirirse uyarı yeni sayfada okunur
   k.gez("/panel/bugun");
   await bekle();
-  assert.ok(k.liste.some((t) => t.title === P101));
-  // Kişi başka sayfaya geçince (bağlantı ya da tarayıcının geri düğmesi) kapanır; kodsuz bildirim kendi süresinde
+  await saat.okundu();
+  assert.ok(basliklar(k).includes(P101));
+  // Kişi başka sayfaya geçince (bağlantı ya da tarayıcının geri düğmesi) okunacak kadar durup kapanır; kodsuz bildirim kendi süresinde
   dokun("popstate");
   k.gez("/panel/kasa");
   await bekle();
-  assert.deepEqual(k.liste.map((t) => t.title), ["Bağlantı kopyalandı", "Sayım kaydedildi"]);
+  assert.ok(basliklar(k).includes(P101));
+  await saat.okundu();
+  assert.deepEqual(basliklar(k), ["Bağlantı kopyalandı", "Sayım kaydedildi"]);
 });
 
 test("çıkışta önceki kişinin uyarıları kalmaz: panelin dışına geçen sayfada hepsi kapanır", async () => {
@@ -298,9 +427,10 @@ test("çıkışta önceki kişinin uyarıları kalmaz: panelin dışına geçen 
     sayfa("tr", { yol: ic });
     const k = bildirimler();
     toast.error(P101);
+    toast.error(P900("483920")); // Sonucu belirsiz olan da: ortak cihazda sıradaki kişinin işi değil
     toast.error("Fiş silinemedi: Örnek Gıda");
     await bekle();
-    assert.equal(k.liste.length, 2);
+    assert.equal(k.liste.length, 3);
     k.gez(dis);
     await bekle();
     assert.deepEqual(k.liste, [], dis);

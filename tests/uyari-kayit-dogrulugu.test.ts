@@ -20,6 +20,9 @@ import { uyariOku } from "../src/lib/uyari/cumle";
 import { sahne, sahteOrtam, type SahteOrtam } from "./helpers/kanca-sahnesi";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
+// sonner bildirimi bir sonraki karede kapatır
+Object.assign(globalThis, { requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0), cancelAnimationFrame: clearTimeout });
+
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
   const p = require.resolve(id);
@@ -40,8 +43,12 @@ before(async () => {
 });
 
 let ortam: SahteOrtam | null = null;
+/** Test düşse de kapanacak sahne (içindeki saat süreci açık tutar) */
+let acilan: { kaldir(): void } | null = null;
 afterEach(() => {
   toast.dismiss();
+  acilan?.kaldir();
+  acilan = null;
   ortam?.kaldir();
   ortam = null;
 });
@@ -82,6 +89,40 @@ test("kontrol listesi: işaret yazıldı ama yanıt gelmedi → 'yapılmış ola
   sunucu.cevap = () => Promise.reject(new TypeError("Failed to fetch"));
   await isaretle();
   assert.match(sonBildirim(), /^Kaydedilmedi: .*\(P-201\)$/);
+});
+
+test("kontrol listesi: belirsiz işaretin kartını başka maddenin sonucu değiştirmez, aynı maddenin başarısı kapatır", async () => {
+  kur(true);
+  const maddeler = [1, 2].map((id) => ({ id, label: `Madde ${id}`, type: "check", section: null, required: true, sort: id }));
+  const props = {
+    templateId: 1, day: "2026-12-28", title: "Açılış", items: maddeler, answers: [], completedAt: null, renderedAt: "2026-12-28T09:00:00.000Z", photos: false, me: "Örnek",
+  } as unknown as Parameters<typeof RunFormTuru>[0];
+  const s = sahne(RunForm, props);
+  acilan = s;
+  const isaretle = async (n: number) => {
+    const [kap] = s.bul((el) => typeof el.props.submit === "function");
+    await (kap.props.submit as (i: unknown, op: unknown) => Promise<boolean>)(maddeler[n], { op: "check" });
+    await s.bekle();
+  };
+  const acik = () => (toast.getToasts() as { title?: unknown }[]).map((t) => String(t.title));
+  const duser = (hata: string) => async () => ({ ok: false, error: hata });
+  sunucu.cevap = () => Promise.reject(new TypeError("Failed to fetch"));
+  await isaretle(0);
+  assert.equal(acik().filter((x) => /\(P-202\)$/.test(x)).length, 1);
+  // Öteki madde kesin olarak kaydedilmedi: birincinin sonucu hâlâ belirsiz, kartı durur
+  sunucu.cevap = () => Promise.reject(Object.assign(new Error("x"), { name: "UnrecognizedActionError" }));
+  await isaretle(1);
+  assert.deepEqual(acik().map((x) => x.slice(-7)).sort(), ["(P-202)", "(P-204)"]);
+  sunucu.cevap = async () => ({ ok: true, data: { completedNow: false } });
+  await isaretle(1);
+  assert.deepEqual(acik().map((x) => x.slice(-7)), ["(P-202)"]);
+  // Aynı madde bu kez oldu
+  sunucu.cevap = duser("Bu liste değişti");
+  await isaretle(0);
+  assert.ok(acik().some((x) => /\(P-202\)$/.test(x)), "reddedilen deneme sonucu belirli kılmaz");
+  sunucu.cevap = async () => ({ ok: true, data: { completedNow: false } });
+  await isaretle(0);
+  assert.ok(!acik().some((x) => /\(P-202\)$/.test(x)));
 });
 
 test("stok sayımı: atılan kaydın bildirimi neyin yazıldığını söyler; belirsizse 'kaydedilemedi' demez", () => {

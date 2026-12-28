@@ -769,7 +769,7 @@ test("kaynak: doldurma ekranı eylem atılırsa (ağ kesik, panel güncellendi) 
   const src = read("src/app/panel/kontrol/[id]/run-form.tsx");
   const submit = src.slice(src.indexOf("const submit: Submit"), src.indexOf("const onUploaded"));
   // Metinler ortak (tests/uyari-ekran.test.ts): internet yoksa "Kaydedilmedi", yanıt gelmediyse "yapılmış olabilir", eski sekmede "Yenile"
-  assert.match(submit, /const res = await tryAction\(\(\) => answerChecklistItem\(.+\), \{ id: "kontrol-kayit" \}\);\s*if \(!res\) \{\s*resolve\(false\);\s*return;/);
+  assert.match(submit, /const res = await tryAction\(\(\) => answerChecklistItem\(.+\), \{ id: kart \}\);\s*if \(!res\) \{\s*resolve\(false\);\s*return;/);
   assert.doesNotMatch(src, /Kaydedilemedi|bağlantı kurulamadı|unstable_isUnrecognizedActionError/);
   // Bütün işaretler (Tamam, Sorun var, ölçüm, kısa not, fotoğrafın notu) bu tek yoldan gider
   assert.equal(src.match(/answerChecklistItem\(/g)?.length, 1);

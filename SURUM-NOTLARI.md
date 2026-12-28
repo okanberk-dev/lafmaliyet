@@ -9,7 +9,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Bir iş yapılamayınca çıkan uyarıların çoğu artık ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapacağınızı yazar. Sonunda kısa bir kod (ör. P-101), gerekiyorsa bir kayıt numarası vardır; "Kopyala"ya dokununca geliştiriciye göndereceğiniz metin hazır olur. Metinde ad, tutar ve parola yoktur, uyarının çıktığı ekran ve saat vardır.
 - "Kaydedilmedi" yalnız gerçekten hiçbir şey yazılmadıysa çıkıyor. Sonuç belirsizse "yapılmış olabilir, sayfayı yenileyip bakın" yazar; stok sayımı, kontrol listesi, mağaza sayımı ve menü fiyatları da buna uyar.
 - Birkaç adımlı bir iş yarıda kalırsa uyarı, o ana kadar neyin yapıldığını da söylüyor (ör. "Ödeme silindi, borç silinirken sorun çıktı").
-- Kodlu uyarı okunmadan kaybolmaz. İnternet gelince "internet yok" uyarısı, iş sonradan olunca ya da sayfa değişince eski uyarılar, çıkış yapınca hepsi kendiliğinden kapanır. Telefonda Kaydet düğmesinin ve pencerenin başlığının üstüne binmez.
+- "Yapılmış olabilir" diyen uyarı siz kapatana kadar durur: başka bir iş kaydedilince ya da sayfa değişince kaybolmaz. "Kaydedilmedi" diyen uyarı okunacak kadar durur, siz çalışmaya devam edince kendiliğinden kapanır; "internet yok" uyarısı internet gelince, çıkış yapınca hepsi kapanır. Telefonda Kaydet düğmesinin ve pencerenin başlığının üstüne binmez.
 - Ekran açılamazsa personele "yöneticinize gösterin", yöneticiye "Kopyala'ya dokunup geliştiriciye gönderin" yazar. Uyarının kodu ya da numarası Ayarlar › Hata kaydı'nda aranınca anlamı ve ayrıntısı çıkar.
 - Dosya indirilemezse boş bir sayfa yerine hangi dosyanın neden hazırlanamadığı yazar.
 

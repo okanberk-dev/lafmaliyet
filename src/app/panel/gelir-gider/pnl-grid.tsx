@@ -857,6 +857,8 @@ export function PnlGrid({
 
   async function save(month: string, key: string, v: number | null, hadNote?: boolean, kasa?: boolean): Promise<void> {
     let res: Awaited<ReturnType<typeof setPnlCell>>;
+    // Hücrenin kendi uyarısı: başka hücrenin sonucu değiştirmez, aynı hücrenin başarısı kapatır
+    const kart = `pnl-cell-${month}-${key}`;
     try {
       res =
         key === "revenue"
@@ -866,12 +868,13 @@ export function PnlGrid({
             : await setPnlCell(month, key, v);
     } catch (e) {
       // Hücre eski değerine döner; kaydedilip kaydedilmediği bilinmiyorsa yenileyip bakması söylenir (E-51)
-      return toastUnreachable(e, "pnl-cell");
+      return toastUnreachable(e, kart);
     }
     if (!res.ok) {
       toast.error(res.error);
       return;
     }
+    toast.dismiss(kart);
     // Elle yazılan ciro / açık gün boşaltılınca kasa raporlarının değeri geri gelir
     if (v === null && kasa) toast.success(key === "revenue" ? soz.ciroKasaya : soz.gunKasaya);
     // Boşaltılan hücrenin notu da silinir: sessizce kaybolmasın

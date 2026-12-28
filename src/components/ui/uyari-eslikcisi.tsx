@@ -7,29 +7,34 @@ import { toast, useSonner, type ExternalToast, type ToastT } from "sonner";
 import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import type { Dil } from "@/lib/dil";
 import { uyariDogumu, type UyariDogumu } from "@/lib/uyari/baglam";
-import { kodsuzCumle, uyariCevir, uyariOku } from "@/lib/uyari/cumle";
+import { kodsuzCumle, sonucuKesin, uyariCevir, uyariOku } from "@/lib/uyari/cumle";
 import type { UyariKodu } from "@/lib/uyari/uyari-metin";
 
 import { KodluMetin } from "./kodlu-metin";
 import { KopyaKutusu, KopyalaDugmesi } from "./uyari-kopyala";
 
 const INTERNET_YOK: UyariKodu = "P-201";
-/** Biten durumun uyarısı ("internet yok") en az bu kadar okunur, sonra kapanır */
-export const DURUM_BITTI_MS = 4000;
+/** Kendiliğinden kapanan uyarı çıktığından beri en az bu kadar okunur */
+export const EN_AZ_OKUMA_MS = 4000;
 
-/** Açık kodlu uyarı: gösterilen metni (ekranın dilinde), çıktığı an ve yer, çıktığı sırada kişinin kaçıncı dokunuşunda olunduğu */
+/**
+ * Açık kodlu uyarı: gösterilen metni (ekranın dilinde), çıktığı an ve yer, çıktığı sırada kişinin kaçıncı dokunuşunda olunduğu.
+ * `kalici`: bir şey yapılmış olabilir (cümle öyle diyor ya da kod açıklamada, başlıkta işin yapılan adımı): kişi kapatır
+ */
 interface Kart {
   metin: string;
   kod: UyariKodu;
   dogum: UyariDogumu;
   dokunus: number;
+  kalici: boolean;
 }
 
-/** Eşlikçinin aklında tuttuğu: açık kodlu uyarılar, görülen başarı bildirimleri ve kişinin ekrana dokunma sayısı */
+/** Eşlikçinin aklında tuttuğu: açık kodlu uyarılar, görülen başarı bildirimleri, kişinin ekrana dokunma sayısı ve okuma saatleri */
 interface Bellek {
   kartlar: Map<ToastT["id"], Kart>;
   basarilar: WeakSet<ToastT>;
   dokunus: number;
+  saatler: Set<number>;
 }
 
 const bizim = (x: ReactNode | ToastT["action"]): boolean => isValidElement(x) && x.type === KopyalaDugmesi;
@@ -65,18 +70,21 @@ const oturumlu = (yol: string | null): boolean => /^\/(?:panel|yonetim(?!\/(?:gi
  * doluysa ("Yenile") Kopyala ikinci yuvaya girer. Aynı uyarı yinelenirse yalnız sonuncusu kalır; aynı id sonradan kodsuz bir
  * metin alırsa ("Kaydedildi") bildirim sıradan süresine döner. İstek göndermez.
  *
- * Uyarı kişi kapatınca kapanır; söylediği artık geçerli değilse kendiliğinden:
- * - internet gelince "internet yok" (P-201). Yanıtı kayıp işin uyarısı (P-202) kapanmaz: sonuç hâlâ belirsiz;
+ * Uyarı kişi kapatınca kapanır. "Yapılmış olabilir" diyen ya da yarıda kalan işi anlatan uyarıyı (`kalici`) başka işin başarısı,
+ * sayfanın değişmesi ve internetin gelmesi kapatmaz: kişi görmeden giderse aynı kaydı ikinci kez girer. Onu yalnız kişi ya da
+ * aynı kimlikle çıkan yeni sonuç (aynı kaydın başarısı) kaldırır. "Kaydedilmedi" diyen ya da yalnız okuyan işin uyarısı ise
+ * kendiliğinden kapanır, çıktığından beri en az EN_AZ_OKUMA_MS durduktan sonra:
+ * - internet gelince "internet yok" (P-201);
  * - kişi uyarıdan sonra ekrana dokunduysa ve ardından bir iş başarılı olduysa ya da sayfa değiştiyse. Dokunulmadıysa kapanmaz:
- *   aynı işin başka adımının başarısı ya da panelin kendi yönlendirmesi, okunmamış uyarıyı silmesin;
- * - çıkışta (panelin dışındaki sayfada) her bildirim: ortak cihazda sıradaki kişi öncekinin uyarısını görmez.
+ *   aynı işin başka adımının başarısı ya da panelin kendi yönlendirmesi, okunmamış uyarıyı silmesin.
+ * Çıkışta (panelin dışındaki sayfada) her bildirim kapanır: ortak cihazda sıradaki kişi öncekinin uyarısını görmez.
  */
 export function UyariEslikcisi() {
   const { toasts } = useSonner();
   const dil = useSayfaDili();
   const yol = usePathname();
   const oncekiYol = useRef(yol);
-  const bellek = useRef<Bellek>({ kartlar: new Map(), basarilar: new WeakSet(), dokunus: 0 });
+  const bellek = useRef<Bellek>({ kartlar: new Map(), basarilar: new WeakSet(), dokunus: 0, saatler: new Set() });
 
   useEffect(() => {
     const b = bellek.current;
@@ -85,9 +93,8 @@ export function UyariEslikcisi() {
       const hedef = e.target as { closest?: (s: string) => unknown } | null;
       if (!hedef?.closest?.("[data-toast-host]")) b.dokunus += 1;
     };
-    const saatler = new Set<number>();
     const internetVar = () => {
-      for (const [id, k] of b.kartlar) if (k.kod === INTERNET_YOK) saatler.add(internetUyarisiniKapat(b, id, k));
+      for (const [id, k] of b.kartlar) if (k.kod === INTERNET_YOK) okununcaKapat(b, id, k);
     };
     document.addEventListener("pointerdown", dokundu, true);
     document.addEventListener("keydown", dokundu, true);
@@ -99,7 +106,8 @@ export function UyariEslikcisi() {
       document.removeEventListener("keydown", dokundu, true);
       window.removeEventListener("popstate", dokundu);
       window.removeEventListener("online", internetVar);
-      saatler.forEach((s) => window.clearTimeout(s));
+      b.saatler.forEach((s) => window.clearTimeout(s));
+      b.saatler.clear();
     };
   }, []);
 
@@ -118,17 +126,20 @@ export function UyariEslikcisi() {
   return null;
 }
 
-/** Kişinin son dokunuşundan önce çıkmış uyarılar kapanır */
+/** Kişinin son dokunuşundan önce çıkmış uyarılar kapanır (sonucu belirsiz olanlar kalır) */
 function eskileriKapat(b: Bellek): void {
-  for (const [id, k] of b.kartlar) if (k.dokunus < b.dokunus) toast.dismiss(id);
+  for (const [id, k] of b.kartlar) if (k.dokunus < b.dokunus) okununcaKapat(b, id, k);
 }
 
-/** Süre dolunca hâlâ aynı uyarı duruyorsa ve internet varsa kapatır */
-function internetUyarisiniKapat(b: Bellek, id: ToastT["id"], k: Kart): number {
-  const kalan = Math.max(0, DURUM_BITTI_MS - (Date.now() - (k.dogum.an as Date).getTime()));
-  return window.setTimeout(() => {
-    if (navigator.onLine !== false && b.kartlar.get(id) === k) toast.dismiss(id);
+/** En az okuma süresi dolunca hâlâ aynı uyarı duruyorsa kapatır; "internet yok" uyarısını yalnız internet varsa */
+function okununcaKapat(b: Bellek, id: ToastT["id"], k: Kart): void {
+  if (k.kalici) return;
+  const kalan = Math.max(0, EN_AZ_OKUMA_MS - (Date.now() - (k.dogum.an as Date).getTime()));
+  const saat = window.setTimeout(() => {
+    b.saatler.delete(saat);
+    if (b.kartlar.get(id) === k && (k.kod !== INTERNET_YOK || navigator.onLine !== false)) toast.dismiss(id);
   }, kalan);
+  b.saatler.add(saat);
 }
 
 function esle(toasts: readonly ToastT[], b: Bellek, dil: Dil): void {
@@ -167,10 +178,11 @@ function esle(toasts: readonly ToastT[], b: Bellek, dil: Dil): void {
     const eski = kartlar.get(t.id);
     if (eski?.metin === metin && !k.yeni) continue;
     const { kod, kayit } = uyariOku(metin)!;
-    // Ekranın dili değişti: aynı uyarı, aynı doğum
-    const kart: Kart = eski && !k.yeni ? { ...eski, metin } : { metin, kod, dogum: uyariDogumu(), dokunus: b.dokunus };
+    // Ekranın dili değişti: aynı uyarı (kaydın kendisi: okuma saati işliyor olabilir), aynı doğum
+    const kart: Kart =
+      eski && !k.yeni ? Object.assign(eski, { metin }) : { metin, kod, dogum: uyariDogumu(), dokunus: b.dokunus, kalici: k.yer === "description" || !sonucuKesin(metin) };
     kartlar.set(t.id, kart);
-    if (kod === INTERNET_YOK && navigator.onLine !== false) internetUyarisiniKapat(b, t.id, kart);
+    if (kod === INTERNET_YOK && navigator.onLine !== false) okununcaKapat(b, t.id, kart);
     const kodluMetin = <KodluMetin metin={metin} />;
     const baslik = k.yer === "title" ? kodluMetin : t.title;
     const aciklama = k.yer === "description" ? kodluMetin : typeof t.description === "function" ? t.description() : t.description;

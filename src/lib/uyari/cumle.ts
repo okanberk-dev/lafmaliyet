@@ -41,6 +41,27 @@ export function uyariOku(metin: unknown): { kod: UyariKodu; kayit: string | null
 /** Kod ayracı olmadan cümle (aynı uyarının iki olayını eşlemek için); kodsuz metin olduğu gibi */
 export const kodsuzCumle = (metin: string): string => ayir(metin)?.govde ?? metin;
 
+/** İki dilde, hiçbir şeyin yapılmadığını söyleyen ve yalnız okuyan işin cümleleri */
+let kesinler: Set<string> | null = null;
+function kesinGovdeler(): Set<string> {
+  return (kesinler ??= new Set(
+    [uyariMetin.tr.cumle, uyariMetin.en.cumle].flatMap((m) => [
+      ...[m.kapaliKesin, m.kapaliOku, m.oku].flatMap((x) => Object.values(x)),
+      ...[m.tasiniyor, m.ayniKayit, m.kullaniliyor, m.secilenSilinmis, m.cakisti],
+      ...[m.kayit, m.gonder].flatMap((x) => [x["P-201"], x["P-204"]]),
+    ]),
+  ));
+}
+
+/**
+ * Kodlu cümle hiçbir şeyin yapılmadığını mı söylüyor (ya da iş yalnız okumak, dosya indirmek miydi)? Tanınmayan her cümlede
+ * hayır: sonucu belirsiz sayılan uyarı kendiliğinden kapanmaz (uyari-eslikcisi.tsx), yoksa kişi yapılmış kaydı yeniden girer
+ */
+export function sonucuKesin(metin: string): boolean {
+  const a = ayir(metin);
+  return a !== null && (a.kod === "P-401" || kesinGovdeler().has(a.govde));
+}
+
 // ---------------------------------------------------------------- Eylem (src/server/actions/util.ts › attempt)
 
 /** Kayıt numarası yazılan kodlar hata kaydına girenlerdir; kapalı ya da taşınan veritabanında ve kısıt redlerinde yazılmaz */
