@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, ChevronDown, Loader2, MapPin, Plus } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AlertTriangle, Check, ChevronDown, Loader2, MapPin, Plus } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -188,6 +188,8 @@ export function BolumSecici({
   yeni,
   eklenebilir,
   kucuk = false,
+  uyari = null,
+  onAcik,
   onSec,
 }: {
   dil: SubeDili;
@@ -201,16 +203,31 @@ export function BolumSecici({
   yeni?: YeniBolumler;
   eklenebilir?: readonly SecilecekBolum[];
   kucuk?: boolean;
+  /** Ekranın okutma uyarısı: pencere açıkken arkada kalmasın */
+  uyari?: string | null;
+  /** Liste açıldı, kapandı ya da sayfadan kalktı: ekran açık listede okutma yazmaz */
+  onAcik?: (acik: boolean) => void;
   onSec: (id: number | null) => void;
 }) {
   const m = depoBolumuMetinleri(dil);
   const [acik, setAcik] = useState(false);
+  useEffect(() => {
+    if (!acik) return;
+    onAcik?.(true);
+    return () => onAcik?.(false);
+  }, [acik, onAcik]);
   const kapanan = kapatan(yeni, () => setAcik(false));
   const pencere = (dugme: ReactNode) => (
     <>
       {dugme}
       <Dialog open={acik} onClose={() => setAcik(false)} title={m.secici.sec} closeLabel={m.secici.kapat}>
-        <div lang={dil}>
+        <div lang={dil} className="flex flex-col gap-3">
+          {uyari ? (
+            <p role="alert" className="flex items-start gap-2 rounded-card bg-bad-soft px-3 py-2 text-sm text-ink" data-liste-uyarisi="">
+              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-bad" aria-hidden="true" />
+              {uyari}
+            </p>
+          ) : null}
           <BolumListesi
             dil={dil}
             bolumler={bolumler}

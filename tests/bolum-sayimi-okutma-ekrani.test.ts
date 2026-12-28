@@ -393,6 +393,26 @@ test("bölüm seçilmeden okutma yazılmaz ve hata sesi çalar; önce bölüm se
   kapat();
 });
 
+test("bölüm listesi açıkken okutma eski bölüme yazılmaz: hata sesi, nedeni listenin üstünde; kapanınca sürer", async () => {
+  agYok = true;
+  const { s, kapat } = await ac(YER);
+  soru(s)!.onSec(1);
+  await otur();
+  const liste = () => secici(s) as unknown as { onAcik: (acik: boolean) => void; uyari: string | null };
+  const almaz = () => (okuyucu as unknown as { almaz: () => boolean }).almaz();
+  liste().onAcik(true);
+  await otur();
+  assert.equal(almaz(), true);
+  await okut("8690000000017");
+  assert.deepEqual([kuyruk(), liste().uyari], [[], "Not recorded: choose the section first, then scan again"]);
+  liste().onAcik(false);
+  await otur();
+  assert.deepEqual([almaz(), secili(s)], [false, 1]);
+  await okut("8690000000017");
+  assert.deepEqual([kuyruk().map((x) => x.bolumId), liste().uyari], [[1], null]);
+  kapat();
+});
+
 test("bağlantı yokken: bölüm telefonda durur, sayfa yenilenince de seçilidir; reddedilen bölüm bırakılır ve söylenir", async () => {
   adSonucu = "yok";
   agYok = true;

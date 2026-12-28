@@ -90,6 +90,24 @@ test("arama yeni bölüm düğmesini gizlemez", () => {
   assert.deepEqual(secenekler(s), ["Raf 14", "Yeni bölüm ekle: 15. bölüm"]);
 });
 
+test("seçici listenin açık olduğunu ekrana bildirir, ekranın uyarısını listenin üstünde yazar; sayfadan kalkınca açık sayılmaz", () => {
+  const acik: boolean[] = [];
+  const ilk = { dil: "tr", bolumler: HEPSI, sonlar: [], secili: 1, ad: "Aisle 1", uyari: null, onAcik: (a: boolean) => void acik.push(a), onSec: () => {} };
+  const s = sahne(secici.BolumSecici, ilk as ComponentProps<typeof secici.BolumSecici>) as unknown as Genel;
+  assert.equal(acik.includes(true), false);
+  bas(s, "data-bolum-secici");
+  assert.equal(acik.at(-1), true);
+  const uyari = () => s.bul((e) => "data-liste-uyarisi" in e.props).map((e) => [e.props.role, yazi(e)]);
+  assert.deepEqual(uyari(), []);
+  s.ciz({ uyari: "Yazılmadı" });
+  assert.deepEqual(uyari(), [["alert", "Yazılmadı"]]);
+  (s.tek((e) => "closeLabel" in e.props).props.onClose as () => void)();
+  assert.equal(acik.at(-1), false);
+  bas(s, "data-bolum-secici");
+  s.kaldir();
+  assert.equal(acik.at(-1), false);
+});
+
 // ---------------------------------------------------------------- Mağaza'nın bölümler sayfası
 
 const VERI = {

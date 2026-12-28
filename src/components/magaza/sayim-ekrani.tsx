@@ -344,8 +344,14 @@ export function SayimEkrani({
     }
   }, [ilkBelge.id]);
   const bolumEskidi = useCallback(() => cokBolum && (bolumAni.current === null || Date.now() - bolumAni.current > RAF_NOTU_ARASI_MS), [cokBolum]);
-  /** Ekran okutma yazmıyor: bölüm sorusu yanıtlanmadı ya da eskidi */
-  const almaz = useCallback(() => bolumSorulur || bolumEskidi(), [bolumSorulur, bolumEskidi]);
+  /** Bölüm listesi açık: başka rafa geçiliyor, okutma eski bölüme yazılmasın (kamera penceresi kendi listesinde durur) */
+  const listeAcik = useRef(false);
+  /** Ekran okutma yazmıyor: bölüm sorusu yanıtlanmadı ya da eskidi, liste açık */
+  const almaz = useCallback(() => listeAcik.current || bolumSorulur || bolumEskidi(), [bolumSorulur, bolumEskidi]);
+  const listeAcildi = useCallback((a: boolean) => {
+    listeAcik.current = a;
+    setUyari(null);
+  }, []);
   /** Seçilen bölümün altındaki kısa bilgi: eklendi, zaten vardı, bağlantı bekleniyor */
   const [bolumNotu, setBolumNotu] = useState<string | null>(null);
   /** Son seçim yeni bir adsa o ad: bilgisi yalnız o hâlâ seçiliyken yazılır */
@@ -816,6 +822,10 @@ export function SayimEkrani({
         setUyari(m.okutmayaKapali);
         return m.okutmayaKapali;
       }
+      if (listeAcik.current) {
+        setUyari(adm.onceSec);
+        return adm.onceSec;
+      }
       if (almaz()) {
         if (!bolumSorulur) secimiBirak(true);
         setUyari(sm.once);
@@ -842,7 +852,7 @@ export function SayimEkrani({
       if (fis && u.arsiv) return { tur: "uyari", metin: bm.kameraArsivFis(u.ad), ad: u.ad };
       return { tur: "kabul", ad: u.ad, ...(u.nitelik ? { ayrinti: u.nitelik } : {}) };
     },
-    [acik, ekle, m, bm, fis, rafKullanildi, almaz, bolumSorulur, secimiBirak, bolumKullanildi, sayimMi, sm],
+    [acik, ekle, m, bm, fis, rafKullanildi, almaz, bolumSorulur, secimiBirak, bolumKullanildi, sayimMi, sm, adm],
   );
 
   // Ölçüm: satırın DOM'a girdiği an (çizimden hemen önce)
@@ -1004,7 +1014,7 @@ export function SayimEkrani({
     [adm, bolumSec, yeniAdlariYaz],
   );
   /** Yeni bölüm: bölümü olmayan yerde ilk üçü hazır, varsa sıradaki numara; adı sistem verir */
-  const yeniBolumler = useMemo((): YeniBolumler | undefined => {
+  const oneriler = useMemo((): Omit<YeniBolumler, "onSec"> | undefined => {
     if (!yer) return undefined;
     // Başka telefonun eklediği bölümler sayfanın numaralarından sonra gelir
     const dolu = [...yer.numaralar.dolu, ...taninanNumaralar([...(sayim?.bolumler ?? []), ...(sayim?.eklenebilir ?? []), ...(bolumluk?.bolumler ?? [])])];
@@ -1012,9 +1022,9 @@ export function SayimEkrani({
     return {
       adlar: siradakiNumaralar(etkinBolumler.length || eklenebilir.length ? 1 : HAZIR_BOLUM, dolu, ayrilan).map((n) => numaraliBolum(dil, n)),
       ...(ayrilan.length ? { not: adm.ayrilan(...ayrilan) } : {}),
-      onSec: adlaSec,
     };
-  }, [yer, sayim, bolumluk, etkinBolumler, eklenebilir, dil, adm, adlaSec]);
+  }, [yer, sayim, bolumluk, etkinBolumler, eklenebilir, dil, adm]);
+  const yeniBolumler = useMemo((): YeniBolumler | undefined => oneriler && { ...oneriler, onSec: adlaSec }, [oneriler, adlaSec]);
   /** Eklenen bölüm seçilir; yanıt gelene kadar başka bölüm seçildiyse o kalır */
   const sayimaEkle = (id: number) => {
     const secim = secimSirasi.current;
@@ -1204,7 +1214,7 @@ export function SayimEkrani({
       ...(uyariSatiri ? { uyariSatiri } : {}),
       onAdet: adetAyarla,
       adetEnCok: OLAY_ADET_EN_COK,
-      ...(bolumVar || yeniBolumler
+      ...(bolumVar || oneriler
         ? {
             secim: {
               etiket: dbm.bolum,
@@ -1230,7 +1240,7 @@ export function SayimEkrani({
           }
         : {}),
     }),
-    [kameraSatirlari, durumSatiri, uyariSatiri, adetAyarla, bolumVar, dbm, dil, bolumAdiOf, seciliBolum, etkinBolumler, sonBolumler, bolumSorulur, sayimMi, sm, yeniBolumler, eklenebilir],
+    [kameraSatirlari, durumSatiri, uyariSatiri, adetAyarla, bolumVar, dbm, dil, bolumAdiOf, seciliBolum, etkinBolumler, sonBolumler, bolumSorulur, sayimMi, sm, oneriler, yeniBolumler, eklenebilir],
   );
 
   return (
@@ -1246,7 +1256,7 @@ export function SayimEkrani({
       {/* Şimdiki bölüm sayfa kaydırılınca da üstte: el terminali aşağıdayken de okutur */}
       {bolumluk && !bolumSorulur ? (
         <div className={cn("-mx-1 rounded-card bg-background/95 px-1 py-1", acik && "sticky top-(--mobile-top-h) z-20")} data-bolum-alani="">
-          <BolumSecici dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} bolumsuzYok={sayimMi} {...(yeniBolumler ? { yeni: yeniBolumler, eklenebilir } : {})} onSec={listedenSec} />
+          <BolumSecici dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} bolumsuzYok={sayimMi} {...(oneriler ? { yeni: yeniBolumler, eklenebilir } : {})} uyari={uyari} onAcik={listeAcildi} onSec={listedenSec} />
         </div>
       ) : null}
       {bolumNotu ? (
@@ -1256,7 +1266,7 @@ export function SayimEkrani({
       ) : null}
       {sayim && acik ? <YenidenSayilacaklar dil={dil} liste={sayim.yeniden} acik={acik} bekliyor={sayimYaziliyor} onYok={(urunId, yok) => sayimEylemi(() => bolumSayimiHicbirindeYok(ilkBelge.id, urunId, yok))} /> : null}
       {sayim && acik && bolumSorulur ? (
-        <BolumSorusu dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} aradan={aradan} {...(yeniBolumler ? { yeni: yeniBolumler, eklenebilir } : {})} onSec={listedenSec} />
+        <BolumSorusu dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} aradan={aradan} {...(oneriler ? { yeni: yeniBolumler, eklenebilir } : {})} onSec={listedenSec} />
       ) : null}
       {sayimHatasi && !bolumEkleAcik ? (
         <Uyari ton="bad" alert>
@@ -1341,8 +1351,8 @@ export function SayimEkrani({
               {m.bolumIpucu}
             </p>
           )}
-          {bolumluk || !yeniBolumler ? null : (
-            <BolumSecici kucuk dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} yeni={yeniBolumler} onSec={listedenSec} />
+          {bolumluk || !oneriler ? null : (
+            <BolumSecici kucuk dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} yeni={yeniBolumler} uyari={uyari} onAcik={listeAcildi} onSec={listedenSec} />
           )}
           <Button variant="secondary" size="lg" disabled={!sonGeriAlinabilir || !acik} onClick={() => sonGeriAlinabilir && geriAl(sonGeriAlinabilir)}>
             <Undo2 size={18} aria-hidden="true" />
